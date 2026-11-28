@@ -5459,3 +5459,4 @@
 {"ts":"2026-11-28T18:08:23Z","ts_epoch":1795889303,"type":"patrol.finding","check":"untested_script","script":"sw-event-schema-sync.sh","lines":93,"usage":0}
 {"ts":"2026-11-28T18:08:25Z","ts_epoch":1795889305,"type":"patrol.issue_refused","check":"untested_scripts","count":6}
 {"ts":"2026-11-28T18:08:28Z","ts_epoch":1795889308,"type":"patrol.meta_issue_refused","title":"[Meta] Add tests for sw-event-schema-sync.sh"}
+{"ts":"2026-11-28T20:02:52Z","ts_epoch":1795896172,"type":"hygiene_platform_refactor","hardcoded":49,"fallback":74,"todo":53}
