@@ -2425,6 +2425,7 @@ ${GOAL}"
             # 2. Check for uncommitted changes (quality gate)
             if ! git -C "$PROJECT_ROOT" diff --quiet 2>/dev/null; then
                 echo -e "  ${YELLOW}⚠${RESET} Uncommitted changes detected"
+                git -C "$PROJECT_ROOT" diff --stat 2>&1 | head -n 10 | sed 's/^/    dirty: /' || true
                 verification_passed=false
             fi
 

@@ -31,7 +31,6 @@ export const AGENT_ALLOWED_TOOLS: readonly string[] = [
   // The read-only repository world model server (ADR-0016), attached only by scripts/lib/repo-model.sh.
   "mcp__repomodel",
   "Edit(./**)",
-  "Write(./**)",
   "Bash(git status)",
   "Bash(git status *)",
   "Bash(git diff)",
@@ -95,38 +94,24 @@ export const AGENT_DENIED_TOOLS: readonly string[] = [
   "Bash(rm -fr ~*)",
   "Read(~/.ssh/**)",
   "Edit(~/.ssh/**)",
-  "Write(~/.ssh/**)",
   "Read(~/.config/**)",
   "Edit(~/.config/**)",
-  "Write(~/.config/**)",
   "Read(~/.aws/**)",
   "Read(~/.netrc)",
   "Read(~/.gnupg/**)",
   "Read(~/Library/Keychains/**)",
   "Edit(//home/runner/work/_temp/**)",
-  "Write(//home/runner/work/_temp/**)",
   "Edit(.claude/settings*.json)",
-  "Write(.claude/settings*.json)",
   "Edit(config/agent-permissions.json)",
-  "Write(config/agent-permissions.json)",
   "Edit(scripts/lib/agent-exec.sh)",
-  "Write(scripts/lib/agent-exec.sh)",
   "Edit(scripts/lib/models.sh)",
-  "Write(scripts/lib/models.sh)",
   "Edit(scripts/lib/agent-sandbox.sh)",
-  "Write(scripts/lib/agent-sandbox.sh)",
   "Edit(scripts/ci/**)",
-  "Write(scripts/ci/**)",
   "Edit(config/models.json)",
-  "Write(config/models.json)",
   "Edit(tools/models/**)",
-  "Write(tools/models/**)",
   "Edit(scripts/lib/test-gate-env.sh)",
-  "Write(scripts/lib/test-gate-env.sh)",
   "Edit(.github/**)",
-  "Write(.github/**)",
   "Edit(tools/arch/**)",
-  "Write(tools/arch/**)",
 ];
 
 /** The Bash sandbox: no network domains, fail closed when the sandbox cannot start (mirrors the JSON). */
@@ -154,8 +139,10 @@ export const AGENT_SETTINGS: SdkSettings = {
 
 /**
  * Scopes bare file-tool allows to the working tree: a caller's `Edit` or `Write` would match any path,
- * so it becomes `Edit(./**)` or `Write(./**)`. Other entries pass through unchanged.
+ * so both become `Edit(./**)`. The CLI matches file permissions only against Edit(path) rules, which
+ * cover Write too; a Write(path) rule is ignored with a warning. Other entries pass through unchanged.
  */
 export function scopeAllowedTools(tools: readonly string[]): string[] {
-  return tools.map((t) => (t === "Edit" ? "Edit(./**)" : t === "Write" ? "Write(./**)" : t));
+  const scoped = tools.map((t) => (t === "Edit" || t === "Write" ? "Edit(./**)" : t));
+  return [...new Set(scoped)];
 }

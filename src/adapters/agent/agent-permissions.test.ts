@@ -56,19 +56,27 @@ describe("agent permission policy", () => {
     expect(scopeAllowedTools(["Read", "Edit", "Write", "Bash(bun test *)"])).toEqual([
       "Read",
       "Edit(./**)",
-      "Write(./**)",
       "Bash(bun test *)",
     ]);
+  });
+
+  test("no Write(path) rules: the CLI ignores them with a warning, and Edit(path) rules cover Write", () => {
+    // The warnings went to the audit agent's output, which then never held AUDIT_PASS.
+    const all = [
+      ...AGENT_ALLOWED_TOOLS,
+      ...AGENT_DENIED_TOOLS,
+      ...policy.permissions.allow,
+      ...policy.permissions.deny,
+    ];
+    expect(all.filter((r) => r.startsWith("Write("))).toEqual([]);
   });
 
   test("the policy files, the GitHub env files and the .github tree are not editable by an agent", () => {
     for (const entry of [
       "Edit(config/agent-permissions.json)",
-      "Write(config/agent-permissions.json)",
       "Edit(scripts/lib/agent-exec.sh)",
       "Edit(scripts/lib/test-gate-env.sh)",
       "Edit(.github/**)",
-      "Write(.github/**)",
       "Edit(//home/runner/work/_temp/**)",
       "Edit(~/.ssh/**)",
       "Edit(~/.config/**)",
@@ -102,7 +110,6 @@ describe("agent permission policy", () => {
       "Read(~/.config/**)",
       "Read(~/.netrc)",
       "Edit(.claude/settings*.json)",
-      "Write(.claude/settings*.json)",
       "Edit(.github/**)",
       "Edit(tools/arch/**)",
     ]) {
