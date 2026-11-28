@@ -1028,8 +1028,11 @@ pipeline_start() {
     fi
 
 
-    run_pipeline
-    local exit_code=$?
+    # `|| exit_code=$?`, not a bare call: under `set -e` a failed run_pipeline exited right here, so a
+    # failed run never reached the failure notice, the cost ledger row or the outcome learning below.
+    # Stages already run in a conditional (run_stage_with_retry), so this does not change how they fail.
+    local exit_code=0
+    run_pipeline || exit_code=$?
     PIPELINE_EXIT_CODE="$exit_code"
 
     # Compute total cost for pipeline.completed (prefer actual from Claude when available)
