@@ -7,6 +7,10 @@ source "$(dirname "${BASH_SOURCE[0]}")/patch-handoff.sh"
 # shellcheck source=pr-content.sh
 source "$(dirname "${BASH_SOURCE[0]}")/pr-content.sh"
 
+# The PR is opened, edited and merged as the push identity: SHIPWRIGHT_PUSH_TOKEN (the CI secret
+# SHIPWRIGHT_GH_TOKEN) when set, so GitHub runs CI on it (it starts no workflows for the built-in
+# token). gh ignores an empty GH_TOKEN, so without it these calls use the usual token. Comments keep
+# the default token: SHIPWRIGHT-* markers are trusted only from github-actions[bot] (ADR-0007).
 stage_pr() {
     CURRENT_STAGE_ID="pr"
     # Consume retry context if this is a retry attempt
@@ -433,7 +437,7 @@ ${PROOF_PR_SECTION}"
         existing_pr_number=$(echo "$existing_pr" | jq -r '.number' 2>/dev/null || echo "")
         existing_pr_url=$(echo "$existing_pr" | jq -r '.url' 2>/dev/null || echo "")
         info "Updating existing PR #$existing_pr_number instead of creating duplicate"
-        gh pr edit "$existing_pr_number" --title "$pr_title" --body "$pr_body" 2>/dev/null || true
+        GH_TOKEN="${SHIPWRIGHT_PUSH_TOKEN:-${GH_TOKEN:-}}" gh pr edit "$existing_pr_number" --title "$pr_title" --body "$pr_body" 2>/dev/null || true
         pr_url="$existing_pr_url"
     else
         info "Creating PR..."
@@ -441,7 +445,7 @@ ${PROOF_PR_SECTION}"
         # A private file, not a fixed /tmp name: concurrent pipelines would share it, and /tmp is
         # read-only inside the test jail.
         pr_err_file=$(mktemp "${TMPDIR:-/tmp}/shipwright-pr-stderr.XXXXXX") || pr_err_file="/dev/null"
-        pr_url=$(gh pr create "${pr_args[@]}" 2>"$pr_err_file") || pr_exit=$?
+        pr_url=$(GH_TOKEN="${SHIPWRIGHT_PUSH_TOKEN:-${GH_TOKEN:-}}" gh pr create "${pr_args[@]}" 2>"$pr_err_file") || pr_exit=$?
         pr_stderr=$(cat "$pr_err_file" 2>/dev/null || true)
         [[ "$pr_err_file" != "/dev/null" ]] && rm -f "$pr_err_file"
 
@@ -769,7 +773,7 @@ stage_merge() {
             auto_merge_args+=("--delete-branch")
         fi
 
-        if gh "${auto_merge_args[@]}" 2>/dev/null; then
+        if GH_TOKEN="${SHIPWRIGHT_PUSH_TOKEN:-${GH_TOKEN:-}}" gh "${auto_merge_args[@]}" 2>/dev/null; then
             success "Auto-merge enabled for PR #${pr_number} (strategy: ${merge_method})"
             emit_event "merge.auto_enabled" \
                 "issue=${ISSUE_NUMBER:-0}" \
@@ -789,7 +793,7 @@ stage_merge() {
             merge_args+=("--delete-branch")
         fi
 
-        if gh "${merge_args[@]}" 2>/dev/null; then
+        if GH_TOKEN="${SHIPWRIGHT_PUSH_TOKEN:-${GH_TOKEN:-}}" gh "${merge_args[@]}" 2>/dev/null; then
             success "PR #${pr_number} merged successfully"
         else
             error "Failed to merge PR #${pr_number}"

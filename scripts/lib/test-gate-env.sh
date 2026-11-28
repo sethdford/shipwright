@@ -112,7 +112,7 @@ _sw_refuse_creds_in_config() {
 
 _sw_scrub_github_creds() {
     unset GH_TOKEN GITHUB_TOKEN GH_ENTERPRISE_TOKEN GITHUB_ENTERPRISE_TOKEN \
-        SHIPWRIGHT_FLEET_TOKEN SHIPWRIGHT_FLEET_TOKEN_FILE
+        SHIPWRIGHT_FLEET_TOKEN SHIPWRIGHT_FLEET_TOKEN_FILE SHIPWRIGHT_PUSH_TOKEN
     # Everything that needs no I/O first, so a later failure still leaves the shell locked down.
     # An empty value resets each saved header or helper (global scope first).
     export GIT_TERMINAL_PROMPT=0 GH_CONFIG_DIR=/nonexistent/sw-no-gh-config
