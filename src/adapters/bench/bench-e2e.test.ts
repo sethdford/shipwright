@@ -10,7 +10,7 @@ import {
   runBenchmark,
   validateTask,
 } from "../../contexts/quality";
-import { ok } from "../../shared/kernel/result";
+import { err, ok } from "../../shared/kernel/result";
 import { createTestEnv, type TestEnv } from "../../testing/test-env";
 import { BunProcessRunner } from "../process/bun-process-runner";
 import { GitBenchWorkspaces } from "./git-bench-workspaces";
@@ -47,6 +47,7 @@ async function makeRepo(): Promise<{
   await git(repo, "config", "user.email", "t@t.invalid");
   await git(repo, "config", "user.name", "t");
   writeFileSync(join(repo, "add.sh"), BUGGY);
+  writeFileSync(join(repo, ".gitignore"), "node_modules\n.shipwright\n");
   await git(repo, "add", "-A");
   await git(repo, "commit", "--quiet", "-m", "base");
   const base = await git(repo, "rev-parse", "HEAD");
@@ -58,6 +59,15 @@ async function makeRepo(): Promise<{
   const testPatch = `${await git(repo, "diff", base, gold, "--", "add-test.sh")}\n`;
   return { repo, base, gold, testPatch };
 }
+
+const TASK_STUB = {
+  suite: "holdout",
+  problem: "p",
+  setup: [],
+  testCommands: [["bash", "add-test.sh"]],
+  goldCommit: null,
+  createdAt: null,
+};
 
 const arm = (id: string, argv: string[]): BenchArm => ({
   id,
@@ -174,4 +184,70 @@ test("the budget stops a run before it starts", async () => {
     ports(),
   );
   expect(r.ok && r.value).toMatchObject({ ran: 1, stoppedForBudget: true });
+}, 60_000);
+
+// Regression: `bun install` in a task's setup made a gitignored node_modules, `git add` refused the
+// old `:(exclude)node_modules` pathspec, and every run recorded "empty patch" with 0 bytes.
+test("setup that creates ignored dirs keeps the agent's patch and leaves them out of it", async () => {
+  const { repo, base, testPatch } = await makeRepo();
+  const fixFile = join(env.root, "fixed.sh");
+  writeFileSync(fixFile, FIXED);
+  const task: BenchTask = {
+    id: "add-4",
+    suite: "holdout",
+    repo,
+    baseCommit: base,
+    problem: "add.sh subtracts instead of adding",
+    setup: [
+      ["mkdir", "-p", "node_modules/dep", "lib/node_modules/dep", ".shipwright"],
+      ["touch", "node_modules/dep/index.js", "lib/node_modules/dep/index.js", ".shipwright/x"],
+    ],
+    testPatch,
+    testCommands: [["bash", "add-test.sh"]],
+    goldCommit: null,
+    createdAt: null,
+  };
+  const p = ports();
+  await runBenchmark(
+    {
+      tasks: [task],
+      arms: [arm("fixer", ["cp", fixFile, "{workdir}/add.sh"])],
+      trials: 1,
+      budgetUsd: 10,
+    },
+    p,
+  );
+  const rows = await p.store.rows();
+  expect(rows.ok && rows.value[0]).toMatchObject({ status: "ok", resolved: true });
+  const patch = readFileSync(join(env.root, "results/patches/fixer/add-4.t1.diff"), "utf8");
+  expect(patch).toContain('+echo "$(( $1 + $2 ))"');
+  expect(patch).not.toContain("node_modules");
+  expect(patch).not.toContain(".shipwright");
+}, 60_000);
+
+test("a failed patch capture is reported as the error, not as an empty patch", async () => {
+  const { repo, base, testPatch } = await makeRepo();
+  const task = { ...TASK_STUB, id: "add-5", repo, baseCommit: base, testPatch } as BenchTask;
+  const p = ports();
+  const workspaces = p.workspaces;
+  const broken: BenchPorts = {
+    ...p,
+    workspaces: {
+      prepare: (t, k) => workspaces.prepare(t, k),
+      checkout: (d, c) => workspaces.checkout(d, c),
+      guardedPaths: () => workspaces.guardedPaths(),
+      dispose: (d) => workspaces.dispose(d),
+      diff: async () => err({ kind: "failed", message: "git add: paths are ignored" }),
+    },
+  };
+  await runBenchmark(
+    { tasks: [task], arms: [arm("noop", ["true"])], trials: 1, budgetUsd: 10 },
+    broken,
+  );
+  const rows = await p.store.rows();
+  expect(rows.ok && rows.value[0]).toMatchObject({
+    status: "error",
+    resolved: null,
+    note: "patch capture failed: git add: paths are ignored",
+  });
 }, 60_000);
