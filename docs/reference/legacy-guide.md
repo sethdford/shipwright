@@ -751,7 +751,7 @@ Most commands are bash. The dashboard server and the commands routed through `ru
 | `scripts/sw-adaptive-timeout-test.sh` | 408 | Test Suite for Adaptive Stage Timeout Engine |
 | `scripts/sw-adversarial-review-test.sh` | 267 | Adversarial Review Stage Tests |
 | `scripts/sw-adversarial-test.sh` | 259 | Validate adversarial agent code review |
-| `scripts/sw-agi-roadmap-test.sh` | 858 | Tests every feature we implemented |
+| `scripts/sw-agi-roadmap-test.sh` | 862 | Tests every feature we implemented |
 | `scripts/sw-architecture-enforcer-test.sh` | 302 | Validate architecture model |
 | `scripts/sw-auth-test.sh` | 144 | Validate OAuth authentication commands |
 | `scripts/sw-auto-recovery-test.sh` | 210 | Auto Recovery System Test Suite |
