@@ -60,8 +60,9 @@ async function workOn(
   if (out.trajectory) await ports.store.saveTrajectory(arm.id, task.id, base.trial, out.trajectory);
   const flags = audit(task, out, patch, ports);
   const voided = isVoid(flags);
-  const g =
-    patch.trim() === "" && out.status === "ok"
+  const g = !diff.ok
+    ? { resolved: null, note: `patch capture failed: ${diff.error.message}` }
+    : patch.trim() === "" && out.status === "ok"
       ? { resolved: false, note: "empty patch" }
       : await grade(task, dir, out, ports);
   const row: BenchRow = {

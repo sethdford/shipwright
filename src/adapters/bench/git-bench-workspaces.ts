@@ -7,8 +7,16 @@ import { err, ok, type Result } from "../../shared/kernel/result";
 
 const GIT_TIMEOUT_MS = 15 * 60_000;
 const SETUP_TIMEOUT_MS = 20 * 60_000;
-/** Run output that never counts as part of an agent's patch. */
-const EXCLUDE = [":(exclude).claude", ":(exclude).shipwright", ":(exclude)node_modules"];
+/**
+ * Run output that never counts as part of an agent's patch, at any depth. Leading-wildcard globs on
+ * purpose: `git add` exits 1 when a literal pathspec such as `:(exclude)node_modules` names a
+ * gitignored path, which a task's setup (`bun install`) creates, and that dropped every patch.
+ */
+const EXCLUDE = [
+  ":(exclude,glob)**/.claude/**",
+  ":(exclude,glob)**/.shipwright/**",
+  ":(exclude,glob)**/node_modules/**",
+];
 
 const slug = (repo: string) => repo.replace(/^https:\/\//, "").replace(/[^A-Za-z0-9._-]+/g, "_");
 const failed = (message: string): AdapterError => ({ kind: "failed", message });
