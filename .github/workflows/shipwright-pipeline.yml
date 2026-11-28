@@ -428,17 +428,21 @@ jobs:
       GIT_CONFIG_KEY_1: credential.https://github.com.helper
       GIT_CONFIG_VALUE_1: ''
       GIT_CONFIG_KEY_2: credential.helper
-      GIT_CONFIG_VALUE_2: '!f() { test "$1" = get || exit 0; proto=; host=; while IFS= read -r l && [ -n "$l" ]; do case "$l" in protocol=*) proto=${l#protocol=};; host=*) host=${l#host=};; esac; done; t=${GITHUB_TOKEN:-$GH_TOKEN}; if [ "$proto" = https ] && [ "$host" = github.com ] && [ -n "$t" ]; then printf "username=x-access-token\npassword=%s\n" "$t"; fi; }; f'
+      GIT_CONFIG_VALUE_2: '!f() { test "$1" = get || exit 0; proto=; host=; while IFS= read -r l && [ -n "$l" ]; do case "$l" in protocol=*) proto=${l#protocol=};; host=*) host=${l#host=};; esac; done; t=${SHIPWRIGHT_PUSH_TOKEN:-${GITHUB_TOKEN:-$GH_TOKEN}}; if [ "$proto" = https ] && [ "$host" = github.com ] && [ -n "$t" ]; then printf "username=x-access-token\npassword=%s\n" "$t"; fi; }; f'
       GIT_CONFIG_KEY_3: core.hooksPath
       GIT_CONFIG_VALUE_3: /dev/null
       GIT_CONFIG_KEY_4: core.fsmonitor
       GIT_CONFIG_VALUE_4: "false"
       CLAUDE_CODE_OAUTH_TOKEN: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
       # SHIPWRIGHT_GH_TOKEN (a fine-grained token or GitHub App token with contents, pull requests,
-      # issues and workflows write on this repository), when set, does the run's pushes and opens its
-      # PR. GitHub starts no workflows for pushes and PRs made with the built-in GITHUB_TOKEN, so
-      # without it a pipeline PR gets no CI. Agents never see either token (agent-exec.sh, F9).
-      GITHUB_TOKEN: ${{ secrets.SHIPWRIGHT_GH_TOKEN || secrets.GITHUB_TOKEN }}
+      # issues and workflows write on this repository), when set, does the run's git pushes, opens its
+      # PR and merges it. GitHub starts no workflows for pushes and PRs made with the built-in
+      # GITHUB_TOKEN, so without it a pipeline PR gets no CI. Issue comments stay on the built-in
+      # token: SHIPWRIGHT-* markers are trusted only from github-actions[bot] (ADR-0007), and a
+      # personal token would sign them as a person, so the watchdog, start cap and retries would
+      # not see them. Agents never see either token (agent-exec.sh, F9).
+      GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+      SHIPWRIGHT_PUSH_TOKEN: ${{ secrets.SHIPWRIGHT_GH_TOKEN }}
       # A pipeline PR merges only on green CI: no checks at all is never "done" (steward) and never
       # merged (merge stage). Without SHIPWRIGHT_GH_TOKEN such PRs wait open for a person.
       SW_REQUIRE_CI: "1"

@@ -261,7 +261,7 @@ _build_run_loop() {
     _empty_gh=$(mktemp -d "${TMPDIR:-/tmp}/sw-nogh.XXXXXX") || return 1
     env -u GH_TOKEN -u GITHUB_TOKEN -u GH_ENTERPRISE_TOKEN -u GITHUB_PAT \
         -u SHIPWRIGHT_FLEET_TOKEN -u SHIPWRIGHT_FLEET_TOKEN_FILE -u SSH_AUTH_SOCK \
-        -u SW_PIPELINE_PUSH_URL GH_CONFIG_DIR="$_empty_gh" GIT_CONFIG_GLOBAL=/dev/null \
+        -u SW_PIPELINE_PUSH_URL -u SHIPWRIGHT_PUSH_TOKEN GH_CONFIG_DIR="$_empty_gh" GIT_CONFIG_GLOBAL=/dev/null \
         GIT_AUTHOR_NAME=shipwright-agent GIT_AUTHOR_EMAIL=shipwright-agent@localhost \
         GIT_COMMITTER_NAME=shipwright-agent GIT_COMMITTER_EMAIL=shipwright-agent@localhost \
         GIT_TERMINAL_PROMPT=0 "$loop_script" "$@" < /dev/null &
