@@ -1,7 +1,7 @@
 {
   "baselines": {
-    "build_duration_s": 2312,
-    "test_duration_s": 5477
+    "build_duration_s": 4361,
+    "test_duration_s": 495
   },
-  "last_updated": "2026-11-29T02:58:03Z"
+  "last_updated": "2026-11-29T07:00:46Z"
 }
