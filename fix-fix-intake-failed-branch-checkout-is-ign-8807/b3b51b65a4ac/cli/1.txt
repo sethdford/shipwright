@@ -1,0 +1,60 @@
+$ ./scripts/sw --help
+shipwright v4.1.0 — Orchestrate AI Coding Teams  (alias: sw)
+
+USAGE
+  shipwright <command> [options]    (alias: sw)
+
+GETTING STARTED
+  init                  One-command setup — tmux, CLI, templates, hooks
+  setup                 Guided interactive setup
+  doctor                Validate your setup and check for issues
+
+EVERYDAY COMMANDS
+  session [name]         Create a tmux window for a Claude agent team
+  loop "goal" [opts]     Continuous agent loop — run until goal achieved
+  pipeline <cmd>          Full delivery pipeline — issue to merged PR
+  daemon <cmd>            Issue watcher — auto-process GitHub issues
+  status [--json]         Show running teams and agents
+  ps                      Show agent processes
+  logs [team] [opts]      View and search agent pane logs
+  prep [options]           Generate .claude/ configs for any repo
+
+COMMAND GROUPS  (use: shipwright <group> help)
+  agent     recruit, swarm, standup, guild, oversight
+  quality   code-review, security-audit, testgen, hygiene
+  observe   vitals, dora, retro, stream, activity, replay
+  release   release, release-manager, changelog, deploy
+  intel     predict, intelligence, strategic, optimize
+
+OPERATIONS
+  fleet <cmd>            Multi-repo orchestration
+  fix "goal" [opts]      Bulk fix across multiple repos
+  dashboard <cmd>         Real-time WebSocket dashboard
+  cost <cmd>              Token usage, budgets, model routing
+  memory <cmd>            Persistent learning from pipeline runs
+
+INTEGRATIONS
+  github                 Repo context, security, blame
+  jira <cmd>              Bidirectional Jira sync
+  linear <cmd>            Bidirectional Linear sync
+  ci <cmd>                CI/CD workflow generation
+
+MAINTENANCE
+  cleanup [--force]       Clean up orphaned sessions
+  upgrade [--apply]       Check for and apply updates
+  templates [list|show]   Manage team composition templates
+  version                 Show/bump/check version
+
+QUICK START
+  shipwright loop "Build auth" --test-cmd "npm test"
+  shipwright pipeline start --issue 123
+  shipwright daemon start --detach
+
+TMUX KEYBINDINGS
+  prefix + T           Launch a team session
+  prefix + Ctrl-t      Show team dashboard
+
+Run shipwright help --all for the full command list (80+ commands)
+Docs: https://sethdford.github.io/shipwright  |  GitHub: https://github.com/sethdford/shipwright
+
+[exit 0]
