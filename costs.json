@@ -1,4 +1,19 @@
 {
-  "entries": [],
+  "entries": [
+    {
+      "input_tokens": 2043973,
+      "output_tokens": 52581,
+      "model": "sonnet",
+      "stage": "pipeline",
+      "issue": "8803",
+      "cost_usd": 4.0163,
+      "cost_source": "reported",
+      "ts": "2026-11-29T17:52:53Z",
+      "ts_epoch": 1795974774,
+      "pr": 8839,
+      "pipeline_id": "pipeline-4733-8803",
+      "repo": "sethdford/shipwright"
+    }
+  ],
   "summary": {}
 }

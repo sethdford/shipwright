@@ -1,1 +1,33 @@
-{"common_patterns":[],"cross_repo_learnings":[]}
+{
+  "common_patterns": [
+    {
+      "pattern": "✓ sw-lib-error-actionability-test                0s",
+      "promoted_at": "2026-11-29T17:52:53Z",
+      "category": "general",
+      "source": "aggregate"
+    }
+  ],
+  "cross_repo_learnings": [
+    {
+      "repo": "sethdford/shipwright",
+      "type": "review_feedback",
+      "bugs": 3,
+      "warnings": 5,
+      "captured_at": "2026-11-29T17:52:11Z"
+    },
+    {
+      "repo": "sethdford/shipwright",
+      "type": "review_feedback",
+      "bugs": 3,
+      "warnings": 5,
+      "captured_at": "2026-11-29T17:52:40Z"
+    },
+    {
+      "repo": "sethdford/shipwright",
+      "type": "review_feedback",
+      "bugs": 3,
+      "warnings": 5,
+      "captured_at": "2026-11-29T17:52:53Z"
+    }
+  ]
+}

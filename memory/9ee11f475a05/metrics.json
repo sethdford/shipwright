@@ -1,7 +1,9 @@
 {
   "baselines": {
-    "build_duration_s": 2424,
-    "test_duration_s": 489
+    "build_duration_s": 7223,
+    "test_duration_s": 376,
+    "total_cost_usd": 4.0163,
+    "iterations": 1
   },
-  "last_updated": "2026-11-29T15:04:01Z"
+  "last_updated": "2026-11-29T17:52:41Z"
 }

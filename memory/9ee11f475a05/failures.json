@@ -1,3 +1,12 @@
 {
-  "failures": []
+  "failures": [
+    {
+      "stage": "test",
+      "pattern": "✓ sw-lib-error-actionability-test                0s",
+      "root_cause": "",
+      "fix": "",
+      "seen_count": 3,
+      "last_seen": "2026-11-29T17:52:53Z"
+    }
+  ]
 }
