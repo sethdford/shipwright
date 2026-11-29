@@ -5601,3 +5601,8 @@
 {"ts":"2026-11-29T00:09:40Z","ts_epoch":1795910980,"type":"stage.failed","event_id":"evt-1795910980-3442664255","payload":"{\"stage\":\"pr\",\"issue\":\"8807\",\"timing\":\"1s\"}"}
 {"ts":"2026-11-29T00:09:40Z","ts_epoch":1795910980,"type":"stage.failed","issue":8807,"stage":"pr","duration_s":3,"error":"  193 passed  0 failed  0 timed out  (193 suites, 295s)","error_class":"infrastructure"}
 {"ts":"2026-11-29T00:09:40Z","ts_epoch":1795910980,"type":"vitals.snapshot","issue":8807,"stage":"pr","iteration":0,"diff_lines":0,"no_progress":0}
+{"ts":"2026-11-29T00:09:15Z","ts_epoch":1795910955,"type":"hygiene_platform_refactor","hardcoded":49,"fallback":74,"todo":53}
+{"ts":"2026-11-29T00:09:59Z","ts_epoch":1795910999,"type":"strategic.issue_refused","title":"Pre-build gate: refuse to start the build loop when the test or lint command is missing, and report it as a distinct failure class"}
+{"ts":"2026-11-29T00:10:02Z","ts_epoch":1795911002,"type":"strategic.issue_refused","title":"Quarantine issues after N consecutive build-loop failures, using the existing hold-label list"}
+{"ts":"2026-11-29T00:10:05Z","ts_epoch":1795911005,"type":"strategic.issue_refused","title":"Add a per-stage success and failure scoreboard from events.jsonl to `shipwright dora`"}
+{"ts":"2026-11-29T00:10:05Z","ts_epoch":1795911005,"type":"strategic.cycle_complete","issues_created":0,"issues_skipped":3}
