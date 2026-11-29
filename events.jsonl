@@ -6159,3 +6159,5 @@
 {"ts":"2026-11-29T17:52:53Z","ts_epoch":1795974773,"type":"pipeline.cost","issue":8803,"pr":8839,"pipeline_id":"pipeline-4733-8803","input_tokens":2043973,"output_tokens":52581,"model":"sonnet","cost_usd":4.0163,"cost_source":"reported"}
 {"ts":"2026-11-29T17:52:54Z","ts_epoch":1795974774,"type":"cost.record","input_tokens":2043973,"output_tokens":52581,"model":"sonnet","stage":"pipeline","issue":8803,"pr":8839,"pipeline_id":"pipeline-4733-8803","cost_usd":4.0163,"cost_source":"reported"}
 {"ts":"2026-11-29T17:52:54Z","ts_epoch":1795974774,"type":"intelligence.prediction_validated","metric":"cost","predicted":4.2,"actual":4.0163,"delta":0.18}
+{"ts":"2026-11-29T17:54:56Z","ts_epoch":1795974896,"type":"regression.check","status":"pass","regressions":0,"improvements":2}
+{"ts":"2026-11-29T17:56:30Z","ts_epoch":1795974990,"type":"regression.baseline","timestamp":"2026-11-29T17:56:30Z","test_count":0,"pass_rate":0,"script_count":312,"total_lines":294960}
