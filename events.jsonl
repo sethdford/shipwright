@@ -5711,3 +5711,4 @@
 {"ts":"2026-11-29T03:16:37Z","ts_epoch":1795922197,"type":"repo_model.brief","arm":"on","files":"scripts/lib/pipeline-stages-intake.sh,scripts/lib/pipeline-github.sh,scripts/lib/intent-analysis.sh,scripts/lib/pipeline-execution.sh,scripts/sw-test-all.sh,tools/arch/findings-ratchet.ts,src/adapters/github/git-proof-branch.ts,src/adapters/git/git-acceptance-workspace.ts","semantic":"off","extracted":1077}
 {"ts":"2026-11-29T03:16:37Z","ts_epoch":1795922197,"type":"loop.context_efficiency","iteration":1,"raw_prompt_chars":21396,"trimmed_prompt_chars":21396,"trim_ratio":0.0,"budget_utilization":10.7,"budget_chars":200000,"job_id":"standard"}
 {"ts":"2026-11-29T03:16:38Z","ts_epoch":1795922198,"type":"repo_model.mcp_attached","arm":"on"}
+{"ts":"2026-11-29T04:03:41Z","ts_epoch":1795925021,"type":"hygiene_platform_refactor","hardcoded":49,"fallback":74,"todo":53}
