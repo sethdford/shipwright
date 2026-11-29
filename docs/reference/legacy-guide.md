@@ -816,6 +816,7 @@ Most commands are bash. The dashboard server and the commands routed through `ru
 | `scripts/sw-guild-test.sh` | 158 | Knowledge guilds & cross-team learning tests |
 | `scripts/sw-heartbeat-test.sh` | 584 | Validate heartbeat lifecycle, |
 | `scripts/sw-hello-test.sh` | 110 | Hello Command Test Suite |
+| `scripts/sw-holdout-gitignore-test.sh` | 109 |  |
 | `scripts/sw-hygiene-test.sh` | 199 | Repository Organization & Cleanup tests |
 | `scripts/sw-incident-test.sh` | 433 | Validate incident detection & response |
 | `scripts/sw-init-test.sh` | 657 | E2E validation of init/setup flow |
@@ -850,7 +851,7 @@ Most commands are bash. The dashboard server and the commands routed through `ru
 | `scripts/sw-lib-pipeline-quality-checks-test.sh` | 229 | Unit tests for quality |
 | `scripts/sw-lib-pipeline-router-test.sh` | 127 | ADR-0014 adaptive compute router |
 | `scripts/sw-lib-pipeline-stages-intake-checkout-test.sh` | 158 | failed branch checkout fails intake |
-| `scripts/sw-lib-pipeline-stages-test.sh` | 398 | Unit tests for stage functions |
+| `scripts/sw-lib-pipeline-stages-test.sh` | 412 | Unit tests for stage functions |
 | `scripts/sw-lib-pipeline-state-test.sh` | 310 | Unit tests for pipeline state |
 | `scripts/sw-lib-pr-content-test.sh` | 130 | PR titles, bodies and artifact scrubbing |
 | `scripts/sw-lib-pr-steward-test.sh` | 256 | fix CI and answer reviews after the PR |
