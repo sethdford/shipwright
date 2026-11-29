@@ -5867,3 +5867,8 @@
 {"ts":"2026-11-29T07:11:05Z","ts_epoch":1795936265,"type":"stage.failed","event_id":"evt-1795936265-562725617","payload":"{\"stage\":\"compound_quality\",\"issue\":\"8807\",\"timing\":\"1h 44m 19s\"}"}
 {"ts":"2026-11-29T07:11:06Z","ts_epoch":1795936266,"type":"stage.failed","issue":8807,"stage":"compound_quality","duration_s":6262,"error":"  195 passed  0 failed  0 timed out  (195 suites, 348s)","error_class":"infrastructure"}
 {"ts":"2026-11-29T07:11:06Z","ts_epoch":1795936266,"type":"vitals.snapshot","issue":8807,"stage":"compound_quality","iteration":0,"diff_lines":0,"no_progress":0}
+{"ts":"2026-11-29T08:03:36Z","ts_epoch":1795939416,"type":"hygiene_platform_refactor","hardcoded":49,"fallback":74,"todo":53}
+{"ts":"2026-11-29T08:04:33Z","ts_epoch":1795939473,"type":"strategic.issue_refused","title":"Add test suites for the four untested scripts (event-schema-sync, tmux-role-color, tmux-status, tracker-github)"}
+{"ts":"2026-11-29T08:04:37Z","ts_epoch":1795939477,"type":"strategic.issue_refused","title":"Record failure stage and reason in the strategic-issue outcome ledger"}
+{"ts":"2026-11-29T08:04:40Z","ts_epoch":1795939480,"type":"strategic.issue_refused","title":"Pure `preflight` domain check for missing or unrunnable test/lint commands in the quality context"}
+{"ts":"2026-11-29T08:04:40Z","ts_epoch":1795939480,"type":"strategic.cycle_complete","issues_created":0,"issues_skipped":3}
