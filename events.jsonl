@@ -6285,3 +6285,8 @@
 {"ts":"2026-11-29T18:17:20Z","ts_epoch":1795976240,"type":"pipeline.cost","issue":8800,"pr":"","pipeline_id":"pipeline-4693-8800","input_tokens":0,"output_tokens":0,"model":"sonnet","cost_usd":0.0000,"cost_source":"estimated"}
 {"ts":"2026-11-29T18:17:20Z","ts_epoch":1795976240,"type":"cost.record","input_tokens":0,"output_tokens":0,"model":"sonnet","stage":"pipeline","issue":8800,"pr":"","pipeline_id":"pipeline-4693-8800","cost_usd":0.0000,"cost_source":"estimated"}
 {"ts":"2026-11-29T18:17:20Z","ts_epoch":1795976240,"type":"intelligence.prediction_validated","metric":"cost","predicted":6.5,"actual":0.0000,"delta":6.50}
+{"ts":"2026-11-29T20:03:10Z","ts_epoch":1795982590,"type":"hygiene_platform_refactor","hardcoded":49,"fallback":74,"todo":53}
+{"ts":"2026-11-29T20:03:53Z","ts_epoch":1795982633,"type":"strategic.issue_refused","title":"Pipeline preflight: verify test and lint commands exist and run before the build loop starts"}
+{"ts":"2026-11-29T20:03:55Z","ts_epoch":1795982635,"type":"strategic.issue_refused","title":"Use one atomic, locked writer for pipeline state across parallel pipelines"}
+{"ts":"2026-11-29T20:03:59Z","ts_epoch":1795982639,"type":"strategic.issue_refused","title":"Unify failure classification behind one TS classifier with a parity-tested bash shim"}
+{"ts":"2026-11-29T20:03:59Z","ts_epoch":1795982639,"type":"strategic.cycle_complete","issues_created":0,"issues_skipped":3}
