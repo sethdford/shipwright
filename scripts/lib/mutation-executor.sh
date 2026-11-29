@@ -165,6 +165,11 @@ _write_mutation() {
 # Input: $1 = mutation dir, $2 = test command, $3 = project root
 # Output: results written to mutation dir, summary echoed as JSON
 
+# _mutation_run_tests PROJECT_ROOT TEST_CMD — one test run under MUTATION_TIMEOUT; its exit status.
+_mutation_run_tests() {
+    (cd "$1" && sw_test_gate_env timeout "$MUTATION_TIMEOUT" bash -c "$2" > /dev/null 2>&1)
+}
+
 mutation_execute() {
     local mut_dir="${1:-$MUTATION_DIR}"
     local test_cmd="${2:-}"
@@ -181,13 +186,18 @@ mutation_execute() {
         return 0
     fi
 
-    local total=0 killed=0 survived=0 errors=0
+    local total=0 killed=0 survived=0 errors=0 timeouts=0 skipped=0 slow_suite=""
 
     # Process each mutation
     local mut_file
     for mut_file in "$mut_dir"/mut_*.json; do
         [[ ! -f "$mut_file" ]] && continue
         total=$((total + 1))
+        # Once the unmutated suite itself is known to outrun the budget, every mutant would too: skip them.
+        if [[ "$slow_suite" == "1" ]]; then
+            skipped=$((skipped + 1))
+            continue
+        fi
 
         local src_file line_num sed_expr mut_id
         mut_id=$(jq -r '.id // ""' "$mut_file" 2>/dev/null || true)
@@ -232,14 +242,27 @@ mutation_execute() {
 
         # Run tests against mutant
         local test_exit=0
-        (cd "$project_root" && sw_test_gate_env timeout "$MUTATION_TIMEOUT" bash -c "$test_cmd" > /dev/null 2>&1) || test_exit=$?
+        _mutation_run_tests "$project_root" "$test_cmd" || test_exit=$?
 
         # Revert mutation
         cp "$backup_file" "$src_file" 2>/dev/null || true
         rm -f "$backup_file" 2>/dev/null || true
 
-        # Record result
-        if [[ "$test_exit" -ne 0 ]]; then
+        # A timeout kills the mutant only if the unmutated suite finishes within the budget (checked once).
+        # Counting every timeout as killed scored a suite slower than MUTATION_TIMEOUT 100% while each
+        # mutant ran to the limit (#8807 proof run: 85 mutants, 85 minutes, nothing learned).
+        if [[ "$test_exit" -eq 124 || "$test_exit" -eq 137 ]] && [[ -z "$slow_suite" ]]; then
+            local base_exit=0
+            _mutation_run_tests "$project_root" "$test_cmd" || base_exit=$?
+            slow_suite=0
+            [[ "$base_exit" -eq 124 || "$base_exit" -eq 137 ]] && slow_suite=1
+        fi
+        if [[ "$test_exit" -eq 124 || "$test_exit" -eq 137 ]] && [[ "$slow_suite" == "1" ]]; then
+            timeouts=$((timeouts + 1))
+            local tmp_mut
+            tmp_mut=$(mktemp 2>/dev/null || echo "${TMPDIR:-/tmp}/mut-result.$$.tmp")
+            jq '. + {"result":"timeout"}' "$mut_file" > "$tmp_mut" 2>/dev/null && mv "$tmp_mut" "$mut_file" 2>/dev/null || rm -f "$tmp_mut" 2>/dev/null
+        elif [[ "$test_exit" -ne 0 ]]; then
             killed=$((killed + 1))
             # Update mutation file with result
             local tmp_mut
@@ -255,12 +278,14 @@ mutation_execute() {
 
     if [[ "$(type -t emit_event 2>/dev/null)" == "function" ]]; then
         emit_event "mutation.executed" \
-            "total=$total" "killed=$killed" "survived=$survived" "errors=$errors" 2>/dev/null || true
+            "total=$total" "killed=$killed" "survived=$survived" "errors=$errors" \
+            "timeouts=$timeouts" "skipped=$skipped" 2>/dev/null || true
     fi
 
     jq -n --argjson total "$total" --argjson killed "$killed" \
         --argjson survived "$survived" --argjson errors "$errors" \
-        '{"killed":$killed,"survived":$survived,"errors":$errors,"total":$total}'
+        --argjson timeouts "$timeouts" --argjson skipped "$skipped" \
+        '{"killed":$killed,"survived":$survived,"errors":$errors,"timeouts":$timeouts,"skipped":$skipped,"total":$total}'
 }
 
 # ─── Mutation Report ─────────────────────────────────────────────────────────

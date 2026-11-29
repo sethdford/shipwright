@@ -101,6 +101,18 @@ result=$(run_new_function_test_check 2>/dev/null)
 assert_eq "No new functions in diff returns 0" "0" "$result"
 cd - >/dev/null
 
+NEW_FN_DIFF="$TEST_TEMP_DIR/new-fn.diff"
+NEW_TEST_DIFF="$TEST_TEMP_DIR/new-test.diff"
+printf '%s\n' 'diff --git a/scripts/lib/x.sh b/scripts/lib/x.sh' '--- a/scripts/lib/x.sh' '+++ b/scripts/lib/x.sh' '@@ -1 +1,2 @@' '+helper_fn() {' > "$NEW_FN_DIFF"
+cat "$NEW_FN_DIFF" > "$NEW_TEST_DIFF"
+printf '%s\n' 'diff --git a/scripts/sw-x-test.sh b/scripts/sw-x-test.sh' 'new file mode 100755' '--- /dev/null' '+++ b/scripts/sw-x-test.sh' '@@ -0,0 +1 @@' '+echo ok' >> "$NEW_TEST_DIFF"
+# shellcheck disable=SC2329  # git and warn are called by run_new_function_test_check
+new_fn_check() { # diff-file; a real-looking warn on stdout, as helpers.sh has it
+    ( _diff="$1"; git() { cat "$_diff"; }; warn() { echo "WARN $*"; }; run_new_function_test_check 2>/dev/null )
+}
+assert_eq "a new function with no test file counts as untested (stdout is only the count)" "1" "$(new_fn_check "$NEW_FN_DIFF")"
+assert_eq "a newly added test file (--- /dev/null) counts as a test change" "0" "$(new_fn_check "$NEW_TEST_DIFF")"
+
 # ═══════════════════════════════════════════════════════════════════════════════
 # run_atomic_write_check
 # ═══════════════════════════════════════════════════════════════════════════════
