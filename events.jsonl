@@ -5872,3 +5872,8 @@
 {"ts":"2026-11-29T08:04:37Z","ts_epoch":1795939477,"type":"strategic.issue_refused","title":"Record failure stage and reason in the strategic-issue outcome ledger"}
 {"ts":"2026-11-29T08:04:40Z","ts_epoch":1795939480,"type":"strategic.issue_refused","title":"Pure `preflight` domain check for missing or unrunnable test/lint commands in the quality context"}
 {"ts":"2026-11-29T08:04:40Z","ts_epoch":1795939480,"type":"strategic.cycle_complete","issues_created":0,"issues_skipped":3}
+{"ts":"2026-11-29T12:04:36Z","ts_epoch":1795953876,"type":"hygiene_platform_refactor","hardcoded":49,"fallback":74,"todo":53}
+{"ts":"2026-11-29T12:05:54Z","ts_epoch":1795953954,"type":"strategic.issue_refused","title":"Add a pre-dispatch \"build-readiness\" gate that verifies test and lint commands run before the daemon spends build iterations"}
+{"ts":"2026-11-29T12:05:58Z","ts_epoch":1795953958,"type":"strategic.issue_refused","title":"Make pipeline state writes atomic and fenced, and cover parallel-pipeline races with a regression test"}
+{"ts":"2026-11-29T12:06:01Z","ts_epoch":1795953961,"type":"strategic.issue_refused","title":"Consolidate the bash and TS failure classifiers into one table-driven classifier with a recorded accuracy corpus"}
+{"ts":"2026-11-29T12:06:01Z","ts_epoch":1795953961,"type":"strategic.cycle_complete","issues_created":0,"issues_skipped":3}
