@@ -10,11 +10,11 @@
     "astro": "astro"
   },
   "dependencies": {
-    "@astrojs/starlight": "^0.42.6",
-    "astro": "^7.4.2",
+    "@astrojs/starlight": "^0.43.2",
+    "astro": "^7.4.13",
     "sharp": "^0.35.5"
   },
   "devDependencies": {
-    "starlight-links-validator": "0.27.0"
+    "starlight-links-validator": "0.27.1"
   }
 }
