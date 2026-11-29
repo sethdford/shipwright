@@ -23,7 +23,7 @@ intake gate ─► router ─► … plan (+ repo model) … ─► acceptance t
 
 | Stage                 | What Happens                                                                 |
 | --------------------- | ---------------------------------------------------------------------------- |
-| **intake**            | Fetch issue metadata from GitHub, or parse the goal description. Issue text is sanitized, and clear injection attempts stop here |
+| **intake**            | Fetch issue metadata from GitHub, or parse the goal description. Issue text is sanitized, and clear injection attempts stop here. If the branch cannot be checked out, intake fails (`intake.checkout_failed`) |
 | **spec_generation**   | Turn the issue or goal into acceptance criteria and edge cases               |
 | **plan**              | Claude generates an implementation plan, with a repository-model brief of the likely files |
 | **design**            | Design interfaces, data models, and API contracts                            |

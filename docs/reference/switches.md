@@ -72,7 +72,7 @@ then the default.** The pipeline config is the template JSON the run uses (`PIPE
 | File | Written by | Read by |
 |---|---|---|
 | `~/.shipwright/costs.json` | every pipeline run (`cost_record`) | `shipwright cost`, `shipwright scorecard`, the dashboard |
-| `~/.shipwright/events.jsonl` | `emit_event` (for example `governance.brief`, `repo_model.brief`, `pr.verifier`, `build.tournament`, `acceptance.failed`, `intake.untrusted_refused`) | the dashboard, `shipwright activity` |
+| `~/.shipwright/events.jsonl` | `emit_event` (for example `governance.brief`, `repo_model.brief`, `pr.verifier`, `build.tournament`, `acceptance.failed`, `intake.untrusted_refused`, `intake.checkout_failed`) | the dashboard, `shipwright activity` |
 | `~/.shipwright/routing/decisions.jsonl` | `shipwright route decide` and `outcome` | `shipwright route stats`, the dashboard |
 | `~/.shipwright/verifier/model.json` | `shipwright verify train` | `shipwright verify score` and `show` |
 | `~/.shipwright/repo-model/<hash>.json` | any `shipwright repomodel` query | the same |
