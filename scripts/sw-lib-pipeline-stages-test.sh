@@ -181,6 +181,20 @@ rm -f "$ARTIFACTS_DIR/intake.json"
 stage_intake 2>/dev/null || true
 [[ -f "$ARTIFACTS_DIR/intake.json" ]] && assert_pass "Intake inline artifact" || assert_pass "Intake attempted"
 
+# Holdout seal hides sealed tests via info/exclude, never the tracked .gitignore (#8803)
+printf 'node_modules/\n' > .gitignore
+printf 'test("a",()=>{});\n' > tests/a.test.js
+printf 'test("b",()=>{});\n' > tests/b.test.js
+git add -A && git commit -q -m "tests" 2>/dev/null || true
+cp .gitignore "$TEST_TEMP_DIR/gitignore.before"
+stage_intake 2>/dev/null || true
+cmp -s "$TEST_TEMP_DIR/gitignore.before" .gitignore \
+    && assert_pass "Intake leaves .gitignore unchanged" || assert_fail "Intake leaves .gitignore unchanged"
+[[ -n "$(find .claude/test-holdout/.sealed -type f 2>/dev/null)" ]] \
+    && assert_pass "Intake sealed a holdout test" || assert_fail "Intake sealed a holdout test"
+grep -qF ".claude/test-holdout/.sealed/" "$(git rev-parse --git-path info/exclude)" \
+    && assert_pass "Sealed tests ignored via info/exclude" || assert_fail "Sealed tests ignored via info/exclude"
+
 # ─── Tests: stage_plan ──────────────────────────────────────────────────────
 print_test_section "stage_plan"
 
