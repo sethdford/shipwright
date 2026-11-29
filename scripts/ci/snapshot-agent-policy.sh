@@ -13,7 +13,14 @@ set -euo pipefail
 : "${GITHUB_ENV:?GITHUB_ENV must be set (GitHub Actions)}"
 dest="$RUNNER_TEMP/agent-permissions.json"
 
-git fetch --no-tags --depth=1 origin main
+# --depth=1 only where the checkout is already shallow (the triage job). On the pipeline job's full clone it
+# would write .git/shallow and graft the fetched main tip as a root commit: once main has moved since dispatch,
+# origin/main then shares no history with HEAD, and the pr stage's rebase replays every commit and conflicts.
+if [[ "$(git rev-parse --is-shallow-repository)" == "true" ]]; then
+    git fetch --no-tags --depth=1 origin main
+else
+    git fetch --no-tags origin main
+fi
 if git cat-file -e "FETCH_HEAD:config/agent-permissions.json" 2>/dev/null; then
     git show "FETCH_HEAD:config/agent-permissions.json" > "$dest"
     echo "agent policy: snapshot from origin/main"
