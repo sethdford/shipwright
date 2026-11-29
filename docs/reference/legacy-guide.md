@@ -847,7 +847,7 @@ Most commands are bash. The dashboard server and the commands routed through `ru
 | `scripts/sw-lib-patch-handoff-test.sh` | 471 | agent output crosses only as a patch |
 | `scripts/sw-lib-pipeline-detection-test.sh` | 483 | Unit tests for detection fns |
 | `scripts/sw-lib-pipeline-intelligence-test.sh` | 411 | Unit tests for intelligence |
-| `scripts/sw-lib-pipeline-quality-checks-test.sh` | 197 | Unit tests for quality |
+| `scripts/sw-lib-pipeline-quality-checks-test.sh` | 209 | Unit tests for quality |
 | `scripts/sw-lib-pipeline-router-test.sh` | 127 | ADR-0014 adaptive compute router |
 | `scripts/sw-lib-pipeline-stages-test.sh` | 398 | Unit tests for stage functions |
 | `scripts/sw-lib-pipeline-state-test.sh` | 310 | Unit tests for pipeline state |
@@ -872,7 +872,7 @@ Most commands are bash. The dashboard server and the commands routed through `ru
 | `scripts/sw-memory-test.sh` | 905 | Unit tests for memory system & cost tracking |
 | `scripts/sw-mission-control-test.sh` | 154 | Validate mission control dashboard |
 | `scripts/sw-model-router-test.sh` | 314 | Intelligent model routing & optimization |
-| `scripts/sw-mutation-executor-test.sh` | 311 | Mutation Testing Engine Test Suite |
+| `scripts/sw-mutation-executor-test.sh` | 342 | Mutation Testing Engine Test Suite |
 | `scripts/sw-otel-test.sh` | 147 | OpenTelemetry observability |
 | `scripts/sw-outcome-feedback-test.sh` | 432 | Unit tests for review capture & quality |
 | `scripts/sw-oversight-test.sh` | 165 | Quality oversight board tests |
