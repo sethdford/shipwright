@@ -292,6 +292,35 @@ test_max_mutants_limit() {
     fi
 }
 
+# ─── Test: a suite slower than the budget is inconclusive, not 100% killed ──
+test_execute_slow_suite_inconclusive() {
+    local src="$TEST_DIR/src-slow.sh"
+    printf '%s\n' '#!/usr/bin/env bash' 'a() { [[ "$1" == "x" ]] && [[ "$2" == "y" ]]; }' 'b() { [[ "$1" != "z" ]]; }' > "$src"
+    local mut_dir="$TEST_DIR/muts-slow"
+    mutation_generate "$src" "$mut_dir" >/dev/null 2>&1
+    local result
+    result=$(MUTATION_TIMEOUT=1 mutation_execute "$mut_dir" "sleep 5" "$TEST_DIR" 2>/dev/null)
+    assert_equals "0" "$(echo "$result" | jq -r '.killed')" "a timed-out suite kills no mutant"
+    assert_equals "1" "$(echo "$result" | jq -r '.timeouts')" "one mutant times out"
+    assert_equals "$(( $(echo "$result" | jq -r '.total') - 1 ))" "$(echo "$result" | jq -r '.skipped')" \
+        "the remaining mutants are skipped once the unmutated suite is too slow"
+}
+
+# ─── Test: a mutant that hangs a fast suite is still killed ─────────────────
+test_execute_hanging_mutant_killed() {
+    local src="$TEST_DIR/src-hang.sh"
+    printf '%s\n' '#!/usr/bin/env bash' 'stop() { [[ "$1" == "go" ]]; }' > "$src"
+    local mut_dir="$TEST_DIR/muts-hang"
+    mutation_generate "$src" "$mut_dir" >/dev/null 2>&1
+    local test_script="$TEST_DIR/test-hang.sh"
+    # Loops forever when the mutant flips == to !=; returns at once on the original.
+    printf '%s\n' "source \"$src\"" 'while ! stop go; do sleep 1; done' > "$test_script"
+    local result
+    result=$(MUTATION_TIMEOUT=2 mutation_execute "$mut_dir" "bash $test_script" "$TEST_DIR" 2>/dev/null)
+    assert_equals "0" "$(echo "$result" | jq -r '.timeouts')" "no inconclusive timeouts when the unmutated suite is fast"
+    assert_equals "$(echo "$result" | jq -r '.total')" "$(echo "$result" | jq -r '.killed')" "the hanging mutant counts as killed"
+}
+
 # ─── Main ───────────────────────────────────────────────────────────────────
 echo "sw-mutation-executor-test.sh"
 test_module_loads
@@ -304,6 +333,8 @@ test_execute_no_cmd
 test_report_json
 test_report_weak_files
 test_max_mutants_limit
+test_execute_slow_suite_inconclusive
+test_execute_hanging_mutant_killed
 
 echo ""
 echo "PASS: $PASS"

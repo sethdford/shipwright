@@ -164,7 +164,8 @@ run_new_function_test_check() {
 
     # For each new function, check if test files were modified
     local test_files_modified=0
-    test_files_modified=$(echo "$diff_content" | grep -c '\-\-\-.*test\|\.test\.\|_test\.' || true)
+    # From the file headers: a new test file has `--- /dev/null` and only its `+++ b/` line names it.
+    test_files_modified=$(echo "$diff_content" | grep -cE '^(\+\+\+|---) [ab]/.*test' || true)
 
     # Simple heuristic: if we have new functions but no test file modifications, warn
     if [[ "$test_files_modified" -eq 0 ]]; then
@@ -175,7 +176,8 @@ run_new_function_test_check() {
     fi
 
     if [[ "$untested_functions" -gt 0 ]]; then
-        warn "New functions without tests: ${details}"
+        # stderr: the caller reads this function's stdout as the count.
+        warn "New functions without tests: ${details}" >&2
     fi
 
     echo "$untested_functions"

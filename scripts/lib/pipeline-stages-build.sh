@@ -850,11 +850,14 @@ _stage_test_suite() {
                 info "Mutation testing: $_mut_total mutants generated, executing..."
                 local _mut_result
                 _mut_result=$(cd "$run_dir" && mutation_execute "$_mut_dir" "$test_cmd" "$run_dir" 2>/dev/null || echo '{}')
-                local _mut_killed _mut_survived
+                local _mut_killed _mut_survived _mut_timeouts
                 _mut_killed=$(echo "$_mut_result" | jq -r '.killed // 0' 2>/dev/null || echo "0")
                 _mut_survived=$(echo "$_mut_result" | jq -r '.survived // 0' 2>/dev/null || echo "0")
+                _mut_timeouts=$(echo "$_mut_result" | jq -r '.timeouts // 0' 2>/dev/null || echo "0")
                 mutation_report "$_mut_dir" "${ARTIFACTS_DIR}/mutation-report.json" >/dev/null 2>&1 || true
-                if [[ "$_mut_survived" -gt 0 ]]; then
+                if [[ "$_mut_timeouts" -gt 0 ]]; then
+                    warn "Mutation testing: inconclusive — the test command ran past MUTATION_TIMEOUT (${MUTATION_TIMEOUT:-60}s) on a mutant; the rest were skipped"
+                elif [[ "$_mut_survived" -gt 0 ]]; then
                     warn "Mutation testing: $_mut_killed killed, $_mut_survived survived (weak tests detected)"
                 else
                     success "Mutation testing: $_mut_killed/$_mut_total mutants killed"
@@ -863,6 +866,7 @@ _stage_test_suite() {
                     "issue=${ISSUE_NUMBER:-0}" \
                     "killed=$_mut_killed" \
                     "survived=$_mut_survived" \
+                    "timeouts=$_mut_timeouts" \
                     "total=$_mut_total" 2>/dev/null || true
             fi
         fi
