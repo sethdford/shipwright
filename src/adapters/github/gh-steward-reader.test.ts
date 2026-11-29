@@ -1,7 +1,7 @@
 import { expect, test } from "bun:test";
 import { z } from "zod";
 import { FakeProcessRunner, type ScriptedCall } from "../../testing/fake-process-runner";
-import { GhStewardReader, markedBy, parseLines } from "./gh-steward-reader";
+import { ACTIONS_BOT_LOGIN, GhStewardReader, markedBy, parseLines } from "./gh-steward-reader";
 
 const R = "repos/{owner}/{repo}";
 const SHA = "e".repeat(40);
@@ -31,6 +31,27 @@ test("self reads the login and rejects an empty one", async () => {
   expect(runner.calls[0]?.timeoutMs).toBeGreaterThan(0);
   const empty = new FakeProcessRunner([get("user", "\n")]);
   expect((await new GhStewardReader(empty).self()).ok).toBe(false);
+});
+
+test("self in Actions: the built-in token's 403 on GET /user means github-actions[bot]", async () => {
+  const forbidden: ScriptedCall = {
+    prefix: ["gh", "api", "-X", "GET", "user"],
+    result: {
+      exitCode: 1,
+      stdout: "",
+      stderr: "gh: Resource not accessible by integration (HTTP 403)",
+    },
+  };
+  const inActions = new GhStewardReader(new FakeProcessRunner([forbidden]), true);
+  expect(await inActions.self()).toEqual({ ok: true, value: ACTIONS_BOT_LOGIN });
+  // Outside Actions the same refusal is an auth error, and in Actions other failures stay errors.
+  const local = new GhStewardReader(new FakeProcessRunner([forbidden]));
+  expect(await local.self()).toMatchObject({ ok: false, error: { kind: "auth" } });
+  const down: ScriptedCall = {
+    prefix: ["gh", "api", "-X", "GET", "user"],
+    result: { exitCode: 1, stdout: "", stderr: "HTTP 502: Bad Gateway" },
+  };
+  expect((await new GhStewardReader(new FakeProcessRunner([down]), true).self()).ok).toBe(false);
 });
 
 test("pull maps open, closed and merged", async () => {

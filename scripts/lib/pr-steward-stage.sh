@@ -59,6 +59,8 @@ _steward_rounds() {
         if [[ "${SW_REQUIRE_CI:-0}" != "1" && "$(date +%s)" -ge "$no_checks_at" ]]; then no_checks_ok=yes; fi
         if ! _steward_inspect "$pr" "$report" "$no_checks_ok"; then
             errors=$((errors + 1))
+            # The reason (often an HTTP 403 naming a missing token permission) was only in the artifact.
+            warn "Steward: inspect failed: $(head -c 300 "${report}.err" 2>/dev/null | tr '\n' ' ')"
             [[ "$errors" -ge 3 ]] && { error "Steward: cannot read PR #${pr} from GitHub"; return 1; }
         else
             errors=0
