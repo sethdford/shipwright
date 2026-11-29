@@ -4,11 +4,14 @@ set -uo pipefail
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 LIB="$SCRIPT_DIR/lib/test-holdout.sh"
+# shellcheck source=lib/test-isolate.sh
+source "$SCRIPT_DIR/lib/test-isolate.sh"
+sw_test_isolate
 
 PASS=0
 FAIL=0
 TMP="$(mktemp -d "${TMPDIR:-/tmp}/sw-holdout-gi.XXXXXX")"
-trap 'rm -rf "$TMP"' EXIT
+trap 'rm -rf "$TMP"; sw_test_teardown' EXIT
 
 export GIT_CONFIG_GLOBAL=/dev/null GIT_CONFIG_SYSTEM=/dev/null
 export GIT_AUTHOR_NAME=t GIT_AUTHOR_EMAIL=t@example.com
