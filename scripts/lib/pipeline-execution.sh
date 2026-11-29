@@ -513,6 +513,10 @@ auto_rebase() {
         return 0
     fi
 
+    if ! git merge-base HEAD "origin/${BASE_BRANCH}" >/dev/null 2>&1; then
+        error "HEAD and origin/${BASE_BRANCH} share no history (shallow: $(git rev-parse --is-shallow-repository 2>/dev/null)) — a rebase would replay every commit"
+        return 1
+    fi
     info "Rebasing onto origin/${BASE_BRANCH} ($behind commits behind)..."
     if git rebase "origin/${BASE_BRANCH}" --quiet 2>/dev/null; then
         success "Rebase successful"
