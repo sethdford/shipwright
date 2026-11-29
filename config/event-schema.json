@@ -2587,6 +2587,13 @@
       "required": [],
       "optional": []
     },
+    "quality.negative_concerns": {
+      "required": [],
+      "optional": [
+        "critical",
+        "issue"
+      ]
+    },
     "quality.untested_functions": {
       "required": [],
       "optional": []

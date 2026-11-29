@@ -189,9 +189,16 @@ $file_contents"
     critical_count=$(grep -ciE '\[Critical\]' "$ARTIFACTS_DIR/negative-review.md" 2>/dev/null || true)
     critical_count="${critical_count:-0}"
 
+    # Advisory: this reviewer is told to assume everything breaks, reads only the diff and runs nothing,
+    # so it reports a [Critical] on nearly every change (and the count above includes a "## [Critical]"
+    # heading). As a blocker it never converged: the #8807 proof run passed tests, review, adversarial
+    # review and the compound audit (0 critical/high) twice, then failed on a "plateau" of one unverified
+    # concern. Blocking verdicts come from the adversarial review and the compound audit; these concerns
+    # still go into any rebuild's feedback (compound_rebuild_with_feedback) and the artifact.
     if [[ "$critical_count" -gt 0 ]]; then
-        warn "Negative prompting: ${critical_count} critical concerns"
-        return 1
+        warn "Negative prompting: ${critical_count} critical concern(s) (advisory) — see negative-review.md"
+        emit_event "quality.negative_concerns" "issue=${ISSUE_NUMBER:-0}" "critical=${critical_count}"
+        return 0
     fi
 
     success "Negative prompting: no critical concerns"
