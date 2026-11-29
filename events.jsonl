@@ -5993,3 +5993,4 @@
 {"ts":"2026-11-29T15:21:43Z","ts_epoch":1795965703,"type":"stage.failed","event_id":"evt-1795965703-1095947581","payload":"{\"stage\":\"steward\",\"issue\":\"8807\",\"timing\":\"2m 1s\"}"}
 {"ts":"2026-11-29T15:21:43Z","ts_epoch":1795965703,"type":"stage.failed","issue":8807,"stage":"steward","duration_s":124,"error":"  194 passed  0 failed  0 timed out  (194 suites, 343s)","error_class":"infrastructure"}
 {"ts":"2026-11-29T15:21:44Z","ts_epoch":1795965704,"type":"vitals.snapshot","issue":8807,"stage":"steward","iteration":0,"diff_lines":0,"no_progress":0}
+{"ts":"2026-11-29T16:03:15Z","ts_epoch":1795968195,"type":"hygiene_platform_refactor","hardcoded":49,"fallback":74,"todo":53}
