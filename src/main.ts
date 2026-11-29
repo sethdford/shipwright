@@ -249,7 +249,7 @@ function sharedPorts(env: Readonly<Record<string, string | undefined>>) {
     stdio,
     acceptance,
     routing: once(() => buildRoutingPorts(env)),
-    steward: once(() => buildStewardPorts(process.cwd())),
+    steward: once(() => buildStewardPorts(process.cwd(), process.env)),
     repoModel: once(() => buildRepoModelPorts(env)),
     environments: once(() => buildEnvPorts(env)),
     proof: (outDir: string | null) =>

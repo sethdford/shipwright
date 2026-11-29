@@ -409,6 +409,16 @@ jobs:
     runs-on: ubuntu-latest
     # Generous timeout — watchdog handles stuck detection via heartbeat signals
     timeout-minutes: 180
+    # The workflow-level grant plus what the steward stage reads and does with the built-in token
+    # (ADR-0017): checks and statuses on the PR head, failed job logs, and job reruns (actions: write).
+    # Without them `steward inspect` got HTTP 403 and the stage failed ("cannot read PR").
+    permissions:
+      contents: write
+      issues: write
+      pull-requests: write
+      checks: read
+      statuses: read
+      actions: write
 
     env:
       ISSUE_NUMBER: ${{ github.event.inputs.issue_number }}

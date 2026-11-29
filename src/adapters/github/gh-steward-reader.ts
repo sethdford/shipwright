@@ -101,11 +101,21 @@ const STATUS_MAP: Record<string, Pick<CheckRun, "status" | "conclusion">> = {
   error: { status: "completed", conclusion: "failure" },
 };
 
+/** The login GitHub shows for comments made with a workflow's built-in GITHUB_TOKEN. */
+export const ACTIONS_BOT_LOGIN = "github-actions[bot]";
+
 export class GhStewardReader implements StewardReader {
-  constructor(private readonly runner: ProcessRunner) {}
+  /** inActions: running in GitHub Actions (GITHUB_ACTIONS=true), where gh may hold the built-in token. */
+  constructor(
+    private readonly runner: ProcessRunner,
+    private readonly inActions = false,
+  ) {}
 
   async self(): Promise<Result<string, AdapterError>> {
     const r = await ghGet(this.runner, "user", ".login");
+    // GET /user refuses an installation token (the built-in GITHUB_TOKEN: HTTP 403), so in Actions
+    // that refusal means gh is acting as the workflow, which comments as github-actions[bot].
+    if (!r.ok && this.inActions && /HTTP 403/.test(r.error.message)) return ok(ACTIONS_BOT_LOGIN);
     if (!r.ok) return r;
     const login = r.value.trim();
     return login ? ok(login) : err({ kind: "failed", message: "gh api user returned no login" });
