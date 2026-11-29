@@ -26,6 +26,19 @@
       "ts_epoch": 1795975045,
       "pipeline_id": "pipeline-4903-8798",
       "repo": "sethdford/shipwright"
+    },
+    {
+      "input_tokens": 0,
+      "output_tokens": 0,
+      "model": "sonnet",
+      "stage": "pipeline",
+      "issue": "8804",
+      "cost_usd": 0.0000,
+      "cost_source": "estimated",
+      "ts": "2026-11-29T18:17:08Z",
+      "ts_epoch": 1795976228,
+      "pipeline_id": "pipeline-4926-8804",
+      "repo": "sethdford/shipwright"
     }
   ],
   "summary": {}
