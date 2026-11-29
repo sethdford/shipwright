@@ -42,7 +42,8 @@
       "fix": "Don't fix them in this task. Separately, update the sw-lib-models-test build-flags expectation to include '--fallback-model sonnet' (or stop emitting it), and fix the bun unit parsing in tg_parse_log and the sw-cleanup-test dry-run cases.",
       "seen_count": 13,
       "last_seen": "2026-11-28T06:58:14Z",
-      "category": "test_failure"
+      "category": "test_failure",
+      "weight": 2.25
     },
     {
       "stage": "test",
