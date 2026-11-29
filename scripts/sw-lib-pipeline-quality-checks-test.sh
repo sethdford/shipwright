@@ -114,6 +114,26 @@ assert_eq "a new function with no test file counts as untested (stdout is only t
 assert_eq "a newly added test file (--- /dev/null) counts as a test change" "0" "$(new_fn_check "$NEW_TEST_DIFF")"
 
 # ═══════════════════════════════════════════════════════════════════════════════
+# run_negative_prompting — advisory: a pessimist's [Critical] never fails the gate
+# ═══════════════════════════════════════════════════════════════════════════════
+print_test_section "run_negative_prompting"
+
+# shellcheck disable=SC2329  # git, claude_run_json and emit_event are called by run_negative_prompting
+neg_check() { # review-text -> "rc=<status> events=<emitted>"
+    (
+        _review="$1"; _events="$TEST_TEMP_DIR/neg-events"; : > "$_events"
+        git() { echo "scripts/lib/x.sh"; }
+        claude_run_json() { printf '%s\n' "$_review" > "$1"; }
+        emit_event() { echo "$1 $3" >> "$_events"; }
+        rc=0; run_negative_prompting >/dev/null 2>&1 || rc=$?
+        echo "rc=$rc events=$(tr '\n' ' ' < "$_events" | sed 's/ $//')"
+    )
+}
+assert_eq "critical concerns are advisory: passes and records the count" "rc=0 events=quality.negative_concerns critical=2" \
+    "$(neg_check "$(printf '## [Critical]\n**1. x**\n- [Critical] y\n## [Concern]\n- z')")"
+assert_eq "no critical concerns passes with no event" "rc=0 events=" "$(neg_check "- [Minor] nit")"
+
+# ═══════════════════════════════════════════════════════════════════════════════
 # run_atomic_write_check
 # ═══════════════════════════════════════════════════════════════════════════════
 print_test_section "run_atomic_write_check"

@@ -459,11 +459,7 @@ stage_compound_quality() {
             adv_json_issues=$(jq '[.[] | select(.severity == "critical" or .severity == "high")] | length' "$ARTIFACTS_DIR/adversarial-review.json" 2>/dev/null || echo "0")
             current_issue_count=$((current_issue_count + ${adv_json_issues:-0}))
         fi
-        if [[ -f "$ARTIFACTS_DIR/negative-review.md" ]]; then
-            local neg_issues
-            neg_issues=$(grep -ciE '\[Critical\]' "$ARTIFACTS_DIR/negative-review.md" 2>/dev/null || true)
-            current_issue_count=$((current_issue_count + ${neg_issues:-0}))
-        fi
+        # negative-review.md is advisory (run_negative_prompting) and not counted here.
         current_issue_count=$((current_issue_count + quality_failures))
 
         # Add compound audit cascade findings to convergence count
