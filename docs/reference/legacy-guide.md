@@ -847,7 +847,7 @@ Most commands are bash. The dashboard server and the commands routed through `ru
 | `scripts/sw-lib-patch-handoff-test.sh` | 471 | agent output crosses only as a patch |
 | `scripts/sw-lib-pipeline-detection-test.sh` | 483 | Unit tests for detection fns |
 | `scripts/sw-lib-pipeline-intelligence-test.sh` | 411 | Unit tests for intelligence |
-| `scripts/sw-lib-pipeline-quality-checks-test.sh` | 209 | Unit tests for quality |
+| `scripts/sw-lib-pipeline-quality-checks-test.sh` | 229 | Unit tests for quality |
 | `scripts/sw-lib-pipeline-router-test.sh` | 127 | ADR-0014 adaptive compute router |
 | `scripts/sw-lib-pipeline-stages-test.sh` | 398 | Unit tests for stage functions |
 | `scripts/sw-lib-pipeline-state-test.sh` | 310 | Unit tests for pipeline state |
