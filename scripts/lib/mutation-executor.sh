@@ -166,8 +166,21 @@ _write_mutation() {
 # Output: results written to mutation dir, summary echoed as JSON
 
 # _mutation_run_tests PROJECT_ROOT TEST_CMD — one test run under MUTATION_TIMEOUT; its exit status.
+# macOS has no `timeout` unless coreutils is installed; without one the old code exited 127 on every
+# mutant and counted it as killed. perl's alarm is the fallback (exit 142, read as a timeout).
 _mutation_run_tests() {
-    (cd "$1" && sw_test_gate_env timeout "$MUTATION_TIMEOUT" bash -c "$2" > /dev/null 2>&1)
+    local limit=(perl -e 'alarm shift; exec @ARGV' "$MUTATION_TIMEOUT")
+    if command -v timeout >/dev/null 2>&1; then
+        limit=(timeout "$MUTATION_TIMEOUT")
+    elif command -v gtimeout >/dev/null 2>&1; then
+        limit=(gtimeout "$MUTATION_TIMEOUT")
+    fi
+    (cd "$1" && sw_test_gate_env "${limit[@]}" bash -c "$2" > /dev/null 2>&1)
+}
+
+# _mutation_timed_out EXIT — the run hit MUTATION_TIMEOUT (timeout/gtimeout 124 or KILL 137, perl alarm 142).
+_mutation_timed_out() {
+    [[ "$1" -eq 124 || "$1" -eq 137 || "$1" -eq 142 ]]
 }
 
 mutation_execute() {
@@ -251,13 +264,13 @@ mutation_execute() {
         # A timeout kills the mutant only if the unmutated suite finishes within the budget (checked once).
         # Counting every timeout as killed scored a suite slower than MUTATION_TIMEOUT 100% while each
         # mutant ran to the limit (#8807 proof run: 85 mutants, 85 minutes, nothing learned).
-        if [[ "$test_exit" -eq 124 || "$test_exit" -eq 137 ]] && [[ -z "$slow_suite" ]]; then
+        if _mutation_timed_out "$test_exit" && [[ -z "$slow_suite" ]]; then
             local base_exit=0
             _mutation_run_tests "$project_root" "$test_cmd" || base_exit=$?
             slow_suite=0
-            [[ "$base_exit" -eq 124 || "$base_exit" -eq 137 ]] && slow_suite=1
+            _mutation_timed_out "$base_exit" && slow_suite=1
         fi
-        if [[ "$test_exit" -eq 124 || "$test_exit" -eq 137 ]] && [[ "$slow_suite" == "1" ]]; then
+        if _mutation_timed_out "$test_exit" && [[ "$slow_suite" == "1" ]]; then
             timeouts=$((timeouts + 1))
             local tmp_mut
             tmp_mut=$(mktemp 2>/dev/null || echo "${TMPDIR:-/tmp}/mut-result.$$.tmp")
