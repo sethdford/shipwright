@@ -109,10 +109,16 @@ stage_intake() {
     [[ -n "$ISSUE_NUMBER" ]] && slug="${slug}-${ISSUE_NUMBER}"
     GIT_BRANCH="${prefix}/${slug}"
 
-    git checkout -b "$GIT_BRANCH" 2>/dev/null || {
+    # A failed checkout stops intake (#8807): otherwise later commits land on the current branch.
+    if ! git checkout -b "$GIT_BRANCH" 2>/dev/null; then
         info "Branch $GIT_BRANCH exists, checking out"
-        git checkout "$GIT_BRANCH" 2>/dev/null || true
-    }
+        local _checkout_err=""
+        if ! _checkout_err=$(git checkout "$GIT_BRANCH" 2>&1); then
+            error "Cannot check out branch $GIT_BRANCH: ${_checkout_err:-git checkout failed}"
+            emit_event "intake.checkout_failed" "issue=${ISSUE_NUMBER:-0}" "branch=$GIT_BRANCH"
+            return 1
+        fi
+    fi
     success "Branch: ${BOLD}$GIT_BRANCH${RESET}"
 
     # 5. Post initial progress comment on GitHub issue
