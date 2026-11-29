@@ -178,6 +178,28 @@ holdout_partition() {
 }
 
 # ─── Seal ────────────────────────────────────────────────────────────────────
+HOLDOUT_EXCLUDE_ENTRY=".claude/test-holdout/.sealed/"
+
+# Hide sealed copies from git and git-aware search without editing a tracked file:
+# info/exclude is local to the clone, so it never reaches a commit or a PR (#8803).
+# In a linked worktree --git-path resolves to the common dir. Never fails.
+_holdout_exclude_sealed() {
+    local project_dir="${1:-.}" exclude
+    git -C "$project_dir" rev-parse --is-inside-work-tree >/dev/null 2>&1 || return 0
+    exclude=$(git -C "$project_dir" rev-parse --git-path info/exclude 2>/dev/null) || return 0
+    [[ -n "$exclude" ]] || return 0
+    case "$exclude" in /*) ;; *) exclude="${project_dir}/${exclude}" ;; esac
+    if [[ -f "$exclude" ]] && grep -qF "$HOLDOUT_EXCLUDE_ENTRY" "$exclude" 2>/dev/null; then
+        return 0
+    fi
+    mkdir -p "$(dirname "$exclude")" 2>/dev/null || return 0
+    {
+        echo "# Shipwright test holdout (sealed tests hidden from agents)"
+        echo "$HOLDOUT_EXCLUDE_ENTRY"
+    } >> "$exclude" 2>/dev/null || true
+    return 0
+}
+
 # Move holdout tests to sealed directory where agents can't read them.
 # Creates a manifest tracking original locations for restoration.
 
@@ -236,15 +258,7 @@ holdout_seal() {
 }
 EOF
 
-    # Add sealed directory to .gitignore if not already there
-    local gitignore="${project_dir}/.gitignore"
-    if [[ -f "$gitignore" ]]; then
-        if ! grep -q "test-holdout/.sealed" "$gitignore" 2>/dev/null; then
-            echo "" >> "$gitignore"
-            echo "# Shipwright test holdout (sealed tests hidden from agents)" >> "$gitignore"
-            echo ".claude/test-holdout/.sealed/" >> "$gitignore"
-        fi
-    fi
+    _holdout_exclude_sealed "$project_dir"
 
     success "Sealed ${sealed_count} holdout tests"
 
