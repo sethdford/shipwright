@@ -6343,3 +6343,7 @@
 {"ts":"2026-11-30T12:11:08Z","ts_epoch":1796040668,"type":"patrol.finding","check":"untested_script","script":"sw-event-schema-sync.sh","lines":93,"usage":0}
 {"ts":"2026-11-30T12:11:11Z","ts_epoch":1796040671,"type":"patrol.issue_refused","check":"untested_scripts","count":6}
 {"ts":"2026-11-30T12:11:14Z","ts_epoch":1796040674,"type":"patrol.meta_issue_refused","title":"[Meta] Add tests for sw-event-schema-sync.sh"}
+{"ts":"2026-11-30T16:03:22Z","ts_epoch":1796054602,"type":"hygiene_platform_refactor","hardcoded":49,"fallback":74,"todo":53}
+{"ts":"2026-11-30T16:04:10Z","ts_epoch":1796054650,"type":"strategic.issue_refused","title":"Unify pipeline state and daemon state writes behind atomic, locked helpers (single-writer contract)"}
+{"ts":"2026-11-30T16:04:13Z","ts_epoch":1796054653,"type":"strategic.issue_refused","title":"Consolidate failure classification into one TypeScript classifier consumed by retry, DORA and memory"}
+{"ts":"2026-11-30T16:04:14Z","ts_epoch":1796054654,"type":"strategic.cycle_complete","issues_created":0,"issues_skipped":3}
