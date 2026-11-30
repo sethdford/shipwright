@@ -6361,3 +6361,4 @@
 {"ts":"2026-11-30T18:10:11Z","ts_epoch":1796062211,"type":"patrol.finding","check":"untested_script","script":"sw-event-schema-sync.sh","lines":93,"usage":0}
 {"ts":"2026-11-30T18:10:14Z","ts_epoch":1796062214,"type":"patrol.issue_refused","check":"untested_scripts","count":6}
 {"ts":"2026-11-30T18:10:17Z","ts_epoch":1796062217,"type":"patrol.meta_issue_refused","title":"[Meta] Add tests for sw-event-schema-sync.sh"}
+{"ts":"2026-11-30T20:03:25Z","ts_epoch":1796069005,"type":"hygiene_platform_refactor","hardcoded":49,"fallback":74,"todo":53}
