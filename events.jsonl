@@ -6323,3 +6323,8 @@
 {"ts":"2026-11-30T06:17:53Z","ts_epoch":1796019473,"type":"patrol.finding","check":"untested_script","script":"sw-event-schema-sync.sh","lines":93,"usage":0}
 {"ts":"2026-11-30T06:17:55Z","ts_epoch":1796019475,"type":"patrol.issue_refused","check":"untested_scripts","count":6}
 {"ts":"2026-11-30T06:17:58Z","ts_epoch":1796019478,"type":"patrol.meta_issue_refused","title":"[Meta] Add tests for sw-event-schema-sync.sh"}
+{"ts":"2026-11-30T08:05:18Z","ts_epoch":1796025918,"type":"hygiene_platform_refactor","hardcoded":49,"fallback":74,"todo":53}
+{"ts":"2026-11-30T08:06:00Z","ts_epoch":1796025960,"type":"strategic.issue_refused","title":"Single build-loop gate: refuse to start iterations when test/lint commands are absent, and quarantine repeat-failing issues"}
+{"ts":"2026-11-30T08:06:03Z","ts_epoch":1796025963,"type":"strategic.issue_refused","title":"Per-stage failure-classification accuracy report built on the single TS classifier"}
+{"ts":"2026-11-30T08:06:06Z","ts_epoch":1796025966,"type":"strategic.issue_refused","title":"Cost-per-successful-pipeline in TypeScript `cost show`, with target and budget headroom"}
+{"ts":"2026-11-30T08:06:06Z","ts_epoch":1796025966,"type":"strategic.cycle_complete","issues_created":0,"issues_skipped":3}
