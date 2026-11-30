@@ -6290,3 +6290,7 @@
 {"ts":"2026-11-29T20:03:55Z","ts_epoch":1795982635,"type":"strategic.issue_refused","title":"Use one atomic, locked writer for pipeline state across parallel pipelines"}
 {"ts":"2026-11-29T20:03:59Z","ts_epoch":1795982639,"type":"strategic.issue_refused","title":"Unify failure classification behind one TS classifier with a parity-tested bash shim"}
 {"ts":"2026-11-29T20:03:59Z","ts_epoch":1795982639,"type":"strategic.cycle_complete","issues_created":0,"issues_skipped":3}
+{"ts":"2026-11-30T00:09:14Z","ts_epoch":1795997354,"type":"hygiene_platform_refactor","hardcoded":49,"fallback":74,"todo":53}
+{"ts":"2026-11-30T00:09:59Z","ts_epoch":1795997399,"type":"strategic.issue_refused","title":"Pre-build gate that fails fast when the repo's test or lint command is missing or broken"}
+{"ts":"2026-11-30T00:10:02Z","ts_epoch":1795997402,"type":"strategic.issue_refused","title":"Show cost per successful pipeline against the $5 target in `shipwright cost show`"}
+{"ts":"2026-11-30T00:10:02Z","ts_epoch":1795997402,"type":"strategic.cycle_complete","issues_created":0,"issues_skipped":3}
