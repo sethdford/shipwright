@@ -6380,3 +6380,4 @@
 {"ts":"2026-12-01T00:26:30Z","ts_epoch":1796084790,"type":"patrol.finding","check":"untested_script","script":"sw-event-schema-sync.sh","lines":93,"usage":0}
 {"ts":"2026-12-01T00:26:33Z","ts_epoch":1796084793,"type":"patrol.issue_refused","check":"untested_scripts","count":6}
 {"ts":"2026-12-01T00:26:36Z","ts_epoch":1796084796,"type":"patrol.meta_issue_refused","title":"[Meta] Add tests for sw-event-schema-sync.sh"}
+{"ts":"2026-12-01T04:04:38Z","ts_epoch":1796097878,"type":"hygiene_platform_refactor","hardcoded":49,"fallback":74,"todo":53}
