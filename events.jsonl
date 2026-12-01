@@ -6400,3 +6400,4 @@
 {"ts":"2026-12-01T08:07:02Z","ts_epoch":1796112422,"type":"strategic.issue_refused","title":"Quarantine repeatedly failing issues in the daemon using one shared failure-streak rule"}
 {"ts":"2026-12-01T08:07:05Z","ts_epoch":1796112425,"type":"strategic.issue_refused","title":"Show cost-per-successful-pipeline against the $5 target in `shipwright cost show`, from one TS aggregation"}
 {"ts":"2026-12-01T08:07:05Z","ts_epoch":1796112425,"type":"strategic.cycle_complete","issues_created":0,"issues_skipped":3}
+{"ts":"2026-12-01T12:06:39Z","ts_epoch":1796126799,"type":"hygiene_platform_refactor","hardcoded":49,"fallback":74,"todo":53}
