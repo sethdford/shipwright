@@ -6395,3 +6395,8 @@
 {"ts":"2026-12-01T06:16:38Z","ts_epoch":1796105798,"type":"patrol.finding","check":"untested_script","script":"sw-event-schema-sync.sh","lines":93,"usage":0}
 {"ts":"2026-12-01T06:16:40Z","ts_epoch":1796105800,"type":"patrol.issue_refused","check":"untested_scripts","count":6}
 {"ts":"2026-12-01T06:16:43Z","ts_epoch":1796105803,"type":"patrol.meta_issue_refused","title":"[Meta] Add tests for sw-event-schema-sync.sh"}
+{"ts":"2026-12-01T08:06:10Z","ts_epoch":1796112370,"type":"hygiene_platform_refactor","hardcoded":49,"fallback":74,"todo":53}
+{"ts":"2026-12-01T08:06:59Z","ts_epoch":1796112419,"type":"strategic.issue_refused","title":"Wire the pipeline build stage to refuse to start when test/lint commands are unresolved, via the TS `gates` context"}
+{"ts":"2026-12-01T08:07:02Z","ts_epoch":1796112422,"type":"strategic.issue_refused","title":"Quarantine repeatedly failing issues in the daemon using one shared failure-streak rule"}
+{"ts":"2026-12-01T08:07:05Z","ts_epoch":1796112425,"type":"strategic.issue_refused","title":"Show cost-per-successful-pipeline against the $5 target in `shipwright cost show`, from one TS aggregation"}
+{"ts":"2026-12-01T08:07:05Z","ts_epoch":1796112425,"type":"strategic.cycle_complete","issues_created":0,"issues_skipped":3}
