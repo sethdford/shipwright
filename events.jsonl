@@ -6366,3 +6366,17 @@
 {"ts":"2026-12-01T00:11:29Z","ts_epoch":1796083889,"type":"strategic.issue_refused","title":"Single-writer fenced state for parallel pipelines and daemon, with atomic writes and locking on macOS"}
 {"ts":"2026-12-01T00:11:32Z","ts_epoch":1796083892,"type":"strategic.issue_refused","title":"Make auto_rebase fail closed: re-run gates on the rebased head before any push"}
 {"ts":"2026-12-01T00:11:32Z","ts_epoch":1796083892,"type":"strategic.cycle_complete","issues_created":0,"issues_skipped":3}
+{"ts":"2026-12-01T00:25:42Z","ts_epoch":1796084742,"type":"patrol.started","dry_run":"false"}
+{"ts":"2026-12-01T00:25:43Z","ts_epoch":1796084743,"type":"patrol.finding","check":"stale_dependency","package":"jsdom","current":"28.1.0","latest":"31.0.1"}
+{"ts":"2026-12-01T00:25:43Z","ts_epoch":1796084743,"type":"patrol.finding","check":"stale_dependency","package":"typescript","current":"5.9.3","latest":"7.0.2"}
+{"ts":"2026-12-01T00:25:47Z","ts_epoch":1796084747,"type":"patrol.issue_refused","check":"stale_dependency","count":2}
+{"ts":"2026-12-01T00:26:26Z","ts_epoch":1796084786,"type":"patrol.finding","check":"recurring_failure","pattern":"✓ sw-lib-error-actionability-test                0s","seen_count":3}
+{"ts":"2026-12-01T00:26:29Z","ts_epoch":1796084789,"type":"patrol.issue_refused","check":"recurring_failure","pattern":"✓ sw-lib-error-actionability-test                0s"}
+{"ts":"2026-12-01T00:26:30Z","ts_epoch":1796084790,"type":"patrol.finding","check":"untested_script","script":"sw-tracker-linear.sh","lines":568,"usage":7}
+{"ts":"2026-12-01T00:26:30Z","ts_epoch":1796084790,"type":"patrol.finding","check":"untested_script","script":"sw-tracker-jira.sh","lines":474,"usage":7}
+{"ts":"2026-12-01T00:26:30Z","ts_epoch":1796084790,"type":"patrol.finding","check":"untested_script","script":"sw-tracker-github.sh","lines":212,"usage":3}
+{"ts":"2026-12-01T00:26:30Z","ts_epoch":1796084790,"type":"patrol.finding","check":"untested_script","script":"sw-tmux-status.sh","lines":151,"usage":1}
+{"ts":"2026-12-01T00:26:30Z","ts_epoch":1796084790,"type":"patrol.finding","check":"untested_script","script":"sw-tmux-role-color.sh","lines":81,"usage":1}
+{"ts":"2026-12-01T00:26:30Z","ts_epoch":1796084790,"type":"patrol.finding","check":"untested_script","script":"sw-event-schema-sync.sh","lines":93,"usage":0}
+{"ts":"2026-12-01T00:26:33Z","ts_epoch":1796084793,"type":"patrol.issue_refused","check":"untested_scripts","count":6}
+{"ts":"2026-12-01T00:26:36Z","ts_epoch":1796084796,"type":"patrol.meta_issue_refused","title":"[Meta] Add tests for sw-event-schema-sync.sh"}
