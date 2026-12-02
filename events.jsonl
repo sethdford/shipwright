@@ -6494,3 +6494,17 @@
 {"ts":"2026-12-02T12:14:08Z","ts_epoch":1796213648,"type":"patrol.issue_refused","check":"untested_scripts","count":6}
 {"ts":"2026-12-02T12:14:10Z","ts_epoch":1796213650,"type":"patrol.meta_issue_refused","title":"[Meta] Add tests for sw-event-schema-sync.sh"}
 {"ts":"2026-12-02T16:04:40Z","ts_epoch":1796227480,"type":"hygiene_platform_refactor","hardcoded":49,"fallback":74,"todo":53}
+{"ts":"2026-12-02T18:11:24Z","ts_epoch":1796235084,"type":"patrol.started","dry_run":"false"}
+{"ts":"2026-12-02T18:11:25Z","ts_epoch":1796235085,"type":"patrol.finding","check":"stale_dependency","package":"jsdom","current":"28.1.0","latest":"31.0.1"}
+{"ts":"2026-12-02T18:11:25Z","ts_epoch":1796235085,"type":"patrol.finding","check":"stale_dependency","package":"typescript","current":"5.9.3","latest":"7.0.2"}
+{"ts":"2026-12-02T18:11:29Z","ts_epoch":1796235089,"type":"patrol.issue_refused","check":"stale_dependency","count":2}
+{"ts":"2026-12-02T18:12:12Z","ts_epoch":1796235132,"type":"patrol.finding","check":"recurring_failure","pattern":"✓ sw-lib-error-actionability-test                0s","seen_count":3}
+{"ts":"2026-12-02T18:12:14Z","ts_epoch":1796235134,"type":"patrol.issue_refused","check":"recurring_failure","pattern":"✓ sw-lib-error-actionability-test                0s"}
+{"ts":"2026-12-02T18:12:15Z","ts_epoch":1796235135,"type":"patrol.finding","check":"untested_script","script":"sw-tracker-linear.sh","lines":568,"usage":7}
+{"ts":"2026-12-02T18:12:15Z","ts_epoch":1796235135,"type":"patrol.finding","check":"untested_script","script":"sw-tracker-jira.sh","lines":474,"usage":7}
+{"ts":"2026-12-02T18:12:15Z","ts_epoch":1796235135,"type":"patrol.finding","check":"untested_script","script":"sw-tracker-github.sh","lines":212,"usage":3}
+{"ts":"2026-12-02T18:12:15Z","ts_epoch":1796235135,"type":"patrol.finding","check":"untested_script","script":"sw-tmux-status.sh","lines":151,"usage":1}
+{"ts":"2026-12-02T18:12:15Z","ts_epoch":1796235135,"type":"patrol.finding","check":"untested_script","script":"sw-tmux-role-color.sh","lines":81,"usage":1}
+{"ts":"2026-12-02T18:12:15Z","ts_epoch":1796235135,"type":"patrol.finding","check":"untested_script","script":"sw-event-schema-sync.sh","lines":93,"usage":0}
+{"ts":"2026-12-02T18:12:18Z","ts_epoch":1796235138,"type":"patrol.issue_refused","check":"untested_scripts","count":6}
+{"ts":"2026-12-02T18:12:21Z","ts_epoch":1796235141,"type":"patrol.meta_issue_refused","title":"[Meta] Add tests for sw-event-schema-sync.sh"}
