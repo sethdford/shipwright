@@ -6508,3 +6508,8 @@
 {"ts":"2026-12-02T18:12:15Z","ts_epoch":1796235135,"type":"patrol.finding","check":"untested_script","script":"sw-event-schema-sync.sh","lines":93,"usage":0}
 {"ts":"2026-12-02T18:12:18Z","ts_epoch":1796235138,"type":"patrol.issue_refused","check":"untested_scripts","count":6}
 {"ts":"2026-12-02T18:12:21Z","ts_epoch":1796235141,"type":"patrol.meta_issue_refused","title":"[Meta] Add tests for sw-event-schema-sync.sh"}
+{"ts":"2026-12-02T20:05:02Z","ts_epoch":1796241902,"type":"hygiene_platform_refactor","hardcoded":49,"fallback":74,"todo":53}
+{"ts":"2026-12-02T20:05:46Z","ts_epoch":1796241946,"type":"strategic.issue_refused","title":"Pre-build gate: fail fast when the project's test or lint command is missing or broken"}
+{"ts":"2026-12-02T20:05:48Z","ts_epoch":1796241948,"type":"strategic.issue_refused","title":"Unify the failure classifier behind one TS use case, starting with a parity-tested core"}
+{"ts":"2026-12-02T20:05:50Z","ts_epoch":1796241950,"type":"strategic.issue_refused","title":"Daemon and CI dispatch share one hold-label and eligibility policy from config"}
+{"ts":"2026-12-02T20:05:50Z","ts_epoch":1796241950,"type":"strategic.cycle_complete","issues_created":0,"issues_skipped":3}
