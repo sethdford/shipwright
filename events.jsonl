@@ -6513,3 +6513,8 @@
 {"ts":"2026-12-02T20:05:48Z","ts_epoch":1796241948,"type":"strategic.issue_refused","title":"Unify the failure classifier behind one TS use case, starting with a parity-tested core"}
 {"ts":"2026-12-02T20:05:50Z","ts_epoch":1796241950,"type":"strategic.issue_refused","title":"Daemon and CI dispatch share one hold-label and eligibility policy from config"}
 {"ts":"2026-12-02T20:05:50Z","ts_epoch":1796241950,"type":"strategic.cycle_complete","issues_created":0,"issues_skipped":3}
+{"ts":"2026-12-03T00:11:34Z","ts_epoch":1796256694,"type":"hygiene_platform_refactor","hardcoded":49,"fallback":74,"todo":53}
+{"ts":"2026-12-03T00:12:20Z","ts_epoch":1796256740,"type":"strategic.issue_refused","title":"Pre-build validation gate in TS pipeline: fail fast when test/lint commands are missing or broken"}
+{"ts":"2026-12-03T00:12:24Z","ts_epoch":1796256744,"type":"strategic.issue_refused","title":"Show cost-per-successful-pipeline against the $5 target in the TS cost command"}
+{"ts":"2026-12-03T00:12:27Z","ts_epoch":1796256747,"type":"strategic.issue_refused","title":"Add a cross-run failure-classification accuracy report built on the single classifier"}
+{"ts":"2026-12-03T00:12:27Z","ts_epoch":1796256747,"type":"strategic.cycle_complete","issues_created":0,"issues_skipped":3}
