@@ -6552,3 +6552,4 @@
 {"ts":"2026-12-03T08:07:13Z","ts_epoch":1796285233,"type":"strategic.issue_refused","title":"Consolidate failure classification into one TS classifier and add per-stage accuracy to `shipwright dora`"}
 {"ts":"2026-12-03T08:07:16Z","ts_epoch":1796285236,"type":"strategic.issue_refused","title":"Add a `dark-factory` module measurement report that feeds delete or keep decisions"}
 {"ts":"2026-12-03T08:07:16Z","ts_epoch":1796285236,"type":"strategic.cycle_complete","issues_created":0,"issues_skipped":3}
+{"ts":"2026-12-03T12:06:32Z","ts_epoch":1796299592,"type":"hygiene_platform_refactor","hardcoded":49,"fallback":74,"todo":53}
