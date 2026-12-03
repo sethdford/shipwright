@@ -6567,3 +6567,7 @@
 {"ts":"2026-12-03T12:14:11Z","ts_epoch":1796300051,"type":"patrol.finding","check":"untested_script","script":"sw-event-schema-sync.sh","lines":93,"usage":0}
 {"ts":"2026-12-03T12:14:14Z","ts_epoch":1796300054,"type":"patrol.issue_refused","check":"untested_scripts","count":6}
 {"ts":"2026-12-03T12:14:17Z","ts_epoch":1796300057,"type":"patrol.meta_issue_refused","title":"[Meta] Add tests for sw-event-schema-sync.sh"}
+{"ts":"2026-12-03T16:04:15Z","ts_epoch":1796313855,"type":"hygiene_platform_refactor","hardcoded":49,"fallback":74,"todo":53}
+{"ts":"2026-12-03T16:04:59Z","ts_epoch":1796313900,"type":"strategic.issue_refused","title":"Reject cost values of 0 and string-typed budget thresholds at the TS cost boundary with a zod schema"}
+{"ts":"2026-12-03T16:05:02Z","ts_epoch":1796313902,"type":"strategic.issue_refused","title":"Add `shipwright state doctor` to detect torn or stale pipeline state files"}
+{"ts":"2026-12-03T16:05:03Z","ts_epoch":1796313903,"type":"strategic.cycle_complete","issues_created":0,"issues_skipped":3}
