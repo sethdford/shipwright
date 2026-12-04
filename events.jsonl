@@ -6625,3 +6625,4 @@
 {"ts":"2026-12-04T08:05:24Z","ts_epoch":1796371524,"type":"strategic.issue_refused","title":"Pre-file scope and feasibility check for strategic-agent issue proposals"}
 {"ts":"2026-12-04T08:05:28Z","ts_epoch":1796371528,"type":"strategic.issue_refused","title":"Add a hygiene-count ratchet (TODO/FIXME/HACK/hardcoded) to `bun run check`"}
 {"ts":"2026-12-04T08:05:28Z","ts_epoch":1796371528,"type":"strategic.cycle_complete","issues_created":0,"issues_skipped":3}
+{"ts":"2026-12-04T12:05:23Z","ts_epoch":1796385923,"type":"hygiene_platform_refactor","hardcoded":49,"fallback":74,"todo":53}
