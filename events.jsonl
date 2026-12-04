@@ -6591,3 +6591,17 @@
 {"ts":"2026-12-04T00:11:46Z","ts_epoch":1796343106,"type":"strategic.issue_refused","title":"Cost-per-successful-pipeline report with budget headroom in the TS cost command"}
 {"ts":"2026-12-04T00:11:49Z","ts_epoch":1796343109,"type":"strategic.issue_refused","title":"Decompose sw-loop.sh by porting its stateless helpers into a TS `delivery` module with parity tests"}
 {"ts":"2026-12-04T00:11:50Z","ts_epoch":1796343110,"type":"strategic.cycle_complete","issues_created":0,"issues_skipped":3}
+{"ts":"2026-12-04T00:24:28Z","ts_epoch":1796343868,"type":"patrol.started","dry_run":"false"}
+{"ts":"2026-12-04T00:24:29Z","ts_epoch":1796343869,"type":"patrol.finding","check":"stale_dependency","package":"jsdom","current":"28.1.0","latest":"31.0.1"}
+{"ts":"2026-12-04T00:24:29Z","ts_epoch":1796343869,"type":"patrol.finding","check":"stale_dependency","package":"typescript","current":"5.9.3","latest":"7.0.2"}
+{"ts":"2026-12-04T00:24:33Z","ts_epoch":1796343873,"type":"patrol.issue_refused","check":"stale_dependency","count":2}
+{"ts":"2026-12-04T00:25:19Z","ts_epoch":1796343919,"type":"patrol.finding","check":"recurring_failure","pattern":"✓ sw-lib-error-actionability-test                0s","seen_count":3}
+{"ts":"2026-12-04T00:25:22Z","ts_epoch":1796343922,"type":"patrol.issue_refused","check":"recurring_failure","pattern":"✓ sw-lib-error-actionability-test                0s"}
+{"ts":"2026-12-04T00:25:24Z","ts_epoch":1796343924,"type":"patrol.finding","check":"untested_script","script":"sw-tracker-linear.sh","lines":568,"usage":7}
+{"ts":"2026-12-04T00:25:24Z","ts_epoch":1796343924,"type":"patrol.finding","check":"untested_script","script":"sw-tracker-jira.sh","lines":474,"usage":7}
+{"ts":"2026-12-04T00:25:24Z","ts_epoch":1796343924,"type":"patrol.finding","check":"untested_script","script":"sw-tracker-github.sh","lines":212,"usage":3}
+{"ts":"2026-12-04T00:25:24Z","ts_epoch":1796343924,"type":"patrol.finding","check":"untested_script","script":"sw-tmux-status.sh","lines":151,"usage":1}
+{"ts":"2026-12-04T00:25:24Z","ts_epoch":1796343924,"type":"patrol.finding","check":"untested_script","script":"sw-tmux-role-color.sh","lines":81,"usage":1}
+{"ts":"2026-12-04T00:25:24Z","ts_epoch":1796343924,"type":"patrol.finding","check":"untested_script","script":"sw-event-schema-sync.sh","lines":93,"usage":0}
+{"ts":"2026-12-04T00:25:27Z","ts_epoch":1796343927,"type":"patrol.issue_refused","check":"untested_scripts","count":6}
+{"ts":"2026-12-04T00:25:30Z","ts_epoch":1796343930,"type":"patrol.meta_issue_refused","title":"[Meta] Add tests for sw-event-schema-sync.sh"}
