@@ -6698,3 +6698,4 @@
 {"ts":"2026-12-05T08:04:21Z","ts_epoch":1796457861,"type":"strategic.issue_refused","title":"Pre-build gate: fail fast when the repo's test/lint commands are missing or broken"}
 {"ts":"2026-12-05T08:04:25Z","ts_epoch":1796457865,"type":"strategic.issue_refused","title":"Make auto_rebase fail closed and run tests before pushing the rebased head"}
 {"ts":"2026-12-05T08:04:25Z","ts_epoch":1796457865,"type":"strategic.cycle_complete","issues_created":0,"issues_skipped":3}
+{"ts":"2026-12-05T12:03:42Z","ts_epoch":1796472222,"type":"hygiene_platform_refactor","hardcoded":49,"fallback":74,"todo":53}
