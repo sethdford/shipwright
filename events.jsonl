@@ -6694,3 +6694,7 @@
 {"ts":"2026-12-05T06:11:47Z","ts_epoch":1796451107,"type":"patrol.finding","check":"untested_script","script":"sw-event-schema-sync.sh","lines":93,"usage":0}
 {"ts":"2026-12-05T06:11:49Z","ts_epoch":1796451109,"type":"patrol.issue_refused","check":"untested_scripts","count":6}
 {"ts":"2026-12-05T06:11:51Z","ts_epoch":1796451111,"type":"patrol.meta_issue_refused","title":"[Meta] Add tests for sw-event-schema-sync.sh"}
+{"ts":"2026-12-05T08:03:32Z","ts_epoch":1796457812,"type":"hygiene_platform_refactor","hardcoded":49,"fallback":74,"todo":53}
+{"ts":"2026-12-05T08:04:21Z","ts_epoch":1796457861,"type":"strategic.issue_refused","title":"Pre-build gate: fail fast when the repo's test/lint commands are missing or broken"}
+{"ts":"2026-12-05T08:04:25Z","ts_epoch":1796457865,"type":"strategic.issue_refused","title":"Make auto_rebase fail closed and run tests before pushing the rebased head"}
+{"ts":"2026-12-05T08:04:25Z","ts_epoch":1796457865,"type":"strategic.cycle_complete","issues_created":0,"issues_skipped":3}
