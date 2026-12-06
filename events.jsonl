@@ -6752,3 +6752,4 @@
 {"ts":"2026-12-06T00:20:15Z","ts_epoch":1796516415,"type":"patrol.meta_issue_refused","title":"[Meta] Add tests for sw-event-schema-sync.sh"}
 {"ts":"2026-12-06T03:08:37Z","ts_epoch":1796526517,"type":"optimize.memory_pruned","pruned":0,"strengthened":1,"promoted":0}
 {"ts":"2026-12-06T03:08:37Z","ts_epoch":1796526517,"type":"optimize.context_recommendation","action":"decrease_budget","current":200000,"recommended":170000,"avg_utilization":11.2,"samples":63}
+{"ts":"2026-12-06T04:03:24Z","ts_epoch":1796529804,"type":"hygiene_platform_refactor","hardcoded":49,"fallback":74,"todo":53}
