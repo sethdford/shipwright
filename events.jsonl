@@ -6767,3 +6767,8 @@
 {"ts":"2026-12-06T06:11:37Z","ts_epoch":1796537497,"type":"patrol.finding","check":"untested_script","script":"sw-event-schema-sync.sh","lines":93,"usage":0}
 {"ts":"2026-12-06T06:11:39Z","ts_epoch":1796537499,"type":"patrol.issue_refused","check":"untested_scripts","count":6}
 {"ts":"2026-12-06T06:11:42Z","ts_epoch":1796537502,"type":"patrol.meta_issue_refused","title":"[Meta] Add tests for sw-event-schema-sync.sh"}
+{"ts":"2026-12-06T08:03:32Z","ts_epoch":1796544212,"type":"hygiene_platform_refactor","hardcoded":49,"fallback":74,"todo":53}
+{"ts":"2026-12-06T08:04:22Z","ts_epoch":1796544262,"type":"strategic.issue_refused","title":"Pre-build gate: fail fast when the repo's test or lint command is missing or broken"}
+{"ts":"2026-12-06T08:04:26Z","ts_epoch":1796544266,"type":"strategic.issue_refused","title":"Quarantine issues that repeatedly fail the build, so the daemon stops retrying them"}
+{"ts":"2026-12-06T08:04:29Z","ts_epoch":1796544269,"type":"strategic.issue_refused","title":"Show cost per successful pipeline against the $5 target in `shipwright cost show`"}
+{"ts":"2026-12-06T08:04:29Z","ts_epoch":1796544269,"type":"strategic.cycle_complete","issues_created":0,"issues_skipped":3}
