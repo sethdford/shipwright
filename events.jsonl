@@ -6772,3 +6772,4 @@
 {"ts":"2026-12-06T08:04:26Z","ts_epoch":1796544266,"type":"strategic.issue_refused","title":"Quarantine issues that repeatedly fail the build, so the daemon stops retrying them"}
 {"ts":"2026-12-06T08:04:29Z","ts_epoch":1796544269,"type":"strategic.issue_refused","title":"Show cost per successful pipeline against the $5 target in `shipwright cost show`"}
 {"ts":"2026-12-06T08:04:29Z","ts_epoch":1796544269,"type":"strategic.cycle_complete","issues_created":0,"issues_skipped":3}
+{"ts":"2026-12-06T12:04:19Z","ts_epoch":1796558659,"type":"hygiene_platform_refactor","hardcoded":49,"fallback":74,"todo":53}
