@@ -6,7 +6,8 @@
       "root_cause": "",
       "fix": "",
       "seen_count": 3,
-      "last_seen": "2026-11-29T17:52:53Z"
+      "last_seen": "2026-11-29T17:52:53Z",
+      "weight": 2.25
     }
   ]
 }

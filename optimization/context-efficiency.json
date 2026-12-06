@@ -1,11 +1,11 @@
 {
-  "avg_budget_utilization": 11.5,
+  "avg_budget_utilization": 11.2,
   "avg_trim_ratio": 0.0,
-  "avg_raw_chars": 23006,
-  "avg_trimmed_chars": 23006,
+  "avg_raw_chars": 22453,
+  "avg_trimmed_chars": 22453,
   "current_budget_chars": 200000,
-  "sample_count": 53,
+  "sample_count": 63,
   "recommendation_count": 1,
   "recommendations": "decrease_budget:170000 ",
-  "updated_at": "2026-11-29T03:08:23Z"
+  "updated_at": "2026-12-06T03:08:37Z"
 }
