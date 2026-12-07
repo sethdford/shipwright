@@ -846,6 +846,25 @@ HEAL_EOF
 }
 
 # ──────────────────────────────────────────────────────────────────────────────
+# 15b. A failed pipeline still records its cost (bench pilot: failed runs had costUsd null)
+# ──────────────────────────────────────────────────────────────────────────────
+test_failed_pipeline_records_cost() {
+    pipeline_config_with_stages "intake,plan,build,test" > "$TEST_TEMP_DIR/templates/pipelines/standard.json"
+    cp "$SCRIPT_DIR/sw-cost.sh" "$TEST_TEMP_DIR/scripts/sw-cost.sh"
+    local saved_home="$HOME"
+    export HOME="$TEST_TEMP_DIR/home"
+    mkdir -p "$HOME"
+    invoke_pipeline start --goal "Fix auth bug" --skip-gates --test-cmd "false" --self-heal 0
+    export HOME="$saved_home"
+    rm -f "$TEST_TEMP_DIR/scripts/sw-cost.sh"
+
+    local costs="$TEST_TEMP_DIR/home/.shipwright/costs.json" rows
+    rows=$(jq '[.entries[]? | select(.stage == "pipeline")] | length' "$costs" 2>/dev/null || echo 0)
+    assert_exit_code 1 "pipeline should fail" &&
+    { [[ "${rows:-0}" -eq 1 ]] || { echo -e "    ${RED}✗${RESET} expected 1 pipeline cost row, got ${rows:-0}"; return 1; }; }
+}
+
+# ──────────────────────────────────────────────────────────────────────────────
 # 16. Intelligence: Stage Skipping with Documentation Label
 # ──────────────────────────────────────────────────────────────────────────────
 test_intelligent_skip_docs_label() {
@@ -1918,6 +1937,7 @@ main() {
         "test_abort:Abort marks pipeline as aborted"
         "test_dry_run:Dry run shows config, no artifacts"
         "test_self_healing:Self-healing build→test retry loop"
+        "test_failed_pipeline_records_cost:Failed pipeline still records its cost row"
         "test_intelligent_skip_docs_label:Intelligence: Skip stages for documentation issues"
         "test_intelligent_skip_low_complexity:Intelligence: Skip stages for low complexity"
         "test_finding_classification:Intelligence: Finding classification and routing"
