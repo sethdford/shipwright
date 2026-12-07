@@ -6806,3 +6806,8 @@
 {"ts":"2026-12-06T18:08:09Z","ts_epoch":1796580489,"type":"patrol.issue_refused","check":"untested_scripts","count":6}
 {"ts":"2026-12-06T18:08:11Z","ts_epoch":1796580491,"type":"patrol.meta_issue_refused","title":"[Meta] Add tests for sw-event-schema-sync.sh"}
 {"ts":"2026-12-06T20:03:14Z","ts_epoch":1796587394,"type":"hygiene_platform_refactor","hardcoded":49,"fallback":74,"todo":53}
+{"ts":"2026-12-07T00:09:02Z","ts_epoch":1796602142,"type":"hygiene_platform_refactor","hardcoded":49,"fallback":74,"todo":53}
+{"ts":"2026-12-07T00:09:42Z","ts_epoch":1796602182,"type":"strategic.issue_refused","title":"Pre-build gate: verify the repo's test and lint commands run before the build loop starts"}
+{"ts":"2026-12-07T00:09:45Z","ts_epoch":1796602185,"type":"strategic.issue_refused","title":"Show cost per successful pipeline against the $5 target in `shipwright cost show`"}
+{"ts":"2026-12-07T00:09:48Z","ts_epoch":1796602188,"type":"strategic.issue_refused","title":"Quarantine issues that fail the build loop N times in a row so the daemon stops retrying them"}
+{"ts":"2026-12-07T00:09:48Z","ts_epoch":1796602188,"type":"strategic.cycle_complete","issues_created":0,"issues_skipped":3}
