@@ -6844,3 +6844,4 @@
 {"ts":"2026-12-07T08:06:02Z","ts_epoch":1796630762,"type":"strategic.issue_refused","title":"Pre-build gate: refuse to start the build loop when test/lint commands are absent or fail a dry run"}
 {"ts":"2026-12-07T08:06:05Z","ts_epoch":1796630765,"type":"strategic.issue_refused","title":"Per-stage failure classification accuracy report in `shipwright dora`"}
 {"ts":"2026-12-07T08:06:05Z","ts_epoch":1796630765,"type":"strategic.cycle_complete","issues_created":0,"issues_skipped":3}
+{"ts":"2026-12-07T12:04:54Z","ts_epoch":1796645094,"type":"hygiene_platform_refactor","hardcoded":49,"fallback":74,"todo":53}
