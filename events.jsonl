@@ -6859,3 +6859,8 @@
 {"ts":"2026-12-07T12:11:19Z","ts_epoch":1796645479,"type":"patrol.finding","check":"untested_script","script":"sw-event-schema-sync.sh","lines":93,"usage":0}
 {"ts":"2026-12-07T12:11:21Z","ts_epoch":1796645481,"type":"patrol.issue_refused","check":"untested_scripts","count":6}
 {"ts":"2026-12-07T12:11:23Z","ts_epoch":1796645483,"type":"patrol.meta_issue_refused","title":"[Meta] Add tests for sw-event-schema-sync.sh"}
+{"ts":"2026-12-07T16:03:31Z","ts_epoch":1796659411,"type":"hygiene_platform_refactor","hardcoded":49,"fallback":74,"todo":53}
+{"ts":"2026-12-07T16:04:25Z","ts_epoch":1796659465,"type":"strategic.issue_refused","title":"Add test suites for the four untested scripts (event-schema-sync, tmux-role-color, tmux-status, tracker-github)"}
+{"ts":"2026-12-07T16:04:29Z","ts_epoch":1796659469,"type":"strategic.issue_refused","title":"Record and surface the failure reason when a strategic issue's pipeline closes without shipping"}
+{"ts":"2026-12-07T16:04:33Z","ts_epoch":1796659473,"type":"strategic.issue_refused","title":"Port the smallest remaining bash command in progress.json to TypeScript with a parity suite"}
+{"ts":"2026-12-07T16:04:33Z","ts_epoch":1796659473,"type":"strategic.cycle_complete","issues_created":0,"issues_skipped":3}
