@@ -6918,3 +6918,4 @@
 {"ts":"2026-12-08T08:05:12Z","ts_epoch":1796717112,"type":"strategic.issue_refused","title":"Record the failing stage and reason when a strategic issue's pipeline fails, and feed it back to the strategic PM"}
 {"ts":"2026-12-08T08:05:15Z","ts_epoch":1796717115,"type":"strategic.issue_refused","title":"Cap strategic PM recommendations by scope and size using past failure data"}
 {"ts":"2026-12-08T08:05:15Z","ts_epoch":1796717115,"type":"strategic.cycle_complete","issues_created":0,"issues_skipped":3}
+{"ts":"2026-12-08T12:05:05Z","ts_epoch":1796731505,"type":"hygiene_platform_refactor","hardcoded":49,"fallback":74,"todo":53}
