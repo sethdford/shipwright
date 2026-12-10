@@ -245,16 +245,7 @@ daemon_spawn_pipeline() {
         _env_restore_only=0
     fi
 
-    # If template is "composed", copy the composed spec into the worktree
-    if [[ "$PIPELINE_TEMPLATE" == "composed" ]]; then
-        local _src_composed="${REPO_DIR:-.}/.claude/pipeline-artifacts/composed-pipeline.json"
-        if [[ -f "$_src_composed" ]]; then
-            local _dst_artifacts="${work_dir}/.claude/pipeline-artifacts"
-            mkdir -p "$_dst_artifacts"
-            cp "$_src_composed" "$_dst_artifacts/composed-pipeline.json" 2>/dev/null || true
-            daemon_log INFO "Copied composed pipeline spec to worktree"
-        fi
-    fi
+    # Never copy composed-pipeline.json into the agent-writable worktree (#8787).
 
     # Build pipeline args
     # Every optional knob is read with a :- default. Under `set -u` a bare

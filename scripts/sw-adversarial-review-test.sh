@@ -210,10 +210,11 @@ else
     assert_fail "dod-scorecard.sh library not found"
 fi
 
-if grep -q "dod-scorecard.sh" "$SCRIPT_DIR/lib/pipeline-stages-review.sh"; then
-    assert_pass "pipeline-stages-review.sh sources dod-scorecard.sh"
+cq_defs=$(grep -c '^stage_compound_quality()' "$SCRIPT_DIR"/lib/pipeline-*.sh 2>/dev/null | awk -F: '{s+=$2} END {print s+0}')
+if [[ "$cq_defs" -eq 1 ]] && grep -q '^stage_compound_quality()' "$SCRIPT_DIR/lib/pipeline-intelligence.sh"; then
+    assert_pass "single stage_compound_quality definition in pipeline-intelligence.sh"
 else
-    assert_fail "pipeline-stages-review.sh does not source dod-scorecard.sh"
+    assert_fail "expected exactly 1 stage_compound_quality definition in pipeline-intelligence.sh (found $cq_defs)"
 fi
 
 # ═══════════════════════════════════════════════════════════════════════════════

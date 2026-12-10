@@ -1,3 +1,5 @@
+import type { AdapterError } from "../../../../shared/kernel/ports";
+import type { Result } from "../../../../shared/kernel/result";
 import type { BenchArm, BenchRow, BenchTask, PlannedRun } from "../../domain/bench";
 import {
   auditCommands,
@@ -28,13 +30,19 @@ export interface RunSummary {
 
 type Progress = (row: BenchRow, index: number, total: number) => void;
 
-async function grade(task: BenchTask, dir: string, out: ArmOutcome, ports: BenchPorts) {
+async function grade(task: BenchTask, patch: string, out: ArmOutcome, ports: BenchPorts) {
   if (out.status !== "ok") return { resolved: false, note: out.note };
   if (task.suite === "swe-bench-verified")
     return { resolved: null, note: "awaiting swebench harness" };
-  const g = await ports.grader.grade(task, dir);
-  if (!g.ok) return { resolved: false, note: `grading failed: ${g.error.message}` };
-  return { resolved: g.value.resolved, note: g.value.detail };
+  const clean = await ports.workspaces.prepare(task, "grade", patch);
+  if (!clean.ok) return { resolved: false, note: `grading failed: ${clean.error.message}` };
+  try {
+    const g = await ports.grader.grade(task, clean.value);
+    if (!g.ok) return { resolved: false, note: `grading failed: ${g.error.message}` };
+    return { resolved: g.value.resolved, note: g.value.detail };
+  } finally {
+    await ports.workspaces.dispose(clean.value);
+  }
 }
 
 type RowBase = Pick<BenchRow, "taskId" | "armId" | "trial" | "at">;
@@ -45,16 +53,15 @@ function audit(task: BenchTask, out: ArmOutcome, patch: string, ports: BenchPort
   return topFlags([...auditCommands(out.commands ?? [], task, ctx), ...auditPatch(patch, task)]);
 }
 
-/** Runs the arm in a prepared workspace, saves its patch, audits and grades it. */
-async function workOn(
-  dir: string,
+/** Saves the captured patch, audits the run, and grades the saved patch in a fresh workspace. */
+async function finishRun(
   base: RowBase,
   task: BenchTask,
   arm: BenchArm,
+  out: ArmOutcome,
+  diff: Result<string, AdapterError>,
   ports: BenchPorts,
 ) {
-  const out = await ports.arms.run(arm, task, dir);
-  const diff = await ports.workspaces.diff(dir, task.baseCommit);
   const patch = diff.ok ? diff.value : "";
   await ports.store.savePatch(arm.id, task.id, base.trial, patch);
   if (out.trajectory) await ports.store.saveTrajectory(arm.id, task.id, base.trial, out.trajectory);
@@ -64,7 +71,7 @@ async function workOn(
     ? { resolved: null, note: `patch capture failed: ${diff.error.message}` }
     : patch.trim() === "" && out.status === "ok"
       ? { resolved: false, note: "empty patch" }
-      : await grade(task, dir, out, ports);
+      : await grade(task, patch, out, ports);
   const row: BenchRow = {
     ...base,
     status: diff.ok ? out.status : "error",
@@ -78,7 +85,7 @@ async function workOn(
   return row;
 }
 
-/** Prepares a workspace, runs and grades the arm, and always disposes of the workspace. */
+/** Prepares a workspace, runs the arm, disposes the workspace, then grades the saved patch clean. */
 async function runOne(p: PlannedRun, task: BenchTask, arm: BenchArm, ports: BenchPorts) {
   const base = { taskId: p.taskId, armId: p.armId, trial: p.trial, at: "" };
   const dir = await ports.workspaces.prepare(task, `${arm.id}-${p.trial}`);
@@ -96,11 +103,15 @@ async function runOne(p: PlannedRun, task: BenchTask, arm: BenchArm, ports: Benc
     };
     return stamp(failed);
   }
+  let out: ArmOutcome;
+  let diff: Result<string, AdapterError>;
   try {
-    return stamp(await workOn(dir.value, base, task, arm, ports));
+    out = await ports.arms.run(arm, task, dir.value);
+    diff = await ports.workspaces.diff(dir.value, task.baseCommit);
   } finally {
     await ports.workspaces.dispose(dir.value);
   }
+  return stamp(await finishRun(base, task, arm, out, diff, ports));
 }
 
 /**

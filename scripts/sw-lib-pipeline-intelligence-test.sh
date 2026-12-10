@@ -16,6 +16,7 @@ trap 'cleanup_test_env; sw_test_teardown' EXIT
 
 # Set up pipeline intelligence env
 export ARTIFACTS_DIR="$TEST_TEMP_DIR/artifacts"
+export PIPELINE_CONTROL_DIR="$TEST_TEMP_DIR/control"
 export EVENTS_FILE="$TEST_TEMP_DIR/home/.shipwright/events.jsonl"
 export STATE_FILE="$TEST_TEMP_DIR/state.json"
 export BASE_BRANCH="main"
@@ -27,7 +28,7 @@ export PIPELINE_NAME="standard"
 export PROJECT_ROOT="$TEST_TEMP_DIR/project"
 export IGNORE_BUDGET="true"
 
-mkdir -p "$ARTIFACTS_DIR"
+mkdir -p "$ARTIFACTS_DIR" "$PIPELINE_CONTROL_DIR"
 mkdir -p "$PROJECT_ROOT"
 mock_git
 
@@ -113,12 +114,19 @@ ISSUE_LABELS=""
 result=$(pipeline_should_skip_stage "design" 2>/dev/null || true)
 assert_contains "Low complexity skips design" "${result:-}" "complexity"
 
-# compound_quality with reassessment override
+# reassessment.json planted in ARTIFACTS_DIR (agent-writable) must be ignored (#8787)
 ISSUE_LABELS=""
 INTELLIGENCE_COMPLEXITY="5"
 echo '{"skip_stages":["compound_quality"]}' > "$ARTIFACTS_DIR/reassessment.json"
 result=$(pipeline_should_skip_stage "compound_quality" 2>/dev/null || true)
-assert_contains "Reassessment skips compound_quality" "${result:-}" "reassessment"
+assert_eq "Worktree artifacts reassessment.json is ignored" "" "${result:-}"
+rm -f "$ARTIFACTS_DIR/reassessment.json"
+
+# compound_quality with reassessment override in PIPELINE_CONTROL_DIR (outside worktree)
+echo '{"skip_stages":["compound_quality"]}' > "$PIPELINE_CONTROL_DIR/reassessment.json"
+result=$(pipeline_should_skip_stage "compound_quality" 2>/dev/null || true)
+assert_contains "Control dir reassessment skips compound_quality" "${result:-}" "reassessment"
+rm -f "$PIPELINE_CONTROL_DIR/reassessment.json"
 
 # review with documentation label
 ISSUE_LABELS="docs"
@@ -255,7 +263,8 @@ else
     assert_fail "Reassessment returns assessment" "got: $result"
 fi
 
-assert_file_exists "Creates reassessment.json" "$ARTIFACTS_DIR/reassessment.json"
+assert_file_exists "Creates reassessment.json in PIPELINE_CONTROL_DIR" "$PIPELINE_CONTROL_DIR/reassessment.json"
+assert_file_not_exists "Does not write reassessment.json into ARTIFACTS_DIR" "$ARTIFACTS_DIR/reassessment.json"
 
 # ═══════════════════════════════════════════════════════════════════════════════
 # pipeline_security_source_scan (zero-coverage function #2)

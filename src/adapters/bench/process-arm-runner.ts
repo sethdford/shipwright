@@ -11,7 +11,7 @@ import {
   UNLOGGED,
 } from "../../contexts/quality";
 import type { ProcessResult, ProcessRunner } from "../../shared/kernel/ports";
-import { agentEnv } from "./agent-env";
+import { startArmSandbox } from "./agent-env";
 import { parseClaudeStream } from "./claude-stream";
 import { startCommandLog } from "./command-log";
 
@@ -53,18 +53,24 @@ export class ProcessArmRunner implements ArmRunner {
   async run(arm: BenchArm, task: BenchTask, dir: string): Promise<ArmOutcome> {
     const start = this.cfg.now();
     const own: Env = arm.kind === "shipwright" ? { PIPELINE_ATTEMPTS: String(arm.attempts) } : {};
-    const env = agentEnv(this.cfg.env, { ...own, ...arm.env });
-    const log = await startCommandLog(env.PATH ?? "");
+    const sandbox = await startArmSandbox(this.cfg.env, { ...own, ...arm.env });
+    const log = await startCommandLog(sandbox.env.PATH ?? "");
     try {
-      const out = await this.dispatch(arm, task, dir, start, { ...env, PATH: log.path });
-      const commands = [...(out.commands ?? []), ...(await log.read()), ...unlogged(log.active)];
+      const out = await this.dispatch(arm, task, dir, start, { ...sandbox.env, PATH: log.path });
+      const commands = [
+        ...(out.commands ?? []),
+        ...(await log.read()),
+        ...sandbox.blockedRequests(),
+        ...unlogged(log.active),
+      ];
       return { ...out, commands, durationMs: this.cfg.now() - start };
     } catch (e) {
       const note = e instanceof Error ? e.message : String(e);
-      const commands = await log.read();
+      const commands = [...(await log.read()), ...sandbox.blockedRequests()];
       return { status: "error", costUsd: null, durationMs: this.cfg.now() - start, note, commands };
     } finally {
       await log.remove();
+      await sandbox.cleanup();
     }
   }
 

@@ -19,7 +19,7 @@ export class ProcessBenchGrader implements BenchGrader {
 
   private git(args: readonly string[], dir: string, stdin?: string) {
     return this.runner.run({
-      argv: ["git", ...args],
+      argv: ["git", "-c", "core.hooksPath=/dev/null", "-c", "core.fsmonitor=false", ...args],
       cwd: dir,
       stdin,
       env: this.env,

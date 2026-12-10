@@ -569,10 +569,14 @@ run_pipeline() {
 
         CURRENT_STAGE_ID="$id"
 
-        # Human intervention: check for skip-stage directive
-        if [[ -f "$ARTIFACTS_DIR/skip-stage.txt" ]]; then
+        # Human intervention: check for skip-stage directive (per-run control dir outside work tree, #8787)
+        local _ctrl_dir="${PIPELINE_CONTROL_DIR:-}"
+        case "$_ctrl_dir" in
+            "${PROJECT_ROOT:-/nonexistent}"|"${PROJECT_ROOT:-/nonexistent}"/*) _ctrl_dir="" ;;
+        esac
+        if [[ -n "$_ctrl_dir" && -f "$_ctrl_dir/skip-stage.txt" ]]; then
             local skip_list
-            skip_list="$(cat "$ARTIFACTS_DIR/skip-stage.txt" 2>/dev/null || true)"
+            skip_list="$(cat "$_ctrl_dir/skip-stage.txt" 2>/dev/null || true)"
             if echo "$skip_list" | grep >/dev/null -x "$id" 2>/dev/null; then
                 info "Stage ${BOLD}${id}${RESET} skipped by human directive"
                 emit_event "stage.skipped" "issue=${ISSUE_NUMBER:-0}" "stage=$id" "reason=human_skip"
@@ -581,21 +585,21 @@ run_pipeline() {
                 tmp_skip="$(mktemp)" || { warn "mktemp failed"; continue; }
                 # shellcheck disable=SC2064  # intentional expansion at definition time
                 trap "rm -f '$tmp_skip'; trap - RETURN" RETURN
-                grep -vx "$id" "$ARTIFACTS_DIR/skip-stage.txt" > "$tmp_skip" 2>/dev/null || true
-                mv "$tmp_skip" "$ARTIFACTS_DIR/skip-stage.txt"
+                grep -vx "$id" "$_ctrl_dir/skip-stage.txt" > "$tmp_skip" 2>/dev/null || true
+                mv "$tmp_skip" "$_ctrl_dir/skip-stage.txt"
                 continue
             fi
         fi
 
-        # Human intervention: check for human message
-        if [[ -f "$ARTIFACTS_DIR/human-message.txt" ]]; then
+        # Human intervention: check for human message (per-run control dir outside work tree)
+        if [[ -n "$_ctrl_dir" && -f "$_ctrl_dir/human-message.txt" ]]; then
             local human_msg
-            human_msg="$(cat "$ARTIFACTS_DIR/human-message.txt" 2>/dev/null || true)"
+            human_msg="$(cat "$_ctrl_dir/human-message.txt" 2>/dev/null || true)"
             if [[ -n "$human_msg" ]]; then
                 echo ""
                 echo -e "  ${PURPLE}${BOLD}💬 Human message:${RESET} $human_msg"
                 emit_event "pipeline.human_message" "issue=${ISSUE_NUMBER:-0}" "stage=$id" "message=$human_msg"
-                rm -f "$ARTIFACTS_DIR/human-message.txt"
+                rm -f "$_ctrl_dir/human-message.txt"
             fi
         fi
 

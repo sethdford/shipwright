@@ -340,6 +340,17 @@ compound_rebuild_with_feedback() {
             echo ""
         fi
 
+        # Code review critical/security blockers
+        if [[ -s "$ARTIFACTS_DIR/review-blockers.md" ]]; then
+            echo "## 🔴 PRIORITY: Code Review Critical/Security Blockers"
+            cat "$ARTIFACTS_DIR/review-blockers.md"
+            echo ""
+        elif [[ -f "$ARTIFACTS_DIR/review.md" ]] && [[ "$(_review_count_critical_security "$ARTIFACTS_DIR/review.md" 2>/dev/null || echo 0)" -gt 0 ]]; then
+            echo "## 🔴 PRIORITY: Code Review Critical/Security Blockers"
+            grep -iE '\*\*\[?(Critical|Security)\]?\*\*' "$ARTIFACTS_DIR/review.md" 2>/dev/null || cat "$ARTIFACTS_DIR/review.md"
+            echo ""
+        fi
+
         # Correctness findings
         if [[ -f "$ARTIFACTS_DIR/adversarial-review.md" ]]; then
             echo "## Adversarial Review Findings"

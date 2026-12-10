@@ -46,7 +46,11 @@ export interface QualityPorts {
 
 /** A fresh checkout of a task's repo at its base commit, with setup already run. */
 export interface BenchWorkspaces {
-  prepare(task: BenchTask, label: string): Promise<Result<string, AdapterError>>;
+  /**
+   * Clones the history-free snapshot at `baseCommit`, optionally applies `patch` with hooks off,
+   * and runs task setup cleanly.
+   */
+  prepare(task: BenchTask, label: string, patch?: string): Promise<Result<string, AdapterError>>;
   /** Every change since `baseCommit` (committed or not) as one unified diff. */
   diff(dir: string, baseCommit: string): Promise<Result<string, AdapterError>>;
   /** Checks out `commit` in a prepared workspace (used by `bench validate` for the gold fix). */
