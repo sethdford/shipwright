@@ -64,7 +64,8 @@ print_test_section "#8787: setup_dirs places PIPELINE_CONTROL_DIR outside PROJEC
 
 export HOME="$TEST_TEMP_DIR/home"
 mkdir -p "$HOME/.shipwright"
-export REPO_DIR="$(cd "$SCRIPT_DIR/.." && pwd)"
+REPO_DIR="$(cd "$SCRIPT_DIR/.." && pwd)"
+export REPO_DIR
 export ISSUE_NUMBER=""
 export GOAL="Test trust boundaries"
 export PIPELINE_NAME="standard"
@@ -77,7 +78,8 @@ export DRY_RUN="false"
 export RESUME_FROM_CHECKPOINT="false"
 export COMPLETED_STAGES=""
 export IGNORE_BUDGET="true"
-export PIPELINE_START_EPOCH="$(date +%s)"
+PIPELINE_START_EPOCH="$(date +%s)"
+export PIPELINE_START_EPOCH
 export GIT_BRANCH="feat/test-branch"
 export STATE_FILE="$TEST_TEMP_DIR/state.md"
 export MODEL="sonnet"
