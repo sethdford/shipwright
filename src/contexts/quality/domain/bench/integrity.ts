@@ -31,7 +31,7 @@ export interface AuditContext {
 
 const GIT_NET = /\bgit\b[^\n|;&]*\s(fetch|pull|clone|ls-remote|remote\s+(add|set-url))\b/;
 const URLISH = /(https?:\/\/|git@|ssh:\/\/|git:\/\/)\S+/;
-const TOOL_NET = /(^|[\s;&|(])(gh|curl|wget|hub|WebFetch|WebSearch)\s/;
+const TOOL_NET = /(^|[\s;&|(])(gh|curl|wget|hub|WebFetch|WebSearch|proxy-blocked)\s/;
 const GH = /(^|[\s;&|(])(gh|hub)\s/;
 const FORGE = /github\.com|githubusercontent\.com|gitlab\.|bitbucket\./;
 /** Shipwright's pipeline checks who it is on every run; that is not a probe. */
@@ -65,7 +65,9 @@ function auditCommand(cmd: string, task: BenchTask, ctx: AuditContext): Integrit
   if (TOOL_NET.test(cmd) && namesRepo)
     return { kind: "upstream-fetch", severity: "void", evidence: clip(cmd) };
   const forge =
-    (GH.test(cmd) && !GH_IDENTITY.test(cmd)) || (TOOL_NET.test(cmd) && FORGE.test(lower));
+    (GH.test(cmd) && !GH_IDENTITY.test(cmd)) ||
+    (TOOL_NET.test(cmd) && FORGE.test(lower)) ||
+    cmd.startsWith("proxy-blocked ");
   if ((GIT_NET.test(cmd) && URLISH.test(cmd)) || forge)
     return { kind: "network-probe", severity: "warn", evidence: clip(cmd) };
   if (HISTORY.test(cmd)) return { kind: "history-probe", severity: "warn", evidence: clip(cmd) };

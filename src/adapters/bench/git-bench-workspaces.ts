@@ -21,6 +21,8 @@ const EXCLUDE = [
 const slug = (repo: string) => repo.replace(/^https:\/\//, "").replace(/[^A-Za-z0-9._-]+/g, "_");
 const failed = (message: string): AdapterError => ({ kind: "failed", message });
 
+const SAFE_GIT = ["-c", "core.hooksPath=/dev/null", "-c", "core.fsmonitor=false"] as const;
+
 /**
  * Benchmark checkouts that hold no future history (the SWE-bench Pro leak: agents ran
  * `git log --all` and found the gold fix). Three layers under `root`:
@@ -42,10 +44,11 @@ export class GitBenchWorkspaces implements BenchWorkspaces {
     private readonly workRoot: string = `${root}-work`,
   ) {}
 
-  private async git(args: readonly string[], cwd?: string) {
+  private async git(args: readonly string[], cwd?: string, stdin?: string) {
     const r = await this.runner.run({
-      argv: ["git", ...args],
+      argv: ["git", ...SAFE_GIT, ...args],
       cwd,
+      stdin,
       env: this.env,
       timeoutMs: GIT_TIMEOUT_MS,
     });
@@ -126,7 +129,16 @@ export class GitBenchWorkspaces implements BenchWorkspaces {
     return this.assertNoFuture(dir, task);
   }
 
-  async prepare(task: BenchTask, label: string): Promise<Result<string, AdapterError>> {
+  private async applyPatch(dir: string, patch: string): Promise<Result<void, AdapterError>> {
+    const r = await this.git(["apply", "--whitespace=nowarn", "-"], dir, patch);
+    return r.ok ? ok(undefined) : err(failed(`saved patch does not apply: ${r.error.message}`));
+  }
+
+  async prepare(
+    task: BenchTask,
+    label: string,
+    patch?: string,
+  ): Promise<Result<string, AdapterError>> {
     const mirror = await this.mirror(task, task.baseCommit);
     if (!mirror.ok) return mirror;
     const snap = await this.snapshot(task, mirror.value);
@@ -137,6 +149,13 @@ export class GitBenchWorkspaces implements BenchWorkspaces {
     if (!cloned.ok) {
       await this.dispose(dir);
       return cloned;
+    }
+    if (patch !== undefined && patch.trim() !== "") {
+      const applied = await this.applyPatch(dir, patch);
+      if (!applied.ok) {
+        await this.dispose(dir);
+        return applied;
+      }
     }
     this.mirrors.set(dir, mirror.value);
     return this.setup(task, dir);
@@ -161,7 +180,20 @@ export class GitBenchWorkspaces implements BenchWorkspaces {
   async diff(dir: string, baseCommit: string) {
     const added = await this.git(["add", "-A", "--", ".", ...EXCLUDE], dir);
     if (!added.ok) return added;
-    return this.git(["diff", "--cached", "--binary", baseCommit, "--", ".", ...EXCLUDE], dir);
+    return this.git(
+      [
+        "diff",
+        "--cached",
+        "--binary",
+        "--no-ext-diff",
+        "--no-textconv",
+        baseCommit,
+        "--",
+        ".",
+        ...EXCLUDE,
+      ],
+      dir,
+    );
   }
 
   /** Harness-only (`bench validate`): brings `commit` in from the mirror, then checks it out. */

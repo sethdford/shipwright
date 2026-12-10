@@ -233,7 +233,7 @@ test("a failed patch capture is reported as the error, not as an empty patch", a
   const broken: BenchPorts = {
     ...p,
     workspaces: {
-      prepare: (t, k) => workspaces.prepare(t, k),
+      prepare: (t, k, patch) => workspaces.prepare(t, k, patch),
       checkout: (d, c) => workspaces.checkout(d, c),
       guardedPaths: () => workspaces.guardedPaths(),
       dispose: (d) => workspaces.dispose(d),
