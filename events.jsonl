@@ -7041,3 +7041,4 @@
 {"ts":"2026-12-10T06:15:22Z","ts_epoch":1796883322,"type":"patrol.finding","check":"untested_script","script":"sw-event-schema-sync.sh","lines":93,"usage":0}
 {"ts":"2026-12-10T06:15:24Z","ts_epoch":1796883324,"type":"patrol.issue_refused","check":"untested_scripts","count":6}
 {"ts":"2026-12-10T06:15:26Z","ts_epoch":1796883326,"type":"patrol.meta_issue_refused","title":"[Meta] Add tests for sw-event-schema-sync.sh"}
+{"ts":"2026-12-10T08:05:26Z","ts_epoch":1796889926,"type":"hygiene_platform_refactor","hardcoded":49,"fallback":74,"todo":53}
