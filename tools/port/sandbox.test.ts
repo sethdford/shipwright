@@ -57,6 +57,7 @@ test("planStubs covers only entries past 'bash'", () => {
       entry("b", "porting"),
       entry("c", "parity-green"),
       entry("d", "bash-deleted"),
+      { ...entry("e", "ts-native"), script: "ts-native", parity: null },
     ],
     "/repo",
   );

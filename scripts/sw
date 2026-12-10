@@ -674,6 +674,12 @@ main() {
         proof)
             run_ts proof "$@"
             ;;
+        steward)
+            run_ts steward "$@"
+            ;;
+        env)
+            run_ts env "$@"
+            ;;
         *)
             error "Unknown command: ${cmd}"
             echo ""

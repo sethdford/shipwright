@@ -10,34 +10,34 @@ instructions: [AGENTS.md](../AGENTS.md).
 Eleven bounded contexts. The authoritative command → context mapping is
 [`docs/plans/port/progress.json`](plans/port/progress.json); this table is the summary.
 
-| Context | Responsibility |
-|---|---|
-| delivery | Pipelines, build loop, stages, worktrees; runs on the durability contract. In code: tournament builds (`shipwright tournament`) |
-| orchestration | Daemon, dispatch, fleet, remote workers, connect, launchd, all on `WorkQueue` |
-| planning | Triage, in-run decomposition (a feature DAG; it no longer files issues), the issue's acceptance contract (ADR-0015) |
-| quality | One independent evaluator, holdout checks, test generation, evidence. In code: delivery scorecard, eval ratchet, head-to-head benchmark, merge verifier (ADR-0012, ADR-0013) |
-| learning | Memory, discovery, retros, one gated optimizer |
-| governance | ADRs, policies, standards and approved lessons for agent prompts, plus the lesson mining, trial and promotion loop (ADR-0010) |
-| intelligence | Cost, the per-stage model and effort table, the adaptive compute router (ADR-0014) and the repository world model with its MCP server (ADR-0016) |
-| integrations | GitHub, tracker intake, CI, webhooks, PR lifecycle |
-| observability | Status, DORA, vitals, logs, traces, dashboard over the journal |
-| teams | tmux sessions (a viewer only), team stages, reaper |
-| platform | Doctor, setup, init, prep, upgrade, release |
+| Context       | Responsibility                                                                                                                                                                                                      |
+| ------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| delivery      | Pipelines, build loop, stages, worktrees; runs on the durability contract. In code: tournament builds (`shipwright tournament`), PR steward (`shipwright steward`, ADR-0017)                                        |
+| orchestration | Daemon, dispatch, fleet, remote workers, connect, launchd, all on `WorkQueue`                                                                                                                                       |
+| planning      | Triage, in-run decomposition (a feature DAG; it no longer files issues), the issue's acceptance contract (ADR-0015)                                                                                                 |
+| quality       | One independent evaluator, holdout checks, test generation, evidence. In code: delivery scorecard, eval ratchet, head-to-head benchmark, merge verifier, run-the-app proof (ADR-0012, ADR-0013, ADR-0018, ADR-0019) |
+| learning      | Memory, discovery, retros, one gated optimizer                                                                                                                                                                      |
+| governance    | ADRs, policies, standards and approved lessons for agent prompts, plus the lesson mining, trial and promotion loop (ADR-0010)                                                                                       |
+| intelligence  | Cost, the per-stage model and effort table, the adaptive compute router (ADR-0014) and the repository world model with its MCP server (ADR-0016)                                                                    |
+| integrations  | GitHub, tracker intake, CI, webhooks, PR lifecycle                                                                                                                                                                  |
+| observability | Status, DORA, vitals, logs, traces, dashboard over the journal                                                                                                                                                      |
+| teams         | tmux sessions (a viewer only), team stages, reaper                                                                                                                                                                  |
+| platform      | Doctor, setup, init, prep, upgrade, release, cached run environments (`shipwright env`, ADR-0020)                                                                                                                   |
 
 Commands on the spec's don't-port list (§7.5) survive only as aliases or "removed" stubs that name
 the replacement. Code so far:
 
-| Context | Commands |
-|---|---|
-| platform | `hello` (the end-to-end reference port) |
-| orchestration | the Wave 1a safety controls: `gates`, `breaker`, `budget`, `intake`, `pause`/`resume` |
-| integrations | the incident writer port |
-| learning | `failure classify` (ADR-0009) |
-| governance | `governance` (brief, check, list, propose, and the mine, reflect, promote loop; ADR-0010) |
-| planning | `acceptance` (ADR-0015) |
-| quality | `scorecard`, `eval`, `bench`, `verify` (ADR-0012, ADR-0013) |
-| delivery | `tournament` |
-| intelligence | `route` (ADR-0014), `repomodel` (ADR-0016) |
+| Context       | Commands                                                                                       |
+| ------------- | ---------------------------------------------------------------------------------------------- |
+| platform      | `hello` (the end-to-end reference port), `env` (ADR-0020)                                      |
+| orchestration | the Wave 1a safety controls: `gates`, `breaker`, `budget`, `intake`, `pause`/`resume`/`paused` |
+| integrations  | the incident writer port                                                                       |
+| learning      | `failure classify` (ADR-0009)                                                                  |
+| governance    | `governance` (brief, check, list, propose, and the mine, reflect, promote loop; ADR-0010)      |
+| planning      | `acceptance` (ADR-0015)                                                                        |
+| quality       | `scorecard`, `eval`, `bench`, `verify`, `proof` (ADR-0012, ADR-0013, ADR-0018, ADR-0019)       |
+| delivery      | `tournament`, `steward` (ADR-0017)                                                             |
+| intelligence  | `route` (ADR-0014), `repomodel` (ADR-0016)                                                     |
 
 The bash pipeline calls these through `sw` at run-wide steps (see
 [the pipeline guide](https://sethdford.github.io/shipwright/guides/pipeline/#run-wide-steps)).
@@ -49,16 +49,16 @@ Observability and teams have no TypeScript code yet.
      │                                       │
     main.ts ──constructs──► adapters/ ──implement──► ports (kernel or context)
 
-| Path | Holds |
-|---|---|
-| `src/shared/kernel/` | `Result`, shared ports (`ProcessRunner`, `AgentRunner`, …), durability ports; types only |
-| `src/contexts/<ctx>/domain/` | Pure logic: entities, state machines, policies |
-| `src/contexts/<ctx>/application/` | Use cases; depend on domain and ports only |
-| `src/contexts/<ctx>/index.ts` | The context's public API; the only file others import |
-| `src/adapters/` | The only code that touches processes, files, network, env, tmux or Claude |
-| `src/cli/` | Thin commands: parse args, call one use case, render output |
-| `src/main.ts` | Composition root: builds adapters and wires them into use cases |
-| `src/testing/` | `createTestEnv()`, fakes and contract suites; never imported by production code |
+| Path                              | Holds                                                                                    |
+| --------------------------------- | ---------------------------------------------------------------------------------------- |
+| `src/shared/kernel/`              | `Result`, shared ports (`ProcessRunner`, `AgentRunner`, …), durability ports; types only |
+| `src/contexts/<ctx>/domain/`      | Pure logic: entities, state machines, policies                                           |
+| `src/contexts/<ctx>/application/` | Use cases; depend on domain and ports only                                               |
+| `src/contexts/<ctx>/index.ts`     | The context's public API; the only file others import                                    |
+| `src/adapters/`                   | The only code that touches processes, files, network, env, tmux or Claude                |
+| `src/cli/`                        | Thin commands: parse args, call one use case, render output                              |
+| `src/main.ts`                     | Composition root: builds adapters and wires them into use cases                          |
+| `src/testing/`                    | `createTestEnv()`, fakes and contract suites; never imported by production code          |
 
 Example path: `src/cli/commands/hello.ts` → `src/contexts/platform/index.ts` →
 `application/hello.ts` → `domain/greeting.ts`.
@@ -69,20 +69,20 @@ Enforced by `bun run arch` (part of `bun run check`). Every failure names the ru
 Why there are so many, and how ratchets work: [ADR-0008](adr/0008-fitness-functions-everywhere.md).
 The current import graph is generated: [`docs/reference/dependency-graph.md`](reference/dependency-graph.md).
 
-| # | Rule | Tool |
-|---|---|---|
-| F1 | Domain (and the kernel) is pure: no I/O, no Node or Bun built-ins | dependency-cruiser |
-| F2 | Application never imports `adapters/` or `cli/` | dependency-cruiser |
-| F3 | Contexts meet only at `index.ts`; production code never imports `src/testing/`; `src/` never imports `dashboard/` | dependency-cruiser |
-| F4 | No import cycles | dependency-cruiser |
-| F5 | I/O only in `src/adapters`, `src/main.ts`, `src/cli.ts` and `src/testing`: `Bun` members, `fetch`, `process.env`, `node:fs`, `node:os`, `node:process`, `node:vm`, `node:module` (`createRequire`), `bun:ffi`, network modules; also `Bun`/`process`/`globalThis` used as values, `globalThis?.x`/`global.x`, `window`/`self`/`globalThis` with a computed key (`window["fetch"]`), `import.meta.env`, `import.meta.require`, computed `import()`/`require()`, `eval`/`Function`, `new Worker`/`WebSocket`. Out of scope: a `Function` constructor reached through a value (`({}).constructor.constructor`) | ast-grep |
-| F6 | The Agent SDK is imported only by `adapters/agent/` | ast-grep |
-| F7 | Files ≤ 300 lines, functions ≤ 40; the baseline may only shrink | size ratchet |
-| F8 | Tests use `createTestEnv()` paths, never the real home or environment | ast-grep |
-| F9 | No permission-bypass spelling (in one string, template or `+` chain of literals) and no GitHub token name in `src/` or `dashboard/` (tests, `adapters/github` and `adapters/agent/privilege-guard.ts` excepted). Only `adapters/agent/agent-sdk-runner.ts` imports the SDK as a value, and it has exactly one `query` call, after `assertAgentOptions`. A `query` call takes options that are an object literal whose `env:` is a literal or a call such as `agentEnv()`, with a literal `permissionMode`, or a variable that `assertAgentOptions()` checks. `assertAgentOptions()` allowlists option keys, reads own data properties only (no getters, symbols or non-plain prototypes), requires `permissionMode: "dontAsk"` and refuses GitHub tokens in the env, compared case-insensitively. The runner asserts a frozen copy and passes that same object to `query`. `agentEnv()` drops the tokens. Bash: bypass flags, and `claude` (bare, quoted, behind an absolute path, after `command` or a wrapper such as `timeout`/`gtimeout`, or as `"$CLAUDE_BIN"`) without `env -u GH_TOKEN -u GITHUB_TOKEN` before it, ratcheted | ast-grep, unit tests, findings ratchet |
-| F10 | `gh` write subcommands only in `src/adapters/github/gh-github-writer.ts`. Bash (ratcheted): `gh` writes (bare, quoted, absolute path or `$GH_BIN`; wrappers included), `gh api` writes, `git push` (bare or by path, `git stash push` excepted), and the verbs of `cache`, `project`, `ssh-key`, `gpg-key` and `codespace`. `curl` to `api.github.com` with a write method or a body is a separate ratcheted rule, `F10-bash-curl-github-writes` (one counted finding: the GitHub App token mint in `scripts/sw-github-app.sh`, debt for the TS port) | ast-grep, findings ratchet |
-| F11 | Bash: no `eval`/`command eval`/`source /dev/stdin <<<` or `source /dev/stdin <<EOF` with an expansion; no `sh -c`, `"$SHELL" -c`, `/usr/local/bin/bash -c` (any directory), `python -c`, `node -e`/`-p`/`--eval=`, `perl -E`, a here-string or unquoted heredoc into a shell, `echo "$x" \| bash` (data piped into a shell), `xargs sh -c` with `{}` in the code, or `ssh host "cmd $x"` built from data; no download run as code (piped into a shell or an interpreter that reads stdin); no `${{`; no `grep -q` reading a pipe (SIGPIPE under pipefail; use `grep >/dev/null`, error, no baseline); no BSD `date -j` or `date -r <epoch>` outside `scripts/lib/compat.sh` (use its date helpers, error, no baseline) | ast-grep (Bash), findings ratchet |
-| F12 | Dashboard: browser bundle and server never import each other and neither imports `src/` (D1); `services/` is the bottom layer (D2); routes never import `server.ts` or each other (D3); no cycles (D4); processes are spawned only by allowlisted services (aliases of `Bun`, `createRequire`, `import … from "bun"` and computed `require` included), and an allowlisted service's raw command runner (`defaultRunner` in `claims.ts`) is never imported or exported; no shell command built from request data (`dashboard-no-shell-from-data`, ADR-0007) | dependency-cruiser, ast-grep, findings ratchet |
+| #   | Rule                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                | Tool                                           |
+| --- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------- |
+| F1  | Domain (and the kernel) is pure: no I/O, no Node or Bun built-ins                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                   | dependency-cruiser                             |
+| F2  | Application never imports `adapters/` or `cli/`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                     | dependency-cruiser                             |
+| F3  | Contexts meet only at `index.ts`; production code never imports `src/testing/`; `src/` never imports `dashboard/`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                   | dependency-cruiser                             |
+| F4  | No import cycles                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                    | dependency-cruiser                             |
+| F5  | I/O only in `src/adapters`, `src/main.ts`, `src/cli.ts` and `src/testing`: `Bun` members, `fetch`, `process.env`, `node:fs`, `node:os`, `node:process`, `node:vm`, `node:module` (`createRequire`), `bun:ffi`, network modules; also `Bun`/`process`/`globalThis` used as values, `globalThis?.x`/`global.x`, `window`/`self`/`globalThis` with a computed key (`window["fetch"]`), `import.meta.env`, `import.meta.require`, computed `import()`/`require()`, `eval`/`Function`, `new Worker`/`WebSocket`. Out of scope: a `Function` constructor reached through a value (`({}).constructor.constructor`)                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                         | ast-grep                                       |
+| F6  | The Agent SDK is imported only by `adapters/agent/`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                 | ast-grep                                       |
+| F7  | Files ≤ 300 lines, functions ≤ 40; the baseline may only shrink                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                     | size ratchet                                   |
+| F8  | Tests use `createTestEnv()` paths, never the real home or environment                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                               | ast-grep                                       |
+| F9  | No permission-bypass spelling (in one string, template or `+` chain of literals) and no GitHub token name in `src/` or `dashboard/` (tests, `adapters/github` and `adapters/agent/privilege-guard.ts` excepted). Only `adapters/agent/agent-sdk-runner.ts` imports the SDK as a value, and it has exactly one `query` call, after `assertAgentOptions`. A `query` call takes options that are an object literal whose `env:` is a literal or a call such as `agentEnv()`, with a literal `permissionMode`, or a variable that `assertAgentOptions()` checks. `assertAgentOptions()` allowlists option keys, reads own data properties only (no getters, symbols or non-plain prototypes), requires `permissionMode: "dontAsk"` and refuses GitHub tokens in the env, compared case-insensitively. The runner asserts a frozen copy and passes that same object to `query`. `agentEnv()` drops the tokens. Bash: bypass flags, and `claude` (bare, quoted, behind an absolute path, after `command` or a wrapper such as `timeout`/`gtimeout`, or as `"$CLAUDE_BIN"`) without `env -u GH_TOKEN -u GITHUB_TOKEN` before it, ratcheted | ast-grep, unit tests, findings ratchet         |
+| F10 | `gh` write subcommands only in `src/adapters/github/gh-github-writer.ts`. Bash (ratcheted): `gh` writes (bare, quoted, absolute path or `$GH_BIN`; wrappers included), `gh api` writes, `git push` (bare or by path, `git stash push` excepted), and the verbs of `cache`, `project`, `ssh-key`, `gpg-key` and `codespace`. `curl` to `api.github.com` with a write method or a body is a separate ratcheted rule, `F10-bash-curl-github-writes` (one counted finding: the GitHub App token mint in `scripts/sw-github-app.sh`, debt for the TS port)                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                               | ast-grep, findings ratchet                     |
+| F11 | Bash: no `eval`/`command eval`/`source /dev/stdin <<<` or `source /dev/stdin <<EOF` with an expansion; no `sh -c`, `"$SHELL" -c`, `/usr/local/bin/bash -c` (any directory), `python -c`, `node -e`/`-p`/`--eval=`, `perl -E`, a here-string or unquoted heredoc into a shell, `echo "$x" \| bash` (data piped into a shell), `xargs sh -c` with `{}` in the code, or `ssh host "cmd $x"` built from data; no download run as code (piped into a shell or an interpreter that reads stdin); no `${{`; no `grep -q` reading a pipe (SIGPIPE under pipefail; use `grep >/dev/null`, error, no baseline); no BSD `date -j` or `date -r <epoch>` outside `scripts/lib/compat.sh` (use its date helpers, error, no baseline)                                                                                                                                                                                                                                                                                                                                                                                                              | ast-grep (Bash), findings ratchet              |
+| F12 | Dashboard: browser bundle and server never import each other and neither imports `src/` (D1); `services/` is the bottom layer (D2); routes never import `server.ts` or each other (D3); no cycles (D4); processes are spawned only by allowlisted services (aliases of `Bun`, `createRequire`, `import … from "bun"` and computed `require` included), and an allowlisted service's raw command runner (`defaultRunner` in `claims.ts`) is never imported or exported; no shell command built from request data (`dashboard-no-shell-from-data`, ADR-0007)                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                          | dependency-cruiser, ast-grep, findings ratchet |
 
 Bash rules cover `scripts/**/*.sh`, `scripts/sw`, `.claude/hooks`, `claude-code/hooks`,
 `completions/*.bash` and `install.sh`.
@@ -146,10 +146,10 @@ isolation needs a separate user or a sandbox (the Wave 1c sandbox work, ADR-0006
 
 One codebase, three modes; the mode is configuration (ADR-0005).
 
-| Mode | Durability adapter | Services | Lands |
-|---|---|---|---|
-| M1 local | SQLite (`bun:sqlite`, in-process) | none | Wave 1 |
-| M2 server | Postgres | one Postgres | Wave 2 |
+| Mode             | Durability adapter                               | Services                                 | Lands  |
+| ---------------- | ------------------------------------------------ | ---------------------------------------- | ------ |
+| M1 local         | SQLite (`bun:sqlite`, in-process)                | none                                     | Wave 1 |
+| M2 server        | Postgres                                         | one Postgres                             | Wave 2 |
 | M3 multi-machine | Postgres; workers pull over outbound connections | the same Postgres, over TLS or Tailscale | Wave 2 |
 
 Run state goes through four ports in
@@ -188,11 +188,11 @@ files in `src/adapters/{github,state}`. One composition, `shipwright gates check
 (pause → breaker → budget → review WIP → fix loop, first closed gate wins, fail closed), is the only
 "go" for every dispatch:
 
-| Caller | Where |
-|---|---|
-| Bash daemon | `scripts/lib/safety-gates.sh` (`safety_gates_ok`): once per poll cycle and per spawn; `patrol_issue_create` runs `intake check` before every auto-filed issue |
-| `shipwright-dispatch.yml`, `shipwright-auto-retry.yml` | the composite action `.github/actions/safety-gates`; markers only from bot comments (`scripts/ci/`) |
-| Dashboard and fleet workers | fleet token and request guard: [dashboard-exposure.md](dashboard-exposure.md) |
+| Caller                                                 | Where                                                                                                                                                         |
+| ------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Bash daemon                                            | `scripts/lib/safety-gates.sh` (`safety_gates_ok`): once per poll cycle and per spawn; `patrol_issue_create` runs `intake check` before every auto-filed issue |
+| `shipwright-dispatch.yml`, `shipwright-auto-retry.yml` | the composite action `.github/actions/safety-gates`; markers only from bot comments (`scripts/ci/`)                                                           |
+| Dashboard and fleet workers                            | fleet token and request guard: [dashboard-exposure.md](dashboard-exposure.md)                                                                                 |
 
 The breaker keeps no state: it folds the last 50 pipeline runs from GitHub Actions on every check,
 so every machine and CI agree. Operating them: [safety-runbook.md](safety-runbook.md).
@@ -200,10 +200,12 @@ so every machine and CI agree. Operating them: [safety-runbook.md](safety-runboo
 ## Migration
 
 Strangler via the router (ADR-0004). `scripts/sw` sends a command to `bun src/cli.ts` through
-`run_ts` once its entry in `progress.json` is `parity-green`; reverting is one router line. Status
-moves `bash` → `porting` → `parity-green` → `bash-deleted`, and a bash script is deleted only at
-`bash-deleted`. `bun run port:check` blocks premature routing; `bun run parity` runs the bash
-suites against the TypeScript command in a sealed sandbox. Tooling: [`tools/port/`](../tools/port).
+`run_ts` once its entry in `progress.json` is `parity-green`, `bash-deleted`, or `ts-native`;
+reverting a port is one router line. Port status moves `bash` → `porting` → `parity-green` →
+`bash-deleted`, and a bash script is deleted only at `bash-deleted`; greenfield TypeScript commands
+use status and script `ts-native`. `bun run port:check` blocks premature routing and flags status/file
+or command-registry drift; `bun run parity` runs the bash suites against the TypeScript command in a
+sealed sandbox. Tooling: [`tools/port/`](../tools/port).
 
 ## Decisions
 
@@ -217,7 +219,16 @@ suites against the TypeScript command in a sealed sandbox. Tooling: [`tools/port
 - [0008 Fitness functions everywhere, with ratchets for legacy code](adr/0008-fitness-functions-everywhere.md)
 - [0009 Closed-loop learning (proposed)](adr/0009-closed-loop-learning.md)
 - [0010 Repository lessons and a governance pack](adr/0010-repository-lessons-and-governance-pack.md)
+- [0011 Agent output crosses into the trusted pipeline only as a patch (proposed)](adr/0011-patch-handoff-trust-boundary.md)
+- [0012 A learned merge verifier, gated by its own calibration](adr/0012-learned-merge-verifier.md)
+- [0013 Head-to-head benchmark: Shipwright against bare Claude Code on hidden tests (proposed)](adr/0013-head-to-head-benchmark.md)
+- [0014 Adaptive compute router: route by difficulty, log every decision, apply only by opt-in](adr/0014-adaptive-compute-router.md)
 - [0015 Spec-first acceptance tests: proven red, locked, and the build gate](adr/0015-spec-first-acceptance-tests.md)
+- [0016 A repository world model that agents query through tools](adr/0016-repository-world-model.md)
+- [0017 A PR steward fixes failing CI and answers review comments after the PR opens](adr/0017-pr-steward.md)
+- [0018 Outcome-trained critic and adaptive attempts: label by code survival, stop early only when trusted](adr/0018-outcome-trained-critic-and-adaptive-attempts.md)
+- [0019 Run-the-app proof in the PR, inside the trust boundary](adr/0019-run-the-app-proof.md)
+- [0020 Agent-built, cached run environments](adr/0020-agent-built-environments.md)
 
 Generated reference: [`docs/reference/cli.md`](reference/cli.md) and
 [`docs/reference/dependency-graph.md`](reference/dependency-graph.md) (`bun run docs:gen`).

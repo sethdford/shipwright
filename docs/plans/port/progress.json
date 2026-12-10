@@ -458,7 +458,7 @@
   {
     "command": "model",
     "aliases": [],
-    "script": "ts-native",
+    "script": "sw-model-router.sh",
     "context": "intelligence",
     "parity": null,
     "status": "bash-deleted",
@@ -804,64 +804,64 @@
   {
     "command": "breaker",
     "aliases": [],
-    "script": "sw-breaker.sh",
+    "script": "ts-native",
     "context": "orchestration",
     "parity": null,
-    "status": "parity-green",
+    "status": "ts-native",
     "notes": "New in Wave 1a (spec §6.2 global circuit breaker); no bash predecessor."
   },
   {
     "command": "pause",
     "aliases": [],
-    "script": "sw-pause.sh",
+    "script": "ts-native",
     "context": "orchestration",
     "parity": null,
-    "status": "parity-green",
+    "status": "ts-native",
     "notes": "New in Wave 1a (spec §6.2 kill switch); writes the daemon's existing pause flag."
   },
   {
     "command": "resume",
     "aliases": [],
-    "script": "sw-resume.sh",
+    "script": "ts-native",
     "context": "orchestration",
     "parity": null,
-    "status": "parity-green",
+    "status": "ts-native",
     "notes": "New in Wave 1a (spec §6.2 kill switch); clears the daemon's pause flag."
   },
   {
     "command": "paused",
     "aliases": [],
-    "script": "sw-paused.sh",
+    "script": "ts-native",
     "context": "orchestration",
     "parity": null,
-    "status": "parity-green",
+    "status": "ts-native",
     "notes": "New in Wave 1a (spec §6.2 kill switch); exit 0 when paused, for scripts."
   },
   {
     "command": "budget",
     "aliases": [],
-    "script": "sw-budget.sh",
+    "script": "ts-native",
     "context": "orchestration",
     "parity": null,
-    "status": "parity-green",
+    "status": "ts-native",
     "notes": "New in Wave 1a (spec §6.2 budget guard); reads the files sw-cost.sh writes. No cost files (CI) reports no data and is not enforced."
   },
   {
     "command": "intake",
     "aliases": [],
-    "script": "sw-intake.sh",
+    "script": "ts-native",
     "context": "orchestration",
     "parity": null,
-    "status": "parity-green",
+    "status": "ts-native",
     "notes": "New in Wave 1a (spec §6.2 patrol hygiene): cap and title-fingerprint dedupe; a gate (exit 0 only when filing is allowed)."
   },
   {
     "command": "gates",
     "aliases": [],
-    "script": "sw-gates.sh",
+    "script": "ts-native",
     "context": "orchestration",
     "parity": null,
-    "status": "parity-green",
+    "status": "ts-native",
     "notes": "New in Wave 1a: all dispatch gates in ADR-0007 order for workflows and the daemon; a gate (exit 0 only when every gate allows). --retry is required (daemon retry count, Task 12; auto-retry bot-marker count, Task 14)."
   },
   {
@@ -870,34 +870,34 @@
     "script": "ts-native",
     "context": "learning",
     "parity": null,
-    "status": "parity-green",
-    "notes": "New in Wave 2 (W2-02): failure classification and retry decision (ADR-0009). script is the sentinel ts-native: no bash script exists, and the schema needs a string. Nothing in the repo is named ts-native, so the parity sandbox stub it creates (a new file nothing sources) is harmless. The plan fallback sw-daemon.sh was rejected because the unported daemon entry shares that file, and tools/port/sandbox.ts planStubs would throw. Bash classify_failure (scripts/lib/daemon-failure.sh) is the predecessor logic that W2-04 bridges to this command."
+    "status": "ts-native",
+    "notes": "New in Wave 2 (W2-02): failure classification and retry decision (ADR-0009). Bash classify_failure (scripts/lib/daemon-failure.sh) is the predecessor logic that W2-04 bridges to this command."
   },
   {
     "command": "scorecard",
     "aliases": [],
-    "script": "sw-scorecard.sh",
+    "script": "ts-native",
     "context": "quality",
     "parity": null,
-    "status": "parity-green",
+    "status": "ts-native",
     "notes": "New (Wave 2 W2-18 delivery scorecard); no bash predecessor."
   },
   {
     "command": "eval",
     "aliases": [],
-    "script": "sw-eval.sh",
+    "script": "ts-native",
     "context": "quality",
     "parity": null,
-    "status": "parity-green",
+    "status": "ts-native",
     "notes": "New (Wave 2 W2-13 pass^k and paired ratchet rule); no bash predecessor."
   },
   {
     "command": "verify",
     "aliases": [],
-    "script": "sw-verify.sh",
+    "script": "ts-native",
     "context": "quality",
     "parity": null,
-    "status": "parity-green",
+    "status": "ts-native",
     "notes": "New: learned merge verifier (ADR-0012); no bash predecessor."
   },
   {
@@ -906,8 +906,8 @@
     "script": "ts-native",
     "context": "governance",
     "parity": null,
-    "status": "parity-green",
-    "notes": "New (ADR-0010): ADRs, policies, standards and approved lessons for build and review prompts. script is the ts-native sentinel, as for failure. scripts/lib/governance-brief.sh calls it from the loop and the review stage."
+    "status": "ts-native",
+    "notes": "New (ADR-0010): ADRs, policies, standards and approved lessons for build and review prompts. scripts/lib/governance-brief.sh calls it from the loop and the review stage."
   },
   {
     "command": "tournament",
@@ -915,8 +915,8 @@
     "script": "ts-native",
     "context": "delivery",
     "parity": null,
-    "status": "parity-green",
-    "notes": "New: build-stage tournament mode (roadmap round 2, Nov 2026). N attempts in separate worktrees, a cross-test matrix, a per-issue rubric and a blind group-wise judge choose one patch. script is the ts-native sentinel (no bash predecessor). The pipeline calls it from stage_build when PIPELINE_ATTEMPTS > 1."
+    "status": "ts-native",
+    "notes": "New: build-stage tournament mode (roadmap round 2, Nov 2026). N attempts in separate worktrees, a cross-test matrix, a per-issue rubric and a blind group-wise judge choose one patch. The pipeline calls it from stage_build when PIPELINE_ATTEMPTS > 1."
   },
   {
     "command": "acceptance",
@@ -924,7 +924,7 @@
     "script": "ts-native",
     "context": "planning",
     "parity": null,
-    "status": "parity-green",
+    "status": "ts-native",
     "notes": "New (ADR-0015): spec-first acceptance tests. The test_first stage (scripts/lib/pipeline-stages-build.sh) calls materialize, verify-red and lock; stage_test calls verify-green before the full suite."
   },
   {
@@ -933,7 +933,7 @@
     "script": "ts-native",
     "context": "intelligence",
     "parity": null,
-    "status": "parity-green",
+    "status": "ts-native",
     "notes": "New (ADR-0016): the repository world model (definitions, imports, reference graph, BM25 entity index, test map, ownership), refreshed incrementally, with a read-only MCP server. scripts/lib/repo-model.sh adds its brief to the loop and plan prompts and attaches the server to claude calls; SHIPWRIGHT_REPO_MODEL=off is the control arm."
   },
   {
@@ -942,8 +942,8 @@
     "script": "ts-native",
     "context": "quality",
     "parity": null,
-    "status": "parity-green",
-    "notes": "New: head-to-head benchmark, Shipwright against bare Claude Code on hidden tests (#8748). script is the ts-native sentinel (no bash predecessor)."
+    "status": "ts-native",
+    "notes": "New: head-to-head benchmark, Shipwright against bare Claude Code on hidden tests (#8748); no bash predecessor."
   },
   {
     "command": "route",
@@ -951,8 +951,8 @@
     "script": "ts-native",
     "context": "intelligence",
     "parity": null,
-    "status": "parity-green",
-    "notes": "New: adaptive compute router that picks template, model, effort and attempts by issue difficulty (#8749). script is the ts-native sentinel (no bash predecessor)."
+    "status": "ts-native",
+    "notes": "New: adaptive compute router that picks template, model, effort and attempts by issue difficulty (#8749); no bash predecessor."
   },
   {
     "command": "proof",
@@ -960,7 +960,25 @@
     "script": "ts-native",
     "context": "quality",
     "parity": null,
-    "status": "parity-green",
-    "notes": "New: runs the changed app and records screenshots, video and logs as PR proof. script is the ts-native sentinel (no bash predecessor)."
+    "status": "ts-native",
+    "notes": "New (ADR-0019): runs the changed app and records screenshots, video and logs as PR proof; no bash predecessor."
+  },
+  {
+    "command": "steward",
+    "aliases": [],
+    "script": "ts-native",
+    "context": "delivery",
+    "parity": null,
+    "status": "ts-native",
+    "notes": "New (ADR-0017): PR steward that inspects CI failures and review comments, posts replies, reruns infra jobs, scans diffs and pushes fixes; no bash predecessor."
+  },
+  {
+    "command": "env",
+    "aliases": [],
+    "script": "ts-native",
+    "context": "platform",
+    "parity": null,
+    "status": "ts-native",
+    "notes": "New (ADR-0020): agent-built, cached run environments (recipe, hydrate, cache key, services); no bash predecessor."
   }
 ]

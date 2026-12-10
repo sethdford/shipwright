@@ -63,7 +63,6 @@
     "scripts/lib/mutation-executor.sh": 1,
     "scripts/lib/pipeline-stages-delivery.sh": 8,
     "scripts/lib/pipeline-stages-monitor.sh": 4,
-    "scripts/sw-agi-roadmap-test.sh": 1,
     "scripts/sw-autonomous-e2e-test.sh": 2,
     "scripts/sw-budget-chaos-test.sh": 5,
     "scripts/sw-checkpoint-test.sh": 1,
