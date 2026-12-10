@@ -40,6 +40,7 @@ case "$sub" in
     materialize)
         answer=$(arg --answer "$@"); manifest=$(arg --manifest "$@"); root=$(arg --root "$@")
         if grep -q NOT_TESTABLE "$answer"; then echo '{"not_testable":"docs only"}' > "$manifest"; exit 0; fi
+        if grep -q NO_BUN "$answer"; then echo "✗ shipwright: 'acceptance' now requires Bun (https://bun.sh)" >&2; exit 1; fi
         if grep -q BAD_ANSWER "$answer"; then echo "✗ acceptance answer rejected; nothing was written:"; echo "  - tests: bad"; exit 1; fi
         if grep -q WORKFLOW_ANSWER "$answer"; then
             mkdir -p "$root/.github/workflows"
@@ -173,11 +174,25 @@ echo ""
 echo -e "${DIM}  generate: invalid answer, then good${RESET}"
 reset_fakes
 printf 'BAD_ANSWER\nGOOD\n' > "$FAKE/answers"
+warn() { echo "WARN: $*" >>"$FAKE/warn.log"; }
 rc=0; acceptance_generate "bash run-tests.sh" || rc=$?
+warn() { :; }
 assert_eq "recovers" "0" "$rc"
+assert_contains "materialize failure is logged" "$(cat "$FAKE/warn.log")" "materialize failed (attempt 1)"
 assert_contains "feedback names the problem" "$(cat "$FAKE/last-prompt.txt")" "tests: bad"
 assert_contains "writer told to reach the assertion when the code under test crashes" \
     "$(cat "$FAKE/last-prompt.txt")" 'out=$(cmd 2>&1) || rc=$?'
+
+echo ""
+echo -e "${DIM}  generate: missing Bun stops after 1 attempt instead of burning retries${RESET}"
+reset_fakes
+printf 'NO_BUN\nGOOD\nGOOD\n' > "$FAKE/answers"
+error() { echo "ERROR: $*" >>"$FAKE/err.log"; }
+rc=0; acceptance_generate "bash run-tests.sh" || rc=$?
+error() { :; }
+assert_eq "fails when Bun is missing" "1" "$rc"
+assert_eq "stops after a single writer attempt" "1" "$(grep -c call "$FAKE/agent-calls.log" || true)"
+assert_contains "error names missing Bun" "$(cat "$FAKE/err.log")" "cannot run without Bun"
 
 echo ""
 echo -e "${DIM}  generate: a writer that edits files is undone and rejected (handoff off)${RESET}"

@@ -40,18 +40,9 @@ SECURITY_WARNING
     fi
 fi
 
-# Shell script context injection
+# Shell script context injection (valid PreToolUse JSON for Claude Code and Cursor)
 if [[ "$file_path" == *.sh ]]; then
-    cat << 'REMINDER'
-SHIPWRIGHT SHELL RULES:
-- Bash 3.2 compatible: no declare -A, no readarray, no ${var,,}/${var^^}
-- set -euo pipefail at top
-- grep -c: use || true, then ${var:-0}
-- Atomic writes: tmp + mv, never direct echo > file
-- JSON: jq --arg, never string interpolation
-- cd in functions: use subshells ( cd dir && ... )
-- Check $NO_GITHUB before GitHub API calls
-REMINDER
+    printf '%s\n' '{"hookSpecificOutput":{"hookEventName":"PreToolUse","additionalContext":"SHIPWRIGHT SHELL RULES:\n- Bash 3.2 compatible: no declare -A, no readarray, no ${var,,}/${var^^}\n- set -euo pipefail at top\n- grep -c: use || true, then ${var:-0}\n- Atomic writes: tmp + mv, never direct echo > file\n- JSON: jq --arg, never string interpolation\n- cd in functions: use subshells ( cd dir && ... )\n- Check $NO_GITHUB before GitHub API calls"}}'
 fi
 
 exit 0

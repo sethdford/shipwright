@@ -60,6 +60,11 @@ assert_contains "--jobs wins over SW_TEST_JOBS" "$out" "2 job(s)"
 rc=0; out=$(SW_TEST_JOBS=lots bash "$RUNNER" "$D/green-test.sh" </dev/null 2>&1) || rc=$?
 assert_eq "a non-numeric SW_TEST_JOBS is refused" "2" "$rc"
 
+print_test_section "isolated HOME and GIT_CONFIG_GLOBAL"
+printf '#!/usr/bin/env bash\nprintf "HOME=%%s GIT_CONFIG_GLOBAL=%%s\\n" "$HOME" "${GIT_CONFIG_GLOBAL:-}"\n[[ "$HOME" != "%s" && "${GIT_CONFIG_GLOBAL:-}" == "/dev/null" ]]\n' "$HOME" > "$D/iso-test.sh"
+run "$D/iso-test.sh"
+assert_eq "suite gets an isolated HOME and GIT_CONFIG_GLOBAL=/dev/null" "0" "$rc"
+
 print_test_section "refusals"
 run "$D/nope-test.sh"
 assert_eq "a missing file is refused" "2" "$rc"

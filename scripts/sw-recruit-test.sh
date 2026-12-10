@@ -179,7 +179,7 @@ fi
 test_case "team cost calculation"
 team_output=$("$RECRUIT_SCRIPT" team "simple task" || true)
 cost=$(echo "$team_output" | grep "Estimated Team Cost" | grep -o '\$[0-9.]*' | sed 's/\$//' || echo "0")
-if (( $(echo "$cost > 0" | bc -l 2>/dev/null || echo "0") )); then
+if awk -v c="$cost" 'BEGIN { exit !(c + 0 > 0) }'; then
     pass
 else
     fail "Team cost not calculated properly: $cost"

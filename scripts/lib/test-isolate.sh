@@ -189,10 +189,9 @@ sw_test_isolate() {
             else
                 mkdir -p "$_SW_TEST_ROOT/home"
                 export HOME="$_SW_TEST_ROOT/home"
-                # Keep git commits working: copy the developer's identity, never write to the original.
-                if [[ -f "$_SW_TEST_REAL_HOME/.gitconfig" ]]; then
-                    cp "$_SW_TEST_REAL_HOME/.gitconfig" "$HOME/.gitconfig"
-                fi
+                # Never copy the host's ~/.gitconfig: credentialed insteadOf/helper rules cause
+                # _sw_refuse_creds_in_config to abort tests. Isolate global git config instead.
+                export GIT_CONFIG_GLOBAL=/dev/null
             fi
             ;;
     esac

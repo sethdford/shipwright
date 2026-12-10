@@ -335,6 +335,7 @@ acceptance_generate() {
         info "Acceptance tests: writing (attempt ${attempt}/${attempts})"
         before=$(_acceptance_tree_state)
         if ! _acceptance_write_answer "$(acceptance_prompt "$requirements" "$test_cmd" "$feedback")" "$answer"; then
+            warn "Acceptance tests: writer failed or timed out (attempt ${attempt})"
             _acceptance_undo_writer "$before" || true
             feedback="The test writer call failed or timed out; answer sooner and more briefly."
             continue
@@ -346,8 +347,13 @@ acceptance_generate() {
         fi
         out=$(_acceptance_sw materialize --answer "$answer" --manifest "$manifest" --root "$PROJECT_ROOT" 2>&1) || rc=$?
         if [[ "$rc" -ne 0 ]]; then
-            feedback="$out"
+            warn "Acceptance tests: materialize failed (attempt ${attempt}): $(printf '%s' "$out" | head -1)"
             _acceptance_discard "$manifest"
+            if [[ "$out" == *"requires Bun"* ]]; then
+                error "Acceptance tests: cannot run without Bun"
+                break
+            fi
+            feedback="$out"
             continue
         fi
         if [[ -n "$(jq -r '.not_testable // empty' "$manifest" 2>/dev/null)" ]]; then

@@ -13,6 +13,7 @@ import {
   appendFileSync,
   chmodSync,
   readdirSync,
+  statSync,
 } from "fs";
 import { join, basename } from "path";
 import { execSync } from "child_process";
@@ -147,13 +148,15 @@ try {
     success("Migrated legacy config (originals preserved)");
   }
 
-  // Set executable bits on all scripts (npm strips them on some platforms)
+  // Set executable bits on all scripts (npm strips them on some platforms).
+  // Skip inside a git checkout so local `bun install` / `npm install` never dirties git status.
   const scriptsDir = join(PKG_DIR, "scripts");
-  if (existsSync(scriptsDir)) {
+  if (existsSync(scriptsDir) && !existsSync(join(PKG_DIR, ".git"))) {
     let madeExecutable = 0;
     for (const file of readdirSync(scriptsDir)) {
       const fp = join(scriptsDir, file);
       try {
+        if (!statSync(fp).isFile()) continue;
         chmodSync(fp, 0o755);
         madeExecutable++;
       } catch (_) {
@@ -163,8 +166,10 @@ try {
     const libDir = join(scriptsDir, "lib");
     if (existsSync(libDir)) {
       for (const file of readdirSync(libDir)) {
+        const fp = join(libDir, file);
         try {
-          chmodSync(join(libDir, file), 0o755);
+          if (!statSync(fp).isFile()) continue;
+          chmodSync(fp, 0o755);
           madeExecutable++;
         } catch (_) {}
       }

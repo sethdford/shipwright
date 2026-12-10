@@ -58,10 +58,29 @@ PR_URL=""
 FEATURE_BRANCH=""
 PIPELINE_EXIT_CODE=""
 
+# Resolve the feature branch created by stage_intake (recorded in pipeline-state.md)
+_resolve_feature_branch() {
+    local branch=""
+    if [[ -f "$REPO_DIR/.claude/pipeline-state.md" ]]; then
+        branch=$(awk -F': *' '/^branch:/ { gsub(/^"|"$/, "", $2); print $2; exit }' "$REPO_DIR/.claude/pipeline-state.md" 2>/dev/null || true)
+    fi
+    if [[ -z "$branch" && -n "${ISSUE_NUMBER:-}" ]]; then
+        branch=$(git branch --list "*-${ISSUE_NUMBER}" 2>/dev/null | sed 's/^[* ]*//' | head -1 || true)
+    fi
+    if [[ -z "$branch" && -n "${ISSUE_NUMBER:-}" ]]; then
+        branch="shipwright/issue-${ISSUE_NUMBER}"
+    fi
+    printf '%s' "$branch"
+}
+
 # ─── Cleanup trap (CRITICAL — must always run) ────────────────────────────
 cleanup() {
     echo ""
     echo -e "${CYAN}${BOLD}━━━ Cleanup ━━━${RESET}"
+
+    if [[ -z "${FEATURE_BRANCH:-}" ]]; then
+        FEATURE_BRANCH="$(_resolve_feature_branch)"
+    fi
 
     # Close PR if created
     if [[ -n "${PR_URL:-}" ]]; then
@@ -87,9 +106,11 @@ cleanup() {
         git branch -D "$FEATURE_BRANCH" 2>/dev/null || true
     fi
 
-    # Clean up pipeline artifacts
-    rm -rf "$REPO_DIR/.claude/pipeline-state.md" 2>/dev/null || true
-    rm -rf "$REPO_DIR/.claude/pipeline-artifacts" 2>/dev/null || true
+    # Clean up pipeline artifacts locally; preserve them in CI so job summary and artifact upload steps read them
+    if [[ -z "${CI:-}" ]]; then
+        rm -rf "$REPO_DIR/.claude/pipeline-state.md" 2>/dev/null || true
+        rm -rf "$REPO_DIR/.claude/pipeline-artifacts" 2>/dev/null || true
+    fi
 
     echo -e "  ${GREEN}Cleanup complete${RESET}"
 }
@@ -157,7 +178,7 @@ test_run_pipeline() {
     local timeout_cmd="timeout"
     command -v gtimeout &>/dev/null && timeout_cmd="gtimeout"
     set +o pipefail
-    "$timeout_cmd" "$PIPELINE_TIMEOUT" bash "$SCRIPT_DIR/sw-pipeline.sh" start \
+    SHIPWRIGHT_STEWARD="${SHIPWRIGHT_STEWARD:-off}" "$timeout_cmd" "$PIPELINE_TIMEOUT" bash "$SCRIPT_DIR/sw-pipeline.sh" start \
         --issue "$ISSUE_NUMBER" \
         --pipeline fast \
         --ci \
@@ -194,10 +215,11 @@ test_state_complete() {
 }
 
 test_feature_branch_exists() {
-    FEATURE_BRANCH="shipwright/issue-${ISSUE_NUMBER}"
+    FEATURE_BRANCH="$(_resolve_feature_branch)"
+    [[ -n "$FEATURE_BRANCH" ]] || return 1
 
     # Check local and remote branches
-    if git branch -a 2>/dev/null | grep >/dev/null "$FEATURE_BRANCH"; then
+    if git branch -a 2>/dev/null | grep -F -- "$FEATURE_BRANCH" >/dev/null; then
         return 0
     fi
 

@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
 import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
-import { join } from "node:path";
+import { dirname, join } from "node:path";
 import { lockTests, materialize, verifyGreen, verifyRed } from "../../contexts/planning";
 import { createTestEnv, type TestEnv } from "../../testing/test-env";
 import { BunProcessRunner } from "../process/bun-process-runner";
@@ -24,10 +24,18 @@ ${TEST_SRC}\`\`\``;
 
 let env: TestEnv;
 let repo: string;
+const PATH_ENV = `${dirname(process.execPath)}:/usr/local/bin:/opt/homebrew/bin:/usr/bin:/bin`;
+const isolatedEnv = (): Readonly<Record<string, string>> => ({
+  PATH: PATH_ENV,
+  HOME: env.home,
+  TMPDIR: join(env.root, "tmp"),
+  GIT_CONFIG_GLOBAL: "/dev/null",
+  GIT_CONFIG_NOSYSTEM: "1",
+});
 const git = (...args: string[]) => {
   const r = Bun.spawnSync(
     ["git", "-c", "user.name=t", "-c", "user.email=t@e", "-c", "commit.gpgsign=false", ...args],
-    { cwd: repo },
+    { cwd: repo, env: isolatedEnv() },
   );
   if (r.exitCode !== 0) throw new Error(r.stderr.toString());
 };
@@ -35,6 +43,7 @@ const git = (...args: string[]) => {
 beforeEach(() => {
   env = createTestEnv();
   repo = join(env.root, "repo");
+  mkdirSync(join(env.root, "tmp"), { recursive: true });
   mkdirSync(join(repo, "src"), { recursive: true });
   writeFileSync(join(repo, "src", "other.ts"), "export const x = 1;\n");
   git("init", "-q");
@@ -45,9 +54,10 @@ afterEach(() => env.cleanup());
 
 function ports() {
   const runner = new BunProcessRunner();
+  const childEnv = isolatedEnv();
   return {
     ws: new GitAcceptanceWorkspace(runner, repo),
-    exec: new TestGateExecutor(runner, GATE, repo),
+    exec: new TestGateExecutor(runner, GATE, repo, childEnv),
     artifacts: new NodeArtifactStore(),
   };
 }
