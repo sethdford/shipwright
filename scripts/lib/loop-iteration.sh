@@ -283,13 +283,13 @@ ${last_error}"
 
 ${alt_strategy}"
 
-        # Handle model escalation
+        # Handle model escalation via TS router re-decide (#8813)
         if [[ "${ESCALATE_MODEL:-}" == "true" ]]; then
-            if [[ -f "$SCRIPT_DIR/sw-model-router.sh" ]]; then
-                source "$SCRIPT_DIR/sw-model-router.sh" 2>/dev/null || true
+            if ! type router_escalate_model >/dev/null 2>&1 && [[ -f "$SCRIPT_DIR/lib/pipeline-router.sh" ]]; then
+                source "$SCRIPT_DIR/lib/pipeline-router.sh" 2>/dev/null || true
             fi
-            if type escalate_model &>/dev/null; then
-                MODEL=$(escalate_model "${MODEL:-sonnet}")
+            if type router_escalate_model >/dev/null 2>&1; then
+                MODEL=$(router_escalate_model "${MODEL:-sonnet}" "${GOAL:-}")
                 info "Escalated to model: $MODEL"
             fi
             unset ESCALATE_MODEL
@@ -357,27 +357,6 @@ ${cum_stat}
         fi
     fi
 
-    # Process reward context injection (from process-reward.sh)
-    local reward_section=""
-    if type process_reward_inject_context >/dev/null 2>&1; then
-        reward_section="$(process_reward_inject_context 2>/dev/null || true)"
-    fi
-
-    # RL optimizer context injection (from rl-optimizer.sh, Phase 7)
-    local rl_section=""
-    if type rl_compose_prompt_section >/dev/null 2>&1; then
-        rl_section="$(rl_compose_prompt_section 2>/dev/null || true)"
-    fi
-
-    # Autoresearch RL Phase 8: policy and reward feedback injection
-    local policy_section=""
-    if type policy_inject_into_prompt >/dev/null 2>&1; then
-        policy_section="$(policy_inject_into_prompt 2>/dev/null || true)"
-    fi
-    local reward_feedback=""
-    if type reward_inject_feedback >/dev/null 2>&1; then
-        reward_feedback="$(reward_inject_feedback 2>/dev/null || true)"
-    fi
 
     # Auto-recovery hint injection (from auto-recovery.sh)
     local recovery_section=""
@@ -419,14 +398,6 @@ $memory_section
 }
 ${discovery_section:+## Cross-Pipeline Learnings
 $discovery_section
-}
-${reward_section:+$reward_section
-}
-${rl_section:+$rl_section
-}
-${policy_section:+$policy_section
-}
-${reward_feedback:+$reward_feedback
 }
 ${dora_section:+$dora_section
 }

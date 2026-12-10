@@ -20,6 +20,8 @@ export interface DecisionInputs {
   readonly remainingUsd?: number;
   /** Failure class of the run this one retries, if any. */
   readonly previousFailure?: string;
+  /** Model the run was stuck on when requesting a mid-loop escalation re-decide. */
+  readonly escalateFrom?: string;
   readonly overrides: RouteOverrides;
 }
 

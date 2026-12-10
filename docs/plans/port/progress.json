@@ -49,9 +49,7 @@
   },
   {
     "command": "security-audit",
-    "aliases": [
-      "audit"
-    ],
+    "aliases": ["audit"],
     "script": "sw-security-audit.sh",
     "context": "quality",
     "parity": "scripts/sw-security-audit-test.sh",
@@ -75,9 +73,7 @@
   },
   {
     "command": "validate",
-    "aliases": [
-      "gate"
-    ],
+    "aliases": ["gate"],
     "script": "sw-quality.sh",
     "context": "quality",
     "parity": "scripts/sw-quality-test.sh",
@@ -141,9 +137,7 @@
   },
   {
     "command": "release-manager",
-    "aliases": [
-      "rm"
-    ],
+    "aliases": ["rm"],
     "script": "sw-release-manager.sh",
     "context": "platform",
     "parity": "scripts/sw-release-manager-test.sh",
@@ -159,10 +153,7 @@
   },
   {
     "command": "deploy",
-    "aliases": [
-      "deploys",
-      "deployments"
-    ],
+    "aliases": ["deploys", "deployments"],
     "script": "sw-github-deploy.sh",
     "context": "integrations",
     "parity": "scripts/sw-github-deploy-test.sh",
@@ -194,9 +185,7 @@
   },
   {
     "command": "strategic",
-    "aliases": [
-      "strategy"
-    ],
+    "aliases": ["strategy"],
     "script": "sw-strategic.sh",
     "context": "planning",
     "parity": "scripts/sw-strategic-test.sh",
@@ -220,9 +209,7 @@
   },
   {
     "command": "mission-control",
-    "aliases": [
-      "mc"
-    ],
+    "aliases": ["mc"],
     "script": "sw-mission-control.sh",
     "context": "observability",
     "parity": "scripts/sw-mission-control-test.sh",
@@ -326,9 +313,7 @@
   },
   {
     "command": "autonomous",
-    "aliases": [
-      "auto"
-    ],
+    "aliases": ["auto"],
     "script": "sw-autonomous.sh",
     "context": "orchestration",
     "parity": "scripts/sw-autonomous-test.sh",
@@ -440,9 +425,7 @@
   },
   {
     "command": "dashboard",
-    "aliases": [
-      "dash"
-    ],
+    "aliases": ["dash"],
     "script": "sw-dashboard.sh",
     "context": "observability",
     "parity": "scripts/sw-dashboard-test.sh",
@@ -450,9 +433,7 @@
   },
   {
     "command": "public-dashboard",
-    "aliases": [
-      "share"
-    ],
+    "aliases": ["share"],
     "script": "sw-public-dashboard.sh",
     "context": "observability",
     "parity": "scripts/sw-public-dashboard-test.sh",
@@ -477,10 +458,11 @@
   {
     "command": "model",
     "aliases": [],
-    "script": "sw-model-router.sh",
+    "script": "ts-native",
     "context": "intelligence",
-    "parity": "scripts/sw-model-router-test.sh",
-    "status": "bash"
+    "parity": null,
+    "status": "bash-deleted",
+    "notes": "Retired in #8813; routed to TS `shipwright route` as sole model authority."
   },
   {
     "command": "tracker",
@@ -613,9 +595,7 @@
   },
   {
     "command": "review-rerun",
-    "aliases": [
-      "rr"
-    ],
+    "aliases": ["rr"],
     "script": "sw-review-rerun.sh",
     "context": "quality",
     "parity": "scripts/sw-review-rerun-test.sh",
@@ -647,9 +627,7 @@
   },
   {
     "command": "github",
-    "aliases": [
-      "gh-context"
-    ],
+    "aliases": ["gh-context"],
     "script": "sw-github-graphql.sh",
     "context": "integrations",
     "parity": "scripts/sw-github-graphql-test.sh",
@@ -745,9 +723,7 @@
   },
   {
     "command": "evidence",
-    "aliases": [
-      "ev"
-    ],
+    "aliases": ["ev"],
     "script": "sw-evidence.sh",
     "context": "quality",
     "parity": "scripts/sw-evidence-test.sh",
@@ -779,9 +755,7 @@
   },
   {
     "command": "pipeline-composer",
-    "aliases": [
-      "composer"
-    ],
+    "aliases": ["composer"],
     "script": "sw-pipeline-composer.sh",
     "context": "delivery",
     "parity": "scripts/sw-pipeline-composer-test.sh",

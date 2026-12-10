@@ -154,6 +154,7 @@ check_fatal_error() {
 
     # Known fatal error patterns from Claude CLI / Anthropic API
     local fatal_patterns="Invalid API key|invalid_api_key|authentication_error|API key expired"
+    fatal_patterns="${fatal_patterns}|Not logged in|OAuth token (is |has |has been )?(expired|invalid|revoked)"
     fatal_patterns="${fatal_patterns}|rate_limit_error|overloaded_error|billing"
     fatal_patterns="${fatal_patterns}|Could not resolve host|connection refused|ECONNREFUSED"
     fatal_patterns="${fatal_patterns}|ANTHROPIC_API_KEY.*not set|No API key"
@@ -162,7 +163,7 @@ check_fatal_error() {
         local match
         match=$(grep -iE "$fatal_patterns" "$log_file" 2>/dev/null | head -1 | cut -c1-120)
         error "Fatal CLI error: $match"
-        return 1  # fatal error detected
+        return 0  # fatal error detected (#8714: caller does `if check_fatal_error; then abort`)
     fi
 
     # Non-zero exit + tiny output = likely CLI crash

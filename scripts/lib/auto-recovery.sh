@@ -30,61 +30,44 @@ RECOVERY_STATE_FILE="${RECOVERY_STATE_FILE:-.claude/recovery-state.json}"
 RECOVERY_PATTERNS_FILE="${RECOVERY_PATTERNS_FILE:-.claude/recovery-patterns.json}"
 RECOVERY_LOG_FILE="${RECOVERY_LOG_FILE:-.claude/pipeline-artifacts/recovery-log.jsonl}"
 
-# Model escalation ladder
-RECOVERY_MODEL_LADDER="${RECOVERY_MODEL_LADDER:-haiku,sonnet,opus}"
-
 # ─── Error Classification ───────────────────────────────────────────────────
-# Classify an error into a category for pattern matching.
-# Input: error text (from test output, build log, etc.)
-# Output: error category string
-
+# Delegates to the single TS classifier (`shipwright failure classify`, #8815).
+# Reads ${ARTIFACTS_DIR}/failure-classification.json first when already recorded.
 recovery_classify_error() {
     local error_text="${1:-}"
-
     if [[ -z "$error_text" ]]; then
         echo "unknown"
         return 0
     fi
-
-    # Normalize to lowercase for matching
-    local lower_text
-    lower_text=$(echo "$error_text" | tr '[:upper:]' '[:lower:]')
-
-    # Classification by pattern (order matters — most specific first)
-    if echo "$lower_text" | grep >/dev/null -E '(syntax error|unexpected token|parse error|unterminated)'; then
-        echo "syntax_error"
-    elif echo "$lower_text" | grep >/dev/null -E '(type error|cannot find name|is not assignable|type.*is not)'; then
-        echo "type_error"
-    elif echo "$lower_text" | grep >/dev/null -E '(import|require|module not found|cannot find module|no such file)'; then
-        echo "import_error"
-    elif echo "$lower_text" | grep >/dev/null -E '(timeout|timed out|deadline exceeded|took too long)'; then
-        echo "timeout"
-    elif echo "$lower_text" | grep >/dev/null -E '(out of memory|heap|oom|memory limit|segfault|sigsegv|enomem)'; then
-        echo "resource_error"
-    elif echo "$lower_text" | grep >/dev/null -E '(permission denied|eacces|forbidden|unauthorized|401|403)'; then
-        echo "permission_error"
-    elif echo "$lower_text" | grep >/dev/null -E '(connection refused|econnrefused|network|dns|enotfound)'; then
-        echo "network_error"
-    elif echo "$lower_text" | grep >/dev/null -E '(lock|deadlock|locked|busy|resource busy)'; then
-        echo "lock_error"
-    elif echo "$lower_text" | grep >/dev/null -E '(assert|expect|should|to equal|to be|not equal|mismatch)'; then
-        echo "test_assertion"
-    elif echo "$lower_text" | grep >/dev/null -E '(build|compile|linker|undefined reference|unresolved)'; then
-        echo "build_error"
-    elif echo "$lower_text" | grep >/dev/null -E '(lint|eslint|prettier|format|style)'; then
-        echo "lint_error"
-    elif echo "$lower_text" | grep >/dev/null -E '(deprecat|removed|obsolete|no longer supported)'; then
-        echo "deprecation_error"
-    elif echo "$lower_text" | grep >/dev/null -E '(null|undefined|nil|none|reference error)'; then
-        echo "null_reference"
-    else
-        echo "unknown"
+    if [[ -n "${ARTIFACTS_DIR:-}" && -f "${ARTIFACTS_DIR}/failure-classification.json" ]]; then
+        local recorded
+        recorded=$(jq -r '.class // empty' "${ARTIFACTS_DIR}/failure-classification.json" 2>/dev/null || true)
+        if [[ -n "$recorded" ]]; then
+            echo "$recorded"
+            return 0
+        fi
     fi
+    local bun_bin="${SW_BUN:-bun}"
+    local cli="${SW_TS_CLI:-$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)/src/cli.ts}"
+    if command -v "$bun_bin" >/dev/null 2>&1; then
+        local tmp out rc=0 cls=""
+        tmp=$(mktemp "${TMPDIR:-/tmp}/sw-rec-cls.XXXXXX") || { echo "unknown"; return 0; }
+        printf '%s\n' "$error_text" > "$tmp"
+        out=$("$bun_bin" "$cli" failure classify --log "$tmp" --json 2>/dev/null) || rc=$?
+        rm -f "$tmp"
+        if [[ "$rc" -eq 0 || "$rc" -eq 3 ]]; then
+            cls=$(printf '%s' "$out" | jq -r '.class // empty' 2>/dev/null || true)
+            if [[ -n "$cls" ]]; then
+                echo "$cls"
+                return 0
+            fi
+        fi
+    fi
+    echo "unknown"
 }
 
 # ─── Recovery Pattern Matching ───────────────────────────────────────────────
-# Match an error category to a recovery strategy.
-
+# Maps the single TS FailureClass taxonomy to a recovery strategy (#8815).
 recovery_get_strategy() {
     local error_category="${1:-unknown}"
 
@@ -99,49 +82,25 @@ recovery_get_strategy() {
         fi
     fi
 
-    # Built-in strategies
+    # Built-in strategies over TS FailureClass taxonomy
     case "$error_category" in
-        syntax_error)
-            echo "retry_with_context:Focus on fixing the syntax error. Read the error line carefully and fix the exact syntax issue."
+        auth|invalid_input|contamination)
+            echo "flag_human:Non-retryable ${error_category} failure requires human intervention."
             ;;
-        type_error)
-            echo "retry_with_context:Fix the type error. Add explicit type annotations, check function signatures, and ensure type compatibility."
+        transient)
+            echo "retry_simple:Transient API/network error. Wait briefly and retry."
             ;;
-        import_error)
-            echo "retry_with_context:Fix the import/module error. Check file paths, verify the module exists, and fix any incorrect import statements."
+        environment)
+            echo "retry_with_cleanup:Environment or lockfile error. Clean up stale locks/caches and retry."
             ;;
         timeout)
-            echo "adjust_config:Increase timeout values or simplify the operation that is timing out."
+            echo "adjust_config:Operation timed out. Simplify or increase timeout before retrying."
             ;;
-        resource_error)
-            echo "escalate_model:Resource exhaustion detected. Try with a model that uses less context or break the task into smaller pieces."
+        budget|max_turns|truncated)
+            echo "escalate_model:Capacity/turn limit (${error_category}) hit. Re-route via shipwright route."
             ;;
-        permission_error)
-            echo "flag_human:Permission error requires human intervention to fix credentials or access."
-            ;;
-        network_error)
-            echo "retry_simple:Network error may be transient. Wait briefly and retry."
-            ;;
-        lock_error)
-            echo "retry_with_cleanup:Clean up lock files and retry. Check for orphaned processes."
-            ;;
-        test_assertion)
-            echo "retry_with_context:Test assertion failed. Review the test expectation and the code behavior. Fix the code to match expected behavior, not the test."
-            ;;
-        build_error)
-            echo "retry_with_context:Build error. Check for missing dependencies, incorrect imports, or compilation issues."
-            ;;
-        lint_error)
-            echo "retry_with_context:Lint/formatting error. Apply the formatter or fix the lint violations."
-            ;;
-        deprecation_error)
-            echo "retry_with_context:Deprecated API usage. Update to the current API version."
-            ;;
-        null_reference)
-            echo "retry_with_context:Null/undefined reference. Add null checks, default values, or ensure the variable is initialized."
-            ;;
-        *)
-            echo "retry_with_context:Unknown error. Read the error carefully and apply a targeted fix."
+        execution|schema|refusal|unknown|*)
+            echo "retry_with_context:Investigate the failure carefully and apply a targeted fix."
             ;;
     esac
 }
@@ -261,23 +220,25 @@ recovery_attempt() {
             ;;
 
         escalate_model)
-            # Move up the model ladder
-            escalation_level=$((escalation_level + 1))
-            # Count models in ladder (Bash 3.2 compat — no read -a)
-            local model_count=0
-            local m
-            for m in $(echo "$RECOVERY_MODEL_LADDER" | tr ',' ' '); do
-                model_count=$((model_count + 1))
-            done
-
-            if [[ "$escalation_level" -lt "$model_count" ]]; then
-                local target_model
-                target_model=$(echo "$RECOVERY_MODEL_LADDER" | cut -d',' -f$((escalation_level + 1)))
+            # Delegate escalation to TS `shipwright route` as sole model authority (#8813).
+            local current_m
+            current_m=$(echo "$state" | jq -r '.current_model // empty' 2>/dev/null || true)
+            current_m="${current_m:-${MODEL:-sonnet}}"
+            if ! type router_escalate_model >/dev/null 2>&1; then
+                local _ar_dir
+                _ar_dir="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+                [[ -f "$_ar_dir/pipeline-router.sh" ]] && source "$_ar_dir/pipeline-router.sh" 2>/dev/null || true
+            fi
+            local target_model=""
+            if type router_escalate_model >/dev/null 2>&1; then
+                target_model=$(router_escalate_model "$current_m" "${GOAL:-recovery}" 2>/dev/null || true)
+            fi
+            if [[ -n "$target_model" && "$target_model" != "$current_m" ]]; then
+                escalation_level=$((escalation_level + 1))
                 info "Escalating model to: ${target_model}"
                 RECOVERY_ESCALATED_MODEL="$target_model"
                 RECOVERY_HINT="${strategy_hint}"
                 recovery_result="model_escalated"
-
                 if type emit_event >/dev/null 2>&1; then
                     emit_event "recovery_escalated" \
                         "from_level=${escalation_level}" \

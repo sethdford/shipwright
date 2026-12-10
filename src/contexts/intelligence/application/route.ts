@@ -21,6 +21,7 @@ export interface RouteRequest {
   readonly repo?: string;
   readonly remainingUsd?: number;
   readonly previousFailure?: string;
+  readonly escalateFrom?: string;
   readonly overrides: RouteOverrides;
 }
 
@@ -67,6 +68,7 @@ export async function routeIssue(
         features: extractFeatures(req.issueText),
         ...(req.remainingUsd === undefined ? {} : { remainingUsd: req.remainingUsd }),
         ...(previousFailure === undefined ? {} : { previousFailure }),
+        ...(req.escalateFrom === undefined ? {} : { escalateFrom: req.escalateFrom }),
         overrides: req.overrides,
       },
     },

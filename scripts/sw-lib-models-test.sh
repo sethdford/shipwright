@@ -48,13 +48,9 @@ done
 printf '{"aliases":{"opus":"claude-opus-5-5"}}' > "$bad_dir/good-value.json"
 assert_eq "a well-formed alias value is accepted" "claude-opus-5-5" "$(SW_MODELS_FILE="$bad_dir/good-value.json" models_resolve opus)"
 
-print_test_section "efforts and the learned-routing gate"
+print_test_section "efforts"
 if models_effort_valid xhigh; then assert_pass "xhigh is a valid effort"; else assert_fail "xhigh is a valid effort"; fi
 if models_effort_valid ultra; then assert_fail "ultra is not a valid effort"; else assert_pass "ultra is not a valid effort"; fi
-gate_rc() { local rc=0; ( models_legacy_routing_enabled ) || rc=$?; echo "$rc"; }
-assert_eq "learned routing is off by default" "1" "$(env -u SW_LEGACY_MODEL_ROUTING bash -c 'source "$1"; ( models_legacy_routing_enabled ) || echo 1; true' _ "$SCRIPT_DIR/lib/models.sh" | tail -1)"
-assert_eq "SW_LEGACY_MODEL_ROUTING=true turns it on" "0" "$(SW_LEGACY_MODEL_ROUTING=true gate_rc)"
-assert_eq "SW_LEGACY_MODEL_ROUTING=1 is not enough" "1" "$(SW_LEGACY_MODEL_ROUTING=1 gate_rc)"
 
 # ─── Launcher: what claude receives ──────────────────────────────────────────
 bin="$TEST_TEMP_DIR/bin"
@@ -137,8 +133,8 @@ audit_model() {
     env "$@" HOME="$TEST_TEMP_DIR/home" bash -c '_smart_model() { echo haiku; }; source "$1"; source "$2"; select_audit_model' _ \
         "$REPO_ROOT/scripts/lib/models.sh" "$audit_fn"
 }
-assert_eq "with a low success rate and the default setting, the audit model stays haiku" "haiku" "$(audit_model -u SW_LEGACY_MODEL_ROUTING)"
-assert_eq "with SW_LEGACY_MODEL_ROUTING=true, the success-rate escalation runs (sonnet)" "sonnet" "$(audit_model SW_LEGACY_MODEL_ROUTING=true)"
+assert_eq "with a low success rate, select_audit_model stays deterministic (haiku)" "haiku" "$(audit_model)"
+assert_eq "legacy SW_LEGACY_MODEL_ROUTING=true is retired and has no effect" "haiku" "$(audit_model SW_LEGACY_MODEL_ROUTING=true)"
 
 # ─── Pipeline start validation ────────────────────────────────────────────────
 print_test_section "pipeline start: --model, --fallback-model and SW_MODEL_* are checked before any stage"

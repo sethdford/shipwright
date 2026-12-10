@@ -730,78 +730,6 @@ run_pipeline() {
             fi
         fi
 
-        # Intelligence: per-stage model routing (UCB1 when DB has data, else A/B testing)
-        local recommended_model="" from_ucb1=false
-        # W2-07: learned routing (UCB1, A/B) is off unless SW_LEGACY_MODEL_ROUTING=true.
-        if [[ "${SW_LEGACY_MODEL_ROUTING:-false}" == "true" ]] && type ucb1_select_model >/dev/null 2>&1; then
-            recommended_model=$(ucb1_select_model "$id" 2>/dev/null || echo "")
-            [[ -n "$recommended_model" ]] && from_ucb1=true
-        fi
-        if [[ "${SW_LEGACY_MODEL_ROUTING:-false}" == "true" && -z "$recommended_model" ]] && type intelligence_recommend_model >/dev/null 2>&1; then
-            local stage_complexity="${INTELLIGENCE_COMPLEXITY:-5}"
-            local budget_remaining=""
-            if [[ -x "$SCRIPT_DIR/sw-cost.sh" ]]; then
-                budget_remaining=$(bash "$SCRIPT_DIR/sw-cost.sh" remaining-budget 2>/dev/null || echo "")
-            fi
-            local recommended_json
-            recommended_json=$(intelligence_recommend_model "$id" "$stage_complexity" "$budget_remaining" 2>/dev/null || echo "")
-            recommended_model=$(echo "$recommended_json" | jq -r '.model // empty' 2>/dev/null || echo "")
-        fi
-        if [[ -n "$recommended_model" && "$recommended_model" != "null" ]]; then
-            if [[ "$from_ucb1" == "true" ]]; then
-                # UCB1 already balances exploration/exploitation — use directly
-                export CLAUDE_MODEL="$recommended_model"
-                emit_event "intelligence.model_ucb1" \
-                    "issue=${ISSUE_NUMBER:-0}" \
-                    "stage=$id" \
-                    "model=$recommended_model"
-            else
-                # A/B testing for intelligence recommendation
-                local ab_ratio=20
-                local daemon_cfg="${PROJECT_ROOT}/.claude/daemon-config.json"
-                if [[ -f "$daemon_cfg" ]]; then
-                    local cfg_ratio
-                    cfg_ratio=$(jq -r '.intelligence.ab_test_ratio // 0.2' "$daemon_cfg" 2>/dev/null || echo "0.2")
-                    ab_ratio=$(awk -v r="$cfg_ratio" 'BEGIN{printf "%d", r * 100}' 2>/dev/null || echo "20")
-                fi
-
-                local routing_file="${HOME}/.shipwright/optimization/model-routing.json"
-                local use_recommended=false
-                local ab_group="control"
-
-                if [[ -f "$routing_file" ]]; then
-                    local stage_samples total_samples
-                    stage_samples=$(jq -r --arg s "$id" '.routes[$s].sonnet_samples // .[$s].sonnet_samples // 0' "$routing_file" 2>/dev/null || echo "0")
-                    total_samples=$(jq -r --arg s "$id" '((.routes[$s].sonnet_samples // .[$s].sonnet_samples // 0) + (.routes[$s].opus_samples // .[$s].opus_samples // 0))' "$routing_file" 2>/dev/null || echo "0")
-                    if [[ "${total_samples:-0}" -ge 50 ]]; then
-                        use_recommended=true
-                        ab_group="graduated"
-                    fi
-                fi
-
-                if [[ "$use_recommended" != "true" ]]; then
-                    local roll=$((RANDOM % 100))
-                    if [[ "$roll" -lt "$ab_ratio" ]]; then
-                        use_recommended=true
-                        ab_group="experiment"
-                    fi
-                fi
-
-                if [[ "$use_recommended" == "true" ]]; then
-                    export CLAUDE_MODEL="$recommended_model"
-                else
-                    export CLAUDE_MODEL="$(_smart_model default sonnet)"
-                fi
-
-                emit_event "intelligence.model_ab" \
-                    "issue=${ISSUE_NUMBER:-0}" \
-                    "stage=$id" \
-                    "recommended=$recommended_model" \
-                    "applied=$CLAUDE_MODEL" \
-                    "ab_group=$ab_group" \
-                    "ab_ratio=$ab_ratio"
-            fi
-        fi
 
         echo ""
         echo -e "${CYAN}${BOLD}▸ Stage: ${id}${RESET} ${DIM}[$((completed + 1))/${enabled_count}]${RESET}"
@@ -843,8 +771,6 @@ run_pipeline() {
             if type pipeline_emit_progress_snapshot >/dev/null 2>&1 && [[ -n "${ISSUE_NUMBER:-}" ]]; then
                 pipeline_emit_progress_snapshot "${ISSUE_NUMBER}" "$id" "0" "0" "0" "" 2>/dev/null || true
             fi
-            # Record model outcome for UCB1 learning
-            type record_model_outcome >/dev/null 2>&1 && record_model_outcome "$stage_model_used" "$id" 1 "$stage_dur_s" 0 2>/dev/null || true
             # Broadcast discovery for cross-pipeline learning
             if [[ -x "$SCRIPT_DIR/sw-discovery.sh" ]]; then
                 local _disc_cat _disc_patterns _disc_text
@@ -884,8 +810,6 @@ run_pipeline() {
             fi
             # Log model used for prediction feedback
             echo "${id}|${stage_model_used}|false" >> "${ARTIFACTS_DIR}/model-routing.log"
-            # Record model outcome for UCB1 learning
-            type record_model_outcome >/dev/null 2>&1 && record_model_outcome "$stage_model_used" "$id" 0 "$stage_dur_s" 0 2>/dev/null || true
             # Cancel any remaining in_progress check runs
             pipeline_cancel_check_runs 2>/dev/null || true
             return 1

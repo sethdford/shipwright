@@ -2,8 +2,8 @@
 # pipeline-router.sh — adaptive compute router for pipeline runs (ADR-0014).
 # The TypeScript command `shipwright route` does the work; this file calls it at the start and the end
 # of a run. SHIPWRIGHT_ROUTER picks the mode:
-#   shadow (default)  decide and log the route, change nothing (data for the scorecard and the ratchet)
-#   apply             also use the route's template, model, effort and attempts where the caller set none
+#   apply (default)   decide, log, and use the route's template, model, effort and attempts where unset
+#   shadow            decide and log the route without changing the run
 #   off               skip the router
 # The router is advice, not a gate: when it cannot run, the pipeline goes on with its defaults and an
 # event records why. Budget enforcement stays with `sw cost check-budget` and the daemon.
@@ -25,16 +25,29 @@ _router_event() {
     return 0
 }
 
-# Prints shadow, apply or off. Anything else is reported and treated as shadow.
+# Prints apply, shadow or off. Default is apply (#8813); unknown values are logged and treated as shadow.
 router_mode() {
     local m
-    m="$(printf '%s' "${SHIPWRIGHT_ROUTER:-shadow}" | tr '[:upper:]' '[:lower:]' | tr -d '[:space:]')"
+    m="$(printf '%s' "${SHIPWRIGHT_ROUTER:-apply}" | tr '[:upper:]' '[:lower:]' | tr -d '[:space:]')"
     case "$m" in
-        ""|shadow) echo "shadow" ;;
-        apply|on) echo "apply" ;;
+        ""|apply|on) echo "apply" ;;
+        shadow) echo "shadow" ;;
         off|0|false|no) echo "off" ;;
         *) _router_event "router.bad_mode" "value=$m"; echo "shadow" ;;
     esac
+}
+
+# router_escalate_model <current-model> [goal] — mid-loop escalation via TS router re-decide (#8813).
+router_escalate_model() {
+    local current="${1:-sonnet}" goal="${2:-escalate}" out escalated
+    if out="$(_router_cli decide --goal "$goal" --failure-class max_turns --escalate-from "$current" --mode apply --json 2>/dev/null)" \
+        && escalated="$(printf '%s' "$out" | jq -er '.applied.model' 2>/dev/null)" \
+        && [[ -n "$escalated" ]]; then
+        printf '%s\n' "$escalated"
+        return 0
+    fi
+    _router_event "router.unavailable" "action=escalate" "from=$current"
+    printf '%s\n' "opus"
 }
 
 # Money left under the daily cap, or nothing when there is no cap or it cannot be read.
@@ -146,8 +159,16 @@ _router_apply() {
 }
 
 # Maps the pipeline's failure evidence to the router's failure classes (learning context names).
+# Reads the single TS failure classification record first (#8815).
 _router_failure_class() {
-    local reason="" cls="${LAST_STAGE_ERROR_CLASS:-}"
+    local recorded="" reason="" cls="${LAST_STAGE_ERROR_CLASS:-}"
+    if [[ -n "${ARTIFACTS_DIR:-}" && -f "$ARTIFACTS_DIR/failure-classification.json" ]]; then
+        recorded="$(jq -r '.class // empty' "$ARTIFACTS_DIR/failure-classification.json" 2>/dev/null || true)"
+        if [[ -n "$recorded" ]]; then
+            echo "$recorded"
+            return 0
+        fi
+    fi
     [[ -n "${ARTIFACTS_DIR:-}" && -f "$ARTIFACTS_DIR/failure-reason.txt" ]] && reason="$(head -1 "$ARTIFACTS_DIR/failure-reason.txt" 2>/dev/null || true)"
     case "$reason" in
         context_exhaustion|max_turns) echo "max_turns"; return 0 ;;

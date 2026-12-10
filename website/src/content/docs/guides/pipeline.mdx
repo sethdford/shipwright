@@ -21,23 +21,23 @@ Every run, whatever its template, also passes these steps (each has a switch, se
 intake gate ─► router ─► … plan (+ repo model) … ─► acceptance tests ─► build (+ governance brief, repo model) ─► test (locked tests first) ─► … review (+ checklist) … ─► merge verifier ─► pr
 ```
 
-| Stage                 | What Happens                                                                 |
-| --------------------- | ---------------------------------------------------------------------------- |
+| Stage                 | What Happens                                                                                                                                                                                                   |
+| --------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | **intake**            | Fetch issue metadata from GitHub, or parse the goal description. Issue text is sanitized, and clear injection attempts stop here. If the branch cannot be checked out, intake fails (`intake.checkout_failed`) |
-| **spec_generation**   | Turn the issue or goal into acceptance criteria and edge cases               |
-| **plan**              | Claude generates an implementation plan, with a repository-model brief of the likely files |
-| **design**            | Design interfaces, data models, and API contracts                            |
-| **build**             | Runs `shipwright loop` in a disposable clone and applies its work as a judged patch, or runs a tournament of 2 to 5 attempts |
-| **test**              | Restore and run the locked acceptance tests, then the full suite              |
-| **review**            | Claude reviews the changes, checking each governance document that applies   |
-| **spec_verification** | Check the implementation against the acceptance criteria                     |
-| **compound_quality**  | Multi-dimensional quality audit — adversarial, negative, e2e, DoD            |
-| **audit**             | Additional checks such as secret scanning, file permissions, and coverage delta |
-| **pr**                | Ask the merge verifier, then create a GitHub PR with labels, milestone, and reviewers. The PR carries only the change and a real title |
-| **merge**             | Squash-merge the PR, with an optional CI wait                                |
-| **deploy**            | Deploy to staging or production (if configured)                              |
-| **validate**          | Post-deploy smoke tests and health URL checks                                |
-| **monitor**           | Watch for errors post-deploy, with auto-rollback where configured            |
+| **spec_generation**   | Turn the issue or goal into acceptance criteria and edge cases                                                                                                                                                 |
+| **plan**              | Claude generates an implementation plan, with a repository-model brief of the likely files                                                                                                                     |
+| **design**            | Design interfaces, data models, and API contracts                                                                                                                                                              |
+| **build**             | Runs `shipwright loop` in a disposable clone and applies its work as a judged patch, or runs a tournament of 2 to 5 attempts                                                                                   |
+| **test**              | Restore and run the locked acceptance tests, then the full suite                                                                                                                                               |
+| **review**            | Claude reviews the changes, checking each governance document that applies                                                                                                                                     |
+| **spec_verification** | Check the implementation against the acceptance criteria                                                                                                                                                       |
+| **compound_quality**  | Multi-dimensional quality audit — adversarial, negative, e2e, DoD                                                                                                                                              |
+| **audit**             | Additional checks such as secret scanning, file permissions, and coverage delta                                                                                                                                |
+| **pr**                | Ask the merge verifier, then create a GitHub PR with labels, milestone, and reviewers. The PR carries only the change and a real title                                                                         |
+| **merge**             | Squash-merge the PR, with an optional CI wait                                                                                                                                                                  |
+| **deploy**            | Deploy to staging or production (if configured)                                                                                                                                                                |
+| **validate**          | Post-deploy smoke tests and health URL checks                                                                                                                                                                  |
+| **monitor**           | Watch for errors post-deploy, with auto-rollback where configured                                                                                                                                              |
 
 ## Quick Start
 
@@ -71,17 +71,17 @@ intake gate ─► router ─► … plan (+ repo model) … ─► acceptance t
 
 Pass a template with `--pipeline <name>` (default: `standard`). There are nine templates:
 
-| Template     | Enabled stages | Approval gates                                   | Use Case                   |
-| ------------ | -------------- | ------------------------------------------------ | -------------------------- |
-| `fast`       | 6              | none (all auto)                                  | Quick fixes                |
-| `hotfix`     | 6              | none (all auto)                                  | Urgent production fixes    |
-| `standard`   | 11             | plan, design, review, pr, merge                  | Normal feature work        |
+| Template     | Enabled stages | Approval gates                                   | Use Case                                                               |
+| ------------ | -------------- | ------------------------------------------------ | ---------------------------------------------------------------------- |
+| `fast`       | 6              | none (all auto)                                  | Quick fixes                                                            |
+| `hotfix`     | 6              | none (all auto)                                  | Urgent production fixes                                                |
+| `standard`   | 11             | plan, design, review, pr, merge                  | Normal feature work                                                    |
 | `tdd`        | 11             | plan, design, review, pr, merge                  | Test-first work on Sonnet (acceptance tests now run in every template) |
-| `full`       | 15             | plan, design, review, pr, merge, deploy          | Production deployment      |
-| `autonomous` | 13             | none (all auto; deploy and validate disabled)    | Fully autonomous operation |
-| `deployed`   | 14             | deploy                                           | Deploy plus monitoring     |
-| `enterprise` | 14             | all except spec_generation and spec_verification | Maximum safety             |
-| `cost-aware` | 10             | plan, review, pr (deploy and validate disabled)  | Budget-limited delivery    |
+| `full`       | 15             | plan, design, review, pr, merge, deploy          | Production deployment                                                  |
+| `autonomous` | 13             | none (all auto; deploy and validate disabled)    | Fully autonomous operation                                             |
+| `deployed`   | 14             | deploy                                           | Deploy plus monitoring                                                 |
+| `enterprise` | 14             | all except spec_generation and spec_verification | Maximum safety                                                         |
+| `cost-aware` | 10             | plan, review, pr (deploy and validate disabled)  | Budget-limited delivery                                                |
 
 See the [Templates reference](/shipwright/reference/templates/) for the full stage list and key config of each template.
 
@@ -102,19 +102,19 @@ Static templates remain as fallbacks when intelligence is disabled or when a Cla
 
 These run in every template. Details: [How a Change Earns Its PR](/shipwright/guides/verification/), [Trust Boundary](/shipwright/guides/trust-boundary/), [Lessons and Governance](/shipwright/guides/governance/) and the [Intelligence guide](/shipwright/guides/intelligence/#adaptive-compute-router).
 
-| Step | When | What it does | Switch (default) |
-| --- | --- | --- | --- |
-| **Intake gate** | intake | Sanitizes issue text, frames it as data, refuses clear injection attempts until a maintainer adds `shipwright:input-reviewed` | always on |
-| **Compute router** | after template selection | Picks template, model, effort, attempts and cost cap by difficulty, and logs it | `SHIPWRIGHT_ROUTER` (`shadow`) |
-| **Governance brief** | build prompt | Accepted ADRs, policies and up to 5 active lessons, from the base commit | `SHIPWRIGHT_GOVERNANCE`, `SHIPWRIGHT_LESSONS` (on) |
-| **Repository model** | plan and build | A brief of likely files, plus the `repomodel` MCP tools | `SHIPWRIGHT_REPO_MODEL` (on) |
-| **Acceptance tests** | before build | Criteria and tests, proven red, committed and locked | `SW_ACCEPTANCE` (`enforce`) |
-| **Patch handoff** | build | The loop runs in a disposable clone; its work is judged and applied as a patch | `SW_PATCH_HANDOFF` (`true`) |
-| **Tournament** | build | 2 to 5 attempts, cross-tests, rubric, blind judge | `PIPELINE_ATTEMPTS` (1) |
-| **Acceptance gate** | start of test | Integrity check, then the locked tests restored and run | `SW_ACCEPTANCE` |
-| **Review checklist** | review | Each document whose `applies_to` matches a changed path | `SHIPWRIGHT_GOVERNANCE` |
-| **Merge verifier** | pr, before `gh pr create` | Hard stops and a calibrated merge prediction | `SHIPWRIGHT_VERIFIER` (`advisory`) |
-| **Cost record** | end of run | One ledger row per run with its PR number | always on |
+| Step                 | When                      | What it does                                                                                                                  | Switch (default)                                   |
+| -------------------- | ------------------------- | ----------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------- |
+| **Intake gate**      | intake                    | Sanitizes issue text, frames it as data, refuses clear injection attempts until a maintainer adds `shipwright:input-reviewed` | always on                                          |
+| **Compute router**   | after template selection  | Picks template, model, effort, attempts and cost cap by difficulty, and logs it                                               | `SHIPWRIGHT_ROUTER` (`apply`)                      |
+| **Governance brief** | build prompt              | Accepted ADRs, policies and up to 5 active lessons, from the base commit                                                      | `SHIPWRIGHT_GOVERNANCE`, `SHIPWRIGHT_LESSONS` (on) |
+| **Repository model** | plan and build            | A brief of likely files, plus the `repomodel` MCP tools                                                                       | `SHIPWRIGHT_REPO_MODEL` (on)                       |
+| **Acceptance tests** | before build              | Criteria and tests, proven red, committed and locked                                                                          | `SW_ACCEPTANCE` (`enforce`)                        |
+| **Patch handoff**    | build                     | The loop runs in a disposable clone; its work is judged and applied as a patch                                                | `SW_PATCH_HANDOFF` (`true`)                        |
+| **Tournament**       | build                     | 2 to 5 attempts, cross-tests, rubric, blind judge                                                                             | `PIPELINE_ATTEMPTS` (1)                            |
+| **Acceptance gate**  | start of test             | Integrity check, then the locked tests restored and run                                                                       | `SW_ACCEPTANCE`                                    |
+| **Review checklist** | review                    | Each document whose `applies_to` matches a changed path                                                                       | `SHIPWRIGHT_GOVERNANCE`                            |
+| **Merge verifier**   | pr, before `gh pr create` | Hard stops and a calibrated merge prediction                                                                                  | `SHIPWRIGHT_VERIFIER` (`advisory`)                 |
+| **Cost record**      | end of run                | One ledger row per run with its PR number                                                                                     | always on                                          |
 
 ```bash
 # A hardened run: block on verifier hard stops, three build attempts, router applied

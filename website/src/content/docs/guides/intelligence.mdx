@@ -33,13 +33,13 @@ Every pipeline run gets a difficulty estimate and a route from a static, version
 and parallel attempts only pay off with a good selector, so the large tiers use
 [tournament mode](/shipwright/guides/verification/#2-tournament-builds).
 
-| Tier | Template | Model | Effort | Attempts | Cost cap |
-| --- | --- | --- | --- | --- | --- |
-| trivial | cost-aware | sonnet | low | 1 | $2 |
-| small | cost-aware | sonnet | medium | 1 | $5 |
-| medium | standard | opus | high | 1 | $12 |
-| large | standard | opus | high | 3 | $30 |
-| xl | standard | opus | xhigh | 3 | $40, plus advice to split the issue |
+| Tier    | Template   | Model  | Effort | Attempts | Cost cap                            |
+| ------- | ---------- | ------ | ------ | -------- | ----------------------------------- |
+| trivial | cost-aware | sonnet | low    | 1        | $2                                  |
+| small   | cost-aware | sonnet | medium | 1        | $5                                  |
+| medium  | standard   | opus   | high   | 1        | $12                                 |
+| large   | standard   | opus   | high   | 3        | $30                                 |
+| xl      | standard   | opus   | xhigh  | 3        | $40, plus advice to split the issue |
 
 The caps are placeholders until the cost ledger has enough runs to set p90 caps.
 
@@ -58,11 +58,11 @@ The caps are placeholders until the cost ledger has enough runs to set p90 caps.
 
 **Modes** (`SHIPWRIGHT_ROUTER`):
 
-| Mode | Effect |
-| --- | --- |
-| `shadow` (default) | Decide and log the route; the run is unchanged. The log is the paired evidence for switching to `apply`. |
-| `apply` | Also use the route wherever the caller set nothing, and export `PIPELINE_ATTEMPTS` and `PIPELINE_TOURNAMENT_BUDGET_USD`. Only templates with plan and review are chosen. |
-| `off` | Skip the router. |
+| Mode              | Effect                                                                                                                                                                               |
+| ----------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `apply` (default) | Decide, log, and use the route wherever the caller set nothing, and export `PIPELINE_ATTEMPTS` and `PIPELINE_TOURNAMENT_BUDGET_USD`. Only templates with plan and review are chosen. |
+| `shadow`          | Decide and log the route; the run is unchanged.                                                                                                                                      |
+| `off`             | Skip the router.                                                                                                                                                                     |
 
 The router is advice, not a gate: when it cannot run, the pipeline continues with its defaults.
 Budget enforcement stays with the cost gate.
@@ -312,9 +312,9 @@ Tracks per-stage model success rates and recommends cheaper models when viable:
 
 Switches from Opus to Sonnet when Sonnet achieves 90%+ success rate with sufficient samples.
 
-This learned routing is legacy and opt-in (`SW_LEGACY_MODEL_ROUTING=true`); by default models come
-from the `config/models.json` aliases. The [adaptive compute router](#adaptive-compute-router)
-replaces it with a logged, tighten-only table.
+The legacy bash model routing (`SW_LEGACY_MODEL_ROUTING`) has been retired (#8813); models resolve
+through `config/models.json` aliases and the [adaptive compute router](#adaptive-compute-router) is
+the sole model authority.
 
 ### Memory Evolution
 
@@ -560,18 +560,18 @@ shipwright architecture evolve <model> <changes>     # Evolve model
 
 All intelligence settings go in `.claude/daemon-config.json` under `intelligence`:
 
-| Setting                | Default | Purpose                                              |
-| ---------------------- | ------- | ---------------------------------------------------- |
-| `enabled`              | `"auto"` | Master switch (on when the Claude CLI is detected)  |
-| `cache_ttl_seconds`    | `3600`  | How long analysis results are cached                 |
-| `composer_enabled`     | `"auto"` | Enable dynamic pipeline composition                 |
-| `optimization_enabled` | `"auto"` | Enable self-tuning based on DORA metrics            |
-| `prediction_enabled`   | `"auto"` | Enable risk assessment and anomaly detection        |
-| `adversarial_enabled`  | `false` | Enable adversarial code review pass                  |
-| `simulation_enabled`   | `false` | Enable developer workflow simulation                 |
-| `architecture_enabled` | `false` | Enable architecture rule enforcement                 |
-| `ab_test_ratio`        | `0.2`   | Fraction of runs using composed pipelines (A/B test) |
-| `anomaly_threshold`    | `3.0`   | Standard deviations from baseline for anomaly alert  |
+| Setting                | Default  | Purpose                                              |
+| ---------------------- | -------- | ---------------------------------------------------- |
+| `enabled`              | `"auto"` | Master switch (on when the Claude CLI is detected)   |
+| `cache_ttl_seconds`    | `3600`   | How long analysis results are cached                 |
+| `composer_enabled`     | `"auto"` | Enable dynamic pipeline composition                  |
+| `optimization_enabled` | `"auto"` | Enable self-tuning based on DORA metrics             |
+| `prediction_enabled`   | `"auto"` | Enable risk assessment and anomaly detection         |
+| `adversarial_enabled`  | `false`  | Enable adversarial code review pass                  |
+| `simulation_enabled`   | `false`  | Enable developer workflow simulation                 |
+| `architecture_enabled` | `false`  | Enable architecture rule enforcement                 |
+| `ab_test_ratio`        | `0.2`    | Fraction of runs using composed pipelines (A/B test) |
+| `anomaly_threshold`    | `3.0`    | Standard deviations from baseline for anomaly alert  |
 
 ## Performance Considerations
 

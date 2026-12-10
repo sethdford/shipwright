@@ -25,12 +25,27 @@ EVENTS_FILE="${EVENTS_FILE:-${DAEMON_DIR}/events.jsonl}"
 # still carries a class and is accepted here. The classifier reads only the last 200 lines, the same
 # bound the regex path uses (tail -200), copied to a temp file first.
 _daemon_classify_ts() {
-    local log_path="$1"
+    local log_path="$1" issue_num="${2:-}"
     local bun_bin="${SW_BUN:-bun}"
     local cli="${SW_TS_CLI:-$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)/src/cli.ts}"
     local timeout_secs="${SW_CLASSIFY_TIMEOUT:-10}"
+    # Reuse a single persisted run-record classification for the same log snapshot (#8815).
+    local rec_file="" log_sig=""
+    if [[ -n "$issue_num" && -n "${DAEMON_DIR:-}" ]]; then
+        rec_file="${DAEMON_DIR}/failure-records/issue-${issue_num}.json"
+        log_sig=$(wc -c < "$log_path" 2>/dev/null | tr -d ' ' || echo "0")
+        if [[ -f "$rec_file" ]]; then
+            local cached_sig cached_cls
+            cached_sig=$(jq -r '.log_bytes // ""' "$rec_file" 2>/dev/null || true)
+            cached_cls=$(jq -r '.class // empty' "$rec_file" 2>/dev/null || true)
+            if [[ -n "$cached_cls" && "$cached_sig" == "$log_sig" ]]; then
+                printf '%s\n' "$cached_cls"
+                return 0
+            fi
+        fi
+    fi
     command -v "$bun_bin" >/dev/null 2>&1 || return 1
-    local bounded out_file pid wd rc=0 out=""
+    local bounded out_file pid wd rc=0 out="" cls=""
     bounded=$(mktemp "${TMPDIR:-/tmp}/sw-classify-in.XXXXXX") || return 1
     out_file=$(mktemp "${TMPDIR:-/tmp}/sw-classify-out.XXXXXX") || { rm -f "$bounded"; return 1; }
     tail -200 "$log_path" > "$bounded" 2>/dev/null || true
@@ -46,7 +61,14 @@ _daemon_classify_ts() {
     out=$(cat "$out_file" 2>/dev/null || true)
     rm -f "$bounded" "$out_file"
     if [[ "$rc" -ne 0 && "$rc" -ne 3 ]]; then return 1; fi
-    jq -r '.class // empty' <<<"$out" 2>/dev/null || return 1
+    cls=$(jq -r '.class // empty' <<<"$out" 2>/dev/null || true)
+    [[ -n "$cls" ]] || return 1
+    if [[ -n "$rec_file" ]]; then
+        mkdir -p "$(dirname "$rec_file")" 2>/dev/null || true
+        local rec_tmp="${rec_file}.tmp.$$"
+        jq -c --arg bytes "$log_sig" '. + {log_bytes: $bytes}' <<<"$out" > "$rec_tmp" 2>/dev/null             && mv "$rec_tmp" "$rec_file" 2>/dev/null || rm -f "$rec_tmp"
+    fi
+    printf '%s\n' "$cls"
 }
 
 classify_failure() {
@@ -74,22 +96,22 @@ classify_failure() {
     cr="$(printf '\r')"
     bom="$(printf '\357\273\277')"
     tail_content=$(printf '%s\n' "$tail_content" \
-        | LC_ALL=C sed -E "s/${esc}\[[0-9;?]*[A-Za-z]//g; s/^[^${tab}]*${tab}[^${tab}]*${tab}(${bom})?[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}([.][0-9]+)?Z ?//; s/${cr}\$//; s/^${bom}//" \
-        | LC_ALL=C awk -v cr="$cr" -v ls="$(printf '\342\200\250')" -v ps="$(printf '\342\200\251')" \
-            '{ gsub(cr, "\n"); gsub(ls, "\n"); gsub(ps, "\n"); print }' \
+        | LC_ALL=C sed -E "s/${esc}\[[0-9;?]*[A-Za-z]//g" \
+        | LC_ALL=C awk -v tab="$tab" -v cr="$cr" -v bom="$bom" -v ls="$(printf '\342\200\250')" -v ps="$(printf '\342\200\251')" \
+            "$_DAEMON_STRIP_GH_AND_BREAKS" \
         | LC_ALL=C awk "$_DAEMON_DROP_PROSE")
     # The escalation rules (contamination, auth, invalid input) read error lines only: the same selection as the
     # TypeScript errorLines(), so a bare word in prose or in forged test output does not escalate (#8696).
-    # Test-runner output is dropped first, as dropTestTitles() does in evidence.ts.
+    # Closed fences/heredocs and test-runner output are dropped first, as dropTestTitles() does in evidence.ts.
     local err_lines
-    err_lines=$(printf '%s\n' "$tail_content" | LC_ALL=C awk "$_DAEMON_DROP_TEST_OUTPUT" | LC_ALL=C grep -aiE "$_DAEMON_ERROR_LINE" || true)
+    err_lines=$(printf '%s\n' "$tail_content" | LC_ALL=C awk "$_DAEMON_DROP_FENCES" | LC_ALL=C awk "$_DAEMON_DROP_TEST_OUTPUT" | LC_ALL=C grep -aiE "$_DAEMON_ERROR_LINE" || true)
 
     # W2-04: the typed classifier decides the auth and invalid-input classes. Both fail safe (no
     # retry). Its `transient` verdict is NOT used here: it comes from free log text, which an agent
     # or issue can write (#8674). Transient must come from trusted data, so the regex below decides
     # as before. Anything else (build_failure, context_exhaustion, unknown) also falls through.
     local ts_class=""
-    if ts_class=$(_daemon_classify_ts "$log_path" 2>/dev/null); then
+    if ts_class=$(_daemon_classify_ts "$log_path" "$issue_num" 2>/dev/null); then
         case "$ts_class" in
             auth) echo "auth_error"; return ;;
             invalid_input) echo "invalid_issue"; return ;;
@@ -151,57 +173,106 @@ _DAEMON_ERROR_LINE='gh auth login|error|fail|fatal|exception|::error::|enoent|ea
 # no negated class, no `.`, no [[:space:]], and every non-ASCII glyph is a literal alternative, never inside a
 # bracket, so LC_ALL=C (bytes) and a UTF-8 locale (characters) match the same lines. Every quantifier is bounded.
 _DAEMON_TAB=$'\t'
-# Model-written analysis, pipeline progress markers and loop commit subjects, dropped before every rule (MODEL_PROSE
-# and LOOP_COMMIT in evidence.ts). Their text is not evidence of what failed.
+_DAEMON_NBSP=$'\xc2\xa0'
+# Strip gh job/step/timestamp prefix (inserting a blank line on job/step change, #8714), BOM, trailing CR,
+# and split lone CR / U+2028 / U+2029 into line breaks (boundEvidence in evidence.ts).
+_DAEMON_STRIP_GH_AND_BREAKS='
+{
+  line = $0
+  pat = "^[^" tab "]*" tab "[^" tab "]*" tab "(" bom ")?[0-9][0-9][0-9][0-9]-[0-9][0-9]-[0-9][0-9]T[0-9][0-9]:[0-9][0-9]:[0-9][0-9]([.][0-9]+)?Z ?"
+  step = ""
+  if (line ~ pat) {
+    p1 = index(line, tab)
+    rest = substr(line, p1 + 1)
+    p2 = index(rest, tab)
+    step = substr(line, 1, p1 + p2 - 1)
+    if (prev_step != "" && step != prev_step) print ""
+    sub(pat, "", line)
+  }
+  prev_step = step
+  sub(cr "$", "", line)
+  sub("^" bom, "", line)
+  gsub(cr, "\n", line)
+  gsub(ls, "\n", line)
+  gsub(ps, "\n", line)
+  print line
+}'
+# Model-written analysis, pipeline progress markers and loop commit subjects, dropped before every rule.
 _DAEMON_DROP_PROSE='
 { l = tolower($0) }
 l ~ /^[ \t]*([^ \t]+[ \t]+)?(failure analyzed|failure diagnosis|analyzing failure)([^a-z0-9_]|$)/ { next }
 /^[ \t]*[^ \t]*[ \t]*▸/ { next }
 /^[[][^]]+[]][ \t]*loop:/ { next }
 { print }'
-# Test-runner output, dropped before the escalation rules (dropTestTitles in evidence.ts): bun `(fail) ` and co.,
-# the result glyphs, jest's indented `● ` header, mocha's `  1) ` title block, jest/vitest console blocks, a cargo
-# panic message, the error under a vitest ` FAIL  file > test` header and pytest's captured output. No intervals
-# or backslash escapes, so any awk (BSD, gawk, mawk) reads it the same.
+# Closed markdown code fences and closed shell xtrace heredocs (#8722); unclosed ones are flushed intact.
+_DAEMON_DROP_FENCES='
+in_blk == 1 {
+  nbuf++; buf[nbuf] = $0
+  if ($0 ~ /^[ \t]*```[ \t]*$/) { in_blk = 0; nbuf = 0 }
+  next
+}
+in_blk == 2 {
+  nbuf++; buf[nbuf] = $0
+  t = $0; sub(/[ \t]+$/, "", t)
+  if (t == end_tag) { in_blk = 0; nbuf = 0 }
+  next
+}
+/^[ \t]*```/ { in_blk = 1; nbuf = 1; buf[1] = $0; next }
+/^[+] .*<<-?['"'"'"]?[A-Za-z_][A-Za-z0-9_]*['"'"'"]?[ \t]*$/ {
+  tag = $0
+  sub(/^.*<<-?/, "", tag)
+  gsub(/['"'"'"]/, "", tag)
+  sub(/[ \t]+$/, "", tag)
+  in_blk = 2; end_tag = tag; nbuf = 1; buf[1] = $0; next
+}
+{ print }
+END { if (in_blk != 0) for (i = 1; i <= nbuf; i++) print buf[i] }'
+# Test-runner output, dropped before the escalation rules (dropTestTitles in evidence.ts, #8696, #8714, #8722).
 _DAEMON_DROP_TEST_OUTPUT='
-mode == "mocha" && /^[ \t]+[^ \t]/ { if ($0 ~ /:[ \t]*$/) mode = ""; next }
+mode == "mocha" && /^[ \t]+[^ \t]/ && $0 !~ /^[ \t]+(X |- The token in )/ { if ($0 ~ /:[ \t]*$/) mode = ""; next }
 mode == "jest" && /^[ \t]+[^ \t]/ { next }
+mode == "jest_fail" && (/^[ \t]*$/ || /^[ \t]/) { next }
 mode == "console" && $0 !~ /^[ \t]*$/ { next }
 mode == "panic" && $0 !~ /^(note|error|stack backtrace):/ && $0 !~ /^[ \t]*$/ { next }
 mode == "vitest" && $0 !~ /^ ❯ / && $0 !~ /^[ \t]*$/ { next }
-mode == "pytest" && $0 !~ /^(-----|=====|___|FAILED |ERROR [^ \t]+::|[0-9]+ (failed|passed|error))/ { next }
+mode == "pytest" && $0 !~ /^(-----|=====|___|FAILED |ERROR [^ \t]+::|[0-9]+ (failed|passed|error).* in [0-9])/ { next }
 { mode = "" }
 /^[ \t]*console[.](log|error|warn|info|debug)[ \t]*$/ { mode = "jest"; next }
-/^(stderr|stdout) [|] / { mode = "console"; next }
+/^[ \t]+● / { mode = "jest_fail"; next }
+/^(stderr|stdout) [|] / || tolower($0) ~ /^(gh|claude|api|git) mock (stderr|stdout):[ \t]*$/ { mode = "console"; next }
 /^thread '"'"'[^'"'"']*'"'"' panicked at / { mode = "panic"; next }
 /^ ?FAIL  [^ \t].* (> |[[] )/ || /^(⎯)+ Unhandled (Rejection|Error)/ { mode = "vitest"; next }
 /^-----+ Captured (stdout|stderr|log) / { mode = "pytest"; next }
 /^[ \t]+[0-9]+[)] / { mode = "mocha"; next }
-/^[ \t]*([(](fail|pass|skip|todo)[)] |(✕|✓|√|✔|✖) )/ || /^[ \t]+(●|×) / { next }
-{ print }'
-# The lead-in before an anchored phrase (LEAD in failure.ts): no leading whitespace (test runners, stack traces and
-# agent prose indent), an optional ISO timestamp, `[timestamp] `, `[ERROR] `, then up to three glyphs ✗ ✘ × ⚠. No
-# punctuation: `- `, `+ `, `> `, `| `, `* ` and `# ` start diff, quote, table, list and heading lines. Brackets are
-# matched as `[[]` and `[]]`, never `\]`, which POSIX ERE leaves undefined outside a bracket expression.
-_DAEMON_LEAD="^([0-9]{4}[/-][0-9][0-9][/-][0-9][0-9][T ][0-9:.]{1,20}(Z|[+-][0-9][0-9]:?[0-9][0-9])? {1,2})?([[][0-9][0-9TZ:. +-]{0,38}[]] {1,2})?([[](error|err|fatal)[]] {1,2})?((✗|✘|×|⚠|"$'\xef\xb8\x8f'") {0,2}){0,3}"
-# Up to two tool or annotation prefixes (PREFIX).
+/^[ \t]*[(](fail|pass|skip|todo)[)] / {
+  while (nk > 0 && kept[nk] ~ /^[ \t]+at /) nk--
+  if (nk > 0 && kept[nk] !~ /^[ \t]*$/) nk--
+  next
+}
+/^[ \t]*(✕|✓|√|✔|✖) / || /^[ \t]+× / { next }
+{ nk++; kept[nk] = $0 }
+END { for (i = 1; i <= nk; i++) print kept[i] }'
+# The lead-in before an anchored phrase (LEAD in failure.ts).
+_DAEMON_LEAD="^([0-9]{4}[/-][0-9][0-9][/-][0-9][0-9][T ][0-9:.]{1,20}(Z|[+-][0-9][0-9]:?[0-9][0-9])? {1,2})?([[][0-9][0-9TZ:. +-]{0,38}[]] {1,2})?([[](error|err|fatal)[]] {1,2})?((✗|✘|×|⚠|"$'\xef\xb8\x8f'")( |${_DAEMON_NBSP}){0,2}){0,3}"
 _DAEMON_PREFIX='((gh|error|fatal)[ :]{1,3}|##[[]error[]] ?|::error:: ?|claude[ ]code returned an error result: |fatal cli error: |cli exited [0-9]{1,3} with minimal output: |pr creation failed: |pull request create failed: |(plan|design) stage produced api/cli error instead of an? (plan|design): ){0,2}'
 _DAEMON_END="([ ${_DAEMON_TAB}]{0,3}\$|[.:;!,])"
 _DAEMON_HOST='[A-Za-z0-9.-]{1,253}'
 _DAEMON_URL_CHARS='[A-Za-z0-9:/._~%@+=?&#-]'
-# A quote, optionally backslash-escaped (the body inside a stream-json "result" string).
 _DAEMON_Q="\\\\?[\"']"
 _DAEMON_AUTH_BODY="\\{${_DAEMON_Q}type${_DAEMON_Q}: ?${_DAEMON_Q}error${_DAEMON_Q}, ?${_DAEMON_Q}error${_DAEMON_Q}: ?\\{${_DAEMON_Q}type${_DAEMON_Q}: ?${_DAEMON_Q}(authentication_error|permission_error)${_DAEMON_Q}"
-_DAEMON_AUTH_PHRASES="(claude[ ]code )?authentication failed(${_DAEMON_END}| for '| for https?://| — check )"
+_DAEMON_DAEMON_MSG='[A-Za-z0-9 :/._"'"'"'?=&%@+-]{0,255}'
+_DAEMON_AUTH_PHRASES="(claude[ ]code )?authentication failed([ ${_DAEMON_TAB}]{0,3}[.:;!,]?[ ${_DAEMON_TAB}]{0,3}\$| for '| for https?://| — check )"
 _DAEMON_AUTH_PHRASES+="|failed to authenticate${_DAEMON_END}"
 _DAEMON_AUTH_PHRASES+="|api error: 401([ ${_DAEMON_TAB}:.,{]|\$)"
-_DAEMON_AUTH_PHRASES+="|invalid api key(${_DAEMON_END}|[ ${_DAEMON_TAB}]{0,3}·| provided${_DAEMON_END})"
+_DAEMON_AUTH_PHRASES+="|api error: 403 the security token included in the request is invalid[.]?"
+_DAEMON_AUTH_PHRASES+="|api error: 403 \\{${_DAEMON_Q}error${_DAEMON_Q}: ?\\{${_DAEMON_Q}code${_DAEMON_Q}: ?403, ?${_DAEMON_Q}message${_DAEMON_Q}: ?${_DAEMON_Q}[A-Za-z0-9 ._/'-]{1,200}denied[A-Za-z0-9 ._/'-]{0,200}${_DAEMON_Q}, ?${_DAEMON_Q}status${_DAEMON_Q}: ?${_DAEMON_Q}permission_denied${_DAEMON_Q}\\}\\}"
+_DAEMON_AUTH_PHRASES+="|invalid api key(${_DAEMON_END}|[ ${_DAEMON_TAB}]{0,3}· (please run /login|fix external api key)${_DAEMON_END}| provided${_DAEMON_END})"
 _DAEMON_AUTH_PHRASES+="|invalid x-api-key(${_DAEMON_END}| token${_DAEMON_END})"
 _DAEMON_AUTH_PHRASES+="|oauth token (is |has |has been )?(expired|invalid|revoked)(${_DAEMON_END}|[ ${_DAEMON_TAB}]{0,3}·)"
-_DAEMON_AUTH_PHRASES+="|not logged in(${_DAEMON_END}|[ ${_DAEMON_TAB}]{0,3}·| to )"
+_DAEMON_AUTH_PHRASES+="|not logged in(${_DAEMON_END}|[ ${_DAEMON_TAB}]{0,3}·| to (claude( api)?|github|anthropic|api)${_DAEMON_END})"
 _DAEMON_AUTH_PHRASES+="|you are not logged into any github hosts|to get started with github cli, please run: {1,2}gh auth login"
 _DAEMON_AUTH_PHRASES+="|authentication required${_DAEMON_END}|http 401: requires authentication|requires authentication \\(http 401\\)"
-_DAEMON_AUTH_PHRASES+="|(http 401: )?bad credentials([ ${_DAEMON_TAB}]{0,3}\\((https?://|http 401\\))|[ ${_DAEMON_TAB}]{0,3}\$)"
+_DAEMON_AUTH_PHRASES+="|(http 401: |error validating token: http 401: )?bad credentials([ ${_DAEMON_TAB}]{0,3}\\((https?://|http 401\\))|[ ${_DAEMON_TAB}]{0,3}\$)"
 _DAEMON_AUTH_PHRASES+="|(unhandled error: )?(requesterror [[]httperror[]]|httperror): (bad credentials|requires authentication)"
 _DAEMON_AUTH_PHRASES+="|request failed with status (code )?401(${_DAEMON_END}| unauthorized${_DAEMON_END})|401 unauthorized(${_DAEMON_END}| - )"
 _DAEMON_AUTH_PHRASES+="|claude_code_oauth_token (is )?not set${_DAEMON_END}"
@@ -212,23 +283,31 @@ _DAEMON_AUTH_PHRASES+="|remote: write access to repository not granted"
 _DAEMON_AUTH_PHRASES+="|[A-Za-z0-9._-]{1,64}@${_DAEMON_HOST}: permission denied \\(publickey"
 _DAEMON_AUTH_PHRASES+="|(remote: )?permission to [A-Za-z0-9._/-]{1,200} denied to "
 _DAEMON_AUTH_PHRASES+="|npm (err!|error) (code e401|code eneedauth|401 unauthorized)"
-_DAEMON_AUTH_PHRASES+="|error response from daemon: [A-Za-z0-9 :/._\"'?=&%@+-]{0,255}unauthorized: authentication required"
+_DAEMON_AUTH_PHRASES+="|an unexpected error occurred: \"https?://${_DAEMON_URL_CHARS}{1,255}: request failed \\\\\"401 unauthorized\\\\\"\""
+_DAEMON_AUTH_PHRASES+="|error response from daemon: ${_DAEMON_DAEMON_MSG}(unauthorized(: (authentication required|incorrect username or password)|[ ${_DAEMON_TAB}]{0,3}\$)|denied: denied[ ${_DAEMON_TAB}]{0,3}\$)"
+_DAEMON_AUTH_PHRASES+="|failed to solve: failed to fetch anonymous token: ${_DAEMON_DAEMON_MSG}40[13] (unauthorized|forbidden)"
 _DAEMON_AUTH_PHRASES+="|get https?://${_DAEMON_URL_CHARS}{1,255} - 401[ ${_DAEMON_TAB}]{0,3}\$"
 _DAEMON_AUTH_PHRASES+="|(panic: )?post \"https?://${_DAEMON_URL_CHARS}{1,255}\": 40[13] (unauthorized|forbidden)"
 _DAEMON_AUTH_PHRASES+="|(http 403: |graphql: )?resource not accessible by (integration|personal access token)|the token in [a-z_]{1,40} is invalid"
 _DAEMON_AUTH_PHRASES+='|please run [`"]?claude login'
 _DAEMON_AUTH_PHRASES+="|${_DAEMON_AUTH_BODY}"
-# Structured forms that may be indented (AUTH_INDENTED): the bare type name after an error prefix, gh auth status.
+# Structured forms that may be indented (AUTH_INDENTED).
 _DAEMON_AUTH_INDENTED="(error|fatal)[ :]{1,3}(401 )?authentication_error(:|[ ${_DAEMON_TAB}]{0,3}\$)"
 _DAEMON_AUTH_INDENTED+="|x failed to log in to ${_DAEMON_HOST} (account|using token)|x ${_DAEMON_HOST}: authentication failed"
 _DAEMON_AUTH_INDENTED+="|- the token in [a-z_]{1,40} is invalid"
+_DAEMON_AUTH_INDENTED+="|err_pnpm_fetch_401[ ${_DAEMON_TAB}]{1,4}"
+_DAEMON_AUTH_INDENTED+="|[[]cause[]]: (authentication|permissiondenied)error: 40[13] ${_DAEMON_AUTH_BODY}"
 # The 401/403 response after its emitter's token at the lead-in (AUTH_RESPONSE).
-_DAEMON_SDK_ERROR='([a-z_]{1,30}[.]){0,3}(authentication|permissiondenied)error: (error code: )?'
+_DAEMON_SDK_ERROR='(uncaught ([(]in promise[)] )?)?([a-z_]{1,30}[.]){0,3}(authentication|permissiondenied)error: (error code: )?'
 _DAEMON_AUTH_RESPONSE="${_DAEMON_LEAD}((●|⏺) )?${_DAEMON_PREFIX}(${_DAEMON_SDK_ERROR}|api error: |error code: )?40[13]( -)? ${_DAEMON_AUTH_BODY}"
-_DAEMON_AUTH="${_DAEMON_LEAD}${_DAEMON_PREFIX}(${_DAEMON_AUTH_PHRASES})|^[ ${_DAEMON_TAB}]{0,8}(${_DAEMON_AUTH_INDENTED})|${_DAEMON_AUTH_RESPONSE}"
+_DAEMON_AUTH_RESPONSE+="|${_DAEMON_LEAD}((●|⏺) )?${_DAEMON_PREFIX}${_DAEMON_SDK_ERROR}40[13] \\{${_DAEMON_Q}message${_DAEMON_Q}: ?${_DAEMON_Q}the security token included in the request is invalid[.]?${_DAEMON_Q}\\}"
+_DAEMON_AUTH_RESPONSE+="|^([0-9]{4}-[0-9][0-9]-[0-9][0-9] [0-9][0-9]:[0-9][0-9]:[0-9][0-9],[0-9]{3} - )?(error|critical|warning)(:[a-z0-9_.]{1,40}:| - )error code: 40[13] - ${_DAEMON_AUTH_BODY}"
+_DAEMON_AUTH_RESPONSE+="|^[[]?(authentication|permissiondenied)error: 40[13] ${_DAEMON_AUTH_BODY}"
+_DAEMON_AUTH_RESPONSE+="|^[A-Za-z][A-Za-z0-9 _-]{1,60}: (authentication|permissiondenied)error: 40[13] ${_DAEMON_AUTH_BODY}"
+_DAEMON_AUTH="${_DAEMON_LEAD}((●|⏺) )?${_DAEMON_PREFIX}(${_DAEMON_AUTH_PHRASES})|^[ ${_DAEMON_TAB}]{0,8}(${_DAEMON_AUTH_INDENTED})|${_DAEMON_AUTH_RESPONSE}"
 _DAEMON_INVALID_ISSUE="${_DAEMON_LEAD}${_DAEMON_PREFIX}(graphql( error)?: could not resolve to an? (issue|pullrequest)([ ${_DAEMON_TAB}.,]|\$)"
 _DAEMON_INVALID_ISSUE+="|http 404: not found \\(https://api\\.github\\.com/repos/[A-Za-z0-9._-]{1,100}/[A-Za-z0-9._-]{1,100}/(issues|pulls)/[0-9]{1,10}\\)"
-_DAEMON_INVALID_ISSUE+="|issue not found([ ${_DAEMON_TAB}]{0,5}\$|:)|issue #?[0-9]{1,10} does not exist${_DAEMON_END})"
+_DAEMON_INVALID_ISSUE+="|issue not found([ ${_DAEMON_TAB}]{0,5}\$|:[ ${_DAEMON_TAB}]{0,3}#?[0-9]{1,10}[ ${_DAEMON_TAB}]{0,5}\$)|issue #?[0-9]{1,10} does not exist${_DAEMON_END})"
 _DAEMON_CONTAMINATION="^([ ${_DAEMON_TAB}]|⚠|"$'\xef\xb8\x8f'"|✗|✘|×){0,4}Skipping integration tests: refusing to run inside a build-loop test gate[ ${_DAEMON_TAB}]{0,20}\$"
 _DAEMON_CONTAMINATION+="|^CONTAMINATION: (pipeline-state-missing|branch-switched)([ ${_DAEMON_TAB}]|\$)"
 
@@ -352,24 +431,26 @@ daemon_on_failure() {
         fi
     fi
 
-    # Record in completed list
+    # ── Classify failure once and record it in the completed run record (#8815) ──
+    local failure_class
+    failure_class=$(classify_failure "$issue_num")
+
+    # Record in completed list with failure_class
     locked_state_update \
         --argjson num "$issue_num" \
         --arg result "failed" \
         --argjson code "$exit_code" \
         --arg dur "${duration:-unknown}" \
+        --arg fclass "$failure_class" \
         --arg completed_at "$(now_iso)" \
         '.completed += [{
             issue: $num,
             result: $result,
             exit_code: $code,
             duration: $dur,
+            failure_class: $fclass,
             completed_at: $completed_at
-        }] | .completed = .completed[-500:]'
-
-    # ── Classify failure and decide retry strategy ──
-    local failure_class
-    failure_class=$(classify_failure "$issue_num")
+        }] | .completed = .completed[-500:]' 
     daemon_log INFO "Failure classified as: ${failure_class} for issue #${issue_num}"
     emit_event "daemon.failure_classified" "issue=$issue_num" "class=$failure_class"
     record_failure_class "$failure_class"

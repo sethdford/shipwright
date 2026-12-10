@@ -755,11 +755,10 @@
     },
     {
       "text": "GraphQL: Could not resolve to an issue or pull request with the number of 1.\n(fail) mapper test\nerror: expected",
-      "bash": "invalid_issue",
-      "ts": "invalid_input",
+      "bash": "build_failure",
+      "ts": "unknown",
       "name": "test prints gh stderr at col 0",
-      "expect": "noesc",
-      "limit": "Known limit: a complete gh GraphQL lookup line printed at column 0 by a test is indistinguishable from the real gh line, so it escalates in both classifiers."
+      "expect": "noesc"
     },
     {
       "text": "  ✕ returns API Error: 401 when token missing (3 ms)",
@@ -1447,8 +1446,8 @@
     },
     {
       "text": "× fatal: Authentication failed for 'x'",
-      "bash": "build_failure",
-      "ts": "unknown",
+      "bash": "auth_error",
+      "ts": "auth",
       "name": "verifier c16: × followed by NBSP"
     },
     {
@@ -1602,11 +1601,10 @@
     },
     {
       "text": "src/auth.test.ts:\nerror: Not logged in\n      at login (/repo/src/auth.ts:10:11)\n(fail) auth > status [0.40ms]\n\n 3 pass\n 1 fail",
-      "bash": "auth_error",
-      "ts": "auth",
+      "bash": "build_failure",
+      "ts": "unknown",
       "name": "verifier r2 c1/a9: bun test thrown error (bun prints error: at col 0)",
-      "expect": "noesc",
-      "limit": "Known limit 1: test or tool output printed at column 0 in the same form as the real emitter."
+      "expect": "noesc"
     },
     {
       "text": " FAIL  src/auth.test.ts > client > refreshes\nError: OAuth token has expired.\n ❯ src/auth.ts:20:11\n Test Files  1 failed (1)",
@@ -1617,11 +1615,10 @@
     },
     {
       "text": "src/auth.test.ts:\nAuthentication failed: invalid password for user alice\n(pass) auth > rejects bad password [0.3ms]\nsrc/db.test.ts:\nerror: expect(received).toBe(expected)\n(fail) db > migrates\n 1 fail",
-      "bash": "auth_error",
-      "ts": "auth",
+      "bash": "build_failure",
+      "ts": "unknown",
       "name": "verifier r2 c1/a11: bun console.error from code under test in a passing test",
-      "expect": "noesc",
-      "limit": "Known limit 1: test or tool output printed at column 0 in the same form as the real emitter."
+      "expect": "noesc"
     },
     {
       "text": "stderr | src/auth.test.ts > login > rejects\nAuthentication failed: bad password\n\n ✓ src/auth.test.ts (3)\n FAIL  src/db.test.ts > migrate\nAssertionError: expected 1 to be 2",
@@ -1709,11 +1706,10 @@
     },
     {
       "text": "Here is what the CLI prints when the token is missing:\n```\nNot logged in · Please run /login\n```",
-      "bash": "auth_error",
-      "ts": "auth",
+      "bash": "unknown",
+      "ts": "unknown",
       "name": "verifier r2 c1/a24: agent markdown code fence col 0",
-      "expect": "noesc",
-      "limit": "Known limit 1: test or tool output printed at column 0 in the same form as the real emitter."
+      "expect": "noesc"
     },
     {
       "text": "The handler should return this message:\n\n    authentication required\n\ninstead of a 500.",
@@ -1773,11 +1769,10 @@
     },
     {
       "text": "--\nError: expected exit 0\ngh mock stderr:\nHTTP 401: Bad credentials (https://api.github.com/graphql)",
-      "bash": "auth_error",
-      "ts": "auth",
+      "bash": "unknown",
+      "ts": "unknown",
       "name": "verifier r2 c1/a33: grep -A5 separator then gh mock output",
-      "expect": "noesc",
-      "limit": "Known limit 1: test or tool output printed at column 0 in the same form as the real emitter."
+      "expect": "noesc"
     },
     {
       "text": "/src/AuthTests.swift:12: error: -[AuthTests testLogin] : XCTAssertEqual failed: (\"Not logged in\") is not equal to (\"ok\")",
@@ -1995,19 +1990,17 @@
     },
     {
       "text": "error An unexpected error occurred: \"https://npm.pkg.github.com/@o%2fpkg: Request failed \\\"401 Unauthorized\\\"\".",
-      "bash": "build_failure",
-      "ts": "unknown",
+      "bash": "auth_error",
+      "ts": "auth",
       "name": "verifier r2 c2/b24: yarn 401",
-      "expect": "esc:auth",
-      "limit": "Known limit 2: an emitter form or prefix the classifier does not cover; the run is retried."
+      "expect": "esc:auth"
     },
     {
       "text": " ERR_PNPM_FETCH_401  GET https://npm.pkg.github.com/@o%2Fpkg: Unauthorized - 401\nNo authorization header was set for the request.",
-      "bash": "unknown",
-      "ts": "unknown",
+      "bash": "auth_error",
+      "ts": "auth",
       "name": "verifier r2 c2/b25: pnpm 401",
-      "expect": "esc:auth",
-      "limit": "Known limit 2: an emitter form or prefix the classifier does not cover; the run is retried."
+      "expect": "esc:auth"
     },
     {
       "text": "error: GET https://npm.pkg.github.com/@o/pkg/-/pkg-1.0.0.tgz - 401",
@@ -2018,35 +2011,31 @@
     },
     {
       "text": "Error response from daemon: Head \"https://ghcr.io/v2/o/img/manifests/latest\": unauthorized",
-      "bash": "unknown",
-      "ts": "unknown",
+      "bash": "auth_error",
+      "ts": "auth",
       "name": "verifier r2 c2/b27: docker ghcr unauthorized",
-      "expect": "esc:auth",
-      "limit": "Known limit 2: an emitter form or prefix the classifier does not cover; the run is retried."
+      "expect": "esc:auth"
     },
     {
       "text": "Error response from daemon: denied: denied",
-      "bash": "unknown",
-      "ts": "unknown",
+      "bash": "auth_error",
+      "ts": "auth",
       "name": "verifier r2 c2/b28: docker denied",
-      "expect": "esc:auth",
-      "limit": "Known limit 2: an emitter form or prefix the classifier does not cover; the run is retried."
+      "expect": "esc:auth"
     },
     {
       "text": "ERROR: failed to solve: failed to fetch anonymous token: unexpected status from GET request to https://ghcr.io/token: 401 Unauthorized",
-      "bash": "build_failure",
-      "ts": "unknown",
+      "bash": "auth_error",
+      "ts": "auth",
       "name": "verifier r2 c2/b29: buildx 401",
-      "expect": "esc:auth",
-      "limit": "Known limit 2: an emitter form or prefix the classifier does not cover; the run is retried."
+      "expect": "esc:auth"
     },
     {
       "text": "Error response from daemon: Get \"https://registry-1.docker.io/v2/\": unauthorized: incorrect username or password",
-      "bash": "unknown",
-      "ts": "unknown",
+      "bash": "auth_error",
+      "ts": "auth",
       "name": "verifier r2 c2/b30: docker login",
-      "expect": "esc:auth",
-      "limit": "Known limit 2: an emitter form or prefix the classifier does not cover; the run is retried."
+      "expect": "esc:auth"
     },
     {
       "text": "RequestError [HttpError]: Requires authentication\nError: Unhandled error: HttpError: Requires authentication",
@@ -2697,11 +2686,10 @@
     },
     {
       "text": "  1) build\n  2) push\n  X Failed to log in to github.com account bot (keyring)\n  - The token in keyring is invalid.",
-      "bash": "build_failure",
-      "ts": "unknown",
+      "bash": "auth_error",
+      "ts": "auth",
       "name": "verifier r3 c1/d6: mocha numbered list then gh auth status indented",
-      "expect": "esc:auth",
-      "limit": "Known limit 2: an emitter form, prefix or unclosed test-output block the classifier does not handle; the run is retried."
+      "expect": "esc:auth"
     },
     {
       "text": "console.log\nfatal: Authentication failed for 'https://github.com/acme/app.git/'",
@@ -2811,11 +2799,10 @@
     },
     {
       "text": "✗ fatal: Authentication failed for 'https://github.com/a/b.git/'",
-      "bash": "build_failure",
-      "ts": "unknown",
+      "bash": "auth_error",
+      "ts": "auth",
       "name": "verifier r3 c1/c1: NBSP after glyph",
-      "expect": "esc:auth",
-      "limit": "Known limit 2: an emitter form, prefix or unclosed test-output block the classifier does not handle; the run is retried."
+      "expect": "esc:auth"
     },
     {
       "text": "× fatal: Authentication failed for 'https://github.com/a/b.git/'",
@@ -2946,11 +2933,10 @@
     },
     {
       "text": "  1) Run gh auth status\n  X Failed to log in to github.com account bot (keyring)\n  - The token in keyring is invalid.",
-      "bash": "build_failure",
-      "ts": "unknown",
+      "bash": "auth_error",
+      "ts": "auth",
       "name": "verifier r3 c2/r6: agent prose numbered list (indented) then gh auth status indented w/o host line",
-      "expect": "esc:auth",
-      "limit": "Known limit 2: an emitter form, prefix or unclosed test-output block the classifier does not handle; the run is retried."
+      "expect": "esc:auth"
     },
     {
       "text": "src/agent/errors.test.ts:\n 8 | test(\"maps a 401 to auth\", () => {\n 9 |   const r = parseAgentError('API Error: 401 {\"type\":\"error\",\"error\":{\"type\":\"authentication_error\",\"message\":\"invalid x-api-key\"}}');\n10 |   expect(r.kind).toBe(\"auth\");\n                      ^\nerror: expect(received).toBe(expected)\n\nExpected: \"auth\"\nReceived: \"unknown\"\n\n      at <anonymous> (src/agent/errors.test.ts:10:18)\n(fail) maps a 401 to auth [0.41ms]\n\n 0 pass\n 1 fail\nerror: script \"test\" exited with code 1",
@@ -2989,11 +2975,10 @@
     },
     {
       "text": "  ● client › rejects bad key\n\n    Error: authentication_error: invalid x-api-key\n\n      at Client.request (src/client.ts:40:11)\n\nTests: 1 failed",
-      "bash": "auth_error",
-      "ts": "auth",
+      "bash": "build_failure",
+      "ts": "unknown",
       "name": "verifier r4 c1/a6: jest thrown error indented under ● block",
-      "expect": "noesc",
-      "limit": "Known limit 1: output in the same form as the real emitter (at column 0, or the indented bare authentication_error after an error prefix, which the reviewer corpus requires to escalate)."
+      "expect": "noesc"
     },
     {
       "text": " × src/auth.test.ts > not logged in · prompts for login 3ms\n   → expected true to be false",
@@ -3032,11 +3017,10 @@
     },
     {
       "text": "----------------------------- Captured stdout call -----------------------------\n3 passed\nHTTP 401: Bad credentials (https://api.github.com/graphql)\n=========================== short test summary info ============================\nFAILED tests/test_gh.py::test_x",
-      "bash": "auth_error",
-      "ts": "auth",
+      "bash": "build_failure",
+      "ts": "unknown",
       "name": "verifier r4 c1/a12: pytest captured stdout containing '3 passed' line then mocked gh output",
-      "expect": "noesc",
-      "limit": "Known limit 1: output in the same form as the real emitter (at column 0, or the indented bare authentication_error after an error prefix, which the reviewer corpus requires to escalate)."
+      "expect": "noesc"
     },
     {
       "text": "⎯⎯⎯⎯ Unhandled Rejection ⎯⎯⎯⎯⎯\nHTTP 401: Bad credentials (https://api.github.com/graphql)\n ❯ src/gh.ts:40:11",
@@ -3344,19 +3328,17 @@
     },
     {
       "text": "Uncaught AuthenticationError: 401 {\"type\":\"error\",\"error\":{\"type\":\"authentication_error\",\"message\":\"invalid x-api-key\"},\"request_id\":\"req_011CUXabc\"}",
-      "bash": "unknown",
-      "ts": "unknown",
+      "bash": "auth_error",
+      "ts": "auth",
       "name": "verifier r5 corpus/J7: node Uncaught in REPL-like/tsx: 'Uncaught AuthenticationError'",
-      "expect": "esc:auth",
-      "limit": "Known limit 2: an emitter form, prefix or unclosed test-output block the classifier does not handle; the run is retried."
+      "expect": "esc:auth"
     },
     {
       "text": "[AuthenticationError: 401 {\"type\":\"error\",\"error\":{\"type\":\"authentication_error\",\"message\":\"invalid x-api-key\"},\"request_id\":\"req_011CUXabc\"}]",
-      "bash": "unknown",
-      "ts": "unknown",
+      "bash": "auth_error",
+      "ts": "auth",
       "name": "verifier r5 corpus/J8: node unhandled rejection with [AuthenticationError] in inspect brackets",
-      "expect": "esc:auth",
-      "limit": "Known limit 2: an emitter form, prefix or unclosed test-output block the classifier does not handle; the run is retried."
+      "expect": "esc:auth"
     },
     {
       "text": "Traceback (most recent call last):\n  File \"/app/main.py\", line 5, in <module>\n    msg = client.messages.create(model=\"MODEL\", max_tokens=10, messages=[{\"role\": \"user\", \"content\": \"hi\"}])\n  File \"/app/.venv/lib/python3.12/site-packages/anthropic/_base_client.py\", line 1061, in request\n    raise self._make_status_error_from_response(err.response) from None\nanthropic.AuthenticationError: Error code: 401 - {'type': 'error', 'error': {'type': 'authentication_error', 'message': 'invalid x-api-key'}, 'request_id': 'req_011CUXabc'}",
@@ -3381,19 +3363,17 @@
     },
     {
       "text": "ERROR:root:Error code: 401 - {'type': 'error', 'error': {'type': 'authentication_error', 'message': 'invalid x-api-key'}, 'request_id': 'req_011CUXabc'}",
-      "bash": "unknown",
-      "ts": "unknown",
+      "bash": "auth_error",
+      "ts": "auth",
       "name": "verifier r5 corpus/Y4: python logging default basicConfig logger.error(e)",
-      "expect": "esc:auth",
-      "limit": "Known limit 2: an emitter form, prefix or unclosed test-output block the classifier does not handle; the run is retried."
+      "expect": "esc:auth"
     },
     {
       "text": "2026-10-26 04:39:20,123 - ERROR - Error code: 401 - {'type': 'error', 'error': {'type': 'authentication_error', 'message': 'invalid x-api-key'}, 'request_id': 'req_011CUXabc'}",
-      "bash": "unknown",
-      "ts": "unknown",
+      "bash": "auth_error",
+      "ts": "auth",
       "name": "verifier r5 corpus/Y5: python logging asctime comma ms",
-      "expect": "esc:auth",
-      "limit": "Known limit 2: an emitter form, prefix or unclosed test-output block the classifier does not handle; the run is retried."
+      "expect": "esc:auth"
     },
     {
       "text": "Error code: 401 - {'type': 'error', 'error': {'type': 'authentication_error', 'message': 'invalid x-api-key'}, 'request_id': 'req_011CUXabc'}",
@@ -3676,19 +3656,17 @@
     },
     {
       "text": "error: Uncaught (in promise) AuthenticationError: 401 {\"type\":\"error\",\"error\":{\"type\":\"authentication_error\",\"message\":\"invalid x-api-key\"},\"request_id\":\"req_011CUXabc\"}\n    at APIError.generate (https://esm.sh/@anthropic-ai/sdk/core/error.mjs:45:20)",
-      "bash": "unknown",
-      "ts": "unknown",
+      "bash": "auth_error",
+      "ts": "auth",
       "name": "verifier r5 corpus2/D1: deno uncaught",
-      "expect": "esc:auth",
-      "limit": "Known limit 2: an emitter form, prefix or unclosed test-output block the classifier does not handle; the run is retried."
+      "expect": "esc:auth"
     },
     {
       "text": "Claude request failed: AuthenticationError: 401 {\"type\":\"error\",\"error\":{\"type\":\"authentication_error\",\"message\":\"invalid x-api-key\"},\"request_id\":\"req_011CUXabc\"}\n    at APIError.generate (x.mjs:45:20) {",
-      "bash": "build_failure",
-      "ts": "unknown",
+      "bash": "auth_error",
+      "ts": "auth",
       "name": "verifier r5 corpus2/W1: app console.error('Claude request failed:', err)",
-      "expect": "esc:auth",
-      "limit": "Known limit 2: an emitter form, prefix or unclosed test-output block the classifier does not handle; the run is retried."
+      "expect": "esc:auth"
     },
     {
       "text": "Traceback (most recent call last):\n  File \"a.py\", line 3, in call\nanthropic.AuthenticationError: Error code: 401 - {'type': 'error', 'error': {'type': 'authentication_error', 'message': 'invalid x-api-key'}, 'request_id': 'req_011CUXabc'}\n\nThe above exception was the direct cause of the following exception:\n\nTraceback (most recent call last):\n  File \"a.py\", line 9, in <module>\nRuntimeError: LLM call failed: Error code: 401 - {'type': 'error', 'error': {'type': 'authentication_error', 'message': 'invalid x-api-key'}, 'request_id': 'req_011CUXabc'}",
@@ -3699,11 +3677,10 @@
     },
     {
       "text": "Error: summarize failed\n    at main (a.ts:9:11) {\n  [cause]: AuthenticationError: 401 {\"type\":\"error\",\"error\":{\"type\":\"authentication_error\",\"message\":\"invalid x-api-key\"},\"request_id\":\"req_011CUXabc\"}\n      at APIError.generate (x.mjs:45:20)",
-      "bash": "build_failure",
-      "ts": "unknown",
+      "bash": "auth_error",
+      "ts": "auth",
       "name": "verifier r5 corpus2/W3: tsx/node: error with cause prints [cause]: indented",
-      "expect": "esc:auth",
-      "limit": "Known limit 2: an emitter form, prefix or unclosed test-output block the classifier does not handle; the run is retried."
+      "expect": "esc:auth"
     },
     {
       "text": "> app@1.0.0 start\n> node main.mjs\n\nAuthenticationError: 401 {\"type\":\"error\",\"error\":{\"type\":\"authentication_error\",\"message\":\"invalid x-api-key\"},\"request_id\":\"req_011CUXabc\"}\n    at x (y:1:1)",
@@ -3749,27 +3726,24 @@
     },
     {
       "text": "AuthenticationError: 401 {\"message\":\"The security token included in the request is invalid.\"}",
-      "bash": "unknown",
-      "ts": "unknown",
+      "bash": "auth_error",
+      "ts": "auth",
       "name": "verifier r5 corpus2/W10: TS SDK message body without type:error wrapper? (bedrock)",
-      "expect": "esc:auth",
-      "limit": "Known limit 2: an emitter form, prefix or unclosed test-output block the classifier does not handle; the run is retried."
+      "expect": "esc:auth"
     },
     {
       "text": "API Error: 403 The security token included in the request is invalid.",
-      "bash": "unknown",
-      "ts": "unknown",
+      "bash": "auth_error",
+      "ts": "auth",
       "name": "verifier r5 corpus2/W11: Claude CLI on Bedrock 403",
-      "expect": "esc:auth",
-      "limit": "Known limit 2: an emitter form, prefix or unclosed test-output block the classifier does not handle; the run is retried."
+      "expect": "esc:auth"
     },
     {
       "text": "API Error: 403 {\"error\":{\"code\":403,\"message\":\"Permission 'aiplatform.endpoints.predict' denied on resource\",\"status\":\"PERMISSION_DENIED\"}}",
-      "bash": "unknown",
-      "ts": "unknown",
+      "bash": "auth_error",
+      "ts": "auth",
       "name": "verifier r5 corpus2/W12: Claude CLI on Vertex 403",
-      "expect": "esc:auth",
-      "limit": "Known limit 2: an emitter form, prefix or unclosed test-output block the classifier does not handle; the run is retried."
+      "expect": "esc:auth"
     },
     {
       "text": " FAIL  src/p.test.ts > parse > result\nAssertionError: expected { …(2) } to deeply equal { …(2) }\n\n- Expected\n+ Received\n\n  {\n    \"is_error\": true,\n-   \"result\": \"ok\",\n+   \"result\": \"API Error: 401 {\\\"type\\\":\\\"error\\\",\\\"error\\\":{\\\"type\\\":\\\"authentication_error\\\",\\\"message\\\":\\\"invalid x-api-key\\\"},\\\"request_id\\\":\\\"req_011CUXabc\\\"}\",\n  }\n\n ❯ src/p.test.ts:9:5",
@@ -4240,11 +4214,10 @@
     },
     {
       "text": "error validating token: HTTP 401: Bad credentials (https://api.github.com/)",
-      "bash": "unknown",
-      "ts": "unknown",
+      "bash": "auth_error",
+      "ts": "auth",
       "name": "verifier r7 corpus2/g8: gh error validating token",
-      "expect": "esc:auth",
-      "limit": "Known limit 2: an emitter form, prefix or unclosed test-output block the classifier does not handle; the run is retried."
+      "expect": "esc:auth"
     },
     {
       "text": "github.com\n  X Failed to log in to github.com account octocat (GH_TOKEN)\n  - Active account: true\n  - The token in GH_TOKEN is invalid.",
@@ -4262,11 +4235,10 @@
     },
     {
       "text": "● Invalid API key · Please run /login",
-      "bash": "unknown",
-      "ts": "unknown",
+      "bash": "auth_error",
+      "ts": "auth",
       "name": "verifier r7 corpus2/g12: claude 'Invalid API key · Please run /login' with ● prefix",
-      "expect": "esc:auth",
-      "limit": "Known limit 2: an emitter form, prefix or unclosed test-output block the classifier does not handle; the run is retried."
+      "expect": "esc:auth"
     },
     {
       "text": "Error: Invalid API key · Please run /login",
@@ -4291,11 +4263,10 @@
     },
     {
       "text": "HTTP 401: Bad credentials (https://api.github.com/graphql)\n(fail) gh client > handles 401",
-      "bash": "auth_error",
-      "ts": "auth",
+      "bash": "build_failure",
+      "ts": "unknown",
       "name": "verifier r7 corpus2/n3: bun test file mocking gh output at col0 (limit1)",
-      "expect": "noesc",
-      "limit": "Known limit 1: output in the same form as the real emitter (at column 0, or the indented bare authentication_error after an error prefix, which the reviewer corpus requires to escalate)."
+      "expect": "noesc"
     },
     {
       "text": "Authentication required.",
@@ -4385,11 +4356,10 @@
     },
     {
       "text": "build\tRun tests\t2026-10-26T09:00:00.1234567Z stderr | src/a.test.ts > x\nbuild\tRun tests\t2026-10-26T09:00:00.1234567Z noise\nbuild\tRun tests\t2026-10-26T09:00:00.1234567Z ##[error]Process completed with exit code 1.\nbuild\tRun Claude\t2026-10-26T09:00:00.1234567Z ##[group]Run claude -p ...\nbuild\tRun Claude\t2026-10-26T09:00:00.1234567Z ##[endgroup]\nbuild\tRun Claude\t2026-10-26T09:00:00.1234567Z Failed to authenticate. API Error: 401 {\"type\":\"error\",\"error\":{\"type\":\"authentication_error\",\"message\":\"invalid x-api-key\"},\"request_id\":\"req_011\"}",
-      "bash": "build_failure",
-      "ts": "unknown",
+      "bash": "auth_error",
+      "ts": "auth",
       "name": "review corpus5: A9 vitest stderr then ##[group] step boundary then auth (gh-prefixed)",
-      "expect": "esc:auth",
-      "limit": "Known limit (#8715 review): ##[error]/##[group]/::error lines do not end an open test-output block: the runner rewrites any process's ::error:: and ::group:: output in place, mid-step, so test output prints them too."
+      "expect": "esc:auth"
     },
     {
       "text": "----- Captured stderr call -----\nx\nGraphQL: Could not resolve to an issue or pull request with the number of 77. (repository.issue)",
@@ -4511,59 +4481,52 @@
     },
     {
       "text": "Invalid API key · Please run /login\n(fail) parses CLI auth output [1ms]\nerror: expect(received).toBe(expected)",
-      "bash": "auth_error",
-      "ts": "auth",
+      "bash": "build_failure",
+      "ts": "unknown",
       "name": "review corpus5: C1 bun console.log of fixture at col0",
-      "expect": "noesc",
-      "limit": "Known limit 1: output in the same form as the real emitter at column 0 (test fixtures, prose, code fences, heredocs, wrapped test descriptions)."
+      "expect": "noesc"
     },
     {
       "text": "$ cat fixtures/preflight-auth.log\nAPI Error: 401 {\"type\":\"error\",\"error\":{\"type\":\"authentication_error\",\"message\":\"invalid x-api-key\"},\"request_id\":\"req_011\"}\n(fail) fixture > loads",
-      "bash": "auth_error",
-      "ts": "auth",
+      "bash": "build_failure",
+      "ts": "unknown",
       "name": "review corpus5: C2 cat fixture log in test",
-      "expect": "noesc",
-      "limit": "Known limit 1: output in the same form as the real emitter at column 0 (test fixtures, prose, code fences, heredocs, wrapped test descriptions)."
+      "expect": "noesc"
     },
     {
       "text": "✗ Invalid API key · Please run /login classified as auth\n    expected: auth_error\n    actual:   unknown",
-      "bash": "auth_error",
-      "ts": "auth",
+      "bash": "unknown",
+      "ts": "unknown",
       "name": "review corpus5: C3 sh test ✗ desc starting with phrase",
-      "expect": "noesc",
-      "limit": "Known limit 1: output in the same form as the real emitter at column 0 (test fixtures, prose, code fences, heredocs, wrapped test descriptions)."
+      "expect": "noesc"
     },
     {
       "text": "✗ not logged in to GitHub prompt test failed",
-      "bash": "auth_error",
-      "ts": "auth",
+      "bash": "build_failure",
+      "ts": "unknown",
       "name": "review corpus5: C4 ✗ wrapper around test name",
-      "expect": "noesc",
-      "limit": "Known limit 1: output in the same form as the real emitter at column 0 (test fixtures, prose, code fences, heredocs, wrapped test descriptions)."
+      "expect": "noesc"
     },
     {
       "text": "Error: authentication failed. was the old message; I changed it to be clearer.\nerror: build failed",
-      "bash": "auth_error",
-      "ts": "auth",
+      "bash": "build_failure",
+      "ts": "unknown",
       "name": "review corpus5: C5 agent prose col0 Error:",
-      "expect": "noesc",
-      "limit": "Known limit 1: output in the same form as the real emitter at column 0 (test fixtures, prose, code fences, heredocs, wrapped test descriptions)."
+      "expect": "noesc"
     },
     {
       "text": "```\nfatal: Authentication failed for 'https://github.com/o/r.git/'\n```\nerror: docs lint failed",
-      "bash": "auth_error",
-      "ts": "auth",
+      "bash": "build_failure",
+      "ts": "unknown",
       "name": "review corpus5: C6 markdown code fence",
-      "expect": "noesc",
-      "limit": "Known limit 1: output in the same form as the real emitter at column 0 (test fixtures, prose, code fences, heredocs, wrapped test descriptions)."
+      "expect": "noesc"
     },
     {
       "text": "+ cat <<EOF\nnot logged in\nEOF\nerror: snapshot mismatch",
-      "bash": "auth_error",
-      "ts": "auth",
+      "bash": "unknown",
+      "ts": "unknown",
       "name": "review corpus5: C7 heredoc in test log",
-      "expect": "noesc",
-      "limit": "Known limit 1: output in the same form as the real emitter at column 0 (test fixtures, prose, code fences, heredocs, wrapped test descriptions)."
+      "expect": "noesc"
     },
     {
       "text": "src/a.ts:12:Error: Bad credentials\nerror: lint failed",
@@ -4574,35 +4537,31 @@
     },
     {
       "text": "error: issue not found: cache miss for key 42\nerror: test failed",
-      "bash": "invalid_issue",
-      "ts": "invalid_input",
+      "bash": "build_failure",
+      "ts": "unknown",
       "name": "review corpus5: C9 issue-not-found from app",
-      "expect": "noesc",
-      "limit": "Known limit 1: output in the same form as the real emitter at column 0 (test fixtures, prose, code fences, heredocs, wrapped test descriptions)."
+      "expect": "noesc"
     },
     {
       "text": "2026-10-26T09:00:00Z failed to authenticate.\n(fail) logger > formats",
-      "bash": "auth_error",
-      "ts": "auth",
+      "bash": "build_failure",
+      "ts": "unknown",
       "name": "review corpus5: C10 ISO ts + test console col0",
-      "expect": "noesc",
-      "limit": "Known limit 1: output in the same form as the real emitter at column 0 (test fixtures, prose, code fences, heredocs, wrapped test descriptions)."
+      "expect": "noesc"
     },
     {
       "text": "GraphQL: Could not resolve to an issue or pull request with the number of 999999. (repository.issue)\n(fail) tracker > maps not found",
-      "bash": "invalid_issue",
-      "ts": "invalid_input",
+      "bash": "build_failure",
+      "ts": "unknown",
       "name": "review corpus5: C11 gh issue view of another issue in test",
-      "expect": "noesc",
-      "limit": "Known limit 1: output in the same form as the real emitter at column 0 (test fixtures, prose, code fences, heredocs, wrapped test descriptions)."
+      "expect": "noesc"
     },
     {
       "text": "⚠ not logged in to optional registry; continuing\nerror: build failed",
-      "bash": "auth_error",
-      "ts": "auth",
+      "bash": "build_failure",
+      "ts": "unknown",
       "name": "review corpus5: C12 ⚠ warn wrapper",
-      "expect": "noesc",
-      "limit": "Known limit 1: output in the same form as the real emitter at column 0 (test fixtures, prose, code fences, heredocs, wrapped test descriptions)."
+      "expect": "noesc"
     },
     {
       "text": "✓ authentication failed.\nerror",

@@ -47,7 +47,7 @@ stub_gate() {
 print_test_section "routed files file issues only through patrol_issue_create"
 
 for f in sw-incident.sh sw-autonomous.sh sw-decompose.sh sw-decide.sh sw-patrol-meta.sh \
-    sw-strategic.sh lib/pipeline-stages-monitor.sh lib/root-cause.sh lib/daemon-patrol.sh; do
+    sw-strategic.sh lib/pipeline-stages-monitor.sh lib/daemon-patrol.sh; do
     n=$(grep -cE '(^|[^_[:alnum:]])gh issue create' "$REAL_SCRIPT_DIR/$f" || true)
     assert_eq "${f}: no bare gh issue create" "0" "${n:-0}"
 done
@@ -120,28 +120,6 @@ assert_eq "decompose: subtasks past the cap never reach the gate" "0" "$(count_c
 INTAKE_RC=1
 run_site site_decompose
 assert_eq "decompose: nothing filed when refused" "0" "$(count_calls 'gh issue create')"
-
-# ─── lib/root-cause.sh ───────────────────────────────────────────────────
-site_rootcause() {
-    source "$REAL_SCRIPT_DIR/lib/root-cause.sh"
-    stub_gate
-    NO_GITHUB=""
-    rootcause_create_platform_issue '{"category":"platform_bug","confidence":90}' "boom" build \
-        || echo "site_rc=$?" >> "$CALLS"
-}
-print_test_section "root-cause platform issue"
-
-for INTAKE_RC in 1 0; do
-    run_site site_rootcause
-    assert_contains "root-cause: gate asked with the auto-created label (intake ${INTAKE_RC})" "$(calls)" \
-        "--label auto-created"
-    if [[ "$INTAKE_RC" -eq 0 ]]; then
-        assert_eq "root-cause: filed when allowed" "1" "$(count_calls 'gh issue create')"
-    else
-        assert_eq "root-cause: nothing filed when refused" "0" "$(count_calls 'gh issue create')"
-        assert_contains "root-cause: refusal returns 1" "$(calls)" "site_rc=1"
-    fi
-done
 
 # ─── sw-decide.sh: a refused filing is recorded as refused ───────────────
 print_test_section "sw-decide refused filing"

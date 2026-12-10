@@ -48,14 +48,15 @@ reset_run() {
 }
 
 print_test_section "modes"
-assert_eq "default is shadow" "shadow" "$(router_mode)"
+assert_eq "default is apply" "apply" "$(router_mode)"
+assert_eq "shadow" "shadow" "$(SHIPWRIGHT_ROUTER=shadow router_mode)"
 assert_eq "apply" "apply" "$(SHIPWRIGHT_ROUTER=APPLY router_mode)"
 assert_eq "off" "off" "$(SHIPWRIGHT_ROUTER=off router_mode)"
 assert_eq "unknown falls back to shadow" "shadow" "$(SHIPWRIGHT_ROUTER=maybe router_mode)"
 
 print_test_section "shadow mode logs a decision and changes nothing"
 reset_run
-pipeline_route_start "standard"
+SHIPWRIGHT_ROUTER=shadow pipeline_route_start "standard"
 assert_eq "decision id kept for the outcome" "rt-x-7" "$ROUTER_DECISION_ID"
 assert_contains "issue JSON is passed" "$(cat "$BUN_LOG")" "--issue-json"
 assert_contains "in shadow mode" "$(tr '\n' ' ' < "$BUN_LOG")" "--mode shadow"
@@ -104,6 +105,12 @@ reset_run
 SW_BUN=/nonexistent/bun pipeline_route_start "standard"
 assert_eq "no Bun: no decision" "" "$ROUTER_DECISION_ID"
 
+print_test_section "mid-loop escalation via TS route re-decide (#8813)"
+reset_run
+esc_model="$(router_escalate_model "sonnet" "Fix flaky auth")"
+assert_eq "escalated model comes from TS route" "opus" "$esc_model"
+assert_contains "passes --escalate-from and --mode apply" "$(tr '\n' ' ' < "$BUN_LOG")" "--escalate-from sonnet --mode apply --json"
+
 print_test_section "outcome"
 reset_run
 pipeline_route_start "standard"
@@ -123,5 +130,12 @@ assert_contains "infrastructure errors are transient" "$(tr '\n' ' ' < "$BUN_LOG
 ROUTER_DECISION_ID=""
 pipeline_route_finish 0 "1"
 assert_eq "no decision, nothing recorded" "" "$(cat "$BUN_LOG")"
+
+# Single TS failure-classification.json record takes precedence (#8815)
+ROUTER_DECISION_ID="rt-x-7"
+: > "$BUN_LOG"; rm -f "$ARTIFACTS_DIR/failure-reason.txt"
+echo '{"class":"auth","fingerprint":"abc","action":"escalate","reason":"401"}' > "$ARTIFACTS_DIR/failure-classification.json"
+LAST_STAGE_ERROR_CLASS=unknown pipeline_route_finish 1 ""
+assert_contains "reads class from failure-classification.json" "$(tr '\n' ' ' < "$BUN_LOG")" "--failure-class auth"
 
 print_test_results

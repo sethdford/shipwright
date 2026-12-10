@@ -10,7 +10,7 @@ export const MAX_EVIDENCE_LINE_CHARS = 4096;
 const ESC = String.fromCharCode(27);
 const ANSI = new RegExp(`${ESC}\\[[0-9;?]*[A-Za-z]`, "g");
 // `gh run view --log-failed` prefixes every line with `job<TAB>step<TAB>timestamp`, sometimes with a BOM.
-const GH_PREFIX = /^[^\t\n]*\t[^\t\n]*\t\uFEFF?\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d+)?Z ?/;
+const GH_PREFIX = /^([^\t\n]*\t[^\t\n]*)\t\uFEFF?\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d+)?Z ?/;
 // A loop commit subject, `[branch sha] loop: ...`. Its branch name comes from issue titles.
 const LOOP_COMMIT = /^\[[^\]\n]+\][ \t]*loop:/;
 // Model-written analysis and pipeline progress markers. Their prose is not evidence of what failed.
@@ -18,60 +18,116 @@ const LOOP_COMMIT = /^\[[^\]\n]+\][ \t]*loop:/;
 const MODEL_PROSE =
   /^[ \t]*(?:[^ \t]+[ \t]+)?(?:failure analyzed|failure diagnosis|analyzing failure)(?:[^a-z0-9_]|$)|^[ \t]*[^ \t]*[ \t]*▸/i;
 
-// Test-runner output (#8696). A test's title and its console output are written by whoever wrote the test,
+// Test-runner output (#8696, #8722). A test's title and its console output are written by whoever wrote the test,
 // so "✕ API Error: 401 when token missing" or "(fail) not logged in" says nothing about why the run failed.
 // A small explicit list, the same in bash (daemon-failure.sh, _DAEMON_DROP_TEST_OUTPUT):
-// - bun `(fail) `, `(pass) `, `(skip) `, `(todo) `; vitest/node:test/jest `✕ ✓ √ ✔ ✖` and a space;
-//   jest's `●` header and vitest's `×` result, indented (a column-0 `● ` is Claude Code's, a column-0 `× ` is
-//   Shipwright's error glyph, and both are kept);
-// - mocha's indented `  1) suite`, and the indented suite lines after it up to the title ending in `:`;
-// - a jest `console.log|error|warn|info|debug` header and its indented lines, or a vitest `stderr | `/`stdout | `
-//   header up to a blank line;
-// - a cargo `thread '...' panicked at` line and its message, up to a blank, `note:` or `error:` line;
-// - a vitest ` FAIL  file > test` or ` FAIL  file [ file ]` header, or a `⎯⎯ Unhandled Rejection|Error` header,
-//   and the error under it, up to a blank or ` ❯ ` frame line;
-// - a pytest `----- Captured stdout|stderr|log` section, up to the next `-----`, `=====`, `___`, `FAILED `,
-//   `ERROR path::test` or `N failed|passed|error` line.
+// - closed markdown code fences (``` ... ```) and closed shell xtrace heredocs (+ ... <<EOF ... EOF);
+// - bun `(fail) `, `(pass) `, `(skip) `, `(todo) ` and the single console/error line (+ stack frames) above it;
+// - vitest/node:test/jest `✕ ✓ √ ✔ ✖` and a space; vitest's indented `×` result;
+// - jest's indented `  ● ` failing test block (blank + indented lines until a column-0 non-blank line;
+//   column-0 `● ` is Claude Code's and is kept);
+// - mocha's indented `  1) suite` up to the title ending in `:` (ended early by `gh auth status` `X ` / `- The token in `);
+// - jest `console.log|error|warn|info|debug`, vitest `stderr | `/`stdout | `, or `gh mock stderr:` headers;
+// - cargo `thread '...' panicked at`, vitest ` FAIL  file > test` / `⎯⎯ Unhandled`, pytest `----- Captured ...`.
 // Literal glyphs, never a character class, so both locales agree.
-// Linear patterns (a single leading run, no nested repetition), written the same way as the awk in bash.
-const TEST_TITLE =
-  /^[ \t]*(?:\((?:fail|pass|skip|todo)\) |(?:✕|✓|√|✔|✖) )|^[ \t]+(?:●|×) |^[ \t]+\d+\) /;
+const BUN_RESULT = /^[ \t]*\((?:fail|pass|skip|todo)\) /;
+const TEST_TITLE = /^[ \t]*(?:✕|✓|√|✔|✖) |^[ \t]+× /;
+const JEST_FAIL = /^[ \t]+● /;
 const MOCHA_TITLE = /^[ \t]+\d+\) /;
+const MOCHA_BREAK = /^[ \t]+(?:X |- The token in )/;
 const JEST_CONSOLE = /^[ \t]*console\.(?:log|error|warn|info|debug)[ \t]*$/;
-const VITEST_OUTPUT = /^(?:stderr|stdout) \| /;
+const VITEST_OUTPUT =
+  /^(?:stderr|stdout) \| |^(?:gh|claude|api|git) mock (?:stderr|stdout):[ \t]*$/i;
 const CARGO_PANIC = /^thread '[^'\n]*' panicked at /;
 const VITEST_FAIL = /^ ?FAIL {2}[^ \t].* (?:> |\[ )|^(?:⎯)+ Unhandled (?:Rejection|Error)/;
 const PYTEST_CAPTURED = /^-----+ Captured (?:stdout|stderr|log) /;
+const PYTEST_END =
+  /^(?:-----|=====|___|FAILED |ERROR [^ \t]+::|\d+ (?:failed|passed|error)[^\n]{0,120} in \d)/;
 const BLANK = /^[ \t]*$/;
+const FENCE_OPEN = /^[ \t]*```/;
+const FENCE_CLOSE = /^[ \t]*```[ \t]*$/;
+const XTRACE_HEREDOC = /^\+ [^\n]*<<-?['"]?([A-Za-z_][A-Za-z0-9_]*)['"]?[ \t]*$/;
 
-/** The text without test-runner output (titles, and the blocks listed above TEST_TITLE). */
+/** Drops closed markdown code fences and closed shell xtrace heredocs; unclosed ones are preserved. */
+function dropClosedFences(lines: readonly string[]): string[] {
+  const out: string[] = [];
+  let buf: string[] | null = null;
+  let closing: "fence" | string | null = null;
+  for (const line of lines) {
+    if (buf !== null) {
+      buf.push(line);
+      const closed = closing === "fence" ? FENCE_CLOSE.test(line) : line.trimEnd() === closing;
+      if (closed) {
+        buf = null;
+        closing = null;
+      }
+      continue;
+    }
+    const heredoc = XTRACE_HEREDOC.exec(line);
+    if (FENCE_OPEN.test(line)) {
+      buf = [line];
+      closing = "fence";
+    } else if (heredoc?.[1]) {
+      buf = [line];
+      closing = heredoc[1];
+    } else {
+      out.push(line);
+    }
+  }
+  if (buf !== null) out.push(...buf);
+  return out;
+}
+
+/** Drops the console/error line (+ stack frames) immediately above a bun `(fail)`/`(pass)` result line. */
+function popBunTestOutput(kept: string[]): void {
+  while (kept.length > 0 && /^[ \t]+at /.test(kept.at(-1)!)) kept.pop();
+  if (kept.length > 0 && !BLANK.test(kept.at(-1)!)) kept.pop();
+}
+
+type RunnerMode =
+  | "none"
+  | "mocha"
+  | "jest"
+  | "jest_fail"
+  | "console"
+  | "panic"
+  | "vitest"
+  | "pytest";
+
+function staysInMode(mode: RunnerMode, line: string): boolean {
+  if (mode === "jest") return /^[ \t]+[^ \t]/.test(line);
+  if (mode === "jest_fail") return BLANK.test(line) || /^[ \t]/.test(line);
+  if (mode === "console") return !BLANK.test(line);
+  if (mode === "panic") return !/^(?:note|error|stack backtrace):/.test(line) && !BLANK.test(line);
+  if (mode === "vitest") return !/^ ❯ /.test(line) && !BLANK.test(line);
+  if (mode === "pytest") return !PYTEST_END.test(line);
+  return false;
+}
+
+function nextMode(line: string): RunnerMode {
+  if (JEST_CONSOLE.test(line)) return "jest";
+  if (JEST_FAIL.test(line)) return "jest_fail";
+  if (VITEST_OUTPUT.test(line)) return "console";
+  if (CARGO_PANIC.test(line)) return "panic";
+  if (VITEST_FAIL.test(line)) return "vitest";
+  if (PYTEST_CAPTURED.test(line)) return "pytest";
+  if (MOCHA_TITLE.test(line)) return "mocha";
+  return "none";
+}
+
+/** The text without test-runner output (titles, closed fences/heredocs, and the blocks listed above). */
 export function dropTestTitles(text: string): string {
   const kept: string[] = [];
-  let mode: "none" | "mocha" | "jest" | "console" | "panic" | "vitest" | "pytest" = "none";
-  for (const line of text.split("\n")) {
-    if (mode === "mocha" && /^[ \t]+[^ \t]/.test(line)) {
-      // Nested suite lines, then the test title, which ends in `:`.
+  let mode: RunnerMode = "none";
+  for (const line of dropClosedFences(text.split("\n"))) {
+    if (mode === "mocha" && /^[ \t]+[^ \t]/.test(line) && !MOCHA_BREAK.test(line)) {
       if (/:[ \t]*$/.test(line)) mode = "none";
       continue;
     }
-    // jest indents the logged message, so a column-0 line also ends its block.
-    if (mode === "jest" && /^[ \t]+[^ \t]/.test(line)) continue;
-    if (mode === "console" && !BLANK.test(line)) continue;
-    if (mode === "panic" && !/^(?:note|error|stack backtrace):/.test(line) && !BLANK.test(line))
-      continue;
-    if (mode === "vitest" && !/^ ❯ /.test(line) && !BLANK.test(line)) continue;
-    if (
-      mode === "pytest" &&
-      !/^(?:-----|=====|___|FAILED |ERROR [^ \t]+::|\d+ (?:failed|passed|error))/.test(line)
-    )
-      continue;
-    mode = "none";
-    if (JEST_CONSOLE.test(line)) mode = "jest";
-    else if (VITEST_OUTPUT.test(line)) mode = "console";
-    else if (CARGO_PANIC.test(line)) mode = "panic";
-    else if (VITEST_FAIL.test(line)) mode = "vitest";
-    else if (PYTEST_CAPTURED.test(line)) mode = "pytest";
-    else if (MOCHA_TITLE.test(line)) mode = "mocha";
+    if (mode !== "none" && staysInMode(mode, line)) continue;
+    mode = nextMode(line);
+    if (mode !== "none") continue;
+    if (BUN_RESULT.test(line)) popBunTestOutput(kept);
     else if (!TEST_TITLE.test(line)) kept.push(line);
   }
   return kept.join("\n");
@@ -89,16 +145,23 @@ export function normalizeLine(line: string): string {
 
 /**
  * Last MAX_EVIDENCE_LINES lines, each cut to MAX_EVIDENCE_LINE_CHARS, then normalized, then with
- * model prose and loop commit lines dropped. Normalization runs after the cut, so the regexes never
- * see more than a bounded line.
+ * model prose and loop commit lines dropped. A gh job/step change inserts a blank line so an open
+ * test-output block in one step cannot hide a real failure in the next (#8714).
  */
 export function boundEvidence(text: string): string {
-  // A trailing newline ends the last line; it does not start an empty one (as `tail -200` counts).
   const lines = text.split("\n");
   if (lines.length > 1 && lines.at(-1) === "") lines.pop();
-  return lines
-    .slice(-MAX_EVIDENCE_LINES)
-    .flatMap((line) => normalizeLine(line.slice(0, MAX_EVIDENCE_LINE_CHARS)).split(INNER_BREAK))
-    .filter((line) => !MODEL_PROSE.test(line) && !LOOP_COMMIT.test(line))
-    .join("\n");
+  const out: string[] = [];
+  let prevStep: string | null = null;
+  for (const raw of lines.slice(-MAX_EVIDENCE_LINES)) {
+    const clean = raw.slice(0, MAX_EVIDENCE_LINE_CHARS).replace(ANSI, "");
+    const step = GH_PREFIX.exec(clean)?.[1] ?? null;
+    if (step !== null && prevStep !== null && step !== prevStep) out.push("");
+    prevStep = step;
+    const stripped = clean.replace(GH_PREFIX, "").replace(/\r$/, "").replace(BOM, "");
+    for (const part of stripped.split(INNER_BREAK)) {
+      if (!MODEL_PROSE.test(part) && !LOOP_COMMIT.test(part)) out.push(part);
+    }
+  }
+  return out.join("\n");
 }

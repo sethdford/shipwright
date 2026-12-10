@@ -20,7 +20,7 @@ function setup(env: Record<string, string> = {}, files: Record<string, string> =
   return { io, ctx, records };
 }
 
-test("decide --json prints the decision and logs it", async () => {
+test("decide --json prints the decision and logs it (apply by default)", async () => {
   const { io, ctx, records } = setup();
   const code = await routeCommand.run(
     ["decide", "--goal", "docs: fix typo", "--issue", "5", "--json"],
@@ -31,18 +31,30 @@ test("decide --json prints the decision and logs it", async () => {
   expect(d).toMatchObject({
     kind: "decision",
     issue: 5,
-    mode: "shadow",
+    mode: "apply",
     applied: { model: "sonnet" },
   });
   expect(records).toHaveLength(1);
 });
 
+test("decide --escalate-from re-decides to a stronger model tier", async () => {
+  const { io, ctx } = setup();
+  const code = await routeCommand.run(
+    ["decide", "--goal", "docs: fix typo", "--escalate-from", "sonnet", "--json"],
+    ctx,
+  );
+  expect(code).toBe(0);
+  const d = JSON.parse(io.outLines[0] ?? "{}");
+  expect(d.applied.model).toBe("opus");
+  expect(d.difficulty.tier).toBe("medium");
+});
+
 test("decide reads gh issue JSON with label objects, and SHIPWRIGHT_ROUTER sets the mode", async () => {
   const issue = JSON.stringify({ title: "Add thing", body: "", labels: [{ name: "size/L" }] });
-  const { io, ctx } = setup({ SHIPWRIGHT_ROUTER: "apply" }, { "/i.json": issue });
+  const { io, ctx } = setup({ SHIPWRIGHT_ROUTER: "shadow" }, { "/i.json": issue });
   expect(await routeCommand.run(["decide", "--issue-json", "/i.json", "--json"], ctx)).toBe(0);
   const d = JSON.parse(io.outLines[0] ?? "{}");
-  expect(d.mode).toBe("apply");
+  expect(d.mode).toBe("shadow");
   expect(d.applied.attempts).toBe(3);
 });
 

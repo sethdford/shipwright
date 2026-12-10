@@ -181,15 +181,15 @@ The daemon configuration file at `.claude/daemon-config.json` controls all daemo
 
 ### Core Settings
 
-| Field               | Default            | Description                      |
-| ------------------- | ------------------ | -------------------------------- |
-| `watch_label`       | `"shipwright"`     | GitHub label to watch for        |
-| `poll_interval`     | `60`               | Seconds between polls            |
-| `max_parallel`      | `2`                | Maximum concurrent pipeline jobs |
-| `pipeline_template` | `"autonomous"`     | Default pipeline template        |
-| `base_branch`       | `"main"`           | Branch to create worktrees from  |
-| `model`             | `"opus"`           | Default Claude model             |
-| `skip_gates`        | `true`             | Auto-approve all gates           |
+| Field               | Default        | Description                      |
+| ------------------- | -------------- | -------------------------------- |
+| `watch_label`       | `"shipwright"` | GitHub label to watch for        |
+| `poll_interval`     | `60`           | Seconds between polls            |
+| `max_parallel`      | `2`            | Maximum concurrent pipeline jobs |
+| `pipeline_template` | `"autonomous"` | Default pipeline template        |
+| `base_branch`       | `"main"`       | Branch to create worktrees from  |
+| `model`             | `"opus"`       | Default Claude model             |
+| `skip_gates`        | `true`         | Auto-approve all gates           |
 
 ### Adaptive Template Selection
 
@@ -286,7 +286,7 @@ Monitors pipeline success rates and alerts on quality declines.
 
 | Field                          | Default               | Description                             |
 | ------------------------------ | --------------------- | --------------------------------------- |
-| `on_success.remove_label`      | `"shipwright"`       | Label to remove on success              |
+| `on_success.remove_label`      | `"shipwright"`        | Label to remove on success              |
 | `on_success.add_label`         | `"pipeline/complete"` | Label to add on success                 |
 | `on_success.close_issue`       | `false`               | Close issue on success                  |
 | `on_failure.add_label`         | `"pipeline/failed"`   | Label to add on failure                 |
@@ -370,14 +370,14 @@ The intelligence layer adds semantic codebase analysis, predictive risk assessme
 
 ### Intelligence Feature Flags
 
-| Field                               | Default | Description                                                                     |
-| ----------------------------------- | ------- | ------------------------------------------------------------------------------- |
+| Field                               | Default  | Description                                                                     |
+| ----------------------------------- | -------- | ------------------------------------------------------------------------------- |
 | `intelligence.composer_enabled`     | `"auto"` | Enable dynamic pipeline composition (replaces static template selection)        |
 | `intelligence.optimization_enabled` | `"auto"` | Enable self-optimization (outcome analysis, template tuning, model A/B testing) |
 | `intelligence.prediction_enabled`   | `"auto"` | Enable predictive analytics (risk assessment, anomaly detection, AI patrol)     |
-| `intelligence.adversarial_enabled`  | `false` | Enable adversarial code review (red-team review after primary agent)            |
-| `intelligence.simulation_enabled`   | `false` | Enable developer simulation (simulated PR review with multiple personas)        |
-| `intelligence.architecture_enabled` | `false` | Enable architecture enforcer (living architectural model and validation)        |
+| `intelligence.adversarial_enabled`  | `false`  | Enable adversarial code review (red-team review after primary agent)            |
+| `intelligence.simulation_enabled`   | `false`  | Enable developer simulation (simulated PR review with multiple personas)        |
+| `intelligence.architecture_enabled` | `false`  | Enable architecture enforcer (living architectural model and validation)        |
 
 ### Intelligence Tuning Parameters
 
@@ -523,39 +523,43 @@ control arm on the [eval ratchet](/shipwright/guides/proof/#eval-ratchet) and tu
 Precedence: flag, then environment, then pipeline config, then the default. The contributor-facing
 list with source locations is [docs/reference/switches.md](https://github.com/sethdford/shipwright/blob/main/docs/reference/switches.md).
 
-| Variable | Default | Values | Config key / flag | Effect |
-| --- | --- | --- | --- | --- |
-| `SW_ACCEPTANCE` | `enforce` | `enforce`, `warn`, `off` | `acceptance.mode`, `--acceptance` | Spec-first acceptance tests before the build and the locked-test gate |
-| `SW_ACCEPTANCE_COMMAND` | derived | JSON argv with `{file}` | `acceptance.command` | How one acceptance test file is run |
-| | `3` | number | `acceptance.attempts` | Test-writer attempts |
-| `PIPELINE_ATTEMPTS` | `1` | `1` to `5` | `defaults.attempts` | 2 to 5 builds by tournament |
-| `PIPELINE_TOURNAMENT_BUDGET_USD` | `15` | dollars | | Tournament spend cap |
-| `PIPELINE_SETUP_CMD` | unset | command | | Setup in each tournament worktree |
-| `SHIPWRIGHT_VERIFIER` | `advisory` | `off`, `advisory`, `enforce` | | Merge verifier before the PR |
-| `SHIPWRIGHT_VERIFIER_CRITIC` | `off` | `off`, `on` | | Adds a prompted critic to the verifier (model spend) |
-| `SHIPWRIGHT_ROUTER` | `shadow` | `shadow`, `apply`, `off` | | Adaptive compute router |
-| `SHIPWRIGHT_REPO_MODEL` | `on` | `on`, `off` | | Repository-model brief and MCP server |
-| `SHIPWRIGHT_REPO_MODEL_SEMANTIC` | `off` | `off`, `on` | | Semantic (LSA) channel for localize, map and the brief |
-| `SHIPWRIGHT_GOVERNANCE` | `on` | `on`, `off` | `--no-governance` | ADRs, policies and standards in prompts |
-| `SHIPWRIGHT_LESSONS` | `on` | `on`, `off` | `--no-lessons` | Active lessons in the build brief |
-| `SHIPWRIGHT_LESSONS_TRIAL` | unset | `L-0007,L-0008` | `--trial` | Treat proposed lessons as active for this run |
-| `SW_GOVERNANCE_REF` | base branch | git ref | `--ref` | Commit governance documents are read from |
-| `SW_PATCH_HANDOFF` | `true` | `true`, `false` | | Build in a disposable clone and apply a judged patch |
-| `SHIPWRIGHT_PUSH_TOKEN` | unset (from the `SHIPWRIGHT_GH_TOKEN` secret in the CI pipeline) | token | | Pushes, opens and merges the pipeline PR so CI runs on it; comments keep the built-in token |
-| `SW_REQUIRE_CI` | `0` (`1` in the CI pipeline) | `0`, `1` | | A pipeline PR merges only on green CI; no checks never counts as done |
-| `SW_TEST_JOBS` | `1` (`4` in the CI pipeline) | positive integer | | Bash suites `npm test` runs at once when `--jobs` is not given |
-| `SW_TG_LOCKED_TESTS` | unset (set by the build stage) | paths, one per line | | Internal: locked acceptance tests whose failures the loop's test gate never calls pre-existing |
-| `SW_UNTRUSTED_REVIEWED_LABEL` | `shipwright:input-reviewed` | label | | Lets a refused issue through the injection gate |
-| `SHIPWRIGHT_STATE_DIR` | `~/.shipwright` | absolute path | | State directory |
-| `DASHBOARD_REPO` | unset | `owner/name` | | GitHub admins of this repo are dashboard admins |
-| `SW_DASHBOARD_HOST` | `127.0.0.1` | host | `--host` | Dashboard bind address |
+| Variable                         | Default                                                          | Values                       | Config key / flag                 | Effect                                                                                         |
+| -------------------------------- | ---------------------------------------------------------------- | ---------------------------- | --------------------------------- | ---------------------------------------------------------------------------------------------- |
+| `SW_ACCEPTANCE`                  | `enforce`                                                        | `enforce`, `warn`, `off`     | `acceptance.mode`, `--acceptance` | Spec-first acceptance tests before the build and the locked-test gate                          |
+| `SW_ACCEPTANCE_COMMAND`          | derived                                                          | JSON argv with `{file}`      | `acceptance.command`              | How one acceptance test file is run                                                            |
+|                                  | `3`                                                              | number                       | `acceptance.attempts`             | Test-writer attempts                                                                           |
+| `PIPELINE_ATTEMPTS`              | `1`                                                              | `1` to `5`                   | `defaults.attempts`               | 2 to 5 builds by tournament                                                                    |
+| `PIPELINE_TOURNAMENT_BUDGET_USD` | `15`                                                             | dollars                      |                                   | Tournament spend cap                                                                           |
+| `PIPELINE_SETUP_CMD`             | unset                                                            | command                      |                                   | Setup in each tournament worktree                                                              |
+| `SHIPWRIGHT_VERIFIER`            | `advisory`                                                       | `off`, `advisory`, `enforce` |                                   | Merge verifier before the PR                                                                   |
+| `SHIPWRIGHT_VERIFIER_CRITIC`     | `off`                                                            | `off`, `on`                  |                                   | Adds a prompted critic to the verifier (model spend)                                           |
+| `SHIPWRIGHT_ROUTER`              | `apply`                                                          | `apply`, `shadow`, `off`     |                                   | Adaptive compute router (sole model authority)                                                 |
+| `SHIPWRIGHT_REPO_MODEL`          | `on`                                                             | `on`, `off`                  |                                   | Repository-model brief and MCP server                                                          |
+| `SHIPWRIGHT_REPO_MODEL_SEMANTIC` | `off`                                                            | `off`, `on`                  |                                   | Semantic (LSA) channel for localize, map and the brief                                         |
+| `SHIPWRIGHT_GOVERNANCE`          | `on`                                                             | `on`, `off`                  | `--no-governance`                 | ADRs, policies and standards in prompts                                                        |
+| `SHIPWRIGHT_LESSONS`             | `on`                                                             | `on`, `off`                  | `--no-lessons`                    | Active lessons in the build brief                                                              |
+| `SHIPWRIGHT_LESSONS_TRIAL`       | unset                                                            | `L-0007,L-0008`              | `--trial`                         | Treat proposed lessons as active for this run                                                  |
+| `SW_GOVERNANCE_REF`              | base branch                                                      | git ref                      | `--ref`                           | Commit governance documents are read from                                                      |
+| `SW_PATCH_HANDOFF`               | `true`                                                           | `true`, `false`              |                                   | Build in a disposable clone and apply a judged patch                                           |
+| `SHIPWRIGHT_PUSH_TOKEN`          | unset (from the `SHIPWRIGHT_GH_TOKEN` secret in the CI pipeline) | token                        |                                   | Pushes, opens and merges the pipeline PR so CI runs on it; comments keep the built-in token    |
+| `SW_REQUIRE_CI`                  | `0` (`1` in the CI pipeline)                                     | `0`, `1`                     |                                   | A pipeline PR merges only on green CI; no checks never counts as done                          |
+| `SW_TEST_JOBS`                   | `1` (`4` in the CI pipeline)                                     | positive integer             |                                   | Bash suites `npm test` runs at once when `--jobs` is not given                                 |
+| `SW_TG_LOCKED_TESTS`             | unset (set by the build stage)                                   | paths, one per line          |                                   | Internal: locked acceptance tests whose failures the loop's test gate never calls pre-existing |
+| `SW_UNTRUSTED_REVIEWED_LABEL`    | `shipwright:input-reviewed`                                      | label                        |                                   | Lets a refused issue through the injection gate                                                |
+| `SHIPWRIGHT_STATE_DIR`           | `~/.shipwright`                                                  | absolute path                |                                   | State directory                                                                                |
+| `DASHBOARD_REPO`                 | unset                                                            | `owner/name`                 |                                   | GitHub admins of this repo are dashboard admins                                                |
+| `SW_DASHBOARD_HOST`              | `127.0.0.1`                                                      | host                         | `--host`                          | Dashboard bind address                                                                         |
 
 Example pipeline config fragment:
 
 ```json
 {
   "defaults": { "attempts": 3 },
-  "acceptance": { "mode": "warn", "command": ["bun", "test", "{file}"], "attempts": 3 }
+  "acceptance": {
+    "mode": "warn",
+    "command": ["bun", "test", "{file}"],
+    "attempts": 3
+  }
 }
 ```
 
