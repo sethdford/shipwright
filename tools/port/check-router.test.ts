@@ -1,5 +1,13 @@
 import { expect, test } from "bun:test";
-import { routerProblems } from "./check-router";
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import {
+  formatProgressSummary,
+  progressFileProblems,
+  registryProblems,
+  routerProblems,
+} from "./check-router";
 import type { ProgressEntry } from "./progress";
 
 const entry = (command: string, status: ProgressEntry["status"]): ProgressEntry => ({
@@ -102,4 +110,89 @@ test("a route after the run_ts definition is still checked", () => {
   expect(routerProblems(router, [])).toEqual([
     "hello is routed to TypeScript but has no progress entry.",
   ]);
+});
+
+test("ts-native entries are ready to route", () => {
+  const native: ProgressEntry = {
+    command: "steward",
+    aliases: [],
+    script: "ts-native",
+    context: "delivery",
+    parity: null,
+    status: "ts-native",
+  };
+  expect(routerProblems(`steward) run_ts steward "$@" ;;`, [native])).toEqual([]);
+});
+
+test("progressFileProblems flags status and file mismatches", () => {
+  const root = mkdtempSync(join(tmpdir(), "sw-port-check-"));
+  try {
+    mkdirSync(join(root, "scripts"), { recursive: true });
+    writeFileSync(join(root, "scripts/sw-hello.sh"), "#!/usr/bin/env bash\necho hi\n");
+    writeFileSync(join(root, "scripts/sw-hello-test.sh"), "#!/usr/bin/env bash\n");
+    writeFileSync(join(root, "scripts/sw-still-here.sh"), "#!/usr/bin/env bash\n");
+
+    const ok: ProgressEntry[] = [
+      { ...entry("hello", "parity-green"), parity: "scripts/sw-hello-test.sh" },
+      { ...entry("gone", "bash-deleted"), script: "sw-gone.sh" },
+      { ...entry("steward", "ts-native"), script: "ts-native" },
+    ];
+    expect(progressFileProblems(ok, root)).toEqual([]);
+
+    const bad: ProgressEntry[] = [
+      entry("missing", "parity-green"),
+      entry("still-here", "bash-deleted"),
+      { ...entry("bad-native", "ts-native"), script: "sw-bad-native.sh" },
+      { ...entry("native-parity", "ts-native"), script: "ts-native", parity: "scripts/x.sh" },
+      { ...entry("sentinel-bash", "parity-green"), script: "ts-native" },
+      { ...entry("hello", "parity-green"), parity: "scripts/sw-missing-test.sh" },
+    ];
+    expect(progressFileProblems(bad, root)).toEqual([
+      "missing: status is 'parity-green' but scripts/sw-missing.sh is missing.",
+      "still-here: status is 'bash-deleted' but scripts/sw-still-here.sh still exists.",
+      "bad-native: status is 'ts-native' but script is 'sw-bad-native.sh'.",
+      "native-parity: status is 'ts-native' but parity is 'scripts/x.sh'.",
+      "sentinel-bash: script is 'ts-native' but status is 'parity-green'.",
+      "hello: parity suite 'scripts/sw-missing-test.sh' is missing.",
+    ]);
+  } finally {
+    rmSync(root, { recursive: true, force: true });
+  }
+});
+
+test("registryProblems flags TS commands missing from progress.json or scripts/sw", () => {
+  const native: ProgressEntry = {
+    command: "steward",
+    aliases: [],
+    script: "ts-native",
+    context: "delivery",
+    parity: null,
+    status: "ts-native",
+  };
+  expect(registryProblems(`steward) run_ts steward "$@" ;;`, [native], ["steward"])).toEqual([]);
+  expect(registryProblems(`steward) run_ts steward "$@" ;;`, [native], ["steward", "env"])).toEqual(
+    [
+      "env is registered in src/cli/commands but missing from progress.json.",
+      "env is registered in src/cli/commands but not routed in scripts/sw.",
+    ],
+  );
+});
+
+test("formatProgressSummary separates ported bash commands, LOC and ts-native commands", () => {
+  const root = mkdtempSync(join(tmpdir(), "sw-port-summary-"));
+  try {
+    mkdirSync(join(root, "scripts"), { recursive: true });
+    writeFileSync(join(root, "scripts/sw-hello.sh"), "a\nb\nc\n");
+    writeFileSync(join(root, "scripts/sw-loop.sh"), "1\n2\n3\n4\n5\n");
+    const progress: ProgressEntry[] = [
+      entry("hello", "parity-green"),
+      entry("loop", "bash"),
+      { ...entry("env", "ts-native"), script: "ts-native" },
+    ];
+    expect(formatProgressSummary(progress, root)).toBe(
+      "port:check ok — 1/2 bash commands ported (1 parity-green, 0 bash-deleted, 1 bash), 1 ts-native; ported bash LOC: 3, remaining bash command LOC: 5",
+    );
+  } finally {
+    rmSync(root, { recursive: true, force: true });
+  }
 });

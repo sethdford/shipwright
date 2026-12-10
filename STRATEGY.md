@@ -1,137 +1,89 @@
 # Shipwright Strategy
 
 > Living document. Read by the strategic intelligence agent to guide autonomous product development.
-> Last human review: 2026-02-16
+> Last human review: 2026-12-10
 
 ## Vision
 
-Make autonomous software delivery accessible to every developer. Shipwright is the definitive orchestration layer for Claude Code agent teams — turning GitHub issues into shipped, tested, reviewed pull requests without human intervention.
+Make autonomous software delivery accessible to every developer. Shipwright is the definitive orchestration layer for Claude Code agent teams — turning GitHub issues into shipped, tested, reviewed pull requests inside verifiable trust boundaries.
 
 ## Mission
 
-Build a system that is **always improving itself** — where every pipeline run generates data that makes the next run smarter, faster, and more reliable.
+Build a system that improves **only through measured evidence** — where every pipeline run is gated by fail-closed safety controls, patch-only trust boundaries, and paired evaluations rather than unmeasured heuristics.
 
 ## Current State (What We Have)
 
-- **Core pipeline**: 12-stage delivery (intake → monitor), template-based, CI-native
-- **Daemon**: Autonomous issue processing with auto-scaling, retry intelligence, failure classification
-- **Fleet**: Multi-repo orchestration with worker pool distribution
-- **Intelligence**: Predictive risk scoring, self-optimization, regression detection, pipeline vitals
-- **CI parity**: Full GitHub Actions support — dispatch, patrol, sweep, retry, optimization
-- **Dashboard**: Real-time web UI with WebSocket streaming
-- **Memory**: Persistent failure patterns, cross-pipeline learning
-- **Cost intelligence**: Budget enforcement, model routing, usage tracking
-- **Observability**: DORA metrics, event bus, OpenTelemetry, GitHub Checks integration
+- **TypeScript modular monolith (in migration from bash)**: Strict TypeScript on Bun (`src/`) with executable architecture fitness rules (F1–F12) and strangler routing via `scripts/sw` and `docs/plans/port/progress.json` (ADR-0001..0004, ADR-0008)
+- **Fail-closed safety controls**: `shipwright gates`, `breaker`, `budget`, `intake`, and `pause`/`resume` gate every dispatch in both daemon and CI workflows (ADR-0007)
+- **Trust boundaries & quality primitives**: Patch handoff (`scripts/lib/patch-handoff.sh`, ADR-0011), spec-first acceptance tests (`shipwright acceptance`, ADR-0015), learned merge verifier with code-survival labels (`shipwright verify`, ADR-0012, ADR-0018), build-stage tournaments (`shipwright tournament`), run-the-app proof (`shipwright proof`, ADR-0019), and PR steward (`shipwright steward`, ADR-0017)
+- **Intelligence & governance**: Adaptive compute router (`shipwright route`, ADR-0014), repository world model + MCP server (`shipwright repomodel`, ADR-0016), base-commit governance pack & lessons loop (`shipwright governance`, ADR-0010), failure classification (`shipwright failure`, ADR-0009), delivery scorecard, eval ratchet, and head-to-head benchmark (`scorecard`, `eval`, `bench`, ADR-0013)
+- **Cached run environments**: Declarative `.shipwright/env.json` recipes with copy-on-write hydration (`shipwright env`, ADR-0020)
+- **Legacy bash core (still migrating)**: `pipeline`, `loop`, `daemon`, `worktree`, `fleet`, observability (`status`, `dora`, `vitals`, `logs`), and WebSocket dashboard (`dashboard/`)
 
 ## Strategic Priorities
 
-### P0: Reliability & Success Rate
+### P0: Trust Boundaries, Reliability & Durability
 
-The most important metric is pipeline success rate. Every failure that could have been prevented is a wasted cycle.
+Every failure or bypass that breaks isolation or wastes retries undermines autonomous delivery.
 
-- Improve failure classification accuracy
-- Better error feedback loops between build iterations
-- Smarter retry strategies based on failure patterns
-- Reduce context exhaustion failures (session restart improvements)
-- Pre-build validation (catch issues before burning iterations)
+- Close remaining trust-boundary gaps (agent-writable control files, bench/grader isolation, sandboxed execution per ADR-0006)
+- Implement SQLite and Postgres durability adapters (`WorkQueue`, `RunJournal`, `Signals`, `SideEffects`, `FenceToken`, ADR-0005) and retire ad-hoc JSON/JSONL state files
+- Consolidate duplicate bash subsystems (single TS model router via `shipwright route`, single TS failure classifier via `shipwright failure`, remove unmeasured RL/policy injections)
+- Keep local and CI test suites 100% hermetic and weekly live E2E green
 
-### P1: Developer Experience
+### P1: Core Strangler Migration (`scripts/` → `src/`)
 
-Shipwright should be trivial to set up and delightful to use.
+Replace the bash execution core command by command with parity-verified TypeScript.
 
-- One-command setup that works on macOS and Linux
-- Clear, actionable error messages
-- Better onboarding documentation
-- Interactive dashboard improvements
-- Template recommendations based on project type
+- Port Wave 1 core delivery and orchestration (`worktree`, `loop`, `pipeline` on pure `decide()`, `daemon` on `WorkQueue`)
+- Port Wave 2 multi-machine workers and integrations with fenced, idempotent GitHub writes (F10)
+- Port Wave 3 observability commands and a journal-backed dashboard server
+- Burn down ratcheted architecture findings in `tools/arch/findings-baseline.json` to zero
 
-### P2: Intelligence & Learning
+### P2: Evidence-Gated Learning & Evaluation
 
-The system should get measurably smarter over time.
+Every policy, prompt, or model-routing change must earn its keep on paired benchmarks.
 
-- Predictive issue complexity scoring from historical data
-- Adaptive iteration counts based on past outcomes
-- Cross-repo learning (fleet-wide pattern sharing)
-- Architecture-aware pipeline composition
-- Automatic template evolution based on success rates
+- Maintain calibrated merge-verifier and survival-labeled critic models (ADR-0012, ADR-0018)
+- Expand holdout evaluation corpora and paired `shipwright eval` / `shipwright bench` runs (ADR-0013)
+- Promote adaptive compute routing (`shipwright route`) from shadow mode only where the paired ratchet wins (ADR-0014)
+- Curate base-commit repository lessons through the `shipwright governance` mine/trial/promote loop (ADR-0010)
 
-### P3: Cost Efficiency
+### P3: Operator UX & Observability
 
-Maximize value per dollar spent on AI compute.
+Make autonomous delivery legible, controllable, and safe to supervise.
 
-- Intelligent model routing (use Haiku for simple tasks, Opus for complex)
-- Early termination when build is clearly failing
-- Parallel stage execution where safe
-- Caching of repeated analysis (intelligence cache improvements)
-- Budget-aware template selection
+- Complete the operator dashboard shell and views (Triage, Runs + Evidence, Agents, Safety, Cost & DORA) over the durable run journal
+- Emit end-to-end cost and OpenTelemetry traces per run and stage
+- Keep `shipwright env` setup fast and reliable across macOS and Linux CI
 
-### P4: Observability & Metrics
+### P4: Distribution & Community
 
-You can't improve what you can't measure.
-
-- End-to-end traceability (issue → commit → PR → deploy)
-- Pipeline health scoring trends over time
-- Anomaly detection with actionable alerts
-- DORA metrics benchmarking against industry standards
-- Cost-per-issue tracking and optimization
-
-### P5: Community & Growth
-
-Open source growth through demonstrated value.
-
-- Public showcase of autonomous delivery stats
-- Contributor-friendly issue templates and docs
-- Example configurations for popular project types
-- Plugin/extension architecture for custom stages
-
-### P6: Platform Self-Improvement (AGI-Level Readiness)
-
-The platform should be able to ask and act on: _What's hardcoded? What's static? What should we refactor or redo to be a fully autonomous product development team?_
-
-- Reduce hardcoded policy (timeouts, limits, thresholds) — move to config/policy + adaptive overrides
-- Hygiene and code-review scans feed strategic agent — platform health influences what we build next
-- One of strategic's recommendations may be a platform refactor or clean-architecture improvement when data supports it
-- Target: platform that improves its own codebase, not only pipeline behavior
-- **Execution plan:** [docs/AGI-PLATFORM-PLAN.md](docs/AGI-PLATFORM-PLAN.md) — Phases 1-5 foundation complete; Phase 4 cleanup and monolith decomposition (3.1/3.3) ongoing.
+- Maintain clean, reproducible npm and Homebrew releases
+- Keep docs, CLI reference (`docs/reference/cli.md`), ADR index (`docs/adr/README.md`), and switches reference synchronized automatically in CI
 
 ## Technical Principles
 
-1. **Bash-first, Bash 3.2 compatible** — runs everywhere macOS ships
-2. **Atomic operations** — tmp file + mv, never partial writes
-3. **Graceful degradation** — intelligence features are advisory, never blocking
-4. **Data-driven decisions** — every optimization backed by metrics
-5. **Self-healing** — retry with escalation, not just retry
-6. **Cost-conscious** — always consider the budget impact
-7. **Test everything** — every script gets a test suite
-8. **AGI-level product criterion** — the platform should ask: what's hardcoded, what should we refactor, and what would make us a fully autonomous product development team? This is part of product thinking and hygiene, not optional.
+1. **TypeScript on Bun, strangler migration** — new capabilities land in `src/` behind Clean Architecture boundaries; legacy bash stays Bash 3.2 compatible until ported and deleted
+2. **Fail-closed trust boundaries** — agents never hold GitHub tokens or permission bypasses (F9); agent output crosses into the trusted checkout only as a judged patch (ADR-0011)
+3. **Executable fitness functions** — architecture, safety, and documentation invariants are enforced by `bun run check` and ratcheted, never suppressed (ADR-0008)
+4. **Durable, fenced state** — run state moves to `WorkQueue`, `RunJournal`, `Signals`, and `SideEffects` with lease fence tokens and idempotency keys (ADR-0005, F10)
+5. **Measured adaptation only** — every adaptive decision logs its inputs and ships only after winning a paired ratchet (ADR-0009, ADR-0014)
+6. **Hermetic tests** — every test uses isolated environments (`createTestEnv()` / `sw_test_isolate`), never touching real `$HOME`, `~/.gitconfig`, or tmux
 
 ## What We're NOT Building
 
 - GUI desktop application (CLI-first, web dashboard for monitoring)
-- Non-Claude AI integration (Claude Code is the execution engine)
+- Non-Claude AI integration (Claude Code via `AgentRunner` is the execution engine)
 - Enterprise SaaS platform (open source, self-hosted)
 - General CI/CD replacement (orchestration layer, not a build system)
-
-## Success Metrics
-
-| Metric                                  | Current | Target  |
-| --------------------------------------- | ------- | ------- |
-| Pipeline success rate                   | ~77%    | >85%    |
-| Avg pipeline duration                   | ~90 min | <60 min |
-| Setup time (new repo)                   | ~30 min | <5 min  |
-| Test coverage (scripts with tests)      | ~80%    | >90%    |
-| Cost per successful pipeline            | ~$5-10  | <$5     |
-| Mean time to recovery (failed pipeline) | ~2h     | <30 min |
 
 ## Feedback Signals
 
 The strategic agent should consider these data sources:
 
-- **Pipeline events** (`events.jsonl`): success/failure rates, stage durations, error types
-- **DORA metrics**: lead time, deployment frequency, change failure rate, MTTR
-- **Open issues**: what's in-flight, what's stuck, what's failing repeatedly
-- **Memory patterns**: recurring failures, successful fixes, codebase conventions
-- **Test results**: which scripts are tested, coverage gaps
-- **Cost data**: spending trends, cost per pipeline, budget utilization
-- **Platform hygiene** (`.claude/platform-hygiene.json`): hardcoded/fallback/TODO/FIXME/HACK counts, script size hotspots — use to suggest refactor and clean-architecture issues
-- **Code-review scan** (when run on Shipwright): smells, SOLID, architecture boundaries — use to suggest platform self-improvement issues
+- **Delivery scorecard & eval ratchet**: `shipwright scorecard`, `shipwright eval`, `shipwright bench`
+- **Pipeline events & DORA metrics**: success/failure rates, stage durations, failure classes, lead time, MTTR
+- **Architecture & port progress**: `bun run port:check`, `tools/arch/findings-baseline.json`, `docs/plans/port/progress.json`
+- **Open issues & audit findings**: active P1/P2 bugs, failing CI/E2E runs, recurring failure patterns
+- **Cost & routing logs**: token usage, cost per successful pipeline, shadow vs applied `shipwright route` decisions

@@ -44,9 +44,6 @@ fi
 [[ -f "$SCRIPT_DIR/lib/pipeline-github.sh" ]] && source "$SCRIPT_DIR/lib/pipeline-github.sh"
 # shellcheck source=lib/pipeline-detection.sh
 [[ -f "$SCRIPT_DIR/lib/pipeline-detection.sh" ]] && source "$SCRIPT_DIR/lib/pipeline-detection.sh"
-# Adaptive Stage Timeout Engine (optional)
-# shellcheck source=lib/adaptive-timeout.sh
-[[ -f "$SCRIPT_DIR/lib/adaptive-timeout.sh" ]] && source "$SCRIPT_DIR/lib/adaptive-timeout.sh" 2>/dev/null || true
 # shellcheck source=lib/pipeline-quality-checks.sh
 [[ -f "$SCRIPT_DIR/lib/pipeline-quality-checks.sh" ]] && source "$SCRIPT_DIR/lib/pipeline-quality-checks.sh"
 # shellcheck source=lib/pipeline-intelligence.sh
@@ -56,7 +53,6 @@ fi
 # Audit trail for compliance-grade pipeline traceability
 # shellcheck source=lib/audit-trail.sh
 [[ -f "$SCRIPT_DIR/lib/audit-trail.sh" ]] && source "$SCRIPT_DIR/lib/audit-trail.sh" 2>/dev/null || true
-# Root cause classifier for failure analysis and platform issue auto-creation
 PIPELINE_COVERAGE_THRESHOLD="${PIPELINE_COVERAGE_THRESHOLD:-60}"
 PIPELINE_QUALITY_GATE_THRESHOLD="${PIPELINE_QUALITY_GATE_THRESHOLD:-70}"
 
@@ -113,9 +109,6 @@ fi
 # shellcheck source=sw-cost.sh
 # for cost_record persistence to costs.json + DB
 [[ -f "$SCRIPT_DIR/sw-cost.sh" ]] && source "$SCRIPT_DIR/sw-cost.sh"
-# shellcheck source=lib/cost-optimizer.sh
-# for dynamic cost-performance pipeline optimization (budget checks, reductions, burst mode)
-[[ -f "$SCRIPT_DIR/lib/cost-optimizer.sh" ]] && source "$SCRIPT_DIR/lib/cost-optimizer.sh"
 # shellcheck source=lib/skill-registry.sh
 # for skill_analyze_outcome (AI outcome learning)
 [[ -f "$SCRIPT_DIR/lib/skill-registry.sh" ]] && source "$SCRIPT_DIR/lib/skill-registry.sh"

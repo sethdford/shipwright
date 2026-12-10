@@ -6,7 +6,7 @@ export const ROOT = resolve(import.meta.dir, "../..");
 export const ROUTER_FILE = join(ROOT, "scripts/sw");
 export const PROGRESS_FILE = join(ROOT, "docs/plans/port/progress.json");
 
-export const Status = z.enum(["bash", "porting", "parity-green", "bash-deleted"]);
+export const Status = z.enum(["bash", "porting", "parity-green", "bash-deleted", "ts-native"]);
 export const ProgressEntry = z
   .object({
     command: z.string(),
