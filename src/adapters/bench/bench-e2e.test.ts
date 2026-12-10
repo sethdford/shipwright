@@ -263,10 +263,10 @@ test("workspace prepare failure is recorded as harness_error and does not change
   const flaky: BenchPorts = {
     ...p,
     workspaces: {
-      prepare: (t, k) =>
+      prepare: (t, k, patch) =>
         t.id === "add-bad"
           ? Promise.resolve(err({ kind: "transient", message: "clone failed" }))
-          : realWs.prepare(t, k),
+          : realWs.prepare(t, k, patch),
       checkout: (d, c) => realWs.checkout(d, c),
       guardedPaths: () => realWs.guardedPaths(),
       dispose: (d) => realWs.dispose(d),
