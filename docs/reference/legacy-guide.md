@@ -616,7 +616,7 @@ Most commands are bash. The dashboard server and the commands routed through `ru
 | `scripts/sw-code-review.sh` | 702 | Clean Code & Architecture Analysis |
 | `scripts/sw-connect.sh` | 688 | Sync local state to team dashboard |
 | `scripts/sw-context.sh` | 606 | Context Engine for Pipeline Stages |
-| `scripts/sw-cost.sh` | 1112 | Token Usage & Cost Intelligence |
+| `scripts/sw-cost.sh` | 1119 | Token Usage & Cost Intelligence |
 | `scripts/sw-daemon.sh` | 1434 | Autonomous GitHub Issue Watcher |
 | `scripts/sw-dashboard.sh` | 519 | Fleet Command Dashboard |
 | `scripts/sw-db.sh` | 2016 | SQLite Persistence Layer |
@@ -679,7 +679,7 @@ Most commands are bash. The dashboard server and the commands routed through `ru
 | `scripts/sw-review-rerun.sh` | 222 | Canonical Rerun Comment Writer |
 | `scripts/sw-scale.sh` | 609 | Dynamic agent team scaling during pipeline execution |
 | `scripts/sw-security-audit.sh` | 510 | Comprehensive Security Auditing |
-| `scripts/sw-self-optimize.sh` | 1475 | Learning & Self-Tuning System |
+| `scripts/sw-self-optimize.sh` | 1518 | Learning & Self-Tuning System |
 | `scripts/sw-session.sh` | 590 | Launch a Claude Code team session in a new tmux window |
 | `scripts/sw-setup.sh` | 376 | Comprehensive onboarding wizard |
 | `scripts/sw-stall-detector.sh` | 402 | Pipeline Stall & Deadlock Detection |
@@ -773,7 +773,7 @@ Most commands are bash. The dashboard server and the commands routed through `ru
 | `scripts/sw-context-budget-test.sh` | 336 | Context Window Budget Monitor tests |
 | `scripts/sw-context-test.sh` | 222 | Context Engine for Pipeline Stages tests |
 | `scripts/sw-convergence-test.sh` | 326 | Unit tests for convergence detection |
-| `scripts/sw-cost-test.sh` | 252 | Validate token usage & cost intelligence |
+| `scripts/sw-cost-test.sh` | 276 | Validate token usage & cost intelligence |
 | `scripts/sw-daemon-test.sh` | 1968 | Unit tests for daemon metrics, health, alerting |
 | `scripts/sw-dashboard-e2e-test.sh` | 593 | full live validation |
 | `scripts/sw-dashboard-test.sh` | 251 | validates dashboard structure |
@@ -793,7 +793,7 @@ Most commands are bash. The dashboard server and the commands routed through `ru
 | `scripts/sw-e2e-integration-test.sh` | 389 | Real Claude + Real GitHub |
 | `scripts/sw-e2e-orchestrator-test.sh` | 158 | Test suite registry & execution |
 | `scripts/sw-e2e-smoke-test.sh` | 852 | Pipeline orchestration without API keys |
-| `scripts/sw-e2e-system-test.sh` | 516 | Proves full daemon→pipeline→loop→PR flow |
+| `scripts/sw-e2e-system-test.sh` | 515 | Proves full daemon→pipeline→loop→PR flow |
 | `scripts/sw-eventbus-test.sh` | 156 | Durable event bus tests |
 | `scripts/sw-evidence-test.sh` | 419 | Unit tests for sw-evidence.sh |
 | `scripts/sw-feedback-test.sh` | 303 | Production Feedback Loop tests |
@@ -822,10 +822,10 @@ Most commands are bash. The dashboard server and the commands routed through `ru
 | `scripts/sw-lib-acceptance-tests-test.sh` | 302 | spec-first acceptance (ADR-0015) |
 | `scripts/sw-lib-audit-trail-test.sh` | 312 |  |
 | `scripts/sw-lib-claude-usage-test.sh` | 122 | pipeline runs record real tokens and USD |
-| `scripts/sw-lib-compat-test.sh` | 423 | Unit tests for cross-platform helpers |
+| `scripts/sw-lib-compat-test.sh` | 478 | Unit tests for cross-platform helpers |
 | `scripts/sw-lib-compound-audit-test.sh` | 282 |  |
-| `scripts/sw-lib-daemon-dispatch-test.sh` | 503 | Unit tests for spawn/reap/queue |
-| `scripts/sw-lib-daemon-failure-test.sh` | 520 | Unit tests for failure handling |
+| `scripts/sw-lib-daemon-dispatch-test.sh` | 525 | Unit tests for spawn/reap/queue |
+| `scripts/sw-lib-daemon-failure-test.sh` | 529 | Unit tests for failure handling |
 | `scripts/sw-lib-daemon-gates-test.sh` | 462 | safety gates at the daemon call sites |
 | `scripts/sw-lib-daemon-patrol-test.sh` | 743 | Unit tests for all patrol functions |
 | `scripts/sw-lib-daemon-poll-test.sh` | 375 | Unit tests for poll, health, cleanup |
@@ -837,21 +837,21 @@ Most commands are bash. The dashboard server and the commands routed through `ru
 | `scripts/sw-lib-lessons-loop-test.sh` | 64 | mine and reflect (ADR-0010) |
 | `scripts/sw-lib-merge-ci-test.sh` | 38 | _merge_ci_state never reads an error as "pass" |
 | `scripts/sw-lib-models-test.sh` | 170 | deterministic model routing (W2-07, #8595) |
-| `scripts/sw-lib-patch-handoff-test.sh` | 489 | agent output crosses only as a patch |
+| `scripts/sw-lib-patch-handoff-test.sh` | 546 | agent output crosses only as a patch |
 | `scripts/sw-lib-pipeline-commands-test.sh` | 70 | COST_MODEL_RATES default & cost fallback |
 | `scripts/sw-lib-pipeline-detection-test.sh` | 483 | Unit tests for detection fns |
 | `scripts/sw-lib-pipeline-intelligence-test.sh` | 420 | Unit tests for intelligence |
 | `scripts/sw-lib-pipeline-quality-checks-test.sh` | 229 | Unit tests for quality |
 | `scripts/sw-lib-pipeline-router-test.sh` | 141 | ADR-0014 adaptive compute router |
 | `scripts/sw-lib-pipeline-stages-intake-checkout-test.sh` | 158 | failed branch checkout fails intake |
-| `scripts/sw-lib-pipeline-stages-test.sh` | 412 | Unit tests for stage functions |
-| `scripts/sw-lib-pipeline-state-test.sh` | 310 | Unit tests for pipeline state |
+| `scripts/sw-lib-pipeline-stages-test.sh` | 512 | Unit tests for stage functions |
+| `scripts/sw-lib-pipeline-state-test.sh` | 353 | Unit tests for pipeline state |
 | `scripts/sw-lib-pr-content-test.sh` | 130 | PR titles, bodies and artifact scrubbing |
 | `scripts/sw-lib-pr-steward-test.sh` | 256 | fix CI and answer reviews after the PR |
 | `scripts/sw-lib-proof-gate-test.sh` | 76 | run-the-app proof before a PR |
 | `scripts/sw-lib-repo-model-test.sh` | 128 | ADR-0016 brief and MCP attach |
 | `scripts/sw-lib-safety-gates-sites-test.sh` | 146 | automated filings use intake caps |
-| `scripts/sw-lib-safety-gates-test.sh` | 358 | bash callers of the TS safety gates |
+| `scripts/sw-lib-safety-gates-test.sh` | 398 | bash callers of the TS safety gates |
 | `scripts/sw-lib-skill-registry-test.sh` | 36 | complexity weighting |
 | `scripts/sw-lib-test-gate-baseline-test.sh` | 692 | differential test gate (#8633) |
 | `scripts/sw-lib-test-gate-env-test.sh` | 412 | the loop's test gate has no creds |
@@ -871,7 +871,7 @@ Most commands are bash. The dashboard server and the commands routed through `ru
 | `scripts/sw-oversight-test.sh` | 165 | Quality oversight board tests |
 | `scripts/sw-patrol-meta-test.sh` | 440 | Validate self-improvement patrol |
 | `scripts/sw-pipeline-composer-test.sh` | 635 | Test Suite |
-| `scripts/sw-pipeline-test.sh` | 2019 | E2E validation invoking the REAL pipeline |
+| `scripts/sw-pipeline-test.sh` | 2017 | E2E validation invoking the REAL pipeline |
 | `scripts/sw-pipeline-trust-boundaries-test.sh` | 367 |  |
 | `scripts/sw-pipeline-vitals-test.sh` | 227 | Validate pipeline health scoring |
 | `scripts/sw-pm-test.sh` | 226 | Autonomous PM Agent test suite |
@@ -899,7 +899,7 @@ Most commands are bash. The dashboard server and the commands routed through `ru
 | `scripts/sw-scale-test.sh` | 152 | Dynamic agent team scaling |
 | `scripts/sw-scope-enforcement-test.sh` | 443 | Test suite for scope enforcement |
 | `scripts/sw-security-audit-test.sh` | 163 | Security auditing tests |
-| `scripts/sw-self-optimize-test.sh` | 872 | Unit tests for learning & tuning system |
+| `scripts/sw-self-optimize-test.sh` | 929 | Unit tests for learning & tuning system |
 | `scripts/sw-server-api-test.sh` | 717 | Dashboard Server API Test Suite |
 | `scripts/sw-session-restart-test.sh` | 523 | Intelligent restart briefing system |
 | `scripts/sw-session-test.sh` | 598 | E2E validation of session creation flow |
