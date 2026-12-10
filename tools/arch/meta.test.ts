@@ -138,15 +138,15 @@ const PINNED: Record<string, { ratchet: boolean; files: string[]; ignores: strin
     ignores: ["scripts/sw-session.sh"],
   },
   "F10-bash-github-writes": { ratchet: true, files: BASH_FILES, ignores: [] },
-  "F10-bash-curl-github-writes": { ratchet: true, files: BASH_FILES, ignores: [] },
+  "F10-bash-curl-github-writes": { ratchet: false, files: BASH_FILES, ignores: [] },
   "F11-bash-no-eval-expansion": { ratchet: true, files: BASH_FILES, ignores: [] },
-  "F11-bash-no-gha-expression": { ratchet: true, files: BASH_FILES, ignores: [] },
+  "F11-bash-no-gha-expression": { ratchet: false, files: BASH_FILES, ignores: [] },
   "F11-bash-no-grep-q-in-pipe": { ratchet: false, files: BASH_FILES, ignores: [] },
   "F11-bash-no-bsd-date": { ratchet: false, files: BASH_FILES, ignores: ["scripts/lib/compat.sh"] },
-  "F11-bash-no-pipe-to-shell": { ratchet: true, files: BASH_FILES, ignores: [] },
+  "F11-bash-no-pipe-to-shell": { ratchet: false, files: BASH_FILES, ignores: [] },
   "F11-bash-no-shell-c-expansion": { ratchet: true, files: BASH_FILES, ignores: [] },
   "dashboard-subprocess-only-in-services": {
-    ratchet: true,
+    ratchet: false,
     files: ["dashboard/**/*.ts"],
     ignores: [
       "dashboard/**/*.test.ts",
@@ -384,6 +384,34 @@ const CLAIMS_EXPORTS = [
 test("claims.ts exports exactly its validated operations (no raw runner, no alias)", async () => {
   const claims = await import(join(ROOT, "dashboard/services/claims.ts"));
   expect(Object.keys(claims).sort()).toEqual(CLAIMS_EXPORTS);
+});
+
+const SUBPROCESS_GUARDS_EXPORTS = [
+  "SHIPWRIGHT_PATH_RE",
+  "SSH_HOST_RE",
+  "SSH_USER_RE",
+  "checkRemoteDaemonHealth",
+  "discoverGitRepoRoot",
+  "fetchGithubIssueSummary",
+  "isSignalablePid",
+  "isValidShipwrightPath",
+  "isValidSshHost",
+  "isValidSshUser",
+  "isValidWorkerCount",
+  "readWorktreeChangedFiles",
+  "readWorktreeDiff",
+  "scaleRemoteDaemon",
+  "signalPid",
+  "sshArgv",
+  "startLocalDaemon",
+  "stopLocalDaemon",
+  "triggerDaemonPatrol",
+  "validateMachineFields",
+];
+
+test("subprocess-guards.ts exports exactly its validated operations (no raw runner, no alias)", async () => {
+  const guards = await import(join(ROOT, "dashboard/services/subprocess-guards.ts"));
+  expect(Object.keys(guards).sort()).toEqual(SUBPROCESS_GUARDS_EXPORTS);
 });
 
 /**

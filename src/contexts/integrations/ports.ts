@@ -57,3 +57,8 @@ export interface ProofBranchWriter {
     upload: ProofUpload,
   ): Promise<Result<ProofPublished, AdapterError>>;
 }
+
+/** Exchanges a signed GitHub App JWT for a short-lived installation access token (rule F10). */
+export interface GithubAppAuth {
+  mintInstallationToken(jwt: string, installationId: string): Promise<Result<string, AdapterError>>;
+}

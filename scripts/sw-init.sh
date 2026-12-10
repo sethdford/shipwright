@@ -684,15 +684,9 @@ if command -v bun >/dev/null 2>&1 || [[ -x "$HOME/.bun/bin/bun" ]]; then
     [[ -x "$HOME/.bun/bin/bun" ]] && _bun_cmd="$HOME/.bun/bin/bun"
     success "Bun $($_bun_cmd --version 2>/dev/null || echo "installed") — dashboard ready"
 else
-    info "Installing Bun (required for ${BOLD}shipwright dashboard${RESET})..."
-    if curl -fsSL --connect-timeout 10 --max-time 120 https://bun.sh/install | bash 2>/dev/null; then
-        export PATH="$HOME/.bun/bin:$PATH"
-        success "Bun installed — dashboard ready"
-    else
-        warn "Could not install Bun automatically"
-        echo -e "    ${DIM}Install manually: curl -fsSL https://bun.sh/install | bash${RESET}"
-        echo -e "    ${DIM}The dashboard requires Bun to run: shipwright dashboard${RESET}"
-    fi
+    warn "Bun not installed (required for ${BOLD}shipwright dashboard${RESET})"
+    echo -e "    ${DIM}Install: ${RESET}${BOLD}https://bun.sh${RESET} ${DIM}(e.g. brew install oven-sh/bun/bun)${RESET}"
+    echo -e "    ${DIM}The dashboard requires Bun to run: shipwright dashboard${RESET}"
 fi
 
 # ─── Dashboard Files ──────────────────────────────────────────────────────

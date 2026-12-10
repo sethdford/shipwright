@@ -409,10 +409,10 @@ EOF
     api_key=$(
         HOME="$TEST_TEMP_DIR/home" \
         bash -c '
-            source "'"$TEST_TEMP_DIR/scripts/sw-tracker-linear.sh"'"
+            source "$1"
             provider_load_config
             echo "$LINEAR_API_KEY"
-        ' 2>/dev/null
+        ' _ "$TEST_TEMP_DIR/scripts/sw-tracker-linear.sh" 2>/dev/null
     ) || true
 
     if [[ "$api_key" == "lin_legacy_key_123" ]]; then

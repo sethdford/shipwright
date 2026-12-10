@@ -96,7 +96,7 @@ test_strategic_events_parsing
 test_autonomous_state_tracking() {
     # Create autonomous state file
     echo '{"strategic_acknowledged":[],"last_cycle":"2026-02-16T10:00:00Z"}' > "$MOCK_SW/autonomous-state.json"
-    if [[ -f "$MOCK_SW/autonomous-state.json" ]] && python3 -c "import json; json.load(open('$MOCK_SW/autonomous-state.json'))" 2>/dev/null; then
+    if [[ -f "$MOCK_SW/autonomous-state.json" ]] && python3 -c 'import json, sys; json.load(open(sys.argv[1]))' "$MOCK_SW/autonomous-state.json" 2>/dev/null; then
         assert_pass "Autonomous state file is valid JSON"
     else
         assert_fail "Autonomous state file is valid JSON" "File missing or invalid"
@@ -186,7 +186,7 @@ test_memory_help
 
 test_memory_global() {
     echo '{"learnings":[{"lesson":"timeout fix: increase wait to 30s","source":"pipeline-42","ts":"2026-02-16"}]}' > "$MOCK_SW/memory/global.json"
-    if python3 -c "import json; d=json.load(open('$MOCK_SW/memory/global.json')); assert len(d['learnings'])>0" 2>/dev/null; then
+    if python3 -c 'import json, sys; d=json.load(open(sys.argv[1])); assert len(d["learnings"])>0' "$MOCK_SW/memory/global.json" 2>/dev/null; then
         assert_pass "Global memory file is valid and non-empty"
     else
         assert_fail "Global memory file is valid and non-empty" "Parse failed"

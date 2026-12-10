@@ -1,0 +1,23 @@
+- name: Cache node_modules
+  uses: actions/cache@v3
+  with:
+    path: node_modules
+    key: ${{ runner.os }}-node-${{ hashFiles('package-lock.json') }}
+    restore-keys: |
+      ${{ runner.os }}-node-
+
+- name: Cache npm packages
+  uses: actions/cache@v3
+  with:
+    path: ~/.npm
+    key: ${{ runner.os }}-npm-${{ hashFiles('package-lock.json') }}
+    restore-keys: |
+      ${{ runner.os }}-npm-
+
+- name: Cache test results
+  uses: actions/cache@v3
+  with:
+    path: coverage
+    key: ${{ runner.os }}-coverage-${{ github.sha }}
+    restore-keys: |
+      ${{ runner.os }}-coverage-

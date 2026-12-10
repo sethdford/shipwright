@@ -123,9 +123,12 @@ test("scan finds .yml, .yaml and composite action files inside the .github dot-d
     join(root, ".github/actions/a/b/action.yaml"),
     `runs:\n  using: composite\n  steps:\n    - name: three\n      shell: bash\n      run: echo "${x("github.run_id")}"\n`,
   );
+  mkdirSync(join(root, "templates/ci"), { recursive: true });
+  writeFileSync(join(root, "templates/ci/four.yml"), bad("four"));
   expect((await scan(root)).sort()).toEqual([
     `.github/actions/a/b/action.yaml:action:three:${x("github.run_id")}`,
     `.github/workflows/one.yml:j:one:${x("github.run_id")}`,
     `.github/workflows/two.yaml:j:two:${x("github.run_id")}`,
+    `templates/ci/four.yml:j:four:${x("github.run_id")}`,
   ]);
 });

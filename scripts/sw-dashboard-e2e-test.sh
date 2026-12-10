@@ -386,21 +386,21 @@ test_logs() {
 test_websocket() {
     if ! command -v bun &>/dev/null; then return 0; fi
     local result
-    result=$(bun -e "
-const ws = new WebSocket('$WS_URL');
+    result=$(WS_URL="$WS_URL" bun -e '
+const ws = new WebSocket(process.env.WS_URL);
 let ok = false;
 ws.onopen = () => { ok = true; };
 ws.onmessage = (e) => {
   const d = JSON.parse(e.data);
   if (d.daemon && d.pipelines) {
-    console.log('WS_OK');
+    console.log("WS_OK");
     ws.close();
     process.exit(0);
   }
 };
 ws.onerror = () => process.exit(1);
 setTimeout(() => process.exit(ok ? 0 : 1), 4000);
-" 2>/dev/null)
+' 2>/dev/null)
     echo "$result" | grep >/dev/null "WS_OK"
 }
 

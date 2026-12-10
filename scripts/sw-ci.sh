@@ -113,47 +113,15 @@ cmd_matrix() {
 
     info "Generating test matrix configuration"
 
-    local matrix_yaml
-    matrix_yaml="name: Test Matrix
+    local template_file="$REPO_DIR/templates/ci/test-matrix.yml"
+    [[ ! -f "$template_file" ]] && {
+        error "Matrix workflow template not found: $template_file"
+        exit 1
+    }
 
-on:
-  push:
-    branches: [main]
-  pull_request:
-    branches: [main]
-
-jobs:
-  test:
-    runs-on: \${{ matrix.os }}
-    strategy:
-      fail-fast: false
-      matrix:
-        os: [ubuntu-latest, macos-latest]
-        bash-version: ['3.2', '4.0', '5.0', '5.2']
-        node-version: ['18', '20', 'lts/*']
-
-    steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v3
-        with:
-          node-version: \${{ matrix.node-version }}
-
-      - name: Install bash \${{ matrix.bash-version }}
-        run: |
-          if [[ \"\${{ runner.os }}\" == \"macOS\" ]]; then
-            brew install bash@\${{ matrix.bash-version }}
-          else
-            sudo apt-get update
-            sudo apt-get install -y bash
-          fi
-
-      - name: Run tests with bash \${{ matrix.bash-version }}
-        run: bash scripts/sw-pipeline-test.sh
-"
-
-    mkdir -p ".github/workflows"
+    mkdir -p "$(dirname "$output_file")"
     local tmp_file="${output_file}.tmp"
-    echo "$matrix_yaml" > "$tmp_file"
+    cp "$template_file" "$tmp_file"
     mv "$tmp_file" "$output_file"
 
     success "Generated matrix config: $output_file"
@@ -172,30 +140,14 @@ cmd_cache() {
 
     info "Optimizing caching strategy for workflow"
 
+    local cache_template="$REPO_DIR/templates/ci/cache-steps.yml"
+    [[ ! -f "$cache_template" ]] && {
+        error "Cache steps template not found: $cache_template"
+        exit 1
+    }
+
     local cache_steps
-    cache_steps='      - name: Cache node_modules
-        uses: actions/cache@v3
-        with:
-          path: node_modules
-          key: ${{ runner.os }}-node-${{ hashFiles('"'"'package-lock.json'"'"') }}
-          restore-keys: |
-            ${{ runner.os }}-node-
-
-      - name: Cache npm packages
-        uses: actions/cache@v3
-        with:
-          path: ~/.npm
-          key: ${{ runner.os }}-npm-${{ hashFiles('"'"'package-lock.json'"'"') }}
-          restore-keys: |
-            ${{ runner.os }}-npm-
-
-      - name: Cache test results
-        uses: actions/cache@v3
-        with:
-          path: coverage
-          key: ${{ runner.os }}-coverage-${{ github.sha }}
-          restore-keys: |
-            ${{ runner.os }}-coverage-'
+    cache_steps=$(cat "$cache_template")
 
     # Parse workflow and insert cache steps after checkout (basic insertion)
     local tmp_file="${workflow_file}.tmp"
@@ -283,7 +235,7 @@ cmd_secrets() {
 
             # Check for common secret patterns in workflows
             local secrets_found
-            secrets_found=$(grep -rh '\${{ secrets\.' .github/workflows 2>/dev/null | \
+            secrets_found=$(grep -rhE '[$][{][{][[:space:]]*secrets\.[A-Z_]+' .github/workflows 2>/dev/null | \
                 grep -oE 'secrets\.[A-Z_]+' | sort -u | sed 's/secrets\.//' || true)
 
             if [[ -z "$secrets_found" ]]; then
@@ -343,77 +295,24 @@ cmd_reusable() {
     mkdir -p "$output_dir"
 
     local workflow_file="${output_dir}/${template_name}.yml"
-    local template_content
+    local template_file
 
     case "$template_name" in
-        base-test)
-            template_content='name: Reusable Test Workflow
-
-on:
-  workflow_call:
-    inputs:
-      test-cmd:
-        required: true
-        type: string
-      os:
-        required: false
-        type: string
-        default: "ubuntu-latest"
-    secrets:
-      GITHUB_TOKEN:
-        required: true
-
-jobs:
-  test:
-    runs-on: ${{ inputs.os }}
-    steps:
-      - uses: actions/checkout@v4
-      - name: Install dependencies
-        run: sudo apt-get update && sudo apt-get install -y jq tmux
-      - name: Run tests
-        run: ${{ inputs.test-cmd }}
-        env:
-          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-'
-            ;;
-
-        deploy)
-            template_content='name: Reusable Deploy Workflow
-
-on:
-  workflow_call:
-    inputs:
-      environment:
-        required: true
-        type: string
-      deploy-cmd:
-        required: true
-        type: string
-    secrets:
-      DEPLOY_KEY:
-        required: true
-
-jobs:
-  deploy:
-    runs-on: ubuntu-latest
-    environment: ${{ inputs.environment }}
-    steps:
-      - uses: actions/checkout@v4
-      - name: Deploy to ${{ inputs.environment }}
-        run: ${{ inputs.deploy-cmd }}
-        env:
-          DEPLOY_KEY: ${{ secrets.DEPLOY_KEY }}
-'
-            ;;
-
+        base-test) template_file="$REPO_DIR/templates/ci/reusable-base-test.yml" ;;
+        deploy)    template_file="$REPO_DIR/templates/ci/reusable-deploy.yml" ;;
         *)
             error "Unknown template: $template_name"
             exit 1
             ;;
     esac
 
+    [[ ! -f "$template_file" ]] && {
+        error "Reusable workflow template not found: $template_file"
+        exit 1
+    }
+
     local tmp_file="${workflow_file}.tmp"
-    echo "$template_content" > "$tmp_file"
+    cp "$template_file" "$tmp_file"
     mv "$tmp_file" "$workflow_file"
 
     success "Generated reusable workflow: $workflow_file"

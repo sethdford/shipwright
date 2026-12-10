@@ -491,32 +491,32 @@ collect_mutation() {
 
         # Mutation 1: swap == to !=
         if grep -q "==" "$file_copy"; then
-            mutations+=("sed 's/==/!=/g'")
+            mutations+=("s/==/!=/g")
         fi
 
         # Mutation 2: swap != to ==
         if grep -q "!=" "$file_copy"; then
-            mutations+=("sed 's/!=/==/g'")
+            mutations+=("s/!=/==/g")
         fi
 
         # Mutation 3: change -gt to -lt
         if grep -q "\-gt" "$file_copy"; then
-            mutations+=("sed 's/-gt/-lt/g'")
+            mutations+=("s/-gt/-lt/g")
         fi
 
         # Mutation 4: change -lt to -gt
         if grep -q "\-lt" "$file_copy"; then
-            mutations+=("sed 's/-lt/-gt/g'")
+            mutations+=("s/-lt/-gt/g")
         fi
 
         # Mutation 5: change exit 0 to exit 1
         if grep -q "exit 0" "$file_copy"; then
-            mutations+=("sed 's/exit 0/exit 1/g'")
+            mutations+=("s/exit 0/exit 1/g")
         fi
 
         # Mutation 6: comment out error traps
         if grep -q "trap.*ERR" "$file_copy"; then
-            mutations+=("sed 's/^trap /#trap /g'")
+            mutations+=("s/^trap /#trap /g")
         fi
 
         # Apply each mutation and test
@@ -526,7 +526,11 @@ collect_mutation() {
             cp "$file_copy" "$mutated_copy"
 
             # Apply mutation
-            eval "${mutations[$i]} \"$mutated_copy\" > \"${mutated_copy}.tmp\" && mv \"${mutated_copy}.tmp\" \"$mutated_copy\"" 2>/dev/null || true
+            if sed "${mutations[$i]}" "$mutated_copy" > "${mutated_copy}.tmp" 2>/dev/null; then
+                mv "${mutated_copy}.tmp" "$mutated_copy"
+            else
+                rm -f "${mutated_copy}.tmp"
+            fi
 
             # Run test with mutation — test should fail (mutation caught)
             local test_result=0

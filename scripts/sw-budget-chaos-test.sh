@@ -29,12 +29,12 @@ echo -e "${BOLD}1. Budget Configuration${RESET}"
 
 test_budget_file_parsing() {
     echo '{"daily_limit":20.00,"monthly_limit":500.00,"alert_threshold":0.8}' > "$MOCK_SW/budget.json"
-    if python3 -c "
-import json
-d = json.load(open('$MOCK_SW/budget.json'))
-assert d['daily_limit'] == 20.0
-assert d['monthly_limit'] == 500.0
-" 2>/dev/null; then
+    if python3 -c '
+import json, sys
+d = json.load(open(sys.argv[1]))
+assert d["daily_limit"] == 20.0
+assert d["monthly_limit"] == 500.0
+' "$MOCK_SW/budget.json" 2>/dev/null; then
         assert_pass "Budget config parses correctly"
     else
         assert_fail "Budget config parses correctly" "Parse failed"
@@ -47,7 +47,7 @@ test_costs_tracking() {
 {"total_spent":18.50,"daily":[{"date":"2026-02-16","cost":18.50}],"by_model":{"claude-4":15.00,"claude-haiku":3.50}}
 COSTS
     local total
-    total=$(python3 -c "import json; print(json.load(open('$MOCK_SW/costs.json'))['total_spent'])" 2>/dev/null) || total=0
+    total=$(python3 -c 'import json, sys; print(json.load(open(sys.argv[1]))["total_spent"])' "$MOCK_SW/costs.json" 2>/dev/null) || total=0
     if [[ "$total" == "18.5" ]]; then
         assert_pass "Cost tracking reads total spent correctly ($total)"
     else
@@ -59,15 +59,15 @@ test_costs_tracking
 test_budget_near_limit() {
     # Simulate being near the daily budget (18.50/20.00 = 92.5%)
     local pct
-    pct=$(python3 -c "
-import json
-costs = json.load(open('$MOCK_SW/costs.json'))
-budget = json.load(open('$MOCK_SW/budget.json'))
-today_cost = costs['daily'][0]['cost'] if costs['daily'] else 0
-pct = (today_cost / budget['daily_limit']) * 100
-print(f'{pct:.1f}')
-" 2>/dev/null) || pct=0
-    if python3 -c "assert float('$pct') > 80" 2>/dev/null; then
+    pct=$(python3 -c '
+import json, sys
+costs = json.load(open(sys.argv[1]))
+budget = json.load(open(sys.argv[2]))
+today_cost = costs["daily"][0]["cost"] if costs["daily"] else 0
+pct = (today_cost / budget["daily_limit"]) * 100
+print(f"{pct:.1f}")
+' "$MOCK_SW/costs.json" "$MOCK_SW/budget.json" 2>/dev/null) || pct=0
+    if python3 -c 'import sys; assert float(sys.argv[1]) > 80' "$pct" 2>/dev/null; then
         assert_pass "Budget alert: ${pct}% of daily limit used"
     else
         assert_fail "Budget alert detection" "Usage: ${pct}%"
@@ -79,12 +79,12 @@ test_budget_exceeded() {
     # Simulate exceeding budget
     echo '{"total_spent":25.00,"daily":[{"date":"2026-02-16","cost":25.00}]}' > "$MOCK_SW/costs.json"
     local exceeded
-    exceeded=$(python3 -c "
-import json
-costs = json.load(open('$MOCK_SW/costs.json'))
-budget = json.load(open('$MOCK_SW/budget.json'))
-print('yes' if costs['daily'][0]['cost'] > budget['daily_limit'] else 'no')
-" 2>/dev/null) || exceeded="error"
+    exceeded=$(python3 -c '
+import json, sys
+costs = json.load(open(sys.argv[1]))
+budget = json.load(open(sys.argv[2]))
+print("yes" if costs["daily"][0]["cost"] > budget["daily_limit"] else "no")
+' "$MOCK_SW/costs.json" "$MOCK_SW/budget.json" 2>/dev/null) || exceeded="error"
     if [[ "$exceeded" == "yes" ]]; then
         assert_pass "Budget exceeded detection works"
     else

@@ -1,0 +1,28 @@
+name: Reusable Test Workflow
+
+on:
+  workflow_call:
+    inputs:
+      test-cmd:
+        required: true
+        type: string
+      os:
+        required: false
+        type: string
+        default: "ubuntu-latest"
+    secrets:
+      GITHUB_TOKEN:
+        required: true
+
+jobs:
+  test:
+    runs-on: ${{ inputs.os }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install dependencies
+        run: sudo apt-get update && sudo apt-get install -y jq tmux
+      - name: Run tests
+        env:
+          TEST_CMD: ${{ inputs.test-cmd }}
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: bash -c "$TEST_CMD"

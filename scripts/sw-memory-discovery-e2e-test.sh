@@ -73,7 +73,7 @@ test_failure_recording() {
 FAIL_JSON
 
     local count
-    count=$(python3 -c "import json; d=json.load(open('$MOCK_SW/memory/failures.json')); print(len(d['failures']))" 2>/dev/null) || count=0
+    count=$(python3 -c 'import json, sys; d=json.load(open(sys.argv[1])); print(len(d["failures"]))' "$MOCK_SW/memory/failures.json" 2>/dev/null) || count=0
     if [[ "$count" == "2" ]]; then
         assert_pass "Failure patterns stored ($count patterns)"
     else
@@ -85,12 +85,12 @@ test_failure_recording
 test_fix_effectiveness() {
     # Check that fix effectiveness is tracked
     local effective
-    effective=$(python3 -c "
-import json
-d = json.load(open('$MOCK_SW/memory/failures.json'))
-f = d['failures'][0]
-print(f['fix_effectiveness_rate'])
-" 2>/dev/null) || effective=0
+    effective=$(python3 -c '
+import json, sys
+d = json.load(open(sys.argv[1]))
+f = d["failures"][0]
+print(f["fix_effectiveness_rate"])
+' "$MOCK_SW/memory/failures.json" 2>/dev/null) || effective=0
     if [[ "$effective" == "1.0" ]]; then
         assert_pass "Fix effectiveness rate tracked (${effective})"
     else
@@ -102,13 +102,14 @@ test_fix_effectiveness
 test_memory_injection_data() {
     # Simulate what memory_closed_loop_inject would return
     local inject
-    inject=$(python3 -c "
-import json
-d = json.load(open('$MOCK_SW/memory/failures.json'))
-for f in d['failures']:
-    if f['fix_effectiveness_rate'] >= 0.5:
-        print(f'Known fix for \"{f[\"pattern\"]}\": {f[\"fix\"]} (effectiveness: {f[\"fix_effectiveness_rate\"]})')
-" 2>/dev/null) || inject=""
+    inject=$(python3 -c '
+import json, sys
+d = json.load(open(sys.argv[1]))
+for f in d["failures"]:
+    if f["fix_effectiveness_rate"] >= 0.5:
+        p, fix, rate = f["pattern"], f["fix"], f["fix_effectiveness_rate"]
+        print(f"Known fix for \"{p}\": {fix} (effectiveness: {rate})")
+' "$MOCK_SW/memory/failures.json" 2>/dev/null) || inject=""
     if echo "$inject" | grep >/dev/null 'Known fix'; then
         assert_pass "Memory injection provides known fixes"
     else
@@ -128,7 +129,7 @@ test_pattern_deduplication() {
 }
 PATTERNS
     local count
-    count=$(python3 -c "import json; d=json.load(open('$MOCK_SW/memory/patterns.json')); print(len(d['patterns']))" 2>/dev/null) || count=0
+    count=$(python3 -c 'import json, sys; d=json.load(open(sys.argv[1])); print(len(d["patterns"]))' "$MOCK_SW/memory/patterns.json" 2>/dev/null) || count=0
     if [[ "$count" == "2" ]]; then
         assert_pass "Patterns stored and deduplicated ($count unique)"
     else
@@ -151,7 +152,7 @@ test_global_learnings() {
 }
 GLOBAL
     local count
-    count=$(python3 -c "import json; d=json.load(open('$MOCK_SW/memory/global.json')); print(len(d['learnings']))" 2>/dev/null) || count=0
+    count=$(python3 -c 'import json, sys; d=json.load(open(sys.argv[1])); print(len(d["learnings"]))' "$MOCK_SW/memory/global.json" 2>/dev/null) || count=0
     if [[ "$count" -ge 3 ]]; then
         assert_pass "Global learnings stored ($count lessons)"
     else
@@ -162,12 +163,12 @@ test_global_learnings
 
 test_global_memory_searchable() {
     local found
-    found=$(python3 -c "
-import json
-d = json.load(open('$MOCK_SW/memory/global.json'))
-matches = [l for l in d['learnings'] if 'lint' in l['lesson'].lower()]
+    found=$(python3 -c '
+import json, sys
+d = json.load(open(sys.argv[1]))
+matches = [l for l in d["learnings"] if "lint" in l["lesson"].lower()]
 print(len(matches))
-" 2>/dev/null) || found=0
+' "$MOCK_SW/memory/global.json" 2>/dev/null) || found=0
     if [[ "$found" -ge 1 ]]; then
         assert_pass "Global memory is searchable ($found matches for 'lint')"
     else
@@ -203,17 +204,17 @@ test_discovery_file
 test_discovery_query_by_file_pattern() {
     # Query discoveries for files matching a pattern
     local matches
-    matches=$(python3 -c "
+    matches=$(python3 -c '
 import json, sys
 matches = []
-for line in open('$MOCK_SW/discoveries.jsonl'):
+for line in open(sys.argv[1]):
     try:
         d = json.loads(line.strip())
-        if 'api' in d.get('file', '').lower():
+        if "api" in d.get("file", "").lower():
             matches.append(d)
     except: pass
 print(len(matches))
-" 2>/dev/null) || matches=0
+' "$MOCK_SW/discoveries.jsonl" 2>/dev/null) || matches=0
     if [[ "$matches" -ge 2 ]]; then
         assert_pass "Discovery query by file pattern finds $matches matches"
     else
@@ -224,17 +225,17 @@ test_discovery_query_by_file_pattern
 
 test_discovery_query_by_pipeline() {
     local matches
-    matches=$(python3 -c "
-import json
+    matches=$(python3 -c '
+import json, sys
 matches = []
-for line in open('$MOCK_SW/discoveries.jsonl'):
+for line in open(sys.argv[1]):
     try:
         d = json.loads(line.strip())
-        if d.get('pipeline') == 'issue-42':
+        if d.get("pipeline") == "issue-42":
             matches.append(d)
     except: pass
 print(len(matches))
-" 2>/dev/null) || matches=0
+' "$MOCK_SW/discoveries.jsonl" 2>/dev/null) || matches=0
     if [[ "$matches" -eq 2 ]]; then
         assert_pass "Discovery query by pipeline finds $matches entries"
     else
@@ -251,20 +252,20 @@ test_discovery_ttl_expiry() {
     local now
     now=$(date +%s)
     local active
-    active=$(python3 -c "
-import json
-now = $now
+    active=$(python3 -c '
+import json, sys
+now = int(sys.argv[2])
 active = 0
-for line in open('$MOCK_SW/discoveries.jsonl'):
+for line in open(sys.argv[1]):
     try:
         d = json.loads(line.strip())
-        ts = d.get('ts_epoch', 0)
-        ttl = d.get('ttl', 86400)
+        ts = d.get("ts_epoch", 0)
+        ttl = d.get("ttl", 86400)
         if (now - ts) < ttl:
             active += 1
     except: pass
 print(active)
-" 2>/dev/null) || active=0
+' "$MOCK_SW/discoveries.jsonl" "$now" 2>/dev/null) || active=0
     if [[ "$active" -eq 4 ]]; then
         assert_pass "Discovery TTL filters expired entries ($active active)"
     else
@@ -276,17 +277,18 @@ test_discovery_ttl_expiry
 test_discovery_injection_format() {
     # Simulate what inject_discoveries would produce
     local inject
-    inject=$(python3 -c "
-import json
+    inject=$(python3 -c '
+import json, sys
 lines = []
-for line in open('$MOCK_SW/discoveries.jsonl'):
+for line in open(sys.argv[1]):
     try:
         d = json.loads(line.strip())
-        if 'api' in d.get('file', '').lower():
-            lines.append(f'[Discovery from {d[\"pipeline\"]}] {d[\"detail\"]} ({d[\"file\"]})')
+        if "api" in d.get("file", "").lower():
+            p, det, fl = d["pipeline"], d["detail"], d["file"]
+            lines.append(f"[Discovery from {p}] {det} ({fl})")
     except: pass
-print('\n'.join(lines))
-" 2>/dev/null) || inject=""
+print("\n".join(lines))
+' "$MOCK_SW/discoveries.jsonl" 2>/dev/null) || inject=""
     if echo "$inject" | grep >/dev/null 'Discovery from'; then
         assert_pass "Discovery injection produces readable context"
     else
@@ -309,17 +311,17 @@ test_full_learning_cycle() {
 
     # Pipeline B queries for package.json changes
     local found
-    found=$(python3 -c "
-import json
-now = $epoch
-for line in open('$MOCK_SW/discoveries.jsonl'):
+    found=$(python3 -c '
+import json, sys
+now = int(sys.argv[2])
+for line in open(sys.argv[1]):
     try:
         d = json.loads(line.strip())
-        if 'package.json' in d.get('file', '') and (now - d.get('ts_epoch',0)) < d.get('ttl', 86400):
-            print(d['detail'])
+        if "package.json" in d.get("file", "") and (now - d.get("ts_epoch", 0)) < d.get("ttl", 86400):
+            print(d["detail"])
             break
     except: pass
-" 2>/dev/null) || found=""
+' "$MOCK_SW/discoveries.jsonl" "$epoch" 2>/dev/null) || found=""
     if echo "$found" | grep >/dev/null 'vitest'; then
         assert_pass "Cross-pipeline learning: Pipeline B finds A's discovery"
     else
@@ -331,19 +333,15 @@ test_full_learning_cycle
 test_memory_to_discovery_chain() {
     # A failure memory should be queryable and injectable
     local chain_result
-    chain_result=$(python3 -c "
-import json
-# Read memory failures
-failures = json.load(open('$MOCK_SW/memory/failures.json'))['failures']
-# Read discoveries
+    chain_result=$(python3 -c '
+import json, sys
+failures = json.load(open(sys.argv[1]))["failures"]
 discoveries = []
-for line in open('$MOCK_SW/discoveries.jsonl'):
+for line in open(sys.argv[2]):
     try: discoveries.append(json.loads(line.strip()))
     except: pass
-
-# Check that both systems have data
-print(f'failures={len(failures)},discoveries={len(discoveries)}')
-" 2>/dev/null) || chain_result="error"
+print(f"failures={len(failures)},discoveries={len(discoveries)}")
+' "$MOCK_SW/memory/failures.json" "$MOCK_SW/discoveries.jsonl" 2>/dev/null) || chain_result="error"
     if echo "$chain_result" | grep >/dev/null 'failures=2.*discoveries='; then
         assert_pass "Memory-Discovery chain: both systems have data"
     else
@@ -363,12 +361,12 @@ test_outcome_tracking() {
 {"ts":"2026-02-16","issue":78,"template":"standard","result":"failure","iterations":5,"cost":8.00,"labels":"feature","model":"claude-4"}
 OUTCOMES
     local success_rate
-    success_rate=$(python3 -c "
-import json
-outcomes = [json.loads(l) for l in open('$MOCK_SW/optimization/outcomes.jsonl')]
-successes = sum(1 for o in outcomes if o['result'] == 'success')
-print(f'{(successes/len(outcomes)*100):.0f}')
-" 2>/dev/null) || success_rate=0
+    success_rate=$(python3 -c '
+import json, sys
+outcomes = [json.loads(l) for l in open(sys.argv[1])]
+successes = sum(1 for o in outcomes if o["result"] == "success")
+print(f"{(successes/len(outcomes)*100):.0f}")
+' "$MOCK_SW/optimization/outcomes.jsonl" 2>/dev/null) || success_rate=0
     if [[ "$success_rate" == "67" ]]; then
         assert_pass "Outcome tracking: ${success_rate}% success rate"
     else
@@ -380,18 +378,18 @@ test_outcome_tracking
 test_template_weight_data() {
     # Verify template weights can be computed from outcomes
     local weights
-    weights=$(python3 -c "
-import json
+    weights=$(python3 -c '
+import json, sys
 from collections import defaultdict
-outcomes = [json.loads(l) for l in open('$MOCK_SW/optimization/outcomes.jsonl')]
-by_template = defaultdict(lambda: {'success': 0, 'total': 0})
+outcomes = [json.loads(l) for l in open(sys.argv[1])]
+by_template = defaultdict(lambda: {"success": 0, "total": 0})
 for o in outcomes:
-    by_template[o['template']]['total'] += 1
-    if o['result'] == 'success':
-        by_template[o['template']]['success'] += 1
-result = {t: round(v['success']/v['total'], 2) for t, v in by_template.items()}
+    by_template[o["template"]]["total"] += 1
+    if o["result"] == "success":
+        by_template[o["template"]]["success"] += 1
+result = {t: round(v["success"]/v["total"], 2) for t, v in by_template.items()}
 print(json.dumps(result))
-" 2>/dev/null) || weights="{}"
+' "$MOCK_SW/optimization/outcomes.jsonl" 2>/dev/null) || weights="{}"
     if echo "$weights" | grep >/dev/null 'standard\|fast'; then
         assert_pass "Template weights computable from outcomes"
     else

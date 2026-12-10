@@ -6,7 +6,7 @@
 set -euo pipefail
 
 # Ensure HOME is set (portability: some curl|sh environments don't set it)
-HOME="${HOME:-${USERPROFILE:-$(eval echo ~$(id -un 2>/dev/null || whoami 2>/dev/null))}}"
+HOME="${HOME:-${USERPROFILE:-$(cd ~ 2>/dev/null && pwd || true)}}"
 [[ -z "$HOME" ]] && { echo "Error: could not determine HOME directory"; exit 1; }
 
 VERSION="4.1.0"

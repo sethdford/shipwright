@@ -70,97 +70,51 @@ assert_contains "help shows changelog" "$output" "changelog"
 assert_contains "help shows tag" "$output" "tag"
 assert_contains "help shows publish" "$output" "publish"
 
+run_release_fn() {
+    bash -c 'export PATH="$1:$PATH" HOME="$2"; source "$3" 2>/dev/null; shift 3; "$@"' _ "$TEST_TEMP_DIR/bin" "$TEST_TEMP_DIR/home" "$SCRIPT_DIR/sw-release.sh" "$@"
+}
+
 # ─── Test 2: Version functions via sourcing ───────────────────────────────
 echo ""
 echo -e "${BOLD}  Version Parsing${RESET}"
 # Test parse_version
-result=$(bash -c '
-    export PATH="'"$TEST_TEMP_DIR/bin"':$PATH"
-    export HOME="'"$TEST_TEMP_DIR/home"'"
-    source "'"$SCRIPT_DIR/sw-release.sh"'" 2>/dev/null
-    parse_version "v1.2.3"
-')
+result=$(run_release_fn parse_version "v1.2.3")
 assert_eq "parse_version v1.2.3" "1|2|3" "$result"
 
-result=$(bash -c '
-    export PATH="'"$TEST_TEMP_DIR/bin"':$PATH"
-    export HOME="'"$TEST_TEMP_DIR/home"'"
-    source "'"$SCRIPT_DIR/sw-release.sh"'" 2>/dev/null
-    parse_version "v10.20.30"
-')
+result=$(run_release_fn parse_version "v10.20.30")
 assert_eq "parse_version v10.20.30" "10|20|30" "$result"
 
 # ─── Test 3: Version bumping ─────────────────────────────────────────────
 echo ""
 echo -e "${BOLD}  Version Bumping${RESET}"
-result=$(bash -c '
-    export PATH="'"$TEST_TEMP_DIR/bin"':$PATH"
-    export HOME="'"$TEST_TEMP_DIR/home"'"
-    source "'"$SCRIPT_DIR/sw-release.sh"'" 2>/dev/null
-    bump_version "v1.2.3" "patch"
-')
+result=$(run_release_fn bump_version "v1.2.3" "patch")
 assert_eq "bump patch v1.2.3 -> v1.2.4" "v1.2.4" "$result"
 
-result=$(bash -c '
-    export PATH="'"$TEST_TEMP_DIR/bin"':$PATH"
-    export HOME="'"$TEST_TEMP_DIR/home"'"
-    source "'"$SCRIPT_DIR/sw-release.sh"'" 2>/dev/null
-    bump_version "v1.2.3" "minor"
-')
+result=$(run_release_fn bump_version "v1.2.3" "minor")
 assert_eq "bump minor v1.2.3 -> v1.3.0" "v1.3.0" "$result"
 
-result=$(bash -c '
-    export PATH="'"$TEST_TEMP_DIR/bin"':$PATH"
-    export HOME="'"$TEST_TEMP_DIR/home"'"
-    source "'"$SCRIPT_DIR/sw-release.sh"'" 2>/dev/null
-    bump_version "v1.2.3" "major"
-')
+result=$(run_release_fn bump_version "v1.2.3" "major")
 assert_eq "bump major v1.2.3 -> v2.0.0" "v2.0.0" "$result"
 
 # ─── Test 4: Version comparison ───────────────────────────────────────────
 echo ""
 echo -e "${BOLD}  Version Comparison${RESET}"
-result=$(bash -c '
-    export PATH="'"$TEST_TEMP_DIR/bin"':$PATH"
-    export HOME="'"$TEST_TEMP_DIR/home"'"
-    source "'"$SCRIPT_DIR/sw-release.sh"'" 2>/dev/null
-    compare_versions "v1.2.3" "v1.2.3"
-')
+result=$(run_release_fn compare_versions "v1.2.3" "v1.2.3")
 assert_eq "compare v1.2.3 == v1.2.3" "0" "$result"
 
-result=$(bash -c '
-    export PATH="'"$TEST_TEMP_DIR/bin"':$PATH"
-    export HOME="'"$TEST_TEMP_DIR/home"'"
-    source "'"$SCRIPT_DIR/sw-release.sh"'" 2>/dev/null
-    compare_versions "v1.2.3" "v1.3.0"
-')
+result=$(run_release_fn compare_versions "v1.2.3" "v1.3.0")
 assert_eq "compare v1.2.3 < v1.3.0" "-1" "$result"
 
-result=$(bash -c '
-    export PATH="'"$TEST_TEMP_DIR/bin"':$PATH"
-    export HOME="'"$TEST_TEMP_DIR/home"'"
-    source "'"$SCRIPT_DIR/sw-release.sh"'" 2>/dev/null
-    compare_versions "v2.0.0" "v1.9.9"
-')
+result=$(run_release_fn compare_versions "v2.0.0" "v1.9.9")
 assert_eq "compare v2.0.0 > v1.9.9" "1" "$result"
 
 # ─── Test 5: Commit type extraction ──────────────────────────────────────
 echo ""
 echo -e "${BOLD}  Commit Type Extraction${RESET}"
-result=$(bash -c '
-    export PATH="'"$TEST_TEMP_DIR/bin"':$PATH"
-    export HOME="'"$TEST_TEMP_DIR/home"'"
-    source "'"$SCRIPT_DIR/sw-release.sh"'" 2>/dev/null
-    get_commit_type "feat: add authentication"
-')
+result=$(run_release_fn get_commit_type "feat: add authentication")
 assert_eq "get_commit_type feat" "feat" "$result"
 
-result=$(bash -c '
-    export PATH="'"$TEST_TEMP_DIR/bin"':$PATH"
-    export HOME="'"$TEST_TEMP_DIR/home"'"
-    source "'"$SCRIPT_DIR/sw-release.sh"'" 2>/dev/null
-    get_commit_type "fix: prevent data loss"
-')
+result=$(run_release_fn get_commit_type "fix: prevent data loss")
 assert_eq "get_commit_type fix" "fix" "$result"
 
 # ─── Test 6: Status command ───────────────────────────────────────────────

@@ -254,14 +254,20 @@ fi
 # command line — which is the whole failure mode worth guarding against here.
 echo -e "${DIM}  prompt-cache and session flags (behavioral)${RESET}"
 _flags_with() {
+    local kv="${1:-}"
+    local var="" val=""
+    if [[ "$kv" == *=* ]]; then
+        var="${kv%%=*}"
+        val="${kv#*=}"
+    fi
     bash -c '
-        source "'"$SCRIPT_DIR"'/lib/compat.sh" >/dev/null 2>&1
-        source "'"$SCRIPT_DIR"'/lib/loop-iteration.sh" >/dev/null 2>&1
+        source "$1/lib/compat.sh" >/dev/null 2>&1
+        source "$1/lib/loop-iteration.sh" >/dev/null 2>&1
         MODEL=claude-opus-5-5; SKIP_PERMISSIONS=false; MAX_TURNS=""
         EFFORT_LEVEL=""; FALLBACK_MODEL=""
-        '"$1"'
+        if [[ -n "$2" ]]; then printf -v "$2" "%s" "$3"; fi
         build_claude_flags
-    ' 2>/dev/null
+    ' _ "$SCRIPT_DIR" "$var" "$val" 2>/dev/null
 }
 
 # Stable prefix is on by default: per-machine sections (notably git status,
@@ -295,14 +301,14 @@ fi
 
 # The CLI rejects a --session-id that is not a valid UUID, so a malformed
 # generator would break every iteration rather than degrade.
-_uuid=$(bash -c 'source "'"$SCRIPT_DIR"'/lib/compat.sh" >/dev/null 2>&1; new_uuid' 2>/dev/null)
+_uuid=$(bash -c 'source "$1/lib/compat.sh" >/dev/null 2>&1; new_uuid' _ "$SCRIPT_DIR" 2>/dev/null)
 if [[ "$_uuid" =~ ^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$ ]]; then
     assert_pass "new_uuid emits a valid UUID"
 else
     assert_fail "new_uuid emits a valid UUID" "got: $_uuid"
 fi
 
-_uuid2=$(bash -c 'source "'"$SCRIPT_DIR"'/lib/compat.sh" >/dev/null 2>&1; new_uuid' 2>/dev/null)
+_uuid2=$(bash -c 'source "$1/lib/compat.sh" >/dev/null 2>&1; new_uuid' _ "$SCRIPT_DIR" 2>/dev/null)
 if [[ "$_uuid" != "$_uuid2" ]]; then
     assert_pass "new_uuid is unique per call"
 else
@@ -365,19 +371,18 @@ echo -e "${DIM}  json extraction robustness${RESET}"
 # sw-loop.sh because it has no source guard — main() runs unconditionally)
 _extract_fn=$(sed -n '/^_extract_text_from_json()/,/^}/p' "$SCRIPT_DIR/sw-loop.sh")
 tmpdir=$(mktemp -d "${TMPDIR:-/tmp}/sw-loop-test.XXXXXX")
-bash -c "
+printf '%s\n' "$_extract_fn" > "$tmpdir/_fn.sh"
+touch "$tmpdir/empty.json"
+echo '[{"type":"result","result":"Hello world","usage":{"input_tokens":100}}]' > "$tmpdir/valid.json"
+echo 'This is plain text output' > "$tmpdir/text.json"
+bash -c '
 warn() { :; }
-$_extract_fn
-# Test 1: empty file → '(no output)'
-touch '$tmpdir/empty.json'
-_extract_text_from_json '$tmpdir/empty.json' '$tmpdir/out1.log' ''
-# Test 2: valid JSON array → extracts .result
-echo '[{\"type\":\"result\",\"result\":\"Hello world\",\"usage\":{\"input_tokens\":100}}]' > '$tmpdir/valid.json'
-_extract_text_from_json '$tmpdir/valid.json' '$tmpdir/out2.log' ''
-# Test 3: plain text → pass through
-echo 'This is plain text output' > '$tmpdir/text.json'
-_extract_text_from_json '$tmpdir/text.json' '$tmpdir/out3.log' ''
-" 2>/dev/null
+source "$1"
+tmpdir="$2"
+_extract_text_from_json "$tmpdir/empty.json" "$tmpdir/out1.log" ""
+_extract_text_from_json "$tmpdir/valid.json" "$tmpdir/out2.log" ""
+_extract_text_from_json "$tmpdir/text.json" "$tmpdir/out3.log" ""
+' _ "$tmpdir/_fn.sh" "$tmpdir" 2>/dev/null
 
 if grep -q "no output" "$tmpdir/out1.log" 2>/dev/null; then
     assert_pass "_extract_text_from_json handles empty file"
@@ -423,16 +428,16 @@ echo ""
 echo -e "${DIM}  json extraction edge cases${RESET}"
 _extract_fn=$(sed -n '/^_extract_text_from_json()/,/^}/p' "$SCRIPT_DIR/sw-loop.sh")
 tmpdir2=$(mktemp -d "${TMPDIR:-/tmp}/sw-loop-test.XXXXXX")
-bash -c "
+printf '%s\n' "$_extract_fn" > "$tmpdir2/_fn.sh"
+echo '[{"type":"result","result":"Nested extraction works","usage":{"input_tokens":50}}]' > "$tmpdir2/nested.json"
+printf '\x00\x01\x02\xff\xfe' > "$tmpdir2/binary.dat"
+bash -c '
 warn() { :; }
-$_extract_fn
-# Nested JSON array with objects
-echo '[{\"type\":\"result\",\"result\":\"Nested extraction works\",\"usage\":{\"input_tokens\":50}}]' > '$tmpdir2/nested.json'
-_extract_text_from_json '$tmpdir2/nested.json' '$tmpdir2/nested_out.log' ''
-# Binary garbage — should not crash, pass through or handle
-printf '\x00\x01\x02\xff\xfe' > '$tmpdir2/binary.dat'
-_extract_text_from_json '$tmpdir2/binary.dat' '$tmpdir2/binary_out.log' ''
-" 2>/dev/null
+source "$1"
+tmpdir2="$2"
+_extract_text_from_json "$tmpdir2/nested.json" "$tmpdir2/nested_out.log" ""
+_extract_text_from_json "$tmpdir2/binary.dat" "$tmpdir2/binary_out.log" ""
+' _ "$tmpdir2/_fn.sh" "$tmpdir2" 2>/dev/null
 
 if grep -q "Nested extraction works" "$tmpdir2/nested_out.log" 2>/dev/null; then
     assert_pass "_extract_text_from_json handles nested JSON objects"
@@ -452,16 +457,16 @@ echo ""
 echo -e "${DIM}  json object extraction (issue #242)${RESET}"
 _extract_fn=$(sed -n '/^_extract_text_from_json()/,/^}/p' "$SCRIPT_DIR/sw-loop.sh")
 tmpdir3=$(mktemp -d "${TMPDIR:-/tmp}/sw-loop-test.XXXXXX")
-bash -c "
-warn() { echo \"WARN: \$*\" >&2; }
-$_extract_fn
-# JSON object with .result field — Claude sometimes outputs this instead of an array
-echo '{\"type\":\"result\",\"result\":\"Object result works\"}' > '$tmpdir3/obj_result.json'
-_extract_text_from_json '$tmpdir3/obj_result.json' '$tmpdir3/obj_result_out.log' ''
-# JSON object with .content field
-echo '{\"type\":\"message\",\"content\":\"Object content works\"}' > '$tmpdir3/obj_content.json'
-_extract_text_from_json '$tmpdir3/obj_content.json' '$tmpdir3/obj_content_out.log' ''
-" 2>"$tmpdir3/warn.log"
+printf '%s\n' "$_extract_fn" > "$tmpdir3/_fn.sh"
+echo '{"type":"result","result":"Object result works"}' > "$tmpdir3/obj_result.json"
+echo '{"type":"message","content":"Object content works"}' > "$tmpdir3/obj_content.json"
+bash -c '
+warn() { echo "WARN: $*" >&2; }
+source "$1"
+tmpdir3="$2"
+_extract_text_from_json "$tmpdir3/obj_result.json" "$tmpdir3/obj_result_out.log" ""
+_extract_text_from_json "$tmpdir3/obj_content.json" "$tmpdir3/obj_content_out.log" ""
+' _ "$tmpdir3/_fn.sh" "$tmpdir3" 2>"$tmpdir3/warn.log"
 
 if grep -q "Object result works" "$tmpdir3/obj_result_out.log" 2>/dev/null; then
     assert_pass "_extract_text_from_json extracts .result from JSON object"
@@ -770,13 +775,14 @@ _valid_git=$(PATH=/usr/local/bin:/usr/bin:/bin command -v git 2>/dev/null)
 (cd "$_valid_tmp" && "$_valid_git" init -q && "$_valid_git" config user.email "t@t" && "$_valid_git" config user.name "T")
 echo "api key leaked" > "$_valid_tmp/leak.ts"
 (cd "$_valid_tmp" && "$_valid_git" add leak.ts 2>/dev/null)
-_valid_out=$(cd "$_valid_tmp" && bash -c "
+printf '%s\n' "$_validate_fn" > "$_valid_tmp/_fn.sh"
+_valid_out=$(cd "$_valid_tmp" && bash -c '
 warn() { :; }
-$_validate_fn
+source "$1"
 validate_claude_output . 2>/dev/null
-_e=\$?
-echo \"exit=\$_e\"
-" 2>/dev/null)
+_e=$?
+echo "exit=$_e"
+' _ "$_valid_tmp/_fn.sh" 2>/dev/null)
 rm -rf "$_valid_tmp"
 if echo "$_valid_out" | grep >/dev/null "exit=1"; then
     assert_pass "validate_claude_output catches corrupt output"

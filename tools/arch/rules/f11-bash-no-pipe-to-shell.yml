@@ -2,12 +2,12 @@
 # shell or an interpreter that reads code from stdin (also through sudo/env/command/nohup and the
 # like, or into source /dev/stdin), or read through a process or command substitution. The one
 # allowed interpreter form is the module form, `python3 -m <module>`, when -m is the first argument
-# and the interpreter is not behind a wrapper (`| sudo python3 -m x` is flagged). Ratcheted
-# (tools/arch/ast-scan.ts).
+# and the interpreter is not behind a wrapper (`| sudo python3 -m x` is flagged). Error severity,
+# zero baseline (#8826).
 id: F11-bash-no-pipe-to-shell
 language: Bash
-severity: off
-metadata: { ratchet: true, owner: "@sethdford", docs: "docs/architecture.md#fitness-rules" }
+severity: error
+metadata: { owner: "@sethdford", docs: "docs/architecture.md#fitness-rules" }
 message: "F11: never run a download as code. Download to a file, verify a pinned checksum (shasum -a 256 -c), then run it; or print the install command for the user instead of running it."
 files:
   - "scripts/**/*.sh"

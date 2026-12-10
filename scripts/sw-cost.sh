@@ -686,7 +686,7 @@ cost_dashboard() {
             ctx_count="${ctx_count:-0}"
             if [[ "$ctx_count" -gt 0 ]]; then
                 local avg_utilization avg_trim_ratio total_raw total_trimmed trim_count
-                eval "$(echo "$ctx_events" | awk -F'"' '
+                read -r avg_utilization avg_trim_ratio total_raw total_trimmed trim_count <<< "$(echo "$ctx_events" | awk -F'"' '
                     /"loop.context_efficiency"/ {
                         for (i=1; i<=NF; i++) {
                             if ($i == "budget_utilization") util = $(i+2)
@@ -701,12 +701,10 @@ cost_dashboard() {
                     }
                     END {
                         if (n > 0) {
-                            printf "avg_utilization=%.1f\n", total_util / n
-                            printf "avg_trim_ratio=%.1f\n", total_ratio / n
+                            printf "%.1f %.1f %d %d %d\n", total_util / n, total_ratio / n, total_raw, total_trimmed, (trim_events+0)
                         } else {
-                            printf "avg_utilization=0\navg_trim_ratio=0\n"
+                            printf "0 0 %d %d %d\n", total_raw, total_trimmed, (trim_events+0)
                         }
-                        printf "total_raw=%d\ntotal_trimmed=%d\ntrim_count=%d\n", total_raw, total_trimmed, (trim_events+0)
                     }
                 ')"
                 local total_discarded=$(( total_raw - total_trimmed ))
@@ -919,7 +917,7 @@ cost_dashboard() {
         if [[ "$ctx_count" -gt 0 ]]; then
             # Parse metrics using awk (Bash 3.2 safe — no arrays needed)
             local avg_utilization avg_trim_ratio total_raw total_trimmed trim_count
-            eval "$(echo "$ctx_events" | awk -F'"' '
+            read -r avg_utilization avg_trim_ratio total_raw total_trimmed trim_count <<< "$(echo "$ctx_events" | awk -F'"' '
                 /"loop.context_efficiency"/ {
                     for (i=1; i<=NF; i++) {
                         if ($i == "budget_utilization") util = $(i+2)
@@ -934,12 +932,10 @@ cost_dashboard() {
                 }
                 END {
                     if (n > 0) {
-                        printf "avg_utilization=%.1f\n", total_util / n
-                        printf "avg_trim_ratio=%.1f\n", total_ratio / n
+                        printf "%.1f %.1f %d %d %d\n", total_util / n, total_ratio / n, total_raw, total_trimmed, (trim_events+0)
                     } else {
-                        printf "avg_utilization=0\navg_trim_ratio=0\n"
+                        printf "0 0 %d %d %d\n", total_raw, total_trimmed, (trim_events+0)
                     }
-                    printf "total_raw=%d\ntotal_trimmed=%d\ntrim_count=%d\n", total_raw, total_trimmed, (trim_events+0)
                 }
             ')"
 

@@ -416,7 +416,7 @@ _smart_model_chain() {
     local env_key
     env_key="SW_MODEL_$(echo "$purpose" | tr '[:lower:]' '[:upper:]')"
     local env_val=""
-    eval 'env_val="${'"$env_key"':-}"' 2>/dev/null || true
+    env_val="${!env_key:-}"
     if [[ -n "$env_val" ]]; then
         echo "$env_val"
         return
@@ -484,7 +484,7 @@ _smart_int() {
     local env_key
     env_key="SW_$(echo "$key" | tr '[:lower:].' '[:upper:]_')"
     local env_val=""
-    eval 'env_val="${'"$env_key"':-}"' 2>/dev/null || true
+    env_val="${!env_key:-}"
     if [[ -n "$env_val" ]]; then
         echo "$env_val"
         return

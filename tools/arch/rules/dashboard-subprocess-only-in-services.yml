@@ -1,8 +1,7 @@
 # Dashboard (F12): only allowlisted services spawn processes, so validation and argv building live
-# in one place (#8534). Ratcheted (tools/arch/ast-scan.ts): server.ts still spawns directly and may
-# only lose call sites until Wave 3 ports it. To add a subprocess call, put it in a service that
-# validates its inputs and add that file to `ignores` here and in tools/arch/meta.test.ts (PINNED),
-# a change CODEOWNERS review.
+# in one place (#8534). Error severity, zero baseline (#8826). To add a subprocess call, put it in
+# a service that validates its inputs and add that file to `ignores` here and in
+# tools/arch/meta.test.ts (PINNED), a change CODEOWNERS review.
 # Also caught: aliasing Bun (`const B = Bun`, `Reflect.get(Bun, "spawn")`, `globalThis.Bun.spawn`,
 # `globalThis["Bun"]`), `import { $ as sh } from "bun"` and `import * as B from "bun"`, node:module
 # (any import or require of it: createRequire loads child_process past every other check, and
@@ -10,8 +9,8 @@
 # computed specifier. A string built by concatenation is caught by the computed-specifier check.
 id: dashboard-subprocess-only-in-services
 language: TypeScript
-severity: off
-metadata: { ratchet: true, owner: "@sethdford", docs: "docs/architecture.md#fitness-rules" }
+severity: error
+metadata: { owner: "@sethdford", docs: "docs/architecture.md#fitness-rules" }
 message: "Dashboard: spawn processes only from an allowlisted service (dashboard/services/claims.ts). Move the call into a service that validates its input and passes an argv array, and call that service."
 files:
   - "dashboard/**/*.ts"

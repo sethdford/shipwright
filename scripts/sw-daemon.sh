@@ -482,17 +482,11 @@ load_config() {
     PRIORITY_STRATEGY=$(jq -r '.intelligence.priority_strategy // "quick-wins-first"' "$config_file")
 
     # Auto-resolve "auto" for prediction, optimization, adaptive (same pattern as intelligence/composer)
-    local _flag_val=""
-    for _flag_var in OPTIMIZATION_ENABLED PREDICTION_ENABLED ADAPTIVE_THRESHOLDS_ENABLED; do
-        eval "_flag_val=\"\${${_flag_var}}\""
-        if [[ "$_flag_val" == "auto" ]]; then
-            if command -v claude &>/dev/null; then
-                eval "${_flag_var}=true"
-            else
-                eval "${_flag_var}=false"
-            fi
-        fi
-    done
+    local _has_claude=false
+    command -v claude &>/dev/null && _has_claude=true
+    [[ "$OPTIMIZATION_ENABLED" == "auto" ]] && OPTIMIZATION_ENABLED="$_has_claude"
+    [[ "$PREDICTION_ENABLED" == "auto" ]] && PREDICTION_ENABLED="$_has_claude"
+    [[ "$ADAPTIVE_THRESHOLDS_ENABLED" == "auto" ]] && ADAPTIVE_THRESHOLDS_ENABLED="$_has_claude"
 
     # gh_retry: enable retry wrapper on critical GitHub API calls
     GH_RETRY_ENABLED=$(jq -r '.gh_retry // true' "$config_file")

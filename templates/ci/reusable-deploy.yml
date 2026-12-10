@@ -1,0 +1,26 @@
+name: Reusable Deploy Workflow
+
+on:
+  workflow_call:
+    inputs:
+      environment:
+        required: true
+        type: string
+      deploy-cmd:
+        required: true
+        type: string
+    secrets:
+      DEPLOY_KEY:
+        required: true
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    environment: ${{ inputs.environment }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: Deploy to ${{ inputs.environment }}
+        env:
+          DEPLOY_CMD: ${{ inputs.deploy-cmd }}
+          DEPLOY_KEY: ${{ secrets.DEPLOY_KEY }}
+        run: bash -c "$DEPLOY_CMD"
