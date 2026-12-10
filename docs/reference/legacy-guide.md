@@ -632,14 +632,14 @@ Most commands are bash. The dashboard server and the commands routed through `ru
 | `scripts/sw-dora.sh` | 605 | DORA Metrics Dashboard with Engineering Intelligence |
 | `scripts/sw-durable.sh` | 708 | Durable Workflow Engine |
 | `scripts/sw-e2e-orchestrator.sh` | 561 | Test suite registry & execution |
-| `scripts/sw-eventbus.sh` | 415 | Durable event bus for real-time inter-component |
 | `scripts/sw-event-schema-sync.sh` | 93 | keep config/event-schema.json in step |
+| `scripts/sw-eventbus.sh` | 415 | Durable event bus for real-time inter-component |
 | `scripts/sw-evidence.sh` | 1104 | Machine-Verifiable Proof for Agent Deliveries |
 | `scripts/sw-feedback.sh` | 1003 | Production Feedback Loop |
 | `scripts/sw-fix.sh` | 474 | Bulk Fix Across Multiple Repos |
 | `scripts/sw-fleet-discover.sh` | 550 | Auto-Discovery from GitHub Orgs |
-| `scripts/sw-fleet.sh` | 1371 | Multi-Repo Daemon Orchestrator |
 | `scripts/sw-fleet-viz.sh` | 411 | Multi-Repo Fleet Visualization |
+| `scripts/sw-fleet.sh` | 1371 | Multi-Repo Daemon Orchestrator |
 | `scripts/sw-guild.sh` | 557 | Knowledge Guilds & Cross-Team Learning |
 | `scripts/sw-heartbeat.sh` | 307 | File-based agent heartbeat protocol |
 | `scripts/sw-hello.sh` | 67 | Hello World Command |
@@ -659,12 +659,12 @@ Most commands are bash. The dashboard server and the commands routed through `ru
 | `scripts/sw-oversight.sh` | 757 | Quality Oversight Board |
 | `scripts/sw-patrol-meta.sh` | 786 | Shipwright Self-Improvement Patrol |
 | `scripts/sw-pipeline-composer.sh` | 444 | Dynamic Pipeline Composition |
-| `scripts/sw-pipeline.sh` | 281 | Autonomous Feature Delivery (Idea → Production) |
 | `scripts/sw-pipeline-vitals.sh` | 1073 | Pipeline Vitals Engine |
+| `scripts/sw-pipeline.sh` | 281 | Autonomous Feature Delivery (Idea → Production) |
 | `scripts/sw-pm.sh` | 749 | Autonomous PM Agent for Team Orchestration |
+| `scripts/sw-pr-lifecycle.sh` | 688 | Autonomous PR Management |
 | `scripts/sw-predictive.sh` | 834 | Predictive & Proactive Intelligence |
 | `scripts/sw-prep.sh` | 1834 | Repository Preparation for Agent Teams |
-| `scripts/sw-pr-lifecycle.sh` | 688 | Autonomous PR Management |
 | `scripts/sw-ps.sh` | 156 | Show running agent process status |
 | `scripts/sw-public-dashboard.sh` | 797 | Public real-time pipeline progress |
 | `scripts/sw-quality.sh` | 679 | Intelligent completion, audits, zero auto |
@@ -694,8 +694,8 @@ Most commands are bash. The dashboard server and the commands routed through `ru
 | `scripts/sw-testgen.sh` | 570 | Autonomous test generation and coverage maintenance |
 | `scripts/sw-tmux-pipeline.sh` | 538 | Spawn and manage pipelines in tmux windows |
 | `scripts/sw-tmux-role-color.sh` | 81 | Set pane border color by agent role |
-| `scripts/sw-tmux.sh` | 625 | tmux Health & Plugin Management |
 | `scripts/sw-tmux-status.sh` | 151 | Status bar widgets for tmux |
+| `scripts/sw-tmux.sh` | 625 | tmux Health & Plugin Management |
 | `scripts/sw-trace.sh` | 480 | E2E Traceability (Issue → Commit → PR → Deploy) |
 | `scripts/sw-tracker.sh` | 517 | Provider Router for Issue Tracker Integration |
 | `scripts/sw-triage.sh` | 820 | Intelligent Issue Labeling & Prioritization |
@@ -750,9 +750,9 @@ Most commands are bash. The dashboard server and the commands routed through `ru
 | `scripts/sw-adversarial-test.sh` | 259 | Validate adversarial agent code review |
 | `scripts/sw-architecture-enforcer-test.sh` | 302 | Validate architecture model |
 | `scripts/sw-auth-test.sh` | 144 | Validate OAuth authentication commands |
+| `scripts/sw-auto-recovery-test.sh` | 199 | Auto Recovery System Test Suite (#8815) |
 | `scripts/sw-autonomous-e2e-test.sh` | 293 | Autonomous Loop E2E Test |
 | `scripts/sw-autonomous-test.sh` | 198 | AI-building-AI master controller tests |
-| `scripts/sw-auto-recovery-test.sh` | 199 | Auto Recovery System Test Suite (#8815) |
 | `scripts/sw-autoresearch-e2e-test.sh` | 419 | Autoresearch RL System E2E Test Suite |
 | `scripts/sw-budget-chaos-test.sh` | 252 | Budget Exhaustion & Chaos Tests |
 | `scripts/sw-changelog-test.sh` | 202 | Validate release notes generation |
@@ -847,8 +847,8 @@ Most commands are bash. The dashboard server and the commands routed through `ru
 | `scripts/sw-lib-pipeline-stages-test.sh` | 412 | Unit tests for stage functions |
 | `scripts/sw-lib-pipeline-state-test.sh` | 310 | Unit tests for pipeline state |
 | `scripts/sw-lib-pr-content-test.sh` | 130 | PR titles, bodies and artifact scrubbing |
-| `scripts/sw-lib-proof-gate-test.sh` | 76 | run-the-app proof before a PR |
 | `scripts/sw-lib-pr-steward-test.sh` | 256 | fix CI and answer reviews after the PR |
+| `scripts/sw-lib-proof-gate-test.sh` | 76 | run-the-app proof before a PR |
 | `scripts/sw-lib-repo-model-test.sh` | 128 | ADR-0016 brief and MCP attach |
 | `scripts/sw-lib-safety-gates-sites-test.sh` | 146 | automated filings use intake caps |
 | `scripts/sw-lib-safety-gates-test.sh` | 358 | bash callers of the TS safety gates |
@@ -877,9 +877,9 @@ Most commands are bash. The dashboard server and the commands routed through `ru
 | `scripts/sw-pm-test.sh` | 226 | Autonomous PM Agent test suite |
 | `scripts/sw-policy-e2e-test.sh` | 291 | Verify config/policy.json is honored |
 | `scripts/sw-policy-learner-test.sh` | 361 | Policy Learner Test Suite |
+| `scripts/sw-pr-lifecycle-test.sh` | 319 | Validate autonomous PR management |
 | `scripts/sw-predictive-test.sh` | 694 | Unit tests for predictive intelligence |
 | `scripts/sw-prep-test.sh` | 639 | Validate repo preparation |
-| `scripts/sw-pr-lifecycle-test.sh` | 319 | Validate autonomous PR management |
 | `scripts/sw-process-reward-test.sh` | 254 | Process Reward Model Test Suite |
 | `scripts/sw-ps-test.sh` | 297 | Validate agent process status display |
 | `scripts/sw-public-dashboard-test.sh` | 166 | Validate public dashboard generation |
@@ -915,8 +915,8 @@ Most commands are bash. The dashboard server and the commands routed through `ru
 | `scripts/sw-team-stages-test.sh` | 149 | Validate multi-agent stage execution |
 | `scripts/sw-templates-test.sh` | 252 | Validate team template browser |
 | `scripts/sw-test-all-test.sh` | 78 | named test files (the acceptance stage's per-file run) |
-| `scripts/sw-testgen-test.sh` | 161 | Test generation & coverage tests |
 | `scripts/sw-test-holdout-test.sh` | 216 | Test Holdout System Test Suite |
+| `scripts/sw-testgen-test.sh` | 161 | Test generation & coverage tests |
 | `scripts/sw-tmux-pipeline-test.sh` | 188 | Validate tmux pipeline management |
 | `scripts/sw-tmux-test.sh` | 749 | Validate tmux doctor, install, fix, reload, |
 | `scripts/sw-trace-test.sh` | 144 | E2E traceability (Issue → Commit → PR → Deploy) |
