@@ -1,4 +1,4 @@
-import type { IdempotencyKey } from "../../shared/kernel/durability";
+import type { FenceToken, IdempotencyKey, WorkQueue } from "../../shared/kernel/durability";
 import type { AdapterError, AgentRunner } from "../../shared/kernel/ports";
 import type { Result } from "../../shared/kernel/result";
 import type { CheckRun } from "./domain/steward-ci";
@@ -120,24 +120,32 @@ export interface StewardReader {
 export type WriteOutcome = "done" | "unchanged";
 
 /**
- * The steward's GitHub writes (F10: implemented by GhGithubWriter). Each takes an idempotency key
- * and reconciles before it acts, so a retried round never posts or pushes twice.
+ * The steward's GitHub writes (F10: implemented by GhGithubWriter). Each takes a live `FenceToken`
+ * and an `IdempotencyKey`, checks the fence in `SideEffects`, and reconciles before acting so a
+ * stale holder or retried round never posts or pushes twice.
  */
 export interface StewardWriter {
   replyToReviewComment(
+    fence: FenceToken,
     key: IdempotencyKey,
     pr: number,
     threadId: number,
     body: string,
   ): Promise<Result<WriteOutcome, AdapterError>>;
   commentOnPull(
+    fence: FenceToken,
     key: IdempotencyKey,
     pr: number,
     body: string,
   ): Promise<Result<WriteOutcome, AdapterError>>;
-  rerunJob(key: IdempotencyKey, jobId: number): Promise<Result<WriteOutcome, AdapterError>>;
+  rerunJob(
+    fence: FenceToken,
+    key: IdempotencyKey,
+    jobId: number,
+  ): Promise<Result<WriteOutcome, AdapterError>>;
   /** Fast-forwards `branch` on origin to `sha` (never a force push). */
   pushCommit(
+    fence: FenceToken,
     key: IdempotencyKey,
     repoDir: string,
     branch: string,
@@ -157,4 +165,5 @@ export interface StewardPorts {
   readonly reader: StewardReader;
   readonly writer: StewardWriter;
   readonly change: ChangeDiff;
+  readonly queue: WorkQueue;
 }

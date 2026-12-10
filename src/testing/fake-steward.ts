@@ -5,9 +5,10 @@ import type {
   StewardPorts,
   WriteOutcome,
 } from "../contexts/delivery";
-import type { IdempotencyKey } from "../shared/kernel/durability";
+import type { Durability, FenceToken, IdempotencyKey } from "../shared/kernel/durability";
 import type { AdapterError } from "../shared/kernel/ports";
 import { err, ok, type Result } from "../shared/kernel/result";
+import { createInMemoryDurability } from "./in-memory-durability";
 
 export const HEAD_SHA = "a".repeat(40);
 export const BASE_SHA = "b".repeat(40);
@@ -25,26 +26,36 @@ export interface FakeStewardScript {
   readonly patch?: string;
   /** Names of reader or writer methods that fail with this error. */
   readonly failing?: Readonly<Record<string, AdapterError>>;
+  /** Optional shared durability store (defaults to a fresh in-memory store). */
+  readonly durability?: Durability;
 }
 
 export interface RecordedWrite {
   readonly method: string;
+  readonly fence: FenceToken;
   readonly key: IdempotencyKey;
   readonly args: readonly unknown[];
 }
 
-/** Scripted StewardPorts: reads answer from the script; writes are recorded and reconcile by key. */
+/** Scripted StewardPorts: reads answer from the script; writes verify the fence and reconcile by key. */
 export class FakeSteward {
   readonly writes: RecordedWrite[] = [];
   readonly logsRead: number[] = [];
   readonly diffs: { base: string; head: string | undefined }[] = [];
   readonly permissionsAsked: string[] = [];
-  private readonly seenKeys = new Set<string>();
+  readonly durability: Durability;
 
-  constructor(private readonly s: FakeStewardScript = {}) {}
+  constructor(private readonly s: FakeStewardScript = {}) {
+    this.durability = s.durability ?? createInMemoryDurability(() => Date.now());
+  }
 
   ports(): StewardPorts {
-    return { reader: this.reader(), writer: this.writer(), change: this.change() };
+    return {
+      reader: this.reader(),
+      writer: this.writer(),
+      change: this.change(),
+      queue: this.durability.queue,
+    };
   }
 
   private fail(method: string): Result<never, AdapterError> | null {
@@ -83,23 +94,35 @@ export class FakeSteward {
     };
   }
 
-  private write(method: string, key: IdempotencyKey, args: unknown[]) {
+  private async write(
+    method: string,
+    fence: FenceToken,
+    key: IdempotencyKey,
+    args: unknown[],
+  ): Promise<Result<WriteOutcome, AdapterError>> {
     const failed = this.fail(method);
     if (failed) return failed;
-    this.writes.push({ method, key, args });
-    if (this.seenKeys.has(key)) return ok<WriteOutcome>("unchanged");
-    this.seenKeys.add(key);
+    const begun = await this.durability.sideEffects.begin(fence, key);
+    if (!begun.ok) {
+      return err({ kind: "failed", message: `${begun.error.kind}: ${begun.error.message}` });
+    }
+    this.writes.push({ method, fence, key, args });
+    if (begun.value.state === "done") return ok<WriteOutcome>("unchanged");
+    const done = await this.durability.sideEffects.finish(fence, key, { method });
+    if (!done.ok) {
+      return err({ kind: "failed", message: `${done.error.kind}: ${done.error.message}` });
+    }
     return ok<WriteOutcome>("done");
   }
 
   private writer(): StewardPorts["writer"] {
     return {
-      replyToReviewComment: async (key, pr, threadId, body) =>
-        this.write("replyToReviewComment", key, [pr, threadId, body]),
-      commentOnPull: async (key, pr, body) => this.write("commentOnPull", key, [pr, body]),
-      rerunJob: async (key, jobId) => this.write("rerunJob", key, [jobId]),
-      pushCommit: async (key, repoDir, branch, sha) =>
-        this.write("pushCommit", key, [repoDir, branch, sha]),
+      replyToReviewComment: (fence, key, pr, threadId, body) =>
+        this.write("replyToReviewComment", fence, key, [pr, threadId, body]),
+      commentOnPull: (fence, key, pr, body) => this.write("commentOnPull", fence, key, [pr, body]),
+      rerunJob: (fence, key, jobId) => this.write("rerunJob", fence, key, [jobId]),
+      pushCommit: (fence, key, repoDir, branch, sha) =>
+        this.write("pushCommit", fence, key, [repoDir, branch, sha]),
     };
   }
 

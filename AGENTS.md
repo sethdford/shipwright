@@ -31,14 +31,14 @@ to its commands.
 `bun run arch` enforces: F1 pure domain · F2 application never imports adapters or cli · F3 contexts
 only via `index.ts`; `src/` and `dashboard/` never import each other · F4 no cycles · F5 I/O (also
 aliased globals, `node:os`, `node:vm`, `node:module`, `bun:ffi`, computed imports, `eval`) only in `src/adapters`, `src/main.ts`,
-`src/cli.ts`, `src/testing` · F6 Agent SDK only in `adapters/agent` · F7 files ≤ 300 lines,
+`src/cli.ts`, `src/testing`, and no new ad-hoc JSON/JSONL state adapters (`F5-no-adhoc-json-state`) · F6 Agent SDK only in `adapters/agent` · F7 files ≤ 300 lines,
 functions ≤ 40 · F8 tests use `createTestEnv()` · F9 no GitHub token or permission bypass for agents ·
-F10 `gh` writes only in `src/adapters/github/gh-github-writer.ts` · F11 bash: no `eval`/`sh -c`/
+F10 `gh` writes only in `src/adapters/github/gh-github-writer.ts` (run-scoped `StewardWriter` calls enforce `FenceToken` + `IdempotencyKey` via `SideEffects`) · F11 bash: no `eval`/`sh -c`/
 `python -c` with expansions, no `curl | sh`, no `${{`, no `| grep -q`, no BSD `date -j`/`date -r` · F12 dashboard layers, subprocesses only in
 allowlisted services, no shell string from data · workflows never swallow gate or marker errors.
 Bash and `dashboard/server.ts` debt is ratcheted (`tools/arch/findings-baseline.json`): never add a
 finding; after removing some, run `bun tools/arch/ast-scan.ts --write-baseline`. Never suppress a rule
-in place. Enforced later: F10 in full (`FenceToken` on run-scoped writes, Wave 1b; all integrations, Wave 2).
+in place. Enforced later: F10 across all remaining integrations (Wave 2).
 
 ## Deployment modes and state
 

@@ -4,11 +4,12 @@
  * this repository, the round started from the PR's current head, and the round's change passes the
  * scan (no secret, and no focused test or conflict marker that would game CI). Then a fast-forward.
  */
-import { idempotencyKey } from "../../../shared/kernel/durability";
+import { type FenceToken, idempotencyKey } from "../../../shared/kernel/durability";
 import type { AdapterError } from "../../../shared/kernel/ports";
 import { err, ok, type Result } from "../../../shared/kernel/result";
 import { scanDiff } from "../domain/steward-scan";
 import type { StewardPorts } from "../ports";
+import { withStewardFence } from "./steward-lease";
 
 export interface PushRequest {
   readonly pr: number;
@@ -18,6 +19,8 @@ export interface PushRequest {
   readonly sha: string;
   /** The PR head the round started from. */
   readonly from: string;
+  /** Live lease fence when the caller already holds one; else a scoped PR lease is acquired. */
+  readonly fence?: FenceToken;
 }
 
 const BRANCH = /^(?!-)(?!.*\.\.)[A-Za-z0-9._/-]{1,200}$/;
@@ -35,7 +38,9 @@ export async function pushFix(
   const scanned = await scanRound(ports, req);
   if (!scanned.ok) return scanned;
   const key = idempotencyKey("steward", `pr${req.pr}`, "push", req.sha);
-  return ports.writer.pushCommit(key, req.repoDir, req.branch, req.sha);
+  return withStewardFence(ports.queue, req.pr, `push:${req.sha}`, req.fence, (fence) =>
+    ports.writer.pushCommit(fence, key, req.repoDir, req.branch, req.sha),
+  );
 }
 
 async function checkTarget(

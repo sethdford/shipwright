@@ -97,3 +97,9 @@ test("a failing read or diff refuses the push", async () => {
     expect(fake.writes).toEqual([]);
   }
 });
+
+test("pushFix passes an explicit fence straight through and fails on a stale fence", async () => {
+  const { r, fake } = await push({}, { fence: { workId: "expired", epoch: 1 } });
+  expect(r.ok).toBe(false);
+  expect(fake.writes).toEqual([]);
+});

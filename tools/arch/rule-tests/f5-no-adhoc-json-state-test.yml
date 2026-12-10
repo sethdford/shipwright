@@ -1,0 +1,17 @@
+id: F5-no-adhoc-json-state
+valid:
+  - 'export class DurabilityRoutingLog { async append(x: unknown) { return x; } }'
+  - 'export async function saveArtifact(path: string, text: string) { await writeFile(path, text); }'
+  - 'export function formatJson(x: unknown) { return JSON.stringify(x); }'
+  - 'export class SqliteRunJournal { save(x: unknown) { db.run("INSERT ?", [JSON.stringify(x)]); } }'
+invalid:
+  - 'export class JsonVerifierStore {}'
+  - 'export class JsonlRoutingLog {}'
+  - 'await writeFile(path, `${JSON.stringify(v)}\n`);'
+  - 'await appendFile(this.path, `${JSON.stringify(record)}\n`, "utf8");'
+  - 'writeFileSync("state.json", text);'
+  - 'await Bun.write("scores.jsonl", text);'
+  - 'await fs.promises.writeFile(path, JSON.stringify(data));'
+  - |
+    const encoded = JSON.stringify(state);
+    await writeFile(path, encoded);

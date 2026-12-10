@@ -48,7 +48,7 @@ DESCRIPTION
   default) uses the route; shadow logs it without applying; off skips the router.
 
 FILES
-  ~/.shipwright/routing/decisions.jsonl   one decision or outcome per line
+  $SHIPWRIGHT_STATE_DIR/durability.db   routing decisions and outcomes (RunJournal stream state:routing)
 
 EXIT CODES
   0  done      1  could not read or write the routing log      2  usage error`;

@@ -267,6 +267,28 @@ test("inspect --no-checks-ok takes yes or no", async () => {
   expect(r.code).toBe(2);
 });
 
+test("push and rerun accept --fence WORK_ID:EPOCH and reject malformed values", async () => {
+  for (const bad of ["no-colon", ":1", "w1:0", "w1:abc"]) {
+    expect((await run(["rerun", "--pr", "5", "--jobs", "4", "--fence", bad])).code).toBe(2);
+  }
+  const fake = new FakeSteward();
+  await fake.durability.queue.enqueue({ pool: "p", runId: "r5", dedupeKey: "k5", payload: {} });
+  const lease = await fake.durability.queue.claim("p", "w1", 5_000);
+  if (!lease.ok || !lease.value) throw new Error("expected lease");
+  const { workId, epoch } = lease.value.fence;
+  const okRun = await run(
+    ["rerun", "--pr", "5", "--jobs", "4", "--fence", `${workId}:${epoch}`],
+    fake,
+  );
+  expect(okRun.code).toBe(0);
+  expect(fake.writes[0]?.fence).toEqual({ workId, epoch });
+  const staleRun = await run(
+    ["rerun", "--pr", "5", "--jobs", "5", "--fence", `${workId}:99`],
+    fake,
+  );
+  expect(staleRun.code).toBe(1);
+});
+
 test("scan exit codes: pass 0, fix 4, block 3", async () => {
   const patch = (line: string) => `+++ b/src/a.ts\n@@ -0,0 +1,1 @@\n+${line}`;
   const pass = await run(["scan"], steward({ patch: "" }));

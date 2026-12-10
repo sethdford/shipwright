@@ -3,7 +3,7 @@
  * caller (the bash pipeline stage) runs a fix round through the patch handoff, then calls
  * `pushFix` (steward-push.ts), `postReplies` and `rerunJobs`, each an idempotent GitHub write.
  */
-import { idempotencyKey } from "../../../shared/kernel/durability";
+import { type FenceToken, idempotencyKey } from "../../../shared/kernel/durability";
 import type { AdapterError } from "../../../shared/kernel/ports";
 import { ok, type Result } from "../../../shared/kernel/result";
 import {
@@ -35,6 +35,7 @@ import {
   candidateWriters,
 } from "../domain/steward-reviews";
 import type { StewardPorts, StewardReader } from "../ports";
+import { withStewardFence } from "./steward-lease";
 
 export interface InspectRequest {
   readonly pr: number;
@@ -160,6 +161,8 @@ export interface ReplyRequest {
   readonly repliesText: string;
   /** False when the round committed nothing: a "fixed" report is then posted as no change. */
   readonly changed: boolean;
+  /** Live lease fence when the caller already holds one; else a scoped PR lease is acquired. */
+  readonly fence?: FenceToken;
 }
 
 export interface ReplyOutcome {
@@ -175,6 +178,18 @@ export async function postReplies(
   const replies = parseReplies(req.repliesText, new Set(req.offered.map((c) => c.id))).map((r) =>
     !req.changed && r.status === "fixed" ? { ...r, status: "declined" as const } : r,
   );
+  if (replies.length === 0) return ok({ replied: [], unhandled: req.offered.map((c) => c.id) });
+  return withStewardFence(ports.queue, req.pr, `reply:${req.sha}`, req.fence, (fence) =>
+    writeReplies(ports, req, replies, fence),
+  );
+}
+
+async function writeReplies(
+  ports: StewardPorts,
+  req: ReplyRequest,
+  replies: readonly FixerReply[],
+  fence: FenceToken,
+): Promise<Result<ReplyOutcome, AdapterError>> {
   const byId = new Map(req.offered.map((c) => [c.id, c]));
   const inline = replies.filter((r) => byId.get(r.id)?.kind === "inline");
   const rest = replies.filter((r) => byId.get(r.id)?.kind !== "inline");
@@ -182,6 +197,7 @@ export async function postReplies(
     const c = byId.get(r.id) as ActionableComment;
     const key = idempotencyKey("steward", `pr${req.pr}`, "reply", String(r.id), req.sha);
     const posted = await ports.writer.replyToReviewComment(
+      fence,
       key,
       req.pr,
       c.threadId,
@@ -189,7 +205,7 @@ export async function postReplies(
     );
     if (!posted.ok) return posted;
   }
-  const summary = await postSummary(ports, req, rest);
+  const summary = await postSummary(ports, req, rest, fence);
   if (!summary.ok) return summary;
   const replied = new Set(replies.map((r) => r.id));
   return ok({
@@ -202,11 +218,17 @@ async function postSummary(
   ports: StewardPorts,
   req: ReplyRequest,
   replies: readonly FixerReply[],
+  fence: FenceToken,
 ): Promise<Result<void, AdapterError>> {
   if (replies.length === 0) return ok(undefined);
   const ids = replies.map((r) => String(r.id)).join("-");
   const key = idempotencyKey("steward", `pr${req.pr}`, "summary", ids, req.sha);
-  const posted = await ports.writer.commentOnPull(key, req.pr, summaryBody(replies, req.sha));
+  const posted = await ports.writer.commentOnPull(
+    fence,
+    key,
+    req.pr,
+    summaryBody(replies, req.sha),
+  );
   return posted.ok ? ok(undefined) : posted;
 }
 
@@ -214,15 +236,20 @@ export async function rerunJobs(
   ports: StewardPorts,
   pr: number,
   jobIds: readonly number[],
+  fence?: FenceToken,
 ): Promise<Result<readonly number[], AdapterError>> {
-  const done: number[] = [];
-  for (const id of jobIds) {
-    const r = await ports.writer.rerunJob(
-      idempotencyKey("steward", `pr${pr}`, "rerun", String(id)),
-      id,
-    );
-    if (!r.ok) return r;
-    done.push(id);
-  }
-  return ok(done);
+  if (jobIds.length === 0) return ok([]);
+  return withStewardFence(ports.queue, pr, `rerun:${jobIds.join(",")}`, fence, async (live) => {
+    const done: number[] = [];
+    for (const id of jobIds) {
+      const r = await ports.writer.rerunJob(
+        live,
+        idempotencyKey("steward", `pr${pr}`, "rerun", String(id)),
+        id,
+      );
+      if (!r.ok) return r;
+      done.push(id);
+    }
+    return ok(done);
+  });
 }

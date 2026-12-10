@@ -41,6 +41,17 @@ const PINNED: Record<string, { ratchet: boolean; files: string[]; ignores: strin
     files: ["src/**/*.ts"],
     ignores: ["src/adapters/**", "src/testing/**", "src/main.ts", "src/cli.ts", "src/**/*.test.ts"],
   },
+  "F5-no-adhoc-json-state": {
+    ratchet: false,
+    files: ["src/adapters/**/*.ts", "src/adapters/**/*.mts", "src/adapters/**/*.cts"],
+    ignores: [
+      "src/adapters/**/*.test.ts",
+      "src/adapters/state/file-pause-flag.ts",
+      "src/adapters/state/json-cost-ledger.ts",
+      "src/adapters/bench/jsonl-bench-store.ts",
+      "src/adapters/env/fs-env-cache.ts",
+    ],
+  },
   "F6-agent-sdk-only-in-adapter": {
     ratchet: false,
     files: ["src/**/*.ts"],
