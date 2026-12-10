@@ -74,6 +74,24 @@ test("callbacks are named by callee and argument index", () => {
   expect(ids(text)).toEqual(["z.ts#f", "z.ts#f.<setTimeout-arg0>", "z.ts#f.<map-arg0>"]);
 });
 
+test("handles overloads, abstract methods, private methods, comments and unicode prefixes", () => {
+  const text = [
+    `function ov(x: number): number;`,
+    `function ov(x: string): string;`,
+    `function ov(x: number | string) ${body(1)}`,
+    `abstract class Base { abstract go(): void; /* — café — */ get val() ${body(1)} #priv() ${body(1)} }`,
+    `function run() { foo(a, /* c */ () => ${body(1)},); new Thing(1, () => ${body(1)}); }`,
+  ].join("\n");
+  expect(ids(text)).toEqual([
+    "z.ts#ov",
+    "z.ts#Base.get:val",
+    "z.ts#Base.#priv",
+    "z.ts#run",
+    "z.ts#run.<foo-arg1>",
+    "z.ts#run.<Thing-arg1>",
+  ]);
+});
+
 test("inserting a small callback above a large one keeps the large one's id", () => {
   const large = `setTimeout(() => ${body(50)}, 1);`;
   const before = measure("z.ts", `function f() { ${large} }`).functions;

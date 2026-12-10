@@ -1,5 +1,5 @@
 import type { AdapterError } from "../../../shared/kernel/ports";
-import { err, ok, type Result } from "../../../shared/kernel/result";
+import { ok, type Result } from "../../../shared/kernel/result";
 import { NO_CONFIG, parseProofConfig } from "../domain/proof/config";
 import { detectApp } from "../domain/proof/detect";
 import { type ProofPlan, planProof, type WebPlan } from "../domain/proof/plan";

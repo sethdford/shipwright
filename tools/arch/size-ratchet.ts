@@ -1,7 +1,7 @@
 import { join, resolve } from "node:path";
 import { Glob } from "bun";
-import ts from "typescript";
 import { baselineAt, risesAgainst } from "./baseline-history";
+import { extractFunctions, scanFiles, scanSource } from "./size-ratchet-ast";
 
 export const FILE_LIMIT = 300;
 export const FUNCTION_LIMIT = 40;
@@ -18,49 +18,7 @@ export interface Baseline {
   readonly functions: Record<string, number>;
 }
 
-function propName(name: ts.PropertyName | ts.BindingName): string | undefined {
-  if (ts.isIdentifier(name) || ts.isStringLiteral(name) || ts.isNumericLiteral(name)) {
-    return name.text;
-  }
-  if (ts.isPrivateIdentifier(name)) return name.text;
-  if (ts.isComputedPropertyName(name)) return `[${name.expression.getText()}]`;
-  return undefined;
-}
-
-/** Name given to the value by its parent: `const x = ...` or `{ x: ... }`. */
-function bindingName(node: ts.Node): string | undefined {
-  const parent = node.parent;
-  if (parent && (ts.isVariableDeclaration(parent) || ts.isPropertyAssignment(parent))) {
-    return propName(parent.name);
-  }
-  return undefined;
-}
-
-function calleeName(call: ts.CallExpression | ts.NewExpression): string {
-  const e = call.expression;
-  if (ts.isIdentifier(e)) return e.text;
-  if (ts.isPropertyAccessExpression(e)) return e.name.text;
-  return "call";
-}
-
-function nameOf(node: ts.Node): string {
-  if (ts.isConstructorDeclaration(node)) return "constructor";
-  const own = (node as { name?: ts.PropertyName }).name;
-  const ownName = own ? propName(own) : undefined;
-  if (ownName !== undefined) {
-    if (ts.isGetAccessorDeclaration(node)) return `get:${ownName}`;
-    if (ts.isSetAccessorDeclaration(node)) return `set:${ownName}`;
-    return ownName;
-  }
-  const bound = bindingName(node);
-  if (bound !== undefined) return bound;
-  const parent = node.parent;
-  if (parent && (ts.isCallExpression(parent) || ts.isNewExpression(parent))) {
-    const index = parent.arguments?.indexOf(node as ts.Expression) ?? -1;
-    if (index >= 0) return `<${calleeName(parent)}-arg${index}>`;
-  }
-  return "anon";
-}
+const countLines = (text: string) => text.split("\n").length - (text.endsWith("\n") ? 1 : 0);
 
 /**
  * Ids are `file#Scope.name` (classes, object literals and enclosing functions are scopes;
@@ -69,34 +27,11 @@ function nameOf(node: ts.Node): string {
  * lines of the functions nested inside it.
  */
 export function measure(file: string, text: string): Measurement {
-  const sf = ts.createSourceFile(file, text, ts.ScriptTarget.Latest, true);
-  const functions: { id: string; lines: number }[] = [];
-  const seen = new Map<string, number>();
-  const lineOf = (pos: number) => sf.getLineAndCharacterOfPosition(pos).line;
-  const visit = (node: ts.Node, scope: readonly string[]): void => {
-    let inner = scope;
-    if (ts.isFunctionLike(node) && "body" in node && node.body) {
-      const name = nameOf(node);
-      const qualified = [...scope, name].join(".");
-      const n = (seen.get(qualified) ?? 0) + 1;
-      seen.set(qualified, n);
-      const start = lineOf(node.getStart());
-      functions.push({
-        id: `${file}#${qualified}${n > 1 ? `#${n}` : ""}`,
-        lines: lineOf(node.getEnd()) - start + 1,
-      });
-      inner = [...scope, name];
-    } else if (ts.isClassLike(node)) {
-      inner = [...scope, node.name?.text ?? bindingName(node) ?? "anon"];
-    } else if (ts.isObjectLiteralExpression(node)) {
-      const bound = bindingName(node);
-      if (bound !== undefined) inner = [...scope, bound];
-    }
-    ts.forEachChild(node, (child) => visit(child, inner));
+  return {
+    file,
+    fileLines: countLines(text),
+    functions: extractFunctions(file, scanSource(file, text)),
   };
-  visit(sf, []);
-  const lines = text.split("\n").length - (text.endsWith("\n") ? 1 : 0);
-  return { file, fileLines: lines, functions };
 }
 
 function over(
@@ -176,12 +111,19 @@ export function nextBaseline(
 }
 
 async function measureAll(): Promise<Measurement[]> {
-  const out: Measurement[] = [];
+  const files: string[] = [];
   for await (const file of new Glob("src/**/*.ts").scan(ROOT)) {
-    if (file.endsWith(".test.ts")) continue;
-    out.push(measure(file, await Bun.file(join(ROOT, file)).text()));
+    if (!file.endsWith(".test.ts")) files.push(file);
   }
-  return out.sort((a, b) => a.file.localeCompare(b.file));
+  files.sort((a, b) => a.localeCompare(b));
+  const byFile = scanFiles(files);
+  return Promise.all(
+    files.map(async (file) => ({
+      file,
+      fileLines: countLines(await Bun.file(join(ROOT, file)).text()),
+      functions: extractFunctions(file, byFile.get(file) ?? []),
+    })),
+  );
 }
 
 if (import.meta.main) {

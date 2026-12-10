@@ -30,7 +30,7 @@ test("a notice-mode gate's later steps must carry the strict allowed term", () =
 `,
   );
   expect(findGateOrder("a.yml", ok)).toEqual([]);
-  const bare = wf(gates("g") + "      - name: leak\n        run: echo leaked\n");
+  const bare = wf(`${gates("g")}      - name: leak\n        run: echo leaked\n`);
   expect(findGateOrder("a.yml", bare).join("\n")).toContain("leak");
 });
 
@@ -45,7 +45,7 @@ test("a notice-mode gate needs an id", () => {
 
 test("fail-mode gates impose no ordering rule on other steps", () => {
   expect(
-    findGateOrder("a.yml", wf(gates("g", "fail") + "      - name: after\n        run: echo\n")),
+    findGateOrder("a.yml", wf(`${gates("g", "fail")}      - name: after\n        run: echo\n`)),
   ).toEqual([]);
 });
 
@@ -80,7 +80,7 @@ test("reviewer mutation: `need || x` is caught, in both rules", () => {
   expect(
     findGateOrder(
       "a.yml",
-      wf(gates("g") + `      - name: x\n        if: ${GOOD} || true\n        run: echo\n`),
+      wf(`${gates("g")}      - name: x\n        if: ${GOOD} || true\n        run: echo\n`),
     ),
   ).not.toEqual([]);
 });
@@ -90,7 +90,7 @@ test("reviewer mutation: `!(need)` is caught, in both rules", () => {
   expect(
     findGateOrder(
       "a.yml",
-      wf(gates("g") + `      - name: x\n        if: "!(${GOOD})"\n        run: echo\n`),
+      wf(`${gates("g")}      - name: x\n        if: "!(${GOOD})"\n        run: echo\n`),
     ),
   ).not.toEqual([]);
 });
