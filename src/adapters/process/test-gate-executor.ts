@@ -11,12 +11,14 @@ export class TestGateExecutor implements TestExecutor {
     private readonly runner: ProcessRunner,
     private readonly gateScript: string,
     private readonly cwd: string,
+    private readonly env?: Readonly<Record<string, string>>,
   ) {}
 
   run(argv: readonly string[], timeoutMs: number): Promise<ProcessResult> {
     return runOrFail(this.runner, {
       argv: ["bash", this.gateScript, ...argv],
       cwd: this.cwd,
+      env: this.env,
       timeoutMs,
     });
   }
