@@ -58,6 +58,33 @@ function failureStep(tier: Tier, previous: string | undefined): Step {
   return { tier: up, notes: [`retry after ${previous} failure; ${tier} -> ${up}`] };
 }
 
+function modelRank(model: string): number | undefined {
+  const m = model.toLowerCase();
+  if (m === "haiku" || m.includes("haiku")) return 0;
+  if (m === "sonnet" || m.includes("sonnet")) return 1;
+  if (m === "opus" || m.includes("opus")) return 2;
+  return undefined;
+}
+
+function escalateStep(tier: Tier, escalateFrom: string | undefined): Step {
+  if (escalateFrom === undefined) return { tier, notes: [] };
+  const fromRank = modelRank(escalateFrom);
+  if (fromRank === undefined) return { tier, notes: [] };
+  let next = tier;
+  while ((modelRank(ROUTING_V1[next].model) ?? 0) <= fromRank && next !== "xl") {
+    const stepped = tierUp(next);
+    if (stepped === next) break;
+    next = stepped;
+  }
+  if (next === tier && (modelRank(ROUTING_V1[next].model) ?? 0) <= fromRank) {
+    return { tier, notes: [`escalate: already at top model (${ROUTING_V1[next].model})`] };
+  }
+  return {
+    tier: next,
+    notes: [`escalate from ${escalateFrom}: ${tier} -> ${next} (${ROUTING_V1[next].model})`],
+  };
+}
+
 const money = (usd: number): string => `$${usd.toFixed(2)}`;
 
 /** Tighten-only fit to the money left today: fewer attempts first, then a lower cap. */
@@ -93,9 +120,10 @@ export function decideRoute(req: DecideRequest, history: readonly RoutedRun[]): 
   const prior = difficultyPrior(f);
   const byHistory = historyStep(prior.tier, bucketOf(f.kind, prior.tier), history);
   const byFailure = failureStep(byHistory.tier, req.inputs.previousFailure);
-  const fitted = fitBudget(ROUTING_V1[byFailure.tier], req.inputs.remainingUsd);
+  const byEscalate = escalateStep(byFailure.tier, req.inputs.escalateFrom);
+  const fitted = fitBudget(ROUTING_V1[byEscalate.tier], req.inputs.remainingUsd);
   const spent = req.inputs.remainingUsd !== undefined && req.inputs.remainingUsd <= 0;
-  const advice = TIER_ADVICE[byFailure.tier];
+  const advice = TIER_ADVICE[byEscalate.tier];
   return {
     kind: "decision",
     schema: 1,
@@ -109,12 +137,12 @@ export function decideRoute(req: DecideRequest, history: readonly RoutedRun[]): 
     difficulty: {
       score: prior.score,
       prior: prior.tier,
-      tier: byFailure.tier,
+      tier: byEscalate.tier,
       reasons: prior.reasons,
     },
     route: fitted.route,
     applied: applyOverrides(fitted.route, req.inputs),
-    adjustments: [...byHistory.notes, ...byFailure.notes, ...fitted.notes],
+    adjustments: [...byHistory.notes, ...byFailure.notes, ...byEscalate.notes, ...fitted.notes],
     action: spent ? "defer" : "build",
     ...(advice === undefined ? {} : { advice }),
   };

@@ -35,11 +35,11 @@ export function parseRouteFlags(
   return { values, json };
 }
 
-/** SHIPWRIGHT_ROUTER or --mode: shadow (default) or apply. "off" is handled by the bash caller. */
+/** SHIPWRIGHT_ROUTER or --mode: apply (default) or shadow. "off" is handled by the bash caller. */
 export function modeOf(flag: string | undefined, env: string | undefined): RouterMode | string {
-  const raw = (flag ?? env ?? "shadow").trim().toLowerCase();
-  if (raw === "" || raw === "shadow") return "shadow";
-  if (raw === "apply") return "apply";
+  const raw = (flag ?? env ?? "apply").trim().toLowerCase();
+  if (raw === "" || raw === "apply") return "apply";
+  if (raw === "shadow") return "shadow";
   return `mode must be shadow or apply, not ${raw}`;
 }
 

@@ -406,7 +406,7 @@ main() {
             exec "$SCRIPT_DIR/sw-linear.sh" "$@"
             ;;
         model)
-            exec "$SCRIPT_DIR/sw-model-router.sh" "$@"
+            run_ts route "$@"
             ;;
         tracker)
             exec "$SCRIPT_DIR/sw-tracker.sh" "$@"

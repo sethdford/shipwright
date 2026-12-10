@@ -10,18 +10,20 @@ const req = (
   more: {
     remainingUsd?: number;
     previousFailure?: string;
+    escalateFrom?: string;
     overrides?: RouteOverrides;
     labels?: string[];
   } = {},
 ): DecideRequest => ({
   id: "rt-1",
   at: "2026-11-26T00:00:00.000Z",
-  mode: "shadow",
+  mode: "apply",
   inputs: {
     features: extractFeatures({ title, body: "", labels: more.labels ?? [] }),
     overrides: more.overrides ?? {},
     ...(more.remainingUsd === undefined ? {} : { remainingUsd: more.remainingUsd }),
     ...(more.previousFailure === undefined ? {} : { previousFailure: more.previousFailure }),
+    ...(more.escalateFrom === undefined ? {} : { escalateFrom: more.escalateFrom }),
   },
 });
 
@@ -67,6 +69,22 @@ describe("decideRoute", () => {
     expect(
       decideRoute(req("docs: fix typo", { previousFailure: "execution" }), []).difficulty.tier,
     ).toBe("trivial");
+  });
+
+  test("escalateFrom steps up tiers until the model is strictly stronger", () => {
+    const fromHaiku = decideRoute(req("docs: fix typo", { escalateFrom: "haiku" }), []);
+    expect(fromHaiku.applied.model).toBe("sonnet");
+    const fromSonnet = decideRoute(req("docs: fix typo", { escalateFrom: "sonnet" }), []);
+    expect(fromSonnet.difficulty.tier).toBe("medium");
+    expect(fromSonnet.applied.model).toBe("opus");
+    const fromFullId = decideRoute(
+      req("docs: fix typo", { escalateFrom: "claude-sonnet-5-5" }),
+      [],
+    );
+    expect(fromFullId.applied.model).toBe("opus");
+    const fromOpus = decideRoute(req("feat: x", { labels: ["size/XL"], escalateFrom: "opus" }), []);
+    expect(fromOpus.applied.model).toBe("opus");
+    expect(fromOpus.adjustments.some((n) => n.includes("already at top model"))).toBe(true);
   });
 
   test("no money left defers the run; xl work carries split advice", () => {

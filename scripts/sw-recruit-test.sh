@@ -1050,11 +1050,12 @@ else
     fail "pipeline.sh missing agent_id in pipeline.completed"
 fi
 
-test_case "sw-pipeline.sh has recruit model selection"
-if grep -q "sw-recruit.sh.*match.*--json" "${SCRIPT_DIR}/sw-pipeline.sh" "${SCRIPT_DIR}"/lib/pipeline-*.sh 2>/dev/null; then
+test_case "sw-pipeline.sh delegates model selection to TS router (not legacy recruit override)"
+if ! grep -q "sw-recruit.sh.*match.*--json" "${SCRIPT_DIR}/sw-pipeline.sh" "${SCRIPT_DIR}"/lib/pipeline-*.sh 2>/dev/null \
+    && grep -q "pipeline-router.sh" "${SCRIPT_DIR}/sw-pipeline.sh" 2>/dev/null; then
     pass
 else
-    fail "pipeline.sh missing recruit model selection"
+    fail "pipeline should delegate model selection to pipeline-router.sh without legacy recruit override"
 fi
 
 test_case "sw-pipeline.sh has auto-ingest after completion"

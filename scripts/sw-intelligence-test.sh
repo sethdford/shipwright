@@ -291,24 +291,13 @@ test_compose_pipeline_schema() {
 test_recommend_model_valid() {
     local result
 
-    # High complexity, critical stage → opus
-    result=$(intelligence_recommend_model "plan" 9 100)
-    assert_json_key "$result" ".model" "opus" "plan stage + high complexity = opus" &&
-
-    # Low complexity, simple stage → haiku
-    result=$(intelligence_recommend_model "intake" 2 100)
-    assert_json_key "$result" ".model" "haiku" "intake + low complexity = haiku" &&
-
-    # Medium complexity, build stage → sonnet
+    # Delegates to TS shipwright route decide (#8813) and returns valid model + reason
     result=$(intelligence_recommend_model "build" 5 100)
-    assert_json_key "$result" ".model" "sonnet" "build + medium complexity = sonnet" &&
-
-    # Budget constrained → haiku
-    result=$(intelligence_recommend_model "review" 9 3)
-    assert_json_key "$result" ".model" "haiku" "budget < 5 = haiku" &&
-
-    # All results should have reason field
-    assert_json_has_key "$result" "reason" "has reason field"
+    local model
+    model=$(echo "$result" | jq -r '.model // ""')
+    [[ "$model" =~ ^(haiku|sonnet|opus)$ ]] || { echo "Expected valid model alias, got: $model"; return 1; }
+    assert_json_has_key "$result" "reason" "has reason field" &&
+    assert_json_has_key "$result" "source" "has source field"
 }
 
 # ──────────────────────────────────────────────────────────────────────────────

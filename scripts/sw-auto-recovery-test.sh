@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # ╔═══════════════════════════════════════════════════════════════════════════╗
-# ║  sw-auto-recovery-test.sh — Auto Recovery System Test Suite             ║
+# ║  sw-auto-recovery-test.sh — Auto Recovery System Test Suite (#8815)     ║
 # ╚═══════════════════════════════════════════════════════════════════════════╝
 set -euo pipefail
 
@@ -10,7 +10,6 @@ sw_test_isolate
 PASS=0
 FAIL=0
 
-# ─── Test helpers ───────────────────────────────────────────────────────────
 assert_equals() {
     local expected="$1" actual="$2" description="${3:-}"
     if [[ "$expected" == "$actual" ]]; then
@@ -49,91 +48,81 @@ assert_file_exists() {
     fi
 }
 
-# ─── Setup ──────────────────────────────────────────────────────────────────
-TMPDIR_TEST=$(mktemp -d 2>/dev/null || mktemp -d "${TMPDIR:-/tmp}/auto-recovery-test-XXXXXX" 2>/dev/null || echo "${TMPDIR:-/tmp}/auto-recovery-test-$$")
+TMPDIR_TEST=$(mktemp -d 2>/dev/null || echo "${TMPDIR:-/tmp}/auto-recovery-test-$$")
 mkdir -p "$TMPDIR_TEST" 2>/dev/null || true
 trap 'rm -rf "$TMPDIR_TEST"; sw_test_teardown' EXIT
 
-# Override state/log paths to temp
 export RECOVERY_STATE_FILE="$TMPDIR_TEST/recovery-state.json"
 export RECOVERY_PATTERNS_FILE="$TMPDIR_TEST/recovery-patterns.json"
 export RECOVERY_LOG_FILE="$TMPDIR_TEST/recovery-log.jsonl"
 export RECOVERY_MAX_ATTEMPTS=4
+unset ARTIFACTS_DIR
 
-# Source the module
 source "$SCRIPT_DIR/lib/auto-recovery.sh"
 
-# ─── Test: classify syntax error ──────────────────────────────────────────
-test_classify_syntax_error() {
+test_classify_auth() {
     local result
-    result=$(recovery_classify_error "SyntaxError: Unexpected token }")
-    assert_equals "syntax_error" "$result" "classifies syntax error"
+    result=$(recovery_classify_error "Invalid API key · Please run /login")
+    assert_equals "auth" "$result" "delegates auth error to TS classifier"
 }
 
-# ─── Test: classify type error ────────────────────────────────────────────
-test_classify_type_error() {
+test_classify_environment() {
     local result
-    result=$(recovery_classify_error "TypeError: Cannot find name 'foo'")
-    assert_equals "type_error" "$result" "classifies type error"
+    result=$(recovery_classify_error "bun: command not found")
+    assert_equals "environment" "$result" "delegates environment error to TS classifier"
 }
 
-# ─── Test: classify import error ──────────────────────────────────────────
-test_classify_import_error() {
+test_classify_transient() {
     local result
-    result=$(recovery_classify_error "Error: Cannot find module './missing'")
-    assert_equals "import_error" "$result" "classifies import error"
+    result=$(recovery_classify_error "API Error: 503 Service Unavailable")
+    assert_equals "transient" "$result" "delegates transient error to TS classifier"
 }
 
-# ─── Test: classify timeout ──────────────────────────────────────────────
-test_classify_timeout() {
+test_classify_invalid_input() {
     local result
-    result=$(recovery_classify_error "Error: Operation timed out after 30s")
-    assert_equals "timeout" "$result" "classifies timeout error"
+    result=$(recovery_classify_error "GraphQL: Could not resolve to an Issue with the number 999.")
+    assert_equals "invalid_input" "$result" "delegates invalid_input to TS classifier"
 }
 
-# ─── Test: classify permission error ─────────────────────────────────────
-test_classify_permission() {
+test_classify_run_record() {
+    local art="$TMPDIR_TEST/art"
+    mkdir -p "$art"
+    echo '{"class":"max_turns","fingerprint":"max_turns:1234","action":"retry","reason":"cap"}' > "$art/failure-classification.json"
     local result
-    result=$(recovery_classify_error "Error: Permission denied (EACCES)")
-    assert_equals "permission_error" "$result" "classifies permission error"
+    result=$(ARTIFACTS_DIR="$art" SW_BUN=/nonexistent/bun recovery_classify_error "ignored text")
+    assert_equals "max_turns" "$result" "reads single failure-classification.json run record without re-spawning bun"
 }
 
-# ─── Test: classify test assertion ────────────────────────────────────────
-test_classify_assertion() {
-    local result
-    result=$(recovery_classify_error "AssertionError: Expected 5 to equal 10")
-    assert_equals "test_assertion" "$result" "classifies test assertion"
-}
-
-# ─── Test: classify empty input returns unknown ──────────────────────────
 test_classify_empty() {
     local result
     result=$(recovery_classify_error "")
     assert_equals "unknown" "$result" "empty input classified as unknown"
 }
 
-# ─── Test: classify null reference ───────────────────────────────────────
-test_classify_null() {
+test_classify_unknown() {
     local result
-    result=$(recovery_classify_error "ReferenceError: undefined is not a function")
-    assert_equals "null_reference" "$result" "classifies null/undefined reference"
+    result=$(recovery_classify_error "AssertionError: Expected 5 to equal 10")
+    assert_equals "unknown" "$result" "generic assertion error classified as unknown"
 }
 
-# ─── Test: recovery_get_strategy returns strategy for known category ─────
-test_get_strategy() {
+test_get_strategy_auth() {
     local result
-    result=$(recovery_get_strategy "syntax_error")
-    assert_contains "retry_with_context" "$result" "syntax_error gets retry_with_context strategy"
+    result=$(recovery_get_strategy "auth")
+    assert_contains "flag_human" "$result" "auth gets flag_human strategy"
 }
 
-# ─── Test: recovery_get_strategy returns flag_human for permission ───────
-test_get_strategy_permission() {
+test_get_strategy_environment() {
     local result
-    result=$(recovery_get_strategy "permission_error")
-    assert_contains "flag_human" "$result" "permission_error gets flag_human strategy"
+    result=$(recovery_get_strategy "environment")
+    assert_contains "retry_with_cleanup" "$result" "environment gets retry_with_cleanup strategy"
 }
 
-# ─── Test: recovery_attempt succeeds on first try ────────────────────────
+test_get_strategy_max_turns() {
+    local result
+    result=$(recovery_get_strategy "max_turns")
+    assert_contains "escalate_model" "$result" "max_turns gets escalate_model strategy"
+}
+
 test_attempt_succeeds() {
     rm -f "$RECOVERY_STATE_FILE"
     local result=0
@@ -142,9 +131,14 @@ test_attempt_succeeds() {
     assert_file_exists "$RECOVERY_STATE_FILE" "recovery creates state file"
 }
 
-# ─── Test: recovery_attempt exhaustion ───────────────────────────────────
+test_attempt_auth_flags_human() {
+    rm -f "$RECOVERY_STATE_FILE"
+    local result=0
+    recovery_attempt "Invalid API key · Please run /login" "$TMPDIR_TEST" "" >/dev/null 2>&1 || result=$?
+    assert_equals "1" "$result" "recovery_attempt flags human (no retry) on auth error"
+}
+
 test_attempt_exhaustion() {
-    # Set state to max attempts already used
     mkdir -p "$(dirname "$RECOVERY_STATE_FILE")"
     echo '{"attempts":4,"history":[],"current_model":"","escalation_level":0}' > "$RECOVERY_STATE_FILE"
     local result=0
@@ -152,9 +146,7 @@ test_attempt_exhaustion() {
     assert_equals "1" "$result" "recovery fails when attempts exhausted"
 }
 
-# ─── Test: recovery_reset clears state ───────────────────────────────────
 test_reset() {
-    # Create state with some attempts
     mkdir -p "$(dirname "$RECOVERY_STATE_FILE")"
     echo '{"attempts":3,"history":[{"attempt":1}],"current_model":"sonnet","escalation_level":1}' > "$RECOVERY_STATE_FILE"
     recovery_reset >/dev/null 2>&1
@@ -163,7 +155,6 @@ test_reset() {
     assert_equals "0" "$attempts" "reset clears attempt counter to 0"
 }
 
-# ─── Test: recovery_before_circuit_breaker with error log ────────────────
 test_before_circuit_breaker() {
     rm -f "$RECOVERY_STATE_FILE"
     local error_log="$TMPDIR_TEST/error-log.jsonl"
@@ -173,31 +164,29 @@ test_before_circuit_breaker() {
     assert_equals "0" "$result" "before_circuit_breaker recovers from error log"
 }
 
-# ─── Test: recovery_before_circuit_breaker with no error ─────────────────
 test_before_circuit_breaker_no_error() {
     local result=0
     recovery_before_circuit_breaker "" "$TMPDIR_TEST" "" >/dev/null 2>&1 || result=$?
     assert_equals "1" "$result" "before_circuit_breaker fails with no error context"
 }
 
-# ─── Test: module guard ──────────────────────────────────────────────────
 test_module_guard() {
     assert_equals "1" "$_AUTO_RECOVERY_LOADED" "module guard variable is set"
 }
 
-# ─── Main ───────────────────────────────────────────────────────────────────
 echo "sw-auto-recovery-test.sh"
-test_classify_syntax_error
-test_classify_type_error
-test_classify_import_error
-test_classify_timeout
-test_classify_permission
-test_classify_assertion
+test_classify_auth
+test_classify_environment
+test_classify_transient
+test_classify_invalid_input
+test_classify_run_record
 test_classify_empty
-test_classify_null
-test_get_strategy
-test_get_strategy_permission
+test_classify_unknown
+test_get_strategy_auth
+test_get_strategy_environment
+test_get_strategy_max_turns
 test_attempt_succeeds
+test_attempt_auth_flags_human
 test_attempt_exhaustion
 test_reset
 test_before_circuit_breaker

@@ -232,8 +232,14 @@ _stage_test_show_failures() {
 # exited with status N") and its last stderr lines. Agent output never reaches this log (the loop keeps
 # it in its own logs), but the lines are still shown as data, never run.
 _build_loop_failure_lines() {
-    local log="$1" line
+    local log="$1" line clean esc
     [[ -s "$log" ]] || return 0
+    esc="$(printf '\033')"
+    # Surface fatal CLI lines at column 0 without "  loop: " so the classifier sees the structured prefix (#8714).
+    while IFS= read -r line; do
+        clean=$(printf '%s' "$line" | LC_ALL=C sed -E "s/${esc}\[[0-9;?]*[A-Za-z]//g; s/^[[:space:]]*(✗|✘|×)[[:space:]]*//")
+        [[ -n "$clean" ]] && error "${clean:0:300}"
+    done < <(LC_ALL=C sed -E "s/${esc}\[[0-9;?]*[A-Za-z]//g" "$log" 2>/dev/null         | grep -E '(Fatal CLI error:|CLI exited [0-9]+ with minimal output:)' | tail -3 | awk '!seen[$0]++')
     while IFS= read -r line; do
         error "  loop: ${line:0:300}"
     done < <({ grep -E '^ERROR: ' "$log" | tail -5; tail -n 5 "$log"; } 2>/dev/null | awk '!seen[$0]++')
@@ -548,23 +554,6 @@ ${_skill_prompts}
         build_model="$CLAUDE_MODEL"
     fi
 
-    # Recruit-powered model selection (when no explicit override)
-    # W2-07: recruit's model override is off unless SW_LEGACY_MODEL_ROUTING=true.
-    if [[ "${SW_LEGACY_MODEL_ROUTING:-false}" == "true" ]] && [[ -z "$MODEL" ]] && [[ -x "$SCRIPT_DIR/sw-recruit.sh" ]]; then
-        local _recruit_goal="${GOAL:-}"
-        if [[ -n "$_recruit_goal" ]]; then
-            local _recruit_match
-            _recruit_match=$(bash "$SCRIPT_DIR/sw-recruit.sh" match --json "$_recruit_goal" 2>/dev/null) || true
-            if [[ -n "$_recruit_match" ]]; then
-                local _recruit_model
-                _recruit_model=$(echo "$_recruit_match" | jq -r '.model // ""' 2>/dev/null) || true
-                if [[ -n "$_recruit_model" && "$_recruit_model" != "null" && "$_recruit_model" != "" ]]; then
-                    info "Recruit recommends model: ${CYAN}${_recruit_model}${RESET} for this task"
-                    build_model="$_recruit_model"
-                fi
-            fi
-        fi
-    fi
 
     [[ -n "$test_cmd" && "$test_cmd" != "null" ]] && loop_args+=(--test-cmd "$test_cmd")
     for _extra_tc in "${additional_cmds[@]+"${additional_cmds[@]}"}"; do

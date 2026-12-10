@@ -60,9 +60,6 @@ source "$SCRIPT_DIR/lib/test-gate-baseline.sh"
 [[ -f "$SCRIPT_DIR/lib/context-budget.sh" ]] && source "$SCRIPT_DIR/lib/context-budget.sh" 2>/dev/null || true
 # Convergence detection and scoring (issue #203)
 [[ -f "$SCRIPT_DIR/lib/convergence.sh" ]] && source "$SCRIPT_DIR/lib/convergence.sh" 2>/dev/null || true
-# Error actionability scoring and enhancement for better error context
-# shellcheck source=lib/error-actionability.sh
-[[ -f "$SCRIPT_DIR/lib/error-actionability.sh" ]] && source "$SCRIPT_DIR/lib/error-actionability.sh" 2>/dev/null || true
 # Autonomous error recovery with model escalation
 # shellcheck source=lib/auto-recovery.sh
 [[ -f "$SCRIPT_DIR/lib/auto-recovery.sh" ]] && source "$SCRIPT_DIR/lib/auto-recovery.sh" 2>/dev/null || true
@@ -80,7 +77,6 @@ source "$SCRIPT_DIR/lib/test-gate-baseline.sh"
 [[ -f "$SCRIPT_DIR/lib/rl-optimizer.sh" ]] && source "$SCRIPT_DIR/lib/rl-optimizer.sh" 2>/dev/null || true
 # Autoresearch RL modules (Phase 8): reward aggregation, bandit selection, policy learning
 [[ -f "$SCRIPT_DIR/lib/reward-aggregator.sh" ]] && source "$SCRIPT_DIR/lib/reward-aggregator.sh" 2>/dev/null || true
-[[ -f "$SCRIPT_DIR/lib/bandit-selector.sh" ]] && source "$SCRIPT_DIR/lib/bandit-selector.sh" 2>/dev/null || true
 [[ -f "$SCRIPT_DIR/lib/policy-learner.sh" ]] && source "$SCRIPT_DIR/lib/policy-learner.sh" 2>/dev/null || true
 # Fallbacks when helpers not loaded (e.g. test env with overridden SCRIPT_DIR)
 [[ "$(type -t info 2>/dev/null)" == "function" ]]    || info()    { echo -e "\033[38;2;0;212;255m\033[1m▸\033[0m $*"; }
@@ -527,68 +523,17 @@ if type context_budget_init >/dev/null 2>&1; then
     context_budget_init "$CONTEXT_BUDGET" "$ARTIFACTS_DIR" 2>/dev/null || true
 fi
 
-# ─── Adaptive Model Selection ────────────────────────────────────────────────
-# Uses intelligence engine when available, falls back to defaults.
+# ─── Model Selection ─────────────────────────────────────────────────────────
+# Model authority lives in TS `shipwright route` (#8813); the loop uses the resolved model directly.
 select_adaptive_model() {
-    local role="${1:-build}"
+    local _role="${1:-build}"
     local default_model="${2:-opus}"
-    # If user explicitly set --model, respect it
-    if [[ "$default_model" != "${SW_MODEL:-opus}" ]]; then
-        echo "$default_model"
-        return 0
-    fi
-    # W2-07: learned routing is off unless SW_LEGACY_MODEL_ROUTING=true (deterministic routing by default).
-    if ! models_legacy_routing_enabled; then
-        echo "$default_model"
-        return 0
-    fi
-    # Read learned model routing
-    local _routing_file="${HOME}/.shipwright/optimization/model-routing.json"
-    if [[ -f "$_routing_file" ]] && command -v jq >/dev/null 2>&1; then
-        local _routed_model
-        _routed_model=$(jq -r --arg r "$role" '.routes[$r].model // ""' "$_routing_file" 2>/dev/null) || true
-        if [[ -n "${_routed_model:-}" && "${_routed_model:-}" != "null" ]]; then
-            echo "${_routed_model}"
-            return 0
-        fi
-    fi
-
-    # Try intelligence-based recommendation
-    if type intelligence_recommend_model >/dev/null 2>&1; then
-        local rec
-        rec=$(intelligence_recommend_model "$role" "${COMPLEXITY:-5}" "${BUDGET:-0}" 2>/dev/null || echo "")
-        if [[ -n "$rec" ]]; then
-            local recommended
-            recommended=$(echo "$rec" | jq -r '.model // ""' 2>/dev/null || echo "")
-            if [[ -n "$recommended" && "$recommended" != "null" ]]; then
-                echo "$recommended"
-                return 0
-            fi
-        fi
-    fi
     echo "$default_model"
 }
 
-# Select audit/DoD model — uses haiku if success rate is high enough, else sonnet
+# Select audit/DoD model — deterministic configured model (legacy audit-tuning escalation retired in #8813).
 select_audit_model() {
-    local default_model
-    default_model=$(_smart_model "audit" "haiku")
-    # W2-07: the success-rate escalation is learned routing: off unless SW_LEGACY_MODEL_ROUTING=true (see the note on
-    # SW_LEGACY_MODEL_ROUTING in scripts/lib/models.sh). By default the audit model is the configured one.
-    if ! models_legacy_routing_enabled; then
-        echo "$default_model"
-        return 0
-    fi
-    local opt_file="$HOME/.shipwright/optimization/audit-tuning.json"
-    if [[ -f "$opt_file" ]] && command -v jq >/dev/null 2>&1; then
-        local success_rate
-        success_rate=$(jq -r '.haiku_success_rate // 100' "$opt_file" 2>/dev/null || echo "100")
-        if [[ "${success_rate%%.*}" -lt 90 ]]; then
-            echo "sonnet"
-            return 0
-        fi
-    fi
-    echo "$default_model"
+    _smart_model "audit" "haiku"
 }
 
 # ─── JSON→Text Extraction ──────────────────────────────────────────────────

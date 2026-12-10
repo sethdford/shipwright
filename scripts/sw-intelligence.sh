@@ -949,170 +949,33 @@ intelligence_recommend_model() {
     local complexity="${2:-5}"
     local budget_remaining="${3:-100}"
 
-    local model
-    model=$(_smart_model "routing" "sonnet")
-    local reason="default balanced choice"
+    # Delegate model authority to TS `shipwright route decide` (#8813).
+    local bun_bin="${SW_BUN:-bun}"
+    local cli="${SW_TS_CLI:-$(cd "${SCRIPT_DIR}/.." && pwd)/src/cli.ts}"
+    local goal="stage ${stage} complexity ${complexity}"
+    local -a args=(decide --goal "$goal" --mode apply --json)
+    [[ "$budget_remaining" =~ ^-?[0-9]+(\.[0-9]+)?$ ]] && args+=(--remaining-usd "$budget_remaining")
 
-    # Budget-constrained: always use haiku regardless of routing (highest priority)
-    if [[ "$budget_remaining" != "" ]] && [[ "$(awk -v b="$budget_remaining" 'BEGIN{print (b+0<5)?1:0}')" == "1" ]]; then
-        model=$(_smart_model "budget_constrained" "haiku")
-        reason="budget constrained (< \$5 remaining)"
-        local result
-        result=$(jq -n --arg model "$model" --arg reason "$reason" --arg stage "$stage" --argjson complexity "$complexity" \
-            '{"model": $model, "reason": $reason, "stage": $stage, "complexity": $complexity, "source": "heuristic"}')
-        emit_event "intelligence.model" "stage=$stage" "complexity=$complexity" "model=$model" "source=heuristic"
-        echo "$result"
-        return 0
-    fi
-
-    # Strategy 1: Check historical model routing data
-    local routing_file="${HOME}/.shipwright/optimization/model-routing.json"
-    if [[ -f "$routing_file" ]]; then
-        # Support both formats: .routes.stage (self-optimize) and .stage (legacy)
-        local stage_data
-        stage_data=$(jq -r --arg s "$stage" '.routes[$s] // .[$s] // empty' "$routing_file" 2>/dev/null || true)
-
-        if [[ -n "$stage_data" && "$stage_data" != "null" ]]; then
-            local recommended sonnet_rate sonnet_samples opus_rate opus_samples
-            recommended=$(echo "$stage_data" | jq -r '.recommended // empty' 2>/dev/null || true)
-            sonnet_rate=$(echo "$stage_data" | jq -r '.sonnet_rate // 0' 2>/dev/null || echo "0")
-            sonnet_samples=$(echo "$stage_data" | jq -r '.sonnet_samples // 0' 2>/dev/null || echo "0")
-            opus_rate=$(echo "$stage_data" | jq -r '.opus_rate // 0' 2>/dev/null || echo "0")
-            opus_samples=$(echo "$stage_data" | jq -r '.opus_samples // 0' 2>/dev/null || echo "0")
-
-            # Load adaptive routing thresholds from config or use defaults
-            local routing_config="${HOME}/.shipwright/optimization/model-routing-thresholds.json"
-            local min_samples=3
-            local success_threshold=90
-            local complexity_upgrade=8
-
-            if [[ -f "$routing_config" ]]; then
-                local cfg_min cfg_success cfg_complexity
-                cfg_min=$(jq -r '.min_samples // empty' "$routing_config" 2>/dev/null || true)
-                cfg_success=$(jq -r '.success_threshold // empty' "$routing_config" 2>/dev/null || true)
-                cfg_complexity=$(jq -r '.complexity_upgrade // empty' "$routing_config" 2>/dev/null || true)
-                [[ -n "$cfg_min" && "$cfg_min" != "null" ]] && min_samples="$cfg_min"
-                [[ -n "$cfg_success" && "$cfg_success" != "null" ]] && success_threshold="$cfg_success"
-                [[ -n "$cfg_complexity" && "$cfg_complexity" != "null" ]] && complexity_upgrade="$cfg_complexity"
-            fi
-
-            # SPRT-inspired evidence check: if enough data, use log-likelihood ratio
-            local use_sonnet=false
-            local total_samples=$((sonnet_samples + opus_samples))
-
-            if [[ "$total_samples" -ge 10 ]]; then
-                # With 10+ data points, use evidence ratio
-                # Log-likelihood ratio: ln(P(data|sonnet_good) / P(data|sonnet_bad))
-                # Simplified: if sonnet_rate / opus_rate > 0.95, switch to sonnet
-                local rate_ratio
-                if awk -v or="$opus_rate" 'BEGIN { exit !(or > 0) }' 2>/dev/null; then
-                    rate_ratio=$(awk -v sr="$sonnet_rate" -v or="$opus_rate" 'BEGIN { printf "%.3f", sr / or }')
-                else
-                    rate_ratio="1.0"
-                fi
-
-                if [[ "$sonnet_samples" -ge "$min_samples" ]] && \
-                   awk -v sr="$sonnet_rate" -v st="$success_threshold" 'BEGIN { exit !(sr >= st) }' 2>/dev/null && \
-                   awk -v rr="$rate_ratio" 'BEGIN { exit !(rr >= 0.95) }' 2>/dev/null; then
-                    use_sonnet=true
-                fi
-            elif [[ "$sonnet_samples" -ge "$min_samples" ]] && \
-                 awk -v sr="$sonnet_rate" -v st="$success_threshold" 'BEGIN { exit !(sr >= st) }' 2>/dev/null; then
-                # Fewer data points — fall back to simple threshold check
-                use_sonnet=true
-            fi
-
-            if [[ "$use_sonnet" == "true" ]]; then
-                if [[ "$budget_remaining" != "" ]] && [[ "$(awk -v b="$budget_remaining" 'BEGIN{print (b+0<5)?1:0}')" == "1" ]]; then
-                    model=$(_smart_model "budget_constrained" "haiku")
-                    reason="sonnet viable (${sonnet_rate}% success) but budget constrained"
-                else
-                    model="sonnet"
-                    reason="evidence-based: ${sonnet_rate}% success on ${stage} (${sonnet_samples} samples, SPRT)"
-                fi
-            elif [[ -n "$recommended" && "$recommended" != "null" ]]; then
-                model="$recommended"
-                reason="historical routing recommendation for ${stage}"
-            fi
-
-            # Override: high complexity + critical stage → upgrade to opus if budget allows
-            if [[ "$complexity" -ge "$complexity_upgrade" ]]; then
-                case "$stage" in
-                    plan|design|review|compound_quality)
-                        if [[ "$model" != "opus" ]]; then
-                            if [[ "$budget_remaining" == "" ]] || [[ "$(awk -v b="$budget_remaining" 'BEGIN{print (b+0>=10)?1:0}')" == "1" ]]; then
-                                model="opus"
-                                reason="high complexity (${complexity}/10) overrides historical for critical stage (${stage})"
-                            fi
-                        fi
-                        ;;
-                esac
-            fi
-
-            local result
-            result=$(jq -n --arg model "$model" --arg reason "$reason" --arg stage "$stage" --argjson complexity "$complexity" \
-                '{"model": $model, "reason": $reason, "stage": $stage, "complexity": $complexity, "source": "historical"}')
-
-            emit_event "intelligence.model" \
-                "stage=$stage" \
-                "complexity=$complexity" \
-                "model=$model" \
-                "source=historical"
-
-            echo "$result"
-            return 0
+    local model="" reason="delegated to shipwright route" source="ts-router"
+    if command -v "$bun_bin" >/dev/null 2>&1; then
+        local out
+        if out=$("$bun_bin" "$cli" route "${args[@]}" 2>/dev/null); then
+            model=$(printf '%s' "$out" | jq -r '.applied.model // empty' 2>/dev/null || true)
+            local tier
+            tier=$(printf '%s' "$out" | jq -r '.difficulty.tier // empty' 2>/dev/null || true)
+            [[ -n "$tier" ]] && reason="shipwright route (${tier})"
         fi
     fi
-
-    # Strategy 2: Heuristic fallback (no historical data available)
-    # Budget-constrained: use haiku
-    if [[ "$budget_remaining" != "" ]] && [[ "$(awk -v b="$budget_remaining" 'BEGIN{print (b+0<5)?1:0}')" == "1" ]]; then
-        model=$(_smart_model "budget_constrained" "haiku")
-        reason="budget constrained (< \$5 remaining)"
-    # High complexity + critical stages: use opus
-    elif [[ "$complexity" -ge 8 ]]; then
-        case "$stage" in
-            plan|design|review|compound_quality)
-                model=$(_smart_model "routing" "opus")
-                reason="high complexity (${complexity}/10) + critical stage (${stage})"
-                ;;
-            build|test)
-                model=$(_smart_model "routing" "sonnet")
-                reason="high complexity but execution stage — sonnet is sufficient"
-                ;;
-            *)
-                model=$(_smart_model "routing" "sonnet")
-                reason="high complexity, non-critical stage"
-                ;;
-        esac
-    # Low complexity: use haiku for simple stages
-    elif [[ "$complexity" -le 3 ]]; then
-        case "$stage" in
-            intake|pr|merge)
-                model=$(_smart_model "routing" "haiku")
-                reason="low complexity (${complexity}/10), simple stage (${stage})"
-                ;;
-            build|test)
-                model=$(_smart_model "routing" "sonnet")
-                reason="low complexity but code execution stage"
-                ;;
-            *)
-                model=$(_smart_model "routing" "haiku")
-                reason="low complexity, standard stage"
-                ;;
-        esac
+    if [[ -z "$model" ]]; then
+        model=$(_smart_model "routing" "sonnet")
+        reason="fallback default (router unavailable)"
+        source="default"
     fi
 
     local result
-    result=$(jq -n --arg model "$model" --arg reason "$reason" --arg stage "$stage" --argjson complexity "$complexity" \
-        '{"model": $model, "reason": $reason, "stage": $stage, "complexity": $complexity, "source": "heuristic"}')
-
-    emit_event "intelligence.model" \
-        "stage=$stage" \
-        "complexity=$complexity" \
-        "model=$model" \
-        "source=heuristic"
-
+    result=$(jq -n --arg model "$model" --arg reason "$reason" --arg stage "$stage" --argjson complexity "$complexity" --arg source "$source" \
+        '{"model": $model, "reason": $reason, "stage": $stage, "complexity": $complexity, "source": $source}')
+    emit_event "intelligence.model" "stage=$stage" "complexity=$complexity" "model=$model" "source=$source"
     echo "$result"
     return 0
 }

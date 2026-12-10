@@ -114,12 +114,11 @@ else
     fail "Source reward-aggregator.sh"
 fi
 
-# Test 2: Source bandit-selector
-_BANDIT_SELECTOR_LOADED=""
-if source "$SCRIPT_DIR/lib/bandit-selector.sh" 2>/dev/null; then
-    pass "Source bandit-selector.sh"
+# Test 2: Verify retired bandit-selector.sh was deleted (#8813)
+if [[ ! -f "$SCRIPT_DIR/lib/bandit-selector.sh" ]]; then
+    pass "Retired bandit-selector.sh is absent (#8813)"
 else
-    fail "Source bandit-selector.sh"
+    fail "bandit-selector.sh should be deleted (#8813)"
 fi
 
 # Test 3: Source policy-learner
@@ -147,8 +146,7 @@ echo '{"pipeline_id":"ep3","score":0.40}' >> "$QUALITY_SCORES_FILE"
 echo '{"pipeline_id":"ep4","score":0.95}' >> "$QUALITY_SCORES_FILE"
 echo '{"pipeline_id":"ep5","score":0.60}' >> "$QUALITY_SCORES_FILE"
 
-# Initialize bandits
-bandit_init 2>/dev/null || true
+
 
 # Episode definitions: (language, issue_type, complexity, strategy, success, model)
 episodes=(
@@ -174,10 +172,7 @@ for i in "${!episodes[@]}"; do
     # Aggregate reward
     reward_aggregate_pipeline "$ep_id" "$lang" "$cplx" 2>/dev/null || true
 
-    # Update bandit
-    _boutcome="success"
-    [[ "$success" == "false" ]] && _boutcome="failure"
-    bandit_update "model" "build:$model" "$_boutcome" 2>/dev/null || true
+
 done
 
 # Test 4: Verify RL episodes were recorded
@@ -186,12 +181,7 @@ assert_file_lines_ge "$RL_EPISODES_FILE" 5 "5 RL episodes recorded in rl-episode
 # Test 5: Verify rewards.jsonl has entries
 assert_file_lines_ge "$REWARDS_FILE" 5 "5 reward entries recorded in rewards.jsonl"
 
-# Test 6: Verify bandits.json has updated arm counts
-assert_file_exists "$BANDIT_STATE_FILE" "bandits.json created with arm state"
 
-bandit_state=$(cat "$BANDIT_STATE_FILE" 2>/dev/null || echo '{}')
-total_pulls=$(echo "$bandit_state" | jq '[.. | .pulls? // empty] | add // 0' 2>/dev/null || echo "0")
-assert_true "[[ $total_pulls -ge 5 ]]" "Bandit arms have >= 5 total pulls ($total_pulls)"
 
 # ─── Part 3: Policy Learning ────────────────────────────────────────────────
 echo ""
@@ -205,18 +195,7 @@ assert_file_exists "$POLICY_LEARNED_FILE" "learned-policy.json created by policy
 suggestion=$(policy_suggest_strategy "ts" "bug" "medium" 2>/dev/null || echo "")
 assert_nonempty "$suggestion" "policy_suggest_strategy returns non-empty for ts:bug:medium"
 
-# Test 9: bandit_select_model returns a valid model name
-selected_model=$(bandit_select_model "build" 2>/dev/null || echo "")
-if echo "$selected_model" | grep >/dev/null -E "^(haiku|sonnet|opus)$" 2>/dev/null; then
-    pass "bandit_select_model returns valid model: $selected_model"
-else
-    # Accept any non-empty output (could be formatted differently)
-    if [[ -n "$selected_model" ]]; then
-        pass "bandit_select_model returns output: $selected_model"
-    else
-        fail "bandit_select_model returned empty"
-    fi
-fi
+
 
 # ─── Part 4: Feedback & Injection ───────────────────────────────────────────
 echo ""
@@ -239,9 +218,7 @@ assert_nonempty "$feedback_out" "reward_inject_feedback returns non-empty output
 policy_prompt=$(policy_inject_into_prompt "ts" "bug" "medium" 2>/dev/null || echo "")
 assert_nonempty "$policy_prompt" "policy_inject_into_prompt returns non-empty output"
 
-# Test 13: bandit_report produces formatted output with success rates
-report_out=$(bandit_report 2>/dev/null || echo "")
-assert_nonempty "$report_out" "bandit_report returns formatted output"
+
 
 # ─── Part 5: Convergence Test ────────────────────────────────────────────────
 echo ""
@@ -256,8 +233,7 @@ export RL_EPISODES_FILE="$TEST_TMP/conv-episodes.jsonl"
 export BANDIT_STATE_FILE="$TEST_TMP/conv-bandits.json"
 export REWARDS_FILE="$TEST_TMP/conv-rewards.jsonl"
 
-# Re-init bandits for convergence test
-bandit_init 2>/dev/null || true
+
 
 # Simulate 20 episodes: add_tests_first ALWAYS succeeds, code_first ALWAYS fails
 for i in $(seq 1 20); do
@@ -272,7 +248,6 @@ for i in $(seq 1 20); do
         # Seed a quality score for reward extraction
         echo "{\"pipeline_id\":\"conv$i\",\"score\":0.90}" >> "$QUALITY_SCORES_FILE"
         reward_aggregate_pipeline "conv$i" "ts" "medium" 2>/dev/null || true
-        bandit_update "model" "build:sonnet" "success" 2>/dev/null || true
     else
         # code_first — failure
         ctx="{\"language\":\"ts\",\"issue_type\":\"feature\",\"complexity\":\"medium\"}"
@@ -283,7 +258,6 @@ for i in $(seq 1 20); do
         fi
         echo "{\"pipeline_id\":\"conv$i\",\"score\":0.20}" >> "$QUALITY_SCORES_FILE"
         reward_aggregate_pipeline "conv$i" "ts" "medium" 2>/dev/null || true
-        bandit_update "model" "build:haiku" "failure" 2>/dev/null || true
     fi
 done
 
@@ -304,23 +278,7 @@ else
     fi
 fi
 
-# Test 16: Sonnet should have higher success rate than haiku in bandits
-conv_bandit_state=$(cat "$BANDIT_STATE_FILE" 2>/dev/null || echo '{}')
-sonnet_alpha=$(echo "$conv_bandit_state" | jq '.model_arms["build:sonnet"].alpha // 1' 2>/dev/null || echo "1")
-haiku_alpha=$(echo "$conv_bandit_state" | jq '.model_arms["build:haiku"].alpha // 1' 2>/dev/null || echo "1")
-sonnet_beta=$(echo "$conv_bandit_state" | jq '.model_arms["build:sonnet"].beta // 1' 2>/dev/null || echo "1")
-haiku_beta=$(echo "$conv_bandit_state" | jq '.model_arms["build:haiku"].beta // 1' 2>/dev/null || echo "1")
 
-# Sonnet should have alpha > beta (more successes), haiku the opposite
-sonnet_ratio=$(awk -v a="$sonnet_alpha" -v b="$sonnet_beta" 'BEGIN { printf "%.2f", a/(a+b) }')
-haiku_ratio=$(awk -v a="$haiku_alpha" -v b="$haiku_beta" 'BEGIN { printf "%.2f", a/(a+b) }')
-
-sonnet_better=$(awk -v s="$sonnet_ratio" -v h="$haiku_ratio" 'BEGIN { print (s > h) ? "yes" : "no" }')
-if [[ "$sonnet_better" == "yes" ]]; then
-    pass "Convergence: sonnet success rate ($sonnet_ratio) > haiku ($haiku_ratio)"
-else
-    fail "Convergence: expected sonnet > haiku" "sonnet=$sonnet_ratio, haiku=$haiku_ratio"
-fi
 
 # ─── Part 6: Real Data Smoke Test ───────────────────────────────────────────
 echo ""
@@ -393,63 +351,65 @@ fi
 echo ""
 echo "─── Part 7: Integration Wiring Verification ────────────────────────────"
 
-# Test 17: Verify pipeline-stages.sh sources all 3 modules
+# Test 17: Verify pipeline-stages.sh sources reward-aggregator and policy-learner (bandit-selector retired in #8813)
 wiring_ok=true
-for mod in reward-aggregator bandit-selector policy-learner; do
-    if grep -q "lib/${mod}.sh" "$SCRIPT_DIR/lib/pipeline-stages.sh" 2>/dev/null; then
-        true
-    else
+for mod in reward-aggregator policy-learner; do
+    if ! grep -q "lib/${mod}.sh" "$SCRIPT_DIR/lib/pipeline-stages.sh" 2>/dev/null; then
         wiring_ok=false
     fi
 done
+if grep -q "lib/bandit-selector.sh" "$SCRIPT_DIR/lib/pipeline-stages.sh" 2>/dev/null; then
+    wiring_ok=false
+fi
 if [[ "$wiring_ok" == "true" ]]; then
-    pass "pipeline-stages.sh sources all 3 RL modules"
+    pass "pipeline-stages.sh sources reward-aggregator & policy-learner without bandit-selector"
 else
-    fail "pipeline-stages.sh missing RL module source lines"
+    fail "pipeline-stages.sh RL wiring mismatch"
 fi
 
-# Test 18: Verify sw-loop.sh sources all 3 modules
+# Test 18: Verify sw-loop.sh sources reward-aggregator and policy-learner without bandit-selector
 wiring_ok=true
-for mod in reward-aggregator bandit-selector policy-learner; do
-    if grep -q "lib/${mod}.sh" "$SCRIPT_DIR/sw-loop.sh" 2>/dev/null; then
-        true
-    else
+for mod in reward-aggregator policy-learner; do
+    if ! grep -q "lib/${mod}.sh" "$SCRIPT_DIR/sw-loop.sh" 2>/dev/null; then
         wiring_ok=false
     fi
 done
+if grep -q "lib/bandit-selector.sh" "$SCRIPT_DIR/sw-loop.sh" 2>/dev/null; then
+    wiring_ok=false
+fi
 if [[ "$wiring_ok" == "true" ]]; then
-    pass "sw-loop.sh sources all 3 RL modules"
+    pass "sw-loop.sh sources reward-aggregator & policy-learner without bandit-selector"
 else
-    fail "sw-loop.sh missing RL module source lines"
+    fail "sw-loop.sh RL wiring mismatch"
 fi
 
-# Test 19: Verify pipeline-commands.sh calls reward/bandit/policy at completion
-for func in reward_aggregate_pipeline bandit_update policy_learn_from_history; do
-    if grep -q "$func" "$SCRIPT_DIR/lib/pipeline-commands.sh" 2>/dev/null; then
-        true
-    else
+# Test 19: Verify pipeline-commands.sh calls reward/policy at completion (without retired bandit_update)
+wiring_ok=true
+for func in reward_aggregate_pipeline policy_learn_from_history; do
+    if ! grep -q "$func" "$SCRIPT_DIR/lib/pipeline-commands.sh" 2>/dev/null; then
         wiring_ok=false
     fi
 done
+if grep -q "bandit_update" "$SCRIPT_DIR/lib/pipeline-commands.sh" 2>/dev/null; then
+    wiring_ok=false
+fi
 if [[ "$wiring_ok" == "true" ]]; then
-    pass "pipeline-commands.sh calls reward/bandit/policy at completion"
+    pass "pipeline-commands.sh calls reward/policy at completion without bandit_update"
 else
-    fail "pipeline-commands.sh missing RL completion calls"
+    fail "pipeline-commands.sh RL completion wiring mismatch"
 fi
 
-# Test 20: Verify loop-iteration.sh injects policy and reward feedback
-li_ok=true
-for func in policy_inject_into_prompt reward_inject_feedback; do
+# Test 20: Verify loop-iteration.sh omits the 4 unmeasured RL/policy/reward prompt injections (#8812)
+li_clean=true
+for func in process_reward_inject_context rl_compose_prompt_section policy_inject_into_prompt reward_inject_feedback; do
     if grep -q "$func" "$SCRIPT_DIR/lib/loop-iteration.sh" 2>/dev/null; then
-        true
-    else
-        li_ok=false
+        li_clean=false
     fi
 done
-if [[ "$li_ok" == "true" ]]; then
-    pass "loop-iteration.sh injects policy and reward feedback into prompt"
+if [[ "$li_clean" == "true" ]]; then
+    pass "loop-iteration.sh omits the 4 unmeasured RL/policy/reward prompt injections (#8812)"
 else
-    fail "loop-iteration.sh missing policy/reward prompt injection"
+    fail "loop-iteration.sh still references removed RL/policy/reward prompt injections"
 fi
 
 # ─── Summary ─────────────────────────────────────────────────────────────────

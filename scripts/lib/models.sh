@@ -8,7 +8,6 @@
 # models_default_alias: prints the default alias (the "default" key), fails when it is missing.
 # models_effort_valid <level>: 0 when the level is listed in "efforts".
 # models_provider_routed: 0 when a Bedrock or Vertex provider is selected (aliases then go to the CLI unchanged).
-# models_legacy_routing_enabled: 0 only when SW_LEGACY_MODEL_ROUTING=true (learned routing is off by default).
 # SW_MODELS_FILE overrides the file. In CI the pipeline snapshots config/models.json and points SW_MODELS_FILE at the
 # copy, so a builder cannot change the models a reviewer uses.
 
@@ -91,6 +90,3 @@ models_provider_routed() {
     [[ "${CLAUDE_CODE_USE_BEDROCK:-}" == "1" || "${CLAUDE_CODE_USE_VERTEX:-}" == "1" ]]
 }
 
-models_legacy_routing_enabled() {
-    [[ "${SW_LEGACY_MODEL_ROUTING:-false}" == "true" ]]
-}

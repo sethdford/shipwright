@@ -495,4 +495,26 @@ assert_eq "that line does not escalate (no retry is the costlier mistake)" "yes"
 assert_eq "a plain matched line keeps its cause" "✗ Fatal CLI error: Error: Invalid API key" \
     "$(fatal_line "Error: Invalid API key")"
 
+print_test_section "check_fatal_error returns 0 on fatal match so sw-loop aborts instead of retrying (#8714)"
+printf 'Error: Invalid API key · Please run /login\n' > "$TEST_TEMP_DIR/iter-auth.log"
+fatal_rc=99
+( error() { :; }; check_fatal_error "$TEST_TEMP_DIR/iter-auth.log" 1 ) && fatal_rc=0 || fatal_rc=$?
+assert_eq "fatal auth pattern returns 0 (detected)" "0" "$fatal_rc"
+printf 'Not logged in · Please run /login\n' > "$TEST_TEMP_DIR/iter-login.log"
+fatal_rc=99
+( error() { :; }; check_fatal_error "$TEST_TEMP_DIR/iter-login.log" 1 ) && fatal_rc=0 || fatal_rc=$?
+assert_eq "Not logged in pattern returns 0 (detected)" "0" "$fatal_rc"
+printf 'line 1\nline 2\nline 3\nall good\n' > "$TEST_TEMP_DIR/iter-clean.log"
+fatal_rc=99
+( error() { :; }; check_fatal_error "$TEST_TEMP_DIR/iter-clean.log" 0 ) && fatal_rc=0 || fatal_rc=$?
+assert_eq "clean log returns 1 (no fatal error)" "1" "$fatal_rc"
+
+print_test_section "TS classification is persisted once per failure record (#8815)"
+printf 'Invalid API key · Please run /login\n' > "$LOG_DIR/issue-905.log"
+first_cls="$(classify_failure 905)"
+assert_eq "first classification uses TS and returns auth_error" "auth_error" "$first_cls"
+assert_eq "failure record written to DAEMON_DIR/failure-records" "yes" "$([[ -f "$DAEMON_DIR/failure-records/issue-905.json" ]] && echo yes || echo no)"
+cached_cls="$(SW_BUN=/nonexistent/bun classify_failure 905)"
+assert_eq "second call reuses cached failure record without re-spawning bun" "auth_error" "$cached_cls"
+
 print_test_results
