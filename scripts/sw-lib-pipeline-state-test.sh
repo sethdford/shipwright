@@ -271,6 +271,49 @@ log_stage "test" "all tests passed"
 assert_contains "Second log entry" "$LOG_ENTRIES" "all tests passed"
 
 # ═══════════════════════════════════════════════════════════════════════════════
+# write_state / resume_state — atomic write & multiline / --- goal round-trip (#8804)
+# ═══════════════════════════════════════════════════════════════════════════════
+print_test_section "write_state & resume_state (#8804)"
+
+(
+    check_disk_space() { return 0; }
+    gh_init() { :; }
+    load_pipeline_config() { :; }
+    _multiline_goal=$'Fix auth timeout\n---\nKeep "quotes" & \\slashes\\ intact'
+    GOAL="$_multiline_goal"
+    PIPELINE_NAME="standard"
+    PIPELINE_STATUS="running"
+    ISSUE_NUMBER="8804"
+    GIT_BRANCH="feat/atomic-state"
+    BASE_BRANCH="main"
+    STARTED_AT="2026-12-10T00:00:00Z"
+    CURRENT_STAGE="build"
+    PIPELINE_START_EPOCH=$(now_epoch)
+    STAGE_STATUSES=$'intake:complete\nplan:complete\nbuild:running'
+    STAGE_TIMINGS=""
+    LOG_ENTRIES=""
+    write_state
+    # Verify no leftover temp files remain in state directory
+    leftover_tmp=$(find "$(dirname "$STATE_FILE")" -maxdepth 1 -name '*.tmp.*' | wc -l | tr -d ' ')
+    echo "LEFTOVER=${leftover_tmp}"
+    GOAL=""
+    PIPELINE_STATUS=""
+    GIT_BRANCH=""
+    resume_state >/dev/null 2>&1
+    if [[ "$GOAL" == "$_multiline_goal" ]]; then
+        echo "GOAL_MATCH=yes"
+    else
+        echo "GOAL_MATCH=no"
+    fi
+    echo "BRANCH=${GIT_BRANCH}"
+    echo "STATUS=${PIPELINE_STATUS}"
+) > "$TEST_TEMP_DIR/state_roundtrip.out"
+assert_contains "write_state leaves no temp files behind" "$(cat "$TEST_TEMP_DIR/state_roundtrip.out")" "LEFTOVER=0"
+assert_contains "resume_state round-trips multiline goal with --- and quotes" "$(cat "$TEST_TEMP_DIR/state_roundtrip.out")" "GOAL_MATCH=yes"
+assert_contains "resume_state preserves branch after multiline goal" "$(cat "$TEST_TEMP_DIR/state_roundtrip.out")" "BRANCH=feat/atomic-state"
+assert_contains "resume_state preserves status after multiline goal" "$(cat "$TEST_TEMP_DIR/state_roundtrip.out")" "STATUS=running"
+
+# ═══════════════════════════════════════════════════════════════════════════════
 # initialize_state
 # ═══════════════════════════════════════════════════════════════════════════════
 print_test_section "initialize_state"

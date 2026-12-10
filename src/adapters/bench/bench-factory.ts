@@ -1,3 +1,4 @@
+import { mkdtempSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import type { BenchFactory } from "../../contexts/quality";
@@ -34,7 +35,7 @@ export function buildBenchFactory(
         runner,
         join(paths.stateDir, "bench"),
         toolEnv,
-        join(tmpdir(), `shipwright-bench-work-${process.getuid?.() ?? "user"}`),
+        mkdtempSync(join(tmpdir(), "shipwright-bench-work-")),
       ),
       grader: new ProcessBenchGrader(runner, toolEnv),
       store: new JsonlBenchStore(outDir),

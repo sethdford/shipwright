@@ -1,6 +1,6 @@
 import { passHatK } from "../pass-k";
 import { median, signTestP } from "../ratchet";
-import { type BenchRow, isVoided, latestRows } from "./row";
+import { type BenchRow, isGraded, isVoided, latestRows } from "./row";
 
 export interface ArmStats {
   readonly armId: string;
@@ -47,21 +47,22 @@ function meanPassK(graded: readonly BenchRow[], k: number): number | null {
   return values.length === 0 ? null : values.reduce((s, v) => s + v, 0) / values.length;
 }
 
-/** Headline numbers for one arm. Errored runs count as unresolved: a crash is not a skip. */
+/** Headline numbers for one arm. Arm errors count as unresolved; harness failures are excluded. */
 export function armStats(all: readonly BenchRow[], armId: string, k: number): ArmStats {
   const rows = latestRows(all).filter((r) => r.armId === armId);
-  const graded = rows.filter((r) => r.resolved !== null || r.status !== "ok");
+  const runRows = rows.filter((r) => r.status !== "harness_error");
+  const graded = runRows.filter(isGraded);
   const asGraded = graded.map((r) => ({ ...r, resolved: r.resolved === true }));
   const resolved = asGraded.filter((r) => r.resolved).length;
-  const costed = rows.filter((r) => r.costUsd !== null);
+  const costed = runRows.filter((r) => r.costUsd !== null);
   const totalCostUsd = costed.reduce((s, r) => s + (r.costUsd ?? 0), 0);
-  const allCosted = costed.length === rows.length && rows.length > 0;
-  const mins = median(rows.map((r) => r.durationMs / 60_000));
+  const allCosted = costed.length === runRows.length && runRows.length > 0;
+  const mins = median(runRows.map((r) => r.durationMs / 60_000));
   return {
     armId,
-    tasks: new Set(rows.map((r) => r.taskId)).size,
+    tasks: new Set(runRows.map((r) => r.taskId)).size,
     graded: graded.length,
-    pending: rows.length - graded.length,
+    pending: runRows.length - graded.length,
     resolved,
     resolveRate: graded.length === 0 ? null : resolved / graded.length,
     ci95: wilson(resolved, graded.length),
@@ -70,10 +71,10 @@ export function armStats(all: readonly BenchRow[], armId: string, k: number): Ar
     costKnownRuns: costed.length,
     costPerResolvedUsd: allCosted && resolved > 0 ? totalCostUsd / resolved : null,
     medianMinutes: mins,
-    errors: rows.filter((r) => r.status === "error").length,
-    timeouts: rows.filter((r) => r.status === "timeout").length,
-    flagged: rows.filter((r) => (r.flags ?? []).length > 0).length,
-    voided: rows.filter(isVoided).length,
+    errors: runRows.filter((r) => r.status === "error").length,
+    timeouts: runRows.filter((r) => r.status === "timeout").length,
+    flagged: runRows.filter((r) => (r.flags ?? []).length > 0).length,
+    voided: runRows.filter(isVoided).length,
   };
 }
 
@@ -91,7 +92,7 @@ export interface PairStats {
 function perTaskRate(rows: readonly BenchRow[], armId: string): Map<string, number> {
   const sums = new Map<string, { n: number; x: number }>();
   for (const r of rows) {
-    if (r.armId !== armId || (r.resolved === null && r.status === "ok")) continue;
+    if (r.armId !== armId || !isGraded(r)) continue;
     const s = sums.get(r.taskId) ?? { n: 0, x: 0 };
     sums.set(r.taskId, { n: s.n + 1, x: s.x + (r.resolved === true ? 1 : 0) });
   }

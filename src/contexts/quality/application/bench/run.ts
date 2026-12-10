@@ -94,7 +94,7 @@ async function runOne(p: PlannedRun, task: BenchTask, arm: BenchArm, ports: Benc
     const note = `workspace: ${dir.error.message}`;
     const failed: BenchRow = {
       ...base,
-      status: "error",
+      status: "harness_error",
       resolved: null,
       costUsd: null,
       durationMs: 0,

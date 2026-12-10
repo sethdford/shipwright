@@ -56,6 +56,29 @@ ensure_optimization_dir() {
     [[ -f "$ITERATION_MODEL_FILE" ]]  || echo '{}' > "$ITERATION_MODEL_FILE"
 }
 
+# _optimize_with_lock <fn> [args...]
+# Serializes read-modify-write updates to OPTIMIZATION_DIR across concurrent pipelines (#8822).
+# Re-entrant when the caller already holds the lock for the same OPTIMIZATION_DIR.
+_optimize_with_lock() {
+    local fn="$1"
+    shift
+    mkdir -p "$OPTIMIZATION_DIR"
+    if [[ "${_OPTIMIZE_LOCK_DIR:-}" == "$OPTIMIZATION_DIR" ]]; then
+        "$fn" "$@"
+        return $?
+    fi
+    local lock_file="${OPTIMIZATION_DIR}/.optimization.lock"
+    (
+        if type _sw_lock_acquire >/dev/null 2>&1; then
+            _sw_lock_acquire "$lock_file" 15 || { warn "Optimization lock timeout"; exit 1; }
+            trap '_sw_lock_release "'"$lock_file"'"' EXIT
+        elif command -v flock >/dev/null 2>&1; then
+            flock -w 15 200 2>/dev/null || { warn "Optimization lock timeout"; exit 1; }
+        fi
+        _OPTIMIZE_LOCK_DIR="$OPTIMIZATION_DIR" "$fn" "$@"
+    ) 200>"$lock_file"
+}
+
 # ─── GitHub Metrics ──────────────────────────────────────────────────────
 
 _optimize_github_metrics() {
@@ -85,6 +108,10 @@ _optimize_github_metrics() {
 # optimize_analyze_outcome <pipeline_state_file>
 # Extract metrics from a completed pipeline and append to outcomes.jsonl
 optimize_analyze_outcome() {
+    _optimize_with_lock _optimize_analyze_outcome_locked "$@"
+}
+
+_optimize_analyze_outcome_locked() {
     local state_file="${1:-}"
 
     if [[ -z "$state_file" || ! -f "$state_file" ]]; then
@@ -208,6 +235,10 @@ optimize_analyze_outcome() {
 # optimize_ingest_retro
 # Read most recent retro JSON, append summary to outcomes, adjust template weights
 optimize_ingest_retro() {
+    _optimize_with_lock _optimize_ingest_retro_locked "$@"
+}
+
+_optimize_ingest_retro_locked() {
     local retros_dir="${HOME}/.shipwright/retros"
 
     if [[ ! -d "$retros_dir" ]]; then
@@ -302,6 +333,10 @@ optimize_ingest_retro() {
 # optimize_tune_templates [outcomes_file]
 # Adjust template selection weights based on success/failure rates per label
 optimize_tune_templates() {
+    _optimize_with_lock _optimize_tune_templates_locked "$@"
+}
+
+_optimize_tune_templates_locked() {
     local outcomes_file="${1:-$OUTCOMES_FILE}"
 
     if [[ ! -f "$outcomes_file" ]]; then
@@ -444,6 +479,10 @@ optimize_tune_templates() {
 # optimize_learn_iterations [outcomes_file]
 # Build a prediction model for iterations by complexity bucket
 optimize_learn_iterations() {
+    _optimize_with_lock _optimize_learn_iterations_locked "$@"
+}
+
+_optimize_learn_iterations_locked() {
     local outcomes_file="${1:-$OUTCOMES_FILE}"
 
     if [[ ! -f "$outcomes_file" ]]; then
@@ -751,6 +790,10 @@ _legacy_template_select() {
 # Learns keyword→risk-weight mapping from pipeline outcomes for predictive risk scoring.
 # Failed pipelines with labels/keywords get positive weights; successful ones get negative.
 optimize_learn_risk_keywords() {
+    _optimize_with_lock _optimize_learn_risk_keywords_locked "$@"
+}
+
+_optimize_learn_risk_keywords_locked() {
     local outcomes_file="${1:-$OUTCOMES_FILE}"
 
     if [[ ! -f "$outcomes_file" ]]; then

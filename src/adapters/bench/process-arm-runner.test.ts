@@ -152,6 +152,7 @@ test("the command log records git calls an arm makes", async () => {
   const out = await arms.run(arm({ kind: "command", argv: ["git", "--version"] }), task, w);
   expect(out.status).toBe("ok");
   expect(out.commands).toEqual(["git --version"]);
+  expect(existsSync(join(tenv.root, `${task.id}.${arm({}).id}.problem.md`))).toBe(false);
 });
 
 test("a wrapper runs the real tool by absolute path, so PATH order cannot make it loop", async () => {

@@ -1304,8 +1304,8 @@ test_daemon_failure_removes_watch_label() {
     local daemon_src
     daemon_src="$(dirname "$DAEMON_SCRIPT")/sw-daemon.sh"
 
-    # Check that the failure handler removes the watch label (PM learn block appears between comment and label removal)
-    if grep -A 15 "No retry.*report final failure" "$daemon_src" $DAEMON_LIB_GLOB | grep >/dev/null "remove-label.*WATCH_LABEL"; then
+    # Check that the failure handler removes the watch label (PM learn block appears between entry and label removal)
+    if grep -A 30 "_daemon_report_final_failure()" "$daemon_src" $DAEMON_LIB_GLOB | grep >/dev/null "remove-label.*WATCH_LABEL"; then
         PASS=$((PASS + 1))
         return 0
     fi

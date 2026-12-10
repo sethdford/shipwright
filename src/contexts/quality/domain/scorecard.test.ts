@@ -45,11 +45,17 @@ test("a PR is the factory's by its body marker or its branch prefix", () => {
   expect(isAgentPull(pull(3, { body: "human work" }), config)).toBe(false);
 });
 
-test("reverts are keyed by the PR they revert, earliest merge wins", () => {
+test("reverts are keyed by the PR they revert, earliest merge wins, and incidental #N references are ignored (#8810)", () => {
   const map = revertsByTarget([
     revert(10, 1, NOW - 5 * DAY),
     revert(11, 1, NOW - 9 * DAY),
     pull(12, { title: 'Revert "x"', body: "Reverts #2", mergedAtMs: null }),
+    pull(13, {
+      title: 'Revert "fix 1"',
+      body: "Reverts sethdford/shipwright#1\n\nFixes #123 and relates to sethdford/shipwright#456",
+      mergedAtMs: NOW - 4 * DAY,
+      closedAtMs: NOW - 4 * DAY,
+    }),
   ]);
   expect([...map]).toEqual([[1, NOW - 9 * DAY]]);
 });

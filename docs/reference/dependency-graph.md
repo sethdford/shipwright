@@ -116,6 +116,8 @@ flowchart LR
   adapters_store --> kernel
   adapters_tmux --> adapters_process
   adapters_tmux --> kernel
+  cli --> adapters_agent
+  cli --> adapters_process
   cli --> delivery
   cli --> governance
   cli --> intelligence
@@ -126,6 +128,7 @@ flowchart LR
   cli --> planning
   cli --> platform
   cli --> quality
+  cli --> shutdown
   delivery --> delivery_application
   delivery --> delivery_domain
   delivery --> kernel
@@ -168,7 +171,6 @@ flowchart LR
   main --> planning
   main --> platform
   main --> quality
-  main --> shutdown
   orchestration --> integrations
   orchestration --> kernel
   orchestration --> orchestration_application

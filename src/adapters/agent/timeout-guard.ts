@@ -12,9 +12,19 @@ export const REAL_TIMERS: GuardTimers = {
   clearTimeout: (handle) => clearTimeout(handle as ReturnType<typeof setTimeout>),
 };
 
+const activeControllers = new Set<AbortController>();
+
+/** Aborts every in-flight agent SDK call when the CLI shuts down. */
+export const allAgentGuards = {
+  killAll(): void {
+    for (const controller of activeControllers) controller.abort();
+  },
+};
+
 /** Aborts the controller on timeout or when the caller's signal fires; `dispose` undoes both. */
 export function armGuard(timeoutMs: number, signal: AbortSignal | undefined, timers: GuardTimers) {
   const controller = new AbortController();
+  activeControllers.add(controller);
   const onAbort = () => controller.abort();
   const timer = timers.setTimeout(() => {
     guard.timedOut = true;
@@ -25,6 +35,7 @@ export function armGuard(timeoutMs: number, signal: AbortSignal | undefined, tim
     controller,
     timedOut: false,
     dispose: () => {
+      activeControllers.delete(controller);
       timers.clearTimeout(timer);
       signal?.removeEventListener("abort", onAbort);
     },

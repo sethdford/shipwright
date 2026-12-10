@@ -873,13 +873,21 @@ stage_audit() {
         local baseline_true_count=0
         local current_true_count=0
 
-        # Baseline (before changes)
-        if git rev-parse "${BASE_BRANCH:-main}" >/dev/null 2>&1; then
-            baseline_true_count=$(git show "${BASE_BRANCH:-main}:." 2>/dev/null | grep -r "|| true" 2>/dev/null | wc -l)
+        # Baseline (before changes) — count from git grep on the base ref for the same *.sh file set (#8811)
+        local _base_ref="${BASE_BRANCH:-main}"
+        if git rev-parse --verify "$_base_ref" >/dev/null 2>&1; then
+            baseline_true_count=$({ git grep -F "|| true" "$_base_ref" -- '*.sh' 2>/dev/null || true; } | wc -l | tr -d ' ')
         fi
 
-        # Current
-        current_true_count=$(grep -r "|| true" --include="*.sh" . 2>/dev/null | wc -l)
+        # Current (tracked + untracked non-ignored *.sh files)
+        current_true_count=$(
+            {
+                git grep -F "|| true" -- '*.sh' 2>/dev/null || true
+                git ls-files --others --exclude-standard -- '*.sh' 2>/dev/null | while IFS= read -r _uf; do
+                    [[ -f "$_uf" ]] && grep -F "|| true" "$_uf" 2>/dev/null || true
+                done
+            } | wc -l | tr -d ' '
+        )
 
         local true_delta=$((current_true_count - baseline_true_count))
         if [[ $true_delta -gt 0 ]]; then

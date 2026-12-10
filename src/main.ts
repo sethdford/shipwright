@@ -46,8 +46,8 @@ import {
   type QualityPorts,
   type VerifierPorts,
 } from "./contexts/quality";
+
 import type { Durability } from "./shared/kernel/durability";
-import { installShutdown } from "./shutdown";
 
 export { buildRepoModelPorts, buildRoutingPorts, buildVerifierPorts };
 
@@ -156,12 +156,6 @@ function once<T>(make: () => T): () => T {
   };
 }
 
-function defaultSafety(): SafetyPorts {
-  const ports = buildSafetyPorts(process.env);
-  installShutdown(ports.runner, process);
-  return ports;
-}
-
 function renderHelp(registry: readonly Command[]): string {
   const rows = registry.map((c) => {
     const label = c.aliases.length > 0 ? `${c.name} (${c.aliases.join(", ")})` : c.name;
@@ -227,7 +221,7 @@ export async function main(
   argv: readonly string[],
   io: CliIO = consoleIO,
   registry: readonly Command[] = commands,
-  safety: () => SafetyPorts = once(defaultSafety),
+  safety: () => SafetyPorts = once(() => buildSafetyPorts(process.env)),
   env: Readonly<Record<string, string | undefined>> = process.env,
   quality: () => QualityPorts = once(() => buildQualityPorts(env)),
   bench: () => BenchFactory = once(() => buildBenchFactory(env, join(import.meta.dir, ".."))),

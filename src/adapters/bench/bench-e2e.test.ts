@@ -251,3 +251,47 @@ test("a failed patch capture is reported as the error, not as an empty patch", a
     note: "patch capture failed: git add: paths are ignored",
   });
 }, 60_000);
+
+test("workspace prepare failure is recorded as harness_error and does not change resolve rate (#8805)", async () => {
+  const { repo, base, testPatch } = await makeRepo();
+  const fixFile = join(env.root, "fixed-prepare.sh");
+  writeFileSync(fixFile, FIXED);
+  const okTask = { ...TASK_STUB, id: "add-ok", repo, baseCommit: base, testPatch } as BenchTask;
+  const badTask = { ...TASK_STUB, id: "add-bad", repo, baseCommit: base, testPatch } as BenchTask;
+  const p = ports();
+  const realWs = p.workspaces;
+  const flaky: BenchPorts = {
+    ...p,
+    workspaces: {
+      prepare: (t, k, patch) =>
+        t.id === "add-bad"
+          ? Promise.resolve(err({ kind: "transient", message: "clone failed" }))
+          : realWs.prepare(t, k, patch),
+      checkout: (d, c) => realWs.checkout(d, c),
+      guardedPaths: () => realWs.guardedPaths(),
+      dispose: (d) => realWs.dispose(d),
+      diff: (d, b) => realWs.diff(d, b),
+    },
+  };
+  const summary = await runBenchmark(
+    {
+      tasks: [okTask, badTask],
+      arms: [arm("fixer", ["cp", fixFile, "{workdir}/add.sh"])],
+      trials: 1,
+      budgetUsd: 10,
+    },
+    flaky,
+  );
+  expect(summary.ok && summary.value.spentUsd).toBe(1);
+  const rows = await p.store.rows();
+  expect(rows.ok && rows.value.find((r) => r.taskId === "add-bad")?.status).toBe("harness_error");
+  const report = buildBenchReport(
+    { name: "m", tasks: [okTask, badTask] },
+    [arm("fixer", ["cp", fixFile, "{workdir}/add.sh"])],
+    "fixer",
+    rows.ok ? rows.value : [],
+    1,
+    Date.now(),
+  );
+  expect(report.arms[0]).toMatchObject({ graded: 1, resolved: 1, resolveRate: 1 });
+}, 60_000);

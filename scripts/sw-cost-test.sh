@@ -243,6 +243,30 @@ printf '{"entries":[{"ts_epoch":%s,"cost_usd":4}],"summary":{}}\n' "$_today" > "
 assert_eq "check-budget: estimate landing exactly on the cap is allowed" "1" "$(_cb '{"daily_budget_usd":5,"enabled":true}')"
 assert_eq "check-budget: spend already at the cap blocks" "2" "$(_cb '{"daily_budget_usd":4,"enabled":true}')"
 
+# ─── #8809: cost record locks cleanly when flock is unavailable ───
+print_test_section "cost record portable lock fallback (#8809)"
+_no_flock_dir="$TEST_TEMP_DIR/no-flock-bin"
+mkdir -p "$_no_flock_dir"
+for _cmd in bash sh jq awk sed grep cat mv rm mkdir rmdir date mktemp ps sleep touch tr wc cut head tail uname env sqlite3; do
+    _p=$(command -v "$_cmd" 2>/dev/null || true)
+    [[ -n "$_p" ]] && ln -sf "$_p" "$_no_flock_dir/$_cmd"
+done
+_lock_home="$TEST_TEMP_DIR/home-no-flock"
+mkdir -p "$_lock_home/.shipwright"
+printf '{"entries":[],"summary":{}}\n' > "$_lock_home/.shipwright/costs.json"
+_pids=()
+for _i in 1 2 3 4 5; do
+    env HOME="$_lock_home" PATH="$_no_flock_dir"         bash "$SCRIPT_DIR/sw-cost.sh" record 1000 500 sonnet build "$_i" >/dev/null 2>&1 &
+    _pids+=("$!")
+done
+_ok=0
+for _p in "${_pids[@]}"; do
+    wait "$_p" || _ok=1
+done
+assert_eq "parallel cost record without flock exits 0" "0" "$_ok"
+_recorded=$(jq '.entries | length' "$_lock_home/.shipwright/costs.json" 2>/dev/null || echo 0)
+assert_eq "parallel cost record without flock preserves all 5 entries" "5" "$_recorded"
+
 # ═══════════════════════════════════════════════════════════════════════════════
 # RESULTS
 # ═══════════════════════════════════════════════════════════════════════════════

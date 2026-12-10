@@ -1,10 +1,35 @@
-import { rm } from "node:fs/promises";
+import { lstat, realpath, rm } from "node:fs/promises";
 import { join, resolve, sep } from "node:path";
 import { type BenchGrader, type BenchTask, patchPaths } from "../../contexts/quality";
 import type { AdapterError, ProcessRunner } from "../../shared/kernel/ports";
 import { err, ok, type Result } from "../../shared/kernel/result";
 
 const TEST_TIMEOUT_MS = 15 * 60_000;
+
+/** Ensures `rel` stays inside `root` and traverses no symlinked parent directories. */
+async function safeTarget(root: string, rel: string): Promise<Result<string, AdapterError>> {
+  const full = resolve(root, rel);
+  if (!full.startsWith(root + sep)) {
+    return err({ kind: "failed", message: `test patch path escapes: ${rel}` });
+  }
+  const parts = full.slice(root.length + sep.length).split(sep);
+  let cur = root;
+  for (let i = 0; i < parts.length - 1; i++) {
+    cur = join(cur, parts[i] as string);
+    try {
+      if ((await lstat(cur)).isSymbolicLink()) {
+        return err({ kind: "failed", message: `test patch path traverses symlink: ${rel}` });
+      }
+    } catch (e) {
+      if ((e as NodeJS.ErrnoException).code === "ENOENT") break;
+      return err({
+        kind: "failed",
+        message: `cannot inspect ${rel}: ${e instanceof Error ? e.message : String(e)}`,
+      });
+    }
+  }
+  return ok(full);
+}
 
 /**
  * Holdout grading, SWE-bench style: the files the hidden test patch touches are reset to the base
@@ -28,12 +53,21 @@ export class ProcessBenchGrader implements BenchGrader {
   }
 
   private async resetOracle(task: BenchTask, dir: string): Promise<Result<void, AdapterError>> {
+    const root = await realpath(dir);
     for (const path of patchPaths(task.testPatch ?? "")) {
-      const full = resolve(dir, path);
-      if (!full.startsWith(resolve(dir) + sep))
-        return err({ kind: "failed", message: `test patch path escapes: ${path}` });
+      const target = await safeTarget(root, path);
+      if (!target.ok) return target;
       const r = await this.git(["checkout", task.baseCommit, "--", path], dir);
-      if (r.exitCode !== 0) await rm(join(dir, path), { force: true });
+      if (r.exitCode !== 0) {
+        try {
+          await rm(target.value, { recursive: true, force: true });
+        } catch (e) {
+          return err({
+            kind: "failed",
+            message: `cannot reset test path ${path}: ${e instanceof Error ? e.message : String(e)}`,
+          });
+        }
+      }
     }
     return ok(undefined);
   }

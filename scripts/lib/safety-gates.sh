@@ -115,32 +115,59 @@ patrol_issue_create() {
     gh issue create ${args[@]+"${args[@]}"}
 }
 
-# Auto-filed issues (label $PATROL_LABEL, default auto-patrol) are never dispatched until a human
-# opts one in by removing that label (ADR-0007); automation never removes it. Issues labelled
-# shipwright-stuck are skipped too, until a human clears the label. Labels match ignoring case.
+# Shared hold-label list for both daemon polling and CI dispatch (ADR-0007, #8802).
+# Auto-filed issues (label $PATROL_LABEL, default auto-patrol), stuck/failed/infra issues, and
+# claimed:* issues are held until a human clears them. Labels match ignoring case.
+DISPATCH_HOLD_LABELS=("shipwright-stuck" "shipwright-failed" "shipwright-infra-issue")
 
-# dispatch_eligible <labels-csv> — 0 when an issue with these labels may be dispatched.
-# Callers must treat an empty or unreadable label list as not eligible (polled issues always
-# carry the watch label).
+# dispatch_hold_labels — prints every exact hold label (lowercased), one per line.
+dispatch_hold_labels() {
+    printf '%s\n' "$(_sw_lower "${PATROL_LABEL:-auto-patrol}")"
+    local lbl
+    for lbl in "${DISPATCH_HOLD_LABELS[@]}"; do
+        printf '%s\n' "$(_sw_lower "$lbl")"
+    done
+}
+
+# dispatch_eligible <labels-csv> [own-claim-machine] — 0 when an issue with these labels may be
+# dispatched. Reads the same hold-label list as dispatchable_issue_numbers. When own-claim-machine
+# is supplied, `claimed:<own-claim-machine>` is allowed so a daemon can drain its own queued claims
+# while still skipping issues claimed by other machines.
 dispatch_eligible() {
-    local labels auto
+    local labels own_claim hold lbl
     labels="$(_sw_lower "${1:-}")"
-    auto="$(_sw_lower "${PATROL_LABEL:-auto-patrol}")"
-    case ",${labels}," in
-        *",${auto},"* | *",shipwright-stuck,"*) return 1 ;;
-    esac
+    own_claim="$(_sw_lower "${2:-}")"
+    while IFS= read -r hold; do
+        [[ -z "$hold" ]] && continue
+        case ",${labels}," in
+            *",${hold},"*) return 1 ;;
+        esac
+    done < <(dispatch_hold_labels)
+    local old_ifs="$IFS"
+    IFS=','
+    for lbl in $labels; do
+        case "$lbl" in
+            claimed:*)
+                if [[ -z "$own_claim" || "$lbl" != "claimed:${own_claim}" ]]; then
+                    IFS="$old_ifs"
+                    return 1
+                fi
+                ;;
+        esac
+    done
+    IFS="$old_ifs"
     return 0
 }
 
 # dispatchable_issue_numbers — reads `gh issue list --json number,labels` on stdin and prints the
-# numbers of the issues the CI workflows may dispatch, one per line: not auto-filed, not
-# shipwright-stuck, not shipwright-failed or shipwright-infra-issue (both wait for a human), and
-# not claimed by a daemon (a claimed:<machine> label).
+# numbers of the issues the CI workflows may dispatch, one per line: not carrying any label in
+# dispatch_hold_labels, and not claimed by a daemon (a claimed:<machine> label).
 # Anything but an array of issues exits non-zero.
 dispatchable_issue_numbers() {
-    jq -r --arg auto "$(_sw_lower "${PATROL_LABEL:-auto-patrol}")" '
-        [$auto, "shipwright-stuck", "shipwright-failed", "shipwright-infra-issue"] as $held
-        | if type == "array" then .[] else error("issue list is not an array") end
+    local held_json
+    held_json=$(dispatch_hold_labels | jq -R . | jq -s .) || return 1
+    jq -r --argjson held "$held_json" '
+        if type == "array" then .[] else error("issue list is not an array") end
         | select(any(.labels[].name | ascii_downcase; IN($held[]) or startswith("claimed:")) | not)
         | .number'
 }

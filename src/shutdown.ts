@@ -9,6 +9,23 @@ export interface ShutdownProcess {
   exit(code: number): unknown;
 }
 
+/** Fans out a single shutdown signal across every registered runner. */
+export class ShutdownRegistry implements ShutdownRunner {
+  private readonly runners = new Set<ShutdownRunner>();
+
+  register(runner: ShutdownRunner): void {
+    this.runners.add(runner);
+  }
+
+  unregister(runner: ShutdownRunner): void {
+    this.runners.delete(runner);
+  }
+
+  killAll(signal: "SIGTERM" | "SIGKILL"): void {
+    for (const runner of this.runners) runner.killAll(signal);
+  }
+}
+
 export function installShutdown(
   runner: ShutdownRunner,
   proc: ShutdownProcess,

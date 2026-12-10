@@ -27,6 +27,15 @@ function killGroup(pid: number, signal: Signal): void {
   }
 }
 
+const allActivePids = new Set<number>();
+
+/** Shutdown handle covering every in-flight child process group across all BunProcessRunner instances. */
+export const allProcessRunners = {
+  killAll(signal: Signal = "SIGTERM"): void {
+    for (const pid of allActivePids) killGroup(pid, signal);
+  },
+};
+
 /** Reads a stream to the end, or until `deadline` (a promise) settles, whichever is first. */
 async function readAll(
   stream: ReadableStream<Uint8Array>,
@@ -78,6 +87,7 @@ export class BunProcessRunner implements ProcessRunner {
     const proc = this.spawn(request);
     const pid = proc.pid;
     this.active.add(pid);
+    allActivePids.add(pid);
     const timers: ReturnType<typeof setTimeout>[] = [];
     let timedOut = false;
     let exited = false;
@@ -104,6 +114,7 @@ export class BunProcessRunner implements ProcessRunner {
       if (timedOut || this.reapGroup) killGroup(pid, "SIGKILL");
       for (const timer of timers) clearTimeout(timer);
       this.active.delete(pid);
+      allActivePids.delete(pid);
     }
   }
 

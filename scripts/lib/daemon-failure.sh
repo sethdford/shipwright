@@ -53,7 +53,7 @@ _daemon_classify_ts() {
     pid=$!
     # Watchdog: kills the classifier after the timeout. Its output is sent away from the caller's
     # stdout, so a sleeping watchdog cannot hold a $(...) capture open.
-    ( sleep "$timeout_secs"; kill "$pid" 2>/dev/null ) >/dev/null 2>&1 &
+    ( command sleep "$timeout_secs"; kill "$pid" 2>/dev/null ) >/dev/null 2>&1 &
     wd=$!
     wait "$pid" || rc=$?
     kill "$wd" 2>/dev/null || true
@@ -579,9 +579,6 @@ Pipeline failed (${failure_class}) — retrying with escalated strategy.
 _Escalation: $(if [[ "$retry_count" -eq 1 ]]; then echo "upgraded model + increased iterations"; else echo "full template + compound quality"; fi)_" 2>/dev/null || true
                     fi
 
-                    daemon_log INFO "Waiting ${backoff_secs}s before retry #${retry_count}"
-                    sleep "$backoff_secs"
-
                     # Merge checkpoint args + extra args for passthrough
                     local all_extra_args=()
                     if [[ ${#checkpoint_args[@]} -gt 0 ]]; then
@@ -591,32 +588,50 @@ _Escalation: $(if [[ "$retry_count" -eq 1 ]]; then echo "upgraded model + increa
                         all_extra_args+=("${extra_args[@]}")
                     fi
 
-                    # Re-spawn with escalated strategy
-                    local orig_template="$PIPELINE_TEMPLATE"
-                    local orig_model="$MODEL"
-                    PIPELINE_TEMPLATE="$retry_template"
-                    MODEL="$retry_model"
-                    # The retry number feeds the fix-loop cap in the safety gates (ADR-0007).
-                    local retry_rc=0
-                    DAEMON_RETRY_ATTEMPT="$retry_count" \
-                        daemon_spawn_pipeline "$issue_num" "retry-${retry_count}" "$repo_full_name" "${all_extra_args[@]}" \
-                        || retry_rc=$?
-                    PIPELINE_TEMPLATE="$orig_template"
-                    MODEL="$orig_model"
-                    if [[ "$retry_rc" -eq 0 ]]; then
-                        _retry_spawned_for="$issue_num"
+                    local extra_args_json="[]"
+                    if [[ ${#all_extra_args[@]} -gt 0 ]]; then
+                        extra_args_json=$(printf '%s\n' "${all_extra_args[@]}" | jq -R . | jq -s -c .)
+                    fi
+
+                    # Schedule retry non-blockingly via retry_after so the daemon never sleeps inline (#8801)
+                    local retry_after
+                    retry_after=$(( $(now_epoch) + backoff_secs ))
+                    local retry_key
+                    retry_key=$(daemon_final_failed_key "$issue_num" "$repo_full_name")
+                    locked_state_update \
+                        --arg k "$retry_key" \
+                        --argjson issue "$issue_num" \
+                        --arg repo "$repo_full_name" \
+                        --argjson retry_count "$retry_count" \
+                        --argjson retry_after "$retry_after" \
+                        --arg template "$retry_template" \
+                        --arg model "$retry_model" \
+                        --arg failure_class "$failure_class" \
+                        --argjson extra_args "$extra_args_json" \
+                        --argjson exit_code "${exit_code:-1}" \
+                        --arg duration "${duration:-}" \
+                        '.pending_retries = ((.pending_retries // {}) + {
+                            ($k): {
+                                issue: $issue,
+                                repo: $repo,
+                                retry_count: $retry_count,
+                                retry_after: $retry_after,
+                                template: $template,
+                                model: $model,
+                                failure_class: $failure_class,
+                                extra_args: $extra_args,
+                                exit_code: $exit_code,
+                                duration: $duration
+                            }
+                        })' || {
+                        daemon_log ERROR "Could not persist pending retry for issue #${issue_num}"
+                        final_reason="retry queue write failed"
+                        _daemon_report_final_failure "$issue_num" "$exit_code" "$duration" "$repo_full_name" "$failure_class" "$final_reason"
                         return
-                    fi
-                    # Not spawned: report a final failure so the issue loses the watch label
-                    # instead of being re-polled as a first dispatch.
-                    if [[ "$retry_rc" -eq "${DAEMON_SPAWN_REFUSED:-75}" ]]; then
-                        final_reason="refused by gates/budget"
-                        daemon_log WARN "Retry #${retry_count} refused by gates/budget — final failure for issue #${issue_num}"
-                    else
-                        final_reason="retry spawn failed (rc=${retry_rc})"
-                        daemon_log WARN "Retry #${retry_count} failed: ${final_reason} — final failure for issue #${issue_num}"
-                    fi
-                    emit_event "daemon.retry_refused" "issue=$issue_num" "retry=$retry_count" "rc=$retry_rc"
+                    }
+                    daemon_log INFO "Scheduled retry #${retry_count} for issue #${issue_num} after ${backoff_secs}s (retry_after=${retry_after})"
+                    _retry_spawned_for="$issue_num"
+                    return
                 else
                     daemon_log WARN "Max retries (${effective_max}) exhausted for issue #${issue_num}"
                     emit_event "daemon.retry_exhausted" "issue=$issue_num" "retries=$retry_count"
@@ -626,7 +641,20 @@ _Escalation: $(if [[ "$retry_count" -eq 1 ]]; then echo "upgraded model + increa
         esac
     fi
 
-    # ── No retry — report final failure ──
+    _daemon_report_final_failure "$issue_num" "$exit_code" "$duration" "$repo_full_name" "$failure_class" "$final_reason"
+}
+
+# _daemon_report_final_failure <issue> <exit_code> <duration> <repo> <failure_class> <final_reason>
+_daemon_report_final_failure() {
+    local issue_num="$1"
+    local exit_code="$2"
+    local duration="${3:-}"
+    local repo_full_name="${4:-}"
+    local failure_class="${5:-unknown}"
+    local final_reason="${6:-exhausted}"
+    local gh_repo_args=()
+    [[ -n "$repo_full_name" ]] && gh_repo_args=(--repo "$repo_full_name")
+
     # PM agent: record failure for learning (only when we're done with this issue)
     if [[ -x "$SCRIPT_DIR/sw-pm.sh" ]]; then
         bash "$SCRIPT_DIR/sw-pm.sh" learn "$issue_num" failure 2>/dev/null || true
@@ -711,6 +739,87 @@ _Re-add the \`${WATCH_LABEL}\` label to retry._" 2>/dev/null || true
     notify "Pipeline Failed — Issue #${issue_num}" \
         "Exit code: ${exit_code}, Duration: ${duration:-unknown}" "error"
     "$SCRIPT_DIR/sw-tracker.sh" notify "failed" "$issue_num" "Exit code: ${exit_code}, Duration: ${duration:-unknown}" 2>/dev/null || true
+}
+
+# daemon_process_pending_retries — spawns any queued retries whose retry_after epoch has passed (#8801).
+daemon_process_pending_retries() {
+    [[ -f "${STATE_FILE:-}" ]] || return 0
+    local now
+    now=$(now_epoch)
+    local due_entries
+    due_entries=$(jq -c --argjson now "$now" \
+        '(.pending_retries // {}) | to_entries[] | select((.value.retry_after // 0) <= $now)' \
+        "$STATE_FILE" 2>/dev/null || true)
+    [[ -z "$due_entries" ]] && return 0
+
+    local entry
+    while IFS= read -r entry; do
+        [[ -z "$entry" ]] && continue
+        if [[ -n "${MAX_PARALLEL:-}" ]] && type locked_get_active_count >/dev/null 2>&1; then
+            local active_now
+            active_now=$(locked_get_active_count 2>/dev/null || echo "0")
+            if [[ "$active_now" -ge "$MAX_PARALLEL" ]]; then
+                continue
+            fi
+        fi
+
+        local r_key issue_num repo_full_name retry_count retry_template retry_model failure_class exit_code duration
+        r_key=$(echo "$entry" | jq -r '.key')
+        issue_num=$(echo "$entry" | jq -r '.value.issue')
+        repo_full_name=$(echo "$entry" | jq -r '.value.repo // ""')
+        retry_count=$(echo "$entry" | jq -r '.value.retry_count // 1')
+        retry_template=$(echo "$entry" | jq -r '.value.template // empty')
+        retry_model=$(echo "$entry" | jq -r '.value.model // empty')
+        failure_class=$(echo "$entry" | jq -r '.value.failure_class // "unknown"')
+        exit_code=$(echo "$entry" | jq -r '.value.exit_code // 1')
+        duration=$(echo "$entry" | jq -r '.value.duration // ""')
+
+        local all_extra_args=()
+        local _ea
+        while IFS= read -r _ea; do
+            [[ -n "$_ea" ]] && all_extra_args+=("$_ea")
+        done < <(echo "$entry" | jq -r '.value.extra_args[]? // empty' 2>/dev/null || true)
+
+        locked_state_update --arg k "$r_key" 'del(.pending_retries[$k])' || continue
+
+        local orig_template="${PIPELINE_TEMPLATE:-}"
+        local orig_model="${MODEL:-}"
+        [[ -n "$retry_template" ]] && PIPELINE_TEMPLATE="$retry_template"
+        [[ -n "$retry_model" ]] && MODEL="$retry_model"
+        local retry_rc=0
+        DAEMON_RETRY_ATTEMPT="$retry_count" \
+            daemon_spawn_pipeline "$issue_num" "retry-${retry_count}" "$repo_full_name" ${all_extra_args[@]+"${all_extra_args[@]}"} \
+            || retry_rc=$?
+        PIPELINE_TEMPLATE="$orig_template"
+        MODEL="$orig_model"
+
+        if [[ "$retry_rc" -eq 0 ]]; then
+            _retry_spawned_for="$issue_num"
+            continue
+        fi
+        [[ "${_retry_spawned_for:-}" == "$issue_num" ]] && _retry_spawned_for=""
+
+        local final_reason
+        if [[ "$retry_rc" -eq "${DAEMON_SPAWN_REFUSED:-75}" ]]; then
+            final_reason="refused by gates/budget"
+            daemon_log WARN "Retry #${retry_count} refused by gates/budget — final failure for issue #${issue_num}"
+        else
+            final_reason="retry spawn failed (rc=${retry_rc})"
+            daemon_log WARN "Retry #${retry_count} failed: ${final_reason} — final failure for issue #${issue_num}"
+        fi
+        emit_event "daemon.retry_refused" "issue=$issue_num" "retry=$retry_count" "rc=$retry_rc"
+        _daemon_report_final_failure "$issue_num" "$exit_code" "$duration" "$repo_full_name" "$failure_class" "$final_reason"
+
+        # Release claim & worktree that were held while waiting for retry_after
+        if type release_claim >/dev/null 2>&1 && [[ -f "$HOME/.shipwright/machines.json" ]]; then
+            local _m
+            _m=$(jq -r '.machines[] | select(.role == "primary") | .name' "$HOME/.shipwright/machines.json" 2>/dev/null || hostname -s)
+            release_claim "$issue_num" "$_m" 2>/dev/null || true
+        fi
+        if [[ -z "$repo_full_name" && -n "${REPO_DIR:-}" && -d "${REPO_DIR}/.worktrees/daemon-issue-${issue_num}" ]]; then
+            git worktree remove "${REPO_DIR}/.worktrees/daemon-issue-${issue_num}" --force 2>/dev/null || true
+        fi
+    done <<< "$due_entries"
 }
 
 # ─── Intelligent Triage ──────────────────────────────────────────────────────

@@ -85,18 +85,15 @@ LOOP_EOF
     # ── Mock project git repo ─────────────────────────────────────────────
     create_mock_project
 
-    # ── Bare repo for git push ────────────────────────────────────────────
-    git init --quiet --bare "$TEST_TEMP_DIR/remote.git" 2>/dev/null
+    # ── Bare repo for git fetch + push (path contains github.com/test-org/test-repo.git so gh_init detects owner/repo) ──
+    mkdir -p "$TEST_TEMP_DIR/github.com/test-org"
+    git init --quiet --bare "$TEST_TEMP_DIR/github.com/test-org/test-repo.git" 2>/dev/null
 
     # ── Wire up git remotes ───────────────────────────────────────────────
-    # Push URL → local bare repo (so git push works)
-    # Fetch URL → fake GitHub URL (so gh_init() detects REPO_OWNER/REPO_NAME)
     (
         cd "$TEST_TEMP_DIR/project"
-        git remote add origin "$TEST_TEMP_DIR/remote.git"
+        git remote add origin "$TEST_TEMP_DIR/github.com/test-org/test-repo.git"
         git push -u origin main --quiet 2>/dev/null
-        git remote set-url origin "https://github.com/test-org/test-repo.git"
-        git config remote.origin.pushurl "$TEST_TEMP_DIR/remote.git"
     )
 }
 
@@ -389,11 +386,12 @@ reset_test() {
         git clean -fd --quiet 2>/dev/null || true
     )
     # Reset the remote bare repo
-    rm -rf "$TEST_TEMP_DIR/remote.git"
-    git init --quiet --bare "$TEST_TEMP_DIR/remote.git" 2>/dev/null
+    rm -rf "$TEST_TEMP_DIR/github.com/test-org/test-repo.git"
+    mkdir -p "$TEST_TEMP_DIR/github.com/test-org"
+    git init --quiet --bare "$TEST_TEMP_DIR/github.com/test-org/test-repo.git" 2>/dev/null
     (
         cd "$TEST_TEMP_DIR/project"
-        git config remote.origin.pushurl "$TEST_TEMP_DIR/remote.git"
+        git remote set-url origin "$TEST_TEMP_DIR/github.com/test-org/test-repo.git"
         git push -u origin main --quiet 2>/dev/null || true
     )
     # Remove self-healing markers

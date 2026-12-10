@@ -345,20 +345,19 @@ locked_state_update() {
     shift
     local lock_file="${STATE_FILE}.lock"
     (
-        if command -v flock >/dev/null 2>&1; then
-            flock -w 5 200 2>/dev/null || {
-                daemon_log ERROR "locked_state_update: lock acquisition timed out — aborting"
-                return 1
-            }
-        fi
+        _sw_lock_acquire "$lock_file" 5 || {
+            daemon_log ERROR "locked_state_update: lock acquisition timed out — aborting"
+            exit 1
+        }
+        trap '_sw_lock_release "'"$lock_file"'"' EXIT
         local tmp
         tmp=$(jq "$jq_expr" "$@" "$STATE_FILE" 2>&1) || {
             daemon_log ERROR "locked_state_update: jq failed — $(echo "$tmp" | head -1)"
-            return 1
+            exit 1
         }
         atomic_write_state "$tmp" || {
             daemon_log ERROR "locked_state_update: atomic_write_state failed"
-            return 1
+            exit 1
         }
         _sync_state_to_db "$tmp" 2>/dev/null || true
     ) 200>"$lock_file"
@@ -389,18 +388,18 @@ init_state() {
                 queued: [],
                 completed: [],
                 retry_counts: {},
+                pending_retries: {},
                 failure_history: [],
                 priority_lane_active: [],
                 titles: {}
             }')
         local lock_file="${STATE_FILE}.lock"
         (
-            if command -v flock >/dev/null 2>&1; then
-                flock -w 5 200 2>/dev/null || {
-                    daemon_log ERROR "init_state: lock acquisition timed out"
-                    return 1
-                }
-            fi
+            _sw_lock_acquire "$lock_file" 5 || {
+                daemon_log ERROR "init_state: lock acquisition timed out"
+                exit 1
+            }
+            trap '_sw_lock_release "'"$lock_file"'"' EXIT
             atomic_write_state "$init_json"
         ) 200>"$lock_file"
     else
@@ -459,6 +458,13 @@ daemon_is_inflight() {
         '.queued[] | select(. == $key)' \
         "$STATE_FILE" 2>/dev/null || true)
     if [[ -n "$queued_match" ]]; then
+        return 0
+    fi
+
+    # Check pending_retries (waiting for retry_after backoff)
+    if jq -e --arg num "$issue_num" --arg key "$issue_key" \
+        '(.pending_retries // {}) | (has($num) or has($key))' \
+        "$STATE_FILE" >/dev/null 2>&1; then
         return 0
     fi
 
@@ -622,12 +628,11 @@ claim_issue() {
     mkdir -p "$(dirname "$claim_lock_file")"
     local claim_result=1
     (
-        if command -v flock >/dev/null 2>&1; then
-            flock -w 10 200 2>/dev/null || {
-                daemon_log WARN "claim_issue #${issue_num}: local lock timeout"
-                exit 1
-            }
-        fi
+        _sw_lock_acquire "$claim_lock_file" 10 || {
+            daemon_log WARN "claim_issue #${issue_num}: local lock timeout"
+            exit 1
+        }
+        trap '_sw_lock_release "'"$claim_lock_file"'"' EXIT
 
         # Try dashboard-coordinated claim first (atomic label-based). Only a 2xx
         # {"approved":true} acquires it; a rejected fleet token (401/403) or an unusable
@@ -651,7 +656,7 @@ claim_issue() {
         if [[ "$code" == 2[0-9][0-9] ]] && echo "$resp" | jq -e '.approved == true' >/dev/null 2>&1; then
             # VERIFY: re-read labels after random backoff to detect races
             local backoff_ms=$(( (RANDOM % 500) + 200 ))
-            sleep "0.${backoff_ms}"
+            sleep "$(_ms_to_secs "$backoff_ms")"
             if ! _verify_claim_exclusive "$issue_num" "$machine_name"; then
                 daemon_log INFO "Issue #${issue_num} claim race lost (competing claim) — removing our label"
                 gh issue edit "$issue_num" --remove-label "claimed:${machine_name}" 2>/dev/null || true
@@ -689,21 +694,21 @@ claim_issue() {
 
         # Random backoff before verification to desynchronize competing daemons
         local backoff_ms=$(( (RANDOM % 800) + 300 ))
-        sleep "0.${backoff_ms}"
+        sleep "$(_ms_to_secs "$backoff_ms")"
 
         # VERIFY: re-read labels, ensure only our claim exists
         if ! _verify_claim_exclusive "$issue_num" "$machine_name"; then
             daemon_log INFO "Issue #${issue_num} claim race lost (competing claim) — removing our label"
             gh issue edit "$issue_num" --remove-label "claimed:${machine_name}" 2>/dev/null || true
             # Retry once after full backoff (break tie between two losers)
-            sleep "1.$(( RANDOM % 500 ))"
+            sleep "$(_ms_to_secs $(( (RANDOM % 500) + 1000 )))"
             local retry_existing
             retry_existing=$(gh issue view "$issue_num" --json labels --jq \
                 '[.labels[].name | select(startswith("claimed:"))] | length' 2>/dev/null || echo "1")
             if [[ "$retry_existing" == "0" ]]; then
                 daemon_log INFO "Issue #${issue_num} unclaimed after race — retrying claim"
                 gh issue edit "$issue_num" --add-label "claimed:${machine_name}" 2>/dev/null || exit 1
-                sleep "0.$(( (RANDOM % 500) + 300 ))"
+                sleep "$(_ms_to_secs $(( (RANDOM % 500) + 300 )))"
                 if _verify_claim_exclusive "$issue_num" "$machine_name"; then
                     exit 0
                 fi

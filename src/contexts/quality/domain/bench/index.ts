@@ -38,7 +38,15 @@ export {
   spentUsd,
 } from "./plan";
 export { benchPrompt } from "./prompt";
-export { type BenchRow, isVoided, latestRows, parseRow, type RunStatus, rowKey } from "./row";
+export {
+  type BenchRow,
+  isGraded,
+  isVoided,
+  latestRows,
+  parseRow,
+  type RunStatus,
+  rowKey,
+} from "./row";
 export { seededSample } from "./sample";
 export { type ArmStats, armStats, type PairStats, pairStats, wilson } from "./stats";
 export { gradeRows, predictionLine, resolvedIds, sweTasks } from "./swebench";

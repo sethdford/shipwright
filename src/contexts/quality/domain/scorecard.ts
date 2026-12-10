@@ -87,7 +87,7 @@ export function revertsByTarget(pulls: readonly PullRecord[]): Map<number, numbe
   const out = new Map<number, number>();
   for (const p of pulls) {
     if (p.mergedAtMs === null || !/^Revert "/.test(p.title)) continue;
-    for (const m of p.body.matchAll(/(?:^|[\s(])(?:[\w.-]+\/[\w.-]+)?#(\d+)\b/g)) {
+    for (const m of p.body.matchAll(/\bReverts\s+[\w.-]+\/[\w.-]+#(\d+)\b/g)) {
       const target = Number(m[1]);
       const prev = out.get(target);
       if (target !== p.number && (prev === undefined || p.mergedAtMs < prev))

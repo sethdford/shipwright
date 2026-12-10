@@ -420,4 +420,59 @@ for _b in 5 2.50 0.01; do
     if budget_is_unlimited "$_b"; then assert_fail "cap '$_b' is enforced"; else assert_pass "cap '$_b' is enforced"; fi
 done
 
+print_test_section "_ms_to_secs and portable lock fallback (#8809)"
+assert_eq "_ms_to_secs 300" "0.300" "$(_ms_to_secs 300)"
+assert_eq "_ms_to_secs 799" "0.799" "$(_ms_to_secs 799)"
+assert_eq "_ms_to_secs 1000" "1.000" "$(_ms_to_secs 1000)"
+assert_eq "_ms_to_secs 1050" "1.050" "$(_ms_to_secs 1050)"
+assert_eq "_ms_to_secs 1100" "1.100" "$(_ms_to_secs 1100)"
+assert_eq "_ms_to_secs 0" "0.000" "$(_ms_to_secs 0)"
+_range_ok=$(awk 'BEGIN {
+    ok = 1
+    for (ms = 300; ms <= 1100; ms += 50) {
+        s = sprintf("%.3f", ms / 1000.0) + 0
+        if (s < 0.3 || s > 1.1) ok = 0
+    }
+    print ok
+}')
+assert_eq "claim backoff 300..1100ms stays in [0.3, 1.1]s" "1" "$_range_ok"
+
+# Test mkdir fallback when flock is unavailable
+_lock_tmp=$(mktemp -d "${TMPDIR:-/tmp}/sw-compat-lock.XXXXXX")
+_no_flock_bin="$_lock_tmp/bin"
+mkdir -p "$_no_flock_bin"
+for _cmd in bash sh mkdir rmdir rm cat ps awk sleep date kill echo printf touch; do
+    _p=$(command -v "$_cmd" 2>/dev/null || true)
+    [[ -n "$_p" ]] && ln -sf "$_p" "$_no_flock_bin/$_cmd"
+done
+_counter="$_lock_tmp/counter"
+echo 0 > "$_counter"
+_worker() {
+    local i val
+    for i in 1 2 3 4 5 6 7 8 9 10; do
+        _sw_lock_acquire "$_lock_tmp/test.lock" 5 || exit 1
+        val=$(cat "$_counter")
+        echo $((val + 1)) > "$_counter"
+        _sw_lock_release "$_lock_tmp/test.lock"
+    done
+}
+(
+    PATH="$_no_flock_bin"
+    _worker &
+    _p1=$!
+    _worker &
+    _p2=$!
+    wait "$_p1" && wait "$_p2"
+)
+assert_eq "mkdir lock fallback serializes concurrent updates (no flock)" "20" "$(cat "$_counter")"
+# Stale lock directory owned by a dead PID is recovered automatically
+mkdir -p "$_lock_tmp/stale.lock.d"
+echo "999999" > "$_lock_tmp/stale.lock.d/pid"
+if PATH="$_no_flock_bin" bash -c 'source "$1/lib/compat.sh"; _sw_lock_acquire "$2" 2 && _sw_lock_release "$2"' _ "$SCRIPT_DIR" "$_lock_tmp/stale.lock"; then
+    assert_pass "mkdir lock fallback recovers stale lock from dead PID"
+else
+    assert_fail "mkdir lock fallback recovers stale lock from dead PID"
+fi
+rm -rf "$_lock_tmp"
+
 print_test_results

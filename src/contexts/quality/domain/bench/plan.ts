@@ -26,9 +26,11 @@ export function planRuns(
   return plan;
 }
 
-/** Runs not yet in the log. A row that errored is retried; a timeout or a result is kept. */
+/** Runs not yet in the log. A row that errored or hit a harness failure is retried; a timeout or a result is kept. */
 export function pendingRuns(plan: readonly PlannedRun[], done: readonly BenchRow[]) {
-  const finished = new Set(done.filter((r) => r.status !== "error").map(rowKey));
+  const finished = new Set(
+    done.filter((r) => r.status !== "error" && r.status !== "harness_error").map(rowKey),
+  );
   return plan.filter((p) => !finished.has(rowKey(p)));
 }
 
@@ -45,8 +47,11 @@ export function mayStart(spentUsd: number, estimate: number, capUsd: number): bo
   return spentUsd < capUsd && spentUsd + estimate <= capUsd;
 }
 
-/** Spend so far in a log: reported cost, or the arm's estimate where cost is unknown. */
+/** Spend so far in a log: reported cost, or the arm's estimate where cost is unknown. Harness failures cost nothing. */
 export function spentUsd(rows: readonly BenchRow[], arms: readonly BenchArm[]): number {
   const per = new Map(arms.map((a) => [a.id, a.estimateUsd]));
-  return rows.reduce((sum, r) => sum + (r.costUsd ?? per.get(r.armId) ?? 0), 0);
+  return rows.reduce(
+    (sum, r) => sum + (r.status === "harness_error" ? 0 : (r.costUsd ?? per.get(r.armId) ?? 0)),
+    0,
+  );
 }

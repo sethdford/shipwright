@@ -801,6 +801,62 @@ test_full_analysis_includes_context_efficiency() {
 # MAIN
 # ═════════════════════════════════════════════════════════════════════════════
 
+test_concurrent_optimization_updates_serialized() {
+    # #8822: parallel pipeline runs writing optimization state must not corrupt JSON or lose updates
+    local _state_dir="$TEST_TEMP_DIR/concurrent-states"
+    mkdir -p "$_state_dir" "$TEST_TEMP_DIR/.shipwright/optimization"
+    local _pids=() _i
+    for _i in 1 2 3 4 5 6; do
+        cat > "$_state_dir/state-${_i}.md" <<EOF
+---
+pipeline: standard
+status: complete
+template: "standard"
+issue: "${_i}"
+elapsed: 120s
+stages:
+  intake: complete
+  plan: complete
+  build: complete
+  test: complete
+---
+EOF
+        (
+            HOME="$TEST_TEMP_DIR" OPTIMIZATION_DIR="$TEST_TEMP_DIR/.shipwright/optimization" \
+                bash "$SCRIPT_DIR/sw-self-optimize.sh" analyze-outcome "$_state_dir/state-${_i}.md" >/dev/null 2>&1
+            HOME="$TEST_TEMP_DIR" OPTIMIZATION_DIR="$TEST_TEMP_DIR/.shipwright/optimization" \
+                bash "$SCRIPT_DIR/sw-self-optimize.sh" tune >/dev/null 2>&1
+        ) &
+        _pids+=("$!")
+    done
+    local _rc=0 _p
+    for _p in "${_pids[@]}"; do
+        wait "$_p" || _rc=1
+    done
+    if [[ "$_rc" -ne 0 ]]; then
+        echo "    FAIL: concurrent self-optimize worker failed (rc=$_rc)"
+        return 1
+    fi
+    local _outcomes_file="$TEST_TEMP_DIR/.shipwright/optimization/outcomes.jsonl"
+    local _weights_file="$TEST_TEMP_DIR/.shipwright/optimization/template-weights.json"
+    if [[ ! -f "$_weights_file" ]] || ! jq empty "$_weights_file" >/dev/null 2>&1; then
+        echo "    FAIL: template-weights.json corrupted or missing"
+        return 1
+    fi
+    local _line_count=0 _bad_lines=0
+    if [[ -f "$_outcomes_file" ]]; then
+        while IFS= read -r _line; do
+            [[ -z "$_line" ]] && continue
+            _line_count=$((_line_count + 1))
+            echo "$_line" | jq empty >/dev/null 2>&1 || _bad_lines=$((_bad_lines + 1))
+        done < "$_outcomes_file"
+    fi
+    if [[ "$_bad_lines" -gt 0 || "$_line_count" -lt 6 ]]; then
+        echo "    FAIL: outcomes.jsonl had $_line_count lines and $_bad_lines corrupt lines (expected >=6 valid)"
+        return 1
+    fi
+    return 0
+}
 main() {
     local filter="${1:-}"
 
@@ -834,6 +890,7 @@ main() {
         "test_context_efficiency_high_trim:Context efficiency detects high trim ratio"
         "test_context_efficiency_healthy:Context efficiency reports healthy when metrics normal"
         "test_full_analysis_includes_context_efficiency:Full analysis includes context efficiency"
+        "test_concurrent_optimization_updates_serialized:Concurrent optimization updates are serialized (#8822)"
     )
 
     for entry in "${tests[@]}"; do

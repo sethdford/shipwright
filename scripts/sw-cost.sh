@@ -181,8 +181,15 @@ cost_record() {
     fi
 
     # Always write to JSON (dual-write period)
+    local cost_lock_file="${COST_FILE}.lock"
     (
-        if command -v flock >/dev/null 2>&1; then
+        if type _sw_lock_acquire >/dev/null 2>&1; then
+            if _sw_lock_acquire "$cost_lock_file" 10; then
+                trap '_sw_lock_release "'"$cost_lock_file"'"' EXIT
+            else
+                warn "Cost lock timeout — proceeding without lock"
+            fi
+        elif command -v flock >/dev/null 2>&1; then
             flock -w 10 200 2>/dev/null || { warn "Cost lock timeout — proceeding without lock"; }
         fi
         local tmp_file
