@@ -458,7 +458,7 @@
   {
     "command": "model",
     "aliases": [],
-    "script": "ts-native",
+    "script": "sw-model-router.sh",
     "context": "intelligence",
     "parity": null,
     "status": "bash-deleted",
