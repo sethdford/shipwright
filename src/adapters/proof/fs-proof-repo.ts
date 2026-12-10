@@ -52,6 +52,18 @@ export class FsProofRepo implements ProofRepo {
     return ok(readSmall(join(this.root, ".shipwright", "proof.json")));
   }
 
+  async baseConfig(baseRef: string): Promise<Result<string | null, AdapterError>> {
+    if (!/^[A-Za-z0-9._/@^~-]{1,200}$/.test(baseRef) || baseRef.startsWith("-"))
+      return err({ kind: "failed", message: `invalid base ref ${baseRef}` });
+    const r = await runOrFail(this.runner, {
+      argv: ["git", "-C", this.root, "show", `${baseRef}:.shipwright/proof.json`],
+      timeoutMs: GIT_TIMEOUT_MS,
+    });
+    if (r.exitCode === 0) return ok(r.stdout);
+    if (/does not exist|exists on disk, but not in/i.test(r.stderr)) return ok(null);
+    return err({ kind: "failed", message: r.stderr.trim() || `git show ${baseRef} failed` });
+  }
+
   async changedFiles(baseRef: string): Promise<Result<readonly string[], AdapterError>> {
     if (!/^[A-Za-z0-9._/@^~-]{1,200}$/.test(baseRef) || baseRef.startsWith("-"))
       return err({ kind: "failed", message: `invalid base ref ${baseRef}` });

@@ -978,6 +978,24 @@ run_test "cmd_status shows connected when PID alive" test_status_shows_connected
 run_test "cmd_status shows disconnected when no PID" test_status_shows_disconnected
 echo ""
 
+test_join_save_config_passes_token_on_stdin() {
+    # Verify _join_save_config passes JOIN_INVITE_TOKEN on stdin (not via env or argv) and writes mode 600 (#8628).
+    local fn_body
+    fn_body="$(awk '/^_join_save_config\(\)/,/^}/' "$TEST_TEMP_DIR/sw-connect.sh")"
+    if grep -q "SW_INVITE_TOKEN=" <<<"$fn_body"; then
+        echo "_join_save_config still passes invite token through child env" >&2
+        return 1
+    fi
+    if ! grep -q "jq -Rs" <<<"$fn_body"; then
+        echo "_join_save_config should pass invite token on stdin to jq -Rs" >&2
+        return 1
+    fi
+    if ! grep -q "chmod 600" <<<"$fn_body"; then
+        echo "_join_save_config should chmod 600 before moving config into place" >&2
+        return 1
+    fi
+}
+
 # Join
 echo -e "${PURPLE}${BOLD}Join Flow${RESET}"
 run_test "cmd_join verifies token against dashboard" test_join_verifies_token
@@ -987,6 +1005,7 @@ run_test "cmd_join keeps the token out of argv and the URL" test_join_token_stay
 run_test "cmd_join keeps the token out of set -x output" test_join_token_stays_out_of_xtrace
 run_test "cmd_join refuses the token as an argument or --token" test_join_refuses_token_arguments
 run_test "cmd_join reads the token from --token-file" test_join_reads_token_file
+run_test "_join_save_config passes invite token on stdin with mode 600" test_join_save_config_passes_token_on_stdin
 echo ""
 
 # Payloads

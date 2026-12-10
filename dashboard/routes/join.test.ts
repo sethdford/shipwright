@@ -7,7 +7,13 @@ import {
   handleJoinRoutes,
   joinCommand,
   teamJoinCommand,
+  validateDashboardUrl,
 } from "./join";
+import {
+  SlidingWindowRateLimiter,
+  verifyWorkerCredential,
+  type WorkerCredentialRecord,
+} from "../services/auth-flow";
 
 const BASE = "http://dash.test";
 const JOIN_TOKEN = "join-tok-7f3a9c";
@@ -21,7 +27,9 @@ function makeDeps(opts: { expiredInvite?: boolean } = {}) {
   const expires = opts.expiredInvite
     ? new Date(Date.now() - 1000).toISOString()
     : new Date(Date.now() + 3_600_000).toISOString();
-  const invites = new Map<string, { expires_at: string }>([[INVITE_TOKEN, { expires_at: expires }]]);
+  const invites = new Map<string, { expires_at: string }>([
+    [INVITE_TOKEN, { expires_at: expires }],
+  ]);
   const saves: number[] = [];
   const deps: JoinRouteDeps = {
     dashboardUrl: BASE,
@@ -52,8 +60,14 @@ function call(
   return res;
 }
 
-const joinHeader = { "X-Shipwright-Join-Token": JOIN_TOKEN, "Content-Type": "application/json" };
-const inviteHeader = { "X-Shipwright-Invite-Token": INVITE_TOKEN, "Content-Type": "application/json" };
+const joinHeader = {
+  "X-Shipwright-Join-Token": JOIN_TOKEN,
+  "Content-Type": "application/json",
+};
+const inviteHeader = {
+  "X-Shipwright-Invite-Token": INVITE_TOKEN,
+  "Content-Type": "application/json",
+};
 
 describe("retired path forms", () => {
   it("refuses GET /api/join/<token> with 410 and does not redeem the token", async () => {
@@ -122,7 +136,10 @@ describe("POST /api/join (header form)", () => {
 
   it("refuses an unknown token with 410", () => {
     const { deps } = makeDeps();
-    expect(call("POST", "/api/join", deps, { "X-Shipwright-Join-Token": "nope" }).status).toBe(410);
+    expect(
+      call("POST", "/api/join", deps, { "X-Shipwright-Join-Token": "nope" })
+        .status,
+    ).toBe(410);
   });
 
   it("answers 401 without the header", () => {
@@ -143,7 +160,10 @@ describe("POST /api/team/invite/verify (header form)", () => {
     const { deps } = makeDeps();
     const res = call("POST", "/api/team/invite/verify", deps, inviteHeader);
     expect(res.status).toBe(200);
-    const body = (await res.json()) as { valid: boolean; dashboard_url: string };
+    const body = (await res.json()) as {
+      valid: boolean;
+      dashboard_url: string;
+    };
     expect(body.valid).toBe(true);
     expect(body.dashboard_url).toBe(BASE);
   });
@@ -158,7 +178,9 @@ describe("POST /api/team/invite/verify (header form)", () => {
   it("refuses the token in the query string (400, the header is missing)", () => {
     const { deps } = makeDeps();
     const res = handleJoinRoutes(
-      new Request(`${BASE}/api/team/invite/verify?token=${INVITE_TOKEN}`, { method: "POST" }),
+      new Request(`${BASE}/api/team/invite/verify?token=${INVITE_TOKEN}`, {
+        method: "POST",
+      }),
       "/api/team/invite/verify",
       deps,
     );
@@ -173,14 +195,20 @@ describe("tokens stay out of logs and response headers", () => {
 
   it("writes nothing to the console across every join and invite flow", () => {
     const methods = ["log", "info", "warn", "error", "debug"] as const;
-    const spies = methods.map((m) => vi.spyOn(console, m).mockImplementation(() => {}));
+    const spies = methods.map((m) =>
+      vi.spyOn(console, m).mockImplementation(() => {}),
+    );
     const { deps } = makeDeps();
     call("GET", `/api/join/${JOIN_TOKEN}`, deps);
     call("GET", `/api/team/invite/${INVITE_TOKEN}`, deps);
     call("POST", "/api/join", deps, joinHeader);
-    call("POST", "/api/join", deps, { "X-Shipwright-Join-Token": "bad-token-xyz" });
+    call("POST", "/api/join", deps, {
+      "X-Shipwright-Join-Token": "bad-token-xyz",
+    });
     call("POST", "/api/team/invite/verify", deps, inviteHeader);
-    call("POST", "/api/team/invite/verify", deps, { "X-Shipwright-Invite-Token": "bad-invite-xyz" });
+    call("POST", "/api/team/invite/verify", deps, {
+      "X-Shipwright-Invite-Token": "bad-invite-xyz",
+    });
     for (const spy of spies) expect(spy).not.toHaveBeenCalled();
   });
 
@@ -231,5 +259,107 @@ describe("client commands carry no token", () => {
 
   it("the worker script names no token variable", () => {
     expect(generateJoinScript(BASE, 3)).not.toContain("JOIN_TOKEN");
+  });
+});
+
+describe("#8628 fleet enrollment, URL validation, and invite rate limiting", () => {
+  it("mints a per-worker credential, stores only its hash, and registers via authenticated heartbeat", async () => {
+    const creds: WorkerCredentialRecord[] = [];
+    const { deps, tokens } = makeDeps();
+    deps.saveWorkerCredential = (rec) => creds.push(rec);
+    const res = call("POST", "/api/join", deps, joinHeader);
+    expect(res.status).toBe(200);
+    const script = await res.text();
+    expect(creds).toHaveLength(1);
+    expect(creds[0]!.token_hash).toMatch(/^[0-9a-f]{64}$/);
+    expect(tokens[0]?.worker_id).toBe(creds[0]!.id);
+    // Script never runs the broken remote-add command or swallows registration failures.
+    expect(script).not.toContain("remote add");
+    expect(script).not.toContain("2>/dev/null || true");
+    expect(script).toContain("chmod 600");
+    expect(script).toContain("/api/connect/heartbeat");
+    expect(script).toContain("X-Shipwright-Token");
+    expect(script).toContain("-H @-");
+    expect(script).toContain("SHIPWRIGHT_FLEET_TOKEN_FILE=");
+    // The minted credential inside the script verifies against the stored hash.
+    const match = script.match(
+      /SW_WORKER_CRED_EOF'\n([^\n]+)\nSW_WORKER_CRED_EOF/,
+    );
+    expect(match?.[1]).toMatch(/^sww_[0-9a-f]{64}$/);
+    expect(verifyWorkerCredential(creds, match![1]!)).toEqual(creds[0]);
+  });
+
+  it("supports JSON enrollment (Accept: application/json) returning worker_id and worker_token", async () => {
+    const creds: WorkerCredentialRecord[] = [];
+    const { deps } = makeDeps();
+    deps.saveWorkerCredential = (rec) => creds.push(rec);
+    const res = call("POST", "/api/join", deps, {
+      ...joinHeader,
+      Accept: "application/json",
+    });
+    expect(res.status).toBe(201);
+    const body = (await res.json()) as {
+      worker_id: string;
+      worker_token: string;
+      dashboard_url: string;
+      max_workers: number;
+    };
+    expect(body.worker_id).toBe(creds[0]!.id);
+    expect(body.dashboard_url).toBe(BASE);
+    expect(body.max_workers).toBe(2);
+    expect(verifyWorkerCredential(creds, body.worker_token)).toEqual(creds[0]);
+    expect(body.worker_token).not.toBe(creds[0]!.token_hash);
+  });
+
+  it("strictly validates dashboardUrl before splicing into scripts or commands", () => {
+    expect(validateDashboardUrl("http://dash.test:8767")).toBe(
+      "http://dash.test:8767",
+    );
+    expect(validateDashboardUrl("https://fleet.example.com")).toBe(
+      "https://fleet.example.com",
+    );
+    for (const bad of [
+      "http://evil$(id).test",
+      'http://dash.test";rm -rf /',
+      "http://dash.test`id`",
+      "http://user:pass@dash.test",
+      "http://dash.test/path",
+      "http://dash.test?a=1",
+      "javascript:alert(1)",
+      "ftp://dash.test",
+    ]) {
+      expect(validateDashboardUrl(bad)).toBeNull();
+      expect(() => generateJoinScript(bad, 2)).toThrow();
+      expect(() => joinCommand(bad)).toThrow();
+      expect(() => teamJoinCommand(bad)).toThrow();
+    }
+    const { deps } = makeDeps();
+    deps.dashboardUrl = 'http://dash.test";id';
+    expect(call("POST", "/api/join", deps, joinHeader).status).toBe(400);
+    expect(
+      call("POST", "/api/team/invite/verify", deps, inviteHeader).status,
+    ).toBe(400);
+  });
+
+  it("rate limits POST /api/team/invite/verify with 429 and Retry-After", async () => {
+    let clock = 10_000;
+    const { deps } = makeDeps();
+    deps.inviteRateLimiter = new SlidingWindowRateLimiter(2, 60_000);
+    deps.now = () => clock;
+    const hdrs = { ...inviteHeader, "X-Forwarded-For": "203.0.113.5" };
+    expect(call("POST", "/api/team/invite/verify", deps, hdrs).status).toBe(
+      200,
+    );
+    expect(call("POST", "/api/team/invite/verify", deps, hdrs).status).toBe(
+      200,
+    );
+    const limited = call("POST", "/api/team/invite/verify", deps, hdrs);
+    expect(limited.status).toBe(429);
+    expect(limited.headers.get("retry-after")).toBe("60");
+    // Recovers after window elapses.
+    clock += 60_001;
+    expect(call("POST", "/api/team/invite/verify", deps, hdrs).status).toBe(
+      200,
+    );
   });
 });

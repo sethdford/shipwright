@@ -66,6 +66,21 @@ test("non-inferior and 10% cheaper is accepted", () => {
   expect(r.ok && r.verdict).toMatchObject({ accept: true, cheaper: true, medianCostRatio: 0.9 });
 });
 
+test("a candidate with zero costs is not accepted as cheaper (#8796)", () => {
+  const r = decideRatchet(many(16, 1, 1), many(16, 1, 0));
+  expect(r.ok && r.verdict).toMatchObject({
+    accept: false,
+    cheaper: false,
+    medianCostRatio: null,
+  });
+});
+
+test("fewer than the minimum cases is never accepted (#8796)", () => {
+  const r = decideRatchet(many(4, 1, 1), many(4, 1, 0.5));
+  expect(r.ok && r.verdict).toMatchObject({ accept: false, cases: 4 });
+  if (r.ok) expect(r.verdict.reason).toContain("too few cases");
+});
+
 test("a veto rejects a candidate that would otherwise win", () => {
   const vetoes = { fenceViolations: 1, protectedPathTouched: false, oracleTampering: true };
   const r = decideRatchet(many(16, 0), many(16, 1), vetoes);

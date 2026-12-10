@@ -112,3 +112,36 @@ test("a proof.json this change turned off fails; one that was already off is ski
   const before = await runProof(fakeProof({ config: off }).ports, req({ mode: "enforce" }));
   expect(before.ok && before.value.verdict.status).toBe("skipped");
 });
+
+test("a PR that empties cli.runs fails in enforce mode (#8793)", async () => {
+  const cliOnly = {
+    packageJson: JSON.stringify({ bin: { todo: "bin/todo.js" } }),
+    markers: [],
+    cargoToml: null,
+    goMains: [],
+  };
+  const f = fakeProof({
+    facts: cliOnly,
+    config: '{"cli":{"runs":[]}}',
+    baseConfig: null,
+    changed: [".shipwright/proof.json"],
+  });
+  const r = await runProof(f.ports, req({ mode: "enforce", publish: false }));
+  expect(r.ok && r.value.blocked).toBe(true);
+  if (r.ok) {
+    expect(r.value.plan.problems[0]).toContain("reduced CLI runs");
+    expect(r.value.verdict.status).toBe("fail");
+  }
+});
+
+test("a changedFiles error surfaces as a plan problem (#8793)", async () => {
+  const f = fakeProof({
+    changed: err({ kind: "failed", message: "git diff origin/main...HEAD failed" }),
+  });
+  const r = await runProof(f.ports, req({ mode: "enforce", publish: false }));
+  expect(r.ok && r.value.blocked).toBe(true);
+  if (r.ok) {
+    expect(r.value.plan.problems[0]).toContain("could not determine changed files");
+    expect(r.value.verdict.status).toBe("fail");
+  }
+});

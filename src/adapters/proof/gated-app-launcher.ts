@@ -12,15 +12,27 @@ const POLL_MS = 500;
 const PROBE_TIMEOUT_MS = 2_000;
 const STOP_GRACE_MS = 5_000;
 /** A local URL a dev server prints when it is listening. */
-const LOCAL_URL = /https?:\/\/(?:localhost|127\.0\.0\.1|0\.0\.0\.0|\[::1?\])(?::\d{2,5})?/;
+const LOCAL_URL = /https?:\/\/(?:localhost|127\.0\.0\.1|0\.0\.0\.0|\[::1?\])(?::\d{2,5})?/g;
 
 export type Fetcher = (url: string, init: { signal: AbortSignal }) => Promise<{ status: number }>;
 
-export function urlFromOutput(text: string): string | null {
+function urlPort(raw: string): number | null {
+  try {
+    const u = new URL(raw);
+    return Number(u.port || (u.protocol === "https:" ? 443 : 80));
+  } catch {
+    return null;
+  }
+}
+
+export function urlFromOutput(text: string, expectedPort?: number): string | null {
   // biome-ignore lint/suspicious/noControlCharactersInRegex: strips ANSI colour codes
   const plain = text.replace(/\u001b\[[0-9;]*m/g, "");
-  const m = LOCAL_URL.exec(plain);
-  return m ? m[0].replace("0.0.0.0", "127.0.0.1").replace(/\[::1?\]/, "localhost") : null;
+  for (const m of plain.matchAll(LOCAL_URL)) {
+    const normalized = m[0].replace("0.0.0.0", "127.0.0.1").replace(/\[::1?\]/, "localhost");
+    if (expectedPort === undefined || urlPort(normalized) === expectedPort) return normalized;
+  }
+  return null;
 }
 
 function killGroup(pid: number, signal: "SIGTERM" | "SIGKILL"): void {
@@ -92,6 +104,13 @@ export class GatedAppLauncher implements AppLauncher {
   }
 
   async start(request: StartRequest): Promise<StartOutcome> {
+    if (request.url !== null && urlPort(request.url) !== request.port) {
+      return {
+        ok: false,
+        reason: `readiness URL port (${urlPort(request.url) ?? "?"}) does not match checked port ${request.port}`,
+        log: "",
+      };
+    }
     // Another server on the port would answer the readiness probe and be screenshotted instead.
     if ((await listenOn(request.port)) === null)
       return { ok: false, reason: `port ${request.port} is already in use`, log: "" };
@@ -131,9 +150,11 @@ export class GatedAppLauncher implements AppLauncher {
   ): Promise<string | null> {
     const deadline = Date.now() + request.readyTimeoutMs;
     while (Date.now() < deadline && !exited()) {
-      const base = request.url ?? urlFromOutput(out.text) ?? `http://127.0.0.1:${request.port}`;
+      const base =
+        request.url ?? urlFromOutput(out.text, request.port) ?? `http://127.0.0.1:${request.port}`;
       const clean = base.replace(/\/$/, "");
-      if (await this.answers(`${clean}${request.readyPath}`)) return clean;
+      if (urlPort(clean) === request.port && (await this.answers(`${clean}${request.readyPath}`)))
+        return clean;
       await Bun.sleep(POLL_MS);
     }
     return null;

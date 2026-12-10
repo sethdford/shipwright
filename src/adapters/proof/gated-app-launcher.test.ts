@@ -98,3 +98,36 @@ test("a port another server holds is refused before anything starts", async () =
     other.stop(true);
   }
 });
+
+test("readiness rejects a configured url on a different port and ignores other-port output (#8794)", async () => {
+  const other = Bun.serve({ port: 0, hostname: "127.0.0.1", fetch: () => new Response("other") });
+  try {
+    const l = launcher();
+    const freePort = await l.freePort();
+    const mismatch = await l.start({
+      argv: ["sleep", "5"],
+      port: freePort,
+      url: `http://127.0.0.1:${other.port}`,
+      readyPath: "/",
+      readyTimeoutMs: 1_500,
+    });
+    expect(mismatch.ok).toBe(false);
+    if (!mismatch.ok) expect(mismatch.reason).toContain("does not match checked port");
+
+    const fakeOutput = await l.start({
+      argv: [
+        process.execPath,
+        "-e",
+        `console.log("listening on http://localhost:${other.port}"); setTimeout(() => {}, 10000);`,
+      ],
+      port: freePort,
+      url: null,
+      readyPath: "/",
+      readyTimeoutMs: 1_500,
+    });
+    expect(fakeOutput.ok).toBe(false);
+    if (!fakeOutput.ok) expect(fakeOutput.reason).toContain("nothing answered");
+  } finally {
+    other.stop(true);
+  }
+}, 20_000);

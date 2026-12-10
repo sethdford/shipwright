@@ -2,6 +2,8 @@
 
 # Agents run without GitHub credentials (#8614): claude is launched through agent-exec.sh.
 SW_AGENT_EXEC="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)/agent-exec.sh"
+# shellcheck source=lib/untrusted.sh
+[[ -f "$(dirname "${BASH_SOURCE[0]}")/untrusted.sh" ]] && source "$(dirname "${BASH_SOURCE[0]}")/untrusted.sh"
 # Source from sw-pipeline.sh. Requires SCRIPT_DIR, REPO_DIR.
 [[ -n "${_PIPELINE_DETECTION_LOADED:-}" ]] && return 0
 _PIPELINE_DETECTION_LOADED=1
@@ -372,12 +374,16 @@ detect_task_type() {
 
     # Intelligence: Claude classification with confidence score
     if type intelligence_search_memory >/dev/null 2>&1 && command -v claude >/dev/null 2>&1; then
+        local wrapped_goal="$goal"
+        if type untrusted_wrap >/dev/null 2>&1; then
+            wrapped_goal=$(untrusted_wrap "issue title" "$goal")
+        fi
         local ai_result
         ai_result=$("$SW_AGENT_EXEC" claude --print --output-format text -p "Classify this task into exactly ONE category. Reply in format: CATEGORY|CONFIDENCE (0-100)
 
 Categories: bug, refactor, testing, security, docs, devops, migration, architecture, feature
 
-Task: ${goal}" --model "$(_smart_model classification haiku)" < /dev/null 2>/dev/null || true)
+${wrapped_goal}" --model "$(_smart_model classification haiku)" < /dev/null 2>/dev/null || true)
         if [[ -n "$ai_result" ]]; then
             local ai_type ai_conf
             ai_type=$(echo "$ai_result" | head -1 | cut -d'|' -f1 | tr -d '[:space:]' | tr '[:upper:]' '[:lower:]')

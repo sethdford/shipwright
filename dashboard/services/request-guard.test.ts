@@ -388,3 +388,12 @@ describe("withCors", () => {
     expect(withCors(undefined, req("GET", "/ws", { Origin: LOCAL }), cfg())).toBeUndefined();
   });
 });
+
+describe("guardRequest with enrolled worker credential (#8628)", () => {
+  it("admits a fleet route when workerTokenValid is true even on an exposed bind", () => {
+    const exposed = cfg({ host: "0.0.0.0", fleetToken: "static-fleet" });
+    const r = req("POST", "/api/connect/heartbeat", JSON_CT, "http://dash.test:8767");
+    expect(guardRequest(r, exposed, false, false)?.status).toBe(401);
+    expect(guardRequest(r, exposed, false, true)).toBeNull();
+  });
+});

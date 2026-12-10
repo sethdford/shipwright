@@ -42,6 +42,19 @@ const RUNNERS = new Set([
   "bash",
 ]);
 const EVAL_FLAGS = new Set(["-e", "-c", "--eval", "-p", "--print", "-r", "--require", "--import"]);
+const SCRIPT_RUNNERS = new Set(["bash", "node", "python", "python3", "deno", "bun"]);
+const SUBCOMMANDS = new Set([
+  "test",
+  "run",
+  "exec",
+  "x",
+  "pytest",
+  "jest",
+  "vitest",
+  "mocha",
+  "rspec",
+  "phpunit",
+]);
 
 /** The argv for one file. */
 export function renderRun(template: RunTemplate, path: string): readonly string[] {
@@ -62,8 +75,49 @@ export function templateProblem(template: RunTemplate): string | null {
   if (!RUNNERS.has(program)) return `${program} is not a known test runner`;
   if (!template.some((a) => PLACEHOLDER.test(a)))
     return "command never names the test file ({file})";
-  if (template.some((a) => EVAL_FLAGS.has(a))) return "command evaluates inline code";
+  if (template.some((a) => EVAL_FLAGS.has(a.split("=")[0] ?? "")))
+    return "command evaluates inline code";
   return null;
+}
+
+/**
+ * Candidate repository-relative file paths named by a template (such as `bash run.sh {file}` or
+ * `./gradlew`). Callers lock every candidate that exists in the repository so editing a helper
+ * script cannot bypass the green gate.
+ */
+export function templateHelperPaths(template: RunTemplate): readonly string[] {
+  const [program, ...args] = template;
+  const out = new Set<string>();
+  const add = (raw: string) => {
+    const clean = normalizeRelative(raw);
+    if (clean !== null) out.add(clean);
+  };
+  if (program?.includes("/")) add(program);
+  const scriptRunner = program !== undefined && SCRIPT_RUNNERS.has(program);
+  for (const arg of args) {
+    if (PLACEHOLDER.test(arg)) continue;
+    const token = arg.startsWith("-") ? flagValue(arg) : arg;
+    if (!token) continue;
+    if (token.includes("/") || token.includes(".") || (scriptRunner && !SUBCOMMANDS.has(token))) {
+      add(token);
+    }
+  }
+  return [...out];
+}
+
+function flagValue(arg: string): string | null {
+  const eq = arg.indexOf("=");
+  return eq > 0 ? arg.slice(eq + 1) : null;
+}
+
+function normalizeRelative(raw: string): string | null {
+  if (raw.length === 0 || raw.startsWith("/") || raw.startsWith("~") || /^[A-Za-z]:/.test(raw))
+    return null;
+  const stripped = raw.replace(/^(\.\/)+/, "");
+  if (stripped.length === 0 || stripped.includes("\\") || stripped.includes("\0")) return null;
+  const parts = stripped.split("/");
+  if (parts.some((p) => p === "" || p === "." || p === "..")) return null;
+  return stripped;
 }
 
 /**

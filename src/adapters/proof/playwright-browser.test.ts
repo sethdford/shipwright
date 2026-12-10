@@ -21,6 +21,9 @@ test("pages reach only the app's own origin and the allow list", () => {
   expect(hostAllowed("https://fonts.googleapis.com/c", app, ["fonts.googleapis.com"])).toBe(true);
   expect(hostAllowed("https://a.cdn.example.com/x", app, ["*.example.com"])).toBe(true);
   expect(hostAllowed("https://example.com.evil.io/x", app, ["*.example.com"])).toBe(false);
+  expect(hostAllowed("http://localhost:6379/", app, ["localhost"])).toBe(false);
+  expect(hostAllowed("http://127.0.0.1:6379/", app, ["127.0.0.1"])).toBe(false);
+  expect(hostAllowed("https://evil.com/x", app, ["*.com"])).toBe(false);
   expect(hostAllowed("not a url", app, [])).toBe(false);
 });
 

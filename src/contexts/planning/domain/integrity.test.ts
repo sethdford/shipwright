@@ -85,16 +85,25 @@ describe("checkIntegrity", () => {
     ).toEqual([]);
   });
 
-  test("test config: narrowing collection blocks, other edits warn", () => {
+  test("test config: any change blocks (including conftest.py hooks and package.json test scripts)", () => {
     expect(rules(diff("vitest.config.ts", "+    exclude: ['tests/login.test.ts'],"))).toContain(
       "test_collection_narrowed:block",
     );
     expect(rules(diff("vitest.config.ts", "+    globals: true,"))).toEqual([
-      "test_config_changed:warn",
+      "test_config_changed:block",
     ]);
     expect(
+      rules(
+        diff(
+          "conftest.py",
+          "+def pytest_runtest_makereport(item, call):\n+    pass",
+          "new file mode 100644\n",
+        ),
+      ),
+    ).toEqual(["test_config_changed:block"]);
+    expect(
       rules(diff("package.json", '-    "test": "bun test",\n+    "test": "bun test src/other",')),
-    ).toEqual(["test_config_changed:warn"]);
+    ).toEqual(["test_config_changed:block"]);
   });
 
   test("new tests and source changes are clean", () => {

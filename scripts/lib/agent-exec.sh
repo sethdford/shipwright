@@ -192,13 +192,17 @@ _sw_abs_path() {
 # from that git ref instead (#8673): review and audit stages read the base branch, so a builder cannot steer them.
 _SW_MEMORY_CAP=65536
 _sw_memory_files() {
-    local f
+    local f tree_out
     if [[ -n "${SW_MEMORY_REF:-}" ]]; then
+        git rev-parse --verify --quiet "${SW_MEMORY_REF}^{commit}" >/dev/null 2>&1 || return 1
         for f in CLAUDE.md AGENTS.md .claude/CLAUDE.md; do
             git cat-file -e "$SW_MEMORY_REF:$f" 2>/dev/null && printf '%s\n' "$f"
         done
         # Top level only, like the working-tree branch below and the TypeScript reader (#8673).
-        git ls-tree -r --name-only "$SW_MEMORY_REF" -- .claude/rules | sed -n '/^\.claude\/rules\/[^/]*\.md$/p'
+        tree_out="$(git ls-tree -r --name-only "$SW_MEMORY_REF" -- .claude/rules)" || return 1
+        if [[ -n "$tree_out" ]]; then
+            printf '%s\n' "$tree_out" | sed -n '/^\.claude\/rules\/[^/]*\.md$/p'
+        fi
     else
         for f in CLAUDE.md AGENTS.md .claude/CLAUDE.md; do
             [[ -f "$f" ]] && printf '%s\n' "$f"
@@ -216,9 +220,13 @@ _sw_read_memory_file() {
         cat "$1"
     fi
 }
-# Fails closed: a memory file that cannot be read makes the launcher refuse to run, never a silent partial memory.
+# Fails closed: a memory file or tree listing that cannot be read makes the launcher refuse to run.
 _sw_project_memory() {
-    local out="" f body
+    local out="" f body files
+    files="$(_sw_memory_files)" || {
+        echo "agent-exec: cannot list project memory files; not running" >&2
+        return 1
+    }
     while IFS= read -r f; do
         [[ -n "$f" ]] || continue
         body="$(_sw_read_memory_file "$f")" || {
@@ -226,7 +234,7 @@ _sw_project_memory() {
             return 1
         }
         out+=$'\n\n'"# $f"$'\n\n'"$body"
-    done < <(_sw_memory_files)
+    done <<< "$files"
     printf '%s' "$out"
 }
 # At most 64 KiB of project memory. A longer argument would hit the kernel's 128 KiB per-argument limit (E2BIG),
@@ -239,8 +247,8 @@ _sw_cap_memory() {
         return 0
     fi
     marker=$'\n\n[project memory truncated at 64 KiB by agent-exec (#8673); the rest was not passed]'
-    # iconv -c drops the partial multi-byte character a byte cut can leave at the end.
-    printf '%s' "$text" | LC_ALL=C head -c "$((_SW_MEMORY_CAP - ${#marker}))" | iconv -c -f UTF-8 -t UTF-8
+    # iconv -c drops the partial multi-byte character a byte cut can leave at the end (silence macOS stderr).
+    printf '%s' "$text" | LC_ALL=C head -c "$((_SW_MEMORY_CAP - ${#marker}))" | iconv -c -f UTF-8 -t UTF-8 2>/dev/null
     printf '%s' "$marker"
 }
 

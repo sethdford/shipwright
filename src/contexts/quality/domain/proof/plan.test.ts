@@ -71,6 +71,19 @@ test("a detected CLI gets a --help run", () => {
   ]);
 });
 
+test("configured web.flows always include detected changed routes (#8793)", () => {
+  const plan = planProof({
+    config: {
+      enabled: true,
+      web: { flows: [{ name: "about", steps: [{ goto: "/about" }] }] },
+    },
+    profile: next,
+    changed: ["app/cart/page.tsx"],
+    port: 41000,
+  });
+  expect(plan.web?.flows.map((f) => f.name)).toEqual(["about", "page /cart"]);
+});
+
 test("nothing to run, or turned off, says why", () => {
   const empty = planProof({
     config: NO_CONFIG,

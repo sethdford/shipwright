@@ -15,10 +15,13 @@ import {
   summaryBody,
 } from "../domain/steward-brief";
 import {
+  type BaseFailures,
   type CheckFailure,
   type CheckRun,
   type ChecksSummary,
+  checkKey,
   checkState,
+  failureSignatures,
   latestRuns,
   summarizeChecks,
   triageFailures,
@@ -137,19 +140,30 @@ async function classify(
       return { run, log: log.ok ? log.value : "" };
     }),
   );
-  return triageFailures(withLogs, await failingOn(reader, baseSha));
+  const headKeys = new Set(failed.map((r) => checkKey(r)));
+  return triageFailures(withLogs, await failingOn(reader, baseSha, headKeys));
 }
 
-/** Check names that fail on `sha`. Unknown (unreadable) means none, so nothing is excused. */
-async function failingOn(reader: StewardReader, sha: string): Promise<Set<string>> {
-  if (!/^[0-9a-f]{40}$/.test(sha)) return new Set();
+/** Failure signatures per `(app, check name)` on `sha`. Unknown (unreadable) means none excused. */
+async function failingOn(
+  reader: StewardReader,
+  sha: string,
+  headKeys: ReadonlySet<string>,
+): Promise<BaseFailures> {
+  if (!/^[0-9a-f]{40}$/.test(sha)) return new Map();
   const runs = await reader.checkRuns(sha);
-  if (!runs.ok) return new Set();
-  return new Set(
-    latestRuns(runs.value)
-      .filter((r) => checkState(r) === "failed")
-      .map((r) => r.name),
+  if (!runs.ok) return new Map();
+  const baseFailed = latestRuns(runs.value).filter(
+    (r) => checkState(r) === "failed" && headKeys.has(checkKey(r)),
   );
+  const entries = await Promise.all(
+    baseFailed.slice(0, MAX_LOGS).map(async (run) => {
+      if (run.jobId === null) return [checkKey(run), new Set<string>()] as const;
+      const log = await reader.jobLog(run.jobId);
+      return [checkKey(run), log.ok ? failureSignatures(log.value) : new Set<string>()] as const;
+    }),
+  );
+  return new Map(entries);
 }
 
 export interface ReplyRequest {

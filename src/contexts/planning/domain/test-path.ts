@@ -37,7 +37,10 @@ export function isTestPath(path: string): boolean {
 
 const TEST_CONFIG = [
   /(^|\/)(jest|vitest|vite|playwright|cypress|karma|ava|mocha)\.config\.[cm]?[jt]s$/,
+  /(^|\/)(jest|vitest)\.config\.json$/,
+  /(^|\/)vitest\.workspace\.[cm]?[jt]s$/,
   /(^|\/)\.mocharc(\.\w+)?$/,
+  /(^|\/)\.jestrc(\.\w+)?$/,
   /(^|\/)(pytest\.ini|tox\.ini|conftest\.py|setup\.cfg|bunfig\.toml|phpunit\.xml(\.dist)?|\.rspec)$/,
 ];
 

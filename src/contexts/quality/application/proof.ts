@@ -1,8 +1,8 @@
 import type { AdapterError } from "../../../shared/kernel/ports";
 import { ok, type Result } from "../../../shared/kernel/result";
-import { NO_CONFIG, parseProofConfig } from "../domain/proof/config";
+import { NO_CONFIG, type ProofConfig, parseProofConfig } from "../domain/proof/config";
 import { detectApp } from "../domain/proof/detect";
-import { type ProofPlan, planProof, type WebPlan } from "../domain/proof/plan";
+import { CONFIG_FILE, type ProofPlan, planProof, type WebPlan } from "../domain/proof/plan";
 import { redact, tail } from "../domain/proof/redact";
 import { renderProofSection } from "../domain/proof/render";
 import {
@@ -50,6 +50,21 @@ const START_LOG_INLINE = 2_000;
 const CLI_TIMEOUT_MS = 120_000;
 const EMPTY_PLAN: ProofPlan = { web: null, cli: [], notes: [], problems: [] };
 
+async function loadBaseConfig(
+  ports: ProofPorts,
+  baseRef: string,
+): Promise<{ baseConfig: ProofConfig | undefined; problems: string[] }> {
+  const baseRaw = await ports.repo.baseConfig(baseRef);
+  if (!baseRaw.ok) {
+    return {
+      baseConfig: undefined,
+      problems: [`could not read base ${CONFIG_FILE}: ${baseRaw.error.message}`],
+    };
+  }
+  const parsed = parseProofConfig(baseRaw.value);
+  return { baseConfig: parsed.ok ? parsed.config : NO_CONFIG, problems: [] };
+}
+
 async function makePlan(
   ports: ProofPorts,
   baseRef: string,
@@ -60,13 +75,25 @@ async function makePlan(
   const facts = await ports.repo.facts();
   if (!facts.ok) return facts;
   const changed = await ports.repo.changedFiles(baseRef);
+  const extraProblems: string[] = [];
+  if (!changed.ok)
+    extraProblems.push(`could not determine changed files: ${changed.error.message}`);
+  const changedList = changed.ok ? changed.value : [];
+  let baseConfig: ProofConfig | undefined;
+  if (changedList.includes(CONFIG_FILE)) {
+    const base = await loadBaseConfig(ports, baseRef);
+    baseConfig = base.baseConfig;
+    extraProblems.push(...base.problems);
+  }
   const port = await ports.launcher.freePort();
   return ok(
     planProof({
       config: parsed.ok ? parsed.config : NO_CONFIG,
       configProblems: parsed.ok ? [] : parsed.problems,
+      baseConfig,
+      extraProblems,
       profile: detectApp(facts.value),
-      changed: changed.ok ? changed.value : [],
+      changed: changedList,
       port,
     }),
   );

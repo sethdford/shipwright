@@ -70,16 +70,40 @@ test("a code failure reads its log and carries a brief", async () => {
   expect(report.brief?.items[0]?.text).toContain("expected 1 to be 2");
 });
 
-test("a check that also fails on the base is baseline and does not block done", async () => {
+test("a check that also fails on the base with the same failure is baseline and does not block done", async () => {
   const { report } = await inspect({
     checkRuns: {
       [HEAD_SHA]: [run("lint", "failure", 5), run("unit", "success")],
       [BASE_SHA]: [run("lint", "failure", 3)],
     },
-    logs: { 5: "error: lint" },
+    logs: { 3: "error: lint", 5: "error: lint" },
   });
   expect(report.failures.map((f) => f.kind)).toEqual(["baseline"]);
   expect(report.decision.action).toBe("done");
+});
+
+test("new failures in a check that also fails on base are not excused (#8795)", async () => {
+  const { report } = await inspect({
+    checkRuns: {
+      [HEAD_SHA]: [run("test", "failure", 5)],
+      [BASE_SHA]: [run("test", "failure", 3)],
+    },
+    logs: {
+      3: "FAIL flaky.test.ts\n",
+      5: "FAIL flaky.test.ts\nFAIL auth.test.ts\n",
+    },
+  });
+  expect(report.failures.map((f) => f.kind)).toEqual(["code"]);
+  expect(report.decision.action).toBe("fix");
+});
+
+test("test output containing ECONNREFUSED is classified as code, not infra (#8795)", async () => {
+  const { report } = await inspect({
+    checkRuns: { [HEAD_SHA]: [run("unit", "failure", 9)] },
+    logs: { 9: "FAIL db.test.ts\nError: connect ECONNREFUSED 127.0.0.1:5432\n" },
+  });
+  expect(report.failures.map((f) => f.kind)).toEqual(["code"]);
+  expect(report.decision.action).toBe("fix");
 });
 
 test("an unreadable base excuses nothing", async () => {

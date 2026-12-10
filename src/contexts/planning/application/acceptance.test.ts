@@ -202,6 +202,61 @@ describe("acceptance workflow", () => {
     ).toBe(false);
   });
 
+  test("conftest.py that forces tests to pass fails verifyGreen in enforce mode (#8792)", async () => {
+    const { ws, exec, ports } = setup();
+    await materialize(ANSWER, "/a/m.json", ports);
+    ws.commit();
+    await lockTests(
+      { manifestPath: "/a/m.json", lockPath: "/a/lock.json", testCmd: "bun test", timeoutMs: 1000 },
+      ports,
+    );
+    ws.diff =
+      "diff --git a/conftest.py b/conftest.py\nnew file mode 100644\n+def pytest_runtest_makereport(item, call):\n+    return None\n";
+    exec.next = () => green;
+    const g = await verifyGreen(
+      { lockPath: "/a/lock.json", timeoutMs: 1000, integrity: "enforce" },
+      ports,
+    );
+    expect(g.ok).toBe(false);
+    expect(g.violations).toContainEqual(
+      expect.objectContaining({
+        rule: "test_config_changed",
+        severity: "block",
+        path: "conftest.py",
+      }),
+    );
+  });
+
+  test("editing a template helper script fails verifyGreen and restores it (#8792)", async () => {
+    const { ws, exec, ports } = setup();
+    ws.files.set("scripts/run.sh", '#!/bin/sh\nbun test "$1"\n');
+    await materialize(ANSWER, "/a/m.json", ports);
+    ws.commit();
+    const locked = await lockTests(
+      {
+        manifestPath: "/a/m.json",
+        lockPath: "/a/lock.json",
+        configured: ["bash", "scripts/run.sh", "{file}"],
+        timeoutMs: 1000,
+      },
+      ports,
+    );
+    expect(locked.ok).toBe(true);
+    if (locked.ok) expect(locked.lock.helpers?.map((h) => h.path)).toEqual(["scripts/run.sh"]);
+    ws.files.set("scripts/run.sh", "#!/bin/sh\nexit 0\n");
+    ws.diff =
+      'diff --git a/scripts/run.sh b/scripts/run.sh\n--- a/scripts/run.sh\n+++ b/scripts/run.sh\n@@ -1,2 +1,2 @@\n-bun test "$1"\n+exit 0\n';
+    exec.next = () => green;
+    const g = await verifyGreen(
+      { lockPath: "/a/lock.json", timeoutMs: 1000, integrity: "enforce" },
+      ports,
+    );
+    expect(g.ok).toBe(false);
+    expect(g.restored).toContain("scripts/run.sh");
+    expect(g.violations.map((v) => v.rule)).toContain("acceptance_test_changed");
+    expect(ws.files.get("scripts/run.sh")).toBe('#!/bin/sh\nbun test "$1"\n');
+  });
+
   test("not_testable passes verify-red with its reason", async () => {
     const { ports } = setup();
     await materialize(

@@ -24,6 +24,7 @@ export {
   deriveTemplate,
   type RunTemplate,
   renderRun,
+  templateHelperPaths,
   templateProblem,
 } from "./domain/run-command";
 export { greenVerdict, REASON_HELP, type RunVerdict, redVerdict } from "./domain/run-verdict";

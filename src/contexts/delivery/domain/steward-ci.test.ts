@@ -1,10 +1,12 @@
 import { expect, test } from "bun:test";
 import {
   type CheckRun,
+  checkKey,
   checkState,
   cleanLog,
   failureExcerpt,
   failureSignature,
+  failureSignatures,
   isInfraLog,
   latestRuns,
   summarizeChecks,
@@ -34,21 +36,27 @@ test("check states", () => {
   expect(checkState(run("a", { conclusion: "action_required" }))).toBe("pending");
 });
 
-test("infra logs: runner, network, quota and credentials", () => {
+test("infra logs: runner-level signals only; test-printable errors stay code (#8795)", () => {
   const infra = [
     "The runner has received a shutdown signal.",
+    "##[error]The runner has received a shutdown signal.",
     "##[error]No space left on device",
-    "API rate limit exceeded for installation",
-    "npm ERR! code ECONNRESET",
-    "fatal: unable to access: Could not resolve host: github.com",
-    "HTTP 503 Service Unavailable",
-    "Error: Bad credentials",
-    "Error: Resource not accessible by integration",
+    "##[error]The operation was canceled.",
+    "Lost communication with the server.",
     "The job was not started because recent account payments have failed",
+    "##[error]The job running on runner GitHub Actions 3 has exceeded the maximum execution time of 360 minutes.",
   ];
   for (const log of infra) expect(isInfraLog(log)).toBe(true);
-  expect(isInfraLog("expect(received).toBe(expected)\n  Expected: 2\n  Received: 3")).toBe(false);
-  expect(isInfraLog("")).toBe(false);
+  const testOutput = [
+    "expect(received).toBe(expected)\n  Expected: 2\n  Received: 3",
+    "Error: connect ECONNREFUSED 127.0.0.1:5432",
+    "npm ERR! code ECONNRESET",
+    "API rate limit exceeded in mock test",
+    "HTTP 503 Service Unavailable",
+    "Error: Bad credentials",
+    "",
+  ];
+  for (const log of testOutput) expect(isInfraLog(log)).toBe(false);
 });
 
 test("cleanLog strips timestamps, colour codes and CRLF", () => {
@@ -100,7 +108,7 @@ test("echoed step scripts and env inside a Run group are not log output", () => 
     "src/a.test.ts:3 error: expected 1 to be 2",
     "##[error]Process completed with exit code 1.",
   ]);
-  const [f] = triageFailures([{ run: run("unit", { conclusion: "failure" }), log }], new Set());
+  const [f] = triageFailures([{ run: run("unit", { conclusion: "failure" }), log }], new Map());
   expect(f?.kind).toBe("code");
   expect(f?.excerpt).not.toContain("token not set");
   expect(f?.signature).toBe("unit: src/a.test.ts:N error: expected N to be N");
@@ -108,9 +116,13 @@ test("echoed step scripts and env inside a Run group are not log output", () => 
 
 test("infra is judged on the excerpt, not on stray words anywhere in the log", () => {
   const filler = Array.from({ length: 30 }, (_, i) => `step ${i}`);
-  const log = ["retrying after rate limit", ...filler, "error: expected 1 to be 2"].join("\n");
+  const log = [
+    "The runner has received a shutdown signal.",
+    ...filler,
+    "error: expected 1 to be 2",
+  ].join("\n");
   expect(isInfraLog(log)).toBe(true);
-  const [f] = triageFailures([{ run: run("unit", { conclusion: "failure" }), log }], new Set());
+  const [f] = triageFailures([{ run: run("unit", { conclusion: "failure" }), log }], new Map());
   expect(f?.kind).toBe("code");
 });
 
@@ -135,16 +147,34 @@ test("the signature is stable across runs and blurs numbers and hashes", () => {
   expect(failureSignature("t", "error: a")).not.toBe(failureSignature("t", "error: b"));
 });
 
-test("triage: baseline beats infra beats code", () => {
+test("triage: baseline requires matching (app, name) and failure signatures (#8795)", () => {
+  const lintRun = run("lint", { app: "github-actions", conclusion: "failure", jobId: 5 });
+  const testRun = run("test", { app: "github-actions", conclusion: "failure", jobId: 6 });
+  const otherAppLint = run("lint", { app: "other-app", conclusion: "failure", jobId: 7 });
+  const base = new Map([
+    [checkKey(lintRun), failureSignatures("##[error]No space left on device")],
+    [checkKey(testRun), failureSignatures("FAIL tests/flaky.test.ts")],
+  ]);
   const out = triageFailures(
     [
-      { run: run("unit", { conclusion: "failure", jobId: 1 }), log: "error: expected 1" },
-      { run: run("e2e", { conclusion: "failure", jobId: 2 }), log: "ECONNRESET" },
+      {
+        run: run("unit", { conclusion: "failure", jobId: 1 }),
+        log: "error: connect ECONNREFUSED 127.0.0.1:5432",
+      },
+      {
+        run: run("e2e", { conclusion: "failure", jobId: 2 }),
+        log: "##[error]The runner has received a shutdown signal.",
+      },
       { run: run("slow", { conclusion: "timed_out", jobId: 3 }), log: "" },
       { run: run("boot", { conclusion: "startup_failure", jobId: 4 }), log: "" },
-      { run: run("lint", { conclusion: "failure", jobId: 5 }), log: "ECONNRESET" },
+      { run: lintRun, log: "##[error]No space left on device" },
+      {
+        run: testRun,
+        log: "FAIL tests/flaky.test.ts\nFAIL tests/new-regression.test.ts",
+      },
+      { run: otherAppLint, log: "##[error]No space left on device" },
     ],
-    new Set(["lint"]),
+    base,
   );
   expect(out.map((f) => [f.name, f.kind, f.jobId])).toEqual([
     ["unit", "code", 1],
@@ -152,9 +182,10 @@ test("triage: baseline beats infra beats code", () => {
     ["slow", "infra", 3],
     ["boot", "infra", 4],
     ["lint", "baseline", 5],
+    ["test", "code", 6],
+    ["lint", "infra", 7],
   ]);
-  expect(out[0]?.signature).toBe("unit: error: expected N");
-  expect(out[0]?.excerpt).toBe("error: expected 1");
+  expect(out[0]?.signature).toBe("unit: error: connect ECONNREFUSED N.N:N");
 });
 
 test("latest runs are kept per app and name", () => {

@@ -45,24 +45,22 @@ export function checkState(run: CheckRun): CheckState {
   return FAILED.has(run.conclusion) ? "failed" : "neutral";
 }
 
-/** Log text that means the runner, network, quota or credentials failed, not the change. */
+/** Runner-level signals that mean the Actions runner failed, not test output or code. */
 const INFRA_PATTERNS: readonly RegExp[] = [
-  /runner has received a shutdown signal/i,
-  /lost communication with the server/i,
-  /no space left on device/i,
-  /rate limit/i,
-  /\b(ECONNRESET|ETIMEDOUT|ECONNREFUSED|EAI_AGAIN)\b/,
-  /could not resolve host/i,
-  /\b(502|503|504) (bad gateway|service unavailable|gateway time-?out)/i,
-  /the operation was canceled/i,
-  /bad credentials|resource not accessible by integration/i,
-  /secret .* (is )?not set|token not set|missing (required )?secret/i,
-  /the job was not started because/i,
-  /exceeded the maximum execution time/i,
+  /^##\[error\]The runner has received a shutdown signal/i,
+  /^##\[error\]Lost communication with the server/i,
+  /^##\[error\]No space left on device/i,
+  /^##\[error\]The operation was canceled/i,
+  /^##\[error\]The job was not started because/i,
+  /^##\[error\]The job running on runner .* has exceeded the maximum execution time/i,
+  /^(?:Error:\s*)?The runner has received a shutdown signal\.?$/i,
+  /^(?:Error:\s*)?Lost communication with the server\.?$/i,
+  /^The job was not started because\b/i,
+  /^The job running on runner .* has exceeded the maximum execution time\b/i,
 ];
 
 export function isInfraLog(log: string): boolean {
-  return INFRA_PATTERNS.some((p) => p.test(log));
+  return cleanLog(log).some((line) => INFRA_PATTERNS.some((p) => p.test(line)));
 }
 
 // biome-ignore lint/suspicious/noControlCharactersInRegex: ANSI escapes are what this strips
@@ -114,6 +112,31 @@ export function failureExcerpt(log: string, maxLines = 80, maxChars = 6000): str
   return tail.length > maxChars ? tail.slice(tail.length - maxChars) : tail;
 }
 
+function normalizeErrorLine(line: string): string {
+  return line
+    .replace(/\b[0-9a-f]{7,40}\b/gi, "#")
+    .replace(/\d+(\.\d+)?/g, "N")
+    .replace(/\s+/g, " ")
+    .trim()
+    .slice(0, 160);
+}
+
+/** Stable `(app, check name)` key so checks from different apps never collide. */
+export function checkKey(run: Pick<CheckRun, "app" | "name">): string {
+  return `${run.app ?? ""}\u0000${run.name}`;
+}
+
+/** Every normalized error line in `log` (used to compare head failures against base failures). */
+export function failureSignatures(log: string): Set<string> {
+  const out = new Set<string>();
+  for (const line of cleanLog(log)) {
+    if (!ERROR_LINE.test(line) || NOISE.test(line) || GENERIC.test(line)) continue;
+    const norm = normalizeErrorLine(line);
+    if (norm.length > 0) out.add(norm);
+  }
+  return out;
+}
+
 /**
  * "<check>: <last error line>", numbers and hashes blurred. The last one, like the excerpt: an
  * early harmless "error" line would make every round look the same and stop the steward early.
@@ -123,13 +146,7 @@ export function failureSignature(name: string, log: string): string {
     (l) => ERROR_LINE.test(l) && !NOISE.test(l) && !GENERIC.test(l),
   );
   const last = errors[errors.length - 1] ?? "";
-  const norm = last
-    .replace(/\b[0-9a-f]{7,40}\b/gi, "#")
-    .replace(/\d+(\.\d+)?/g, "N")
-    .replace(/\s+/g, " ")
-    .trim()
-    .slice(0, 160);
-  return `${name}: ${norm}`;
+  return `${name}: ${normalizeErrorLine(last)}`;
 }
 
 export interface FailedCheckInput {
@@ -138,16 +155,29 @@ export interface FailedCheckInput {
   readonly log: string;
 }
 
+/** Maps `checkKey(run)` on the base commit to the normalized failure signatures observed there. */
+export type BaseFailures = ReadonlyMap<string, ReadonlySet<string>>;
+
+function isBaselineFailure(run: CheckRun, log: string, base: BaseFailures): boolean {
+  const baseSigs = base.get(checkKey(run));
+  if (!baseSigs || baseSigs.size === 0) return false;
+  const headSigs = failureSignatures(log);
+  if (headSigs.size === 0) return false;
+  for (const sig of headSigs) if (!baseSigs.has(sig)) return false;
+  return true;
+}
+
 /**
- * Classifies each failed check. `baseFailing` names checks that also fail on the PR's base commit:
- * those are not this change's fault, so a fix round would only widen the diff.
+ * Classifies each failed check. `baseFailures` maps `(app, check name)` on the base commit to its
+ * failure signatures: a head failure is only excused as baseline when every failure signature in
+ * the head log was already present in the base log for the same app and check name.
  */
 export function triageFailures(
   failed: readonly FailedCheckInput[],
-  baseFailing: ReadonlySet<string>,
+  baseFailures: BaseFailures,
 ): CheckFailure[] {
   return failed.map(({ run, log }) => {
-    const kind: FailureKind = baseFailing.has(run.name)
+    const kind: FailureKind = isBaselineFailure(run, log, baseFailures)
       ? "baseline"
       : run.conclusion === "timed_out" ||
           run.conclusion === "startup_failure" ||
@@ -178,7 +208,7 @@ export interface ChecksSummary {
 export function latestRuns(runs: readonly CheckRun[]): CheckRun[] {
   const latest = new Map<string, CheckRun>();
   for (const r of runs) {
-    const key = `${r.app ?? ""}\u0000${r.name}`;
+    const key = checkKey(r);
     if (!latest.has(key)) latest.set(key, r);
   }
   return [...latest.values()];

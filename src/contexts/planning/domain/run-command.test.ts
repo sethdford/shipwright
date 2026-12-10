@@ -1,5 +1,11 @@
 import { describe, expect, test } from "bun:test";
-import { chooseTemplate, deriveTemplate, renderRun, templateProblem } from "./run-command";
+import {
+  chooseTemplate,
+  deriveTemplate,
+  renderRun,
+  templateHelperPaths,
+  templateProblem,
+} from "./run-command";
 
 describe("deriveTemplate", () => {
   test.each([
@@ -38,6 +44,16 @@ describe("templateProblem and chooseTemplate", () => {
     expect(templateProblem(["curl", "{file}"])).toContain("not a known test runner");
     expect(templateProblem(["bun", "test"])).toContain("never names");
     expect(templateProblem(["node", "-e", "{file}"])).toContain("inline code");
+    expect(templateProblem(["node", "--require=evil.js", "{file}"])).toContain("inline code");
+  });
+
+  test("templateHelperPaths extracts repo helper scripts referenced by a template", () => {
+    expect(templateHelperPaths(["bash", "run.sh", "{file}"])).toEqual(["run.sh"]);
+    expect(templateHelperPaths(["./gradlew", "test", "{file}"])).toEqual(["gradlew"]);
+    expect(templateHelperPaths(["bun", "test", "--config=./bunfig.toml", "{file}"])).toEqual([
+      "bunfig.toml",
+    ]);
+    expect(templateHelperPaths(["bun", "test", "{file}"])).toEqual([]);
   });
 
   test("configured beats derived beats proposed", () => {

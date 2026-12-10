@@ -64,3 +64,21 @@ test("screenshot names are file-safe", () => {
   );
   expect(r.ok).toBe(false);
 });
+
+test("allowHosts rejects local names, IPs, and single-label wildcards (#8794)", () => {
+  for (const bad of [
+    "localhost",
+    "127.0.0.1",
+    "0.0.0.0",
+    "*.com",
+    "*.localhost",
+    "169.254.169.254",
+  ]) {
+    const r = parseProofConfig(JSON.stringify({ web: { allowHosts: [bad] } }));
+    expect(r.ok).toBe(false);
+  }
+  expect(
+    parseProofConfig(JSON.stringify({ web: { allowHosts: ["cdn.example.com", "*.example.com"] } }))
+      .ok,
+  ).toBe(true);
+});
