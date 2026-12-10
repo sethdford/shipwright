@@ -614,7 +614,7 @@ Most commands are bash. The dashboard server and the commands routed through `ru
 | `scripts/sw-ci.sh` | 589 | GitHub Actions CI/CD Orchestration |
 | `scripts/sw-cleanup.sh` | 350 | Clean up orphaned Claude team sessions & artifacts |
 | `scripts/sw-code-review.sh` | 702 | Clean Code & Architecture Analysis |
-| `scripts/sw-connect.sh` | 687 | Sync local state to team dashboard |
+| `scripts/sw-connect.sh` | 688 | Sync local state to team dashboard |
 | `scripts/sw-context.sh` | 606 | Context Engine for Pipeline Stages |
 | `scripts/sw-cost.sh` | 1112 | Token Usage & Cost Intelligence |
 | `scripts/sw-daemon.sh` | 1434 | Autonomous GitHub Issue Watcher |
@@ -759,16 +759,16 @@ Most commands are bash. The dashboard server and the commands routed through `ru
 | `scripts/sw-chaos-test.sh` | 385 | Fault injection & recovery validation |
 | `scripts/sw-checkpoint-test.sh` | 342 | Validate checkpoint save/restore |
 | `scripts/sw-ci-bot-comments-test.sh` | 132 | SHIPWRIGHT-* markers from the bot only |
-| `scripts/sw-ci-git-token-credential-test.sh` | 152 | github.com over https only, get only |
+| `scripts/sw-ci-git-token-credential-test.sh` | 158 | github.com over https only, get only |
 | `scripts/sw-ci-issue-dispatch-state-test.sh` | 65 | ready, active, handled, fails |
 | `scripts/sw-ci-pipeline-active-test.sh` | 76 | is a pipeline running for an issue |
 | `scripts/sw-ci-retry-state-test.sh` | 117 | auto-retry count and abandon marker |
-| `scripts/sw-ci-snapshot-agent-policy-test.sh` | 62 | the fetch never grafts a full clone |
+| `scripts/sw-ci-snapshot-agent-policy-test.sh` | 72 | the fetch never grafts a full clone |
 | `scripts/sw-ci-state-sync-test.sh` | 136 | shipwright-data restore and merge-persist |
 | `scripts/sw-ci-test.sh` | 199 | GitHub Actions CI/CD orchestration tests |
 | `scripts/sw-cleanup-test.sh` | 172 | Clean up orphaned sessions & artifacts |
 | `scripts/sw-code-review-test.sh` | 176 | Clean code & architecture analysis tests |
-| `scripts/sw-connect-test.sh` | 1032 | Validate dashboard connection, heartbeat |
+| `scripts/sw-connect-test.sh` | 1051 | Validate dashboard connection, heartbeat |
 | `scripts/sw-constitutional-test.sh` | 322 | Constitutional AI Test Suite |
 | `scripts/sw-context-budget-test.sh` | 336 | Context Window Budget Monitor tests |
 | `scripts/sw-context-test.sh` | 222 | Context Engine for Pipeline Stages tests |
@@ -857,7 +857,7 @@ Most commands are bash. The dashboard server and the commands routed through `ru
 | `scripts/sw-lib-test-gate-env-test.sh` | 412 | the loop's test gate has no creds |
 | `scripts/sw-lib-test-isolate-test.sh` | 154 | regression test for test isolation (#8648) |
 | `scripts/sw-lib-test-sandbox-test.sh` | 158 | agent tests never run in the checkout |
-| `scripts/sw-lib-untrusted-test.sh` | 295 | prompt-injection defenses for issue text |
+| `scripts/sw-lib-untrusted-test.sh` | 376 | prompt-injection defenses for issue text |
 | `scripts/sw-lib-verifier-gate-test.sh` | 102 | the merge verifier before a PR |
 | `scripts/sw-linear-test.sh` | 302 | Validate Linear ↔ GitHub bidirectional sync |
 | `scripts/sw-logs-test.sh` | 282 | Validate agent pane log viewing, searching, |
