@@ -19,7 +19,7 @@ what agents are told, so do it in its own reviewed PR.
 | [0003](0003-claude-agent-sdk.md)                             | Claude Agent SDK behind one port                                                                             | accepted | Agents       |
 | [0004](0004-strangler-with-parity-oracle.md)                 | Strangler migration with bash suites as the parity oracle                                                    | accepted | Migration    |
 | [0005](0005-durability-contract-and-deployment-modes.md)     | Durability contract and three deployment modes                                                               | accepted | Platform     |
-| 0006                                                         | Not used                                                                                                     | n/a      |              |
+| [0006](0006-agent-sandbox-isolation.md)                      | Non-root, read-only, network-isolated agent sandbox and model decorrelation                                  | proposed | Safety       |
 | [0007](0007-safety-controls.md)                              | Safety controls gate every dispatch                                                                          | accepted | Safety       |
 | [0008](0008-fitness-functions-everywhere.md)                 | Fitness functions everywhere, with ratchets for legacy code                                                  | accepted | Quality      |
 | [0009](0009-closed-loop-learning.md)                         | Closed-loop learning: measured, gated, and outside the agent's reach                                         | proposed | Learning     |
