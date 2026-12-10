@@ -661,7 +661,7 @@ Most commands are bash. The dashboard server and the commands routed through `ru
 | `scripts/sw-patrol-meta.sh` | 786 | Shipwright Self-Improvement Patrol |
 | `scripts/sw-pipeline-composer.sh` | 444 | Dynamic Pipeline Composition |
 | `scripts/sw-pipeline-vitals.sh` | 1073 | Pipeline Vitals Engine |
-| `scripts/sw-pipeline.sh` | 289 | Autonomous Feature Delivery (Idea → Production) |
+| `scripts/sw-pipeline.sh` | 290 | Autonomous Feature Delivery (Idea → Production) |
 | `scripts/sw-pm.sh` | 749 | Autonomous PM Agent for Team Orchestration |
 | `scripts/sw-pr-lifecycle.sh` | 688 | Autonomous PR Management |
 | `scripts/sw-predictive.sh` | 834 | Predictive & Proactive Intelligence |
@@ -691,7 +691,7 @@ Most commands are bash. The dashboard server and the commands routed through `ru
 | `scripts/sw-swarm.sh` | 684 | Dynamic agent swarm management |
 | `scripts/sw-team-stages.sh` | 500 | Multi-agent execution with leader/specialist roles |
 | `scripts/sw-templates.sh` | 228 | Browse and inspect team templates |
-| `scripts/sw-test-all.sh` | 239 | Run every test suite, report the FULL result |
+| `scripts/sw-test-all.sh` | 252 | Run every test suite, report the FULL result |
 | `scripts/sw-testgen.sh` | 570 | Autonomous test generation and coverage maintenance |
 | `scripts/sw-tmux-pipeline.sh` | 538 | Spawn and manage pipelines in tmux windows |
 | `scripts/sw-tmux-role-color.sh` | 81 | Set pane border color by agent role |
@@ -749,7 +749,7 @@ Most commands are bash. The dashboard server and the commands routed through `ru
 | `scripts/sw-adaptive-model-test.sh` | 419 | Test Suite for Adaptive Model Selection |
 | `scripts/sw-adaptive-test.sh` | 209 | Validate data-driven pipeline tuning |
 | `scripts/sw-adaptive-timeout-test.sh` | 408 | Test Suite for Adaptive Stage Timeout Engine |
-| `scripts/sw-adversarial-review-test.sh` | 267 | Adversarial Review Stage Tests |
+| `scripts/sw-adversarial-review-test.sh` | 268 | Adversarial Review Stage Tests |
 | `scripts/sw-adversarial-test.sh` | 259 | Validate adversarial agent code review |
 | `scripts/sw-agi-roadmap-test.sh` | 862 | Tests every feature we implemented |
 | `scripts/sw-architecture-enforcer-test.sh` | 302 | Validate architecture model |
@@ -796,7 +796,7 @@ Most commands are bash. The dashboard server and the commands routed through `ru
 | `scripts/sw-dod-scorecard-test.sh` | 435 | Machine-Verifiable DoD Scorecard Tests |
 | `scripts/sw-dora-test.sh` | 242 | Validate DORA metrics dashboard, DX metrics, |
 | `scripts/sw-durable-test.sh` | 222 | Validate durable workflow engine |
-| `scripts/sw-e2e-integration-test.sh` | 367 | Real Claude + Real GitHub |
+| `scripts/sw-e2e-integration-test.sh` | 389 | Real Claude + Real GitHub |
 | `scripts/sw-e2e-orchestrator-test.sh` | 158 | Test suite registry & execution |
 | `scripts/sw-e2e-smoke-test.sh` | 852 | Pipeline orchestration without API keys |
 | `scripts/sw-e2e-system-test.sh` | 516 | Proves full daemon→pipeline→loop→PR flow |
@@ -826,7 +826,7 @@ Most commands are bash. The dashboard server and the commands routed through `ru
 | `scripts/sw-intent-analysis-test.sh` | 445 | Test suite for intent analysis module |
 | `scripts/sw-jira-test.sh` | 286 | Validate Jira ↔ GitHub bidirectional sync |
 | `scripts/sw-launchd-test.sh` | 902 | Validate service management on |
-| `scripts/sw-lib-acceptance-tests-test.sh` | 287 | spec-first acceptance (ADR-0015) |
+| `scripts/sw-lib-acceptance-tests-test.sh` | 302 | spec-first acceptance (ADR-0015) |
 | `scripts/sw-lib-audit-trail-test.sh` | 312 |  |
 | `scripts/sw-lib-claude-usage-test.sh` | 122 | pipeline runs record real tokens and USD |
 | `scripts/sw-lib-compat-test.sh` | 423 | Unit tests for cross-platform helpers |
@@ -847,7 +847,7 @@ Most commands are bash. The dashboard server and the commands routed through `ru
 | `scripts/sw-lib-models-test.sh` | 174 | deterministic model routing (W2-07, #8595) |
 | `scripts/sw-lib-patch-handoff-test.sh` | 471 | agent output crosses only as a patch |
 | `scripts/sw-lib-pipeline-detection-test.sh` | 483 | Unit tests for detection fns |
-| `scripts/sw-lib-pipeline-intelligence-test.sh` | 411 | Unit tests for intelligence |
+| `scripts/sw-lib-pipeline-intelligence-test.sh` | 420 | Unit tests for intelligence |
 | `scripts/sw-lib-pipeline-quality-checks-test.sh` | 229 | Unit tests for quality |
 | `scripts/sw-lib-pipeline-router-test.sh` | 127 | ADR-0014 adaptive compute router |
 | `scripts/sw-lib-pipeline-stages-intake-checkout-test.sh` | 158 | failed branch checkout fails intake |
@@ -881,6 +881,7 @@ Most commands are bash. The dashboard server and the commands routed through `ru
 | `scripts/sw-patrol-meta-test.sh` | 440 | Validate self-improvement patrol |
 | `scripts/sw-pipeline-composer-test.sh` | 635 | Test Suite |
 | `scripts/sw-pipeline-test.sh` | 2019 | E2E validation invoking the REAL pipeline |
+| `scripts/sw-pipeline-trust-boundaries-test.sh` | 367 |  |
 | `scripts/sw-pipeline-vitals-test.sh` | 227 | Validate pipeline health scoring |
 | `scripts/sw-pm-test.sh` | 226 | Autonomous PM Agent test suite |
 | `scripts/sw-policy-e2e-test.sh` | 291 | Verify config/policy.json is honored |
@@ -924,7 +925,7 @@ Most commands are bash. The dashboard server and the commands routed through `ru
 | `scripts/sw-swarm-test.sh` | 154 | Dynamic agent swarm management tests |
 | `scripts/sw-team-stages-test.sh` | 149 | Validate multi-agent stage execution |
 | `scripts/sw-templates-test.sh` | 252 | Validate team template browser |
-| `scripts/sw-test-all-test.sh` | 73 | named test files (the acceptance stage's per-file run) |
+| `scripts/sw-test-all-test.sh` | 78 | named test files (the acceptance stage's per-file run) |
 | `scripts/sw-test-holdout-test.sh` | 216 | Test Holdout System Test Suite |
 | `scripts/sw-test-optimizer-test.sh` | 407 | Test suite for test execution optimizer |
 | `scripts/sw-testgen-test.sh` | 161 | Test generation & coverage tests |
