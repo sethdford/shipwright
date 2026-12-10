@@ -1,6 +1,7 @@
-import type { DeliveryPorts, StewardPorts } from "../contexts/delivery";
+import type { AgentWorktreePort, DeliveryPorts, StewardPorts } from "../contexts/delivery";
 import type { RepoDocs } from "../contexts/governance";
 import type { LineChannel, RepoModelPorts, RoutingPorts } from "../contexts/intelligence";
+import type { ObservabilityPorts } from "../contexts/observability";
 import type { SafetyPorts } from "../contexts/orchestration";
 import type { AcceptancePorts } from "../contexts/planning";
 import type { EnvPorts } from "../contexts/platform";
@@ -45,6 +46,10 @@ export interface CommandContext {
   readonly environments: () => EnvPorts;
   /** Run-the-app proof adapters for the working directory (ADR-0019); null outDir = state dir. */
   readonly proof: (outDir: string | null) => ProofPorts;
+  /** Git worktree operations for `shipwright worktree`, built on first call. */
+  readonly worktree: () => AgentWorktreePort;
+  /** Read-only observability adapters for `logs`, `status`, and `vitals`, built on first call. */
+  readonly observability: () => ObservabilityPorts;
 }
 
 /** Metadata is the single source for help text and docs/reference/cli.md. */

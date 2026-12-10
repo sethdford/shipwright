@@ -76,7 +76,6 @@
     "scripts/sw-loop.sh": 2,
     "scripts/sw-memory-discovery-e2e-test.sh": 14,
     "scripts/sw-pipeline-composer-test.sh": 3,
-    "scripts/sw-pipeline-vitals-test.sh": 1,
     "scripts/sw-policy-e2e-test.sh": 13,
     "scripts/sw-release-test.sh": 10,
     "scripts/sw-remote.sh": 3,

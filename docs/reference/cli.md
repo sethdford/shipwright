@@ -380,6 +380,27 @@ EXAMPLES
   shipwright intake check --title "Security: lodash 4.17.20 in package-lock"
 ```
 
+## `logs`
+
+View and search agent pane logs
+
+```text
+USAGE
+  shipwright logs                              List available log directories
+  shipwright logs <team>                       Show logs for a team (captures live)
+  shipwright logs <team> --pane <agent>        Show specific agent's log
+  shipwright logs <team> --follow              Tail logs in real-time
+  shipwright logs <team> --grep <pattern>      Search logs for a pattern
+  shipwright logs --capture                    Capture all team pane scrollback now
+
+OPTIONS
+  --pane <name>     Filter to a specific agent pane by title
+  --follow, -f      Tail the most recent log file
+  --grep <pat>      Search across log files with a pattern
+  --capture         Capture current scrollback from all team panes
+  --help, -h        Show this help
+```
+
 ## `pause`
 
 Kill switch: pause dispatch on this machine
@@ -597,6 +618,18 @@ EXIT CODES
   0  printed      1  could not read GitHub or the cost ledger      2  usage error
 ```
 
+## `status`
+
+Show running teams, agent windows, daemon pipelines, and health
+
+```text
+Usage: shipwright status [--json]
+
+Options:
+  --json    Output structured JSON instead of formatted text
+  --help    Show this help message
+```
+
 ## `steward`
 
 PR steward: fix failing CI and answer review comments after a PR opens
@@ -750,4 +783,56 @@ GATE (score)
 EXIT CODES
   0  pass or warn (score), done (train, show)   1  could not read git, GitHub or the model
   2  usage error                                 3  blocked (score, enforce mode only)
+```
+
+## `vitals`
+
+Real-time pipeline health scoring, adaptive limits, and budget trajectory
+
+```text
+USAGE
+  shipwright vitals [options]
+
+OPTIONS
+  --issue <N>           Issue number to check
+  --state <path>        Pipeline state file (default: .claude/pipeline-state.md)
+  --artifacts <path>    Artifacts directory (default: .claude/pipeline-artifacts)
+  --json                Output raw JSON instead of dashboard
+  --score               Output only the health score (0-100)
+  --verdict             Output only the verdict
+  --budget              Output only budget trajectory (ok/warn/stop)
+  --help                Show this help
+
+SIGNALS
+  Momentum       (35%)  Stage advancement, iteration progress, diff growth
+  Convergence    (30%)  Error count trend across cycles
+  Budget         (20%)  Remaining budget vs burn rate
+  Error Maturity (15%)  Unique errors vs total errors
+```
+
+## `worktree`
+
+Git worktree management for multi-agent isolation
+
+```text
+USAGE
+  shipwright worktree <command> [options]
+
+COMMANDS
+  create <name> [--branch <branch>]   Create a worktree for an agent
+  list                                List active agent worktrees
+  sync <name>                         Pull latest main into a worktree
+  sync-all                            Sync all worktrees with main
+  merge <name>                        Merge worktree branch back to main
+  merge-all                           Merge all worktree branches sequentially
+  remove <name>                       Remove a single worktree
+  cleanup                             Remove ALL worktrees and branches
+  status                              Show status of all worktrees
+  help                                Show this help
+
+EXAMPLES
+  shipwright worktree create agent-1                  Create worktree on branch loop/agent-1
+  shipwright worktree create agent-1 --branch feat    Custom branch name
+  shipwright worktree merge-all                       Merge all agent work back to main
+  shipwright worktree cleanup                         Remove all worktrees when done
 ```

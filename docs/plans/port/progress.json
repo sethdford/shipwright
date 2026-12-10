@@ -85,7 +85,7 @@
     "script": "sw-pipeline-vitals.sh",
     "context": "observability",
     "parity": "scripts/sw-pipeline-vitals-test.sh",
-    "status": "bash"
+    "status": "parity-green"
   },
   {
     "command": "dora",
@@ -133,7 +133,7 @@
     "script": "sw-status.sh",
     "context": "observability",
     "parity": "scripts/sw-status-test.sh",
-    "status": "bash"
+    "status": "parity-green"
   },
   {
     "command": "release-manager",
@@ -229,7 +229,7 @@
     "script": "sw-logs.sh",
     "context": "observability",
     "parity": "scripts/sw-logs-test.sh",
-    "status": "bash"
+    "status": "parity-green"
   },
   {
     "command": "templates",
@@ -293,7 +293,7 @@
     "script": "sw-worktree.sh",
     "context": "delivery",
     "parity": "scripts/sw-worktree-test.sh",
-    "status": "bash"
+    "status": "parity-green"
   },
   {
     "command": "prep",
@@ -902,7 +902,9 @@
   },
   {
     "command": "governance",
-    "aliases": ["gov"],
+    "aliases": [
+      "gov"
+    ],
     "script": "ts-native",
     "context": "governance",
     "parity": null,
@@ -929,7 +931,9 @@
   },
   {
     "command": "repomodel",
-    "aliases": ["code"],
+    "aliases": [
+      "code"
+    ],
     "script": "ts-native",
     "context": "intelligence",
     "parity": null,

@@ -1,0 +1,77 @@
+export { type LogsOutput, runLogs } from "./application/logs";
+export { collectStatusHuman, collectStatusJson } from "./application/status";
+export { computeVitalsReport, runVitals } from "./application/vitals";
+export {
+  countLines,
+  formatCaptureTimestamp,
+  formatLogTime,
+  type GrepMatch,
+  grepContent,
+  isClaudeWindow,
+  type LogsRequest,
+  type ParseLogsResult,
+  parseLogsArgs,
+  sanitizeLogName,
+} from "./domain/logs";
+export {
+  formatElapsed,
+  formatEventTime,
+  formatIsoUtcSeconds,
+  formatTimestampHuman,
+  type ParseStatusResult,
+  parseStatusArgs,
+  parseWorktreePipelineMeta,
+  type StatusJsonReport,
+} from "./domain/status";
+export { type HumanStatusData, renderStatusHuman } from "./domain/status-render";
+export type {
+  DaemonCompletionRecord,
+  DaemonJobRecord,
+  DaemonStateSnapshot,
+  DatabaseStatusRecord,
+  DevelopersStatusRecord,
+  HeartbeatRecord,
+  StatusEventRecord,
+  TaskListRecord,
+  TeamConfigRecord,
+  TmuxWindowRecord,
+  TrackerConfigRecord,
+  WorktreePipelineMeta,
+} from "./domain/status-types";
+export type {
+  BudgetConfigRecord,
+  ProgressRecord,
+  ProgressSnapshotEntry,
+} from "./domain/vitals";
+export {
+  type BudgetTrajectory,
+  computeBudgetScore,
+  computeBudgetTrajectory,
+  computeConvergence,
+  computeErrorMaturity,
+  computeHealthScore,
+  computeHealthVerdict,
+  computeMomentum,
+  DEFAULT_VITALS_WEIGHTS,
+  type ParsedPipelineState,
+  type ParseVitalsResult,
+  parseVitalsArgs,
+  parseVitalsPipelineState,
+  recommendedActionFor,
+  resolveVitalsWeights,
+  type VitalsOutputMode,
+  type VitalsReport,
+  type VitalsRequest,
+  type VitalsVerdict,
+  type VitalsWeights,
+} from "./domain/vitals";
+export { renderVitalsDashboard } from "./domain/vitals-render";
+export type {
+  LogFileInfo,
+  LogsStore,
+  LogTeamSummary,
+  ObservabilityPorts,
+  StatusReader,
+  TmuxPaneInfo,
+  VitalsStore,
+} from "./ports";

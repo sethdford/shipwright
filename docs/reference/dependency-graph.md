@@ -15,6 +15,7 @@ flowchart LR
     adapters_env["adapters/env"]
     adapters_git["adapters/git"]
     adapters_github["adapters/github"]
+    adapters_observability["adapters/observability"]
     adapters_process["adapters/process"]
     adapters_proof["adapters/proof"]
     adapters_state["adapters/state"]
@@ -40,6 +41,11 @@ flowchart LR
     learning["learning"]
     learning_application["learning/application"]
     learning_domain["learning/domain"]
+  end
+  subgraph ctx_observability["observability"]
+    observability["observability"]
+    observability_application["observability/application"]
+    observability_domain["observability/domain"]
   end
   subgraph ctx_orchestration["orchestration"]
     orchestration["orchestration"]
@@ -75,6 +81,8 @@ flowchart LR
   adapters_bench --> kernel
   adapters_bench --> quality
   adapters_durability --> kernel
+  adapters_env --> adapters
+  adapters_env --> adapters_agent
   adapters_env --> adapters_process
   adapters_env --> kernel
   adapters_env --> platform
@@ -92,6 +100,10 @@ flowchart LR
   adapters_github --> kernel
   adapters_github --> orchestration
   adapters_github --> quality
+  adapters_observability --> adapters
+  adapters_observability --> adapters_process
+  adapters_observability --> kernel
+  adapters_observability --> observability
   adapters_process --> delivery
   adapters_process --> intelligence
   adapters_process --> kernel
@@ -124,6 +136,7 @@ flowchart LR
   cli --> kernel
   cli --> learning
   cli --> main
+  cli --> observability
   cli --> orchestration
   cli --> planning
   cli --> platform
@@ -161,6 +174,7 @@ flowchart LR
   main --> adapters_env
   main --> adapters_git
   main --> adapters_github
+  main --> adapters_observability
   main --> adapters_process
   main --> adapters_proof
   main --> adapters_state
@@ -171,6 +185,10 @@ flowchart LR
   main --> planning
   main --> platform
   main --> quality
+  observability --> observability_application
+  observability --> observability_domain
+  observability_application --> observability
+  observability_application --> observability_domain
   orchestration --> integrations
   orchestration --> kernel
   orchestration --> orchestration_application

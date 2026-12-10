@@ -50,6 +50,7 @@ const PINNED: Record<string, { ratchet: boolean; files: string[]; ignores: strin
       "src/adapters/state/json-cost-ledger.ts",
       "src/adapters/bench/jsonl-bench-store.ts",
       "src/adapters/env/fs-env-cache.ts",
+      "src/adapters/observability/fs-vitals-store.ts",
     ],
   },
   "F6-agent-sdk-only-in-adapter": {

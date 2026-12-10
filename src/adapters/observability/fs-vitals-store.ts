@@ -1,0 +1,144 @@
+import { existsSync, readFileSync, renameSync, writeFileSync } from "node:fs";
+import { join } from "node:path";
+import type {
+  BudgetConfigRecord,
+  ProgressRecord,
+  ProgressSnapshotEntry,
+  VitalsStore,
+} from "../../contexts/observability";
+import type { ProcessRunner } from "../../shared/kernel/ports";
+import { isRecord, readJsonSafe } from "./fs-status-files";
+
+/** Filesystem + git adapter for `shipwright vitals`. */
+export class FsVitalsStore implements VitalsStore {
+  readonly defaultStateFile: string;
+  readonly defaultArtifactsDir: string;
+
+  constructor(
+    private readonly runner: ProcessRunner,
+    private readonly homeDir: string,
+    private readonly repoDir: string,
+    pipelineStateEnv?: string,
+    private readonly clock: () => Date = () => new Date(),
+  ) {
+    this.defaultStateFile = pipelineStateEnv || join(repoDir, ".claude", "pipeline-state.md");
+    this.defaultArtifactsDir = join(repoDir, ".claude", "pipeline-artifacts");
+  }
+
+  async readPipelineState(stateFile: string): Promise<string | null> {
+    if (!existsSync(stateFile)) return null;
+    try {
+      return readFileSync(stateFile, "utf8");
+    } catch {
+      return null;
+    }
+  }
+
+  private progressPath(issueNum: string): string {
+    return join(this.homeDir, ".shipwright", "progress", `issue-${issueNum}.json`);
+  }
+
+  async readProgress(issueNum: string): Promise<ProgressRecord | null> {
+    const parsed = readJsonSafe(this.progressPath(issueNum));
+    if (!isRecord(parsed)) return null;
+    const snapshots = Array.isArray(parsed.snapshots)
+      ? (parsed.snapshots.filter(isRecord) as ProgressSnapshotEntry[])
+      : [];
+    const noProgress = typeof parsed.no_progress_count === "number" ? parsed.no_progress_count : 0;
+    const lastScore =
+      typeof parsed.last_health_score === "number" ? parsed.last_health_score : null;
+    return { snapshots, no_progress_count: noProgress, last_health_score: lastScore };
+  }
+
+  async writeLastHealthScore(issueNum: string, score: number): Promise<void> {
+    const file = this.progressPath(issueNum);
+    const parsed = readJsonSafe(file);
+    if (!isRecord(parsed)) return;
+    const tmp = `${file}.tmp.${process.pid}`;
+    try {
+      writeFileSync(tmp, `${JSON.stringify({ ...parsed, last_health_score: score }, null, 2)}\n`);
+      renameSync(tmp, file);
+    } catch {
+      // Best-effort trajectory persistence.
+    }
+  }
+
+  async readErrorStats(
+    errorLogPath: string,
+  ): Promise<{ readonly total: number; readonly unique: number }> {
+    if (!existsSync(errorLogPath)) return { total: 0, unique: 0 };
+    const lines = readFileSync(errorLogPath, "utf8")
+      .split("\n")
+      .filter((line) => line.length > 0);
+    if (lines.length === 0) return { total: 0, unique: 0 };
+    const sigs = new Set<string>();
+    for (const line of lines) {
+      try {
+        const obj = JSON.parse(line);
+        sigs.add(isRecord(obj) && typeof obj.signature === "string" ? obj.signature : "unknown");
+      } catch {
+        sigs.add("unknown");
+      }
+    }
+    return { total: lines.length, unique: sigs.size };
+  }
+
+  async readBudgetConfig(): Promise<BudgetConfigRecord | null> {
+    const parsed = readJsonSafe(join(this.homeDir, ".shipwright", "budget.json"));
+    if (!isRecord(parsed)) return null;
+    return {
+      enabled: parsed.enabled === true,
+      dailyBudgetUsd: typeof parsed.daily_budget_usd === "number" ? parsed.daily_budget_usd : 0,
+    };
+  }
+
+  async readTodaySpendUsd(todayEpochSec: number): Promise<number> {
+    const parsed = readJsonSafe(join(this.homeDir, ".shipwright", "costs.json"));
+    if (!isRecord(parsed) || !Array.isArray(parsed.entries)) return 0;
+    let total = 0;
+    for (const entry of parsed.entries) {
+      if (!isRecord(entry)) continue;
+      const ts = typeof entry.ts_epoch === "number" ? entry.ts_epoch : 0;
+      const cost = typeof entry.cost_usd === "number" ? entry.cost_usd : 0;
+      if (ts >= todayEpochSec) total += cost;
+    }
+    return total;
+  }
+
+  async readAverageStageCostUsd(): Promise<number> {
+    const file = join(this.homeDir, ".shipwright", "events.jsonl");
+    if (!existsSync(file)) return 0.5;
+    let sum = 0;
+    let count = 0;
+    for (const line of readFileSync(file, "utf8").split("\n")) {
+      if (!line.includes('"cost.record"')) continue;
+      try {
+        const obj = JSON.parse(line);
+        if (isRecord(obj) && obj.type === "cost.record" && typeof obj.cost_usd === "number") {
+          sum += obj.cost_usd;
+          count++;
+        }
+      } catch {
+        // Ignore malformed event.
+      }
+    }
+    return count > 0 && sum > 0 ? sum / count : 0.5;
+  }
+
+  async readGitDiffInsertions(): Promise<number> {
+    try {
+      const res = await this.runner.run({ argv: ["git", "diff", "--stat"], cwd: this.repoDir });
+      if (res.exitCode !== 0) return 0;
+      const lines = res.stdout.trim().split("\n");
+      const tail = lines[lines.length - 1] ?? "";
+      const match = /(\d+) insertion/.exec(tail);
+      return match?.[1] ? Number.parseInt(match[1], 10) : 0;
+    } catch {
+      return 0;
+    }
+  }
+
+  now(): Date {
+    return this.clock();
+  }
+}

@@ -23,6 +23,10 @@ export {
   type ScoredCandidate,
   type TournamentReport,
 } from "./application/tournament";
+export {
+  runWorktreeAction,
+  type WorktreeOutput,
+} from "./application/worktree";
 export { planBudget, TOURNAMENT_LIMITS } from "./domain/budget";
 export { isTestPath, renderMatrix, type TestMatrix } from "./domain/cross-tests";
 export {
@@ -51,6 +55,17 @@ export {
   STEWARD_MARK,
 } from "./domain/steward-reviews";
 export type { ScanFinding } from "./domain/steward-scan";
+export {
+  defaultWorktreeBranch,
+  formatAheadBehind,
+  isSafeWorktreePath,
+  type ParseWorktreeResult,
+  parseWorktreeArgs,
+  renderWorktreeList,
+  renderWorktreeStatus,
+  type WorktreeAction,
+  type WorktreeEntry,
+} from "./domain/worktree";
 export type {
   CandidateVerifier,
   ChangeDiff,
@@ -67,3 +82,4 @@ export type {
   Workspaces,
   WriteOutcome,
 } from "./ports";
+export type { AgentWorktreePort } from "./worktree-ports";

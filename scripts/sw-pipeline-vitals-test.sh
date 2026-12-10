@@ -12,23 +12,24 @@ sw_test_isolate
 setup_env() {
     mkdir -p "$TEST_TEMP_DIR/home/.shipwright/progress"
     mkdir -p "$TEST_TEMP_DIR/home/.shipwright/optimization"
-    mkdir -p "$TEST_TEMP_DIR/home/.claude/pipeline-artifacts"
+    mkdir -p "$TEST_TEMP_DIR/artifacts"
     mkdir -p "$TEST_TEMP_DIR/bin"
 
-    # Link real jq
     if command -v jq &>/dev/null; then
         ln -sf "$(command -v jq)" "$TEST_TEMP_DIR/bin/jq"
     fi
 
-    # Mock git
     cat > "$TEST_TEMP_DIR/bin/git" <<'MOCKEOF'
 #!/usr/bin/env bash
-echo "mock git"
+if [[ "${1:-}" == "diff" ]]; then
+    echo " 2 files changed, 150 insertions(+)"
+else
+    echo "mock git"
+fi
 exit 0
 MOCKEOF
     chmod +x "$TEST_TEMP_DIR/bin/git"
 
-    # Create empty state files
     echo '{"entries":[],"summary":{}}' > "$TEST_TEMP_DIR/home/.shipwright/costs.json"
     echo '{"daily_budget_usd":0,"enabled":false}' > "$TEST_TEMP_DIR/home/.shipwright/budget.json"
 
@@ -52,10 +53,6 @@ assert_fail() {
     [[ -n "$detail" ]] && echo -e "    ${DIM}${detail}${RESET}"
 }
 
-# ═══════════════════════════════════════════════════════════════════════════════
-# TESTS
-# ═══════════════════════════════════════════════════════════════════════════════
-
 echo ""
 print_test_header "Shipwright Pipeline Vitals Tests"
 echo -e "${DIM}  ══════════════════════════════════════════${RESET}"
@@ -63,96 +60,75 @@ echo ""
 
 setup_env
 
-# ─── Test 1: --help flag ────────────────────────────────────────────────────
-echo -e "${DIM}  help / version${RESET}"
-
+echo -e "${DIM}  help / errors${RESET}"
 output=$(bash "$SCRIPT_DIR/sw-pipeline-vitals.sh" --help 2>&1) && rc=0 || rc=$?
-if [[ $rc -eq 0 ]]; then
-    assert_pass "--help exits 0"
-else
-    assert_fail "--help exits 0" "exit code: $rc"
-fi
+assert_eq "--help exits 0" "0" "$rc"
 assert_contains "--help shows USAGE" "$output" "USAGE"
 assert_contains "--help shows OPTIONS" "$output" "OPTIONS"
 assert_contains "--help mentions --json" "$output" "--json"
 assert_contains "--help mentions --score" "$output" "--score"
+assert_contains "--help mentions --verdict" "$output" "--verdict"
+assert_contains "--help mentions --budget" "$output" "--budget"
 
-# ─── Test 2: VERSION is defined ─────────────────────────────────────────────
-if grep -q '^VERSION=' "$SCRIPT_DIR/sw-pipeline-vitals.sh"; then
-    assert_pass "VERSION variable defined"
-else
-    assert_fail "VERSION variable defined"
-fi
+bad_rc=0
+bad_out=$(bash "$SCRIPT_DIR/sw-pipeline-vitals.sh" --badopt 2>&1) || bad_rc=$?
+assert_eq "unknown option exits non-zero" "1" "$bad_rc"
+assert_contains "unknown option prints error" "$bad_out" "Unknown option"
 
-# ─── Test 3: --json outputs valid JSON ──────────────────────────────────────
 echo ""
-echo -e "${DIM}  json output${RESET}"
-
-output=$(bash "$SCRIPT_DIR/sw-pipeline-vitals.sh" --json 2>&1) && rc=0 || rc=$?
-if [[ $rc -eq 0 ]]; then
-    assert_pass "--json exits 0"
-else
-    assert_fail "--json exits 0" "exit code: $rc"
-fi
-
-# The whole output should be valid JSON
-if printf '%s\n' "$output" | jq . >/dev/null 2>&1; then
+echo -e "${DIM}  json / score / verdict / budget / dashboard${RESET}"
+json_out=$(bash "$SCRIPT_DIR/sw-pipeline-vitals.sh" --json 2>&1) && rc=0 || rc=$?
+assert_eq "--json exits 0" "0" "$rc"
+if printf '%s\n' "$json_out" | jq . >/dev/null 2>&1; then
     assert_pass "--json outputs valid JSON"
 else
-    assert_fail "--json outputs valid JSON" "output: $output"
+    assert_fail "--json outputs valid JSON" "output: $json_out"
 fi
+for field in health_score verdict recommended_action signals pipeline budget errors ts; do
+    if printf '%s\n' "$json_out" | jq -e "has(\"$field\")" >/dev/null 2>&1; then
+        assert_pass "--json contains $field"
+    else
+        assert_fail "--json contains $field"
+    fi
+done
 
-# ─── Test 4: --score outputs a number ───────────────────────────────────────
-echo ""
-echo -e "${DIM}  score output${RESET}"
-
-output=$(bash "$SCRIPT_DIR/sw-pipeline-vitals.sh" --score 2>&1) && rc=0 || rc=$?
-# The score should be a number 0-100
-score_val=$(printf '%s\n' "$output" | grep -oE '^[0-9]+$' | head -1)
+score_out=$(bash "$SCRIPT_DIR/sw-pipeline-vitals.sh" --score 2>&1) && rc=0 || rc=$?
+score_val=$(printf '%s\n' "$score_out" | grep -oE '^[0-9]+$' | head -1)
 if [[ -n "$score_val" && "$score_val" -ge 0 && "$score_val" -le 100 ]]; then
     assert_pass "--score outputs valid number (${score_val})"
 else
-    assert_fail "--score outputs valid number" "output: $output"
+    assert_fail "--score outputs valid number" "output: $score_out"
 fi
 
-# ─── Test 5: script safety ──────────────────────────────────────────────────
+verdict_out=$(bash "$SCRIPT_DIR/sw-pipeline-vitals.sh" --verdict 2>&1) && rc=0 || rc=$?
+assert_eq "--verdict exits 0" "0" "$rc"
+if [[ "$verdict_out" == "continue" || "$verdict_out" == "warn" || "$verdict_out" == "intervene" || "$verdict_out" == "abort" ]]; then
+    assert_pass "--verdict returns valid verdict: $verdict_out"
+else
+    assert_fail "--verdict returns valid verdict" "got: $verdict_out"
+fi
+
+budget_out=$(bash "$SCRIPT_DIR/sw-pipeline-vitals.sh" --budget 2>&1) && rc=0 || rc=$?
+assert_eq "--budget exits 0" "0" "$rc"
+assert_eq "--budget returns ok when disabled" "ok" "$budget_out"
+
+dash_out=$(bash "$SCRIPT_DIR/sw-pipeline-vitals.sh" 2>&1) && rc=0 || rc=$?
+assert_eq "dashboard exits 0" "0" "$rc"
+assert_contains "dashboard shows Pipeline Vitals" "$dash_out" "Pipeline Vitals"
+assert_contains "dashboard shows Health Score" "$dash_out" "Health Score:"
+assert_contains "dashboard shows Recommendation" "$dash_out" "Recommendation:"
+
 echo ""
-echo -e "${DIM}  script safety${RESET}"
+echo -e "${DIM}  progress, state, and budget fixtures${RESET}"
+state_file="$TEST_TEMP_DIR/pipeline-state.md"
+cat > "$state_file" <<'STATEEOF'
+current_stage: build
+stage_progress: iteration 3
+elapsed: 5m
+issue: "1"
+STATEEOF
 
-if grep -q '^set -euo pipefail' "$SCRIPT_DIR/sw-pipeline-vitals.sh"; then
-    assert_pass "Uses set -euo pipefail"
-else
-    assert_fail "Uses set -euo pipefail"
-fi
-
-if grep -q "trap.*ERR" "$SCRIPT_DIR/sw-pipeline-vitals.sh"; then
-    assert_pass "ERR trap is set"
-else
-    assert_fail "ERR trap is set"
-fi
-
-# ─── Test 6: signal weights defined ─────────────────────────────────────────
-echo ""
-echo -e "${DIM}  internals${RESET}"
-
-if grep -q 'WEIGHT_MOMENTUM' "$SCRIPT_DIR/sw-pipeline-vitals.sh"; then
-    assert_pass "WEIGHT_MOMENTUM defined"
-else
-    assert_fail "WEIGHT_MOMENTUM defined"
-fi
-
-if grep -q 'WEIGHT_CONVERGENCE' "$SCRIPT_DIR/sw-pipeline-vitals.sh"; then
-    assert_pass "WEIGHT_CONVERGENCE defined"
-else
-    assert_fail "WEIGHT_CONVERGENCE defined"
-fi
-
-# ─── Test 7: Source and test _compute_momentum with known data ─────────────────
-echo ""
-echo -e "${DIM}  _compute_momentum${RESET}"
-# Create progress file with known snapshots
 progress_file="$TEST_TEMP_DIR/home/.shipwright/progress/issue-1.json"
-mkdir -p "$(dirname "$progress_file")"
 cat > "$progress_file" <<'PROGEOF'
 {
   "snapshots": [
@@ -163,64 +139,25 @@ cat > "$progress_file" <<'PROGEOF'
   "no_progress_count": 0
 }
 PROGEOF
-# Source script and call _compute_momentum (needs SCRIPT_DIR, compat, helpers)
-result=$(cd "$SCRIPT_DIR" && SCRIPT_DIR="$SCRIPT_DIR" HOME="$TEST_TEMP_DIR/home" bash -c '
-source "$SCRIPT_DIR/lib/compat.sh" 2>/dev/null || true
-source "$SCRIPT_DIR/lib/helpers.sh" 2>/dev/null || true
-source "$SCRIPT_DIR/sw-pipeline-vitals.sh" 2>/dev/null || true
-_compute_momentum "$HOME/.shipwright/progress/issue-1.json" "build" 3 150
-' 2>/dev/null)
-if [[ -n "$result" && "$result" =~ ^[0-9]+$ && "$result" -ge 0 && "$result" -le 100 ]]; then
-    assert_pass "_compute_momentum returns numeric score 0-100 (got: $result)"
+
+fixture_json=$(bash "$SCRIPT_DIR/sw-pipeline-vitals.sh" --state "$state_file" --artifacts "$TEST_TEMP_DIR/artifacts" --issue 1 --json 2>&1) && rc=0 || rc=$?
+assert_eq "fixture --json exits 0" "0" "$rc"
+assert_eq "fixture detects build stage" "build" "$(printf '%s\n' "$fixture_json" | jq -r .pipeline.stage)"
+assert_eq "fixture detects iteration 3" "3" "$(printf '%s\n' "$fixture_json" | jq -r .pipeline.iteration)"
+assert_eq "fixture momentum is 60" "60" "$(printf '%s\n' "$fixture_json" | jq -r .signals.momentum)"
+assert_eq "fixture convergence is 100" "100" "$(printf '%s\n' "$fixture_json" | jq -r .signals.convergence)"
+persisted=$(jq -r '.last_health_score // ""' "$progress_file")
+if [[ -n "$persisted" && "$persisted" =~ ^[0-9]+$ ]]; then
+    assert_pass "persists last_health_score ($persisted)"
 else
-    assert_fail "_compute_momentum returns numeric score" "got: $result"
+    assert_fail "persists last_health_score" "got: $persisted"
 fi
 
-# ─── Test 8: _compute_convergence with known quality data ─────────────────────
-echo ""
-echo -e "${DIM}  _compute_convergence${RESET}"
-err_log="$TEST_TEMP_DIR/home/.shipwright/progress/issue-1-errors.log"
-touch "$err_log"
-conv_result=$(cd "$SCRIPT_DIR" && SCRIPT_DIR="$SCRIPT_DIR" HOME="$TEST_TEMP_DIR/home" bash -c '
-source "$SCRIPT_DIR/lib/compat.sh" 2>/dev/null || true
-source "$SCRIPT_DIR/lib/helpers.sh" 2>/dev/null || true
-source "$SCRIPT_DIR/sw-pipeline-vitals.sh" 2>/dev/null || true
-_compute_convergence /dev/null "$HOME/.shipwright/progress/issue-1.json"
-' 2>/dev/null)
-if [[ -n "$conv_result" && "$conv_result" =~ ^[0-9]+$ ]]; then
-    assert_pass "_compute_convergence returns numeric score (got: $conv_result)"
-else
-    assert_fail "_compute_convergence returns numeric score" "got: $conv_result"
-fi
-
-# ─── Test 9: pipeline_health_verdict returns valid verdicts ──────────────────
-echo ""
-echo -e "${DIM}  pipeline_health_verdict${RESET}"
-for score in 80 55 35 15; do
-    v=$(cd "$SCRIPT_DIR" && SCRIPT_DIR="$SCRIPT_DIR" bash -c '
-    source "$SCRIPT_DIR/sw-pipeline-vitals.sh" 2>/dev/null || true
-    pipeline_health_verdict '"$score"'
-    ' 2>/dev/null)
-    if [[ "$v" == "continue" || "$v" == "warn" || "$v" == "intervene" || "$v" == "abort" ]]; then
-        assert_pass "pipeline_health_verdict($score) returns valid verdict: $v"
-    else
-        assert_fail "pipeline_health_verdict($score) returns valid verdict" "got: $v"
-    fi
-done
-
-# ─── Test 10: WEIGHT_ constants are numeric ───────────────────────────────────
-for w in WEIGHT_MOMENTUM WEIGHT_CONVERGENCE WEIGHT_BUDGET WEIGHT_ERROR_MATURITY; do
-    val=$(grep -E "^${w}=" "$SCRIPT_DIR/sw-pipeline-vitals.sh" | head -1 | grep -oE '[0-9]+' | head -1)
-    if [[ -n "$val" && "$val" =~ ^[0-9]+$ ]]; then
-        assert_pass "$w is numeric ($val)"
-    else
-        assert_fail "$w is numeric"
-    fi
-done
-
-# ═══════════════════════════════════════════════════════════════════════════════
-# RESULTS
-# ═══════════════════════════════════════════════════════════════════════════════
+now_epoch=$(date +%s)
+echo '{"daily_budget_usd":1,"enabled":true}' > "$TEST_TEMP_DIR/home/.shipwright/budget.json"
+printf '{"entries":[{"ts_epoch":%s,"cost_usd":0.95}],"summary":{}}\n' "$now_epoch" > "$TEST_TEMP_DIR/home/.shipwright/costs.json"
+stop_out=$(bash "$SCRIPT_DIR/sw-pipeline-vitals.sh" --state "$state_file" --budget 2>&1)
+assert_eq "exhausted budget trajectory returns stop" "stop" "$stop_out"
 
 echo ""
 echo ""
