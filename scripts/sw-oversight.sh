@@ -261,7 +261,7 @@ _update_verdict() {
             abstain)   abstain_count=$((abstain_count + 1)) ;;
         esac
 
-        total_confidence=$(echo "$total_confidence + $confidence" | bc 2>/dev/null || echo "0")
+        total_confidence=$(awk -v a="$total_confidence" -v b="$confidence" 'BEGIN { printf "%.6f", a + b }')
         reviewer_count=$((reviewer_count + 1))
     done < <(echo "$votes" | jq -c '.[]')
 
@@ -276,24 +276,24 @@ _update_verdict() {
 
     if [[ $total_votes -gt 0 ]]; then
         if [[ $reviewer_count -gt 0 ]]; then
-            confidence_score=$(echo "$total_confidence / $reviewer_count" | bc -l 2>/dev/null | cut -c1-5 || echo "0.5")
+            confidence_score=$(awk -v t="$total_confidence" -v n="$reviewer_count" 'BEGIN { printf "%.3f", t / n }')
         fi
 
         if [[ $active_votes -gt 0 ]]; then
             local approve_ratio
-            approve_ratio=$(echo "$approve_count / $active_votes" | bc -l 2>/dev/null || echo "0")
+            approve_ratio=$(awk -v a="$approve_count" -v v="$active_votes" 'BEGIN { printf "%.6f", a / v }')
 
             local quorum_num
             # shellcheck disable=SC2034
-            quorum_num=$(echo "$quorum * 100" | bc 2>/dev/null || echo "50")
+            quorum_num=$(awk -v q="$quorum" 'BEGIN { printf "%.0f", q * 100 }')
 
             local approve_pct
             # shellcheck disable=SC2034
-            approve_pct=$(echo "$approve_ratio * 100" | bc 2>/dev/null || echo "0")
+            approve_pct=$(awk -v r="$approve_ratio" 'BEGIN { printf "%.0f", r * 100 }')
 
             # Check if quorum met and decision reached
             local quorum_met=0
-            if (( $(echo "$active_votes >= $total_votes * $quorum" | bc -l) )); then
+            if awk -v active="$active_votes" -v total="$total_votes" -v q="$quorum" 'BEGIN { exit !(active >= total * q) }'; then
                 quorum_met=1
             fi
 
@@ -688,7 +688,7 @@ cmd_stats() {
         local approval_rate
         local total_decided=$((approved + rejected))
         if [[ $total_decided -gt 0 ]]; then
-            approval_rate=$(echo "scale=1; $approved * 100 / $total_decided" | bc 2>/dev/null || echo "N/A")
+            approval_rate=$(awk -v a="$approved" -v t="$total_decided" 'BEGIN { printf "%.1f", (a * 100) / t }')
             echo "Approval Rate: ${approval_rate}%"
         fi
     fi
