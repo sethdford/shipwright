@@ -481,7 +481,7 @@ write_state() {
     done <<< "$STAGE_STATUSES"
 
     local total_dur=""
-    if [[ -n "$PIPELINE_START_EPOCH" ]]; then
+    if [[ -n "${PIPELINE_START_EPOCH:-}" ]]; then
         total_dur=$(format_duration $(( $(now_epoch) - PIPELINE_START_EPOCH )))
     fi
 
@@ -495,18 +495,27 @@ write_state() {
         stage_progress=$(build_stage_progress)
     fi
 
-    cat > "$STATE_FILE" <<'_SW_STATE_END_'
----
-_SW_STATE_END_
-    # Write state with printf to avoid heredoc delimiter injection
+    # Encode goal as a single-line JSON/YAML string so newlines, quotes, and `---` never corrupt frontmatter.
+    local escaped_goal
+    if command -v jq >/dev/null 2>&1; then
+        escaped_goal=$(jq -Rn --arg g "$GOAL" '$g')
+    else
+        escaped_goal="\"$(printf '%s' "$GOAL" | awk 'BEGIN{ORS=""} {gsub(/\\/,"\\\\"); gsub(/"/,"\\\""); if(NR>1) printf "\\n"; printf "%s",$0}')\""
+    fi
+
+    # Atomic write: write complete state to temp file in same directory, then rename into place.
+    mkdir -p "$(dirname "$STATE_FILE")"
+    local tmp_state
+    tmp_state=$(mktemp "${STATE_FILE}.tmp.XXXXXX") || { error "Failed to create temp state file"; return 1; }
     {
+        printf -- '---\n'
         printf 'pipeline: %s\n' "$PIPELINE_NAME"
-        printf 'goal: "%s"\n' "$GOAL"
+        printf 'goal: %s\n' "$escaped_goal"
         printf 'status: %s\n' "$PIPELINE_STATUS"
         printf 'issue: "%s"\n' "${GITHUB_ISSUE:-}"
         printf 'branch: "%s"\n' "${GIT_BRANCH:-}"
         printf 'template: "%s"\n' "${TASK_TYPE:+$(template_for_type "$TASK_TYPE")}"
-        printf 'current_stage: %s\n' "$CURRENT_STAGE"
+        printf 'current_stage: %s\n' "${CURRENT_STAGE:-}"
         printf 'current_stage_description: "%s"\n' "${cur_stage_desc}"
         printf 'stage_progress: "%s"\n' "${stage_progress}"
         printf 'started_at: %s\n' "${STARTED_AT:-$(now_iso)}"
@@ -519,16 +528,16 @@ _SW_STATE_END_
         printf -- '---\n\n'
         printf '## Log\n'
         printf '%s\n' "$LOG_ENTRIES"
-    } >> "$STATE_FILE"
+    } > "$tmp_state" && mv "$tmp_state" "$STATE_FILE" || { rm -f "$tmp_state"; return 1; }
 
     # Update pipeline_runs in DB
     if type update_pipeline_status >/dev/null 2>&1 && db_available 2>/dev/null; then
         local _job_id="${SHIPWRIGHT_PIPELINE_ID:-pipeline-$$-${ISSUE_NUMBER:-0}}"
         local _dur_secs=0
-        if [[ -n "$PIPELINE_START_EPOCH" ]]; then
+        if [[ -n "${PIPELINE_START_EPOCH:-}" ]]; then
             _dur_secs=$(( $(now_epoch) - PIPELINE_START_EPOCH ))
         fi
-        update_pipeline_status "$_job_id" "$PIPELINE_STATUS" "$CURRENT_STAGE" "" "$_dur_secs" 2>/dev/null || true
+        update_pipeline_status "$_job_id" "$PIPELINE_STATUS" "${CURRENT_STAGE:-}" "" "$_dur_secs" 2>/dev/null || true
     fi
 }
 
@@ -549,7 +558,20 @@ resume_state() {
         if $in_frontmatter; then
             case "$line" in
                 pipeline:*)            PIPELINE_NAME="$(echo "${line#pipeline:}" | xargs)" ;;
-                goal:*)                GOAL="$(echo "${line#goal:}" | sed 's/^ *"//;s/" *$//')" ;;
+                goal:*)
+                    local _raw_goal="${line#goal:}"
+                    _raw_goal="${_raw_goal#"${_raw_goal%%[![:space:]]*}"}"
+                    if command -v jq >/dev/null 2>&1 && [[ "$_raw_goal" == \"*\" ]]; then
+                        local _dec_goal=""
+                        if _dec_goal=$(printf '%s' "$_raw_goal" | jq -r '. + "x"' 2>/dev/null); then
+                            GOAL="${_dec_goal%x}"
+                        else
+                            GOAL="$(printf '%s' "$_raw_goal" | sed 's/^"//;s/"$//')"
+                        fi
+                    else
+                        GOAL="$(printf '%s' "$_raw_goal" | sed 's/^"//;s/"$//')"
+                    fi
+                    ;;
                 status:*)              PIPELINE_STATUS="$(echo "${line#status:}" | xargs)" ;;
                 issue:*)               GITHUB_ISSUE="$(echo "${line#issue:}" | sed 's/^ *"//;s/" *$//')" ;;
                 branch:*)              GIT_BRANCH="$(echo "${line#branch:}" | sed 's/^ *"//;s/" *$//')" ;;

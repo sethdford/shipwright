@@ -220,15 +220,22 @@ print_test_section "Auto-retry passes its retry number"
 (
     SPAWN_LOG="$TEST_TEMP_DIR/spawn.log"
     : > "$SPAWN_LOG"
+    locked_state_update() {
+        local tmp
+        tmp=$(mktemp)
+        jq "$@" "$STATE_FILE" > "$tmp" && mv "$tmp" "$STATE_FILE"
+    }
     daemon_spawn_pipeline() { echo "issue=$1 title=$2 retry=${DAEMON_RETRY_ATTEMPT:-unset}" >> "$SPAWN_LOG"; }
-    sleep() { :; }
+    sleep() { echo "UNEXPECTED_SLEEP" >> "$SPAWN_LOG"; return 1; }
     MODEL="sonnet"
     PIPELINE_TEMPLATE="autonomous"
     echo '{"retry_counts":{"801":1}}' > "$STATE_FILE"
     echo "some unclassified failure" > "$LOG_DIR/issue-801.log"
     daemon_on_failure 801 1 "" >/dev/null 2>&1
+    now_epoch() { echo $(( $(date +%s) + 3600 )); }
+    daemon_process_pending_retries >/dev/null 2>&1
     cat "$SPAWN_LOG"
-    # Checked inside the subshell, where daemon_on_failure ran
+    # Checked inside the subshell, where daemon_process_pending_retries ran
     echo "after=${DAEMON_RETRY_ATTEMPT:-unset}"
 ) > "$TEST_TEMP_DIR/retry_spawn_result" 2>/dev/null || true
 assert_eq "second retry spawns with DAEMON_RETRY_ATTEMPT=2" \
@@ -262,13 +269,15 @@ run_refused_failure() {
             tmp=$(mktemp)
             jq "$@" "$STATE_FILE" > "$tmp" && mv "$tmp" "$STATE_FILE"
         }
-        sleep() { :; }
+        sleep() { echo "UNEXPECTED_SLEEP" >> "$REFUSE_LOG"; return 1; }
         MODEL="sonnet"
         PIPELINE_TEMPLATE="autonomous"
         _retry_spawned_for=""
         jq -n --arg n "$issue" '{retry_counts: {($n): 1}}' > "$STATE_FILE"
         echo "${RUN_LOG_TEXT:-some unclassified failure}" > "$LOG_DIR/issue-${issue}.log"
         daemon_on_failure "$issue" 1 "" "${REFUSE_REPO:-}" >/dev/null 2>&1
+        now_epoch() { echo $(( $(date +%s) + 3600 )); }
+        daemon_process_pending_retries >/dev/null 2>&1
         echo "spawned_for=${_retry_spawned_for:-none} template=${PIPELINE_TEMPLATE} model=${MODEL}" >> "$REFUSE_LOG"
     ) 2>/dev/null || true
 }

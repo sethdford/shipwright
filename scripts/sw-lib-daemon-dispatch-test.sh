@@ -261,10 +261,10 @@ jq -n \
     }' > "$STATE_FILE"
 mkdir -p "$WORKTREE_DIR/daemon-issue-51"
 echo "Pipeline failed" > "$LOG_DIR/issue-51.log"
-# The retry must never start the real scripts/sw-pipeline.sh (it ran with --pipeline autonomous):
-# spawn is stubbed to record its argv and track a fake PID, and the backoff sleep is skipped.
+# #8801: daemon_reap_completed schedules retries in .pending_retries without sleeping;
+# daemon_process_pending_retries spawns them on the first poll after retry_after.
 (
-    sleep() { :; }
+    sleep() { echo "sleep $*" > "$TEST_TEMP_DIR/unexpected-sleep-51"; return 1; }
     safety_gates_ok() { return 0; }
     daemon_spawn_pipeline() {
         printf '%s\n' "$@" > "$TEST_TEMP_DIR/retry-args-51"
@@ -272,19 +272,41 @@ echo "Pipeline failed" > "$LOG_DIR/issue-51.log"
     }
     daemon_reap_completed 2>/dev/null
 ) || true
-# The contract is that the STALE entry for the dead PID is gone — not that
-# active_jobs ends up empty. daemon_on_failure legitimately spawns a retry for
-# the failed issue, which adds a fresh entry with a new PID. Asserting length 0
-# would fail on correct behaviour (and only passed previously because the spawn
-# path aborted on an unbound SKIP_GATES before the retry could be created).
 assert_eq "Failure reap removes stale dead-PID job" "0" \
     "$(jq --argjson p "$dead_pid2" '[.active_jobs[] | select(.pid == $p)] | length' "$STATE_FILE" 2>/dev/null || echo 0)"
+assert_eq "Failure reap does not call sleep inline (#8801)" "0" \
+    "$([[ -f "$TEST_TEMP_DIR/unexpected-sleep-51" ]] && echo 1 || echo 0)"
+assert_eq "Failure reap queues pending retry for issue 51" "1" \
+    "$(jq '(.pending_retries // {}) | has("51") | if . then 1 else 0 end' "$STATE_FILE" 2>/dev/null || echo 0)"
+assert_eq "Pending retry is not spawned before retry_after" "0" \
+    "$([[ -f "$TEST_TEMP_DIR/retry-args-51" ]] && echo 1 || echo 0)"
+# Before retry_after: poll must NOT spawn yet
+(
+    safety_gates_ok() { return 0; }
+    daemon_spawn_pipeline() {
+        printf '%s\n' "$@" > "$TEST_TEMP_DIR/retry-args-51"
+        daemon_track_job "$1" 424242 "$WORKTREE_DIR/daemon-issue-51"
+    }
+    daemon_process_pending_retries 2>/dev/null
+) || true
+assert_eq "Pending retry stays queued before retry_after elapses" "0" \
+    "$([[ -f "$TEST_TEMP_DIR/retry-args-51" ]] && echo 1 || echo 0)"
+# Advance clock past retry_after: first poll spawns via daemon_spawn_pipeline
+(
+    now_epoch() { echo $(( $(date +%s) + 3600 )); }
+    safety_gates_ok() { return 0; }
+    daemon_spawn_pipeline() {
+        printf '%s\n' "$@" > "$TEST_TEMP_DIR/retry-args-51"
+        daemon_track_job "$1" 424242 "$WORKTREE_DIR/daemon-issue-51"
+    }
+    daemon_process_pending_retries 2>/dev/null
+) || true
 if [[ -f "$TEST_TEMP_DIR/retry-args-51" ]]; then
-    assert_pass "Failure reap requests a retry through daemon_spawn_pipeline"
+    assert_pass "Failure reap retry spawns via daemon_spawn_pipeline once retry_after passes"
     assert_eq "Retry is tracked as the new job" "1" \
         "$(jq '[.active_jobs[] | select(.pid == 424242)] | length' "$STATE_FILE" 2>/dev/null || echo 0)"
 else
-    assert_fail "Failure reap requests a retry through daemon_spawn_pipeline" "spawn was not called"
+    assert_fail "Failure reap retry spawns via daemon_spawn_pipeline once retry_after passes" "spawn was not called"
 fi
 
 # ─── Tests: daemon_on_success ──────────────────────────────────────────────

@@ -409,4 +409,104 @@ assert_contains "Issue meta has title" "$meta" "JWT"
 title=$(echo "$meta" | jq -r '.title')
 assert_contains "Title parsed" "$title" "JWT"
 
+# ─── Tests: #8798 plan retry validation ─────────────────────────────────────
+print_test_section "plan retry validation (#8798)"
+
+(
+    _PIPELINE_EXECUTION_LOADED=""
+    source "$SCRIPT_DIR/lib/pipeline-execution.sh" 2>/dev/null
+    STAGE_MAX_RETRIES=1
+    STAGE_RETRY_BASE_DELAY=0
+    mkdir -p "$ARTIFACTS_DIR"
+    # Seed a stale >10-line plan.md (previously triggered the shortcut returning 0 on failure)
+    printf 'line %s\n' 1 2 3 4 5 6 7 8 9 10 11 12 > "$ARTIFACTS_DIR/plan.md"
+    stage_plan() { return 1; }
+    rc=0
+    run_stage_with_retry "plan" >/dev/null 2>&1 || rc=$?
+    echo "RC=${rc}"
+    echo "PLAN_EXISTS=$([[ -f "$ARTIFACTS_DIR/plan.md" ]] && echo yes || echo no)"
+) > "$TEST_TEMP_DIR/plan_retry_8798.out"
+assert_contains "failed plan stage never succeeds via >10-line plan.md shortcut" "$(cat "$TEST_TEMP_DIR/plan_retry_8798.out")" "RC=1"
+assert_contains "failed plan stage deletes stale/invalid plan.md" "$(cat "$TEST_TEMP_DIR/plan_retry_8798.out")" "PLAN_EXISTS=no"
+
+# ─── Tests: #8808 auto_rebase fail-closed & post-rebase stage_test ──────────
+print_test_section "auto_rebase fail-closed & re-test (#8808)"
+
+_ar_tmp=$(mktemp -d "${TMPDIR:-/tmp}/sw-autorebase-8808.XXXXXX")
+mkdir -p "$_ar_tmp/origin-repo"
+(
+    cd "$_ar_tmp/origin-repo"
+    git init -q -b main
+    git config user.email t@t.test && git config user.name t
+    echo "base" > base.txt
+    git add base.txt && git commit -qm "init"
+)
+git clone -q "$_ar_tmp/origin-repo" "$_ar_tmp/work"
+(
+    cd "$_ar_tmp/work"
+    git config user.email t@t.test && git config user.name t
+    git checkout -q -b feat/test-rebase
+    echo "feat" > feat.txt
+    git add feat.txt && git commit -qm "feat"
+)
+# Advance origin/main directly so feat/test-rebase is behind origin/main
+(
+    cd "$_ar_tmp/origin-repo"
+    echo "upstream" > upstream.txt
+    git add upstream.txt && git commit -qm "upstream change"
+)
+# 1) Fetch failure must fail closed (return 1)
+(
+    cd "$_ar_tmp/work"
+    git remote set-url origin "$_ar_tmp/does-not-exist.git"
+    BASE_BRANCH="main"
+    _PIPELINE_EXECUTION_LOADED=""
+    source "$SCRIPT_DIR/lib/pipeline-execution.sh" 2>/dev/null
+    rc=0
+    auto_rebase >/dev/null 2>&1 || rc=$?
+    echo "FETCH_FAIL_RC=${rc}"
+    git remote set-url origin "$_ar_tmp/origin-repo"
+) > "$_ar_tmp/ar_fetch_fail.out"
+assert_contains "auto_rebase fails closed on fetch error" "$(cat "$_ar_tmp/ar_fetch_fail.out")" "FETCH_FAIL_RC=1"
+
+# 2) Rebase changing HEAD^{tree} runs stage_test and fails auto_rebase if tests fail
+(
+    cd "$_ar_tmp/work"
+    BASE_BRANCH="main"
+    _PIPELINE_EXECUTION_LOADED=""
+    source "$SCRIPT_DIR/lib/pipeline-execution.sh" 2>/dev/null
+    _test_ran=0
+    stage_test() { _test_ran=1; return 1; }
+    rc=0
+    auto_rebase >/dev/null 2>&1 || rc=$?
+    echo "RETEST_FAIL_RC=${rc}"
+    echo "TEST_RAN=${_test_ran}"
+) > "$_ar_tmp/ar_retest_fail.out"
+assert_contains "auto_rebase runs stage_test when rebase changes HEAD^{tree}" "$(cat "$_ar_tmp/ar_retest_fail.out")" "TEST_RAN=1"
+assert_contains "auto_rebase fails when post-rebase stage_test fails" "$(cat "$_ar_tmp/ar_retest_fail.out")" "RETEST_FAIL_RC=1"
+rm -rf "$_ar_tmp"
+
+# ─── Tests: #8811 audit || true delta uses git grep on base branch ──────────
+print_test_section "review audit || true delta (#8811)"
+
+_aud_tmp=$(mktemp -d "${TMPDIR:-/tmp}/sw-audit-8811.XXXXXX")
+(
+    cd "$_aud_tmp"
+    git init -q -b main
+    git config user.email t@t.test && git config user.name t
+    mkdir -p scripts
+    printf '#!/usr/bin/env bash\necho ok\n' > scripts/sample.sh
+    git add scripts/sample.sh && git commit -qm "base"
+    git checkout -q -b feat/add-or-true
+    printf '#!/usr/bin/env bash\nfalse || true\n' > scripts/sample.sh
+    git add scripts/sample.sh && git commit -qm "add or true"
+    _base_ref="main"
+    _base_or_true=$({ git grep -F "|| true" "$_base_ref" -- '*.sh' 2>/dev/null || true; } | wc -l | tr -d ' ')
+    _head_or_true=$( { git grep -F "|| true" -- '*.sh' 2>/dev/null || true; } | wc -l | tr -d ' ')
+    echo "BASE=${_base_or_true} HEAD=${_head_or_true}"
+) > "$_aud_tmp/out"
+assert_contains "base/head || true delta detects added || true" "$(cat "$_aud_tmp/out")" "BASE=0 HEAD=1"
+assert_contains "pipeline-stages-review.sh uses git grep on base ref for || true"     "$(cat "$SCRIPT_DIR/lib/pipeline-stages-review.sh")" 'git grep -F "|| true" "$_base_ref"'
+rm -rf "$_aud_tmp"
+
 print_test_results

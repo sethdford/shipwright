@@ -124,8 +124,23 @@ handoff_prepare() {
 # non-ignored files outside .claude/ are moved (their paths are listed in OUT_PATCH.moved).
 handoff_carry_over() {
     local trusted="$1" base="$2" dir="$3" out="$4"
-    handoff_export "$trusted" "$base" "$trusted" "$out" || return 1
-    [[ -s "$out" ]] || return 0
+    local tmp="${out}.carry.tmp.$$"
+    handoff_export "$trusted" "$base" "$trusted" "$tmp" || { rm -f "$tmp"; return 1; }
+    if [[ ! -s "$tmp" ]]; then
+        # Keep a non-empty pre-build.patch from an earlier attempt on the same base commit intact
+        # across retries (#8800), and re-apply it into the fresh agent clone.
+        if [[ -s "$out" && -f "${out}.base" && "$(cat "${out}.base" 2>/dev/null || true)" == "$base" ]]; then
+            rm -f "$tmp"
+            _handoff_in "$dir" apply --index --binary --whitespace=nowarn "$out" \
+                || { _handoff_err "could not carry the trusted checkout's changes into the agent clone"; return 1; }
+            return 0
+        fi
+        rm -f "${out}.base"
+        mv "$tmp" "$out"
+        return 0
+    fi
+    mv "$tmp" "$out"
+    printf '%s\n' "$base" > "${out}.base"
     _handoff_in "$dir" apply --index --binary --whitespace=nowarn "$out" \
         || { _handoff_err "could not carry the trusted checkout's changes into the agent clone"; return 1; }
     _handoff_clean_trusted "$trusted" "$out.moved"

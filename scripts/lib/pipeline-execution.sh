@@ -90,22 +90,9 @@ run_stage_with_retry() {
 
         attempt=$((attempt + 1))
 
-        # Critical fix: if plan stage already has a valid artifact, skip retry
+        # Never let a stale or error-filled plan.md survive a failed plan stage (#8798)
         if [[ "$stage_id" == "plan" ]]; then
-            local plan_artifact="${ARTIFACTS_DIR}/plan.md"
-            if [[ -s "$plan_artifact" ]]; then
-                local existing_lines
-                existing_lines=$(wc -l < "$plan_artifact" 2>/dev/null | xargs)
-                existing_lines="${existing_lines:-0}"
-                if [[ "$existing_lines" -gt 10 ]]; then
-                    info "Plan already exists (${existing_lines} lines) — skipping retry, advancing"
-                    emit_event "retry.skipped_existing_artifact" \
-                        "issue=${ISSUE_NUMBER:-0}" \
-                        "stage=$stage_id" \
-                        "artifact_lines=$existing_lines"
-                    return 0
-                fi
-            fi
+            rm -f "${ARTIFACTS_DIR}/plan.md"
         fi
 
         if [[ "$attempt" -gt "$max_retries" ]]; then
@@ -498,10 +485,10 @@ Focus on fixing the failing tests while keeping all passing tests working."
 auto_rebase() {
     info "Syncing with ${BASE_BRANCH}..."
 
-    # Fetch latest
+    # Fetch latest — fail closed so we never push against an unverified/stale base (#8808)
     git fetch origin "$BASE_BRANCH" --quiet 2>/dev/null || {
-        warn "Could not fetch origin/${BASE_BRANCH}"
-        return 0
+        error "Could not fetch origin/${BASE_BRANCH}"
+        return 1
     }
 
     # Check if rebase is needed
@@ -517,6 +504,8 @@ auto_rebase() {
         error "HEAD and origin/${BASE_BRANCH} share no history (shallow: $(git rev-parse --is-shallow-repository 2>/dev/null)) — a rebase would replay every commit"
         return 1
     fi
+    local before_tree
+    before_tree=$(git rev-parse 'HEAD^{tree}' 2>/dev/null || echo "")
     info "Rebasing onto origin/${BASE_BRANCH} ($behind commits behind)..."
     if git rebase "origin/${BASE_BRANCH}" --quiet 2>/dev/null; then
         success "Rebase successful"
@@ -531,6 +520,17 @@ auto_rebase() {
             error "Both rebase and merge failed — manual intervention needed"
             return 1
         fi
+    fi
+
+    local after_tree
+    after_tree=$(git rev-parse 'HEAD^{tree}' 2>/dev/null || echo "")
+    if [[ -n "$before_tree" && "$after_tree" != "$before_tree" ]] && type stage_test >/dev/null 2>&1; then
+        info "Rebase/merge changed the tree — re-running tests before push..."
+        if ! stage_test; then
+            error "Tests failed after rebasing onto origin/${BASE_BRANCH}"
+            return 1
+        fi
+        success "Post-rebase tests passed"
     fi
 }
 

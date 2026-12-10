@@ -577,3 +577,52 @@ _exponential_backoff() {
     [ "$delay" -lt 1 ] && delay=1
     echo "$delay"
 }
+
+# _ms_to_secs <milliseconds>
+# Converts integer milliseconds to a decimal second value safe for `sleep` (e.g. 1050 -> 1.050).
+_ms_to_secs() {
+    awk -v ms="${1:-0}" 'BEGIN { printf "%.3f", (ms + 0) / 1000 }'
+}
+
+# _sw_lock_acquire <lock_path> [timeout_secs]
+# Portable advisory lock: uses flock on fd 200 when available, otherwise an atomic
+# mkdir spin-lock (${lock_path}.d) with stale-PID recovery for macOS / minimal hosts.
+# Call inside a subshell opened with `200>"$lock_path"` and pair with `_sw_lock_release`.
+_sw_lock_acquire() {
+    local lock_path="$1"
+    local timeout_s="${2:-5}"
+    if command -v flock >/dev/null 2>&1; then
+        flock -w "$timeout_s" 200 2>/dev/null
+        return $?
+    fi
+    local lock_dir="${lock_path}.d"
+    local waited=0
+    local max_iters=$(( timeout_s * 20 ))
+    [[ "$max_iters" -lt 1 ]] && max_iters=1
+    while ! mkdir "$lock_dir" 2>/dev/null; do
+        if [[ -f "$lock_dir/pid" ]]; then
+            local holder_pid=""
+            holder_pid=$(cat "$lock_dir/pid" 2>/dev/null || true)
+            if [[ "$holder_pid" =~ ^[0-9]+$ ]] && ! kill -0 "$holder_pid" 2>/dev/null; then
+                rm -rf "$lock_dir" 2>/dev/null || true
+                continue
+            fi
+        fi
+        waited=$((waited + 1))
+        if [[ "$waited" -ge "$max_iters" ]]; then
+            return 1
+        fi
+        sleep 0.05
+    done
+    printf '%s\n' "${BASHPID:-$$}" > "$lock_dir/pid" 2>/dev/null || true
+    return 0
+}
+
+# _sw_lock_release <lock_path>
+# Releases the mkdir fallback lock acquired by `_sw_lock_acquire` (no-op when flock is used).
+_sw_lock_release() {
+    local lock_path="$1"
+    if ! command -v flock >/dev/null 2>&1; then
+        rm -rf "${lock_path}.d" 2>/dev/null || true
+    fi
+}

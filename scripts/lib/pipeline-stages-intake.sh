@@ -606,6 +606,7 @@ ${_skill_prompts}
         plan_model="$CLAUDE_MODEL"
     fi
 
+    rm -f "$plan_file"
     local _token_log="${ARTIFACTS_DIR}/.claude-tokens-plan.log"
     local _plan_flags
     _plan_flags="$(_pipeline_claude_flags "plan" "$plan_model")" || return 1
@@ -627,6 +628,7 @@ ${_skill_prompts}
     done
 
     if [[ ! -s "$plan_file" ]]; then
+        rm -f "$plan_file"
         error "Plan generation failed — empty output"
         return 1
     fi
@@ -636,6 +638,7 @@ ${_skill_prompts}
     _plan_fatal="${_plan_fatal}|rate_limit_error|overloaded_error|Could not resolve host|ANTHROPIC_API_KEY"
     if grep -qiE "$_plan_fatal" "$plan_file" 2>/dev/null; then
         error "Plan stage produced API/CLI error instead of a plan: $(head -1 "$plan_file" | cut -c1-100)"
+        rm -f "$plan_file"
         return 1
     fi
 
@@ -643,6 +646,7 @@ ${_skill_prompts}
     line_count=$(wc -l < "$plan_file" | xargs)
     if [[ "$line_count" -lt 3 ]]; then
         error "Plan too short (${line_count} lines) — likely an error, not a real plan"
+        rm -f "$plan_file"
         return 1
     fi
     info "Plan saved: ${DIM}$plan_file${RESET} (${line_count} lines)"

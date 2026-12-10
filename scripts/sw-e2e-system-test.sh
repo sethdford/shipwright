@@ -73,13 +73,12 @@ setup_e2e_env() {
     create_mock_gh
     write_e2e_template
     create_mock_project
-    git init -q --bare "$TEMP_DIR/remote.git" 2>/dev/null || true
+    mkdir -p "$TEMP_DIR/github.com/test-org"
+    git init -q --bare "$TEMP_DIR/github.com/test-org/test-repo.git" 2>/dev/null || true
     (
         cd "$TEMP_DIR/project"
-        git remote add origin "$TEMP_DIR/remote.git" 2>/dev/null || true
+        git remote add origin "$TEMP_DIR/github.com/test-org/test-repo.git" 2>/dev/null || true
         git push -u origin main -q 2>/dev/null || true
-        git remote set-url origin "https://github.com/test-org/test-repo.git"
-        git config remote.origin.pushurl "$TEMP_DIR/remote.git"
     )
 }
 
