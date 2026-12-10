@@ -647,21 +647,20 @@ Most commands are bash. The dashboard server and the commands routed through `ru
 | `scripts/sw-incident.sh` | 1141 | Autonomous Incident Detection & Response |
 | `scripts/sw-init.sh` | 871 | Complete setup for Shipwright + Shipwright |
 | `scripts/sw-instrument.sh` | 691 | Pipeline Instrumentation & Feedback Loops |
-| `scripts/sw-intelligence.sh` | 1555 | AI-Powered Analysis & Decision Engine |
+| `scripts/sw-intelligence.sh` | 1418 | AI-Powered Analysis & Decision Engine |
 | `scripts/sw-jira.sh` | 628 | Jira ↔ GitHub Bidirectional Sync |
 | `scripts/sw-launchd.sh` | 703 | Process supervision (macOS + Linux) |
 | `scripts/sw-linear.sh` | 643 | Linear ↔ GitHub Bidirectional Sync |
 | `scripts/sw-logs.sh` | 356 | View and search agent pane logs |
-| `scripts/sw-loop.sh` | 2728 | Continuous agent loop harness for Claude Code |
+| `scripts/sw-loop.sh` | 2673 | Continuous agent loop harness for Claude Code |
 | `scripts/sw-memory.sh` | 2244 | Persistent Learning & Context System |
 | `scripts/sw-mission-control.sh` | 473 | Terminal-based pipeline mission control |
-| `scripts/sw-model-router.sh` | 1056 | Intelligent Model Routing & Cost Optimization |
 | `scripts/sw-otel.sh` | 609 | OpenTelemetry Observability |
 | `scripts/sw-oversight.sh` | 757 | Quality Oversight Board |
 | `scripts/sw-patrol-meta.sh` | 786 | Shipwright Self-Improvement Patrol |
 | `scripts/sw-pipeline-composer.sh` | 444 | Dynamic Pipeline Composition |
 | `scripts/sw-pipeline-vitals.sh` | 1073 | Pipeline Vitals Engine |
-| `scripts/sw-pipeline.sh` | 290 | Autonomous Feature Delivery (Idea → Production) |
+| `scripts/sw-pipeline.sh` | 288 | Autonomous Feature Delivery (Idea → Production) |
 | `scripts/sw-pm.sh` | 749 | Autonomous PM Agent for Team Orchestration |
 | `scripts/sw-pr-lifecycle.sh` | 688 | Autonomous PR Management |
 | `scripts/sw-predictive.sh` | 834 | Predictive & Proactive Intelligence |
@@ -680,7 +679,7 @@ Most commands are bash. The dashboard server and the commands routed through `ru
 | `scripts/sw-review-rerun.sh` | 222 | Canonical Rerun Comment Writer |
 | `scripts/sw-scale.sh` | 609 | Dynamic agent team scaling during pipeline execution |
 | `scripts/sw-security-audit.sh` | 510 | Comprehensive Security Auditing |
-| `scripts/sw-self-optimize.sh` | 1690 | Learning & Self-Tuning System |
+| `scripts/sw-self-optimize.sh` | 1475 | Learning & Self-Tuning System |
 | `scripts/sw-session.sh` | 590 | Launch a Claude Code team session in a new tmux window |
 | `scripts/sw-setup.sh` | 376 | Comprehensive onboarding wizard |
 | `scripts/sw-stall-detector.sh` | 402 | Pipeline Stall & Deadlock Detection |
@@ -746,7 +745,6 @@ Most commands are bash. The dashboard server and the commands routed through `ru
 | --- | ---: | --- |
 | `scripts/sw-activity-test.sh` | 222 | Validate live agent activity stream |
 | `scripts/sw-adapters-test.sh` | 198 | Structural/smoke tests for terminal & deploy |
-| `scripts/sw-adaptive-model-test.sh` | 419 | Test Suite for Adaptive Model Selection |
 | `scripts/sw-adaptive-test.sh` | 209 | Validate data-driven pipeline tuning |
 | `scripts/sw-adaptive-timeout-test.sh` | 408 | Test Suite for Adaptive Stage Timeout Engine |
 | `scripts/sw-adversarial-review-test.sh` | 268 | Adversarial Review Stage Tests |
@@ -754,11 +752,10 @@ Most commands are bash. The dashboard server and the commands routed through `ru
 | `scripts/sw-agi-roadmap-test.sh` | 862 | Tests every feature we implemented |
 | `scripts/sw-architecture-enforcer-test.sh` | 302 | Validate architecture model |
 | `scripts/sw-auth-test.sh` | 144 | Validate OAuth authentication commands |
-| `scripts/sw-auto-recovery-test.sh` | 210 | Auto Recovery System Test Suite |
+| `scripts/sw-auto-recovery-test.sh` | 199 | Auto Recovery System Test Suite (#8815) |
 | `scripts/sw-autonomous-e2e-test.sh` | 293 | Autonomous Loop E2E Test |
 | `scripts/sw-autonomous-test.sh` | 198 | AI-building-AI master controller tests |
-| `scripts/sw-autoresearch-e2e-test.sh` | 459 | Autoresearch RL System E2E Test Suite |
-| `scripts/sw-bandit-selector-test.sh` | 412 | Bandit Selector Test Suite |
+| `scripts/sw-autoresearch-e2e-test.sh` | 419 | Autoresearch RL System E2E Test Suite |
 | `scripts/sw-budget-chaos-test.sh` | 252 | Budget Exhaustion & Chaos Tests |
 | `scripts/sw-changelog-test.sh` | 202 | Validate release notes generation |
 | `scripts/sw-chaos-test.sh` | 385 | Fault injection & recovery validation |
@@ -822,7 +819,7 @@ Most commands are bash. The dashboard server and the commands routed through `ru
 | `scripts/sw-init-test.sh` | 657 | E2E validation of init/setup flow |
 | `scripts/sw-instrument-test.sh` | 173 | Pipeline instrumentation & feedback loops |
 | `scripts/sw-integration-claude-test.sh` | 116 | Budget-limited real Claude smoke |
-| `scripts/sw-intelligence-test.sh` | 550 | Unit tests for intelligence core |
+| `scripts/sw-intelligence-test.sh` | 539 | Unit tests for intelligence core |
 | `scripts/sw-intent-analysis-test.sh` | 445 | Test suite for intent analysis module |
 | `scripts/sw-jira-test.sh` | 286 | Validate Jira ↔ GitHub bidirectional sync |
 | `scripts/sw-launchd-test.sh` | 902 | Validate service management on |
@@ -832,24 +829,24 @@ Most commands are bash. The dashboard server and the commands routed through `ru
 | `scripts/sw-lib-compat-test.sh` | 423 | Unit tests for cross-platform helpers |
 | `scripts/sw-lib-compound-audit-test.sh` | 282 |  |
 | `scripts/sw-lib-daemon-dispatch-test.sh` | 503 | Unit tests for spawn/reap/queue |
-| `scripts/sw-lib-daemon-failure-test.sh` | 498 | Unit tests for failure handling |
+| `scripts/sw-lib-daemon-failure-test.sh` | 520 | Unit tests for failure handling |
 | `scripts/sw-lib-daemon-gates-test.sh` | 462 | safety gates at the daemon call sites |
 | `scripts/sw-lib-daemon-patrol-test.sh` | 743 | Unit tests for all patrol functions |
 | `scripts/sw-lib-daemon-poll-test.sh` | 375 | Unit tests for poll, health, cleanup |
 | `scripts/sw-lib-daemon-state-test.sh` | 543 | Unit tests for state management |
 | `scripts/sw-lib-daemon-triage-test.sh` | 268 | Unit tests for triage scoring |
 | `scripts/sw-lib-env-cache-test.sh` | 99 | bash callers of `env hydrate` (ADR-0020) |
-| `scripts/sw-lib-error-actionability-test.sh` | 214 |  |
 | `scripts/sw-lib-governance-brief-test.sh` | 98 | ADR-0010 prompt sections |
 | `scripts/sw-lib-helpers-test.sh` | 230 | Unit tests for shared helper functions |
 | `scripts/sw-lib-lessons-loop-test.sh` | 64 | mine and reflect (ADR-0010) |
 | `scripts/sw-lib-merge-ci-test.sh` | 38 | _merge_ci_state never reads an error as "pass" |
-| `scripts/sw-lib-models-test.sh` | 174 | deterministic model routing (W2-07, #8595) |
-| `scripts/sw-lib-patch-handoff-test.sh` | 471 | agent output crosses only as a patch |
+| `scripts/sw-lib-models-test.sh` | 170 | deterministic model routing (W2-07, #8595) |
+| `scripts/sw-lib-patch-handoff-test.sh` | 489 | agent output crosses only as a patch |
+| `scripts/sw-lib-pipeline-commands-test.sh` | 70 | COST_MODEL_RATES default & cost fallback |
 | `scripts/sw-lib-pipeline-detection-test.sh` | 483 | Unit tests for detection fns |
 | `scripts/sw-lib-pipeline-intelligence-test.sh` | 420 | Unit tests for intelligence |
 | `scripts/sw-lib-pipeline-quality-checks-test.sh` | 229 | Unit tests for quality |
-| `scripts/sw-lib-pipeline-router-test.sh` | 127 | ADR-0014 adaptive compute router |
+| `scripts/sw-lib-pipeline-router-test.sh` | 141 | ADR-0014 adaptive compute router |
 | `scripts/sw-lib-pipeline-stages-intake-checkout-test.sh` | 158 | failed branch checkout fails intake |
 | `scripts/sw-lib-pipeline-stages-test.sh` | 412 | Unit tests for stage functions |
 | `scripts/sw-lib-pipeline-state-test.sh` | 310 | Unit tests for pipeline state |
@@ -857,7 +854,7 @@ Most commands are bash. The dashboard server and the commands routed through `ru
 | `scripts/sw-lib-pr-steward-test.sh` | 256 | fix CI and answer reviews after the PR |
 | `scripts/sw-lib-proof-gate-test.sh` | 76 | run-the-app proof before a PR |
 | `scripts/sw-lib-repo-model-test.sh` | 128 | ADR-0016 brief and MCP attach |
-| `scripts/sw-lib-safety-gates-sites-test.sh` | 168 | automated filings use intake caps |
+| `scripts/sw-lib-safety-gates-sites-test.sh` | 146 | automated filings use intake caps |
 | `scripts/sw-lib-safety-gates-test.sh` | 358 | bash callers of the TS safety gates |
 | `scripts/sw-lib-skill-registry-test.sh` | 36 | complexity weighting |
 | `scripts/sw-lib-test-gate-baseline-test.sh` | 692 | differential test gate (#8633) |
@@ -873,7 +870,6 @@ Most commands are bash. The dashboard server and the commands routed through `ru
 | `scripts/sw-memory-effectiveness-test.sh` | 498 | Unit tests |
 | `scripts/sw-memory-test.sh` | 905 | Unit tests for memory system & cost tracking |
 | `scripts/sw-mission-control-test.sh` | 154 | Validate mission control dashboard |
-| `scripts/sw-model-router-test.sh` | 314 | Intelligent model routing & optimization |
 | `scripts/sw-mutation-executor-test.sh` | 342 | Mutation Testing Engine Test Suite |
 | `scripts/sw-otel-test.sh` | 147 | OpenTelemetry observability |
 | `scripts/sw-outcome-feedback-test.sh` | 432 | Unit tests for review capture & quality |
@@ -896,7 +892,7 @@ Most commands are bash. The dashboard server and the commands routed through `ru
 | `scripts/sw-quality-profile-test.sh` | 448 | Unit tests for quality profile library |
 | `scripts/sw-quality-test.sh` | 228 | Validate ruthless quality validation engine |
 | `scripts/sw-reaper-test.sh` | 233 | Validate automatic tmux pane cleanup |
-| `scripts/sw-recruit-test.sh` | 1396 | Test suite for AGI-level agent recruitment system |
+| `scripts/sw-recruit-test.sh` | 1397 | Test suite for AGI-level agent recruitment system |
 | `scripts/sw-regression-test.sh` | 259 | Validate regression detection pipeline |
 | `scripts/sw-release-manager-test.sh` | 207 | Validate release pipeline |
 | `scripts/sw-release-test.sh` | 201 | Release train automation |
@@ -906,11 +902,10 @@ Most commands are bash. The dashboard server and the commands routed through `ru
 | `scripts/sw-review-rerun-test.sh` | 318 | SHA-deduped rerun comment writer |
 | `scripts/sw-reward-aggregator-test.sh` | 357 | Reward Aggregator Test Suite |
 | `scripts/sw-rl-optimizer-test.sh` | 352 | RL Optimizer Test Suite (Phase 7) |
-| `scripts/sw-root-cause-test.sh` | 375 |  |
 | `scripts/sw-scale-test.sh` | 152 | Dynamic agent team scaling |
 | `scripts/sw-scope-enforcement-test.sh` | 443 | Test suite for scope enforcement |
 | `scripts/sw-security-audit-test.sh` | 163 | Security auditing tests |
-| `scripts/sw-self-optimize-test.sh` | 876 | Unit tests for learning & tuning system |
+| `scripts/sw-self-optimize-test.sh` | 872 | Unit tests for learning & tuning system |
 | `scripts/sw-server-api-test.sh` | 717 | Dashboard Server API Test Suite |
 | `scripts/sw-session-restart-test.sh` | 523 | Intelligent restart briefing system |
 | `scripts/sw-session-test.sh` | 598 | E2E validation of session creation flow |
