@@ -860,7 +860,7 @@ Most commands are bash. The dashboard server and the commands routed through `ru
 | `scripts/sw-lib-untrusted-test.sh` | 376 | prompt-injection defenses for issue text |
 | `scripts/sw-lib-verifier-gate-test.sh` | 102 | the merge verifier before a PR |
 | `scripts/sw-linear-test.sh` | 302 | Validate Linear ↔ GitHub bidirectional sync |
-| `scripts/sw-logs-test.sh` | 282 | Validate agent pane log viewing, searching, |
+| `scripts/sw-logs-test.sh` | 203 | Validate agent pane log viewing, searching, |
 | `scripts/sw-loop-test.sh` | 1070 | Validate continuous agent loop harness |
 | `scripts/sw-memory-discovery-e2e-test.sh` | 412 | Memory & Discovery E2E Test |
 | `scripts/sw-memory-effectiveness-test.sh` | 498 | Unit tests |
@@ -873,7 +873,7 @@ Most commands are bash. The dashboard server and the commands routed through `ru
 | `scripts/sw-pipeline-composer-test.sh` | 635 | Test Suite |
 | `scripts/sw-pipeline-test.sh` | 2017 | E2E validation invoking the REAL pipeline |
 | `scripts/sw-pipeline-trust-boundaries-test.sh` | 367 |  |
-| `scripts/sw-pipeline-vitals-test.sh` | 227 | Validate pipeline health scoring |
+| `scripts/sw-pipeline-vitals-test.sh` | 164 | Validate pipeline health scoring |
 | `scripts/sw-pm-test.sh` | 226 | Autonomous PM Agent test suite |
 | `scripts/sw-policy-e2e-test.sh` | 291 | Verify config/policy.json is honored |
 | `scripts/sw-policy-learner-test.sh` | 361 | Policy Learner Test Suite |
