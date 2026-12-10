@@ -13,6 +13,7 @@ PROJECT_ROOT="${PROJECT_ROOT:-$(git rev-parse --show-toplevel 2>/dev/null || pwd
 STATE_DIR="${STATE_DIR:-$PROJECT_ROOT/.claude}"
 STATE_FILE="${STATE_FILE:-$STATE_DIR/pipeline-state.md}"
 ARTIFACTS_DIR="${ARTIFACTS_DIR:-$STATE_DIR/pipeline-artifacts}"
+PIPELINE_CONTROL_DIR="${PIPELINE_CONTROL_DIR:-}"
 EVENTS_FILE="${EVENTS_FILE:-$HOME/.shipwright/events.jsonl}"
 
 # Ensure helpers are loaded
@@ -229,8 +230,18 @@ setup_dirs() {
     ARTIFACTS_DIR="$STATE_DIR/pipeline-artifacts"
     export ARTIFACTS_DIR  # Export so child processes (sw-loop.sh) can write audit events
     TASKS_FILE="$STATE_DIR/pipeline-tasks.md"
-    mkdir -p "$STATE_DIR" "$ARTIFACTS_DIR"
-    export SHIPWRIGHT_PIPELINE_ID="pipeline-$$-${ISSUE_NUMBER:-0}"
+    export SHIPWRIGHT_PIPELINE_ID="${SHIPWRIGHT_PIPELINE_ID:-pipeline-$$-${ISSUE_NUMBER:-0}}"
+    # Control files (skip-stage.txt, reassessment.json, human-message.txt, composed-pipeline.json)
+    # live in a per-run state dir outside the agent-writable work tree (#8787).
+    local _run_state_root="${SHIPWRIGHT_STATE_DIR:-${HOME}/.shipwright}/pipeline-runs"
+    PIPELINE_CONTROL_DIR="${PIPELINE_CONTROL_DIR:-${_run_state_root}/${SHIPWRIGHT_PIPELINE_ID}}"
+    case "$PIPELINE_CONTROL_DIR" in
+        "$PROJECT_ROOT"|"$PROJECT_ROOT"/*)
+            PIPELINE_CONTROL_DIR="${_run_state_root}/${SHIPWRIGHT_PIPELINE_ID}"
+            ;;
+    esac
+    export PIPELINE_CONTROL_DIR
+    mkdir -p "$STATE_DIR" "$ARTIFACTS_DIR" "$PIPELINE_CONTROL_DIR"
 }
 
 # ─── Pipeline Config Loading ───────────────────────────────────────
@@ -260,9 +271,16 @@ pipeline_template_is_reviewed() {
 }
 
 load_pipeline_config() {
-    # Check for intelligence-composed pipeline first
-    local composed_pipeline="${ARTIFACTS_DIR}/composed-pipeline.json"
-    if [[ -f "$composed_pipeline" ]] && type composer_validate_pipeline >/dev/null 2>&1; then
+    # Never load a composed pipeline from ARTIFACTS_DIR inside the agent-writable work tree (#8787).
+    # Only honor composed-pipeline.json from the per-run control dir outside PROJECT_ROOT.
+    local composed_pipeline=""
+    if [[ -n "${PIPELINE_CONTROL_DIR:-}" ]]; then
+        case "$PIPELINE_CONTROL_DIR" in
+            "${PROJECT_ROOT:-/nonexistent}"|"${PROJECT_ROOT:-/nonexistent}"/*) ;;
+            *) composed_pipeline="${PIPELINE_CONTROL_DIR}/composed-pipeline.json" ;;
+        esac
+    fi
+    if [[ -n "$composed_pipeline" && -f "$composed_pipeline" ]] && type composer_validate_pipeline >/dev/null 2>&1; then
         # Use composed pipeline if fresh (within cache TTL)
         local composed_cache_ttl
         composed_cache_ttl=$(_config_get_int "pipeline.composed_cache_ttl" 3600 2>/dev/null || echo 3600)

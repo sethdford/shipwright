@@ -80,13 +80,21 @@ pipeline_post_completion_cleanup() {
         fi
     fi
 
-    # 2. Clear per-run intelligence artifacts (not needed after completion)
+    # 2. Clear per-run intelligence & control artifacts (not needed after completion)
     local intel_files=(
         "${ARTIFACTS_DIR}/classified-findings.json"
         "${ARTIFACTS_DIR}/reassessment.json"
         "${ARTIFACTS_DIR}/skip-stage.txt"
         "${ARTIFACTS_DIR}/human-message.txt"
     )
+    if [[ -n "${PIPELINE_CONTROL_DIR:-}" ]]; then
+        intel_files+=(
+            "${PIPELINE_CONTROL_DIR}/reassessment.json"
+            "${PIPELINE_CONTROL_DIR}/skip-stage.txt"
+            "${PIPELINE_CONTROL_DIR}/human-message.txt"
+            "${PIPELINE_CONTROL_DIR}/composed-pipeline.json"
+        )
+    fi
     local f
     for f in "${intel_files[@]}"; do
         if [[ -f "$f" ]]; then
@@ -355,12 +363,12 @@ run_dry_run() {
     echo -e "  ${BOLD}Estimated Cost:${RESET}         \$$total_cost USD"
     echo ""
 
-    # Validate composed pipeline if intelligence is enabled
-    if [[ -f "$ARTIFACTS_DIR/composed-pipeline.json" ]] && type composer_validate_pipeline >/dev/null 2>&1; then
+    # Validate composed pipeline if intelligence is enabled (control dir only, never worktree)
+    if [[ -n "${PIPELINE_CONTROL_DIR:-}" && -f "${PIPELINE_CONTROL_DIR}/composed-pipeline.json" ]] && type composer_validate_pipeline >/dev/null 2>&1; then
         echo -e "${BLUE}${BOLD}━━━ Intelligence-Composed Pipeline ━━━${RESET}"
         echo ""
 
-        if composer_validate_pipeline "$(cat "$ARTIFACTS_DIR/composed-pipeline.json" 2>/dev/null || echo "")" 2>/dev/null; then
+        if composer_validate_pipeline "$(cat "${PIPELINE_CONTROL_DIR}/composed-pipeline.json" 2>/dev/null || echo "")" 2>/dev/null; then
             echo -e "  ${GREEN}✓${RESET} Composed pipeline is valid"
         else
             echo -e "  ${YELLOW}⚠${RESET} Composed pipeline validation failed (will use template defaults)"
@@ -790,6 +798,14 @@ pipeline_start() {
             echo -e "  Resume it: ${DIM}shipwright pipeline resume${RESET}"
             echo -e "  Abort it:  ${DIM}shipwright pipeline abort${RESET}"
             exit 1
+        fi
+    fi
+
+    # Clear stale worktree artifacts at fresh pipeline start so nothing planted in the
+    # checkout before start can steer or pollute this run (#8787).
+    if [[ "$DRY_RUN" != "true" && "$RESUME_FROM_CHECKPOINT" != "true" && -z "${COMPLETED_STAGES:-}" ]]; then
+        if [[ -n "${ARTIFACTS_DIR:-}" && -d "$ARTIFACTS_DIR" ]]; then
+            rm -rf "${ARTIFACTS_DIR:?}"/* "${ARTIFACTS_DIR:?}"/.[!.]* "${ARTIFACTS_DIR:?}"/..?* 2>/dev/null || true
         fi
     fi
 

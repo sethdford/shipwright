@@ -447,8 +447,17 @@ stage_compound_quality() {
         fi
 
         # ── Convergence Detection ──
-        # Count critical/high issues from all review artifacts
+        # Count critical/high issues from all review artifacts (including review.md blockers, #8789)
         local current_issue_count=0
+        if [[ -f "$ARTIFACTS_DIR/review.md" ]]; then
+            local review_blockers=0
+            review_blockers=$(_review_count_critical_security "$ARTIFACTS_DIR/review.md" 2>/dev/null || echo "0")
+            review_blockers="${review_blockers:-0}"
+            current_issue_count=$((current_issue_count + review_blockers))
+            if [[ "$review_blockers" -gt 0 ]]; then
+                all_passed=false
+            fi
+        fi
         if [[ -f "$ARTIFACTS_DIR/adversarial-review.md" ]]; then
             local adv_issues
             adv_issues=$(grep -ciE '\*\*\[?(Critical|Bug|critical|high)\]?\*\*' "$ARTIFACTS_DIR/adversarial-review.md" 2>/dev/null || true)
@@ -468,6 +477,10 @@ stage_compound_quality() {
             cascade_crit_count=$(jq '[.[] | select(.severity == "critical" or .severity == "high")] | length' \
                 "$ARTIFACTS_DIR/compound-audit-findings.json" 2>/dev/null || echo "0")
             current_issue_count=$((current_issue_count + ${cascade_crit_count:-0}))
+        fi
+
+        if [[ "$current_issue_count" -gt 0 ]]; then
+            all_passed=false
         fi
 
         emit_event "compound.cycle" \
@@ -586,6 +599,12 @@ All quality checks clean:
     local quality_score=100
 
     # Count findings from artifact files
+    local review_remaining=0
+    if [[ -f "$ARTIFACTS_DIR/review.md" ]]; then
+        review_remaining=$(_review_count_critical_security "$ARTIFACTS_DIR/review.md" 2>/dev/null || echo "0")
+        review_remaining="${review_remaining:-0}"
+        total_critical=$((total_critical + review_remaining))
+    fi
     if [[ -f "$ARTIFACTS_DIR/security-source-scan.json" ]]; then
         local _sec_critical
         _sec_critical=$(jq '[.[] | select(.severity == "critical")] | length' "$ARTIFACTS_DIR/security-source-scan.json" 2>/dev/null || echo "0")
@@ -635,6 +654,17 @@ All quality checks clean:
         '(.stages[] | select(.id == $id) | .config.compound_quality_blocking) // true' \
         "$PIPELINE_CONFIG" 2>/dev/null) || true
     [[ -z "$compound_quality_blocking" || "$compound_quality_blocking" == "null" ]] && compound_quality_blocking="true"
+
+    # Unresolved review.md critical/security blockers always fail the pipeline (#8789)
+    if [[ "${review_remaining:-0}" -gt 0 ]]; then
+        error "Quality gate FAILED: ${review_remaining} unresolved critical/security finding(s) remain in review.md — BLOCKING"
+        emit_event "pipeline.quality_gate_failed" \
+            "issue=${ISSUE_NUMBER:-0}" \
+            "reason=review_critical_security" \
+            "critical=$review_remaining"
+        log_stage "compound_quality" "Quality gate failed: ${review_remaining} unresolved review.md critical/security finding(s)"
+        return 1
+    fi
 
     # HARDENED THRESHOLD: quality_score must be >= 60 (non-strict) or policy threshold (strict) to pass
     local min_threshold=60

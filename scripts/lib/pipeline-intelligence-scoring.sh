@@ -223,7 +223,9 @@ pipeline_record_quality_score() {
 
 pipeline_reassess_complexity() {
     local initial_complexity="${INTELLIGENCE_COMPLEXITY:-5}"
-    local reassessment_file="$ARTIFACTS_DIR/reassessment.json"
+    local _ctrl_dir="${PIPELINE_CONTROL_DIR:-${SHIPWRIGHT_STATE_DIR:-${HOME}/.shipwright}/pipeline-runs/${SHIPWRIGHT_PIPELINE_ID:-default}}"
+    mkdir -p "$_ctrl_dir" 2>/dev/null || true
+    local reassessment_file="$_ctrl_dir/reassessment.json"
 
     # ── Gather actual metrics ──
     local files_changed=0 lines_changed=0 first_try_pass=false self_heal_cycles=0

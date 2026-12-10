@@ -117,6 +117,25 @@ classify_quality_findings() {
     fi
 }
 
+# ─── _review_count_critical_security ───────────────────────────────────
+# Counts Critical and Security findings in review.md (JSON or markdown format).
+_review_count_critical_security() {
+    local review_file="$1"
+    [[ -f "$review_file" ]] || { echo "0"; return 0; }
+    if head -1 "$review_file" 2>/dev/null | grep >/dev/null '^{' 2>/dev/null; then
+        local j_count
+        j_count=$(jq -r '[.issues[]? | select(.severity == "Critical" or .severity == "Security")] | length' "$review_file" 2>/dev/null || echo "")
+        if [[ -n "$j_count" && "$j_count" != "null" ]]; then
+            echo "$j_count"
+            return 0
+        fi
+    fi
+    local crit=0 sec=0
+    crit=$(grep -ciE '\*\*\[?Critical\]?\*\*' "$review_file" 2>/dev/null || true)
+    sec=$(grep -ciE '\*\*\[?Security\]?\*\*' "$review_file" 2>/dev/null || true)
+    echo $(( ${crit:-0} + ${sec:-0} ))
+}
+
 # ─── pipeline_should_skip_stage ────────────────────────────────────────
 # Determines if a pipeline stage should be skipped based on:
 # - Issue labels (documentation, hotfix, etc.)
@@ -126,9 +145,14 @@ classify_quality_findings() {
 pipeline_should_skip_stage() {
     local stage="$1"
 
-    # Check for skip overrides in reassessment
-    local reassessment_file="$ARTIFACTS_DIR/reassessment.json"
-    if [[ -f "$reassessment_file" ]]; then
+    # Check for skip overrides in reassessment (per-run control dir outside work tree, #8787)
+    local _ctrl_dir="${PIPELINE_CONTROL_DIR:-${SHIPWRIGHT_STATE_DIR:-${HOME}/.shipwright}/pipeline-runs/${SHIPWRIGHT_PIPELINE_ID:-default}}"
+    case "$_ctrl_dir" in
+        "${PROJECT_ROOT:-/nonexistent}"|"${PROJECT_ROOT:-/nonexistent}"/*) _ctrl_dir="" ;;
+    esac
+    local reassessment_file=""
+    [[ -n "$_ctrl_dir" ]] && reassessment_file="$_ctrl_dir/reassessment.json"
+    if [[ -n "$reassessment_file" && -f "$reassessment_file" ]]; then
         # Validate JSON before parsing to prevent jq errors
         if ! jq empty "$reassessment_file" 2>/dev/null; then
             # File exists but is not valid JSON — skip it

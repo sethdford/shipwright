@@ -428,16 +428,17 @@ If all requirements are met, write: \"Spec compliance: PASS — all planned task
     fi
 
     # Extract severity counts — try JSON structure first, then grep fallback
-    local critical_count=0 bug_count=0 warning_count=0
+    local critical_count=0 security_count=0 bug_count=0 warning_count=0
 
     # Check if review output is structured JSON (e.g. from structured review tools)
     local json_parsed=false
     if head -1 "$review_file" 2>/dev/null | grep >/dev/null '^{' 2>/dev/null; then
-        local j_critical j_bug j_warning
+        local j_critical
         j_critical=$(jq -r '.issues | map(select(.severity == "Critical")) | length' "$review_file" 2>/dev/null || echo "")
         if [[ -n "$j_critical" && "$j_critical" != "null" ]]; then
             critical_count="$j_critical"
-            bug_count=$(jq -r '.issues | map(select(.severity == "Bug" or .severity == "Security")) | length' "$review_file" 2>/dev/null || echo "0")
+            security_count=$(jq -r '.issues | map(select(.severity == "Security")) | length' "$review_file" 2>/dev/null || echo "0")
+            bug_count=$(jq -r '.issues | map(select(.severity == "Bug")) | length' "$review_file" 2>/dev/null || echo "0")
             warning_count=$(jq -r '.issues | map(select(.severity == "Warning" or .severity == "Suggestion")) | length' "$review_file" 2>/dev/null || echo "0")
             json_parsed=true
         fi
@@ -447,17 +448,19 @@ If all requirements are met, write: \"Spec compliance: PASS — all planned task
     if [[ "$json_parsed" != "true" ]]; then
         critical_count=$(grep -ciE '\*\*\[?Critical\]?\*\*' "$review_file" 2>/dev/null || true)
         critical_count="${critical_count:-0}"
-        bug_count=$(grep -ciE '\*\*\[?(Bug|Security)\]?\*\*' "$review_file" 2>/dev/null || true)
+        security_count=$(grep -ciE '\*\*\[?Security\]?\*\*' "$review_file" 2>/dev/null || true)
+        security_count="${security_count:-0}"
+        bug_count=$(grep -ciE '\*\*\[?Bug\]?\*\*' "$review_file" 2>/dev/null || true)
         bug_count="${bug_count:-0}"
         warning_count=$(grep -ciE '\*\*\[?(Warning|Suggestion)\]?\*\*' "$review_file" 2>/dev/null || true)
         warning_count="${warning_count:-0}"
     fi
-    local total_issues=$((critical_count + bug_count + warning_count))
+    local total_issues=$((critical_count + security_count + bug_count + warning_count))
 
-    if [[ "$critical_count" -gt 0 ]]; then
-        error "Review found ${BOLD}$critical_count critical${RESET} issue(s) — see $review_file"
+    if [[ "$critical_count" -gt 0 || "$security_count" -gt 0 ]]; then
+        error "Review found ${BOLD}$((critical_count + security_count)) critical/security${RESET} issue(s) — see $review_file"
     elif [[ "$bug_count" -gt 0 ]]; then
-        warn "Review found $bug_count bug/security issue(s) — see ${DIM}$review_file${RESET}"
+        warn "Review found $bug_count bug issue(s) — see ${DIM}$review_file${RESET}"
     elif [[ "$total_issues" -gt 0 ]]; then
         info "Review found $total_issues suggestion(s)"
     else
@@ -513,42 +516,54 @@ If all requirements are met, write: \"Spec compliance: PASS — all planned task
     fi
 
     # ── Review Blocking Gate ──
-    # Block pipeline on critical/bug/security issues (bugs now block as per spec)
-    local security_count
-    security_count=$(grep -ciE '\*\*\[?Security\]?\*\*' "$review_file" 2>/dev/null || true)
-    security_count="${security_count:-0}"
-
-    local blocking_issues=$((critical_count + bug_count + security_count))
+    # Block pipeline on critical/security findings (never dropped even when SKIP_GATES=true
+    # or compound_quality is skipped by labels/reassessment, #8789).
+    local critical_security_issues=$((critical_count + security_count))
+    local blocking_issues=$((critical_security_issues + bug_count))
 
     if [[ "$blocking_issues" -gt 0 ]]; then
-        # Check if compound_quality stage is enabled — if so, let it handle issues
-        local compound_enabled="false"
+        # Defer to compound_quality ONLY when it is both enabled AND will not be skipped.
+        local compound_will_run="false"
         if [[ -n "${PIPELINE_CONFIG:-}" && -f "${PIPELINE_CONFIG:-/dev/null}" ]]; then
+            local compound_enabled
             compound_enabled=$(jq -r '.stages[] | select(.id == "compound_quality") | .enabled' "$PIPELINE_CONFIG" 2>/dev/null) || true
-            [[ -z "$compound_enabled" || "$compound_enabled" == "null" ]] && compound_enabled="false"
+            if [[ "$compound_enabled" == "true" ]]; then
+                local _cq_skip_reason=""
+                if type pipeline_should_skip_stage >/dev/null 2>&1; then
+                    _cq_skip_reason=$(pipeline_should_skip_stage "compound_quality" 2>/dev/null) || true
+                fi
+                if [[ -z "$_cq_skip_reason" && -n "${PIPELINE_CONTROL_DIR:-}" && -f "${PIPELINE_CONTROL_DIR}/skip-stage.txt" ]]; then
+                    if grep >/dev/null -x "compound_quality" "${PIPELINE_CONTROL_DIR}/skip-stage.txt" 2>/dev/null; then
+                        _cq_skip_reason="human_skip"
+                    fi
+                fi
+                [[ -z "$_cq_skip_reason" ]] && compound_will_run="true"
+            fi
         fi
 
-        # Check if this is a fast template (don't block fast pipelines)
+        # Check if this is a fast template (applies to non-critical bugs only)
         local is_fast="false"
         if [[ "${PIPELINE_NAME:-}" == "fast" || "${PIPELINE_NAME:-}" == "hotfix" ]]; then
             is_fast="true"
         fi
 
-        if [[ "$compound_enabled" == "true" ]]; then
-            info "Review found ${blocking_issues} critical/security issue(s) — compound_quality stage will handle"
-        elif [[ "$is_fast" == "true" ]]; then
-            warn "Review found ${blocking_issues} critical/security issue(s) — fast template, not blocking"
-        elif [[ "${SKIP_GATES:-false}" == "true" ]]; then
-            warn "Review found ${blocking_issues} critical/security issue(s) — skip-gates mode, not blocking"
+        # Save critical/security blockers for compound_quality / self-healing context
+        if [[ "$critical_security_issues" -gt 0 ]]; then
+            grep -iE '\*\*\[?(Critical|Security)\]?\*\*' "$review_file" > "$ARTIFACTS_DIR/review-blockers.md" 2>/dev/null || true
+        fi
+
+        if [[ "$compound_will_run" == "true" ]]; then
+            info "Review found ${blocking_issues} blocking issue(s) (${critical_count} critical, ${security_count} security, ${bug_count} bug) — compound_quality stage will handle"
+        elif [[ "$critical_security_issues" -eq 0 && "$is_fast" == "true" ]]; then
+            warn "Review found ${bug_count} bug issue(s) — fast template, not blocking"
+        elif [[ "$critical_security_issues" -eq 0 && "${SKIP_GATES:-false}" == "true" ]]; then
+            warn "Review found ${bug_count} bug issue(s) — skip-gates mode, not blocking"
         else
-            error "Review found ${BOLD}${blocking_issues} critical/security issue(s)${RESET} — blocking pipeline"
+            error "Review found ${BOLD}${blocking_issues} blocking issue(s)${RESET} (${critical_count} critical, ${security_count} security, ${bug_count} bug) — blocking pipeline"
             emit_event "review.blocked" \
                 "issue=${ISSUE_NUMBER:-0}" \
                 "critical=${critical_count}" \
                 "security=${security_count}"
-
-            # Save blocking issues for self-healing context
-            grep -iE '\*\*\[?(Critical|Security)\]?\*\*' "$review_file" > "$ARTIFACTS_DIR/review-blockers.md" 2>/dev/null || true
 
             # Post review to GitHub before failing
             if [[ -n "$ISSUE_NUMBER" ]]; then
@@ -785,168 +800,6 @@ REPORTEOF
 
     log_stage "spec_verification" "Compliance: ${compliance_score}% — ${verified} verified, ${unverified} unverified, ${manual_review} manual"
 }
-
-# ─── Compound Quality (fallback) ────────────────────────────────────────────
-# Machine-verifiable DoD scorecard, then adversarial review, negative testing, e2e checks.
-# If pipeline-intelligence.sh was sourced first, its enhanced version takes priority.
-if ! type stage_compound_quality >/dev/null 2>&1; then
-stage_compound_quality() {
-    CURRENT_STAGE_ID="compound_quality"
-    # Consume retry context if this is a retry attempt
-    local _retry_ctx="${ARTIFACTS_DIR}/.retry-context-compound_quality.md"
-    if [[ -s "$_retry_ctx" ]]; then
-        local _cq_retry_hints
-        _cq_retry_hints=$(cat "$_retry_ctx" 2>/dev/null || true)
-        rm -f "$_retry_ctx"
-    fi
-
-    # Source DoD scorecard library
-    if [[ -f "$SCRIPT_DIR/lib/dod-scorecard.sh" ]]; then
-        # shellcheck disable=SC1090
-        source "$SCRIPT_DIR/lib/dod-scorecard.sh"
-    fi
-
-    # ── Machine-Verifiable DoD Scorecard (runs first) ──
-    info "Computing machine-verifiable Definition of Done scorecard..."
-    local quality_profile="${PROJECT_ROOT}/.claude/quality-profile.json"
-    local dod_scorecard_json
-    dod_scorecard_json=$(compute_dod_scorecard "${BASE_BRANCH:-main}" "$ARTIFACTS_DIR" "$quality_profile" 2>/dev/null) || true
-
-    if [[ -n "$dod_scorecard_json" ]]; then
-        # Display scorecard
-        local scorecard_display
-        scorecard_display=$(format_scorecard "$dod_scorecard_json")
-        echo "$scorecard_display"
-
-        # Log scorecard
-        log_stage "compound_quality" "DoD Scorecard computed"
-
-        # If scorecard fails, skip LLM checks and return failure
-        if ! scorecard_passed "$dod_scorecard_json"; then
-            local blocking_failures
-            blocking_failures=$(get_blocking_failures "$dod_scorecard_json")
-            error "DoD Scorecard gate failed on: $blocking_failures"
-            emit_event "compound_quality.dod_failed" \
-                "issue=${ISSUE_NUMBER:-0}" \
-                "failures=$blocking_failures"
-            return 1
-        else
-            success "DoD Scorecard gate passed"
-            emit_event "compound_quality.dod_passed" "issue=${ISSUE_NUMBER:-0}"
-        fi
-    fi
-
-    # Load skill prompts for compound quality (used by adversarial review)
-    local _cq_skills=""
-    if type skill_load_prompts >/dev/null 2>&1; then
-        _cq_skills=$(skill_load_prompts "${INTELLIGENCE_ISSUE_TYPE:-backend}" "compound_quality" 2>/dev/null || true)
-    fi
-    # Write skill guidance to artifact for sw-adversarial.sh to consume
-    if [[ -n "$_cq_skills" ]]; then
-        echo "$_cq_skills" > "${ARTIFACTS_DIR}/.compound-quality-skills.md" 2>/dev/null || true
-    fi
-    if [[ -n "${_cq_retry_hints:-}" ]]; then
-        echo "$_cq_retry_hints" >> "${ARTIFACTS_DIR}/.compound-quality-skills.md" 2>/dev/null || true
-    fi
-
-    # Read stage config from pipeline template
-    local cfg
-    cfg=$(jq -r '.stages[] | select(.id == "compound_quality") | .config // {}' "$PIPELINE_CONFIG" 2>/dev/null) || cfg="{}"
-
-    local do_adversarial do_negative do_e2e do_dod max_cycles blocking
-    do_adversarial=$(echo "$cfg" | jq -r '.adversarial // false')
-    do_negative=$(echo "$cfg" | jq -r '.negative // false')
-    do_e2e=$(echo "$cfg" | jq -r '.e2e // false')
-    do_dod=$(echo "$cfg" | jq -r '.dod_audit // false')
-    max_cycles=$(echo "$cfg" | jq -r '.max_cycles // 1')
-    blocking=$(echo "$cfg" | jq -r '.compound_quality_blocking // false')
-
-    local pass_count=0 fail_count=0 total=0
-    local compound_log="$ARTIFACTS_DIR/compound-quality.log"
-    : > "$compound_log"
-
-    # ── Adversarial review ──
-    if [[ "$do_adversarial" == "true" ]]; then
-        total=$((total + 1))
-        info "Running adversarial review..."
-        if [[ -x "$SCRIPT_DIR/sw-adversarial.sh" ]]; then
-            if bash "$SCRIPT_DIR/sw-adversarial.sh" --repo "${REPO_DIR:-.}" >> "$compound_log" 2>&1; then
-                pass_count=$((pass_count + 1))
-                success "Adversarial review passed"
-            else
-                fail_count=$((fail_count + 1))
-                warn "Adversarial review found issues"
-            fi
-        else
-            warn "sw-adversarial.sh not found, skipping"
-        fi
-    fi
-
-    # ── Negative / edge-case testing ──
-    if [[ "$do_negative" == "true" ]]; then
-        total=$((total + 1))
-        info "Running negative test pass..."
-        if [[ -n "${TEST_CMD:-}" ]]; then
-            if test_sandbox_run "${PROJECT_ROOT:-$PWD}" "$TEST_CMD" >> "$compound_log" 2>&1; then
-                pass_count=$((pass_count + 1))
-                success "Negative test pass passed"
-            else
-                fail_count=$((fail_count + 1))
-                warn "Negative test pass found failures"
-            fi
-        else
-            pass_count=$((pass_count + 1))
-            info "No test command configured, skipping negative tests"
-        fi
-    fi
-
-    # ── E2E checks ──
-    if [[ "$do_e2e" == "true" ]]; then
-        total=$((total + 1))
-        info "Running e2e checks..."
-        if [[ -x "$SCRIPT_DIR/sw-e2e-orchestrator.sh" ]]; then
-            if bash "$SCRIPT_DIR/sw-e2e-orchestrator.sh" run >> "$compound_log" 2>&1; then
-                pass_count=$((pass_count + 1))
-                success "E2E checks passed"
-            else
-                fail_count=$((fail_count + 1))
-                warn "E2E checks found issues"
-            fi
-        else
-            pass_count=$((pass_count + 1))
-            info "sw-e2e-orchestrator.sh not found, skipping e2e"
-        fi
-    fi
-
-    # ── Definition of Done audit ──
-    if [[ "$do_dod" == "true" ]]; then
-        total=$((total + 1))
-        info "Running definition-of-done audit..."
-        if [[ -x "$SCRIPT_DIR/sw-quality.sh" ]]; then
-            if bash "$SCRIPT_DIR/sw-quality.sh" validate >> "$compound_log" 2>&1; then
-                pass_count=$((pass_count + 1))
-                success "DoD audit passed"
-            else
-                fail_count=$((fail_count + 1))
-                warn "DoD audit found gaps"
-            fi
-        else
-            pass_count=$((pass_count + 1))
-            info "sw-quality.sh not found, skipping DoD audit"
-        fi
-    fi
-
-    # ── Summary ──
-    log_stage "compound_quality" "Compound quality: $pass_count/$total checks passed, $fail_count failed"
-
-    if [[ "$fail_count" -gt 0 && "$blocking" == "true" ]]; then
-        error "Compound quality gate failed: $fail_count of $total checks failed"
-        return 1
-    fi
-
-    return 0
-}
-fi  # end fallback stage_compound_quality
 
 # ─── Audit Stage ───────────────────────────────────────────────────────────
 # Security and quality audits: secrets scan, file permissions, || true usage,
