@@ -161,12 +161,11 @@ test_compose_valid_ordering() {
         cd "$TEST_TEMP_DIR/project"
         HOME="$TEST_TEMP_DIR/home" \
         SCRIPT_DIR="$TEST_TEMP_DIR/scripts" \
+        REPO_DIR="$TEST_TEMP_DIR" \
         bash -c '
-            SCRIPT_DIR="'"$TEST_TEMP_DIR/scripts"'"
-            REPO_DIR="'"$TEST_TEMP_DIR"'"
-            source "$SCRIPT_DIR/sw-pipeline-composer.sh"
-            composer_create_pipeline '"'"''"$analysis"''"'"' "" ""
-        ' 2>/dev/null
+            source "$1/sw-pipeline-composer.sh"
+            composer_create_pipeline "$2" "" ""
+        ' _ "$TEST_TEMP_DIR/scripts" "$analysis" 2>/dev/null
     )
 
     if [[ -z "$output" ]]; then
@@ -219,11 +218,9 @@ test_compose_security_stages() {
         SCRIPT_DIR="$TEST_TEMP_DIR/scripts" \
         REPO_DIR="$TEST_TEMP_DIR" \
         bash -c '
-            SCRIPT_DIR="'"$TEST_TEMP_DIR/scripts"'"
-            REPO_DIR="'"$TEST_TEMP_DIR"'"
-            source "$SCRIPT_DIR/sw-pipeline-composer.sh"
-            composer_create_pipeline '"'"''"$analysis"''"'"' "" ""
-        ' 2>/dev/null
+            source "$1/sw-pipeline-composer.sh"
+            composer_create_pipeline "$2" "" ""
+        ' _ "$TEST_TEMP_DIR/scripts" "$analysis" 2>/dev/null
     )
 
     local pipeline_file="$TEST_TEMP_DIR/project/.claude/pipeline-artifacts/composed-pipeline.json"
@@ -301,12 +298,12 @@ test_fallback_to_template() {
     output=$(
         cd "$TEST_TEMP_DIR/project"
         HOME="$TEST_TEMP_DIR/home" \
+        SCRIPT_DIR="$TEST_TEMP_DIR/scripts" \
+        REPO_DIR="$TEST_TEMP_DIR" \
         bash -c '
-            SCRIPT_DIR="'"$TEST_TEMP_DIR/scripts"'"
-            REPO_DIR="'"$TEST_TEMP_DIR"'"
-            source "$SCRIPT_DIR/sw-pipeline-composer.sh"
+            source "$1/sw-pipeline-composer.sh"
             composer_create_pipeline "" "" ""
-        ' 2>/dev/null
+        ' _ "$TEST_TEMP_DIR/scripts" 2>/dev/null
     )
 
     # Restore

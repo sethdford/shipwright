@@ -165,17 +165,13 @@ _get_installation_token() {
         return 0
     fi
 
-    local response
-    response=$(curl -s --connect-timeout 10 --max-time 30 -H "Authorization: Bearer $jwt" \
-        -H "Accept: application/vnd.github+json" \
-        "https://api.github.com/app/installations/${installation_id}/access_tokens" \
-        -d '{}' -X POST 2>/dev/null) || true
-
-    if echo "$response" | jq -e '.token' >/dev/null 2>&1; then
-        echo "$response" | jq -r '.token'
+    local token err_msg
+    if token=$(printf '%s' "$jwt" | bun "$REPO_DIR/src/adapters/github/github-app-token.ts" "$installation_id" 2>&1); then
+        echo "$token"
     else
+        err_msg="$token"
         error "Failed to get installation token"
-        echo "$response" | jq -r '.message // "Unknown error"' >&2
+        echo "${err_msg:-Unknown error}" >&2
         return 1
     fi
 }

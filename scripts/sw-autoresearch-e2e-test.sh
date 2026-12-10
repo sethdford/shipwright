@@ -51,11 +51,12 @@ fail() {
 }
 
 assert_true() {
-    local condition="$1" description="$2"
-    if eval "$condition"; then
+    local description="$1"
+    shift
+    if "$@"; then
         pass "$description"
     else
-        fail "$description" "Condition failed: $condition"
+        fail "$description" "Condition failed: $*"
     fi
 }
 
@@ -180,7 +181,6 @@ assert_file_lines_ge "$RL_EPISODES_FILE" 5 "5 RL episodes recorded in rl-episode
 
 # Test 5: Verify rewards.jsonl has entries
 assert_file_lines_ge "$REWARDS_FILE" 5 "5 reward entries recorded in rewards.jsonl"
-
 
 
 # ─── Part 3: Policy Learning ────────────────────────────────────────────────

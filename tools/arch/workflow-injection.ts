@@ -1,7 +1,11 @@
 import { Glob } from "bun";
 import { parse } from "yaml";
 
-const SCAN_GLOBS = [".github/workflows/*.{yml,yaml}", ".github/actions/**/action.{yml,yaml}"];
+const SCAN_GLOBS = [
+  ".github/workflows/*.{yml,yaml}",
+  ".github/actions/**/action.{yml,yaml}",
+  "templates/ci/*.{yml,yaml}",
+];
 // Any expression in a script is interpolated before the shell/JS parses it, so none are allowed.
 const EXPRESSION = /\$\{\{[\s\S]*?\}\}/g;
 

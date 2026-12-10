@@ -12,20 +12,23 @@ import {
 } from "fs";
 import { join, extname } from "path";
 import { availableParallelism, cpus } from "os";
-import { execSync, execFileSync, spawn } from "child_process";
 import {
   handleClaim,
   handleClaimRelease,
   releaseStaleClaims,
 } from "./services/claims.js";
 import {
+  checkRemoteDaemonHealth,
+  discoverGitRepoRoot,
+  fetchGithubIssueSummary,
+  readWorktreeChangedFiles,
+  readWorktreeDiff,
+  scaleRemoteDaemon,
   signalPid,
-  isValidSshUser,
-  isValidSshHost,
-  isValidShipwrightPath,
-  isValidWorkerCount,
+  startLocalDaemon,
+  stopLocalDaemon,
+  triggerDaemonPatrol,
   validateMachineFields,
-  sshArgv,
 } from "./services/subprocess-guards.js";
 import {
   lookupConstantTime,
@@ -58,7 +61,11 @@ import {
   withCors,
   wsOriginAllowed,
 } from "./services/request-guard.js";
-import { authorizeRequest, normalizeRole, resolveRole } from "./services/route-authz.js";
+import {
+  authorizeRequest,
+  normalizeRole,
+  resolveRole,
+} from "./services/route-authz.js";
 import { Database } from "bun:sqlite";
 
 // ─── Config ──────────────────────────────────────────────────────────
@@ -1262,15 +1269,8 @@ function resolveWorktreePath(relative: string): string | null {
   }
 
   // Try discovering repo root via git
-  try {
-    const gitRoot = execSync("git rev-parse --show-toplevel 2>/dev/null", {
-      encoding: "utf-8",
-      timeout: 3000,
-    }).trim();
-    if (gitRoot) candidates.push(join(gitRoot, relative));
-  } catch {
-    // not in a git repo or git not available
-  }
+  const gitRoot = discoverGitRepoRoot();
+  if (gitRoot) candidates.push(join(gitRoot, relative));
 
   for (const candidate of candidates) {
     if (existsSync(candidate)) return candidate;
@@ -1896,7 +1896,11 @@ interface MachinesFileData {
 }
 
 const JOIN_TOKENS_FILE = join(HOME, ".shipwright", "join-tokens.json");
-const WORKER_CREDENTIALS_FILE = join(HOME, ".shipwright", "worker-credentials.json");
+const WORKER_CREDENTIALS_FILE = join(
+  HOME,
+  ".shipwright",
+  "worker-credentials.json",
+);
 
 function readJoinTokensFile(): JoinTokenRecord[] {
   try {
@@ -1913,7 +1917,10 @@ function writeJoinTokensFile(tokens: JoinTokenRecord[]): void {
   const dir = join(HOME, ".shipwright");
   if (!existsSync(dir)) mkdirSync(dir, { recursive: true });
   const tokensTmp = JOIN_TOKENS_FILE + ".tmp";
-  writeFileSync(tokensTmp, JSON.stringify(tokens, null, 2), { encoding: "utf-8", mode: 0o600 });
+  writeFileSync(tokensTmp, JSON.stringify(tokens, null, 2), {
+    encoding: "utf-8",
+    mode: 0o600,
+  });
   renameSync(tokensTmp, JOIN_TOKENS_FILE);
 }
 
@@ -1935,7 +1942,10 @@ function appendWorkerCredential(record: WorkerCredentialRecord): void {
   const records = readWorkerCredentialsFile();
   records.push(record);
   const tmp = WORKER_CREDENTIALS_FILE + ".tmp";
-  writeFileSync(tmp, JSON.stringify(records, null, 2), { encoding: "utf-8", mode: 0o600 });
+  writeFileSync(tmp, JSON.stringify(records, null, 2), {
+    encoding: "utf-8",
+    mode: 0o600,
+  });
   renameSync(tmp, WORKER_CREDENTIALS_FILE);
 }
 const MACHINE_HEALTH_FILE = join(HOME, ".shipwright", "machine-health.json");
@@ -2622,7 +2632,8 @@ async function handlePatLogin(req: Request): Promise<Response> {
 // Access-Control-Allow-Origin is added per request by withCors(), for allowlisted origins only.
 const CORS_HEADERS = {
   "Access-Control-Allow-Methods": "GET, POST, PATCH, DELETE, OPTIONS",
-  "Access-Control-Allow-Headers": "Content-Type, X-Shipwright-Token, Authorization",
+  "Access-Control-Allow-Headers":
+    "Content-Type, X-Shipwright-Token, Authorization",
 };
 
 type WsData = { type?: string; lastEventId?: number } | undefined;
@@ -2649,2431 +2660,2289 @@ async function routeRequest(
   req: Request,
   server: Bun.Server<WsData>,
 ): Promise<Response | undefined> {
-    const url = new URL(req.url);
-    const pathname = url.pathname;
+  const url = new URL(req.url);
+  const pathname = url.pathname;
 
-    // CORS preflight
-    if (req.method === "OPTIONS") {
-      return new Response(null, { status: 204, headers: CORS_HEADERS });
-    }
+  // CORS preflight
+  if (req.method === "OPTIONS") {
+    return new Response(null, { status: 204, headers: CORS_HEADERS });
+  }
 
-    // ── Public routes (no auth required) ──────────────────────────
+  // ── Public routes (no auth required) ──────────────────────────
 
-    // Health check — always public
-    if (pathname === "/api/health") {
-      const health: HealthResponse = {
-        status: "ok",
-        uptime_s: Math.floor((Date.now() - startTime) / 1000),
-        connections: wsClients.size,
-      };
-      return new Response(JSON.stringify(health), {
-        headers: { "Content-Type": "application/json", ...CORS_HEADERS },
-      });
-    }
-
-    // GET /api/ws-status — WebSocket connection status (for evidence collection)
-    if (pathname === "/api/ws-status" && req.method === "GET") {
-      const clients = wsClients?.size ?? 0;
-      return new Response(
-        JSON.stringify({
-          status: "ok",
-          websocket: {
-            active_connections: clients,
-            server_running: true,
-          },
-          timestamp: new Date().toISOString(),
-        }),
-        {
-          headers: { "Content-Type": "application/json", ...CORS_HEADERS },
-        },
-      );
-    }
-
-    // Join and invite routes (dashboard/routes/join.ts): tokens travel in headers, never in URLs.
-    const joinRoute = handleJoinRoutes(req, pathname, {
-      dashboardUrl: `${url.protocol}//${url.host}`,
-      loadJoinTokens: readJoinTokensFile,
-      saveJoinTokens: writeJoinTokensFile,
-      saveWorkerCredential: appendWorkerCredential,
-      lookupInvite: (token) => {
-        const hit = lookupConstantTime(inviteTokens, token);
-        if (!hit) return undefined;
-        const [matchedKey, entry] = hit;
-        if (new Date(entry.expires_at).getTime() < Date.now()) {
-          inviteTokens.delete(matchedKey);
-          saveInviteTokens();
-          return undefined;
-        }
-        return entry;
-      },
+  // Health check — always public
+  if (pathname === "/api/health") {
+    const health: HealthResponse = {
+      status: "ok",
+      uptime_s: Math.floor((Date.now() - startTime) / 1000),
+      connections: wsClients.size,
+    };
+    return new Response(JSON.stringify(health), {
+      headers: { "Content-Type": "application/json", ...CORS_HEADERS },
     });
-    if (joinRoute) return joinRoute;
+  }
 
-    // Auth routes
-    if (pathname === "/login") {
-      if (!isAuthEnabled()) {
-        // No auth configured — serve dashboard directly
-        const staticResponse = serveStaticFile("/");
-        if (staticResponse) return staticResponse;
-        return new Response("Dashboard not found", { status: 404 });
+  // GET /api/ws-status — WebSocket connection status (for evidence collection)
+  if (pathname === "/api/ws-status" && req.method === "GET") {
+    const clients = wsClients?.size ?? 0;
+    return new Response(
+      JSON.stringify({
+        status: "ok",
+        websocket: {
+          active_connections: clients,
+          server_running: true,
+        },
+        timestamp: new Date().toISOString(),
+      }),
+      {
+        headers: { "Content-Type": "application/json", ...CORS_HEADERS },
+      },
+    );
+  }
+
+  // Join and invite routes (dashboard/routes/join.ts): tokens travel in headers, never in URLs.
+  const joinRoute = handleJoinRoutes(req, pathname, {
+    dashboardUrl: `${url.protocol}//${url.host}`,
+    loadJoinTokens: readJoinTokensFile,
+    saveJoinTokens: writeJoinTokensFile,
+    saveWorkerCredential: appendWorkerCredential,
+    lookupInvite: (token) => {
+      const hit = lookupConstantTime(inviteTokens, token);
+      if (!hit) return undefined;
+      const [matchedKey, entry] = hit;
+      if (new Date(entry.expires_at).getTime() < Date.now()) {
+        inviteTokens.delete(matchedKey);
+        saveInviteTokens();
+        return undefined;
       }
-      return new Response(loginPageHTML(), {
+      return entry;
+    },
+  });
+  if (joinRoute) return joinRoute;
+
+  // Auth routes
+  if (pathname === "/login") {
+    if (!isAuthEnabled()) {
+      // No auth configured — serve dashboard directly
+      const staticResponse = serveStaticFile("/");
+      if (staticResponse) return staticResponse;
+      return new Response("Dashboard not found", { status: 404 });
+    }
+    return new Response(loginPageHTML(), {
+      headers: { "Content-Type": "text/html; charset=utf-8" },
+    });
+  }
+
+  if (pathname === "/auth/github") {
+    if (getAuthMode() !== "oauth") {
+      return new Response("OAuth not configured", { status: 500 });
+    }
+    return handleAuthGitHub();
+  }
+
+  if (pathname === "/auth/callback") {
+    if (getAuthMode() !== "oauth") {
+      return new Response("OAuth not configured", { status: 500 });
+    }
+    return handleAuthCallback(url, req);
+  }
+
+  if (pathname === "/auth/pat-login" && req.method === "POST") {
+    if (getAuthMode() !== "pat") {
+      return new Response("PAT auth not configured", { status: 500 });
+    }
+    return handlePatLogin(req);
+  }
+
+  // Logout changes state, so it is POST-only (guardRequest checks its Origin). The UI's
+  // "Sign out" links GET a page with a one-button form that POSTs here.
+  if (pathname === "/auth/logout") {
+    if (req.method === "POST") return handleAuthLogout(req);
+    if (req.method === "GET") {
+      return new Response(logoutConfirmHTML(), {
         headers: { "Content-Type": "text/html; charset=utf-8" },
       });
     }
+    return new Response("Method Not Allowed", {
+      status: 405,
+      headers: { Allow: "GET, POST" },
+    });
+  }
 
-    if (pathname === "/auth/github") {
-      if (getAuthMode() !== "oauth") {
-        return new Response("OAuth not configured", { status: 500 });
-      }
-      return handleAuthGitHub();
+  // ── WebSocket Auth gate ──────────────────────────────────────
+  // A browser's foreign Origin is refused first (cross-site WebSocket hijacking); guardRequest
+  // already did this, repeated here so the loopback bypass below can never skip it.
+  // WebSocket always requires authentication (unless local connection)
+  if (pathname === "/ws" || pathname === "/ws/events") {
+    if (!wsOriginAllowed(req, GUARD)) {
+      return new Response("Forbidden", { status: 403 });
     }
-
-    if (pathname === "/auth/callback") {
-      if (getAuthMode() !== "oauth") {
-        return new Response("OAuth not configured", { status: 500 });
-      }
-      return handleAuthCallback(url, req);
-    }
-
-    if (pathname === "/auth/pat-login" && req.method === "POST") {
-      if (getAuthMode() !== "pat") {
-        return new Response("PAT auth not configured", { status: 500 });
-      }
-      return handlePatLogin(req);
-    }
-
-    // Logout changes state, so it is POST-only (guardRequest checks its Origin). The UI's
-    // "Sign out" links GET a page with a one-button form that POSTs here.
-    if (pathname === "/auth/logout") {
-      if (req.method === "POST") return handleAuthLogout(req);
-      if (req.method === "GET") {
-        return new Response(logoutConfirmHTML(), {
-          headers: { "Content-Type": "text/html; charset=utf-8" },
-        });
-      }
-      return new Response("Method Not Allowed", {
-        status: 405,
-        headers: { Allow: "GET, POST" },
-      });
-    }
-
-    // ── WebSocket Auth gate ──────────────────────────────────────
-    // A browser's foreign Origin is refused first (cross-site WebSocket hijacking); guardRequest
-    // already did this, repeated here so the loopback bypass below can never skip it.
-    // WebSocket always requires authentication (unless local connection)
-    if (pathname === "/ws" || pathname === "/ws/events") {
-      if (!wsOriginAllowed(req, GUARD)) {
-        return new Response("Forbidden", { status: 403 });
-      }
-      const isLocal = isLocalConnection(req);
-      if (!isLocal) {
-        const session = getSession(req);
-        if (!session) {
-          return new Response("Unauthorized", { status: 401 });
-        }
-      }
-
-      // Check connection limit
-      const totalClients = wsClients.size + eventClients.size;
-      if (totalClients >= MAX_WS_CLIENTS && !isLocal) {
-        return new Response("Too Many Connections", { status: 429 });
-      }
-
-      // WebSocket upgrade — /ws/events streams raw events, /ws streams aggregated state
-      if (pathname === "/ws/events") {
-        const upgraded = server.upgrade(req, {
-          data: { type: "events", lastEventId: 0 },
-        });
-        if (upgraded) return undefined as unknown as Response;
-        return new Response("WebSocket upgrade failed", { status: 400 });
-      }
-      if (pathname === "/ws") {
-        const upgraded = server.upgrade(req, { data: undefined });
-        if (upgraded) return undefined as unknown as Response;
-        return new Response("WebSocket upgrade failed", { status: 400 });
-      }
-    }
-
-    // ── HTTP Auth gate ───────────────────────────────────────────
-    // If auth is enabled, enforce it on all other remaining routes
-    // Fleet routes were already authenticated by guardRequest (fleet token or session).
-    if (isAuthEnabled() && !isFleetRoute(pathname)) {
+    const isLocal = isLocalConnection(req);
+    if (!isLocal) {
       const session = getSession(req);
       if (!session) {
-        return new Response(null, {
-          status: 302,
-          headers: { Location: "/login" },
-        });
+        return new Response("Unauthorized", { status: 401 });
       }
     }
 
-    // ── Protected routes ──────────────────────────────────────────
+    // Check connection limit
+    const totalClients = wsClients.size + eventClients.size;
+    if (totalClients >= MAX_WS_CLIENTS && !isLocal) {
+      return new Response("Too Many Connections", { status: 429 });
+    }
 
-    // REST: fleet state
-    if (pathname === "/api/status") {
-      return new Response(JSON.stringify(getFleetState()), {
+    // WebSocket upgrade — /ws/events streams raw events, /ws streams aggregated state
+    if (pathname === "/ws/events") {
+      const upgraded = server.upgrade(req, {
+        data: { type: "events", lastEventId: 0 },
+      });
+      if (upgraded) return undefined as unknown as Response;
+      return new Response("WebSocket upgrade failed", { status: 400 });
+    }
+    if (pathname === "/ws") {
+      const upgraded = server.upgrade(req, { data: undefined });
+      if (upgraded) return undefined as unknown as Response;
+      return new Response("WebSocket upgrade failed", { status: 400 });
+    }
+  }
+
+  // ── HTTP Auth gate ───────────────────────────────────────────
+  // If auth is enabled, enforce it on all other remaining routes
+  // Fleet routes were already authenticated by guardRequest (fleet token or session).
+  if (isAuthEnabled() && !isFleetRoute(pathname)) {
+    const session = getSession(req);
+    if (!session) {
+      return new Response(null, {
+        status: 302,
+        headers: { Location: "/login" },
+      });
+    }
+  }
+
+  // ── Protected routes ──────────────────────────────────────────
+
+  // REST: fleet state
+  if (pathname === "/api/status") {
+    return new Response(JSON.stringify(getFleetState()), {
+      headers: { "Content-Type": "application/json", ...CORS_HEADERS },
+    });
+  }
+
+  // REST: pipeline detail for a specific issue (only exact /api/pipeline/:num)
+  if (/^\/api\/pipeline\/\d+$/.test(pathname)) {
+    const issueNum = parseInt(pathname.split("/")[3] || "0");
+    if (!issueNum || isNaN(issueNum)) {
+      return new Response(JSON.stringify({ error: "Invalid issue number" }), {
+        status: 400,
         headers: { "Content-Type": "application/json", ...CORS_HEADERS },
       });
     }
+    return new Response(JSON.stringify(getPipelineDetail(issueNum)), {
+      headers: { "Content-Type": "application/json", ...CORS_HEADERS },
+    });
+  }
 
-    // REST: pipeline detail for a specific issue (only exact /api/pipeline/:num)
-    if (/^\/api\/pipeline\/\d+$/.test(pathname)) {
-      const issueNum = parseInt(pathname.split("/")[3] || "0");
-      if (!issueNum || isNaN(issueNum)) {
-        return new Response(JSON.stringify({ error: "Invalid issue number" }), {
-          status: 400,
-          headers: { "Content-Type": "application/json", ...CORS_HEADERS },
-        });
-      }
-      return new Response(JSON.stringify(getPipelineDetail(issueNum)), {
+  // REST: historical metrics aggregated from events.jsonl
+  if (pathname === "/api/metrics/history") {
+    const period = parseInt(url.searchParams.get("period") || "7");
+    const doraPeriod = period > 0 && period <= 365 ? period : 7;
+    return new Response(JSON.stringify(getMetricsHistory(doraPeriod)), {
+      headers: { "Content-Type": "application/json", ...CORS_HEADERS },
+    });
+  }
+
+  // REST: plan markdown for a specific issue
+  if (pathname.startsWith("/api/plans/")) {
+    const issueNum = parseInt(pathname.split("/")[3] || "0");
+    if (!issueNum || isNaN(issueNum)) {
+      return new Response(JSON.stringify({ error: "Invalid issue number" }), {
+        status: 400,
         headers: { "Content-Type": "application/json", ...CORS_HEADERS },
       });
     }
+    return new Response(JSON.stringify(getPlanContent(issueNum)), {
+      headers: { "Content-Type": "application/json", ...CORS_HEADERS },
+    });
+  }
 
-    // REST: historical metrics aggregated from events.jsonl
-    if (pathname === "/api/metrics/history") {
-      const period = parseInt(url.searchParams.get("period") || "7");
-      const doraPeriod = period > 0 && period <= 365 ? period : 7;
-      return new Response(JSON.stringify(getMetricsHistory(doraPeriod)), {
-        headers: { "Content-Type": "application/json", ...CORS_HEADERS },
-      });
-    }
+  // REST: enhanced activity feed with pagination and filtering
+  if (pathname === "/api/activity") {
+    const limit = Math.min(
+      parseInt(url.searchParams.get("limit") || "50"),
+      200,
+    );
+    const offset = parseInt(url.searchParams.get("offset") || "0");
+    const typeFilter = url.searchParams.get("type") || "all";
+    const issueFilter = url.searchParams.get("issue") || "";
+    return new Response(
+      JSON.stringify(getActivityFeed(limit, offset, typeFilter, issueFilter)),
+      { headers: { "Content-Type": "application/json", ...CORS_HEADERS } },
+    );
+  }
 
-    // REST: plan markdown for a specific issue
-    if (pathname.startsWith("/api/plans/")) {
-      const issueNum = parseInt(pathname.split("/")[3] || "0");
-      if (!issueNum || isNaN(issueNum)) {
-        return new Response(JSON.stringify({ error: "Invalid issue number" }), {
-          status: 400,
-          headers: { "Content-Type": "application/json", ...CORS_HEADERS },
-        });
-      }
-      return new Response(JSON.stringify(getPlanContent(issueNum)), {
-        headers: { "Content-Type": "application/json", ...CORS_HEADERS },
-      });
-    }
+  // REST: Agent heartbeats
+  if (pathname === "/api/agents") {
+    return new Response(JSON.stringify(getAgents()), {
+      headers: { "Content-Type": "application/json", ...CORS_HEADERS },
+    });
+  }
 
-    // REST: enhanced activity feed with pagination and filtering
-    if (pathname === "/api/activity") {
-      const limit = Math.min(
-        parseInt(url.searchParams.get("limit") || "50"),
-        200,
-      );
-      const offset = parseInt(url.searchParams.get("offset") || "0");
-      const typeFilter = url.searchParams.get("type") || "all";
-      const issueFilter = url.searchParams.get("issue") || "";
-      return new Response(
-        JSON.stringify(getActivityFeed(limit, offset, typeFilter, issueFilter)),
-        { headers: { "Content-Type": "application/json", ...CORS_HEADERS } },
-      );
-    }
+  // REST: Timeline (Gantt data)
+  if (pathname === "/api/timeline") {
+    const rangeParam = url.searchParams.get("range") || "24h";
+    const hours = parseInt(rangeParam) || 24;
+    return new Response(JSON.stringify(getTimeline(hours)), {
+      headers: { "Content-Type": "application/json", ...CORS_HEADERS },
+    });
+  }
 
-    // REST: Agent heartbeats
-    if (pathname === "/api/agents") {
-      return new Response(JSON.stringify(getAgents()), {
-        headers: { "Content-Type": "application/json", ...CORS_HEADERS },
-      });
-    }
-
-    // REST: Timeline (Gantt data)
-    if (pathname === "/api/timeline") {
-      const rangeParam = url.searchParams.get("range") || "24h";
-      const hours = parseInt(rangeParam) || 24;
-      return new Response(JSON.stringify(getTimeline(hours)), {
-        headers: { "Content-Type": "application/json", ...CORS_HEADERS },
-      });
-    }
-
-    // REST: Bulk intervention (must be before generic /api/intervention/)
-    if (pathname === "/api/intervention/bulk" && req.method === "POST") {
-      try {
-        const body = (await req.json()) as {
-          issues: number[];
-          action: string;
-        };
-        const { issues, action } = body;
-        if (!Array.isArray(issues) || !action) {
-          return new Response(
-            JSON.stringify({ error: "Missing issues array or action" }),
-            {
-              status: 400,
-              headers: { "Content-Type": "application/json", ...CORS_HEADERS },
-            },
-          );
-        }
-
-        const dState = readDaemonState();
-        const activeJobsList = dState
-          ? (dState.active_jobs as Array<Record<string, unknown>>) || []
-          : [];
-
-        const results: Array<{ issue: number; ok: boolean; error?: string }> =
-          [];
-        for (const issueNum of issues) {
-          try {
-            let pid: number | null = null;
-            for (const job of activeJobsList) {
-              if ((job.issue as number) === issueNum) {
-                pid = (job.pid as number) || null;
-                break;
-              }
-            }
-            if (!pid) {
-              results.push({
-                issue: issueNum,
-                ok: false,
-                error: "No active PID found",
-              });
-              continue;
-            }
-            switch (action) {
-              case "pause":
-                signalPid(pid, "SIGSTOP");
-                break;
-              case "resume":
-                signalPid(pid, "SIGCONT");
-                break;
-              case "abort":
-                signalPid(pid, "SIGTERM");
-                break;
-              default:
-                results.push({
-                  issue: issueNum,
-                  ok: false,
-                  error: `Unknown action: ${action}`,
-                });
-                continue;
-            }
-            results.push({ issue: issueNum, ok: true });
-          } catch (err) {
-            results.push({
-              issue: issueNum,
-              ok: false,
-              error: String(err),
-            });
-          }
-        }
-
-        return new Response(JSON.stringify({ results }), {
-          headers: { "Content-Type": "application/json", ...CORS_HEADERS },
-        });
-      } catch (err) {
-        return new Response(JSON.stringify({ error: String(err) }), {
-          status: 500,
-          headers: { "Content-Type": "application/json", ...CORS_HEADERS },
-        });
-      }
-    }
-
-    // REST: Intervention actions
-    if (pathname.startsWith("/api/intervention/") && req.method === "POST") {
-      const parts = pathname.split("/");
-      const issueNum = parseInt(parts[3]);
-      const action = parts[4]; // pause, resume, abort, message, skip
-      if (!issueNum || !action) {
-        return new Response(JSON.stringify({ error: "Invalid intervention" }), {
-          status: 400,
-          headers: { "Content-Type": "application/json", ...CORS_HEADERS },
-        });
-      }
-
-      // Find PID from daemon state
-      const daemonState = readDaemonState();
-      let pid: number | null = null;
-      let worktreeBase: string | null = null;
-      if (daemonState) {
-        const activeJobs =
-          (daemonState.active_jobs as Array<Record<string, unknown>>) || [];
-        for (const job of activeJobs) {
-          if ((job.issue as number) === issueNum) {
-            pid = (job.pid as number) || null;
-            const wt = (job.worktree as string) || "";
-            const repo = (job.repo as string) || "";
-            if (wt && repo) worktreeBase = join(repo, wt);
-            break;
-          }
-        }
-      }
-
-      try {
-        switch (action) {
-          case "pause":
-            if (pid) signalPid(pid, "SIGSTOP");
-            break;
-          case "resume":
-            if (pid) signalPid(pid, "SIGCONT");
-            break;
-          case "abort":
-            if (pid) signalPid(pid, "SIGTERM");
-            break;
-          case "message": {
-            const body = (await req.json()) as { message?: string };
-            const msg = body.message || "";
-            if (worktreeBase && msg) {
-              const msgDir = join(
-                worktreeBase,
-                ".claude",
-                "pipeline-artifacts",
-              );
-              mkdirSync(msgDir, { recursive: true });
-              const tmpFile = join(msgDir, "human-message.txt.tmp");
-              const msgFile = join(msgDir, "human-message.txt");
-              writeFileSync(tmpFile, msg, "utf-8");
-              renameSync(tmpFile, msgFile);
-            }
-            break;
-          }
-          case "skip": {
-            if (worktreeBase) {
-              const artDir = join(
-                worktreeBase,
-                ".claude",
-                "pipeline-artifacts",
-              );
-              mkdirSync(artDir, { recursive: true });
-              const tmpFile = join(artDir, "skip-stage.txt.tmp");
-              const skipFile = join(artDir, "skip-stage.txt");
-              writeFileSync(tmpFile, "skip", "utf-8");
-              renameSync(tmpFile, skipFile);
-            }
-            break;
-          }
-          default:
-            return new Response(JSON.stringify({ error: "Unknown action" }), {
-              status: 400,
-              headers: { "Content-Type": "application/json", ...CORS_HEADERS },
-            });
-        }
-        appendAuditLog("intervention", { action, issue: issueNum, pid });
-        return new Response(
-          JSON.stringify({ ok: true, action, issue: issueNum }),
-          { headers: { "Content-Type": "application/json", ...CORS_HEADERS } },
-        );
-      } catch (err) {
-        return new Response(JSON.stringify({ error: String(err) }), {
-          status: 500,
-          headers: { "Content-Type": "application/json", ...CORS_HEADERS },
-        });
-      }
-    }
-
-    // REST: Linear integration status
-    if (pathname === "/api/linear/status") {
-      return new Response(JSON.stringify(getLinearStatus()), {
-        headers: { "Content-Type": "application/json", ...CORS_HEADERS },
-      });
-    }
-
-    // REST: current user info
-    if (pathname === "/api/me") {
-      if (!isAuthEnabled()) {
-        return new Response(
-          JSON.stringify({
-            username: "local",
-            avatarUrl: "",
-            isAdmin: true,
-            role: "admin",
-          }),
-          { headers: { "Content-Type": "application/json", ...CORS_HEADERS } },
-        );
-      }
-      const session = getSession(req);
-      if (!session) {
-        return new Response(JSON.stringify({ error: "Not authenticated" }), {
-          status: 401,
-          headers: { "Content-Type": "application/json" },
-        });
-      }
-      return new Response(
-        JSON.stringify({
-          username: session.githubUser,
-          avatarUrl: session.avatarUrl,
-          isAdmin: session.isAdmin,
-          role: normalizeRole(session.role) ?? "viewer",
-        }),
-        { headers: { "Content-Type": "application/json", ...CORS_HEADERS } },
-      );
-    }
-
-    // ── Phase 1: Pipeline Deep-Dive endpoints ─────────────────────
-
-    // SSE: Live log streaming for a pipeline
-    if (pathname.match(/^\/api\/logs\/\d+\/stream$/)) {
-      const issueNum = parseInt(pathname.split("/")[3] || "0");
-      if (!issueNum || isNaN(issueNum)) {
-        return new Response(JSON.stringify({ error: "Invalid issue number" }), {
-          status: 400,
-          headers: { "Content-Type": "application/json", ...CORS_HEADERS },
-        });
-      }
-      const logFile = join(LOGS_DIR, `issue-${issueNum}.log`);
-      if (!existsSync(logFile)) {
-        return new Response(JSON.stringify({ error: "Log file not found" }), {
-          status: 404,
-          headers: { "Content-Type": "application/json", ...CORS_HEADERS },
-        });
-      }
-
-      // Stream the log file via SSE
-      let lastSize = 0;
-      const encoder = new TextEncoder();
-      let sseWatcher: ReturnType<typeof watch> | null = null;
-      let sseHeartbeat: ReturnType<typeof setInterval> | null = null;
-
-      const sseCleanup = () => {
-        if (sseWatcher) {
-          try {
-            sseWatcher.close();
-          } catch {}
-          sseWatcher = null;
-        }
-        if (sseHeartbeat) {
-          clearInterval(sseHeartbeat);
-          sseHeartbeat = null;
-        }
+  // REST: Bulk intervention (must be before generic /api/intervention/)
+  if (pathname === "/api/intervention/bulk" && req.method === "POST") {
+    try {
+      const body = (await req.json()) as {
+        issues: number[];
+        action: string;
       };
-
-      const stream = new ReadableStream({
-        start(controller) {
-          // Send existing content first
-          try {
-            const existing = readFileSync(logFile, "utf-8");
-            lastSize = existing.length;
-            const lines = stripAnsi(existing).split("\n");
-            for (const line of lines) {
-              controller.enqueue(encoder.encode(`data: ${line}\n\n`));
-            }
-          } catch {
-            /* ignore */
-          }
-
-          // Watch for new content
-          sseWatcher = watch(logFile, (_event) => {
-            try {
-              const content = readFileSync(logFile, "utf-8");
-              if (content.length > lastSize) {
-                const newContent = content.slice(lastSize);
-                lastSize = content.length;
-                const lines = stripAnsi(newContent).split("\n");
-                for (const line of lines) {
-                  if (line)
-                    controller.enqueue(encoder.encode(`data: ${line}\n\n`));
-                }
-              }
-            } catch {
-              /* file may have been removed */
-            }
-          });
-
-          controller.enqueue(encoder.encode(":ok\n\n"));
-
-          // Keep connection alive with periodic heartbeat
-          sseHeartbeat = setInterval(() => {
-            try {
-              controller.enqueue(encoder.encode(":\n\n"));
-            } catch {
-              sseCleanup();
-            }
-          }, 15000);
-        },
-        cancel() {
-          sseCleanup();
-        },
-      });
-
-      return new Response(stream, {
-        headers: {
-          "Content-Type": "text/event-stream",
-          "Cache-Control": "no-cache",
-          Connection: "keep-alive",
-          ...CORS_HEADERS,
-        },
-      });
-    }
-
-    // REST: Pipeline build logs
-    if (pathname.startsWith("/api/logs/")) {
-      const issueNum = parseInt(pathname.split("/")[3] || "0");
-      if (!issueNum || isNaN(issueNum)) {
-        return new Response(JSON.stringify({ error: "Invalid issue number" }), {
-          status: 400,
-          headers: { "Content-Type": "application/json", ...CORS_HEADERS },
-        });
-      }
-      const logFile = join(LOGS_DIR, `issue-${issueNum}.log`);
-      const raw = readFileOr(logFile, "");
-      return new Response(JSON.stringify({ content: stripAnsi(raw) }), {
-        headers: { "Content-Type": "application/json", ...CORS_HEADERS },
-      });
-    }
-
-    // REST: Pipeline live diff (git diff from worktree)
-    if (/^\/api\/pipeline\/\d+\/diff$/.test(pathname)) {
-      const issueNum = parseInt(pathname.split("/")[3] || "0");
-      if (!issueNum || isNaN(issueNum)) {
-        return new Response(JSON.stringify({ error: "Invalid issue" }), {
-          status: 400,
-          headers: { "Content-Type": "application/json", ...CORS_HEADERS },
-        });
-      }
-      const worktreeBase = findWorktreeBase(issueNum);
-      let diff = "";
-      let stats = { files_changed: 0, insertions: 0, deletions: 0 };
-      if (worktreeBase && existsSync(worktreeBase)) {
-        try {
-          diff = execSync(
-            "git diff HEAD --no-color 2>/dev/null || git diff --no-color 2>/dev/null || echo ''",
-            {
-              encoding: "utf-8",
-              timeout: 10000,
-              cwd: worktreeBase,
-            },
-          ).trim();
-          const statRaw = execSync(
-            "git diff HEAD --stat --no-color 2>/dev/null || echo ''",
-            {
-              encoding: "utf-8",
-              timeout: 10000,
-              cwd: worktreeBase,
-            },
-          ).trim();
-          const statMatch = statRaw.match(
-            /(\d+) files? changed(?:, (\d+) insertions?[^,]*)?(?:, (\d+) deletions?)?/,
-          );
-          if (statMatch) {
-            stats.files_changed = parseInt(statMatch[1]) || 0;
-            stats.insertions = parseInt(statMatch[2]) || 0;
-            stats.deletions = parseInt(statMatch[3]) || 0;
-          }
-        } catch {}
-      }
-      return new Response(
-        JSON.stringify({ diff, stats, worktree: worktreeBase || "" }),
-        {
-          headers: { "Content-Type": "application/json", ...CORS_HEADERS },
-        },
-      );
-    }
-
-    // REST: Pipeline changed files list
-    if (/^\/api\/pipeline\/\d+\/files$/.test(pathname)) {
-      const issueNum = parseInt(pathname.split("/")[3] || "0");
-      if (!issueNum || isNaN(issueNum)) {
-        return new Response(JSON.stringify({ error: "Invalid issue" }), {
-          status: 400,
-          headers: { "Content-Type": "application/json", ...CORS_HEADERS },
-        });
-      }
-      const worktreeBase = findWorktreeBase(issueNum);
-      let files: Array<{ path: string; status: string }> = [];
-      if (worktreeBase && existsSync(worktreeBase)) {
-        try {
-          const raw = execSync(
-            "git diff HEAD --name-status --no-color 2>/dev/null || echo ''",
-            {
-              encoding: "utf-8",
-              timeout: 10000,
-              cwd: worktreeBase,
-            },
-          ).trim();
-          if (raw) {
-            for (const line of raw.split("\n")) {
-              const parts = line.split("\t");
-              if (parts.length >= 2) {
-                const statusCode = parts[0].trim();
-                const filePath = parts.slice(1).join("\t");
-                const status =
-                  statusCode === "A"
-                    ? "added"
-                    : statusCode === "D"
-                      ? "deleted"
-                      : statusCode === "M"
-                        ? "modified"
-                        : statusCode;
-                files.push({ path: filePath, status });
-              }
-            }
-          }
-        } catch {}
-      }
-      return new Response(JSON.stringify({ files }), {
-        headers: { "Content-Type": "application/json", ...CORS_HEADERS },
-      });
-    }
-
-    // REST: Pipeline test results
-    if (/^\/api\/pipeline\/\d+\/test-results$/.test(pathname)) {
-      const issueNum = parseInt(pathname.split("/")[3] || "0");
-      const worktreeBase = findWorktreeBase(issueNum);
-      let testResults: Record<string, unknown> = { available: false };
-      if (worktreeBase) {
-        const resultsPath = join(
-          worktreeBase,
-          ".claude",
-          "pipeline-artifacts",
-          "test-results.json",
-        );
-        if (existsSync(resultsPath)) {
-          try {
-            testResults = JSON.parse(readFileOr(resultsPath, "{}"));
-            testResults.available = true;
-          } catch {}
-        }
-      }
-      return new Response(JSON.stringify(testResults), {
-        headers: { "Content-Type": "application/json", ...CORS_HEADERS },
-      });
-    }
-
-    // REST: Pipeline reasoning (agent thinking/summary per stage)
-    if (/^\/api\/pipeline\/\d+\/reasoning$/.test(pathname)) {
-      const issueNum = parseInt(pathname.split("/")[3] || "0");
-      const worktreeBase = findWorktreeBase(issueNum);
-      let reasoning: Array<Record<string, unknown>> = [];
-      if (worktreeBase) {
-        const artifactsDir = join(
-          worktreeBase,
-          ".claude",
-          "pipeline-artifacts",
-        );
-        // Look for reasoning.json or individual stage reasoning files
-        const reasoningPath = join(artifactsDir, "reasoning.json");
-        if (existsSync(reasoningPath)) {
-          try {
-            const raw = JSON.parse(readFileOr(reasoningPath, "[]"));
-            reasoning = Array.isArray(raw) ? raw : [raw];
-          } catch {}
-        }
-        // Also look for stage-specific reasoning files
-        for (const stage of [
-          "intake",
-          "plan",
-          "design",
-          "build",
-          "test",
-          "review",
-          "merge",
-        ]) {
-          const stagePath = join(artifactsDir, `${stage}-reasoning.md`);
-          if (existsSync(stagePath)) {
-            reasoning.push({
-              stage,
-              content: readFileOr(stagePath, ""),
-              type: "markdown",
-            });
-          }
-        }
-      }
-      return new Response(JSON.stringify({ reasoning }), {
-        headers: { "Content-Type": "application/json", ...CORS_HEADERS },
-      });
-    }
-
-    // REST: Pipeline failure analysis
-    if (/^\/api\/pipeline\/\d+\/failures$/.test(pathname)) {
-      const issueNum = parseInt(pathname.split("/")[3] || "0");
-      let failures: Array<Record<string, unknown>> = [];
-      // Check memory directory for this issue
-      const memDir = join(HOME, ".shipwright", "memory");
-      if (existsSync(memDir)) {
-        try {
-          const dirs = readdirSync(memDir);
-          for (const d of dirs) {
-            const failPath = join(memDir, d, "failures.json");
-            if (existsSync(failPath)) {
-              try {
-                const data = JSON.parse(readFileOr(failPath, "[]"));
-                const items = Array.isArray(data) ? data : [data];
-                for (const item of items) {
-                  if (item.issue === issueNum || !item.issue) {
-                    failures.push(item);
-                  }
-                }
-              } catch {}
-            }
-          }
-        } catch {}
-      }
-      // Also check events for stage failures
-      const events = readEvents();
-      for (const evt of events) {
-        if (
-          (evt as Record<string, unknown>).issue === issueNum &&
-          String((evt as Record<string, unknown>).type || "").includes("failed")
-        ) {
-          failures.push(evt as Record<string, unknown>);
-        }
-      }
-      return new Response(JSON.stringify({ failures }), {
-        headers: { "Content-Type": "application/json", ...CORS_HEADERS },
-      });
-    }
-
-    // REST: Pipeline artifacts (plan, design, dod, test-results, review, coverage)
-    if (pathname.startsWith("/api/artifacts/")) {
-      const parts = pathname.split("/");
-      const issueNum = parseInt(parts[3] || "0");
-      const artifactType = parts[4] || "";
-      if (!issueNum || isNaN(issueNum) || !artifactType) {
+      const { issues, action } = body;
+      if (!Array.isArray(issues) || !action) {
         return new Response(
-          JSON.stringify({ error: "Invalid issue or artifact type" }),
+          JSON.stringify({ error: "Missing issues array or action" }),
           {
             status: 400,
             headers: { "Content-Type": "application/json", ...CORS_HEADERS },
           },
         );
       }
-      const worktreeBase = findWorktreeBase(issueNum);
-      let content = "";
-      let fileType = "md";
-      if (worktreeBase) {
-        const artifactsDir = join(
-          worktreeBase,
-          ".claude",
-          "pipeline-artifacts",
-        );
-        // Try .md, .log, .json extensions
-        for (const ext of [".md", ".log", ".json"]) {
-          const filePath = join(artifactsDir, `${artifactType}${ext}`);
-          if (existsSync(filePath)) {
-            content = readFileOr(filePath, "");
-            fileType = ext.slice(1);
-            break;
-          }
-        }
-      }
-      return new Response(JSON.stringify({ content, type: fileType }), {
-        headers: { "Content-Type": "application/json", ...CORS_HEADERS },
-      });
-    }
 
-    // REST: GitHub issue + PR info
-    if (pathname.startsWith("/api/github/")) {
-      const issueNum = parseInt(pathname.split("/")[3] || "0");
-      if (!issueNum || isNaN(issueNum)) {
-        return new Response(JSON.stringify({ error: "Invalid issue number" }), {
-          status: 400,
-          headers: { "Content-Type": "application/json", ...CORS_HEADERS },
-        });
-      }
-      const data = ghCached(`github-${issueNum}`, () => {
-        try {
-          const issueRaw = execFileSync(
-            "gh",
-            [
-              "issue",
-              "view",
-              String(issueNum),
-              "--json",
-              "title,state,labels,assignees,url",
-            ],
-            { encoding: "utf-8", timeout: 10000 },
-          );
-          const prRaw = execFileSync(
-            "gh",
-            [
-              "pr",
-              "list",
-              "--search",
-              `issue-${issueNum}`,
-              "--json",
-              "number,state,url,statusCheckRollup,reviews",
-            ],
-            { encoding: "utf-8", timeout: 10000 },
-          );
-          const issue = JSON.parse(issueRaw);
-          const prs = JSON.parse(prRaw) as Array<Record<string, unknown>>;
-          const pr = prs.length > 0 ? prs[0] : null;
-          const checks = pr
-            ? (
-                (pr.statusCheckRollup as Array<Record<string, string>>) || []
-              ).map((c) => ({
-                name: c.name || c.context || "",
-                status: (c.conclusion || c.state || "pending").toLowerCase(),
-              }))
-            : [];
-          return {
-            configured: true,
-            issue_title: issue.title || "",
-            issue_state: (issue.state || "").toLowerCase(),
-            issue_url: issue.url || "",
-            pr_number: pr ? (pr.number as number) : null,
-            pr_state: pr ? ((pr.state as string) || "").toLowerCase() : null,
-            pr_url: pr ? (pr.url as string) || "" : null,
-            checks,
-          };
-        } catch {
-          return { configured: false };
-        }
-      });
-      return new Response(JSON.stringify(data), {
-        headers: { "Content-Type": "application/json", ...CORS_HEADERS },
-      });
-    }
-
-    // REST: Events filtered by issue
-    if (pathname.startsWith("/api/events/")) {
-      const issueNum = parseInt(pathname.split("/")[3] || "0");
-      if (!issueNum || isNaN(issueNum)) {
-        return new Response(JSON.stringify({ error: "Invalid issue number" }), {
-          status: 400,
-          headers: { "Content-Type": "application/json", ...CORS_HEADERS },
-        });
-      }
-      const allEvents = readEvents();
-      const filtered = allEvents.filter((e) => e.issue === issueNum);
-      return new Response(JSON.stringify({ events: filtered }), {
-        headers: { "Content-Type": "application/json", ...CORS_HEADERS },
-      });
-    }
-
-    // ── SQLite DB API endpoints ─────────────────────────────────────
-
-    // REST: Events from DB with since/limit params
-    if (pathname === "/api/db/events") {
-      const since = parseInt(url.searchParams.get("since") || "0");
-      const limit = Math.min(
-        parseInt(url.searchParams.get("limit") || "200"),
-        10000,
-      );
-      const events = dbQueryEvents(since, limit);
-      return new Response(
-        JSON.stringify({
-          events,
-          source: events.length > 0 ? "sqlite" : "none",
-        }),
-        {
-          headers: { "Content-Type": "application/json", ...CORS_HEADERS },
-        },
-      );
-    }
-
-    // REST: Active/completed jobs from DB
-    if (pathname === "/api/db/jobs") {
-      const status = url.searchParams.get("status") || undefined;
-      const jobs = dbQueryJobs(status);
-      return new Response(
-        JSON.stringify({ jobs, source: jobs.length > 0 ? "sqlite" : "none" }),
-        {
-          headers: { "Content-Type": "application/json", ...CORS_HEADERS },
-        },
-      );
-    }
-
-    // REST: Today's cost from DB
-    if (pathname === "/api/db/costs/today") {
-      const costs = dbQueryCostsToday();
-      return new Response(JSON.stringify({ ...costs, source: "sqlite" }), {
-        headers: { "Content-Type": "application/json", ...CORS_HEADERS },
-      });
-    }
-
-    // REST: Heartbeats from DB
-    if (pathname === "/api/db/heartbeats") {
-      const heartbeats = dbQueryHeartbeats();
-      return new Response(
-        JSON.stringify({
-          heartbeats,
-          source: heartbeats.length > 0 ? "sqlite" : "none",
-        }),
-        {
-          headers: { "Content-Type": "application/json", ...CORS_HEADERS },
-        },
-      );
-    }
-
-    // REST: DB health info
-    if (pathname === "/api/db/health") {
-      const conn = getDb();
-      if (!conn) {
-        return new Response(JSON.stringify({ available: false }), {
-          headers: { "Content-Type": "application/json", ...CORS_HEADERS },
-        });
-      }
-      try {
-        const version = conn
-          .query("SELECT MAX(version) as v FROM _schema")
-          .get() as { v: number } | null;
-        const walMode = conn.query("PRAGMA journal_mode").get() as {
-          journal_mode: string;
-        } | null;
-        const eventCount = conn
-          .query("SELECT COUNT(*) as c FROM events")
-          .get() as { c: number } | null;
-        const runCount = conn
-          .query("SELECT COUNT(*) as c FROM pipeline_runs")
-          .get() as { c: number } | null;
-        const costCount = conn
-          .query("SELECT COUNT(*) as c FROM cost_entries")
-          .get() as { c: number } | null;
-
-        return new Response(
-          JSON.stringify({
-            available: true,
-            schema_version: version?.v || 0,
-            wal_mode: walMode?.journal_mode || "unknown",
-            events: eventCount?.c || 0,
-            runs: runCount?.c || 0,
-            costs: costCount?.c || 0,
-          }),
-          { headers: { "Content-Type": "application/json", ...CORS_HEADERS } },
-        );
-      } catch {
-        return new Response(
-          JSON.stringify({ available: false, error: "query failed" }),
-          {
-            headers: { "Content-Type": "application/json", ...CORS_HEADERS },
-          },
-        );
-      }
-    }
-
-    // REST: Memory failure patterns for a specific issue
-    if (pathname.startsWith("/api/memory/failures/")) {
-      const issueNum = parseInt(pathname.split("/")[4] || "0");
-      if (!issueNum || isNaN(issueNum)) {
-        return new Response(JSON.stringify({ error: "Invalid issue number" }), {
-          status: 400,
-          headers: { "Content-Type": "application/json", ...CORS_HEADERS },
-        });
-      }
-      const allPatterns = readMemoryFiles("failures.json") as Array<
-        Record<string, unknown>
-      >;
-      const matched = allPatterns.filter((p) => {
-        const issues = (p.issues as number[]) || [];
-        const issue = p.issue as number;
-        return issues.includes(issueNum) || issue === issueNum;
-      });
-      return new Response(JSON.stringify({ patterns: matched }), {
-        headers: { "Content-Type": "application/json", ...CORS_HEADERS },
-      });
-    }
-
-    // ── Phase 2: Queue Intelligence + Cost Analytics ─────────────
-
-    // REST: Detailed queue with triage scores
-    if (pathname === "/api/queue/detailed") {
-      const daemonState = readDaemonState();
-      const events = readEvents();
-      const queued = daemonState
-        ? (daemonState.queued as Array<number | Record<string, unknown>>) || []
+      const dState = readDaemonState();
+      const activeJobsList = dState
+        ? (dState.active_jobs as Array<Record<string, unknown>>) || []
         : [];
 
-      // Build triage score map from most recent daemon.triage events
-      const triageMap: Record<number, Record<string, unknown>> = {};
-      for (const e of events) {
-        if (e.type === "daemon.triage" && e.issue) {
-          triageMap[e.issue] = {
-            complexity: e.complexity,
-            impact: e.impact,
-            priority: e.priority,
-            age: e.age,
-            dependency: e.dependency,
-            memory: e.memory,
-            score: e.score,
-          };
-        }
-      }
-
-      const enriched = queued.map((q) => {
-        const issue = typeof q === "number" ? q : (q.issue as number) || 0;
-        const title = typeof q === "number" ? "" : (q.title as string) || "";
-        const score = typeof q === "number" ? 0 : (q.score as number) || 0;
-        const triage = triageMap[issue] || {};
-        return { issue, title, score, ...triage };
-      });
-
-      return new Response(JSON.stringify({ queue: enriched }), {
-        headers: { "Content-Type": "application/json", ...CORS_HEADERS },
-      });
-    }
-
-    // REST: Quality tab (scorecard, router, verifier, tournaments, acceptance, governance)
-    const quality = handleQualityRoute(req, url, {
-      home: HOME,
-      stateDir: process.env.SHIPWRIGHT_STATE_DIR,
-    });
-    if (quality) return quality;
-
-    // REST: Cost breakdown by stage, model, issue
-    if (pathname === "/api/costs/breakdown") {
-      const period = parseInt(url.searchParams.get("period") || "7");
-      const events = readEvents();
-      const now = Math.floor(Date.now() / 1000);
-      const cutoff = now - period * 86400;
-
-      const byStage: Record<string, number> = {};
-      const byModel: Record<string, number> = {};
-      const byIssue: Record<number, number> = {};
-      let total = 0;
-
-      for (const e of events) {
-        if ((e.ts_epoch || 0) < cutoff) continue;
-        if (e.type !== "pipeline.cost" && e.type !== "cost.record") continue;
-
-        let cost = (e.cost_usd as number) || 0;
-        if (!cost) {
-          // Calculate from tokens if cost not directly recorded
-          const inputTokens = (e.input_tokens as number) || 0;
-          const outputTokens = (e.output_tokens as number) || 0;
-          const model = ((e.model as string) || "sonnet").toLowerCase();
-          const pricing = MODEL_PRICING[model] || MODEL_PRICING["sonnet"];
-          cost =
-            (inputTokens / 1_000_000) * pricing.input +
-            (outputTokens / 1_000_000) * pricing.output;
-        }
-
-        if (cost <= 0) continue;
-        total += cost;
-
-        const stage = (e.stage as string) || "unknown";
-        byStage[stage] = (byStage[stage] || 0) + cost;
-
-        const model = (e.model as string) || "unknown";
-        byModel[model] = (byModel[model] || 0) + cost;
-
-        if (e.issue) {
-          byIssue[e.issue] = (byIssue[e.issue] || 0) + cost;
-        }
-      }
-
-      // Round all values
-      for (const k of Object.keys(byStage))
-        byStage[k] = Math.round(byStage[k] * 100) / 100;
-      for (const k of Object.keys(byModel))
-        byModel[k] = Math.round(byModel[k] * 100) / 100;
-      for (const k of Object.keys(byIssue))
-        byIssue[parseInt(k)] = Math.round(byIssue[parseInt(k)] * 100) / 100;
-
-      return new Response(
-        JSON.stringify({
-          byStage,
-          byModel,
-          byIssue,
-          total: Math.round(total * 100) / 100,
-        }),
-        { headers: { "Content-Type": "application/json", ...CORS_HEADERS } },
-      );
-    }
-
-    // REST: Cost trend (daily aggregation)
-    if (pathname === "/api/costs/trend") {
-      const period = parseInt(url.searchParams.get("period") || "30");
-      const events = readEvents();
-      const now = Math.floor(Date.now() / 1000);
-      const cutoff = now - period * 86400;
-
-      const dailyMap: Record<string, number> = {};
-      // Initialize all days
-      for (let i = period - 1; i >= 0; i--) {
-        const d = new Date((now - i * 86400) * 1000);
-        dailyMap[d.toISOString().split("T")[0]] = 0;
-      }
-
-      for (const e of events) {
-        if ((e.ts_epoch || 0) < cutoff) continue;
-        if (e.type !== "pipeline.cost" && e.type !== "cost.record") continue;
-        let cost = (e.cost_usd as number) || 0;
-        if (!cost) {
-          const inputTokens = (e.input_tokens as number) || 0;
-          const outputTokens = (e.output_tokens as number) || 0;
-          const model = ((e.model as string) || "sonnet").toLowerCase();
-          const pricing = MODEL_PRICING[model] || MODEL_PRICING["sonnet"];
-          cost =
-            (inputTokens / 1_000_000) * pricing.input +
-            (outputTokens / 1_000_000) * pricing.output;
-        }
-        if (cost <= 0) continue;
-        const dateKey = (e.ts || "").split("T")[0];
-        if (dateKey in dailyMap) {
-          dailyMap[dateKey] += cost;
-        }
-      }
-
-      const daily = Object.entries(dailyMap)
-        .sort(([a], [b]) => a.localeCompare(b))
-        .map(([date, cost]) => ({ date, cost: Math.round(cost * 100) / 100 }));
-
-      return new Response(JSON.stringify({ daily }), {
-        headers: { "Content-Type": "application/json", ...CORS_HEADERS },
-      });
-    }
-
-    // REST: Context efficiency metrics (from loop.context_efficiency events)
-    if (pathname === "/api/context-efficiency") {
-      const period = parseInt(url.searchParams.get("period") || "7");
-      const events = readEvents();
-      const now = Math.floor(Date.now() / 1000);
-      const cutoff = now - period * 86400;
-
-      let totalUtil = 0;
-      let totalRatio = 0;
-      let totalRaw = 0;
-      let totalTrimmed = 0;
-      let trimEvents = 0;
-      let count = 0;
-
-      for (const e of events) {
-        if ((e.ts_epoch || 0) < cutoff) continue;
-        if (e.type !== "loop.context_efficiency") continue;
-
-        const util = parseFloat(String(e.budget_utilization || 0));
-        const ratio = parseFloat(String(e.trim_ratio || 0));
-        const raw = parseInt(String(e.raw_prompt_chars || 0), 10);
-        const trimmed = parseInt(String(e.trimmed_prompt_chars || 0), 10);
-
-        totalUtil += util;
-        totalRatio += ratio;
-        totalRaw += raw;
-        totalTrimmed += trimmed;
-        if (ratio > 0) trimEvents++;
-        count++;
-      }
-
-      const avgUtilization =
-        count > 0 ? Math.round((totalUtil / count) * 10) / 10 : 0;
-      const avgTrimRatio =
-        count > 0 ? Math.round((totalRatio / count) * 10) / 10 : 0;
-      const totalDiscarded = totalRaw - totalTrimmed;
-
-      return new Response(
-        JSON.stringify({
-          avg_utilization: avgUtilization,
-          avg_trim_ratio: avgTrimRatio,
-          total_raw_chars: totalRaw,
-          total_trimmed_chars: totalTrimmed,
-          total_discarded_chars: totalDiscarded,
-          trim_events: trimEvents,
-          total_iterations: count,
-        }),
-        { headers: { "Content-Type": "application/json", ...CORS_HEADERS } },
-      );
-    }
-
-    // REST: DORA trend (weekly sliding windows)
-    if (pathname === "/api/metrics/dora-trend") {
-      const period = parseInt(url.searchParams.get("period") || "30");
-      const events = readEvents();
-      const weeks: Array<{ week: string; grades: DoraGrades }> = [];
-
-      // Create weekly windows
-      const now = Math.floor(Date.now() / 1000);
-      const numWeeks = Math.ceil(period / 7);
-      for (let i = numWeeks - 1; i >= 0; i--) {
-        const weekEnd = now - i * 7 * 86400;
-        const weekStart = weekEnd - 7 * 86400;
-        const weekEvents = events.filter(
-          (e) => (e.ts_epoch || 0) >= weekStart && (e.ts_epoch || 0) < weekEnd,
-        );
-        const weekDate = new Date(weekEnd * 1000).toISOString().split("T")[0];
-        weeks.push({
-          week: weekDate,
-          grades: calculateDoraGrades(weekEvents, 7),
-        });
-      }
-
-      return new Response(JSON.stringify({ weeks }), {
-        headers: { "Content-Type": "application/json", ...CORS_HEADERS },
-      });
-    }
-
-    // ── Phase 3: Memory + Patrol + Failure Heatmap ──────────────
-
-    // REST: All memory failure patterns aggregated
-    if (pathname === "/api/memory/patterns") {
-      const allPatterns = readMemoryFiles("failures.json") as Array<
-        Record<string, unknown>
-      >;
-      // Aggregate by pattern signature (error message or pattern field)
-      const freqMap: Record<
-        string,
-        { pattern: string; frequency: number; rootCause: string; fix: string }
-      > = {};
-      for (const p of allPatterns) {
-        const key = (p.pattern as string) || (p.error as string) || "unknown";
-        if (!freqMap[key]) {
-          freqMap[key] = {
-            pattern: key,
-            frequency: 0,
-            rootCause:
-              (p.root_cause as string) || (p.rootCause as string) || "",
-            fix: (p.fix as string) || (p.resolution as string) || "",
-          };
-        }
-        freqMap[key].frequency++;
-      }
-      const patterns = Object.values(freqMap).sort(
-        (a, b) => b.frequency - a.frequency,
-      );
-      return new Response(JSON.stringify({ patterns }), {
-        headers: { "Content-Type": "application/json", ...CORS_HEADERS },
-      });
-    }
-
-    // REST: Memory decisions
-    if (pathname === "/api/memory/decisions") {
-      const decisions = readMemoryFiles("decisions.json");
-      return new Response(JSON.stringify({ decisions }), {
-        headers: { "Content-Type": "application/json", ...CORS_HEADERS },
-      });
-    }
-
-    // REST: Global memory/learnings
-    if (pathname === "/api/memory/global") {
-      const globalPath = join(MEMORY_DIR, "global.json");
-      let learnings: unknown[] = [];
-      if (existsSync(globalPath)) {
+      const results: Array<{ issue: number; ok: boolean; error?: string }> = [];
+      for (const issueNum of issues) {
         try {
-          const data = JSON.parse(readFileSync(globalPath, "utf-8"));
-          learnings = Array.isArray(data) ? data : data.learnings || [];
-        } catch {
-          // ignore
-        }
-      }
-      return new Response(JSON.stringify({ learnings }), {
-        headers: { "Content-Type": "application/json", ...CORS_HEADERS },
-      });
-    }
-
-    // REST: Recent patrol findings
-    if (pathname === "/api/patrol/recent") {
-      const events = readEvents();
-      const findings: DaemonEvent[] = [];
-      const runs: DaemonEvent[] = [];
-      for (const e of events) {
-        if (e.type === "patrol.finding") findings.push(e);
-        if (e.type === "patrol.completed") runs.push(e);
-      }
-      return new Response(
-        JSON.stringify({
-          findings: findings.slice(-50),
-          runs: runs.slice(-20),
-        }),
-        { headers: { "Content-Type": "application/json", ...CORS_HEADERS } },
-      );
-    }
-
-    // REST: Failure heatmap (stage x day)
-    if (pathname === "/api/metrics/failure-heatmap") {
-      const events = readEvents();
-      const heatmap: Record<string, Record<string, number>> = {};
-      for (const e of events) {
-        if (e.type !== "stage.failed") continue;
-        const stage = e.stage || "unknown";
-        const date = (e.ts || "").split("T")[0];
-        if (!date) continue;
-        if (!heatmap[stage]) heatmap[stage] = {};
-        heatmap[stage][date] = (heatmap[stage][date] || 0) + 1;
-      }
-      return new Response(JSON.stringify({ heatmap }), {
-        headers: { "Content-Type": "application/json", ...CORS_HEADERS },
-      });
-    }
-
-    // ── Phase 4: Performance Analytics ──────────────────────────
-
-    // REST: Per-stage performance stats
-    if (pathname === "/api/metrics/stage-performance") {
-      const period = parseInt(url.searchParams.get("period") || "7");
-      const events = readEvents();
-      const now = Math.floor(Date.now() / 1000);
-      const cutoff = now - period * 86400;
-      const halfCutoff = now - Math.floor(period / 2) * 86400;
-
-      const stageData: Record<
-        string,
-        {
-          durations: number[];
-          costs: number[];
-          firstHalf: number[];
-          secondHalf: number[];
-        }
-      > = {};
-
-      for (const e of events) {
-        if ((e.ts_epoch || 0) < cutoff) continue;
-        if (e.type === "stage.completed" && e.stage) {
-          const stage = e.stage;
-          if (!stageData[stage]) {
-            stageData[stage] = {
-              durations: [],
-              costs: [],
-              firstHalf: [],
-              secondHalf: [],
-            };
-          }
-          const dur = e.duration_s || 0;
-          stageData[stage].durations.push(dur);
-          if ((e.ts_epoch || 0) < halfCutoff) {
-            stageData[stage].firstHalf.push(dur);
-          } else {
-            stageData[stage].secondHalf.push(dur);
-          }
-          const cost = (e.cost_usd as number) || 0;
-          if (cost > 0) stageData[stage].costs.push(cost);
-        }
-      }
-
-      const stages = Object.entries(stageData).map(([name, data]) => {
-        const sum = data.durations.reduce((a, b) => a + b, 0);
-        const avg = data.durations.length > 0 ? sum / data.durations.length : 0;
-        const firstAvg =
-          data.firstHalf.length > 0
-            ? data.firstHalf.reduce((a, b) => a + b, 0) / data.firstHalf.length
-            : avg;
-        const secondAvg =
-          data.secondHalf.length > 0
-            ? data.secondHalf.reduce((a, b) => a + b, 0) /
-              data.secondHalf.length
-            : avg;
-        const trend =
-          firstAvg > 0
-            ? Math.round(((secondAvg - firstAvg) / firstAvg) * 100)
-            : 0;
-        const costSum = data.costs.reduce((a, b) => a + b, 0);
-
-        return {
-          name,
-          avgDuration: Math.round(avg),
-          minDuration: Math.min(...data.durations),
-          maxDuration: Math.max(...data.durations),
-          count: data.durations.length,
-          cost: Math.round(costSum * 100) / 100,
-          trend,
-        };
-      });
-
-      return new Response(JSON.stringify({ stages }), {
-        headers: { "Content-Type": "application/json", ...CORS_HEADERS },
-      });
-    }
-
-    // REST: Bottleneck analysis
-    if (pathname === "/api/metrics/bottlenecks") {
-      const events = readEvents();
-      const now = Math.floor(Date.now() / 1000);
-      const cutoff = now - 7 * 86400;
-
-      const stageDurs: Record<string, number[]> = {};
-      for (const e of events) {
-        if ((e.ts_epoch || 0) < cutoff) continue;
-        if (e.type === "stage.completed" && e.stage) {
-          if (!stageDurs[e.stage]) stageDurs[e.stage] = [];
-          stageDurs[e.stage].push(e.duration_s || 0);
-        }
-      }
-
-      const bottlenecks = Object.entries(stageDurs)
-        .map(([stage, durs]) => {
-          const avg = durs.reduce((a, b) => a + b, 0) / durs.length;
-          return { stage, avgDuration: Math.round(avg), count: durs.length };
-        })
-        .sort((a, b) => b.avgDuration - a.avgDuration)
-        .slice(0, 5)
-        .map((b) => ({
-          stage: b.stage,
-          avgDuration: b.avgDuration,
-          impact:
-            b.avgDuration > 600
-              ? "high"
-              : b.avgDuration > 300
-                ? "medium"
-                : "low",
-          suggestion:
-            b.avgDuration > 600
-              ? `${b.stage} averages ${Math.round(b.avgDuration / 60)}min — consider parallelization or caching`
-              : b.avgDuration > 300
-                ? `${b.stage} is moderately slow — review for optimization opportunities`
-                : `${b.stage} is performing well`,
-        }));
-
-      return new Response(JSON.stringify({ bottlenecks }), {
-        headers: { "Content-Type": "application/json", ...CORS_HEADERS },
-      });
-    }
-
-    // REST: Throughput trend (issues per hour, daily)
-    if (pathname === "/api/metrics/throughput-trend") {
-      const period = parseInt(url.searchParams.get("period") || "30");
-      const events = readEvents();
-      const now = Math.floor(Date.now() / 1000);
-      const cutoff = now - period * 86400;
-
-      const dailyMap: Record<string, number> = {};
-      for (let i = period - 1; i >= 0; i--) {
-        const d = new Date((now - i * 86400) * 1000);
-        dailyMap[d.toISOString().split("T")[0]] = 0;
-      }
-
-      for (const e of events) {
-        if ((e.ts_epoch || 0) < cutoff) continue;
-        if (e.type === "pipeline.completed" && e.result === "success") {
-          const dateKey = (e.ts || "").split("T")[0];
-          if (dateKey in dailyMap) dailyMap[dateKey]++;
-        }
-      }
-
-      const daily = Object.entries(dailyMap)
-        .sort(([a], [b]) => a.localeCompare(b))
-        .map(([date, count]) => ({
-          date,
-          throughput: Math.round((count / 24) * 100) / 100,
-        }));
-
-      return new Response(JSON.stringify({ daily }), {
-        headers: { "Content-Type": "application/json", ...CORS_HEADERS },
-      });
-    }
-
-    // REST: Capacity estimation
-    if (pathname === "/api/metrics/capacity") {
-      const daemonState = readDaemonState();
-      const events = readEvents();
-      const now = Math.floor(Date.now() / 1000);
-
-      // Queue depth
-      const queued = daemonState
-        ? ((daemonState.queued as Array<unknown>) || []).length
-        : 0;
-
-      // Calculate current rate (completions per hour in last 24h)
-      const oneDayAgo = now - 86400;
-      let completedLast24h = 0;
-      for (const e of events) {
-        if (
-          e.type === "pipeline.completed" &&
-          e.result === "success" &&
-          (e.ts_epoch || 0) >= oneDayAgo
-        ) {
-          completedLast24h++;
-        }
-      }
-      const currentRate = Math.round((completedLast24h / 24) * 100) / 100;
-      const estimatedClearTime =
-        currentRate > 0
-          ? `${Math.round(queued / currentRate)}h`
-          : queued > 0
-            ? "unknown"
-            : "0h";
-
-      return new Response(
-        JSON.stringify({
-          queueDepth: queued,
-          currentRate,
-          estimatedClearTime,
-        }),
-        { headers: { "Content-Type": "application/json", ...CORS_HEADERS } },
-      );
-    }
-
-    // ── Phase 5: Alerts + Bulk Actions + Emergency ──────────────
-
-    // REST: Computed alerts
-    if (pathname === "/api/alerts") {
-      const events = readEvents();
-      const daemonState = readDaemonState();
-      const costInfo = getCostInfo();
-      const now = Math.floor(Date.now() / 1000);
-      const alerts: Array<{
-        type: string;
-        severity: string;
-        message: string;
-        issue?: number;
-        actions?: string[];
-      }> = [];
-
-      // Stuck pipelines: no stage change > 30min
-      if (daemonState) {
-        const activeJobs =
-          (daemonState.active_jobs as Array<Record<string, unknown>>) || [];
-        for (const job of activeJobs) {
-          const issue = (job.issue as number) || 0;
-          // Find most recent stage event for this issue
-          let lastStageEpoch = 0;
-          for (const e of events) {
-            if (
-              e.issue === issue &&
-              (e.type === "stage.started" || e.type === "stage.completed")
-            ) {
-              lastStageEpoch = Math.max(lastStageEpoch, e.ts_epoch || 0);
+          let pid: number | null = null;
+          for (const job of activeJobsList) {
+            if ((job.issue as number) === issueNum) {
+              pid = (job.pid as number) || null;
+              break;
             }
           }
-          if (lastStageEpoch > 0 && now - lastStageEpoch > 1800) {
-            alerts.push({
-              type: "stuck_pipeline",
-              severity: "warning",
-              message: `Pipeline for issue #${issue} has had no stage change for ${Math.round((now - lastStageEpoch) / 60)}min`,
-              issue,
-              actions: ["pause", "abort", "message"],
+          if (!pid) {
+            results.push({
+              issue: issueNum,
+              ok: false,
+              error: "No active PID found",
             });
+            continue;
           }
-        }
-      }
-
-      // Budget warning (>80%)
-      if (costInfo.pct_used > 80) {
-        alerts.push({
-          type: "budget_warning",
-          severity: costInfo.pct_used > 95 ? "critical" : "warning",
-          message: `Budget usage at ${costInfo.pct_used}% ($${costInfo.today_spent}/$${costInfo.daily_budget})`,
-          actions: ["pause_daemon"],
-        });
-      }
-
-      // Queue depth (>10)
-      const queueDepth = daemonState
-        ? ((daemonState.queued as Array<unknown>) || []).length
-        : 0;
-      if (queueDepth > 10) {
-        alerts.push({
-          type: "queue_depth",
-          severity: queueDepth > 20 ? "critical" : "warning",
-          message: `Queue depth is ${queueDepth} issues`,
-          actions: ["scale_up"],
-        });
-      }
-
-      // Failure spike (>3 failures/hr)
-      const oneHourAgo = now - 3600;
-      let failuresLastHour = 0;
-      for (const e of events) {
-        if (
-          e.type === "pipeline.completed" &&
-          e.result !== "success" &&
-          (e.ts_epoch || 0) >= oneHourAgo
-        ) {
-          failuresLastHour++;
-        }
-      }
-      if (failuresLastHour > 3) {
-        alerts.push({
-          type: "failure_spike",
-          severity: "critical",
-          message: `${failuresLastHour} pipeline failures in the last hour`,
-          actions: ["emergency_brake", "review_logs"],
-        });
-      }
-
-      // Stale heartbeat (>5min)
-      if (existsSync(HEARTBEAT_DIR)) {
-        try {
-          const files = readdirSync(HEARTBEAT_DIR).filter((f) =>
-            f.endsWith(".json"),
-          );
-          for (const file of files) {
-            try {
-              const hb = JSON.parse(
-                readFileSync(join(HEARTBEAT_DIR, file), "utf-8"),
-              );
-              const updatedAt = hb.updated_at || "";
-              let hbEpoch = 0;
-              try {
-                hbEpoch = Math.floor(new Date(updatedAt).getTime() / 1000);
-              } catch {
-                /* ignore */
-              }
-              if (hbEpoch > 0 && now - hbEpoch > 300) {
-                const issue = (hb.issue as number) || 0;
-                alerts.push({
-                  type: "stale_heartbeat",
-                  severity: "warning",
-                  message: `Agent heartbeat for ${file.replace(".json", "")} is ${Math.round((now - hbEpoch) / 60)}min stale`,
-                  issue: issue || undefined,
-                  actions: ["abort", "investigate"],
-                });
-              }
-            } catch {
-              // skip
-            }
+          switch (action) {
+            case "pause":
+              signalPid(pid, "SIGSTOP");
+              break;
+            case "resume":
+              signalPid(pid, "SIGCONT");
+              break;
+            case "abort":
+              signalPid(pid, "SIGTERM");
+              break;
+            default:
+              results.push({
+                issue: issueNum,
+                ok: false,
+                error: `Unknown action: ${action}`,
+              });
+              continue;
           }
-        } catch {
-          // ignore
-        }
-      }
-
-      return new Response(JSON.stringify({ alerts }), {
-        headers: { "Content-Type": "application/json", ...CORS_HEADERS },
-      });
-    }
-
-    // REST: Predictions for a pipeline (ETA, success probability, cost estimate)
-    if (pathname.match(/^\/api\/predictions\/\d+$/) && req.method === "GET") {
-      const issueNum = parseInt(pathname.split("/")[3] || "0");
-      if (!issueNum || isNaN(issueNum)) {
-        return new Response(JSON.stringify({ error: "Invalid issue" }), {
-          status: 400,
-          headers: { "Content-Type": "application/json", ...CORS_HEADERS },
-        });
-      }
-
-      try {
-        const fleetState = getFleetState();
-        const pipeline = fleetState.pipelines?.find(
-          (p: any) => p.issue === issueNum,
-        );
-
-        if (!pipeline) {
-          return new Response(JSON.stringify({}), {
-            headers: { "Content-Type": "application/json", ...CORS_HEADERS },
+          results.push({ issue: issueNum, ok: true });
+        } catch (err) {
+          results.push({
+            issue: issueNum,
+            ok: false,
+            error: String(err),
           });
         }
+      }
 
-        // Compute predictions from real historical data
-        const metricsHistory = getMetricsHistory(30);
-        const successRate =
-          metricsHistory.success_rate != null
-            ? metricsHistory.success_rate / 100
-            : 0.8;
-        const stagesDone = pipeline.stagesDone?.length || 0;
+      return new Response(JSON.stringify({ results }), {
+        headers: { "Content-Type": "application/json", ...CORS_HEADERS },
+      });
+    } catch (err) {
+      return new Response(JSON.stringify({ error: String(err) }), {
+        status: 500,
+        headers: { "Content-Type": "application/json", ...CORS_HEADERS },
+      });
+    }
+  }
 
-        // Use real per-stage durations for ETA calculation
-        const stageDurations = metricsHistory.stage_durations || {};
-        const allStages = [
-          "intake",
-          "plan",
-          "design",
-          "build",
-          "test",
-          "review",
-          "merge",
-        ];
-        const currentStageIdx = allStages.indexOf(pipeline.stage || "intake");
-        let remainingTime = 0;
+  // REST: Intervention actions
+  if (pathname.startsWith("/api/intervention/") && req.method === "POST") {
+    const parts = pathname.split("/");
+    const issueNum = parseInt(parts[3]);
+    const action = parts[4]; // pause, resume, abort, message, skip
+    if (!issueNum || !action) {
+      return new Response(JSON.stringify({ error: "Invalid intervention" }), {
+        status: 400,
+        headers: { "Content-Type": "application/json", ...CORS_HEADERS },
+      });
+    }
 
-        // Sum average durations for stages not yet completed
-        for (let i = currentStageIdx; i < allStages.length; i++) {
-          const stageName = allStages[i];
-          const stageDur = stageDurations[stageName];
-          if (typeof stageDur === "number" && stageDur > 0) {
-            remainingTime += stageDur;
-          } else {
-            // Fallback: use overall average divided by stage count
-            const avgDuration = metricsHistory.avg_duration_s || 600;
-            remainingTime += avgDuration / allStages.length;
+    // Find PID from daemon state
+    const daemonState = readDaemonState();
+    let pid: number | null = null;
+    let worktreeBase: string | null = null;
+    if (daemonState) {
+      const activeJobs =
+        (daemonState.active_jobs as Array<Record<string, unknown>>) || [];
+      for (const job of activeJobs) {
+        if ((job.issue as number) === issueNum) {
+          pid = (job.pid as number) || null;
+          const wt = (job.worktree as string) || "";
+          const repo = (job.repo as string) || "";
+          if (wt && repo) worktreeBase = join(repo, wt);
+          break;
+        }
+      }
+    }
+
+    try {
+      switch (action) {
+        case "pause":
+          if (pid) signalPid(pid, "SIGSTOP");
+          break;
+        case "resume":
+          if (pid) signalPid(pid, "SIGCONT");
+          break;
+        case "abort":
+          if (pid) signalPid(pid, "SIGTERM");
+          break;
+        case "message": {
+          const body = (await req.json()) as { message?: string };
+          const msg = body.message || "";
+          if (worktreeBase && msg) {
+            const msgDir = join(worktreeBase, ".claude", "pipeline-artifacts");
+            mkdirSync(msgDir, { recursive: true });
+            const tmpFile = join(msgDir, "human-message.txt.tmp");
+            const msgFile = join(msgDir, "human-message.txt");
+            writeFileSync(tmpFile, msg, "utf-8");
+            renameSync(tmpFile, msgFile);
           }
+          break;
+        }
+        case "skip": {
+          if (worktreeBase) {
+            const artDir = join(worktreeBase, ".claude", "pipeline-artifacts");
+            mkdirSync(artDir, { recursive: true });
+            const tmpFile = join(artDir, "skip-stage.txt.tmp");
+            const skipFile = join(artDir, "skip-stage.txt");
+            writeFileSync(tmpFile, "skip", "utf-8");
+            renameSync(tmpFile, skipFile);
+          }
+          break;
+        }
+        default:
+          return new Response(JSON.stringify({ error: "Unknown action" }), {
+            status: 400,
+            headers: { "Content-Type": "application/json", ...CORS_HEADERS },
+          });
+      }
+      appendAuditLog("intervention", { action, issue: issueNum, pid });
+      return new Response(
+        JSON.stringify({ ok: true, action, issue: issueNum }),
+        { headers: { "Content-Type": "application/json", ...CORS_HEADERS } },
+      );
+    } catch (err) {
+      return new Response(JSON.stringify({ error: String(err) }), {
+        status: 500,
+        headers: { "Content-Type": "application/json", ...CORS_HEADERS },
+      });
+    }
+  }
+
+  // REST: Linear integration status
+  if (pathname === "/api/linear/status") {
+    return new Response(JSON.stringify(getLinearStatus()), {
+      headers: { "Content-Type": "application/json", ...CORS_HEADERS },
+    });
+  }
+
+  // REST: current user info
+  if (pathname === "/api/me") {
+    if (!isAuthEnabled()) {
+      return new Response(
+        JSON.stringify({
+          username: "local",
+          avatarUrl: "",
+          isAdmin: true,
+          role: "admin",
+        }),
+        { headers: { "Content-Type": "application/json", ...CORS_HEADERS } },
+      );
+    }
+    const session = getSession(req);
+    if (!session) {
+      return new Response(JSON.stringify({ error: "Not authenticated" }), {
+        status: 401,
+        headers: { "Content-Type": "application/json" },
+      });
+    }
+    return new Response(
+      JSON.stringify({
+        username: session.githubUser,
+        avatarUrl: session.avatarUrl,
+        isAdmin: session.isAdmin,
+        role: normalizeRole(session.role) ?? "viewer",
+      }),
+      { headers: { "Content-Type": "application/json", ...CORS_HEADERS } },
+    );
+  }
+
+  // ── Phase 1: Pipeline Deep-Dive endpoints ─────────────────────
+
+  // SSE: Live log streaming for a pipeline
+  if (pathname.match(/^\/api\/logs\/\d+\/stream$/)) {
+    const issueNum = parseInt(pathname.split("/")[3] || "0");
+    if (!issueNum || isNaN(issueNum)) {
+      return new Response(JSON.stringify({ error: "Invalid issue number" }), {
+        status: 400,
+        headers: { "Content-Type": "application/json", ...CORS_HEADERS },
+      });
+    }
+    const logFile = join(LOGS_DIR, `issue-${issueNum}.log`);
+    if (!existsSync(logFile)) {
+      return new Response(JSON.stringify({ error: "Log file not found" }), {
+        status: 404,
+        headers: { "Content-Type": "application/json", ...CORS_HEADERS },
+      });
+    }
+
+    // Stream the log file via SSE
+    let lastSize = 0;
+    const encoder = new TextEncoder();
+    let sseWatcher: ReturnType<typeof watch> | null = null;
+    let sseHeartbeat: ReturnType<typeof setInterval> | null = null;
+
+    const sseCleanup = () => {
+      if (sseWatcher) {
+        try {
+          sseWatcher.close();
+        } catch {}
+        sseWatcher = null;
+      }
+      if (sseHeartbeat) {
+        clearInterval(sseHeartbeat);
+        sseHeartbeat = null;
+      }
+    };
+
+    const stream = new ReadableStream({
+      start(controller) {
+        // Send existing content first
+        try {
+          const existing = readFileSync(logFile, "utf-8");
+          lastSize = existing.length;
+          const lines = stripAnsi(existing).split("\n");
+          for (const line of lines) {
+            controller.enqueue(encoder.encode(`data: ${line}\n\n`));
+          }
+        } catch {
+          /* ignore */
         }
 
-        // For the current stage, subtract time already spent
-        if (pipeline.elapsed_s && stagesDone > 0) {
-          const completedDurs = pipeline.stagesDone || [];
-          let completedTime = 0;
-          for (const sd of completedDurs) {
-            completedTime += (sd as any).duration_s || 0;
+        // Watch for new content
+        sseWatcher = watch(logFile, (_event) => {
+          try {
+            const content = readFileSync(logFile, "utf-8");
+            if (content.length > lastSize) {
+              const newContent = content.slice(lastSize);
+              lastSize = content.length;
+              const lines = stripAnsi(newContent).split("\n");
+              for (const line of lines) {
+                if (line)
+                  controller.enqueue(encoder.encode(`data: ${line}\n\n`));
+              }
+            }
+          } catch {
+            /* file may have been removed */
           }
-          const currentStageElapsed = Math.max(
-            0,
-            (pipeline.elapsed_s || 0) - completedTime,
-          );
-          remainingTime = Math.max(0, remainingTime - currentStageElapsed);
+        });
+
+        controller.enqueue(encoder.encode(":ok\n\n"));
+
+        // Keep connection alive with periodic heartbeat
+        sseHeartbeat = setInterval(() => {
+          try {
+            controller.enqueue(encoder.encode(":\n\n"));
+          } catch {
+            sseCleanup();
+          }
+        }, 15000);
+      },
+      cancel() {
+        sseCleanup();
+      },
+    });
+
+    return new Response(stream, {
+      headers: {
+        "Content-Type": "text/event-stream",
+        "Cache-Control": "no-cache",
+        Connection: "keep-alive",
+        ...CORS_HEADERS,
+      },
+    });
+  }
+
+  // REST: Pipeline build logs
+  if (pathname.startsWith("/api/logs/")) {
+    const issueNum = parseInt(pathname.split("/")[3] || "0");
+    if (!issueNum || isNaN(issueNum)) {
+      return new Response(JSON.stringify({ error: "Invalid issue number" }), {
+        status: 400,
+        headers: { "Content-Type": "application/json", ...CORS_HEADERS },
+      });
+    }
+    const logFile = join(LOGS_DIR, `issue-${issueNum}.log`);
+    const raw = readFileOr(logFile, "");
+    return new Response(JSON.stringify({ content: stripAnsi(raw) }), {
+      headers: { "Content-Type": "application/json", ...CORS_HEADERS },
+    });
+  }
+
+  // REST: Pipeline live diff (git diff from worktree)
+  if (/^\/api\/pipeline\/\d+\/diff$/.test(pathname)) {
+    const issueNum = parseInt(pathname.split("/")[3] || "0");
+    if (!issueNum || isNaN(issueNum)) {
+      return new Response(JSON.stringify({ error: "Invalid issue" }), {
+        status: 400,
+        headers: { "Content-Type": "application/json", ...CORS_HEADERS },
+      });
+    }
+    const worktreeBase = findWorktreeBase(issueNum);
+    const { diff, stats } =
+      worktreeBase && existsSync(worktreeBase)
+        ? readWorktreeDiff(worktreeBase)
+        : {
+            diff: "",
+            stats: { files_changed: 0, insertions: 0, deletions: 0 },
+          };
+    return new Response(
+      JSON.stringify({ diff, stats, worktree: worktreeBase || "" }),
+      {
+        headers: { "Content-Type": "application/json", ...CORS_HEADERS },
+      },
+    );
+  }
+
+  // REST: Pipeline changed files list
+  if (/^\/api\/pipeline\/\d+\/files$/.test(pathname)) {
+    const issueNum = parseInt(pathname.split("/")[3] || "0");
+    if (!issueNum || isNaN(issueNum)) {
+      return new Response(JSON.stringify({ error: "Invalid issue" }), {
+        status: 400,
+        headers: { "Content-Type": "application/json", ...CORS_HEADERS },
+      });
+    }
+    const worktreeBase = findWorktreeBase(issueNum);
+    const files =
+      worktreeBase && existsSync(worktreeBase)
+        ? readWorktreeChangedFiles(worktreeBase)
+        : [];
+    return new Response(JSON.stringify({ files }), {
+      headers: { "Content-Type": "application/json", ...CORS_HEADERS },
+    });
+  }
+
+  // REST: Pipeline test results
+  if (/^\/api\/pipeline\/\d+\/test-results$/.test(pathname)) {
+    const issueNum = parseInt(pathname.split("/")[3] || "0");
+    const worktreeBase = findWorktreeBase(issueNum);
+    let testResults: Record<string, unknown> = { available: false };
+    if (worktreeBase) {
+      const resultsPath = join(
+        worktreeBase,
+        ".claude",
+        "pipeline-artifacts",
+        "test-results.json",
+      );
+      if (existsSync(resultsPath)) {
+        try {
+          testResults = JSON.parse(readFileOr(resultsPath, "{}"));
+          testResults.available = true;
+        } catch {}
+      }
+    }
+    return new Response(JSON.stringify(testResults), {
+      headers: { "Content-Type": "application/json", ...CORS_HEADERS },
+    });
+  }
+
+  // REST: Pipeline reasoning (agent thinking/summary per stage)
+  if (/^\/api\/pipeline\/\d+\/reasoning$/.test(pathname)) {
+    const issueNum = parseInt(pathname.split("/")[3] || "0");
+    const worktreeBase = findWorktreeBase(issueNum);
+    let reasoning: Array<Record<string, unknown>> = [];
+    if (worktreeBase) {
+      const artifactsDir = join(worktreeBase, ".claude", "pipeline-artifacts");
+      // Look for reasoning.json or individual stage reasoning files
+      const reasoningPath = join(artifactsDir, "reasoning.json");
+      if (existsSync(reasoningPath)) {
+        try {
+          const raw = JSON.parse(readFileOr(reasoningPath, "[]"));
+          reasoning = Array.isArray(raw) ? raw : [raw];
+        } catch {}
+      }
+      // Also look for stage-specific reasoning files
+      for (const stage of [
+        "intake",
+        "plan",
+        "design",
+        "build",
+        "test",
+        "review",
+        "merge",
+      ]) {
+        const stagePath = join(artifactsDir, `${stage}-reasoning.md`);
+        if (existsSync(stagePath)) {
+          reasoning.push({
+            stage,
+            content: readFileOr(stagePath, ""),
+            type: "markdown",
+          });
         }
+      }
+    }
+    return new Response(JSON.stringify({ reasoning }), {
+      headers: { "Content-Type": "application/json", ...CORS_HEADERS },
+    });
+  }
 
-        const eta_s = Math.max(0, Math.round(remainingTime));
-        const progressPct =
-          currentStageIdx >= 0 ? currentStageIdx / allStages.length : 0;
+  // REST: Pipeline failure analysis
+  if (/^\/api\/pipeline\/\d+\/failures$/.test(pathname)) {
+    const issueNum = parseInt(pathname.split("/")[3] || "0");
+    let failures: Array<Record<string, unknown>> = [];
+    // Check memory directory for this issue
+    const memDir = join(HOME, ".shipwright", "memory");
+    if (existsSync(memDir)) {
+      try {
+        const dirs = readdirSync(memDir);
+        for (const d of dirs) {
+          const failPath = join(memDir, d, "failures.json");
+          if (existsSync(failPath)) {
+            try {
+              const data = JSON.parse(readFileOr(failPath, "[]"));
+              const items = Array.isArray(data) ? data : [data];
+              for (const item of items) {
+                if (item.issue === issueNum || !item.issue) {
+                  failures.push(item);
+                }
+              }
+            } catch {}
+          }
+        }
+      } catch {}
+    }
+    // Also check events for stage failures
+    const events = readEvents();
+    for (const evt of events) {
+      if (
+        (evt as Record<string, unknown>).issue === issueNum &&
+        String((evt as Record<string, unknown>).type || "").includes("failed")
+      ) {
+        failures.push(evt as Record<string, unknown>);
+      }
+    }
+    return new Response(JSON.stringify({ failures }), {
+      headers: { "Content-Type": "application/json", ...CORS_HEADERS },
+    });
+  }
 
-        // Success probability: starts at historical rate, decreases with iterations
-        const iterRatio =
-          (pipeline.iteration || 0) / (pipeline.maxIterations || 20);
-        const success_probability = Math.max(
-          0.05,
-          successRate * (1 - iterRatio * 0.5),
+  // REST: Pipeline artifacts (plan, design, dod, test-results, review, coverage)
+  if (pathname.startsWith("/api/artifacts/")) {
+    const parts = pathname.split("/");
+    const issueNum = parseInt(parts[3] || "0");
+    const artifactType = parts[4] || "";
+    if (!issueNum || isNaN(issueNum) || !artifactType) {
+      return new Response(
+        JSON.stringify({ error: "Invalid issue or artifact type" }),
+        {
+          status: 400,
+          headers: { "Content-Type": "application/json", ...CORS_HEADERS },
+        },
+      );
+    }
+    const worktreeBase = findWorktreeBase(issueNum);
+    let content = "";
+    let fileType = "md";
+    if (worktreeBase) {
+      const artifactsDir = join(worktreeBase, ".claude", "pipeline-artifacts");
+      // Try .md, .log, .json extensions
+      for (const ext of [".md", ".log", ".json"]) {
+        const filePath = join(artifactsDir, `${artifactType}${ext}`);
+        if (existsSync(filePath)) {
+          content = readFileOr(filePath, "");
+          fileType = ext.slice(1);
+          break;
+        }
+      }
+    }
+    return new Response(JSON.stringify({ content, type: fileType }), {
+      headers: { "Content-Type": "application/json", ...CORS_HEADERS },
+    });
+  }
+
+  // REST: GitHub issue + PR info
+  if (pathname.startsWith("/api/github/")) {
+    const issueNum = parseInt(pathname.split("/")[3] || "0");
+    if (!issueNum || isNaN(issueNum)) {
+      return new Response(JSON.stringify({ error: "Invalid issue number" }), {
+        status: 400,
+        headers: { "Content-Type": "application/json", ...CORS_HEADERS },
+      });
+    }
+    const data = ghCached(`github-${issueNum}`, () =>
+      fetchGithubIssueSummary(issueNum),
+    );
+    return new Response(JSON.stringify(data), {
+      headers: { "Content-Type": "application/json", ...CORS_HEADERS },
+    });
+  }
+
+  // REST: Events filtered by issue
+  if (pathname.startsWith("/api/events/")) {
+    const issueNum = parseInt(pathname.split("/")[3] || "0");
+    if (!issueNum || isNaN(issueNum)) {
+      return new Response(JSON.stringify({ error: "Invalid issue number" }), {
+        status: 400,
+        headers: { "Content-Type": "application/json", ...CORS_HEADERS },
+      });
+    }
+    const allEvents = readEvents();
+    const filtered = allEvents.filter((e) => e.issue === issueNum);
+    return new Response(JSON.stringify({ events: filtered }), {
+      headers: { "Content-Type": "application/json", ...CORS_HEADERS },
+    });
+  }
+
+  // ── SQLite DB API endpoints ─────────────────────────────────────
+
+  // REST: Events from DB with since/limit params
+  if (pathname === "/api/db/events") {
+    const since = parseInt(url.searchParams.get("since") || "0");
+    const limit = Math.min(
+      parseInt(url.searchParams.get("limit") || "200"),
+      10000,
+    );
+    const events = dbQueryEvents(since, limit);
+    return new Response(
+      JSON.stringify({
+        events,
+        source: events.length > 0 ? "sqlite" : "none",
+      }),
+      {
+        headers: { "Content-Type": "application/json", ...CORS_HEADERS },
+      },
+    );
+  }
+
+  // REST: Active/completed jobs from DB
+  if (pathname === "/api/db/jobs") {
+    const status = url.searchParams.get("status") || undefined;
+    const jobs = dbQueryJobs(status);
+    return new Response(
+      JSON.stringify({ jobs, source: jobs.length > 0 ? "sqlite" : "none" }),
+      {
+        headers: { "Content-Type": "application/json", ...CORS_HEADERS },
+      },
+    );
+  }
+
+  // REST: Today's cost from DB
+  if (pathname === "/api/db/costs/today") {
+    const costs = dbQueryCostsToday();
+    return new Response(JSON.stringify({ ...costs, source: "sqlite" }), {
+      headers: { "Content-Type": "application/json", ...CORS_HEADERS },
+    });
+  }
+
+  // REST: Heartbeats from DB
+  if (pathname === "/api/db/heartbeats") {
+    const heartbeats = dbQueryHeartbeats();
+    return new Response(
+      JSON.stringify({
+        heartbeats,
+        source: heartbeats.length > 0 ? "sqlite" : "none",
+      }),
+      {
+        headers: { "Content-Type": "application/json", ...CORS_HEADERS },
+      },
+    );
+  }
+
+  // REST: DB health info
+  if (pathname === "/api/db/health") {
+    const conn = getDb();
+    if (!conn) {
+      return new Response(JSON.stringify({ available: false }), {
+        headers: { "Content-Type": "application/json", ...CORS_HEADERS },
+      });
+    }
+    try {
+      const version = conn
+        .query("SELECT MAX(version) as v FROM _schema")
+        .get() as { v: number } | null;
+      const walMode = conn.query("PRAGMA journal_mode").get() as {
+        journal_mode: string;
+      } | null;
+      const eventCount = conn
+        .query("SELECT COUNT(*) as c FROM events")
+        .get() as { c: number } | null;
+      const runCount = conn
+        .query("SELECT COUNT(*) as c FROM pipeline_runs")
+        .get() as { c: number } | null;
+      const costCount = conn
+        .query("SELECT COUNT(*) as c FROM cost_entries")
+        .get() as { c: number } | null;
+
+      return new Response(
+        JSON.stringify({
+          available: true,
+          schema_version: version?.v || 0,
+          wal_mode: walMode?.journal_mode || "unknown",
+          events: eventCount?.c || 0,
+          runs: runCount?.c || 0,
+          costs: costCount?.c || 0,
+        }),
+        { headers: { "Content-Type": "application/json", ...CORS_HEADERS } },
+      );
+    } catch {
+      return new Response(
+        JSON.stringify({ available: false, error: "query failed" }),
+        {
+          headers: { "Content-Type": "application/json", ...CORS_HEADERS },
+        },
+      );
+    }
+  }
+
+  // REST: Memory failure patterns for a specific issue
+  if (pathname.startsWith("/api/memory/failures/")) {
+    const issueNum = parseInt(pathname.split("/")[4] || "0");
+    if (!issueNum || isNaN(issueNum)) {
+      return new Response(JSON.stringify({ error: "Invalid issue number" }), {
+        status: 400,
+        headers: { "Content-Type": "application/json", ...CORS_HEADERS },
+      });
+    }
+    const allPatterns = readMemoryFiles("failures.json") as Array<
+      Record<string, unknown>
+    >;
+    const matched = allPatterns.filter((p) => {
+      const issues = (p.issues as number[]) || [];
+      const issue = p.issue as number;
+      return issues.includes(issueNum) || issue === issueNum;
+    });
+    return new Response(JSON.stringify({ patterns: matched }), {
+      headers: { "Content-Type": "application/json", ...CORS_HEADERS },
+    });
+  }
+
+  // ── Phase 2: Queue Intelligence + Cost Analytics ─────────────
+
+  // REST: Detailed queue with triage scores
+  if (pathname === "/api/queue/detailed") {
+    const daemonState = readDaemonState();
+    const events = readEvents();
+    const queued = daemonState
+      ? (daemonState.queued as Array<number | Record<string, unknown>>) || []
+      : [];
+
+    // Build triage score map from most recent daemon.triage events
+    const triageMap: Record<number, Record<string, unknown>> = {};
+    for (const e of events) {
+      if (e.type === "daemon.triage" && e.issue) {
+        triageMap[e.issue] = {
+          complexity: e.complexity,
+          impact: e.impact,
+          priority: e.priority,
+          age: e.age,
+          dependency: e.dependency,
+          memory: e.memory,
+          score: e.score,
+        };
+      }
+    }
+
+    const enriched = queued.map((q) => {
+      const issue = typeof q === "number" ? q : (q.issue as number) || 0;
+      const title = typeof q === "number" ? "" : (q.title as string) || "";
+      const score = typeof q === "number" ? 0 : (q.score as number) || 0;
+      const triage = triageMap[issue] || {};
+      return { issue, title, score, ...triage };
+    });
+
+    return new Response(JSON.stringify({ queue: enriched }), {
+      headers: { "Content-Type": "application/json", ...CORS_HEADERS },
+    });
+  }
+
+  // REST: Quality tab (scorecard, router, verifier, tournaments, acceptance, governance)
+  const quality = handleQualityRoute(req, url, {
+    home: HOME,
+    stateDir: process.env.SHIPWRIGHT_STATE_DIR,
+  });
+  if (quality) return quality;
+
+  // REST: Cost breakdown by stage, model, issue
+  if (pathname === "/api/costs/breakdown") {
+    const period = parseInt(url.searchParams.get("period") || "7");
+    const events = readEvents();
+    const now = Math.floor(Date.now() / 1000);
+    const cutoff = now - period * 86400;
+
+    const byStage: Record<string, number> = {};
+    const byModel: Record<string, number> = {};
+    const byIssue: Record<number, number> = {};
+    let total = 0;
+
+    for (const e of events) {
+      if ((e.ts_epoch || 0) < cutoff) continue;
+      if (e.type !== "pipeline.cost" && e.type !== "cost.record") continue;
+
+      let cost = (e.cost_usd as number) || 0;
+      if (!cost) {
+        // Calculate from tokens if cost not directly recorded
+        const inputTokens = (e.input_tokens as number) || 0;
+        const outputTokens = (e.output_tokens as number) || 0;
+        const model = ((e.model as string) || "sonnet").toLowerCase();
+        const pricing = MODEL_PRICING[model] || MODEL_PRICING["sonnet"];
+        cost =
+          (inputTokens / 1_000_000) * pricing.input +
+          (outputTokens / 1_000_000) * pricing.output;
+      }
+
+      if (cost <= 0) continue;
+      total += cost;
+
+      const stage = (e.stage as string) || "unknown";
+      byStage[stage] = (byStage[stage] || 0) + cost;
+
+      const model = (e.model as string) || "unknown";
+      byModel[model] = (byModel[model] || 0) + cost;
+
+      if (e.issue) {
+        byIssue[e.issue] = (byIssue[e.issue] || 0) + cost;
+      }
+    }
+
+    // Round all values
+    for (const k of Object.keys(byStage))
+      byStage[k] = Math.round(byStage[k] * 100) / 100;
+    for (const k of Object.keys(byModel))
+      byModel[k] = Math.round(byModel[k] * 100) / 100;
+    for (const k of Object.keys(byIssue))
+      byIssue[parseInt(k)] = Math.round(byIssue[parseInt(k)] * 100) / 100;
+
+    return new Response(
+      JSON.stringify({
+        byStage,
+        byModel,
+        byIssue,
+        total: Math.round(total * 100) / 100,
+      }),
+      { headers: { "Content-Type": "application/json", ...CORS_HEADERS } },
+    );
+  }
+
+  // REST: Cost trend (daily aggregation)
+  if (pathname === "/api/costs/trend") {
+    const period = parseInt(url.searchParams.get("period") || "30");
+    const events = readEvents();
+    const now = Math.floor(Date.now() / 1000);
+    const cutoff = now - period * 86400;
+
+    const dailyMap: Record<string, number> = {};
+    // Initialize all days
+    for (let i = period - 1; i >= 0; i--) {
+      const d = new Date((now - i * 86400) * 1000);
+      dailyMap[d.toISOString().split("T")[0]] = 0;
+    }
+
+    for (const e of events) {
+      if ((e.ts_epoch || 0) < cutoff) continue;
+      if (e.type !== "pipeline.cost" && e.type !== "cost.record") continue;
+      let cost = (e.cost_usd as number) || 0;
+      if (!cost) {
+        const inputTokens = (e.input_tokens as number) || 0;
+        const outputTokens = (e.output_tokens as number) || 0;
+        const model = ((e.model as string) || "sonnet").toLowerCase();
+        const pricing = MODEL_PRICING[model] || MODEL_PRICING["sonnet"];
+        cost =
+          (inputTokens / 1_000_000) * pricing.input +
+          (outputTokens / 1_000_000) * pricing.output;
+      }
+      if (cost <= 0) continue;
+      const dateKey = (e.ts || "").split("T")[0];
+      if (dateKey in dailyMap) {
+        dailyMap[dateKey] += cost;
+      }
+    }
+
+    const daily = Object.entries(dailyMap)
+      .sort(([a], [b]) => a.localeCompare(b))
+      .map(([date, cost]) => ({ date, cost: Math.round(cost * 100) / 100 }));
+
+    return new Response(JSON.stringify({ daily }), {
+      headers: { "Content-Type": "application/json", ...CORS_HEADERS },
+    });
+  }
+
+  // REST: Context efficiency metrics (from loop.context_efficiency events)
+  if (pathname === "/api/context-efficiency") {
+    const period = parseInt(url.searchParams.get("period") || "7");
+    const events = readEvents();
+    const now = Math.floor(Date.now() / 1000);
+    const cutoff = now - period * 86400;
+
+    let totalUtil = 0;
+    let totalRatio = 0;
+    let totalRaw = 0;
+    let totalTrimmed = 0;
+    let trimEvents = 0;
+    let count = 0;
+
+    for (const e of events) {
+      if ((e.ts_epoch || 0) < cutoff) continue;
+      if (e.type !== "loop.context_efficiency") continue;
+
+      const util = parseFloat(String(e.budget_utilization || 0));
+      const ratio = parseFloat(String(e.trim_ratio || 0));
+      const raw = parseInt(String(e.raw_prompt_chars || 0), 10);
+      const trimmed = parseInt(String(e.trimmed_prompt_chars || 0), 10);
+
+      totalUtil += util;
+      totalRatio += ratio;
+      totalRaw += raw;
+      totalTrimmed += trimmed;
+      if (ratio > 0) trimEvents++;
+      count++;
+    }
+
+    const avgUtilization =
+      count > 0 ? Math.round((totalUtil / count) * 10) / 10 : 0;
+    const avgTrimRatio =
+      count > 0 ? Math.round((totalRatio / count) * 10) / 10 : 0;
+    const totalDiscarded = totalRaw - totalTrimmed;
+
+    return new Response(
+      JSON.stringify({
+        avg_utilization: avgUtilization,
+        avg_trim_ratio: avgTrimRatio,
+        total_raw_chars: totalRaw,
+        total_trimmed_chars: totalTrimmed,
+        total_discarded_chars: totalDiscarded,
+        trim_events: trimEvents,
+        total_iterations: count,
+      }),
+      { headers: { "Content-Type": "application/json", ...CORS_HEADERS } },
+    );
+  }
+
+  // REST: DORA trend (weekly sliding windows)
+  if (pathname === "/api/metrics/dora-trend") {
+    const period = parseInt(url.searchParams.get("period") || "30");
+    const events = readEvents();
+    const weeks: Array<{ week: string; grades: DoraGrades }> = [];
+
+    // Create weekly windows
+    const now = Math.floor(Date.now() / 1000);
+    const numWeeks = Math.ceil(period / 7);
+    for (let i = numWeeks - 1; i >= 0; i--) {
+      const weekEnd = now - i * 7 * 86400;
+      const weekStart = weekEnd - 7 * 86400;
+      const weekEvents = events.filter(
+        (e) => (e.ts_epoch || 0) >= weekStart && (e.ts_epoch || 0) < weekEnd,
+      );
+      const weekDate = new Date(weekEnd * 1000).toISOString().split("T")[0];
+      weeks.push({
+        week: weekDate,
+        grades: calculateDoraGrades(weekEvents, 7),
+      });
+    }
+
+    return new Response(JSON.stringify({ weeks }), {
+      headers: { "Content-Type": "application/json", ...CORS_HEADERS },
+    });
+  }
+
+  // ── Phase 3: Memory + Patrol + Failure Heatmap ──────────────
+
+  // REST: All memory failure patterns aggregated
+  if (pathname === "/api/memory/patterns") {
+    const allPatterns = readMemoryFiles("failures.json") as Array<
+      Record<string, unknown>
+    >;
+    // Aggregate by pattern signature (error message or pattern field)
+    const freqMap: Record<
+      string,
+      { pattern: string; frequency: number; rootCause: string; fix: string }
+    > = {};
+    for (const p of allPatterns) {
+      const key = (p.pattern as string) || (p.error as string) || "unknown";
+      if (!freqMap[key]) {
+        freqMap[key] = {
+          pattern: key,
+          frequency: 0,
+          rootCause: (p.root_cause as string) || (p.rootCause as string) || "",
+          fix: (p.fix as string) || (p.resolution as string) || "",
+        };
+      }
+      freqMap[key].frequency++;
+    }
+    const patterns = Object.values(freqMap).sort(
+      (a, b) => b.frequency - a.frequency,
+    );
+    return new Response(JSON.stringify({ patterns }), {
+      headers: { "Content-Type": "application/json", ...CORS_HEADERS },
+    });
+  }
+
+  // REST: Memory decisions
+  if (pathname === "/api/memory/decisions") {
+    const decisions = readMemoryFiles("decisions.json");
+    return new Response(JSON.stringify({ decisions }), {
+      headers: { "Content-Type": "application/json", ...CORS_HEADERS },
+    });
+  }
+
+  // REST: Global memory/learnings
+  if (pathname === "/api/memory/global") {
+    const globalPath = join(MEMORY_DIR, "global.json");
+    let learnings: unknown[] = [];
+    if (existsSync(globalPath)) {
+      try {
+        const data = JSON.parse(readFileSync(globalPath, "utf-8"));
+        learnings = Array.isArray(data) ? data : data.learnings || [];
+      } catch {
+        // ignore
+      }
+    }
+    return new Response(JSON.stringify({ learnings }), {
+      headers: { "Content-Type": "application/json", ...CORS_HEADERS },
+    });
+  }
+
+  // REST: Recent patrol findings
+  if (pathname === "/api/patrol/recent") {
+    const events = readEvents();
+    const findings: DaemonEvent[] = [];
+    const runs: DaemonEvent[] = [];
+    for (const e of events) {
+      if (e.type === "patrol.finding") findings.push(e);
+      if (e.type === "patrol.completed") runs.push(e);
+    }
+    return new Response(
+      JSON.stringify({
+        findings: findings.slice(-50),
+        runs: runs.slice(-20),
+      }),
+      { headers: { "Content-Type": "application/json", ...CORS_HEADERS } },
+    );
+  }
+
+  // REST: Failure heatmap (stage x day)
+  if (pathname === "/api/metrics/failure-heatmap") {
+    const events = readEvents();
+    const heatmap: Record<string, Record<string, number>> = {};
+    for (const e of events) {
+      if (e.type !== "stage.failed") continue;
+      const stage = e.stage || "unknown";
+      const date = (e.ts || "").split("T")[0];
+      if (!date) continue;
+      if (!heatmap[stage]) heatmap[stage] = {};
+      heatmap[stage][date] = (heatmap[stage][date] || 0) + 1;
+    }
+    return new Response(JSON.stringify({ heatmap }), {
+      headers: { "Content-Type": "application/json", ...CORS_HEADERS },
+    });
+  }
+
+  // ── Phase 4: Performance Analytics ──────────────────────────
+
+  // REST: Per-stage performance stats
+  if (pathname === "/api/metrics/stage-performance") {
+    const period = parseInt(url.searchParams.get("period") || "7");
+    const events = readEvents();
+    const now = Math.floor(Date.now() / 1000);
+    const cutoff = now - period * 86400;
+    const halfCutoff = now - Math.floor(period / 2) * 86400;
+
+    const stageData: Record<
+      string,
+      {
+        durations: number[];
+        costs: number[];
+        firstHalf: number[];
+        secondHalf: number[];
+      }
+    > = {};
+
+    for (const e of events) {
+      if ((e.ts_epoch || 0) < cutoff) continue;
+      if (e.type === "stage.completed" && e.stage) {
+        const stage = e.stage;
+        if (!stageData[stage]) {
+          stageData[stage] = {
+            durations: [],
+            costs: [],
+            firstHalf: [],
+            secondHalf: [],
+          };
+        }
+        const dur = e.duration_s || 0;
+        stageData[stage].durations.push(dur);
+        if ((e.ts_epoch || 0) < halfCutoff) {
+          stageData[stage].firstHalf.push(dur);
+        } else {
+          stageData[stage].secondHalf.push(dur);
+        }
+        const cost = (e.cost_usd as number) || 0;
+        if (cost > 0) stageData[stage].costs.push(cost);
+      }
+    }
+
+    const stages = Object.entries(stageData).map(([name, data]) => {
+      const sum = data.durations.reduce((a, b) => a + b, 0);
+      const avg = data.durations.length > 0 ? sum / data.durations.length : 0;
+      const firstAvg =
+        data.firstHalf.length > 0
+          ? data.firstHalf.reduce((a, b) => a + b, 0) / data.firstHalf.length
+          : avg;
+      const secondAvg =
+        data.secondHalf.length > 0
+          ? data.secondHalf.reduce((a, b) => a + b, 0) / data.secondHalf.length
+          : avg;
+      const trend =
+        firstAvg > 0
+          ? Math.round(((secondAvg - firstAvg) / firstAvg) * 100)
+          : 0;
+      const costSum = data.costs.reduce((a, b) => a + b, 0);
+
+      return {
+        name,
+        avgDuration: Math.round(avg),
+        minDuration: Math.min(...data.durations),
+        maxDuration: Math.max(...data.durations),
+        count: data.durations.length,
+        cost: Math.round(costSum * 100) / 100,
+        trend,
+      };
+    });
+
+    return new Response(JSON.stringify({ stages }), {
+      headers: { "Content-Type": "application/json", ...CORS_HEADERS },
+    });
+  }
+
+  // REST: Bottleneck analysis
+  if (pathname === "/api/metrics/bottlenecks") {
+    const events = readEvents();
+    const now = Math.floor(Date.now() / 1000);
+    const cutoff = now - 7 * 86400;
+
+    const stageDurs: Record<string, number[]> = {};
+    for (const e of events) {
+      if ((e.ts_epoch || 0) < cutoff) continue;
+      if (e.type === "stage.completed" && e.stage) {
+        if (!stageDurs[e.stage]) stageDurs[e.stage] = [];
+        stageDurs[e.stage].push(e.duration_s || 0);
+      }
+    }
+
+    const bottlenecks = Object.entries(stageDurs)
+      .map(([stage, durs]) => {
+        const avg = durs.reduce((a, b) => a + b, 0) / durs.length;
+        return { stage, avgDuration: Math.round(avg), count: durs.length };
+      })
+      .sort((a, b) => b.avgDuration - a.avgDuration)
+      .slice(0, 5)
+      .map((b) => ({
+        stage: b.stage,
+        avgDuration: b.avgDuration,
+        impact:
+          b.avgDuration > 600 ? "high" : b.avgDuration > 300 ? "medium" : "low",
+        suggestion:
+          b.avgDuration > 600
+            ? `${b.stage} averages ${Math.round(b.avgDuration / 60)}min — consider parallelization or caching`
+            : b.avgDuration > 300
+              ? `${b.stage} is moderately slow — review for optimization opportunities`
+              : `${b.stage} is performing well`,
+      }));
+
+    return new Response(JSON.stringify({ bottlenecks }), {
+      headers: { "Content-Type": "application/json", ...CORS_HEADERS },
+    });
+  }
+
+  // REST: Throughput trend (issues per hour, daily)
+  if (pathname === "/api/metrics/throughput-trend") {
+    const period = parseInt(url.searchParams.get("period") || "30");
+    const events = readEvents();
+    const now = Math.floor(Date.now() / 1000);
+    const cutoff = now - period * 86400;
+
+    const dailyMap: Record<string, number> = {};
+    for (let i = period - 1; i >= 0; i--) {
+      const d = new Date((now - i * 86400) * 1000);
+      dailyMap[d.toISOString().split("T")[0]] = 0;
+    }
+
+    for (const e of events) {
+      if ((e.ts_epoch || 0) < cutoff) continue;
+      if (e.type === "pipeline.completed" && e.result === "success") {
+        const dateKey = (e.ts || "").split("T")[0];
+        if (dateKey in dailyMap) dailyMap[dateKey]++;
+      }
+    }
+
+    const daily = Object.entries(dailyMap)
+      .sort(([a], [b]) => a.localeCompare(b))
+      .map(([date, count]) => ({
+        date,
+        throughput: Math.round((count / 24) * 100) / 100,
+      }));
+
+    return new Response(JSON.stringify({ daily }), {
+      headers: { "Content-Type": "application/json", ...CORS_HEADERS },
+    });
+  }
+
+  // REST: Capacity estimation
+  if (pathname === "/api/metrics/capacity") {
+    const daemonState = readDaemonState();
+    const events = readEvents();
+    const now = Math.floor(Date.now() / 1000);
+
+    // Queue depth
+    const queued = daemonState
+      ? ((daemonState.queued as Array<unknown>) || []).length
+      : 0;
+
+    // Calculate current rate (completions per hour in last 24h)
+    const oneDayAgo = now - 86400;
+    let completedLast24h = 0;
+    for (const e of events) {
+      if (
+        e.type === "pipeline.completed" &&
+        e.result === "success" &&
+        (e.ts_epoch || 0) >= oneDayAgo
+      ) {
+        completedLast24h++;
+      }
+    }
+    const currentRate = Math.round((completedLast24h / 24) * 100) / 100;
+    const estimatedClearTime =
+      currentRate > 0
+        ? `${Math.round(queued / currentRate)}h`
+        : queued > 0
+          ? "unknown"
+          : "0h";
+
+    return new Response(
+      JSON.stringify({
+        queueDepth: queued,
+        currentRate,
+        estimatedClearTime,
+      }),
+      { headers: { "Content-Type": "application/json", ...CORS_HEADERS } },
+    );
+  }
+
+  // ── Phase 5: Alerts + Bulk Actions + Emergency ──────────────
+
+  // REST: Computed alerts
+  if (pathname === "/api/alerts") {
+    const events = readEvents();
+    const daemonState = readDaemonState();
+    const costInfo = getCostInfo();
+    const now = Math.floor(Date.now() / 1000);
+    const alerts: Array<{
+      type: string;
+      severity: string;
+      message: string;
+      issue?: number;
+      actions?: string[];
+    }> = [];
+
+    // Stuck pipelines: no stage change > 30min
+    if (daemonState) {
+      const activeJobs =
+        (daemonState.active_jobs as Array<Record<string, unknown>>) || [];
+      for (const job of activeJobs) {
+        const issue = (job.issue as number) || 0;
+        // Find most recent stage event for this issue
+        let lastStageEpoch = 0;
+        for (const e of events) {
+          if (
+            e.issue === issue &&
+            (e.type === "stage.started" || e.type === "stage.completed")
+          ) {
+            lastStageEpoch = Math.max(lastStageEpoch, e.ts_epoch || 0);
+          }
+        }
+        if (lastStageEpoch > 0 && now - lastStageEpoch > 1800) {
+          alerts.push({
+            type: "stuck_pipeline",
+            severity: "warning",
+            message: `Pipeline for issue #${issue} has had no stage change for ${Math.round((now - lastStageEpoch) / 60)}min`,
+            issue,
+            actions: ["pause", "abort", "message"],
+          });
+        }
+      }
+    }
+
+    // Budget warning (>80%)
+    if (costInfo.pct_used > 80) {
+      alerts.push({
+        type: "budget_warning",
+        severity: costInfo.pct_used > 95 ? "critical" : "warning",
+        message: `Budget usage at ${costInfo.pct_used}% ($${costInfo.today_spent}/$${costInfo.daily_budget})`,
+        actions: ["pause_daemon"],
+      });
+    }
+
+    // Queue depth (>10)
+    const queueDepth = daemonState
+      ? ((daemonState.queued as Array<unknown>) || []).length
+      : 0;
+    if (queueDepth > 10) {
+      alerts.push({
+        type: "queue_depth",
+        severity: queueDepth > 20 ? "critical" : "warning",
+        message: `Queue depth is ${queueDepth} issues`,
+        actions: ["scale_up"],
+      });
+    }
+
+    // Failure spike (>3 failures/hr)
+    const oneHourAgo = now - 3600;
+    let failuresLastHour = 0;
+    for (const e of events) {
+      if (
+        e.type === "pipeline.completed" &&
+        e.result !== "success" &&
+        (e.ts_epoch || 0) >= oneHourAgo
+      ) {
+        failuresLastHour++;
+      }
+    }
+    if (failuresLastHour > 3) {
+      alerts.push({
+        type: "failure_spike",
+        severity: "critical",
+        message: `${failuresLastHour} pipeline failures in the last hour`,
+        actions: ["emergency_brake", "review_logs"],
+      });
+    }
+
+    // Stale heartbeat (>5min)
+    if (existsSync(HEARTBEAT_DIR)) {
+      try {
+        const files = readdirSync(HEARTBEAT_DIR).filter((f) =>
+          f.endsWith(".json"),
         );
+        for (const file of files) {
+          try {
+            const hb = JSON.parse(
+              readFileSync(join(HEARTBEAT_DIR, file), "utf-8"),
+            );
+            const updatedAt = hb.updated_at || "";
+            let hbEpoch = 0;
+            try {
+              hbEpoch = Math.floor(new Date(updatedAt).getTime() / 1000);
+            } catch {
+              /* ignore */
+            }
+            if (hbEpoch > 0 && now - hbEpoch > 300) {
+              const issue = (hb.issue as number) || 0;
+              alerts.push({
+                type: "stale_heartbeat",
+                severity: "warning",
+                message: `Agent heartbeat for ${file.replace(".json", "")} is ${Math.round((now - hbEpoch) / 60)}min stale`,
+                issue: issue || undefined,
+                actions: ["abort", "investigate"],
+              });
+            }
+          } catch {
+            // skip
+          }
+        }
+      } catch {
+        // ignore
+      }
+    }
 
-        // Cost estimate: use real historical average cost per pipeline
-        const costInfo = getCostInfo();
-        const totalCompleted =
-          (metricsHistory.total_completed || 0) +
-          (metricsHistory.total_failed || 0);
-        const avgCostPerPipeline =
-          totalCompleted > 0
-            ? (costInfo.total_spent || 0) / totalCompleted
-            : 2.5; // only fall back to 2.5 if no history at all
-        const estimated_cost =
-          avgCostPerPipeline * (1 - progressPct) + (pipeline.cost || 0);
+    return new Response(JSON.stringify({ alerts }), {
+      headers: { "Content-Type": "application/json", ...CORS_HEADERS },
+    });
+  }
 
-        return new Response(
-          JSON.stringify({
-            eta_s: Math.round(eta_s),
-            success_probability: Math.round(success_probability * 100) / 100,
-            estimated_cost: Math.round(estimated_cost * 100) / 100,
-          }),
-          {
-            headers: {
-              "Content-Type": "application/json",
-              ...CORS_HEADERS,
-            },
-          },
-        );
-      } catch (err) {
+  // REST: Predictions for a pipeline (ETA, success probability, cost estimate)
+  if (pathname.match(/^\/api\/predictions\/\d+$/) && req.method === "GET") {
+    const issueNum = parseInt(pathname.split("/")[3] || "0");
+    if (!issueNum || isNaN(issueNum)) {
+      return new Response(JSON.stringify({ error: "Invalid issue" }), {
+        status: 400,
+        headers: { "Content-Type": "application/json", ...CORS_HEADERS },
+      });
+    }
+
+    try {
+      const fleetState = getFleetState();
+      const pipeline = fleetState.pipelines?.find(
+        (p: any) => p.issue === issueNum,
+      );
+
+      if (!pipeline) {
         return new Response(JSON.stringify({}), {
           headers: { "Content-Type": "application/json", ...CORS_HEADERS },
         });
       }
-    }
 
-    // REST: Emergency brake — pause all active pipelines + clear queue
-    if (pathname === "/api/emergency-brake" && req.method === "POST") {
-      try {
-        const daemonState = readDaemonState();
-        let paused = 0;
-        let queued = 0;
+      // Compute predictions from real historical data
+      const metricsHistory = getMetricsHistory(30);
+      const successRate =
+        metricsHistory.success_rate != null
+          ? metricsHistory.success_rate / 100
+          : 0.8;
+      const stagesDone = pipeline.stagesDone?.length || 0;
 
-        if (daemonState) {
-          const activeJobs =
-            (daemonState.active_jobs as Array<Record<string, unknown>>) || [];
-          for (const job of activeJobs) {
-            const pid = (job.pid as number) || 0;
-            if (pid) {
-              try {
-                signalPid(pid, "SIGSTOP");
-                paused++;
-              } catch {
-                // process may already be gone
-              }
-            }
-          }
-          queued = ((daemonState.queued as Array<unknown>) || []).length;
+      // Use real per-stage durations for ETA calculation
+      const stageDurations = metricsHistory.stage_durations || {};
+      const allStages = [
+        "intake",
+        "plan",
+        "design",
+        "build",
+        "test",
+        "review",
+        "merge",
+      ];
+      const currentStageIdx = allStages.indexOf(pipeline.stage || "intake");
+      let remainingTime = 0;
+
+      // Sum average durations for stages not yet completed
+      for (let i = currentStageIdx; i < allStages.length; i++) {
+        const stageName = allStages[i];
+        const stageDur = stageDurations[stageName];
+        if (typeof stageDur === "number" && stageDur > 0) {
+          remainingTime += stageDur;
+        } else {
+          // Fallback: use overall average divided by stage count
+          const avgDuration = metricsHistory.avg_duration_s || 600;
+          remainingTime += avgDuration / allStages.length;
         }
-
-        appendAuditLog("emergency-brake", { paused, queued });
-        return new Response(JSON.stringify({ paused, queued }), {
-          headers: { "Content-Type": "application/json", ...CORS_HEADERS },
-        });
-      } catch (err) {
-        return new Response(JSON.stringify({ error: String(err) }), {
-          status: 500,
-          headers: { "Content-Type": "application/json", ...CORS_HEADERS },
-        });
       }
-    }
 
-    // ── Machine Management endpoints ──────────────────────────────
-
-    // POST /api/machines — Register a new machine
-    if (pathname === "/api/machines" && req.method === "POST") {
-      try {
-        const body = (await req.json()) as Record<string, unknown>;
-        const name = (body.name as string) || "";
-        const host = (body.host as string) || "";
-        if (!name || !host) {
-          return new Response(
-            JSON.stringify({ error: "name and host are required" }),
-            {
-              status: 400,
-              headers: { "Content-Type": "application/json", ...CORS_HEADERS },
-            },
-          );
+      // For the current stage, subtract time already spent
+      if (pipeline.elapsed_s && stagesDone > 0) {
+        const completedDurs = pipeline.stagesDone || [];
+        let completedTime = 0;
+        for (const sd of completedDurs) {
+          completedTime += (sd as any).duration_s || 0;
         }
-        const fieldError = validateMachineFields(body);
-        if (fieldError) {
-          return new Response(JSON.stringify({ error: fieldError }), {
-            status: 400,
-            headers: { "Content-Type": "application/json", ...CORS_HEADERS },
-          });
-        }
-        const data = readMachinesFile();
-        if (data.machines.some((m) => (m.name as string) === name)) {
-          return new Response(
-            JSON.stringify({ error: `Machine "${name}" already exists` }),
-            {
-              status: 409,
-              headers: { "Content-Type": "application/json", ...CORS_HEADERS },
-            },
-          );
-        }
-        const newMachine: Record<string, unknown> = {
-          name,
-          host,
-          role: (body.role as string) || "worker",
-          max_workers: (body.max_workers as number) || 4,
-          ssh_user: (body.ssh_user as string) || undefined,
-          shipwright_path: (body.shipwright_path as string) || undefined,
-          registered_at: new Date().toISOString(),
-        };
-        data.machines.push(newMachine);
-        writeMachinesFile(data);
-        const agents = getAgents();
-        return new Response(
-          JSON.stringify(enrichMachineHealth(newMachine, agents)),
-          {
-            headers: { "Content-Type": "application/json", ...CORS_HEADERS },
-          },
+        const currentStageElapsed = Math.max(
+          0,
+          (pipeline.elapsed_s || 0) - completedTime,
         );
-      } catch (err) {
-        return new Response(JSON.stringify({ error: String(err) }), {
-          status: 500,
-          headers: { "Content-Type": "application/json", ...CORS_HEADERS },
-        });
+        remainingTime = Math.max(0, remainingTime - currentStageElapsed);
       }
-    }
 
-    // GET /api/machines — List all machines with enriched health
-    if (pathname === "/api/machines" && req.method === "GET") {
-      return new Response(JSON.stringify(getMachines()), {
+      const eta_s = Math.max(0, Math.round(remainingTime));
+      const progressPct =
+        currentStageIdx >= 0 ? currentStageIdx / allStages.length : 0;
+
+      // Success probability: starts at historical rate, decreases with iterations
+      const iterRatio =
+        (pipeline.iteration || 0) / (pipeline.maxIterations || 20);
+      const success_probability = Math.max(
+        0.05,
+        successRate * (1 - iterRatio * 0.5),
+      );
+
+      // Cost estimate: use real historical average cost per pipeline
+      const costInfo = getCostInfo();
+      const totalCompleted =
+        (metricsHistory.total_completed || 0) +
+        (metricsHistory.total_failed || 0);
+      const avgCostPerPipeline =
+        totalCompleted > 0 ? (costInfo.total_spent || 0) / totalCompleted : 2.5; // only fall back to 2.5 if no history at all
+      const estimated_cost =
+        avgCostPerPipeline * (1 - progressPct) + (pipeline.cost || 0);
+
+      return new Response(
+        JSON.stringify({
+          eta_s: Math.round(eta_s),
+          success_probability: Math.round(success_probability * 100) / 100,
+          estimated_cost: Math.round(estimated_cost * 100) / 100,
+        }),
+        {
+          headers: {
+            "Content-Type": "application/json",
+            ...CORS_HEADERS,
+          },
+        },
+      );
+    } catch (err) {
+      return new Response(JSON.stringify({}), {
         headers: { "Content-Type": "application/json", ...CORS_HEADERS },
       });
     }
+  }
 
-    // PATCH /api/machines/{name} — Scale workers or update fields
-    if (
-      pathname.startsWith("/api/machines/") &&
-      !pathname.includes("/health-check") &&
-      req.method === "PATCH"
-    ) {
-      const machineName = decodeURIComponent(pathname.split("/")[3] || "");
-      if (!machineName) {
+  // REST: Emergency brake — pause all active pipelines + clear queue
+  if (pathname === "/api/emergency-brake" && req.method === "POST") {
+    try {
+      const daemonState = readDaemonState();
+      let paused = 0;
+      let queued = 0;
+
+      if (daemonState) {
+        const activeJobs =
+          (daemonState.active_jobs as Array<Record<string, unknown>>) || [];
+        for (const job of activeJobs) {
+          const pid = (job.pid as number) || 0;
+          if (pid) {
+            try {
+              signalPid(pid, "SIGSTOP");
+              paused++;
+            } catch {
+              // process may already be gone
+            }
+          }
+        }
+        queued = ((daemonState.queued as Array<unknown>) || []).length;
+      }
+
+      appendAuditLog("emergency-brake", { paused, queued });
+      return new Response(JSON.stringify({ paused, queued }), {
+        headers: { "Content-Type": "application/json", ...CORS_HEADERS },
+      });
+    } catch (err) {
+      return new Response(JSON.stringify({ error: String(err) }), {
+        status: 500,
+        headers: { "Content-Type": "application/json", ...CORS_HEADERS },
+      });
+    }
+  }
+
+  // ── Machine Management endpoints ──────────────────────────────
+
+  // POST /api/machines — Register a new machine
+  if (pathname === "/api/machines" && req.method === "POST") {
+    try {
+      const body = (await req.json()) as Record<string, unknown>;
+      const name = (body.name as string) || "";
+      const host = (body.host as string) || "";
+      if (!name || !host) {
         return new Response(
-          JSON.stringify({ error: "Machine name is required" }),
+          JSON.stringify({ error: "name and host are required" }),
           {
             status: 400,
             headers: { "Content-Type": "application/json", ...CORS_HEADERS },
           },
         );
       }
-      try {
-        const body = (await req.json()) as Record<string, unknown>;
-        const fieldError = validateMachineFields(body);
-        if (fieldError) {
-          return new Response(JSON.stringify({ error: fieldError }), {
-            status: 400,
-            headers: { "Content-Type": "application/json", ...CORS_HEADERS },
-          });
-        }
-        const data = readMachinesFile();
-        const idx = data.machines.findIndex(
-          (m) => (m.name as string) === machineName,
-        );
-        if (idx === -1) {
-          return new Response(
-            JSON.stringify({ error: `Machine "${machineName}" not found` }),
-            {
-              status: 400,
-              headers: { "Content-Type": "application/json", ...CORS_HEADERS },
-            },
-          );
-        }
-        // Update allowed fields
-        if (body.max_workers !== undefined)
-          data.machines[idx].max_workers = body.max_workers;
-        if (body.role !== undefined) data.machines[idx].role = body.role;
-        if (body.ssh_user !== undefined)
-          data.machines[idx].ssh_user = body.ssh_user;
-        if (body.shipwright_path !== undefined)
-          data.machines[idx].shipwright_path = body.shipwright_path;
-
-        // If scaling, attempt to send command to remote machine
-        if (body.max_workers !== undefined) {
-          const machine = data.machines[idx];
-          const sshUser = (machine.ssh_user as string) || "";
-          const mHost = (machine.host as string) || "";
-          const swPath = (machine.shipwright_path as string) || "shipwright";
-          // Values may come from an older machines.json, so re-validate here.
-          if (
-            isValidSshUser(sshUser) &&
-            isValidSshHost(mHost) &&
-            isValidShipwrightPath(swPath) &&
-            isValidWorkerCount(body.max_workers) &&
-            mHost !== "localhost" &&
-            mHost !== "127.0.0.1"
-          ) {
-            try {
-              execFileSync(
-                "ssh",
-                sshArgv(
-                  sshUser,
-                  mHost,
-                  `${swPath} daemon scale ${body.max_workers}`,
-                ),
-                { timeout: 10000, stdio: ["pipe", "pipe", "ignore"] },
-              );
-            } catch {
-              // Remote scale command failed — update saved anyway
-            }
-          }
-        }
-
-        writeMachinesFile(data);
-        const agents = getAgents();
-        return new Response(
-          JSON.stringify(enrichMachineHealth(data.machines[idx], agents)),
-          {
-            headers: { "Content-Type": "application/json", ...CORS_HEADERS },
-          },
-        );
-      } catch (err) {
-        return new Response(JSON.stringify({ error: String(err) }), {
-          status: 500,
+      const fieldError = validateMachineFields(body);
+      if (fieldError) {
+        return new Response(JSON.stringify({ error: fieldError }), {
+          status: 400,
           headers: { "Content-Type": "application/json", ...CORS_HEADERS },
         });
       }
-    }
-
-    // POST /api/machines/{name}/health-check — On-demand health check
-    if (
-      pathname.match(/^\/api\/machines\/[^/]+\/health-check$/) &&
-      req.method === "POST"
-    ) {
-      const machineName = decodeURIComponent(pathname.split("/")[3] || "");
-      try {
-        const data = readMachinesFile();
-        const machine = data.machines.find(
-          (m) => (m.name as string) === machineName,
+      const data = readMachinesFile();
+      if (data.machines.some((m) => (m.name as string) === name)) {
+        return new Response(
+          JSON.stringify({ error: `Machine "${name}" already exists` }),
+          {
+            status: 409,
+            headers: { "Content-Type": "application/json", ...CORS_HEADERS },
+          },
         );
-        if (!machine) {
-          return new Response(
-            JSON.stringify({ error: `Machine "${machineName}" not found` }),
-            {
-              status: 400,
-              headers: { "Content-Type": "application/json", ...CORS_HEADERS },
-            },
-          );
-        }
+      }
+      const newMachine: Record<string, unknown> = {
+        name,
+        host,
+        role: (body.role as string) || "worker",
+        max_workers: (body.max_workers as number) || 4,
+        ssh_user: (body.ssh_user as string) || undefined,
+        shipwright_path: (body.shipwright_path as string) || undefined,
+        registered_at: new Date().toISOString(),
+      };
+      data.machines.push(newMachine);
+      writeMachinesFile(data);
+      const agents = getAgents();
+      return new Response(
+        JSON.stringify(enrichMachineHealth(newMachine, agents)),
+        {
+          headers: { "Content-Type": "application/json", ...CORS_HEADERS },
+        },
+      );
+    } catch (err) {
+      return new Response(JSON.stringify({ error: String(err) }), {
+        status: 500,
+        headers: { "Content-Type": "application/json", ...CORS_HEADERS },
+      });
+    }
+  }
 
+  // GET /api/machines — List all machines with enriched health
+  if (pathname === "/api/machines" && req.method === "GET") {
+    return new Response(JSON.stringify(getMachines()), {
+      headers: { "Content-Type": "application/json", ...CORS_HEADERS },
+    });
+  }
+
+  // PATCH /api/machines/{name} — Scale workers or update fields
+  if (
+    pathname.startsWith("/api/machines/") &&
+    !pathname.includes("/health-check") &&
+    req.method === "PATCH"
+  ) {
+    const machineName = decodeURIComponent(pathname.split("/")[3] || "");
+    if (!machineName) {
+      return new Response(
+        JSON.stringify({ error: "Machine name is required" }),
+        {
+          status: 400,
+          headers: { "Content-Type": "application/json", ...CORS_HEADERS },
+        },
+      );
+    }
+    try {
+      const body = (await req.json()) as Record<string, unknown>;
+      const fieldError = validateMachineFields(body);
+      if (fieldError) {
+        return new Response(JSON.stringify({ error: fieldError }), {
+          status: 400,
+          headers: { "Content-Type": "application/json", ...CORS_HEADERS },
+        });
+      }
+      const data = readMachinesFile();
+      const idx = data.machines.findIndex(
+        (m) => (m.name as string) === machineName,
+      );
+      if (idx === -1) {
+        return new Response(
+          JSON.stringify({ error: `Machine "${machineName}" not found` }),
+          {
+            status: 400,
+            headers: { "Content-Type": "application/json", ...CORS_HEADERS },
+          },
+        );
+      }
+      // Update allowed fields
+      if (body.max_workers !== undefined)
+        data.machines[idx].max_workers = body.max_workers;
+      if (body.role !== undefined) data.machines[idx].role = body.role;
+      if (body.ssh_user !== undefined)
+        data.machines[idx].ssh_user = body.ssh_user;
+      if (body.shipwright_path !== undefined)
+        data.machines[idx].shipwright_path = body.shipwright_path;
+
+      // If scaling, attempt to send command to remote machine
+      if (body.max_workers !== undefined) {
+        const machine = data.machines[idx];
         const sshUser = (machine.ssh_user as string) || "";
         const mHost = (machine.host as string) || "";
         const swPath = (machine.shipwright_path as string) || "shipwright";
-        let daemonRunning = false;
-        let reachable = false;
+        // Values may come from an older machines.json, so re-validate here.
+        scaleRemoteDaemon(sshUser, mHost, swPath, body.max_workers as number);
+      }
 
-        if (!mHost || mHost === "localhost" || mHost === "127.0.0.1") {
-          // Local machine — check daemon state directly
-          reachable = true;
-          try {
-            const dState = readFileOr(DAEMON_STATE, "");
-            if (dState) {
-              const parsed = JSON.parse(dState);
-              daemonRunning = !!parsed.pid;
-            }
-          } catch {
-            // ignore
-          }
-        } else if (
-          isValidSshUser(sshUser) &&
-          isValidSshHost(mHost) &&
-          isValidShipwrightPath(swPath)
-        ) {
-          try {
-            // The quoted remote command is run by the remote shell (as before);
-            // its only variable part, swPath, is restricted to shell-inert chars.
-            const result = execFileSync(
-              "ssh",
-              sshArgv(
-                sshUser,
-                mHost,
-                `${swPath} ps 2>/dev/null || echo OFFLINE`,
-                ["-o", "BatchMode=yes"],
-              ),
-              { timeout: 10000, encoding: "utf-8" },
-            );
-            reachable = true;
-            daemonRunning =
-              !result.includes("OFFLINE") && !result.includes("No daemon");
-          } catch {
-            reachable = false;
-          }
-        }
+      writeMachinesFile(data);
+      const agents = getAgents();
+      return new Response(
+        JSON.stringify(enrichMachineHealth(data.machines[idx], agents)),
+        {
+          headers: { "Content-Type": "application/json", ...CORS_HEADERS },
+        },
+      );
+    } catch (err) {
+      return new Response(JSON.stringify({ error: String(err) }), {
+        status: 500,
+        headers: { "Content-Type": "application/json", ...CORS_HEADERS },
+      });
+    }
+  }
 
-        // Save health data
-        let healthData: Record<string, Record<string, unknown>> = {};
+  // POST /api/machines/{name}/health-check — On-demand health check
+  if (
+    pathname.match(/^\/api\/machines\/[^/]+\/health-check$/) &&
+    req.method === "POST"
+  ) {
+    const machineName = decodeURIComponent(pathname.split("/")[3] || "");
+    try {
+      const data = readMachinesFile();
+      const machine = data.machines.find(
+        (m) => (m.name as string) === machineName,
+      );
+      if (!machine) {
+        return new Response(
+          JSON.stringify({ error: `Machine "${machineName}" not found` }),
+          {
+            status: 400,
+            headers: { "Content-Type": "application/json", ...CORS_HEADERS },
+          },
+        );
+      }
+
+      const sshUser = (machine.ssh_user as string) || "";
+      const mHost = (machine.host as string) || "";
+      const swPath = (machine.shipwright_path as string) || "shipwright";
+      let daemonRunning = false;
+      let reachable = false;
+
+      if (!mHost || mHost === "localhost" || mHost === "127.0.0.1") {
+        // Local machine — check daemon state directly
+        reachable = true;
         try {
-          if (existsSync(MACHINE_HEALTH_FILE)) {
-            healthData = JSON.parse(readFileSync(MACHINE_HEALTH_FILE, "utf-8"));
+          const dState = readFileOr(DAEMON_STATE, "");
+          if (dState) {
+            const parsed = JSON.parse(dState);
+            daemonRunning = !!parsed.pid;
           }
         } catch {
           // ignore
         }
-        healthData[machineName] = {
-          daemon_running: daemonRunning,
+      } else {
+        const remote = checkRemoteDaemonHealth(sshUser, mHost, swPath);
+        reachable = remote.reachable;
+        daemonRunning = remote.daemonRunning;
+      }
+
+      // Save health data
+      let healthData: Record<string, Record<string, unknown>> = {};
+      try {
+        if (existsSync(MACHINE_HEALTH_FILE)) {
+          healthData = JSON.parse(readFileSync(MACHINE_HEALTH_FILE, "utf-8"));
+        }
+      } catch {
+        // ignore
+      }
+      healthData[machineName] = {
+        daemon_running: daemonRunning,
+        reachable,
+        last_check: new Date().toISOString(),
+      };
+      const healthTmp = MACHINE_HEALTH_FILE + ".tmp";
+      writeFileSync(healthTmp, JSON.stringify(healthData, null, 2), "utf-8");
+      renameSync(healthTmp, MACHINE_HEALTH_FILE);
+
+      const agents = getAgents();
+      return new Response(
+        JSON.stringify({
+          machine: enrichMachineHealth(machine, agents),
           reachable,
-          last_check: new Date().toISOString(),
-        };
-        const healthTmp = MACHINE_HEALTH_FILE + ".tmp";
-        writeFileSync(healthTmp, JSON.stringify(healthData, null, 2), "utf-8");
-        renameSync(healthTmp, MACHINE_HEALTH_FILE);
-
-        const agents = getAgents();
-        return new Response(
-          JSON.stringify({
-            machine: enrichMachineHealth(machine, agents),
-            reachable,
-            daemon_running: daemonRunning,
-            checked_at: new Date().toISOString(),
-          }),
-          { headers: { "Content-Type": "application/json", ...CORS_HEADERS } },
-        );
-      } catch (err) {
-        return new Response(JSON.stringify({ error: String(err) }), {
-          status: 500,
-          headers: { "Content-Type": "application/json", ...CORS_HEADERS },
-        });
-      }
+          daemon_running: daemonRunning,
+          checked_at: new Date().toISOString(),
+        }),
+        { headers: { "Content-Type": "application/json", ...CORS_HEADERS } },
+      );
+    } catch (err) {
+      return new Response(JSON.stringify({ error: String(err) }), {
+        status: 500,
+        headers: { "Content-Type": "application/json", ...CORS_HEADERS },
+      });
     }
+  }
 
-    // DELETE /api/machines/{name} — Remove a machine
-    if (pathname.startsWith("/api/machines/") && req.method === "DELETE") {
-      const machineName = decodeURIComponent(pathname.split("/")[3] || "");
-      if (!machineName) {
+  // DELETE /api/machines/{name} — Remove a machine
+  if (pathname.startsWith("/api/machines/") && req.method === "DELETE") {
+    const machineName = decodeURIComponent(pathname.split("/")[3] || "");
+    if (!machineName) {
+      return new Response(
+        JSON.stringify({ error: "Machine name is required" }),
+        {
+          status: 400,
+          headers: { "Content-Type": "application/json", ...CORS_HEADERS },
+        },
+      );
+    }
+    try {
+      const data = readMachinesFile();
+      const idx = data.machines.findIndex(
+        (m) => (m.name as string) === machineName,
+      );
+      if (idx === -1) {
         return new Response(
-          JSON.stringify({ error: "Machine name is required" }),
+          JSON.stringify({ error: `Machine "${machineName}" not found` }),
           {
             status: 400,
             headers: { "Content-Type": "application/json", ...CORS_HEADERS },
           },
         );
       }
-      try {
-        const data = readMachinesFile();
-        const idx = data.machines.findIndex(
-          (m) => (m.name as string) === machineName,
-        );
-        if (idx === -1) {
-          return new Response(
-            JSON.stringify({ error: `Machine "${machineName}" not found` }),
-            {
-              status: 400,
-              headers: { "Content-Type": "application/json", ...CORS_HEADERS },
-            },
-          );
-        }
-        data.machines.splice(idx, 1);
-        writeMachinesFile(data);
+      data.machines.splice(idx, 1);
+      writeMachinesFile(data);
+      return new Response(JSON.stringify({ ok: true, removed: machineName }), {
+        headers: { "Content-Type": "application/json", ...CORS_HEADERS },
+      });
+    } catch (err) {
+      return new Response(JSON.stringify({ error: String(err) }), {
+        status: 500,
+        headers: { "Content-Type": "application/json", ...CORS_HEADERS },
+      });
+    }
+  }
+
+  // POST /api/join-token — Generate a join token and command
+  if (pathname === "/api/join-token" && req.method === "POST") {
+    try {
+      const body = (await req.json()) as Record<string, unknown>;
+      const maxWorkers = (body.max_workers as number) || 4;
+      const label = (body.label as string) || "";
+      const token = crypto.randomUUID();
+      const dashboardUrl = validateDashboardUrl(`${url.protocol}//${url.host}`);
+      if (!dashboardUrl) {
         return new Response(
-          JSON.stringify({ ok: true, removed: machineName }),
+          JSON.stringify({ error: "invalid dashboard host" }),
           {
+            status: 400,
             headers: { "Content-Type": "application/json", ...CORS_HEADERS },
           },
         );
-      } catch (err) {
-        return new Response(JSON.stringify({ error: String(err) }), {
-          status: 500,
-          headers: { "Content-Type": "application/json", ...CORS_HEADERS },
-        });
       }
-    }
 
-    // POST /api/join-token — Generate a join token and command
-    if (pathname === "/api/join-token" && req.method === "POST") {
+      // Save token
+      let tokens: Array<Record<string, unknown>> = [];
       try {
-        const body = (await req.json()) as Record<string, unknown>;
-        const maxWorkers = (body.max_workers as number) || 4;
-        const label = (body.label as string) || "";
-        const token = crypto.randomUUID();
-        const dashboardUrl = validateDashboardUrl(`${url.protocol}//${url.host}`);
-        if (!dashboardUrl) {
-          return new Response(JSON.stringify({ error: "invalid dashboard host" }), {
-            status: 400,
-            headers: { "Content-Type": "application/json", ...CORS_HEADERS },
-          });
+        if (existsSync(JOIN_TOKENS_FILE)) {
+          const raw = readFileSync(JOIN_TOKENS_FILE, "utf-8");
+          tokens = JSON.parse(raw);
         }
+      } catch {
+        tokens = [];
+      }
+      tokens.push({
+        token,
+        label,
+        max_workers: maxWorkers,
+        created_at: new Date().toISOString(),
+        used: false,
+      });
+      const tokensTmp = JOIN_TOKENS_FILE + ".tmp";
+      writeFileSync(tokensTmp, JSON.stringify(tokens, null, 2), {
+        encoding: "utf-8",
+        mode: 0o600,
+      });
+      renameSync(tokensTmp, JOIN_TOKENS_FILE);
 
-        // Save token
-        let tokens: Array<Record<string, unknown>> = [];
-        try {
-          if (existsSync(JOIN_TOKENS_FILE)) {
-            const raw = readFileSync(JOIN_TOKENS_FILE, "utf-8");
-            tokens = JSON.parse(raw);
-          }
-        } catch {
-          tokens = [];
-        }
-        tokens.push({
+      // The URL has no token: the join command prompts for it and sends it in a header.
+      const joinUrl = `${dashboardUrl}/api/join`;
+      const joinCmd = joinCommand(dashboardUrl);
+
+      return new Response(
+        JSON.stringify({
           token,
-          label,
+          join_url: joinUrl,
+          join_cmd: joinCmd,
           max_workers: maxWorkers,
-          created_at: new Date().toISOString(),
-          used: false,
-        });
-        const tokensTmp = JOIN_TOKENS_FILE + ".tmp";
-        writeFileSync(tokensTmp, JSON.stringify(tokens, null, 2), { encoding: "utf-8", mode: 0o600 });
-        renameSync(tokensTmp, JOIN_TOKENS_FILE);
-
-        // The URL has no token: the join command prompts for it and sends it in a header.
-        const joinUrl = `${dashboardUrl}/api/join`;
-        const joinCmd = joinCommand(dashboardUrl);
-
-        return new Response(
-          JSON.stringify({
-            token,
-            join_url: joinUrl,
-            join_cmd: joinCmd,
-            max_workers: maxWorkers,
-          }),
-          {
-            headers: {
-              "Content-Type": "application/json",
-              "Cache-Control": "no-store",
-              ...CORS_HEADERS,
-            },
-          },
-        );
-      } catch (err) {
-        return new Response(JSON.stringify({ error: String(err) }), {
-          status: 500,
-          headers: { "Content-Type": "application/json", ...CORS_HEADERS },
-        });
-      }
-    }
-
-    // GET /api/join-tokens — List join token metadata only (raw tokens are shown once on creation)
-    if (pathname === "/api/join-tokens" && req.method === "GET") {
-      try {
-        const tokens = sanitizeJoinTokenMetadata(readJoinTokensFile());
-        return new Response(JSON.stringify(tokens), {
+        }),
+        {
           headers: {
             "Content-Type": "application/json",
             "Cache-Control": "no-store",
             ...CORS_HEADERS,
           },
-        });
-      } catch (err) {
-        return new Response(JSON.stringify({ error: String(err) }), {
-          status: 500,
-          headers: { "Content-Type": "application/json", ...CORS_HEADERS },
-        });
-      }
-    }
-
-    // ── Daemon Control endpoints ─────────────────────────────────
-
-    // POST /api/daemon/start — Start daemon in background
-    if (pathname === "/api/daemon/start" && req.method === "POST") {
-      try {
-        execSync("shipwright daemon start --detach", {
-          timeout: 10000,
-          stdio: "pipe",
-        });
-        appendAuditLog("daemon-control", { action: "start" });
-        return new Response(JSON.stringify({ ok: true, action: "started" }), {
-          headers: { "Content-Type": "application/json", ...CORS_HEADERS },
-        });
-      } catch (err) {
-        return new Response(JSON.stringify({ ok: false, error: String(err) }), {
-          status: 500,
-          headers: { "Content-Type": "application/json", ...CORS_HEADERS },
-        });
-      }
-    }
-
-    // POST /api/daemon/stop — Stop daemon by PID
-    if (pathname === "/api/daemon/stop" && req.method === "POST") {
-      try {
-        let pid = 0;
-        try {
-          if (existsSync(DAEMON_STATE)) {
-            const state = JSON.parse(readFileSync(DAEMON_STATE, "utf-8"));
-            pid = state.pid || 0;
-          }
-        } catch {
-          // state file may be corrupt
-        }
-        if (pid > 0) {
-          try {
-            signalPid(pid, "SIGTERM");
-          } catch {
-            // process may already be gone
-          }
-        }
-        // Also try the daemon stop command
-        try {
-          execSync("shipwright daemon stop", { timeout: 10000, stdio: "pipe" });
-        } catch {
-          // may fail if already stopped
-        }
-        return new Response(
-          JSON.stringify({ ok: true, action: "stopped", pid }),
-          {
-            headers: { "Content-Type": "application/json", ...CORS_HEADERS },
-          },
-        );
-      } catch (err) {
-        return new Response(JSON.stringify({ ok: false, error: String(err) }), {
-          status: 500,
-          headers: { "Content-Type": "application/json", ...CORS_HEADERS },
-        });
-      }
-    }
-
-    // POST /api/daemon/pause — Pause daemon polling
-    if (pathname === "/api/daemon/pause" && req.method === "POST") {
-      try {
-        const flagPath = join(HOME, ".shipwright", "daemon-pause.flag");
-        const dir = join(HOME, ".shipwright");
-        if (!existsSync(dir)) mkdirSync(dir, { recursive: true });
-        writeFileSync(
-          flagPath,
-          JSON.stringify({ paused: true, at: new Date().toISOString() }),
-        );
-        return new Response(JSON.stringify({ ok: true, action: "paused" }), {
-          headers: { "Content-Type": "application/json", ...CORS_HEADERS },
-        });
-      } catch (err) {
-        return new Response(JSON.stringify({ ok: false, error: String(err) }), {
-          status: 500,
-          headers: { "Content-Type": "application/json", ...CORS_HEADERS },
-        });
-      }
-    }
-
-    // POST /api/daemon/resume — Resume daemon polling
-    if (pathname === "/api/daemon/resume" && req.method === "POST") {
-      try {
-        const flagPath = join(HOME, ".shipwright", "daemon-pause.flag");
-        if (existsSync(flagPath)) {
-          unlinkSync(flagPath);
-        }
-        return new Response(JSON.stringify({ ok: true, action: "resumed" }), {
-          headers: { "Content-Type": "application/json", ...CORS_HEADERS },
-        });
-      } catch (err) {
-        return new Response(JSON.stringify({ ok: false, error: String(err) }), {
-          status: 500,
-          headers: { "Content-Type": "application/json", ...CORS_HEADERS },
-        });
-      }
-    }
-
-    // GET /api/notifications/config — Return notification configuration
-    if (pathname === "/api/notifications/config" && req.method === "GET") {
-      return new Response(JSON.stringify(loadNotificationConfig()), {
+        },
+      );
+    } catch (err) {
+      return new Response(JSON.stringify({ error: String(err) }), {
+        status: 500,
         headers: { "Content-Type": "application/json", ...CORS_HEADERS },
       });
     }
+  }
 
-    // POST /api/notifications/config — Update notification configuration
-    if (pathname === "/api/notifications/config" && req.method === "POST") {
-      try {
-        const body = (await req.json()) as Partial<NotificationConfig>;
-        const current = loadNotificationConfig();
-        if (body.enabled !== undefined) current.enabled = body.enabled;
-        if (body.webhooks) current.webhooks = body.webhooks;
-        saveNotificationConfig(current);
-        return new Response(JSON.stringify({ ok: true, config: current }), {
-          headers: { "Content-Type": "application/json", ...CORS_HEADERS },
-        });
-      } catch (err) {
-        return new Response(JSON.stringify({ error: String(err) }), {
-          status: 400,
-          headers: { "Content-Type": "application/json", ...CORS_HEADERS },
-        });
-      }
-    }
-
-    // POST /api/notifications/webhook — Add a single webhook
-    if (pathname === "/api/notifications/webhook" && req.method === "POST") {
-      try {
-        const body = (await req.json()) as {
-          url: string;
-          label?: string;
-          events?: string[];
-        };
-        if (!body.url) throw new Error("url is required");
-        const config = loadNotificationConfig();
-        config.webhooks.push({
-          url: body.url,
-          label: body.label || new URL(body.url).hostname,
-          events: body.events || ["all"],
-          created_at: new Date().toISOString(),
-        });
-        config.enabled = true;
-        saveNotificationConfig(config);
-        return new Response(JSON.stringify({ ok: true }), {
-          headers: { "Content-Type": "application/json", ...CORS_HEADERS },
-        });
-      } catch (err) {
-        return new Response(JSON.stringify({ error: String(err) }), {
-          status: 400,
-          headers: { "Content-Type": "application/json", ...CORS_HEADERS },
-        });
-      }
-    }
-
-    // DELETE /api/notifications/webhook — Remove a webhook by URL
-    if (pathname === "/api/notifications/webhook" && req.method === "DELETE") {
-      try {
-        const body = (await req.json()) as { url: string };
-        const config = loadNotificationConfig();
-        config.webhooks = config.webhooks.filter((w) => w.url !== body.url);
-        if (config.webhooks.length === 0) config.enabled = false;
-        saveNotificationConfig(config);
-        return new Response(JSON.stringify({ ok: true }), {
-          headers: { "Content-Type": "application/json", ...CORS_HEADERS },
-        });
-      } catch (err) {
-        return new Response(JSON.stringify({ error: String(err) }), {
-          status: 400,
-          headers: { "Content-Type": "application/json", ...CORS_HEADERS },
-        });
-      }
-    }
-
-    // POST /api/notifications/test — Send a test notification
-    if (pathname === "/api/notifications/test" && req.method === "POST") {
-      await sendNotifications("test", {
-        message: "Test notification from Fleet Command",
+  // GET /api/join-tokens — List join token metadata only (raw tokens are shown once on creation)
+  if (pathname === "/api/join-tokens" && req.method === "GET") {
+    try {
+      const tokens = sanitizeJoinTokenMetadata(readJoinTokensFile());
+      return new Response(JSON.stringify(tokens), {
+        headers: {
+          "Content-Type": "application/json",
+          "Cache-Control": "no-store",
+          ...CORS_HEADERS,
+        },
       });
+    } catch (err) {
+      return new Response(JSON.stringify({ error: String(err) }), {
+        status: 500,
+        headers: { "Content-Type": "application/json", ...CORS_HEADERS },
+      });
+    }
+  }
+
+  // ── Daemon Control endpoints ─────────────────────────────────
+
+  // POST /api/daemon/start — Start daemon in background
+  if (pathname === "/api/daemon/start" && req.method === "POST") {
+    try {
+      startLocalDaemon();
+      appendAuditLog("daemon-control", { action: "start" });
+      return new Response(JSON.stringify({ ok: true, action: "started" }), {
+        headers: { "Content-Type": "application/json", ...CORS_HEADERS },
+      });
+    } catch (err) {
+      return new Response(JSON.stringify({ ok: false, error: String(err) }), {
+        status: 500,
+        headers: { "Content-Type": "application/json", ...CORS_HEADERS },
+      });
+    }
+  }
+
+  // POST /api/daemon/stop — Stop daemon by PID
+  if (pathname === "/api/daemon/stop" && req.method === "POST") {
+    try {
+      let pid = 0;
+      try {
+        if (existsSync(DAEMON_STATE)) {
+          const state = JSON.parse(readFileSync(DAEMON_STATE, "utf-8"));
+          pid = state.pid || 0;
+        }
+      } catch {
+        // state file may be corrupt
+      }
+      if (pid > 0) {
+        try {
+          signalPid(pid, "SIGTERM");
+        } catch {
+          // process may already be gone
+        }
+      }
+      // Also try the daemon stop command
+      try {
+        stopLocalDaemon();
+      } catch {
+        // may fail if already stopped
+      }
+      return new Response(
+        JSON.stringify({ ok: true, action: "stopped", pid }),
+        {
+          headers: { "Content-Type": "application/json", ...CORS_HEADERS },
+        },
+      );
+    } catch (err) {
+      return new Response(JSON.stringify({ ok: false, error: String(err) }), {
+        status: 500,
+        headers: { "Content-Type": "application/json", ...CORS_HEADERS },
+      });
+    }
+  }
+
+  // POST /api/daemon/pause — Pause daemon polling
+  if (pathname === "/api/daemon/pause" && req.method === "POST") {
+    try {
+      const flagPath = join(HOME, ".shipwright", "daemon-pause.flag");
+      const dir = join(HOME, ".shipwright");
+      if (!existsSync(dir)) mkdirSync(dir, { recursive: true });
+      writeFileSync(
+        flagPath,
+        JSON.stringify({ paused: true, at: new Date().toISOString() }),
+      );
+      return new Response(JSON.stringify({ ok: true, action: "paused" }), {
+        headers: { "Content-Type": "application/json", ...CORS_HEADERS },
+      });
+    } catch (err) {
+      return new Response(JSON.stringify({ ok: false, error: String(err) }), {
+        status: 500,
+        headers: { "Content-Type": "application/json", ...CORS_HEADERS },
+      });
+    }
+  }
+
+  // POST /api/daemon/resume — Resume daemon polling
+  if (pathname === "/api/daemon/resume" && req.method === "POST") {
+    try {
+      const flagPath = join(HOME, ".shipwright", "daemon-pause.flag");
+      if (existsSync(flagPath)) {
+        unlinkSync(flagPath);
+      }
+      return new Response(JSON.stringify({ ok: true, action: "resumed" }), {
+        headers: { "Content-Type": "application/json", ...CORS_HEADERS },
+      });
+    } catch (err) {
+      return new Response(JSON.stringify({ ok: false, error: String(err) }), {
+        status: 500,
+        headers: { "Content-Type": "application/json", ...CORS_HEADERS },
+      });
+    }
+  }
+
+  // GET /api/notifications/config — Return notification configuration
+  if (pathname === "/api/notifications/config" && req.method === "GET") {
+    return new Response(JSON.stringify(loadNotificationConfig()), {
+      headers: { "Content-Type": "application/json", ...CORS_HEADERS },
+    });
+  }
+
+  // POST /api/notifications/config — Update notification configuration
+  if (pathname === "/api/notifications/config" && req.method === "POST") {
+    try {
+      const body = (await req.json()) as Partial<NotificationConfig>;
+      const current = loadNotificationConfig();
+      if (body.enabled !== undefined) current.enabled = body.enabled;
+      if (body.webhooks) current.webhooks = body.webhooks;
+      saveNotificationConfig(current);
+      return new Response(JSON.stringify({ ok: true, config: current }), {
+        headers: { "Content-Type": "application/json", ...CORS_HEADERS },
+      });
+    } catch (err) {
+      return new Response(JSON.stringify({ error: String(err) }), {
+        status: 400,
+        headers: { "Content-Type": "application/json", ...CORS_HEADERS },
+      });
+    }
+  }
+
+  // POST /api/notifications/webhook — Add a single webhook
+  if (pathname === "/api/notifications/webhook" && req.method === "POST") {
+    try {
+      const body = (await req.json()) as {
+        url: string;
+        label?: string;
+        events?: string[];
+      };
+      if (!body.url) throw new Error("url is required");
+      const config = loadNotificationConfig();
+      config.webhooks.push({
+        url: body.url,
+        label: body.label || new URL(body.url).hostname,
+        events: body.events || ["all"],
+        created_at: new Date().toISOString(),
+      });
+      config.enabled = true;
+      saveNotificationConfig(config);
       return new Response(JSON.stringify({ ok: true }), {
         headers: { "Content-Type": "application/json", ...CORS_HEADERS },
       });
-    }
-
-    // ─── RBAC Management ──────────────────────────────────────────
-    // GET /api/rbac — Get RBAC configuration
-    if (pathname === "/api/rbac" && req.method === "GET") {
-      return new Response(JSON.stringify(loadRBACConfig() ?? { default_role: "viewer", users: {} }), {
+    } catch (err) {
+      return new Response(JSON.stringify({ error: String(err) }), {
+        status: 400,
         headers: { "Content-Type": "application/json", ...CORS_HEADERS },
       });
     }
+  }
 
-    // POST /api/rbac — Update RBAC configuration
-    if (pathname === "/api/rbac" && req.method === "POST") {
+  // DELETE /api/notifications/webhook — Remove a webhook by URL
+  if (pathname === "/api/notifications/webhook" && req.method === "DELETE") {
+    try {
+      const body = (await req.json()) as { url: string };
+      const config = loadNotificationConfig();
+      config.webhooks = config.webhooks.filter((w) => w.url !== body.url);
+      if (config.webhooks.length === 0) config.enabled = false;
+      saveNotificationConfig(config);
+      return new Response(JSON.stringify({ ok: true }), {
+        headers: { "Content-Type": "application/json", ...CORS_HEADERS },
+      });
+    } catch (err) {
+      return new Response(JSON.stringify({ error: String(err) }), {
+        status: 400,
+        headers: { "Content-Type": "application/json", ...CORS_HEADERS },
+      });
+    }
+  }
+
+  // POST /api/notifications/test — Send a test notification
+  if (pathname === "/api/notifications/test" && req.method === "POST") {
+    await sendNotifications("test", {
+      message: "Test notification from Fleet Command",
+    });
+    return new Response(JSON.stringify({ ok: true }), {
+      headers: { "Content-Type": "application/json", ...CORS_HEADERS },
+    });
+  }
+
+  // ─── RBAC Management ──────────────────────────────────────────
+  // GET /api/rbac — Get RBAC configuration
+  if (pathname === "/api/rbac" && req.method === "GET") {
+    return new Response(
+      JSON.stringify(loadRBACConfig() ?? { default_role: "viewer", users: {} }),
+      {
+        headers: { "Content-Type": "application/json", ...CORS_HEADERS },
+      },
+    );
+  }
+
+  // POST /api/rbac — Update RBAC configuration
+  if (pathname === "/api/rbac" && req.method === "POST") {
+    try {
+      const body = (await req.json()) as Partial<RBACConfig>;
+      const current: RBACConfig = loadRBACConfig() ?? {
+        default_role: "viewer",
+        users: {},
+      };
+      if (body.default_role) current.default_role = body.default_role;
+      if (body.users) current.users = { ...current.users, ...body.users };
+      saveRBACConfig(current);
+      appendAuditLog("rbac-update", { changes: body });
+      return new Response(JSON.stringify({ ok: true, config: current }), {
+        headers: { "Content-Type": "application/json", ...CORS_HEADERS },
+      });
+    } catch (err) {
+      return new Response(JSON.stringify({ error: String(err) }), {
+        status: 400,
+        headers: { "Content-Type": "application/json", ...CORS_HEADERS },
+      });
+    }
+  }
+
+  // ─── Audit Log ────────────────────────────────────────────────
+  // GET /api/audit-log — Read audit log entries
+  if (pathname === "/api/audit-log" && req.method === "GET") {
+    const entries: Array<Record<string, unknown>> = [];
+    if (existsSync(AUDIT_LOG_FILE)) {
       try {
-        const body = (await req.json()) as Partial<RBACConfig>;
-        const current: RBACConfig = loadRBACConfig() ?? { default_role: "viewer", users: {} };
-        if (body.default_role) current.default_role = body.default_role;
-        if (body.users) current.users = { ...current.users, ...body.users };
-        saveRBACConfig(current);
-        appendAuditLog("rbac-update", { changes: body });
-        return new Response(JSON.stringify({ ok: true, config: current }), {
-          headers: { "Content-Type": "application/json", ...CORS_HEADERS },
-        });
-      } catch (err) {
-        return new Response(JSON.stringify({ error: String(err) }), {
-          status: 400,
-          headers: { "Content-Type": "application/json", ...CORS_HEADERS },
-        });
-      }
-    }
-
-    // ─── Audit Log ────────────────────────────────────────────────
-    // GET /api/audit-log — Read audit log entries
-    if (pathname === "/api/audit-log" && req.method === "GET") {
-      const entries: Array<Record<string, unknown>> = [];
-      if (existsSync(AUDIT_LOG_FILE)) {
-        try {
-          const content = readFileOr(AUDIT_LOG_FILE, "").trim();
-          if (content) {
-            for (const line of content.split("\n")) {
-              try {
-                entries.push(JSON.parse(line));
-              } catch {}
-            }
+        const content = readFileOr(AUDIT_LOG_FILE, "").trim();
+        if (content) {
+          for (const line of content.split("\n")) {
+            try {
+              entries.push(JSON.parse(line));
+            } catch {}
           }
-        } catch {}
-      }
-      // Return newest first, limit to 100
-      entries.reverse();
-      return new Response(JSON.stringify({ entries: entries.slice(0, 100) }), {
-        headers: { "Content-Type": "application/json", ...CORS_HEADERS },
-      });
+        }
+      } catch {}
     }
+    // Return newest first, limit to 100
+    entries.reverse();
+    return new Response(JSON.stringify({ entries: entries.slice(0, 100) }), {
+      headers: { "Content-Type": "application/json", ...CORS_HEADERS },
+    });
+  }
 
-    // ─── Approval Gates ──────────────────────────────────────────────
-    // GET /api/approval-gates — Get approval gate configuration
-    if (pathname === "/api/approval-gates" && req.method === "GET") {
+  // ─── Approval Gates ──────────────────────────────────────────────
+  // GET /api/approval-gates — Get approval gate configuration
+  if (pathname === "/api/approval-gates" && req.method === "GET") {
+    const configPath = join(HOME, ".shipwright", "approval-gates.json");
+    const config = existsSync(configPath)
+      ? JSON.parse(
+          readFileOr(configPath, '{"enabled":false,"stages":[],"pending":[]}'),
+        )
+      : { enabled: false, stages: [], pending: [] };
+    return new Response(JSON.stringify(config), {
+      headers: { "Content-Type": "application/json", ...CORS_HEADERS },
+    });
+  }
+
+  // POST /api/approval-gates — Update gate configuration
+  if (pathname === "/api/approval-gates" && req.method === "POST") {
+    try {
+      const body = (await req.json()) as Record<string, unknown>;
       const configPath = join(HOME, ".shipwright", "approval-gates.json");
-      const config = existsSync(configPath)
+      const current = existsSync(configPath)
         ? JSON.parse(
             readFileOr(
               configPath,
@@ -5081,685 +4950,659 @@ async function routeRequest(
             ),
           )
         : { enabled: false, stages: [], pending: [] };
-      return new Response(JSON.stringify(config), {
+      if (body.enabled !== undefined) current.enabled = body.enabled;
+      if (body.stages) current.stages = body.stages;
+      const dir = join(HOME, ".shipwright");
+      if (!existsSync(dir)) mkdirSync(dir, { recursive: true });
+      const tmp = configPath + ".tmp";
+      writeFileSync(tmp, JSON.stringify(current, null, 2));
+      renameSync(tmp, configPath);
+      return new Response(JSON.stringify({ ok: true, config: current }), {
+        headers: { "Content-Type": "application/json", ...CORS_HEADERS },
+      });
+    } catch (err) {
+      return new Response(JSON.stringify({ error: String(err) }), {
+        status: 400,
         headers: { "Content-Type": "application/json", ...CORS_HEADERS },
       });
     }
+  }
 
-    // POST /api/approval-gates — Update gate configuration
-    if (pathname === "/api/approval-gates" && req.method === "POST") {
-      try {
-        const body = (await req.json()) as Record<string, unknown>;
-        const configPath = join(HOME, ".shipwright", "approval-gates.json");
-        const current = existsSync(configPath)
-          ? JSON.parse(
-              readFileOr(
-                configPath,
-                '{"enabled":false,"stages":[],"pending":[]}',
-              ),
-            )
-          : { enabled: false, stages: [], pending: [] };
-        if (body.enabled !== undefined) current.enabled = body.enabled;
-        if (body.stages) current.stages = body.stages;
-        const dir = join(HOME, ".shipwright");
-        if (!existsSync(dir)) mkdirSync(dir, { recursive: true });
-        const tmp = configPath + ".tmp";
-        writeFileSync(tmp, JSON.stringify(current, null, 2));
-        renameSync(tmp, configPath);
-        return new Response(JSON.stringify({ ok: true, config: current }), {
-          headers: { "Content-Type": "application/json", ...CORS_HEADERS },
-        });
-      } catch (err) {
-        return new Response(JSON.stringify({ error: String(err) }), {
-          status: 400,
-          headers: { "Content-Type": "application/json", ...CORS_HEADERS },
-        });
-      }
-    }
-
-    // POST /api/approval-gates/:issue/approve — Approve a stage transition
-    if (
-      /^\/api\/approval-gates\/\d+\/approve$/.test(pathname) &&
-      req.method === "POST"
-    ) {
-      const issueNum = parseInt(pathname.split("/")[3] || "0");
-      try {
-        const body = (await req.json()) as {
-          stage?: string;
-          approver?: string;
-        };
-        const configPath = join(HOME, ".shipwright", "approval-gates.json");
-        const current = existsSync(configPath)
-          ? JSON.parse(
-              readFileOr(
-                configPath,
-                '{"enabled":false,"stages":[],"pending":[]}',
-              ),
-            )
-          : { enabled: false, stages: [], pending: [] };
-        // Remove from pending
-        current.pending = (current.pending || []).filter(
-          (p: any) =>
-            !(p.issue === issueNum && (!body.stage || p.stage === body.stage)),
-        );
-        // Write approval signal to worktree
-        const worktreeBase = findWorktreeBase(issueNum);
-        if (worktreeBase) {
-          const artifactsDir = join(
-            worktreeBase,
-            ".claude",
-            "pipeline-artifacts",
-          );
-          if (!existsSync(artifactsDir))
-            mkdirSync(artifactsDir, { recursive: true });
-          writeFileSync(
-            join(artifactsDir, "human-approval.txt"),
-            JSON.stringify({
-              approved: true,
-              stage: body.stage,
-              approver: body.approver || "dashboard-user",
-              timestamp: new Date().toISOString(),
-            }),
-          );
-        }
-        const dir = join(HOME, ".shipwright");
-        if (!existsSync(dir)) mkdirSync(dir, { recursive: true });
-        const tmp = configPath + ".tmp";
-        writeFileSync(tmp, JSON.stringify(current, null, 2));
-        renameSync(tmp, configPath);
-        // Log the approval for audit
-        appendAuditLog("approval", {
-          issue: issueNum,
-          stage: body.stage,
-          approver: body.approver || "dashboard-user",
-        });
-        return new Response(JSON.stringify({ ok: true }), {
-          headers: { "Content-Type": "application/json", ...CORS_HEADERS },
-        });
-      } catch (err) {
-        return new Response(JSON.stringify({ error: String(err) }), {
-          status: 400,
-          headers: { "Content-Type": "application/json", ...CORS_HEADERS },
-        });
-      }
-    }
-
-    // POST /api/approval-gates/:issue/reject — Reject a stage transition
-    if (
-      /^\/api\/approval-gates\/\d+\/reject$/.test(pathname) &&
-      req.method === "POST"
-    ) {
-      const issueNum = parseInt(pathname.split("/")[3] || "0");
-      try {
-        const body = (await req.json()) as {
-          stage?: string;
-          reason?: string;
-          approver?: string;
-        };
-        const configPath = join(HOME, ".shipwright", "approval-gates.json");
-        const current = existsSync(configPath)
-          ? JSON.parse(
-              readFileOr(
-                configPath,
-                '{"enabled":false,"stages":[],"pending":[]}',
-              ),
-            )
-          : { enabled: false, stages: [], pending: [] };
-        current.pending = (current.pending || []).filter(
-          (p: any) =>
-            !(p.issue === issueNum && (!body.stage || p.stage === body.stage)),
-        );
-        // Write rejection signal
-        const worktreeBase = findWorktreeBase(issueNum);
-        if (worktreeBase) {
-          const artifactsDir = join(
-            worktreeBase,
-            ".claude",
-            "pipeline-artifacts",
-          );
-          if (!existsSync(artifactsDir))
-            mkdirSync(artifactsDir, { recursive: true });
-          writeFileSync(
-            join(artifactsDir, "human-approval.txt"),
-            JSON.stringify({
-              approved: false,
-              stage: body.stage,
-              reason: body.reason,
-              approver: body.approver || "dashboard-user",
-              timestamp: new Date().toISOString(),
-            }),
-          );
-        }
-        const dir = join(HOME, ".shipwright");
-        if (!existsSync(dir)) mkdirSync(dir, { recursive: true });
-        const tmp = configPath + ".tmp";
-        writeFileSync(tmp, JSON.stringify(current, null, 2));
-        renameSync(tmp, configPath);
-        appendAuditLog("rejection", {
-          issue: issueNum,
-          stage: body.stage,
-          reason: body.reason,
-        });
-        return new Response(JSON.stringify({ ok: true }), {
-          headers: { "Content-Type": "application/json", ...CORS_HEADERS },
-        });
-      } catch (err) {
-        return new Response(JSON.stringify({ error: String(err) }), {
-          status: 400,
-          headers: { "Content-Type": "application/json", ...CORS_HEADERS },
-        });
-      }
-    }
-
-    // ─── Quality Gates ─────────────────────────────────────────────
-    // GET /api/quality-gates — Get quality gate configuration
-    if (pathname === "/api/quality-gates" && req.method === "GET") {
-      const configPath = join(HOME, ".shipwright", "quality-gates.json");
-      const config = existsSync(configPath)
-        ? JSON.parse(readFileOr(configPath, '{"enabled":false,"rules":[]}'))
-        : {
-            enabled: false,
-            rules: [
-              {
-                name: "test_coverage",
-                operator: ">=",
-                threshold: 80,
-                unit: "%",
-              },
-              {
-                name: "lint_errors",
-                operator: "<=",
-                threshold: 0,
-                unit: "errors",
-              },
-              {
-                name: "type_errors",
-                operator: "<=",
-                threshold: 0,
-                unit: "errors",
-              },
-            ],
-          };
-      return new Response(JSON.stringify(config), {
-        headers: { "Content-Type": "application/json", ...CORS_HEADERS },
-      });
-    }
-
-    // POST /api/quality-gates — Update quality gate configuration
-    if (pathname === "/api/quality-gates" && req.method === "POST") {
-      try {
-        const body = (await req.json()) as Record<string, unknown>;
-        const configPath = join(HOME, ".shipwright", "quality-gates.json");
-        const dir = join(HOME, ".shipwright");
-        if (!existsSync(dir)) mkdirSync(dir, { recursive: true });
-        const tmp = configPath + ".tmp";
-        writeFileSync(tmp, JSON.stringify(body, null, 2));
-        renameSync(tmp, configPath);
-        return new Response(JSON.stringify({ ok: true }), {
-          headers: { "Content-Type": "application/json", ...CORS_HEADERS },
-        });
-      } catch (err) {
-        return new Response(JSON.stringify({ error: String(err) }), {
-          status: 400,
-          headers: { "Content-Type": "application/json", ...CORS_HEADERS },
-        });
-      }
-    }
-
-    // GET /api/pipeline/:issue/quality — Get quality metrics for a pipeline
-    if (
-      /^\/api\/pipeline\/\d+\/quality$/.test(pathname) &&
-      req.method === "GET"
-    ) {
-      const issueNum = parseInt(pathname.split("/")[3] || "0");
-      const worktreeBase = findWorktreeBase(issueNum);
-      const quality: Record<string, unknown> = {
-        test_coverage: null,
-        lint_errors: null,
-        type_errors: null,
-        tests_passing: null,
-        tests_total: null,
+  // POST /api/approval-gates/:issue/approve — Approve a stage transition
+  if (
+    /^\/api\/approval-gates\/\d+\/approve$/.test(pathname) &&
+    req.method === "POST"
+  ) {
+    const issueNum = parseInt(pathname.split("/")[3] || "0");
+    try {
+      const body = (await req.json()) as {
+        stage?: string;
+        approver?: string;
       };
-
+      const configPath = join(HOME, ".shipwright", "approval-gates.json");
+      const current = existsSync(configPath)
+        ? JSON.parse(
+            readFileOr(
+              configPath,
+              '{"enabled":false,"stages":[],"pending":[]}',
+            ),
+          )
+        : { enabled: false, stages: [], pending: [] };
+      // Remove from pending
+      current.pending = (current.pending || []).filter(
+        (p: any) =>
+          !(p.issue === issueNum && (!body.stage || p.stage === body.stage)),
+      );
+      // Write approval signal to worktree
+      const worktreeBase = findWorktreeBase(issueNum);
       if (worktreeBase) {
-        // Check for quality metrics in artifacts
         const artifactsDir = join(
           worktreeBase,
           ".claude",
           "pipeline-artifacts",
         );
-
-        // Test results
-        const testResultsPath = join(artifactsDir, "test-results.json");
-        if (existsSync(testResultsPath)) {
-          try {
-            const tr = JSON.parse(readFileOr(testResultsPath, "{}"));
-            quality.tests_passing = tr.passing ?? tr.numPassed ?? null;
-            quality.tests_total = tr.total ?? tr.numTests ?? null;
-            quality.test_coverage = tr.coverage ?? null;
-          } catch {}
-        }
-
-        // Coverage file
-        const coveragePath = join(artifactsDir, "coverage.json");
-        if (existsSync(coveragePath) && quality.test_coverage === null) {
-          try {
-            const cov = JSON.parse(readFileOr(coveragePath, "{}"));
-            quality.test_coverage =
-              cov.total?.lines?.pct ?? cov.percentage ?? null;
-          } catch {}
-        }
-
-        // Lint results
-        const lintPath = join(artifactsDir, "lint-results.json");
-        if (existsSync(lintPath)) {
-          try {
-            const lint = JSON.parse(readFileOr(lintPath, "{}"));
-            quality.lint_errors = lint.errorCount ?? lint.errors ?? null;
-          } catch {}
-        }
-
-        // Type check results
-        const typePath = join(artifactsDir, "type-check.json");
-        if (existsSync(typePath)) {
-          try {
-            const types = JSON.parse(readFileOr(typePath, "{}"));
-            quality.type_errors = types.errorCount ?? types.errors ?? null;
-          } catch {}
-        }
+        if (!existsSync(artifactsDir))
+          mkdirSync(artifactsDir, { recursive: true });
+        writeFileSync(
+          join(artifactsDir, "human-approval.txt"),
+          JSON.stringify({
+            approved: true,
+            stage: body.stage,
+            approver: body.approver || "dashboard-user",
+            timestamp: new Date().toISOString(),
+          }),
+        );
       }
+      const dir = join(HOME, ".shipwright");
+      if (!existsSync(dir)) mkdirSync(dir, { recursive: true });
+      const tmp = configPath + ".tmp";
+      writeFileSync(tmp, JSON.stringify(current, null, 2));
+      renameSync(tmp, configPath);
+      // Log the approval for audit
+      appendAuditLog("approval", {
+        issue: issueNum,
+        stage: body.stage,
+        approver: body.approver || "dashboard-user",
+      });
+      return new Response(JSON.stringify({ ok: true }), {
+        headers: { "Content-Type": "application/json", ...CORS_HEADERS },
+      });
+    } catch (err) {
+      return new Response(JSON.stringify({ error: String(err) }), {
+        status: 400,
+        headers: { "Content-Type": "application/json", ...CORS_HEADERS },
+      });
+    }
+  }
 
-      // Check quality rules
+  // POST /api/approval-gates/:issue/reject — Reject a stage transition
+  if (
+    /^\/api\/approval-gates\/\d+\/reject$/.test(pathname) &&
+    req.method === "POST"
+  ) {
+    const issueNum = parseInt(pathname.split("/")[3] || "0");
+    try {
+      const body = (await req.json()) as {
+        stage?: string;
+        reason?: string;
+        approver?: string;
+      };
+      const configPath = join(HOME, ".shipwright", "approval-gates.json");
+      const current = existsSync(configPath)
+        ? JSON.parse(
+            readFileOr(
+              configPath,
+              '{"enabled":false,"stages":[],"pending":[]}',
+            ),
+          )
+        : { enabled: false, stages: [], pending: [] };
+      current.pending = (current.pending || []).filter(
+        (p: any) =>
+          !(p.issue === issueNum && (!body.stage || p.stage === body.stage)),
+      );
+      // Write rejection signal
+      const worktreeBase = findWorktreeBase(issueNum);
+      if (worktreeBase) {
+        const artifactsDir = join(
+          worktreeBase,
+          ".claude",
+          "pipeline-artifacts",
+        );
+        if (!existsSync(artifactsDir))
+          mkdirSync(artifactsDir, { recursive: true });
+        writeFileSync(
+          join(artifactsDir, "human-approval.txt"),
+          JSON.stringify({
+            approved: false,
+            stage: body.stage,
+            reason: body.reason,
+            approver: body.approver || "dashboard-user",
+            timestamp: new Date().toISOString(),
+          }),
+        );
+      }
+      const dir = join(HOME, ".shipwright");
+      if (!existsSync(dir)) mkdirSync(dir, { recursive: true });
+      const tmp = configPath + ".tmp";
+      writeFileSync(tmp, JSON.stringify(current, null, 2));
+      renameSync(tmp, configPath);
+      appendAuditLog("rejection", {
+        issue: issueNum,
+        stage: body.stage,
+        reason: body.reason,
+      });
+      return new Response(JSON.stringify({ ok: true }), {
+        headers: { "Content-Type": "application/json", ...CORS_HEADERS },
+      });
+    } catch (err) {
+      return new Response(JSON.stringify({ error: String(err) }), {
+        status: 400,
+        headers: { "Content-Type": "application/json", ...CORS_HEADERS },
+      });
+    }
+  }
+
+  // ─── Quality Gates ─────────────────────────────────────────────
+  // GET /api/quality-gates — Get quality gate configuration
+  if (pathname === "/api/quality-gates" && req.method === "GET") {
+    const configPath = join(HOME, ".shipwright", "quality-gates.json");
+    const config = existsSync(configPath)
+      ? JSON.parse(readFileOr(configPath, '{"enabled":false,"rules":[]}'))
+      : {
+          enabled: false,
+          rules: [
+            {
+              name: "test_coverage",
+              operator: ">=",
+              threshold: 80,
+              unit: "%",
+            },
+            {
+              name: "lint_errors",
+              operator: "<=",
+              threshold: 0,
+              unit: "errors",
+            },
+            {
+              name: "type_errors",
+              operator: "<=",
+              threshold: 0,
+              unit: "errors",
+            },
+          ],
+        };
+    return new Response(JSON.stringify(config), {
+      headers: { "Content-Type": "application/json", ...CORS_HEADERS },
+    });
+  }
+
+  // POST /api/quality-gates — Update quality gate configuration
+  if (pathname === "/api/quality-gates" && req.method === "POST") {
+    try {
+      const body = (await req.json()) as Record<string, unknown>;
       const configPath = join(HOME, ".shipwright", "quality-gates.json");
-      const gateConfig = existsSync(configPath)
-        ? JSON.parse(readFileOr(configPath, '{"enabled":false,"rules":[]}'))
-        : { enabled: false, rules: [] };
+      const dir = join(HOME, ".shipwright");
+      if (!existsSync(dir)) mkdirSync(dir, { recursive: true });
+      const tmp = configPath + ".tmp";
+      writeFileSync(tmp, JSON.stringify(body, null, 2));
+      renameSync(tmp, configPath);
+      return new Response(JSON.stringify({ ok: true }), {
+        headers: { "Content-Type": "application/json", ...CORS_HEADERS },
+      });
+    } catch (err) {
+      return new Response(JSON.stringify({ error: String(err) }), {
+        status: 400,
+        headers: { "Content-Type": "application/json", ...CORS_HEADERS },
+      });
+    }
+  }
 
-      const results: Array<Record<string, unknown>> = [];
-      if (gateConfig.enabled && gateConfig.rules) {
-        for (const rule of gateConfig.rules) {
-          const value = quality[rule.name as string];
-          let passed = true;
-          if (value !== null && value !== undefined) {
-            const numVal = Number(value);
-            if (rule.operator === ">=" && numVal < rule.threshold)
-              passed = false;
-            if (rule.operator === "<=" && numVal > rule.threshold)
-              passed = false;
-            if (rule.operator === ">" && numVal <= rule.threshold)
-              passed = false;
-            if (rule.operator === "<" && numVal >= rule.threshold)
-              passed = false;
-          } else {
-            passed = true; // Can't evaluate = pass by default
-          }
-          results.push({ ...rule, value, passed });
-        }
+  // GET /api/pipeline/:issue/quality — Get quality metrics for a pipeline
+  if (
+    /^\/api\/pipeline\/\d+\/quality$/.test(pathname) &&
+    req.method === "GET"
+  ) {
+    const issueNum = parseInt(pathname.split("/")[3] || "0");
+    const worktreeBase = findWorktreeBase(issueNum);
+    const quality: Record<string, unknown> = {
+      test_coverage: null,
+      lint_errors: null,
+      type_errors: null,
+      tests_passing: null,
+      tests_total: null,
+    };
+
+    if (worktreeBase) {
+      // Check for quality metrics in artifacts
+      const artifactsDir = join(worktreeBase, ".claude", "pipeline-artifacts");
+
+      // Test results
+      const testResultsPath = join(artifactsDir, "test-results.json");
+      if (existsSync(testResultsPath)) {
+        try {
+          const tr = JSON.parse(readFileOr(testResultsPath, "{}"));
+          quality.tests_passing = tr.passing ?? tr.numPassed ?? null;
+          quality.tests_total = tr.total ?? tr.numTests ?? null;
+          quality.test_coverage = tr.coverage ?? null;
+        } catch {}
       }
 
+      // Coverage file
+      const coveragePath = join(artifactsDir, "coverage.json");
+      if (existsSync(coveragePath) && quality.test_coverage === null) {
+        try {
+          const cov = JSON.parse(readFileOr(coveragePath, "{}"));
+          quality.test_coverage =
+            cov.total?.lines?.pct ?? cov.percentage ?? null;
+        } catch {}
+      }
+
+      // Lint results
+      const lintPath = join(artifactsDir, "lint-results.json");
+      if (existsSync(lintPath)) {
+        try {
+          const lint = JSON.parse(readFileOr(lintPath, "{}"));
+          quality.lint_errors = lint.errorCount ?? lint.errors ?? null;
+        } catch {}
+      }
+
+      // Type check results
+      const typePath = join(artifactsDir, "type-check.json");
+      if (existsSync(typePath)) {
+        try {
+          const types = JSON.parse(readFileOr(typePath, "{}"));
+          quality.type_errors = types.errorCount ?? types.errors ?? null;
+        } catch {}
+      }
+    }
+
+    // Check quality rules
+    const configPath = join(HOME, ".shipwright", "quality-gates.json");
+    const gateConfig = existsSync(configPath)
+      ? JSON.parse(readFileOr(configPath, '{"enabled":false,"rules":[]}'))
+      : { enabled: false, rules: [] };
+
+    const results: Array<Record<string, unknown>> = [];
+    if (gateConfig.enabled && gateConfig.rules) {
+      for (const rule of gateConfig.rules) {
+        const value = quality[rule.name as string];
+        let passed = true;
+        if (value !== null && value !== undefined) {
+          const numVal = Number(value);
+          if (rule.operator === ">=" && numVal < rule.threshold) passed = false;
+          if (rule.operator === "<=" && numVal > rule.threshold) passed = false;
+          if (rule.operator === ">" && numVal <= rule.threshold) passed = false;
+          if (rule.operator === "<" && numVal >= rule.threshold) passed = false;
+        } else {
+          passed = true; // Can't evaluate = pass by default
+        }
+        results.push({ ...rule, value, passed });
+      }
+    }
+
+    return new Response(
+      JSON.stringify({ quality, gates: gateConfig, results }),
+      {
+        headers: { "Content-Type": "application/json", ...CORS_HEADERS },
+      },
+    );
+  }
+
+  // GET /api/daemon/config — Return daemon configuration
+  if (pathname === "/api/daemon/config" && req.method === "GET") {
+    try {
+      // Look for daemon-config.json in common locations
+      const configPaths = [
+        join(process.cwd(), ".claude", "daemon-config.json"),
+        join(HOME, ".claude", "daemon-config.json"),
+      ];
+      let config: Record<string, unknown> = {};
+      for (const p of configPaths) {
+        if (existsSync(p)) {
+          config = JSON.parse(readFileSync(p, "utf-8"));
+          break;
+        }
+      }
+      // Add budget info
+      let budget: Record<string, unknown> = {};
+      try {
+        if (existsSync(BUDGET_FILE)) {
+          budget = JSON.parse(readFileSync(BUDGET_FILE, "utf-8"));
+        }
+      } catch {
+        // no budget set
+      }
+      // Check pause state
+      const pauseFlag = join(HOME, ".shipwright", "daemon-pause.flag");
+      const paused = existsSync(pauseFlag);
+
+      return new Response(JSON.stringify({ config, budget, paused }), {
+        headers: { "Content-Type": "application/json", ...CORS_HEADERS },
+      });
+    } catch (err) {
+      return new Response(JSON.stringify({ ok: false, error: String(err) }), {
+        status: 500,
+        headers: { "Content-Type": "application/json", ...CORS_HEADERS },
+      });
+    }
+  }
+
+  // POST /api/daemon/patrol — Trigger a one-off patrol run
+  if (pathname === "/api/daemon/patrol" && req.method === "POST") {
+    try {
+      triggerDaemonPatrol();
       return new Response(
-        JSON.stringify({ quality, gates: gateConfig, results }),
+        JSON.stringify({ ok: true, action: "patrol_triggered" }),
         {
           headers: { "Content-Type": "application/json", ...CORS_HEADERS },
         },
       );
-    }
-
-    // GET /api/daemon/config — Return daemon configuration
-    if (pathname === "/api/daemon/config" && req.method === "GET") {
-      try {
-        // Look for daemon-config.json in common locations
-        const configPaths = [
-          join(process.cwd(), ".claude", "daemon-config.json"),
-          join(HOME, ".claude", "daemon-config.json"),
-        ];
-        let config: Record<string, unknown> = {};
-        for (const p of configPaths) {
-          if (existsSync(p)) {
-            config = JSON.parse(readFileSync(p, "utf-8"));
-            break;
-          }
-        }
-        // Add budget info
-        let budget: Record<string, unknown> = {};
-        try {
-          if (existsSync(BUDGET_FILE)) {
-            budget = JSON.parse(readFileSync(BUDGET_FILE, "utf-8"));
-          }
-        } catch {
-          // no budget set
-        }
-        // Check pause state
-        const pauseFlag = join(HOME, ".shipwright", "daemon-pause.flag");
-        const paused = existsSync(pauseFlag);
-
-        return new Response(JSON.stringify({ config, budget, paused }), {
-          headers: { "Content-Type": "application/json", ...CORS_HEADERS },
-        });
-      } catch (err) {
-        return new Response(JSON.stringify({ ok: false, error: String(err) }), {
-          status: 500,
-          headers: { "Content-Type": "application/json", ...CORS_HEADERS },
-        });
-      }
-    }
-
-    // POST /api/daemon/patrol — Trigger a one-off patrol run
-    if (pathname === "/api/daemon/patrol" && req.method === "POST") {
-      try {
-        // Run patrol in the background (don't block the response): argv, no shell, detached.
-        const patrol = spawn("shipwright", ["daemon", "patrol", "--once"], {
-          detached: true,
-          stdio: "ignore",
-        });
-        patrol.on("error", () => {
-          // e.g. shipwright not on PATH: nothing to report after the response has gone
-        });
-        patrol.unref();
-        return new Response(
-          JSON.stringify({ ok: true, action: "patrol_triggered" }),
-          {
-            headers: { "Content-Type": "application/json", ...CORS_HEADERS },
-          },
-        );
-      } catch (err) {
-        return new Response(JSON.stringify({ ok: false, error: String(err) }), {
-          status: 500,
-          headers: { "Content-Type": "application/json", ...CORS_HEADERS },
-        });
-      }
-    }
-
-    // ── Multi-Developer Platform endpoints ──────────────────────────
-
-    // POST /api/connect/heartbeat — Update developer presence
-    if (pathname === "/api/connect/heartbeat" && req.method === "POST") {
-      try {
-        const body = (await req.json()) as any;
-
-        // Optional auth: if invite tokens exist, require a valid invite token or enrolled worker/fleet token
-        const presented = presentedToken(req);
-        const workerOrFleetAuth =
-          tokenMatches(GUARD.fleetToken, presented) ||
-          verifyWorkerCredential(readWorkerCredentialsFile(), presented) !== null;
-        if (inviteTokens.size > 0 && !workerOrFleetAuth) {
-          const authToken =
-            body.invite_token ||
-            (req.headers.get("authorization") || "").replace("Bearer ", "");
-          if (authToken) {
-            const hit = lookupConstantTime(inviteTokens, String(authToken));
-            const entry = hit?.[1];
-            if (!entry || new Date(entry.expires_at).getTime() < Date.now()) {
-              return new Response(
-                JSON.stringify({ error: "Invalid or expired invite token" }),
-                {
-                  status: 403,
-                  headers: {
-                    "Content-Type": "application/json",
-                    ...CORS_HEADERS,
-                  },
-                },
-              );
-            }
-          }
-          // If no token provided but tokens exist, check if developer is already registered
-          else {
-            const existingKey = `${body.developer_id}@${body.machine_name}`;
-            if (!developerRegistry.has(existingKey)) {
-              return new Response(
-                JSON.stringify({
-                  error: "Invite token required for new developers",
-                  hint: "Run: shipwright connect join --url <dashboard> (it asks for the invite token; never pass it as an argument)",
-                }),
-                {
-                  status: 403,
-                  headers: {
-                    "Content-Type": "application/json",
-                    ...CORS_HEADERS,
-                  },
-                },
-              );
-            }
-          }
-        }
-
-        const key = `${body.developer_id}@${body.machine_name}`;
-
-        developerRegistry.set(key, {
-          developer_id: body.developer_id,
-          machine_name: body.machine_name,
-          hostname: body.hostname || body.machine_name,
-          platform: body.platform || "unknown",
-          last_heartbeat: Date.now(),
-          daemon_running: body.daemon_running || false,
-          daemon_pid: body.daemon_pid || null,
-          active_jobs: body.active_jobs || [],
-          queued: body.queued || [],
-          events_since: body.events_since || 0,
-        });
-
-        // Append incoming events to team events log
-        if (body.events && Array.isArray(body.events)) {
-          const dir = join(HOME, ".shipwright");
-          if (!existsSync(dir)) mkdirSync(dir, { recursive: true });
-          const enriched = body.events
-            .map((e: any) =>
-              JSON.stringify({
-                ...e,
-                from_developer: body.developer_id,
-                from_machine: body.machine_name,
-              }),
-            )
-            .join("\n");
-          if (enriched) {
-            appendFileSync(TEAM_EVENTS_FILE, enriched + "\n");
-          }
-        }
-
-        saveDeveloperRegistry();
-
-        // Broadcast updated state to dashboard clients
-        if (wsClients.size > 0) {
-          broadcastToClients(getFleetState());
-        }
-
-        return new Response(
-          JSON.stringify({ ok: true, team_size: developerRegistry.size }),
-          {
-            headers: { "Content-Type": "application/json", ...CORS_HEADERS },
-          },
-        );
-      } catch (err) {
-        return new Response(JSON.stringify({ ok: false, error: String(err) }), {
-          status: 500,
-          headers: { "Content-Type": "application/json", ...CORS_HEADERS },
-        });
-      }
-    }
-
-    // POST /api/connect/disconnect — Mark developer offline
-    if (pathname === "/api/connect/disconnect" && req.method === "POST") {
-      try {
-        const body = (await req.json()) as any;
-        const key = `${body.developer_id}@${body.machine_name}`;
-        const dev = developerRegistry.get(key);
-        if (dev) {
-          dev.last_heartbeat = 0; // mark as offline immediately
-          dev.daemon_running = false;
-          dev.daemon_pid = null;
-          dev.active_jobs = [];
-          developerRegistry.set(key, dev);
-          saveDeveloperRegistry();
-        }
-
-        if (wsClients.size > 0) {
-          broadcastToClients(getFleetState());
-        }
-
-        return new Response(JSON.stringify({ ok: true }), {
-          headers: { "Content-Type": "application/json", ...CORS_HEADERS },
-        });
-      } catch (err) {
-        return new Response(JSON.stringify({ ok: false, error: String(err) }), {
-          status: 500,
-          headers: { "Content-Type": "application/json", ...CORS_HEADERS },
-        });
-      }
-    }
-
-    // GET /api/team — Return all connected developers with presence
-    if (pathname === "/api/team" && req.method === "GET") {
-      return new Response(JSON.stringify(getTeamState()), {
+    } catch (err) {
+      return new Response(JSON.stringify({ ok: false, error: String(err) }), {
+        status: 500,
         headers: { "Content-Type": "application/json", ...CORS_HEADERS },
       });
     }
+  }
 
-    // GET /api/team/activity — Return last 100 team events
-    if (pathname === "/api/team/activity" && req.method === "GET") {
-      try {
-        let events: unknown[] = [];
-        if (existsSync(TEAM_EVENTS_FILE)) {
-          const lines = readFileSync(TEAM_EVENTS_FILE, "utf-8")
-            .trim()
-            .split("\n")
-            .filter(Boolean);
-          const recent = lines.slice(-100);
-          events = recent
-            .map((line) => {
-              try {
-                return JSON.parse(line);
-              } catch {
-                return null;
-              }
-            })
-            .filter(Boolean);
+  // ── Multi-Developer Platform endpoints ──────────────────────────
+
+  // POST /api/connect/heartbeat — Update developer presence
+  if (pathname === "/api/connect/heartbeat" && req.method === "POST") {
+    try {
+      const body = (await req.json()) as any;
+
+      // Optional auth: if invite tokens exist, require a valid invite token or enrolled worker/fleet token
+      const presented = presentedToken(req);
+      const workerOrFleetAuth =
+        tokenMatches(GUARD.fleetToken, presented) ||
+        verifyWorkerCredential(readWorkerCredentialsFile(), presented) !== null;
+      if (inviteTokens.size > 0 && !workerOrFleetAuth) {
+        const authToken =
+          body.invite_token ||
+          (req.headers.get("authorization") || "").replace("Bearer ", "");
+        if (authToken) {
+          const hit = lookupConstantTime(inviteTokens, String(authToken));
+          const entry = hit?.[1];
+          if (!entry || new Date(entry.expires_at).getTime() < Date.now()) {
+            return new Response(
+              JSON.stringify({ error: "Invalid or expired invite token" }),
+              {
+                status: 403,
+                headers: {
+                  "Content-Type": "application/json",
+                  ...CORS_HEADERS,
+                },
+              },
+            );
+          }
         }
-        return new Response(JSON.stringify(events), {
-          headers: { "Content-Type": "application/json", ...CORS_HEADERS },
-        });
-      } catch (err) {
-        return new Response(JSON.stringify({ error: String(err) }), {
-          status: 500,
-          headers: { "Content-Type": "application/json", ...CORS_HEADERS },
-        });
+        // If no token provided but tokens exist, check if developer is already registered
+        else {
+          const existingKey = `${body.developer_id}@${body.machine_name}`;
+          if (!developerRegistry.has(existingKey)) {
+            return new Response(
+              JSON.stringify({
+                error: "Invite token required for new developers",
+                hint: "Run: shipwright connect join --url <dashboard> (it asks for the invite token; never pass it as an argument)",
+              }),
+              {
+                status: 403,
+                headers: {
+                  "Content-Type": "application/json",
+                  ...CORS_HEADERS,
+                },
+              },
+            );
+          }
+        }
       }
-    }
 
-    // POST /api/claim — Label-based claim coordination
-    // Public route: input is validated and gh is invoked via argv (no shell)
-    // in services/claims.ts.
-    if (pathname === "/api/claim" && req.method === "POST") {
-      try {
-        const body = await req.json();
-        const result = handleClaim(body);
-        return new Response(JSON.stringify(result.body), {
-          status: result.status,
-          headers: { "Content-Type": "application/json", ...CORS_HEADERS },
-        });
-      } catch (err) {
-        return new Response(
-          JSON.stringify({ approved: false, error: String(err) }),
-          {
-            status: 500,
-            headers: { "Content-Type": "application/json", ...CORS_HEADERS },
-          },
-        );
-      }
-    }
+      const key = `${body.developer_id}@${body.machine_name}`;
 
-    // POST /api/claim/release — Remove claimed:* label from issue
-    if (pathname === "/api/claim/release" && req.method === "POST") {
-      try {
-        const body = await req.json();
-        const result = handleClaimRelease(body);
-        return new Response(JSON.stringify(result.body), {
-          status: result.status,
-          headers: { "Content-Type": "application/json", ...CORS_HEADERS },
-        });
-      } catch (err) {
-        return new Response(JSON.stringify({ ok: false, error: String(err) }), {
-          status: 500,
-          headers: { "Content-Type": "application/json", ...CORS_HEADERS },
-        });
-      }
-    }
+      developerRegistry.set(key, {
+        developer_id: body.developer_id,
+        machine_name: body.machine_name,
+        hostname: body.hostname || body.machine_name,
+        platform: body.platform || "unknown",
+        last_heartbeat: Date.now(),
+        daemon_running: body.daemon_running || false,
+        daemon_pid: body.daemon_pid || null,
+        active_jobs: body.active_jobs || [],
+        queued: body.queued || [],
+        events_since: body.events_since || 0,
+      });
 
-    // POST /api/webhook/ci — Accept CI pipeline events
-    if (pathname === "/api/webhook/ci" && req.method === "POST") {
-      try {
-        const body = (await req.json()) as any;
+      // Append incoming events to team events log
+      if (body.events && Array.isArray(body.events)) {
         const dir = join(HOME, ".shipwright");
         if (!existsSync(dir)) mkdirSync(dir, { recursive: true });
-
-        const event = {
-          ...body,
-          from_developer: "github-actions",
-          from_machine: "ci",
-          received_at: new Date().toISOString(),
-        };
-        appendFileSync(TEAM_EVENTS_FILE, JSON.stringify(event) + "\n");
-
-        // Broadcast to dashboard clients
-        if (wsClients.size > 0) {
-          broadcastToClients(getFleetState());
+        const enriched = body.events
+          .map((e: any) =>
+            JSON.stringify({
+              ...e,
+              from_developer: body.developer_id,
+              from_machine: body.machine_name,
+            }),
+          )
+          .join("\n");
+        if (enriched) {
+          appendFileSync(TEAM_EVENTS_FILE, enriched + "\n");
         }
+      }
 
-        return new Response(JSON.stringify({ ok: true }), {
+      saveDeveloperRegistry();
+
+      // Broadcast updated state to dashboard clients
+      if (wsClients.size > 0) {
+        broadcastToClients(getFleetState());
+      }
+
+      return new Response(
+        JSON.stringify({ ok: true, team_size: developerRegistry.size }),
+        {
           headers: { "Content-Type": "application/json", ...CORS_HEADERS },
-        });
-      } catch (err) {
-        return new Response(JSON.stringify({ ok: false, error: String(err) }), {
+        },
+      );
+    } catch (err) {
+      return new Response(JSON.stringify({ ok: false, error: String(err) }), {
+        status: 500,
+        headers: { "Content-Type": "application/json", ...CORS_HEADERS },
+      });
+    }
+  }
+
+  // POST /api/connect/disconnect — Mark developer offline
+  if (pathname === "/api/connect/disconnect" && req.method === "POST") {
+    try {
+      const body = (await req.json()) as any;
+      const key = `${body.developer_id}@${body.machine_name}`;
+      const dev = developerRegistry.get(key);
+      if (dev) {
+        dev.last_heartbeat = 0; // mark as offline immediately
+        dev.daemon_running = false;
+        dev.daemon_pid = null;
+        dev.active_jobs = [];
+        developerRegistry.set(key, dev);
+        saveDeveloperRegistry();
+      }
+
+      if (wsClients.size > 0) {
+        broadcastToClients(getFleetState());
+      }
+
+      return new Response(JSON.stringify({ ok: true }), {
+        headers: { "Content-Type": "application/json", ...CORS_HEADERS },
+      });
+    } catch (err) {
+      return new Response(JSON.stringify({ ok: false, error: String(err) }), {
+        status: 500,
+        headers: { "Content-Type": "application/json", ...CORS_HEADERS },
+      });
+    }
+  }
+
+  // GET /api/team — Return all connected developers with presence
+  if (pathname === "/api/team" && req.method === "GET") {
+    return new Response(JSON.stringify(getTeamState()), {
+      headers: { "Content-Type": "application/json", ...CORS_HEADERS },
+    });
+  }
+
+  // GET /api/team/activity — Return last 100 team events
+  if (pathname === "/api/team/activity" && req.method === "GET") {
+    try {
+      let events: unknown[] = [];
+      if (existsSync(TEAM_EVENTS_FILE)) {
+        const lines = readFileSync(TEAM_EVENTS_FILE, "utf-8")
+          .trim()
+          .split("\n")
+          .filter(Boolean);
+        const recent = lines.slice(-100);
+        events = recent
+          .map((line) => {
+            try {
+              return JSON.parse(line);
+            } catch {
+              return null;
+            }
+          })
+          .filter(Boolean);
+      }
+      return new Response(JSON.stringify(events), {
+        headers: { "Content-Type": "application/json", ...CORS_HEADERS },
+      });
+    } catch (err) {
+      return new Response(JSON.stringify({ error: String(err) }), {
+        status: 500,
+        headers: { "Content-Type": "application/json", ...CORS_HEADERS },
+      });
+    }
+  }
+
+  // POST /api/claim — Label-based claim coordination
+  // Public route: input is validated and gh is invoked via argv (no shell)
+  // in services/claims.ts.
+  if (pathname === "/api/claim" && req.method === "POST") {
+    try {
+      const body = await req.json();
+      const result = handleClaim(body);
+      return new Response(JSON.stringify(result.body), {
+        status: result.status,
+        headers: { "Content-Type": "application/json", ...CORS_HEADERS },
+      });
+    } catch (err) {
+      return new Response(
+        JSON.stringify({ approved: false, error: String(err) }),
+        {
           status: 500,
           headers: { "Content-Type": "application/json", ...CORS_HEADERS },
-        });
-      }
+        },
+      );
     }
+  }
 
-    // POST /api/team/invite — Generate a team invite token
-    if (pathname === "/api/team/invite" && req.method === "POST") {
-      try {
-        const token = crypto.randomUUID();
-        const now = new Date();
-        const expires = new Date(now.getTime() + 24 * 60 * 60 * 1000); // 24h
-        inviteTokens.set(token, {
-          token,
-          created_at: now.toISOString(),
-          expires_at: expires.toISOString(),
-        });
-        saveInviteTokens();
+  // POST /api/claim/release — Remove claimed:* label from issue
+  if (pathname === "/api/claim/release" && req.method === "POST") {
+    try {
+      const body = await req.json();
+      const result = handleClaimRelease(body);
+      return new Response(JSON.stringify(result.body), {
+        status: result.status,
+        headers: { "Content-Type": "application/json", ...CORS_HEADERS },
+      });
+    } catch (err) {
+      return new Response(JSON.stringify({ ok: false, error: String(err) }), {
+        status: 500,
+        headers: { "Content-Type": "application/json", ...CORS_HEADERS },
+      });
+    }
+  }
 
-        const dashboardUrl = validateDashboardUrl(`${url.protocol}//${url.host}`);
-        if (!dashboardUrl) {
-          return new Response(JSON.stringify({ error: "invalid dashboard host" }), {
+  // POST /api/webhook/ci — Accept CI pipeline events
+  if (pathname === "/api/webhook/ci" && req.method === "POST") {
+    try {
+      const body = (await req.json()) as any;
+      const dir = join(HOME, ".shipwright");
+      if (!existsSync(dir)) mkdirSync(dir, { recursive: true });
+
+      const event = {
+        ...body,
+        from_developer: "github-actions",
+        from_machine: "ci",
+        received_at: new Date().toISOString(),
+      };
+      appendFileSync(TEAM_EVENTS_FILE, JSON.stringify(event) + "\n");
+
+      // Broadcast to dashboard clients
+      if (wsClients.size > 0) {
+        broadcastToClients(getFleetState());
+      }
+
+      return new Response(JSON.stringify({ ok: true }), {
+        headers: { "Content-Type": "application/json", ...CORS_HEADERS },
+      });
+    } catch (err) {
+      return new Response(JSON.stringify({ ok: false, error: String(err) }), {
+        status: 500,
+        headers: { "Content-Type": "application/json", ...CORS_HEADERS },
+      });
+    }
+  }
+
+  // POST /api/team/invite — Generate a team invite token
+  if (pathname === "/api/team/invite" && req.method === "POST") {
+    try {
+      const token = crypto.randomUUID();
+      const now = new Date();
+      const expires = new Date(now.getTime() + 24 * 60 * 60 * 1000); // 24h
+      inviteTokens.set(token, {
+        token,
+        created_at: now.toISOString(),
+        expires_at: expires.toISOString(),
+      });
+      saveInviteTokens();
+
+      const dashboardUrl = validateDashboardUrl(`${url.protocol}//${url.host}`);
+      if (!dashboardUrl) {
+        return new Response(
+          JSON.stringify({ error: "invalid dashboard host" }),
+          {
             status: 400,
             headers: { "Content-Type": "application/json", ...CORS_HEADERS },
-          });
-        }
-        const command = teamJoinCommand(dashboardUrl);
-
-        return new Response(
-          JSON.stringify({ token, join_url: dashboardUrl, command, expires_at: expires.toISOString() }),
-          {
-            headers: {
-              "Content-Type": "application/json",
-              "Cache-Control": "no-store",
-              ...CORS_HEADERS,
-            },
           },
         );
-      } catch (err) {
-        return new Response(JSON.stringify({ error: String(err) }), {
-          status: 500,
-          headers: { "Content-Type": "application/json", ...CORS_HEADERS },
-        });
       }
+      const command = teamJoinCommand(dashboardUrl);
+
+      return new Response(
+        JSON.stringify({
+          token,
+          join_url: dashboardUrl,
+          command,
+          expires_at: expires.toISOString(),
+        }),
+        {
+          headers: {
+            "Content-Type": "application/json",
+            "Cache-Control": "no-store",
+            ...CORS_HEADERS,
+          },
+        },
+      );
+    } catch (err) {
+      return new Response(JSON.stringify({ error: String(err) }), {
+        status: 500,
+        headers: { "Content-Type": "application/json", ...CORS_HEADERS },
+      });
     }
+  }
 
-    // Static files from public/
-    const staticResponse = serveStaticFile(pathname);
-    if (staticResponse) return staticResponse;
+  // Static files from public/
+  const staticResponse = serveStaticFile(pathname);
+  if (staticResponse) return staticResponse;
 
-    return new Response("Not Found", { status: 404 });
+  return new Response("Not Found", { status: 404 });
 }
 
 const server = Bun.serve<WsData>({
@@ -5768,8 +5611,10 @@ const server = Bun.serve<WsData>({
 
   async fetch(req, server) {
     const presented = presentedToken(req);
-    const workerTokenValid = verifyWorkerCredential(readWorkerCredentialsFile(), presented) !== null;
-    const fleetTokenValid = tokenMatches(GUARD.fleetToken, presented) || workerTokenValid;
+    const workerTokenValid =
+      verifyWorkerCredential(readWorkerCredentialsFile(), presented) !== null;
+    const fleetTokenValid =
+      tokenMatches(GUARD.fleetToken, presented) || workerTokenValid;
     const hasSession = isAuthEnabled() && getSession(req) !== null;
     const blocked = guardRequest(req, GUARD, hasSession, workerTokenValid);
     if (blocked) return withCors(blocked, req, GUARD);
@@ -5786,8 +5631,7 @@ const server = Bun.serve<WsData>({
   websocket: {
     open(ws) {
       const data = ws.data as
-        | { type?: string; lastEventId?: number }
-        | undefined;
+        { type?: string; lastEventId?: number } | undefined;
       if (data?.type === "events") {
         eventClients.add(ws);
         // Event clients get events via broadcastNewEvents; no initial state
@@ -5796,7 +5640,8 @@ const server = Bun.serve<WsData>({
         // Initial state goes out on the next tick, not inside open(): keep handler work minimal
         // (see CPU_CORES), and skip it if the client already dropped.
         setTimeout(() => {
-          if (wsClients.has(ws)) safeSend(ws, JSON.stringify(getFleetState()), wsClients);
+          if (wsClients.has(ws))
+            safeSend(ws, JSON.stringify(getFleetState()), wsClients);
         }, 0);
       }
     },

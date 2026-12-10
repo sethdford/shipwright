@@ -71,8 +71,9 @@ assert_exit_nonzero() {
 }
 
 assert_true() {
-    local expr="$1" msg="$2"
-    if eval "$expr" 2>/dev/null; then
+    local msg="$1"
+    shift
+    if "$@" >/dev/null 2>&1; then
         pass "$msg"
     else
         fail "$msg (expression was false)"
@@ -1005,7 +1006,7 @@ _mock_plan='{"issue_type":"frontend","confidence":0.92,"secondary_domains":["acc
 echo "$_mock_plan" > "$_test_artifacts/skill-plan.json"
 
 # Verify skill-plan.json is valid JSON
-assert_true "jq '.' '$_test_artifacts/skill-plan.json' >/dev/null 2>&1" "skill-plan.json is valid JSON"
+assert_true "skill-plan.json is valid JSON" jq '.' "$_test_artifacts/skill-plan.json"
 
 # Verify we can extract skills for a stage
 _plan_skills=$(jq -r '.skill_plan.plan[]' "$_test_artifacts/skill-plan.json" 2>/dev/null | tr '\n' ',' | sed 's/,$//')
@@ -1114,7 +1115,7 @@ _mock_outcome='{"skill_effectiveness":{"frontend-design":{"verdict":"effective",
 echo "$_mock_outcome" > "$_test_artifacts/skill-outcome.json"
 
 # Verify outcome JSON is valid
-assert_true "jq '.' '$_test_artifacts/skill-outcome.json' >/dev/null 2>&1" "outcome JSON is valid"
+assert_true "outcome JSON is valid" jq '.' "$_test_artifacts/skill-outcome.json"
 
 # Verify verdict extraction
 _verdict=$(jq -r '.skill_effectiveness["frontend-design"].verdict' "$_test_artifacts/skill-outcome.json" 2>/dev/null)
@@ -1131,7 +1132,7 @@ echo "  ── Refinement file writing ──"
 _ref_dir="${SKILLS_DIR}/generated/_refinements"
 mkdir -p "$_ref_dir"
 skill_apply_refinements "$_test_artifacts/skill-outcome.json" 2>/dev/null || true
-assert_true "[[ -f '$_ref_dir/frontend-design.patch.md' ]]" "refinement patch file created"
+assert_true "refinement patch file created" test -f "$_ref_dir/frontend-design.patch.md"
 _ref_content=$(cat "$_ref_dir/frontend-design.patch.md" 2>/dev/null || true)
 assert_contains "$_ref_content" "dashboard" "refinement content written"
 rm -f "$_ref_dir/frontend-design.patch.md"
@@ -1145,7 +1146,7 @@ echo "## Temp Skill" > "${SKILLS_DIR}/generated/temp-skill.md"
 _prune_outcome='{"skill_effectiveness":{},"refinements":[],"generated_skill_verdict":{"temp-skill":"prune"}}'
 echo "$_prune_outcome" > "$_test_artifacts/skill-outcome.json"
 skill_apply_lifecycle_verdicts "$_test_artifacts/skill-outcome.json" 2>/dev/null || true
-assert_true "[[ ! -f '${SKILLS_DIR}/generated/temp-skill.md' ]]" "pruned skill deleted"
+assert_true "pruned skill deleted" test ! -f "${SKILLS_DIR}/generated/temp-skill.md"
 
 rm -rf "$_test_artifacts"
 
@@ -1166,7 +1167,7 @@ _e2e_dir=$(mktemp -d)
 # 1. Build catalog (should include all 17 curated skills)
 _catalog=$(skill_build_catalog 2>/dev/null || true)
 _catalog_lines=$(echo "$_catalog" | grep -c '^-' 2>/dev/null || echo "0")
-assert_true "[[ $_catalog_lines -ge 17 ]]" "catalog has at least 17 skills (got $_catalog_lines)"
+assert_true "catalog has at least 17 skills (got $_catalog_lines)" test "$_catalog_lines" -ge 17
 
 # 2. Write a skill plan (simulating what skill_analyze_issue would produce)
 cat > "$_e2e_dir/skill-plan.json" << 'E2E_PLAN'
@@ -1206,8 +1207,8 @@ _fallback_out=$(ARTIFACTS_DIR="$_no_plan_dir" INTELLIGENCE_ISSUE_TYPE="frontend"
 assert_contains "$_fallback_out" "brainstorming\|frontend\|Socratic" "fallback produces output when no plan exists"
 
 # 5. Verify generated skill directory structure
-assert_true "[[ -d '$SKILLS_DIR/generated' ]]" "generated skills directory exists"
-assert_true "[[ -d '$SKILLS_DIR/generated/_refinements' ]]" "refinements directory exists"
+assert_true "generated skills directory exists" test -d "$SKILLS_DIR/generated"
+assert_true "refinements directory exists" test -d "$SKILLS_DIR/generated/_refinements"
 
 rm -rf "$_e2e_dir" "$_no_plan_dir"
 

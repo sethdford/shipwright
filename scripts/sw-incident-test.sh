@@ -213,7 +213,7 @@ now_epoch=$(date +%s)
 event="{\"ts\":\"$(date -u +%Y-%m-%dT%H:%M:%SZ)\",\"ts_epoch\":$now_epoch,\"type\":\"stage.failed\",\"issue\":\"1\",\"stage\":\"build\",\"reason\":\"test\"}"
 echo "$event" >> "$HOME/.shipwright/events.jsonl"
 # shellcheck disable=SC2034
-detect_result=$(HOME="$HOME" bash -c "source \"$SCRIPT_DIR/sw-incident.sh\" 2>/dev/null; detect_pipeline_failures 86400" 2>/dev/null) || true
+detect_result=$(HOME="$HOME" bash -c 'source "$1/sw-incident.sh" 2>/dev/null; detect_pipeline_failures 86400' _ "$SCRIPT_DIR" 2>/dev/null) || true
 assert_pass "detect_pipeline_failures defined and callable"
 
 # ─── Test 11: report subcommand with nonexistent incident (graceful) ───────────
@@ -297,13 +297,11 @@ set +e
 # environment, never the interpolation. It happens to work because both values
 # are identical, but it is exactly the confusion SC2097/SC2098 flag. Exporting
 # inside the child says what is meant, with the same effect.
-correlations=$(bash -c "
-    export HOME='$HOME'
-    export SCRIPT_DIR='$SCRIPT_DIR'
-    export INCIDENTS_DIR='$HOME/.shipwright/incidents'
-    source \"$SCRIPT_DIR/sw-incident.sh\" 2>/dev/null || true
+correlations=$(env INCIDENTS_DIR="$HOME/.shipwright/incidents" bash -c '
+    export SCRIPT_DIR="$1"
+    source "$1/sw-incident.sh" 2>/dev/null || true
     incident_correlate 300 2>/dev/null
-" 2>/dev/null || echo "[]")
+' _ "$SCRIPT_DIR" 2>/dev/null || echo "[]")
 set -e
 
 if echo "$correlations" | jq . >/dev/null 2>&1; then

@@ -330,7 +330,7 @@ assert_eq "Context goal saved correctly" "Fix the auth bug" "$CTX_GOAL"
 assert_eq "Context iteration saved correctly" "5" "$CTX_ITER"
 
 # restore-context exports both RESTORED_* and SW_LOOP_* (run in subshell, eval exports)
-RESTORE_OUT=$(bash -c "source \"$SRC\" && checkpoint_restore_context build && echo \"RESTORED_GOAL=\$RESTORED_GOAL\" && echo \"SW_LOOP_GOAL=\$SW_LOOP_GOAL\"" 2>/dev/null) || true
+RESTORE_OUT=$(bash -c 'source "$1" && checkpoint_restore_context build && echo "RESTORED_GOAL=$RESTORED_GOAL" && echo "SW_LOOP_GOAL=$SW_LOOP_GOAL"' _ "$SRC" 2>/dev/null) || true
 assert_contains "restore-context exports RESTORED_GOAL" "$RESTORE_OUT" "RESTORED_GOAL=Fix the auth bug"
 assert_contains "restore-context exports SW_LOOP_GOAL" "$RESTORE_OUT" "SW_LOOP_GOAL=Fix the auth bug"
 

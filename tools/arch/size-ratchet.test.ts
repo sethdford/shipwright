@@ -1,5 +1,12 @@
 import { expect, test } from "bun:test";
-import { checkBudgets, measure, nextBaseline } from "./size-ratchet";
+import {
+  checkBudgets,
+  checkScopedBudgets,
+  measure,
+  nextBaseline,
+  nextScopedBaseline,
+  parseBashFunctions,
+} from "./size-ratchet";
 
 const longFn = `export function big() {\n${"  const a = 1;\n".repeat(45)}}\n`;
 
@@ -130,5 +137,71 @@ test("write mode refuses new violations and raised values, but tightens and prun
   });
   expect(nextBaseline([m], { files: {}, functions: { "x.ts#big": 60, "x.ts#gone": 99 } })).toEqual({
     baseline: { files: {}, functions: { "x.ts#big": 47 } },
+  });
+});
+
+test("parseBashFunctions extracts deterministic ids and line counts", () => {
+  const stream = [
+    JSON.stringify({
+      file: "scripts/a.sh",
+      text: "foo() {\n  echo hi\n}",
+      range: { start: { line: 10 }, end: { line: 12 } },
+    }),
+    JSON.stringify({
+      file: "scripts/a.sh",
+      text: "function bar {\n  echo bye\n}",
+      range: { start: { line: 20 }, end: { line: 70 } },
+    }),
+    JSON.stringify({
+      file: "scripts/a.sh",
+      text: "foo() {\n  echo dup\n}",
+      range: { start: { line: 80 }, end: { line: 85 } },
+    }),
+  ].join("\n");
+  expect(parseBashFunctions(stream).get("scripts/a.sh")).toEqual([
+    { id: "scripts/a.sh#foo", lines: 3 },
+    { id: "scripts/a.sh#bar", lines: 51 },
+    { id: "scripts/a.sh#foo#2", lines: 6 },
+  ]);
+});
+
+test("scoped baseline seeds newly added scopes while keeping existing scopes strict", () => {
+  const srcSmall = measure("src/a.ts", "export const x = 1;\n");
+  const dashBig = measure("dashboard/server.ts", longFn);
+  const scriptBig = {
+    file: "scripts/sw-big.sh",
+    fileLines: 500,
+    functions: [{ id: "scripts/sw-big.sh#huge", lines: 120 }],
+  };
+  const scoped = { src: [srcSmall], dashboard: [dashBig], scripts: [scriptBig] };
+  const seeded = nextScopedBaseline(scoped, { files: {}, functions: {} });
+  expect(seeded).toEqual({
+    baseline: {
+      files: {},
+      functions: {},
+      dashboardFiles: {},
+      dashboardFunctions: { "dashboard/server.ts#big": 47 },
+      scriptFiles: { "scripts/sw-big.sh": 500 },
+      scriptFunctions: { "scripts/sw-big.sh#huge": 120 },
+    },
+  });
+  if (!("baseline" in seeded)) throw new Error("expected baseline");
+  expect(checkScopedBudgets(scoped, seeded.baseline)).toEqual([]);
+  // Growing a baselined script function fails both check and nextScopedBaseline
+  const grown = {
+    ...scoped,
+    scripts: [
+      {
+        file: "scripts/sw-big.sh",
+        fileLines: 500,
+        functions: [{ id: "scripts/sw-big.sh#huge", lines: 121 }],
+      },
+    ],
+  };
+  expect(checkScopedBudgets(grown, seeded.baseline)).toEqual([
+    "scripts/sw-big.sh#huge grew to 121 lines (baseline 120). Baselined code may only shrink.",
+  ]);
+  expect(nextScopedBaseline(grown, seeded.baseline)).toEqual({
+    errors: ["refusing to raise baseline scripts/sw-big.sh#huge from 120 to 121"],
   });
 });

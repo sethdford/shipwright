@@ -125,11 +125,17 @@ export function scanSource(file: string, text: string): SgMatch[] {
 
 export function scanFiles(files: readonly string[]): Map<string, SgMatch[]> {
   const byFile = new Map<string, SgMatch[]>();
-  if (files.length === 0) return byFile;
-  for (const m of runScan(["--inline-rules", inlineRules("TypeScript"), ...NO_IGNORE, ...files])) {
-    const list = byFile.get(m.file) ?? [];
-    list.push(m);
-    byFile.set(m.file, list);
+  const groups = [
+    ["TypeScript", files.filter((f) => !f.endsWith(".tsx"))],
+    ["Tsx", files.filter((f) => f.endsWith(".tsx"))],
+  ] as const;
+  for (const [lang, group] of groups) {
+    if (group.length === 0) continue;
+    for (const m of runScan(["--inline-rules", inlineRules(lang), ...NO_IGNORE, ...group])) {
+      const list = byFile.get(m.file) ?? [];
+      list.push(m);
+      byFile.set(m.file, list);
+    }
   }
   return byFile;
 }

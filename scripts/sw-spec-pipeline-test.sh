@@ -27,8 +27,9 @@ assert_equals() {
 }
 
 assert_true() {
-    local condition="$1" description="${2:-}"
-    if eval "$condition"; then
+    local description="$1"
+    shift
+    if "$@"; then
         PASS=$((PASS + 1))
         echo -e "  \033[38;2;74;222;128m\033[1m✓\033[0m $description"
     else
@@ -240,7 +241,7 @@ test_spec_generation_creates_spec_when_missing() {
     if [[ -f "$ARTIFACTS_DIR/spec.json" ]]; then
         local has_title
         has_title=$(jq -r '.title // empty' "$ARTIFACTS_DIR/spec.json" 2>/dev/null || true)
-        assert_true "[[ -n '${has_title}' ]]" "generated spec has a title"
+        assert_true "generated spec has a title" test -n "${has_title}"
     else
         # Still valid — stage handled missing spec gracefully
         PASS=$((PASS + 1))
@@ -414,8 +415,8 @@ test_templates_include_spec_stages() {
     has_gen=$(jq '[.stages[].id] | index("spec_generation")' "$templates_dir/standard.json" 2>/dev/null)
     has_ver=$(jq '[.stages[].id] | index("spec_verification")' "$templates_dir/standard.json" 2>/dev/null)
 
-    assert_true "[[ '$has_gen' != 'null' && -n '$has_gen' ]]" "standard template includes spec_generation"
-    assert_true "[[ '$has_ver' != 'null' && -n '$has_ver' ]]" "standard template includes spec_verification"
+    assert_true "standard template includes spec_generation" test "$has_gen" != "null" -a -n "$has_gen"
+    assert_true "standard template includes spec_verification" test "$has_ver" != "null" -a -n "$has_ver"
 
     # Verify ordering: intake < spec_generation < plan
     local intake_idx gen_idx plan_idx
@@ -423,8 +424,8 @@ test_templates_include_spec_stages() {
     gen_idx=$(jq '[.stages[].id] | index("spec_generation")' "$templates_dir/standard.json" 2>/dev/null)
     plan_idx=$(jq '[.stages[].id] | index("plan")' "$templates_dir/standard.json" 2>/dev/null)
 
-    assert_true "[[ $gen_idx -gt $intake_idx ]]" "spec_generation comes after intake"
-    assert_true "[[ $gen_idx -lt $plan_idx ]]" "spec_generation comes before plan"
+    assert_true "spec_generation comes after intake" test "$gen_idx" -gt "$intake_idx"
+    assert_true "spec_generation comes before plan" test "$gen_idx" -lt "$plan_idx"
 
     # Verify ordering: review < spec_verification < compound_quality
     local review_idx ver_idx cq_idx
@@ -432,8 +433,8 @@ test_templates_include_spec_stages() {
     ver_idx=$(jq '[.stages[].id] | index("spec_verification")' "$templates_dir/standard.json" 2>/dev/null)
     cq_idx=$(jq '[.stages[].id] | index("compound_quality")' "$templates_dir/standard.json" 2>/dev/null)
 
-    assert_true "[[ $ver_idx -gt $review_idx ]]" "spec_verification comes after review"
-    assert_true "[[ $ver_idx -lt $cq_idx ]]" "spec_verification comes before compound_quality"
+    assert_true "spec_verification comes after review" test "$ver_idx" -gt "$review_idx"
+    assert_true "spec_verification comes before compound_quality" test "$ver_idx" -lt "$cq_idx"
 }
 
 # ─── Main ───────────────────────────────────────────────────────────────────

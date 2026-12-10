@@ -1,0 +1,38 @@
+name: Test Matrix
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+jobs:
+  test:
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, macos-latest]
+        bash-version: ["3.2", "4.0", "5.0", "5.2"]
+        node-version: ["18", "20", "lts/*"]
+
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v3
+        with:
+          node-version: ${{ matrix.node-version }}
+
+      - name: Install bash ${{ matrix.bash-version }}
+        env:
+          RUNNER_OS_NAME: ${{ runner.os }}
+          BASH_MATRIX_VERSION: ${{ matrix.bash-version }}
+        run: |
+          if [[ "$RUNNER_OS_NAME" == "macOS" ]]; then
+            brew install "bash@${BASH_MATRIX_VERSION}"
+          else
+            sudo apt-get update
+            sudo apt-get install -y bash
+          fi
+
+      - name: Run tests with bash ${{ matrix.bash-version }}
+        run: bash scripts/sw-pipeline-test.sh

@@ -1,4 +1,5 @@
 export type {
+  GithubAppAuth,
   GithubWriter,
   IncidentAction,
   IncidentOutcome,
