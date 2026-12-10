@@ -1,6 +1,6 @@
 import { blocks, checkIntegrity, parseDiff, type Violation } from "../domain/integrity";
-import { type AcceptanceLock, parseLock } from "../domain/lock";
-import { chooseTemplate } from "../domain/run-command";
+import { type AcceptanceLock, type LockedHelper, parseLock } from "../domain/lock";
+import { chooseTemplate, templateHelperPaths } from "../domain/run-command";
 import { greenVerdict } from "../domain/run-verdict";
 import {
   type AcceptancePorts,
@@ -36,12 +36,19 @@ export async function lockTests(
   const head = await ports.ws.headCommit();
   if (!head.ok) return { ok: false, problems: [head.error.message] };
   const { tests, problems } = await committedBlobs(head.value, m.tests, ports);
+  const helperLock = await committedHelpers(
+    head.value,
+    templateHelperPaths(chosen.template),
+    ports,
+  );
+  problems.push(...helperLock.problems);
   if (problems.length > 0) return { ok: false, problems };
   const lock: AcceptanceLock = {
     version: 1,
     commit: head.value,
     criteria: m.criteria,
     tests,
+    ...(helperLock.helpers.length > 0 ? { helpers: helperLock.helpers } : {}),
     template: chosen.template,
     templateSource: chosen.source,
   };
@@ -70,6 +77,28 @@ async function committedBlobs(
     else tests.push({ path: t.path, blob: committed.value, criteria: t.criteria });
   }
   return { tests, problems };
+}
+
+/** Locks every existing repository file named by the test template (e.g. `bash run.sh {file}`). */
+async function committedHelpers(
+  commit: string,
+  candidates: readonly string[],
+  ports: AcceptancePorts,
+): Promise<{ helpers: LockedHelper[]; problems: string[] }> {
+  const helpers: LockedHelper[] = [];
+  const problems: string[] = [];
+  for (const path of candidates) {
+    if (!(await ports.ws.exists(path))) continue;
+    const committed = await ports.ws.blobAt(commit, path);
+    const current = await ports.ws.worktreeBlob(path);
+    if (!committed.ok) problems.push(`${path}: ${committed.error.message}`);
+    else if (!current.ok) problems.push(`${path}: ${current.error.message}`);
+    else if (committed.value === null) problems.push(`${path}: not committed at HEAD`);
+    else if (committed.value !== current.value)
+      problems.push(`${path}: working tree differs from HEAD`);
+    else helpers.push({ path, blob: committed.value });
+  }
+  return { helpers, problems };
 }
 
 export type IntegrityMode = "enforce" | "warn";
@@ -109,14 +138,15 @@ export async function verifyGreen(
   const lock = parsed.lock;
   const diff = await ports.ws.diffSince(lock.commit);
   if (!diff.ok) return fail([`diff since ${lock.commit.slice(0, 12)}: ${diff.error.message}`]);
-  const violations = checkIntegrity(
-    parseDiff(diff.value),
-    lock.tests.map((t) => t.path),
-  );
+  const lockedPaths = [
+    ...lock.tests.map((t) => t.path),
+    ...(lock.helpers ?? []).map((h) => h.path),
+  ];
+  const violations = checkIntegrity(parseDiff(diff.value), lockedPaths);
   const { restored, problems } = await restoreLocked(lock, ports);
   if (problems.length > 0) return { ok: false, problems, violations, restored, runs: [] };
   const runs = await runLocked(lock, opts.timeoutMs, ports);
-  const tampered = opts.integrity === "enforce" && blocks(violations);
+  const tampered = opts.integrity === "enforce" && (blocks(violations) || restored.length > 0);
   return { ok: !tampered && runs.every((r) => r.verdict.ok), problems, violations, restored, runs };
 }
 
@@ -144,7 +174,8 @@ async function restoreLocked(
 ): Promise<{ restored: string[]; problems: string[] }> {
   const restored: string[] = [];
   const problems: string[] = [];
-  for (const t of lock.tests) {
+  const entries = [...lock.tests, ...(lock.helpers ?? [])];
+  for (const t of entries) {
     const current = (await ports.ws.exists(t.path)) ? await ports.ws.worktreeBlob(t.path) : null;
     if (current?.ok && current.value === t.blob) continue;
     const r = await ports.ws.restore(lock.commit, t.path);

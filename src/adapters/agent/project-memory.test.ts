@@ -71,10 +71,13 @@ describe("project memory (#8673)", () => {
     expect(memory).not.toContain("NESTED RULE");
   });
 
-  test("a multi-byte cut never exceeds the cap", () => {
-    const capped = capMemory("😀".repeat(PROJECT_MEMORY_CAP_BYTES));
-    expect(Buffer.byteLength(capped)).toBeLessThanOrEqual(PROJECT_MEMORY_CAP_BYTES);
-    expect(capped).toContain("project memory truncated at 64 KiB");
+  test("a multi-byte cut never exceeds the cap or leaves a replacement character (#8677)", () => {
+    for (const pad of [0, 1, 2, 3]) {
+      const capped = capMemory("a".repeat(pad) + "😀".repeat(PROJECT_MEMORY_CAP_BYTES));
+      expect(Buffer.byteLength(capped)).toBeLessThanOrEqual(PROJECT_MEMORY_CAP_BYTES);
+      expect(capped).toContain("project memory truncated at 64 KiB");
+      expect(capped).not.toContain("\uFFFD");
+    }
   });
 
   test("memory is capped at 64 KiB with a marker", () => {

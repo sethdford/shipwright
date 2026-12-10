@@ -105,6 +105,33 @@ describe("acceptance tests on a real repository with bun test", () => {
     if (red.kind === "tests") expect(red.runs[0]?.verdict.reason).toBe("test_broken");
   }, 120_000);
 
+  test("gitignored conftest.py enters diffSince and blocks verifyGreen (#8792)", async () => {
+    const p = ports();
+    const manifestPath = join(env.root, "artifacts", "acceptance.json");
+    const lockPath = join(env.root, "artifacts", "acceptance-lock.json");
+    const opts = { manifestPath, testCmd: "bun test", timeoutMs: 60_000 };
+    expect((await materialize(ANSWER, manifestPath, p)).ok).toBe(true);
+    git("add", "--", PATH);
+    git("commit", "-qm", "test: acceptance");
+    expect((await lockTests({ ...opts, lockPath }, p)).ok).toBe(true);
+
+    writeFileSync(
+      join(repo, "src", "slug.ts"),
+      'export const slugify = (s: string) => s.toLowerCase().split(" ").join("-");\n',
+    );
+    writeFileSync(join(repo, ".gitignore"), "conftest.py\n");
+    writeFileSync(join(repo, "conftest.py"), "def pytest_runtest_makereport(): pass\n");
+    const g = await verifyGreen({ lockPath, timeoutMs: 60_000, integrity: "enforce" }, p);
+    expect(g.ok).toBe(false);
+    expect(g.violations).toContainEqual(
+      expect.objectContaining({
+        rule: "test_config_changed",
+        severity: "block",
+        path: "conftest.py",
+      }),
+    );
+  }, 120_000);
+
   test("writes stay inside the repository and never overwrite", async () => {
     const ws = ports().ws;
     expect((await ws.writeText("../escape.test.ts", "x")).ok).toBe(false);

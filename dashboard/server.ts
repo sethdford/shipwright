@@ -28,11 +28,20 @@ import {
   sshArgv,
 } from "./services/subprocess-guards.js";
 import {
+  lookupConstantTime,
   OAUTH_STATE_COOKIE,
   OAuthStateStore,
   oauthStateFromCookie,
+  sanitizeJoinTokenMetadata,
+  verifyWorkerCredential,
+  type WorkerCredentialRecord,
 } from "./services/auth-flow.js";
-import { handleJoinRoutes, joinCommand, teamJoinCommand } from "./routes/join.js";
+import {
+  handleJoinRoutes,
+  joinCommand,
+  teamJoinCommand,
+  validateDashboardUrl,
+} from "./routes/join.js";
 import { handleQualityRoute } from "./routes/quality.js";
 import type { JoinTokenRecord } from "./routes/join.js";
 import {
@@ -535,26 +544,6 @@ function getAuthMode(): AuthMode {
 
 function isAuthEnabled(): boolean {
   return getAuthMode() !== "none";
-}
-
-// ─── Public routes (no auth required) ───────────────────────────────
-function isPublicRoute(pathname: string): boolean {
-  return (
-    pathname === "/login" ||
-    pathname.startsWith("/auth/") ||
-    pathname === "/api/health" ||
-    pathname === "/api/ws-status" ||
-    pathname === "/api/join" ||
-    pathname.startsWith("/api/join/") ||
-    pathname.startsWith("/api/connect/") ||
-    pathname === "/api/team" ||
-    pathname === "/api/team/activity" ||
-    pathname === "/api/team/invite" ||
-    pathname.startsWith("/api/team/invite/") ||
-    pathname === "/api/claim" ||
-    pathname === "/api/claim/release" ||
-    pathname === "/api/webhook/ci"
-  );
 }
 
 // ─── Login Page HTML ────────────────────────────────────────────────
@@ -1900,7 +1889,6 @@ interface MachineInfo {
     heartbeat_count: number;
     last_heartbeat_s_ago: number;
   };
-  join_token?: string;
 }
 
 interface MachinesFileData {
@@ -1908,6 +1896,7 @@ interface MachinesFileData {
 }
 
 const JOIN_TOKENS_FILE = join(HOME, ".shipwright", "join-tokens.json");
+const WORKER_CREDENTIALS_FILE = join(HOME, ".shipwright", "worker-credentials.json");
 
 function readJoinTokensFile(): JoinTokenRecord[] {
   try {
@@ -1926,6 +1915,28 @@ function writeJoinTokensFile(tokens: JoinTokenRecord[]): void {
   const tokensTmp = JOIN_TOKENS_FILE + ".tmp";
   writeFileSync(tokensTmp, JSON.stringify(tokens, null, 2), { encoding: "utf-8", mode: 0o600 });
   renameSync(tokensTmp, JOIN_TOKENS_FILE);
+}
+
+function readWorkerCredentialsFile(): WorkerCredentialRecord[] {
+  try {
+    if (existsSync(WORKER_CREDENTIALS_FILE)) {
+      const parsed = JSON.parse(readFileSync(WORKER_CREDENTIALS_FILE, "utf-8"));
+      return Array.isArray(parsed) ? parsed : [];
+    }
+  } catch {
+    /* unreadable file: no worker credentials */
+  }
+  return [];
+}
+
+function appendWorkerCredential(record: WorkerCredentialRecord): void {
+  const dir = join(HOME, ".shipwright");
+  if (!existsSync(dir)) mkdirSync(dir, { recursive: true });
+  const records = readWorkerCredentialsFile();
+  records.push(record);
+  const tmp = WORKER_CREDENTIALS_FILE + ".tmp";
+  writeFileSync(tmp, JSON.stringify(records, null, 2), { encoding: "utf-8", mode: 0o600 });
+  renameSync(tmp, WORKER_CREDENTIALS_FILE);
 }
 const MACHINE_HEALTH_FILE = join(HOME, ".shipwright", "machine-health.json");
 
@@ -2010,7 +2021,6 @@ function enrichMachineHealth(
       heartbeat_count: heartbeatCount,
       last_heartbeat_s_ago: lastHeartbeatSAgo,
     },
-    join_token: (machine.join_token as string) || undefined,
   };
 }
 
@@ -2684,11 +2694,13 @@ async function routeRequest(
       dashboardUrl: `${url.protocol}//${url.host}`,
       loadJoinTokens: readJoinTokensFile,
       saveJoinTokens: writeJoinTokensFile,
+      saveWorkerCredential: appendWorkerCredential,
       lookupInvite: (token) => {
-        const entry = inviteTokens.get(token);
-        if (!entry) return undefined;
+        const hit = lookupConstantTime(inviteTokens, token);
+        if (!hit) return undefined;
+        const [matchedKey, entry] = hit;
         if (new Date(entry.expires_at).getTime() < Date.now()) {
-          inviteTokens.delete(token);
+          inviteTokens.delete(matchedKey);
           saveInviteTokens();
           return undefined;
         }
@@ -4748,7 +4760,13 @@ async function routeRequest(
         const maxWorkers = (body.max_workers as number) || 4;
         const label = (body.label as string) || "";
         const token = crypto.randomUUID();
-        const dashboardUrl = `${url.protocol}//${url.host}`;
+        const dashboardUrl = validateDashboardUrl(`${url.protocol}//${url.host}`);
+        if (!dashboardUrl) {
+          return new Response(JSON.stringify({ error: "invalid dashboard host" }), {
+            status: 400,
+            headers: { "Content-Type": "application/json", ...CORS_HEADERS },
+          });
+        }
 
         // Save token
         let tokens: Array<Record<string, unknown>> = [];
@@ -4782,7 +4800,13 @@ async function routeRequest(
             join_cmd: joinCmd,
             max_workers: maxWorkers,
           }),
-          { headers: { "Content-Type": "application/json", ...CORS_HEADERS } },
+          {
+            headers: {
+              "Content-Type": "application/json",
+              "Cache-Control": "no-store",
+              ...CORS_HEADERS,
+            },
+          },
         );
       } catch (err) {
         return new Response(JSON.stringify({ error: String(err) }), {
@@ -4792,19 +4816,16 @@ async function routeRequest(
       }
     }
 
-    // GET /api/join-tokens — List active join tokens
+    // GET /api/join-tokens — List join token metadata only (raw tokens are shown once on creation)
     if (pathname === "/api/join-tokens" && req.method === "GET") {
       try {
-        let tokens: Array<Record<string, unknown>> = [];
-        try {
-          if (existsSync(JOIN_TOKENS_FILE)) {
-            tokens = JSON.parse(readFileSync(JOIN_TOKENS_FILE, "utf-8"));
-          }
-        } catch {
-          tokens = [];
-        }
+        const tokens = sanitizeJoinTokenMetadata(readJoinTokensFile());
         return new Response(JSON.stringify(tokens), {
-          headers: { "Content-Type": "application/json", ...CORS_HEADERS },
+          headers: {
+            "Content-Type": "application/json",
+            "Cache-Control": "no-store",
+            ...CORS_HEADERS,
+          },
         });
       } catch (err) {
         return new Response(JSON.stringify({ error: String(err) }), {
@@ -5456,13 +5477,18 @@ async function routeRequest(
       try {
         const body = (await req.json()) as any;
 
-        // Optional auth: if invite tokens exist, require a valid one
-        if (inviteTokens.size > 0) {
+        // Optional auth: if invite tokens exist, require a valid invite token or enrolled worker/fleet token
+        const presented = presentedToken(req);
+        const workerOrFleetAuth =
+          tokenMatches(GUARD.fleetToken, presented) ||
+          verifyWorkerCredential(readWorkerCredentialsFile(), presented) !== null;
+        if (inviteTokens.size > 0 && !workerOrFleetAuth) {
           const authToken =
             body.invite_token ||
             (req.headers.get("authorization") || "").replace("Bearer ", "");
           if (authToken) {
-            const entry = inviteTokens.get(authToken);
+            const hit = lookupConstantTime(inviteTokens, String(authToken));
+            const entry = hit?.[1];
             if (!entry || new Date(entry.expires_at).getTime() < Date.now()) {
               return new Response(
                 JSON.stringify({ error: "Invalid or expired invite token" }),
@@ -5702,13 +5728,23 @@ async function routeRequest(
         });
         saveInviteTokens();
 
-        const dashboardUrl = `${url.protocol}//${url.host}`;
+        const dashboardUrl = validateDashboardUrl(`${url.protocol}//${url.host}`);
+        if (!dashboardUrl) {
+          return new Response(JSON.stringify({ error: "invalid dashboard host" }), {
+            status: 400,
+            headers: { "Content-Type": "application/json", ...CORS_HEADERS },
+          });
+        }
         const command = teamJoinCommand(dashboardUrl);
 
         return new Response(
           JSON.stringify({ token, join_url: dashboardUrl, command, expires_at: expires.toISOString() }),
           {
-            headers: { "Content-Type": "application/json", ...CORS_HEADERS },
+            headers: {
+              "Content-Type": "application/json",
+              "Cache-Control": "no-store",
+              ...CORS_HEADERS,
+            },
           },
         );
       } catch (err) {
@@ -5731,13 +5767,16 @@ const server = Bun.serve<WsData>({
   hostname: HOST,
 
   async fetch(req, server) {
+    const presented = presentedToken(req);
+    const workerTokenValid = verifyWorkerCredential(readWorkerCredentialsFile(), presented) !== null;
+    const fleetTokenValid = tokenMatches(GUARD.fleetToken, presented) || workerTokenValid;
     const hasSession = isAuthEnabled() && getSession(req) !== null;
-    const blocked = guardRequest(req, GUARD, hasSession);
+    const blocked = guardRequest(req, GUARD, hasSession, workerTokenValid);
     if (blocked) return withCors(blocked, req, GUARD);
     // Role authorization for every mutating route, before any handler runs (#8720).
     const denied = authorizeRequest(req, {
       authEnabled: isAuthEnabled(),
-      fleetTokenValid: tokenMatches(GUARD.fleetToken, presentedToken(req)),
+      fleetTokenValid,
       sessionRole: isAuthEnabled() ? getSession(req)?.role : undefined,
     });
     if (denied) return withCors(denied, req, GUARD);

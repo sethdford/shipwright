@@ -149,4 +149,10 @@ assert_eq "the rerun step does not read the PR head to build the writer (no HEAD
 assert_eq "the rerun step never archives the agent-edited tree or a git remote" "0" \
     "$(grep -c 'git archive\|git fetch' <<<"$(sed -n '/name: Request review rerun/,$p' "$REMEDIATION")" || true)"
 
+print_test_section "review-remediation validation isolates and snapshots GITHUB_ENV/GITHUB_PATH (#8677)"
+validation_step="$(sed -n '/name: Run validation/,/name: Push remediation commit/p' "$REMEDIATION")"
+assert_eq "validation unsets GITHUB_ENV and GITHUB_PATH for npm test" "1"     "$(grep -c 'env -u GITHUB_ENV -u GITHUB_PATH' <<<"$validation_step" || true)"
+assert_eq "validation hashes GITHUB_ENV before and after" "2"     "$(grep -c 'sha256sum "${GITHUB_ENV:-/dev/null}"' <<<"$validation_step" || true)"
+assert_eq "validation hashes GITHUB_PATH before and after" "2"     "$(grep -c 'sha256sum "${GITHUB_PATH:-/dev/null}"' <<<"$validation_step" || true)"
+
 print_test_results

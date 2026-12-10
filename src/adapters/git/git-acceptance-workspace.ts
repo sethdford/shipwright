@@ -9,6 +9,23 @@ import { runOrFail } from "../process/run-or-fail";
 const TIMEOUT_MS = 60_000;
 /** Untracked files larger than this are listed as added without their content. */
 const UNTRACKED_BYTES = 200_000;
+const IGNORED_EXCLUDES = [
+  ":(exclude)node_modules",
+  ":(exclude)*/node_modules",
+  ":(exclude).venv",
+  ":(exclude)*/.venv",
+  ":(exclude)venv",
+  ":(exclude)*/venv",
+  ":(exclude)target",
+  ":(exclude)dist",
+  ":(exclude)build",
+  ":(exclude).cache",
+  ":(exclude)coverage",
+  ":(exclude)__pycache__",
+  ":(exclude)*/__pycache__",
+  ":(exclude).pytest_cache",
+  ":(exclude)*/.pytest_cache",
+];
 
 /** The acceptance tests' repository, through git and the filesystem. Every path stays under `root`. */
 export class GitAcceptanceWorkspace implements AcceptanceWorkspace {
@@ -76,12 +93,31 @@ export class GitAcceptanceWorkspace implements AcceptanceWorkspace {
       "--",
     ]);
     if (!tracked.ok) return tracked;
-    const others = await this.git(["ls-files", "-z", "--others", "--exclude-standard"]);
+    const others = await this.untrackedPaths();
     if (!others.ok) return others;
     const parts = [tracked.value];
-    for (const p of others.value.split("\0").filter((x) => x.length > 0))
-      parts.push(await this.untrackedDiff(p));
+    for (const p of others.value) parts.push(await this.untrackedDiff(p));
     return ok(parts.join("\n"));
+  }
+
+  private async untrackedPaths(): Promise<Result<readonly string[], AdapterError>> {
+    const standard = await this.git(["ls-files", "-z", "--others", "--exclude-standard"]);
+    if (!standard.ok) return standard;
+    const ignored = await this.git([
+      "ls-files",
+      "-z",
+      "--others",
+      "--ignored",
+      "--exclude-standard",
+      "--",
+      ...IGNORED_EXCLUDES,
+    ]);
+    if (!ignored.ok) return ignored;
+    const seen = new Set<string>();
+    for (const raw of [standard.value, ignored.value]) {
+      for (const p of raw.split("\0")) if (p.length > 0) seen.add(p);
+    }
+    return ok([...seen]);
   }
 
   async restore(commit: string, path: string): Promise<Result<void, AdapterError>> {

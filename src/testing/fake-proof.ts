@@ -5,7 +5,8 @@ import { ok, type Result } from "../shared/kernel/result";
 export interface FakeProofOptions {
   readonly facts?: RepoFacts;
   readonly config?: string | null;
-  readonly changed?: readonly string[];
+  readonly baseConfig?: Result<string | null, AdapterError> | string | null;
+  readonly changed?: Result<readonly string[], AdapterError> | readonly string[];
   readonly start?: StartOutcome | "ok";
   readonly browserMissing?: string | null;
   readonly flows?: readonly FlowResult[];
@@ -102,7 +103,17 @@ export function fakeProof(o: FakeProofOptions = {}): FakeProof {
     repo: {
       facts: async () => ok(o.facts ?? nodeApp),
       config: async () => ok(o.config ?? null),
-      changedFiles: async () => ok(o.changed ?? []),
+      baseConfig: async () =>
+        o.baseConfig !== undefined &&
+        o.baseConfig !== null &&
+        typeof o.baseConfig === "object" &&
+        "ok" in o.baseConfig
+          ? o.baseConfig
+          : ok(o.baseConfig ?? null),
+      changedFiles: async () =>
+        o.changed !== undefined && !Array.isArray(o.changed) && "ok" in o.changed
+          ? o.changed
+          : ok((o.changed as readonly string[] | undefined) ?? []),
     },
     ...fakeRuns(o, state),
     ...fakeCapture(o, state, digests),

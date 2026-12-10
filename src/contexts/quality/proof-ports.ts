@@ -9,6 +9,8 @@ export interface ProofRepo {
   facts(): Promise<Result<RepoFacts, AdapterError>>;
   /** The text of .shipwright/proof.json, or null when there is none. */
   config(): Promise<Result<string | null, AdapterError>>;
+  /** The text of .shipwright/proof.json at `baseRef`, or null when absent there. */
+  baseConfig(baseRef: string): Promise<Result<string | null, AdapterError>>;
   /** Paths changed since the merge base with `baseRef` (committed or not). */
   changedFiles(baseRef: string): Promise<Result<readonly string[], AdapterError>>;
 }

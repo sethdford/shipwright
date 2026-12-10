@@ -33,9 +33,12 @@ export async function readProjectMemory(
 export function capMemory(text: string): string {
   if (Buffer.byteLength(text) <= PROJECT_MEMORY_CAP_BYTES) return text;
   const keep = PROJECT_MEMORY_CAP_BYTES - Buffer.byteLength(TRUNCATED_MARKER);
-  let body = Buffer.from(text).subarray(0, keep).toString("utf8");
-  // A cut inside a multi-byte character decodes to U+FFFD (3 bytes): drop trailing characters until the body fits.
-  while (Buffer.byteLength(body) > keep) body = body.slice(0, -1);
+  const buf = Buffer.from(text);
+  let end = keep;
+  // Back up over UTF-8 continuation bytes so a cut never lands mid-character (avoids U+FFFD).
+  while (end > 0 && ((buf[end] ?? 0) & 0xc0) === 0x80) end--;
+  let body = buf.subarray(0, end).toString("utf8");
+  while (body.endsWith("\uFFFD") || Buffer.byteLength(body) > keep) body = body.slice(0, -1);
   return `${body}${TRUNCATED_MARKER}`;
 }
 

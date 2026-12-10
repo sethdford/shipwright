@@ -113,23 +113,4 @@ export function isAuthEnabled(): boolean {
   return getAuthMode() !== "none";
 }
 
-export function isPublicRoute(pathname: string): boolean {
-  return (
-    pathname === "/login" ||
-    pathname.startsWith("/auth/") ||
-    pathname === "/api/health" ||
-    pathname === "/api/ws-status" ||
-    pathname === "/api/join" ||
-    pathname.startsWith("/api/join/") ||
-    pathname.startsWith("/api/connect/") ||
-    pathname === "/api/team" ||
-    pathname === "/api/team/activity" ||
-    pathname === "/api/team/invite" ||
-    pathname.startsWith("/api/team/invite/") ||
-    pathname === "/api/claim" ||
-    pathname === "/api/claim/release" ||
-    pathname === "/api/webhook/ci"
-  );
-}
-
 export { SESSION_SECRET, GITHUB_CLIENT_ID, GITHUB_CLIENT_SECRET, GITHUB_PAT, DASHBOARD_REPO };

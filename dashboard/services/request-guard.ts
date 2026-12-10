@@ -232,8 +232,13 @@ function isCrossSiteToSensitive(req: Request, pathname: string): boolean {
   );
 }
 
-function fleetAuth(req: Request, cfg: GuardConfig, hasSession: boolean): Response | null {
-  if (hasSession) return null; // a signed-in dashboard user (team view claim/release)
+function fleetAuth(
+  req: Request,
+  cfg: GuardConfig,
+  hasSession: boolean,
+  workerTokenValid: boolean,
+): Response | null {
+  if (hasSession || workerTokenValid) return null; // a signed-in dashboard user or enrolled worker
   if (!cfg.fleetToken && !isExposed(cfg)) return null;
   // One opaque answer for "no token configured", "missing" and "wrong".
   return tokenMatches(cfg.fleetToken, presentedToken(req)) ? null : reject(401, "unauthorized");
@@ -249,7 +254,12 @@ function fleetAuth(req: Request, cfg: GuardConfig, hasSession: boolean): Respons
  * fleet token or a signed-in session, except when not exposed (see isExposed) and no token is set.
  * `hasSession`: auth is enabled and the request carries a valid session.
  */
-export function guardRequest(req: Request, cfg: GuardConfig, hasSession: boolean): Response | null {
+export function guardRequest(
+  req: Request,
+  cfg: GuardConfig,
+  hasSession: boolean,
+  workerTokenValid = false,
+): Response | null {
   // Host first: Bun builds req.url from it, so a malformed Host makes the URL unparseable.
   const hostname = requestHostname(req);
   if (hostname === null) return reject(400, "bad host");
@@ -275,7 +285,7 @@ export function guardRequest(req: Request, cfg: GuardConfig, hasSession: boolean
   if (MUTATING.has(req.method) && !pathname.startsWith("/auth/") && !isJson(req)) {
     return reject(415, "mutating requests must be application/json");
   }
-  return isFleetRoute(pathname) ? fleetAuth(req, cfg, hasSession) : null;
+  return isFleetRoute(pathname) ? fleetAuth(req, cfg, hasSession, workerTokenValid) : null;
 }
 
 /** Adds `Access-Control-Allow-Origin` for allowed origins only (never `*`). */

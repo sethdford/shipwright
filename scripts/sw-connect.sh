@@ -510,12 +510,13 @@ _join_verify_invite() {
 }
 
 # _join_save_config <dashboard_url> <team_name> <developer_id> <machine_name> — writes team-config.json
-# (mode 600 from mktemp) with the invite token passed through the environment, never as --arg.
+# (mode 600) with the invite token passed on jq stdin, never in argv or child environment.
 _join_save_config() {
     local _xt=0 tmp_config
     case "$-" in *x*) _xt=1; set +x ;; esac
     tmp_config="$(mktemp "$SHIPWRIGHT_DIR/.team-config.XXXXXX")"
-    SW_INVITE_TOKEN="$JOIN_INVITE_TOKEN" jq -n \
+    chmod 600 "$tmp_config"
+    printf '%s' "$JOIN_INVITE_TOKEN" | jq -Rs \
         --arg dashboard_url "$1" \
         --arg team_name "$2" \
         --arg developer_id "$3" \
@@ -526,7 +527,7 @@ _join_save_config() {
             team_name: $team_name,
             developer_id: $developer_id,
             machine_name: $machine_name,
-            invite_token: (env.SW_INVITE_TOKEN // ""),
+            invite_token: .,
             auto_connect: $auto_connect
         }' > "$tmp_config"
     mv "$tmp_config" "$TEAM_CONFIG"

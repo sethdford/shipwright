@@ -57,6 +57,7 @@ export { choose, passHatK } from "./domain/pass-k";
 export {
   type CliRun,
   type Flow,
+  isAllowedHostPattern,
   NO_CONFIG,
   PROOF_LIMITS,
   type ProofConfig,

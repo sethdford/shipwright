@@ -1,7 +1,12 @@
 import { mkdtempSync, readFileSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import type { BrowseRequest, BrowserDriver, FlowResult } from "../../contexts/quality";
+import {
+  type BrowseRequest,
+  type BrowserDriver,
+  type FlowResult,
+  isAllowedHostPattern,
+} from "../../contexts/quality";
 import { driveFlow, type FlowSink, listen, type PwPage } from "./playwright-flow";
 
 /**
@@ -51,18 +56,23 @@ const defaultLoader: PlaywrightLoader = async () => {
   }
 };
 
-const LOCAL = new Set(["localhost", "127.0.0.1", "[::1]"]);
+const LOCAL = new Set(["localhost", "127.0.0.1", "[::1]", "::1", "0.0.0.0", "[::]", "::"]);
 const VIEWPORT = { width: 1280, height: 800 };
+
+function isLocalHost(hostname: string): boolean {
+  const h = hostname.toLowerCase();
+  return LOCAL.has(h) || h.endsWith(".localhost") || /^127\.\d+\.\d+\.\d+$/.test(h);
+}
 
 /** host:port with the scheme's default port filled in, so origins compare by value. */
 function hostPort(u: URL): string {
   const port = u.port || (u.protocol === "https:" || u.protocol === "wss:" ? "443" : "80");
-  return `${LOCAL.has(u.hostname) ? "local" : u.hostname}:${port}`;
+  return `${isLocalHost(u.hostname) ? "local" : u.hostname.toLowerCase()}:${port}`;
 }
 
 /**
  * True for the app's own host and port (localhost and 127.0.0.1 count as one), inline data, and
- * allowHosts entries (`*.example.com` matches subdomains). Other local ports are refused.
+ * allowHosts entries (`*.example.com` matches subdomains). Other local ports are always refused.
  */
 export function hostAllowed(url: string, appUrl: string, allow: readonly string[]): boolean {
   let u: URL;
@@ -73,8 +83,13 @@ export function hostAllowed(url: string, appUrl: string, allow: readonly string[
   }
   if (u.protocol === "data:" || u.protocol === "blob:" || u.protocol === "about:") return true;
   if (hostPort(u) === hostPort(new URL(appUrl))) return true;
-  const host = u.hostname;
-  return allow.some((a) => (a.startsWith("*.") ? host.endsWith(a.slice(1)) : host === a));
+  const host = u.hostname.toLowerCase();
+  if (isLocalHost(host)) return false;
+  return allow.some((raw) => {
+    if (!isAllowedHostPattern(raw)) return false;
+    const a = raw.toLowerCase();
+    return a.startsWith("*.") ? host.endsWith(a.slice(1)) : host === a;
+  });
 }
 
 export class PlaywrightBrowser implements BrowserDriver {

@@ -8,6 +8,8 @@ set -euo pipefail
 source "$(dirname "${BASH_SOURCE[0]}")/claude-usage.sh"
 # shellcheck source=env-cache.sh
 [[ -f "$(dirname "${BASH_SOURCE[0]}")/env-cache.sh" ]] && source "$(dirname "${BASH_SOURCE[0]}")/env-cache.sh"  # ADR-0020
+# shellcheck source=lib/untrusted.sh
+[[ -f "$(dirname "${BASH_SOURCE[0]}")/untrusted.sh" ]] && source "$(dirname "${BASH_SOURCE[0]}")/untrusted.sh"
 [[ -n "${_MODULE_PIPELINE_COMMANDS_LOADED:-}" ]] && return 0; _MODULE_PIPELINE_COMMANDS_LOADED=1
 
 # ─── Defaults (needed if sourced independently) ──────────────────────────────
@@ -690,6 +692,40 @@ pipeline_prepare_env() {
     return 0
 }
 
+# Fetch, gate, and sanitize the issue title on CI resume (same trust boundary as stage_intake).
+_pipeline_resume_fetch_goal() {
+    local issue_num="$1"
+    local gh_timeout raw_meta raw_title="" resume_labels="${ISSUE_LABELS:-}"
+    gh_timeout="$(_config_get_int "network.gh_timeout" 30 2>/dev/null || echo 30)"
+    raw_meta=$(_timeout "$gh_timeout" gh issue view "$issue_num" --json title,labels 2>/dev/null || true)
+    if [[ -n "$raw_meta" ]] && jq empty <<< "$raw_meta" 2>/dev/null; then
+        raw_title=$(printf '%s' "$raw_meta" | jq -r '.title // ""' 2>/dev/null || true)
+        resume_labels=$(printf '%s' "$raw_meta" | jq -r '[.labels[].name] | join(",")' 2>/dev/null || true)
+        [[ "$resume_labels" == "null" ]] && resume_labels=""
+        if [[ -n "$resume_labels" ]]; then
+            ISSUE_LABELS="$resume_labels"
+            export ISSUE_LABELS
+        fi
+    fi
+    if [[ -z "$raw_title" ]]; then
+        raw_title=$(_timeout "$gh_timeout" gh issue view "$issue_num" --json title --jq '.title' 2>/dev/null || echo "Issue #${issue_num}")
+    fi
+    if type untrusted_gate_input >/dev/null 2>&1; then
+        local _untrusted_reason=""
+        if ! _untrusted_reason=$(untrusted_gate_input "${ISSUE_LABELS:-}" "$raw_title" 2>&1); then
+            error "Issue #$issue_num: ${_untrusted_reason}"
+            emit_event "intake.untrusted_refused" "issue=$issue_num"
+            return 1
+        fi
+        [[ -n "$_untrusted_reason" ]] && warn "Issue #$issue_num: ${_untrusted_reason}"
+    fi
+    if type untrusted_sanitize >/dev/null 2>&1; then
+        GOAL=$(printf '%s' "$raw_title" | untrusted_sanitize | tr '\n\t' '  ')
+    else
+        GOAL="$raw_title"
+    fi
+}
+
 pipeline_start() {
     # Detach mode: spawn in tmux and return
     if [[ "${DETACH:-false}" == "true" ]]; then
@@ -910,7 +946,7 @@ pipeline_start() {
 
         # Restore GOAL from issue if not already set
         if [[ -z "$GOAL" && -n "$ISSUE_NUMBER" ]]; then
-            GOAL=$(_timeout "$(_config_get_int "network.gh_timeout" 30 2>/dev/null || echo 30)" gh issue view "$ISSUE_NUMBER" --json title --jq '.title' 2>/dev/null || echo "Issue #${ISSUE_NUMBER}")
+            _pipeline_resume_fetch_goal "$ISSUE_NUMBER" || return 1
             info "CI resume: goal from issue — ${GOAL}"
         fi
 

@@ -30,6 +30,8 @@ export const RATCHET_RULE = {
   alpha: 0.05,
   /** A cost-motivated change must cut the median paired cost ratio to at most this. */
   maxCostRatio: 0.9,
+  /** Minimum paired cases required before any candidate can be accepted. */
+  minCases: 5,
 } as const;
 
 export interface RatchetVerdict {
@@ -107,13 +109,17 @@ function tally(pairs: readonly [CaseScore, CaseScore][]) {
   for (const [inc, cand] of pairs) {
     if (cand.passK > inc.passK) wins++;
     else if (cand.passK < inc.passK) losses++;
-    if (inc.costUsd > 0) ratios.push(cand.costUsd / inc.costUsd);
+    if (inc.costUsd > 0 && cand.costUsd > 0) ratios.push(cand.costUsd / inc.costUsd);
   }
-  return { wins, losses, ties: pairs.length - wins - losses, ratio: median(ratios) };
+  const ratio = ratios.length >= RATCHET_RULE.minCases ? median(ratios) : null;
+  return { wins, losses, ties: pairs.length - wins - losses, ratio };
 }
 
 function explain(v: Omit<RatchetVerdict, "accept" | "reason">): [boolean, string] {
   if (v.vetoes.length > 0) return [false, `vetoed: ${v.vetoes.join(", ")}`];
+  if (v.cases < RATCHET_RULE.minCases) {
+    return [false, `too few cases: ${v.cases} < ${RATCHET_RULE.minCases} minimum`];
+  }
   if (!v.nonInferior) {
     return [false, `inferior: ${v.losses} loss(es) against ${v.wins} win(s)`];
   }

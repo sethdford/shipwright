@@ -46,7 +46,31 @@ export const PROOF_LIMITS = { flows: 10, steps: 30, runs: 10, text: 300, screens
 const text = z.string().min(1).max(PROOF_LIMITS.text);
 const path = text.regex(/^\//, "must start with /");
 const name = z.string().regex(/^[A-Za-z0-9][A-Za-z0-9 ._-]{0,59}$/, "letters, digits, . _ - only");
-const host = z.string().regex(/^(\*\.)?[A-Za-z0-9.-]{1,253}$/, "a host name");
+const LABEL = /^[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?$/;
+const IPV4 = /^\d+(?:\.\d+){3}$/;
+
+/**
+ * True when an `allowHosts` entry is a safe public host or wildcard: no local names, no IP
+ * literals, and wildcards (`*.example.com`) require at least two labels after `*.`.
+ */
+export function isAllowedHostPattern(raw: string): boolean {
+  if (raw.length === 0 || raw.length > 253) return false;
+  const lower = raw.toLowerCase();
+  const body = lower.startsWith("*.") ? lower.slice(2) : lower;
+  const labels = body.split(".");
+  if (labels.length < 2 || !labels.every((l) => LABEL.test(l))) return false;
+  if (IPV4.test(body)) return false;
+  const tld = labels.at(-1) ?? "";
+  if (tld === "localhost" || tld === "local" || tld === "internal" || tld === "arpa") return false;
+  return true;
+}
+
+const host = z
+  .string()
+  .refine(
+    isAllowedHostPattern,
+    "a public host name (no local names or IPs; wildcards need two labels after *.)",
+  );
 const argv = z.array(text).min(1).max(30);
 
 const step = z.union([

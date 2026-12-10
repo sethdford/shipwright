@@ -75,6 +75,7 @@ jobs:
           EVENT_PR_NUMBER: ${{ github.event.pull_request.number }}
 
       - name: Materialize trusted CI scripts from the base branch (#8673)
+        id: trusted
         # Before the PR branch is checked out. The policy snapshot, the sandbox setup and the agent launcher run from
         # this copy, never from the agent-authored branch: a PR cannot change the policy its own agent runs under.
         # Always the repository's DEFAULT branch, not the PR's base: a PR chooses its base, and an older branch would
@@ -83,6 +84,7 @@ jobs:
           TRUSTED="$RUNNER_TEMP/trusted"
           DEFAULT_BRANCH="$(gh api "repos/${GITHUB_REPOSITORY}" --jq '.default_branch')"
           git check-ref-format --branch "$DEFAULT_BRANCH" >/dev/null || { echo "::error::invalid default branch"; exit 1; }
+          echo "default_branch=$DEFAULT_BRANCH" >> "$GITHUB_OUTPUT"
           rm -rf "$TRUSTED"
           mkdir -p "$TRUSTED"
           gh api "repos/${GITHUB_REPOSITORY}/tarball/${DEFAULT_BRANCH}" > "$RUNNER_TEMP/trusted.tgz"
@@ -136,6 +138,8 @@ jobs:
         # From the default branch, not the checkout: a PR cannot widen the policy its own agent runs under.
         # The copy is read-only and outside the agent's working tree; agent-exec refuses a policy in the tree in CI.
         # The script itself comes from the base branch copy (#8673), not the PR checkout.
+        env:
+          SW_DEFAULT_BRANCH: ${{ steps.trusted.outputs.default_branch }}
         run: bash "$RUNNER_TEMP/trusted/scripts/ci/snapshot-agent-policy.sh"
 
       - name: Install agent sandbox (bubblewrap, socat; AppArmor on Ubuntu 24.04) (#8614)
@@ -196,12 +200,23 @@ jobs:
       - name: Run validation
         if: steps.findings.outputs.has_findings == 'true'
         run: |
-          # Run the test suite to validate remediation
+          # PR-branch code must not poison GITHUB_ENV/GITHUB_PATH for the later GH_TOKEN steps (#8677).
+          ENV_HASH_BEFORE="$(sha256sum "${GITHUB_ENV:-/dev/null}" | awk '{print $1}')"
+          PATH_HASH_BEFORE="$(sha256sum "${GITHUB_PATH:-/dev/null}" | awk '{print $1}')"
+          # Run the test suite without GitHub workflow-command file vars
+          test_rc=0
           if [[ -f "package.json" ]]; then
-            npm test 2>&1 || {
-              echo "::warning::Tests failed after remediation"
-              exit 1
-            }
+            env -u GITHUB_ENV -u GITHUB_PATH -u GITHUB_OUTPUT -u GITHUB_STEP_SUMMARY npm test 2>&1 || test_rc=$?
+          fi
+          ENV_HASH_AFTER="$(sha256sum "${GITHUB_ENV:-/dev/null}" | awk '{print $1}')"
+          PATH_HASH_AFTER="$(sha256sum "${GITHUB_PATH:-/dev/null}" | awk '{print $1}')"
+          if [[ "$ENV_HASH_BEFORE" != "$ENV_HASH_AFTER" || "$PATH_HASH_BEFORE" != "$PATH_HASH_AFTER" ]]; then
+            echo "::error::validation modified GITHUB_ENV or GITHUB_PATH; refusing to continue to credentialed steps"
+            exit 1
+          fi
+          if [[ "$test_rc" -ne 0 ]]; then
+            echo "::warning::Tests failed after remediation"
+            exit 1
           fi
 
       - name: Push remediation commit
@@ -239,9 +254,9 @@ jobs:
           # pipeline workflow.
           GIT_CONFIG_COUNT: "5"
           GIT_CONFIG_KEY_0: credential.helper
-          GIT_CONFIG_VALUE_0: ''
+          GIT_CONFIG_VALUE_0: ""
           GIT_CONFIG_KEY_1: credential.https://github.com.helper
-          GIT_CONFIG_VALUE_1: ''
+          GIT_CONFIG_VALUE_1: ""
           GIT_CONFIG_KEY_2: credential.helper
           GIT_CONFIG_VALUE_2: '!f() { test "$1" = get || exit 0; proto=; host=; while IFS= read -r l && [ -n "$l" ]; do case "$l" in protocol=*) proto=${l#protocol=};; host=*) host=${l#host=};; esac; done; t=${SHIPWRIGHT_PUSH_TOKEN:-${GITHUB_TOKEN:-$GH_TOKEN}}; if [ "$proto" = https ] && [ "$host" = github.com ] && [ -n "$t" ]; then printf "username=x-access-token\npassword=%s\n" "$t"; fi; }; f'
           GIT_CONFIG_KEY_3: core.hooksPath

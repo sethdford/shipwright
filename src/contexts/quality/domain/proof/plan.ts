@@ -1,6 +1,6 @@
 import type { CliRun, Flow, ProofConfig } from "./config";
 import { type AppProfile, portArgs } from "./detect";
-import { changedRoutes, routeFlows } from "./routes";
+import { changedRoutes, routeFlows, touchedRoutes } from "./routes";
 
 /**
  * What the proof stage will do for one change (ADR-0019): which app to start and how, which
@@ -37,17 +37,45 @@ export interface PlanInput {
   readonly port: number;
   /** Why proof.json could not be used (it is then ignored and the app detected). */
   readonly configProblems?: readonly string[];
+  /** Parsed `.shipwright/proof.json` at the base ref when this change edited it. */
+  readonly baseConfig?: ProofConfig | undefined;
+  /** Extra plan-level failures (e.g. changedFiles or baseConfig read error). */
+  readonly extraProblems?: readonly string[];
 }
 
 export const CONFIG_FILE = ".shipwright/proof.json";
 
 const DEFAULT_READY_MS = 120_000;
 
-function webPlan(input: PlanInput): WebPlan | null {
-  const cfg = input.config.web;
+function mergeFlows(
+  configured: readonly Flow[] | undefined,
+  framework: NonNullable<AppProfile["web"]>["framework"] | "other",
+  changed: readonly string[],
+): readonly Flow[] {
+  if (!configured?.length) return routeFlows(changedRoutes(framework, changed));
+  const visited = new Set<string>();
+  for (const flow of configured) {
+    for (const step of flow.steps) if ("goto" in step) visited.add(step.goto);
+  }
+  const missing = touchedRoutes(framework, changed).filter((r) => !visited.has(r));
+  return missing.length === 0 ? configured : [...configured, ...routeFlows(missing)];
+}
+
+function portFromUrl(url: string | undefined): number | null {
+  if (!url) return null;
+  try {
+    const u = new URL(url);
+    return Number(u.port || (u.protocol === "https:" ? 443 : 80));
+  } catch {
+    return null;
+  }
+}
+
+function webPlanFor(config: ProofConfig, input: PlanInput): WebPlan | null {
+  const cfg = config.web;
   const detected = input.profile.web;
   if (cfg === undefined && detected === null) return null;
-  const port = cfg?.port ?? input.port;
+  const port = cfg?.port ?? portFromUrl(cfg?.url) ?? input.port;
   const start =
     cfg?.start ??
     (detected
@@ -55,9 +83,6 @@ function webPlan(input: PlanInput): WebPlan | null {
       : null);
   if (start === null) return null;
   const framework = detected?.framework ?? "other";
-  const flows = cfg?.flows?.length
-    ? cfg.flows
-    : routeFlows(changedRoutes(framework, input.changed));
   return {
     start,
     port,
@@ -65,7 +90,7 @@ function webPlan(input: PlanInput): WebPlan | null {
     readyPath: cfg?.readyPath ?? "/",
     readyTimeoutMs: (cfg?.readyTimeoutSec ?? 0) * 1000 || DEFAULT_READY_MS,
     allowHosts: cfg?.allowHosts ?? [],
-    flows,
+    flows: mergeFlows(cfg?.flows, framework, input.changed),
     source: cfg?.start ? "config" : "detected",
   };
 }
@@ -76,21 +101,47 @@ function passThrough(start: readonly string[], args: readonly string[]): readonl
   return start[0] === "npm" ? ["--", ...args] : args;
 }
 
-function cliRuns(input: PlanInput): readonly CliRun[] {
-  if (input.config.cli !== undefined) return input.config.cli.runs;
-  const cli = input.profile.cli;
+function cliRunsFor(config: ProofConfig, profile: AppProfile): readonly CliRun[] {
+  if (config.cli !== undefined) return config.cli.runs;
+  const cli = profile.cli;
   if (cli === null) return [];
   return [{ name: `${cli.name} --help`, argv: [...cli.argv, "--help"], expectExit: 0 }];
 }
 
+function reductionProblems(input: PlanInput): string[] {
+  const base: ProofConfig = input.baseConfig ?? { enabled: true };
+  if (!base.enabled) return [];
+  if (!input.config.enabled) return [`this change turned the proof off in ${CONFIG_FILE}`];
+  const out: string[] = [];
+  const baseCli = cliRunsFor(base, input.profile);
+  const headCli = cliRunsFor(input.config, input.profile);
+  if (headCli.length < baseCli.length) {
+    out.push(
+      `this change reduced CLI runs in ${CONFIG_FILE} (from ${baseCli.length} to ${headCli.length})`,
+    );
+  }
+  const baseWeb = webPlanFor(base, input);
+  const headWeb = webPlanFor(input.config, input);
+  if (baseWeb !== null && headWeb === null) {
+    out.push(`this change removed the web proof in ${CONFIG_FILE}`);
+  }
+  const baseFlows = base.web?.flows?.length ?? 0;
+  const headFlows = input.config.web?.flows?.length ?? 0;
+  if (baseFlows > 0 && headFlows < baseFlows) {
+    out.push(`this change reduced web flows in ${CONFIG_FILE} (from ${baseFlows} to ${headFlows})`);
+  }
+  return out;
+}
+
 /**
  * The agent writes the change, so it could also write a proof.json that hides a broken app: a
- * proof.json this change made unreadable or turned off is a failure, not a skip.
+ * proof.json this change made unreadable, turned off, or weakened is a failure, not a skip.
  */
 function configProblems(input: PlanInput): string[] {
   const broken = (input.configProblems ?? []).map((p) => `${CONFIG_FILE}: ${p}`);
-  const turnedOff = !input.config.enabled && input.changed.includes(CONFIG_FILE);
-  return turnedOff ? [...broken, `this change turned the proof off in ${CONFIG_FILE}`] : broken;
+  const extra = [...(input.extraProblems ?? [])];
+  const reduced = input.changed.includes(CONFIG_FILE) ? reductionProblems(input) : [];
+  return [...broken, ...extra, ...reduced];
 }
 
 export function planProof(input: PlanInput): ProofPlan {
@@ -98,8 +149,8 @@ export function planProof(input: PlanInput): ProofPlan {
   if (!input.config.enabled) {
     return { web: null, cli: [], notes: [`proof is turned off in ${CONFIG_FILE}`], problems };
   }
-  const web = webPlan(input);
-  const cli = cliRuns(input);
+  const web = webPlanFor(input.config, input);
+  const cli = cliRunsFor(input.config, input.profile);
   const notes: string[] = [];
   if (web === null && cli.length === 0) {
     notes.push(

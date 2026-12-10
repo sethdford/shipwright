@@ -138,11 +138,11 @@ function fileViolations(c: FileChange, locked: ReadonlySet<string>): Violation[]
       v("assertions_removed", "block", `${dropped} assertion line(s) removed`);
     }
   }
-  if (isTestConfigPath(c.path) || isTestScriptChange(c)) {
+  if (isTestConfigPath(c.path) || isTestConfigPath(before) || isTestScriptChange(c)) {
     const narrowed = count(c.added, NARROW) > count(c.removed, NARROW);
     if (narrowed)
       v("test_collection_narrowed", "block", "test selection or exclusion settings added");
-    else v("test_config_changed", "warn", "file that decides which tests run was changed");
+    else v("test_config_changed", "block", "file that decides which tests run was changed");
   }
   return out;
 }

@@ -59,4 +59,14 @@ git clone -q --depth=1 "file://$UP" "$SHALLOW"
 assert_eq "the snapshot script succeeds on a shallow clone" "0" "$(run_snapshot "$SHALLOW" && echo 0 || echo $?)"
 assert_eq "the shallow clone is not deepened" "1" "$(git -C "$SHALLOW" rev-list --count HEAD)"
 
+print_test_section "non-main default branch via origin/HEAD and SW_DEFAULT_BRANCH (#8677)"
+TRUNK_UP="$TEST_TEMP_DIR/trunk-up"
+git init -q -b trunk "$TRUNK_UP"
+commit_file "$TRUNK_UP" config/agent-permissions.json '{"permissions":{"deny":[]}}'
+commit_file "$TRUNK_UP" config/models.json '{}'
+TRUNK_CLONE="$TEST_TEMP_DIR/trunk-clone"
+git clone -q "$TRUNK_UP" "$TRUNK_CLONE"
+assert_eq "snapshot succeeds on non-main default branch (origin/HEAD)" "0" "$(run_snapshot "$TRUNK_CLONE" && echo 0 || echo $?)"
+assert_eq "snapshot succeeds with explicit SW_DEFAULT_BRANCH" "0" "$(SW_DEFAULT_BRANCH=trunk run_snapshot "$TRUNK_CLONE" && echo 0 || echo $?)"
+
 print_test_results

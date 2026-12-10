@@ -84,11 +84,18 @@ rotate_event_log_if_needed() {
 }
 
 # ─── Goal Compaction for Context ───────────────────────────────────
+_PIPELINE_UTIL_UNTRUSTED="$(dirname "${BASH_SOURCE[0]}")/untrusted.sh"
+# shellcheck source=lib/untrusted.sh
+[[ -f "$_PIPELINE_UTIL_UNTRUSTED" ]] && source "$_PIPELINE_UTIL_UNTRUSTED"
+
 _pipeline_compact_goal() {
     local goal="$1"
     local plan_file="${2:-}"
     local design_file="${3:-}"
     local compact="$goal"
+    if type untrusted_wrap >/dev/null 2>&1; then
+        compact="$(untrusted_wrap "issue title" "$goal")"
+    fi
 
     # Include plan summary (first 20 lines only)
     if [[ -n "$plan_file" && -f "$plan_file" ]]; then

@@ -62,12 +62,22 @@ function routeOf(framework: WebFramework, file: string): string | null {
   return null;
 }
 
-/** Up to MAX_ROUTES pages a change touched, always starting with "/" as the smoke page. */
-export function changedRoutes(framework: WebFramework, changed: readonly string[]): string[] {
-  const routes = ["/"];
+/** Up to MAX_ROUTES pages a change actually touched (without the unconditional "/" fallback). */
+export function touchedRoutes(framework: WebFramework, changed: readonly string[]): string[] {
+  const routes: string[] = [];
   for (const file of changed) {
     const route = routeOf(framework, file);
     if (route !== null && !routes.includes(route)) routes.push(route);
+    if (routes.length >= MAX_ROUTES) break;
+  }
+  return routes;
+}
+
+/** Up to MAX_ROUTES pages a change touched, always starting with "/" as the smoke page. */
+export function changedRoutes(framework: WebFramework, changed: readonly string[]): string[] {
+  const routes = ["/"];
+  for (const route of touchedRoutes(framework, changed)) {
+    if (!routes.includes(route)) routes.push(route);
     if (routes.length >= MAX_ROUTES) break;
   }
   return routes;
