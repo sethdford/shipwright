@@ -63,6 +63,26 @@ describe("armStats", () => {
     expect(armStats(rows, "x", 2).passK).toBe(0.5);
     expect(armStats(rows, "x", 3).passK).toBeNull();
   });
+
+  test("harness_error rows are excluded from graded counts, resolve rate, and pairStats (#8805)", () => {
+    const rows = [
+      row("a", "x", true),
+      row("b", "x", null, { status: "harness_error", costUsd: null, durationMs: 0 }),
+      row("a", "y", false),
+      row("b", "y", true),
+    ];
+    const s = armStats(rows, "x", 1);
+    expect(s).toMatchObject({
+      tasks: 1,
+      graded: 1,
+      pending: 0,
+      resolved: 1,
+      resolveRate: 1,
+      errors: 0,
+      costPerResolvedUsd: 1,
+    });
+    expect(pairStats(rows, "x", "y")).toMatchObject({ tasks: 1, wins: 1, losses: 0, ties: 0 });
+  });
 });
 
 test("pairStats: wins, losses and an exact two-sided sign test", () => {

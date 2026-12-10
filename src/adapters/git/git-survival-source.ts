@@ -11,6 +11,19 @@ export const BASE_REFS = ["refs/remotes/origin/HEAD", "refs/remotes/origin/main"
 
 type Git = { code: number; out: string };
 
+/** Parses NUL-delimited `git diff --name-status -M --diff-filter=R -z` into oldPath -> newPath. */
+function parseRenames(out: string): Map<string, string> {
+  const renames = new Map<string, string>();
+  const fields = out.split("\0");
+  for (let i = 0; i + 2 < fields.length; i += 3) {
+    const status = fields[i] ?? "";
+    const from = fields[i + 1] ?? "";
+    const to = fields[i + 2] ?? "";
+    if (status.startsWith("R") && from !== "" && to !== "") renames.set(from, to);
+  }
+  return renames;
+}
+
 /**
  * Code survival from the local clone (read-only): the merge commit's diff against its first
  * parent, then each touched file at the last base-branch commit before merge + horizon. Returns
@@ -47,17 +60,52 @@ export class GitSurvivalSource implements SurvivalSource {
       "-U0",
       "--no-color",
       "--no-renames",
+      "--no-textconv",
+      "--no-ext-diff",
       `${mergeSha}^1`,
       mergeSha,
     ]);
     if (diff.code !== 0) return ok(null);
     const added = new Map([...parseAddedLines(diff.out)].slice(0, MAX_SURVIVAL_FILES));
+    const later = await this.readHorizon(mergeSha, at, [...added.keys()]);
+    return ok({ added, later });
+  }
+
+  private async readHorizon(
+    mergeSha: string,
+    at: string,
+    paths: readonly string[],
+  ): Promise<Map<string, string | null>> {
     const later = new Map<string, string | null>();
-    for (const path of added.keys()) {
+    const missing: string[] = [];
+    for (const path of paths) {
       const show = await this.git(["show", `${at}:${path}`]);
+      if (show.code === 0) later.set(path, show.out);
+      else missing.push(path);
+    }
+    if (missing.length === 0) return later;
+    const renamed = await this.git([
+      "diff",
+      "--name-status",
+      "-M",
+      "--diff-filter=R",
+      "--no-textconv",
+      "--no-ext-diff",
+      "-z",
+      mergeSha,
+      at,
+    ]);
+    const renames = renamed.code === 0 ? parseRenames(renamed.out) : new Map<string, string>();
+    for (const path of missing) {
+      const moved = renames.get(path);
+      if (!moved) {
+        later.set(path, null);
+        continue;
+      }
+      const show = await this.git(["show", `${at}:${moved}`]);
       later.set(path, show.code === 0 ? show.out : null);
     }
-    return ok({ added, later });
+    return later;
   }
 
   private async baseRef(): Promise<string | null> {

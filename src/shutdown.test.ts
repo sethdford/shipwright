@@ -1,5 +1,8 @@
 import { expect, test } from "bun:test";
-import { installShutdown } from "./shutdown";
+import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { join } from "node:path";
+import { installShutdown, ShutdownRegistry } from "./shutdown";
+import { createTestEnv } from "./testing/test-env";
 
 function fakes() {
   const signals: string[] = [];
@@ -32,3 +35,82 @@ test("SIGINT exits 130, and a second signal does not repeat the shutdown", async
   expect(f.signals).toEqual(["SIGTERM", "SIGKILL"]);
   expect(f.exits).toEqual([130]);
 });
+
+test("ShutdownRegistry fans one shutdown signal out to every registered runner", async () => {
+  const f = fakes();
+  const seen: string[] = [];
+  const registry = new ShutdownRegistry();
+  registry.register({ killAll: (s) => seen.push(`a:${s}`) });
+  registry.register({ killAll: (s) => seen.push(`b:${s}`) });
+  installShutdown(registry, f.proc, 10);
+  f.handlers.get("SIGTERM")?.();
+  await Bun.sleep(40);
+  expect(seen).toEqual(["a:SIGTERM", "b:SIGTERM", "a:SIGKILL", "b:SIGKILL"]);
+  expect(f.exits).toEqual([143]);
+});
+
+function isAlive(pid: number): boolean {
+  try {
+    process.kill(pid, 0);
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+test("killing `shipwright tournament` with SIGTERM leaves no child processes (#8791)", async () => {
+  const env = createTestEnv();
+  try {
+    const repo = join(env.root, "repo");
+    mkdirSync(repo, { recursive: true });
+    const gitEnv = {
+      PATH: "/usr/local/bin:/opt/homebrew/bin:/usr/bin:/bin",
+      HOME: env.home,
+      SHIPWRIGHT_STATE_DIR: env.stateDir,
+      GIT_CONFIG_GLOBAL: "/dev/null",
+      GIT_CONFIG_NOSYSTEM: "1",
+    };
+    const git = (...args: string[]) => Bun.spawnSync(["git", ...args], { cwd: repo, env: gitEnv });
+    expect(git("init", "-q", "-b", "main").exitCode).toBe(0);
+    expect(git("config", "user.email", "t@t.invalid").exitCode).toBe(0);
+    expect(git("config", "user.name", "t").exitCode).toBe(0);
+    writeFileSync(join(repo, "f.txt"), "hello\n");
+    expect(git("add", ".").exitCode).toBe(0);
+    expect(git("commit", "-q", "-m", "init").exitCode).toBe(0);
+
+    const goalFile = join(env.root, "goal.md");
+    const pidFile = join(env.root, "child.pid");
+    writeFileSync(goalFile, "Fix bug\n");
+    const cli = join(import.meta.dir, "cli.ts");
+    const proc = Bun.spawn(
+      [
+        process.execPath,
+        cli,
+        "tournament",
+        "--goal-file",
+        goalFile,
+        "--test-cmd",
+        "true",
+        "--setup-cmd",
+        `sleep 30 & echo $! > "${pidFile}"; wait`,
+        "--attempts",
+        "1",
+      ],
+      { cwd: repo, env: gitEnv, stdout: "pipe", stderr: "pipe" },
+    );
+
+    const deadline = Date.now() + 15_000;
+    while (!existsSync(pidFile) && Date.now() < deadline) await Bun.sleep(50);
+    const childPid = Number(readFileSync(pidFile, "utf8").trim());
+    expect(Number.isInteger(childPid) && childPid > 0).toBe(true);
+    expect(isAlive(childPid)).toBe(true);
+
+    proc.kill("SIGTERM");
+    const exitCode = await proc.exited;
+    expect(exitCode).toBe(143);
+    await Bun.sleep(100);
+    expect(isAlive(childPid)).toBe(false);
+  } finally {
+    env.cleanup();
+  }
+}, 20_000);

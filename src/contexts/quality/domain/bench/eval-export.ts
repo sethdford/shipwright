@@ -1,4 +1,4 @@
-import { type BenchRow, latestRows } from "./row";
+import { type BenchRow, isGraded, latestRows } from "./row";
 
 /**
  * One arm's graded runs in the `shipwright eval` results format (#8735), so `eval ratchet` can
@@ -6,9 +6,7 @@ import { type BenchRow, latestRows } from "./row";
  * counts those runs so the caller can say so.
  */
 export function toEvalResults(rows: readonly BenchRow[], armId: string) {
-  const graded = latestRows(rows).filter(
-    (r) => r.armId === armId && (r.resolved !== null || r.status !== "ok"),
-  );
+  const graded = latestRows(rows).filter((r) => r.armId === armId && isGraded(r));
   return {
     results: {
       policy: armId,

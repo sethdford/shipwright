@@ -145,7 +145,7 @@ test("the login is looked up once per writer", async () => {
   expect(runner.calls.filter((c) => c.argv[2] === "user")).toHaveLength(1);
 });
 
-test("rerunJob re-runs a completed job and leaves a running one alone", async () => {
+test("rerunJob re-runs a completed job, leaves a running one alone, and deduplicates by key (#8811)", async () => {
   const status = (s: string): ScriptedCall => ({
     prefix: ["gh", "api", "-X", "GET", `${R}/actions/jobs/9`],
     result: ok(`${s}\n`),
@@ -154,6 +154,8 @@ test("rerunJob re-runs a completed job and leaves a running one alone", async ()
   const d = await liveWriter(done);
   expect(await d.writer.rerunJob(d.fence, key, 9)).toEqual({ ok: true, value: "done" });
   expect(posted(done)).toBe(`gh api -X POST ${R}/actions/jobs/9/rerun`);
+  expect(await d.writer.rerunJob(d.fence, key, 9)).toEqual({ ok: true, value: "unchanged" });
+  expect(posts(done)).toHaveLength(1);
   const running = new FakeProcessRunner([status("in_progress")]);
   const r = await liveWriter(running);
   expect(await r.writer.rerunJob(r.fence, key, 9)).toEqual({ ok: true, value: "unchanged" });
@@ -166,7 +168,7 @@ const lsRemote = (stdout: string, exitCode = 0): ScriptedCall => ({
   result: { exitCode, stdout, stderr: "" },
 });
 
-test("pushCommit fast-forwards with hooks off and never forces", async () => {
+test("pushCommit fast-forwards with hooks off, never forces, and deduplicates by key (#8811)", async () => {
   const runner = new FakeProcessRunner([
     lsRemote(`${"0".repeat(40)}\trefs/heads/feat/x\n`),
     { prefix: [...git, "push"], result: ok() },
@@ -178,6 +180,11 @@ test("pushCommit fast-forwards with hooks off and never forces", async () => {
   const push = runner.calls[1]?.argv ?? [];
   expect(push).toEqual([...git, "push", "--no-verify", "origin", `${SHA}:refs/heads/feat/x`]);
   expect(push.some((a) => /^(-f|--force.*|\+.*)$/.test(a) || a.startsWith("+"))).toBe(false);
+  expect(await writer.pushCommit(fence, key, "/w", "feat/x", SHA)).toEqual({
+    ok: true,
+    value: "unchanged",
+  });
+  expect(runner.calls).toHaveLength(2);
 });
 
 test("pushCommit is unchanged when origin is already at the sha", async () => {

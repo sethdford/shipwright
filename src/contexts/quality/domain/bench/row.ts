@@ -1,6 +1,6 @@
 import { accept, isRecord, type Parsed, reject } from "./parsed";
 
-export type RunStatus = "ok" | "error" | "timeout";
+export type RunStatus = "ok" | "error" | "timeout" | "harness_error";
 
 /**
  * One run of one arm on one task. `resolved` is null until graded (SWE-bench rows wait for the
@@ -26,6 +26,10 @@ export interface BenchRow {
 export const isVoided = (r: Pick<BenchRow, "flags">) =>
   (r.flags ?? []).some((f) => f.startsWith("void:"));
 
+/** Whether a row counts toward graded resolve rates (harness failures never count as arm losses). */
+export const isGraded = (r: Pick<BenchRow, "status" | "resolved">) =>
+  r.status !== "harness_error" && (r.resolved !== null || r.status !== "ok");
+
 export const rowKey = (r: Pick<BenchRow, "taskId" | "armId" | "trial">) =>
   `${r.taskId}\u0000${r.armId}\u0000${r.trial}`;
 
@@ -38,7 +42,11 @@ export function parseRow(value: unknown): Parsed<BenchRow> {
   const r = value as Partial<Record<keyof BenchRow, unknown>>;
   const ids = typeof r.taskId === "string" && typeof r.armId === "string";
   const trial = typeof r.trial === "number" && Number.isInteger(r.trial) && r.trial >= 1;
-  const status = r.status === "ok" || r.status === "error" || r.status === "timeout";
+  const status =
+    r.status === "ok" ||
+    r.status === "error" ||
+    r.status === "timeout" ||
+    r.status === "harness_error";
   const resolved = r.resolved === null || typeof r.resolved === "boolean";
   const nums = typeof r.durationMs === "number" && typeof r.patchBytes === "number";
   if (!(ids && trial && status && resolved && nums && validCost(r.costUsd))) {

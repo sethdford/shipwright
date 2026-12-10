@@ -41,7 +41,20 @@ test("budget rule: spent < cap and spent + estimate <= cap", () => {
   expect(mayStart(10, 0, 10)).toBe(false);
 });
 
-test("unknown spend counts at the arm's estimate", () => {
-  const rows = [row("a", "x", { costUsd: null }), row("b", "x", { costUsd: 2 })];
+test("unknown spend counts at the arm's estimate; harness_error rows cost nothing (#8805)", () => {
+  const rows = [
+    row("a", "x", { costUsd: null }),
+    row("b", "x", { costUsd: 2 }),
+    row("c", "x", { status: "harness_error", costUsd: null, resolved: null }),
+  ];
   expect(spentUsd(rows, [arm("x", 5)])).toBe(7);
+});
+
+test("harness_error rows are retried on resume (#8805)", () => {
+  const plan = planRuns([task("a")], [arm("x", 1), arm("y", 1)], 1);
+  const todo = pendingRuns(plan, [
+    row("a", "x"),
+    row("a", "y", { status: "harness_error", resolved: null }),
+  ]);
+  expect(todo.map((p) => p.armId)).toEqual(["y"]);
 });

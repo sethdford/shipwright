@@ -1,4 +1,4 @@
-import { mkdir, writeFile } from "node:fs/promises";
+import { mkdir, rm, writeFile } from "node:fs/promises";
 import { dirname, join } from "node:path";
 import {
   type ArmOutcome,
@@ -134,9 +134,13 @@ export class ProcessArmRunner implements ArmRunner {
     const problemFile = join(dirname(dir), `${task.id}.${arm.id}.problem.md`);
     await mkdir(dirname(problemFile), { recursive: true });
     await writeFile(problemFile, benchPrompt(task.problem), "utf8");
-    const argv = expandArgv(arm.argv ?? [], { workdir: dir, problemFile, model: arm.model });
-    const r = await this.runner.run({ argv, cwd: dir, env, timeoutMs: arm.timeoutMin * 60_000 });
-    const status = statusOf(r);
-    return { status, costUsd: null, note: status === "ok" ? "" : tail(r) };
+    try {
+      const argv = expandArgv(arm.argv ?? [], { workdir: dir, problemFile, model: arm.model });
+      const r = await this.runner.run({ argv, cwd: dir, env, timeoutMs: arm.timeoutMin * 60_000 });
+      const status = statusOf(r);
+      return { status, costUsd: null, note: status === "ok" ? "" : tail(r) };
+    } finally {
+      await rm(problemFile, { force: true }).catch(() => {});
+    }
   }
 }

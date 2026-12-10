@@ -4,6 +4,7 @@ import {
   type BenchArm,
   type BenchManifest,
   type BenchRow,
+  isGraded,
   latestRows,
   type PairStats,
   pairStats,
@@ -36,9 +37,7 @@ function cell(
   taskId: string,
   armId: string,
 ): readonly [number, number] | null {
-  const mine = rows.filter(
-    (r) => r.taskId === taskId && r.armId === armId && (r.resolved !== null || r.status !== "ok"),
-  );
+  const mine = rows.filter((r) => r.taskId === taskId && r.armId === armId && isGraded(r));
   return mine.length === 0 ? null : [mine.filter((r) => r.resolved === true).length, mine.length];
 }
 
