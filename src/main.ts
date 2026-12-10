@@ -1,13 +1,10 @@
-import { createHash } from "node:crypto";
 import { join } from "node:path";
 import pkg from "../package.json";
 import { AgentSdkRunner, agentEnv } from "./adapters/agent/agent-sdk-runner";
 import { buildBenchFactory } from "./adapters/bench/bench-factory";
-import { FsEnvCache } from "./adapters/env/fs-env-cache";
-import { GitEnvSource } from "./adapters/env/git-env-source";
-import { GitScratch } from "./adapters/env/git-scratch";
-import { JailedEnvExecutor } from "./adapters/env/jailed-env-executor";
+import { buildEnvPorts as buildEnvAdapters } from "./adapters/env/build-env-ports";
 import { GitAcceptanceWorkspace } from "./adapters/git/git-acceptance-workspace";
+import { GitAgentWorktree } from "./adapters/git/git-agent-worktree";
 import { GitRepoDocs } from "./adapters/git/git-repo-docs";
 import { GitWorkspaces } from "./adapters/git/git-workspaces";
 import { buildStewardPorts } from "./adapters/github/build-steward-ports";
@@ -17,6 +14,7 @@ import { GhOpenIssues } from "./adapters/github/gh-open-issues";
 import { GhPauseLabel } from "./adapters/github/gh-pause-label";
 import { GhPullRequests } from "./adapters/github/gh-pull-requests";
 import { GhRunHistory } from "./adapters/github/gh-run-history";
+import { buildObservabilityPorts } from "./adapters/observability/build-observability-ports";
 import { resolvePaths } from "./adapters/paths";
 import { BashCommandRunner, testEnv } from "./adapters/process/bash-command-runner";
 import { BunProcessRunner } from "./adapters/process/bun-process-runner";
@@ -75,20 +73,7 @@ function acceptance(root: string = process.cwd()): AcceptancePorts {
 
 /** Environment recipes and their cache (ADR-0020); setup commands run through env-exec.sh. */
 export function buildEnvPorts(env: Readonly<Record<string, string | undefined>>): EnvPorts {
-  const { stateDir } = resolvePaths(env);
-  const runner = new BunProcessRunner({ reapGroup: true });
-  const script = join(import.meta.dir, "..", "scripts", "lib", "env-exec.sh");
-  return {
-    source: new GitEnvSource(new BunProcessRunner()),
-    cache: new FsEnvCache(runner, join(stateDir, "env-cache"), { platform: process.platform }),
-    exec: new JailedEnvExecutor(runner, script, env),
-    scratch: new GitScratch(new BunProcessRunner(), join(stateDir, "env-scratch")),
-    agent: once(() => new AgentSdkRunner(agentEnv(env))),
-    digest: (text) => createHash("sha256").update(text).digest("hex"),
-    platform: { os: process.platform, arch: process.arch },
-    sleep: (ms) => Bun.sleep(ms),
-    now: () => Date.now(),
-  };
+  return buildEnvAdapters(env, join(import.meta.dir, ".."));
 }
 
 /** Adapters for the safety commands (ADR-0007). */
@@ -213,6 +198,8 @@ function sharedPorts(
     environments: once(() => buildEnvPorts(env)),
     proof: (outDir: string | null) =>
       buildProofPorts(env, process.cwd(), join(import.meta.dir, ".."), outDir),
+    worktree: once(() => new GitAgentWorktree(new BunProcessRunner(), process.cwd())),
+    observability: once(() => buildObservabilityPorts(env, join(import.meta.dir, ".."))),
   };
 }
 

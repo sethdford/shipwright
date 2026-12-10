@@ -215,13 +215,13 @@ route_observe() {
     local subcmd="${1:-help}"
     shift 2>/dev/null || true
     case "$subcmd" in
-        vitals)       exec "$SCRIPT_DIR/sw-pipeline-vitals.sh" "$@" ;;
+        vitals)       run_ts vitals "$@" ;;
         dora)         exec "$SCRIPT_DIR/sw-dora.sh" "$@" ;;
         retro)        exec "$SCRIPT_DIR/sw-retro.sh" "$@" ;;
         stream)       exec "$SCRIPT_DIR/sw-stream.sh" "$@" ;;
         activity)     exec "$SCRIPT_DIR/sw-activity.sh" "$@" ;;
         replay)       exec "$SCRIPT_DIR/sw-replay.sh" "$@" ;;
-        status)       exec "$SCRIPT_DIR/sw-status.sh" "$@" ;;
+        status)       run_ts status "$@" ;;
         help)         echo "Usage: shipwright observe {vitals|dora|retro|stream|activity|replay|status}"; exit 0 ;;
         *)            echo "Unknown observe subcommand: $subcmd"; echo "Usage: shipwright observe {vitals|dora|retro|stream|activity|replay|status}"; exit 1 ;;
     esac
@@ -298,7 +298,7 @@ main() {
             ;;
         status)
             check_tmux
-            exec "$SCRIPT_DIR/sw-status.sh" "$@"
+            run_ts status "$@"
             ;;
         mission-control|mc)
             exec "$SCRIPT_DIR/sw-mission-control.sh" "$@"
@@ -308,7 +308,7 @@ main() {
             exec "$SCRIPT_DIR/sw-ps.sh" "$@"
             ;;
         logs)
-            exec "$SCRIPT_DIR/sw-logs.sh" "$@"
+            run_ts logs "$@"
             ;;
         activity)
             exec "$SCRIPT_DIR/sw-activity.sh" "$@"
@@ -337,7 +337,7 @@ main() {
             exec "$SCRIPT_DIR/sw-pipeline.sh" "$@"
             ;;
         worktree)
-            exec "$SCRIPT_DIR/sw-worktree.sh" "$@"
+            run_ts worktree "$@"
             ;;
         prep)
             exec "$SCRIPT_DIR/sw-prep.sh" "$@"
@@ -463,7 +463,7 @@ main() {
             exec "$SCRIPT_DIR/sw-architecture-enforcer.sh" "$@"
             ;;
         vitals)
-            exec "$SCRIPT_DIR/sw-pipeline-vitals.sh" "$@"
+            run_ts vitals "$@"
             ;;
         stream)
             exec "$SCRIPT_DIR/sw-stream.sh" "$@"

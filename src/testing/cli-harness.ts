@@ -1,7 +1,8 @@
 import type { CliIO, CommandContext } from "../cli/command";
-import type { DeliveryPorts, StewardPorts } from "../contexts/delivery";
+import type { AgentWorktreePort, DeliveryPorts, StewardPorts } from "../contexts/delivery";
 import type { RepoDocs } from "../contexts/governance";
 import type { LineChannel, RepoModelPorts, RoutingPorts } from "../contexts/intelligence";
+import type { ObservabilityPorts } from "../contexts/observability";
 import type { SafetyPorts } from "../contexts/orchestration";
 import type { AcceptancePorts } from "../contexts/planning";
 import type { EnvPorts } from "../contexts/platform";
@@ -32,26 +33,30 @@ function given<T>(value: T | undefined, what: string): () => T {
   };
 }
 
+export interface HarnessPorts {
+  readonly repoDocs?: RepoDocs;
+  readonly quality?: QualityPorts;
+  readonly routing?: RoutingPorts;
+  readonly bench?: BenchFactory;
+  readonly verifier?: VerifierPorts;
+  readonly delivery?: DeliveryPorts;
+  readonly steward?: StewardPorts;
+  readonly repoModel?: RepoModelPorts;
+  readonly stdio?: LineChannel;
+  readonly acceptance?: (root?: string) => AcceptancePorts;
+  readonly environments?: EnvPorts;
+  readonly proof?: (outDir: string | null) => ProofPorts;
+  readonly worktree?: AgentWorktreePort;
+  readonly observability?: ObservabilityPorts;
+}
+
 /** A command context. Each port getter throws unless the test gave it (commands that use none need none). */
 export function commandContext(
   io: CliIO,
   safety?: SafetyPorts,
   env: Readonly<Record<string, string | undefined>> = {},
   files?: FileReader,
-  ports: {
-    readonly repoDocs?: RepoDocs;
-    readonly quality?: QualityPorts;
-    readonly routing?: RoutingPorts;
-    readonly bench?: BenchFactory;
-    readonly verifier?: VerifierPorts;
-    readonly delivery?: DeliveryPorts;
-    readonly steward?: StewardPorts;
-    readonly repoModel?: RepoModelPorts;
-    readonly stdio?: LineChannel;
-    readonly acceptance?: (root?: string) => AcceptancePorts;
-    readonly environments?: EnvPorts;
-    readonly proof?: (outDir: string | null) => ProofPorts;
-  } = {},
+  ports: HarnessPorts = {},
 ): CommandContext {
   return {
     io,
@@ -71,5 +76,7 @@ export function commandContext(
     environments: given(ports.environments, "environment ports"),
     acceptance: (root) => given(ports.acceptance, "acceptance ports")()(root),
     proof: (outDir) => given(ports.proof, "proof ports")()(outDir),
+    worktree: given(ports.worktree, "worktree ports"),
+    observability: given(ports.observability, "observability ports"),
   };
 }

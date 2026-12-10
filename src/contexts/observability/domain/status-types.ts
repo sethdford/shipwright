@@ -1,0 +1,103 @@
+/** Domain value objects for `shipwright status`. */
+
+export interface TmuxWindowRecord {
+  readonly session_window: string;
+  readonly name: string;
+  readonly panes: number;
+  readonly active: boolean;
+  readonly claude: boolean;
+}
+
+export interface TeamConfigRecord {
+  readonly name: string;
+  readonly members: number;
+  readonly has_config: boolean;
+  readonly memberNames?: readonly string[];
+}
+
+export interface TaskListRecord {
+  readonly team: string;
+  readonly total: number;
+  readonly completed: number;
+  readonly in_progress: number;
+  readonly pending: number;
+}
+
+export interface DaemonJobRecord {
+  readonly issue: number;
+  readonly pid?: number;
+  readonly worktree?: string;
+  readonly title?: string;
+  readonly goal?: string;
+  readonly started_at?: string;
+  readonly [key: string]: unknown;
+}
+
+export interface DaemonCompletionRecord {
+  readonly issue: number;
+  readonly result: string;
+  readonly duration?: string;
+  readonly completed_at?: string;
+  readonly [key: string]: unknown;
+}
+
+export interface DaemonStateSnapshot {
+  readonly running: boolean;
+  readonly pid: number | null;
+  readonly started_at: string | null;
+  readonly last_poll: string | null;
+  readonly active_jobs: readonly DaemonJobRecord[];
+  readonly queued: readonly number[];
+  readonly recent_completions: readonly DaemonCompletionRecord[];
+  readonly titles?: Readonly<Record<string, string>>;
+}
+
+export interface WorktreePipelineMeta {
+  readonly currentStage?: string;
+  readonly stageDescription?: string;
+  readonly stageProgress?: string;
+  readonly goal?: string;
+}
+
+export interface StatusEventRecord {
+  readonly ts?: string;
+  readonly type: string;
+  readonly issue?: string | number;
+  readonly result?: string;
+  readonly duration_s?: number;
+  readonly stage?: string;
+  readonly issues_found?: number;
+}
+
+export interface HeartbeatRecord {
+  readonly job_id: string;
+  readonly stage: string;
+  readonly timestamp: string | null;
+  readonly iteration: number;
+  readonly pid?: number | string | null;
+  readonly alive?: boolean;
+  readonly issue?: string | number | null;
+  readonly last_activity?: string | null;
+  readonly updated_at?: string | null;
+  readonly memory_mb?: number;
+}
+
+export interface TrackerConfigRecord {
+  readonly provider: string;
+  readonly url: string | null;
+}
+
+export interface DevelopersStatusRecord {
+  readonly reachable: boolean;
+  readonly total_online: number;
+  readonly developers: readonly Readonly<Record<string, unknown>>[];
+}
+
+export interface DatabaseStatusRecord {
+  readonly schema_version: number;
+  readonly wal_mode: string;
+  readonly events: number;
+  readonly runs: number;
+  readonly costs: number;
+  readonly size_bytes: number;
+}
