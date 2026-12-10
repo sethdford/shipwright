@@ -41,7 +41,7 @@ test("passes the exit status through and honours the timeout", async () => {
 test("recipe env cannot set jail or shipwright controls", async () => {
   writeFileSync(
     join(env.root, "probe.sh"),
-    'printf "%s|%s|%s" "${SW_TEST_SANDBOX_WRITABLE:-}" "${NODE_OPTIONS:-}" "${GIT_DIR:-}"\n',
+    `printf "%s|%s|%s" "\${SW_TEST_SANDBOX_WRITABLE:-}" "\${NODE_OPTIONS:-}" "\${GIT_DIR:-}"\n`,
   );
   const exec = new JailedEnvExecutor(runner, SCRIPT, base());
   const widen = {

@@ -105,28 +105,33 @@ test("killAll terminates an in-flight run", async () => {
 
 test("timed-out run leaves no surviving grandchild that ignores SIGTERM", async () => {
   // Grace must exceed drain, or the SIGKILL timer races run() returning and hides the leak.
+  const env = createTestEnv();
+  const pidFile = `${env.root}/grandchild.pid`;
   const slowGrace = new BunProcessRunner({ killGraceMs: 2000, drainMs: 300 });
   try {
     const r = await slowGrace.run({
-      argv: ["sh", "-c", "(trap '' TERM; exec sleep 41) & sleep 42; wait"],
+      argv: [
+        "sh",
+        "-c",
+        `sh -c 'trap "" TERM; echo $$ > "$1"; exec sleep 41' _ "$1" & sleep 42; wait`,
+        "_",
+        pidFile,
+      ],
       timeoutMs: 200,
     });
     expect(r.timedOut).toBe(true);
+    const pid = Number((await Bun.file(pidFile).text()).trim());
+    expect(pid).toBeGreaterThan(0);
     await new Promise((resolve) => setTimeout(resolve, 100));
-    expect(Bun.spawnSync(["pgrep", "-f", "sleep 41"]).exitCode).toBe(1);
+    expect(isRunning(pid)).toBe(false);
   } finally {
-    const pids = new TextDecoder()
-      .decode(Bun.spawnSync(["pgrep", "-f", "sleep 41"]).stdout)
-      .split("\n")
-      .map(Number)
-      .filter((pid) => pid > 0);
-    for (const pid of pids) {
-      try {
-        process.kill(pid, "SIGKILL");
-      } catch {
-        // ESRCH: already gone.
-      }
+    try {
+      const pid = Number((await Bun.file(pidFile).text()).trim());
+      if (Number.isInteger(pid) && pid > 0) process.kill(pid, "SIGKILL");
+    } catch {
+      // already gone (the expected case) or never started
     }
+    env.cleanup();
   }
 });
 

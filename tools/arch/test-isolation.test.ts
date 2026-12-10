@@ -75,7 +75,7 @@ test("an isolation call in a function that the suite calls is reachable", () => 
 
 test("an exit inside an if block is conditional and does not make the call unreachable", () => {
   ok(
-    "if [[ -n \"${X:-}\" ]]; then\n  exit 0\nfi\nsw_test_isolate\ntrap 'cleanup; sw_test_teardown' EXIT",
+    `if [[ -n "\${X:-}" ]]; then\n  exit 0\nfi\nsw_test_isolate\ntrap 'cleanup; sw_test_teardown' EXIT`,
   );
 });
 
