@@ -140,3 +140,29 @@ test.each([
   expect(await main(argv, c.io)).toBe(2);
   expect(c.out).toEqual([]);
 });
+
+test("route persists decisions in durability.db without creating decisions.jsonl", async () => {
+  const env = createTestEnv();
+  try {
+    const vars = { HOME: env.home, SHIPWRIGHT_STATE_DIR: env.stateDir };
+    const first = io();
+    expect(
+      await main(
+        ["route", "decide", "--goal", "docs: fix typo", "--json"],
+        first.io,
+        commands,
+        fakeSafetyPorts,
+        vars,
+      ),
+    ).toBe(0);
+    expect(existsSync(join(env.stateDir, "durability.db"))).toBe(true);
+    expect(existsSync(join(env.home, ".shipwright", "routing", "decisions.jsonl"))).toBe(false);
+    const second = io();
+    expect(
+      await main(["route", "stats", "--json"], second.io, commands, fakeSafetyPorts, vars),
+    ).toBe(0);
+    expect(JSON.parse(second.out.join("\n"))).toMatchObject({ open: 1 });
+  } finally {
+    env.cleanup();
+  }
+});

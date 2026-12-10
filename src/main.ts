@@ -8,18 +8,13 @@ import { GitEnvSource } from "./adapters/env/git-env-source";
 import { GitScratch } from "./adapters/env/git-scratch";
 import { JailedEnvExecutor } from "./adapters/env/jailed-env-executor";
 import { GitAcceptanceWorkspace } from "./adapters/git/git-acceptance-workspace";
-import { GitHistorySource } from "./adapters/git/git-history-source";
-import { GitLocalChange } from "./adapters/git/git-local-change";
 import { GitRepoDocs } from "./adapters/git/git-repo-docs";
-import { GitRepoSource } from "./adapters/git/git-repo-source";
-import { GitSurvivalSource } from "./adapters/git/git-survival-source";
 import { GitWorkspaces } from "./adapters/git/git-workspaces";
 import { buildStewardPorts } from "./adapters/github/build-steward-ports";
 import { GhClosedPulls } from "./adapters/github/gh-closed-pulls";
 import { GhGithubWriter } from "./adapters/github/gh-github-writer";
 import { GhOpenIssues } from "./adapters/github/gh-open-issues";
 import { GhPauseLabel } from "./adapters/github/gh-pause-label";
-import { GhPullFiles } from "./adapters/github/gh-pull-files";
 import { GhPullRequests } from "./adapters/github/gh-pull-requests";
 import { GhRunHistory } from "./adapters/github/gh-run-history";
 import { resolvePaths } from "./adapters/paths";
@@ -28,19 +23,20 @@ import { BunProcessRunner } from "./adapters/process/bun-process-runner";
 import { processStdio } from "./adapters/process/stdio-lines";
 import { TestGateExecutor } from "./adapters/process/test-gate-executor";
 import { buildProofPorts } from "./adapters/proof/build-proof-ports";
+import {
+  buildRepoModelPorts,
+  buildRoutingPorts,
+  buildVerifierPorts,
+  durabilitySession,
+} from "./adapters/state/build-durable-ports";
 import { FilePauseFlag } from "./adapters/state/file-pause-flag";
 import { JsonCostLedger } from "./adapters/state/json-cost-ledger";
-import { JsonModelStore } from "./adapters/state/json-model-store";
-import { JsonVerifierStore } from "./adapters/state/json-verifier-store";
-import { JsonlRoutingLog } from "./adapters/state/jsonl-routing-log";
-import { JsonlScoreLog } from "./adapters/state/jsonl-score-log";
 import { LedgerSpend } from "./adapters/state/ledger-spend";
 import { NodeArtifactStore } from "./adapters/state/node-artifact-store";
 import { NodeFileReader } from "./adapters/state/node-file-reader";
 import type { CliIO, Command, CommandContext } from "./cli/command";
 import { commands, findCommand } from "./cli/commands";
 import type { DeliveryPorts } from "./contexts/delivery";
-import type { RepoModelPorts, RoutingPorts } from "./contexts/intelligence";
 import type { SafetyPorts } from "./contexts/orchestration";
 import type { AcceptancePorts } from "./contexts/planning";
 import type { EnvPorts } from "./contexts/platform";
@@ -50,7 +46,10 @@ import {
   type QualityPorts,
   type VerifierPorts,
 } from "./contexts/quality";
+import type { Durability } from "./shared/kernel/durability";
 import { installShutdown } from "./shutdown";
+
+export { buildRepoModelPorts, buildRoutingPorts, buildVerifierPorts };
 
 const consoleIO: CliIO = {
   out: (text) => process.stdout.write(`${text}\n`),
@@ -63,30 +62,6 @@ const fileReader = new NodeFileReader();
 const files = () => fileReader;
 const repoDocs = once(() => new GitRepoDocs(new BunProcessRunner(), fileReader));
 const stdio = once(processStdio);
-
-/** Adapters for the repository world model (ADR-0016): the working tree via git, the cache in the state dir. */
-export function buildRepoModelPorts(
-  env: Readonly<Record<string, string | undefined>>,
-): RepoModelPorts {
-  return {
-    source: new GitRepoSource(new BunProcessRunner()),
-    store: new JsonModelStore(join(resolvePaths(env).stateDir, "repo-model")),
-    now: () => new Date().toISOString(),
-    history: new GitHistorySource(
-      new BunProcessRunner(),
-      join(resolvePaths(env).stateDir, "repo-model"),
-    ),
-  };
-}
-
-/** The routing log lives with the bash cost files in ~/.shipwright (ADR-0014). */
-export function buildRoutingPorts(env: Readonly<Record<string, string | undefined>>): RoutingPorts {
-  const legacyDir = join(resolvePaths(env).home, ".shipwright");
-  return {
-    log: new JsonlRoutingLog(join(legacyDir, "routing", "decisions.jsonl")),
-    now: () => Date.now(),
-  };
-}
 
 /** Acceptance-test ports (ADR-0015). Tests run through test-gate-exec.sh, without credentials. */
 function acceptance(root: string = process.cwd()): AcceptancePorts {
@@ -148,25 +123,6 @@ export function buildQualityPorts(env: Readonly<Record<string, string | undefine
   };
 }
 
-/** Adapters for the merge verifier: read-only git and GitHub, the model file, the critic agent. */
-export function buildVerifierPorts(
-  env: Readonly<Record<string, string | undefined>>,
-  cwd: string,
-): VerifierPorts {
-  const runner = new BunProcessRunner();
-  const dir = join(resolvePaths(env).stateDir, "verifier");
-  return {
-    now: () => Date.now(),
-    pulls: new GhClosedPulls(runner),
-    files: new GhPullFiles(runner),
-    change: new GitLocalChange(runner, cwd),
-    store: new JsonVerifierStore(join(dir, "model.json")),
-    agent: new AgentSdkRunner(agentEnv(env)),
-    survival: new GitSurvivalSource(runner, cwd),
-    scores: new JsonlScoreLog(join(dir, "scores.jsonl")),
-  };
-}
-
 /**
  * Adapters for the build tournament. Worktrees go under the state directory, one folder per run, so
  * attempts never appear in the repository's own status or diffs.
@@ -198,6 +154,12 @@ function once<T>(make: () => T): () => T {
     value ??= make();
     return value;
   };
+}
+
+function defaultSafety(): SafetyPorts {
+  const ports = buildSafetyPorts(process.env);
+  installShutdown(ports.runner, process);
+  return ports;
 }
 
 function renderHelp(registry: readonly Command[]): string {
@@ -242,15 +204,18 @@ function topLevel(
 }
 
 /** Ports every command run gets that main() does not take as parameters; each builds on first use. */
-function sharedPorts(env: Readonly<Record<string, string | undefined>>) {
+function sharedPorts(
+  env: Readonly<Record<string, string | undefined>>,
+  durability: () => Durability,
+) {
   return {
     files,
     repoDocs,
     stdio,
     acceptance,
-    routing: once(() => buildRoutingPorts(env)),
-    steward: once(() => buildStewardPorts(process.cwd(), process.env)),
-    repoModel: once(() => buildRepoModelPorts(env)),
+    routing: once(() => buildRoutingPorts(env, durability())),
+    steward: once(() => buildStewardPorts(process.cwd(), env, durability())),
+    repoModel: once(() => buildRepoModelPorts(env, durability())),
     environments: once(() => buildEnvPorts(env)),
     proof: (outDir: string | null) =>
       buildProofPorts(env, process.cwd(), join(import.meta.dir, ".."), outDir),
@@ -262,35 +227,39 @@ export async function main(
   argv: readonly string[],
   io: CliIO = consoleIO,
   registry: readonly Command[] = commands,
-  safety: () => SafetyPorts = once(() => {
-    const ports = buildSafetyPorts(process.env);
-    installShutdown(ports.runner, process);
-    return ports;
-  }),
+  safety: () => SafetyPorts = once(defaultSafety),
   env: Readonly<Record<string, string | undefined>> = process.env,
   quality: () => QualityPorts = once(() => buildQualityPorts(env)),
   bench: () => BenchFactory = once(() => buildBenchFactory(env, join(import.meta.dir, ".."))),
-  verifier: () => VerifierPorts = once(() => buildVerifierPorts(env, process.cwd())),
-  delivery: () => DeliveryPorts = once(() => buildDeliveryPorts(env, process.cwd())),
+  verifier?: () => VerifierPorts,
+  delivery?: () => DeliveryPorts,
 ): Promise<number> {
   const [name, ...args] = argv;
   const early = topLevel(argv, io, registry);
   if (early !== undefined || name === undefined) return early ?? 0;
   const command = findCommand(name, registry);
   if (!command) {
-    // 2 = usage error (bash sw exited 1); 1 = command failed.
     io.err(`✗ Unknown command: ${name}`);
     return 2;
   }
-  return runCommand(command, args, {
-    io,
-    version: pkg.version,
-    safety,
-    env,
-    quality,
-    bench,
-    verifier,
-    delivery,
-    ...sharedPorts(env),
-  });
+  const session = durabilitySession(env);
+  const verifierPorts =
+    verifier ?? once(() => buildVerifierPorts(env, process.cwd(), session.get()));
+  const deliveryPorts =
+    delivery ?? once(() => buildDeliveryPorts(env, process.cwd(), verifierPorts));
+  try {
+    return await runCommand(command, args, {
+      io,
+      version: pkg.version,
+      safety,
+      env,
+      quality,
+      bench,
+      verifier: verifierPorts,
+      delivery: deliveryPorts,
+      ...sharedPorts(env, session.get),
+    });
+  } finally {
+    session.close();
+  }
 }

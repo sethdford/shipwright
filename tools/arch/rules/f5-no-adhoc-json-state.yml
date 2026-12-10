@@ -1,0 +1,55 @@
+# F5: Run state and adapter state belong in the Durability store (src/adapters/durability/sqlite),
+# not ad-hoc JSON/JSONL files (ADR-0005, #8814).
+#
+# Catches:
+# 1. Any class named Json* or Jsonl* in src/adapters (except pinned legacy read-only/harness adapters).
+# 2. Any file write/append call (writeFile, writeFileSync, appendFile, appendFileSync, Bun.write)
+#    passing JSON.stringify(...) or a .json/.jsonl path literal, or appearing in a file that also
+#    serializes JSON via JSON.stringify(...).
+id: F5-no-adhoc-json-state
+language: TypeScript
+severity: error
+message: "F5: Ad-hoc JSON/JSONL state adapters are forbidden (#8814). Use the Durability ports (WorkQueue, RunJournal, Signals, SideEffects) backed by src/adapters/durability/sqlite instead."
+metadata: { owner: "@sethdford", docs: "docs/architecture.md#fitness-rules" }
+files:
+  - "src/adapters/**/*.ts"
+  - "src/adapters/**/*.mts"
+  - "src/adapters/**/*.cts"
+ignores:
+  - "src/adapters/**/*.test.ts"
+  - "src/adapters/state/file-pause-flag.ts"
+  - "src/adapters/state/json-cost-ledger.ts"
+  - "src/adapters/bench/jsonl-bench-store.ts"
+  - "src/adapters/env/fs-env-cache.ts"
+rule:
+  any:
+    - kind: class_declaration
+      has:
+        field: name
+        regex: '^Jsonl?[A-Z]'
+    - all:
+        - kind: call_expression
+        - has:
+            field: function
+            any:
+              - kind: identifier
+                regex: '^(writeFile|writeFileSync|appendFile|appendFileSync)$'
+              - pattern: Bun.write
+              - kind: member_expression
+                has:
+                  field: property
+                  regex: '^(writeFile|writeFileSync|appendFile|appendFileSync)$'
+        - any:
+            - has:
+                field: arguments
+                has:
+                  stopBy: end
+                  any:
+                    - pattern: JSON.stringify($$$)
+                    - regex: '\.jsonl?["''`]'
+            - inside:
+                kind: program
+                stopBy: end
+                has:
+                  stopBy: end
+                  pattern: JSON.stringify($$$)

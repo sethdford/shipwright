@@ -1,3 +1,5 @@
+import type { FenceToken } from "../../shared/kernel/durability";
+
 /** Flag parsing for `shipwright steward`. Every option takes a value; `--format` picks the output. */
 export interface StewardFlags {
   readonly values: Readonly<Record<string, string>>;
@@ -60,4 +62,15 @@ export function botList(
   if (!bots.every((b) => /^[a-z0-9-]+(\[bot\])?$/.test(b)))
     return "--bots must be bot logins like claude[bot]";
   return new Set(bots);
+}
+
+/** Parses `--fence WORK_ID:EPOCH` into a `FenceToken` (undefined when omitted). */
+export function parseFence(raw: string | undefined): FenceToken | undefined | string {
+  if (raw === undefined) return undefined;
+  const sep = raw.lastIndexOf(":");
+  if (sep <= 0) return "--fence must be WORK_ID:EPOCH";
+  const workId = raw.slice(0, sep);
+  const epochRaw = raw.slice(sep + 1);
+  if (!/^[1-9]\d{0,15}$/.test(epochRaw)) return "--fence epoch must be a positive integer";
+  return { workId, epoch: Number(epochRaw) };
 }

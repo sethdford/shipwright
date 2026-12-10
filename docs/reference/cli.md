@@ -562,7 +562,7 @@ DESCRIPTION
   default) uses the route; shadow logs it without applying; off skips the router.
 
 FILES
-  ~/.shipwright/routing/decisions.jsonl   one decision or outcome per line
+  $SHIPWRIGHT_STATE_DIR/durability.db   routing decisions and outcomes (RunJournal stream state:routing)
 
 EXIT CODES
   0  done      1  could not read or write the routing log      2  usage error
@@ -606,9 +606,10 @@ USAGE
   shipwright steward inspect --pr N [--history FILE] [--max-rounds N] [--bots a[bot],b[bot]]
                              [--no-checks-ok yes|no] [--format text|json]
   shipwright steward reply   --pr N --sha SHA --report FILE --changed yes|no [--replies FILE]
-                             [--format text|json]
-  shipwright steward rerun   --pr N --jobs ID,ID
+                             [--fence WORK_ID:EPOCH] [--format text|json]
+  shipwright steward rerun   --pr N --jobs ID,ID [--fence WORK_ID:EPOCH]
   shipwright steward push    --pr N --branch B --sha SHA --from SHA [--repo-dir DIR]
+                             [--fence WORK_ID:EPOCH]
   shipwright steward scan    [--base REF] [--format text|json]
 
 DESCRIPTION
@@ -722,9 +723,9 @@ DESCRIPTION
          is one more feature, trusted at a third of its stated confidence until training says
          otherwise; it spends up to --critic-budget (default 0.50 USD). --impact-file gives the
          critic the repository model's change-impact section (`repomodel impact`).
-         Each score is logged with its signals under the current branch
-         ($SHIPWRIGHT_STATE_DIR/verifier/scores.jsonl), so training learns the critic's weight
-         from the PR's real outcome.
+         Each score is logged with its signals under the current branch in the durability journal
+         ($SHIPWRIGHT_STATE_DIR/durability.db), so training learns the critic's weight from the PR's
+         real outcome.
   train  Learns the weights from this repository's closed PRs (read-only, through gh): labels
          them, fits a logistic model around the hand-set prior, and measures it leave-one-out
          (Brier, AUC, calibration error) against the prior. Factory PRs weigh 1; human PRs weigh
@@ -734,8 +735,8 @@ DESCRIPTION
          half of its added lines are still in place --survival-days after the merge (default 21,
          read from local git history), it counts as not kept. PRs too recent, too small or not in
          the local clone keep the merge label; the report counts each. --outcome merge uses the
-         merge outcome alone. Logged run signals are joined to each PR by branch. Saves to
-         $SHIPWRIGHT_STATE_DIR/verifier/model.json unless --dry-run.
+         merge outcome alone. Logged run signals are joined to each PR by branch. Saves to the
+         durability journal ($SHIPWRIGHT_STATE_DIR/durability.db) unless --dry-run.
   show   Prints the trained weights and their evidence.
 
 GATE (score)

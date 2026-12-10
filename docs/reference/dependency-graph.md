@@ -11,6 +11,7 @@ flowchart LR
     adapters["adapters"]
     adapters_agent["adapters/agent"]
     adapters_bench["adapters/bench"]
+    adapters_durability["adapters/durability"]
     adapters_env["adapters/env"]
     adapters_git["adapters/git"]
     adapters_github["adapters/github"]
@@ -73,6 +74,7 @@ flowchart LR
   adapters_bench --> adapters_state
   adapters_bench --> kernel
   adapters_bench --> quality
+  adapters_durability --> kernel
   adapters_env --> adapters_process
   adapters_env --> kernel
   adapters_env --> platform
@@ -100,6 +102,12 @@ flowchart LR
   adapters_proof --> integrations
   adapters_proof --> kernel
   adapters_proof --> quality
+  adapters_state --> adapters
+  adapters_state --> adapters_agent
+  adapters_state --> adapters_durability
+  adapters_state --> adapters_git
+  adapters_state --> adapters_github
+  adapters_state --> adapters_process
   adapters_state --> intelligence
   adapters_state --> kernel
   adapters_state --> orchestration
@@ -155,7 +163,7 @@ flowchart LR
   main --> adapters_state
   main --> cli
   main --> delivery
-  main --> intelligence
+  main --> kernel
   main --> orchestration
   main --> planning
   main --> platform

@@ -135,3 +135,20 @@ test("a round that committed nothing cannot claim 'fixed'", async () => {
   expect(inline).not.toContain("Fixed in");
   expect(summary).toContain("comment 12: answered.");
 });
+
+test("an explicit stale fence is rejected before any reply or rerun write lands", async () => {
+  const fake = new FakeSteward();
+  const stale = { workId: "missing", epoch: 1 };
+  const reply = await postReplies(fake.ports(), {
+    pr: 7,
+    sha: SHA,
+    offered: OFFERED,
+    changed: true,
+    repliesText: report({ id: 11, status: "fixed" }),
+    fence: stale,
+  });
+  expect(reply.ok).toBe(false);
+  const rerun = await rerunJobs(fake.ports(), 7, [1], stale);
+  expect(rerun.ok).toBe(false);
+  expect(fake.writes).toEqual([]);
+});

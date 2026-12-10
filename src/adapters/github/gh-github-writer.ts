@@ -1,55 +1,41 @@
 // The only file allowed to run `gh` write subcommands (rule F10, tools/arch/rules/f10-*.yml).
-// Every method is reconcile-then-act on an IdempotencyKey recorded in the GitHub object itself;
-// the SideEffects ledger replaces that record when the SQLite durability adapter lands (Wave 1b),
-// which also removes the marker scan below. Note that `gh issue list --json comments` may return at
-// most the first 100 comments of an issue, so a marker beyond that is not seen until Wave 1b.
+// Run-scoped writes (StewardWriter) require a live FenceToken + IdempotencyKey validated against
+// the SideEffects ledger before reconciling/acting on GitHub. System-wide incident writes
+// (`ensureIncident`) reconcile on the IdempotencyKey marker in the open incident (ADR-0007).
 import { z } from "zod";
 import type { StewardWriter, WriteOutcome } from "../../contexts/delivery";
 import type { GithubWriter, IncidentOutcome, IncidentReport } from "../../contexts/integrations";
-import type { IdempotencyKey } from "../../shared/kernel/durability";
+import type { FenceToken, IdempotencyKey, SideEffects } from "../../shared/kernel/durability";
 import type { AdapterError, ProcessRunner } from "../../shared/kernel/ports";
 import { err, ok, type Result } from "../../shared/kernel/result";
 import { runOrFail } from "../process/run-or-fail";
 import { classifyGhError, runGhJson } from "./gh-json";
 import { ghGet, markedBy } from "./gh-steward-reader";
+import {
+  BRANCH_NAME,
+  FULL_SHA,
+  fenceError,
+  INCIDENT_LABEL,
+  idempotencyMarker,
+  labelMissing,
+  MAX_BODY_CHARS,
+  MAX_TITLE_CHARS,
+  OPEN_INCIDENT_LIMIT,
+  OpenIncident,
+  recorded,
+  STEWARD_REPO,
+  withMarker,
+} from "./gh-writer-helpers";
 
-export const INCIDENT_LABEL = "shipwright:incident";
-export const MAX_BODY_CHARS = 60_000;
-export const MAX_TITLE_CHARS = 256;
-const OPEN_INCIDENT_LIMIT = 20;
-
-export const idempotencyMarker = (key: IdempotencyKey): string =>
-  `<!-- shipwright-idempotency-key: ${key} -->`;
-
-const Author = z.object({ login: z.string() }).nullable().optional();
-const OpenIncident = z.object({
-  number: z.number(),
-  body: z.string().nullable(),
-  author: Author,
-  comments: z.array(z.object({ body: z.string(), author: Author })),
-});
-type OpenIncident = z.infer<typeof OpenIncident>;
-
-/** A marker counts only when written by the token's own login: anyone can paste a forged one. */
-const recorded = (incident: OpenIncident, marker: string, login: string): boolean =>
-  (incident.author?.login === login && (incident.body ?? "").includes(marker)) ||
-  incident.comments.some((c) => c.author?.login === login && c.body.includes(marker));
-
-/** Trims the report body first so the marker, which is appended last, always survives. */
-const withMarker = (body: string, key: IdempotencyKey): string =>
-  `${body.slice(0, MAX_BODY_CHARS)}\n\n${idempotencyMarker(key)}`;
-
-const labelMissing = (stderr: string): boolean =>
-  /label.*not found|not found.*label|could not add label/i.test(stderr);
-
-const STEWARD_REPO = "repos/{owner}/{repo}";
-const FULL_SHA = /^[0-9a-f]{40}$/;
-const BRANCH_NAME = /^(?!-)(?!.*\.\.)[A-Za-z0-9._/-]{1,200}$/;
+export { INCIDENT_LABEL, idempotencyMarker, MAX_BODY_CHARS, MAX_TITLE_CHARS };
 
 export class GhGithubWriter implements GithubWriter, StewardWriter {
   private login: string | undefined;
 
-  constructor(private readonly runner: ProcessRunner) {}
+  constructor(
+    private readonly runner: ProcessRunner,
+    private readonly sideEffects?: SideEffects,
+  ) {}
 
   async ensureIncident(
     key: IdempotencyKey,
@@ -68,47 +54,60 @@ export class GhGithubWriter implements GithubWriter, StewardWriter {
     return this.comment(canonical.number, body);
   }
 
-  /** PR steward (ADR-0017): a reply in an inline review thread, once per key. */
+  /** PR steward (ADR-0017): a reply in an inline review thread, fenced and idempotent. */
   async replyToReviewComment(
+    fence: FenceToken,
     key: IdempotencyKey,
     pr: number,
     threadId: number,
     body: string,
   ): Promise<Result<WriteOutcome, AdapterError>> {
-    return this.postOnce(
-      key,
-      `${STEWARD_REPO}/pulls/${pr}/comments`,
-      `${STEWARD_REPO}/pulls/${pr}/comments/${threadId}/replies`,
-      body,
+    return this.fencedWrite(fence, key, () =>
+      this.postOnce(
+        key,
+        `${STEWARD_REPO}/pulls/${pr}/comments`,
+        `${STEWARD_REPO}/pulls/${pr}/comments/${threadId}/replies`,
+        body,
+      ),
     );
   }
 
-  /** PR steward: a conversation comment on the PR, once per key. */
+  /** PR steward: a conversation comment on the PR, fenced and idempotent. */
   async commentOnPull(
+    fence: FenceToken,
     key: IdempotencyKey,
     pr: number,
     body: string,
   ): Promise<Result<WriteOutcome, AdapterError>> {
-    return this.postOnce(
-      key,
-      `${STEWARD_REPO}/issues/${pr}/comments`,
-      `${STEWARD_REPO}/issues/${pr}/comments`,
-      body,
+    return this.fencedWrite(fence, key, () =>
+      this.postOnce(
+        key,
+        `${STEWARD_REPO}/issues/${pr}/comments`,
+        `${STEWARD_REPO}/issues/${pr}/comments`,
+        body,
+      ),
     );
   }
 
-  /** PR steward: re-runs one Actions job, unless it is already running again. */
-  async rerunJob(_key: IdempotencyKey, jobId: number): Promise<Result<WriteOutcome, AdapterError>> {
-    const status = await ghGet(this.runner, `${STEWARD_REPO}/actions/jobs/${jobId}`, ".status");
-    if (!status.ok) return status;
-    if (status.value.trim() !== "completed") return ok("unchanged");
-    const r = await this.gh(["api", "-X", "POST", `${STEWARD_REPO}/actions/jobs/${jobId}/rerun`]);
-    return r.ok ? ok("done") : r;
+  /** PR steward: re-runs one Actions job, fenced and idempotent. */
+  async rerunJob(
+    fence: FenceToken,
+    key: IdempotencyKey,
+    jobId: number,
+  ): Promise<Result<WriteOutcome, AdapterError>> {
+    return this.fencedWrite(fence, key, async () => {
+      const status = await ghGet(this.runner, `${STEWARD_REPO}/actions/jobs/${jobId}`, ".status");
+      if (!status.ok) return status;
+      if (status.value.trim() !== "completed") return ok("unchanged");
+      const r = await this.gh(["api", "-X", "POST", `${STEWARD_REPO}/actions/jobs/${jobId}/rerun`]);
+      return r.ok ? ok("done") : r;
+    });
   }
 
-  /** PR steward: fast-forwards origin's `branch` to `sha` (no force, no hooks); unchanged if already there. */
+  /** PR steward: fast-forwards origin's `branch` to `sha` (fenced, no force, no hooks). */
   async pushCommit(
-    _key: IdempotencyKey,
+    fence: FenceToken,
+    key: IdempotencyKey,
     repoDir: string,
     branch: string,
     sha: string,
@@ -116,6 +115,14 @@ export class GhGithubWriter implements GithubWriter, StewardWriter {
     if (!FULL_SHA.test(sha) || !BRANCH_NAME.test(branch)) {
       return err({ kind: "failed", message: `refusing push of ${sha} to ${branch}` });
     }
+    return this.fencedWrite(fence, key, () => this.pushRef(repoDir, branch, sha));
+  }
+
+  private async pushRef(
+    repoDir: string,
+    branch: string,
+    sha: string,
+  ): Promise<Result<WriteOutcome, AdapterError>> {
     const git = [
       "git",
       "-c",
@@ -136,6 +143,24 @@ export class GhGithubWriter implements GithubWriter, StewardWriter {
       timeoutMs: 180_000,
     });
     return push.exitCode === 0 && !push.timedOut ? ok("done") : err(classifyGhError(push));
+  }
+
+  /** Reconcile-then-act under the fence: begins in `SideEffects`, acts if pending, then finishes. */
+  private async fencedWrite(
+    fence: FenceToken,
+    key: IdempotencyKey,
+    act: () => Promise<Result<WriteOutcome, AdapterError>>,
+  ): Promise<Result<WriteOutcome, AdapterError>> {
+    if (!this.sideEffects) {
+      return err({ kind: "failed", message: "F10: SideEffects ledger required for fenced writes" });
+    }
+    const begun = await this.sideEffects.begin(fence, key);
+    if (!begun.ok) return err(fenceError(begun.error));
+    if (begun.value.state === "done") return ok("unchanged");
+    const outcome = await act();
+    if (!outcome.ok) return outcome;
+    const done = await this.sideEffects.finish(fence, key, { outcome: outcome.value });
+    return done.ok ? outcome : err(fenceError(done.error));
   }
 
   /** Posts `body` (with the key's marker) to `postPath` unless `listPath` already holds it from us. */
