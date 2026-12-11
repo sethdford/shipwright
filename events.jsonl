@@ -7079,3 +7079,17 @@
 {"ts":"2026-12-11T00:10:35Z","ts_epoch":1796947835,"type":"strategic.issue_refused","title":"Port the daemon claim/dispatch loop to TypeScript on top of WorkQueue behind a parity suite"}
 {"ts":"2026-12-11T00:10:38Z","ts_epoch":1796947838,"type":"strategic.issue_refused","title":"Run the per-stage build agent inside the ADR-0006 sandbox runner, with network egress and writable paths denied by default"}
 {"ts":"2026-12-11T00:10:38Z","ts_epoch":1796947838,"type":"strategic.cycle_complete","issues_created":0,"issues_skipped":3}
+{"ts":"2026-12-11T00:20:49Z","ts_epoch":1796948449,"type":"patrol.started","dry_run":"false"}
+{"ts":"2026-12-11T00:20:50Z","ts_epoch":1796948450,"type":"patrol.finding","check":"stale_dependency","package":"jsdom","current":"28.1.0","latest":"31.1.0"}
+{"ts":"2026-12-11T00:20:50Z","ts_epoch":1796948450,"type":"patrol.finding","check":"stale_dependency","package":"typescript","current":"5.9.3","latest":"7.0.2"}
+{"ts":"2026-12-11T00:20:52Z","ts_epoch":1796948452,"type":"patrol.issue_refused","check":"stale_dependency","count":2}
+{"ts":"2026-12-11T00:21:37Z","ts_epoch":1796948497,"type":"patrol.finding","check":"recurring_failure","pattern":"✓ sw-lib-error-actionability-test                0s","seen_count":3}
+{"ts":"2026-12-11T00:21:39Z","ts_epoch":1796948499,"type":"patrol.issue_refused","check":"recurring_failure","pattern":"✓ sw-lib-error-actionability-test                0s"}
+{"ts":"2026-12-11T00:21:40Z","ts_epoch":1796948500,"type":"patrol.finding","check":"untested_script","script":"sw-tracker-linear.sh","lines":568,"usage":7}
+{"ts":"2026-12-11T00:21:40Z","ts_epoch":1796948500,"type":"patrol.finding","check":"untested_script","script":"sw-tracker-jira.sh","lines":474,"usage":7}
+{"ts":"2026-12-11T00:21:40Z","ts_epoch":1796948500,"type":"patrol.finding","check":"untested_script","script":"sw-tracker-github.sh","lines":212,"usage":3}
+{"ts":"2026-12-11T00:21:40Z","ts_epoch":1796948500,"type":"patrol.finding","check":"untested_script","script":"sw-tmux-status.sh","lines":151,"usage":1}
+{"ts":"2026-12-11T00:21:40Z","ts_epoch":1796948500,"type":"patrol.finding","check":"untested_script","script":"sw-tmux-role-color.sh","lines":81,"usage":1}
+{"ts":"2026-12-11T00:21:40Z","ts_epoch":1796948500,"type":"patrol.finding","check":"untested_script","script":"sw-event-schema-sync.sh","lines":93,"usage":0}
+{"ts":"2026-12-11T00:21:42Z","ts_epoch":1796948502,"type":"patrol.issue_refused","check":"untested_scripts","count":6}
+{"ts":"2026-12-11T00:21:44Z","ts_epoch":1796948504,"type":"patrol.meta_issue_refused","title":"[Meta] Add tests for sw-event-schema-sync.sh"}
