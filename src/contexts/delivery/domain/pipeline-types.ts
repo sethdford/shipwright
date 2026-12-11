@@ -1,0 +1,141 @@
+export type StageId =
+  | "intake"
+  | "spec_generation"
+  | "plan"
+  | "design"
+  | "build"
+  | "test"
+  | "review"
+  | "spec_verification"
+  | "compound_quality"
+  | "pr"
+  | "steward"
+  | "merge"
+  | "deploy"
+  | "validate"
+  | "monitor";
+
+export type StageGate = "auto" | "approve" | "skip";
+
+export type StageStatus =
+  | "pending"
+  | "running"
+  | "complete"
+  | "skipped"
+  | "failed"
+  | "waiting_approval";
+
+export type PipelineStatus =
+  | "pending"
+  | "running"
+  | "waiting_approval"
+  | "complete"
+  | "failed"
+  | "aborted"
+  | "interrupted"
+  | "idle";
+
+export interface StageDefinition {
+  readonly id: StageId;
+  readonly enabled: boolean;
+  readonly gate: StageGate;
+  readonly config: Readonly<Record<string, unknown>>;
+}
+
+export interface PipelineTemplate {
+  readonly name: string;
+  readonly description: string;
+  readonly defaults: Readonly<Record<string, unknown>>;
+  readonly stages: readonly StageDefinition[];
+  readonly tdd?: boolean;
+}
+
+export interface PipelineStartOptions {
+  readonly goal: string;
+  readonly issueNumber: string;
+  readonly repoOverride?: string;
+  readonly pipelineName: string;
+  readonly testCmd: string;
+  readonly model: string;
+  readonly fallbackModel: string;
+  readonly effort?: string;
+  readonly agents: number;
+  readonly skipGates: boolean;
+  readonly headless: boolean;
+  readonly baseBranch: string;
+  readonly reviewers: string;
+  readonly labels: string;
+  readonly noGithub: boolean;
+  readonly noGithubLabel: boolean;
+  readonly ciMode: boolean;
+  readonly ignoreBudget: boolean;
+  readonly dryRun: boolean;
+  readonly completedStages: readonly string[];
+  readonly maxIterations?: number;
+  readonly maxRestarts?: number;
+  readonly fastTestCmd: string;
+  readonly selfHealRetries: number;
+  readonly worktree: boolean;
+  readonly worktreeName: string;
+  readonly detach?: boolean;
+  readonly slackWebhook: string;
+  readonly tdd: boolean;
+  readonly acceptanceMode: "enforce" | "warn" | "off";
+  readonly complexity: number;
+}
+
+export type PipelineCommand =
+  | { readonly kind: "help" }
+  | { readonly kind: "list" }
+  | { readonly kind: "show"; readonly name: string }
+  | { readonly kind: "status" }
+  | { readonly kind: "abort" }
+  | { readonly kind: "approve"; readonly stage: StageId; readonly runId?: string }
+  | { readonly kind: "resume"; readonly options: PipelineStartOptions }
+  | { readonly kind: "start"; readonly options: PipelineStartOptions };
+
+export interface PipelineState {
+  readonly runId: string;
+  readonly templateName: string;
+  readonly templateVersion: number;
+  readonly domainVersion: number;
+  readonly goal: string;
+  readonly issueNumber: string;
+  readonly issueLabels: readonly string[];
+  readonly complexity: number;
+  readonly branch: string;
+  readonly baseBranch: string;
+  readonly status: PipelineStatus;
+  readonly currentStage: StageId | "";
+  readonly stages: readonly StageDefinition[];
+  readonly stageStatuses: Readonly<Record<string, StageStatus>>;
+  readonly skipGates: boolean;
+  readonly selfHealCount: number;
+  readonly maxSelfHeal: number;
+  readonly backtrackCount: number;
+  readonly maxBacktracks: number;
+  readonly reassessmentSkips: readonly string[];
+  readonly prUrl: string;
+  readonly lastError: string;
+  readonly inputTokens: number;
+  readonly outputTokens: number;
+  readonly costUsd: number;
+}
+
+export type PipelineEvent =
+  | { readonly type: "start" }
+  | {
+      readonly type: "stage_succeeded";
+      readonly stage: StageId;
+      readonly updates?: Partial<PipelineState>;
+    }
+  | { readonly type: "stage_failed"; readonly stage: StageId; readonly error: string }
+  | { readonly type: "signal_approved"; readonly stage: StageId }
+  | { readonly type: "signal_cancelled"; readonly reason?: string };
+
+export type PipelineEffect =
+  | { readonly type: "run_stage"; readonly stage: StageId }
+  | { readonly type: "skip_stage"; readonly stage: StageId; readonly reason: string }
+  | { readonly type: "await_signal"; readonly stage: StageId; readonly signalName: string }
+  | { readonly type: "self_heal"; readonly cycle: number; readonly error: string }
+  | { readonly type: "finish"; readonly status: "complete" | "failed" | "aborted" };

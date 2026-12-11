@@ -411,6 +411,14 @@ OPTIONS
   --help, -h        Show this help
 ```
 
+## `loop`
+
+Continuous autonomous Claude Code agent loop until goal & tests pass
+
+```text
+shipwright loop <goal> [--max-iterations N] [--test-cmd CMD] [--resume]
+```
+
 ## `pause`
 
 Kill switch: pause dispatch on this machine
@@ -451,6 +459,14 @@ OPTIONS
 
 EXAMPLES
   shipwright paused --gate && dispatch_next_issue
+```
+
+## `pipeline`
+
+Autonomous delivery pipeline (intake -> plan -> build -> test -> review -> PR)
+
+```text
+shipwright pipeline <start|resume|status|abort|approve|list|show> [options]
 ```
 
 ## `proof`

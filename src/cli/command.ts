@@ -1,4 +1,10 @@
-import type { AgentWorktreePort, DeliveryPorts, StewardPorts } from "../contexts/delivery";
+import type {
+  AgentWorktreePort,
+  DeliveryPorts,
+  LoopPorts,
+  PipelinePorts,
+  StewardPorts,
+} from "../contexts/delivery";
 import type { RepoDocs } from "../contexts/governance";
 import type { LineChannel, RepoModelPorts, RoutingPorts } from "../contexts/intelligence";
 import type { ObservabilityPorts } from "../contexts/observability";
@@ -52,6 +58,10 @@ export interface CommandContext {
   readonly observability: () => ObservabilityPorts;
   /** Durable worker loop, GitHub, and runtime adapters for `daemon`, built on first call. */
   readonly daemon: () => DaemonPorts;
+  /** Durable loop ports for `shipwright loop`, built on first call. */
+  readonly loop: () => LoopPorts;
+  /** Durable pipeline ports for `shipwright pipeline`, built on first call. */
+  readonly pipeline: () => PipelinePorts;
 }
 
 /** Metadata is the single source for help text and docs/reference/cli.md. */

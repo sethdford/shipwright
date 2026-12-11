@@ -1,0 +1,231 @@
+import { describe, expect, test } from "bun:test";
+import type { Durability } from "../../../shared/kernel/durability";
+import type { AgentRunner } from "../../../shared/kernel/ports";
+import { err, ok } from "../../../shared/kernel/result";
+import { createInMemoryDurability } from "../../../testing/in-memory-durability";
+import { parseLoopArgs } from "../domain/loop-args";
+import type { LoopGitPort, LoopPorts, TextArtifactStore } from "../loop-ports";
+import { runLoop } from "./loop";
+
+function makeStore(initial: Record<string, string> = {}): {
+  store: TextArtifactStore;
+  files: Map<string, string>;
+} {
+  const files = new Map<string, string>(Object.entries(initial));
+  return {
+    files,
+    store: {
+      read: async (p) =>
+        files.has(p) ? ok(files.get(p) ?? "") : err({ kind: "not_found", message: p }),
+      write: async (p, text) => {
+        files.set(p, text);
+        return ok(undefined);
+      },
+      exists: async (p) => files.has(p),
+      remove: async (p) => {
+        files.delete(p);
+        return ok(undefined);
+      },
+      list: async () => ok([...files.keys()]),
+    },
+  };
+}
+
+function makePorts(opts: {
+  responses: readonly string[];
+  testResults?: readonly boolean[];
+  insertions?: number;
+  diffText?: string;
+  budgetExhausted?: boolean;
+  initialArtifacts?: Record<string, string>;
+  durability?: Durability;
+  fileContents?: Record<string, string>;
+}): {
+  ports: LoopPorts;
+  durability: Durability;
+  artifacts: Map<string, string>;
+  commits: number[];
+} {
+  let clock = 1_700_000_000_000;
+  const durability = opts.durability ?? createInMemoryDurability(() => clock);
+  const { store, files } = makeStore(opts.initialArtifacts);
+  const commits: number[] = [];
+  let agentCall = 0;
+  let testCall = 0;
+
+  const agent: AgentRunner = {
+    decide: async () =>
+      err({
+        kind: "execution",
+        message: "unused",
+        usage: { costUsd: 0, inputTokens: 0, outputTokens: 0, durationMs: 0 },
+      }),
+    runTask: async () => {
+      const text = opts.responses[Math.min(agentCall++, opts.responses.length - 1)] ?? "";
+      return ok({
+        summary: text,
+        usage: { costUsd: 0.05, inputTokens: 200, outputTokens: 80, durationMs: 10 },
+        turns: 1,
+        sessionId: "sess-1",
+      });
+    },
+  };
+
+  const git: LoopGitPort = {
+    isGitRepo: async () => true,
+    repoRoot: async () => ok("/repo"),
+    headSha: async () => ok("deadbeef00000000000000000000000000000000"),
+    diffStatInsertions: async () => opts.insertions ?? 10,
+    diffText: async () => opts.diffText ?? "+ export const ok = true;\n",
+    diffHash: async () => `hash-${agentCall}`,
+    statusShort: async () => "M src/a.ts",
+    recentLog: async () => "deadbee init",
+    commitCount: async () => commits.length,
+    autoCommit: async () => {
+      commits.push(agentCall);
+      return ok(true);
+    },
+  };
+
+  const ports: LoopPorts = {
+    durability,
+    agent,
+    commands: {
+      run: async () => {
+        const passed = opts.testResults
+          ? (opts.testResults[Math.min(testCall++, opts.testResults.length - 1)] ?? true)
+          : true;
+        return ok({ passed, timedOut: false, tail: passed ? "all passed" : "FAIL: expected 1" });
+      },
+    },
+    git,
+    artifacts: store,
+    files: {
+      readText: async (p) =>
+        opts.fileContents?.[p] !== undefined
+          ? ok(opts.fileContents[p] ?? "")
+          : err({ kind: "not_found", message: p }),
+    },
+    budget: {
+      checkDailyBudget: async () =>
+        ok({
+          exhausted: opts.budgetExhausted ?? false,
+          spentUsd: opts.budgetExhausted ? 10 : 1,
+          limitUsd: 10,
+        }),
+    },
+    now: () => (clock += 1000),
+    sleep: async () => {},
+    cwd: () => "/repo",
+    checkClaudeAvailable: async () => true,
+  };
+  return { ports, durability, artifacts: files, commits };
+}
+
+function mustParse(args: readonly string[]) {
+  const r = parseLoopArgs(args);
+  if (!r.ok || r.value.kind !== "run") throw new Error("expected run args");
+  return r.value.options;
+}
+
+describe("runLoop (durable)", () => {
+  test("completes on LOOP_COMPLETE, journals events, and commits via SideEffects", async () => {
+    const { ports, durability, artifacts, commits } = makePorts({
+      responses: ["Implemented feature.\nLOOP_COMPLETE"],
+    });
+    const out: string[] = [];
+    const res = await runLoop(mustParse(["Add widget", "--test-cmd", "bun test"]), ports, (l) =>
+      out.push(l),
+    );
+    expect(res.ok).toBe(true);
+    if (!res.ok) return;
+    expect(res.value.status).toBe("complete");
+    expect(res.value.exitCode).toBe(0);
+    expect(commits).toHaveLength(1);
+    expect(artifacts.has("/repo/.claude/loop-state.md")).toBe(true);
+
+    const events = await durability.journal.read(res.value.runId);
+    expect(events.ok).toBe(true);
+    if (events.ok) {
+      const types = events.value.map((e) => e.type);
+      expect(types).toContain("loop.started");
+      expect(types).toContain("loop.iteration");
+      expect(types).toContain("loop.test_gate");
+      expect(types).toContain("loop.completed");
+    }
+  });
+
+  test("recovers from test failure on iteration 1 and succeeds on iteration 2", async () => {
+    const { ports } = makePorts({
+      responses: ["First try LOOP_COMPLETE", "Fixed test!\nLOOP_COMPLETE"],
+      testResults: [false, true],
+    });
+    const res = await runLoop(
+      mustParse(["Fix tests", "--test-cmd", "bun test", "--max-iterations", "3"]),
+      ports,
+      () => {},
+    );
+    expect(res.ok && res.value.status === "complete" && res.value.iterations === 2).toBe(true);
+  });
+
+  test("stops on max iterations, circuit breaker, budget exhaustion, and secret leak", async () => {
+    const maxCap = await runLoop(
+      mustParse(["Never finishes", "--max-iterations", "2"]),
+      makePorts({ responses: ["still working"] }).ports,
+      () => {},
+    );
+    expect(
+      maxCap.ok && maxCap.value.status === "max_iterations" && maxCap.value.exitCode === 1,
+    ).toBe(true);
+
+    const breaker = await runLoop(
+      mustParse(["Stuck", "--test-cmd", "false", "--max-iterations", "10"]),
+      makePorts({ responses: ["nope"], testResults: [false], insertions: 0 }).ports,
+      () => {},
+    );
+    expect(breaker.ok && breaker.value.status === "circuit_breaker").toBe(true);
+
+    const budget = await runLoop(
+      mustParse(["Expensive"]),
+      makePorts({ responses: ["LOOP_COMPLETE"], budgetExhausted: true }).ports,
+      () => {},
+    );
+    expect(budget.ok && budget.value.status === "budget_exhausted").toBe(true);
+
+    const leak = await runLoop(
+      mustParse(["Leak", "--max-iterations", "1"]),
+      makePorts({
+        responses: ["LOOP_COMPLETE"],
+        diffText: "+ const t = 'ghp_123456789012345678901234567890123456';",
+      }).ports,
+      () => {},
+    );
+    expect(leak.ok && leak.value.status === "max_iterations").toBe(true);
+  });
+
+  test("honors --goal-file, --resume, and durable cancel signal", async () => {
+    const durability = createInMemoryDurability(() => 1_700_000_000_000);
+    await durability.signals.send({ runId: "loop-resumed", name: "cancel", payload: {} });
+    const { ports } = makePorts({
+      responses: ["LOOP_COMPLETE"],
+      durability,
+      initialArtifacts: {
+        "/repo/.claude/loop-state.md":
+          '---\nrun_id: "loop-resumed"\ngoal: "Old goal"\niteration: 2\n---\n',
+      },
+      fileContents: { "/tmp/goal.txt": "Goal from file" },
+    });
+    const cancelled = await runLoop(mustParse(["--resume"]), ports, () => {});
+    expect(cancelled.ok && cancelled.value.status === "cancelled").toBe(true);
+
+    const fromFile = await runLoop(
+      mustParse(["--goal-file", "/tmp/goal.txt"]),
+      makePorts({
+        responses: ["LOOP_COMPLETE"],
+        fileContents: { "/tmp/goal.txt": "Goal from file" },
+      }).ports,
+      () => {},
+    );
+    expect(fromFile.ok && fromFile.value.status === "complete").toBe(true);
+  });
+});

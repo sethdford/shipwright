@@ -331,10 +331,10 @@ main() {
             exec "$SCRIPT_DIR/sw-upgrade.sh" "$@"
             ;;
         loop)
-            exec "$SCRIPT_DIR/sw-loop.sh" "$@"
+            run_ts loop "$@"
             ;;
         pipeline)
-            exec "$SCRIPT_DIR/sw-pipeline.sh" "$@"
+            run_ts pipeline "$@"
             ;;
         worktree)
             run_ts worktree "$@"

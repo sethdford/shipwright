@@ -1,5 +1,11 @@
 import type { CliIO, CommandContext } from "../cli/command";
-import type { AgentWorktreePort, DeliveryPorts, StewardPorts } from "../contexts/delivery";
+import type {
+  AgentWorktreePort,
+  DeliveryPorts,
+  LoopPorts,
+  PipelinePorts,
+  StewardPorts,
+} from "../contexts/delivery";
 import type { RepoDocs } from "../contexts/governance";
 import type { LineChannel, RepoModelPorts, RoutingPorts } from "../contexts/intelligence";
 import type { ObservabilityPorts } from "../contexts/observability";
@@ -49,6 +55,8 @@ export interface HarnessPorts {
   readonly worktree?: AgentWorktreePort;
   readonly observability?: ObservabilityPorts;
   readonly daemon?: DaemonPorts;
+  readonly loop?: LoopPorts;
+  readonly pipeline?: PipelinePorts;
 }
 
 /** A command context. Each port getter throws unless the test gave it (commands that use none need none). */
@@ -80,5 +88,7 @@ export function commandContext(
     worktree: given(ports.worktree, "worktree ports"),
     observability: given(ports.observability, "observability ports"),
     daemon: given(ports.daemon, "daemon ports"),
+    loop: given(ports.loop, "loop ports"),
+    pipeline: given(ports.pipeline, "pipeline ports"),
   };
 }

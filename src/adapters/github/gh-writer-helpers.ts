@@ -1,6 +1,14 @@
 import { z } from "zod";
-import type { WriteOutcome } from "../../contexts/delivery";
-import type { IssueLabelUpdate } from "../../contexts/integrations";
+import type {
+  CreatedPullRequest,
+  CreatePullRequestInput,
+  WriteOutcome,
+} from "../../contexts/delivery";
+import type {
+  IncidentOutcome,
+  IssueLabelUpdate,
+  NewPatrolIssue,
+} from "../../contexts/integrations";
 import type {
   DurabilityError,
   FenceToken,
@@ -56,6 +64,23 @@ export const parseIssueUrl = (stdout: string): Result<number, AdapterError> => {
     : err({ kind: "failed", message: `no issue URL in gh output: ${stdout}` });
 };
 
+export const parsePrUrl = (stdout: string): string =>
+  stdout.trim().match(/https?:\/\/\S+/)?.[0] ?? stdout.trim();
+
+export const cachedPr = (
+  res: Readonly<Record<string, unknown>> | undefined,
+): CreatedPullRequest => ({
+  url: typeof res?.url === "string" ? res.url : "",
+  action: "unchanged",
+});
+
+export const cachedIncident = (
+  res: Readonly<Record<string, unknown>> | undefined,
+): IncidentOutcome => ({
+  issue: typeof res?.issue === "number" ? res.issue : 0,
+  action: "unchanged",
+});
+
 export function labelFlags(labels: IssueLabelUpdate): string[] {
   const flags: string[] = [];
   for (const name of labels.add ?? []) if (name.trim()) flags.push("--add-label", name.trim());
@@ -64,6 +89,42 @@ export function labelFlags(labels: IssueLabelUpdate): string[] {
   }
   return flags;
 }
+
+export const prCreateFlags = (input: CreatePullRequestInput): string[] => [
+  "--title",
+  input.title.slice(0, MAX_TITLE_CHARS),
+  "--body",
+  input.body.slice(0, MAX_BODY_CHARS),
+  "--base",
+  input.base,
+  "--head",
+  input.head,
+  ...input.labels.flatMap((l) => ["--label", l]),
+  ...input.reviewers.flatMap((r) => ["--reviewer", r]),
+];
+
+export const patrolIssueFlags = (input: NewPatrolIssue): string[] => [
+  `--title=${input.title.slice(0, MAX_TITLE_CHARS)}`,
+  "--body-file",
+  "-",
+  ...input.labels.flatMap((l) => (l.trim() ? ["--label", l.trim()] : [])),
+];
+
+export const incidentIssueFlags = (title: string): string[] => [
+  `--title=${title.slice(0, MAX_TITLE_CHARS)}`,
+  "--body-file",
+  "-",
+  "--label",
+  INCIDENT_LABEL,
+];
+
+export const incidentLabelFlags = (): string[] => [
+  INCIDENT_LABEL,
+  "--color",
+  "B60205",
+  "--description",
+  "Shipwright circuit-breaker incident",
+];
 
 /** Reconcile-then-act under the fence: begins in `SideEffects`, acts if pending, then finishes. */
 export async function runFencedWrite<T>(
@@ -123,21 +184,24 @@ export async function fetchOpenIncidents(
   return found.ok ? ok([...found.value].sort((a, b) => a.number - b.number)) : found;
 }
 
-export async function pushGitRef(
+const gitPrefix = (repoDir: string): string[] => [
+  "git",
+  "-c",
+  "core.hooksPath=/dev/null",
+  "-c",
+  "core.fsmonitor=false",
+  "-C",
+  repoDir,
+];
+
+/** Fast-forwards `origin`'s `branch` to `sha` without hooks or force. */
+export async function gitPushRef(
   runner: ProcessRunner,
   repoDir: string,
   branch: string,
   sha: string,
 ): Promise<Result<WriteOutcome, AdapterError>> {
-  const git = [
-    "git",
-    "-c",
-    "core.hooksPath=/dev/null",
-    "-c",
-    "core.fsmonitor=false",
-    "-C",
-    repoDir,
-  ];
+  const git = gitPrefix(repoDir);
   const ref = `refs/heads/${branch}`;
   const remote = await runOrFail(runner, {
     argv: [...git, "ls-remote", "origin", ref],
@@ -146,6 +210,26 @@ export async function pushGitRef(
   if (remote.exitCode === 0 && remote.stdout.startsWith(sha)) return ok("unchanged");
   const push = await runOrFail(runner, {
     argv: [...git, "push", "--no-verify", "origin", `${sha}:${ref}`],
+    timeoutMs: 180_000,
+  });
+  return push.exitCode === 0 && !push.timedOut ? ok("done") : err(classifyGhError(push));
+}
+
+/** Pushes current HEAD to `origin`'s `branch` without force or hooks. */
+export async function gitPushHead(
+  runner: ProcessRunner,
+  repoDir: string,
+  branch: string,
+): Promise<Result<WriteOutcome, AdapterError>> {
+  const push = await runOrFail(runner, {
+    argv: [
+      ...gitPrefix(repoDir),
+      "push",
+      "--no-verify",
+      "-u",
+      "origin",
+      `HEAD:refs/heads/${branch}`,
+    ],
     timeoutMs: 180_000,
   });
   return push.exitCode === 0 && !push.timedOut ? ok("done") : err(classifyGhError(push));

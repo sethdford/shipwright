@@ -11,6 +11,7 @@ flowchart LR
     adapters["adapters"]
     adapters_agent["adapters/agent"]
     adapters_bench["adapters/bench"]
+    adapters_delivery["adapters/delivery"]
     adapters_durability["adapters/durability"]
     adapters_env["adapters/env"]
     adapters_eval["adapters/eval"]
@@ -76,6 +77,7 @@ flowchart LR
   shutdown["shutdown"]
   adapters --> kernel
   adapters_agent --> adapters_process
+  adapters_agent --> delivery
   adapters_agent --> kernel
   adapters_bench --> adapters
   adapters_bench --> adapters_github
@@ -83,6 +85,13 @@ flowchart LR
   adapters_bench --> adapters_state
   adapters_bench --> kernel
   adapters_bench --> quality
+  adapters_delivery --> adapters
+  adapters_delivery --> adapters_agent
+  adapters_delivery --> adapters_github
+  adapters_delivery --> adapters_process
+  adapters_delivery --> adapters_state
+  adapters_delivery --> delivery
+  adapters_delivery --> kernel
   adapters_durability --> kernel
   adapters_env --> adapters
   adapters_env --> adapters_agent
@@ -158,6 +167,7 @@ flowchart LR
   delivery_application --> delivery
   delivery_application --> delivery_domain
   delivery_application --> kernel
+  delivery_domain --> kernel
   governance --> governance_application
   governance --> governance_domain
   governance --> kernel
@@ -181,6 +191,7 @@ flowchart LR
   main --> adapters
   main --> adapters_agent
   main --> adapters_bench
+  main --> adapters_delivery
   main --> adapters_env
   main --> adapters_git
   main --> adapters_github

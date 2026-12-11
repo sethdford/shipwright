@@ -1,0 +1,249 @@
+import { err, ok, type Result } from "../../../shared/kernel/result";
+import type { LoopEffort, LoopOptions, LoopParseResult } from "./loop-help";
+
+export type { LoopEffort, LoopOptions, LoopParseResult };
+
+const VALID_EFFORTS: readonly LoopEffort[] = ["low", "medium", "high", "xhigh"];
+
+type MutableLoopOpts = { -readonly [K in keyof LoopOptions]: LoopOptions[K] } & {
+  additionalTestCmds: string[];
+};
+
+function defaultOpts(env: Readonly<Record<string, string | undefined>>): MutableLoopOpts {
+  const maxIter = Number(env.SW_MAX_ITERATIONS ?? "20");
+  const sleepSec = Number(env.SHIPWRIGHT_LOOP_SLEEP_BETWEEN_ITERATIONS ?? "2");
+  const rawEffort = env.SW_EFFORT_LEVEL?.trim();
+  const effort = VALID_EFFORTS.includes(rawEffort as LoopEffort)
+    ? (rawEffort as LoopEffort)
+    : undefined;
+  return {
+    goal: "",
+    local: env.NO_GITHUB === "true" || env.NO_GITHUB === "1",
+    maxIterations: Number.isInteger(maxIter) && maxIter > 0 ? maxIter : 20,
+    maxIterationsExplicit: false,
+    testCmd: "",
+    fastTestCmd: "",
+    fastTestInterval: 5,
+    additionalTestCmds: [],
+    model: env.SW_MODEL?.trim() || "opus",
+    effort,
+    fallbackModel: env.SW_FALLBACK_MODEL?.trim() || "",
+    agents: 1,
+    roles: "",
+    useWorktree: false,
+    resume: false,
+    sessionContinuity:
+      env.LOOP_SESSION_CONTINUITY === "1" || env.LOOP_SESSION_CONTINUITY === "true",
+    verbose: false,
+    audit: false,
+    auditAgent: false,
+    qualityGates: false,
+    dodFile: "",
+    autoExtend: true,
+    autoExtendExplicit: false,
+    extensionSize: 5,
+    maxExtensions: 3,
+    maxRestarts: 0,
+    circuitBreakerThreshold: 3,
+    minProgressLines: 5,
+    sleepBetweenIterationsMs: Number.isFinite(sleepSec) && sleepSec >= 0 ? sleepSec * 1000 : 2000,
+  };
+}
+
+function splitFlag(arg: string): { readonly flag: string; readonly inline?: string } {
+  const eq = arg.indexOf("=");
+  return eq === -1 ? { flag: arg } : { flag: arg.slice(0, eq), inline: arg.slice(eq + 1) };
+}
+
+function takeValue(
+  args: readonly string[],
+  i: number,
+  flag: string,
+  inline: string | undefined,
+): Result<{ readonly value: string; readonly next: number }, string> {
+  if (inline !== undefined) {
+    return inline.length > 0 ? ok({ value: inline, next: i }) : err(`Missing value for ${flag}`);
+  }
+  const value = args[i + 1];
+  if (!value) return err(`Missing value for ${flag}`);
+  return ok({ value, next: i + 1 });
+}
+
+function parseIntFlag(flag: string, raw: string, min: number): Result<number, string> {
+  if (!/^\d+$/.test(raw)) {
+    const label = min === 1 ? "a positive integer" : "a non-negative integer";
+    return err(`${flag} must be ${label} (got: ${raw})`);
+  }
+  const n = Number(raw);
+  if (n < min) {
+    const label = min === 1 ? "a positive integer" : "a non-negative integer";
+    return err(`${flag} must be ${label} (got: ${raw})`);
+  }
+  return ok(n);
+}
+
+const BOOL_HANDLERS: Readonly<Record<string, (o: MutableLoopOpts) => void>> = {
+  "--local": (o) => {
+    o.local = true;
+  },
+  "--worktree": (o) => {
+    o.useWorktree = true;
+  },
+  "--resume": (o) => {
+    o.resume = true;
+  },
+  "--session-continuity": (o) => {
+    o.sessionContinuity = true;
+  },
+  "--no-session-continuity": (o) => {
+    o.sessionContinuity = false;
+  },
+  "--verbose": (o) => {
+    o.verbose = true;
+  },
+  "--audit": (o) => {
+    o.audit = true;
+  },
+  "--audit-agent": (o) => {
+    o.auditAgent = true;
+  },
+  "--quality-gates": (o) => {
+    o.qualityGates = true;
+  },
+  "--no-auto-extend": (o) => {
+    o.autoExtend = false;
+    o.autoExtendExplicit = true;
+  },
+  "--auto-extend": (o) => {
+    o.autoExtend = true;
+    o.autoExtendExplicit = true;
+  },
+};
+
+function applyBooleanFlag(flag: string, opts: MutableLoopOpts): boolean {
+  const fn = BOOL_HANDLERS[flag];
+  if (!fn) return false;
+  fn(opts);
+  return true;
+}
+
+function applyStringFlag(flag: string, value: string, opts: MutableLoopOpts): Result<void, string> {
+  switch (flag) {
+    case "--repo":
+      opts.repoOverride = value;
+      return ok(undefined);
+    case "--goal-file":
+      if (opts.goal) return err("Give the goal once: as an argument or with --goal-file");
+      opts.goalFile = value;
+      return ok(undefined);
+    case "--test-cmd":
+      opts.testCmd = value;
+      return ok(undefined);
+    case "--fast-test-cmd":
+      opts.fastTestCmd = value;
+      return ok(undefined);
+    case "--additional-test-cmds":
+      opts.additionalTestCmds.push(value);
+      return ok(undefined);
+    case "--model":
+      opts.model = value;
+      return ok(undefined);
+    case "--effort":
+      if (!VALID_EFFORTS.includes(value as LoopEffort)) {
+        return err(`--effort must be one of: ${VALID_EFFORTS.join(", ")} (got: ${value})`);
+      }
+      opts.effort = value as LoopEffort;
+      return ok(undefined);
+    case "--fallback-model":
+      opts.fallbackModel = value;
+      return ok(undefined);
+    case "--roles":
+      opts.roles = value;
+      return ok(undefined);
+    case "--definition-of-done":
+      opts.dodFile = value;
+      return ok(undefined);
+    default:
+      return err(`Unknown option: ${flag}`);
+  }
+}
+
+function applyNumericFlag(
+  flag: string,
+  value: string,
+  opts: MutableLoopOpts,
+): Result<void, string> {
+  const min = flag === "--max-restarts" || flag === "--max-extensions" ? 0 : 1;
+  const parsed = parseIntFlag(flag, value, min);
+  if (!parsed.ok) return parsed;
+  if (flag === "--max-iterations") {
+    opts.maxIterations = parsed.value;
+    opts.maxIterationsExplicit = true;
+  } else if (flag === "--fast-test-interval") opts.fastTestInterval = parsed.value;
+  else if (flag === "--agents") opts.agents = parsed.value;
+  else if (flag === "--max-turns") opts.maxTurns = parsed.value;
+  else if (flag === "--extension-size") opts.extensionSize = parsed.value;
+  else if (flag === "--max-extensions") opts.maxExtensions = parsed.value;
+  else if (flag === "--max-restarts") opts.maxRestarts = parsed.value;
+  return ok(undefined);
+}
+
+const STRING_FLAGS = new Set([
+  "--repo",
+  "--goal-file",
+  "--test-cmd",
+  "--fast-test-cmd",
+  "--additional-test-cmds",
+  "--model",
+  "--effort",
+  "--fallback-model",
+  "--roles",
+  "--definition-of-done",
+]);
+
+const NUMERIC_FLAGS = new Set([
+  "--max-iterations",
+  "--fast-test-interval",
+  "--agents",
+  "--max-turns",
+  "--extension-size",
+  "--max-extensions",
+  "--max-restarts",
+]);
+
+/** Pure parser for `shipwright loop` CLI arguments. */
+export function parseLoopArgs(
+  args: readonly string[],
+  env: Readonly<Record<string, string | undefined>> = {},
+): Result<LoopParseResult, string> {
+  const opts = defaultOpts(env);
+  for (let i = 0; i < args.length; i++) {
+    const raw = args[i] ?? "";
+    if (raw === "--help" || raw === "-h") return ok({ kind: "help" });
+    if (raw.startsWith("-")) {
+      const { flag, inline } = splitFlag(raw);
+      if (applyBooleanFlag(flag, opts)) continue;
+      if (!STRING_FLAGS.has(flag) && !NUMERIC_FLAGS.has(flag))
+        return err(`Unknown option: ${flag}`);
+      const val = takeValue(args, i, flag, inline);
+      if (!val.ok) return err(val.error);
+      i = val.value.next;
+      const applied = NUMERIC_FLAGS.has(flag)
+        ? applyNumericFlag(flag, val.value.value, opts)
+        : applyStringFlag(flag, val.value.value, opts);
+      if (!applied.ok) return err(applied.error);
+    } else if (!opts.goal && !opts.goalFile) {
+      opts.goal = raw;
+    } else {
+      return err(`Unexpected argument: ${raw}`);
+    }
+  }
+  if (opts.maxIterationsExplicit && !opts.autoExtendExplicit) opts.autoExtend = false;
+  if (opts.agents > 1) opts.useWorktree = true;
+  if (!opts.resume && !opts.goal && !opts.goalFile) {
+    return err('Missing goal. Usage: shipwright loop "<goal>" [options]');
+  }
+  return ok({ kind: "run", options: opts });
+}
+
+export { renderLoopHelp } from "./loop-help";

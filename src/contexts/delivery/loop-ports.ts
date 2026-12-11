@@ -1,0 +1,51 @@
+import type { Durability } from "../../shared/kernel/durability";
+import type { AdapterError, AgentRunner, FileReader } from "../../shared/kernel/ports";
+import type { Result } from "../../shared/kernel/result";
+import type { CommandRunner } from "./ports";
+
+/** Plain-text artifact store for compatibility files (`.claude/loop-state.md`, pipeline artifacts). */
+export interface TextArtifactStore {
+  read(path: string): Promise<Result<string, AdapterError>>;
+  write(path: string, text: string): Promise<Result<void, AdapterError>>;
+  exists(path: string): Promise<boolean>;
+  remove(path: string): Promise<Result<void, AdapterError>>;
+  list(dir: string): Promise<Result<readonly string[], AdapterError>>;
+}
+
+export interface LoopGitPort {
+  isGitRepo(cwd: string): Promise<boolean>;
+  repoRoot(cwd: string): Promise<Result<string, AdapterError>>;
+  headSha(cwd: string): Promise<Result<string, AdapterError>>;
+  diffStatInsertions(cwd: string): Promise<number>;
+  diffText(cwd: string): Promise<string>;
+  diffHash(cwd: string): Promise<string>;
+  statusShort(cwd: string): Promise<string>;
+  recentLog(cwd: string, count: number): Promise<string>;
+  commitCount(cwd: string, sinceSha: string): Promise<number>;
+  autoCommit(cwd: string, message: string): Promise<Result<boolean, AdapterError>>;
+  runBaseTests?(cwd: string, baseSha: string, command: string): Promise<string | null>;
+}
+
+export interface DailyBudgetStatus {
+  readonly exhausted: boolean;
+  readonly spentUsd: number;
+  readonly limitUsd: number | null;
+}
+
+export interface BudgetChecker {
+  checkDailyBudget(): Promise<Result<DailyBudgetStatus, AdapterError>>;
+}
+
+export interface LoopPorts {
+  readonly durability: Durability;
+  readonly agent: AgentRunner;
+  readonly commands: CommandRunner;
+  readonly git: LoopGitPort;
+  readonly artifacts: TextArtifactStore;
+  readonly files: FileReader;
+  readonly budget: BudgetChecker;
+  readonly now: () => number;
+  readonly sleep: (ms: number) => Promise<void>;
+  readonly cwd: () => string;
+  readonly checkClaudeAvailable: () => Promise<boolean>;
+}

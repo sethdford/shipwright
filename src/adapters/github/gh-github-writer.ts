@@ -1,8 +1,14 @@
 // The only file allowed to run `gh` write subcommands (rule F10, tools/arch/rules/f10-*.yml).
-// Run-scoped writes (StewardWriter, DaemonGithubWriter) require a live FenceToken + IdempotencyKey
-// validated against SideEffects before reconciling/acting on GitHub. System-wide incident writes
-// (`ensureIncident`) reconcile on the IdempotencyKey marker in the open incident.
-import type { StewardWriter, WriteOutcome } from "../../contexts/delivery";
+// Run-scoped writes (StewardWriter, DaemonGithubWriter, DeliveryGithubWriter) require a live
+// FenceToken + IdempotencyKey validated against SideEffects before acting on GitHub.
+// System-wide incident writes (`ensureIncident`) reconcile on the IdempotencyKey marker.
+import type {
+  CreatedPullRequest,
+  CreatePullRequestInput,
+  DeliveryGithubWriter,
+  StewardWriter,
+  WriteOutcome,
+} from "../../contexts/delivery";
 import type {
   DaemonGithubWriter,
   DaemonWriteOutcome,
@@ -20,14 +26,13 @@ import { classifyGhError } from "./gh-json";
 import { ghGet, markedBy } from "./gh-steward-reader";
 import * as h from "./gh-writer-helpers";
 
-export {
-  INCIDENT_LABEL,
-  idempotencyMarker,
-  MAX_BODY_CHARS,
-  MAX_TITLE_CHARS,
-} from "./gh-writer-helpers";
+export const { INCIDENT_LABEL, idempotencyMarker, MAX_BODY_CHARS, MAX_TITLE_CHARS } = h;
 
-export class GhGithubWriter implements GithubWriter, StewardWriter, DaemonGithubWriter {
+type R<T> = Promise<Result<T, AdapterError>>;
+
+export class GhGithubWriter
+  implements GithubWriter, StewardWriter, DaemonGithubWriter, DeliveryGithubWriter
+{
   private login: string | undefined;
 
   constructor(
@@ -35,10 +40,7 @@ export class GhGithubWriter implements GithubWriter, StewardWriter, DaemonGithub
     private readonly sideEffects?: SideEffects,
   ) {}
 
-  async ensureIncident(
-    key: IdempotencyKey,
-    report: IncidentReport,
-  ): Promise<Result<IncidentOutcome, AdapterError>> {
+  async ensureIncident(key: IdempotencyKey, report: IncidentReport): R<IncidentOutcome> {
     const me = await this.authenticatedLogin();
     if (!me.ok) return me;
     const found = await h.fetchOpenIncidents(this.runner);
@@ -61,28 +63,19 @@ export class GhGithubWriter implements GithubWriter, StewardWriter, DaemonGithub
     pr: number,
     threadId: number,
     body: string,
-  ): Promise<Result<WriteOutcome, AdapterError>> {
+  ): R<WriteOutcome> {
     const list = `${h.STEWARD_REPO}/pulls/${pr}/comments`;
     return this.fencedOutcome(fence, key, () =>
       this.postOnce(key, list, `${list}/${threadId}/replies`, body),
     );
   }
 
-  commentOnPull(
-    fence: FenceToken,
-    key: IdempotencyKey,
-    pr: number,
-    body: string,
-  ): Promise<Result<WriteOutcome, AdapterError>> {
+  commentOnPull(fence: FenceToken, key: IdempotencyKey, pr: number, body: string): R<WriteOutcome> {
     const path = `${h.STEWARD_REPO}/issues/${pr}/comments`;
     return this.fencedOutcome(fence, key, () => this.postOnce(key, path, path, body));
   }
 
-  rerunJob(
-    fence: FenceToken,
-    key: IdempotencyKey,
-    jobId: number,
-  ): Promise<Result<WriteOutcome, AdapterError>> {
+  rerunJob(fence: FenceToken, key: IdempotencyKey, jobId: number): R<WriteOutcome> {
     return this.fencedOutcome(fence, key, async () => {
       const status = await ghGet(this.runner, `${h.STEWARD_REPO}/actions/jobs/${jobId}`, ".status");
       if (!status.ok) return status;
@@ -103,13 +96,40 @@ export class GhGithubWriter implements GithubWriter, StewardWriter, DaemonGithub
     repoDir: string,
     branch: string,
     sha: string,
-  ): Promise<Result<WriteOutcome, AdapterError>> {
+  ): R<WriteOutcome> {
     if (!h.FULL_SHA.test(sha) || !h.BRANCH_NAME.test(branch)) {
       return Promise.resolve(
         err({ kind: "failed", message: `refusing push of ${sha} to ${branch}` }),
       );
     }
-    return this.fencedOutcome(fence, key, () => h.pushGitRef(this.runner, repoDir, branch, sha));
+    return this.fencedOutcome(fence, key, () => h.gitPushRef(this.runner, repoDir, branch, sha));
+  }
+
+  pushBranch(
+    fence: FenceToken,
+    key: IdempotencyKey,
+    repoDir: string,
+    branch: string,
+  ): R<WriteOutcome> {
+    if (!h.BRANCH_NAME.test(branch)) {
+      return Promise.resolve(
+        err({ kind: "failed", message: `refusing push to invalid branch ${branch}` }),
+      );
+    }
+    return this.fencedOutcome(fence, key, () => h.gitPushHead(this.runner, repoDir, branch));
+  }
+
+  createPullRequest(
+    fence: FenceToken,
+    key: IdempotencyKey,
+    input: CreatePullRequestInput,
+  ): R<CreatedPullRequest> {
+    return h.runFencedWrite(this.sideEffects, fence, key, h.cachedPr, async () => {
+      const created = await this.gh(["pr", "create", ...h.prCreateFlags(input)]);
+      if (!created.ok) return created;
+      const url = h.parsePrUrl(created.value);
+      return ok({ value: { url, action: "done" }, record: { url, action: "done" } });
+    });
   }
 
   updateIssueLabels(
@@ -117,10 +137,19 @@ export class GhGithubWriter implements GithubWriter, StewardWriter, DaemonGithub
     key: IdempotencyKey,
     issue: number,
     labels: IssueLabelUpdate,
-  ): Promise<Result<DaemonWriteOutcome, AdapterError>> {
+  ): R<DaemonWriteOutcome> {
     const flags = h.labelFlags(labels);
     if (flags.length === 0) return Promise.resolve(ok("unchanged"));
     return this.fencedGh(fence, key, ["issue", "edit", String(issue), ...flags]);
+  }
+
+  editIssueLabels(
+    fence: FenceToken,
+    key: IdempotencyKey,
+    issueNumber: number,
+    addLabels: readonly string[],
+  ): R<WriteOutcome> {
+    return this.updateIssueLabels(fence, key, issueNumber, { add: addLabels });
   }
 
   commentOnIssue(
@@ -128,7 +157,7 @@ export class GhGithubWriter implements GithubWriter, StewardWriter, DaemonGithub
     key: IdempotencyKey,
     issue: number,
     body: string,
-  ): Promise<Result<DaemonWriteOutcome, AdapterError>> {
+  ): R<DaemonWriteOutcome> {
     return this.fencedGh(
       fence,
       key,
@@ -142,7 +171,7 @@ export class GhGithubWriter implements GithubWriter, StewardWriter, DaemonGithub
     key: IdempotencyKey,
     issue: number,
     comment?: string,
-  ): Promise<Result<DaemonWriteOutcome, AdapterError>> {
+  ): R<DaemonWriteOutcome> {
     const args = ["issue", "close", String(issue), ...(comment ? ["--comment", comment] : [])];
     return this.fencedGh(fence, key, args);
   }
@@ -152,7 +181,7 @@ export class GhGithubWriter implements GithubWriter, StewardWriter, DaemonGithub
     key: IdempotencyKey,
     pr: number,
     deleteBranch: boolean,
-  ): Promise<Result<DaemonWriteOutcome, AdapterError>> {
+  ): R<DaemonWriteOutcome> {
     const args = ["pr", "close", String(pr), ...(deleteBranch ? ["--delete-branch"] : [])];
     return this.fencedGh(fence, key, args);
   }
@@ -161,16 +190,10 @@ export class GhGithubWriter implements GithubWriter, StewardWriter, DaemonGithub
     fence: FenceToken,
     key: IdempotencyKey,
     input: NewPatrolIssue,
-  ): Promise<Result<IncidentOutcome, AdapterError>> {
-    const onDone = (res: Readonly<Record<string, unknown>> | undefined): IncidentOutcome => ({
-      issue: typeof res?.issue === "number" ? res.issue : 0,
-      action: "unchanged",
-    });
-    return h.runFencedWrite(this.sideEffects, fence, key, onDone, async () => {
-      const labels = input.labels.flatMap((l) => (l.trim() ? ["--label", l.trim()] : []));
-      const title = `--title=${input.title.slice(0, h.MAX_TITLE_CHARS)}`;
+  ): R<IncidentOutcome> {
+    return h.runFencedWrite(this.sideEffects, fence, key, h.cachedIncident, async () => {
       const created = await this.gh(
-        ["issue", "create", title, "--body-file", "-", ...labels],
+        ["issue", "create", ...h.patrolIssueFlags(input)],
         h.withMarker(input.body, key),
       );
       if (!created.ok) return created;
@@ -185,7 +208,7 @@ export class GhGithubWriter implements GithubWriter, StewardWriter, DaemonGithub
     key: IdempotencyKey,
     args: readonly string[],
     stdin?: string,
-  ): Promise<Result<DaemonWriteOutcome, AdapterError>> {
+  ): R<DaemonWriteOutcome> {
     return this.fencedOutcome(fence, key, async () => {
       const r = await this.gh(args, stdin);
       return r.ok ? ok("done") : r;
@@ -195,18 +218,16 @@ export class GhGithubWriter implements GithubWriter, StewardWriter, DaemonGithub
   private fencedOutcome(
     fence: FenceToken,
     key: IdempotencyKey,
-    act: () => Promise<Result<WriteOutcome, AdapterError>>,
-  ): Promise<Result<WriteOutcome, AdapterError>> {
+    act: () => R<WriteOutcome>,
+  ): R<WriteOutcome> {
     return h.runFencedWrite(
       this.sideEffects,
       fence,
       key,
       () => "unchanged" as const,
       async () => {
-        const outcome = await act();
-        return outcome.ok
-          ? ok({ value: outcome.value, record: { outcome: outcome.value } })
-          : outcome;
+        const o = await act();
+        return o.ok ? ok({ value: o.value, record: { outcome: o.value } }) : o;
       },
     );
   }
@@ -216,7 +237,7 @@ export class GhGithubWriter implements GithubWriter, StewardWriter, DaemonGithub
     listPath: string,
     postPath: string,
     body: string,
-  ): Promise<Result<WriteOutcome, AdapterError>> {
+  ): R<WriteOutcome> {
     const me = await this.authenticatedLogin();
     if (!me.ok) return me;
     const seen = await markedBy(this.runner, listPath, me.value, h.idempotencyMarker(key));
@@ -227,7 +248,7 @@ export class GhGithubWriter implements GithubWriter, StewardWriter, DaemonGithub
     return r.ok ? ok("done") : r;
   }
 
-  private async authenticatedLogin(): Promise<Result<string, AdapterError>> {
+  private async authenticatedLogin(): R<string> {
     if (this.login) return ok(this.login);
     const r = await h.fetchAuthenticatedLogin(this.runner);
     if (r.ok) this.login = r.value;
@@ -239,7 +260,7 @@ export class GhGithubWriter implements GithubWriter, StewardWriter, DaemonGithub
     key: IdempotencyKey,
     title: string,
     body: string,
-  ): Promise<Result<IncidentOutcome, AdapterError>> {
+  ): R<IncidentOutcome> {
     const mine = await this.createIncidentIssue(title, body);
     if (!mine.ok) return mine;
     const after = await h.fetchOpenIncidents(this.runner);
@@ -255,30 +276,18 @@ export class GhGithubWriter implements GithubWriter, StewardWriter, DaemonGithub
     return r.ok ? ok({ issue: winner.number, action: "commented" }) : r;
   }
 
-  private async createIncidentIssue(
-    title: string,
-    body: string,
-  ): Promise<Result<number, AdapterError>> {
-    const titleFlag = `--title=${title.slice(0, h.MAX_TITLE_CHARS)}`;
-    const args = ["issue", "create", titleFlag, "--body-file", "-", "--label", h.INCIDENT_LABEL];
+  private async createIncidentIssue(title: string, body: string): R<number> {
+    const args = ["issue", "create", ...h.incidentIssueFlags(title)];
     let created = await this.gh(args, body);
     if (!created.ok && h.labelMissing(created.error.message)) {
-      const label = await this.gh([
-        "label",
-        "create",
-        h.INCIDENT_LABEL,
-        "--color",
-        "B60205",
-        "--description",
-        "Shipwright circuit-breaker incident",
-      ]);
+      const label = await this.gh(["label", "create", ...h.incidentLabelFlags()]);
       if (!label.ok && !/already exists/i.test(label.error.message)) return label;
       created = await this.gh(args, body);
     }
     return created.ok ? h.parseIssueUrl(created.value) : created;
   }
 
-  private async gh(args: readonly string[], stdin?: string): Promise<Result<string, AdapterError>> {
+  private async gh(args: readonly string[], stdin?: string): R<string> {
     const r = await runOrFail(this.runner, {
       argv: ["gh", ...args],
       timeoutMs: 30_000,

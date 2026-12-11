@@ -1,0 +1,202 @@
+import { describe, expect, test } from "bun:test";
+import { parsePipelineArgs, renderPipelineHelp, validateModelFlags } from "./pipeline-args";
+import {
+  classifyQualityFindings,
+  compactGoal,
+  DOMAIN_VERSION,
+  decide,
+  extractChecklistFromPlan,
+  extractDodFromPlan,
+  parseTemplateJson,
+  shouldSkipStage,
+  slugifyBranch,
+  TEMPLATE_VERSION,
+  verifyStageArtifacts,
+} from "./pipeline-machine";
+import {
+  parsePipelineStateMarkdown,
+  renderDryRun,
+  renderPipelineStateMarkdown,
+} from "./pipeline-render";
+import type { PipelineState, PipelineTemplate } from "./pipeline-types";
+
+const TEMPLATE: PipelineTemplate = {
+  name: "standard",
+  description: "Standard feature delivery",
+  defaults: { model: "opus", agents: 1 },
+  stages: [
+    { id: "intake", enabled: true, gate: "auto", config: {} },
+    { id: "plan", enabled: true, gate: "approve", config: {} },
+    { id: "design", enabled: true, gate: "auto", config: {} },
+    { id: "build", enabled: true, gate: "auto", config: {} },
+    { id: "test", enabled: true, gate: "auto", config: {} },
+    { id: "pr", enabled: true, gate: "auto", config: {} },
+  ],
+};
+
+function makeState(overrides: Partial<PipelineState> = {}): PipelineState {
+  return {
+    runId: "pipeline-1",
+    templateName: "standard",
+    templateVersion: TEMPLATE_VERSION,
+    domainVersion: DOMAIN_VERSION,
+    goal: "Add JWT auth",
+    issueNumber: "42",
+    issueLabels: [],
+    complexity: 5,
+    branch: "feat/issue-42-add-jwt-auth",
+    baseBranch: "main",
+    status: "pending",
+    currentStage: "",
+    stages: TEMPLATE.stages,
+    stageStatuses: {},
+    skipGates: true,
+    selfHealCount: 0,
+    maxSelfHeal: 2,
+    backtrackCount: 0,
+    maxBacktracks: 1,
+    reassessmentSkips: [],
+    prUrl: "",
+    lastError: "",
+    inputTokens: 0,
+    outputTokens: 0,
+    costUsd: 0,
+    ...overrides,
+  };
+}
+
+describe("parsePipelineArgs & validateModelFlags", () => {
+  test("parses subcommands, flags, and help", () => {
+    expect(renderPipelineHelp()).toContain("shipwright pipeline");
+    const help = parsePipelineArgs(["--help"]);
+    expect(help.ok && help.value.kind === "help").toBe(true);
+
+    const start = parsePipelineArgs([
+      "start",
+      "--goal",
+      "Ship it",
+      "--local",
+      "--tdd",
+      "--self-heal",
+      "3",
+      "--worktree=feat_1",
+      "--completed-stages",
+      "intake,plan",
+    ]);
+    expect(start.ok).toBe(true);
+    if (!start.ok || start.value.kind !== "start") return;
+    expect(start.value.options.noGithub).toBe(true);
+    expect(start.value.options.tdd).toBe(true);
+    expect(start.value.options.selfHealRetries).toBe(3);
+    expect(start.value.options.worktreeName).toBe("feat_1");
+    expect(start.value.options.completedStages).toEqual(["intake", "plan"]);
+
+    const approve = parsePipelineArgs(["approve", "plan"]);
+    expect(approve.ok && approve.value.kind === "approve" && approve.value.stage === "plan").toBe(
+      true,
+    );
+    expect(parsePipelineArgs(["approve", "bogus"]).ok).toBe(false);
+    expect(parsePipelineArgs(["unknown"]).ok).toBe(false);
+  });
+
+  test("validates model flags and SW_MODEL_* env overrides", () => {
+    expect(validateModelFlags({ model: "opus", fallbackModel: "sonnet" }, {}).ok).toBe(true);
+    expect(validateModelFlags({ model: "gpt-99", fallbackModel: "" }, {}).ok).toBe(false);
+    expect(
+      validateModelFlags({ model: "opus", fallbackModel: "" }, { SW_MODEL_BUILD: "bad" }).ok,
+    ).toBe(false);
+  });
+});
+
+describe("decide() pure pipeline state machine", () => {
+  test("halts at approve gate until signal_approved arrives", () => {
+    const s0 = makeState({ skipGates: false, stageStatuses: { intake: "complete" } });
+    const waiting = decide(s0, { type: "start" });
+    expect(waiting.state.status).toBe("waiting_approval");
+    expect(waiting.effects).toEqual([
+      { type: "await_signal", stage: "plan", signalName: "approve:plan" },
+    ]);
+
+    const approved = decide(waiting.state, { type: "signal_approved", stage: "plan" });
+    expect(approved.state.status).toBe("running");
+    expect(approved.effects).toEqual([{ type: "run_stage", stage: "plan" }]);
+  });
+
+  test("skips review/compound_quality for documentation label and design for low complexity", () => {
+    const docState = makeState({ issueLabels: ["documentation"] });
+    expect(shouldSkipStage("review", docState)).toBe("label");
+    expect(shouldSkipStage("compound_quality", docState)).toContain("documentation");
+    expect(shouldSkipStage("design", makeState({ complexity: 2 }))).toContain("complexity");
+  });
+
+  test("self-heals test failure by returning to build up to maxSelfHeal", () => {
+    const s = makeState({ selfHealCount: 0, maxSelfHeal: 1 });
+    const heal = decide(s, { type: "stage_failed", stage: "test", error: "1 failed" });
+    expect(heal.state.selfHealCount).toBe(1);
+    expect(heal.effects[0]?.type).toBe("self_heal");
+    expect(heal.effects[1]).toEqual({ type: "run_stage", stage: "build" });
+
+    const terminal = decide(heal.state, {
+      type: "stage_failed",
+      stage: "test",
+      error: "still failing",
+    });
+    expect(terminal.state.status).toBe("failed");
+    expect(terminal.effects).toEqual([{ type: "finish", status: "failed" }]);
+  });
+
+  test("cancels cleanly on signal_cancelled", () => {
+    const aborted = decide(makeState(), { type: "signal_cancelled", reason: "operator abort" });
+    expect(aborted.state.status).toBe("aborted");
+    expect(aborted.effects).toEqual([{ type: "finish", status: "aborted" }]);
+  });
+});
+
+describe("pipeline helpers & markdown state", () => {
+  test("parses templates, classifies quality findings, and extracts checklists/DoD", () => {
+    const parsed = parseTemplateJson(JSON.stringify(TEMPLATE));
+    expect(parsed.ok).toBe(true);
+    expect(parseTemplateJson("not json").ok).toBe(false);
+
+    const classified = classifyQualityFindings({
+      adversarial: "- [CRITICAL] Auth bypass\n- slow timeout",
+      securityAudit: "HIGH: SQL injection",
+      negativeReview: "[Critical] Missing check",
+    });
+    expect(classified.security).toBeGreaterThanOrEqual(2);
+    expect(classified.performance).toBe(1);
+    expect(classified.correctness).toBe(1);
+    expect(classified.route).toBe("security");
+
+    const plan =
+      "### Task Checklist\n- [ ] One\n- [ ] Two\n### Definition of Done\n- [ ] Tests pass\n";
+    expect(extractChecklistFromPlan(plan)).toContain("- [ ] One");
+    expect(extractDodFromPlan(plan)).toContain("- [ ] Tests pass");
+    expect(slugifyBranch("Add JWT Auth!", "42")).toBe("feat/issue-42-add-jwt-auth");
+    expect(
+      compactGoal("Add JWT", "- [ ] Step 1\n- [ ] Step 2\n", "## Design\nStateless"),
+    ).toContain("Add JWT");
+    expect(verifyStageArtifacts("plan", new Set(["plan.md"])).ok).toBe(true);
+    expect(verifyStageArtifacts("plan", new Set()).ok).toBe(false);
+  });
+
+  test("round-trips pipeline-state markdown and renders dry-run", () => {
+    const st = makeState({
+      status: "waiting_approval",
+      currentStage: "plan",
+      stageStatuses: { intake: "complete" },
+    });
+    const md = renderPipelineStateMarkdown(st, "2026-12-10T00:00:00Z", "2026-12-10T00:01:00Z", [
+      "ok",
+    ]);
+    const parsed = parsePipelineStateMarkdown(md);
+    expect(parsed.runId).toBe("pipeline-1");
+    expect(parsed.status).toBe("waiting_approval");
+    expect(parsed.stages.intake).toBe("complete");
+
+    const start = parsePipelineArgs(["start", "--goal", "Demo", "--dry-run"]);
+    if (start.ok && start.value.kind === "start") {
+      expect(renderDryRun(TEMPLATE, start.value.options)).toContain("standard");
+    }
+  });
+});

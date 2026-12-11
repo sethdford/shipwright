@@ -1,0 +1,221 @@
+import type { FenceToken } from "../../../shared/kernel/durability";
+import type { AdapterError, AgentUsage } from "../../../shared/kernel/ports";
+import { ok, type Result } from "../../../shared/kernel/result";
+import type { LoopOptions } from "../domain/loop-args";
+import { hasCompletionSignal, type LoopRunState } from "../domain/loop-convergence";
+import {
+  buildLoopPrompt,
+  detectSecretLeak,
+  evaluateTestGateDiff,
+  type TestGateDiffVerdict,
+} from "../domain/loop-state";
+import type { LoopPorts } from "../loop-ports";
+import { BUILDER_TOOLS } from "./prompts";
+
+const TEST_TIMEOUT_MS = 120_000;
+const AGENT_TIMEOUT_MS = 1_800_000;
+const PASS_VERDICT: TestGateDiffVerdict = {
+  passed: true,
+  preexisting: false,
+  newFailures: [],
+  verdict: "pass",
+};
+
+export interface TestGateOutcome {
+  readonly passed: boolean;
+  readonly output: string;
+  readonly verdict: TestGateDiffVerdict;
+  readonly evidenceJson: string;
+}
+
+function selectPrimaryTestCmd(opts: LoopOptions, iteration: number): string {
+  if (!opts.fastTestCmd) return opts.testCmd;
+  if (iteration % opts.fastTestInterval === 0 || iteration === opts.maxIterations) {
+    return opts.testCmd || opts.fastTestCmd;
+  }
+  return opts.fastTestCmd;
+}
+
+async function runSingleTestCmd(
+  ports: LoopPorts,
+  repoRoot: string,
+  cmd: string,
+  baseSha: string,
+): Promise<{
+  readonly outcome: TestGateDiffVerdict;
+  readonly output: string;
+  readonly cmd: string;
+}> {
+  const res = await ports.commands.run(cmd, repoRoot, TEST_TIMEOUT_MS);
+  const passed = res.ok && res.value.passed;
+  const output = res.ok ? res.value.tail : res.error.message;
+  if (passed) return { cmd, output, outcome: PASS_VERDICT };
+  const hasBase = Boolean(baseSha);
+  const baseOutput =
+    hasBase && ports.git.runBaseTests ? await ports.git.runBaseTests(repoRoot, baseSha, cmd) : null;
+  return { cmd, output, outcome: evaluateTestGateDiff(false, output, baseOutput, hasBase) };
+}
+
+function formatGateLine(verdict: TestGateDiffVerdict, output: string): string {
+  const tag = verdict.preexisting
+    ? "[PRE-EXISTING]"
+    : verdict.verdict === "new-failures"
+      ? `[NEW FAILURES: ${verdict.newFailures.join(", ")}]`
+      : "";
+  return `${tag} ${output}`.trim();
+}
+
+/** Runs primary + additional test commands and records structured test evidence. */
+export async function runLoopTestGate(
+  opts: LoopOptions,
+  state: LoopRunState,
+  repoRoot: string,
+  ports: LoopPorts,
+): Promise<TestGateOutcome> {
+  const cmds = [selectPrimaryTestCmd(opts, state.iteration), ...opts.additionalTestCmds].filter(
+    Boolean,
+  );
+  if (cmds.length === 0) {
+    return { passed: true, output: "", verdict: PASS_VERDICT, evidenceJson: "[]" };
+  }
+  const evidence: Record<string, unknown>[] = [];
+  const outputs: string[] = [];
+  let allPassed = true;
+  let lastVerdict: TestGateDiffVerdict = PASS_VERDICT;
+  for (const cmd of cmds) {
+    const r = await runSingleTestCmd(ports, repoRoot, cmd, state.loopStartCommit);
+    lastVerdict = r.outcome;
+    if (!r.outcome.passed) allPassed = false;
+    outputs.push(formatGateLine(r.outcome, r.output));
+    evidence.push({
+      cmd: r.cmd,
+      passed: r.outcome.passed,
+      preexisting: r.outcome.preexisting,
+      new_failures: r.outcome.newFailures,
+      verdict: r.outcome.verdict,
+    });
+  }
+  const evidenceJson = JSON.stringify(evidence);
+  await ports.artifacts.write(
+    `${repoRoot}/.claude/loop-logs/test-evidence-iter-${state.iteration}.json`,
+    evidenceJson,
+  );
+  return { passed: allPassed, output: outputs.join("\n"), verdict: lastVerdict, evidenceJson };
+}
+
+export interface IterationResult {
+  readonly outputText: string;
+  readonly exitCode: number;
+  readonly usage: AgentUsage;
+  readonly completedSignal: boolean;
+  readonly secretLeaks: readonly string[];
+}
+
+async function journalIteration(
+  ports: LoopPorts,
+  fence: FenceToken,
+  iterNum: number,
+  exitCode: number,
+  usage: AgentUsage,
+  outputText: string,
+  rawPromptChars: number,
+): Promise<void> {
+  await ports.durability.journal.append(fence, {
+    type: "loop.iteration",
+    at: new Date(ports.now()).toISOString(),
+    data: {
+      iteration: iterNum,
+      exitCode,
+      inputTokens: usage.inputTokens,
+      outputTokens: usage.outputTokens,
+      costUsd: usage.costUsd,
+      completedSignal: hasCompletionSignal(outputText),
+      rawPromptChars,
+    },
+  });
+}
+
+interface IterationArtifacts {
+  readonly ports: LoopPorts;
+  readonly repoRoot: string;
+  readonly fence: FenceToken;
+  readonly iterNum: number;
+  readonly exitCode: number;
+  readonly usage: AgentUsage;
+  readonly outputText: string;
+  readonly promptLen: number;
+}
+
+async function recordIterationArtifacts(a: IterationArtifacts): Promise<readonly string[]> {
+  await a.ports.artifacts.write(
+    `${a.repoRoot}/.claude/loop-logs/iteration-${a.iterNum}.log`,
+    a.outputText,
+  );
+  const secretLeaks = detectSecretLeak(await a.ports.git.diffText(a.repoRoot));
+  await journalIteration(
+    a.ports,
+    a.fence,
+    a.iterNum,
+    a.exitCode,
+    a.usage,
+    a.outputText,
+    a.promptLen,
+  );
+  return secretLeaks;
+}
+
+async function invokeLoopAgent(
+  opts: LoopOptions,
+  state: LoopRunState,
+  repoRoot: string,
+  prompt: string,
+  ports: LoopPorts,
+): Promise<{ readonly outputText: string; readonly usage: AgentUsage; readonly exitCode: number }> {
+  const task = await ports.agent.runTask({
+    prompt,
+    data: state.goal,
+    cwd: repoRoot,
+    model: opts.model,
+    effort: opts.effort ?? "high",
+    allowedTools: BUILDER_TOOLS,
+    maxTurns: opts.maxTurns ?? 30,
+    maxBudgetUsd: 5,
+    timeoutMs: AGENT_TIMEOUT_MS,
+  });
+  return {
+    outputText: task.ok ? task.value.summary : task.error.message,
+    usage: task.ok ? task.value.usage : task.error.usage,
+    exitCode: task.ok ? 0 : 1,
+  };
+}
+
+/** Executes one Claude agent iteration via `AgentRunner` and journals its output under `fence`. */
+export async function executeLoopIteration(
+  opts: LoopOptions,
+  state: LoopRunState,
+  repoRoot: string,
+  fence: FenceToken,
+  feedback: { readonly testFeedback: string; readonly stucknessHint: string; readonly dod: string },
+  ports: LoopPorts,
+): Promise<Result<IterationResult, AdapterError>> {
+  const [gitStatus, recentLog] = await Promise.all([
+    ports.git.statusShort(repoRoot),
+    ports.git.recentLog(repoRoot, 5),
+  ]);
+  const prompt = buildLoopPrompt(opts, state, {
+    ...feedback,
+    gitStatus,
+    recentLog,
+    dodContent: feedback.dod,
+  });
+  const res = await invokeLoopAgent(opts, state, repoRoot, prompt, ports);
+  const secretLeaks = await recordIterationArtifacts({
+    ports,
+    repoRoot,
+    fence,
+    iterNum: state.iteration + 1,
+    ...res,
+    promptLen: prompt.length,
+  });
+  return ok({ ...res, completedSignal: hasCompletionSignal(res.outputText), secretLeaks });
+}

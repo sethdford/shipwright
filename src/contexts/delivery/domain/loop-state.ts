@@ -1,0 +1,149 @@
+import type { LoopOptions } from "./loop-args";
+import type { LoopRunState } from "./loop-convergence";
+
+const SECRET_PATTERNS: readonly { readonly label: string; readonly re: RegExp }[] = [
+  { label: "api key leak", re: /\bapi[_ -]?key\s*(leaked|[:=]\s*["']?[A-Za-z0-9_-]{8,})/i },
+  { label: "private key", re: /-----BEGIN (RSA |EC |OPENSSH )?PRIVATE KEY-----/ },
+  { label: "aws access key", re: /\bAKIA[0-9A-Z]{16}\b/ },
+  { label: "github token", re: /\bgh[pousr]_[A-Za-z0-9]{20,}\b/ },
+];
+
+export function detectSecretLeak(diffText: string): readonly string[] {
+  const hits: string[] = [];
+  for (const p of SECRET_PATTERNS) if (p.re.test(diffText)) hits.push(p.label);
+  return hits;
+}
+
+export interface TestGateDiffVerdict {
+  readonly passed: boolean;
+  readonly preexisting: boolean;
+  readonly newFailures: readonly string[];
+  readonly verdict: "pass" | "preexisting" | "new-failures" | "fail-closed";
+}
+
+function parseFailedSuites(output: string): Set<string> {
+  const suites = new Set<string>();
+  for (const line of output.split("\n")) {
+    const m = line.match(/^\s*✗\s+([A-Za-z0-9._/-]+)/);
+    if (m?.[1]) suites.add(m[1]);
+  }
+  return suites;
+}
+
+/** Differential test gate: fails closed without base commit, ignores strictly pre-existing failures. */
+export function evaluateTestGateDiff(
+  currentPassed: boolean,
+  currentOutput: string,
+  baseOutput: string | null,
+  hasBaseCommit: boolean,
+): TestGateDiffVerdict {
+  if (currentPassed) {
+    return { passed: true, preexisting: false, newFailures: [], verdict: "pass" };
+  }
+  if (!hasBaseCommit || baseOutput === null) {
+    return { passed: false, preexisting: false, newFailures: [], verdict: "fail-closed" };
+  }
+  const current = parseFailedSuites(currentOutput);
+  const base = parseFailedSuites(baseOutput);
+  if (current.size === 0) {
+    return { passed: false, preexisting: false, newFailures: [], verdict: "fail-closed" };
+  }
+  const added = [...current].filter((s) => !base.has(s)).sort();
+  if (added.length === 0) {
+    return { passed: true, preexisting: true, newFailures: [], verdict: "preexisting" };
+  }
+  return { passed: false, preexisting: false, newFailures: added, verdict: "new-failures" };
+}
+
+export function renderLoopStateMarkdown(
+  state: LoopRunState,
+  nowIso: string,
+  logEntries: readonly string[],
+): string {
+  return [
+    "---",
+    `run_id: "${state.runId}"`,
+    `goal: "${state.goal.replaceAll('"', '\\"')}"`,
+    `status: ${state.status}`,
+    `iteration: ${state.iteration}`,
+    `max_iterations: ${state.maxIterations}`,
+    `consecutive_failures: ${state.consecutiveFailures}`,
+    `total_commits: ${state.totalCommits}`,
+    `loop_start_commit: "${state.loopStartCommit}"`,
+    `updated_at: ${nowIso}`,
+    "---",
+    "",
+    "## Log",
+    ...logEntries,
+    "",
+  ].join("\n");
+}
+
+export interface ParsedLoopState {
+  readonly runId?: string;
+  readonly goal?: string;
+  readonly status?: string;
+  readonly iteration?: number;
+  readonly maxIterations?: number;
+  readonly consecutiveFailures?: number;
+  readonly totalCommits?: number;
+  readonly loopStartCommit?: string;
+}
+
+export function parseLoopStateMarkdown(md: string): ParsedLoopState {
+  const get = (key: string): string | undefined => {
+    const m = md.match(new RegExp(`^${key}:\\s*"?([^"\\n]+)"?\\s*$`, "m"));
+    return m?.[1]?.trim();
+  };
+  const num = (key: string): number | undefined => {
+    const v = get(key);
+    return v !== undefined && /^\d+$/.test(v) ? Number(v) : undefined;
+  };
+  return {
+    runId: get("run_id"),
+    goal: get("goal"),
+    status: get("status"),
+    iteration: num("iteration"),
+    maxIterations: num("max_iterations"),
+    consecutiveFailures: num("consecutive_failures"),
+    totalCommits: num("total_commits"),
+    loopStartCommit: get("loop_start_commit"),
+  };
+}
+
+export interface LoopPromptContext {
+  readonly testFeedback: string;
+  readonly stucknessHint: string;
+  readonly gitStatus: string;
+  readonly recentLog: string;
+  readonly dodContent: string;
+}
+
+/** Builds the trusted instruction prompt for one build-loop iteration. */
+export function buildLoopPrompt(
+  opts: LoopOptions,
+  state: LoopRunState,
+  ctx: LoopPromptContext,
+): string {
+  const parts = [
+    `# Continuous Build Loop — Iteration ${state.iteration + 1}/${state.maxIterations}`,
+    "",
+    "## Instructions",
+    "Work toward completing the goal provided in the data section below.",
+    "Make incremental, tested commits. When the goal is fully achieved and all tests pass, output `LOOP_COMPLETE`.",
+  ];
+  if (ctx.testFeedback) parts.push("", "## Previous Test Output", ctx.testFeedback);
+  if (ctx.stucknessHint) parts.push("", "## Stuckness Warning", ctx.stucknessHint);
+  if (ctx.gitStatus) parts.push("", "## Working Tree Status", ctx.gitStatus);
+  if (ctx.recentLog) parts.push("", "## Recent Commits", ctx.recentLog);
+  if (opts.audit) {
+    parts.push(
+      "",
+      "## Self-Audit Checklist",
+      "- Verify every requirement in the goal is implemented",
+      "- Verify tests pass and no secrets or debug leftovers remain",
+    );
+  }
+  if (ctx.dodContent) parts.push("", "## Definition of Done", ctx.dodContent);
+  return parts.join("\n");
+}

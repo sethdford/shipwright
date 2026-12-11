@@ -1,0 +1,160 @@
+import type { AdapterError } from "../../../shared/kernel/ports";
+import { err, ok, type Result } from "../../../shared/kernel/result";
+import {
+  parsePipelineStateMarkdown,
+  renderDryRun,
+  renderPipelineList,
+  renderPipelineShow,
+  renderPipelineStatus,
+} from "../domain/pipeline-render";
+import type { PipelineCommand, PipelineStartOptions, StageId } from "../domain/pipeline-types";
+import type { PipelinePorts } from "../pipeline-ports";
+import {
+  buildInitialState,
+  type PipelineRunResult,
+  runOrchestrator,
+} from "./pipeline-orchestrator";
+
+export type { PipelineRunResult };
+
+async function resolveRoot(
+  ports: PipelinePorts,
+  repoOverride?: string,
+): Promise<Result<string, AdapterError>> {
+  const dir = repoOverride ?? ports.cwd();
+  if (!(await ports.git.isGitRepo(dir))) {
+    return err({ kind: "failed", message: `Not a git repository: ${dir}` });
+  }
+  return ports.git.repoRoot(dir);
+}
+
+async function handleStart(
+  opts: PipelineStartOptions,
+  ports: PipelinePorts,
+  emit: (line: string) => void,
+): Promise<Result<PipelineRunResult, AdapterError>> {
+  if (!opts.goal && !opts.issueNumber) {
+    return err({ kind: "failed", message: "Must provide --goal or --issue to start a pipeline." });
+  }
+  const rootRes = await resolveRoot(ports, opts.repoOverride);
+  if (!rootRes.ok) return rootRes;
+  const pre = await ports.preflight.check(rootRes.value);
+  if (!pre.ok) return pre;
+  emit("✓ Pre-flight passed");
+  const tplRes = await ports.templates.find(opts.pipelineName, rootRes.value);
+  if (!tplRes.ok) return tplRes;
+  if (opts.dryRun) {
+    emit(renderDryRun(tplRes.value.template, opts));
+    return ok({ exitCode: 0 });
+  }
+  const runId = `pipeline-${ports.now()}`;
+  const initial = buildInitialState(runId, tplRes.value.template, opts, {}, "");
+  return runOrchestrator(rootRes.value, tplRes.value.template, opts, initial, ports, emit);
+}
+
+async function handleResume(
+  opts: PipelineStartOptions,
+  ports: PipelinePorts,
+  emit: (line: string) => void,
+): Promise<Result<PipelineRunResult, AdapterError>> {
+  const rootRes = await resolveRoot(ports, opts.repoOverride);
+  if (!rootRes.ok) return rootRes;
+  const md = await ports.artifacts.read(`${rootRes.value}/.claude/pipeline-state.md`);
+  if (!md.ok) return err({ kind: "not_found", message: "No pipeline state found to resume." });
+  const parsed = parsePipelineStateMarkdown(md.value);
+  const tplName = parsed.pipeline || opts.pipelineName;
+  let tplRes = await ports.templates.find(tplName, rootRes.value);
+  if (!tplRes.ok && tplName !== opts.pipelineName) {
+    tplRes = await ports.templates.find(opts.pipelineName, rootRes.value);
+  }
+  if (!tplRes.ok) return tplRes;
+  emit(`▸ Resuming pipeline (${tplName})`);
+  const mergedOpts: PipelineStartOptions = {
+    ...opts,
+    goal: opts.goal || parsed.goal || "",
+    issueNumber: opts.issueNumber || parsed.issue || "",
+  };
+  const runId = parsed.runId ?? `pipeline-${ports.now()}`;
+  const initial = buildInitialState(
+    runId,
+    tplRes.value.template,
+    mergedOpts,
+    parsed.stages,
+    parsed.branch ?? "",
+  );
+  return runOrchestrator(rootRes.value, tplRes.value.template, mergedOpts, initial, ports, emit);
+}
+
+async function handleAbort(
+  ports: PipelinePorts,
+  emit: (line: string) => void,
+): Promise<Result<PipelineRunResult, AdapterError>> {
+  const rootRes = await resolveRoot(ports);
+  if (!rootRes.ok) return rootRes;
+  const statePath = `${rootRes.value}/.claude/pipeline-state.md`;
+  const md = await ports.artifacts.read(statePath);
+  if (!md.ok) return err({ kind: "not_found", message: "No active pipeline state to abort." });
+  const parsed = parsePipelineStateMarkdown(md.value);
+  if (parsed.runId) {
+    await ports.durability.signals.send({
+      runId: parsed.runId,
+      name: "cancel",
+      payload: { at: new Date(ports.now()).toISOString() },
+    });
+  }
+  await ports.artifacts.write(statePath, md.value.replace(/^status:\s*.*/m, "status: aborted"));
+  emit("✓ Pipeline aborted.");
+  return ok({ exitCode: 0, status: "aborted" });
+}
+
+async function handleApprove(
+  stage: StageId,
+  explicitRunId: string | undefined,
+  root: string,
+  ports: PipelinePorts,
+  emit: (line: string) => void,
+): Promise<Result<PipelineRunResult, AdapterError>> {
+  const md = await ports.artifacts.read(`${root}/.claude/pipeline-state.md`);
+  const parsed = md.ok ? parsePipelineStateMarkdown(md.value) : null;
+  const runId = explicitRunId ?? parsed?.runId;
+  if (!runId) return err({ kind: "not_found", message: "No pipeline run found to approve." });
+  await ports.durability.signals.send({
+    runId,
+    name: `approve:${stage}`,
+    payload: { stage, at: new Date(ports.now()).toISOString() },
+  });
+  emit(`✓ Approval signal sent for stage ${stage} (run ${runId})`);
+  return ok({ exitCode: 0, runId });
+}
+
+/** Runs any `shipwright pipeline` subcommand backed by `Durability` + fenced GitHub writes. */
+export async function runPipelineCommand(
+  cmd: PipelineCommand,
+  ports: PipelinePorts,
+  emit: (line: string) => void,
+): Promise<Result<PipelineRunResult, AdapterError>> {
+  if (cmd.kind === "start") return handleStart(cmd.options, ports, emit);
+  if (cmd.kind === "resume") return handleResume(cmd.options, ports, emit);
+  if (cmd.kind === "abort") return handleAbort(ports, emit);
+  const rootRes = await resolveRoot(ports);
+  const root = rootRes.ok ? rootRes.value : ports.cwd();
+  if (cmd.kind === "approve") return handleApprove(cmd.stage, cmd.runId, root, ports, emit);
+  if (cmd.kind === "list") {
+    const list = await ports.templates.list(root);
+    if (!list.ok) return list;
+    emit(renderPipelineList(list.value));
+    return ok({ exitCode: 0 });
+  }
+  if (cmd.kind === "show") {
+    const found = await ports.templates.find(cmd.name, root);
+    if (!found.ok) return found;
+    emit(renderPipelineShow(found.value.template));
+    return ok({ exitCode: 0 });
+  }
+  if (cmd.kind === "status") {
+    const md = await ports.artifacts.read(`${root}/.claude/pipeline-state.md`);
+    emit(renderPipelineStatus(md.ok ? parsePipelineStateMarkdown(md.value) : null));
+    return ok({ exitCode: 0 });
+  }
+  return ok({ exitCode: 0 });
+}
