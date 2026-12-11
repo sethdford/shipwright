@@ -1,0 +1,135 @@
+import type { Durability } from "../../shared/kernel/durability";
+import type { AdapterError } from "../../shared/kernel/ports";
+import type { Result } from "../../shared/kernel/result";
+import type { DaemonGithubWriter } from "../integrations";
+import type { DaemonEvent } from "./domain/daemon-metrics";
+import type { RecurringFailureEntry } from "./domain/daemon-patrol";
+import type { DaemonActiveJobView, DaemonCompletedJobView } from "./domain/daemon-render";
+import type { DaemonIssue, QualityMemory, TemplateWeight } from "./domain/daemon-triage";
+import type { SafetyPorts } from "./ports";
+
+export interface DaemonConfigStore {
+  readConfig(path?: string): Promise<Result<unknown | null, AdapterError>>;
+  writeDefaultConfig(
+    path: string,
+    content: string,
+  ): Promise<Result<"created" | "exists", AdapterError>>;
+}
+
+export interface PreflightReport {
+  readonly required: readonly { readonly tool: string; readonly ok: boolean }[];
+  readonly optional: readonly { readonly tool: string; readonly ok: boolean }[];
+  readonly insideGitRepo: boolean;
+  readonly baseBranchExists: boolean;
+  readonly ghAuthenticated: boolean;
+}
+
+export interface SystemResources {
+  readonly cpuCores: number;
+  readonly loadAvg1m: number;
+  readonly availMemGb: number;
+  readonly freeDiskKb: number;
+}
+
+export interface DaemonRuntimePort {
+  currentPid(): number;
+  readPid(): Promise<number | null>;
+  writePid(pid: number): Promise<Result<void, AdapterError>>;
+  removePid(): Promise<void>;
+  isPidAlive(pid: number): Promise<boolean>;
+  acquireStartLock(): Promise<Result<() => void, AdapterError>>;
+  hasShutdownFlag(): Promise<boolean>;
+  touchShutdownFlag(): Promise<void>;
+  removeShutdownFlag(): Promise<void>;
+  signalProcessTree(pid: number, signal: "SIGTERM" | "SIGKILL"): Promise<void>;
+  sleep(ms: number): Promise<void>;
+  preflight(baseBranch: string, checkGithub: boolean): Promise<PreflightReport>;
+  checkAuth(checkGithub: boolean): Promise<{ readonly ghOk: boolean; readonly claudeOk: boolean }>;
+  launchDetachedTmux(
+    sessionName: string,
+    args: readonly string[],
+  ): Promise<Result<void, AdapterError>>;
+  killTmuxSession(sessionName: string): Promise<void>;
+  systemResources(): Promise<SystemResources>;
+}
+
+export interface DaemonIssueSource {
+  listOpenIssues(
+    watchLabel: string,
+    limit: number,
+  ): Promise<Result<readonly DaemonIssue[], AdapterError>>;
+  isIssueClosed(issueNum: number): Promise<Result<boolean, AdapterError>>;
+  findDraftPrForIssue(issueNum: number): Promise<Result<number | null, AdapterError>>;
+}
+
+export interface SpawnPipelineSpec {
+  readonly issue: number;
+  readonly title: string;
+  readonly template: string;
+  readonly baseBranch: string;
+  readonly model: string;
+  readonly effortLevel: string;
+  readonly fallbackModel: string;
+  readonly skipGates: boolean;
+  readonly retryAttempt: number;
+}
+
+export interface SpawnedJob {
+  readonly issue: number;
+  readonly title: string;
+  readonly pid: number;
+  readonly worktree: string;
+  readonly branch: string;
+  readonly startedAt: string;
+  readonly startedEpochSec: number;
+}
+
+export type JobPollResult =
+  | {
+      readonly state: "running";
+      readonly stage?: string;
+      readonly iteration?: number;
+      readonly diffLines?: number;
+      readonly filesChanged?: number;
+      readonly lastError?: string;
+    }
+  | { readonly state: "exited"; readonly exitCode: number; readonly logTail: string };
+
+export interface DaemonWorkerPort {
+  spawnPipeline(spec: SpawnPipelineSpec): Promise<Result<SpawnedJob, AdapterError>>;
+  pollJob(job: SpawnedJob): Promise<JobPollResult>;
+  killJob(job: SpawnedJob): Promise<void>;
+  cleanupWorktree(worktree: string, branch: string): Promise<void>;
+}
+
+export interface LegacyDaemonState {
+  readonly startedAt: string;
+  readonly lastPoll: string;
+  readonly activeJobs: readonly DaemonActiveJobView[];
+  readonly queued: readonly number[];
+  readonly completed: readonly DaemonCompletedJobView[];
+}
+
+export interface DaemonObservabilityReader {
+  readLegacyEvents(): Promise<Result<readonly DaemonEvent[] | null, AdapterError>>;
+  readLegacyState(): Promise<LegacyDaemonState | null>;
+  readLogTail(lines: number): Promise<readonly string[] | null>;
+  followLog(onLine: (line: string) => void): Promise<void>;
+  readQualityMemory(): Promise<QualityMemory | null>;
+  readTemplateWeights(): Promise<Readonly<Record<string, TemplateWeight>> | null>;
+  readScriptNames(): Promise<readonly string[]>;
+  readRecurringFailures(): Promise<readonly RecurringFailureEntry[]>;
+}
+
+export interface DaemonPorts {
+  readonly durability: Durability;
+  readonly safety: SafetyPorts;
+  readonly githubWriter: DaemonGithubWriter;
+  readonly configStore: DaemonConfigStore;
+  readonly runtime: DaemonRuntimePort;
+  readonly issues: DaemonIssueSource;
+  readonly workers: DaemonWorkerPort;
+  readonly obs: DaemonObservabilityReader;
+  readonly now: () => number;
+  readonly testMode: boolean;
+}

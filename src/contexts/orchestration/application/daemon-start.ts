@@ -1,0 +1,184 @@
+import type { AdapterError } from "../../../shared/kernel/ports";
+import { err, ok, type Result } from "../../../shared/kernel/result";
+import type { DaemonPorts } from "../daemon-ports";
+import type { DaemonConfig } from "../domain/daemon-config";
+import { computeAutoScale } from "../domain/daemon-health";
+import { loadDaemonConfig } from "./daemon-control";
+import { appendDaemonEvent, DAEMON_CONTROL_STREAM } from "./daemon-journal";
+import { reapAndHeartbeatActive } from "./daemon-reaper";
+import {
+  claimAndDispatchOne,
+  createWorkerLoopState,
+  pollAndEnqueueIssues,
+  type WorkerLoopState,
+} from "./daemon-worker";
+
+export interface DaemonStartOptions {
+  readonly configPath?: string;
+  readonly detach: boolean;
+  readonly noGithub: boolean;
+  readonly once?: boolean;
+  readonly onLog?: (line: string) => void;
+}
+
+export interface DaemonStartResult {
+  readonly mode: "detached" | "stopped";
+  readonly cycles: number;
+  readonly reaped: number;
+}
+
+function validatePreflight(
+  preflight: Awaited<ReturnType<DaemonPorts["runtime"]["preflight"]>>,
+  noGithub: boolean,
+): string | null {
+  const missing = preflight.required.filter((t) => !t.ok).map((t) => t.tool);
+  if (missing.length > 0) return `Missing required tools: ${missing.join(", ")}`;
+  if (!preflight.insideGitRepo) return "Not inside a git repository";
+  if (!noGithub && !preflight.ghAuthenticated) {
+    return "GitHub CLI not authenticated (run: gh auth login)";
+  }
+  return null;
+}
+
+async function shouldStop(ports: DaemonPorts): Promise<boolean> {
+  if (await ports.runtime.hasShutdownFlag()) return true;
+  const sig = await ports.durability.signals.take(DAEMON_CONTROL_STREAM, "shutdown");
+  return sig.ok && sig.value !== null;
+}
+
+async function runSingleCycle(
+  ports: DaemonPorts,
+  config: DaemonConfig,
+  state: WorkerLoopState,
+  opts: { readonly noGithub: boolean; readonly workerId: string },
+): Promise<number> {
+  const nowIso = new Date(ports.now()).toISOString();
+  const reaped = await reapAndHeartbeatActive(ports, config, state, opts);
+  if (config.autoScale) {
+    const res = await ports.runtime.systemResources();
+    state.effectiveParallel = computeAutoScale({
+      prevMax: state.effectiveParallel,
+      minWorkers: config.minWorkers,
+      maxWorkers: config.maxWorkers,
+      cpuCores: res.cpuCores,
+      loadAvg1m: res.loadAvg1m,
+      availMemGb: res.availMemGb,
+      workerMemGb: config.workerMemGb,
+      remainingBudgetUsd: null,
+      estCostPerJobUsd: config.estCostPerJobUsd,
+      queueDepth: config.maxWorkers,
+      activeCount: state.active.size,
+      avgVitalsHealth: null,
+      fleetMaxParallel: null,
+      adaptiveGradual: false,
+      targetParallelSuccessRatePct: 100,
+    });
+  }
+  await pollAndEnqueueIssues(ports, config, state, opts);
+  await appendDaemonEvent(ports.durability, "daemon.poll", nowIso, {
+    active: state.active.size,
+    effective_parallel: state.effectiveParallel,
+  });
+  while (state.active.size < state.effectiveParallel) {
+    const dispatched = await claimAndDispatchOne(ports, config, state, opts);
+    if (!dispatched) break;
+  }
+  return reaped;
+}
+
+async function cleanupWorkers(ports: DaemonPorts, state: WorkerLoopState): Promise<void> {
+  for (const worker of state.active.values()) {
+    await ports.workers.killJob(worker.job);
+    await ports.workers.cleanupWorktree(worker.job.worktree, worker.job.branch);
+    await ports.durability.queue.complete(worker.fence, "failed");
+  }
+  state.active.clear();
+}
+
+async function runLoop(
+  ports: DaemonPorts,
+  config: DaemonConfig,
+  opts: DaemonStartOptions,
+): Promise<{ readonly cycles: number; readonly reaped: number }> {
+  const state = createWorkerLoopState(config.maxParallel);
+  const workerId = `daemon-${ports.runtime.currentPid()}`;
+  let cycles = 0;
+  let totalReaped = 0;
+  try {
+    while (true) {
+      if (await shouldStop(ports)) break;
+      totalReaped += await runSingleCycle(ports, config, state, {
+        noGithub: opts.noGithub,
+        workerId,
+      });
+      cycles += 1;
+      if (opts.once) break;
+      await ports.runtime.sleep(config.pollInterval * 1000);
+    }
+  } finally {
+    await cleanupWorkers(ports, state);
+    await ports.runtime.removePid();
+    await ports.runtime.removeShutdownFlag();
+  }
+  return { cycles, reaped: totalReaped };
+}
+
+async function startForeground(
+  ports: DaemonPorts,
+  config: DaemonConfig,
+  opts: DaemonStartOptions,
+): Promise<Result<DaemonStartResult, AdapterError>> {
+  const lock = await ports.runtime.acquireStartLock();
+  if (!lock.ok) return lock;
+  try {
+    await ports.runtime.removeShutdownFlag();
+    const pidWrote = await ports.runtime.writePid(ports.runtime.currentPid());
+    if (!pidWrote.ok) return pidWrote;
+    await appendDaemonEvent(
+      ports.durability,
+      "daemon.started",
+      new Date(ports.now()).toISOString(),
+      {
+        pid: ports.runtime.currentPid(),
+        watch_label: config.watchLabel,
+        max_parallel: config.maxParallel,
+      },
+    );
+    const outcome = await runLoop(ports, config, opts);
+    return ok({ mode: "stopped", ...outcome });
+  } finally {
+    lock.value();
+  }
+}
+
+/** `shipwright daemon start`: preflight, single-instance lock, detach or durable worker loop. */
+export async function runDaemonStart(
+  ports: DaemonPorts,
+  opts: DaemonStartOptions,
+): Promise<Result<DaemonStartResult, AdapterError>> {
+  if (ports.testMode) {
+    return err({
+      kind: "failed",
+      message: "Refusing to start daemon while SHIPWRIGHT_TEST_MODE=1",
+    });
+  }
+  const loaded = await loadDaemonConfig(ports, opts.configPath);
+  if (!loaded.ok) return loaded;
+  const config = loaded.value.config;
+
+  const existingPid = await ports.runtime.readPid();
+  if (existingPid !== null && (await ports.runtime.isPidAlive(existingPid))) {
+    return err({ kind: "failed", message: `Daemon already running (PID: ${existingPid})` });
+  }
+  const preflight = await ports.runtime.preflight(config.baseBranch, !opts.noGithub);
+  const pfErr = validatePreflight(preflight, opts.noGithub);
+  if (pfErr) return err({ kind: "failed", message: pfErr });
+
+  if (opts.detach) {
+    const args = ["daemon", "start", ...(opts.noGithub ? ["--no-github"] : [])];
+    if (opts.configPath) args.push("--config", opts.configPath);
+    const launched = await ports.runtime.launchDetachedTmux("sw-daemon", args);
+    return launched.ok ? ok({ mode: "detached", cycles: 0, reaped: 0 }) : launched;
+  }
+  return startForeground(ports, config, opts);
+}

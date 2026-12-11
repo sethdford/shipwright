@@ -1,4 +1,4 @@
-import type { IdempotencyKey } from "../../shared/kernel/durability";
+import type { FenceToken, IdempotencyKey } from "../../shared/kernel/durability";
 import type { AdapterError } from "../../shared/kernel/ports";
 import type { Result } from "../../shared/kernel/result";
 
@@ -61,4 +61,53 @@ export interface ProofBranchWriter {
 /** Exchanges a signed GitHub App JWT for a short-lived installation access token (rule F10). */
 export interface GithubAppAuth {
   mintInstallationToken(jwt: string, installationId: string): Promise<Result<string, AdapterError>>;
+}
+
+export type DaemonWriteOutcome = "done" | "unchanged";
+
+export interface IssueLabelUpdate {
+  readonly add?: readonly string[];
+  readonly remove?: readonly string[];
+}
+
+export interface NewPatrolIssue {
+  readonly title: string;
+  readonly body: string;
+  readonly labels: readonly string[];
+}
+
+/**
+ * Fenced, idempotent GitHub writes used by `shipwright daemon` (rule F10, ADR-0005).
+ * Every write requires a live `FenceToken` and `IdempotencyKey` recorded in `SideEffects`.
+ */
+export interface DaemonGithubWriter {
+  updateIssueLabels(
+    fence: FenceToken,
+    key: IdempotencyKey,
+    issue: number,
+    labels: IssueLabelUpdate,
+  ): Promise<Result<DaemonWriteOutcome, AdapterError>>;
+  commentOnIssue(
+    fence: FenceToken,
+    key: IdempotencyKey,
+    issue: number,
+    body: string,
+  ): Promise<Result<DaemonWriteOutcome, AdapterError>>;
+  closeIssue(
+    fence: FenceToken,
+    key: IdempotencyKey,
+    issue: number,
+    comment?: string,
+  ): Promise<Result<DaemonWriteOutcome, AdapterError>>;
+  closePullRequest(
+    fence: FenceToken,
+    key: IdempotencyKey,
+    pr: number,
+    deleteBranch: boolean,
+  ): Promise<Result<DaemonWriteOutcome, AdapterError>>;
+  createPatrolIssue(
+    fence: FenceToken,
+    key: IdempotencyKey,
+    input: NewPatrolIssue,
+  ): Promise<Result<IncidentOutcome, AdapterError>>;
 }

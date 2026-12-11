@@ -346,7 +346,7 @@ main() {
             exec "$SCRIPT_DIR/sw-hygiene.sh" "$@"
             ;;
         daemon)
-            exec "$SCRIPT_DIR/sw-daemon.sh" "$@"
+            run_ts daemon "$@"
             ;;
         autonomous|auto)
             exec "$SCRIPT_DIR/sw-autonomous.sh" "$@"

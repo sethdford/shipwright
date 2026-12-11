@@ -17,6 +17,7 @@ flowchart LR
     adapters_git["adapters/git"]
     adapters_github["adapters/github"]
     adapters_observability["adapters/observability"]
+    adapters_orchestration["adapters/orchestration"]
     adapters_process["adapters/process"]
     adapters_proof["adapters/proof"]
     adapters_state["adapters/state"]
@@ -108,6 +109,11 @@ flowchart LR
   adapters_observability --> adapters_process
   adapters_observability --> kernel
   adapters_observability --> observability
+  adapters_orchestration --> adapters
+  adapters_orchestration --> adapters_github
+  adapters_orchestration --> adapters_process
+  adapters_orchestration --> kernel
+  adapters_orchestration --> orchestration
   adapters_process --> delivery
   adapters_process --> intelligence
   adapters_process --> kernel
@@ -179,6 +185,7 @@ flowchart LR
   main --> adapters_git
   main --> adapters_github
   main --> adapters_observability
+  main --> adapters_orchestration
   main --> adapters_process
   main --> adapters_proof
   main --> adapters_state
@@ -199,8 +206,10 @@ flowchart LR
   orchestration --> orchestration_domain
   orchestration_application --> integrations
   orchestration_application --> kernel
+  orchestration_application --> learning
   orchestration_application --> orchestration
   orchestration_application --> orchestration_domain
+  orchestration_domain --> kernel
   planning --> kernel
   planning --> planning_application
   planning --> planning_domain
