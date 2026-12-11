@@ -23,24 +23,30 @@ rule:
   any:
     - all:
         - has: { regex: '^["'']?(.*/)?git["'']?$' }
-        - has: { kind: word, regex: '^push$' }
+        - has: { kind: word, regex: "^push$" }
         - not:
             has:
               kind: word
-              regex: '^stash$'
-              precedes: { stopBy: end, regex: '^push$' }
+              regex: "^stash$"
+              precedes: { stopBy: end, regex: "^push$" }
     - all:
         - has: { regex: '^["'']?((.*/)?gh|(?i:\$\{?GH_?[A-Za-z_]*\}?))["'']?$' }
         - any:
             - all:
                 - has: { regex: '^["'']?(issue|pr)["'']?$' }
-                - has: { regex: '^["'']?(create|edit|comment|close|reopen|merge|review|lock|unlock|pin|unpin|develop|delete|transfer|ready|update-branch|revert)["'']?$' }
+                - has:
+                    {
+                      regex: '^["'']?(create|edit|comment|close|reopen|merge|review|lock|unlock|pin|unpin|develop|delete|transfer|ready|update-branch|revert)["'']?$',
+                    }
             - all:
                 - has: { regex: '^["'']?(label|release)["'']?$' }
                 - has: { regex: '^["'']?(create|edit|delete|clone|upload|delete-asset)["'']?$' }
             - all:
                 - has: { regex: '^["'']?repo["'']?$' }
-                - has: { regex: '^["'']?(create|delete|edit|fork|rename|archive|unarchive|sync)["'']?$' }
+                - has:
+                    {
+                      regex: '^["'']?(create|delete|edit|fork|rename|archive|unarchive|sync)["'']?$',
+                    }
             - all:
                 - has: { regex: '^["'']?gist["'']?$' }
                 - has: { regex: '^["'']?(create|edit|delete|rename)["'']?$' }
@@ -58,7 +64,10 @@ rule:
                 - has: { regex: '^["'']?delete["'']?$' }
             - all:
                 - has: { regex: '^["'']?project["'']?$' }
-                - has: { regex: '^["'']?(create|edit|close|delete|copy|link|unlink|mark-template|item-add|item-edit|item-delete|item-archive|item-create)["'']?$' }
+                - has:
+                    {
+                      regex: '^["'']?(create|edit|close|delete|copy|link|unlink|mark-template|item-add|item-edit|item-delete|item-archive|item-create)["'']?$',
+                    }
             - all:
                 - has: { regex: '^["'']?(ssh-key|gpg-key)["'']?$' }
                 - has: { regex: '^["'']?(add|delete)["'']?$' }

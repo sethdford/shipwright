@@ -2,7 +2,7 @@ id: F11-bash-no-gha-expression
 valid:
   - 'echo "${HOME}"'
   - 'echo "${x:-{}}"'
-  - '# never write ${{ github.event.issue.title }} in a run step'
+  - "# never write ${{ github.event.issue.title }} in a run step"
   - 'echo "$TITLE"'
 invalid:
   - 'echo "${{ github.event.issue.title }}"'

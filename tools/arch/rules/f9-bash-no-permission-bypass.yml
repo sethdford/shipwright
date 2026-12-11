@@ -19,5 +19,11 @@ ignores:
   - "scripts/sw-session.sh"
 rule:
   matches: bash-text
-  regex: '(?i)dangerously-skip-permissions|bypassPermissions|allowDangerouslySkipPermissions'
-  not: { has: { regex: '(?i)dangerously-skip-permissions|bypassPermissions|allowDangerouslySkipPermissions' } }
+  regex: "(?i)dangerously-skip-permissions|bypassPermissions|allowDangerouslySkipPermissions"
+  not:
+    {
+      has:
+        {
+          regex: "(?i)dangerously-skip-permissions|bypassPermissions|allowDangerouslySkipPermissions",
+        },
+    }

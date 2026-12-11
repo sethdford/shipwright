@@ -1,34 +1,34 @@
 id: F10-bash-github-writes
 valid:
-  - 'nohup git fetch origin'
-  - 'timeout 60 git stash push -m wip'
+  - "nohup git fetch origin"
+  - "timeout 60 git stash push -m wip"
   - 'gh issue view "$n" --json title'
-  - 'gh pr list --state open --json number'
+  - "gh pr list --state open --json number"
   - 'gh api "repos/$repo/issues/$n/comments" --paginate'
   - 'gh api "repos/$repo/pulls" -X GET'
   - 'gh api -X GET "repos/$repo/issues" -f state=open -f per_page=100'
   - 'gh api "search/issues" --method GET -F q="repo:$r"'
   - "gh api graphql -f query='query { viewer { login } }'"
-  - 'gh run list --workflow ci.yml'
+  - "gh run list --workflow ci.yml"
   - 'gh repo view "$r" --json name'
   - 'gh gist view "$id"'
   - 'gh project list --owner "$o"'
-  - 'gh cache list'
+  - "gh cache list"
   - 'echo "gh issue create"'
   - 'git commit -m "gh pr merge"'
   - 'git stash push -m "wip"'
-  - 'git fetch origin'
+  - "git fetch origin"
 invalid:
   - 'nohup git push origin "$b"'
-  - 'timeout 60 git push origin HEAD'
-  - 'sudo /usr/bin/git push origin HEAD'
+  - "timeout 60 git push origin HEAD"
+  - "sudo /usr/bin/git push origin HEAD"
   - '$gh pr merge "$pr"'
   - 'gh issue create --title "$t" --body "$b"'
   - 'gh issue comment "$n" --body "$msg"'
   - 'gh pr merge "$pr" --squash'
-  - 'gh pr create --fill'
+  - "gh pr create --fill"
   - 'gh label create "$l" --color ff0000'
-  - 'gh workflow run ci.yml'
+  - "gh workflow run ci.yml"
   - 'gh run rerun "$id"'
   - 'gh repo create "$name" --private'
   - 'gh repo delete "$r" --yes'
@@ -46,9 +46,9 @@ invalid:
   - 'gh issue edit "$n" --add-label "$l" 2>/dev/null || true'
   - 'git push origin "$branch"'
   - 'git -C "$wt" push --force-with-lease origin HEAD'
-  - 'git -c core.x=1 push origin main'
-  - '/usr/bin/git push origin main'
-  - 'git push -o ci.skip origin HEAD'
+  - "git -c core.x=1 push origin main"
+  - "/usr/bin/git push origin main"
+  - "git push -o ci.skip origin HEAD"
   - '"gh" issue create --title "$t"'
   - '/usr/local/bin/gh pr merge "$pr"'
   - '"$GH_BIN" pr merge "$pr"'

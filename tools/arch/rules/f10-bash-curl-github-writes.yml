@@ -26,5 +26,8 @@ rule:
             precedes: { stopBy: end, regex: '^["'']?(?i:POST|PATCH|PUT|DELETE)["'']?$' }
         - has: { regex: '^["'']?(-X=?|--request=)(?i:POST|PATCH|PUT|DELETE)["'']?$' }
         - has: { regex: '^["'']?-X(?i:POST|PATCH|PUT|DELETE)["'']?$' }
-        - has: { regex: '^["'']?(-d|-F|--data[a-z-]*|--form|--json|--upload-file|-T)(=.*|@.*)?["'']?$' }
+        - has:
+            {
+              regex: '^["'']?(-d|-F|--data[a-z-]*|--form|--json|--upload-file|-T)(=.*|@.*)?["'']?$',
+            }
         - has: { regex: '^["'']?-d.+' }

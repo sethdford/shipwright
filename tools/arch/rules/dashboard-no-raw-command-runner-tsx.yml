@@ -15,6 +15,6 @@ ignores:
 rule:
   any:
     - kind: identifier
-      regex: '^defaultRunner$'
+      regex: "^defaultRunner$"
     - kind: shorthand_property_identifier
-      regex: '^defaultRunner$'
+      regex: "^defaultRunner$"

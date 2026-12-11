@@ -22,17 +22,25 @@ utils:
     any:
       - has: { field: name, matches: bash-shell }
       - all:
-          - has: { field: name, regex: '^(sudo|env|command|exec|nice|nohup|xargs|time|stdbuf|timeout|gtimeout)$' }
-          - has: { kind: word, regex: '^(python[0-9.]*|node|nodejs|perl|ruby|bun|deno|php)$' }
+          - has:
+              {
+                field: name,
+                regex: "^(sudo|env|command|exec|nice|nohup|xargs|time|stdbuf|timeout|gtimeout)$",
+              }
+          - has: { kind: word, regex: "^(python[0-9.]*|node|nodejs|perl|ruby|bun|deno|php)$" }
       - all:
-          - has: { field: name, regex: '^(sudo|env|command|exec|nice|nohup|xargs|time|stdbuf|timeout|gtimeout)$' }
+          - has:
+              {
+                field: name,
+                regex: "^(sudo|env|command|exec|nice|nohup|xargs|time|stdbuf|timeout|gtimeout)$",
+              }
           - has: { kind: word, matches: bash-shell }
       - all:
-          - has: { field: name, regex: '^(python[0-9.]*|node|nodejs|perl|ruby|bun|deno|php)$' }
-          - not: { has: { kind: word, regex: '^-m$', nthChild: 2 } }
+          - has: { field: name, regex: "^(python[0-9.]*|node|nodejs|perl|ruby|bun|deno|php)$" }
+          - not: { has: { kind: word, regex: "^-m$", nthChild: 2 } }
       - all:
           - has: { field: name, regex: '^(source|\.)$' }
-          - has: { kind: word, regex: '^/dev/(stdin|fd/0)$' }
+          - has: { kind: word, regex: "^/dev/(stdin|fd/0)$" }
 rule:
   any:
     - kind: pipeline
