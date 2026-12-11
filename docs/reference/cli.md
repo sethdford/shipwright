@@ -148,6 +148,22 @@ EXAMPLES
   shipwright budget check --estimate 2.50
 ```
 
+## `ci`
+
+GitHub Actions CI/CD workflow generation, validation, caching, and analysis
+
+```text
+shipwright ci <generate|analyze|matrix|cache|secrets|reusable|badges|runners|validate|help|version>
+```
+
+## `context`
+
+Context gathering engine for pipeline stages (patterns, hotspots, memory, guidance)
+
+```text
+shipwright context <gather|show|clear|help> [--goal "..." | --issue N] [--stage stage]
+```
+
 ## `daemon`
 
 Autonomous issue-watching pipeline daemon backed by durable WorkQueue & RunJournal
@@ -258,6 +274,22 @@ DESCRIPTION
 
 EXIT CODES
   0  retry      3  escalate      1  could not read or decide (fails closed)      2  usage error
+```
+
+## `fix`
+
+Bulk fix across multiple repositories in parallel
+
+```text
+shipwright fix "goal" --repos dir1,dir2 [--pipeline fast] [--dry-run] [--status]
+```
+
+## `fleet`
+
+Multi-repo daemon orchestration, dashboard, and aggregate metrics
+
+```text
+shipwright fleet <start|stop|status|metrics|discover|init|help> [--config path]
 ```
 
 ## `gates`
@@ -467,6 +499,14 @@ Autonomous delivery pipeline (intake -> plan -> build -> test -> review -> PR)
 
 ```text
 shipwright pipeline <start|resume|status|abort|approve|list|show> [options]
+```
+
+## `pr`
+
+Autonomous PR lifecycle management (review, merge, cleanup, status, patrol)
+
+```text
+shipwright pr <review|merge|cleanup|status|patrol|help> [number]
 ```
 
 ## `proof`

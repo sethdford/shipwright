@@ -234,3 +234,54 @@ export async function gitPushHead(
   });
   return push.exitCode === 0 && !push.timedOut ? ok("done") : err(classifyGhError(push));
 }
+
+export function fencedOutcome(
+  sideEffects: SideEffects | undefined,
+  fence: FenceToken,
+  key: IdempotencyKey,
+  act: () => Promise<Result<WriteOutcome, AdapterError>>,
+): Promise<Result<WriteOutcome, AdapterError>> {
+  return runFencedWrite(
+    sideEffects,
+    fence,
+    key,
+    () => "unchanged" as const,
+    async () => {
+      const o = await act();
+      return o.ok ? ok({ value: o.value, record: { outcome: o.value } }) : o;
+    },
+  );
+}
+
+export function validatedPushCommit(
+  sideEffects: SideEffects | undefined,
+  runner: ProcessRunner,
+  fence: FenceToken,
+  key: IdempotencyKey,
+  repoDir: string,
+  branch: string,
+  sha: string,
+): Promise<Result<WriteOutcome, AdapterError>> {
+  if (!FULL_SHA.test(sha) || !BRANCH_NAME.test(branch)) {
+    return Promise.resolve(
+      err({ kind: "failed", message: `refusing push of ${sha} to ${branch}` }),
+    );
+  }
+  return fencedOutcome(sideEffects, fence, key, () => gitPushRef(runner, repoDir, branch, sha));
+}
+
+export function validatedPushBranch(
+  sideEffects: SideEffects | undefined,
+  runner: ProcessRunner,
+  fence: FenceToken,
+  key: IdempotencyKey,
+  repoDir: string,
+  branch: string,
+): Promise<Result<WriteOutcome, AdapterError>> {
+  if (!BRANCH_NAME.test(branch)) {
+    return Promise.resolve(
+      err({ kind: "failed", message: `refusing push to invalid branch ${branch}` }),
+    );
+  }
+  return fencedOutcome(sideEffects, fence, key, () => gitPushHead(runner, repoDir, branch));
+}

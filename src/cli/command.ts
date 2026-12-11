@@ -1,14 +1,16 @@
 import type {
   AgentWorktreePort,
+  ContextPorts,
   DeliveryPorts,
   LoopPorts,
   PipelinePorts,
   StewardPorts,
 } from "../contexts/delivery";
 import type { RepoDocs } from "../contexts/governance";
+import type { CiPorts, PrLifecyclePorts } from "../contexts/integrations";
 import type { LineChannel, RepoModelPorts, RoutingPorts } from "../contexts/intelligence";
 import type { ObservabilityPorts } from "../contexts/observability";
-import type { DaemonPorts, SafetyPorts } from "../contexts/orchestration";
+import type { DaemonPorts, FixPorts, FleetPorts, SafetyPorts } from "../contexts/orchestration";
 import type { AcceptancePorts } from "../contexts/planning";
 import type { EnvPorts } from "../contexts/platform";
 import type { BenchFactory, ProofPorts, QualityPorts, VerifierPorts } from "../contexts/quality";
@@ -62,6 +64,16 @@ export interface CommandContext {
   readonly loop: () => LoopPorts;
   /** Durable pipeline ports for `shipwright pipeline`, built on first call. */
   readonly pipeline: () => PipelinePorts;
+  /** Multi-repo fix ports for `shipwright fix`, built on first call. */
+  readonly fix: () => FixPorts;
+  /** Fleet orchestration ports for `shipwright fleet`, built on first call. */
+  readonly fleet: () => FleetPorts;
+  /** PR lifecycle ports for `shipwright pr`, built on first call. */
+  readonly pr: () => PrLifecyclePorts;
+  /** CI/CD orchestration ports for `shipwright ci`, built on first call. */
+  readonly ci: () => CiPorts;
+  /** Delivery context gathering ports for `shipwright context`, built on first call. */
+  readonly context: () => ContextPorts;
 }
 
 /** Metadata is the single source for help text and docs/reference/cli.md. */

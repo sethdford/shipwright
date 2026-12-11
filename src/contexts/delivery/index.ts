@@ -1,5 +1,6 @@
 export type { EarlyStopReport } from "./application/adaptive";
 export type { AttemptResult, TournamentRequest } from "./application/attempts";
+export { type ContextOutputIO, runContextCommand } from "./application/context";
 export type { JudgeResult } from "./application/judging";
 export { type LoopResult, runLoop } from "./application/loop";
 export { type PipelineRunResult, runPipelineCommand } from "./application/pipeline";
@@ -29,6 +30,7 @@ export {
   runWorktreeAction,
   type WorktreeOutput,
 } from "./application/worktree";
+export type { ContextFilePreview, ContextMergedPr, ContextPorts } from "./context-ports";
 export { planBudget, TOURNAMENT_LIMITS } from "./domain/budget";
 export { isTestPath, renderMatrix, type TestMatrix } from "./domain/cross-tests";
 export {

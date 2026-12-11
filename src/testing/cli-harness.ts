@@ -1,15 +1,17 @@
 import type { CliIO, CommandContext } from "../cli/command";
 import type {
   AgentWorktreePort,
+  ContextPorts,
   DeliveryPorts,
   LoopPorts,
   PipelinePorts,
   StewardPorts,
 } from "../contexts/delivery";
 import type { RepoDocs } from "../contexts/governance";
+import type { CiPorts, PrLifecyclePorts } from "../contexts/integrations";
 import type { LineChannel, RepoModelPorts, RoutingPorts } from "../contexts/intelligence";
 import type { ObservabilityPorts } from "../contexts/observability";
-import type { DaemonPorts, SafetyPorts } from "../contexts/orchestration";
+import type { DaemonPorts, FixPorts, FleetPorts, SafetyPorts } from "../contexts/orchestration";
 import type { AcceptancePorts } from "../contexts/planning";
 import type { EnvPorts } from "../contexts/platform";
 import type { BenchFactory, ProofPorts, QualityPorts, VerifierPorts } from "../contexts/quality";
@@ -57,6 +59,11 @@ export interface HarnessPorts {
   readonly daemon?: DaemonPorts;
   readonly loop?: LoopPorts;
   readonly pipeline?: PipelinePorts;
+  readonly fix?: FixPorts;
+  readonly fleet?: FleetPorts;
+  readonly pr?: PrLifecyclePorts;
+  readonly ci?: CiPorts;
+  readonly context?: ContextPorts;
 }
 
 /** A command context. Each port getter throws unless the test gave it (commands that use none need none). */
@@ -90,5 +97,10 @@ export function commandContext(
     daemon: given(ports.daemon, "daemon ports"),
     loop: given(ports.loop, "loop ports"),
     pipeline: given(ports.pipeline, "pipeline ports"),
+    fix: given(ports.fix, "fix ports"),
+    fleet: given(ports.fleet, "fleet ports"),
+    pr: given(ports.pr, "pr lifecycle ports"),
+    ci: given(ports.ci, "ci ports"),
+    context: given(ports.context, "context ports"),
   };
 }
