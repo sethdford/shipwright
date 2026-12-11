@@ -774,7 +774,7 @@ Most commands are bash. The dashboard server and the commands routed through `ru
 | `scripts/sw-context-test.sh` | 222 | Context Engine for Pipeline Stages tests |
 | `scripts/sw-convergence-test.sh` | 326 | Unit tests for convergence detection |
 | `scripts/sw-cost-test.sh` | 276 | Validate token usage & cost intelligence |
-| `scripts/sw-daemon-test.sh` | 1968 | Unit tests for daemon metrics, health, alerting |
+| `scripts/sw-daemon-test.sh` | 2021 | Unit tests for daemon metrics, health, alerting |
 | `scripts/sw-dashboard-e2e-test.sh` | 593 | full live validation |
 | `scripts/sw-dashboard-test.sh` | 251 | validates dashboard structure |
 | `scripts/sw-db-test.sh` | 989 | SQLite Persistence Layer Test Suite |
