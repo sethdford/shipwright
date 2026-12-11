@@ -7100,3 +7100,7 @@
 {"ts":"2026-12-11T08:06:09Z","ts_epoch":1796976369,"type":"strategic.issue_refused","title":"Enqueue GitHub webhook and label events into the WorkQueue (step 1 of #8825): durable intake adapter"}
 {"ts":"2026-12-11T08:06:09Z","ts_epoch":1796976369,"type":"strategic.cycle_complete","issues_created":0,"issues_skipped":3}
 {"ts":"2026-12-11T12:05:28Z","ts_epoch":1796990728,"type":"hygiene_platform_refactor","hardcoded":45,"fallback":70,"todo":53}
+{"ts":"2026-12-11T16:04:04Z","ts_epoch":1797005044,"type":"hygiene_platform_refactor","hardcoded":45,"fallback":70,"todo":53}
+{"ts":"2026-12-11T16:04:51Z","ts_epoch":1797005091,"type":"strategic.issue_refused","title":"Loop blast-radius guard: fail the build stage when a diff deletes far more than the task scope allows"}
+{"ts":"2026-12-11T16:04:54Z","ts_epoch":1797005094,"type":"strategic.issue_refused","title":"Port `shipwright worktree` and `fleet` state to the SQLite RunJournal and retire their ad-hoc JSON files"}
+{"ts":"2026-12-11T16:04:55Z","ts_epoch":1797005095,"type":"strategic.cycle_complete","issues_created":0,"issues_skipped":3}
