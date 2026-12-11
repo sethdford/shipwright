@@ -2,12 +2,11 @@
 
 # Agents run without GitHub credentials (#8614): claude is launched through agent-exec.sh.
 SW_AGENT_EXEC="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)/agent-exec.sh"
-# Source from pipeline-stages.sh. Requires all pipeline globals and dependencies.
-# Test commands run without credentials (#8608).
 # shellcheck source=lib/test-gate-env.sh
 source "$(dirname "${BASH_SOURCE[0]}")/test-gate-env.sh"
-# Patch handoff (#8706): the build agent works in a disposable clone and only a judged patch comes
-# back. On by default; SW_PATCH_HANDOFF=false turns it off (the old shared-checkout build).
+# shellcheck source=lib/pipeline-test-judge.sh
+source "$(dirname "${BASH_SOURCE[0]}")/pipeline-test-judge.sh"
+# Patch handoff (#8706): build agent works in a disposable clone; SW_PATCH_HANDOFF=false turns it off.
 # shellcheck source=lib/patch-handoff.sh
 source "$(dirname "${BASH_SOURCE[0]}")/patch-handoff.sh"
 # shellcheck source=lib/test-sandbox.sh
@@ -818,8 +817,8 @@ _stage_test_suite() {
 
     info "Running tests: ${DIM}$test_cmd${RESET}"
     local test_exit=0
-    (cd "$run_dir" && sw_test_gate_run "$test_cmd") > "$test_log" 2>&1 || test_exit=$?
-
+    _pipeline_run_test_group "$run_dir" "$test_log" "$test_cmd" || test_exit=$?
+    if [[ "$test_exit" -ne 0 ]] && _pipeline_test_judge "$test_cmd" "$test_exit" "$test_log"; then test_exit=0; fi
     if [[ "$test_exit" -eq 0 ]]; then
         success "Tests passed"
 

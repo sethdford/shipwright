@@ -2,6 +2,8 @@
 # Source from sw-daemon.sh. Requires state, helpers.
 [[ -n "${_DAEMON_FAILURE_LOADED:-}" ]] && return 0
 _DAEMON_FAILURE_LOADED=1
+# shellcheck source=lib/daemon-failure-tampering.sh
+source "$(dirname "${BASH_SOURCE[0]}")/daemon-failure-tampering.sh"
 
 # Defaults for variables normally set by sw-daemon.sh (safe under set -u).
 DAEMON_DIR="${DAEMON_DIR:-${HOME}/.shipwright}"
@@ -84,12 +86,8 @@ classify_failure() {
     fi
     local tail_content
     tail_content=$(tail -200 "$log_path" 2>/dev/null || true)
-    # The text every rule sees, the same normalization as the TypeScript classifier (evidence.ts, #8696): ANSI colour
-    # codes, the gh log prefix (`job<TAB>step<TAB>timestamp `, BOM allowed), a trailing CR and a leading BOM removed;
-    # a lone CR, U+2028 and U+2029 become line breaks; model prose and loop commit lines are dropped. Every sed, awk
-    # and grep here runs under LC_ALL=C, so the caller's locale cannot change a match: BSD sed aborts on an invalid
-    # UTF-8 byte in a UTF-8 locale, and GNU grep -i folds `ı` to `i` there. The patterns are byte-exact, and their
-    # glyphs are literal byte sequences.
+    _daemon_is_tampering_refused "$log_path" "$tail_content" && { echo "tampering_refused"; return; }
+    # Normalize like evidence.ts (#8696) under LC_ALL=C for byte-exact patterns.
     local esc tab cr bom
     esc="$(printf '\033')"
     tab="$(printf '\t')"
@@ -320,7 +318,7 @@ DAEMON_CONSECUTIVE_FAILURE_COUNT=0
 get_max_retries_for_class() {
     local class="${1:-unknown}"
     case "$class" in
-        auth_error|invalid_issue|contamination) echo 0 ;;
+        auth_error|invalid_issue|contamination|tampering_refused) echo 0 ;;
         api_error)                echo "${MAX_RETRIES_API_ERROR:-4}" ;;
         context_exhaustion)       echo "${MAX_RETRIES_CONTEXT_EXHAUSTION:-2}" ;;
         build_failure)           echo "${MAX_RETRIES_BUILD:-2}" ;;
@@ -477,21 +475,17 @@ daemon_on_failure() {
             auth_error)
                 daemon_log ERROR "Auth error for issue #${issue_num} — skipping retry"
                 emit_event "daemon.skip_retry" "issue=$issue_num" "reason=auth_error"
-                if [[ "$NO_GITHUB" != "true" ]]; then
-                    gh issue edit "$issue_num" ${gh_repo_args[@]+"${gh_repo_args[@]}"} --add-label "pipeline/auth-error" 2>/dev/null || true
-                fi
-                ;;
+                [[ "$NO_GITHUB" != "true" ]] && gh issue edit "$issue_num" ${gh_repo_args[@]+"${gh_repo_args[@]}"} --add-label "pipeline/auth-error" 2>/dev/null || true ;;
             contamination)
                 daemon_log ERROR "Contamination for issue #${issue_num} — skipping retry (a retry repeats real side effects)"
-                emit_event "daemon.skip_retry" "issue=$issue_num" "reason=contamination"
-                ;;
+                emit_event "daemon.skip_retry" "issue=$issue_num" "reason=contamination" ;;
+            tampering_refused)
+                daemon_log ERROR "Pipeline refused for issue #${issue_num}: the checkout was altered — skipping retry (a person must check it)"
+                emit_event "daemon.skip_retry" "issue=$issue_num" "reason=tampering_refused" ;;
             invalid_issue)
                 daemon_log ERROR "Invalid issue #${issue_num} — skipping retry"
                 emit_event "daemon.skip_retry" "issue=$issue_num" "reason=invalid_issue"
-                if [[ "$NO_GITHUB" != "true" ]]; then
-                    gh issue comment "$issue_num" ${gh_repo_args[@]+"${gh_repo_args[@]}"} --body "Pipeline skipped retry: issue appears invalid or has no body." 2>/dev/null || true
-                fi
-                ;;
+                [[ "$NO_GITHUB" != "true" ]] && gh issue comment "$issue_num" ${gh_repo_args[@]+"${gh_repo_args[@]}"} --body "Pipeline skipped retry: issue appears invalid or has no body." 2>/dev/null || true ;;
             *)
                 # Retryable failures — per-class max retries and escalation
                 local effective_max
@@ -646,14 +640,11 @@ _Escalation: $(if [[ "$retry_count" -eq 1 ]]; then echo "upgraded model + increa
 
 # _daemon_report_final_failure <issue> <exit_code> <duration> <repo> <failure_class> <final_reason>
 _daemon_report_final_failure() {
-    local issue_num="$1"
-    local exit_code="$2"
-    local duration="${3:-}"
-    local repo_full_name="${4:-}"
-    local failure_class="${5:-unknown}"
-    local final_reason="${6:-exhausted}"
+    local issue_num="$1" exit_code="$2" duration="${3:-}" repo_full_name="${4:-}"
+    local failure_class="${5:-unknown}" final_reason="${6:-exhausted}"
     local gh_repo_args=()
     [[ -n "$repo_full_name" ]] && gh_repo_args=(--repo "$repo_full_name")
+    _daemon_failure_report_copy "$failure_class" "$issue_num"
 
     # PM agent: record failure for learning (only when we're done with this issue)
     if [[ -x "$SCRIPT_DIR/sw-pm.sh" ]]; then
@@ -713,9 +704,9 @@ _daemon_report_final_failure() {
             retry_info="| Retries | ${final_count} / ${final_max} (${final_reason}) |"
         fi
 
-        gh issue comment "$issue_num" ${gh_repo_args[@]+"${gh_repo_args[@]}"} --body "## ❌ Pipeline Failed
+        gh issue comment "$issue_num" ${gh_repo_args[@]+"${gh_repo_args[@]}"} --body "${_DF_FAIL_TITLE}
 
-The autonomous pipeline encountered an error.
+${_DF_FAIL_INTRO}
 
 | Field | Value |
 |-------|-------|
@@ -733,10 +724,10 @@ ${log_tail}
 
 </details>
 
-_Re-add the \`${WATCH_LABEL}\` label to retry._" 2>/dev/null || true
+${_DF_FAIL_FOOTER}" 2>/dev/null || true
     fi
 
-    notify "Pipeline Failed — Issue #${issue_num}" \
+    notify "${_DF_NOTIFY_TITLE:-Pipeline Failed — Issue #${issue_num}}" \
         "Exit code: ${exit_code}, Duration: ${duration:-unknown}" "error"
     "$SCRIPT_DIR/sw-tracker.sh" notify "failed" "$issue_num" "Exit code: ${exit_code}, Duration: ${duration:-unknown}" 2>/dev/null || true
 }

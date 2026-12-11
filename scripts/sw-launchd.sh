@@ -116,12 +116,27 @@ StandardError=journal
 SyslogIdentifier=${unit_name}
 Environment="PATH=/usr/local/bin:/usr/bin:/bin:/opt/homebrew/bin:\$HOME/.local/bin"
 Environment="HOME=\$HOME"
+Environment="LANG=C.UTF-8"
 
 [Install]
 WantedBy=default.target
 EOF
 
     chmod 644 "$output_file"
+}
+
+_plist_env_xml() {
+    cat <<ENVEOF
+    <key>EnvironmentVariables</key>
+    <dict>
+        <key>PATH</key>
+        <string>/opt/homebrew/bin:\$HOME/.local/bin:/usr/local/bin:/usr/bin:/bin:/usr/sbin:/sbin</string>
+        <key>HOME</key>
+        <string>\$HOME</string>
+        <key>LANG</key>
+        <string>en_US.UTF-8</string>
+    </dict>
+ENVEOF
 }
 
 # ─── Install Command ─────────────────────────────────────────────────────────
@@ -185,13 +200,7 @@ cmd_install_macos() {
     <string>${LOG_DIR}/daemon.stdout.log</string>
     <key>StandardErrorPath</key>
     <string>${LOG_DIR}/daemon.stderr.log</string>
-    <key>EnvironmentVariables</key>
-    <dict>
-        <key>PATH</key>
-        <string>/opt/homebrew/bin:\$HOME/.local/bin:/usr/local/bin:/usr/bin:/bin:/usr/sbin:/sbin</string>
-        <key>HOME</key>
-        <string>\$HOME</string>
-    </dict>
+$(_plist_env_xml)
 </dict>
 </plist>
 EOF
@@ -232,13 +241,7 @@ EOF
     <string>${LOG_DIR}/dashboard.stdout.log</string>
     <key>StandardErrorPath</key>
     <string>${LOG_DIR}/dashboard.stderr.log</string>
-    <key>EnvironmentVariables</key>
-    <dict>
-        <key>PATH</key>
-        <string>/opt/homebrew/bin:\$HOME/.local/bin:/usr/local/bin:/usr/bin:/bin:/usr/sbin:/sbin</string>
-        <key>HOME</key>
-        <string>\$HOME</string>
-    </dict>
+$(_plist_env_xml)
 </dict>
 </plist>
 EOF
@@ -271,13 +274,7 @@ EOF
     <string>${LOG_DIR}/connect.log</string>
     <key>StandardErrorPath</key>
     <string>${LOG_DIR}/connect.err</string>
-    <key>EnvironmentVariables</key>
-    <dict>
-        <key>PATH</key>
-        <string>/opt/homebrew/bin:\$HOME/.local/bin:/usr/local/bin:/usr/bin:/bin:/usr/sbin:/sbin</string>
-        <key>HOME</key>
-        <string>\$HOME</string>
-    </dict>
+$(_plist_env_xml)
 </dict>
 </plist>
 EOF
