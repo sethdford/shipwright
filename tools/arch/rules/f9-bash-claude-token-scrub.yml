@@ -14,7 +14,7 @@ id: F9-bash-claude-token-scrub
 language: Bash
 severity: error
 metadata: { owner: "@sethdford", docs: "docs/architecture.md#fitness-rules" }
-message: "F9: claude must not inherit GitHub tokens. Run it as \"$SW_AGENT_EXEC\" claude … (scripts/lib/agent-exec.sh), or as env -u GH_TOKEN -u GITHUB_TOKEN -u GH_ENTERPRISE_TOKEN claude …."
+message: 'F9: claude must not inherit GitHub tokens. Run it as "$SW_AGENT_EXEC" claude … (scripts/lib/agent-exec.sh), or as env -u GH_TOKEN -u GITHUB_TOKEN -u GH_ENTERPRISE_TOKEN claude ….'
 files:
   - "scripts/**/*.sh"
   - "scripts/sw"
@@ -28,8 +28,16 @@ rule:
         - kind: command
           any:
             - has: { field: name, regex: '^[\\"'']*(.*/)?claude["'']?$' }
-            - has: { field: name, regex: '^"?\$\{?((?i:claude)|[A-Za-z_]*(?i:claude)_?(?i:bin|binary|cmd|cli|path|exe))\}?"?$' }
-            - has: { field: name, regex: '^"?\$\(\s*(command\s+-[vV]\s+|which\s+|type\s+(-p\s+)?)?["'']?(.*/)?claude["'']?\s*\)"?$' }
+            - has:
+                {
+                  field: name,
+                  regex: '^"?\$\{?((?i:claude)|[A-Za-z_]*(?i:claude)_?(?i:bin|binary|cmd|cli|path|exe))\}?"?$',
+                }
+            - has:
+                {
+                  field: name,
+                  regex: '^"?\$\(\s*(command\s+-[vV]\s+|which\s+|type\s+(-p\s+)?)?["'']?(.*/)?claude["'']?\s*\)"?$',
+                }
             - has: { field: name, regex: '^"?\$\{[^}]*(?i:claude)[^}]*\}"?$' }
             - has: { field: name, regex: '^"?`[^`]*(?i:claude)[^`]*`"?$' }
             - all:
@@ -54,12 +62,12 @@ rule:
                       regex: '^"?\$\{?SW_AGENT_EXEC\}?"?$'
                 - not:
                     all:
-                      - has: { field: name, regex: '^command$' }
-                      - has: { kind: word, regex: '^-[vV]$' }
+                      - has: { field: name, regex: "^command$" }
+                      - has: { kind: word, regex: "^-[vV]$" }
             - all:
                 - has:
                     field: name
-                    regex: '^(bash|sh|zsh|dash|ksh|eval|timeout|gtimeout|nohup|sudo|doas|env|nice|exec|command|xargs|time|stdbuf|setsid)$'
+                    regex: "^(bash|sh|zsh|dash|ksh|eval|timeout|gtimeout|nohup|sudo|doas|env|nice|exec|command|xargs|time|stdbuf|setsid)$"
                 - any:
                     - has:
                         kind: string
@@ -80,9 +88,9 @@ rule:
         all:
           - has:
               kind: word
-              regex: '^(--unset=)?GH_TOKEN$'
+              regex: "^(--unset=)?GH_TOKEN$"
               precedes: { stopBy: end, regex: '^["'']?(.*/)?claude["'']?$' }
           - has:
               kind: word
-              regex: '^(--unset=)?GITHUB_TOKEN$'
+              regex: "^(--unset=)?GITHUB_TOKEN$"
               precedes: { stopBy: end, regex: '^["'']?(.*/)?claude["'']?$' }

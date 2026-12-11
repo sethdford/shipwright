@@ -76,7 +76,7 @@ invalid:
   - 'run({ argv: ["gh", "-R", repo, "pr", "merge", "1"] });'
   - 'run({ argv: ["gh", ...base, "issue", "close", "1"] });'
   - "run({ argv: ['gh', 'issue', 'create'] });"
-  - 'run({ argv: [`gh`, `issue`, `create`] });'
+  - "run({ argv: [`gh`, `issue`, `create`] });"
   - 'run({ argv: ["gh", `pr`, "merge"] });'
   - 'gh(["issue", "create", "--title", t]);'
   - 'gh(["pr", "merge", "1"]);'

@@ -47,7 +47,7 @@ rule:
                 all:
                   - has:
                       field: key
-                      regex: '^shell$'
+                      regex: "^shell$"
                   - not:
                       has:
                         field: value
@@ -94,6 +94,6 @@ rule:
             kind: identifier
         - has:
             field: name
-            regex: '^(?:exec|execSync|spawn|spawnSync|execFile|execFileSync)$'
+            regex: "^(?:exec|execSync|spawn|spawnSync|execFile|execFileSync)$"
     # Bun shell
     - pattern: Bun.$

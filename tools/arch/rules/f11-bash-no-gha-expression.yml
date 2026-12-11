@@ -5,7 +5,7 @@ id: F11-bash-no-gha-expression
 language: Bash
 severity: error
 metadata: { owner: "@sethdford", docs: "docs/architecture.md#fitness-rules" }
-message: "F11: no ${{ }} expression in scripts. Move the generated workflow into a checked-in .yml template (scanned by tools/arch/workflow-injection.ts), copy it instead of echoing it, and pass values through the step's env: block as \"$VAR\"."
+message: 'F11: no ${{ }} expression in scripts. Move the generated workflow into a checked-in .yml template (scanned by tools/arch/workflow-injection.ts), copy it instead of echoing it, and pass values through the step''s env: block as "$VAR".'
 files:
   - "scripts/**/*.sh"
   - "scripts/sw"

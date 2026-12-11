@@ -4,12 +4,12 @@ valid:
   - "perl -E 'say 1'"
   - "xargs -I % sh -c 'printf \"%s\\n\" \"$1\"' _ %"
   - "bash -c 'echo hi'"
-  - "bash -c 'run \"$1\"' _ \"$value\""
+  - 'bash -c ''run "$1"'' _ "$value"'
   - 'bash "$script" "$arg"'
   - 'bash -n "$file"'
   - 'echo "bash -c $x"'
   - "sh -c 'exit 0'"
-  - "python3 -c 'import sys; print(sys.argv[1])' \"$x\""
+  - 'python3 -c ''import sys; print(sys.argv[1])'' "$x"'
   - 'node "$script" "$arg"'
   - 'ssh "$host" uptime'
   - 'ssh -o ConnectTimeout=5 "${user}@${host}" "uptime"'
@@ -18,7 +18,7 @@ valid:
   - 'echo "$x" | grep -q foo'
   - 'printf "ok\n" | bash'
   - 'node -p "1 + 1"'
-  - "xargs -I{} sh -c 'echo \"$1\"' _ {}"
+  - 'xargs -I{} sh -c ''echo "$1"'' _ {}'
 invalid:
   - 'xargs -I%  sh -c "echo %"'
   - "xargs -I% sh -c 'echo %'"
@@ -28,7 +28,7 @@ invalid:
   - 'xargs -I % bash -c "echo %"'
   - 'bash -c "$handler_cmd"'
   - 'sh -c "echo $y"'
-  - 'bash -c $cmd'
+  - "bash -c $cmd"
   - 'out=$(bash -c "source \"$SCRIPT_DIR/lib.sh\"; f")'
   - 'timeout "$t" bash -c "$command_str"'
   - 'zsh -lc "$cmd"'

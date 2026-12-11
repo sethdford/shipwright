@@ -4,7 +4,7 @@
 id: F9-no-agent-privilege-tsx
 language: Tsx
 severity: error
-message: "F9: agents never get a GitHub token or a permission bypass. Use permissionMode \"dontAsk\" with a per-stage allowedTools list, build the agent env with agentEnv() (src/adapters/agent/agent-sdk-runner.ts), and route GitHub writes through GithubWriter."
+message: 'F9: agents never get a GitHub token or a permission bypass. Use permissionMode "dontAsk" with a per-stage allowedTools list, build the agent env with agentEnv() (src/adapters/agent/agent-sdk-runner.ts), and route GitHub writes through GithubWriter.'
 metadata:
   owner: "@sethdford"
   docs: "docs/architecture.md#fitness-rules"

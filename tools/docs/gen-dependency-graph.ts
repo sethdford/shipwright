@@ -70,17 +70,12 @@ export function renderGraph(edges: readonly Edge[]): string {
 }
 
 async function render(): Promise<string> {
-  const result = await cruise(
-    ["src"],
-    {
-      includeOnly: "^src/",
-      exclude: { path: ["\\.test\\.ts$", "^src/testing/"] },
-      tsPreCompilationDeps: true,
-      baseDir: ROOT,
-    },
-    undefined,
-    { tsConfig: { fileName: join(ROOT, "tsconfig.json") } },
-  );
+  const result = await cruise(["src"], {
+    includeOnly: "^src/",
+    exclude: { path: ["\\.test\\.ts$", "^src/testing/"] },
+    parser: "swc",
+    baseDir: ROOT,
+  });
   const output = result.output as unknown as { modules: CruisedModule[] };
   return renderGraph(layerEdges(output.modules));
 }

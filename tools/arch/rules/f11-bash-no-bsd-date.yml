@@ -24,15 +24,19 @@ utils:
   bsd-flag:
     kind: word
     any:
-      - regex: '^-[A-Za-z]*j[A-Za-z]*$'
-      - regex: '^-[A-Za-z]*r[A-Za-z]*$'
+      - regex: "^-[A-Za-z]*j[A-Za-z]*$"
+      - regex: "^-[A-Za-z]*r[A-Za-z]*$"
 rule:
   kind: command
   any:
     - all:
-        - has: { field: name, regex: '(^|/)date$' }
+        - has: { field: name, regex: "(^|/)date$" }
         - has: { matches: bsd-flag, stopBy: neighbor }
     - all:
-        - has: { field: name, regex: '(^|/)(command|builtin|sudo|env|nice|nohup|timeout|time|stdbuf|xargs)$' }
-        - has: { kind: word, regex: '(^|/)date$' }
+        - has:
+            {
+              field: name,
+              regex: "(^|/)(command|builtin|sudo|env|nice|nohup|timeout|time|stdbuf|xargs)$",
+            }
+        - has: { kind: word, regex: "(^|/)date$" }
         - has: { matches: bsd-flag, stopBy: neighbor }

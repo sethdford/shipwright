@@ -3,4 +3,4 @@ id: bash-download
 language: Bash
 rule:
   kind: command
-  has: { field: name, regex: '^(curl|wget)$' }
+  has: { field: name, regex: "^(curl|wget)$" }

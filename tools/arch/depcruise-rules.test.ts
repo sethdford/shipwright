@@ -93,7 +93,7 @@ async function violations(rules: IForbiddenRuleType[], dir: string): Promise<[st
     validate: true,
     ruleSet: { forbidden: rules },
     baseDir: root,
-    tsPreCompilationDeps: true,
+    parser: "swc",
   });
   const output = result.output as unknown as {
     summary: { violations: { rule: { name: string }; from: string }[] };

@@ -38,7 +38,7 @@ rule:
       has:
         field: function
         kind: identifier
-        regex: '^(exec|execSync|execFile|execFileSync|spawn|spawnSync|fork)$'
+        regex: "^(exec|execSync|execFile|execFileSync|spawn|spawnSync|fork)$"
     # Bun.spawn, Bun.$, Bun["spawn"], globalThis.Bun.spawn, and destructuring them out of Bun
     - kind: member_expression
       all:
@@ -58,14 +58,14 @@ rule:
     # is a runtime Bun call site, so a bare value is flagged. Type positions (typeof Bun) are not.
     - all:
         - kind: identifier
-        - regex: '^Bun$'
+        - regex: "^Bun$"
         - not: { inside: { kind: member_expression, field: object } }
         - not: { inside: { kind: type_query, stopBy: end } }
         - not: { inside: { kind: nested_type_identifier } }
     # Bun by a computed key of a global object: globalThis["Bun"], window["Bun"] (mirrors F5)
     - all:
         - kind: subscript_expression
-        - has: { field: object, regex: '^(globalThis|global|window|self)$' }
+        - has: { field: object, regex: "^(globalThis|global|window|self)$" }
         - has: { field: index, regex: '^["''`]?Bun["''`]?$' }
     # Importing spawn/$ from bun, or the whole module as a namespace
     - all:
@@ -90,9 +90,9 @@ rule:
             - pattern: import($S)
         - has: { field: arguments, has: { kind: string, regex: '^["'']((node:)?module)["'']$' } }
     - kind: identifier
-      regex: '^createRequire$'
+      regex: "^createRequire$"
     - kind: member_expression
-      has: { field: property, regex: '^createRequire$' }
+      has: { field: property, regex: "^createRequire$" }
     # require and import with a computed specifier (a variable, a template or a concatenation)
     - all:
         - any:

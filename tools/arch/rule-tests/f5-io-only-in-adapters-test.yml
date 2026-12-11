@@ -6,22 +6,22 @@ valid:
   - 'import type { Subprocess } from "bun";'
   - 'import type { Stats } from "node:fs";'
   - 'export type { Stats } from "node:fs";'
-  - 'let p: Bun.Subprocess;'
-  - 'type Spawn = typeof Bun.spawn;'
+  - "let p: Bun.Subprocess;"
+  - "type Spawn = typeof Bun.spawn;"
   - 'import { join } from "node:path";'
-  - 'const x = myProcess.env;'
+  - "const x = myProcess.env;"
   - 'const b = notBun.spawn(["ls"]);'
   # Type positions, harmless members, and locals that happen to be named `process`
-  - 'type B = typeof Bun;'
-  - 'type G = typeof globalThis;'
-  - 'const clone = globalThis.structuredClone;'
-  - 'const argv = process.argv;'
+  - "type B = typeof Bun;"
+  - "type G = typeof globalThis;"
+  - "const clone = globalThis.structuredClone;"
+  - "const argv = process.argv;"
   - 'import type { UserInfo } from "node:os";'
-  - 'const process = makeProcess();'
-  - 'function stop(process: Proc) { return process.pid; }'
-  - 'const run = (process?: Proc) => process?.pid;'
+  - "const process = makeProcess();"
+  - "function stop(process: Proc) { return process.pid; }"
+  - "const run = (process?: Proc) => process?.pid;"
   - 'const m = await import("./module");'
-  - 'type F = Function;'
+  - "type F = Function;"
 invalid:
   - 'import * as nm from "node:module"; const req = nm.createRequire(import.meta.url); req("child_process");'
   - 'import module from "node:module"; module.createRequire(import.meta.url);'
@@ -30,26 +30,26 @@ invalid:
   - 'import { runInNewContext } from "vm";'
   - 'import { createRequire } from "node:module";'
   - 'import { dlopen } from "bun:ffi";'
-  - 'const r = import.meta.require;'
+  - "const r = import.meta.require;"
   - 'window["fetch"]("https://x");'
   - 'self["process"].env;'
   - 'const f = globalThis["fetch"];'
   # Bun runtime APIs, any member
   - 'Bun.spawn(["ls"]);'
   - 'Bun.spawnSync(["ls"]);'
-  - 'await Bun.$`ls`;'
+  - "await Bun.$`ls`;"
   - 'Bun.file("x");'
   - 'await Bun.write("x", "y");'
-  - 'Bun.serve({ fetch() {} });'
-  - 'Bun.connect({});'
-  - 'Bun.listen({});'
-  - 'const e = Bun.env;'
-  - 'const s = Bun.stdin;'
-  - 'const run = Bun.spawn;'
+  - "Bun.serve({ fetch() {} });"
+  - "Bun.connect({});"
+  - "Bun.listen({});"
+  - "const e = Bun.env;"
+  - "const s = Bun.stdin;"
+  - "const run = Bun.spawn;"
   - 'globalThis.Bun.spawn(["ls"]);'
-  - 'const { spawn } = Bun;'
-  - 'let { $ } = Bun;'
-  - 'var { file } = Bun;'
+  - "const { spawn } = Bun;"
+  - "let { $ } = Bun;"
+  - "var { file } = Bun;"
   # "bun" module value imports
   - 'import { spawn } from "bun";'
   - 'import { $ } from "bun";'
@@ -58,11 +58,11 @@ invalid:
   - 'const bun = require("bun");'
   - 'const bun = await import("bun");'
   # process
-  - 'const e = process.env;'
+  - "const e = process.env;"
   - 'const e = process["env"];'
   - "const e = process['env'];"
-  - 'const { env } = process;'
-  - 'const p = globalThis.process;'
+  - "const { env } = process;"
+  - "const p = globalThis.process;"
   - 'import process from "process";'
   - 'import { env } from "node:process";'
   - 'import { env } from "process";'
@@ -80,31 +80,31 @@ invalid:
   - 'import fs = require("fs");'
   - 'export * from "node:fs";'
   # Evasion: aliasing a global, computed or optional access, the os module
-  - 'const b = Bun;'
-  - 'const run = (Bun as any).spawn;'
-  - 'use(Bun);'
-  - 'const p = process;'
-  - 'const g = globalThis;'
-  - 'const { process: p } = globalThis;'
+  - "const b = Bun;"
+  - "const run = (Bun as any).spawn;"
+  - "use(Bun);"
+  - "const p = process;"
+  - "const g = globalThis;"
+  - "const { process: p } = globalThis;"
   - 'const e = globalThis["process"];'
   - "const b = globalThis['Bun'];"
-  - 'const x = globalThis[name];'
-  - 'const p = globalThis?.process;'
-  - 'const p = global.process;'
-  - 'const f = window.fetch;'
-  - 'const e = import.meta.env;'
+  - "const x = globalThis[name];"
+  - "const p = globalThis?.process;"
+  - "const p = global.process;"
+  - "const f = window.fetch;"
+  - "const e = import.meta.env;"
   - 'import { homedir } from "node:os";'
   - 'import { userInfo } from "os";'
   - 'import * as os from "node:os";'
   - 'const os = require("os");'
   - 'const os = await import("node:os");'
   # Dynamic code and module loading the rule cannot see through
-  - 'const m = await import(name);'
-  - 'const m = require(`./${name}`);'
-  - 'const r = eval(src);'
-  - 'const r = (0, eval)(src);'
+  - "const m = await import(name);"
+  - "const m = require(`./${name}`);"
+  - "const r = eval(src);"
+  - "const r = (0, eval)(src);"
   - 'const f = Function("return process")();'
   - 'const f = new Function("x", body);'
   # Network and threads
   - 'const w = new Worker("./w.ts");'
-  - 'const ws = new WebSocket(url);'
+  - "const ws = new WebSocket(url);"

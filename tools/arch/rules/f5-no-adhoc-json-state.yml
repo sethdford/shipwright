@@ -27,19 +27,19 @@ rule:
     - kind: class_declaration
       has:
         field: name
-        regex: '^Jsonl?[A-Z]'
+        regex: "^Jsonl?[A-Z]"
     - all:
         - kind: call_expression
         - has:
             field: function
             any:
               - kind: identifier
-                regex: '^(writeFile|writeFileSync|appendFile|appendFileSync)$'
+                regex: "^(writeFile|writeFileSync|appendFile|appendFileSync)$"
               - pattern: Bun.write
               - kind: member_expression
                 has:
                   field: property
-                  regex: '^(writeFile|writeFileSync|appendFile|appendFileSync)$'
+                  regex: "^(writeFile|writeFileSync|appendFile|appendFileSync)$"
         - any:
             - has:
                 field: arguments

@@ -22,7 +22,10 @@ rule:
         - any:
             - all:
                 - has: { regex: '^["''`](issue|pr)["''`]$' }
-                - has: { regex: '^["''`](create|edit|comment|close|reopen|merge|review|lock|unlock|pin|unpin|develop|delete|transfer|ready|update-branch|revert)["''`]$' }
+                - has:
+                    {
+                      regex: '^["''`](create|edit|comment|close|reopen|merge|review|lock|unlock|pin|unpin|develop|delete|transfer|ready|update-branch|revert)["''`]$',
+                    }
             - all:
                 - has: { regex: '^["''`]label["''`]$' }
                 - has: { regex: '^["''`](create|edit|delete|clone)["''`]$' }
@@ -37,7 +40,10 @@ rule:
                 - has: { regex: '^["''`](rerun|cancel|delete)["''`]$' }
             - all:
                 - has: { regex: '^["''`]repo["''`]$' }
-                - has: { regex: '^["''`](edit|create|delete|rename|archive|unarchive|fork|sync)["''`]$' }
+                - has:
+                    {
+                      regex: '^["''`](edit|create|delete|rename|archive|unarchive|fork|sync)["''`]$',
+                    }
             - all:
                 - has: { regex: '^["''`](secret|variable)["''`]$' }
                 - has: { regex: '^["''`](set|delete|remove)["''`]$' }
@@ -56,7 +62,10 @@ rule:
                     # -XPOST, -X=POST, --method=PUT
                     - has: { regex: '^["''`](-X=?|--method=)(?i:POST|PATCH|PUT|DELETE)["''`]$' }
                     # Field and input flags make gh send a request body (default method POST).
-                    - has: { regex: '^["''`](-[fF].*|--field(=.*)?|--raw-field(=.*)?|--input(=.*)?)["''`]$' }
+                    - has:
+                        {
+                          regex: '^["''`](-[fF].*|--field(=.*)?|--raw-field(=.*)?|--input(=.*)?)["''`]$',
+                        }
                     - has: { regex: '(?i)\bmutation\b' }
     - all:
         - has: { nthChild: 1, regex: '^["''`](issue|pr|label)["''`]$' }
