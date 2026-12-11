@@ -1,0 +1,101 @@
+import { existsSync, mkdtempSync, rmSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { dirname, join } from "node:path";
+import type { PatchHandoffPort } from "../../contexts/delivery";
+import type { AdapterError, ProcessRunner } from "../../shared/kernel/ports";
+import { err, ok, type Result } from "../../shared/kernel/result";
+import { runOrFail } from "../process/run-or-fail";
+import { definedEnv } from "./git-loop-ops";
+
+const HANDOFF_TIMEOUT_MS = 120_000;
+
+/**
+ * ADR-0011 patch handoff adapter delegating to `scripts/lib/patch-handoff.sh`.
+ * Runs agent builds in a disposable clone (`handoff_prepare`) and crosses back into the trusted
+ * checkout only via `handoff_export` -> `handoff_judge` -> `handoff_apply`.
+ */
+export class ScriptPatchHandoff implements PatchHandoffPort {
+  private readonly env: Readonly<Record<string, string>>;
+
+  constructor(
+    private readonly runner: ProcessRunner,
+    env: Readonly<Record<string, string | undefined>>,
+    private readonly scriptDir: string,
+    private readonly fallbackScriptDir?: string,
+  ) {
+    this.env = definedEnv(env);
+  }
+
+  async prepare(trustedRepo: string, baseSha: string): Promise<Result<string, AdapterError>> {
+    const lib = this.libPath();
+    if (!existsSync(lib)) {
+      return err({ kind: "not_found", message: `patch-handoff.sh not found at ${lib}` });
+    }
+    const parent = mkdtempSync(join(tmpdir(), "sw-build-"));
+    const agentDir = join(parent, "agent");
+    const r = await runOrFail(this.runner, {
+      argv: [
+        "bash",
+        "-c",
+        'set -euo pipefail; source "$1"; handoff_prepare "$2" "$3" "$4"',
+        "_",
+        lib,
+        trustedRepo,
+        baseSha,
+        agentDir,
+      ],
+      env: this.env,
+      timeoutMs: HANDOFF_TIMEOUT_MS,
+    });
+    if (r.exitCode !== 0) {
+      rmSync(parent, { recursive: true, force: true });
+      return err({
+        kind: "failed",
+        message: r.stderr.trim() || r.stdout.trim() || "handoff_prepare failed",
+      });
+    }
+    return ok(agentDir);
+  }
+
+  async exportAndApply(
+    trustedRepo: string,
+    baseSha: string,
+    agentDir: string,
+    commitMessage: string,
+  ): Promise<Result<{ readonly applied: boolean; readonly sha?: string }, AdapterError>> {
+    const lib = this.libPath();
+    const script = [
+      "set -euo pipefail",
+      'source "$1"',
+      'patch_file="$(mktemp)"',
+      "trap 'rm -f \"$patch_file\"' EXIT",
+      'handoff_export "$2" "$3" "$4" "$patch_file"',
+      'if [[ ! -s "$patch_file" ]]; then echo "EMPTY"; exit 0; fi',
+      'handoff_apply "$4" "$3" "$patch_file" "$5"',
+    ].join("; ");
+    const r = await runOrFail(this.runner, {
+      argv: ["bash", "-c", script, "_", lib, agentDir, baseSha, trustedRepo, commitMessage],
+      env: this.env,
+      timeoutMs: HANDOFF_TIMEOUT_MS,
+    });
+    if (r.exitCode !== 0) {
+      return err({
+        kind: "failed",
+        message: r.stderr.trim() || r.stdout.trim() || "patch handoff failed",
+      });
+    }
+    const last = r.stdout.trim().split("\n").pop()?.trim() ?? "";
+    if (last === "EMPTY") return ok({ applied: false });
+    return ok({ applied: true, sha: last });
+  }
+
+  async cleanup(agentDir: string): Promise<void> {
+    rmSync(dirname(agentDir), { recursive: true, force: true });
+  }
+
+  private libPath(): string {
+    const primary = join(this.scriptDir, "lib", "patch-handoff.sh");
+    if (existsSync(primary) || !this.fallbackScriptDir) return primary;
+    return join(this.fallbackScriptDir, "lib", "patch-handoff.sh");
+  }
+}

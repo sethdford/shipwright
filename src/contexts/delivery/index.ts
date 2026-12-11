@@ -1,6 +1,8 @@
 export type { EarlyStopReport } from "./application/adaptive";
 export type { AttemptResult, TournamentRequest } from "./application/attempts";
 export type { JudgeResult } from "./application/judging";
+export { type LoopResult, runLoop } from "./application/loop";
+export { type PipelineRunResult, runPipelineCommand } from "./application/pipeline";
 export {
   BUILDER_TOOLS,
   GRADER_INSTRUCTIONS,
@@ -36,6 +38,79 @@ export {
   type StopProbe,
   wouldStopAt,
 } from "./domain/early-stop";
+export {
+  type LoopEffort,
+  type LoopOptions,
+  type LoopParseResult,
+  parseLoopArgs,
+  renderLoopHelp,
+} from "./domain/loop-args";
+export {
+  computeVelocityAvg,
+  detectStuckness,
+  type ExtractedClaudeOutput,
+  evaluateMaxIterations,
+  extractClaudeOutput,
+  hasCompletionSignal,
+  type LoopRunState,
+  type LoopStatus,
+  type MaxIterationDecision,
+  type StucknessInput,
+  type StucknessResult,
+  type StucknessSample,
+} from "./domain/loop-convergence";
+export {
+  buildLoopPrompt,
+  detectSecretLeak,
+  evaluateTestGateDiff,
+  type LoopPromptContext,
+  type ParsedLoopState,
+  parseLoopStateMarkdown,
+  renderLoopStateMarkdown,
+  type TestGateDiffVerdict,
+} from "./domain/loop-state";
+export {
+  parsePipelineArgs,
+  renderPipelineHelp,
+  validateModelFlags,
+} from "./domain/pipeline-args";
+export {
+  classifyQualityFindings,
+  compactGoal,
+  type DecideOutcome,
+  DOMAIN_VERSION,
+  decide,
+  extractChecklistFromPlan,
+  extractDodFromPlan,
+  parseTemplateJson,
+  type QualityClassification,
+  shouldSkipStage,
+  slugifyBranch,
+  TEMPLATE_VERSION,
+  verifyStageArtifacts,
+} from "./domain/pipeline-machine";
+export {
+  type ParsedPipelineState,
+  parsePipelineStateMarkdown,
+  renderDryRun,
+  renderPipelineList,
+  renderPipelineShow,
+  renderPipelineStateMarkdown,
+  renderPipelineStatus,
+} from "./domain/pipeline-render";
+export type {
+  PipelineCommand,
+  PipelineEffect,
+  PipelineEvent,
+  PipelineStartOptions,
+  PipelineState,
+  PipelineStatus,
+  PipelineTemplate,
+  StageDefinition,
+  StageGate,
+  StageId,
+  StageStatus,
+} from "./domain/pipeline-types";
 export { INTEGRITY_CRITERIA, type Rubric, renderRubric } from "./domain/rubric";
 export { SELECTION_RULE, type Selection } from "./domain/selection";
 export { type BriefItem, type FixBrief, REPLIES_FILE } from "./domain/steward-brief";
@@ -66,6 +141,29 @@ export {
   type WorktreeAction,
   type WorktreeEntry,
 } from "./domain/worktree";
+export type {
+  BudgetChecker,
+  DailyBudgetStatus,
+  LoopGitPort,
+  LoopPorts,
+  TextArtifactStore,
+} from "./loop-ports";
+export type {
+  CreatedPullRequest,
+  CreatePullRequestInput,
+  DeliveryGithubWriter,
+  PatchHandoffPort,
+  PipelineBuildLoopRequest,
+  PipelineCostEntry,
+  PipelineCostRecorder,
+  PipelineGithubReader,
+  PipelineGitPort,
+  PipelineIssue,
+  PipelineLoopRunner,
+  PipelinePorts,
+  PipelinePreflightPort,
+  PipelineTemplateLoader,
+} from "./pipeline-ports";
 export type {
   CandidateVerifier,
   ChangeDiff,

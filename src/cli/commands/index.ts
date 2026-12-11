@@ -12,7 +12,9 @@ import { governanceCommand } from "./governance";
 import { helloCommand } from "./hello";
 import { intakeCommand } from "./intake";
 import { logsCommand } from "./logs";
+import { loopCommand } from "./loop";
 import { pauseCommand, pausedCommand, resumeCommand } from "./pause";
+import { pipelineCommand } from "./pipeline";
 import { proofCommand } from "./proof";
 import { repomodelCommand } from "./repomodel";
 import { routeCommand } from "./route";
@@ -51,6 +53,8 @@ export const commands: readonly Command[] = [
   statusCommand,
   vitalsCommand,
   daemonCommand,
+  loopCommand,
+  pipelineCommand,
 ];
 
 export function findCommand(

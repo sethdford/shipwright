@@ -2,6 +2,7 @@ import { join } from "node:path";
 import pkg from "../package.json";
 import { AgentSdkRunner, agentEnv } from "./adapters/agent/agent-sdk-runner";
 import { buildBenchFactory } from "./adapters/bench/bench-factory";
+import { buildLoopPorts, buildPipelinePorts } from "./adapters/delivery/build-delivery-runtime";
 import { buildEnvPorts as buildEnvAdapters } from "./adapters/env/build-env-ports";
 import { GitAcceptanceWorkspace } from "./adapters/git/git-acceptance-workspace";
 import { GitAgentWorktree } from "./adapters/git/git-agent-worktree";
@@ -204,6 +205,10 @@ function sharedPorts(
     observability: once(() => buildObservabilityPorts(env, join(import.meta.dir, ".."))),
     daemon: once(() =>
       buildDaemonPorts(env, process.cwd(), join(import.meta.dir, ".."), durability(), safety()),
+    ),
+    loop: once(() => buildLoopPorts(env, durability(), () => process.cwd())),
+    pipeline: once(() =>
+      buildPipelinePorts(env, durability(), () => process.cwd(), join(import.meta.dir, "..")),
     ),
   };
 }

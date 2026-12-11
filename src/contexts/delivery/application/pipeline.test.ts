@@ -1,0 +1,234 @@
+import { describe, expect, test } from "bun:test";
+import type { Durability } from "../../../shared/kernel/durability";
+import type { AgentRunner } from "../../../shared/kernel/ports";
+import { err, ok } from "../../../shared/kernel/result";
+import { createInMemoryDurability } from "../../../testing/in-memory-durability";
+import { parsePipelineArgs } from "../domain/pipeline-args";
+import type { PipelineTemplate } from "../domain/pipeline-types";
+import type { PipelineCostEntry, PipelinePorts } from "../pipeline-ports";
+import { runPipelineCommand } from "./pipeline";
+
+const TEMPLATE: PipelineTemplate = {
+  name: "standard",
+  description: "Standard pipeline",
+  defaults: { model: "opus", agents: 1 },
+  stages: [
+    { id: "intake", enabled: true, gate: "auto", config: {} },
+    { id: "plan", enabled: true, gate: "approve", config: {} },
+    { id: "build", enabled: true, gate: "auto", config: {} },
+    { id: "test", enabled: true, gate: "auto", config: {} },
+    { id: "review", enabled: true, gate: "auto", config: {} },
+    { id: "pr", enabled: true, gate: "auto", config: {} },
+  ],
+};
+
+function makePipelinePorts(
+  opts: {
+    durability?: Durability;
+    testResults?: readonly boolean[];
+    template?: PipelineTemplate;
+    issueLabels?: readonly string[];
+  } = {},
+) {
+  let clock = 1_700_000_000_000;
+  const durability = opts.durability ?? createInMemoryDurability(() => clock);
+  const artifacts = new Map<string, string>();
+  const recordedCosts: PipelineCostEntry[] = [];
+  const prCreated: string[] = [];
+  let testCall = 0;
+  let handoffApplied = 0;
+
+  const agent: AgentRunner = {
+    decide: async () =>
+      err({
+        kind: "execution",
+        message: "unused",
+        usage: { costUsd: 0, inputTokens: 0, outputTokens: 0, durationMs: 0 },
+      }),
+    runTask: async ({ prompt }) => {
+      const summary = prompt.includes("plan")
+        ? "# Plan\n### Task Checklist\n- [ ] Build\n### Definition of Done\n- [ ] Tests pass\n"
+        : "# Review\nLooks good.";
+      return ok({
+        summary,
+        usage: { costUsd: 0.1, inputTokens: 500, outputTokens: 150, durationMs: 10 },
+        turns: 1,
+        sessionId: "p-1",
+      });
+    },
+  };
+
+  const tpl = opts.template ?? TEMPLATE;
+  const ports: PipelinePorts = {
+    durability,
+    agent,
+    commands: {
+      run: async () => {
+        const passed = opts.testResults
+          ? (opts.testResults[Math.min(testCall++, opts.testResults.length - 1)] ?? true)
+          : true;
+        return ok({ passed, timedOut: false, tail: passed ? "ok" : "FAIL" });
+      },
+    },
+    git: {
+      isGitRepo: async () => true,
+      repoRoot: async () => ok("/repo"),
+      currentBranch: async () => ok("main"),
+      headSha: async () => ok("1111111111111111111111111111111111111111"),
+      checkoutNewBranch: async () => ok(undefined),
+      checkoutBranch: async () => ok(undefined),
+      detectTestCmd: async () => "bun test",
+      diffStat: async () => "src/feature.ts | 10 +++",
+    },
+    handoff: {
+      prepare: async () => ok("/tmp/scratch"),
+      exportAndApply: async () => {
+        handoffApplied++;
+        return ok({ applied: true, sha: "2222222222222222222222222222222222222222" });
+      },
+      cleanup: async () => {},
+    },
+    githubReader: {
+      isAvailable: async () => true,
+      getIssue: async (n) =>
+        ok({
+          number: n,
+          title: "JWT Auth",
+          body: "Add JWT",
+          labels: opts.issueLabels ?? ["feature"],
+        }),
+    },
+    githubWriter: {
+      createPullRequest: async (_f, _k, req) => {
+        const url = `https://github.com/org/repo/pull/${prCreated.length + 1}`;
+        prCreated.push(`${req.title}:${url}`);
+        return ok({ url, action: "done" });
+      },
+      commentOnIssue: async () => ok("done"),
+      editIssueLabels: async () => ok("done"),
+      pushBranch: async () => ok("done"),
+    },
+    artifacts: {
+      read: async (p) =>
+        artifacts.has(p) ? ok(artifacts.get(p) ?? "") : err({ kind: "not_found", message: p }),
+      write: async (p, t) => {
+        artifacts.set(p, t);
+        return ok(undefined);
+      },
+      exists: async (p) => artifacts.has(p),
+      remove: async (p) => {
+        artifacts.delete(p);
+        return ok(undefined);
+      },
+      list: async () => ok([...artifacts.keys()]),
+    },
+    templates: {
+      find: async () => ok({ path: `/templates/${tpl.name}.json`, template: tpl }),
+      list: async () => ok([tpl]),
+    },
+    loopRunner: { runBuildLoop: async () => ok({ output: "LOOP_COMPLETE" }) },
+    costs: {
+      record: async (entry) => {
+        recordedCosts.push(entry);
+      },
+    },
+    preflight: { check: async () => ok(undefined) },
+    now: () => (clock += 1000),
+    cwd: () => "/repo",
+  };
+
+  return {
+    ports,
+    durability,
+    artifacts,
+    recordedCosts,
+    prCreated,
+    getHandoffApplied: () => handoffApplied,
+  };
+}
+
+function mustParse(args: readonly string[]) {
+  const r = parsePipelineArgs(args);
+  if (!r.ok) throw new Error(r.error);
+  return r.value;
+}
+
+describe("runPipelineCommand (durable)", () => {
+  test("executes full pipeline with ADR-0011 handoff, fenced PR, cost recording, and cleanup", async () => {
+    const env = makePipelinePorts();
+    const out: string[] = [];
+    const res = await runPipelineCommand(
+      mustParse(["start", "--goal", "Add JWT", "--skip-gates"]),
+      env.ports,
+      (l) => out.push(l),
+    );
+    expect(res.ok && res.value.status === "complete" && res.value.exitCode === 0).toBe(true);
+    expect(env.getHandoffApplied()).toBe(1);
+    expect(env.prCreated).toHaveLength(1);
+    expect(env.recordedCosts).toHaveLength(1);
+    expect(env.artifacts.get("/repo/.claude/pipeline-state.md")).toContain("status: idle");
+  });
+
+  test("pauses at approve gate, approves via durable Signal, and finishes on resume", async () => {
+    const durability = createInMemoryDurability(() => 1_700_000_000_000);
+    const env = makePipelinePorts({ durability });
+    const paused = await runPipelineCommand(
+      mustParse(["start", "--goal", "Gated feature"]),
+      env.ports,
+      () => {},
+    );
+    expect(paused.ok && paused.value.status === "waiting_approval").toBe(true);
+
+    const approved = await runPipelineCommand(mustParse(["approve", "plan"]), env.ports, () => {});
+    expect(approved.ok && approved.value.exitCode === 0).toBe(true);
+
+    const resumed = await runPipelineCommand(mustParse(["resume"]), env.ports, () => {});
+    expect(resumed.ok && resumed.value.status === "complete").toBe(true);
+  });
+
+  test("self-heals failing tests and records cost even when pipeline ultimately fails", async () => {
+    const recovered = makePipelinePorts({ testResults: [false, true] });
+    const r1 = await runPipelineCommand(
+      mustParse(["start", "--goal", "Flaky", "--skip-gates", "--self-heal", "1"]),
+      recovered.ports,
+      () => {},
+    );
+    expect(r1.ok && r1.value.status === "complete").toBe(true);
+    expect(recovered.getHandoffApplied()).toBe(2);
+
+    const failed = makePipelinePorts({ testResults: [false] });
+    const r2 = await runPipelineCommand(
+      mustParse(["start", "--goal", "Broken", "--skip-gates", "--self-heal", "0"]),
+      failed.ports,
+      () => {},
+    );
+    expect(r2.ok && r2.value.status === "failed" && r2.value.exitCode === 1).toBe(true);
+    expect(failed.recordedCosts).toHaveLength(1);
+  });
+
+  test("supports dry-run, list, show, status, and abort", async () => {
+    const env = makePipelinePorts();
+    const lines: string[] = [];
+    expect(
+      (await runPipelineCommand(mustParse(["list"]), env.ports, (l) => lines.push(l))).ok,
+    ).toBe(true);
+    expect(
+      (await runPipelineCommand(mustParse(["show", "standard"]), env.ports, (l) => lines.push(l)))
+        .ok,
+    ).toBe(true);
+    expect(
+      (
+        await runPipelineCommand(mustParse(["start", "--goal", "X", "--dry-run"]), env.ports, (l) =>
+          lines.push(l),
+        )
+      ).ok,
+    ).toBe(true);
+
+    await runPipelineCommand(mustParse(["start", "--goal", "Gated"]), env.ports, () => {});
+    expect(
+      (await runPipelineCommand(mustParse(["status"]), env.ports, (l) => lines.push(l))).ok,
+    ).toBe(true);
+    const ab = await runPipelineCommand(mustParse(["abort"]), env.ports, (l) => lines.push(l));
+    expect(ab.ok && ab.value.status === "aborted").toBe(true);
+  });
+});

@@ -277,7 +277,7 @@
     "script": "sw-loop.sh",
     "context": "delivery",
     "parity": "scripts/sw-loop-test.sh",
-    "status": "bash"
+    "status": "parity-green"
   },
   {
     "command": "pipeline",
@@ -285,7 +285,7 @@
     "script": "sw-pipeline.sh",
     "context": "delivery",
     "parity": "scripts/sw-pipeline-test.sh",
-    "status": "bash"
+    "status": "parity-green"
   },
   {
     "command": "worktree",
