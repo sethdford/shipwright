@@ -165,7 +165,7 @@ function setupUserMenu(): void {
   };
   btn.addEventListener("click", (e) => {
     e.stopPropagation();
-    setOpen(menu.hidden);
+    setOpen(Boolean(menu.hidden));
     if (!menu.hidden) menu.querySelector<HTMLElement>("button, a")?.focus();
   });
   menu.addEventListener("click", (e) => e.stopPropagation());
