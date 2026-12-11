@@ -649,7 +649,7 @@ Most commands are bash. The dashboard server and the commands routed through `ru
 | `scripts/sw-instrument.sh` | 691 | Pipeline Instrumentation & Feedback Loops |
 | `scripts/sw-intelligence.sh` | 1418 | AI-Powered Analysis & Decision Engine |
 | `scripts/sw-jira.sh` | 628 | Jira ↔ GitHub Bidirectional Sync |
-| `scripts/sw-launchd.sh` | 703 | Process supervision (macOS + Linux) |
+| `scripts/sw-launchd.sh` | 700 | Process supervision (macOS + Linux) |
 | `scripts/sw-linear.sh` | 643 | Linear ↔ GitHub Bidirectional Sync |
 | `scripts/sw-logs.sh` | 356 | View and search agent pane logs |
 | `scripts/sw-loop.sh` | 2670 | Continuous agent loop harness for Claude Code |
@@ -660,7 +660,7 @@ Most commands are bash. The dashboard server and the commands routed through `ru
 | `scripts/sw-patrol-meta.sh` | 786 | Shipwright Self-Improvement Patrol |
 | `scripts/sw-pipeline-composer.sh` | 444 | Dynamic Pipeline Composition |
 | `scripts/sw-pipeline-vitals.sh` | 1073 | Pipeline Vitals Engine |
-| `scripts/sw-pipeline.sh` | 281 | Autonomous Feature Delivery (Idea → Production) |
+| `scripts/sw-pipeline.sh` | 285 | Autonomous Feature Delivery (Idea → Production) |
 | `scripts/sw-pm.sh` | 749 | Autonomous PM Agent for Team Orchestration |
 | `scripts/sw-pr-lifecycle.sh` | 688 | Autonomous PR Management |
 | `scripts/sw-predictive.sh` | 834 | Predictive & Proactive Intelligence |
@@ -825,7 +825,7 @@ Most commands are bash. The dashboard server and the commands routed through `ru
 | `scripts/sw-lib-compat-test.sh` | 478 | Unit tests for cross-platform helpers |
 | `scripts/sw-lib-compound-audit-test.sh` | 282 |  |
 | `scripts/sw-lib-daemon-dispatch-test.sh` | 525 | Unit tests for spawn/reap/queue |
-| `scripts/sw-lib-daemon-failure-test.sh` | 529 | Unit tests for failure handling |
+| `scripts/sw-lib-daemon-failure-test.sh` | 543 | Unit tests for failure handling |
 | `scripts/sw-lib-daemon-gates-test.sh` | 462 | safety gates at the daemon call sites |
 | `scripts/sw-lib-daemon-patrol-test.sh` | 743 | Unit tests for all patrol functions |
 | `scripts/sw-lib-daemon-poll-test.sh` | 375 | Unit tests for poll, health, cleanup |
@@ -844,7 +844,7 @@ Most commands are bash. The dashboard server and the commands routed through `ru
 | `scripts/sw-lib-pipeline-quality-checks-test.sh` | 229 | Unit tests for quality |
 | `scripts/sw-lib-pipeline-router-test.sh` | 141 | ADR-0014 adaptive compute router |
 | `scripts/sw-lib-pipeline-stages-intake-checkout-test.sh` | 158 | failed branch checkout fails intake |
-| `scripts/sw-lib-pipeline-stages-test.sh` | 512 | Unit tests for stage functions |
+| `scripts/sw-lib-pipeline-stages-test.sh` | 1447 | Unit tests for stage functions |
 | `scripts/sw-lib-pipeline-state-test.sh` | 353 | Unit tests for pipeline state |
 | `scripts/sw-lib-pr-content-test.sh` | 130 | PR titles, bodies and artifact scrubbing |
 | `scripts/sw-lib-pr-steward-test.sh` | 256 | fix CI and answer reviews after the PR |
@@ -853,7 +853,7 @@ Most commands are bash. The dashboard server and the commands routed through `ru
 | `scripts/sw-lib-safety-gates-sites-test.sh` | 146 | automated filings use intake caps |
 | `scripts/sw-lib-safety-gates-test.sh` | 398 | bash callers of the TS safety gates |
 | `scripts/sw-lib-skill-registry-test.sh` | 36 | complexity weighting |
-| `scripts/sw-lib-test-gate-baseline-test.sh` | 692 | differential test gate (#8633) |
+| `scripts/sw-lib-test-gate-baseline-test.sh` | 766 | differential test gate (#8633) |
 | `scripts/sw-lib-test-gate-env-test.sh` | 412 | the loop's test gate has no creds |
 | `scripts/sw-lib-test-isolate-test.sh` | 154 | regression test for test isolation (#8648) |
 | `scripts/sw-lib-test-sandbox-test.sh` | 158 | agent tests never run in the checkout |
