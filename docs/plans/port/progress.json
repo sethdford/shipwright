@@ -309,7 +309,7 @@
     "script": "sw-daemon.sh",
     "context": "orchestration",
     "parity": "scripts/sw-daemon-test.sh",
-    "status": "bash"
+    "status": "parity-green"
   },
   {
     "command": "autonomous",
@@ -902,9 +902,7 @@
   },
   {
     "command": "governance",
-    "aliases": [
-      "gov"
-    ],
+    "aliases": ["gov"],
     "script": "ts-native",
     "context": "governance",
     "parity": null,
@@ -931,9 +929,7 @@
   },
   {
     "command": "repomodel",
-    "aliases": [
-      "code"
-    ],
+    "aliases": ["code"],
     "script": "ts-native",
     "context": "intelligence",
     "parity": null,

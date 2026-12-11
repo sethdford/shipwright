@@ -1,6 +1,7 @@
 import { expect, test } from "bun:test";
 import { idempotencyKey } from "../../shared/kernel/durability";
 import { FakeProcessRunner, type ScriptedCall } from "../../testing/fake-process-runner";
+import { createInMemoryDurability } from "../../testing/in-memory-durability";
 import {
   GhGithubWriter,
   INCIDENT_LABEL,
@@ -242,4 +243,53 @@ test("unexpected create output is a failed error", async () => {
   ]);
   const r = await new GhGithubWriter(bad).ensureIncident(key, report);
   expect(!r.ok && r.error.message).toMatch(/issue URL/);
+});
+
+test("DaemonGithubWriter enforces FenceToken + idempotency via SideEffects", async () => {
+  const durability = createInMemoryDurability(Date.now);
+  await durability.queue.enqueue({
+    pool: "daemon:issues",
+    runId: "issue-42",
+    dedupeKey: "issue:42",
+    payload: {},
+  });
+  const claimed = await durability.queue.claim("daemon:issues", "w1", 60_000);
+  expect(claimed.ok && claimed.value !== null).toBe(true);
+  if (!claimed.ok || !claimed.value) return;
+  const fence = claimed.value.fence;
+
+  const runner = new FakeProcessRunner([
+    { prefix: ["gh", "issue", "edit"], result: ok("") },
+    { prefix: ["gh", "issue", "comment"], result: ok("") },
+    { prefix: ["gh", "issue", "create"], result: ok("https://github.com/o/r/issues/555\n") },
+  ]);
+  const writer = new GhGithubWriter(runner, durability.sideEffects);
+  const labelKey = idempotencyKey("daemon-start", "42", "0");
+
+  // First call executes gh issue edit; duplicate call with same key is idempotent (no second gh call)
+  const r1 = await writer.updateIssueLabels(fence, labelKey, 42, { add: ["in-progress"] });
+  expect(r1).toEqual({ ok: true, value: "done" });
+  const r2 = await writer.updateIssueLabels(fence, labelKey, 42, { add: ["in-progress"] });
+  expect(r2).toEqual({ ok: true, value: "unchanged" });
+  expect(runner.calls.filter((c) => c.argv[2] === "edit").length).toBe(1);
+
+  const commentRes = await writer.commentOnIssue(
+    fence,
+    idempotencyKey("daemon-comment", "42"),
+    42,
+    "hello",
+  );
+  expect(commentRes).toEqual({ ok: true, value: "done" });
+
+  const patrolRes = await writer.createPatrolIssue(fence, idempotencyKey("daemon-patrol", "1"), {
+    title: "Patrol finding",
+    body: "Details",
+    labels: ["auto-patrol"],
+  });
+  expect(patrolRes).toEqual({ ok: true, value: { issue: 555, action: "created" } });
+
+  // After completing the lease, stale fence is rejected before any gh call runs
+  await durability.queue.complete(fence, "succeeded");
+  const stale = await writer.closeIssue(fence, idempotencyKey("daemon-close", "42"), 42);
+  expect(stale.ok).toBe(false);
 });

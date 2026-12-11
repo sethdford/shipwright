@@ -1,0 +1,43 @@
+import { join } from "node:path";
+import type { DaemonPorts, SafetyPorts } from "../../contexts/orchestration";
+import type { Durability } from "../../shared/kernel/durability";
+import { GhGithubWriter } from "../github/gh-github-writer";
+import { resolvePaths } from "../paths";
+import { BunProcessRunner } from "../process/bun-process-runner";
+import { FsDaemonConfigStore } from "./fs-daemon-config";
+import { FsDaemonObservabilityReader } from "./fs-daemon-obs";
+import { GhDaemonIssueSource } from "./gh-daemon-issues";
+import { NodeDaemonRuntime } from "./node-daemon-runtime";
+import { ProcessDaemonWorker } from "./process-daemon-worker";
+
+/** Wires SQLite durability, fenced GitHub writer, and local adapters into `DaemonPorts`. */
+export function buildDaemonPorts(
+  env: Readonly<Record<string, string | undefined>>,
+  cwd: string,
+  repoRoot: string,
+  durability: Durability,
+  safety: SafetyPorts,
+): DaemonPorts {
+  const paths = resolvePaths(env);
+  const legacyDir = join(paths.home, ".shipwright");
+  const scriptDir = join(repoRoot, "scripts");
+  const runner = new BunProcessRunner();
+  return {
+    durability,
+    safety,
+    githubWriter: new GhGithubWriter(runner, durability.sideEffects),
+    configStore: new FsDaemonConfigStore(cwd),
+    runtime: new NodeDaemonRuntime(
+      runner,
+      paths.stateDir,
+      cwd,
+      scriptDir,
+      env.SHIPWRIGHT_TMUX_SOCKET,
+    ),
+    issues: new GhDaemonIssueSource(runner),
+    workers: new ProcessDaemonWorker(runner, cwd, scriptDir, paths.stateDir, env),
+    obs: new FsDaemonObservabilityReader(paths.stateDir, legacyDir, scriptDir),
+    now: () => Date.now(),
+    testMode: env.SHIPWRIGHT_TEST_MODE === "1",
+  };
+}

@@ -1,0 +1,150 @@
+import { describe, expect, test } from "bun:test";
+import { createFakeDaemonPorts } from "../../../testing/fake-daemon-ports";
+import { fakeSafetyPorts, MemoryPauseFlag } from "../../../testing/fake-safety-ports";
+import { DEFAULT_DAEMON_CONFIG } from "../domain/daemon-config";
+import { DAEMON_CONTROL_STREAM, DAEMON_ISSUE_POOL } from "./daemon-journal";
+import { reapAndHeartbeatActive } from "./daemon-reaper";
+import { runDaemonStart } from "./daemon-start";
+import { claimAndDispatchOne, createWorkerLoopState, pollAndEnqueueIssues } from "./daemon-worker";
+
+describe("daemon durable worker loop and start lifecycle", () => {
+  test("pollAndEnqueueIssues skips in-progress and dependency-blocked issues", async () => {
+    const { ports, controls } = createFakeDaemonPorts();
+    controls.openIssues = [
+      { number: 1, title: "Active", body: "", labels: ["shipwright", "in-progress"] },
+      { number: 2, title: "Blocked", body: "blocked by #50", labels: ["shipwright"] },
+      { number: 3, title: "Ready", body: "simple fix", labels: ["shipwright", "p0"] },
+    ];
+    const state = createWorkerLoopState(2);
+    const count = await pollAndEnqueueIssues(ports, DEFAULT_DAEMON_CONFIG, state, {
+      noGithub: false,
+    });
+    expect(count).toBe(1);
+
+    const dispatched = await claimAndDispatchOne(ports, DEFAULT_DAEMON_CONFIG, state, {
+      noGithub: false,
+      workerId: "w-1",
+    });
+    expect(dispatched).toBe(true);
+    expect(state.active.has(3)).toBe(true);
+    expect(controls.githubWriter.writes.some((w) => w.op === "labels" && w.issue === 3)).toBe(true);
+  });
+
+  test("claimAndDispatchOne stops when safety dispatch gates are closed (paused)", async () => {
+    const pauseFlag = new MemoryPauseFlag({
+      reason: "manual stop",
+      since: "2026-10-14T11:00:00Z",
+      resumeAfter: null,
+    });
+    const { ports, controls } = createFakeDaemonPorts({ safety: fakeSafetyPorts({ pauseFlag }) });
+    controls.openIssues = [{ number: 5, title: "Task", body: "", labels: ["shipwright"] }];
+    const state = createWorkerLoopState(2);
+    await pollAndEnqueueIssues(ports, DEFAULT_DAEMON_CONFIG, state, { noGithub: false });
+
+    const dispatched = await claimAndDispatchOne(ports, DEFAULT_DAEMON_CONFIG, state, {
+      noGithub: false,
+      workerId: "w-1",
+    });
+    expect(dispatched).toBe(false);
+    expect(controls.spawned.length).toBe(0);
+  });
+
+  test("reapAndHeartbeatActive completes succeeded job with fenced GitHub label update", async () => {
+    const { ports, controls } = createFakeDaemonPorts();
+    controls.openIssues = [{ number: 7, title: "Ship feature", body: "", labels: ["shipwright"] }];
+    const state = createWorkerLoopState(2);
+    await pollAndEnqueueIssues(ports, DEFAULT_DAEMON_CONFIG, state, { noGithub: false });
+    await claimAndDispatchOne(ports, DEFAULT_DAEMON_CONFIG, state, {
+      noGithub: false,
+      workerId: "w-1",
+    });
+    const worker = state.active.get(7);
+    expect(worker).toBeDefined();
+
+    // Still running -> heartbeat only
+    expect(
+      await reapAndHeartbeatActive(ports, DEFAULT_DAEMON_CONFIG, state, { noGithub: false }),
+    ).toBe(0);
+    expect(state.active.has(7)).toBe(true);
+
+    // Exited 0 -> reap, clean worktree, update labels, mark WorkQueue succeeded
+    controls.pollResults.set(7, { state: "exited", exitCode: 0, logTail: "done" });
+    expect(
+      await reapAndHeartbeatActive(ports, DEFAULT_DAEMON_CONFIG, state, { noGithub: false }),
+    ).toBe(1);
+    expect(state.active.size).toBe(0);
+    expect(controls.cleanedWorktrees).toContain("/tmp/wt-7");
+    if (worker) {
+      const outcome = await ports.durability.queue.outcome(worker.fence.workId);
+      expect(outcome.ok && outcome.value).toBe("succeeded");
+    }
+  });
+
+  test("transient failure schedules durable retry with notBefore; auth failure escalates immediately", async () => {
+    const { ports, controls } = createFakeDaemonPorts();
+    controls.openIssues = [
+      { number: 11, title: "Flaky", body: "", labels: ["shipwright"] },
+      { number: 12, title: "AuthErr", body: "", labels: ["shipwright"] },
+    ];
+    const state = createWorkerLoopState(2);
+    await pollAndEnqueueIssues(ports, DEFAULT_DAEMON_CONFIG, state, { noGithub: false });
+    await claimAndDispatchOne(ports, DEFAULT_DAEMON_CONFIG, state, {
+      noGithub: false,
+      workerId: "w-1",
+    });
+    await claimAndDispatchOne(ports, DEFAULT_DAEMON_CONFIG, state, {
+      noGithub: false,
+      workerId: "w-1",
+    });
+
+    controls.pollResults.set(11, {
+      state: "exited",
+      exitCode: 1,
+      logTail: "HTTP 503 Service Unavailable",
+    });
+    controls.pollResults.set(12, {
+      state: "exited",
+      exitCode: 1,
+      logTail: "API Error: 401 unauthorized",
+    });
+    await reapAndHeartbeatActive(ports, DEFAULT_DAEMON_CONFIG, state, { noGithub: false });
+
+    // Auth failure escalated immediately with fenced comment & failure label
+    expect(controls.githubWriter.writes.some((w) => w.op === "comment" && w.issue === 12)).toBe(
+      true,
+    );
+    // Transient failure scheduled retry (not yet claimable until notBefore passes)
+    expect(controls.githubWriter.writes.some((w) => w.op === "comment" && w.issue === 11)).toBe(
+      false,
+    );
+    const earlyClaim = await ports.durability.queue.claim(DAEMON_ISSUE_POOL, "w-1", 60_000);
+    expect(earlyClaim.ok && earlyClaim.value).toBeNull();
+  });
+
+  test("runDaemonStart refuses testMode, supports --detach, and runs --once cleanly", async () => {
+    const { ports: testModePorts } = createFakeDaemonPorts({ testMode: true });
+    const refused = await runDaemonStart(testModePorts, {
+      detach: false,
+      noGithub: true,
+      once: true,
+    });
+    expect(refused.ok).toBe(false);
+
+    const { ports, controls } = createFakeDaemonPorts();
+    const detached = await runDaemonStart(ports, { detach: true, noGithub: true });
+    expect(detached.ok && detached.value.mode).toBe("detached");
+    expect(controls.detachedArgs.length).toBe(1);
+
+    const onceRes = await runDaemonStart(ports, { detach: false, noGithub: true, once: true });
+    expect(onceRes.ok && onceRes.value.cycles).toBe(1);
+
+    // Pre-sent shutdown signal exits before running any cycle
+    await ports.durability.signals.send({
+      runId: DAEMON_CONTROL_STREAM,
+      name: "shutdown",
+      payload: {},
+    });
+    const stoppedEarly = await runDaemonStart(ports, { detach: false, noGithub: true });
+    expect(stoppedEarly.ok && stoppedEarly.value.cycles).toBe(0);
+  });
+});

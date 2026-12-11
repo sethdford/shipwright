@@ -3,6 +3,7 @@ import { acceptanceCommand } from "./acceptance";
 import { benchCommand } from "./bench";
 import { breakerCommand } from "./breaker";
 import { budgetCommand } from "./budget";
+import { daemonCommand } from "./daemon";
 import { envCommand } from "./env";
 import { evalCommand } from "./eval";
 import { failureCommand } from "./failure";
@@ -49,6 +50,7 @@ export const commands: readonly Command[] = [
   logsCommand,
   statusCommand,
   vitalsCommand,
+  daemonCommand,
 ];
 
 export function findCommand(

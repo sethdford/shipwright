@@ -2,7 +2,7 @@ import type { AgentWorktreePort, DeliveryPorts, StewardPorts } from "../contexts
 import type { RepoDocs } from "../contexts/governance";
 import type { LineChannel, RepoModelPorts, RoutingPorts } from "../contexts/intelligence";
 import type { ObservabilityPorts } from "../contexts/observability";
-import type { SafetyPorts } from "../contexts/orchestration";
+import type { DaemonPorts, SafetyPorts } from "../contexts/orchestration";
 import type { AcceptancePorts } from "../contexts/planning";
 import type { EnvPorts } from "../contexts/platform";
 import type { BenchFactory, ProofPorts, QualityPorts, VerifierPorts } from "../contexts/quality";
@@ -50,6 +50,8 @@ export interface CommandContext {
   readonly worktree: () => AgentWorktreePort;
   /** Read-only observability adapters for `logs`, `status`, and `vitals`, built on first call. */
   readonly observability: () => ObservabilityPorts;
+  /** Durable worker loop, GitHub, and runtime adapters for `daemon`, built on first call. */
+  readonly daemon: () => DaemonPorts;
 }
 
 /** Metadata is the single source for help text and docs/reference/cli.md. */

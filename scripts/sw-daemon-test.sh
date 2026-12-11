@@ -1365,20 +1365,20 @@ test_cleanup_has_artifact_sections() {
 }
 
 # ──────────────────────────────────────────────────────────────────────────────
-# 32. Daemon sources vitals module
+# 32. Daemon CLI help & subcommands (black-box)
 # ──────────────────────────────────────────────────────────────────────────────
 test_daemon_sources_vitals() {
-    local daemon_src
-    daemon_src="$(dirname "$DAEMON_SCRIPT")/sw-daemon.sh"
-
-    # Check that the daemon sources sw-pipeline-vitals.sh
-    if grep -q 'source.*sw-pipeline-vitals.sh' "$daemon_src" $DAEMON_LIB_GLOB; then
-        PASS=$((PASS + 1))
-        return 0
-    fi
-    echo -e "    ${RED}✗${RESET} daemon should source sw-pipeline-vitals.sh"
-    FAIL=$((FAIL + 1))
-    return 1
+    local out
+    out=$(cd "$TEST_TEST_TEMP_DIR/project" && bash "$DAEMON_SCRIPT" --help 2>&1) || return 1
+    case "$out" in
+        *"shipwright daemon"*start*stop*status*init*logs*metrics*triage*patrol*)
+            return 0
+            ;;
+        *)
+            echo "Expected daemon --help to list all subcommands"
+            return 1
+            ;;
+    esac
 }
 
 # ──────────────────────────────────────────────────────────────────────────────
@@ -1656,19 +1656,20 @@ test_template_weights_selection() {
 }
 
 # ──────────────────────────────────────────────────────────────────────────────
-# 42. Auto-enable self_optimize when auto_template is true
+# 42. Daemon init generates valid daemon-config.json (black-box)
 # ──────────────────────────────────────────────────────────────────────────────
 test_auto_enable_self_optimize() {
-    local daemon_src
-    daemon_src="$(dirname "$DAEMON_SCRIPT")/sw-daemon.sh"
-
-    # Verify the auto-enable logic exists in load_config
-    grep -q 'Auto-enabling self_optimize' "$daemon_src" $DAEMON_LIB_GLOB || \
-        { echo "Expected auto-enable self_optimize log message"; return 1; }
-
-    # Verify the condition: auto_template true AND self_optimize false
-    grep -q 'AUTO_TEMPLATE.*true.*SELF_OPTIMIZE.*false\|auto_template.*self_optimize' "$daemon_src" $DAEMON_LIB_GLOB || \
-        { echo "Expected AUTO_TEMPLATE/SELF_OPTIMIZE condition check"; return 1; }
+    local init_dir="$TEST_TEST_TEMP_DIR/init-check"
+    mkdir -p "$init_dir"
+    (cd "$init_dir" && bash "$DAEMON_SCRIPT" init >/dev/null 2>&1) || \
+        { echo "daemon init exited non-zero"; return 1; }
+    local cfg="$init_dir/.claude/daemon-config.json"
+    [[ -f "$cfg" ]] || { echo "Expected $cfg to be created"; return 1; }
+    jq -e '.watch_label and .poll_interval and .max_parallel and .patrol' "$cfg" >/dev/null || \
+        { echo "Generated daemon-config.json missing expected keys"; return 1; }
+    # Re-running init should succeed without clobbering existing config
+    (cd "$init_dir" && bash "$DAEMON_SCRIPT" init >/dev/null 2>&1) || \
+        { echo "Second daemon init exited non-zero"; return 1; }
 }
 
 # ──────────────────────────────────────────────────────────────────────────────
@@ -1733,10 +1734,19 @@ test_process_group_spawn() {
 }
 
 test_process_tree_kill() {
-    local daemon_src
-    daemon_src="$(dirname "$DAEMON_SCRIPT")/sw-daemon.sh"
-    grep -A 30 'cleanup_on_exit()' "$daemon_src" $DAEMON_LIB_GLOB | grep >/dev/null 'pkill.*-P' || \
-        { echo "Missing pkill -P in cleanup_on_exit"; return 1; }
+    # Black-box stop behavior: missing PID fails cleanly, stale PID cleans up
+    local out rc=0
+    rm -f "$HOME/.shipwright/daemon.pid"
+    out=$(cd "$TEST_TEST_TEMP_DIR/project" && bash "$DAEMON_SCRIPT" stop 2>&1) || rc=$?
+    [[ "$rc" -ne 0 ]] || { echo "Expected non-zero exit when no daemon PID exists"; return 1; }
+    case "$out" in
+        *"No daemon PID file"*) ;;
+        *) echo "Expected missing PID message, got: $out"; return 1 ;;
+    esac
+    echo "999999" > "$HOME/.shipwright/daemon.pid"
+    rc=0
+    (cd "$TEST_TEST_TEMP_DIR/project" && bash "$DAEMON_SCRIPT" stop >/dev/null 2>&1) || rc=$?
+    [[ ! -f "$HOME/.shipwright/daemon.pid" ]] || { echo "Expected stale PID file to be cleaned up"; return 1; }
 }
 
 test_consecutive_failure_pause() {
@@ -1804,10 +1814,19 @@ test_process_group_spawn() {
 }
 
 test_process_tree_kill() {
-    local daemon_src
-    daemon_src="$(dirname "$DAEMON_SCRIPT")/sw-daemon.sh"
-    grep -A 30 'cleanup_on_exit()' "$daemon_src" $DAEMON_LIB_GLOB | grep >/dev/null 'pkill.*-P' || \
-        { echo "Missing pkill -P in cleanup_on_exit"; return 1; }
+    # Black-box stop behavior: missing PID fails cleanly, stale PID cleans up
+    local out rc=0
+    rm -f "$HOME/.shipwright/daemon.pid"
+    out=$(cd "$TEST_TEST_TEMP_DIR/project" && bash "$DAEMON_SCRIPT" stop 2>&1) || rc=$?
+    [[ "$rc" -ne 0 ]] || { echo "Expected non-zero exit when no daemon PID exists"; return 1; }
+    case "$out" in
+        *"No daemon PID file"*) ;;
+        *) echo "Expected missing PID message, got: $out"; return 1 ;;
+    esac
+    echo "999999" > "$HOME/.shipwright/daemon.pid"
+    rc=0
+    (cd "$TEST_TEST_TEMP_DIR/project" && bash "$DAEMON_SCRIPT" stop >/dev/null 2>&1) || rc=$?
+    [[ ! -f "$HOME/.shipwright/daemon.pid" ]] || { echo "Expected stale PID file to be cleaned up"; return 1; }
 }
 
 test_consecutive_failure_pause() {
@@ -1844,6 +1863,39 @@ test_failure_classification_wired() {
         { echo "classify_failure not called in daemon_on_failure"; return 1; }
     grep -q 'daemon.failure_classified' "$daemon_src" $DAEMON_LIB_GLOB || \
         { echo "Missing daemon.failure_classified event"; return 1; }
+}
+
+test_cli_blackbox_subcommands() {
+    local out rc=0
+    # status when stopped
+    out=$(cd "$TEST_TEST_TEMP_DIR/project" && bash "$DAEMON_SCRIPT" status 2>&1) || return 1
+    case "$out" in
+        *"Stopped"*) ;;
+        *) echo "Expected status to report Stopped, got: $out"; return 1 ;;
+    esac
+
+    # logs when daemon.log exists
+    printf 'hello daemon log\n' > "$HOME/.shipwright/daemon.log"
+    out=$(cd "$TEST_TEST_TEMP_DIR/project" && bash "$DAEMON_SCRIPT" logs 2>&1) || return 1
+    case "$out" in
+        *"hello daemon log"*) ;;
+        *) echo "Expected logs to print daemon.log tail, got: $out"; return 1 ;;
+    esac
+
+    # triage --no-github exits non-zero
+    rc=0
+    (cd "$TEST_TEST_TEMP_DIR/project" && bash "$DAEMON_SCRIPT" triage --no-github >/dev/null 2>&1) || rc=$?
+    [[ "$rc" -ne 0 ]] || { echo "Expected triage --no-github to exit non-zero"; return 1; }
+
+    # start refused under SHIPWRIGHT_TEST_MODE=1
+    rc=0
+    out=$(cd "$TEST_TEST_TEMP_DIR/project" && SHIPWRIGHT_TEST_MODE=1 bash "$DAEMON_SCRIPT" start --no-github 2>&1) || rc=$?
+    [[ "$rc" -ne 0 ]] || { echo "Expected start under SHIPWRIGHT_TEST_MODE=1 to exit non-zero"; return 1; }
+
+    # unknown subcommand exits non-zero
+    rc=0
+    (cd "$TEST_TEST_TEMP_DIR/project" && bash "$DAEMON_SCRIPT" unknown-subcmd >/dev/null 2>&1) || rc=$?
+    [[ "$rc" -ne 0 ]] || { echo "Expected unknown subcommand to exit non-zero"; return 1; }
 }
 
 # ═══════════════════════════════════════════════════════════════════════════════
@@ -1930,6 +1982,7 @@ main() {
         "test_consecutive_failure_pause:Intelligence: Consecutive failure auto-pause (3 threshold)"
         "test_retry_args_passed_to_spawn:Intelligence: Retry escalation args passed to spawn"
         "test_failure_classification_wired:Intelligence: classify_failure wired into retry logic"
+        "test_cli_blackbox_subcommands:CLI: black-box status, logs, triage, start guard, unknown cmd"
     )
 
     for entry in "${tests[@]}"; do

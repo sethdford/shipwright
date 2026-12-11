@@ -148,6 +148,16 @@ EXAMPLES
   shipwright budget check --estimate 2.50
 ```
 
+## `daemon`
+
+Autonomous issue-watching pipeline daemon backed by durable WorkQueue & RunJournal
+
+Aliases: `d`
+
+```text
+shipwright daemon <start|stop|status|init|logs|metrics|triage|patrol|help> [options]
+```
+
 ## `env`
 
 Agent-built, cached run environments (recipe, hydrate, services)

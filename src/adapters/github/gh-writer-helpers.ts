@@ -1,6 +1,16 @@
 import { z } from "zod";
-import type { DurabilityError, IdempotencyKey } from "../../shared/kernel/durability";
-import type { AdapterError } from "../../shared/kernel/ports";
+import type { WriteOutcome } from "../../contexts/delivery";
+import type { IssueLabelUpdate } from "../../contexts/integrations";
+import type {
+  DurabilityError,
+  FenceToken,
+  IdempotencyKey,
+  SideEffects,
+} from "../../shared/kernel/durability";
+import type { AdapterError, ProcessRunner } from "../../shared/kernel/ports";
+import { err, ok, type Result } from "../../shared/kernel/result";
+import { runOrFail } from "../process/run-or-fail";
+import { classifyGhError, runGhJson } from "./gh-json";
 
 export const INCIDENT_LABEL = "shipwright:incident";
 export const MAX_BODY_CHARS = 60_000;
@@ -38,3 +48,105 @@ export const fenceError = (e: DurabilityError): AdapterError =>
   e.kind === "transient" || e.kind === "not_found"
     ? { kind: e.kind, message: e.message }
     : { kind: "failed", message: `${e.kind}: ${e.message}` };
+
+export const parseIssueUrl = (stdout: string): Result<number, AdapterError> => {
+  const match = stdout.trim().match(/\/issues\/(\d+)$/)?.[1];
+  return match
+    ? ok(Number(match))
+    : err({ kind: "failed", message: `no issue URL in gh output: ${stdout}` });
+};
+
+export function labelFlags(labels: IssueLabelUpdate): string[] {
+  const flags: string[] = [];
+  for (const name of labels.add ?? []) if (name.trim()) flags.push("--add-label", name.trim());
+  for (const name of labels.remove ?? []) {
+    if (name.trim()) flags.push("--remove-label", name.trim());
+  }
+  return flags;
+}
+
+/** Reconcile-then-act under the fence: begins in `SideEffects`, acts if pending, then finishes. */
+export async function runFencedWrite<T>(
+  sideEffects: SideEffects | undefined,
+  fence: FenceToken,
+  key: IdempotencyKey,
+  onDone: (result: Readonly<Record<string, unknown>> | undefined) => T,
+  act: () => Promise<
+    Result<{ readonly value: T; readonly record: Readonly<Record<string, unknown>> }, AdapterError>
+  >,
+): Promise<Result<T, AdapterError>> {
+  if (!sideEffects) {
+    return err({ kind: "failed", message: "F10: SideEffects ledger required for fenced writes" });
+  }
+  const begun = await sideEffects.begin(fence, key);
+  if (!begun.ok) return err(fenceError(begun.error));
+  if (begun.value.state === "done") return ok(onDone(begun.value.result));
+  const outcome = await act();
+  if (!outcome.ok) return outcome;
+  const done = await sideEffects.finish(fence, key, outcome.value.record);
+  return done.ok ? ok(outcome.value.value) : err(fenceError(done.error));
+}
+
+export async function fetchAuthenticatedLogin(
+  runner: ProcessRunner,
+): Promise<Result<string, AdapterError>> {
+  const r = await runOrFail(runner, {
+    argv: ["gh", "api", "user", "--jq", ".login"],
+    timeoutMs: 30_000,
+  });
+  if (r.exitCode !== 0 || r.timedOut) return err(classifyGhError(r));
+  const login = r.stdout.trim();
+  return login ? ok(login) : err({ kind: "failed", message: "gh api user returned no login" });
+}
+
+/** Open incidents, lowest number first; the first one is the canonical incident. */
+export async function fetchOpenIncidents(
+  runner: ProcessRunner,
+): Promise<Result<OpenIncident[], AdapterError>> {
+  const found = await runGhJson(
+    runner,
+    [
+      "gh",
+      "issue",
+      "list",
+      "--state",
+      "open",
+      "--label",
+      INCIDENT_LABEL,
+      "--limit",
+      String(OPEN_INCIDENT_LIMIT),
+      "--json",
+      "number,body,author,comments",
+    ],
+    z.array(OpenIncident),
+  );
+  return found.ok ? ok([...found.value].sort((a, b) => a.number - b.number)) : found;
+}
+
+export async function pushGitRef(
+  runner: ProcessRunner,
+  repoDir: string,
+  branch: string,
+  sha: string,
+): Promise<Result<WriteOutcome, AdapterError>> {
+  const git = [
+    "git",
+    "-c",
+    "core.hooksPath=/dev/null",
+    "-c",
+    "core.fsmonitor=false",
+    "-C",
+    repoDir,
+  ];
+  const ref = `refs/heads/${branch}`;
+  const remote = await runOrFail(runner, {
+    argv: [...git, "ls-remote", "origin", ref],
+    timeoutMs: 60_000,
+  });
+  if (remote.exitCode === 0 && remote.stdout.startsWith(sha)) return ok("unchanged");
+  const push = await runOrFail(runner, {
+    argv: [...git, "push", "--no-verify", "origin", `${sha}:${ref}`],
+    timeoutMs: 180_000,
+  });
+  return push.exitCode === 0 && !push.timedOut ? ok("done") : err(classifyGhError(push));
+}

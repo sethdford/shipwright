@@ -1,0 +1,125 @@
+import { type DaemonEvent, doraGrade } from "./daemon-metrics";
+
+export interface PatrolFinding {
+  readonly check:
+    | "recurring-failure"
+    | "dora-degradation"
+    | "untested-scripts"
+    | "retry-exhaustion";
+  readonly title: string;
+  readonly body: string;
+  readonly labels: readonly string[];
+}
+
+export interface RecurringFailureEntry {
+  readonly pattern: string;
+  readonly stage: string;
+  readonly seenCount: number;
+}
+
+export interface PatrolSummary {
+  readonly findings: readonly PatrolFinding[];
+  readonly issuesCreated: number;
+  readonly dryRun: boolean;
+}
+
+/** Builds the comma-separated/array labels for a patrol-created issue. */
+export function patrolBuildLabels(
+  patrolLabel: string,
+  checkLabel: string,
+  autoWatch: boolean,
+  watchLabel: string,
+): string[] {
+  const labels = [patrolLabel, checkLabel];
+  if (autoWatch && watchLabel.trim()) labels.push(watchLabel.trim());
+  return labels;
+}
+
+/** Detects recurring failure patterns exceeding `threshold` occurrences. */
+export function evaluateRecurringFailures(
+  failures: readonly RecurringFailureEntry[],
+  threshold: number,
+  labels: readonly string[],
+): PatrolFinding[] {
+  return failures
+    .filter((f) => f.seenCount >= threshold && f.pattern.trim().length > 0)
+    .map((f) => ({
+      check: "recurring-failure",
+      title: `[Patrol] Recurring failure in ${f.stage}: ${f.pattern.slice(0, 72)}`,
+      body: `Failure pattern \`${f.pattern}\` occurred ${f.seenCount} times in stage \`${f.stage}\` (threshold: ${threshold}).`,
+      labels,
+    }));
+}
+
+/** Detects DORA change-failure-rate degradation comparing previous vs current 7-day windows. */
+export function evaluateDoraDegradation(
+  events: readonly DaemonEvent[],
+  nowEpochSec: number,
+  labels: readonly string[],
+): PatrolFinding | null {
+  const completed = events.filter((e) => e.type === "pipeline.completed");
+  const curStart = nowEpochSec - 7 * 86400;
+  const prevStart = nowEpochSec - 14 * 86400;
+  const epochOf = (e: DaemonEvent): number =>
+    typeof e.tsEpoch === "number" ? e.tsEpoch : e.ts ? Math.floor(Date.parse(e.ts) / 1000) : 0;
+  const cur = completed.filter((e) => epochOf(e) >= curStart);
+  const prev = completed.filter((e) => {
+    const t = epochOf(e);
+    return t >= prevStart && t < curStart;
+  });
+  if (cur.length < 3 || prev.length < 3) return null;
+  const curCfr = (cur.filter((e) => e.result === "failure").length / cur.length) * 100;
+  const prevCfr = (prev.filter((e) => e.result === "failure").length / prev.length) * 100;
+  const curGrade = doraGrade("cfr", curCfr);
+  const prevGrade = doraGrade("cfr", prevCfr);
+  if (curCfr <= prevCfr + 10 || curGrade === prevGrade) return null;
+  return {
+    check: "dora-degradation",
+    title: `[Patrol] DORA CFR degraded from ${prevGrade} (${prevCfr.toFixed(1)}%) to ${curGrade} (${curCfr.toFixed(1)}%)`,
+    body: `Change failure rate regressed over the last 7 days (${curCfr.toFixed(1)}% vs ${prevCfr.toFixed(1)}% in the prior week).`,
+    labels,
+  };
+}
+
+/** Finds `sw-*.sh` scripts without a matching `sw-*-test.sh` suite. */
+export function evaluateUntestedScripts(
+  scriptFileNames: readonly string[],
+  labels: readonly string[],
+): PatrolFinding | null {
+  const all = new Set(scriptFileNames);
+  const untested = scriptFileNames
+    .filter((name) => /^sw-[a-z0-9-]+\.sh$/.test(name) && !name.endsWith("-test.sh"))
+    .filter((name) => !all.has(name.replace(/\.sh$/, "-test.sh")))
+    .sort();
+  if (untested.length === 0) return null;
+  return {
+    check: "untested-scripts",
+    title: `[Patrol] ${untested.length} script(s) without test suites`,
+    body: `Scripts missing \`*-test.sh\` suites:\n${untested.map((s) => `- \`scripts/${s}\``).join("\n")}`,
+    labels,
+  };
+}
+
+/** Detects recent retry-exhausted runs exceeding `threshold` within the last 7 days. */
+export function evaluateRetryExhaustion(
+  events: readonly DaemonEvent[],
+  threshold: number,
+  nowEpochSec: number,
+  labels: readonly string[],
+): PatrolFinding | null {
+  const cutoff = nowEpochSec - 7 * 86400;
+  const exhausted = events.filter((e) => {
+    if (e.type !== "daemon.retry_exhausted") return false;
+    const t =
+      typeof e.tsEpoch === "number" ? e.tsEpoch : e.ts ? Math.floor(Date.parse(e.ts) / 1000) : 0;
+    return t >= cutoff;
+  });
+  if (exhausted.length < threshold) return null;
+  const issues = [...new Set(exhausted.map((e) => `#${e.issue ?? "?"}`))].join(", ");
+  return {
+    check: "retry-exhaustion",
+    title: `[Patrol] ${exhausted.length} pipeline(s) exhausted retries in last 7 days`,
+    body: `Issues hitting max retries (${exhausted.length} >= threshold ${threshold}): ${issues}.`,
+    labels,
+  };
+}

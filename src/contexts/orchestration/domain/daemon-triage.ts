@@ -1,0 +1,176 @@
+export interface DaemonIssue {
+  readonly number: number;
+  readonly title: string;
+  readonly body: string;
+  readonly labels: readonly string[];
+  readonly createdAt?: string;
+  readonly repo?: string;
+}
+
+export interface TriageSignals {
+  readonly nowEpochSec: number;
+  readonly isBlocked?: boolean;
+  readonly blocksOthers?: boolean;
+  readonly priorMemoryResult?: "success" | "failure" | null;
+}
+
+export interface TriageBreakdown {
+  readonly score: number;
+  readonly priority: number;
+  readonly age: number;
+  readonly complexity: number;
+  readonly dependency: number;
+  readonly type: number;
+  readonly memory: number;
+}
+
+export interface TemplateWeight {
+  readonly sampleSize: number;
+  readonly successRate: number;
+}
+
+export interface QualityMemory {
+  readonly avgScore: number;
+  readonly criticalFindings: number;
+}
+
+export interface TemplateSelectionInput {
+  readonly autoTemplate: boolean;
+  readonly defaultTemplate: string;
+  readonly labels: readonly string[];
+  readonly score: number;
+  readonly templateMap: Readonly<Record<string, string>>;
+  readonly quality?: QualityMemory | null;
+  readonly recentCfrPct?: number | null;
+  readonly weights?: Readonly<Record<string, TemplateWeight>>;
+}
+
+const FILE_REF_RE = /[a-zA-Z0-9_/-]+\.(?:ts|js|py|go|rs|sh|json|yaml|yml|md)/g;
+const DEP_RE = /(?:depends on|blocked by|after) #(\d+)/gi;
+
+/** Extracts referenced dependency issue numbers from issue text. */
+export function extractIssueDependencies(text: string): number[] {
+  const nums = new Set<number>();
+  for (const m of text.matchAll(DEP_RE)) {
+    const n = Number.parseInt(m[1] ?? "", 10);
+    if (Number.isFinite(n) && n > 0) nums.add(n);
+  }
+  return [...nums].sort((a, b) => a - b);
+}
+
+function priorityScore(labels: readonly string[]): number {
+  const lower = labels.map((l) => l.toLowerCase());
+  if (lower.some((l) => l.includes("urgent") || l.includes("p0"))) return 30;
+  if (lower.some((l) => l === "high" || l.includes("p1"))) return 20;
+  if (lower.some((l) => l.includes("normal") || l.includes("p2"))) return 10;
+  if (lower.some((l) => l === "low" || l.includes("p3"))) return 5;
+  return 0;
+}
+
+function ageScore(createdAt: string | undefined, nowEpochSec: number): number {
+  if (!createdAt) return 0;
+  const createdMs = Date.parse(createdAt);
+  if (!Number.isFinite(createdMs)) return 0;
+  const ageSecs = nowEpochSec - Math.floor(createdMs / 1000);
+  if (ageSecs > 604800) return 15;
+  if (ageSecs > 259200) return 10;
+  if (ageSecs > 86400) return 5;
+  return 0;
+}
+
+function complexityScore(body: string): number {
+  const fileRefs = body.match(FILE_REF_RE)?.length ?? 0;
+  if (body.length < 200 && fileRefs < 3) return 20;
+  if (body.length < 1000) return 10;
+  if (fileRefs < 5) return 5;
+  return 0;
+}
+
+function typeScore(labels: readonly string[]): number {
+  const lower = labels.map((l) => l.toLowerCase());
+  if (lower.some((l) => l.includes("security") || l.includes("bug"))) return 10;
+  if (lower.some((l) => l.includes("feature") || l.includes("enhancement"))) return 5;
+  return 0;
+}
+
+/** Scores an issue 0-100 across priority, age, complexity, dependencies, type, and memory. */
+export function scoreIssue(issue: DaemonIssue, signals: TriageSignals): TriageBreakdown {
+  const priority = priorityScore(issue.labels);
+  const age = ageScore(issue.createdAt, signals.nowEpochSec);
+  const complexity = complexityScore(issue.body);
+  const dependency = signals.blocksOthers ? 15 : signals.isBlocked ? -15 : 0;
+  const type = typeScore(issue.labels);
+  const memory =
+    signals.priorMemoryResult === "success" ? 10 : signals.priorMemoryResult === "failure" ? -5 : 0;
+  const raw = priority + age + complexity + dependency + type + memory;
+  const score = Math.max(0, Math.min(100, raw));
+  return { score, priority, age, complexity, dependency, type, memory };
+}
+
+/** Sorts issues by configured priority label order (earliest matching priority label wins). */
+export function sortByPriority<T extends { readonly labels: readonly string[] }>(
+  issues: readonly T[],
+  priorityLabels: readonly string[],
+): T[] {
+  const rank = (labels: readonly string[]): number => {
+    const set = new Set(labels.map((l) => l.toLowerCase()));
+    const idx = priorityLabels.findIndex((p) => set.has(p.toLowerCase()));
+    return idx === -1 ? 999 : idx;
+  };
+  return [...issues].sort((a, b) => rank(a.labels) - rank(b.labels));
+}
+
+/** True when any label matches the configured priority-lane labels. */
+export function isPriorityLaneIssue(
+  labels: readonly string[],
+  priorityLaneLabels: readonly string[],
+): boolean {
+  const set = new Set(priorityLaneLabels.map((l) => l.toLowerCase()));
+  return labels.some((l) => set.has(l.toLowerCase()));
+}
+
+function matchTemplateMap(
+  labels: readonly string[],
+  templateMap: Readonly<Record<string, string>>,
+): string | null {
+  const joined = labels.join(",").toLowerCase();
+  for (const [pattern, template] of Object.entries(templateMap)) {
+    const parts = pattern
+      .split("|")
+      .map((s) => s.trim().toLowerCase())
+      .filter(Boolean);
+    if (parts.some((p) => joined.includes(p))) return template;
+  }
+  return null;
+}
+
+function bestWeightedTemplate(
+  weights: Readonly<Record<string, TemplateWeight>> | undefined,
+): string | null {
+  if (!weights) return null;
+  const eligible = Object.entries(weights)
+    .filter(([, w]) => w.sampleSize >= 3)
+    .sort(([, a], [, b]) => b.successRate - a.successRate);
+  return eligible[0]?.[0] ?? null;
+}
+
+/** Selects the pipeline template using template_map, DORA/quality memory, learned weights, and score. */
+export function selectPipelineTemplate(input: TemplateSelectionInput): string {
+  if (!input.autoTemplate) return input.defaultTemplate;
+  const mapped = matchTemplateMap(input.labels, input.templateMap);
+  if (mapped) return mapped;
+  if (input.quality) {
+    if (input.quality.criticalFindings > 0) return "enterprise";
+    if (input.quality.avgScore < 60) return "full";
+    if (input.quality.avgScore > 80 && input.score >= 60) return "fast";
+  }
+  if (typeof input.recentCfrPct === "number") {
+    if (input.recentCfrPct > 40) return "enterprise";
+    if (input.recentCfrPct < 10 && input.score >= 70) return "fast";
+  }
+  const weighted = bestWeightedTemplate(input.weights);
+  if (weighted) return weighted;
+  if (input.score >= 70) return "fast";
+  if (input.score >= 40) return "standard";
+  return "full";
+}

@@ -3,7 +3,7 @@ import type { AgentWorktreePort, DeliveryPorts, StewardPorts } from "../contexts
 import type { RepoDocs } from "../contexts/governance";
 import type { LineChannel, RepoModelPorts, RoutingPorts } from "../contexts/intelligence";
 import type { ObservabilityPorts } from "../contexts/observability";
-import type { SafetyPorts } from "../contexts/orchestration";
+import type { DaemonPorts, SafetyPorts } from "../contexts/orchestration";
 import type { AcceptancePorts } from "../contexts/planning";
 import type { EnvPorts } from "../contexts/platform";
 import type { BenchFactory, ProofPorts, QualityPorts, VerifierPorts } from "../contexts/quality";
@@ -48,6 +48,7 @@ export interface HarnessPorts {
   readonly proof?: (outDir: string | null) => ProofPorts;
   readonly worktree?: AgentWorktreePort;
   readonly observability?: ObservabilityPorts;
+  readonly daemon?: DaemonPorts;
 }
 
 /** A command context. Each port getter throws unless the test gave it (commands that use none need none). */
@@ -78,5 +79,6 @@ export function commandContext(
     proof: (outDir) => given(ports.proof, "proof ports")()(outDir),
     worktree: given(ports.worktree, "worktree ports"),
     observability: given(ports.observability, "observability ports"),
+    daemon: given(ports.daemon, "daemon ports"),
   };
 }

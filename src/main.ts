@@ -15,6 +15,7 @@ import { GhPauseLabel } from "./adapters/github/gh-pause-label";
 import { GhPullRequests } from "./adapters/github/gh-pull-requests";
 import { GhRunHistory } from "./adapters/github/gh-run-history";
 import { buildObservabilityPorts } from "./adapters/observability/build-observability-ports";
+import { buildDaemonPorts } from "./adapters/orchestration/build-daemon-ports";
 import { resolvePaths } from "./adapters/paths";
 import { BashCommandRunner, testEnv } from "./adapters/process/bash-command-runner";
 import { BunProcessRunner } from "./adapters/process/bun-process-runner";
@@ -186,6 +187,7 @@ function topLevel(
 function sharedPorts(
   env: Readonly<Record<string, string | undefined>>,
   durability: () => Durability,
+  safety: () => SafetyPorts,
 ) {
   return {
     files,
@@ -200,6 +202,9 @@ function sharedPorts(
       buildProofPorts(env, process.cwd(), join(import.meta.dir, ".."), outDir),
     worktree: once(() => new GitAgentWorktree(new BunProcessRunner(), process.cwd())),
     observability: once(() => buildObservabilityPorts(env, join(import.meta.dir, ".."))),
+    daemon: once(() =>
+      buildDaemonPorts(env, process.cwd(), join(import.meta.dir, ".."), durability(), safety()),
+    ),
   };
 }
 
@@ -238,7 +243,7 @@ export async function main(
       bench,
       verifier: verifierPorts,
       delivery: deliveryPorts,
-      ...sharedPorts(env, session.get),
+      ...sharedPorts(env, session.get, safety),
     });
   } finally {
     session.close();
