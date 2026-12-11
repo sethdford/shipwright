@@ -89,6 +89,7 @@ export {
 } from "./domain/daemon-args";
 export {
   type DaemonConfig,
+  type DaemonSandboxConfig,
   DEFAULT_CONFIG_PATH,
   DEFAULT_DAEMON_CONFIG,
   parseDaemonConfig,

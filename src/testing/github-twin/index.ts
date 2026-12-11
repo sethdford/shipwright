@@ -53,4 +53,14 @@ export class GithubTwin {
   ghRunner(): ProcessRunner {
     return this.runner;
   }
+
+  /**
+   * Composes `ghRunner()` with a secondary `ProcessRunner` (for example `BunProcessRunner`
+   * against a temp bare git remote) so `gh` calls stay offline in the twin while `git` runs locally.
+   */
+  compositeRunner(nonGhRunner: ProcessRunner): ProcessRunner {
+    return {
+      run: (req) => (req.argv[0] === "gh" ? this.runner.run(req) : nonGhRunner.run(req)),
+    };
+  }
 }

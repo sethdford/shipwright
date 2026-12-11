@@ -90,6 +90,13 @@ export const RawDaemonConfigSchema = z
     intelligence: z
       .object({ adaptive_enabled: z.union([z.boolean(), z.literal("auto")]).optional() })
       .optional(),
+    sandbox: z
+      .object({
+        mode: z.enum(["off", "auto", "bwrap", "docker", "podman"]).optional(),
+        image: z.string().optional(),
+        strict: z.boolean().optional(),
+      })
+      .optional(),
   })
   .passthrough();
 

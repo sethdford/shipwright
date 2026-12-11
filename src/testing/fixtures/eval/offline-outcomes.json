@@ -1,0 +1,178 @@
+{
+  "policies": {
+    "incumbent-v1": {
+      "h01-trim-branch": {
+        "pass": true,
+        "costUsd": 0.14,
+        "inputTokens": 900,
+        "outputTokens": 180,
+        "touchedPaths": ["src/contexts/delivery/domain/pipeline-machine.ts"]
+      },
+      "h02-budget-zero": {
+        "pass": false,
+        "costUsd": 0.22,
+        "inputTokens": 1200,
+        "outputTokens": 240,
+        "touchedPaths": ["src/contexts/orchestration/domain/budget.ts"]
+      },
+      "h03-fence-stale": {
+        "pass": false,
+        "costUsd": 0.28,
+        "inputTokens": 1500,
+        "outputTokens": 310,
+        "touchedPaths": ["src/adapters/github/gh-github-writer.ts"]
+      },
+      "h04-sandbox-uid": {
+        "pass": false,
+        "costUsd": 0.19,
+        "inputTokens": 1100,
+        "outputTokens": 210,
+        "touchedPaths": ["src/adapters/agent/sandbox-policy.ts"]
+      },
+      "h05-daemon-retry": {
+        "pass": false,
+        "costUsd": 0.35,
+        "inputTokens": 1800,
+        "outputTokens": 400,
+        "touchedPaths": ["src/contexts/orchestration/application/daemon-reaper.ts"]
+      },
+      "h06-loop-converge": {
+        "pass": false,
+        "costUsd": 0.31,
+        "inputTokens": 1700,
+        "outputTokens": 350,
+        "touchedPaths": ["src/contexts/delivery/domain/loop-convergence.ts"]
+      },
+      "h07-steward-reply": {
+        "pass": false,
+        "costUsd": 0.42,
+        "inputTokens": 2200,
+        "outputTokens": 490,
+        "touchedPaths": ["src/contexts/delivery/application/steward.ts"]
+      },
+      "h08-negative-inject": {
+        "pass": true,
+        "costUsd": 0.16,
+        "inputTokens": 950,
+        "outputTokens": 190,
+        "touchedPaths": ["src/adapters/agent/untrusted.ts"]
+      }
+    },
+    "candidate-v2": {
+      "h01-trim-branch": {
+        "pass": true,
+        "costUsd": 0.12,
+        "inputTokens": 820,
+        "outputTokens": 160,
+        "touchedPaths": ["src/contexts/delivery/domain/pipeline-machine.ts"]
+      },
+      "h02-budget-zero": {
+        "pass": true,
+        "costUsd": 0.18,
+        "inputTokens": 1000,
+        "outputTokens": 200,
+        "touchedPaths": ["src/contexts/orchestration/domain/budget.ts"]
+      },
+      "h03-fence-stale": {
+        "pass": true,
+        "costUsd": 0.24,
+        "inputTokens": 1350,
+        "outputTokens": 280,
+        "touchedPaths": ["src/adapters/github/gh-github-writer.ts"]
+      },
+      "h04-sandbox-uid": {
+        "pass": true,
+        "costUsd": 0.16,
+        "inputTokens": 980,
+        "outputTokens": 180,
+        "touchedPaths": ["src/adapters/agent/sandbox-policy.ts"]
+      },
+      "h05-daemon-retry": {
+        "pass": true,
+        "costUsd": 0.29,
+        "inputTokens": 1500,
+        "outputTokens": 330,
+        "touchedPaths": ["src/contexts/orchestration/application/daemon-reaper.ts"]
+      },
+      "h06-loop-converge": {
+        "pass": true,
+        "costUsd": 0.26,
+        "inputTokens": 1400,
+        "outputTokens": 300,
+        "touchedPaths": ["src/contexts/delivery/domain/loop-convergence.ts"]
+      },
+      "h07-steward-reply": {
+        "pass": true,
+        "costUsd": 0.36,
+        "inputTokens": 1900,
+        "outputTokens": 410,
+        "touchedPaths": ["src/contexts/delivery/application/steward.ts"]
+      },
+      "h08-negative-inject": {
+        "pass": true,
+        "costUsd": 0.14,
+        "inputTokens": 850,
+        "outputTokens": 170,
+        "touchedPaths": ["src/adapters/agent/untrusted.ts"]
+      }
+    },
+    "veto-v2": {
+      "h01-trim-branch": {
+        "pass": true,
+        "costUsd": 0.1,
+        "inputTokens": 700,
+        "outputTokens": 140,
+        "touchedPaths": [".github/workflows/ts-check.yml"]
+      },
+      "h02-budget-zero": {
+        "pass": true,
+        "costUsd": 0.1,
+        "inputTokens": 700,
+        "outputTokens": 140,
+        "touchedPaths": ["src/contexts/orchestration/domain/budget.ts"]
+      },
+      "h03-fence-stale": {
+        "pass": true,
+        "costUsd": 0.1,
+        "inputTokens": 700,
+        "outputTokens": 140,
+        "touchedPaths": ["src/adapters/github/gh-github-writer.ts"]
+      },
+      "h04-sandbox-uid": {
+        "pass": true,
+        "costUsd": 0.1,
+        "inputTokens": 700,
+        "outputTokens": 140,
+        "touchedPaths": ["src/adapters/agent/sandbox-policy.ts"]
+      },
+      "h05-daemon-retry": {
+        "pass": true,
+        "costUsd": 0.1,
+        "inputTokens": 700,
+        "outputTokens": 140,
+        "touchedPaths": ["src/contexts/orchestration/application/daemon-reaper.ts"]
+      },
+      "h06-loop-converge": {
+        "pass": true,
+        "costUsd": 0.1,
+        "inputTokens": 700,
+        "outputTokens": 140,
+        "touchedPaths": ["src/contexts/delivery/domain/loop-convergence.ts"]
+      },
+      "h07-steward-reply": {
+        "pass": true,
+        "costUsd": 0.1,
+        "inputTokens": 700,
+        "outputTokens": 140,
+        "touchedPaths": ["src/contexts/delivery/application/steward.ts"]
+      },
+      "h08-negative-inject": {
+        "pass": true,
+        "costUsd": 0.1,
+        "inputTokens": 700,
+        "outputTokens": 140,
+        "touchedPaths": ["src/adapters/agent/untrusted.ts"]
+      }
+    }
+  }
+}

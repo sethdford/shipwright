@@ -2,6 +2,7 @@ import type { Durability } from "../../shared/kernel/durability";
 import type { AdapterError } from "../../shared/kernel/ports";
 import type { Result } from "../../shared/kernel/result";
 import type { DaemonGithubWriter } from "../integrations";
+import type { DaemonSandboxConfig } from "./domain/daemon-config";
 import type { DaemonEvent } from "./domain/daemon-metrics";
 import type { RecurringFailureEntry } from "./domain/daemon-patrol";
 import type { DaemonActiveJobView, DaemonCompletedJobView } from "./domain/daemon-render";
@@ -72,6 +73,7 @@ export interface SpawnPipelineSpec {
   readonly fallbackModel: string;
   readonly skipGates: boolean;
   readonly retryAttempt: number;
+  readonly sandbox?: DaemonSandboxConfig;
 }
 
 export interface SpawnedJob {

@@ -39,6 +39,8 @@ jobs:
           bun tools/arch/size-ratchet.ts --against "origin/$GITHUB_BASE_REF"
       - name: Unit, application and contract tests
         run: bun test ./src ./tools
+      - name: Holdout eval harness and SQLite CI cost capture (offline fixtures)
+        run: bun run eval:ci
       - name: Failure-classifier fuzz, TS vs bash (1786 rows; one locale on PRs, both on main)
         # ~90 s per locale. The per-run unit test checks a fixed sample in both locales (#8715).
         env:

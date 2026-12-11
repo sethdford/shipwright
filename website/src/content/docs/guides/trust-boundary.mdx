@@ -9,14 +9,15 @@ An autonomous pipeline reads text written by strangers (issues), runs code writt
 (the build), and exposes controls over the network (the dashboard). Each of those is an untrusted
 input. This page lists where the boundaries are and what enforces them.
 
-| Boundary | Untrusted side | Enforced by | Default |
-| --- | --- | --- | --- |
-| Agent permissions | every agent | `config/agent-permissions.json`, Claude Code sandbox, no GitHub credentials (F9) | on |
-| Issue text | issue title and body | sanitize, frame as data, refuse clear injection | on |
-| Build output | the build agent's checkout | patch handoff: a disposable clone, a judged patch | on |
-| Acceptance tests | the build agent | tests locked outside its tree and restored before they run | on (`enforce`) |
-| Dashboard | signed-in users | server-side role check on every mutating route | on (`viewer` default) |
-| Dispatch | the daemon and retries | fail-closed gates: breaker, retry cap, budget, intake | on |
+| Boundary           | Untrusted side                             | Enforced by                                                                                                   | Default                                                              |
+| ------------------ | ------------------------------------------ | ------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------- |
+| Agent permissions  | every agent                                | `config/agent-permissions.json`, Claude Code sandbox, no GitHub credentials (F9)                              | on                                                                   |
+| Agent host sandbox | `pipeline`, `loop`, `daemon`, `tournament` | ADR-0006 non-root, read-only-root, network-isolated `bwrap` / `docker` / `podman` runner (`SW_AGENT_SANDBOX`) | `off` (opt-in; graceful fallback unless `SW_AGENT_SANDBOX_STRICT=1`) |
+| Issue text         | issue title and body                       | sanitize, frame as data, refuse clear injection                                                               | on                                                                   |
+| Build output       | the build agent's checkout                 | patch handoff: a disposable clone, a judged patch                                                             | on                                                                   |
+| Acceptance tests   | the build agent                            | tests locked outside its tree and restored before they run                                                    | on (`enforce`)                                                       |
+| Dashboard          | signed-in users                            | server-side role check on every mutating route                                                                | on (`viewer` default)                                                |
+| Dispatch           | the daemon and retries                     | fail-closed gates: breaker, retry cap, budget, intake                                                         | on                                                                   |
 
 ## Least-privilege agents
 
@@ -26,6 +27,14 @@ Code sandbox, and never receives `GH_TOKEN`/`GITHUB_TOKEN`, `bypassPermissions` 
 in the trusted pipeline. Tournament builders get a subset of the policy's tools. The one MCP server the policy allows is
 the read-only repository model (`mcp__repomodel`), and it is attached only when the Shipwright CLI
 lives outside the agent's working tree, because MCP servers run outside the sandbox.
+
+For stronger host isolation (ADR-0006), set `SW_AGENT_SANDBOX=auto` (or `bwrap`, `docker`, `podman`
+with `SW_AGENT_SANDBOX_IMAGE`). `pipeline`, `loop`, `daemon` workers (which also accept a `sandbox`
+block in `.claude/daemon-config.json`), and `tournament` probe the requested runtime and run agents
+as a non-root user (`SW_AGENT_SANDBOX_UID`/`GID`) with a read-only root filesystem, `--network none`
+/ `--unshare-all`, and `:ro` workspace mounts for read-only pipeline stages (`plan`, `design`,
+`review`). If the runtime is unavailable, Shipwright logs a warning and falls back to the host
+runner unless `SW_AGENT_SANDBOX_STRICT=1` enforces fail-closed isolation.
 
 ## Untrusted issue text
 
@@ -46,9 +55,9 @@ issues), `sw-triage --ai` (a suspect issue gets keyword triage only, so it canno
 labels), the daemon's issue analysis, and the context bundle.
 
 <Aside type="note">
-The gate is a tripwire, not the defense. The phrase list is deliberately narrow to keep false
-positives low. The defenses are sanitizing, data framing, the permission policy, no credentials
-for agents, and the patch handoff.
+  The gate is a tripwire, not the defense. The phrase list is deliberately
+  narrow to keep false positives low. The defenses are sanitizing, data framing,
+  the permission policy, no credentials for agents, and the patch handoff.
 </Aside>
 
 ## Patch handoff
@@ -107,11 +116,11 @@ Every mutating request (any method but `GET`, `HEAD` or `OPTIONS`) passes one se
 check before any handler runs. The UI hides buttons as a convenience; the server is the
 authorization.
 
-| Role | Can |
-| --- | --- |
-| `viewer` | read |
+| Role       | Can                                                                                                                             |
+| ---------- | ------------------------------------------------------------------------------------------------------------------------------- |
+| `viewer`   | read                                                                                                                            |
 | `operator` | read; intervene (abort, pause, resume, skip, message, claim); approve or reject gates; start, stop, pause and resume the daemon |
-| `admin` | everything, including configuration (machines, notifications, gate config) and users (RBAC, join tokens, invites) |
+| `admin`    | everything, including configuration (machines, notifications, gate config) and users (RBAC, join tokens, invites)               |
 
 - An explicit entry in `~/.shipwright/rbac.json` `users` wins. Otherwise a GitHub admin of
   `DASHBOARD_REPO` is `admin`, and everyone else gets `default_role`, which is `viewer` when

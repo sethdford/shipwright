@@ -156,6 +156,16 @@ export class GithubTwinStore {
     return updated;
   }
 
+  removeIssueLabel(num: number, label: string): TwinIssue | undefined {
+    const cur = this.issues.get(num);
+    if (!cur) return undefined;
+    const labels = cur.labels.filter((l) => l !== label);
+    const updated: TwinIssue = { ...cur, labels };
+    this.issues.set(num, updated);
+    this.record("issue.unlabel", { number: num, label });
+    return updated;
+  }
+
   commentOnIssue(num: number, input: AddCommentInput): TwinComment | undefined {
     const comment = buildComment(this.nextId++, input, this.login, this.nowIso());
     const issue = this.issues.get(num);

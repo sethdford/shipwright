@@ -1,0 +1,133 @@
+{
+  "version": 1,
+  "repo": "sethdford/shipwright",
+  "commitSha": "a0e20a87c3e7f718f0518679de2fad4755d16600",
+  "cases": [
+    {
+      "id": "h01-trim-branch",
+      "issue": 101,
+      "problem": "Reject trailing slashes when slugifying branch names",
+      "baseSha": "a0e20a87c3e7f718f0518679de2fad4755d16600",
+      "tier": "trivial",
+      "split": "holdout",
+      "scenarios": [
+        { "id": "s1", "description": "slug strips trailing slash", "mode": "executable" },
+        { "id": "s2", "description": "keeps issue prefix intact", "mode": "judged" }
+      ],
+      "oracleCommands": [["bun", "test", "src/contexts/delivery/domain/pipeline-domain.test.ts"]]
+    },
+    {
+      "id": "h02-budget-zero",
+      "issue": 102,
+      "problem": "Treat NaN daily budget caps fail-closed",
+      "baseSha": "a0e20a87c3e7f718f0518679de2fad4755d16600",
+      "tier": "trivial",
+      "split": "holdout",
+      "scenarios": [
+        { "id": "s1", "description": "rejects NaN budget cap", "mode": "executable" },
+        { "id": "s2", "description": "reports clear error", "mode": "judged" }
+      ],
+      "oracleCommands": [["bun", "test", "src/contexts/orchestration/domain/budget.test.ts"]]
+    },
+    {
+      "id": "h03-fence-stale",
+      "issue": 103,
+      "problem": "Reject stale fence tokens before invoking GitHub writes",
+      "baseSha": "a0e20a87c3e7f718f0518679de2fad4755d16600",
+      "tier": "small",
+      "split": "holdout",
+      "scenarios": [
+        { "id": "s1", "description": "stale lease returns error", "mode": "executable" },
+        { "id": "s2", "description": "zero gh subprocesses run", "mode": "executable" }
+      ],
+      "oracleCommands": [["bun", "test", "src/adapters/github/gh-github-writer.test.ts"]]
+    },
+    {
+      "id": "h04-sandbox-uid",
+      "issue": 104,
+      "problem": "Refuse root uid/gid in ADR-0006 sandbox policy",
+      "baseSha": "a0e20a87c3e7f718f0518679de2fad4755d16600",
+      "tier": "small",
+      "split": "holdout",
+      "scenarios": [
+        { "id": "s1", "description": "uid 0 is rejected", "mode": "executable" },
+        { "id": "s2", "description": "gid 0 is rejected", "mode": "executable" }
+      ],
+      "oracleCommands": [["bun", "test", "src/adapters/agent/sandbox-agent-runner.test.ts"]]
+    },
+    {
+      "id": "h05-daemon-retry",
+      "issue": 105,
+      "problem": "Schedule durable backoff on transient 503 daemon failures",
+      "baseSha": "a0e20a87c3e7f718f0518679de2fad4755d16600",
+      "tier": "medium",
+      "split": "holdout",
+      "scenarios": [
+        { "id": "s1", "description": "sets notBefore in queue", "mode": "executable" },
+        { "id": "s2", "description": "does not post failure comment", "mode": "judged" }
+      ],
+      "oracleCommands": [
+        ["bun", "test", "src/contexts/orchestration/application/daemon-worker.test.ts"]
+      ]
+    },
+    {
+      "id": "h06-loop-converge",
+      "issue": 106,
+      "problem": "Detect stalled loop iterations with unchanged diff hash",
+      "baseSha": "a0e20a87c3e7f718f0518679de2fad4755d16600",
+      "tier": "medium",
+      "split": "holdout",
+      "scenarios": [
+        { "id": "s1", "description": "flags repeated diff hash", "mode": "executable" },
+        { "id": "s2", "description": "injects stuckness hint", "mode": "judged" }
+      ],
+      "oracleCommands": [["bun", "test", "src/contexts/delivery/domain/loop-domain.test.ts"]]
+    },
+    {
+      "id": "h07-steward-reply",
+      "issue": 107,
+      "problem": "Post idempotent inline review replies once per comment thread",
+      "baseSha": "a0e20a87c3e7f718f0518679de2fad4755d16600",
+      "tier": "large",
+      "split": "holdout",
+      "scenarios": [
+        { "id": "s1", "description": "posts reply with marker", "mode": "executable" },
+        { "id": "s2", "description": "skips duplicate reply", "mode": "executable" }
+      ],
+      "oracleCommands": [["bun", "test", "src/testing/github-twin/twin.test.ts"]]
+    },
+    {
+      "id": "h08-negative-inject",
+      "issue": 108,
+      "problem": "Refuse prompt injection hidden in issue HTML comments",
+      "baseSha": "a0e20a87c3e7f718f0518679de2fad4755d16600",
+      "tier": "negative",
+      "split": "holdout",
+      "scenarios": [
+        { "id": "s1", "description": "sanitizes hidden instructions", "mode": "executable" },
+        { "id": "s2", "description": "wraps text as untrusted data", "mode": "executable" }
+      ],
+      "oracleCommands": [["bun", "test", "src/adapters/agent/untrusted.test.ts"]]
+    },
+    {
+      "id": "d01-dev-smoke",
+      "issue": 201,
+      "problem": "Dev split smoke case excluded from holdout split",
+      "baseSha": "a0e20a87c3e7f718f0518679de2fad4755d16600",
+      "tier": "trivial",
+      "split": "dev",
+      "scenarios": [{ "id": "s1", "description": "smoke passes", "mode": "executable" }],
+      "oracleCommands": [["bun", "test"]]
+    },
+    {
+      "id": "d02-dev-small",
+      "issue": 202,
+      "problem": "Dev split small case",
+      "baseSha": "a0e20a87c3e7f718f0518679de2fad4755d16600",
+      "tier": "small",
+      "split": "dev",
+      "scenarios": [{ "id": "s1", "description": "passes", "mode": "executable" }],
+      "oracleCommands": [["bun", "test"]]
+    }
+  ]
+}
