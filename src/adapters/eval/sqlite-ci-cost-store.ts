@@ -125,6 +125,25 @@ function parseLedgerRows(
 export class SqliteCiCostStore implements CiCostStore {
   constructor(private readonly dbPath: string) {}
 
+  /** Explicitly initializes an empty readable CI cost ledger DB (preserving fail-closed missing-file semantics). */
+  init(): Result<void, AdapterError> {
+    let db: Database | null = null;
+    try {
+      mkdirSync(dirname(this.dbPath), { recursive: true });
+      db = new Database(this.dbPath, { create: true });
+      db.run("PRAGMA busy_timeout = 5000");
+      db.run(CREATE_LEDGER_TABLE);
+      return ok(undefined);
+    } catch (e) {
+      return err({
+        kind: "failed",
+        message: `${this.dbPath}: ${e instanceof Error ? e.message : String(e)}`,
+      });
+    } finally {
+      db?.close();
+    }
+  }
+
   async readAll(): Promise<
     Result<
       { readonly entries: readonly CostLedgerEntry[]; readonly readable: boolean },

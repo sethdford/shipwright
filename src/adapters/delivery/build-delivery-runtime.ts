@@ -9,7 +9,7 @@ import type {
 import type { Durability } from "../../shared/kernel/durability";
 import type { AdapterError, ProcessRunner } from "../../shared/kernel/ports";
 import { ok, type Result } from "../../shared/kernel/result";
-import { CliAgentRunner } from "../agent/cli-agent-runner";
+import { createAgentRunner } from "../agent/sandbox-resolver";
 import { GhGithubWriter } from "../github/gh-github-writer";
 import { BunProcessRunner } from "../process/bun-process-runner";
 import { runOrFail } from "../process/run-or-fail";
@@ -68,7 +68,11 @@ export function defaultShipwrightRoot(): string {
   return dirname(dirname(dirname(import.meta.dir)));
 }
 
-/** Builds production `LoopPorts` backed by SQLite `Durability` and F9-filtered `CliAgentRunner`. */
+const warnSandboxFallback = (reason: string) => {
+  process.stderr.write(`⚠ ${reason}\n`);
+};
+
+/** Builds production `LoopPorts` backed by SQLite `Durability` and ADR-0006/F9 `AgentRunner`. */
 export function buildLoopPorts(
   env: Readonly<Record<string, string | undefined>>,
   durability: Durability,
@@ -78,7 +82,10 @@ export function buildLoopPorts(
   const cleanEnv = definedEnv(env);
   return {
     durability,
-    agent: new CliAgentRunner(runner, env),
+    agent: createAgentRunner(runner, env, {
+      readOnlyWorkspace: false,
+      onFallback: warnSandboxFallback,
+    }),
     commands: new DeliveryCommandRunner(runner, env),
     git: new GitLoopOps(runner, env),
     artifacts: new FsTextArtifactStore(),
@@ -98,7 +105,7 @@ export function buildLoopPorts(
   };
 }
 
-/** Builds production `PipelinePorts` backed by SQLite `Durability`, F10 `GhGithubWriter`, and ADR-0011 handoff. */
+/** Builds production `PipelinePorts` backed by SQLite `Durability`, F10 `GhGithubWriter`, and ADR-0006/0011 isolation. */
 export function buildPipelinePorts(
   env: Readonly<Record<string, string | undefined>>,
   durability: Durability,
@@ -109,7 +116,10 @@ export function buildPipelinePorts(
   const scriptDir = resolveScriptDir(env, shipwrightRoot);
   return {
     durability,
-    agent: new CliAgentRunner(runner, env),
+    agent: createAgentRunner(runner, env, {
+      readOnlyWorkspace: true,
+      onFallback: warnSandboxFallback,
+    }),
     commands: new DeliveryCommandRunner(runner, env),
     git: new GitPipelineOps(runner, env),
     handoff: new ScriptPatchHandoff(runner, env, scriptDir, join(shipwrightRoot, "scripts")),

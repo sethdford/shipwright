@@ -157,6 +157,7 @@ function buildSpawnSpec(item: QueuedIssuePayload, config: DaemonConfig) {
     fallbackModel: config.fallbackModel,
     skipGates: config.skipGates,
     retryAttempt: item.retryAttempt,
+    ...(config.sandbox ? { sandbox: config.sandbox } : {}),
   };
 }
 

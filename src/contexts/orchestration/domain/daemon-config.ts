@@ -7,6 +7,12 @@ import {
 
 export const DEFAULT_CONFIG_PATH = ".claude/daemon-config.json";
 
+export interface DaemonSandboxConfig {
+  readonly mode: "off" | "auto" | "bwrap" | "docker" | "podman";
+  readonly image?: string;
+  readonly strict?: boolean;
+}
+
 export interface DaemonConfig {
   readonly watchLabel: string;
   readonly pollInterval: number;
@@ -71,6 +77,7 @@ export interface DaemonConfig {
   readonly estCostPerJobUsd: number;
   readonly dashboardUrl: string;
   readonly adaptiveThresholds: boolean;
+  readonly sandbox?: DaemonSandboxConfig;
 }
 
 export const DEFAULT_DAEMON_CONFIG: DaemonConfig = {
@@ -221,6 +228,15 @@ function mergePatrolAndScale(raw: RawDaemonConfig, d: DaemonConfig): Partial<Dae
     estCostPerJobUsd: raw.estimated_cost_per_job_usd ?? d.estCostPerJobUsd,
     dashboardUrl: raw.dashboard_url ?? d.dashboardUrl,
     adaptiveThresholds: raw.intelligence?.adaptive_enabled === true,
+    ...(raw.sandbox?.mode
+      ? {
+          sandbox: {
+            mode: raw.sandbox.mode,
+            ...(raw.sandbox.image ? { image: raw.sandbox.image } : {}),
+            ...(raw.sandbox.strict !== undefined ? { strict: raw.sandbox.strict } : {}),
+          },
+        }
+      : {}),
   };
 }
 

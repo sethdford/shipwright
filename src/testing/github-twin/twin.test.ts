@@ -327,4 +327,64 @@ describe("GithubTwin ghRunner drives real Gh* adapters offline", () => {
     expect(res.exitCode).not.toBe(0);
     expect(res.stderr).toContain("unsupported gh command");
   });
+
+  test("supports gh auth status and GhGithubWriter issue edit, pr create, pr list --draft, and pr close", async () => {
+    const twin = new GithubTwin({ repo: "sethdford/shipwright", now: () => NOW });
+    const runner = twin.ghRunner();
+    const auth = await runner.run({ argv: ["gh", "auth", "status"] });
+    expect(auth.exitCode).toBe(0);
+
+    const durability = createInMemoryDurability(() => NOW);
+    await durability.queue.enqueue({ pool: "twin", runId: "r1", dedupeKey: "r1", payload: {} });
+    const claimed = await durability.queue.claim("twin", "w1", 60_000);
+    expect(claimed.ok && claimed.value !== null).toBe(true);
+    if (!claimed.ok || !claimed.value) return;
+    const { fence } = claimed.value;
+    const writer = new GhGithubWriter(runner, durability.sideEffects);
+
+    const issue = twin.store.createIssue({ title: "Label me", labels: ["shipwright"] });
+    const edited = await writer.updateIssueLabels(
+      fence,
+      idempotencyKey("twin", "edit", String(issue.number)),
+      issue.number,
+      { add: ["in-progress"], remove: ["shipwright"] },
+    );
+    expect(edited).toEqual(ok("done"));
+    expect(twin.store.getIssue(issue.number)?.labels).toEqual(["in-progress"]);
+
+    const created = await writer.createPullRequest(
+      fence,
+      idempotencyKey("twin", "pr", "feat/twin-pr"),
+      {
+        title: "Twin feature",
+        body: "Automated PR",
+        base: "main",
+        head: "feat/twin-pr",
+        labels: ["feature"],
+        reviewers: [],
+      },
+    );
+    expect(created.ok && created.value.url).toBe("https://github.com/sethdford/shipwright/pull/2");
+
+    const draft = twin.store.createPull({
+      title: "Draft feature",
+      headRef: "feat/draft",
+      headSha: HEAD,
+      baseSha: BASE,
+      draft: true,
+    });
+    const drafts = await runner.run({ argv: ["gh", "pr", "list", "--state", "open", "--draft"] });
+    expect(drafts.exitCode).toBe(0);
+    expect(JSON.parse(drafts.stdout)).toHaveLength(1);
+    expect(JSON.parse(drafts.stdout)[0]?.number).toBe(draft.number);
+
+    const closed = await writer.closePullRequest(
+      fence,
+      idempotencyKey("twin", "close", String(draft.number)),
+      draft.number,
+      true,
+    );
+    expect(closed).toEqual(ok("done"));
+    expect(twin.store.getPull(draft.number)?.state).toBe("closed");
+  });
 });

@@ -25,6 +25,20 @@ export function flagValue(argv: readonly string[], name: string): string | undef
   return undefined;
 }
 
+export function flagValues(argv: readonly string[], name: string): string[] {
+  const out: string[] = [];
+  for (let i = 0; i < argv.length; i++) {
+    const cur = argv[i] ?? "";
+    if (cur === name && argv[i + 1] !== undefined) {
+      out.push(argv[i + 1] as string);
+      i++;
+    } else if (cur.startsWith(`${name}=`)) {
+      out.push(cur.slice(name.length + 1));
+    }
+  }
+  return out;
+}
+
 const stripQuery = (path: string) => {
   const idx = path.indexOf("?");
   return idx === -1 ? path : path.slice(0, idx);

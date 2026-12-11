@@ -8,6 +8,7 @@ import type {
 } from "../../contexts/orchestration";
 import type { AdapterError, ProcessRunner } from "../../shared/kernel/ports";
 import { err, ok, type Result } from "../../shared/kernel/result";
+import { applySandboxEnvDefaults } from "../agent/sandbox-resolver";
 import { runOrFail } from "../process/run-or-fail";
 
 interface RunningHandle {
@@ -17,9 +18,12 @@ interface RunningHandle {
   exitCode: number;
 }
 
-function buildPipelineArgv(scriptDir: string, spec: SpawnPipelineSpec): string[] {
+/** Builds the argv for a daemon-spawned pipeline worker, preferring `sw pipeline` (TS). */
+export function buildPipelineArgv(scriptDir: string, spec: SpawnPipelineSpec): string[] {
+  const swBin = join(scriptDir, "sw");
+  const entry = existsSync(swBin) ? [swBin, "pipeline"] : [join(scriptDir, "sw-pipeline.sh")];
   return [
-    join(scriptDir, "sw-pipeline.sh"),
+    ...entry,
     "start",
     "--issue",
     String(spec.issue),
@@ -30,7 +34,16 @@ function buildPipelineArgv(scriptDir: string, spec: SpawnPipelineSpec): string[]
   ];
 }
 
-/** Spawns isolated git worktrees and `sw-pipeline.sh` child workers for `shipwright daemon`. */
+/** Builds the child-process env for a daemon worker, propagating ADR-0006 sandbox defaults. */
+export function buildWorkerEnv(
+  env: Readonly<Record<string, string | undefined>>,
+  stateDir: string,
+  spec: SpawnPipelineSpec,
+): Record<string, string | undefined> {
+  return applySandboxEnvDefaults({ ...env, SHIPWRIGHT_STATE_DIR: stateDir }, spec.sandbox);
+}
+
+/** Spawns isolated git worktrees and `sw pipeline` child workers for `shipwright daemon`. */
 export class ProcessDaemonWorker implements DaemonWorkerPort {
   private readonly handles = new Map<number, RunningHandle>();
 
@@ -71,7 +84,7 @@ export class ProcessDaemonWorker implements DaemonWorkerPort {
     const logFile = Bun.file(logPath);
     const proc = Bun.spawn(buildPipelineArgv(this.scriptDir, spec), {
       cwd: wt.value.worktree,
-      env: { ...this.env, SHIPWRIGHT_STATE_DIR: this.stateDir },
+      env: buildWorkerEnv(this.env, this.stateDir, spec),
       stdout: logFile,
       stderr: logFile,
     });
