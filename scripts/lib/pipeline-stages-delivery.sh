@@ -4,8 +4,8 @@
 _PIPELINE_STAGES_DELIVERY_LOADED=1
 # shellcheck source=lib/patch-handoff.sh
 source "$(dirname "${BASH_SOURCE[0]}")/patch-handoff.sh"
-# shellcheck source=pr-content.sh
 source "$(dirname "${BASH_SOURCE[0]}")/pr-content.sh"
+source "$(dirname "${BASH_SOURCE[0]}")/cmd-exec.sh"
 
 # The PR is opened, edited and merged as the push identity: SHIPWRIGHT_PUSH_TOKEN (the CI secret
 # SHIPWRIGHT_GH_TOKEN) when set, so GitHub runs CI on it (it starts no workflows for the built-in
@@ -907,7 +907,7 @@ stage_deploy() {
                 deploy_strategy="direct"
             else
                 info "Deploying canary..."
-                bash -c "$canary_cmd" >> "$deploy_log" 2>&1 || { error "Canary deploy failed"; return 1; }
+                sw_run_configured_cmd "$canary_cmd" >> "$deploy_log" 2>&1 || { error "Canary deploy failed"; return 1; }
 
                 if [[ -n "$health_url" ]]; then
                     local canary_healthy=0
@@ -922,7 +922,7 @@ stage_deploy() {
                     done
                     if [[ "$canary_healthy" -lt 2 ]]; then
                         error "Canary health check failed ($canary_healthy/3 passed) — rolling back"
-                        [[ -n "$rollback_cmd" ]] && bash -c "$rollback_cmd" 2>/dev/null || true
+                        [[ -n "$rollback_cmd" ]] && sw_run_configured_cmd "$rollback_cmd" 2>/dev/null || true
                         return 1
                     fi
                     success "Canary healthy ($canary_healthy/3 checks passed)"
@@ -930,7 +930,7 @@ stage_deploy() {
 
                 info "Promoting canary to full deployment..."
                 if [[ -n "$promote_cmd" ]]; then
-                    bash -c "$promote_cmd" >> "$deploy_log" 2>&1 || { error "Promote failed"; return 1; }
+                    sw_run_configured_cmd "$promote_cmd" >> "$deploy_log" 2>&1 || { error "Promote failed"; return 1; }
                 fi
                 success "Canary promoted"
             fi
@@ -942,7 +942,7 @@ stage_deploy() {
                 deploy_strategy="direct"
             else
                 info "Deploying to inactive environment..."
-                bash -c "$staging_cmd" >> "$deploy_log" 2>&1 || { error "Blue-green staging failed"; return 1; }
+                sw_run_configured_cmd "$staging_cmd" >> "$deploy_log" 2>&1 || { error "Blue-green staging failed"; return 1; }
 
                 if [[ -n "$health_url" ]]; then
                     local bg_healthy=0
@@ -960,7 +960,7 @@ stage_deploy() {
                 fi
 
                 info "Switching traffic..."
-                bash -c "$switch_cmd" >> "$deploy_log" 2>&1 || { error "Traffic switch failed"; return 1; }
+                sw_run_configured_cmd "$switch_cmd" >> "$deploy_log" 2>&1 || { error "Traffic switch failed"; return 1; }
                 success "Blue-green switch complete"
             fi
             ;;
@@ -970,7 +970,7 @@ stage_deploy() {
     if [[ "$deploy_strategy" == "direct" ]]; then
         if [[ -n "$staging_cmd" ]]; then
             info "Deploying to staging..."
-            bash -c "$staging_cmd" > "$ARTIFACTS_DIR/deploy-staging.log" 2>&1 || {
+            sw_run_configured_cmd "$staging_cmd" > "$ARTIFACTS_DIR/deploy-staging.log" 2>&1 || {
                 error "Staging deploy failed"
                 [[ -n "$ISSUE_NUMBER" ]] && gh_comment_issue "$ISSUE_NUMBER" "Staging deploy failed"
                 # Mark GitHub deployment as failed
@@ -984,11 +984,11 @@ stage_deploy() {
 
         if [[ -n "$prod_cmd" ]]; then
             info "Deploying to production..."
-            bash -c "$prod_cmd" > "$ARTIFACTS_DIR/deploy-prod.log" 2>&1 || {
+            sw_run_configured_cmd "$prod_cmd" > "$ARTIFACTS_DIR/deploy-prod.log" 2>&1 || {
                 error "Production deploy failed"
                 if [[ -n "$rollback_cmd" ]]; then
                     warn "Rolling back..."
-                    bash -c "$rollback_cmd" 2>&1 || error "Rollback also failed!"
+                    sw_run_configured_cmd "$rollback_cmd" 2>&1 || error "Rollback also failed!"
                 fi
                 [[ -n "$ISSUE_NUMBER" ]] && gh_comment_issue "$ISSUE_NUMBER" "Production deploy failed — rollback ${rollback_cmd:+attempted}"
                 # Mark GitHub deployment as failed

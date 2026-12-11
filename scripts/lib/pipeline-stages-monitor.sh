@@ -2,9 +2,9 @@
 # Source from pipeline-stages.sh. Requires all pipeline globals and dependencies.
 [[ -n "${_PIPELINE_STAGES_MONITOR_LOADED:-}" ]] && return 0
 _PIPELINE_STAGES_MONITOR_LOADED=1
-# Issue intake caps for automated filings (ADR-0007); path is relative to this file
 # shellcheck source=safety-gates.sh
 source "$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)/safety-gates.sh"
+source "$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)/cmd-exec.sh"
 
 stage_validate() {
     CURRENT_STAGE_ID="validate"
@@ -37,7 +37,7 @@ stage_validate() {
     # Smoke tests
     if [[ -n "$smoke_cmd" ]]; then
         info "Running smoke tests..."
-        bash -c "$smoke_cmd" > "$ARTIFACTS_DIR/smoke.log" 2>&1 || {
+        sw_run_configured_cmd "$smoke_cmd" > "$ARTIFACTS_DIR/smoke.log" 2>&1 || {
             error "Smoke tests failed"
             if [[ -n "$ISSUE_NUMBER" ]]; then
                 patrol_issue_create --intake-label "incident" \
@@ -231,7 +231,7 @@ stage_monitor() {
         # Log command check (accumulate deploy logs for feedback collect)
         if [[ -n "$log_cmd" ]]; then
             local log_output
-            log_output=$(bash -c "$log_cmd" 2>/dev/null || true)
+            log_output=$(sw_run_configured_cmd "$log_cmd" 2>/dev/null || true)
             [[ -n "$log_output" ]] && echo "$log_output" >> "$deploy_log_file"
             local error_count=0
             if [[ -n "$log_output" ]]; then
@@ -284,7 +284,7 @@ stage_monitor() {
                     (cd "$PROJECT_ROOT" && ARTIFACTS_DIR="$ARTIFACTS_DIR" bash "$SCRIPT_DIR/sw-feedback.sh" rollback production "Monitor threshold exceeded (${total_errors} errors)" >> "$report_file" 2>&1) || true
                 fi
 
-                if [[ -n "$rollback_cmd" ]] && bash -c "$rollback_cmd" >> "$report_file" 2>&1; then
+                if [[ -n "$rollback_cmd" ]] && sw_run_configured_cmd "$rollback_cmd" >> "$report_file" 2>&1; then
                     success "Rollback executed"
                     echo "Rollback: ✅ success" >> "$report_file"
 
@@ -295,7 +295,7 @@ stage_monitor() {
 
                     if [[ -n "$smoke_cmd" ]]; then
                         info "Verifying rollback with smoke tests..."
-                        if bash -c "$smoke_cmd" > "$ARTIFACTS_DIR/rollback-smoke.log" 2>&1; then
+                        if sw_run_configured_cmd "$smoke_cmd" > "$ARTIFACTS_DIR/rollback-smoke.log" 2>&1; then
                             success "Rollback verified — smoke tests pass"
                             echo "Rollback verification: ✅ smoke tests pass" >> "$report_file"
                             emit_event "monitor.rollback_verified" \
