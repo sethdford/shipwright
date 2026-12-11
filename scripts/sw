@@ -379,13 +379,13 @@ main() {
             exec "$SCRIPT_DIR/sw-deps.sh" "$@"
             ;;
         fleet)
-            exec "$SCRIPT_DIR/sw-fleet.sh" "$@"
+            run_ts fleet "$@"
             ;;
         fleet-viz)
             exec "$SCRIPT_DIR/sw-fleet-viz.sh" "$@"
             ;;
         fix)
-            exec "$SCRIPT_DIR/sw-fix.sh" "$@"
+            run_ts fix "$@"
             ;;
         init)
             exec "$SCRIPT_DIR/sw-init.sh" "$@"
@@ -514,7 +514,7 @@ main() {
             exec "$SCRIPT_DIR/sw-github-checks.sh" "$@"
             ;;
         ci)
-            exec "$SCRIPT_DIR/sw-ci.sh" "$@"
+            run_ts ci "$@"
             ;;
         deploys|deployments)
             exec "$SCRIPT_DIR/sw-github-deploy.sh" "$@"
@@ -529,13 +529,13 @@ main() {
             exec "$SCRIPT_DIR/sw-discovery.sh" "$@"
             ;;
         context)
-            exec "$SCRIPT_DIR/sw-context.sh" "$@"
+            run_ts context "$@"
             ;;
         trace)
             exec "$SCRIPT_DIR/sw-trace.sh" "$@"
             ;;
         pr)
-            exec "$SCRIPT_DIR/sw-pr-lifecycle.sh" "$@"
+            run_ts pr "$@"
             ;;
         widgets)
             exec "$SCRIPT_DIR/sw-widgets.sh" "$@"

@@ -1,6 +1,5 @@
 // The only file allowed to run `gh` write subcommands (rule F10, tools/arch/rules/f10-*.yml).
-// Run-scoped writes (StewardWriter, DaemonGithubWriter, DeliveryGithubWriter) require a live
-// FenceToken + IdempotencyKey validated against SideEffects before acting on GitHub.
+// Run-scoped writes require a live FenceToken + IdempotencyKey validated against SideEffects.
 // System-wide incident writes (`ensureIncident`) reconcile on the IdempotencyKey marker.
 import type {
   CreatedPullRequest,
@@ -17,6 +16,7 @@ import type {
   IncidentReport,
   IssueLabelUpdate,
   NewPatrolIssue,
+  PrLifecycleWriter,
 } from "../../contexts/integrations";
 import type { FenceToken, IdempotencyKey, SideEffects } from "../../shared/kernel/durability";
 import type { AdapterError, ProcessRunner } from "../../shared/kernel/ports";
@@ -27,11 +27,15 @@ import { ghGet, markedBy } from "./gh-steward-reader";
 import * as h from "./gh-writer-helpers";
 
 export const { INCIDENT_LABEL, idempotencyMarker, MAX_BODY_CHARS, MAX_TITLE_CHARS } = h;
-
 type R<T> = Promise<Result<T, AdapterError>>;
 
 export class GhGithubWriter
-  implements GithubWriter, StewardWriter, DaemonGithubWriter, DeliveryGithubWriter
+  implements
+    GithubWriter,
+    StewardWriter,
+    DaemonGithubWriter,
+    DeliveryGithubWriter,
+    PrLifecycleWriter
 {
   private login: string | undefined;
 
@@ -65,18 +69,20 @@ export class GhGithubWriter
     body: string,
   ): R<WriteOutcome> {
     const list = `${h.STEWARD_REPO}/pulls/${pr}/comments`;
-    return this.fencedOutcome(fence, key, () =>
+    return h.fencedOutcome(this.sideEffects, fence, key, () =>
       this.postOnce(key, list, `${list}/${threadId}/replies`, body),
     );
   }
 
   commentOnPull(fence: FenceToken, key: IdempotencyKey, pr: number, body: string): R<WriteOutcome> {
     const path = `${h.STEWARD_REPO}/issues/${pr}/comments`;
-    return this.fencedOutcome(fence, key, () => this.postOnce(key, path, path, body));
+    return h.fencedOutcome(this.sideEffects, fence, key, () =>
+      this.postOnce(key, path, path, body),
+    );
   }
 
   rerunJob(fence: FenceToken, key: IdempotencyKey, jobId: number): R<WriteOutcome> {
-    return this.fencedOutcome(fence, key, async () => {
+    return h.fencedOutcome(this.sideEffects, fence, key, async () => {
       const status = await ghGet(this.runner, `${h.STEWARD_REPO}/actions/jobs/${jobId}`, ".status");
       if (!status.ok) return status;
       if (status.value.trim() !== "completed") return ok("unchanged");
@@ -90,34 +96,11 @@ export class GhGithubWriter
     });
   }
 
-  pushCommit(
-    fence: FenceToken,
-    key: IdempotencyKey,
-    repoDir: string,
-    branch: string,
-    sha: string,
-  ): R<WriteOutcome> {
-    if (!h.FULL_SHA.test(sha) || !h.BRANCH_NAME.test(branch)) {
-      return Promise.resolve(
-        err({ kind: "failed", message: `refusing push of ${sha} to ${branch}` }),
-      );
-    }
-    return this.fencedOutcome(fence, key, () => h.gitPushRef(this.runner, repoDir, branch, sha));
-  }
+  pushCommit = (f: FenceToken, k: IdempotencyKey, dir: string, b: string, sha: string) =>
+    h.validatedPushCommit(this.sideEffects, this.runner, f, k, dir, b, sha);
 
-  pushBranch(
-    fence: FenceToken,
-    key: IdempotencyKey,
-    repoDir: string,
-    branch: string,
-  ): R<WriteOutcome> {
-    if (!h.BRANCH_NAME.test(branch)) {
-      return Promise.resolve(
-        err({ kind: "failed", message: `refusing push to invalid branch ${branch}` }),
-      );
-    }
-    return this.fencedOutcome(fence, key, () => h.gitPushHead(this.runner, repoDir, branch));
-  }
+  pushBranch = (f: FenceToken, k: IdempotencyKey, dir: string, b: string) =>
+    h.validatedPushBranch(this.sideEffects, this.runner, f, k, dir, b);
 
   createPullRequest(
     fence: FenceToken,
@@ -172,8 +155,12 @@ export class GhGithubWriter
     issue: number,
     comment?: string,
   ): R<DaemonWriteOutcome> {
-    const args = ["issue", "close", String(issue), ...(comment ? ["--comment", comment] : [])];
-    return this.fencedGh(fence, key, args);
+    return this.fencedGh(fence, key, [
+      "issue",
+      "close",
+      String(issue),
+      ...(comment ? ["--comment", comment] : []),
+    ]);
   }
 
   closePullRequest(
@@ -182,8 +169,31 @@ export class GhGithubWriter
     pr: number,
     deleteBranch: boolean,
   ): R<DaemonWriteOutcome> {
-    const args = ["pr", "close", String(pr), ...(deleteBranch ? ["--delete-branch"] : [])];
-    return this.fencedGh(fence, key, args);
+    return this.fencedGh(fence, key, [
+      "pr",
+      "close",
+      String(pr),
+      ...(deleteBranch ? ["--delete-branch"] : []),
+    ]);
+  }
+
+  postPrComment(
+    fence: FenceToken,
+    key: IdempotencyKey,
+    pr: number,
+    body: string,
+  ): R<DaemonWriteOutcome> {
+    return this.fencedGh(fence, key, [
+      "pr",
+      "comment",
+      String(pr),
+      "--body",
+      h.withMarker(body, key),
+    ]);
+  }
+
+  mergePullRequest(fence: FenceToken, key: IdempotencyKey, pr: number): R<DaemonWriteOutcome> {
+    return this.fencedGh(fence, key, ["pr", "merge", String(pr), "--squash", "--delete-branch"]);
   }
 
   createPatrolIssue(
@@ -209,27 +219,10 @@ export class GhGithubWriter
     args: readonly string[],
     stdin?: string,
   ): R<DaemonWriteOutcome> {
-    return this.fencedOutcome(fence, key, async () => {
+    return h.fencedOutcome(this.sideEffects, fence, key, async () => {
       const r = await this.gh(args, stdin);
       return r.ok ? ok("done") : r;
     });
-  }
-
-  private fencedOutcome(
-    fence: FenceToken,
-    key: IdempotencyKey,
-    act: () => R<WriteOutcome>,
-  ): R<WriteOutcome> {
-    return h.runFencedWrite(
-      this.sideEffects,
-      fence,
-      key,
-      () => "unchanged" as const,
-      async () => {
-        const o = await act();
-        return o.ok ? ok({ value: o.value, record: { outcome: o.value } }) : o;
-      },
-    );
   }
 
   private async postOnce(
@@ -269,9 +262,8 @@ export class GhGithubWriter
     const msg = `Duplicate of #${winner.number}, opened by a concurrent trip.`;
     const closed = await this.gh(["issue", "close", String(mine.value), "--comment", msg]);
     if (!closed.ok) return closed;
-    if (h.recorded(winner, h.idempotencyMarker(key), login)) {
+    if (h.recorded(winner, h.idempotencyMarker(key), login))
       return ok({ issue: winner.number, action: "unchanged" });
-    }
     const r = await this.gh(["issue", "comment", String(winner.number), "--body-file", "-"], body);
     return r.ok ? ok({ issue: winner.number, action: "commented" }) : r;
   }

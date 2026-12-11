@@ -183,39 +183,20 @@ echo -e "  ${CYAN}gather default stage${RESET}"
 output=$(bash "$SCRIPT_DIR/sw-context.sh" gather --goal "Fix authentication" 2>&1) && rc=0 || rc=$?
 assert_eq "gather default stage exits 0" "0" "$rc"
 
-# ─── Test 14: internal stage_guidance function ─────────────────────────────
+# ─── Test 14: stage-specific guidance via gather + show ───────────────────
 echo ""
-echo -e "  ${CYAN}internal stage_guidance${RESET}"
-(
-    set +euo pipefail
-    source "$SCRIPT_DIR/sw-context.sh"
+echo -e "  ${CYAN}stage-specific guidance${RESET}"
+bash "$SCRIPT_DIR/sw-context.sh" gather --goal "Plan check" --stage plan >/dev/null 2>&1 || true
+plan_out=$(bash "$SCRIPT_DIR/sw-context.sh" show 2>&1) || true
+assert_contains "plan stage includes Plan Stage Guidance" "$plan_out" "Plan Stage Guidance"
 
-    plan_guidance=$(stage_guidance "plan")
-    echo "PLAN:$plan_guidance"
+bash "$SCRIPT_DIR/sw-context.sh" gather --goal "Build check" --stage build >/dev/null 2>&1 || true
+build_out=$(bash "$SCRIPT_DIR/sw-context.sh" show 2>&1) || true
+assert_contains "build stage includes Build Stage Guidance" "$build_out" "Build Stage Guidance"
 
-    build_guidance=$(stage_guidance "build")
-    echo "BUILD:$build_guidance"
-
-    unknown_guidance=$(stage_guidance "unknown_stage")
-    echo "UNKNOWN:$unknown_guidance"
-) > "$TEST_TEMP_DIR/guidance_output" 2>/dev/null
-guidance_result=$(cat "$TEST_TEMP_DIR/guidance_output")
-
-if echo "$guidance_result" | grep >/dev/null -F "Plan Stage Guidance"; then
-    assert_pass "stage_guidance returns plan guidance"
-else
-    assert_fail "stage_guidance returns plan guidance"
-fi
-if echo "$guidance_result" | grep >/dev/null -F "Build Stage Guidance"; then
-    assert_pass "stage_guidance returns build guidance"
-else
-    assert_fail "stage_guidance returns build guidance"
-fi
-if echo "$guidance_result" | grep >/dev/null -F "No specific guidance"; then
-    assert_pass "stage_guidance handles unknown stage"
-else
-    assert_fail "stage_guidance handles unknown stage"
-fi
+bash "$SCRIPT_DIR/sw-context.sh" gather --goal "Unknown check" --stage unknown_stage >/dev/null 2>&1 || true
+unknown_out=$(bash "$SCRIPT_DIR/sw-context.sh" show 2>&1) || true
+assert_contains "unknown stage includes fallback guidance" "$unknown_out" "No specific guidance"
 
 echo ""
 echo ""

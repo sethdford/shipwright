@@ -38,6 +38,8 @@ export {
   WORKER_LEASE_MS,
   type WorkerLoopState,
 } from "./application/daemon-worker";
+export { type FixOutputIO, runFixCommand } from "./application/fix";
+export { type FleetIO, runFleetCommand } from "./application/fleet";
 export {
   checkDispatchGates,
   GATE_ORDER,
@@ -181,6 +183,14 @@ export {
   pauseStatus,
   sanitizeReason,
 } from "./domain/pause";
+export type {
+  FixPorts,
+  FixRepoRunner,
+  FixRepoRunOutcome,
+  FixRepoRunSpec,
+  OrchestrationFsPort,
+} from "./fix-ports";
+export type { FleetPorts, FleetTmuxPort } from "./fleet-ports";
 export type {
   CostLedger,
   OpenIssues,

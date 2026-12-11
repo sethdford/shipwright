@@ -2,6 +2,7 @@ import { join } from "node:path";
 import pkg from "../package.json";
 import { AgentSdkRunner, agentEnv } from "./adapters/agent/agent-sdk-runner";
 import { buildBenchFactory } from "./adapters/bench/bench-factory";
+import { buildContextPorts } from "./adapters/delivery/build-context-ports";
 import { buildLoopPorts, buildPipelinePorts } from "./adapters/delivery/build-delivery-runtime";
 import { buildEnvPorts as buildEnvAdapters } from "./adapters/env/build-env-ports";
 import { GitAcceptanceWorkspace } from "./adapters/git/git-acceptance-workspace";
@@ -15,8 +16,12 @@ import { GhOpenIssues } from "./adapters/github/gh-open-issues";
 import { GhPauseLabel } from "./adapters/github/gh-pause-label";
 import { GhPullRequests } from "./adapters/github/gh-pull-requests";
 import { GhRunHistory } from "./adapters/github/gh-run-history";
+import { buildCiPorts } from "./adapters/integrations/build-ci-ports";
+import { buildPrLifecyclePorts } from "./adapters/integrations/build-pr-ports";
 import { buildObservabilityPorts } from "./adapters/observability/build-observability-ports";
 import { buildDaemonPorts } from "./adapters/orchestration/build-daemon-ports";
+import { buildFixPorts } from "./adapters/orchestration/build-fix-ports";
+import { buildFleetPorts } from "./adapters/orchestration/build-fleet-ports";
 import { resolvePaths } from "./adapters/paths";
 import { BashCommandRunner, testEnv } from "./adapters/process/bash-command-runner";
 import { BunProcessRunner } from "./adapters/process/bun-process-runner";
@@ -210,6 +215,17 @@ function sharedPorts(
     pipeline: once(() =>
       buildPipelinePorts(env, durability(), () => process.cwd(), join(import.meta.dir, "..")),
     ),
+    fix: once(() => buildFixPorts(env, join(import.meta.dir, ".."), durability())),
+    fleet: once(() =>
+      buildFleetPorts(env, process.cwd(), join(import.meta.dir, ".."), durability(), pkg.version),
+    ),
+    pr: once(() =>
+      buildPrLifecyclePorts(env, process.cwd(), join(import.meta.dir, ".."), durability()),
+    ),
+    ci: once(() =>
+      buildCiPorts(env, process.cwd(), join(import.meta.dir, ".."), durability(), pkg.version),
+    ),
+    context: once(() => buildContextPorts(env, join(import.meta.dir, ".."), pkg.version)),
   };
 }
 

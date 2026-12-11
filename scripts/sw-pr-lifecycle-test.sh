@@ -119,55 +119,7 @@ echo ""
 print_test_header "Shipwright PR Lifecycle Test Suite"
 echo ""
 
-# ─── 1. Script Safety ─────────────────────────────────────────────────────────
-echo -e "${BOLD}  Script Safety${RESET}"
-
-if grep -q 'set -euo pipefail' "$SRC"; then
-    assert_pass "set -euo pipefail present"
-else
-    assert_fail "set -euo pipefail present"
-fi
-
-if grep -q "trap.*ERR" "$SRC"; then
-    assert_pass "ERR trap present"
-else
-    assert_fail "ERR trap present"
-fi
-
-if grep -q '^VERSION=' "$SRC"; then
-    assert_pass "VERSION variable defined"
-else
-    assert_fail "VERSION variable defined"
-fi
-
-ver=$(grep -m1 '^VERSION=' "$SRC" | sed 's/VERSION="//' | sed 's/"//')
-if [[ "$ver" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
-    assert_pass "VERSION is semver: $ver"
-else
-    assert_fail "VERSION is semver" "got: $ver"
-fi
-
-echo ""
-
-# ─── 2. Source Guard ──────────────────────────────────────────────────────────
-echo -e "${BOLD}  Source Guard${RESET}"
-
-if grep -q 'BASH_SOURCE\[0\].*==.*\$0' "$SRC"; then
-    assert_pass "source guard pattern present"
-else
-    assert_fail "source guard pattern present"
-fi
-
-# Must use if/then/fi, NOT [[ ]] && main
-if grep -q 'if \[\[.*BASH_SOURCE' "$SRC"; then
-    assert_pass "source guard uses if/then/fi (not && pattern)"
-else
-    assert_fail "source guard uses if/then/fi (not && pattern)"
-fi
-
-echo ""
-
-# ─── 3. Help Output ──────────────────────────────────────────────────────────
+# ─── 1. Help & Subcommand Surface ────────────────────────────────────────────
 echo -e "${BOLD}  Help Output${RESET}"
 
 setup_env
@@ -247,66 +199,48 @@ assert_contains "status shows PR info" "$status_output" "Pull Requests"
 
 echo ""
 
-# ─── 9. Configuration Helpers ────────────────────────────────────────────────
-echo -e "${BOLD}  Configuration${RESET}"
+# ─── 9. Configuration & Review/Merge Behavior ────────────────────────────────
+echo -e "${BOLD}  Review, Merge & Events${RESET}"
 
-if grep -q 'get_pr_config' "$SRC"; then
-    assert_pass "get_pr_config helper defined"
-else
-    assert_fail "get_pr_config helper defined"
-fi
+# Update mock gh to include TODO + console.log in diff and clean check status
+cat > "$TEST_TEMP_DIR/bin/gh" <<'MOCKEOF'
+#!/usr/bin/env bash
+case "${1:-}" in
+    pr)
+        case "${2:-}" in
+            view) echo '{"number":42,"title":"Test PR","body":"closes #10","state":"OPEN","headRefName":"feat/test","baseRefName":"main","headRefOid":"abc1234567890","statusCheckRollup":[],"reviews":[],"commits":[],"createdAt":"2026-01-01T00:00:00Z","updatedAt":"2026-01-02T00:00:00Z","mergeStateStatus":"CLEAN","reviewDecision":"APPROVED"}' ;;
+            list) echo '[]' ;;
+            diff) printf 'diff --git a/file.js b/file.js\n+TODO: clean up\n+console.log("debug")\n-removed line\n' ;;
+            comment) echo "comment posted" ;;
+            merge) echo "merged" ;;
+            checks) echo '[]' ;;
+            close) echo "closed" ;;
+        esac ;;
+    repo) echo "test/repo" ;;
+    api) echo '[]' ;;
+    issue)
+        case "${2:-}" in
+            comment) echo "comment posted" ;;
+            view) echo '{"body":"closes #10"}' ;;
+        esac ;;
+esac
+exit 0
+MOCKEOF
+chmod +x "$TEST_TEMP_DIR/bin/gh"
 
-if grep -q 'auto_merge_enabled' "$SRC"; then
-    assert_pass "auto_merge_enabled config check present"
-else
-    assert_fail "auto_merge_enabled config check present"
-fi
+review_output=$(cd "$TEST_TEMP_DIR/repo" && bash "$SRC" review 42 2>&1) || true
+assert_contains "review completes on PR #42" "$review_output" "Review complete for PR #42"
+assert_contains "review reports diff analysis" "$review_output" "Diff analysis"
 
-if grep -q 'stale_days' "$SRC"; then
-    assert_pass "stale_days config present"
-else
-    assert_fail "stale_days config present"
-fi
+merge_disabled_output=$(cd "$TEST_TEMP_DIR/repo" && bash "$SRC" merge 42 2>&1) || true
+assert_contains "merge respects auto_merge_enabled=false" "$merge_disabled_output" "Auto-merge is disabled"
 
-echo ""
+patrol_output=$(cd "$TEST_TEMP_DIR/repo" && bash "$SRC" patrol 2>&1) || true
+assert_contains "patrol runs all phases" "$patrol_output" "PR lifecycle patrol complete"
 
-# ─── 10. Event Emission ──────────────────────────────────────────────────────
-echo -e "${BOLD}  Event Emission${RESET}"
-
-if grep -q 'emit_event.*pr\.' "$SRC"; then
-    assert_pass "emits pr lifecycle events"
-else
-    assert_fail "emits pr lifecycle events"
-fi
-
-if grep -q 'pr.review_complete' "$SRC"; then
-    assert_pass "emits pr.review_complete event"
-else
-    assert_fail "emits pr.review_complete event"
-fi
-
-if grep -q 'pr.merged' "$SRC"; then
-    assert_pass "emits pr.merged event"
-else
-    assert_fail "emits pr.merged event"
-fi
-
-echo ""
-
-# ─── 11. Code Quality Patterns ───────────────────────────────────────────────
-echo -e "${BOLD}  Code Quality Checks${RESET}"
-
-if grep -q 'HACK\|TODO\|FIXME' "$SRC"; then
-    assert_pass "review checks for HACK/TODO/FIXME patterns"
-else
-    assert_fail "review checks for HACK/TODO/FIXME patterns"
-fi
-
-if grep -q 'console\.' "$SRC"; then
-    assert_pass "review checks for console.log statements"
-else
-    assert_fail "review checks for console.log statements"
-fi
+events_content=$(cat "$TEST_TEMP_DIR/home/.shipwright/events.jsonl" 2>/dev/null || true)
+assert_contains "emits pr.review_complete event" "$events_content" "pr.review_complete"
+assert_contains "emits pr_patrol.complete event" "$events_content" "pr_patrol.complete"
 
 echo ""
 

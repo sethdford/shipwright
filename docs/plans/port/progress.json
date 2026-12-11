@@ -389,7 +389,7 @@
     "script": "sw-fleet.sh",
     "context": "orchestration",
     "parity": "scripts/sw-fleet-test.sh",
-    "status": "bash"
+    "status": "parity-green"
   },
   {
     "command": "fleet-viz",
@@ -405,7 +405,7 @@
     "script": "sw-fix.sh",
     "context": "orchestration",
     "parity": "scripts/sw-fix-test.sh",
-    "status": "bash"
+    "status": "parity-green"
   },
   {
     "command": "init",
@@ -647,7 +647,7 @@
     "script": "sw-ci.sh",
     "context": "integrations",
     "parity": "scripts/sw-ci-test.sh",
-    "status": "bash"
+    "status": "parity-green"
   },
   {
     "command": "github-app",
@@ -679,7 +679,7 @@
     "script": "sw-context.sh",
     "context": "delivery",
     "parity": "scripts/sw-context-test.sh",
-    "status": "bash"
+    "status": "parity-green"
   },
   {
     "command": "trace",
@@ -695,7 +695,7 @@
     "script": "sw-pr-lifecycle.sh",
     "context": "integrations",
     "parity": "scripts/sw-pr-lifecycle-test.sh",
-    "status": "bash"
+    "status": "parity-green"
   },
   {
     "command": "widgets",

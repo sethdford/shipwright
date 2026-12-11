@@ -17,6 +17,7 @@ flowchart LR
     adapters_eval["adapters/eval"]
     adapters_git["adapters/git"]
     adapters_github["adapters/github"]
+    adapters_integrations["adapters/integrations"]
     adapters_observability["adapters/observability"]
     adapters_orchestration["adapters/orchestration"]
     adapters_process["adapters/process"]
@@ -34,6 +35,11 @@ flowchart LR
     governance["governance"]
     governance_application["governance/application"]
     governance_domain["governance/domain"]
+  end
+  subgraph ctx_integrations["integrations"]
+    integrations["integrations"]
+    integrations_application["integrations/application"]
+    integrations_domain["integrations/domain"]
   end
   subgraph ctx_intelligence["intelligence"]
     intelligence["intelligence"]
@@ -71,7 +77,6 @@ flowchart LR
     quality_domain["quality/domain"]
   end
   cli["cli"]
-  integrations["integrations"]
   kernel["kernel"]
   main["main"]
   shutdown["shutdown"]
@@ -114,6 +119,12 @@ flowchart LR
   adapters_github --> kernel
   adapters_github --> orchestration
   adapters_github --> quality
+  adapters_integrations --> adapters
+  adapters_integrations --> adapters_github
+  adapters_integrations --> adapters_orchestration
+  adapters_integrations --> adapters_process
+  adapters_integrations --> integrations
+  adapters_integrations --> kernel
   adapters_observability --> adapters
   adapters_observability --> adapters_process
   adapters_observability --> kernel
@@ -151,6 +162,7 @@ flowchart LR
   cli --> adapters_process
   cli --> delivery
   cli --> governance
+  cli --> integrations
   cli --> intelligence
   cli --> kernel
   cli --> learning
@@ -175,7 +187,12 @@ flowchart LR
   governance_application --> governance_domain
   governance_application --> kernel
   governance_application --> learning
+  integrations --> integrations_application
+  integrations --> integrations_domain
   integrations --> kernel
+  integrations_application --> integrations
+  integrations_application --> integrations_domain
+  integrations_application --> kernel
   intelligence --> intelligence_application
   intelligence --> intelligence_domain
   intelligence --> kernel
@@ -195,6 +212,7 @@ flowchart LR
   main --> adapters_env
   main --> adapters_git
   main --> adapters_github
+  main --> adapters_integrations
   main --> adapters_observability
   main --> adapters_orchestration
   main --> adapters_process
