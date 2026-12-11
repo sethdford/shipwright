@@ -20,9 +20,9 @@ SELF_HEAL_COUNT="${SELF_HEAL_COUNT:-0}"
 STASHED_CHANGES="${STASHED_CHANGES:-false}"
 NOTIFICATION_ENABLED="${NOTIFICATION_ENABLED:-false}"
 HEARTBEAT_PID="${HEARTBEAT_PID:-}"
-
 # Ensure helpers are loaded
 [[ -f "$SCRIPT_DIR/lib/helpers.sh" ]] && source "$SCRIPT_DIR/lib/helpers.sh" 2>/dev/null || true
+[[ -f "${BASH_SOURCE[0]%/*}/pipeline-base.sh" ]] && source "${BASH_SOURCE[0]%/*}/pipeline-base.sh"
 [[ "$(type -t info 2>/dev/null)" == "function" ]] || info() { echo "$*"; }
 [[ "$(type -t warn 2>/dev/null)" == "function" ]] || warn() { echo "$*"; }
 [[ "$(type -t error 2>/dev/null)" == "function" ]] || error() { echo "$*" >&2; }
