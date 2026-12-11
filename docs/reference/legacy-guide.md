@@ -861,7 +861,7 @@ Most commands are bash. The dashboard server and the commands routed through `ru
 | `scripts/sw-lib-verifier-gate-test.sh` | 102 | the merge verifier before a PR |
 | `scripts/sw-linear-test.sh` | 302 | Validate Linear ↔ GitHub bidirectional sync |
 | `scripts/sw-logs-test.sh` | 203 | Validate agent pane log viewing, searching, |
-| `scripts/sw-loop-test.sh` | 1076 | Validate continuous agent loop harness |
+| `scripts/sw-loop-test.sh` | 713 | Validate continuous agent loop harness |
 | `scripts/sw-memory-discovery-e2e-test.sh` | 410 | Memory & Discovery E2E Test |
 | `scripts/sw-memory-effectiveness-test.sh` | 498 | Unit tests |
 | `scripts/sw-memory-test.sh` | 905 | Unit tests for memory system & cost tracking |
@@ -871,7 +871,7 @@ Most commands are bash. The dashboard server and the commands routed through `ru
 | `scripts/sw-oversight-test.sh` | 165 | Quality oversight board tests |
 | `scripts/sw-patrol-meta-test.sh` | 440 | Validate self-improvement patrol |
 | `scripts/sw-pipeline-composer-test.sh` | 632 | Test Suite |
-| `scripts/sw-pipeline-test.sh` | 2017 | E2E validation invoking the REAL pipeline |
+| `scripts/sw-pipeline-test.sh` | 1983 | E2E validation invoking the REAL pipeline |
 | `scripts/sw-pipeline-trust-boundaries-test.sh` | 367 |  |
 | `scripts/sw-pipeline-vitals-test.sh` | 164 | Validate pipeline health scoring |
 | `scripts/sw-pm-test.sh` | 226 | Autonomous PM Agent test suite |
