@@ -222,7 +222,7 @@ sealed sandbox. Tooling: [`tools/port/`](../tools/port).
 - [0003 Claude Agent SDK behind one port](adr/0003-claude-agent-sdk.md)
 - [0004 Strangler migration with bash suites as parity oracle](adr/0004-strangler-with-parity-oracle.md)
 - [0005 Durability contract and three deployment modes](adr/0005-durability-contract-and-deployment-modes.md)
-- 0006 Credentials and capability separation (planned, Wave 1)
+- [0006 Non-root, read-only, network-isolated agent sandbox and model decorrelation (proposed)](adr/0006-agent-sandbox-isolation.md)
 - [0007 Safety controls gate every dispatch](adr/0007-safety-controls.md)
 - [0008 Fitness functions everywhere, with ratchets for legacy code](adr/0008-fitness-functions-everywhere.md)
 - [0009 Closed-loop learning (proposed)](adr/0009-closed-loop-learning.md)

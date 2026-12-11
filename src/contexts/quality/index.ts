@@ -15,6 +15,14 @@ export {
   type RatchetReport,
   summarizeEval,
 } from "./application/eval";
+export {
+  type HoldoutEvalReport,
+  type HoldoutEvalRequest,
+  type PairedRatchetRequest,
+  type PairedRatchetRunReport,
+  runHoldoutEval,
+  runPairedHoldoutRatchet,
+} from "./application/holdout-harness";
 export { type ProofReport, type ProofRequest, runProof } from "./application/proof";
 export { buildScorecard, type ScorecardReport } from "./application/scorecard";
 export type { LabelSummary } from "./application/verifier-labels";
@@ -45,6 +53,20 @@ export {
   NO_SIGNALS,
 } from "./domain/change-features";
 export {
+  type BudgetCaps,
+  type BudgetReservation,
+  type CiUsage,
+  type CostLedgerEntry,
+  DEFAULT_EVAL_CAPS,
+  effectiveEntries,
+  isoWeekStartMs,
+  makeReservedEntry,
+  reconcileCostEntry,
+  reserveInvocationBudget,
+  sumRunSpend,
+  sumWeekSpend,
+} from "./domain/ci-cost";
+export {
   measureSurvival,
   parseAddedLines,
   SURVIVAL_RULE,
@@ -52,6 +74,31 @@ export {
   type SurvivalSample,
 } from "./domain/code-survival";
 export { type EvalResults, type EvalRun, parseEvalResults, scoreRuns } from "./domain/eval-results";
+export {
+  checkHoldoutIsolation,
+  checkPolicyEvaluable,
+  HOLDOUT_SPLITS,
+  HOLDOUT_TIERS,
+  type HoldoutCase,
+  type HoldoutDifficulty,
+  type HoldoutManifest,
+  type HoldoutScenario,
+  type HoldoutSplit,
+  type IsolationCheck,
+  type PolicyEvaluability,
+  PROTECTED_PATHS,
+  parseHoldoutManifest,
+  type ScenarioOutcome,
+  scoreSatisfaction,
+  stratifiedSample,
+  touchesProtectedPath,
+} from "./domain/holdout-corpus";
+export {
+  decorrelatedJudgeModel,
+  isDecorrelated,
+  type SwappedPair,
+  swappedPositions,
+} from "./domain/judge-decorrelation";
 export { DEFAULT_LABELS, type LabelConfig } from "./domain/outcome-labels";
 export { choose, passHatK } from "./domain/pass-k";
 export {
@@ -109,6 +156,13 @@ export {
   type Verdict,
   type VerifierMode,
 } from "./domain/verifier-policy";
+export type {
+  CaseExecutionResult,
+  CiCostStore,
+  EvalCaseExecutor,
+  EvalHarnessPorts,
+  HoldoutCorpusStore,
+} from "./eval-ports";
 export type {
   ArmOutcome,
   ArmRunner,
