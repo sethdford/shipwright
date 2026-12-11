@@ -7074,3 +7074,8 @@
 {"ts":"2026-12-10T18:09:56Z","ts_epoch":1796926196,"type":"patrol.issue_refused","check":"untested_scripts","count":6}
 {"ts":"2026-12-10T18:09:59Z","ts_epoch":1796926199,"type":"patrol.meta_issue_refused","title":"[Meta] Add tests for sw-event-schema-sync.sh"}
 {"ts":"2026-12-10T20:03:35Z","ts_epoch":1796933015,"type":"hygiene_platform_refactor","hardcoded":50,"fallback":72,"todo":53}
+{"ts":"2026-12-11T00:09:46Z","ts_epoch":1796947786,"type":"hygiene_platform_refactor","hardcoded":45,"fallback":70,"todo":53}
+{"ts":"2026-12-11T00:10:31Z","ts_epoch":1796947831,"type":"strategic.issue_refused","title":"Implement SQLite adapters for WorkQueue, RunJournal, Signals and SideEffects with fence-token enforcement"}
+{"ts":"2026-12-11T00:10:35Z","ts_epoch":1796947835,"type":"strategic.issue_refused","title":"Port the daemon claim/dispatch loop to TypeScript on top of WorkQueue behind a parity suite"}
+{"ts":"2026-12-11T00:10:38Z","ts_epoch":1796947838,"type":"strategic.issue_refused","title":"Run the per-stage build agent inside the ADR-0006 sandbox runner, with network egress and writable paths denied by default"}
+{"ts":"2026-12-11T00:10:38Z","ts_epoch":1796947838,"type":"strategic.cycle_complete","issues_created":0,"issues_skipped":3}
