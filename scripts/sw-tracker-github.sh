@@ -10,7 +10,7 @@
 SCRIPT_DIR="${SCRIPT_DIR:-$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)}"
 # Canonical helpers (colors, output, events)
 # shellcheck source=lib/helpers.sh
-[[ -f "$SCRIPT_DIR/lib/helpers.sh" ]] && source "$SCRIPT_DIR/lib/helpers.sh"
+[[ -f "$SCRIPT_DIR/lib/helpers.sh" ]] && source "$SCRIPT_DIR/lib/helpers.sh"; if [[ -f "$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)/lib/gh-write.sh" ]]; then source "$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)/lib/gh-write.sh"; elif [[ -n "${SW_F10_GH_WRITE_LIB:-}" && -f "$SW_F10_GH_WRITE_LIB" ]]; then source "$SW_F10_GH_WRITE_LIB"; fi
 # Fallbacks when helpers not loaded (e.g. test env with overridden SCRIPT_DIR)
 [[ "$(type -t info 2>/dev/null)" == "function" ]]    || info()    { echo -e "\033[38;2;0;212;255m\033[1m▸\033[0m $*"; }
 [[ "$(type -t success 2>/dev/null)" == "function" ]] || success() { echo -e "\033[38;2;74;222;128m\033[1m✓\033[0m $*"; }
@@ -108,7 +108,7 @@ provider_add_label() {
     [[ -z "$issue_id" || -z "$label" ]] && return 1
     [[ "${NO_GITHUB:-}" == "1" ]] && return 0
 
-    gh issue edit "$issue_id" --add-label "$label" 2>/dev/null || return 1
+    sw_gh_write issue edit "$issue_id" --add-label "$label" 2>/dev/null || return 1
 }
 
 # Remove label from issue
@@ -121,7 +121,7 @@ provider_remove_label() {
     [[ -z "$issue_id" || -z "$label" ]] && return 1
     [[ "${NO_GITHUB:-}" == "1" ]] && return 0
 
-    gh issue edit "$issue_id" --remove-label "$label" 2>/dev/null || return 1
+    sw_gh_write issue edit "$issue_id" --remove-label "$label" 2>/dev/null || return 1
 }
 
 # Add comment to issue
@@ -134,7 +134,7 @@ provider_comment() {
     [[ -z "$issue_id" || -z "$body" ]] && return 1
     [[ "${NO_GITHUB:-}" == "1" ]] && return 0
 
-    gh issue comment "$issue_id" --body "$body" 2>/dev/null || return 1
+    sw_gh_write issue comment "$issue_id" --body "$body" 2>/dev/null || return 1
 }
 
 # Close/resolve issue
@@ -146,7 +146,7 @@ provider_close_issue() {
     [[ -z "$issue_id" ]] && return 1
     [[ "${NO_GITHUB:-}" == "1" ]] && return 0
 
-    gh issue close "$issue_id" 2>/dev/null || return 1
+    sw_gh_write issue close "$issue_id" 2>/dev/null || return 1
 }
 
 # Create new issue
@@ -178,7 +178,7 @@ provider_create_issue() {
     fi
 
     local response
-    response=$(gh "${gh_args[@]}" 2>/dev/null) || {
+    response=$(sw_gh_write "${gh_args[@]}" 2>/dev/null) || {
         return 1
     }
 

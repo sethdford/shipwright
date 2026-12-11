@@ -11,7 +11,7 @@ import {
   type SafetyPorts,
 } from "../../contexts/orchestration";
 import type { ClosedPulls, HoldoutSource, PullFiles } from "../../contexts/quality";
-import type { IdempotencyKey } from "../../shared/kernel/durability";
+import type { FenceToken, IdempotencyKey } from "../../shared/kernel/durability";
 import type { AdapterError, Issue, IssueTracker } from "../../shared/kernel/ports";
 import { err, ok, type Result } from "../../shared/kernel/result";
 import { fixedCosts, MemoryPauseFlag } from "../fake-safety-ports";
@@ -104,6 +104,7 @@ export class GithubTwinPorts {
   githubWriter(): GithubWriter {
     return {
       ensureIncident: async (
+        _fence: FenceToken,
         key: IdempotencyKey,
         report: IncidentReport,
       ): Promise<Result<IncidentOutcome, AdapterError>> => {
@@ -153,8 +154,10 @@ export class GithubTwinPorts {
   }
 
   safetyPorts(over: Partial<SafetyPorts> = {}): SafetyPorts {
+    const now = over.now ?? (() => Date.parse(this.store.nowIso()));
     return {
-      now: () => Date.parse(this.store.nowIso()),
+      now,
+      durability: createInMemoryDurability(now),
       runs: this.runHistory(),
       pauseFlag: new MemoryPauseFlag(),
       pauseLabel: this.pauseLabel(),

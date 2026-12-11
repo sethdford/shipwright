@@ -10,7 +10,7 @@ source "$(dirname "${BASH_SOURCE[0]}")/claude-usage.sh"
 [[ -f "$(dirname "${BASH_SOURCE[0]}")/env-cache.sh" ]] && source "$(dirname "${BASH_SOURCE[0]}")/env-cache.sh"  # ADR-0020
 # shellcheck source=lib/untrusted.sh
 [[ -f "$(dirname "${BASH_SOURCE[0]}")/untrusted.sh" ]] && source "$(dirname "${BASH_SOURCE[0]}")/untrusted.sh"
-[[ -n "${_MODULE_PIPELINE_COMMANDS_LOADED:-}" ]] && return 0; _MODULE_PIPELINE_COMMANDS_LOADED=1
+[[ -n "${_MODULE_PIPELINE_COMMANDS_LOADED:-}" ]] && return 0; _MODULE_PIPELINE_COMMANDS_LOADED=1; source "$(dirname "${BASH_SOURCE[0]}")/gh-write.sh"
 
 # ─── Defaults (needed if sourced independently) ──────────────────────────────
 SCRIPT_DIR="${SCRIPT_DIR:-$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)}"
@@ -215,7 +215,7 @@ pipeline_cleanup_worktree() {
             fi
             # Clean up the remote branch (if it was pushed)
             if [[ -n "$_wt_branch" && "${NO_GITHUB:-}" != "true" ]]; then
-                git push origin --delete "$_wt_branch" 2>/dev/null || true
+                sw_git_push origin --delete "$_wt_branch" 2>/dev/null || true
             fi
         else
             warn "Pipeline failed — worktree preserved for inspection: ${DIM}${worktree_path}${RESET}"

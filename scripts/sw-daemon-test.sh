@@ -1322,7 +1322,7 @@ test_daemon_failure_closes_draft_pr() {
     local daemon_src
     daemon_src="$(dirname "$DAEMON_SCRIPT")/sw-daemon.sh"
 
-    if grep -q 'gh pr close.*draft_pr.*delete-branch' "$daemon_src" $DAEMON_LIB_GLOB; then
+    if grep -qE '(gh|sw_gh_write) pr close.*draft_pr.*delete-branch' "$daemon_src" $DAEMON_LIB_GLOB; then
         PASS=$((PASS + 1))
         return 0
     fi

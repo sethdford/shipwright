@@ -1,16 +1,16 @@
-# F10 for bash: GitHub writes move into GithubWriter as each command is ported. Ratcheted: a script
-# may lose GitHub writes but never gain one. Matches `gh` write subcommands (also behind wrappers
-# such as `timeout 30 gh …`, a quoted or absolute-path `gh`, or a `$GH_BIN` variable), `gh api`
-# calls that set a write method, send a body (not with an explicit GET, where -f/-F are query
-# parameters) or contain a literal GraphQL `mutation`, and `git push` (also by absolute path or
-# `git -C dir push`; `git stash push` is not a push). A GraphQL mutation held in a variable is missed.
-# The bash gh verb lists are a superset of f10-github-writes-only-in-writer.yml (TypeScript), which
-# does not yet know the project, ssh-key, gpg-key or codespace groups.
+# F10 for bash: enforced at error severity with zero baseline. All bash GitHub and git-push
+# writes route through scripts/lib/gh-write.sh (`sw_gh_write` / `sw_git_push`), which invokes
+# GhGithubWriter + SideEffects under a SQLite durability FenceToken + IdempotencyKey. Matches `gh`
+# write subcommands (also behind wrappers such as `timeout 30 gh …`, a quoted or absolute-path `gh`,
+# or a `$GH_BIN` variable), `gh api` calls that set a write method, send a body (not with an
+# explicit GET, where -f/-F are query parameters) or contain a literal GraphQL `mutation`, and
+# `git push` (also by absolute path or `git -C dir push`; `git stash push` is not a push).
+# A GraphQL mutation held in a variable is missed.
 id: F10-bash-github-writes
 language: Bash
-severity: off
-metadata: { ratchet: true, owner: "@sethdford", docs: "docs/architecture.md#fitness-rules" }
-message: "F10: no new GitHub writes from bash (gh write commands, gh api writes, git push). Port the caller and add an idempotent GithubWriter method (src/adapters/github/gh-github-writer.ts), or call an existing writer."
+severity: error
+metadata: { owner: "@sethdford", docs: "docs/architecture.md#fitness-rules" }
+message: "F10: no direct GitHub writes from bash (gh write commands, gh api writes, git push). Port the caller to an idempotent GithubWriter method (src/adapters/github/gh-github-writer.ts), or route through scripts/lib/gh-write.sh."
 files:
   - "scripts/**/*.sh"
   - "scripts/sw"

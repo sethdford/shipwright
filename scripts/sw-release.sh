@@ -18,7 +18,7 @@ REPO_DIR="$(cd "$SCRIPT_DIR/.." && pwd)"
 
 # Canonical helpers (colors, output, events)
 # shellcheck source=lib/helpers.sh
-[[ -f "$SCRIPT_DIR/lib/helpers.sh" ]] && source "$SCRIPT_DIR/lib/helpers.sh"
+[[ -f "$SCRIPT_DIR/lib/helpers.sh" ]] && source "$SCRIPT_DIR/lib/helpers.sh"; if [[ -f "$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)/lib/gh-write.sh" ]]; then source "$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)/lib/gh-write.sh"; elif [[ -n "${SW_F10_GH_WRITE_LIB:-}" && -f "$SW_F10_GH_WRITE_LIB" ]]; then source "$SW_F10_GH_WRITE_LIB"; fi
 [[ -f "$SCRIPT_DIR/lib/config.sh" ]] && source "$SCRIPT_DIR/lib/config.sh"
 # Fallbacks when helpers not loaded (e.g. test env with overridden SCRIPT_DIR)
 [[ "$(type -t info 2>/dev/null)" == "function" ]]    || info()    { echo -e "\033[38;2;0;212;255m\033[1m▸\033[0m $*"; }
@@ -517,7 +517,7 @@ cmd_publish() {
 
     # Step 4: Push tag
     info "Step 4/5: Pushing tag to origin..."
-    if git push origin "$next_version"; then
+    if sw_git_push origin "$next_version"; then
         success "Tag pushed"
     else
         warn "Failed to push tag (may already exist)"
@@ -527,7 +527,7 @@ cmd_publish() {
     # Step 5: Create GitHub release
     info "Step 5/5: Creating GitHub release..."
     if command -v gh >/dev/null 2>&1; then
-        if gh release create "$next_version" --title "$next_version" --notes-file "$tmp_changelog"; then
+        if sw_gh_write release create "$next_version" --title "$next_version" --notes-file "$tmp_changelog"; then
             success "GitHub release created"
         else
             warn "Failed to create GitHub release (may already exist)"

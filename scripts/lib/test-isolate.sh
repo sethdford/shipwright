@@ -21,6 +21,9 @@
 
 [[ -n "${_SW_TEST_ISOLATE_LOADED:-}" ]] && return 0
 _SW_TEST_ISOLATE_LOADED=1
+export SW_F10_REPO_ROOT="${SW_F10_REPO_ROOT:-$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)}"
+export SW_F10_GH_WRITE_LIB="${SW_F10_GH_WRITE_LIB:-${SW_F10_REPO_ROOT}/scripts/lib/gh-write.sh}"
+if [[ -z "${SW_F10_BUN:-}" ]]; then SW_F10_BUN="$(command -v bun 2>/dev/null || true)"; export SW_F10_BUN; fi
 
 # Teardown never uses command substitution: every snapshot goes to a file under the run root, so no
 # subshell of the owner can end up in the kill list (#8653 review).

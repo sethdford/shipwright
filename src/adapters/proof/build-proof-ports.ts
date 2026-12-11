@@ -1,6 +1,7 @@
 import { mkdirSync, mkdtempSync } from "node:fs";
 import { join } from "node:path";
 import type { ProofPorts } from "../../contexts/quality";
+import type { Durability } from "../../shared/kernel/durability";
 import { GitProofBranch } from "../github/git-proof-branch";
 import { resolvePaths } from "../paths";
 import { testEnv } from "../process/bash-command-runner";
@@ -22,6 +23,7 @@ export function buildProofPorts(
   root: string,
   shipwrightRoot: string,
   outDir: string | null,
+  durability: Durability,
 ): ProofPorts {
   const runner = new BunProcessRunner({ reapGroup: true });
   const gate = join(shipwrightRoot, "scripts", "lib", "test-gate-exec.sh");
@@ -40,6 +42,10 @@ export function buildProofPorts(
     browser: new PlaywrightBrowser(undefined, chromium && chromium !== "" ? chromium : undefined),
     cli: new TestGateExecutor(runner, gate, root),
     artifacts: new NodeProofArtifacts(dir),
-    publisher: new GitProofPublisher(new GitProofBranch(runner, full), root),
+    publisher: new GitProofPublisher(
+      new GitProofBranch(runner, full, durability.sideEffects),
+      root,
+      durability,
+    ),
   };
 }

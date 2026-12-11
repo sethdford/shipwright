@@ -51,8 +51,10 @@ for f in sw-incident.sh sw-autonomous.sh sw-decompose.sh sw-decide.sh sw-patrol-
     n=$(grep -cE '(^|[^_[:alnum:]])gh issue create' "$REAL_SCRIPT_DIR/$f" || true)
     assert_eq "${f}: no bare gh issue create" "0" "${n:-0}"
 done
-# sw-feedback.sh: only the two --repo passthrough sites (402, 434) remain (follow-up)
+# sw-feedback.sh: zero bare gh issue create; the two --repo passthrough sites use sw_gh_write
 n=$(grep -cE '(^|[^_[:alnum:]])gh issue create' "$REAL_SCRIPT_DIR/sw-feedback.sh" || true)
+assert_eq "sw-feedback.sh: no bare gh issue create" "0" "${n:-0}"
+n=$(grep -cE '(^|[^_[:alnum:]])sw_gh_write issue create' "$REAL_SCRIPT_DIR/sw-feedback.sh" || true)
 assert_eq "sw-feedback.sh: only the two known follow-up sites remain" "2" "${n:-0}"
 monitor_sites=$(grep -c 'patrol_issue_create --intake-label "incident"' "$REAL_SCRIPT_DIR/lib/pipeline-stages-monitor.sh" || true)
 assert_eq "lib/pipeline-stages-monitor.sh: both incident sites use the incident label" "2" "${monitor_sites:-0}"

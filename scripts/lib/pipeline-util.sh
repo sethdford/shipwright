@@ -7,7 +7,7 @@ set -euo pipefail
 SW_AGENT_EXEC="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)/agent-exec.sh"
 
 # Module guard
-[[ -n "${_MODULE_PIPELINE_UTIL_LOADED:-}" ]] && return 0; _MODULE_PIPELINE_UTIL_LOADED=1
+[[ -n "${_MODULE_PIPELINE_UTIL_LOADED:-}" ]] && return 0; _MODULE_PIPELINE_UTIL_LOADED=1; source "$(dirname "${BASH_SOURCE[0]}")/gh-write.sh"
 
 # ─── Defaults (needed if sourced independently) ──────────────────────────────
 SCRIPT_DIR="${SCRIPT_DIR:-$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)}"
@@ -220,7 +220,7 @@ ci_push_partial_work() {
     fi
 
     # Push branch (create if needed, force to overwrite previous WIP)
-    if ! git push origin "HEAD:refs/heads/$branch" --force 2>/dev/null; then
+    if ! sw_git_push origin "HEAD:refs/heads/$branch" --force 2>/dev/null; then
         warn "git push failed for $branch — remote may be out of sync"
         emit_event "pipeline.push_failed" "branch=$branch"
     fi
@@ -233,7 +233,7 @@ ci_post_stage_event() {
 
     local stage="$1" status="$2" elapsed="${3:-0s}"
     local comment="<!-- SHIPWRIGHT-STAGE: ${stage}:${status}:${elapsed} -->"
-    _timeout "$(_config_get_int "network.gh_timeout" 30 2>/dev/null || echo 30)" gh issue comment "$ISSUE_NUMBER" --body "$comment" 2>/dev/null || true
+    sw_gh_write --timeout "$(_config_get_int "network.gh_timeout" 30 2>/dev/null || echo 30)" issue comment "$ISSUE_NUMBER" --body "$comment" 2>/dev/null || true
 }
 
 # ─── Cleanup on Exit ───────────────────────────────────────────────
@@ -297,7 +297,7 @@ cleanup_on_exit() {
 
     # Update GitHub
     if [[ -n "${ISSUE_NUMBER:-}" && "${GH_AVAILABLE:-false}" == "true" ]]; then
-        if ! _timeout "$(_config_get_int "network.gh_timeout" 30 2>/dev/null || echo 30)" gh issue comment "$ISSUE_NUMBER" --body "⏸️ **Pipeline interrupted** at stage: ${CURRENT_STAGE_ID:-unknown}" 2>/dev/null; then
+        if ! sw_gh_write --timeout "$(_config_get_int "network.gh_timeout" 30 2>/dev/null || echo 30)" issue comment "$ISSUE_NUMBER" --body "⏸️ **Pipeline interrupted** at stage: ${CURRENT_STAGE_ID:-unknown}" 2>/dev/null; then
             warn "gh issue comment failed — status update may not have been posted"
             emit_event "pipeline.comment_failed" "issue=$ISSUE_NUMBER"
         fi

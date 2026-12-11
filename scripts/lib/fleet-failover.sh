@@ -3,6 +3,7 @@
 # Source from daemon-poll or sw-fleet. Works standalone with gh + jq.
 [[ -n "${_FLEET_FAILOVER_LOADED:-}" ]] && return 0
 _FLEET_FAILOVER_LOADED=1
+source "$(dirname "${BASH_SOURCE[0]}")/gh-write.sh"
 
 fleet_failover_check() {
     local health_file="$HOME/.shipwright/machine-health.json"
@@ -46,9 +47,9 @@ fleet_failover_check() {
 
             # Release the claim (remove label) — idempotent
             if [[ -n "$repo" ]]; then
-                gh issue edit "$issue_num" --repo "$repo" --remove-label "claimed:${machine}" 2>/dev/null || true
+                sw_gh_write issue edit "$issue_num" --repo "$repo" --remove-label "claimed:${machine}" 2>/dev/null || true
             else
-                gh issue edit "$issue_num" --remove-label "claimed:${machine}" 2>/dev/null || true
+                sw_gh_write issue edit "$issue_num" --remove-label "claimed:${machine}" 2>/dev/null || true
             fi
 
             # When running in daemon context: enqueue so we pick it up if we watch this repo

@@ -940,7 +940,7 @@ resolve_harness_gap() {
     local github_issue
     github_issue=$(jq -r '.github_issue // empty' "$gap_file" 2>/dev/null)
     if [[ -n "$github_issue" ]] && command -v gh >/dev/null 2>&1; then
-        gh issue close "$github_issue" --comment "Harness gap resolved. Test case: \`${test_case_file:-none}\`" 2>/dev/null || true
+        sw_gh_write issue close "$github_issue" --comment "Harness gap resolved. Test case: \`${test_case_file:-none}\`" 2>/dev/null || true
     fi
 }
 

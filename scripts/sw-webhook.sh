@@ -16,7 +16,7 @@ SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 
 # Canonical helpers (colors, output, events)
 # shellcheck source=lib/helpers.sh
-[[ -f "$SCRIPT_DIR/lib/helpers.sh" ]] && source "$SCRIPT_DIR/lib/helpers.sh"
+[[ -f "$SCRIPT_DIR/lib/helpers.sh" ]] && source "$SCRIPT_DIR/lib/helpers.sh"; if [[ -f "$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)/lib/gh-write.sh" ]]; then source "$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)/lib/gh-write.sh"; elif [[ -n "${SW_F10_GH_WRITE_LIB:-}" && -f "$SW_F10_GH_WRITE_LIB" ]]; then source "$SW_F10_GH_WRITE_LIB"; fi
 [[ -f "$SCRIPT_DIR/lib/config.sh" ]] && source "$SCRIPT_DIR/lib/config.sh"
 # Fallbacks when helpers not loaded (e.g. test env with overridden SCRIPT_DIR)
 [[ "$(type -t info 2>/dev/null)" == "function" ]]    || info()    { echo -e "\033[38;2;0;212;255m\033[1m▸\033[0m $*"; }
@@ -326,14 +326,14 @@ cmd_setup() {
 
     # Create webhook via GitHub API
     local webhook_response
-    if webhook_response=$(gh api "repos/${org_repo}/hooks" \
+    if webhook_response=$(sw_gh_write --timeout 30 api "repos/${org_repo}/hooks" \
         -X POST \
         -f "name=web" \
         -f "active=true" \
         -f "url=http://localhost:${WEBHOOK_PORT}/webhook" \
         -F "events=issues" \
         -f "config[content_type]=json" \
-        -f "config[secret]=${secret}" --timeout 30 2>&1); then
+        -f "config[secret]=${secret}" 2>&1); then
 
         local hook_id
         hook_id=$(echo "$webhook_response" | jq -r '.id // empty' 2>/dev/null || true)
@@ -426,10 +426,9 @@ cmd_test() {
     signature="sha256=$(echo -n "$payload" | openssl dgst -sha256 -hmac "$secret" -hex | awk '{print $2}')"
 
     # Send test webhook via GitHub API
-    if gh api "repos/${org_repo}/hooks/tests" \
+    if sw_gh_write --timeout 30 api "repos/${org_repo}/hooks/tests" \
         -H "Accept: application/vnd.github+json" \
-        -X POST \
-        --timeout 30 2>&1 | grep >/dev/null "Test hook sent"; then
+        -X POST 2>&1 | grep >/dev/null "Test hook sent"; then
         success "Test ping sent to GitHub"
     else
         warn "Could not send test via GitHub API, but payload is valid:"

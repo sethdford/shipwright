@@ -1,8 +1,9 @@
 import { afterEach, beforeEach, expect, test } from "bun:test";
 import { existsSync, mkdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
-import { idempotencyKey } from "../../shared/kernel/durability";
+import { type FenceToken, idempotencyKey } from "../../shared/kernel/durability";
 import type { ProcessRunner } from "../../shared/kernel/ports";
+import { createInMemoryDurability } from "../../testing/in-memory-durability";
 import { createTestEnv, type TestEnv } from "../../testing/test-env";
 import { BunProcessRunner } from "../process/bun-process-runner";
 import { GitProofBranch, githubRepoOf, PROOF_BRANCH } from "./git-proof-branch";
@@ -30,6 +31,18 @@ async function git(cwd: string, ...args: string[]): Promise<string> {
   const r = await runner.run({ argv: ["git", "-C", cwd, ...args], timeoutMs: 30_000 });
   if (r.exitCode !== 0) throw new Error(r.stderr);
   return r.stdout.trim();
+}
+
+async function liveProofWriter() {
+  const durability = createInMemoryDurability(Date.now);
+  await durability.queue.enqueue({ pool: "proof", runId: "r1", dedupeKey: "k1", payload: {} });
+  const lease = await durability.queue.claim("proof", "w1", 60_000);
+  if (!lease.ok || !lease.value) throw new Error("expected lease");
+  return {
+    writer: new GitProofBranch(runner, gitEnv(), durability.sideEffects),
+    fence: lease.value.fence as FenceToken,
+    durability,
+  };
 }
 
 beforeEach(async () => {
@@ -71,8 +84,8 @@ test("GitHub remote URLs give owner/repo; anything else is refused", () => {
 });
 
 test("publishes a commit holding only the run's files, without touching the checkout", async () => {
-  const writer = new GitProofBranch(runner, gitEnv());
-  const r = await writer.publishProof(idempotencyKey("proof", "1"), upload());
+  const { writer, fence } = await liveProofWriter();
+  const r = await writer.publishProof(fence, idempotencyKey("proof", "1"), upload());
   expect(r.ok).toBe(true);
   if (!r.ok) return;
   expect(r.value.action).toBe("created");
@@ -87,12 +100,16 @@ test("publishes a commit holding only the run's files, without touching the chec
 });
 
 test("the same key reuses the commit; a new run stacks on the tip with a small tree", async () => {
-  const writer = new GitProofBranch(runner, gitEnv());
-  const first = await writer.publishProof(idempotencyKey("proof", "1"), upload());
-  const again = await writer.publishProof(idempotencyKey("proof", "1"), upload());
+  const { writer, fence } = await liveProofWriter();
+  const first = await writer.publishProof(fence, idempotencyKey("proof", "1"), upload());
+  const again = await writer.publishProof(fence, idempotencyKey("proof", "1"), upload());
   expect(again.ok && again.value.action).toBe("unchanged");
   expect(again.ok && first.ok && again.value.commit === first.value.commit).toBe(true);
-  const second = await writer.publishProof(idempotencyKey("proof", "2"), upload("feat-y/def"));
+  const second = await writer.publishProof(
+    fence,
+    idempotencyKey("proof", "2"),
+    upload("feat-y/def"),
+  );
   expect(second.ok).toBe(true);
   if (!second.ok || !first.ok) return;
   expect(await git(bare, "rev-parse", `${second.value.commit}^`)).toBe(first.value.commit);
@@ -107,9 +124,9 @@ test("the clone's hooks, filters and attributes never run, and the clone stays u
   writeFileSync(join(repo, ".git", "hooks", "pre-push"), `#!/bin/sh\ntouch ${pwned}\n`, {
     mode: 0o755,
   });
-  const writer = new GitProofBranch(runner, gitEnv());
-  expect((await writer.publishProof(idempotencyKey("proof", "1"), upload())).ok).toBe(true);
-  const r = await writer.publishProof(idempotencyKey("proof", "2"), upload("b/c"));
+  const { writer, fence } = await liveProofWriter();
+  expect((await writer.publishProof(fence, idempotencyKey("proof", "1"), upload())).ok).toBe(true);
+  const r = await writer.publishProof(fence, idempotencyKey("proof", "2"), upload("b/c"));
   expect(r.ok).toBe(true);
   expect(existsSync(pwned)).toBe(false);
   if (r.ok)
@@ -119,6 +136,15 @@ test("the clone's hooks, filters and attributes never run, and the clone stays u
 
 test("a non-GitHub origin is refused before anything is written", async () => {
   await git(repo, "remote", "set-url", "origin", "https://gitlab.com/acme/app.git");
-  const r = await new GitProofBranch(runner, gitEnv()).publishProof(idempotencyKey("p"), upload());
+  const { writer, fence } = await liveProofWriter();
+  const r = await writer.publishProof(fence, idempotencyKey("p"), upload());
   expect(r.ok).toBe(false);
+});
+
+test("a stale fence is refused before git runs", async () => {
+  const { writer, fence, durability } = await liveProofWriter();
+  await durability.queue.complete(fence, "succeeded");
+  const r = await writer.publishProof(fence, idempotencyKey("p"), upload());
+  expect(r.ok).toBe(false);
+  if (!r.ok) expect(r.error.message).toContain("stale_fence");
 });

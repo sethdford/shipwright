@@ -1,5 +1,5 @@
 import { expect, test } from "bun:test";
-import { idempotencyKey } from "../../shared/kernel/durability";
+import { type FenceToken, idempotencyKey } from "../../shared/kernel/durability";
 import { FakeProcessRunner, type ScriptedCall } from "../../testing/fake-process-runner";
 import { createInMemoryDurability } from "../../testing/in-memory-durability";
 import {
@@ -33,9 +33,22 @@ const created = (n: number): ScriptedCall => ({
 });
 const marked = `Dispatch stopped.\n\n${idempotencyMarker(key)}`;
 
+async function fencedWriter(runner: FakeProcessRunner) {
+  const durability = createInMemoryDurability(Date.now);
+  await durability.queue.enqueue({ pool: "breaker", runId: "r1", dedupeKey: "k1", payload: {} });
+  const claimed = await durability.queue.claim("breaker", "w1", 60_000);
+  if (!claimed.ok || !claimed.value) throw new Error("expected lease");
+  return {
+    writer: new GhGithubWriter(runner, durability.sideEffects),
+    fence: claimed.value.fence as FenceToken,
+    durability,
+  };
+}
+
 test("creates the incident when none is open (label already exists)", async () => {
   const runner = new FakeProcessRunner([whoami(), openIncidents([]), created(901)]);
-  const r = await new GhGithubWriter(runner).ensureIncident(key, report);
+  const { writer, fence } = await fencedWriter(runner);
+  const r = await writer.ensureIncident(fence, key, report);
   expect(r).toEqual({ ok: true, value: { issue: 901, action: "created" } });
   expect(runner.calls.map((c) => c.argv.slice(0, 3))).toEqual([
     ["gh", "api", "user"],
@@ -76,7 +89,6 @@ test("creates the label only when gh reports it missing, then retries once", asy
     whoami(),
     openIncidents([]),
     { prefix: ["gh", "label", "create"], result: ok() },
-    // Scripted lookups take the first match, so switch behaviour by call count below.
     created(5),
   ]);
   const original = runner.run.bind(runner);
@@ -92,7 +104,8 @@ test("creates the label only when gh reports it missing, then retries once", asy
     }
     return original(req);
   };
-  const r = await new GhGithubWriter(runner).ensureIncident(key, report);
+  const { writer, fence } = await fencedWriter(runner);
+  const r = await writer.ensureIncident(fence, key, report);
   expect(r).toEqual({ ok: true, value: { issue: 5, action: "created" } });
   const seq = runner.calls.map((c) => c.argv.slice(1, 3).join(" "));
   expect(seq).toEqual([
@@ -113,7 +126,8 @@ test("comments once on the open incident for a new key", async () => {
     openIncidents([incident(7, { comments: [{ body: "earlier trip", author: { login: ME } }] })]),
     { prefix: ["gh", "issue", "comment"], result: ok("https://github.com/o/r/issues/7#c1") },
   ]);
-  const r = await new GhGithubWriter(runner).ensureIncident(key, report);
+  const { writer, fence } = await fencedWriter(runner);
+  const r = await writer.ensureIncident(fence, key, report);
   expect(r).toEqual({ ok: true, value: { issue: 7, action: "commented" } });
   expect(runner.calls[2]?.argv).toEqual(["gh", "issue", "comment", "7", "--body-file", "-"]);
   expect(runner.calls[2]?.stdin).toBe(marked);
@@ -128,7 +142,8 @@ test("does nothing when our own key is already on the incident (body or comment)
     }),
   ]) {
     const runner = new FakeProcessRunner([whoami(), openIncidents([found])]);
-    const r = await new GhGithubWriter(runner).ensureIncident(key, report);
+    const { writer, fence } = await fencedWriter(runner);
+    const r = await writer.ensureIncident(fence, key, report);
     expect(r).toEqual({ ok: true, value: { issue: 7, action: "unchanged" } });
     expect(runner.calls).toHaveLength(2);
   }
@@ -146,7 +161,8 @@ test("a marker forged by another author is ignored", async () => {
     ]),
     { prefix: ["gh", "issue", "comment"], result: ok() },
   ]);
-  const r = await new GhGithubWriter(runner).ensureIncident(key, report);
+  const { writer, fence } = await fencedWriter(runner);
+  const r = await writer.ensureIncident(fence, key, report);
   expect(r).toEqual({ ok: true, value: { issue: 7, action: "commented" } });
 });
 
@@ -154,17 +170,36 @@ test("fails closed when the authenticated login cannot be read", async () => {
   const runner = new FakeProcessRunner([
     { prefix: ["gh", "api", "user"], result: fail("HTTP 401: Bad credentials") },
   ]);
-  const r = await new GhGithubWriter(runner).ensureIncident(key, report);
+  const { writer, fence } = await fencedWriter(runner);
+  const r = await writer.ensureIncident(fence, key, report);
   expect(!r.ok && r.error.kind).toBe("auth");
   expect(runner.calls).toHaveLength(1);
 });
 
-test("the login is fetched once per writer", async () => {
+test("the login is fetched once per writer and completed key returns cached unchanged", async () => {
   const runner = new FakeProcessRunner([whoami(), openIncidents([incident(7, { body: marked })])]);
-  const writer = new GhGithubWriter(runner);
-  await writer.ensureIncident(key, report);
-  await writer.ensureIncident(key, report);
+  const { writer, fence } = await fencedWriter(runner);
+  expect(await writer.ensureIncident(fence, key, report)).toEqual({
+    ok: true,
+    value: { issue: 7, action: "unchanged" },
+  });
+  const afterFirst = runner.calls.length;
+  expect(await writer.ensureIncident(fence, key, report)).toEqual({
+    ok: true,
+    value: { issue: 7, action: "unchanged" },
+  });
+  expect(runner.calls.length).toBe(afterFirst);
   expect(runner.calls.filter((c) => c.argv[1] === "api")).toHaveLength(1);
+});
+
+test("ensureIncident rejects a stale fence without invoking gh", async () => {
+  const runner = new FakeProcessRunner([whoami(), openIncidents([]), created(9)]);
+  const { writer, fence, durability } = await fencedWriter(runner);
+  await durability.queue.complete(fence, "succeeded");
+  const r = await writer.ensureIncident(fence, key, report);
+  expect(r.ok).toBe(false);
+  if (!r.ok) expect(r.error.message).toContain("stale_fence");
+  expect(runner.calls).toEqual([]);
 });
 
 test("checks the key across all open incidents and comments on the lowest-numbered", async () => {
@@ -173,14 +208,16 @@ test("checks the key across all open incidents and comments on the lowest-number
     openIncidents([incident(12), incident(9, { comments: [] })]),
     { prefix: ["gh", "issue", "comment"], result: ok() },
   ]);
-  const r = await new GhGithubWriter(runner).ensureIncident(key, report);
+  const first = await fencedWriter(runner);
+  const r = await first.writer.ensureIncident(first.fence, key, report);
   expect(r).toEqual({ ok: true, value: { issue: 9, action: "commented" } });
 
-  const second = new FakeProcessRunner([
+  const secondRunner = new FakeProcessRunner([
     whoami(),
     openIncidents([incident(9), incident(12, { body: marked })]),
   ]);
-  const r2 = await new GhGithubWriter(second).ensureIncident(key, report);
+  const second = await fencedWriter(secondRunner);
+  const r2 = await second.writer.ensureIncident(second.fence, key, report);
   expect(r2).toEqual({ ok: true, value: { issue: 12, action: "unchanged" } });
 });
 
@@ -201,7 +238,8 @@ test("a concurrent tripper that lost the race closes its duplicate and returns t
     }
     return original(req);
   };
-  const r = await new GhGithubWriter(runner).ensureIncident(key, report);
+  const { writer, fence } = await fencedWriter(runner);
+  const r = await writer.ensureIncident(fence, key, report);
   expect(r).toEqual({ ok: true, value: { issue: 20, action: "commented" } });
   const close = runner.calls.find((c) => c.argv[2] === "close");
   expect(close?.argv.slice(0, 5)).toEqual(["gh", "issue", "close", "21", "--comment"]);
@@ -213,7 +251,8 @@ test("a concurrent tripper that lost the race closes its duplicate and returns t
 test("a huge body goes on stdin, trimmed so the marker survives; the title is capped", async () => {
   const runner = new FakeProcessRunner([whoami(), openIncidents([]), created(3)]);
   const big = { title: "t".repeat(1000), body: "x".repeat(200_000) };
-  await new GhGithubWriter(runner).ensureIncident(key, big);
+  const { writer, fence } = await fencedWriter(runner);
+  await writer.ensureIncident(fence, key, big);
   const call = runner.calls[2];
   expect(call?.argv.join(" ").length).toBeLessThan(1000);
   expect(call?.argv.some((a) => a.includes("xxxx"))).toBe(false);
@@ -222,73 +261,53 @@ test("a huge body goes on stdin, trimmed so the marker survives; the title is ca
   expect(call?.stdin?.endsWith(idempotencyMarker(key))).toBe(true);
 });
 
-test("a failed write is a classified error", async () => {
-  const runner = new FakeProcessRunner([
+test("a failed write is a classified error and unexpected create output fails", async () => {
+  const r1Runner = new FakeProcessRunner([
     whoami(),
     openIncidents([]),
-    {
-      prefix: ["gh", "issue", "create"],
-      result: fail("HTTP 403: Resource not accessible by integration"),
-    },
+    { prefix: ["gh", "issue", "create"], result: fail("HTTP 403: Resource not accessible") },
   ]);
-  const r = await new GhGithubWriter(runner).ensureIncident(key, report);
-  expect(!r.ok && r.error.kind).toBe("auth");
-});
+  const w1 = await fencedWriter(r1Runner);
+  const r1 = await w1.writer.ensureIncident(w1.fence, key, report);
+  expect(!r1.ok && r1.error.kind).toBe("auth");
 
-test("unexpected create output is a failed error", async () => {
   const bad = new FakeProcessRunner([
     whoami(),
     openIncidents([]),
     { prefix: ["gh", "issue", "create"], result: ok("created!") },
   ]);
-  const r = await new GhGithubWriter(bad).ensureIncident(key, report);
-  expect(!r.ok && r.error.message).toMatch(/issue URL/);
+  const w2 = await fencedWriter(bad);
+  const r2 = await w2.writer.ensureIncident(w2.fence, key, report);
+  expect(!r2.ok && r2.error.message).toMatch(/issue URL/);
 });
 
 test("DaemonGithubWriter enforces FenceToken + idempotency via SideEffects", async () => {
-  const durability = createInMemoryDurability(Date.now);
-  await durability.queue.enqueue({
-    pool: "daemon:issues",
-    runId: "issue-42",
-    dedupeKey: "issue:42",
-    payload: {},
-  });
-  const claimed = await durability.queue.claim("daemon:issues", "w1", 60_000);
-  expect(claimed.ok && claimed.value !== null).toBe(true);
-  if (!claimed.ok || !claimed.value) return;
-  const fence = claimed.value.fence;
-
   const runner = new FakeProcessRunner([
     { prefix: ["gh", "issue", "edit"], result: ok("") },
     { prefix: ["gh", "issue", "comment"], result: ok("") },
     { prefix: ["gh", "issue", "create"], result: ok("https://github.com/o/r/issues/555\n") },
   ]);
-  const writer = new GhGithubWriter(runner, durability.sideEffects);
+  const { writer, fence, durability } = await fencedWriter(runner);
   const labelKey = idempotencyKey("daemon-start", "42", "0");
-
-  // First call executes gh issue edit; duplicate call with same key is idempotent (no second gh call)
-  const r1 = await writer.updateIssueLabels(fence, labelKey, 42, { add: ["in-progress"] });
-  expect(r1).toEqual({ ok: true, value: "done" });
-  const r2 = await writer.updateIssueLabels(fence, labelKey, 42, { add: ["in-progress"] });
-  expect(r2).toEqual({ ok: true, value: "unchanged" });
-  expect(runner.calls.filter((c) => c.argv[2] === "edit").length).toBe(1);
-
-  const commentRes = await writer.commentOnIssue(
-    fence,
-    idempotencyKey("daemon-comment", "42"),
-    42,
-    "hello",
-  );
-  expect(commentRes).toEqual({ ok: true, value: "done" });
-
-  const patrolRes = await writer.createPatrolIssue(fence, idempotencyKey("daemon-patrol", "1"), {
-    title: "Patrol finding",
-    body: "Details",
-    labels: ["auto-patrol"],
+  expect(await writer.updateIssueLabels(fence, labelKey, 42, { add: ["in-progress"] })).toEqual({
+    ok: true,
+    value: "done",
   });
-  expect(patrolRes).toEqual({ ok: true, value: { issue: 555, action: "created" } });
-
-  // After completing the lease, stale fence is rejected before any gh call runs
+  expect(await writer.updateIssueLabels(fence, labelKey, 42, { add: ["in-progress"] })).toEqual({
+    ok: true,
+    value: "unchanged",
+  });
+  expect(runner.calls.filter((c) => c.argv[2] === "edit").length).toBe(1);
+  expect(
+    await writer.commentOnIssue(fence, idempotencyKey("daemon-comment", "42"), 42, "hello"),
+  ).toEqual({ ok: true, value: "done" });
+  expect(
+    await writer.createPatrolIssue(fence, idempotencyKey("daemon-patrol", "1"), {
+      title: "Patrol finding",
+      body: "Details",
+      labels: ["auto-patrol"],
+    }),
+  ).toEqual({ ok: true, value: { issue: 555, action: "created" } });
   await durability.queue.complete(fence, "succeeded");
   const stale = await writer.closeIssue(fence, idempotencyKey("daemon-close", "42"), 42);
   expect(stale.ok).toBe(false);

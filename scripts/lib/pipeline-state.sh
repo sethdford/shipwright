@@ -1,7 +1,7 @@
 # pipeline-state.sh — Pipeline state management (for sw-pipeline.sh)
 # Source from sw-pipeline.sh. Requires SCRIPT_DIR, ARTIFACTS_DIR, and helpers.
 [[ -n "${_PIPELINE_STATE_LOADED:-}" ]] && return 0
-_PIPELINE_STATE_LOADED=1
+_PIPELINE_STATE_LOADED=1; source "$(dirname "${BASH_SOURCE[0]}")/gh-write.sh"
 
 # Defaults for variables normally set by sw-pipeline.sh (safe under set -u).
 ARTIFACTS_DIR="${ARTIFACTS_DIR:-.claude/pipeline-artifacts}"
@@ -306,7 +306,7 @@ persist_artifacts() {
             git commit -m "chore: persist ${stage} artifacts for #${ISSUE_NUMBER} [skip ci]" --no-verify \
                 -- "${to_add[@]}" 2>/dev/null || true
             local branch="shipwright/issue-${ISSUE_NUMBER}"
-            git push origin "HEAD:refs/heads/$branch" --force 2>/dev/null || true
+            sw_git_push origin "HEAD:refs/heads/$branch" --force 2>/dev/null || true
             emit_event "artifacts.persisted" "issue=${ISSUE_NUMBER}" "stage=$stage" "file_count=${#to_add[@]}"
         fi
     ) 2>/dev/null || {

@@ -1,7 +1,7 @@
 # pipeline-github.sh — GitHub API helpers for pipeline (for sw-pipeline.sh)
 # Source from sw-pipeline.sh. Requires get_stage_status, get_stage_timing, get_stage_description, format_duration, now_iso from state/helpers.
 [[ -n "${_PIPELINE_GITHUB_LOADED:-}" ]] && return 0
-_PIPELINE_GITHUB_LOADED=1
+_PIPELINE_GITHUB_LOADED=1; source "$(dirname "${BASH_SOURCE[0]}")/gh-write.sh"
 
 # Defaults for variables normally set by sw-pipeline.sh (safe under set -u).
 NO_GITHUB="${NO_GITHUB:-false}"
@@ -68,7 +68,7 @@ gh_init() {
 gh_comment_issue() {
     [[ "$GH_AVAILABLE" != "true" ]] && return 0
     local issue_num="$1" body="$2"
-    _timeout 30 gh issue comment "$issue_num" --body "$body" 2>/dev/null || true
+    sw_gh_write --timeout 30 issue comment "$issue_num" --body "$body" 2>/dev/null || true
 }
 
 # Post a progress-tracking comment and save its ID for later updates
@@ -77,8 +77,8 @@ gh_post_progress() {
     [[ "$GH_AVAILABLE" != "true" ]] && return 0
     local issue_num="$1" body="$2"
     local result
-    result=$(gh api "repos/${REPO_OWNER}/${REPO_NAME}/issues/${issue_num}/comments" \
-        -f body="$body" --jq '.id' --timeout 30 2>/dev/null) || true
+    result=$(sw_gh_write --timeout 30 api "repos/${REPO_OWNER}/${REPO_NAME}/issues/${issue_num}/comments" \
+        -f body="$body" --jq '.id' 2>/dev/null) || true
     if [[ -n "$result" && "$result" != "null" ]]; then
         PROGRESS_COMMENT_ID="$result"
     fi
@@ -89,8 +89,8 @@ gh_post_progress() {
 gh_update_progress() {
     [[ "$GH_AVAILABLE" != "true" || -z "$PROGRESS_COMMENT_ID" ]] && return 0
     local body="$1"
-    gh api "repos/${REPO_OWNER}/${REPO_NAME}/issues/comments/${PROGRESS_COMMENT_ID}" \
-        -X PATCH -f body="$body" --timeout 30 2>/dev/null || true
+    sw_gh_write --timeout 30 api "repos/${REPO_OWNER}/${REPO_NAME}/issues/comments/${PROGRESS_COMMENT_ID}" \
+        -X PATCH -f body="$body" 2>/dev/null || true
 }
 
 # Add labels to an issue or PR
@@ -99,7 +99,7 @@ gh_add_labels() {
     [[ "$GH_AVAILABLE" != "true" ]] && return 0
     local issue_num="$1" labels="$2"
     [[ -z "$labels" ]] && return 0
-    _timeout 30 gh issue edit "$issue_num" --add-label "$labels" 2>/dev/null || true
+    sw_gh_write --timeout 30 issue edit "$issue_num" --add-label "$labels" 2>/dev/null || true
 }
 
 # Remove a label from an issue
@@ -107,7 +107,7 @@ gh_add_labels() {
 gh_remove_label() {
     [[ "$GH_AVAILABLE" != "true" ]] && return 0
     local issue_num="$1" label="$2"
-    _timeout 30 gh issue edit "$issue_num" --remove-label "$label" 2>/dev/null || true
+    sw_gh_write --timeout 30 issue edit "$issue_num" --remove-label "$label" 2>/dev/null || true
 }
 
 # Self-assign an issue
@@ -115,7 +115,7 @@ gh_remove_label() {
 gh_assign_self() {
     [[ "$GH_AVAILABLE" != "true" ]] && return 0
     local issue_num="$1"
-    _timeout 30 gh issue edit "$issue_num" --add-assignee "@me" 2>/dev/null || true
+    sw_gh_write --timeout 30 issue edit "$issue_num" --add-assignee "@me" 2>/dev/null || true
 }
 
 # Get full issue metadata as JSON
@@ -213,7 +213,7 @@ gh_wiki_page() {
         }
     fi
     echo "$content" > "$wiki_dir/${title}.md"
-    ( cd "$wiki_dir" && git add -A && git commit -m "Pipeline: update $title" && git push ) 2>/dev/null || true
+    ( cd "$wiki_dir" && git add -A && git commit -m "Pipeline: update $title" && sw_git_push --dir "$wiki_dir" ) 2>/dev/null || true
 }
 
 # ─── Auto-Detection ─────────────────────────────────────────────────────────

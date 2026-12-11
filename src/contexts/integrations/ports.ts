@@ -13,16 +13,17 @@ export interface IncidentOutcome {
 }
 
 /**
- * GitHub side effects (rule F10). Every method takes an `IdempotencyKey` and reconciles before it
- * acts, so a retried or concurrent call never writes twice for the same key. Implemented only in
- * `src/adapters/github/gh-github-writer.ts`; an ast-grep rule keeps `gh` writes out of other files.
+ * GitHub side effects (rule F10). Every method takes a live `FenceToken` and an `IdempotencyKey`,
+ * checks the fence in `SideEffects`, and reconciles before it acts so a retried or concurrent call
+ * never writes twice for the same key. Implemented only in `src/adapters/github/gh-github-writer.ts`.
  */
 export interface GithubWriter {
   /**
    * Keeps one open incident issue: creates it, or comments on the open one, once per `key`.
-   * A key already recorded on the open incident is `unchanged`.
+   * A key already recorded in `SideEffects` or on the open incident is `unchanged`.
    */
   ensureIncident(
+    fence: FenceToken,
     key: IdempotencyKey,
     report: IncidentReport,
   ): Promise<Result<IncidentOutcome, AdapterError>>;
@@ -47,12 +48,14 @@ export interface ProofPublished {
 
 /**
  * Pushes proof artifacts to the repository's `shipwright-proof` branch (rule F10: a GitHub side
- * effect, keyed and reconciled). Each run adds one commit whose tree holds only that run's files,
- * on top of the branch tip, so URLs by commit stay valid and the tip stays small. The same key
- * finds the earlier commit instead of pushing twice.
+ * effect, fenced and keyed). Each run adds one commit whose tree holds only that run's files, on
+ * top of the branch tip, so URLs by commit stay valid and the tip stays small. Requires a live
+ * `FenceToken` and `IdempotencyKey` checked via `SideEffects`; the same key finds the earlier
+ * commit instead of pushing twice.
  */
 export interface ProofBranchWriter {
   publishProof(
+    fence: FenceToken,
     key: IdempotencyKey,
     upload: ProofUpload,
   ): Promise<Result<ProofPublished, AdapterError>>;

@@ -17,7 +17,7 @@ REPO_DIR="$(cd "$SCRIPT_DIR/.." && pwd)"
 
 # Canonical helpers (colors, output, events)
 # shellcheck source=lib/helpers.sh
-[[ -f "$SCRIPT_DIR/lib/helpers.sh" ]] && source "$SCRIPT_DIR/lib/helpers.sh"
+[[ -f "$SCRIPT_DIR/lib/helpers.sh" ]] && source "$SCRIPT_DIR/lib/helpers.sh"; if [[ -f "$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)/lib/gh-write.sh" ]]; then source "$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)/lib/gh-write.sh"; elif [[ -n "${SW_F10_GH_WRITE_LIB:-}" && -f "$SW_F10_GH_WRITE_LIB" ]]; then source "$SW_F10_GH_WRITE_LIB"; fi
 # Fallbacks when helpers not loaded (e.g. test env with overridden SCRIPT_DIR)
 [[ "$(type -t info 2>/dev/null)" == "function" ]]    || info()    { echo -e "\033[38;2;0;212;255m\033[1m▸\033[0m $*"; }
 [[ "$(type -t success 2>/dev/null)" == "function" ]] || success() { echo -e "\033[38;2;74;222;128m\033[1m✓\033[0m $*"; }
@@ -333,7 +333,7 @@ ${warnings}"
 ✓ No concerning patterns detected"
     fi
 
-    gh pr comment "$pr_number" --body "$review_body" 2>/dev/null || warn "Failed to post review comment"
+    sw_gh_write pr comment "$pr_number" --body "$review_body" 2>/dev/null || warn "Failed to post review comment"
 
     success "Review complete for PR #${pr_number} (${issues_found} issues found)"
     emit_event "pr.review_complete" "pr=${pr_number}" "issues_found=${issues_found}"
@@ -425,7 +425,7 @@ pr_merge() {
 
     # Perform squash merge and delete branch
     info "Merging PR #${pr_number} with squash (tier: ${risk_tier}, head: ${head_sha:0:7})..."
-    if gh pr merge "$pr_number" --squash --delete-branch 2>/dev/null; then
+    if sw_gh_write pr merge "$pr_number" --squash --delete-branch 2>/dev/null; then
         success "PR #${pr_number} merged and branch deleted"
         emit_event "pr.merged" "pr=${pr_number}" "risk_tier=${risk_tier}" "head_sha=${head_sha:0:7}"
 
@@ -490,8 +490,8 @@ If this PR is still needed:
 
 ${DIM}— Shipwright auto-lifecycle manager${RESET}"
 
-            gh pr comment "$pr_number" --body "$close_comment" 2>/dev/null || true
-            gh pr close "$pr_number" 2>/dev/null && {
+            sw_gh_write pr comment "$pr_number" --body "$close_comment" 2>/dev/null || true
+            sw_gh_write pr close "$pr_number" 2>/dev/null && {
                 success "Closed PR #${pr_number}"
                 closed_count=$((closed_count + 1))
                 emit_event "pr.closed_stale" "pr=${pr_number}" "age_days=${age_days}"
@@ -527,7 +527,7 @@ The pull request #${pr_number} has been successfully merged into the base branch
 
 ${DIM}— Shipwright PR Lifecycle Manager${RESET}"
 
-    if gh issue comment "$issue_number" --body "$feedback_body" 2>/dev/null; then
+    if sw_gh_write issue comment "$issue_number" --body "$feedback_body" 2>/dev/null; then
         success "Posted feedback to issue #${issue_number}"
         emit_event "issue.pr_merged_feedback" "issue=${issue_number}" "pr=${pr_number}"
     else

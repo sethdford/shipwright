@@ -169,13 +169,7 @@ _write_mutation() {
 # macOS has no `timeout` unless coreutils is installed; without one the old code exited 127 on every
 # mutant and counted it as killed. perl's alarm is the fallback (exit 142, read as a timeout).
 _mutation_run_tests() {
-    local limit=(perl -e 'alarm shift; exec @ARGV' "$MUTATION_TIMEOUT")
-    if command -v timeout >/dev/null 2>&1; then
-        limit=(timeout "$MUTATION_TIMEOUT")
-    elif command -v gtimeout >/dev/null 2>&1; then
-        limit=(gtimeout "$MUTATION_TIMEOUT")
-    fi
-    (cd "$1" && sw_test_gate_env "${limit[@]}" bash -c "$2" > /dev/null 2>&1)
+    (cd "$1" && sw_test_gate_run_timeout "$MUTATION_TIMEOUT" "$2" > /dev/null 2>&1)
 }
 
 # _mutation_timed_out EXIT — the run hit MUTATION_TIMEOUT (timeout/gtimeout 124 or KILL 137, perl alarm 142).
