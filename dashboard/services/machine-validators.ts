@@ -5,11 +5,10 @@ export function isSignalablePid(value: unknown): value is number {
   return typeof value === "number" && Number.isSafeInteger(value) && value > 1;
 }
 
+export type Signal = "SIGSTOP" | "SIGCONT" | "SIGTERM" | "SIGKILL";
+
 /** Send a signal to a validated PID. Throws (like `kill` did) on failure. */
-export function signalPid(
-  pid: unknown,
-  signal: "SIGSTOP" | "SIGCONT" | "SIGTERM",
-): void {
+export function signalPid(pid: unknown, signal: Signal): void {
   if (!isSignalablePid(pid)) throw new Error(`Refusing to signal pid ${pid}`);
   process.kill(pid, signal);
 }
