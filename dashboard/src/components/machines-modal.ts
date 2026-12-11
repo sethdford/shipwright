@@ -3,6 +3,7 @@
 import * as api from "../core/api";
 import { store } from "../core/state";
 import { isViewActive } from "../core/router";
+import type { MachineHealth } from "../types/api";
 import { closeDialog, openDialog } from "./ui/dialog";
 import { toast } from "./ui/toast";
 
@@ -105,7 +106,7 @@ export function updateWorkerCount(name: string, value: string): void {
 
 function updateMachineHealthCard(
   card: HTMLElement,
-  m: { status?: string; health?: Record<string, unknown> },
+  m: { status?: string; health?: Partial<MachineHealth> },
 ): void {
   const health = m.health || {};
   const healthRows = card.querySelectorAll(".machine-health-row");
@@ -119,10 +120,7 @@ function updateMachineHealthCard(
     const hbEl = healthRows[1].querySelector(".health-value");
     if (hbEl) hbEl.textContent = String(health.heartbeat_count || 0);
     const lastEl = healthRows[2].querySelector(".health-value");
-    if (lastEl)
-      lastEl.textContent = formatHbAge(
-        health.last_heartbeat_s_ago as number | undefined,
-      );
+    if (lastEl) lastEl.textContent = formatHbAge(health.last_heartbeat_s_ago);
   }
   const dot = card.querySelector(".presence-dot");
   if (dot) dot.className = "presence-dot " + (m.status || "offline");
