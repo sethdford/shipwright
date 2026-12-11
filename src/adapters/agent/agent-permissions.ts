@@ -78,6 +78,7 @@ export const AGENT_DENIED_TOOLS: readonly string[] = [
   "Bash(telnet *)",
   "Bash(sudo *)",
   "Bash(doas *)",
+  "Bash(*base-repin*)",
   "Bash(git push *)",
   "Bash(git fetch *)",
   "Bash(git pull *)",
@@ -110,8 +111,17 @@ export const AGENT_DENIED_TOOLS: readonly string[] = [
   "Edit(config/models.json)",
   "Edit(tools/models/**)",
   "Edit(scripts/lib/test-gate-env.sh)",
+  "Edit(scripts/lib/pipeline-base.sh)",
+  "Edit(scripts/lib/pipeline-base-proof.sh)",
+  "Edit(scripts/lib/test-gate-baseline.sh)",
+  "Edit(scripts/lib/test-gate-base-safety.sh)",
+  "Edit(scripts/lib/pipeline-stages-build.sh)",
+  "Edit(scripts/lib/pipeline-test-judge.sh)",
   "Edit(.github/**)",
   "Edit(tools/arch/**)",
+  "Edit(~/.gitconfig)",
+  "Edit(~/Library/LaunchAgents/**)",
+  "Edit(~/.shipwright/**)",
 ];
 
 /** The Bash sandbox: no network domains, fail closed when the sandbox cannot start (mirrors the JSON). */

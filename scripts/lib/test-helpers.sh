@@ -65,6 +65,7 @@ assert_fail() {
     FAILURES+=("$desc")
     echo -e "  ${RED}✗${RESET} ${desc}"
     [[ -n "$detail" ]] && echo -e "    ${DIM}${detail}${RESET}"
+    return 0
 }
 
 assert_eq() {

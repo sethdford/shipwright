@@ -1430,9 +1430,8 @@ pipeline_start() {
 # ─── Resume, Status, Abort Commands ────────────────────────────────
 pipeline_resume() {
     setup_dirs
-    resume_state
-    echo ""
-    run_pipeline
+    export PIPELINE_RESUMING=true
+    resume_state; echo ""; run_pipeline
 }
 
 pipeline_status() {
@@ -1574,10 +1573,9 @@ pipeline_abort() {
     current_status=$(sed -n 's/^status: *//p' "$STATE_FILE" | head -1)
 
     if [[ "$current_status" == "complete" || "$current_status" == "aborted" ]]; then
-        info "Pipeline already $current_status."
-        return
+        info "Pipeline already $current_status."; return
     fi
-
+    pipeline_base_release "${PROJECT_ROOT:-.}" 2>/dev/null || true
     resume_state 2>/dev/null || true
     _pipeline_signal_running
     PIPELINE_STATUS="aborted"

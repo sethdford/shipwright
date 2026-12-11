@@ -547,10 +547,10 @@ run_pipeline() {
     local stages
     stages=$(jq -c '.stages[]' "$PIPELINE_CONFIG" 2>/dev/null)
 
-    local stage_count enabled_count
+    local stage_count enabled_count completed=0
     stage_count=$(jq '.stages | length' "$PIPELINE_CONFIG" 2>/dev/null)
     enabled_count=$(jq '[.stages[] | select(.enabled == true)] | length' "$PIPELINE_CONFIG" 2>/dev/null)
-    local completed=0
+    pipeline_base_start_or_refuse || return 1
 
     # Check which stages are enabled to determine if we use the self-healing loop
     local build_enabled test_enabled
@@ -816,7 +816,7 @@ run_pipeline() {
         fi
     done 3<<< "$stages"
 
-    # Pipeline complete!
+    pipeline_base_release "${PROJECT_ROOT:-.}" 2>/dev/null || true
     update_status "complete" ""
     PIPELINE_STAGES_PASSED="$completed"
     PIPELINE_SLOWEST_STAGE=""
