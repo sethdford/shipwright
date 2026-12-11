@@ -50,11 +50,18 @@ describe("GithubTwin store & direct ports", () => {
     expect(twin.store.getIssue(1)?.comments).toHaveLength(1);
 
     const writer = twin.ports.githubWriter();
+    const fence = { workId: "w-1", epoch: 1 };
     const k1 = idempotencyKey("breaker", "trip-1");
-    const first = await writer.ensureIncident(k1, { title: "Breaker tripped", body: "3 failures" });
-    const dup = await writer.ensureIncident(k1, { title: "Breaker tripped", body: "3 failures" });
+    const first = await writer.ensureIncident(fence, k1, {
+      title: "Breaker tripped",
+      body: "3 failures",
+    });
+    const dup = await writer.ensureIncident(fence, k1, {
+      title: "Breaker tripped",
+      body: "3 failures",
+    });
     const k2 = idempotencyKey("breaker", "trip-2");
-    const second = await writer.ensureIncident(k2, {
+    const second = await writer.ensureIncident(fence, k2, {
       title: "Breaker tripped",
       body: "4 failures",
     });
@@ -273,12 +280,15 @@ describe("GithubTwin ghRunner drives real Gh* adapters offline", () => {
     const gotIssue = await new GhIssueTracker(runner).getIssue(issue.number);
     expect(gotIssue.ok && gotIssue.value.title).toBe("Track me");
 
+    const durability = createInMemoryDurability(() => NOW);
+    const writer = new GhGithubWriter(runner, durability.sideEffects);
     const realSafety = {
       now: () => NOW,
+      durability,
       runs: new GhRunHistory(runner),
       pauseFlag: new MemoryPauseFlag(),
       pauseLabel: new GhPauseLabel(runner),
-      github: new GhGithubWriter(runner),
+      github: writer,
       costs: fixedCosts(null),
       pulls: new GhPullRequests(runner),
       issues: new GhOpenIssues(runner),
@@ -286,13 +296,20 @@ describe("GithubTwin ghRunner drives real Gh* adapters offline", () => {
     const gate = await checkDispatchGates(realSafety, { github: true, retry: 0 });
     expect(gate.allowed).toBe(true);
 
-    const writer = new GhGithubWriter(runner);
-    const inc = await writer.ensureIncident(idempotencyKey("k1"), {
+    await durability.queue.enqueue({
+      pool: "breaker:incident",
+      runId: "r-inc",
+      dedupeKey: "k1",
+      payload: {},
+    });
+    const lease = await durability.queue.claim("breaker:incident", "w-inc", 60_000);
+    if (!lease.ok || !lease.value) throw new Error("expected lease");
+    const inc = await writer.ensureIncident(lease.value.fence, idempotencyKey("k1"), {
       title: "Incident",
       body: "Details",
     });
     expect(inc).toEqual(ok({ issue: 3, action: "created" }));
-    const incDup = await writer.ensureIncident(idempotencyKey("k1"), {
+    const incDup = await writer.ensureIncident(lease.value.fence, idempotencyKey("k1"), {
       title: "Incident",
       body: "Details",
     });

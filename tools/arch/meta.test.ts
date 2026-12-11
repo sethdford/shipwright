@@ -179,6 +179,7 @@ const ARCH_STEPS = [
   "bun tools/arch/ast-scan.ts",
   "ast-grep test --skip-snapshot-tests --include-off",
   "bun tools/arch/size-ratchet.ts",
+  "bun tools/arch/f10-fence-check.ts",
   "bun tools/arch/workflow-injection.ts",
   "bun tools/arch/workflow-fail-closed.ts",
   "bun tools/arch/test-isolation.ts",

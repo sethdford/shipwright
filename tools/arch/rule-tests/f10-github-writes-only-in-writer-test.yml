@@ -71,6 +71,10 @@ invalid:
   - 'run({ argv: ["gh", "variable", "set", "X"] });'
   - 'run({ argv: ["gh", "variable", "delete", "X"] });'
   - 'run({ argv: ["gh", "cache", "delete", "--all"] });'
+  - 'run({ argv: ["gh", "gist", "create", "a.txt"] });'
+  - 'run({ argv: ["gh", "project", "item-add", "1"] });'
+  - 'run({ argv: ["gh", "ssh-key", "add", "id.pub"] });'
+  - 'run({ argv: ["gh", "codespace", "delete", "-c", "c1"] });'
   # position independence, spreads, quote styles
   - 'run({ argv: ["gh", "issue", "-R", repo, "create"] });'
   - 'run({ argv: ["gh", "-R", repo, "pr", "merge", "1"] });'

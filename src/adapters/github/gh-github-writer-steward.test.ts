@@ -1,6 +1,6 @@
 import { afterEach, expect, test } from "bun:test";
 import { join } from "node:path";
-import { type FenceToken, idempotencyKey } from "../../shared/kernel/durability";
+import { type FenceToken, idempotencyKey, type SideEffects } from "../../shared/kernel/durability";
 import { FakeProcessRunner, type ScriptedCall } from "../../testing/fake-process-runner";
 import { createInMemoryDurability } from "../../testing/in-memory-durability";
 import { createTestEnv, type TestEnv } from "../../testing/test-env";
@@ -250,7 +250,7 @@ test("stale or expired fence fails closed without invoking gh or git", async () 
 
 test("fenced writes fail closed when constructed without a SideEffects ledger", async () => {
   const runner = new FakeProcessRunner([whoami, post()]);
-  const writer = new GhGithubWriter(runner);
+  const writer = new GhGithubWriter(runner, undefined as unknown as SideEffects);
   const fakeFence: FenceToken = { workId: "w1", epoch: 1 };
   const r = await writer.commentOnPull(fakeFence, key, 7, "x");
   expect(r.ok).toBe(false);

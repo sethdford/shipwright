@@ -126,9 +126,17 @@ export const incidentLabelFlags = (): string[] => [
   "Shipwright circuit-breaker incident",
 ];
 
+export const cachedProof = (
+  res: Readonly<Record<string, unknown>> | undefined,
+): { readonly commit: string; readonly baseUrl: string; readonly action: "unchanged" } => ({
+  commit: typeof res?.commit === "string" ? res.commit : "",
+  baseUrl: typeof res?.baseUrl === "string" ? res.baseUrl : "",
+  action: "unchanged",
+});
+
 /** Reconcile-then-act under the fence: begins in `SideEffects`, acts if pending, then finishes. */
 export async function runFencedWrite<T>(
-  sideEffects: SideEffects | undefined,
+  sideEffects: SideEffects,
   fence: FenceToken,
   key: IdempotencyKey,
   onDone: (result: Readonly<Record<string, unknown>> | undefined) => T,
@@ -146,6 +154,50 @@ export async function runFencedWrite<T>(
   if (!outcome.ok) return outcome;
   const done = await sideEffects.finish(fence, key, outcome.value.record);
   return done.ok ? ok(outcome.value.value) : err(fenceError(done.error));
+}
+
+export function fencedOutcome(
+  sideEffects: SideEffects,
+  fence: FenceToken,
+  key: IdempotencyKey,
+  act: () => Promise<Result<WriteOutcome, AdapterError>>,
+): Promise<Result<WriteOutcome, AdapterError>> {
+  return runFencedWrite(
+    sideEffects,
+    fence,
+    key,
+    () => "unchanged" as const,
+    async () => {
+      const o = await act();
+      return o.ok ? ok({ value: o.value, record: { outcome: o.value } }) : o;
+    },
+  );
+}
+
+export function fencedIncident(
+  sideEffects: SideEffects,
+  fence: FenceToken,
+  key: IdempotencyKey,
+  act: () => Promise<Result<IncidentOutcome, AdapterError>>,
+): Promise<Result<IncidentOutcome, AdapterError>> {
+  return runFencedWrite(sideEffects, fence, key, cachedIncident, async () => {
+    const o = await act();
+    return o.ok
+      ? ok({ value: o.value, record: { issue: o.value.issue, action: o.value.action } })
+      : o;
+  });
+}
+
+export function fencedPr(
+  sideEffects: SideEffects,
+  fence: FenceToken,
+  key: IdempotencyKey,
+  act: () => Promise<Result<CreatedPullRequest, AdapterError>>,
+): Promise<Result<CreatedPullRequest, AdapterError>> {
+  return runFencedWrite(sideEffects, fence, key, cachedPr, async () => {
+    const o = await act();
+    return o.ok ? ok({ value: o.value, record: { url: o.value.url, action: o.value.action } }) : o;
+  });
 }
 
 export async function fetchAuthenticatedLogin(

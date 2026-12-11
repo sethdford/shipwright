@@ -5,6 +5,7 @@ import type { Command } from "./cli/command";
 import { commands } from "./cli/commands";
 import { buildSafetyPorts, main } from "./main";
 import { fakeSafetyPorts } from "./testing/fake-safety-ports";
+import { createInMemoryDurability } from "./testing/in-memory-durability";
 import { createTestEnv } from "./testing/test-env";
 
 function io() {
@@ -122,7 +123,10 @@ test("a command gets the injected safety factory; hello never calls it", async (
 test("buildSafetyPorts keeps the pause flag where the bash daemon reads it", async () => {
   const env = createTestEnv();
   try {
-    const ports = buildSafetyPorts({ HOME: env.home, SHIPWRIGHT_STATE_DIR: join(env.root, "s") });
+    const ports = buildSafetyPorts(
+      { HOME: env.home, SHIPWRIGHT_STATE_DIR: join(env.root, "s") },
+      createInMemoryDurability(Date.now),
+    );
     await ports.pauseFlag.write("test", "2026-10-14T00:00:00.000Z");
     expect(existsSync(join(env.home, ".shipwright", "daemon-pause.flag"))).toBe(true);
   } finally {
