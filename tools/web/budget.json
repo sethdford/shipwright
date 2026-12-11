@@ -1,6 +1,6 @@
 {
   "js": {
-    "maxGzipBytes": 44447
+    "maxGzipBytes": 57000
   },
   "css": {
     "maxGzipBytes": 25600
@@ -10,6 +10,12 @@
     "command": "bun tools/web/budget.ts",
     "jsGzipBytes": 44447,
     "cssGzipBytes": 18042,
-    "notes": "JS is main.js from dashboard/src/main.ts (bun build --minify). The JS ceiling equals the T1 baseline, so there is zero headroom until T4 lowers the target to 120 KB. This is intended. CSS is dashboard/public/styles.css, tokens.css and fonts/fonts.css, the stylesheets the dashboard ships. The CSS ceiling is the spec's 25 KB. 2026-11-26: raised by 1,894 B (42,553 to 44,447) for the Quality tab (dashboard/src/views/quality.ts: scorecard, merge verifier, compute router, tournaments, acceptance tests, governance, trust boundary, cost), measured in CI (the CI runner's bun build measures about 430 B more than a local build). It reuses existing CSS classes and adds no dependency; the ceiling again equals the measured size, so there is still zero headroom."
+    "notes": "Pre-T2 baseline on main (T1 42,553 B + Quality tab 1,894 B), kept for history. JS is main.js from dashboard/src/main.ts (bun build --minify); CSS is dashboard/public/styles.css, tokens.css and fonts/fonts.css, all linked from index.html since T2. The CSS ceiling is the spec's 25 KB."
+  },
+  "t2": {
+    "measuredOn": "2026-12-10",
+    "jsGzipBytes": 55181,
+    "cssGzipBytes": 19864,
+    "notes": "T2 (#8699) rebased onto main (including the Quality tab mounted under Safety). Raises the interim JS ceiling from 44,447 B to 57,000 B (+10,734 B measured over main's baseline, plus ~1,819 B headroom covering ~430 B CI bun build variance and minor maintenance). Covers destination router with legacy redirects and history, APG tablist, Cmd/Ctrl+K command palette, keyboard shortcuts and sheet, native-dialog confirmations, connection states, UI primitives, fail-closed action gate, and full emergency brake engaged/release/cross-tab UX. T4 (#8701) deletes the canvas, sprites and retired views and will re-measure and lower this ceiling."
   }
 }

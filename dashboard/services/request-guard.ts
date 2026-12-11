@@ -12,92 +12,24 @@
 //   SW_DASHBOARD_ORIGINS): DNS rebinding gets 421. WebSocket upgrades from a foreign Origin get 403.
 
 import { createHash, timingSafeEqual } from "node:crypto";
+import { mutableResponse } from "./security-headers";
+import {
+  isFleetRoute,
+  isLoopbackHost,
+  LOOPBACK_HOSTNAMES,
+  type GuardConfig,
+} from "./request-guard-config";
 
-export interface GuardConfig {
-  /** Shared fleet token (SHIPWRIGHT_FLEET_TOKEN). Empty when none is configured. */
-  readonly fleetToken: string;
-  /** Address the server binds to. */
-  readonly host: string;
-  /** Exact origins allowed for CORS and for mutating browser requests. */
-  readonly allowedOrigins: readonly string[];
-  /** Hostnames (with IPv6 brackets) a loopback-bound server answers to. */
-  readonly allowedHosts: readonly string[];
-  /** Mark the session cookie Secure (an https origin is allowed, or SW_DASHBOARD_SECURE_COOKIE=1). */
-  readonly secureCookie: boolean;
-}
-
-type Env = Readonly<Record<string, string | undefined>>;
+export {
+  isFleetRoute,
+  isLoopbackHost,
+  loadGuardConfig,
+  readFleetToken,
+  type GuardConfig,
+} from "./request-guard-config";
 
 export const TOKEN_HEADER = "x-shipwright-token";
 const MUTATING = new Set(["POST", "PUT", "PATCH", "DELETE"]);
-const LOOPBACK = new Set(["127.0.0.1", "localhost", "::1", "[::1]"]);
-const LOOPBACK_HOSTNAMES = ["localhost", "127.0.0.1", "[::1]"];
-
-export function isLoopbackHost(host: string): boolean {
-  return LOOPBACK.has(host.toLowerCase());
-}
-
-/** Fleet worker routes: claims, connect presence and CI webhooks. Browsers never call these. */
-export function isFleetRoute(pathname: string): boolean {
-  return (
-    pathname === "/api/claim" ||
-    pathname === "/api/claim/release" ||
-    pathname.startsWith("/api/connect/") ||
-    pathname === "/api/webhook/ci"
-  );
-}
-
-/**
- * The fleet token from SHIPWRIGHT_FLEET_TOKEN, else the file named by SHIPWRIGHT_FLEET_TOKEN_FILE
- * (trimmed). A named file that cannot be read or is empty is an error, never "no token".
- */
-export function readFleetToken(
-  env: Env,
-  readFile: (path: string) => string,
-): { token: string; error?: undefined } | { token?: undefined; error: string } {
-  const fromEnv = (env.SHIPWRIGHT_FLEET_TOKEN ?? "").trim();
-  if (fromEnv) return { token: fromEnv };
-  const path = env.SHIPWRIGHT_FLEET_TOKEN_FILE;
-  if (!path) return { token: "" };
-  let token: string;
-  try {
-    token = readFile(path).trim();
-  } catch {
-    return { error: `cannot read SHIPWRIGHT_FLEET_TOKEN_FILE (${path})` };
-  }
-  return token ? { token } : { error: `SHIPWRIGHT_FLEET_TOKEN_FILE (${path}) is empty` };
-}
-
-export function loadGuardConfig(env: Env, host: string, port: number): GuardConfig {
-  // Normalized with new URL(o).origin: lowercase host, default port dropped, path removed.
-  // Entries that are not http(s) URLs (including "*") are dropped.
-  const extra: string[] = [];
-  const extraHosts: string[] = [];
-  for (const raw of (env.SW_DASHBOARD_ORIGINS ?? "").split(",")) {
-    let url: URL;
-    try {
-      url = new URL(raw.trim());
-    } catch {
-      continue;
-    }
-    if (url.protocol !== "http:" && url.protocol !== "https:") continue;
-    if (!extra.includes(url.origin)) extra.push(url.origin);
-    if (!extraHosts.includes(url.hostname)) extraHosts.push(url.hostname);
-  }
-  return {
-    fleetToken: (env.SHIPWRIGHT_FLEET_TOKEN ?? "").trim(),
-    host,
-    allowedOrigins: [
-      `http://localhost:${port}`,
-      `http://127.0.0.1:${port}`,
-      `http://[::1]:${port}`,
-      ...extra,
-    ],
-    allowedHosts: [...LOOPBACK_HOSTNAMES, ...extraHosts],
-    secureCookie:
-      env.SW_DASHBOARD_SECURE_COOKIE === "1" || extra.some((o) => o.startsWith("https://")),
-  };
-}
 
 /** Attributes for the `fleet_session` cookie (without Max-Age). */
 export function sessionCookieAttributes(cfg: GuardConfig): string {
@@ -110,7 +42,8 @@ export function sessionCookieAttributes(cfg: GuardConfig): string {
  */
 export function isExposed(cfg: GuardConfig): boolean {
   return (
-    !isLoopbackHost(cfg.host) || cfg.allowedHosts.some((h) => !LOOPBACK_HOSTNAMES.includes(h))
+    !isLoopbackHost(cfg.host) ||
+    cfg.allowedHosts.some((h) => !LOOPBACK_HOSTNAMES.includes(h))
   );
 }
 
@@ -144,11 +77,14 @@ export function startupProblem(
 export function presentedToken(req: Request): string | null {
   const header = req.headers.get(TOKEN_HEADER);
   if (header) return header;
-  const match = /^bearer\s+(\S+)\s*$/i.exec(req.headers.get("authorization") ?? "");
+  const match = /^bearer\s+(\S+)\s*$/i.exec(
+    req.headers.get("authorization") ?? "",
+  );
   return match?.[1] ?? null;
 }
 
-const sha256 = (s: string): Buffer => createHash("sha256").update(s, "utf8").digest();
+const sha256 = (s: string): Buffer =>
+  createHash("sha256").update(s, "utf8").digest();
 
 /**
  * Compares SHA-256 digests with timingSafeEqual: constant time, and the fixed digest length
@@ -159,7 +95,8 @@ export function tokenMatches(expected: string, given: string | null): boolean {
   return timingSafeEqual(sha256(expected), sha256(given));
 }
 
-const HOST_HEADER = /^(?:[A-Za-z0-9](?:[A-Za-z0-9.-]*[A-Za-z0-9])?|\[[0-9A-Fa-f:.]+\])(?::\d{1,5})?$/;
+const HOST_HEADER =
+  /^(?:[A-Za-z0-9](?:[A-Za-z0-9.-]*[A-Za-z0-9])?|\[[0-9A-Fa-f:.]+\])(?::\d{1,5})?$/;
 
 /** The hostname in a Host header (lowercased, IPv6 in brackets), or null when malformed. */
 export function parseHostHeader(host: string): string | null {
@@ -241,7 +178,9 @@ function fleetAuth(
   if (hasSession || workerTokenValid) return null; // a signed-in dashboard user or enrolled worker
   if (!cfg.fleetToken && !isExposed(cfg)) return null;
   // One opaque answer for "no token configured", "missing" and "wrong".
-  return tokenMatches(cfg.fleetToken, presentedToken(req)) ? null : reject(401, "unauthorized");
+  return tokenMatches(cfg.fleetToken, presentedToken(req))
+    ? null
+    : reject(401, "unauthorized");
 }
 
 /**
@@ -272,7 +211,8 @@ export function guardRequest(
   if (isLoopbackHost(cfg.host) && !cfg.allowedHosts.includes(hostname)) {
     return reject(421, "misdirected request");
   }
-  if (isCrossSiteToSensitive(req, pathname)) return reject(403, "cross-site request");
+  if (isCrossSiteToSensitive(req, pathname))
+    return reject(403, "cross-site request");
   if (isWebSocketUpgrade(req, pathname) && !wsOriginAllowed(req, cfg)) {
     return reject(403, "origin not allowed");
   }
@@ -282,10 +222,16 @@ export function guardRequest(
       return reject(403, "origin not allowed");
     }
   }
-  if (MUTATING.has(req.method) && !pathname.startsWith("/auth/") && !isJson(req)) {
+  if (
+    MUTATING.has(req.method) &&
+    !pathname.startsWith("/auth/") &&
+    !isJson(req)
+  ) {
     return reject(415, "mutating requests must be application/json");
   }
-  return isFleetRoute(pathname) ? fleetAuth(req, cfg, hasSession, workerTokenValid) : null;
+  return isFleetRoute(pathname)
+    ? fleetAuth(req, cfg, hasSession, workerTokenValid)
+    : null;
 }
 
 /** Adds `Access-Control-Allow-Origin` for allowed origins only (never `*`). */
@@ -295,8 +241,9 @@ export function withCors(
   cfg: GuardConfig,
 ): Response | undefined {
   const origin = req.headers.get("origin");
-  if (!res || origin === null || !cfg.allowedOrigins.includes(origin)) return res;
-  const out = new Response(res.body, res);
+  if (!res || origin === null || !cfg.allowedOrigins.includes(origin))
+    return res;
+  const out = mutableResponse(res);
   out.headers.set("Access-Control-Allow-Origin", origin);
   out.headers.append("Vary", "Origin");
   return out;
