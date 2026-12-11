@@ -17,7 +17,7 @@ REPO_DIR="$(cd "$SCRIPT_DIR/.." && pwd)"
 
 # Canonical helpers (colors, output, events)
 # shellcheck source=lib/helpers.sh
-[[ -f "$SCRIPT_DIR/lib/helpers.sh" ]] && source "$SCRIPT_DIR/lib/helpers.sh"
+[[ -f "$SCRIPT_DIR/lib/helpers.sh" ]] && source "$SCRIPT_DIR/lib/helpers.sh"; if [[ -f "$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)/lib/gh-write.sh" ]]; then source "$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)/lib/gh-write.sh"; elif [[ -n "${SW_F10_GH_WRITE_LIB:-}" && -f "$SW_F10_GH_WRITE_LIB" ]]; then source "$SW_F10_GH_WRITE_LIB"; fi
 # Fallbacks when helpers not loaded (e.g. test env with overridden SCRIPT_DIR)
 [[ "$(type -t info 2>/dev/null)" == "function" ]]    || info()    { echo -e "\033[38;2;0;212;255m\033[1m▸\033[0m $*"; }
 [[ "$(type -t success 2>/dev/null)" == "function" ]] || success() { echo -e "\033[38;2;74;222;128m\033[1m✓\033[0m $*"; }
@@ -305,7 +305,7 @@ publish_release() {
     fi
 
     # Push tag to origin
-    if git push origin "$next_version"; then
+    if sw_git_push origin "$next_version"; then
         success "Tag pushed to origin"
     else
         warn "Failed to push tag"
@@ -313,7 +313,7 @@ publish_release() {
 
     # Create GitHub release
     if command -v gh >/dev/null 2>&1; then
-        if gh release create "$next_version" --title "$next_version" --generate-notes; then
+        if sw_gh_write release create "$next_version" --title "$next_version" --generate-notes; then
             success "GitHub release created"
         else
             warn "Failed to create GitHub release"
@@ -357,7 +357,7 @@ create_rc() {
     fi
 
     # Push RC tag
-    if git push origin "$rc_version"; then
+    if sw_git_push origin "$rc_version"; then
         success "RC tag pushed"
     else
         warn "Failed to push RC tag"
@@ -365,7 +365,7 @@ create_rc() {
 
     # Create GitHub pre-release
     if command -v gh >/dev/null 2>&1; then
-        if gh release create "$rc_version" --title "RC: $rc_version" --prerelease --generate-notes; then
+        if sw_gh_write release create "$rc_version" --title "RC: $rc_version" --prerelease --generate-notes; then
             success "GitHub pre-release created"
         else
             warn "Failed to create GitHub pre-release"
@@ -410,7 +410,7 @@ promote_rc() {
     fi
 
     # Push stable tag
-    if git push origin "$stable_version"; then
+    if sw_git_push origin "$stable_version"; then
         success "Stable tag pushed"
     else
         warn "Failed to push stable tag"
@@ -418,7 +418,7 @@ promote_rc() {
 
     # Create GitHub release (not pre-release)
     if command -v gh >/dev/null 2>&1; then
-        if gh release create "$stable_version" --title "$stable_version" --generate-notes; then
+        if sw_gh_write release create "$stable_version" --title "$stable_version" --generate-notes; then
             success "GitHub release created"
         else
             warn "Failed to create GitHub release"
@@ -458,7 +458,7 @@ rollback_release() {
     fi
 
     # Delete remote tag
-    if git push origin ":refs/tags/$version"; then
+    if sw_git_push origin ":refs/tags/$version"; then
         success "Remote tag deleted"
     else
         warn "Failed to delete remote tag"
@@ -466,7 +466,7 @@ rollback_release() {
 
     # Delete GitHub release
     if command -v gh >/dev/null 2>&1; then
-        if gh release delete "$version" --yes 2>/dev/null; then
+        if sw_gh_write release delete "$version" --yes 2>/dev/null; then
             success "GitHub release deleted"
         else
             warn "Failed to delete GitHub release"

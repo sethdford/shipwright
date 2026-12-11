@@ -360,7 +360,7 @@ This issue was too ambitious for a single pipeline run. It has been decomposed i
     comment_body="${comment_body}
 Each subtask can be completed independently and merged gradually. Close this issue once all subtasks are complete."
 
-    if gh issue comment "$issue_num" --body "$comment_body" 2>/dev/null; then
+    if sw_gh_write issue comment "$issue_num" --body "$comment_body" 2>/dev/null; then
         success "Added decomposition comment to issue #$issue_num"
         return 0
     else
@@ -377,7 +377,7 @@ decompose_mark_decomposed() {
         return 0
     fi
 
-    if gh issue edit "$issue_num" --add-label "$DECOMPOSED_MARKER_LABEL" 2>/dev/null; then
+    if sw_gh_write issue edit "$issue_num" --add-label "$DECOMPOSED_MARKER_LABEL" 2>/dev/null; then
         success "Marked issue #$issue_num as decomposed"
         return 0
     else

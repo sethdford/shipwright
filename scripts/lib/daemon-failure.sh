@@ -3,7 +3,7 @@
 [[ -n "${_DAEMON_FAILURE_LOADED:-}" ]] && return 0
 _DAEMON_FAILURE_LOADED=1
 # shellcheck source=lib/daemon-failure-tampering.sh
-source "$(dirname "${BASH_SOURCE[0]}")/daemon-failure-tampering.sh"
+source "$(dirname "${BASH_SOURCE[0]}")/daemon-failure-tampering.sh"; source "$(dirname "${BASH_SOURCE[0]}")/gh-write.sh"
 
 # Defaults for variables normally set by sw-daemon.sh (safe under set -u).
 DAEMON_DIR="${DAEMON_DIR:-${HOME}/.shipwright}"
@@ -475,7 +475,7 @@ daemon_on_failure() {
             auth_error)
                 daemon_log ERROR "Auth error for issue #${issue_num} — skipping retry"
                 emit_event "daemon.skip_retry" "issue=$issue_num" "reason=auth_error"
-                [[ "$NO_GITHUB" != "true" ]] && gh issue edit "$issue_num" ${gh_repo_args[@]+"${gh_repo_args[@]}"} --add-label "pipeline/auth-error" 2>/dev/null || true ;;
+                [[ "$NO_GITHUB" != "true" ]] && sw_gh_write issue edit "$issue_num" ${gh_repo_args[@]+"${gh_repo_args[@]}"} --add-label "pipeline/auth-error" 2>/dev/null || true ;;
             contamination)
                 daemon_log ERROR "Contamination for issue #${issue_num} — skipping retry (a retry repeats real side effects)"
                 emit_event "daemon.skip_retry" "issue=$issue_num" "reason=contamination" ;;
@@ -485,7 +485,7 @@ daemon_on_failure() {
             invalid_issue)
                 daemon_log ERROR "Invalid issue #${issue_num} — skipping retry"
                 emit_event "daemon.skip_retry" "issue=$issue_num" "reason=invalid_issue"
-                [[ "$NO_GITHUB" != "true" ]] && gh issue comment "$issue_num" ${gh_repo_args[@]+"${gh_repo_args[@]}"} --body "Pipeline skipped retry: issue appears invalid or has no body." 2>/dev/null || true ;;
+                [[ "$NO_GITHUB" != "true" ]] && sw_gh_write issue comment "$issue_num" ${gh_repo_args[@]+"${gh_repo_args[@]}"} --body "Pipeline skipped retry: issue appears invalid or has no body." 2>/dev/null || true ;;
             *)
                 # Retryable failures — per-class max retries and escalation
                 local effective_max
@@ -558,7 +558,7 @@ daemon_on_failure() {
                     [[ "$failure_class" == "api_error" ]] && daemon_log INFO "API error — exponential backoff ${backoff_secs}s"
 
                     if [[ "$NO_GITHUB" != "true" ]]; then
-                        gh issue comment "$issue_num" ${gh_repo_args[@]+"${gh_repo_args[@]}"} --body "## 🔄 Auto-Retry #${retry_count}
+                        sw_gh_write issue comment "$issue_num" ${gh_repo_args[@]+"${gh_repo_args[@]}"} --body "## 🔄 Auto-Retry #${retry_count}
 
 Pipeline failed (${failure_class}) — retrying with escalated strategy.
 
@@ -655,14 +655,14 @@ _daemon_report_final_failure() {
         # Add the failure label and remove the watch label in separate calls: a missing failure
         # label must not leave the watch label in place (the issue would be re-polled as new).
         local marked_labels=()
-        if gh issue edit "$issue_num" ${gh_repo_args[@]+"${gh_repo_args[@]}"} --add-label "$ON_FAILURE_ADD_LABEL" 2>/dev/null; then
+        if sw_gh_write issue edit "$issue_num" ${gh_repo_args[@]+"${gh_repo_args[@]}"} --add-label "$ON_FAILURE_ADD_LABEL" 2>/dev/null; then
             marked_labels+=("$ON_FAILURE_ADD_LABEL")
         else
             daemon_log WARN "Could not add '${ON_FAILURE_ADD_LABEL}' to failed issue #${issue_num}"
         fi
-        if ! gh issue edit "$issue_num" ${gh_repo_args[@]+"${gh_repo_args[@]}"} --remove-label "$WATCH_LABEL" 2>/dev/null; then
+        if ! sw_gh_write issue edit "$issue_num" ${gh_repo_args[@]+"${gh_repo_args[@]}"} --remove-label "$WATCH_LABEL" 2>/dev/null; then
             daemon_log ERROR "Could not remove '${WATCH_LABEL}' from failed issue #${issue_num} — adding shipwright-stuck"
-            if gh issue edit "$issue_num" ${gh_repo_args[@]+"${gh_repo_args[@]}"} --add-label "shipwright-stuck" 2>/dev/null; then
+            if sw_gh_write issue edit "$issue_num" ${gh_repo_args[@]+"${gh_repo_args[@]}"} --add-label "shipwright-stuck" 2>/dev/null; then
                 marked_labels+=("shipwright-stuck")
             else
                 daemon_log ERROR "Could not add shipwright-stuck to issue #${issue_num}; daemon state keeps it from being dispatched"
@@ -684,7 +684,7 @@ _daemon_report_final_failure() {
         draft_pr=$(gh pr list ${gh_repo_args[@]+"${gh_repo_args[@]}"} --head "daemon/issue-${issue_num}" --head "pipeline/pipeline-issue-${issue_num}" \
             --json number,isDraft --jq '.[] | select(.isDraft == true) | .number' 2>/dev/null | head -1 || true)
         if [[ -n "$draft_pr" ]]; then
-            gh pr close "$draft_pr" ${gh_repo_args[@]+"${gh_repo_args[@]}"} --delete-branch 2>/dev/null || true
+            sw_gh_write pr close "$draft_pr" ${gh_repo_args[@]+"${gh_repo_args[@]}"} --delete-branch 2>/dev/null || true
             daemon_log INFO "Closed draft PR #${draft_pr} for failed issue #${issue_num}"
         fi
 
@@ -704,7 +704,7 @@ _daemon_report_final_failure() {
             retry_info="| Retries | ${final_count} / ${final_max} (${final_reason}) |"
         fi
 
-        gh issue comment "$issue_num" ${gh_repo_args[@]+"${gh_repo_args[@]}"} --body "${_DF_FAIL_TITLE}
+        sw_gh_write issue comment "$issue_num" ${gh_repo_args[@]+"${gh_repo_args[@]}"} --body "${_DF_FAIL_TITLE}
 
 ${_DF_FAIL_INTRO}
 

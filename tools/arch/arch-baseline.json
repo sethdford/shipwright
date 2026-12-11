@@ -246,7 +246,7 @@
     "scripts/sw-triage.sh": 820,
     "scripts/sw-upgrade.sh": 476,
     "scripts/sw-ux.sh": 685,
-    "scripts/sw-webhook.sh": 621,
+    "scripts/sw-webhook.sh": 620,
     "scripts/sw-widgets.sh": 528,
     "scripts/sw-worktree.sh": 421
   },
@@ -1028,7 +1028,7 @@
     "scripts/sw-ux.sh#run_demo": 43,
     "scripts/sw-ux.sh#show_help": 45,
     "scripts/sw-webhook.sh#cmd_setup": 52,
-    "scripts/sw-webhook.sh#cmd_test": 53,
+    "scripts/sw-webhook.sh#cmd_test": 52,
     "scripts/sw-webhook.sh#process_webhook_event": 44,
     "scripts/sw-webhook.sh#show_help": 41,
     "scripts/sw-webhook.sh#webhook_server_bash": 76,

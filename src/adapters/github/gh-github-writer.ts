@@ -23,6 +23,7 @@ import { err, ok, type Result } from "../../shared/kernel/result";
 import { runOrFail } from "../process/run-or-fail";
 import { classifyGhError } from "./gh-json";
 import { ghGet, markedBy } from "./gh-steward-reader";
+import * as g from "./gh-writer-git";
 import * as h from "./gh-writer-helpers";
 
 export const { INCIDENT_LABEL, idempotencyMarker, MAX_BODY_CHARS, MAX_TITLE_CHARS } = h;
@@ -108,13 +109,10 @@ export class GhGithubWriter
     branch: string,
     sha: string,
   ): R<WriteOutcome> {
-    if (!h.FULL_SHA.test(sha) || !h.BRANCH_NAME.test(branch)) {
-      return Promise.resolve(
-        err({ kind: "failed", message: `refusing push of ${sha} to ${branch}` }),
-      );
-    }
+    if (!h.FULL_SHA.test(sha) || !h.BRANCH_NAME.test(branch))
+      return h.invalidPush(`refusing push of ${sha} to ${branch}`);
     return h.fencedOutcome(this.sideEffects, fence, key, () =>
-      h.gitPushRef(this.runner, repoDir, branch, sha),
+      g.gitPushRef(this.runner, repoDir, branch, sha),
     );
   }
 
@@ -124,13 +122,10 @@ export class GhGithubWriter
     repoDir: string,
     branch: string,
   ): R<WriteOutcome> {
-    if (!h.BRANCH_NAME.test(branch)) {
-      return Promise.resolve(
-        err({ kind: "failed", message: `refusing push to invalid branch ${branch}` }),
-      );
-    }
+    if (!h.BRANCH_NAME.test(branch))
+      return h.invalidPush(`refusing push to invalid branch ${branch}`);
     return h.fencedOutcome(this.sideEffects, fence, key, () =>
-      h.gitPushHead(this.runner, repoDir, branch),
+      g.gitPushHead(this.runner, repoDir, branch),
     );
   }
 
@@ -217,6 +212,16 @@ export class GhGithubWriter
     });
   }
 
+  runFencedGh(
+    fence: FenceToken,
+    key: IdempotencyKey,
+    args: readonly string[],
+    stdin?: string,
+    timeoutMs = 30_000,
+  ): R<string> {
+    return h.fencedStdout(this.sideEffects, fence, key, () => this.gh(args, stdin, timeoutMs));
+  }
+
   private fencedGh(
     fence: FenceToken,
     key: IdempotencyKey,
@@ -284,10 +289,10 @@ export class GhGithubWriter
     return created.ok ? h.parseIssueUrl(created.value) : created;
   }
 
-  private async gh(args: readonly string[], stdin?: string): R<string> {
+  private async gh(args: readonly string[], stdin?: string, timeoutMs = 30_000): R<string> {
     const r = await runOrFail(this.runner, {
       argv: ["gh", ...args],
-      timeoutMs: 30_000,
+      timeoutMs,
       ...(stdin === undefined ? {} : { stdin }),
     });
     return r.exitCode === 0 && !r.timedOut ? ok(r.stdout) : err(classifyGhError(r));

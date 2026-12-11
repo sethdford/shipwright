@@ -137,7 +137,7 @@ const PINNED: Record<string, { ratchet: boolean; files: string[]; ignores: strin
     files: BASH_FILES,
     ignores: ["scripts/sw-session.sh"],
   },
-  "F10-bash-github-writes": { ratchet: true, files: BASH_FILES, ignores: [] },
+  "F10-bash-github-writes": { ratchet: false, files: BASH_FILES, ignores: [] },
   "F10-bash-curl-github-writes": { ratchet: false, files: BASH_FILES, ignores: [] },
   "F11-bash-no-eval-expansion": { ratchet: true, files: BASH_FILES, ignores: [] },
   "F11-bash-no-gha-expression": { ratchet: false, files: BASH_FILES, ignores: [] },

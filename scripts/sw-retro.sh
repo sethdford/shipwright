@@ -17,7 +17,7 @@ _COMPAT="$SCRIPT_DIR/lib/compat.sh"
 
 # Canonical helpers (colors, output, events)
 # shellcheck source=lib/helpers.sh
-[[ -f "$SCRIPT_DIR/lib/helpers.sh" ]] && source "$SCRIPT_DIR/lib/helpers.sh"
+[[ -f "$SCRIPT_DIR/lib/helpers.sh" ]] && source "$SCRIPT_DIR/lib/helpers.sh"; if [[ -f "$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)/lib/gh-write.sh" ]]; then source "$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)/lib/gh-write.sh"; elif [[ -n "${SW_F10_GH_WRITE_LIB:-}" && -f "$SW_F10_GH_WRITE_LIB" ]]; then source "$SW_F10_GH_WRITE_LIB"; fi
 # DB layer for dual-read (SQLite + JSONL fallback)
 # shellcheck source=sw-db.sh
 [[ -f "$SCRIPT_DIR/sw-db.sh" ]] && source "$SCRIPT_DIR/sw-db.sh"
@@ -235,7 +235,7 @@ create_action_issues() {
         priority=$(echo "$actions_json" | jq -r ".actions[$i].priority")
 
         # Create GitHub issue
-        if gh issue create \
+        if sw_gh_write issue create \
             --title "Retro: $title" \
             --body "$description" \
             --label "$label,retro" \

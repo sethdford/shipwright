@@ -617,7 +617,7 @@ decide_approve() {
         return 1
     fi
 
-    gh issue edit "$issue_number" --add-label "ready-to-build" 2>/dev/null || {
+    sw_gh_write issue edit "$issue_number" --add-label "ready-to-build" 2>/dev/null || {
         error "Failed to add ready-to-build label to issue #${issue_number}"
         return 1
     }

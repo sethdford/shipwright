@@ -7,6 +7,7 @@
 _SAFETY_GATES_LOADED=1
 
 _SAFETY_GATES_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+if [[ -f "${_SAFETY_GATES_DIR}/gh-write.sh" ]]; then source "${_SAFETY_GATES_DIR}/gh-write.sh"; elif [[ -n "${SW_F10_GH_WRITE_LIB:-}" && -f "$SW_F10_GH_WRITE_LIB" ]]; then source "$SW_F10_GH_WRITE_LIB"; fi
 SW_TS_CLI="${SW_TS_CLI:-$(cd "${_SAFETY_GATES_DIR}/../.." && pwd)/src/cli.ts}"
 
 # _sw_ts <args...> — runs the TypeScript CLI; 127 when Bun is missing.
@@ -112,7 +113,7 @@ patrol_issue_create() {
         _safety_gates_log WARN "Patrol issue not filed: intake gate refused (rc=${rc}): ${reason}"
         return 1
     fi
-    gh issue create ${args[@]+"${args[@]}"}
+    sw_gh_write issue create ${args[@]+"${args[@]}"}
 }
 
 # Shared hold-label list for both daemon polling and CI dispatch (ADR-0007, #8802).

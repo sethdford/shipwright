@@ -4,7 +4,7 @@
 _PIPELINE_STAGES_MONITOR_LOADED=1
 # shellcheck source=safety-gates.sh
 source "$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)/safety-gates.sh"
-source "$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)/cmd-exec.sh"
+source "$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)/cmd-exec.sh"; source "$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)/gh-write.sh"
 
 stage_validate() {
     CURRENT_STAGE_ID="validate"
@@ -79,7 +79,7 @@ PR: $(cat "$ARTIFACTS_DIR/pr-url.txt" 2>/dev/null || echo 'unknown')" 2>/dev/nul
 
     # Close original issue with comprehensive summary
     if [[ "$close_issue" == "true" && -n "$ISSUE_NUMBER" ]]; then
-        gh issue close "$ISSUE_NUMBER" --comment "## ✅ Complete — Deployed & Validated
+        sw_gh_write issue close "$ISSUE_NUMBER" --comment "## ✅ Complete — Deployed & Validated
 
 | Metric | Value |
 |--------|-------|

@@ -35,10 +35,11 @@ const FENCED_HELPERS = new Set([
   "fencedOutcome",
   "fencedIncident",
   "fencedPr",
+  "fencedStdout",
   "fencedGh",
 ]);
 const GIT_PUSH_ALLOWLIST = new Set([
-  "src/adapters/github/gh-writer-helpers.ts",
+  "src/adapters/github/gh-writer-git.ts",
   "src/adapters/github/git-proof-branch.ts",
 ]);
 const GITHUB_FETCH_ALLOWLIST = new Set(["src/adapters/github/github-app-token.ts"]);

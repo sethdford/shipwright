@@ -16,7 +16,7 @@ SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 
 # Canonical helpers (colors, output, events)
 # shellcheck source=lib/helpers.sh
-[[ -f "$SCRIPT_DIR/lib/helpers.sh" ]] && source "$SCRIPT_DIR/lib/helpers.sh"
+[[ -f "$SCRIPT_DIR/lib/helpers.sh" ]] && source "$SCRIPT_DIR/lib/helpers.sh"; if [[ -f "$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)/lib/gh-write.sh" ]]; then source "$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)/lib/gh-write.sh"; elif [[ -n "${SW_F10_GH_WRITE_LIB:-}" && -f "$SW_F10_GH_WRITE_LIB" ]]; then source "$SW_F10_GH_WRITE_LIB"; fi
 # Fallbacks when helpers not loaded (e.g. test env with overridden SCRIPT_DIR)
 [[ "$(type -t info 2>/dev/null)" == "function" ]]    || info()    { echo -e "\033[38;2;0;212;255m\033[1m▸\033[0m $*"; }
 [[ "$(type -t success 2>/dev/null)" == "function" ]] || success() { echo -e "\033[38;2;74;222;128m\033[1m✓\033[0m $*"; }
@@ -353,15 +353,15 @@ cmd_merge() {
             if [[ "$DRY_RUN" == "true" ]]; then
                 info "Dry run: would merge with --squash"
             else
-                gh pr merge "$pr_num" --squash --auto 2>/dev/null || \
-                    gh pr merge "$pr_num" --squash 2>/dev/null || true
+                sw_gh_write pr merge "$pr_num" --squash --auto 2>/dev/null || \
+                    sw_gh_write pr merge "$pr_num" --squash 2>/dev/null || true
                 success "Merged PR #${pr_num}"
                 emit_event "deps.merge.completed" "pr=$pr_num" "result=auto-merged"
             fi
             ;;
         medium)
             warn "Risk level: MEDIUM — Approval needed"
-            gh pr approve "$pr_num" 2>/dev/null || true
+            sw_gh_write pr approve "$pr_num" 2>/dev/null || true
             info "Approved PR #${pr_num} (awaiting manual merge)"
             emit_event "deps.merge.completed" "pr=$pr_num" "result=approved-pending"
             ;;

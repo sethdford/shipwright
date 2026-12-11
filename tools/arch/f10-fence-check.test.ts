@@ -71,7 +71,7 @@ describe("F10 fence & write-boundary checker", () => {
   test("rejects git push and api.github.com fetch writes outside audited adapters", () => {
     const badPush = `const argv = ["git", "-C", dir, "push", "origin", "main"];`;
     expect(checkF10Source("src/adapters/git/rogue.ts", badPush)).toHaveLength(1);
-    expect(checkF10Source("src/adapters/github/gh-writer-helpers.ts", badPush)).toEqual([]);
+    expect(checkF10Source("src/adapters/github/gh-writer-git.ts", badPush)).toEqual([]);
 
     const badFetch = `await fetch("https://api.github.com/repos/o/r/issues", { method: "POST" });`;
     expect(checkF10Source("src/adapters/github/rogue.ts", badFetch)).toHaveLength(1);
