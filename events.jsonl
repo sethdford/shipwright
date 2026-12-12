@@ -7105,3 +7105,7 @@
 {"ts":"2026-12-11T16:04:54Z","ts_epoch":1797005094,"type":"strategic.issue_refused","title":"Port `shipwright worktree` and `fleet` state to the SQLite RunJournal and retire their ad-hoc JSON files"}
 {"ts":"2026-12-11T16:04:55Z","ts_epoch":1797005095,"type":"strategic.cycle_complete","issues_created":0,"issues_skipped":3}
 {"ts":"2026-12-11T20:03:34Z","ts_epoch":1797019414,"type":"hygiene_platform_refactor","hardcoded":45,"fallback":70,"todo":53}
+{"ts":"2026-12-12T00:09:17Z","ts_epoch":1797034157,"type":"hygiene_platform_refactor","hardcoded":45,"fallback":70,"todo":53}
+{"ts":"2026-12-12T00:10:00Z","ts_epoch":1797034200,"type":"strategic.issue_refused","title":"Port `shipwright worktree` to TypeScript with a parity suite and fenced cleanup"}
+{"ts":"2026-12-12T00:10:04Z","ts_epoch":1797034204,"type":"strategic.issue_refused","title":"Add a blast-radius guard to the build loop that rejects patches deleting far more than the task implies"}
+{"ts":"2026-12-12T00:10:04Z","ts_epoch":1797034204,"type":"strategic.cycle_complete","issues_created":0,"issues_skipped":3}
