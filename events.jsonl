@@ -7121,3 +7121,8 @@
 {"ts":"2026-12-12T12:06:12Z","ts_epoch":1797077172,"type":"strategic.issue_refused","title":"Record cost per successful pipeline in the RunJournal and expose it through `shipwright scorecard`"}
 {"ts":"2026-12-12T12:06:12Z","ts_epoch":1797077172,"type":"strategic.cycle_complete","issues_created":0,"issues_skipped":3}
 {"ts":"2026-12-12T16:03:36Z","ts_epoch":1797091416,"type":"hygiene_platform_refactor","hardcoded":45,"fallback":70,"todo":53}
+{"ts":"2026-12-12T20:03:27Z","ts_epoch":1797105807,"type":"hygiene_platform_refactor","hardcoded":45,"fallback":70,"todo":53}
+{"ts":"2026-12-12T20:04:08Z","ts_epoch":1797105848,"type":"strategic.issue_refused","title":"Blast-radius guard in the TS loop: refuse patches that delete far more than the task implies"}
+{"ts":"2026-12-12T20:04:11Z","ts_epoch":1797105851,"type":"strategic.issue_refused","title":"Differential gate: make suites without a completion line fail visibly instead of being treated as unknown"}
+{"ts":"2026-12-12T20:04:14Z","ts_epoch":1797105854,"type":"strategic.issue_refused","title":"Port the next `bash` entry in port/progress.json (worktree) to TypeScript with a green parity suite"}
+{"ts":"2026-12-12T20:04:14Z","ts_epoch":1797105854,"type":"strategic.cycle_complete","issues_created":0,"issues_skipped":3}
