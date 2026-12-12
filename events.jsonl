@@ -7115,3 +7115,8 @@
 {"ts":"2026-12-12T08:05:05Z","ts_epoch":1797062705,"type":"strategic.issue_refused","title":"Burn down the largest ratcheted fitness findings in scripts/sw-loop.sh and related giants, with a ratchet-decreasing PR"}
 {"ts":"2026-12-12T08:05:09Z","ts_epoch":1797062709,"type":"strategic.issue_refused","title":"Add a hermetic regression test that fails when a stage's agent environment contains GH_TOKEN or a permission bypass flag"}
 {"ts":"2026-12-12T08:05:09Z","ts_epoch":1797062709,"type":"strategic.cycle_complete","issues_created":0,"issues_skipped":3}
+{"ts":"2026-12-12T12:05:27Z","ts_epoch":1797077127,"type":"hygiene_platform_refactor","hardcoded":45,"fallback":70,"todo":53}
+{"ts":"2026-12-12T12:06:06Z","ts_epoch":1797077166,"type":"strategic.issue_refused","title":"Add a blast-radius guard to the build loop that rejects patches with mass deletions before handoff"}
+{"ts":"2026-12-12T12:06:09Z","ts_epoch":1797077169,"type":"strategic.issue_refused","title":"Enforce a pre-flight check that test and lint commands resolve before the build loop starts, in TypeScript"}
+{"ts":"2026-12-12T12:06:12Z","ts_epoch":1797077172,"type":"strategic.issue_refused","title":"Record cost per successful pipeline in the RunJournal and expose it through `shipwright scorecard`"}
+{"ts":"2026-12-12T12:06:12Z","ts_epoch":1797077172,"type":"strategic.cycle_complete","issues_created":0,"issues_skipped":3}
