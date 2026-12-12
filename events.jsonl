@@ -7110,3 +7110,8 @@
 {"ts":"2026-12-12T00:10:04Z","ts_epoch":1797034204,"type":"strategic.issue_refused","title":"Add a blast-radius guard to the build loop that rejects patches deleting far more than the task implies"}
 {"ts":"2026-12-12T00:10:04Z","ts_epoch":1797034204,"type":"strategic.cycle_complete","issues_created":0,"issues_skipped":3}
 {"ts":"2026-12-12T04:03:49Z","ts_epoch":1797048229,"type":"hygiene_platform_refactor","hardcoded":45,"fallback":70,"todo":53}
+{"ts":"2026-12-12T08:04:19Z","ts_epoch":1797062659,"type":"hygiene_platform_refactor","hardcoded":45,"fallback":70,"todo":53}
+{"ts":"2026-12-12T08:05:02Z","ts_epoch":1797062702,"type":"strategic.issue_refused","title":"Port the next bash command in progress.json to TypeScript with a green parity suite"}
+{"ts":"2026-12-12T08:05:05Z","ts_epoch":1797062705,"type":"strategic.issue_refused","title":"Burn down the largest ratcheted fitness findings in scripts/sw-loop.sh and related giants, with a ratchet-decreasing PR"}
+{"ts":"2026-12-12T08:05:09Z","ts_epoch":1797062709,"type":"strategic.issue_refused","title":"Add a hermetic regression test that fails when a stage's agent environment contains GH_TOKEN or a permission bypass flag"}
+{"ts":"2026-12-12T08:05:09Z","ts_epoch":1797062709,"type":"strategic.cycle_complete","issues_created":0,"issues_skipped":3}
