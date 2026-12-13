@@ -7133,3 +7133,4 @@
 {"ts":"2026-12-13T00:11:23Z","ts_epoch":1797120683,"type":"strategic.cycle_complete","issues_created":0,"issues_skipped":3}
 {"ts":"2026-12-13T03:09:41Z","ts_epoch":1797131381,"type":"optimize.memory_pruned","pruned":0,"strengthened":1,"promoted":0}
 {"ts":"2026-12-13T03:09:41Z","ts_epoch":1797131381,"type":"optimize.context_recommendation","action":"decrease_budget","current":200000,"recommended":170000,"avg_utilization":11.2,"samples":63}
+{"ts":"2026-12-13T04:04:03Z","ts_epoch":1797134643,"type":"hygiene_platform_refactor","hardcoded":45,"fallback":70,"todo":53}
