@@ -7143,3 +7143,4 @@
 {"ts":"2026-12-13T12:06:09Z","ts_epoch":1797163569,"type":"strategic.issue_refused","title":"Pre-dispatch blast-radius guard: refuse patches that delete far more than the task implies"}
 {"ts":"2026-12-13T12:06:13Z","ts_epoch":1797163573,"type":"strategic.issue_refused","title":"Port `shipwright worktree` to TypeScript behind the parity suite"}
 {"ts":"2026-12-13T12:06:13Z","ts_epoch":1797163573,"type":"strategic.cycle_complete","issues_created":0,"issues_skipped":3}
+{"ts":"2026-12-13T16:03:54Z","ts_epoch":1797177834,"type":"hygiene_platform_refactor","hardcoded":45,"fallback":70,"todo":53}
