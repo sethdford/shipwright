@@ -7154,3 +7154,7 @@
 {"ts":"2026-12-14T00:11:29Z","ts_epoch":1797207089,"type":"strategic.issue_refused","title":"Add a paired holdout case miner that turns merged-then-reverted PRs into eval cases"}
 {"ts":"2026-12-14T00:11:29Z","ts_epoch":1797207089,"type":"strategic.cycle_complete","issues_created":0,"issues_skipped":3}
 {"ts":"2026-12-14T04:05:14Z","ts_epoch":1797221114,"type":"hygiene_platform_refactor","hardcoded":45,"fallback":70,"todo":53}
+{"ts":"2026-12-14T08:05:30Z","ts_epoch":1797235530,"type":"hygiene_platform_refactor","hardcoded":45,"fallback":70,"todo":53}
+{"ts":"2026-12-14T08:06:11Z","ts_epoch":1797235571,"type":"strategic.issue_refused","title":"Blast-radius guard for the TS build loop: refuse patches that delete or rewrite far more than the task implies"}
+{"ts":"2026-12-14T08:06:13Z","ts_epoch":1797235573,"type":"strategic.issue_refused","title":"Mine held-out eval cases from repo history with a hermetic, leak-safe miner in the learning context"}
+{"ts":"2026-12-14T08:06:14Z","ts_epoch":1797235574,"type":"strategic.cycle_complete","issues_created":0,"issues_skipped":3}
