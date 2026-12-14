@@ -7153,3 +7153,4 @@
 {"ts":"2026-12-14T00:11:26Z","ts_epoch":1797207086,"type":"strategic.issue_refused","title":"Replace the daemon's issue polling with an event-enqueue path onto the WorkQueue, with fenced idempotent claims"}
 {"ts":"2026-12-14T00:11:29Z","ts_epoch":1797207089,"type":"strategic.issue_refused","title":"Add a paired holdout case miner that turns merged-then-reverted PRs into eval cases"}
 {"ts":"2026-12-14T00:11:29Z","ts_epoch":1797207089,"type":"strategic.cycle_complete","issues_created":0,"issues_skipped":3}
+{"ts":"2026-12-14T04:05:14Z","ts_epoch":1797221114,"type":"hygiene_platform_refactor","hardcoded":45,"fallback":70,"todo":53}
