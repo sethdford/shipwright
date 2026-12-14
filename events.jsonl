@@ -7163,3 +7163,4 @@
 {"ts":"2026-12-14T16:04:48Z","ts_epoch":1797264288,"type":"strategic.issue_refused","title":"Blast-radius guard for the build loop: refuse patches that delete far more than the task scope"}
 {"ts":"2026-12-14T16:04:51Z","ts_epoch":1797264291,"type":"strategic.issue_refused","title":"Port the next bash command in progress.json to TypeScript with a parity suite, starting with the highest-LOC remaining entry"}
 {"ts":"2026-12-14T16:04:51Z","ts_epoch":1797264291,"type":"strategic.cycle_complete","issues_created":0,"issues_skipped":3}
+{"ts":"2026-12-14T20:03:44Z","ts_epoch":1797278624,"type":"hygiene_platform_refactor","hardcoded":45,"fallback":70,"todo":53}
