@@ -7181,3 +7181,4 @@
 {"ts":"2026-12-15T16:05:00Z","ts_epoch":1797350700,"type":"strategic.issue_refused","title":"Port the next bash `fleet` command to TypeScript with a parity suite"}
 {"ts":"2026-12-15T16:05:03Z","ts_epoch":1797350703,"type":"strategic.issue_refused","title":"Replace the daemon's poll loop with a durable event-intake `WorkQueue` producer for GitHub webhooks"}
 {"ts":"2026-12-15T16:05:03Z","ts_epoch":1797350703,"type":"strategic.cycle_complete","issues_created":0,"issues_skipped":3}
+{"ts":"2026-12-15T20:04:27Z","ts_epoch":1797365067,"type":"hygiene_platform_refactor","hardcoded":45,"fallback":70,"todo":53}
