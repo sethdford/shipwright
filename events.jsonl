@@ -7169,3 +7169,4 @@
 {"ts":"2026-12-15T00:10:12Z","ts_epoch":1797293412,"type":"strategic.issue_refused","title":"Port the next bash entry in progress.json to TypeScript with parity suite: worktree and fleet state onto durability ports"}
 {"ts":"2026-12-15T00:10:14Z","ts_epoch":1797293414,"type":"strategic.issue_refused","title":"Pick up quality-gate and eval follow-ups: make the 21 silent bash suites emit a completion line so the differential gate can trust them"}
 {"ts":"2026-12-15T00:10:14Z","ts_epoch":1797293414,"type":"strategic.cycle_complete","issues_created":0,"issues_skipped":3}
+{"ts":"2026-12-15T04:03:44Z","ts_epoch":1797307424,"type":"hygiene_platform_refactor","hardcoded":45,"fallback":70,"todo":53}
