@@ -7170,3 +7170,8 @@
 {"ts":"2026-12-15T00:10:14Z","ts_epoch":1797293414,"type":"strategic.issue_refused","title":"Pick up quality-gate and eval follow-ups: make the 21 silent bash suites emit a completion line so the differential gate can trust them"}
 {"ts":"2026-12-15T00:10:14Z","ts_epoch":1797293414,"type":"strategic.cycle_complete","issues_created":0,"issues_skipped":3}
 {"ts":"2026-12-15T04:03:44Z","ts_epoch":1797307424,"type":"hygiene_platform_refactor","hardcoded":45,"fallback":70,"todo":53}
+{"ts":"2026-12-15T08:05:11Z","ts_epoch":1797321911,"type":"hygiene_platform_refactor","hardcoded":45,"fallback":70,"todo":53}
+{"ts":"2026-12-15T08:05:53Z","ts_epoch":1797321953,"type":"strategic.issue_refused","title":"Add a blast-radius guard to the build loop so a small task cannot delete thousands of lines"}
+{"ts":"2026-12-15T08:05:56Z","ts_epoch":1797321956,"type":"strategic.issue_refused","title":"Add a pre-build preflight gate that checks test and lint commands, with a ported-core use case"}
+{"ts":"2026-12-15T08:05:59Z","ts_epoch":1797321959,"type":"strategic.issue_refused","title":"Quarantine issues that repeatedly fail, using the TypeScript daemon's WorkQueue"}
+{"ts":"2026-12-15T08:05:59Z","ts_epoch":1797321959,"type":"strategic.cycle_complete","issues_created":0,"issues_skipped":3}
