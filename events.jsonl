@@ -7188,3 +7188,8 @@
 {"ts":"2026-12-16T00:10:13Z","ts_epoch":1797379813,"type":"strategic.issue_refused","title":"Emit OpenTelemetry traces per run and stage from the RunJournal"}
 {"ts":"2026-12-16T00:10:13Z","ts_epoch":1797379813,"type":"strategic.cycle_complete","issues_created":0,"issues_skipped":3}
 {"ts":"2026-12-16T04:03:04Z","ts_epoch":1797393784,"type":"hygiene_platform_refactor","hardcoded":45,"fallback":70,"todo":53}
+{"ts":"2026-12-16T08:04:13Z","ts_epoch":1797408253,"type":"hygiene_platform_refactor","hardcoded":45,"fallback":70,"todo":53}
+{"ts":"2026-12-16T08:05:01Z","ts_epoch":1797408301,"type":"strategic.issue_refused","title":"Blast-radius guard for the TypeScript loop: fail closed when a patch deletes far more than the task scope"}
+{"ts":"2026-12-16T08:05:05Z","ts_epoch":1797408305,"type":"strategic.issue_refused","title":"Replace remaining `| grep -q` under pipefail in bash scripts and enforce a zero-new-findings ratchet"}
+{"ts":"2026-12-16T08:05:08Z","ts_epoch":1797408308,"type":"strategic.issue_refused","title":"Mine held-out eval cases from merged-PR history to seed the paired eval corpus"}
+{"ts":"2026-12-16T08:05:09Z","ts_epoch":1797408309,"type":"strategic.cycle_complete","issues_created":0,"issues_skipped":3}
