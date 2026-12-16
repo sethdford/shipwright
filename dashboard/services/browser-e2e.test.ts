@@ -146,12 +146,16 @@ describe("Real Headless Chromium Playwright E2E (Dashboard + Website)", () => {
   beforeAll(async () => {
     browser = await launchBrowser();
     if (!browser) return;
+    const repoRoot = resolve(__dirname, "..", "..");
+    if (!existsSync(join(repoRoot, "dashboard", "public", "dist", "main.js"))) {
+      execFileSync("bun", ["run", "dashboard:prod"], { cwd: repoRoot });
+    }
     seedHome(home);
     const dash = await startDashboard(home);
     dashProc = dash.proc;
     dashUrl = dash.url;
-    const distDir = resolve(__dirname, "..", "..", "website", "dist");
-    const pubDir = resolve(__dirname, "..", "..", "website", "public");
+    const distDir = resolve(repoRoot, "website", "dist");
+    const pubDir = resolve(repoRoot, "website", "public");
     hasBuiltDist = existsSync(join(distDir, "index.html"));
     const site = await startStaticSite(hasBuiltDist ? distDir : pubDir);
     siteSrv = site.server;

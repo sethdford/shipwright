@@ -2,7 +2,6 @@
 // Every GitHub write (GithubWriter, StewardWriter, DaemonGithubWriter, DeliveryGithubWriter)
 // requires a live FenceToken + IdempotencyKey validated against SideEffects before acting.
 import type {
-  CreatedPullRequest,
   CreatePullRequestInput,
   DeliveryGithubWriter,
   StewardWriter,

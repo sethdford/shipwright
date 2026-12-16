@@ -47,10 +47,19 @@ const FACTORY_TEMPLATE: PipelineTemplate = {
 };
 
 function git(cwd: string, ...args: string[]): string {
-  return execFileSync("git", ["-c", "core.hooksPath=/dev/null", ...args], {
-    cwd,
-    encoding: "utf8",
-  }).trim();
+  return execFileSync(
+    "git",
+    [
+      "-c",
+      "core.hooksPath=/dev/null",
+      "-c",
+      "user.name=Shipwright Factory",
+      "-c",
+      "user.email=factory@shipwright.test",
+      ...args,
+    ],
+    { cwd, encoding: "utf8" },
+  ).trim();
 }
 
 function initFactoryRepo(root: string): { readonly repoDir: string; readonly bareDir: string } {
@@ -145,6 +154,10 @@ function createFactoryPorts(opts: {
     TMPDIR: opts.env.root,
     SHIPWRIGHT_STATE_DIR: opts.env.stateDir,
     SHIPWRIGHT_ROUTE_MODE: "apply",
+    GIT_AUTHOR_NAME: "Shipwright Factory",
+    GIT_AUTHOR_EMAIL: "factory@shipwright.test",
+    GIT_COMMITTER_NAME: "Shipwright Factory",
+    GIT_COMMITTER_EMAIL: "factory@shipwright.test",
   };
   const ghRunner = createHybridGhRunner(realRunner, opts.recordedPrs);
   return {

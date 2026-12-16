@@ -3,7 +3,7 @@
 // seeded with real SQLite durability.db, daemon-state.json, proof-receipt.json,
 // team-plan.md, merge-risk.json, memory patterns, machines, budget, and logs.
 import { describe, it, expect, beforeAll, afterAll } from "vitest";
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { spawn, execFileSync, type ChildProcess } from "node:child_process";
@@ -127,6 +127,10 @@ function seedFixtureHome(): void {
 }
 
 beforeAll(async () => {
+  const repoRoot = join(__dirname, "..", "..");
+  if (!existsSync(join(repoRoot, "dashboard", "public", "dist", "main.js"))) {
+    execFileSync("bun", ["run", "dashboard:prod"], { cwd: repoRoot });
+  }
   seedFixtureHome();
   const port = await freePort();
   serverProc = spawn("bun", [join(__dirname, "..", "server.ts")], {

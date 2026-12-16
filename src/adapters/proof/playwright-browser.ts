@@ -166,6 +166,32 @@ export class PlaywrightBrowser implements BrowserDriver {
     });
   }
 
+  private async openPage(
+    browser: PwBrowser,
+    req: BrowseRequest,
+    videoDir: string | null,
+    blocked: string[],
+  ): Promise<{
+    context: PwContext;
+    page: PwPage & { video(): { path(): Promise<string> } | null };
+  }> {
+    const base = { viewport: VIEWPORT, serviceWorkers: "block" };
+    const options = videoDir ? { ...base, recordVideo: { dir: videoDir, size: VIEWPORT } } : base;
+    const context = await browser.newContext(options);
+    await this.fence(context, req, blocked);
+    try {
+      return { context, page: await context.newPage() };
+    } catch (err) {
+      await context.close().catch(() => {});
+      if (!videoDir || !/ffmpeg/i.test(err instanceof Error ? err.message : String(err))) {
+        throw err;
+      }
+      const fallback = await browser.newContext(base);
+      await this.fence(fallback, req, blocked);
+      return { context: fallback, page: await fallback.newPage() };
+    }
+  }
+
   private async flow(
     browser: PwBrowser,
     req: BrowseRequest,
@@ -175,12 +201,8 @@ export class PlaywrightBrowser implements BrowserDriver {
     // A private folder for the raw recording; its bytes are handed to save() and it is removed.
     const videoDir = req.video ? mkdtempSync(join(tmpdir(), "sw-proof-video-")) : null;
     try {
-      const recordVideo = videoDir ? { recordVideo: { dir: videoDir, size: VIEWPORT } } : {};
-      const options = { viewport: VIEWPORT, serviceWorkers: "block", ...recordVideo };
-      const context = await browser.newContext(options);
       const blocked: string[] = [];
-      await this.fence(context, req, blocked);
-      const page = await context.newPage();
+      const { context, page } = await this.openPage(browser, req, videoDir, blocked);
       const sink: FlowSink = { consoleErrors: [], pageErrors: [], httpErrors: [] };
       listen(page, sink);
       const driven = await driveFlow(page, { index, flow, baseUrl: req.baseUrl, save: req.save });
