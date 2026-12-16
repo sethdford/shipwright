@@ -17,6 +17,7 @@ function fakeObs(): ObservabilityPorts {
       followFile: async () => {},
       now: () => new Date("2026-02-15T12:00:00Z"),
     },
+    dora: {} as ObservabilityPorts["dora"],
     status: {} as ObservabilityPorts["status"],
     vitals: {} as ObservabilityPorts["vitals"],
   };

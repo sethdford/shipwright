@@ -216,7 +216,7 @@ route_observe() {
     shift 2>/dev/null || true
     case "$subcmd" in
         vitals)       run_ts vitals "$@" ;;
-        dora)         exec "$SCRIPT_DIR/sw-dora.sh" "$@" ;;
+        dora)         run_ts dora "$@" ;;
         retro)        exec "$SCRIPT_DIR/sw-retro.sh" "$@" ;;
         stream)       exec "$SCRIPT_DIR/sw-stream.sh" "$@" ;;
         activity)     exec "$SCRIPT_DIR/sw-activity.sh" "$@" ;;
@@ -496,7 +496,7 @@ main() {
             exec "$SCRIPT_DIR/sw-swarm.sh" "$@"
             ;;
         dora)
-            exec "$SCRIPT_DIR/sw-dora.sh" "$@"
+            run_ts dora "$@"
             ;;
         retro)
             exec "$SCRIPT_DIR/sw-retro.sh" "$@"
