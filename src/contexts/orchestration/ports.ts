@@ -1,3 +1,4 @@
+import type { Durability } from "../../shared/kernel/durability";
 import type { AdapterError } from "../../shared/kernel/ports";
 import type { Result } from "../../shared/kernel/result";
 import type { GithubWriter } from "../integrations";
@@ -56,6 +57,7 @@ export interface OpenIssues {
 /** Everything the safety gates read or write, wired in src/main.ts. */
 export interface SafetyPorts {
   readonly now: () => number;
+  readonly durability: Durability;
   readonly runs: RunHistory;
   readonly pauseFlag: PauseFlag;
   readonly pauseLabel: PauseLabel;

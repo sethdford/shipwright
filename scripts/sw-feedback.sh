@@ -402,7 +402,7 @@ feedback_auto_respond() {
                 owner_repo=$(get_owner_repo) || true
                 if [[ -n "$owner_repo" && -n "$pr_number" ]]; then
                     if command -v gh >/dev/null 2>&1; then
-                        gh issue create \
+                        sw_gh_write issue create \
                             --repo "$owner_repo" \
                             --title "CRITICAL: Post-Merge Deployment Failed - PR #$pr_number" \
                             --body "**Severity**: P0 - CRITICAL
@@ -434,7 +434,7 @@ Auto-created by Shipwright Post-Merge Feedback System" \
                 owner_repo=$(get_owner_repo) || true
                 if [[ -n "$owner_repo" && -n "$pr_number" ]]; then
                     if command -v gh >/dev/null 2>&1; then
-                        gh issue create \
+                        sw_gh_write issue create \
                             --repo "$owner_repo" \
                             --title "Hotfix Needed: Post-Merge Error Spike - PR #$pr_number" \
                             --body "**Severity**: P1 - HIGH

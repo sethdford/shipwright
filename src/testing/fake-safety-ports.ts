@@ -14,9 +14,10 @@ import type {
   RunRecord,
   SafetyPorts,
 } from "../contexts/orchestration";
-import type { IdempotencyKey } from "../shared/kernel/durability";
+import type { FenceToken, IdempotencyKey } from "../shared/kernel/durability";
 import type { AdapterError } from "../shared/kernel/ports";
 import { ok, type Result } from "../shared/kernel/result";
+import { createInMemoryDurability } from "./in-memory-durability";
 
 export const NOW = Date.parse("2026-10-14T12:00:00Z");
 
@@ -36,15 +37,15 @@ export class MemoryPauseFlag implements PauseFlag {
 }
 
 export class RecordingGithubWriter implements GithubWriter {
-  readonly calls: { key: IdempotencyKey; report: IncidentReport }[] = [];
+  readonly calls: { fence: FenceToken; key: IdempotencyKey; report: IncidentReport }[] = [];
   constructor(
     private readonly result: Result<IncidentOutcome, AdapterError> = ok({
       issue: 900,
       action: "created",
     }),
   ) {}
-  async ensureIncident(key: IdempotencyKey, report: IncidentReport) {
-    this.calls.push({ key, report });
+  async ensureIncident(fence: FenceToken, key: IdempotencyKey, report: IncidentReport) {
+    this.calls.push({ fence, key, report });
     return this.result;
   }
 }
@@ -71,8 +72,10 @@ export const fixedIssues = (r: Result<readonly IssueSummary[], AdapterError>): O
 
 /** Safety ports with harmless defaults: no runs, no pause flag, label or cap, a recording incident writer. */
 export function fakeSafetyPorts(over: Partial<SafetyPorts> = {}): SafetyPorts {
+  const now = over.now ?? (() => NOW);
   return {
-    now: () => NOW,
+    now,
+    durability: createInMemoryDurability(now),
     runs: fixedRuns(ok([])),
     pauseFlag: new MemoryPauseFlag(),
     pauseLabel: fixedLabel(ok([])),

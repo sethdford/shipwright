@@ -13,7 +13,7 @@ source "$SCRIPT_DIR/lib/test-helpers.sh"
 sw_test_isolate
 REPO_DIR="$(cd "$SCRIPT_DIR/.." && pwd)"
 # shellcheck source=lib/compat.sh
-[[ -f "$SCRIPT_DIR/lib/compat.sh" ]] && source "$SCRIPT_DIR/lib/compat.sh"
+[[ -f "$SCRIPT_DIR/lib/compat.sh" ]] && source "$SCRIPT_DIR/lib/compat.sh"; source "$SCRIPT_DIR/lib/gh-write.sh"
 
 # ─── Colors (matches shipwright theme) ────────────────────────────────────
 
@@ -85,19 +85,19 @@ cleanup() {
     # Close PR if created
     if [[ -n "${PR_URL:-}" ]]; then
         echo -e "  Closing PR: $PR_URL"
-        gh pr close "$PR_URL" --delete-branch 2>/dev/null || true
+        sw_gh_write pr close "$PR_URL" --delete-branch 2>/dev/null || true
     fi
 
     # Close test issue if created
     if [[ -n "${ISSUE_NUMBER:-}" ]]; then
         echo -e "  Closing issue #$ISSUE_NUMBER"
-        gh issue close "$ISSUE_NUMBER" 2>/dev/null || true
+        sw_gh_write issue close "$ISSUE_NUMBER" 2>/dev/null || true
     fi
 
     # Delete remote feature branch
     if [[ -n "${FEATURE_BRANCH:-}" ]]; then
         echo -e "  Deleting remote branch: $FEATURE_BRANCH"
-        git push origin --delete "$FEATURE_BRANCH" 2>/dev/null || true
+        sw_git_push origin --delete "$FEATURE_BRANCH" 2>/dev/null || true
     fi
 
     # Delete local feature branch
@@ -150,7 +150,7 @@ test_set_budget() {
 
 test_create_issue() {
     local issue_url
-    issue_url=$(gh issue create \
+    issue_url=$(sw_gh_write issue create \
         --title "$TEST_ISSUE_TITLE" \
         --body "Automated E2E integration test. Safe to close." \
         --label "$TEST_LABEL" 2>/dev/null)

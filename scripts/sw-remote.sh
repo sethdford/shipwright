@@ -186,23 +186,8 @@ is_localhost() {
     [[ "$host" == "localhost" || "$host" == "127.0.0.1" || "$host" == "::1" ]]
 }
 
-# Run a command on a machine (local or remote)
-run_on_machine() {
-    local host="$1"
-    local ssh_user="$2"
-    local cmd="$3"
-
-    if is_localhost "$host"; then
-        bash -c "$cmd"
-    else
-        local target="$host"
-        if [[ -n "$ssh_user" && "$ssh_user" != "null" ]]; then
-            target="${ssh_user}@${host}"
-        fi
-        # shellcheck disable=SC2086
-        ssh $SSH_OPTS "$target" "$cmd"
-    fi
-}
+[[ -f "$SCRIPT_DIR/lib/cmd-exec.sh" ]] && source "$SCRIPT_DIR/lib/cmd-exec.sh"
+run_on_machine() { sw_ssh_run "$SSH_OPTS" "$1" "$2" "$3"; }
 
 # ─── Add Machine ───────────────────────────────────────────────────────────
 
@@ -270,11 +255,10 @@ remote_add() {
         success "SSH connection verified"
     fi
 
-    # Check shipwright is installed at the given path
     info "Checking shipwright installation at ${DIM}${sw_path}${RESET}..."
-    local check_cmd="test -f '${sw_path}/scripts/sw' && echo 'found' || echo 'missing'"
-    local result
-    result=$(run_on_machine "$host" "$ssh_user" "$check_cmd" 2>/dev/null || echo "error")
+    local result check_cmd
+    if is_localhost "$host"; then [[ -f "${sw_path}/scripts/sw" ]] && result="found" || result="missing"
+    else printf -v check_cmd 'test -f %q/scripts/sw && echo found || echo missing' "$sw_path"; result=$(run_on_machine "$host" "$ssh_user" "$check_cmd" 2>/dev/null || echo "error"); fi
 
     if [[ "$result" == "missing" ]]; then
         warn "Shipwright not found at $sw_path on $host"
@@ -335,12 +319,11 @@ remote_remove() {
         ssh_user=$(jq -r --arg n "$name" '.machines[] | select(.name == $n) | .ssh_user // ""' "$MACHINES_FILE")
         sw_path=$(jq -r --arg n "$name" '.machines[] | select(.name == $n) | .shipwright_path' "$MACHINES_FILE")
 
-        local stop_cmd="cd '${sw_path}' && ./scripts/sw daemon stop 2>/dev/null || true"
-        if run_on_machine "$host" "$ssh_user" "$stop_cmd" 2>/dev/null; then
-            success "Daemon stopped on $name"
-        else
-            warn "Could not stop daemon on $name (may not be running)"
-        fi
+        local stop_ok=false stop_cmd=""
+        if is_localhost "$host"; then (cd "$sw_path" && ./scripts/sw daemon stop 2>/dev/null || true) && stop_ok=true
+        else printf -v stop_cmd 'cd %q && ./scripts/sw daemon stop 2>/dev/null || true' "$sw_path"; run_on_machine "$host" "$ssh_user" "$stop_cmd" 2>/dev/null && stop_ok=true; fi
+        if [[ "$stop_ok" == true ]]; then success "Daemon stopped on $name"
+        else warn "Could not stop daemon on $name (may not be running)"; fi
     fi
 
     # Remove from registry atomically
@@ -486,7 +469,7 @@ HEALTHEOF
         )
 
         local result
-        result=$(run_on_machine "$host" "$ssh_user" "$health_cmd" 2>/dev/null || echo "error|0|0")
+        is_localhost "$host" && result=$(sw_local_machine_health 2>/dev/null || echo "error|0|0") || result=$(run_on_machine "$host" "$ssh_user" "$health_cmd" 2>/dev/null || echo "error|0|0")
 
         local daemon_pid hb_val active_val
         daemon_pid=$(echo "$result" | cut -d'|' -f1)
@@ -589,11 +572,9 @@ remote_deploy() {
 
     # Step 1: Ensure target directory exists
     info "Creating target directory..."
+    local mkdir_cmd; printf -v mkdir_cmd 'mkdir -p %q' "$sw_path"
     # shellcheck disable=SC2086
-    ssh $SSH_OPTS "$target" "mkdir -p '${sw_path}'" || {
-        error "Failed to create directory $sw_path on $host"
-        exit 1
-    }
+    ssh $SSH_OPTS "$target" "$mkdir_cmd" || { error "Failed to create directory $sw_path on $host"; exit 1; }
 
     # Step 2: rsync scripts and essential files
     info "Syncing scripts..."
@@ -616,10 +597,9 @@ remote_deploy() {
 
     # Step 3: Run install.sh remotely
     info "Running install.sh on remote..."
+    local install_cmd; printf -v install_cmd 'cd %q && bash install.sh --non-interactive' "$sw_path"
     # shellcheck disable=SC2086
-    ssh $SSH_OPTS "$target" "cd '${sw_path}' && bash install.sh --non-interactive" || {
-        warn "install.sh returned non-zero (may need manual intervention)"
-    }
+    ssh $SSH_OPTS "$target" "$install_cmd" || warn "install.sh returned non-zero (may need manual intervention)"
 
     # Step 4: Verify
     info "Verifying installation..."

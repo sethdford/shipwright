@@ -469,7 +469,7 @@ fleet_rebalance_distributed() {
 
         local result=""
         if [[ "$host" == "localhost" || "$host" == "127.0.0.1" || "$host" == "::1" ]]; then
-            result=$(bash -c "$query_cmd" 2>/dev/null || echo "0|0")
+            result=$([[ -f "$HOME/.shipwright/daemon-state.json" ]] && jq -r '[(.active_jobs // {} | length), (.queued // [] | length)] | "\(.[0])|\(.[1])"' "$HOME/.shipwright/daemon-state.json" 2>/dev/null || echo "0|0")
         else
             local target="$host"
             if [[ -n "$ssh_user" && "$ssh_user" != "null" ]]; then
@@ -535,15 +535,13 @@ fleet_rebalance_distributed() {
         local sw_path="${machine_paths[$i]}"
         local new_max="${alloc_list[$i]}"
 
-        local update_cmd="if [ -f '${sw_path}/.claude/daemon-config.json' ]; then tmp=\"${sw_path}/.claude/daemon-config.json.tmp.\$\$\"; jq --argjson mp ${new_max} '.max_parallel = \$mp' '${sw_path}/.claude/daemon-config.json' > \"\$tmp\" && mv \"\$tmp\" '${sw_path}/.claude/daemon-config.json'; fi"
-
         if [[ "$host" == "localhost" || "$host" == "127.0.0.1" || "$host" == "::1" ]]; then
-            bash -c "$update_cmd" 2>/dev/null || true
+            local cfg="${sw_path}/.claude/daemon-config.json"
+            [[ -f "$cfg" ]] && { jq --argjson mp "$new_max" '.max_parallel = $mp' "$cfg" > "${cfg}.tmp.$$" && mv "${cfg}.tmp.$$" "$cfg"; } 2>/dev/null || true
         else
-            local target="$host"
-            if [[ -n "$ssh_user" && "$ssh_user" != "null" ]]; then
-                target="${ssh_user}@${host}"
-            fi
+            local target="$host" update_cmd
+            [[ -n "$ssh_user" && "$ssh_user" != "null" ]] && target="${ssh_user}@${host}"
+            printf -v update_cmd 'cfg=%q/.claude/daemon-config.json; [ -f "$cfg" ] && tmp="${cfg}.tmp.$$" && jq --argjson mp %d ".max_parallel = \$mp" "$cfg" > "$tmp" && mv "$tmp" "$cfg"' "$sw_path" "$new_max"
             # shellcheck disable=SC2086
             ssh $ssh_opts "$target" "$update_cmd" 2>/dev/null || true
         fi
@@ -588,7 +586,7 @@ check_machine_health() {
 
         local hb_result=""
         if [[ "$host" == "localhost" || "$host" == "127.0.0.1" || "$host" == "::1" ]]; then
-            hb_result=$(bash -c "$hb_cmd" 2>/dev/null || echo '{"ts_epoch":0}')
+            hb_result=$([[ -f "$HOME/.shipwright/machine-heartbeat.json" ]] && cat "$HOME/.shipwright/machine-heartbeat.json" 2>/dev/null || echo '{"ts_epoch":0}')
         else
             local target="$host"
             if [[ -n "$ssh_user" && "$ssh_user" != "null" ]]; then

@@ -7,3 +7,5 @@ invalid:
   - 'run({ argv: ["gh", "-R", repo, "pr", "merge"] });'
   - 'run({ argv: ["gh", "api", "-X", "POST", "repos/o/r"] });'
   - 'run({ argv: ["gh", "api", "repos/o/r", "-f", "a=b"] });'
+  - 'run({ argv: ["gh", "gist", "create", "a.txt"] });'
+  - 'run({ argv: ["gh", "project", "create", "--title", "p"] });'

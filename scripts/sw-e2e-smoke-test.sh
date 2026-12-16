@@ -92,13 +92,14 @@ LOOP_EOF
 
     # ── Bare repo for git fetch + push (path contains github.com/test-org/test-repo.git so gh_init detects owner/repo) ──
     mkdir -p "$TEST_TEMP_DIR/github.com/test-org"
-    git init --quiet --bare "$TEST_TEMP_DIR/github.com/test-org/test-repo.git" 2>/dev/null
+    git clone --quiet --bare "$TEST_TEMP_DIR/project" "$TEST_TEMP_DIR/github.com/test-org/test-repo.git" 2>/dev/null
 
     # ── Wire up git remotes ───────────────────────────────────────────────
     (
         cd "$TEST_TEMP_DIR/project"
         git remote add origin "$TEST_TEMP_DIR/github.com/test-org/test-repo.git"
-        git push -u origin main --quiet 2>/dev/null
+        git fetch --quiet origin main 2>/dev/null
+        git branch --set-upstream-to=origin/main main --quiet 2>/dev/null
     )
 }
 
@@ -309,11 +310,12 @@ reset_test() {
     # Reset the remote bare repo
     rm -rf "$TEST_TEMP_DIR/github.com/test-org/test-repo.git"
     mkdir -p "$TEST_TEMP_DIR/github.com/test-org"
-    git init --quiet --bare "$TEST_TEMP_DIR/github.com/test-org/test-repo.git" 2>/dev/null
+    git clone --quiet --bare "$TEST_TEMP_DIR/project" "$TEST_TEMP_DIR/github.com/test-org/test-repo.git" 2>/dev/null
     (
         cd "$TEST_TEMP_DIR/project"
         git remote set-url origin "$TEST_TEMP_DIR/github.com/test-org/test-repo.git"
-        git push -u origin main --quiet 2>/dev/null || true
+        git fetch --quiet origin main 2>/dev/null || true
+        git branch --set-upstream-to=origin/main main --quiet 2>/dev/null || true
     )
 }
 

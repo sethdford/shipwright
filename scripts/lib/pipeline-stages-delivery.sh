@@ -4,8 +4,8 @@
 _PIPELINE_STAGES_DELIVERY_LOADED=1
 # shellcheck source=lib/patch-handoff.sh
 source "$(dirname "${BASH_SOURCE[0]}")/patch-handoff.sh"
-# shellcheck source=pr-content.sh
 source "$(dirname "${BASH_SOURCE[0]}")/pr-content.sh"
+source "$(dirname "${BASH_SOURCE[0]}")/cmd-exec.sh"; source "$(dirname "${BASH_SOURCE[0]}")/gh-write.sh"
 
 # The PR is opened, edited and merged as the push identity: SHIPWRIGHT_PUSH_TOKEN (the CI secret
 # SHIPWRIGHT_GH_TOKEN) when set, so GitHub runs CI on it (it starts no workflows for the built-in
@@ -111,7 +111,7 @@ stage_pr() {
         emit_event "pr.rejected" "issue=${ISSUE_NUMBER:-0}" "reason=no_real_changes"
         # Mark issue so auto-retry knows not to retry empty builds
         if [[ -n "${ISSUE_NUMBER:-}" && "${ISSUE_NUMBER:-0}" != "0" ]]; then
-            gh issue comment "$ISSUE_NUMBER" --body "<!-- SHIPWRIGHT-NO-CHANGES: true -->" 2>/dev/null || true
+            sw_gh_write issue comment "$ISSUE_NUMBER" --body "<!-- SHIPWRIGHT-NO-CHANGES: true -->" 2>/dev/null || true
         fi
         return 1
     fi
@@ -128,9 +128,9 @@ stage_pr() {
 
     # Push branch
     info "Pushing branch: $GIT_BRANCH"
-    git push -u origin "$GIT_BRANCH" --force-with-lease 2>/dev/null || {
+    sw_git_push -u origin "$GIT_BRANCH" --force-with-lease 2>/dev/null || {
         # Retry with regular push if force-with-lease fails (first push)
-        git push -u origin "$GIT_BRANCH" 2>/dev/null || {
+        sw_git_push -u origin "$GIT_BRANCH" 2>/dev/null || {
             error "Failed to push branch"
             return 1
         }
@@ -437,7 +437,7 @@ ${PROOF_PR_SECTION}"
         existing_pr_number=$(echo "$existing_pr" | jq -r '.number' 2>/dev/null || echo "")
         existing_pr_url=$(echo "$existing_pr" | jq -r '.url' 2>/dev/null || echo "")
         info "Updating existing PR #$existing_pr_number instead of creating duplicate"
-        GH_TOKEN="${SHIPWRIGHT_PUSH_TOKEN:-${GH_TOKEN:-}}" gh pr edit "$existing_pr_number" --title "$pr_title" --body "$pr_body" 2>/dev/null || true
+        GH_TOKEN="${SHIPWRIGHT_PUSH_TOKEN:-${GH_TOKEN:-}}" sw_gh_write pr edit "$existing_pr_number" --title "$pr_title" --body "$pr_body" 2>/dev/null || true
         pr_url="$existing_pr_url"
     else
         info "Creating PR..."
@@ -445,7 +445,7 @@ ${PROOF_PR_SECTION}"
         # A private file, not a fixed /tmp name: concurrent pipelines would share it, and /tmp is
         # read-only inside the test jail.
         pr_err_file=$(mktemp "${TMPDIR:-/tmp}/shipwright-pr-stderr.XXXXXX") || pr_err_file="/dev/null"
-        pr_url=$(GH_TOKEN="${SHIPWRIGHT_PUSH_TOKEN:-${GH_TOKEN:-}}" gh pr create "${pr_args[@]}" 2>"$pr_err_file") || pr_exit=$?
+        pr_url=$(GH_TOKEN="${SHIPWRIGHT_PUSH_TOKEN:-${GH_TOKEN:-}}" sw_gh_write pr create "${pr_args[@]}" 2>"$pr_err_file") || pr_exit=$?
         pr_stderr=$(cat "$pr_err_file" 2>/dev/null || true)
         [[ "$pr_err_file" != "/dev/null" ]] && rm -f "$pr_err_file"
 
@@ -485,7 +485,7 @@ ${PROOF_PR_SECTION}"
                         local rev
                         while IFS= read -r rev; do
                             rev="${rev#@}"
-                            [[ -n "$rev" ]] && gh pr edit "$PR_NUMBER" --add-reviewer "$rev" 2>/dev/null || true
+                            [[ -n "$rev" ]] && sw_gh_write pr edit "$PR_NUMBER" --add-reviewer "$rev" 2>/dev/null || true
                         done <<< "$co_reviewers"
                         info "Requested review from CODEOWNERS: $(echo "$co_reviewers" | tr '\n' ',' | sed 's/,$//')"
                         reviewer_assigned=true
@@ -503,7 +503,7 @@ ${PROOF_PR_SECTION}"
             local current_user
             current_user=$(gh api user --jq '.login' 2>/dev/null || echo "")
             if [[ -n "$top_contributor" && "$top_contributor" != "$current_user" ]]; then
-                gh pr edit "$PR_NUMBER" --add-reviewer "$top_contributor" 2>/dev/null || true
+                sw_gh_write pr edit "$PR_NUMBER" --add-reviewer "$top_contributor" 2>/dev/null || true
                 info "Requested review from top contributor: $top_contributor"
                 reviewer_assigned=true
             fi
@@ -511,7 +511,7 @@ ${PROOF_PR_SECTION}"
 
         # Final fallback: auto-approve if no reviewers assigned
         if [[ "$reviewer_assigned" != "true" ]]; then
-            gh pr review "$PR_NUMBER" --approve 2>/dev/null || warn "Could not auto-approve PR"
+            sw_gh_write pr review "$PR_NUMBER" --approve 2>/dev/null || warn "Could not auto-approve PR"
         fi
     fi
 
@@ -762,7 +762,7 @@ stage_merge() {
     # Auto-approve if configured (for branch protection requiring reviews)
     if [[ "$auto_approve" == "true" ]]; then
         info "Auto-approving PR #${pr_number}..."
-        gh pr review "$pr_number" --approve 2>/dev/null || warn "Auto-approve failed (may need different permissions)"
+        sw_gh_write pr review "$pr_number" --approve 2>/dev/null || warn "Auto-approve failed (may need different permissions)"
     fi
 
     # Merge the PR
@@ -773,7 +773,7 @@ stage_merge() {
             auto_merge_args+=("--delete-branch")
         fi
 
-        if GH_TOKEN="${SHIPWRIGHT_PUSH_TOKEN:-${GH_TOKEN:-}}" gh "${auto_merge_args[@]}" 2>/dev/null; then
+        if GH_TOKEN="${SHIPWRIGHT_PUSH_TOKEN:-${GH_TOKEN:-}}" sw_gh_write "${auto_merge_args[@]}" 2>/dev/null; then
             success "Auto-merge enabled for PR #${pr_number} (strategy: ${merge_method})"
             emit_event "merge.auto_enabled" \
                 "issue=${ISSUE_NUMBER:-0}" \
@@ -907,7 +907,7 @@ stage_deploy() {
                 deploy_strategy="direct"
             else
                 info "Deploying canary..."
-                bash -c "$canary_cmd" >> "$deploy_log" 2>&1 || { error "Canary deploy failed"; return 1; }
+                sw_run_configured_cmd "$canary_cmd" >> "$deploy_log" 2>&1 || { error "Canary deploy failed"; return 1; }
 
                 if [[ -n "$health_url" ]]; then
                     local canary_healthy=0
@@ -922,7 +922,7 @@ stage_deploy() {
                     done
                     if [[ "$canary_healthy" -lt 2 ]]; then
                         error "Canary health check failed ($canary_healthy/3 passed) — rolling back"
-                        [[ -n "$rollback_cmd" ]] && bash -c "$rollback_cmd" 2>/dev/null || true
+                        [[ -n "$rollback_cmd" ]] && sw_run_configured_cmd "$rollback_cmd" 2>/dev/null || true
                         return 1
                     fi
                     success "Canary healthy ($canary_healthy/3 checks passed)"
@@ -930,7 +930,7 @@ stage_deploy() {
 
                 info "Promoting canary to full deployment..."
                 if [[ -n "$promote_cmd" ]]; then
-                    bash -c "$promote_cmd" >> "$deploy_log" 2>&1 || { error "Promote failed"; return 1; }
+                    sw_run_configured_cmd "$promote_cmd" >> "$deploy_log" 2>&1 || { error "Promote failed"; return 1; }
                 fi
                 success "Canary promoted"
             fi
@@ -942,7 +942,7 @@ stage_deploy() {
                 deploy_strategy="direct"
             else
                 info "Deploying to inactive environment..."
-                bash -c "$staging_cmd" >> "$deploy_log" 2>&1 || { error "Blue-green staging failed"; return 1; }
+                sw_run_configured_cmd "$staging_cmd" >> "$deploy_log" 2>&1 || { error "Blue-green staging failed"; return 1; }
 
                 if [[ -n "$health_url" ]]; then
                     local bg_healthy=0
@@ -960,7 +960,7 @@ stage_deploy() {
                 fi
 
                 info "Switching traffic..."
-                bash -c "$switch_cmd" >> "$deploy_log" 2>&1 || { error "Traffic switch failed"; return 1; }
+                sw_run_configured_cmd "$switch_cmd" >> "$deploy_log" 2>&1 || { error "Traffic switch failed"; return 1; }
                 success "Blue-green switch complete"
             fi
             ;;
@@ -970,7 +970,7 @@ stage_deploy() {
     if [[ "$deploy_strategy" == "direct" ]]; then
         if [[ -n "$staging_cmd" ]]; then
             info "Deploying to staging..."
-            bash -c "$staging_cmd" > "$ARTIFACTS_DIR/deploy-staging.log" 2>&1 || {
+            sw_run_configured_cmd "$staging_cmd" > "$ARTIFACTS_DIR/deploy-staging.log" 2>&1 || {
                 error "Staging deploy failed"
                 [[ -n "$ISSUE_NUMBER" ]] && gh_comment_issue "$ISSUE_NUMBER" "Staging deploy failed"
                 # Mark GitHub deployment as failed
@@ -984,11 +984,11 @@ stage_deploy() {
 
         if [[ -n "$prod_cmd" ]]; then
             info "Deploying to production..."
-            bash -c "$prod_cmd" > "$ARTIFACTS_DIR/deploy-prod.log" 2>&1 || {
+            sw_run_configured_cmd "$prod_cmd" > "$ARTIFACTS_DIR/deploy-prod.log" 2>&1 || {
                 error "Production deploy failed"
                 if [[ -n "$rollback_cmd" ]]; then
                     warn "Rolling back..."
-                    bash -c "$rollback_cmd" 2>&1 || error "Rollback also failed!"
+                    sw_run_configured_cmd "$rollback_cmd" 2>&1 || error "Rollback also failed!"
                 fi
                 [[ -n "$ISSUE_NUMBER" ]] && gh_comment_issue "$ISSUE_NUMBER" "Production deploy failed — rollback ${rollback_cmd:+attempted}"
                 # Mark GitHub deployment as failed

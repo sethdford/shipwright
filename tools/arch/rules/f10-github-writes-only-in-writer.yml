@@ -64,6 +64,21 @@ rule:
                 - has: { regex: '^["''`]cache["''`]$' }
                 - has: { regex: '^["''`]delete["''`]$' }
             - all:
+                - has: { regex: '^["''`]gist["''`]$' }
+                - has: { regex: '^["''`](create|edit|delete)["''`]$' }
+            - all:
+                - has: { regex: '^["''`]project["''`]$' }
+                - has:
+                    {
+                      regex: '^["''`](create|edit|delete|close|copy|link|unlink|item-add|item-create|item-edit|item-archive|item-delete|field-create|field-delete|mark-template)["''`]$',
+                    }
+            - all:
+                - has: { regex: '^["''`](ssh-key|gpg-key)["''`]$' }
+                - has: { regex: '^["''`](add|delete)["''`]$' }
+            - all:
+                - has: { regex: '^["''`]codespace["''`]$' }
+                - has: { regex: '^["''`](create|edit|delete|stop|rebuild)["''`]$' }
+            - all:
                 - has: { regex: '^["''`]api["''`]$' }
                 - any:
                     # -X POST, --method patch: the method must directly follow the flag.

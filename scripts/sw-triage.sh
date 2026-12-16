@@ -16,7 +16,7 @@ REPO_DIR="$(cd "$SCRIPT_DIR/.." && pwd)"
 [[ -f "$SCRIPT_DIR/lib/compat.sh" ]] && source "$SCRIPT_DIR/lib/compat.sh"
 # Canonical helpers (colors, output, events)
 # shellcheck source=lib/helpers.sh
-[[ -f "$SCRIPT_DIR/lib/helpers.sh" ]] && source "$SCRIPT_DIR/lib/helpers.sh"
+[[ -f "$SCRIPT_DIR/lib/helpers.sh" ]] && source "$SCRIPT_DIR/lib/helpers.sh"; if [[ -f "$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)/lib/gh-write.sh" ]]; then source "$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)/lib/gh-write.sh"; elif [[ -n "${SW_F10_GH_WRITE_LIB:-}" && -f "$SW_F10_GH_WRITE_LIB" ]]; then source "$SW_F10_GH_WRITE_LIB"; fi
 [[ -f "$SCRIPT_DIR/lib/config.sh" ]] && source "$SCRIPT_DIR/lib/config.sh"
 # Prompt-injection defenses for issue text (trust boundary); path is relative to this file
 # shellcheck source=lib/untrusted.sh
@@ -449,8 +449,8 @@ cmd_label() {
 
     for label in "${label_array[@]}"; do
         [[ -z "$label" ]] && continue
-        gh label create "$label" --repo "$(gh repo view --json nameWithOwner -q)" 2>/dev/null || true
-        gh issue edit "$issue" --add-label "$label" 2>/dev/null || true
+        sw_gh_write label create "$label" --repo "$(gh repo view --json nameWithOwner -q)" 2>/dev/null || true
+        sw_gh_write issue edit "$issue" --add-label "$label" 2>/dev/null || true
         success "Applied label: ${CYAN}${label}${RESET}"
     done
 

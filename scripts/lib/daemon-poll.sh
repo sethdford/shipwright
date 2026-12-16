@@ -1,7 +1,7 @@
 # daemon-poll.sh — Poll loop, health, scale, cleanup (for sw-daemon.sh)
 # Source from sw-daemon.sh. Requires daemon-health, state, dispatch, failure, patrol.
 [[ -n "${_DAEMON_POLL_LOADED:-}" ]] && return 0
-_DAEMON_POLL_LOADED=1
+_DAEMON_POLL_LOADED=1; source "$(dirname "${BASH_SOURCE[0]}")/gh-write.sh"
 
 # Defaults for variables normally set by sw-daemon.sh (safe under set -u).
 DAEMON_DIR="${DAEMON_DIR:-${HOME}/.shipwright}"
@@ -548,7 +548,7 @@ daemon_cleanup_stale() {
             if ! daemon_is_inflight "$br_issue" 2>/dev/null; then
                 daemon_log INFO "Removing orphaned pipeline branch: ${branch}"
                 git branch -D "$branch" 2>/dev/null || true
-                git push origin --delete "$branch" 2>/dev/null || true
+                sw_git_push origin --delete "$branch" 2>/dev/null || true
                 cleaned=$((cleaned + 1))
             fi
         done < <(git branch --list 'pipeline/*' --format='%(refname:short)' 2>/dev/null)

@@ -143,10 +143,10 @@ print_test_section "every test-command call site goes through the gate"
 # load the lib itself.
 gated_files=(sw-loop.sh lib/pipeline-stages-build.sh lib/pipeline-stages-review.sh
     lib/pipeline-quality-checks.sh lib/test-holdout.sh lib/mutation-executor.sh sw-evidence.sh)
-run_re='(bash -c|eval) "\$\{?(test_cmd|TEST_CMD|_vg_cmd|test_wrapper|extra_wrapper|command_str|property_cmd|check_cmd)'
+run_re='(bash -c|eval|sw_test_gate_run(_timeout)?( [^ ]+)?) "\$\{?(test_cmd|TEST_CMD|active_test_cmd|extra_cmd|_vg_cmd|test_wrapper|extra_wrapper|command_str|property_cmd|check_cmd)'
 for f in "${gated_files[@]}"; do
     calls="$(grep -E "$run_re" "$SCRIPT_DIR/$f" | grep -c . || true)"
-    ungated="$(grep -E "$run_re" "$SCRIPT_DIR/$f" | grep -vcE 'sw_test_gate_env|\( sw_test_gate_scrub && ' || true)"
+    ungated="$(grep -E "$run_re" "$SCRIPT_DIR/$f" | grep -vcE 'sw_test_gate_(env|run|run_timeout)|\( sw_test_gate_scrub && ' || true)"
     assert_eq "$f: no test command runs outside the gate (${calls:-0} call sites)" "0" "${ungated:-0}"
     if grep -qE '^source "\$(SCRIPT_DIR|\(dirname "\$\{BASH_SOURCE\[0\]\}"\))(/lib)?/test-gate-env.sh"' "$SCRIPT_DIR/$f"; then
         assert_pass "$f loads test-gate-env.sh unconditionally"
