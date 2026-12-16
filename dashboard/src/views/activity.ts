@@ -9,38 +9,38 @@ import {
   getTypeShort,
 } from "../core/helpers";
 import { icon } from "../design/icons";
+import { loadAuditLogInto } from "./factory-panels";
 import * as api from "../core/api";
 import type { FleetState, View } from "../types/api";
 
 function setupActivityFilters(): void {
-  const chips = document.querySelectorAll("#activity-filters .filter-chip");
-  chips.forEach((chip) => {
-    chip.addEventListener("click", () => {
-      store.set("activityFilter", chip.getAttribute("data-filter") || "all");
-      const siblings = document.querySelectorAll(
-        "#activity-filters .filter-chip",
-      );
-      siblings.forEach((s) => s.classList.remove("active"));
-      chip.classList.add("active");
-      renderActivityTimeline();
+  const bar = document.getElementById("activity-filters");
+  if (bar && !bar.dataset.wired) {
+    bar.dataset.wired = "1";
+    bar.querySelectorAll(".filter-chip").forEach((chip) => {
+      chip.addEventListener("click", () => {
+        store.set("activityFilter", chip.getAttribute("data-filter") || "all");
+        bar.querySelectorAll(".filter-chip").forEach((s) => s.classList.remove("active"));
+        chip.classList.add("active");
+        renderActivityTimeline();
+      });
     });
-  });
+  }
 
-  const issueFilter = document.getElementById(
-    "activity-issue-filter",
-  ) as HTMLInputElement;
-  if (issueFilter) {
+  const issueFilter = document.getElementById("activity-issue-filter") as HTMLInputElement | null;
+  if (issueFilter && !issueFilter.dataset.wired) {
+    issueFilter.dataset.wired = "1";
     issueFilter.addEventListener("input", () => {
-      store.set(
-        "activityIssueFilter",
-        issueFilter.value.replace(/[^0-9]/g, ""),
-      );
+      store.set("activityIssueFilter", issueFilter.value.replace(/[^0-9]/g, ""));
       renderActivityTimeline();
     });
   }
 
   const loadMoreBtn = document.getElementById("load-more-btn");
-  if (loadMoreBtn) loadMoreBtn.addEventListener("click", loadMoreActivity);
+  if (loadMoreBtn && !loadMoreBtn.dataset.wired) {
+    loadMoreBtn.dataset.wired = "1";
+    loadMoreBtn.addEventListener("click", loadMoreActivity);
+  }
 }
 
 function loadActivity(): void {
@@ -178,6 +178,7 @@ export const activityView: View = {
   init() {
     setupActivityFilters();
     if (store.get("activityEvents").length === 0) loadActivity();
+    loadAuditLogInto("safety-audit-log");
   },
   render(_data: FleetState) {
     renderActivityTimeline();

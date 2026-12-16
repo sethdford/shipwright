@@ -79,6 +79,16 @@ import {
   inlinePageHeaders,
   withSecurityHeaders,
 } from "./services/security-headers.js";
+import {
+  evaluateBreakerSnapshot, isPidAlive, mergeChronologicalEvents,
+  readDurabilityEvents, readProofArtifacts, resolveArtifactContent,
+  type BreakerSnapshot, type ProofReceiptArtifact,
+} from "./services/durability-reader.js";
+import {
+  buildCapacityResponse, buildCostBreakdownResponse, buildDoraTrendResponse,
+  buildStagePerfResponse, computeFactoryEconomics, enrichQueueItem,
+  normalizeBudgetView, validateWebhookUrl, type FactoryEconomics,
+} from "./services/metrics-transforms.js";
 import { Database } from "bun:sqlite";
 
 // ─── Config ──────────────────────────────────────────────────────────
@@ -157,7 +167,7 @@ function dbQueryEvents(since?: number, limit = 200): DaemonEvent[] {
          FROM events WHERE ts_epoch >= ? ORDER BY ts_epoch DESC LIMIT ?`,
       )
       .all(cutoff, limit) as Array<Record<string, unknown>>;
-    return rows.map((r) => {
+    return rows.reverse().map((r) => {
       const base: DaemonEvent = {
         ts: r.ts as string,
         ts_epoch: r.ts_epoch as number,
@@ -285,7 +295,7 @@ interface QueueItem {
 interface DoraMetric {
   value: number;
   unit: string;
-  grade: "Elite" | "High" | "Medium" | "Low";
+  grade: "Elite" | "High" | "Medium" | "Low" | "N/A";
 }
 
 interface DoraGrades {
@@ -293,6 +303,7 @@ interface DoraGrades {
   lead_time: DoraMetric;
   cfr: DoraMetric;
   mttr: DoraMetric;
+  rework_rate?: DoraMetric;
 }
 
 interface ConnectedDeveloper {
@@ -300,12 +311,12 @@ interface ConnectedDeveloper {
   machine_name: string;
   hostname: string;
   platform: string;
-  last_heartbeat: number; // epoch ms
+  last_heartbeat: number;
   daemon_running: boolean;
   daemon_pid: number | null;
   active_jobs: Array<{ issue: number; title: string; stage: string }>;
   queued: number[];
-  events_since: number; // last synced event timestamp
+  events_since: number;
 }
 
 interface TeamState {
@@ -317,34 +328,18 @@ interface TeamState {
 
 interface FleetState {
   timestamp: string;
-  daemon: {
-    running: boolean;
-    pid: number | null;
-    uptime_s: number;
-    maxParallel: number;
-    pollInterval: number;
-  };
+  daemon: { running: boolean; paused?: boolean; pid: number | null; uptime_s: number; maxParallel: number; pollInterval: number };
   pipelines: Pipeline[];
   queue: QueueItem[];
   events: DaemonEvent[];
-  scale: {
-    from?: number;
-    to?: number;
-    maxByCpu?: number;
-    maxByMem?: number;
-    maxByBudget?: number;
-    cpuCores?: number;
-    availMemGb?: number;
-  };
-  metrics: {
-    cpuCores: number;
-    completed: number;
-    failed: number;
-  };
+  scale: { from?: number; to?: number; maxByCpu?: number; maxByMem?: number; maxByBudget?: number; cpuCores?: number; availMemGb?: number };
+  metrics: { cpuCores: number; completed: number; failed: number };
   agents: AgentInfo[];
   machines: MachineInfo[];
   cost: CostInfo;
   dora: DoraGrades;
+  breaker?: BreakerSnapshot;
+  economics?: FactoryEconomics;
   team?: TeamState;
 }
 
@@ -980,31 +975,22 @@ function broadcastNewEvents(): void {
 }
 
 // ─── Data Collection ─────────────────────────────────────────────────
-function readEvents(limit = 200): DaemonEvent[] {
-  // Try SQLite first (faster for large event logs)
-  const dbEvents = dbQueryEvents(0, limit);
-  if (dbEvents.length > 0) return dbEvents;
-
-  // Fallback to JSONL — only read last 1000 lines to avoid OOM on large files
-  if (!existsSync(EVENTS_FILE)) return [];
-  try {
-    const content = readFileSync(EVENTS_FILE, "utf-8").trim();
-    if (!content) return [];
-    const lines = content.split("\n");
-    const recent = lines.length > 1000 ? lines.slice(-1000) : lines;
-    return recent
-      .filter((l) => l.trim())
-      .map((l) => {
-        try {
-          return JSON.parse(l);
-        } catch {
-          return null;
-        }
-      })
-      .filter(Boolean) as DaemonEvent[];
-  } catch {
-    return [];
+function readEvents(limit = 1000): DaemonEvent[] {
+  let legacy = dbQueryEvents(0, limit);
+  if (legacy.length === 0 && existsSync(EVENTS_FILE)) {
+    try {
+      const content = readFileSync(EVENTS_FILE, "utf-8").trim();
+      if (content) {
+        const lines = content.split("\n").slice(-limit);
+        legacy = lines
+          .filter((l) => l.trim())
+          .map((l) => { try { return JSON.parse(l); } catch { return null; } })
+          .filter(Boolean) as DaemonEvent[];
+      }
+    } catch { /* ignore */ }
   }
+  const durable = readDurabilityEvents(0, limit);
+  return durable.length > 0 ? mergeChronologicalEvents(legacy, durable, limit) : legacy;
 }
 
 function readDaemonState(): Record<string, unknown> | null {
@@ -1118,15 +1104,12 @@ function getFleetState(): FleetState {
   const daemonState = readDaemonState();
   const now = Math.floor(Date.now() / 1000);
 
+  const costInfo = getCostInfo();
+  const breaker = evaluateBreakerSnapshot(events);
+  const economics = computeFactoryEconomics(events, costInfo.today_spent);
   const state: FleetState = {
     timestamp: new Date().toISOString(),
-    daemon: {
-      running: false,
-      pid: null,
-      uptime_s: 0,
-      maxParallel: 2,
-      pollInterval: 30,
-    },
+    daemon: { running: false, paused: breaker.paused, pid: null, uptime_s: 0, maxParallel: 2, pollInterval: 30 },
     pipelines: [],
     queue: [],
     events: events.slice(-25),
@@ -1134,14 +1117,17 @@ function getFleetState(): FleetState {
     metrics: { cpuCores: getCpuCores(), completed: 0, failed: 0 },
     agents: getAgents(),
     machines: getMachines(),
-    cost: getCostInfo(),
+    cost: costInfo,
     dora: calculateDoraGrades(events, 7),
+    breaker,
+    economics,
   };
 
   // Daemon state
   if (daemonState) {
-    state.daemon.running = true;
-    state.daemon.pid = (daemonState.pid as number) || null;
+    const pid = (daemonState.pid as number) || null;
+    state.daemon.pid = pid;
+    state.daemon.running = pid ? isPidAlive(pid) : false;
     state.daemon.maxParallel = (daemonState.max_parallel as number) || 2;
     state.daemon.pollInterval = (daemonState.poll_interval as number) || 30;
     const started = daemonState.started_at as string;
@@ -1306,6 +1292,10 @@ interface PipelineDetail {
   elapsed_s: number;
   branch: string;
   prLink: string;
+  proofReceipt?: ProofReceiptArtifact;
+  teamPlan?: string;
+  mergeRisk?: Record<string, unknown>;
+  securityAudit?: string;
 }
 
 function getPipelineDetail(issue: number): PipelineDetail {
@@ -1313,9 +1303,7 @@ function getPipelineDetail(issue: number): PipelineDetail {
   const daemonState = readDaemonState();
   const worktreeBase = findWorktreeBase(issue);
 
-  // Gather stage history from events
-  const stageHistory: Array<{ stage: string; duration_s: number; ts: string }> =
-    [];
+  const stageHistory: Array<{ stage: string; duration_s: number; ts: string }> = [];
   let currentStage = "";
   let prLink = "";
   let title = "";
@@ -1323,103 +1311,56 @@ function getPipelineDetail(issue: number): PipelineDetail {
 
   for (const e of events) {
     if (e.issue !== issue) continue;
-    if (e.type === "pipeline.started") {
-      pipelineStartEpoch = e.ts_epoch || 0;
-    }
+    if (e.type === "pipeline.started") pipelineStartEpoch = e.ts_epoch || 0;
     if (e.type === "stage.completed") {
-      stageHistory.push({
-        stage: e.stage || "",
-        duration_s: e.duration_s || 0,
-        ts: e.ts,
-      });
+      stageHistory.push({ stage: e.stage || "", duration_s: e.duration_s || 0, ts: e.ts });
     }
-    if (e.type === "stage.started") {
-      currentStage = e.stage || "";
-    }
-    if (e.type === "pipeline.completed" && e.pr_url) {
-      prLink = e.pr_url as string;
-    }
+    if (e.type === "stage.started") currentStage = e.stage || "";
+    if (e.type === "pipeline.completed" && e.pr_url) prLink = e.pr_url as string;
   }
 
-  // Get title from daemon state
   if (daemonState) {
-    const activeJobs =
-      (daemonState.active_jobs as Array<Record<string, unknown>>) || [];
+    const activeJobs = (daemonState.active_jobs as Array<Record<string, unknown>>) || [];
     for (const job of activeJobs) {
-      if ((job.issue as number) === issue) {
-        title = (job.title as string) || "";
-      }
+      if ((job.issue as number) === issue) title = (job.title as string) || "";
     }
   }
 
-  // Read artifacts from worktree
   let plan = "";
   let design = "";
   let dod = "";
   let intake: Record<string, unknown> | null = null;
   let branch = "";
+  const proof = worktreeBase ? readProofArtifacts(worktreeBase) : {};
 
   if (worktreeBase) {
     const artifactsDir = join(worktreeBase, ".claude", "pipeline-artifacts");
     plan = readFileOr(join(artifactsDir, "plan.md"), "");
     design = readFileOr(join(artifactsDir, "design.md"), "");
     dod = readFileOr(join(artifactsDir, "dod.md"), "");
-
     const intakeRaw = readFileOr(join(artifactsDir, "intake.json"), "");
-    if (intakeRaw) {
-      try {
-        intake = JSON.parse(intakeRaw);
-      } catch {
-        // ignore malformed JSON
-      }
-    }
-
-    // Try to read current branch from worktree
+    if (intakeRaw) { try { intake = JSON.parse(intakeRaw); } catch { /* ignore */ } }
     try {
       const headFile = join(worktreeBase, ".git");
       if (existsSync(headFile)) {
         const gitContent = readFileSync(headFile, "utf-8").trim();
-        if (gitContent.startsWith("gitdir:")) {
-          // It's a worktree — read HEAD from the gitdir
-          const gitDir = gitContent.replace("gitdir: ", "").trim();
-          const headPath = join(gitDir, "HEAD");
-          if (existsSync(headPath)) {
-            const ref = readFileSync(headPath, "utf-8").trim();
-            branch = ref.startsWith("ref: refs/heads/")
-              ? ref.replace("ref: refs/heads/", "")
-              : ref.substring(0, 12);
-          }
-        } else {
-          // Normal .git directory — read HEAD directly
-          const headPath = join(worktreeBase, ".git", "HEAD");
-          if (existsSync(headPath)) {
-            const ref = readFileSync(headPath, "utf-8").trim();
-            branch = ref.startsWith("ref: refs/heads/")
-              ? ref.replace("ref: refs/heads/", "")
-              : ref.substring(0, 12);
-          }
+        const headPath = gitContent.startsWith("gitdir:")
+          ? join(gitContent.replace("gitdir: ", "").trim(), "HEAD")
+          : join(worktreeBase, ".git", "HEAD");
+        if (existsSync(headPath)) {
+          const ref = readFileSync(headPath, "utf-8").trim();
+          branch = ref.startsWith("ref: refs/heads/") ? ref.replace("ref: refs/heads/", "") : ref.substring(0, 12);
         }
       }
-    } catch {
-      // ignore
-    }
+    } catch { /* ignore */ }
   }
 
   const now = Math.floor(Date.now() / 1000);
   const elapsed_s = pipelineStartEpoch > 0 ? now - pipelineStartEpoch : 0;
 
   return {
-    issue,
-    title,
-    stage: currentStage,
-    stageHistory,
-    plan,
-    design,
-    dod,
-    intake,
-    elapsed_s,
-    branch,
-    prLink,
+    issue, title, stage: currentStage, stageHistory, plan, design, dod, intake,
+    elapsed_s, branch, prLink, ...proof,
   };
 }
 
@@ -1433,6 +1374,7 @@ interface MetricsHistory {
   stage_durations: Record<string, number>;
   daily_counts: Array<{ date: string; completed: number; failed: number }>;
   dora_grades: DoraGrades;
+  economics?: FactoryEconomics;
 }
 
 function getMetricsHistory(doraPeriodDays: number = 7): MetricsHistory {
@@ -1466,12 +1408,7 @@ function getMetricsHistory(doraPeriodDays: number = 7): MetricsHistory {
         failed++;
       }
 
-      // Throughput: count last 24h
-      if ((e.ts_epoch || 0) >= oneDayAgo && isSuccess) {
-        completedLast24h++;
-      }
-
-      // Daily counts
+      if ((e.ts_epoch || 0) >= oneDayAgo && isSuccess) completedLast24h++;
       const dateKey = (e.ts || "").split("T")[0];
       if (dailyMap[dateKey]) {
         if (isSuccess) dailyMap[dateKey].completed++;
@@ -1488,8 +1425,7 @@ function getMetricsHistory(doraPeriodDays: number = 7): MetricsHistory {
   const total = completed + failed;
   const avgStageDurations: Record<string, number> = {};
   for (const [stage, durations] of Object.entries(stageDurations)) {
-    const sum = durations.reduce((a, b) => a + b, 0);
-    avgStageDurations[stage] = Math.round(sum / durations.length);
+    avgStageDurations[stage] = Math.round(durations.reduce((a, b) => a + b, 0) / durations.length);
   }
 
   const daily_counts = Object.entries(dailyMap)
@@ -1505,129 +1441,68 @@ function getMetricsHistory(doraPeriodDays: number = 7): MetricsHistory {
     stage_durations: avgStageDurations,
     daily_counts,
     dora_grades: calculateDoraGrades(events, doraPeriodDays),
+    economics: computeFactoryEconomics(events, getCostInfo().today_spent),
   };
 }
 
-// ─── DORA Grades ────────────────────────────────────────────────────
-function calculateDoraGrades(
-  events: DaemonEvent[],
-  periodDays: number,
-): DoraGrades {
+// ─── DORA Grades (5 metrics: Deploy Freq, Lead Time, CFR, MTTR, Rework Rate) ─
+function calculateDoraGrades(events: DaemonEvent[], periodDays: number): DoraGrades {
   const now = Math.floor(Date.now() / 1000);
   const cutoff = now - periodDays * 86400;
-
-  // Filter to events within the period
   const recent = events.filter((e) => (e.ts_epoch || 0) >= cutoff);
 
-  // --- Deployment Frequency ---
-  // Count successful completions in the period
   let completedCount = 0;
-  for (const e of recent) {
-    if (e.type === "pipeline.completed" && e.result === "success") {
-      completedCount++;
-    }
-  }
-  const deploysPerDay =
-    periodDays > 0 ? Math.round((completedCount / periodDays) * 100) / 100 : 0;
-
-  let deployGrade: DoraMetric["grade"];
-  if (deploysPerDay >= 1) deployGrade = "Elite";
-  else if (deploysPerDay >= 1 / 7) deployGrade = "High";
-  else if (deploysPerDay >= 1 / 30) deployGrade = "Medium";
-  else deployGrade = "Low";
-
-  // --- Lead Time ---
-  // Average time from pipeline.started to pipeline.completed (success only)
+  let totalFailed = 0;
   const leadTimes: number[] = [];
   const startEpochs: Record<number, number> = {};
-  for (const e of recent) {
-    if (e.type === "pipeline.started" && e.issue) {
-      startEpochs[e.issue] = e.ts_epoch || 0;
-    }
-    if (e.type === "pipeline.completed" && e.result === "success" && e.issue) {
-      const startEpoch = startEpochs[e.issue];
-      if (startEpoch && startEpoch > 0) {
-        const endEpoch = e.ts_epoch || 0;
-        if (endEpoch > startEpoch) {
-          leadTimes.push((endEpoch - startEpoch) / 3600); // hours
-        }
-      }
-    }
-  }
-  const avgLeadTime =
-    leadTimes.length > 0
-      ? Math.round(
-          (leadTimes.reduce((a, b) => a + b, 0) / leadTimes.length) * 100,
-        ) / 100
-      : 0;
-
-  let leadGrade: DoraMetric["grade"];
-  if (leadTimes.length === 0) leadGrade = "Low";
-  else if (avgLeadTime < 1) leadGrade = "Elite";
-  else if (avgLeadTime < 24) leadGrade = "High";
-  else if (avgLeadTime < 168) leadGrade = "Medium";
-  else leadGrade = "Low";
-
-  // --- Change Failure Rate ---
-  let totalCompleted = 0;
-  let totalFailed = 0;
-  for (const e of recent) {
-    if (e.type === "pipeline.completed") {
-      if (e.result === "success") totalCompleted++;
-      else totalFailed++;
-    }
-  }
-  const total = totalCompleted + totalFailed;
-  const cfr = total > 0 ? Math.round((totalFailed / total) * 10000) / 100 : 0;
-
-  let cfrGrade: DoraMetric["grade"];
-  if (total === 0) cfrGrade = "Low";
-  else if (cfr < 5) cfrGrade = "Elite";
-  else if (cfr < 10) cfrGrade = "High";
-  else if (cfr < 15) cfrGrade = "Medium";
-  else cfrGrade = "Low";
-
-  // --- Mean Time to Recovery ---
-  // For each issue that failed, find time between failure and next success
   const recoveryTimes: number[] = [];
-  // Track the most recent failure epoch per issue
   const failureEpochs: Record<number, number> = {};
+
   for (const e of recent) {
-    if (!e.issue) continue;
-    if (e.type === "pipeline.completed" && e.result !== "success") {
-      failureEpochs[e.issue] = e.ts_epoch || 0;
-    }
-    if (e.type === "pipeline.completed" && e.result === "success") {
-      const failEpoch = failureEpochs[e.issue];
-      if (failEpoch && failEpoch > 0) {
-        const recoverEpoch = e.ts_epoch || 0;
-        if (recoverEpoch > failEpoch) {
-          recoveryTimes.push((recoverEpoch - failEpoch) / 3600); // hours
+    if (e.type === "pipeline.started" && e.issue) startEpochs[e.issue] = e.ts_epoch || 0;
+    if (e.type === "pipeline.completed") {
+      if (e.result === "success") {
+        completedCount++;
+        if (e.issue) {
+          const s = startEpochs[e.issue];
+          if (s && (e.ts_epoch || 0) > s) leadTimes.push(((e.ts_epoch || 0) - s) / 3600);
+          const f = failureEpochs[e.issue];
+          if (f && (e.ts_epoch || 0) > f) {
+            recoveryTimes.push(((e.ts_epoch || 0) - f) / 3600);
+            delete failureEpochs[e.issue];
+          }
         }
-        delete failureEpochs[e.issue];
+      } else {
+        totalFailed++;
+        if (e.issue) failureEpochs[e.issue] = e.ts_epoch || 0;
       }
     }
   }
-  const avgMttr =
-    recoveryTimes.length > 0
-      ? Math.round(
-          (recoveryTimes.reduce((a, b) => a + b, 0) / recoveryTimes.length) *
-            100,
-        ) / 100
-      : 0;
 
-  let mttrGrade: DoraMetric["grade"];
-  if (recoveryTimes.length === 0) mttrGrade = "Elite";
-  else if (avgMttr < 1) mttrGrade = "Elite";
-  else if (avgMttr < 24) mttrGrade = "High";
-  else if (avgMttr < 168) mttrGrade = "Medium";
-  else mttrGrade = "Low";
+  const total = completedCount + totalFailed;
+  const deploysPerDay = periodDays > 0 ? Math.round((completedCount / periodDays) * 100) / 100 : 0;
+  const deployGrade: DoraMetric["grade"] =
+    total === 0 ? "N/A" : deploysPerDay >= 1 ? "Elite" : deploysPerDay >= 1 / 7 ? "High" : deploysPerDay >= 1 / 30 ? "Medium" : "Low";
 
+  const avgLeadTime = leadTimes.length > 0 ? Math.round((leadTimes.reduce((a, b) => a + b, 0) / leadTimes.length) * 100) / 100 : 0;
+  const leadGrade: DoraMetric["grade"] =
+    leadTimes.length === 0 ? "N/A" : avgLeadTime < 1 ? "Elite" : avgLeadTime < 24 ? "High" : avgLeadTime < 168 ? "Medium" : "Low";
+
+  const cfr = total > 0 ? Math.round((totalFailed / total) * 10000) / 100 : 0;
+  const cfrGrade: DoraMetric["grade"] =
+    total === 0 ? "N/A" : cfr < 5 ? "Elite" : cfr < 10 ? "High" : cfr < 15 ? "Medium" : "Low";
+
+  const avgMttr = recoveryTimes.length > 0 ? Math.round((recoveryTimes.reduce((a, b) => a + b, 0) / recoveryTimes.length) * 100) / 100 : 0;
+  const mttrGrade: DoraMetric["grade"] =
+    total === 0 ? "N/A" : recoveryTimes.length === 0 ? (totalFailed === 0 ? "Elite" : "N/A") : avgMttr < 1 ? "Elite" : avgMttr < 24 ? "High" : avgMttr < 168 ? "Medium" : "Low";
+
+  const econ = computeFactoryEconomics(recent, 0);
   return {
     deploy_freq: { value: deploysPerDay, unit: "per day", grade: deployGrade },
     lead_time: { value: avgLeadTime, unit: "hours", grade: leadGrade },
     cfr: { value: cfr, unit: "%", grade: cfrGrade },
     mttr: { value: avgMttr, unit: "hours", grade: mttrGrade },
+    rework_rate: { value: econ.rework_rate_pct, unit: "%", grade: econ.dora_rework_grade as DoraMetric["grade"] },
   };
 }
 
@@ -2219,6 +2094,9 @@ function getActivityFeed(
 interface LinearStatus {
   configured: boolean;
   configSource: string;
+  workspace?: string;
+  team_id?: string;
+  github_connected: boolean;
   linkedIssues: Record<string, unknown>;
 }
 
@@ -2226,20 +2104,24 @@ function getLinearStatus(): LinearStatus {
   const hasEnvKey = !!process.env.LINEAR_API_KEY;
   const configPath = join(HOME, ".shipwright", "tracker-config.json");
   const hasConfigFile = existsSync(configPath);
-
   let linkedIssues: Record<string, unknown> = {};
+  let workspace = process.env.LINEAR_WORKSPACE || undefined;
+  let teamId = process.env.LINEAR_TEAM_ID || undefined;
   if (hasConfigFile) {
     try {
-      const config = JSON.parse(readFileSync(configPath, "utf-8"));
-      linkedIssues = (config.linked_issues as Record<string, unknown>) || {};
-    } catch {
-      // ignore
-    }
+      const cfg = JSON.parse(readFileSync(configPath, "utf-8"));
+      linkedIssues = (cfg.linked_issues as Record<string, unknown>) || {};
+      workspace = (cfg.workspace as string) || workspace;
+      teamId = (cfg.team_id as string) || (cfg.teamId as string) || teamId;
+    } catch { /* ignore */ }
   }
-
+  const ghConnected = Boolean(GITHUB_PAT || DASHBOARD_REPO || existsSync(join(HOME, ".config", "gh", "hosts.yml")));
   return {
     configured: hasEnvKey || hasConfigFile,
     configSource: hasEnvKey ? "env" : hasConfigFile ? "file" : "none",
+    workspace,
+    team_id: teamId,
+    github_connected: ghConnected,
     linkedIssues,
   };
 }
@@ -3359,36 +3241,26 @@ async function routeRequest(
     });
   }
 
-  // REST: Pipeline artifacts (plan, design, dod, test-results, review, coverage)
+  // REST: Circuit-breaker live snapshot
+  if (pathname === "/api/breaker" && req.method === "GET") {
+    return new Response(JSON.stringify(evaluateBreakerSnapshot(readEvents())), {
+      headers: { "Content-Type": "application/json", ...CORS_HEADERS },
+    });
+  }
+
+  // REST: Pipeline artifacts (plan, design, dod, tests, logs, proof-receipt, team-plan, merge-risk)
   if (pathname.startsWith("/api/artifacts/")) {
     const parts = pathname.split("/");
     const issueNum = parseInt(parts[3] || "0");
     const artifactType = parts[4] || "";
     if (!issueNum || isNaN(issueNum) || !artifactType) {
-      return new Response(
-        JSON.stringify({ error: "Invalid issue or artifact type" }),
-        {
-          status: 400,
-          headers: { "Content-Type": "application/json", ...CORS_HEADERS },
-        },
-      );
+      return new Response(JSON.stringify({ error: "Invalid issue or artifact type" }), {
+        status: 400,
+        headers: { "Content-Type": "application/json", ...CORS_HEADERS },
+      });
     }
-    const worktreeBase = findWorktreeBase(issueNum);
-    let content = "";
-    let fileType = "md";
-    if (worktreeBase) {
-      const artifactsDir = join(worktreeBase, ".claude", "pipeline-artifacts");
-      // Try .md, .log, .json extensions
-      for (const ext of [".md", ".log", ".json"]) {
-        const filePath = join(artifactsDir, `${artifactType}${ext}`);
-        if (existsSync(filePath)) {
-          content = readFileOr(filePath, "");
-          fileType = ext.slice(1);
-          break;
-        }
-      }
-    }
-    return new Response(JSON.stringify({ content, type: fileType }), {
+    const resolved = resolveArtifactContent(findWorktreeBase(issueNum), LOGS_DIR, issueNum, artifactType);
+    return new Response(JSON.stringify(resolved), {
       headers: { "Content-Type": "application/json", ...CORS_HEADERS },
     });
   }
@@ -3580,7 +3452,7 @@ async function routeRequest(
       const title = typeof q === "number" ? "" : (q.title as string) || "";
       const score = typeof q === "number" ? 0 : (q.score as number) || 0;
       const triage = triageMap[issue] || {};
-      return { issue, title, score, ...triage };
+      return enrichQueueItem({ ...(typeof q === "object" && q ? q : {}), issue, title, score, ...triage });
     });
 
     return new Response(JSON.stringify({ queue: enriched }), {
@@ -3604,56 +3476,44 @@ async function routeRequest(
 
     const byStage: Record<string, number> = {};
     const byModel: Record<string, number> = {};
-    const byIssue: Record<number, number> = {};
+    const byIssue: Record<string, number> = {};
     let total = 0;
 
     for (const e of events) {
       if ((e.ts_epoch || 0) < cutoff) continue;
       if (e.type !== "pipeline.cost" && e.type !== "cost.record") continue;
-
       let cost = (e.cost_usd as number) || 0;
       if (!cost) {
-        // Calculate from tokens if cost not directly recorded
         const inputTokens = (e.input_tokens as number) || 0;
         const outputTokens = (e.output_tokens as number) || 0;
         const model = ((e.model as string) || "sonnet").toLowerCase();
         const pricing = MODEL_PRICING[model] || MODEL_PRICING["sonnet"];
-        cost =
-          (inputTokens / 1_000_000) * pricing.input +
-          (outputTokens / 1_000_000) * pricing.output;
+        cost = (inputTokens / 1_000_000) * pricing.input + (outputTokens / 1_000_000) * pricing.output;
       }
-
       if (cost <= 0) continue;
       total += cost;
-
       const stage = (e.stage as string) || "unknown";
       byStage[stage] = (byStage[stage] || 0) + cost;
-
       const model = (e.model as string) || "unknown";
       byModel[model] = (byModel[model] || 0) + cost;
-
-      if (e.issue) {
-        byIssue[e.issue] = (byIssue[e.issue] || 0) + cost;
-      }
+      if (e.issue) byIssue[String(e.issue)] = (byIssue[String(e.issue)] || 0) + cost;
     }
 
-    // Round all values
-    for (const k of Object.keys(byStage))
-      byStage[k] = Math.round(byStage[k] * 100) / 100;
-    for (const k of Object.keys(byModel))
-      byModel[k] = Math.round(byModel[k] * 100) / 100;
-    for (const k of Object.keys(byIssue))
-      byIssue[parseInt(k)] = Math.round(byIssue[parseInt(k)] * 100) / 100;
+    for (const k of Object.keys(byStage)) byStage[k] = Math.round(byStage[k] * 100) / 100;
+    for (const k of Object.keys(byModel)) byModel[k] = Math.round(byModel[k] * 100) / 100;
+    for (const k of Object.keys(byIssue)) byIssue[k] = Math.round(byIssue[k] * 100) / 100;
 
-    return new Response(
-      JSON.stringify({
-        byStage,
-        byModel,
-        byIssue,
-        total: Math.round(total * 100) / 100,
-      }),
-      { headers: { "Content-Type": "application/json", ...CORS_HEADERS } },
-    );
+    const costInfo = getCostInfo();
+    const payload = buildCostBreakdownResponse({
+      byStage, byModel, byIssue,
+      total: Math.round(total * 100) / 100,
+      dailyBudget: costInfo.daily_budget,
+      spentToday: costInfo.today_spent,
+      economics: computeFactoryEconomics(events, total || costInfo.today_spent),
+    });
+    return new Response(JSON.stringify(payload), {
+      headers: { "Content-Type": "application/json", ...CORS_HEADERS },
+    });
   }
 
   // REST: Cost trend (daily aggregation)
@@ -3664,7 +3524,6 @@ async function routeRequest(
     const cutoff = now - period * 86400;
 
     const dailyMap: Record<string, number> = {};
-    // Initialize all days
     for (let i = period - 1; i >= 0; i--) {
       const d = new Date((now - i * 86400) * 1000);
       dailyMap[d.toISOString().split("T")[0]] = 0;
@@ -3679,22 +3538,18 @@ async function routeRequest(
         const outputTokens = (e.output_tokens as number) || 0;
         const model = ((e.model as string) || "sonnet").toLowerCase();
         const pricing = MODEL_PRICING[model] || MODEL_PRICING["sonnet"];
-        cost =
-          (inputTokens / 1_000_000) * pricing.input +
-          (outputTokens / 1_000_000) * pricing.output;
+        cost = (inputTokens / 1_000_000) * pricing.input + (outputTokens / 1_000_000) * pricing.output;
       }
       if (cost <= 0) continue;
       const dateKey = (e.ts || "").split("T")[0];
-      if (dateKey in dailyMap) {
-        dailyMap[dateKey] += cost;
-      }
+      if (dateKey in dailyMap) dailyMap[dateKey] += cost;
     }
 
     const daily = Object.entries(dailyMap)
       .sort(([a], [b]) => a.localeCompare(b))
       .map(([date, cost]) => ({ date, cost: Math.round(cost * 100) / 100 }));
 
-    return new Response(JSON.stringify({ daily }), {
+    return new Response(JSON.stringify({ points: daily, daily }), {
       headers: { "Content-Type": "application/json", ...CORS_HEADERS },
     });
   }
@@ -3716,12 +3571,10 @@ async function routeRequest(
     for (const e of events) {
       if ((e.ts_epoch || 0) < cutoff) continue;
       if (e.type !== "loop.context_efficiency") continue;
-
       const util = parseFloat(String(e.budget_utilization || 0));
       const ratio = parseFloat(String(e.trim_ratio || 0));
       const raw = parseInt(String(e.raw_prompt_chars || 0), 10);
       const trimmed = parseInt(String(e.trimmed_prompt_chars || 0), 10);
-
       totalUtil += util;
       totalRatio += ratio;
       totalRaw += raw;
@@ -3730,19 +3583,13 @@ async function routeRequest(
       count++;
     }
 
-    const avgUtilization =
-      count > 0 ? Math.round((totalUtil / count) * 10) / 10 : 0;
-    const avgTrimRatio =
-      count > 0 ? Math.round((totalRatio / count) * 10) / 10 : 0;
-    const totalDiscarded = totalRaw - totalTrimmed;
-
     return new Response(
       JSON.stringify({
-        avg_utilization: avgUtilization,
-        avg_trim_ratio: avgTrimRatio,
+        avg_utilization: count > 0 ? Math.round((totalUtil / count) * 10) / 10 : 0,
+        avg_trim_ratio: count > 0 ? Math.round((totalRatio / count) * 10) / 10 : 0,
         total_raw_chars: totalRaw,
         total_trimmed_chars: totalTrimmed,
-        total_discarded_chars: totalDiscarded,
+        total_discarded_chars: totalRaw - totalTrimmed,
         trim_events: trimEvents,
         total_iterations: count,
       }),
@@ -3755,24 +3602,19 @@ async function routeRequest(
     const period = parseInt(url.searchParams.get("period") || "30");
     const events = readEvents();
     const weeks: Array<{ week: string; grades: DoraGrades }> = [];
-
-    // Create weekly windows
     const now = Math.floor(Date.now() / 1000);
     const numWeeks = Math.ceil(period / 7);
     for (let i = numWeeks - 1; i >= 0; i--) {
       const weekEnd = now - i * 7 * 86400;
       const weekStart = weekEnd - 7 * 86400;
-      const weekEvents = events.filter(
-        (e) => (e.ts_epoch || 0) >= weekStart && (e.ts_epoch || 0) < weekEnd,
-      );
+      const weekEvents = events.filter((e) => (e.ts_epoch || 0) >= weekStart && (e.ts_epoch || 0) < weekEnd);
       const weekDate = new Date(weekEnd * 1000).toISOString().split("T")[0];
-      weeks.push({
-        week: weekDate,
-        grades: calculateDoraGrades(weekEvents, 7),
-      });
+      weeks.push({ week: weekDate, grades: calculateDoraGrades(weekEvents, 7) });
     }
-
-    return new Response(JSON.stringify({ weeks }), {
+    const normalized = buildDoraTrendResponse(
+      weeks as unknown as Array<{ week: string; grades: Record<string, { value: number; grade: string }> }>,
+    );
+    return new Response(JSON.stringify(normalized), {
       headers: { "Content-Type": "application/json", ...CORS_HEADERS },
     });
   }
@@ -3781,29 +3623,17 @@ async function routeRequest(
 
   // REST: All memory failure patterns aggregated
   if (pathname === "/api/memory/patterns") {
-    const allPatterns = readMemoryFiles("failures.json") as Array<
-      Record<string, unknown>
-    >;
-    // Aggregate by pattern signature (error message or pattern field)
-    const freqMap: Record<
-      string,
-      { pattern: string; frequency: number; rootCause: string; fix: string }
-    > = {};
+    const allPatterns = readMemoryFiles("failures.json") as Array<Record<string, unknown>>;
+    const freqMap: Record<string, { pattern: string; frequency: number; rootCause: string; root_cause: string; fix: string }> = {};
     for (const p of allPatterns) {
       const key = (p.pattern as string) || (p.error as string) || "unknown";
       if (!freqMap[key]) {
-        freqMap[key] = {
-          pattern: key,
-          frequency: 0,
-          rootCause: (p.root_cause as string) || (p.rootCause as string) || "",
-          fix: (p.fix as string) || (p.resolution as string) || "",
-        };
+        const rc = (p.root_cause as string) || (p.rootCause as string) || "";
+        freqMap[key] = { pattern: key, frequency: 0, rootCause: rc, root_cause: rc, fix: (p.fix as string) || (p.resolution as string) || "" };
       }
       freqMap[key].frequency++;
     }
-    const patterns = Object.values(freqMap).sort(
-      (a, b) => b.frequency - a.frequency,
-    );
+    const patterns = Object.values(freqMap).sort((a, b) => b.frequency - a.frequency);
     return new Response(JSON.stringify({ patterns }), {
       headers: { "Content-Type": "application/json", ...CORS_HEADERS },
     });
@@ -3825,9 +3655,7 @@ async function routeRequest(
       try {
         const data = JSON.parse(readFileSync(globalPath, "utf-8"));
         learnings = Array.isArray(data) ? data : data.learnings || [];
-      } catch {
-        // ignore
-      }
+      } catch { /* ignore */ }
     }
     return new Response(JSON.stringify({ learnings }), {
       headers: { "Content-Type": "application/json", ...CORS_HEADERS },
@@ -3843,13 +3671,9 @@ async function routeRequest(
       if (e.type === "patrol.finding") findings.push(e);
       if (e.type === "patrol.completed") runs.push(e);
     }
-    return new Response(
-      JSON.stringify({
-        findings: findings.slice(-50),
-        runs: runs.slice(-20),
-      }),
-      { headers: { "Content-Type": "application/json", ...CORS_HEADERS } },
-    );
+    return new Response(JSON.stringify({ findings: findings.slice(-50), runs: runs.slice(-20) }), {
+      headers: { "Content-Type": "application/json", ...CORS_HEADERS },
+    });
   }
 
   // REST: Failure heatmap (stage x day)
@@ -3878,70 +3702,32 @@ async function routeRequest(
     const now = Math.floor(Date.now() / 1000);
     const cutoff = now - period * 86400;
     const halfCutoff = now - Math.floor(period / 2) * 86400;
-
-    const stageData: Record<
-      string,
-      {
-        durations: number[];
-        costs: number[];
-        firstHalf: number[];
-        secondHalf: number[];
-      }
-    > = {};
+    const stageData: Record<string, { durations: number[]; costs: number[]; firstHalf: number[]; secondHalf: number[] }> = {};
 
     for (const e of events) {
       if ((e.ts_epoch || 0) < cutoff) continue;
       if (e.type === "stage.completed" && e.stage) {
         const stage = e.stage;
-        if (!stageData[stage]) {
-          stageData[stage] = {
-            durations: [],
-            costs: [],
-            firstHalf: [],
-            secondHalf: [],
-          };
-        }
+        if (!stageData[stage]) stageData[stage] = { durations: [], costs: [], firstHalf: [], secondHalf: [] };
         const dur = e.duration_s || 0;
         stageData[stage].durations.push(dur);
-        if ((e.ts_epoch || 0) < halfCutoff) {
-          stageData[stage].firstHalf.push(dur);
-        } else {
-          stageData[stage].secondHalf.push(dur);
-        }
+        if ((e.ts_epoch || 0) < halfCutoff) stageData[stage].firstHalf.push(dur);
+        else stageData[stage].secondHalf.push(dur);
         const cost = (e.cost_usd as number) || 0;
         if (cost > 0) stageData[stage].costs.push(cost);
       }
     }
 
     const stages = Object.entries(stageData).map(([name, data]) => {
-      const sum = data.durations.reduce((a, b) => a + b, 0);
-      const avg = data.durations.length > 0 ? sum / data.durations.length : 0;
-      const firstAvg =
-        data.firstHalf.length > 0
-          ? data.firstHalf.reduce((a, b) => a + b, 0) / data.firstHalf.length
-          : avg;
-      const secondAvg =
-        data.secondHalf.length > 0
-          ? data.secondHalf.reduce((a, b) => a + b, 0) / data.secondHalf.length
-          : avg;
-      const trend =
-        firstAvg > 0
-          ? Math.round(((secondAvg - firstAvg) / firstAvg) * 100)
-          : 0;
+      const avg = data.durations.length > 0 ? data.durations.reduce((a, b) => a + b, 0) / data.durations.length : 0;
+      const firstAvg = data.firstHalf.length > 0 ? data.firstHalf.reduce((a, b) => a + b, 0) / data.firstHalf.length : avg;
+      const secondAvg = data.secondHalf.length > 0 ? data.secondHalf.reduce((a, b) => a + b, 0) / data.secondHalf.length : avg;
+      const trend = firstAvg > 0 ? Math.round(((secondAvg - firstAvg) / firstAvg) * 100) : 0;
       const costSum = data.costs.reduce((a, b) => a + b, 0);
-
-      return {
-        name,
-        avgDuration: Math.round(avg),
-        minDuration: Math.min(...data.durations),
-        maxDuration: Math.max(...data.durations),
-        count: data.durations.length,
-        cost: Math.round(costSum * 100) / 100,
-        trend,
-      };
+      return { name, avgDuration: Math.round(avg), minDuration: Math.min(...data.durations), maxDuration: Math.max(...data.durations), count: data.durations.length, cost: Math.round(costSum * 100) / 100, trend };
     });
 
-    return new Response(JSON.stringify({ stages }), {
+    return new Response(JSON.stringify(buildStagePerfResponse(stages)), {
       headers: { "Content-Type": "application/json", ...CORS_HEADERS },
     });
   }
@@ -3951,7 +3737,6 @@ async function routeRequest(
     const events = readEvents();
     const now = Math.floor(Date.now() / 1000);
     const cutoff = now - 7 * 86400;
-
     const stageDurs: Record<string, number[]> = {};
     for (const e of events) {
       if ((e.ts_epoch || 0) < cutoff) continue;
@@ -3960,19 +3745,14 @@ async function routeRequest(
         stageDurs[e.stage].push(e.duration_s || 0);
       }
     }
-
     const bottlenecks = Object.entries(stageDurs)
-      .map(([stage, durs]) => {
-        const avg = durs.reduce((a, b) => a + b, 0) / durs.length;
-        return { stage, avgDuration: Math.round(avg), count: durs.length };
-      })
+      .map(([stage, durs]) => ({ stage, avgDuration: Math.round(durs.reduce((a, b) => a + b, 0) / durs.length), count: durs.length }))
       .sort((a, b) => b.avgDuration - a.avgDuration)
       .slice(0, 5)
       .map((b) => ({
         stage: b.stage,
         avgDuration: b.avgDuration,
-        impact:
-          b.avgDuration > 600 ? "high" : b.avgDuration > 300 ? "medium" : "low",
+        impact: b.avgDuration > 600 ? "high" : b.avgDuration > 300 ? "medium" : "low",
         suggestion:
           b.avgDuration > 600
             ? `${b.stage} averages ${Math.round(b.avgDuration / 60)}min — consider parallelization or caching`
@@ -3980,7 +3760,6 @@ async function routeRequest(
               ? `${b.stage} is moderately slow — review for optimization opportunities`
               : `${b.stage} is performing well`,
       }));
-
     return new Response(JSON.stringify({ bottlenecks }), {
       headers: { "Content-Type": "application/json", ...CORS_HEADERS },
     });
@@ -3992,13 +3771,11 @@ async function routeRequest(
     const events = readEvents();
     const now = Math.floor(Date.now() / 1000);
     const cutoff = now - period * 86400;
-
     const dailyMap: Record<string, number> = {};
     for (let i = period - 1; i >= 0; i--) {
       const d = new Date((now - i * 86400) * 1000);
       dailyMap[d.toISOString().split("T")[0]] = 0;
     }
-
     for (const e of events) {
       if ((e.ts_epoch || 0) < cutoff) continue;
       if (e.type === "pipeline.completed" && e.result === "success") {
@@ -4006,15 +3783,10 @@ async function routeRequest(
         if (dateKey in dailyMap) dailyMap[dateKey]++;
       }
     }
-
     const daily = Object.entries(dailyMap)
       .sort(([a], [b]) => a.localeCompare(b))
-      .map(([date, count]) => ({
-        date,
-        throughput: Math.round((count / 24) * 100) / 100,
-      }));
-
-    return new Response(JSON.stringify({ daily }), {
+      .map(([date, count]) => ({ date, throughput: Math.round((count / 24) * 100) / 100 }));
+    return new Response(JSON.stringify({ points: daily, daily }), {
       headers: { "Content-Type": "application/json", ...CORS_HEADERS },
     });
   }
@@ -4024,40 +3796,17 @@ async function routeRequest(
     const daemonState = readDaemonState();
     const events = readEvents();
     const now = Math.floor(Date.now() / 1000);
-
-    // Queue depth
-    const queued = daemonState
-      ? ((daemonState.queued as Array<unknown>) || []).length
-      : 0;
-
-    // Calculate current rate (completions per hour in last 24h)
+    const queued = daemonState ? ((daemonState.queued as Array<unknown>) || []).length : 0;
     const oneDayAgo = now - 86400;
     let completedLast24h = 0;
     for (const e of events) {
-      if (
-        e.type === "pipeline.completed" &&
-        e.result === "success" &&
-        (e.ts_epoch || 0) >= oneDayAgo
-      ) {
-        completedLast24h++;
-      }
+      if (e.type === "pipeline.completed" && e.result === "success" && (e.ts_epoch || 0) >= oneDayAgo) completedLast24h++;
     }
     const currentRate = Math.round((completedLast24h / 24) * 100) / 100;
-    const estimatedClearTime =
-      currentRate > 0
-        ? `${Math.round(queued / currentRate)}h`
-        : queued > 0
-          ? "unknown"
-          : "0h";
-
-    return new Response(
-      JSON.stringify({
-        queueDepth: queued,
-        currentRate,
-        estimatedClearTime,
-      }),
-      { headers: { "Content-Type": "application/json", ...CORS_HEADERS } },
-    );
+    const estimatedClearTime = currentRate > 0 ? `${Math.round(queued / currentRate)}h` : queued > 0 ? "unknown" : "0h";
+    return new Response(JSON.stringify(buildCapacityResponse({ queueDepth: queued, currentRate, estimatedClearTime })), {
+      headers: { "Content-Type": "application/json", ...CORS_HEADERS },
+    });
   }
 
   // ── Phase 5: Alerts + Bulk Actions + Emergency ──────────────
@@ -4648,16 +4397,12 @@ async function routeRequest(
     }
   }
 
-  // GET /api/join-tokens — List join token metadata only (raw tokens are shown once on creation)
-  if (pathname === "/api/join-tokens" && req.method === "GET") {
+  // GET /api/join-token(s) — List join token metadata only (raw tokens are shown once on creation)
+  if ((pathname === "/api/join-token" || pathname === "/api/join-tokens") && req.method === "GET") {
     try {
       const tokens = sanitizeJoinTokenMetadata(readJoinTokensFile());
-      return new Response(JSON.stringify(tokens), {
-        headers: {
-          "Content-Type": "application/json",
-          "Cache-Control": "no-store",
-          ...CORS_HEADERS,
-        },
+      return new Response(JSON.stringify({ tokens }), {
+        headers: { "Content-Type": "application/json", "Cache-Control": "no-store", ...CORS_HEADERS },
       });
     } catch (err) {
       return new Response(JSON.stringify({ error: String(err) }), {
@@ -4694,28 +4439,15 @@ async function routeRequest(
           const state = JSON.parse(readFileSync(DAEMON_STATE, "utf-8"));
           pid = state.pid || 0;
         }
-      } catch {
-        // state file may be corrupt
-      }
+      } catch { /* state file may be corrupt */ }
       if (pid > 0) {
-        try {
-          signalPid(pid, "SIGTERM");
-        } catch {
-          // process may already be gone
-        }
+        try { signalPid(pid, "SIGTERM"); } catch { /* process may already be gone */ }
       }
-      // Also try the daemon stop command
-      try {
-        stopLocalDaemon();
-      } catch {
-        // may fail if already stopped
-      }
-      return new Response(
-        JSON.stringify({ ok: true, action: "stopped", pid }),
-        {
-          headers: { "Content-Type": "application/json", ...CORS_HEADERS },
-        },
-      );
+      try { stopLocalDaemon(); } catch { /* may fail if already stopped */ }
+      appendAuditLog("daemon-control", { op: "stop", pid, actor: auditActor(req) });
+      return new Response(JSON.stringify({ ok: true, action: "stopped", pid }), {
+        headers: { "Content-Type": "application/json", ...CORS_HEADERS },
+      });
     } catch (err) {
       return new Response(JSON.stringify({ ok: false, error: String(err) }), {
         status: 500,
@@ -4732,17 +4464,12 @@ async function routeRequest(
       if (!existsSync(dir)) mkdirSync(dir, { recursive: true });
       const wasPaused = existsSync(flagPath);
       if (!wasPaused) {
-        writeFileSync(
-          flagPath,
-          JSON.stringify({ paused: true, at: new Date().toISOString() }),
-        );
+        writeFileSync(flagPath, JSON.stringify({ paused: true, at: new Date().toISOString(), actor: auditActor(req) }));
       }
-      return new Response(
-        JSON.stringify({ ok: true, action: "paused", wasPaused }),
-        {
-          headers: { "Content-Type": "application/json", ...CORS_HEADERS },
-        },
-      );
+      appendAuditLog("daemon-control", { op: "pause", wasPaused, actor: auditActor(req) });
+      return new Response(JSON.stringify({ ok: true, action: "paused", wasPaused }), {
+        headers: { "Content-Type": "application/json", ...CORS_HEADERS },
+      });
     } catch (err) {
       return new Response(JSON.stringify({ ok: false, error: String(err) }), {
         status: 500,
@@ -4755,9 +4482,8 @@ async function routeRequest(
   if (pathname === "/api/daemon/resume" && req.method === "POST") {
     try {
       const flagPath = join(HOME, ".shipwright", "daemon-pause.flag");
-      if (existsSync(flagPath)) {
-        unlinkSync(flagPath);
-      }
+      if (existsSync(flagPath)) unlinkSync(flagPath);
+      appendAuditLog("daemon-control", { op: "resume", actor: auditActor(req) });
       return new Response(JSON.stringify({ ok: true, action: "resumed" }), {
         headers: { "Content-Type": "application/json", ...CORS_HEADERS },
       });
@@ -4782,7 +4508,13 @@ async function routeRequest(
       const body = (await req.json()) as Partial<NotificationConfig>;
       const current = loadNotificationConfig();
       if (body.enabled !== undefined) current.enabled = body.enabled;
-      if (body.webhooks) current.webhooks = body.webhooks;
+      if (body.webhooks) {
+        for (const wh of body.webhooks) {
+          const check = validateWebhookUrl(wh.url || "");
+          if (!check.ok) throw new Error(check.error);
+        }
+        current.webhooks = body.webhooks;
+      }
       saveNotificationConfig(current);
       return new Response(JSON.stringify({ ok: true, config: current }), {
         headers: { "Content-Type": "application/json", ...CORS_HEADERS },
@@ -4798,16 +4530,14 @@ async function routeRequest(
   // POST /api/notifications/webhook — Add a single webhook
   if (pathname === "/api/notifications/webhook" && req.method === "POST") {
     try {
-      const body = (await req.json()) as {
-        url: string;
-        label?: string;
-        events?: string[];
-      };
+      const body = (await req.json()) as { url: string; label?: string; events?: string[] };
       if (!body.url) throw new Error("url is required");
+      const check = validateWebhookUrl(body.url);
+      if (!check.ok) throw new Error(check.error);
       const config = loadNotificationConfig();
       config.webhooks.push({
-        url: body.url,
-        label: body.label || new URL(body.url).hostname,
+        url: check.url,
+        label: body.label || new URL(check.url).hostname,
         events: body.events || ["all"],
         created_at: new Date().toISOString(),
       });
@@ -4980,24 +4710,15 @@ async function routeRequest(
         (p: any) =>
           !(p.issue === issueNum && (!body.stage || p.stage === body.stage)),
       );
+      const actor = auditActor(req);
       // Write approval signal to worktree
       const worktreeBase = findWorktreeBase(issueNum);
       if (worktreeBase) {
-        const artifactsDir = join(
-          worktreeBase,
-          ".claude",
-          "pipeline-artifacts",
-        );
-        if (!existsSync(artifactsDir))
-          mkdirSync(artifactsDir, { recursive: true });
+        const artifactsDir = join(worktreeBase, ".claude", "pipeline-artifacts");
+        if (!existsSync(artifactsDir)) mkdirSync(artifactsDir, { recursive: true });
         writeFileSync(
           join(artifactsDir, "human-approval.txt"),
-          JSON.stringify({
-            approved: true,
-            stage: body.stage,
-            approver: body.approver || "dashboard-user",
-            timestamp: new Date().toISOString(),
-          }),
+          JSON.stringify({ approved: true, stage: body.stage, approver: actor, timestamp: new Date().toISOString() }),
         );
       }
       const dir = join(HOME, ".shipwright");
@@ -5005,12 +4726,7 @@ async function routeRequest(
       const tmp = configPath + ".tmp";
       writeFileSync(tmp, JSON.stringify(current, null, 2));
       renameSync(tmp, configPath);
-      // Log the approval for audit
-      appendAuditLog("approval", {
-        issue: issueNum,
-        stage: body.stage,
-        approver: body.approver || "dashboard-user",
-      });
+      appendAuditLog("approval", { issue: issueNum, stage: body.stage, approver: actor });
       return new Response(JSON.stringify({ ok: true }), {
         headers: { "Content-Type": "application/json", ...CORS_HEADERS },
       });
@@ -5023,49 +4739,25 @@ async function routeRequest(
   }
 
   // POST /api/approval-gates/:issue/reject — Reject a stage transition
-  if (
-    /^\/api\/approval-gates\/\d+\/reject$/.test(pathname) &&
-    req.method === "POST"
-  ) {
+  if (/^\/api\/approval-gates\/\d+\/reject$/.test(pathname) && req.method === "POST") {
     const issueNum = parseInt(pathname.split("/")[3] || "0");
     try {
-      const body = (await req.json()) as {
-        stage?: string;
-        reason?: string;
-        approver?: string;
-      };
+      const body = (await req.json()) as { stage?: string; reason?: string; approver?: string };
       const configPath = join(HOME, ".shipwright", "approval-gates.json");
       const current = existsSync(configPath)
-        ? JSON.parse(
-            readFileOr(
-              configPath,
-              '{"enabled":false,"stages":[],"pending":[]}',
-            ),
-          )
+        ? JSON.parse(readFileOr(configPath, '{"enabled":false,"stages":[],"pending":[]}'))
         : { enabled: false, stages: [], pending: [] };
       current.pending = (current.pending || []).filter(
-        (p: any) =>
-          !(p.issue === issueNum && (!body.stage || p.stage === body.stage)),
+        (p: any) => !(p.issue === issueNum && (!body.stage || p.stage === body.stage)),
       );
-      // Write rejection signal
+      const actor = auditActor(req);
       const worktreeBase = findWorktreeBase(issueNum);
       if (worktreeBase) {
-        const artifactsDir = join(
-          worktreeBase,
-          ".claude",
-          "pipeline-artifacts",
-        );
-        if (!existsSync(artifactsDir))
-          mkdirSync(artifactsDir, { recursive: true });
+        const artifactsDir = join(worktreeBase, ".claude", "pipeline-artifacts");
+        if (!existsSync(artifactsDir)) mkdirSync(artifactsDir, { recursive: true });
         writeFileSync(
           join(artifactsDir, "human-approval.txt"),
-          JSON.stringify({
-            approved: false,
-            stage: body.stage,
-            reason: body.reason,
-            approver: body.approver || "dashboard-user",
-            timestamp: new Date().toISOString(),
-          }),
+          JSON.stringify({ approved: false, stage: body.stage, reason: body.reason, approver: actor, timestamp: new Date().toISOString() }),
         );
       }
       const dir = join(HOME, ".shipwright");
@@ -5073,11 +4765,7 @@ async function routeRequest(
       const tmp = configPath + ".tmp";
       writeFileSync(tmp, JSON.stringify(current, null, 2));
       renameSync(tmp, configPath);
-      appendAuditLog("rejection", {
-        issue: issueNum,
-        stage: body.stage,
-        reason: body.reason,
-      });
+      appendAuditLog("rejection", { issue: issueNum, stage: body.stage, reason: body.reason, approver: actor });
       return new Response(JSON.stringify({ ok: true }), {
         headers: { "Content-Type": "application/json", ...CORS_HEADERS },
       });
@@ -5098,24 +4786,9 @@ async function routeRequest(
       : {
           enabled: false,
           rules: [
-            {
-              name: "test_coverage",
-              operator: ">=",
-              threshold: 80,
-              unit: "%",
-            },
-            {
-              name: "lint_errors",
-              operator: "<=",
-              threshold: 0,
-              unit: "errors",
-            },
-            {
-              name: "type_errors",
-              operator: "<=",
-              threshold: 0,
-              unit: "errors",
-            },
+            { name: "test_coverage", operator: ">=", threshold: 80, unit: "%" },
+            { name: "lint_errors", operator: "<=", threshold: 0, unit: "errors" },
+            { name: "type_errors", operator: "<=", threshold: 0, unit: "errors" },
           ],
         };
     return new Response(JSON.stringify(config), {
@@ -5145,25 +4818,15 @@ async function routeRequest(
   }
 
   // GET /api/pipeline/:issue/quality — Get quality metrics for a pipeline
-  if (
-    /^\/api\/pipeline\/\d+\/quality$/.test(pathname) &&
-    req.method === "GET"
-  ) {
+  if (/^\/api\/pipeline\/\d+\/quality$/.test(pathname) && req.method === "GET") {
     const issueNum = parseInt(pathname.split("/")[3] || "0");
     const worktreeBase = findWorktreeBase(issueNum);
     const quality: Record<string, unknown> = {
-      test_coverage: null,
-      lint_errors: null,
-      type_errors: null,
-      tests_passing: null,
-      tests_total: null,
+      test_coverage: null, lint_errors: null, type_errors: null, tests_passing: null, tests_total: null,
     };
 
     if (worktreeBase) {
-      // Check for quality metrics in artifacts
       const artifactsDir = join(worktreeBase, ".claude", "pipeline-artifacts");
-
-      // Test results
       const testResultsPath = join(artifactsDir, "test-results.json");
       if (existsSync(testResultsPath)) {
         try {
@@ -5173,18 +4836,13 @@ async function routeRequest(
           quality.test_coverage = tr.coverage ?? null;
         } catch {}
       }
-
-      // Coverage file
       const coveragePath = join(artifactsDir, "coverage.json");
       if (existsSync(coveragePath) && quality.test_coverage === null) {
         try {
           const cov = JSON.parse(readFileOr(coveragePath, "{}"));
-          quality.test_coverage =
-            cov.total?.lines?.pct ?? cov.percentage ?? null;
+          quality.test_coverage = cov.total?.lines?.pct ?? cov.percentage ?? null;
         } catch {}
       }
-
-      // Lint results
       const lintPath = join(artifactsDir, "lint-results.json");
       if (existsSync(lintPath)) {
         try {
@@ -5192,8 +4850,6 @@ async function routeRequest(
           quality.lint_errors = lint.errorCount ?? lint.errors ?? null;
         } catch {}
       }
-
-      // Type check results
       const typePath = join(artifactsDir, "type-check.json");
       if (existsSync(typePath)) {
         try {
@@ -5203,7 +4859,6 @@ async function routeRequest(
       }
     }
 
-    // Check quality rules
     const configPath = join(HOME, ".shipwright", "quality-gates.json");
     const gateConfig = existsSync(configPath)
       ? JSON.parse(readFileOr(configPath, '{"enabled":false,"rules":[]}'))
@@ -5213,32 +4868,27 @@ async function routeRequest(
     if (gateConfig.enabled && gateConfig.rules) {
       for (const rule of gateConfig.rules) {
         const value = quality[rule.name as string];
-        let passed = true;
+        let passed = false;
         if (value !== null && value !== undefined) {
+          passed = true;
           const numVal = Number(value);
           if (rule.operator === ">=" && numVal < rule.threshold) passed = false;
           if (rule.operator === "<=" && numVal > rule.threshold) passed = false;
           if (rule.operator === ">" && numVal <= rule.threshold) passed = false;
           if (rule.operator === "<" && numVal >= rule.threshold) passed = false;
-        } else {
-          passed = true; // Can't evaluate = pass by default
         }
         results.push({ ...rule, value, passed });
       }
     }
 
-    return new Response(
-      JSON.stringify({ quality, gates: gateConfig, results }),
-      {
-        headers: { "Content-Type": "application/json", ...CORS_HEADERS },
-      },
-    );
+    return new Response(JSON.stringify({ quality, gates: gateConfig, results }), {
+      headers: { "Content-Type": "application/json", ...CORS_HEADERS },
+    });
   }
 
   // GET /api/daemon/config — Return daemon configuration
   if (pathname === "/api/daemon/config" && req.method === "GET") {
     try {
-      // Look for daemon-config.json in common locations
       const configPaths = [
         join(process.cwd(), ".claude", "daemon-config.json"),
         join(HOME, ".claude", "daemon-config.json"),
@@ -5250,19 +4900,12 @@ async function routeRequest(
           break;
         }
       }
-      // Add budget info
-      let budget: Record<string, unknown> = {};
+      let rawBudget: Record<string, unknown> = {};
       try {
-        if (existsSync(BUDGET_FILE)) {
-          budget = JSON.parse(readFileSync(BUDGET_FILE, "utf-8"));
-        }
-      } catch {
-        // no budget set
-      }
-      // Check pause state
-      const pauseFlag = join(HOME, ".shipwright", "daemon-pause.flag");
-      const paused = existsSync(pauseFlag);
-
+        if (existsSync(BUDGET_FILE)) rawBudget = JSON.parse(readFileSync(BUDGET_FILE, "utf-8"));
+      } catch { /* no budget set */ }
+      const budget = normalizeBudgetView(rawBudget, getCostInfo().today_spent);
+      const paused = existsSync(join(HOME, ".shipwright", "daemon-pause.flag"));
       return new Response(JSON.stringify({ config, budget, paused }), {
         headers: { "Content-Type": "application/json", ...CORS_HEADERS },
       });
@@ -5278,12 +4921,10 @@ async function routeRequest(
   if (pathname === "/api/daemon/patrol" && req.method === "POST") {
     try {
       triggerDaemonPatrol();
-      return new Response(
-        JSON.stringify({ ok: true, action: "patrol_triggered" }),
-        {
-          headers: { "Content-Type": "application/json", ...CORS_HEADERS },
-        },
-      );
+      appendAuditLog("daemon-control", { op: "patrol", actor: auditActor(req) });
+      return new Response(JSON.stringify({ ok: true, action: "patrol_triggered" }), {
+        headers: { "Content-Type": "application/json", ...CORS_HEADERS },
+      });
     } catch (err) {
       return new Response(JSON.stringify({ ok: false, error: String(err) }), {
         status: 500,
@@ -5441,22 +5082,12 @@ async function routeRequest(
     try {
       let events: unknown[] = [];
       if (existsSync(TEAM_EVENTS_FILE)) {
-        const lines = readFileSync(TEAM_EVENTS_FILE, "utf-8")
-          .trim()
-          .split("\n")
-          .filter(Boolean);
-        const recent = lines.slice(-100);
-        events = recent
-          .map((line) => {
-            try {
-              return JSON.parse(line);
-            } catch {
-              return null;
-            }
-          })
+        const lines = readFileSync(TEAM_EVENTS_FILE, "utf-8").trim().split("\n").filter(Boolean);
+        events = lines.slice(-100)
+          .map((line) => { try { return JSON.parse(line); } catch { return null; } })
           .filter(Boolean);
       }
-      return new Response(JSON.stringify(events), {
+      return new Response(JSON.stringify({ events }), {
         headers: { "Content-Type": "application/json", ...CORS_HEADERS },
       });
     } catch (err) {
@@ -5479,13 +5110,10 @@ async function routeRequest(
         headers: { "Content-Type": "application/json", ...CORS_HEADERS },
       });
     } catch (err) {
-      return new Response(
-        JSON.stringify({ approved: false, error: String(err) }),
-        {
-          status: 500,
-          headers: { "Content-Type": "application/json", ...CORS_HEADERS },
-        },
-      );
+      return new Response(JSON.stringify({ approved: false, error: String(err) }), {
+        status: 500,
+        headers: { "Content-Type": "application/json", ...CORS_HEADERS },
+      });
     }
   }
 
@@ -5512,20 +5140,9 @@ async function routeRequest(
       const body = (await req.json()) as any;
       const dir = join(HOME, ".shipwright");
       if (!existsSync(dir)) mkdirSync(dir, { recursive: true });
-
-      const event = {
-        ...body,
-        from_developer: "github-actions",
-        from_machine: "ci",
-        received_at: new Date().toISOString(),
-      };
+      const event = { ...body, from_developer: "github-actions", from_machine: "ci", received_at: new Date().toISOString() };
       appendFileSync(TEAM_EVENTS_FILE, JSON.stringify(event) + "\n");
-
-      // Broadcast to dashboard clients
-      if (wsClients.size > 0) {
-        broadcastToClients(getFleetState());
-      }
-
+      if (wsClients.size > 0) broadcastToClients(getFleetState());
       return new Response(JSON.stringify({ ok: true }), {
         headers: { "Content-Type": "application/json", ...CORS_HEADERS },
       });
@@ -5540,42 +5157,30 @@ async function routeRequest(
   // POST /api/team/invite — Generate a team invite token
   if (pathname === "/api/team/invite" && req.method === "POST") {
     try {
+      let rawHours = 24;
+      try {
+        const body = (await req.json()) as { expires_hours?: number };
+        if (typeof body?.expires_hours === "number" && Number.isFinite(body.expires_hours)) {
+          rawHours = Math.max(1, Math.min(168, Math.round(body.expires_hours)));
+        }
+      } catch { /* empty body -> default 24h */ }
       const token = crypto.randomUUID();
       const now = new Date();
-      const expires = new Date(now.getTime() + 24 * 60 * 60 * 1000); // 24h
-      inviteTokens.set(token, {
-        token,
-        created_at: now.toISOString(),
-        expires_at: expires.toISOString(),
-      });
+      const expires = new Date(now.getTime() + rawHours * 60 * 60 * 1000);
+      inviteTokens.set(token, { token, created_at: now.toISOString(), expires_at: expires.toISOString() });
       saveInviteTokens();
 
       const dashboardUrl = validateDashboardUrl(`${url.protocol}//${url.host}`);
       if (!dashboardUrl) {
-        return new Response(
-          JSON.stringify({ error: "invalid dashboard host" }),
-          {
-            status: 400,
-            headers: { "Content-Type": "application/json", ...CORS_HEADERS },
-          },
-        );
+        return new Response(JSON.stringify({ error: "invalid dashboard host" }), {
+          status: 400,
+          headers: { "Content-Type": "application/json", ...CORS_HEADERS },
+        });
       }
       const command = teamJoinCommand(dashboardUrl);
-
       return new Response(
-        JSON.stringify({
-          token,
-          join_url: dashboardUrl,
-          command,
-          expires_at: expires.toISOString(),
-        }),
-        {
-          headers: {
-            "Content-Type": "application/json",
-            "Cache-Control": "no-store",
-            ...CORS_HEADERS,
-          },
-        },
+        JSON.stringify({ token, join_url: dashboardUrl, command, expires_at: expires.toISOString(), expires_hours: rawHours }),
+        { headers: { "Content-Type": "application/json", "Cache-Control": "no-store", ...CORS_HEADERS } },
       );
     } catch (err) {
       return new Response(JSON.stringify({ error: String(err) }), {

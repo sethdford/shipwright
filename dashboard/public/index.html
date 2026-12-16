@@ -320,6 +320,9 @@
             </div>
           </section>
 
+          <!-- Factory Economics (DX Core 4 + DORA 5th Metric) -->
+          <div id="factory-economics-strip" class="factory-economics-strip"></div>
+
           <!-- Daemon Control Bar -->
           <div class="daemon-control-bar" id="daemon-control-bar">
             <div class="daemon-control-status">
@@ -639,6 +642,12 @@
             <button class="load-more-btn" id="load-more-btn">Load more</button>
           </div>
         </div>
+        <section class="view-section" aria-labelledby="h-safety-audit">
+          <h3 class="sub-head" id="h-safety-audit">Operator audit log</h3>
+          <div id="safety-audit-log">
+            <div class="empty-state"><p>Loading audit log...</p></div>
+          </div>
+        </section>
         <div class="view-section" id="panel-quality">
           <div class="empty-state"><p>Loading quality data...</p></div>
         </div>
@@ -655,7 +664,7 @@
         <div class="dest-head">
           <h2>Cost and DORA</h2>
           <p class="dest-meta">
-            Spend, throughput, stage performance and delivery metrics.
+            Spend, unit economics, 5 DORA metrics, stage performance and delivery insights.
           </p>
         </div>
         <div class="view-section" id="panel-metrics">
@@ -694,6 +703,12 @@
               </div>
             </div>
 
+            <!-- DX Core 4 / Factory Economics -->
+            <div class="metric-card metric-card-wide">
+              <span class="metric-label">Factory economics (DX Core 4)</span>
+              <div id="factory-economics-card"></div>
+            </div>
+
             <!-- Stage duration breakdown -->
             <div class="metric-card metric-card-wide">
               <span class="metric-label">Stage duration breakdown</span>
@@ -710,7 +725,7 @@
               </div>
             </div>
 
-            <!-- DORA Grades -->
+            <!-- DORA Grades (5 metrics) -->
             <div
               class="metric-card metric-card-wide"
               id="dora-grades-container"

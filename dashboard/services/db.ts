@@ -43,7 +43,7 @@ export function dbQueryEvents(since?: number, limit = 200): DaemonEvent[] {
          FROM events WHERE ts_epoch >= ? ORDER BY ts_epoch DESC LIMIT ?`,
       )
       .all(cutoff, limit) as Array<Record<string, unknown>>;
-    return rows.map((r) => {
+    return rows.reverse().map((r) => {
       const base: DaemonEvent = {
         ts: r.ts as string,
         ts_epoch: r.ts_epoch as number,

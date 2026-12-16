@@ -17,6 +17,7 @@ import { clock } from "./ui/states";
 import { actionBlockReason, canAct, guardAction, markRoleUnavailable } from "./ui/guard";
 import { setupNotificationsModal, confirmAbort, pausedRuns, sendRunAction } from "./modal";
 import { brakeBlockReason, brakeClick, brakeEngaged, forgetIntake, renderBrakeBody, setupBrake } from "./brake";
+import { syncDaemonBadgeFromFleet, updateBreakerPill } from "../views/factory-panels";
 import type { FleetState, DaemonConfig } from "../types/api";
 
 let soundEnabled = false;
@@ -98,19 +99,20 @@ export function initialsFor(name: string): string {
   return (parts[0][0] + parts[parts.length - 1][0]).toUpperCase();
 }
 
-function applyRoleRestrictions(role: string): void {
+function applyRoleRestrictions(role: string, isAdmin?: boolean): void {
+  if (!isAdmin && role !== "admin") {
+    const dbg = document.getElementById("admin-debug-panel");
+    if (dbg) {
+      dbg.hidden = true;
+      const prev = dbg.previousElementSibling as HTMLElement | null;
+      if (prev?.classList.contains("section-header")) prev.hidden = true;
+    }
+  }
   if (role !== "viewer") return;
   const selectors = [
-    "#emergency-brake",
-    "#daemon-btn-start",
-    "#daemon-btn-stop",
-    "#daemon-btn-pause",
-    "#daemon-btn-patrol",
-    "#btn-add-machine",
-    "#btn-join-link",
-    "#btn-create-invite",
-    ".pipeline-checkbox",
-    ".bulk-actions",
+    "#emergency-brake", "#daemon-btn-start", "#daemon-btn-stop", "#daemon-btn-pause",
+    "#daemon-btn-patrol", "#btn-add-machine", "#btn-join-link", "#btn-create-invite",
+    ".pipeline-checkbox", ".bulk-actions",
   ];
   for (const sel of selectors) {
     document.querySelectorAll<HTMLElement>(sel).forEach((el) => (el.style.display = "none"));
@@ -129,11 +131,10 @@ function fetchUser(): void {
       const initials = document.getElementById("avatar-initials");
       if (initials) initials.textContent = initialsFor(name);
       document.getElementById("user-avatar")?.setAttribute("aria-label", `Account: ${name}`);
-      if (user.role) applyRoleRestrictions(user.role);
+      if (user.role) applyRoleRestrictions(user.role, user.isAdmin);
       syncActionControls();
     })
     .catch(() => {
-      // Fail closed: without a role, no action is offered.
       markRoleUnavailable();
       syncActionControls();
     });
@@ -246,8 +247,10 @@ function setupConnectionStatus(): void {
     conn.disconnectedAt = connected ? null : Date.now();
     renderConnection();
   });
-  store.subscribe("fleetState", () => {
+  store.subscribe("fleetState", (data) => {
     conn.lastDataAt = Date.now();
+    if (data?.breaker) updateBreakerPill(data.breaker);
+    if (data?.daemon) syncDaemonBadgeFromFleet(data);
     syncActionControls();
   });
   store.subscribe("currentUser", () => {
@@ -285,11 +288,6 @@ function renderConnection(): void {
   if (banner && !conn.connected) banner.textContent = bannerText(state, conn);
   syncActionControls();
 }
-
-// The breaker pill is static markup in index.html: the dashboard server does not expose
-// circuit-breaker state yet, so the pill says "not reported" instead of guessing.
-
-// ── Emergency brake (brake.ts) ─────────────────────────────────────────
 
 export function updateEmergencyBrakeVisibility(_data: FleetState): void {
   const dlg = document.getElementById("emergency-modal") as HTMLDialogElement | null;
@@ -578,12 +576,11 @@ async function daemonControlAction(action: string): Promise<void> {
 function updateDaemonControlBar(data: DaemonConfig): void {
   const badge = document.getElementById("daemon-status-badge");
   if (!badge) return;
-  const pauseBtn = document.getElementById("daemon-btn-pause");
-  // The server reports the intake pause flag, not whether the daemon process is running.
-  badge.dataset.state = data.paused ? "paused" : "unknown";
-  if (data.paused) setPill(badge, "warn", GLYPHS.half, "Intake paused");
-  else setPill(badge, "neutral", GLYPHS.unknown, "Daemon: not reported");
-  if (pauseBtn) pauseBtn.textContent = data.paused ? "Resume intake" : "Pause intake";
+  const fleet = store.get("fleetState");
+  syncDaemonBadgeFromFleet({
+    daemon: { running: fleet?.daemon?.running, paused: Boolean(data.paused) },
+    breaker: fleet?.breaker ? { ...fleet.breaker, paused: Boolean(data.paused) } : undefined,
+  });
 
   const cfg = (data.config ?? {}) as Record<string, unknown>;
   const set = (id: string, v: unknown) => {

@@ -85,6 +85,7 @@ export function renderDoraGrades(
     { key: "lead_time", label: "Lead Time" },
     { key: "cfr", label: "Change Failure Rate" },
     { key: "mttr", label: "Mean Time to Recovery" },
+    { key: "rework_rate", label: "Rework Rate" },
   ];
 
   let html = '<div class="dora-grades-row">';
