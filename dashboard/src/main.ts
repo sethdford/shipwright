@@ -25,14 +25,9 @@ import { machinesView } from "./views/machines";
 import { insightsView } from "./views/insights";
 import { teamView } from "./views/team";
 
-// New visualization views (lazy-loaded when tabs exist)
-import { fleetMapView } from "./views/fleet-map";
-import { pipelineTheaterView } from "./views/pipeline-theater";
-import { agentCockpitView } from "./views/agent-cockpit";
-import { shipyardView } from "./views/shipyard";
 import { qualityView } from "./views/quality";
 
-// Register all views
+// Register all active views (retired legacy hashes show their HTML retirement notice)
 registerView("overview", overviewView);
 registerView("agents", agentsView);
 registerView("pipelines", pipelinesView);
@@ -42,10 +37,6 @@ registerView("metrics", metricsView);
 registerView("machines", machinesView);
 registerView("insights", insightsView);
 registerView("team", teamView);
-registerView("fleet-map", fleetMapView);
-registerView("pipeline-theater", pipelineTheaterView);
-registerView("agent-cockpit", agentCockpitView);
-registerView("shipyard", shipyardView);
 registerView("quality", qualityView);
 
 // Setup header (user menu, daemon control, emergency brake)

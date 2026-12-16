@@ -1,0 +1,124 @@
+import { existsSync, readFileSync } from "fs";
+
+export interface CostSummary {
+  total_spent: number;
+  today_spent: number;
+  daily_budget: number;
+  pct_used: number;
+}
+
+export interface CostEventLike {
+  type: string;
+  issue?: number;
+  cost_usd?: number;
+  ts_epoch?: number;
+}
+
+interface CostFileEntry {
+  cost_usd?: number;
+  ts_epoch?: number;
+  issue?: number;
+}
+
+function round2(n: number): number {
+  return Math.round(n * 100) / 100;
+}
+
+function readCostEntries(costsFile: string): CostFileEntry[] {
+  if (!existsSync(costsFile)) return [];
+  try {
+    const data = JSON.parse(readFileSync(costsFile, "utf-8"));
+    return Array.isArray(data?.entries) ? (data.entries as CostFileEntry[]) : [];
+  } catch {
+    return [];
+  }
+}
+
+function readDailyBudget(budgetFile: string): number {
+  if (!existsSync(budgetFile)) return 0;
+  try {
+    const data = JSON.parse(readFileSync(budgetFile, "utf-8"));
+    return Number(data?.daily_budget_usd) || 0;
+  } catch {
+    return 0;
+  }
+}
+
+function sumCostRecords(
+  records: Array<{ cost_usd?: number; ts_epoch?: number }>,
+  cutoff: number,
+): { todaySpent: number; totalSpent: number } {
+  let todaySpent = 0;
+  let totalSpent = 0;
+  for (const e of records) {
+    const usd = Number(e.cost_usd) || 0;
+    totalSpent += usd;
+    if ((Number(e.ts_epoch) || 0) >= cutoff) todaySpent += usd;
+  }
+  return { todaySpent, totalSpent };
+}
+
+export function buildCostSummary(opts: {
+  costsFile: string;
+  budgetFile: string;
+  dbToday?: { total: number; count: number } | null;
+  dbTotal?: number | null;
+  dbDailyBudget?: number | null;
+  events?: CostEventLike[];
+}): CostSummary {
+  if (opts.dbToday && (opts.dbToday.count > 0 || opts.dbToday.total > 0)) {
+    const todaySpent = round2(opts.dbToday.total);
+    const totalSpent = round2(Math.max(todaySpent, Number(opts.dbTotal) || 0));
+    const dailyBudget = Number(opts.dbDailyBudget) || 0;
+    return {
+      total_spent: totalSpent,
+      today_spent: todaySpent,
+      daily_budget: dailyBudget,
+      pct_used: dailyBudget > 0 ? round2((todaySpent / dailyBudget) * 100) : 0,
+    };
+  }
+  const todayMidnight = new Date();
+  todayMidnight.setUTCHours(0, 0, 0, 0);
+  const cutoff = Math.floor(todayMidnight.getTime() / 1000);
+  const entries = readCostEntries(opts.costsFile);
+  const records =
+    entries.length > 0
+      ? entries
+      : (opts.events || []).filter(
+          (e) => e.type === "pipeline.cost" || e.type === "cost.record",
+        );
+  const { todaySpent, totalSpent } = sumCostRecords(records, cutoff);
+  const dailyBudget = readDailyBudget(opts.budgetFile);
+  const roundedToday = round2(todaySpent);
+  return {
+    total_spent: round2(totalSpent),
+    today_spent: roundedToday,
+    daily_budget: dailyBudget,
+    pct_used: dailyBudget > 0 ? round2((roundedToday / dailyBudget) * 100) : 0,
+  };
+}
+
+export function sumIssueCosts(
+  events: CostEventLike[],
+  costsFile: string,
+): Record<number, number> {
+  const fromCostEvents: Record<number, number> = {};
+  const fromStages: Record<number, number> = {};
+  for (const e of events) {
+    if (!e.issue || e.issue <= 0) continue;
+    const usd = Number(e.cost_usd) || 0;
+    if (usd <= 0) continue;
+    if (e.type === "pipeline.cost" || e.type === "cost.record") {
+      fromCostEvents[e.issue] = round2((fromCostEvents[e.issue] || 0) + usd);
+    } else if (e.type === "stage.completed") {
+      fromStages[e.issue] = round2((fromStages[e.issue] || 0) + usd);
+    }
+  }
+  const fromFile: Record<number, number> = {};
+  for (const e of readCostEntries(costsFile)) {
+    const issue = Number(e.issue) || 0;
+    if (issue <= 0) continue;
+    fromFile[issue] = round2((fromFile[issue] || 0) + (Number(e.cost_usd) || 0));
+  }
+  return { ...fromStages, ...fromCostEvents, ...fromFile };
+}

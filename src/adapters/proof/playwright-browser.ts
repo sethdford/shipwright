@@ -1,4 +1,4 @@
-import { mkdtempSync, readFileSync, rmSync } from "node:fs";
+import { existsSync, mkdtempSync, readFileSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import {
@@ -47,13 +47,23 @@ interface Playwright {
 
 export type PlaywrightLoader = () => Promise<Playwright | null>;
 
+const SYSTEM_CHROMIUM_PATHS = [
+  "/usr/bin/chromium",
+  "/usr/bin/chromium-browser",
+  "/usr/bin/google-chrome",
+  "/usr/bin/google-chrome-stable",
+  "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome",
+];
+
 const defaultLoader: PlaywrightLoader = async () => {
-  try {
-    const name = "playwright";
-    return (await import(name)) as Playwright;
-  } catch {
-    return null;
+  for (const name of ["playwright", "playwright-core"]) {
+    try {
+      return (await import(name)) as Playwright;
+    } catch {
+      /* try next package */
+    }
   }
+  return null;
 };
 
 const LOCAL = new Set(["localhost", "127.0.0.1", "[::1]", "::1", "0.0.0.0", "[::]", "::"]);
@@ -126,9 +136,17 @@ export class PlaywrightBrowser implements BrowserDriver {
     }
   }
 
-  private launch(pw: Playwright): Promise<PwBrowser> {
-    const path = this.executablePath ? { executablePath: this.executablePath } : {};
-    return pw.chromium.launch({ headless: true, ...path });
+  private async launch(pw: Playwright): Promise<PwBrowser> {
+    if (this.executablePath) {
+      return pw.chromium.launch({ headless: true, executablePath: this.executablePath });
+    }
+    try {
+      return await pw.chromium.launch({ headless: true });
+    } catch (firstErr) {
+      const sys = SYSTEM_CHROMIUM_PATHS.find((p) => existsSync(p));
+      if (!sys) throw firstErr;
+      return pw.chromium.launch({ headless: true, executablePath: sys });
+    }
   }
 
   private async fence(context: PwContext, req: BrowseRequest, blocked: string[]): Promise<void> {

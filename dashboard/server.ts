@@ -89,6 +89,7 @@ import {
   buildStagePerfResponse, computeFactoryEconomics, enrichQueueItem,
   normalizeBudgetView, validateWebhookUrl, type FactoryEconomics,
 } from "./services/metrics-transforms.js";
+import { buildCostSummary, sumIssueCosts } from "./services/cost-summary.js";
 import { Database } from "bun:sqlite";
 
 // ─── Config ──────────────────────────────────────────────────────────
@@ -282,7 +283,6 @@ interface Pipeline {
   stagesDone: string[];
   linesWritten: number;
   testsPassing: boolean;
-  /** Not populated today; the predictions route reads it (so it is always 0). */
   cost?: number;
 }
 
@@ -1191,27 +1191,21 @@ function getFleetState(): FleetState {
     }
   }
 
-  // Build stage history per issue + pipeline metrics
   const issueStages: Record<number, string[]> = {};
   for (const e of events) {
     if (e.issue && e.issue > 0 && e.type === "stage.completed") {
-      if (!issueStages[e.issue]) issueStages[e.issue] = [];
-      issueStages[e.issue].push(e.stage || "");
-    }
-    if (e.type === "pipeline.completed") {
+      (issueStages[e.issue] ??= []).push(e.stage || "");
+    } else if (e.type === "pipeline.completed") {
       if (e.result === "success") state.metrics.completed++;
       else state.metrics.failed++;
     }
   }
+  const issueCosts = sumIssueCosts(events, COSTS_FILE);
   for (const p of state.pipelines) {
     if (issueStages[p.issue]) p.stagesDone = issueStages[p.issue];
+    if (issueCosts[p.issue]) p.cost = issueCosts[p.issue];
   }
-
-  // Add team data if any developers are connected
-  if (developerRegistry.size > 0) {
-    state.team = getTeamState();
-  }
-
+  if (developerRegistry.size > 0) state.team = getTeamState();
   return state;
 }
 
@@ -1924,7 +1918,6 @@ function getMachines(): MachineInfo[] {
 
 // ─── Cost Data ─────────────────────────────────────────────────────
 interface CostInfo {
-  /** Not populated today; the predictions route reads it (so it is always 0). */
   total_spent?: number;
   today_spent: number;
   daily_budget: number;
@@ -1946,71 +1939,30 @@ function dbQueryBudget(): { dailyBudget: number } {
 }
 
 function getCostInfo(): CostInfo {
-  let todaySpent = 0;
-  let dailyBudget = 0;
-
-  // Try DB first
+  let dbToday: { total: number; count: number } | null = null;
+  let dbTotal: number | null = null;
+  let dbDailyBudget: number | null = null;
   try {
     const conn = getDb();
     if (conn) {
-      const costs = dbQueryCostsToday();
-      if (costs.count > 0 || costs.total > 0) {
-        todaySpent = Math.round(costs.total * 100) / 100;
-        const budget = dbQueryBudget();
-        dailyBudget = budget.dailyBudget;
-        const pctUsed =
-          dailyBudget > 0
-            ? Math.round((todaySpent / dailyBudget) * 10000) / 100
-            : 0;
-        return {
-          today_spent: todaySpent,
-          daily_budget: dailyBudget,
-          pct_used: pctUsed,
-        };
-      }
+      dbToday = dbQueryCostsToday();
+      const row = conn
+        .query("SELECT COALESCE(SUM(cost_usd), 0) as total FROM cost_entries")
+        .get() as { total: number } | null;
+      dbTotal = row?.total ?? 0;
+      dbDailyBudget = dbQueryBudget().dailyBudget;
     }
   } catch {
     /* fall through to file */
   }
-
-  if (existsSync(COSTS_FILE)) {
-    try {
-      const data = JSON.parse(readFileSync(COSTS_FILE, "utf-8"));
-      // Cost file format: {entries: [{cost_usd, ts_epoch, ...}]}
-      // Sum entries from today (midnight UTC)
-      const entries = (data.entries as Array<Record<string, unknown>>) || [];
-      const todayMidnight = new Date();
-      todayMidnight.setUTCHours(0, 0, 0, 0);
-      const cutoff = Math.floor(todayMidnight.getTime() / 1000);
-      for (const entry of entries) {
-        const epoch = (entry.ts_epoch as number) || 0;
-        if (epoch >= cutoff) {
-          todaySpent += (entry.cost_usd as number) || 0;
-        }
-      }
-      todaySpent = Math.round(todaySpent * 100) / 100;
-    } catch {
-      /* ignore */
-    }
-  }
-
-  if (existsSync(BUDGET_FILE)) {
-    try {
-      const data = JSON.parse(readFileSync(BUDGET_FILE, "utf-8"));
-      // Budget file format: {daily_budget_usd: N, enabled: bool}
-      dailyBudget = (data.daily_budget_usd as number) || 0;
-    } catch {
-      /* ignore */
-    }
-  }
-
-  const pctUsed =
-    dailyBudget > 0 ? Math.round((todaySpent / dailyBudget) * 10000) / 100 : 0;
-  return {
-    today_spent: todaySpent,
-    daily_budget: dailyBudget,
-    pct_used: pctUsed,
-  };
+  return buildCostSummary({
+    costsFile: COSTS_FILE,
+    budgetFile: BUDGET_FILE,
+    dbToday,
+    dbTotal,
+    dbDailyBudget,
+    events: readEvents(500),
+  });
 }
 
 // ─── Plan Content ────────────────────────────────────────────────────

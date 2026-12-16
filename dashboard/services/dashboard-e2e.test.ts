@@ -166,6 +166,13 @@ describe("Dashboard full-stack API E2E", () => {
 
     const breaker = (await (await fetch(`${baseUrl}/api/breaker`)).json()) as any;
     expect(breaker.state).toBe("closed");
+
+    expect(state.cost.total_spent).toBeGreaterThanOrEqual(4.4);
+    expect(state.pipelines[0].cost).toBe(0.4);
+    const pred = (await (await fetch(`${baseUrl}/api/predictions/42`)).json()) as any;
+    expect(pred.estimated_cost).toBeGreaterThan(0.4);
+    expect(pred.eta_s).toBeGreaterThanOrEqual(0);
+    expect(pred.success_probability).toBeGreaterThan(0);
   });
 
   it("returns UI-compatible contracts for costs, metrics, DORA trend, stage perf, capacity, queue, and memory", async () => {

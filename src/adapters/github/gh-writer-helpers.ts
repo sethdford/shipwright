@@ -123,8 +123,17 @@ export async function findOpenPrUrl(
 ): Promise<string | null> {
   const r = await runOrFail(runner, {
     argv: [
-      "gh", "pr", "list", "--head", head, "--state", "open",
-      "--json", "url", "--jq", ".[0].url",
+      "gh",
+      "pr",
+      "list",
+      "--head",
+      head,
+      "--state",
+      "open",
+      "--json",
+      "url",
+      "--jq",
+      ".[0].url",
     ],
     ...(env ? { env } : {}),
     timeoutMs: 20_000,
@@ -195,10 +204,16 @@ export function fencedOutcome(
   key: IdempotencyKey,
   act: () => Promise<Result<WriteOutcome, AdapterError>>,
 ): Promise<Result<WriteOutcome, AdapterError>> {
-  return runFencedWrite(sideEffects, fence, key, () => "unchanged" as const, async () => {
-    const o = await act();
-    return o.ok ? ok({ value: o.value, record: { outcome: o.value } }) : o;
-  });
+  return runFencedWrite(
+    sideEffects,
+    fence,
+    key,
+    () => "unchanged" as const,
+    async () => {
+      const o = await act();
+      return o.ok ? ok({ value: o.value, record: { outcome: o.value } }) : o;
+    },
+  );
 }
 
 export function fencedIncident(
@@ -261,8 +276,17 @@ export async function fetchOpenIncidents(
   const found = await runGhJson(
     runner,
     [
-      "gh", "issue", "list", "--state", "open", "--label", INCIDENT_LABEL,
-      "--limit", String(OPEN_INCIDENT_LIMIT), "--json", "number,body,author,comments",
+      "gh",
+      "issue",
+      "list",
+      "--state",
+      "open",
+      "--label",
+      INCIDENT_LABEL,
+      "--limit",
+      String(OPEN_INCIDENT_LIMIT),
+      "--json",
+      "number,body,author,comments",
     ],
     z.array(OpenIncident),
   );
