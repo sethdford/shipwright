@@ -34,11 +34,15 @@ export class GhGithubWriter
   implements GithubWriter, StewardWriter, DaemonGithubWriter, DeliveryGithubWriter
 {
   private login: string | undefined;
+  private readonly prEnv: Readonly<Record<string, string>> | undefined;
 
   constructor(
     private readonly runner: ProcessRunner,
     private readonly sideEffects?: SideEffects,
-  ) {}
+    env?: Readonly<Record<string, string | undefined>>,
+  ) {
+    this.prEnv = h.pushTokenEnv(env);
+  }
 
   async ensureIncident(key: IdempotencyKey, report: IncidentReport): R<IncidentOutcome> {
     const me = await this.authenticatedLogin();
@@ -98,9 +102,7 @@ export class GhGithubWriter
     sha: string,
   ): R<WriteOutcome> {
     if (!h.FULL_SHA.test(sha) || !h.BRANCH_NAME.test(branch)) {
-      return Promise.resolve(
-        err({ kind: "failed", message: `refusing push of ${sha} to ${branch}` }),
-      );
+      return Promise.resolve(h.badRefError(`refusing push of ${sha} to ${branch}`));
     }
     return this.fencedOutcome(fence, key, () => h.gitPushRef(this.runner, repoDir, branch, sha));
   }
@@ -112,9 +114,7 @@ export class GhGithubWriter
     branch: string,
   ): R<WriteOutcome> {
     if (!h.BRANCH_NAME.test(branch)) {
-      return Promise.resolve(
-        err({ kind: "failed", message: `refusing push to invalid branch ${branch}` }),
-      );
+      return Promise.resolve(h.badRefError(`refusing push to invalid branch ${branch}`));
     }
     return this.fencedOutcome(fence, key, () => h.gitPushHead(this.runner, repoDir, branch));
   }
@@ -125,10 +125,14 @@ export class GhGithubWriter
     input: CreatePullRequestInput,
   ): R<CreatedPullRequest> {
     return h.runFencedWrite(this.sideEffects, fence, key, h.cachedPr, async () => {
-      const created = await this.gh(["pr", "create", ...h.prCreateFlags(input)]);
-      if (!created.ok) return created;
-      const url = h.parsePrUrl(created.value);
-      return ok({ value: { url, action: "done" }, record: { url, action: "done" } });
+      const existing = await h.findOpenPrUrl(this.runner, input.head, this.prEnv);
+      if (existing) return h.prOutcome(existing, "unchanged");
+      const created = await this.gh(
+        ["pr", "create", ...h.prCreateFlags(input, key)],
+        undefined,
+        this.prEnv,
+      );
+      return created.ok ? h.prOutcome(h.parsePrUrl(created.value), "done") : created;
     });
   }
 
@@ -196,10 +200,7 @@ export class GhGithubWriter
         ["issue", "create", ...h.patrolIssueFlags(input)],
         h.withMarker(input.body, key),
       );
-      if (!created.ok) return created;
-      const parsed = h.parseIssueUrl(created.value);
-      const issue = parsed.ok ? parsed.value : 0;
-      return ok({ value: { issue, action: "created" }, record: { issue, action: "created" } });
+      return created.ok ? h.patrolOutcome(created.value) : created;
     });
   }
 
@@ -220,16 +221,7 @@ export class GhGithubWriter
     key: IdempotencyKey,
     act: () => R<WriteOutcome>,
   ): R<WriteOutcome> {
-    return h.runFencedWrite(
-      this.sideEffects,
-      fence,
-      key,
-      () => "unchanged" as const,
-      async () => {
-        const o = await act();
-        return o.ok ? ok({ value: o.value, record: { outcome: o.value } }) : o;
-      },
-    );
+    return h.runFencedOutcome(this.sideEffects, fence, key, act);
   }
 
   private async postOnce(
@@ -287,11 +279,16 @@ export class GhGithubWriter
     return created.ok ? h.parseIssueUrl(created.value) : created;
   }
 
-  private async gh(args: readonly string[], stdin?: string): R<string> {
+  private async gh(
+    args: readonly string[],
+    stdin?: string,
+    env?: Readonly<Record<string, string>>,
+  ): R<string> {
     const r = await runOrFail(this.runner, {
       argv: ["gh", ...args],
       timeoutMs: 30_000,
       ...(stdin === undefined ? {} : { stdin }),
+      ...(env === undefined ? {} : { env }),
     });
     return r.exitCode === 0 && !r.timedOut ? ok(r.stdout) : err(classifyGhError(r));
   }

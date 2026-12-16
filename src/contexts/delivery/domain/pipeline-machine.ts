@@ -6,6 +6,7 @@ import type {
   PipelineTemplate,
   StageDefinition,
   StageId,
+  StageStatus,
 } from "./pipeline-types";
 
 export const DOMAIN_VERSION = 1;
@@ -97,17 +98,21 @@ function advance(state: PipelineState): DecideOutcome {
   }
 }
 
+const HEALABLE_STAGES = new Set<StageId>(["test", "review", "compound_quality", "audit"]);
+
 function handleStageFailed(state: PipelineState, stage: StageId, error: string): DecideOutcome {
   const buildEnabled = state.stages.some((s) => s.id === "build" && s.enabled);
-  if (stage === "test" && buildEnabled && state.selfHealCount < state.maxSelfHeal) {
+  if (HEALABLE_STAGES.has(stage) && buildEnabled && state.selfHealCount < state.maxSelfHeal) {
     const cycle = state.selfHealCount + 1;
+    const reset: Record<string, StageStatus> = { ...state.stageStatuses, build: "running" };
+    for (const s of HEALABLE_STAGES) if (reset[s] !== undefined) reset[s] = "pending";
     const healing: PipelineState = {
       ...state,
       status: "running",
       currentStage: "build",
       selfHealCount: cycle,
       lastError: error,
-      stageStatuses: { ...state.stageStatuses, build: "running", test: "pending" },
+      stageStatuses: reset,
     };
     return {
       state: healing,

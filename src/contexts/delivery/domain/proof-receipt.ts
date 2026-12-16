@@ -1,0 +1,213 @@
+import { detectSecretLeak } from "./loop-state";
+import type { TeamPlan } from "./team-planner";
+
+/**
+ * Pure diff integrity auditor (anti-test-cheating + protected paths + secrets),
+ * independent evaluator verdict parser, and PR ProofReceipt renderer (F1: no I/O).
+ */
+
+export interface DiffIntegrityReport {
+  readonly passed: boolean;
+  readonly blocking: readonly string[];
+  readonly warnings: readonly string[];
+  readonly filesChanged: readonly string[];
+}
+
+export interface ReviewVerdict {
+  readonly approved: boolean;
+  readonly blockingFindings: readonly string[];
+  readonly summary: string;
+}
+
+export interface ProofDigests {
+  readonly patchSha256: string;
+  readonly testOutputSha256: string;
+  readonly receiptSha256: string;
+}
+
+export interface ProofMergeRisk {
+  readonly probability: number;
+  readonly verdict: "pass" | "warn" | "block";
+  readonly model: string;
+  readonly drivers: readonly string[];
+}
+
+export interface ProofReceipt {
+  readonly schema: 1;
+  readonly runId: string;
+  readonly issueNumber: string;
+  readonly branch: string;
+  readonly baseBranch: string;
+  readonly commitSha: string;
+  readonly generatedAt: string;
+  readonly sizing: {
+    readonly tier: string;
+    readonly topology: string;
+    readonly roles: readonly string[];
+    readonly attempts: number;
+  };
+  readonly verification: {
+    readonly testCommand: string;
+    readonly testsPassed: boolean;
+    readonly diffAuditPassed: boolean;
+    readonly diffBlocking: readonly string[];
+    readonly reviewApproved: boolean;
+    readonly appProofStatus: "pass" | "fail" | "skipped";
+  };
+  readonly digests?: ProofDigests;
+  readonly mergeRisk?: ProofMergeRisk;
+  readonly dora?: {
+    readonly selfHealCycles: number;
+    readonly costUsd: number;
+  };
+}
+
+const PROTECTED_PATH_PREFIXES = [
+  ".github/workflows/",
+  ".github/actions/",
+  ".claude/hooks/",
+  "tools/arch/",
+  "scripts/lib/patch-handoff.sh",
+  "scripts/lib/untrusted.sh",
+] as const;
+
+const TEST_CHEAT_PATTERNS: readonly { readonly label: string; readonly re: RegExp }[] = [
+  { label: "skipped test added", re: /\b(?:test|it|describe)\.skip\s*\(|\bx(?:it|describe)\s*\(/ },
+  {
+    label: "ignored test annotation added",
+    re: /@(?:Ignore|Disabled)\b|pytest\.mark\.skip\b|t\.Skip\s*\(/,
+  },
+  { label: "empty catch swallowing error in test", re: /catch\s*(?:\([^)]*\))?\s*\{\s*\}/ },
+];
+
+const LINT_SUPPRESSION_RE = new RegExp(
+  `\\b(?:${["ast", "grep", "ignore"].join("-")}|@ts-nocheck|@ts-ignore)\\b`,
+);
+
+function isTestFilePath(path: string): boolean {
+  return /(?:^|\/)(?:tests?|__tests__|spec)\/|\.(?:test|spec)\.[a-z]+$|_test\.[a-z]+$|-test\.sh$/i.test(
+    path,
+  );
+}
+
+function parseDiffFiles(diffText: string): { path: string; added: string[] }[] {
+  const files: { path: string; added: string[] }[] = [];
+  let current: { path: string; added: string[] } | null = null;
+  for (const line of diffText.split("\n")) {
+    const header = line.match(/^\+\+\+\s+b\/(.+)$/);
+    if (header?.[1]) {
+      current = { path: header[1], added: [] };
+      files.push(current);
+      continue;
+    }
+    if (current && line.startsWith("+") && !line.startsWith("+++")) {
+      current.added.push(line.slice(1));
+    }
+  }
+  return files;
+}
+
+/** Checks a unified diff for secret leaks, test-cheating patterns (Google AutoRepair), and protected paths. */
+export function auditDiffIntegrity(diffText: string): DiffIntegrityReport {
+  const blocking: string[] = [];
+  const warnings: string[] = [];
+  const files = parseDiffFiles(diffText);
+  const filesChanged = files.map((f) => f.path);
+
+  for (const leak of detectSecretLeak(diffText)) {
+    blocking.push(`secret leak detected in diff: ${leak}`);
+  }
+  for (const file of files) {
+    if (PROTECTED_PATH_PREFIXES.some((p) => file.path === p || file.path.startsWith(p))) {
+      blocking.push(`protected trust-boundary path modified: ${file.path}`);
+    }
+    const addedBody = file.added.join("\n");
+    if (isTestFilePath(file.path)) {
+      for (const pat of TEST_CHEAT_PATTERNS) {
+        if (pat.re.test(addedBody)) blocking.push(`${pat.label} in ${file.path}`);
+      }
+    }
+    if (LINT_SUPPRESSION_RE.test(addedBody)) {
+      warnings.push(`static-check suppression added in ${file.path}`);
+    }
+  }
+  return { passed: blocking.length === 0, blocking, warnings, filesChanged };
+}
+
+/** Parses independent evaluator review output for explicit verdict or blocking findings. */
+export function parseReviewVerdict(reviewText: string): ReviewVerdict {
+  const explicitReject = /^\s*VERDICT:\s*REQUEST_CHANGES\b/im.test(reviewText);
+  const explicitApprove = /^\s*VERDICT:\s*APPROVE\b/im.test(reviewText);
+  const blockingFindings = reviewText
+    .split("\n")
+    .filter((l) => /\[(Critical|Blocking)\]/i.test(l))
+    .map((l) => l.trim());
+  const approved = explicitApprove
+    ? blockingFindings.length === 0
+    : !explicitReject && blockingFindings.length === 0;
+  const summary =
+    reviewText
+      .split("\n")
+      .map((l) => l.trim())
+      .find((l) => l.length > 0 && !l.startsWith("#")) ?? "Code review complete.";
+  return { approved, blockingFindings, summary };
+}
+
+export interface PrBodyProofInput {
+  readonly goal: string;
+  readonly issueNumber: string;
+  readonly planSummary: string;
+  readonly teamPlan: TeamPlan | null;
+  readonly receipt: ProofReceipt;
+  readonly reviewSummary: string;
+  readonly appProofSection: string;
+}
+
+function renderVerificationLines(input: PrBodyProofInput): string[] {
+  const v = input.receipt.verification;
+  const lines = [
+    "## Verification & Proof Receipt",
+    `- **Commit:** \`${input.receipt.commitSha || "pending"}\``,
+    `- **Tests (\`${v.testCommand || "none"}\`):** ${v.testsPassed ? "PASS" : "FAIL"}`,
+    `- **Diff Integrity & Anti-Cheat Audit:** ${v.diffAuditPassed ? "PASS" : `FAIL (${v.diffBlocking.join("; ")})`}`,
+    `- **Independent Review:** ${v.reviewApproved ? "APPROVE" : "REQUEST_CHANGES"} — ${input.reviewSummary}`,
+    `- **Run-the-App Proof:** \`${v.appProofStatus}\``,
+  ];
+  if (input.receipt.mergeRisk) {
+    const m = input.receipt.mergeRisk;
+    lines.push(
+      `- **Merge Verifier (${m.model}):** \`${m.verdict.toUpperCase()}\` (p=${(m.probability * 100).toFixed(0)}%)`,
+    );
+  }
+  if (input.receipt.digests) {
+    lines.push(
+      `- **Receipt SHA-256:** \`${input.receipt.digests.receiptSha256.slice(0, 16)}\` (patch \`${input.receipt.digests.patchSha256.slice(0, 12)}\`)`,
+    );
+  }
+  if (input.receipt.dora) {
+    lines.push(
+      `- **DORA Telemetry:** ${input.receipt.dora.selfHealCycles} self-heal cycle(s) · $${input.receipt.dora.costUsd.toFixed(4)}`,
+    );
+  }
+  lines.push("");
+  return lines;
+}
+
+/** Renders a human-scannable PR body carrying issue link, team sizing, and verifiable proof receipt. */
+export function renderPrBodyWithProof(input: PrBodyProofInput): string {
+  const lines: string[] = [];
+  if (input.issueNumber) lines.push(`Closes #${input.issueNumber}`, "");
+  lines.push("## Summary", input.goal, "");
+  if (input.teamPlan) {
+    lines.push(
+      "## Scope & Team Plan",
+      `- **Tier:** \`${input.teamPlan.tier}\` · **Topology:** \`${input.teamPlan.topology}\` · **Attempts:** ${input.teamPlan.attempts}`,
+      `- **Roles:** ${input.teamPlan.roles.map((r) => `${r.role} (${r.model})`).join(", ")}`,
+      "",
+    );
+  }
+  if (input.planSummary.trim()) lines.push("## Plan", input.planSummary.trim(), "");
+  lines.push(...renderVerificationLines(input));
+  if (input.appProofSection.trim()) lines.push(input.appProofSection.trim(), "");
+  return lines.join("\n").trim();
+}

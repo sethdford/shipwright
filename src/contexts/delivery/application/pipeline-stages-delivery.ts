@@ -1,9 +1,16 @@
-import { idempotencyKey } from "../../../shared/kernel/durability";
 import type { AdapterError } from "../../../shared/kernel/ports";
 import { err, ok, type Result } from "../../../shared/kernel/result";
 import { classifyQualityFindings } from "../domain/pipeline-machine";
 import type { PipelineState, StageId } from "../domain/pipeline-types";
-import { runCoreStage, type StageContext, type StageOutcome } from "./pipeline-stages";
+import { auditDiffIntegrity, parseReviewVerdict } from "../domain/proof-receipt";
+import { resolveTeamPlan } from "./pipeline-stage-intake";
+import { runPr, runProofStage } from "./pipeline-stage-pr";
+import {
+  resolvePipelineTestCmd,
+  runCoreStage,
+  type StageContext,
+  type StageOutcome,
+} from "./pipeline-stages";
 
 const TEST_TIMEOUT_MS = 180_000;
 const REVIEW_TIMEOUT_MS = 600_000;
@@ -12,10 +19,15 @@ async function runTest(
   state: PipelineState,
   ctx: StageContext,
 ): Promise<Result<StageOutcome, AdapterError>> {
-  const cmd = ctx.opts.testCmd || (await ctx.ports.git.detectTestCmd(ctx.repoRoot));
+  const cmd = await resolvePipelineTestCmd(state, ctx);
+  const artDir = `${ctx.repoRoot}/.claude/pipeline-artifacts`;
+  if (!cmd.trim()) {
+    const msg = "No test command configured or detected — refusing false-positive test pass";
+    await ctx.ports.artifacts.write(`${artDir}/test-results.log`, `${msg}\n`);
+    return err({ kind: "failed", message: msg });
+  }
   const res = await ctx.ports.commands.run(cmd, ctx.repoRoot, TEST_TIMEOUT_MS);
   if (!res.ok) return res;
-  const artDir = `${ctx.repoRoot}/.claude/pipeline-artifacts`;
   await ctx.ports.artifacts.write(`${artDir}/test-results.log`, `${res.value.tail}\n`);
   await ctx.ports.artifacts.write(
     `${artDir}/coverage-summary.json`,
@@ -24,31 +36,69 @@ async function runTest(
   if (!res.value.passed) {
     return err({ kind: "failed", message: res.value.tail || `Test command failed: ${cmd}` });
   }
-  return ok({});
+  return ok({ updates: { lastTestCommand: cmd, testsPassed: true } });
 }
 
-async function runReview(
-  state: PipelineState,
+async function buildReviewData(state: PipelineState, ctx: StageContext): Promise<string> {
+  const artDir = `${ctx.repoRoot}/.claude/pipeline-artifacts`;
+  const [stat, diff, plan, dod] = await Promise.all([
+    ctx.ports.git.diffStat(ctx.repoRoot, state.baseBranch),
+    ctx.ports.git.diffText ? ctx.ports.git.diffText(ctx.repoRoot, state.baseBranch) : "",
+    ctx.ports.artifacts.read(`${artDir}/plan.md`),
+    ctx.ports.artifacts.read(`${artDir}/dod.md`),
+  ]);
+  return [
+    `Goal: ${state.goal}`,
+    state.issueBody ? `Issue Requirements:\n${state.issueBody}` : "",
+    plan.ok ? `Plan:\n${plan.value}` : "",
+    dod.ok ? `Definition of Done:\n${dod.value}` : "",
+    `Diff stat:\n${stat}`,
+    diff ? `Diff:\n${diff}` : "",
+  ]
+    .filter(Boolean)
+    .join("\n\n");
+}
+
+interface ReviewerPassSpec {
+  readonly prompt: string;
+  readonly data: string;
+  readonly artifactName: string;
+  readonly defaultReport: string;
+  readonly failPrefix: string;
+  readonly model: string;
+  readonly effort: "low" | "medium" | "high";
+  readonly allowedTools: readonly string[];
+  readonly maxTurns: number;
+}
+
+async function runReviewerPass(
   ctx: StageContext,
+  spec: ReviewerPassSpec,
 ): Promise<Result<StageOutcome, AdapterError>> {
-  const diff = await ctx.ports.git.diffStat(ctx.repoRoot, state.baseBranch);
   const task = await ctx.ports.agent.runTask({
-    prompt: "Perform a senior code review for correctness, security, and spec compliance.",
-    data: `Goal: ${state.goal}\n\nDiff stat:\n${diff}`,
+    prompt: spec.prompt,
+    data: spec.data,
     cwd: ctx.repoRoot,
-    model: ctx.opts.model || "opus",
-    effort: "high",
-    allowedTools: ["Read", "Glob", "Grep"],
-    maxTurns: 5,
+    model: spec.model,
+    effort: spec.effort,
+    allowedTools: [...spec.allowedTools],
+    maxTurns: spec.maxTurns,
     maxBudgetUsd: 2,
     timeoutMs: REVIEW_TIMEOUT_MS,
   });
   if (!task.ok) return err({ kind: "failed", message: task.error.message });
-  const report = task.value.summary.trim() || "# Code Review\n\nNo blocking issues found.\n";
+  const report = task.value.summary.trim() || spec.defaultReport;
   await ctx.ports.artifacts.write(
-    `${ctx.repoRoot}/.claude/pipeline-artifacts/review.md`,
+    `${ctx.repoRoot}/.claude/pipeline-artifacts/${spec.artifactName}`,
     `${report}\n`,
   );
+  const verdict = parseReviewVerdict(report);
+  if (!verdict.approved) {
+    return err({
+      kind: "failed",
+      message: `${spec.failPrefix}: ${verdict.blockingFindings.join("; ") || verdict.summary}`,
+    });
+  }
   return ok({
     inputTokens: task.value.usage.inputTokens,
     outputTokens: task.value.usage.outputTokens,
@@ -56,62 +106,146 @@ async function runReview(
   });
 }
 
-async function runCompoundQuality(
-  _state: PipelineState,
+const SECURITY_PROMPT =
+  "Act as a narrow-focus Security Specialist reviewer. Audit ONLY trust boundaries, injection vectors, credential leaks, and auth invariants. Attach concrete proof for any finding. Output `VERDICT: APPROVE` or `VERDICT: REQUEST_CHANGES` and tag blocking issues `[Critical]` or `[Blocking]`.";
+
+const EVALUATOR_PROMPT =
+  "Act as an independent skeptical code reviewer. Verify correctness, security, and spec compliance. Output `VERDICT: APPROVE` or `VERDICT: REQUEST_CHANGES` and tag blocking issues with `[Blocking]` or `[Critical]`.";
+
+function makeReviewSpec(
+  kind: "security" | "evaluator",
+  data: string,
+  ctx: StageContext,
+  role?: {
+    readonly model: string;
+    readonly effort: "low" | "medium" | "high";
+    readonly allowedTools: readonly string[];
+    readonly maxTurns: number;
+  },
+): ReviewerPassSpec {
+  const isSec = kind === "security";
+  return {
+    prompt: isSec ? SECURITY_PROMPT : EVALUATOR_PROMPT,
+    data,
+    artifactName: isSec ? "security-audit.md" : "review.md",
+    defaultReport: isSec
+      ? "# Security Audit\n\nVERDICT: APPROVE\n"
+      : "# Code Review\n\nVERDICT: APPROVE\nNo blocking issues found.\n",
+    failPrefix: isSec ? "Security specialist blocked" : "Independent review requested changes",
+    model: ctx.opts.model || role?.model || "opus",
+    effort: role?.effort ?? "high",
+    allowedTools: role?.allowedTools ?? ["Read", "Glob", "Grep"],
+    maxTurns: role?.maxTurns ?? 6,
+  };
+}
+
+async function runReview(
+  state: PipelineState,
+  ctx: StageContext,
+): Promise<Result<StageOutcome, AdapterError>> {
+  const team = resolveTeamPlan(state, ctx);
+  const evaluator = team.roles.find((r) => r.role === "evaluator");
+  const secRole = team.roles.find((r) => r.role === "security-specialist");
+  const data = await buildReviewData(state, ctx);
+  let extra: StageOutcome = {};
+  if (secRole) {
+    const sec = await runReviewerPass(ctx, makeReviewSpec("security", data, ctx, secRole));
+    if (!sec.ok) return sec;
+    extra = sec.value;
+  }
+  const evalRes = await runReviewerPass(ctx, makeReviewSpec("evaluator", data, ctx, evaluator));
+  if (!evalRes.ok) return evalRes;
+  return ok({
+    updates: { reviewApproved: true },
+    inputTokens: (extra.inputTokens ?? 0) + (evalRes.value.inputTokens ?? 0),
+    outputTokens: (extra.outputTokens ?? 0) + (evalRes.value.outputTokens ?? 0),
+    costUsd: (extra.costUsd ?? 0) + (evalRes.value.costUsd ?? 0),
+  });
+}
+
+function scoreRiskIfEnabled(state: PipelineState, ctx: StageContext) {
+  if (!ctx.ports.intelligence?.scoreMergeRisk) return Promise.resolve(null);
+  return ctx.ports.intelligence.scoreMergeRisk({
+    repoRoot: ctx.repoRoot,
+    baseBranch: state.baseBranch,
+    title: state.goal,
+    body: state.issueBody,
+    ownTestsPass: state.testsPassed,
+  });
+}
+
+async function writeAuditArtifacts(
+  artDir: string,
+  ctx: StageContext,
+  integrity: ReturnType<typeof auditDiffIntegrity>,
+  classified: ReturnType<typeof classifyQualityFindings>,
+  risk: Awaited<ReturnType<typeof scoreRiskIfEnabled>>,
+): Promise<void> {
+  await Promise.all([
+    ctx.ports.artifacts.write(`${artDir}/diff-integrity.json`, JSON.stringify(integrity, null, 2)),
+    ctx.ports.artifacts.write(
+      `${artDir}/classified-findings.json`,
+      JSON.stringify(classified, null, 2),
+    ),
+    ...(risk
+      ? [ctx.ports.artifacts.write(`${artDir}/merge-risk.json`, JSON.stringify(risk, null, 2))]
+      : []),
+  ]);
+}
+
+async function runDiffAuditAndQuality(
+  state: PipelineState,
   ctx: StageContext,
 ): Promise<Result<StageOutcome, AdapterError>> {
   const artDir = `${ctx.repoRoot}/.claude/pipeline-artifacts`;
-  const [adv, sec, neg] = await Promise.all([
+  const [diff, adv, sec, neg, risk] = await Promise.all([
+    ctx.ports.git.diffText ? ctx.ports.git.diffText(ctx.repoRoot, state.baseBranch) : "",
     ctx.ports.artifacts.read(`${artDir}/adversarial-review.md`),
     ctx.ports.artifacts.read(`${artDir}/security-audit.log`),
     ctx.ports.artifacts.read(`${artDir}/negative-review.md`),
+    scoreRiskIfEnabled(state, ctx),
   ]);
+  const integrity = auditDiffIntegrity(diff);
   const classified = classifyQualityFindings({
     adversarial: adv.ok ? adv.value : undefined,
     securityAudit: sec.ok ? sec.value : undefined,
     negativeReview: neg.ok ? neg.value : undefined,
   });
-  await ctx.ports.artifacts.write(
-    `${artDir}/classified-findings.json`,
-    JSON.stringify(classified, null, 2),
-  );
+  await writeAuditArtifacts(artDir, ctx, integrity, classified, risk);
+  if (!integrity.passed) {
+    return err({
+      kind: "failed",
+      message: `Diff integrity audit blocked: ${integrity.blocking.join("; ")}`,
+    });
+  }
+  if (risk?.verdict === "block") {
+    return err({
+      kind: "failed",
+      message: `Merge verifier blocked (p=${risk.probability.toFixed(2)}): ${risk.drivers.join(", ")}`,
+    });
+  }
   return ok({});
 }
 
-const splitCsv = (raw: string): string[] =>
-  raw
-    .split(",")
-    .map((s) => s.trim())
-    .filter(Boolean);
-
-async function runPr(
+async function runSpecStage(
+  stage: "spec_generation" | "spec_verification",
   state: PipelineState,
   ctx: StageContext,
 ): Promise<Result<StageOutcome, AdapterError>> {
-  if (ctx.opts.noGithub) {
-    ctx.emit("  GitHub disabled (--no-github) — skipping PR creation");
+  const artDir = `${ctx.repoRoot}/.claude/pipeline-artifacts`;
+  if (stage === "spec_generation") {
+    const spec = `# Acceptance Specification\n\n## Goal\n${state.goal}\n\n${state.issueBody ? `## Requirements\n${state.issueBody}\n` : ""}`;
+    await ctx.ports.artifacts.write(`${artDir}/spec.md`, spec);
     return ok({});
   }
-  const cur = await ctx.ports.git.currentBranch(ctx.repoRoot);
-  const branch = state.branch || (cur.ok ? cur.value : "main");
-  const pushKey = idempotencyKey("pipeline", state.runId, "push", branch);
-  const pushed = await ctx.ports.githubWriter.pushBranch(ctx.fence, pushKey, ctx.repoRoot, branch);
-  if (!pushed.ok) return pushed;
-  const prKey = idempotencyKey("pipeline", state.runId, "pr", branch);
-  const created = await ctx.ports.githubWriter.createPullRequest(ctx.fence, prKey, {
-    title: state.issueNumber ? `${state.goal} (#${state.issueNumber})` : state.goal,
-    body: `Automated Shipwright pipeline PR for: ${state.goal}`,
-    base: state.baseBranch,
-    head: branch,
-    labels: ctx.opts.labels ? splitCsv(ctx.opts.labels) : [...state.issueLabels],
-    reviewers: ctx.opts.reviewers ? splitCsv(ctx.opts.reviewers) : [],
-  });
-  if (!created.ok) return created;
-  await ctx.ports.artifacts.write(
-    `${ctx.repoRoot}/.claude/pipeline-artifacts/pr-url.txt`,
-    `${created.value.url}\n`,
-  );
-  return ok({ updates: { prUrl: created.value.url } });
+  const hasSpec = await ctx.ports.artifacts.exists(`${artDir}/spec.md`);
+  if (!hasSpec && !state.testsPassed) {
+    return err({
+      kind: "failed",
+      message: "spec_verification: missing spec.md and no passing tests",
+    });
+  }
+  return ok({});
 }
 
 /** Dispatches any pipeline stage to its typed implementation. */
@@ -122,9 +256,13 @@ export async function executePipelineStage(
 ): Promise<Result<StageOutcome, AdapterError>> {
   const core = await runCoreStage(stage, state, ctx);
   if (core !== null) return core;
+  if (stage === "spec_generation" || stage === "spec_verification") {
+    return runSpecStage(stage, state, ctx);
+  }
   if (stage === "test") return runTest(state, ctx);
   if (stage === "review") return runReview(state, ctx);
-  if (stage === "compound_quality") return runCompoundQuality(state, ctx);
+  if (stage === "compound_quality" || stage === "audit") return runDiffAuditAndQuality(state, ctx);
+  if (stage === "proof") return runProofStage(state, ctx);
   if (stage === "pr") return runPr(state, ctx);
   ctx.emit(`  Stage ${stage}: completed`);
   return ok({});

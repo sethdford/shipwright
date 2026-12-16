@@ -8,6 +8,8 @@ export type StageId =
   | "review"
   | "spec_verification"
   | "compound_quality"
+  | "audit"
+  | "proof"
   | "pr"
   | "steward"
   | "merge"
@@ -100,9 +102,13 @@ export interface PipelineState {
   readonly templateVersion: number;
   readonly domainVersion: number;
   readonly goal: string;
+  readonly issueBody: string;
   readonly issueNumber: string;
   readonly issueLabels: readonly string[];
   readonly complexity: number;
+  readonly routeDecisionId: string;
+  readonly teamTopology: string;
+  readonly templateDefaults: Readonly<Record<string, unknown>>;
   readonly branch: string;
   readonly baseBranch: string;
   readonly status: PipelineStatus;
@@ -117,6 +123,10 @@ export interface PipelineState {
   readonly reassessmentSkips: readonly string[];
   readonly prUrl: string;
   readonly lastError: string;
+  readonly lastTestCommand: string;
+  readonly testsPassed: boolean;
+  readonly reviewApproved: boolean;
+  readonly appProofStatus: "pass" | "fail" | "skipped";
   readonly inputTokens: number;
   readonly outputTokens: number;
   readonly costUsd: number;

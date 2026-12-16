@@ -1,0 +1,225 @@
+import { type FenceToken, idempotencyKey } from "../../../shared/kernel/durability";
+import type { AdapterError } from "../../../shared/kernel/ports";
+import { err, ok, type Result } from "../../../shared/kernel/result";
+import { DOMAIN_VERSION, slugifyBranch, TEMPLATE_VERSION } from "../domain/pipeline-machine";
+import type {
+  PipelineStartOptions,
+  PipelineState,
+  PipelineTemplate,
+  StageId,
+  StageStatus,
+} from "../domain/pipeline-types";
+import { planTeam, renderTeamPlanMarkdown } from "../domain/team-planner";
+import type { PipelinePorts, PipelineRouteAdvice } from "../pipeline-ports";
+
+export interface StageContext {
+  readonly repoRoot: string;
+  readonly opts: PipelineStartOptions;
+  readonly fence: FenceToken;
+  readonly ports: PipelinePorts;
+  readonly emit: (line: string) => void;
+}
+
+export interface StageOutcome {
+  readonly updates?: Partial<PipelineState>;
+  readonly inputTokens?: number;
+  readonly outputTokens?: number;
+  readonly costUsd?: number;
+}
+
+const parseLabels = (raw: string): string[] =>
+  raw
+    ? raw
+        .split(",")
+        .map((s) => s.trim())
+        .filter(Boolean)
+    : [];
+
+const INITIAL_DEFAULTS = {
+  issueBody: "",
+  routeDecisionId: "",
+  teamTopology: "",
+  status: "pending" as const,
+  currentStage: "" as const,
+  selfHealCount: 0,
+  backtrackCount: 0,
+  maxBacktracks: 1,
+  reassessmentSkips: [] as readonly StageId[],
+  prUrl: "",
+  lastError: "",
+  lastTestCommand: "",
+  testsPassed: false,
+  reviewApproved: false,
+  appProofStatus: "skipped" as const,
+  inputTokens: 0,
+  outputTokens: 0,
+  costUsd: 0,
+};
+
+export function buildInitialState(
+  runId: string,
+  template: PipelineTemplate,
+  opts: PipelineStartOptions,
+  preCompleted: Readonly<Record<string, StageStatus>>,
+  branch: string,
+): PipelineState {
+  const stageStatuses: Record<string, StageStatus> = { ...preCompleted };
+  for (const id of opts.completedStages) stageStatuses[id] = "complete";
+  return {
+    ...INITIAL_DEFAULTS,
+    runId,
+    templateName: template.name,
+    templateVersion: TEMPLATE_VERSION,
+    domainVersion: DOMAIN_VERSION,
+    goal: opts.goal,
+    issueNumber: opts.issueNumber,
+    issueLabels: parseLabels(opts.labels),
+    complexity: opts.complexity,
+    templateDefaults: template.defaults,
+    branch,
+    baseBranch: opts.baseBranch,
+    stages: template.stages,
+    stageStatuses,
+    skipGates: opts.skipGates || opts.headless || opts.ciMode,
+    maxSelfHeal: opts.selfHealRetries,
+  };
+}
+
+async function fetchIssueDetails(
+  state: PipelineState,
+  ctx: StageContext,
+): Promise<{ readonly goal: string; readonly body: string; readonly labels: string[] }> {
+  let goal = state.goal;
+  let body = state.issueBody;
+  let labels = [...state.issueLabels];
+  if (state.issueNumber && !ctx.opts.noGithub && (await ctx.ports.githubReader.isAvailable())) {
+    const issue = await ctx.ports.githubReader.getIssue(Number(state.issueNumber));
+    if (issue.ok) {
+      goal = goal || issue.value.title;
+      body = body || issue.value.body;
+      labels = [...new Set([...labels, ...issue.value.labels])];
+      ctx.emit(`  Fetched Issue #${issue.value.number}: ${issue.value.title}`);
+    }
+  }
+  return { goal, body, labels };
+}
+
+export function resolveTeamPlan(
+  state: PipelineState,
+  ctx: StageContext,
+  tierOverride?: PipelineRouteAdvice["tier"],
+  routeAttempts?: number,
+  budgetUsd?: number,
+): ReturnType<typeof planTeam> {
+  const attempts = Math.max(routeAttempts ?? 0, ctx.opts.agents > 1 ? ctx.opts.agents : 0);
+  return planTeam({
+    tier: tierOverride,
+    complexity: state.complexity,
+    labels: state.issueLabels,
+    requestedAgents: ctx.opts.agents,
+    modelOverride: ctx.opts.model || undefined,
+    effortOverride: ctx.opts.effort || undefined,
+    ...(attempts > 0 ? { routeAttempts: Math.min(attempts, 3) } : {}),
+    ...(budgetUsd !== undefined ? { budgetUsd } : {}),
+  });
+}
+
+async function sizeAndPlanTeam(
+  goal: string,
+  body: string,
+  labels: readonly string[],
+  state: PipelineState,
+  ctx: StageContext,
+): Promise<{
+  readonly route: PipelineRouteAdvice | null;
+  readonly team: ReturnType<typeof planTeam>;
+}> {
+  const num = state.issueNumber ? Number(state.issueNumber) : undefined;
+  const routeRes = ctx.ports.intelligence?.routeWork
+    ? await ctx.ports.intelligence.routeWork({
+        title: goal,
+        body,
+        labels,
+        ...(num !== undefined && Number.isFinite(num) ? { issueNumber: num } : {}),
+      })
+    : null;
+  const route = routeRes?.ok ? routeRes.value : null;
+  const team = resolveTeamPlan(
+    { ...state, issueLabels: labels },
+    ctx,
+    route?.tier,
+    route?.attempts,
+    route?.budgetUsd,
+  );
+  return { route, team };
+}
+
+async function writeIntakeArtifacts(
+  state: PipelineState,
+  goal: string,
+  body: string,
+  labels: readonly string[],
+  branch: string,
+  route: PipelineRouteAdvice | null,
+  team: ReturnType<typeof planTeam>,
+  ctx: StageContext,
+): Promise<void> {
+  const artDir = `${ctx.repoRoot}/.claude/pipeline-artifacts`;
+  const intakeJson = JSON.stringify(
+    {
+      goal,
+      issue: state.issueNumber || null,
+      issue_body_chars: body.length,
+      labels,
+      branch,
+      base_branch: state.baseBranch,
+      complexity: state.complexity,
+      route_decision_id: route?.decisionId ?? null,
+      tier: team.tier,
+      team_topology: team.topology,
+      team_roles: team.roles.map((r) => ({ role: r.role, model: r.model, effort: r.effort })),
+    },
+    null,
+    2,
+  );
+  await Promise.all([
+    ctx.ports.artifacts.write(`${artDir}/intake.json`, intakeJson),
+    ctx.ports.artifacts.write(`${artDir}/team-plan.md`, renderTeamPlanMarkdown(team)),
+  ]);
+}
+
+export async function runIntake(
+  state: PipelineState,
+  ctx: StageContext,
+): Promise<Result<StageOutcome, AdapterError>> {
+  const { goal, body, labels } = await fetchIssueDetails(state, ctx);
+  const gate = ctx.ports.intelligence?.gateUntrusted([goal, body], labels);
+  if (gate && !gate.allowed) {
+    return err({ kind: "failed", message: gate.reason ?? "untrusted input refused" });
+  }
+  const branch = state.branch || slugifyBranch(goal, state.issueNumber);
+  const current = await ctx.ports.git.currentBranch(ctx.repoRoot);
+  if (current.ok && current.value !== branch) {
+    const checked = await ctx.ports.git.checkoutNewBranch(ctx.repoRoot, branch);
+    if (!checked.ok) return checked;
+  }
+  const { route, team } = await sizeAndPlanTeam(goal, body, labels, state, ctx);
+  await writeIntakeArtifacts(state, goal, body, labels, branch, route, team, ctx);
+  if (state.issueNumber && !ctx.opts.noGithub && !ctx.opts.noGithubLabel) {
+    const key = idempotencyKey("pipeline", state.runId, "intake-label", state.issueNumber);
+    await ctx.ports.githubWriter.editIssueLabels(ctx.fence, key, Number(state.issueNumber), [
+      "in-progress",
+    ]);
+  }
+  ctx.emit(`  Team Plan: ${team.rationale}`);
+  return ok({
+    updates: {
+      goal,
+      issueBody: body,
+      issueLabels: labels,
+      branch,
+      routeDecisionId: route?.decisionId ?? "",
+      teamTopology: team.topology,
+    },
+  });
+}

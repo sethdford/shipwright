@@ -87,11 +87,16 @@ flowchart LR
   adapters_bench --> quality
   adapters_delivery --> adapters
   adapters_delivery --> adapters_agent
+  adapters_delivery --> adapters_git
   adapters_delivery --> adapters_github
   adapters_delivery --> adapters_process
+  adapters_delivery --> adapters_proof
   adapters_delivery --> adapters_state
   adapters_delivery --> delivery
+  adapters_delivery --> governance
+  adapters_delivery --> intelligence
   adapters_delivery --> kernel
+  adapters_delivery --> quality
   adapters_durability --> kernel
   adapters_env --> adapters
   adapters_env --> adapters_agent

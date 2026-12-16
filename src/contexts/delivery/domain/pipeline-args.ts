@@ -14,6 +14,8 @@ const VALID_STAGES = new Set<string>([
   "review",
   "spec_verification",
   "compound_quality",
+  "audit",
+  "proof",
   "pr",
   "steward",
   "merge",

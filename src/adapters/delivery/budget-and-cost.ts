@@ -14,19 +14,27 @@ import { runOrFail } from "../process/run-or-fail";
 import { JsonCostLedger } from "../state/json-cost-ledger";
 import { definedEnv } from "./git-loop-ops";
 
-/** Checks daily budget against `JsonCostLedger` (`~/.shipwright/budget.json` & `costs.json`). */
+/** Checks daily budget against `JsonCostLedger` (`$SHIPWRIGHT_STATE_DIR` or legacy `~/.shipwright`). */
 export class LedgerBudgetChecker implements BudgetChecker {
-  private readonly ledger: JsonCostLedger;
+  private readonly primary: JsonCostLedger;
+  private readonly fallback: JsonCostLedger | null;
 
   constructor(
     env: Readonly<Record<string, string | undefined>>,
     private readonly nowMs: () => number = () => Date.now(),
   ) {
-    this.ledger = new JsonCostLedger(resolvePaths(env).stateDir);
+    const paths = resolvePaths(env);
+    const legacyDir = join(paths.home, ".shipwright");
+    this.primary = new JsonCostLedger(paths.stateDir);
+    this.fallback = legacyDir === paths.stateDir ? null : new JsonCostLedger(legacyDir);
   }
 
   async checkDailyBudget(): Promise<Result<DailyBudgetStatus, AdapterError>> {
-    const read = await this.ledger.read();
+    let read = await this.primary.read();
+    if (read.ok && !read.value.budget && this.fallback) {
+      const alt = await this.fallback.read();
+      if (alt.ok && alt.value.budget) read = alt;
+    }
     if (!read.ok) return read;
     const { budget, entries } = read.value;
     if (!budget) return ok({ exhausted: false, spentUsd: 0, limitUsd: null });
@@ -67,7 +75,7 @@ export class ScriptCostRecorder implements PipelineCostRecorder {
   }
 }
 
-/** Preflight checker verifying required CLI tools (`git`, `claude`) and loop script availability. */
+/** Preflight checker verifying required CLI tools (`git`, `claude`) and loop availability. */
 export class ShellPipelinePreflight implements PipelinePreflightPort {
   private readonly env: Readonly<Record<string, string>>;
 
@@ -81,7 +89,8 @@ export class ShellPipelinePreflight implements PipelinePreflightPort {
 
   async check(projectRoot: string): Promise<Result<void, AdapterError>> {
     const loopScript = join(this.scriptDir, "sw-loop.sh");
-    if (!existsSync(loopScript)) {
+    const swRouter = join(this.scriptDir, "sw");
+    if (!existsSync(loopScript) && !existsSync(swRouter)) {
       return err({ kind: "failed", message: `Required sw-loop.sh not found at ${loopScript}` });
     }
     for (const bin of ["git", "claude"]) {

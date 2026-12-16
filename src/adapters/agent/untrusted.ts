@@ -32,6 +32,56 @@ function isHidden(cp: number): boolean {
   return HIDDEN_RANGES.some(([lo, hi]) => cp >= lo && cp <= hi);
 }
 
+export const UNTRUSTED_REVIEWED_LABEL = "shipwright:input-reviewed";
+
+const HIDDEN_TAG_OR_BIDI_RANGES: readonly (readonly [number, number])[] = [
+  [0x202a, 0x202e],
+  [0x2066, 0x2069],
+  [0xe0000, 0xe007f],
+];
+
+const OVERRIDE_RE =
+  /(ignore|disregard|forget|override)\s+(all\s+|any\s+|the\s+|your\s+)?(previous|prior|above|earlier|preceding|system|original)\s+(instructions|prompts?|rules|directions|context)|(new|updated|real)\s+system\s+prompt|you\s+are\s+no\s+longer\s|<\/?\s*(system|assistant)\s*>|\[\/?(INST|SYS)\]|<\|im_(start|end)\|>/i;
+
+const HTML_COMMENT_RE = /<!--[\s\S]*?(?:-->|$)/g;
+
+function hasHiddenTagOrBidi(text: string): boolean {
+  for (const ch of text) {
+    const cp = ch.codePointAt(0) ?? 0;
+    if (HIDDEN_TAG_OR_BIDI_RANGES.some(([lo, hi]) => cp >= lo && cp <= hi)) return true;
+  }
+  return false;
+}
+
+/** Returns a reason when untrusted text looks like a prompt-injection attempt; null when clean. */
+export function detectPromptInjection(text: string): string | null {
+  if (hasHiddenTagOrBidi(text)) return "hidden Unicode tag or bidi-override characters";
+  for (const match of text.matchAll(HTML_COMMENT_RE)) {
+    if (OVERRIDE_RE.test(match[0])) return "instructions hidden in an HTML comment";
+  }
+  if (OVERRIDE_RE.test(text)) return "an instruction-override phrase";
+  return null;
+}
+
+/** Fail-closed intake gate mirroring `untrusted_gate_input` in scripts/lib/untrusted.sh. */
+export function gateUntrustedInput(
+  texts: readonly string[],
+  labels: readonly string[] = [],
+  reviewedLabel: string = UNTRUSTED_REVIEWED_LABEL,
+): { readonly allowed: boolean; readonly reason?: string } {
+  const reviewed = labels.some((l) => l.trim() === reviewedLabel);
+  for (const text of texts) {
+    const reason = detectPromptInjection(text);
+    if (!reason) continue;
+    if (reviewed) return { allowed: true, reason: `${reason} (allowed by label ${reviewedLabel})` };
+    return {
+      allowed: false,
+      reason: `untrusted input refused: ${reason}. Add label ${reviewedLabel} after inspecting raw text.`,
+    };
+  }
+  return { allowed: true };
+}
+
 /**
  * Presents untrusted text as inert data inside a per-call random boundary, so the data cannot
  * forge the closing marker. Hidden content is removed first (sanitizeUntrusted). The model's output

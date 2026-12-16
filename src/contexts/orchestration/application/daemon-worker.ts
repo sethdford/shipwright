@@ -194,13 +194,18 @@ async function spawnAndTrack(
   return true;
 }
 
-/** Claims one job from `WorkQueue`, enforces dispatch gates, labels fenced, and spawns pipeline. */
+/** Enforces global dispatch gates before claiming from `WorkQueue`, labels fenced, and spawns pipeline. */
 export async function claimAndDispatchOne(
   ports: DaemonPorts,
   config: DaemonConfig,
   state: WorkerLoopState,
   opts: { readonly noGithub: boolean; readonly workerId: string },
 ): Promise<boolean> {
+  const preGates = await checkDispatchGates(ports.safety, {
+    github: !opts.noGithub,
+    retry: 0,
+  });
+  if (!preGates.allowed) return false;
   const claimed = await ports.durability.queue.claim(
     DAEMON_ISSUE_POOL,
     opts.workerId,
@@ -214,13 +219,15 @@ export async function claimAndDispatchOne(
     await ports.durability.queue.complete(fence, "failed");
     return false;
   }
-  const gates = await checkDispatchGates(ports.safety, {
-    github: !opts.noGithub,
-    retry: item.retryAttempt,
-  });
-  if (!gates.allowed) {
-    await ports.durability.queue.complete(fence, "failed");
-    return false;
+  if (item.retryAttempt > 0) {
+    const retryGates = await checkDispatchGates(ports.safety, {
+      github: !opts.noGithub,
+      retry: item.retryAttempt,
+    });
+    if (!retryGates.allowed) {
+      await ports.durability.queue.complete(fence, "failed");
+      return false;
+    }
   }
   return spawnAndTrack(ports, config, state, fence, item, opts.noGithub);
 }

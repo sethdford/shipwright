@@ -1,98 +1,69 @@
-import { type FenceToken, idempotencyKey } from "../../../shared/kernel/durability";
 import type { AdapterError } from "../../../shared/kernel/ports";
 import { err, ok, type Result } from "../../../shared/kernel/result";
 import {
+  compactGoal,
   extractChecklistFromPlan,
   extractDodFromPlan,
-  slugifyBranch,
 } from "../domain/pipeline-machine";
-import type { PipelineStartOptions, PipelineState, StageId } from "../domain/pipeline-types";
-import type { PipelinePorts } from "../pipeline-ports";
+import type { PipelineState, StageId } from "../domain/pipeline-types";
+import type { PipelineBuildLoopRequest } from "../pipeline-ports";
+import {
+  resolveTeamPlan,
+  runIntake,
+  type StageContext,
+  type StageOutcome,
+} from "./pipeline-stage-intake";
 import { BUILDER_TOOLS } from "./prompts";
 
+export type { StageContext, StageOutcome };
+
 const AGENT_TIMEOUT_MS = 600_000;
+const CANDIDATE_TEST_TIMEOUT_MS = 180_000;
 
-export interface StageContext {
-  readonly repoRoot: string;
-  readonly opts: PipelineStartOptions;
-  readonly fence: FenceToken;
-  readonly ports: PipelinePorts;
-  readonly emit: (line: string) => void;
-}
-
-export interface StageOutcome {
-  readonly updates?: Partial<PipelineState>;
-  readonly inputTokens?: number;
-  readonly outputTokens?: number;
-  readonly costUsd?: number;
-}
-
-async function fetchIssueDetails(
+export async function resolvePipelineTestCmd(
   state: PipelineState,
   ctx: StageContext,
-): Promise<{ readonly goal: string; readonly labels: string[] }> {
-  let goal = state.goal;
-  let labels = [...state.issueLabels];
-  if (state.issueNumber && !ctx.opts.noGithub && (await ctx.ports.githubReader.isAvailable())) {
-    const issue = await ctx.ports.githubReader.getIssue(Number(state.issueNumber));
-    if (issue.ok) {
-      goal = goal || issue.value.title;
-      labels = [...new Set([...labels, ...issue.value.labels])];
-      ctx.emit(`  Fetched Issue #${issue.value.number}: ${issue.value.title}`);
-    }
-  }
-  return { goal, labels };
+): Promise<string> {
+  if (ctx.opts.testCmd) return ctx.opts.testCmd;
+  const fromTpl = state.templateDefaults.test_cmd;
+  const detected = await ctx.ports.git.detectTestCmd(ctx.repoRoot);
+  if (detected) return detected;
+  return typeof fromTpl === "string" ? fromTpl : "";
 }
 
-async function runIntake(
-  state: PipelineState,
-  ctx: StageContext,
-): Promise<Result<StageOutcome, AdapterError>> {
-  const { goal, labels } = await fetchIssueDetails(state, ctx);
-  const branch = state.branch || slugifyBranch(goal, state.issueNumber);
-  const current = await ctx.ports.git.currentBranch(ctx.repoRoot);
-  if (current.ok && current.value !== branch) {
-    const checked = await ctx.ports.git.checkoutNewBranch(ctx.repoRoot, branch);
-    if (!checked.ok) return checked;
-  }
-  const intakeJson = JSON.stringify(
-    {
-      goal,
-      issue: state.issueNumber || null,
-      labels,
-      branch,
-      base_branch: state.baseBranch,
-      complexity: state.complexity,
-    },
-    null,
-    2,
-  );
-  await ctx.ports.artifacts.write(
-    `${ctx.repoRoot}/.claude/pipeline-artifacts/intake.json`,
-    intakeJson,
-  );
-  if (state.issueNumber && !ctx.opts.noGithub && !ctx.opts.noGithubLabel) {
-    const key = idempotencyKey("pipeline", state.runId, "intake-label", state.issueNumber);
-    await ctx.ports.githubWriter.editIssueLabels(ctx.fence, key, Number(state.issueNumber), [
-      "in-progress",
-    ]);
-  }
-  return ok({ updates: { goal, issueLabels: labels, branch } });
+async function loadGroundingContext(state: PipelineState, ctx: StageContext): Promise<string> {
+  const [gov, repo] = await Promise.all([
+    ctx.ports.intelligence?.loadGovernanceBrief
+      ? ctx.ports.intelligence.loadGovernanceBrief(ctx.repoRoot, state.baseBranch)
+      : Promise.resolve(""),
+    ctx.ports.intelligence?.loadRepoBrief
+      ? ctx.ports.intelligence.loadRepoBrief(ctx.repoRoot, `${state.goal}\n${state.issueBody}`)
+      : Promise.resolve(""),
+  ]);
+  return [gov, repo].filter((s) => s.trim().length > 0).join("\n\n");
+}
+
+function buildDataEnvelope(state: PipelineState, extras: readonly string[]): string {
+  const sections = [`Goal: ${state.goal}`];
+  if (state.issueBody.trim()) sections.push(`Issue Details:\n${state.issueBody.trim()}`);
+  for (const x of extras) if (x.trim()) sections.push(x.trim());
+  return sections.join("\n\n");
 }
 
 async function runPlan(
   state: PipelineState,
   ctx: StageContext,
 ): Promise<Result<StageOutcome, AdapterError>> {
-  const model = ctx.opts.model || "opus";
+  const role = resolveTeamPlan(state, ctx).roles.find((r) => r.role === "planner");
+  const grounding = await loadGroundingContext(state, ctx);
   const task = await ctx.ports.agent.runTask({
     prompt: "Create a concise implementation plan with a Task Checklist and Definition of Done.",
-    data: state.goal,
+    data: buildDataEnvelope(state, [grounding]),
     cwd: ctx.repoRoot,
-    model,
-    effort: "high",
-    allowedTools: ["Read", "Glob", "Grep"],
-    maxTurns: 5,
+    model: ctx.opts.model || role?.model || "opus",
+    effort: role?.effort ?? "high",
+    allowedTools: [...(role?.allowedTools ?? ["Read", "Glob", "Grep"])],
+    maxTurns: role?.maxTurns ?? 6,
     maxBudgetUsd: 2,
     timeoutMs: AGENT_TIMEOUT_MS,
   });
@@ -119,21 +90,26 @@ async function runDesign(
   state: PipelineState,
   ctx: StageContext,
 ): Promise<Result<StageOutcome, AdapterError>> {
-  const model = ctx.opts.model || "opus";
+  const role = resolveTeamPlan(state, ctx).roles.find((r) => r.role === "architect");
+  const artDir = `${ctx.repoRoot}/.claude/pipeline-artifacts`;
+  const [planRes, grounding] = await Promise.all([
+    ctx.ports.artifacts.read(`${artDir}/plan.md`),
+    loadGroundingContext(state, ctx),
+  ]);
   const task = await ctx.ports.agent.runTask({
     prompt: "Create a concise architecture design document covering interfaces and data models.",
-    data: state.goal,
+    data: buildDataEnvelope(state, [planRes.ok ? planRes.value : "", grounding]),
     cwd: ctx.repoRoot,
-    model,
-    effort: "high",
-    allowedTools: ["Read", "Glob", "Grep"],
-    maxTurns: 5,
+    model: ctx.opts.model || role?.model || "opus",
+    effort: role?.effort ?? "high",
+    allowedTools: [...(role?.allowedTools ?? ["Read", "Glob", "Grep"])],
+    maxTurns: role?.maxTurns ?? 6,
     maxBudgetUsd: 2,
     timeoutMs: AGENT_TIMEOUT_MS,
   });
   if (!task.ok) return err({ kind: "failed", message: task.error.message });
   await ctx.ports.artifacts.write(
-    `${ctx.repoRoot}/.claude/pipeline-artifacts/design.md`,
+    `${artDir}/design.md`,
     `${task.value.summary.trim() || `# Architecture Design\n\n${state.goal}`}\n`,
   );
   return ok({
@@ -143,41 +119,152 @@ async function runDesign(
   });
 }
 
-/** Runs build inside a disposable clone and commits via ADR-0011 judged patch handoff. */
+async function composeBuildGoal(state: PipelineState, ctx: StageContext): Promise<string> {
+  const artDir = `${ctx.repoRoot}/.claude/pipeline-artifacts`;
+  const [planRes, designRes, grounding] = await Promise.all([
+    ctx.ports.artifacts.read(`${artDir}/plan.md`),
+    ctx.ports.artifacts.read(`${artDir}/design.md`),
+    loadGroundingContext(state, ctx),
+  ]);
+  const base = compactGoal(
+    state.goal,
+    planRes.ok ? planRes.value : "",
+    designRes.ok ? designRes.value : "",
+  );
+  const parts = [base];
+  if (state.issueBody.trim()) parts.push(`## Issue Requirements\n${state.issueBody.trim()}`);
+  if (grounding.trim()) parts.push(`## Grounding & Governance\n${grounding.trim().slice(0, 4000)}`);
+  if (state.lastError) parts.push(`## Required Fixes From Prior Gate\n${state.lastError}`);
+  return parts.join("\n\n");
+}
+
+async function buildLoopRequest(
+  state: PipelineState,
+  ctx: StageContext,
+  agentDir: string,
+  testCmd: string,
+  goal: string,
+): Promise<PipelineBuildLoopRequest> {
+  const role = resolveTeamPlan(state, ctx).roles.find((r) => r.role === "builder");
+  const dodPath = `${ctx.repoRoot}/.claude/pipeline-artifacts/dod.md`;
+  const hasDod = await ctx.ports.artifacts.exists(dodPath);
+  const effort = ctx.opts.effort || role?.effort;
+  return {
+    repoDir: agentDir,
+    goal,
+    testCmd,
+    ...(ctx.opts.fastTestCmd ? { fastTestCmd: ctx.opts.fastTestCmd } : {}),
+    maxIterations: ctx.opts.maxIterations ?? 20,
+    model: ctx.opts.model || role?.model || "opus",
+    ...(effort ? { effort } : {}),
+    ...(hasDod ? { dodPath } : {}),
+    local: ctx.opts.noGithub,
+  };
+}
+
+interface CandidateAttempt {
+  readonly dir: string;
+  readonly passed: boolean;
+  readonly inputTokens: number;
+  readonly outputTokens: number;
+  readonly costUsd: number;
+}
+
+async function runSingleCandidate(
+  state: PipelineState,
+  ctx: StageContext,
+  baseSha: string,
+  testCmd: string,
+  goal: string,
+  verifyInsideClone: boolean,
+): Promise<Result<CandidateAttempt, AdapterError>> {
+  const cloneRes = await ctx.ports.handoff.prepare(ctx.repoRoot, baseSha);
+  if (!cloneRes.ok) return cloneRes;
+  const req = await buildLoopRequest(state, ctx, cloneRes.value, testCmd, goal);
+  const built = await ctx.ports.loopRunner.runBuildLoop(req);
+  if (!built.ok) {
+    await ctx.ports.handoff.cleanup(cloneRes.value);
+    return built;
+  }
+  let passed = true;
+  if (verifyInsideClone && testCmd.trim()) {
+    const t = await ctx.ports.commands.run(testCmd, cloneRes.value, CANDIDATE_TEST_TIMEOUT_MS);
+    passed = t.ok && t.value.passed;
+  }
+  return ok({
+    dir: cloneRes.value,
+    passed,
+    inputTokens: built.value.inputTokens ?? 0,
+    outputTokens: built.value.outputTokens ?? 0,
+    costUsd: built.value.costUsd ?? 0,
+  });
+}
+
+async function runTournamentCandidates(
+  state: PipelineState,
+  ctx: StageContext,
+  baseSha: string,
+  testCmd: string,
+  goal: string,
+  attempts: number,
+  clones: string[],
+): Promise<
+  Result<{ readonly winner: CandidateAttempt; readonly usage: StageOutcome }, AdapterError>
+> {
+  let winner: CandidateAttempt | null = null;
+  let lastErr: AdapterError = { kind: "failed", message: "build produced no candidate" };
+  let inputTokens = 0;
+  let outputTokens = 0;
+  let costUsd = 0;
+  for (let i = 1; i <= attempts; i++) {
+    if (attempts > 1) ctx.emit(`  Tournament candidate ${i}/${attempts}...`);
+    const cand = await runSingleCandidate(state, ctx, baseSha, testCmd, goal, attempts > 1);
+    if (!cand.ok) {
+      lastErr = cand.error;
+      continue;
+    }
+    clones.push(cand.value.dir);
+    inputTokens += cand.value.inputTokens;
+    outputTokens += cand.value.outputTokens;
+    costUsd += cand.value.costUsd;
+    winner = cand.value;
+    if (cand.value.passed) break;
+  }
+  return winner ? ok({ winner, usage: { inputTokens, outputTokens, costUsd } }) : err(lastErr);
+}
+
+/** Runs build in disposable clone(s) (tournament when attempts > 1) and applies judged patch via ADR-0011. */
 async function runBuild(
   state: PipelineState,
   ctx: StageContext,
 ): Promise<Result<StageOutcome, AdapterError>> {
   const baseRes = await ctx.ports.git.headSha(ctx.repoRoot);
   if (!baseRes.ok) return baseRes;
-  const baseSha = baseRes.value;
-  const cloneRes = await ctx.ports.handoff.prepare(ctx.repoRoot, baseSha);
-  if (!cloneRes.ok) return cloneRes;
-  const agentDir = cloneRes.value;
+  const [testCmd, goal] = await Promise.all([
+    resolvePipelineTestCmd(state, ctx),
+    composeBuildGoal(state, ctx),
+  ]);
+  const clones: string[] = [];
   try {
-    const testCmd = ctx.opts.testCmd || (await ctx.ports.git.detectTestCmd(ctx.repoRoot));
-    const goalWithErr = state.lastError
-      ? `${state.goal}\n\nFix test failure:\n${state.lastError}`
-      : state.goal;
-    const built = await ctx.ports.loopRunner.runBuildLoop({
-      repoDir: agentDir,
-      goal: goalWithErr,
+    const picked = await runTournamentCandidates(
+      state,
+      ctx,
+      baseRes.value,
       testCmd,
-      maxIterations: ctx.opts.maxIterations ?? 20,
-      model: ctx.opts.model || "opus",
-      local: ctx.opts.noGithub,
-    });
-    if (!built.ok) return built;
+      goal,
+      resolveTeamPlan(state, ctx).attempts,
+      clones,
+    );
+    if (!picked.ok) return picked;
     const applied = await ctx.ports.handoff.exportAndApply(
       ctx.repoRoot,
-      baseSha,
-      agentDir,
+      baseRes.value,
+      picked.value.winner.dir,
       `build: ${state.goal}`,
     );
-    if (!applied.ok) return applied;
-    return ok({});
+    return applied.ok ? ok(picked.value.usage) : applied;
   } finally {
-    await ctx.ports.handoff.cleanup(agentDir);
+    await Promise.all(clones.map((d) => ctx.ports.handoff.cleanup(d)));
   }
 }
 
