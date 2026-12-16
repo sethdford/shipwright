@@ -7182,3 +7182,8 @@
 {"ts":"2026-12-15T16:05:03Z","ts_epoch":1797350703,"type":"strategic.issue_refused","title":"Replace the daemon's poll loop with a durable event-intake `WorkQueue` producer for GitHub webhooks"}
 {"ts":"2026-12-15T16:05:03Z","ts_epoch":1797350703,"type":"strategic.cycle_complete","issues_created":0,"issues_skipped":3}
 {"ts":"2026-12-15T20:04:27Z","ts_epoch":1797365067,"type":"hygiene_platform_refactor","hardcoded":45,"fallback":70,"todo":53}
+{"ts":"2026-12-16T00:09:23Z","ts_epoch":1797379763,"type":"hygiene_platform_refactor","hardcoded":45,"fallback":70,"todo":53}
+{"ts":"2026-12-16T00:10:08Z","ts_epoch":1797379808,"type":"strategic.issue_refused","title":"Add Postgres durability adapter for WorkQueue, RunJournal, Signals and SideEffects (M3 multi-machine)"}
+{"ts":"2026-12-16T00:10:10Z","ts_epoch":1797379810,"type":"strategic.issue_refused","title":"Port `shipwright dora` and `shipwright status` to TypeScript with parity suites"}
+{"ts":"2026-12-16T00:10:13Z","ts_epoch":1797379813,"type":"strategic.issue_refused","title":"Emit OpenTelemetry traces per run and stage from the RunJournal"}
+{"ts":"2026-12-16T00:10:13Z","ts_epoch":1797379813,"type":"strategic.cycle_complete","issues_created":0,"issues_skipped":3}
