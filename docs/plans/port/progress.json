@@ -93,7 +93,7 @@
     "script": "sw-dora.sh",
     "context": "observability",
     "parity": "scripts/sw-dora-test.sh",
-    "status": "bash"
+    "status": "parity-green"
   },
   {
     "command": "retro",

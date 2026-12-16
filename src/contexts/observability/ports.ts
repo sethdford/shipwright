@@ -1,3 +1,4 @@
+import type { DoraEvent } from "./domain/dora";
 import type {
   DaemonStateSnapshot,
   DatabaseStatusRecord,
@@ -12,7 +13,13 @@ import type {
 } from "./domain/status-types";
 import type { BudgetConfigRecord, ProgressRecord } from "./domain/vitals";
 
-/** Ports for the `observability` bounded context (`logs`, `status`, `vitals`). */
+/** Ports for the `observability` bounded context (`dora`, `logs`, `status`, `vitals`). */
+
+export interface DoraStore {
+  hasEventsSource(): Promise<boolean>;
+  readEvents(): Promise<readonly DoraEvent[]>;
+  now(): Date;
+}
 
 export interface TmuxPaneInfo {
   readonly sessionWindow: string;
@@ -83,6 +90,7 @@ export interface VitalsStore {
 }
 
 export interface ObservabilityPorts {
+  readonly dora: DoraStore;
   readonly logs: LogsStore;
   readonly status: StatusReader;
   readonly vitals: VitalsStore;
