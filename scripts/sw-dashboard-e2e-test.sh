@@ -41,7 +41,7 @@ setup_mock_data() {
     # Daemon state with active pipelines and queue
     cat > "$MOCK_DIR/daemon-state.json" << DEOF
 {
-  "pid": 99999,
+  "pid": $$,
   "started_at": "$(date -u -v-2H +"%Y-%m-%dT%H:%M:%SZ" 2>/dev/null || date -u -d "2 hours ago" +"%Y-%m-%dT%H:%M:%SZ" 2>/dev/null || echo "2026-02-16T21:00:00Z")",
   "max_parallel": 4,
   "poll_interval": 30,

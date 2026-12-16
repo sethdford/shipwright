@@ -13,7 +13,9 @@ source "$SCRIPT_DIR/lib/test-helpers.sh"
 sw_test_isolate
 REPO_DIR="$(cd "$SCRIPT_DIR/.." && pwd)"
 # shellcheck source=lib/compat.sh
-[[ -f "$SCRIPT_DIR/lib/compat.sh" ]] && source "$SCRIPT_DIR/lib/compat.sh"; source "$SCRIPT_DIR/lib/gh-write.sh"
+if [[ -f "$SCRIPT_DIR/lib/compat.sh" ]]; then source "$SCRIPT_DIR/lib/compat.sh"; fi
+# shellcheck source=lib/gh-write.sh
+if [[ -f "$SCRIPT_DIR/lib/gh-write.sh" ]]; then source "$SCRIPT_DIR/lib/gh-write.sh"; fi
 
 # ─── Colors (matches shipwright theme) ────────────────────────────────────
 
