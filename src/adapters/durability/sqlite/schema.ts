@@ -56,9 +56,15 @@ export const SCHEMA_VERSION = MIGRATIONS.length;
 
 function isBusy(error: unknown): boolean {
   const code = (error as { code?: string } | null)?.code;
-  if (code?.startsWith("SQLITE_BUSY") || code?.startsWith("SQLITE_LOCKED")) return true;
+  if (
+    code?.startsWith("SQLITE_BUSY") ||
+    code?.startsWith("SQLITE_LOCKED") ||
+    code === "SQLITE_IOERR_LOCK"
+  ) {
+    return true;
+  }
   const msg = error instanceof Error ? error.message : String(error);
-  return /database is locked|database table is locked|SQLITE_BUSY/i.test(msg);
+  return /database is locked|database table is locked|SQLITE_BUSY|SQLITE_IOERR_LOCK/i.test(msg);
 }
 
 /** Converting a fresh rollback-journal file to WAL can hit SQLITE_BUSY despite busy_timeout. */
