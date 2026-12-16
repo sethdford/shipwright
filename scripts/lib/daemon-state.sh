@@ -8,7 +8,7 @@ _DAEMON_STATE_LOADED=1
 # fleet_curl: dashboard calls carry the fleet token on stdin
 # shellcheck source=safety-gates.sh
 source "$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)/safety-gates.sh"
-source "$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)/compat.sh"
+source "$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)/compat.sh"; source "$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)/gh-write.sh"
 
 # Defaults for variables normally set by sw-daemon.sh (safe under set -u).
 DAEMON_DIR="${DAEMON_DIR:-${HOME}/.shipwright}"
@@ -659,7 +659,7 @@ claim_issue() {
             sleep "$(_ms_to_secs "$backoff_ms")"
             if ! _verify_claim_exclusive "$issue_num" "$machine_name"; then
                 daemon_log INFO "Issue #${issue_num} claim race lost (competing claim) — removing our label"
-                gh issue edit "$issue_num" --remove-label "claimed:${machine_name}" 2>/dev/null || true
+                sw_gh_write issue edit "$issue_num" --remove-label "claimed:${machine_name}" 2>/dev/null || true
                 exit 1
             fi
             exit 0
@@ -690,7 +690,7 @@ claim_issue() {
             exit 1
         fi
 
-        gh issue edit "$issue_num" --add-label "claimed:${machine_name}" 2>/dev/null || exit 1
+        sw_gh_write issue edit "$issue_num" --add-label "claimed:${machine_name}" 2>/dev/null || exit 1
 
         # Random backoff before verification to desynchronize competing daemons
         local backoff_ms=$(( (RANDOM % 800) + 300 ))
@@ -699,7 +699,7 @@ claim_issue() {
         # VERIFY: re-read labels, ensure only our claim exists
         if ! _verify_claim_exclusive "$issue_num" "$machine_name"; then
             daemon_log INFO "Issue #${issue_num} claim race lost (competing claim) — removing our label"
-            gh issue edit "$issue_num" --remove-label "claimed:${machine_name}" 2>/dev/null || true
+            sw_gh_write issue edit "$issue_num" --remove-label "claimed:${machine_name}" 2>/dev/null || true
             # Retry once after full backoff (break tie between two losers)
             sleep "$(_ms_to_secs $(( (RANDOM % 500) + 1000 )))"
             local retry_existing
@@ -707,12 +707,12 @@ claim_issue() {
                 '[.labels[].name | select(startswith("claimed:"))] | length' 2>/dev/null || echo "1")
             if [[ "$retry_existing" == "0" ]]; then
                 daemon_log INFO "Issue #${issue_num} unclaimed after race — retrying claim"
-                gh issue edit "$issue_num" --add-label "claimed:${machine_name}" 2>/dev/null || exit 1
+                sw_gh_write issue edit "$issue_num" --add-label "claimed:${machine_name}" 2>/dev/null || exit 1
                 sleep "$(_ms_to_secs $(( (RANDOM % 500) + 300 )))"
                 if _verify_claim_exclusive "$issue_num" "$machine_name"; then
                     exit 0
                 fi
-                gh issue edit "$issue_num" --remove-label "claimed:${machine_name}" 2>/dev/null || true
+                sw_gh_write issue edit "$issue_num" --remove-label "claimed:${machine_name}" 2>/dev/null || true
             fi
             exit 1
         fi
@@ -744,5 +744,5 @@ release_claim() {
     fi
 
     # Also remove label directly as backup (idempotent)
-    gh issue edit "$issue_num" --remove-label "claimed:${machine_name}" 2>/dev/null || true
+    sw_gh_write issue edit "$issue_num" --remove-label "claimed:${machine_name}" 2>/dev/null || true
 }

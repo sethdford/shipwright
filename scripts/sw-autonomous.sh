@@ -560,7 +560,7 @@ trigger_pipeline_for_finding() {
     if [[ "$daemon_aware" == "true" ]] && daemon_is_running; then
         # Daemon running: add shipwright (daemon watch label) + ready-to-build (status), let daemon pick it up
         if [[ "$NO_GITHUB" != "true" ]]; then
-            gh issue edit "$issue_num" --add-label "shipwright" --add-label "ready-to-build" 2>/dev/null || {
+            sw_gh_write issue edit "$issue_num" --add-label "shipwright" --add-label "ready-to-build" 2>/dev/null || {
                 warn "Failed to add shipwright/ready-to-build labels to #${issue_num}"
             }
         fi

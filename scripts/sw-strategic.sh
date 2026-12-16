@@ -699,7 +699,7 @@ BODY_EOF
     # Ensure all labels exist (create if missing)
     local IFS=','
     for lbl in $labels; do
-        gh label create "$lbl" --color "7c3aed" 2>/dev/null || true
+        sw_gh_write label create "$lbl" --color "7c3aed" 2>/dev/null || true
     done
     unset IFS
 

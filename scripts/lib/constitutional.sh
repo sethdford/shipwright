@@ -118,6 +118,8 @@ constitutional_get_principles() {
 # Outputs: JSON array of violations
 # Returns: 0 (always — violations in output, not exit code)
 
+source "$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)/cmd-exec.sh"
+
 constitutional_check_file() {
     local file_path="${1:-}"
     local category="${2:-}"
@@ -150,19 +152,10 @@ constitutional_check_file() {
             local check_cmd
             check_cmd=$(echo "$principle" | jq -r '.check' 2>/dev/null)
 
-            # Replace {file} placeholder with actual file path
-            check_cmd="${check_cmd//\{file\}/$file_path}"
-
-            local check_output=""
-            # Safety: only allow grep-based checks to prevent code injection
-            # from untrusted constitution override files (CRITIC-001)
-            if echo "$check_cmd" | grep >/dev/null -E '^grep\b'; then
-                check_output=$(bash -c "$check_cmd" 2>/dev/null) || true
-            else
-                # Non-grep check commands are logged and skipped
-                if type emit_event >/dev/null 2>&1; then
-                    emit_event "constitutional.unsafe_check_skipped" "cmd=$(echo "$check_cmd" | head -c 50)"
-                fi
+            local check_output="" check_rc=0
+            check_output=$(sw_run_grep_check "$check_cmd" "$file_path") || check_rc=$?
+            if [[ "$check_rc" -eq 2 ]] && type emit_event >/dev/null 2>&1; then
+                emit_event "constitutional.unsafe_check_skipped" "cmd=${check_cmd:0:50}"
             fi
 
             if [[ -n "$check_output" ]]; then

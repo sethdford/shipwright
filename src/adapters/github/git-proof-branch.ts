@@ -2,10 +2,11 @@ import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import type { ProofBranchWriter, ProofPublished, ProofUpload } from "../../contexts/integrations";
-import type { IdempotencyKey } from "../../shared/kernel/durability";
+import type { FenceToken, IdempotencyKey, SideEffects } from "../../shared/kernel/durability";
 import type { AdapterError, ProcessRunner } from "../../shared/kernel/ports";
 import { err, ok, type Result } from "../../shared/kernel/result";
 import { runOrFail } from "../process/run-or-fail";
+import { cachedProof, runFencedWrite } from "./gh-writer-helpers";
 
 /**
  * Publishes proof artifacts to the `shipwright-proof` branch (ADR-0019, F10). All git work happens
@@ -54,22 +55,32 @@ export class GitProofBranch implements ProofBranchWriter {
   constructor(
     private readonly runner: ProcessRunner,
     private readonly env: Readonly<Record<string, string>>,
+    private readonly sideEffects: SideEffects,
   ) {}
 
-  async publishProof(
+  publishProof(
+    fence: FenceToken,
     key: IdempotencyKey,
     upload: ProofUpload,
   ): Promise<Result<ProofPublished, AdapterError>> {
-    const remote = await this.remote(upload.repoRoot);
-    if (!remote.ok) return remote;
-    const work = mkdtempSync(join(tmpdir(), "sw-proof-git-"));
-    try {
-      const init = await this.git(work, ["init", "--quiet", "--bare", work]);
-      if (!init.ok) return init;
-      return await this.attempts(work, remote.value, key, upload);
-    } finally {
-      rmSync(work, { recursive: true, force: true });
-    }
+    return runFencedWrite(this.sideEffects, fence, key, cachedProof, async () => {
+      const remote = await this.remote(upload.repoRoot);
+      if (!remote.ok) return remote;
+      const work = mkdtempSync(join(tmpdir(), "sw-proof-git-"));
+      try {
+        const init = await this.git(work, ["init", "--quiet", "--bare", work]);
+        if (!init.ok) return init;
+        const pushed = await this.attempts(work, remote.value, key, upload);
+        return pushed.ok
+          ? ok({
+              value: pushed.value,
+              record: { commit: pushed.value.commit, baseUrl: pushed.value.baseUrl },
+            })
+          : pushed;
+      } finally {
+        rmSync(work, { recursive: true, force: true });
+      }
+    });
   }
 
   private async attempts(

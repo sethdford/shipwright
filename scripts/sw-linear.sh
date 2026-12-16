@@ -18,7 +18,7 @@ REPO_DIR="$(cd "$SCRIPT_DIR/.." && pwd)"
 
 # Canonical helpers (colors, output, events)
 # shellcheck source=lib/helpers.sh
-[[ -f "$SCRIPT_DIR/lib/helpers.sh" ]] && source "$SCRIPT_DIR/lib/helpers.sh"
+[[ -f "$SCRIPT_DIR/lib/helpers.sh" ]] && source "$SCRIPT_DIR/lib/helpers.sh"; if [[ -f "$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)/lib/gh-write.sh" ]]; then source "$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)/lib/gh-write.sh"; elif [[ -n "${SW_F10_GH_WRITE_LIB:-}" && -f "$SW_F10_GH_WRITE_LIB" ]]; then source "$SW_F10_GH_WRITE_LIB"; fi
 [[ -f "$SCRIPT_DIR/lib/config.sh" ]] && source "$SCRIPT_DIR/lib/config.sh"
 # Fallbacks when helpers not loaded (e.g. test env with overridden SCRIPT_DIR)
 [[ "$(type -t info 2>/dev/null)" == "function" ]]    || info()    { echo -e "\033[38;2;0;212;255m\033[1m▸\033[0m $*"; }
@@ -204,8 +204,8 @@ cmd_sync() {
         esac
 
         # Build GitHub issue body with Linear back-link
-        local gh_body
-        gh_body=$(printf "## %s\n\n%s\n\n---\n**Linear:** [%s](%s)\n**Linear ID:** %s" \
+        local issue_body
+        issue_body=$(printf "## %s\n\n%s\n\n---\n**Linear:** [%s](%s)\n**Linear ID:** %s" \
             "$title" "$description" "$linear_identifier" "$url" "$linear_id")
 
         if [[ "$dry_run" == "true" ]]; then
@@ -218,7 +218,7 @@ cmd_sync() {
             fi
 
             local gh_num
-            gh_num=$(_timeout "$(_config_get_int "network.gh_timeout" 30)" gh issue create --title "$title" --body "$gh_body" --label "$labels" --json number --jq '.number' 2>&1) || {
+            gh_num=$(sw_gh_write --timeout "$(_config_get_int "network.gh_timeout" 30)" issue create --title "$title" --body "$issue_body" --label "$labels" --json number --jq '.number' 2>&1) || {
                 error "Failed to create GitHub issue for ${linear_identifier}: ${gh_num}"
                 i=$((i + 1))
                 continue

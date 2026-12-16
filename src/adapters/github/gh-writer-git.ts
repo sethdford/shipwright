@@ -1,8 +1,10 @@
 import type { WriteOutcome } from "../../contexts/delivery";
+import type { FenceToken, IdempotencyKey, SideEffects } from "../../shared/kernel/durability";
 import type { AdapterError, ProcessRunner } from "../../shared/kernel/ports";
 import { err, ok, type Result } from "../../shared/kernel/result";
 import { runOrFail } from "../process/run-or-fail";
 import { classifyGhError } from "./gh-json";
+import { cachedStdout, runFencedWrite } from "./gh-writer-helpers";
 
 const gitPrefix = (repoDir: string): string[] => [
   "git",
@@ -53,4 +55,25 @@ export async function gitPushHead(
     timeoutMs: 180_000,
   });
   return push.exitCode === 0 && !push.timedOut ? ok("done") : err(classifyGhError(push));
+}
+
+/** Runs a fenced `git push` with validated argv for legacy bash callers migrating to F10. */
+export function runFencedGitPush(
+  runner: ProcessRunner,
+  sideEffects: SideEffects,
+  fence: FenceToken,
+  key: IdempotencyKey,
+  repoDir: string,
+  args: readonly string[],
+  timeoutMs = 180_000,
+): Promise<Result<string, AdapterError>> {
+  return runFencedWrite(sideEffects, fence, key, cachedStdout, async () => {
+    const push = await runOrFail(runner, {
+      argv: ["git", "-C", repoDir, "push", ...args],
+      timeoutMs,
+    });
+    return push.exitCode === 0 && !push.timedOut
+      ? ok({ value: push.stdout, record: { stdout: push.stdout } })
+      : err(classifyGhError(push));
+  });
 }

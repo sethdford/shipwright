@@ -74,11 +74,12 @@ setup_e2e_env() {
     write_e2e_template
     create_mock_project
     mkdir -p "$TEMP_DIR/github.com/test-org"
-    git init -q --bare "$TEMP_DIR/github.com/test-org/test-repo.git" 2>/dev/null || true
+    git clone -q --bare "$TEMP_DIR/project" "$TEMP_DIR/github.com/test-org/test-repo.git" 2>/dev/null || true
     (
         cd "$TEMP_DIR/project"
         git remote add origin "$TEMP_DIR/github.com/test-org/test-repo.git" 2>/dev/null || true
-        git push -u origin main -q 2>/dev/null || true
+        git fetch -q origin main 2>/dev/null || true
+        git branch --set-upstream-to=origin/main main -q 2>/dev/null || true
     )
 }
 

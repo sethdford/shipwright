@@ -123,17 +123,8 @@ export async function findOpenPrUrl(
 ): Promise<string | null> {
   const r = await runOrFail(runner, {
     argv: [
-      "gh",
-      "pr",
-      "list",
-      "--head",
-      head,
-      "--state",
-      "open",
-      "--json",
-      "url",
-      "--jq",
-      ".[0].url",
+      "gh", "pr", "list", "--head", head, "--state", "open",
+      "--json", "url", "--jq", ".[0].url",
     ],
     ...(env ? { env } : {}),
     timeoutMs: 20_000,
@@ -165,9 +156,20 @@ export const incidentLabelFlags = (): string[] => [
   "Shipwright circuit-breaker incident",
 ];
 
+export const cachedStdout = (res: Readonly<Record<string, unknown>> | undefined): string =>
+  typeof res?.stdout === "string" ? res.stdout : "";
+
+export const cachedProof = (
+  res: Readonly<Record<string, unknown>> | undefined,
+): { readonly commit: string; readonly baseUrl: string; readonly action: "unchanged" } => ({
+  commit: typeof res?.commit === "string" ? res.commit : "",
+  baseUrl: typeof res?.baseUrl === "string" ? res.baseUrl : "",
+  action: "unchanged",
+});
+
 /** Reconcile-then-act under the fence: begins in `SideEffects`, acts if pending, then finishes. */
 export async function runFencedWrite<T>(
-  sideEffects: SideEffects | undefined,
+  sideEffects: SideEffects,
   fence: FenceToken,
   key: IdempotencyKey,
   onDone: (result: Readonly<Record<string, unknown>> | undefined) => T,
@@ -185,6 +187,59 @@ export async function runFencedWrite<T>(
   if (!outcome.ok) return outcome;
   const done = await sideEffects.finish(fence, key, outcome.value.record);
   return done.ok ? ok(outcome.value.value) : err(fenceError(done.error));
+}
+
+export function fencedOutcome(
+  sideEffects: SideEffects,
+  fence: FenceToken,
+  key: IdempotencyKey,
+  act: () => Promise<Result<WriteOutcome, AdapterError>>,
+): Promise<Result<WriteOutcome, AdapterError>> {
+  return runFencedWrite(sideEffects, fence, key, () => "unchanged" as const, async () => {
+    const o = await act();
+    return o.ok ? ok({ value: o.value, record: { outcome: o.value } }) : o;
+  });
+}
+
+export function fencedIncident(
+  sideEffects: SideEffects,
+  fence: FenceToken,
+  key: IdempotencyKey,
+  act: () => Promise<Result<IncidentOutcome, AdapterError>>,
+): Promise<Result<IncidentOutcome, AdapterError>> {
+  return runFencedWrite(sideEffects, fence, key, cachedIncident, async () => {
+    const o = await act();
+    return o.ok
+      ? ok({ value: o.value, record: { issue: o.value.issue, action: o.value.action } })
+      : o;
+  });
+}
+
+export function fencedPr(
+  sideEffects: SideEffects,
+  fence: FenceToken,
+  key: IdempotencyKey,
+  act: () => Promise<Result<CreatedPullRequest, AdapterError>>,
+): Promise<Result<CreatedPullRequest, AdapterError>> {
+  return runFencedWrite(sideEffects, fence, key, cachedPr, async () => {
+    const o = await act();
+    return o.ok ? ok({ value: o.value, record: { url: o.value.url, action: o.value.action } }) : o;
+  });
+}
+
+export const invalidPush = (msg: string): Promise<Result<WriteOutcome, AdapterError>> =>
+  Promise.resolve(err({ kind: "failed", message: msg }));
+
+export function fencedStdout(
+  sideEffects: SideEffects,
+  fence: FenceToken,
+  key: IdempotencyKey,
+  act: () => Promise<Result<string, AdapterError>>,
+): Promise<Result<string, AdapterError>> {
+  return runFencedWrite(sideEffects, fence, key, cachedStdout, async () => {
+    const r = await act();
+    return r.ok ? ok({ value: r.value, record: { stdout: r.value } }) : r;
+  });
 }
 
 export async function fetchAuthenticatedLogin(
@@ -206,51 +261,10 @@ export async function fetchOpenIncidents(
   const found = await runGhJson(
     runner,
     [
-      "gh",
-      "issue",
-      "list",
-      "--state",
-      "open",
-      "--label",
-      INCIDENT_LABEL,
-      "--limit",
-      String(OPEN_INCIDENT_LIMIT),
-      "--json",
-      "number,body,author,comments",
+      "gh", "issue", "list", "--state", "open", "--label", INCIDENT_LABEL,
+      "--limit", String(OPEN_INCIDENT_LIMIT), "--json", "number,body,author,comments",
     ],
     z.array(OpenIncident),
   );
   return found.ok ? ok([...found.value].sort((a, b) => a.number - b.number)) : found;
-}
-
-export { gitPushHead, gitPushRef } from "./gh-writer-git";
-
-export const prOutcome = (url: string, action: "done" | "unchanged") =>
-  ok({ value: { url, action }, record: { url, action } });
-
-export const patrolOutcome = (stdout: string) => {
-  const parsed = parseIssueUrl(stdout);
-  const issue = parsed.ok ? parsed.value : 0;
-  return ok({ value: { issue, action: "created" as const }, record: { issue, action: "created" } });
-};
-
-export const badRefError = (msg: string): Result<never, AdapterError> =>
-  err({ kind: "failed", message: msg });
-
-export function runFencedOutcome(
-  sideEffects: SideEffects | undefined,
-  fence: FenceToken,
-  key: IdempotencyKey,
-  act: () => Promise<Result<WriteOutcome, AdapterError>>,
-): Promise<Result<WriteOutcome, AdapterError>> {
-  return runFencedWrite(
-    sideEffects,
-    fence,
-    key,
-    () => "unchanged" as const,
-    async () => {
-      const o = await act();
-      return o.ok ? ok({ value: o.value, record: { outcome: o.value } }) : o;
-    },
-  );
 }

@@ -15,9 +15,8 @@ SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 [[ -f "$SCRIPT_DIR/lib/compat.sh" ]] && source "$SCRIPT_DIR/lib/compat.sh"
 
 # Canonical helpers (colors, output, events)
-# shellcheck source=lib/helpers.sh
 [[ -f "$SCRIPT_DIR/lib/helpers.sh" ]] && source "$SCRIPT_DIR/lib/helpers.sh"
-# shellcheck source=sw-db.sh
+[[ -f "$SCRIPT_DIR/lib/cmd-exec.sh" ]] && source "$SCRIPT_DIR/lib/cmd-exec.sh"
 [[ -f "$SCRIPT_DIR/sw-db.sh" ]] && source "$SCRIPT_DIR/sw-db.sh"
 # Fallbacks when helpers not loaded (e.g. test env with overridden SCRIPT_DIR)
 [[ "$(type -t info 2>/dev/null)" == "function" ]]    || info()    { echo -e "\033[38;2;0;212;255m\033[1m▸\033[0m $*"; }
@@ -392,7 +391,7 @@ cmd_consume() {
         fi
 
         # Execute handler
-        if echo "$line" | bash -c "$handler_cmd" 2>/dev/null; then
+        if echo "$line" | sw_run_configured_cmd "$handler_cmd" 2>/dev/null; then
             mark_operation_completed "$event_id" '{"status":"success"}'
             success "Event $event_id processed"
             processed=$((processed + 1))
@@ -430,7 +429,7 @@ cmd_replay() {
         seq="$(echo "$line" | jq -r '.sequence' 2>/dev/null || echo '0')"
 
         if (( seq >= start_seq )); then
-            echo "$line" | bash -c "$handler_cmd"
+            echo "$line" | sw_run_configured_cmd "$handler_cmd"
             replayed=$((replayed + 1))
         fi
     done < "$log_file"

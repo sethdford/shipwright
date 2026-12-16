@@ -100,7 +100,7 @@ export function buildPipelinePorts(
     costs: new ScriptCostRecorder(runner, env, scriptDir),
     preflight: new ShellPipelinePreflight(runner, env, scriptDir),
     intelligence: buildPipelineIntelligenceAdapter(env, durability, runner),
-    proof: buildPipelineProofAdapter(env, shipwrightRoot),
+    proof: buildPipelineProofAdapter(env, shipwrightRoot, durability),
     now: () => Date.now(),
     cwd,
   };

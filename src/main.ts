@@ -81,6 +81,7 @@ export function buildEnvPorts(env: Readonly<Record<string, string | undefined>>)
 /** Adapters for the safety commands (ADR-0007). */
 export function buildSafetyPorts(
   env: Readonly<Record<string, string | undefined>>,
+  durability: Durability,
 ): SafetyPorts & { readonly runner: BunProcessRunner } {
   // Files shared with the bash daemon live in ~/.shipwright, which bash uses even when
   // SHIPWRIGHT_STATE_DIR is set (spec §9); read them where bash writes them.
@@ -89,10 +90,11 @@ export function buildSafetyPorts(
   return {
     runner,
     now: () => Date.now(),
+    durability,
     runs: new GhRunHistory(runner),
     pauseFlag: new FilePauseFlag(join(legacyDir, "daemon-pause.flag")),
     pauseLabel: new GhPauseLabel(runner),
-    github: new GhGithubWriter(runner),
+    github: new GhGithubWriter(runner, durability.sideEffects),
     costs: new JsonCostLedger(legacyDir),
     pulls: new GhPullRequests(runner),
     issues: new GhOpenIssues(runner),
@@ -200,7 +202,7 @@ function sharedPorts(
     repoModel: once(() => buildRepoModelPorts(env, durability())),
     environments: once(() => buildEnvPorts(env)),
     proof: (outDir: string | null) =>
-      buildProofPorts(env, process.cwd(), join(import.meta.dir, ".."), outDir),
+      buildProofPorts(env, process.cwd(), join(import.meta.dir, ".."), outDir, durability()),
     worktree: once(() => new GitAgentWorktree(new BunProcessRunner(), process.cwd())),
     observability: once(() => buildObservabilityPorts(env, join(import.meta.dir, ".."))),
     daemon: once(() =>
@@ -218,7 +220,7 @@ export async function main(
   argv: readonly string[],
   io: CliIO = consoleIO,
   registry: readonly Command[] = commands,
-  safety: () => SafetyPorts = once(() => buildSafetyPorts(process.env)),
+  safety?: () => SafetyPorts,
   env: Readonly<Record<string, string | undefined>> = process.env,
   quality: () => QualityPorts = once(() => buildQualityPorts(env)),
   bench: () => BenchFactory = once(() => buildBenchFactory(env, join(import.meta.dir, ".."))),
@@ -234,21 +236,20 @@ export async function main(
     return 2;
   }
   const session = durabilitySession(env);
-  const verifierPorts =
-    verifier ?? once(() => buildVerifierPorts(env, process.cwd(), session.get()));
-  const deliveryPorts =
-    delivery ?? once(() => buildDeliveryPorts(env, process.cwd(), verifierPorts));
+  const safetyPorts = safety ?? once(() => buildSafetyPorts(env, session.get()));
+  const vPorts = verifier ?? once(() => buildVerifierPorts(env, process.cwd(), session.get()));
+  const dPorts = delivery ?? once(() => buildDeliveryPorts(env, process.cwd(), vPorts));
   try {
     return await runCommand(command, args, {
       io,
       version: pkg.version,
-      safety,
+      safety: safetyPorts,
       env,
       quality,
       bench,
-      verifier: verifierPorts,
-      delivery: deliveryPorts,
-      ...sharedPorts(env, session.get, safety),
+      verifier: vPorts,
+      delivery: dPorts,
+      ...sharedPorts(env, session.get, safetyPorts),
     });
   } finally {
     session.close();

@@ -160,6 +160,7 @@ export function buildPipelineIntelligenceAdapter(
 export function buildPipelineProofAdapter(
   env: Readonly<Record<string, string | undefined>>,
   shipwrightRoot: string,
+  durability: Durability,
 ): PipelineProofPort | undefined {
   const raw = env.SHIPWRIGHT_PROOF;
   if (!raw || raw.trim().toLowerCase() === "off") return undefined;
@@ -170,7 +171,7 @@ export function buildPipelineProofAdapter(
       baseRef: string,
       label: string,
     ): Promise<Result<PipelineProofSummary, AdapterError>> {
-      const ports = buildProofPorts(env, repoRoot, shipwrightRoot, null);
+      const ports = buildProofPorts(env, repoRoot, shipwrightRoot, null, durability);
       const res = await runProof(ports, {
         baseRef,
         mode,

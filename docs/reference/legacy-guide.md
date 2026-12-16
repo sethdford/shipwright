@@ -630,7 +630,7 @@ Most commands are bash. The dashboard server and the commands routed through `ru
 | `scripts/sw-docs.sh` | 626 | Documentation Keeper |
 | `scripts/sw-doctor.sh` | 1651 | Validate Shipwright setup |
 | `scripts/sw-dora.sh` | 605 | DORA Metrics Dashboard with Engineering Intelligence |
-| `scripts/sw-durable.sh` | 708 | Durable Workflow Engine |
+| `scripts/sw-durable.sh` | 707 | Durable Workflow Engine |
 | `scripts/sw-e2e-orchestrator.sh` | 561 | Test suite registry & execution |
 | `scripts/sw-event-schema-sync.sh` | 93 | keep config/event-schema.json in step |
 | `scripts/sw-eventbus.sh` | 415 | Durable event bus for real-time inter-component |
@@ -639,7 +639,7 @@ Most commands are bash. The dashboard server and the commands routed through `ru
 | `scripts/sw-fix.sh` | 474 | Bulk Fix Across Multiple Repos |
 | `scripts/sw-fleet-discover.sh` | 550 | Auto-Discovery from GitHub Orgs |
 | `scripts/sw-fleet-viz.sh` | 411 | Multi-Repo Fleet Visualization |
-| `scripts/sw-fleet.sh` | 1371 | Multi-Repo Daemon Orchestrator |
+| `scripts/sw-fleet.sh` | 1369 | Multi-Repo Daemon Orchestrator |
 | `scripts/sw-guild.sh` | 557 | Knowledge Guilds & Cross-Team Learning |
 | `scripts/sw-heartbeat.sh` | 307 | File-based agent heartbeat protocol |
 | `scripts/sw-hello.sh` | 67 | Hello World Command |
@@ -673,7 +673,7 @@ Most commands are bash. The dashboard server and the commands routed through `ru
 | `scripts/sw-regression.sh` | 632 | Regression Detection Pipeline |
 | `scripts/sw-release-manager.sh` | 721 | Autonomous Release Pipeline |
 | `scripts/sw-release.sh` | 701 | Release train automation |
-| `scripts/sw-remote.sh` | 670 | Machine Registry & Remote Daemon Management |
+| `scripts/sw-remote.sh` | 650 | Machine Registry & Remote Daemon Management |
 | `scripts/sw-replay.sh` | 542 | Pipeline run replay, timeline viewing, narratives |
 | `scripts/sw-retro.sh` | 813 | Sprint Retrospective Engine |
 | `scripts/sw-review-rerun.sh` | 222 | Canonical Rerun Comment Writer |
@@ -701,7 +701,7 @@ Most commands are bash. The dashboard server and the commands routed through `ru
 | `scripts/sw-triage.sh` | 820 | Intelligent Issue Labeling & Prioritization |
 | `scripts/sw-upgrade.sh` | 476 | Detect and apply updates from the repo |
 | `scripts/sw-ux.sh` | 685 | Premium UX Enhancement Layer |
-| `scripts/sw-webhook.sh` | 621 | GitHub Webhook Receiver for Instant Issue Processing |
+| `scripts/sw-webhook.sh` | 620 | GitHub Webhook Receiver for Instant Issue Processing |
 | `scripts/sw-widgets.sh` | 528 | Embeddable Status Widgets |
 | `scripts/sw-worktree.sh` | 421 | Git worktree management for multi-agent isolation |
 | `scripts/sw` | 692 | CLI router — dispatches subcommands via exec |
@@ -792,8 +792,8 @@ Most commands are bash. The dashboard server and the commands routed through `ru
 | `scripts/sw-durable-test.sh` | 222 | Validate durable workflow engine |
 | `scripts/sw-e2e-integration-test.sh` | 389 | Real Claude + Real GitHub |
 | `scripts/sw-e2e-orchestrator-test.sh` | 158 | Test suite registry & execution |
-| `scripts/sw-e2e-smoke-test.sh` | 852 | Pipeline orchestration without API keys |
-| `scripts/sw-e2e-system-test.sh` | 515 | Proves full daemon→pipeline→loop→PR flow |
+| `scripts/sw-e2e-smoke-test.sh` | 854 | Pipeline orchestration without API keys |
+| `scripts/sw-e2e-system-test.sh` | 516 | Proves full daemon→pipeline→loop→PR flow |
 | `scripts/sw-eventbus-test.sh` | 156 | Durable event bus tests |
 | `scripts/sw-evidence-test.sh` | 419 | Unit tests for sw-evidence.sh |
 | `scripts/sw-feedback-test.sh` | 303 | Production Feedback Loop tests |
@@ -850,7 +850,7 @@ Most commands are bash. The dashboard server and the commands routed through `ru
 | `scripts/sw-lib-pr-steward-test.sh` | 256 | fix CI and answer reviews after the PR |
 | `scripts/sw-lib-proof-gate-test.sh` | 76 | run-the-app proof before a PR |
 | `scripts/sw-lib-repo-model-test.sh` | 128 | ADR-0016 brief and MCP attach |
-| `scripts/sw-lib-safety-gates-sites-test.sh` | 146 | automated filings use intake caps |
+| `scripts/sw-lib-safety-gates-sites-test.sh` | 148 | automated filings use intake caps |
 | `scripts/sw-lib-safety-gates-test.sh` | 398 | bash callers of the TS safety gates |
 | `scripts/sw-lib-skill-registry-test.sh` | 36 | complexity weighting |
 | `scripts/sw-lib-test-gate-baseline-test.sh` | 766 | differential test gate (#8633) |
@@ -871,7 +871,7 @@ Most commands are bash. The dashboard server and the commands routed through `ru
 | `scripts/sw-oversight-test.sh` | 165 | Quality oversight board tests |
 | `scripts/sw-patrol-meta-test.sh` | 440 | Validate self-improvement patrol |
 | `scripts/sw-pipeline-composer-test.sh` | 632 | Test Suite |
-| `scripts/sw-pipeline-test.sh` | 1983 | E2E validation invoking the REAL pipeline |
+| `scripts/sw-pipeline-test.sh` | 1985 | E2E validation invoking the REAL pipeline |
 | `scripts/sw-pipeline-trust-boundaries-test.sh` | 367 |  |
 | `scripts/sw-pipeline-vitals-test.sh` | 164 | Validate pipeline health scoring |
 | `scripts/sw-pm-test.sh` | 226 | Autonomous PM Agent test suite |

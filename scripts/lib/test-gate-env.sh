@@ -211,3 +211,22 @@ sw_test_gate_run() {
     rm -f "$f"
     return "$rc"
 }
+
+# sw_test_gate_run_timeout SECS CMD [args...] — like sw_test_gate_run with a timeout wrapper.
+sw_test_gate_run_timeout() {
+    local secs="$1" cmd="$2" f rc=0
+    shift 2
+    local dir="${TMPDIR:-/tmp}"
+    [[ -n "${SW_TEST_JAIL:-}" && -d "${SW_TEST_JAIL%/repo}/tmp" ]] && dir="${SW_TEST_JAIL%/repo}/tmp"
+    f=$(mktemp "$dir/sw-test-cmd.XXXXXX") || return 1
+    printf '%s\n' "$cmd" > "$f" || { rm -f "$f"; return 1; }
+    if command -v timeout >/dev/null 2>&1; then
+        sw_test_gate_env timeout "$secs" bash "$f" "$@" || rc=$?
+    elif command -v gtimeout >/dev/null 2>&1; then
+        sw_test_gate_env gtimeout "$secs" bash "$f" "$@" || rc=$?
+    else
+        sw_test_gate_env perl -e 'alarm shift; exec @ARGV' "$secs" bash "$f" "$@" || rc=$?
+    fi
+    rm -f "$f"
+    return "$rc"
+}
