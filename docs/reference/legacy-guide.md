@@ -751,7 +751,7 @@ Most commands are bash. The dashboard server and the commands routed through `ru
 | `scripts/sw-architecture-enforcer-test.sh` | 302 | Validate architecture model |
 | `scripts/sw-auth-test.sh` | 144 | Validate OAuth authentication commands |
 | `scripts/sw-auto-recovery-test.sh` | 199 | Auto Recovery System Test Suite (#8815) |
-| `scripts/sw-autonomous-e2e-test.sh` | 293 | Autonomous Loop E2E Test |
+| `scripts/sw-autonomous-e2e-test.sh` | 294 | Autonomous Loop E2E Test |
 | `scripts/sw-autonomous-test.sh` | 198 | AI-building-AI master controller tests |
 | `scripts/sw-autoresearch-e2e-test.sh` | 419 | Autoresearch RL System E2E Test Suite |
 | `scripts/sw-budget-chaos-test.sh` | 252 | Budget Exhaustion & Chaos Tests |
@@ -790,7 +790,7 @@ Most commands are bash. The dashboard server and the commands routed through `ru
 | `scripts/sw-dod-scorecard-test.sh` | 435 | Machine-Verifiable DoD Scorecard Tests |
 | `scripts/sw-dora-test.sh` | 242 | Validate DORA metrics dashboard, DX metrics, |
 | `scripts/sw-durable-test.sh` | 222 | Validate durable workflow engine |
-| `scripts/sw-e2e-integration-test.sh` | 389 | Real Claude + Real GitHub |
+| `scripts/sw-e2e-integration-test.sh` | 391 | Real Claude + Real GitHub |
 | `scripts/sw-e2e-orchestrator-test.sh` | 158 | Test suite registry & execution |
 | `scripts/sw-e2e-smoke-test.sh` | 854 | Pipeline orchestration without API keys |
 | `scripts/sw-e2e-system-test.sh` | 516 | Proves full daemon→pipeline→loop→PR flow |
@@ -854,7 +854,7 @@ Most commands are bash. The dashboard server and the commands routed through `ru
 | `scripts/sw-lib-safety-gates-test.sh` | 398 | bash callers of the TS safety gates |
 | `scripts/sw-lib-skill-registry-test.sh` | 36 | complexity weighting |
 | `scripts/sw-lib-test-gate-baseline-test.sh` | 766 | differential test gate (#8633) |
-| `scripts/sw-lib-test-gate-env-test.sh` | 412 | the loop's test gate has no creds |
+| `scripts/sw-lib-test-gate-env-test.sh` | 413 | the loop's test gate has no creds |
 | `scripts/sw-lib-test-isolate-test.sh` | 154 | regression test for test isolation (#8648) |
 | `scripts/sw-lib-test-sandbox-test.sh` | 158 | agent tests never run in the checkout |
 | `scripts/sw-lib-untrusted-test.sh` | 376 | prompt-injection defenses for issue text |
