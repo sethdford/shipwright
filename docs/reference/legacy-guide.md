@@ -773,7 +773,7 @@ Most commands are bash. The dashboard server and the commands routed through `ru
 | `scripts/sw-context-budget-test.sh` | 336 | Context Window Budget Monitor tests |
 | `scripts/sw-context-test.sh` | 222 | Context Engine for Pipeline Stages tests |
 | `scripts/sw-convergence-test.sh` | 326 | Unit tests for convergence detection |
-| `scripts/sw-cost-test.sh` | 276 | Validate token usage & cost intelligence |
+| `scripts/sw-cost-test.sh` | 185 | Validate token usage & cost intelligence |
 | `scripts/sw-daemon-test.sh` | 2021 | Unit tests for daemon metrics, health, alerting |
 | `scripts/sw-dashboard-e2e-test.sh` | 593 | full live validation |
 | `scripts/sw-dashboard-test.sh` | 251 | validates dashboard structure |
@@ -871,7 +871,7 @@ Most commands are bash. The dashboard server and the commands routed through `ru
 | `scripts/sw-oversight-test.sh` | 165 | Quality oversight board tests |
 | `scripts/sw-patrol-meta-test.sh` | 440 | Validate self-improvement patrol |
 | `scripts/sw-pipeline-composer-test.sh` | 632 | Test Suite |
-| `scripts/sw-pipeline-test.sh` | 1985 | E2E validation invoking the REAL pipeline |
+| `scripts/sw-pipeline-test.sh` | 1986 | E2E validation invoking the REAL pipeline |
 | `scripts/sw-pipeline-trust-boundaries-test.sh` | 367 |  |
 | `scripts/sw-pipeline-vitals-test.sh` | 164 | Validate pipeline health scoring |
 | `scripts/sw-pm-test.sh` | 226 | Autonomous PM Agent test suite |
