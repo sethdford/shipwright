@@ -690,7 +690,7 @@ Most commands are bash. The dashboard server and the commands routed through `ru
 | `scripts/sw-upgrade.sh` | 476 | Detect and apply updates from the repo |
 | `scripts/sw-webhook.sh` | 620 | GitHub Webhook Receiver for Instant Issue Processing |
 | `scripts/sw-worktree.sh` | 421 | Git worktree management for multi-agent isolation |
-| `scripts/sw` | 670 | CLI router — dispatches subcommands via exec |
+| `scripts/sw` | 669 | CLI router — dispatches subcommands via exec |
 <!-- /AUTO:core-scripts -->
 
 ### GitHub API Modules
@@ -859,7 +859,7 @@ Most commands are bash. The dashboard server and the commands routed through `ru
 | `scripts/sw-predictive-test.sh` | 694 | Unit tests for predictive intelligence |
 | `scripts/sw-prep-test.sh` | 639 | Validate repo preparation |
 | `scripts/sw-process-reward-test.sh` | 254 | Process Reward Model Test Suite |
-| `scripts/sw-ps-test.sh` | 297 | Validate agent process status display |
+| `scripts/sw-ps-test.sh` | 214 | Validate agent process status display |
 | `scripts/sw-public-dashboard-test.sh` | 166 | Validate public dashboard generation |
 | `scripts/sw-quality-profile-test.sh` | 448 | Unit tests for quality profile library |
 | `scripts/sw-quality-test.sh` | 228 | Validate ruthless quality validation engine |
