@@ -1,6 +1,6 @@
 import { join } from "node:path";
 import pkg from "../package.json";
-import { AgentSdkRunner, agentEnv } from "./adapters/agent/agent-sdk-runner";
+import { buildAgentRunner } from "./adapters/agent/build-agent-runner";
 import { buildBenchFactory } from "./adapters/bench/bench-factory";
 import { buildLoopPorts, buildPipelinePorts } from "./adapters/delivery/build-delivery-runtime";
 import { buildEnvPorts as buildEnvAdapters } from "./adapters/env/build-env-ports";
@@ -125,7 +125,7 @@ export function buildDeliveryPorts(
   const run = `${new Date().toISOString().replace(/[:.]/g, "-")}-${process.pid}`;
   const root = join(resolvePaths(env).stateDir, "tournaments", run);
   return {
-    agent: new AgentSdkRunner(agentEnv(env)),
+    agent: buildAgentRunner(env, runner),
     workspaces: new GitWorkspaces(runner, cwd, root, testEnv(env)),
     commands: new BashCommandRunner(runner, testEnv(env), TEST_GATE_SCRIPT),
     // The merge verifier is one selection signal and decides adaptive early stop (ADR-0018).
