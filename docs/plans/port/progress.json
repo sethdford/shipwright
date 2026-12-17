@@ -787,7 +787,7 @@
     "script": "sw-triage.sh",
     "context": "planning",
     "parity": "scripts/sw-triage-test.sh",
-    "status": "bash"
+    "status": "parity-green"
   },
   {
     "command": "pipeline-composer",

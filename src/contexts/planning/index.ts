@@ -16,6 +16,7 @@ export {
   lockTests,
   verifyGreen,
 } from "./application/gate";
+export { runTriage, type TriageRunOutcome } from "./application/triage";
 export { extractBlocks, MANIFEST_LABEL, parseAnswer } from "./domain/agent-output";
 export {
   analyzeCriticalPath,
@@ -46,4 +47,37 @@ export {
 } from "./domain/run-command";
 export { greenVerdict, REASON_HELP, type RunVerdict, redVerdict } from "./domain/run-verdict";
 export { isTestPath, testPathProblem } from "./domain/test-path";
-export type { AcceptanceWorkspace, ArtifactStore, DecomposePort, TestExecutor } from "./ports";
+export {
+  analyzeComplexity,
+  analyzeEffort,
+  analyzeIssue,
+  analyzeRisk,
+  analyzeType,
+  type PrioritizedIssue,
+  prioritizeIssues,
+  recommendTeamHeuristic,
+  suggestLabels,
+  summarizeTriageReport,
+  type TriageAnalysis,
+  type TriageCommandRequest,
+  type TriageComplexity,
+  type TriageEffort,
+  type TriageIssue,
+  type TriageReportSummary,
+  type TriageRisk,
+  type TriageTeamRecommendation,
+  type TriageType,
+} from "./domain/triage";
+export {
+  parseTriageArgs,
+  renderPrioritizeOutput,
+  renderTriageHelp,
+  renderTriageReport,
+} from "./domain/triage-render";
+export type {
+  AcceptanceWorkspace,
+  ArtifactStore,
+  DecomposePort,
+  TestExecutor,
+  TriagePort,
+} from "./ports";

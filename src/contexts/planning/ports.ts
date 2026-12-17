@@ -69,3 +69,43 @@ export interface DecomposePort {
   ): Promise<Result<string, AdapterError>>;
   recordEvent(type: string, data: Readonly<Record<string, unknown>>): Promise<void>;
 }
+
+/** Port for `shipwright triage` issue lookup, fenced labeling, optional recruit interop, and events. */
+export interface TriagePort {
+  /** Returns null when GitHub CLI access is enabled and available, or an explanation string otherwise. */
+  unavailableReason(): string | null;
+  viewIssue(issue: string): Promise<
+    Result<
+      {
+        readonly number: string;
+        readonly title: string;
+        readonly body: string;
+        readonly labels: readonly string[];
+      },
+      AdapterError
+    >
+  >;
+  listOpenIssues(
+    limit: number,
+    unlabeledOnly?: boolean,
+  ): Promise<
+    Result<
+      readonly {
+        readonly number: string;
+        readonly title: string;
+        readonly body: string;
+        readonly labels: readonly string[];
+      }[],
+      AdapterError
+    >
+  >;
+  addLabels(issue: string, labels: readonly string[]): Promise<Result<void, AdapterError>>;
+  tryRecruitTeam(issueTitle: string): Promise<{
+    readonly pipeline_template: string;
+    readonly model: string;
+    readonly max_iterations: number;
+    readonly agents: number;
+    readonly source: "recruit" | "heuristic";
+  } | null>;
+  recordEvent(type: string, data: Readonly<Record<string, unknown>>): Promise<void>;
+}

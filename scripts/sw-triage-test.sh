@@ -84,105 +84,50 @@ assert_eq "analyze without args exits 1" "1" "$rc"
 output=$(NO_GITHUB=1 bash "$SCRIPT_DIR/sw-triage.sh" team 2>&1) && rc=0 || rc=$?
 assert_eq "team without args exits 1" "1" "$rc"
 
-# ─── Test 7: Test internal analyze_type function ──────────────────────────
+# ─── Tests 7-13: Behavioral classification via analyze + mock gh ──────────
 echo ""
-echo -e "  ${CYAN}internal analysis functions${RESET}"
-(
-    set +euo pipefail
-    source "$SCRIPT_DIR/sw-triage.sh"
+echo -e "  ${CYAN}classification & label suggestion (behavioral)${RESET}"
 
-    result=$(analyze_type "Fix the security vulnerability in login")
-    if [[ "$result" == "security" ]]; then
-        echo "TYPE_SECURITY_OK"
-    else
-        echo "TYPE_SECURITY_FAIL:$result"
-    fi
-) > "$TEST_TEMP_DIR/type_output" 2>/dev/null
-type_result=$(cat "$TEST_TEMP_DIR/type_output")
-if echo "$type_result" | grep >/dev/null -F "TYPE_SECURITY_OK"; then
-    assert_pass "analyze_type detects security"
-else
-    assert_fail "analyze_type detects security" "got: $type_result"
-fi
+analyze_mock_issue() {
+    local title="$1"
+    cat > "$TEST_TEMP_DIR/bin/gh" <<MOCK_GH
+#!/usr/bin/env bash
+jq -n --arg title "$title" '{number: 1, title: \$title, body: "", labels: []}'
+exit 0
+MOCK_GH
+    chmod +x "$TEST_TEMP_DIR/bin/gh"
+    NO_GITHUB=0 bash "$SCRIPT_DIR/sw-triage.sh" analyze 1 2>/dev/null | sed -n '/^{/,/^}/p'
+}
 
-# ─── Test 8: Test analyze_type for bugs ───────────────────────────────────
-(
-    set +euo pipefail
-    source "$SCRIPT_DIR/sw-triage.sh"
-    result=$(analyze_type "Bug in the crash handler causing errors")
-    if [[ "$result" == "bug" ]]; then
-        echo "TYPE_BUG_OK"
-    else
-        echo "TYPE_BUG_FAIL:$result"
-    fi
-) > "$TEST_TEMP_DIR/type_output2" 2>/dev/null
-type_result2=$(cat "$TEST_TEMP_DIR/type_output2")
-if echo "$type_result2" | grep >/dev/null -F "TYPE_BUG_OK"; then
-    assert_pass "analyze_type detects bug"
-else
-    assert_fail "analyze_type detects bug" "got: $type_result2"
-fi
+json_out=$(analyze_mock_issue "Fix the security vulnerability in login")
+assert_eq "analyze detects security" "security" "$(printf '%s\n' "$json_out" | jq -r '.type // ""')"
 
-# ─── Test 9: Test analyze_type for feature ────────────────────────────────
-(
-    set +euo pipefail
-    source "$SCRIPT_DIR/sw-triage.sh"
-    result=$(analyze_type "Add new payment integration")
-    if [[ "$result" == "feature" ]]; then
-        echo "TYPE_FEATURE_OK"
-    else
-        echo "TYPE_FEATURE_FAIL:$result"
-    fi
-) > "$TEST_TEMP_DIR/type_output3" 2>/dev/null
-type_result3=$(cat "$TEST_TEMP_DIR/type_output3")
-if echo "$type_result3" | grep >/dev/null -F "TYPE_FEATURE_OK"; then
-    assert_pass "analyze_type detects feature"
-else
-    assert_fail "analyze_type detects feature" "got: $type_result3"
-fi
+json_out=$(analyze_mock_issue "Bug in the crash handler causing errors")
+assert_eq "analyze detects bug" "bug" "$(printf '%s\n' "$json_out" | jq -r '.type // ""')"
 
-# ─── Test 10: Test analyze_complexity ──────────────────────────────────────
-(
-    set +euo pipefail
-    source "$SCRIPT_DIR/sw-triage.sh"
-    # Simple short text
-    result=$(analyze_complexity "Fix a typo")
-    echo "$result"
-) > "$TEST_TEMP_DIR/complexity_output" 2>/dev/null
-complexity_result=$(cat "$TEST_TEMP_DIR/complexity_output")
-assert_eq "short text = trivial complexity" "trivial" "$complexity_result"
+json_out=$(analyze_mock_issue "Add new payment integration")
+assert_eq "analyze detects feature" "feature" "$(printf '%s\n' "$json_out" | jq -r '.type // ""')"
 
-# ─── Test 11: Test analyze_risk ────────────────────────────────────────────
-(
-    set +euo pipefail
-    source "$SCRIPT_DIR/sw-triage.sh"
-    result=$(analyze_risk "Security vulnerability with critical exploit")
-    echo "$result"
-) > "$TEST_TEMP_DIR/risk_output" 2>/dev/null
-risk_result=$(cat "$TEST_TEMP_DIR/risk_output")
-assert_eq "security text = high risk" "high" "$risk_result"
+json_out=$(analyze_mock_issue "Fix a typo")
+assert_eq "short text = trivial complexity" "trivial" "$(printf '%s\n' "$json_out" | jq -r '.complexity // ""')"
+assert_eq "trivial+low = xs effort" "xs" "$(printf '%s\n' "$json_out" | jq -r '.effort // ""')"
 
-# ─── Test 12: Test analyze_effort ──────────────────────────────────────────
-(
-    set +euo pipefail
-    source "$SCRIPT_DIR/sw-triage.sh"
-    result=$(analyze_effort "trivial" "low")
-    echo "$result"
-) > "$TEST_TEMP_DIR/effort_output" 2>/dev/null
-effort_result=$(cat "$TEST_TEMP_DIR/effort_output")
-assert_eq "trivial+low = xs effort" "xs" "$effort_result"
+json_out=$(analyze_mock_issue "Security vulnerability with critical exploit")
+assert_eq "security text = high risk" "high" "$(printf '%s\n' "$json_out" | jq -r '.risk // ""')"
 
-# ─── Test 13: Test suggest_labels ──────────────────────────────────────────
-(
-    set +euo pipefail
-    source "$SCRIPT_DIR/sw-triage.sh"
-    result=$(suggest_labels "bug" "simple" "high" "m")
-    echo "$result"
-) > "$TEST_TEMP_DIR/labels_output" 2>/dev/null
-labels_result=$(cat "$TEST_TEMP_DIR/labels_output")
-assert_contains "suggest_labels includes type" "$labels_result" "type:bug"
-assert_contains "suggest_labels includes risk" "$labels_result" "risk:high"
-assert_contains "suggest_labels includes priority" "$labels_result" "priority:high"
+json_out=$(analyze_mock_issue "Critical crash bug in production database")
+labels_result=$(printf '%s\n' "$json_out" | jq -r '(.suggested_labels // []) | join(" ")')
+assert_contains "suggested_labels includes type:bug" "$labels_result" "type:bug"
+assert_contains "suggested_labels includes risk:high" "$labels_result" "risk:high"
+assert_contains "suggested_labels includes priority:high" "$labels_result" "priority:high"
+
+# Restore default empty-list mock gh for subsequent tests
+cat > "$TEST_TEMP_DIR/bin/gh" <<'MOCK'
+#!/usr/bin/env bash
+echo '[]'
+exit 0
+MOCK
+chmod +x "$TEST_TEMP_DIR/bin/gh"
 
 # ─── Test 14: team works offline with recruit (NO_GITHUB=1) ────────────
 echo ""
