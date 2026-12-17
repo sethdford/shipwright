@@ -222,6 +222,25 @@ Aliases: `d`
 shipwright daemon <start|stop|status|init|logs|metrics|triage|patrol|help> [options]
 ```
 
+## `decompose`
+
+Issue complexity analysis and DAG wave scheduling
+
+```text
+shipwright decompose — Issue Complexity & DAG Scheduling
+
+USAGE
+  sw decompose <command> [options]
+
+COMMANDS
+  analyze <num>              Analyze complexity without creating issues
+  decompose <num>            Analyze + create subtask issues if needed
+  auto <num>                 Daemon mode: silent decomposition
+  schedule <file> [issue]    Create execution schedule from analysis JSON
+  critical-path <file>       Analyze critical path (bottlenecks)
+  visualize <file> [fmt]     Render DAG (text or mermaid format)
+```
+
 ## `dora`
 
 DORA metrics dashboard, DX metrics, AI intelligence, trends, comparison, and export

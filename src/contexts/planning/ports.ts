@@ -32,3 +32,40 @@ export interface ArtifactStore {
   read(path: string): Promise<Result<string, AdapterError>>;
   write(path: string, text: string): Promise<Result<void, AdapterError>>;
 }
+
+/** Port for `shipwright decompose` DAG planning, file reading, and durable schedule/event storage. */
+export interface DecomposePort {
+  isOffline(): boolean;
+  readFile(path: string): Promise<Result<string, AdapterError>>;
+  analyzeRemoteIssue(issueNum: number): Promise<
+    Result<
+      {
+        readonly issue_number: number;
+        readonly complexity_score: number;
+        readonly estimated_hours: number;
+        readonly should_decompose: boolean;
+        readonly reasoning: string;
+        readonly subtasks: readonly {
+          readonly title: string;
+          readonly description: string;
+          readonly depends_on: readonly number[];
+          readonly estimated_hours: number;
+        }[];
+      },
+      AdapterError
+    >
+  >;
+  savePlan(analysis: {
+    readonly issue_number: number;
+    readonly subtasks: readonly unknown[];
+  }): Promise<Result<readonly string[], AdapterError>>;
+  saveSchedule(
+    issue: string,
+    waves: {
+      readonly total_tasks: number;
+      readonly max_wave: number;
+      readonly waves: readonly unknown[];
+    },
+  ): Promise<Result<string, AdapterError>>;
+  recordEvent(type: string, data: Readonly<Record<string, unknown>>): Promise<void>;
+}

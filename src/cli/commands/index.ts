@@ -6,6 +6,7 @@ import { breakerCommand } from "./breaker";
 import { budgetCommand } from "./budget";
 import { costCommand } from "./cost";
 import { daemonCommand } from "./daemon";
+import { decomposeCommand } from "./decompose";
 import { doraCommand } from "./dora";
 import { envCommand } from "./env";
 import { evalCommand } from "./eval";
@@ -61,6 +62,7 @@ export const commands: readonly Command[] = [
   daemonCommand,
   loopCommand,
   pipelineCommand,
+  decomposeCommand,
 ];
 
 export function findCommand(

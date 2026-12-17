@@ -14,7 +14,7 @@ import type {
 } from "../contexts/intelligence";
 import type { ObservabilityPorts } from "../contexts/observability";
 import type { DaemonPorts, SafetyPorts } from "../contexts/orchestration";
-import type { AcceptancePorts } from "../contexts/planning";
+import type { AcceptancePorts, DecomposePort } from "../contexts/planning";
 import type { EnvPorts } from "../contexts/platform";
 import type { BenchFactory, ProofPorts, QualityPorts, VerifierPorts } from "../contexts/quality";
 import type { FileReader } from "../shared/kernel/ports";
@@ -69,6 +69,8 @@ export interface CommandContext {
   readonly loop: () => LoopPorts;
   /** Durable pipeline ports for `shipwright pipeline`, built on first call. */
   readonly pipeline: () => PipelinePorts;
+  /** Issue complexity and DAG scheduling ports for `shipwright decompose`, built on first call. */
+  readonly decompose: () => DecomposePort;
 }
 
 /** Metadata is the single source for help text and docs/reference/cli.md. */
