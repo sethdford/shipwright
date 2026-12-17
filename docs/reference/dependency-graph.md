@@ -97,6 +97,7 @@ flowchart LR
   adapters_delivery --> intelligence
   adapters_delivery --> kernel
   adapters_delivery --> quality
+  adapters_durability --> adapters
   adapters_durability --> kernel
   adapters_env --> adapters
   adapters_env --> adapters_agent
