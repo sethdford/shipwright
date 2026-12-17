@@ -20,16 +20,18 @@
     "aliases": [],
     "script": "sw-standup.sh",
     "context": "teams",
-    "parity": "scripts/sw-standup-test.sh",
-    "status": "bash"
+    "parity": null,
+    "status": "bash-deleted",
+    "notes": "Retired per spec §7.5 don't-port list; replaced by shipwright status / vitals"
   },
   {
     "command": "guild",
     "aliases": [],
     "script": "sw-guild.sh",
     "context": "learning",
-    "parity": "scripts/sw-guild-test.sh",
-    "status": "bash"
+    "parity": null,
+    "status": "bash-deleted",
+    "notes": "Retired per spec §7.5 don't-port list; replaced by SDK subagents in shipwright pipeline"
   },
   {
     "command": "oversight",
@@ -44,16 +46,20 @@
     "aliases": [],
     "script": "sw-code-review.sh",
     "context": "quality",
-    "parity": "scripts/sw-code-review-test.sh",
-    "status": "bash"
+    "parity": null,
+    "status": "bash-deleted",
+    "notes": "Retired per spec §7.5 don't-port list; replaced by shipwright evaluate (§6.3)"
   },
   {
     "command": "security-audit",
-    "aliases": ["audit"],
+    "aliases": [
+      "audit"
+    ],
     "script": "sw-security-audit.sh",
     "context": "quality",
-    "parity": "scripts/sw-security-audit-test.sh",
-    "status": "bash"
+    "parity": null,
+    "status": "bash-deleted",
+    "notes": "Retired per spec §7.5 don't-port list; replaced by shipwright evaluate (§6.3)"
   },
   {
     "command": "testgen",
@@ -73,7 +79,9 @@
   },
   {
     "command": "validate",
-    "aliases": ["gate"],
+    "aliases": [
+      "gate"
+    ],
     "script": "sw-quality.sh",
     "context": "quality",
     "parity": "scripts/sw-quality-test.sh",
@@ -137,11 +145,14 @@
   },
   {
     "command": "release-manager",
-    "aliases": ["rm"],
+    "aliases": [
+      "rm"
+    ],
     "script": "sw-release-manager.sh",
     "context": "platform",
-    "parity": "scripts/sw-release-manager-test.sh",
-    "status": "bash"
+    "parity": null,
+    "status": "bash-deleted",
+    "notes": "Retired per spec §7.5 don't-port list; replaced by shipwright release / version"
   },
   {
     "command": "changelog",
@@ -153,7 +164,10 @@
   },
   {
     "command": "deploy",
-    "aliases": ["deploys", "deployments"],
+    "aliases": [
+      "deploys",
+      "deployments"
+    ],
     "script": "sw-github-deploy.sh",
     "context": "integrations",
     "parity": "scripts/sw-github-deploy-test.sh",
@@ -185,7 +199,9 @@
   },
   {
     "command": "strategic",
-    "aliases": ["strategy"],
+    "aliases": [
+      "strategy"
+    ],
     "script": "sw-strategic.sh",
     "context": "planning",
     "parity": "scripts/sw-strategic-test.sh",
@@ -209,7 +225,9 @@
   },
   {
     "command": "mission-control",
-    "aliases": ["mc"],
+    "aliases": [
+      "mc"
+    ],
     "script": "sw-mission-control.sh",
     "context": "observability",
     "parity": "scripts/sw-mission-control-test.sh",
@@ -313,7 +331,9 @@
   },
   {
     "command": "autonomous",
-    "aliases": ["auto"],
+    "aliases": [
+      "auto"
+    ],
     "script": "sw-autonomous.sh",
     "context": "orchestration",
     "parity": "scripts/sw-autonomous-test.sh",
@@ -348,8 +368,9 @@
     "aliases": [],
     "script": "sw-adaptive.sh",
     "context": "learning",
-    "parity": "scripts/sw-adaptive-test.sh",
-    "status": "bash"
+    "parity": null,
+    "status": "bash-deleted",
+    "notes": "Retired per spec §7.5 don't-port list; replaced by shipwright route / delivery evals"
   },
   {
     "command": "regression",
@@ -380,8 +401,9 @@
     "aliases": [],
     "script": "sw-deps.sh",
     "context": "integrations",
-    "parity": "scripts/sw-deps-test.sh",
-    "status": "bash"
+    "parity": null,
+    "status": "bash-deleted",
+    "notes": "Retired per spec §7.5 don't-port list; replaced by Renovate or Dependabot"
   },
   {
     "command": "fleet",
@@ -425,7 +447,9 @@
   },
   {
     "command": "dashboard",
-    "aliases": ["dash"],
+    "aliases": [
+      "dash"
+    ],
     "script": "sw-dashboard.sh",
     "context": "observability",
     "parity": "scripts/sw-dashboard-test.sh",
@@ -433,7 +457,9 @@
   },
   {
     "command": "public-dashboard",
-    "aliases": ["share"],
+    "aliases": [
+      "share"
+    ],
     "script": "sw-public-dashboard.sh",
     "context": "observability",
     "parity": "scripts/sw-public-dashboard-test.sh",
@@ -581,21 +607,24 @@
     "aliases": [],
     "script": "sw-docs-agent.sh",
     "context": "platform",
-    "parity": "scripts/sw-docs-agent-test.sh",
-    "status": "bash"
+    "parity": null,
+    "status": "bash-deleted",
+    "notes": "Retired per spec §7.5 don't-port list; replaced by generated references (bun run docs:gen)"
   },
   {
     "command": "doc-fleet",
     "aliases": [],
     "script": "sw-doc-fleet.sh",
     "context": "platform",
-    "parity": "scripts/sw-doc-fleet-test.sh",
-    "status": "bash",
-    "notes": "scripts/sw-doc-fleet.sh reads .claude/agents/doc-fleet-agent.md; doc-fleet is on the spec §7.5 don't-port list"
+    "parity": null,
+    "status": "bash-deleted",
+    "notes": "Retired per spec §7.5 don't-port list; replaced by generated references (bun run docs:gen)"
   },
   {
     "command": "review-rerun",
-    "aliases": ["rr"],
+    "aliases": [
+      "rr"
+    ],
     "script": "sw-review-rerun.sh",
     "context": "quality",
     "parity": "scripts/sw-review-rerun-test.sh",
@@ -606,8 +635,9 @@
     "aliases": [],
     "script": "sw-scale.sh",
     "context": "orchestration",
-    "parity": "scripts/sw-scale-test.sh",
-    "status": "bash"
+    "parity": null,
+    "status": "bash-deleted",
+    "notes": "Retired per spec §7.5 don't-port list; replaced by shipwright daemon WorkQueue pool concurrency"
   },
   {
     "command": "tmux",
@@ -627,7 +657,9 @@
   },
   {
     "command": "github",
-    "aliases": ["gh-context"],
+    "aliases": [
+      "gh-context"
+    ],
     "script": "sw-github-graphql.sh",
     "context": "integrations",
     "parity": "scripts/sw-github-graphql-test.sh",
@@ -702,8 +734,9 @@
     "aliases": [],
     "script": "sw-widgets.sh",
     "context": "observability",
-    "parity": "scripts/sw-widgets-test.sh",
-    "status": "bash"
+    "parity": null,
+    "status": "bash-deleted",
+    "notes": "Retired per spec §7.5 don't-port list; replaced by shipwright dashboard views"
   },
   {
     "command": "feedback",
@@ -718,12 +751,15 @@
     "aliases": [],
     "script": "sw-eventbus.sh",
     "context": "observability",
-    "parity": "scripts/sw-eventbus-test.sh",
-    "status": "bash"
+    "parity": null,
+    "status": "bash-deleted",
+    "notes": "Retired per spec §7.5 don't-port list; replaced by Durability RunJournal & Signals (§6.1)"
   },
   {
     "command": "evidence",
-    "aliases": ["ev"],
+    "aliases": [
+      "ev"
+    ],
     "script": "sw-evidence.sh",
     "context": "quality",
     "parity": "scripts/sw-evidence-test.sh",
@@ -755,7 +791,9 @@
   },
   {
     "command": "pipeline-composer",
-    "aliases": ["composer"],
+    "aliases": [
+      "composer"
+    ],
     "script": "sw-pipeline-composer.sh",
     "context": "delivery",
     "parity": "scripts/sw-pipeline-composer-test.sh",
@@ -782,16 +820,18 @@
     "aliases": [],
     "script": "sw-ux.sh",
     "context": "platform",
-    "parity": "scripts/sw-ux-test.sh",
-    "status": "bash"
+    "parity": null,
+    "status": "bash-deleted",
+    "notes": "Retired per spec §7.5 don't-port list; replaced by shipwright dashboard views"
   },
   {
     "command": "e2e",
     "aliases": [],
     "script": "sw-e2e-orchestrator.sh",
     "context": "quality",
-    "parity": "scripts/sw-e2e-orchestrator-test.sh",
-    "status": "bash"
+    "parity": null,
+    "status": "bash-deleted",
+    "notes": "Retired per spec §7.5 don't-port list; replaced by shipwright evaluate / pipeline"
   },
   {
     "command": "hello",
@@ -902,7 +942,9 @@
   },
   {
     "command": "governance",
-    "aliases": ["gov"],
+    "aliases": [
+      "gov"
+    ],
     "script": "ts-native",
     "context": "governance",
     "parity": null,
@@ -929,7 +971,9 @@
   },
   {
     "command": "repomodel",
-    "aliases": ["code"],
+    "aliases": [
+      "code"
+    ],
     "script": "ts-native",
     "context": "intelligence",
     "parity": null,
