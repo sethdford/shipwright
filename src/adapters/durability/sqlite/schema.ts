@@ -77,7 +77,11 @@ function enableWal(db: Database): void {
       db.run("PRAGMA journal_mode = WAL");
       return;
     } catch (error) {
-      if (!isBusy(error) || attempt >= 5) throw error;
+      if (!isBusy(error)) throw error;
+      if (attempt >= 5) {
+        if ((error as { code?: string } | null)?.code === "SQLITE_IOERR_LOCK") return;
+        throw error;
+      }
       Bun.sleepSync(20 * attempt);
     }
   }
