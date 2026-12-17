@@ -30,7 +30,11 @@ function packedFiles(): string[] {
       stderr: "pipe",
     });
     if (proc.exitCode !== 0) throw new Error(`npm pack failed: ${proc.stderr.toString()}`);
-    const [pack] = JSON.parse(proc.stdout.toString()) as [{ files: { path: string }[] }];
+    const parsed = JSON.parse(proc.stdout.toString()) as
+      | [{ files: { path: string }[] }]
+      | Record<string, { files: { path: string }[] }>;
+    const pack = Array.isArray(parsed) ? parsed[0] : Object.values(parsed)[0];
+    if (!pack?.files) throw new Error("unexpected npm pack --json output");
     return pack.files.map((f) => f.path);
   } finally {
     env.cleanup();

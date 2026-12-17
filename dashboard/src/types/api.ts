@@ -3,187 +3,119 @@
 
 export interface DaemonInfo {
   running: boolean;
+  paused?: boolean;
   pid: number | null;
   uptime_s: number;
   maxParallel: number;
   pollInterval: number;
 }
 
-export interface PipelineInfo {
-  issue: number;
-  title: string;
-  stage: string;
-  stagesDone: string[];
-  elapsed_s: number;
-  worktree?: string;
-  iteration: number;
-  maxIterations: number;
-  linesWritten?: number;
-  testsPassing?: boolean;
-  cost?: number;
+export interface BreakerSnapshot {
+  state: "closed" | "open" | "half_open" | "paused";
+  failures: number;
+  window: number;
+  paused: boolean;
+  reason?: string;
+}
+
+export interface FactoryEconomics {
+  cost_per_pr: number;
+  first_pass_yield_pct: number;
+  rework_rate_pct: number;
+  autonomy_rate_pct: number;
+  total_cost_usd: number;
+  shipped_prs: number;
+  rework_runs: number;
+  dora_rework_grade: string;
+}
+
+export interface ProofReceipt {
+  schema?: number;
+  runId?: string;
+  issueNumber?: string;
   branch?: string;
-  status?: string;
+  commitSha?: string;
+  generatedAt?: string;
+  sizing?: { tier?: string; topology?: string; roles?: string[]; attempts?: number };
+  verification?: { testCommand?: string; testsPassed?: boolean; diffAuditPassed?: boolean; reviewApproved?: boolean; appProofStatus?: string };
+  digests?: { patchSha256?: string; testOutputSha256?: string; receiptSha256?: string };
+  mergeRisk?: { probability?: number; verdict?: string; model?: string; drivers?: string[] };
+  dora?: { selfHealCycles?: number; costUsd?: number };
+}
+
+export interface PipelineInfo {
+  issue: number; title: string; stage: string; stagesDone: string[]; elapsed_s: number;
+  worktree?: string; iteration: number; maxIterations: number; linesWritten?: number;
+  testsPassing?: boolean; cost?: number; branch?: string; status?: string;
 }
 
 export interface QueueItem {
-  issue: number;
-  title: string;
-  score?: number;
-  estimated_cost?: number;
-  factors?: ScoringFactors;
+  issue: number; title: string; score?: number; estimated_cost?: number; factors?: ScoringFactors;
 }
 
 export interface ScoringFactors {
-  complexity?: number;
-  impact?: number;
-  priority?: number;
-  age?: number;
-  dependency?: number;
-  memory?: number;
+  complexity?: number; impact?: number; priority?: number; age?: number; dependency?: number; memory?: number;
 }
 
 export interface EventItem {
-  ts?: string;
-  timestamp?: string;
-  type: string;
-  issue?: number;
-  issueTitle?: string;
-  title?: string;
-  duration_s?: number;
-  stage?: string;
-  result?: string;
-  [key: string]: unknown;
+  ts?: string; timestamp?: string; type: string; issue?: number; issueTitle?: string;
+  title?: string; duration_s?: number; stage?: string; result?: string; [key: string]: unknown;
 }
 
 export interface ScaleInfo {
-  from?: number;
-  to?: number;
-  cpuCores?: number;
-  maxByCpu?: number;
-  maxByMem?: number;
-  maxByBudget?: number;
-  availMemGb?: number;
+  from?: number; to?: number; cpuCores?: number; maxByCpu?: number; maxByMem?: number; maxByBudget?: number; availMemGb?: number;
 }
 
-export interface MetricsSummary {
-  completed?: number;
-  failed?: number;
-  cpuCores?: number;
-}
+export interface MetricsSummary { completed?: number; failed?: number; cpuCores?: number; }
 
-export interface CostInfo {
-  today_spent: number;
-  daily_budget: number;
-  pct_used: number;
-}
+export interface CostInfo { today_spent: number; daily_budget: number; pct_used: number; }
 
-export interface DoraMetric {
-  value: number;
-  unit: string;
-  grade: string;
-}
+export interface DoraMetric { value: number; unit: string; grade: string; }
 
 export interface DoraGrades {
-  deploy_freq: DoraMetric;
-  lead_time: DoraMetric;
-  cfr: DoraMetric;
-  mttr: DoraMetric;
+  deploy_freq: DoraMetric; lead_time: DoraMetric; cfr: DoraMetric; mttr: DoraMetric; rework_rate?: DoraMetric;
 }
 
 export interface AgentInfo {
-  id: string;
-  issue: number;
-  title: string;
-  machine: string;
-  stage: string;
-  iteration: number;
-  activity: string;
-  memory_mb: number;
-  cpu_pct: number;
-  status: "active" | "idle" | "stale" | "dead";
-  heartbeat_age_s: number;
-  started_at: string;
-  elapsed_s: number;
+  id: string; issue: number; title: string; machine: string; stage: string; iteration: number;
+  activity: string; memory_mb: number; cpu_pct: number; status: "active" | "idle" | "stale" | "dead";
+  heartbeat_age_s: number; started_at: string; elapsed_s: number;
 }
 
 export interface FleetState {
-  timestamp: string;
-  daemon: DaemonInfo;
-  pipelines: PipelineInfo[];
-  queue: QueueItem[];
-  events: EventItem[];
-  scale: ScaleInfo;
-  metrics: MetricsSummary;
-  agents: AgentInfo[];
-  machines: MachineInfo[];
-  cost: CostInfo;
-  dora: DoraGrades;
-  team?: TeamData;
+  timestamp: string; daemon: DaemonInfo; pipelines: PipelineInfo[]; queue: QueueItem[];
+  events: EventItem[]; scale: ScaleInfo; metrics: MetricsSummary; agents: AgentInfo[];
+  machines: MachineInfo[]; cost: CostInfo; dora: DoraGrades;
+  breaker?: BreakerSnapshot; economics?: FactoryEconomics; team?: TeamData;
 }
 
 export interface CostBreakdown {
-  by_model?: Record<string, number>;
-  by_stage?: Record<string, number>;
-  by_issue?: Array<{ issue: number; cost: number }>;
-  budget?: number;
-  spent?: number;
+  by_model?: Record<string, number>; by_stage?: Record<string, number>;
+  by_issue?: Array<{ issue: number; cost: number }>; budget?: number; spent?: number; cost_per_pr?: number;
 }
 
-export interface StageHistoryEntry {
-  stage: string;
-  duration_s: number;
-  ts: string;
-}
+export interface StageHistoryEntry { stage: string; duration_s: number; ts: string; }
 
 export interface PipelineDetail {
-  issue: number;
-  title: string;
-  stage: string;
-  stageHistory: StageHistoryEntry[];
-  plan: string;
-  design: string;
-  dod: string;
-  intake: Record<string, unknown> | null;
-  elapsed_s: number;
-  branch: string;
-  prLink: string;
+  issue: number; title: string; stage: string; stageHistory: StageHistoryEntry[];
+  plan: string; design: string; dod: string; intake: Record<string, unknown> | null;
+  elapsed_s: number; branch: string; prLink: string;
+  proofReceipt?: ProofReceipt; teamPlan?: string; mergeRisk?: Record<string, unknown>; securityAudit?: string;
 }
 
-export interface TimelineEntry {
-  issue: number;
-  title: string;
-  segments: TimelineSegment[];
-}
-
-export interface TimelineSegment {
-  stage: string;
-  start: string;
-  end: string | null;
-  status: "complete" | "running" | "failed";
-}
+export interface TimelineEntry { issue: number; title: string; segments: TimelineSegment[]; }
+export interface TimelineSegment { stage: string; start: string; end: string | null; status: "complete" | "running" | "failed"; }
 
 export interface MetricsData {
-  success_rate: number;
-  avg_duration_s: number;
-  throughput_per_hour: number;
-  total_completed: number;
-  total_failed: number;
-  stage_durations: Record<string, number>;
-  daily_counts: DailyCount[];
-  dora_grades: DoraGrades;
+  success_rate: number; avg_duration_s: number; throughput_per_hour: number;
+  total_completed: number; total_failed: number; stage_durations: Record<string, number>;
+  daily_counts: DailyCount[]; dora_grades: DoraGrades; economics?: FactoryEconomics;
 }
 
-export interface DailyCount {
-  date: string;
-  completed: number;
-  failed: number;
-}
+export interface DailyCount { date: string; completed: number; failed: number; }
 
 export interface DoraMetrics {
-  deploy_freq?: DoraMetric;
-  lead_time?: DoraMetric;
-  cfr?: DoraMetric;
-  mttr?: DoraMetric;
+  deploy_freq?: DoraMetric; lead_time?: DoraMetric; cfr?: DoraMetric; mttr?: DoraMetric; rework_rate?: DoraMetric;
 }
 
 export interface MachineInfo {

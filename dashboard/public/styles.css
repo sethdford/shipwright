@@ -6077,3 +6077,124 @@ dialog h2 {
     animation: none;
   }
 }
+
+/* ── Factory Economics (DX Core 4) & Proof Receipt (2026) ─────────────── */
+.factory-economics-strip {
+  margin-bottom: 16px;
+}
+.econ-grid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 12px;
+}
+.econ-card {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 14px 16px;
+  background: var(--sw-bg-1);
+  border: 1px solid var(--sw-line-subtle);
+  border-left: 3px solid var(--sw-accent);
+  border-radius: var(--sw-radius-md);
+}
+.econ-card[data-tone="ok"] { border-left-color: var(--sw-ok); }
+.econ-card[data-tone="warn"] { border-left-color: var(--sw-warn); }
+.econ-card[data-tone="danger"] { border-left-color: var(--sw-danger); }
+.econ-label {
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--sw-text-3);
+}
+.econ-value {
+  font-size: 22px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  color: var(--sw-text-1);
+  line-height: 1.2;
+}
+.econ-sub {
+  font-size: 12px;
+  color: var(--sw-text-2);
+}
+.dora-grades-row,
+.dora-trend-grid {
+  grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+}
+.dora-n\/a {
+  background: var(--sw-bg-2);
+  color: var(--sw-text-2);
+}
+.pulse-dot.active {
+  background: var(--sw-ok);
+}
+.pulse-dot.warn {
+  background: var(--sw-warn);
+}
+.proof-card {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding: 16px;
+  background: var(--sw-bg-1);
+  border: 1px solid var(--sw-line-subtle);
+  border-radius: var(--sw-radius-md);
+}
+.proof-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+.proof-title {
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--sw-text-1);
+}
+.proof-sha {
+  font-family: var(--sw-font-mono);
+  font-size: 12px;
+  padding: 2px 8px;
+  border-radius: var(--sw-radius-sm);
+  background: var(--sw-bg-2);
+  color: var(--sw-text-2);
+}
+.proof-checks {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.proof-check {
+  font-size: 12px;
+  font-weight: 500;
+  padding: 3px 8px;
+  border-radius: var(--sw-radius-sm);
+  background: var(--sw-bg-2);
+  color: var(--sw-text-2);
+}
+.proof-check.gate-pass { color: var(--sw-ok); }
+.proof-check.gate-fail { color: var(--sw-danger); }
+.proof-meta {
+  display: grid;
+  grid-template-columns: 120px 1fr;
+  gap: 6px 12px;
+  font-size: 12px;
+}
+.proof-meta dt { color: var(--sw-text-3); font-weight: 500; }
+.proof-meta dd { color: var(--sw-text-1); margin: 0; font-variant-numeric: tabular-nums; }
+.proof-meta code { font-family: var(--sw-font-mono); font-size: 11px; }
+@media (max-width: 900px) {
+  .econ-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+@media (max-width: 560px) {
+  .econ-grid { grid-template-columns: 1fr; }
+}
+.artifact-tabs {
+  gap: 6px;
+  flex-wrap: wrap;
+}
+.issue-filter-input {
+  min-width: 158px;
+}
+

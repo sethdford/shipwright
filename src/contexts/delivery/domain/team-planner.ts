@@ -1,0 +1,207 @@
+/**
+ * Pure dynamic team planner (F1: no I/O).
+ * Selects agent topology, roles, Pareto-tiered models, and tool allowlists from work scope,
+ * risk labels, and historical difficulty tier (Anthropic Planner/Generator/Evaluator + Uber
+ * subagent model tiering + Stripe bounded deterministic rails).
+ */
+
+export type WorkTier = "xs" | "s" | "m" | "l" | "xl";
+
+export type TeamTopology =
+  | "solo"
+  | "builder-evaluator"
+  | "planner-builder-evaluator"
+  | "specialist-squad"
+  | "tournament";
+
+export type AgentRoleName =
+  | "planner"
+  | "architect"
+  | "builder"
+  | "security-specialist"
+  | "test-specialist"
+  | "evaluator";
+
+export interface TeamRoleSpec {
+  readonly role: AgentRoleName;
+  readonly model: string;
+  readonly effort: "low" | "medium" | "high";
+  readonly maxTurns: number;
+  readonly allowedTools: readonly string[];
+  readonly responsibility: string;
+}
+
+export interface TeamPlanInput {
+  readonly tier?: WorkTier;
+  readonly complexity: number;
+  readonly labels: readonly string[];
+  readonly requestedAgents: number;
+  readonly modelOverride?: string;
+  readonly effortOverride?: string;
+  readonly routeAttempts?: number;
+  readonly budgetUsd?: number;
+}
+
+export interface TeamPlan {
+  readonly tier: WorkTier;
+  readonly topology: TeamTopology;
+  readonly attempts: number;
+  readonly budgetUsd: number;
+  readonly roles: readonly TeamRoleSpec[];
+  readonly rationale: string;
+}
+
+const READ_ONLY_TOOLS = ["Read", "Glob", "Grep"] as const;
+const BUILD_TOOLS = ["Read", "Edit", "Write", "Glob", "Grep", "Bash"] as const;
+
+function hasAnyLabel(labels: readonly string[], re: RegExp): boolean {
+  return labels.some((l) => re.test(l));
+}
+
+export function inferTierFromComplexity(complexity: number, labels: readonly string[]): WorkTier {
+  if (hasAnyLabel(labels, /typo|trivial|docs|documentation/i)) return "xs";
+  if (hasAnyLabel(labels, /epic|architecture|migration|rewrite/i) || complexity >= 9) return "xl";
+  if (hasAnyLabel(labels, /security|auth|crypto|breaking|complex/i) || complexity >= 7) return "l";
+  if (complexity >= 4) return "m";
+  if (complexity >= 2) return "s";
+  return "xs";
+}
+
+function selectTopology(tier: WorkTier, requestedAgents: number, attempts: number): TeamTopology {
+  if (attempts > 1 || tier === "xl") return "tournament";
+  if (tier === "l" || requestedAgents >= 3) return "specialist-squad";
+  if (tier === "m" || requestedAgents === 2) return "planner-builder-evaluator";
+  if (tier === "s") return "builder-evaluator";
+  return "solo";
+}
+
+function normalizeEffort(raw: string | undefined, fallback: "low" | "medium" | "high") {
+  if (raw === "low" || raw === "medium" || raw === "high") return raw;
+  return fallback;
+}
+
+function planningRoles(
+  topology: TeamTopology,
+  highModel: string,
+  effort: "low" | "medium" | "high",
+): TeamRoleSpec[] {
+  const out: TeamRoleSpec[] = [];
+  if (topology !== "solo" && topology !== "builder-evaluator") {
+    out.push({
+      role: "planner",
+      model: highModel,
+      effort,
+      maxTurns: 6,
+      allowedTools: READ_ONLY_TOOLS,
+      responsibility: "Expand issue into scoped deliverables, checklist, and acceptance criteria",
+    });
+  }
+  if (topology === "specialist-squad" || topology === "tournament") {
+    out.push({
+      role: "architect",
+      model: highModel,
+      effort,
+      maxTurns: 6,
+      allowedTools: READ_ONLY_TOOLS,
+      responsibility: "Define module boundaries, interfaces, invariants, and blast-radius limits",
+    });
+  }
+  return out;
+}
+
+function qualityRoles(
+  topology: TeamTopology,
+  labels: readonly string[],
+  highModel: string,
+  fastModel: string,
+  effortOverride?: string,
+): TeamRoleSpec[] {
+  const out: TeamRoleSpec[] = [];
+  const isSecurity = hasAnyLabel(labels, /security|auth|crypto|cve|permission/i);
+  if (isSecurity || topology === "specialist-squad") {
+    out.push({
+      role: isSecurity ? "security-specialist" : "test-specialist",
+      model: fastModel,
+      effort: normalizeEffort(effortOverride, "medium"),
+      maxTurns: 8,
+      allowedTools: READ_ONLY_TOOLS,
+      responsibility: isSecurity
+        ? "Audit trust boundaries, injection vectors, credential isolation, and auth invariants"
+        : "Verify edge cases, regression coverage, and acceptance test fidelity",
+    });
+  }
+  if (topology !== "solo") {
+    out.push({
+      role: "evaluator",
+      model: highModel,
+      effort: normalizeEffort(effortOverride, "high"),
+      maxTurns: 6,
+      allowedTools: READ_ONLY_TOOLS,
+      responsibility:
+        "Independently critique diff against spec and acceptance contract (no self-grade)",
+    });
+  }
+  return out;
+}
+
+function buildRoles(
+  topology: TeamTopology,
+  labels: readonly string[],
+  modelOverride?: string,
+  effortOverride?: string,
+): TeamRoleSpec[] {
+  const highModel = modelOverride || "opus";
+  const fastModel = modelOverride || "sonnet";
+  const builder: TeamRoleSpec = {
+    role: "builder",
+    model: topology === "solo" || topology === "builder-evaluator" ? fastModel : highModel,
+    effort: normalizeEffort(effortOverride, topology === "solo" ? "medium" : "high"),
+    maxTurns: topology === "solo" ? 15 : 30,
+    allowedTools: BUILD_TOOLS,
+    responsibility: "Implement scoped changes and tests inside isolated scratch workspace",
+  };
+  return [
+    ...planningRoles(topology, highModel, normalizeEffort(effortOverride, "high")),
+    builder,
+    ...qualityRoles(topology, labels, highModel, fastModel, effortOverride),
+  ];
+}
+
+const DEFAULT_BUDGET_BY_TIER: Readonly<Record<WorkTier, number>> = {
+  xs: 2,
+  s: 5,
+  m: 12,
+  l: 25,
+  xl: 50,
+};
+
+/** Computes the right team topology, role assignments, and Pareto model tiering for a unit of work. */
+export function planTeam(input: TeamPlanInput): TeamPlan {
+  const tier = input.tier ?? inferTierFromComplexity(input.complexity, input.labels);
+  const attempts = Math.max(1, input.routeAttempts ?? (tier === "xl" ? 2 : 1));
+  const topology = selectTopology(tier, input.requestedAgents, attempts);
+  const roles = buildRoles(topology, input.labels, input.modelOverride, input.effortOverride);
+  const budgetUsd = input.budgetUsd ?? DEFAULT_BUDGET_BY_TIER[tier];
+  const rationale = `tier=${tier} complexity=${input.complexity} -> ${topology} (${roles.length} roles, attempts=${attempts})`;
+  return { tier, topology, attempts, budgetUsd, roles, rationale };
+}
+
+export function renderTeamPlanMarkdown(plan: TeamPlan): string {
+  const rows = plan.roles.map(
+    (r) => `| ${r.role} | ${r.model} | ${r.effort} | ${r.maxTurns} | ${r.responsibility} |`,
+  );
+  return [
+    "# Team Plan",
+    "",
+    `- **Tier:** ${plan.tier}`,
+    `- **Topology:** ${plan.topology}`,
+    `- **Build Attempts:** ${plan.attempts}`,
+    `- **Budget Cap:** $${plan.budgetUsd.toFixed(2)}`,
+    `- **Rationale:** ${plan.rationale}`,
+    "",
+    "| Role | Model | Effort | Max Turns | Responsibility |",
+    "| --- | --- | --- | --- | --- |",
+    ...rows,
+    "",
+  ].join("\n");
+}

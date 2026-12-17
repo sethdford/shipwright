@@ -14,16 +14,20 @@ import {
   renderSVGLineChart,
 } from "../components/charts/sparkline";
 import { renderDoraGrades } from "../components/charts/pipeline-rail";
-import { STAGES, STAGE_COLORS, STAGE_HEX } from "../design/tokens";
+import { renderFactoryEconomics } from "./factory-panels";
+import { STAGE_COLORS, STAGE_HEX } from "../design/tokens";
 import * as api from "../core/api";
 import type { FleetState, View, MetricsData } from "../types/api";
 
+let lastSubFetchAt = 0;
+
 function fetchMetrics(): void {
+  lastSubFetchAt = 0;
   api
     .fetchMetricsHistory()
     .then((data) => {
       store.set("metricsCache", data);
-      renderMetrics(data);
+      renderMetrics(data, true);
     })
     .catch((err) => {
       const el = document.getElementById("metrics-grid");
@@ -32,30 +36,19 @@ function fetchMetrics(): void {
     });
 }
 
-function renderMetrics(data: MetricsData): void {
+function renderMetrics(data: MetricsData, forceSubFetch = false): void {
   const firstRender = store.get("firstRender");
-
-  // Success rate donut
-  const rate = data.success_rate ?? 0;
   const donutWrap = document.getElementById("metric-donut-wrap");
-  if (donutWrap) donutWrap.innerHTML = renderSVGDonut(rate);
-
-  // Avg duration
+  if (donutWrap) donutWrap.innerHTML = renderSVGDonut(data.success_rate ?? 0);
   const avgDurEl = document.getElementById("metric-avg-duration");
   if (avgDurEl) avgDurEl.textContent = formatDuration(data.avg_duration_s);
-
-  // Throughput
-  const tp = data.throughput_per_hour ?? 0;
   const tpEl = document.getElementById("metric-throughput");
-  if (tpEl) tpEl.textContent = tp.toFixed(2);
-
-  // Totals
+  if (tpEl) tpEl.textContent = (data.throughput_per_hour ?? 0).toFixed(2);
   const totalCompleted = data.total_completed ?? 0;
   const totalFailed = data.total_failed ?? 0;
   const tcEl = document.getElementById("metric-total-completed");
   if (tcEl) {
-    if (firstRender && totalCompleted > 0)
-      animateValue(tcEl, 0, totalCompleted, 800, "");
+    if (firstRender && totalCompleted > 0) animateValue(tcEl, 0, totalCompleted, 800, "");
     else tcEl.textContent = fmtNum(totalCompleted);
   }
   const failedEl = document.getElementById("metric-total-failed");
@@ -63,40 +56,30 @@ function renderMetrics(data: MetricsData): void {
     failedEl.textContent = fmtNum(totalFailed) + " failed";
     failedEl.style.color = totalFailed > 0 ? "var(--rose)" : "";
   }
-
-  // Stage breakdown
+  renderFactoryEconomics(data.economics, document.getElementById("factory-economics-card"));
   renderStageBreakdown(data.stage_durations || {});
-  // Daily chart
   renderDailyChart(data.daily_counts || []);
-  // DORA grades
   const doraContainer = document.getElementById("dora-grades-container");
   if (doraContainer && data.dora_grades) {
     doraContainer.innerHTML = renderDoraGrades(
-      data.dora_grades as unknown as Record<
-        string,
-        { grade: string; value: number; unit: string }
-      >,
+      data.dora_grades as unknown as Record<string, { grade: string; value: number; unit: string }>,
     );
     doraContainer.style.display = "";
   } else if (doraContainer) {
     doraContainer.style.display = "none";
   }
 
-  // Cost breakdown/trend/context efficiency
-  if (document.getElementById("cost-breakdown-container"))
-    renderCostBreakdown();
+  const now = Date.now();
+  if (!forceSubFetch && now - lastSubFetchAt < 15000) return;
+  lastSubFetchAt = now;
+  if (document.getElementById("cost-breakdown-container")) renderCostBreakdown();
   if (document.getElementById("cost-trend-container")) renderCostTrend();
-  if (document.getElementById("context-efficiency-container"))
-    renderContextEfficiency();
+  if (document.getElementById("context-efficiency-container")) renderContextEfficiency();
   if (document.getElementById("dora-trend-container")) renderDoraTrend();
-  if (document.getElementById("stage-performance-container"))
-    renderStagePerformance();
-  if (document.getElementById("bottleneck-alert-container"))
-    renderBottleneckAlert();
-  if (document.getElementById("throughput-trend-container"))
-    renderThroughputTrend();
-  if (document.getElementById("capacity-forecast-container"))
-    renderCapacityForecast();
+  if (document.getElementById("stage-performance-container")) renderStagePerformance();
+  if (document.getElementById("bottleneck-alert-container")) renderBottleneckAlert();
+  if (document.getElementById("throughput-trend-container")) renderThroughputTrend();
+  if (document.getElementById("capacity-forecast-container")) renderCapacityForecast();
 }
 
 function renderStageBreakdown(stageDurations: Record<string, number>): void {
@@ -335,6 +318,7 @@ function renderDoraTrend(): void {
         { key: "lead_time", label: "Lead Time", color: "#0066ff" },
         { key: "cfr", label: "Change Fail Rate", color: "#f43f5e" },
         { key: "mttr", label: "MTTR", color: "#4ade80" },
+        { key: "rework_rate", label: "Rework Rate", color: "#f59e0b" },
       ];
       let html = '<div class="dora-trend-grid">';
       for (const m of metrics) {

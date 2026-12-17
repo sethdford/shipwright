@@ -6,8 +6,8 @@ set -euo pipefail
 # Agents run without GitHub credentials (#8614): claude is launched through agent-exec.sh.
 SW_AGENT_EXEC="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)/agent-exec.sh"
 
-# Module guard
-[[ -n "${_MODULE_PIPELINE_UTIL_LOADED:-}" ]] && return 0; _MODULE_PIPELINE_UTIL_LOADED=1; source "$(dirname "${BASH_SOURCE[0]}")/gh-write.sh"
+# shellcheck source=gh-write.sh
+[[ -n "${_MODULE_PIPELINE_UTIL_LOADED:-}" ]] && return 0; _MODULE_PIPELINE_UTIL_LOADED=1; if [[ -f "$(dirname "${BASH_SOURCE[0]}")/gh-write.sh" ]]; then source "$(dirname "${BASH_SOURCE[0]}")/gh-write.sh"; fi
 
 # ─── Defaults (needed if sourced independently) ──────────────────────────────
 SCRIPT_DIR="${SCRIPT_DIR:-$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)}"

@@ -70,6 +70,11 @@ jobs:
       - name: Install dependencies
         run: brew install tmux jq
 
+      # F10 fenced writes (sw_gh_write in safety-gates.sh) invoke Bun.
+      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
+        with:
+          bun-version: 1.2.19
+
       # Child scripts run as `bash script` or through an env shebang, so they pick up whichever bash is
       # first on PATH. Homebrew puts bash 5 ahead of /bin/bash, so put system bash first under the name
       # `bash` for every later step (GITHUB_PATH).

@@ -18,15 +18,20 @@ interface RunningHandle {
 }
 
 function buildPipelineArgv(scriptDir: string, spec: SpawnPipelineSpec): string[] {
+  const swBin = join(scriptDir, "sw");
+  const entry = existsSync(swBin) ? [swBin, "pipeline"] : [join(scriptDir, "sw-pipeline.sh")];
   return [
-    join(scriptDir, "sw-pipeline.sh"),
+    ...entry,
     "start",
     "--issue",
     String(spec.issue),
     "--pipeline",
     spec.template,
+    ...(spec.baseBranch ? ["--base", spec.baseBranch] : []),
     ...(spec.skipGates ? ["--skip-gates"] : []),
     ...(spec.model ? ["--model", spec.model] : []),
+    ...(spec.effortLevel ? ["--effort", spec.effortLevel] : []),
+    ...(spec.fallbackModel ? ["--fallback-model", spec.fallbackModel] : []),
   ];
 }
 

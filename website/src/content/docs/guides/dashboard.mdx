@@ -28,88 +28,64 @@ shipwright dashboard stop
 
 The dashboard runs on `http://localhost:8767` by default.
 
-## Features
+## Fleet Command Destinations
 
-### Pipeline Monitoring
+The dashboard organizes operations into six top-level destinations with keyboard shortcuts (`1`–`6`) and a command palette (`⌘K` / `Ctrl+K`):
 
-View real-time progress for all active pipelines:
+1. **Triage** (`1`) — Real-time daemon PID liveness (`Running · PID`, `Paused`, `Stopped`), live **DX Core 4 Factory Economics** strip, daemon control bar (`Start`, `Stop`, `Pause intake`, `Run Patrol`), active runs, scored issue queue with triage reasoning, and resource scaling constraints.
+2. **Runs** (`2`) — Filterable pipeline table with bulk interventions, slide-over **Run Detail** inspecting **SHA-256 Proof Receipts**, **Team Plans**, **Merge Risk**, **Plan / Design / DoD**, **Tests**, **Review**, **Logs**, quality gates, and approval gates, plus an interactive stage **Timeline** Gantt chart.
+3. **Agents** (`3`) — Live agent session cards (`Message`, `Pause`/`Resume`, `Abort`) paired with the **Fleet** machine registry, worker scaling sliders, health checks, and one-time join links.
+4. **Safety** (`4`) — Filterable event stream, **Operator Audit Log** (`daemon-control`, approvals, rejections, emergency brake), and the **Quality** stack (Delivery Scorecard, Merge Verifier calibration, Compute Router, Tournaments, Acceptance Tests, and Trust Boundary events). The **Circuit Breaker pill** and **Emergency Brake** stay visible in the global header on every page.
+5. **Cost and DORA** (`5`) — **5 DORA Metrics**, **DX Core 4 Factory Economics**, stage performance & bottleneck alerts, cost breakdown by model/stage/issue, daily cost & throughput trends, context efficiency gauges, capacity forecast, and persistent memory **Insights** (failure patterns, patrol findings, decision log, failure heatmap).
+6. **Settings** (`6`) — Multi-developer team presence, expiring invite tokens (`expires_hours`), GitHub & Linear integration status, issue claims, and admin database diagnostics.
 
-- Current stage and elapsed time per stage
-- Self-healing cycle status
-- Build agent output
-- Test results and coverage
-- Review findings
+## Industry Key Metrics
 
-### Agent Activity
+### 5 DORA Metrics (2025/2026)
 
-Track all running Claude Code agents:
+Live delivery telemetry merged chronologically from `durability.db` (`daemon:events`), `shipwright.db`, and `events.jsonl`:
 
-- Heartbeat status (alive, stale, dead)
-- Current task and iteration count
-- Token usage per agent
-- Session mapping (which tmux pane)
+- **Deployment Frequency** — successful pipelines shipped per day
+- **Change Lead Time** — time from `pipeline.started` to successful `pipeline.completed`
+- **Change Failure Rate** — percentage of completed runs that fail
+- **Failed Deployment Recovery Time (MTTR)** — time from failure to subsequent recovery on the same issue
+- **Deployment Rework Rate (5th DORA Metric)** — percentage of runs requiring self-heal or compound rework cycles, catching AI-generated instability before it erodes throughput
 
-### Daemon Status
+### DX Core 4 & Factory Economics
 
-Monitor the autonomous daemon:
+Outcome-denominated metrics answering *"What did it cost to ship real work, and how much human intervention did it take?"*:
 
-- Active jobs and queue depth
-- Worker utilization and auto-scaling decisions
-- Issue triage scores
-- Recent completions and failures
+- **Cost / Shipped PR** — total model spend divided by verified shipped PRs
+- **First-Pass Yield** — percentage of completed runs shipped cleanly without self-heal rework
+- **Autonomy Rate** — percentage of runs completed without human override, pause, or emergency brake
 
-### DORA Metrics
+### Cryptographic Proof Receipts
 
-Live DORA/DX metrics dashboard:
+In **Runs**, clicking any pipeline opens the **Proof** and **Team Plan** tabs sourced directly from `.claude/pipeline-artifacts/` (`proof-receipt.json`, `team-plan.md`, `merge-risk.json`, `test-results.json`), surfacing:
 
-- **Lead Time** — time from issue creation to PR merge
-- **Deployment Frequency** — pipelines completed per day
-- **Change Failure Rate** — percentage of pipelines that fail
-- **Mean Time to Recovery** — time from failure to successful retry
+- SHA-256 digests (`receiptSha256`, `patchSha256`, `testOutputSha256`)
+- `TeamPlanner` sizing tier, topology, and active roles
+- Verification status (tests, diff audit, adversarial review, app proof)
+- Merge risk probability & verdict, self-heal cycle count, and run cost
 
 ### Context Efficiency
 
-The dashboard includes a context efficiency widget that visualizes how pipeline agents use their context budgets:
+Visualizes how pipeline agents use their context budgets (`GET /api/context-efficiency`):
 
-- **Budget Utilization** — Gauge showing average percentage of context budget used per iteration
-- **Trim Ratio** — Average percentage of generated content trimmed by the context engineering layer
-- **Chars Discarded** — Total characters saved by intelligent trimming
-- **Trim Events** — Number of iterations where trimming occurred
+- **Budget Utilization**, **Avg Trim Ratio**, **Chars Discarded**, and **Trim Events** from `loop.context_efficiency` telemetry.
 
-Data comes from `loop.context_efficiency` events emitted during build iterations. The `/api/context-efficiency` endpoint provides the raw metrics with a configurable time period (default: 7 days).
+### Quality & Trust Boundary
 
-### Quality
-
-The **Quality** tab shows the proof, verification and safety stack for the last 30 days, read from
-files that Shipwright already writes (no subprocesses, read-only). What each check means is in
-[Proof Engine](/shipwright/guides/proof/), [How a Change Earns Its PR](/shipwright/guides/verification/)
-and [Trust Boundary](/shipwright/guides/trust-boundary/).
+The **Quality** section under **Safety** (`GET /api/quality?days=N`) reads proof, verification, and safety telemetry read-only from files Shipwright already writes. See [Proof Engine](/shipwright/guides/proof/), [How a Change Earns Its PR](/shipwright/guides/verification/), and [Trust Boundary](/shipwright/guides/trust-boundary/).
 
 | Panel | Source |
 | --- | --- |
-| **Delivery scorecard**: merge rate, merged without help, 14-day reverts, median time to merge, cost per merged PR | `~/.shipwright/scorecard.json`, saved with `shipwright scorecard --format json > ~/.shipwright/scorecard.json` (it reads GitHub, so the dashboard does not run it for you) |
-| **Merge verifier**: whether the model is trusted to block, its leave-one-out AUC and Brier score against the base rate, and recent verdicts | `~/.shipwright/verifier/model.json` and `pr.verifier` events |
-| **Compute router**: decisions, shadow vs apply, success rate and cost per success by tier, recent routes | `~/.shipwright/routing/decisions.jsonl` |
-| **Tournaments**: attempts, winner, confidence and cost | `build.tournament` events |
-| **Acceptance tests**: locked, passed, failed, gate failures, not testable | `acceptance.*` events |
-| **Governance and lessons**: briefs, the lessons that went in, the ablation arms, drafted lessons | `governance.brief`, `lessons.drafted` events |
-| **Trust boundary**: refused issues, judged build and TDD patches, refused PR leftovers, undone stage commits | `intake.untrusted_refused`, `decompose.untrusted_refused`, `build.patch_*`, `tdd.patch_refused`, `tdd.path_refused`, `pr.leftover_refused`, `stage.head_moved` events |
-| **Cost per run**: total, reported vs estimated, runs linked to a PR | `pipeline.cost` events |
-| **Repository model**: briefs and MCP attachment, with the A/B arm | `repo_model.*` events |
-
-The same data is available as JSON from `GET /api/quality?days=N` (1 to 365, default 30). Router and
-verifier state is read from `SHIPWRIGHT_STATE_DIR` when it is set.
-
-### Predictions
-
-When the intelligence layer is enabled, the dashboard displays prediction data for active pipelines:
-
-- Predicted completion time
-- Success probability
-- Estimated cost
-- Risk factors for each stage
-
-This data comes from the predictive analytics module. See the [Intelligence guide](/shipwright/guides/intelligence/) for configuration.
+| **Delivery scorecard**: merge rate, merged without help, 14-day reverts, median time to merge, cost per merged PR | `~/.shipwright/scorecard.json` (`shipwright scorecard --format json`) |
+| **Merge verifier**: model trust status, leave-one-out AUC/Brier score, recent verdicts | `~/.shipwright/verifier/model.json` and `pr.verifier` events |
+| **Compute router**: decisions, shadow vs apply, success rate and cost per success by tier | `~/.shipwright/routing/decisions.jsonl` |
+| **Tournaments & Acceptance**: attempts, winner, confidence, locked tests, gate failures | `build.tournament`, `acceptance.*` events |
+| **Governance & Trust boundary**: briefs, lessons, refused untrusted inputs, judged patches | `governance.brief`, `lessons.drafted`, `intake.untrusted_refused`, `build.patch_*` events |
+| **Circuit breaker & Daemon**: real OS PID liveness, pause flag, failure-window breaker state | `GET /api/breaker`, `GET /api/state`, `durability.db` |
 
 ## Architecture
 

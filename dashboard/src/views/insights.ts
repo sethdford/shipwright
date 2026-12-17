@@ -3,16 +3,9 @@
 import { store } from "../core/state";
 import { escapeHtml, formatTime } from "../core/helpers";
 import { icon } from "../design/icons";
+import { loadAuditLogInto } from "./factory-panels";
 import * as api from "../core/api";
-import type {
-  FleetState,
-  View,
-  InsightsData,
-  FailurePattern,
-  Decision,
-  PatrolFinding,
-  HeatmapData,
-} from "../types/api";
+import type { FleetState, View, InsightsData, FailurePattern, Decision, PatrolFinding, HeatmapData } from "../types/api";
 
 function fetchInsightsData(): void {
   const cache = store.get("insightsCache");
@@ -115,44 +108,7 @@ function renderInsightsTab(data: InsightsData): void {
     `<div id="audit-log-content"><div class="empty-state"><p>Loading...</p></div></div></div>`;
   html += "</div>";
   panel.innerHTML = html;
-
-  // Load audit log asynchronously
-  const auditContainer = document.getElementById("audit-log-content");
-  if (auditContainer) {
-    api
-      .fetchAuditLog()
-      .then((data) => {
-        const entries = data.entries || [];
-        if (entries.length === 0) {
-          auditContainer.innerHTML =
-            '<div class="empty-state"><p>No audit entries. Human interventions will appear here.</p></div>';
-          return;
-        }
-        let html2 = '<div class="audit-list">';
-        for (const e of entries.slice(0, 50)) {
-          const ts = e.ts ? formatTime(String(e.ts)) : "";
-          const action = String(e.action || "unknown");
-          const issue = e.issue ? ` #${e.issue}` : "";
-          const details = Object.entries(e)
-            .filter(([k]) => !["ts", "ts_epoch", "action", "issue"].includes(k))
-            .map(([k, v]) => `${k}: ${String(v)}`)
-            .join(", ");
-          html2 +=
-            `<div class="audit-entry"><span class="audit-ts">${ts}</span>` +
-            `<span class="audit-action">${escapeHtml(action)}${issue}</span>` +
-            (details
-              ? `<span class="audit-details">${escapeHtml(details)}</span>`
-              : "") +
-            "</div>";
-        }
-        html2 += "</div>";
-        auditContainer.innerHTML = html2;
-      })
-      .catch(() => {
-        auditContainer.innerHTML =
-          '<div class="empty-state"><p>Could not load audit log</p></div>';
-      });
-  }
+  loadAuditLogInto("audit-log-content");
 }
 
 function renderFailurePatterns(patterns: FailurePattern[]): string {
@@ -286,13 +242,21 @@ function renderFailureHeatmap(data: HeatmapData | null): string {
   return html;
 }
 
+let lastRenderedInsights: InsightsData | null = null;
+
 export const insightsView: View = {
   init() {
+    lastRenderedInsights = null;
     fetchInsightsData();
   },
   render(_data: FleetState) {
     const cache = store.get("insightsCache");
-    if (cache) renderInsightsTab(cache);
+    if (cache && cache !== lastRenderedInsights) {
+      lastRenderedInsights = cache;
+      renderInsightsTab(cache);
+    }
   },
-  destroy() {},
+  destroy() {
+    lastRenderedInsights = null;
+  },
 };

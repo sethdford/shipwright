@@ -1,7 +1,7 @@
 import type { FenceToken } from "../../../shared/kernel/durability";
 import type { AdapterError } from "../../../shared/kernel/ports";
 import { err, ok, type Result } from "../../../shared/kernel/result";
-import { DOMAIN_VERSION, decide, TEMPLATE_VERSION } from "../domain/pipeline-machine";
+import { decide } from "../domain/pipeline-machine";
 import { renderPipelineStateMarkdown } from "../domain/pipeline-render";
 import type {
   PipelineEffect,
@@ -9,11 +9,13 @@ import type {
   PipelineState,
   PipelineTemplate,
   StageId,
-  StageStatus,
 } from "../domain/pipeline-types";
 import type { PipelinePorts } from "../pipeline-ports";
 import { runPostCompletionCleanup } from "./pipeline-cleanup";
+import { buildInitialState } from "./pipeline-stage-intake";
 import { executePipelineStage } from "./pipeline-stages-delivery";
+
+export { buildInitialState };
 
 const PIPELINE_LEASE_MS = 300_000;
 
@@ -31,52 +33,6 @@ interface OrchestratorEnv {
   readonly emit: (line: string) => void;
   readonly startedAt: string;
   readonly logs: string[];
-}
-
-const parseLabels = (raw: string): string[] =>
-  raw
-    ? raw
-        .split(",")
-        .map((s) => s.trim())
-        .filter(Boolean)
-    : [];
-
-export function buildInitialState(
-  runId: string,
-  template: PipelineTemplate,
-  opts: PipelineStartOptions,
-  preCompleted: Readonly<Record<string, StageStatus>>,
-  branch: string,
-): PipelineState {
-  const stageStatuses: Record<string, StageStatus> = { ...preCompleted };
-  for (const id of opts.completedStages) stageStatuses[id] = "complete";
-  return {
-    runId,
-    templateName: template.name,
-    templateVersion: TEMPLATE_VERSION,
-    domainVersion: DOMAIN_VERSION,
-    goal: opts.goal,
-    issueNumber: opts.issueNumber,
-    issueLabels: parseLabels(opts.labels),
-    complexity: opts.complexity,
-    branch,
-    baseBranch: opts.baseBranch,
-    status: "pending",
-    currentStage: "",
-    stages: template.stages,
-    stageStatuses,
-    skipGates: opts.skipGates || opts.headless || opts.ciMode,
-    selfHealCount: 0,
-    maxSelfHeal: opts.selfHealRetries,
-    backtrackCount: 0,
-    maxBacktracks: 1,
-    reassessmentSkips: [],
-    prUrl: "",
-    lastError: "",
-    inputTokens: 0,
-    outputTokens: 0,
-    costUsd: 0,
-  };
 }
 
 async function acquirePipelineLease(
@@ -222,6 +178,46 @@ async function applyEffects(
   return state;
 }
 
+const DORA_EVENTS_STREAM = "daemon:events";
+
+async function emitDoraCompletionEvent(final: PipelineState, env: OrchestratorEnv): Promise<void> {
+  if (final.status === "waiting_approval") return;
+  const nowMs = env.ports.now();
+  const startedMs = Date.parse(env.startedAt);
+  const durationSec = Number.isFinite(startedMs)
+    ? Math.max(0, Math.round((nowMs - startedMs) / 1000))
+    : 0;
+  const atIso = new Date(nowMs).toISOString();
+  const enq = await env.ports.durability.queue.enqueue({
+    pool: DORA_EVENTS_STREAM,
+    runId: DORA_EVENTS_STREAM,
+    dedupeKey: `pipeline.completed:${final.runId}:${nowMs}`,
+    payload: {},
+  });
+  if (!enq.ok && enq.error.kind !== "duplicate") return;
+  const claimed = await env.ports.durability.queue.claim(DORA_EVENTS_STREAM, final.runId, 10_000);
+  if (!claimed.ok || !claimed.value) return;
+  try {
+    await env.ports.durability.journal.append(claimed.value.fence, {
+      type: "pipeline.completed",
+      at: atIso,
+      data: {
+        ts_epoch: Math.floor(nowMs / 1000),
+        run_id: final.runId,
+        result: final.status === "complete" ? "success" : "failure",
+        duration_s: durationSec,
+        issue: final.issueNumber ? Number(final.issueNumber) || final.issueNumber : undefined,
+        pr_url: final.prUrl || undefined,
+        topology: final.teamTopology || undefined,
+        self_heal_cycles: final.selfHealCount,
+        cost_usd: final.costUsd,
+      },
+    });
+  } finally {
+    await env.ports.durability.queue.complete(claimed.value.fence, "succeeded");
+  }
+}
+
 async function finalizeRun(final: PipelineState, env: OrchestratorEnv): Promise<PipelineRunResult> {
   await env.ports.costs.record({
     inputTokens: final.inputTokens,
@@ -239,6 +235,15 @@ async function finalizeRun(final: PipelineState, env: OrchestratorEnv): Promise<
       costUsd: final.costUsd,
     },
   });
+  const succeeded = final.status === "complete" || final.status === "waiting_approval";
+  if (final.routeDecisionId && env.ports.intelligence?.recordRouteOutcome) {
+    await env.ports.intelligence.recordRouteOutcome(
+      final.routeDecisionId,
+      final.status === "complete" ? "success" : "failure",
+      final.costUsd,
+    );
+  }
+  await emitDoraCompletionEvent(final, env);
   if (final.status === "complete") {
     await runPostCompletionCleanup(
       env.repoRoot,
@@ -250,7 +255,6 @@ async function finalizeRun(final: PipelineState, env: OrchestratorEnv): Promise<
     );
     env.emit("✓ Pipeline complete");
   }
-  const succeeded = final.status === "complete" || final.status === "waiting_approval";
   await env.ports.durability.queue.complete(env.fence, succeeded ? "succeeded" : "failed");
   return { exitCode: succeeded ? 0 : 1, runId: final.runId, status: final.status };
 }

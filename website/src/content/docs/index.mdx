@@ -74,24 +74,24 @@ import { Card, CardGrid, Tabs, TabItem } from "@astrojs/starlight/components";
     <div class="stat-label">Pipeline Stages</div>
   </div>
   <div class="stat">
-    <div class="stat-number">7</div>
-    <div class="stat-label">Intelligence Modules</div>
+    <div class="stat-number">5 + 4</div>
+    <div class="stat-label">DORA & DX Core 4 Metrics</div>
   </div>
   <div class="stat">
     <div class="stat-number">25</div>
     <div class="stat-label">Team Templates</div>
   </div>
   <div class="stat">
-    <div class="stat-number">9</div>
-    <div class="stat-label">Pipeline Templates</div>
+    <div class="stat-number">SHA-256</div>
+    <div class="stat-label">Proof Receipts</div>
   </div>
   <div class="stat">
-    <div class="stat-number">174</div>
-    <div class="stat-label">Shell Test Suites</div>
+    <div class="stat-number">3,000+</div>
+    <div class="stat-label">Automated Tests</div>
   </div>
   <div class="stat">
-    <div class="stat-number">~117K</div>
-    <div class="stat-label">Lines of Non-Test Bash</div>
+    <div class="stat-number">SQLite</div>
+    <div class="stat-label">Fenced Durability Journal</div>
   </div>
 </div>
 
@@ -99,7 +99,7 @@ import { Card, CardGrid, Tabs, TabItem } from "@astrojs/starlight/components";
 
 ## The Full SDLC, Automated
 
-Every stage can be enabled, disabled, or gated. The intelligence layer composes the optimal combination for each issue.
+Every stage can be enabled, disabled, or gated. The intelligence layer composes the optimal combination for each issue, backed by a fenced SQLite durability journal (`durability.db`), dynamic `TeamPlanner` topology selection, and cryptographic `ProofReceipt` attestation.
 
 ```
 intake → spec_generation → plan → design → build → test → review → spec_verification → compound_quality → audit → pr → merge → deploy → validate → monitor
@@ -108,15 +108,15 @@ intake → spec_generation → plan → design → build → test → review →
 The full template runs all 15 stages. Stages can be disabled per template, and gated (auto or approve).
 
 <CardGrid>
-  <Card title="Intelligent Triage" icon="star">
-    Claude semantically analyzes every issue — complexity, risk level, success
-    probability, optimal template, key risks. Not word counts. Not regex.
-    Semantic understanding.
+  <Card title="Dynamic TeamPlanner & Sizing" icon="star">
+    Every issue is triaged, checked against the untrusted-input injection gate,
+    and sized into the optimal agent topology (solo, implementer+reviewer,
+    parallel fan-out, or tournament) with explicit file ownership and role boundaries.
   </Card>
-  <Card title="Adaptive Pipelines" icon="puzzle">
-    The intelligence engine composes a custom pipeline for each issue. Security
-    issues get threat modeling stages. Simple fixes skip planning. Budget
-    constraints trigger model downgrades. Static templates remain as fallbacks.
+  <Card title="Cryptographic Proof & Trust Boundary" icon="puzzle">
+    Agents run without GitHub tokens or permission bypasses. Output enters the
+    trusted checkout only as a judged patch, attested by a SHA-256 ProofReceipt
+    covering patch digest, test output, diff audit, review, and merge risk.
   </Card>
   <Card title="Self-Healing Builds" icon="rocket">
     When tests fail, the pipeline captures error output and re-enters the build

@@ -116,7 +116,7 @@ async function runLoop(
       await ports.runtime.sleep(config.pollInterval * 1000);
     }
   } finally {
-    await cleanupWorkers(ports, state);
+    if (!opts.once) await cleanupWorkers(ports, state);
     await ports.runtime.removePid();
     await ports.runtime.removeShutdownFlag();
   }

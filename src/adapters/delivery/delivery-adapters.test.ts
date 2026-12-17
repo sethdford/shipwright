@@ -78,10 +78,15 @@ describe("GhGithubWriter delivery methods with SqliteDurability (F10)", () => {
       if (!first.ok || !first.value) return;
       const oldFence = first.value.fence;
 
-      let ghCalls = 0;
+      let createCalls = 0;
+      let totalCalls = 0;
       const runner: ProcessRunner = {
-        run: async () => {
-          ghCalls++;
+        run: async (p) => {
+          totalCalls++;
+          if (p.argv[1] === "pr" && p.argv[2] === "list") {
+            return { exitCode: 0, stdout: "", stderr: "", timedOut: false };
+          }
+          if (p.argv[1] === "pr" && p.argv[2] === "create") createCalls++;
           return {
             exitCode: 0,
             stdout: "https://github.com/org/repo/pull/7\n",
@@ -103,21 +108,59 @@ describe("GhGithubWriter delivery methods with SqliteDurability (F10)", () => {
 
       const r1 = await writer.createPullRequest(oldFence, key, req);
       expect(r1.ok && r1.value.url.endsWith("/pull/7") && r1.value.action === "done").toBe(true);
-      expect(ghCalls).toBe(1);
+      expect(createCalls).toBe(1);
+      const callsAfterFirst = totalCalls;
 
       // Idempotent retry does not invoke gh a second time.
       const r2 = await writer.createPullRequest(oldFence, key, req);
       expect(r2.ok && r2.value.url.endsWith("/pull/7") && r2.value.action === "unchanged").toBe(
         true,
       );
-      expect(ghCalls).toBe(1);
+      expect(totalCalls).toBe(callsAfterFirst);
 
       // Complete lease so oldFence becomes stale; subsequent write must be rejected without calling gh.
       await db.queue.complete(oldFence, "succeeded");
       const staleKey = idempotencyKey("pipeline", "p1", "comment", "42");
       const r3 = await writer.commentOnIssue(oldFence, staleKey, 42, "hello");
       expect(r3.ok).toBe(false);
-      expect(ghCalls).toBe(1);
+      expect(totalCalls).toBe(callsAfterFirst);
+    } finally {
+      db.close();
+    }
+  });
+
+  test("reconciles against an existing open PR for the head branch without creating a duplicate", async () => {
+    testEnv = createTestEnv();
+    const db = SqliteDurability.open(join(testEnv.stateDir, "durability.db"));
+    try {
+      await db.queue.enqueue({ pool: "pipeline:2", runId: "p2", dedupeKey: "p2", payload: {} });
+      const claimed = await db.queue.claim("pipeline:2", "worker-b", 60_000);
+      expect(claimed.ok && claimed.value !== null).toBe(true);
+      if (!claimed.ok || !claimed.value) return;
+      const seenArgvs: string[][] = [];
+      const runner: ProcessRunner = {
+        run: async (p) => {
+          seenArgvs.push([...p.argv]);
+          return {
+            exitCode: 0,
+            stdout: "https://github.com/org/repo/pull/99\n",
+            stderr: "",
+            timedOut: false,
+          };
+        },
+      };
+      const writer = new GhGithubWriter(runner, db.sideEffects);
+      const key = idempotencyKey("pipeline", "p2", "pr", "feat/existing");
+      const r = await writer.createPullRequest(claimed.value.fence, key, {
+        title: "T",
+        body: "B",
+        base: "main",
+        head: "feat/existing",
+        labels: [],
+        reviewers: [],
+      });
+      expect(r.ok && r.value.url.endsWith("/pull/99") && r.value.action === "unchanged").toBe(true);
+      expect(seenArgvs.some((a) => a[1] === "pr" && a[2] === "create")).toBe(false);
     } finally {
       db.close();
     }

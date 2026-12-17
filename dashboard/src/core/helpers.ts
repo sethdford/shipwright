@@ -112,6 +112,7 @@ export function formatMarkdown(text: string | null | undefined): string {
     return '<pre class="artifact-code">' + inner + "</pre>";
   });
   escaped = escaped.replace(/`([^`]+)`/g, "<code>$1</code>");
+  escaped = escaped.replace(/\*\*(.+?)\*\*/g, "<strong>$1</strong>");
   escaped = escaped.replace(/^[-*]\s+(.+)$/gm, "<li>$1</li>");
   escaped = escaped.replace(/\n/g, "<br>");
   return escaped;

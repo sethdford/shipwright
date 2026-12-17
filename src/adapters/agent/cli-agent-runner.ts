@@ -1,3 +1,4 @@
+import { z } from "zod";
 import { extractClaudeOutput } from "../../contexts/delivery";
 import type {
   AgentFailure,
@@ -17,10 +18,24 @@ import { wrapUntrusted } from "./untrusted";
 
 const DEFAULT_TIMEOUT_MS = 600_000;
 
+interface CliInvokeReq {
+  readonly prompt: string;
+  readonly cwd?: string;
+  readonly model?: string;
+  readonly effort?: string;
+  readonly maxTurns?: number;
+  readonly maxBudgetUsd?: number;
+  readonly jsonSchema?: string;
+  readonly allowedTools: readonly string[];
+  readonly disallowedTools: readonly string[];
+  readonly timeoutMs?: number;
+}
+
 /**
- * Invokes the `claude` CLI via `ProcessRunner` with F9-filtered `agentEnv()` and `dontAsk`
- * permission mode. Uses `--flag=value` for variadic flags and `--` before the prompt so
- * Commander never swallows the prompt.
+ * Invokes the `claude` CLI via `ProcessRunner` with F9-filtered `agentEnv()`, `dontAsk`
+ * permission mode, user-only `--setting-sources` (#8581), `--strict-mcp-config`, and budget caps.
+ * Uses `--flag=value` for variadic/budget flags and `--` before the prompt so Commander never
+ * swallows the prompt.
  */
 export class CliAgentRunner implements AgentRunner {
   private readonly env: AgentEnv;
@@ -33,12 +48,20 @@ export class CliAgentRunner implements AgentRunner {
   }
 
   async decide<T>(req: DecideRequest<T>): Promise<Result<Decision<T>, AgentFailure>> {
+    let jsonSchema: string | undefined;
+    try {
+      jsonSchema = JSON.stringify(z.toJSONSchema(req.schema));
+    } catch {
+      jsonSchema = undefined;
+    }
     const prompt = `${req.instructions}\n\n${wrapUntrusted(req.data)}`;
     const res = await this.invoke({
       prompt,
       model: req.model,
       effort: req.effort,
       maxTurns: 3,
+      maxBudgetUsd: req.maxBudgetUsd,
+      jsonSchema,
       allowedTools: [],
       disallowedTools: [...AGENT_DENIED_TOOLS, "Edit", "Write", "NotebookEdit", "Bash"],
       timeoutMs: req.timeoutMs,
@@ -69,24 +92,31 @@ export class CliAgentRunner implements AgentRunner {
       model: spec.model,
       effort: spec.effort,
       maxTurns: spec.maxTurns,
+      maxBudgetUsd: spec.maxBudgetUsd,
       allowedTools: allowed,
       disallowedTools: disallowed,
       timeoutMs: spec.timeoutMs,
     });
   }
 
-  private buildArgv(req: {
-    prompt: string;
-    model?: string;
-    effort?: string;
-    maxTurns?: number;
-    allowedTools: readonly string[];
-    disallowedTools: readonly string[];
-  }): string[] {
-    const argv = ["claude", "--print", "--output-format=json", "--permission-mode", "dontAsk"];
+  private buildArgv(req: CliInvokeReq): string[] {
+    const argv = [
+      "claude",
+      "--print",
+      "--output-format=json",
+      "--permission-mode",
+      "dontAsk",
+      "--setting-sources",
+      "user",
+      "--strict-mcp-config",
+    ];
     if (req.model) argv.push("--model", req.model);
     if (req.effort) argv.push("--effort", req.effort);
     if (req.maxTurns !== undefined) argv.push("--max-turns", String(req.maxTurns));
+    if (req.maxBudgetUsd !== undefined && req.maxBudgetUsd > 0) {
+      argv.push(`--max-budget-usd=${req.maxBudgetUsd}`);
+    }
+    if (req.jsonSchema) argv.push(`--json-schema=${req.jsonSchema}`);
     if (req.allowedTools.length > 0) argv.push(`--allowedTools=${req.allowedTools.join(",")}`);
     if (req.disallowedTools.length > 0) {
       argv.push(`--disallowedTools=${req.disallowedTools.join(",")}`);
@@ -95,16 +125,7 @@ export class CliAgentRunner implements AgentRunner {
     return argv;
   }
 
-  private async invoke(req: {
-    prompt: string;
-    cwd?: string;
-    model?: string;
-    effort?: string;
-    maxTurns?: number;
-    allowedTools: readonly string[];
-    disallowedTools: readonly string[];
-    timeoutMs?: number;
-  }): Promise<Result<TaskOutcome, AgentFailure>> {
+  private async invoke(req: CliInvokeReq): Promise<Result<TaskOutcome, AgentFailure>> {
     const out = await runOrFail(this.runner, {
       argv: this.buildArgv(req),
       ...(req.cwd ? { cwd: req.cwd } : {}),

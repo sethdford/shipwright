@@ -72,6 +72,7 @@ export interface PipelineGitPort {
   checkoutBranch(cwd: string, branch: string): Promise<Result<void, AdapterError>>;
   detectTestCmd(cwd: string): Promise<string>;
   diffStat(cwd: string, baseBranch: string): Promise<string>;
+  diffText?(cwd: string, baseBranch: string): Promise<string>;
 }
 
 /** ADR-0011 judged patch handoff: build loop runs in a disposable clone and crosses only as a judged patch. */
@@ -98,15 +99,87 @@ export interface PipelineBuildLoopRequest {
   readonly repoDir: string;
   readonly goal: string;
   readonly testCmd: string;
+  readonly fastTestCmd?: string;
   readonly maxIterations: number;
   readonly model: string;
+  readonly effort?: string;
+  readonly dodPath?: string;
   readonly local: boolean;
+}
+
+export interface PipelineBuildLoopOutput {
+  readonly output: string;
+  readonly inputTokens?: number;
+  readonly outputTokens?: number;
+  readonly costUsd?: number;
 }
 
 export interface PipelineLoopRunner {
   runBuildLoop(
     req: PipelineBuildLoopRequest,
-  ): Promise<Result<{ readonly output: string }, AdapterError>>;
+  ): Promise<Result<PipelineBuildLoopOutput, AdapterError>>;
+}
+
+export interface PipelineRouteAdvice {
+  readonly decisionId: string;
+  readonly tier: "xs" | "s" | "m" | "l" | "xl";
+  readonly score: number;
+  readonly model: string;
+  readonly effort: string;
+  readonly attempts: number;
+  readonly budgetUsd: number;
+  readonly template: string;
+  readonly reasons: readonly string[];
+}
+
+export interface PipelineMergeRiskSummary {
+  readonly probability: number;
+  readonly verdict: "pass" | "warn" | "block";
+  readonly model: string;
+  readonly drivers: readonly string[];
+}
+
+export interface PipelineIntelligencePort {
+  gateUntrusted(
+    texts: readonly string[],
+    labels: readonly string[],
+  ): { readonly allowed: boolean; readonly reason?: string };
+  routeWork?(input: {
+    readonly title: string;
+    readonly body: string;
+    readonly labels: readonly string[];
+    readonly issueNumber?: number;
+  }): Promise<Result<PipelineRouteAdvice, AdapterError>>;
+  recordRouteOutcome?(
+    decisionId: string,
+    result: "success" | "failure",
+    costUsd: number,
+  ): Promise<void>;
+  loadGovernanceBrief?(repoRoot: string, baseBranch: string): Promise<string>;
+  loadRepoBrief?(repoRoot: string, query: string): Promise<string>;
+  scoreMergeRisk?(input: {
+    readonly repoRoot: string;
+    readonly baseBranch: string;
+    readonly title: string;
+    readonly body: string;
+    readonly ownTestsPass: boolean;
+  }): Promise<PipelineMergeRiskSummary | null>;
+  sha256?(text: string): string;
+}
+
+export interface PipelineProofSummary {
+  readonly status: "pass" | "fail" | "skipped";
+  readonly blocked: boolean;
+  readonly section: string;
+  readonly failures: readonly string[];
+}
+
+export interface PipelineProofPort {
+  runAppProof(
+    repoRoot: string,
+    baseRef: string,
+    label: string,
+  ): Promise<Result<PipelineProofSummary, AdapterError>>;
 }
 
 export interface PipelineCostEntry {
@@ -138,6 +211,8 @@ export interface PipelinePorts {
   readonly loopRunner: PipelineLoopRunner;
   readonly costs: PipelineCostRecorder;
   readonly preflight: PipelinePreflightPort;
+  readonly intelligence?: PipelineIntelligencePort;
+  readonly proof?: PipelineProofPort;
   readonly now: () => number;
   readonly cwd: () => string;
 }

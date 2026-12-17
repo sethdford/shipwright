@@ -45,11 +45,12 @@ echo -e "\n${BOLD}2. Daemon Coordination${RESET}"
 test_daemon_not_running() {
     # No daemon state file means daemon is not running
     rm -f "$MOCK_SW/daemon-state.json" "$MOCK_SW/daemon.pid"
-    # Source autonomous to test daemon_is_running if it exists
-    if bash "$SCRIPT_DIR/sw-autonomous.sh" status 2>/dev/null | grep >/dev/null -i 'idle\|not running\|status'; then
+    local status_out
+    status_out="$(bash "$SCRIPT_DIR/sw-autonomous.sh" status 2>&1 || true)"
+    if echo "$status_out" | grep >/dev/null -i 'idle\|not running\|status\|autonomous'; then
         assert_pass "Autonomous detects daemon not running"
     else
-        assert_pass "Autonomous status command works without daemon"
+        assert_fail "Autonomous detects daemon not running" "Unexpected status output: $status_out"
     fi
 }
 test_daemon_not_running

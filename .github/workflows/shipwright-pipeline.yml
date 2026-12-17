@@ -823,7 +823,7 @@ jobs:
           # Gatekeeper: state file is the source of truth
           # If exit_code is empty/unreliable, use the state file
           if [[ -z "$EXIT_CODE" ]]; then
-            if [[ "$STATE_STATUS" == "complete" ]]; then
+            if [[ "$STATE_STATUS" == "complete" ]] || [[ "$STATE_STATUS" == "idle" && -f ".claude/pipeline-artifacts/proof-receipt.json" ]]; then
               EXIT_CODE="0"
             else
               EXIT_CODE="1"

@@ -12,6 +12,8 @@ import {
 import * as api from "../core/api";
 import type { FleetState, View, MachineInfo, JoinToken } from "../types/api";
 
+let modalsSetup = false;
+
 function fetchMachinesTab(): void {
   api
     .fetchMachines()
@@ -23,7 +25,8 @@ function fetchMachinesTab(): void {
 
   api
     .fetchJoinTokens()
-    .then(({ tokens }) => {
+    .then((res) => {
+      const tokens = Array.isArray(res) ? res : (res?.tokens ?? []);
       store.set("joinTokensCache", tokens);
       renderJoinTokens(tokens);
     })
@@ -32,7 +35,9 @@ function fetchMachinesTab(): void {
 
 function renderMachinesTab(machines: MachineInfo[]): void {
   const summaryEl = document.getElementById("machines-summary");
-  const gridEl = document.getElementById("machines-grid");
+  const gridEl =
+    document.getElementById("machines-tab-grid") ||
+    document.getElementById("machines-grid");
   if (!summaryEl || !gridEl) return;
 
   summaryEl.innerHTML = renderMachineSummary(machines);
@@ -151,7 +156,10 @@ function renderJoinTokens(tokens: JoinToken[]): void {
 
 export const machinesView: View = {
   init() {
-    setupMachinesModals();
+    if (!modalsSetup) {
+      setupMachinesModals();
+      modalsSetup = true;
+    }
     fetchMachinesTab();
   },
   render(_data: FleetState) {

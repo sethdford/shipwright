@@ -5,6 +5,7 @@ import { join } from "node:path";
 import type { LoopGitPort } from "../../contexts/delivery";
 import type { AdapterError, ProcessResult, ProcessRunner } from "../../shared/kernel/ports";
 import { err, ok, type Result } from "../../shared/kernel/result";
+import { testEnv } from "../process/bash-command-runner";
 import { runOrFail } from "../process/run-or-fail";
 
 const GIT_TIMEOUT_MS = 60_000;
@@ -26,8 +27,9 @@ export class GitLoopOps implements LoopGitPort {
   constructor(
     private readonly runner: ProcessRunner,
     env: Readonly<Record<string, string | undefined>>,
+    private readonly gateScript?: string,
   ) {
-    this.env = definedEnv(env);
+    this.env = testEnv(env);
   }
 
   async isGitRepo(cwd: string): Promise<boolean> {
@@ -88,7 +90,7 @@ export class GitLoopOps implements LoopGitPort {
     if (added.exitCode !== 0) return err({ kind: "failed", message: added.stderr.trim() });
     const quiet = await this.git(cwd, ["diff", "--cached", "--quiet"]);
     if (quiet.exitCode === 0) return ok(false);
-    const committed = await this.git(cwd, ["commit", "-m", message]);
+    const committed = await this.git(cwd, ["commit", "--no-verify", "-m", message]);
     if (committed.exitCode !== 0) {
       return err({ kind: "failed", message: committed.stderr.trim() || committed.stdout.trim() });
     }
@@ -100,10 +102,12 @@ export class GitLoopOps implements LoopGitPort {
     try {
       const add = await this.git(cwd, ["worktree", "add", "--detach", wt, baseSha]);
       if (add.exitCode !== 0) return null;
+      const argv = [...(this.gateScript ? ["bash", this.gateScript] : []), "bash", "-c", command];
       const r = await runOrFail(this.runner, {
-        argv: ["bash", "-lc", command],
+        argv,
         cwd: wt,
         env: this.env,
+        stdin: "",
         timeoutMs: TEST_TIMEOUT_MS,
       });
       return `${r.stdout}\n${r.stderr}`;
@@ -115,7 +119,16 @@ export class GitLoopOps implements LoopGitPort {
 
   private git(cwd: string, args: readonly string[]): Promise<ProcessResult> {
     return runOrFail(this.runner, {
-      argv: ["git", "-C", cwd, ...args],
+      argv: [
+        "git",
+        "-c",
+        "core.hooksPath=/dev/null",
+        "-c",
+        "core.fsmonitor=false",
+        "-C",
+        cwd,
+        ...args,
+      ],
       env: this.env,
       timeoutMs: GIT_TIMEOUT_MS,
     });

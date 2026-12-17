@@ -12,6 +12,7 @@ let reconnectAttempts = 0;
 
 function startConnectionTimer(): void {
   stopConnectionTimer();
+  if (!document.getElementById("connection-text")) return;
   connectionTimer = setInterval(() => {
     const connectedAt = store.get("connectedAt");
     if (connectedAt) {

@@ -329,10 +329,9 @@ class TimelineScene implements CanvasScene {
 }
 
 function setupTimelineControls(): void {
-  const select = document.getElementById(
-    "timeline-range",
-  ) as HTMLSelectElement | null;
-  if (select) {
+  const select = document.getElementById("timeline-range") as HTMLSelectElement | null;
+  if (select && !select.dataset.wired) {
+    select.dataset.wired = "1";
     select.addEventListener("change", () => {
       timelineRange = select.value || "24";
       fetchTimeline();

@@ -90,11 +90,11 @@ export function labelFlags(labels: IssueLabelUpdate): string[] {
   return flags;
 }
 
-export const prCreateFlags = (input: CreatePullRequestInput): string[] => [
+export const prCreateFlags = (input: CreatePullRequestInput, key?: IdempotencyKey): string[] => [
   "--title",
   input.title.slice(0, MAX_TITLE_CHARS),
   "--body",
-  input.body.slice(0, MAX_BODY_CHARS),
+  key ? withMarker(input.body, key) : input.body.slice(0, MAX_BODY_CHARS),
   "--base",
   input.base,
   "--head",
@@ -102,6 +102,45 @@ export const prCreateFlags = (input: CreatePullRequestInput): string[] => [
   ...input.labels.flatMap((l) => ["--label", l]),
   ...input.reviewers.flatMap((r) => ["--reviewer", r]),
 ];
+
+/** Builds an env override preferring `SHIPWRIGHT_PUSH_TOKEN` so agent PRs trigger GitHub Actions CI. */
+export function pushTokenEnv(
+  env?: Readonly<Record<string, string | undefined>>,
+): Readonly<Record<string, string>> | undefined {
+  const push = env?.SHIPWRIGHT_PUSH_TOKEN?.trim();
+  if (!push || !env) return undefined;
+  const out: Record<string, string> = {};
+  for (const [k, v] of Object.entries(env)) if (v !== undefined) out[k] = v;
+  out.GH_TOKEN = push;
+  return out;
+}
+
+/** Reconciles an already-opened PR for `head` branch after a crash between `gh pr create` and `finish`. */
+export async function findOpenPrUrl(
+  runner: ProcessRunner,
+  head: string,
+  env?: Readonly<Record<string, string>>,
+): Promise<string | null> {
+  const r = await runOrFail(runner, {
+    argv: [
+      "gh",
+      "pr",
+      "list",
+      "--head",
+      head,
+      "--state",
+      "open",
+      "--json",
+      "url",
+      "--jq",
+      ".[0].url",
+    ],
+    ...(env ? { env } : {}),
+    timeoutMs: 20_000,
+  });
+  const url = r.exitCode === 0 ? r.stdout.trim() : "";
+  return /^https?:\/\//.test(url) ? url : null;
+}
 
 export const patrolIssueFlags = (input: NewPatrolIssue): string[] => [
   `--title=${input.title.slice(0, MAX_TITLE_CHARS)}`,

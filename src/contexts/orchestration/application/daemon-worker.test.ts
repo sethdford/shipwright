@@ -47,6 +47,16 @@ describe("daemon durable worker loop and start lifecycle", () => {
     });
     expect(dispatched).toBe(false);
     expect(controls.spawned.length).toBe(0);
+
+    // Once the pause clears, the queued item must still be claimable (not failed/dropped).
+    await pauseFlag.clear();
+    const afterResume = await claimAndDispatchOne(ports, DEFAULT_DAEMON_CONFIG, state, {
+      noGithub: false,
+      workerId: "w-1",
+    });
+    expect(afterResume).toBe(true);
+    expect(controls.spawned.length).toBe(1);
+    expect(state.active.has(5)).toBe(true);
   });
 
   test("reapAndHeartbeatActive completes succeeded job with fenced GitHub label update", async () => {
@@ -137,6 +147,17 @@ describe("daemon durable worker loop and start lifecycle", () => {
 
     const onceRes = await runDaemonStart(ports, { detach: false, noGithub: true, once: true });
     expect(onceRes.ok && onceRes.value.cycles).toBe(1);
+
+    // --once with a ready issue spawns a worker and must NOT kill it on return.
+    const { ports: oncePorts, controls: onceControls } = createFakeDaemonPorts();
+    onceControls.openIssues = [
+      { number: 91, title: "One-shot fix", body: "", labels: ["shipwright"] },
+    ];
+    const shot = await runDaemonStart(oncePorts, { detach: false, noGithub: false, once: true });
+    expect(shot.ok && shot.value.cycles === 1).toBe(true);
+    expect(onceControls.spawned).toHaveLength(1);
+    expect(onceControls.cleanedWorktrees).toHaveLength(0);
+    expect(onceControls.killedTmux).toHaveLength(0);
 
     // Pre-sent shutdown signal exits before running any cycle
     await ports.durability.signals.send({

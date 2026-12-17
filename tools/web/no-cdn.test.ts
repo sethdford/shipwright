@@ -86,6 +86,7 @@ const ALLOW: Array<[string, string]> = [
   ["a.html", '<script src="/dist/main.js"></script>'],
   ["a.html", '<a href="http://localhost:3000/">local</a>'],
   ["a.html", '<svg xmlns="http://www.w3.org/2000/svg"></svg>'],
+  ["a.html", 'const c = document.createElementNS("http://www.w3.org/2000/svg", "circle");'],
   ["a.ts", 'const local = "http://localhost:9999/api";'],
 ];
 

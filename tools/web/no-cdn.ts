@@ -6,8 +6,7 @@
 // it parses, is http(s) with no userinfo, and its hostname is on the allowlist.
 // Anything that fails to parse is flagged (fail closed).
 //
-// Covered: dashboard/public, dashboard/src (non-test files) and any extra dirs given.
-// The website is not scanned yet.
+// Covered: dashboard/public, dashboard/src, website/public, website/src (non-test files) and any extra dirs given.
 // Usage: bun tools/web/no-cdn.ts [extra-dir ...]
 
 import { readdirSync, readFileSync, statSync } from "node:fs";
@@ -15,7 +14,7 @@ import { join, relative, resolve } from "node:path";
 
 export const REPO_ROOT = resolve(import.meta.dir, "..", "..");
 
-const SCANNED_DIRS = ["dashboard/public", "dashboard/src"];
+const SCANNED_DIRS = ["dashboard/public", "dashboard/src", "website/public", "website/src"];
 const SCANNED_EXT = /\.(html|css|svg|ts|js)$/;
 
 // Hosts that are never a remote load. github.com is allowed only in prose and <a href>.
@@ -172,6 +171,9 @@ function isAllowed(text: string, tags: Tag[], c: Candidate): boolean {
   if (exemptByAttribute(tags, c.index, host)) return true;
   const before = text.slice(Math.max(0, c.index - 40), c.index);
   if (host === "www.w3.org" && /xmlns\s*=\s*["']?$/i.test(before)) return true;
+  if (url.href === "http://www.w3.org/2000/svg" && /createElementNS\(\s*["']$/.test(before)) {
+    return true;
+  }
   if (PROJECT_HOSTS.has(host) && !isLoadContext(text, c.index)) return true;
   return false;
 }

@@ -111,6 +111,15 @@ export type {
   StageId,
   StageStatus,
 } from "./domain/pipeline-types";
+export {
+  auditDiffIntegrity,
+  type DiffIntegrityReport,
+  type PrBodyProofInput,
+  type ProofReceipt,
+  parseReviewVerdict,
+  type ReviewVerdict,
+  renderPrBodyWithProof,
+} from "./domain/proof-receipt";
 export { INTEGRITY_CRITERIA, type Rubric, renderRubric } from "./domain/rubric";
 export { SELECTION_RULE, type Selection } from "./domain/selection";
 export { type BriefItem, type FixBrief, REPLIES_FILE } from "./domain/steward-brief";
@@ -130,6 +139,17 @@ export {
   STEWARD_MARK,
 } from "./domain/steward-reviews";
 export type { ScanFinding } from "./domain/steward-scan";
+export {
+  type AgentRoleName,
+  inferTierFromComplexity,
+  planTeam,
+  renderTeamPlanMarkdown,
+  type TeamPlan,
+  type TeamPlanInput,
+  type TeamRoleSpec,
+  type TeamTopology,
+  type WorkTier,
+} from "./domain/team-planner";
 export {
   defaultWorktreeBranch,
   formatAheadBehind,
@@ -153,15 +173,21 @@ export type {
   CreatePullRequestInput,
   DeliveryGithubWriter,
   PatchHandoffPort,
+  PipelineBuildLoopOutput,
   PipelineBuildLoopRequest,
   PipelineCostEntry,
   PipelineCostRecorder,
   PipelineGithubReader,
   PipelineGitPort,
+  PipelineIntelligencePort,
   PipelineIssue,
   PipelineLoopRunner,
+  PipelineMergeRiskSummary,
   PipelinePorts,
   PipelinePreflightPort,
+  PipelineProofPort,
+  PipelineProofSummary,
+  PipelineRouteAdvice,
   PipelineTemplateLoader,
 } from "./pipeline-ports";
 export type {

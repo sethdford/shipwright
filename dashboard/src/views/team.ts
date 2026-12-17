@@ -115,30 +115,25 @@ function renderTeamActivity(events: TeamActivityEvent[]): void {
 }
 
 function formatTeamEvent(evt: TeamActivityEvent): string {
-  const type = evt.type || "";
-  const issue = evt.issue ? " #" + evt.issue : "";
-  if (type.indexOf("pipeline.started") !== -1)
-    return "Pipeline started" + issue;
-  if (
-    type.indexOf("pipeline.completed") !== -1 ||
-    type.indexOf("pipeline_completed") !== -1
-  ) {
-    const result = evt.result === "success" ? "\u2713" : "\u2717";
-    return "Pipeline " + result + issue;
+  const type = String(evt.type || "");
+  const issue = evt.issue ? " #" + escapeHtml(String(evt.issue)) : "";
+  if (type.indexOf("pipeline.started") !== -1) return "Pipeline started" + issue;
+  if (type.indexOf("pipeline.completed") !== -1 || type.indexOf("pipeline_completed") !== -1) {
+    return "Pipeline " + (evt.result === "success" ? "\u2713" : "\u2717") + issue;
   }
   if (type.indexOf("stage.") !== -1) {
     const stage = evt.stage || type.split(".").pop() || "";
     return "Stage " + escapeHtml(stage) + issue;
   }
-  if (type.indexOf("daemon.") !== -1)
-    return type.replace("daemon.", "Daemon: ");
-  if (type.indexOf("ci.") !== -1) return type.replace("ci.", "CI: ") + issue;
+  if (type.indexOf("daemon.") !== -1) return escapeHtml(type.replace("daemon.", "Daemon: "));
+  if (type.indexOf("ci.") !== -1) return escapeHtml(type.replace("ci.", "CI: ")) + issue;
   return escapeHtml(type) + issue;
 }
 
 function setupInviteButton(): void {
   const btn = document.getElementById("btn-create-invite");
-  if (!btn) return;
+  if (!btn || btn.dataset.wired) return;
+  btn.dataset.wired = "1";
   btn.addEventListener("click", () => {
     (btn as HTMLButtonElement).disabled = true;
     btn.textContent = "Creating...";
@@ -148,46 +143,32 @@ function setupInviteButton(): void {
         const result = document.getElementById("team-invite-result");
         if (result) {
           result.style.display = "";
-          // The token is never part of the command or a URL: the command prompts for it.
+          const hrs = (data as { expires_hours?: number }).expires_hours ?? 72;
           result.innerHTML =
-            `<div class="invite-link-box">` +
-            `<span class="invite-label">Join command:</span>` +
+            `<div class="invite-link-box"><span class="invite-label">Join command:</span>` +
             `<code class="invite-url" id="invite-url">${escapeHtml(data.command)}</code>` +
             `<button class="btn-sm" id="copy-invite">Copy</button></div>` +
-            `<div class="invite-link-box">` +
-            `<span class="invite-label">Invite token (shown once, expires in 24h):</span>` +
+            `<div class="invite-link-box"><span class="invite-label">Invite token (shown once, expires in ${hrs}h):</span>` +
             `<code class="invite-url" id="invite-token">${escapeHtml(data.token)}</code>` +
             `<button class="btn-sm" id="copy-invite-token">Copy</button></div>`;
-          const copyBtn = document.getElementById("copy-invite");
-          if (copyBtn) {
-            copyBtn.addEventListener("click", () => {
-              navigator.clipboard.writeText(data.command).then(() => {
-                copyBtn.textContent = "Copied!";
-                setTimeout(() => {
-                  copyBtn.textContent = "Copy";
-                }, 2000);
+          const wireCopy = (id: string, val: string) => {
+            const el = document.getElementById(id);
+            el?.addEventListener("click", () => {
+              navigator.clipboard.writeText(val).then(() => {
+                el.textContent = "Copied!";
+                setTimeout(() => { el.textContent = "Copy"; }, 2000);
               });
             });
-          }
-          const tokenBtn = document.getElementById("copy-invite-token");
-          if (tokenBtn) {
-            tokenBtn.addEventListener("click", () => {
-              navigator.clipboard.writeText(data.token).then(() => {
-                tokenBtn.textContent = "Copied!";
-                setTimeout(() => {
-                  tokenBtn.textContent = "Copy";
-                }, 2000);
-              });
-            });
-          }
+          };
+          wireCopy("copy-invite", data.command);
+          wireCopy("copy-invite-token", data.token);
         }
       })
       .catch(() => {
         const result = document.getElementById("team-invite-result");
         if (result) {
           result.style.display = "";
-          result.innerHTML =
-            '<div class="invite-error">Failed to create invite. Check server logs.</div>';
+          result.innerHTML = '<div class="invite-error">Failed to create invite. Check server logs.</div>';
         }
       })
       .finally(() => {
@@ -206,122 +187,71 @@ function loadIntegrationsStatus(): void {
     .then((data) => {
       let html = '<div class="integrations-grid">';
       const connected = data.connected || data.configured || false;
-      const statusCls = connected
-        ? "integration-active"
-        : "integration-inactive";
-      const statusText = connected ? "Connected" : "Not configured";
       html +=
-        `<div class="integration-card ${statusCls}">` +
+        `<div class="integration-card ${connected ? "integration-active" : "integration-inactive"}">` +
         `<div class="integration-name">${icon("git-branch", 18)} Linear</div>` +
-        `<div class="integration-status">${statusText}</div>`;
-      if (data.workspace)
-        html += `<div class="integration-detail">Workspace: ${escapeHtml(String(data.workspace))}</div>`;
-      if (data.team_id)
-        html += `<div class="integration-detail">Team: ${escapeHtml(String(data.team_id))}</div>`;
+        `<div class="integration-status">${connected ? "Connected" : "Not configured"}</div>`;
+      if (data.workspace) html += `<div class="integration-detail">Workspace: ${escapeHtml(String(data.workspace))}</div>`;
+      if (data.team_id) html += `<div class="integration-detail">Team: ${escapeHtml(String(data.team_id))}</div>`;
       html += "</div>";
 
-      // GitHub (always available if dashboard is running)
+      const ghOk = data.github_connected !== false;
       html +=
-        `<div class="integration-card integration-active">` +
+        `<div class="integration-card ${ghOk ? "integration-active" : "integration-inactive"}">` +
         `<div class="integration-name">${icon("git-branch", 18)} GitHub</div>` +
-        `<div class="integration-status">Connected</div></div>`;
-
-      html += "</div>";
+        `<div class="integration-status">${ghOk ? "Connected" : "Not configured"}</div></div></div>`;
       container.innerHTML = html;
     })
     .catch(() => {
-      container.innerHTML =
-        '<div class="empty-state"><p>Could not load status</p></div>';
+      container.innerHTML = '<div class="empty-state"><p>Could not load status</p></div>';
     });
 }
 
 function setupAdminDebug(): void {
   const output = document.getElementById("admin-debug-output");
-  if (!output) return;
+  if (!output || output.dataset.wired) return;
+  output.dataset.wired = "1";
 
-  const renderJson = (data: unknown) => {
-    output.innerHTML = `<pre class="admin-debug-pre">${escapeHtml(JSON.stringify(data, null, 2))}</pre>`;
-  };
-
-  document.getElementById("btn-db-health")?.addEventListener("click", () => {
-    output.innerHTML = '<div class="empty-state"><p>Loading...</p></div>';
-    api
-      .fetchDbHealth()
-      .then(renderJson)
-      .catch((e) => {
-        output.innerHTML = `<div class="empty-state"><p>Error: ${escapeHtml(String(e))}</p></div>`;
-      });
-  });
-  document.getElementById("btn-db-events")?.addEventListener("click", () => {
-    output.innerHTML = '<div class="empty-state"><p>Loading...</p></div>';
-    api
-      .fetchDbEvents(0, 50)
-      .then(renderJson)
-      .catch((e) => {
-        output.innerHTML = `<div class="empty-state"><p>Error: ${escapeHtml(String(e))}</p></div>`;
-      });
-  });
-  document.getElementById("btn-db-jobs")?.addEventListener("click", () => {
-    output.innerHTML = '<div class="empty-state"><p>Loading...</p></div>';
-    api
-      .fetchDbJobs()
-      .then(renderJson)
-      .catch((e) => {
-        output.innerHTML = `<div class="empty-state"><p>Error: ${escapeHtml(String(e))}</p></div>`;
-      });
-  });
-  document
-    .getElementById("btn-db-heartbeats")
-    ?.addEventListener("click", () => {
+  const bind = (id: string, fn: () => Promise<unknown>) => {
+    document.getElementById(id)?.addEventListener("click", () => {
       output.innerHTML = '<div class="empty-state"><p>Loading...</p></div>';
-      api
-        .fetchDbHeartbeats()
-        .then(renderJson)
-        .catch((e) => {
-          output.innerHTML = `<div class="empty-state"><p>Error: ${escapeHtml(String(e))}</p></div>`;
-        });
+      fn()
+        .then((d) => { output.innerHTML = `<pre class="admin-debug-pre">${escapeHtml(JSON.stringify(d, null, 2))}</pre>`; })
+        .catch((e) => { output.innerHTML = `<div class="empty-state"><p>Error: ${escapeHtml(String(e))}</p></div>`; });
     });
-  document.getElementById("btn-db-costs")?.addEventListener("click", () => {
-    output.innerHTML = '<div class="empty-state"><p>Loading...</p></div>';
-    api
-      .fetchDbCostsToday()
-      .then(renderJson)
-      .catch((e) => {
-        output.innerHTML = `<div class="empty-state"><p>Error: ${escapeHtml(String(e))}</p></div>`;
-      });
-  });
+  };
+  bind("btn-db-health", () => api.fetchDbHealth());
+  bind("btn-db-events", () => api.fetchDbEvents(0, 50));
+  bind("btn-db-jobs", () => api.fetchDbJobs());
+  bind("btn-db-heartbeats", () => api.fetchDbHeartbeats());
+  bind("btn-db-costs", () => api.fetchDbCostsToday());
 }
 
 function setupClaimPanel(): void {
   const resultEl = document.getElementById("claim-result");
   const issueInput = document.getElementById("claim-issue") as HTMLInputElement;
-  const machineInput = document.getElementById(
-    "claim-machine",
-  ) as HTMLInputElement;
+  const machineInput = document.getElementById("claim-machine") as HTMLInputElement;
+  const claimBtn = document.getElementById("btn-claim");
+  if (!claimBtn || claimBtn.dataset.wired) return;
+  claimBtn.dataset.wired = "1";
 
-  document.getElementById("btn-claim")?.addEventListener("click", () => {
+  claimBtn.addEventListener("click", () => {
     const issue = parseInt(issueInput?.value || "0");
     const machine = machineInput?.value.trim();
     if (!issue || !machine) {
-      if (resultEl)
-        resultEl.innerHTML =
-          '<span style="color:var(--rose)">Issue # and machine name required</span>';
+      if (resultEl) resultEl.innerHTML = '<span style="color:var(--rose)">Issue # and machine name required</span>';
       return;
     }
     api
       .claimIssue(issue, machine)
       .then((data) => {
-        if (resultEl) {
-          if (data.approved) {
-            resultEl.innerHTML = `<span style="color:var(--green)">Claimed #${issue} for ${escapeHtml(machine)}</span>`;
-          } else {
-            resultEl.innerHTML = `<span style="color:var(--amber)">Already claimed by ${escapeHtml(data.claimed_by || "unknown")}</span>`;
-          }
-        }
+        if (!resultEl) return;
+        resultEl.innerHTML = data.approved
+          ? `<span style="color:var(--green)">Claimed #${issue} for ${escapeHtml(machine)}</span>`
+          : `<span style="color:var(--amber)">Already claimed by ${escapeHtml(data.claimed_by || "unknown")}</span>`;
       })
       .catch((e) => {
-        if (resultEl)
-          resultEl.innerHTML = `<span style="color:var(--rose)">Error: ${escapeHtml(String(e))}</span>`;
+        if (resultEl) resultEl.innerHTML = `<span style="color:var(--rose)">Error: ${escapeHtml(String(e))}</span>`;
       });
   });
 
@@ -329,20 +259,16 @@ function setupClaimPanel(): void {
     const issue = parseInt(issueInput?.value || "0");
     const machine = machineInput?.value.trim();
     if (!issue) {
-      if (resultEl)
-        resultEl.innerHTML =
-          '<span style="color:var(--rose)">Issue # required</span>';
+      if (resultEl) resultEl.innerHTML = '<span style="color:var(--rose)">Issue # required</span>';
       return;
     }
     api
       .releaseIssue(issue, machine || undefined)
       .then(() => {
-        if (resultEl)
-          resultEl.innerHTML = `<span style="color:var(--green)">Released claim on #${issue}</span>`;
+        if (resultEl) resultEl.innerHTML = `<span style="color:var(--green)">Released claim on #${issue}</span>`;
       })
       .catch((e) => {
-        if (resultEl)
-          resultEl.innerHTML = `<span style="color:var(--rose)">Error: ${escapeHtml(String(e))}</span>`;
+        if (resultEl) resultEl.innerHTML = `<span style="color:var(--rose)">Error: ${escapeHtml(String(e))}</span>`;
       });
   });
 }
@@ -354,6 +280,7 @@ export const teamView: View = {
     loadIntegrationsStatus();
     setupAdminDebug();
     setupClaimPanel();
+    if (teamRefreshTimer) clearInterval(teamRefreshTimer);
     teamRefreshTimer = setInterval(fetchTeamData, 10000);
   },
   render(data: FleetState) {

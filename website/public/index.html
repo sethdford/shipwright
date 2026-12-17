@@ -29,13 +29,36 @@
     <link rel="icon" href="favicon.svg" type="image/svg+xml" />
     <link rel="canonical" href="https://sethdford.github.io/shipwright/" />
 
-    <link rel="preconnect" href="https://fonts.googleapis.com" />
-    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-    <link
-      href="https://fonts.googleapis.com/css2?family=Instrument+Serif:ital@0;1&family=JetBrains+Mono:wght@400;500;700&family=Plus+Jakarta+Sans:wght@300;400;500;600;700;800&display=swap"
-      rel="stylesheet"
-    />
     <style>
+      @font-face {
+        font-family: "Instrument Serif";
+        font-style: normal;
+        font-weight: 400;
+        font-display: swap;
+        src: url("fonts/instrument-serif-latin-regular.woff2") format("woff2");
+      }
+      @font-face {
+        font-family: "Instrument Serif";
+        font-style: italic;
+        font-weight: 400;
+        font-display: swap;
+        src: url("fonts/instrument-serif-latin-italic.woff2") format("woff2");
+      }
+      @font-face {
+        font-family: "Plus Jakarta Sans";
+        font-style: normal;
+        font-weight: 300 800;
+        font-display: swap;
+        src: url("fonts/plus-jakarta-sans-latin-var.woff2") format("woff2");
+      }
+      @font-face {
+        font-family: "JetBrains Mono";
+        font-style: normal;
+        font-weight: 400 700;
+        font-display: swap;
+        src: url("fonts/jetbrains-mono-latin-var.woff2") format("woff2");
+      }
+
       /* ═══════════════════════════════════════════════
    SHIPWRIGHT — DESIGN SYSTEM V2
    ═══════════════════════════════════════════════ */
@@ -1451,12 +1474,31 @@
       }
 
       /* ═══════════════════════════════════════════════
-   GSAP SCROLL REVEAL (initial state)
+   PROGRESSIVE SCROLL REVEAL (never blank if JS/CDN unavailable)
    ═══════════════════════════════════════════════ */
+      .hero-badge,
+      .hero-title .line1,
+      .hero-title .line2,
+      .hero-sub,
+      .hero-actions,
+      .hero-install,
+      .scroll-indicator,
+      .hero-logo-svg {
+        opacity: 1 !important;
+        transform: none !important;
+        transition: opacity 0.5s ease, transform 0.5s ease;
+      }
       .gs-reveal {
+        opacity: 1;
+        transform: none;
+        transition: opacity 0.6s ease, transform 0.6s ease;
+      }
+      html.sw-anim .gs-reveal:not(.is-visible) {
         opacity: 0;
-        transform: translateY(30px);
-        will-change: transform, opacity;
+        transform: translateY(20px);
+      }
+      .terminal .line {
+        transition: opacity 0.18s ease, transform 0.18s ease;
       }
 
       /* ═══════════════════════════════════════════════
@@ -1596,6 +1638,7 @@
         <li><a href="#features">Features</a></li>
         <li><a href="#demo">Demo</a></li>
         <li><a href="#templates">Templates</a></li>
+        <li><a href="quick-start/">Docs</a></li>
         <li>
           <a href="https://github.com/sethdford/shipwright" target="_blank"
             >GitHub</a
@@ -1748,7 +1791,7 @@
 
       <div class="hero-badge">
         <span class="dot"></span>
-        v4.1.0 — Autonomous Fleet Command
+        Autonomous Agent Factory · 5 DORA Metrics · SHA-256 Proof Receipts
       </div>
 
       <h1 class="hero-title">
@@ -1757,8 +1800,9 @@
       </h1>
 
       <p class="hero-sub">
-        Orchestrate fully autonomous Claude Code agent teams. From GitHub issue
-        to deployed PR — zero human intervention.
+        Orchestrate autonomous Claude Code agent teams from issue intake to
+        verified PR — with dynamic TeamPlanner sizing, fenced SQLite durability,
+        SHA-256 proof receipts, and live DX Core 4 &amp; DORA telemetry.
       </p>
 
       <div class="hero-actions">
@@ -1767,6 +1811,10 @@
             <use href="icons.svg#icon-arrow-up-right" />
           </svg>
           Install Shipwright
+        </a>
+        <a href="quick-start/" class="btn-secondary">
+          <svg class="icon icon-sm"><use href="icons.svg#icon-arrow-up-right" /></svg>
+          Read Docs
         </a>
         <a href="#demo" class="btn-secondary">
           <svg class="icon icon-sm"><use href="icons.svg#icon-play" /></svg>
@@ -2489,11 +2537,7 @@
               intelligence modules, GitHub API integration, cost intelligence
               built in.
             </p>
-            <a
-              href="https://sethdford.github.io/shipwright"
-              target="_blank"
-              class="os-link"
-            >
+            <a href="quick-start/" class="os-link">
               Read the docs
               <svg class="icon icon-sm">
                 <use href="icons.svg#icon-arrow-up-right" />
@@ -2539,15 +2583,11 @@
             <div
               class="install-option"
               onclick="
-                navigator.clipboard.writeText(
-                  'curl -fsSL https://raw.githubusercontent.com/sethdford/shipwright/main/scripts/install-remote.sh | bash',
-                )
+                navigator.clipboard.writeText('bun add -g shipwright-cli')
               "
             >
-              <span class="install-method">curl</span>
-              <span class="install-code"
-                >curl -fsSL .../install-remote.sh | bash</span
-              >
+              <span class="install-method">bun</span>
+              <span class="install-code">bun add -g shipwright-cli</span>
             </div>
           </div>
         </div>
@@ -2562,9 +2602,10 @@
         <div class="footer-brand">Shipwright</div>
         <ul class="footer-links">
           <li>
-            <a href="https://sethdford.github.io/shipwright" target="_blank"
-              >Documentation</a
-            >
+            <a href="quick-start/">Documentation</a>
+          </li>
+          <li>
+            <a href="guides/dashboard/">Dashboard</a>
           </li>
           <li>
             <a href="https://github.com/sethdford/shipwright" target="_blank"
@@ -2584,10 +2625,8 @@
     </footer>
 
     <!-- ════════════════════════════════════════════════
-     SCRIPTS — GSAP + ScrollTrigger from CDN
+     SCRIPTS — Zero-CDN progressive animations
      ════════════════════════════════════════════════ -->
-    <script src="https://cdn.jsdelivr.net/npm/gsap@3.12.7/dist/gsap.min.js"></script>
-    <script src="https://cdn.jsdelivr.net/npm/gsap@3.12.7/dist/ScrollTrigger.min.js"></script>
 
     <script>
       // ═══════════════════════════════════════════════
@@ -2750,163 +2789,31 @@
       })();
 
       // ═══════════════════════════════════════════════
-      // GSAP — Register ScrollTrigger
+      // ZERO-CDN PROGRESSIVE REVEALS (IntersectionObserver)
       // ═══════════════════════════════════════════════
-      gsap.registerPlugin(ScrollTrigger);
-
-      // Respect reduced motion
       const prefersReducedMotion = window.matchMedia(
         "(prefers-reduced-motion: reduce)",
       ).matches;
 
-      // ═══════════════════════════════════════════════
-      // HERO ENTRANCE SEQUENCE (GSAP Timeline)
-      // ═══════════════════════════════════════════════
       (function () {
-        const heroEls =
-          ".hero-badge, .hero-title .line1, .hero-title .line2, .hero-sub, .hero-actions, .hero-install, .scroll-indicator, .hero-logo-svg";
-
-        if (prefersReducedMotion) {
-          gsap.set(heroEls, { opacity: 1, y: 0 });
-          return;
-        }
-
-        // Disable lag smoothing so background-tab catch-up works instantly
-        gsap.ticker.lagSmoothing(0);
-
-        // Logo SVG draw-on prep
-        const logoPaths = document.querySelectorAll(
-          ".hero-logo-svg .logo-draw",
-        );
-        logoPaths.forEach((el) => {
-          try {
-            const len = el.getTotalLength ? el.getTotalLength() : 200;
-            el.style.strokeDasharray = len;
-            el.style.strokeDashoffset = len;
-          } catch (e) {
-            /* skip */
-          }
-        });
-
-        const tl = gsap.timeline({ defaults: { ease: "power2.out" } });
-
-        tl.fromTo(
-          ".hero-logo-svg",
-          { opacity: 0 },
-          { opacity: 1, duration: 0.3 },
-          0,
-        )
-          .to(
-            logoPaths,
-            {
-              strokeDashoffset: 0,
-              duration: 1.5,
-              ease: "power1.inOut",
-              stagger: 0.08,
-            },
-            0.1,
-          )
-          .fromTo(
-            ".hero-badge",
-            { opacity: 0, y: 20 },
-            { opacity: 1, y: 0, duration: 0.6 },
-            0.6,
-          )
-          .fromTo(
-            ".hero-title .line1",
-            { opacity: 0, y: 30 },
-            { opacity: 1, y: 0, duration: 0.7 },
-            0.9,
-          )
-          .fromTo(
-            ".hero-title .line2",
-            { opacity: 0, y: 30 },
-            { opacity: 1, y: 0, duration: 0.7 },
-            1.2,
-          )
-          .fromTo(
-            ".hero-sub",
-            { opacity: 0, y: 20 },
-            { opacity: 1, y: 0, duration: 0.6 },
-            1.5,
-          )
-          .fromTo(
-            ".hero-actions",
-            { opacity: 0, y: 20 },
-            { opacity: 1, y: 0, duration: 0.6 },
-            1.8,
-          )
-          .fromTo(
-            ".hero-install",
-            { opacity: 0, y: 20 },
-            { opacity: 1, y: 0, duration: 0.6 },
-            2.0,
-          )
-          .fromTo(
-            ".scroll-indicator",
-            { opacity: 0 },
-            { opacity: 1, duration: 0.8 },
-            2.4,
-          );
-
-        // Safety net: if tab was backgrounded during load, complete hero on visibility
-        function ensureHeroVisible() {
-          if (tl.progress() < 1) {
-            tl.progress(1);
-          }
-        }
-        document.addEventListener("visibilitychange", function onVis() {
-          if (!document.hidden) {
-            ensureHeroVisible();
-            document.removeEventListener("visibilitychange", onVis);
-          }
-        });
-        // Absolute fallback: force-complete after 5s real time
-        setTimeout(ensureHeroVisible, 5000);
-      })();
-
-      // ═══════════════════════════════════════════════
-      // GSAP ScrollTrigger — Batch Reveal
-      // ═══════════════════════════════════════════════
-      (function () {
-        if (prefersReducedMotion) return;
-
-        ScrollTrigger.batch(".gs-reveal", {
-          onEnter: (batch) => {
-            gsap.to(batch, {
-              opacity: 1,
-              y: 0,
-              duration: 0.7,
-              ease: "power2.out",
-              stagger: 0.1,
-              overwrite: true,
+        if (prefersReducedMotion || !("IntersectionObserver" in window)) return;
+        document.documentElement.classList.add("sw-anim");
+        const io = new IntersectionObserver(
+          (entries) => {
+            entries.forEach((entry) => {
+              if (entry.isIntersecting) {
+                entry.target.classList.add("is-visible");
+                io.unobserve(entry.target);
+              }
             });
           },
-          start: "top 88%",
-          once: true,
-        });
+          { threshold: 0.12 },
+        );
+        document.querySelectorAll(".gs-reveal").forEach((el) => io.observe(el));
       })();
 
       // ═══════════════════════════════════════════════
-      // VOYAGE — Staggered scroll reveal with icon pop
-      // ═══════════════════════════════════════════════
-      (function () {
-        if (prefersReducedMotion) return;
-
-        gsap.utils.toArray(".voyage-step").forEach((step, i) => {
-          const icon = step.querySelector(".voyage-icon");
-          gsap.from(icon, {
-            scrollTrigger: { trigger: step, start: "top 85%", once: true },
-            scale: 0,
-            duration: 0.5,
-            delay: 0.15,
-            ease: "elastic.out(1, 0.5)",
-          });
-        });
-      })();
-
-      // ═══════════════════════════════════════════════
-      // PIPELINE VISUALIZATION — SVG animated
+      // PIPELINE VISUALIZATION — Always-visible SVG
       // ═══════════════════════════════════════════════
       (function () {
         const stages = [
@@ -2927,416 +2834,136 @@
           { name: "monitor", icon: "#icon-monitor", status: "pending" },
         ];
 
-        const svg = document.getElementById("pipeline-svg");
         const nodesGroup = document.getElementById("pipeline-nodes");
-        const particlesGroup = document.getElementById("pipeline-particles");
+        if (!nodesGroup) return;
         const spacing = 1040 / (stages.length - 1);
 
         stages.forEach((s, i) => {
           const cx = 30 + i * spacing;
           const cy = 70;
 
-          // Background circle
-          const circle = document.createElementNS(
-            "http://www.w3.org/2000/svg",
-            "circle",
-          );
+          const circle = document.createElementNS("http://www.w3.org/2000/svg", "circle");
           circle.setAttribute("cx", cx);
           circle.setAttribute("cy", cy);
           circle.setAttribute("r", 18);
-          circle.setAttribute(
-            "class",
-            `pipeline-node-circle pipeline-${s.status}`,
-          );
-
+          circle.setAttribute("class", `pipeline-node-circle pipeline-${s.status}`);
           if (s.status === "complete") {
             circle.setAttribute("fill", "#132d56");
             circle.setAttribute("stroke", "#4ade80");
             circle.setAttribute("stroke-width", "2");
-            circle.setAttribute("filter", "url(#glow-complete)");
           } else if (s.status === "active") {
             circle.setAttribute("fill", "url(#pipe-grad-active)");
             circle.setAttribute("stroke", "#00d4ff");
             circle.setAttribute("stroke-width", "2");
-            circle.setAttribute("filter", "url(#glow-active)");
           } else {
             circle.setAttribute("fill", "#0d1f3c");
             circle.setAttribute("stroke", "#5a6d8a");
             circle.setAttribute("stroke-width", "1.5");
           }
-
-          circle.style.opacity = "0";
           nodesGroup.appendChild(circle);
 
-          // Icon via <use> — centered inside the circle
-          const useEl = document.createElementNS(
-            "http://www.w3.org/2000/svg",
-            "use",
-          );
+          const useEl = document.createElementNS("http://www.w3.org/2000/svg", "use");
           useEl.setAttribute("href", "icons.svg" + s.icon);
           useEl.setAttribute("x", cx - 10);
           useEl.setAttribute("y", cy - 10);
           useEl.setAttribute("width", "20");
           useEl.setAttribute("height", "20");
-          useEl.style.opacity = "0";
-          if (s.status === "complete") {
-            useEl.setAttribute("color", "#4ade80");
-          } else if (s.status === "active") {
-            useEl.setAttribute("color", "#060a14");
-          } else {
-            useEl.setAttribute("color", "#5a6d8a");
-          }
+          useEl.setAttribute("color", s.status === "complete" ? "#4ade80" : s.status === "active" ? "#060a14" : "#5a6d8a");
           nodesGroup.appendChild(useEl);
 
-          // Label
-          const label = document.createElementNS(
-            "http://www.w3.org/2000/svg",
-            "text",
-          );
+          const label = document.createElementNS("http://www.w3.org/2000/svg", "text");
           label.setAttribute("x", cx);
           label.setAttribute("y", cy + 34 + (i % 2) * 16);
           label.setAttribute("text-anchor", "middle");
-          label.setAttribute(
-            "fill",
-            s.status === "active" ? "#00d4ff" : "#5a6d8a",
-          );
+          label.setAttribute("fill", s.status === "active" ? "#00d4ff" : "#8899b8");
           label.setAttribute("font-family", "'JetBrains Mono', monospace");
           label.setAttribute("font-size", "9");
           label.setAttribute("letter-spacing", "0.08em");
           label.textContent = s.name.toUpperCase();
-          label.style.opacity = "0";
           nodesGroup.appendChild(label);
         });
 
-        // Animate pipeline on scroll
-        if (!prefersReducedMotion) {
-          const progressPath = document.getElementById("pipeline-progress");
-          const pathLen = progressPath.getTotalLength
-            ? progressPath.getTotalLength()
-            : 1040;
-          progressPath.style.strokeDasharray = pathLen;
-          progressPath.style.strokeDashoffset = pathLen;
-
-          // Find active index
+        const progressPath = document.getElementById("pipeline-progress");
+        if (progressPath) {
           const activeIdx = stages.findIndex((s) => s.status === "active");
           const progressFraction = (activeIdx + 0.5) / stages.length;
-
-          ScrollTrigger.create({
-            trigger: "#pipeline",
-            start: "top 80%",
-            once: true,
-            onEnter: () => {
-              // Draw the progress line
-              gsap.to(progressPath, {
-                opacity: 1,
-                strokeDashoffset: pathLen * (1 - progressFraction),
-                duration: 2,
-                ease: "power2.out",
-              });
-
-              // Stagger node reveals
-              const circles = nodesGroup.querySelectorAll("circle");
-              const uses = nodesGroup.querySelectorAll("use");
-              const labels = nodesGroup.querySelectorAll("text");
-
-              gsap.to(circles, {
-                opacity: 1,
-                duration: 0.4,
-                stagger: 0.12,
-                ease: "power2.out",
-                delay: 0.3,
-              });
-              gsap.to(uses, {
-                opacity: 1,
-                duration: 0.3,
-                stagger: 0.12,
-                delay: 0.5,
-              });
-              gsap.to(labels, {
-                opacity: 1,
-                duration: 0.3,
-                stagger: 0.12,
-                delay: 0.6,
-              });
-
-              // Particle flow along path
-              for (let p = 0; p < 5; p++) {
-                const dot = document.createElementNS(
-                  "http://www.w3.org/2000/svg",
-                  "circle",
-                );
-                dot.setAttribute("r", "2.5");
-                dot.setAttribute("fill", "#00d4ff");
-                dot.setAttribute("opacity", "0.6");
-                dot.setAttribute("cx", "30");
-                dot.setAttribute("cy", "70");
-                particlesGroup.appendChild(dot);
-
-                const endX = 30 + activeIdx * spacing;
-                gsap.to(dot, {
-                  attr: { cx: endX },
-                  duration: 2 + p * 0.4,
-                  ease: "none",
-                  repeat: -1,
-                  delay: p * 0.8,
-                  onRepeat: function () {
-                    gsap.set(dot, { attr: { cx: 30, opacity: 0.6 } });
-                  },
-                });
-                gsap.to(dot, {
-                  opacity: 0,
-                  duration: 0.5,
-                  delay: 1.8 + p * 0.4,
-                  repeat: -1,
-                  repeatDelay: 1.5 + p * 0.4,
-                });
-              }
-            },
-          });
+          const pathLen = progressPath.getTotalLength ? progressPath.getTotalLength() : 1040;
+          progressPath.style.opacity = "1";
+          progressPath.style.strokeDasharray = pathLen;
+          progressPath.style.strokeDashoffset = pathLen * (1 - progressFraction);
         }
       })();
 
       // ═══════════════════════════════════════════════
-      // FEATURES — Card hover tilt (mouse move)
-      // ═══════════════════════════════════════════════
-      (function () {
-        if (prefersReducedMotion) return;
-
-        document.querySelectorAll(".feature-card").forEach((card) => {
-          card.addEventListener("mousemove", (e) => {
-            const rect = card.getBoundingClientRect();
-            const x = (e.clientX - rect.left) / rect.width - 0.5;
-            const y = (e.clientY - rect.top) / rect.height - 0.5;
-            gsap.to(card, {
-              rotateY: x * 4,
-              rotateX: -y * 4,
-              duration: 0.3,
-              ease: "power2.out",
-              transformPerspective: 800,
-            });
-          });
-          card.addEventListener("mouseleave", () => {
-            gsap.to(card, {
-              rotateY: 0,
-              rotateX: 0,
-              duration: 0.5,
-              ease: "power2.out",
-            });
-          });
-        });
-      })();
-
-      // ═══════════════════════════════════════════════
-      // TERMINAL ANIMATION — GSAP Timeline
+      // TERMINAL DEMO — Progressive Reveal
       // ═══════════════════════════════════════════════
       (function () {
         const terminal = document.getElementById("terminal");
+        if (!terminal) return;
         const lines = [
-          {
-            html: '<span class="t-prompt">$</span> <span class="t-cmd">shipwright pipeline start</span> <span class="t-flag">--issue 42</span> <span class="t-flag">--pipeline</span> <span class="t-string">autonomous</span>',
-          },
+          { html: '<span class="t-prompt">$</span> <span class="t-cmd">shipwright pipeline start</span> <span class="t-flag">--issue 42</span> <span class="t-flag">--pipeline</span> <span class="t-string">autonomous</span>' },
           { html: "" },
-          {
-            html: '<span class="t-box">\u256d\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u256e</span>',
-          },
-          {
-            html: '<span class="t-box">\u2502</span>  <span class="t-info">&#9875; Shipwright Pipeline v4.1.0</span>               <span class="t-box">\u2502</span>',
-          },
-          {
-            html: '<span class="t-box">\u2570\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u256f</span>',
-          },
+          { html: '<span class="t-box">\u256d\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u256e</span>' },
+          { html: '<span class="t-box">\u2502</span>  <span class="t-info">Shipwright Agent Factory (v4)</span>           <span class="t-box">\u2502</span>' },
+          { html: '<span class="t-box">\u2570\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u256f</span>' },
           { html: "" },
-          {
-            html: '<span class="t-dim">[intake]</span>  <span class="t-info">Fetching issue #42...</span>',
-          },
-          {
-            html: '<span class="t-dim">[intake]</span>  <span class="t-success">\u2713</span> "Add JWT authentication to API"',
-          },
-          {
-            html: '<span class="t-dim">[intake]</span>  <span class="t-success">\u2713</span> Labels: <span class="t-info">feature, auth, backend</span>',
-          },
-          {
-            html: '<span class="t-dim">[plan]</span>    <span class="t-info">Generating implementation plan...</span>',
-          },
-          {
-            html: '<span class="t-dim">[plan]</span>    <span class="t-success">\u2713</span> 3 files to create, 2 to modify',
-          },
-          {
-            html: '<span class="t-dim">[build]</span>   <span class="t-stage">Spawning agent team...</span>',
-          },
-          {
-            html: '<span class="t-dim">[build]</span>   <span class="t-info">\u251c\u2500</span> <span class="t-warn">backend</span>  \u2192 src/auth/, src/middleware/',
-          },
-          {
-            html: '<span class="t-dim">[build]</span>   <span class="t-info">\u251c\u2500</span> <span class="t-warn">frontend</span> \u2192 src/components/Login.tsx',
-          },
-          {
-            html: '<span class="t-dim">[build]</span>   <span class="t-info">\u2514\u2500</span> <span class="t-warn">tests</span>    \u2192 __tests__/auth.test.ts',
-          },
-          {
-            html: '<span class="t-dim">[build]</span>   <span class="t-success">\u2713</span> All agents completed (3m 42s)',
-          },
-          {
-            html: '<span class="t-dim">[quality]</span> <span class="t-info">Compound quality cycle 1/3...</span>',
-          },
-          {
-            html: '<span class="t-dim">[quality]</span> <span class="t-success">\u2713</span> lint: 0 errors  <span class="t-success">\u2713</span> types: clean  <span class="t-success">\u2713</span> tests: 14/14',
-          },
-          {
-            html: '<span class="t-dim">[intel]</span>   <span class="t-info">Running intelligence analysis...</span>',
-          },
-          {
-            html: '<span class="t-dim">[intel]</span>   <span class="t-success">\u2713</span> Risk: <span class="t-warn">low</span>  Complexity: <span class="t-info">medium</span>  Predict: <span class="t-success">safe</span>',
-          },
-          {
-            html: '<span class="t-dim">[review]</span>  <span class="t-success">\u2713</span> No issues found. Ship it.',
-          },
-          {
-            html: '<span class="t-dim">[github]</span>  <span class="t-success">\u2713</span> Check run created \u2192 <span class="t-info">Shipwright CI</span>',
-          },
-          {
-            html: '<span class="t-dim">[pr]</span>      <span class="t-success">\u2713</span> PR #87 created \u2192 <span class="t-info">feat/issue-42-jwt-auth</span>',
-          },
-          {
-            html: '<span class="t-dim">[deploy]</span>  <span class="t-success">\u2713</span> Deployment tracked \u2192 <span class="t-info">staging</span>',
-          },
+          { html: '<span class="t-dim">[intake]</span>  <span class="t-success">\u2713</span> #42 "Add JWT authentication to API" (untrusted gate: clean)' },
+          { html: '<span class="t-dim">[plan]</span>    <span class="t-success">\u2713</span> TeamPlanner: tier=medium topology=parallel (backend, frontend, tests)' },
+          { html: '<span class="t-dim">[build]</span>   <span class="t-success">\u2713</span> Judged patch applied cleanly across 5 files (3m 42s)' },
+          { html: '<span class="t-dim">[test]</span>    <span class="t-success">\u2713</span> lint: 0 errors  <span class="t-success">\u2713</span> types: clean  <span class="t-success">\u2713</span> tests: 14/14' },
+          { html: '<span class="t-dim">[proof]</span>   <span class="t-success">\u2713</span> SHA-256 ProofReceipt sealed \u2192 <span class="t-info">a9f3e21b84c0...</span>' },
+          { html: '<span class="t-dim">[verify]</span>  <span class="t-success">\u2713</span> Merge risk: <span class="t-success">0.08 (allow)</span>  Rework: <span class="t-info">0 cycles</span>' },
+          { html: '<span class="t-dim">[pr]</span>      <span class="t-success">\u2713</span> PR #87 created \u2192 <span class="t-info">feat/issue-42-jwt-auth</span>' },
           { html: "" },
-          {
-            html: '<span class="t-success">&#9875; Pipeline complete in 4m 18s</span> <span class="t-dim">\u2022 Cost: $3.42</span>',
-          },
+          { html: '<span class="t-success">&#9875; Pipeline complete in 4m 18s</span> <span class="t-dim">\u2022 Cost/PR: $3.42 \u2022 First-Pass Yield: 100%</span>' },
         ];
 
-        // Create line elements
         lines.forEach((l) => {
           const div = document.createElement("div");
           div.className = "line";
+          div.style.opacity = "1";
+          div.style.transform = "none";
           div.innerHTML = l.html || "&nbsp;";
           terminal.appendChild(div);
         });
-
-        // GSAP timeline triggered by ScrollTrigger
-        const lineEls = terminal.querySelectorAll(".line");
-
-        if (!prefersReducedMotion) {
-          const tl = gsap.timeline({
-            scrollTrigger: {
-              trigger: terminal,
-              start: "top 70%",
-              once: true,
-            },
-          });
-
-          lineEls.forEach((el, i) => {
-            tl.to(
-              el,
-              {
-                opacity: 1,
-                y: 0,
-                duration: 0.15,
-                ease: "power1.out",
-              },
-              i * 0.18,
-            );
-          });
-
-          // Blinking cursor after last line
-          tl.call(
-            () => {
-              const cursor = document.createElement("span");
-              cursor.className = "cursor-blink";
-              lineEls[lineEls.length - 1].appendChild(cursor);
-            },
-            null,
-            lines.length * 0.18 + 0.2,
-          );
-        } else {
-          lineEls.forEach((el) => {
-            el.style.opacity = 1;
-            el.style.transform = "none";
-          });
-        }
+        const cursor = document.createElement("span");
+        cursor.className = "cursor-blink";
+        terminal.lastElementChild?.appendChild(cursor);
       })();
 
       // ═══════════════════════════════════════════════
-      // COUNTER ANIMATION — GSAP
+      // COUNTER ANIMATION — Native rAF
       // ═══════════════════════════════════════════════
       (function () {
-        if (prefersReducedMotion) {
-          document
-            .querySelectorAll(".scale-number[data-count]")
-            .forEach((el) => {
-              el.textContent = el.dataset.count;
-            });
+        function animateCount(el, target) {
+          if (prefersReducedMotion) { el.textContent = String(target); return; }
+          const start = performance.now();
+          const duration = 900;
+          function tick(now) {
+            const p = Math.min(1, (now - start) / duration);
+            el.textContent = String(Math.round(target * (1 - Math.pow(1 - p, 3))));
+            if (p < 1) requestAnimationFrame(tick);
+          }
+          requestAnimationFrame(tick);
+        }
+        const targets = [
+          ...document.querySelectorAll(".scale-number[data-count]"),
+          ...document.querySelectorAll(".stat-value[data-stat]"),
+        ];
+        if (!("IntersectionObserver" in window) || prefersReducedMotion) {
+          targets.forEach((el) => { el.textContent = el.dataset.count || el.dataset.stat || el.textContent; });
           return;
         }
-
-        document.querySelectorAll(".scale-number[data-count]").forEach((el) => {
-          const target = parseInt(el.dataset.count);
-          ScrollTrigger.create({
-            trigger: el,
-            start: "top 80%",
-            once: true,
-            onEnter: () => {
-              gsap.to(
-                { val: 0 },
-                {
-                  val: target,
-                  duration: 1.5,
-                  ease: "power2.out",
-                  onUpdate: function () {
-                    el.textContent = Math.round(this.targets()[0].val);
-                  },
-                },
-              );
-            },
+        const io = new IntersectionObserver((entries) => {
+          entries.forEach((entry) => {
+            if (!entry.isIntersecting) return;
+            const el = entry.target;
+            const target = parseInt(el.dataset.count || el.dataset.stat || "0", 10);
+            if (!Number.isNaN(target)) animateCount(el, target);
+            io.unobserve(el);
           });
-        });
-
-        // Stats bar counters
-        document.querySelectorAll(".stat-value[data-stat]").forEach((el) => {
-          const target = parseInt(el.dataset.stat);
-          ScrollTrigger.create({
-            trigger: el,
-            start: "top 90%",
-            once: true,
-            onEnter: () => {
-              gsap.to(
-                { val: 0 },
-                {
-                  val: target,
-                  duration: 1.2,
-                  ease: "power2.out",
-                  onUpdate: function () {
-                    el.textContent = Math.round(this.targets()[0].val);
-                  },
-                },
-              );
-            },
-          });
-        });
-      })();
-
-      // ═══════════════════════════════════════════════
-      // WAVE DIVIDER — Parallax on Scroll
-      // ═══════════════════════════════════════════════
-      (function () {
-        if (prefersReducedMotion) return;
-
-        document.querySelectorAll(".wave-divider").forEach((divider) => {
-          const svgs = divider.querySelectorAll("svg");
-          svgs.forEach((svg, i) => {
-            gsap.to(svg, {
-              x: -(50 + i * 30),
-              ease: "none",
-              scrollTrigger: {
-                trigger: divider,
-                start: "top bottom",
-                end: "bottom top",
-                scrub: 1,
-              },
-            });
-          });
-        });
+        }, { threshold: 0.2 });
+        targets.forEach((el) => io.observe(el));
       })();
 
       // ═══════════════════════════════════════════════

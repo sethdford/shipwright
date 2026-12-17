@@ -3,10 +3,18 @@ import { join } from "node:path";
 import type { PipelineGitPort } from "../../contexts/delivery";
 import type { AdapterError, ProcessResult, ProcessRunner } from "../../shared/kernel/ports";
 import { err, ok, type Result } from "../../shared/kernel/result";
+import { testEnv } from "../process/bash-command-runner";
 import { runOrFail } from "../process/run-or-fail";
-import { definedEnv } from "./git-loop-ops";
 
 const GIT_TIMEOUT_MS = 60_000;
+const MAX_DIFF_CHARS = 32_000;
+
+function detectJsRunner(cwd: string): string {
+  if (existsSync(join(cwd, "bun.lock")) || existsSync(join(cwd, "bun.lockb"))) return "bun";
+  if (existsSync(join(cwd, "pnpm-lock.yaml"))) return "pnpm";
+  if (existsSync(join(cwd, "yarn.lock"))) return "yarn";
+  return "npm";
+}
 
 export class GitPipelineOps implements PipelineGitPort {
   private readonly env: Readonly<Record<string, string>>;
@@ -15,7 +23,7 @@ export class GitPipelineOps implements PipelineGitPort {
     private readonly runner: ProcessRunner,
     env: Readonly<Record<string, string | undefined>>,
   ) {
-    this.env = definedEnv(env);
+    this.env = testEnv(env);
   }
 
   async isGitRepo(cwd: string): Promise<boolean> {
@@ -63,6 +71,11 @@ export class GitPipelineOps implements PipelineGitPort {
     return r.exitCode === 0 ? r.stdout.trim() : "";
   }
 
+  async diffText(cwd: string, baseBranch: string): Promise<string> {
+    const r = await this.git(cwd, ["diff", "--no-color", `${baseBranch}...HEAD`]);
+    return r.exitCode === 0 ? r.stdout.slice(0, MAX_DIFF_CHARS) : "";
+  }
+
   async detectTestCmd(cwd: string): Promise<string> {
     const pkgPath = join(cwd, "package.json");
     if (existsSync(pkgPath)) {
@@ -70,7 +83,10 @@ export class GitPipelineOps implements PipelineGitPort {
         const pkg = JSON.parse(readFileSync(pkgPath, "utf8")) as {
           scripts?: Record<string, string>;
         };
-        if (pkg.scripts?.test && !pkg.scripts.test.includes("no test specified")) return "npm test";
+        if (pkg.scripts?.test && !pkg.scripts.test.includes("no test specified")) {
+          const pm = detectJsRunner(cwd);
+          return pm === "bun" ? "bun run test" : `${pm} test`;
+        }
       } catch {
         // fall through to other detectors
       }
@@ -86,7 +102,16 @@ export class GitPipelineOps implements PipelineGitPort {
 
   private git(cwd: string, args: readonly string[]): Promise<ProcessResult> {
     return runOrFail(this.runner, {
-      argv: ["git", "-C", cwd, ...args],
+      argv: [
+        "git",
+        "-c",
+        "core.hooksPath=/dev/null",
+        "-c",
+        "core.fsmonitor=false",
+        "-C",
+        cwd,
+        ...args,
+      ],
       env: this.env,
       timeoutMs: GIT_TIMEOUT_MS,
     });

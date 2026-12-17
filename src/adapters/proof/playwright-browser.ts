@@ -1,4 +1,4 @@
-import { mkdtempSync, readFileSync, rmSync } from "node:fs";
+import { existsSync, mkdtempSync, readFileSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import {
@@ -47,13 +47,23 @@ interface Playwright {
 
 export type PlaywrightLoader = () => Promise<Playwright | null>;
 
+const SYSTEM_CHROMIUM_PATHS = [
+  "/usr/bin/chromium",
+  "/usr/bin/chromium-browser",
+  "/usr/bin/google-chrome",
+  "/usr/bin/google-chrome-stable",
+  "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome",
+];
+
 const defaultLoader: PlaywrightLoader = async () => {
-  try {
-    const name = "playwright";
-    return (await import(name)) as Playwright;
-  } catch {
-    return null;
+  for (const name of ["playwright", "playwright-core"]) {
+    try {
+      return (await import(name)) as Playwright;
+    } catch {
+      /* try next package */
+    }
   }
+  return null;
 };
 
 const LOCAL = new Set(["localhost", "127.0.0.1", "[::1]", "::1", "0.0.0.0", "[::]", "::"]);
@@ -126,9 +136,17 @@ export class PlaywrightBrowser implements BrowserDriver {
     }
   }
 
-  private launch(pw: Playwright): Promise<PwBrowser> {
-    const path = this.executablePath ? { executablePath: this.executablePath } : {};
-    return pw.chromium.launch({ headless: true, ...path });
+  private async launch(pw: Playwright): Promise<PwBrowser> {
+    if (this.executablePath) {
+      return pw.chromium.launch({ headless: true, executablePath: this.executablePath });
+    }
+    try {
+      return await pw.chromium.launch({ headless: true });
+    } catch (firstErr) {
+      const sys = SYSTEM_CHROMIUM_PATHS.find((p) => existsSync(p));
+      if (!sys) throw firstErr;
+      return pw.chromium.launch({ headless: true, executablePath: sys });
+    }
   }
 
   private async fence(context: PwContext, req: BrowseRequest, blocked: string[]): Promise<void> {
@@ -148,6 +166,32 @@ export class PlaywrightBrowser implements BrowserDriver {
     });
   }
 
+  private async openPage(
+    browser: PwBrowser,
+    req: BrowseRequest,
+    videoDir: string | null,
+    blocked: string[],
+  ): Promise<{
+    context: PwContext;
+    page: PwPage & { video(): { path(): Promise<string> } | null };
+  }> {
+    const base = { viewport: VIEWPORT, serviceWorkers: "block" };
+    const options = videoDir ? { ...base, recordVideo: { dir: videoDir, size: VIEWPORT } } : base;
+    const context = await browser.newContext(options);
+    await this.fence(context, req, blocked);
+    try {
+      return { context, page: await context.newPage() };
+    } catch (err) {
+      await context.close().catch(() => {});
+      if (!videoDir || !/ffmpeg/i.test(err instanceof Error ? err.message : String(err))) {
+        throw err;
+      }
+      const fallback = await browser.newContext(base);
+      await this.fence(fallback, req, blocked);
+      return { context: fallback, page: await fallback.newPage() };
+    }
+  }
+
   private async flow(
     browser: PwBrowser,
     req: BrowseRequest,
@@ -157,12 +201,8 @@ export class PlaywrightBrowser implements BrowserDriver {
     // A private folder for the raw recording; its bytes are handed to save() and it is removed.
     const videoDir = req.video ? mkdtempSync(join(tmpdir(), "sw-proof-video-")) : null;
     try {
-      const recordVideo = videoDir ? { recordVideo: { dir: videoDir, size: VIEWPORT } } : {};
-      const options = { viewport: VIEWPORT, serviceWorkers: "block", ...recordVideo };
-      const context = await browser.newContext(options);
       const blocked: string[] = [];
-      await this.fence(context, req, blocked);
-      const page = await context.newPage();
+      const { context, page } = await this.openPage(browser, req, videoDir, blocked);
       const sink: FlowSink = { consoleErrors: [], pageErrors: [], httpErrors: [] };
       listen(page, sink);
       const driven = await driveFlow(page, { index, flow, baseUrl: req.baseUrl, save: req.save });
