@@ -788,7 +788,7 @@ Most commands are bash. The dashboard server and the commands routed through `ru
 | `scripts/sw-docs-test.sh` | 785 | Validate documentation keeper, AUTO sections, |
 | `scripts/sw-doctor-test.sh` | 421 | Validate setup diagnostics |
 | `scripts/sw-dod-scorecard-test.sh` | 435 | Machine-Verifiable DoD Scorecard Tests |
-| `scripts/sw-dora-test.sh` | 242 | Validate DORA metrics dashboard, DX metrics, |
+| `scripts/sw-dora-test.sh` | 227 | Validate DORA metrics dashboard, DX metrics, |
 | `scripts/sw-durable-test.sh` | 222 | Validate durable workflow engine |
 | `scripts/sw-e2e-integration-test.sh` | 391 | Real Claude + Real GitHub |
 | `scripts/sw-e2e-orchestrator-test.sh` | 158 | Test suite registry & execution |
