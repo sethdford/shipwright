@@ -12,6 +12,7 @@ import type {
   RepoModelPorts,
   RoutingPorts,
 } from "../contexts/intelligence";
+import type { MemoryCliPort } from "../contexts/learning";
 import type { ObservabilityPorts } from "../contexts/observability";
 import type { DaemonPorts, SafetyPorts } from "../contexts/orchestration";
 import type { AcceptancePorts, DecomposePort } from "../contexts/planning";
@@ -71,6 +72,8 @@ export interface CommandContext {
   readonly pipeline: () => PipelinePorts;
   /** Issue complexity and DAG scheduling ports for `shipwright decompose`, built on first call. */
   readonly decompose: () => DecomposePort;
+  /** Persistent repo/global learning store for `shipwright memory`, built on first call. */
+  readonly memory: () => MemoryCliPort;
 }
 
 /** Metadata is the single source for help text and docs/reference/cli.md. */

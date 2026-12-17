@@ -17,6 +17,7 @@ import { helloCommand } from "./hello";
 import { intakeCommand } from "./intake";
 import { logsCommand } from "./logs";
 import { loopCommand } from "./loop";
+import { memoryCommand } from "./memory";
 import { pauseCommand, pausedCommand, resumeCommand } from "./pause";
 import { pipelineCommand } from "./pipeline";
 import { proofCommand } from "./proof";
@@ -63,6 +64,7 @@ export const commands: readonly Command[] = [
   loopCommand,
   pipelineCommand,
   decomposeCommand,
+  memoryCommand,
 ];
 
 export function findCommand(
