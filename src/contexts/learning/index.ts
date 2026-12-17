@@ -7,6 +7,16 @@ export {
   failureFingerprint,
 } from "./domain/failure";
 export {
+  extractLessonFromFeedback,
+  type FactoryLesson,
+  type FeedbackKind,
+  lessonFingerprint,
+  mergeFactoryLessons,
+  type PostMergeFeedback,
+  renderLessonsPromptSection,
+  retrieveRelevantLessons,
+} from "./domain/postmortem-memory";
+export {
   type Attempt,
   DEFAULT_RETRY_POLICY,
   decideRetry,

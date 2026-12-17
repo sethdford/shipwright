@@ -75,6 +75,16 @@ export {
 } from "./domain/code-survival";
 export { type EvalResults, type EvalRun, parseEvalResults, scoreRuns } from "./domain/eval-results";
 export {
+  DEFAULT_FACTORY_EVAL_POLICY,
+  type FactoryEvalCaseRun,
+  type FactoryEvalGateReport,
+  type FactoryEvalMetrics,
+  type FactoryEvalPolicy,
+  gateFactoryEval,
+  renderFactoryEvalMarkdown,
+  summarizeFactoryEval,
+} from "./domain/factory-eval";
+export {
   checkHoldoutIsolation,
   checkPolicyEvaluable,
   HOLDOUT_SPLITS,

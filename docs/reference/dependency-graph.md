@@ -151,6 +151,7 @@ flowchart LR
   adapters_state --> adapters_process
   adapters_state --> intelligence
   adapters_state --> kernel
+  adapters_state --> learning
   adapters_state --> orchestration
   adapters_state --> planning
   adapters_state --> quality

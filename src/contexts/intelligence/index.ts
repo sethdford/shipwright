@@ -73,6 +73,13 @@ export {
   type Route,
 } from "./domain/routes";
 export { type RoutingStats, routingStats, type TierStats } from "./domain/stats";
+export {
+  type AffectedTestSelection,
+  type ImportEdge,
+  isTestFilePath,
+  selectAffectedTests,
+  type TestSelectionOptions,
+} from "./domain/test-selector";
 export type {
   HistoryCommit,
   HistorySource,
