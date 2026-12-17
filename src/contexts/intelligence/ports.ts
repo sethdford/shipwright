@@ -1,7 +1,28 @@
 import type { AdapterError } from "../../shared/kernel/ports";
 import type { Result } from "../../shared/kernel/result";
+import type {
+  ContextEfficiencyEvent,
+  CostOutcomeRecord,
+  CostRecord,
+  ModelPricingTable,
+  ModelTier,
+  RawBudgetState,
+} from "./domain/cost";
 import type { AuthorStat, RepoModel } from "./domain/model";
 import type { RoutingRecord } from "./domain/records";
+
+export interface CostStore {
+  readCostEntries(): Promise<readonly CostRecord[]>;
+  appendCostEntry(entry: CostRecord): Promise<void>;
+  readBudget(): Promise<RawBudgetState>;
+  writeBudget(amountUsd: number): Promise<void>;
+  readPricing(): Promise<{ readonly pricing: ModelPricingTable; readonly isCustom: boolean }>;
+  writePricing(model: ModelTier, inputPerM: number, outputPerM: number): Promise<void>;
+  readOutcomes(): Promise<readonly CostOutcomeRecord[]>;
+  appendOutcome(outcome: CostOutcomeRecord): Promise<void>;
+  readContextEfficiencyEvents(): Promise<readonly ContextEfficiencyEvent[]>;
+  now(): Date;
+}
 
 export interface SourceFileStat {
   readonly path: string;

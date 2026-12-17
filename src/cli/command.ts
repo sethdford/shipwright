@@ -6,7 +6,12 @@ import type {
   StewardPorts,
 } from "../contexts/delivery";
 import type { RepoDocs } from "../contexts/governance";
-import type { LineChannel, RepoModelPorts, RoutingPorts } from "../contexts/intelligence";
+import type {
+  CostStore,
+  LineChannel,
+  RepoModelPorts,
+  RoutingPorts,
+} from "../contexts/intelligence";
 import type { ObservabilityPorts } from "../contexts/observability";
 import type { DaemonPorts, SafetyPorts } from "../contexts/orchestration";
 import type { AcceptancePorts } from "../contexts/planning";
@@ -44,6 +49,8 @@ export interface CommandContext {
   readonly stdio: () => LineChannel;
   /** The routing log and clock for `shipwright route` (ADR-0014), built by main.ts. */
   readonly routing: () => RoutingPorts;
+  /** Durable token cost, daily budget, and pricing store for `shipwright cost`. */
+  readonly cost: () => CostStore;
   /** Benchmark adapters (workspaces, agents, grader, results store), built on first call. */
   readonly bench: () => BenchFactory;
   /** GitHub reads and writes and the local diff for the PR steward (ADR-0017), built on first call. */

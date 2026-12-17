@@ -341,7 +341,7 @@
     "script": "sw-cost.sh",
     "context": "intelligence",
     "parity": "scripts/sw-cost-test.sh",
-    "status": "bash"
+    "status": "parity-green"
   },
   {
     "command": "adaptive",
