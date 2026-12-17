@@ -310,8 +310,7 @@ main() {
             exec "$SCRIPT_DIR/sw-mission-control.sh" "$@"
             ;;
         ps)
-            check_tmux
-            exec "$SCRIPT_DIR/sw-ps.sh" "$@"
+            run_ts ps "$@"
             ;;
         logs)
             run_ts logs "$@"

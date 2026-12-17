@@ -1,6 +1,7 @@
 export { type ActivityOutcome, runActivity } from "./application/activity";
 export { runDora } from "./application/dora";
 export { type LogsOutput, runLogs } from "./application/logs";
+export { type PsResult, runPs } from "./application/ps";
 export { collectStatusHuman, collectStatusJson } from "./application/status";
 export { computeVitalsReport, runVitals } from "./application/vitals";
 export {
@@ -65,6 +66,24 @@ export {
   sanitizeLogName,
 } from "./domain/logs";
 export {
+  type AgentProcessStatus,
+  buildPsSnapshot,
+  classifyProcessStatus,
+  formatIdle,
+  isClaudeWindowName,
+  type PsAgentRow,
+  type PsPane,
+  type PsParsedArgs,
+  type PsSnapshot,
+  type PsSummary,
+  type PsWindowGroup,
+  parsePsArgs,
+  parseTmuxPaneLines,
+  renderPsHelp,
+  renderPsTable,
+  TMUX_PS_FORMAT,
+} from "./domain/ps";
+export {
   formatElapsed,
   formatEventTime,
   formatIsoUtcSeconds,
@@ -124,6 +143,7 @@ export type {
   LogsStore,
   LogTeamSummary,
   ObservabilityPorts,
+  PsStore,
   StatusReader,
   TmuxPaneInfo,
   VitalsStore,

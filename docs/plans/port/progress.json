@@ -239,7 +239,7 @@
     "script": "sw-ps.sh",
     "context": "observability",
     "parity": "scripts/sw-ps-test.sh",
-    "status": "bash"
+    "status": "parity-green"
   },
   {
     "command": "logs",
