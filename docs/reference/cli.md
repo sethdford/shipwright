@@ -40,6 +40,38 @@ EXIT CODES
   0  passed      1  failed or could not verify (fails closed)      2  usage error
 ```
 
+## `activity`
+
+Live agent activity stream, snapshot, history, statistics, and known agents
+
+```text
+shipwright activity — Live agent activity stream
+
+USAGE
+  shipwright activity [subcommand] [options]
+
+SUBCOMMANDS
+  watch                      Live stream of agent activity (default)
+  snapshot                   Current state of all active agents
+  history [range]            Replay past activity (e.g., '1h', '10m', 'all')
+  stats                      Running counters (events, commits, tests, agents)
+  agents                     List known agents and last activity
+  help                       Show this help message
+
+OPTIONS
+  --type <type>              Filter events by type (e.g., 'stage.completed')
+  --agent <name>             Filter by agent name
+  --team <name>              Filter by team
+  --stage <name>             Filter by pipeline stage (e.g., 'build')
+
+EXAMPLES
+  shipwright activity                    # Live stream
+  shipwright activity watch --type stage.*  # Only stage events
+  shipwright activity history 1h           # Last hour
+  shipwright activity snapshot             # Current state
+  shipwright activity stats                # Counters
+```
+
 ## `bench`
 
 Head-to-head benchmark: Shipwright vs bare Claude Code and other agents, graded by hidden tests

@@ -1,5 +1,6 @@
 import type { Command } from "../command";
 import { acceptanceCommand } from "./acceptance";
+import { activityCommand } from "./activity";
 import { benchCommand } from "./bench";
 import { breakerCommand } from "./breaker";
 import { budgetCommand } from "./budget";
@@ -54,6 +55,7 @@ export const commands: readonly Command[] = [
   statusCommand,
   vitalsCommand,
   doraCommand,
+  activityCommand,
   daemonCommand,
   loopCommand,
   pipelineCommand,

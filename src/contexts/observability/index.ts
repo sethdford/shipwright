@@ -1,7 +1,30 @@
+export { type ActivityOutcome, runActivity } from "./application/activity";
 export { runDora } from "./application/dora";
 export { type LogsOutput, runLogs } from "./application/logs";
 export { collectStatusHuman, collectStatusJson } from "./application/status";
 export { computeVitalsReport, runVitals } from "./application/vitals";
+export {
+  type ActivityEvent,
+  type ActivityFilter,
+  type ActivityRequest,
+  type ActivityStats,
+  activityEventIcon,
+  computeActivityStats,
+  formatActivityMessage,
+  formatActivityTimestamp,
+  latestEventPerAgent,
+  matchesActivityFilter,
+  type ParseActivityResult,
+  parseActivityArgs,
+  parseHistoryCutoffEpoch,
+} from "./domain/activity";
+export {
+  renderActivityAgents,
+  renderActivityHistory,
+  renderActivityLine,
+  renderActivitySnapshot,
+  renderActivityStats,
+} from "./domain/activity-render";
 export {
   type AiMetrics,
   classifyDoraBand,
@@ -95,6 +118,7 @@ export {
 } from "./domain/vitals";
 export { renderVitalsDashboard } from "./domain/vitals-render";
 export type {
+  ActivityStore,
   DoraStore,
   LogFileInfo,
   LogsStore,

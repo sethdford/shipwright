@@ -117,7 +117,7 @@
     "script": "sw-activity.sh",
     "context": "observability",
     "parity": "scripts/sw-activity-test.sh",
-    "status": "bash"
+    "status": "parity-green"
   },
   {
     "command": "replay",

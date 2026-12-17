@@ -5,6 +5,7 @@ import { doraCommand } from "./dora";
 
 function fakeObs(): ObservabilityPorts {
   return {
+    activity: {} as ObservabilityPorts["activity"],
     dora: {
       hasEventsSource: async () => true,
       readEvents: async () => [],
