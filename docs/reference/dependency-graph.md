@@ -194,6 +194,7 @@ flowchart LR
   intelligence_application --> intelligence
   intelligence_application --> intelligence_domain
   intelligence_application --> kernel
+  intelligence_domain --> kernel
   learning --> learning_application
   learning --> learning_domain
   learning_application --> kernel

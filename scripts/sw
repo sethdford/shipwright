@@ -361,7 +361,7 @@ main() {
             exec "$SCRIPT_DIR/sw-instrument.sh" "$@"
             ;;
         cost)
-            exec "$SCRIPT_DIR/sw-cost.sh" "$@"
+            run_ts cost "$@"
             ;;
         adaptive)
             exec "$SCRIPT_DIR/sw-adaptive.sh" "$@"

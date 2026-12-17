@@ -4,6 +4,7 @@ import { activityCommand } from "./activity";
 import { benchCommand } from "./bench";
 import { breakerCommand } from "./breaker";
 import { budgetCommand } from "./budget";
+import { costCommand } from "./cost";
 import { daemonCommand } from "./daemon";
 import { doraCommand } from "./dora";
 import { envCommand } from "./env";
@@ -35,6 +36,7 @@ export const commands: readonly Command[] = [
   resumeCommand,
   pausedCommand,
   budgetCommand,
+  costCommand,
   intakeCommand,
   gatesCommand,
   failureCommand,

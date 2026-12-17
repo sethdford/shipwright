@@ -1,4 +1,5 @@
 export { type Brief, buildBrief } from "./application/brief";
+export { type CostRunOutcome, runCost } from "./application/cost";
 export { type EvalReport, type EvalRequest, evaluateLocalization } from "./application/evaluate";
 export { analyzeChange, type ImpactReport } from "./application/impact";
 export { handleMcpLine, MCP_SERVER_NAME } from "./application/mcp";
@@ -23,6 +24,35 @@ export {
 } from "./application/route";
 export { RepoSession, type Snapshot } from "./application/session";
 export { callTool, toolSpecs } from "./application/tools";
+export {
+  type BudgetCheckResult,
+  type ContextEfficiencyEvent,
+  type CostCommandRequest,
+  type CostOutcomeRecord,
+  type CostRecord,
+  calculateTokenCost,
+  DEFAULT_MODEL_PRICING,
+  evaluateDailyBudget,
+  type ModelPricingTable,
+  type ModelRate,
+  type ModelTier,
+  parseBudgetNumber,
+  parseCostArgs,
+  type RawBudgetState,
+  resolveModelTier,
+} from "./domain/cost";
+export {
+  type ContextEfficiencySummary,
+  type CostSummary,
+  type OutcomeEfficiencySummary,
+  renderBudgetShow,
+  renderCostDashboard,
+  renderCostHelp,
+  renderPricingTable,
+  summarizeContextEfficiency,
+  summarizeCosts,
+  summarizeOutcomes,
+} from "./domain/cost-render";
 export { decideRoute, fitBudget, HISTORY_RULE, UNDER_PROVISIONED } from "./domain/decide";
 export { type ChangedFile, parseUnifiedDiff } from "./domain/diff";
 export { difficultyPrior, tierOfScore, tierUp } from "./domain/difficulty";
@@ -81,6 +111,7 @@ export {
   type TestSelectionOptions,
 } from "./domain/test-selector";
 export type {
+  CostStore,
   HistoryCommit,
   HistorySource,
   LineChannel,

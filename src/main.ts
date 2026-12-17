@@ -29,6 +29,7 @@ import {
   buildVerifierPorts,
   durabilitySession,
 } from "./adapters/state/build-durable-ports";
+import { DurabilityCostStore } from "./adapters/state/durability-cost-store";
 import { FilePauseFlag } from "./adapters/state/file-pause-flag";
 import { JsonCostLedger } from "./adapters/state/json-cost-ledger";
 import { LedgerSpend } from "./adapters/state/ledger-spend";
@@ -198,6 +199,7 @@ function sharedPorts(
     stdio,
     acceptance,
     routing: once(() => buildRoutingPorts(env, durability())),
+    cost: once(() => new DurabilityCostStore(durability(), resolvePaths(env).home)),
     steward: once(() => buildStewardPorts(process.cwd(), env, durability())),
     repoModel: once(() => buildRepoModelPorts(env, durability())),
     environments: once(() => buildEnvPorts(env)),

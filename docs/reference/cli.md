@@ -180,6 +180,38 @@ EXAMPLES
   shipwright budget check --estimate 2.50
 ```
 
+## `cost`
+
+Token usage, daily budget enforcement, cost efficiency, and model pricing
+
+```text
+shipwright cost — Token Usage & Cost Intelligence
+
+USAGE
+  shipwright cost <command> [options]
+
+COMMANDS
+  show                          Show cost summary for current period
+  show --period 30              Last 30 days
+  show --json                   JSON output
+  show --by-stage               Breakdown by pipeline stage
+  show --by-issue               Breakdown by issue
+  budget set <amount>           Set daily budget (USD)
+  budget show                   Show current budget/usage
+
+PIPELINE INTEGRATION
+  record <in> <out> <model> <stage> [issue]   Record token usage
+  record-outcome <id> <cost> <success> <model> <tpl>  Record pipeline outcome
+  calculate <in> <out> <model>                Calculate cost (no record)
+  remaining-budget                            Remaining daily budget (USD or unlimited)
+  check-budget [estimated_usd]                Check budget before starting (0=ok, 1=warn, 2=blocked)
+
+EFFICIENCY & PRICING
+  efficiency [--json]                         Show cost/success efficiency metrics
+  update-pricing [model] [in] [out]           Show or update model pricing
+  Current: opus $5/$25, sonnet $3/$15, haiku $1/$5
+```
+
 ## `daemon`
 
 Autonomous issue-watching pipeline daemon backed by durable WorkQueue & RunJournal

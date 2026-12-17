@@ -860,8 +860,9 @@ test_failed_pipeline_records_cost() {
     export HOME="$saved_home"
     rm -f "$TEST_TEMP_DIR/scripts/sw-cost.sh"
 
-    local costs="$TEST_TEMP_DIR/home/.shipwright/costs.json" rows
-    rows=$(jq '[.entries[]? | select(.stage == "pipeline")] | length' "$costs" 2>/dev/null || echo 0)
+    local cost_json rows
+    cost_json=$(HOME="$TEST_TEMP_DIR/home" bash "$SCRIPT_DIR/sw-cost.sh" show --json 2>/dev/null || echo '{}')
+    rows=$(printf '%s\n' "$cost_json" | jq '([.by_stage[]? | select(.stage == "pipeline") | .count] | add) // 0' 2>/dev/null || echo 0)
     assert_exit_code 1 "pipeline should fail" &&
     { [[ "${rows:-0}" -eq 1 ]] || { echo -e "    ${RED}✗${RESET} expected 1 pipeline cost row, got ${rows:-0}"; return 1; }; }
 }

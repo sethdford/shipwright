@@ -43,6 +43,7 @@ export interface HarnessPorts {
   readonly repoDocs?: RepoDocs;
   readonly quality?: QualityPorts;
   readonly routing?: RoutingPorts;
+  readonly cost?: import("../contexts/intelligence").CostStore;
   readonly bench?: BenchFactory;
   readonly verifier?: VerifierPorts;
   readonly delivery?: DeliveryPorts;
@@ -80,6 +81,7 @@ export function commandContext(
     bench: given(ports.bench, "bench ports"),
     verifier: given(ports.verifier, "verifier ports"),
     routing: given(ports.routing, "routing ports"),
+    cost: given(ports.cost, "cost store"),
     repoModel: given(ports.repoModel, "repository model ports"),
     stdio: given(ports.stdio, "a stdio channel"),
     environments: given(ports.environments, "environment ports"),
