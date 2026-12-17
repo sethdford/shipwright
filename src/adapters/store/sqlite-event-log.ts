@@ -32,7 +32,8 @@ function enableWal(db: Database): void {
 export const SCHEMA_VERSION = MIGRATIONS.length;
 
 function migrate(db: Database, migrations: readonly string[]): void {
-  db.transaction(() => {
+  db.run("BEGIN IMMEDIATE");
+  try {
     const row = db.query<{ user_version: number }, []>("PRAGMA user_version").get();
     const current = row?.user_version ?? 0;
     if (current > migrations.length) {
@@ -41,7 +42,15 @@ function migrate(db: Database, migrations: readonly string[]): void {
     for (let v = current; v < migrations.length; v++) db.run(migrations[v] as string);
     // PRAGMA does not accept bound parameters; the value is a trusted integer.
     db.run(`PRAGMA user_version = ${migrations.length}`);
-  }).immediate();
+    db.run("COMMIT");
+  } catch (err) {
+    try {
+      db.run("ROLLBACK");
+    } catch {
+      /* already rolled back or BEGIN failed */
+    }
+    throw err;
+  }
 }
 
 export class SqliteEventLog implements EventLog {
