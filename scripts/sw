@@ -25,6 +25,12 @@ run_ts() {
     exec bun "$SCRIPT_DIR/../src/cli.ts" "$@"
 }
 
+# Print a retirement notice pointing to the spec §7.5 replacement and exit non-zero.
+retired_command() {
+    echo "✗ shipwright: '$1' was retired (spec §7.5). Use: $2" >&2
+    exit 1
+}
+
 # ─── Colors (matches Seth's tmux theme) ─────────────────────────────────────
 CYAN='\033[38;2;0;212;255m'     # #00d4ff — primary accent
 PURPLE='\033[38;2;124;58;237m'  # #7c3aed — secondary
@@ -189,11 +195,11 @@ route_agent() {
     case "$subcmd" in
         recruit)      exec "$SCRIPT_DIR/sw-recruit.sh" "$@" ;;
         swarm)        exec "$SCRIPT_DIR/sw-swarm.sh" "$@" ;;
-        standup)      exec "$SCRIPT_DIR/sw-standup.sh" "$@" ;;
-        guild)        exec "$SCRIPT_DIR/sw-guild.sh" "$@" ;;
+        standup)      retired_command "standup" "shipwright status / shipwright vitals" ;;
+        guild)        retired_command "guild" "SDK subagents via shipwright pipeline" ;;
         oversight)    exec "$SCRIPT_DIR/sw-oversight.sh" "$@" ;;
-        help)         echo "Usage: shipwright agent {recruit|swarm|standup|guild|oversight}"; exit 0 ;;
-        *)            echo "Unknown agent subcommand: $subcmd"; echo "Usage: shipwright agent {recruit|swarm|standup|guild|oversight}"; exit 1 ;;
+        help)         echo "Usage: shipwright agent {recruit|swarm|oversight}"; exit 0 ;;
+        *)            echo "Unknown agent subcommand: $subcmd"; echo "Usage: shipwright agent {recruit|swarm|oversight}"; exit 1 ;;
     esac
 }
 
@@ -201,13 +207,13 @@ route_quality() {
     local subcmd="${1:-help}"
     shift 2>/dev/null || true
     case "$subcmd" in
-        code-review)      exec "$SCRIPT_DIR/sw-code-review.sh" "$@" ;;
-        security-audit|audit) exec "$SCRIPT_DIR/sw-security-audit.sh" "$@" ;;
+        code-review)      retired_command "code-review" "shipwright evaluate" ;;
+        security-audit|audit) retired_command "security-audit" "shipwright evaluate" ;;
         testgen)          exec "$SCRIPT_DIR/sw-testgen.sh" "$@" ;;
         hygiene)          exec "$SCRIPT_DIR/sw-hygiene.sh" "$@" ;;
         validate|gate)    exec "$SCRIPT_DIR/sw-quality.sh" "$@" ;;
-        help)             echo "Usage: shipwright quality {code-review|security-audit|testgen|hygiene|validate}"; exit 0 ;;
-        *)                echo "Unknown quality subcommand: $subcmd"; echo "Usage: shipwright quality {code-review|security-audit|testgen|hygiene|validate}"; exit 1 ;;
+        help)             echo "Usage: shipwright quality {testgen|hygiene|validate}"; exit 0 ;;
+        *)                echo "Unknown quality subcommand: $subcmd"; echo "Usage: shipwright quality {testgen|hygiene|validate}"; exit 1 ;;
     esac
 }
 
@@ -231,13 +237,13 @@ route_release() {
     local subcmd="${1:-}"
     shift 2>/dev/null || true
     case "$subcmd" in
-        release-manager)  exec "$SCRIPT_DIR/sw-release-manager.sh" "$@" ;;
+        release-manager)  retired_command "release-manager" "shipwright release / shipwright version" ;;
         changelog)        exec "$SCRIPT_DIR/sw-changelog.sh" "$@" ;;
         deploy|deploys)   exec "$SCRIPT_DIR/sw-github-deploy.sh" "$@" ;;
         build)            exec "$SCRIPT_DIR/build-release.sh" "$@" ;;
-        help)             echo "Usage: shipwright release [release-manager|changelog|deploy|build]"; exit 0 ;;
+        help)             echo "Usage: shipwright release [changelog|deploy|build]"; exit 0 ;;
         ""|release)       exec "$SCRIPT_DIR/sw-release.sh" "$@" ;;
-        *)                echo "Unknown release subcommand: $subcmd"; echo "Usage: shipwright release [release-manager|changelog|deploy|build]"; exit 1 ;;
+        *)                echo "Unknown release subcommand: $subcmd"; echo "Usage: shipwright release [changelog|deploy|build]"; exit 1 ;;
     esac
 }
 
@@ -354,18 +360,14 @@ main() {
         memory)
             exec "$SCRIPT_DIR/sw-memory.sh" "$@"
             ;;
-        guild)
-            exec "$SCRIPT_DIR/sw-guild.sh" "$@"
-            ;;
+        guild) retired_command "guild" "SDK subagents via shipwright pipeline" ;;
         instrument)
             exec "$SCRIPT_DIR/sw-instrument.sh" "$@"
             ;;
         cost)
             run_ts cost "$@"
             ;;
-        adaptive)
-            exec "$SCRIPT_DIR/sw-adaptive.sh" "$@"
-            ;;
+        adaptive) retired_command "adaptive" "shipwright route / delivery evals" ;;
         regression)
             exec "$SCRIPT_DIR/sw-regression.sh" "$@"
             ;;
@@ -375,9 +377,7 @@ main() {
         db)
             exec "$SCRIPT_DIR/sw-db.sh" "$@"
             ;;
-        deps)
-            exec "$SCRIPT_DIR/sw-deps.sh" "$@"
-            ;;
+        deps) retired_command "deps" "Renovate or Dependabot" ;;
         fleet)
             exec "$SCRIPT_DIR/sw-fleet.sh" "$@"
             ;;
@@ -414,9 +414,7 @@ main() {
         heartbeat)
             exec "$SCRIPT_DIR/sw-heartbeat.sh" "$@"
             ;;
-        standup)
-            exec "$SCRIPT_DIR/sw-standup.sh" "$@"
-            ;;
+        standup) retired_command "standup" "shipwright status / shipwright vitals" ;;
         checkpoint)
             exec "$SCRIPT_DIR/sw-checkpoint.sh" "$@"
             ;;
@@ -474,24 +472,16 @@ main() {
         changelog)
             exec "$SCRIPT_DIR/sw-changelog.sh" "$@"
             ;;
-        docs-agent)
-            exec "$SCRIPT_DIR/sw-docs-agent.sh" "$@"
-            ;;
-        doc-fleet)
-            exec "$SCRIPT_DIR/sw-doc-fleet.sh" "$@"
-            ;;
-        release-manager|rm)
-            exec "$SCRIPT_DIR/sw-release-manager.sh" "$@"
-            ;;
+        docs-agent) retired_command "docs-agent" "bun run docs:gen (generated references)" ;;
+        doc-fleet) retired_command "doc-fleet" "bun run docs:gen (generated references)" ;;
+        release-manager|rm) retired_command "release-manager" "shipwright release / shipwright version" ;;
         replay)
             exec "$SCRIPT_DIR/sw-replay.sh" "$@"
             ;;
         review-rerun|rr)
             exec "$SCRIPT_DIR/sw-review-rerun.sh" "$@"
             ;;
-        scale)
-            exec "$SCRIPT_DIR/sw-scale.sh" "$@"
-            ;;
+        scale) retired_command "scale" "shipwright daemon (WorkQueue pool concurrency)" ;;
         swarm)
             exec "$SCRIPT_DIR/sw-swarm.sh" "$@"
             ;;
@@ -537,15 +527,11 @@ main() {
         pr)
             exec "$SCRIPT_DIR/sw-pr-lifecycle.sh" "$@"
             ;;
-        widgets)
-            exec "$SCRIPT_DIR/sw-widgets.sh" "$@"
-            ;;
+        widgets) retired_command "widgets" "shipwright dashboard" ;;
         feedback)
             exec "$SCRIPT_DIR/sw-feedback.sh" "$@"
             ;;
-        eventbus)
-            exec "$SCRIPT_DIR/sw-eventbus.sh" "$@"
-            ;;
+        eventbus) retired_command "eventbus" "Durability RunJournal & Signals" ;;
         evidence|ev)
             exec "$SCRIPT_DIR/sw-evidence.sh" "$@"
             ;;
@@ -564,30 +550,22 @@ main() {
         oversight)
             exec "$SCRIPT_DIR/sw-oversight.sh" "$@"
             ;;
-        code-review)
-            exec "$SCRIPT_DIR/sw-code-review.sh" "$@"
-            ;;
+        code-review) retired_command "code-review" "shipwright evaluate" ;;
         pm)
             exec "$SCRIPT_DIR/sw-pm.sh" "$@"
             ;;
         team-stages)
             exec "$SCRIPT_DIR/sw-team-stages.sh" "$@"
             ;;
-        ux)
-            exec "$SCRIPT_DIR/sw-ux.sh" "$@"
-            ;;
+        ux) retired_command "ux" "shipwright dashboard" ;;
         recruit)
             exec "$SCRIPT_DIR/sw-recruit.sh" "$@"
             ;;
         testgen)
             exec "$SCRIPT_DIR/sw-testgen.sh" "$@"
             ;;
-        e2e)
-            exec "$SCRIPT_DIR/sw-e2e-orchestrator.sh" "$@"
-            ;;
-        security-audit|audit)
-            exec "$SCRIPT_DIR/sw-security-audit.sh" "$@"
-            ;;
+        e2e) retired_command "e2e" "shipwright evaluate / shipwright pipeline" ;;
+        security-audit|audit) retired_command "security-audit" "shipwright evaluate" ;;
         help|--help|-h)
             if [[ "${1:-}" == "--all" || "${1:-}" == "-a" ]]; then
                 show_help_all
