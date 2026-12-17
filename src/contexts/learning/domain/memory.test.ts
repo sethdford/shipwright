@@ -1,0 +1,86 @@
+import { describe, expect, test } from "bun:test";
+import {
+  decayMemoryEntries,
+  emptyRepoMemory,
+  promoteGlobalPatterns,
+  recordFixOutcome,
+  upsertFailureEntry,
+} from "./memory";
+import {
+  detectProjectPatterns,
+  extractArtifactsLearnings,
+  searchWeightedMemory,
+} from "./memory-analysis";
+import { parseMemoryArgs } from "./memory-render";
+
+describe("memory domain", () => {
+  test("detects node/express/jest/esm and rust/go/python project patterns", () => {
+    const node = detectProjectPatterns(
+      JSON.stringify({
+        type: "module",
+        scripts: { test: "jest" },
+        dependencies: { express: "^4.18.0" },
+        devDependencies: { jest: "^29.0.0" },
+      }),
+      ["package.json"],
+    );
+    expect(node.project.type).toBe("node");
+    expect(node.project.framework).toBe("express");
+    expect(node.project.test_runner).toBe("jest");
+    expect(node.conventions.import_style).toBe("esm");
+
+    expect(detectProjectPatterns(null, ["Cargo.toml"]).project.type).toBe("rust");
+    expect(detectProjectPatterns(null, ["go.mod"]).project.type).toBe("go");
+    expect(detectProjectPatterns(null, ["pyproject.toml"]).project.type).toBe("python");
+  });
+
+  test("deduplicates failures, tracks fix outcomes, promotes globals, and decays old entries", () => {
+    let failures = upsertFailureEntry(
+      [],
+      { pattern: "ENOENT db.js", stage: "build" },
+      "2026-01-01T00:00:00Z",
+      100,
+    );
+    failures = upsertFailureEntry(
+      failures,
+      { pattern: "ENOENT db.js", stage: "build" },
+      "2026-01-02T00:00:00Z",
+      200,
+    );
+    failures = upsertFailureEntry(
+      failures,
+      { pattern: "ENOENT db.js", stage: "build" },
+      "2026-01-03T00:00:00Z",
+      300,
+    );
+    expect(failures[0]?.seen_count).toBe(3);
+
+    failures = recordFixOutcome(failures, "ENOENT db.js", true, true, "2026-01-04T00:00:00Z", 400);
+    expect(failures[0]?.times_fix_applied).toBe(1);
+    expect(failures[0]?.times_fix_resolved).toBe(1);
+    expect(failures[0]?.fix_effectiveness_rate).toBe(100);
+
+    const global = promoteGlobalPatterns(failures, { common_patterns: [] }, 3);
+    expect(global.common_patterns.length).toBe(1);
+
+    const snap = { ...emptyRepoMemory("abc123", "acme/app"), failures };
+    const decayed = decayMemoryEntries(snap, 30, 30 * 86_400 + 1000);
+    expect(decayed.failures[0]?.weight).toBe(0.5);
+
+    const hits = searchWeightedMemory(snap, "ENOENT", 500, 5);
+    expect(hits.length).toBe(1);
+  });
+
+  test("extracts artifact learnings and parses memory CLI args", () => {
+    const learned = extractArtifactsLearnings({
+      stateText: "",
+      testLogText: "PASS tests/a.test.js\nTests: 3 passed, 3 total",
+      reviewText: "- **[Bug]** Missing null check",
+      errorLogLines: ['{"type":"test","error":"TypeError: undefined"}'],
+    });
+    expect(learned.failures.length).toBe(1);
+    expect(learned.reviewFindings.length).toBe(1);
+    expect(parseMemoryArgs(["search", "--semantic", "auth"]).ok).toBe(true);
+    expect(parseMemoryArgs(["bogus"]).ok).toBe(false);
+  });
+});

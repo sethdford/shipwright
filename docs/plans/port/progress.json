@@ -345,7 +345,7 @@
     "script": "sw-memory.sh",
     "context": "learning",
     "parity": "scripts/sw-memory-test.sh",
-    "status": "bash"
+    "status": "parity-green"
   },
   {
     "command": "instrument",

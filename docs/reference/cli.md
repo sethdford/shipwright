@@ -541,6 +541,39 @@ Continuous autonomous Claude Code agent loop until goal & tests pass
 shipwright loop <goal> [--max-iterations N] [--test-cmd CMD] [--resume]
 ```
 
+## `memory`
+
+Persistent repo & cross-repo learning, patterns, and stage context injection
+
+```text
+shipwright memory v4.1.0 — Persistent Learning & Context System
+
+USAGE
+  shipwright memory <command> [options]
+
+COMMANDS
+  show                        Display memory for current repo
+  show --global               Display cross-repo learnings
+  search <keyword>            Search memory for keyword
+  search --semantic <query>   Semantic search across memory
+  forget --all                Clear memory for current repo
+  export                      Export memory as JSON
+  import <file>               Import memory from JSON
+  stats                       Show memory size, age, hit rate
+
+PIPELINE INTEGRATION
+  capture <state> <artifacts> Capture pipeline learnings
+  inject <stage_id>           Inject context for a stage
+  pattern <type> [data]       Record a codebase pattern
+  metric <name> <value>       Update a performance baseline
+  decision <type> <summary>   Record a design decision
+  analyze-failure <log> <st>  Analyze failure root cause
+  fix-outcome <pat> <a> <r>   Record fix effectiveness
+  search-weighted <query>     Weighted recency+relevance search (JSON)
+  decay [days]                Decay old failure/decision weights
+  ab-report                   Compare control vs treatment in A/B tests
+```
+
 ## `pause`
 
 Kill switch: pause dispatch on this machine

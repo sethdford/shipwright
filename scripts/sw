@@ -358,7 +358,7 @@ main() {
             exec "$SCRIPT_DIR/sw-autonomous.sh" "$@"
             ;;
         memory)
-            exec "$SCRIPT_DIR/sw-memory.sh" "$@"
+            run_ts memory "$@"
             ;;
         guild) retired_command "guild" "SDK subagents via shipwright pipeline" ;;
         instrument)
