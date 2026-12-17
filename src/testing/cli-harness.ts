@@ -11,7 +11,7 @@ import type { LineChannel, RepoModelPorts, RoutingPorts } from "../contexts/inte
 import type { MemoryCliPort } from "../contexts/learning";
 import type { ObservabilityPorts } from "../contexts/observability";
 import type { DaemonPorts, SafetyPorts } from "../contexts/orchestration";
-import type { AcceptancePorts, DecomposePort } from "../contexts/planning";
+import type { AcceptancePorts, DecomposePort, TriagePort } from "../contexts/planning";
 import type { EnvPorts } from "../contexts/platform";
 import type { BenchFactory, ProofPorts, QualityPorts, VerifierPorts } from "../contexts/quality";
 import type { FileReader } from "../shared/kernel/ports";
@@ -61,6 +61,7 @@ export interface HarnessPorts {
   readonly pipeline?: PipelinePorts;
   readonly decompose?: DecomposePort;
   readonly memory?: MemoryCliPort;
+  readonly triage?: TriagePort;
 }
 
 /** A command context. Each port getter throws unless the test gave it (commands that use none need none). */
@@ -97,5 +98,6 @@ export function commandContext(
     pipeline: given(ports.pipeline, "pipeline ports"),
     decompose: given(ports.decompose, "decompose ports"),
     memory: given(ports.memory, "memory ports"),
+    triage: given(ports.triage, "triage ports"),
   };
 }

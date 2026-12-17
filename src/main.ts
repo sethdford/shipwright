@@ -15,6 +15,7 @@ import { GhOpenIssues } from "./adapters/github/gh-open-issues";
 import { GhPauseLabel } from "./adapters/github/gh-pause-label";
 import { GhPullRequests } from "./adapters/github/gh-pull-requests";
 import { GhRunHistory } from "./adapters/github/gh-run-history";
+import { GhTriagePort } from "./adapters/github/gh-triage-port";
 import { buildObservabilityPorts } from "./adapters/observability/build-observability-ports";
 import { buildDaemonPorts } from "./adapters/orchestration/build-daemon-ports";
 import { resolvePaths } from "./adapters/paths";
@@ -189,6 +190,27 @@ function topLevel(
   return undefined;
 }
 
+function buildMemoryPort(
+  env: Readonly<Record<string, string | undefined>>,
+  durability: () => Durability,
+): DurabilityMemoryCliStore {
+  return new DurabilityMemoryCliStore(
+    durability(),
+    new BunProcessRunner(),
+    () => process.cwd(),
+    resolvePaths(env).home,
+  );
+}
+
+function buildTriagePort(
+  env: Readonly<Record<string, string | undefined>>,
+  durability: () => Durability,
+): GhTriagePort {
+  const runner = new BunProcessRunner();
+  const dur = durability();
+  return new GhTriagePort(runner, new GhGithubWriter(runner, dur.sideEffects), dur, env);
+}
+
 /** Ports every command run gets that main() does not take as parameters; each builds on first use. */
 function sharedPorts(
   env: Readonly<Record<string, string | undefined>>,
@@ -217,15 +239,8 @@ function sharedPorts(
       buildPipelinePorts(env, durability(), () => process.cwd(), join(import.meta.dir, "..")),
     ),
     decompose: once(() => new DurabilityDecomposePort(durability(), new BunProcessRunner(), env)),
-    memory: once(
-      () =>
-        new DurabilityMemoryCliStore(
-          durability(),
-          new BunProcessRunner(),
-          () => process.cwd(),
-          resolvePaths(env).home,
-        ),
-    ),
+    memory: once(() => buildMemoryPort(env, durability)),
+    triage: once(() => buildTriagePort(env, durability)),
   };
 }
 

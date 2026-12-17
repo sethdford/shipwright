@@ -541,7 +541,7 @@ main() {
             exec "$SCRIPT_DIR/sw-otel.sh" "$@"
             ;;
         triage)
-            exec "$SCRIPT_DIR/sw-triage.sh" "$@"
+            run_ts triage "$@"
             ;;
         pipeline-composer|composer)
             exec "$SCRIPT_DIR/sw-pipeline-composer.sh" "$@"

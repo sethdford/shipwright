@@ -923,6 +923,27 @@ EXIT CODES
   3  no attempt was good enough
 ```
 
+## `triage`
+
+Intelligent issue labeling, prioritization, and team recommendation
+
+```text
+shipwright triage — Intelligent Issue Labeling & Prioritization
+
+USAGE
+  shipwright triage <subcommand> [options]
+
+SUBCOMMANDS
+  analyze [--ai] <issue>  Analyze issue and suggest labels (outputs JSON)
+  analyze --text <text>   Classify arbitrary issue text offline (outputs JSON)
+  label <issue>           Apply suggested labels to issue
+  prioritize              Score and rank all open issues by priority
+  team <issue>            Recommend team size & pipeline template
+  batch                   Analyze + label all unlabeled open issues
+  report                  Show triage statistics (type, complexity, priority)
+  help                    Show this help message
+```
+
 ## `verify`
 
 Merge verifier: predict whether a change will merge, and gate PRs on it

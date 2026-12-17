@@ -28,6 +28,7 @@ import { scorecardCommand } from "./scorecard";
 import { statusCommand } from "./status";
 import { stewardCommand } from "./steward";
 import { tournamentCommand } from "./tournament";
+import { triageCommand } from "./triage";
 import { verifyCommand } from "./verify";
 import { vitalsCommand } from "./vitals";
 import { worktreeCommand } from "./worktree";
@@ -67,6 +68,7 @@ export const commands: readonly Command[] = [
   pipelineCommand,
   decomposeCommand,
   memoryCommand,
+  triageCommand,
 ];
 
 export function findCommand(

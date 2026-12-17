@@ -122,6 +122,7 @@ flowchart LR
   adapters_github --> integrations
   adapters_github --> kernel
   adapters_github --> orchestration
+  adapters_github --> planning
   adapters_github --> quality
   adapters_observability --> adapters
   adapters_observability --> adapters_process

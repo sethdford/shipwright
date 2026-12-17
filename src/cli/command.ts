@@ -15,7 +15,7 @@ import type {
 import type { MemoryCliPort } from "../contexts/learning";
 import type { ObservabilityPorts } from "../contexts/observability";
 import type { DaemonPorts, SafetyPorts } from "../contexts/orchestration";
-import type { AcceptancePorts, DecomposePort } from "../contexts/planning";
+import type { AcceptancePorts, DecomposePort, TriagePort } from "../contexts/planning";
 import type { EnvPorts } from "../contexts/platform";
 import type { BenchFactory, ProofPorts, QualityPorts, VerifierPorts } from "../contexts/quality";
 import type { FileReader } from "../shared/kernel/ports";
@@ -74,6 +74,8 @@ export interface CommandContext {
   readonly decompose: () => DecomposePort;
   /** Persistent repo/global learning store for `shipwright memory`, built on first call. */
   readonly memory: () => MemoryCliPort;
+  /** Issue triage and team recommendation ports for `shipwright triage`, built on first call. */
+  readonly triage: () => TriagePort;
 }
 
 /** Metadata is the single source for help text and docs/reference/cli.md. */
