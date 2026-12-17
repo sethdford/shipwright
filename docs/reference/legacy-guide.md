@@ -743,7 +743,7 @@ Most commands are bash. The dashboard server and the commands routed through `ru
 
 | File | Lines | Purpose |
 | --- | ---: | --- |
-| `scripts/sw-activity-test.sh` | 222 | Validate live agent activity stream |
+| `scripts/sw-activity-test.sh` | 153 | Validate live agent activity stream |
 | `scripts/sw-adapters-test.sh` | 198 | Structural/smoke tests for terminal & deploy |
 | `scripts/sw-adaptive-test.sh` | 209 | Validate data-driven pipeline tuning |
 | `scripts/sw-adversarial-review-test.sh` | 268 | Adversarial Review Stage Tests |
