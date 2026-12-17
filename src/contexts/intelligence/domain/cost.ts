@@ -114,8 +114,8 @@ export type CostCommandRequest =
 
 export function resolveModelTier(model: string): ModelTier {
   const m = model.trim().toLowerCase();
-  if (m === "opus" || m.startsWith("claude-opus-")) return "opus";
-  if (m === "haiku" || m.startsWith("claude-haiku-")) return "haiku";
+  if (/(?:^|-)opus(?:-|$)/.test(m)) return "opus";
+  if (/(?:^|-)haiku(?:-|$)/.test(m)) return "haiku";
   return "sonnet";
 }
 
