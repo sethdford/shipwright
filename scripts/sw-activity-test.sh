@@ -21,6 +21,10 @@ setup_env() {
     for cmd in jq date wc cat grep sed awk sort mkdir rm mv cp mktemp basename dirname printf tr cut head tail tee touch find ls tac shasum; do
         command -v "$cmd" &>/dev/null && ln -sf "$(command -v "$cmd")" "$TEST_TEMP_DIR/bin/$cmd"
     done
+    if [[ ! -x "$TEST_TEMP_DIR/bin/tac" ]]; then
+        printf '#!/usr/bin/env bash\nexec tail -r "$@"\n' > "$TEST_TEMP_DIR/bin/tac"
+        chmod +x "$TEST_TEMP_DIR/bin/tac"
+    fi
 
     # Mock git
     cat > "$TEST_TEMP_DIR/bin/git" <<'MOCKEOF'
