@@ -896,7 +896,7 @@ Most commands are bash. The dashboard server and the commands routed through `ru
 | `scripts/sw-trace-test.sh` | 144 | E2E traceability (Issue → Commit → PR → Deploy) |
 | `scripts/sw-tracker-providers-test.sh` | 553 | Unit tests for GitHub, Linear, |
 | `scripts/sw-tracker-test.sh` | 537 | Validate tracker router, providers, and |
-| `scripts/sw-triage-test.sh` | 254 | Intelligent Issue Labeling & Prioritization |
+| `scripts/sw-triage-test.sh` | 199 | Intelligent Issue Labeling & Prioritization |
 | `scripts/sw-upgrade-test.sh` | 335 | Validate upgrade detection and apply |
 | `scripts/sw-webhook-test.sh` | 168 | GitHub Webhook Receiver tests |
 | `scripts/sw-worktree-test.sh` | 149 | Git worktree management for agent isolation |
