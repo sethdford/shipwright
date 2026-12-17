@@ -523,7 +523,7 @@ main() {
             exec "$SCRIPT_DIR/sw-github-app.sh" "$@"
             ;;
         decompose)
-            exec "$SCRIPT_DIR/sw-decompose.sh" "$@"
+            run_ts decompose "$@"
             ;;
         discovery)
             exec "$SCRIPT_DIR/sw-discovery.sh" "$@"

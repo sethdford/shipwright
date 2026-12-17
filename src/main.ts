@@ -30,6 +30,7 @@ import {
   durabilitySession,
 } from "./adapters/state/build-durable-ports";
 import { DurabilityCostStore } from "./adapters/state/durability-cost-store";
+import { DurabilityDecomposePort } from "./adapters/state/durability-decompose-port";
 import { FilePauseFlag } from "./adapters/state/file-pause-flag";
 import { JsonCostLedger } from "./adapters/state/json-cost-ledger";
 import { LedgerSpend } from "./adapters/state/ledger-spend";
@@ -214,6 +215,7 @@ function sharedPorts(
     pipeline: once(() =>
       buildPipelinePorts(env, durability(), () => process.cwd(), join(import.meta.dir, "..")),
     ),
+    decompose: once(() => new DurabilityDecomposePort(durability(), new BunProcessRunner(), env)),
   };
 }
 

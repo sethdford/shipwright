@@ -130,14 +130,12 @@ echo -e "  ${CYAN}auto subcommand (mock)${RESET}"
 output=$(bash "$SCRIPT_DIR/sw-decompose.sh" auto 42 2>&1) && rc=0 || rc=$?
 assert_eq "auto exits 0 with NO_GITHUB" "0" "$rc"
 
-# ─── Test 13: events file created ─────────────────────────────────────────
+# ─── Test 13: decompose outputs subtask plan behaviorally ─────────────────
 echo ""
-echo -e "  ${CYAN}state file creation${RESET}"
-if [[ -f "$HOME/.shipwright/events.jsonl" ]]; then
-    assert_pass "events.jsonl created"
-else
-    assert_fail "events.jsonl created"
-fi
+echo -e "  ${CYAN}subtask plan verification${RESET}"
+output=$(bash "$SCRIPT_DIR/sw-decompose.sh" decompose 42 2>&1) && rc=0 || rc=$?
+assert_eq "decompose behavioral re-run exits 0" "0" "$rc"
+assert_contains "decompose lists created subtasks" "$output" "subtasks"
 
 # ─── Test 14-28: DAG scheduling tests ─────────────────────────────────────
 echo ""

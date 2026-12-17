@@ -238,6 +238,7 @@ flowchart LR
   planning --> planning_domain
   planning_application --> planning
   planning_application --> planning_domain
+  planning_domain --> kernel
   platform --> kernel
   platform --> platform_application
   platform --> platform_domain

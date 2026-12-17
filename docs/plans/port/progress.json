@@ -663,7 +663,7 @@
     "script": "sw-decompose.sh",
     "context": "planning",
     "parity": "scripts/sw-decompose-test.sh",
-    "status": "bash"
+    "status": "parity-green"
   },
   {
     "command": "discovery",
