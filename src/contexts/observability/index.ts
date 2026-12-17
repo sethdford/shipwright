@@ -1,6 +1,34 @@
+export { runDora } from "./application/dora";
 export { type LogsOutput, runLogs } from "./application/logs";
 export { collectStatusHuman, collectStatusJson } from "./application/status";
 export { computeVitalsReport, runVitals } from "./application/vitals";
+export {
+  type AiMetrics,
+  classifyDoraBand,
+  computeAiMetrics,
+  computeDoraWindow,
+  computeDxMetrics,
+  type DoraBand,
+  type DoraEvent,
+  type DoraMetricKey,
+  type DoraPeriodMetrics,
+  type DoraRequest,
+  type DxMetrics,
+  doraTrendArrow,
+  type ParseDoraResult,
+  parseDoraArgs,
+  type TrendArrow,
+} from "./domain/dora";
+export {
+  type DoraTrendRow,
+  formatUtcWeekday,
+  renderAiMetrics,
+  renderDoraComparison,
+  renderDoraDashboard,
+  renderDoraExport,
+  renderDoraTrends,
+  renderDxMetrics,
+} from "./domain/dora-render";
 export {
   countLines,
   formatCaptureTimestamp,
@@ -67,6 +95,7 @@ export {
 } from "./domain/vitals";
 export { renderVitalsDashboard } from "./domain/vitals-render";
 export type {
+  DoraStore,
   LogFileInfo,
   LogsStore,
   LogTeamSummary,

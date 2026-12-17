@@ -5,6 +5,7 @@ import { statusCommand } from "./status";
 
 function fakeObs(): ObservabilityPorts {
   return {
+    dora: {} as ObservabilityPorts["dora"],
     logs: {} as ObservabilityPorts["logs"],
     status: {
       listTmuxWindows: async () => [],

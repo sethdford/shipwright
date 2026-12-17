@@ -1,0 +1,219 @@
+/** Pure DORA, DX, and AI performance metrics domain logic for `shipwright dora` (F1 pure). */
+
+export type DoraBand = "Elite" | "High" | "Medium" | "Low" | "Unknown";
+export type DoraMetricKey = "lead_time" | "deploy_frequency" | "cfr" | "mttr" | "rework_rate";
+export type TrendArrow = "↑" | "↓" | "→";
+
+export interface DoraEvent {
+  readonly type: string;
+  readonly tsEpoch: number;
+  readonly result?: string;
+  readonly durationS?: number;
+  readonly issueId?: string;
+  readonly iterationNum?: number;
+  readonly costUsd?: number;
+  readonly amountUsd?: number;
+  readonly selfHealCycles?: number;
+}
+
+export interface DoraPeriodMetrics {
+  readonly deployFreq: number;
+  readonly cycleTimeHours: number;
+  readonly cfr: number;
+  readonly mttrHours: number;
+  readonly reworkRate: number;
+  readonly total: number;
+}
+
+export interface DxMetrics {
+  readonly ftpRate: number;
+  readonly avgIterations: number;
+  readonly costPerIssue: number;
+  readonly totalRuns: number;
+}
+
+export interface AiMetrics {
+  readonly cacheHitRate: number;
+  readonly cacheTotal: number;
+  readonly predictionAccuracy: number;
+  readonly totalPredictions: number;
+  readonly modelRoutingSavings: number;
+}
+
+export type DoraRequest =
+  | { readonly subcommand: "show" }
+  | { readonly subcommand: "dx" }
+  | { readonly subcommand: "ai" }
+  | { readonly subcommand: "trends"; readonly days: number }
+  | { readonly subcommand: "compare"; readonly currentDays: number; readonly previousDays: number }
+  | { readonly subcommand: "export" };
+
+export type ParseDoraResult =
+  | { readonly ok: true; readonly kind: "help" }
+  | { readonly ok: true; readonly kind: "run"; readonly request: DoraRequest }
+  | { readonly ok: false; readonly error: string };
+
+const floorDec = (n: number, decimals: number): number => {
+  const factor = 10 ** decimals;
+  return Math.floor(n * factor + 1e-9) / factor;
+};
+
+function parsePositiveInt(raw: string | undefined, fallback: number): number {
+  if (!raw) return fallback;
+  const n = Number.parseInt(raw, 10);
+  return Number.isFinite(n) && n > 0 ? n : fallback;
+}
+
+export function parseDoraArgs(args: readonly string[]): ParseDoraResult {
+  const cmd = args[0] ?? "show";
+  switch (cmd) {
+    case "show":
+      return { ok: true, kind: "run", request: { subcommand: "show" } };
+    case "dx":
+      return { ok: true, kind: "run", request: { subcommand: "dx" } };
+    case "ai":
+      return { ok: true, kind: "run", request: { subcommand: "ai" } };
+    case "trends":
+      return {
+        ok: true,
+        kind: "run",
+        request: { subcommand: "trends", days: parsePositiveInt(args[1], 7) },
+      };
+    case "compare":
+      return {
+        ok: true,
+        kind: "run",
+        request: {
+          subcommand: "compare",
+          currentDays: parsePositiveInt(args[1], 7),
+          previousDays: parsePositiveInt(args[2], 7),
+        },
+      };
+    case "export":
+      return { ok: true, kind: "run", request: { subcommand: "export" } };
+    case "help":
+    case "--help":
+    case "-h":
+      return { ok: true, kind: "help" };
+    default:
+      return { ok: false, error: `Unknown command: ${cmd}` };
+  }
+}
+
+export function classifyDoraBand(metric: DoraMetricKey | string, value: number): DoraBand {
+  switch (metric) {
+    case "lead_time":
+      return value <= 1 ? "Elite" : value <= 7 ? "High" : value <= 30 ? "Medium" : "Low";
+    case "deploy_frequency":
+      return value >= 7 ? "Elite" : value >= 1 ? "High" : value >= 0.3 ? "Medium" : "Low";
+    case "cfr":
+      return value <= 15 ? "Elite" : value <= 30 ? "High" : value <= 45 ? "Medium" : "Low";
+    case "mttr":
+      return value <= 1 ? "Elite" : value <= 24 ? "High" : value <= 168 ? "Medium" : "Low";
+    case "rework_rate":
+      return value <= 5 ? "Elite" : value <= 15 ? "High" : value <= 30 ? "Medium" : "Low";
+    default:
+      return "Unknown";
+  }
+}
+
+export function doraTrendArrow(
+  current: number,
+  previous: number,
+  _metric: DoraMetricKey | string,
+): TrendArrow {
+  if (previous === 0) return "→";
+  const pctChange = (current - previous) / previous;
+  if (pctChange > 0.05) return "↑";
+  if (pctChange < -0.05) return "↓";
+  return "→";
+}
+
+function computeMttrSeconds(completed: readonly DoraEvent[]): number {
+  const sorted = [...completed].sort((a, b) => a.tsEpoch - b.tsEpoch);
+  const recoveries: number[] = [];
+  for (let i = 0; i < sorted.length; i++) {
+    const cur = sorted[i];
+    if (cur?.result !== "failure" || !cur.tsEpoch) continue;
+    const next = sorted.slice(i + 1).find((e) => e.result === "success" && e.tsEpoch > 0);
+    if (next) recoveries.push(next.tsEpoch - cur.tsEpoch);
+  }
+  if (recoveries.length === 0) return 0;
+  return Math.floor(recoveries.reduce((sum, v) => sum + v, 0) / recoveries.length);
+}
+
+export function computeDoraWindow(
+  events: readonly DoraEvent[],
+  nowEpochSec: number,
+  windowDays = 7,
+  offsetDays = 0,
+): DoraPeriodMetrics {
+  const windowEnd = nowEpochSec - offsetDays * 86_400;
+  const windowStart = windowEnd - windowDays * 86_400;
+  const inWindow = events.filter((e) => e.tsEpoch >= windowStart && e.tsEpoch < windowEnd);
+  const completed = inWindow.filter((e) => e.type === "pipeline.completed");
+  const total = completed.length;
+  const successes = completed.filter((e) => e.result === "success");
+  const failures = completed.filter((e) => e.result === "failure");
+  const deployFreq = total > 0 ? (successes.length * 7) / windowDays : 0;
+  const durations = successes.map((e) => e.durationS ?? 0).sort((a, b) => a - b);
+  const medianDurationS =
+    durations.length > 0 ? (durations[Math.floor(durations.length / 2)] ?? 0) : 0;
+  const cfr = total > 0 ? (failures.length / total) * 100 : 0;
+  const mttrS = computeMttrSeconds(completed);
+  const reworked = completed.filter((e) => (e.selfHealCycles ?? 0) > 0).length;
+  const reworkRate = total > 0 ? (reworked / total) * 100 : 0;
+  return {
+    deployFreq: floorDec(deployFreq, 2),
+    cycleTimeHours: medianDurationS / 3600,
+    cfr: floorDec(cfr, 1),
+    mttrHours: mttrS / 3600,
+    reworkRate: floorDec(reworkRate, 1),
+    total,
+  };
+}
+
+export function computeDxMetrics(events: readonly DoraEvent[]): DxMetrics {
+  const completed = events.filter((e) => e.type === "pipeline.completed");
+  const iterations = events.filter((e) => e.type === "build.iteration");
+  const totalRuns = completed.length;
+  const byIssue = new Map<string, number>();
+  for (const e of completed) {
+    const k = e.issueId ?? "__none__";
+    byIssue.set(k, (byIssue.get(k) ?? 0) + 1);
+  }
+  const singlePass = [...byIssue.values()].filter((count) => count === 1).length;
+  const ftpRate = totalRuns > 0 ? (singlePass / totalRuns) * 100 : 0;
+  const avgIterations =
+    iterations.length > 0
+      ? iterations.reduce((s, e) => s + (e.iterationNum ?? 0), 0) / iterations.length
+      : 1;
+  const totalCost = completed.reduce((s, e) => s + (e.costUsd ?? 0), 0);
+  const costPerIssue = totalRuns > 0 ? totalCost / totalRuns : 0;
+  return {
+    ftpRate: floorDec(ftpRate, 1),
+    avgIterations: floorDec(avgIterations, 2),
+    costPerIssue: floorDec(costPerIssue, 2),
+    totalRuns,
+  };
+}
+
+export function computeAiMetrics(events: readonly DoraEvent[]): AiMetrics {
+  const hits = events.filter((e) => e.type === "intelligence.cache_hit").length;
+  const misses = events.filter((e) => e.type === "intelligence.cache_miss").length;
+  const cacheTotal = hits + misses;
+  const cacheHitRate = cacheTotal > 0 ? (hits / cacheTotal) * 100 : 0;
+  const predictions = events.filter((e) => e.type === "intelligence.prediction").length;
+  const accurate = events.filter((e) => e.result === "accurate").length;
+  const predAcc = predictions > 0 ? (accurate / predictions) * 100 : 0;
+  const savings = events
+    .filter((e) => e.type === "cost.savings")
+    .reduce((s, e) => s + (e.amountUsd ?? 0), 0);
+  return {
+    cacheHitRate: floorDec(cacheHitRate, 1),
+    cacheTotal,
+    predictionAccuracy: floorDec(predAcc, 1),
+    totalPredictions: predictions,
+    modelRoutingSavings: floorDec(savings, 2),
+  };
+}

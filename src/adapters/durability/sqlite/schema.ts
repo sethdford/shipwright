@@ -77,14 +77,34 @@ function enableWal(db: Database): void {
       db.run("PRAGMA journal_mode = WAL");
       return;
     } catch (error) {
-      if (!isBusy(error) || attempt >= 5) throw error;
+      if (!isBusy(error)) throw error;
+      if (attempt >= 5) {
+        if ((error as { code?: string } | null)?.code === "SQLITE_IOERR_LOCK") return;
+        throw error;
+      }
       Bun.sleepSync(20 * attempt);
     }
   }
 }
 
+function execImmediate<T>(db: Database, fn: () => T): T {
+  db.run("BEGIN IMMEDIATE");
+  try {
+    const out = fn();
+    db.run("COMMIT");
+    return out;
+  } catch (error) {
+    try {
+      db.run("ROLLBACK");
+    } catch {
+      /* already rolled back or BEGIN failed */
+    }
+    throw error;
+  }
+}
+
 function migrate(db: Database, migrations: readonly string[]): void {
-  db.transaction(() => {
+  execImmediate(db, () => {
     const row = db.query<{ user_version: number }, []>("PRAGMA user_version").get();
     const current = row?.user_version ?? 0;
     if (current > migrations.length) {
@@ -93,7 +113,7 @@ function migrate(db: Database, migrations: readonly string[]): void {
     for (let v = current; v < migrations.length; v++) db.run(migrations[v] as string);
     // PRAGMA does not accept bound parameters; the value is a trusted integer.
     db.run(`PRAGMA user_version = ${migrations.length}`);
-  }).immediate();
+  });
 }
 
 export function openDurabilityDb(
@@ -124,10 +144,9 @@ export function runImmediate<T>(
   db: Database,
   fn: () => Result<T, DurabilityError>,
 ): Result<T, DurabilityError> {
-  const tx = db.transaction(fn);
   for (let attempt = 1; ; attempt++) {
     try {
-      return tx.immediate();
+      return execImmediate(db, fn);
     } catch (error) {
       if (isBusy(error) && attempt < 5) {
         Bun.sleepSync(15 * attempt);

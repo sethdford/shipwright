@@ -4,6 +4,7 @@ import { benchCommand } from "./bench";
 import { breakerCommand } from "./breaker";
 import { budgetCommand } from "./budget";
 import { daemonCommand } from "./daemon";
+import { doraCommand } from "./dora";
 import { envCommand } from "./env";
 import { evalCommand } from "./eval";
 import { failureCommand } from "./failure";
@@ -52,6 +53,7 @@ export const commands: readonly Command[] = [
   logsCommand,
   statusCommand,
   vitalsCommand,
+  doraCommand,
   daemonCommand,
   loopCommand,
   pipelineCommand,

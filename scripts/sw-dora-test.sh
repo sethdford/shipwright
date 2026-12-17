@@ -92,43 +92,11 @@ print_test_header "shipwright dora test"
 echo -e "${DIM}  ══════════════════════════════════════════${RESET}"
 echo ""
 
-# ─── 1. Script Safety ────────────────────────────────────────────────────────
-echo -e "${BOLD}Script Safety${RESET}"
+# ─── 1. Default Subcommand ───────────────────────────────────────────────────
+echo -e "${BOLD}Default Subcommand${RESET}"
 
-_src=$(cat "$SCRIPT_DIR/sw-dora.sh")
-
-_count=$(printf '%s\n' "$_src" | grep -cF 'set -euo pipefail' 2>/dev/null) || true
-if [[ "${_count:-0}" -gt 0 ]]; then
-    assert_pass "set -euo pipefail present"
-else
-    assert_fail "set -euo pipefail present"
-fi
-
-_count=$(printf '%s\n' "$_src" | grep -cF 'trap' 2>/dev/null) || true
-if [[ "${_count:-0}" -gt 0 ]]; then
-    assert_pass "ERR trap present"
-else
-    assert_fail "ERR trap present"
-fi
-
-_count=$(printf '%s\n' "$_src" | grep -c 'if \[\[ "\${BASH_SOURCE\[0\]}" == "\$0" \]\]' 2>/dev/null) || true
-if [[ "${_count:-0}" -gt 0 ]]; then
-    assert_pass "source guard uses if/then/fi pattern"
-else
-    assert_fail "source guard uses if/then/fi pattern"
-fi
-
-echo ""
-
-# ─── 2. VERSION ──────────────────────────────────────────────────────────────
-echo -e "${BOLD}Version${RESET}"
-
-_count=$(printf '%s\n' "$_src" | grep -c '^VERSION=' 2>/dev/null) || true
-if [[ "${_count:-0}" -gt 0 ]]; then
-    assert_pass "VERSION variable defined"
-else
-    assert_fail "VERSION variable defined"
-fi
+default_out=$(bash "$SUT" 2>&1) || true
+assert_contains "default invocation renders DORA Metrics dashboard" "$default_out" "DORA Metrics"
 
 echo ""
 
@@ -216,21 +184,38 @@ assert_contains "compare displays Period Comparison" "$compare_out" "Period Comp
 
 echo ""
 
-# ─── 11. DORA Band Classification ───────────────────────────────────────────
-echo -e "${BOLD}DORA Band Classification${RESET}"
+# ─── 11. Seeded Events Behavioral Parity (Bands, Trends, DX, AI, Export) ────
+echo -e "${BOLD}Seeded Events Behavioral Parity${RESET}"
 
-assert_contains "classify_band function defined" "$_src" "classify_band"
-assert_contains "Elite band classification" "$_src" "Elite"
-assert_contains "High band classification" "$_src" "High"
-assert_contains "Medium band classification" "$_src" "Medium"
-assert_contains "Low band classification" "$_src" "Low"
+now_e=$(date +%s)
+cat > "$HOME/.shipwright/events.jsonl" <<EOF
+{"type":"pipeline.completed","ts_epoch":$((now_e - 7200)),"result":"failure","duration_s":1800,"issue_id":"1","cost_usd":1.5}
+{"type":"pipeline.completed","ts_epoch":$((now_e - 3600)),"result":"success","duration_s":3600,"issue_id":"1","cost_usd":2.5}
+{"type":"pipeline.completed","ts_epoch":$((now_e - 1800)),"result":"success","duration_s":1800,"issue_id":"2","cost_usd":1.0}
+{"type":"build.iteration","ts_epoch":$((now_e - 1900)),"iteration_num":2}
+{"type":"intelligence.cache_hit","ts_epoch":$((now_e - 1000))}
+{"type":"intelligence.cache_miss","ts_epoch":$((now_e - 900))}
+{"type":"intelligence.prediction","ts_epoch":$((now_e - 800)),"result":"accurate"}
+{"type":"cost.savings","ts_epoch":$((now_e - 700)),"amount_usd":3.25}
+EOF
 
-echo ""
+seeded_show=$(bash "$SUT" show 2>&1) || true
+assert_contains "seeded show computes 3 pipeline runs" "$seeded_show" "3 pipeline runs"
+assert_contains "seeded show classifies High deploy frequency band" "$seeded_show" "High"
+assert_contains "seeded show classifies Elite lead time band" "$seeded_show" "Elite"
 
-# ─── 12. Trend Arrows ───────────────────────────────────────────────────────
-echo -e "${BOLD}Trend Arrows${RESET}"
+seeded_dx=$(bash "$SUT" dx 2>&1) || true
+assert_contains "seeded dx displays First-Time Pass Rate" "$seeded_dx" "First-Time Pass Rate"
+assert_contains "seeded dx displays Cost per Issue" "$seeded_dx" "Cost per Issue"
 
-assert_contains "trend_arrow function defined" "$_src" "trend_arrow"
+seeded_ai=$(bash "$SUT" ai 2>&1) || true
+assert_contains "seeded ai displays 50.0% cache hit rate" "$seeded_ai" "50.0"
+assert_contains "seeded ai displays routing savings 3.25" "$seeded_ai" "3.25"
+
+seeded_export=$(bash "$SUT" export 2>&1) || true
+assert_eq "seeded export total_runs is 3" "3" "$(printf '%s\n' "$seeded_export" | jq -r '.current_period.total_runs')"
+assert_eq "seeded export cfr is 33.3" "33.3" "$(printf '%s\n' "$seeded_export" | jq -r '.current_period.cfr')"
+assert_eq "seeded export deploy_freq is 2" "2" "$(printf '%s\n' "$seeded_export" | jq -r '.current_period.deploy_freq')"
 
 echo ""
 
