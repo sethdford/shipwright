@@ -842,7 +842,7 @@ Most commands are bash. The dashboard server and the commands routed through `ru
 | `scripts/sw-loop-test.sh` | 713 | Validate continuous agent loop harness |
 | `scripts/sw-memory-discovery-e2e-test.sh` | 410 | Memory & Discovery E2E Test |
 | `scripts/sw-memory-effectiveness-test.sh` | 498 | Unit tests |
-| `scripts/sw-memory-test.sh` | 905 | Unit tests for memory system & cost tracking |
+| `scripts/sw-memory-test.sh` | 700 | Unit tests for memory system & cost tracking |
 | `scripts/sw-mission-control-test.sh` | 154 | Validate mission control dashboard |
 | `scripts/sw-mutation-executor-test.sh` | 342 | Mutation Testing Engine Test Suite |
 | `scripts/sw-otel-test.sh` | 147 | OpenTelemetry observability |
