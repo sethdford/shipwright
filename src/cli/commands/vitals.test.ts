@@ -8,6 +8,7 @@ function fakeObs(): ObservabilityPorts {
     activity: {} as ObservabilityPorts["activity"],
     dora: {} as ObservabilityPorts["dora"],
     logs: {} as ObservabilityPorts["logs"],
+    ps: {} as ObservabilityPorts["ps"],
     status: {} as ObservabilityPorts["status"],
     vitals: {
       defaultStateFile: "/repo/.claude/pipeline-state.md",

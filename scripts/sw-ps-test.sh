@@ -78,65 +78,11 @@ echo ""
 print_test_header "Shipwright PS Test Suite"
 echo ""
 
-# ─── 1. Script Safety ─────────────────────────────────────────────────────────
-echo -e "${BOLD}  Script Safety${RESET}"
-
-if grep -q 'set -euo pipefail' "$SRC"; then
-    assert_pass "set -euo pipefail present"
-else
-    assert_fail "set -euo pipefail present"
-fi
-
-if grep -q "bootstrap.sh" "$SRC" || grep >/dev/null "trap.*ERR" "$SRC"; then
-    assert_pass "ERR trap present (via bootstrap or inline)"
-else
-    assert_fail "ERR trap present (via bootstrap or inline)"
-fi
-
-if grep -q '^VERSION=' "$SRC"; then
-    assert_pass "VERSION variable defined"
-else
-    assert_fail "VERSION variable defined"
-fi
-
-ver=$(grep -m1 '^VERSION=' "$SRC" | sed 's/VERSION="//' | sed 's/"//')
-if [[ "$ver" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
-    assert_pass "VERSION is semver: $ver"
-else
-    assert_fail "VERSION is semver" "got: $ver"
-fi
-
-echo ""
-
-# ─── 2. Function Definitions ─────────────────────────────────────────────────
-echo -e "${BOLD}  Function Definitions${RESET}"
-
-if grep -q 'format_idle()' "$SRC"; then
-    assert_pass "format_idle() defined"
-else
-    assert_fail "format_idle() defined"
-fi
-
-if grep -q 'get_status()' "$SRC"; then
-    assert_pass "get_status() defined"
-else
-    assert_fail "get_status() defined"
-fi
-
-if grep -q 'status_display()' "$SRC"; then
-    assert_pass "status_display() defined"
-else
-    assert_fail "status_display() defined"
-fi
-
-echo ""
-
-# ─── 3. No tmux → Graceful Output ────────────────────────────────────────────
+# ─── 1. No tmux → Graceful Output ────────────────────────────────────────────
 echo -e "${BOLD}  No tmux Sessions${RESET}"
 
 setup_env
 
-# Mock tmux to return nothing (no agent sessions)
 cat > "$TEST_TEMP_DIR/bin/tmux" <<'MOCKEOF'
 #!/usr/bin/env bash
 case "${1:-}" in
@@ -150,13 +96,13 @@ chmod +x "$TEST_TEMP_DIR/bin/tmux"
 ps_output=$(bash "$SRC" 2>&1) || true
 assert_contains "shows no-agents message" "$ps_output" "No Claude team windows found"
 assert_contains "suggests starting session" "$ps_output" "shipwright session"
+assert_contains "shows empty summary" "$ps_output" "No active agents."
 
 echo ""
 
-# ─── 4. With Agent Sessions ──────────────────────────────────────────────────
+# ─── 2. With Agent Sessions ──────────────────────────────────────────────────
 echo -e "${BOLD}  With Agent Sessions${RESET}"
 
-# Mock tmux to return agent panes
 cat > "$TEST_TEMP_DIR/bin/tmux" <<'MOCKEOF'
 #!/usr/bin/env bash
 case "${1:-}" in
@@ -176,14 +122,16 @@ assert_contains "shows team window name" "$ps_agents_output" "claude-team"
 assert_contains "shows AGENT header" "$ps_agents_output" "AGENT"
 assert_contains "shows PID header" "$ps_agents_output" "PID"
 assert_contains "shows STATUS header" "$ps_agents_output" "STATUS"
-assert_contains "shows summary counts" "$ps_agents_output" "running"
+assert_contains "shows running summary count" "$ps_agents_output" "2 running"
+assert_contains "shows idle summary count" "$ps_agents_output" "1 idle"
+assert_contains "shows total count" "$ps_agents_output" "(3 total)"
+assert_contains "displays stable pane IDs" "$ps_agents_output" "%1"
 
 echo ""
 
-# ─── 5. Filters Non-Claude Windows ───────────────────────────────────────────
+# ─── 3. Filters Non-Claude Windows ───────────────────────────────────────────
 echo -e "${BOLD}  Window Filtering${RESET}"
 
-# Mock tmux with mixed windows
 cat > "$TEST_TEMP_DIR/bin/tmux" <<'MOCKEOF'
 #!/usr/bin/env bash
 case "${1:-}" in
@@ -200,7 +148,6 @@ chmod +x "$TEST_TEMP_DIR/bin/tmux"
 filter_output=$(bash "$SRC" 2>&1) || true
 assert_contains "shows claude- windows" "$filter_output" "claude-dev"
 
-# Check that non-claude window doesn't appear as a team header
 non_claude_count=$(printf '%s\n' "$filter_output" | grep -cF "other-window" 2>/dev/null) || true
 if [[ "${non_claude_count:-0}" -eq 0 ]]; then
     assert_pass "filters out non-claude windows"
@@ -210,57 +157,38 @@ fi
 
 echo ""
 
-# ─── 6. Status Logic ─────────────────────────────────────────────────────────
-echo -e "${BOLD}  Status Classification${RESET}"
+# ─── 4. Status Classification & Idle Formatting ──────────────────────────────
+echo -e "${BOLD}  Status Classification & Idle Formatting${RESET}"
 
-# Check that the script classifies claude process as running when idle < 300
-if grep -q 'claude.*node.*npm.*npx' "$SRC" || grep >/dev/null 'claude|node|npm|npx' "$SRC"; then
-    assert_pass "recognizes claude/node/npm/npx as active processes"
-else
-    assert_fail "recognizes claude/node/npm/npx as active processes"
-fi
+cat > "$TEST_TEMP_DIR/bin/tmux" <<'MOCKEOF'
+#!/usr/bin/env bash
+case "${1:-}" in
+    list-panes)
+        echo "claude-ops|active-agent|20001|npx|1|45|0|%20"
+        echo "claude-ops|stale-agent|20002|claude|0|301|0|%21"
+        echo "claude-ops|dead-agent|20003|node|0|4000|1|%22"
+        echo "claude-ops|shell-agent|20004|zsh|0|10|0|%23"
+        ;;
+    *) echo "mock tmux: $*" ;;
+esac
+exit 0
+MOCKEOF
+chmod +x "$TEST_TEMP_DIR/bin/tmux"
 
-if grep -q 'bash|zsh|fish|sh' "$SRC" || grep >/dev/null 'bash.*zsh.*fish' "$SRC"; then
-    assert_pass "recognizes shell processes as idle"
-else
-    assert_fail "recognizes shell processes as idle"
-fi
-
-if grep -q '300' "$SRC"; then
-    assert_pass "uses 300-second idle threshold"
-else
-    assert_fail "uses 300-second idle threshold"
-fi
-
-if grep -q 'dead' "$SRC"; then
-    assert_pass "handles dead pane status"
-else
-    assert_fail "handles dead pane status"
-fi
-
-echo ""
-
-# ─── 7. Format Idle ──────────────────────────────────────────────────────────
-echo -e "${BOLD}  Idle Time Formatting${RESET}"
-
-if grep -q '3600' "$SRC"; then
-    assert_pass "format_idle handles hours"
-else
-    assert_fail "format_idle handles hours"
-fi
-
-if grep -q '"${seconds}s"' "$SRC" || grep >/dev/null 'echo.*s"' "$SRC"; then
-    assert_pass "format_idle handles seconds"
-else
-    assert_fail "format_idle handles seconds"
-fi
+classify_output=$(bash "$SRC" 2>&1) || true
+assert_contains "classifies active npx <300s as running" "$classify_output" "1 running"
+assert_contains "classifies >300s claude and zsh shell as idle" "$classify_output" "2 idle"
+assert_contains "classifies dead pane as dead" "$classify_output" "1 dead"
+assert_contains "formats seconds idle" "$classify_output" "45s"
+assert_contains "formats minutes idle" "$classify_output" "5m 1s"
+assert_contains "formats hours idle" "$classify_output" "1h 6m"
+assert_contains "passes pane IDs through" "$classify_output" "%22"
 
 echo ""
 
-# ─── 8. Header Display ───────────────────────────────────────────────────────
+# ─── 5. Header Display ───────────────────────────────────────────────────────
 echo -e "${BOLD}  Header Display${RESET}"
 
-# Run with agent sessions
 cat > "$TEST_TEMP_DIR/bin/tmux" <<'MOCKEOF'
 #!/usr/bin/env bash
 case "${1:-}" in
@@ -274,17 +202,6 @@ chmod +x "$TEST_TEMP_DIR/bin/tmux"
 header_output=$(bash "$SRC" 2>&1) || true
 assert_contains "shows Process Status header" "$header_output" "Process Status"
 assert_contains "shows timestamp" "$header_output" "$(date '+%Y-%m-%d')"
-
-echo ""
-
-# ─── 9. Pane ID Usage ────────────────────────────────────────────────────────
-echo -e "${BOLD}  Pane ID Usage${RESET}"
-
-if grep -q 'pane_id' "$SRC"; then
-    assert_pass "uses pane_id (not pane_index)"
-else
-    assert_fail "uses pane_id (not pane_index)"
-fi
 
 echo ""
 

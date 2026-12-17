@@ -21,6 +21,7 @@ import { memoryCommand } from "./memory";
 import { pauseCommand, pausedCommand, resumeCommand } from "./pause";
 import { pipelineCommand } from "./pipeline";
 import { proofCommand } from "./proof";
+import { psCommand } from "./ps";
 import { repomodelCommand } from "./repomodel";
 import { routeCommand } from "./route";
 import { scorecardCommand } from "./scorecard";
@@ -60,6 +61,7 @@ export const commands: readonly Command[] = [
   vitalsCommand,
   doraCommand,
   activityCommand,
+  psCommand,
   daemonCommand,
   loopCommand,
   pipelineCommand,

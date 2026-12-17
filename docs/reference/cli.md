@@ -668,6 +668,21 @@ EXIT CODES
   2  usage error                                    3  blocked (enforce mode only)
 ```
 
+## `ps`
+
+Show running agent process status across tmux windows
+
+```text
+Usage: shipwright ps [--json] [--help]
+
+Display running Claude agent processes across claude-* tmux windows with PID,
+status (running/idle/dead), idle duration, and stable pane IDs.
+
+Options:
+  --json    Output structured JSON snapshot
+  --help    Show this help message
+```
+
 ## `repomodel`
 
 Query the repository world model: definitions, references, tests, owners, repo map (ADR-0016)

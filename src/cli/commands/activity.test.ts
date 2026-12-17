@@ -21,6 +21,7 @@ function fakeObs(hasEvents = true): ObservabilityPorts {
     },
     dora: {} as ObservabilityPorts["dora"],
     logs: {} as ObservabilityPorts["logs"],
+    ps: {} as ObservabilityPorts["ps"],
     status: {} as ObservabilityPorts["status"],
     vitals: {} as ObservabilityPorts["vitals"],
   };

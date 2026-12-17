@@ -12,6 +12,7 @@ function fakeObs(): ObservabilityPorts {
       now: () => new Date("2026-12-16T12:00:00Z"),
     },
     logs: {} as ObservabilityPorts["logs"],
+    ps: {} as ObservabilityPorts["ps"],
     status: {} as ObservabilityPorts["status"],
     vitals: {} as ObservabilityPorts["vitals"],
   };
