@@ -1,3 +1,4 @@
+import type { ActivityEvent } from "./domain/activity";
 import type { DoraEvent } from "./domain/dora";
 import type {
   DaemonStateSnapshot,
@@ -13,7 +14,14 @@ import type {
 } from "./domain/status-types";
 import type { BudgetConfigRecord, ProgressRecord } from "./domain/vitals";
 
-/** Ports for the `observability` bounded context (`dora`, `logs`, `status`, `vitals`). */
+/** Ports for the `observability` bounded context (`activity`, `dora`, `logs`, `status`, `vitals`). */
+
+export interface ActivityStore {
+  hasEventsSource(): Promise<boolean>;
+  readEvents(): Promise<readonly ActivityEvent[]>;
+  watchEvents(onEvent: (event: ActivityEvent) => void): Promise<void>;
+  now(): Date;
+}
 
 export interface DoraStore {
   hasEventsSource(): Promise<boolean>;
@@ -90,6 +98,7 @@ export interface VitalsStore {
 }
 
 export interface ObservabilityPorts {
+  readonly activity: ActivityStore;
   readonly dora: DoraStore;
   readonly logs: LogsStore;
   readonly status: StatusReader;

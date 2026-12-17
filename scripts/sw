@@ -219,7 +219,7 @@ route_observe() {
         dora)         run_ts dora "$@" ;;
         retro)        exec "$SCRIPT_DIR/sw-retro.sh" "$@" ;;
         stream)       exec "$SCRIPT_DIR/sw-stream.sh" "$@" ;;
-        activity)     exec "$SCRIPT_DIR/sw-activity.sh" "$@" ;;
+        activity)     run_ts activity "$@" ;;
         replay)       exec "$SCRIPT_DIR/sw-replay.sh" "$@" ;;
         status)       run_ts status "$@" ;;
         help)         echo "Usage: shipwright observe {vitals|dora|retro|stream|activity|replay|status}"; exit 0 ;;
@@ -311,7 +311,7 @@ main() {
             run_ts logs "$@"
             ;;
         activity)
-            exec "$SCRIPT_DIR/sw-activity.sh" "$@"
+            run_ts activity "$@"
             ;;
         templates)
             exec "$SCRIPT_DIR/sw-templates.sh" "$@"

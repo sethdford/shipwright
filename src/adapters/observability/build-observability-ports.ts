@@ -1,12 +1,13 @@
 import type { ObservabilityPorts } from "../../contexts/observability";
 import { resolvePaths } from "../paths";
 import { BunProcessRunner } from "../process/bun-process-runner";
+import { FsActivityStore } from "./fs-activity-store";
 import { FsDoraStore } from "./fs-dora-store";
 import { FsLogsStore } from "./fs-logs-store";
 import { FsStatusReader } from "./fs-status-reader";
 import { FsVitalsStore } from "./fs-vitals-store";
 
-/** Builds filesystem and subprocess adapters for observability commands (`dora`, `logs`, `status`, `vitals`). */
+/** Builds filesystem and subprocess adapters for observability commands (`activity`, `dora`, `logs`, `status`, `vitals`). */
 export function buildObservabilityPorts(
   env: Readonly<Record<string, string | undefined>>,
   repoDir: string,
@@ -14,6 +15,7 @@ export function buildObservabilityPorts(
   const { home, stateDir } = resolvePaths(env);
   const runner = new BunProcessRunner();
   return {
+    activity: new FsActivityStore(home, stateDir),
     dora: new FsDoraStore(home, stateDir),
     logs: new FsLogsStore(runner, home),
     status: new FsStatusReader(runner, home),
