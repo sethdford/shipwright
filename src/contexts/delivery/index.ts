@@ -1,5 +1,15 @@
 export type { EarlyStopReport } from "./application/adaptive";
 export type { AttemptResult, TournamentRequest } from "./application/attempts";
+export {
+  type DagExecuteOptions,
+  type DagExecutionPorts,
+  type DagExecutionReport,
+  executeTaskDag,
+  type HiddenHoldoutSpec,
+  type HoldoutVerificationResult,
+  type WaveReport,
+  type WorkerExecutionOutcome,
+} from "./application/dag-executor";
 export type { JudgeResult } from "./application/judging";
 export { type LoopResult, runLoop } from "./application/loop";
 export { type PipelineRunResult, runPipelineCommand } from "./application/pipeline";
@@ -70,6 +80,16 @@ export {
   type TestGateDiffVerdict,
 } from "./domain/loop-state";
 export {
+  type HunkRange,
+  integrateWorkerPatches,
+  type ParsedFileDiff,
+  type PatchConflict,
+  type PatchIntegrationReport,
+  type PathEscape,
+  parseUnifiedDiffFiles,
+  type WorkerPatch,
+} from "./domain/patch-integrator";
+export {
   parsePipelineArgs,
   renderPipelineHelp,
   validateModelFlags,
@@ -139,6 +159,13 @@ export {
   STEWARD_MARK,
 } from "./domain/steward-reviews";
 export type { ScanFinding } from "./domain/steward-scan";
+export {
+  buildDagFromTeamPlan,
+  type DagTaskNode,
+  pathsOverlap,
+  type ScheduledTaskDag,
+  scheduleTaskDag,
+} from "./domain/task-dag";
 export {
   type AgentRoleName,
   inferTierFromComplexity,
