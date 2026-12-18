@@ -320,7 +320,7 @@ main() {
             ;;
         templates) retired_command "templates" "structured pipeline templates & SDK subagents" ;;
         doctor)
-            exec "$SCRIPT_DIR/sw-doctor.sh" "$@"
+            run_ts doctor "$@"
             ;;
         cleanup)
             check_tmux

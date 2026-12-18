@@ -30,7 +30,7 @@ import type {
   SupervisorPort,
 } from "../contexts/orchestration";
 import type { AcceptancePorts, DecomposePort, TriagePort } from "../contexts/planning";
-import type { EnvPorts } from "../contexts/platform";
+import type { DoctorPort, EnvPorts } from "../contexts/platform";
 import type {
   BenchFactory,
   EvidencePort,
@@ -119,6 +119,8 @@ export interface CommandContext {
   readonly reaper: () => ReaperPort;
   /** Dashboard sync and team join ports for `shipwright connect`, built on first call. */
   readonly connect: () => ConnectPort;
+  /** Environment and installation diagnostics ports for `shipwright doctor`, built on first call. */
+  readonly doctor: () => DoctorPort;
 }
 
 /** Metadata is the single source for help text and docs/reference/cli.md. */

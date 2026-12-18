@@ -11,6 +11,7 @@ import { contextCommand } from "./context";
 import { costCommand } from "./cost";
 import { daemonCommand } from "./daemon";
 import { decomposeCommand } from "./decompose";
+import { doctorCommand } from "./doctor";
 import { doraCommand } from "./dora";
 import { envCommand } from "./env";
 import { evalCommand } from "./eval";
@@ -91,6 +92,7 @@ export const commands: readonly Command[] = [
   contextCommand,
   reaperCommand,
   connectCommand,
+  doctorCommand,
 ];
 
 export function findCommand(

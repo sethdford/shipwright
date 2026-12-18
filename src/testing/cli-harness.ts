@@ -26,7 +26,7 @@ import type {
   SupervisorPort,
 } from "../contexts/orchestration";
 import type { AcceptancePorts, DecomposePort, TriagePort } from "../contexts/planning";
-import type { EnvPorts } from "../contexts/platform";
+import type { DoctorPort, EnvPorts } from "../contexts/platform";
 import type {
   BenchFactory,
   EvidencePort,
@@ -94,6 +94,7 @@ export interface HarnessPorts {
   readonly evidence?: EvidencePort;
   readonly reaper?: ReaperPort;
   readonly connect?: ConnectPort;
+  readonly doctor?: DoctorPort;
 }
 
 function extraPorts(ports: HarnessPorts) {
@@ -117,6 +118,7 @@ function extraPorts(ports: HarnessPorts) {
     evidence: given(ports.evidence, "evidence ports"),
     reaper: given(ports.reaper, "reaper ports"),
     connect: given(ports.connect, "connect ports"),
+    doctor: given(ports.doctor, "doctor ports"),
   };
 }
 

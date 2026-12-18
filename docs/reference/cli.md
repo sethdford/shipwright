@@ -273,6 +273,14 @@ COMMANDS
   visualize <file> [fmt]     Render DAG (text or mermaid format)
 ```
 
+## `doctor`
+
+Validate Shipwright prerequisites, installed files, and runtime health
+
+```text
+shipwright doctor [--fix|--fix-dry|--intelligence|--skip-platform-scan|--version]
+```
+
 ## `dora`
 
 DORA metrics dashboard, DX metrics, AI intelligence, trends, comparison, and export

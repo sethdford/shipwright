@@ -77,10 +77,14 @@ exit 0
 MOCKEOF
     chmod +x "$TEST_TEMP_DIR/bin/gh"
 
-    # Mock bun
-    cat > "$TEST_TEMP_DIR/bin/bun" <<'MOCKEOF'
+    # Mock bun (pass through TypeScript CLI invocations during parity runs)
+    REAL_BUN="$(command -v bun 2>/dev/null || true)"
+    cat > "$TEST_TEMP_DIR/bin/bun" <<MOCKEOF
 #!/usr/bin/env bash
-if [[ "${1:-}" == "--version" ]]; then
+if [[ "\${1:-}" == */src/cli.ts && -n "$REAL_BUN" ]]; then
+    exec "$REAL_BUN" "\$@"
+fi
+if [[ "\${1:-}" == "--version" ]]; then
     echo "1.0.0"
 fi
 exit 0
@@ -128,30 +132,6 @@ MOCKEOF
 
 trap 'cleanup_test_env; sw_test_teardown' EXIT
 
-assert_pass() {
-    local desc="$1"
-    echo -e "  ${GREEN}✓${RESET} ${desc}"
-}
-
-assert_fail() {
-    local desc="$1"
-    local detail="${2:-}"
-    FAILURES+=("$desc")
-    echo -e "  ${RED}✗${RESET} ${desc}"
-    [[ -n "$detail" ]] && echo -e "    ${DIM}${detail}${RESET}"
-}
-
-assert_contains() {
-    local desc="$1" haystack="$2" needle="$3"
-    local _result
-    _result=$(printf '%s\n' "$haystack" | grep -cF -- "$needle" 2>/dev/null) || true
-    if [[ "${_result:-0}" -gt 0 ]]; then
-        assert_pass "$desc"
-    else
-        assert_fail "$desc" "output missing: $needle"
-    fi
-}
-
 # ═══════════════════════════════════════════════════════════════════════════════
 # TESTS
 # ═══════════════════════════════════════════════════════════════════════════════
@@ -189,80 +169,31 @@ assert_contains "detects Claude Code CLI" "$output" "Claude Code CLI"
 # ─── Test 6: detects git ────────────────────────────────────────────────────
 assert_contains "detects git" "$output" "git"
 
-# ─── Test 7: VERSION is defined ─────────────────────────────────────────────
+# ─── Tests 7–11: behavioral output structure & summary ──────────────────────
 echo ""
 echo -e "${DIM}  structure${RESET}"
 
-if grep -q '^VERSION=' "$SCRIPT_DIR/sw-doctor.sh"; then
-    assert_pass "VERSION variable defined"
-else
-    assert_fail "VERSION variable defined"
-fi
-
-# ─── Test 8: uses set -euo pipefail ─────────────────────────────────────────
-if grep -q '^set -euo pipefail' "$SCRIPT_DIR/sw-doctor.sh"; then
-    assert_pass "Uses set -euo pipefail"
-else
-    assert_fail "Uses set -euo pipefail"
-fi
-
-# ─── Test 9: ERR trap is set ────────────────────────────────────────────────
-if grep -q "trap.*ERR" "$SCRIPT_DIR/sw-doctor.sh"; then
-    assert_pass "ERR trap is set"
-else
-    assert_fail "ERR trap is set"
-fi
-
-# ─── Test 10: has check_pass/check_warn/check_fail helpers ──────────────────
-if grep -q 'check_pass()' "$SCRIPT_DIR/sw-doctor.sh"; then
-    assert_pass "check_pass helper defined"
-else
-    assert_fail "check_pass helper defined"
-fi
-
-if grep -q 'check_fail()' "$SCRIPT_DIR/sw-doctor.sh"; then
-    assert_pass "check_fail helper defined"
-else
-    assert_fail "check_fail helper defined"
-fi
-
-# ─── Test 11: doctor shows header ───────────────────────────────────────────
+assert_contains "output reports passed count" "$output" "passed"
+assert_contains "output reports warnings count" "$output" "warnings"
+assert_contains "output reports failed count" "$output" "failed"
+assert_contains "output reports check pass markers" "$output" "✓"
+assert_contains "output reports check fail markers" "$output" "✗"
 assert_contains "output shows Shipwright header" "$output" "Doctor"
 
-# ─── Test 12: Check logic exists for key tools (tmux, jq, claude, git, gh) ───
+# ─── Test 12: Checks run for key tools (tmux, jq, claude, git, gh) ──────────
 echo ""
 echo -e "${DIM}  check logic for tools${RESET}"
-if grep -qE 'command -v tmux|tmux -V' "$SCRIPT_DIR/sw-doctor.sh"; then
-    assert_pass "Source checks for tmux"
-else
-    assert_fail "Source checks for tmux"
-fi
-if grep -qE 'command -v jq|jq ' "$SCRIPT_DIR/sw-doctor.sh"; then
-    assert_pass "Source checks for jq"
-else
-    assert_fail "Source checks for jq"
-fi
-if grep -qE 'command -v claude|Claude Code CLI' "$SCRIPT_DIR/sw-doctor.sh"; then
-    assert_pass "Source checks for Claude CLI"
-else
-    assert_fail "Source checks for Claude CLI"
-fi
-if grep -qE 'command -v git|git --version' "$SCRIPT_DIR/sw-doctor.sh"; then
-    assert_pass "Source checks for git"
-else
-    assert_fail "Source checks for git"
-fi
-if grep -qE 'command -v gh|gh auth' "$SCRIPT_DIR/sw-doctor.sh"; then
-    assert_pass "Source checks for gh"
-else
-    assert_fail "Source checks for gh"
-fi
+assert_contains "Checks for tmux" "$output" "tmux 3.4"
+assert_contains "Checks for jq" "$output" "jq "
+assert_contains "Checks for Claude CLI" "$output" "Claude Code CLI"
+assert_contains "Checks for git" "$output" "git 2.43.0"
+assert_contains "Checks for gh" "$output" "GitHub CLI"
 
 # ─── Test 13: --version flag ────────────────────────────────────────────────
 echo ""
 echo -e "${DIM}  version flag${RESET}"
 ver_output=$(bash "$SCRIPT_DIR/sw-doctor.sh" --version 2>&1)
-if [[ "$ver_output" == *"sw-doctor"* && "$ver_output" == *"3."* ]]; then
+if [[ "$ver_output" =~ sw-doctor\ [0-9]+\.[0-9]+\.[0-9]+ ]]; then
     assert_pass "--version outputs sw-doctor and version"
 else
     assert_fail "--version outputs sw-doctor and version" "got: $ver_output"

@@ -20,6 +20,7 @@ flowchart LR
     adapters_integrations["adapters/integrations"]
     adapters_observability["adapters/observability"]
     adapters_orchestration["adapters/orchestration"]
+    adapters_platform["adapters/platform"]
     adapters_process["adapters/process"]
     adapters_proof["adapters/proof"]
     adapters_quality["adapters/quality"]
@@ -94,6 +95,7 @@ flowchart LR
   adapters --> adapters_integrations
   adapters --> adapters_observability
   adapters --> adapters_orchestration
+  adapters --> adapters_platform
   adapters --> adapters_process
   adapters --> adapters_proof
   adapters --> adapters_quality
@@ -167,6 +169,11 @@ flowchart LR
   adapters_orchestration --> adapters_state
   adapters_orchestration --> kernel
   adapters_orchestration --> orchestration
+  adapters_platform --> adapters_agent
+  adapters_platform --> adapters_process
+  adapters_platform --> adapters_state
+  adapters_platform --> kernel
+  adapters_platform --> platform
   adapters_process --> delivery
   adapters_process --> intelligence
   adapters_process --> kernel

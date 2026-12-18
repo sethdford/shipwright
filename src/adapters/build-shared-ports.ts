@@ -24,6 +24,7 @@ import { buildSupervisorPort } from "./orchestration/os-supervisor-port";
 import { buildRemotePort } from "./orchestration/ssh-remote-port";
 import { buildFleetPort } from "./orchestration/tmux-fleet-port";
 import { resolvePaths } from "./paths";
+import { FsDoctorPort } from "./platform/fs-doctor-port";
 import { BunProcessRunner } from "./process/bun-process-runner";
 import { processStdio } from "./process/stdio-lines";
 import { TestGateExecutor } from "./process/test-gate-executor";
@@ -110,6 +111,10 @@ function buildWaveBPorts(
     connect: once(() => buildConnectPort(env, durability(), new BunProcessRunner(), REPO_ROOT)),
     remote: once(() => buildRemotePort(env, durability(), new BunProcessRunner(), REPO_ROOT)),
     fix: once(() => buildFixPort(env, durability(), new BunProcessRunner(), REPO_ROOT)),
+    fleet: once(() =>
+      buildFleetPort(env, durability(), new BunProcessRunner(), () => process.cwd(), REPO_ROOT),
+    ),
+    doctor: once(() => new FsDoctorPort(env, durability())),
   };
 }
 
@@ -133,9 +138,6 @@ export function buildSharedPorts(
     worktree: once(() => new GitAgentWorktree(new BunProcessRunner(), process.cwd())),
     observability: once(() => buildObservabilityPorts(env, REPO_ROOT)),
     daemon: once(() => buildDaemonPorts(env, process.cwd(), REPO_ROOT, durability(), safety())),
-    fleet: once(() =>
-      buildFleetPort(env, durability(), new BunProcessRunner(), () => process.cwd(), REPO_ROOT),
-    ),
     loop: once(() => buildLoopPorts(env, durability(), () => process.cwd())),
     pipeline: once(() => buildPipelinePorts(env, durability(), () => process.cwd(), REPO_ROOT)),
     decompose: once(() => new DurabilityDecomposePort(durability(), new BunProcessRunner(), env)),
