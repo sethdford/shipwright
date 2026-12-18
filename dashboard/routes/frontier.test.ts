@@ -144,4 +144,26 @@ describe("dashboard frontier routes (A2A v1.0 Agent Card, POST /a2a RPC, /api/ro
     expect(body.a2a.protocolVersion).toBe("1.0.0");
     expect(body.a2a.cardDigest.length).toBe(64);
   });
+
+  it("streams A2A v1.0 SSE task lifecycle events for tasks/sendSubscribe", async () => {
+    const url = new URL("http://127.0.0.1:8767/a2a");
+    const req = new Request(url, {
+      method: "POST",
+      headers: { "Content-Type": "application/json", Accept: "text/event-stream" },
+      body: JSON.stringify({
+        jsonrpc: "2.0",
+        id: "sse-1",
+        method: "tasks/sendSubscribe",
+        params: { id: "stream-99", skill: "agent-card", message: { parts: [{ text: "stream" }] } },
+      }),
+    });
+    const res = await handleFrontierRoute(req, url, { home: "/tmp/none", version: "4.1.0" });
+    expect(res?.status).toBe(200);
+    expect(res?.headers.get("Content-Type")).toContain("text/event-stream");
+    const text = await res?.text();
+    expect(text).toContain("event: task.status");
+    expect(text).toContain('"state":"working"');
+    expect(text).toContain("event: task.artifact");
+    expect(text).toContain('"final":true');
+  });
 });

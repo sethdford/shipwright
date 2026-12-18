@@ -62,6 +62,16 @@ export {
 } from "./domain/connect";
 export { renderConnectHelp } from "./domain/connect-help";
 export {
+  handleShipwrightMcpRequest,
+  type McpJsonRpcRequest,
+  type McpJsonRpcResponse,
+  type McpToolHandler,
+  type McpToolSpec,
+  SHIPWRIGHT_MCP_PROTOCOL_VERSION,
+  SHIPWRIGHT_MCP_SERVER_INFO,
+  SHIPWRIGHT_MCP_TOOLS,
+} from "./domain/mcp-server";
+export {
   analyzePrDiff,
   buildMergeFeedbackComment,
   buildReviewCommentBody,

@@ -137,3 +137,34 @@ export function dispatchA2ARpc(
     payload: { jsonrpc: "2.0", id, error: { code: -32601, message: `Method not found: ${String(req.method)}` } },
   };
 }
+
+/** Handles `tasks/sendSubscribe` returning a real A2A v1.0 SSE stream (submitted -> working -> final). */
+export function createA2AStreamResponse(
+  body: unknown,
+  env: { home: string; origin: string; version?: string },
+  extraHeaders: Record<string, string> = {},
+): Response {
+  const req = (body && typeof body === "object" ? body : {}) as JsonRpcRequest;
+  const id = req.id ?? null;
+  const params = (req.params && typeof req.params === "object" ? req.params : {}) as Record<string, unknown>;
+  const task = handleTasksSend(params, env);
+  const enc = new TextEncoder();
+  const stream = new ReadableStream<Uint8Array>({
+    start(controller) {
+      const emit = (event: string, data: unknown) => {
+        controller.enqueue(enc.encode(`event: ${event}\ndata: ${JSON.stringify(data)}\n\n`));
+      };
+      emit("task.status", { jsonrpc: "2.0", id, result: { id: task.id, state: "submitted", final: false } });
+      emit("task.status", { jsonrpc: "2.0", id, result: { id: task.id, state: "working", final: false } });
+      emit("task.artifact", { jsonrpc: "2.0", id, result: { ...task, final: true } });
+      controller.close();
+    },
+  });
+  return new Response(stream, {
+    headers: {
+      "Content-Type": "text/event-stream; charset=utf-8",
+      "Cache-Control": "no-cache, no-store",
+      ...extraHeaders,
+    },
+  });
+}

@@ -1128,5 +1128,14 @@
     "parity": null,
     "status": "ts-native",
     "notes": "New (Wave B1): Multi-model ROI stage router (Anthropic, OpenAI, Google Gemini, local vLLM/Ollama) and independent cross-family adversarial review planner."
+  },
+  {
+    "command": "mcp-server",
+    "aliases": [],
+    "script": "ts-native",
+    "context": "integrations",
+    "parity": null,
+    "status": "ts-native",
+    "notes": "New (Wave B2): Native MCP JSON-RPC 2.0 server exposing governed Shipwright verification and routing tools."
   }
 ]
