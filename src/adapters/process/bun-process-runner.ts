@@ -1,4 +1,5 @@
 import type { ProcessRequest, ProcessResult, ProcessRunner } from "../../shared/kernel/ports";
+import { runViaSpawnSyncFallback } from "./node-spawn-fallback";
 
 type Signal = "SIGTERM" | "SIGKILL";
 
@@ -67,11 +68,15 @@ async function readAll(
   return text + decoder.decode();
 }
 
-function isTransientSpawnEbadf(error: unknown): boolean {
-  if (!(error instanceof Error)) return false;
+export function isTransientSpawnEbadf(error: unknown): boolean {
+  if (typeof error !== "object" || error === null) return false;
   const code = (error as { code?: unknown }).code;
   const syscall = (error as { syscall?: unknown }).syscall;
-  return code === "EBADF" && (syscall === "epoll_ctl" || error.message.includes("epoll_ctl"));
+  const msg = String((error as { message?: unknown }).message ?? "");
+  return (
+    code === "EBADF" &&
+    (syscall === "epoll_ctl" || msg.includes("epoll_ctl") || msg.includes("EBADF"))
+  );
 }
 
 /**
@@ -101,20 +106,34 @@ export class BunProcessRunner implements ProcessRunner {
 
   async run(request: ProcessRequest): Promise<ProcessResult> {
     if (request.argv.length === 0) throw new Error("argv must not be empty");
-    const { proc, exited, hasExited } = await this.spawnWithRetry(request);
+    let spawned: ReturnType<BunProcessRunner["spawn"]>;
+    try {
+      spawned = await this.spawnWithRetry(request);
+    } catch (error) {
+      if (!isTransientSpawnEbadf(error)) throw error;
+      return runViaSpawnSyncFallback(request);
+    }
+    return this.awaitSpawned(spawned, request.timeoutMs);
+  }
+
+  private async awaitSpawned(
+    spawned: ReturnType<BunProcessRunner["spawn"]>,
+    timeoutMs: number | undefined,
+  ): Promise<ProcessResult> {
+    const { proc, exited, hasExited } = spawned;
     const { pid, stdout: outStream, stderr: errStream } = proc;
     this.active.add(pid);
     allActivePids.add(pid);
     const timers: ReturnType<typeof setTimeout>[] = [];
     let timedOut = false;
     try {
-      if (request.timeoutMs !== undefined) {
+      if (timeoutMs !== undefined) {
         timers.push(
           setTimeout(() => {
             if (hasExited()) return;
             timedOut = true;
             this.terminate(pid, timers);
-          }, request.timeoutMs),
+          }, timeoutMs),
         );
       }
       const [stdout, stderr, exitCode] = await this.collect(exited, outStream, errStream, timers);
@@ -129,12 +148,13 @@ export class BunProcessRunner implements ProcessRunner {
   }
 
   private async spawnWithRetry(request: ProcessRequest) {
-    for (let attempt = 0; attempt < 3; attempt++) {
+    const delays = [15, 30, 60];
+    for (let attempt = 0; attempt <= delays.length; attempt++) {
       try {
         return this.spawn(request);
       } catch (error) {
-        if (!isTransientSpawnEbadf(error) || attempt === 2) throw error;
-        await Bun.sleep(10 * (attempt + 1));
+        if (!isTransientSpawnEbadf(error) || attempt === delays.length) throw error;
+        await Bun.sleep(delays[attempt] ?? 30);
       }
     }
     return this.spawn(request);

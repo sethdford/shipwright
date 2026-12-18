@@ -1,7 +1,7 @@
 import { expect, test } from "bun:test";
 import { readFileSync, realpathSync } from "node:fs";
 import { createTestEnv } from "../../testing/test-env";
-import { BunProcessRunner } from "./bun-process-runner";
+import { BunProcessRunner, isTransientSpawnEbadf } from "./bun-process-runner";
 
 const runner = new BunProcessRunner();
 const fast = new BunProcessRunner({ killGraceMs: 300, drainMs: 300 });
@@ -195,5 +195,37 @@ test("reapGroup kills a background job left behind by a leader that exited norma
       // already gone (the expected case) or never started
     }
     env.cleanup();
+  }
+});
+
+test("isTransientSpawnEbadf matches Bun SystemError-like objects and ignores other errors", () => {
+  expect(isTransientSpawnEbadf({ code: "EBADF", syscall: "epoll_ctl", message: "bad fd" })).toBe(
+    true,
+  );
+  expect(
+    isTransientSpawnEbadf(
+      Object.assign(new Error("EBADF: bad file descriptor"), { code: "EBADF" }),
+    ),
+  ).toBe(true);
+  expect(isTransientSpawnEbadf(Object.assign(new Error("ENOENT"), { code: "ENOENT" }))).toBe(false);
+  expect(isTransientSpawnEbadf(null)).toBe(false);
+});
+
+test("falls back to node:child_process when Bun.spawn repeatedly throws transient EBADF", async () => {
+  const originalSpawn = Bun.spawn;
+  let attempts = 0;
+  (Bun as { spawn: typeof Bun.spawn }).spawn = (() => {
+    attempts++;
+    throw Object.assign(new Error("EBADF: bad file descriptor, epoll_ctl"), {
+      code: "EBADF",
+      syscall: "epoll_ctl",
+    });
+  }) as unknown as typeof Bun.spawn;
+  try {
+    const r = await runner.run({ argv: ["cat"], stdin: "fallback-ok" });
+    expect(attempts).toBe(4);
+    expect(r).toEqual({ exitCode: 0, stdout: "fallback-ok", stderr: "", timedOut: false });
+  } finally {
+    (Bun as { spawn: typeof Bun.spawn }).spawn = originalSpawn;
   }
 });
