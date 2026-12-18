@@ -286,6 +286,16 @@ Aliases: `d`
 shipwright daemon <start|stop|status|init|logs|metrics|triage|patrol|help> [options]
 ```
 
+## `dashboard`
+
+Launch, build, stop, or inspect the Shipwright live web dashboard
+
+Aliases: `dash`
+
+```text
+shipwright dashboard <start|stop|status|build|help>
+```
+
 ## `decompose`
 
 Issue complexity analysis and DAG wave scheduling
@@ -480,6 +490,14 @@ EXIT CODES
   0  retry      3  escalate      1  could not read or decide (fails closed)      2  usage error
 ```
 
+## `feedback`
+
+Production feedback loop: error collection, post-merge monitoring, regression detection, and merge health
+
+```text
+shipwright feedback <collect|analyze|learn|report|create-issue|post-merge|regressions|correlate|outcomes|health|help> [args]
+```
+
 ## `fix`
 
 Apply a goal across multiple repositories in parallel
@@ -616,6 +634,14 @@ Repository organization, naming, dead-code, dependency, and platform-refactor au
 
 ```text
 shipwright hygiene <report|structure|naming|dead-code|dependencies|platform-refactor|help>
+```
+
+## `instrument`
+
+Record structured pipeline instrumentation runs, stage timings, and metrics
+
+```text
+shipwright instrument <start|record|stage-start|stage-end|finish|trends|export|help> [options]
 ```
 
 ## `intake`
@@ -939,6 +965,14 @@ Register, monitor, and deploy Shipwright across remote machines
 shipwright remote <add|remove|list|status|deploy|help> [options]
 ```
 
+## `replay`
+
+Replay recorded pipeline runs, prose narratives, diffs, and Markdown reports
+
+```text
+shipwright replay <list|show|narrative|diff|export|compare|help> [args]
+```
+
 ## `repomodel`
 
 Query the repository world model: definitions, references, tests, owners, repo map (ADR-0016)
@@ -1102,6 +1136,14 @@ Pre-code verifier detecting contradictions, ambiguities, and missing criteria in
 
 ```text
 shipwright spec-check [--file PATH | --text TEXT] [--min-score N] [--strict] [--json]
+```
+
+## `stall-detector`
+
+Detect stalled pipeline heartbeats and abort stuck worker runs
+
+```text
+shipwright stall-detector <check|watch|abort|status|config|help> [args]
 ```
 
 ## `status`

@@ -4,6 +4,7 @@ export {
   type EvolveHarnessIO,
   runEvolveHarness,
 } from "./application/evolve-harness";
+export { type FeedbackIO, runFeedback } from "./application/feedback";
 export { type MemoryRunOutcome, runMemory } from "./application/memory";
 export { type OptimizeIO, type OptimizeStore, runOptimize } from "./application/optimize";
 export { type RetroIO, type RetroStore, runRetro } from "./application/retro";
