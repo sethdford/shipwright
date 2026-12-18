@@ -1,12 +1,16 @@
 export { type ActivityOutcome, runActivity } from "./application/activity";
+export { type DashboardCliIO, runDashboardCli } from "./application/dashboard-cli";
 export { runDora } from "./application/dora";
+export { type InstrumentIO, runInstrument } from "./application/instrument";
 export { type LogsOutput, runLogs } from "./application/logs";
 export { type MissionControlIO, runMissionControl } from "./application/mission-control";
 export { type OtelIO, type OtelRuntimeConfig, type OtelStore, runOtel } from "./application/otel";
 export { type OtelCompileIO, runOtelCompile } from "./application/otel-compile";
 export { type PsResult, runPs } from "./application/ps";
 export { type PublicDashboardIO, runPublicDashboard } from "./application/public-dashboard";
+export { type ReplayIO, runReplay } from "./application/replay";
 export { type RoiIO, runRoi } from "./application/roi";
+export { runStallDetector, type StallDetectorIO } from "./application/stall-detector";
 export { collectStatusHuman, collectStatusJson } from "./application/status";
 export { runStream, type StreamIO } from "./application/stream";
 export { runTrace, type TraceIO, type TraceStore } from "./application/trace";

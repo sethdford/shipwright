@@ -14,6 +14,7 @@ import { connectCommand } from "./connect";
 import { contextCommand } from "./context";
 import { costCommand } from "./cost";
 import { daemonCommand } from "./daemon";
+import { dashboardCommand } from "./dashboard";
 import { decomposeCommand } from "./decompose";
 import { diffVerifyCommand } from "./diff-verify";
 import { doctorCommand } from "./doctor";
@@ -23,6 +24,7 @@ import { evalCommand } from "./eval";
 import { evidenceCommand } from "./evidence";
 import { evolveHarnessCommand } from "./evolve-harness";
 import { failureCommand } from "./failure";
+import { feedbackCommand } from "./feedback";
 import { fixCommand } from "./fix";
 import { fleetCommand } from "./fleet";
 import { gatesCommand } from "./gates";
@@ -30,6 +32,7 @@ import { githubAppCommand } from "./github-app";
 import { governanceCommand } from "./governance";
 import { helloCommand } from "./hello";
 import { hygieneCommand } from "./hygiene";
+import { instrumentCommand } from "./instrument";
 import { intakeCommand } from "./intake";
 import { launchdCommand } from "./launchd";
 import { logsCommand } from "./logs";
@@ -53,6 +56,7 @@ import { reaperCommand } from "./reaper";
 import { redteamCommand } from "./redteam";
 import { regressionCommand } from "./regression";
 import { remoteCommand } from "./remote";
+import { replayCommand } from "./replay";
 import { repomodelCommand } from "./repomodel";
 import { retroCommand } from "./retro";
 import { reviewRerunCommand } from "./review-rerun";
@@ -60,6 +64,7 @@ import { roiCommand } from "./roi";
 import { routeCommand } from "./route";
 import { scorecardCommand } from "./scorecard";
 import { specCheckCommand } from "./spec-check";
+import { stallDetectorCommand } from "./stall-detector";
 import { statusCommand } from "./status";
 import { stewardCommand } from "./steward";
 import { streamCommand } from "./stream";
@@ -147,6 +152,11 @@ export const commands: readonly Command[] = [
   streamCommand,
   missionControlCommand,
   publicDashboardCommand,
+  replayCommand,
+  instrumentCommand,
+  dashboardCommand,
+  stallDetectorCommand,
+  feedbackCommand,
 ];
 
 export function findCommand(

@@ -135,7 +135,7 @@
     "script": "sw-replay.sh",
     "context": "observability",
     "parity": "scripts/sw-replay-test.sh",
-    "status": "bash"
+    "status": "parity-green"
   },
   {
     "command": "status",
@@ -357,7 +357,7 @@
     "script": "sw-instrument.sh",
     "context": "observability",
     "parity": "scripts/sw-instrument-test.sh",
-    "status": "bash"
+    "status": "parity-green"
   },
   {
     "command": "cost",
@@ -459,7 +459,7 @@
     "script": "sw-dashboard.sh",
     "context": "observability",
     "parity": "scripts/sw-dashboard-test.sh",
-    "status": "bash"
+    "status": "parity-green"
   },
   {
     "command": "public-dashboard",
@@ -528,7 +528,7 @@
     "script": "sw-stall-detector.sh",
     "context": "observability",
     "parity": "scripts/sw-stall-detector-test.sh",
-    "status": "bash"
+    "status": "parity-green"
   },
   {
     "command": "durable",
@@ -757,7 +757,7 @@
     "script": "sw-feedback.sh",
     "context": "learning",
     "parity": "scripts/sw-feedback-test.sh",
-    "status": "bash"
+    "status": "parity-green"
   },
   {
     "command": "eventbus",
