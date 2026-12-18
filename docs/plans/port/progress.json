@@ -266,7 +266,7 @@
     "script": "sw-doctor.sh",
     "context": "platform",
     "parity": "scripts/sw-doctor-test.sh",
-    "status": "bash"
+    "status": "parity-green"
   },
   {
     "command": "cleanup",
