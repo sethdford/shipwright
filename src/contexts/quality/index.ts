@@ -1,3 +1,4 @@
+export { type ArchitectureIO, runArchitecture } from "./application/architecture";
 export { type MineRequest, type MineResult, mineHoldout } from "./application/bench/mine";
 export { type BenchReport, buildBenchReport, type TaskLine } from "./application/bench/report";
 export { type RunRequest, type RunSummary, runBenchmark } from "./application/bench/run";
@@ -46,7 +47,9 @@ export {
   type TrainOptions,
   trainVerifier,
 } from "./application/verifier-train";
+export type { ArchitecturePort } from "./architecture-ports";
 export type { DiffVerifyIO, DiffVerifyPort } from "./diff-verify-ports";
+export type { ArchitectureModel, ArchitectureViolation, RepoSnapshot } from "./domain/architecture";
 export * from "./domain/bench";
 export type { Calibration } from "./domain/calibration";
 export {
@@ -80,36 +83,9 @@ export {
   type SurvivalInput,
   type SurvivalSample,
 } from "./domain/code-survival";
-export {
-  compareProbeRuns,
-  type DiffCompareOptions,
-  type DiffVerifyArgs,
-  type DiffVerifyReport,
-  normalizeOutput,
-  type ProbeRunOutput,
-  parseDiffVerifyArgs,
-  renderDiffVerifyHelp,
-  renderDiffVerifyReport,
-} from "./domain/diff-verify";
+export * from "./domain/diff-verify";
 export { type EvalResults, type EvalRun, parseEvalResults, scoreRuns } from "./domain/eval-results";
-export {
-  type ArtifactManifestEntry,
-  computeQualityScore,
-  type EvidenceCollectorSpec,
-  type EvidenceCollectorType,
-  type EvidenceCommand,
-  type EvidenceManifest,
-  type EvidencePolicy,
-  type EvidenceRecord,
-  evaluateAssertions,
-  generateFileMutations,
-  isValidJson,
-  type ManifestCollectorEntry,
-  parseEvidenceArgs,
-  parseEvidencePolicy,
-  parseJsonObject,
-  serializeJson,
-} from "./domain/evidence";
+export * from "./domain/evidence";
 export {
   renderEvidenceHelp,
   renderEvidenceStatus,
@@ -150,22 +126,7 @@ export {
   type SwappedPair,
   swappedPositions,
 } from "./domain/judge-decorrelation";
-export {
-  applyMutantToContent,
-  generateMutantsForFile,
-  isMutableSourceFile,
-  type MutantOutcome,
-  type MutantSpec,
-  type MutantStatus,
-  type MutateArgs,
-  type MutationOperator,
-  type MutationReport,
-  parseChangedLinesByFile,
-  parseMutationArgs,
-  renderMutationHelp,
-  renderMutationReport,
-  summarizeMutationRun,
-} from "./domain/mutation";
+export * from "./domain/mutation";
 export { DEFAULT_LABELS, type LabelConfig } from "./domain/outcome-labels";
 export { choose, passHatK } from "./domain/pass-k";
 export {

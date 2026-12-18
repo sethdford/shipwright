@@ -32,6 +32,7 @@ import type {
 import type { AcceptancePorts, DecomposePort, TriagePort } from "../contexts/planning";
 import type { CleanupPort, DoctorPort, EnvPorts } from "../contexts/platform";
 import type {
+  ArchitecturePort,
   BenchFactory,
   DiffVerifyPort,
   EvidencePort,
@@ -135,6 +136,8 @@ export interface CommandContext {
   readonly reviewRerun: () => ReviewRerunPort;
   /** Baseline and regression detection ports for `shipwright regression`. */
   readonly regression: () => RegressionPort;
+  /** Architecture model build, validate, and evolve ports for `shipwright architecture`. */
+  readonly architecture: () => ArchitecturePort;
 }
 
 /** Metadata is the single source for help text and docs/reference/cli.md. */

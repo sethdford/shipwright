@@ -56,6 +56,7 @@ STUBEOF
 
     export PATH="$TEST_TEMP_DIR/bin:$PATH"
     export HOME="$TEST_TEMP_DIR/home"
+    export REPO_DIR="$TEST_TEMP_DIR/repo"
     export NO_GITHUB=true
 }
 
@@ -96,31 +97,19 @@ print_test_header "shipwright architecture-enforcer test"
 echo -e "${DIM}  ══════════════════════════════════════════${RESET}"
 echo ""
 
-# ─── 1. Script Safety ────────────────────────────────────────────────────────
-echo -e "${BOLD}  Script Safety${RESET}"
+# ─── 1. Behavioral CLI sanity ────────────────────────────────────────────────
+echo -e "${BOLD}  CLI Sanity${RESET}"
 
-if grep -qF 'set -euo pipefail' "$SRC" 2>/dev/null; then
-    assert_pass "set -euo pipefail present"
+if bash "$SRC" help >/dev/null 2>&1; then
+    assert_pass "CLI help exits 0"
 else
-    assert_fail "set -euo pipefail present"
+    assert_fail "CLI help exits 0"
 fi
 
-if grep -qF 'trap' "$SRC" 2>/dev/null; then
-    assert_pass "ERR trap present"
+if bash "$SRC" --help >/dev/null 2>&1; then
+    assert_pass "CLI --help exits 0"
 else
-    assert_fail "ERR trap present"
-fi
-
-if grep -qE 'if \[\[.*BASH_SOURCE' "$SRC" 2>/dev/null; then
-    assert_pass "Source guard pattern (if/then/fi)"
-else
-    assert_fail "Source guard pattern (if/then/fi)"
-fi
-
-if grep -qE '^VERSION=' "$SRC" 2>/dev/null; then
-    assert_pass "VERSION variable defined"
-else
-    assert_fail "VERSION variable defined"
+    assert_fail "CLI --help exits 0"
 fi
 
 echo ""
@@ -273,26 +262,25 @@ echo -e "${BOLD}  Event Emission${RESET}"
 
 rm -f "$HOME/.shipwright/events.jsonl"
 
-# Source the mock script to get emit_event
-# shellcheck disable=SC1090
-source "$MOCK_SRC"
-
-emit_event "architecture.test" "layers=3"
+cat > "$TEST_TEMP_DIR/repo/.claude/daemon-config.json" <<'EOF'
+{"intelligence":{"architecture_enabled":true}}
+EOF
+bash "$MOCK_SRC" build "$TEST_TEMP_DIR/repo" >/dev/null 2>&1 || true
 
 if [[ -f "$HOME/.shipwright/events.jsonl" ]]; then
-    assert_pass "emit_event creates events.jsonl"
+    assert_pass "build creates events.jsonl"
 else
-    assert_fail "emit_event creates events.jsonl"
+    assert_fail "build creates events.jsonl"
 fi
 
 LAST_LINE=$(tail -1 "$HOME/.shipwright/events.jsonl")
 if echo "$LAST_LINE" | jq empty 2>/dev/null; then
-    assert_pass "emit_event writes valid JSON"
+    assert_pass "build writes valid JSON event"
 else
-    assert_fail "emit_event writes valid JSON" "$LAST_LINE"
+    assert_fail "build writes valid JSON event" "$LAST_LINE"
 fi
 
-assert_contains "Event contains type field" "$LAST_LINE" '"type":"architecture.test"'
+assert_contains "Event contains architecture.model_built type" "$LAST_LINE" '"type":"architecture.model_built"'
 
 echo ""
 

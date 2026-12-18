@@ -30,6 +30,7 @@ import { BunProcessRunner } from "./process/bun-process-runner";
 import { processStdio } from "./process/stdio-lines";
 import { TestGateExecutor } from "./process/test-gate-executor";
 import { buildProofPorts } from "./proof/build-proof-ports";
+import { FsArchitecturePort } from "./quality/fs-architecture-port";
 import { buildEvidencePort } from "./quality/fs-evidence-port";
 import { FsMutationPort } from "./quality/fs-mutation-port";
 import { FsRegressionPort } from "./quality/fs-regression-port";
@@ -136,6 +137,9 @@ function buildWaveCPorts(
     ),
     regression: once(
       () => new FsRegressionPort(new BunProcessRunner(), durability(), env, () => process.cwd()),
+    ),
+    architecture: once(
+      () => new FsArchitecturePort(new BunProcessRunner(), durability(), env, () => process.cwd()),
     ),
   };
 }
