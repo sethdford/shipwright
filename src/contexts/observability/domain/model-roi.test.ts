@@ -1,0 +1,85 @@
+import { describe, expect, test } from "bun:test";
+import { computeModelRoi, parseRoiArgs, renderModelRoiTable } from "./model-roi";
+
+describe("model-roi domain", () => {
+  test("parses ROI CLI flags", () => {
+    expect(parseRoiArgs(["--days", "14", "--json"])).toEqual({ days: 14, json: true, help: false });
+  });
+
+  test("attributes cost per merged PR, rework, mutation kill score, and recommends routing shift", () => {
+    const now = 1_766_000_000;
+    const events = [
+      // Sonnet: 4/4 merged, low cost ($1.50/PR), zero rework -> Grade A
+      {
+        type: "pipeline.completed",
+        tsEpoch: now - 100,
+        result: "success",
+        model: "sonnet",
+        costUsd: 1.5,
+      },
+      {
+        type: "pipeline.completed",
+        tsEpoch: now - 200,
+        result: "success",
+        model: "sonnet",
+        costUsd: 1.5,
+      },
+      {
+        type: "pipeline.completed",
+        tsEpoch: now - 300,
+        result: "success",
+        model: "sonnet",
+        costUsd: 1.5,
+      },
+      {
+        type: "pipeline.completed",
+        tsEpoch: now - 400,
+        result: "success",
+        model: "sonnet",
+        costUsd: 1.5,
+      },
+      { type: "quality.mutation_run", tsEpoch: now - 50, model: "sonnet", mutationScorePct: 92 },
+      // Opus: 2/3 merged, high cost ($9/PR), high rework -> triggers recommendation
+      {
+        type: "pipeline.completed",
+        tsEpoch: now - 500,
+        result: "success",
+        model: "opus",
+        costUsd: 6.0,
+        selfHealCycles: 1,
+      },
+      {
+        type: "pipeline.completed",
+        tsEpoch: now - 600,
+        result: "success",
+        model: "opus",
+        costUsd: 6.0,
+        selfHealCycles: 2,
+      },
+      {
+        type: "pipeline.completed",
+        tsEpoch: now - 700,
+        result: "failed",
+        model: "opus",
+        costUsd: 6.0,
+      },
+    ];
+    const report = computeModelRoi(events, 30, now, "2026-12-18T13:00:00Z");
+    expect(report.totalRuns).toBe(7);
+    expect(report.totalMerged).toBe(6);
+    expect(report.totalCostUsd).toBe(24);
+    expect(report.blendedCostPerMergedPrUsd).toBe(4);
+
+    const sonnet = report.models.find((m) => m.model === "sonnet");
+    const opus = report.models.find((m) => m.model === "opus");
+    expect(sonnet?.costPerMergedPrUsd).toBe(1.5);
+    expect(sonnet?.riskGrade).toBe("A");
+    expect(sonnet?.avgMutationKillPct).toBe(92);
+    expect(opus?.costPerMergedPrUsd).toBe(9);
+    expect(opus?.reworkRatePct).toBeGreaterThan(60);
+    expect(report.recommendations.some((r) => r.includes("sonnet") && r.includes("opus"))).toBe(
+      true,
+    );
+    expect(renderModelRoiTable(report)).toContain("ROUTING & QUALITY RECOMMENDATIONS");
+  });
+});

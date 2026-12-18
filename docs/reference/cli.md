@@ -72,6 +72,14 @@ EXAMPLES
   shipwright activity stats                # Counters
 ```
 
+## `agent-card`
+
+Print Shipwright's Linux Foundation A2A Agent Card JSON for multi-agent discovery
+
+```text
+shipwright agent-card [--url URL]
+```
+
 ## `bench`
 
 Head-to-head benchmark: Shipwright vs bare Claude Code and other agents, graded by hidden tests
@@ -860,6 +868,14 @@ USAGE
 
 DESCRIPTION
   Clears the local pause flag. A shipwright:pause label on an open issue still pauses dispatch.
+```
+
+## `roi`
+
+Compute per-model cost per merged PR, rework rate, mutation kill score, and routing ROI
+
+```text
+shipwright roi [--days N] [--json]
 ```
 
 ## `route`

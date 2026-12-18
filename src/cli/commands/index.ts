@@ -1,6 +1,7 @@
 import type { Command } from "../command";
 import { acceptanceCommand } from "./acceptance";
 import { activityCommand } from "./activity";
+import { agentCardCommand } from "./agent-card";
 import { benchCommand } from "./bench";
 import { breakerCommand } from "./breaker";
 import { budgetCommand } from "./budget";
@@ -37,6 +38,7 @@ import { psCommand } from "./ps";
 import { reaperCommand } from "./reaper";
 import { remoteCommand } from "./remote";
 import { repomodelCommand } from "./repomodel";
+import { roiCommand } from "./roi";
 import { routeCommand } from "./route";
 import { scorecardCommand } from "./scorecard";
 import { specCheckCommand } from "./spec-check";
@@ -99,6 +101,8 @@ export const commands: readonly Command[] = [
   mutateCommand,
   specCheckCommand,
   diffVerifyCommand,
+  roiCommand,
+  agentCardCommand,
 ];
 
 export function findCommand(

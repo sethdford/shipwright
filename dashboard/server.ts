@@ -45,6 +45,7 @@ import {
   teamJoinCommand,
   validateDashboardUrl,
 } from "./routes/join.js";
+import { handleFrontierRoute } from "./routes/frontier.js";
 import { handleQualityRoute } from "./routes/quality.js";
 import type { JoinTokenRecord } from "./routes/join.js";
 import {
@@ -3412,11 +3413,10 @@ async function routeRequest(
     });
   }
 
-  // REST: Quality tab (scorecard, router, verifier, tournaments, acceptance, governance)
-  const quality = handleQualityRoute(req, url, {
-    home: HOME,
-    stateDir: process.env.SHIPWRIGHT_STATE_DIR,
-  });
+  // REST: Quality & Frontier (A2A Agent Card + per-model ROI)
+  const frontier = handleFrontierRoute(req, url, { home: HOME });
+  if (frontier) return frontier;
+  const quality = handleQualityRoute(req, url, { home: HOME, stateDir: process.env.SHIPWRIGHT_STATE_DIR });
   if (quality) return quality;
 
   // REST: Cost breakdown by stage, model, issue
