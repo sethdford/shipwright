@@ -772,7 +772,7 @@ Most commands are bash. The dashboard server and the commands routed through `ru
 | `scripts/sw-integration-claude-test.sh` | 116 | Budget-limited real Claude smoke |
 | `scripts/sw-intelligence-test.sh` | 539 | Unit tests for intelligence core |
 | `scripts/sw-intent-analysis-test.sh` | 445 | Test suite for intent analysis module |
-| `scripts/sw-launchd-test.sh` | 902 | Validate service management on |
+| `scripts/sw-launchd-test.sh` | 903 | Validate service management on |
 | `scripts/sw-lib-acceptance-tests-test.sh` | 302 | spec-first acceptance (ADR-0015) |
 | `scripts/sw-lib-audit-trail-test.sh` | 312 |  |
 | `scripts/sw-lib-claude-usage-test.sh` | 122 | pipeline runs record real tokens and USD |
