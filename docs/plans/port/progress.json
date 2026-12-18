@@ -1092,5 +1092,14 @@
     "parity": null,
     "status": "ts-native",
     "notes": "New (Frontier 2027 P0): Cryptographic SLSA/in-toto Ed25519 ProofReceipt attestations and 3-tier auto-merge trust policy."
+  },
+  {
+    "command": "redteam",
+    "aliases": [],
+    "script": "ts-native",
+    "context": "quality",
+    "parity": null,
+    "status": "ts-native",
+    "notes": "New (Frontier 2027 P2): Exploit-gated adversarial security verifier and MCP/skill SHA-256 supply-chain pinning."
   }
 ]

@@ -452,9 +452,7 @@ main() {
         review-rerun|rr) run_ts review-rerun "$@" ;;
         scale) retired_command "scale" "shipwright daemon (WorkQueue pool concurrency)" ;;
         swarm) retired_command "swarm" "SDK subagents via shipwright pipeline" ;;
-        dora)
-            run_ts dora "$@"
-            ;;
+        dora) run_ts dora "$@" ;;
         retro)
             exec "$SCRIPT_DIR/sw-retro.sh" "$@"
             ;;
@@ -609,6 +607,7 @@ main() {
         roi) run_ts roi "$@" ;;
         agent-card) run_ts agent-card "$@" ;;
         trust) run_ts trust "$@" ;;
+        redteam) run_ts redteam "$@" ;;
         *)
             error "Unknown command: ${cmd}"
             echo ""

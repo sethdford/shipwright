@@ -34,6 +34,7 @@ import { buildProofPorts } from "./proof/build-proof-ports";
 import { FsArchitecturePort } from "./quality/fs-architecture-port";
 import { buildEvidencePort } from "./quality/fs-evidence-port";
 import { FsMutationPort } from "./quality/fs-mutation-port";
+import { FsRedteamPort } from "./quality/fs-redteam-port";
 import { FsRegressionPort } from "./quality/fs-regression-port";
 import { GhReviewRerunPort } from "./quality/gh-review-rerun-port";
 import { GitDiffVerifyPort } from "./quality/git-diff-verify-port";
@@ -144,6 +145,9 @@ function buildWaveCPorts(
     ),
     trust: once(
       () => new CryptoTrustPort(new BunProcessRunner(), durability(), env, () => process.cwd()),
+    ),
+    redteam: once(
+      () => new FsRedteamPort(new BunProcessRunner(), durability(), env, () => process.cwd()),
     ),
   };
 }
