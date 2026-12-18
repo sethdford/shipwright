@@ -45,8 +45,16 @@ import {
   teamJoinCommand,
   validateDashboardUrl,
 } from "./routes/join.js";
+import { handleAnalyticsMetricsRoute } from "./routes/analytics.js";
 import { handleFrontierRoute } from "./routes/frontier.js";
 import { handleQualityRoute } from "./routes/quality.js";
+import {
+  renderAccessDeniedHTML,
+  renderLoginPageHTML,
+  renderLogoutConfirmHTML,
+} from "./services/auth-pages.js";
+import { computeDoraGrades } from "./services/dora-grades.js";
+import { buildEnrichedMachineHealth } from "./services/machine-health.js";
 import type { JoinTokenRecord } from "./routes/join.js";
 import {
   guardRequest,
@@ -562,198 +570,13 @@ function isAuthEnabled(): boolean {
   return getAuthMode() !== "none";
 }
 
-// ─── Login Page HTML ────────────────────────────────────────────────
+// ─── Login & Access Denied Pages (delegated to services/auth-pages.ts) ────
 function loginPageHTML(error?: string): string {
-  const mode = getAuthMode();
-
-  const errorHtml = error
-    ? `<p style="color:#f43f5e;margin-bottom:1.5rem;font-size:0.9rem;">${error}</p>`
-    : "";
-
-  // PAT mode: show a username input form
-  const patForm = `
-    ${errorHtml}
-    <form method="POST" action="/auth/pat-login" style="display:flex;flex-direction:column;gap:1rem;">
-      <input name="username" type="text" required class="login-input"
-        aria-label="GitHub username"
-        placeholder="GitHub username"
-        style="
-          background: rgba(0,212,255,0.04);
-          border: 1px solid rgba(0,212,255,0.15);
-          border-radius: 8px;
-          padding: 0.85rem 1rem;
-          color: #e8ecf4;
-          font-family: 'Plus Jakarta Sans', sans-serif;
-          font-size: 0.95rem;
-          transition: border-color 0.2s;
-        "
-      />
-      <button type="submit" class="btn-github" style="justify-content:center;">
-        <svg viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg"><path d="M12 0C5.37 0 0 5.37 0 12c0 5.31 3.435 9.795 8.205 11.385.6.105.825-.255.825-.57 0-.285-.015-1.23-.015-2.235-3.015.555-3.795-.735-4.035-1.41-.135-.345-.72-1.41-1.23-1.695-.42-.225-1.02-.78-.015-.795.945-.015 1.62.87 1.845 1.23 1.08 1.815 2.805 1.305 3.495.99.105-.78.42-1.305.765-1.605-2.67-.3-5.46-1.335-5.46-5.925 0-1.305.465-2.385 1.23-3.225-.12-.3-.54-1.53.12-3.18 0 0 1.005-.315 3.3 1.23.96-.27 1.98-.405 3-.405s2.04.135 3 .405c2.295-1.56 3.3-1.23 3.3-1.23.66 1.65.24 2.88.12 3.18.765.84 1.23 1.905 1.23 3.225 0 4.605-2.805 5.625-5.475 5.925.435.375.81 1.095.81 2.22 0 1.605-.015 2.895-.015 3.3 0 .315.225.69.825.57A12.02 12.02 0 0024 12c0-6.63-5.37-12-12-12z"/></svg>
-        Verify &amp; Sign In
-      </button>
-    </form>`;
-
-  // OAuth mode: show redirect button
-  const oauthBtn = `
-    ${errorHtml}
-    <a class="btn-github" href="/auth/github">
-      <svg viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg"><path d="M12 0C5.37 0 0 5.37 0 12c0 5.31 3.435 9.795 8.205 11.385.6.105.825-.255.825-.57 0-.285-.015-1.23-.015-2.235-3.015.555-3.795-.735-4.035-1.41-.135-.345-.72-1.41-1.23-1.695-.42-.225-1.02-.78-.015-.795.945-.015 1.62.87 1.845 1.23 1.08 1.815 2.805 1.305 3.495.99.105-.78.42-1.305.765-1.605-2.67-.3-5.46-1.335-5.46-5.925 0-1.305.465-2.385 1.23-3.225-.12-.3-.54-1.53.12-3.18 0 0 1.005-.315 3.3 1.23.96-.27 1.98-.405 3-.405s2.04.135 3 .405c2.295-1.56 3.3-1.23 3.3-1.23.66 1.65.24 2.88.12 3.18.765.84 1.23 1.905 1.23 3.225 0 4.605-2.805 5.625-5.475 5.925.435.375.81 1.095.81 2.22 0 1.605-.015 2.895-.015 3.3 0 .315.225.69.825.57A12.02 12.02 0 0024 12c0-6.63-5.37-12-12-12z"/></svg>
-      Sign in with GitHub
-    </a>`;
-
-  const actionBlock = mode === "pat" ? patForm : oauthBtn;
-  const subtitle =
-    mode === "pat"
-      ? "Enter your GitHub username to verify access"
-      : "Sign in to access the dashboard";
-
-  return `<!DOCTYPE html>
-<html lang="en">
-<head>
-  <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>Fleet Command \u2014 Sign In</title>
-  <style>
-    .login-input:focus { border-color: rgba(0,212,255,0.6) !important; outline: 2px solid #00d4ff; outline-offset: 2px; }
-    *, *::before, *::after { margin: 0; padding: 0; box-sizing: border-box; }
-    body {
-      background: #060a14;
-      min-height: 100vh;
-      display: flex;
-      align-items: center;
-      justify-content: center;
-      font-family: 'Plus Jakarta Sans', sans-serif;
-      color: #e8ecf4;
-    }
-    .card {
-      max-width: 400px;
-      width: 90%;
-      background: rgba(10, 22, 40, 0.8);
-      border: 1px solid rgba(0, 212, 255, 0.08);
-      border-radius: 16px;
-      padding: 3rem;
-      text-align: center;
-    }
-    .card .anchor { font-size: 2.5rem; margin-bottom: 1rem; opacity: 0.7; }
-    .card h1 {
-      font-family: 'Instrument Serif', serif;
-      font-size: 2rem;
-      font-weight: 400;
-      color: #e8ecf4;
-      margin-bottom: 0.5rem;
-    }
-    .card p {
-      font-size: 0.95rem;
-      color: #8899b8;
-      margin-bottom: 2rem;
-      line-height: 1.5;
-    }
-    .btn-github {
-      display: inline-flex;
-      align-items: center;
-      gap: 0.6rem;
-      background: linear-gradient(135deg, #00d4ff, #0066ff);
-      color: #060a14;
-      border: none;
-      border-radius: 8px;
-      padding: 0.85rem 2rem;
-      font-family: 'Plus Jakarta Sans', sans-serif;
-      font-size: 0.95rem;
-      font-weight: 700;
-      cursor: pointer;
-      text-decoration: none;
-      transition: opacity 0.2s, transform 0.15s;
-      width: 100%;
-    }
-    .btn-github:hover { opacity: 0.9; transform: translateY(-1px); }
-    .btn-github:active { transform: translateY(0); }
-    .btn-github svg { width: 20px; height: 20px; fill: #060a14; }
-  </style>
-</head>
-<body>
-  <div class="card">
-    <div class="anchor">\u2693</div>
-    <h1>Fleet Command</h1>
-    <p>${subtitle}</p>
-    ${actionBlock}
-  </div>
-</body>
-</html>`;
+  return renderLoginPageHTML(getAuthMode(), error);
 }
 
-// ─── Access Denied Page HTML ────────────────────────────────────────
 function accessDeniedHTML(repo: string): string {
-  return `<!DOCTYPE html>
-<html lang="en">
-<head>
-  <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>Fleet Command — Access Denied</title>
-  <style>
-    *, *::before, *::after { margin: 0; padding: 0; box-sizing: border-box; }
-    body {
-      background: #060a14;
-      min-height: 100vh;
-      display: flex;
-      align-items: center;
-      justify-content: center;
-      font-family: 'Plus Jakarta Sans', sans-serif;
-      color: #e8ecf4;
-    }
-    .card {
-      max-width: 400px;
-      width: 90%;
-      background: rgba(10, 22, 40, 0.8);
-      border: 1px solid rgba(0, 212, 255, 0.08);
-      border-radius: 16px;
-      padding: 3rem;
-      text-align: center;
-    }
-    .card .icon {
-      font-size: 2.5rem;
-      margin-bottom: 1rem;
-      opacity: 0.7;
-    }
-    .card h1 {
-      font-family: 'Instrument Serif', serif;
-      font-size: 2rem;
-      font-weight: 400;
-      color: #ff6b6b;
-      margin-bottom: 0.75rem;
-    }
-    .card p {
-      font-size: 0.95rem;
-      color: #8899b8;
-      margin-bottom: 2rem;
-      line-height: 1.5;
-    }
-    .card code {
-      background: rgba(0, 212, 255, 0.08);
-      padding: 0.15rem 0.5rem;
-      border-radius: 4px;
-      font-size: 0.9rem;
-      color: #00d4ff;
-    }
-    .link {
-      color: #00d4ff;
-      text-decoration: none;
-      font-weight: 600;
-      font-size: 0.95rem;
-      transition: opacity 0.2s;
-    }
-    .link:hover { opacity: 0.8; }
-  </style>
-</head>
-<body>
-  <div class="card">
-    <div class="icon">\u26D4</div>
-    <h1>Access Denied</h1>
-    <p>You need admin or write access to <code>${repo}</code> to view this dashboard.</p>
-    <a class="link" href="/auth/logout">Sign in with a different account</a>
-  </div>
-</body>
-</html>`;
+  return renderAccessDeniedHTML(repo);
 }
 
 // ─── Notification / Webhook System ──────────────────────────────────
@@ -1440,65 +1263,9 @@ function getMetricsHistory(doraPeriodDays: number = 7): MetricsHistory {
   };
 }
 
-// ─── DORA Grades (5 metrics: Deploy Freq, Lead Time, CFR, MTTR, Rework Rate) ─
+// ─── DORA Grades (delegated to services/dora-grades.ts) ──────────────────────
 function calculateDoraGrades(events: DaemonEvent[], periodDays: number): DoraGrades {
-  const now = Math.floor(Date.now() / 1000);
-  const cutoff = now - periodDays * 86400;
-  const recent = events.filter((e) => (e.ts_epoch || 0) >= cutoff);
-
-  let completedCount = 0;
-  let totalFailed = 0;
-  const leadTimes: number[] = [];
-  const startEpochs: Record<number, number> = {};
-  const recoveryTimes: number[] = [];
-  const failureEpochs: Record<number, number> = {};
-
-  for (const e of recent) {
-    if (e.type === "pipeline.started" && e.issue) startEpochs[e.issue] = e.ts_epoch || 0;
-    if (e.type === "pipeline.completed") {
-      if (e.result === "success") {
-        completedCount++;
-        if (e.issue) {
-          const s = startEpochs[e.issue];
-          if (s && (e.ts_epoch || 0) > s) leadTimes.push(((e.ts_epoch || 0) - s) / 3600);
-          const f = failureEpochs[e.issue];
-          if (f && (e.ts_epoch || 0) > f) {
-            recoveryTimes.push(((e.ts_epoch || 0) - f) / 3600);
-            delete failureEpochs[e.issue];
-          }
-        }
-      } else {
-        totalFailed++;
-        if (e.issue) failureEpochs[e.issue] = e.ts_epoch || 0;
-      }
-    }
-  }
-
-  const total = completedCount + totalFailed;
-  const deploysPerDay = periodDays > 0 ? Math.round((completedCount / periodDays) * 100) / 100 : 0;
-  const deployGrade: DoraMetric["grade"] =
-    total === 0 ? "N/A" : deploysPerDay >= 1 ? "Elite" : deploysPerDay >= 1 / 7 ? "High" : deploysPerDay >= 1 / 30 ? "Medium" : "Low";
-
-  const avgLeadTime = leadTimes.length > 0 ? Math.round((leadTimes.reduce((a, b) => a + b, 0) / leadTimes.length) * 100) / 100 : 0;
-  const leadGrade: DoraMetric["grade"] =
-    leadTimes.length === 0 ? "N/A" : avgLeadTime < 1 ? "Elite" : avgLeadTime < 24 ? "High" : avgLeadTime < 168 ? "Medium" : "Low";
-
-  const cfr = total > 0 ? Math.round((totalFailed / total) * 10000) / 100 : 0;
-  const cfrGrade: DoraMetric["grade"] =
-    total === 0 ? "N/A" : cfr < 5 ? "Elite" : cfr < 10 ? "High" : cfr < 15 ? "Medium" : "Low";
-
-  const avgMttr = recoveryTimes.length > 0 ? Math.round((recoveryTimes.reduce((a, b) => a + b, 0) / recoveryTimes.length) * 100) / 100 : 0;
-  const mttrGrade: DoraMetric["grade"] =
-    total === 0 ? "N/A" : recoveryTimes.length === 0 ? (totalFailed === 0 ? "Elite" : "N/A") : avgMttr < 1 ? "Elite" : avgMttr < 24 ? "High" : avgMttr < 168 ? "Medium" : "Low";
-
-  const econ = computeFactoryEconomics(recent, 0);
-  return {
-    deploy_freq: { value: deploysPerDay, unit: "per day", grade: deployGrade },
-    lead_time: { value: avgLeadTime, unit: "hours", grade: leadGrade },
-    cfr: { value: cfr, unit: "%", grade: cfrGrade },
-    mttr: { value: avgMttr, unit: "hours", grade: mttrGrade },
-    rework_rate: { value: econ.rework_rate_pct, unit: "%", grade: econ.dora_rework_grade as DoraMetric["grade"] },
-  };
+  return computeDoraGrades(events, periodDays);
 }
 
 // ─── Agent Heartbeats ────────────────────────────────────────────────
@@ -1848,66 +1615,7 @@ function enrichMachineHealth(
   machine: Record<string, unknown>,
   agents: AgentInfo[],
 ): MachineInfo {
-  const name = (machine.name as string) || "";
-  const host = (machine.host as string) || "";
-  const activeWorkers = agents.filter(
-    (a) => a.machine === name || a.machine === host,
-  ).length;
-
-  // Read health data if available
-  let daemonRunning = false;
-  let heartbeatCount = 0;
-  let lastHeartbeatSAgo = 9999;
-
-  try {
-    if (existsSync(MACHINE_HEALTH_FILE)) {
-      const healthData = JSON.parse(readFileSync(MACHINE_HEALTH_FILE, "utf-8"));
-      const mHealth = healthData[name] || healthData[host];
-      if (mHealth) {
-        daemonRunning = !!mHealth.daemon_running;
-        heartbeatCount = (mHealth.heartbeat_count as number) || 0;
-        if (mHealth.last_check) {
-          const checkEpoch = Math.floor(
-            new Date(mHealth.last_check as string).getTime() / 1000,
-          );
-          lastHeartbeatSAgo = Math.floor(Date.now() / 1000) - checkEpoch;
-        }
-      }
-    }
-  } catch {
-    // ignore health read errors
-  }
-
-  // Also check heartbeat files for this machine
-  const machineHeartbeats = agents.filter(
-    (a) => a.machine === name || a.machine === host,
-  );
-  if (machineHeartbeats.length > 0) {
-    heartbeatCount = machineHeartbeats.length;
-    const minAge = Math.min(...machineHeartbeats.map((a) => a.heartbeat_age_s));
-    if (minAge < lastHeartbeatSAgo) lastHeartbeatSAgo = minAge;
-  }
-
-  let status: MachineInfo["status"] = "offline";
-  if (lastHeartbeatSAgo < 60) status = "online";
-  else if (lastHeartbeatSAgo < 300 || daemonRunning) status = "degraded";
-
-  return {
-    name,
-    host,
-    role: (machine.role as string) || "worker",
-    max_workers: (machine.max_workers as number) || 4,
-    active_workers: activeWorkers,
-    registered_at: (machine.registered_at as string) || "",
-    ssh_user: (machine.ssh_user as string) || undefined,
-    shipwright_path: (machine.shipwright_path as string) || undefined,
-    status,
-    health: {
-      daemon_running: daemonRunning,
-      heartbeat_count: heartbeatCount,
-      last_heartbeat_s_ago: lastHeartbeatSAgo,
-    },
-  };
+  return buildEnrichedMachineHealth(machine, agents, MACHINE_HEALTH_FILE);
 }
 
 function getMachines(): MachineInfo[] {
@@ -2409,13 +2117,7 @@ function handleAuthLogout(req: Request): Response {
 }
 
 function logoutConfirmHTML(): string {
-  return `<!DOCTYPE html>
-<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Sign out — Shipwright</title>
-<style>body{font-family:system-ui,sans-serif;background:#0b1020;color:#e6e8ef;display:flex;min-height:100vh;align-items:center;justify-content:center;margin:0}
-form{display:flex;flex-direction:column;gap:1rem;align-items:center}button{font:inherit;padding:.6rem 1.4rem;border-radius:6px;border:0;background:#3b82f6;color:#fff;cursor:pointer}a{color:#93c5fd}</style>
-</head><body><form method="POST" action="/auth/logout"><p>Sign out of Shipwright?</p>
-<button type="submit" autofocus>Sign out</button><a href="/">Cancel</a></form></body></html>`;
+  return renderLogoutConfirmHTML();
 }
 
 // ─── PAT-based login handler ─────────────────────────────────────────
@@ -3628,138 +3330,8 @@ async function routeRequest(
     });
   }
 
-  // REST: Failure heatmap (stage x day)
-  if (pathname === "/api/metrics/failure-heatmap") {
-    const events = readEvents();
-    const heatmap: Record<string, Record<string, number>> = {};
-    for (const e of events) {
-      if (e.type !== "stage.failed") continue;
-      const stage = e.stage || "unknown";
-      const date = (e.ts || "").split("T")[0];
-      if (!date) continue;
-      if (!heatmap[stage]) heatmap[stage] = {};
-      heatmap[stage][date] = (heatmap[stage][date] || 0) + 1;
-    }
-    return new Response(JSON.stringify({ heatmap }), {
-      headers: { "Content-Type": "application/json", ...CORS_HEADERS },
-    });
-  }
-
-  // ── Phase 4: Performance Analytics ──────────────────────────
-
-  // REST: Per-stage performance stats
-  if (pathname === "/api/metrics/stage-performance") {
-    const period = parseInt(url.searchParams.get("period") || "7");
-    const events = readEvents();
-    const now = Math.floor(Date.now() / 1000);
-    const cutoff = now - period * 86400;
-    const halfCutoff = now - Math.floor(period / 2) * 86400;
-    const stageData: Record<string, { durations: number[]; costs: number[]; firstHalf: number[]; secondHalf: number[] }> = {};
-
-    for (const e of events) {
-      if ((e.ts_epoch || 0) < cutoff) continue;
-      if (e.type === "stage.completed" && e.stage) {
-        const stage = e.stage;
-        if (!stageData[stage]) stageData[stage] = { durations: [], costs: [], firstHalf: [], secondHalf: [] };
-        const dur = e.duration_s || 0;
-        stageData[stage].durations.push(dur);
-        if ((e.ts_epoch || 0) < halfCutoff) stageData[stage].firstHalf.push(dur);
-        else stageData[stage].secondHalf.push(dur);
-        const cost = (e.cost_usd as number) || 0;
-        if (cost > 0) stageData[stage].costs.push(cost);
-      }
-    }
-
-    const stages = Object.entries(stageData).map(([name, data]) => {
-      const avg = data.durations.length > 0 ? data.durations.reduce((a, b) => a + b, 0) / data.durations.length : 0;
-      const firstAvg = data.firstHalf.length > 0 ? data.firstHalf.reduce((a, b) => a + b, 0) / data.firstHalf.length : avg;
-      const secondAvg = data.secondHalf.length > 0 ? data.secondHalf.reduce((a, b) => a + b, 0) / data.secondHalf.length : avg;
-      const trend = firstAvg > 0 ? Math.round(((secondAvg - firstAvg) / firstAvg) * 100) : 0;
-      const costSum = data.costs.reduce((a, b) => a + b, 0);
-      return { name, avgDuration: Math.round(avg), minDuration: Math.min(...data.durations), maxDuration: Math.max(...data.durations), count: data.durations.length, cost: Math.round(costSum * 100) / 100, trend };
-    });
-
-    return new Response(JSON.stringify(buildStagePerfResponse(stages)), {
-      headers: { "Content-Type": "application/json", ...CORS_HEADERS },
-    });
-  }
-
-  // REST: Bottleneck analysis
-  if (pathname === "/api/metrics/bottlenecks") {
-    const events = readEvents();
-    const now = Math.floor(Date.now() / 1000);
-    const cutoff = now - 7 * 86400;
-    const stageDurs: Record<string, number[]> = {};
-    for (const e of events) {
-      if ((e.ts_epoch || 0) < cutoff) continue;
-      if (e.type === "stage.completed" && e.stage) {
-        if (!stageDurs[e.stage]) stageDurs[e.stage] = [];
-        stageDurs[e.stage].push(e.duration_s || 0);
-      }
-    }
-    const bottlenecks = Object.entries(stageDurs)
-      .map(([stage, durs]) => ({ stage, avgDuration: Math.round(durs.reduce((a, b) => a + b, 0) / durs.length), count: durs.length }))
-      .sort((a, b) => b.avgDuration - a.avgDuration)
-      .slice(0, 5)
-      .map((b) => ({
-        stage: b.stage,
-        avgDuration: b.avgDuration,
-        impact: b.avgDuration > 600 ? "high" : b.avgDuration > 300 ? "medium" : "low",
-        suggestion:
-          b.avgDuration > 600
-            ? `${b.stage} averages ${Math.round(b.avgDuration / 60)}min — consider parallelization or caching`
-            : b.avgDuration > 300
-              ? `${b.stage} is moderately slow — review for optimization opportunities`
-              : `${b.stage} is performing well`,
-      }));
-    return new Response(JSON.stringify({ bottlenecks }), {
-      headers: { "Content-Type": "application/json", ...CORS_HEADERS },
-    });
-  }
-
-  // REST: Throughput trend (issues per hour, daily)
-  if (pathname === "/api/metrics/throughput-trend") {
-    const period = parseInt(url.searchParams.get("period") || "30");
-    const events = readEvents();
-    const now = Math.floor(Date.now() / 1000);
-    const cutoff = now - period * 86400;
-    const dailyMap: Record<string, number> = {};
-    for (let i = period - 1; i >= 0; i--) {
-      const d = new Date((now - i * 86400) * 1000);
-      dailyMap[d.toISOString().split("T")[0]] = 0;
-    }
-    for (const e of events) {
-      if ((e.ts_epoch || 0) < cutoff) continue;
-      if (e.type === "pipeline.completed" && e.result === "success") {
-        const dateKey = (e.ts || "").split("T")[0];
-        if (dateKey in dailyMap) dailyMap[dateKey]++;
-      }
-    }
-    const daily = Object.entries(dailyMap)
-      .sort(([a], [b]) => a.localeCompare(b))
-      .map(([date, count]) => ({ date, throughput: Math.round((count / 24) * 100) / 100 }));
-    return new Response(JSON.stringify({ points: daily, daily }), {
-      headers: { "Content-Type": "application/json", ...CORS_HEADERS },
-    });
-  }
-
-  // REST: Capacity estimation
-  if (pathname === "/api/metrics/capacity") {
-    const daemonState = readDaemonState();
-    const events = readEvents();
-    const now = Math.floor(Date.now() / 1000);
-    const queued = daemonState ? ((daemonState.queued as Array<unknown>) || []).length : 0;
-    const oneDayAgo = now - 86400;
-    let completedLast24h = 0;
-    for (const e of events) {
-      if (e.type === "pipeline.completed" && e.result === "success" && (e.ts_epoch || 0) >= oneDayAgo) completedLast24h++;
-    }
-    const currentRate = Math.round((completedLast24h / 24) * 100) / 100;
-    const estimatedClearTime = currentRate > 0 ? `${Math.round(queued / currentRate)}h` : queued > 0 ? "unknown" : "0h";
-    return new Response(JSON.stringify(buildCapacityResponse({ queueDepth: queued, currentRate, estimatedClearTime })), {
-      headers: { "Content-Type": "application/json", ...CORS_HEADERS },
-    });
-  }
+  const analyticsResponse = handleAnalyticsMetricsRoute(pathname, url, { readEvents, readDaemonState });
+  if (analyticsResponse) return analyticsResponse;
 
   // ── Phase 5: Alerts + Bulk Actions + Emergency ──────────────
 
