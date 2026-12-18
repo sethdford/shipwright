@@ -32,6 +32,7 @@ import { intakeCommand } from "./intake";
 import { launchdCommand } from "./launchd";
 import { logsCommand } from "./logs";
 import { loopCommand } from "./loop";
+import { mcpServerCommand } from "./mcp-server";
 import { memoryCommand } from "./memory";
 import { modelRouteCommand } from "./model-route";
 import { mutateCommand } from "./mutate";
@@ -135,6 +136,7 @@ export const commands: readonly Command[] = [
   testgenCommand,
   oversightCommand,
   modelRouteCommand,
+  mcpServerCommand,
 ];
 
 export function findCommand(

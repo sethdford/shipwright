@@ -1,6 +1,6 @@
 import { join } from "node:path";
 import { CORS_HEADERS } from "../middleware/constants.js";
-import { dispatchA2ARpc } from "../services/a2a-tasks.js";
+import { createA2AStreamResponse, dispatchA2ARpc } from "../services/a2a-tasks.js";
 import { buildDashboardAgentCard, loadModelRoiSummary } from "../services/frontier.js";
 import { loadFrontierControlSummary } from "../services/frontier-control.js";
 import {
@@ -35,6 +35,9 @@ async function handleFrontierPost(
 ): Promise<Response | null> {
   if (url.pathname === "/a2a") {
     const body = await readJsonBody(req);
+    if (body && typeof body === "object" && (body as { method?: unknown }).method === "tasks/sendSubscribe") {
+      return createA2AStreamResponse(body, { home: env.home, origin: url.origin, version: env.version }, CORS_HEADERS);
+    }
     const { status, payload } = dispatchA2ARpc(body, { home: env.home, origin: url.origin, version: env.version });
     return jsonResponse(payload, status);
   }

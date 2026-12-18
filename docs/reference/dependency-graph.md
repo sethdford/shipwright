@@ -9,6 +9,7 @@ their `domain`/`application` layers, adapters, the kernel and the entry points. 
 flowchart LR
   subgraph ctx_adapters["adapters"]
     adapters["adapters"]
+    adapters_a2a["adapters/a2a"]
     adapters_agent["adapters/agent"]
     adapters_bench["adapters/bench"]
     adapters_delivery["adapters/delivery"]
@@ -107,6 +108,7 @@ flowchart LR
   adapters --> orchestration
   adapters --> planning
   adapters --> platform
+  adapters_a2a --> kernel
   adapters_agent --> adapters_process
   adapters_agent --> delivery
   adapters_agent --> intelligence

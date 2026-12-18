@@ -663,6 +663,14 @@ Continuous autonomous Claude Code agent loop until goal & tests pass
 shipwright loop <goal> [--max-iterations N] [--test-cmd CMD] [--resume]
 ```
 
+## `mcp-server`
+
+Expose Shipwright frontier verification and routing tools over MCP (JSON-RPC 2.0)
+
+```text
+shipwright mcp-server [--list] [--once '<json-rpc>']
+```
+
 ## `memory`
 
 Persistent repo & cross-repo learning, patterns, and stage context injection
