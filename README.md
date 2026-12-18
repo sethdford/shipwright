@@ -12,10 +12,10 @@
 <p align="center">
   <a href="https://github.com/sethdford/shipwright/actions/workflows/test.yml"><img src="https://github.com/sethdford/shipwright/actions/workflows/test.yml/badge.svg" alt="Tests"></a>
   <a href="https://github.com/sethdford/shipwright/actions/workflows/shipwright-pipeline.yml"><img src="https://github.com/sethdford/shipwright/actions/workflows/shipwright-pipeline.yml/badge.svg" alt="Pipeline"></a>
-  <img src="https://img.shields.io/badge/tests-174_shell_suites-4ade80?style=flat-square" alt="174 shell suites">
-  <img src="https://img.shields.io/badge/version-4.1.0-00d4ff?style=flat-square" alt="v4.1.0">
+  <img src="https://img.shields.io/badge/tests-3%2C320%2B_TS_%26_Playwright-4ade80?style=flat-square" alt="3,320+ TS & Playwright tests">
+  <img src="https://img.shields.io/badge/runtime-TypeScript_%2B_Bun-00d4ff?style=flat-square" alt="TypeScript + Bun">
+  <img src="https://img.shields.io/badge/protocol-A2A_v1.0-8b5cf6?style=flat-square" alt="A2A v1.0">
   <img src="https://img.shields.io/badge/license-MIT-green?style=flat-square" alt="MIT License">
-  <img src="https://img.shields.io/badge/bash-3.2%2B-555a66?style=flat-square" alt="Bash 3.2+">
 </p>
 
 ---
@@ -23,6 +23,7 @@
 ## Table of Contents
 
 - [Shipwright Builds Itself](#shipwright-builds-itself)
+- [Frontier 2027 Capabilities](#frontier-2027-capabilities)
 - [Code Factory Pattern](#code-factory-pattern)
 - [Proof, Verification and Safety](#proof-verification-and-safety)
 - [What's New](#whats-new)
@@ -43,9 +44,23 @@
 
 ## Shipwright Builds Itself
 
-This repo uses Shipwright to process its own issues. Label a GitHub issue with `shipwright` and the autonomous pipeline takes over: semantic triage, plan, design, build, test, review, quality gates, PR. No human in the loop.
+This repo uses Shipwright to process its own issues. Label a GitHub issue with `shipwright` and the autonomous pipeline takes over: semantic triage, spec verification, plan, design, build, test, mutation & adversarial review, signed cryptographic proof, PR.
 
-**[See it live](https://github.com/sethdford/shipwright/actions/workflows/shipwright-pipeline.yml)** | **[Create an issue](https://github.com/sethdford/shipwright/issues/new?template=shipwright-build.yml)** and watch it build.
+**[See it live](https://github.com/sethdford/shipwright/actions/workflows/shipwright-pipeline.yml)** | **[Documentation](https://sethdford.github.io/shipwright/)** | **[AI Docs (`llms.txt`)](https://sethdford.github.io/shipwright/llms.txt)** | **[Create an issue](https://github.com/sethdford/shipwright/issues/new?template=shipwright-build.yml)**
+
+---
+
+## Frontier 2027 Capabilities
+
+Built as a strict **TypeScript-on-Bun modular monolith** across all 11 bounded contexts (enforced by 12 architectural fitness rules `F1–F12`, zero violations):
+
+| Pillar | Command / Endpoint | What It Proves |
+| --- | --- | --- |
+| **SLSA Ed25519 Attestations & Trust Gate** | `shipwright trust sign\|verify\|gate` | Cryptographically signed in-toto v1 `ProofReceipt` + Tier 0/1/2 auto-merge policy ([ADR-0021](docs/adr/0021-signed-proof-attestations-and-trust-gate.md)) |
+| **100-Seed Durability DST & Spec Proving** | `durability-dst.test.ts`, `shipwright spec-check --emit-properties`, `mutate`, `diff-verify` | 4,200 fault-injected crash/clock/fencing ops (0 violations), diff-scoped mutation kill gate, and executable property synthesis ([ADR-0022](docs/adr/0022-durability-dst-and-spec-properties.md)) |
+| **Exploit-Gated Redteam & MCP Pinning** | `shipwright redteam scan\|pin\|verify-pins` | Zero-false-positive sandboxed PoC exploit gate + SHA-256 lockfile pinning for skills and MCP manifests ([ADR-0023](docs/adr/0023-exploit-gated-redteam-and-mcp-pinning.md)) |
+| **Linux Foundation A2A v1.0 & Model ROI** | `GET /.well-known/agent.json`, `POST /a2a`, `shipwright roi`, `GET /api/roi` | Signed A2A `1.0.0` Agent Card, JSON-RPC 2.0 task lifecycle server, and per-model Cost per Merged PR attribution ([ADR-0024](docs/adr/0024-a2a-v1-protocol-and-model-roi.md)) |
+| **Reflective Pareto Evolution & OTel Holdouts** | `shipwright evolve-harness`, `shipwright otel-compile`, `GET /api/frontier/summary` | Exact paired binomial sign-test promotion (`p <= 0.05`), Temporal Code-Failure Graph, and OTel/OTLP-to-holdout compilation with Canary SLO rollback gates ([ADR-0025](docs/adr/0025-reflective-pareto-evolution-and-otel-holdouts.md)) |
 
 ---
 
