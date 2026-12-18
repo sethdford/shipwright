@@ -8,6 +8,7 @@
  * 5) Live Interactive A2A v1.0 JSON-RPC Task Console (POST /a2a)
  */
 import { escapeHtml } from "../core/helpers";
+import { renderHitlAndTraceCard, wireHitlAndTracePanel } from "./frontier-hitl";
 
 interface ParetoPoint {
   variant: string;
@@ -224,8 +225,9 @@ export function mountFrontierStudio(hostPanel: HTMLElement | null): void {
       target.innerHTML =
         `<div class="frontier-studio-header"><div><h2 class="section-label">Frontier Control Plane (P0–P4)</h2>` +
         `<p class="frontier-muted">Live cryptographic attestations, exploit-gated security, Pareto evolution, OTel holdouts, and A2A v1.0 orchestration.</p></div></div>` +
-        `<div class="frontier-grid">${renderEvolutionAndGraph(data)}${renderTrustAndRedteam(data)}${renderOtelAndA2A(data)}</div>`;
+        `<div class="frontier-grid">${renderEvolutionAndGraph(data)}${renderTrustAndRedteam(data)}${renderOtelAndA2A(data)}${renderHitlAndTraceCard()}</div>`;
       wireA2AConsole(target);
+      wireHitlAndTracePanel(target);
     })
     .catch(() => {
       // Progressive enhancement: ignore if backend is unavailable
