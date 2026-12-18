@@ -3414,7 +3414,7 @@ async function routeRequest(
   }
 
   // REST: Quality & Frontier (A2A Agent Card + per-model ROI)
-  const frontier = handleFrontierRoute(req, url, { home: HOME });
+  const frontier = await handleFrontierRoute(req, url, { home: HOME });
   if (frontier) return frontier;
   const quality = handleQualityRoute(req, url, { home: HOME, stateDir: process.env.SHIPWRIGHT_STATE_DIR });
   if (quality) return quality;

@@ -75,6 +75,7 @@ export function renderFactoryEconomics(econ: FactoryEconomics | undefined, conta
     econ.autonomy_rate_pct >= 85 ? "ok" : "warn",
   );
   container.innerHTML = `<div class="econ-grid">${c1}${c2}${c3}${c4}</div>`;
+  renderModelRoiPanel(container);
 }
 
 function checkRow(label: string, ok: boolean | undefined): string {
@@ -158,5 +159,55 @@ export function loadAuditLogInto(containerId: string): void {
     })
     .catch(() => {
       el.innerHTML = '<div class="empty-state"><p>Could not load audit log</p></div>';
+    });
+}
+
+interface RoiRow {
+  model: string;
+  runs: number;
+  firstPassMergeRatePct: number;
+  costPerMergedPrUsd: number | null;
+  avgMutationKillPct: number | null;
+  riskGrade: string;
+}
+
+/** Renders the Per-Model ROI & A2A v1.0 Readiness panel inside Metrics. */
+export function renderModelRoiPanel(hostEl: HTMLElement | null): void {
+  if (!hostEl || typeof fetch !== "function") return;
+  let slot = hostEl.querySelector<HTMLElement>("[data-frontier-roi]");
+  if (!slot) {
+    slot = document.createElement("div");
+    slot.setAttribute("data-frontier-roi", "1");
+    slot.className = "frontier-roi-panel";
+    hostEl.appendChild(slot);
+  }
+  const target = slot;
+  fetch("/api/roi?days=30")
+    .then((r) => (r.ok ? r.json() : null))
+    .then((data: { models?: RoiRow[]; recommendations?: string[] } | null) => {
+      if (!data) return;
+      const rows = (data.models ?? [])
+        .slice(0, 6)
+        .map(
+          (m) =>
+            `<tr><td>${escapeHtml(m.model)}</td><td>${m.runs}</td><td>${m.firstPassMergeRatePct}%</td>` +
+            `<td>${m.costPerMergedPrUsd !== null ? `$${m.costPerMergedPrUsd.toFixed(2)}` : "n/a"}</td>` +
+            `<td>${m.avgMutationKillPct !== null ? `${m.avgMutationKillPct}%` : "—"}</td>` +
+            `<td><span class="grade-badge">${escapeHtml(m.riskGrade)}</span></td></tr>`,
+        )
+        .join("");
+      const recs = (data.recommendations ?? [])
+        .map((rec) => `<li class="roi-rec">${escapeHtml(rec)}</li>`)
+        .join("");
+      target.innerHTML =
+        `<div class="frontier-roi-head"><strong>Model ROI &amp; Risk Attribution</strong>` +
+        `<span class="dim">A2A v1.0 · /a2a · /.well-known/agent.json</span></div>` +
+        (rows
+          ? `<table class="roi-table"><thead><tr><th>Model</th><th>Runs</th><th>Merge%</th><th>$/PR</th><th>Mut%</th><th>Grade</th></tr></thead><tbody>${rows}</tbody></table>`
+          : `<div class="dim">No model-attributed runs yet — run <code>shipwright roi</code>.</div>`) +
+        (recs ? `<ul class="roi-recs">${recs}</ul>` : "");
+    })
+    .catch(() => {
+      /* optional progressive enhancement */
     });
 }

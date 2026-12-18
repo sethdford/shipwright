@@ -1,4 +1,5 @@
-/** Dashboard service for Per-Model ROI attribution (/api/roi) and A2A Agent Card (/.well-known/agent.json). */
+/** Dashboard service for Per-Model ROI attribution (/api/roi) and A2A v1.0 Agent Card (/.well-known/agent.json). */
+import { createHash } from "node:crypto";
 import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 
@@ -187,13 +188,15 @@ export function loadModelRoiSummary(home: string, windowDays: number, now = new 
 }
 
 export function buildDashboardAgentCard(origin: string, version = "4.1.0") {
-  return {
-    protocolVersion: "0.2.0",
+  const baseUrl = origin.replace(/\/+$/, "");
+  const core = {
+    protocolVersion: "1.0.0",
     name: "Shipwright Autonomous Software Factory",
     description:
-      "Crash-safe, sandboxed, verification-first autonomous engineering factory with diff-scoped mutation testing, pre-code spec verification, differential proofs, and per-model ROI attribution.",
+      "Crash-safe, sandboxed, verification-first autonomous engineering factory with SLSA signed attestations, exploit-gated security, DST-verified durability, diff-scoped mutation testing, and per-model ROI attribution.",
     version,
-    url: origin.replace(/\/+$/, ""),
+    url: baseUrl,
+    rpcEndpoint: `${baseUrl}/a2a`,
     provider: { organization: "Shipwright", url: "https://github.com/sethdford/shipwright" },
     capabilities: {
       streaming: true,
@@ -201,17 +204,22 @@ export function buildDashboardAgentCard(origin: string, version = "4.1.0") {
       stateTransitionHistory: true,
       fencedSideEffects: true,
       sandboxedExecution: true,
+      signedAttestations: true,
     },
     authentication: { schemes: ["bearer"] },
     defaultInputModes: ["application/json", "text/plain"],
     defaultOutputModes: ["application/json", "text/markdown"],
     skills: [
-      { id: "spec-check", name: "Pre-Code Specification Verifier", tags: ["planning", "verification"] },
+      { id: "spec-check", name: "Pre-Code Specification Verifier & Property Synthesizer", tags: ["planning", "verification"] },
       { id: "triage-and-decompose", name: "Issue Triage & Parallel DAG Planner", tags: ["planning", "dag"] },
       { id: "autonomous-pipeline", name: "Durable Delivery Pipeline", tags: ["delivery", "autonomous"] },
       { id: "mutate", name: "Diff-Scoped Mutation Testing Gate", tags: ["quality", "mutation"] },
       { id: "diff-verify", name: "Differential Behavior Prover", tags: ["quality", "differential"] },
+      { id: "trust-attestation", name: "SLSA/in-toto Signed ProofReceipt & Trust Gate", tags: ["delivery", "slsa", "trust"] },
+      { id: "exploit-redteam", name: "Exploit-Gated Security Verifier & MCP Pinning", tags: ["security", "redteam"] },
       { id: "model-roi", name: "Per-Model ROI & Risk Attribution", tags: ["observability", "roi"] },
     ],
   };
+  const digest = createHash("sha256").update(JSON.stringify(core)).digest("hex");
+  return { ...core, cardIntegrity: { alg: "sha256", digest } };
 }

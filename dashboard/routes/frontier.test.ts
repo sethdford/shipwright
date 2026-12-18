@@ -2,32 +2,39 @@ import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
+import { clearA2ATasks } from "../services/a2a-tasks.js";
 import { handleFrontierRoute } from "./frontier.js";
 
 let tempHome: string | undefined;
 
 afterEach(() => {
+  clearA2ATasks();
   if (tempHome) rmSync(tempHome, { recursive: true, force: true });
   tempHome = undefined;
 });
 
-describe("dashboard frontier routes (A2A Agent Card + /api/roi)", () => {
-  it("serves Linux Foundation A2A 0.2.0 Agent Card at /.well-known/agent.json", async () => {
+describe("dashboard frontier routes (A2A v1.0 Agent Card, POST /a2a RPC, /api/roi)", () => {
+  it("serves signed Linux Foundation A2A 1.0.0 Agent Card at /.well-known/agent.json", async () => {
     const url = new URL("http://127.0.0.1:8767/.well-known/agent.json");
-    const res = handleFrontierRoute(new Request(url), url, { home: "/tmp/none", version: "4.1.0" });
+    const res = await handleFrontierRoute(new Request(url), url, { home: "/tmp/none", version: "4.1.0" });
     expect(res).not.toBeNull();
     expect(res?.status).toBe(200);
     const body = (await res?.json()) as {
       protocolVersion: string;
       url: string;
-      capabilities: { fencedSideEffects: boolean; sandboxedExecution: boolean };
+      rpcEndpoint: string;
+      cardIntegrity: { alg: string; digest: string };
+      capabilities: { fencedSideEffects: boolean; signedAttestations: boolean };
       skills: Array<{ id: string }>;
     };
-    expect(body.protocolVersion).toBe("0.2.0");
+    expect(body.protocolVersion).toBe("1.0.0");
     expect(body.url).toBe("http://127.0.0.1:8767");
-    expect(body.capabilities.fencedSideEffects).toBe(true);
-    expect(body.skills.some((s) => s.id === "mutate")).toBe(true);
-    expect(body.skills.some((s) => s.id === "spec-check")).toBe(true);
+    expect(body.rpcEndpoint).toBe("http://127.0.0.1:8767/a2a");
+    expect(body.cardIntegrity.alg).toBe("sha256");
+    expect(body.cardIntegrity.digest.length).toBe(64);
+    expect(body.capabilities.signedAttestations).toBe(true);
+    expect(body.skills.some((s) => s.id === "trust-attestation")).toBe(true);
+    expect(body.skills.some((s) => s.id === "exploit-redteam")).toBe(true);
   });
 
   it("computes live per-model ROI and routing recommendations at GET /api/roi", async () => {
@@ -43,7 +50,7 @@ describe("dashboard frontier routes (A2A Agent Card + /api/roi)", () => {
     writeFileSync(join(tempHome, ".shipwright", "events.jsonl"), `${lines.join("\n")}\n`, "utf8");
 
     const url = new URL("http://127.0.0.1:8767/api/roi?days=30");
-    const res = handleFrontierRoute(new Request(url), url, { home: tempHome });
+    const res = await handleFrontierRoute(new Request(url), url, { home: tempHome });
     expect(res?.status).toBe(200);
     const body = (await res?.json()) as {
       totalRuns: number;
@@ -55,5 +62,56 @@ describe("dashboard frontier routes (A2A Agent Card + /api/roi)", () => {
     expect(body.totalMerged).toBe(4);
     expect(body.totalCostUsd).toBe(19);
     expect(body.recommendations.length).toBeGreaterThan(0);
+  });
+
+  it("executes A2A v1.0 JSON-RPC tasks/send, tasks/get, tasks/cancel at POST /a2a", async () => {
+    const url = new URL("http://127.0.0.1:8767/a2a");
+    const sendReq = new Request(url, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        jsonrpc: "2.0",
+        id: 1,
+        method: "tasks/send",
+        params: { id: "task-42", skill: "agent-card", message: { parts: [{ text: "discover" }] } },
+      }),
+    });
+    const sendRes = await handleFrontierRoute(sendReq, url, { home: "/tmp/none", version: "4.1.0" });
+    expect(sendRes?.status).toBe(200);
+    const sent = (await sendRes?.json()) as { result: { id: string; state: string; artifacts: unknown[] } };
+    expect(sent.result.id).toBe("task-42");
+    expect(sent.result.state).toBe("completed");
+    expect(sent.result.artifacts.length).toBe(1);
+
+    const getRes = await handleFrontierRoute(
+      new Request(url, {
+        method: "POST",
+        body: JSON.stringify({ jsonrpc: "2.0", id: 2, method: "tasks/get", params: { id: "task-42" } }),
+      }),
+      url,
+      { home: "/tmp/none" },
+    );
+    expect(getRes?.status).toBe(200);
+
+    const cancelRes = await handleFrontierRoute(
+      new Request(url, {
+        method: "POST",
+        body: JSON.stringify({ jsonrpc: "2.0", id: 3, method: "tasks/cancel", params: { id: "task-42" } }),
+      }),
+      url,
+      { home: "/tmp/none" },
+    );
+    const canceled = (await cancelRes?.json()) as { result: { state: string } };
+    expect(canceled.result.state).toBe("canceled");
+
+    const unknownRes = await handleFrontierRoute(
+      new Request(url, {
+        method: "POST",
+        body: JSON.stringify({ jsonrpc: "2.0", id: 4, method: "tasks/nope", params: {} }),
+      }),
+      url,
+      { home: "/tmp/none" },
+    );
+    expect(unknownRes?.status).toBe(400);
   });
 });

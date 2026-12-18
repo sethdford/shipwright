@@ -1,4 +1,4 @@
-/** Pure Google / Linux Foundation A2A Protocol Agent Card generator (`shipwright agent-card`, F1). */
+/** Pure Google / Linux Foundation A2A v1.0 Protocol Agent Card generator (`shipwright agent-card`, F1). */
 
 export interface A2ASkill {
   readonly id: string;
@@ -10,11 +10,12 @@ export interface A2ASkill {
 }
 
 export interface A2AAgentCard {
-  readonly protocolVersion: "0.2.0";
+  readonly protocolVersion: "1.0.0";
   readonly name: string;
   readonly description: string;
   readonly version: string;
   readonly url: string;
+  readonly rpcEndpoint: string;
   readonly provider: {
     readonly organization: string;
     readonly url: string;
@@ -25,6 +26,7 @@ export interface A2AAgentCard {
     readonly stateTransitionHistory: boolean;
     readonly fencedSideEffects: boolean;
     readonly sandboxedExecution: boolean;
+    readonly signedAttestations: boolean;
   };
   readonly authentication: {
     readonly schemes: readonly string[];
@@ -37,10 +39,10 @@ export interface A2AAgentCard {
 const DEFAULT_SKILLS: readonly A2ASkill[] = [
   {
     id: "spec-check",
-    name: "Pre-Code Specification Verifier",
+    name: "Pre-Code Specification Verifier & Property Synthesizer",
     description:
-      "Detects contradictions, vague qualifiers, and missing acceptance criteria before build tokens are spent.",
-    tags: ["planning", "verification", "requirements"],
+      "Detects contradictions, vague qualifiers, and missing acceptance criteria and synthesizes Bun property tests before build tokens are spent.",
+    tags: ["planning", "verification", "properties"],
     inputModes: ["text/plain", "text/markdown"],
     outputModes: ["application/json", "text/plain"],
   },
@@ -57,7 +59,7 @@ const DEFAULT_SKILLS: readonly A2ASkill[] = [
     id: "autonomous-pipeline",
     name: "Durable End-to-End Delivery Pipeline",
     description:
-      "Executes plan, sandboxed build, test, mutation gate, live app proof, and fenced PR handoff.",
+      "Executes plan, sandboxed build, test, mutation gate, exploit-gated redteam, live app proof, and fenced PR handoff.",
     tags: ["delivery", "autonomous", "ci"],
     inputModes: ["application/json"],
     outputModes: ["application/json", "text/markdown"],
@@ -81,6 +83,24 @@ const DEFAULT_SKILLS: readonly A2ASkill[] = [
     outputModes: ["application/json"],
   },
   {
+    id: "trust-attestation",
+    name: "SLSA/in-toto Signed ProofReceipt & 3-Tier Auto-Merge Gate",
+    description:
+      "Signs ProofReceipts with Ed25519/HMAC-SHA256 and classifies PRs into Tier 0 auto-merge, Tier 1 spec sign-off, or Tier 2 full review.",
+    tags: ["delivery", "attestation", "slsa", "trust"],
+    inputModes: ["application/json"],
+    outputModes: ["application/json"],
+  },
+  {
+    id: "exploit-redteam",
+    name: "Exploit-Gated Security Verifier & MCP Supply-Chain Pinning",
+    description:
+      "Confirms security threats via sandboxed PoC execution (zero false positives) and verifies SHA-256 pins on skills/MCP configs.",
+    tags: ["security", "redteam", "supply-chain"],
+    inputModes: ["text/x-diff", "application/json"],
+    outputModes: ["application/json"],
+  },
+  {
     id: "model-roi",
     name: "Per-Model ROI & Risk Attribution",
     description:
@@ -97,12 +117,13 @@ export function buildAgentCard(opts: {
 }): A2AAgentCard {
   const baseUrl = (opts.url ?? "http://127.0.0.1:8767").replace(/\/+$/, "");
   return {
-    protocolVersion: "0.2.0",
+    protocolVersion: "1.0.0",
     name: "Shipwright Autonomous Software Factory",
     description:
-      "Crash-safe, sandboxed, verification-first autonomous engineering factory with diff-scoped mutation testing, hidden holdouts, differential proofs, and per-model ROI attribution.",
+      "Crash-safe, sandboxed, verification-first autonomous engineering factory with SLSA signed attestations, exploit-gated security, DST-verified durability, diff-scoped mutation testing, and per-model ROI attribution.",
     version: opts.version,
     url: baseUrl,
+    rpcEndpoint: `${baseUrl}/a2a`,
     provider: {
       organization: "Shipwright",
       url: "https://github.com/sethdford/shipwright",
@@ -113,6 +134,7 @@ export function buildAgentCard(opts: {
       stateTransitionHistory: true,
       fencedSideEffects: true,
       sandboxedExecution: true,
+      signedAttestations: true,
     },
     authentication: {
       schemes: ["bearer"],
