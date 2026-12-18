@@ -19,6 +19,7 @@ import type { MemoryCliPort } from "../contexts/learning";
 import type { ObservabilityPorts } from "../contexts/observability";
 import type {
   DaemonPorts,
+  FixPort,
   RemotePort,
   SafetyPorts,
   SupervisorPort,
@@ -78,6 +79,7 @@ export interface HarnessPorts {
   readonly daemon?: DaemonPorts;
   readonly supervisor?: SupervisorPort;
   readonly remote?: RemotePort;
+  readonly fix?: FixPort;
   readonly loop?: LoopPorts;
   readonly pipeline?: PipelinePorts;
   readonly decompose?: DecomposePort;
@@ -99,6 +101,7 @@ function extraPorts(ports: HarnessPorts) {
     daemon: given(ports.daemon, "daemon ports"),
     supervisor: given(ports.supervisor, "supervisor ports"),
     remote: given(ports.remote, "remote ports"),
+    fix: given(ports.fix, "fix ports"),
     loop: given(ports.loop, "loop ports"),
     pipeline: given(ports.pipeline, "pipeline ports"),
     decompose: given(ports.decompose, "decompose ports"),

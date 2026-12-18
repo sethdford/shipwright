@@ -433,7 +433,7 @@
     "script": "sw-fix.sh",
     "context": "orchestration",
     "parity": "scripts/sw-fix-test.sh",
-    "status": "bash"
+    "status": "parity-green"
   },
   {
     "command": "init",

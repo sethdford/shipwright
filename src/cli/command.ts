@@ -23,6 +23,7 @@ import type { MemoryCliPort } from "../contexts/learning";
 import type { ObservabilityPorts } from "../contexts/observability";
 import type {
   DaemonPorts,
+  FixPort,
   RemotePort,
   SafetyPorts,
   SupervisorPort,
@@ -89,6 +90,8 @@ export interface CommandContext {
   readonly supervisor: () => SupervisorPort;
   /** Remote machine registry and SSH deploy ports for `shipwright remote`. */
   readonly remote: () => RemotePort;
+  /** Multi-repo bulk fix runner ports for `shipwright fix`. */
+  readonly fix: () => FixPort;
   /** Durable loop ports for `shipwright loop`, built on first call. */
   readonly loop: () => LoopPorts;
   /** Durable pipeline ports for `shipwright pipeline`, built on first call. */
