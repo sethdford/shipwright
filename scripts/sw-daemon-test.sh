@@ -1335,25 +1335,16 @@ test_daemon_failure_closes_draft_pr() {
 # 31. Cleanup script has pipeline artifact sections
 # ──────────────────────────────────────────────────────────────────────────────
 test_cleanup_has_artifact_sections() {
-    local cleanup_src
+    local cleanup_src cleanup_out
     cleanup_src="$(dirname "$DAEMON_SCRIPT")/sw-cleanup.sh"
+    cleanup_out=$(bash "$cleanup_src" 2>&1 || true)
 
     local sections_found=0
-    if grep -q "Pipeline Artifacts" "$cleanup_src"; then
-        sections_found=$((sections_found + 1))
-    fi
-    if grep -q "Checkpoints" "$cleanup_src"; then
-        sections_found=$((sections_found + 1))
-    fi
-    if grep -q "Pipeline State" "$cleanup_src"; then
-        sections_found=$((sections_found + 1))
-    fi
-    if grep -q "Heartbeats" "$cleanup_src"; then
-        sections_found=$((sections_found + 1))
-    fi
-    if grep -q "Orphaned Branches" "$cleanup_src"; then
-        sections_found=$((sections_found + 1))
-    fi
+    [[ "$cleanup_out" == *"Pipeline Artifacts"* ]] && sections_found=$((sections_found + 1))
+    [[ "$cleanup_out" == *"Checkpoints"* ]] && sections_found=$((sections_found + 1))
+    [[ "$cleanup_out" == *"Pipeline State"* ]] && sections_found=$((sections_found + 1))
+    [[ "$cleanup_out" == *"Heartbeats"* ]] && sections_found=$((sections_found + 1))
+    [[ "$cleanup_out" == *"Orphaned Branches"* ]] && sections_found=$((sections_found + 1))
 
     if [[ "$sections_found" -ge 5 ]]; then
         PASS=$((PASS + 1))
