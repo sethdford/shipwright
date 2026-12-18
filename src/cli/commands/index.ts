@@ -22,6 +22,7 @@ import { loopCommand } from "./loop";
 import { memoryCommand } from "./memory";
 import { pauseCommand, pausedCommand, resumeCommand } from "./pause";
 import { pipelineCommand } from "./pipeline";
+import { prCommand } from "./pr";
 import { proofCommand } from "./proof";
 import { psCommand } from "./ps";
 import { repomodelCommand } from "./repomodel";
@@ -73,6 +74,7 @@ export const commands: readonly Command[] = [
   triageCommand,
   ciCommand,
   checksCommand,
+  prCommand,
 ];
 
 export function findCommand(

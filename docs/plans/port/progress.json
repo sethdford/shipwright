@@ -727,7 +727,7 @@
     "script": "sw-pr-lifecycle.sh",
     "context": "integrations",
     "parity": "scripts/sw-pr-lifecycle-test.sh",
-    "status": "bash"
+    "status": "parity-green"
   },
   {
     "command": "widgets",

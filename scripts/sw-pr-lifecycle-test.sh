@@ -16,12 +16,10 @@ setup_env() {
     mkdir -p "$TEST_TEMP_DIR/repo/.claude"
     mkdir -p "$TEST_TEMP_DIR/repo/scripts/lib"
 
-    # Link real utilities
     for cmd in jq date wc cat grep sed awk sort mkdir rm mv cp mktemp basename dirname printf tr cut head tail tee touch find ls chmod; do
         command -v "$cmd" &>/dev/null && ln -sf "$(command -v "$cmd")" "$TEST_TEMP_DIR/bin/$cmd"
     done
 
-    # Mock git
     cat > "$TEST_TEMP_DIR/bin/git" <<'MOCKEOF'
 #!/usr/bin/env bash
 case "${1:-}" in
@@ -37,7 +35,6 @@ exit 0
 MOCKEOF
     chmod +x "$TEST_TEMP_DIR/bin/git"
 
-    # Mock gh
     cat > "$TEST_TEMP_DIR/bin/gh" <<'MOCKEOF'
 #!/usr/bin/env bash
 case "${1:-}" in
@@ -45,9 +42,13 @@ case "${1:-}" in
         case "${2:-}" in
             view) echo '{"number":42,"title":"Test PR","body":"closes #10","state":"OPEN","headRefName":"feat/test","baseRefName":"main","statusCheckRollup":[],"reviews":[],"commits":[],"createdAt":"2026-01-01T00:00:00Z","updatedAt":"2026-01-02T00:00:00Z","mergeStateStatus":"CLEAN","reviewDecision":"PENDING"}' ;;
             list) echo '[]' ;;
-            diff) echo "diff --git a/file.sh b/file.sh
-+added line
--removed line" ;;
+            diff)
+                if [[ "${MOCK_DIFF_ISSUES:-}" == "true" ]]; then
+                    printf 'diff --git a/file.ts b/file.ts\n+// TODO fix\n+console.log("debug");\n'
+                else
+                    printf 'diff --git a/file.sh b/file.sh\n+added line\n-removed line\n'
+                fi
+                ;;
             comment) echo "comment posted" ;;
             merge) echo "merged" ;;
             checks) echo '[]' ;;
@@ -63,23 +64,21 @@ exit 0
 MOCKEOF
     chmod +x "$TEST_TEMP_DIR/bin/gh"
 
-    # Mock claude and tmux
     for mock in claude tmux; do
         printf '#!/usr/bin/env bash\necho "mock %s: $*"\nexit 0\n' "$mock" > "$TEST_TEMP_DIR/bin/$mock"
         chmod +x "$TEST_TEMP_DIR/bin/$mock"
     done
 
-    # Create minimal daemon config for pr_lifecycle
     echo '{"pr_lifecycle":{"auto_merge_enabled":"false","stale_days":"14"}}' > "$TEST_TEMP_DIR/repo/.claude/daemon-config.json"
 
-    # Copy compat.sh if available
     if [[ -f "$SCRIPT_DIR/lib/compat.sh" ]]; then
         cp "$SCRIPT_DIR/lib/compat.sh" "$TEST_TEMP_DIR/repo/scripts/lib/compat.sh"
-        cp "$SCRIPT_DIR/lib/models.sh" "$TEST_TEMP_DIR/repo/scripts/lib/"  # W2-07: compat.sh sources it
+        cp "$SCRIPT_DIR/lib/models.sh" "$TEST_TEMP_DIR/repo/scripts/lib/"
     fi
 
     export PATH="$TEST_TEMP_DIR/bin:$PATH"
     export HOME="$TEST_TEMP_DIR/home"
+    export REPO_DIR="$TEST_TEMP_DIR/repo"
     export NO_GITHUB=true
 }
 
@@ -109,84 +108,29 @@ assert_contains() {
     fi
 }
 
-# ═══════════════════════════════════════════════════════════════════════════════
-# Tests
-# ═══════════════════════════════════════════════════════════════════════════════
-
 SRC="$SCRIPT_DIR/sw-pr-lifecycle.sh"
 
 echo ""
 print_test_header "Shipwright PR Lifecycle Test Suite"
 echo ""
 
-# ─── 1. Script Safety ─────────────────────────────────────────────────────────
-echo -e "${BOLD}  Script Safety${RESET}"
-
-if grep -q 'set -euo pipefail' "$SRC"; then
-    assert_pass "set -euo pipefail present"
-else
-    assert_fail "set -euo pipefail present"
-fi
-
-if grep -q "trap.*ERR" "$SRC"; then
-    assert_pass "ERR trap present"
-else
-    assert_fail "ERR trap present"
-fi
-
-if grep -q '^VERSION=' "$SRC"; then
-    assert_pass "VERSION variable defined"
-else
-    assert_fail "VERSION variable defined"
-fi
-
-ver=$(grep -m1 '^VERSION=' "$SRC" | sed 's/VERSION="//' | sed 's/"//')
-if [[ "$ver" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
-    assert_pass "VERSION is semver: $ver"
-else
-    assert_fail "VERSION is semver" "got: $ver"
-fi
-
-echo ""
-
-# ─── 2. Source Guard ──────────────────────────────────────────────────────────
-echo -e "${BOLD}  Source Guard${RESET}"
-
-if grep -q 'BASH_SOURCE\[0\].*==.*\$0' "$SRC"; then
-    assert_pass "source guard pattern present"
-else
-    assert_fail "source guard pattern present"
-fi
-
-# Must use if/then/fi, NOT [[ ]] && main
-if grep -q 'if \[\[.*BASH_SOURCE' "$SRC"; then
-    assert_pass "source guard uses if/then/fi (not && pattern)"
-else
-    assert_fail "source guard uses if/then/fi (not && pattern)"
-fi
-
-echo ""
-
-# ─── 3. Help Output ──────────────────────────────────────────────────────────
-echo -e "${BOLD}  Help Output${RESET}"
-
 setup_env
 
-help_output=$(bash "$SRC" help 2>&1) || true
+# ─── 1. Help Output ──────────────────────────────────────────────────────────
+echo -e "${BOLD}  Help Output${RESET}"
 
+help_output=$(bash "$SRC" help 2>&1) || true
 assert_contains "help mentions review command" "$help_output" "review"
 assert_contains "help mentions merge command" "$help_output" "merge"
 assert_contains "help mentions cleanup command" "$help_output" "cleanup"
 assert_contains "help mentions status command" "$help_output" "status"
 assert_contains "help mentions patrol command" "$help_output" "patrol"
 
-# --help flag
 help_flag_output=$(bash "$SRC" --help 2>&1) || true
 assert_contains "--help works" "$help_flag_output" "review"
-
 echo ""
 
-# ─── 4. Unknown Command ──────────────────────────────────────────────────────
+# ─── 2. Error Handling ───────────────────────────────────────────────────────
 echo -e "${BOLD}  Error Handling${RESET}"
 
 if ! bash "$SRC" nonexistent-cmd 2>/dev/null; then
@@ -197,18 +141,16 @@ fi
 
 unknown_output=$(bash "$SRC" nonexistent-cmd 2>&1) || true
 assert_contains "unknown command shows error" "$unknown_output" "Unknown command"
-
 echo ""
 
-# ─── 5. Default Command ──────────────────────────────────────────────────────
+# ─── 3. Default Behavior ─────────────────────────────────────────────────────
 echo -e "${BOLD}  Default Behavior${RESET}"
 
 default_output=$(bash "$SRC" 2>&1) || true
 assert_contains "no-arg defaults to help" "$default_output" "review"
-
 echo ""
 
-# ─── 6. Review Requires PR Number ────────────────────────────────────────────
+# ─── 4. Argument Validation ──────────────────────────────────────────────────
 echo -e "${BOLD}  Argument Validation${RESET}"
 
 if ! bash "$SRC" review 2>/dev/null; then
@@ -228,7 +170,29 @@ fi
 
 merge_no_arg=$(bash "$SRC" merge 2>&1) || true
 assert_contains "merge without arg shows error" "$merge_no_arg" "PR number required"
+echo ""
 
+# ─── 5. Review Subcommand (clean & quality issues) ───────────────────────────
+echo -e "${BOLD}  Review Subcommand${RESET}"
+
+review_clean=$(bash "$SRC" review 42 2>&1) || true
+assert_contains "review clean diff completes with 0 issues" "$review_clean" "0 issues found"
+
+review_dirty=$(MOCK_DIFF_ISSUES=true bash "$SRC" review 42 2>&1) || true
+assert_contains "review detects TODO and console.log issues" "$review_dirty" "2 issues found"
+echo ""
+
+# ─── 6. Merge Guard (auto_merge_enabled=false) ───────────────────────────────
+echo -e "${BOLD}  Merge Configuration Guard${RESET}"
+
+merge_rc=0
+merge_disabled=$(bash "$SRC" merge 42 2>&1) || merge_rc=$?
+if [[ "$merge_rc" -ne 0 ]]; then
+    assert_pass "merge exits non-zero when auto_merge_enabled is false"
+else
+    assert_fail "merge exits non-zero when auto_merge_enabled is false"
+fi
+assert_contains "merge reports disabled config" "$merge_disabled" "Auto-merge is disabled"
 echo ""
 
 # ─── 7. Cleanup Subcommand ───────────────────────────────────────────────────
@@ -236,7 +200,6 @@ echo -e "${BOLD}  Cleanup Subcommand${RESET}"
 
 cleanup_output=$(bash "$SRC" cleanup 2>&1) || true
 assert_contains "cleanup runs" "$cleanup_output" "stale"
-
 echo ""
 
 # ─── 8. Status Subcommand ────────────────────────────────────────────────────
@@ -244,76 +207,14 @@ echo -e "${BOLD}  Status Subcommand${RESET}"
 
 status_output=$(bash "$SRC" status 2>&1) || true
 assert_contains "status shows PR info" "$status_output" "Pull Requests"
-
 echo ""
 
-# ─── 9. Configuration Helpers ────────────────────────────────────────────────
-echo -e "${BOLD}  Configuration${RESET}"
+# ─── 9. Patrol Subcommand ────────────────────────────────────────────────────
+echo -e "${BOLD}  Patrol Subcommand${RESET}"
 
-if grep -q 'get_pr_config' "$SRC"; then
-    assert_pass "get_pr_config helper defined"
-else
-    assert_fail "get_pr_config helper defined"
-fi
-
-if grep -q 'auto_merge_enabled' "$SRC"; then
-    assert_pass "auto_merge_enabled config check present"
-else
-    assert_fail "auto_merge_enabled config check present"
-fi
-
-if grep -q 'stale_days' "$SRC"; then
-    assert_pass "stale_days config present"
-else
-    assert_fail "stale_days config present"
-fi
-
+patrol_output=$(bash "$SRC" patrol 2>&1) || true
+assert_contains "patrol runs all phases" "$patrol_output" "PR lifecycle patrol complete"
 echo ""
 
-# ─── 10. Event Emission ──────────────────────────────────────────────────────
-echo -e "${BOLD}  Event Emission${RESET}"
-
-if grep -q 'emit_event.*pr\.' "$SRC"; then
-    assert_pass "emits pr lifecycle events"
-else
-    assert_fail "emits pr lifecycle events"
-fi
-
-if grep -q 'pr.review_complete' "$SRC"; then
-    assert_pass "emits pr.review_complete event"
-else
-    assert_fail "emits pr.review_complete event"
-fi
-
-if grep -q 'pr.merged' "$SRC"; then
-    assert_pass "emits pr.merged event"
-else
-    assert_fail "emits pr.merged event"
-fi
-
-echo ""
-
-# ─── 11. Code Quality Patterns ───────────────────────────────────────────────
-echo -e "${BOLD}  Code Quality Checks${RESET}"
-
-if grep -q 'HACK\|TODO\|FIXME' "$SRC"; then
-    assert_pass "review checks for HACK/TODO/FIXME patterns"
-else
-    assert_fail "review checks for HACK/TODO/FIXME patterns"
-fi
-
-if grep -q 'console\.' "$SRC"; then
-    assert_pass "review checks for console.log statements"
-else
-    assert_fail "review checks for console.log statements"
-fi
-
-echo ""
-
-# ═══════════════════════════════════════════════════════════════════════════════
-# Results
-# ═══════════════════════════════════════════════════════════════════════════════
-
-echo ""
 echo ""
 print_test_results

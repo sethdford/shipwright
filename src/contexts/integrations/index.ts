@@ -1,5 +1,6 @@
 export { type ChecksIO, runChecks } from "./application/checks";
 export { type CiRunOutcome, runCi } from "./application/ci";
+export { type PrIO, runPrLifecycle } from "./application/pr-lifecycle";
 export type { ChecksPort } from "./checks-ports";
 export type { CiWorkflowPort } from "./ci-ports";
 export {
@@ -35,6 +36,30 @@ export {
   validateWorkflowYaml,
   type WorkflowAnalysis,
 } from "./domain/ci";
+export {
+  analyzePrDiff,
+  buildMergeFeedbackComment,
+  buildReviewCommentBody,
+  buildStaleCloseComment,
+  computePrRiskTier,
+  countStaleApprovals,
+  type DiffReviewResult,
+  evaluateHeadChecks,
+  extractOriginatingIssue,
+  formatPrAge,
+  isShipwrightPrTitle,
+  type PrCheckRun,
+  type PrCommand,
+  type PrCommitEntry,
+  type PrInfo,
+  type PrReviewEntry,
+  type PrStatusCheckEntry,
+  parsePrArgs,
+  type RiskTier,
+  type RiskTierRules,
+  renderPrHelp,
+  renderPrStatusTable,
+} from "./domain/pr-lifecycle";
 export type {
   DaemonGithubWriter,
   DaemonWriteOutcome,
@@ -49,3 +74,4 @@ export type {
   ProofPublished,
   ProofUpload,
 } from "./ports";
+export type { PrLifecycleConfig, PrLifecyclePort } from "./pr-ports";

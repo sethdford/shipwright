@@ -640,6 +640,14 @@ Autonomous delivery pipeline (intake -> plan -> build -> test -> review -> PR)
 shipwright pipeline <start|resume|status|abort|approve|list|show> [options]
 ```
 
+## `pr`
+
+Autonomous PR lifecycle management (review, merge, cleanup, status, patrol)
+
+```text
+shipwright pr <review|merge|cleanup|status|patrol|help> [pr-number]
+```
+
 ## `proof`
 
 Run the changed app and record screenshots, video and logs as PR proof
