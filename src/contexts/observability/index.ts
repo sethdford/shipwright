@@ -1,6 +1,7 @@
 export { type ActivityOutcome, runActivity } from "./application/activity";
 export { runDora } from "./application/dora";
 export { type LogsOutput, runLogs } from "./application/logs";
+export { type OtelCompileIO, runOtelCompile } from "./application/otel-compile";
 export { type PsResult, runPs } from "./application/ps";
 export { type RoiIO, runRoi } from "./application/roi";
 export { collectStatusHuman, collectStatusJson } from "./application/status";
@@ -76,6 +77,24 @@ export {
   renderModelRoiTable,
   renderRoiHelp,
 } from "./domain/model-roi";
+export {
+  type CompiledHoldoutCase,
+  type CompiledHoldoutScenario,
+  compileOtelToHoldouts,
+  isErrorSpan,
+  normalizeOtelPayload,
+  type OtelCompileArgs,
+  type OtelCompileReport,
+  type OtelSpanInput,
+  otelErrorFingerprint,
+  type RollbackRecommendation,
+} from "./domain/otel-holdout";
+export {
+  parseOtelCompileArgs,
+  renderCompiledTests,
+  renderOtelCompileHelp,
+  renderOtelCompileReport,
+} from "./domain/otel-holdout-render";
 export {
   type AgentProcessStatus,
   buildPsSnapshot,

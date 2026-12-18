@@ -1101,5 +1101,23 @@
     "parity": null,
     "status": "ts-native",
     "notes": "New (Frontier 2027 P2): Exploit-gated adversarial security verifier and MCP/skill SHA-256 supply-chain pinning."
+  },
+  {
+    "command": "evolve-harness",
+    "aliases": [],
+    "script": "ts-native",
+    "context": "learning",
+    "parity": null,
+    "status": "ts-native",
+    "notes": "New (Frontier 2027 P4): GEPA-style Reflective Pareto harness evolution, exact paired sign-test promotion, and Temporal Code-Failure Graph."
+  },
+  {
+    "command": "otel-compile",
+    "aliases": [],
+    "script": "ts-native",
+    "context": "observability",
+    "parity": null,
+    "status": "ts-native",
+    "notes": "New (Frontier 2027 P4): Closed-loop OTel/OTLP production telemetry to permanent HoldoutCase & Bun regression test compiler with SLO rollback gate."
   }
 ]

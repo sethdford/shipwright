@@ -276,6 +276,7 @@ flowchart LR
   main --> quality
   observability --> observability_application
   observability --> observability_domain
+  observability_application --> kernel
   observability_application --> observability
   observability_application --> observability_domain
   orchestration --> integrations

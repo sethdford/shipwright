@@ -447,6 +447,14 @@ Aliases: `ev`
 shipwright evidence <capture|verify|pre-pr|status|types|quality-score|artifact|help> [args]
 ```
 
+## `evolve-harness`
+
+GEPA-style Reflective Pareto harness evolution, paired sign-test promotion, and Temporal Code-Failure Graph
+
+```text
+shipwright evolve-harness [--events <path>] [--baseline <v>] [--candidate <v>] [--require-promotion] [--json]
+```
+
 ## `failure`
 
 Classify a failed run and decide retry or escalate (ADR-0009)
@@ -686,6 +694,14 @@ Run diff-scoped mutation testing to verify test suites catch injected bugs
 
 ```text
 shipwright mutate [--base REF] [--file PATH] [--min-score PCT] [--dry-run] [--json] [-- <test-cmd>]
+```
+
+## `otel-compile`
+
+Compile production OTel/OTLP error spans into permanent HoldoutCase scenarios, Bun regression tests, and SLO rollback gates
+
+```text
+shipwright otel-compile --input <path> [--slo-error-pct N] [--emit-tests] [--fail-on-rollback] [--json]
 ```
 
 ## `pause`
