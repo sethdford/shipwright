@@ -56,6 +56,8 @@ export const MUTATING_ROUTES: readonly RouteRule[] = [
   rule("POST", /^\/api\/intervention\/[^/]+(\/[^/]+)?$/, "intervene"),
   rule("POST", /^\/api\/claim$/, "intervene"),
   rule("POST", /^\/api\/claim\/release$/, "intervene"),
+  // A2A v1.0 JSON-RPC task delegation.
+  rule("POST", /^\/a2a$/, "intervene"),
   // Daemon control.
   rule("POST", /^\/api\/emergency-brake$/, "control-daemon"),
   rule("POST", /^\/api\/daemon\/(start|stop|pause|resume|patrol)$/, "control-daemon"),
