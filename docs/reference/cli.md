@@ -594,6 +594,14 @@ EXAMPLES
   shipwright hello --help          Show this help text
 ```
 
+## `hygiene`
+
+Repository organization, naming, dead-code, dependency, and platform-refactor audits
+
+```text
+shipwright hygiene <report|structure|naming|dead-code|dependencies|platform-refactor|help>
+```
+
 ## `intake`
 
 Issue intake caps: may automation file this issue?
@@ -720,6 +728,14 @@ Compile production OTel/OTLP error spans into permanent HoldoutCase scenarios, B
 
 ```text
 shipwright otel-compile --input <path> [--slo-error-pct N] [--emit-tests] [--fail-on-rollback] [--json]
+```
+
+## `oversight`
+
+Multi-persona quality oversight board for PR reviews, quorum config, and history
+
+```text
+shipwright oversight <members|config|review|stats|history|help> [args]
 ```
 
 ## `pause`
@@ -1094,6 +1110,14 @@ DESCRIPTION
 EXIT CODES
   0  done (scan: pass)   1  could not read or write GitHub or git   2  usage error
   3  scan: blocked (a secret)   4  scan: needs a fix
+```
+
+## `testgen`
+
+Function test coverage analysis, gap detection, threshold policy, and test quality scoring
+
+```text
+shipwright testgen <coverage|gaps|quality|threshold|help> [args]
 ```
 
 ## `tournament`

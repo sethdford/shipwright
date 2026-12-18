@@ -28,11 +28,13 @@ export {
   runPairedHoldoutRatchet,
 } from "./application/holdout-harness";
 export { runMutate } from "./application/mutate";
+export { type OversightIO, type OversightPort, runOversight } from "./application/oversight";
 export { type ProofReport, type ProofRequest, runProof } from "./application/proof";
 export { type RedteamIO, runRedteam } from "./application/redteam";
 export { type RegressionIO, runRegression } from "./application/regression";
 export { type ReviewRerunIO, runReviewRerun } from "./application/review-rerun";
 export { buildScorecard, type ScorecardReport } from "./application/scorecard";
+export { runTestgen, type TestgenIO, type TestgenPort } from "./application/testgen";
 export type { LabelSummary } from "./application/verifier-labels";
 export {
   type CandidateRequest,
@@ -129,6 +131,18 @@ export {
 } from "./domain/judge-decorrelation";
 export * from "./domain/mutation";
 export { DEFAULT_LABELS, type LabelConfig } from "./domain/outcome-labels";
+export {
+  DEFAULT_OVERSIGHT_CONFIG,
+  DEFAULT_OVERSIGHT_MEMBERS,
+  type OversightConfig,
+  type OversightMember,
+  type OversightReviewRecord,
+  parseReviewSubmission,
+  renderOversightHelp,
+  renderOversightHistory,
+  renderOversightMembers,
+  renderOversightStats,
+} from "./domain/oversight";
 export { choose, passHatK } from "./domain/pass-k";
 export {
   type CliRun,
@@ -184,6 +198,15 @@ export {
   type ScorecardConfig,
 } from "./domain/scorecard";
 export * from "./domain/supply-chain";
+export {
+  analyzeFileCoverage,
+  type CoverageReport,
+  extractFunctionNames,
+  renderCoverageHuman,
+  renderTestgenHelp,
+  scoreTestQuality,
+  type TestQualityScore,
+} from "./domain/testgen";
 export { PRIOR_MODEL, predict, type VerifierModel } from "./domain/verifier-model";
 export {
   type Decision,

@@ -12,6 +12,7 @@ export { type PrunePolicy, pickStale, pruneCache } from "./application/env-prune
 export { computeKey, type LoadedRecipe, loadRecipe } from "./application/env-run";
 export { type ServiceOutcome, servicesDown, servicesUp } from "./application/env-services";
 export { hello } from "./application/hello";
+export { type HygieneIO, type HygienePort, runHygiene } from "./application/hygiene";
 export type {
   CleanupArtifactsInfo,
   CleanupBranchesInfo,
@@ -34,6 +35,15 @@ export {
   relPathProblem,
   renderRecipe,
 } from "./domain/env-recipe";
+export {
+  buildHygieneReport,
+  buildPlatformHygieneReport,
+  countHardcodedFallbacks,
+  type HygieneReportPayload,
+  type HygieneScanCounts,
+  type PlatformHygienePayload,
+  renderHygieneHelp,
+} from "./domain/hygiene";
 export type {
   CacheEntry,
   EnvCache,
