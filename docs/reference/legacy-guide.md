@@ -676,7 +676,7 @@ Most commands are bash. The dashboard server and the commands routed through `ru
 | `scripts/sw-upgrade.sh` | 470 | Detect and apply updates from the repo |
 | `scripts/sw-webhook.sh` | 620 | GitHub Webhook Receiver for Instant Issue Processing |
 | `scripts/sw-worktree.sh` | 421 | Git worktree management for multi-agent isolation |
-| `scripts/sw` | 628 | CLI router — dispatches subcommands via exec |
+| `scripts/sw` | 626 | CLI router — dispatches subcommands via exec |
 <!-- /AUTO:core-scripts -->
 
 ### GitHub API Modules
@@ -844,7 +844,7 @@ Most commands are bash. The dashboard server and the commands routed through `ru
 | `scripts/sw-remote-test.sh` | 412 | Validate machine registry, atomic writes, |
 | `scripts/sw-replay-test.sh` | 168 | Pipeline run replay & timeline viewing |
 | `scripts/sw-retro-test.sh` | 172 | Sprint retrospective engine tests |
-| `scripts/sw-review-rerun-test.sh` | 318 | SHA-deduped rerun comment writer |
+| `scripts/sw-review-rerun-test.sh` | 288 | SHA-deduped rerun comment writer |
 | `scripts/sw-reward-aggregator-test.sh` | 357 | Reward Aggregator Test Suite |
 | `scripts/sw-rl-optimizer-test.sh` | 352 | RL Optimizer Test Suite (Phase 7) |
 | `scripts/sw-scope-enforcement-test.sh` | 443 | Test suite for scope enforcement |
