@@ -223,7 +223,7 @@ route_observe() {
     case "$subcmd" in
         vitals)       run_ts vitals "$@" ;;
         dora)         run_ts dora "$@" ;;
-        retro)        exec "$SCRIPT_DIR/sw-retro.sh" "$@" ;;
+        retro)        run_ts retro "$@" ;;
         stream)       exec "$SCRIPT_DIR/sw-stream.sh" "$@" ;;
         activity)     run_ts activity "$@" ;;
         replay)       exec "$SCRIPT_DIR/sw-replay.sh" "$@" ;;
@@ -254,7 +254,7 @@ route_intel() {
         predict)      exec "$SCRIPT_DIR/sw-predictive.sh" "$@" ;;
         intelligence) exec "$SCRIPT_DIR/sw-intelligence.sh" "$@" ;;
         strategic)    exec "$SCRIPT_DIR/sw-strategic.sh" "$@" ;;
-        optimize)     exec "$SCRIPT_DIR/sw-self-optimize.sh" "$@" ;;
+        optimize)     run_ts optimize "$@" ;;
         help)         echo "Usage: shipwright intel {predict|intelligence|strategic|optimize}"; exit 0 ;;
         "")           exec "$SCRIPT_DIR/sw-intelligence.sh" "$@" ;;
         *)            echo "Unknown intel subcommand: $subcmd"; echo "Usage: shipwright intel {predict|intelligence|strategic|optimize}"; exit 1 ;;
@@ -422,7 +422,7 @@ main() {
             exec "$SCRIPT_DIR/sw-intelligence.sh" "$@"
             ;;
         optimize)
-            exec "$SCRIPT_DIR/sw-self-optimize.sh" "$@"
+            run_ts optimize "$@"
             ;;
         predict)
             exec "$SCRIPT_DIR/sw-predictive.sh" "$@"
@@ -454,7 +454,7 @@ main() {
         swarm) retired_command "swarm" "SDK subagents via shipwright pipeline" ;;
         dora) run_ts dora "$@" ;;
         retro)
-            exec "$SCRIPT_DIR/sw-retro.sh" "$@"
+            run_ts retro "$@"
             ;;
         tmux) retired_command "tmux" "a tmux viewer of the journal (spec §7.5)" ;;
         tmux-pipeline) retired_command "tmux-pipeline" "shipwright pipeline" ;;

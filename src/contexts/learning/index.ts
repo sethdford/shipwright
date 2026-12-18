@@ -5,6 +5,8 @@ export {
   runEvolveHarness,
 } from "./application/evolve-harness";
 export { type MemoryRunOutcome, runMemory } from "./application/memory";
+export { type OptimizeIO, type OptimizeStore, runOptimize } from "./application/optimize";
+export { type RetroIO, type RetroStore, runRetro } from "./application/retro";
 export {
   classifyFailure,
   FAILURE_CLASSES,
@@ -66,6 +68,18 @@ export {
   renderMemoryStats,
 } from "./domain/memory-render";
 export {
+  analyzeContextEfficiency,
+  type ContextEfficiencyReport,
+  computeIterationModel,
+  computeTemplateWeights,
+  type IterationModelPayload,
+  type OutcomeRecord,
+  parsePipelineStateOutcome,
+  renderOptimizeHelp,
+  renderOptimizeReport,
+  type TemplateWeightsPayload,
+} from "./domain/optimize";
+export {
   extractLessonFromFeedback,
   type FactoryLesson,
   type FeedbackKind,
@@ -75,6 +89,17 @@ export {
   renderLessonsPromptSection,
   retrieveRelevantLessons,
 } from "./domain/postmortem-memory";
+export {
+  analyzeSprintEvents,
+  formatRetroDuration,
+  generateImprovementActions,
+  type RetroEvent,
+  renderRetroActions,
+  renderRetroHelp,
+  renderRetroHistory,
+  renderRetroSummary,
+  type SprintAnalysis,
+} from "./domain/retro";
 export {
   type Attempt,
   DEFAULT_RETRY_POLICY,

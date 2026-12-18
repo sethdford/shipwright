@@ -20,7 +20,7 @@ import type {
   RepoModelPorts,
   RoutingPorts,
 } from "../contexts/intelligence";
-import type { MemoryCliPort } from "../contexts/learning";
+import type { MemoryCliPort, OptimizeStore, RetroStore } from "../contexts/learning";
 import type { ObservabilityPorts } from "../contexts/observability";
 import type {
   DaemonPorts,
@@ -144,6 +144,10 @@ export interface CommandContext {
   readonly trust: () => TrustPort;
   /** Exploit-gated security verification and MCP/skill pinning ports for `shipwright redteam`. */
   readonly redteam: () => RedteamPort;
+  /** Sprint retrospective engine store for `shipwright retro`. */
+  readonly retro: () => RetroStore;
+  /** Self-tuning optimization loop store for `shipwright optimize`. */
+  readonly optimize: () => OptimizeStore;
 }
 
 /** Metadata is the single source for help text and docs/reference/cli.md. */

@@ -18,6 +18,7 @@ import { buildPrLifecyclePort } from "./github/gh-pr-lifecycle-port";
 import { GhTriagePort } from "./github/gh-triage-port";
 import { FsCiWorkflowPort } from "./integrations/fs-ci-workflow-port";
 import { buildConnectPort } from "./integrations/fs-connect-port";
+import { DurabilityLearningOpsStore } from "./learning/durability-learning-ops";
 import { buildObservabilityPorts } from "./observability/build-observability-ports";
 import { buildDaemonPorts } from "./orchestration/build-daemon-ports";
 import { buildFixPort } from "./orchestration/fs-fix-port";
@@ -149,6 +150,8 @@ function buildWaveCPorts(
     redteam: once(
       () => new FsRedteamPort(new BunProcessRunner(), durability(), env, () => process.cwd()),
     ),
+    retro: once(() => new DurabilityLearningOpsStore(durability(), env)),
+    optimize: once(() => new DurabilityLearningOpsStore(durability(), env)),
   };
 }
 

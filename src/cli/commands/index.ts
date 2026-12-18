@@ -33,6 +33,7 @@ import { logsCommand } from "./logs";
 import { loopCommand } from "./loop";
 import { memoryCommand } from "./memory";
 import { mutateCommand } from "./mutate";
+import { optimizeCommand } from "./optimize";
 import { otelCommand } from "./otel";
 import { otelCompileCommand } from "./otel-compile";
 import { pauseCommand, pausedCommand, resumeCommand } from "./pause";
@@ -45,6 +46,7 @@ import { redteamCommand } from "./redteam";
 import { regressionCommand } from "./regression";
 import { remoteCommand } from "./remote";
 import { repomodelCommand } from "./repomodel";
+import { retroCommand } from "./retro";
 import { reviewRerunCommand } from "./review-rerun";
 import { roiCommand } from "./roi";
 import { routeCommand } from "./route";
@@ -123,6 +125,8 @@ export const commands: readonly Command[] = [
   otelCompileCommand,
   traceCommand,
   otelCommand,
+  retroCommand,
+  optimizeCommand,
 ];
 
 export function findCommand(

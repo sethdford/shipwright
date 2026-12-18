@@ -110,6 +110,8 @@ export interface HarnessPorts {
   readonly architecture?: ArchitecturePort;
   readonly trust?: TrustPort;
   readonly redteam?: RedteamPort;
+  readonly retro?: import("../contexts/learning").RetroStore;
+  readonly optimize?: import("../contexts/learning").OptimizeStore;
 }
 
 function extraPorts(ports: HarnessPorts) {
@@ -142,6 +144,8 @@ function extraPorts(ports: HarnessPorts) {
     architecture: given(ports.architecture, "architecture ports"),
     trust: given(ports.trust, "trust ports"),
     redteam: given(ports.redteam, "redteam ports"),
+    retro: given(ports.retro, "retro ports"),
+    optimize: given(ports.optimize, "optimize ports"),
   };
 }
 

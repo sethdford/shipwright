@@ -123,49 +123,19 @@ assert_contains "history handles no retros" "$output" "No retrospectives"
 output=$(bash "$SCRIPT_DIR/sw-retro.sh" actions 2>&1) || true
 assert_contains "actions shows improvements" "$output" "Improvement Actions"
 
-# ─── Test 9: VERSION is defined ──────────────────────────────────────────────
-version_line=$(grep "^VERSION=" "$SCRIPT_DIR/sw-retro.sh" | head -1)
-assert_contains "VERSION is defined" "$version_line" "VERSION="
+# ─── Test 9: --version reports version ───────────────────────────────────────
+version_output=$(bash "$SCRIPT_DIR/sw-retro.sh" --version 2>&1) || true
+assert_contains "version output includes retro" "$version_output" "retro"
 
-# ─── Test 10: format_duration helper ─────────────────────────────────────────
-(
-    source "$SCRIPT_DIR/sw-retro.sh"
-    result=$(format_duration 3661)
-    echo "$result"
-) > "$TEST_TEMP_DIR/duration_output.txt" 2>&1 || true
-duration_output=$(cat "$TEST_TEMP_DIR/duration_output.txt")
-assert_contains "format_duration handles hours" "$duration_output" "1h"
+# ─── Test 10: Generate saves retrospective markdown & shows in history ───────
+gen_output=$(bash "$SCRIPT_DIR/sw-retro.sh" generate 2>&1) || true
+assert_contains "generate saves retrospective report" "$gen_output" "Saved retrospective"
+hist_output=$(bash "$SCRIPT_DIR/sw-retro.sh" history 2>&1) || true
+assert_contains "history lists saved retrospective" "$hist_output" "retro-"
 
-# ─── Test 11: format_duration minutes ────────────────────────────────────────
-(
-    source "$SCRIPT_DIR/sw-retro.sh"
-    result=$(format_duration 125)
-    echo "$result"
-) > "$TEST_TEMP_DIR/duration2_output.txt" 2>&1 || true
-duration_output=$(cat "$TEST_TEMP_DIR/duration2_output.txt")
-assert_contains "format_duration handles minutes" "$duration_output" "2m"
-
-# ─── Test 12: format_duration seconds ────────────────────────────────────────
-(
-    source "$SCRIPT_DIR/sw-retro.sh"
-    result=$(format_duration 45)
-    echo "$result"
-) > "$TEST_TEMP_DIR/duration3_output.txt" 2>&1 || true
-duration_output=$(cat "$TEST_TEMP_DIR/duration3_output.txt")
-assert_contains "format_duration handles seconds" "$duration_output" "45s"
-
-# ─── Test 13: generate_improvement_actions with low quality ───────────────────
-(
-    source "$SCRIPT_DIR/sw-retro.sh"
-    analysis='{"quality_score":50,"failed":5,"retries":4,"slowest_stage":"build"}'
-    result=$(generate_improvement_actions "$analysis")
-    echo "$result"
-) > "$TEST_TEMP_DIR/actions_output.txt" 2>&1 || true
-actions_output=$(cat "$TEST_TEMP_DIR/actions_output.txt")
-assert_contains "actions generated for low quality" "$actions_output" "Improve pipeline success"
-
-# ─── Test 14: generate_improvement_actions with high retries ──────────────────
-assert_contains "actions generated for high retries" "$actions_output" "Reduce retry count"
+# ─── Test 11: Actions reflect failed runs in events log ──────────────────────
+actions_output=$(bash "$SCRIPT_DIR/sw-retro.sh" actions 2>&1) || true
+assert_contains "actions generated for low quality/failures" "$actions_output" "Improve pipeline success"
 
 echo ""
 echo ""
