@@ -6359,4 +6359,48 @@ dialog h2 {
   html, body { overflow-x: clip; max-width: 100vw; }
   .tab-bar, [role="tablist"] { overflow-x: auto; max-width: 100%; -webkit-overflow-scrolling: touch; }
 }
+.frontier-roi-panel {
+  margin-top: var(--sw-space-4);
+  padding: var(--sw-space-4);
+  background: var(--sw-bg-1);
+  border: 1px solid var(--sw-line-subtle, var(--sw-line));
+  border-radius: var(--sw-radius-lg);
+  overflow-x: auto;
+}
+.frontier-roi-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--sw-space-3);
+  flex-wrap: wrap;
+  margin-bottom: var(--sw-space-3);
+}
+.frontier-roi-head strong { font-size: 13px; color: var(--sw-text-1); }
+.frontier-roi-head .dim { font-size: 11px; font-family: var(--sw-font-mono); color: var(--sw-text-3); }
+.roi-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+}
+.roi-table th, .roi-table td {
+  padding: 8px 12px;
+  text-align: right;
+  border-bottom: 1px solid var(--sw-line-subtle, var(--sw-line));
+  white-space: nowrap;
+}
+.roi-table th:first-child, .roi-table td:first-child { text-align: left; font-family: var(--sw-font-mono); }
+.roi-table th { font-size: 11px; color: var(--sw-text-3); font-weight: 600; text-transform: uppercase; letter-spacing: 0.03em; }
+.roi-table tbody tr:last-child td { border-bottom: none; }
+.grade-badge {
+  display: inline-block;
+  min-width: 22px;
+  text-align: center;
+  padding: 2px 6px;
+  border-radius: var(--sw-radius-sm);
+  background: var(--sw-bg-2);
+  color: var(--sw-accent);
+  font-weight: 600;
+}
+.roi-recs { margin: var(--sw-space-3) 0 0; padding-left: 18px; font-size: 12px; color: var(--sw-text-2); }
 
