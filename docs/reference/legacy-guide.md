@@ -841,7 +841,7 @@ Most commands are bash. The dashboard server and the commands routed through `ru
 | `scripts/sw-recruit-test.sh` | 1390 | Test suite for AGI-level agent recruitment system |
 | `scripts/sw-regression-test.sh` | 259 | Validate regression detection pipeline |
 | `scripts/sw-release-test.sh` | 155 | Release train automation |
-| `scripts/sw-remote-test.sh` | 399 | Validate machine registry, atomic writes, |
+| `scripts/sw-remote-test.sh` | 412 | Validate machine registry, atomic writes, |
 | `scripts/sw-replay-test.sh` | 168 | Pipeline run replay & timeline viewing |
 | `scripts/sw-retro-test.sh` | 172 | Sprint retrospective engine tests |
 | `scripts/sw-review-rerun-test.sh` | 318 | SHA-deduped rerun comment writer |
