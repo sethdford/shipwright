@@ -16,6 +16,7 @@ import { GhPauseLabel } from "./adapters/github/gh-pause-label";
 import { GhPullRequests } from "./adapters/github/gh-pull-requests";
 import { GhRunHistory } from "./adapters/github/gh-run-history";
 import { GhTriagePort } from "./adapters/github/gh-triage-port";
+import { FsCiWorkflowPort } from "./adapters/integrations/fs-ci-workflow-port";
 import { buildObservabilityPorts } from "./adapters/observability/build-observability-ports";
 import { buildDaemonPorts } from "./adapters/orchestration/build-daemon-ports";
 import { resolvePaths } from "./adapters/paths";
@@ -241,6 +242,9 @@ function sharedPorts(
     decompose: once(() => new DurabilityDecomposePort(durability(), new BunProcessRunner(), env)),
     memory: once(() => buildMemoryPort(env, durability)),
     triage: once(() => buildTriagePort(env, durability)),
+    ci: once(
+      () => new FsCiWorkflowPort(durability(), new BunProcessRunner(), join(import.meta.dir, "..")),
+    ),
   };
 }
 

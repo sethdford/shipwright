@@ -503,7 +503,7 @@ main() {
             exec "$SCRIPT_DIR/sw-github-checks.sh" "$@"
             ;;
         ci)
-            exec "$SCRIPT_DIR/sw-ci.sh" "$@"
+            run_ts ci "$@"
             ;;
         deploys|deployments)
             exec "$SCRIPT_DIR/sw-github-deploy.sh" "$@"

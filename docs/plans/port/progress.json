@@ -679,7 +679,7 @@
     "script": "sw-ci.sh",
     "context": "integrations",
     "parity": "scripts/sw-ci-test.sh",
-    "status": "bash"
+    "status": "parity-green"
   },
   {
     "command": "github-app",

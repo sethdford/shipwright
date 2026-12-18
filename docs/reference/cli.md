@@ -180,6 +180,14 @@ EXAMPLES
   shipwright budget check --estimate 2.50
 ```
 
+## `ci`
+
+GitHub Actions CI/CD workflow generation, analysis, caching, secrets, and validation
+
+```text
+shipwright ci <generate|analyze|matrix|cache|secrets|reusable|badges|runners|validate|help|version> [args]
+```
+
 ## `cost`
 
 Token usage, daily budget enforcement, cost efficiency, and model pricing
