@@ -30,6 +30,7 @@ import { processStdio } from "./process/stdio-lines";
 import { TestGateExecutor } from "./process/test-gate-executor";
 import { buildProofPorts } from "./proof/build-proof-ports";
 import { buildEvidencePort } from "./quality/fs-evidence-port";
+import { FsMutationPort } from "./quality/fs-mutation-port";
 import { buildRepoModelPorts, buildRoutingPorts } from "./state/build-durable-ports";
 import { DurabilityCostStore } from "./state/durability-cost-store";
 import { DurabilityDecomposePort } from "./state/durability-decompose-port";
@@ -115,6 +116,7 @@ function buildWaveBPorts(
       buildFleetPort(env, durability(), new BunProcessRunner(), () => process.cwd(), REPO_ROOT),
     ),
     doctor: once(() => new FsDoctorPort(env, durability())),
+    mutation: once(() => new FsMutationPort(() => process.cwd(), durability())),
   };
 }
 

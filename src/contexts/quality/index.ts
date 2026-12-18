@@ -25,6 +25,7 @@ export {
   runHoldoutEval,
   runPairedHoldoutRatchet,
 } from "./application/holdout-harness";
+export { runMutate } from "./application/mutate";
 export { type ProofReport, type ProofRequest, runProof } from "./application/proof";
 export { buildScorecard, type ScorecardReport } from "./application/scorecard";
 export type { LabelSummary } from "./application/verifier-labels";
@@ -134,6 +135,22 @@ export {
   type SwappedPair,
   swappedPositions,
 } from "./domain/judge-decorrelation";
+export {
+  applyMutantToContent,
+  generateMutantsForFile,
+  isMutableSourceFile,
+  type MutantOutcome,
+  type MutantSpec,
+  type MutantStatus,
+  type MutateArgs,
+  type MutationOperator,
+  type MutationReport,
+  parseChangedLinesByFile,
+  parseMutationArgs,
+  renderMutationHelp,
+  renderMutationReport,
+  summarizeMutationRun,
+} from "./domain/mutation";
 export { DEFAULT_LABELS, type LabelConfig } from "./domain/outcome-labels";
 export { choose, passHatK } from "./domain/pass-k";
 export {
@@ -205,6 +222,7 @@ export type {
   EvidencePort,
   EvidenceShellResult,
 } from "./evidence-ports";
+export type { MutationIO, MutationPort, MutationTestResult } from "./mutation-ports";
 export type {
   ArmOutcome,
   ArmRunner,

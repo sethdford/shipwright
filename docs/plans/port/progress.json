@@ -1038,5 +1038,14 @@
     "parity": null,
     "status": "ts-native",
     "notes": "New (ADR-0020): agent-built, cached run environments (recipe, hydrate, cache key, services); no bash predecessor."
+  },
+  {
+    "command": "mutate",
+    "aliases": [],
+    "script": "ts-native",
+    "context": "quality",
+    "parity": null,
+    "status": "ts-native",
+    "notes": "New (Frontier 2026): diff-scoped mutation testing gate proving test suites catch injected faults on changed lines; no bash predecessor."
   }
 ]

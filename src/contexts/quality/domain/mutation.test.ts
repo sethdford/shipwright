@@ -1,0 +1,124 @@
+import { describe, expect, test } from "bun:test";
+import {
+  applyMutantToContent,
+  generateMutantsForFile,
+  isMutableSourceFile,
+  parseChangedLinesByFile,
+  parseMutationArgs,
+  renderMutationReport,
+  summarizeMutationRun,
+} from "./mutation";
+
+describe("mutation domain", () => {
+  test("parses CLI arguments cleanly", () => {
+    expect(
+      parseMutationArgs([
+        "--base",
+        "origin/main",
+        "--max-mutants",
+        "12",
+        "--min-score",
+        "80",
+        "--json",
+        "--",
+        "bun",
+        "test",
+        "src/foo.test.ts",
+      ]),
+    ).toEqual({
+      baseRef: "origin/main",
+      files: [],
+      testCmd: ["bun", "test", "src/foo.test.ts"],
+      maxMutants: 12,
+      minScorePct: 80,
+      timeoutMs: 15_000,
+      dryRun: false,
+      json: true,
+      help: false,
+    });
+  });
+
+  test("filters non-source and test files from diffs and tracks added line numbers", () => {
+    expect(isMutableSourceFile("src/pricing.ts")).toBe(true);
+    expect(isMutableSourceFile("src/pricing.test.ts")).toBe(false);
+    expect(isMutableSourceFile("README.md")).toBe(false);
+
+    const diff = [
+      "diff --git a/src/pricing.ts b/src/pricing.ts",
+      "+++ b/src/pricing.ts",
+      "@@ -1,2 +1,4 @@",
+      " export function applyDiscount(price: number, pct: number): number {",
+      "+  if (pct <= 0) return price;",
+      "+  return price - (price * pct) / 100;",
+      " }",
+      "diff --git a/src/pricing.test.ts b/src/pricing.test.ts",
+      "+++ b/src/pricing.test.ts",
+      "@@ -1,1 +1,2 @@",
+      "+expect(applyDiscount(100, 10)).toBe(90);",
+    ].join("\n");
+
+    const map = parseChangedLinesByFile(diff);
+    expect(Array.from(map.keys())).toEqual(["src/pricing.ts"]);
+    expect(Array.from(map.get("src/pricing.ts") ?? [])).toEqual([2, 3]);
+  });
+
+  test("generates surgical mutants only on changed lines and skips comments/strings", () => {
+    const src = [
+      'import { ok } from "./result";',
+      "// if (a === b) return true;",
+      'const msg = "a === b";',
+      "export function applyDiscount(price: number, pct: number): number {",
+      "  if (pct <= 0) return price;",
+      "  return price - (price * pct) / 100;",
+      "}",
+    ].join("\n");
+
+    const mutants = generateMutantsForFile("src/pricing.ts", src, new Set([1, 2, 3, 5, 6]), 10);
+    expect(mutants.length).toBe(2);
+    expect(mutants[0]?.line).toBe(5);
+    expect(mutants[0]?.operator).toBe("relational");
+    expect(mutants[0]?.mutatedLine).toContain("pct < 0");
+    expect(mutants[1]?.line).toBe(6);
+    expect(mutants[1]?.operator).toBe("arithmetic");
+    expect(mutants[1]?.mutatedLine).toContain("price + (price * pct)");
+
+    const first = mutants[0];
+    expect(first).toBeDefined();
+    if (!first) return;
+    const mutated = applyMutantToContent(src, first);
+    expect(mutated).toContain("if (pct < 0) return price;");
+    expect(mutated).not.toContain("if (pct <= 0) return price;");
+  });
+
+  test("computes mutation score, verdict, and renders survivors", () => {
+    const m1 = {
+      id: "M1",
+      file: "src/pricing.ts",
+      line: 5,
+      operator: "relational" as const,
+      originalLine: "  if (pct <= 0) return price;",
+      mutatedLine: "  if (pct < 0) return price;",
+      description: "tighten <= to <",
+    };
+    const m2 = { ...m1, id: "M2", line: 6, description: "flip - to +" };
+    const report = summarizeMutationRun(
+      [
+        { mutant: m1, status: "killed", durationMs: 42 },
+        { mutant: m2, status: "survived", durationMs: 38 },
+      ],
+      {
+        generatedAt: "2026-12-18T12:00:00Z",
+        baseRef: "HEAD",
+        testCommand: ["bun", "test"],
+        minScorePct: 70,
+      },
+    );
+    expect(report.scorePct).toBe(50);
+    expect(report.verdict).toBe("fail");
+    expect(report.survivors).toHaveLength(1);
+    const rendered = renderMutationReport(report);
+    expect(rendered).toContain("50% kill score");
+    expect(rendered).toContain("SURVIVING MUTANTS");
+    expect(rendered).toContain("src/pricing.ts:6");
+  });
+});
