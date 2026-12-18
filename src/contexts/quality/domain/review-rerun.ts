@@ -1,5 +1,10 @@
 /** Pure domain logic for `shipwright review-rerun` (F1 — no I/O). */
-import type { ReviewCheckRun } from "../review-rerun-ports";
+
+export interface ReviewCheckRun {
+  readonly name: string;
+  readonly status: string;
+  readonly conclusion: string | null;
+}
 
 export const DEFAULT_RERUN_MARKER = "<!-- shipwright-review-rerun -->";
 
