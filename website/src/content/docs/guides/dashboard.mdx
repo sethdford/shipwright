@@ -139,3 +139,14 @@ How a user gets a role, in order:
 3. Everyone else gets `default_role` from `rbac.json`, which is `viewer` when the file is missing or invalid.
 
 An unknown role string, or a session with no role, is treated as `viewer`. A refused request returns `403` with `{"code":"role_forbidden","required":"<permission>"}` and a readable `error`, which the UI shows. Auth-off mode is single-user, is allowed only on loopback, and has no role check.
+
+## Frontier Control Plane Studio (P0–P4)
+
+Under **Safety → Proof & Quality**, the Dashboard renders the live **Frontier Control Plane Studio** backed by `GET /api/frontier/summary`, `GET /api/roi`, `GET /.well-known/agent.json`, and `POST /a2a`:
+
+- **Self-Evolving Harness Pareto Frontier & Temporal Failure Graph** — Interactive SVG scatter plot comparing `Cost / Merged PR` vs `First-Pass Yield %` (bubble radius = `Mutation Kill %`) alongside risk-ranked hot files and deterministic skill-compilation recommendations.
+- **SLSA Trust & Exploit-Gated Redteam** — Ed25519 attestation count, Tier 0/1/2 auto-merge policy matrix, MCP/skill SHA-256 lockfile pin count, drift alerts, and confirmed exploit verdict.
+- **Closed-Loop OTel Canary SLO & Holdouts** — Real-time production error-rate gauge vs SLO threshold (`hold_stable` vs `trip_breaker_and_rollback`) with compiled holdout count and generated `bun:test` regression snippet.
+- **A2A v1.0 Live Task Console** — Inspect the SHA-256 signed Agent Card integrity digest and dispatch live `POST /a2a` JSON-RPC 2.0 `tasks/send` calls directly from the UI (requires `intervene` / `operator` role when auth is enabled).
+
+See [A2A v1.0 & Model ROI](/shipwright/guides/a2a-protocol/) and [Self-Evolving Factory & OTel Holdouts](/shipwright/guides/self-evolving-factory/) for CLI workflows.

@@ -1,0 +1,34 @@
+---
+title: Exploit-Gated Redteam & MCP Supply-Chain Pinning
+description: Zero-false-positive exploit-verified security gating and SHA-256 lockfile pinning for skills, hooks, and MCP tool definitions.
+---
+
+Static security scanners drown autonomous pipelines in false positives, while unpinned MCP tool descriptions and skills open a direct prompt-injection supply-chain vector. `shipwright redteam` closes both gaps (`src/contexts/quality/domain/redteam.ts`, `src/contexts/quality/domain/supply-chain.ts`).
+
+## Exploit-Gated Security (Zero False Positives)
+
+1. **Attack-Surface Triage:** Scans the PR diff for high-risk sinks (process execution, SQL/shell construction, auth/session logic, SSRF/path traversal, unsafe deserialization).
+2. **Sandboxed PoC Execution:** Runs candidate exploit proofs via direct tokenized `argv` arrays inside an **F9-scrubbed environment** (no `GH_TOKEN`/`GITHUB_TOKEN`, no shell interpolation).
+3. **Verdict Gate:** Only **confirmed reproducible exploits** block merge — and once patched, re-running the PoC proves neutralization before the gate turns green.
+
+```bash
+# Scan diff attack surface and verify a PoC exploit command
+shipwright redteam scan --diff-file pr.diff --poc-cmd "bun test security/poc.test.ts" --json
+```
+
+## MCP & Skill Supply-Chain Pinning
+
+Every `.claude/skills/**/SKILL.md`, hook, and MCP manifest can be pinned to a **SHA-256 lockfile** and scanned for hidden instruction-override or token-exfiltration payloads (`ignore previous instructions`, `GH_TOKEN`, curl-to-shell, hidden zero-width directives).
+
+```bash
+# Pin all workspace skills and MCP definitions to a SHA-256 lockfile
+shipwright redteam pin --json
+
+# Verify no skill or MCP file has drifted or been poisoned
+shipwright redteam verify-pins --json
+```
+
+## Related Guides
+
+- [Trust & Cryptographic Attestations](/shipwright/guides/trust-and-attestations/)
+- [Trust Boundary](/shipwright/guides/trust-boundary/)
