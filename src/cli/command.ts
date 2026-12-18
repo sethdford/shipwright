@@ -9,6 +9,7 @@ import type {
 } from "../contexts/delivery";
 import type { RepoDocs } from "../contexts/governance";
 import type {
+  A2AClientPort,
   ChecksPort,
   CiWorkflowPort,
   ConnectPort,
@@ -158,6 +159,8 @@ export interface CommandContext {
   readonly oversight: () => OversightPort;
   /** F5-compliant workspace file and argv process store for CLI use cases. */
   readonly workspace: () => WorkspaceStore;
+  /** Outbound Linux Foundation A2A v1.0 HTTP/SSE client port. */
+  readonly a2a: () => A2AClientPort;
 }
 
 /** Metadata is the single source for help text and docs/reference/cli.md. */

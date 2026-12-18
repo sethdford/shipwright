@@ -116,6 +116,7 @@ export interface HarnessPorts {
   readonly testgen?: import("../contexts/quality").TestgenPort;
   readonly oversight?: import("../contexts/quality").OversightPort;
   readonly workspace?: WorkspaceStore;
+  readonly a2a?: import("../contexts/integrations").A2AClientPort;
 }
 
 function extraPorts(ports: HarnessPorts) {
@@ -154,6 +155,7 @@ function extraPorts(ports: HarnessPorts) {
     testgen: given(ports.testgen, "testgen ports"),
     oversight: given(ports.oversight, "oversight ports"),
     workspace: given(ports.workspace, "workspace store"),
+    a2a: given(ports.a2a, "a2a ports"),
   };
 }
 

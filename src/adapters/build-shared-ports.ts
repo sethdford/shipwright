@@ -4,6 +4,7 @@ import type { SafetyPorts } from "../contexts/orchestration";
 import type { AcceptancePorts } from "../contexts/planning";
 import type { EnvPorts } from "../contexts/platform";
 import type { Durability } from "../shared/kernel/durability";
+import { HttpA2APort } from "./a2a/http-a2a-port";
 import { buildLoopPorts, buildPipelinePorts } from "./delivery/build-delivery-runtime";
 import { CryptoTrustPort } from "./delivery/crypto-trust-port";
 import { buildContextEnginePort } from "./delivery/fs-context-engine-port";
@@ -158,6 +159,7 @@ function buildWaveCPorts(
     hygiene: once(() => new FsHygienePort(() => process.cwd())),
     testgen: once(() => new DurabilityQualityOpsPort(durability(), env)),
     oversight: once(() => new DurabilityQualityOpsPort(durability(), env)),
+    a2a: once(() => new HttpA2APort()),
   };
 }
 

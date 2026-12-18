@@ -4,6 +4,14 @@
 
 Commands implemented in TypeScript. Commands still in bash are listed in docs/plans/port/progress.json.
 
+## `a2a`
+
+Linux Foundation A2A v1.0 outbound client (discover, send, stream)
+
+```text
+shipwright a2a <discover|send|stream> <origin> [options]
+```
+
 ## `acceptance`
 
 Spec-first acceptance tests: write, prove red, lock, gate the build on them

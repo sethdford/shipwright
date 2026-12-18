@@ -257,5 +257,10 @@ export type {
   Workspaces,
   WriteOutcome,
 } from "./ports";
-export type { GitDiffScope, TrustPort } from "./trust-ports";
+export type {
+  GitDiffScope,
+  SigstoreSignRequest,
+  SigstoreVerifyResult,
+  TrustPort,
+} from "./trust-ports";
 export type { AgentWorktreePort } from "./worktree-ports";

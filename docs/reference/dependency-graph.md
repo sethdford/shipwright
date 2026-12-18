@@ -90,6 +90,7 @@ flowchart LR
   kernel["kernel"]
   main["main"]
   shutdown["shutdown"]
+  adapters --> adapters_a2a
   adapters --> adapters_delivery
   adapters --> adapters_env
   adapters --> adapters_git
@@ -108,6 +109,7 @@ flowchart LR
   adapters --> orchestration
   adapters --> planning
   adapters --> platform
+  adapters_a2a --> integrations
   adapters_a2a --> kernel
   adapters_agent --> adapters_process
   adapters_agent --> delivery
