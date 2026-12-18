@@ -7,6 +7,7 @@ import { breakerCommand } from "./breaker";
 import { budgetCommand } from "./budget";
 import { checksCommand } from "./checks";
 import { ciCommand } from "./ci";
+import { cleanupCommand } from "./cleanup";
 import { connectCommand } from "./connect";
 import { contextCommand } from "./context";
 import { costCommand } from "./cost";
@@ -103,6 +104,7 @@ export const commands: readonly Command[] = [
   diffVerifyCommand,
   roiCommand,
   agentCardCommand,
+  cleanupCommand,
 ];
 
 export function findCommand(

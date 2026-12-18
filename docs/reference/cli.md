@@ -204,6 +204,14 @@ GitHub Actions CI/CD workflow generation, analysis, caching, secrets, and valida
 shipwright ci <generate|analyze|matrix|cache|secrets|reusable|badges|runners|validate|help|version> [args]
 ```
 
+## `cleanup`
+
+Clean up orphaned sessions, artifacts, and branches
+
+```text
+shipwright cleanup [--force]
+```
+
 ## `connect`
 
 Sync local developer/daemon state to a Shipwright dashboard

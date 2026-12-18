@@ -30,7 +30,7 @@ import type {
   SupervisorPort,
 } from "../contexts/orchestration";
 import type { AcceptancePorts, DecomposePort, TriagePort } from "../contexts/planning";
-import type { DoctorPort, EnvPorts } from "../contexts/platform";
+import type { CleanupPort, DoctorPort, EnvPorts } from "../contexts/platform";
 import type {
   BenchFactory,
   DiffVerifyPort,
@@ -127,6 +127,8 @@ export interface CommandContext {
   readonly mutation: () => MutationPort;
   /** Differential behavior prover ports for `shipwright diff-verify`, built on first call. */
   readonly diffVerify: () => DiffVerifyPort;
+  /** Orphaned session, artifact, and branch cleanup ports for `shipwright cleanup`. */
+  readonly cleanup: () => CleanupPort;
 }
 
 /** Metadata is the single source for help text and docs/reference/cli.md. */

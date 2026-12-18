@@ -26,7 +26,7 @@ import type {
   SupervisorPort,
 } from "../contexts/orchestration";
 import type { AcceptancePorts, DecomposePort, TriagePort } from "../contexts/planning";
-import type { DoctorPort, EnvPorts } from "../contexts/platform";
+import type { CleanupPort, DoctorPort, EnvPorts } from "../contexts/platform";
 import type {
   BenchFactory,
   DiffVerifyPort,
@@ -99,6 +99,7 @@ export interface HarnessPorts {
   readonly doctor?: DoctorPort;
   readonly mutation?: MutationPort;
   readonly diffVerify?: DiffVerifyPort;
+  readonly cleanup?: CleanupPort;
 }
 
 function extraPorts(ports: HarnessPorts) {
@@ -125,6 +126,7 @@ function extraPorts(ports: HarnessPorts) {
     doctor: given(ports.doctor, "doctor ports"),
     mutation: given(ports.mutation, "mutation ports"),
     diffVerify: given(ports.diffVerify, "diff-verify ports"),
+    cleanup: given(ports.cleanup, "cleanup ports"),
   };
 }
 

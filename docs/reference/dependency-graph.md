@@ -169,6 +169,7 @@ flowchart LR
   adapters_orchestration --> adapters_state
   adapters_orchestration --> kernel
   adapters_orchestration --> orchestration
+  adapters_platform --> adapters
   adapters_platform --> adapters_agent
   adapters_platform --> adapters_process
   adapters_platform --> adapters_state

@@ -274,7 +274,7 @@
     "script": "sw-cleanup.sh",
     "context": "platform",
     "parity": "scripts/sw-cleanup-test.sh",
-    "status": "bash"
+    "status": "parity-green"
   },
   {
     "command": "reaper",
