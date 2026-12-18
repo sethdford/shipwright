@@ -9,6 +9,7 @@ import {
   recordHitlAction,
   validateHitlRequest,
 } from "../services/hitl-control.js";
+import { evaluateCanarySlo, ingestOtlpTraces } from "../services/otlp-ingest.js";
 import { describeDurabilityBackend } from "../services/postgres-durability-reader.js";
 import { parseWindowDays } from "../services/quality-sources.js";
 
@@ -46,6 +47,11 @@ async function handleFrontierPost(
     if (!parsed.ok) return jsonResponse({ error: parsed.error }, 400);
     return jsonResponse(recordHitlAction(env.home, parsed), 201);
   }
+  if (url.pathname === "/api/otlp/v1/traces") {
+    const body = await readJsonBody(req);
+    const slo = Number(url.searchParams.get("slo") ?? process.env.SHIPWRIGHT_CANARY_SLO_ERROR_PCT ?? 5) || 5;
+    return jsonResponse(ingestOtlpTraces(env.home, body, slo), 202);
+  }
   return null;
 }
 
@@ -70,6 +76,10 @@ export async function handleFrontierRoute(
   }
   if (url.pathname === "/api/frontier/trace-stream") {
     return createTraceStreamResponse(env.home, url.searchParams.get("once") === "1", CORS_HEADERS);
+  }
+  if (url.pathname === "/api/otlp/canary-status") {
+    const slo = Number(url.searchParams.get("slo") ?? process.env.SHIPWRIGHT_CANARY_SLO_ERROR_PCT ?? 5) || 5;
+    return jsonResponse(evaluateCanarySlo(env.home, slo));
   }
   if (url.pathname === "/api/durability/backend") {
     const sqlitePath = join(env.home, ".shipwright", "durability.db");
