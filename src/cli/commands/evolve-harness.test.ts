@@ -1,6 +1,7 @@
 import { describe, expect, test } from "bun:test";
 import { writeFileSync } from "node:fs";
 import { join } from "node:path";
+import { NodeFileReader } from "../../adapters/state/node-file-reader";
 import { captureIO, commandContext } from "../../testing/cli-harness";
 import { createTestEnv } from "../../testing/test-env";
 import { evolveHarnessCommand } from "./evolve-harness";
@@ -43,7 +44,7 @@ describe("shipwright evolve-harness CLI E2E", () => {
           "--require-promotion",
           "--json",
         ],
-        commandContext(io, undefined, { HOME: env.home }),
+        commandContext(io, undefined, { HOME: env.home }, new NodeFileReader()),
       );
       expect(code).toBe(0);
       const parsed = JSON.parse(io.outLines.join("")) as {
