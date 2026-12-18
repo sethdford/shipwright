@@ -55,6 +55,16 @@ import {
 } from "./services/auth-pages.js";
 import { computeDoraGrades } from "./services/dora-grades.js";
 import { buildEnrichedMachineHealth } from "./services/machine-health.js";
+import {
+  computeActivityFeed,
+  computeMetricsHistory,
+  computeTimeline,
+} from "./services/telemetry-views.js";
+import {
+  handleGitHubAuthCallback,
+  handleGitHubPatLogin,
+  type GitHubAuthDeps,
+} from "./routes/github-auth.js";
 import type { JoinTokenRecord } from "./routes/join.js";
 import {
   guardRequest,
@@ -1196,71 +1206,7 @@ interface MetricsHistory {
 }
 
 function getMetricsHistory(doraPeriodDays: number = 7): MetricsHistory {
-  const events = readEvents();
-  const now = Math.floor(Date.now() / 1000);
-
-  let completed = 0;
-  let failed = 0;
-  let totalDuration = 0;
-  const stageDurations: Record<string, number[]> = {};
-  const dailyMap: Record<string, { completed: number; failed: number }> = {};
-
-  // Count completions in last 24h for throughput
-  let completedLast24h = 0;
-  const oneDayAgo = now - 86400;
-
-  // Initialize last 7 days
-  for (let i = 6; i >= 0; i--) {
-    const d = new Date((now - i * 86400) * 1000);
-    const key = d.toISOString().split("T")[0];
-    dailyMap[key] = { completed: 0, failed: 0 };
-  }
-
-  for (const e of events) {
-    if (e.type === "pipeline.completed") {
-      const isSuccess = e.result === "success";
-      if (isSuccess) {
-        completed++;
-        totalDuration += e.duration_s || 0;
-      } else {
-        failed++;
-      }
-
-      if ((e.ts_epoch || 0) >= oneDayAgo && isSuccess) completedLast24h++;
-      const dateKey = (e.ts || "").split("T")[0];
-      if (dailyMap[dateKey]) {
-        if (isSuccess) dailyMap[dateKey].completed++;
-        else dailyMap[dateKey].failed++;
-      }
-    }
-
-    if (e.type === "stage.completed" && e.stage) {
-      if (!stageDurations[e.stage]) stageDurations[e.stage] = [];
-      stageDurations[e.stage].push(e.duration_s || 0);
-    }
-  }
-
-  const total = completed + failed;
-  const avgStageDurations: Record<string, number> = {};
-  for (const [stage, durations] of Object.entries(stageDurations)) {
-    avgStageDurations[stage] = Math.round(durations.reduce((a, b) => a + b, 0) / durations.length);
-  }
-
-  const daily_counts = Object.entries(dailyMap)
-    .sort(([a], [b]) => a.localeCompare(b))
-    .map(([date, counts]) => ({ date, ...counts }));
-
-  return {
-    success_rate: total > 0 ? Math.round((completed / total) * 10000) / 100 : 0,
-    avg_duration_s: completed > 0 ? Math.round(totalDuration / completed) : 0,
-    throughput_per_hour: Math.round((completedLast24h / 24) * 100) / 100,
-    total_completed: completed,
-    total_failed: failed,
-    stage_durations: avgStageDurations,
-    daily_counts,
-    dora_grades: calculateDoraGrades(events, doraPeriodDays),
-    economics: computeFactoryEconomics(events, getCostInfo().today_spent),
-  };
+  return computeMetricsHistory(readEvents(), doraPeriodDays, getCostInfo().today_spent);
 }
 
 // ─── DORA Grades (delegated to services/dora-grades.ts) ──────────────────────
@@ -1433,87 +1379,7 @@ interface TimelineEntry {
 }
 
 function getTimeline(rangeHours: number): TimelineEntry[] {
-  const events = readEvents();
-  const daemonState = readDaemonState();
-  const now = Math.floor(Date.now() / 1000);
-  const cutoff = now - rangeHours * 3600;
-
-  // Build issue title map
-  const titleMap: Record<number, string> = {};
-  if (daemonState) {
-    const activeJobs =
-      (daemonState.active_jobs as Array<Record<string, unknown>>) || [];
-    for (const job of activeJobs) {
-      const issue = (job.issue as number) || 0;
-      const title = (job.title as string) || "";
-      if (issue && title) titleMap[issue] = title;
-    }
-  }
-
-  // Group events by issue
-  const issueEvents: Record<number, DaemonEvent[]> = {};
-  for (const e of events) {
-    if (!e.issue || e.issue <= 0) continue;
-    const epoch = e.ts_epoch || 0;
-    if (epoch < cutoff) continue;
-    if (!issueEvents[e.issue]) issueEvents[e.issue] = [];
-    issueEvents[e.issue].push(e);
-    if (e.type === "pipeline.completed" && !titleMap[e.issue]) {
-      titleMap[e.issue] = (e.title as string) || "";
-    }
-  }
-
-  const timeline: TimelineEntry[] = [];
-  for (const [issueStr, evts] of Object.entries(issueEvents)) {
-    const issue = parseInt(issueStr);
-    const segments: TimelineEntry["segments"] = [];
-
-    for (const e of evts) {
-      if (e.type === "stage.started") {
-        segments.push({
-          stage: e.stage || "",
-          start: e.ts,
-          end: null,
-          status: "running",
-        });
-      }
-      if (e.type === "stage.completed") {
-        // Find matching running segment
-        for (let i = segments.length - 1; i >= 0; i--) {
-          if (
-            segments[i].stage === e.stage &&
-            segments[i].status === "running"
-          ) {
-            segments[i].end = e.ts;
-            segments[i].status = "complete";
-            break;
-          }
-        }
-      }
-      if (e.type === "stage.failed") {
-        for (let i = segments.length - 1; i >= 0; i--) {
-          if (
-            segments[i].stage === e.stage &&
-            segments[i].status === "running"
-          ) {
-            segments[i].end = e.ts;
-            segments[i].status = "failed";
-            break;
-          }
-        }
-      }
-    }
-
-    if (segments.length > 0) {
-      timeline.push({
-        issue,
-        title: titleMap[issue] || "",
-        segments,
-      });
-    }
-  }
-
-  return timeline;
+  return computeTimeline(readEvents(), readDaemonState(), rangeHours);
 }
 
 // ─── Machines ──────────────────────────────────────────────────────
@@ -1704,51 +1570,7 @@ function getActivityFeed(
   typeFilter: string,
   issueFilter: string,
 ): ActivityFeed {
-  const allEvents = readEvents();
-  const daemonState = readDaemonState();
-
-  // Build issue title map from daemon state
-  const titleMap: Record<number, string> = {};
-  if (daemonState) {
-    const activeJobs =
-      (daemonState.active_jobs as Array<Record<string, unknown>>) || [];
-    for (const job of activeJobs) {
-      const issue = (job.issue as number) || 0;
-      const title = (job.title as string) || "";
-      if (issue && title) titleMap[issue] = title;
-    }
-  }
-
-  // Filter events
-  let filtered = allEvents;
-  if (typeFilter && typeFilter !== "all") {
-    filtered = filtered.filter(
-      (e) => e.type === typeFilter || e.type.startsWith(typeFilter + "."),
-    );
-  }
-  if (issueFilter) {
-    const issueNum = parseInt(issueFilter);
-    if (!isNaN(issueNum)) {
-      filtered = filtered.filter((e) => e.issue === issueNum);
-    }
-  }
-
-  // Reverse for newest-first
-  filtered = [...filtered].reverse();
-  const total = filtered.length;
-  const page = filtered.slice(offset, offset + limit);
-
-  // Enrich with titles
-  const enriched: ActivityEvent[] = page.map((e) => ({
-    ...e,
-    issueTitle: e.issue ? titleMap[e.issue] || "" : undefined,
-  }));
-
-  return {
-    events: enriched,
-    total,
-    hasMore: offset + limit < total,
-  };
+  return computeActivityFeed(readEvents(), readDaemonState(), limit, offset, typeFilter, issueFilter);
 }
 
 // ─── Linear Integration Status ───────────────────────────────────────
@@ -2038,66 +1860,31 @@ function handleAuthGitHub(): Response {
   });
 }
 
+function githubAuthDeps(): GitHubAuthDeps {
+  return {
+    dashboardRepo: DASHBOARD_REPO,
+    githubPat: GITHUB_PAT,
+    allowedPermissions: ALLOWED_PERMISSIONS,
+    consumeOauthState: (cookie, state, nowMs) =>
+      oauthStates.consume(oauthStateFromCookie(cookie), state, nowMs),
+    oauthStateCookie,
+    exchangeCodeForToken,
+    getGitHubUser,
+    checkRepoPermission,
+    createSession: (input) => createSession(input as Parameters<typeof createSession>[0]),
+    resolveUserRole,
+    sessionCookie,
+    accessDeniedHTML,
+    loginPageHTML,
+    inlinePageHeaders,
+  };
+}
+
 async function handleAuthCallback(url: URL, req: Request): Promise<Response> {
-  const stateOk = oauthStates.consume(
-    oauthStateFromCookie(req.headers.get("cookie")),
-    url.searchParams.get("state"),
-    Date.now(),
-  );
-  if (!stateOk) {
-    return new Response("Invalid or expired OAuth state; start sign-in again", {
-      status: 400,
-      headers: { "Set-Cookie": oauthStateCookie("", 0) },
-    });
-  }
-  const code = url.searchParams.get("code");
-  if (!code) {
-    return new Response("Missing code parameter", { status: 400 });
-  }
-
-  // Exchange code for access token
-  const accessToken = await exchangeCodeForToken(code);
-  if (!accessToken) {
-    return new Response("Failed to exchange code for token", { status: 500 });
-  }
-
-  // Get GitHub user info
-  const user = await getGitHubUser(accessToken);
-  if (!user) {
-    return new Response("Failed to get user info", { status: 500 });
-  }
-
-  // Check repo permission
-  const permission = await checkRepoPermission(accessToken, user.login);
-  const isAdmin = !!permission && ALLOWED_PERMISSIONS.includes(permission);
-
-  if (!isAdmin) {
-    return new Response(accessDeniedHTML(DASHBOARD_REPO), {
-      status: 403,
-      headers: inlinePageHeaders(),
-    });
-  }
-
-  // Create session and redirect to dashboard
-  const sessionId = createSession({
-    githubUser: user.login,
-    accessToken,
-    avatarUrl: user.avatar_url,
-    isAdmin,
-    role: resolveUserRole(user.login, permission),
-  });
-
-  return new Response(null, {
-    status: 302,
-    headers: {
-      Location: "/",
-      "Set-Cookie": sessionCookie(sessionId),
-    },
-  });
+  return handleGitHubAuthCallback(url, req, githubAuthDeps());
 }
 
 function handleAuthLogout(req: Request): Response {
-  // Remove session from store
   const cookie = req.headers.get("cookie");
   if (cookie) {
     const match = cookie.match(/fleet_session=([^;]+)/);
@@ -2106,13 +1893,9 @@ function handleAuthLogout(req: Request): Response {
       saveSessions();
     }
   }
-
   return new Response(null, {
     status: 302,
-    headers: {
-      Location: "/login",
-      "Set-Cookie": clearSessionCookie(),
-    },
+    headers: { Location: "/login", "Set-Cookie": clearSessionCookie() },
   });
 }
 
@@ -2120,66 +1903,8 @@ function logoutConfirmHTML(): string {
   return renderLogoutConfirmHTML();
 }
 
-// ─── PAT-based login handler ─────────────────────────────────────────
 async function handlePatLogin(req: Request): Promise<Response> {
-  // Parse form body
-  const formData = await req.formData();
-  const username = ((formData.get("username") as string) || "").trim();
-
-  if (!username) {
-    return new Response(loginPageHTML("Please enter a GitHub username"), {
-      status: 400,
-      headers: inlinePageHeaders(),
-    });
-  }
-
-  // Use the PAT to check this user's permission on the target repo
-  const permission = await checkRepoPermission(GITHUB_PAT, username);
-  const isAdmin = !!permission && ALLOWED_PERMISSIONS.includes(permission);
-
-  if (!isAdmin) {
-    return new Response(accessDeniedHTML(DASHBOARD_REPO), {
-      status: 403,
-      headers: inlinePageHeaders(),
-    });
-  }
-
-  // Fetch their avatar URL for the dashboard
-  let avatarUrl = "";
-  try {
-    const resp = await fetch(`https://api.github.com/users/${username}`, {
-      headers: {
-        Authorization: `Bearer ${GITHUB_PAT}`,
-        Accept: "application/vnd.github+json",
-        "User-Agent": "Shipwright-Fleet-Command",
-      },
-    });
-    if (resp.ok) {
-      const data = (await resp.json()) as {
-        avatar_url?: string;
-        name?: string;
-      };
-      avatarUrl = data.avatar_url || "";
-    }
-  } catch {
-    // Non-critical — proceed without avatar
-  }
-
-  const sessionId = createSession({
-    githubUser: username,
-    accessToken: "", // PAT mode doesn't give per-user tokens
-    avatarUrl,
-    isAdmin,
-    role: resolveUserRole(username, permission),
-  });
-
-  return new Response(null, {
-    status: 302,
-    headers: {
-      Location: "/",
-      "Set-Cookie": sessionCookie(sessionId),
-    },
-  });
+  return handleGitHubPatLogin(req, githubAuthDeps());
 }
 
 // ─── HTTP + WebSocket server ─────────────────────────────────────────
