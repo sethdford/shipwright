@@ -581,12 +581,8 @@ main() {
         failure)
             run_ts failure "$@"
             ;;
-        scorecard)
-            run_ts scorecard "$@"
-            ;;
-        eval)
-            run_ts eval "$@"
-            ;;
+        scorecard) run_ts scorecard "$@" ;;
+        eval) run_ts eval "$@" ;;
         verify) run_ts verify "$@" ;;
         governance|gov) run_ts governance "$@" ;;
         tournament) run_ts tournament "$@" ;;
@@ -605,6 +601,7 @@ main() {
         trust) run_ts trust "$@" ;;
         redteam) run_ts redteam "$@" ;;
         evolve-harness) run_ts evolve-harness "$@" ;;
+        model-route) run_ts model-route "$@" ;;
         otel-compile) run_ts otel-compile "$@" ;;
         *)
             error "Unknown command: ${cmd}"

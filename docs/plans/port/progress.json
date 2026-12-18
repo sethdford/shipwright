@@ -1119,5 +1119,14 @@
     "parity": null,
     "status": "ts-native",
     "notes": "New (Frontier 2027 P4): Closed-loop OTel/OTLP production telemetry to permanent HoldoutCase & Bun regression test compiler with SLO rollback gate."
+  },
+  {
+    "command": "model-route",
+    "aliases": [],
+    "script": "ts-native",
+    "context": "intelligence",
+    "parity": null,
+    "status": "ts-native",
+    "notes": "New (Wave B1): Multi-model ROI stage router (Anthropic, OpenAI, Google Gemini, local vLLM/Ollama) and independent cross-family adversarial review planner."
   }
 ]

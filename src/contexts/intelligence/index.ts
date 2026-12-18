@@ -84,6 +84,19 @@ export {
   type RepoModel,
 } from "./domain/model";
 export {
+  type CatalogModel,
+  type ComplexityTier,
+  type CrossFamilyReviewPlan,
+  FRONTIER_MODEL_CATALOG,
+  inferProviderFromModel,
+  type ModelProvider,
+  type ModelRoiMetric,
+  type PipelineStage,
+  type StageRouteDecision,
+  selectCrossFamilyReviewer,
+  selectModelForStage,
+} from "./domain/model-router";
+export {
   joinRuns,
   OUTCOME_RESULTS,
   type OutcomeResult,
