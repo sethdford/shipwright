@@ -306,7 +306,6 @@ flowchart LR
   quality_application --> kernel
   quality_application --> quality
   quality_application --> quality_domain
-  quality_domain --> quality
   teams --> teams_application
   teams --> teams_domain
   teams_application --> teams

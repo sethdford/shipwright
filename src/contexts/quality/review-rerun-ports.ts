@@ -1,10 +1,7 @@
 /** Ports for `shipwright review-rerun` (F2 — application depends on ports only). */
+import type { ReviewCheckRun } from "./domain/review-rerun";
 
-export interface ReviewCheckRun {
-  readonly name: string;
-  readonly status: string;
-  readonly conclusion: string | null;
-}
+export type { ReviewCheckRun };
 
 export interface ReviewRerunPort {
   readPolicyRerunMarker(): Promise<string>;

@@ -6,10 +6,10 @@ import {
   type ReviewCheckRun,
   type ReviewRerunPort,
 } from "../../contexts/quality";
-import type { Durability } from "../../shared/kernel/durability";
+import { type Durability, idempotencyKey } from "../../shared/kernel/durability";
 import type { ProcessRunner } from "../../shared/kernel/ports";
 import { GhGithubWriter } from "../github/gh-github-writer";
-import { withStateLease } from "../state/state-lease";
+import { appendStateEntry, withStateLease } from "../state/state-lease";
 
 const REVIEW_RERUN_STREAM = "quality:review-rerun";
 
@@ -99,11 +99,11 @@ export class GhReviewRerunPort implements ReviewRerunPort {
   async postPrComment(prNumber: string, headSha: string, body: string): Promise<boolean> {
     const prNum = Number.parseInt(prNumber, 10);
     if (!Number.isFinite(prNum) || prNum <= 0) return false;
-    const key = `review-rerun:${prNum}:${headSha}`;
-    return withStateLease(this.durability, REVIEW_RERUN_STREAM, async (lease) => {
-      const res = await this.writer.commentOnPr(lease.fence, key, prNum, body);
-      return res.ok;
-    });
+    const key = idempotencyKey(`review-rerun:${prNum}:${headSha}`);
+    const res = await withStateLease(this.durability, REVIEW_RERUN_STREAM, (fence) =>
+      this.writer.commentOnPr(fence, key, prNum, body),
+    );
+    return res.ok;
   }
 
   async getRepoNameWithOwner(): Promise<string | null> {
@@ -134,13 +134,13 @@ export class GhReviewRerunPort implements ReviewRerunPort {
   }
 
   async recordRerunEvent(prNumber: string, shortSha: string, reviewAgent: string): Promise<void> {
-    await withStateLease(this.durability, REVIEW_RERUN_STREAM, async (lease) => {
-      await this.durability.journal.append(REVIEW_RERUN_STREAM, lease.fence, {
-        type: "review.rerun_requested",
-        at: new Date().toISOString().replace(/\.\d{3}Z$/, "Z"),
-        data: { pr: prNumber, head_sha: shortSha, agent: reviewAgent },
-      });
-    });
+    await appendStateEntry(
+      this.durability,
+      REVIEW_RERUN_STREAM,
+      "review.rerun_requested",
+      new Date().toISOString().replace(/\.\d{3}Z$/, "Z"),
+      { pr: prNumber, head_sha: shortSha, agent: reviewAgent },
+    );
   }
 
   nowEpochSec(): number {
