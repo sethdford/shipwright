@@ -432,9 +432,7 @@ main() {
         strategic|strategy)
             exec "$SCRIPT_DIR/sw-strategic.sh" "$@"
             ;;
-        architecture)
-            exec "$SCRIPT_DIR/sw-architecture-enforcer.sh" "$@"
-            ;;
+        architecture) run_ts architecture "$@" ;;
         vitals)
             run_ts vitals "$@"
             ;;

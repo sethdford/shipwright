@@ -603,7 +603,7 @@
     "script": "sw-architecture-enforcer.sh",
     "context": "quality",
     "parity": "scripts/sw-architecture-enforcer-test.sh",
-    "status": "bash"
+    "status": "parity-green"
   },
   {
     "command": "docs",

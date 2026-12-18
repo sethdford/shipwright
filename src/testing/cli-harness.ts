@@ -28,6 +28,7 @@ import type {
 import type { AcceptancePorts, DecomposePort, TriagePort } from "../contexts/planning";
 import type { CleanupPort, DoctorPort, EnvPorts } from "../contexts/platform";
 import type {
+  ArchitecturePort,
   BenchFactory,
   DiffVerifyPort,
   EvidencePort,
@@ -104,6 +105,7 @@ export interface HarnessPorts {
   readonly cleanup?: CleanupPort;
   readonly reviewRerun?: ReviewRerunPort;
   readonly regression?: RegressionPort;
+  readonly architecture?: ArchitecturePort;
 }
 
 function extraPorts(ports: HarnessPorts) {
@@ -133,6 +135,7 @@ function extraPorts(ports: HarnessPorts) {
     cleanup: given(ports.cleanup, "cleanup ports"),
     reviewRerun: given(ports.reviewRerun, "review-rerun ports"),
     regression: given(ports.regression, "regression ports"),
+    architecture: given(ports.architecture, "architecture ports"),
   };
 }
 

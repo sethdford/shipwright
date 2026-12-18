@@ -80,6 +80,14 @@ Print Shipwright's Linux Foundation A2A Agent Card JSON for multi-agent discover
 shipwright agent-card [--url URL]
 ```
 
+## `architecture`
+
+Build, validate, and evolve the repository architecture model
+
+```text
+shipwright architecture <build|validate|evolve> [args]
+```
+
 ## `bench`
 
 Head-to-head benchmark: Shipwright vs bare Claude Code and other agents, graded by hidden tests

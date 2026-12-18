@@ -2,6 +2,7 @@ import type { Command } from "../command";
 import { acceptanceCommand } from "./acceptance";
 import { activityCommand } from "./activity";
 import { agentCardCommand } from "./agent-card";
+import { architectureCommand } from "./architecture";
 import { benchCommand } from "./bench";
 import { breakerCommand } from "./breaker";
 import { budgetCommand } from "./budget";
@@ -109,6 +110,7 @@ export const commands: readonly Command[] = [
   cleanupCommand,
   reviewRerunCommand,
   regressionCommand,
+  architectureCommand,
 ];
 
 export function findCommand(
