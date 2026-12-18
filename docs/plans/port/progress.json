@@ -1137,5 +1137,14 @@
     "parity": null,
     "status": "ts-native",
     "notes": "New (Wave B2): Native MCP JSON-RPC 2.0 server exposing governed Shipwright verification and routing tools."
+  },
+  {
+    "command": "a2a",
+    "aliases": [],
+    "script": "ts-native",
+    "context": "integrations",
+    "parity": null,
+    "status": "ts-native",
+    "notes": "New (P1b): Outbound Linux Foundation A2A v1.0 client (discover, send, stream SSE) with SSRF guard and fenced budget headers."
   }
 ]

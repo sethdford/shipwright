@@ -9,12 +9,24 @@ import {
 } from "node:crypto";
 import { existsSync, mkdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
-import type { AttestationSignature, GitDiffScope, TrustPort } from "../../contexts/delivery";
+import type {
+  AttestationSignature,
+  GitDiffScope,
+  SigstoreSignRequest,
+  SigstoreVerifyResult,
+  TrustPort,
+} from "../../contexts/delivery";
 import type { Durability } from "../../shared/kernel/durability";
 import type { ProcessRunner } from "../../shared/kernel/ports";
+import { err, ok, type Result } from "../../shared/kernel/result";
 import { resolvePaths } from "../paths";
 import { NodeArtifactStore } from "../state/node-artifact-store";
 import { appendStateEntry } from "../state/state-lease";
+import {
+  type SigstoreBundle,
+  signKeylessSigstoreBundle,
+  verifySigstoreBundle,
+} from "./sigstore-bundle";
 
 const TRUST_STREAM = "delivery:trust";
 
@@ -106,6 +118,59 @@ export class CryptoTrustPort implements TrustPort {
     } catch {
       return false;
     }
+  }
+
+  async signSigstoreBundle(
+    payloadBase64: string,
+    opts: SigstoreSignRequest,
+  ): Promise<Result<string, string>> {
+    const token =
+      this.env.SHIPWRIGHT_OIDC_TOKEN?.trim() ||
+      this.env.ACTIONS_ID_TOKEN_REQUEST_TOKEN?.trim() ||
+      "";
+    const issuer =
+      opts.oidcIssuer ??
+      this.env.SHIPWRIGHT_OIDC_ISSUER ??
+      "https://token.actions.githubusercontent.com";
+    const subject =
+      opts.oidcSubject ??
+      this.env.SHIPWRIGHT_OIDC_SUBJECT ??
+      "https://github.com/sethdford/shipwright/.github/workflows/shipwright-pipeline.yml@refs/heads/main";
+    const res = await signKeylessSigstoreBundle({
+      payloadBase64,
+      oidcToken: token,
+      oidcIssuer: issuer,
+      oidcSubject: subject,
+      fulcioUrl: opts.fulcioUrl ?? this.env.SHIPWRIGHT_FULCIO_URL,
+      rekorUrl: opts.rekorUrl ?? this.env.SHIPWRIGHT_REKOR_URL,
+    });
+    if (!res.ok) return res;
+    return ok(JSON.stringify(res.value, null, 2));
+  }
+
+  async verifySigstoreBundle(
+    bundleJson: string,
+    expectedIssuer: string,
+    expectedSubjectPattern: string,
+  ): Promise<Result<SigstoreVerifyResult, string>> {
+    let bundle: SigstoreBundle;
+    try {
+      bundle = JSON.parse(bundleJson) as SigstoreBundle;
+    } catch {
+      return err("Invalid Sigstore bundle JSON");
+    }
+    const res = verifySigstoreBundle(bundle, {
+      expectedIssuer,
+      expectedSubjectPattern: new RegExp(expectedSubjectPattern),
+    });
+    if (!res.ok) return res;
+    return ok({
+      verified: true,
+      logIndex: res.value.logIndex,
+      payloadBase64: bundle.dsseEnvelope.payload,
+      oidcIssuer: bundle.verificationMaterial.oidcIssuer,
+      oidcSubject: bundle.verificationMaterial.oidcSubject,
+    });
   }
 
   async readText(path: string): Promise<string | null> {

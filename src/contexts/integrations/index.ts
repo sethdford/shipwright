@@ -1,3 +1,11 @@
+export {
+  type A2ACardView,
+  type A2AClientIO,
+  type A2AClientPort,
+  type A2ARequestParams,
+  type A2AStreamFrame,
+  runA2A,
+} from "./application/a2a";
 export { type AuthIO, runAuth } from "./application/auth";
 export { type ChecksIO, runChecks } from "./application/checks";
 export { type CiRunOutcome, runCi } from "./application/ci";

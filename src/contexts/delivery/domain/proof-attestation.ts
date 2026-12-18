@@ -59,8 +59,19 @@ export type TrustAction =
       readonly receiptPath: string;
       readonly outPath?: string;
       readonly keyId: string;
+      readonly sigstore?: boolean;
+      readonly oidcIssuer?: string;
+      readonly oidcSubject?: string;
+      readonly fulcioUrl?: string;
+      readonly rekorUrl?: string;
     }
-  | { readonly kind: "verify"; readonly envelopePath: string; readonly json: boolean }
+  | {
+      readonly kind: "verify";
+      readonly envelopePath: string;
+      readonly json: boolean;
+      readonly expectedIssuer?: string;
+      readonly expectedSubject?: string;
+    }
   | { readonly kind: "help" }
   | { readonly kind: "unknown"; readonly sub: string };
 
@@ -176,6 +187,28 @@ export function evaluateTrustTier(input: TrustEvaluationInput): TrustEvaluation 
   };
 }
 
+function parseSignAction(
+  rest: readonly string[],
+  flag: (n: string) => string | undefined,
+): TrustAction {
+  const sigstore = rest.includes("--sigstore");
+  const oidcIssuer = flag("--oidc-issuer");
+  const oidcSubject = flag("--oidc-subject");
+  const fulcioUrl = flag("--fulcio-url");
+  const rekorUrl = flag("--rekor-url");
+  return {
+    kind: "sign",
+    receiptPath: flag("--receipt") ?? rest.find((a) => !a.startsWith("-")) ?? "",
+    outPath: flag("--out"),
+    keyId: flag("--key-id") ?? "shipwright-local",
+    ...(sigstore ? { sigstore } : {}),
+    ...(oidcIssuer ? { oidcIssuer } : {}),
+    ...(oidcSubject ? { oidcSubject } : {}),
+    ...(fulcioUrl ? { fulcioUrl } : {}),
+    ...(rekorUrl ? { rekorUrl } : {}),
+  };
+}
+
 export function parseTrustArgs(args: readonly string[]): TrustAction {
   const [sub = "help", ...rest] = args;
   const isHelp = sub === "help" || sub === "--help" || sub === "-h";
@@ -190,19 +223,16 @@ export function parseTrustArgs(args: readonly string[]): TrustAction {
       json,
     };
   }
-  if (sub === "sign") {
-    return {
-      kind: "sign",
-      receiptPath: flag("--receipt") ?? rest.find((a) => !a.startsWith("-")) ?? "",
-      outPath: flag("--out"),
-      keyId: flag("--key-id") ?? "shipwright-local",
-    };
-  }
+  if (sub === "sign") return parseSignAction(rest, flag);
   if (sub === "verify") {
+    const expectedIssuer = flag("--expected-issuer");
+    const expectedSubject = flag("--expected-subject");
     return {
       kind: "verify",
       envelopePath: flag("--envelope") ?? rest.find((a) => !a.startsWith("-")) ?? "",
       json,
+      ...(expectedIssuer ? { expectedIssuer } : {}),
+      ...(expectedSubject ? { expectedSubject } : {}),
     };
   }
   return { kind: "unknown", sub };
@@ -214,8 +244,8 @@ export function renderTrustHelp(): string {
     "",
     "USAGE",
     "  shipwright trust evaluate|gate [--base main] [--receipt <path>] [--json]",
-    "  shipwright trust sign <receipt.json> [--out <attestation.json>] [--key-id <id>]",
-    "  shipwright trust verify <attestation.json> [--json]",
+    "  shipwright trust sign <receipt.json> [--out <attestation.json>] [--key-id <id>] [--sigstore]",
+    "  shipwright trust verify <attestation.json> [--expected-issuer URL] [--expected-subject RE] [--json]",
     "",
     "TIERS",
     "  Tier 0 (auto_merge_eligible)   <=150 lines, <=6 files, 0 high-risk paths, >=80% mutation kill",

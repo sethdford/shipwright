@@ -1,4 +1,5 @@
 import type { Command } from "../command";
+import { a2aCommand } from "./a2a";
 import { acceptanceCommand } from "./acceptance";
 import { activityCommand } from "./activity";
 import { agentCardCommand } from "./agent-card";
@@ -159,6 +160,7 @@ export const commands: readonly Command[] = [
   stallDetectorCommand,
   feedbackCommand,
   prepCommand,
+  a2aCommand,
 ];
 
 export function findCommand(
