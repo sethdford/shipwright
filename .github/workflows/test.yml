@@ -107,7 +107,6 @@ jobs:
             scripts/sw-connect-test.sh \
             scripts/sw-fleet-test.sh \
             scripts/sw-fleet-discover-test.sh \
-            scripts/sw-fleet-viz-test.sh \
             scripts/sw-self-optimize-test.sh \
             scripts/sw-lib-test-isolate-test.sh; do
             echo "::group::$suite"

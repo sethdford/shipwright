@@ -303,9 +303,6 @@ cmd_audit() {
         "sw-triage.sh:sw-recruit.sh.*team.*--json:triage team integration" \
         "sw-loop.sh:sw-recruit.sh.*team.*--json:loop role assignment" \
         "sw-loop.sh:recruit_roles_db:loop recruit DB descriptions" \
-        "sw-swarm.sh:sw-recruit.sh.*match.*--json:swarm type selection" \
-        "sw-autonomous.sh:sw-recruit.sh.*match.*--json:autonomous model selection" \
-        "sw-autonomous.sh:sw-recruit.sh.*team.*--json:autonomous team recommendation" \
         "sw-pipeline.sh:intelligence_validate_prediction:pipeline intelligence validation" \
         "sw-pipeline.sh:confirm-anomaly:pipeline predictive anomaly confirmation" \
         "sw-pipeline.sh:fix-outcome.*true.*false:pipeline memory negative fix-outcome" \

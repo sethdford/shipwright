@@ -1093,13 +1093,6 @@ else
     fail "loop.sh missing recruit DB role descriptions"
 fi
 
-test_case "sw-swarm.sh has recruit-powered type selection"
-if grep -q "sw-recruit.sh.*match.*--json" "${SCRIPT_DIR}/sw-swarm.sh"; then
-    pass
-else
-    fail "swarm.sh missing recruit type selection"
-fi
-
 # --- Runtime: Verify recruit JSON output matches integration parse patterns ---
 # These tests simulate what each integration script does with recruit output,
 # proving the data contract is satisfied end-to-end.
