@@ -848,7 +848,7 @@ Most commands are bash. The dashboard server and the commands routed through `ru
 | `scripts/sw-reward-aggregator-test.sh` | 357 | Reward Aggregator Test Suite |
 | `scripts/sw-rl-optimizer-test.sh` | 352 | RL Optimizer Test Suite (Phase 7) |
 | `scripts/sw-scope-enforcement-test.sh` | 443 | Test suite for scope enforcement |
-| `scripts/sw-self-optimize-test.sh` | 114 | CLI parity suite for learning & tuning |
+| `scripts/sw-self-optimize-test.sh` | 130 | CLI parity suite for learning & tuning |
 | `scripts/sw-server-api-test.sh` | 717 | Dashboard Server API Test Suite |
 | `scripts/sw-session-restart-test.sh` | 523 | Intelligent restart briefing system |
 | `scripts/sw-session-test.sh` | 598 | E2E validation of session creation flow |
