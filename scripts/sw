@@ -433,9 +433,7 @@ main() {
             exec "$SCRIPT_DIR/sw-strategic.sh" "$@"
             ;;
         architecture) run_ts architecture "$@" ;;
-        vitals)
-            run_ts vitals "$@"
-            ;;
+        vitals) run_ts vitals "$@" ;;
         stream)
             exec "$SCRIPT_DIR/sw-stream.sh" "$@"
             ;;
@@ -610,6 +608,7 @@ main() {
         diff-verify) run_ts diff-verify "$@" ;;
         roi) run_ts roi "$@" ;;
         agent-card) run_ts agent-card "$@" ;;
+        trust) run_ts trust "$@" ;;
         *)
             error "Unknown command: ${cmd}"
             echo ""

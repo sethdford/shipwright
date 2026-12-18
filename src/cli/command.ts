@@ -5,6 +5,7 @@ import type {
   LoopPorts,
   PipelinePorts,
   StewardPorts,
+  TrustPort,
 } from "../contexts/delivery";
 import type { RepoDocs } from "../contexts/governance";
 import type {
@@ -138,6 +139,8 @@ export interface CommandContext {
   readonly regression: () => RegressionPort;
   /** Architecture model build, validate, and evolve ports for `shipwright architecture`. */
   readonly architecture: () => ArchitecturePort;
+  /** Signed ProofReceipt attestation and 3-tier trust policy ports for `shipwright trust`. */
+  readonly trust: () => TrustPort;
 }
 
 /** Metadata is the single source for help text and docs/reference/cli.md. */

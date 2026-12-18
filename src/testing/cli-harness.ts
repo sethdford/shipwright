@@ -6,6 +6,7 @@ import type {
   LoopPorts,
   PipelinePorts,
   StewardPorts,
+  TrustPort,
 } from "../contexts/delivery";
 import type { RepoDocs } from "../contexts/governance";
 import type {
@@ -106,6 +107,7 @@ export interface HarnessPorts {
   readonly reviewRerun?: ReviewRerunPort;
   readonly regression?: RegressionPort;
   readonly architecture?: ArchitecturePort;
+  readonly trust?: TrustPort;
 }
 
 function extraPorts(ports: HarnessPorts) {
@@ -136,6 +138,7 @@ function extraPorts(ports: HarnessPorts) {
     reviewRerun: given(ports.reviewRerun, "review-rerun ports"),
     regression: given(ports.regression, "regression ports"),
     architecture: given(ports.architecture, "architecture ports"),
+    trust: given(ports.trust, "trust ports"),
   };
 }
 

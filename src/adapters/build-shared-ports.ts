@@ -5,6 +5,7 @@ import type { AcceptancePorts } from "../contexts/planning";
 import type { EnvPorts } from "../contexts/platform";
 import type { Durability } from "../shared/kernel/durability";
 import { buildLoopPorts, buildPipelinePorts } from "./delivery/build-delivery-runtime";
+import { CryptoTrustPort } from "./delivery/crypto-trust-port";
 import { buildContextEnginePort } from "./delivery/fs-context-engine-port";
 import { buildEnvPorts as buildEnvAdapters } from "./env/build-env-ports";
 import { GitAcceptanceWorkspace } from "./git/git-acceptance-workspace";
@@ -140,6 +141,9 @@ function buildWaveCPorts(
     ),
     architecture: once(
       () => new FsArchitecturePort(new BunProcessRunner(), durability(), env, () => process.cwd()),
+    ),
+    trust: once(
+      () => new CryptoTrustPort(new BunProcessRunner(), durability(), env, () => process.cwd()),
     ),
   };
 }

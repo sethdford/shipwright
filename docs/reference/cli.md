@@ -1116,6 +1116,14 @@ SUBCOMMANDS
   help                    Show this help message
 ```
 
+## `trust`
+
+Cryptographic ProofReceipt attestations and 3-tier auto-merge trust policy
+
+```text
+shipwright trust <evaluate|sign|verify> [options]
+```
+
 ## `verify`
 
 Merge verifier: predict whether a change will merge, and gate PRs on it

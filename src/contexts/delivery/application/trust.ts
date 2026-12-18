@@ -1,0 +1,187 @@
+/** Use case for `shipwright trust` (F2 — depends on ports only). */
+import {
+  canonicalJson,
+  decodePayloadBase64,
+  encodePayloadBase64,
+  evaluateTrustTier,
+  type ProofAttestationStatement,
+  parseTrustArgs,
+  renderTrustHelp,
+  type SignedProofEnvelope,
+} from "../domain/proof-attestation";
+import type { ProofReceipt } from "../domain/proof-receipt";
+import type { TrustPort } from "../trust-ports";
+
+export interface TrustIO {
+  out(line: string): void;
+  err(line: string): void;
+}
+
+async function loadJson<T>(
+  path: string,
+  label: string,
+  port: TrustPort,
+  io: TrustIO,
+): Promise<T | null> {
+  const raw = await port.readText(path);
+  if (!raw) {
+    io.err(`✗ Could not read ${label}: ${path}`);
+    return null;
+  }
+  try {
+    return JSON.parse(raw) as T;
+  } catch {
+    io.err(`✗ Invalid JSON in ${label}: ${path}`);
+    return null;
+  }
+}
+
+async function handleEvaluate(
+  baseRef: string,
+  receiptPath: string | undefined,
+  json: boolean,
+  port: TrustPort,
+  io: TrustIO,
+): Promise<number> {
+  const scope = await port.gitDiffScope(baseRef);
+  const receipt = receiptPath
+    ? await loadJson<ProofReceipt>(receiptPath, "receipt", port, io)
+    : undefined;
+  if (receiptPath && !receipt) return 1;
+  const ev = evaluateTrustTier({
+    filesChanged: scope.files,
+    linesChanged: scope.linesChanged,
+    receipt: receipt ?? undefined,
+  });
+  await port.recordEvent("trust.evaluated", {
+    tier: ev.tier,
+    policy: ev.policy,
+    auto_merge: ev.autoMergeAllowed,
+    files: scope.files.length,
+    lines: scope.linesChanged,
+  });
+  if (json) {
+    io.out(
+      JSON.stringify(
+        { ...ev, filesChanged: scope.files.length, linesChanged: scope.linesChanged },
+        null,
+        2,
+      ),
+    );
+  } else {
+    io.out(
+      `Tier ${ev.tier} (${ev.policy}) · auto-merge=${ev.autoMergeAllowed} · approvals=${ev.requiredApprovals}`,
+    );
+    for (const r of ev.reasons) io.out(`  ▸ ${r}`);
+  }
+  return ev.tier === 2 ? 2 : 0;
+}
+
+function buildStatement(receipt: ProofReceipt, port: TrustPort): ProofAttestationStatement {
+  const trust = evaluateTrustTier({ filesChanged: [], linesChanged: 0, receipt, signed: true });
+  return {
+    _type: "https://in-toto.io/Statement/v1",
+    predicateType: "https://shipwright.dev/attestation/proof-receipt/v1",
+    subject: [
+      {
+        name: `commit:${receipt.commitSha}`,
+        digest: { sha256: port.sha256Hex(canonicalJson(receipt)) },
+      },
+    ],
+    predicate: { receipt, trust, attestedAt: port.nowIso() },
+  };
+}
+
+async function handleSign(
+  receiptPath: string,
+  outPath: string | undefined,
+  keyId: string,
+  port: TrustPort,
+  io: TrustIO,
+): Promise<number> {
+  if (!receiptPath) {
+    io.err("✗ Usage: shipwright trust sign <receipt.json> [--out <attestation.json>]");
+    return 1;
+  }
+  const receipt = await loadJson<ProofReceipt>(receiptPath, "receipt", port, io);
+  if (!receipt) return 1;
+  const payload = encodePayloadBase64(buildStatement(receipt, port));
+  const sig = await port.signPayload(payload, keyId);
+  const envelope: SignedProofEnvelope = {
+    payloadType: "application/vnd.in-toto+json",
+    payload,
+    signatures: [sig],
+  };
+  const serialized = `${JSON.stringify(envelope, null, 2)}\n`;
+  if (outPath) {
+    await port.writeText(outPath, serialized);
+    io.out(`✓ Signed attestation written to ${outPath} (alg=${sig.alg}, keyid=${sig.keyid})`);
+  } else {
+    io.out(serialized.trimEnd());
+  }
+  await port.recordEvent("trust.attested", {
+    commit: receipt.commitSha,
+    alg: sig.alg,
+    keyid: sig.keyid,
+  });
+  return 0;
+}
+
+async function handleVerify(
+  envelopePath: string,
+  json: boolean,
+  port: TrustPort,
+  io: TrustIO,
+): Promise<number> {
+  if (!envelopePath) {
+    io.err("✗ Usage: shipwright trust verify <attestation.json> [--json]");
+    return 1;
+  }
+  const env = await loadJson<SignedProofEnvelope>(envelopePath, "attestation", port, io);
+  if (!env) return 1;
+  const stmt = decodePayloadBase64(env.payload ?? "");
+  const sig = env.signatures?.[0];
+  const sigValid = Boolean(stmt && sig && (await port.verifyPayload(env.payload, sig)));
+  const digestValid = Boolean(
+    stmt &&
+      stmt.subject[0]?.digest.sha256 === port.sha256Hex(canonicalJson(stmt.predicate.receipt)),
+  );
+  const valid = sigValid && digestValid;
+  if (json) {
+    io.out(
+      JSON.stringify(
+        { valid, sigValid, digestValid, trust: stmt?.predicate.trust ?? null },
+        null,
+        2,
+      ),
+    );
+  } else if (valid) {
+    io.out(
+      `✓ Attestation verified (commit=${stmt?.predicate.receipt.commitSha}, tier=${stmt?.predicate.trust.tier})`,
+    );
+  } else {
+    io.err(`✗ Attestation verification failed (sigValid=${sigValid}, digestValid=${digestValid})`);
+  }
+  return valid ? 0 : 1;
+}
+
+export async function runTrust(
+  args: readonly string[],
+  port: TrustPort,
+  io: TrustIO,
+): Promise<number> {
+  const action = parseTrustArgs(args);
+  if (action.kind === "help") {
+    io.out(renderTrustHelp());
+    return 0;
+  }
+  if (action.kind === "unknown") {
+    io.err(`✗ Unknown subcommand: ${action.sub}`);
+    return 1;
+  }
+  if (action.kind === "evaluate")
+    return handleEvaluate(action.baseRef, action.receiptPath, action.json, port, io);
+  if (action.kind === "sign")
+    return handleSign(action.receiptPath, action.outPath, action.keyId, port, io);
+  return handleVerify(action.envelopePath, action.json, port, io);
+}
