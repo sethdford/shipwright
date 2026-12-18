@@ -375,7 +375,7 @@ main() {
             ;;
         fleet-viz) retired_command "fleet-viz" "shipwright dashboard" ;;
         fix)
-            exec "$SCRIPT_DIR/sw-fix.sh" "$@"
+            run_ts fix "$@"
             ;;
         init)
             exec "$SCRIPT_DIR/sw-init.sh" "$@"

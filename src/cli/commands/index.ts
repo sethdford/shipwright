@@ -16,6 +16,7 @@ import { envCommand } from "./env";
 import { evalCommand } from "./eval";
 import { evidenceCommand } from "./evidence";
 import { failureCommand } from "./failure";
+import { fixCommand } from "./fix";
 import { gatesCommand } from "./gates";
 import { governanceCommand } from "./governance";
 import { helloCommand } from "./hello";
@@ -76,6 +77,7 @@ export const commands: readonly Command[] = [
   daemonCommand,
   launchdCommand,
   remoteCommand,
+  fixCommand,
   loopCommand,
   pipelineCommand,
   decomposeCommand,

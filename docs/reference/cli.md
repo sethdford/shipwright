@@ -424,6 +424,14 @@ EXIT CODES
   0  retry      3  escalate      1  could not read or decide (fails closed)      2  usage error
 ```
 
+## `fix`
+
+Apply a goal across multiple repositories in parallel
+
+```text
+shipwright fix "<goal>" --repos dir1,dir2 [options]
+```
+
 ## `gates`
 
 All dispatch gates (pause, breaker, budget, review WIP, fix loop)

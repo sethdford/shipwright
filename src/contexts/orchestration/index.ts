@@ -38,6 +38,7 @@ export {
   WORKER_LEASE_MS,
   type WorkerLoopState,
 } from "./application/daemon-worker";
+export { runFix } from "./application/fix";
 export {
   checkDispatchGates,
   GATE_ORDER,
@@ -158,6 +159,22 @@ export {
   type TriageSignals,
 } from "./domain/daemon-triage";
 export {
+  expandTilde,
+  extractPrUrl,
+  type FixCommand,
+  type FixRepoState,
+  type FixRunOptions,
+  type FixSessionState,
+  formatFixDuration,
+  formatFixEventJsonl,
+  parseFixArgs,
+  parseFixState,
+  parseReposFile,
+  renderFixHelp,
+  sanitizeBranchName,
+  serializeFixState,
+} from "./domain/fix";
+export {
   DEFAULT_FLOW_POLICY,
   describeWip,
   type FlowPolicy,
@@ -197,7 +214,6 @@ export {
   pauseStatus,
   sanitizeReason,
 } from "./domain/pause";
-export type { SupervisorPort } from "./launchd-ports";
 export {
   addMachineToRegistry,
   findMachine,
@@ -219,6 +235,8 @@ export {
   renderMachineListTable,
   renderRemoteHelp,
 } from "./domain/remote-render";
+export type { FixIO, FixPort, RepoPipelineOutcome } from "./fix-ports";
+export type { SupervisorPort } from "./launchd-ports";
 export type {
   CostLedger,
   OpenIssues,

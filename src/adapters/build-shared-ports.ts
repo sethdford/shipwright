@@ -19,6 +19,7 @@ import { FsCiWorkflowPort } from "./integrations/fs-ci-workflow-port";
 import { buildConnectPort } from "./integrations/fs-connect-port";
 import { buildObservabilityPorts } from "./observability/build-observability-ports";
 import { buildDaemonPorts } from "./orchestration/build-daemon-ports";
+import { buildFixPort } from "./orchestration/fs-fix-port";
 import { buildSupervisorPort } from "./orchestration/os-supervisor-port";
 import { buildRemotePort } from "./orchestration/ssh-remote-port";
 import { resolvePaths } from "./paths";
@@ -107,6 +108,7 @@ function buildWaveBPorts(
     reaper: once(() => buildReaperPort(env, durability())),
     connect: once(() => buildConnectPort(env, durability(), new BunProcessRunner(), REPO_ROOT)),
     remote: once(() => buildRemotePort(env, durability(), new BunProcessRunner(), REPO_ROOT)),
+    fix: once(() => buildFixPort(env, durability(), new BunProcessRunner(), REPO_ROOT)),
   };
 }
 
