@@ -200,16 +200,21 @@ test_list_machines() {
 }
 
 # ──────────────────────────────────────────────────────────────────────────────
-# 5. machines.json atomic write (tmp + mv)
+# 5. machines.json atomic write leaves valid JSON and no temp files behind
 # ──────────────────────────────────────────────────────────────────────────────
 test_atomic_write() {
-    # The remote script should use atomic writes (look for tmp_file + mv pattern)
-    local script="$TEST_TEMP_DIR/scripts/sw-remote.sh"
-    if grep -q "tmp_file" "$script" 2>/dev/null && grep -q "mv " "$script" 2>/dev/null; then
-        return 0
+    local machines_file="$TEST_TEMP_DIR/home/.shipwright/machines.json"
+    if ! jq empty "$machines_file" 2>/dev/null; then
+        echo -e "    ${RED}✗${RESET} machines.json is not valid JSON after writes"
+        return 1
     fi
-    echo -e "    ${RED}✗${RESET} Remote script doesn't appear to use atomic writes"
-    return 1
+    local leftovers
+    leftovers=$(find "$TEST_TEMP_DIR/home/.shipwright" -name 'machines.json.tmp.*' 2>/dev/null | wc -l | tr -d ' ')
+    if [[ "$leftovers" -ne 0 ]]; then
+        echo -e "    ${RED}✗${RESET} Leftover temp files found after write: $leftovers"
+        return 1
+    fi
+    return 0
 }
 
 # ──────────────────────────────────────────────────────────────────────────────
@@ -289,50 +294,58 @@ test_cli_router_checkpoint() {
 }
 
 # ──────────────────────────────────────────────────────────────────────────────
-# 11. Doctor has heartbeat health check
+# 11. Remote status reports HEARTBEATS column
 # ──────────────────────────────────────────────────────────────────────────────
 test_doctor_heartbeat_check() {
-    local doctor="$SCRIPT_DIR/sw-doctor.sh"
-    if grep -q "HEARTBEATS" "$doctor" 2>/dev/null; then
+    local output
+    output=$(HOME="$TEST_TEMP_DIR/home" PATH="$TEST_TEMP_DIR/bin:$PATH" \
+        bash "$TEST_TEMP_DIR/scripts/sw-remote.sh" status 2>&1) || true
+    if printf '%s\n' "$output" | grep >/dev/null "HEARTBEATS" 2>/dev/null; then
         return 0
     fi
-    echo -e "    ${RED}✗${RESET} Doctor missing heartbeat health check"
+    echo -e "    ${RED}✗${RESET} Remote status missing HEARTBEATS column"
     return 1
 }
 
 # ──────────────────────────────────────────────────────────────────────────────
-# 12. Doctor has remote machine checks
+# 12. Remote status checks registered localhost machine health
 # ──────────────────────────────────────────────────────────────────────────────
 test_doctor_remote_check() {
-    local doctor="$SCRIPT_DIR/sw-doctor.sh"
-    if grep -q "REMOTE MACHINES" "$doctor" 2>/dev/null; then
+    local output
+    output=$(HOME="$TEST_TEMP_DIR/home" PATH="$TEST_TEMP_DIR/bin:$PATH" \
+        bash "$TEST_TEMP_DIR/scripts/sw-remote.sh" status 2>&1) || true
+    if printf '%s\n' "$output" | grep >/dev/null "builder-1" 2>/dev/null; then
         return 0
     fi
-    echo -e "    ${RED}✗${RESET} Doctor missing remote machine health checks"
+    echo -e "    ${RED}✗${RESET} Remote status missing registered machine builder-1"
     return 1
 }
 
 # ──────────────────────────────────────────────────────────────────────────────
-# 13. Status shows heartbeat section
+# 13. Remote list --json returns machine array JSON
 # ──────────────────────────────────────────────────────────────────────────────
 test_status_heartbeat_section() {
-    local status="$SCRIPT_DIR/sw-status.sh"
-    if grep -q "AGENT HEARTBEATS" "$status" 2>/dev/null; then
+    local output
+    output=$(HOME="$TEST_TEMP_DIR/home" PATH="$TEST_TEMP_DIR/bin:$PATH" \
+        bash "$TEST_TEMP_DIR/scripts/sw-remote.sh" list --json 2>&1)
+    if printf '%s\n' "$output" | jq -e '.machines[0].name == "builder-1"' >/dev/null 2>&1; then
         return 0
     fi
-    echo -e "    ${RED}✗${RESET} Status missing heartbeat section"
+    echo -e "    ${RED}✗${RESET} Remote list --json missing builder-1"
     return 1
 }
 
 # ──────────────────────────────────────────────────────────────────────────────
-# 14. Status shows remote machines section
+# 14. Remote deploy rejects localhost cleanly
 # ──────────────────────────────────────────────────────────────────────────────
 test_status_remote_section() {
-    local status="$SCRIPT_DIR/sw-status.sh"
-    if grep -q "REMOTE MACHINES" "$status" 2>/dev/null; then
+    local output exit_code=0
+    output=$(HOME="$TEST_TEMP_DIR/home" PATH="$TEST_TEMP_DIR/bin:$PATH" \
+        bash "$TEST_TEMP_DIR/scripts/sw-remote.sh" deploy builder-1 2>&1) || exit_code=$?
+    if [[ "$exit_code" -ne 0 ]] && printf '%s\n' "$output" | grep >/dev/null "Cannot deploy to localhost" 2>/dev/null; then
         return 0
     fi
-    echo -e "    ${RED}✗${RESET} Status missing remote machines section"
+    echo -e "    ${RED}✗${RESET} Remote deploy did not reject localhost cleanly"
     return 1
 }
 

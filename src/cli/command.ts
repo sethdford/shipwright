@@ -21,7 +21,12 @@ import type {
 } from "../contexts/intelligence";
 import type { MemoryCliPort } from "../contexts/learning";
 import type { ObservabilityPorts } from "../contexts/observability";
-import type { DaemonPorts, SafetyPorts, SupervisorPort } from "../contexts/orchestration";
+import type {
+  DaemonPorts,
+  RemotePort,
+  SafetyPorts,
+  SupervisorPort,
+} from "../contexts/orchestration";
 import type { AcceptancePorts, DecomposePort, TriagePort } from "../contexts/planning";
 import type { EnvPorts } from "../contexts/platform";
 import type {
@@ -82,6 +87,8 @@ export interface CommandContext {
   readonly daemon: () => DaemonPorts;
   /** OS service supervision adapters for `shipwright launchd` (macOS launchd / Linux systemd). */
   readonly supervisor: () => SupervisorPort;
+  /** Remote machine registry and SSH deploy ports for `shipwright remote`. */
+  readonly remote: () => RemotePort;
   /** Durable loop ports for `shipwright loop`, built on first call. */
   readonly loop: () => LoopPorts;
   /** Durable pipeline ports for `shipwright pipeline`, built on first call. */

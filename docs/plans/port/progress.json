@@ -561,7 +561,7 @@
     "script": "sw-remote.sh",
     "context": "orchestration",
     "parity": "scripts/sw-remote-test.sh",
-    "status": "bash"
+    "status": "parity-green"
   },
   {
     "command": "launchd",

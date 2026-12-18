@@ -30,6 +30,7 @@ import { prCommand } from "./pr";
 import { proofCommand } from "./proof";
 import { psCommand } from "./ps";
 import { reaperCommand } from "./reaper";
+import { remoteCommand } from "./remote";
 import { repomodelCommand } from "./repomodel";
 import { routeCommand } from "./route";
 import { scorecardCommand } from "./scorecard";
@@ -74,6 +75,7 @@ export const commands: readonly Command[] = [
   psCommand,
   daemonCommand,
   launchdCommand,
+  remoteCommand,
   loopCommand,
   pipelineCommand,
   decomposeCommand,

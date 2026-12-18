@@ -749,6 +749,14 @@ Automatic tmux pane and orphaned team directory cleanup
 shipwright reaper [--watch] [--dry-run] [--verbose] [--interval <sec>] [--grace-period <sec>] [--log-file <path>]
 ```
 
+## `remote`
+
+Register, monitor, and deploy Shipwright across remote machines
+
+```text
+shipwright remote <add|remove|list|status|deploy|help> [options]
+```
+
 ## `repomodel`
 
 Query the repository world model: definitions, references, tests, owners, repo map (ADR-0016)
