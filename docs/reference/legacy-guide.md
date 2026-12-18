@@ -606,7 +606,6 @@ Most commands are bash. The dashboard server and the commands routed through `ru
 | `scripts/sw-activity.sh` | 480 | Live agent activity stream |
 | `scripts/sw-architecture-enforcer.sh` | 319 | Living Architecture Model & Enforcer |
 | `scripts/sw-auth.sh` | 610 | GitHub OAuth Authentication |
-| `scripts/sw-autonomous.sh` | 1065 | Master controller for AI-building-AI loop |
 | `scripts/sw-changelog.sh` | 696 | Automated Release Notes & Migration Guides |
 | `scripts/sw-checkpoint.sh` | 603 | Save and restore agent state mid-stage |
 | `scripts/sw-ci.sh` | 488 | GitHub Actions CI/CD Orchestration |
@@ -632,12 +631,10 @@ Most commands are bash. The dashboard server and the commands routed through `ru
 | `scripts/sw-heartbeat.sh` | 307 | File-based agent heartbeat protocol |
 | `scripts/sw-hello.sh` | 67 | Hello World Command |
 | `scripts/sw-hygiene.sh` | 724 | Repository Organization & Cleanup |
-| `scripts/sw-incident.sh` | 1141 | Autonomous Incident Detection & Response |
 | `scripts/sw-init.sh` | 865 | Complete setup for Shipwright + Shipwright |
 | `scripts/sw-instrument.sh` | 691 | Pipeline Instrumentation & Feedback Loops |
 | `scripts/sw-intelligence.sh` | 1418 | AI-Powered Analysis & Decision Engine |
 | `scripts/sw-launchd.sh` | 700 | Process supervision (macOS + Linux) |
-| `scripts/sw-linear.sh` | 643 | Linear ↔ GitHub Bidirectional Sync |
 | `scripts/sw-logs.sh` | 356 | View and search agent pane logs |
 | `scripts/sw-loop.sh` | 2670 | Continuous agent loop harness for Claude Code |
 | `scripts/sw-memory.sh` | 2244 | Persistent Learning & Context System |
@@ -655,7 +652,7 @@ Most commands are bash. The dashboard server and the commands routed through `ru
 | `scripts/sw-ps.sh` | 156 | Show running agent process status |
 | `scripts/sw-public-dashboard.sh` | 797 | Public real-time pipeline progress |
 | `scripts/sw-reaper.sh` | 384 | Automatic tmux pane cleanup when agents exit |
-| `scripts/sw-recruit.sh` | 498 | AGI-Level Agent Recruitment & Talent Management |
+| `scripts/sw-recruit.sh` | 495 | AGI-Level Agent Recruitment & Talent Management |
 | `scripts/sw-regression.sh` | 632 | Regression Detection Pipeline |
 | `scripts/sw-release.sh` | 701 | Release train automation |
 | `scripts/sw-remote.sh` | 650 | Machine Registry & Remote Daemon Management |
@@ -669,19 +666,17 @@ Most commands are bash. The dashboard server and the commands routed through `ru
 | `scripts/sw-status.sh` | 862 | Dashboard showing Claude Code team status |
 | `scripts/sw-strategic.sh` | 961 |  |
 | `scripts/sw-stream.sh` | 451 | Live terminal output streaming from agent panes |
-| `scripts/sw-swarm.sh` | 684 | Dynamic agent swarm management |
 | `scripts/sw-test-all.sh` | 252 | Run every test suite, report the FULL result |
 | `scripts/sw-testgen.sh` | 570 | Autonomous test generation and coverage maintenance |
 | `scripts/sw-tmux-role-color.sh` | 81 | Set pane border color by agent role |
 | `scripts/sw-tmux-status.sh` | 151 | Status bar widgets for tmux |
-| `scripts/sw-tmux.sh` | 625 | tmux Health & Plugin Management |
 | `scripts/sw-trace.sh` | 480 | E2E Traceability (Issue → Commit → PR → Deploy) |
 | `scripts/sw-tracker.sh` | 517 | Provider Router for Issue Tracker Integration |
 | `scripts/sw-triage.sh` | 820 | Intelligent Issue Labeling & Prioritization |
-| `scripts/sw-upgrade.sh` | 472 | Detect and apply updates from the repo |
+| `scripts/sw-upgrade.sh` | 470 | Detect and apply updates from the repo |
 | `scripts/sw-webhook.sh` | 620 | GitHub Webhook Receiver for Instant Issue Processing |
 | `scripts/sw-worktree.sh` | 421 | Git worktree management for multi-agent isolation |
-| `scripts/sw` | 653 | CLI router — dispatches subcommands via exec |
+| `scripts/sw` | 643 | CLI router — dispatches subcommands via exec |
 <!-- /AUTO:core-scripts -->
 
 ### GitHub API Modules
@@ -702,7 +697,6 @@ Most commands are bash. The dashboard server and the commands routed through `ru
 
 | File | Lines | Purpose |
 | --- | ---: | --- |
-| `scripts/sw-linear.sh` | 643 | Linear ↔ GitHub Bidirectional Sync |
 | `scripts/sw-tracker-linear.sh` | 568 | do not call directly |
 | `scripts/sw-tracker-jira.sh` | 474 | do not call directly |
 <!-- /AUTO:tracker-adapters -->
@@ -725,8 +719,6 @@ Most commands are bash. The dashboard server and the commands routed through `ru
 | `scripts/sw-architecture-enforcer-test.sh` | 302 | Validate architecture model |
 | `scripts/sw-auth-test.sh` | 144 | Validate OAuth authentication commands |
 | `scripts/sw-auto-recovery-test.sh` | 199 | Auto Recovery System Test Suite (#8815) |
-| `scripts/sw-autonomous-e2e-test.sh` | 294 | Autonomous Loop E2E Test |
-| `scripts/sw-autonomous-test.sh` | 198 | AI-building-AI master controller tests |
 | `scripts/sw-autoresearch-e2e-test.sh` | 419 | Autoresearch RL System E2E Test Suite |
 | `scripts/sw-budget-chaos-test.sh` | 252 | Budget Exhaustion & Chaos Tests |
 | `scripts/sw-changelog-test.sh` | 202 | Validate release notes generation |
@@ -775,7 +767,6 @@ Most commands are bash. The dashboard server and the commands routed through `ru
 | `scripts/sw-hello-test.sh` | 110 | Hello Command Test Suite |
 | `scripts/sw-holdout-gitignore-test.sh` | 109 |  |
 | `scripts/sw-hygiene-test.sh` | 199 | Repository Organization & Cleanup tests |
-| `scripts/sw-incident-test.sh` | 431 | Validate incident detection & response |
 | `scripts/sw-init-test.sh` | 657 | E2E validation of init/setup flow |
 | `scripts/sw-instrument-test.sh` | 173 | Pipeline instrumentation & feedback loops |
 | `scripts/sw-integration-claude-test.sh` | 116 | Budget-limited real Claude smoke |
@@ -813,7 +804,7 @@ Most commands are bash. The dashboard server and the commands routed through `ru
 | `scripts/sw-lib-pr-steward-test.sh` | 256 | fix CI and answer reviews after the PR |
 | `scripts/sw-lib-proof-gate-test.sh` | 76 | run-the-app proof before a PR |
 | `scripts/sw-lib-repo-model-test.sh` | 128 | ADR-0016 brief and MCP attach |
-| `scripts/sw-lib-safety-gates-sites-test.sh` | 148 | automated filings use intake caps |
+| `scripts/sw-lib-safety-gates-sites-test.sh` | 107 | automated filings use intake caps |
 | `scripts/sw-lib-safety-gates-test.sh` | 398 | bash callers of the TS safety gates |
 | `scripts/sw-lib-skill-registry-test.sh` | 36 | complexity weighting |
 | `scripts/sw-lib-test-gate-baseline-test.sh` | 766 | differential test gate (#8633) |
@@ -822,7 +813,6 @@ Most commands are bash. The dashboard server and the commands routed through `ru
 | `scripts/sw-lib-test-sandbox-test.sh` | 158 | agent tests never run in the checkout |
 | `scripts/sw-lib-untrusted-test.sh` | 376 | prompt-injection defenses for issue text |
 | `scripts/sw-lib-verifier-gate-test.sh` | 102 | the merge verifier before a PR |
-| `scripts/sw-linear-test.sh` | 302 | Validate Linear ↔ GitHub bidirectional sync |
 | `scripts/sw-logs-test.sh` | 203 | Validate agent pane log viewing, searching, |
 | `scripts/sw-loop-test.sh` | 713 | Validate continuous agent loop harness |
 | `scripts/sw-memory-discovery-e2e-test.sh` | 410 | Memory & Discovery E2E Test |
@@ -848,7 +838,7 @@ Most commands are bash. The dashboard server and the commands routed through `ru
 | `scripts/sw-public-dashboard-test.sh` | 166 | Validate public dashboard generation |
 | `scripts/sw-quality-profile-test.sh` | 448 | Unit tests for quality profile library |
 | `scripts/sw-reaper-test.sh` | 233 | Validate automatic tmux pane cleanup |
-| `scripts/sw-recruit-test.sh` | 1397 | Test suite for AGI-level agent recruitment system |
+| `scripts/sw-recruit-test.sh` | 1390 | Test suite for AGI-level agent recruitment system |
 | `scripts/sw-regression-test.sh` | 259 | Validate regression detection pipeline |
 | `scripts/sw-release-test.sh` | 155 | Release train automation |
 | `scripts/sw-remote-test.sh` | 399 | Validate machine registry, atomic writes, |
@@ -869,11 +859,9 @@ Most commands are bash. The dashboard server and the commands routed through `ru
 | `scripts/sw-status-test.sh` | 295 | Validate status dashboard and --json output |
 | `scripts/sw-strategic-test.sh` | 221 | Validate strategic intelligence agent |
 | `scripts/sw-stream-test.sh` | 141 | Live terminal output streaming |
-| `scripts/sw-swarm-test.sh` | 154 | Dynamic agent swarm management tests |
 | `scripts/sw-test-all-test.sh` | 78 | named test files (the acceptance stage's per-file run) |
 | `scripts/sw-test-holdout-test.sh` | 216 | Test Holdout System Test Suite |
 | `scripts/sw-testgen-test.sh` | 161 | Test generation & coverage tests |
-| `scripts/sw-tmux-test.sh` | 749 | Validate tmux doctor, install, fix, reload, |
 | `scripts/sw-trace-test.sh` | 144 | E2E traceability (Issue → Commit → PR → Deploy) |
 | `scripts/sw-tracker-providers-test.sh` | 553 | Unit tests for GitHub, Linear, |
 | `scripts/sw-tracker-test.sh` | 537 | Validate tracker router, providers, and |
