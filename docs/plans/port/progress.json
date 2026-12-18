@@ -671,7 +671,7 @@
     "script": "sw-github-checks.sh",
     "context": "integrations",
     "parity": "scripts/sw-github-checks-test.sh",
-    "status": "bash"
+    "status": "parity-green"
   },
   {
     "command": "ci",

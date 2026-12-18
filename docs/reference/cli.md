@@ -180,6 +180,14 @@ EXAMPLES
   shipwright budget check --estimate 2.50
 ```
 
+## `checks`
+
+Native GitHub Checks API integration (check runs and annotations)
+
+```text
+shipwright checks <list|create|update|annotate|complete|pipeline-start|stage-update|available|help> [args]
+```
+
 ## `ci`
 
 GitHub Actions CI/CD workflow generation, analysis, caching, secrets, and validation

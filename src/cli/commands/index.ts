@@ -4,6 +4,7 @@ import { activityCommand } from "./activity";
 import { benchCommand } from "./bench";
 import { breakerCommand } from "./breaker";
 import { budgetCommand } from "./budget";
+import { checksCommand } from "./checks";
 import { ciCommand } from "./ci";
 import { costCommand } from "./cost";
 import { daemonCommand } from "./daemon";
@@ -71,6 +72,7 @@ export const commands: readonly Command[] = [
   memoryCommand,
   triageCommand,
   ciCommand,
+  checksCommand,
 ];
 
 export function findCommand(

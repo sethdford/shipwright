@@ -1,0 +1,120 @@
+/** Shared lazy port builders wired by src/main.ts (keeps main.ts concise under F7). */
+import { join } from "node:path";
+import type { SafetyPorts } from "../contexts/orchestration";
+import type { AcceptancePorts } from "../contexts/planning";
+import type { EnvPorts } from "../contexts/platform";
+import type { Durability } from "../shared/kernel/durability";
+import { buildLoopPorts, buildPipelinePorts } from "./delivery/build-delivery-runtime";
+import { buildEnvPorts as buildEnvAdapters } from "./env/build-env-ports";
+import { GitAcceptanceWorkspace } from "./git/git-acceptance-workspace";
+import { GitAgentWorktree } from "./git/git-agent-worktree";
+import { GitRepoDocs } from "./git/git-repo-docs";
+import { buildStewardPorts } from "./github/build-steward-ports";
+import { GhChecksPort } from "./github/gh-checks-port";
+import { GhGithubWriter } from "./github/gh-github-writer";
+import { GhTriagePort } from "./github/gh-triage-port";
+import { FsCiWorkflowPort } from "./integrations/fs-ci-workflow-port";
+import { buildObservabilityPorts } from "./observability/build-observability-ports";
+import { buildDaemonPorts } from "./orchestration/build-daemon-ports";
+import { resolvePaths } from "./paths";
+import { BunProcessRunner } from "./process/bun-process-runner";
+import { processStdio } from "./process/stdio-lines";
+import { TestGateExecutor } from "./process/test-gate-executor";
+import { buildProofPorts } from "./proof/build-proof-ports";
+import { buildRepoModelPorts, buildRoutingPorts } from "./state/build-durable-ports";
+import { DurabilityCostStore } from "./state/durability-cost-store";
+import { DurabilityDecomposePort } from "./state/durability-decompose-port";
+import { DurabilityMemoryCliStore } from "./state/durability-memory-cli-store";
+import { NodeArtifactStore } from "./state/node-artifact-store";
+import { NodeFileReader } from "./state/node-file-reader";
+
+const REPO_ROOT = join(import.meta.dir, "..", "..");
+const TEST_GATE_SCRIPT = join(REPO_ROOT, "scripts", "lib", "test-gate-exec.sh");
+const fileReader = new NodeFileReader();
+const files = () => fileReader;
+
+function once<T>(make: () => T): () => T {
+  let value: T | undefined;
+  return () => {
+    value ??= make();
+    return value;
+  };
+}
+
+const repoDocs = once(() => new GitRepoDocs(new BunProcessRunner(), fileReader));
+const stdio = once(processStdio);
+
+function acceptance(root: string = process.cwd()): AcceptancePorts {
+  const runner = new BunProcessRunner({ reapGroup: true });
+  return {
+    ws: new GitAcceptanceWorkspace(runner, root),
+    exec: new TestGateExecutor(runner, TEST_GATE_SCRIPT, root),
+    artifacts: new NodeArtifactStore(),
+  };
+}
+
+function buildMemoryPort(
+  env: Readonly<Record<string, string | undefined>>,
+  durability: () => Durability,
+): DurabilityMemoryCliStore {
+  return new DurabilityMemoryCliStore(
+    durability(),
+    new BunProcessRunner(),
+    () => process.cwd(),
+    resolvePaths(env).home,
+  );
+}
+
+function buildTriagePort(
+  env: Readonly<Record<string, string | undefined>>,
+  durability: () => Durability,
+): GhTriagePort {
+  const runner = new BunProcessRunner();
+  const dur = durability();
+  return new GhTriagePort(runner, new GhGithubWriter(runner, dur.sideEffects), dur, env);
+}
+
+function buildChecksPort(
+  env: Readonly<Record<string, string | undefined>>,
+  durability: () => Durability,
+): GhChecksPort {
+  const runner = new BunProcessRunner();
+  const dur = durability();
+  return new GhChecksPort(runner, new GhGithubWriter(runner, dur.sideEffects, env), dur, env, () =>
+    process.cwd(),
+  );
+}
+
+export function buildEnvPorts(env: Readonly<Record<string, string | undefined>>): EnvPorts {
+  return buildEnvAdapters(env, REPO_ROOT);
+}
+
+export function buildSharedPorts(
+  env: Readonly<Record<string, string | undefined>>,
+  durability: () => Durability,
+  safety: () => SafetyPorts,
+) {
+  return {
+    files,
+    repoDocs,
+    stdio,
+    acceptance,
+    routing: once(() => buildRoutingPorts(env, durability())),
+    cost: once(() => new DurabilityCostStore(durability(), resolvePaths(env).home)),
+    steward: once(() => buildStewardPorts(process.cwd(), env, durability())),
+    repoModel: once(() => buildRepoModelPorts(env, durability())),
+    environments: once(() => buildEnvPorts(env)),
+    proof: (outDir: string | null) =>
+      buildProofPorts(env, process.cwd(), REPO_ROOT, outDir, durability()),
+    worktree: once(() => new GitAgentWorktree(new BunProcessRunner(), process.cwd())),
+    observability: once(() => buildObservabilityPorts(env, REPO_ROOT)),
+    daemon: once(() => buildDaemonPorts(env, process.cwd(), REPO_ROOT, durability(), safety())),
+    loop: once(() => buildLoopPorts(env, durability(), () => process.cwd())),
+    pipeline: once(() => buildPipelinePorts(env, durability(), () => process.cwd(), REPO_ROOT)),
+    decompose: once(() => new DurabilityDecomposePort(durability(), new BunProcessRunner(), env)),
+    memory: once(() => buildMemoryPort(env, durability)),
+    triage: once(() => buildTriagePort(env, durability)),
+    checks: once(() => buildChecksPort(env, durability)),
+    ci: once(() => new FsCiWorkflowPort(durability(), new BunProcessRunner(), REPO_ROOT)),
+  };
+}

@@ -80,7 +80,20 @@ flowchart LR
   kernel["kernel"]
   main["main"]
   shutdown["shutdown"]
+  adapters --> adapters_delivery
+  adapters --> adapters_env
+  adapters --> adapters_git
+  adapters --> adapters_github
+  adapters --> adapters_integrations
+  adapters --> adapters_observability
+  adapters --> adapters_orchestration
+  adapters --> adapters_process
+  adapters --> adapters_proof
+  adapters --> adapters_state
   adapters --> kernel
+  adapters --> orchestration
+  adapters --> planning
+  adapters --> platform
   adapters_agent --> adapters_process
   adapters_agent --> delivery
   adapters_agent --> kernel
@@ -221,22 +234,14 @@ flowchart LR
   main --> adapters
   main --> adapters_agent
   main --> adapters_bench
-  main --> adapters_delivery
-  main --> adapters_env
   main --> adapters_git
   main --> adapters_github
-  main --> adapters_integrations
-  main --> adapters_observability
-  main --> adapters_orchestration
   main --> adapters_process
-  main --> adapters_proof
   main --> adapters_state
   main --> cli
   main --> delivery
   main --> kernel
   main --> orchestration
-  main --> planning
-  main --> platform
   main --> quality
   observability --> observability_application
   observability --> observability_domain
