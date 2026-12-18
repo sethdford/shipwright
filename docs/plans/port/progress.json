@@ -282,7 +282,7 @@
     "script": "sw-reaper.sh",
     "context": "teams",
     "parity": "scripts/sw-reaper-test.sh",
-    "status": "bash"
+    "status": "parity-green"
   },
   {
     "command": "upgrade",

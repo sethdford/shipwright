@@ -22,6 +22,7 @@ import type {
   QualityPorts,
   VerifierPorts,
 } from "../contexts/quality";
+import type { ReaperPort } from "../contexts/teams";
 import type { FileReader } from "../shared/kernel/ports";
 
 export interface CapturedIO extends CliIO {
@@ -75,6 +76,7 @@ export interface HarnessPorts {
   readonly pr?: PrLifecyclePort;
   readonly contextEngine?: ContextEnginePort;
   readonly evidence?: EvidencePort;
+  readonly reaper?: ReaperPort;
 }
 
 function extraPorts(ports: HarnessPorts) {
@@ -92,6 +94,7 @@ function extraPorts(ports: HarnessPorts) {
     pr: given(ports.pr, "pr ports"),
     contextEngine: given(ports.contextEngine, "context engine ports"),
     evidence: given(ports.evidence, "evidence ports"),
+    reaper: given(ports.reaper, "reaper ports"),
   };
 }
 

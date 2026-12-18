@@ -30,6 +30,7 @@ import { DurabilityDecomposePort } from "./state/durability-decompose-port";
 import { DurabilityMemoryCliStore } from "./state/durability-memory-cli-store";
 import { NodeArtifactStore } from "./state/node-artifact-store";
 import { NodeFileReader } from "./state/node-file-reader";
+import { buildReaperPort } from "./teams/tmux-reaper-port";
 
 const REPO_ROOT = join(import.meta.dir, "..", "..");
 const TEST_GATE_SCRIPT = join(REPO_ROOT, "scripts", "lib", "test-gate-exec.sh");
@@ -122,5 +123,6 @@ export function buildSharedPorts(
     contextEngine: once(() => buildContextEnginePort(env, durability(), () => process.cwd())),
     evidence: once(() => buildEvidencePort(env, durability(), () => process.cwd())),
     ci: once(() => new FsCiWorkflowPort(durability(), new BunProcessRunner(), REPO_ROOT)),
+    reaper: once(() => buildReaperPort(env, durability())),
   };
 }
