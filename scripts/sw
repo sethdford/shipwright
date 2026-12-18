@@ -518,7 +518,7 @@ main() {
             exec "$SCRIPT_DIR/sw-discovery.sh" "$@"
             ;;
         context)
-            exec "$SCRIPT_DIR/sw-context.sh" "$@"
+            run_ts context "$@"
             ;;
         trace)
             exec "$SCRIPT_DIR/sw-trace.sh" "$@"

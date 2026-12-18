@@ -5,6 +5,7 @@ import type { AcceptancePorts } from "../contexts/planning";
 import type { EnvPorts } from "../contexts/platform";
 import type { Durability } from "../shared/kernel/durability";
 import { buildLoopPorts, buildPipelinePorts } from "./delivery/build-delivery-runtime";
+import { buildContextEnginePort } from "./delivery/fs-context-engine-port";
 import { buildEnvPorts as buildEnvAdapters } from "./env/build-env-ports";
 import { GitAcceptanceWorkspace } from "./git/git-acceptance-workspace";
 import { GitAgentWorktree } from "./git/git-agent-worktree";
@@ -117,6 +118,7 @@ export function buildSharedPorts(
     triage: once(() => buildTriagePort(env, durability)),
     checks: once(() => buildChecksPort(env, durability)),
     pr: once(() => buildPrLifecyclePort(env, durability(), () => process.cwd())),
+    contextEngine: once(() => buildContextEnginePort(env, durability(), () => process.cwd())),
     ci: once(() => new FsCiWorkflowPort(durability(), new BunProcessRunner(), REPO_ROOT)),
   };
 }
