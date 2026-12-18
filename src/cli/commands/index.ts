@@ -49,6 +49,7 @@ import { oversightCommand } from "./oversight";
 import { pauseCommand, pausedCommand, resumeCommand } from "./pause";
 import { pipelineCommand } from "./pipeline";
 import { prCommand } from "./pr";
+import { prepCommand } from "./prep";
 import { proofCommand } from "./proof";
 import { psCommand } from "./ps";
 import { publicDashboardCommand } from "./public-dashboard";
@@ -157,6 +158,7 @@ export const commands: readonly Command[] = [
   dashboardCommand,
   stallDetectorCommand,
   feedbackCommand,
+  prepCommand,
 ];
 
 export function findCommand(

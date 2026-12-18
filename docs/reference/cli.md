@@ -864,6 +864,14 @@ Autonomous PR lifecycle management (review, merge, cleanup, status, patrol)
 shipwright pr <review|merge|cleanup|status|patrol|help> [pr-number]
 ```
 
+## `prep`
+
+Detect repo stack and generate CLAUDE.md, settings.json, hooks, and Definition of Done
+
+```text
+shipwright prep [--check] [--force] [--help]
+```
+
 ## `proof`
 
 Run the changed app and record screenshots, video and logs as PR proof

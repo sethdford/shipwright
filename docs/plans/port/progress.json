@@ -322,7 +322,7 @@
     "script": "sw-prep.sh",
     "context": "platform",
     "parity": "scripts/sw-prep-test.sh",
-    "status": "bash"
+    "status": "parity-green"
   },
   {
     "command": "daemon",
