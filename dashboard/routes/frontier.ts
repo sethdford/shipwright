@@ -1,16 +1,17 @@
+import { join } from "node:path";
 import { CORS_HEADERS } from "../middleware/constants.js";
 import { dispatchA2ARpc } from "../services/a2a-tasks.js";
 import { buildDashboardAgentCard, loadModelRoiSummary } from "../services/frontier.js";
 import { loadFrontierControlSummary } from "../services/frontier-control.js";
+import {
+  createTraceStreamResponse,
+  listHitlActions,
+  recordHitlAction,
+  validateHitlRequest,
+} from "../services/hitl-control.js";
+import { describeDurabilityBackend } from "../services/postgres-durability-reader.js";
 import { parseWindowDays } from "../services/quality-sources.js";
 
-/**
- * Frontier endpoints:
- * - GET  /.well-known/agent.json — Linux Foundation / Google A2A v1.0.0 Signed Agent Card
- * - POST /a2a                    — A2A v1.0 JSON-RPC 2.0 Task Lifecycle (tasks/send, tasks/get, tasks/cancel)
- * - GET  /api/roi?days=N         — Per-model ROI, cost per merged PR, and risk attribution
- * - GET  /api/frontier/summary   — Unified P0-P4 Frontier Control Plane summary
- */
 function jsonResponse(payload: unknown, status = 200, pretty = false): Response {
   const body = pretty ? JSON.stringify(payload, null, 2) : JSON.stringify(payload);
   return new Response(body, {
@@ -19,21 +20,38 @@ function jsonResponse(payload: unknown, status = 200, pretty = false): Response 
   });
 }
 
+async function readJsonBody(req: Request): Promise<unknown> {
+  try {
+    return await req.json();
+  } catch {
+    return null;
+  }
+}
+
+async function handleFrontierPost(
+  req: Request,
+  url: URL,
+  env: { home: string; version?: string },
+): Promise<Response | null> {
+  if (url.pathname === "/a2a") {
+    const body = await readJsonBody(req);
+    const { status, payload } = dispatchA2ARpc(body, { home: env.home, origin: url.origin, version: env.version });
+    return jsonResponse(payload, status);
+  }
+  if (url.pathname === "/api/frontier/hitl") {
+    const parsed = validateHitlRequest(await readJsonBody(req));
+    if (!parsed.ok) return jsonResponse({ error: parsed.error }, 400);
+    return jsonResponse(recordHitlAction(env.home, parsed), 201);
+  }
+  return null;
+}
+
 export async function handleFrontierRoute(
   req: Request,
   url: URL,
   env: { home: string; version?: string },
 ): Promise<Response | null> {
-  if (req.method === "POST" && url.pathname === "/a2a") {
-    let body: unknown = null;
-    try {
-      body = await req.json();
-    } catch {
-      body = null;
-    }
-    const { status, payload } = dispatchA2ARpc(body, { home: env.home, origin: url.origin, version: env.version });
-    return jsonResponse(payload, status);
-  }
+  if (req.method === "POST") return handleFrontierPost(req, url, env);
   if (req.method !== "GET") return null;
   if (url.pathname === "/.well-known/agent.json") {
     return jsonResponse(buildDashboardAgentCard(url.origin, env.version), 200, true);
@@ -43,6 +61,16 @@ export async function handleFrontierRoute(
   }
   if (url.pathname === "/api/frontier/summary") {
     return jsonResponse(loadFrontierControlSummary(env.home, url.origin, env.version));
+  }
+  if (url.pathname === "/api/frontier/hitl") {
+    return jsonResponse({ actions: listHitlActions(env.home) });
+  }
+  if (url.pathname === "/api/frontier/trace-stream") {
+    return createTraceStreamResponse(env.home, url.searchParams.get("once") === "1", CORS_HEADERS);
+  }
+  if (url.pathname === "/api/durability/backend") {
+    const sqlitePath = join(env.home, ".shipwright", "durability.db");
+    return jsonResponse(describeDurabilityBackend(sqlitePath));
   }
   return null;
 }
