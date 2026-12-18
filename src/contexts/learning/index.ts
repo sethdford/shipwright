@@ -1,4 +1,9 @@
 export { type ClassifyInput, type ClassifyResult, classifyAndDecide } from "./application/classify";
+export {
+  type EvolveHarnessDeps,
+  type EvolveHarnessIO,
+  runEvolveHarness,
+} from "./application/evolve-harness";
 export { type MemoryRunOutcome, runMemory } from "./application/memory";
 export {
   classifyFailure,
@@ -7,6 +12,32 @@ export {
   type FailureEvidence,
   failureFingerprint,
 } from "./domain/failure";
+export {
+  buildFailureGraph,
+  type FailureGraphEvent,
+  type FailureGraphReport,
+  type FailureNode,
+  renderFailureGraph,
+  type SkillCompilationCandidate,
+} from "./domain/failure-graph";
+export {
+  computeParetoFrontier,
+  evolveHarness,
+  exactPairedSignTest,
+  type HarnessEvolveReport,
+  type HarnessMutationCategory,
+  type HarnessMutationProposal,
+  type HarnessObjectiveVector,
+  type HarnessRunSample,
+  proposeHarnessMutations,
+  type SignTestVerdict,
+} from "./domain/harness-evolve";
+export {
+  type EvolveHarnessArgs,
+  parseEvolveHarnessArgs,
+  renderEvolveHarnessHelp,
+  renderHarnessEvolveReport,
+} from "./domain/harness-evolve-render";
 export {
   decayMemoryEntries,
   emptyRepoMemory,

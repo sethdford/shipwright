@@ -587,12 +587,8 @@ main() {
         eval)
             run_ts eval "$@"
             ;;
-        verify)
-            run_ts verify "$@"
-            ;;
-        governance|gov)
-            run_ts governance "$@"
-            ;;
+        verify) run_ts verify "$@" ;;
+        governance|gov) run_ts governance "$@" ;;
         tournament) run_ts tournament "$@" ;;
         acceptance) run_ts acceptance "$@" ;;
         repomodel|code) run_ts repomodel "$@" ;;
@@ -608,6 +604,8 @@ main() {
         agent-card) run_ts agent-card "$@" ;;
         trust) run_ts trust "$@" ;;
         redteam) run_ts redteam "$@" ;;
+        evolve-harness) run_ts evolve-harness "$@" ;;
+        otel-compile) run_ts otel-compile "$@" ;;
         *)
             error "Unknown command: ${cmd}"
             echo ""

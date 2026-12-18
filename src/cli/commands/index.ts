@@ -20,6 +20,7 @@ import { doraCommand } from "./dora";
 import { envCommand } from "./env";
 import { evalCommand } from "./eval";
 import { evidenceCommand } from "./evidence";
+import { evolveHarnessCommand } from "./evolve-harness";
 import { failureCommand } from "./failure";
 import { fixCommand } from "./fix";
 import { fleetCommand } from "./fleet";
@@ -32,6 +33,7 @@ import { logsCommand } from "./logs";
 import { loopCommand } from "./loop";
 import { memoryCommand } from "./memory";
 import { mutateCommand } from "./mutate";
+import { otelCompileCommand } from "./otel-compile";
 import { pauseCommand, pausedCommand, resumeCommand } from "./pause";
 import { pipelineCommand } from "./pipeline";
 import { prCommand } from "./pr";
@@ -115,6 +117,8 @@ export const commands: readonly Command[] = [
   architectureCommand,
   trustCommand,
   redteamCommand,
+  evolveHarnessCommand,
+  otelCompileCommand,
 ];
 
 export function findCommand(
