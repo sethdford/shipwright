@@ -66,10 +66,10 @@ export class PostgresSideEffects implements SideEffects {
       if (!rows[0]) {
         return err({ kind: "not_found", message: `side effect ${key} was never begun` });
       }
-      await tx.query("UPDATE side_effects SET state = 'done', result = $1::jsonb WHERE key = $2", [
-        encoded,
-        key,
-      ]);
+      await tx.query(
+        "UPDATE side_effects SET state = 'done', result = $1::text::jsonb WHERE key = $2",
+        [encoded, key],
+      );
       return ok({ key, state: "done", result });
     });
   }

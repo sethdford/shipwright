@@ -92,7 +92,7 @@ export class PostgresWorkQueue implements WorkQueue {
       try {
         await tx.query(
           `INSERT INTO work_items (id, pool, run_id, dedupe_key, payload, not_before)
-           VALUES ($1, $2, $3, $4, $5::jsonb, $6)`,
+           VALUES ($1, $2, $3, $4, $5::text::jsonb, $6)`,
           [id, item.pool, item.runId, item.dedupeKey, payload, notBefore],
         );
         return ok(id);

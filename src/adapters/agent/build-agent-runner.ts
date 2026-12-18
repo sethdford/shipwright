@@ -130,7 +130,13 @@ function wrapMultiModel(
       defaultModel: env.SHIPWRIGHT_LOCAL_LLM_MODEL?.trim() || "local/qwen2.5-coder-32b",
     });
   }
-  return new MultiModelRouterRunner(providers);
+  const orderRaw = env.SHIPWRIGHT_MODEL_FALLBACK_ORDER?.split(",")
+    .map((s) => s.trim().toLowerCase())
+    .filter(
+      (s): s is ModelProvider =>
+        s === "anthropic" || s === "openai" || s === "google" || s === "local",
+    );
+  return new MultiModelRouterRunner(providers, orderRaw?.length ? orderRaw : undefined);
 }
 
 /**
