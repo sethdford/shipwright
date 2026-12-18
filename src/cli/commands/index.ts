@@ -27,6 +27,7 @@ import { launchdCommand } from "./launchd";
 import { logsCommand } from "./logs";
 import { loopCommand } from "./loop";
 import { memoryCommand } from "./memory";
+import { mutateCommand } from "./mutate";
 import { pauseCommand, pausedCommand, resumeCommand } from "./pause";
 import { pipelineCommand } from "./pipeline";
 import { prCommand } from "./pr";
@@ -93,6 +94,7 @@ export const commands: readonly Command[] = [
   reaperCommand,
   connectCommand,
   doctorCommand,
+  mutateCommand,
 ];
 
 export function findCommand(

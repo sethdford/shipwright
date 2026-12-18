@@ -30,6 +30,7 @@ import type { DoctorPort, EnvPorts } from "../contexts/platform";
 import type {
   BenchFactory,
   EvidencePort,
+  MutationPort,
   ProofPorts,
   QualityPorts,
   VerifierPorts,
@@ -95,6 +96,7 @@ export interface HarnessPorts {
   readonly reaper?: ReaperPort;
   readonly connect?: ConnectPort;
   readonly doctor?: DoctorPort;
+  readonly mutation?: MutationPort;
 }
 
 function extraPorts(ports: HarnessPorts) {
@@ -119,6 +121,7 @@ function extraPorts(ports: HarnessPorts) {
     reaper: given(ports.reaper, "reaper ports"),
     connect: given(ports.connect, "connect ports"),
     doctor: given(ports.doctor, "doctor ports"),
+    mutation: given(ports.mutation, "mutation ports"),
   };
 }
 

@@ -32,6 +32,14 @@ export interface ProofMergeRisk {
   readonly drivers: readonly string[];
 }
 
+export interface ProofMutationSummary {
+  readonly scorePct: number;
+  readonly killed: number;
+  readonly survived: number;
+  readonly total: number;
+  readonly verdict: "pass" | "warn" | "fail";
+}
+
 export interface ProofReceipt {
   readonly schema: 1;
   readonly runId: string;
@@ -56,6 +64,7 @@ export interface ProofReceipt {
   };
   readonly digests?: ProofDigests;
   readonly mergeRisk?: ProofMergeRisk;
+  readonly mutation?: ProofMutationSummary;
   readonly dora?: {
     readonly selfHealCycles: number;
     readonly costUsd: number;
@@ -177,6 +186,12 @@ function renderVerificationLines(input: PrBodyProofInput): string[] {
     const m = input.receipt.mergeRisk;
     lines.push(
       `- **Merge Verifier (${m.model}):** \`${m.verdict.toUpperCase()}\` (p=${(m.probability * 100).toFixed(0)}%)`,
+    );
+  }
+  if (input.receipt.mutation) {
+    const mut = input.receipt.mutation;
+    lines.push(
+      `- **Diff-Scoped Mutation Gate:** \`${mut.verdict.toUpperCase()}\` (${mut.scorePct}% kill score · ${mut.killed}/${mut.total} killed)`,
     );
   }
   if (input.receipt.digests) {

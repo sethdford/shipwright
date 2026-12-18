@@ -34,6 +34,7 @@ import type { DoctorPort, EnvPorts } from "../contexts/platform";
 import type {
   BenchFactory,
   EvidencePort,
+  MutationPort,
   ProofPorts,
   QualityPorts,
   VerifierPorts,
@@ -121,6 +122,8 @@ export interface CommandContext {
   readonly connect: () => ConnectPort;
   /** Environment and installation diagnostics ports for `shipwright doctor`, built on first call. */
   readonly doctor: () => DoctorPort;
+  /** Diff-scoped mutation testing ports for `shipwright mutate`, built on first call. */
+  readonly mutation: () => MutationPort;
 }
 
 /** Metadata is the single source for help text and docs/reference/cli.md. */

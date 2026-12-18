@@ -648,6 +648,14 @@ PIPELINE INTEGRATION
   ab-report                   Compare control vs treatment in A/B tests
 ```
 
+## `mutate`
+
+Run diff-scoped mutation testing to verify test suites catch injected bugs
+
+```text
+shipwright mutate [--base REF] [--file PATH] [--min-score PCT] [--dry-run] [--json] [-- <test-cmd>]
+```
+
 ## `pause`
 
 Kill switch: pause dispatch on this machine
