@@ -500,7 +500,7 @@ main() {
             exec "$SCRIPT_DIR/sw-github-graphql.sh" "$@"
             ;;
         checks)
-            exec "$SCRIPT_DIR/sw-github-checks.sh" "$@"
+            run_ts checks "$@"
             ;;
         ci)
             run_ts ci "$@"

@@ -7,7 +7,7 @@ import type {
   StewardPorts,
 } from "../contexts/delivery";
 import type { RepoDocs } from "../contexts/governance";
-import type { CiWorkflowPort } from "../contexts/integrations";
+import type { ChecksPort, CiWorkflowPort } from "../contexts/integrations";
 import type { LineChannel, RepoModelPorts, RoutingPorts } from "../contexts/intelligence";
 import type { MemoryCliPort } from "../contexts/learning";
 import type { ObservabilityPorts } from "../contexts/observability";
@@ -64,6 +64,7 @@ export interface HarnessPorts {
   readonly memory?: MemoryCliPort;
   readonly triage?: TriagePort;
   readonly ci?: CiWorkflowPort;
+  readonly checks?: ChecksPort;
 }
 
 /** A command context. Each port getter throws unless the test gave it (commands that use none need none). */
@@ -102,5 +103,6 @@ export function commandContext(
     memory: given(ports.memory, "memory ports"),
     triage: given(ports.triage, "triage ports"),
     ci: given(ports.ci, "ci ports"),
+    checks: given(ports.checks, "checks ports"),
   };
 }
