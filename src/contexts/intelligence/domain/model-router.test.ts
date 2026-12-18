@@ -7,7 +7,7 @@ import {
 
 describe("multi-model ROI router and cross-family adversarial reviewer", () => {
   test("infers provider family from model identifiers", () => {
-    expect(inferProviderFromModel("claude-sonnet-4-6")).toBe("anthropic");
+    expect(inferProviderFromModel("sonnet")).toBe("anthropic");
     expect(inferProviderFromModel("gpt-5.3-codex")).toBe("openai");
     expect(inferProviderFromModel("gemini-2.5-pro")).toBe("google");
     expect(inferProviderFromModel("local/qwen2.5-coder-32b")).toBe("local");
@@ -30,7 +30,7 @@ describe("multi-model ROI router and cross-family adversarial reviewer", () => {
           sampleCount: 12,
         },
         {
-          model: "claude-opus-4-6",
+          model: "opus",
           passRatePct: 95,
           avgMutationKillPct: 88,
           costPerMergedPrUsd: 5.5,

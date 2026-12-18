@@ -91,7 +91,7 @@ describe("OpenAiCompatibleAgentRunner and MultiModelRouterRunner", () => {
     const anthropic = new OpenAiCompatibleAgentRunner({
       name: "anthropic",
       baseUrl: "https://unused.local",
-      defaultModel: "claude-opus-4-6",
+      defaultModel: "opus",
       fetchImpl: mockChatFetch(
         () => new Response("should not be called for cross-family", { status: 500 }),
       ),
