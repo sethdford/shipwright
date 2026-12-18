@@ -178,13 +178,11 @@ export function evaluateTrustTier(input: TrustEvaluationInput): TrustEvaluation 
 
 export function parseTrustArgs(args: readonly string[]): TrustAction {
   const [sub = "help", ...rest] = args;
-  if (sub === "help" || sub === "--help" || sub === "-h") return { kind: "help" };
+  const isHelp = sub === "help" || sub === "--help" || sub === "-h";
+  if (isHelp || rest.includes("--help") || rest.includes("-h")) return { kind: "help" };
   const json = rest.includes("--json");
-  const flag = (name: string): string | undefined => {
-    const i = rest.indexOf(name);
-    return i >= 0 && rest[i + 1] ? rest[i + 1] : undefined;
-  };
-  if (sub === "evaluate") {
+  const flag = (n: string) => (rest.indexOf(n) >= 0 ? rest[rest.indexOf(n) + 1] : undefined);
+  if (sub === "evaluate" || sub === "gate") {
     return {
       kind: "evaluate",
       baseRef: flag("--base") ?? "main",
@@ -215,7 +213,7 @@ export function renderTrustHelp(): string {
     "shipwright trust — Signed ProofReceipt attestations & 3-tier auto-merge policy",
     "",
     "USAGE",
-    "  shipwright trust evaluate [--base main] [--receipt <path>] [--json]",
+    "  shipwright trust evaluate|gate [--base main] [--receipt <path>] [--json]",
     "  shipwright trust sign <receipt.json> [--out <attestation.json>] [--key-id <id>]",
     "  shipwright trust verify <attestation.json> [--json]",
     "",
