@@ -733,7 +733,7 @@ Most commands are bash. The dashboard server and the commands routed through `ru
 | `scripts/sw-ci-state-sync-test.sh` | 136 | shipwright-data restore and merge-persist |
 | `scripts/sw-ci-test.sh` | 199 | GitHub Actions CI/CD orchestration tests |
 | `scripts/sw-cleanup-test.sh` | 172 | Clean up orphaned sessions & artifacts |
-| `scripts/sw-connect-test.sh` | 1051 | Validate dashboard connection, heartbeat |
+| `scripts/sw-connect-test.sh` | 1059 | Validate dashboard connection, heartbeat |
 | `scripts/sw-constitutional-test.sh` | 322 | Constitutional AI Test Suite |
 | `scripts/sw-context-budget-test.sh` | 336 | Context Window Budget Monitor tests |
 | `scripts/sw-context-test.sh` | 203 | Context Engine for Pipeline Stages tests |
