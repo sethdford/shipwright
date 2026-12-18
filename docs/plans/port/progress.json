@@ -763,7 +763,7 @@
     "script": "sw-evidence.sh",
     "context": "quality",
     "parity": "scripts/sw-evidence-test.sh",
-    "status": "bash"
+    "status": "parity-green"
   },
   {
     "command": "decide",

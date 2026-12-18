@@ -13,6 +13,7 @@ import { decomposeCommand } from "./decompose";
 import { doraCommand } from "./dora";
 import { envCommand } from "./env";
 import { evalCommand } from "./eval";
+import { evidenceCommand } from "./evidence";
 import { failureCommand } from "./failure";
 import { gatesCommand } from "./gates";
 import { governanceCommand } from "./governance";
@@ -50,6 +51,7 @@ export const commands: readonly Command[] = [
   failureCommand,
   scorecardCommand,
   evalCommand,
+  evidenceCommand,
   verifyCommand,
   proofCommand,
   governanceCommand,

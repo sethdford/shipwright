@@ -15,6 +15,8 @@ export {
   type RatchetReport,
   summarizeEval,
 } from "./application/eval";
+export { runEvidence } from "./application/evidence";
+export type { EvidenceIO } from "./application/evidence-collectors";
 export {
   type HoldoutEvalReport,
   type HoldoutEvalRequest,
@@ -74,6 +76,29 @@ export {
   type SurvivalSample,
 } from "./domain/code-survival";
 export { type EvalResults, type EvalRun, parseEvalResults, scoreRuns } from "./domain/eval-results";
+export {
+  type ArtifactManifestEntry,
+  computeQualityScore,
+  type EvidenceCollectorSpec,
+  type EvidenceCollectorType,
+  type EvidenceCommand,
+  type EvidenceManifest,
+  type EvidencePolicy,
+  type EvidenceRecord,
+  evaluateAssertions,
+  generateFileMutations,
+  isValidJson,
+  type ManifestCollectorEntry,
+  parseEvidenceArgs,
+  parseEvidencePolicy,
+  parseJsonObject,
+  serializeJson,
+} from "./domain/evidence";
+export {
+  renderEvidenceHelp,
+  renderEvidenceStatus,
+  renderEvidenceTypes,
+} from "./domain/evidence-render";
 export {
   DEFAULT_FACTORY_EVAL_POLICY,
   type FactoryEvalCaseRun,
@@ -173,6 +198,13 @@ export type {
   EvalHarnessPorts,
   HoldoutCorpusStore,
 } from "./eval-ports";
+export type {
+  CapturedArtifactInfo,
+  EvidenceHttpRequest,
+  EvidenceHttpResponse,
+  EvidencePort,
+  EvidenceShellResult,
+} from "./evidence-ports";
 export type {
   ArmOutcome,
   ArmRunner,

@@ -532,7 +532,7 @@ main() {
             ;;
         eventbus) retired_command "eventbus" "Durability RunJournal & Signals" ;;
         evidence|ev)
-            exec "$SCRIPT_DIR/sw-evidence.sh" "$@"
+            run_ts evidence "$@"
             ;;
         decide)
             exec "$SCRIPT_DIR/sw-decide.sh" "$@"
