@@ -34,6 +34,7 @@ import type {
   MutationPort,
   ProofPorts,
   QualityPorts,
+  ReviewRerunPort,
   VerifierPorts,
 } from "../contexts/quality";
 import type { ReaperPort } from "../contexts/teams";
@@ -100,6 +101,7 @@ export interface HarnessPorts {
   readonly mutation?: MutationPort;
   readonly diffVerify?: DiffVerifyPort;
   readonly cleanup?: CleanupPort;
+  readonly reviewRerun?: ReviewRerunPort;
 }
 
 function extraPorts(ports: HarnessPorts) {
@@ -127,6 +129,7 @@ function extraPorts(ports: HarnessPorts) {
     mutation: given(ports.mutation, "mutation ports"),
     diffVerify: given(ports.diffVerify, "diff-verify ports"),
     cleanup: given(ports.cleanup, "cleanup ports"),
+    reviewRerun: given(ports.reviewRerun, "review-rerun ports"),
   };
 }
 

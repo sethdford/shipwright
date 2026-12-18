@@ -32,6 +32,7 @@ import { TestGateExecutor } from "./process/test-gate-executor";
 import { buildProofPorts } from "./proof/build-proof-ports";
 import { buildEvidencePort } from "./quality/fs-evidence-port";
 import { FsMutationPort } from "./quality/fs-mutation-port";
+import { GhReviewRerunPort } from "./quality/gh-review-rerun-port";
 import { GitDiffVerifyPort } from "./quality/git-diff-verify-port";
 import { buildRepoModelPorts, buildRoutingPorts } from "./state/build-durable-ports";
 import { DurabilityCostStore } from "./state/durability-cost-store";
@@ -123,9 +124,15 @@ function buildWaveBPorts(
   };
 }
 
-function buildWaveCPorts(env: Readonly<Record<string, string | undefined>>) {
+function buildWaveCPorts(
+  env: Readonly<Record<string, string | undefined>>,
+  durability: () => Durability,
+) {
   return {
     cleanup: once(() => new FsCleanupPort(new BunProcessRunner(), env, () => process.cwd())),
+    reviewRerun: once(
+      () => new GhReviewRerunPort(new BunProcessRunner(), durability(), env, () => process.cwd()),
+    ),
   };
 }
 
@@ -160,6 +167,6 @@ export function buildSharedPorts(
     evidence: once(() => buildEvidencePort(env, durability(), () => process.cwd())),
     ci: once(() => new FsCiWorkflowPort(durability(), new BunProcessRunner(), REPO_ROOT)),
     ...buildWaveBPorts(env, durability),
-    ...buildWaveCPorts(env),
+    ...buildWaveCPorts(env, durability),
   };
 }

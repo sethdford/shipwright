@@ -878,6 +878,16 @@ DESCRIPTION
   Clears the local pause flag. A shipwright:pause label on an open issue still pauses dispatch.
 ```
 
+## `review-rerun`
+
+SHA-deduped canonical PR review rerun writer
+
+Aliases: `rr`
+
+```text
+shipwright review-rerun <request|check|wait> [args]
+```
+
 ## `roi`
 
 Compute per-model cost per merged PR, rework rate, mutation kill score, and routing ROI
