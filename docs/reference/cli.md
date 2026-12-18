@@ -196,6 +196,14 @@ GitHub Actions CI/CD workflow generation, analysis, caching, secrets, and valida
 shipwright ci <generate|analyze|matrix|cache|secrets|reusable|badges|runners|validate|help|version> [args]
 ```
 
+## `connect`
+
+Sync local developer/daemon state to a Shipwright dashboard
+
+```text
+shipwright connect <start|stop|status|join|help> [options]
+```
+
 ## `context`
 
 Context gathering engine for pipeline stages

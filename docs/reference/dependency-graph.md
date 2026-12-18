@@ -152,6 +152,7 @@ flowchart LR
   adapters_github --> orchestration
   adapters_github --> planning
   adapters_github --> quality
+  adapters_integrations --> adapters
   adapters_integrations --> adapters_process
   adapters_integrations --> adapters_state
   adapters_integrations --> integrations

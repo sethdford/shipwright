@@ -8,7 +8,12 @@ import type {
   StewardPorts,
 } from "../contexts/delivery";
 import type { RepoDocs } from "../contexts/governance";
-import type { ChecksPort, CiWorkflowPort, PrLifecyclePort } from "../contexts/integrations";
+import type {
+  ChecksPort,
+  CiWorkflowPort,
+  ConnectPort,
+  PrLifecyclePort,
+} from "../contexts/integrations";
 import type { LineChannel, RepoModelPorts, RoutingPorts } from "../contexts/intelligence";
 import type { MemoryCliPort } from "../contexts/learning";
 import type { ObservabilityPorts } from "../contexts/observability";
@@ -78,6 +83,7 @@ export interface HarnessPorts {
   readonly contextEngine?: ContextEnginePort;
   readonly evidence?: EvidencePort;
   readonly reaper?: ReaperPort;
+  readonly connect?: ConnectPort;
 }
 
 function extraPorts(ports: HarnessPorts) {
@@ -97,6 +103,7 @@ function extraPorts(ports: HarnessPorts) {
     contextEngine: given(ports.contextEngine, "context engine ports"),
     evidence: given(ports.evidence, "evidence ports"),
     reaper: given(ports.reaper, "reaper ports"),
+    connect: given(ports.connect, "connect ports"),
   };
 }
 

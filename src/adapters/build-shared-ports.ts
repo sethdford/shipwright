@@ -16,6 +16,7 @@ import { GhGithubWriter } from "./github/gh-github-writer";
 import { buildPrLifecyclePort } from "./github/gh-pr-lifecycle-port";
 import { GhTriagePort } from "./github/gh-triage-port";
 import { FsCiWorkflowPort } from "./integrations/fs-ci-workflow-port";
+import { buildConnectPort } from "./integrations/fs-connect-port";
 import { buildObservabilityPorts } from "./observability/build-observability-ports";
 import { buildDaemonPorts } from "./orchestration/build-daemon-ports";
 import { buildSupervisorPort } from "./orchestration/os-supervisor-port";
@@ -94,6 +95,19 @@ export function buildEnvPorts(env: Readonly<Record<string, string | undefined>>)
   return buildEnvAdapters(env, REPO_ROOT);
 }
 
+function buildWaveBPorts(
+  env: Readonly<Record<string, string | undefined>>,
+  durability: () => Durability,
+) {
+  return {
+    supervisor: once(() =>
+      buildSupervisorPort(env, durability(), new BunProcessRunner(), REPO_ROOT),
+    ),
+    reaper: once(() => buildReaperPort(env, durability())),
+    connect: once(() => buildConnectPort(env, durability(), new BunProcessRunner(), REPO_ROOT)),
+  };
+}
+
 export function buildSharedPorts(
   env: Readonly<Record<string, string | undefined>>,
   durability: () => Durability,
@@ -114,9 +128,6 @@ export function buildSharedPorts(
     worktree: once(() => new GitAgentWorktree(new BunProcessRunner(), process.cwd())),
     observability: once(() => buildObservabilityPorts(env, REPO_ROOT)),
     daemon: once(() => buildDaemonPorts(env, process.cwd(), REPO_ROOT, durability(), safety())),
-    supervisor: once(() =>
-      buildSupervisorPort(env, durability(), new BunProcessRunner(), REPO_ROOT),
-    ),
     loop: once(() => buildLoopPorts(env, durability(), () => process.cwd())),
     pipeline: once(() => buildPipelinePorts(env, durability(), () => process.cwd(), REPO_ROOT)),
     decompose: once(() => new DurabilityDecomposePort(durability(), new BunProcessRunner(), env)),
@@ -127,6 +138,6 @@ export function buildSharedPorts(
     contextEngine: once(() => buildContextEnginePort(env, durability(), () => process.cwd())),
     evidence: once(() => buildEvidencePort(env, durability(), () => process.cwd())),
     ci: once(() => new FsCiWorkflowPort(durability(), new BunProcessRunner(), REPO_ROOT)),
-    reaper: once(() => buildReaperPort(env, durability())),
+    ...buildWaveBPorts(env, durability),
   };
 }

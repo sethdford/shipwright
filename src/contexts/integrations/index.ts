@@ -1,8 +1,11 @@
 export { type ChecksIO, runChecks } from "./application/checks";
 export { type CiRunOutcome, runCi } from "./application/ci";
+export { runConnect } from "./application/connect";
+export { runHeartbeatTick } from "./application/connect-heartbeat";
 export { type PrIO, runPrLifecycle } from "./application/pr-lifecycle";
 export type { ChecksPort } from "./checks-ports";
 export type { CiWorkflowPort } from "./ci-ports";
+export type { ConnectIO, ConnectPaths, ConnectPort } from "./connect-ports";
 export {
   batchAnnotations,
   buildAnnotationsPayload,
@@ -36,6 +39,28 @@ export {
   validateWorkflowYaml,
   type WorkflowAnalysis,
 } from "./domain/ci";
+export {
+  type ActiveJobSummary,
+  buildDisconnectPayloadJson,
+  buildHeartbeatPayloadJson,
+  type ConnectCommand,
+  type ConnectEvent,
+  type HeartbeatInput,
+  type InviteVerifyResponse,
+  nextBackoffSeconds,
+  parseConnectArgs,
+  parseDaemonState,
+  parseInviteVerifyResponse,
+  parseTeamConfig,
+  resolveDashboardUrl,
+  resolveDeveloperId,
+  resolveMachineName,
+  selectNewEvents,
+  serializeTeamConfig,
+  type TeamConfig,
+  validateInviteToken,
+} from "./domain/connect";
+export { renderConnectHelp } from "./domain/connect-help";
 export {
   analyzePrDiff,
   buildMergeFeedbackComment,
