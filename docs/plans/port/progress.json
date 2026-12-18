@@ -111,7 +111,7 @@
     "script": "sw-retro.sh",
     "context": "learning",
     "parity": "scripts/sw-retro-test.sh",
-    "status": "bash"
+    "status": "parity-green"
   },
   {
     "command": "stream",
@@ -215,7 +215,7 @@
     "script": "sw-self-optimize.sh",
     "context": "learning",
     "parity": "scripts/sw-self-optimize-test.sh",
-    "status": "bash"
+    "status": "parity-green"
   },
   {
     "command": "session",

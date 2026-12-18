@@ -696,6 +696,16 @@ Run diff-scoped mutation testing to verify test suites catch injected bugs
 shipwright mutate [--base REF] [--file PATH] [--min-score PCT] [--dry-run] [--json] [-- <test-cmd>]
 ```
 
+## `optimize`
+
+Self-tuning optimization loop for template weights, iteration models, and context efficiency
+
+Aliases: `self-optimize`
+
+```text
+shipwright optimize <analyze-outcome|tune|report|quality-index|ingest-retro|evolve-memory|context-efficiency|help>
+```
+
 ## `otel`
 
 OpenTelemetry metrics (Prometheus/JSON), OTLP traces, webhooks, and Grafana dashboards
@@ -924,6 +934,14 @@ USAGE
 
 DESCRIPTION
   Clears the local pause flag. A shipwright:pause label on an open issue still pauses dispatch.
+```
+
+## `retro`
+
+Autonomous sprint retrospective analysis, history, and improvement actions
+
+```text
+shipwright retro <summary|actions|history|generate|help> [options]
 ```
 
 ## `review-rerun`

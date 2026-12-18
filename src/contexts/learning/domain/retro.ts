@@ -1,0 +1,127 @@
+/**
+ * Sprint retrospective engine domain (`shipwright retro`).
+ * Pure domain (F1): no I/O or Node/Bun built-ins.
+ */
+
+export interface RetroEvent {
+  readonly ts?: string;
+  readonly ts_epoch?: number;
+  readonly type?: string;
+  readonly result?: string;
+  readonly duration_s?: number;
+  readonly stages_passed?: number;
+  readonly stage?: string;
+  readonly agent?: string;
+}
+
+export interface SprintAnalysis {
+  readonly total: number;
+  readonly succeeded: number;
+  readonly failed: number;
+  readonly quality_score: number;
+  readonly retries: number;
+  readonly avg_duration_s: number;
+  readonly slowest_stage: string;
+  readonly agents: readonly string[];
+}
+
+export function formatRetroDuration(seconds: number): string {
+  const s = Math.max(0, Math.floor(seconds));
+  const h = Math.floor(s / 3600);
+  const m = Math.floor((s % 3600) / 60);
+  const rem = s % 60;
+  if (h > 0) return `${h}h ${m}m ${rem}s`;
+  if (m > 0) return `${m}m ${rem}s`;
+  return `${rem}s`;
+}
+
+export function analyzeSprintEvents(events: readonly RetroEvent[]): SprintAnalysis {
+  let succeeded = 0;
+  let failed = 0;
+  let durSum = 0;
+  let retries = 0;
+  const stageDurs = new Map<string, number>();
+  const agents = new Set<string>();
+  for (const e of events) {
+    if (e.agent) agents.add(e.agent);
+    if (e.type === "pipeline.self_heal" || e.type === "pipeline.retry") retries += 1;
+    if (e.stage && typeof e.duration_s === "number") {
+      stageDurs.set(e.stage, Math.max(stageDurs.get(e.stage) ?? 0, e.duration_s));
+    }
+    if (
+      e.type === "pipeline.completed" ||
+      e.type === "pipeline_complete" ||
+      e.type === "pipeline_failed"
+    ) {
+      if (e.result === "failure" || e.result === "failed" || e.type === "pipeline_failed")
+        failed += 1;
+      else succeeded += 1;
+      durSum += e.duration_s ?? 0;
+    }
+  }
+  const total = succeeded + failed;
+  const slowest_stage = [...stageDurs.entries()].sort((a, b) => b[1] - a[1])[0]?.[0] ?? "build";
+  return {
+    total,
+    succeeded,
+    failed,
+    quality_score: total > 0 ? Math.round((succeeded / total) * 100) : 100,
+    retries,
+    avg_duration_s: total > 0 ? Math.round(durSum / total) : 0,
+    slowest_stage,
+    agents: [...agents],
+  };
+}
+
+export function generateImprovementActions(analysis: SprintAnalysis): readonly string[] {
+  const actions: string[] = [];
+  if (analysis.quality_score < 70 || analysis.failed > 0) {
+    actions.push(
+      `Improve pipeline success rate (currently ${analysis.quality_score}%, ${analysis.failed} failed run(s)).`,
+    );
+  }
+  if (analysis.retries >= 3) {
+    actions.push(
+      `Reduce retry count (${analysis.retries} retries observed) by tightening pre-code spec checks.`,
+    );
+  }
+  if (analysis.slowest_stage) {
+    actions.push(`Optimize slowest stage '${analysis.slowest_stage}' to reduce cycle time.`);
+  }
+  if (actions.length === 0) {
+    actions.push("Maintain current cadence — all observed sprint metrics are healthy.");
+  }
+  return actions;
+}
+
+export function renderRetroHelp(): string {
+  return [
+    "shipwright retro — Autonomous Sprint Retrospective Engine",
+    "",
+    "Usage: shipwright retro <subcommand> [options]",
+    "",
+    "Subcommands:",
+    "  summary     Analyze recent sprint pipeline outcomes (JSON + summary)",
+    "  actions     Generate concrete improvement actions from sprint data",
+    "  history     List saved retrospective reports",
+    "  generate    Save a new retrospective markdown report",
+    "  help        Show this help message",
+  ].join("\n");
+}
+
+export function renderRetroSummary(analysis: SprintAnalysis): string {
+  return [
+    `▸ Sprint Summary (${analysis.total} runs, quality=${analysis.quality_score}%, avg=${formatRetroDuration(analysis.avg_duration_s)})`,
+    JSON.stringify(analysis),
+  ].join("\n");
+}
+
+export function renderRetroActions(analysis: SprintAnalysis): string {
+  const actions = generateImprovementActions(analysis);
+  return ["Improvement Actions:", ...actions.map((a) => `  - ${a}`)].join("\n");
+}
+
+export function renderRetroHistory(files: readonly string[]): string {
+  if (files.length === 0) return "No retrospectives saved yet.";
+  return ["Saved Retrospectives:", ...files.map((f) => `  - ${f}`)].join("\n");
+}
