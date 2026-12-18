@@ -696,6 +696,14 @@ Run diff-scoped mutation testing to verify test suites catch injected bugs
 shipwright mutate [--base REF] [--file PATH] [--min-score PCT] [--dry-run] [--json] [-- <test-cmd>]
 ```
 
+## `otel`
+
+OpenTelemetry metrics (Prometheus/JSON), OTLP traces, webhooks, and Grafana dashboards
+
+```text
+shipwright otel <metrics|trace|export|webhook|dashboard|report|help> [options]
+```
+
 ## `otel-compile`
 
 Compile production OTel/OTLP error spans into permanent HoldoutCase scenarios, Bun regression tests, and SLO rollback gates
@@ -1117,6 +1125,14 @@ EXIT CODES
   1  could not start (no git repository, unreadable goal file) or could not adopt the winner
   2  usage error
   3  no attempt was good enough
+```
+
+## `trace`
+
+End-to-end traceability from issue to commit, PR, pipeline, and deployment
+
+```text
+shipwright trace <show|list|search|export|help> [args]
 ```
 
 ## `triage`

@@ -103,6 +103,9 @@ export interface VitalsStore {
   now(): Date;
 }
 
+import type { OtelStore } from "./application/otel";
+import type { TraceStore } from "./application/trace";
+
 export interface ObservabilityPorts {
   readonly activity: ActivityStore;
   readonly dora: DoraStore;
@@ -110,4 +113,6 @@ export interface ObservabilityPorts {
   readonly ps: PsStore;
   readonly status: StatusReader;
   readonly vitals: VitalsStore;
+  readonly trace?: TraceStore;
+  readonly otel?: OtelStore;
 }

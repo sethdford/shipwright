@@ -1,10 +1,12 @@
 export { type ActivityOutcome, runActivity } from "./application/activity";
 export { runDora } from "./application/dora";
 export { type LogsOutput, runLogs } from "./application/logs";
+export { type OtelIO, type OtelRuntimeConfig, type OtelStore, runOtel } from "./application/otel";
 export { type OtelCompileIO, runOtelCompile } from "./application/otel-compile";
 export { type PsResult, runPs } from "./application/ps";
 export { type RoiIO, runRoi } from "./application/roi";
 export { collectStatusHuman, collectStatusJson } from "./application/status";
+export { runTrace, type TraceIO, type TraceStore } from "./application/trace";
 export { computeVitalsReport, runVitals } from "./application/vitals";
 export {
   type ActivityEvent,
@@ -78,6 +80,17 @@ export {
   renderRoiHelp,
 } from "./domain/model-roi";
 export {
+  buildGrafanaDashboardJson,
+  buildMetricsJson,
+  buildOtlpTracePayload,
+  computeOtelMetrics,
+  type OtelEventRow,
+  type OtelMetricsSnapshot,
+  renderOtelHelp,
+  renderOtelReport,
+  renderPrometheusMetrics,
+} from "./domain/otel";
+export {
   type CompiledHoldoutCase,
   type CompiledHoldoutScenario,
   compileOtelToHoldouts,
@@ -138,6 +151,18 @@ export type {
   TrackerConfigRecord,
   WorktreePipelineMeta,
 } from "./domain/status-types";
+export {
+  filterEventsForIssue,
+  renderTraceHelp,
+  renderTraceList,
+  renderTraceShow,
+  summarizeTraceRuns,
+  type TraceBundle,
+  type TraceEventRecord,
+  type TraceIssueMeta,
+  type TracePrMeta,
+  type TraceRunSummary,
+} from "./domain/trace";
 export type {
   BudgetConfigRecord,
   ProgressRecord,
