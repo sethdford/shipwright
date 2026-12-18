@@ -855,7 +855,7 @@ Most commands are bash. The dashboard server and the commands routed through `ru
 | `scripts/sw-pm-test.sh` | 226 | Autonomous PM Agent test suite |
 | `scripts/sw-policy-e2e-test.sh` | 291 | Verify config/policy.json is honored |
 | `scripts/sw-policy-learner-test.sh` | 361 | Policy Learner Test Suite |
-| `scripts/sw-pr-lifecycle-test.sh` | 319 | Validate autonomous PR management |
+| `scripts/sw-pr-lifecycle-test.sh` | 220 | Validate autonomous PR management |
 | `scripts/sw-predictive-test.sh` | 694 | Unit tests for predictive intelligence |
 | `scripts/sw-prep-test.sh` | 639 | Validate repo preparation |
 | `scripts/sw-process-reward-test.sh` | 254 | Process Reward Model Test Suite |
