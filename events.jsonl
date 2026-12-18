@@ -7219,3 +7219,4 @@
 {"ts":"2026-12-18T16:03:51Z","ts_epoch":1797609831,"type":"strategic.issue_refused","title":"Blast-radius guard for the build loop: refuse patches that delete far more than the task scope"}
 {"ts":"2026-12-18T16:03:53Z","ts_epoch":1797609833,"type":"strategic.issue_refused","title":"Port `shipwright status` to TypeScript, reading from the `RunJournal` port"}
 {"ts":"2026-12-18T16:03:53Z","ts_epoch":1797609833,"type":"strategic.cycle_complete","issues_created":0,"issues_skipped":3}
+{"ts":"2026-12-18T20:03:10Z","ts_epoch":1797624190,"type":"hygiene_platform_refactor","hardcoded":34,"fallback":68,"todo":37}
