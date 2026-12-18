@@ -19,7 +19,13 @@ import type { ObservabilityPorts } from "../contexts/observability";
 import type { DaemonPorts, SafetyPorts } from "../contexts/orchestration";
 import type { AcceptancePorts, DecomposePort, TriagePort } from "../contexts/planning";
 import type { EnvPorts } from "../contexts/platform";
-import type { BenchFactory, ProofPorts, QualityPorts, VerifierPorts } from "../contexts/quality";
+import type {
+  BenchFactory,
+  EvidencePort,
+  ProofPorts,
+  QualityPorts,
+  VerifierPorts,
+} from "../contexts/quality";
 import type { FileReader } from "../shared/kernel/ports";
 
 export interface CliIO {
@@ -86,6 +92,8 @@ export interface CommandContext {
   readonly pr: () => PrLifecyclePort;
   /** Context gathering engine ports for `shipwright context`, built on first call. */
   readonly contextEngine: () => ContextEnginePort;
+  /** Machine-verifiable proof ports for `shipwright evidence`, built on first call. */
+  readonly evidence: () => EvidencePort;
 }
 
 /** Metadata is the single source for help text and docs/reference/cli.md. */

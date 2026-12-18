@@ -389,6 +389,16 @@ EXIT CODES
   1  could not read or score the files  2  usage error
 ```
 
+## `evidence`
+
+Machine-verifiable proof collectors, manifest verification, and quality scoring
+
+Aliases: `ev`
+
+```text
+shipwright evidence <capture|verify|pre-pr|status|types|quality-score|artifact|help> [args]
+```
+
 ## `failure`
 
 Classify a failed run and decide retry or escalate (ADR-0009)

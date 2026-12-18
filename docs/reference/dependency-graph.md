@@ -22,6 +22,7 @@ flowchart LR
     adapters_orchestration["adapters/orchestration"]
     adapters_process["adapters/process"]
     adapters_proof["adapters/proof"]
+    adapters_quality["adapters/quality"]
     adapters_state["adapters/state"]
     adapters_store["adapters/store"]
     adapters_tmux["adapters/tmux"]
@@ -89,6 +90,7 @@ flowchart LR
   adapters --> adapters_orchestration
   adapters --> adapters_process
   adapters --> adapters_proof
+  adapters --> adapters_quality
   adapters --> adapters_state
   adapters --> kernel
   adapters --> orchestration
@@ -167,6 +169,10 @@ flowchart LR
   adapters_proof --> integrations
   adapters_proof --> kernel
   adapters_proof --> quality
+  adapters_quality --> adapters_process
+  adapters_quality --> adapters_state
+  adapters_quality --> kernel
+  adapters_quality --> quality
   adapters_state --> adapters
   adapters_state --> adapters_agent
   adapters_state --> adapters_durability

@@ -23,6 +23,7 @@ import { BunProcessRunner } from "./process/bun-process-runner";
 import { processStdio } from "./process/stdio-lines";
 import { TestGateExecutor } from "./process/test-gate-executor";
 import { buildProofPorts } from "./proof/build-proof-ports";
+import { buildEvidencePort } from "./quality/fs-evidence-port";
 import { buildRepoModelPorts, buildRoutingPorts } from "./state/build-durable-ports";
 import { DurabilityCostStore } from "./state/durability-cost-store";
 import { DurabilityDecomposePort } from "./state/durability-decompose-port";
@@ -119,6 +120,7 @@ export function buildSharedPorts(
     checks: once(() => buildChecksPort(env, durability)),
     pr: once(() => buildPrLifecyclePort(env, durability(), () => process.cwd())),
     contextEngine: once(() => buildContextEnginePort(env, durability(), () => process.cwd())),
+    evidence: once(() => buildEvidencePort(env, durability(), () => process.cwd())),
     ci: once(() => new FsCiWorkflowPort(durability(), new BunProcessRunner(), REPO_ROOT)),
   };
 }
