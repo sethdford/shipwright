@@ -711,7 +711,7 @@
     "script": "sw-context.sh",
     "context": "delivery",
     "parity": "scripts/sw-context-test.sh",
-    "status": "bash"
+    "status": "parity-green"
   },
   {
     "command": "trace",

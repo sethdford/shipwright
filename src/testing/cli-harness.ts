@@ -1,6 +1,7 @@
 import type { CliIO, CommandContext } from "../cli/command";
 import type {
   AgentWorktreePort,
+  ContextEnginePort,
   DeliveryPorts,
   LoopPorts,
   PipelinePorts,
@@ -66,6 +67,7 @@ export interface HarnessPorts {
   readonly ci?: CiWorkflowPort;
   readonly checks?: ChecksPort;
   readonly pr?: PrLifecyclePort;
+  readonly contextEngine?: ContextEnginePort;
 }
 
 /** A command context. Each port getter throws unless the test gave it (commands that use none need none). */
@@ -106,5 +108,6 @@ export function commandContext(
     ci: given(ports.ci, "ci ports"),
     checks: given(ports.checks, "checks ports"),
     pr: given(ports.pr, "pr ports"),
+    contextEngine: given(ports.contextEngine, "context engine ports"),
   };
 }

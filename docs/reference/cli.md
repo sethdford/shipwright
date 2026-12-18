@@ -196,6 +196,14 @@ GitHub Actions CI/CD workflow generation, analysis, caching, secrets, and valida
 shipwright ci <generate|analyze|matrix|cache|secrets|reusable|badges|runners|validate|help|version> [args]
 ```
 
+## `context`
+
+Context gathering engine for pipeline stages
+
+```text
+shipwright context <gather|show|clear|help> [options]
+```
+
 ## `cost`
 
 Token usage, daily budget enforcement, cost efficiency, and model pricing

@@ -1,5 +1,6 @@
 import type {
   AgentWorktreePort,
+  ContextEnginePort,
   DeliveryPorts,
   LoopPorts,
   PipelinePorts,
@@ -83,6 +84,8 @@ export interface CommandContext {
   readonly checks: () => ChecksPort;
   /** Autonomous PR lifecycle management ports for `shipwright pr`, built on first call. */
   readonly pr: () => PrLifecyclePort;
+  /** Context gathering engine ports for `shipwright context`, built on first call. */
+  readonly contextEngine: () => ContextEnginePort;
 }
 
 /** Metadata is the single source for help text and docs/reference/cli.md. */

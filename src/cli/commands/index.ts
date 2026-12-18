@@ -6,6 +6,7 @@ import { breakerCommand } from "./breaker";
 import { budgetCommand } from "./budget";
 import { checksCommand } from "./checks";
 import { ciCommand } from "./ci";
+import { contextCommand } from "./context";
 import { costCommand } from "./cost";
 import { daemonCommand } from "./daemon";
 import { decomposeCommand } from "./decompose";
@@ -75,6 +76,7 @@ export const commands: readonly Command[] = [
   ciCommand,
   checksCommand,
   prCommand,
+  contextCommand,
 ];
 
 export function findCommand(

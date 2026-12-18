@@ -1,5 +1,6 @@
 export type { EarlyStopReport } from "./application/adaptive";
 export type { AttemptResult, TournamentRequest } from "./application/attempts";
+export { type ContextIO, runContextEngine } from "./application/context-engine";
 export {
   type DagExecuteOptions,
   type DagExecutionPorts,
@@ -39,7 +40,25 @@ export {
   runWorktreeAction,
   type WorktreeOutput,
 } from "./application/worktree";
+export type { ContextEnginePort } from "./context-ports";
 export { planBudget, TOURNAMENT_LIMITS } from "./domain/budget";
+export {
+  type ContextBundleSections,
+  type ContextCommand,
+  type ContextFilePreview,
+  type ContextHotspot,
+  type ContextMemorySnapshot,
+  extractGoalKeywords,
+  extractMarkdownSection,
+  formatCodebasePatterns,
+  formatFilePreviewsSection,
+  formatMemorySection,
+  formatUntrustedGoalBlock,
+  parseContextArgs,
+  renderContextBundle,
+  renderContextHelp,
+  stageGuidance,
+} from "./domain/context-engine";
 export { isTestPath, renderMatrix, type TestMatrix } from "./domain/cross-tests";
 export {
   type AdaptiveMode,
