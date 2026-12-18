@@ -747,7 +747,7 @@ Most commands are bash. The dashboard server and the commands routed through `ru
 | `scripts/sw-decompose-test.sh` | 221 | Intelligent Issue Decomposition tests |
 | `scripts/sw-discovery-test.sh` | 269 | Cross-Pipeline Real-Time Learning tests |
 | `scripts/sw-docs-test.sh` | 785 | Validate documentation keeper, AUTO sections, |
-| `scripts/sw-doctor-test.sh` | 421 | Validate setup diagnostics |
+| `scripts/sw-doctor-test.sh` | 352 | Validate setup diagnostics |
 | `scripts/sw-dod-scorecard-test.sh` | 435 | Machine-Verifiable DoD Scorecard Tests |
 | `scripts/sw-dora-test.sh` | 227 | Validate DORA metrics dashboard, DX metrics, |
 | `scripts/sw-e2e-integration-test.sh` | 391 | Real Claude + Real GitHub |
