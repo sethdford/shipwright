@@ -732,7 +732,7 @@
     "script": "sw-trace.sh",
     "context": "observability",
     "parity": "scripts/sw-trace-test.sh",
-    "status": "bash"
+    "status": "parity-green"
   },
   {
     "command": "pr",
@@ -792,7 +792,7 @@
     "script": "sw-otel.sh",
     "context": "observability",
     "parity": "scripts/sw-otel-test.sh",
-    "status": "bash"
+    "status": "parity-green"
   },
   {
     "command": "triage",

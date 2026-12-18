@@ -483,7 +483,7 @@ main() {
             run_ts context "$@"
             ;;
         trace)
-            exec "$SCRIPT_DIR/sw-trace.sh" "$@"
+            run_ts trace "$@"
             ;;
         pr)
             run_ts pr "$@"
@@ -500,7 +500,7 @@ main() {
             exec "$SCRIPT_DIR/sw-decide.sh" "$@"
             ;;
         otel)
-            exec "$SCRIPT_DIR/sw-otel.sh" "$@"
+            run_ts otel "$@"
             ;;
         triage)
             run_ts triage "$@"

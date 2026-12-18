@@ -33,6 +33,7 @@ import { logsCommand } from "./logs";
 import { loopCommand } from "./loop";
 import { memoryCommand } from "./memory";
 import { mutateCommand } from "./mutate";
+import { otelCommand } from "./otel";
 import { otelCompileCommand } from "./otel-compile";
 import { pauseCommand, pausedCommand, resumeCommand } from "./pause";
 import { pipelineCommand } from "./pipeline";
@@ -52,6 +53,7 @@ import { specCheckCommand } from "./spec-check";
 import { statusCommand } from "./status";
 import { stewardCommand } from "./steward";
 import { tournamentCommand } from "./tournament";
+import { traceCommand } from "./trace";
 import { triageCommand } from "./triage";
 import { trustCommand } from "./trust";
 import { verifyCommand } from "./verify";
@@ -119,6 +121,8 @@ export const commands: readonly Command[] = [
   redteamCommand,
   evolveHarnessCommand,
   otelCompileCommand,
+  traceCommand,
+  otelCommand,
 ];
 
 export function findCommand(
