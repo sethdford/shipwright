@@ -755,7 +755,7 @@ Most commands are bash. The dashboard server and the commands routed through `ru
 | `scripts/sw-connect-test.sh` | 1051 | Validate dashboard connection, heartbeat |
 | `scripts/sw-constitutional-test.sh` | 322 | Constitutional AI Test Suite |
 | `scripts/sw-context-budget-test.sh` | 336 | Context Window Budget Monitor tests |
-| `scripts/sw-context-test.sh` | 222 | Context Engine for Pipeline Stages tests |
+| `scripts/sw-context-test.sh` | 203 | Context Engine for Pipeline Stages tests |
 | `scripts/sw-convergence-test.sh` | 326 | Unit tests for convergence detection |
 | `scripts/sw-cost-test.sh` | 185 | Validate token usage & cost intelligence |
 | `scripts/sw-daemon-test.sh` | 2021 | Unit tests for daemon metrics, health, alerting |
