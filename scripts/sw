@@ -194,12 +194,12 @@ route_agent() {
     shift 2>/dev/null || true
     case "$subcmd" in
         recruit)      exec "$SCRIPT_DIR/sw-recruit.sh" "$@" ;;
-        swarm)        exec "$SCRIPT_DIR/sw-swarm.sh" "$@" ;;
+        swarm)        retired_command "swarm" "SDK subagents via shipwright pipeline" ;;
         standup)      retired_command "standup" "shipwright status / shipwright vitals" ;;
         guild)        retired_command "guild" "SDK subagents via shipwright pipeline" ;;
         oversight)    exec "$SCRIPT_DIR/sw-oversight.sh" "$@" ;;
-        help)         echo "Usage: shipwright agent {recruit|swarm|oversight}"; exit 0 ;;
-        *)            echo "Unknown agent subcommand: $subcmd"; echo "Usage: shipwright agent {recruit|swarm|oversight}"; exit 1 ;;
+        help)         echo "Usage: shipwright agent {recruit|oversight}"; exit 0 ;;
+        *)            echo "Unknown agent subcommand: $subcmd"; echo "Usage: shipwright agent {recruit|oversight}"; exit 1 ;;
     esac
 }
 
@@ -351,9 +351,7 @@ main() {
         daemon)
             run_ts daemon "$@"
             ;;
-        autonomous|auto)
-            exec "$SCRIPT_DIR/sw-autonomous.sh" "$@"
-            ;;
+        autonomous|auto) retired_command "autonomous" "capped, deduped proposals and shipwright daemon" ;;
         memory)
             run_ts memory "$@"
             ;;
@@ -368,9 +366,7 @@ main() {
         regression)
             exec "$SCRIPT_DIR/sw-regression.sh" "$@"
             ;;
-        incident)
-            exec "$SCRIPT_DIR/sw-incident.sh" "$@"
-            ;;
+        incident) retired_command "incident" "the circuit breaker incident issue (shipwright breaker)" ;;
         db)
             exec "$SCRIPT_DIR/sw-db.sh" "$@"
             ;;
@@ -395,9 +391,7 @@ main() {
             exec "$SCRIPT_DIR/sw-public-dashboard.sh" "$@"
             ;;
         jira) retired_command "jira" "native tracker agent integrations" ;;
-        linear)
-            exec "$SCRIPT_DIR/sw-linear.sh" "$@"
-            ;;
+        linear) retired_command "linear" "native tracker agent integrations" ;;
         model)
             run_ts route "$@"
             ;;
@@ -469,18 +463,14 @@ main() {
             exec "$SCRIPT_DIR/sw-review-rerun.sh" "$@"
             ;;
         scale) retired_command "scale" "shipwright daemon (WorkQueue pool concurrency)" ;;
-        swarm)
-            exec "$SCRIPT_DIR/sw-swarm.sh" "$@"
-            ;;
+        swarm) retired_command "swarm" "SDK subagents via shipwright pipeline" ;;
         dora)
             run_ts dora "$@"
             ;;
         retro)
             exec "$SCRIPT_DIR/sw-retro.sh" "$@"
             ;;
-        tmux)
-            exec "$SCRIPT_DIR/sw-tmux.sh" "$@"
-            ;;
+        tmux) retired_command "tmux" "a tmux viewer of the journal (spec §7.5)" ;;
         tmux-pipeline) retired_command "tmux-pipeline" "shipwright pipeline" ;;
         github|gh-context)
             exec "$SCRIPT_DIR/sw-github-graphql.sh" "$@"

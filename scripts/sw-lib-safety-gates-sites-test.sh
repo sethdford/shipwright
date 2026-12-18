@@ -46,7 +46,7 @@ stub_gate() {
 # ─── Structural ratchet: no bare `gh issue create` at the routed sites ───
 print_test_section "routed files file issues only through patrol_issue_create"
 
-for f in sw-incident.sh sw-autonomous.sh sw-decompose.sh sw-decide.sh sw-patrol-meta.sh \
+for f in sw-decompose.sh sw-decide.sh sw-patrol-meta.sh \
     sw-strategic.sh lib/pipeline-stages-monitor.sh lib/daemon-patrol.sh; do
     n=$(grep -cE '(^|[^_[:alnum:]])gh issue create' "$REAL_SCRIPT_DIR/$f" || true)
     assert_eq "${f}: no bare gh issue create" "0" "${n:-0}"
@@ -60,47 +60,6 @@ monitor_sites=$(grep -c 'patrol_issue_create --intake-label "incident"' "$REAL_S
 assert_eq "lib/pipeline-stages-monitor.sh: both incident sites use the incident label" "2" "${monitor_sites:-0}"
 assert_contains "sw-feedback.sh: regression issue uses the hotfix label" \
     "$(grep -A1 'patrol_issue_create' "$REAL_SCRIPT_DIR/sw-feedback.sh")" '--intake-label "hotfix"'
-
-# ─── sw-incident.sh ──────────────────────────────────────────────────────
-site_hotfix() {
-    source "$REAL_SCRIPT_DIR/sw-incident.sh"
-    stub_gate
-    create_hotfix_issue inc-1 P1 "disk full" || echo "site_rc=$?" >> "$CALLS"
-}
-print_test_section "sw-incident hotfix issue"
-
-for INTAKE_RC in 1 0; do
-    run_site site_hotfix
-    assert_contains "hotfix: gate asked with the hotfix label (intake ${INTAKE_RC})" "$(calls)" \
-        "intake intake check --title [HOTFIX] P1: disk full --label hotfix"
-    if [[ "$INTAKE_RC" -eq 0 ]]; then
-        assert_eq "hotfix: filed when allowed" "1" "$(count_calls 'gh issue create')"
-    else
-        assert_eq "hotfix: nothing filed when refused" "0" "$(count_calls 'gh issue create')"
-        assert_contains "hotfix: refusal returns 1" "$(calls)" "site_rc=1"
-    fi
-done
-
-# ─── sw-autonomous.sh ────────────────────────────────────────────────────
-site_autonomous() {
-    source "$REAL_SCRIPT_DIR/sw-autonomous.sh"
-    stub_gate
-    NO_GITHUB=false
-    create_issue_from_finding "Speed up CI" "d" P2 small "perf" || echo "site_rc=$?" >> "$CALLS"
-}
-print_test_section "sw-autonomous finding issue"
-
-for INTAKE_RC in 1 0; do
-    run_site site_autonomous
-    assert_contains "autonomous: gate asked with the shipwright label (intake ${INTAKE_RC})" "$(calls)" \
-        "intake intake check --title Speed up CI --label shipwright"
-    if [[ "$INTAKE_RC" -eq 0 ]]; then
-        assert_eq "autonomous: filed when allowed" "1" "$(count_calls 'gh issue create')"
-    else
-        assert_eq "autonomous: nothing filed when refused" "0" "$(count_calls 'gh issue create')"
-        assert_contains "autonomous: refusal returns 1" "$(calls)" "site_rc=1"
-    fi
-done
 
 # ─── sw-decompose.sh ─────────────────────────────────────────────────────
 print_test_section "sw-decompose subtasks"

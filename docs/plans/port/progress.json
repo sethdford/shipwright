@@ -12,8 +12,9 @@
     "aliases": [],
     "script": "sw-swarm.sh",
     "context": "teams",
-    "parity": "scripts/sw-swarm-test.sh",
-    "status": "bash"
+    "parity": null,
+    "status": "bash-deleted",
+    "notes": "Retired per spec §7.5 (don't-port list); replaced by SDK subagents via shipwright pipeline."
   },
   {
     "command": "standup",
@@ -338,8 +339,9 @@
     ],
     "script": "sw-autonomous.sh",
     "context": "orchestration",
-    "parity": "scripts/sw-autonomous-test.sh",
-    "status": "bash"
+    "parity": null,
+    "status": "bash-deleted",
+    "notes": "Retired per spec §7.5 (don't-port list); replaced by capped, deduped proposals and shipwright daemon."
   },
   {
     "command": "memory",
@@ -387,8 +389,9 @@
     "aliases": [],
     "script": "sw-incident.sh",
     "context": "orchestration",
-    "parity": "scripts/sw-incident-test.sh",
-    "status": "bash"
+    "parity": null,
+    "status": "bash-deleted",
+    "notes": "Retired per spec §7.5 (don't-port list); replaced by the circuit breaker incident issue (shipwright breaker)."
   },
   {
     "command": "db",
@@ -482,8 +485,9 @@
     "aliases": [],
     "script": "sw-linear.sh",
     "context": "integrations",
-    "parity": "scripts/sw-linear-test.sh",
-    "status": "bash"
+    "parity": null,
+    "status": "bash-deleted",
+    "notes": "Retired per spec §7.5 (don't-port list); replaced by native tracker agent integrations."
   },
   {
     "command": "model",
@@ -651,8 +655,9 @@
     "aliases": [],
     "script": "sw-tmux.sh",
     "context": "teams",
-    "parity": "scripts/sw-tmux-test.sh",
-    "status": "bash"
+    "parity": null,
+    "status": "bash-deleted",
+    "notes": "Retired per spec §7.5 (don't-port list); tmux plugin management replaced by a tmux viewer of the journal."
   },
   {
     "command": "tmux-pipeline",

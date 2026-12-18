@@ -2,7 +2,6 @@
   "files": [
     "config/models.json",
     "scripts/sw-cost.sh",
-    "scripts/sw-autonomous-e2e-test.sh",
     "scripts/sw-budget-chaos-test.sh",
     "scripts/sw-dashboard-e2e-test.sh",
     "scripts/sw-loop-test.sh",
