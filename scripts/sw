@@ -615,16 +615,14 @@ main() {
         repomodel|code)
             run_ts repomodel "$@"
             ;;
-        bench)
-            run_ts bench "$@"
-            ;;
-        route)
-            run_ts route "$@"
-            ;;
+        bench) run_ts bench "$@" ;;
+        route) run_ts route "$@" ;;
         proof) run_ts proof "$@" ;;
         steward) run_ts steward "$@" ;;
         env) run_ts env "$@" ;;
         mutate) run_ts mutate "$@" ;;
+        spec-check) run_ts spec-check "$@" ;;
+        diff-verify) run_ts diff-verify "$@" ;;
         *)
             error "Unknown command: ${cmd}"
             echo ""

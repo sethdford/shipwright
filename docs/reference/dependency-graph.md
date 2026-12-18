@@ -288,6 +288,7 @@ flowchart LR
   planning --> kernel
   planning --> planning_application
   planning --> planning_domain
+  planning_application --> kernel
   planning_application --> planning
   planning_application --> planning_domain
   planning_domain --> kernel

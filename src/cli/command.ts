@@ -33,6 +33,7 @@ import type { AcceptancePorts, DecomposePort, TriagePort } from "../contexts/pla
 import type { DoctorPort, EnvPorts } from "../contexts/platform";
 import type {
   BenchFactory,
+  DiffVerifyPort,
   EvidencePort,
   MutationPort,
   ProofPorts,
@@ -124,6 +125,8 @@ export interface CommandContext {
   readonly doctor: () => DoctorPort;
   /** Diff-scoped mutation testing ports for `shipwright mutate`, built on first call. */
   readonly mutation: () => MutationPort;
+  /** Differential behavior prover ports for `shipwright diff-verify`, built on first call. */
+  readonly diffVerify: () => DiffVerifyPort;
 }
 
 /** Metadata is the single source for help text and docs/reference/cli.md. */
