@@ -19,6 +19,7 @@ import { gatesCommand } from "./gates";
 import { governanceCommand } from "./governance";
 import { helloCommand } from "./hello";
 import { intakeCommand } from "./intake";
+import { launchdCommand } from "./launchd";
 import { logsCommand } from "./logs";
 import { loopCommand } from "./loop";
 import { memoryCommand } from "./memory";
@@ -71,6 +72,7 @@ export const commands: readonly Command[] = [
   activityCommand,
   psCommand,
   daemonCommand,
+  launchdCommand,
   loopCommand,
   pipelineCommand,
   decomposeCommand,

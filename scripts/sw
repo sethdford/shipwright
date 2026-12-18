@@ -418,7 +418,7 @@ main() {
             exec "$SCRIPT_DIR/sw-remote.sh" "$@"
             ;;
         launchd)
-            exec "$SCRIPT_DIR/sw-launchd.sh" "$@"
+            run_ts launchd "$@"
             ;;
         auth)
             exec "$SCRIPT_DIR/sw-auth.sh" "$@"

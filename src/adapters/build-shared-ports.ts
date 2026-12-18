@@ -18,6 +18,7 @@ import { GhTriagePort } from "./github/gh-triage-port";
 import { FsCiWorkflowPort } from "./integrations/fs-ci-workflow-port";
 import { buildObservabilityPorts } from "./observability/build-observability-ports";
 import { buildDaemonPorts } from "./orchestration/build-daemon-ports";
+import { buildSupervisorPort } from "./orchestration/os-supervisor-port";
 import { resolvePaths } from "./paths";
 import { BunProcessRunner } from "./process/bun-process-runner";
 import { processStdio } from "./process/stdio-lines";
@@ -113,6 +114,9 @@ export function buildSharedPorts(
     worktree: once(() => new GitAgentWorktree(new BunProcessRunner(), process.cwd())),
     observability: once(() => buildObservabilityPorts(env, REPO_ROOT)),
     daemon: once(() => buildDaemonPorts(env, process.cwd(), REPO_ROOT, durability(), safety())),
+    supervisor: once(() =>
+      buildSupervisorPort(env, durability(), new BunProcessRunner(), REPO_ROOT),
+    ),
     loop: once(() => buildLoopPorts(env, durability(), () => process.cwd())),
     pipeline: once(() => buildPipelinePorts(env, durability(), () => process.cwd(), REPO_ROOT)),
     decompose: once(() => new DurabilityDecomposePort(durability(), new BunProcessRunner(), env)),
