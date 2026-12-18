@@ -51,6 +51,7 @@ export {
 export { checkIntake } from "./application/intake";
 export { type LaunchdIO, runLaunchd } from "./application/launchd";
 export { type PauseOptions, pause, readPause, resume } from "./application/pause";
+export { runRemote } from "./application/remote";
 export type {
   DaemonConfigStore,
   DaemonIssueSource,
@@ -197,6 +198,27 @@ export {
   sanitizeReason,
 } from "./domain/pause";
 export type { SupervisorPort } from "./launchd-ports";
+export {
+  addMachineToRegistry,
+  findMachine,
+  isLocalhost,
+  type MachineEntry,
+  type MachineHealthRow,
+  type MachinesRegistry,
+  parseHealthOutput,
+  parseMachinesRegistry,
+  parseRemoteArgs,
+  type RemoteCommand,
+  type RemoteOptions,
+  removeMachineFromRegistry,
+  serializeMachinesRegistry,
+  validateAddMachine,
+} from "./domain/remote";
+export {
+  renderMachineHealthTable,
+  renderMachineListTable,
+  renderRemoteHelp,
+} from "./domain/remote-render";
 export type {
   CostLedger,
   OpenIssues,
@@ -206,3 +228,4 @@ export type {
   RunHistory,
   SafetyPorts,
 } from "./ports";
+export type { RemoteDeployResult, RemoteIO, RemotePort } from "./remote-ports";

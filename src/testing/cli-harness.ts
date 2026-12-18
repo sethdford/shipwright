@@ -17,7 +17,12 @@ import type {
 import type { LineChannel, RepoModelPorts, RoutingPorts } from "../contexts/intelligence";
 import type { MemoryCliPort } from "../contexts/learning";
 import type { ObservabilityPorts } from "../contexts/observability";
-import type { DaemonPorts, SafetyPorts, SupervisorPort } from "../contexts/orchestration";
+import type {
+  DaemonPorts,
+  RemotePort,
+  SafetyPorts,
+  SupervisorPort,
+} from "../contexts/orchestration";
 import type { AcceptancePorts, DecomposePort, TriagePort } from "../contexts/planning";
 import type { EnvPorts } from "../contexts/platform";
 import type {
@@ -72,6 +77,7 @@ export interface HarnessPorts {
   readonly observability?: ObservabilityPorts;
   readonly daemon?: DaemonPorts;
   readonly supervisor?: SupervisorPort;
+  readonly remote?: RemotePort;
   readonly loop?: LoopPorts;
   readonly pipeline?: PipelinePorts;
   readonly decompose?: DecomposePort;
@@ -92,6 +98,7 @@ function extraPorts(ports: HarnessPorts) {
     observability: given(ports.observability, "observability ports"),
     daemon: given(ports.daemon, "daemon ports"),
     supervisor: given(ports.supervisor, "supervisor ports"),
+    remote: given(ports.remote, "remote ports"),
     loop: given(ports.loop, "loop ports"),
     pipeline: given(ports.pipeline, "pipeline ports"),
     decompose: given(ports.decompose, "decompose ports"),

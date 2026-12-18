@@ -20,6 +20,7 @@ import { buildConnectPort } from "./integrations/fs-connect-port";
 import { buildObservabilityPorts } from "./observability/build-observability-ports";
 import { buildDaemonPorts } from "./orchestration/build-daemon-ports";
 import { buildSupervisorPort } from "./orchestration/os-supervisor-port";
+import { buildRemotePort } from "./orchestration/ssh-remote-port";
 import { resolvePaths } from "./paths";
 import { BunProcessRunner } from "./process/bun-process-runner";
 import { processStdio } from "./process/stdio-lines";
@@ -105,6 +106,7 @@ function buildWaveBPorts(
     ),
     reaper: once(() => buildReaperPort(env, durability())),
     connect: once(() => buildConnectPort(env, durability(), new BunProcessRunner(), REPO_ROOT)),
+    remote: once(() => buildRemotePort(env, durability(), new BunProcessRunner(), REPO_ROOT)),
   };
 }
 
