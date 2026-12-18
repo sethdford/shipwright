@@ -676,7 +676,7 @@ Most commands are bash. The dashboard server and the commands routed through `ru
 | `scripts/sw-upgrade.sh` | 470 | Detect and apply updates from the repo |
 | `scripts/sw-webhook.sh` | 620 | GitHub Webhook Receiver for Instant Issue Processing |
 | `scripts/sw-worktree.sh` | 421 | Git worktree management for multi-agent isolation |
-| `scripts/sw` | 624 | CLI router — dispatches subcommands via exec |
+| `scripts/sw` | 622 | CLI router — dispatches subcommands via exec |
 <!-- /AUTO:core-scripts -->
 
 ### GitHub API Modules
@@ -716,7 +716,7 @@ Most commands are bash. The dashboard server and the commands routed through `ru
 | `scripts/sw-activity-test.sh` | 153 | Validate live agent activity stream |
 | `scripts/sw-adapters-test.sh` | 198 | Structural/smoke tests for terminal & deploy |
 | `scripts/sw-adversarial-review-test.sh` | 268 | Adversarial Review Stage Tests |
-| `scripts/sw-architecture-enforcer-test.sh` | 302 | Validate architecture model |
+| `scripts/sw-architecture-enforcer-test.sh` | 290 | Validate architecture model |
 | `scripts/sw-auth-test.sh` | 144 | Validate OAuth authentication commands |
 | `scripts/sw-auto-recovery-test.sh` | 199 | Auto Recovery System Test Suite (#8815) |
 | `scripts/sw-autoresearch-e2e-test.sh` | 419 | Autoresearch RL System E2E Test Suite |
