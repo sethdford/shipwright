@@ -6,7 +6,16 @@
 import { err, ok, type Result } from "../../shared/kernel/result";
 import { agentEnv } from "./agent-sdk-runner";
 
-export type SandboxBackend = "docker" | "podman" | "bwrap";
+export type SandboxBackend = "docker" | "podman" | "bwrap" | "gvisor" | "kata" | "firecracker";
+
+export const SANDBOX_BACKENDS: ReadonlySet<string> = new Set([
+  "docker",
+  "podman",
+  "bwrap",
+  "gvisor",
+  "kata",
+  "firecracker",
+]);
 
 export interface SandboxConfig {
   readonly backend: SandboxBackend;
@@ -20,7 +29,7 @@ export interface SandboxConfig {
   readonly network: "none";
   /** Mount the task workspace read-only (for verifiers, reviewers and judges). */
   readonly readOnlyWorkspace?: boolean;
-  /** Container image reference (required for docker/podman). */
+  /** Container image reference (required for docker/podman/microvm). */
   readonly image?: string;
   /** Container runtime binary override (defaults to `backend`). */
   readonly runtimeBin?: string;
@@ -61,7 +70,7 @@ export function validateWorkspacePath(cwd: string): Result<string, string> {
 
 /** Fail-closed validation of ADR-0006 sandbox invariants before any subprocess starts. */
 export function validateSandboxConfig(cfg: SandboxConfig): Result<SandboxConfig, string> {
-  if (cfg.backend !== "docker" && cfg.backend !== "podman" && cfg.backend !== "bwrap") {
+  if (!SANDBOX_BACKENDS.has(cfg.backend)) {
     return err(`unsupported sandbox backend: ${String(cfg.backend)}`);
   }
   if (!Number.isInteger(cfg.uid) || cfg.uid < 1) {

@@ -15,6 +15,7 @@ import { err, ok, type Result } from "../../shared/kernel/result";
 import { runOrFail } from "../process/run-or-fail";
 import { ZERO_USAGE } from "./agent-failure";
 import { AGENT_DENIED_TOOLS, scopeAllowedTools } from "./agent-permissions";
+import { buildMicroVmArgv, type MicroVmBackend } from "./microvm-sandbox";
 import {
   buildSandboxArgv,
   type SandboxConfig,
@@ -228,7 +229,7 @@ export class SandboxAgentRunner implements AgentRunner {
   ): Promise<Result<{ readonly out: ParsedOutput; readonly usage: AgentUsage }, AgentFailure>> {
     const startedAt = this.now();
     const env = sanitizeSandboxEnv(this.parentEnv);
-    const argv = buildSandboxArgv(this.config, innerArgv, env, workspace);
+    const argv = buildExecutionArgv(this.config, innerArgv, env, this.parentEnv, workspace);
     if (!argv.ok) {
       return err({ kind: "execution", message: argv.error, usage: ZERO_USAGE });
     }
@@ -243,6 +244,50 @@ export class SandboxAgentRunner implements AgentRunner {
     if (!isSuccess(out, proc)) return err(toFailure(out, proc, usage));
     return ok({ out, usage });
   }
+}
+
+function isMicroVmBackend(b: SandboxConfig["backend"]): b is MicroVmBackend {
+  return b === "gvisor" || b === "kata" || b === "firecracker";
+}
+
+function parseMemoryMb(raw: string | undefined): number {
+  if (!raw) return 2048;
+  const m = /^(\d+)([kmg])?$/i.exec(raw.trim());
+  if (!m) return 2048;
+  const n = Number(m[1]);
+  const u = (m[2] ?? "m").toLowerCase();
+  const mb = u === "g" ? n * 1024 : u === "k" ? Math.ceil(n / 1024) : n;
+  return Math.max(256, Math.min(65536, mb));
+}
+
+function buildExecutionArgv(
+  cfg: SandboxConfig,
+  innerArgv: readonly string[],
+  env: Record<string, string>,
+  parentEnv: Readonly<Record<string, string | undefined>>,
+  workspace?: WorkspaceMount,
+): Result<string[], string> {
+  if (!isMicroVmBackend(cfg.backend)) {
+    return buildSandboxArgv(cfg, innerArgv, env, workspace);
+  }
+  return buildMicroVmArgv(
+    {
+      backend: cfg.backend,
+      image: cfg.image ?? "",
+      uid: cfg.uid,
+      gid: cfg.gid,
+      vcpus: 2,
+      memoryMb: parseMemoryMb(cfg.memoryLimit),
+      pidsLimit: cfg.pidsLimit ?? 256,
+      readOnlyRoot: true,
+      network: "none",
+      workspaceCwd: workspace?.cwd ?? "/tmp",
+      readOnlyWorkspace: workspace?.readOnly ?? cfg.readOnlyWorkspace,
+      ...(cfg.runtimeBin ? { runtimeBin: cfg.runtimeBin } : {}),
+    },
+    innerArgv,
+    parentEnv,
+  );
 }
 
 function safeJsonParse(text: string | undefined): unknown {

@@ -1,9 +1,17 @@
+import type { ModelProvider } from "../../contexts/intelligence";
 import type { AgentRunner, ProcessRunner } from "../../shared/kernel/ports";
 import { err, ok, type Result } from "../../shared/kernel/result";
 import { BunProcessRunner } from "../process/bun-process-runner";
 import { AgentSdkRunner, agentEnv } from "./agent-sdk-runner";
+import { OpenAiCompatibleAgentRunner } from "./http-provider-runner";
+import { MultiModelRouterRunner } from "./multi-model-runner";
 import { SandboxAgentRunner } from "./sandbox-agent-runner";
-import { type SandboxBackend, type SandboxConfig, validateSandboxConfig } from "./sandbox-policy";
+import {
+  SANDBOX_BACKENDS,
+  type SandboxBackend,
+  type SandboxConfig,
+  validateSandboxConfig,
+} from "./sandbox-policy";
 
 export interface SandboxProbeResult {
   readonly backend: SandboxBackend;
@@ -24,26 +32,26 @@ function parsePositiveInt(
 
 /**
  * Parses `SHIPWRIGHT_SANDBOX_*` env vars into an ADR-0006 `SandboxConfig`, returning `null`
- * when no sandbox backend is requested. Fails closed on invalid config (e.g., root UID or missing image).
+ * when no sandbox backend is requested. Supports `docker`, `podman`, `bwrap`, `gvisor`, `kata`,
+ * and `firecracker`. Fails closed on invalid config.
  */
 export function resolveSandboxConfig(
   env: Readonly<Record<string, string | undefined>>,
 ): Result<SandboxConfig | null, string> {
   const rawBackend = (env.SHIPWRIGHT_SANDBOX_BACKEND ?? "").trim().toLowerCase();
   if (!rawBackend) return ok(null);
-  if (rawBackend !== "docker" && rawBackend !== "podman" && rawBackend !== "bwrap") {
+  if (!SANDBOX_BACKENDS.has(rawBackend)) {
     return err(`unsupported SHIPWRIGHT_SANDBOX_BACKEND: ${rawBackend}`);
   }
-
   const uid = parsePositiveInt(env.SHIPWRIGHT_SANDBOX_UID, 1000, "SHIPWRIGHT_SANDBOX_UID");
   if (!uid.ok) return uid;
   const gid = parsePositiveInt(env.SHIPWRIGHT_SANDBOX_GID, 1000, "SHIPWRIGHT_SANDBOX_GID");
   if (!gid.ok) return gid;
   const pids = parsePositiveInt(env.SHIPWRIGHT_SANDBOX_PIDS, 256, "SHIPWRIGHT_SANDBOX_PIDS");
   if (!pids.ok) return pids;
-
+  const ro = env.SHIPWRIGHT_SANDBOX_RO_WORKSPACE;
   const cfg: SandboxConfig = {
-    backend: rawBackend,
+    backend: rawBackend as SandboxBackend,
     uid: uid.value,
     gid: gid.value,
     readOnlyRoot: true,
@@ -51,29 +59,33 @@ export function resolveSandboxConfig(
     ...(env.SHIPWRIGHT_SANDBOX_IMAGE ? { image: env.SHIPWRIGHT_SANDBOX_IMAGE.trim() } : {}),
     ...(env.SHIPWRIGHT_SANDBOX_MEMORY ? { memoryLimit: env.SHIPWRIGHT_SANDBOX_MEMORY.trim() } : {}),
     pidsLimit: pids.value,
-    ...(env.SHIPWRIGHT_SANDBOX_RO_WORKSPACE === "1" ||
-    env.SHIPWRIGHT_SANDBOX_RO_WORKSPACE === "true"
-      ? { readOnlyWorkspace: true }
-      : {}),
+    ...(ro === "1" || ro === "true" ? { readOnlyWorkspace: true } : {}),
   };
   return validateSandboxConfig(cfg);
 }
 
-/** Preflight check verifying the container/bwrap runtime and pre-warmed OCI image are ready. */
+function runtimeBinFor(cfg: SandboxConfig): string {
+  if (cfg.runtimeBin) return cfg.runtimeBin;
+  if (cfg.backend === "gvisor" || cfg.backend === "kata") return "docker";
+  if (cfg.backend === "firecracker") return "firecracker-run";
+  return cfg.backend;
+}
+
+/** Preflight check verifying the container/bwrap/MicroVM runtime and pre-warmed image are ready. */
 export async function probeSandboxRuntime(
   cfg: SandboxConfig,
   runner: ProcessRunner,
 ): Promise<Result<SandboxProbeResult, string>> {
   const valid = validateSandboxConfig(cfg);
   if (!valid.ok) return valid;
-  const bin = cfg.runtimeBin ?? cfg.backend;
+  const bin = runtimeBinFor(cfg);
   const ver = await runner.run({ argv: [bin, "--version"], timeoutMs: 5_000 });
   if (ver.exitCode !== 0) {
     return err(
       `sandbox runtime "${bin}" unavailable: ${ver.stderr.trim() || `exit ${ver.exitCode}`}`,
     );
   }
-  if (cfg.backend === "bwrap") {
+  if (cfg.backend === "bwrap" || cfg.backend === "firecracker") {
     return ok({ backend: cfg.backend, runtimeVersion: ver.stdout.trim(), imageReady: true });
   }
   const inspect = await runner.run({
@@ -87,9 +99,44 @@ export async function probeSandboxRuntime(
   });
 }
 
+function wrapMultiModel(
+  primary: AgentRunner,
+  env: Readonly<Record<string, string | undefined>>,
+): AgentRunner {
+  const flag = (env.SHIPWRIGHT_MULTI_MODEL ?? "").trim().toLowerCase();
+  if (flag !== "1" && flag !== "true") return primary;
+  const providers: Partial<Record<ModelProvider, AgentRunner>> = { anthropic: primary };
+  if (env.OPENAI_API_KEY?.trim()) {
+    providers.openai = new OpenAiCompatibleAgentRunner({
+      name: "openai",
+      baseUrl: env.OPENAI_BASE_URL?.trim() || "https://api.openai.com/v1",
+      apiKey: env.OPENAI_API_KEY.trim(),
+      defaultModel: "gpt-5.3-codex",
+    });
+  }
+  if (env.GEMINI_API_KEY?.trim()) {
+    providers.google = new OpenAiCompatibleAgentRunner({
+      name: "google",
+      baseUrl:
+        env.GEMINI_BASE_URL?.trim() || "https://generativelanguage.googleapis.com/v1beta/openai",
+      apiKey: env.GEMINI_API_KEY.trim(),
+      defaultModel: "gemini-2.5-pro",
+    });
+  }
+  if (env.SHIPWRIGHT_LOCAL_LLM_URL?.trim()) {
+    providers.local = new OpenAiCompatibleAgentRunner({
+      name: "local",
+      baseUrl: env.SHIPWRIGHT_LOCAL_LLM_URL.trim(),
+      defaultModel: env.SHIPWRIGHT_LOCAL_LLM_MODEL?.trim() || "local/qwen2.5-coder-32b",
+    });
+  }
+  return new MultiModelRouterRunner(providers);
+}
+
 /**
- * Builds the production `AgentRunner`: uses `SandboxAgentRunner` when `SHIPWRIGHT_SANDBOX_BACKEND`
- * is set (failing closed on invalid ADR-0006 config), otherwise `AgentSdkRunner` with F9 env scrub.
+ * Builds the production `AgentRunner`: uses `SandboxAgentRunner` (including MicroVM backends
+ * `gvisor`/`kata`/`firecracker`) when `SHIPWRIGHT_SANDBOX_BACKEND` is set, otherwise `AgentSdkRunner`
+ * with F9 env scrub; wraps in `MultiModelRouterRunner` when `SHIPWRIGHT_MULTI_MODEL=1`.
  */
 export function buildAgentRunner(
   env: Readonly<Record<string, string | undefined>>,
@@ -97,8 +144,8 @@ export function buildAgentRunner(
 ): AgentRunner {
   const sandbox = resolveSandboxConfig(env);
   if (!sandbox.ok) throw new Error(sandbox.error);
-  if (sandbox.value) {
-    return new SandboxAgentRunner(proc, sandbox.value, env);
-  }
-  return new AgentSdkRunner(agentEnv(env));
+  const primary: AgentRunner = sandbox.value
+    ? new SandboxAgentRunner(proc, sandbox.value, env)
+    : new AgentSdkRunner(agentEnv(env));
+  return wrapMultiModel(primary, env);
 }
