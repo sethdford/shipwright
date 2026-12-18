@@ -782,7 +782,7 @@ Most commands are bash. The dashboard server and the commands routed through `ru
 | `scripts/sw-fleet-viz-test.sh` | 279 | Validate fleet visualization dashboard, |
 | `scripts/sw-formal-spec-test.sh` | 299 | Formal Specification System Test Suite |
 | `scripts/sw-github-app-test.sh` | 146 | Validate GitHub App management |
-| `scripts/sw-github-checks-test.sh` | 538 | Validate Checks API wrapper |
+| `scripts/sw-github-checks-test.sh` | 250 | Validate Checks API CLI parity |
 | `scripts/sw-github-deploy-test.sh` | 526 | Validate Deployments API wrapper |
 | `scripts/sw-github-graphql-test.sh` | 664 | Unit tests for GitHub GraphQL client |
 | `scripts/sw-heartbeat-test.sh` | 584 | Validate heartbeat lifecycle, |
