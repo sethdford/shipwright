@@ -1,5 +1,6 @@
 /** Application use case for `shipwright spec-check` (F2: ports only). */
 import type { FileReader } from "../../../shared/kernel/ports";
+import { extractSpecInvariants, synthesizePropertyTestFile } from "../domain/spec-properties";
 import {
   parseSpecCheckArgs,
   renderSpecCheckHelp,
@@ -17,6 +18,7 @@ export async function runSpecCheck(
   files: FileReader,
   io: SpecCheckIO,
 ): Promise<number> {
+  const emitProperties = args.includes("--emit-properties");
   const parsed = parseSpecCheckArgs(args);
   if (parsed.help) {
     io.out(renderSpecCheckHelp());
@@ -34,6 +36,11 @@ export async function runSpecCheck(
   if (text === null || !text.trim()) {
     io.err("✗ Provide a specification via --file <path> or --text <content>");
     return 1;
+  }
+  if (emitProperties) {
+    const invariants = extractSpecInvariants(text);
+    io.out(synthesizePropertyTestFile(parsed.file ?? "inline-spec.md", invariants));
+    return 0;
   }
   const report = verifySpec(text, parsed.minScore);
   io.out(parsed.json ? JSON.stringify(report, null, 2) : renderSpecReport(report));
