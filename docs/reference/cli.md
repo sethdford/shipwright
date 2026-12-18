@@ -273,6 +273,14 @@ COMMANDS
   visualize <file> [fmt]     Render DAG (text or mermaid format)
 ```
 
+## `diff-verify`
+
+Differential behavior prover comparing probe output between base ref and head
+
+```text
+shipwright diff-verify [--base REF] [--ignore-whitespace] [--json] -- <probe-cmd...>
+```
+
 ## `doctor`
 
 Validate Shipwright prerequisites, installed files, and runtime health
@@ -918,6 +926,14 @@ OPTIONS
 
 EXIT CODES
   0  printed      1  could not read GitHub or the cost ledger      2  usage error
+```
+
+## `spec-check`
+
+Pre-code verifier detecting contradictions, ambiguities, and missing criteria in specs
+
+```text
+shipwright spec-check [--file PATH | --text TEXT] [--min-score N] [--strict] [--json]
 ```
 
 ## `status`

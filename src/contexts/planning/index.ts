@@ -16,6 +16,7 @@ export {
   lockTests,
   verifyGreen,
 } from "./application/gate";
+export { runSpecCheck, type SpecCheckIO } from "./application/spec-check";
 export { runTriage, type TriageRunOutcome } from "./application/triage";
 export { extractBlocks, MANIFEST_LABEL, parseAnswer } from "./domain/agent-output";
 export {
@@ -46,6 +47,17 @@ export {
   templateProblem,
 } from "./domain/run-command";
 export { greenVerdict, REASON_HELP, type RunVerdict, redVerdict } from "./domain/run-verdict";
+export {
+  parseSpecCheckArgs,
+  renderSpecCheckHelp,
+  renderSpecReport,
+  type SpecCheckArgs,
+  type SpecFinding,
+  type SpecFindingKind,
+  type SpecSeverity,
+  type SpecVerificationReport,
+  verifySpec,
+} from "./domain/spec-verify";
 export { isTestPath, testPathProblem } from "./domain/test-path";
 export {
   analyzeComplexity,

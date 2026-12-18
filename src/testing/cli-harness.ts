@@ -29,6 +29,7 @@ import type { AcceptancePorts, DecomposePort, TriagePort } from "../contexts/pla
 import type { DoctorPort, EnvPorts } from "../contexts/platform";
 import type {
   BenchFactory,
+  DiffVerifyPort,
   EvidencePort,
   MutationPort,
   ProofPorts,
@@ -97,6 +98,7 @@ export interface HarnessPorts {
   readonly connect?: ConnectPort;
   readonly doctor?: DoctorPort;
   readonly mutation?: MutationPort;
+  readonly diffVerify?: DiffVerifyPort;
 }
 
 function extraPorts(ports: HarnessPorts) {
@@ -122,6 +124,7 @@ function extraPorts(ports: HarnessPorts) {
     connect: given(ports.connect, "connect ports"),
     doctor: given(ports.doctor, "doctor ports"),
     mutation: given(ports.mutation, "mutation ports"),
+    diffVerify: given(ports.diffVerify, "diff-verify ports"),
   };
 }
 

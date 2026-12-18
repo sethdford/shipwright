@@ -31,6 +31,7 @@ import { TestGateExecutor } from "./process/test-gate-executor";
 import { buildProofPorts } from "./proof/build-proof-ports";
 import { buildEvidencePort } from "./quality/fs-evidence-port";
 import { FsMutationPort } from "./quality/fs-mutation-port";
+import { GitDiffVerifyPort } from "./quality/git-diff-verify-port";
 import { buildRepoModelPorts, buildRoutingPorts } from "./state/build-durable-ports";
 import { DurabilityCostStore } from "./state/durability-cost-store";
 import { DurabilityDecomposePort } from "./state/durability-decompose-port";
@@ -117,6 +118,7 @@ function buildWaveBPorts(
     ),
     doctor: once(() => new FsDoctorPort(env, durability())),
     mutation: once(() => new FsMutationPort(() => process.cwd(), durability())),
+    diffVerify: once(() => new GitDiffVerifyPort(() => process.cwd(), durability())),
   };
 }
 

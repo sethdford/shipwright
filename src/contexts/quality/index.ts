@@ -9,6 +9,7 @@ export {
   type CriticResult,
   runCritic,
 } from "./application/critic";
+export { runDiffVerify } from "./application/diff-verify";
 export {
   compareEval,
   type EvalSummary,
@@ -43,6 +44,7 @@ export {
   type TrainOptions,
   trainVerifier,
 } from "./application/verifier-train";
+export type { DiffVerifyIO, DiffVerifyPort } from "./diff-verify-ports";
 export * from "./domain/bench";
 export type { Calibration } from "./domain/calibration";
 export {
@@ -76,6 +78,17 @@ export {
   type SurvivalInput,
   type SurvivalSample,
 } from "./domain/code-survival";
+export {
+  compareProbeRuns,
+  type DiffCompareOptions,
+  type DiffVerifyArgs,
+  type DiffVerifyReport,
+  normalizeOutput,
+  type ProbeRunOutput,
+  parseDiffVerifyArgs,
+  renderDiffVerifyHelp,
+  renderDiffVerifyReport,
+} from "./domain/diff-verify";
 export { type EvalResults, type EvalRun, parseEvalResults, scoreRuns } from "./domain/eval-results";
 export {
   type ArtifactManifestEntry,

@@ -1047,5 +1047,23 @@
     "parity": null,
     "status": "ts-native",
     "notes": "New (Frontier 2026): diff-scoped mutation testing gate proving test suites catch injected faults on changed lines; no bash predecessor."
+  },
+  {
+    "command": "spec-check",
+    "aliases": [],
+    "script": "ts-native",
+    "context": "planning",
+    "parity": null,
+    "status": "ts-native",
+    "notes": "New (Frontier 2026): pre-code specification verifier detecting contradictions, ambiguities, and missing acceptance criteria before build tokens are spent."
+  },
+  {
+    "command": "diff-verify",
+    "aliases": [],
+    "script": "ts-native",
+    "context": "quality",
+    "parity": null,
+    "status": "ts-native",
+    "notes": "New (Frontier 2026): differential behavior prover comparing deterministic probe runs between base ref and head working tree."
   }
 ]

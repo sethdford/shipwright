@@ -11,6 +11,7 @@ import { contextCommand } from "./context";
 import { costCommand } from "./cost";
 import { daemonCommand } from "./daemon";
 import { decomposeCommand } from "./decompose";
+import { diffVerifyCommand } from "./diff-verify";
 import { doctorCommand } from "./doctor";
 import { doraCommand } from "./dora";
 import { envCommand } from "./env";
@@ -38,6 +39,7 @@ import { remoteCommand } from "./remote";
 import { repomodelCommand } from "./repomodel";
 import { routeCommand } from "./route";
 import { scorecardCommand } from "./scorecard";
+import { specCheckCommand } from "./spec-check";
 import { statusCommand } from "./status";
 import { stewardCommand } from "./steward";
 import { tournamentCommand } from "./tournament";
@@ -95,6 +97,8 @@ export const commands: readonly Command[] = [
   connectCommand,
   doctorCommand,
   mutateCommand,
+  specCheckCommand,
+  diffVerifyCommand,
 ];
 
 export function findCommand(
