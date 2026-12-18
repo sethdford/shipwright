@@ -27,21 +27,21 @@ Eleven bounded contexts. The authoritative command → context mapping is
 Commands on the spec's don't-port list (§7.5) survive only as aliases or "removed" stubs that name
 the replacement. Code so far:
 
-| Context       | Commands                                                                                       |
-| ------------- | ---------------------------------------------------------------------------------------------- |
-| platform      | `hello` (the end-to-end reference port), `env` (ADR-0020)                                      |
-| orchestration | the Wave 1a safety controls: `gates`, `breaker`, `budget`, `intake`, `pause`/`resume`/`paused` |
-| integrations  | the incident writer port                                                                       |
-| learning      | `failure classify` (ADR-0009)                                                                  |
-| governance    | `governance` (brief, check, list, propose, and the mine, reflect, promote loop; ADR-0010)      |
-| planning      | `acceptance` (ADR-0015)                                                                        |
-| quality       | `scorecard`, `eval`, `bench`, `verify`, `proof` (ADR-0012, ADR-0013, ADR-0018, ADR-0019)       |
-| delivery      | `tournament`, `steward` (ADR-0017)                                                             |
-| intelligence  | `route` (ADR-0014), `repomodel` (ADR-0016)                                                     |
+| Context       | Commands in TypeScript (`src/`)                                                                                                      |
+| ------------- | ------------------------------------------------------------------------------------------------------------------------------------ |
+| platform      | `hello`, `env` (ADR-0020), `doctor`, `cleanup`, `agent-card` (A2A v1.0, ADR-0024)                                                    |
+| orchestration | `gates`, `breaker`, `budget`, `intake`, `pause`/`resume`/`paused`, `daemon`, `fleet`, `fix`, `remote`, `launchd`, Durability DST (ADR-0022) |
+| delivery      | `pipeline`, `loop`, `worktree`, `context`, `tournament`, `steward` (ADR-0017), `trust` (SLSA/in-toto Ed25519, ADR-0021)              |
+| planning      | `triage`, `decompose`, `acceptance` (ADR-0015), `spec-check` (with `--emit-properties`, ADR-0022)                                    |
+| quality       | `scorecard`, `eval`, `bench`, `verify`, `proof`, `evidence`, `mutate`, `diff-verify`, `regression`, `architecture`, `review-rerun`, `redteam` (ADR-0023) |
+| learning      | `failure`, `memory`, `evolve-harness` (Reflective Pareto & Temporal Failure Graph, ADR-0025)                                         |
+| governance    | `governance` (`brief`, `check`, `list`, `propose`, `mine`, `reflect`, `promote`; ADR-0010)                                           |
+| intelligence  | `cost`, `route` (ADR-0014), `repomodel` (ADR-0016)                                                                                   |
+| integrations  | `ci`, `checks`, `pr`, `connect`, fenced `GhGithubWriter` (F10)                                                                       |
+| observability | `status`, `vitals`, `dora`, `activity`, `ps`, `logs`, `roi` (ADR-0024), `otel-compile` (ADR-0025)                                    |
+| teams         | `reaper`                                                                                                                             |
 
-The bash pipeline calls these through `sw` at run-wide steps (see
-[the pipeline guide](https://sethdford.github.io/shipwright/guides/pipeline/#run-wide-steps)).
-Observability and teams have no TypeScript code yet.
+All eleven bounded contexts now have production TypeScript implementations, enforced by `bun run arch` and tracked in [`docs/plans/port/progress.json`](plans/port/progress.json).
 
 ## Layers and rules
 
@@ -240,6 +240,11 @@ sealed sandbox. Tooling: [`tools/port/`](../tools/port).
 - [0018 Outcome-trained critic and adaptive attempts: label by code survival, stop early only when trusted](adr/0018-outcome-trained-critic-and-adaptive-attempts.md)
 - [0019 Run-the-app proof in the PR, inside the trust boundary](adr/0019-run-the-app-proof.md)
 - [0020 Agent-built, cached run environments](adr/0020-agent-built-environments.md)
+- [0021 Cryptographic SLSA ProofReceipt attestations and 3-tier trust gate](adr/0021-signed-proof-attestations-and-trust-gate.md)
+- [0022 Deterministic Simulation Testing for Durability and spec-to-property synthesis](adr/0022-durability-dst-and-spec-properties.md)
+- [0023 Exploit-gated adversarial security and MCP/skill supply-chain pinning](adr/0023-exploit-gated-redteam-and-mcp-pinning.md)
+- [0024 Linux Foundation A2A v1.0 protocol and per-model ROI attribution](adr/0024-a2a-v1-protocol-and-model-roi.md)
+- [0025 Reflective Pareto harness evolution and closed-loop OTel holdout compilation](adr/0025-reflective-pareto-evolution-and-otel-holdouts.md)
 
 Generated reference: [`docs/reference/cli.md`](reference/cli.md) and
 [`docs/reference/dependency-graph.md`](reference/dependency-graph.md) (`bun run docs:gen`).

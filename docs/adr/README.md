@@ -34,6 +34,11 @@ what agents are told, so do it in its own reviewed PR.
 | [0018](0018-outcome-trained-critic-and-adaptive-attempts.md) | Outcome-trained critic and adaptive attempts: label by code survival, stop early only when trusted           | accepted | Quality      |
 | [0019](0019-run-the-app-proof.md)                            | Run-the-app proof in the PR, inside the trust boundary                                                       | accepted | Quality      |
 | [0020](0020-agent-built-environments.md)                     | Agent-built, cached run environments                                                                         | accepted | Platform     |
+| [0021](0021-signed-proof-attestations-and-trust-gate.md)     | Cryptographic SLSA ProofReceipt attestations and 3-tier trust gate                                           | accepted | Delivery     |
+| [0022](0022-durability-dst-and-spec-properties.md)           | Deterministic Simulation Testing for Durability and spec-to-property synthesis                               | accepted | Verification |
+| [0023](0023-exploit-gated-redteam-and-mcp-pinning.md)        | Exploit-gated adversarial security and MCP/skill supply-chain pinning                                        | accepted | Security     |
+| [0024](0024-a2a-v1-protocol-and-model-roi.md)                | Linux Foundation A2A v1.0 protocol and per-model ROI attribution                                             | accepted | Interop      |
+| [0025](0025-reflective-pareto-evolution-and-otel-holdouts.md) | Reflective Pareto harness evolution and closed-loop OTel holdout compilation                                | accepted | Evolution    |
 
 ## How the records fit together
 
@@ -67,6 +72,14 @@ are written before the code, proven to fail, locked outside the agent's reach, a
 After a PR opens, the PR steward triages CI failures, answers review comments and pushes bounded
 fixes until green (0017). Cached, agent-built environments hydrate fresh worktrees and services
 from a declarative recipe (0020).
+
+**Frontier 2027 factory guarantees (0021 to 0025).** Every PR receipt is cryptographically signed
+in a SLSA/in-toto Ed25519 envelope and gated by a 3-tier trust policy (0021). Durability invariants
+are chaos-tested across 100 deterministic seeds while specs synthesize executable property tests
+(0022). Adversarial security blocks only on sandboxed reproducible PoCs while skills/MCP manifests
+are SHA-256 pinned (0023). External agents interoperate over A2A v1.0 with per-model ROI
+attribution (0024). Reflective Pareto evolution and closed-loop OTel holdout compilation turn every
+run and production failure into stronger harnesses and permanent regression coverage (0025).
 
 ## Format
 
