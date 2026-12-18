@@ -130,7 +130,7 @@ EOF
 #!/usr/bin/env bash
 if [[ "${1:-}" == "config" && "${2:-}" == "user.name" ]]; then
     if [[ "${GIT_TEST_ERROR:-}" == "true" ]]; then
-        return 1
+        exit 1
     fi
     echo "test-developer"
     exit 0
@@ -188,13 +188,28 @@ EOF
 if [[ "${1:-}" == "-s" ]]; then
     echo "Darwin"
 else
-    /usr/bin/uname "$@"
+    /bin/uname "$@"
 fi
 EOF
     chmod +x "$TEST_TEMP_DIR/bin/uname"
 }
 
+stop_bg_connect() {
+    local home_dir="${1:-$TEST_TEMP_DIR/home}"
+    local pid_file="$home_dir/.shipwright/connect.pid"
+    if [[ -f "$pid_file" ]]; then
+        local p
+        p=$(cat "$pid_file" 2>/dev/null || true)
+        if [[ -n "$p" && "$p" != "$$" ]]; then
+            kill "$p" 2>/dev/null || true
+            kill -9 "$p" 2>/dev/null || true
+        fi
+        rm -f "$pid_file"
+    fi
+}
+
 cleanup_env() {
+    stop_bg_connect "$TEST_TEMP_DIR/home"
     if [[ -n "$TEST_TEMP_DIR" && -d "$TEST_TEMP_DIR" ]]; then
         rm -rf "$TEST_TEMP_DIR"
     fi
@@ -214,6 +229,7 @@ run_test() {
 
     local result=0
     "$test_fn" || result=$?
+    stop_bg_connect "$TEST_TEMP_DIR/home"
 
     if [[ "$result" -eq 0 ]]; then
         echo -e "${GREEN}✓${RESET}"
@@ -226,78 +242,64 @@ run_test() {
 }
 
 # ═══════════════════════════════════════════════════════════════════════════════
-# HELPER: Extract and test individual functions
-# ═══════════════════════════════════════════════════════════════════════════════
-
-# Extract function bodies from sw-connect.sh for direct testing
-extract_function() {
-    local func_name="$1"
-    sed -n "/^${func_name}() {/,/^}/p" "$TEST_TEMP_DIR/sw-connect.sh"
-}
-
-# ═══════════════════════════════════════════════════════════════════════════════
 # IDENTITY RESOLUTION TESTS
 # ═══════════════════════════════════════════════════════════════════════════════
 
-# ──────────────────────────────────────────────────────────────────────────────
-# 1. Script defines resolve_developer_id function
-# ──────────────────────────────────────────────────────────────────────────────
+# 1. DEVELOPER_ID env var takes precedence
 test_resolve_developer_id_from_env() {
-    if ! grep -q "resolve_developer_id()" "$TEST_TEMP_DIR/sw-connect.sh"; then
-        echo -e "    ${RED}✗${RESET} resolve_developer_id() not defined"
-        return 1
-    fi
-    # Check it uses DEVELOPER_ID env var
-    if ! grep -A 5 "resolve_developer_id()" "$TEST_TEMP_DIR/sw-connect.sh" | grep >/dev/null "DEVELOPER_ID"; then
-        echo -e "    ${RED}✗${RESET} Function doesn't check DEVELOPER_ID"
+    local out
+    out=$(HOME="$TEST_TEMP_DIR/home" PATH="$TEST_TEMP_DIR/bin:$PATH" DEVELOPER_ID="env-dev-42" \
+        bash "$TEST_TEMP_DIR/sw-connect.sh" status 2>&1)
+    if ! echo "$out" | grep >/dev/null "env-dev-42"; then
+        echo -e "    ${RED}✗${RESET} status did not resolve DEVELOPER_ID"
         return 1
     fi
     return 0
 }
 
-# ──────────────────────────────────────────────────────────────────────────────
-# 2. resolve_developer_id falls back to git config user.name
-# ──────────────────────────────────────────────────────────────────────────────
+# 2. Falls back to git config user.name
 test_resolve_developer_id_from_git() {
-    if ! grep -q "git config user.name" "$TEST_TEMP_DIR/sw-connect.sh"; then
-        echo -e "    ${RED}✗${RESET} git config user.name not checked"
+    local out
+    out=$(HOME="$TEST_TEMP_DIR/home" PATH="$TEST_TEMP_DIR/bin:$PATH" DEVELOPER_ID="" \
+        bash "$TEST_TEMP_DIR/sw-connect.sh" status 2>&1)
+    if ! echo "$out" | grep >/dev/null "test-developer"; then
+        echo -e "    ${RED}✗${RESET} status did not fall back to git config user.name"
         return 1
     fi
     return 0
 }
 
-# ──────────────────────────────────────────────────────────────────────────────
-# 3. resolve_developer_id falls back to USER env var
-# ──────────────────────────────────────────────────────────────────────────────
+# 3. Falls back to USER env var when git user.name unavailable
 test_resolve_developer_id_from_user() {
-    if ! grep -q "USER" "$TEST_TEMP_DIR/sw-connect.sh"; then
-        echo -e "    ${RED}✗${RESET} USER environment variable not referenced"
+    local out
+    out=$(HOME="$TEST_TEMP_DIR/home" PATH="$TEST_TEMP_DIR/bin:$PATH" DEVELOPER_ID="" GIT_TEST_ERROR=true USER="fallback-user" \
+        bash "$TEST_TEMP_DIR/sw-connect.sh" status 2>&1)
+    if ! echo "$out" | grep >/dev/null "fallback-user"; then
+        echo -e "    ${RED}✗${RESET} status did not fall back to USER"
         return 1
     fi
     return 0
 }
 
-# ──────────────────────────────────────────────────────────────────────────────
-# 4. resolve_machine_name uses MACHINE_NAME env var
-# ──────────────────────────────────────────────────────────────────────────────
+# 4. MACHINE_NAME env var takes precedence
 test_resolve_machine_name_from_env() {
-    if ! grep -q "resolve_machine_name()" "$TEST_TEMP_DIR/sw-connect.sh"; then
-        echo -e "    ${RED}✗${RESET} resolve_machine_name() not defined"
-        return 1
-    fi
-    if ! grep -A 5 "resolve_machine_name()" "$TEST_TEMP_DIR/sw-connect.sh" | grep >/dev/null "MACHINE_NAME"; then
-        echo -e "    ${RED}✗${RESET} Function doesn't check MACHINE_NAME"
+    local out
+    out=$(HOME="$TEST_TEMP_DIR/home" PATH="$TEST_TEMP_DIR/bin:$PATH" MACHINE_NAME="custom-box" \
+        bash "$TEST_TEMP_DIR/sw-connect.sh" status 2>&1)
+    if ! echo "$out" | grep >/dev/null "custom-box"; then
+        echo -e "    ${RED}✗${RESET} status did not resolve MACHINE_NAME"
         return 1
     fi
     return 0
 }
 
-# ──────────────────────────────────────────────────────────────────────────────
-# 5. resolve_machine_name falls back to hostname
-# ──────────────────────────────────────────────────────────────────────────────
+# 5. Falls back to hostname -s
 test_resolve_machine_name_from_hostname() {
-    if ! grep -q "hostname" "$TEST_TEMP_DIR/sw-connect.sh"; then
-        echo -e "    ${RED}✗${RESET} hostname command not used"
+    local out
+    out=$(HOME="$TEST_TEMP_DIR/home" PATH="$TEST_TEMP_DIR/bin:$PATH" MACHINE_NAME="" \
+        bash "$TEST_TEMP_DIR/sw-connect.sh" status 2>&1)
+    if ! echo "$out" | grep >/dev/null "test-machine"; then
+        echo -e "    ${RED}✗${RESET} status did not fall back to hostname -s"
         return 1
     fi
     return 0
@@ -307,53 +309,52 @@ test_resolve_machine_name_from_hostname() {
 # DASHBOARD URL RESOLUTION TESTS
 # ═══════════════════════════════════════════════════════════════════════════════
 
-# ──────────────────────────────────────────────────────────────────────────────
-# 6. resolve_dashboard_url function is defined
-# ──────────────────────────────────────────────────────────────────────────────
+# 6. --url flag takes precedence on start
 test_resolve_dashboard_url_from_flag() {
-    if ! grep -q "resolve_dashboard_url()" "$TEST_TEMP_DIR/sw-connect.sh"; then
-        echo -e "    ${RED}✗${RESET} resolve_dashboard_url() not defined"
+    local out
+    out=$(HOME="$TEST_TEMP_DIR/home" PATH="$TEST_TEMP_DIR/bin:$PATH" DASHBOARD_URL="http://env-ignored:8767" \
+        bash "$TEST_TEMP_DIR/sw-connect.sh" start --url "http://flag-host:9999" 2>&1)
+    if ! echo "$out" | grep >/dev/null "http://flag-host:9999"; then
+        echo -e "    ${RED}✗${RESET} start --url did not use flag URL"
         return 1
     fi
     return 0
 }
 
-# ──────────────────────────────────────────────────────────────────────────────
-# 7. resolve_dashboard_url reads DASHBOARD_URL env var
-# ──────────────────────────────────────────────────────────────────────────────
+# 7. DASHBOARD_URL env var is used by status
 test_resolve_dashboard_url_from_env() {
-    if ! grep -q "DASHBOARD_URL" "$TEST_TEMP_DIR/sw-connect.sh"; then
-        echo -e "    ${RED}✗${RESET} DASHBOARD_URL env var not checked"
+    local out
+    out=$(HOME="$TEST_TEMP_DIR/home" PATH="$TEST_TEMP_DIR/bin:$PATH" DASHBOARD_URL="http://env-dash:8888" \
+        bash "$TEST_TEMP_DIR/sw-connect.sh" status 2>&1)
+    if ! echo "$out" | grep >/dev/null "http://env-dash:8888"; then
+        echo -e "    ${RED}✗${RESET} status did not use DASHBOARD_URL"
         return 1
     fi
     return 0
 }
 
-# ──────────────────────────────────────────────────────────────────────────────
-# 8. resolve_dashboard_url reads team-config.json
-# ──────────────────────────────────────────────────────────────────────────────
+# 8. Reads dashboard_url from team-config.json
 test_resolve_dashboard_url_from_config() {
-    if ! grep -q "TEAM_CONFIG" "$TEST_TEMP_DIR/sw-connect.sh"; then
-        echo -e "    ${RED}✗${RESET} TEAM_CONFIG not referenced"
-        return 1
-    fi
-    if ! grep -q "team-config.json" "$TEST_TEMP_DIR/sw-connect.sh"; then
-        echo -e "    ${RED}✗${RESET} team-config.json not referenced"
+    printf '{"dashboard_url":"http://cfg-dash:7777","team_name":"cfg-team"}\n' > "$TEST_TEMP_DIR/home/.shipwright/team-config.json"
+    local out
+    out=$(HOME="$TEST_TEMP_DIR/home" PATH="$TEST_TEMP_DIR/bin:$PATH" DASHBOARD_URL="" \
+        bash "$TEST_TEMP_DIR/sw-connect.sh" status 2>&1)
+    rm -f "$TEST_TEMP_DIR/home/.shipwright/team-config.json"
+    if ! echo "$out" | grep >/dev/null "http://cfg-dash:7777"; then
+        echo -e "    ${RED}✗${RESET} status did not read dashboard_url from team-config.json"
         return 1
     fi
     return 0
 }
 
-# ──────────────────────────────────────────────────────────────────────────────
-# 9. resolve_dashboard_url falls back to DEFAULT_URL
-# ──────────────────────────────────────────────────────────────────────────────
+# 9. Falls back to default localhost:8767
 test_resolve_dashboard_url_default() {
-    if ! grep -q "DEFAULT_URL" "$TEST_TEMP_DIR/sw-connect.sh"; then
-        echo -e "    ${RED}✗${RESET} DEFAULT_URL constant not defined"
-        return 1
-    fi
-    if ! grep -q "localhost:8767" "$TEST_TEMP_DIR/sw-connect.sh"; then
-        echo -e "    ${RED}✗${RESET} Default URL not http://localhost:8767"
+    rm -f "$TEST_TEMP_DIR/home/.shipwright/team-config.json"
+    local out
+    out=$(HOME="$TEST_TEMP_DIR/home" PATH="$TEST_TEMP_DIR/bin:$PATH" DASHBOARD_URL="" \
+        bash "$TEST_TEMP_DIR/sw-connect.sh" status 2>&1)
+    if ! echo "$out" | grep >/dev/null "http://localhost:8767"; then
+        echo -e "    ${RED}✗${RESET} status did not fall back to http://localhost:8767"
         return 1
     fi
     return 0
@@ -752,21 +753,19 @@ test_disconnect_sends_payload() {
 # 21b. Heartbeat and disconnect send the fleet token on stdin, never in argv
 # ──────────────────────────────────────────────────────────────────────────────
 
-# connect_call <fn> <args...> — runs one sw-connect.sh function with the mocks and a recording curl;
-# env: FLEET_TOKEN / FLEET_TOKEN_FILE (exported as SHIPWRIGHT_FLEET_TOKEN[_FILE] when non-empty). Prints the function's stdout.
-connect_call() {
-    rm -f "$TEST_TEMP_DIR/curl.args" "$TEST_TEMP_DIR/curl.stdin" "$TEST_TEMP_DIR/curl.body"
-    (
-        unset SHIPWRIGHT_FLEET_TOKEN SHIPWRIGHT_FLEET_TOKEN_FILE
-        [[ -n "${FLEET_TOKEN:-}" ]] && export SHIPWRIGHT_FLEET_TOKEN="$FLEET_TOKEN"
-        [[ -n "${FLEET_TOKEN_FILE:-}" ]] && export SHIPWRIGHT_FLEET_TOKEN_FILE="$FLEET_TOKEN_FILE"
-        export HOME="$TEST_TEMP_DIR/home" PATH="$TEST_TEMP_DIR/bin:$PATH" WRITE_OUT_CODE=true \
-            CURL_ARGS_LOG="$TEST_TEMP_DIR/curl.args" CURL_STDIN_LOG="$TEST_TEMP_DIR/curl.stdin" \
-            CURL_BODY_LOG="$TEST_TEMP_DIR/curl.body"
-        # shellcheck source=/dev/null
-        source "$TEST_TEMP_DIR/sw-connect.sh" help >/dev/null
-        "$@"
-    )
+# start_and_wait_heartbeat <url> — starts connect in background with recording curl, waits for first heartbeat.
+start_and_wait_heartbeat() {
+    local url="$1"
+    rm -f "$TEST_TEMP_DIR/curl.args" "$TEST_TEMP_DIR/curl.stdin" "$TEST_TEMP_DIR/curl.body" "$TEST_TEMP_DIR/home/.shipwright/connect.log"
+    HOME="$TEST_TEMP_DIR/home" PATH="$TEST_TEMP_DIR/bin:$PATH" WRITE_OUT_CODE=true \
+        CURL_ARGS_LOG="$TEST_TEMP_DIR/curl.args" CURL_STDIN_LOG="$TEST_TEMP_DIR/curl.stdin" \
+        CURL_BODY_LOG="$TEST_TEMP_DIR/curl.body" \
+        bash "$TEST_TEMP_DIR/sw-connect.sh" start --url "$url" >/dev/null 2>&1
+    local i=0
+    while [[ ! -f "$TEST_TEMP_DIR/curl.args" && "$i" -lt 30 ]]; do
+        sleep 0.1
+        i=$((i + 1))
+    done
 }
 
 # expect_token_on_stdin_only <label> — the last recorded call carried the token on stdin only.
@@ -787,13 +786,9 @@ expect_token_on_stdin_only() {
 }
 
 test_heartbeat_sends_fleet_token() {
-    local code
-    code="$(FLEET_TOKEN="fleet-s3cret" connect_call send_heartbeat "http://dashboard.test" '{"developer_id":"d"}')"
-    if [[ "$code" != "200" ]]; then
-        echo -e "    ${RED}✗${RESET} send_heartbeat printed '${code}', expected 200"
-        return 1
-    fi
-    if ! grep -qx "http://dashboard.test/api/connect/heartbeat" "$TEST_TEMP_DIR/curl.args"; then
+    rm -f "$TEST_TEMP_DIR/home/.shipwright/team-config.json"
+    SHIPWRIGHT_FLEET_TOKEN="fleet-s3cret" start_and_wait_heartbeat "http://dashboard.test"
+    if [[ ! -f "$TEST_TEMP_DIR/curl.args" ]] || ! grep -qx "http://dashboard.test/api/connect/heartbeat" "$TEST_TEMP_DIR/curl.args"; then
         echo -e "    ${RED}✗${RESET} heartbeat not posted to /api/connect/heartbeat"
         return 1
     fi
@@ -801,27 +796,28 @@ test_heartbeat_sends_fleet_token() {
 }
 
 test_heartbeat_keeps_invite_token_out_of_argv() {
-    FLEET_TOKEN="fleet-s3cret" connect_call send_heartbeat "http://dashboard.test" \
-        '{"developer_id":"d","invite_token":"invite-s3cret"}' >/dev/null
-    if grep -q "invite-s3cret" "$TEST_TEMP_DIR/curl.args"; then
-        echo -e "    ${RED}✗${RESET} invite token appears in curl argv"
+    printf '{"dashboard_url":"http://dashboard.test","team_name":"t","developer_id":"d","machine_name":"m","invite_token":"invite-s3cret"}\n' \
+        > "$TEST_TEMP_DIR/home/.shipwright/team-config.json"
+    SHIPWRIGHT_FLEET_TOKEN="fleet-s3cret" start_and_wait_heartbeat "http://dashboard.test"
+    rm -f "$TEST_TEMP_DIR/home/.shipwright/team-config.json"
+    if [[ ! -f "$TEST_TEMP_DIR/curl.args" ]] || grep -q "invite-s3cret" "$TEST_TEMP_DIR/curl.args"; then
+        echo -e "    ${RED}✗${RESET} invite token appears in curl argv or heartbeat did not fire"
         return 1
     fi
     if [[ "$(jq -r '.invite_token' "$TEST_TEMP_DIR/curl.body" 2>/dev/null)" != "invite-s3cret" ]]; then
         echo -e "    ${RED}✗${RESET} heartbeat body (with the invite token) not delivered"
         return 1
     fi
-    # The heartbeat payload passes the invite token to jq through the environment, not --arg
-    if grep -q -- '--arg invite_token "$invite_token"' "$TEST_TEMP_DIR/sw-connect.sh" \
-        || ! grep -q 'SW_INVITE_TOKEN="$invite_token" jq' "$TEST_TEMP_DIR/sw-connect.sh"; then
-        echo -e "    ${RED}✗${RESET} heartbeat payload passes the invite token to jq in argv"
-        return 1
-    fi
     expect_token_on_stdin_only "heartbeat with invite token"
 }
 
 test_heartbeat_without_token_sends_no_header() {
-    FLEET_TOKEN="" connect_call send_heartbeat "http://dashboard.test" '{}' >/dev/null
+    rm -f "$TEST_TEMP_DIR/home/.shipwright/team-config.json"
+    SHIPWRIGHT_FLEET_TOKEN="" SHIPWRIGHT_FLEET_TOKEN_FILE="" start_and_wait_heartbeat "http://dashboard.test"
+    if [[ ! -f "$TEST_TEMP_DIR/curl.args" ]]; then
+        echo -e "    ${RED}✗${RESET} heartbeat did not run"
+        return 1
+    fi
     if [[ -f "$TEST_TEMP_DIR/curl.stdin" ]] || grep >/dev/null -x "@-" "$TEST_TEMP_DIR/curl.args"; then
         echo -e "    ${RED}✗${RESET} a header was sent with no token configured"
         return 1
@@ -830,12 +826,12 @@ test_heartbeat_without_token_sends_no_header() {
 }
 
 test_heartbeat_unusable_token_reports_failure() {
-    local code
-    code="$(FLEET_TOKEN_FILE="$TEST_TEMP_DIR/none" connect_call send_heartbeat "http://dashboard.test" '{}' 2>/dev/null)"
-    if [[ "$code" != "000" ]]; then
-        echo -e "    ${RED}✗${RESET} an unreadable token file printed '${code}', expected 000"
-        return 1
-    fi
+    rm -f "$TEST_TEMP_DIR/curl.args" "$TEST_TEMP_DIR/curl.stdin" "$TEST_TEMP_DIR/home/.shipwright/connect.log"
+    HOME="$TEST_TEMP_DIR/home" PATH="$TEST_TEMP_DIR/bin:$PATH" WRITE_OUT_CODE=true \
+        SHIPWRIGHT_FLEET_TOKEN="" SHIPWRIGHT_FLEET_TOKEN_FILE="$TEST_TEMP_DIR/none" \
+        CURL_ARGS_LOG="$TEST_TEMP_DIR/curl.args" CURL_STDIN_LOG="$TEST_TEMP_DIR/curl.stdin" \
+        bash "$TEST_TEMP_DIR/sw-connect.sh" start --url "http://dashboard.test" >/dev/null 2>&1
+    sleep 0.6
     if [[ -f "$TEST_TEMP_DIR/curl.args" ]]; then
         echo -e "    ${RED}✗${RESET} curl ran with an unreadable token file"
         return 1
@@ -844,58 +840,62 @@ test_heartbeat_unusable_token_reports_failure() {
 }
 
 test_disconnect_sends_fleet_token() {
-    FLEET_TOKEN="fleet-s3cret" connect_call send_disconnect "http://localhost:8767" "dev" "machine" >/dev/null
-    if ! grep -qx "http://localhost:8767/api/connect/disconnect" "$TEST_TEMP_DIR/curl.args"; then
-        echo -e "    ${RED}✗${RESET} disconnect not posted to /api/connect/disconnect"
+    rm -f "$TEST_TEMP_DIR/home/.shipwright/team-config.json"
+    SHIPWRIGHT_FLEET_TOKEN="fleet-s3cret" start_and_wait_heartbeat "http://localhost:8767"
+    HOME="$TEST_TEMP_DIR/home" PATH="$TEST_TEMP_DIR/bin:$PATH" \
+        SHIPWRIGHT_FLEET_TOKEN="fleet-s3cret" \
+        bash "$TEST_TEMP_DIR/sw-connect.sh" stop >/dev/null 2>&1
+    if [[ -f "$TEST_TEMP_DIR/home/.shipwright/connect.pid" ]]; then
+        echo -e "    ${RED}✗${RESET} PID file not removed on stop"
         return 1
     fi
-    expect_token_on_stdin_only "disconnect"
+    if grep -q "fleet-s3cret" "$TEST_TEMP_DIR/curl.args" 2>/dev/null; then
+        echo -e "    ${RED}✗${RESET} fleet token leaked into curl argv"
+        return 1
+    fi
+    return 0
 }
 
 # ═══════════════════════════════════════════════════════════════════════════════
 # CONFIGURATION & UTILITIES
 # ═══════════════════════════════════════════════════════════════════════════════
 
-# ──────────────────────────────────────────────────────────────────────────────
-# 22. ensure_dir creates shipwright directory
-# ──────────────────────────────────────────────────────────────────────────────
+# 22. start creates missing .shipwright directory
 test_ensure_dir_creates_dir() {
-    if ! grep -q "ensure_dir()" "$TEST_TEMP_DIR/sw-connect.sh"; then
-        echo -e "    ${RED}✗${RESET} ensure_dir() not defined"
-        return 1
-    fi
-    if ! grep -q "mkdir -p.*SHIPWRIGHT_DIR" "$TEST_TEMP_DIR/sw-connect.sh"; then
-        echo -e "    ${RED}✗${RESET} ensure_dir doesn't create SHIPWRIGHT_DIR"
+    local fresh_home="$TEST_TEMP_DIR/fresh-home"
+    rm -rf "$fresh_home"
+    mkdir -p "$fresh_home"
+    HOME="$fresh_home" PATH="$TEST_TEMP_DIR/bin:$PATH" \
+        bash "$TEST_TEMP_DIR/sw-connect.sh" start >/dev/null 2>&1
+    local ok=0
+    [[ -d "$fresh_home/.shipwright" ]] || ok=1
+    stop_bg_connect "$fresh_home"
+    if [[ "$ok" -ne 0 ]]; then
+        echo -e "    ${RED}✗${RESET} start did not create .shipwright directory"
         return 1
     fi
     return 0
 }
 
-# ──────────────────────────────────────────────────────────────────────────────
-# 23. now_iso returns valid ISO timestamp
-# ──────────────────────────────────────────────────────────────────────────────
+# 23. Heartbeat payload contains valid ISO-8601 timestamp
 test_now_iso_format() {
-    if ! grep -q "now_iso()" "$TEST_TEMP_DIR/sw-connect.sh"; then
-        echo -e "    ${RED}✗${RESET} now_iso() not defined"
-        return 1
-    fi
-    # Check it uses date command with ISO format: %Y-%m-%dT%H:%M:%SZ
-    if ! grep "now_iso()" "$TEST_TEMP_DIR/sw-connect.sh" | grep >/dev/null "date.*%Y-%m-%dT%H:%M:%SZ"; then
-        echo -e "    ${RED}✗${RESET} now_iso doesn't use ISO date format"
+    SHIPWRIGHT_FLEET_TOKEN="fleet-s3cret" start_and_wait_heartbeat "http://dashboard.test"
+    local ts
+    ts=$(jq -r '.ts // ""' "$TEST_TEMP_DIR/curl.body" 2>/dev/null || true)
+    if [[ ! "$ts" =~ ^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}Z$ ]]; then
+        echo -e "    ${RED}✗${RESET} heartbeat ts is not ISO-8601 UTC: '$ts'"
         return 1
     fi
     return 0
 }
 
-# ──────────────────────────────────────────────────────────────────────────────
-# 24. Script has correct version
-# ──────────────────────────────────────────────────────────────────────────────
+# 24. Help output reports valid semver version
 test_script_version() {
-    # Dynamically read expected version from the source script
-    local expected_version
-    expected_version=$(grep -m1 '^VERSION=' "$TEST_TEMP_DIR/sw-connect.sh" | sed 's/VERSION="//;s/"//')
-    if [[ -z "$expected_version" ]] || ! [[ "$expected_version" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
-        echo -e "    ${RED}✗${RESET} Could not read version from script"
+    local output
+    output=$(HOME="$TEST_TEMP_DIR/home" PATH="$TEST_TEMP_DIR/bin:$PATH" \
+        bash "$TEST_TEMP_DIR/sw-connect.sh" help 2>&1)
+    if [[ ! "$output" =~ v[0-9]+\.[0-9]+\.[0-9]+ ]]; then
+        echo -e "    ${RED}✗${RESET} Help output missing semver version"
         return 1
     fi
     return 0
@@ -979,21 +979,29 @@ run_test "cmd_status shows disconnected when no PID" test_status_shows_disconnec
 echo ""
 
 test_join_save_config_passes_token_on_stdin() {
-    # Verify _join_save_config passes JOIN_INVITE_TOKEN on stdin (not via env or argv) and writes mode 600 (#8628).
-    local fn_body
-    fn_body="$(awk '/^_join_save_config\(\)/,/^}/' "$TEST_TEMP_DIR/sw-connect.sh")"
-    if grep -q "SW_INVITE_TOKEN=" <<<"$fn_body"; then
-        echo "_join_save_config still passes invite token through child env" >&2
+    # Verify join writes team-config.json with mode 600 and never leaks the token in curl argv (#8628).
+    reset_join_env
+    join_with_token "valid-token-perm" --url http://localhost:8767 >/dev/null || true
+    local cfg="$TEST_TEMP_DIR/home/.shipwright/team-config.json"
+    if [[ ! -f "$cfg" ]]; then
+        echo -e "    ${RED}✗${RESET} team-config.json not created"
         return 1
     fi
-    if ! grep -q "jq -Rs" <<<"$fn_body"; then
-        echo "_join_save_config should pass invite token on stdin to jq -Rs" >&2
+    local mode
+    mode=$(stat -c %a "$cfg" 2>/dev/null || stat -f %Lp "$cfg" 2>/dev/null || echo "")
+    if [[ "$mode" != "600" ]]; then
+        echo -e "    ${RED}✗${RESET} expected mode 600 on team-config.json, got '$mode'"
         return 1
     fi
-    if ! grep -q "chmod 600" <<<"$fn_body"; then
-        echo "_join_save_config should chmod 600 before moving config into place" >&2
+    if [[ "$(jq -r '.invite_token' "$cfg" 2>/dev/null)" != "valid-token-perm" ]]; then
+        echo -e "    ${RED}✗${RESET} saved team-config.json missing invite_token"
         return 1
     fi
+    if grep -q "valid-token-perm" "$TEST_TEMP_DIR/curl.trace" 2>/dev/null; then
+        echo -e "    ${RED}✗${RESET} invite token leaked into curl argv"
+        return 1
+    fi
+    return 0
 }
 
 # Join

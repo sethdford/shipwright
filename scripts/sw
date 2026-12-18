@@ -412,7 +412,7 @@ main() {
             exec "$SCRIPT_DIR/sw-webhook.sh" "$@"
             ;;
         connect)
-            exec "$SCRIPT_DIR/sw-connect.sh" "$@"
+            run_ts connect "$@"
             ;;
         remote)
             exec "$SCRIPT_DIR/sw-remote.sh" "$@"

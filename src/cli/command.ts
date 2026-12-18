@@ -7,7 +7,12 @@ import type {
   StewardPorts,
 } from "../contexts/delivery";
 import type { RepoDocs } from "../contexts/governance";
-import type { ChecksPort, CiWorkflowPort, PrLifecyclePort } from "../contexts/integrations";
+import type {
+  ChecksPort,
+  CiWorkflowPort,
+  ConnectPort,
+  PrLifecyclePort,
+} from "../contexts/integrations";
 import type {
   CostStore,
   LineChannel,
@@ -99,6 +104,8 @@ export interface CommandContext {
   readonly evidence: () => EvidencePort;
   /** Automatic tmux pane and team directory cleanup ports for `shipwright reaper`, built on first call. */
   readonly reaper: () => ReaperPort;
+  /** Dashboard sync and team join ports for `shipwright connect`, built on first call. */
+  readonly connect: () => ConnectPort;
 }
 
 /** Metadata is the single source for help text and docs/reference/cli.md. */

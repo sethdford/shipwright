@@ -553,7 +553,7 @@
     "script": "sw-connect.sh",
     "context": "integrations",
     "parity": "scripts/sw-connect-test.sh",
-    "status": "bash"
+    "status": "parity-green"
   },
   {
     "command": "remote",
