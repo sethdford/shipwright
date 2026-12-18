@@ -28,6 +28,7 @@ export {
 } from "./application/holdout-harness";
 export { runMutate } from "./application/mutate";
 export { type ProofReport, type ProofRequest, runProof } from "./application/proof";
+export { type ReviewRerunIO, runReviewRerun } from "./application/review-rerun";
 export { buildScorecard, type ScorecardReport } from "./application/scorecard";
 export type { LabelSummary } from "./application/verifier-labels";
 export {
@@ -201,6 +202,7 @@ export {
   signTestP,
   type Vetoes,
 } from "./domain/ratchet";
+export { DEFAULT_RERUN_MARKER } from "./domain/review-rerun";
 export type { ScoreRecord } from "./domain/score-log";
 export {
   computeScorecard,
@@ -270,3 +272,4 @@ export type {
   StartOutcome,
   StartRequest,
 } from "./proof-ports";
+export type { ReviewCheckRun, ReviewRerunPort } from "./review-rerun-ports";

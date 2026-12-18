@@ -38,6 +38,7 @@ import type {
   MutationPort,
   ProofPorts,
   QualityPorts,
+  ReviewRerunPort,
   VerifierPorts,
 } from "../contexts/quality";
 import type { ReaperPort } from "../contexts/teams";
@@ -129,6 +130,8 @@ export interface CommandContext {
   readonly diffVerify: () => DiffVerifyPort;
   /** Orphaned session, artifact, and branch cleanup ports for `shipwright cleanup`. */
   readonly cleanup: () => CleanupPort;
+  /** Canonical SHA-deduped PR review rerun ports for `shipwright review-rerun`. */
+  readonly reviewRerun: () => ReviewRerunPort;
 }
 
 /** Metadata is the single source for help text and docs/reference/cli.md. */

@@ -455,9 +455,7 @@ main() {
         replay)
             exec "$SCRIPT_DIR/sw-replay.sh" "$@"
             ;;
-        review-rerun|rr)
-            exec "$SCRIPT_DIR/sw-review-rerun.sh" "$@"
-            ;;
+        review-rerun|rr) run_ts review-rerun "$@" ;;
         scale) retired_command "scale" "shipwright daemon (WorkQueue pool concurrency)" ;;
         swarm) retired_command "swarm" "SDK subagents via shipwright pipeline" ;;
         dora)

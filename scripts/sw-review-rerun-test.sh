@@ -62,10 +62,10 @@ case "${1:-}" in
                     exit 0
                 fi
                 # gh pr view N --json comments --jq '.comments[].body' or --jq '.headRefOid'
-                if [[ -n "${MOCK_GH_PR_VIEW_BODIES:-}" ]]; then
-                    printf '%s' "$MOCK_GH_PR_VIEW_BODIES"
-                elif grep -q "headRefOid" <<< "$*" 2>/dev/null; then
+                if grep -q "headRefOid" <<< "$*" 2>/dev/null; then
                     printf '%s' "${MOCK_GH_HEAD_SHA:-abc123def}"
+                elif [[ -n "${MOCK_GH_PR_VIEW_BODIES:-}" ]]; then
+                    printf '%s' "$MOCK_GH_PR_VIEW_BODIES"
                 else
                     printf 'no marker'
                 fi
@@ -125,138 +125,109 @@ run_test() {
 }
 
 # ═══════════════════════════════════════════════════════════════════════════════
-# TESTS — Source and test sw-review-rerun.sh functions
-# sw-review-rerun has: get_rerun_marker, rerun_already_requested, request_rerun,
-# check_rerun_state. Main is invoked when run as script.
+# TESTS — Behavioral CLI tests for shipwright review-rerun (bash & TS parity)
 # ═══════════════════════════════════════════════════════════════════════════════
 
-test_sources_correctly() {
-    (
-        export REPO_DIR="$REPO_DIR"
-        source "$SCRIPT_DIR/sw-review-rerun.sh"
-        type get_rerun_marker >/dev/null 2>&1 || return 1
-        type rerun_already_requested >/dev/null 2>&1 || return 1
-        type request_rerun >/dev/null 2>&1 || return 1
-        type check_rerun_state >/dev/null 2>&1 || return 1
-    )
-}
-
-test_get_rerun_marker_default() {
+test_default_marker_in_posted_comment() {
+    : > "$GH_CALLS_FILE"
     rm -f "$REPO_DIR/config/policy.json"
-    marker=$(export REPO_DIR="$REPO_DIR"; source "$SCRIPT_DIR/sw-review-rerun.sh" 2>/dev/null; get_rerun_marker)
-    [[ "$marker" == *"shipwright-review-rerun"* ]] || return 1
+    MOCK_GH_PR_VIEW_BODIES='random comment' bash "$SCRIPT_DIR/sw-review-rerun.sh" request 1 aaaa1111 >/dev/null 2>&1 || return 1
+    grep -q "shipwright-review-rerun" "$GH_CALLS_FILE" 2>/dev/null || return 1
 }
 
-test_get_rerun_marker_from_policy() {
+test_custom_marker_from_policy() {
+    : > "$GH_CALLS_FILE"
     mkdir -p "$REPO_DIR/config"
     echo '{"codeReviewAgent":{"rerunMarker":"<!-- custom-marker -->"}}' > "$REPO_DIR/config/policy.json"
-    marker=$(export REPO_DIR="$REPO_DIR"; source "$SCRIPT_DIR/sw-review-rerun.sh" 2>/dev/null; get_rerun_marker)
-    [[ "$marker" == *"custom-marker"* ]] || return 1
+    MOCK_GH_PR_VIEW_BODIES='random comment' bash "$SCRIPT_DIR/sw-review-rerun.sh" request 1 bbbb2222 >/dev/null 2>&1 || return 1
+    grep -q "custom-marker" "$GH_CALLS_FILE" 2>/dev/null || return 1
 }
 
-test_rerun_already_requested_true() {
+test_check_reports_already_requested() {
     rm -f "$REPO_DIR/config/policy.json"
-    (
-        export REPO_DIR="$REPO_DIR"
-        export MOCK_GH_PR_VIEW_BODIES='<!-- shipwright-review-rerun -->
-
+    local output
+    output=$(MOCK_GH_HEAD_SHA="abc123def" MOCK_GH_PR_VIEW_BODIES='<!-- shipwright-review-rerun -->
 **Review Rerun Requested**
-
 sha:abc123def
-
----'
-        source "$SCRIPT_DIR/sw-review-rerun.sh"
-        rerun_already_requested "1" "abc123def"
-    )
+---' bash "$SCRIPT_DIR/sw-review-rerun.sh" check 1 2>&1) || return 1
+    echo "$output" | grep >/dev/null "already requested" || return 1
+    echo "$output" | grep >/dev/null "head_sha=abc123def" || return 1
 }
 
-test_rerun_already_requested_false() {
-    (
-        export REPO_DIR="$REPO_DIR"
-        export MOCK_GH_PR_VIEW_BODIES='Some other comment'
-        source "$SCRIPT_DIR/sw-review-rerun.sh"
-        ! rerun_already_requested "1" "abc123def"
-    )
-}
-
-test_rerun_different_comments_different_shas() {
+test_check_reports_not_requested() {
     rm -f "$REPO_DIR/config/policy.json"
-    # SHA abc123: already requested
-    # SHA xyz789: not requested
-    (
-        export REPO_DIR="$REPO_DIR"
-        export MOCK_GH_PR_VIEW_BODIES='<!-- shipwright-review-rerun -->
+    local output
+    output=$(MOCK_GH_HEAD_SHA="abc123def" MOCK_GH_PR_VIEW_BODIES='Some other comment' bash "$SCRIPT_DIR/sw-review-rerun.sh" check 1 2>&1) || return 1
+    echo "$output" | grep >/dev/null "No rerun requested" || return 1
+    echo "$output" | grep >/dev/null "head_sha=abc123def" || return 1
+}
 
+test_different_shas_dedup_independently() {
+    rm -f "$REPO_DIR/config/policy.json"
+    local bodies='<!-- shipwright-review-rerun -->
 sha:abc123
-
 ---'
-        source "$SCRIPT_DIR/sw-review-rerun.sh"
-        rerun_already_requested "1" "abc123" || return 1
-        ! rerun_already_requested "1" "xyz789" || return 1
-    )
+    : > "$GH_CALLS_FILE"
+    MOCK_GH_PR_VIEW_BODIES="$bodies" bash "$SCRIPT_DIR/sw-review-rerun.sh" request 1 abc123 >/dev/null 2>&1 || return 1
+    ! grep -q "pr comment" "$GH_CALLS_FILE" 2>/dev/null || return 1
+
+    : > "$GH_CALLS_FILE"
+    MOCK_GH_PR_VIEW_BODIES="$bodies" bash "$SCRIPT_DIR/sw-review-rerun.sh" request 1 xyz789 >/dev/null 2>&1 || return 1
+    grep -q "pr comment" "$GH_CALLS_FILE" 2>/dev/null || return 1
 }
 
 test_request_rerun_missing_pr_number() {
     local output
-    output=$(export REPO_DIR="$REPO_DIR"; source "$SCRIPT_DIR/sw-review-rerun.sh" 2>/dev/null; request_rerun "" "abc123" 2>&1) || true
+    output=$(bash "$SCRIPT_DIR/sw-review-rerun.sh" request "" "abc123" 2>&1) || true
     echo "$output" | grep >/dev/null "Usage\|pr_number\|Missing" || return 1
 }
 
 test_request_rerun_missing_sha() {
     local output
-    output=$(export REPO_DIR="$REPO_DIR"; source "$SCRIPT_DIR/sw-review-rerun.sh" 2>/dev/null; request_rerun "42" "" 2>&1) || true
+    output=$(bash "$SCRIPT_DIR/sw-review-rerun.sh" request "42" "" 2>&1) || true
     echo "$output" | grep >/dev/null "Usage\|head_sha\|Missing" || return 1
 }
 
 test_request_rerun_skips_when_already_requested() {
     : > "$GH_CALLS_FILE"
     rm -f "$REPO_DIR/config/policy.json"
-    (
-        export REPO_DIR="$REPO_DIR"
-        export MOCK_GH_PR_VIEW_BODIES='<!-- shipwright-review-rerun -->
+    MOCK_GH_PR_VIEW_BODIES='<!-- shipwright-review-rerun -->
 
 sha:abc12345
 
----'
-        export GH_CALLS_FILE="$GH_CALLS_FILE"
-        source "$SCRIPT_DIR/sw-review-rerun.sh"
-        request_rerun "1" "abc12345" 2>/dev/null
-    )
+---' bash "$SCRIPT_DIR/sw-review-rerun.sh" request 1 abc12345 >/dev/null 2>&1 || return 1
     ! grep -q "pr comment" "$GH_CALLS_FILE" 2>/dev/null || return 1
 }
 
 test_request_rerun_posts_when_not_requested() {
     : > "$GH_CALLS_FILE"
-    (
-        export REPO_DIR="$REPO_DIR"
-        export MOCK_GH_PR_VIEW_BODIES='random comment'
-        export GH_CALLS_FILE="$GH_CALLS_FILE"
-        source "$SCRIPT_DIR/sw-review-rerun.sh"
-        request_rerun "1" "deadbeef123" 2>/dev/null
-    )
+    rm -f "$REPO_DIR/config/policy.json"
+    MOCK_GH_PR_VIEW_BODIES='random comment' bash "$SCRIPT_DIR/sw-review-rerun.sh" request 1 deadbeef123 >/dev/null 2>&1 || return 1
     grep -q "pr comment" "$GH_CALLS_FILE" 2>/dev/null || return 1
 }
 
 test_request_rerun_gh_failure_graceful() {
     local output
-    output=$(export REPO_DIR="$REPO_DIR" MOCK_GH_PR_VIEW_BODIES='other' MOCK_GH_FAIL=1; source "$SCRIPT_DIR/sw-review-rerun.sh" 2>/dev/null; request_rerun "1" "abc123" 2>&1) || true
+    output=$(MOCK_GH_PR_VIEW_BODIES='other' MOCK_GH_FAIL=1 bash "$SCRIPT_DIR/sw-review-rerun.sh" request 1 failsha123 2>&1) || true
     echo "$output" | grep >/dev/null "Failed\|error\|Error" || return 1
 }
 
 test_check_rerun_state_missing_pr() {
     local output
-    output=$(export REPO_DIR="$REPO_DIR"; source "$SCRIPT_DIR/sw-review-rerun.sh" 2>/dev/null; check_rerun_state "" 2>&1) || true
+    output=$(bash "$SCRIPT_DIR/sw-review-rerun.sh" check "" 2>&1) || true
     echo "$output" | grep >/dev/null "Could not get head SHA\|error\|Usage" || return 1
 }
 
 test_main_help() {
+    local output
     output=$(bash "$SCRIPT_DIR/sw-review-rerun.sh" help 2>&1)
     echo "$output" | grep >/dev/null "request\|check\|wait" || return 1
 }
 
 test_main_unknown_subcommand() {
-    # shellcheck disable=SC2034
+    local output ec=0
     output=$(bash "$SCRIPT_DIR/sw-review-rerun.sh" unknown_cmd 2>&1) || ec=$?
+    [[ "$ec" -ne 0 ]] || return 1
     echo "$output" | grep >/dev/null "Unknown\|unknown" || return 1
 }
 
@@ -267,7 +238,7 @@ test_main_unknown_subcommand() {
 main() {
     echo ""
     echo -e "${CYAN}${BOLD}╔═══════════════════════════════════════════════════════════╗${RESET}"
-    echo -e "${CYAN}${BOLD}║  shipwright review-rerun — Test Suite (14 tests)          ║${RESET}"
+    echo -e "${CYAN}${BOLD}║  shipwright review-rerun — Test Suite (13 tests)          ║${RESET}"
     echo -e "${CYAN}${BOLD}╚═══════════════════════════════════════════════════════════╝${RESET}"
     echo ""
 
@@ -275,25 +246,24 @@ main() {
     setup_env
     echo ""
 
-    echo -e "${PURPLE}${BOLD}Core functions${RESET}"
-    run_test "Sources correctly and exports expected functions" test_sources_correctly
-    run_test "get_rerun_marker returns default when no policy" test_get_rerun_marker_default
-    run_test "get_rerun_marker reads from policy.json" test_get_rerun_marker_from_policy
+    echo -e "${PURPLE}${BOLD}Policy marker${RESET}"
+    run_test "Default rerun marker used when no policy" test_default_marker_in_posted_comment
+    run_test "Custom rerun marker loaded from policy.json" test_custom_marker_from_policy
     echo ""
 
-    echo -e "${PURPLE}${BOLD}SHA deduplication${RESET}"
-    run_test "rerun_already_requested returns true when marker+sha present" test_rerun_already_requested_true
-    run_test "rerun_already_requested returns false when no marker" test_rerun_already_requested_false
-    run_test "Different SHAs get different dedup results" test_rerun_different_comments_different_shas
-    run_test "request_rerun skips when same SHA already requested" test_request_rerun_skips_when_already_requested
-    run_test "request_rerun posts when SHA not yet requested" test_request_rerun_posts_when_not_requested
+    echo -e "${PURPLE}${BOLD}SHA deduplication & check${RESET}"
+    run_test "check reports already requested when marker+sha present" test_check_reports_already_requested
+    run_test "check reports not requested when no marker" test_check_reports_not_requested
+    run_test "Different SHAs deduplicate independently" test_different_shas_dedup_independently
+    run_test "request skips when same SHA already requested" test_request_rerun_skips_when_already_requested
+    run_test "request posts when SHA not yet requested" test_request_rerun_posts_when_not_requested
     echo ""
 
     echo -e "${PURPLE}${BOLD}Error handling${RESET}"
-    run_test "request_rerun handles missing PR number" test_request_rerun_missing_pr_number
-    run_test "request_rerun handles missing SHA" test_request_rerun_missing_sha
-    run_test "request_rerun handles gh failure gracefully" test_request_rerun_gh_failure_graceful
-    run_test "check_rerun_state handles missing issue number" test_check_rerun_state_missing_pr
+    run_test "request handles missing PR number" test_request_rerun_missing_pr_number
+    run_test "request handles missing SHA" test_request_rerun_missing_sha
+    run_test "request handles gh failure gracefully" test_request_rerun_gh_failure_graceful
+    run_test "check handles missing PR number" test_check_rerun_state_missing_pr
     echo ""
 
     echo -e "${PURPLE}${BOLD}Main entry${RESET}"

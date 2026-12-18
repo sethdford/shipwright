@@ -639,7 +639,7 @@
     "script": "sw-review-rerun.sh",
     "context": "quality",
     "parity": "scripts/sw-review-rerun-test.sh",
-    "status": "bash"
+    "status": "parity-green"
   },
   {
     "command": "scale",

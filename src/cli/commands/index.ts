@@ -39,6 +39,7 @@ import { psCommand } from "./ps";
 import { reaperCommand } from "./reaper";
 import { remoteCommand } from "./remote";
 import { repomodelCommand } from "./repomodel";
+import { reviewRerunCommand } from "./review-rerun";
 import { roiCommand } from "./roi";
 import { routeCommand } from "./route";
 import { scorecardCommand } from "./scorecard";
@@ -105,6 +106,7 @@ export const commands: readonly Command[] = [
   roiCommand,
   agentCardCommand,
   cleanupCommand,
+  reviewRerunCommand,
 ];
 
 export function findCommand(

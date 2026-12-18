@@ -186,6 +186,7 @@ flowchart LR
   adapters_proof --> integrations
   adapters_proof --> kernel
   adapters_proof --> quality
+  adapters_quality --> adapters_github
   adapters_quality --> adapters_process
   adapters_quality --> adapters_state
   adapters_quality --> kernel
@@ -305,6 +306,7 @@ flowchart LR
   quality_application --> kernel
   quality_application --> quality
   quality_application --> quality_domain
+  quality_domain --> quality
   teams --> teams_application
   teams --> teams_domain
   teams_application --> teams
