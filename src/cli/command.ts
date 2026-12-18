@@ -6,6 +6,7 @@ import type {
   StewardPorts,
 } from "../contexts/delivery";
 import type { RepoDocs } from "../contexts/governance";
+import type { CiWorkflowPort } from "../contexts/integrations";
 import type {
   CostStore,
   LineChannel,
@@ -76,6 +77,8 @@ export interface CommandContext {
   readonly memory: () => MemoryCliPort;
   /** Issue triage and team recommendation ports for `shipwright triage`, built on first call. */
   readonly triage: () => TriagePort;
+  /** GitHub Actions CI workflow authoring and analysis port for `shipwright ci`, built on first call. */
+  readonly ci: () => CiWorkflowPort;
 }
 
 /** Metadata is the single source for help text and docs/reference/cli.md. */

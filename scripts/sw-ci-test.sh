@@ -160,9 +160,9 @@ assert_contains "generate starts processing" "$output" "Generating GitHub Action
 output=$(bash "$SCRIPT_DIR/sw-ci.sh" validate "$TEST_TEMP_DIR/repo/.github/workflows/test.yml" 2>&1) || true
 assert_contains "validate runs on valid workflow" "$output" "valid"
 
-# ─── Test 8: VERSION is defined ──────────────────────────────────────────────
-version_line=$(grep "^VERSION=" "$SCRIPT_DIR/sw-ci.sh" | head -1)
-assert_contains "VERSION is defined" "$version_line" "VERSION="
+# ─── Test 8: Version reports semver ──────────────────────────────────────────
+version_out=$(bash "$SCRIPT_DIR/sw-ci.sh" version 2>&1) || true
+assert_contains_regex "version reports semver" "$version_out" "[0-9]+\.[0-9]+\.[0-9]+"
 
 # ─── Test 9: Analyze workflow ─────────────────────────────────────────────────
 output=$(bash "$SCRIPT_DIR/sw-ci.sh" analyze "$TEST_TEMP_DIR/repo/.github/workflows/test.yml" 2>&1) || true
