@@ -7213,3 +7213,4 @@
 {"ts":"2026-12-18T08:04:30Z","ts_epoch":1797581070,"type":"strategic.issue_refused","title":"Add a blast-radius guard to the build loop that rejects out-of-scope deletions"}
 {"ts":"2026-12-18T08:04:32Z","ts_epoch":1797581072,"type":"strategic.issue_refused","title":"Port `shipwright worktree` to TypeScript with a parity suite"}
 {"ts":"2026-12-18T08:04:32Z","ts_epoch":1797581072,"type":"strategic.cycle_complete","issues_created":0,"issues_skipped":3}
+{"ts":"2026-12-18T12:04:18Z","ts_epoch":1797595458,"type":"hygiene_platform_refactor","hardcoded":34,"fallback":69,"todo":45}
