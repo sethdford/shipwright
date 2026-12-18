@@ -27,6 +27,7 @@ import { pipelineCommand } from "./pipeline";
 import { prCommand } from "./pr";
 import { proofCommand } from "./proof";
 import { psCommand } from "./ps";
+import { reaperCommand } from "./reaper";
 import { repomodelCommand } from "./repomodel";
 import { routeCommand } from "./route";
 import { scorecardCommand } from "./scorecard";
@@ -79,6 +80,7 @@ export const commands: readonly Command[] = [
   checksCommand,
   prCommand,
   contextCommand,
+  reaperCommand,
 ];
 
 export function findCommand(

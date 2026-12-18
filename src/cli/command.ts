@@ -26,6 +26,7 @@ import type {
   QualityPorts,
   VerifierPorts,
 } from "../contexts/quality";
+import type { ReaperPort } from "../contexts/teams";
 import type { FileReader } from "../shared/kernel/ports";
 
 export interface CliIO {
@@ -94,6 +95,8 @@ export interface CommandContext {
   readonly contextEngine: () => ContextEnginePort;
   /** Machine-verifiable proof ports for `shipwright evidence`, built on first call. */
   readonly evidence: () => EvidencePort;
+  /** Automatic tmux pane and team directory cleanup ports for `shipwright reaper`, built on first call. */
+  readonly reaper: () => ReaperPort;
 }
 
 /** Metadata is the single source for help text and docs/reference/cli.md. */

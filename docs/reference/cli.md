@@ -725,6 +725,14 @@ Options:
   --help    Show this help message
 ```
 
+## `reaper`
+
+Automatic tmux pane and orphaned team directory cleanup
+
+```text
+shipwright reaper [--watch] [--dry-run] [--verbose] [--interval <sec>] [--grace-period <sec>] [--log-file <path>]
+```
+
 ## `repomodel`
 
 Query the repository world model: definitions, references, tests, owners, repo map (ADR-0016)

@@ -25,6 +25,7 @@ flowchart LR
     adapters_quality["adapters/quality"]
     adapters_state["adapters/state"]
     adapters_store["adapters/store"]
+    adapters_teams["adapters/teams"]
     adapters_tmux["adapters/tmux"]
   end
   subgraph ctx_delivery["delivery"]
@@ -77,6 +78,11 @@ flowchart LR
     quality_application["quality/application"]
     quality_domain["quality/domain"]
   end
+  subgraph ctx_teams["teams"]
+    teams["teams"]
+    teams_application["teams/application"]
+    teams_domain["teams/domain"]
+  end
   cli["cli"]
   kernel["kernel"]
   main["main"]
@@ -92,6 +98,7 @@ flowchart LR
   adapters --> adapters_proof
   adapters --> adapters_quality
   adapters --> adapters_state
+  adapters --> adapters_teams
   adapters --> kernel
   adapters --> orchestration
   adapters --> planning
@@ -186,6 +193,11 @@ flowchart LR
   adapters_state --> planning
   adapters_state --> quality
   adapters_store --> kernel
+  adapters_teams --> adapters
+  adapters_teams --> adapters_process
+  adapters_teams --> adapters_state
+  adapters_teams --> kernel
+  adapters_teams --> teams
   adapters_tmux --> adapters_process
   adapters_tmux --> kernel
   cli --> adapters_agent
@@ -203,6 +215,7 @@ flowchart LR
   cli --> platform
   cli --> quality
   cli --> shutdown
+  cli --> teams
   delivery --> delivery_application
   delivery --> delivery_domain
   delivery --> kernel
@@ -281,4 +294,8 @@ flowchart LR
   quality_application --> kernel
   quality_application --> quality
   quality_application --> quality_domain
+  teams --> teams_application
+  teams --> teams_domain
+  teams_application --> teams
+  teams_application --> teams_domain
 ```
