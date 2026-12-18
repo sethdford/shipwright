@@ -119,7 +119,7 @@
     "script": "sw-stream.sh",
     "context": "observability",
     "parity": "scripts/sw-stream-test.sh",
-    "status": "bash"
+    "status": "parity-green"
   },
   {
     "command": "activity",
@@ -233,7 +233,7 @@
     "script": "sw-mission-control.sh",
     "context": "observability",
     "parity": "scripts/sw-mission-control-test.sh",
-    "status": "bash"
+    "status": "parity-green"
   },
   {
     "command": "ps",
@@ -469,7 +469,7 @@
     "script": "sw-public-dashboard.sh",
     "context": "observability",
     "parity": "scripts/sw-public-dashboard-test.sh",
-    "status": "bash"
+    "status": "parity-green"
   },
   {
     "command": "jira",
@@ -577,7 +577,7 @@
     "script": "sw-auth.sh",
     "context": "integrations",
     "parity": "scripts/sw-auth-test.sh",
-    "status": "bash"
+    "status": "parity-green"
   },
   {
     "command": "adversarial",
@@ -700,7 +700,7 @@
     "script": "sw-github-app.sh",
     "context": "integrations",
     "parity": "scripts/sw-github-app-test.sh",
-    "status": "bash"
+    "status": "parity-green"
   },
   {
     "command": "decompose",

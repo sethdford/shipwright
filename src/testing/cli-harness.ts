@@ -42,7 +42,7 @@ import type {
   VerifierPorts,
 } from "../contexts/quality";
 import type { ReaperPort } from "../contexts/teams";
-import type { FileReader } from "../shared/kernel/ports";
+import type { FileReader, WorkspaceStore } from "../shared/kernel/ports";
 
 export interface CapturedIO extends CliIO {
   readonly outLines: string[];
@@ -115,6 +115,7 @@ export interface HarnessPorts {
   readonly hygiene?: import("../contexts/platform").HygienePort;
   readonly testgen?: import("../contexts/quality").TestgenPort;
   readonly oversight?: import("../contexts/quality").OversightPort;
+  readonly workspace?: WorkspaceStore;
 }
 
 function extraPorts(ports: HarnessPorts) {
@@ -152,6 +153,7 @@ function extraPorts(ports: HarnessPorts) {
     hygiene: given(ports.hygiene, "hygiene ports"),
     testgen: given(ports.testgen, "testgen ports"),
     oversight: given(ports.oversight, "oversight ports"),
+    workspace: given(ports.workspace, "workspace store"),
   };
 }
 

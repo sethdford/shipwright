@@ -1,7 +1,9 @@
+export { type AuthIO, runAuth } from "./application/auth";
 export { type ChecksIO, runChecks } from "./application/checks";
 export { type CiRunOutcome, runCi } from "./application/ci";
 export { runConnect } from "./application/connect";
 export { runHeartbeatTick } from "./application/connect-heartbeat";
+export { type GithubAppIO, runGithubApp } from "./application/github-app";
 export { type PrIO, runPrLifecycle } from "./application/pr-lifecycle";
 export type { ChecksPort } from "./checks-ports";
 export type { CiWorkflowPort } from "./ci-ports";

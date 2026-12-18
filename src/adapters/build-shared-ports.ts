@@ -45,6 +45,7 @@ import { buildRepoModelPorts, buildRoutingPorts } from "./state/build-durable-po
 import { DurabilityCostStore } from "./state/durability-cost-store";
 import { DurabilityDecomposePort } from "./state/durability-decompose-port";
 import { DurabilityMemoryCliStore } from "./state/durability-memory-cli-store";
+import { FsWorkspaceStore } from "./state/fs-workspace-store";
 import { NodeArtifactStore } from "./state/node-artifact-store";
 import { NodeFileReader } from "./state/node-file-reader";
 import { buildReaperPort } from "./teams/tmux-reaper-port";
@@ -192,5 +193,6 @@ export function buildSharedPorts(
     ci: once(() => new FsCiWorkflowPort(durability(), new BunProcessRunner(), REPO_ROOT)),
     ...buildWaveBPorts(env, durability),
     ...buildWaveCPorts(env, durability),
+    workspace: once(() => new FsWorkspaceStore(new BunProcessRunner(), env, process.cwd())),
   };
 }

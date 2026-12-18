@@ -167,3 +167,19 @@ export interface AgentRunner {
   decide<T>(request: DecideRequest<T>): Promise<Result<Decision<T>, AgentFailure>>;
   runTask(spec: TaskSpec): Promise<Result<TaskOutcome, AgentFailure>>;
 }
+
+/** Generic F5-compliant workspace/state I/O and argv process runner port for CLI use cases. */
+export interface WorkspaceStore {
+  readonly home: string;
+  readonly cwd: string;
+  readonly env: Readonly<Record<string, string | undefined>>;
+  readText(path: string): Promise<string | null>;
+  writeText(path: string, content: string, mode?: number): Promise<void>;
+  exists(path: string): Promise<boolean>;
+  listDir(dir: string): Promise<readonly string[]>;
+  remove(path: string): Promise<void>;
+  run(
+    argv: readonly string[],
+    opts?: { readonly cwd?: string; readonly stdin?: string; readonly timeoutMs?: number },
+  ): Promise<ProcessResult>;
+}
