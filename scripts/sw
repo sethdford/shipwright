@@ -224,7 +224,7 @@ route_observe() {
         vitals)       run_ts vitals "$@" ;;
         dora)         run_ts dora "$@" ;;
         retro)        run_ts retro "$@" ;;
-        stream)       exec "$SCRIPT_DIR/sw-stream.sh" "$@" ;;
+        stream)       run_ts stream "$@" ;;
         activity)     run_ts activity "$@" ;;
         replay)       exec "$SCRIPT_DIR/sw-replay.sh" "$@" ;;
         status)       run_ts status "$@" ;;
@@ -307,7 +307,7 @@ main() {
             run_ts status "$@"
             ;;
         mission-control|mc)
-            exec "$SCRIPT_DIR/sw-mission-control.sh" "$@"
+            run_ts mission-control "$@"
             ;;
         ps)
             run_ts ps "$@"
@@ -382,7 +382,7 @@ main() {
             exec "$SCRIPT_DIR/sw-dashboard.sh" "$@"
             ;;
         public-dashboard|share)
-            exec "$SCRIPT_DIR/sw-public-dashboard.sh" "$@"
+            run_ts public-dashboard "$@"
             ;;
         jira) retired_command "jira" "native tracker agent integrations" ;;
         linear) retired_command "linear" "native tracker agent integrations" ;;
@@ -416,7 +416,7 @@ main() {
             run_ts launchd "$@"
             ;;
         auth)
-            exec "$SCRIPT_DIR/sw-auth.sh" "$@"
+            run_ts auth "$@"
             ;;
         intelligence)
             exec "$SCRIPT_DIR/sw-intelligence.sh" "$@"
@@ -435,7 +435,7 @@ main() {
         architecture) run_ts architecture "$@" ;;
         vitals) run_ts vitals "$@" ;;
         stream)
-            exec "$SCRIPT_DIR/sw-stream.sh" "$@"
+            run_ts stream "$@"
             ;;
         docs)
             exec "$SCRIPT_DIR/sw-docs.sh" "$@"
@@ -471,7 +471,7 @@ main() {
             exec "$SCRIPT_DIR/sw-github-deploy.sh" "$@"
             ;;
         github-app)
-            exec "$SCRIPT_DIR/sw-github-app.sh" "$@"
+            run_ts github-app "$@"
             ;;
         decompose)
             run_ts decompose "$@"

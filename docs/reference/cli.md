@@ -88,6 +88,14 @@ Build, validate, and evolve the repository architecture model
 shipwright architecture <build|validate|evolve> [args]
 ```
 
+## `auth`
+
+Manage GitHub OAuth & multi-user authentication credentials
+
+```text
+shipwright auth <login|logout|status|users|switch|token|user|help> [args]
+```
+
 ## `bench`
 
 Head-to-head benchmark: Shipwright vs bare Claude Code and other agents, graded by hidden tests
@@ -524,6 +532,14 @@ EXAMPLES
   shipwright gates check --retry 2 --json
 ```
 
+## `github-app`
+
+Configure GitHub App manifests, webhooks, and installation tokens
+
+```text
+shipwright github-app <status|manifest|events|token|verify|help> [args]
+```
+
 ## `governance`
 
 ADRs, policies, standards and lessons for agents: brief, review checklist, lesson drafts
@@ -704,6 +720,16 @@ PIPELINE INTEGRATION
   ab-report                   Compare control vs treatment in A/B tests
 ```
 
+## `mission-control`
+
+Unified mission-control overview, alerts, and pipeline pause/resume/skip/retry
+
+Aliases: `mc`
+
+```text
+shipwright mission-control <show|agents|resources|alerts|pause|resume|skip|retry|help> [args]
+```
+
 ## `model-route`
 
 ROI-driven multi-model stage router and cross-family adversarial reviewer planner
@@ -869,6 +895,16 @@ status (running/idle/dead), idle duration, and stable pane IDs.
 Options:
   --json    Output structured JSON snapshot
   --help    Show this help message
+```
+
+## `public-dashboard`
+
+Export shareable static status dashboards, embeds, and revocable share links
+
+Aliases: `share`
+
+```text
+shipwright public-dashboard <export|embed|list|revoke|cleanup|config|help> [args]
 ```
 
 ## `reaper`
@@ -1126,6 +1162,14 @@ DESCRIPTION
 EXIT CODES
   0  done (scan: pass)   1  could not read or write GitHub or git   2  usage error
   3  scan: blocked (a secret)   4  scan: needs a fix
+```
+
+## `stream`
+
+Stream, list, configure, and replay live agent terminal output
+
+```text
+shipwright stream <start|stop|list|watch|replay|config|help> [args]
 ```
 
 ## `testgen`

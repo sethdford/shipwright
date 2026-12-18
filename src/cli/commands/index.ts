@@ -3,6 +3,7 @@ import { acceptanceCommand } from "./acceptance";
 import { activityCommand } from "./activity";
 import { agentCardCommand } from "./agent-card";
 import { architectureCommand } from "./architecture";
+import { authCommand } from "./auth";
 import { benchCommand } from "./bench";
 import { breakerCommand } from "./breaker";
 import { budgetCommand } from "./budget";
@@ -25,6 +26,7 @@ import { failureCommand } from "./failure";
 import { fixCommand } from "./fix";
 import { fleetCommand } from "./fleet";
 import { gatesCommand } from "./gates";
+import { githubAppCommand } from "./github-app";
 import { governanceCommand } from "./governance";
 import { helloCommand } from "./hello";
 import { hygieneCommand } from "./hygiene";
@@ -34,6 +36,7 @@ import { logsCommand } from "./logs";
 import { loopCommand } from "./loop";
 import { mcpServerCommand } from "./mcp-server";
 import { memoryCommand } from "./memory";
+import { missionControlCommand } from "./mission-control";
 import { modelRouteCommand } from "./model-route";
 import { mutateCommand } from "./mutate";
 import { optimizeCommand } from "./optimize";
@@ -45,6 +48,7 @@ import { pipelineCommand } from "./pipeline";
 import { prCommand } from "./pr";
 import { proofCommand } from "./proof";
 import { psCommand } from "./ps";
+import { publicDashboardCommand } from "./public-dashboard";
 import { reaperCommand } from "./reaper";
 import { redteamCommand } from "./redteam";
 import { regressionCommand } from "./regression";
@@ -58,6 +62,7 @@ import { scorecardCommand } from "./scorecard";
 import { specCheckCommand } from "./spec-check";
 import { statusCommand } from "./status";
 import { stewardCommand } from "./steward";
+import { streamCommand } from "./stream";
 import { testgenCommand } from "./testgen";
 import { tournamentCommand } from "./tournament";
 import { traceCommand } from "./trace";
@@ -137,6 +142,11 @@ export const commands: readonly Command[] = [
   oversightCommand,
   modelRouteCommand,
   mcpServerCommand,
+  authCommand,
+  githubAppCommand,
+  streamCommand,
+  missionControlCommand,
+  publicDashboardCommand,
 ];
 
 export function findCommand(

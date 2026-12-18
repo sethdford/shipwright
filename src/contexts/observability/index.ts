@@ -1,11 +1,14 @@
 export { type ActivityOutcome, runActivity } from "./application/activity";
 export { runDora } from "./application/dora";
 export { type LogsOutput, runLogs } from "./application/logs";
+export { type MissionControlIO, runMissionControl } from "./application/mission-control";
 export { type OtelIO, type OtelRuntimeConfig, type OtelStore, runOtel } from "./application/otel";
 export { type OtelCompileIO, runOtelCompile } from "./application/otel-compile";
 export { type PsResult, runPs } from "./application/ps";
+export { type PublicDashboardIO, runPublicDashboard } from "./application/public-dashboard";
 export { type RoiIO, runRoi } from "./application/roi";
 export { collectStatusHuman, collectStatusJson } from "./application/status";
+export { runStream, type StreamIO } from "./application/stream";
 export { runTrace, type TraceIO, type TraceStore } from "./application/trace";
 export { computeVitalsReport, runVitals } from "./application/vitals";
 export {

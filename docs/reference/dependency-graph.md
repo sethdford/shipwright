@@ -256,6 +256,7 @@ flowchart LR
   integrations --> kernel
   integrations_application --> integrations
   integrations_application --> integrations_domain
+  integrations_application --> kernel
   intelligence --> intelligence_application
   intelligence --> intelligence_domain
   intelligence --> kernel

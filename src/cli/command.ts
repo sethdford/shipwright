@@ -48,7 +48,7 @@ import type {
   VerifierPorts,
 } from "../contexts/quality";
 import type { ReaperPort } from "../contexts/teams";
-import type { FileReader } from "../shared/kernel/ports";
+import type { FileReader, WorkspaceStore } from "../shared/kernel/ports";
 
 export interface CliIO {
   out(text: string): void;
@@ -156,6 +156,8 @@ export interface CommandContext {
   readonly testgen: () => TestgenPort;
   /** Quality oversight board ports for `shipwright oversight`. */
   readonly oversight: () => OversightPort;
+  /** F5-compliant workspace file and argv process store for CLI use cases. */
+  readonly workspace: () => WorkspaceStore;
 }
 
 /** Metadata is the single source for help text and docs/reference/cli.md. */
