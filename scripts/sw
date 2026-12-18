@@ -322,10 +322,7 @@ main() {
         doctor)
             run_ts doctor "$@"
             ;;
-        cleanup)
-            check_tmux
-            exec "$SCRIPT_DIR/sw-cleanup.sh" "$@"
-            ;;
+        cleanup) run_ts cleanup "$@" ;;
         reaper)
             run_ts reaper "$@"
             ;;

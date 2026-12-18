@@ -24,6 +24,7 @@ import { buildSupervisorPort } from "./orchestration/os-supervisor-port";
 import { buildRemotePort } from "./orchestration/ssh-remote-port";
 import { buildFleetPort } from "./orchestration/tmux-fleet-port";
 import { resolvePaths } from "./paths";
+import { FsCleanupPort } from "./platform/fs-cleanup-port";
 import { FsDoctorPort } from "./platform/fs-doctor-port";
 import { BunProcessRunner } from "./process/bun-process-runner";
 import { processStdio } from "./process/stdio-lines";
@@ -122,6 +123,12 @@ function buildWaveBPorts(
   };
 }
 
+function buildWaveCPorts(env: Readonly<Record<string, string | undefined>>) {
+  return {
+    cleanup: once(() => new FsCleanupPort(new BunProcessRunner(), env, () => process.cwd())),
+  };
+}
+
 export function buildSharedPorts(
   env: Readonly<Record<string, string | undefined>>,
   durability: () => Durability,
@@ -153,5 +160,6 @@ export function buildSharedPorts(
     evidence: once(() => buildEvidencePort(env, durability(), () => process.cwd())),
     ci: once(() => new FsCiWorkflowPort(durability(), new BunProcessRunner(), REPO_ROOT)),
     ...buildWaveBPorts(env, durability),
+    ...buildWaveCPorts(env),
   };
 }

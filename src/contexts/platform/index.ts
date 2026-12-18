@@ -1,3 +1,4 @@
+export { type CleanupIO, runCleanup } from "./application/cleanup";
 export { runDoctor } from "./application/doctor";
 export {
   type HydrateOptions,
@@ -11,8 +12,18 @@ export { type PrunePolicy, pickStale, pruneCache } from "./application/env-prune
 export { computeKey, type LoadedRecipe, loadRecipe } from "./application/env-run";
 export { type ServiceOutcome, servicesDown, servicesUp } from "./application/env-services";
 export { hello } from "./application/hello";
+export type {
+  CleanupArtifactsInfo,
+  CleanupBranchesInfo,
+  CleanupCheckpointsInfo,
+  CleanupDirEntry,
+  CleanupHeartbeatEntry,
+  CleanupPort,
+  CleanupWindow,
+} from "./cleanup-ports";
 export type { DoctorCmdResult, DoctorIO, DoctorPort } from "./doctor-ports";
 export { type A2AAgentCard, type A2ASkill, buildAgentCard } from "./domain/agent-card";
+export { filterOrphanedBranches } from "./domain/cleanup";
 export { detectRecipe } from "./domain/env-detect";
 export { isCacheKey } from "./domain/env-key";
 export {
