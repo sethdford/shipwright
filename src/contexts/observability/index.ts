@@ -2,6 +2,7 @@ export { type ActivityOutcome, runActivity } from "./application/activity";
 export { runDora } from "./application/dora";
 export { type LogsOutput, runLogs } from "./application/logs";
 export { type PsResult, runPs } from "./application/ps";
+export { type RoiIO, runRoi } from "./application/roi";
 export { collectStatusHuman, collectStatusJson } from "./application/status";
 export { computeVitalsReport, runVitals } from "./application/vitals";
 export {
@@ -65,6 +66,16 @@ export {
   parseLogsArgs,
   sanitizeLogName,
 } from "./domain/logs";
+export {
+  classifyModelRiskGrade,
+  computeModelRoi,
+  type ModelRoiReport,
+  type ModelRoiRow,
+  parseRoiArgs,
+  type RoiArgs,
+  renderModelRoiTable,
+  renderRoiHelp,
+} from "./domain/model-roi";
 export {
   type AgentProcessStatus,
   buildPsSnapshot,

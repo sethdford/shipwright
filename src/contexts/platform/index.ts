@@ -12,6 +12,7 @@ export { computeKey, type LoadedRecipe, loadRecipe } from "./application/env-run
 export { type ServiceOutcome, servicesDown, servicesUp } from "./application/env-services";
 export { hello } from "./application/hello";
 export type { DoctorCmdResult, DoctorIO, DoctorPort } from "./doctor-ports";
+export { type A2AAgentCard, type A2ASkill, buildAgentCard } from "./domain/agent-card";
 export { detectRecipe } from "./domain/env-detect";
 export { isCacheKey } from "./domain/env-key";
 export {

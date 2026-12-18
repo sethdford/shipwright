@@ -14,6 +14,9 @@ export interface DoraEvent {
   readonly costUsd?: number;
   readonly amountUsd?: number;
   readonly selfHealCycles?: number;
+  readonly model?: string;
+  readonly stage?: string;
+  readonly mutationScorePct?: number;
 }
 
 export interface DoraPeriodMetrics {

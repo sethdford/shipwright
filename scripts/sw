@@ -606,15 +606,9 @@ main() {
         governance|gov)
             run_ts governance "$@"
             ;;
-        tournament)
-            run_ts tournament "$@"
-            ;;
-        acceptance)
-            run_ts acceptance "$@"
-            ;;
-        repomodel|code)
-            run_ts repomodel "$@"
-            ;;
+        tournament) run_ts tournament "$@" ;;
+        acceptance) run_ts acceptance "$@" ;;
+        repomodel|code) run_ts repomodel "$@" ;;
         bench) run_ts bench "$@" ;;
         route) run_ts route "$@" ;;
         proof) run_ts proof "$@" ;;
@@ -623,6 +617,8 @@ main() {
         mutate) run_ts mutate "$@" ;;
         spec-check) run_ts spec-check "$@" ;;
         diff-verify) run_ts diff-verify "$@" ;;
+        roi) run_ts roi "$@" ;;
+        agent-card) run_ts agent-card "$@" ;;
         *)
             error "Unknown command: ${cmd}"
             echo ""

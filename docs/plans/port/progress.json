@@ -1065,5 +1065,23 @@
     "parity": null,
     "status": "ts-native",
     "notes": "New (Frontier 2026): differential behavior prover comparing deterministic probe runs between base ref and head working tree."
+  },
+  {
+    "command": "roi",
+    "aliases": [],
+    "script": "ts-native",
+    "context": "observability",
+    "parity": null,
+    "status": "ts-native",
+    "notes": "New (Frontier 2026): per-model cost-to-merged-PR ROI, rework rate, mutation kill score, and routing recommendations."
+  },
+  {
+    "command": "agent-card",
+    "aliases": [],
+    "script": "ts-native",
+    "context": "platform",
+    "parity": null,
+    "status": "ts-native",
+    "notes": "New (Frontier 2026): Linux Foundation / Google A2A 0.2.0 Agent Card for multi-agent discovery."
   }
 ]

@@ -36,10 +36,13 @@ function normalizeEvent(
     result: asString(raw.result),
     durationS: asNumber(raw.duration_s),
     issueId,
-    iterationNum: asNumber(raw.iteration_num),
-    costUsd: asNumber(raw.cost_usd),
+    iterationNum: asNumber(raw.iteration_num) ?? asNumber(raw.iteration),
+    costUsd: asNumber(raw.cost_usd) ?? asNumber(raw.costUsd),
     amountUsd: asNumber(raw.amount_usd),
     selfHealCycles: asNumber(raw.self_heal_cycles),
+    model: asString(raw.model),
+    stage: asString(raw.stage),
+    mutationScorePct: asNumber(raw.mutation_score_pct) ?? asNumber(raw.scorePct),
   };
 }
 
