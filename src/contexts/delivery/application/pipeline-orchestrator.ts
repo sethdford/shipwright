@@ -11,7 +11,7 @@ import type {
   StageId,
 } from "../domain/pipeline-types";
 import type { PipelinePorts } from "../pipeline-ports";
-import { runPostCompletionCleanup } from "./pipeline-cleanup";
+import { recordPostRunLesson, runPostCompletionCleanup } from "./pipeline-cleanup";
 import { buildInitialState } from "./pipeline-stage-intake";
 import { executePipelineStage } from "./pipeline-stages-delivery";
 
@@ -237,13 +237,10 @@ async function finalizeRun(final: PipelineState, env: OrchestratorEnv): Promise<
   });
   const succeeded = final.status === "complete" || final.status === "waiting_approval";
   if (final.routeDecisionId && env.ports.intelligence?.recordRouteOutcome) {
-    await env.ports.intelligence.recordRouteOutcome(
-      final.routeDecisionId,
-      final.status === "complete" ? "success" : "failure",
-      final.costUsd,
-    );
+    const outcome = final.status === "complete" ? "success" : "failure";
+    await env.ports.intelligence.recordRouteOutcome(final.routeDecisionId, outcome, final.costUsd);
   }
-  await emitDoraCompletionEvent(final, env);
+  await Promise.all([emitDoraCompletionEvent(final, env), recordPostRunLesson(final, env.ports)]);
   if (final.status === "complete") {
     await runPostCompletionCleanup(
       env.repoRoot,

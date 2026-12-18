@@ -7,6 +7,7 @@ import {
 } from "../domain/pipeline-machine";
 import type { PipelineState, StageId } from "../domain/pipeline-types";
 import type { PipelineBuildLoopRequest } from "../pipeline-ports";
+import { tryRunFrontierDagBuild } from "./pipeline-frontier-build";
 import {
   resolveTeamPlan,
   runIntake,
@@ -32,15 +33,17 @@ export async function resolvePipelineTestCmd(
 }
 
 async function loadGroundingContext(state: PipelineState, ctx: StageContext): Promise<string> {
-  const [gov, repo] = await Promise.all([
-    ctx.ports.intelligence?.loadGovernanceBrief
-      ? ctx.ports.intelligence.loadGovernanceBrief(ctx.repoRoot, state.baseBranch)
-      : Promise.resolve(""),
-    ctx.ports.intelligence?.loadRepoBrief
-      ? ctx.ports.intelligence.loadRepoBrief(ctx.repoRoot, `${state.goal}\n${state.issueBody}`)
-      : Promise.resolve(""),
+  const intel = ctx.ports.intelligence;
+  const [gov, repo, lessons] = await Promise.all([
+    intel?.loadGovernanceBrief ? intel.loadGovernanceBrief(ctx.repoRoot, state.baseBranch) : "",
+    intel?.loadRepoBrief
+      ? intel.loadRepoBrief(ctx.repoRoot, `${state.goal}\n${state.issueBody}`)
+      : "",
+    intel?.recallMemoryLessons
+      ? intel.recallMemoryLessons({ changedPaths: [], labels: state.issueLabels })
+      : "",
   ]);
-  return [gov, repo].filter((s) => s.trim().length > 0).join("\n\n");
+  return [gov, repo, lessons].filter((s) => s.trim().length > 0).join("\n\n");
 }
 
 function buildDataEnvelope(state: PipelineState, extras: readonly string[]): string {
@@ -144,16 +147,18 @@ async function buildLoopRequest(
   agentDir: string,
   testCmd: string,
   goal: string,
+  semanticFastCmd?: string,
 ): Promise<PipelineBuildLoopRequest> {
   const role = resolveTeamPlan(state, ctx).roles.find((r) => r.role === "builder");
   const dodPath = `${ctx.repoRoot}/.claude/pipeline-artifacts/dod.md`;
   const hasDod = await ctx.ports.artifacts.exists(dodPath);
   const effort = ctx.opts.effort || role?.effort;
+  const fastTestCmd = ctx.opts.fastTestCmd || semanticFastCmd;
   return {
     repoDir: agentDir,
     goal,
     testCmd,
-    ...(ctx.opts.fastTestCmd ? { fastTestCmd: ctx.opts.fastTestCmd } : {}),
+    ...(fastTestCmd ? { fastTestCmd } : {}),
     maxIterations: ctx.opts.maxIterations ?? 20,
     model: ctx.opts.model || role?.model || "opus",
     ...(effort ? { effort } : {}),
@@ -170,25 +175,30 @@ interface CandidateAttempt {
   readonly costUsd: number;
 }
 
+interface BuildContext {
+  readonly baseSha: string;
+  readonly testCmd: string;
+  readonly goal: string;
+  readonly fastCmd?: string;
+}
+
 async function runSingleCandidate(
   state: PipelineState,
   ctx: StageContext,
-  baseSha: string,
-  testCmd: string,
-  goal: string,
+  b: BuildContext,
   verifyInsideClone: boolean,
 ): Promise<Result<CandidateAttempt, AdapterError>> {
-  const cloneRes = await ctx.ports.handoff.prepare(ctx.repoRoot, baseSha);
+  const cloneRes = await ctx.ports.handoff.prepare(ctx.repoRoot, b.baseSha);
   if (!cloneRes.ok) return cloneRes;
-  const req = await buildLoopRequest(state, ctx, cloneRes.value, testCmd, goal);
+  const req = await buildLoopRequest(state, ctx, cloneRes.value, b.testCmd, b.goal, b.fastCmd);
   const built = await ctx.ports.loopRunner.runBuildLoop(req);
   if (!built.ok) {
     await ctx.ports.handoff.cleanup(cloneRes.value);
     return built;
   }
   let passed = true;
-  if (verifyInsideClone && testCmd.trim()) {
-    const t = await ctx.ports.commands.run(testCmd, cloneRes.value, CANDIDATE_TEST_TIMEOUT_MS);
+  if (verifyInsideClone && b.testCmd.trim()) {
+    const t = await ctx.ports.commands.run(b.testCmd, cloneRes.value, CANDIDATE_TEST_TIMEOUT_MS);
     passed = t.ok && t.value.passed;
   }
   return ok({
@@ -203,9 +213,7 @@ async function runSingleCandidate(
 async function runTournamentCandidates(
   state: PipelineState,
   ctx: StageContext,
-  baseSha: string,
-  testCmd: string,
-  goal: string,
+  b: BuildContext,
   attempts: number,
   clones: string[],
 ): Promise<
@@ -218,7 +226,7 @@ async function runTournamentCandidates(
   let costUsd = 0;
   for (let i = 1; i <= attempts; i++) {
     if (attempts > 1) ctx.emit(`  Tournament candidate ${i}/${attempts}...`);
-    const cand = await runSingleCandidate(state, ctx, baseSha, testCmd, goal, attempts > 1);
+    const cand = await runSingleCandidate(state, ctx, b, attempts > 1);
     if (!cand.ok) {
       lastErr = cand.error;
       continue;
@@ -233,25 +241,29 @@ async function runTournamentCandidates(
   return winner ? ok({ winner, usage: { inputTokens, outputTokens, costUsd } }) : err(lastErr);
 }
 
-/** Runs build in disposable clone(s) (tournament when attempts > 1) and applies judged patch via ADR-0011. */
+/** Runs build in parallel DAG waves (when decomposed) or disposable tournament clone(s) via ADR-0011. */
 async function runBuild(
   state: PipelineState,
   ctx: StageContext,
 ): Promise<Result<StageOutcome, AdapterError>> {
   const baseRes = await ctx.ports.git.headSha(ctx.repoRoot);
   if (!baseRes.ok) return baseRes;
-  const [testCmd, goal] = await Promise.all([
+  const [testCmd, goal, fastCmd] = await Promise.all([
     resolvePipelineTestCmd(state, ctx),
     composeBuildGoal(state, ctx),
+    !ctx.opts.fastTestCmd
+      ? (ctx.ports.intelligence?.selectFastTestCmd?.(ctx.repoRoot, state.baseBranch) ?? undefined)
+      : undefined,
   ]);
+  const dagOut = await tryRunFrontierDagBuild(state, ctx, baseRes.value, testCmd, goal, fastCmd);
+  if (dagOut !== null) return dagOut;
   const clones: string[] = [];
+  const buildCtx: BuildContext = { baseSha: baseRes.value, testCmd, goal, fastCmd };
   try {
     const picked = await runTournamentCandidates(
       state,
       ctx,
-      baseRes.value,
-      testCmd,
-      goal,
+      buildCtx,
       resolveTeamPlan(state, ctx).attempts,
       clones,
     );

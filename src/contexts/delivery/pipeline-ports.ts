@@ -139,6 +139,28 @@ export interface PipelineMergeRiskSummary {
   readonly drivers: readonly string[];
 }
 
+export interface DecomposedTaskSpec {
+  readonly id: string;
+  readonly title: string;
+  readonly description: string;
+  readonly dependsOn: readonly string[];
+  readonly ownedPaths?: readonly string[];
+}
+
+export interface PipelineHoldoutOutcome {
+  readonly passed: boolean;
+  readonly totalCases: number;
+  readonly passedCases: number;
+  readonly output: string;
+}
+
+export interface PipelineFactoryEvalOutcome {
+  readonly verdict: "promote" | "hold" | "regress";
+  readonly blocking: boolean;
+  readonly summary: string;
+  readonly markdown: string;
+}
+
 export interface PipelineIntelligencePort {
   gateUntrusted(
     texts: readonly string[],
@@ -157,6 +179,22 @@ export interface PipelineIntelligencePort {
   ): Promise<void>;
   loadGovernanceBrief?(repoRoot: string, baseBranch: string): Promise<string>;
   loadRepoBrief?(repoRoot: string, query: string): Promise<string>;
+  recallMemoryLessons?(input: {
+    readonly changedPaths: readonly string[];
+    readonly labels: readonly string[];
+  }): Promise<string>;
+  recordPipelineLesson?(input: {
+    readonly runId: string;
+    readonly issueNumber: string;
+    readonly goal: string;
+    readonly outcome: "success" | "failure";
+    readonly lastError?: string;
+    readonly labels: readonly string[];
+  }): Promise<void>;
+  selectFastTestCmd?(repoRoot: string, baseBranch: string): Promise<string | undefined>;
+  loadDecomposedDag?(repoRoot: string, issueNumber: string): Promise<readonly DecomposedTaskSpec[]>;
+  verifyHiddenHoldouts?(repoRoot: string, issueId: string): Promise<PipelineHoldoutOutcome | null>;
+  evaluateFactoryGate?(repoRoot: string): Promise<PipelineFactoryEvalOutcome | null>;
   scoreMergeRisk?(input: {
     readonly repoRoot: string;
     readonly baseBranch: string;
