@@ -45,16 +45,25 @@ async function readAll(
   const reader = stream.getReader();
   const decoder = new TextDecoder();
   let text = "";
+  let completed = false;
   const pump = (async () => {
     for (;;) {
       const { done, value } = await reader.read();
-      if (done) return;
+      if (done) {
+        completed = true;
+        return;
+      }
       text += decoder.decode(value, { stream: true });
     }
   })();
   await Promise.race([pump, deadline]);
-  await reader.cancel().catch(() => {});
+  if (!completed) await reader.cancel().catch(() => {});
   await pump.catch(() => {});
+  try {
+    reader.releaseLock();
+  } catch {
+    // Already released on cancel/close.
+  }
   return text + decoder.decode();
 }
 
@@ -85,30 +94,23 @@ export class BunProcessRunner implements ProcessRunner {
 
   async run(request: ProcessRequest): Promise<ProcessResult> {
     if (request.argv.length === 0) throw new Error("argv must not be empty");
-    const proc = this.spawn(request);
+    const { proc, exited, hasExited } = this.spawn(request);
     const { pid, stdout: outStream, stderr: errStream } = proc;
     this.active.add(pid);
     allActivePids.add(pid);
     const timers: ReturnType<typeof setTimeout>[] = [];
     let timedOut = false;
-    let exited = false;
-    proc.exited.then(
-      () => {
-        exited = true;
-      },
-      () => {},
-    );
     try {
       if (request.timeoutMs !== undefined) {
-        const onTimeout = () => {
-          // A process that finished but is still draining its pipes did not time out.
-          if (exited) return;
-          timedOut = true;
-          this.terminate(pid, timers);
-        };
-        timers.push(setTimeout(onTimeout, request.timeoutMs));
+        timers.push(
+          setTimeout(() => {
+            if (hasExited()) return;
+            timedOut = true;
+            this.terminate(pid, timers);
+          }, request.timeoutMs),
+        );
       }
-      const [stdout, stderr, exitCode] = await this.collect(proc, outStream, errStream, timers);
+      const [stdout, stderr, exitCode] = await this.collect(exited, outStream, errStream, timers);
       return { exitCode, stdout, stderr, timedOut };
     } finally {
       // The leader may have exited on SIGTERM while a grandchild ignored it: don't leave it behind.
@@ -120,14 +122,29 @@ export class BunProcessRunner implements ProcessRunner {
   }
 
   private spawn(request: ProcessRequest) {
-    return Bun.spawn([...request.argv], {
+    let done = false;
+    let resolveExit!: (code: number) => void;
+    let rejectExit!: (error: Error) => void;
+    const exited = new Promise<number>((resolve, reject) => {
+      resolveExit = resolve;
+      rejectExit = reject;
+    });
+    const proc = Bun.spawn([...request.argv], {
       cwd: request.cwd,
       env: request.env ? { ...request.env } : undefined,
       stdin: request.stdin === undefined ? "ignore" : new Blob([request.stdin]),
       stdout: "pipe",
       stderr: "pipe",
       detached: true,
+      onExit: (_sub, code, signalCode, error) => {
+        done = true;
+        if (error) rejectExit(error);
+        else if (typeof code === "number") resolveExit(code);
+        else if (typeof signalCode === "number") resolveExit(128 + signalCode);
+        else resolveExit(1);
+      },
     });
+    return { proc, exited, hasExited: () => done };
   }
 
   /** SIGTERM now, SIGKILL after the grace period. */
@@ -137,16 +154,28 @@ export class BunProcessRunner implements ProcessRunner {
   }
 
   private collect(
-    proc: ReturnType<typeof Bun.spawn<"ignore" | Blob, "pipe", "pipe">>,
+    exited: Promise<number>,
     outStream: ReadableStream<Uint8Array> | number | null | undefined,
     errStream: ReadableStream<Uint8Array> | number | null | undefined,
     timers: ReturnType<typeof setTimeout>[],
   ) {
     // Pipes may be held open by grandchildren: bound the drain once the child itself is gone.
-    const exited = proc.exited;
+    let settled = false;
     const deadline = exited.then(
-      () => new Promise<void>((resolve) => timers.push(setTimeout(resolve, this.drainMs))),
+      () => {
+        if (settled) return;
+        return new Promise<void>((resolve) => {
+          timers.push(setTimeout(resolve, this.drainMs));
+        });
+      },
+      () => {},
     );
-    return Promise.all([readAll(outStream, deadline), readAll(errStream, deadline), exited]);
+    return Promise.all([
+      readAll(outStream, deadline),
+      readAll(errStream, deadline),
+      exited,
+    ]).finally(() => {
+      settled = true;
+    });
   }
 }
