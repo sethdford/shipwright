@@ -1,0 +1,28 @@
+/** Port interface for `shipwright pr` (autonomous PR lifecycle management). */
+import type { AdapterError } from "../../shared/kernel/ports";
+import type { Result } from "../../shared/kernel/result";
+import type { PrCheckRun, PrInfo, RiskTierRules } from "./domain/pr-lifecycle";
+
+export interface PrLifecycleConfig {
+  readonly autoMergeEnabled: boolean;
+  readonly staleDays: number;
+}
+
+export interface PrLifecyclePort {
+  readonly nowMs: () => number;
+  readonly readConfig: () => PrLifecycleConfig;
+  readonly readRiskTierRules: () => RiskTierRules | null;
+  readonly getPrInfo: (prNumber: string) => Promise<Result<PrInfo, AdapterError>>;
+  readonly getPrDiff: (prNumber: string) => Promise<Result<string, AdapterError>>;
+  readonly getPrChangedFiles: (prNumber: string) => Promise<readonly string[]>;
+  readonly getCommitCheckRuns: (headSha: string) => Promise<readonly PrCheckRun[] | null>;
+  readonly listOpenAuthoredPrs: () => Promise<readonly PrInfo[]>;
+  readonly commentOnPr: (prNumber: number, body: string) => Promise<Result<void, AdapterError>>;
+  readonly mergePrSquash: (prNumber: number) => Promise<Result<void, AdapterError>>;
+  readonly closePr: (prNumber: number) => Promise<Result<void, AdapterError>>;
+  readonly commentOnIssue: (
+    issueNumber: number,
+    body: string,
+  ) => Promise<Result<void, AdapterError>>;
+  readonly emitEvent: (type: string, data: Readonly<Record<string, unknown>>) => Promise<void>;
+}

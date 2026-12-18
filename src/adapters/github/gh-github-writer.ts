@@ -160,6 +160,14 @@ export class GhGithubWriter
     return this.fencedGh(fence, key, ["pr", "close", String(pr), ...extra]);
   }
 
+  commentOnPr(fence: FenceToken, key: IdempotencyKey, pr: number, body: string) {
+    return this.fencedGh(fence, key, ["pr", "comment", String(pr), "--body", body]);
+  }
+
+  mergePullRequestSquash(fence: FenceToken, key: IdempotencyKey, pr: number) {
+    return this.fencedGh(fence, key, ["pr", "merge", String(pr), "--squash", "--delete-branch"]);
+  }
+
   createPatrolIssue(fence: FenceToken, key: IdempotencyKey, input: NewPatrolIssue) {
     return h.fencedIncident(this.sideEffects, fence, key, async () => {
       const created = await this.gh(

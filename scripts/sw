@@ -524,7 +524,7 @@ main() {
             exec "$SCRIPT_DIR/sw-trace.sh" "$@"
             ;;
         pr)
-            exec "$SCRIPT_DIR/sw-pr-lifecycle.sh" "$@"
+            run_ts pr "$@"
             ;;
         widgets) retired_command "widgets" "shipwright dashboard" ;;
         feedback)

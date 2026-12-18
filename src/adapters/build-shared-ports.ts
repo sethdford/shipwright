@@ -12,6 +12,7 @@ import { GitRepoDocs } from "./git/git-repo-docs";
 import { buildStewardPorts } from "./github/build-steward-ports";
 import { GhChecksPort } from "./github/gh-checks-port";
 import { GhGithubWriter } from "./github/gh-github-writer";
+import { buildPrLifecyclePort } from "./github/gh-pr-lifecycle-port";
 import { GhTriagePort } from "./github/gh-triage-port";
 import { FsCiWorkflowPort } from "./integrations/fs-ci-workflow-port";
 import { buildObservabilityPorts } from "./observability/build-observability-ports";
@@ -115,6 +116,7 @@ export function buildSharedPorts(
     memory: once(() => buildMemoryPort(env, durability)),
     triage: once(() => buildTriagePort(env, durability)),
     checks: once(() => buildChecksPort(env, durability)),
+    pr: once(() => buildPrLifecyclePort(env, durability(), () => process.cwd())),
     ci: once(() => new FsCiWorkflowPort(durability(), new BunProcessRunner(), REPO_ROOT)),
   };
 }
