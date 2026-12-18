@@ -50,6 +50,7 @@ import { statusCommand } from "./status";
 import { stewardCommand } from "./steward";
 import { tournamentCommand } from "./tournament";
 import { triageCommand } from "./triage";
+import { trustCommand } from "./trust";
 import { verifyCommand } from "./verify";
 import { vitalsCommand } from "./vitals";
 import { worktreeCommand } from "./worktree";
@@ -111,6 +112,7 @@ export const commands: readonly Command[] = [
   reviewRerunCommand,
   regressionCommand,
   architectureCommand,
+  trustCommand,
 ];
 
 export function findCommand(

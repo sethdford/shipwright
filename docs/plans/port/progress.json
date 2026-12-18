@@ -1083,5 +1083,14 @@
     "parity": null,
     "status": "ts-native",
     "notes": "New (Frontier 2026): Linux Foundation / Google A2A 0.2.0 Agent Card for multi-agent discovery."
+  },
+  {
+    "command": "trust",
+    "aliases": [],
+    "script": "ts-native",
+    "context": "delivery",
+    "parity": null,
+    "status": "ts-native",
+    "notes": "New (Frontier 2027 P0): Cryptographic SLSA/in-toto Ed25519 ProofReceipt attestations and 3-tier auto-merge trust policy."
   }
 ]
