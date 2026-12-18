@@ -68,13 +68,16 @@ export class FsCleanupPort implements CleanupPort {
   }
 
   private async runCmd(argv: readonly string[]): Promise<{ ok: boolean; stdout: string }> {
-    const res = await this.runner.run({
-      argv: [...argv],
-      cwd: this.cwd(),
-      timeoutMs: 10_000,
-    });
-    if (!res.ok) return { ok: false, stdout: "" };
-    return { ok: res.value.exitCode === 0, stdout: res.value.stdout };
+    try {
+      const res = await this.runner.run({
+        argv: [...argv],
+        cwd: this.cwd(),
+        timeoutMs: 10_000,
+      });
+      return { ok: res.exitCode === 0 && !res.timedOut, stdout: res.stdout };
+    } catch {
+      return { ok: false, stdout: "" };
+    }
   }
 
   private async projectRoot(): Promise<string> {

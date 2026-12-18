@@ -87,9 +87,8 @@ export function filterOrphanedBranches(
   return out;
 }
 
-export function formatCleanupSummary(t: CleanupTotals, force: boolean): string[] {
-  const lines = ["", "────────────────────────────────────────"];
-  const totalFound =
+function sumFound(t: CleanupTotals): number {
+  return (
     t.windowsFound +
     t.teamsFound +
     t.tasksFound +
@@ -97,20 +96,29 @@ export function formatCleanupSummary(t: CleanupTotals, force: boolean): string[]
     t.checkpointsFound +
     t.heartbeatsFound +
     t.branchesFound +
-    t.stateReset;
+    t.stateReset
+  );
+}
 
+function sumCleaned(t: CleanupTotals): number {
+  return (
+    t.windowsKilled +
+    t.teamsRemoved +
+    t.tasksRemoved +
+    t.artifactsRemoved +
+    t.checkpointsRemoved +
+    t.heartbeatsRemoved +
+    t.branchesRemoved +
+    t.stateReset
+  );
+}
+
+export function formatCleanupSummary(t: CleanupTotals, force: boolean): string[] {
+  const lines = ["", "────────────────────────────────────────"];
   if (force) {
-    const totalCleaned =
-      t.windowsKilled +
-      t.teamsRemoved +
-      t.tasksRemoved +
-      t.artifactsRemoved +
-      t.checkpointsRemoved +
-      t.heartbeatsRemoved +
-      t.branchesRemoved +
-      t.stateReset;
-    if (totalCleaned > 0) {
-      lines.push(`✓ Cleaned ${totalCleaned} items`);
+    const cleaned = sumCleaned(t);
+    if (cleaned > 0) {
+      lines.push(`✓ Cleaned ${cleaned} items`);
       lines.push(
         `  windows: ${t.windowsKilled}, teams: ${t.teamsRemoved}, tasks: ${t.tasksRemoved}`,
       );
@@ -121,11 +129,14 @@ export function formatCleanupSummary(t: CleanupTotals, force: boolean): string[]
     } else {
       lines.push("✓ Nothing to clean up.");
     }
-  } else if (totalFound > 0) {
-    lines.push(`⚠ Found ${totalFound} items to clean. Run with --force to remove them:`);
-    lines.push("  shipwright cleanup --force");
   } else {
-    lines.push("✓ Everything is clean. No orphaned sessions or artifacts found.");
+    const found = sumFound(t);
+    if (found > 0) {
+      lines.push(`⚠ Found ${found} items to clean. Run with --force to remove them:`);
+      lines.push("  shipwright cleanup --force");
+    } else {
+      lines.push("✓ Everything is clean. No orphaned sessions or artifacts found.");
+    }
   }
   lines.push("");
   return lines;

@@ -215,11 +215,7 @@ async function cleanBranches(
   return { found: info.orphaned.length, removed };
 }
 
-async function executeCleanup(
-  port: CleanupPort,
-  force: boolean,
-  out: (s: string) => void,
-): Promise<CleanupTotals> {
+async function cleanSessions(port: CleanupPort, force: boolean, out: (s: string) => void) {
   const win = await cleanWindows(port, force, out);
   const teams = await cleanDirSection(
     "Team Configs  ~/.claude/teams/",
@@ -239,11 +235,6 @@ async function executeCleanup(
     force,
     out,
   );
-  const art = await cleanArtifacts(port, force, out);
-  const cp = await cleanCheckpoints(port, force, out);
-  const stateReset = await cleanPipelineState(port, force, out);
-  const hb = await cleanHeartbeats(port, force, out);
-  const br = await cleanBranches(port, force, out);
   return {
     windowsFound: win.found,
     windowsKilled: win.killed,
@@ -251,6 +242,22 @@ async function executeCleanup(
     teamsRemoved: teams.removed,
     tasksFound: tasks.found,
     tasksRemoved: tasks.removed,
+  };
+}
+
+async function executeCleanup(
+  port: CleanupPort,
+  force: boolean,
+  out: (s: string) => void,
+): Promise<CleanupTotals> {
+  const sessions = await cleanSessions(port, force, out);
+  const art = await cleanArtifacts(port, force, out);
+  const cp = await cleanCheckpoints(port, force, out);
+  const stateReset = await cleanPipelineState(port, force, out);
+  const hb = await cleanHeartbeats(port, force, out);
+  const br = await cleanBranches(port, force, out);
+  return {
+    ...sessions,
     artifactsFound: art.found,
     artifactsRemoved: art.removed,
     checkpointsFound: cp.found,
