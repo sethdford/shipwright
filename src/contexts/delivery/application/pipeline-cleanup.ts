@@ -51,3 +51,21 @@ export async function runPostCompletionCleanup(
     });
   }
 }
+
+/** Feeds terminal failure or self-heal rework outcomes back into durable post-merge memory. */
+export async function recordPostRunLesson(
+  state: PipelineState,
+  ports: PipelinePorts,
+): Promise<void> {
+  if (state.status === "waiting_approval") return;
+  if (!ports.intelligence?.recordPipelineLesson) return;
+  if (state.status === "complete" && state.selfHealCount === 0) return;
+  await ports.intelligence.recordPipelineLesson({
+    runId: state.runId,
+    issueNumber: state.issueNumber,
+    goal: state.goal,
+    outcome: state.status === "complete" ? "success" : "failure",
+    ...(state.lastError ? { lastError: state.lastError } : {}),
+    labels: state.issueLabels,
+  });
+}

@@ -96,6 +96,7 @@ flowchart LR
   adapters_delivery --> governance
   adapters_delivery --> intelligence
   adapters_delivery --> kernel
+  adapters_delivery --> learning
   adapters_delivery --> quality
   adapters_durability --> adapters
   adapters_durability --> kernel

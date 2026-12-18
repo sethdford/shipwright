@@ -21,6 +21,7 @@ import {
   buildVerifierPorts,
 } from "../state/build-durable-ports";
 import { NodeFileReader } from "../state/node-file-reader";
+import { buildFrontierIntelligenceHooks } from "./pipeline-frontier-adapters";
 
 function parseProofMode(raw: string | undefined): ProofMode {
   const v = raw?.trim().toLowerCase();
@@ -147,6 +148,7 @@ export function buildPipelineIntelligenceAdapter(
     },
     loadGovernanceBrief: (repoRoot, baseBranch) => loadBriefImpl(env, docs, repoRoot, baseBranch),
     loadRepoBrief: (repoRoot, query) => loadRepoBriefImpl(env, durability, repoRoot, query),
+    ...buildFrontierIntelligenceHooks(env, durability, runner),
     scoreMergeRisk: (input) => scoreMergeRiskImpl(env, durability, input),
     sha256: (text) => createHash("sha256").update(text).digest("hex"),
   };

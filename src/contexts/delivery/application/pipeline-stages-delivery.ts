@@ -180,6 +180,7 @@ async function writeAuditArtifacts(
   integrity: ReturnType<typeof auditDiffIntegrity>,
   classified: ReturnType<typeof classifyQualityFindings>,
   risk: Awaited<ReturnType<typeof scoreRiskIfEnabled>>,
+  evalMarkdown?: string,
 ): Promise<void> {
   await Promise.all([
     ctx.ports.artifacts.write(`${artDir}/diff-integrity.json`, JSON.stringify(integrity, null, 2)),
@@ -190,6 +191,9 @@ async function writeAuditArtifacts(
     ...(risk
       ? [ctx.ports.artifacts.write(`${artDir}/merge-risk.json`, JSON.stringify(risk, null, 2))]
       : []),
+    ...(evalMarkdown
+      ? [ctx.ports.artifacts.write(`${artDir}/factory-eval-verdict.md`, `${evalMarkdown}\n`)]
+      : []),
   ]);
 }
 
@@ -198,12 +202,13 @@ async function runDiffAuditAndQuality(
   ctx: StageContext,
 ): Promise<Result<StageOutcome, AdapterError>> {
   const artDir = `${ctx.repoRoot}/.claude/pipeline-artifacts`;
-  const [diff, adv, sec, neg, risk] = await Promise.all([
+  const [diff, adv, sec, neg, risk, evalGate] = await Promise.all([
     ctx.ports.git.diffText ? ctx.ports.git.diffText(ctx.repoRoot, state.baseBranch) : "",
     ctx.ports.artifacts.read(`${artDir}/adversarial-review.md`),
     ctx.ports.artifacts.read(`${artDir}/security-audit.log`),
     ctx.ports.artifacts.read(`${artDir}/negative-review.md`),
     scoreRiskIfEnabled(state, ctx),
+    ctx.ports.intelligence?.evaluateFactoryGate?.(ctx.repoRoot) ?? Promise.resolve(null),
   ]);
   const integrity = auditDiffIntegrity(diff);
   const classified = classifyQualityFindings({
@@ -211,7 +216,7 @@ async function runDiffAuditAndQuality(
     securityAudit: sec.ok ? sec.value : undefined,
     negativeReview: neg.ok ? neg.value : undefined,
   });
-  await writeAuditArtifacts(artDir, ctx, integrity, classified, risk);
+  await writeAuditArtifacts(artDir, ctx, integrity, classified, risk, evalGate?.markdown);
   if (!integrity.passed) {
     return err({
       kind: "failed",
@@ -223,6 +228,9 @@ async function runDiffAuditAndQuality(
       kind: "failed",
       message: `Merge verifier blocked (p=${risk.probability.toFixed(2)}): ${risk.drivers.join(", ")}`,
     });
+  }
+  if (evalGate?.blocking) {
+    return err({ kind: "failed", message: `Factory eval gate blocked: ${evalGate.summary}` });
   }
   return ok({});
 }
