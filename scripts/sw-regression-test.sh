@@ -94,38 +94,20 @@ echo ""
 
 setup_env
 
-# ─── 1. Script safety ────────────────────────────────────────────────────────
+# ─── 1. Behavioral CLI sanity ────────────────────────────────────────────────
 
-echo -e "${BOLD}  Script Safety${RESET}"
+echo -e "${BOLD}  CLI Sanity${RESET}"
 
-if grep -q 'set -euo pipefail' "$SCRIPT_DIR/sw-regression.sh"; then
-    assert_pass "set -euo pipefail present"
+if bash "$SCRIPT_DIR/sw-regression.sh" --help >/dev/null 2>&1; then
+    assert_pass "CLI --help exits 0"
 else
-    assert_fail "set -euo pipefail present"
+    assert_fail "CLI --help exits 0"
 fi
 
-if grep -q "trap.*ERR" "$SCRIPT_DIR/sw-regression.sh"; then
-    assert_pass "ERR trap present"
+if bash "$SCRIPT_DIR/sw-regression.sh" -h >/dev/null 2>&1; then
+    assert_pass "CLI -h exits 0"
 else
-    assert_fail "ERR trap present"
-fi
-
-if grep -q 'if \[\[ "${BASH_SOURCE\[0\]}" == "$0" \]\]; then' "$SCRIPT_DIR/sw-regression.sh"; then
-    assert_pass "Source guard uses if/then/fi pattern"
-else
-    assert_fail "Source guard uses if/then/fi pattern"
-fi
-
-echo ""
-
-# ─── 2. VERSION ──────────────────────────────────────────────────────────────
-
-echo -e "${BOLD}  Version${RESET}"
-
-if grep -q '^VERSION=' "$SCRIPT_DIR/sw-regression.sh"; then
-    assert_pass "VERSION variable defined at top"
-else
-    assert_fail "VERSION variable defined at top"
+    assert_fail "CLI -h exits 0"
 fi
 
 echo ""

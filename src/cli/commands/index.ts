@@ -37,6 +37,7 @@ import { prCommand } from "./pr";
 import { proofCommand } from "./proof";
 import { psCommand } from "./ps";
 import { reaperCommand } from "./reaper";
+import { regressionCommand } from "./regression";
 import { remoteCommand } from "./remote";
 import { repomodelCommand } from "./repomodel";
 import { reviewRerunCommand } from "./review-rerun";
@@ -107,6 +108,7 @@ export const commands: readonly Command[] = [
   agentCardCommand,
   cleanupCommand,
   reviewRerunCommand,
+  regressionCommand,
 ];
 
 export function findCommand(

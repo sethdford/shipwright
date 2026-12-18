@@ -34,6 +34,7 @@ import type {
   MutationPort,
   ProofPorts,
   QualityPorts,
+  RegressionPort,
   ReviewRerunPort,
   VerifierPorts,
 } from "../contexts/quality";
@@ -102,6 +103,7 @@ export interface HarnessPorts {
   readonly diffVerify?: DiffVerifyPort;
   readonly cleanup?: CleanupPort;
   readonly reviewRerun?: ReviewRerunPort;
+  readonly regression?: RegressionPort;
 }
 
 function extraPorts(ports: HarnessPorts) {
@@ -130,6 +132,7 @@ function extraPorts(ports: HarnessPorts) {
     diffVerify: given(ports.diffVerify, "diff-verify ports"),
     cleanup: given(ports.cleanup, "cleanup ports"),
     reviewRerun: given(ports.reviewRerun, "review-rerun ports"),
+    regression: given(ports.regression, "regression ports"),
   };
 }
 

@@ -32,6 +32,7 @@ import { TestGateExecutor } from "./process/test-gate-executor";
 import { buildProofPorts } from "./proof/build-proof-ports";
 import { buildEvidencePort } from "./quality/fs-evidence-port";
 import { FsMutationPort } from "./quality/fs-mutation-port";
+import { FsRegressionPort } from "./quality/fs-regression-port";
 import { GhReviewRerunPort } from "./quality/gh-review-rerun-port";
 import { GitDiffVerifyPort } from "./quality/git-diff-verify-port";
 import { buildRepoModelPorts, buildRoutingPorts } from "./state/build-durable-ports";
@@ -132,6 +133,9 @@ function buildWaveCPorts(
     cleanup: once(() => new FsCleanupPort(new BunProcessRunner(), env, () => process.cwd())),
     reviewRerun: once(
       () => new GhReviewRerunPort(new BunProcessRunner(), durability(), env, () => process.cwd()),
+    ),
+    regression: once(
+      () => new FsRegressionPort(new BunProcessRunner(), durability(), env, () => process.cwd()),
     ),
   };
 }
