@@ -7214,3 +7214,8 @@
 {"ts":"2026-12-18T08:04:32Z","ts_epoch":1797581072,"type":"strategic.issue_refused","title":"Port `shipwright worktree` to TypeScript with a parity suite"}
 {"ts":"2026-12-18T08:04:32Z","ts_epoch":1797581072,"type":"strategic.cycle_complete","issues_created":0,"issues_skipped":3}
 {"ts":"2026-12-18T12:04:18Z","ts_epoch":1797595458,"type":"hygiene_platform_refactor","hardcoded":34,"fallback":69,"todo":45}
+{"ts":"2026-12-18T16:03:03Z","ts_epoch":1797609783,"type":"hygiene_platform_refactor","hardcoded":34,"fallback":68,"todo":37}
+{"ts":"2026-12-18T16:03:49Z","ts_epoch":1797609829,"type":"strategic.issue_refused","title":"Port `daemon` dispatch loop onto the `WorkQueue` port with SQLite adapter and fenced claims"}
+{"ts":"2026-12-18T16:03:51Z","ts_epoch":1797609831,"type":"strategic.issue_refused","title":"Blast-radius guard for the build loop: refuse patches that delete far more than the task scope"}
+{"ts":"2026-12-18T16:03:53Z","ts_epoch":1797609833,"type":"strategic.issue_refused","title":"Port `shipwright status` to TypeScript, reading from the `RunJournal` port"}
+{"ts":"2026-12-18T16:03:53Z","ts_epoch":1797609833,"type":"strategic.cycle_complete","issues_created":0,"issues_skipped":3}
