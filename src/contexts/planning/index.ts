@@ -47,6 +47,7 @@ export {
   templateProblem,
 } from "./domain/run-command";
 export { greenVerdict, REASON_HELP, type RunVerdict, redVerdict } from "./domain/run-verdict";
+export * from "./domain/spec-properties";
 export {
   parseSpecCheckArgs,
   renderSpecCheckHelp,

@@ -159,6 +159,7 @@ export {
   type TriageBreakdown,
   type TriageSignals,
 } from "./domain/daemon-triage";
+export * from "./domain/dst-sim";
 export {
   expandTilde,
   extractPrUrl,
@@ -193,7 +194,6 @@ export {
   serializeFleetState,
   sessionNameForRepo,
 } from "./domain/fleet";
-
 export {
   computeFleetMetrics,
   type FleetMetricsRepo,
