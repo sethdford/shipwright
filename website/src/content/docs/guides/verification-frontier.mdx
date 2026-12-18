@@ -1,0 +1,44 @@
+---
+title: Verification Frontier (DST, Mutation & Spec Proving)
+description: Deterministic Simulation Testing for Durability, pre-code spec verification with property synthesis, diff-scoped mutation testing, and differential behavior proving.
+---
+
+Passing unit tests written by the same agent that wrote the implementation is a weak signal. Shipwright stacks **four independent verification layers** before code can ship.
+
+## 1. Deterministic Simulation Testing (DST) for Durability
+
+Inspired by FoundationDB and TigerBeetle, Shipwright verifies its crash-recovery durability layer (`SqliteDurability` and `PostgresDurability`) with a seeded deterministic chaos simulator (`src/contexts/orchestration/domain/dst-sim.ts`, `src/adapters/durability/durability-dst.test.ts`).
+
+- **100 deterministic Mulberry32 PRNG seeds × 42 fault-injected operations = 4,200 ops** run on every `bun run check`.
+- Injects virtual clock jumps (`now: () => clockMs`), process crashes + database reopens, lease expirations, stale `FenceToken` attacks, and duplicate `IdempotencyKey` replays.
+- Asserts **0 invariant violations**: no split-brain double execution, strict journal sequence monotonicity, and fencing rejection on every expired or superseded lease.
+
+## 2. Pre-Code Specification Verifier & Property Synthesis
+
+Before spending build tokens, `shipwright spec-check` catches contradictory requirements, missing acceptance criteria, and ambiguous bounds — and emits executable **property-based tests** directly from numeric/behavioral constraints in the spec (`src/contexts/planning/domain/spec-properties.ts`).
+
+```bash
+# Verify an issue spec before starting a pipeline
+shipwright spec-check --file issue.md --json
+
+# Synthesize executable bun:test property checks from the spec
+shipwright spec-check --file issue.md --emit-properties > spec.props.test.ts
+```
+
+## 3. Diff-Scoped Mutation Testing
+
+`shipwright mutate` mutates only the lines touched by the PR diff (comparison flips, boundary shifts, boolean negations, return-value perturbations) and runs the test suite against each mutant (`src/contexts/quality/domain/mutation.ts`).
+
+```bash
+shipwright mutate --base main --min-score 80 --json
+```
+
+Surviving mutants feed directly into the **ProofReceipt** and the [Self-Evolving Factory](/shipwright/guides/self-evolving-factory/) Temporal Failure Graph.
+
+## 4. Differential Behavior Prover
+
+`shipwright diff-verify` runs deterministic probe commands against both the base commit and the head working tree, surfacing exact behavioral diffs rather than trusting prose summaries (`src/cli/commands/diff-verify.ts`).
+
+```bash
+shipwright diff-verify --base main --probe "bun test src/contexts/planning"
+```

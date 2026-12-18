@@ -42,6 +42,7 @@
     "web:tokens": "bun tools/web/gen-tokens.ts",
     "web:budget": "bun tools/web/budget.ts",
     "web:no-cdn": "bun tools/web/no-cdn.ts",
+    "web:llms": "bun tools/web/gen-llms-txt.ts",
     "test": "bash scripts/sw-test-all.sh",
     "test:smoke": "bash scripts/sw-e2e-smoke-test.sh",
     "test:integration": "SHIPWRIGHT_E2E_REAL=1 bash scripts/sw-e2e-integration-test.sh && bash scripts/sw-e2e-system-test.sh && bash scripts/sw-server-api-test.sh && bash scripts/sw-integration-claude-test.sh",

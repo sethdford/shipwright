@@ -1,0 +1,44 @@
+---
+title: A2A v1.0 Protocol & Per-Model ROI
+description: Linux Foundation A2A v1.0 signed Agent Card discovery, JSON-RPC 2.0 task lifecycle server, and per-model cost-to-merged-PR ROI attribution.
+---
+
+Shipwright speaks the **Linux Foundation Agent-to-Agent (A2A) v1.0** protocol natively so external orchestrators, IDE agents, and multi-factory fleets can discover capabilities, verify integrity, and dispatch durable tasks over standard HTTP + JSON-RPC 2.0.
+
+## Signed A2A v1.0 Agent Card
+
+Every running Shipwright dashboard serves its signed Agent Card at `GET /.well-known/agent.json` (and via `shipwright agent-card --url <origin>`):
+
+- `protocolVersion: "1.0.0"`
+- `rpcEndpoint: "<origin>/a2a"`
+- `cardIntegrity: { alg: "sha256", digest: "..." }` over the canonical card payload
+- Discoverable frontier skills: `spec-check`, `triage-and-decompose`, `autonomous-pipeline`, `mutate`, `diff-verify`, `trust-attestation`, `exploit-redteam`, and `model-roi`
+
+```bash
+# Generate the A2A v1.0 Agent Card from the CLI
+shipwright agent-card --url https://factory.internal
+```
+
+## JSON-RPC 2.0 Task Lifecycle (`POST /a2a`)
+
+External agents invoke `POST /a2a` (authorized under the `intervene` policy tier in `dashboard/services/route-authz.ts`):
+
+- **`tasks/send`** — Dispatches a skill (executes synchronous skills like `model-roi` and `agent-card` immediately; queues autonomous pipeline work)
+- **`tasks/get`** — Retrieves task state and structured artifacts by task ID
+- **`tasks/cancel`** — Cancels an active or queued task
+
+```bash
+curl -s -X POST http://127.0.0.1:8767/a2a \
+  -H 'Content-Type: application/json' \
+  -d '{"jsonrpc":"2.0","id":1,"method":"tasks/send","params":{"skill":"model-roi","message":{"parts":[{"type":"text","text":"30d"}]}}}'
+```
+
+You can also test `POST /a2a` interactively inside the Dashboard under **Safety → Frontier Control Plane → A2A v1.0 Live Task Console**.
+
+## Per-Model ROI Attribution (`shipwright roi` & `GET /api/roi`)
+
+Tracks every model tier by **Cost per Merged PR**, **First-Pass Merge Rate**, **Rework Rate**, **Average Mutation Kill %**, and **Risk Grade (`A`–`F`)** — emitting automatic routing recommendations when a lower-cost tier matches quality (`src/contexts/observability/domain/model-roi.ts`).
+
+```bash
+shipwright roi --days 30 --json
+```

@@ -1,0 +1,49 @@
+---
+title: Self-Evolving Factory & OTel Holdout Compiler
+description: GEPA-style Reflective Pareto harness evolution, exact paired sign-test promotion, Temporal Code-Failure Graph, and closed-loop OTel production telemetry to permanent holdouts.
+---
+
+Most autonomous coding systems stay static after deployment. Shipwright closes the loop from **run outcomes and production telemetry** back into its own harness configuration and hidden holdout corpus.
+
+## 1. Reflective Pareto Harness Evolution (`shipwright evolve-harness`)
+
+Evaluates harness variants (prompts, context budgets, model tiers, retry policies) across three competing objectives simultaneously (`src/contexts/learning/domain/harness-evolve.ts`):
+
+- **First-Pass Yield (`passRatePct` ↑)**
+- **Mutation Kill Score (`avgMutationKillPct` ↑)**
+- **Cost per Merged PR (`costPerMergedPrUsd` ↓)**
+
+Non-dominated variants form the **Pareto Frontier**. Promoting a candidate variant over a baseline requires passing an **exact one-sided binomial paired sign-test** (`p <= 0.05`) with a **zero-regression guard**:
+
+```bash
+shipwright evolve-harness \
+  --events runs.jsonl \
+  --baseline v1 \
+  --candidate gepa-v2 \
+  --require-promotion \
+  --json
+```
+
+## 2. Temporal Code-Failure Graph
+
+Links every repository file and symbol to its historical failure classes and surviving mutants (`src/contexts/learning/domain/failure-graph.ts`). When a file/failure cluster recurs `>= 3` times, Shipwright surfaces a **Skill Compilation Candidate** — recommending a deterministic script/skill to permanently eliminate the LLM retry loop.
+
+## 3. Closed-Loop OTel Production Telemetry → Permanent Holdouts (`shipwright otel-compile`)
+
+Ingests production **OpenTelemetry (OTel / OTLP `resourceSpans`)** or JSONL error traces (`src/contexts/observability/domain/otel-holdout.ts`), deduplicates incidents across UUIDs and dynamic timings by root-cause fingerprint, and compiles three outputs in one command:
+
+1. A permanent **`HoldoutCase`** compatible with Shipwright's hidden holdout evaluator (`split: "holdout"`).
+2. An executable **`bun:test` regression test suite** (`--emit-tests`).
+3. A **Canary SLO Circuit-Breaker Decision** (`hold_stable` vs `trip_breaker_and_rollback`), failing CI/CD with exit 1 when `--fail-on-rollback` breaches your SLO threshold.
+
+```bash
+# Compile OTLP error spans into permanent holdouts & evaluate SLO rollback gate
+shipwright otel-compile --input prod-spans.json --slo-error-pct 5 --fail-on-rollback --json
+
+# Emit executable Bun regression tests for every unique production incident
+shipwright otel-compile --input prod-spans.json --emit-tests > evals/otel-prod-holdouts.test.ts
+```
+
+## Dashboard Studio
+
+Inspect the interactive **SVG Pareto Frontier scatter plot**, **Temporal Failure Hotspots**, and **OTel Canary SLO gauge** live under **Safety → Frontier Control Plane** in the [Dashboard](/shipwright/guides/dashboard/).

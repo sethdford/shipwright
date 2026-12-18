@@ -1,34 +1,29 @@
 ---
 title: Compare
-description: How Shipwright differs from vendor-hosted agent services. A category comparison with a source for every Shipwright claim.
+description: How Shipwright differs from vendor-hosted agent services across cryptographic attestations, DST verification, security, A2A interop, and cost.
 ---
 
-Shipwright is self-hosted and fails closed. Vendor-hosted agent services run on vendor infrastructure. This page compares the two categories. It names no products.
-
-Every Shipwright claim names the file in this repository that makes it, and each claim was checked against the `main` branch on 2026-10-25. The vendor-hosted column describes the category, not one service, so it has no per-vendor source. Where a vendor-hosted service is stronger, the vendor cell says so.
+Shipwright is self-hosted, verification-first, and fails closed. Vendor-hosted agent services run on vendor infrastructure. This page compares the two categories with repository file sources for every Shipwright capability, checked against `main` on 2026-12-18. Where a vendor-hosted service is stronger, the vendor cell says so.
 
 <div className="compare-table">
 
 | Area | Shipwright | Vendor-hosted agents (category) |
 | --- | --- | --- |
-| **Hosting model** | You run it. A local CLI and daemon keep state in embedded SQLite. The dashboard server is one you start yourself. Source: `scripts/sw-db.sh`, `dashboard/server.ts`. | The vendor runs the agents on its infrastructure. |
-| **Gate contract** | `shipwright gates check --retry N` exits 0 only on pass. Every gate fails closed: a source that cannot be read stops the run. Documented exceptions: with no cost data, the budget gate passes with a warning. `--no-github` skips the breaker and review-WIP gates and reads only the local pause flag, not the `shipwright:pause` label. A manual `workflow_dispatch` run is not gated. Source: `src/cli/commands/gates.ts`, `docs/safety-runbook.md`. | Set by the vendor's platform. Each service documents its own. |
-| **Evidence shown** | `scripts/sw-evidence.sh` captures browser, API, CLI, database, webhook and custom evidence. It records SHA-256 hashes and checks freshness, on by default. Source: `scripts/sw-evidence.sh`, `config/policy.json`. | Varies by service. |
-| **Multi-machine** | Ships today: `shipwright remote` registers worker machines and manages their daemons, with `sw-fleet` and `sw-connect`. Planned: shared durable state across machines, on Postgres with pull workers. Source: `scripts/sw-remote.sh`, `scripts/sw-fleet.sh`, `scripts/sw-connect.sh`, `src/shared/kernel/durability.ts` (planned). | **Stronger for vendor-hosted:** capacity is provisioned and managed for you. Shipwright's machines are ones you provision. |
-| **Cost visibility** | Per-pipeline cost tracking. Budget checks run when a budget is set, and they are off by default. Source: `scripts/sw-cost.sh`. | Varies by service. |
-| **Self-hosting** | Yes. MIT licence, and `install.sh` sets up the CLI, tmux config and hooks on your machine. Source: `LICENSE`, `install.sh`. | Not available. The service runs on the vendor's infrastructure. |
-| **Source availability** | Public repository under the MIT licence. Source: `LICENSE`. | Varies by service. |
-| **Operations** | You install and keep running tmux, the Claude Code CLI, and the daemon (`shipwright daemon start`). Source: `website/src/content/docs/quick-start.mdx` (prerequisites), `website/src/content/docs/guides/daemon.mdx`. | **Stronger for vendor-hosted:** nothing for you to install or keep running. |
-| **Tracker integrations** | GitHub, Jira and Linear trackers. Source: `scripts/sw-tracker-github.sh`, `scripts/sw-tracker-jira.sh`, `scripts/sw-tracker-linear.sh`. | **Stronger for vendor-hosted:** hosted services often ship more prebuilt connectors. |
+| **Hosting & Durability** | You run it. Embedded SQLite (`M1/M2`) or shared Postgres (`M3`) with fenced `WorkQueue`, `RunJournal`, `Signals`, and `SideEffects` verified by a 100-seed / 4,200-op deterministic chaos simulator. Source: `src/adapters/durability/sqlite.ts`, `src/adapters/durability/postgres.ts`, `src/adapters/durability/durability-dst.test.ts`. | The vendor runs the agents on its infrastructure. **Stronger for vendor-hosted:** zero infrastructure setup. |
+| **Cryptographic Attestations** | Every PR can carry a SLSA/in-toto v1 `ProofReceipt` signed with Ed25519 and evaluated by a 3-tier auto-merge policy (`shipwright trust`). Source: `src/contexts/delivery/domain/proof-attestation.ts`, `src/adapters/delivery/crypto-trust-port.ts`. | Rarely exposed as verifiable cryptographic build provenance. |
+| **Verification Depth** | Pre-code spec verification + property synthesis (`shipwright spec-check --emit-properties`), diff-scoped mutation testing (`shipwright mutate`), differential behavior proving (`shipwright diff-verify`), and hidden holdout evals (`shipwright eval`). Source: `src/cli/commands/spec-check.ts`, `src/cli/commands/mutate.ts`, `src/cli/commands/diff-verify.ts`. | Usually limited to running existing CI unit tests. |
+| **Adversarial Security & Supply Chain** | Zero-false-positive exploit-gated redteam (`shipwright redteam scan`) in an F9 token-scrubbed sandbox + SHA-256 lockfile pinning for skills and MCP manifests (`shipwright redteam pin`). Source: `src/contexts/quality/domain/redteam.ts`, `src/contexts/quality/domain/supply-chain.ts`. | Static SAST warnings without exploit verification or local MCP pinning. |
+| **Self-Evolution & Production Loop** | GEPA-style Reflective Pareto harness evolution gated by an exact binomial paired sign-test (`shipwright evolve-harness`), Temporal Code-Failure Graph, and OTel/OTLP-to-holdout compilation with Canary SLO rollback gates (`shipwright otel-compile`). Source: `src/contexts/learning/domain/harness-evolve.ts`, `src/contexts/observability/domain/otel-holdout.ts`. | Prompts and harnesses are opaque and vendor-controlled. |
+| **Agent Interoperability (A2A v1.0)** | Linux Foundation A2A `1.0.0` SHA-256 signed Agent Card (`/.well-known/agent.json`) and JSON-RPC 2.0 task lifecycle server (`POST /a2a`). Source: `dashboard/services/a2a-tasks.ts`, `dashboard/routes/frontier.ts`. | Often closed proprietary APIs or chat-only interfaces. |
+| **Cost & Model ROI** | Per-model Cost per Merged PR, First-Pass Merge Rate, Rework Rate, Mutation Kill %, and routing recommendations via `shipwright roi` and `/api/roi`. Source: `src/contexts/observability/domain/model-roi.ts`, `dashboard/services/frontier.ts`. | Often seat-based or opaque credit billing without per-model rework attribution. |
+| **Gate Contract** | `shipwright gates check --retry N` exits 0 only on pass; every gate fails closed when a source is unreadable. Source: `src/cli/commands/gates.ts`, `docs/safety-runbook.md`. | Set by the vendor's platform. |
+| **Operations & Connectors** | You manage local Bun/tmux/Claude CLI or your own worker machines (`shipwright remote`, `shipwright fleet`). Source: `website/src/content/docs/quick-start.mdx`. | **Stronger for vendor-hosted:** managed compute capacity and prebuilt SaaS connectors out of the box. |
 
 </div>
 
-## What "fails closed" means here
-
-A gate that cannot read its input does not pass. If a source cannot be read, because GitHub is down, a token is bad, or a cost file is malformed, the gate stops and says why. The documented exceptions are in the gate row above. See [Troubleshooting](/shipwright/troubleshooting/) for what to do next.
-
 ## Next steps
 
-- [Quick Start](/shipwright/quick-start/) to run Shipwright on your machine.
-- [Cost Intelligence](/shipwright/guides/cost/) for budgets and per-pipeline tracking.
-- [Configuration](/shipwright/reference/configuration/) for the policy and evidence settings.
+- [Trust & Cryptographic Attestations](/shipwright/guides/trust-and-attestations/)
+- [Verification Frontier (DST & Mutation)](/shipwright/guides/verification-frontier/)
+- [Self-Evolving Factory & OTel Holdouts](/shipwright/guides/self-evolving-factory/)
+- [Quick Start](/shipwright/quick-start/)

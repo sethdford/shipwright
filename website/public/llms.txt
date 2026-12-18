@@ -1,0 +1,50 @@
+# Shipwright — Autonomous Software Factory
+
+> Self-hosted, verification-first autonomous engineering platform in strict TypeScript on Bun with SLSA Ed25519 ProofReceipts, 100-seed Durability DST, exploit-gated redteam, A2A v1.0 task server, Reflective Pareto harness evolution, and OTel holdout compilation.
+
+- Full documentation corpus: https://sethdford.github.io/shipwright/llms-full.txt
+- A2A v1.0 Agent Card: /.well-known/agent.json (JSON-RPC endpoint: POST /a2a)
+
+## Frontier 2027
+
+- [A2A v1.0 Protocol & Per-Model ROI](https://sethdford.github.io/shipwright/guides/a2a-protocol/): Linux Foundation A2A v1.0 signed Agent Card discovery, JSON-RPC 2.0 task lifecycle server, and per-model cost-to-merged-PR ROI attribution.
+- [Exploit-Gated Redteam & MCP Supply-Chain Pinning](https://sethdford.github.io/shipwright/guides/adversarial-redteam/): Zero-false-positive exploit-verified security gating and SHA-256 lockfile pinning for skills, hooks, and MCP tool definitions.
+- [Self-Evolving Factory & OTel Holdout Compiler](https://sethdford.github.io/shipwright/guides/self-evolving-factory/): GEPA-style Reflective Pareto harness evolution, exact paired sign-test promotion, Temporal Code-Failure Graph, and closed-loop OTel production telemetry to permanent holdouts.
+- [Trust & Cryptographic Attestations](https://sethdford.github.io/shipwright/guides/trust-and-attestations/): SLSA / in-toto v1 Ed25519 ProofReceipt signing, tamper detection, and 3-tier risk-gated auto-merge policies.
+- [Verification Frontier (DST, Mutation & Spec Proving)](https://sethdford.github.io/shipwright/guides/verification-frontier/): Deterministic Simulation Testing for Durability, pre-code spec verification with property synthesis, diff-scoped mutation testing, and differential behavior proving.
+
+## Guides
+
+- [Code Factory Pattern](https://sethdford.github.io/shipwright/guides/code-factory/): How Shipwright implements the Code Factory pattern — deterministic, auditable, machine-verifiable agent code delivery with risk-aware merge gates, SHA discipline, and incident-to-harness loops.
+- [Cost Intelligence](https://sethdford.github.io/shipwright/guides/cost/): Track token usage per pipeline stage, enforce daily budgets, and analyze spending trends across your autonomous workflows.
+- [Autonomous Daemon](https://sethdford.github.io/shipwright/guides/daemon/): Run Shipwright as a background daemon that watches GitHub issues and automatically spawns delivery pipelines.
+- [Dashboard](https://sethdford.github.io/shipwright/guides/dashboard/): Real-time web dashboard for monitoring pipelines, agents, and daemon status.
+- [Bulk Fix](https://sethdford.github.io/shipwright/guides/fix/): Apply the same fix across multiple repositories in parallel — dependency bumps, security patches, API migrations, and more.
+- [Fleet Management](https://sethdford.github.io/shipwright/guides/fleet/): Orchestrate daemons across multiple repositories from a single command — aggregate metrics, shared events, and fleet-wide dashboards.
+- [Lessons and Governance](https://sethdford.github.io/shipwright/guides/governance/): Give agents the repository's ADRs, policies and approved lessons from the base commit, give reviewers a checklist, and let a self-improvement loop draft and trial new lessons behind a human gate.
+- [Intelligence Layer](https://sethdford.github.io/shipwright/guides/intelligence/): AI-powered decision making across the entire pipeline — from semantic issue analysis to self-improving delivery optimization.
+- [Continuous Loop](https://sethdford.github.io/shipwright/guides/loop/): Run Claude Code autonomously in a loop until a goal is achieved, with self-audit, audit agents, and quality gates.
+- [Persistent Memory](https://sethdford.github.io/shipwright/guides/memory/): A learning system that captures patterns, failures, and decisions from every pipeline — then injects that context into future runs.
+- [Delivery Pipeline](https://sethdford.github.io/shipwright/guides/pipeline/): Chain the full SDLC into a single command — from issue intake to PR creation with self-healing builds and GitHub integration.
+- [Repo Preparation](https://sethdford.github.io/shipwright/guides/prep/): Prepare any repository for Claude Code agent teams with auto-generated configs, CLAUDE.md, architecture docs, and hooks.
+- [Proof Engine](https://sethdford.github.io/shipwright/guides/proof/): Measure what Shipwright delivers with the delivery scorecard, decide policy changes with the paired eval ratchet, and compare against bare Claude Code with the head-to-head benchmark.
+- [Issue Tracking](https://sethdford.github.io/shipwright/guides/tracking/): Bidirectional integration with Linear and Jira for pipeline-driven issue management.
+- [Trust Boundary](https://sethdford.github.io/shipwright/guides/trust-boundary/): How Shipwright keeps agent output, issue text and dashboard users from reaching what they should not, with patch handoff, untrusted-input defenses, locked tests, least-privilege agents and dashboard roles.
+- [How a Change Earns Its PR](https://sethdford.github.io/shipwright/guides/verification/): Spec-first acceptance tests, tournament builds and the merge verifier, the three independent checks a pipeline change passes before a pull request exists.
+
+## Reference
+
+- [Advanced Features](https://sethdford.github.io/shipwright/reference/advanced/): Heartbeats, checkpoints, remote machines, and other advanced Shipwright features.
+- [CLI Reference](https://sethdford.github.io/shipwright/reference/cli/): Complete reference for every shipwright command, subcommand, and flag.
+- [Configuration](https://sethdford.github.io/shipwright/reference/configuration/): Configure tmux theme, Claude Code settings, hooks, environment variables and pipeline switches.
+- [Wave Patterns](https://sethdford.github.io/shipwright/reference/patterns/): Structured patterns for running agent teams using iterative, parallel waves of work.
+- [Templates](https://sethdford.github.io/shipwright/reference/templates/): 25 team templates and 9 pipeline templates — from feature development to autonomous deployment.
+
+## Getting Started & Overview
+
+- [Compare](https://sethdford.github.io/shipwright/compare/): How Shipwright differs from vendor-hosted agent services across cryptographic attestations, DST verification, security, A2A interop, and cost.
+- [FAQ](https://sethdford.github.io/shipwright/faq/): Frequently asked questions about Shipwright.
+- [Shipwright](https://sethdford.github.io/shipwright/): The autonomous delivery platform — from labeled issue to merged PR with self-healing builds, adversarial review, and intelligence that improves with every run.
+- [Quick Start](https://sethdford.github.io/shipwright/quick-start/): Install Shipwright and run your first agent team session in under 5 minutes.
+- [Troubleshooting](https://sethdford.github.io/shipwright/troubleshooting/): Known issues and solutions for common Shipwright problems.
+- [Upgrading](https://sethdford.github.io/shipwright/upgrading/): What to change when you upgrade Shipwright from 3.x to 4.0.

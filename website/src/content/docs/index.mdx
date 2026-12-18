@@ -74,26 +74,51 @@ import { Card, CardGrid, Tabs, TabItem } from "@astrojs/starlight/components";
     <div class="stat-label">Pipeline Stages</div>
   </div>
   <div class="stat">
+    <div class="stat-number">3,320+</div>
+    <div class="stat-label">TS &amp; Playwright Tests</div>
+  </div>
+  <div class="stat">
+    <div class="stat-number">100 Seeds</div>
+    <div class="stat-label">Durability Chaos DST</div>
+  </div>
+  <div class="stat">
+    <div class="stat-number">Ed25519</div>
+    <div class="stat-label">SLSA Proof Receipts</div>
+  </div>
+  <div class="stat">
+    <div class="stat-number">A2A v1.0</div>
+    <div class="stat-label">Signed Agent Card &amp; RPC</div>
+  </div>
+  <div class="stat">
     <div class="stat-number">5 + 4</div>
-    <div class="stat-label">DORA & DX Core 4 Metrics</div>
-  </div>
-  <div class="stat">
-    <div class="stat-number">25</div>
-    <div class="stat-label">Team Templates</div>
-  </div>
-  <div class="stat">
-    <div class="stat-number">SHA-256</div>
-    <div class="stat-label">Proof Receipts</div>
-  </div>
-  <div class="stat">
-    <div class="stat-number">3,000+</div>
-    <div class="stat-label">Automated Tests</div>
-  </div>
-  <div class="stat">
-    <div class="stat-number">SQLite</div>
-    <div class="stat-label">Fenced Durability Journal</div>
+    <div class="stat-label">DORA &amp; DX Core 4 Metrics</div>
   </div>
 </div>
+
+---
+
+## 2027 Frontier Capabilities
+
+<CardGrid>
+  <Card title="SLSA Signed Attestations & 3-Tier Trust" icon="approve-check">
+    Every PR carries a tamper-evident Ed25519 in-toto `ProofReceipt` evaluated against a deterministic Tier 0/1/2 auto-merge policy. [Read guide &rarr;](/shipwright/guides/trust-and-attestations/)
+  </Card>
+  <Card title="100-Seed Durability DST & Mutation" icon="rocket">
+    4,200 fault-injected crash/clock/fencing ops verify durability invariants alongside diff-scoped mutation testing and spec property synthesis. [Read guide &rarr;](/shipwright/guides/verification-frontier/)
+  </Card>
+  <Card title="Exploit-Gated Redteam & MCP Pinning" icon="warning">
+    Zero-false-positive sandboxed PoC verification paired with SHA-256 lockfile pinning for skills, hooks, and MCP manifests. [Read guide &rarr;](/shipwright/guides/adversarial-redteam/)
+  </Card>
+  <Card title="Self-Evolving Pareto Harness & OTel Holdouts" icon="setting">
+    Reflective Pareto evolution gated by an exact binomial paired sign-test, Temporal Code-Failure Graph, and OTel-to-holdout compilation. [Read guide &rarr;](/shipwright/guides/self-evolving-factory/)
+  </Card>
+  <Card title="Linux Foundation A2A v1.0 & Model ROI" icon="open-book">
+    Signed Agent Card at `/.well-known/agent.json`, JSON-RPC 2.0 task server at `POST /a2a`, and per-model cost-to-merged-PR attribution. [Read guide &rarr;](/shipwright/guides/a2a-protocol/)
+  </Card>
+  <Card title="AI-Native Docs (llms.txt)" icon="document">
+    Machine-ingestible documentation index at `/shipwright/llms.txt` and full corpus at `/shipwright/llms-full.txt` for autonomous coding agents.
+  </Card>
+</CardGrid>
 
 ---
 

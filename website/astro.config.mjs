@@ -84,6 +84,16 @@ export default defineConfig({
           ],
         },
         {
+          label: "Frontier 2027",
+          items: [
+            { label: "Trust & Attestations", link: "/guides/trust-and-attestations/" },
+            { label: "Verification Frontier (DST)", link: "/guides/verification-frontier/" },
+            { label: "Exploit-Gated Redteam", link: "/guides/adversarial-redteam/" },
+            { label: "Self-Evolving Factory & OTel", link: "/guides/self-evolving-factory/" },
+            { label: "A2A v1.0 & Model ROI", link: "/guides/a2a-protocol/" },
+          ],
+        },
+        {
           label: "Reference",
           items: [
             { label: "CLI Reference", link: "/reference/cli/" },

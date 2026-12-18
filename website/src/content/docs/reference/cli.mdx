@@ -841,3 +841,19 @@ Alias: `shipwright gov`.
 | `governance promote --draft F --verdict F` | Promote (exit 0) or retire (exit 3) from a ratchet verdict |
 
 All read from the base commit with `--ref`; nothing here writes a lesson file or opens a PR.
+
+---
+
+## Frontier 2027 Commands (TypeScript-Native)
+
+| Command | Summary | Guide |
+| --- | --- | --- |
+| `shipwright trust sign\|verify\|gate` | Sign/verify SLSA/in-toto Ed25519 `ProofReceipt` attestations and evaluate Tier 0/1/2 auto-merge eligibility | [Trust & Attestations](/shipwright/guides/trust-and-attestations/) |
+| `shipwright redteam scan\|pin\|verify-pins` | Exploit-gated adversarial security verification in an F9 sandbox + SHA-256 MCP/skill lockfile pinning | [Exploit-Gated Redteam](/shipwright/guides/adversarial-redteam/) |
+| `shipwright spec-check [--file F] [--emit-properties]` | Pre-code specification contradiction/ambiguity checker and executable property-test synthesizer | [Verification Frontier](/shipwright/guides/verification-frontier/) |
+| `shipwright mutate [--base REF] [--min-score N]` | Diff-scoped mutation testing gate enriching `ProofReceipt` | [Verification Frontier](/shipwright/guides/verification-frontier/) |
+| `shipwright diff-verify [--base REF] [--probe CMD]` | Differential behavior prover comparing base ref vs head working tree | [Verification Frontier](/shipwright/guides/verification-frontier/) |
+| `shipwright evolve-harness [--events F] [--baseline V] [--candidate V] [--require-promotion]` | GEPA-style Reflective Pareto evolution, exact paired binomial sign-test promotion, and Temporal Code-Failure Graph | [Self-Evolving Factory](/shipwright/guides/self-evolving-factory/) |
+| `shipwright otel-compile --input F [--slo-error-pct N] [--emit-tests] [--fail-on-rollback]` | Compiles production OTel/OTLP error spans into permanent `HoldoutCase` JSON, executable Bun tests, and SLO rollback verdicts | [Self-Evolving Factory](/shipwright/guides/self-evolving-factory/) |
+| `shipwright roi [--days N] [--json]` | Per-model Cost per Merged PR, First-Pass Merge Rate, Rework Rate, Mutation Kill %, and routing recommendations | [A2A v1.0 & Model ROI](/shipwright/guides/a2a-protocol/) |
+| `shipwright agent-card [--url ORIGIN]` | Emits the Linux Foundation A2A `1.0.0` Agent Card with `rpcEndpoint` and capabilities | [A2A v1.0 & Model ROI](/shipwright/guides/a2a-protocol/) |
