@@ -40,6 +40,7 @@ import type {
   MutationPort,
   ProofPorts,
   QualityPorts,
+  RedteamPort,
   RegressionPort,
   ReviewRerunPort,
   VerifierPorts,
@@ -141,6 +142,8 @@ export interface CommandContext {
   readonly architecture: () => ArchitecturePort;
   /** Signed ProofReceipt attestation and 3-tier trust policy ports for `shipwright trust`. */
   readonly trust: () => TrustPort;
+  /** Exploit-gated security verification and MCP/skill pinning ports for `shipwright redteam`. */
+  readonly redteam: () => RedteamPort;
 }
 
 /** Metadata is the single source for help text and docs/reference/cli.md. */

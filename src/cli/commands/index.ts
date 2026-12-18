@@ -38,6 +38,7 @@ import { prCommand } from "./pr";
 import { proofCommand } from "./proof";
 import { psCommand } from "./ps";
 import { reaperCommand } from "./reaper";
+import { redteamCommand } from "./redteam";
 import { regressionCommand } from "./regression";
 import { remoteCommand } from "./remote";
 import { repomodelCommand } from "./repomodel";
@@ -113,6 +114,7 @@ export const commands: readonly Command[] = [
   regressionCommand,
   architectureCommand,
   trustCommand,
+  redteamCommand,
 ];
 
 export function findCommand(

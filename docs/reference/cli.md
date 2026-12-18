@@ -813,6 +813,14 @@ Automatic tmux pane and orphaned team directory cleanup
 shipwright reaper [--watch] [--dry-run] [--verbose] [--interval <sec>] [--grace-period <sec>] [--log-file <path>]
 ```
 
+## `redteam`
+
+Exploit-gated adversarial security verification and MCP/skill supply-chain pinning
+
+```text
+shipwright redteam <scan|verify-patch|pin|verify-pins> [options]
+```
+
 ## `regression`
 
 Capture baselines and detect test/metric regressions

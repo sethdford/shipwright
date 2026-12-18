@@ -36,6 +36,7 @@ import type {
   MutationPort,
   ProofPorts,
   QualityPorts,
+  RedteamPort,
   RegressionPort,
   ReviewRerunPort,
   VerifierPorts,
@@ -108,6 +109,7 @@ export interface HarnessPorts {
   readonly regression?: RegressionPort;
   readonly architecture?: ArchitecturePort;
   readonly trust?: TrustPort;
+  readonly redteam?: RedteamPort;
 }
 
 function extraPorts(ports: HarnessPorts) {
@@ -139,6 +141,7 @@ function extraPorts(ports: HarnessPorts) {
     regression: given(ports.regression, "regression ports"),
     architecture: given(ports.architecture, "architecture ports"),
     trust: given(ports.trust, "trust ports"),
+    redteam: given(ports.redteam, "redteam ports"),
   };
 }
 

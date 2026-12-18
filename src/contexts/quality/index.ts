@@ -29,6 +29,7 @@ export {
 } from "./application/holdout-harness";
 export { runMutate } from "./application/mutate";
 export { type ProofReport, type ProofRequest, runProof } from "./application/proof";
+export { type RedteamIO, runRedteam } from "./application/redteam";
 export { type RegressionIO, runRegression } from "./application/regression";
 export { type ReviewRerunIO, runReviewRerun } from "./application/review-rerun";
 export { buildScorecard, type ScorecardReport } from "./application/scorecard";
@@ -164,6 +165,7 @@ export {
   signTestP,
   type Vetoes,
 } from "./domain/ratchet";
+export * from "./domain/redteam";
 export {
   DEFAULT_THRESHOLDS,
   type RegressionMetrics,
@@ -181,6 +183,7 @@ export {
   type Scorecard,
   type ScorecardConfig,
 } from "./domain/scorecard";
+export * from "./domain/supply-chain";
 export { PRIOR_MODEL, predict, type VerifierModel } from "./domain/verifier-model";
 export {
   type Decision,
@@ -239,5 +242,6 @@ export type {
   StartOutcome,
   StartRequest,
 } from "./proof-ports";
+export type { RedteamPort } from "./redteam-ports";
 export type { BaselineHistoryEntry, RegressionPort } from "./regression-ports";
 export type { ReviewCheckRun, ReviewRerunPort } from "./review-rerun-ports";
