@@ -90,9 +90,20 @@ export async function readPostgresEvents(
 /** Reads active/queued work item counts per pool from M3 Postgres `work_items`. */
 export async function readPostgresWorkPoolSummary(
   exec: PostgresQueryExecutor,
+  nowMs = Date.now(),
 ): Promise<{ queued: number; running: number; succeeded: number; failed: number }> {
   const rows = await exec.query<{ state: string; count: string | number }>(
-    `SELECT state, COUNT(*) AS count FROM work_items GROUP BY state`,
+    `SELECT
+       CASE
+         WHEN outcome = 'succeeded' THEN 'succeeded'
+         WHEN outcome = 'failed' THEN 'failed'
+         WHEN expires_at > $1 THEN 'running'
+         ELSE 'queued'
+       END AS state,
+       COUNT(*) AS count
+     FROM work_items
+     GROUP BY 1`,
+    [nowMs],
   );
   const counts = { queued: 0, running: 0, succeeded: 0, failed: 0 };
   for (const r of rows) {

@@ -18,7 +18,7 @@ import {
  */
 function translatePgSql(sql: string): string {
   return sql
-    .replace(/::jsonb\b/gi, "")
+    .replace(/::text::jsonb\b|::jsonb\b/gi, "")
     .replace(/::int\b/gi, "")
     .replace(/\bBIGSERIAL\s+PRIMARY\s+KEY\b/gi, "INTEGER PRIMARY KEY AUTOINCREMENT")
     .replace(/\bJSONB\b/gi, "TEXT")

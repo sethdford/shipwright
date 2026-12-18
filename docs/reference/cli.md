@@ -718,7 +718,7 @@ shipwright loop <goal> [--max-iterations N] [--test-cmd CMD] [--resume]
 Expose Shipwright frontier verification and routing tools over MCP (JSON-RPC 2.0)
 
 ```text
-shipwright mcp-server [--list] [--once '<json-rpc>']
+shipwright mcp-server [--list] [--describe] [--once '<json-rpc>']
 ```
 
 ## `memory`

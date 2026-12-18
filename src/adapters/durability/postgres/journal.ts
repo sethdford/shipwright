@@ -45,7 +45,7 @@ export class PostgresRunJournal implements RunJournal {
       );
       const seq = Number(maxRows[0]?.seq ?? 0) + 1;
       await tx.query(
-        "INSERT INTO journal_entries (run_id, seq, type, at, data) VALUES ($1, $2, $3, $4, $5::jsonb)",
+        "INSERT INTO journal_entries (run_id, seq, type, at, data) VALUES ($1, $2, $3, $4, $5::text::jsonb)",
         [runId, seq, entry.type, entry.at, data],
       );
       return ok({ runId, seq, type: entry.type, at: entry.at, data: entry.data });

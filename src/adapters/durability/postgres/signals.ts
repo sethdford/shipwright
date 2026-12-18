@@ -26,11 +26,10 @@ export class PostgresSignals implements Signals {
   async send(signal: Signal): R<void> {
     const payload = JSON.stringify(signal.payload);
     return runPgTx(this.client, async (tx) => {
-      await tx.query("INSERT INTO signals (run_id, name, payload) VALUES ($1, $2, $3::jsonb)", [
-        signal.runId,
-        signal.name,
-        payload,
-      ]);
+      await tx.query(
+        "INSERT INTO signals (run_id, name, payload) VALUES ($1, $2, $3::text::jsonb)",
+        [signal.runId, signal.name, payload],
+      );
       return ok(undefined);
     });
   }
