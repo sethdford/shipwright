@@ -7207,3 +7207,4 @@
 {"ts":"2026-12-18T00:08:56Z","ts_epoch":1797552536,"type":"strategic.issue_refused","title":"Implement SQLite adapters for WorkQueue, RunJournal, Signals and SideEffects with fence enforcement"}
 {"ts":"2026-12-18T00:08:58Z","ts_epoch":1797552538,"type":"strategic.issue_refused","title":"Add a blast-radius guard to the build loop that rejects patches deleting far more than the task implies"}
 {"ts":"2026-12-18T00:08:58Z","ts_epoch":1797552538,"type":"strategic.cycle_complete","issues_created":0,"issues_skipped":3}
+{"ts":"2026-12-18T04:02:59Z","ts_epoch":1797566579,"type":"hygiene_platform_refactor","hardcoded":38,"fallback":69,"todo":51}
