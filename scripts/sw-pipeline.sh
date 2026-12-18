@@ -65,17 +65,9 @@ fi
 if [[ -f "$SCRIPT_DIR/sw-pipeline-composer.sh" ]]; then
     source "$SCRIPT_DIR/sw-pipeline-composer.sh"
 fi
-# shellcheck source=sw-developer-simulation.sh
-if [[ -f "$SCRIPT_DIR/sw-developer-simulation.sh" ]]; then
-    source "$SCRIPT_DIR/sw-developer-simulation.sh"
-fi
 # shellcheck source=sw-architecture-enforcer.sh
 if [[ -f "$SCRIPT_DIR/sw-architecture-enforcer.sh" ]]; then
     source "$SCRIPT_DIR/sw-architecture-enforcer.sh"
-fi
-# shellcheck source=sw-adversarial.sh
-if [[ -f "$SCRIPT_DIR/sw-adversarial.sh" ]]; then
-    source "$SCRIPT_DIR/sw-adversarial.sh"
 fi
 # shellcheck source=sw-pipeline-vitals.sh
 if [[ -f "$SCRIPT_DIR/sw-pipeline-vitals.sh" ]]; then
@@ -94,10 +86,6 @@ fi
 # shellcheck source=sw-discovery.sh
 if [[ -f "$SCRIPT_DIR/sw-discovery.sh" ]]; then
     source "$SCRIPT_DIR/sw-discovery.sh"
-fi
-# shellcheck source=sw-durable.sh
-if [[ -f "$SCRIPT_DIR/sw-durable.sh" ]]; then
-    source "$SCRIPT_DIR/sw-durable.sh"
 fi
 # shellcheck source=sw-db.sh
 # for db_save_checkpoint/db_load_checkpoint (durable workflows)
