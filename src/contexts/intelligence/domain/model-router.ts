@@ -38,7 +38,7 @@ export interface CrossFamilyReviewPlan {
 
 export const FRONTIER_MODEL_CATALOG: readonly CatalogModel[] = [
   {
-    id: "claude-haiku-4-5",
+    id: "haiku",
     provider: "anthropic",
     tier: "fast",
     inputUsdPerM: 0.8,
@@ -47,7 +47,7 @@ export const FRONTIER_MODEL_CATALOG: readonly CatalogModel[] = [
     strengths: ["triage", "test"],
   },
   {
-    id: "claude-sonnet-4-6",
+    id: "sonnet",
     provider: "anthropic",
     tier: "balanced",
     inputUsdPerM: 3.0,
@@ -56,7 +56,7 @@ export const FRONTIER_MODEL_CATALOG: readonly CatalogModel[] = [
     strengths: ["plan", "build", "test", "review"],
   },
   {
-    id: "claude-opus-4-6",
+    id: "opus",
     provider: "anthropic",
     tier: "frontier",
     inputUsdPerM: 15.0,
@@ -168,7 +168,7 @@ export function selectModelForStage(
   const finalists = tierMatched.length > 0 ? tierMatched : pool;
   const ranked = [...finalists].sort((a, b) => roiScore(b, roiMap) - roiScore(a, roiMap));
   const fallbackModel = FRONTIER_MODEL_CATALOG[1] ?? {
-    id: "claude-sonnet-4-6",
+    id: "sonnet",
     provider: "anthropic" as const,
     tier: "balanced" as const,
     inputUsdPerM: 3.0,
