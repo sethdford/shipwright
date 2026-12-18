@@ -24,6 +24,7 @@ import type { ObservabilityPorts } from "../contexts/observability";
 import type {
   DaemonPorts,
   FixPort,
+  FleetPort,
   RemotePort,
   SafetyPorts,
   SupervisorPort,
@@ -92,6 +93,8 @@ export interface CommandContext {
   readonly remote: () => RemotePort;
   /** Multi-repo bulk fix runner ports for `shipwright fix`. */
   readonly fix: () => FixPort;
+  /** Multi-repo fleet daemon orchestration ports for `shipwright fleet`. */
+  readonly fleet: () => FleetPort;
   /** Durable loop ports for `shipwright loop`, built on first call. */
   readonly loop: () => LoopPorts;
   /** Durable pipeline ports for `shipwright pipeline`, built on first call. */

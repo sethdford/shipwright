@@ -20,6 +20,7 @@ import type { ObservabilityPorts } from "../contexts/observability";
 import type {
   DaemonPorts,
   FixPort,
+  FleetPort,
   RemotePort,
   SafetyPorts,
   SupervisorPort,
@@ -80,6 +81,7 @@ export interface HarnessPorts {
   readonly supervisor?: SupervisorPort;
   readonly remote?: RemotePort;
   readonly fix?: FixPort;
+  readonly fleet?: FleetPort;
   readonly loop?: LoopPorts;
   readonly pipeline?: PipelinePorts;
   readonly decompose?: DecomposePort;
@@ -102,6 +104,7 @@ function extraPorts(ports: HarnessPorts) {
     supervisor: given(ports.supervisor, "supervisor ports"),
     remote: given(ports.remote, "remote ports"),
     fix: given(ports.fix, "fix ports"),
+    fleet: given(ports.fleet, "fleet ports"),
     loop: given(ports.loop, "loop ports"),
     pipeline: given(ports.pipeline, "pipeline ports"),
     decompose: given(ports.decompose, "decompose ports"),

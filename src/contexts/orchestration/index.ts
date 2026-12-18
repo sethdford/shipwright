@@ -39,6 +39,7 @@ export {
   type WorkerLoopState,
 } from "./application/daemon-worker";
 export { runFix } from "./application/fix";
+export { runFleet } from "./application/fleet";
 export {
   checkDispatchGates,
   GATE_ORDER,
@@ -175,6 +176,37 @@ export {
   serializeFixState,
 } from "./domain/fix";
 export {
+  allocateWorkersProportional,
+  buildInitFleetConfigJson,
+  buildManagedDaemonConfigJson,
+  type FleetCommand,
+  type FleetConfig,
+  type FleetDefaults,
+  type FleetRepoConfig,
+  type FleetRepoState,
+  type FleetState,
+  formatFleetEventJsonl,
+  parseFleetArgs,
+  parseFleetConfig,
+  parseFleetState,
+  repoBasename,
+  serializeFleetState,
+  sessionNameForRepo,
+} from "./domain/fleet";
+
+export {
+  computeFleetMetrics,
+  type FleetMetricsRepo,
+  type FleetMetricsReport,
+} from "./domain/fleet-metrics";
+export {
+  type FleetStatusRow,
+  renderFleetHelp,
+  renderFleetMetricsJson,
+  renderFleetMetricsTable,
+  renderFleetStatusTable,
+} from "./domain/fleet-render";
+export {
   DEFAULT_FLOW_POLICY,
   describeWip,
   type FlowPolicy,
@@ -236,6 +268,12 @@ export {
   renderRemoteHelp,
 } from "./domain/remote-render";
 export type { FixIO, FixPort, RepoPipelineOutcome } from "./fix-ports";
+export type {
+  FleetDaemonSnapshot,
+  FleetIO,
+  FleetMachineSummary,
+  FleetPort,
+} from "./fleet-ports";
 export type { SupervisorPort } from "./launchd-ports";
 export type {
   CostLedger,

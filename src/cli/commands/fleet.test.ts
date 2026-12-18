@@ -1,0 +1,71 @@
+import { describe, expect, test } from "bun:test";
+import type { FleetPort } from "../../contexts/orchestration";
+import { captureIO, commandContext } from "../../testing/cli-harness";
+import { fleetCommand } from "./fleet";
+
+function makeFakeFleet(): {
+  port: FleetPort;
+  files: Map<string, string>;
+  sessions: Set<string>;
+  events: string[];
+} {
+  const files = new Map<string, string>();
+  const sessions = new Set<string>();
+  const events: string[] = [];
+  const port: FleetPort = {
+    cwd: () => "/work/main",
+    fleetStatePath: () => "/home/u/.shipwright/fleet-state.json",
+    eventsFilePath: () => "/home/u/.shipwright/events.jsonl",
+    hasTmux: async () => true,
+    fileExists: (p) => files.has(p),
+    dirExists: (p) => p.startsWith("/repos/"),
+    isGitRepo: (p) => p.startsWith("/repos/"),
+    readTextFile: (p) => files.get(p) ?? null,
+    writeTextAtomic: (p, c) => {
+      files.set(p, c);
+    },
+    removeFile: (p) => {
+      files.delete(p);
+    },
+    listSiblingGitRepos: () => ["/repos/api"],
+    tmuxHasSession: async (s) => sessions.has(s),
+    tmuxStartDaemonSession: async (s) => {
+      sessions.add(s);
+    },
+    tmuxStopSession: async (s) => {
+      sessions.delete(s);
+    },
+    stopBackgroundPid: () => {},
+    readDaemonSnapshot: () => ({ active: "1", queued: "2", done: "3", lastPoll: "12:00:00" }),
+    readMachineSummary: () => null,
+    runDiscover: async () => ({ exitCode: 0, stdout: "discovered", stderr: "" }),
+    emitEventLine: async (type) => {
+      events.push(type);
+    },
+    nowIso: () => "2026-01-01T12:00:00Z",
+    nowEpoch: () => 1_700_000_000,
+  };
+  return { port, files, sessions, events };
+}
+
+describe("fleet CLI command", () => {
+  test("init, start, status, and stop lifecycle", async () => {
+    const fake = makeFakeFleet();
+    const io = captureIO();
+    const ctx = commandContext(io, undefined, {}, undefined, { fleet: fake.port });
+
+    expect(await fleetCommand.run(["init"], ctx)).toBe(0);
+    expect(fake.files.has(".claude/fleet-config.json")).toBe(true);
+
+    expect(await fleetCommand.run(["start"], ctx)).toBe(0);
+    expect(fake.sessions.has("shipwright-fleet-api")).toBe(true);
+    expect(fake.events).toContain("fleet.started");
+
+    expect(await fleetCommand.run(["status"], ctx)).toBe(0);
+    expect(io.outLines.join("\n")).toContain("Total: 1 repos  1 running");
+
+    expect(await fleetCommand.run(["stop"], ctx)).toBe(0);
+    expect(fake.sessions.size).toBe(0);
+    expect(fake.events).toContain("fleet.stopped");
+  });
+});
