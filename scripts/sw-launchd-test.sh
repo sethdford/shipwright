@@ -167,10 +167,14 @@ EOF
     chmod +x "$TEST_TEMP_DIR/bin/sw"
 }
 
-# Create a mock bun command
+# Create a mock bun command (passes through src/cli.ts invocations to real bun for TS parity)
+REAL_BUN="$(command -v bun 2>/dev/null || true)"
 create_mock_bun() {
     cat > "$TEST_TEMP_DIR/bin/bun" <<EOF
 #!/usr/bin/env bash
+if [[ "\${1:-}" == *"/src/cli.ts" && -n "$REAL_BUN" ]]; then
+    exec "$REAL_BUN" "\$@"
+fi
 echo "mock-bun"
 EOF
     chmod +x "$TEST_TEMP_DIR/bin/bun"
@@ -476,9 +480,11 @@ test_install_missing_sw_binary() {
     # Create empty bin directory (no sw binary)
     mkdir -p "$TEST_TEMP_DIR/bin-empty"
 
-    # Run with minimal PATH so sw can't be found
-    local output exit_code=0
-    output=$(PATH="$TEST_TEMP_DIR/bin-empty:/usr/bin:/bin" OSTYPE="darwin19.6.0" SCRIPT_DIR="$TEST_TEMP_DIR/scripts/.." bash "$TEST_TEMP_DIR/scripts/sw-launchd.sh" install 2>&1) || exit_code=$?
+    # Run with minimal PATH so sw can't be found (preserve real bun runtime dir for TS parity stub)
+    local output exit_code=0 bun_dir="" clean_path
+    clean_path="${PATH#"$TEST_TEMP_DIR/bin:"}"
+    bun_dir=$(PATH="$clean_path" dirname "$(PATH="$clean_path" command -v bun)" 2>/dev/null || true)
+    output=$(PATH="$TEST_TEMP_DIR/bin-empty${bun_dir:+:$bun_dir}:/usr/bin:/bin" OSTYPE="darwin19.6.0" SCRIPT_DIR="$TEST_TEMP_DIR/scripts/.." bash "$TEST_TEMP_DIR/scripts/sw-launchd.sh" install 2>&1) || exit_code=$?
 
     if [[ "$exit_code" -eq 0 ]]; then
         echo -e "    ${RED}✗${RESET} Should have failed when sw binary not found"
@@ -795,19 +801,14 @@ test_plist_logging_configuration() {
 }
 
 # ──────────────────────────────────────────────────────────────────────────────
-# 20. Version variable is defined
+# 20. Version is reported in help output
 # ──────────────────────────────────────────────────────────────────────────────
 test_version_defined() {
-    if ! grep -q "^VERSION=" "$TEST_TEMP_DIR/scripts/sw-launchd.sh"; then
-        echo -e "    ${RED}✗${RESET} VERSION variable not defined"
-        return 1
-    fi
+    local output
+    output=$(bash "$TEST_TEMP_DIR/scripts/sw-launchd.sh" help 2>&1)
 
-    local version
-    version=$(grep "^VERSION=" "$TEST_TEMP_DIR/scripts/sw-launchd.sh" | cut -d'=' -f2)
-
-    if [[ -z "$version" ]]; then
-        echo -e "    ${RED}✗${RESET} VERSION variable is empty"
+    if [[ ! "$output" =~ v[0-9]+\.[0-9]+\.[0-9]+ ]]; then
+        echo -e "    ${RED}✗${RESET} Help output missing semver version"
         return 1
     fi
 

@@ -569,7 +569,7 @@
     "script": "sw-launchd.sh",
     "context": "orchestration",
     "parity": "scripts/sw-launchd-test.sh",
-    "status": "bash"
+    "status": "parity-green"
   },
   {
     "command": "auth",

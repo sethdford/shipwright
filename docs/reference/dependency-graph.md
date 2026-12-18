@@ -163,6 +163,7 @@ flowchart LR
   adapters_orchestration --> adapters
   adapters_orchestration --> adapters_github
   adapters_orchestration --> adapters_process
+  adapters_orchestration --> adapters_state
   adapters_orchestration --> kernel
   adapters_orchestration --> orchestration
   adapters_process --> delivery

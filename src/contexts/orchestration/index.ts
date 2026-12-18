@@ -49,6 +49,7 @@ export {
   gatePasses,
 } from "./application/gates";
 export { checkIntake } from "./application/intake";
+export { type LaunchdIO, runLaunchd } from "./application/launchd";
 export { type PauseOptions, pause, readPause, resume } from "./application/pause";
 export type {
   DaemonConfigStore,
@@ -175,12 +176,27 @@ export {
   titleFingerprint,
 } from "./domain/intake";
 export {
+  detectSupervisorOs,
+  type LaunchdCommand,
+  LINUX_SERVICES,
+  MACOS_SERVICES,
+  type PlistSpec,
+  parseLaunchdArgs,
+  renderLaunchdHelp,
+  renderPlist,
+  renderSystemdUnit,
+  type SupervisorOs,
+  type SupervisorServicePaths,
+  type SystemdUnitSpec,
+} from "./domain/launchd";
+export {
   type LocalPause,
   PAUSE_LABEL,
   type PauseStatus,
   pauseStatus,
   sanitizeReason,
 } from "./domain/pause";
+export type { SupervisorPort } from "./launchd-ports";
 export type {
   CostLedger,
   OpenIssues,

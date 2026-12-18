@@ -546,6 +546,14 @@ EXAMPLES
   shipwright intake check --title "Security: lodash 4.17.20 in package-lock"
 ```
 
+## `launchd`
+
+Manage auto-start services via macOS launchd or Linux systemd
+
+```text
+shipwright launchd <install|uninstall|status|logs|help>
+```
+
 ## `logs`
 
 View and search agent pane logs
