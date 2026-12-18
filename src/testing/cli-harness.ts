@@ -112,6 +112,9 @@ export interface HarnessPorts {
   readonly redteam?: RedteamPort;
   readonly retro?: import("../contexts/learning").RetroStore;
   readonly optimize?: import("../contexts/learning").OptimizeStore;
+  readonly hygiene?: import("../contexts/platform").HygienePort;
+  readonly testgen?: import("../contexts/quality").TestgenPort;
+  readonly oversight?: import("../contexts/quality").OversightPort;
 }
 
 function extraPorts(ports: HarnessPorts) {
@@ -146,6 +149,9 @@ function extraPorts(ports: HarnessPorts) {
     redteam: given(ports.redteam, "redteam ports"),
     retro: given(ports.retro, "retro ports"),
     optimize: given(ports.optimize, "optimize ports"),
+    hygiene: given(ports.hygiene, "hygiene ports"),
+    testgen: given(ports.testgen, "testgen ports"),
+    oversight: given(ports.oversight, "oversight ports"),
   };
 }
 

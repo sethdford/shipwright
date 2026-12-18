@@ -27,6 +27,7 @@ import { fleetCommand } from "./fleet";
 import { gatesCommand } from "./gates";
 import { governanceCommand } from "./governance";
 import { helloCommand } from "./hello";
+import { hygieneCommand } from "./hygiene";
 import { intakeCommand } from "./intake";
 import { launchdCommand } from "./launchd";
 import { logsCommand } from "./logs";
@@ -36,6 +37,7 @@ import { mutateCommand } from "./mutate";
 import { optimizeCommand } from "./optimize";
 import { otelCommand } from "./otel";
 import { otelCompileCommand } from "./otel-compile";
+import { oversightCommand } from "./oversight";
 import { pauseCommand, pausedCommand, resumeCommand } from "./pause";
 import { pipelineCommand } from "./pipeline";
 import { prCommand } from "./pr";
@@ -54,6 +56,7 @@ import { scorecardCommand } from "./scorecard";
 import { specCheckCommand } from "./spec-check";
 import { statusCommand } from "./status";
 import { stewardCommand } from "./steward";
+import { testgenCommand } from "./testgen";
 import { tournamentCommand } from "./tournament";
 import { traceCommand } from "./trace";
 import { triageCommand } from "./triage";
@@ -127,6 +130,9 @@ export const commands: readonly Command[] = [
   otelCommand,
   retroCommand,
   optimizeCommand,
+  hygieneCommand,
+  testgenCommand,
+  oversightCommand,
 ];
 
 export function findCommand(

@@ -28,10 +28,12 @@ import { buildFleetPort } from "./orchestration/tmux-fleet-port";
 import { resolvePaths } from "./paths";
 import { FsCleanupPort } from "./platform/fs-cleanup-port";
 import { FsDoctorPort } from "./platform/fs-doctor-port";
+import { FsHygienePort } from "./platform/fs-hygiene-port";
 import { BunProcessRunner } from "./process/bun-process-runner";
 import { processStdio } from "./process/stdio-lines";
 import { TestGateExecutor } from "./process/test-gate-executor";
 import { buildProofPorts } from "./proof/build-proof-ports";
+import { DurabilityQualityOpsPort } from "./quality/durability-quality-ops";
 import { FsArchitecturePort } from "./quality/fs-architecture-port";
 import { buildEvidencePort } from "./quality/fs-evidence-port";
 import { FsMutationPort } from "./quality/fs-mutation-port";
@@ -152,6 +154,9 @@ function buildWaveCPorts(
     ),
     retro: once(() => new DurabilityLearningOpsStore(durability(), env)),
     optimize: once(() => new DurabilityLearningOpsStore(durability(), env)),
+    hygiene: once(() => new FsHygienePort(() => process.cwd())),
+    testgen: once(() => new DurabilityQualityOpsPort(durability(), env)),
+    oversight: once(() => new DurabilityQualityOpsPort(durability(), env)),
   };
 }
 

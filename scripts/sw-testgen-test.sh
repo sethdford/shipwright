@@ -152,9 +152,9 @@ fi
 output=$(bash "$SCRIPT_DIR/sw-testgen.sh" gaps "$TEST_TEMP_DIR/repo/scripts/sample-target.sh" 2>&1) || true
 assert_contains "gaps shows untested functions" "$output" "Finding test gaps"
 
-# ─── Test 12: VERSION is defined ─────────────────────────────────────────────
-version_line=$(grep "^VERSION=" "$SCRIPT_DIR/sw-testgen.sh" | head -1)
-assert_contains "VERSION is defined" "$version_line" "VERSION="
+# ─── Test 12: --version reports version ──────────────────────────────────────
+version_out=$(bash "$SCRIPT_DIR/sw-testgen.sh" --version 2>&1) || true
+assert_contains "version reports testgen" "$version_out" "testgen"
 
 echo ""
 echo ""

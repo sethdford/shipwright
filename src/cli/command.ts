@@ -31,18 +31,20 @@ import type {
   SupervisorPort,
 } from "../contexts/orchestration";
 import type { AcceptancePorts, DecomposePort, TriagePort } from "../contexts/planning";
-import type { CleanupPort, DoctorPort, EnvPorts } from "../contexts/platform";
+import type { CleanupPort, DoctorPort, EnvPorts, HygienePort } from "../contexts/platform";
 import type {
   ArchitecturePort,
   BenchFactory,
   DiffVerifyPort,
   EvidencePort,
   MutationPort,
+  OversightPort,
   ProofPorts,
   QualityPorts,
   RedteamPort,
   RegressionPort,
   ReviewRerunPort,
+  TestgenPort,
   VerifierPorts,
 } from "../contexts/quality";
 import type { ReaperPort } from "../contexts/teams";
@@ -148,6 +150,12 @@ export interface CommandContext {
   readonly retro: () => RetroStore;
   /** Self-tuning optimization loop store for `shipwright optimize`. */
   readonly optimize: () => OptimizeStore;
+  /** Repository hygiene and audit ports for `shipwright hygiene`. */
+  readonly hygiene: () => HygienePort;
+  /** Test coverage, gap detection, and quality scoring ports for `shipwright testgen`. */
+  readonly testgen: () => TestgenPort;
+  /** Quality oversight board ports for `shipwright oversight`. */
+  readonly oversight: () => OversightPort;
 }
 
 /** Metadata is the single source for help text and docs/reference/cli.md. */

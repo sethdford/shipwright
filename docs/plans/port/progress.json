@@ -40,7 +40,7 @@
     "script": "sw-oversight.sh",
     "context": "quality",
     "parity": "scripts/sw-oversight-test.sh",
-    "status": "bash"
+    "status": "parity-green"
   },
   {
     "command": "code-review",
@@ -68,7 +68,7 @@
     "script": "sw-testgen.sh",
     "context": "quality",
     "parity": "scripts/sw-testgen-test.sh",
-    "status": "bash"
+    "status": "parity-green"
   },
   {
     "command": "hygiene",
@@ -76,7 +76,7 @@
     "script": "sw-hygiene.sh",
     "context": "platform",
     "parity": "scripts/sw-hygiene-test.sh",
-    "status": "bash"
+    "status": "parity-green"
   },
   {
     "command": "validate",

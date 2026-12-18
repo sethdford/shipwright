@@ -197,7 +197,7 @@ route_agent() {
         swarm)        retired_command "swarm" "SDK subagents via shipwright pipeline" ;;
         standup)      retired_command "standup" "shipwright status / shipwright vitals" ;;
         guild)        retired_command "guild" "SDK subagents via shipwright pipeline" ;;
-        oversight)    exec "$SCRIPT_DIR/sw-oversight.sh" "$@" ;;
+        oversight)    run_ts oversight "$@" ;;
         help)         echo "Usage: shipwright agent {recruit|oversight}"; exit 0 ;;
         *)            echo "Unknown agent subcommand: $subcmd"; echo "Usage: shipwright agent {recruit|oversight}"; exit 1 ;;
     esac
@@ -209,8 +209,8 @@ route_quality() {
     case "$subcmd" in
         code-review)      retired_command "code-review" "shipwright evaluate" ;;
         security-audit|audit) retired_command "security-audit" "shipwright evaluate" ;;
-        testgen)          exec "$SCRIPT_DIR/sw-testgen.sh" "$@" ;;
-        hygiene)          exec "$SCRIPT_DIR/sw-hygiene.sh" "$@" ;;
+        testgen)          run_ts testgen "$@" ;;
+        hygiene)          run_ts hygiene "$@" ;;
         validate|gate)    retired_command "validate" "shipwright verify / shipwright eval" ;;
         help)             echo "Usage: shipwright quality {testgen|hygiene|validate}"; exit 0 ;;
         *)                echo "Unknown quality subcommand: $subcmd"; echo "Usage: shipwright quality {testgen|hygiene|validate}"; exit 1 ;;
@@ -342,7 +342,7 @@ main() {
             exec "$SCRIPT_DIR/sw-prep.sh" "$@"
             ;;
         hygiene)
-            exec "$SCRIPT_DIR/sw-hygiene.sh" "$@"
+            run_ts hygiene "$@"
             ;;
         daemon)
             run_ts daemon "$@"
@@ -509,7 +509,7 @@ main() {
             exec "$SCRIPT_DIR/sw-pipeline-composer.sh" "$@"
             ;;
         oversight)
-            exec "$SCRIPT_DIR/sw-oversight.sh" "$@"
+            run_ts oversight "$@"
             ;;
         code-review) retired_command "code-review" "shipwright evaluate" ;;
         pm)
@@ -521,7 +521,7 @@ main() {
             exec "$SCRIPT_DIR/sw-recruit.sh" "$@"
             ;;
         testgen)
-            exec "$SCRIPT_DIR/sw-testgen.sh" "$@"
+            run_ts testgen "$@"
             ;;
         e2e) retired_command "e2e" "shipwright evaluate / shipwright pipeline" ;;
         security-audit|audit) retired_command "security-audit" "shipwright evaluate" ;;
