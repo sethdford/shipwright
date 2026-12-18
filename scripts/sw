@@ -339,7 +339,7 @@ main() {
             run_ts worktree "$@"
             ;;
         prep)
-            exec "$SCRIPT_DIR/sw-prep.sh" "$@"
+            run_ts prep "$@"
             ;;
         hygiene)
             run_ts hygiene "$@"

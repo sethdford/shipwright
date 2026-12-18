@@ -13,6 +13,7 @@ export { computeKey, type LoadedRecipe, loadRecipe } from "./application/env-run
 export { type ServiceOutcome, servicesDown, servicesUp } from "./application/env-services";
 export { hello } from "./application/hello";
 export { type HygieneIO, type HygienePort, runHygiene } from "./application/hygiene";
+export { type PrepIO, runPrep } from "./application/prep";
 export type {
   CleanupArtifactsInfo,
   CleanupBranchesInfo,
