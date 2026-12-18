@@ -10,12 +10,13 @@ Shipwright is self-hosted, verification-first, and fails closed. Vendor-hosted a
 
 | Area | Shipwright | Vendor-hosted agents (category) |
 | --- | --- | --- |
-| **Hosting & Durability** | You run it. Embedded SQLite (`M1/M2`) or shared Postgres (`M3`) with fenced `WorkQueue`, `RunJournal`, `Signals`, and `SideEffects` verified by a 100-seed / 4,200-op deterministic chaos simulator. Source: `src/adapters/durability/sqlite.ts`, `src/adapters/durability/postgres.ts`, `src/adapters/durability/durability-dst.test.ts`. | The vendor runs the agents on its infrastructure. **Stronger for vendor-hosted:** zero infrastructure setup. |
-| **Cryptographic Attestations** | Every PR can carry a SLSA/in-toto v1 `ProofReceipt` signed with Ed25519 and evaluated by a 3-tier auto-merge policy (`shipwright trust`). Source: `src/contexts/delivery/domain/proof-attestation.ts`, `src/adapters/delivery/crypto-trust-port.ts`. | Rarely exposed as verifiable cryptographic build provenance. |
+| **Hosting & Durability** | You run it. Embedded SQLite (`M1/M2`) or shared Postgres (`M3`, with live Postgres dashboard reader & CI smoke job) with fenced `WorkQueue`, `RunJournal`, `Signals`, and `SideEffects` verified by a 100-seed / 4,200-op deterministic chaos simulator. Source: `src/adapters/durability/sqlite.ts`, `src/adapters/durability/postgres.ts`, `dashboard/services/postgres-durability-reader.ts`, `src/adapters/durability/durability-dst.test.ts`. | The vendor runs the agents on its infrastructure. **Stronger for vendor-hosted:** zero infrastructure setup. |
+| **Cryptographic Attestations & MicroVMs** | Every PR can carry a SLSA/in-toto v1 `ProofReceipt` signed with Ed25519 or keyless Sigstore/Fulcio OIDC + Rekor DSSE bundles, evaluated by a 3-tier auto-merge policy (`shipwright trust`) and runnable inside Firecracker, gVisor, or Kata MicroVM sandboxes. Source: `src/contexts/delivery/domain/proof-attestation.ts`, `src/adapters/delivery/sigstore-bundle.ts`, `src/adapters/agent/microvm-sandbox.ts`. | Rarely exposed as verifiable cryptographic build provenance. |
 | **Verification Depth** | Pre-code spec verification + property synthesis (`shipwright spec-check --emit-properties`), diff-scoped mutation testing (`shipwright mutate`), differential behavior proving (`shipwright diff-verify`), and hidden holdout evals (`shipwright eval`). Source: `src/cli/commands/spec-check.ts`, `src/cli/commands/mutate.ts`, `src/cli/commands/diff-verify.ts`. | Usually limited to running existing CI unit tests. |
+| **Multi-Model Routing & Cross-Family Review** | Multi-provider `AgentRunner` routing across Anthropic, OpenAI, Google Gemini, and local vLLM/Ollama (`shipwright model-route`), automatic failover, and independent cross-family adversarial review. Source: `src/contexts/intelligence/domain/model-router.ts`, `src/adapters/agent/multi-model-runner.ts`. | Typically locked to one vendor's model family. |
 | **Adversarial Security & Supply Chain** | Zero-false-positive exploit-gated redteam (`shipwright redteam scan`) in an F9 token-scrubbed sandbox + SHA-256 lockfile pinning for skills and MCP manifests (`shipwright redteam pin`). Source: `src/contexts/quality/domain/redteam.ts`, `src/contexts/quality/domain/supply-chain.ts`. | Static SAST warnings without exploit verification or local MCP pinning. |
-| **Self-Evolution & Production Loop** | GEPA-style Reflective Pareto harness evolution gated by an exact binomial paired sign-test (`shipwright evolve-harness`), Temporal Code-Failure Graph, and OTel/OTLP-to-holdout compilation with Canary SLO rollback gates (`shipwright otel-compile`). Source: `src/contexts/learning/domain/harness-evolve.ts`, `src/contexts/observability/domain/otel-holdout.ts`. | Prompts and harnesses are opaque and vendor-controlled. |
-| **Agent Interoperability (A2A v1.0)** | Linux Foundation A2A `1.0.0` SHA-256 signed Agent Card (`/.well-known/agent.json`) and JSON-RPC 2.0 task lifecycle server (`POST /a2a`). Source: `dashboard/services/a2a-tasks.ts`, `dashboard/routes/frontier.ts`. | Often closed proprietary APIs or chat-only interfaces. |
+| **Self-Evolution, OTLP Canary & HITL** | GEPA-style Reflective Pareto harness evolution gated by an exact binomial paired sign-test (`shipwright evolve-harness`), live OTLP/HTTP trace ingest (`POST /api/otlp/v1/traces`) with autonomous Canary SLO rollback, and interactive HITL + SSE trace controls (`POST /api/frontier/hitl`). Source: `src/contexts/learning/domain/harness-evolve.ts`, `dashboard/services/otlp-ingest.ts`, `dashboard/services/hitl-control.ts`. | Prompts and harnesses are opaque and vendor-controlled. |
+| **Agent Interoperability (MCP & A2A v1.0)** | Native JSON-RPC 2.0 MCP server (`shipwright mcp-server`), Linux Foundation A2A `1.0.0` SHA-256 signed Agent Card (`/.well-known/agent.json`), streaming `tasks/sendSubscribe` SSE server (`POST /a2a`), and fenced outbound A2A client. Source: `src/contexts/integrations/domain/mcp-server.ts`, `dashboard/services/a2a-tasks.ts`, `src/adapters/a2a/http-a2a-client.ts`. | Often closed proprietary APIs or chat-only interfaces. |
 | **Cost & Model ROI** | Per-model Cost per Merged PR, First-Pass Merge Rate, Rework Rate, Mutation Kill %, and routing recommendations via `shipwright roi` and `/api/roi`. Source: `src/contexts/observability/domain/model-roi.ts`, `dashboard/services/frontier.ts`. | Often seat-based or opaque credit billing without per-model rework attribution. |
 | **Gate Contract** | `shipwright gates check --retry N` exits 0 only on pass; every gate fails closed when a source is unreadable. Source: `src/cli/commands/gates.ts`, `docs/safety-runbook.md`. | Set by the vendor's platform. |
 | **Operations & Connectors** | You manage local Bun/tmux/Claude CLI or your own worker machines (`shipwright remote`, `shipwright fleet`). Source: `website/src/content/docs/quick-start.mdx`. | **Stronger for vendor-hosted:** managed compute capacity and prebuilt SaaS connectors out of the box. |
@@ -5092,6 +5093,8 @@ All read from the base commit with `--ref`; nothing here writes a lesson file or
 | `shipwright otel-compile --input F [--slo-error-pct N] [--emit-tests] [--fail-on-rollback]` | Compiles production OTel/OTLP error spans into permanent `HoldoutCase` JSON, executable Bun tests, and SLO rollback verdicts | [Self-Evolving Factory](/shipwright/guides/self-evolving-factory/) |
 | `shipwright roi [--days N] [--json]` | Per-model Cost per Merged PR, First-Pass Merge Rate, Rework Rate, Mutation Kill %, and routing recommendations | [A2A v1.0 & Model ROI](/shipwright/guides/a2a-protocol/) |
 | `shipwright agent-card [--url ORIGIN]` | Emits the Linux Foundation A2A `1.0.0` Agent Card with `rpcEndpoint` and capabilities | [A2A v1.0 & Model ROI](/shipwright/guides/a2a-protocol/) |
+| `shipwright model-route [--stage S] [--builder-family F] [--json]` | Multi-provider ROI stage router (Anthropic, OpenAI, Google Gemini, local vLLM/Ollama) and independent cross-family reviewer selector | [A2A v1.0 & Model ROI](/shipwright/guides/a2a-protocol/) |
+| `shipwright mcp-server [--describe]` | Native JSON-RPC 2.0 MCP server (`2025-03-26`) exposing Shipwright's durable queue, journals, trust receipts, ROI, and model routing | [A2A v1.0 & Model ROI](/shipwright/guides/a2a-protocol/) |
 
 ---
 # Configuration
@@ -6499,6 +6502,14 @@ Build, validate, and evolve the repository architecture model
 shipwright architecture <build|validate|evolve> [args]
 ```
 
+## `auth`
+
+Manage GitHub OAuth & multi-user authentication credentials
+
+```text
+shipwright auth <login|logout|status|users|switch|token|user|help> [args]
+```
+
 ## `bench`
 
 Head-to-head benchmark: Shipwright vs bare Claude Code and other agents, graded by hidden tests
@@ -6687,6 +6698,16 @@ Aliases: `d`
 
 ```text
 shipwright daemon <start|stop|status|init|logs|metrics|triage|patrol|help> [options]
+```
+
+## `dashboard`
+
+Launch, build, stop, or inspect the Shipwright live web dashboard
+
+Aliases: `dash`
+
+```text
+shipwright dashboard <start|stop|status|build|help>
 ```
 
 ## `decompose`
@@ -6883,6 +6904,14 @@ EXIT CODES
   0  retry      3  escalate      1  could not read or decide (fails closed)      2  usage error
 ```
 
+## `feedback`
+
+Production feedback loop: error collection, post-merge monitoring, regression detection, and merge health
+
+```text
+shipwright feedback <collect|analyze|learn|report|create-issue|post-merge|regressions|correlate|outcomes|health|help> [args]
+```
+
 ## `fix`
 
 Apply a goal across multiple repositories in parallel
@@ -6933,6 +6962,14 @@ NOTES
 EXAMPLES
   shipwright gates check --retry 0
   shipwright gates check --retry 2 --json
+```
+
+## `github-app`
+
+Configure GitHub App manifests, webhooks, and installation tokens
+
+```text
+shipwright github-app <status|manifest|events|token|verify|help> [args]
 ```
 
 ## `governance`
@@ -7005,6 +7042,22 @@ EXAMPLES
   shipwright hello --help          Show this help text
 ```
 
+## `hygiene`
+
+Repository organization, naming, dead-code, dependency, and platform-refactor audits
+
+```text
+shipwright hygiene <report|structure|naming|dead-code|dependencies|platform-refactor|help>
+```
+
+## `instrument`
+
+Record structured pipeline instrumentation runs, stage timings, and metrics
+
+```text
+shipwright instrument <start|record|stage-start|stage-end|finish|trends|export|help> [options]
+```
+
 ## `intake`
 
 Issue intake caps: may automation file this issue?
@@ -7066,6 +7119,14 @@ Continuous autonomous Claude Code agent loop until goal & tests pass
 shipwright loop <goal> [--max-iterations N] [--test-cmd CMD] [--resume]
 ```
 
+## `mcp-server`
+
+Expose Shipwright frontier verification and routing tools over MCP (JSON-RPC 2.0)
+
+```text
+shipwright mcp-server [--list] [--once '<json-rpc>']
+```
+
 ## `memory`
 
 Persistent repo & cross-repo learning, patterns, and stage context injection
@@ -7099,6 +7160,24 @@ PIPELINE INTEGRATION
   ab-report                   Compare control vs treatment in A/B tests
 ```
 
+## `mission-control`
+
+Unified mission-control overview, alerts, and pipeline pause/resume/skip/retry
+
+Aliases: `mc`
+
+```text
+shipwright mission-control <show|agents|resources|alerts|pause|resume|skip|retry|help> [args]
+```
+
+## `model-route`
+
+ROI-driven multi-model stage router and cross-family adversarial reviewer planner
+
+```text
+shipwright model-route [plan|catalog] [--stage <stage>] [--tier S|M|L|XL] [--providers anthropic,openai,google,local] [--author-provider anthropic] [--json]
+```
+
 ## `mutate`
 
 Run diff-scoped mutation testing to verify test suites catch injected bugs
@@ -7107,12 +7186,38 @@ Run diff-scoped mutation testing to verify test suites catch injected bugs
 shipwright mutate [--base REF] [--file PATH] [--min-score PCT] [--dry-run] [--json] [-- <test-cmd>]
 ```
 
+## `optimize`
+
+Self-tuning optimization loop for template weights, iteration models, and context efficiency
+
+Aliases: `self-optimize`
+
+```text
+shipwright optimize <analyze-outcome|tune|report|quality-index|ingest-retro|evolve-memory|context-efficiency|help>
+```
+
+## `otel`
+
+OpenTelemetry metrics (Prometheus/JSON), OTLP traces, webhooks, and Grafana dashboards
+
+```text
+shipwright otel <metrics|trace|export|webhook|dashboard|report|help> [options]
+```
+
 ## `otel-compile`
 
 Compile production OTel/OTLP error spans into permanent HoldoutCase scenarios, Bun regression tests, and SLO rollback gates
 
 ```text
 shipwright otel-compile --input <path> [--slo-error-pct N] [--emit-tests] [--fail-on-rollback] [--json]
+```
+
+## `oversight`
+
+Multi-persona quality oversight board for PR reviews, quorum config, and history
+
+```text
+shipwright oversight <members|config|review|stats|history|help> [args]
 ```
 
 ## `pause`
@@ -7171,6 +7276,14 @@ Autonomous PR lifecycle management (review, merge, cleanup, status, patrol)
 
 ```text
 shipwright pr <review|merge|cleanup|status|patrol|help> [pr-number]
+```
+
+## `prep`
+
+Detect repo stack and generate CLAUDE.md, settings.json, hooks, and Definition of Done
+
+```text
+shipwright prep [--check] [--force] [--help]
 ```
 
 ## `proof`
@@ -7232,6 +7345,16 @@ Options:
   --help    Show this help message
 ```
 
+## `public-dashboard`
+
+Export shareable static status dashboards, embeds, and revocable share links
+
+Aliases: `share`
+
+```text
+shipwright public-dashboard <export|embed|list|revoke|cleanup|config|help> [args]
+```
+
 ## `reaper`
 
 Automatic tmux pane and orphaned team directory cleanup
@@ -7262,6 +7385,14 @@ Register, monitor, and deploy Shipwright across remote machines
 
 ```text
 shipwright remote <add|remove|list|status|deploy|help> [options]
+```
+
+## `replay`
+
+Replay recorded pipeline runs, prose narratives, diffs, and Markdown reports
+
+```text
+shipwright replay <list|show|narrative|diff|export|compare|help> [args]
 ```
 
 ## `repomodel`
@@ -7327,6 +7458,14 @@ USAGE
 
 DESCRIPTION
   Clears the local pause flag. A shipwright:pause label on an open issue still pauses dispatch.
+```
+
+## `retro`
+
+Autonomous sprint retrospective analysis, history, and improvement actions
+
+```text
+shipwright retro <summary|actions|history|generate|help> [options]
 ```
 
 ## `review-rerun`
@@ -7421,6 +7560,14 @@ Pre-code verifier detecting contradictions, ambiguities, and missing criteria in
 shipwright spec-check [--file PATH | --text TEXT] [--min-score N] [--strict] [--json]
 ```
 
+## `stall-detector`
+
+Detect stalled pipeline heartbeats and abort stuck worker runs
+
+```text
+shipwright stall-detector <check|watch|abort|status|config|help> [args]
+```
+
 ## `status`
 
 Show running teams, agent windows, daemon pipelines, and health
@@ -7481,6 +7628,22 @@ EXIT CODES
   3  scan: blocked (a secret)   4  scan: needs a fix
 ```
 
+## `stream`
+
+Stream, list, configure, and replay live agent terminal output
+
+```text
+shipwright stream <start|stop|list|watch|replay|config|help> [args]
+```
+
+## `testgen`
+
+Function test coverage analysis, gap detection, threshold policy, and test quality scoring
+
+```text
+shipwright testgen <coverage|gaps|quality|threshold|help> [args]
+```
+
 ## `tournament`
 
 Build stage tournament: parallel attempts, cross-tests, rubric and a blind judge
@@ -7528,6 +7691,14 @@ EXIT CODES
   1  could not start (no git repository, unreadable goal file) or could not adopt the winner
   2  usage error
   3  no attempt was good enough
+```
+
+## `trace`
+
+End-to-end traceability from issue to commit, PR, pipeline, and deployment
+
+```text
+shipwright trace <show|list|search|export|help> [args]
 ```
 
 ## `triage`

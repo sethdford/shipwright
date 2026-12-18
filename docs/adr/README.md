@@ -39,6 +39,7 @@ what agents are told, so do it in its own reviewed PR.
 | [0023](0023-exploit-gated-redteam-and-mcp-pinning.md)        | Exploit-gated adversarial security and MCP/skill supply-chain pinning                                        | accepted | Security     |
 | [0024](0024-a2a-v1-protocol-and-model-roi.md)                | Linux Foundation A2A v1.0 protocol and per-model ROI attribution                                             | accepted | Interop      |
 | [0025](0025-reflective-pareto-evolution-and-otel-holdouts.md) | Reflective Pareto harness evolution and closed-loop OTel holdout compilation                                | accepted | Evolution    |
+| [0026](0026-multi-model-mcp-sigstore-microvm.md)             | Multi-model routing, native MCP server, keyless Sigstore, OTLP canary rollback, and MicroVM sandboxes        | accepted | Platform     |
 
 ## How the records fit together
 
@@ -73,13 +74,16 @@ After a PR opens, the PR steward triages CI failures, answers review comments an
 fixes until green (0017). Cached, agent-built environments hydrate fresh worktrees and services
 from a declarative recipe (0020).
 
-**Frontier 2027 factory guarantees (0021 to 0025).** Every PR receipt is cryptographically signed
-in a SLSA/in-toto Ed25519 envelope and gated by a 3-tier trust policy (0021). Durability invariants
-are chaos-tested across 100 deterministic seeds while specs synthesize executable property tests
-(0022). Adversarial security blocks only on sandboxed reproducible PoCs while skills/MCP manifests
-are SHA-256 pinned (0023). External agents interoperate over A2A v1.0 with per-model ROI
-attribution (0024). Reflective Pareto evolution and closed-loop OTel holdout compilation turn every
-run and production failure into stronger harnesses and permanent regression coverage (0025).
+**Frontier 2027 factory guarantees (0021 to 0026).** Every PR receipt is cryptographically signed
+in a SLSA/in-toto Ed25519 envelope (or keyless Sigstore/Fulcio OIDC + Rekor DSSE bundle) and gated
+by a 3-tier trust policy (0021, 0026). Durability invariants are chaos-tested across 100
+deterministic seeds while specs synthesize executable property tests (0022). Adversarial security
+blocks only on sandboxed reproducible PoCs while skills/MCP manifests are SHA-256 pinned and
+agents run inside MicroVM profiles (0023, 0026). External agents interoperate over native MCP and
+streaming A2A v1.0 with multi-model ROI routing and cross-family adversarial review (0024, 0026).
+Reflective Pareto evolution, live OTLP canary rollback, and closed-loop OTel holdout compilation
+turn every run and production failure into stronger harnesses and permanent regression coverage
+(0025, 0026).
 
 ## Format
 
