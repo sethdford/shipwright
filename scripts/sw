@@ -211,7 +211,7 @@ route_quality() {
         security-audit|audit) retired_command "security-audit" "shipwright evaluate" ;;
         testgen)          exec "$SCRIPT_DIR/sw-testgen.sh" "$@" ;;
         hygiene)          exec "$SCRIPT_DIR/sw-hygiene.sh" "$@" ;;
-        validate|gate)    exec "$SCRIPT_DIR/sw-quality.sh" "$@" ;;
+        validate|gate)    retired_command "validate" "shipwright verify / shipwright eval" ;;
         help)             echo "Usage: shipwright quality {testgen|hygiene|validate}"; exit 0 ;;
         *)                echo "Unknown quality subcommand: $subcmd"; echo "Usage: shipwright quality {testgen|hygiene|validate}"; exit 1 ;;
     esac
@@ -318,9 +318,7 @@ main() {
         activity)
             run_ts activity "$@"
             ;;
-        templates)
-            exec "$SCRIPT_DIR/sw-templates.sh" "$@"
-            ;;
+        templates) retired_command "templates" "structured pipeline templates & SDK subagents" ;;
         doctor)
             exec "$SCRIPT_DIR/sw-doctor.sh" "$@"
             ;;
@@ -380,9 +378,7 @@ main() {
         fleet)
             exec "$SCRIPT_DIR/sw-fleet.sh" "$@"
             ;;
-        fleet-viz)
-            exec "$SCRIPT_DIR/sw-fleet-viz.sh" "$@"
-            ;;
+        fleet-viz) retired_command "fleet-viz" "shipwright dashboard" ;;
         fix)
             exec "$SCRIPT_DIR/sw-fix.sh" "$@"
             ;;
@@ -398,9 +394,7 @@ main() {
         public-dashboard|share)
             exec "$SCRIPT_DIR/sw-public-dashboard.sh" "$@"
             ;;
-        jira)
-            exec "$SCRIPT_DIR/sw-jira.sh" "$@"
-            ;;
+        jira) retired_command "jira" "native tracker agent integrations" ;;
         linear)
             exec "$SCRIPT_DIR/sw-linear.sh" "$@"
             ;;
@@ -420,9 +414,7 @@ main() {
         stall-detector)
             exec "$SCRIPT_DIR/sw-stall-detector.sh" "$@"
             ;;
-        durable)
-            exec "$SCRIPT_DIR/sw-durable.sh" "$@"
-            ;;
+        durable) retired_command "durable" "Durability RunJournal & WorkQueue" ;;
         webhook)
             exec "$SCRIPT_DIR/sw-webhook.sh" "$@"
             ;;
@@ -447,12 +439,8 @@ main() {
         predict)
             exec "$SCRIPT_DIR/sw-predictive.sh" "$@"
             ;;
-        adversarial)
-            exec "$SCRIPT_DIR/sw-adversarial.sh" "$@"
-            ;;
-        simulation)
-            exec "$SCRIPT_DIR/sw-developer-simulation.sh" "$@"
-            ;;
+        adversarial) retired_command "adversarial" "shipwright verify / shipwright eval" ;;
+        simulation) retired_command "simulation" "shipwright verify / shipwright eval" ;;
         strategic|strategy)
             exec "$SCRIPT_DIR/sw-strategic.sh" "$@"
             ;;
@@ -493,9 +481,7 @@ main() {
         tmux)
             exec "$SCRIPT_DIR/sw-tmux.sh" "$@"
             ;;
-        tmux-pipeline)
-            exec "$SCRIPT_DIR/sw-tmux-pipeline.sh" "$@"
-            ;;
+        tmux-pipeline) retired_command "tmux-pipeline" "shipwright pipeline" ;;
         github|gh-context)
             exec "$SCRIPT_DIR/sw-github-graphql.sh" "$@"
             ;;
@@ -553,9 +539,7 @@ main() {
         pm)
             exec "$SCRIPT_DIR/sw-pm.sh" "$@"
             ;;
-        team-stages)
-            exec "$SCRIPT_DIR/sw-team-stages.sh" "$@"
-            ;;
+        team-stages) retired_command "team-stages" "shipwright pipeline (TaskDag & team planner)" ;;
         ux) retired_command "ux" "shipwright dashboard" ;;
         recruit)
             exec "$SCRIPT_DIR/sw-recruit.sh" "$@"

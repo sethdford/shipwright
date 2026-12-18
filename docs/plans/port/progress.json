@@ -84,8 +84,9 @@
     ],
     "script": "sw-quality.sh",
     "context": "quality",
-    "parity": "scripts/sw-quality-test.sh",
-    "status": "bash"
+    "parity": null,
+    "status": "bash-deleted",
+    "notes": "Retired per spec §7.5 (don't-port list); zero active runtime callers."
   },
   {
     "command": "vitals",
@@ -254,8 +255,9 @@
     "aliases": [],
     "script": "sw-templates.sh",
     "context": "teams",
-    "parity": "scripts/sw-templates-test.sh",
-    "status": "bash"
+    "parity": null,
+    "status": "bash-deleted",
+    "notes": "Retired per spec §7.5 (don't-port list); zero active runtime callers."
   },
   {
     "command": "doctor",
@@ -418,8 +420,9 @@
     "aliases": [],
     "script": "sw-fleet-viz.sh",
     "context": "observability",
-    "parity": "scripts/sw-fleet-viz-test.sh",
-    "status": "bash"
+    "parity": null,
+    "status": "bash-deleted",
+    "notes": "Retired per spec §7.5 (don't-port list); zero active runtime callers."
   },
   {
     "command": "fix",
@@ -470,8 +473,9 @@
     "aliases": [],
     "script": "sw-jira.sh",
     "context": "integrations",
-    "parity": "scripts/sw-jira-test.sh",
-    "status": "bash"
+    "parity": null,
+    "status": "bash-deleted",
+    "notes": "Retired per spec §7.5 (don't-port list); zero active runtime callers."
   },
   {
     "command": "linear",
@@ -527,8 +531,9 @@
     "aliases": [],
     "script": "sw-durable.sh",
     "context": "delivery",
-    "parity": "scripts/sw-durable-test.sh",
-    "status": "bash"
+    "parity": null,
+    "status": "bash-deleted",
+    "notes": "Retired per spec §7.5 (don't-port list); zero active runtime callers."
   },
   {
     "command": "webhook",
@@ -575,16 +580,18 @@
     "aliases": [],
     "script": "sw-adversarial.sh",
     "context": "quality",
-    "parity": "scripts/sw-adversarial-test.sh",
-    "status": "bash"
+    "parity": null,
+    "status": "bash-deleted",
+    "notes": "Retired per spec §7.5 (don't-port list); zero active runtime callers."
   },
   {
     "command": "simulation",
     "aliases": [],
     "script": "sw-developer-simulation.sh",
     "context": "quality",
-    "parity": "scripts/sw-developer-simulation-test.sh",
-    "status": "bash"
+    "parity": null,
+    "status": "bash-deleted",
+    "notes": "Retired per spec §7.5 (don't-port list); zero active runtime callers."
   },
   {
     "command": "architecture",
@@ -652,8 +659,9 @@
     "aliases": [],
     "script": "sw-tmux-pipeline.sh",
     "context": "delivery",
-    "parity": "scripts/sw-tmux-pipeline-test.sh",
-    "status": "bash"
+    "parity": null,
+    "status": "bash-deleted",
+    "notes": "Retired per spec §7.5 (don't-port list); zero active runtime callers."
   },
   {
     "command": "github",
@@ -812,8 +820,9 @@
     "aliases": [],
     "script": "sw-team-stages.sh",
     "context": "teams",
-    "parity": "scripts/sw-team-stages-test.sh",
-    "status": "bash"
+    "parity": null,
+    "status": "bash-deleted",
+    "notes": "Retired per spec §7.5 (don't-port list); zero active runtime callers."
   },
   {
     "command": "ux",
