@@ -67,6 +67,13 @@ async function readAll(
   return text + decoder.decode();
 }
 
+function isTransientSpawnEbadf(error: unknown): boolean {
+  if (!(error instanceof Error)) return false;
+  const code = (error as { code?: unknown }).code;
+  const syscall = (error as { syscall?: unknown }).syscall;
+  return code === "EBADF" && (syscall === "epoll_ctl" || error.message.includes("epoll_ctl"));
+}
+
 /**
  * Runs a program with an argv array. Never invokes a shell, so arguments are never re-parsed.
  * Each child gets its own process group so timeouts and `killAll` reach grandchildren too.
@@ -94,7 +101,7 @@ export class BunProcessRunner implements ProcessRunner {
 
   async run(request: ProcessRequest): Promise<ProcessResult> {
     if (request.argv.length === 0) throw new Error("argv must not be empty");
-    const { proc, exited, hasExited } = this.spawn(request);
+    const { proc, exited, hasExited } = await this.spawnWithRetry(request);
     const { pid, stdout: outStream, stderr: errStream } = proc;
     this.active.add(pid);
     allActivePids.add(pid);
@@ -119,6 +126,18 @@ export class BunProcessRunner implements ProcessRunner {
       this.active.delete(pid);
       allActivePids.delete(pid);
     }
+  }
+
+  private async spawnWithRetry(request: ProcessRequest) {
+    for (let attempt = 0; attempt < 3; attempt++) {
+      try {
+        return this.spawn(request);
+      } catch (error) {
+        if (!isTransientSpawnEbadf(error) || attempt === 2) throw error;
+        await Bun.sleep(10 * (attempt + 1));
+      }
+    }
+    return this.spawn(request);
   }
 
   private spawn(request: ProcessRequest) {
