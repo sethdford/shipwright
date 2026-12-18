@@ -38,6 +38,7 @@ import type {
   MutationPort,
   ProofPorts,
   QualityPorts,
+  RegressionPort,
   ReviewRerunPort,
   VerifierPorts,
 } from "../contexts/quality";
@@ -132,6 +133,8 @@ export interface CommandContext {
   readonly cleanup: () => CleanupPort;
   /** Canonical SHA-deduped PR review rerun ports for `shipwright review-rerun`. */
   readonly reviewRerun: () => ReviewRerunPort;
+  /** Baseline and regression detection ports for `shipwright regression`. */
+  readonly regression: () => RegressionPort;
 }
 
 /** Metadata is the single source for help text and docs/reference/cli.md. */

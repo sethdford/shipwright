@@ -359,9 +359,7 @@ main() {
             run_ts cost "$@"
             ;;
         adaptive) retired_command "adaptive" "shipwright route / delivery evals" ;;
-        regression)
-            exec "$SCRIPT_DIR/sw-regression.sh" "$@"
-            ;;
+        regression) run_ts regression "$@" ;;
         incident) retired_command "incident" "the circuit breaker incident issue (shipwright breaker)" ;;
         db)
             exec "$SCRIPT_DIR/sw-db.sh" "$@"

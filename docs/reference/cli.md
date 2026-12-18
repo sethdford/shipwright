@@ -805,6 +805,14 @@ Automatic tmux pane and orphaned team directory cleanup
 shipwright reaper [--watch] [--dry-run] [--verbose] [--interval <sec>] [--grace-period <sec>] [--log-file <path>]
 ```
 
+## `regression`
+
+Capture baselines and detect test/metric regressions
+
+```text
+shipwright regression <baseline|check|report|history> [options]
+```
+
 ## `remote`
 
 Register, monitor, and deploy Shipwright across remote machines

@@ -382,7 +382,7 @@
     "script": "sw-regression.sh",
     "context": "quality",
     "parity": "scripts/sw-regression-test.sh",
-    "status": "bash"
+    "status": "parity-green"
   },
   {
     "command": "incident",
