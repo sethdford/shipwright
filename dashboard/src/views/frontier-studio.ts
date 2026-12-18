@@ -66,24 +66,25 @@ interface FrontierSummary {
 function renderParetoDot(p: ParetoPoint, sx: (c: number) => number, sy: (v: number) => number): string {
   const cx = sx(p.costPerMergedPrUsd).toFixed(1);
   const cy = sy(p.passRatePct).toFixed(1);
-  const r = Math.max(6, Math.min(14, Math.round(p.avgMutationKillPct / 8)));
+  const r = Math.max(6, Math.min(13, Math.round(p.avgMutationKillPct / 8)));
   const fill = p.paretoOptimal ? "var(--sw-accent)" : "var(--sw-text-3)";
   const ring = p.paretoOptimal
     ? `<circle cx="${cx}" cy="${cy}" r="${r + 4}" fill="none" stroke="var(--sw-accent)" stroke-opacity="0.35" stroke-width="2" />`
     : "";
   const tip = `${p.variant}: pass ${p.passRatePct}%, mutKill ${p.avgMutationKillPct}%, $${p.costPerMergedPrUsd.toFixed(2)}/PR`;
+  const labelY = Math.max(14, Number(cy) - r - 6).toFixed(1);
   return (
     `<g class="pareto-dot">${ring}` +
     `<circle cx="${cx}" cy="${cy}" r="${r}" fill="${fill}" opacity="0.9"><title>${escapeHtml(tip)}</title></circle>` +
-    `<text x="${cx}" y="${(Number(cy) - r - 5).toFixed(1)}" text-anchor="middle" class="pareto-label">${escapeHtml(p.variant)}</text></g>`
+    `<text x="${cx}" y="${labelY}" text-anchor="middle" class="pareto-label">${escapeHtml(p.variant)}</text></g>`
   );
 }
 
 function renderParetoSvg(points: ParetoPoint[]): string {
   const maxCost = Math.max(4, ...points.map((p) => p.costPerMergedPrUsd * 1.15));
-  const w = 440;
-  const h = 190;
-  const pad = { l: 44, r: 20, t: 18, b: 32 };
+  const w = 460;
+  const h = 212;
+  const pad = { l: 46, r: 38, t: 38, b: 34 };
   const sx = (cost: number) => pad.l + (Math.min(cost, maxCost) / maxCost) * (w - pad.l - pad.r);
   const sy = (pct: number) => pad.t + (h - pad.t - pad.b) - (Math.max(0, Math.min(100, pct)) / 100) * (h - pad.t - pad.b);
   const poly = points
