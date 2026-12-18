@@ -33,6 +33,7 @@ import { launchdCommand } from "./launchd";
 import { logsCommand } from "./logs";
 import { loopCommand } from "./loop";
 import { memoryCommand } from "./memory";
+import { modelRouteCommand } from "./model-route";
 import { mutateCommand } from "./mutate";
 import { optimizeCommand } from "./optimize";
 import { otelCommand } from "./otel";
@@ -133,6 +134,7 @@ export const commands: readonly Command[] = [
   hygieneCommand,
   testgenCommand,
   oversightCommand,
+  modelRouteCommand,
 ];
 
 export function findCommand(

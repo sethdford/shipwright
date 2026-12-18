@@ -1,0 +1,221 @@
+export type ModelProvider = "anthropic" | "openai" | "google" | "local";
+export type PipelineStage = "triage" | "plan" | "build" | "test" | "review" | "redteam";
+export type ComplexityTier = "S" | "M" | "L" | "XL";
+
+export interface CatalogModel {
+  readonly id: string;
+  readonly provider: ModelProvider;
+  readonly tier: "fast" | "balanced" | "frontier";
+  readonly inputUsdPerM: number;
+  readonly outputUsdPerM: number;
+  readonly contextTokens: number;
+  readonly strengths: readonly PipelineStage[];
+}
+
+export interface ModelRoiMetric {
+  readonly model: string;
+  readonly passRatePct: number;
+  readonly avgMutationKillPct: number;
+  readonly costPerMergedPrUsd: number;
+  readonly sampleCount: number;
+}
+
+export interface StageRouteDecision {
+  readonly stage: PipelineStage;
+  readonly provider: ModelProvider;
+  readonly model: string;
+  readonly reason: string;
+  readonly estimatedCostPer1kOutUsd: number;
+}
+
+export interface CrossFamilyReviewPlan {
+  readonly authorProvider: ModelProvider;
+  readonly reviewerProvider: ModelProvider;
+  readonly reviewerModel: string;
+  readonly independentFamily: boolean;
+  readonly rationale: string;
+}
+
+export const FRONTIER_MODEL_CATALOG: readonly CatalogModel[] = [
+  {
+    id: "claude-haiku-4-5",
+    provider: "anthropic",
+    tier: "fast",
+    inputUsdPerM: 0.8,
+    outputUsdPerM: 4.0,
+    contextTokens: 200_000,
+    strengths: ["triage", "test"],
+  },
+  {
+    id: "claude-sonnet-4-6",
+    provider: "anthropic",
+    tier: "balanced",
+    inputUsdPerM: 3.0,
+    outputUsdPerM: 15.0,
+    contextTokens: 200_000,
+    strengths: ["plan", "build", "test", "review"],
+  },
+  {
+    id: "claude-opus-4-6",
+    provider: "anthropic",
+    tier: "frontier",
+    inputUsdPerM: 15.0,
+    outputUsdPerM: 75.0,
+    contextTokens: 200_000,
+    strengths: ["plan", "build", "review", "redteam"],
+  },
+  {
+    id: "gpt-5-mini",
+    provider: "openai",
+    tier: "fast",
+    inputUsdPerM: 0.4,
+    outputUsdPerM: 1.6,
+    contextTokens: 256_000,
+    strengths: ["triage", "test"],
+  },
+  {
+    id: "gpt-5.3-codex",
+    provider: "openai",
+    tier: "frontier",
+    inputUsdPerM: 2.5,
+    outputUsdPerM: 12.0,
+    contextTokens: 256_000,
+    strengths: ["plan", "build", "review", "redteam"],
+  },
+  {
+    id: "gemini-2.5-flash",
+    provider: "google",
+    tier: "fast",
+    inputUsdPerM: 0.15,
+    outputUsdPerM: 0.6,
+    contextTokens: 1_000_000,
+    strengths: ["triage", "test", "review"],
+  },
+  {
+    id: "gemini-2.5-pro",
+    provider: "google",
+    tier: "frontier",
+    inputUsdPerM: 1.25,
+    outputUsdPerM: 10.0,
+    contextTokens: 1_000_000,
+    strengths: ["plan", "build", "review", "redteam"],
+  },
+  {
+    id: "local/qwen2.5-coder-32b",
+    provider: "local",
+    tier: "balanced",
+    inputUsdPerM: 0.0,
+    outputUsdPerM: 0.0,
+    contextTokens: 128_000,
+    strengths: ["triage", "test", "build"],
+  },
+];
+
+export function inferProviderFromModel(model: string): ModelProvider {
+  const lower = model.toLowerCase();
+  if (lower.startsWith("local/") || lower.startsWith("ollama/") || lower.startsWith("vllm/")) {
+    return "local";
+  }
+  if (
+    lower.startsWith("gpt-") ||
+    lower.startsWith("o1") ||
+    lower.startsWith("o3") ||
+    lower.startsWith("o4")
+  ) {
+    return "openai";
+  }
+  if (lower.startsWith("gemini-")) return "google";
+  return "anthropic";
+}
+
+function desiredTierFor(stage: PipelineStage, complexity: ComplexityTier): CatalogModel["tier"] {
+  if (stage === "triage") return "fast";
+  if (stage === "test") return complexity === "XL" ? "balanced" : "fast";
+  if (stage === "redteam" || complexity === "XL") return "frontier";
+  if (stage === "plan" || stage === "review") return complexity === "L" ? "frontier" : "balanced";
+  return complexity === "S" ? "balanced" : "frontier";
+}
+
+function roiScore(m: CatalogModel, roiByModel: ReadonlyMap<string, ModelRoiMetric>): number {
+  const roi = roiByModel.get(m.id);
+  if (roi && roi.sampleCount >= 3) {
+    const quality = roi.passRatePct * 0.6 + roi.avgMutationKillPct * 0.4;
+    return quality / Math.max(0.25, roi.costPerMergedPrUsd);
+  }
+  const tierWeight = m.tier === "frontier" ? 90 : m.tier === "balanced" ? 78 : 65;
+  return tierWeight / Math.max(0.5, m.outputUsdPerM);
+}
+
+/**
+ * Selects the highest-ROI `(provider, model)` for a pipeline stage from the configured providers,
+ * using historical pass-rate/mutation-kill ROI metrics when available.
+ */
+export function selectModelForStage(
+  stage: PipelineStage,
+  complexity: ComplexityTier,
+  availableProviders: readonly ModelProvider[],
+  roiHistory: readonly ModelRoiMetric[] = [],
+): StageRouteDecision {
+  const allowed = new Set<ModelProvider>(
+    availableProviders.length > 0 ? availableProviders : ["anthropic"],
+  );
+  const roiMap = new Map(roiHistory.map((r) => [r.model, r]));
+  const targetTier = desiredTierFor(stage, complexity);
+  const candidates = FRONTIER_MODEL_CATALOG.filter((m) => allowed.has(m.provider));
+  const stageMatched = candidates.filter((m) => m.strengths.includes(stage));
+  const pool = stageMatched.length > 0 ? stageMatched : candidates;
+  const tierMatched = pool.filter((m) => m.tier === targetTier);
+  const finalists = tierMatched.length > 0 ? tierMatched : pool;
+  const ranked = [...finalists].sort((a, b) => roiScore(b, roiMap) - roiScore(a, roiMap));
+  const fallbackModel = FRONTIER_MODEL_CATALOG[1] ?? {
+    id: "claude-sonnet-4-6",
+    provider: "anthropic" as const,
+    tier: "balanced" as const,
+    inputUsdPerM: 3.0,
+    outputUsdPerM: 15.0,
+    contextTokens: 200_000,
+    strengths: ["build" as const],
+  };
+  const chosen = ranked[0] ?? fallbackModel;
+  const roi = roiMap.get(chosen.id);
+  const reason =
+    roi && roi.sampleCount >= 3
+      ? `ROI-selected (${roi.passRatePct}% pass, ${roi.avgMutationKillPct}% mutKill, $${roi.costPerMergedPrUsd.toFixed(2)}/PR across ${roi.sampleCount} runs)`
+      : `Catalog-matched (${chosen.tier} tier for ${stage}/${complexity})`;
+  return {
+    stage,
+    provider: chosen.provider,
+    model: chosen.id,
+    reason,
+    estimatedCostPer1kOutUsd: chosen.outputUsdPerM / 1000,
+  };
+}
+
+/**
+ * Selects an independent model family to review/red-team patches authored by `authorProvider`
+ * to eliminate correlated blind spots across model families.
+ */
+export function selectCrossFamilyReviewer(
+  authorProvider: ModelProvider,
+  availableProviders: readonly ModelProvider[],
+): CrossFamilyReviewPlan {
+  const distinct = availableProviders.filter((p) => p !== authorProvider);
+  if (distinct.length > 0) {
+    const pick = selectModelForStage("redteam", "L", distinct);
+    return {
+      authorProvider,
+      reviewerProvider: pick.provider,
+      reviewerModel: pick.model,
+      independentFamily: true,
+      rationale: `Cross-family audit: ${pick.provider}/${pick.model} reviews patch authored by ${authorProvider}.`,
+    };
+  }
+  const fallback = selectModelForStage("redteam", "L", [authorProvider]);
+  return {
+    authorProvider,
+    reviewerProvider: fallback.provider,
+    reviewerModel: fallback.model,
+    independentFamily: false,
+    rationale: `Single provider configured (${authorProvider}); add openai or google key for independent cross-family review.`,
+  };
+}

@@ -696,6 +696,14 @@ PIPELINE INTEGRATION
   ab-report                   Compare control vs treatment in A/B tests
 ```
 
+## `model-route`
+
+ROI-driven multi-model stage router and cross-family adversarial reviewer planner
+
+```text
+shipwright model-route [plan|catalog] [--stage <stage>] [--tier S|M|L|XL] [--providers anthropic,openai,google,local] [--author-provider anthropic] [--json]
+```
+
 ## `mutate`
 
 Run diff-scoped mutation testing to verify test suites catch injected bugs

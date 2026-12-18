@@ -109,6 +109,7 @@ flowchart LR
   adapters --> platform
   adapters_agent --> adapters_process
   adapters_agent --> delivery
+  adapters_agent --> intelligence
   adapters_agent --> kernel
   adapters_bench --> adapters
   adapters_bench --> adapters_github
