@@ -1,0 +1,52 @@
+name: Continuous Frontier Eval & Regression Gate
+
+on:
+  schedule:
+    - cron: "0 6 * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  continuous-eval:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+
+      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
+        with:
+          bun-version: 1.2.19
+
+      - name: Install dependencies
+        run: bun install --frozen-lockfile
+
+      - name: Verify architecture fitness, port router, docs, and web budgets
+        run: |
+          bun run typecheck
+          bun run lint
+          bun run arch
+          bun run port:check
+          bun run docs:check
+          bun run web:no-cdn
+          bun run web:budget
+
+      - name: Run Frontier P0-P4 and Multi-Model / MCP / Sigstore evaluation suites
+        run: |
+          bun test \
+            src/contexts/learning/domain/harness-evolve.test.ts \
+            src/contexts/observability/domain/otel-holdout.test.ts \
+            src/contexts/intelligence/domain/model-router.test.ts \
+            src/adapters/agent/multi-model-runner.test.ts \
+            src/contexts/integrations/domain/mcp-server.test.ts \
+            src/adapters/delivery/sigstore-bundle.test.ts \
+            src/adapters/agent/microvm-sandbox.test.ts \
+            src/adapters/durability/durability-dst.test.ts
+
+      - name: Verify CLI frontier entrypoints smoke check
+        run: |
+          bun src/cli.ts model-route catalog --json > /dev/null
+          bun src/cli.ts mcp-server --list > /dev/null
+          bun src/cli.ts agent-card --json > /dev/null
