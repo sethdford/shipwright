@@ -237,6 +237,23 @@ describe("Real Headless Chromium Playwright E2E (Dashboard + Website)", () => {
     const afterStorm = apiHits["/api/costs/breakdown"] || 0;
     expect(afterStorm - beforeStorm).toBeLessThanOrEqual(1);
 
+    // Safety -> verify Frontier Control Plane Studio (SVG Pareto chart, Trust/Redteam, OTel SLO, live A2A console)
+    await page.click('[role="tab"][data-dest="safety"]');
+    await page.waitForSelector('[data-frontier-studio="1"] svg.pareto-svg', { timeout: 5000 });
+    expect((await page.locator('[data-frontier-studio="1"]').textContent()) || "").toContain("SLSA Trust");
+    await page.click("#a2a-send-btn");
+    await page.waitForFunction(
+      () => (document.getElementById("a2a-console-output")?.textContent || "").includes('"jsonrpc": "2.0"'),
+      null,
+      { timeout: 5000 },
+    );
+
+    // Responsive check: mobile viewport 390x844 has no horizontal document overflow
+    await page.setViewportSize({ width: 390, height: 844 });
+    await page.waitForTimeout(150);
+    const mobileOverflow = await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
+    expect(mobileOverflow).toBeLessThanOrEqual(4);
+
     expect(consoleErrors).toEqual([]);
     expect(pageErrors).toEqual([]);
     expect(httpErrors).toEqual([]);

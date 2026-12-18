@@ -4,6 +4,7 @@
 
 import { escapeHtml } from "../core/helpers";
 import * as api from "../core/api";
+import { mountFrontierStudio } from "./frontier-studio";
 import type { QualityEventGroup, QualityRow, QualitySummary, View } from "../types/api";
 
 type Cell = unknown;
@@ -176,9 +177,11 @@ function load(): void {
     .fetchQuality(30)
     .then((q) => {
       panel.innerHTML = render(q);
+      mountFrontierStudio(panel);
     })
     .catch((e: Error) => {
       panel.innerHTML = hint(`Could not load quality data: ${e.message}`);
+      mountFrontierStudio(panel);
     });
 }
 

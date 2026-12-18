@@ -114,4 +114,34 @@ describe("dashboard frontier routes (A2A v1.0 Agent Card, POST /a2a RPC, /api/ro
     );
     expect(unknownRes?.status).toBe(400);
   });
+
+  it("serves unified Frontier Control Plane summary at GET /api/frontier/summary", async () => {
+    tempHome = mkdtempSync(join(tmpdir(), "sw-frontier-ctrl-"));
+    mkdirSync(join(tempHome, ".shipwright"), { recursive: true });
+    writeFileSync(
+      join(tempHome, ".shipwright", "otel-spans.json"),
+      JSON.stringify([
+        { service: "api", operation: "POST /x", status: "error", statusCode: 500, errorMessage: "timeout" },
+        { service: "api", operation: "GET /ok", status: "ok", statusCode: 200 },
+      ]),
+      "utf8",
+    );
+    const url = new URL("http://127.0.0.1:8767/api/frontier/summary");
+    const res = await handleFrontierRoute(new Request(url), url, { home: tempHome, version: "4.1.0" });
+    expect(res?.status).toBe(200);
+    const body = (await res?.json()) as {
+      trust: { algorithm: string; tiers: unknown[] };
+      evolution: { paretoFrontier: string[]; variants: unknown[] };
+      otel: { errorRatePct: number; action: string; compiledHoldouts: number };
+      a2a: { protocolVersion: string; cardDigest: string };
+    };
+    expect(body.trust.algorithm).toBe("ed25519");
+    expect(body.trust.tiers).toHaveLength(3);
+    expect(body.evolution.paretoFrontier.length).toBeGreaterThan(0);
+    expect(body.otel.errorRatePct).toBe(50);
+    expect(body.otel.action).toBe("trip_breaker_and_rollback");
+    expect(body.otel.compiledHoldouts).toBe(1);
+    expect(body.a2a.protocolVersion).toBe("1.0.0");
+    expect(body.a2a.cardDigest.length).toBe(64);
+  });
 });
