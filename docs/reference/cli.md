@@ -432,6 +432,14 @@ Apply a goal across multiple repositories in parallel
 shipwright fix "<goal>" --repos dir1,dir2 [options]
 ```
 
+## `fleet`
+
+Orchestrate Shipwright daemons and DORA metrics across multiple repositories
+
+```text
+shipwright fleet <start|stop|status|metrics|discover|init|help> [options]
+```
+
 ## `gates`
 
 All dispatch gates (pause, breaker, budget, review WIP, fix loop)

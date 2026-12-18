@@ -371,7 +371,7 @@ main() {
             ;;
         deps) retired_command "deps" "Renovate or Dependabot" ;;
         fleet)
-            exec "$SCRIPT_DIR/sw-fleet.sh" "$@"
+            run_ts fleet "$@"
             ;;
         fleet-viz) retired_command "fleet-viz" "shipwright dashboard" ;;
         fix)
