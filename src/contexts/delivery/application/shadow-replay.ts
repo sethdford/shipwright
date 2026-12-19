@@ -150,6 +150,31 @@ async function loadReplayPairs(
   return pairs;
 }
 
+async function persistShadowTelemetry(
+  ws: WorkspaceStore,
+  report: ShadowReplayReport,
+): Promise<void> {
+  try {
+    await ws.writeText(
+      `${ws.home}/.shipwright/shadow-latest.json`,
+      `${JSON.stringify(
+        {
+          passed: report.passed,
+          totalReplayed: report.totalReplayed,
+          equivalencePct: report.equivalencePct,
+          unexpectedDrifts: report.unexpectedDrifts,
+          digest: report.digest,
+          updatedAt: new Date().toISOString(),
+        },
+        null,
+        2,
+      )}\n`,
+    );
+  } catch {
+    // Telemetry persistence is best-effort
+  }
+}
+
 async function runReplayOrCompare(
   opts: ShadowArgs,
   ws: WorkspaceStore,
@@ -163,6 +188,7 @@ async function runReplayOrCompare(
     maxLatencyRatio: opts.maxLatencyRatio,
     allowedPaths: opts.allowedPaths,
   });
+  await persistShadowTelemetry(ws, report);
   io.out(opts.json ? `${JSON.stringify(report, null, 2)}\n` : renderReport(report));
   return report.passed ? 0 : 2;
 }

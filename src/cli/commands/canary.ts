@@ -9,6 +9,6 @@ export const canaryCommand: Command = {
     "Progressive 1%->10%->50%->100% canary controller with SLO rollback & invariant compiler (v7.0)",
   usage: "shipwright canary evaluate --stage <1|10|50|100> --error-pct <n> --p99-ms <n> [--json]",
   run(args, ctx) {
-    return runCanary(args, ctx.io);
+    return runCanary(args, ctx.io, ctx.workspace());
   },
 };

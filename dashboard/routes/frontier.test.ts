@@ -242,18 +242,23 @@ describe("dashboard frontier routes (A2A v1.0 Agent Card, POST /a2a RPC, /api/ro
   });
 
   it("GET /api/frontier/v7 serves v7.0 Zero-Human-Review Readiness scorecard", async () => {
-    const url = new URL("http://localhost:8767/api/frontier/v7");
-    const res = await handleFrontierRoute(new Request(url), url, { home: tempHome });
-    expect(res?.status).toBe(200);
-    const body = (await res?.json()) as {
-      version: string;
-      z3Theorems: number;
-      pccGates: number;
-      pillars: unknown[];
-    };
-    expect(body.version).toBe("7.0.0");
-    expect(body.z3Theorems).toBe(6);
-    expect(body.pccGates).toBe(8);
-    expect(body.pillars).toHaveLength(6);
+    const home = mkdtempSync(join(tmpdir(), "sw-frontier-v7-"));
+    try {
+      const url = new URL("http://localhost:8767/api/frontier/v7");
+      const res = await handleFrontierRoute(new Request(url), url, { home });
+      expect(res?.status).toBe(200);
+      const body = (await res?.json()) as {
+        version: string;
+        z3Theorems: number;
+        pccGates: number;
+        pillars: unknown[];
+      };
+      expect(body.version).toBe("7.0.0");
+      expect(body.z3Theorems).toBe(6);
+      expect(body.pccGates).toBe(8);
+      expect(body.pillars).toHaveLength(6);
+    } finally {
+      rmSync(home, { recursive: true, force: true });
+    }
   });
 });
