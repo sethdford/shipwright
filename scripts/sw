@@ -239,7 +239,7 @@ route_release() {
     case "$subcmd" in
         release-manager)  retired_command "release-manager" "shipwright release / shipwright version" ;;
         changelog)        run_ts changelog "$@" ;;
-        deploy|deploys)   exec "$SCRIPT_DIR/sw-github-deploy.sh" "$@" ;;
+        deploy|deploys)   run_ts deploy "$@" ;;
         build)            exec "$SCRIPT_DIR/build-release.sh" "$@" ;;
         help)             echo "Usage: shipwright release [changelog|deploy|build]"; exit 0 ;;
         ""|release)       run_ts release "$@" ;;
@@ -390,7 +390,7 @@ main() {
             run_ts route "$@"
             ;;
         tracker)
-            exec "$SCRIPT_DIR/sw-tracker.sh" "$@"
+            run_ts tracker "$@"
             ;;
         heartbeat) run_ts heartbeat "$@" ;;
         standup) retired_command "standup" "shipwright status / shipwright vitals" ;;
@@ -400,7 +400,7 @@ main() {
             ;;
         durable) retired_command "durable" "Durability RunJournal & WorkQueue" ;;
         webhook)
-            exec "$SCRIPT_DIR/sw-webhook.sh" "$@"
+            run_ts webhook "$@"
             ;;
         connect)
             run_ts connect "$@"
@@ -455,7 +455,7 @@ main() {
         tmux) retired_command "tmux" "a tmux viewer of the journal (spec §7.5)" ;;
         tmux-pipeline) retired_command "tmux-pipeline" "shipwright pipeline" ;;
         github|gh-context)
-            exec "$SCRIPT_DIR/sw-github-graphql.sh" "$@"
+            run_ts github "$@"
             ;;
         checks)
             run_ts checks "$@"
@@ -464,7 +464,7 @@ main() {
             run_ts ci "$@"
             ;;
         deploys|deployments)
-            exec "$SCRIPT_DIR/sw-github-deploy.sh" "$@"
+            run_ts deploy "$@"
             ;;
         github-app)
             run_ts github-app "$@"

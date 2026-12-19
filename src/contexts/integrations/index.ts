@@ -11,8 +11,12 @@ export { type ChecksIO, runChecks } from "./application/checks";
 export { type CiRunOutcome, runCi } from "./application/ci";
 export { runConnect } from "./application/connect";
 export { runHeartbeatTick } from "./application/connect-heartbeat";
+export { type DeployIO, runDeploy } from "./application/deploy";
+export { type GithubQueryIO, runGithubQuery } from "./application/github";
 export { type GithubAppIO, runGithubApp } from "./application/github-app";
 export { type PrIO, runPrLifecycle } from "./application/pr-lifecycle";
+export { runTracker, type TrackerIO } from "./application/tracker";
+export { runWebhook, type WebhookIO } from "./application/webhook";
 export type { ChecksPort } from "./checks-ports";
 export type { CiWorkflowPort } from "./ci-ports";
 export type { ConnectIO, ConnectPaths, ConnectPort } from "./connect-ports";
@@ -72,6 +76,27 @@ export {
 } from "./domain/connect";
 export { renderConnectHelp } from "./domain/connect-help";
 export {
+  type DeploymentRecord,
+  type DeploymentState,
+  type DeploymentStatusUpdate,
+  formatDeploymentTable,
+  isValidDeployState,
+  parseDeploymentList,
+  selectRollbackTarget,
+} from "./domain/deploy";
+export {
+  type ActionRunSummary,
+  type AuthorBlameSummary,
+  aggregateBlameAuthors,
+  type CodeownerEntry,
+  type CommitSummary,
+  parseCodeowners,
+  parseGitRemoteSlug,
+  summarizeActionRuns,
+  summarizeCommitHistory,
+  truncateSearchText,
+} from "./domain/github-query";
+export {
   handleShipwrightMcpRequest,
   type McpJsonRpcRequest,
   type McpJsonRpcResponse,
@@ -105,6 +130,21 @@ export {
   renderPrHelp,
   renderPrStatusTable,
 } from "./domain/pr-lifecycle";
+export {
+  extractExternalIssueRef,
+  getStageDescription,
+  isTrackerAvailable,
+  parseTrackerConfig,
+  STAGE_DESCRIPTIONS,
+  type TrackerConfig,
+  type TrackerProvider,
+} from "./domain/tracker";
+export {
+  generateHexSecret,
+  isValidRepoSlug,
+  parseWebhookEvent,
+  type WebhookEventSummary,
+} from "./domain/webhook";
 export type {
   DaemonGithubWriter,
   DaemonWriteOutcome,

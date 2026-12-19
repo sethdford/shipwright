@@ -173,7 +173,7 @@
     "script": "sw-github-deploy.sh",
     "context": "integrations",
     "parity": "scripts/sw-github-deploy-test.sh",
-    "status": "bash"
+    "status": "parity-green"
   },
   {
     "command": "release",
@@ -504,7 +504,7 @@
     "script": "sw-tracker.sh",
     "context": "integrations",
     "parity": "scripts/sw-tracker-test.sh",
-    "status": "bash"
+    "status": "parity-green"
   },
   {
     "command": "heartbeat",
@@ -545,7 +545,7 @@
     "script": "sw-webhook.sh",
     "context": "integrations",
     "parity": "scripts/sw-webhook-test.sh",
-    "status": "bash"
+    "status": "parity-green"
   },
   {
     "command": "connect",
@@ -676,7 +676,7 @@
     "script": "sw-github-graphql.sh",
     "context": "integrations",
     "parity": "scripts/sw-github-graphql-test.sh",
-    "status": "bash"
+    "status": "parity-green"
   },
   {
     "command": "checks",

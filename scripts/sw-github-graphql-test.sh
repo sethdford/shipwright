@@ -603,6 +603,55 @@ main() {
     echo ""
 
     setup_env
+    if grep -q "exec bun" "$GRAPHQL_SCRIPT" 2>/dev/null; then
+        test_ts_detect_ssh() {
+            MOCK_GIT_REMOTE="git@github.com:myorg/myrepo.git"
+            local o; o=$(MOCK_GIT_REMOTE="$MOCK_GIT_REMOTE" bash "$GRAPHQL_SCRIPT" detect-repo)
+            assert_equals "myorg/myrepo" "$o" "SSH detect-repo"
+        }
+        test_ts_detect_https() {
+            local o; o=$(MOCK_GIT_REMOTE="https://github.com/org/repo" bash "$GRAPHQL_SCRIPT" detect-repo)
+            assert_equals "org/repo" "$o" "HTTPS detect-repo"
+        }
+        test_ts_contributors_cache() {
+            export MOCK_GH_RESPONSE='[{"login":"alice","contributions":150},{"login":"bob","contributions":75}]'
+            local o; o=$(bash "$GRAPHQL_SCRIPT" contributors testowner testrepo)
+            assert_json_key "$o" '.[0].login' "alice" "first contributor"
+            bash "$GRAPHQL_SCRIPT" contributors testowner testrepo >/dev/null
+            [[ "$(grep -c "github.cache_miss" "$EVENTS_FILE" || echo 0)" -ge 1 ]]
+            [[ "$(grep -c "github.cache_hit" "$EVENTS_FILE" || echo 0)" -ge 1 ]]
+        }
+        test_ts_codeowners() {
+            export MOCK_GH_RESPONSE=$(printf '*.ts @team/frontend\n/api/ @team/backend @alice\n' | base64)
+            local o; o=$(bash "$GRAPHQL_SCRIPT" codeowners testowner testrepo)
+            assert_json_key "$o" '.[0].pattern' "*.ts" "codeowners pattern"
+        }
+        test_ts_history_blame_actions() {
+            export MOCK_GH_RESPONSE='[{"sha":"abc1234567890","commit":{"message":"Fix bug\n\nBody","author":{"name":"alice","date":"2026-02-10T12:00:00Z"}}}]'
+            local h; h=$(bash "$GRAPHQL_SCRIPT" history testowner testrepo src/main.ts)
+            assert_json_key "$h" '.[0].sha' "abc1234" "short sha"
+            local b; b=$(bash "$GRAPHQL_SCRIPT" blame testowner testrepo src/main.ts)
+            assert_json_key "$b" '.[0].author' "alice" "blame author"
+            export MOCK_GH_RESPONSE='{"workflow_runs":[{"id":123,"conclusion":"success","created_at":"2026-02-10T12:00:00Z","updated_at":"2026-02-10T12:05:00Z"}]}'
+            local a; a=$(bash "$GRAPHQL_SCRIPT" actions testowner testrepo ci.yml)
+            assert_json_key "$a" '.[0].duration_seconds' "300" "duration 300s"
+        }
+        test_ts_context_and_no_github() {
+            export MOCK_GH_RESPONSE='[]'
+            local c; c=$(bash "$GRAPHQL_SCRIPT" context testowner testrepo)
+            assert_json_key "$c" '.owner' "testowner" "context owner"
+            local n; n=$(NO_GITHUB=true bash "$GRAPHQL_SCRIPT" security testowner testrepo)
+            assert_equals "[]" "$n" "NO_GITHUB returns []"
+            bash "$GRAPHQL_SCRIPT" cache clear >/dev/null
+        }
+        run_test "TS CLI: detect-repo SSH" test_ts_detect_ssh
+        run_test "TS CLI: detect-repo HTTPS" test_ts_detect_https
+        run_test "TS CLI: contributors + TTL cache events" test_ts_contributors_cache
+        run_test "TS CLI: codeowners parser" test_ts_codeowners
+        run_test "TS CLI: history, blame, actions" test_ts_history_blame_actions
+        run_test "TS CLI: context, NO_GITHUB, cache clear" test_ts_context_and_no_github
+        exit "$FAIL"
+    fi
     source_graphql_functions
 
     local tests=(

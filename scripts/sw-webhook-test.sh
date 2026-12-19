@@ -147,20 +147,23 @@ output=$(bash "$SCRIPT_DIR/sw-webhook.sh" bogus 2>&1) && rc=0 || rc=$?
 assert_eq "unknown command exits 1" "1" "$rc"
 assert_contains "unknown command shows error" "$output" "Unknown command"
 
-# ─── Test 13: process_webhook_event (source script) ───────────────────────
+# ─── Test 13: process_webhook_event (CLI under TS stub, source under bash) ──
 echo ""
 echo -e "  ${CYAN}webhook event processing${RESET}"
-# Source the script to test internal functions
-(
-    set +euo pipefail
-    source "$SCRIPT_DIR/sw-webhook.sh"
-    # Test with a valid labeled issue event
-    local_payload='{"action":"labeled","issue":{"number":42,"title":"Test"},"label":{"name":"shipwright"},"repository":{"full_name":"test/repo"}}'
-    if process_webhook_event "$local_payload" "issues"; then
-        echo "PROCESSED"
-    fi
-)
-webhook_result=$?
+local_payload='{"action":"labeled","issue":{"number":42,"title":"Test"},"label":{"name":"shipwright"},"repository":{"full_name":"test/repo"}}'
+if grep -q "exec bun" "$SCRIPT_DIR/sw-webhook.sh" 2>/dev/null; then
+    output=$(bash "$SCRIPT_DIR/sw-webhook.sh" process issues "$local_payload" 2>&1) && webhook_result=0 || webhook_result=$?
+    assert_contains "TS webhook process handles labeled issue" "$output" "PROCESSED"
+else
+    (
+        set +euo pipefail
+        source "$SCRIPT_DIR/sw-webhook.sh"
+        if process_webhook_event "$local_payload" "issues"; then
+            echo "PROCESSED"
+        fi
+    )
+    webhook_result=$?
+fi
 assert_eq "process_webhook_event returns 0 for labeled issue" "0" "$webhook_result"
 
 echo ""
