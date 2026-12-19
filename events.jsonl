@@ -7225,3 +7225,8 @@
 {"ts":"2026-12-19T00:07:48Z","ts_epoch":1797638868,"type":"strategic.issue_refused","title":"Port the daemon claim loop onto the WorkQueue durability port with fenced leases"}
 {"ts":"2026-12-19T00:07:49Z","ts_epoch":1797638869,"type":"strategic.issue_refused","title":"Add a paired-ratchet promotion gate for `shipwright route` shadow decisions"}
 {"ts":"2026-12-19T00:07:49Z","ts_epoch":1797638869,"type":"strategic.cycle_complete","issues_created":0,"issues_skipped":3}
+{"ts":"2026-12-19T02:35:28Z","ts_epoch":1797647728,"type":"hygiene_platform_refactor","hardcoded":34,"fallback":68,"todo":37}
+{"ts":"2026-12-19T02:36:20Z","ts_epoch":1797647780,"type":"strategic.issue_refused","title":"Add blast-radius guard to the build loop that rejects patches with disproportionate deletions"}
+{"ts":"2026-12-19T02:36:25Z","ts_epoch":1797647785,"type":"strategic.issue_refused","title":"Burn down the `| grep -q` under pipefail findings in bash scripts"}
+{"ts":"2026-12-19T02:36:31Z","ts_epoch":1797647791,"type":"strategic.issue_refused","title":"Add a completion-line contract check so every bash suite reports its result"}
+{"ts":"2026-12-19T02:36:31Z","ts_epoch":1797647791,"type":"strategic.cycle_complete","issues_created":0,"issues_skipped":3}
