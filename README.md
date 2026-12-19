@@ -12,7 +12,7 @@
 <p align="center">
   <a href="https://github.com/sethdford/shipwright/actions/workflows/ts-check.yml"><img src="https://github.com/sethdford/shipwright/actions/workflows/ts-check.yml/badge.svg" alt="TypeScript Check"></a>
   <a href="https://github.com/sethdford/shipwright/actions/workflows/m3-postgres-e2e.yml"><img src="https://github.com/sethdford/shipwright/actions/workflows/m3-postgres-e2e.yml/badge.svg" alt="M3 Postgres E2E"></a>
-  <img src="https://img.shields.io/badge/version-6.0.0-00d4ff?style=flat-square" alt="v6.0.0">
+  <img src="https://img.shields.io/badge/version-6.0.1-00d4ff?style=flat-square" alt="v6.0.1">
   <img src="https://img.shields.io/badge/runtime-TypeScript_%2B_Bun-00d4ff?style=flat-square" alt="TypeScript + Bun">
   <img src="https://img.shields.io/badge/architecture-11_DDD_Contexts-4ade80?style=flat-square" alt="11 DDD Contexts">
   <img src="https://img.shields.io/badge/interop-MCP_%2B_A2A_v1.0-8b5cf6?style=flat-square" alt="MCP + A2A v1.0">
@@ -143,7 +143,7 @@ dashboard/                  # Control Plane Studio UI + 14 modular route handler
 
 ---
 
-## What's New in v6.0.0
+## What's New in v6.0.1
 
 - **100/100 TypeScript DDD migration complete** — zero remaining bash commands, zero baselined AST findings, zero Biome warnings across 1,263 files.
 - **5 grounded v6.0 pillars ([ADR-0029](docs/adr/0029-v6-beyond-the-frontier.md))** — MGM evolution, pure TS AST + live Z3 spec synthesis, live loopback HTTP production twins, RefineAct runtime guard + browser proof, Dim-Factory escalation & grounded 4-agent SAGE self-play.

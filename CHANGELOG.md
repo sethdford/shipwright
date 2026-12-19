@@ -7,6 +7,18 @@ Versioning follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ---
 
+## [6.0.1] — 2026-12-19
+
+### Features & Hardening
+
+- **Zero-Setup Live Showcase (`shipwright demo`)** ([#9007](https://github.com/sethdford/shipwright/pull/9007)): executes 6 live non-mocked v6.0 proofs in ~4 seconds with zero API keys (Z3 `5/5` theorems, PatchGuard `CVE-2007-4559` Z3 exploit witness, RefineAct protected-path block, BFT-SpecGuard deterministic veto, Dim-Factory `auto_merge`, A2A `1.0.0` + MCP `2025-03-26`).
+- **Event-Driven GitHub Webhook → Durable `WorkQueue` Ingestion (`#8825`)** ([#9005](https://github.com/sethdford/shipwright/pull/9005)): pure F1 `github-event-intake.ts`, F2 `enqueueGitHubEvent`, and fail-closed `X-Hub-Signature-256` HMAC-SHA256 `POST /api/webhook/github` with idempotent retry deduplication.
+- **Playwright WCAG 2.1 AA, Mobile Reflow & Budget CI Gate (`#8704`)** ([#9006](https://github.com/sethdford/shipwright/pull/9006)): headless Chromium accessibility/keyboard/reflow/performance checks across Dashboard & Website, fixed a `93px` mobile horizontal overflow on the landing page, and wired `web:no-cdn` + `web:budget` into `website-check.yml`.
+- **Distribution, Packaging & Packaged Dashboard CLI** ([#9001](https://github.com/sethdford/shipwright/pull/9001), [#9004](https://github.com/sethdford/shipwright/pull/9004)): fixed `shipwright dashboard start|stop|status` to launch/stop the packaged server from any directory, added `prepack` dashboard build + `bun run pack:verify` clean-room tarball E2E gate (`2.5 MB`, `0` test/cache leaks), added GitHub Packages (`@sethdford/shipwright-cli`), cross-compiled standalone native binaries (`linux-x64`, `darwin-arm64`, `darwin-x64`), and bundled `dist/cli.js` + `dashboard/` into Homebrew tarballs.
+- **Zero Vulnerabilities & Zero Lint Warnings** ([#8996](https://github.com/sethdford/shipwright/pull/8996), [#9002](https://github.com/sethdford/shipwright/pull/9002)): pinned `css-what@^8.1.0` in `website/` (`0` npm audit vulnerabilities), zeroed all Biome diagnostics (`0/0/0` across `1,274` files), and closed `#8819`, `#8824`, `#8825`, `#8704`, `#8706`, `#8724`, `#8826`, `#8993`, `#8994`, `#8995`.
+
+---
+
 ## [6.0.0] — 2026-12-19
 
 Shipwright 6.0 completes the **100/100 TypeScript-on-Bun DDD architecture** (`112` CLI commands, `0` remaining bash commands, `0` baselined AST findings across `26/26` hard-error rules, `0` Biome diagnostics) and ships **5 grounded Beyond-the-Frontier pillars (ADR-0029)** plus **7 formally verified safeguards ported from `sethdford/ai-research` (ADR-0030)**.
