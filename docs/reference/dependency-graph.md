@@ -245,6 +245,8 @@ flowchart LR
   delivery --> kernel
   delivery_application --> delivery
   delivery_application --> delivery_domain
+  delivery_application --> governance
+  delivery_application --> intelligence
   delivery_application --> kernel
   delivery_domain --> kernel
   governance --> governance_application

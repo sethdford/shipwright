@@ -40,6 +40,14 @@ export interface ProofMutationSummary {
   readonly verdict: "pass" | "warn" | "fail";
 }
 
+export interface ProofV6Governance {
+  readonly refineActClean: boolean;
+  readonly refineActViolations: readonly string[];
+  readonly autonomyTier: "auto_merge" | "async_notify" | "human_brief" | "hard_block";
+  readonly autonomyRiskScore: number;
+  readonly humanBriefHeadline?: string;
+}
+
 export interface ProofReceipt {
   readonly schema: 1;
   readonly runId: string;
@@ -77,6 +85,7 @@ export interface ProofReceipt {
     readonly leafCount: number;
     readonly modelFamilies: readonly string[];
   };
+  readonly v6Governance?: ProofV6Governance;
   readonly dora?: {
     readonly selfHealCycles: number;
     readonly costUsd: number;
@@ -200,6 +209,14 @@ function appendV5ProofLines(receipt: ProofReceipt, lines: string[]): void {
   if (receipt.digests) {
     lines.push(
       `- **Receipt SHA-256:** \`${receipt.digests.receiptSha256.slice(0, 16)}\` (patch \`${receipt.digests.patchSha256.slice(0, 12)}\`)`,
+    );
+  }
+  if (receipt.v6Governance) {
+    const g = receipt.v6Governance;
+    const brief = g.humanBriefHeadline ? ` · ${g.humanBriefHeadline}` : "";
+    lines.push(
+      `- **RefineAct Action Guard:** ${g.refineActClean ? "CLEAN" : `BLOCKED (${g.refineActViolations.join("; ")})`}`,
+      `- **Dim-Factory Autonomy Tier:** \`${g.autonomyTier.toUpperCase()}\` (risk=${g.autonomyRiskScore}/100${brief})`,
     );
   }
   if (receipt.dora) {

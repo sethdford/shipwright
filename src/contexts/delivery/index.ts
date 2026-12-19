@@ -171,6 +171,7 @@ export {
   type DiffIntegrityReport,
   type PrBodyProofInput,
   type ProofReceipt,
+  type ProofV6Governance,
   parseReviewVerdict,
   type ReviewVerdict,
   renderPrBodyWithProof,
