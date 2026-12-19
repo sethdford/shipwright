@@ -105,6 +105,17 @@ describe("renderPrBodyWithProof", () => {
         reviewApproved: true,
         appProofStatus: "pass",
       },
+      formalProof: {
+        solver: "z3",
+        proved: 3,
+        counterexamples: 0,
+        verdict: "proved",
+      },
+      transcriptMerkle: {
+        root: "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef",
+        leafCount: 5,
+        modelFamilies: ["anthropic", "openai"],
+      },
     };
     const md = renderPrBodyWithProof({
       goal: "Add JWT auth",
@@ -119,6 +130,8 @@ describe("renderPrBodyWithProof", () => {
     expect(md).toContain("## Scope & Team Plan");
     expect(md).toContain("## Verification & Proof Receipt");
     expect(md).toContain("`abcdef1234567890`");
+    expect(md).toContain("Formal Verification (z3)");
+    expect(md).toContain("Transcript Merkle Root");
     expect(md).toContain("Login flow verified");
   });
 });

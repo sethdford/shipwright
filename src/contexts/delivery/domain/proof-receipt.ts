@@ -184,6 +184,31 @@ export interface PrBodyProofInput {
   readonly appProofSection: string;
 }
 
+function appendV5ProofLines(receipt: ProofReceipt, lines: string[]): void {
+  if (receipt.formalProof) {
+    const fp = receipt.formalProof;
+    lines.push(
+      `- **Formal Verification (${fp.solver}):** \`${fp.verdict.toUpperCase()}\` (${fp.proved} proved · ${fp.counterexamples} counterexamples)`,
+    );
+  }
+  if (receipt.transcriptMerkle) {
+    const tm = receipt.transcriptMerkle;
+    lines.push(
+      `- **Transcript Merkle Root:** \`${tm.root.slice(0, 16)}\` (${tm.leafCount} leaves · ${tm.modelFamilies.join(", ") || "local"})`,
+    );
+  }
+  if (receipt.digests) {
+    lines.push(
+      `- **Receipt SHA-256:** \`${receipt.digests.receiptSha256.slice(0, 16)}\` (patch \`${receipt.digests.patchSha256.slice(0, 12)}\`)`,
+    );
+  }
+  if (receipt.dora) {
+    lines.push(
+      `- **DORA Telemetry:** ${receipt.dora.selfHealCycles} self-heal cycle(s) · $${receipt.dora.costUsd.toFixed(4)}`,
+    );
+  }
+}
+
 function renderVerificationLines(input: PrBodyProofInput): string[] {
   const v = input.receipt.verification;
   const lines = [
@@ -206,16 +231,7 @@ function renderVerificationLines(input: PrBodyProofInput): string[] {
       `- **Diff-Scoped Mutation Gate:** \`${mut.verdict.toUpperCase()}\` (${mut.scorePct}% kill score · ${mut.killed}/${mut.total} killed)`,
     );
   }
-  if (input.receipt.digests) {
-    lines.push(
-      `- **Receipt SHA-256:** \`${input.receipt.digests.receiptSha256.slice(0, 16)}\` (patch \`${input.receipt.digests.patchSha256.slice(0, 12)}\`)`,
-    );
-  }
-  if (input.receipt.dora) {
-    lines.push(
-      `- **DORA Telemetry:** ${input.receipt.dora.selfHealCycles} self-heal cycle(s) · $${input.receipt.dora.costUsd.toFixed(4)}`,
-    );
-  }
+  appendV5ProofLines(input.receipt, lines);
   lines.push("");
   return lines;
 }
