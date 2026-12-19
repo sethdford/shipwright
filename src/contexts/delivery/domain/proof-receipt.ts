@@ -65,6 +65,13 @@ export interface ProofReceipt {
   readonly digests?: ProofDigests;
   readonly mergeRisk?: ProofMergeRisk;
   readonly mutation?: ProofMutationSummary;
+  readonly formalProof?: {
+    readonly solver: string;
+    readonly proved: number;
+    readonly counterexamples: number;
+    readonly verdict: "proved" | "counterexample" | "incomplete";
+    readonly certificateSha256?: string;
+  };
   readonly dora?: {
     readonly selfHealCycles: number;
     readonly costUsd: number;

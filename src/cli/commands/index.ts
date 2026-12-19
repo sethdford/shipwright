@@ -52,6 +52,7 @@ import { pipelineCommand } from "./pipeline";
 import { prCommand } from "./pr";
 import { prepCommand } from "./prep";
 import { proofCommand } from "./proof";
+import { proveCommand } from "./prove";
 import { psCommand } from "./ps";
 import { publicDashboardCommand } from "./public-dashboard";
 import { reaperCommand } from "./reaper";
@@ -161,6 +162,7 @@ export const commands: readonly Command[] = [
   feedbackCommand,
   prepCommand,
   a2aCommand,
+  proveCommand,
 ];
 
 export function findCommand(

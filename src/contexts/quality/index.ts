@@ -30,6 +30,7 @@ export {
 export { runMutate } from "./application/mutate";
 export { type OversightIO, type OversightPort, runOversight } from "./application/oversight";
 export { type ProofReport, type ProofRequest, runProof } from "./application/proof";
+export { type ProveIO, runProve } from "./application/prove";
 export { type RedteamIO, runRedteam } from "./application/redteam";
 export { type RegressionIO, runRegression } from "./application/regression";
 export { type ReviewRerunIO, runReviewRerun } from "./application/review-rerun";
@@ -104,6 +105,16 @@ export {
   renderFactoryEvalMarkdown,
   summarizeFactoryEval,
 } from "./domain/factory-eval";
+export {
+  BUILTIN_OBLIGATIONS,
+  compileBuiltinObligations,
+  extractObligationsFromText,
+  type FormalObligation,
+  type FormalProofCertificate,
+  type FormalProofVerdict,
+  parseZ3Output,
+  summarizeCertificate,
+} from "./domain/formal-prover";
 export {
   checkHoldoutIsolation,
   checkPolicyEvaluable,

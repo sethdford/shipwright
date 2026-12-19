@@ -1146,5 +1146,14 @@
     "parity": null,
     "status": "ts-native",
     "notes": "New (P1b): Outbound Linux Foundation A2A v1.0 client (discover, send, stream SSE) with SSRF guard and fenced budget headers."
+  },
+  {
+    "command": "prove",
+    "aliases": [],
+    "script": "ts-native",
+    "context": "quality",
+    "parity": null,
+    "status": "ts-native",
+    "notes": "New (v5.0 Wave E1): Neuro-Symbolic SMT/Z3 formal verification station proving safety invariants mathematically and extracting counterexamples."
   }
 ]
