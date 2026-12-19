@@ -600,67 +600,56 @@ Most commands are bash. The dashboard server and the commands routed through `ru
 ### Core Scripts
 
 <!-- AUTO:core-scripts -->
-
 | File | Lines | Purpose |
 | --- | ---: | --- |
-| `scripts/sw-architecture-enforcer.sh` | 319 | Living Architecture Model & Enforcer |
-| `scripts/sw-checkpoint.sh` | 603 | Save and restore agent state mid-stage |
-| `scripts/sw-cleanup.sh` | 350 | Clean up orphaned Claude team sessions & artifacts |
-| `scripts/sw-context.sh` | 606 | Context Engine for Pipeline Stages |
-| `scripts/sw-cost.sh` | 1115 | Token Usage & Cost Intelligence |
-| `scripts/sw-daemon.sh` | 1428 | Autonomous GitHub Issue Watcher |
-| `scripts/sw-db.sh` | 2016 | SQLite Persistence Layer |
-| `scripts/sw-decide.sh` | 716 | Shipwright Autonomous Decision Engine |
-| `scripts/sw-decompose.sh` | 887 | Intelligent Issue Decomposition |
-| `scripts/sw-discovery.sh` | 913 | Cross-Pipeline Real-Time Learning |
-| `scripts/sw-docs.sh` | 626 | Documentation Keeper |
-| `scripts/sw-event-schema-sync.sh` | 93 | keep config/event-schema.json in step |
-| `scripts/sw-evidence.sh` | 1108 | Machine-Verifiable Proof for Agent Deliveries |
-| `scripts/sw-feedback.sh` | 1003 | Production Feedback Loop |
-| `scripts/sw-fleet-discover.sh` | 550 | Auto-Discovery from GitHub Orgs |
-| `scripts/sw-hello.sh` | 67 | Hello World Command |
-| `scripts/sw-intelligence.sh` | 1418 | AI-Powered Analysis & Decision Engine |
-| `scripts/sw-loop.sh` | 2659 | Continuous agent loop harness for Claude Code |
-| `scripts/sw-memory.sh` | 2244 | Persistent Learning & Context System |
-| `scripts/sw-patrol-meta.sh` | 747 | Shipwright Self-Improvement Patrol |
-| `scripts/sw-pipeline-composer.sh` | 444 | Dynamic Pipeline Composition |
-| `scripts/sw-pipeline-vitals.sh` | 1073 | Pipeline Vitals Engine |
-| `scripts/sw-pipeline.sh` | 273 | Autonomous Feature Delivery (Idea → Production) |
-| `scripts/sw-pm.sh` | 749 | Autonomous PM Agent for Team Orchestration |
-| `scripts/sw-predictive.sh` | 834 | Predictive & Proactive Intelligence |
-| `scripts/sw-recruit.sh` | 495 | AGI-Level Agent Recruitment & Talent Management |
-| `scripts/sw-review-rerun.sh` | 222 | Canonical Rerun Comment Writer |
-| `scripts/sw-self-optimize.sh` | 1518 | Learning & Self-Tuning System |
-| `scripts/sw-session.sh` | 590 | Launch a Claude Code team session in a new tmux window |
-| `scripts/sw-status.sh` | 862 | Dashboard showing Claude Code team status |
-| `scripts/sw-strategic.sh` | 961 |  |
-| `scripts/sw-test-all.sh` | 252 | Run every test suite, report the FULL result |
-| `scripts/sw-tmux-role-color.sh` | 81 | Set pane border color by agent role |
-| `scripts/sw-tmux-status.sh` | 151 | Status bar widgets for tmux |
-| `scripts/sw-tracker.sh` | 517 | Provider Router for Issue Tracker Integration |
-| `scripts/sw-triage.sh` | 820 | Intelligent Issue Labeling & Prioritization |
-| `scripts/sw` | 523 | CLI router — dispatches subcommands via exec |
+| `scripts/sw` | 524 | CLI router |
+| `scripts/sw-architecture-enforcer.sh` | 320 | Living Architecture Model & Enforcer |
+| `scripts/sw-checkpoint.sh` | 604 | checkpoint.sh — Save and restore agent state mid-stage |
+| `scripts/sw-context.sh` | 607 | Context Engine for Pipeline Stages |
+| `scripts/sw-cost.sh` | 1116 | Token Usage & Cost Intelligence |
+| `scripts/sw-daemon.sh` | 1429 | Autonomous GitHub Issue Watcher |
+| `scripts/sw-db.sh` | 2017 | SQLite Persistence Layer |
+| `scripts/sw-decide.sh` | 717 | euo pipefail |
+| `scripts/sw-decompose.sh` | 888 | Intelligent Issue Decomposition |
+| `scripts/sw-discovery.sh` | 914 | Cross-Pipeline Real-Time Learning |
+| `scripts/sw-docs.sh` | 627 | Documentation Keeper |
+| `scripts/sw-event-schema-sync.sh` | 94 | schema sync — keep config/event-schema.json in step |
+| `scripts/sw-feedback.sh` | 1004 | Production Feedback Loop |
+| `scripts/sw-fleet-discover.sh` | 551 | discover — Auto-Discovery from GitHub Orgs |
+| `scripts/sw-intelligence.sh` | 1419 | AI-Powered Analysis & Decision Engine |
+| `scripts/sw-loop.sh` | 2660 | Continuous agent loop harness for Claude Code |
+| `scripts/sw-memory.sh` | 2245 | Persistent Learning & Context System |
+| `scripts/sw-patrol-meta.sh` | 748 | patrol-meta.sh — Shipwright Self-Improvement Patrol |
+| `scripts/sw-pipeline-composer.sh` | 445 | Dynamic Pipeline Composition |
+| `scripts/sw-pipeline-vitals.sh` | 1074 | Pipeline Vitals Engine |
+| `scripts/sw-pipeline.sh` | 274 | Autonomous Feature Delivery (Idea → Production) |
+| `scripts/sw-predictive.sh` | 835 | Predictive & Proactive Intelligence |
+| `scripts/sw-recruit.sh` | 496 | recruit.sh — AGI-Level Agent Recruitment & Talent Management |
+| `scripts/sw-review-rerun.sh` | 223 | rerun — Canonical Rerun Comment Writer |
+| `scripts/sw-self-optimize.sh` | 1519 | optimize — Learning & Self-Tuning System |
+| `scripts/sw-session.sh` | 591 | session.sh — Launch a Claude Code team session in a new tmux window |
+| `scripts/sw-status.sh` | 863 | status.sh — Dashboard showing Claude Code team status |
+| `scripts/sw-strategic.sh` | 962 | exec.sh. |
+| `scripts/sw-test-all.sh` | 253 | test-all — Run every test suite, report the FULL result |
+| `scripts/sw-tmux-role-color.sh` | 82 | tmux-role-color.sh — Set pane border color by agent role |
+| `scripts/sw-tmux-status.sh` | 152 | tmux-status.sh — Status bar widgets for tmux |
+| `scripts/sw-tracker-github.sh` | 213 | tracker.sh — do not call directly |
+| `scripts/sw-tracker-jira.sh` | 475 | tracker.sh — do not call directly |
+| `scripts/sw-tracker-linear.sh` | 569 | tracker.sh — do not call directly |
+| `scripts/sw-tracker.sh` | 518 | Provider Router for Issue Tracker Integration |
+| `scripts/sw-triage.sh` | 821 | Intelligent Issue Labeling & Prioritization |
 <!-- /AUTO:core-scripts -->
 
 ### GitHub API Modules
 
 <!-- AUTO:github-modules -->
-
-| File | Lines | Purpose |
-| --- | ---: | --- |
-| `scripts/sw-github-checks.sh` | 501 | Native GitHub Checks API Integration |
-| `scripts/sw-github-deploy.sh` | 513 | Native GitHub Deployments API Integration |
-| `scripts/sw-github-graphql.sh` | 969 | GitHub GraphQL API Client |
+<!-- generated:github-modules -->
 <!-- /AUTO:github-modules -->
 
 ### Issue Tracker Adapters
 
 <!-- AUTO:tracker-adapters -->
-
-| File | Lines | Purpose |
-| --- | ---: | --- |
-| `scripts/sw-tracker-linear.sh` | 568 | do not call directly |
-| `scripts/sw-tracker-jira.sh` | 474 | do not call directly |
+<!-- generated:tracker-adapters -->
 <!-- /AUTO:tracker-adapters -->
 
 ### Shared Libraries
@@ -672,128 +661,123 @@ Most commands are bash. The dashboard server and the commands routed through `ru
 ### Test Suites
 
 <!-- AUTO:test-suites -->
-
-| File | Lines | Purpose |
-| --- | ---: | --- |
-| `scripts/sw-adapters-test.sh` | 198 | Structural/smoke tests for terminal & deploy |
-| `scripts/sw-adversarial-review-test.sh` | 268 | Adversarial Review Stage Tests |
-| `scripts/sw-architecture-enforcer-test.sh` | 290 | Validate architecture model |
-| `scripts/sw-auto-recovery-test.sh` | 199 | Auto Recovery System Test Suite (#8815) |
-| `scripts/sw-autoresearch-e2e-test.sh` | 419 | Autoresearch RL System E2E Test Suite |
-| `scripts/sw-budget-chaos-test.sh` | 252 | Budget Exhaustion & Chaos Tests |
-| `scripts/sw-chaos-test.sh` | 385 | Fault injection & recovery validation |
-| `scripts/sw-checkpoint-test.sh` | 353 | Validate checkpoint save/restore |
-| `scripts/sw-ci-bot-comments-test.sh` | 132 | SHIPWRIGHT-* markers from the bot only |
-| `scripts/sw-ci-git-token-credential-test.sh` | 158 | github.com over https only, get only |
-| `scripts/sw-ci-issue-dispatch-state-test.sh` | 65 | ready, active, handled, fails |
-| `scripts/sw-ci-pipeline-active-test.sh` | 76 | is a pipeline running for an issue |
-| `scripts/sw-ci-retry-state-test.sh` | 117 | auto-retry count and abandon marker |
-| `scripts/sw-ci-snapshot-agent-policy-test.sh` | 72 | the fetch never grafts a full clone |
-| `scripts/sw-ci-state-sync-test.sh` | 136 | shipwright-data restore and merge-persist |
-| `scripts/sw-cleanup-test.sh` | 172 | Clean up orphaned sessions & artifacts |
-| `scripts/sw-constitutional-test.sh` | 322 | Constitutional AI Test Suite |
-| `scripts/sw-context-budget-test.sh` | 336 | Context Window Budget Monitor tests |
-| `scripts/sw-context-test.sh` | 203 | Context Engine for Pipeline Stages tests |
-| `scripts/sw-convergence-test.sh` | 326 | Unit tests for convergence detection |
-| `scripts/sw-cost-test.sh` | 185 | Validate token usage & cost intelligence |
-| `scripts/sw-daemon-test.sh` | 2012 | Unit tests for daemon metrics, health, alerting |
-| `scripts/sw-dashboard-e2e-test.sh` | 593 | full live validation |
-| `scripts/sw-dashboard-test.sh` | 251 | validates dashboard structure |
-| `scripts/sw-db-test.sh` | 1008 | SQLite Persistence Layer Test Suite |
-| `scripts/sw-decide-test.sh` | 522 | Unit tests for the Autonomous Decision Engine |
-| `scripts/sw-decompose-test.sh` | 221 | Intelligent Issue Decomposition tests |
-| `scripts/sw-discovery-test.sh` | 233 | Cross-Pipeline Real-Time Learning tests |
-| `scripts/sw-docs-test.sh` | 785 | Validate documentation keeper, AUTO sections, |
-| `scripts/sw-dod-scorecard-test.sh` | 435 | Machine-Verifiable DoD Scorecard Tests |
-| `scripts/sw-e2e-integration-test.sh` | 391 | Real Claude + Real GitHub |
-| `scripts/sw-e2e-smoke-test.sh` | 854 | Pipeline orchestration without API keys |
-| `scripts/sw-e2e-system-test.sh` | 516 | Proves full daemon→pipeline→loop→PR flow |
-| `scripts/sw-evidence-test.sh` | 419 | Unit tests for sw-evidence.sh |
-| `scripts/sw-feedback-test.sh` | 303 | Production Feedback Loop tests |
-| `scripts/sw-fleet-discover-test.sh` | 275 | Validate GitHub org auto-discovery, |
-| `scripts/sw-formal-spec-test.sh` | 299 | Formal Specification System Test Suite |
-| `scripts/sw-github-checks-test.sh` | 250 | Validate Checks API CLI parity |
-| `scripts/sw-github-deploy-test.sh` | 567 | Validate Deployments API wrapper |
-| `scripts/sw-github-graphql-test.sh` | 713 | Unit tests for GitHub GraphQL client |
-| `scripts/sw-hello-test.sh` | 110 | Hello Command Test Suite |
-| `scripts/sw-holdout-gitignore-test.sh` | 109 |  |
-| `scripts/sw-integration-claude-test.sh` | 116 | Budget-limited real Claude smoke |
-| `scripts/sw-intelligence-test.sh` | 573 | Unit tests for intelligence core |
-| `scripts/sw-intent-analysis-test.sh` | 445 | Test suite for intent analysis module |
-| `scripts/sw-lib-acceptance-tests-test.sh` | 302 | spec-first acceptance (ADR-0015) |
-| `scripts/sw-lib-audit-trail-test.sh` | 312 |  |
-| `scripts/sw-lib-claude-usage-test.sh` | 122 | pipeline runs record real tokens and USD |
-| `scripts/sw-lib-compat-test.sh` | 478 | Unit tests for cross-platform helpers |
-| `scripts/sw-lib-compound-audit-test.sh` | 282 |  |
-| `scripts/sw-lib-daemon-dispatch-test.sh` | 525 | Unit tests for spawn/reap/queue |
-| `scripts/sw-lib-daemon-failure-test.sh` | 572 | Unit tests for failure handling |
-| `scripts/sw-lib-daemon-gates-test.sh` | 462 | safety gates at the daemon call sites |
-| `scripts/sw-lib-daemon-patrol-test.sh` | 743 | Unit tests for all patrol functions |
-| `scripts/sw-lib-daemon-poll-test.sh` | 375 | Unit tests for poll, health, cleanup |
-| `scripts/sw-lib-daemon-state-test.sh` | 543 | Unit tests for state management |
-| `scripts/sw-lib-daemon-triage-test.sh` | 268 | Unit tests for triage scoring |
-| `scripts/sw-lib-env-cache-test.sh` | 99 | bash callers of `env hydrate` (ADR-0020) |
-| `scripts/sw-lib-governance-brief-test.sh` | 98 | ADR-0010 prompt sections |
-| `scripts/sw-lib-helpers-test.sh` | 230 | Unit tests for shared helper functions |
-| `scripts/sw-lib-lessons-loop-test.sh` | 64 | mine and reflect (ADR-0010) |
-| `scripts/sw-lib-merge-ci-test.sh` | 38 | _merge_ci_state never reads an error as "pass" |
-| `scripts/sw-lib-models-test.sh` | 170 | deterministic model routing (W2-07, #8595) |
-| `scripts/sw-lib-patch-handoff-test.sh` | 546 | agent output crosses only as a patch |
-| `scripts/sw-lib-pipeline-commands-test.sh` | 70 | COST_MODEL_RATES default & cost fallback |
-| `scripts/sw-lib-pipeline-detection-test.sh` | 483 | Unit tests for detection fns |
-| `scripts/sw-lib-pipeline-intelligence-test.sh` | 420 | Unit tests for intelligence |
-| `scripts/sw-lib-pipeline-quality-checks-test.sh` | 229 | Unit tests for quality |
-| `scripts/sw-lib-pipeline-router-test.sh` | 141 | ADR-0014 adaptive compute router |
-| `scripts/sw-lib-pipeline-stages-intake-checkout-test.sh` | 158 | failed branch checkout fails intake |
-| `scripts/sw-lib-pipeline-stages-test.sh` | 1447 | Unit tests for stage functions |
-| `scripts/sw-lib-pipeline-state-test.sh` | 353 | Unit tests for pipeline state |
-| `scripts/sw-lib-pr-content-test.sh` | 130 | PR titles, bodies and artifact scrubbing |
-| `scripts/sw-lib-pr-steward-test.sh` | 256 | fix CI and answer reviews after the PR |
-| `scripts/sw-lib-proof-gate-test.sh` | 76 | run-the-app proof before a PR |
-| `scripts/sw-lib-repo-model-test.sh` | 128 | ADR-0016 brief and MCP attach |
-| `scripts/sw-lib-safety-gates-sites-test.sh` | 107 | automated filings use intake caps |
-| `scripts/sw-lib-safety-gates-test.sh` | 398 | bash callers of the TS safety gates |
-| `scripts/sw-lib-skill-registry-test.sh` | 36 | complexity weighting |
-| `scripts/sw-lib-test-gate-baseline-test.sh` | 766 | differential test gate (#8633) |
-| `scripts/sw-lib-test-gate-env-test.sh` | 413 | the loop's test gate has no creds |
-| `scripts/sw-lib-test-isolate-test.sh` | 154 | regression test for test isolation (#8648) |
-| `scripts/sw-lib-test-sandbox-test.sh` | 158 | agent tests never run in the checkout |
-| `scripts/sw-lib-untrusted-test.sh` | 376 | prompt-injection defenses for issue text |
-| `scripts/sw-lib-verifier-gate-test.sh` | 102 | the merge verifier before a PR |
-| `scripts/sw-loop-test.sh` | 713 | Validate continuous agent loop harness |
-| `scripts/sw-memory-discovery-e2e-test.sh` | 410 | Memory & Discovery E2E Test |
-| `scripts/sw-memory-effectiveness-test.sh` | 498 | Unit tests |
-| `scripts/sw-memory-test.sh` | 700 | Unit tests for memory system & cost tracking |
-| `scripts/sw-mutation-executor-test.sh` | 342 | Mutation Testing Engine Test Suite |
-| `scripts/sw-patrol-meta-test.sh` | 440 | Validate self-improvement patrol |
-| `scripts/sw-pipeline-composer-test.sh` | 647 | Test Suite |
-| `scripts/sw-pipeline-test.sh` | 1986 | E2E validation invoking the REAL pipeline |
-| `scripts/sw-pipeline-trust-boundaries-test.sh` | 367 |  |
-| `scripts/sw-pipeline-vitals-test.sh` | 164 | Validate pipeline health scoring |
-| `scripts/sw-pm-test.sh` | 127 | Autonomous PM Agent test suite |
-| `scripts/sw-policy-e2e-test.sh` | 291 | Verify config/policy.json is honored |
-| `scripts/sw-policy-learner-test.sh` | 361 | Policy Learner Test Suite |
-| `scripts/sw-predictive-test.sh` | 731 | Unit tests for predictive intelligence |
-| `scripts/sw-process-reward-test.sh` | 254 | Process Reward Model Test Suite |
-| `scripts/sw-quality-profile-test.sh` | 448 | Unit tests for quality profile library |
-| `scripts/sw-recruit-test.sh` | 1414 | Test suite for AGI-level agent recruitment system |
-| `scripts/sw-review-rerun-test.sh` | 288 | SHA-deduped rerun comment writer |
-| `scripts/sw-reward-aggregator-test.sh` | 357 | Reward Aggregator Test Suite |
-| `scripts/sw-rl-optimizer-test.sh` | 352 | RL Optimizer Test Suite (Phase 7) |
-| `scripts/sw-scope-enforcement-test.sh` | 443 | Test suite for scope enforcement |
-| `scripts/sw-self-optimize-test.sh` | 130 | CLI parity suite for learning & tuning |
-| `scripts/sw-server-api-test.sh` | 717 | Dashboard Server API Test Suite |
-| `scripts/sw-session-restart-test.sh` | 523 | Intelligent restart briefing system |
-| `scripts/sw-session-test.sh` | 604 | E2E validation of session creation flow |
-| `scripts/sw-spec-driven-test.sh` | 220 | Specification-Driven Development Test Suite |
-| `scripts/sw-spec-pipeline-test.sh` | 466 | Spec-Driven Pipeline Stages Test Suite |
-| `scripts/sw-status-test.sh` | 295 | Validate status dashboard and --json output |
-| `scripts/sw-strategic-test.sh` | 225 | Validate strategic intelligence agent |
-| `scripts/sw-test-all-test.sh` | 78 | named test files (the acceptance stage's per-file run) |
-| `scripts/sw-test-holdout-test.sh` | 216 | Test Holdout System Test Suite |
-| `scripts/sw-tracker-providers-test.sh` | 553 | Unit tests for GitHub, Linear, |
-| `scripts/sw-tracker-test.sh` | 537 | Validate tracker router, providers, and |
-| `scripts/sw-triage-test.sh` | 199 | Intelligent Issue Labeling & Prioritization |
+| Test Suite | Coverage |
+| --- | --- |
+| `scripts/sw-adapters-test.sh` | Automated test suite |
+| `scripts/sw-adversarial-review-test.sh` | Automated test suite |
+| `scripts/sw-architecture-enforcer-test.sh` | Automated test suite |
+| `scripts/sw-auto-recovery-test.sh` | Automated test suite |
+| `scripts/sw-autoresearch-e2e-test.sh` | Automated test suite |
+| `scripts/sw-budget-chaos-test.sh` | Automated test suite |
+| `scripts/sw-chaos-test.sh` | Automated test suite |
+| `scripts/sw-checkpoint-test.sh` | Automated test suite |
+| `scripts/sw-ci-bot-comments-test.sh` | Automated test suite |
+| `scripts/sw-ci-git-token-credential-test.sh` | Automated test suite |
+| `scripts/sw-ci-issue-dispatch-state-test.sh` | Automated test suite |
+| `scripts/sw-ci-pipeline-active-test.sh` | Automated test suite |
+| `scripts/sw-ci-retry-state-test.sh` | Automated test suite |
+| `scripts/sw-ci-snapshot-agent-policy-test.sh` | Automated test suite |
+| `scripts/sw-ci-state-sync-test.sh` | Automated test suite |
+| `scripts/sw-constitutional-test.sh` | Automated test suite |
+| `scripts/sw-context-budget-test.sh` | Automated test suite |
+| `scripts/sw-context-test.sh` | Automated test suite |
+| `scripts/sw-convergence-test.sh` | Automated test suite |
+| `scripts/sw-cost-test.sh` | Automated test suite |
+| `scripts/sw-daemon-test.sh` | Automated test suite |
+| `scripts/sw-dashboard-e2e-test.sh` | Automated test suite |
+| `scripts/sw-dashboard-test.sh` | Automated test suite |
+| `scripts/sw-db-test.sh` | Automated test suite |
+| `scripts/sw-decide-test.sh` | Automated test suite |
+| `scripts/sw-decompose-test.sh` | Automated test suite |
+| `scripts/sw-discovery-test.sh` | Automated test suite |
+| `scripts/sw-docs-test.sh` | Automated test suite |
+| `scripts/sw-dod-scorecard-test.sh` | Automated test suite |
+| `scripts/sw-e2e-integration-test.sh` | Automated test suite |
+| `scripts/sw-e2e-smoke-test.sh` | Automated test suite |
+| `scripts/sw-e2e-system-test.sh` | Automated test suite |
+| `scripts/sw-feedback-test.sh` | Automated test suite |
+| `scripts/sw-fleet-discover-test.sh` | Automated test suite |
+| `scripts/sw-formal-spec-test.sh` | Automated test suite |
+| `scripts/sw-github-checks-test.sh` | Automated test suite |
+| `scripts/sw-github-deploy-test.sh` | Automated test suite |
+| `scripts/sw-github-graphql-test.sh` | Automated test suite |
+| `scripts/sw-holdout-gitignore-test.sh` | Automated test suite |
+| `scripts/sw-integration-claude-test.sh` | Automated test suite |
+| `scripts/sw-intelligence-test.sh` | Automated test suite |
+| `scripts/sw-intent-analysis-test.sh` | Automated test suite |
+| `scripts/sw-lib-acceptance-tests-test.sh` | Automated test suite |
+| `scripts/sw-lib-audit-trail-test.sh` | Automated test suite |
+| `scripts/sw-lib-claude-usage-test.sh` | Automated test suite |
+| `scripts/sw-lib-compat-test.sh` | Automated test suite |
+| `scripts/sw-lib-compound-audit-test.sh` | Automated test suite |
+| `scripts/sw-lib-daemon-dispatch-test.sh` | Automated test suite |
+| `scripts/sw-lib-daemon-failure-test.sh` | Automated test suite |
+| `scripts/sw-lib-daemon-gates-test.sh` | Automated test suite |
+| `scripts/sw-lib-daemon-patrol-test.sh` | Automated test suite |
+| `scripts/sw-lib-daemon-poll-test.sh` | Automated test suite |
+| `scripts/sw-lib-daemon-state-test.sh` | Automated test suite |
+| `scripts/sw-lib-daemon-triage-test.sh` | Automated test suite |
+| `scripts/sw-lib-env-cache-test.sh` | Automated test suite |
+| `scripts/sw-lib-governance-brief-test.sh` | Automated test suite |
+| `scripts/sw-lib-helpers-test.sh` | Automated test suite |
+| `scripts/sw-lib-lessons-loop-test.sh` | Automated test suite |
+| `scripts/sw-lib-merge-ci-test.sh` | Automated test suite |
+| `scripts/sw-lib-models-test.sh` | Automated test suite |
+| `scripts/sw-lib-patch-handoff-test.sh` | Automated test suite |
+| `scripts/sw-lib-pipeline-commands-test.sh` | Automated test suite |
+| `scripts/sw-lib-pipeline-detection-test.sh` | Automated test suite |
+| `scripts/sw-lib-pipeline-intelligence-test.sh` | Automated test suite |
+| `scripts/sw-lib-pipeline-quality-checks-test.sh` | Automated test suite |
+| `scripts/sw-lib-pipeline-router-test.sh` | Automated test suite |
+| `scripts/sw-lib-pipeline-stages-intake-checkout-test.sh` | Automated test suite |
+| `scripts/sw-lib-pipeline-stages-test.sh` | Automated test suite |
+| `scripts/sw-lib-pipeline-state-test.sh` | Automated test suite |
+| `scripts/sw-lib-pr-content-test.sh` | Automated test suite |
+| `scripts/sw-lib-pr-steward-test.sh` | Automated test suite |
+| `scripts/sw-lib-proof-gate-test.sh` | Automated test suite |
+| `scripts/sw-lib-repo-model-test.sh` | Automated test suite |
+| `scripts/sw-lib-safety-gates-sites-test.sh` | Automated test suite |
+| `scripts/sw-lib-safety-gates-test.sh` | Automated test suite |
+| `scripts/sw-lib-skill-registry-test.sh` | Automated test suite |
+| `scripts/sw-lib-test-gate-baseline-test.sh` | Automated test suite |
+| `scripts/sw-lib-test-gate-env-test.sh` | Automated test suite |
+| `scripts/sw-lib-test-isolate-test.sh` | Automated test suite |
+| `scripts/sw-lib-test-sandbox-test.sh` | Automated test suite |
+| `scripts/sw-lib-untrusted-test.sh` | Automated test suite |
+| `scripts/sw-lib-verifier-gate-test.sh` | Automated test suite |
+| `scripts/sw-loop-test.sh` | Automated test suite |
+| `scripts/sw-memory-discovery-e2e-test.sh` | Automated test suite |
+| `scripts/sw-memory-effectiveness-test.sh` | Automated test suite |
+| `scripts/sw-memory-test.sh` | Automated test suite |
+| `scripts/sw-mutation-executor-test.sh` | Automated test suite |
+| `scripts/sw-patrol-meta-test.sh` | Automated test suite |
+| `scripts/sw-pipeline-composer-test.sh` | Automated test suite |
+| `scripts/sw-pipeline-test.sh` | Automated test suite |
+| `scripts/sw-pipeline-trust-boundaries-test.sh` | Automated test suite |
+| `scripts/sw-pipeline-vitals-test.sh` | Automated test suite |
+| `scripts/sw-policy-e2e-test.sh` | Automated test suite |
+| `scripts/sw-policy-learner-test.sh` | Automated test suite |
+| `scripts/sw-predictive-test.sh` | Automated test suite |
+| `scripts/sw-process-reward-test.sh` | Automated test suite |
+| `scripts/sw-quality-profile-test.sh` | Automated test suite |
+| `scripts/sw-recruit-test.sh` | Automated test suite |
+| `scripts/sw-review-rerun-test.sh` | Automated test suite |
+| `scripts/sw-reward-aggregator-test.sh` | Automated test suite |
+| `scripts/sw-rl-optimizer-test.sh` | Automated test suite |
+| `scripts/sw-scope-enforcement-test.sh` | Automated test suite |
+| `scripts/sw-self-optimize-test.sh` | Automated test suite |
+| `scripts/sw-server-api-test.sh` | Automated test suite |
+| `scripts/sw-session-restart-test.sh` | Automated test suite |
+| `scripts/sw-session-test.sh` | Automated test suite |
+| `scripts/sw-spec-driven-test.sh` | Automated test suite |
+| `scripts/sw-spec-pipeline-test.sh` | Automated test suite |
+| `scripts/sw-status-test.sh` | Automated test suite |
+| `scripts/sw-strategic-test.sh` | Automated test suite |
+| `scripts/sw-test-all-test.sh` | Automated test suite |
+| `scripts/sw-test-holdout-test.sh` | Automated test suite |
+| `scripts/sw-tracker-providers-test.sh` | Automated test suite |
+| `scripts/sw-tracker-test.sh` | Automated test suite |
+| `scripts/sw-triage-test.sh` | Automated test suite |
 <!-- /AUTO:test-suites -->
 
 ### Dashboard & Infra
@@ -809,31 +793,7 @@ Most commands are bash. The dashboard server and the commands routed through `ru
 ### Runtime State and Artifacts
 
 <!-- AUTO:runtime-state -->
-
-- Pipeline state: `.claude/pipeline-state.md`
-- Pipeline artifacts: `.claude/pipeline-artifacts/`
-- Composed pipeline: `.claude/pipeline-artifacts/composed-pipeline.json`
-- Events log: `~/.shipwright/events.jsonl`
-- Daemon config: `.claude/daemon-config.json`
-- Fleet config: `.claude/fleet-config.json`
-- Heartbeats: `~/.shipwright/heartbeats/<job-id>.json`
-- Checkpoints: `.claude/pipeline-artifacts/checkpoints/`
-- Machine registry: `~/.shipwright/machines.json`
-- Cost data: `~/.shipwright/costs.json, ~/.shipwright/budget.json`
-- Intelligence cache: `.claude/intelligence-cache.json`
-- Optimization data: `~/.shipwright/optimization/`
-- Baselines: `~/.shipwright/baselines/`
-- Architecture models: `~/.shipwright/memory/<repo-hash>/architecture.json`
-- Team config: `~/.shipwright/team-config.json`
-- Developer registry: `~/.shipwright/developer-registry.json`
-- Team events: `~/.shipwright/team-events.jsonl`
-- Invite tokens: `~/.shipwright/invite-tokens.json`
-- Connect PID: `~/.shipwright/connect.pid`
-- Connect log: `~/.shipwright/connect.log`
-- GitHub cache: `~/.shipwright/github-cache/`
-- Check run IDs: `.claude/pipeline-artifacts/check-run-ids.json`
-- Deployment tracking: `.claude/pipeline-artifacts/deployment.json`
-- Error log: `.claude/pipeline-artifacts/error-log.jsonl`
+<!-- generated:runtime-state -->
 <!-- /AUTO:runtime-state -->
 
 ## GitHub Integration
@@ -863,15 +823,17 @@ Intelligence defaults to **auto** (enabled when Claude CLI is available). Config
 ### Feature Flags
 
 <!-- AUTO:feature-flags -->
-
 | Flag | Default | Purpose |
 | --- | --- | --- |
-| `intelligence.cache_ttl_seconds` | `3600` | |
-| `intelligence.adversarial_enabled` | `false` | |
-| `intelligence.simulation_enabled` | `false` | |
-| `intelligence.architecture_enabled` | `false` | |
-| `intelligence.ab_test_ratio` | `0.2` | |
-| `intelligence.anomaly_threshold` | `3.0` | |
+| `intelligence.enabled` | `true` | Configured via policy/daemon config |
+| `intelligence.cache_ttl_seconds` | `3600` | Configured via policy/daemon config |
+| `intelligence.optimization_enabled` | `true` | Configured via policy/daemon config |
+| `intelligence.prediction_enabled` | `true` | Configured via policy/daemon config |
+| `intelligence.adversarial_enabled` | `false` | Configured via policy/daemon config |
+| `intelligence.simulation_enabled` | `false` | Configured via policy/daemon config |
+| `intelligence.architecture_enabled` | `false` | Configured via policy/daemon config |
+| `intelligence.ab_test_ratio` | `0.2` | Configured via policy/daemon config |
+| `intelligence.anomaly_threshold` | `3` | Configured via policy/daemon config |
 <!-- /AUTO:feature-flags -->
 
 ### Modules
