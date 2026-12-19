@@ -622,7 +622,7 @@ Most commands are bash. The dashboard server and the commands routed through `ru
 | `scripts/sw-intelligence.sh` | 1418 | AI-Powered Analysis & Decision Engine |
 | `scripts/sw-loop.sh` | 2659 | Continuous agent loop harness for Claude Code |
 | `scripts/sw-memory.sh` | 2244 | Persistent Learning & Context System |
-| `scripts/sw-patrol-meta.sh` | 786 | Shipwright Self-Improvement Patrol |
+| `scripts/sw-patrol-meta.sh` | 747 | Shipwright Self-Improvement Patrol |
 | `scripts/sw-pipeline-composer.sh` | 444 | Dynamic Pipeline Composition |
 | `scripts/sw-pipeline-vitals.sh` | 1073 | Pipeline Vitals Engine |
 | `scripts/sw-pipeline.sh` | 273 | Autonomous Feature Delivery (Idea → Production) |
@@ -726,7 +726,7 @@ Most commands are bash. The dashboard server and the commands routed through `ru
 | `scripts/sw-lib-compat-test.sh` | 478 | Unit tests for cross-platform helpers |
 | `scripts/sw-lib-compound-audit-test.sh` | 282 |  |
 | `scripts/sw-lib-daemon-dispatch-test.sh` | 525 | Unit tests for spawn/reap/queue |
-| `scripts/sw-lib-daemon-failure-test.sh` | 543 | Unit tests for failure handling |
+| `scripts/sw-lib-daemon-failure-test.sh` | 572 | Unit tests for failure handling |
 | `scripts/sw-lib-daemon-gates-test.sh` | 462 | safety gates at the daemon call sites |
 | `scripts/sw-lib-daemon-patrol-test.sh` | 743 | Unit tests for all patrol functions |
 | `scripts/sw-lib-daemon-poll-test.sh` | 375 | Unit tests for poll, health, cleanup |
