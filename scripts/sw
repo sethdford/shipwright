@@ -591,6 +591,7 @@ main() {
         lead|spec-sync) run_ts lead "$@" ;;
         immune) run_ts immune "$@" ;;
         merge-train) run_ts merge-train "$@" ;;
+        twin) run_ts twin "$@" ;;
         otel-compile) run_ts otel-compile "$@" ;;
         *)
             error "Unknown command: ${cmd}"

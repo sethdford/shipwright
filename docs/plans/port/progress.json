@@ -1193,5 +1193,14 @@
     "parity": null,
     "status": "ts-native",
     "notes": "New (v5.0 Wave E5): Speculative semantic merge queue, anti-gaming worktree history sanitizer, and Merkle agent-transcript provenance verifier."
+  },
+  {
+    "command": "twin",
+    "aliases": [],
+    "script": "ts-native",
+    "context": "delivery",
+    "parity": null,
+    "status": "ts-native",
+    "notes": "New (v6.0 Pillar 3): Ephemeral production-twin sandboxes with live loopback HTTP SaaS/webhook twins, deterministic replay, and chaos fault injection."
   }
 ]

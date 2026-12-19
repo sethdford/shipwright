@@ -1532,6 +1532,14 @@ Cryptographic ProofReceipt attestations and 3-tier auto-merge trust policy
 shipwright trust <evaluate|sign|verify> [options]
 ```
 
+## `twin`
+
+Ephemeral production-twin sandbox, traffic replay, and chaos fault verification
+
+```text
+shipwright twin <plan|verify|chaos|help> [--manifest PATH] [--chaos-rate 0..1] [--json]
+```
+
 ## `upgrade`
 
 Detect and apply Shipwright updates from a repository checkout

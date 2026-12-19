@@ -8,6 +8,7 @@ import { HttpA2APort } from "./a2a/http-a2a-port";
 import { buildLoopPorts, buildPipelinePorts } from "./delivery/build-delivery-runtime";
 import { CryptoTrustPort } from "./delivery/crypto-trust-port";
 import { buildContextEnginePort } from "./delivery/fs-context-engine-port";
+import { LocalTwinRuntime } from "./delivery/local-twin-runtime";
 import { buildEnvPorts as buildEnvAdapters } from "./env/build-env-ports";
 import { GitAcceptanceWorkspace } from "./git/git-acceptance-workspace";
 import { GitAgentWorktree } from "./git/git-agent-worktree";
@@ -160,6 +161,7 @@ function buildWaveCPorts(
     testgen: once(() => new DurabilityQualityOpsPort(durability(), env)),
     oversight: once(() => new DurabilityQualityOpsPort(durability(), env)),
     a2a: once(() => new HttpA2APort()),
+    twin: once(() => new LocalTwinRuntime(env)),
   };
 }
 

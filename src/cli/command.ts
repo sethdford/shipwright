@@ -6,6 +6,7 @@ import type {
   PipelinePorts,
   StewardPorts,
   TrustPort,
+  TwinRuntimePort,
 } from "../contexts/delivery";
 import type { RepoDocs } from "../contexts/governance";
 import type {
@@ -161,6 +162,8 @@ export interface CommandContext {
   readonly workspace: () => WorkspaceStore;
   /** Outbound Linux Foundation A2A v1.0 HTTP/SSE client port. */
   readonly a2a: () => A2AClientPort;
+  /** Ephemeral production-twin sandbox & chaos replay runtime for `shipwright twin`. */
+  readonly twin: () => TwinRuntimePort;
 }
 
 /** Metadata is the single source for help text and docs/reference/cli.md. */

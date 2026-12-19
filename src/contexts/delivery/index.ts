@@ -40,6 +40,7 @@ export {
   type TournamentReport,
 } from "./application/tournament";
 export { runTrust, type TrustIO } from "./application/trust";
+export { runTwin, type TwinIO } from "./application/twin";
 export {
   runWorktreeAction,
   type WorktreeOutput,
@@ -211,6 +212,7 @@ export {
   type TeamTopology,
   type WorkTier,
 } from "./domain/team-planner";
+export * from "./domain/twin-env";
 export {
   defaultWorktreeBranch,
   formatAheadBehind,
@@ -276,4 +278,5 @@ export type {
   SigstoreVerifyResult,
   TrustPort,
 } from "./trust-ports";
+export type { TwinReplayExecution, TwinRuntimePort } from "./twin-ports";
 export type { AgentWorktreePort } from "./worktree-ports";
