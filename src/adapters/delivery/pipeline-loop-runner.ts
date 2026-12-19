@@ -1,5 +1,5 @@
 import { existsSync } from "node:fs";
-import { join } from "node:path";
+import { dirname, join } from "node:path";
 import type {
   PipelineBuildLoopOutput,
   PipelineBuildLoopRequest,
@@ -10,18 +10,32 @@ import { err, ok, type Result } from "../../shared/kernel/result";
 import { testEnv } from "../process/bash-command-runner";
 import { runOrFail } from "../process/run-or-fail";
 
-const LOOP_TIMEOUT_MS = 3_600_000;
+const DEFAULT_LOOP_TIMEOUT_MS = 1_200_000;
+
+export function resolveLoopTimeoutMs(env: Readonly<Record<string, string | undefined>>): number {
+  const raw = Number(env.SW_BUILD_LOOP_TIMEOUT_MS);
+  return Number.isFinite(raw) && raw >= 5_000 ? raw : DEFAULT_LOOP_TIMEOUT_MS;
+}
 
 /** Invokes `sw loop` with `--repo <scratchDir>` and F9-scrubbed env for the pipeline build stage. */
 export class SubprocessPipelineLoopRunner implements PipelineLoopRunner {
   private readonly env: Readonly<Record<string, string>>;
+  private readonly timeoutMs: number;
 
   constructor(
     private readonly runner: ProcessRunner,
     env: Readonly<Record<string, string | undefined>>,
     private readonly scriptDir?: string,
   ) {
-    this.env = testEnv(env);
+    const clean = testEnv(env);
+    if (scriptDir) {
+      const binDir = join(dirname(scriptDir), "node_modules", ".bin");
+      if (existsSync(binDir)) {
+        clean.PATH = clean.PATH ? `${binDir}:${clean.PATH}` : binDir;
+      }
+    }
+    this.env = clean;
+    this.timeoutMs = resolveLoopTimeoutMs(env);
   }
 
   private resolveSwBin(): string {
@@ -55,13 +69,13 @@ export class SubprocessPipelineLoopRunner implements PipelineLoopRunner {
       argv,
       cwd: req.repoDir,
       env: this.env,
-      timeoutMs: LOOP_TIMEOUT_MS,
+      timeoutMs: this.timeoutMs,
     });
     if (r.exitCode !== 0 || r.timedOut) {
-      return err({
-        kind: r.timedOut ? "transient" : "failed",
-        message: (r.stderr || r.stdout || `sw loop exited with ${r.exitCode}`).trim(),
-      });
+      const reason = r.timedOut
+        ? `sw loop timed out after ${Math.round(this.timeoutMs / 1000)}s`
+        : (r.stderr || r.stdout || `sw loop exited with ${r.exitCode}`).trim();
+      return err({ kind: r.timedOut ? "transient" : "failed", message: reason });
     }
     return ok({ output: `${r.stdout}\n${r.stderr}`.trim() });
   }
