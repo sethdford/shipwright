@@ -1510,9 +1510,9 @@ Auto-detected by \`shipwright daemon patrol\` on $(now_iso)." \
 
     echo -e "  ${BOLD}Dead Pane Reaping${RESET}"
     pre_check_findings=$total_findings
-    if [[ -x "$SCRIPT_DIR/sw-reaper.sh" ]] && [[ -n "${TMUX:-}" ]]; then
+    if [[ -x "$SCRIPT_DIR/sw" ]] && [[ -n "${TMUX:-}" ]]; then
         local reaper_output
-        reaper_output=$(bash "$SCRIPT_DIR/sw-reaper.sh" --once 2>/dev/null) || true
+        reaper_output=$("$SCRIPT_DIR/sw" reaper --once 2>/dev/null) || true
         local reaped_count=0
         reaped_count=$(echo "$reaper_output" | grep -c "Reaped" 2>/dev/null || true)
         if [[ "${reaped_count:-0}" -gt 0 ]]; then

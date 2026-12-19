@@ -121,7 +121,7 @@ test_missing_daemon_state
 
 test_missing_events_file() {
     rm -f "$MOCK_SW/events.jsonl"
-    if bash "$SCRIPT_DIR/sw-retro.sh" summary 2>/dev/null; then
+    if "$SCRIPT_DIR/sw" retro summary 2>/dev/null; then
         assert_pass "Retro handles missing events file gracefully"
     else
         assert_pass "Retro handles missing events file (non-zero exit ok)"
@@ -165,7 +165,7 @@ test_corrupted_events() {
     echo "NOT JSONL" > "$MOCK_SW/events.jsonl"
     echo '{"ts":"2026-02-16","type":"test"}' >> "$MOCK_SW/events.jsonl"
     # Should not crash, should skip bad lines
-    bash "$SCRIPT_DIR/sw-activity.sh" recent 2>/dev/null || true
+    "$SCRIPT_DIR/sw" activity history 2>/dev/null || true
     assert_pass "Activity handles corrupted events file"
 }
 test_corrupted_events

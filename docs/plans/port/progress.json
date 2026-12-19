@@ -39,8 +39,8 @@
     "aliases": [],
     "script": "sw-oversight.sh",
     "context": "quality",
-    "parity": "scripts/sw-oversight-test.sh",
-    "status": "parity-green"
+    "parity": null,
+    "status": "bash-deleted"
   },
   {
     "command": "code-review",
@@ -76,8 +76,8 @@
     "aliases": [],
     "script": "sw-hygiene.sh",
     "context": "platform",
-    "parity": "scripts/sw-hygiene-test.sh",
-    "status": "parity-green"
+    "parity": null,
+    "status": "bash-deleted"
   },
   {
     "command": "validate",
@@ -112,8 +112,8 @@
     "aliases": [],
     "script": "sw-retro.sh",
     "context": "learning",
-    "parity": "scripts/sw-retro-test.sh",
-    "status": "parity-green"
+    "parity": null,
+    "status": "bash-deleted"
   },
   {
     "command": "stream",
@@ -129,8 +129,8 @@
     "aliases": [],
     "script": "sw-activity.sh",
     "context": "observability",
-    "parity": "scripts/sw-activity-test.sh",
-    "status": "parity-green"
+    "parity": null,
+    "status": "bash-deleted"
   },
   {
     "command": "replay",
@@ -185,8 +185,8 @@
     "aliases": [],
     "script": "sw-release.sh",
     "context": "platform",
-    "parity": "scripts/sw-release-test.sh",
-    "status": "parity-green"
+    "parity": null,
+    "status": "bash-deleted"
   },
   {
     "command": "predict",
@@ -246,8 +246,8 @@
     "aliases": [],
     "script": "sw-ps.sh",
     "context": "observability",
-    "parity": "scripts/sw-ps-test.sh",
-    "status": "parity-green"
+    "parity": null,
+    "status": "bash-deleted"
   },
   {
     "command": "logs",
@@ -272,8 +272,8 @@
     "aliases": [],
     "script": "sw-doctor.sh",
     "context": "platform",
-    "parity": "scripts/sw-doctor-test.sh",
-    "status": "parity-green"
+    "parity": null,
+    "status": "bash-deleted"
   },
   {
     "command": "cleanup",
@@ -288,8 +288,8 @@
     "aliases": [],
     "script": "sw-reaper.sh",
     "context": "teams",
-    "parity": "scripts/sw-reaper-test.sh",
-    "status": "parity-green"
+    "parity": null,
+    "status": "bash-deleted"
   },
   {
     "command": "upgrade",
@@ -330,8 +330,8 @@
     "aliases": [],
     "script": "sw-prep.sh",
     "context": "platform",
-    "parity": "scripts/sw-prep-test.sh",
-    "status": "parity-green"
+    "parity": null,
+    "status": "bash-deleted"
   },
   {
     "command": "daemon",
@@ -391,8 +391,8 @@
     "aliases": [],
     "script": "sw-regression.sh",
     "context": "quality",
-    "parity": "scripts/sw-regression-test.sh",
-    "status": "parity-green"
+    "parity": null,
+    "status": "bash-deleted"
   },
   {
     "command": "incident",
@@ -527,8 +527,8 @@
     "aliases": [],
     "script": "sw-heartbeat.sh",
     "context": "observability",
-    "parity": "scripts/sw-heartbeat-test.sh",
-    "status": "parity-green"
+    "parity": null,
+    "status": "bash-deleted"
   },
   {
     "command": "checkpoint",

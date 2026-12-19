@@ -178,7 +178,7 @@ start_heartbeat() {
     (
         # Exit with the pipeline: a heartbeat whose owner is gone must not run on as an orphan.
         while kill -0 "$owner_pid" 2>/dev/null; do
-            "$SCRIPT_DIR/sw-heartbeat.sh" write "$job_id" \
+            "$SCRIPT_DIR/sw" heartbeat write "$job_id" \
                 --pid $$ \
                 --issue "${ISSUE_NUMBER:-0}" \
                 --stage "${CURRENT_STAGE_ID:-unknown}" \
@@ -194,7 +194,7 @@ stop_heartbeat() {
     if [[ -n "${HEARTBEAT_PID:-}" ]]; then
         kill "$HEARTBEAT_PID" 2>/dev/null || true
         wait "$HEARTBEAT_PID" 2>/dev/null || true
-        "$SCRIPT_DIR/sw-heartbeat.sh" clear "${PIPELINE_NAME:-pipeline-$$}" 2>/dev/null || true
+        "$SCRIPT_DIR/sw" heartbeat clear "${PIPELINE_NAME:-pipeline-$$}" 2>/dev/null || true
         HEARTBEAT_PID=""
     fi
 }

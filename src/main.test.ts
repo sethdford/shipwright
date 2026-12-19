@@ -201,6 +201,17 @@ const RETIRED_BASH_COMMANDS = [
   "dashboard",
   "connect",
   "launchd",
+  "release",
+  "prep",
+  "doctor",
+  "ps",
+  "reaper",
+  "retro",
+  "activity",
+  "oversight",
+  "heartbeat",
+  "regression",
+  "hygiene",
 ] as const;
 
 test.each(RETIRED_BASH_COMMANDS)(

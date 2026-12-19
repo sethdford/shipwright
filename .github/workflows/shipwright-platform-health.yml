@@ -11,7 +11,7 @@ on:
     paths:
       - "config/policy.json"
       - "scripts/lib/policy.sh"
-      - "scripts/sw-hygiene.sh"
+      - "src/contexts/quality/**"
       - "docs/AGI-PLATFORM-PLAN.md"
 
 permissions:
@@ -24,6 +24,13 @@ jobs:
     steps:
       - name: Checkout
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+
+      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
+        with:
+          bun-version: 1.2.19
+
+      - name: Install TypeScript dependencies
+        run: bun install --frozen-lockfile --ignore-scripts
 
       - name: Validate policy.json
         run: |
@@ -40,7 +47,7 @@ jobs:
       - name: Platform refactor scan
         id: scan
         run: |
-          ./scripts/sw-hygiene.sh platform-refactor 2>&1 || true
+          ./scripts/sw hygiene platform-refactor 2>&1 || true
           if [[ -f .claude/platform-hygiene.json ]]; then
             echo "hardcoded=$(jq -r '.counts.hardcoded // 0' .claude/platform-hygiene.json)" >> "$GITHUB_OUTPUT"
             echo "fallback=$(jq -r '.counts.fallback // 0' .claude/platform-hygiene.json)" >> "$GITHUB_OUTPUT"

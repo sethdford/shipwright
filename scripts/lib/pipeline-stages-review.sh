@@ -500,14 +500,14 @@ If all requirements are met, write: \"Spec compliance: PASS — all planned task
     fi
 
     # ── Oversight gate: pipeline review/quality stages block on verdict ──
-    if [[ -x "$SCRIPT_DIR/sw-oversight.sh" ]] && [[ "${SKIP_GATES:-false}" != "true" ]]; then
+    if [[ -x "$SCRIPT_DIR/sw" ]] && [[ "${SKIP_GATES:-false}" != "true" ]]; then
         local reject_reason=""
         local _sec_count
         _sec_count=$(grep -ciE '\*\*\[?Security\]?\*\*' "$review_file" 2>/dev/null || true)
         _sec_count="${_sec_count:-0}"
         local _blocking=$((critical_count + _sec_count))
         [[ "$_blocking" -gt 0 ]] && reject_reason="Review found ${_blocking} critical/security issue(s)"
-        if ! bash "$SCRIPT_DIR/sw-oversight.sh" gate --diff "$diff_file" --description "${GOAL:-Pipeline review}" --reject-if "$reject_reason" >/dev/null 2>&1; then
+        if ! "$SCRIPT_DIR/sw" oversight gate --diff "$diff_file" --description "${GOAL:-Pipeline review}" --reject-if "$reject_reason" >/dev/null 2>&1; then
             error "Oversight gate rejected — blocking pipeline"
             emit_event "review.oversight_blocked" "issue=${ISSUE_NUMBER:-0}"
             log_stage "review" "BLOCKED: oversight gate rejected"

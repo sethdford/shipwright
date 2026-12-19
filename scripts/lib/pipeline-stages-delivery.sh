@@ -565,7 +565,7 @@ stage_merge() {
     fi
 
     # ── Oversight gate: merge block on verdict (diff + review criticals + goal) ──
-    if [[ -x "$SCRIPT_DIR/sw-oversight.sh" ]] && [[ "${SKIP_GATES:-false}" != "true" ]]; then
+    if [[ -x "$SCRIPT_DIR/sw" ]] && [[ "${SKIP_GATES:-false}" != "true" ]]; then
         local merge_diff_file="${ARTIFACTS_DIR}/review-diff.patch"
         local merge_review_file="${ARTIFACTS_DIR}/review.md"
         if [[ ! -s "$merge_diff_file" ]]; then
@@ -579,7 +579,7 @@ stage_merge() {
             _merge_sec="${_merge_sec:-0}"
             _merge_blocking=$((${_merge_critical:-0} + ${_merge_sec:-0}))
             [[ "$_merge_blocking" -gt 0 ]] && _merge_reject="Review found ${_merge_blocking} critical/security issue(s)"
-            if ! bash "$SCRIPT_DIR/sw-oversight.sh" gate --diff "$merge_diff_file" --description "${GOAL:-Pipeline merge}" --reject-if "${_merge_reject:-}" >/dev/null 2>&1; then
+            if ! "$SCRIPT_DIR/sw" oversight gate --diff "$merge_diff_file" --description "${GOAL:-Pipeline merge}" --reject-if "${_merge_reject:-}" >/dev/null 2>&1; then
                 error "Oversight gate rejected — blocking merge"
                 emit_event "merge.oversight_blocked" "issue=${ISSUE_NUMBER:-0}"
                 log_stage "merge" "BLOCKED: oversight gate rejected"

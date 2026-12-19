@@ -43,6 +43,10 @@ export class DurabilityQualityOpsPort implements TestgenPort, OversightPort {
     return `rev-${randomUUID().slice(0, 8)}`;
   }
 
+  async fileExists(path: string): Promise<boolean> {
+    return existsSync(path);
+  }
+
   async readText(path: string): Promise<string | null> {
     const res = await this.artifacts.read(path);
     return res.ok ? res.value : null;
