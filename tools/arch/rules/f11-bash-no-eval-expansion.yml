@@ -6,8 +6,8 @@
 # A heredoc is a `redirected_statement` (its body is the command), not a child of the command.
 id: F11-bash-no-eval-expansion
 language: Bash
-severity: off
-metadata: { ratchet: true, owner: "@sethdford", docs: "docs/architecture.md#fitness-rules" }
+severity: error
+metadata: { owner: "@sethdford", docs: "docs/architecture.md#fitness-rules" }
 message: 'F11: eval and source re-parse text as code. Call the command directly with quoted "$args", use an array ("${cmd[@]}"), or printf -v / declare for indirect assignment.'
 files:
   - "scripts/**/*.sh"

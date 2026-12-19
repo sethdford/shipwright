@@ -7,8 +7,8 @@
 # (tools/arch/ast-scan.ts).
 id: F11-bash-no-shell-c-expansion
 language: Bash
-severity: off
-metadata: { ratchet: true, owner: "@sethdford", docs: "docs/architecture.md#fitness-rules" }
+severity: error
+metadata: { owner: "@sethdford", docs: "docs/architecture.md#fitness-rules" }
 message: 'F11: a code string with an expansion runs the value as code. Run the command directly, or keep the code literal in single quotes and pass values as arguments (bash -c ''cmd "$1"'' _ "$value"; ssh host -- cmd "$(printf %q "$v")").'
 files:
   - "scripts/**/*.sh"
