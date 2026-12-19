@@ -1,5 +1,6 @@
 /** Application use case for `shipwright evolve-harness`. */
 import type { FileReader, WorkspaceStore } from "../../../shared/kernel/ports";
+import { evaluateMultiVariantFdr } from "../domain/fdr-calibration";
 import { evolveHarness } from "../domain/harness-evolve";
 import {
   parseEvolveHarnessArgs,
@@ -138,6 +139,13 @@ export async function runEvolveHarness(
     candidateVariant: parsed.candidateVariant,
     alpha: parsed.alpha,
   });
-  io.out(parsed.json ? JSON.stringify(report, null, 2) : renderHarnessEvolveReport(report));
-  return parsed.requirePromotion && !report.promotion?.promoted ? 2 : 0;
+  const baseVariant = parsed.baselineVariant ?? report.promotion?.baseline ?? "baseline";
+  const fdrCalibration = evaluateMultiVariantFdr(samples, baseVariant, parsed.alpha ?? 0.05);
+  const output = { ...report, fdrCalibration };
+  io.out(parsed.json ? JSON.stringify(output, null, 2) : renderHarnessEvolveReport(report));
+  const fdrApproved =
+    !report.promotion ||
+    fdrCalibration.totalTested <= 1 ||
+    fdrCalibration.approvedIds.includes(report.promotion.candidate);
+  return parsed.requirePromotion && (!report.promotion?.promoted || !fdrApproved) ? 2 : 0;
 }
