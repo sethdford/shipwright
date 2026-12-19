@@ -7242,3 +7242,4 @@
 {"ts":"2026-12-19T08:04:00Z","ts_epoch":1797667440,"type":"strategic.issue_created","title":"Add SMT-LIB2 invariants for budget circuit-breaker monotonicity and F10 idempotent side effects","priority":"P3","complexity":"standard"}
 {"ts":"2026-12-19T08:04:06Z","ts_epoch":1797667446,"type":"strategic.issue_created","title":"Extract interventions, machines, logs and alerts routes from dashboard/server.ts into dashboard/routes/","priority":"P1","complexity":"standard"}
 {"ts":"2026-12-19T08:04:06Z","ts_epoch":1797667446,"type":"strategic.cycle_complete","issues_created":3,"issues_skipped":0}
+{"ts":"2026-12-19T12:03:58Z","ts_epoch":1797681838,"type":"hygiene_platform_refactor","hardcoded":34,"fallback":68,"todo":37}
