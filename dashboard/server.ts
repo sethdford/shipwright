@@ -109,6 +109,14 @@ import {
   normalizeBudgetView, validateWebhookUrl, type FactoryEconomics,
 } from "./services/metrics-transforms.js";
 import { buildCostSummary, sumIssueCosts } from "./services/cost-summary.js";
+import {
+  extractDaemonFleetSlice, extractEventFleetSlice, readAgentsFromSources,
+  readDaemonStateFromSources, readLogIterationsFromFile,
+  type AgentInfo, type LogIterations,
+} from "./services/fleet-readers.js";
+import {
+  createLogSseResponse, readPipelineDetail, type PipelineDetail,
+} from "./services/pipeline-detail.js";
 import { Database } from "bun:sqlite";
 
 // ─── Config ──────────────────────────────────────────────────────────
@@ -828,53 +836,19 @@ function readEvents(limit = 1000): DaemonEvent[] {
 }
 
 function readDaemonState(): Record<string, unknown> | null {
-  // Try DB first
-  try {
-    const conn = getDb();
-    if (conn) {
-      const active = dbQueryJobs("active") as Array<Record<string, unknown>>;
-      const completedRows = conn
-        .query(
-          "SELECT * FROM daemon_state WHERE status IN ('completed', 'failed') ORDER BY completed_at DESC LIMIT 20",
-        )
-        .all() as Array<Record<string, unknown>>;
-      if (active.length > 0 || completedRows.length > 0) {
-        const activeJobs = active.map((j) => ({
-          job_id: j.job_id,
-          issue: j.issue_number,
-          title: j.title || "",
-          stage: j.stage_name || "",
-          started_at: j.started_at,
-          started_epoch: j.started_at
-            ? Math.floor(new Date(j.started_at as string).getTime() / 1000)
-            : 0,
-          worktree: j.worktree || "",
-          branch: j.branch || "",
-          pid: j.pid || 0,
-        }));
-        const completed = completedRows.map((j) => ({
-          issue: j.issue_number,
-          result: j.result || "",
-          duration: j.duration || "",
-          completed_at: j.completed_at || "",
-        }));
-        return {
-          active_jobs: activeJobs,
-          completed,
-          queued: [] as number[],
-        };
-      }
-    }
-  } catch {
-    /* fall through to file */
-  }
-  // Fallback to file
-  if (!existsSync(DAEMON_STATE)) return null;
-  try {
-    return JSON.parse(readFileSync(DAEMON_STATE, "utf-8"));
-  } catch {
-    return null;
-  }
+  return readDaemonStateFromSources({
+    queryDbRows: () => {
+      const conn = getDb();
+      if (!conn) return null;
+      return {
+        active: dbQueryJobs("active") as Array<Record<string, unknown>>,
+        completed: conn
+          .query("SELECT * FROM daemon_state WHERE status IN ('completed', 'failed') ORDER BY completed_at DESC LIMIT 20")
+          .all() as Array<Record<string, unknown>>,
+      };
+    },
+    stateFile: DAEMON_STATE,
+  });
 }
 
 // Counted once, without a subprocess: getFleetState() runs inside the WebSocket open handler,
@@ -891,64 +865,35 @@ function getCpuCores(): number {
   return CPU_CORES;
 }
 
-function readLogIterations(issue: number): {
-  iteration: number;
-  maxIterations: number;
-  linesWritten: number;
-  testsPassing: boolean;
-} {
-  const logFile = join(LOGS_DIR, `issue-${issue}.log`);
-  if (!existsSync(logFile))
-    return {
-      iteration: 0,
-      maxIterations: 20,
-      linesWritten: 0,
-      testsPassing: false,
-    };
-  try {
-    const content = readFileSync(logFile, "utf-8");
-    const iters = [...content.matchAll(/Iteration (\d+)\/(\d+)/g)];
-    const last = iters.length > 0 ? iters[iters.length - 1] : null;
-    const lineMatches = [...content.matchAll(/(\d+) insertions?\(\+\)/g)];
-    const linesWritten = lineMatches.reduce(
-      (sum, m) => sum + parseInt(m[1]),
-      0,
-    );
-    const testsPassing =
-      content.includes("Tests: passed") ||
-      content.toLowerCase().includes("tests passed");
-    return {
-      iteration: last ? parseInt(last[1]) : 0,
-      maxIterations: last ? parseInt(last[2]) : 20,
-      linesWritten,
-      testsPassing,
-    };
-  } catch {
-    return {
-      iteration: 0,
-      maxIterations: 20,
-      linesWritten: 0,
-      testsPassing: false,
-    };
-  }
+function readLogIterations(issue: number): LogIterations {
+  return readLogIterationsFromFile(LOGS_DIR, issue);
 }
 
 function getFleetState(): FleetState {
   const events = readEvents();
-  const daemonState = readDaemonState();
   const now = Math.floor(Date.now() / 1000);
-
   const costInfo = getCostInfo();
   const breaker = evaluateBreakerSnapshot(events);
   const economics = computeFactoryEconomics(events, costInfo.today_spent);
+  const daemonSlice = extractDaemonFleetSlice({
+    daemonState: readDaemonState(),
+    now,
+    isPidAlive,
+    readLogIterations,
+  });
+  const eventSlice = extractEventFleetSlice(
+    events,
+    daemonSlice.pipelines,
+    sumIssueCosts(events, COSTS_FILE),
+  );
   const state: FleetState = {
     timestamp: new Date().toISOString(),
-    daemon: { running: false, paused: breaker.paused, pid: null, uptime_s: 0, maxParallel: 2, pollInterval: 30 },
-    pipelines: [],
-    queue: [],
+    daemon: { ...daemonSlice.daemon, paused: breaker.paused },
+    pipelines: daemonSlice.pipelines,
+    queue: daemonSlice.queue,
     events: events.slice(-25),
-    scale: {},
-    metrics: { cpuCores: getCpuCores(), completed: 0, failed: 0 },
+    scale: eventSlice.scale,
+    metrics: { cpuCores: getCpuCores(), completed: eventSlice.completed, failed: eventSlice.failed },
     agents: getAgents(),
     machines: getMachines(),
     cost: costInfo,
@@ -956,89 +901,6 @@ function getFleetState(): FleetState {
     breaker,
     economics,
   };
-
-  // Daemon state
-  if (daemonState) {
-    const pid = (daemonState.pid as number) || null;
-    state.daemon.pid = pid;
-    state.daemon.running = pid ? isPidAlive(pid) : false;
-    state.daemon.maxParallel = (daemonState.max_parallel as number) || 2;
-    state.daemon.pollInterval = (daemonState.poll_interval as number) || 30;
-    const started = daemonState.started_at as string;
-    if (started) {
-      try {
-        state.daemon.uptime_s =
-          now - Math.floor(new Date(started).getTime() / 1000);
-      } catch {
-        /* ignore */
-      }
-    }
-
-    // Active jobs → pipelines
-    const activeJobs =
-      (daemonState.active_jobs as Array<Record<string, unknown>>) || [];
-    for (const job of activeJobs) {
-      const issue = (job.issue as number) || 0;
-      const logInfo = readLogIterations(issue);
-      state.pipelines.push({
-        issue,
-        title: (job.title as string) || "",
-        stage: (job.stage as string) || "build",
-        elapsed_s: now - ((job.started_epoch as number) || now),
-        worktree: `daemon-issue-${issue}`,
-        iteration: logInfo.iteration,
-        maxIterations: logInfo.maxIterations,
-        stagesDone: [],
-        linesWritten: logInfo.linesWritten,
-        testsPassing: logInfo.testsPassing,
-      });
-    }
-
-    // Queued items — daemon stores these as plain issue numbers
-    const queued =
-      (daemonState.queued as Array<number | Record<string, unknown>>) || [];
-    for (const q of queued) {
-      if (typeof q === "number") {
-        state.queue.push({ issue: q, title: "", score: 0 });
-      } else {
-        state.queue.push({
-          issue: (q.issue as number) || 0,
-          title: (q.title as string) || "",
-          score: (q.score as number) || 0,
-        });
-      }
-    }
-  }
-
-  // Extract latest scale info from events (most recent first)
-  for (const e of [...events].reverse()) {
-    if (e.type === "daemon.scale" && !state.scale.to) {
-      state.scale = {
-        from: e.from,
-        to: e.to,
-        maxByCpu: e.max_by_cpu,
-        maxByMem: e.max_by_mem,
-        maxByBudget: e.max_by_budget,
-        cpuCores: e.cpu_cores,
-        availMemGb: e.avail_mem_gb,
-      };
-    }
-  }
-
-  const issueStages: Record<number, string[]> = {};
-  for (const e of events) {
-    if (e.issue && e.issue > 0 && e.type === "stage.completed") {
-      (issueStages[e.issue] ??= []).push(e.stage || "");
-    } else if (e.type === "pipeline.completed") {
-      if (e.result === "success") state.metrics.completed++;
-      else state.metrics.failed++;
-    }
-  }
-  const issueCosts = sumIssueCosts(events, COSTS_FILE);
-  for (const p of state.pipelines) {
-    if (issueStages[p.issue]) p.stagesDone = issueStages[p.issue];
-    if (issueCosts[p.issue]) p.cost = issueCosts[p.issue];
-  }
   if (developerRegistry.size > 0) state.team = getTeamState();
   return state;
 }
@@ -1107,89 +969,15 @@ function readFileOr(filePath: string, fallback: string): string {
   return fallback;
 }
 
-// ─── Pipeline Detail ─────────────────────────────────────────────────
-interface PipelineDetail {
-  issue: number;
-  title: string;
-  stage: string;
-  stageHistory: Array<{ stage: string; duration_s: number; ts: string }>;
-  plan: string;
-  design: string;
-  dod: string;
-  intake: Record<string, unknown> | null;
-  elapsed_s: number;
-  branch: string;
-  prLink: string;
-  proofReceipt?: ProofReceiptArtifact;
-  teamPlan?: string;
-  mergeRisk?: Record<string, unknown>;
-  securityAudit?: string;
-}
-
+// ─── Pipeline Detail (delegated to services/pipeline-detail.ts) ──────
 function getPipelineDetail(issue: number): PipelineDetail {
-  const events = readEvents();
-  const daemonState = readDaemonState();
-  const worktreeBase = findWorktreeBase(issue);
-
-  const stageHistory: Array<{ stage: string; duration_s: number; ts: string }> = [];
-  let currentStage = "";
-  let prLink = "";
-  let title = "";
-  let pipelineStartEpoch = 0;
-
-  for (const e of events) {
-    if (e.issue !== issue) continue;
-    if (e.type === "pipeline.started") pipelineStartEpoch = e.ts_epoch || 0;
-    if (e.type === "stage.completed") {
-      stageHistory.push({ stage: e.stage || "", duration_s: e.duration_s || 0, ts: e.ts });
-    }
-    if (e.type === "stage.started") currentStage = e.stage || "";
-    if (e.type === "pipeline.completed" && e.pr_url) prLink = e.pr_url as string;
-  }
-
-  if (daemonState) {
-    const activeJobs = (daemonState.active_jobs as Array<Record<string, unknown>>) || [];
-    for (const job of activeJobs) {
-      if ((job.issue as number) === issue) title = (job.title as string) || "";
-    }
-  }
-
-  let plan = "";
-  let design = "";
-  let dod = "";
-  let intake: Record<string, unknown> | null = null;
-  let branch = "";
-  const proof = worktreeBase ? readProofArtifacts(worktreeBase) : {};
-
-  if (worktreeBase) {
-    const artifactsDir = join(worktreeBase, ".claude", "pipeline-artifacts");
-    plan = readFileOr(join(artifactsDir, "plan.md"), "");
-    design = readFileOr(join(artifactsDir, "design.md"), "");
-    dod = readFileOr(join(artifactsDir, "dod.md"), "");
-    const intakeRaw = readFileOr(join(artifactsDir, "intake.json"), "");
-    if (intakeRaw) { try { intake = JSON.parse(intakeRaw); } catch { /* ignore */ } }
-    try {
-      const headFile = join(worktreeBase, ".git");
-      if (existsSync(headFile)) {
-        const gitContent = readFileSync(headFile, "utf-8").trim();
-        const headPath = gitContent.startsWith("gitdir:")
-          ? join(gitContent.replace("gitdir: ", "").trim(), "HEAD")
-          : join(worktreeBase, ".git", "HEAD");
-        if (existsSync(headPath)) {
-          const ref = readFileSync(headPath, "utf-8").trim();
-          branch = ref.startsWith("ref: refs/heads/") ? ref.replace("ref: refs/heads/", "") : ref.substring(0, 12);
-        }
-      }
-    } catch { /* ignore */ }
-  }
-
-  const now = Math.floor(Date.now() / 1000);
-  const elapsed_s = pipelineStartEpoch > 0 ? now - pipelineStartEpoch : 0;
-
-  return {
-    issue, title, stage: currentStage, stageHistory, plan, design, dod, intake,
-    elapsed_s, branch, prLink, ...proof,
-  };
+  return readPipelineDetail({
+    issue,
+    events: readEvents(),
+    daemonState: readDaemonState(),
+    worktreeBase: findWorktreeBase(issue),
+    readProofArtifacts,
+  });
 }
 
 // ─── Historical Metrics ──────────────────────────────────────────────
@@ -1214,156 +1002,13 @@ function calculateDoraGrades(events: DaemonEvent[], periodDays: number): DoraGra
   return computeDoraGrades(events, periodDays);
 }
 
-// ─── Agent Heartbeats ────────────────────────────────────────────────
-interface AgentInfo {
-  id: string;
-  issue: number;
-  title: string;
-  machine: string;
-  stage: string;
-  iteration: number;
-  activity: string;
-  memory_mb: number;
-  cpu_pct: number;
-  status: "active" | "idle" | "stale" | "dead";
-  heartbeat_age_s: number;
-  started_at: string;
-  elapsed_s: number;
-}
-
+// ─── Agent Heartbeats (delegated to services/fleet-readers.ts) ──────
 function getAgents(): AgentInfo[] {
-  const agents: AgentInfo[] = [];
-  const daemonState = readDaemonState();
-  const now = Math.floor(Date.now() / 1000);
-
-  // Build title map from active jobs
-  const jobMap: Record<number, Record<string, unknown>> = {};
-  if (daemonState) {
-    const activeJobs =
-      (daemonState.active_jobs as Array<Record<string, unknown>>) || [];
-    for (const job of activeJobs) {
-      const issue = (job.issue as number) || 0;
-      if (issue) jobMap[issue] = job;
-    }
-  }
-
-  // Try DB heartbeats first
-  try {
-    const conn = getDb();
-    if (conn) {
-      const rows = dbQueryHeartbeats();
-      if (rows.length > 0) {
-        for (const hb of rows) {
-          const jobId = String(hb.job_id || "");
-          const issue = (hb.issue as number) || 0;
-          const updatedAt = (hb.updated_at as string) || "";
-          let hbEpoch = 0;
-          try {
-            hbEpoch = Math.floor(new Date(updatedAt).getTime() / 1000);
-          } catch {
-            /* ignore */
-          }
-          const age = hbEpoch > 0 ? now - hbEpoch : 9999;
-
-          let status: AgentInfo["status"] = "active";
-          if (age > 120) status = "stale";
-          else if (age > 30) status = "idle";
-
-          const job = issue ? jobMap[issue] : undefined;
-          const startedAt = job ? (job.started_at as string) || "" : updatedAt;
-          let elapsed = 0;
-          if (startedAt) {
-            try {
-              elapsed = now - Math.floor(new Date(startedAt).getTime() / 1000);
-            } catch {
-              /* ignore */
-            }
-          }
-
-          agents.push({
-            id: jobId,
-            issue,
-            title: job ? (job.title as string) || "" : "",
-            machine: (hb.machine as string) || "localhost",
-            stage: (hb.stage as string) || "",
-            iteration: (hb.iteration as number) || 0,
-            activity: (hb.last_activity as string) || "",
-            memory_mb: (hb.memory_mb as number) || 0,
-            cpu_pct: (hb.cpu_pct as number) || 0,
-            status,
-            heartbeat_age_s: age,
-            started_at: startedAt,
-            elapsed_s: elapsed,
-          });
-        }
-        return agents;
-      }
-    }
-  } catch {
-    /* fall through to file */
-  }
-
-  // Fallback: Read heartbeat files
-  if (existsSync(HEARTBEAT_DIR)) {
-    try {
-      const files = readdirSync(HEARTBEAT_DIR).filter((f) =>
-        f.endsWith(".json"),
-      );
-      for (const file of files) {
-        try {
-          const content = readFileSync(join(HEARTBEAT_DIR, file), "utf-8");
-          const hb = JSON.parse(content);
-          const updatedAt = hb.updated_at || "";
-          let hbEpoch = 0;
-          try {
-            hbEpoch = Math.floor(new Date(updatedAt).getTime() / 1000);
-          } catch {
-            /* ignore */
-          }
-          const age = hbEpoch > 0 ? now - hbEpoch : 9999;
-
-          let status: AgentInfo["status"] = "active";
-          if (age > 120) status = "stale";
-          else if (age > 30) status = "idle";
-
-          // Check if PID is referenced in daemon active jobs
-          const issue = (hb.issue as number) || 0;
-          const job = issue ? jobMap[issue] : undefined;
-          const startedAt = job ? (job.started_at as string) || "" : updatedAt;
-          let elapsed = 0;
-          if (startedAt) {
-            try {
-              elapsed = now - Math.floor(new Date(startedAt).getTime() / 1000);
-            } catch {
-              /* ignore */
-            }
-          }
-
-          agents.push({
-            id: file.replace(".json", ""),
-            issue,
-            title: job ? (job.title as string) || "" : "",
-            machine: (hb.machine as string) || "localhost",
-            stage: (hb.stage as string) || "",
-            iteration: (hb.iteration as number) || 0,
-            activity: (hb.last_activity as string) || "",
-            memory_mb: (hb.memory_mb as number) || 0,
-            cpu_pct: (hb.cpu_pct as number) || 0,
-            status,
-            heartbeat_age_s: age,
-            started_at: startedAt,
-            elapsed_s: elapsed,
-          });
-        } catch {
-          // Skip malformed heartbeat files
-        }
-      }
-    } catch {
-      // Heartbeat dir read failed
-    }
-  }
-
-  return agents;
+  return readAgentsFromSources({
+    daemonState: readDaemonState(),
+    queryDbHeartbeats: () => (getDb() ? dbQueryHeartbeats() : null),
+    heartbeatDir: HEARTBEAT_DIR,
+  });
 }
 
 // ─── Timeline ──────────────────────────────────────────────────────
@@ -2380,81 +2025,7 @@ async function routeRequest(
       });
     }
 
-    // Stream the log file via SSE
-    let lastSize = 0;
-    const encoder = new TextEncoder();
-    let sseWatcher: ReturnType<typeof watch> | null = null;
-    let sseHeartbeat: ReturnType<typeof setInterval> | null = null;
-
-    const sseCleanup = () => {
-      if (sseWatcher) {
-        try {
-          sseWatcher.close();
-        } catch {}
-        sseWatcher = null;
-      }
-      if (sseHeartbeat) {
-        clearInterval(sseHeartbeat);
-        sseHeartbeat = null;
-      }
-    };
-
-    const stream = new ReadableStream({
-      start(controller) {
-        // Send existing content first
-        try {
-          const existing = readFileSync(logFile, "utf-8");
-          lastSize = existing.length;
-          const lines = stripAnsi(existing).split("\n");
-          for (const line of lines) {
-            controller.enqueue(encoder.encode(`data: ${line}\n\n`));
-          }
-        } catch {
-          /* ignore */
-        }
-
-        // Watch for new content
-        sseWatcher = watch(logFile, (_event) => {
-          try {
-            const content = readFileSync(logFile, "utf-8");
-            if (content.length > lastSize) {
-              const newContent = content.slice(lastSize);
-              lastSize = content.length;
-              const lines = stripAnsi(newContent).split("\n");
-              for (const line of lines) {
-                if (line)
-                  controller.enqueue(encoder.encode(`data: ${line}\n\n`));
-              }
-            }
-          } catch {
-            /* file may have been removed */
-          }
-        });
-
-        controller.enqueue(encoder.encode(":ok\n\n"));
-
-        // Keep connection alive with periodic heartbeat
-        sseHeartbeat = setInterval(() => {
-          try {
-            controller.enqueue(encoder.encode(":\n\n"));
-          } catch {
-            sseCleanup();
-          }
-        }, 15000);
-      },
-      cancel() {
-        sseCleanup();
-      },
-    });
-
-    return new Response(stream, {
-      headers: {
-        "Content-Type": "text/event-stream",
-        "Cache-Control": "no-cache",
-        Connection: "keep-alive",
-        ...CORS_HEADERS,
-      },
-    });
+    return createLogSseResponse(logFile, stripAnsi, CORS_HEADERS);
   }
 
   // REST: Pipeline build logs
