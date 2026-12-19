@@ -10,7 +10,7 @@
 [[ -n "${_SESSION_RESTART_LOADED:-}" ]] && return 0
 _SESSION_RESTART_LOADED=1
 
-VERSION="7.0.0"
+VERSION="7.0.1"
 
 # ─── State Capture ─────────────────────────────────────────────────────────
 

@@ -3,7 +3,24 @@
  * Node 22 compatible (pure node:fs/node:path). Surfaces live telemetry for GET /api/frontier/v7.
  */
 import { existsSync, readFileSync } from "node:fs";
-import { join } from "node:path";
+import { dirname, join } from "node:path";
+import { fileURLToPath } from "node:url";
+
+let cachedPkgVersion: string | null = null;
+function resolvePackageVersion(): string {
+  if (cachedPkgVersion) return cachedPkgVersion;
+  try {
+    const pkgPath = join(dirname(fileURLToPath(import.meta.url)), "..", "..", "package.json");
+    const parsed = JSON.parse(readFileSync(pkgPath, "utf8")) as { version?: unknown };
+    if (typeof parsed.version === "string" && parsed.version.length > 0) {
+      cachedPkgVersion = parsed.version;
+      return cachedPkgVersion;
+    }
+  } catch {
+    // fallback below
+  }
+  return "7.0.1";
+}
 
 export interface V7PillarStatus {
   readonly id: string;
@@ -15,7 +32,7 @@ export interface V7PillarStatus {
 
 export interface V7ZeroReviewScorecard {
   readonly schema: 1;
-  readonly version: "7.0.0";
+  readonly version: string;
   readonly mode: "zero-human-code-review";
   readonly z3Theorems: number;
   readonly pccKernelMaxLoc: number;
@@ -70,7 +87,7 @@ function buildV7Pillars(
   }));
 }
 
-export function loadV7ZeroReviewScorecard(home: string): V7ZeroReviewScorecard {
+export function loadV7ZeroReviewScorecard(home: string, version?: string): V7ZeroReviewScorecard {
   const swDir = join(home, ".shipwright");
   const pccState = readJsonIfExists(join(swDir, "pcc-latest.json"));
   const canaryState = readJsonIfExists(join(swDir, "canary-latest.json"));
@@ -80,7 +97,7 @@ export function loadV7ZeroReviewScorecard(home: string): V7ZeroReviewScorecard {
   const canaryStagePct = Number(canaryState?.nextStage ?? canaryState?.currentStage ?? 100);
   return {
     schema: 1,
-    version: "7.0.0",
+    version: version ?? resolvePackageVersion(),
     mode: "zero-human-code-review",
     z3Theorems: 6,
     pccKernelMaxLoc: 250,
