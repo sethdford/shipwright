@@ -8,6 +8,7 @@ import type { HarnessEvolveReport } from "./harness-evolve";
 export interface EvolveHarnessArgs {
   readonly help: boolean;
   readonly json: boolean;
+  readonly mode: "gepa" | "mgm" | "hybrid";
   readonly eventsPath?: string;
   readonly baselineVariant?: string;
   readonly candidateVariant?: string;
@@ -18,6 +19,7 @@ export interface EvolveHarnessArgs {
 export function parseEvolveHarnessArgs(args: readonly string[]): EvolveHarnessArgs {
   let help = false;
   let json = false;
+  let mode: "gepa" | "mgm" | "hybrid" = "gepa";
   let eventsPath: string | undefined;
   let baselineVariant: string | undefined;
   let candidateVariant: string | undefined;
@@ -28,7 +30,10 @@ export function parseEvolveHarnessArgs(args: readonly string[]): EvolveHarnessAr
     if (a === "--help" || a === "-h") help = true;
     else if (a === "--json") json = true;
     else if (a === "--require-promotion") requirePromotion = true;
-    else if (a === "--events" && args[i + 1]) eventsPath = args[++i];
+    else if (a === "--mode" && args[i + 1]) {
+      const m = args[++i];
+      if (m === "mgm" || m === "hybrid" || m === "gepa") mode = m;
+    } else if (a === "--events" && args[i + 1]) eventsPath = args[++i];
     else if (a === "--baseline" && args[i + 1]) baselineVariant = args[++i];
     else if (a === "--candidate" && args[i + 1]) candidateVariant = args[++i];
     else if (a === "--alpha" && args[i + 1]) {
@@ -36,7 +41,16 @@ export function parseEvolveHarnessArgs(args: readonly string[]): EvolveHarnessAr
       if (Number.isFinite(v) && v > 0 && v < 1) alpha = v;
     }
   }
-  return { help, json, eventsPath, baselineVariant, candidateVariant, alpha, requirePromotion };
+  return {
+    help,
+    json,
+    mode,
+    eventsPath,
+    baselineVariant,
+    candidateVariant,
+    alpha,
+    requirePromotion,
+  };
 }
 
 export function renderHarnessEvolveReport(report: HarnessEvolveReport): string {
@@ -64,14 +78,15 @@ export function renderEvolveHarnessHelp(): string {
   return [
     "Usage: shipwright evolve-harness [options]",
     "",
-    "GEPA-style Reflective Pareto harness evolution + Temporal Code-Failure Graph.",
+    "GEPA-style Reflective Pareto harness evolution + MGM cross-lineage scaffold evolution.",
     "",
     "Options:",
-    "  --events <path>        JSON/JSONL run samples (defaults to durable events store)",
-    "  --baseline <variant>   Baseline harness variant for paired sign-test",
-    "  --candidate <variant>  Candidate harness variant to evaluate for promotion",
-    "  --alpha <p>            Significance threshold (default: 0.05)",
-    "  --require-promotion    Exit 2 if candidate does not pass sign-test promotion gate",
-    "  --json                 Output machine-readable JSON",
+    "  --mode <gepa|mgm|hybrid>  Evolution strategy (default: gepa)",
+    "  --events <path>           JSON/JSONL run samples (defaults to durable events store)",
+    "  --baseline <variant>      Baseline harness variant for paired sign-test",
+    "  --candidate <variant>     Candidate harness variant to evaluate for promotion",
+    "  --alpha <p>               Significance threshold (default: 0.05)",
+    "  --require-promotion       Exit 2 if candidate does not pass promotion/transfer gate",
+    "  --json                    Output machine-readable JSON",
   ].join("\n");
 }
