@@ -74,6 +74,7 @@ export {
   type StopProbe,
   wouldStopAt,
 } from "./domain/early-stop";
+export * from "./domain/kill-first-boed";
 export {
   type LoopEffort,
   type LoopOptions,
