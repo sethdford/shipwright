@@ -41,6 +41,7 @@ export {
   renderFailureGraph,
   type SkillCompilationCandidate,
 } from "./domain/failure-graph";
+export * from "./domain/fdr-calibration";
 export {
   computeParetoFrontier,
   evolveHarness,

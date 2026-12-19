@@ -247,6 +247,7 @@ export {
   pauseStatus,
   sanitizeReason,
 } from "./domain/pause";
+export * from "./domain/queue-stability";
 export {
   addMachineToRegistry,
   findMachine,
