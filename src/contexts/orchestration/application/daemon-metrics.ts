@@ -7,14 +7,16 @@ import {
   toMetricsJsonPayload,
 } from "../domain/daemon-metrics";
 import { renderMetricsHuman } from "../domain/daemon-render";
+import { assessQueueStability, type QueueStabilityReport } from "../domain/queue-stability";
 import { readDaemonJournalEvents } from "./daemon-journal";
 
 export interface DaemonMetricsResult {
   readonly report: DaemonMetricsReport | null;
+  readonly queueStability?: QueueStabilityReport;
   readonly output: string;
 }
 
-/** `shipwright daemon metrics`: aggregates DORA & DX metrics from `RunJournal` + legacy events. */
+/** `shipwright daemon metrics`: aggregates DORA, DX & PatchGuard queue stability from `RunJournal` + legacy events. */
 export async function runDaemonMetrics(
   ports: DaemonPorts,
   opts: { readonly periodDays: number; readonly json: boolean },
@@ -41,8 +43,13 @@ export async function runDaemonMetrics(
       output: opts.json ? "{}" : `No events in the last ${opts.periodDays} day(s)`,
     });
   }
+  const queueStability = assessQueueStability({
+    arrivalRatePerWindow: report.throughput.issues_processed,
+    verifiedThroughputPerWindow: report.throughput.successes,
+    windowHours: opts.periodDays * 24,
+  });
   const output = opts.json
-    ? JSON.stringify(toMetricsJsonPayload(report), null, 2)
-    : renderMetricsHuman(report, new Date(ports.now()).toISOString());
-  return ok({ report, output });
+    ? JSON.stringify({ ...toMetricsJsonPayload(report), queue_stability: queueStability }, null, 2)
+    : `${renderMetricsHuman(report, new Date(ports.now()).toISOString())}\nQueue Stability: ${queueStability.regime.toUpperCase()} — ${queueStability.reason}`;
+  return ok({ report, queueStability, output });
 }

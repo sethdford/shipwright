@@ -7,6 +7,7 @@ import { type AgentToolAction, verifyActionSequence } from "../../governance";
 import { assessAutonomyDecision } from "../../intelligence";
 import { buildPipelineClaimDag, evaluateClaimDag } from "../domain/claim-dag";
 import { auditDecisionDisclosure } from "../domain/decision-diff";
+import { planKillFirstLadder } from "../domain/kill-first-boed";
 import type { ProofReceipt, ProofV6Governance } from "../domain/proof-receipt";
 
 interface FormalProofShape {
@@ -123,6 +124,7 @@ export function evaluatePipelineV6Governance(input: PipelineV6EvalInput): ProofV
     signedReceipt: input.hasDigests,
   });
   const dag = evaluateV6ClaimDag(input, seq.clean, disclosure.clean);
+  const boed = planKillFirstLadder();
   return {
     refineActClean: seq.clean,
     refineActViolations: violations,
@@ -132,5 +134,7 @@ export function evaluatePipelineV6Governance(input: PipelineV6EvalInput): ProofV
     undisclosedDecisions: disclosure.undisclosedSummaries,
     claimDagTrustPct: dag.trustScorePct,
     taintedClaims: dag.taintedClaims,
+    boedSavingsPct: boed.expectedSavingsPct,
+    boedOrder: boed.steps.map((s) => s.id),
   };
 }
