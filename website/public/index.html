@@ -107,13 +107,14 @@
         -webkit-font-smoothing: antialiased;
         scrollbar-width: thin;
         scrollbar-color: var(--cyan-dim) var(--deep);
+        overflow-x: clip;
       }
 
       body {
         font-family: var(--font-body);
         background: var(--abyss);
         color: var(--text-primary);
-        overflow-x: hidden;
+        overflow-x: clip;
         line-height: 1.7;
       }
 
@@ -1543,6 +1544,26 @@
       }
 
       @media (max-width: 600px) {
+        nav {
+          padding: 0 1rem;
+        }
+        .nav-links {
+          gap: 0.6rem;
+        }
+        .nav-links a {
+          font-size: 0.75rem;
+        }
+        .nav-cta {
+          padding: 0.4rem 0.75rem !important;
+          white-space: nowrap;
+        }
+        .hero-badge {
+          flex-wrap: wrap;
+          justify-content: center;
+          text-align: center;
+          max-width: 100%;
+          border-radius: 16px;
+        }
         .features-grid {
           grid-template-columns: 1fr;
         }
