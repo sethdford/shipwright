@@ -8,6 +8,6 @@ export const guardCommand: Command = {
   usage:
     "shipwright guard <check|simulate|policy|help> [--kind write|delete|shell|http|git] [--target PATH] [--trace FILE] [--json]",
   run(args, ctx) {
-    return runGuard(args, ctx.files(), ctx.io);
+    return runGuard(args, ctx.files(), ctx.io, ctx.workspace());
   },
 };

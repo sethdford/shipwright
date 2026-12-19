@@ -12,6 +12,7 @@ import {
 } from "../domain/proof-receipt";
 import type { planTeam } from "../domain/team-planner";
 import { resolveTeamPlan, type StageContext, type StageOutcome } from "./pipeline-stage-intake";
+import { evaluatePipelineV6Governance, parseFormalProofArtifact } from "./pipeline-stage-v6";
 
 const splitCsv = (raw: string): string[] =>
   raw
@@ -58,37 +59,6 @@ function parseMergeRiskJson(raw: string): ProofMergeRisk | undefined {
     // ignore corrupt optional artifact
   }
   return undefined;
-}
-
-function parseFormalProofJson(raw: string): ProofReceipt["formalProof"] | undefined {
-  try {
-    const p = JSON.parse(raw) as {
-      solver?: string;
-      backend?: string;
-      proved?: number;
-      contractCount?: number;
-      counterexamples?: number;
-      verdict?: string;
-      status?: string;
-    };
-    const solver = p.solver ?? p.backend;
-    const rawVerdict = p.verdict ?? p.status;
-    if (!solver || !rawVerdict) return undefined;
-    const verdict =
-      rawVerdict === "proved"
-        ? "proved"
-        : rawVerdict === "counterexample" || rawVerdict === "cheating_detected"
-          ? "counterexample"
-          : "incomplete";
-    return {
-      solver,
-      proved: typeof p.proved === "number" ? p.proved : (p.contractCount ?? 0),
-      counterexamples: typeof p.counterexamples === "number" ? p.counterexamples : 0,
-      verdict,
-    };
-  } catch {
-    return undefined;
-  }
 }
 
 function buildPipelineMerkle(
@@ -145,6 +115,13 @@ interface ReceiptInputs {
 function makeProofReceipt(input: ReceiptInputs): ProofReceipt {
   const { state, team, integrity, ctx } = input;
   const generatedAt = new Date(ctx.ports.now()).toISOString();
+  const v6Governance = evaluatePipelineV6Governance({
+    diff: input.diff,
+    goal: state.goal,
+    formalProof: input.formalProof,
+    hasDigests: Boolean(ctx.ports.intelligence?.sha256),
+    appProofPassed: state.appProofStatus === "pass",
+  });
   const base: ProofReceipt = {
     schema: 1,
     runId: state.runId,
@@ -162,14 +139,15 @@ function makeProofReceipt(input: ReceiptInputs): ProofReceipt {
     verification: {
       testCommand: state.lastTestCommand || ctx.opts.testCmd,
       testsPassed: state.testsPassed,
-      diffAuditPassed: integrity.passed,
-      diffBlocking: integrity.blocking,
+      diffAuditPassed: integrity.passed && v6Governance.refineActClean,
+      diffBlocking: [...integrity.blocking, ...v6Governance.refineActViolations],
       reviewApproved: input.reviewApproved,
       appProofStatus: state.appProofStatus,
     },
     ...(input.mergeRisk ? { mergeRisk: input.mergeRisk } : {}),
     ...(input.formalProof ? { formalProof: input.formalProof } : {}),
     transcriptMerkle: buildPipelineMerkle(state, team, input.commitSha, generatedAt),
+    v6Governance,
     dora: { selfHealCycles: state.selfHealCount, costUsd: state.costUsd },
   };
   return attachDigests(base, input.diff, input.testLog, ctx.ports.intelligence?.sha256);
@@ -209,7 +187,7 @@ async function buildReceiptAndPrBody(
     integrity: auditDiffIntegrity(loaded.diff),
     reviewApproved: state.reviewApproved || verdict?.approved === true,
     mergeRisk: loaded.riskRes.ok ? parseMergeRiskJson(loaded.riskRes.value) : undefined,
-    formalProof: loaded.formalRes.ok ? parseFormalProofJson(loaded.formalRes.value) : undefined,
+    formalProof: loaded.formalRes.ok ? parseFormalProofArtifact(loaded.formalRes.value) : undefined,
     ctx,
   });
   await ctx.ports.artifacts.write(

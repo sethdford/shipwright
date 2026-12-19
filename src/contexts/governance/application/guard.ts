@@ -1,5 +1,5 @@
 /** Application use case for `shipwright guard` — RefineAct Runtime Action Verifier (F2). */
-import type { FileReader } from "../../../shared/kernel/ports";
+import type { FileReader, WorkspaceStore } from "../../../shared/kernel/ports";
 import {
   type AgentActionKind,
   type AgentToolAction,
@@ -32,7 +32,28 @@ function flagVal(args: readonly string[], flag: string): string | undefined {
   return idx >= 0 && args[idx + 1] ? args[idx + 1] : undefined;
 }
 
-function handleCheck(args: readonly string[], json: boolean, io: GuardIO): number {
+async function appendGuardAudit(
+  ws: WorkspaceStore | undefined,
+  entry: Record<string, unknown>,
+): Promise<void> {
+  if (!ws) return;
+  const path = `${ws.home}/.shipwright/guard-audit.jsonl`;
+  const existing = (await ws.readText(path)) ?? "";
+  const lines = existing
+    .split("\n")
+    .map((l) => l.trim())
+    .filter(Boolean)
+    .slice(-499);
+  lines.push(JSON.stringify({ ts: new Date().toISOString(), ...entry }));
+  await ws.writeText(path, `${lines.join("\n")}\n`);
+}
+
+async function handleCheck(
+  args: readonly string[],
+  json: boolean,
+  io: GuardIO,
+  ws?: WorkspaceStore,
+): Promise<number> {
   const kind = (flagVal(args, "--kind") ?? "write") as AgentActionKind;
   const target = flagVal(args, "--target") ?? "";
   if (!target) {
@@ -47,6 +68,14 @@ function handleCheck(args: readonly string[], json: boolean, io: GuardIO): numbe
     linesChanged: Number.isFinite(lines) ? lines : 0,
     ...(contentPreview ? { contentPreview } : {}),
   });
+  await appendGuardAudit(ws, {
+    command: "check",
+    kind,
+    target,
+    decision: verdict.decision,
+    ruleId: verdict.ruleId,
+    reason: verdict.reason,
+  });
   io.out(
     json
       ? JSON.stringify(verdict, null, 2)
@@ -60,6 +89,7 @@ async function handleSimulate(
   json: boolean,
   files: FileReader,
   io: GuardIO,
+  ws?: WorkspaceStore,
 ): Promise<number> {
   const tracePath = flagVal(args, "--trace");
   if (!tracePath) {
@@ -73,6 +103,14 @@ async function handleSimulate(
   }
   const actions = JSON.parse(res.value) as AgentToolAction[];
   const report = verifyActionSequence(Array.isArray(actions) ? actions : []);
+  await appendGuardAudit(ws, {
+    command: "simulate",
+    clean: report.clean,
+    total: report.total,
+    allowed: report.allowed,
+    denied: report.denied,
+    escalated: report.escalated,
+  });
   io.out(
     json
       ? JSON.stringify(report, null, 2)
@@ -85,6 +123,7 @@ export async function runGuard(
   args: readonly string[],
   files: FileReader,
   io: GuardIO,
+  ws?: WorkspaceStore,
 ): Promise<number> {
   const sub = args[0] ?? "help";
   const json = args.includes("--json");
@@ -101,8 +140,8 @@ export async function runGuard(
     );
     return 0;
   }
-  if (sub === "check") return handleCheck(args.slice(1), json, io);
-  if (sub === "simulate") return handleSimulate(args.slice(1), json, files, io);
+  if (sub === "check") return handleCheck(args.slice(1), json, io, ws);
+  if (sub === "simulate") return handleSimulate(args.slice(1), json, files, io, ws);
   io.err(`✗ Unknown guard subcommand: ${sub}`);
   return 1;
 }
