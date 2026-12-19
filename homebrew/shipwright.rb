@@ -11,16 +11,16 @@ class Shipwright < Formula
   on_macos do
     if Hardware::CPU.arm?
       url "https://github.com/sethdford/shipwright/releases/download/v#{version}/shipwright-darwin-arm64.tar.gz"
-      sha256 "cf55ae95c4a44ca139b486e4293d3a77a9836770ce65e24a8740071e1502e84f"
+      sha256 "500af51f4b70bbad4090015ba03926eee053c6e6a1d95e67f54a71db22b61b36"
     else
       url "https://github.com/sethdford/shipwright/releases/download/v#{version}/shipwright-darwin-x86_64.tar.gz"
-      sha256 "cf55ae95c4a44ca139b486e4293d3a77a9836770ce65e24a8740071e1502e84f"
+      sha256 "500af51f4b70bbad4090015ba03926eee053c6e6a1d95e67f54a71db22b61b36"
     end
   end
 
   on_linux do
     url "https://github.com/sethdford/shipwright/releases/download/v#{version}/shipwright-linux-x86_64.tar.gz"
-    sha256 "cf55ae95c4a44ca139b486e4293d3a77a9836770ce65e24a8740071e1502e84f"
+    sha256 "500af51f4b70bbad4090015ba03926eee053c6e6a1d95e67f54a71db22b61b36"
   end
 
   depends_on "bash"
