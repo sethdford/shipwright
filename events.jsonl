@@ -7230,3 +7230,8 @@
 {"ts":"2026-12-19T02:36:25Z","ts_epoch":1797647785,"type":"strategic.issue_refused","title":"Burn down the `| grep -q` under pipefail findings in bash scripts"}
 {"ts":"2026-12-19T02:36:31Z","ts_epoch":1797647791,"type":"strategic.issue_refused","title":"Add a completion-line contract check so every bash suite reports its result"}
 {"ts":"2026-12-19T02:36:31Z","ts_epoch":1797647791,"type":"strategic.cycle_complete","issues_created":0,"issues_skipped":3}
+{"ts":"2026-12-19T02:41:46Z","ts_epoch":1797648106,"type":"hygiene_platform_refactor","hardcoded":34,"fallback":68,"todo":37}
+{"ts":"2026-12-19T02:42:37Z","ts_epoch":1797648157,"type":"strategic.issue_created","title":"Port `shipwright worktree` to TypeScript with a parity suite and fenced state","priority":"P1","complexity":"standard"}
+{"ts":"2026-12-19T02:42:42Z","ts_epoch":1797648162,"type":"strategic.issue_created","title":"Blast-radius guard in the build loop: refuse patches that delete far more than the task implies","priority":"P0","complexity":"standard"}
+{"ts":"2026-12-19T02:42:47Z","ts_epoch":1797648167,"type":"strategic.issue_created","title":"Implement the SQLite `WorkQueue` and `RunJournal` adapters for local mode (M1)","priority":"P0","complexity":"full"}
+{"ts":"2026-12-19T02:42:47Z","ts_epoch":1797648167,"type":"strategic.cycle_complete","issues_created":3,"issues_skipped":0}
