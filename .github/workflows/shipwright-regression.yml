@@ -32,6 +32,13 @@ jobs:
       - name: Install jq
         run: sudo apt-get update && sudo apt-get install -y jq
 
+      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
+        with:
+          bun-version: 1.2.19
+
+      - name: Install TypeScript dependencies
+        run: bun install --frozen-lockfile --ignore-scripts
+
       - name: Configure git
         run: |
           git config user.name "shipwright[bot]"
@@ -60,7 +67,7 @@ jobs:
         id: check
         run: |
           set +e
-          REGRESSION_OUTPUT=$(bash ./scripts/sw-regression.sh check --json 2>/dev/null || echo "{}")
+          REGRESSION_OUTPUT=$(./scripts/sw regression check --json 2>/dev/null || echo "{}")
           HAS_REGRESSION=$(echo "$REGRESSION_OUTPUT" | jq -r '.has_regression // false' 2>/dev/null || echo "false")
           echo "has_regression=${HAS_REGRESSION}" >> "$GITHUB_OUTPUT"
           echo "Regression detected: ${HAS_REGRESSION}"
@@ -72,7 +79,7 @@ jobs:
           ISSUE_NUMBER: ${{ steps.context.outputs.issue_number }}
         run: |
           set +e
-          REPORT=$(bash ./scripts/sw-regression.sh report --markdown 2>/dev/null || echo "No details available")
+          REPORT=$(./scripts/sw regression report --markdown 2>/dev/null || echo "No details available")
           gh issue create \
             --title "Regression detected after pipeline #${ISSUE_NUMBER:-?}" \
             --label "auto-patrol" --label "regression" \
@@ -87,7 +94,7 @@ jobs:
 
       - name: Update baseline
         run: |
-          bash ./scripts/sw-regression.sh baseline 2>/dev/null || true
+          ./scripts/sw regression baseline 2>/dev/null || true
 
       - name: Persist state to shipwright-data branch
         if: always()

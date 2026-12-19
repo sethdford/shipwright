@@ -5,7 +5,7 @@ import type { WorkspaceStore } from "../../../shared/kernel/ports";
 import type { PlatformIO } from "./changelog";
 
 const MANAGED_FILES: ReadonlyArray<{ src: string; destRel: string; protected?: boolean }> = [
-  { src: "scripts/sw-doctor.sh", destRel: ".local/bin/sw-doctor.sh" },
+  { src: "scripts/sw", destRel: ".local/bin/shipwright" },
   { src: "scripts/sw-status.sh", destRel: ".local/bin/sw-status.sh" },
   { src: "scripts/sw-loop.sh", destRel: ".local/bin/sw-loop.sh" },
   { src: "tmux/tmux.conf", destRel: ".tmux/tmux.conf", protected: true },

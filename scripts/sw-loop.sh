@@ -1717,7 +1717,7 @@ cleanup() {
     "$SCRIPT_DIR/sw-checkpoint.sh" save-context --stage build 2>/dev/null || true
 
     # Clear heartbeat
-    "$SCRIPT_DIR/sw-heartbeat.sh" clear "${PIPELINE_JOB_ID:-loop-$$}" 2>/dev/null || true
+    "$SCRIPT_DIR/sw" heartbeat clear "${PIPELINE_JOB_ID:-loop-$$}" 2>/dev/null || true
 
     show_summary
     exit 130
@@ -2468,7 +2468,7 @@ $summary
         fi
 
         # Update heartbeat
-        "$SCRIPT_DIR/sw-heartbeat.sh" write "${PIPELINE_JOB_ID:-loop-$$}" \
+        "$SCRIPT_DIR/sw" heartbeat write "${PIPELINE_JOB_ID:-loop-$$}" \
             --pid $$ \
             --stage "build" \
             --iteration "$ITERATION" \

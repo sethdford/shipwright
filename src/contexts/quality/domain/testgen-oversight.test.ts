@@ -1,6 +1,8 @@
 import { describe, expect, test } from "bun:test";
 import {
+  buildGateRecord,
   DEFAULT_OVERSIGHT_MEMBERS,
+  parseGateArgs,
   parseReviewSubmission,
   renderOversightMembers,
   renderOversightStats,
@@ -31,5 +33,21 @@ describe("oversight domain", () => {
     );
     expect(rec?.pr).toBe("42");
     expect(renderOversightStats(rec ? [rec] : [])).toContain("Total Reviews: 1");
+  });
+
+  test("parses gate arguments and builds approved/rejected verdicts", () => {
+    const okArgs = parseGateArgs([
+      "--diff",
+      "/tmp/a.patch",
+      "--description",
+      "Review",
+      "--reject-if",
+      "",
+    ]);
+    expect(okArgs.error).toBeUndefined();
+    expect(buildGateRecord(okArgs, "rev-2", "2026-12-19T00:00:00Z").status).toBe("approved");
+    const rejArgs = parseGateArgs(["--diff", "/tmp/a.patch", "--reject-if", "2 critical findings"]);
+    expect(buildGateRecord(rejArgs, "rev-3", "2026-12-19T00:00:00Z").status).toBe("rejected");
+    expect(parseGateArgs(["--unknown"]).error).toContain("Unknown option");
   });
 });

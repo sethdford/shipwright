@@ -46,10 +46,49 @@ export function renderOversightHelp(): string {
     "  members                             List or initialize oversight board members",
     "  config show                         Show or initialize board quorum config",
     "  review --pr <N> --description <T>   Submit a PR for board oversight review",
+    "  gate --diff <file> [options]        Evaluate pipeline review/merge gate verdict",
     "  stats                               Show oversight board review statistics",
     "  history                             Show completed oversight review history",
     "  help                                Show this help message",
   ].join("\n");
+}
+
+export interface OversightGateInput {
+  readonly diffFile: string;
+  readonly description: string;
+  readonly rejectIf: string;
+  readonly help?: boolean;
+  readonly error?: string;
+}
+
+export function parseGateArgs(args: readonly string[]): OversightGateInput {
+  let diffFile = "";
+  let description = "";
+  let rejectIf = "";
+  for (let i = 0; i < args.length; i++) {
+    const a = args[i] ?? "";
+    if (a === "-h" || a === "--help") return { diffFile, description, rejectIf, help: true };
+    if (a === "--diff" && args[i + 1] !== undefined) diffFile = String(args[++i]);
+    else if (a === "--description" && args[i + 1] !== undefined) description = String(args[++i]);
+    else if (a === "--reject-if" && args[i + 1] !== undefined) rejectIf = String(args[++i]);
+    else return { diffFile, description, rejectIf, error: `Unknown option: ${a}` };
+  }
+  return { diffFile, description, rejectIf };
+}
+
+export function buildGateRecord(
+  input: OversightGateInput,
+  id: string,
+  nowIso: string,
+): OversightReviewRecord {
+  const status = input.rejectIf.trim().length > 0 ? "rejected" : "approved";
+  return {
+    id,
+    pr: "0",
+    description: input.description || `Gate review for ${input.diffFile}`,
+    status,
+    created_at: nowIso,
+  };
 }
 
 export function parseReviewSubmission(
