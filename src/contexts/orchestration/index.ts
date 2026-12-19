@@ -38,6 +38,7 @@ export {
   WORKER_LEASE_MS,
   type WorkerLoopState,
 } from "./application/daemon-worker";
+export * from "./application/enqueue-github-event";
 export { runFix } from "./application/fix";
 export { runFleet } from "./application/fleet";
 export {
@@ -217,6 +218,7 @@ export {
   reviewWip,
   type WipVerdict,
 } from "./domain/flow";
+export * from "./domain/github-event-intake";
 export {
   DEFAULT_INTAKE_POLICY,
   describeIntake,

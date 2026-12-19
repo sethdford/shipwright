@@ -95,6 +95,8 @@ export const PUBLIC_MUTATIONS: readonly RouteRule[] = [
   rule("POST", /^\/auth\/logout$/, "read"),
   rule("POST", /^\/api\/join$/, "read"),
   rule("POST", /^\/api\/team\/invite\/verify$/, "read"),
+  // GitHub webhooks authenticate via X-Hub-Signature-256 HMAC-SHA256 (fail closed with 401).
+  rule("POST", /^\/api\/webhook\/github$/, "read"),
 ];
 
 const matches = (rules: readonly RouteRule[], method: string, pathname: string) =>

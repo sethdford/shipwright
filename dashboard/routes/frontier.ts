@@ -3,6 +3,7 @@ import { CORS_HEADERS } from "../middleware/constants.js";
 import { createA2AStreamResponse, dispatchA2ARpc } from "../services/a2a-tasks.js";
 import { buildDashboardAgentCard, loadModelRoiSummary } from "../services/frontier.js";
 import { loadFrontierControlSummary } from "../services/frontier-control.js";
+import { ingestGitHubWebhook } from "../services/github-webhook-ingest.js";
 import {
   createTraceStreamResponse,
   listHitlActions,
@@ -31,13 +32,25 @@ async function readJsonBody(req: Request): Promise<unknown> {
   }
 }
 
+async function handleGitHubWebhookPost(req: Request, home: string): Promise<Response> {
+  const res = ingestGitHubWebhook({
+    home,
+    rawBody: await req.text(),
+    eventType: req.headers.get("x-github-event") ?? "",
+    deliveryId: req.headers.get("x-github-delivery") ?? "",
+    signature: req.headers.get("x-hub-signature-256") ?? "",
+  });
+  return jsonResponse(res.body, res.status);
+}
+
 async function handleFrontierPost(
   req: Request,
   url: URL,
   env: { home: string; version?: string },
 ): Promise<Response | null> {
+  if (req.method !== "POST") return null;
   const { pathname } = url;
-  if (req.method === "POST" && pathname === "/a2a") {
+  if (pathname === "/a2a") {
     const body = await readJsonBody(req);
     if (body && typeof body === "object" && (body as { method?: unknown }).method === "tasks/sendSubscribe") {
       return createA2AStreamResponse(body, { home: env.home, origin: url.origin, version: env.version }, CORS_HEADERS);
@@ -45,20 +58,16 @@ async function handleFrontierPost(
     const { status, payload } = dispatchA2ARpc(body, { home: env.home, origin: url.origin, version: env.version });
     return jsonResponse(payload, status);
   }
-  if (req.method === "POST" && pathname === "/api/frontier/hitl") {
+  if (pathname === "/api/frontier/hitl") {
     const parsed = validateHitlRequest(await readJsonBody(req));
-    if (!parsed.ok) return jsonResponse({ error: parsed.error }, 400);
-    return jsonResponse(recordHitlAction(env.home, parsed), 201);
+    return parsed.ok ? jsonResponse(recordHitlAction(env.home, parsed), 201) : jsonResponse({ error: parsed.error }, 400);
   }
-  if (req.method === "POST" && pathname === "/api/otlp/v1/traces") {
-    const body = await readJsonBody(req);
+  if (pathname === "/api/otlp/v1/traces") {
     const slo = Number(url.searchParams.get("slo") ?? process.env.SHIPWRIGHT_CANARY_SLO_ERROR_PCT ?? 5) || 5;
-    return jsonResponse(ingestOtlpTraces(env.home, body, slo), 202);
+    return jsonResponse(ingestOtlpTraces(env.home, await readJsonBody(req), slo), 202);
   }
-  if (req.method === "POST" && pathname === "/api/sre/trigger") {
-    const body = await readJsonBody(req);
-    return jsonResponse(triggerSreIncident(env.home, body), 202);
-  }
+  if (pathname === "/api/sre/trigger") return jsonResponse(triggerSreIncident(env.home, await readJsonBody(req)), 202);
+  if (pathname === "/api/webhook/github") return handleGitHubWebhookPost(req, env.home);
   return null;
 }
 
