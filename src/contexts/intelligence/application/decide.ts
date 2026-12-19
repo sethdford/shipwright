@@ -150,11 +150,20 @@ async function handleHaltResumeStatus(
     return 0;
   }
   const halted = await ws.exists(haltPath(ws));
+  const today = new Date().toISOString().slice(0, 10);
+  const rawLog = await ws.readText(`${ws.home}/.shipwright/decisions/daily-log-${today}.jsonl`);
+  const todayCount = rawLog?.trim() ? rawLog.trim().split("\n").length : 0;
   io.out(
     [
       `Decision Engine Status: ${halted ? "halted" : "active"}`,
-      "Decisions today: 0",
+      `Decisions today: ${todayCount}`,
       "Budget: within daily limit",
+      "Scoring Weights:",
+      "  Impact:     0.30",
+      "  Urgency:    0.25",
+      "  Effort:     0.15",
+      "  Confidence: 0.15",
+      "  Risk:       0.15",
     ].join("\n"),
   );
   return 0;
