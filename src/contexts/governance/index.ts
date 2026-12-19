@@ -8,6 +8,7 @@ export {
 export { type ImmuneIO, runImmune } from "./application/immune";
 export { classifyRuns, type MinedDraft, mineDrafts, type RunLog } from "./application/learn";
 export * from "./domain/action-verifier";
+export * from "./domain/bft-specguard";
 export {
   BRIEF_LIMITS,
   buildChecklist,

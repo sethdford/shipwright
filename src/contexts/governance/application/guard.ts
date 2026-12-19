@@ -9,22 +9,29 @@ import {
   verifyAgentAction,
 } from "../domain/action-verifier";
 
+import {
+  type DeterministicCheck,
+  evaluateBftSpecGuard,
+  type LlmJudgeVote,
+} from "../domain/bft-specguard";
+
 export interface GuardIO {
   out(line: string): void;
   err(line: string): void;
 }
 
 const HELP_TEXT = [
-  "shipwright guard — RefineAct Pre-Execution Runtime Action Verifier",
+  "shipwright guard — RefineAct Runtime Action Verifier & BFT-SpecGuard Arbiter",
   "",
   "USAGE",
   "  shipwright guard check --kind <write|delete|shell|http|git> --target <path> [--lines N] [--content STR] [--json]",
   "  shipwright guard simulate --trace <actions.json> [--json]",
+  "  shipwright guard bft [--llm-approve N] [--llm-reject N] [--rho 0.7] [--det-pass name] [--det-fail name] [--json]",
   "  shipwright guard policy [--json]",
   "",
   "EXIT CODES",
-  "  0  Action(s) ALLOWED",
-  "  2  Action(s) DENIED or ESCALATED by safety automaton",
+  "  0  Action(s) ALLOWED / APPROVED",
+  "  2  Action(s) DENIED, ESCALATED, VETOED, or REJECTED",
 ].join("\n");
 
 function flagVal(args: readonly string[], flag: string): string | undefined {
@@ -119,6 +126,70 @@ async function handleSimulate(
   return report.clean ? 0 : 2;
 }
 
+function flagValues(args: readonly string[], flag: string): string[] {
+  const out: string[] = [];
+  for (let i = 0; i < args.length; i++) {
+    const next = args[i + 1];
+    if (args[i] === flag && next) out.push(next);
+  }
+  return out;
+}
+
+function numFlag(args: readonly string[], flag: string, fallback: number): number {
+  const v = Number(flagVal(args, flag));
+  return Number.isFinite(v) ? v : fallback;
+}
+
+function parseBftInput(args: readonly string[]) {
+  const approveCount = Math.max(0, Math.floor(numFlag(args, "--llm-approve", 3)));
+  const rejectCount = Math.max(0, Math.floor(numFlag(args, "--llm-reject", 0)));
+  const llmVotes: LlmJudgeVote[] = [
+    ...Array.from({ length: approveCount }, (_, i) => ({
+      judgeId: `llm-a${i + 1}`,
+      approve: true,
+    })),
+    ...Array.from({ length: rejectCount }, (_, i) => ({
+      judgeId: `llm-r${i + 1}`,
+      approve: false,
+    })),
+  ];
+  const deterministicChecks: DeterministicCheck[] = [
+    ...flagValues(args, "--det-pass").map((name) => ({ name, passed: true })),
+    ...flagValues(args, "--det-fail").map((name) => ({ name, passed: false })),
+  ];
+  return {
+    deterministicChecks,
+    llmVotes,
+    judgeCorrelationRho: numFlag(args, "--rho", 0.7),
+    cheatGain: numFlag(args, "--cheat-gain", 10),
+    detectionProb: numFlag(args, "--detect-prob", 0.5),
+    slashPenalty: numFlag(args, "--slash", 35),
+  };
+}
+
+async function handleBft(
+  args: readonly string[],
+  json: boolean,
+  io: GuardIO,
+  ws?: WorkspaceStore,
+): Promise<number> {
+  const result = evaluateBftSpecGuard(parseBftInput(args));
+  await appendGuardAudit(ws, {
+    command: "bft",
+    decision: result.verdict === "approved" ? "allow" : "deny",
+    verdict: result.verdict,
+    deterministicVetoedBy: result.deterministicVetoedBy,
+    effectiveIndependentJudges: result.effectiveIndependentJudges,
+    reason: result.reason,
+  });
+  io.out(
+    json
+      ? JSON.stringify(result, null, 2)
+      : `guard bft [${result.verdict.toUpperCase()}]: ${result.reason}`,
+  );
+  return result.verdict === "approved" ? 0 : 2;
+}
+
 export async function runGuard(
   args: readonly string[],
   files: FileReader,
@@ -142,6 +213,7 @@ export async function runGuard(
   }
   if (sub === "check") return handleCheck(args.slice(1), json, io, ws);
   if (sub === "simulate") return handleSimulate(args.slice(1), json, files, io, ws);
+  if (sub === "bft") return handleBft(args.slice(1), json, io, ws);
   io.err(`✗ Unknown guard subcommand: ${sub}`);
   return 1;
 }
