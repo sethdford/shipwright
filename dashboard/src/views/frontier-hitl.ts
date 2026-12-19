@@ -5,7 +5,7 @@ export function renderHitlAndTraceCard(): string {
     `<div class="frontier-card frontier-wide" data-autonomy-v5="1">` +
     `<div class="frontier-card-head"><h3>v5.0 AI-Led Autonomy Command</h3>` +
     `<span class="frontier-pill" data-tone="ok" id="v5-maturity-badge">Level 5 Factory</span></div>` +
-    `<div id="v5-pillars-grid" class="frontier-meta">Loading v5 formal proofs, SRE triggers, spec-sync, immune &amp; merge-train…</div></div>` +
+    `<div id="v5-pillars-grid" class="frontier-meta" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(250px,1fr));gap:8px;margin-top:8px">Loading v5 formal proofs, SRE triggers, spec-sync, immune &amp; merge-train…</div></div>` +
     `<div class="frontier-card frontier-wide" data-hitl-panel="1">` +
     `<div class="frontier-card-head"><h3>Interactive HITL Governance &amp; Live Agent Trace</h3>` +
     `<span class="frontier-pill" data-tone="ok" id="hitl-stream-badge">SSE Live</span></div>` +
@@ -21,6 +21,17 @@ export function renderHitlAndTraceCard(): string {
   );
 }
 
+function renderV5PillarTile(p: Record<string, unknown>): string {
+  const label = escapeHtml(String(p.label ?? ""));
+  const detail = escapeHtml(String(p.detail ?? ""));
+  return (
+    `<div style="display:flex;flex-direction:column;gap:2px;padding:8px 10px;border-radius:8px;border:1px solid var(--border);background:var(--surface-2,rgba(255,255,255,0.03))">` +
+    `<span style="font-size:12px;font-weight:600;color:var(--ok,#4ade80)">✓ ${label}</span>` +
+    `<span style="font-size:11px;color:var(--text-muted);line-height:1.35">${detail}</span>` +
+    `</div>`
+  );
+}
+
 function hydrateAutonomyV5(root: HTMLElement): void {
   const badge = root.querySelector<HTMLElement>("#v5-maturity-badge");
   const grid = root.querySelector<HTMLElement>("#v5-pillars-grid");
@@ -31,12 +42,7 @@ function hydrateAutonomyV5(root: HTMLElement): void {
       if (!data) return;
       if (badge) badge.textContent = `Level ${String(data.maturityLevel ?? 5)} (${String(data.scorePct ?? 100)}%)`;
       const pillars = Array.isArray(data.pillars) ? (data.pillars as Array<Record<string, unknown>>) : [];
-      grid.innerHTML = pillars
-        .map(
-          (p) =>
-            `<span class="frontier-pill" data-tone="ok">${escapeHtml(String(p.label ?? ""))}: ${escapeHtml(String(p.detail ?? ""))}</span>`,
-        )
-        .join(" ");
+      grid.innerHTML = pillars.map(renderV5PillarTile).join("");
     })
     .catch(() => {
       /* keep fallback text */

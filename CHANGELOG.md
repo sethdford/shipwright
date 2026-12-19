@@ -7,6 +7,27 @@ Versioning follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ---
 
+## [5.0.0] — 2026-12-19
+
+Shipwright 5.0 delivers **Level 5 AI-Led Autonomous Software Factory** capabilities: neuro-symbolic formal verification (Z3 SMT-LIB2 + optional Anthropic Rattle/AnTT backend & JSON-IPC bridge), closed-loop SRE self-healing, AI Architect spec-code drift detection, an architectural immune system, speculative merge trains with Merkle agent-transcript provenance, anti-gaming worktree scrubbing, live M3 Postgres durability, and 80/100 commands ported to TypeScript.
+
+### Features
+
+- **Neuro-Symbolic Formal Verification (`shipwright prove`)** ([#8935](https://github.com/sethdford/shipwright/pull/8935), [#8941](https://github.com/sethdford/shipwright/pull/8941), ADR-0027, ADR-0028): verifies SMT-LIB2 invariants via live Z3 (`unsat` proofs, exit `2` on counterexamples) and supports optional Anthropic Rattle/AnTT verification (`--backend auto|z3|rattle`) with a process-isolated TypeScript JSON-IPC sidecar bridge and proof-cheating diff audit.
+- **Closed-Loop Autonomous SRE (`shipwright sre` & `/api/sre/trigger`)** ([#8936](https://github.com/sethdford/shipwright/pull/8936), [#8942](https://github.com/sethdford/shipwright/pull/8942)): ingests OTLP/Sentry/PagerDuty/canary alerts, deduplicates and classifies P0–P3 incidents, plans reversible mitigations, and idempotently enqueues P0/P1 remediation intents.
+- **AI Architect & Spec-Code Sync (`shipwright lead`, `spec-sync`)** ([#8937](https://github.com/sethdford/shipwright/pull/8937)): decomposes goals into parallel DAG work packages with ownership and cost budgets and detects bidirectional spec-code drift (exit `2` on drift).
+- **Architectural Immune System (`shipwright immune`)** ([#8938](https://github.com/sethdford/shipwright/pull/8938)): compiles prose policies into `ast-grep` rules + tests and scores repository architectural entropy.
+- **Speculative Merge Train, Merkle Transcript Provenance & Anti-Gaming Worktrees (`shipwright merge-train`)** ([#8939](https://github.com/sethdford/shipwright/pull/8939), [#8942](https://github.com/sethdford/shipwright/pull/8942)): plans bisectable speculative merge batches, commits Merkle roots of agent tool-call transcripts into `ProofReceipt` + PR bodies, and automatically scrubs worktree git history on agent workspace creation.
+- **M3 Postgres Durability, Frontier Control Plane Studio & v5.0 Autonomy Command** ([#8912](https://github.com/sethdford/shipwright/pull/8912), [#8920](https://github.com/sethdford/shipwright/pull/8920), [#8940](https://github.com/sethdford/shipwright/pull/8940)): live Postgres 16 M3 durability, interactive HITL governance & SSE trace streaming, A2A v1.0 task server, Shipwright MCP server, Sigstore keyless OIDC attestations, and the `v5.0 AI-Led Autonomy Command` scorecard.
+- **TypeScript Migration Milestone (`80/100` commands, `51/51` parity-green)** ([#8943](https://github.com/sethdford/shipwright/pull/8943), [#8944](https://github.com/sethdford/shipwright/pull/8944)): ported `heartbeat`, `checkpoint`, and 49 additional commands with full parity suites.
+
+### Architecture & CI
+
+- **Dashboard Monolith Decomposition** ([#8934](https://github.com/sethdford/shipwright/pull/8934), [#8945](https://github.com/sethdford/shipwright/pull/8945)): extracted modular services (`fleet-readers`, `fleet-slices`, `pipeline-detail`, `autonomy-scorecard`, `sre-triggers`, `hitl-control`, `postgres-durability-reader`), cutting `dashboard/server.ts` by 429+ LOC and removing 6 of 7 oversized functions from `tools/arch/arch-baseline.json`.
+- **Live Z3 + Postgres 16 CI Verification**: `.github/workflows/m3-postgres-e2e.yml` installs Z3 and runs live M3 Postgres durability + Frontier v5.0 E2E on `main`.
+
+---
+
 ## [4.1.0] — 2026-11-26
 
 Shipwright 4.1 makes agent output untrusted by default, adds a proof engine (scorecard, learned

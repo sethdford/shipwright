@@ -760,7 +760,7 @@ shipwright mcp-server [--list] [--describe] [--once '<json-rpc>']
 Persistent repo & cross-repo learning, patterns, and stage context injection
 
 ```text
-shipwright memory v4.1.0 — Persistent Learning & Context System
+shipwright memory v5.0.0 — Persistent Learning & Context System
 
 USAGE
   shipwright memory <command> [options]

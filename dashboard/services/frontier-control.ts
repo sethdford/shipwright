@@ -226,7 +226,7 @@ function buildEvolution(home: string, roi: ReturnType<typeof loadModelRoiSummary
 export function loadFrontierControlSummary(
   home: string,
   origin: string,
-  version = "4.1.0",
+  version = "5.0.0",
   now = new Date(),
 ): FrontierControlSummary {
   const roi = loadModelRoiSummary(home, 30, now);

@@ -12,7 +12,7 @@
 <p align="center">
   <a href="https://github.com/sethdford/shipwright/actions/workflows/test.yml"><img src="https://github.com/sethdford/shipwright/actions/workflows/test.yml/badge.svg" alt="Tests"></a>
   <a href="https://github.com/sethdford/shipwright/actions/workflows/shipwright-pipeline.yml"><img src="https://github.com/sethdford/shipwright/actions/workflows/shipwright-pipeline.yml/badge.svg" alt="Pipeline"></a>
-  <img src="https://img.shields.io/badge/version-4.1.0-00d4ff?style=flat-square" alt="v4.1.0">
+  <img src="https://img.shields.io/badge/version-5.0.0-00d4ff?style=flat-square" alt="v5.0.0">
   <img src="https://img.shields.io/badge/tests-3%2C359_TS_%26_Playwright-4ade80?style=flat-square" alt="3,359 TS & Playwright tests">
   <img src="https://img.shields.io/badge/runtime-TypeScript_%2B_Bun-00d4ff?style=flat-square" alt="TypeScript + Bun">
   <img src="https://img.shields.io/badge/protocol-A2A_v1.0-8b5cf6?style=flat-square" alt="A2A v1.0">
