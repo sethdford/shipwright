@@ -566,9 +566,7 @@ main() {
         resume) run_ts resume "$@" ;;
         paused) run_ts paused "$@" ;;
         budget) run_ts budget "$@" ;;
-        intake)
-            run_ts intake "$@"
-            ;;
+        intake) run_ts intake "$@" ;;
         gates)
             run_ts gates "$@"
             ;;
@@ -598,6 +596,7 @@ main() {
         a2a) run_ts a2a "$@" ;;
         prove) run_ts prove "$@" ;;
         sre) run_ts sre "$@" ;;
+        lead|spec-sync) run_ts lead "$@" ;;
         otel-compile) run_ts otel-compile "$@" ;;
         *)
             error "Unknown command: ${cmd}"

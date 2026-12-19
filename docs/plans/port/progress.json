@@ -1164,5 +1164,16 @@
     "parity": null,
     "status": "ts-native",
     "notes": "New (v5.0 Wave E2): Autonomous SRE & Universal Event Trigger loop (OTLP SLO, PagerDuty, GitHub CI, CVE, Webhook) with reversible mitigation and holdout repro synthesis."
+  },
+  {
+    "command": "lead",
+    "aliases": [
+      "spec-sync"
+    ],
+    "script": "ts-native",
+    "context": "planning",
+    "parity": null,
+    "status": "ts-native",
+    "notes": "New (v5.0 Wave E3): AI Architect/Product Lead decomposing goals into codebase-grounded ExecutableSpecDags with HITL approval checkpoints and bidirectional spec-code drift detection."
   }
 ]

@@ -16,9 +16,11 @@ export {
   lockTests,
   verifyGreen,
 } from "./application/gate";
+export { type LeadIO, runLead } from "./application/lead";
 export { runSpecCheck, type SpecCheckIO } from "./application/spec-check";
 export { runTriage, type TriageRunOutcome } from "./application/triage";
 export { extractBlocks, MANIFEST_LABEL, parseAnswer } from "./domain/agent-output";
+export * from "./domain/ai-lead";
 export {
   analyzeCriticalPath,
   type CriticalPathResult,
