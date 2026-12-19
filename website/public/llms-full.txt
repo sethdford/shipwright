@@ -6627,6 +6627,14 @@ EXAMPLES
   shipwright budget check --estimate 2.50
 ```
 
+## `checkpoint`
+
+Save and restore mid-stage pipeline checkpoints & Claude resume context
+
+```text
+shipwright checkpoint <save|restore|list|clear|expire|save-context|restore-context> [options]
+```
+
 ## `checks`
 
 Native GitHub Checks API integration (check runs and annotations)
@@ -7031,6 +7039,14 @@ EXIT CODES
   3  propose: already covered; reflect: nothing to do; promote: retired
 ```
 
+## `heartbeat`
+
+File-based agent heartbeat protocol — write, check, list, clear
+
+```text
+shipwright heartbeat <write|check|list|clear> [job-id] [options]
+```
+
 ## `hello`
 
 Print hello world (CLI smoke test)
@@ -7159,7 +7175,7 @@ shipwright mcp-server [--list] [--describe] [--once '<json-rpc>']
 Persistent repo & cross-repo learning, patterns, and stage context injection
 
 ```text
-shipwright memory v4.1.0 — Persistent Learning & Context System
+shipwright memory v5.0.0 — Persistent Learning & Context System
 
 USAGE
   shipwright memory <command> [options]

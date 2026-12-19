@@ -23,7 +23,7 @@ export type McpToolHandler = (args: Record<string, unknown>) => Promise<unknown>
 export const SHIPWRIGHT_MCP_PROTOCOL_VERSION = "2025-03-26";
 export const SHIPWRIGHT_MCP_SERVER_INFO = {
   name: "shipwright-mcp",
-  version: "4.1.0",
+  version: "5.0.0",
 } as const;
 
 export const SHIPWRIGHT_MCP_TOOLS: readonly McpToolSpec[] = [

@@ -6,7 +6,7 @@ export const memoryCommand: Command = {
   name: "memory",
   aliases: [],
   summary: "Persistent repo & cross-repo learning, patterns, and stage context injection",
-  usage: renderMemoryHelp("4.1.0").trimEnd(),
+  usage: renderMemoryHelp("5.0.0").trimEnd(),
   async run(args, ctx) {
     const outcome = await runMemory(args, ctx.memory(), ctx.version);
     if (outcome.stdout) ctx.io.out(outcome.stdout.replace(/\n$/, ""));

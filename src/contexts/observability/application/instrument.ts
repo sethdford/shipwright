@@ -14,7 +14,7 @@ interface ActiveRun {
 }
 
 const HELP_TEXT = [
-  "shipwright instrument v4.1.0 — Pipeline instrumentation & telemetry recorder",
+  "shipwright instrument v5.0.0 — Pipeline instrumentation & telemetry recorder",
   "",
   "USAGE: shipwright instrument <command> [options]",
   "",

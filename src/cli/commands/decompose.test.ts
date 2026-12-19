@@ -26,7 +26,7 @@ describe("decompose CLI command", () => {
 
     expect(await decomposeCommand.run(["help"], ctx)).toBe(0);
     expect(await decomposeCommand.run(["--version"], ctx)).toBe(0);
-    expect(io.outLines.at(-1)).toContain("4.1.0");
+    expect(io.outLines.at(-1)).toContain("5.0.0");
 
     expect(await decomposeCommand.run(["bogus"], ctx)).toBe(1);
     expect(await decomposeCommand.run(["analyze"], ctx)).toBe(1);

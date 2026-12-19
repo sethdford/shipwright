@@ -169,7 +169,7 @@ export function commandContext(
 ): CommandContext {
   return {
     io,
-    version: "4.1.0",
+    version: "5.0.0",
     env,
     safety: given(safety, "safety ports"),
     files: given(files, "a file reader"),

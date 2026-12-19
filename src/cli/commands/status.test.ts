@@ -41,7 +41,7 @@ describe("status CLI command", () => {
     const ctxJson = commandContext(ioJson, undefined, {}, undefined, { observability: fakeObs() });
     expect(await statusCommand.run(["--json"], ctxJson)).toBe(0);
     const parsed = JSON.parse(ioJson.outLines.join("\n"));
-    expect(parsed.version).toBe("4.1.0");
+    expect(parsed.version).toBe("5.0.0");
     expect(parsed.daemon).toBeNull();
 
     const ioBad = captureIO();

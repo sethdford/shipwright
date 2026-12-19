@@ -187,7 +187,7 @@ export function loadModelRoiSummary(home: string, windowDays: number, now = new 
   };
 }
 
-export function buildDashboardAgentCard(origin: string, version = "4.1.0") {
+export function buildDashboardAgentCard(origin: string, version = "5.0.0") {
   const baseUrl = origin.replace(/\/+$/, "");
   const core = {
     protocolVersion: "1.0.0",
