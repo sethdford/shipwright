@@ -35,6 +35,7 @@ export { type RedteamIO, runRedteam } from "./application/redteam";
 export { type RegressionIO, runRegression } from "./application/regression";
 export { type ReviewRerunIO, runReviewRerun } from "./application/review-rerun";
 export { buildScorecard, type ScorecardReport } from "./application/scorecard";
+export { runSynthesizedProof } from "./application/spec-synth";
 export { runTestgen, type TestgenIO, type TestgenPort } from "./application/testgen";
 export type { LabelSummary } from "./application/verifier-labels";
 export {
@@ -209,6 +210,16 @@ export {
   type Scorecard,
   type ScorecardConfig,
 } from "./domain/scorecard";
+export {
+  type ExtractedFunctionSpec,
+  type ExtractedParam,
+  extractFunctionSpecs,
+  type ProofSearchNode,
+  refineObligationFromCounterexample,
+  type SynthesizedProofReport,
+  type SynthesizedSpecBundle,
+  synthesizeSpecsForSource,
+} from "./domain/spec-synth";
 export * from "./domain/supply-chain";
 export {
   analyzeFileCoverage,

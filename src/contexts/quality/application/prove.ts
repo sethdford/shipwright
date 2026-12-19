@@ -22,6 +22,8 @@ import {
   type RattleRunVerdict,
 } from "../domain/rattle-prover";
 
+import { runSynthesizedProof } from "./spec-synth";
+
 export interface ProveIO {
   out(line: string): void;
   err(line: string): void;
@@ -33,6 +35,7 @@ const HELP_TEXT = [
   "USAGE",
   "  shipwright prove --preset <durability-fencing|budget-cap|trust-tier|all> [--out <cert.json>] [--json]",
   "  shipwright prove --file <path.smt2|spec.md|file.ts|lib.rt> [--backend auto|z3|rattle] [--out <cert.json>] [--json]",
+  "  shipwright prove --synthesize <source.ts> [--out <cert.json>] [--json]",
   "  shipwright prove --backend rattle --file <lib.rt> [--target //pkg:name] [--audit-diff <patch>] [--contracts-only] [--json]",
   "",
   "EXIT CODES",
@@ -189,6 +192,30 @@ function renderSummary(cert: FormalProofCertificate, json: boolean, io: ProveIO)
   }
 }
 
+async function handleSynthesizeMode(
+  target: string,
+  args: readonly string[],
+  ws: WorkspaceStore,
+  io: ProveIO,
+): Promise<number> {
+  const res = await runSynthesizedProof(target, ws);
+  if (!res.report) {
+    io.err(`✗ ${res.error ?? "spec synthesis failed"}`);
+    return 1;
+  }
+  const outPath = flagValue(args, "--out");
+  if (outPath) await ws.writeText(outPath, `${JSON.stringify(res.report, null, 2)}\n`);
+  if (args.includes("--json")) {
+    io.out(JSON.stringify(res.report, null, 2));
+  } else {
+    io.out(
+      `shipwright prove --synthesize ${res.report.sourcePath}: ${res.report.certificate.verdict.toUpperCase()} (${res.report.functionsAnalyzed} fn(s), ${res.report.certificate.proved}/${res.report.obligationsGenerated} proved in ${res.report.searchIterations} search step(s))`,
+    );
+  }
+  if (res.report.certificate.verdict === "proved") return 0;
+  return res.report.certificate.verdict === "counterexample" ? 2 : 1;
+}
+
 export async function runProve(
   args: readonly string[],
   ws: WorkspaceStore,
@@ -198,6 +225,8 @@ export async function runProve(
     io.out(HELP_TEXT);
     return 0;
   }
+  const synthTarget = flagValue(args, "--synthesize");
+  if (synthTarget) return handleSynthesizeMode(synthTarget, args, ws, io);
   if (resolveBackend(args) === "rattle") return runRattleProve(args, ws, io);
   const obligations = await loadObligations(args, ws, io);
   if (!obligations) return 1;
