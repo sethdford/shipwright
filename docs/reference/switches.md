@@ -1,6 +1,6 @@
 # Pipeline switches and ablation arms
 
-Every behaviour added by ADR-0005 to ADR-0030 can be turned off or changed with an environment
+Every behaviour added by ADR-0005 to ADR-0031 can be turned off or changed with an environment
 variable, and most also with a pipeline-config key or a flag. This page lists them with their
 defaults and where they are read.
 
@@ -77,7 +77,7 @@ then the default.** The pipeline config is the template JSON the run uses (`PIPE
 | `SHIPWRIGHT_BENCH_BIN`         | `<repo>/scripts/sw` | The `shipwright` binary the benchmark's `shipwright` arm runs.                                                                                                                                                        | `src/adapters/bench/bench-factory.ts`          |
 | `SW_LEGACY_MODEL_ROUTING`      | retired (#8813)     | Retired. All model selection and mid-loop escalation now route through TS `shipwright route`.                                                                                                                         | `scripts/lib/pipeline-router.sh`               |
 
-## Multi-model, formal proofs, attestations & canary (v5.0–v6.0)
+## Multi-model, formal proofs, attestations, webhooks & canary (v5.0–v7.0)
 
 | Variable                            | Default     | Effect                                                                                                                                                    | Read in                                             |
 | ----------------------------------- | ----------- | --------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------- |
@@ -89,7 +89,8 @@ then the default.** The pipeline config is the template JSON the run uses (`PIPE
 | `SHIPWRIGHT_OIDC_TOKEN`, `SHIPWRIGHT_FULCIO_URL`, `SHIPWRIGHT_REKOR_URL` | unset | Keyless Sigstore OIDC JWT + Fulcio/Rekor endpoints for `shipwright trust sign --sigstore` (ADR-0026).                                       | `src/adapters/delivery/sigstore-adapter.ts`         |
 | `SHIPWRIGHT_PROOF`                  | `auto`      | Controls run-the-app proof execution (`auto`, `on`, `off`; ADR-0019).                                                                                     | `src/adapters/quality/`                             |
 | `SHIPWRIGHT_ANTIGAMING_SCRUB`       | `1`         | Scrubs git history when creating disposable agent worktrees so agents cannot inspect prior commits or holdouts (ADR-0027).                                | `src/adapters/delivery/`                            |
-| `SHIPWRIGHT_CANARY_SLO_ERROR_PCT`   | `5`         | Error-rate threshold (%) for `POST /api/otlp/v1/traces` autonomous canary SLO rollback (ADR-0026).                                                        | `dashboard/services/otlp-ingest.ts`                 |
+| `SHIPWRIGHT_CANARY_SLO_ERROR_PCT`   | `5`         | Error-rate threshold (%) for `POST /api/otlp/v1/traces` autonomous canary SLO rollback (ADR-0026, ADR-0031).                                              | `dashboard/services/otlp-ingest.ts`                 |
+| `SHIPWRIGHT_GITHUB_WEBHOOK_SECRET`  | unset       | HMAC-SHA256 secret verifying `X-Hub-Signature-256` on `POST /api/webhook/github` before enqueueing into durable `WorkQueue` (fail-closed if unset, `#8825`). | `dashboard/services/github-webhook-ingest.ts`       |
 | `SHIPWRIGHT_DASHBOARD_PORT`         | `8767`      | HTTP port for the Control Plane Studio dashboard server.                                                                                                  | `dashboard/server.ts`                               |
 | `SW_DASHBOARD_ORIGINS`              | loopback    | Comma-separated allowed CORS/WebSocket origins for an exposed dashboard (`docs/dashboard-exposure.md`).                                                   | `dashboard/services/request-guard.ts`               |
 
@@ -100,6 +101,9 @@ then the default.** The pipeline config is the template JSON the run uses (`PIPE
 | `~/.shipwright/durability.db`                | M1 SQLite durability (`WorkQueue`, `RunJournal`, `Signals`, `SideEffects`)                                                                                                      | CLI, daemon, Control Plane Studio dashboard              |
 | `~/.shipwright/costs.json`                   | every pipeline run (`cost_record`)                                                                                                                                              | `shipwright cost`, `shipwright scorecard`, the dashboard |
 | `~/.shipwright/events.jsonl`                 | `emit_event` (`governance.brief`, `pr.verifier`, `blast_radius.rejected`, `model_decorrelation.decided`, `pipeline.completed`, …)                                              | the dashboard, `shipwright activity`, queue stability    |
+| `~/.shipwright/pcc-latest.json`              | `shipwright pcc verify` (`<250`-LOC PCC merge kernel verdicts & SatisFix coverage, ADR-0031)                                                                                    | `GET /api/frontier/v7`                                   |
+| `~/.shipwright/shadow-latest.json`           | `shipwright shadow replay \| compare` (differential shadow-twin equivalence reports, ADR-0031)                                                                                  | `GET /api/frontier/v7`                                   |
+| `~/.shipwright/canary-latest.json`           | `shipwright canary evaluate` (progressive rollout stage & auto-compiled SLO invariants, ADR-0031)                                                                               | `GET /api/frontier/v7`                                   |
 | `~/.shipwright/mgm-archive.json`             | `shipwright evolve-harness --mode mgm` (cross-lineage genomes + slashed directives)                                                                                             | `evolve-harness`, `GET /api/frontier/v6`                 |
 | `~/.shipwright/guard-audit.jsonl`            | `shipwright guard check \| simulate \| bft` (RefineAct + BFT-SpecGuard verdicts)                                                                                                | `GET /api/frontier/v6`                                   |
 | `~/.shipwright/patchguard-audit.json`        | `shipwright prove --cve <file.ts>` (10-CVE live Z3 verdicts)                                                                                                                    | `GET /api/frontier/v6`                                   |

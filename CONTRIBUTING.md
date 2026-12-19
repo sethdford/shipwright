@@ -1,6 +1,6 @@
 # Contributing to Shipwright
 
-Thanks for contributing! Shipwright v6.0 is a strict **TypeScript-on-Bun modular monolith** organized into **11 Clean Architecture / DDD bounded contexts**, enforced by executable fitness functions (`bun run arch`).
+Thanks for contributing! Shipwright v7.0 is a strict **TypeScript-on-Bun modular monolith** organized into **11 Clean Architecture / DDD bounded contexts** (`119` registered CLI commands), enforced by executable fitness functions (`bun run arch`).
 
 ## Prerequisites
 
@@ -17,10 +17,10 @@ src/
 ├── contexts/<ctx>/index.ts      # Sole public import boundary for each context (F3)
 ├── shared/kernel/               # Result<T, E>, shared ports, durability contracts (types only)
 ├── adapters/                    # Only layer allowed to touch FS, processes, SQLite/Postgres, HTTP, git, Claude SDK (F5, F6)
-└── cli/                         # Thin CLI subcommands wired in src/main.ts
+└── cli/                         # Thin CLI subcommands wired in src/main.ts (119 commands)
 dashboard/                       # Control Plane Studio frontend (dashboard/src/) + modular server routes (dashboard/routes/)
 tools/arch/                      # Executable fitness rules (F1–F12), ast-grep rules, size ratchet
-docs/                            # Architecture docs, ADRs (0001–0030), switches, generated CLI reference
+docs/                            # Architecture docs, ADRs (0001–0031), switches, generated CLI reference
 website/                         # Astro + Starlight documentation site & llms.txt generator
 ```
 
@@ -35,6 +35,8 @@ bun run check:fast
 # Full verification before opening a PR (mirrors CI)
 bun run check
 bun run dashboard:test
+bun run pack:verify   # Clean-room tarball + packaged dashboard (/api/frontier/v7) + Z3 6/6 E2E
+./scripts/sw demo     # 10-stage zero-API-key live self-verification showcase
 ```
 
 ### Formatting & Linting

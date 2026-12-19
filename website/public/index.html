@@ -1990,11 +1990,11 @@
               <svg class="icon"><use href="icons.svg#icon-chart-course" /></svg>
             </div>
             <div class="nautical">Chart the Course</div>
-            <h3>Intake &amp; Planning</h3>
+            <h3>Formal Spec &amp; Z3 Proving</h3>
             <p>
-              The daemon spots a labeled GitHub issue, triages priority, and
-              plots the delivery strategy. Context from past voyages is loaded
-              automatically.
+              Compiles intent or GitHub issues into atomic <code>REQ-NNN</code>
+              specs and proves zero numeric contradictions via live Z3
+              <code>unsat</code>-core checking before spending a single build token.
             </p>
           </div>
           <div class="voyage-step gs-reveal">
@@ -2005,11 +2005,11 @@
               </svg>
             </div>
             <div class="nautical">Assemble the Crew</div>
-            <h3>Agent Team Spawn</h3>
+            <h3>Isolated Agent Teams</h3>
             <p>
-              Specialized agents spin up in parallel — backend, frontend, tests.
-              Each gets their own tmux pane, their own context, their own
-              mission.
+              Specialized agents build inside disposable clones with zero GitHub
+              tokens (F9), RefineAct runtime action guards, and hard
+              model-family decorrelation.
             </p>
           </div>
           <div class="voyage-step gs-reveal">
@@ -2018,11 +2018,11 @@
               <svg class="icon"><use href="icons.svg#icon-set-sail" /></svg>
             </div>
             <div class="nautical">Set Sail</div>
-            <h3>Build &amp; Self-Heal</h3>
+            <h3>Build &amp; SatisFix 100%</h3>
             <p>
-              Agents build autonomously with compound quality loops — lint,
-              typecheck, test, fix, repeat. If something breaks, they read the
-              errors and try again.
+              Compound quality loops run lint, typecheck, diff-scoped mutation,
+              and SatisFix traceability — blocking any silently dropped
+              requirement or skipped test.
             </p>
           </div>
           <div class="voyage-step gs-reveal">
@@ -2031,10 +2031,11 @@
               <svg class="icon"><use href="icons.svg#icon-navigate" /></svg>
             </div>
             <div class="nautical">Navigate the Waters</div>
-            <h3>Review &amp; Quality</h3>
+            <h3>Z3 6/6, 10-CVE &amp; Shadow Twin</h3>
             <p>
-              Automated code review, security audit, and test coverage analysis.
-              Quality gates ensure nothing ships that isn't seaworthy.
+              Proves 6/6 built-in safety theorems (incl. <code>PCC-001</code>),
+              blocks PatchGuard 10-CVE exploits, and replays production-like
+              shadow traffic to prove 100% behavioral equivalence.
             </p>
           </div>
           <div class="voyage-step gs-reveal">
@@ -2043,11 +2044,11 @@
               <svg class="icon"><use href="icons.svg#icon-make-port" /></svg>
             </div>
             <div class="nautical">Make Port</div>
-            <h3>PR &amp; Deploy</h3>
+            <h3>&lt;250-LOC PCC Merge</h3>
             <p>
-              A clean PR is created with full context, labels, and reviewers.
-              Deploy adapters push to Vercel, Fly.io, Railway, or Docker. DORA
-              metrics are logged.
+              A zero-dependency 246-LOC PCC kernel verifies all 8 independent
+              proof gates and Review-by-Exception policy — auto-merging pure
+              implementation PRs with signed SLSA receipts.
             </p>
           </div>
           <div class="voyage-step gs-reveal">
@@ -2058,10 +2059,11 @@
               </svg>
             </div>
             <div class="nautical">Watch the Horizon</div>
-            <h3>Monitor &amp; Learn</h3>
+            <h3>Progressive Canary &amp; Auto-Invariant</h3>
             <p>
-              Post-deploy validation confirms health. Persistent memory captures
-              what was learned for the next voyage. The fleet grows smarter.
+              Advances verified changes 1% → 10% → 50% → 100%. Any SLO breach
+              triggers instant rollback and compiles a permanent
+              <code>@smt-invariant</code> + regression holdout.
             </p>
           </div>
         </div>
@@ -2608,20 +2610,29 @@
             <div
               class="install-option"
               onclick="
-                navigator.clipboard.writeText('npm install -g shipwright-cli')
+                navigator.clipboard.writeText('bun add -g @sethdford/shipwright-cli')
               "
             >
-              <span class="install-method">npm</span>
-              <span class="install-code">npm install -g shipwright-cli</span>
+              <span class="install-method">bun</span>
+              <span class="install-code">bun add -g @sethdford/shipwright-cli</span>
             </div>
             <div
               class="install-option"
               onclick="
-                navigator.clipboard.writeText('bun add -g shipwright-cli')
+                navigator.clipboard.writeText('brew install sethdford/shipwright/shipwright')
               "
             >
-              <span class="install-method">bun</span>
-              <span class="install-code">bun add -g shipwright-cli</span>
+              <span class="install-method">brew</span>
+              <span class="install-code">brew install sethdford/shipwright/shipwright</span>
+            </div>
+            <div
+              class="install-option"
+              onclick="
+                navigator.clipboard.writeText('shipwright demo')
+              "
+            >
+              <span class="install-method">prove</span>
+              <span class="install-code">shipwright demo</span>
             </div>
           </div>
         </div>
@@ -2639,7 +2650,13 @@
             <a href="quick-start/">Documentation</a>
           </li>
           <li>
+            <a href="guides/v7-zero-human-review/">v7.0 PCC Kernel</a>
+          </li>
+          <li>
             <a href="guides/dashboard/">Dashboard</a>
+          </li>
+          <li>
+            <a href="llms.txt">llms.txt</a>
           </li>
           <li>
             <a href="https://github.com/sethdford/shipwright" target="_blank"
