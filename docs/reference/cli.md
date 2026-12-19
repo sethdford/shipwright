@@ -347,6 +347,16 @@ COMMANDS
   visualize <file> [fmt]     Render DAG (text or mermaid format)
 ```
 
+## `deploy`
+
+GitHub Deployments inspection, rollback planning and ledger
+
+Aliases: `deploys`, `deployments`
+
+```text
+shipwright deploy <list|latest|status|plan-rollback|record|help>
+```
+
 ## `diff-verify`
 
 Differential behavior prover comparing probe output between base ref and head
@@ -588,6 +598,16 @@ NOTES
 EXAMPLES
   shipwright gates check --retry 0
   shipwright gates check --retry 2 --json
+```
+
+## `github`
+
+Read-only GitHub repository context, CODEOWNERS and TTL cache
+
+Aliases: `gh-context`
+
+```text
+shipwright github <detect-repo|context|contributors|codeowners|protection|security|dependabot|history|blame|actions|cache|help>
 ```
 
 ## `github-app`
@@ -1425,6 +1445,14 @@ End-to-end traceability from issue to commit, PR, pipeline, and deployment
 shipwright trace <show|list|search|export|help> [args]
 ```
 
+## `tracker`
+
+External issue tracker router (Linear, Jira, GitHub)
+
+```text
+shipwright tracker <available|status|notify|describe|init|help>
+```
+
 ## `triage`
 
 Intelligent issue labeling, prioritization, and team recommendation
@@ -1543,6 +1571,14 @@ SIGNALS
   Convergence    (30%)  Error count trend across cycles
   Budget         (20%)  Remaining budget vs burn rate
   Error Maturity (15%)  Unique errors vs total errors
+```
+
+## `webhook`
+
+GitHub Webhook Receiver and event dispatcher
+
+```text
+shipwright webhook <status|secret|stop|logs|setup|test|process|help>
 ```
 
 ## `worktree`

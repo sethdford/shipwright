@@ -480,6 +480,47 @@ echo -e "${DIM}Setting up test environment...${RESET}"
 setup_env
 echo ""
 
+if grep -q "exec bun" "$SCRIPT_DIR/sw-github-deploy.sh" 2>/dev/null; then
+    export HOME="$TEST_TEMP_DIR/home"
+    export PATH="$TEST_TEMP_DIR/bin:$PATH"
+    export ARTIFACTS_DIR="$TEST_TEMP_DIR/repo/.claude/pipeline-artifacts"
+    test_ts_help() {
+        local o; o=$(bash "$SCRIPT_DIR/sw-github-deploy.sh" help 2>&1)
+        [[ "$o" == *"shipwright deploy"* ]]
+    }
+    test_ts_list() {
+        export MOCK_GH_RESPONSE='[{"id":100,"ref":"main","environment":"production"},{"id":101,"ref":"feat","environment":"staging"}]'
+        local o; o=$(bash "$SCRIPT_DIR/sw-github-deploy.sh" list testowner testrepo 2>&1)
+        [[ "$(printf '%s' "$o" | jq 'length')" -eq 2 ]]
+    }
+    test_ts_latest() {
+        export MOCK_GH_RESPONSE='[{"id":200,"ref":"v2.0","environment":"production"}]'
+        local o; o=$(bash "$SCRIPT_DIR/sw-github-deploy.sh" latest testowner testrepo production 2>&1)
+        [[ "$(printf '%s' "$o" | jq -r '.ref')" == "v2.0" ]]
+    }
+    test_ts_plan_rollback() {
+        export MOCK_GH_RESPONSE='[{"id":300,"ref":"v3.0","environment":"production"},{"id":299,"ref":"v2.9","environment":"production"}]'
+        local o; o=$(bash "$SCRIPT_DIR/sw-github-deploy.sh" plan-rollback testowner testrepo production 2>&1)
+        [[ "$(printf '%s' "$o" | jq -r '.target.ref')" == "v2.9" ]]
+    }
+    test_ts_record_and_status() {
+        bash "$SCRIPT_DIR/sw-github-deploy.sh" record 88888 staging main in_progress >/dev/null
+        local o; o=$(bash "$SCRIPT_DIR/sw-github-deploy.sh" status 2>&1)
+        [[ "$(printf '%s' "$o" | jq -r '.deploy_id')" == "88888" ]]
+    }
+    test_ts_no_github() {
+        local o; o=$(NO_GITHUB=true bash "$SCRIPT_DIR/sw-github-deploy.sh" list testowner testrepo 2>&1)
+        [[ "$o" == "[]" ]]
+    }
+    run_test "TS CLI: help" test_ts_help
+    run_test "TS CLI: list parses deployments" test_ts_list
+    run_test "TS CLI: latest returns first deployment" test_ts_latest
+    run_test "TS CLI: plan-rollback selects previous ref" test_ts_plan_rollback
+    run_test "TS CLI: record and status ledger" test_ts_record_and_status
+    run_test "TS CLI: NO_GITHUB returns empty" test_ts_no_github
+    exit "$FAIL"
+fi
+
 # CRUD tests
 echo -e "${PURPLE}${BOLD}Deployment CRUD${RESET}"
 run_test "gh_deploy_create: returns deployment ID" test_deploy_create_returns_id

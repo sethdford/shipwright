@@ -20,6 +20,7 @@ import { daemonCommand } from "./daemon";
 import { dashboardCommand } from "./dashboard";
 import { dbCommand } from "./db";
 import { decomposeCommand } from "./decompose";
+import { deployCommand } from "./deploy";
 import { diffVerifyCommand } from "./diff-verify";
 import { docsCommand } from "./docs";
 import { doctorCommand } from "./doctor";
@@ -33,6 +34,7 @@ import { feedbackCommand } from "./feedback";
 import { fixCommand } from "./fix";
 import { fleetCommand } from "./fleet";
 import { gatesCommand } from "./gates";
+import { githubCommand } from "./github";
 import { githubAppCommand } from "./github-app";
 import { governanceCommand } from "./governance";
 import { heartbeatCommand } from "./heartbeat";
@@ -89,11 +91,13 @@ import { streamCommand } from "./stream";
 import { testgenCommand } from "./testgen";
 import { tournamentCommand } from "./tournament";
 import { traceCommand } from "./trace";
+import { trackerCommand } from "./tracker";
 import { triageCommand } from "./triage";
 import { trustCommand } from "./trust";
 import { upgradeCommand } from "./upgrade";
 import { verifyCommand } from "./verify";
 import { vitalsCommand } from "./vitals";
+import { webhookCommand } from "./webhook";
 import { worktreeCommand } from "./worktree";
 
 export const commands: readonly Command[] = [
@@ -195,6 +199,10 @@ export const commands: readonly Command[] = [
   pipelineComposerCommand,
   recruitCommand,
   sessionCommand,
+  webhookCommand,
+  trackerCommand,
+  deployCommand,
+  githubCommand,
 ];
 
 export function findCommand(
