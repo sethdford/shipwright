@@ -1,8 +1,6 @@
-# ADR-0031: Shipwright v7.0 — Zero-Human-Code-Review, Proof-Carrying Autonomous Software Factory
+# 0031. Shipwright v7.0 — Zero-Human-Code-Review, Proof-Carrying Autonomous Software Factory
 
-- **Status:** Accepted
-- **Date:** 2026-12-19
-- **Context:** Planning, Quality, Governance, Delivery, Platform, Dashboard
+Status: accepted · Date: 2026-12-19
 
 ## Context
 

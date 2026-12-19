@@ -11,7 +11,7 @@ Navigation hub for all Shipwright docs. Start here or jump to a section.
 | [../README.md](../README.md)                 | Project overview, quick start, features             |
 | [../STRATEGY.md](../STRATEGY.md)             | Vision, priorities, technical principles            |
 | [../CHANGELOG.md](../CHANGELOG.md)           | Version history                                     |
-| [UPGRADING.md](UPGRADING.md)                 | Upgrading guide (3.x through 6.0)                   |
+| [UPGRADING.md](UPGRADING.md)                 | Upgrading guide (3.x through 7.0)                   |
 | [../SECURITY.md](../SECURITY.md)             | Vulnerability disclosure & enforced trust boundaries|
 | [reference/legacy-guide.md](reference/legacy-guide.md) | Legacy bash command reference                       |
 
@@ -22,9 +22,9 @@ Navigation hub for all Shipwright docs. Start here or jump to a section.
 | Doc | Purpose |
 | --- | --- |
 | [architecture.md](architecture.md) | 11 DDD bounded contexts, layers, F1–F12 fitness rules, M1–M3 durability |
-| [adr/README.md](adr/README.md) | Index of architecture decisions (ADR-0001 to ADR-0030) and how they fit together |
+| [adr/README.md](adr/README.md) | Index of architecture decisions (ADR-0001 to ADR-0031) and how they fit together |
 | [reference/switches.md](reference/switches.md) | Every pipeline switch and ablation arm, with defaults and where it is read |
-| [reference/cli.md](reference/cli.md) | Generated help for all 112 TypeScript commands (`bun run docs:gen`) |
+| [reference/cli.md](reference/cli.md) | Generated help for all 119 TypeScript commands (`bun run docs:gen`) |
 | [reference/dependency-graph.md](reference/dependency-graph.md) | Generated import graph |
 | [benchmark/README.md](benchmark/README.md) | Running and publishing the head-to-head benchmark |
 | [safety-runbook.md](safety-runbook.md) | Operator runbook for the dispatch gates (ADR-0007) |
@@ -35,6 +35,7 @@ Navigation hub for all Shipwright docs. Start here or jump to a section.
 
 | Feature | Command | Decision | User guide |
 | --- | --- | --- | --- |
+| v7.0 Zero-Human-Review & `<250`-LOC PCC Kernel | `spec`, `satisfix`, `exception`, `shadow`, `pcc`, `canary`, `demo` | [ADR-0031](adr/0031-v7-zero-human-code-review-pcc.md) | [v7.0 Zero-Human-Review](https://sethdford.github.io/shipwright/guides/v7-zero-human-review/) |
 | Delivery scorecard, eval ratchet | `scorecard`, `eval` | ADR-0009 | [Proof Engine](https://sethdford.github.io/shipwright/guides/proof/) |
 | Head-to-head benchmark | `bench` | [ADR-0013](adr/0013-head-to-head-benchmark.md) | [Proof Engine](https://sethdford.github.io/shipwright/guides/proof/#head-to-head-benchmark) |
 | Merge verifier | `verify` | [ADR-0012](adr/0012-learned-merge-verifier.md) | [Verification](https://sethdford.github.io/shipwright/guides/verification/#3-merge-verifier) |
@@ -45,7 +46,7 @@ Navigation hub for all Shipwright docs. Start here or jump to a section.
 | Lessons and governance | `governance` | [ADR-0010](adr/0010-repository-lessons-and-governance-pack.md) | [Governance](https://sethdford.github.io/shipwright/guides/governance/) |
 | Patch handoff, untrusted input, dashboard roles | (pipeline, dashboard) | [ADR-0011](adr/0011-patch-handoff-trust-boundary.md) | [Trust Boundary](https://sethdford.github.io/shipwright/guides/trust-boundary/) |
 | Signed SLSA / Sigstore receipts & trust gate | `trust` | [ADR-0021](adr/0021-signed-proof-attestations-and-trust-gate.md), [ADR-0026](adr/0026-multi-model-mcp-sigstore-microvm.md) | [Trust & Attestations](https://sethdford.github.io/shipwright/guides/trust-and-attestations/) |
-| Z3 / Rattle proofs, SpecGuard & PatchGuard 10-CVE | `prove` | [ADR-0027](adr/0027-v5-formal-proofs-autonomous-sre-immune-merge-train.md), [ADR-0028](adr/0028-rattle-antt-verification-backend-and-ts-ipc-bridge.md), [ADR-0030](adr/0030-formally-verified-ai-research-safeguards.md) | [Formal Verification](https://sethdford.github.io/shipwright/guides/formal-verification/) |
+| Z3 `6/6` / Rattle proofs, SpecGuard & PatchGuard 10-CVE | `prove` | [ADR-0027](adr/0027-v5-formal-proofs-autonomous-sre-immune-merge-train.md), [ADR-0028](adr/0028-rattle-antt-verification-backend-and-ts-ipc-bridge.md), [ADR-0030](adr/0030-formally-verified-ai-research-safeguards.md), [ADR-0031](adr/0031-v7-zero-human-code-review-pcc.md) | [Formal Verification](https://sethdford.github.io/shipwright/guides/formal-verification/) |
 | RefineAct, BFT-SpecGuard, Twins, DecisionDiff, Claim DAG & BOED | `guard`, `twin`, `escalate` | [ADR-0029](adr/0029-v6-beyond-the-frontier.md), [ADR-0030](adr/0030-formally-verified-ai-research-safeguards.md) | [v6.0 Safeguards](https://sethdford.github.io/shipwright/guides/v6-safeguards/) |
 | MGM evolution, BH-FDR, slashing & SAGE self-play | `evolve-harness`, `self-play` | [ADR-0025](adr/0025-reflective-pareto-evolution-and-otel-holdouts.md), [ADR-0029](adr/0029-v6-beyond-the-frontier.md), [ADR-0030](adr/0030-formally-verified-ai-research-safeguards.md) | [Self-Evolving Factory](https://sethdford.github.io/shipwright/guides/self-evolving-factory/) |
 

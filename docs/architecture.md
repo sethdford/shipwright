@@ -1,8 +1,8 @@
 # Architecture
 
-Shipwright v6.0 is a modular monolith in strict TypeScript on Bun (`src/`) organized into **11
+Shipwright v7.0 is a modular monolith in strict TypeScript on Bun (`src/`) organized into **11
 Clean Architecture / DDD bounded contexts**, with **100/100** legacy bash commands ported to
-TypeScript (`112` registered CLI commands, `0` remaining bash commands). Full migration design:
+TypeScript (`119` registered CLI commands, `0` remaining bash commands). Full migration design:
 [the migration spec](superpowers/specs/2026-10-13-shipwright-ts-migration-design.md). Agent
 instructions: [AGENTS.md](../AGENTS.md).
 
@@ -13,36 +13,36 @@ Eleven bounded contexts. The authoritative command → context mapping is
 
 | Context       | Responsibility                                                                                                                                                                                                      |
 | ------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| delivery      | Pipelines, build loop, stages, worktrees, tournaments, PR steward (ADR-0017), merge trains, SLSA/Sigstore trust, DecisionDiff, JADE-1 Claim DAG, Kill-First BOED, scoped blast-radius guard, and ephemeral production twins |
+| delivery      | Pipelines, build loop, stages, worktrees, tournaments, PR steward (ADR-0017), merge trains, SLSA/Sigstore trust, DecisionDiff, JADE-1 Claim DAG, Kill-First BOED, scoped blast-radius guard, ephemeral production twins, Shadow-Twin replay (`shadow`), and Progressive Canary (`canary`, ADR-0031) |
 | orchestration | Daemon, dispatch gates, circuit breaker, budget, intake, fleet, remote workers, launchd, autonomous SRE, and PatchGuard `μ > λ` queue stability — all on `WorkQueue`                                                |
-| planning      | Triage, in-run decomposition (feature DAG), AI Lead / spec-sync drift gate, and locked spec-first acceptance contracts (ADR-0015)                                                                                   |
-| quality       | Z3 & Anthropic Rattle/AnTT formal prover (`prove`), SpecGuard anti-vacuity & Spec-Lock, PatchGuard 10-CVE symbolic verifier, delivery scorecard, eval ratchet, benchmark, merge verifier, mutation & redteam gates   |
+| planning      | Intent-to-Formal-Spec Z3 compiler (`spec`, ADR-0031), triage, in-run decomposition (feature DAG), AI Lead / spec-sync drift gate, and locked spec-first acceptance contracts (ADR-0015)                              |
+| quality       | `<250`-LOC PCC merge kernel (`pcc`, ADR-0031), SatisFix 100% traceability (`satisfix`), Z3 `6/6` (incl. `PCC-001`) & Rattle formal prover (`prove`), SpecGuard anti-vacuity & Spec-Lock, PatchGuard 10-CVE, scorecard, eval, benchmark, mutation & redteam |
 | learning      | Memory, discovery, retros, MGM cross-lineage scaffold evolution, BH-FDR calibration, automatic spec-gaming genome slashing, and grounded 4-agent SAGE self-play                                                      |
-| governance    | ADRs, policies, approved lessons, lesson mining/promotion loop (ADR-0010), RefineAct runtime action guard, BFT-SpecGuard deterministic arbiter, and Architectural Immune System                                      |
+| governance    | Spec-first Review-by-Exception policy (`exception`, ADR-0031), ADRs, approved lessons & promotion loop (ADR-0010), RefineAct action guard, BFT-SpecGuard arbiter, and Architectural Immune System                   |
 | intelligence  | Cost, adaptive compute router (default: `apply`, ADR-0014), multi-model ROI router with hard reviewer decorrelation, structural `<UNTRUSTED_DATA>` turn isolation, Dim-Factory escalation, and repository world model |
 | integrations  | GitHub (fenced `GhGithubWriter`, F10), tracker intake, CI, webhooks, deploy, PR lifecycle, native MCP JSON-RPC 2.0 server, and bidirectional A2A v1.0 SSE                                                           |
-| observability | Status, DORA, vitals, logs, traces, OTLP holdout compiler, per-model ROI attribution, and Control Plane Studio dashboard                                                                                            |
+| observability | Status, DORA, vitals, logs, traces, OTLP holdout compiler, per-model ROI attribution, and Control Plane Studio dashboard (`/api/frontier/v7`)                                                                       |
 | teams         | tmux sessions (a viewer only), team templates, agent recruiting, reaper                                                                                                                                             |
-| platform      | Doctor, setup, init, prep, upgrade, release, auth, A2A agent card, and cached run environments (`shipwright env`, ADR-0020)                                                                                         |
+| platform      | 10-stage zero-setup live `demo`, doctor, setup, init, prep, upgrade, release, auth, A2A agent card, and cached run environments (`shipwright env`, ADR-0020)                                                        |
 
 Commands on the spec's don't-port list (§7.5) survive only as aliases or "removed" stubs that name
-the replacement. All 112 TypeScript CLI commands by context:
+the replacement. All 119 TypeScript CLI commands by context:
 
 | Context       | Commands in TypeScript (`src/`)                                                                                                      |
 | ------------- | ------------------------------------------------------------------------------------------------------------------------------------ |
-| platform      | `hello`, `env` (ADR-0020), `doctor`, `cleanup`, `prep`, `auth`, `agent-card` (A2A v1.0, ADR-0024), `changelog`, `release`, `setup`, `upgrade`, `docs`, `init`, `db` |
+| platform      | `hello`, `demo` (10-stage live proof), `env` (ADR-0020), `doctor`, `cleanup`, `prep`, `auth`, `agent-card` (A2A v1.0, ADR-0024), `changelog`, `release`, `setup`, `upgrade`, `docs`, `init`, `db` |
 | orchestration | `gates`, `breaker`, `budget`, `intake`, `pause`/`resume`/`paused`, `daemon`, `fleet`, `fix`, `remote`, `launchd`, `stall-detector`, `heartbeat`, `checkpoint`, `sre` (ADR-0027), queue stability (ADR-0030), Durability DST (ADR-0022) |
-| delivery      | `pipeline`, `pipeline-composer`, `loop`, `worktree`, `context`, `tournament`, `steward` (ADR-0017), `merge-train` (ADR-0027), `trust` (SLSA/in-toto Ed25519 + Sigstore OIDC, ADR-0021, ADR-0026), `twin` (ADR-0029), DecisionDiff / Claim DAG / Kill-First BOED (ADR-0030) |
-| planning      | `triage`, `decompose`, `acceptance` (ADR-0015), `spec-check` (with `--emit-properties`, ADR-0022), `lead` (ADR-0027), `pm`, `strategic` |
-| quality       | `scorecard`, `eval`, `bench`, `verify`, `proof`, `prove` (Z3 + Rattle/AnTT + SpecGuard + PatchGuard 10-CVE, ADR-0027..0030), `evidence`, `mutate`, `diff-verify`, `regression`, `architecture`, `review-rerun`, `redteam` (ADR-0023), `hygiene`, `testgen` |
+| delivery      | `pipeline`, `pipeline-composer`, `loop`, `worktree`, `context`, `tournament`, `steward` (ADR-0017), `merge-train` (ADR-0027), `trust` (SLSA/in-toto Ed25519 + Sigstore OIDC, ADR-0021, ADR-0026), `twin` (ADR-0029), `shadow`, `canary` (ADR-0031), DecisionDiff / Claim DAG / Kill-First BOED (ADR-0030) |
+| planning      | `spec` (Z3 `unsat`-core compiler, ADR-0031), `triage`, `decompose`, `acceptance` (ADR-0015), `spec-check` (with `--emit-properties`, ADR-0022), `lead` (ADR-0027), `pm`, `strategic` |
+| quality       | `pcc` (`<250`-LOC 8-gate merge kernel, ADR-0031), `satisfix` (100% `REQ-NNN` traceability, ADR-0031), `scorecard`, `eval`, `bench`, `verify`, `proof`, `prove` (Z3 `6/6` + Rattle/AnTT + SpecGuard + PatchGuard 10-CVE, ADR-0027..0031), `evidence`, `mutate`, `diff-verify`, `regression`, `architecture`, `review-rerun`, `redteam` (ADR-0023), `hygiene`, `testgen` |
 | learning      | `failure`, `memory`, `discovery`, `retro`, `optimize`, `feedback`, `evolve-harness` (MGM + BH-FDR + slashing, ADR-0025, ADR-0029, ADR-0030), `self-play` (SAGE, ADR-0029), `immune` (ADR-0027) |
-| governance    | `governance` (`brief`, `check`, `list`, `propose`, `mine`, `reflect`, `promote`; ADR-0010), `guard` (RefineAct + BFT-SpecGuard, ADR-0029, ADR-0030), `oversight` |
+| governance    | `exception` (Review-by-Exception policy, ADR-0031), `governance` (`brief`, `check`, `list`, `propose`, `mine`, `reflect`, `promote`; ADR-0010), `guard` (RefineAct + BFT-SpecGuard, ADR-0029, ADR-0030), `oversight` |
 | intelligence  | `cost`, `route` (ADR-0014), `model-route` (multi-provider ROI & hard cross-family decorrelation, ADR-0026), `escalate` (Dim-Factory, ADR-0029), `repomodel` (ADR-0016), `decide`, `predict`, `intelligence` |
 | integrations  | `ci`, `checks`, `pr`, `connect`, `github-app`, `github`, `deploy`, `tracker`, `webhook`, `a2a`, `mcp-server` (native MCP JSON-RPC 2.0, ADR-0026), fenced `GhGithubWriter` (F10) |
 | observability | `status`, `vitals`, `dora`, `activity`, `ps`, `logs`, `trace`, `otel`, `stream`, `replay`, `instrument`, `dashboard`, `mission-control`, `public-dashboard`, `roi` (ADR-0024), `otel-compile` (ADR-0025) |
 | teams         | `session`, `recruit`, `reaper`                                                                                                       |
 
-All eleven bounded contexts are **100% migrated to strict TypeScript** (**100/100** legacy bash commands ported — **71** parity-green, **29** legacy bash scripts deleted, **0** bash commands remaining — plus **41** TypeScript-native commands = **112** registered CLI commands), enforced by `bun run arch` with **zero baselined AST findings** across all **26/26** hard-error rules and **0** Biome diagnostics, tracked in [`docs/plans/port/progress.json`](plans/port/progress.json).
+All eleven bounded contexts are **100% migrated to strict TypeScript** (**100/100** legacy bash commands ported — **71** parity-green, **29** legacy bash scripts deleted, **0** bash commands remaining — plus **48** TypeScript-native commands = **119** registered CLI commands), enforced by `bun run arch` with **zero baselined AST findings** across all **26/26** hard-error rules and **0** Biome diagnostics, tracked in [`docs/plans/port/progress.json`](plans/port/progress.json).
 
 ## Layers and rules
 

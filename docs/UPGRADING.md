@@ -1,8 +1,33 @@
 # Upgrading Shipwright
 
+## 6.x to 7.0
+
+Shipwright 7.0 introduces the **Zero-Human-Code-Review, Proof-Carrying Autonomous Software Factory (ADR-0031)** (`119` registered TypeScript CLI commands, `6/6` live Z3 theorems including `PCC-001`, and a `246`-LOC zero-dependency PCC merge kernel).
+
+### 1. Run the 10-Stage Zero-Setup Proof (`shipwright demo`)
+
+Verify your local install (including live Z3 `6/6`, Z3 `unsat`-core spec contradiction detection, PatchGuard `CVE-2007-4559`, SatisFix `100%`, `< 250`-LOC PCC kernel `8/8`, and progressive canary rollback) with zero API keys:
+
+```bash
+shipwright demo
+```
+
+### 2. New v7.0 Commands & Telemetry
+
+- `shipwright spec compile | check --file <spec.md>` — compiles Markdown specs into `REQ-NNN` atoms + Z3 `:produce-unsat-cores true` satisfiability proofs.
+- `shipwright satisfix verify --spec <spec.json> --evidence <ev.json>` — enforces 100% `REQ-NNN` proof binding and scans diffs for satisficing shortcuts.
+- `shipwright exception check --base main` — classifies diffs for `zero_human_review` vs. `human_exception_required` (specs, verification kernel, irreversible boundaries).
+- `shipwright shadow mine | replay | compare` — mines runtime invariants and proves zero unintended behavioral drift against baseline traffic.
+- `shipwright pcc init | verify --bundle <bundle.json>` — evaluates all 8 proof gates in the `< 250`-LOC PCC merge kernel (`ALLOW_ZERO_HUMAN_MERGE` / `REQUIRE_HUMAN_EXCEPTION` / `REJECT_PROOF_FAILED`).
+- `shipwright canary evaluate --stage <1|10|50|100> --error-pct <n> --p99-ms <n>` — SLO-gated progressive rollout that compiles breaches into permanent `@smt-invariant`s.
+- `GET /api/frontier/v7` — live v7.0 Zero-Human-Review Readiness scorecard (`6` pillars, `6/6` Z3 theorems, `8` PCC gates).
+- `POST /api/webhook/github` — HMAC-SHA256 verified event-driven GitHub webhook → durable `WorkQueue` intake.
+
+---
+
 ## 5.x to 6.0
 
-Shipwright 6.0 completes the **100/100 TypeScript-on-Bun DDD architecture** (`112` CLI commands, `0` remaining bash commands) and introduces **v6.0 Beyond-the-Frontier pillars (ADR-0029)** plus **7 formally verified safeguards (ADR-0030)**.
+Shipwright 6.0 completed the **100/100 TypeScript-on-Bun DDD architecture** (`0` remaining bash commands) and introduced **v6.0 Beyond-the-Frontier pillars (ADR-0029)** plus **7 formally verified safeguards (ADR-0030)**.
 
 ### 1. Optional: Install `z3` for Live Formal Proofs & PatchGuard 10-CVE
 

@@ -1,6 +1,6 @@
 # Shipwright v7.0 — Zero-Human-Code-Review, Proof-Carrying Autonomous Software Factory
 
-> Self-hosted, proof-carrying autonomous engineering platform in strict TypeScript on Bun (118+ CLI commands across 11 DDD contexts) with live Z3 6/6 theorems (including PCC-001), Intent-to-Formal-Spec Z3 unsat-core compiler, SatisFix 100% requirement traceability, Review-by-Exception policy, differential Shadow-Twin replay, <250-LOC PCC merge kernel, progressive canary auto-invariant rollback, PatchGuard 10-CVE symbolic verifier, BFT-SpecGuard, SLSA/Sigstore ProofReceipts, M1 SQLite / M3 Postgres 16 durability, native MCP, and A2A v1.0.
+> Self-hosted, proof-carrying autonomous engineering platform in strict TypeScript on Bun (119 CLI commands across 11 DDD contexts) with live Z3 6/6 theorems (including PCC-001), Intent-to-Formal-Spec Z3 unsat-core compiler, SatisFix 100% requirement traceability, Review-by-Exception policy, differential Shadow-Twin replay, <250-LOC PCC merge kernel, progressive canary auto-invariant rollback, PatchGuard 10-CVE symbolic verifier, BFT-SpecGuard, SLSA/Sigstore ProofReceipts, M1 SQLite / M3 Postgres 16 durability, native MCP, and A2A v1.0.
 
 - Full documentation corpus: https://sethdford.github.io/shipwright/llms-full.txt
 - A2A v1.0 Agent Card: /.well-known/agent.json (JSON-RPC endpoint: POST /a2a)
@@ -48,6 +48,6 @@
 - [Compare](https://sethdford.github.io/shipwright/compare/): How Shipwright differs from vendor-hosted agent services across cryptographic attestations, DST verification, security, A2A interop, and cost.
 - [FAQ](https://sethdford.github.io/shipwright/faq/): Frequently asked questions about Shipwright.
 - [Shipwright](https://sethdford.github.io/shipwright/): The self-verifying autonomous software factory — from GitHub issue or OTLP alert to formally proved, twin-tested, cryptographically signed PR.
-- [Quick Start](https://sethdford.github.io/shipwright/quick-start/): Install Shipwright v6.0 and launch your first autonomous issue-to-PR pipeline in under 5 minutes.
+- [Quick Start](https://sethdford.github.io/shipwright/quick-start/): Install Shipwright v7.0, run the 10-stage live proof demo with zero API keys, and launch your first proof-carrying autonomous pipeline in under 5 minutes.
 - [Troubleshooting](https://sethdford.github.io/shipwright/troubleshooting/): Known issues and solutions for common Shipwright problems.
-- [Upgrading Shipwright](https://sethdford.github.io/shipwright/upgrading/): Migration checklists for upgrading Shipwright from 3.x, 4.x, and 5.x to Shipwright v6.0.0.
+- [Upgrading Shipwright](https://sethdford.github.io/shipwright/upgrading/): Migration checklists for upgrading Shipwright from 3.x, 4.x, 5.x, and 6.x to Shipwright v7.0.0.

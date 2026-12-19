@@ -4,20 +4,21 @@
 # Compare
 URL: https://sethdford.github.io/shipwright/compare/
 
-Shipwright is self-hosted, verification-first, and fails closed. Vendor-hosted agent services run on vendor infrastructure. This page compares the two categories with repository file sources for every Shipwright capability, checked against `main` on 2026-12-19 (v6.0.0). Where a vendor-hosted service is stronger, the vendor cell says so.
+Shipwright is self-hosted, verification-first, and fails closed. Vendor-hosted agent services run on vendor infrastructure. This page compares the two categories with repository file sources for every Shipwright capability, checked against `main` on 2026-12-19 (v7.0.0). Where a vendor-hosted service is stronger, the vendor cell says so.
 
 <div className="compare-table">
 
 | Area | Shipwright | Vendor-hosted agents (category) |
 | --- | --- | --- |
+| **v7.0 Zero-Human-Code-Review & `<250`-LOC PCC Kernel (ADR-0031)** | End-to-end Proof-Carrying Change pipeline: Markdown-to-Z3 `unsat`-core spec compiler (`shipwright spec`), 100% `REQ-NNN` SatisFix traceability & anti-satisficing diff scanner (`shipwright satisfix`), spec-first Review-by-Exception (`shipwright exception`), differential Shadow-Twin replay (`shipwright shadow`), `246`-LOC zero-dependency 8-gate PCC merge kernel proved bypass-free by Z3 `PCC-001` (`shipwright pcc`), and progressive canary SLO rollback compiling breaches into permanent `@smt-invariant`s (`shipwright canary`). Source: `src/contexts/planning/domain/spec-compiler.ts`, `src/contexts/quality/domain/satisfix.ts`, `src/contexts/governance/domain/review-by-exception.ts`, `src/contexts/delivery/domain/shadow-replay.ts`, `src/contexts/quality/domain/pcc-kernel.ts`, `src/contexts/delivery/domain/progressive-canary.ts`. | Still rely on human line-by-line PR review; no Z3 spec contradiction prover, SatisFix traceability gate, `<250`-LOC PCC kernel, or shadow-twin replay. |
 | **Hosting & Durability** | You run it. Embedded SQLite (`M1/M2`) or shared Postgres 16 (`M3`, with live Postgres dashboard reader & CI smoke job) with fenced `WorkQueue`, `RunJournal`, `Signals`, and `SideEffects` verified by a 100-seed / 4,200-op deterministic chaos simulator. Source: `src/adapters/durability/sqlite/`, `src/adapters/durability/postgres/`, `dashboard/services/postgres-durability-reader.ts`. | The vendor runs the agents on its infrastructure. **Stronger for vendor-hosted:** zero infrastructure setup. |
 | **v6.0 Formal Safeguards (ADR-0029 & ADR-0030)** | Pure TS AST + live Z3 spec synthesis with SpecGuard anti-vacuity & Spec-Lock, PatchGuard 10-CVE symbolic verifier, DecisionDiff silent-decision auditor, JADE-1 Claim DAG receipts, BFT-SpecGuard asymmetric deterministic veto, Kill-First BOED verification ladder, BH-FDR + automatic spec-gaming slashing, PatchGuard `μ > λ` queue stability, loopback HTTP chaos twins, Dim-Factory 30s briefs, and grounded 4-agent SAGE self-play. Source: `src/contexts/quality/domain/patch-guard.ts`, `src/contexts/delivery/domain/decision-diff.ts`, `src/contexts/governance/domain/bft-specguard.ts`, `src/contexts/learning/domain/fdr-calibration.ts`. | No live Z3 anti-vacuity/10-CVE symbolic verification, BFT deterministic veto, Claim DAG blast radius, or BH-FDR evolution gating. |
 | **Cryptographic Attestations & MicroVMs** | Every PR can carry a SLSA/in-toto v1 `ProofReceipt` signed with Ed25519 or keyless Sigstore/Fulcio OIDC + Rekor DSSE bundles, evaluated by a 3-tier auto-merge policy (`shipwright trust`) and runnable inside Firecracker, gVisor, or Kata MicroVM sandboxes. Source: `src/contexts/delivery/domain/proof-attestation.ts`, `src/adapters/delivery/sigstore-bundle.ts`, `src/adapters/agent/microvm-sandbox.ts`. | Rarely exposed as verifiable cryptographic build provenance. |
-| **Verification Depth & Formal Proofs (Z3 + Rattle)** | Multi-backend formal verification (`shipwright prove --backend auto\|z3\|rattle`): `5` built-in live **Z3 SMT-LIB2** theorems (`FENCE-001`, `BUDGET-001`, `TRUST-001`, `BREAKER-001`, `F10-001`) plus optional **Anthropic Rattle/AnTT** contract extraction, proof-cheating diff audits, and JSON-IPC sidecar bridge; alongside diff-scoped mutation testing (`shipwright mutate`) and hidden holdout evals. Source: `src/contexts/quality/domain/formal-prover.ts`, `src/contexts/quality/domain/rattle-prover.ts`. | Usually limited to running existing CI unit tests. |
+| **Verification Depth & Formal Proofs (Z3 `6/6` + Rattle)** | Multi-backend formal verification (`shipwright prove --backend auto\|z3\|rattle`): `6` built-in live **Z3 SMT-LIB2** theorems (`FENCE-001`, `BUDGET-001`, `TRUST-001`, `BREAKER-001`, `F10-001`, `PCC-001`) plus optional **Anthropic Rattle/AnTT** contract extraction, proof-cheating diff audits, and JSON-IPC sidecar bridge; alongside diff-scoped mutation testing (`shipwright mutate`) and hidden holdout evals. Source: `src/contexts/quality/domain/formal-prover-obligations.ts`, `src/contexts/quality/domain/rattle-prover.ts`. | Usually limited to running existing CI unit tests. |
 | **AI-Led Planning, SRE, Immune System & Merge Train (v5.0)** | Closed-loop Level 5 factory: AI Architect/Lead DAG planner + CI spec-code drift guard (`shipwright lead` / `spec-sync`), universal OTLP/PagerDuty/CVE autonomous SRE mitigation + holdout repro synthesis (`shipwright sre`, `POST /api/sre/trigger`), prose-to-`ast-grep` architectural immune system (`shipwright immune`), speculative semantic merge queue + anti-gaming history-scrubbed sandboxes + Merkle transcript provenance (`shipwright merge-train`). Source: `src/contexts/planning/domain/ai-lead.ts`, `src/contexts/orchestration/domain/sre-incident.ts`, `src/contexts/governance/domain/immune-system.ts`, `src/contexts/delivery/domain/merge-train.ts`. | Single-PR chat agents without spec drift guards, SRE containment, architectural immune systems, or speculative merge queues. |
 | **Multi-Model Routing & Hard Decorrelation** | Multi-provider `AgentRunner` routing across Anthropic, OpenAI, Google Gemini, and local vLLM/Ollama (`shipwright model-route`), automatic failover, hard reviewer/judge model-family decorrelation (`#8994`), and structural `<UNTRUSTED_DATA>` turn isolation (`#8995`). Source: `src/contexts/intelligence/domain/model-decorrelation.ts`, `src/contexts/intelligence/domain/untrusted-isolation.ts`. | Typically locked to one vendor's model family. |
 | **Adversarial Security & Supply Chain** | Zero-false-positive exploit-gated redteam (`shipwright redteam scan`) in an F9 token-scrubbed sandbox + SHA-256 lockfile pinning for skills and MCP manifests (`shipwright redteam pin`). Source: `src/contexts/quality/domain/redteam.ts`, `src/contexts/quality/domain/supply-chain.ts`. | Static SAST warnings without exploit verification or local MCP pinning. |
-| **Self-Evolution, OTLP Canary & HITL** | Cross-lineage MGM + Reflective Pareto harness evolution gated by paired sign-test & Benjamini–Hochberg FDR (`shipwright evolve-harness --mode mgm`), live OTLP/HTTP trace ingest (`POST /api/otlp/v1/traces`) with autonomous Canary SLO rollback, interactive HITL + SSE trace controls (`POST /api/frontier/hitl`), and live `/api/frontier/v6` telemetry. Source: `src/contexts/learning/domain/mgm-evolve.ts`, `dashboard/services/autonomy-scorecard.ts`. | Prompts and harnesses are opaque and vendor-controlled. |
+| **Self-Evolution, OTLP Canary & HITL** | Cross-lineage MGM + Reflective Pareto harness evolution gated by paired sign-test & Benjamini–Hochberg FDR (`shipwright evolve-harness --mode mgm`), live OTLP/HTTP trace ingest (`POST /api/otlp/v1/traces`) with autonomous Canary SLO rollback, interactive HITL + SSE trace controls (`POST /api/frontier/hitl`), and live `/api/frontier/v7` + `/api/frontier/v6` telemetry. Source: `src/contexts/learning/domain/mgm-evolve.ts`, `dashboard/services/v7-zero-review.ts`. | Prompts and harnesses are opaque and vendor-controlled. |
 | **Agent Interoperability (MCP & A2A v1.0)** | Native JSON-RPC 2.0 MCP server (`shipwright mcp-server`), Linux Foundation A2A `1.0.0` SHA-256 signed Agent Card (`/.well-known/agent.json`), streaming `tasks/sendSubscribe` SSE server (`POST /a2a`), and fenced outbound A2A client. Source: `src/contexts/integrations/domain/mcp-server.ts`, `dashboard/services/a2a-tasks.ts`, `src/adapters/a2a/http-a2a-client.ts`. | Often closed proprietary APIs or chat-only interfaces. |
 | **Cost & Model ROI** | Per-model Cost per Merged PR, First-Pass Merge Rate, Rework Rate, Mutation Kill %, and routing recommendations via `shipwright roi` and `/api/roi`. Source: `src/contexts/observability/domain/model-roi.ts`, `dashboard/routes/frontier.ts`. | Often seat-based or opaque credit billing without per-model rework attribution. |
 | **Gate Contract** | `shipwright gates check --retry N` exits 0 only on pass; every gate fails closed when a source is unreadable. Source: `src/cli/commands/gates.ts`, `docs/safety-runbook.md`. | Set by the vendor's platform. |
@@ -27,6 +28,7 @@ Shipwright is self-hosted, verification-first, and fails closed. Vendor-hosted a
 
 ## Next steps
 
+- [v7.0 Zero-Human-Review & PCC Kernel](/shipwright/guides/v7-zero-human-review/)
 - [Formal Verification & PatchGuard 10-CVE](/shipwright/guides/formal-verification/)
 - [v6.0 Safeguards, Twins & BOED](/shipwright/guides/v6-safeguards/)
 - [Trust & Cryptographic Attestations](/shipwright/guides/trust-and-attestations/)
@@ -1460,11 +1462,11 @@ Team members or worker machines join with an invite token. The token is never pa
 # Formal Verification, SpecGuard & PatchGuard 10-CVE
 URL: https://sethdford.github.io/shipwright/guides/formal-verification/
 
-Shipwright v6.0 verifies critical code and security fixes mathematically — not just with example-based unit tests. Every check runs live against **Z3** (`z3 -smt2 -in`) and optionally **Anthropic Rattle/AnTT**, returning exit `0` only on `unsat` proof and exit `2` with concrete counterexample witnesses on failure.
+Shipwright v7.0 verifies critical code, merge gates, and security fixes mathematically — not just with example-based unit tests. Every check runs live against **Z3** (`z3 -smt2 -in`) and optionally **Anthropic Rattle/AnTT**, returning exit `0` only on `unsat` proof and exit `2` with concrete counterexample witnesses on failure.
 
 ## 1. Built-In Factory Invariants (`shipwright prove --preset all`)
 
-Five core safety invariants ship as executable SMT-LIB2 theorems proved live with Z3:
+Six core safety invariants ship as executable SMT-LIB2 theorems proved live with Z3:
 
 | ID | Preset | What Z3 Proves (`unsat` across all inputs) |
 | --- | --- | --- |
@@ -1473,6 +1475,7 @@ Five core safety invariants ship as executable SMT-LIB2 theorems proved live wit
 | `TRUST-001` | `trust-tier` | Any PR with high-risk paths, failed tests, mutation `< 80%`, or `> 150` lines can never auto-merge. |
 | `BREAKER-001` | `breaker-monotonicity` | Once daily spend trips the circuit breaker, non-negative spend can never silently untrip it. |
 | `F10-001` | `f10-idempotency` | Fenced `SideEffects` guarded by idempotency-key dedup execute at most once (`recorded + executed <= 1`). |
+| `PCC-001` | `pcc-kernel` | The `< 250`-LOC Proof-Carrying Change merge kernel can never emit `ALLOW_ZERO_HUMAN_MERGE` if any of its 8 proof gates fails. |
 
 ```bash
 shipwright prove --preset all --json
@@ -1528,6 +1531,7 @@ shipwright prove --backend rattle --file spec/rattle/shipwright_invariants/src/l
 
 ## Next Steps
 
+- [v7.0 Zero-Human-Review & PCC Kernel](/shipwright/guides/v7-zero-human-review/)
 - [v6.0 Safeguards, Twins & BOED](/shipwright/guides/v6-safeguards/)
 - [Trust & Cryptographic Attestations](/shipwright/guides/trust-and-attestations/)
 - [Self-Evolving Factory & SAGE](/shipwright/guides/self-evolving-factory/)
@@ -3519,7 +3523,7 @@ shipwright twin chaos --chaos-rate 1.0 --json
 # v7.0 Zero-Human-Code-Review & PCC Kernel
 URL: https://sethdford.github.io/shipwright/guides/v7-zero-human-review/
 
-Shipwright v7.0 shifts human engineering effort from reviewing generated diffs to authoring formal specifications, auditing a `< 250`-LOC Proof-Carrying Change (PCC) merge kernel, and approving irreversible side-effect boundaries.
+Shipwright v7.0 shifts human engineering effort from reviewing generated diffs to authoring formal specifications, auditing a `< 250`-LOC Proof-Carrying Change (PCC) merge kernel, and approving irreversible side-effect boundaries ([ADR-0031](https://github.com/sethdford/shipwright/blob/main/docs/adr/0031-v7-zero-human-code-review-pcc.md)).
 
 ## The 6 Pillars of Zero-Human-Code-Review
 
@@ -3529,8 +3533,32 @@ Shipwright v7.0 shifts human engineering effort from reviewing generated diffs t
 | **2. SatisFix 100% Traceability Gate** | `shipwright satisfix verify --spec <spec.json> --evidence <ev.json>` | Ensures 100% of `REQ-NNN` requirements bind to passing verification evidence and flags skipped tests, tautological assertions, stubs, or lint suppressions. |
 | **3. Review-by-Exception Policy** | `shipwright exception check --base main` | Classifies diffs into `implementation`, `specification`, `verification_kernel`, and `irreversible_side_effect`. Pure implementation changes qualify for `zero_human_review`. |
 | **4. Differential Shadow Twin** | `shipwright shadow replay --base-url <u1> --candidate-url <u2> --traces <f>` | Mines runtime HTTP status, JSON key schema, and p99 latency invariants and proves zero unintended behavioral drift against production-like traffic. |
-| **5. `< 250`-LOC PCC Merge Kernel** | `shipwright pcc verify --bundle <bundle.json>` | Zero-dependency, `< 250`-LOC Trusted Computing Base enforcing all 8 proof gates (`G1_FORMAL_SPEC`–`G8_SIGNED_RECEIPT`), self-verified by live Z3 theorem `PCC-001`. |
+| **5. `< 250`-LOC PCC Merge Kernel** | `shipwright pcc verify --bundle <bundle.json>` | Zero-dependency, `246`-LOC Trusted Computing Base enforcing all 8 proof gates (`G1_FORMAL_SPEC`–`G8_SIGNED_RECEIPT`), self-verified by live Z3 theorem `PCC-001`. |
 | **6. Progressive Canary & Auto-Invariant** | `shipwright canary evaluate --stage 1 --error-pct 0.2 --p99-ms 85` | Advances verified changes `1% → 10% → 50% → 100%`. Any SLO breach rolls back immediately and compiles a permanent `@smt-invariant` + holdout directive. |
+
+## End-to-End CLI Walkthrough
+
+```bash
+# 1. Compile intent & catch contradicting numeric bounds via live Z3 unsat core
+shipwright spec compile --file spec.md --out spec.json --json
+
+# 2. Prove 100% REQ-NNN requirement coverage with zero satisficing shortcuts
+shipwright satisfix verify --spec spec.json --evidence evidence.json --diff changes.patch
+
+# 3. Check whether diff qualifies for zero-human-review auto-merge
+shipwright exception check --base main --json
+
+# 4. Mine production invariants & verify zero unintended drift on shadow traffic
+shipwright shadow mine --traces traces.json --out invariants.json
+shipwright shadow replay --base-url http://127.0.0.1:4000 --candidate-url http://127.0.0.1:4001 --traces traces.json
+
+# 5. Verify all 8 proof gates in the <250-LOC PCC merge kernel (proved bypass-free by Z3 PCC-001)
+shipwright prove --all --json
+shipwright pcc verify --bundle pcc-bundle.json --json
+
+# 6. Evaluate progressive canary rollout (exit 0 advance/hold/complete; exit 2 rollback + @smt-invariant)
+shipwright canary evaluate --stage 1 --error-pct 0.2 --p99-ms 85 --samples 300 --json
+```
 
 ## Prove It Live in 5 Seconds (Zero API Keys)
 
@@ -3538,21 +3566,28 @@ Shipwright v7.0 shifts human engineering effort from reviewing generated diffs t
 shipwright demo
 ```
 
-`shipwright demo` executes 10 live, non-mocked proofs — including `6/6` Z3 theorems (`FENCE-001`, `BUDGET-001`, `TRUST-001`, `BREAKER-001`, `F10-001`, `PCC-001`), live Z3 `unsat`-core spec contradiction detection, PatchGuard `CVE-2007-4559` exploit witness blocking, SatisFix 100% traceability, the `< 250`-LOC PCC merge kernel, and progressive canary rollback with automatic invariant compilation.
+`shipwright demo` executes **10 live, non-mocked proofs** — including `6/6` Z3 theorems (`FENCE-001`, `BUDGET-001`, `TRUST-001`, `BREAKER-001`, `F10-001`, `PCC-001`), live Z3 `unsat`-core spec contradiction detection, PatchGuard `CVE-2007-4559` exploit witness blocking, SatisFix 100% traceability, the `< 250`-LOC PCC merge kernel (`8/8`), and progressive canary rollback with automatic invariant compilation.
 
 ## Live Control Plane API
 
-Query the v7.0 Zero-Human-Review Readiness scorecard from the local dashboard:
+Query the v7.0 Zero-Human-Review Readiness scorecard from the local dashboard (`shipwright dashboard start`):
 
 ```bash
 curl -s http://127.0.0.1:8767/api/frontier/v7 | jq
 ```
 
+## Related Guides
+
+- [Formal Verification & PatchGuard 10-CVE](/shipwright/guides/formal-verification/)
+- [v6.0 Safeguards, Twins & BOED](/shipwright/guides/v6-safeguards/)
+- [Trust & Cryptographic Attestations](/shipwright/guides/trust-and-attestations/)
+- [Compare Shipwright vs. Vendor Agents](/shipwright/compare/)
+
 ---
 # Verification Frontier (DST, Mutation & Spec Proving)
 URL: https://sethdford.github.io/shipwright/guides/verification-frontier/
 
-Passing unit tests written by the same agent that wrote the implementation is a weak signal. Shipwright v6.0 stacks **six independent verification layers** before code can ship.
+Passing unit tests written by the same agent that wrote the implementation is a weak signal. Shipwright v7.0 stacks **seven independent verification layers** before code can ship.
 
 ## 1. Deterministic Simulation Testing (DST) for Durability
 
@@ -3592,9 +3627,9 @@ Surviving mutants feed directly into the **ProofReceipt** and the [Self-Evolving
 shipwright diff-verify --base main --probe "bun test src/contexts/planning"
 ```
 
-## 5. Live Z3 SMT & PatchGuard 10-CVE Proving (v6.0)
+## 5. Live Z3 SMT (`6/6`) & PatchGuard 10-CVE Proving
 
-`shipwright prove` runs a real **Z3 SMT-LIB2** solver (plus optional Anthropic **Rattle / AnTT** dependent-type proofs) over 5 built-in concurrency/safety theorems, AST-synthesized contracts (`--synthesize`) with **SpecGuard anti-vacuity** (`--spec-lock`), and **PatchGuard 10-CVE** vulnerability detection (`--cve`) across SQLi, SSRF, path traversal, auth bypass, and command injection.
+`shipwright prove` runs a real **Z3 SMT-LIB2** solver (plus optional Anthropic **Rattle / AnTT** dependent-type proofs) over **6 built-in concurrency, budget, and PCC merge-kernel theorems** (`FENCE-001`, `BUDGET-001`, `TRUST-001`, `BREAKER-001`, `F10-001`, `PCC-001`), AST-synthesized contracts (`--synthesize`) with **SpecGuard anti-vacuity** (`--spec-lock`), and **PatchGuard 10-CVE** vulnerability detection (`--cve`) across SQLi, SSRF, path traversal, auth bypass, and command injection.
 
 ```bash
 shipwright prove --all --json
@@ -3603,11 +3638,17 @@ shipwright prove --cve src/adapters/github/gh-github-writer.ts --json
 
 See the dedicated [Formal Verification (Z3, SpecGuard & PatchGuard)](/shipwright/guides/formal-verification/) guide for full theorem and CVE coverage.
 
-## 6. Runtime Safeguards: RefineAct, BFT-SpecGuard, Kill-First BOED & Claim DAG (v6.0)
+## 6. Runtime Safeguards: RefineAct, BFT-SpecGuard, Kill-First BOED & Claim DAG
 
 During live execution, Shipwright pairs pre-tool **RefineAct** and **BFT-SpecGuard** Byzantine quorum checks (`shipwright guard`), **Kill-First BOED** early stopping for tournaments, **DecisionDiff** semantic divergence scoring, and **JADE-1 Claim DAG** proof-lineage checks so no unverifiable assumption reaches merge.
 
 See [v6.0 Runtime Safeguards](/shipwright/guides/v6-safeguards/) for CLI commands and architecture details.
+
+## 7. v7.0 Zero-Human-Code-Review & `<250`-LOC PCC Merge Kernel
+
+Shipwright v7.0 stacks **Intent-to-Formal-Spec Z3 compilation** (`shipwright spec`), **SatisFix 100% `REQ-NNN` traceability** (`shipwright satisfix`), **Review-by-Exception** (`shipwright exception`), **Differential Shadow-Twin replay** (`shipwright shadow`), a **`< 250`-LOC zero-dependency PCC merge kernel** (`shipwright pcc`, proved bypass-free by `PCC-001`), and **Progressive Canary rollback** (`shipwright canary`).
+
+See [v7.0 Zero-Human-Review & PCC Kernel](/shipwright/guides/v7-zero-human-review/) or run `shipwright demo` to verify all 10 live stages locally in ~7 seconds.
 
 ---
 # How a Change Earns Its PR
@@ -4123,16 +4164,18 @@ import { Tabs, TabItem, Steps } from "@astrojs/starlight/components";
 | **Claude Code CLI** | latest  | `npm install -g @anthropic-ai/claude-code` |
 | **GitHub CLI**      | latest  | `gh auth login` |
 | **Git**             | any     | Required for worktrees & patch handoff |
-| **Z3** *(optional)* | 4.8+    | `brew install z3` or `sudo apt-get install -y z3` (live formal proofs & PatchGuard 10-CVE) |
+| **Z3** *(optional)* | 4.8+    | `brew install z3` or `sudo apt-get install -y z3` (live `6/6` formal proofs, Spec Compiler & PatchGuard 10-CVE) |
 | **tmux** *(optional)* | 3.2+  | `brew install tmux` (interactive split-pane viewer) |
 
 ## Installation
 
 <Tabs>
-  <TabItem label="Bun / npm (Recommended)">
+  <TabItem label="GitHub Packages / Bun">
     ```bash
-    bun add -g shipwright-cli
-    # or: npm install -g shipwright-cli
+    # Install from GitHub Packages (or npm)
+    bun add -g @sethdford/shipwright-cli
+    # Standalone native binaries & Homebrew tarballs:
+    # https://github.com/sethdford/shipwright/releases/latest
     ```
   </TabItem>
   <TabItem label="From Source">
@@ -4143,6 +4186,14 @@ import { Tabs, TabItem, Steps } from "@astrojs/starlight/components";
     ```
   </TabItem>
 </Tabs>
+
+## 5-Second Live Proof (Zero API Keys)
+
+Run all **10 live, non-mocked v7.0 proofs** locally — Z3 `6/6` theorems (`FENCE-001` through `PCC-001`), Z3 `unsat`-core spec contradiction detection, PatchGuard `CVE-2007-4559` exploit blocking, SatisFix `100%` traceability, the `< 250`-LOC PCC merge kernel (`8/8` gates), and progressive canary rollback:
+
+```bash
+shipwright demo
+```
 
 ## Your First Autonomous Pipeline
 
@@ -4161,15 +4212,15 @@ import { Tabs, TabItem, Steps } from "@astrojs/starlight/components";
    shipwright pipeline start --issue 42
    ```
 
-   Shipwright sizes the issue, runs agents inside an isolated clone with zero GitHub credentials, verifies changes with Kill-First BOED + Z3 + tests, and opens a PR carrying a signed `ProofReceipt`.
+   Shipwright compiles formal specs (`shipwright spec`), runs agents inside an isolated clone with zero GitHub credentials, verifies changes through the 8-gate `< 250`-LOC PCC kernel (`shipwright pcc`), and opens a PR carrying a signed `ProofReceipt`.
 
 3. **Open the Control Plane Studio**
 
    ```bash
-   shipwright dashboard
+   shipwright dashboard start
    ```
 
-   Browse live DORA & DX Core 4 metrics, `/api/frontier/v6` telemetry (MGM generation, PatchGuard CVEs proved, BFT vetoes, SAGE rounds), and interactive HITL controls at `http://127.0.0.1:8767`.
+   Browse live DORA & DX Core 4 metrics, `/api/frontier/v7` Zero-Human-Review Readiness telemetry, `/api/frontier/v6` safeguards, and interactive HITL controls at `http://127.0.0.1:8767`.
 
 4. **Optional: Watch agents live in tmux**
 
@@ -4182,11 +4233,12 @@ import { Tabs, TabItem, Steps } from "@astrojs/starlight/components";
 
 ## What's Next?
 
-- **[Formal Verification & PatchGuard 10-CVE](/shipwright/guides/formal-verification/)** — Run live Z3 proofs and 10-CVE checks
+- **[v7.0 Zero-Human-Review & PCC Kernel](/shipwright/guides/v7-zero-human-review/)** — Spec Z3 compiler, SatisFix, Review-by-Exception, Shadow Twin, `<250`-LOC PCC kernel & Progressive Canary
+- **[Formal Verification & PatchGuard 10-CVE](/shipwright/guides/formal-verification/)** — Run live Z3 `6/6` proofs and 10-CVE checks
 - **[v6.0 Safeguards, Twins & BOED](/shipwright/guides/v6-safeguards/)** — RefineAct, BFT-SpecGuard, DecisionDiff, Claim DAG & chaos twins
 - **[Delivery Pipeline](/shipwright/guides/pipeline/)** — Customize stages and templates
-- **[CLI Reference](/shipwright/reference/cli/)** — Browse all 112 TypeScript commands
-- **[Upgrading](/shipwright/upgrading/)** — Upgrade from 3.x, 4.x, or 5.x to v6.0.0
+- **[CLI Reference](/shipwright/reference/cli/)** — Browse all 119 TypeScript commands
+- **[Upgrading](/shipwright/upgrading/)** — Upgrade from 3.x, 4.x, 5.x, or 6.x to v7.0.0
 
 ---
 # Advanced Features
@@ -5260,13 +5312,20 @@ All read from the base commit with `--ref`; nothing here writes a lesson file or
 
 ---
 
-## v5.0 & v6.0 Frontier Commands (TypeScript-Native)
+## v5.0–v7.0 Frontier & Zero-Human-Review Commands (TypeScript-Native)
 
-All **112 CLI commands** are 100% TypeScript-native (`src/cli/commands/`). For the complete auto-generated flag matrix across all 11 bounded contexts, see [docs/reference/cli.md](https://github.com/sethdford/shipwright/blob/main/docs/reference/cli.md).
+All **119 CLI commands** are 100% TypeScript-native (`src/cli/commands/`). For the complete auto-generated flag matrix across all 11 bounded contexts, see [docs/reference/cli.md](https://github.com/sethdford/shipwright/blob/main/docs/reference/cli.md).
 
 | Command | Summary | Guide |
 | --- | --- | --- |
-| `shipwright prove [--all \| --synthesize F \| --spec-lock F \| --cve F \| --backend z3\|rattle]` | Live Z3 SMT theorem prover (5 built-in theorems), AST spec synthesis with anti-vacuity lock, PatchGuard 10-CVE scanner, and optional Rattle/AnTT backend | [Formal Verification](/shipwright/guides/formal-verification/) |
+| `shipwright demo [--json]` | Zero-setup 10-stage live E2E proof (Z3 `6/6`, PatchGuard `CVE-2007-4559`, RefineAct, BFT veto, Dim-Factory, A2A/MCP, Spec Z3 unsat-core, SatisFix `100%`, PCC `8/8`, Progressive Canary) | [v7.0 Zero-Human-Review](/shipwright/guides/v7-zero-human-review/) |
+| `shipwright spec compile \| check --file <spec.md> [--out <spec.json>] [--json]` | Compiles Markdown specs into atomic `REQ-NNN` invariants and proves satisfiability or minimal contradicting `REQ-NNN` cores via live Z3 | [v7.0 Zero-Human-Review](/shipwright/guides/v7-zero-human-review/) |
+| `shipwright satisfix verify --spec <spec.json> --evidence <ev.json> [--diff <patch>]` | Enforces 100% `REQ-NNN` requirement-to-proof binding and scans diffs for satisficing shortcuts | [v7.0 Zero-Human-Review](/shipwright/guides/v7-zero-human-review/) |
+| `shipwright exception check [--base REF \| --files a,b] [--json]` | Classifies diffs for `zero_human_review` vs. `human_exception_required` (specs, verification kernel, irreversible boundaries) | [v7.0 Zero-Human-Review](/shipwright/guides/v7-zero-human-review/) |
+| `shipwright shadow mine \| replay \| compare [options]` | Differential production-traffic Shadow-Twin replay and runtime invariant miner proving zero unintended drift | [v7.0 Zero-Human-Review](/shipwright/guides/v7-zero-human-review/) |
+| `shipwright pcc init \| verify --bundle <bundle.json> [--json]` | `< 250`-LOC zero-dependency Proof-Carrying Change merge kernel verifying all 8 proof gates (`ALLOW_ZERO_HUMAN_MERGE`) | [v7.0 Zero-Human-Review](/shipwright/guides/v7-zero-human-review/) |
+| `shipwright canary evaluate --stage <1\|10\|50\|100> --error-pct <n> --p99-ms <n>` | Progressive canary rollout controller with automatic SLO breach rollback and permanent `@smt-invariant` compilation | [v7.0 Zero-Human-Review](/shipwright/guides/v7-zero-human-review/) |
+| `shipwright prove [--all \| --synthesize F \| --spec-lock F \| --cve F \| --backend z3\|rattle]` | Live Z3 SMT theorem prover (6 built-in theorems incl. `PCC-001`), AST spec synthesis with anti-vacuity lock, PatchGuard 10-CVE scanner, and optional Rattle/AnTT backend | [Formal Verification](/shipwright/guides/formal-verification/) |
 | `shipwright guard check \| simulate \| bft \| diff` | Pre-tool RefineAct action verifier, BFT-SpecGuard Byzantine quorum gate, and DecisionDiff divergence scorer | [v6.0 Runtime Safeguards](/shipwright/guides/v6-safeguards/) |
 | `shipwright twin start \| probe \| chaos \| stop` | Ephemeral loopback HTTP production-twin sandboxes with latency, 5xx, and disconnect chaos injection | [v6.0 Runtime Safeguards](/shipwright/guides/v6-safeguards/) |
 | `shipwright escalate evaluate \| status` | Dim-Factory 3-tier confidence escalation (`auto-ship`, `async-review`, `human-block`) | [v6.0 Runtime Safeguards](/shipwright/guides/v6-safeguards/) |
@@ -6513,9 +6572,26 @@ git clone https://github.com/tmux-plugins/tpm ~/.tmux/plugins/tpm
 # Upgrading Shipwright
 URL: https://sethdford.github.io/shipwright/upgrading/
 
+## 6.x to 7.0
+
+Shipwright 7.0 introduces the **Zero-Human-Code-Review, Proof-Carrying Autonomous Software Factory (ADR-0031)** (`119` TypeScript CLI commands, `6/6` live Z3 theorems including `PCC-001`, and a `246`-LOC zero-dependency PCC merge kernel).
+
+1. **Verify your install live in 5 seconds (zero API keys):**
+   ```bash
+   shipwright demo
+   ```
+2. **New v7.0 Zero-Human-Review commands & endpoints:**
+   - `shipwright spec compile | check` — Markdown → `REQ-NNN` atoms + Z3 `:produce-unsat-cores true` contradiction prover.
+   - `shipwright satisfix verify` — 100% `REQ-NNN` requirement traceability gate + anti-satisficing diff scanner.
+   - `shipwright exception check` — Spec-first Review-by-Exception policy (`zero_human_review` vs. human sign-off on specs, TCB, and irreversible boundaries).
+   - `shipwright shadow mine | replay | compare` — Differential production-traffic shadow replay & runtime invariant miner.
+   - `shipwright pcc init | verify` — `< 250`-LOC 8-gate Proof-Carrying Change merge kernel (`ALLOW_ZERO_HUMAN_MERGE`).
+   - `shipwright canary evaluate` — `1% → 10% → 50% → 100%` progressive rollout with automatic SLO breach rollback & `@smt-invariant` compilation.
+   - `GET /api/frontier/v7` & `POST /api/webhook/github` — v7.0 Zero-Human-Review Readiness scorecard and HMAC-SHA256 webhook intake.
+
 ## 5.x to 6.0
 
-Shipwright 6.0 completes the **100/100 TypeScript-on-Bun DDD architecture** (`112` CLI commands, `0` remaining bash commands) and introduces **v6.0 Beyond-the-Frontier pillars (ADR-0029)** plus **7 formally verified safeguards (ADR-0030)**.
+Shipwright 6.0 completed the **100/100 TypeScript-on-Bun DDD architecture** (`0` remaining bash commands) and introduced **v6.0 Beyond-the-Frontier pillars (ADR-0029)** plus **7 formally verified safeguards (ADR-0030)**.
 
 1. **Optional `z3` binary for live formal proofs & PatchGuard 10-CVE:**
    ```bash
