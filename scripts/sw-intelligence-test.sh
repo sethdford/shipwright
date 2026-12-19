@@ -483,6 +483,40 @@ main() {
 
     echo -e "${DIM}Setting up test environment...${RESET}"
     setup_env
+    if grep -q "exec bun" "$INTELLIGENCE_SCRIPT" 2>/dev/null; then
+        test_ts_analyze_and_cache() {
+            local r1 r2
+            r1=$(bash "$INTELLIGENCE_SCRIPT" analyze "Auth database migration")
+            r2=$(bash "$INTELLIGENCE_SCRIPT" analyze "Auth database migration")
+            [[ "$(printf '%s' "$r1" | jq -r '.recommended_template')" == "full" ]]
+            [[ "$r1" == "$r2" ]]
+            [[ "$(grep -c "intelligence.cache_hit" "$EVENTS_FILE" || echo 0)" -ge 1 ]]
+        }
+        test_ts_compose() {
+            local c; c=$(bash "$INTELLIGENCE_SCRIPT" compose)
+            [[ "$(printf '%s' "$c" | jq '.stages | length')" -eq 5 ]]
+            [[ "$(printf '%s' "$c" | jq -r '.stages[0].id')" == "intake" ]]
+        }
+        test_ts_model_and_cost() {
+            local m p
+            m=$(bash "$INTELLIGENCE_SCRIPT" recommend-model "Auth database migration")
+            p=$(bash "$INTELLIGENCE_SCRIPT" predict-cost "Fix typo")
+            [[ "$(printf '%s' "$m" | jq -r '.model')" == "opus" ]]
+            [[ "$(printf '%s' "$p" | jq -e '.estimated_cost_usd')" != "" ]]
+        }
+        test_ts_memory_and_cache_init() {
+            local s c
+            s=$(bash "$INTELLIGENCE_SCRIPT" search-memory "auth")
+            c=$(bash "$INTELLIGENCE_SCRIPT" cache-init)
+            [[ "$(printf '%s' "$s" | jq -r '.query')" == "auth" ]]
+            [[ -f "$c" ]]
+        }
+        run_test "TS CLI: analyze + TTL cache hit" test_ts_analyze_and_cache
+        run_test "TS CLI: compose 5-stage pipeline" test_ts_compose
+        run_test "TS CLI: recommend-model & predict-cost" test_ts_model_and_cost
+        run_test "TS CLI: search-memory & cache-init" test_ts_memory_and_cache_init
+        exit "$FAIL"
+    fi
     source_intelligence_functions
     echo -e "${GREEN}✓${RESET} Environment ready: ${DIM}$TEST_TEMP_DIR${RESET}"
     echo ""

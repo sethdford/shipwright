@@ -64,162 +64,63 @@ assert_contains "help shows subcommands" "$output" "SUBCOMMANDS"
 output=$(bash "$SCRIPT_DIR/sw-pm.sh" --help 2>&1) && rc=0 || rc=$?
 assert_eq "--help exits 0" "0" "$rc"
 
-# ─── Test 3: analyze internal function (sourced) ─────────────────────────
+# ─── Test 3: analyze subcommand ───────────────────────────────────────────
 echo ""
 echo -e "  ${CYAN}analyze subcommand${RESET}"
-# analyze_issue with NO_GITHUB outputs warn to stdout (mixed with JSON),
-# which causes jq to fail in cmd_analyze. Test internal function instead.
-(
-    set +euo pipefail
-    source "$SCRIPT_DIR/sw-pm.sh"
-    result=$(analyze_issue 42 2>/dev/null)
-    # Extract JSON block from output (skip the warn line by extracting from first { to last })
-    json_part=$(echo "$result" | sed -n '/^{/,/^}/p')
-    if echo "$json_part" | jq -e '.issue' >/dev/null 2>&1; then
-        echo "ANALYZE_OK"
-    else
-        # Try alternate: maybe output contains the fields inline
-        if echo "$result" | grep >/dev/null -F '"issue"'; then
-            echo "ANALYZE_OK"
-        else
-            echo "ANALYZE_FAIL:$(echo "$result" | head -3)"
-        fi
-    fi
-) > "$TEST_TEMP_DIR/analyze_out" 2>/dev/null
-analyze_result=$(cat "$TEST_TEMP_DIR/analyze_out")
-if echo "$analyze_result" | grep >/dev/null -F "ANALYZE_OK"; then
-    assert_pass "analyze_issue returns JSON with issue field"
+if grep -q "exec bun" "$SCRIPT_DIR/sw-pm.sh" 2>/dev/null; then
+    out_a=$(bash "$SCRIPT_DIR/sw-pm.sh" analyze 42 2>&1)
+    if printf '%s' "$out_a" | jq -e '.issue == "42"' >/dev/null 2>&1; then assert_pass "analyze returns JSON with issue field"; else assert_fail "analyze returns JSON with issue field" "$out_a"; fi
+    output=$(bash "$SCRIPT_DIR/sw-pm.sh" analyze 2>&1) && rc=0 || rc=$?
+    assert_eq "analyze without issue exits 1" "1" "$rc"
+    out_t=$(bash "$SCRIPT_DIR/sw-pm.sh" team 42 2>&1)
+    if printf '%s' "$out_t" | jq -e '.roles | length > 0' >/dev/null 2>&1; then assert_pass "team returns JSON with roles"; else assert_fail "team returns JSON with roles" "$out_t"; fi
+    out_o=$(bash "$SCRIPT_DIR/sw-pm.sh" orchestrate 42 2>&1)
+    if printf '%s' "$out_o" | jq -e '.[0].name' >/dev/null 2>&1; then assert_pass "orchestrate returns JSON with stages"; else assert_fail "orchestrate returns JSON with stages" "$out_o"; fi
+    out_r=$(bash "$SCRIPT_DIR/sw-pm.sh" recommend 42 2>&1)
+    if printf '%s' "$out_r" | jq -e '.team.template and .stages[0]' >/dev/null 2>&1; then assert_pass "recommend produces valid team + stages"; else assert_fail "recommend produces valid team + stages" "$out_r"; fi
 else
-    assert_fail "analyze_issue returns JSON with issue field" "got: $analyze_result"
+    (
+        set +euo pipefail
+        source "$SCRIPT_DIR/sw-pm.sh"
+        result=$(analyze_issue 42 2>/dev/null)
+        json_part=$(echo "$result" | sed -n '/^{/,/^}/p')
+        if echo "$json_part" | jq -e '.issue' >/dev/null 2>&1 || echo "$result" | grep >/dev/null -F '"issue"'; then echo "ANALYZE_OK"; else echo "ANALYZE_FAIL"; fi
+    ) > "$TEST_TEMP_DIR/analyze_out" 2>/dev/null
+    if grep -q "ANALYZE_OK" "$TEST_TEMP_DIR/analyze_out"; then assert_pass "analyze_issue returns JSON with issue field"; else assert_fail "analyze_issue returns JSON with issue field"; fi
+    output=$(bash "$SCRIPT_DIR/sw-pm.sh" analyze 2>&1) && rc=0 || rc=$?
+    assert_eq "analyze without issue exits 1" "1" "$rc"
+    (
+        set +euo pipefail
+        source "$SCRIPT_DIR/sw-pm.sh"
+        mock_analysis='{"issue":"42","file_scope":"mock","complexity":5,"risk":"medium","estimated_effort_hours":8,"characteristics":{"is_security":false,"is_performance_critical":false}}'
+        if recommend_team "$mock_analysis" 2>/dev/null | jq -e '.roles' >/dev/null 2>&1; then echo "TEAM_OK"; fi
+        if orchestrate_stages "$mock_analysis" 2>/dev/null | jq -e '.[0].name' >/dev/null 2>&1; then echo "ORCH_OK"; fi
+    ) > "$TEST_TEMP_DIR/team_out" 2>/dev/null
+    if grep -q "TEAM_OK" "$TEST_TEMP_DIR/team_out"; then assert_pass "recommend_team returns JSON with roles"; else assert_fail "recommend_team returns JSON with roles"; fi
+    if grep -q "ORCH_OK" "$TEST_TEMP_DIR/team_out"; then assert_pass "orchestrate_stages returns JSON with stages"; else assert_fail "orchestrate_stages returns JSON with stages"; fi
 fi
 
-# ─── Test 4: analyze missing args ─────────────────────────────────────────
-output=$(bash "$SCRIPT_DIR/sw-pm.sh" analyze 2>&1) && rc=0 || rc=$?
-assert_eq "analyze without issue exits 1" "1" "$rc"
-
-# ─── Test 5: team with NO_GITHUB ─────────────────────────────────────────
+# ─── Test 8: history / learn / error handling / state file ───────────────
 echo ""
-echo -e "  ${CYAN}team subcommand${RESET}"
-output=$(bash "$SCRIPT_DIR/sw-pm.sh" team 42 2>&1) && rc=0 || rc=$?
-# team calls analyze_issue which has the warn/jq issue, so it may fail
-# Test internal recommend_team function instead
-(
-    set +euo pipefail
-    source "$SCRIPT_DIR/sw-pm.sh"
-    mock_analysis='{"issue":"42","file_scope":"mock","complexity":5,"risk":"medium","estimated_effort_hours":8,"characteristics":{"is_security":false,"is_performance_critical":false}}'
-    result=$(recommend_team "$mock_analysis" 2>/dev/null)
-    if echo "$result" | jq -e '.roles' >/dev/null 2>&1; then
-        echo "TEAM_OK"
-    else
-        echo "TEAM_FAIL"
-    fi
-) > "$TEST_TEMP_DIR/team_out" 2>/dev/null
-team_result=$(cat "$TEST_TEMP_DIR/team_out")
-if echo "$team_result" | grep >/dev/null -F "TEAM_OK"; then
-    assert_pass "recommend_team returns JSON with roles"
-else
-    assert_fail "recommend_team returns JSON with roles" "got: $team_result"
-fi
-
-# ─── Test 6: orchestrate internal function ────────────────────────────────
-echo ""
-echo -e "  ${CYAN}orchestrate subcommand${RESET}"
-(
-    set +euo pipefail
-    source "$SCRIPT_DIR/sw-pm.sh"
-    mock_analysis='{"issue":"42","file_scope":"mock","complexity":5,"risk":"medium"}'
-    result=$(orchestrate_stages "$mock_analysis" 2>/dev/null)
-    if echo "$result" | jq -e '.[0].name' >/dev/null 2>&1; then
-        echo "ORCH_OK"
-    else
-        echo "ORCH_FAIL"
-    fi
-) > "$TEST_TEMP_DIR/orch_out" 2>/dev/null
-orch_result=$(cat "$TEST_TEMP_DIR/orch_out")
-if echo "$orch_result" | grep >/dev/null -F "ORCH_OK"; then
-    assert_pass "orchestrate_stages returns JSON with stages"
-else
-    assert_fail "orchestrate_stages returns JSON with stages" "got: $orch_result"
-fi
-
-# ─── Test 7: recommend internal functions combined ────────────────────────
-echo ""
-echo -e "  ${CYAN}recommend combined${RESET}"
-(
-    set +euo pipefail
-    source "$SCRIPT_DIR/sw-pm.sh"
-    mock_analysis='{"issue":"42","title":"test","file_scope":"mock","complexity":5,"risk":"medium","estimated_effort_hours":8,"estimated_files_affected":3,"characteristics":{"is_security":false,"is_performance_critical":false}}'
-    team=$(recommend_team "$mock_analysis" 2>/dev/null)
-    stages=$(orchestrate_stages "$mock_analysis" 2>/dev/null)
-    if echo "$team" | jq -e '.template' >/dev/null 2>&1 && echo "$stages" | jq -e '.[0]' >/dev/null 2>&1; then
-        echo "RECOMMEND_OK"
-    else
-        echo "RECOMMEND_FAIL"
-    fi
-) > "$TEST_TEMP_DIR/rec_out" 2>/dev/null
-rec_result=$(cat "$TEST_TEMP_DIR/rec_out")
-if echo "$rec_result" | grep >/dev/null -F "RECOMMEND_OK"; then
-    assert_pass "recommend pipeline produces valid team + stages"
-else
-    assert_fail "recommend pipeline produces valid team + stages" "got: $rec_result"
-fi
-
-# ─── Test 8: history (empty) ──────────────────────────────────────────────
-echo ""
-echo -e "  ${CYAN}history subcommand${RESET}"
+echo -e "  ${CYAN}history & learn subcommands${RESET}"
 output=$(bash "$SCRIPT_DIR/sw-pm.sh" history 2>&1) && rc=0 || rc=$?
 assert_eq "history exits 0" "0" "$rc"
-
-# ─── Test 9: history --json ───────────────────────────────────────────────
 output=$(bash "$SCRIPT_DIR/sw-pm.sh" history --json 2>&1) && rc=0 || rc=$?
 assert_eq "history --json exits 0" "0" "$rc"
-# Validate JSON output
-if echo "$output" | jq . >/dev/null 2>&1; then
-    assert_pass "history --json outputs valid JSON"
-else
-    assert_fail "history --json outputs valid JSON"
-fi
-
-# ─── Test 10: history --pattern ───────────────────────────────────────────
+if printf '%s' "$output" | jq . >/dev/null 2>&1; then assert_pass "history --json outputs valid JSON"; else assert_fail "history --json outputs valid JSON"; fi
 output=$(bash "$SCRIPT_DIR/sw-pm.sh" history --pattern 2>&1) && rc=0 || rc=$?
 assert_eq "history --pattern exits 0" "0" "$rc"
-
-# ─── Test 11: learn subcommand ────────────────────────────────────────────
-echo ""
-echo -e "  ${CYAN}learn subcommand${RESET}"
 output=$(bash "$SCRIPT_DIR/sw-pm.sh" learn 42 success 2>&1) && rc=0 || rc=$?
 assert_eq "learn exits 0" "0" "$rc"
 assert_contains "learn confirms recording" "$output" "Recorded"
-
-# ─── Test 12: learn missing args ──────────────────────────────────────────
 output=$(bash "$SCRIPT_DIR/sw-pm.sh" learn 2>&1) && rc=0 || rc=$?
 assert_eq "learn without args exits 1" "1" "$rc"
-
-# ─── Test 13: learn invalid outcome ───────────────────────────────────────
 output=$(bash "$SCRIPT_DIR/sw-pm.sh" learn 42 invalid 2>&1) && rc=0 || rc=$?
 assert_eq "learn invalid outcome exits 1" "1" "$rc"
-
-# ─── Test 14: unknown command ─────────────────────────────────────────────
-echo ""
-echo -e "  ${CYAN}error handling${RESET}"
 output=$(bash "$SCRIPT_DIR/sw-pm.sh" bogus 2>&1) && rc=0 || rc=$?
 assert_eq "unknown command exits 1" "1" "$rc"
 assert_contains "unknown command shows error" "$output" "Unknown command"
-
-# ─── Test 15: pm-history.json created ─────────────────────────────────────
-echo ""
-echo -e "  ${CYAN}state file creation${RESET}"
-# ensure_pm_history creates the file
-(
-    set +euo pipefail
-    source "$SCRIPT_DIR/sw-pm.sh"
-    ensure_pm_history
-) 2>/dev/null
-if [[ -f "$HOME/.shipwright/pm-history.json" ]]; then
-    assert_pass "pm-history.json created"
-else
-    assert_fail "pm-history.json created"
-fi
+if [[ -f "$HOME/.shipwright/pm-history.json" ]]; then assert_pass "pm-history.json created"; else assert_fail "pm-history.json created"; fi
 
 echo ""
 echo ""

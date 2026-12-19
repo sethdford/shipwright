@@ -105,10 +105,17 @@ assert_contains "help shows commands" "$output" "Commands"
 output=$(bash "$REAL_SCRIPT_DIR/sw-strategic.sh" nonexistent 2>&1) || true
 assert_contains "unknown command shows error" "$output" "Unknown command"
 
-# ─── Test 3: Source the script for function testing ──────────────────
+# ─── Test 3: Source script (bash) or wrap CLI (TS stub) ──────────────
 echo -e "${BOLD}  Sourced Functions${RESET}"
-# Source the strategic script for function testing
-source "$REAL_SCRIPT_DIR/sw-strategic.sh" 2>/dev/null || true
+if grep -q "exec bun" "$REAL_SCRIPT_DIR/sw-strategic.sh" 2>/dev/null; then
+    strategic_check_cooldown() { EVENTS_FILE="$EVENTS_FILE" bash "$REAL_SCRIPT_DIR/sw-strategic.sh" cooldown >/dev/null; }
+    strategic_gather_context() { bash "$REAL_SCRIPT_DIR/sw-strategic.sh" context; }
+    strategic_build_prompt() { bash "$REAL_SCRIPT_DIR/sw-strategic.sh" prompt; }
+    strategic_parse_and_create() { bash "$REAL_SCRIPT_DIR/sw-strategic.sh" parse "$1"; }
+    strategic_status() { EVENTS_FILE="$EVENTS_FILE" bash "$REAL_SCRIPT_DIR/sw-strategic.sh" status; }
+else
+    source "$REAL_SCRIPT_DIR/sw-strategic.sh" 2>/dev/null || true
+fi
 
 # ─── Test 4: strategic_check_cooldown with no events ────────────────
 if strategic_check_cooldown 2>/dev/null; then
@@ -166,11 +173,8 @@ DESCRIPTION: This is a test improvement for reliability.
 ACCEPTANCE: - Tests pass
 - Coverage above 80%
 ---"
-# NO_GITHUB=true means it will do dry-run
 result=$(strategic_parse_and_create "$mock_response" 2>/dev/null) || true
 created="${result%%:*}"
-# shellcheck disable=SC2034
-skipped="${result##*:}"
 assert_eq "parse creates 1 issue (dry-run)" "1" "$created"
 
 # ─── Test 10: Status with no events ─────────────────────────────────

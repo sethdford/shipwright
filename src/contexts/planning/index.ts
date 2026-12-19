@@ -17,7 +17,9 @@ export {
   verifyGreen,
 } from "./application/gate";
 export { type LeadIO, runLead } from "./application/lead";
+export { type PmIO, runPm } from "./application/pm";
 export { runSpecCheck, type SpecCheckIO } from "./application/spec-check";
+export { runStrategic, type StrategicIO } from "./application/strategic";
 export { runTriage, type TriageRunOutcome } from "./application/triage";
 export { extractBlocks, MANIFEST_LABEL, parseAnswer } from "./domain/agent-output";
 export * from "./domain/ai-lead";
@@ -40,6 +42,17 @@ export {
 export { checkIntegrity, type FileChange, parseDiff, type Violation } from "./domain/integrity";
 export { type AcceptanceLock, parseLock } from "./domain/lock";
 export { type AcceptanceManifest, MANIFEST_LIMITS, parseManifest } from "./domain/manifest";
+export {
+  buildPmAnalysis,
+  isStrategicCooldownActive,
+  orchestratePmStages,
+  type PmIssueAnalysis,
+  type PmStagePlan,
+  type PmTeamPlan,
+  parseStrategicProposals,
+  recommendPmTeam,
+  type StrategicParsedIssue,
+} from "./domain/pm-planner";
 export {
   chooseTemplate,
   deriveTemplate,

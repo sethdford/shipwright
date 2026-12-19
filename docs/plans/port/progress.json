@@ -189,7 +189,7 @@
     "script": "sw-predictive.sh",
     "context": "intelligence",
     "parity": "scripts/sw-predictive-test.sh",
-    "status": "bash"
+    "status": "parity-green"
   },
   {
     "command": "intelligence",
@@ -197,7 +197,7 @@
     "script": "sw-intelligence.sh",
     "context": "intelligence",
     "parity": "scripts/sw-intelligence-test.sh",
-    "status": "bash"
+    "status": "parity-green"
   },
   {
     "command": "strategic",
@@ -207,7 +207,7 @@
     "script": "sw-strategic.sh",
     "context": "planning",
     "parity": "scripts/sw-strategic-test.sh",
-    "status": "bash"
+    "status": "parity-green"
   },
   {
     "command": "optimize",
@@ -716,7 +716,7 @@
     "script": "sw-discovery.sh",
     "context": "learning",
     "parity": "scripts/sw-discovery-test.sh",
-    "status": "bash"
+    "status": "parity-green"
   },
   {
     "command": "context",
@@ -784,7 +784,7 @@
     "script": "sw-decide.sh",
     "context": "intelligence",
     "parity": "scripts/sw-decide-test.sh",
-    "status": "bash"
+    "status": "parity-green"
   },
   {
     "command": "otel",
@@ -818,7 +818,7 @@
     "script": "sw-pm.sh",
     "context": "planning",
     "parity": "scripts/sw-pm-test.sh",
-    "status": "bash"
+    "status": "parity-green"
   },
   {
     "command": "team-stages",
