@@ -58,8 +58,17 @@ cp -R "$REPO_ROOT/claude-code" "$STAGING/"
 [[ -d "$REPO_ROOT/completions" ]] && cp -R "$REPO_ROOT/completions" "$STAGING/"
 [[ -d "$REPO_ROOT/docs" ]] && cp -R "$REPO_ROOT/docs" "$STAGING/"
 [[ -d "$REPO_ROOT/config" ]] && cp -R "$REPO_ROOT/config" "$STAGING/"
-# TypeScript CLI: scripts/sw routes ported commands to `bun src/cli.ts`
+# TypeScript CLI + Dashboard: scripts/sw routes ported commands to `bun src/cli.ts`
 cp -R "$REPO_ROOT/src" "$STAGING/"
+if [[ -d "$REPO_ROOT/dashboard" ]]; then
+    if command -v bun >/dev/null 2>&1; then
+        (cd "$REPO_ROOT" && bun run dashboard:prod) >/dev/null 2>&1 || true
+    fi
+    cp -R "$REPO_ROOT/dashboard" "$STAGING/"
+    rm -rf "$STAGING/dashboard/node_modules" "$STAGING/dashboard/coverage"
+    rm -f "$STAGING/dashboard/vitest.config.ts" "$STAGING/dashboard/public/dist/"*.map
+    find "$STAGING/dashboard" -name '*.test.ts' -type f -exec rm -f {} +
+fi
 
 # Include repo-level agent definitions and hooks
 mkdir -p "$STAGING/.claude"
@@ -67,12 +76,15 @@ mkdir -p "$STAGING/.claude"
 [[ -d "$REPO_ROOT/.claude/hooks" ]] && cp -R "$REPO_ROOT/.claude/hooks" "$STAGING/.claude/"
 cp "$REPO_ROOT/LICENSE" "$STAGING/"
 cp "$REPO_ROOT/README.md" "$STAGING/"
+[[ -f "$REPO_ROOT/SECURITY.md" ]] && cp "$REPO_ROOT/SECURITY.md" "$STAGING/"
 cp "$REPO_ROOT/package.json" "$STAGING/"
 
-# Remove test scripts and TypeScript tests/test helpers from release
-rm -f "$STAGING"/scripts/*-test.sh
+# Remove test scripts, fixtures, and TypeScript tests/test helpers from release
+rm -f "$STAGING"/scripts/*-test.sh "$STAGING"/scripts/lib/*-test.sh
+rm -rf "$STAGING/scripts/fixtures" "$STAGING/scripts/ci"
 find "$STAGING/src" -name '*.test.ts' -type f -exec rm -f {} +
 rm -rf "$STAGING/src/testing"
+rm -rf "$STAGING/docs/superpowers" "$STAGING/docs/plans" "$STAGING/docs/tmux-research" "$STAGING/docs/research"
 
 # Make scripts executable
 chmod +x "$STAGING"/scripts/*

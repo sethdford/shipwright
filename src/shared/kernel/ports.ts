@@ -172,6 +172,8 @@ export interface AgentRunner {
 export interface WorkspaceStore {
   readonly home: string;
   readonly cwd: string;
+  /** Root directory of the installed Shipwright package (resolved by the adapter). */
+  readonly packageRoot?: string;
   readonly env: Readonly<Record<string, string | undefined>>;
   readText(path: string): Promise<string | null>;
   writeText(path: string, content: string, mode?: number): Promise<void>;
@@ -182,4 +184,12 @@ export interface WorkspaceStore {
     argv: readonly string[],
     opts?: { readonly cwd?: string; readonly stdin?: string; readonly timeoutMs?: number },
   ): Promise<ProcessResult>;
+  spawnDetached?(
+    argv: readonly string[],
+    opts?: {
+      readonly cwd?: string;
+      readonly logPath?: string;
+      readonly env?: Readonly<Record<string, string | undefined>>;
+    },
+  ): Promise<number>;
 }
