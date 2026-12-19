@@ -6,7 +6,7 @@
 # ║  Use --force to actually kill sessions and remove files.                 ║
 # ╚═══════════════════════════════════════════════════════════════════════════╝
 # shellcheck disable=SC2034
-VERSION="7.0.0"
+VERSION="7.0.1"
 set -euo pipefail
 
 # shellcheck source=lib/bootstrap.sh

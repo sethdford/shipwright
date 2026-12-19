@@ -253,7 +253,7 @@ describe("dashboard frontier routes (A2A v1.0 Agent Card, POST /a2a RPC, /api/ro
         pccGates: number;
         pillars: unknown[];
       };
-      expect(body.version).toBe("7.0.0");
+      expect(body.version).toMatch(/^7\.\d+\.\d+/);
       expect(body.z3Theorems).toBe(6);
       expect(body.pccGates).toBe(8);
       expect(body.pillars).toHaveLength(6);

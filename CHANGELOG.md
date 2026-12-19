@@ -7,6 +7,21 @@ Versioning follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ---
 
+## [7.0.1] — 2026-12-19
+
+Hardening, architecture zero-debt, and legacy bash retirement patch release for the v7.0 autonomous software factory.
+
+### Features & Hardening
+
+- **Closed-Loop v7 Telemetry, Pipeline PCC Auto-Assembly & Control Plane PCC UI** ([#9014](https://github.com/sethdford/shipwright/pull/9014)): `spec`, `satisfix`, `exception`, `shadow`, `pcc`, and `canary` now emit real durability/event telemetry; `shipwright pipeline` auto-assembles and verifies the 8-gate Proof-Carrying Code (`PCC`) bundle; Dashboard Overview renders live v7 Zero-Human-Review & PCC telemetry cards.
+- **Rattle / AnTT `6/6` Live Z3 Theorem Parity** ([#9015](https://github.com/sethdford/shipwright/pull/9015)): extended the Rattle AnTT backend to prove all 6 Z3 theorems including `PCC-001` (`pcc-kernel-no-bypass`).
+- **Zero Dashboard F7 Architecture Debt & `dashboard/server.ts` Decomposition** ([#9016](https://github.com/sethdford/shipwright/pull/9016), [#9021](https://github.com/sethdford/shipwright/pull/9021)): decomposed `dashboard/server.ts` from `2,177 → 284 LOC` across 11 services, closed dead `skip` endpoint (`#8721`), refactored all remaining 10 dashboard files and 32 functions to **0/0 F7 baseline debt across 100% of `src/` + `dashboard/`** (`-1,048` net LOC, gzipped JS `48,295 B / 57,000 B`).
+- **38 Legacy Bash Scripts Retired (`-35,996` Net LOC, `67/100` `bash-deleted`)** ([#9017](https://github.com/sethdford/shipwright/pull/9017), [#9023](https://github.com/sethdford/shipwright/pull/9023)): deleted 38 ported legacy bash scripts + 37 legacy bash test suites across Wave 1 (`27`) and Wave 2 (`11`), implemented full TS `shipwright oversight gate` parity, rewired bash/workflow callers to `./scripts/sw`, and tightened arch & probe baselines.
+- **Audit Debt Gates Closed (`#8816`, `#8818`, `#8823`)** ([#9018](https://github.com/sethdford/shipwright/pull/9018), [#9020](https://github.com/sethdford/shipwright/pull/9020)): added `tools/arch/bash-feature-ratchet.ts` + pinned it in `meta.test.ts`, gated legacy dark-factory hooks behind `SHIPWRIGHT_LEGACY_DARK_FACTORY`, honored `SW_TS_CLI` cleanly, and added `tools/docs/check-switches.ts` to `bun run docs:check`.
+- **Zero-Vulnerability Dependencies & Website/Docs Sweep** ([#9003](https://github.com/sethdford/shipwright/pull/9003), [#9012](https://github.com/sethdford/shipwright/pull/9012), [#9013](https://github.com/sethdford/shipwright/pull/9013), [#9019](https://github.com/sethdford/shipwright/pull/9019), [#9022](https://github.com/sethdford/shipwright/pull/9022)): upgraded Starlight (`0.43.3`), Claude Agent SDK (`0.3.350`), Biome (`2.6.11`), and `dependency-cruiser` (`18.9.1`) with **0 npm audit vulnerabilities** and **0 Biome diagnostics**.
+
+---
+
 ## [7.0.0] — 2026-12-19
 
 Shipwright 7.0 introduces the **Zero-Human-Code-Review, Proof-Carrying Autonomous Software Factory (ADR-0031)** across 6 new CLI primitives, a `< 250`-LOC Trusted Computing Base merge kernel verified by a 6th live Z3 theorem (`PCC-001`), a `GET /api/frontier/v7` Control Plane scorecard, and a 10-stage live zero-API-key `shipwright demo`.

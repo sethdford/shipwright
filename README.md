@@ -12,7 +12,7 @@
 <p align="center">
   <a href="https://github.com/sethdford/shipwright/actions/workflows/ts-check.yml"><img src="https://github.com/sethdford/shipwright/actions/workflows/ts-check.yml/badge.svg" alt="TypeScript Check"></a>
   <a href="https://github.com/sethdford/shipwright/actions/workflows/m3-postgres-e2e.yml"><img src="https://github.com/sethdford/shipwright/actions/workflows/m3-postgres-e2e.yml/badge.svg" alt="M3 Postgres E2E"></a>
-  <img src="https://img.shields.io/badge/version-7.0.0-00d4ff?style=flat-square" alt="v7.0.0">
+  <img src="https://img.shields.io/badge/version-7.0.1-00d4ff?style=flat-square" alt="v7.0.1">
   <img src="https://img.shields.io/badge/runtime-TypeScript_%2B_Bun-00d4ff?style=flat-square" alt="TypeScript + Bun">
   <img src="https://img.shields.io/badge/architecture-11_DDD_Contexts-4ade80?style=flat-square" alt="11 DDD Contexts">
   <img src="https://img.shields.io/badge/Z3_theorems-6%2F6_proved-4ade80?style=flat-square" alt="Z3 6/6 Proved">
@@ -147,7 +147,7 @@ dashboard/                  # Control Plane Studio UI + 14 modular route handler
 
 ---
 
-## What's New in v7.0.0
+## What's New in v7.0.1
 
 - **6 Zero-Human-Code-Review Pillars ([ADR-0031](docs/adr/0031-v7-zero-human-code-review-pcc.md))** — `shipwright spec` (Z3 `unsat`-core compiler), `shipwright satisfix` (100% `REQ-NNN` traceability & anti-satisficing diff scanner), `shipwright exception` (spec-first review-by-exception), `shipwright shadow` (differential traffic replay & invariant miner), `shipwright pcc` (`246`-LOC zero-dependency 8-gate merge kernel + 6th live Z3 theorem `PCC-001`), and `shipwright canary` (`1% → 10% → 50% → 100%` rollout with auto-compiled `@smt-invariant`s on SLO breach).
 - **10-Stage Zero-Setup Live Demo (`shipwright demo`)** — proves all `6/6` Z3 theorems, PatchGuard `CVE-2007-4559`, RefineAct, BFT-SpecGuard, Dim-Factory, A2A/MCP, Z3 spec contradiction detection, SatisFix `100%`, PCC `8/8` merge authorization, and progressive canary rollback locally in ~7 seconds with zero API keys.
