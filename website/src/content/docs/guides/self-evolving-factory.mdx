@@ -5,7 +5,7 @@ description: GEPA-style Reflective Pareto harness evolution, exact paired sign-t
 
 Most autonomous coding systems stay static after deployment. Shipwright closes the loop from **run outcomes and production telemetry** back into its own harness configuration and hidden holdout corpus.
 
-## 1. Reflective Pareto Harness Evolution (`shipwright evolve-harness`)
+## 1. Reflective Pareto & MGM Cross-Lineage Evolution (`shipwright evolve-harness`)
 
 Evaluates harness variants (prompts, context budgets, model tiers, retry policies) across three competing objectives simultaneously (`src/contexts/learning/domain/harness-evolve.ts`):
 
@@ -13,22 +13,35 @@ Evaluates harness variants (prompts, context budgets, model tiers, retry policie
 - **Mutation Kill Score (`avgMutationKillPct` ↑)**
 - **Cost per Merged PR (`costPerMergedPrUsd` ↓)**
 
-Non-dominated variants form the **Pareto Frontier**. Promoting a candidate variant over a baseline requires passing an **exact one-sided binomial paired sign-test** (`p <= 0.05`) with a **zero-regression guard**:
+Non-dominated variants form the **Pareto Frontier**. In v6.0, `shipwright evolve-harness` adds **Metacognitive Genetic Merging (MGM)** cross-lineage evolution (`--mode mgm` or `--mode hybrid`), **Benjamini-Hochberg FDR** (`q <= 0.05`) multi-candidate promotion control, and **automatic `-35` spec-gaming genome slashing**: whenever a genome triggers anti-gaming or SpecGuard vacuity alerts, its fitness is automatically penalized and the offending directive is quarantined in `~/.shipwright/mgm-archive.json`:
 
 ```bash
+# Paired binomial sign-test + BH-FDR promotion gate
 shipwright evolve-harness \
   --events runs.jsonl \
   --baseline v1 \
   --candidate gepa-v2 \
   --require-promotion \
   --json
+
+# v6.0 MGM cross-lineage evolution grounded in real bun test execution
+shipwright evolve-harness --mode mgm --generations 3 --json
 ```
 
-## 2. Temporal Code-Failure Graph
+## 2. Grounded 4-Agent SAGE Self-Play (`shipwright self-play`)
+
+Continuously hardens the factory against regressions using a 4-agent curriculum loop (**Challenger**, **Solver**, **Judge**, **Curator**) grounded in real `bun test` execution and Z3 proofs (`~/.shipwright/self-play-state.json`):
+
+```bash
+shipwright self-play run --rounds 3 --json
+shipwright self-play status --json
+```
+
+## 3. Temporal Code-Failure Graph
 
 Links every repository file and symbol to its historical failure classes and surviving mutants (`src/contexts/learning/domain/failure-graph.ts`). When a file/failure cluster recurs `>= 3` times, Shipwright surfaces a **Skill Compilation Candidate** — recommending a deterministic script/skill to permanently eliminate the LLM retry loop.
 
-## 3. Closed-Loop OTel Production Telemetry → Permanent Holdouts (`shipwright otel-compile`)
+## 4. Closed-Loop OTel Production Telemetry → Permanent Holdouts (`shipwright otel-compile`)
 
 Ingests production **OpenTelemetry (OTel / OTLP `resourceSpans`)** or JSONL error traces (`src/contexts/observability/domain/otel-holdout.ts`), deduplicates incidents across UUIDs and dynamic timings by root-cause fingerprint, and compiles three outputs in one command:
 
@@ -46,4 +59,4 @@ shipwright otel-compile --input prod-spans.json --emit-tests > evals/otel-prod-h
 
 ## Dashboard Studio
 
-Inspect the interactive **SVG Pareto Frontier scatter plot**, **Temporal Failure Hotspots**, and **OTel Canary SLO gauge** live under **Safety → Frontier Control Plane** in the [Dashboard](/shipwright/guides/dashboard/).
+Inspect the interactive **SVG Pareto Frontier scatter plot**, **MGM archive & slashed directives**, **SAGE self-play rounds**, **Temporal Failure Hotspots**, and **OTel Canary SLO gauge** live under **Safety → Frontier Control Plane** in the [Dashboard](/shipwright/guides/dashboard/). See [v6.0 Runtime Safeguards](/shipwright/guides/v6-safeguards/) for how anti-gaming slashing couples to BFT-SpecGuard.

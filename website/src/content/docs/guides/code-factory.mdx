@@ -185,14 +185,14 @@ Collectors are defined in `config/policy.json` under the `evidence` section:
       {
         "name": "pipeline-cli-smoke",
         "type": "cli",
-        "command": "bash scripts/sw-pipeline.sh status",
+        "command": "shipwright pipeline status",
         "expectedExitCode": 0,
         "assertions": ["has-pipeline-state"]
       },
       {
         "name": "db-schema-integrity",
         "type": "database",
-        "command": "bash scripts/sw-db.sh health",
+        "command": "shipwright db health",
         "expectedExitCode": 0,
         "assertions": ["schema-valid", "db-accessible"]
       }
@@ -294,10 +294,10 @@ npm run harness:evidence:capture:browser  # Browser/UI only
 npm run harness:evidence:verify           # Verify manifest + freshness
 npm run harness:evidence:pre-pr           # Capture + verify in one step
 
-# Core pipeline
-npm test
-npm run test:smoke
-npm run test:integration
+# Core verification & fitness gates
+bun run check:fast
+bun run check
+bun run parity
 
 # Incident-to-harness loop
 shipwright incident gap list

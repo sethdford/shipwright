@@ -1,15 +1,18 @@
 ---
 title: Shipwright
-description: The autonomous delivery platform — from labeled issue to merged PR with self-healing builds, adversarial review, and intelligence that improves with every run.
+description: The self-verifying autonomous software factory — from GitHub issue or OTLP alert to formally proved, twin-tested, cryptographically signed PR.
 template: splash
 hero:
-  title: The Autonomous Delivery Platform
-  tagline: Label a GitHub issue. Walk away. Shipwright triages with AI, composes an intelligent pipeline, builds with self-healing agents, and creates a PR — learning from every outcome.
+  title: The Self-Verifying Autonomous Software Factory
+  tagline: Label a GitHub issue or trigger an OTLP alert. Shipwright sizes the team, builds in isolated sandboxes, proves invariants with live Z3 & PatchGuard 10-CVE, tests against ephemeral twins, and opens a cryptographically signed PR.
   actions:
-    - text: Get Started
+    - text: 60-Second Quick Start
       link: /shipwright/quick-start/
       icon: right-arrow
       variant: primary
+    - text: Formal Verification & v6.0
+      link: /shipwright/guides/formal-verification/
+      variant: secondary
     - text: View on GitHub
       link: https://github.com/sethdford/shipwright
       icon: external
@@ -23,96 +26,99 @@ import { Card, CardGrid, Tabs, TabItem } from "@astrojs/starlight/components";
 <div class="pipeline-flow">
   <div class="flow-step">
     <div class="flow-number">1</div>
-    <div class="flow-label">Issue Arrives</div>
-    <div class="flow-desc">GitHub label or AI patrol creates work</div>
+    <div class="flow-label">Issue or Alert</div>
+    <div class="flow-desc">GitHub label, webhook, or OTLP canary breach</div>
   </div>
   <div class="flow-arrow">&rarr;</div>
   <div class="flow-step">
     <div class="flow-number">2</div>
-    <div class="flow-label">AI Triage</div>
+    <div class="flow-label">Size &amp; Route</div>
     <div class="flow-desc">
-      Semantic analysis, risk assessment, priority scoring
+      Adaptive router, locked acceptance tests, decorrelated models
     </div>
   </div>
   <div class="flow-arrow">&rarr;</div>
   <div class="flow-step">
     <div class="flow-number">3</div>
-    <div class="flow-label">Compose Pipeline</div>
-    <div class="flow-desc">Custom stages, model routing, cost prediction</div>
+    <div class="flow-label">Isolated Build</div>
+    <div class="flow-desc">Disposable clone (no GH_TOKEN), RefineAct runtime guard</div>
   </div>
   <div class="flow-arrow">&rarr;</div>
   <div class="flow-step">
     <div class="flow-number">4</div>
-    <div class="flow-label">Agents Execute</div>
-    <div class="flow-desc">Parallel builds across backend, frontend, tests</div>
+    <div class="flow-label">Formal Verify</div>
+    <div class="flow-desc">Kill-First BOED: DecisionDiff, SpecGuard Z3, PatchGuard 10-CVE</div>
   </div>
   <div class="flow-arrow">&rarr;</div>
   <div class="flow-step">
     <div class="flow-number">5</div>
-    <div class="flow-label">Quality Gates</div>
+    <div class="flow-label">Twin &amp; Receipt</div>
     <div class="flow-desc">
-      Self-healing builds, adversarial review, compound audit
+      Loopback HTTP chaos twin, Claim DAG, SLSA/Sigstore receipt
     </div>
   </div>
   <div class="flow-arrow">&rarr;</div>
   <div class="flow-step">
     <div class="flow-number">6</div>
-    <div class="flow-label">Ship and Learn</div>
-    <div class="flow-desc">PR created, memory captured, system optimizes</div>
+    <div class="flow-label">Ship &amp; Evolve</div>
+    <div class="flow-desc">PR Steward, MGM + BH-FDR evolution, SAGE self-play</div>
   </div>
 </div>
 
-<div class="flow-loop-label">Every run makes the next one smarter</div>
+<div class="flow-loop-label">Every run is mathematically verified and improves the factory</div>
 
 ---
 
-## By the Numbers
+## By the Numbers (v6.0.0)
 
 <div class="stats-grid">
   <div class="stat">
-    <div class="stat-number">15</div>
-    <div class="stat-label">Pipeline Stages</div>
+    <div class="stat-number">112</div>
+    <div class="stat-label">TypeScript CLI Commands</div>
   </div>
   <div class="stat">
-    <div class="stat-number">3,320+</div>
-    <div class="stat-label">TS &amp; Playwright Tests</div>
+    <div class="stat-number">11</div>
+    <div class="stat-label">Clean DDD Contexts</div>
   </div>
   <div class="stat">
-    <div class="stat-number">100 Seeds</div>
-    <div class="stat-label">Durability Chaos DST</div>
+    <div class="stat-number">10-CVE</div>
+    <div class="stat-label">PatchGuard Live Z3 Prover</div>
   </div>
   <div class="stat">
-    <div class="stat-number">Ed25519</div>
-    <div class="stat-label">SLSA Proof Receipts</div>
+    <div class="stat-number">26 / 0</div>
+    <div class="stat-label">Fitness Rules / Baselined Debt</div>
   </div>
   <div class="stat">
-    <div class="stat-number">A2A v1.0</div>
-    <div class="stat-label">Signed Agent Card &amp; RPC</div>
+    <div class="stat-number">M1–M3</div>
+    <div class="stat-label">SQLite &amp; Postgres 16 Durability</div>
   </div>
   <div class="stat">
-    <div class="stat-number">5 + 4</div>
-    <div class="stat-label">DORA &amp; DX Core 4 Metrics</div>
+    <div class="stat-number">MCP + A2A</div>
+    <div class="stat-label">Native Interop Protocols</div>
   </div>
 </div>
 
 ---
 
-## 2027 Frontier Capabilities
+## Shipwright v6.0 Capabilities
 
 <CardGrid>
-  <Card title="SLSA Signed Attestations & 3-Tier Trust" icon="approve-check">
-    Every PR carries a tamper-evident Ed25519 in-toto `ProofReceipt` evaluated against a deterministic Tier 0/1/2 auto-merge policy. [Read guide &rarr;](/shipwright/guides/trust-and-attestations/)
+  <Card title="Z3 & Rattle Formal Verification + PatchGuard 10-CVE" icon="approve-check">
+    Live Z3 SMT proofs (`5` built-in theorems), pure TS AST bug-finding, SpecGuard anti-vacuity &amp; Spec-Lock, PatchGuard 10-CVE symbolic verifier, and optional Anthropic Rattle/AnTT backend. [Read guide &rarr;](/shipwright/guides/formal-verification/)
   </Card>
-  <Card title="100-Seed Durability DST & Mutation" icon="rocket">
-    4,200 fault-injected crash/clock/fencing ops verify durability invariants alongside diff-scoped mutation testing and spec property synthesis. [Read guide &rarr;](/shipwright/guides/verification-frontier/)
+  <Card title="RefineAct, BFT-SpecGuard, DecisionDiff & Claim DAG" icon="warning">
+    Pre-execution action verifier, asymmetric 1-honest-deterministic-verifier veto overriding correlated LLM juries, silent-decision escalation, Kill-First BOED ladder, and ephemeral HTTP chaos twins. [Read guide &rarr;](/shipwright/guides/v6-safeguards/)
   </Card>
-  <Card title="Exploit-Gated Redteam & MCP Pinning" icon="warning">
+  <Card title="SLSA Ed25519 / Sigstore Attestations & Trust Gate" icon="rocket">
+    Every PR carries a tamper-evident Ed25519 or keyless Sigstore OIDC `ProofReceipt` evaluated against a deterministic Tier 0/1/2 auto-merge policy. [Read guide &rarr;](/shipwright/guides/trust-and-attestations/)
+  </Card>
+  <Card title="MGM Evolution, BH-FDR Slashing & SAGE Self-Play" icon="setting">
+    Cross-lineage scaffold evolution gated by Benjamini–Hochberg FDR, automatic `-35` spec-gaming genome slashing, OTLP-to-holdout compilation, and grounded 4-agent SAGE self-play. [Read guide &rarr;](/shipwright/guides/self-evolving-factory/)
+  </Card>
+  <Card title="Exploit-Gated Redteam & MCP Pinning" icon="error">
     Zero-false-positive sandboxed PoC verification paired with SHA-256 lockfile pinning for skills, hooks, and MCP manifests. [Read guide &rarr;](/shipwright/guides/adversarial-redteam/)
   </Card>
-  <Card title="Self-Evolving Pareto Harness & OTel Holdouts" icon="setting">
-    Reflective Pareto evolution gated by an exact binomial paired sign-test, Temporal Code-Failure Graph, and OTel-to-holdout compilation. [Read guide &rarr;](/shipwright/guides/self-evolving-factory/)
-  </Card>
-  <Card title="Linux Foundation A2A v1.0 & Model ROI" icon="open-book">
+  <Card title="Linux Foundation A2A v1.0, MCP & Model ROI" icon="open-book">
     Signed Agent Card at `/.well-known/agent.json`, JSON-RPC 2.0 task server at `POST /a2a`, and per-model cost-to-merged-PR attribution. [Read guide &rarr;](/shipwright/guides/a2a-protocol/)
   </Card>
   <Card title="AI-Native Docs (llms.txt)" icon="document">

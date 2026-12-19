@@ -7,31 +7,29 @@ description: Frequently asked questions about Shipwright.
 
 ### What is Shipwright?
 
-Shipwright is a CLI tool that orchestrates Claude Code agent teams in tmux. It provides a premium dark theme, team session management, autonomous development loops, delivery pipelines, AI-powered intelligence layer, and DORA metrics — everything you need to run multi-agent AI development effectively.
+Shipwright v6.0 is a self-hosted, verification-first **autonomous software factory** built in strict TypeScript on Bun (`112` CLI commands across `11` Clean DDD bounded contexts). It orchestrates multi-model coding agent teams from GitHub issue or OTLP alert to cryptographically signed PR — backed by live Z3 & Rattle formal proofs, PatchGuard 10-CVE verification, RefineAct runtime guards, ephemeral HTTP chaos twins, M1 SQLite / M3 Postgres 16 durability, and a real-time Control Plane Studio dashboard.
 
-### What does Shipwright do that Claude Code doesn't?
+### What does Shipwright do that bare coding agents don't?
 
-Claude Code has built-in agent teams support, but Shipwright adds the infrastructure around it:
+Shipwright wraps coding agents in deterministic, fail-closed factory infrastructure:
 
-- **Team templates** — 25 pre-built compositions for common SDLC tasks, plus 9 pipeline templates
-- **Quality gate hooks** — block agents until code passes checks
-- **Delivery pipeline** — full issue-to-PR automation with self-healing builds
-- **Autonomous daemon** — background issue processing with DORA metrics
-- **Repo preparation** — auto-generate configs for any project
-- **Intelligence layer** — AI-powered triage, dynamic pipeline composition, self-optimization, and predictive analytics
-- **tmux theme** — premium dark theme with agent-aware pane borders
+- **Trust-boundary isolation** — agents never hold `GH_TOKEN` (F9) and cross into your checkout only as judged patches (ADR-0011)
+- **Formal verification & security** — live Z3 SMT proofs (`5` built-in theorems), pure TS AST bug-finding, SpecGuard anti-vacuity/Spec-Lock, and PatchGuard 10-CVE symbolic verification
+- **Runtime & governance safeguards** — RefineAct action automaton, BFT-SpecGuard asymmetric deterministic veto, DecisionDiff silent-decision auditor, JADE-1 Claim DAG, Kill-First BOED, and structural `<UNTRUSTED_DATA>` isolation
+- **Multi-model & interop** — Anthropic, OpenAI, Google Gemini & local vLLM/Ollama routing with hard reviewer decorrelation, native MCP server, and A2A v1.0 SSE
+- **Self-evolving factory** — MGM cross-lineage scaffold evolution gated by BH-FDR + automatic spec-gaming slashing, grounded 4-agent SAGE self-play, and OTLP canary rollback
 
 ### Is Shipwright free?
 
-Yes. Shipwright is open source under the MIT license. You need your own Anthropic API key (or Claude Code subscription) to use Claude Code itself.
+Yes. Shipwright is open source under the MIT license. You bring your own API keys or subscriptions for the model providers you configure.
 
 ### Do I need tmux?
 
-Yes. Shipwright uses tmux to give each agent its own terminal pane. This is what makes it possible to watch multiple agents working simultaneously. tmux 3.2+ is required.
+No — tmux is **optional**. Autonomous pipelines (`shipwright pipeline`), the background daemon (`shipwright daemon`), CI workflows, and the Control Plane Studio (`shipwright dashboard`) all run headlessly on Bun. Install `tmux 3.2+` only if you want the interactive split-pane viewer (`shipwright session`).
 
 ```bash
-brew install tmux    # macOS
-sudo apt install tmux  # Linux
+brew install tmux      # macOS (optional viewer)
+sudo apt install tmux  # Linux (optional viewer)
 ```
 
 ## Claude Code

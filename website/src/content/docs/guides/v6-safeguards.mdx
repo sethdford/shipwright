@@ -1,0 +1,60 @@
+---
+title: v6.0 Safeguards, Production Twins & BOED
+description: RefineAct runtime action guards, BFT-SpecGuard asymmetric deterministic veto, DecisionDiff, JADE-1 Claim DAG, Kill-First BOED, ephemeral HTTP chaos twins, and Dim-Factory escalation.
+---
+
+Shipwright v6.0 pairs formal proofs with runtime, architectural, and statistical safeguards (ADR-0029 & ADR-0030) so autonomous agents fail closed on subtle behavioral regressions, correlated reviewer blind spots, and wasted verification spend.
+
+## 1. RefineAct Runtime Action Guard (`shipwright guard`)
+
+A pre-execution temporal safety automaton that evaluates tool actions (`write`, `delete`, `shell`, `http`, `git`) before they mutate the workspace:
+
+- Blocks writes to protected trust-boundary paths (`.github/workflows/`, `tools/arch/`, `.claude/hooks/`), test tampering, secret exfiltration, and sudden blast-radius spikes.
+- Persists every verdict to `~/.shipwright/guard-audit.jsonl` (surfaced live on `GET /api/frontier/v6`).
+
+```bash
+shipwright guard check --kind write --target .github/workflows/ci.yml --json   # exit 2 (DENY)
+shipwright guard simulate --trace actions.json --json
+```
+
+## 2. BFT-SpecGuard Governance Arbiter (`shipwright guard bft`)
+
+Correlated LLM reviewers sharing pairwise correlation `ρ` collapse to `N_eff = N / (1 + (N - 1) * ρ)` effective independent votes — meaning 10 same-family judges at `ρ = 0.7` carry only `1.37` independent votes.
+
+`shipwright guard bft` enforces **asymmetric 1-honest-deterministic-verifier sufficiency** (`SwarmBFT.lean`):
+- If **any** deterministic verifier fails (`z3-vacuity`, `spec-lock`, `patch-guard`, `refineact`, `decision-diff`, or unit tests), the proposal is **unconditionally vetoed (exit `2`)** even against 90%–100% LLM approval.
+- Reports negative-EV slashing economics (`R < S * p_detect`) and logs vetoes to `guard-audit.jsonl`.
+
+```bash
+shipwright guard bft --llm-approve 9 --llm-reject 1 --rho 0.7 --det-fail z3-vacuity --json
+```
+
+## 3. DecisionDiff, JADE-1 Claim DAG & Kill-First BOED
+
+Wired directly into `shipwright pipeline` (`pipeline-stage-v6.ts`) and rendered on every PR `ProofReceipt`:
+
+- **DecisionDiff:** detects silent, undisclosed behavioral mutations in diffs (threshold/cap edits, removed guards/filters, weakened error handling, policy overrides) with 0% false positives on refactors, and feeds undisclosed items into Dim-Factory `openAmbiguities` to automatically escalate to a 30-second Human Decision Brief (`human_brief`).
+- **JADE-1 Claim DAG:** models verification gates as a causal dependency graph with topological evaluation, transitive root-cause taint propagation, `trustScorePct`, and counterfactual blast radius.
+- **Kill-First BOED Verification Ladder:** orders cheap deterministic falsification checks (`decision-diff` → `refineact` → `spec-lock` → `z3-prove` → `targeted-tests` → `twin-chaos`) ahead of expensive `llm-review` using Theorem-9 dominance (`c1 < p_kill * c2`), saving `> 70%` expected verification spend.
+
+## 4. Ephemeral Production-Twin Sandboxes (`shipwright twin`)
+
+Boots a real loopback HTTP twin reproducing SaaS/webhook behavior, injects configurable chaos faults (`--chaos-rate`), and asserts SLOs deterministically before merge:
+
+```bash
+shipwright twin verify --json
+shipwright twin chaos --chaos-rate 1.0 --json
+```
+
+## 5. Dim-Factory Escalation & Structural Trust Hardening
+
+- **Dim-Factory Escalation (`shipwright escalate assess`):** scores `Blast Radius × Ambiguity × Proof Strength` to classify PRs into `auto_merge`, `async_notify`, `human_brief` (30-second scannable decision brief), or `hard_block`.
+- **Scoped Blast-Radius Guard (`#8993`):** refuses diffs that touch paths outside a task's declared globs or exceed file/line budgets.
+- **Hard Model-Family Decorrelation (`#8994`):** refuses routing plans where review or judge stages share the builder's model family (explicit escape hatch: `SHIPWRIGHT_ALLOW_CORRELATED_REVIEW=1`).
+- **Structural `<UNTRUSTED_DATA>` Turn Isolation (`#8995`):** wraps untrusted issue, PR, and comment text in per-run random-nonce user-turn envelopes, neutralizing zero-width characters, homoglyph angle brackets, and forged closing delimiters.
+
+## Next Steps
+
+- [Formal Verification & PatchGuard 10-CVE](/shipwright/guides/formal-verification/)
+- [Dashboard Control Plane](/shipwright/guides/dashboard/)
+- [Trust Boundary Architecture](/shipwright/guides/trust-boundary/)

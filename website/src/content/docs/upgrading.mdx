@@ -1,111 +1,46 @@
 ---
-title: Upgrading
-description: What to change when you upgrade Shipwright from 3.x to 4.0.
+title: Upgrading Shipwright
+description: Migration checklists for upgrading Shipwright from 3.x, 4.x, and 5.x to Shipwright v6.0.0.
 ---
+
+## 5.x to 6.0
+
+Shipwright 6.0 completes the **100/100 TypeScript-on-Bun DDD architecture** (`112` CLI commands, `0` remaining bash commands) and introduces **v6.0 Beyond-the-Frontier pillars (ADR-0029)** plus **7 formally verified safeguards (ADR-0030)**.
+
+1. **Optional `z3` binary for live formal proofs & PatchGuard 10-CVE:**
+   ```bash
+   sudo apt-get update && sudo apt-get install -y z3   # Ubuntu / Debian
+   brew install z3                                     # macOS
+   shipwright prove --preset all
+   ```
+2. **Model routing & hard reviewer decorrelation:**
+   - `SHIPWRIGHT_ROUTER` now defaults to `apply` (`SW_LEGACY_MODEL_ROUTING` is retired).
+   - Configure a second provider family (`GEMINI_API_KEY`, `OPENAI_API_KEY`, or `SHIPWRIGHT_LOCAL_LLM_URL`) for decorrelated review/judge stages, or explicitly set `SHIPWRIGHT_ALLOW_CORRELATED_REVIEW=1`.
+3. **New v6.0 commands & telemetry:** `shipwright guard check | simulate | bft`, `shipwright twin verify | chaos`, `shipwright escalate assess`, `shipwright self-play run`, and live `/api/frontier/v6` telemetry.
+
+## 4.x to 5.0
+
+- **M3 Multi-Machine Postgres Durability:** set `SHIPWRIGHT_MODE=m3` and `SHIPWRIGHT_DATABASE_URL=postgres://...`.
+- **v5.0 Autonomy commands:** `shipwright prove`, `shipwright sre`, `shipwright lead`, `shipwright immune`, `shipwright merge-train`, `shipwright mcp-server`, `shipwright a2a`.
+
+## 4.0 to 4.1
+
+- **Patch handoff is on by default (`SW_PATCH_HANDOFF=true`)**: agents build in disposable clones with zero GitHub credentials and submit judged patches.
+- **Dashboard RBAC enforced on all mutating routes**: default role is `viewer`; exposed dashboards refuse PAT sign-in and require GitHub OAuth + `SHIPWRIGHT_FLEET_TOKEN`.
 
 ## 3.x to 4.0
 
-Shipwright 4.0 changes several defaults around the dashboard, fleet invites, agent
-permissions and model selection. Work through this checklist before you upgrade a server,
-a fleet or a CI setup. The full list of changes is in [CHANGELOG.md](https://github.com/sethdford/shipwright/blob/main/CHANGELOG.md).
+- **Bun 1.2.19+** is required (`bun install` replaces `npm install`).
+- Dashboard binds `127.0.0.1` by default (`SW_DASHBOARD_HOST=0.0.0.0` opts in to remote binding).
+- Pass fleet invite tokens via stdin or `--token-file` (CLI `--token` is refused).
+- Agents never receive `GH_TOKEN`/`GITHUB_TOKEN` and use model aliases from `config/models.json` (`opus`, `sonnet`, `haiku`).
 
-### 1. Install Bun
-
-Bun 1.2.19 or later is required. The commands that moved to TypeScript need it: `hello`,
-plus the new `gates`, `failure`, `breaker`, `budget`, `intake`, `pause`, `resume` and
-`paused`. In a source checkout, `bun.lock` is the only root lockfile and `package-lock.json`
-is gone, so use `bun install` instead of `npm install` or `npm ci` ([#8670](https://github.com/sethdford/shipwright/pull/8670), [#8535](https://github.com/sethdford/shipwright/pull/8535)).
+## Apply Upgrade
 
 ```bash
-curl -fsSL https://bun.sh/install | bash
-bun --version   # 1.2.19 or later
-```
+bun add -g shipwright-cli@latest
+# or from a source checkout:
+git pull && bun install && ./install.sh
 
-### 2. Dashboard: choose the bind address
-
-The dashboard now binds `127.0.0.1` by default. Before 4.0 it listened on every interface
-([#8534](https://github.com/sethdford/shipwright/pull/8534)). For server or fleet mode, opt in explicitly:
-
-```bash
-shipwright dashboard --host 0.0.0.0
-# or
-SW_DASHBOARD_HOST=0.0.0.0 shipwright dashboard
-```
-
-Read [dashboard-exposure.md](https://github.com/sethdford/shipwright/blob/main/docs/dashboard-exposure.md) before you expose it. Role authorization
-is not yet enforced on every mutating route ([#8720](https://github.com/sethdford/shipwright/issues/8720)).
-
-### 3. Fleet invites: no tokens on the command line
-
-`shipwright connect join` refuses `--token <t>` and a positional token. The old
-`GET /api/join/<token>` and `GET /api/team/invite/<token>` routes return 410 ([#8627](https://github.com/sethdford/shipwright/pull/8627)).
-Upgrade the dashboard and its workers together, then join like this:
-
-```bash
-shipwright connect join --url https://dashboard.example:8767            # prompts for the token
-shipwright connect join --url https://dashboard.example:8767 < token.txt # token on stdin
-shipwright connect join --url https://dashboard.example:8767 --token-file ~/.shipwright/invite-token
-```
-
-### 4. Agents: no GitHub credentials
-
-Agents never receive `GH_TOKEN`, `GITHUB_TOKEN` or similar credentials ([#8624](https://github.com/sethdford/shipwright/pull/8624)). Keep `gh`
-calls, `git push` and private-repo fetches in the pipeline or your own scripts, not in agent
-prompts or custom agent instructions.
-
-### 5. Agents: least-privilege permission policy
-
-Every Claude call runs under `config/agent-permissions.json` ([#8660](https://github.com/sethdford/shipwright/pull/8660), [#8675](https://github.com/sethdford/shipwright/pull/8675)). The policy is an
-allowlist of tools and commands. Shell commands run in the Claude Code sandbox with no network
-access, and agents cannot read `~/.ssh`, `~/.config/gh`, `~/.aws` and similar paths. The CLI
-refuses to start when the sandbox is unavailable.
-
-- **Linux hosts and self-hosted runners** that run agents need `bubblewrap` and `socat`.
-  On Ubuntu 24.04 and later, bubblewrap also needs an AppArmor profile that allows user
-  namespaces. `scripts/ci/agent-sandbox-setup.sh` does this on GitHub runners, and
-  `scripts/lib/agent-sandbox.sh check` tells you what is missing.
-- **macOS** uses the built-in sandbox and needs no setup.
-- If your tasks need commands that the policy does not allow, adjust
-  `config/agent-permissions.json` in your checkout.
-
-### 6. Models: use aliases
-
-Models are chosen by alias from `config/models.json` ([#8676](https://github.com/sethdford/shipwright/pull/8676)). The aliases are `opus`,
-`sonnet` (the default) and `haiku`, mapped to the Claude 5.5 family ([#8634](https://github.com/sethdford/shipwright/pull/8634)). Agents no longer
-receive `ANTHROPIC_MODEL` or `ANTHROPIC_SMALL_FAST_MODEL`. A pipeline refuses to start when
-`--model`, `--fallback-model` or a `SW_MODEL_*` value is neither an alias nor a model
-ID listed in `config/models.json`.
-
-```bash
-shipwright pipeline start --issue 42 --model opus
-```
-
-To change which model an alias means, or to use another model ID, edit or add an alias in
-`config/models.json`.
-Do not use `ANTHROPIC_MODEL`.
-
-### 7. Repositories: `.claude/` runtime state is untracked
-
-Loop logs, loop state, caches and evidence files under `.claude/` are now git-ignored ([#8667](https://github.com/sethdford/shipwright/pull/8667)).
-The daemon writes its `last_optimization` record to `.claude/daemon-runtime.json`.
-`.claude/daemon-config.json` stays tracked, because it is hand-written config.
-
-If a branch committed those runtime files, merging 4.0 gives you modify/delete conflicts.
-Resolve them by untracking the files and keeping your working copies:
-
-```bash
-git rm --cached -r --ignore-unmatch .claude/loop-logs .claude/loop-state.md
-```
-
-### Then upgrade
-
-```bash
-# Source install
-git pull && ./install.sh
-
-# Or compare and apply from the repo
-shipwright upgrade          # show what would change
-shipwright upgrade --apply
-
-shipwright doctor           # verify
+shipwright doctor
 ```
