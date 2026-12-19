@@ -239,6 +239,8 @@ async function proveLiveDashboardAndA2AAndOtlp(env: Record<string, string | unde
         mgmGeneration?: number;
         guardChecksTotal?: number;
         guardBlockedTotal?: number;
+        bftVetoesTotal?: number;
+        patchGuardCvesProved?: number;
         selfPlayRounds?: number;
       };
       pillars?: unknown[];
@@ -249,8 +251,10 @@ async function proveLiveDashboardAndA2AAndOtlp(env: Record<string, string | unde
         v6.activePillars === 5 &&
         v6.scorePct === 100 &&
         (v6.telemetry?.mgmGeneration ?? 0) >= 2 &&
-        (v6.telemetry?.guardChecksTotal ?? 0) >= 2 &&
-        (v6.telemetry?.guardBlockedTotal ?? 0) >= 1 &&
+        (v6.telemetry?.guardChecksTotal ?? 0) >= 3 &&
+        (v6.telemetry?.guardBlockedTotal ?? 0) >= 2 &&
+        (v6.telemetry?.bftVetoesTotal ?? 0) >= 1 &&
+        (v6.telemetry?.patchGuardCvesProved ?? 0) >= 2 &&
         (v6.telemetry?.selfPlayRounds ?? 0) >= 8,
       `bad grounded v6 telemetry: ${JSON.stringify(v6)}`,
     );
@@ -751,6 +755,115 @@ async function proveLiveV6BeyondFrontier(tmpDir: string, env: Record<string, str
   );
 }
 
+async function proveLiveAiResearchTracks(tmpDir: string, env: Record<string, string | undefined>) {
+  const homeDir = env.HOME ?? join(tmpDir, "home");
+
+  // 1. SpecGuard Anti-Vacuity (live Z3 rejects contradictory @requires)
+  const vacuousPath = join(tmpDir, "vacuous.ts");
+  writeFileSync(
+    vacuousPath,
+    "/** @requires x > 10\n * @requires x < 5\n * @ensures result >= 0 */\nexport function bad(x: number): number { return x; }\n",
+  );
+  const vacRes = await runSw(["prove", "--synthesize", vacuousPath, "--json"], env);
+  assert(
+    vacRes.code === 2 && vacRes.out.includes("unsatisfiable_preconditions"),
+    `expected exit 2 + unsatisfiable_preconditions, got ${vacRes.code}: ${vacRes.out}`,
+  );
+
+  // 2. SpecGuard Spec-Lock (catches weakened @ensures)
+  const beforePath = join(tmpDir, "spec-before.ts");
+  const afterPath = join(tmpDir, "spec-after.ts");
+  writeFileSync(
+    beforePath,
+    "/** @ensures result >= 10 */\nexport function fee(x: number): number { return Math.max(10, x); }\n",
+  );
+  writeFileSync(
+    afterPath,
+    "/** @ensures result >= 0 */\nexport function fee(x: number): number { return Math.max(0, x); }\n",
+  );
+  const lockRes = await runSw(["prove", "--spec-lock", beforePath, afterPath, "--json"], env);
+  assert(
+    lockRes.code === 2 && lockRes.out.includes("ensures-weakened"),
+    `expected exit 2 + ensures-weakened, got ${lockRes.code}: ${lockRes.out}`,
+  );
+
+  // 3. PatchGuard-Lean 10-CVE Z3 (shallow bypass rejected exit 2 -> root-cause patch proved exit 0 + persisted audit)
+  const shallowCve = join(tmpDir, "shallow-cve.ts");
+  const safeCve = join(tmpDir, "safe-cve.ts");
+  writeFileSync(
+    shallowCve,
+    [
+      "export function insideSandbox(p: string, root: string) { return p.startsWith(root); }",
+      "export function allowAlloc(w: number, h: number, bpp: number) { return w <= 10000 && h <= 10000; }",
+    ].join("\n"),
+  );
+  writeFileSync(
+    safeCve,
+    [
+      'export function insideSandbox(p: string, root: string) { return p.startsWith(root + "/"); }',
+      "export function allowAlloc(w: number, h: number, bpp: number) { return w > 0 && h > 0 && bpp > 0 && w * h * bpp <= 100000000; }",
+    ].join("\n"),
+  );
+  const pgShallow = await runSw(["prove", "--cve", shallowCve, "--json"], env);
+  const pgShallowJson = JSON.parse(pgShallow.out) as {
+    passed?: boolean;
+    shallowBypassesFound?: number;
+  };
+  assert(
+    pgShallow.code === 2 &&
+      pgShallowJson.passed === false &&
+      (pgShallowJson.shallowBypassesFound ?? 0) >= 2,
+    `expected PatchGuard shallow bypass exit 2, got ${pgShallow.code}: ${pgShallow.out}`,
+  );
+  const pgSafe = await runSw(["prove", "--cve", safeCve, "--json"], env);
+  const pgSafeJson = JSON.parse(pgSafe.out) as { passed?: boolean; provedSafe?: number };
+  assert(
+    pgSafe.code === 0 && pgSafeJson.passed === true && (pgSafeJson.provedSafe ?? 0) >= 2,
+    `expected PatchGuard safe proof exit 0, got ${pgSafe.code}: ${pgSafe.out}`,
+  );
+  const pgAudit = JSON.parse(
+    readFileSync(join(homeDir, ".shipwright", "patchguard-audit.json"), "utf8"),
+  ) as { provedSafe?: number };
+  assert(
+    (pgAudit.provedSafe ?? 0) >= 2,
+    `patchguard-audit.json missing provedSafe: ${JSON.stringify(pgAudit)}`,
+  );
+
+  // 4. BFT-SpecGuard asymmetric 1-honest-deterministic-verifier veto overrides 90% LLM approval
+  const bftVeto = await runSw(
+    [
+      "guard",
+      "bft",
+      "--llm-approve",
+      "9",
+      "--llm-reject",
+      "1",
+      "--rho",
+      "0.7",
+      "--det-fail",
+      "z3-vacuity",
+      "--json",
+    ],
+    env,
+  );
+  const bftJson = JSON.parse(bftVeto.out) as {
+    verdict?: string;
+    effectiveIndependentJudges?: number;
+    deterministicVetoedBy?: string[];
+  };
+  assert(
+    bftVeto.code === 2 &&
+      bftJson.verdict === "vetoed" &&
+      (bftJson.effectiveIndependentJudges ?? 99) < 2 &&
+      bftJson.deterministicVetoedBy?.includes("z3-vacuity"),
+    `expected BFT deterministic veto exit 2, got ${bftVeto.code}: ${bftVeto.out}`,
+  );
+
+  console.log(
+    "✓ Live ai-research Tracks (SpecGuard Anti-Vacuity, SpecLock, PatchGuard 10-CVE Z3, BFT-SpecGuard deterministic veto) passed",
+  );
+}
+
 const tmp = mkdtempSync(join(tmpdir(), "sw-live-e2e-"));
 try {
   const env: Record<string, string | undefined> = {
@@ -759,6 +872,7 @@ try {
     SHIPWRIGHT_STATE_DIR: join(tmp, "state"),
   };
   await proveLiveV6BeyondFrontier(tmp, env);
+  await proveLiveAiResearchTracks(tmp, env);
   await proveLiveDashboardAndA2AAndOtlp(env);
   await proveLiveMcpStdio(env);
   await proveLiveTrustAndSigstore(tmp, env);
