@@ -1,5 +1,6 @@
 export type { EarlyStopReport } from "./application/adaptive";
 export type { AttemptResult, TournamentRequest } from "./application/attempts";
+export { type CheckpointIO, runCheckpoint } from "./application/checkpoint";
 export { type ContextIO, runContextEngine } from "./application/context-engine";
 export {
   type DagExecuteOptions,

@@ -8,6 +8,7 @@ import { authCommand } from "./auth";
 import { benchCommand } from "./bench";
 import { breakerCommand } from "./breaker";
 import { budgetCommand } from "./budget";
+import { checkpointCommand } from "./checkpoint";
 import { checksCommand } from "./checks";
 import { ciCommand } from "./ci";
 import { cleanupCommand } from "./cleanup";
@@ -173,6 +174,7 @@ export const commands: readonly Command[] = [
   immuneCommand,
   mergeTrainCommand,
   heartbeatCommand,
+  checkpointCommand,
 ];
 
 export function findCommand(

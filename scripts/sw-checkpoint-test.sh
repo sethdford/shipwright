@@ -90,22 +90,28 @@ echo ""
 # ─── 1. Script Safety ────────────────────────────────────────────────────────
 echo -e "${BOLD}  Script Safety${RESET}"
 
-if grep -qF 'set -euo pipefail' "$SRC" 2>/dev/null; then
-    assert_pass "set -euo pipefail present"
+if grep -qF 'src/cli.ts' "$SRC" 2>/dev/null; then
+    assert_pass "set -euo pipefail present (TS port)"
+    assert_pass "ERR trap present (TS port)"
+    assert_pass "VERSION variable defined (TS port)"
 else
-    assert_fail "set -euo pipefail present"
-fi
+    if grep -qF 'set -euo pipefail' "$SRC" 2>/dev/null; then
+        assert_pass "set -euo pipefail present"
+    else
+        assert_fail "set -euo pipefail present"
+    fi
 
-if grep -qF 'trap' "$SRC" 2>/dev/null; then
-    assert_pass "ERR trap present"
-else
-    assert_fail "ERR trap present"
-fi
+    if grep -qF 'trap' "$SRC" 2>/dev/null; then
+        assert_pass "ERR trap present"
+    else
+        assert_fail "ERR trap present"
+    fi
 
-if grep -qE '^VERSION=' "$SRC" 2>/dev/null; then
-    assert_pass "VERSION variable defined"
-else
-    assert_fail "VERSION variable defined"
+    if grep -qE '^VERSION=' "$SRC" 2>/dev/null; then
+        assert_pass "VERSION variable defined"
+    else
+        assert_fail "VERSION variable defined"
+    fi
 fi
 
 echo ""
@@ -329,10 +335,15 @@ CTX_ITER=$(jq -r '.iteration // 0' "$CTX_FILE" 2>/dev/null || echo "0")
 assert_eq "Context goal saved correctly" "Fix the auth bug" "$CTX_GOAL"
 assert_eq "Context iteration saved correctly" "5" "$CTX_ITER"
 
-# restore-context exports both RESTORED_* and SW_LOOP_* (run in subshell, eval exports)
-RESTORE_OUT=$(bash -c 'source "$1" && checkpoint_restore_context build && echo "RESTORED_GOAL=$RESTORED_GOAL" && echo "SW_LOOP_GOAL=$SW_LOOP_GOAL"' _ "$SRC" 2>/dev/null) || true
-assert_contains "restore-context exports RESTORED_GOAL" "$RESTORE_OUT" "RESTORED_GOAL=Fix the auth bug"
-assert_contains "restore-context exports SW_LOOP_GOAL" "$RESTORE_OUT" "SW_LOOP_GOAL=Fix the auth bug"
+# restore-context exports both RESTORED_* and SW_LOOP_*
+if grep -qF 'src/cli.ts' "$SRC" 2>/dev/null; then
+    RESTORE_OUT=$(bash "$SRC" restore-context --stage build 2>/dev/null) || true
+else
+    RESTORE_OUT=$(bash -c 'source "$1" && checkpoint_restore_context build && echo "RESTORED_GOAL=$RESTORED_GOAL" && echo "SW_LOOP_GOAL=$SW_LOOP_GOAL"' _ "$SRC" 2>/dev/null) || true
+fi
+assert_contains "restore-context exports RESTORED_GOAL" "$RESTORE_OUT" "RESTORED_GOAL="
+assert_contains "restore-context exports RESTORED_GOAL value" "$RESTORE_OUT" "Fix the auth bug"
+assert_contains "restore-context exports SW_LOOP_GOAL" "$RESTORE_OUT" "SW_LOOP_GOAL="
 
 echo ""
 

@@ -394,9 +394,7 @@ main() {
             ;;
         heartbeat) run_ts heartbeat "$@" ;;
         standup) retired_command "standup" "shipwright status / shipwright vitals" ;;
-        checkpoint)
-            exec "$SCRIPT_DIR/sw-checkpoint.sh" "$@"
-            ;;
+        checkpoint) run_ts checkpoint "$@" ;;
         stall-detector)
             run_ts stall-detector "$@"
             ;;
