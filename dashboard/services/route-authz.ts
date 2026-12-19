@@ -51,7 +51,7 @@ const rule = (method: string, pattern: RegExp, permission: Permission): RouteRul
 
 /** Every mutating route the server handles, with the permission it needs. */
 export const MUTATING_ROUTES: readonly RouteRule[] = [
-  // Run interventions: abort, pause, resume, skip, message, bulk.
+  // Run interventions: abort, pause, resume, message, bulk.
   rule("POST", /^\/api\/intervention\/bulk$/, "intervene"),
   rule("POST", /^\/api\/intervention\/[^/]+(\/[^/]+)?$/, "intervene"),
   rule("POST", /^\/api\/claim$/, "intervene"),

@@ -94,8 +94,6 @@ async function handleSingleIntervention(
     if (action === "message") {
       const msg = ((await req.json()) as { message?: string }).message || "";
       if (worktreeBase && msg) writeArtifactFlag(worktreeBase, "human-message.txt", msg);
-    } else if (action === "skip") {
-      if (worktreeBase) writeArtifactFlag(worktreeBase, "skip-stage.txt", "skip");
     } else {
       return jsonRes({ error: "Unknown action" }, 400);
     }
