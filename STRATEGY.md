@@ -11,31 +11,27 @@ Make autonomous software delivery accessible to every developer. Shipwright is t
 
 Build a system that improves **only through measured evidence** — where every pipeline run is gated by fail-closed safety controls, patch-only trust boundaries, neuro-symbolic formal proofs, and paired evaluations rather than unmeasured heuristics.
 
-## Current State (Shipped in v5.0.0 — Do NOT Re-File These)
+## Current State (Shipped in v5.0.0+ — Do NOT Re-File These)
 
-- **TypeScript modular monolith (`80/100` commands ported, `51/51` parity-green, `29` legacy bash scripts deleted, `37` TS-native commands)**: Strict TypeScript on Bun (`src/`) with executable architecture fitness rules (F1–F12) and strangler routing via `scripts/sw` and `docs/plans/port/progress.json` (ADR-0001..0004, ADR-0008). Core commands **`pipeline`, `loop`, `daemon`, `worktree`, `fleet`, `status`, `dora`, `vitals`, `logs`, `heartbeat`, `checkpoint`, `memory`, `cost`, `triage`, `decompose`, `ci`, `checks`, `pr`, `context`, `evidence`, `fix`, `doctor`, `cleanup`, `reaper`, `prep`** are ALREADY ported to TypeScript.
+- **100/100 TypeScript DDD modular monolith (`100/100` bash commands ported, `71/71` parity-green, `29` legacy bash scripts deleted, `0` bash commands remaining, `37` TS-native commands, `0` baselined AST findings)**: Strict TypeScript on Bun (`src/`) organized into 11 Clean Architecture bounded contexts (`delivery`, `governance`, `integrations`, `intelligence`, `learning`, `observability`, `orchestration`, `planning`, `platform`, `quality`, `teams`) with executable architecture fitness rules (F1–F12) and `scripts/sw` routing 100% of commands to `run_ts` (ADR-0001..0004, ADR-0008).
 - **Durable, fenced state (M1 SQLite + M3 PostgreSQL 16)**: `WorkQueue`, `RunJournal`, `Signals`, and `SideEffects` with `FenceToken` + `IdempotencyKey` are ALREADY implemented and verified by contract tests, DST, and live Postgres 16 CI (`src/adapters/durability/sqlite/` & `postgres/`, ADR-0005, ADR-0026).
 - **Fail-closed safety controls**: `shipwright gates`, `breaker`, `budget`, `intake`, and `pause`/`resume` gate every dispatch in both daemon and CI workflows (ADR-0007).
 - **v5.0 Neuro-Symbolic Formal Verification & Rattle/AnTT**: `shipwright prove` verifies SMT-LIB2 invariants via live Z3 and supports optional Anthropic Rattle/AnTT (`--backend auto|z3|rattle`) with a process-isolated TypeScript JSON-IPC bridge and proof-cheating diff audit (ADR-0027, ADR-0028).
 - **v5.0 Closed-Loop Autonomy**: `shipwright sre` + `/api/sre/trigger` (idempotent P0/P1 remediation queue), `shipwright lead` / `spec-sync` (DAG planner + bidirectional drift gate), `shipwright immune` (prose-to-`ast-grep` rule compiler + entropy scorer), `shipwright merge-train` (speculative conflict waves + Merkle agent-transcript provenance on `ProofReceipt` + automatic anti-gaming worktree history scrubbing).
 - **Trust boundaries, attestations & quality primitives**: Patch handoff (ADR-0011), Ed25519 + keyless Sigstore OIDC `ProofReceipt` attestations, spec-first acceptance tests (ADR-0015), diff-scoped mutation testing, exploit-gated redteam, learned merge verifier (ADR-0012, ADR-0018), build-stage tournaments, run-the-app proof (ADR-0019), and PR steward (ADR-0017).
-- **Control Plane Studio Dashboard & Protocols**: Operator views (Triage, Runs + Evidence, Agents, Safety, Cost & DORA, v5.0 Autonomy Command), interactive HITL + SSE trace streaming, A2A v1.0 task server, native Shipwright MCP JSON-RPC 2.0 server, and M3 Postgres reader (`dashboard/`).
+- **Control Plane Studio Dashboard & Modular Route Layer**: Operator views (Triage, Runs + Evidence, Agents, Safety, Cost & DORA, v5.0 Autonomy Command), modular `dashboard/routes/` (`analytics`, `frontier`, `gates`, `github-auth`, `join`, `memory`, `notifications`, `quality`, `team`, `telemetry`), interactive HITL + SSE trace streaming, A2A v1.0 task server, native Shipwright MCP JSON-RPC 2.0 server, and M3 Postgres reader (`dashboard/`).
 
 ## Strategic Priorities (Post-v5.0.0)
 
-### P0: Complete the Strangler Migration (`80/100` → `100/100`)
+### P0: Retire Legacy Bash Scripts (`parity-green` → `bash-deleted`)
 
-Finish retiring the final `20` legacy bash commands in `docs/plans/port/progress.json` and drive architecture debt to zero.
+All `100/100` CLI commands now execute in TypeScript (`scripts/sw` → `run_ts`). Next phase: migrate remaining internal bash library callers to TypeScript ports and cleanly delete superseded `scripts/sw-*.sh` files once no test or helper references them.
 
-- **7 pure-CLI commands ready to port next**: `session`, `recruit`, `docs`, `decide`, `init`, `intelligence`, `github` (port into their Clean Architecture contexts with parity suites, flip `scripts/sw` to `run_ts`)
-- **13 bash-internal-coupled commands to modernize & port**: `changelog`, `deploy`, `release`, `predict`, `strategic`, `upgrade`, `db`, `setup`, `tracker`, `webhook`, `discovery`, `pipeline-composer`, `pm`
-- Burn down the remaining baselined findings in `tools/arch/findings-baseline.json` (especially `F11` `| grep -q` and `sh -c` in legacy scripts) to zero
+### P1: Finish Decomposing `dashboard/server.ts` (`3,203` → `< 600` LOC)
 
-### P1: Decompose `dashboard/server.ts` `routeRequest` Monolith
+`dashboard/server.ts` is down from `4,621 → 3,203` LOC and `routeRequest` from `2,436 → 1,442` LOC via 10 modular `dashboard/routes/*.ts` handlers.
 
-`dashboard/server.ts` is down to `4,192` LOC (6 of 7 oversized functions extracted), with `routeRequest` (`2,436` LOC) remaining.
-
-- Split `routeRequest` into focused route modules under `dashboard/routes/` (`pipelines.ts`, `fleet.ts`, `interventions.ts`, `settings.ts`, `webhooks.ts`) with Vitest unit tests
+- Extract remaining inline routes (`interventions.ts`, `machines.ts`, `logs.ts`, `alerts.ts`) into `dashboard/routes/` with Vitest unit tests
 - Ratchet `tools/arch/arch-baseline.json` down after each extraction until `dashboard/server.ts` is a thin HTTP/WS bootstrap (< 600 LOC)
 
 ### P2: Trust-Boundary & Anti-Gaming Hardening

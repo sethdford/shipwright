@@ -29,19 +29,19 @@ the replacement. Code so far:
 
 | Context       | Commands in TypeScript (`src/`)                                                                                                      |
 | ------------- | ------------------------------------------------------------------------------------------------------------------------------------ |
-| platform      | `hello`, `env` (ADR-0020), `doctor`, `cleanup`, `prep`, `auth`, `agent-card` (A2A v1.0, ADR-0024)                                    |
-| orchestration | `gates`, `breaker`, `budget`, `intake`, `pause`/`resume`/`paused`, `daemon`, `fleet`, `fix`, `remote`, `launchd`, `stall-detector`, Durability DST (ADR-0022) |
-| delivery      | `pipeline`, `loop`, `worktree`, `context`, `tournament`, `steward` (ADR-0017), `trust` (SLSA/in-toto Ed25519 + Sigstore OIDC, ADR-0021, ADR-0026) |
-| planning      | `triage`, `decompose`, `acceptance` (ADR-0015), `spec-check` (with `--emit-properties`, ADR-0022)                                    |
-| quality       | `scorecard`, `eval`, `bench`, `verify`, `proof`, `evidence`, `mutate`, `diff-verify`, `regression`, `architecture`, `review-rerun`, `redteam` (ADR-0023), `hygiene`, `testgen` |
-| learning      | `failure`, `memory`, `retro`, `optimize`, `feedback`, `evolve-harness` (Reflective Pareto & Temporal Failure Graph, ADR-0025)        |
+| platform      | `hello`, `env` (ADR-0020), `doctor`, `cleanup`, `prep`, `auth`, `agent-card` (A2A v1.0, ADR-0024), `changelog`, `release`, `setup`, `upgrade`, `docs`, `init`, `db` |
+| orchestration | `gates`, `breaker`, `budget`, `intake`, `pause`/`resume`/`paused`, `daemon`, `fleet`, `fix`, `remote`, `launchd`, `stall-detector`, `heartbeat`, `checkpoint`, `sre` (ADR-0027), Durability DST (ADR-0022) |
+| delivery      | `pipeline`, `pipeline-composer`, `loop`, `worktree`, `context`, `tournament`, `steward` (ADR-0017), `merge-train` (ADR-0027), `trust` (SLSA/in-toto Ed25519 + Sigstore OIDC, ADR-0021, ADR-0026) |
+| planning      | `triage`, `decompose`, `acceptance` (ADR-0015), `spec-check` (with `--emit-properties`, ADR-0022), `lead` (ADR-0027), `pm`, `strategic` |
+| quality       | `scorecard`, `eval`, `bench`, `verify`, `proof`, `prove` (Z3 + Rattle/AnTT, ADR-0027, ADR-0028), `evidence`, `mutate`, `diff-verify`, `regression`, `architecture`, `review-rerun`, `redteam` (ADR-0023), `hygiene`, `testgen` |
+| learning      | `failure`, `memory`, `discovery`, `retro`, `optimize`, `feedback`, `evolve-harness` (Reflective Pareto & Temporal Failure Graph, ADR-0025), `immune` (ADR-0027) |
 | governance    | `governance` (`brief`, `check`, `list`, `propose`, `mine`, `reflect`, `promote`; ADR-0010), `oversight`                              |
-| intelligence  | `cost`, `route` (ADR-0014), `model-route` (multi-provider ROI & cross-family review, ADR-0026), `repomodel` (ADR-0016)               |
-| integrations  | `ci`, `checks`, `pr`, `connect`, `github-app`, `mcp-server` (native MCP JSON-RPC 2.0, ADR-0026), fenced `GhGithubWriter` (F10)       |
+| intelligence  | `cost`, `route` (ADR-0014), `model-route` (multi-provider ROI & cross-family review, ADR-0026), `repomodel` (ADR-0016), `decide`, `predict`, `intelligence` |
+| integrations  | `ci`, `checks`, `pr`, `connect`, `github-app`, `github`, `deploy`, `tracker`, `webhook`, `a2a`, `mcp-server` (native MCP JSON-RPC 2.0, ADR-0026), fenced `GhGithubWriter` (F10) |
 | observability | `status`, `vitals`, `dora`, `activity`, `ps`, `logs`, `trace`, `otel`, `stream`, `replay`, `instrument`, `dashboard`, `mission-control`, `public-dashboard`, `roi` (ADR-0024), `otel-compile` (ADR-0025) |
-| teams         | `reaper`                                                                                                                             |
+| teams         | `session`, `recruit`, `reaper`                                                                                                       |
 
-All eleven bounded contexts now have production TypeScript implementations (**78/100** bash commands ported with **49** unmodified bash parity suites green plus **31** TypeScript-native commands), enforced by `bun run arch` and tracked in [`docs/plans/port/progress.json`](plans/port/progress.json).
+All eleven bounded contexts are **100% migrated to strict TypeScript** (**100/100** legacy bash commands ported — **71** parity-green, **29** legacy bash scripts deleted, **0** bash commands remaining — plus **37** TypeScript-native commands = **108** registered CLI commands), enforced by `bun run arch` with **zero baselined AST findings** and tracked in [`docs/plans/port/progress.json`](plans/port/progress.json).
 
 ## Layers and rules
 

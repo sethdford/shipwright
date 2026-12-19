@@ -6627,6 +6627,14 @@ EXAMPLES
   shipwright budget check --estimate 2.50
 ```
 
+## `changelog`
+
+Generate release notes and recommend semantic version bumps
+
+```text
+shipwright changelog <generate|preview|version|migrate|formats|help>
+```
+
 ## `checkpoint`
 
 Save and restore mid-stage pipeline checkpoints & Claude resume context
@@ -6727,6 +6735,22 @@ Aliases: `dash`
 shipwright dashboard <start|stop|status|build|help>
 ```
 
+## `db`
+
+SQLite persistence layer administration — init, migrate, status, query, backup
+
+```text
+shipwright db <init|migrate|status|query|export|import|cleanup|health|sync|help>
+```
+
+## `decide`
+
+Autonomous Decision Engine: signal triage, tiers and decision log
+
+```text
+shipwright decide <run|status|tiers|candidates|log|halt|resume|help>
+```
+
 ## `decompose`
 
 Issue complexity analysis and DAG wave scheduling
@@ -6746,12 +6770,38 @@ COMMANDS
   visualize <file> [fmt]     Render DAG (text or mermaid format)
 ```
 
+## `deploy`
+
+GitHub Deployments inspection, rollback planning and ledger
+
+Aliases: `deploys`, `deployments`
+
+```text
+shipwright deploy <list|latest|status|plan-rollback|record|help>
+```
+
 ## `diff-verify`
 
 Differential behavior prover comparing probe output between base ref and head
 
 ```text
 shipwright diff-verify [--base REF] [--ignore-whitespace] [--json] -- <probe-cmd...>
+```
+
+## `discovery`
+
+Cross-pipeline discovery broadcast, query and memory promotion
+
+```text
+shipwright discovery <broadcast|query|inject|status|clean|prioritize|score|acknowledge|help>
+```
+
+## `docs`
+
+Synchronize and check AUTO-generated markdown documentation sections
+
+```text
+shipwright docs <sync|check|wiki|report|help>
 ```
 
 ## `doctor`
@@ -6981,6 +7031,16 @@ EXAMPLES
   shipwright gates check --retry 2 --json
 ```
 
+## `github`
+
+Read-only GitHub repository context, CODEOWNERS and TTL cache
+
+Aliases: `gh-context`
+
+```text
+shipwright github <detect-repo|context|contributors|codeowners|protection|security|dependabot|history|blame|actions|cache|help>
+```
+
 ## `github-app`
 
 Configure GitHub App manifests, webhooks, and installation tokens
@@ -7083,6 +7143,14 @@ Anti-Entropy Architectural Immune System — mine prose rules to ast-grep & scor
 shipwright immune <entropy|scan|synthesize-rule> [--file PATH] [--id ID --pattern PAT --message MSG] [--json]
 ```
 
+## `init`
+
+Bootstrap Claude Code settings, hooks, templates, and tmux workspace
+
+```text
+shipwright init [--no-claude-md] [--repair]
+```
+
 ## `instrument`
 
 Record structured pipeline instrumentation runs, stage timings, and metrics
@@ -7113,6 +7181,14 @@ OPTIONS
 
 EXAMPLES
   shipwright intake check --title "Security: lodash 4.17.20 in package-lock"
+```
+
+## `intelligence`
+
+Issue intelligence analysis, pipeline composition and model recommendation
+
+```text
+shipwright intelligence <analyze|compose|recommend-model|predict-cost|search-memory|cache-init|help>
 ```
 
 ## `launchd`
@@ -7321,12 +7397,36 @@ Autonomous delivery pipeline (intake -> plan -> build -> test -> review -> PR)
 shipwright pipeline <start|resume|status|abort|approve|list|show> [options]
 ```
 
+## `pipeline-composer`
+
+Compose, insert, downgrade, estimate, and validate dynamic pipelines
+
+```text
+shipwright pipeline-composer <create|insert|downgrade|estimate|validate|help>
+```
+
+## `pm`
+
+Autonomous Product Manager: issue analysis, team and stage planning
+
+```text
+shipwright pm <analyze|team|orchestrate|recommend|history|learn|help>
+```
+
 ## `pr`
 
 Autonomous PR lifecycle management (review, merge, cleanup, status, patrol)
 
 ```text
 shipwright pr <review|merge|cleanup|status|patrol|help> [pr-number]
+```
+
+## `predict`
+
+Predictive risk scoring, anomaly detection and EMA baselines
+
+```text
+shipwright predict <risk|anomaly|baseline|prevent|patrol|help>
 ```
 
 ## `prep`
@@ -7422,6 +7522,14 @@ Automatic tmux pane and orphaned team directory cleanup
 shipwright reaper [--watch] [--dry-run] [--verbose] [--interval <sec>] [--grace-period <sec>] [--log-file <path>]
 ```
 
+## `recruit`
+
+Agent role catalog, matching, team composition, and performance profiles
+
+```text
+shipwright recruit <roles|match|team|profiles|stats|evaluate|promote|onboard|help>
+```
+
 ## `redteam`
 
 Exploit-gated adversarial security verification and MCP/skill supply-chain pinning
@@ -7436,6 +7544,14 @@ Capture baselines and detect test/metric regressions
 
 ```text
 shipwright regression <baseline|check|report|history> [options]
+```
+
+## `release`
+
+Release train automation — status, changelog, tag, publish
+
+```text
+shipwright release <status|prepare|changelog|tag|publish|help> [options]
 ```
 
 ## `remote`
@@ -7611,6 +7727,22 @@ EXIT CODES
   0  printed      1  could not read GitHub or the cost ledger      2  usage error
 ```
 
+## `session`
+
+Launch and manage tmux Claude Code agent team sessions
+
+```text
+shipwright session [name] [--template <name>] [--goal <text>] [--no-launch] [--dry-run]
+```
+
+## `setup`
+
+Interactive 4-phase Shipwright onboarding wizard
+
+```text
+shipwright setup [--skip-daemon-prompt]
+```
+
 ## `spec-check`
 
 Pre-code verifier detecting contradictions, ambiguities, and missing criteria in specs
@@ -7695,6 +7827,16 @@ EXIT CODES
   3  scan: blocked (a secret)   4  scan: needs a fix
 ```
 
+## `strategic`
+
+Autonomous strategic roadmap planner and outcome tracker
+
+Aliases: `strategy`
+
+```text
+shipwright strategic <run|status|outcomes|context|prompt|cooldown|help>
+```
+
 ## `stream`
 
 Stream, list, configure, and replay live agent terminal output
@@ -7768,6 +7910,14 @@ End-to-end traceability from issue to commit, PR, pipeline, and deployment
 shipwright trace <show|list|search|export|help> [args]
 ```
 
+## `tracker`
+
+External issue tracker router (Linear, Jira, GitHub)
+
+```text
+shipwright tracker <available|status|notify|describe|init|help>
+```
+
 ## `triage`
 
 Intelligent issue labeling, prioritization, and team recommendation
@@ -7795,6 +7945,14 @@ Cryptographic ProofReceipt attestations and 3-tier auto-merge trust policy
 
 ```text
 shipwright trust <evaluate|sign|verify> [options]
+```
+
+## `upgrade`
+
+Detect and apply Shipwright updates from a repository checkout
+
+```text
+shipwright upgrade [--repo-path <dir>] [--apply]
 ```
 
 ## `verify`
@@ -7878,6 +8036,14 @@ SIGNALS
   Convergence    (30%)  Error count trend across cycles
   Budget         (20%)  Remaining budget vs burn rate
   Error Maturity (15%)  Unique errors vs total errors
+```
+
+## `webhook`
+
+GitHub Webhook Receiver and event dispatcher
+
+```text
+shipwright webhook <status|secret|stop|logs|setup|test|process|help>
 ```
 
 ## `worktree`
