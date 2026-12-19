@@ -5,7 +5,7 @@
     "script": "sw-recruit.sh",
     "context": "teams",
     "parity": "scripts/sw-recruit-test.sh",
-    "status": "bash"
+    "status": "parity-green"
   },
   {
     "command": "swarm",
@@ -223,7 +223,7 @@
     "script": "sw-session.sh",
     "context": "teams",
     "parity": "scripts/sw-session-test.sh",
-    "status": "bash"
+    "status": "parity-green"
   },
   {
     "command": "mission-control",
@@ -810,7 +810,7 @@
     "script": "sw-pipeline-composer.sh",
     "context": "delivery",
     "parity": "scripts/sw-pipeline-composer-test.sh",
-    "status": "bash"
+    "status": "parity-green"
   },
   {
     "command": "pm",

@@ -4,10 +4,12 @@
 import type { WorkspaceStore } from "../../../shared/kernel/ports";
 import {
   extractAutoSections,
+  extractScriptPurpose,
   renderFeatureFlagsTable,
   renderScriptsTable,
   renderTestSuitesTable,
   replaceAutoSection,
+  type ScriptMeta,
 } from "../domain/docs-sync";
 import type { PlatformIO } from "./changelog";
 
@@ -34,12 +36,23 @@ const CANDIDATE_DOCS = [
 
 async function generateSectionBody(ws: WorkspaceStore, root: string, id: string): Promise<string> {
   const scripts = await ws.listDir(`${root}/scripts`);
-  if (id === "core-scripts") return renderScriptsTable(scripts);
+  if (id === "core-scripts") {
+    const entries: ScriptMeta[] = [];
+    for (const name of scripts) {
+      const text = (await ws.readText(`${root}/scripts/${name}`)) ?? "";
+      entries.push({
+        name,
+        lines: text ? text.split("\n").length : 0,
+        purpose: extractScriptPurpose(name, text),
+      });
+    }
+    return renderScriptsTable(entries);
+  }
   if (id === "test-suites") return renderTestSuitesTable(scripts);
   if (id === "feature-flags") {
     const policy =
-      (await ws.readText(`${root}/config/policy.json`)) ??
-      (await ws.readText(`${root}/.claude/daemon-config.json`));
+      (await ws.readText(`${root}/.claude/daemon-config.json`)) ??
+      (await ws.readText(`${root}/config/policy.json`));
     return renderFeatureFlagsTable(policy);
   }
   return `<!-- generated:${id} -->`;

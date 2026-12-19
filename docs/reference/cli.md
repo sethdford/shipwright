@@ -938,6 +938,14 @@ Autonomous delivery pipeline (intake -> plan -> build -> test -> review -> PR)
 shipwright pipeline <start|resume|status|abort|approve|list|show> [options]
 ```
 
+## `pipeline-composer`
+
+Compose, insert, downgrade, estimate, and validate dynamic pipelines
+
+```text
+shipwright pipeline-composer <create|insert|downgrade|estimate|validate|help>
+```
+
 ## `pr`
 
 Autonomous PR lifecycle management (review, merge, cleanup, status, patrol)
@@ -1037,6 +1045,14 @@ Automatic tmux pane and orphaned team directory cleanup
 
 ```text
 shipwright reaper [--watch] [--dry-run] [--verbose] [--interval <sec>] [--grace-period <sec>] [--log-file <path>]
+```
+
+## `recruit`
+
+Agent role catalog, matching, team composition, and performance profiles
+
+```text
+shipwright recruit <roles|match|team|profiles|stats|evaluate|promote|onboard|help>
 ```
 
 ## `redteam`
@@ -1234,6 +1250,14 @@ OPTIONS
 
 EXIT CODES
   0  printed      1  could not read GitHub or the cost ledger      2  usage error
+```
+
+## `session`
+
+Launch and manage tmux Claude Code agent team sessions
+
+```text
+shipwright session [name] [--template <name>] [--goal <text>] [--no-launch] [--dry-run]
 ```
 
 ## `setup`

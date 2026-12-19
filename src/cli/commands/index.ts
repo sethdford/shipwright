@@ -58,6 +58,7 @@ import { otelCompileCommand } from "./otel-compile";
 import { oversightCommand } from "./oversight";
 import { pauseCommand, pausedCommand, resumeCommand } from "./pause";
 import { pipelineCommand } from "./pipeline";
+import { pipelineComposerCommand } from "./pipeline-composer";
 import { prCommand } from "./pr";
 import { prepCommand } from "./prep";
 import { proofCommand } from "./proof";
@@ -65,6 +66,7 @@ import { proveCommand } from "./prove";
 import { psCommand } from "./ps";
 import { publicDashboardCommand } from "./public-dashboard";
 import { reaperCommand } from "./reaper";
+import { recruitCommand } from "./recruit";
 import { redteamCommand } from "./redteam";
 import { regressionCommand } from "./regression";
 import { releaseCommand } from "./release";
@@ -76,6 +78,7 @@ import { reviewRerunCommand } from "./review-rerun";
 import { roiCommand } from "./roi";
 import { routeCommand } from "./route";
 import { scorecardCommand } from "./scorecard";
+import { sessionCommand } from "./session";
 import { setupCommand } from "./setup";
 import { specCheckCommand } from "./spec-check";
 import { sreCommand } from "./sre";
@@ -189,6 +192,9 @@ export const commands: readonly Command[] = [
   docsCommand,
   initCommand,
   dbCommand,
+  pipelineComposerCommand,
+  recruitCommand,
+  sessionCommand,
 ];
 
 export function findCommand(

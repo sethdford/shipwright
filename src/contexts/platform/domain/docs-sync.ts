@@ -7,6 +7,12 @@ export interface AutoSection {
   readonly current: string;
 }
 
+export interface ScriptMeta {
+  readonly name: string;
+  readonly lines: number;
+  readonly purpose: string;
+}
+
 export function extractAutoSections(markdown: string): AutoSection[] {
   const sections: AutoSection[] = [];
   const re = /<!--\s*AUTO:([a-zA-Z0-9_-]+)\s*-->\n?([\s\S]*?)<!--\s*\/AUTO:\1\s*-->/g;
@@ -23,14 +29,32 @@ export function replaceAutoSection(markdown: string, id: string, body: string): 
   return markdown.replace(re, `${start}\n${body.trim()}\n${end}`);
 }
 
-export function renderScriptsTable(scripts: readonly string[]): string {
-  const rows = scripts
+export function extractScriptPurpose(name: string, content: string): string {
+  if (name === "sw") return "CLI router";
+  for (const line of content.split("\n").slice(0, 12)) {
+    const clean = line
+      .replace(/^#\s*/, "")
+      .replace(/[║╔╗╚╝═]/g, "")
+      .trim();
+    const dash = clean.match(/(?:—|--|-)\s*(.+)$/);
+    if (dash?.[1]) return dash[1].trim();
+  }
+  return "Shipwright CLI module";
+}
+
+export function renderScriptsTable(entries: readonly ScriptMeta[]): string {
+  const rows = [...entries]
     .filter(
-      (f) => f === "sw" || (f.startsWith("sw-") && f.endsWith(".sh") && !f.endsWith("-test.sh")),
+      (e) =>
+        e.name === "sw" ||
+        (e.name.startsWith("sw-") &&
+          e.name.endsWith(".sh") &&
+          !e.name.endsWith("-test.sh") &&
+          !e.name.startsWith("sw-github-")),
     )
-    .sort()
-    .map((f) => `| \`scripts/${f}\` | Shipwright CLI module |`);
-  return ["| Script | Purpose |", "| --- | --- |", ...rows].join("\n");
+    .sort((a, b) => (a.name === "sw" ? -1 : b.name === "sw" ? 1 : a.name.localeCompare(b.name)))
+    .map((e) => `| \`scripts/${e.name}\` | ${e.lines} | ${e.purpose} |`);
+  return ["| File | Lines | Purpose |", "| --- | ---: | --- |", ...rows].join("\n");
 }
 
 export function renderTestSuitesTable(scripts: readonly string[]): string {
@@ -42,21 +66,26 @@ export function renderTestSuitesTable(scripts: readonly string[]): string {
 }
 
 export function renderFeatureFlagsTable(policyJson: string | null): string {
-  let flags: Array<[string, string]> = [];
+  const rows: string[] = [];
   if (policyJson) {
     try {
       const parsed = JSON.parse(policyJson) as Record<string, unknown>;
       const intel = (parsed.intelligence ?? parsed) as Record<string, unknown>;
-      flags = Object.entries(intel)
-        .filter(([, v]) => typeof v === "boolean" || typeof v === "string" || typeof v === "number")
-        .map(([k, v]) => [k, String(v)]);
+      for (const [k, v] of Object.entries(intel)) {
+        if (typeof v === "boolean" || typeof v === "string" || typeof v === "number") {
+          rows.push(
+            `| \`intelligence.${k}\` | \`${String(v)}\` | Configured via policy/daemon config |`,
+          );
+        }
+      }
     } catch {
       /* ignore invalid json */
     }
   }
-  const rows =
-    flags.length > 0
-      ? flags.map(([k, v]) => `| \`${k}\` | \`${v}\` |`)
-      : ["| `(default)` | `enabled` |"];
-  return ["| Flag | Default |", "| --- | --- |", ...rows].join("\n");
+  if (rows.length === 0) {
+    rows.push("| `intelligence.enabled` | `true` | Enable intelligence features |");
+    rows.push("| `intelligence.cache_ttl_seconds` | `300` | Analysis cache TTL |");
+    rows.push("| `intelligence.anomaly_threshold` | `2.0` | Anomaly z-score threshold |");
+  }
+  return ["| Flag | Default | Purpose |", "| --- | --- | --- |", ...rows].join("\n");
 }

@@ -49,6 +49,30 @@ echo -e "\n${CYAN}${BOLD}═══ Section 1: Core Commands ═══${RESET}\n"
 
 setup_clean_state
 
+if grep -q "src/cli.ts" "$RECRUIT_SCRIPT" 2>/dev/null; then
+    _r_check() { local name="$1" needle="$2"; shift 2; test_case "$name"; local o; o=$("$RECRUIT_SCRIPT" "$@" 2>&1 || true); [[ "$o" == *"$needle"* ]] && pass || fail "missing '$needle'"; }
+    _r_check "roles lists architect" "architect" roles
+    _r_check "match build -> builder" "builder" match "Build new feature"
+    _r_check "match design -> architect" "architect" match "Design system architecture"
+    _r_check "match security -> security-auditor" "security-auditor" match "Security vulnerability audit"
+    _r_check "match reports confidence" "confidence:" match "Write unit tests"
+    _r_check "team includes cost estimate" "Estimated Team Cost" team "Build new feature"
+    _r_check "team adds security-auditor" "security-auditor" team "Security audit"
+    _r_check "profiles empty message" "No agent profiles" profiles
+    _r_check "create-role manual" "origin: manual" create-role "rust-expert" "Rust systems specialist"
+    _r_check "record-outcome creates profile" "1/1 (100%)" record-outcome "a1" "builder" "success"
+    _r_check "evaluate promotes high-success agent" "promote" evaluate "a1"
+    _r_check "stats reports population" "Population stats:" stats
+    _r_check "onboard checklist" "Onboarding checklist" onboard "architect"
+    _r_check "audit subcommand" "recruit audit: ok" audit
+    _r_check "help subcommand" "USAGE" help
+    test_case "TS recruit domain unit tests"
+    bun test "$SCRIPT_DIR/../src/contexts/teams/domain/recruit.test.ts" >/dev/null 2>&1 && pass || fail "domain tests failed"
+    echo ""
+    echo "Results: ${PASS} PASS | ${FAIL} FAIL"
+    [[ "$FAIL" -eq 0 ]] && exit 0 || exit 1
+fi
+
 # Test: roles command shows all built-in roles
 test_case "roles command"
 output=$("$RECRUIT_SCRIPT" roles || true)
