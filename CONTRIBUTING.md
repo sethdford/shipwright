@@ -1,78 +1,72 @@
 # Contributing to Shipwright
 
-## Quick Setup
+Thanks for contributing! Shipwright v6.0 is a strict **TypeScript-on-Bun modular monolith** organized into **11 Clean Architecture / DDD bounded contexts**, enforced by executable fitness functions (`bun run arch`).
 
-```bash
-git clone https://github.com/sethdford/shipwright.git
-cd shipwright
-./install.sh
-shipwright doctor   # verify everything works
+## Prerequisites
+
+- [Bun](https://bun.sh) 1.2.19+
+- `git`, `jq`, `tmux`
+- Optional (for live formal verification tests): `z3` (`sudo apt-get install z3` or `brew install z3`)
+
+## Repository Layout
+
+```text
+src/
+├── contexts/<ctx>/domain/       # Pure logic — ZERO I/O, zero Node/Bun built-ins (F1)
+├── contexts/<ctx>/application/  # Use cases — depend on ports only, never adapters/cli (F2)
+├── contexts/<ctx>/index.ts      # Sole public import boundary for each context (F3)
+├── shared/kernel/               # Result<T, E>, shared ports, durability contracts (types only)
+├── adapters/                    # Only layer allowed to touch FS, processes, SQLite/Postgres, HTTP, git, Claude SDK (F5, F6)
+└── cli/                         # Thin CLI subcommands wired in src/main.ts
+dashboard/                       # Control Plane Studio frontend (dashboard/src/) + modular server routes (dashboard/routes/)
+tools/arch/                      # Executable fitness rules (F1–F12), ast-grep rules, size ratchet
+docs/                            # Architecture docs, ADRs (0001–0030), switches, generated CLI reference
+website/                         # Astro + Starlight documentation site & llms.txt generator
 ```
 
-## Development
-
-### Project Structure
-
-- `scripts/` — CLI scripts (bash). The `sw` router dispatches to `sw-*.sh` subcommands.
-- `scripts/lib/` — Shared libraries (helpers, compat, pipeline modules, daemon modules)
-- `tmux/` — tmux config and agent overlay
-- `tmux/templates/` — Team composition templates (JSON)
-- `templates/pipelines/` — Pipeline templates
-- `dashboard/` — Real-time WebSocket dashboard (Bun/TypeScript)
-- `claude-code/` — Claude Code settings, hooks, and agent instructions
-- `completions/` — Shell completions (bash, zsh, fish)
-- `website/` — Documentation site (Astro/Starlight)
-
-### Running Tests
+## Development Workflow
 
 ```bash
-# Run all tests
-npm test
+bun install
 
-# Run a specific test suite
-bash scripts/sw-pipeline-test.sh
+# Fast inner-loop verification (~15s)
+bun run check:fast
 
-# Run smoke tests
-npm run test:smoke
-
-# Lint shell scripts
-shellcheck scripts/sw-*.sh
+# Full verification before opening a PR (mirrors CI)
+bun run check
+bun run dashboard:test
 ```
 
-### Writing Tests
+### Formatting & Linting
 
-Every `scripts/sw-<feature>.sh` should have a corresponding `scripts/sw-<feature>-test.sh`. Tests use a custom bash harness with:
+- Format/lint `src/` and `tools/` with Biome: `./node_modules/.bin/biome check --write src tools`
+- Never run Biome on `dashboard/` (it has its own TypeScript/Vite build via `bun run dashboard:build`).
+- Keep Biome at **0 errors, 0 warnings, 0 infos**.
 
-- `setup_env` / `cleanup_env` for temp directory sandboxing
-- Mock binaries (git, gh, claude, tmux) in `$TEMP_DIR/bin`
-- `run_test "name" function` for test execution
-- `assert_*` helpers for assertions
+### Architecture & Safety Rules (`F1–F12`)
 
-### Shell Conventions
+`bun run arch` enforces all 12 fitness rules automatically (zero baseline debt, never suppress a rule in place):
 
-- All scripts use `set -euo pipefail` and ERR traps
-- Colors and output helpers come from `scripts/lib/helpers.sh`
-- Platform detection from `scripts/lib/compat.sh`
-- Exit codes: 0 = success, 1 = error, 2 = check failed
+- **F1–F4:** Pure `domain/` (no I/O), `application/` never imports `adapters/` or `cli/`, contexts only import each other through `index.ts`, zero cycles.
+- **F5–F6:** I/O only in `src/adapters/`, `src/main.ts`, `src/cli.ts`, `src/testing/`; Agent SDK only in `src/adapters/agent/`.
+- **F7:** Keep TypeScript files `<= 300` lines and functions `<= 40` lines.
+- **F8:** Tests must be hermetic using `createTestEnv()` — never touch real `$HOME`, `~/.shipwright`, or live tmux servers.
+- **F9–F10:** Agents never receive GitHub tokens or permission bypasses; all GitHub mutations go through `src/adapters/github/gh-github-writer.ts` with a `FenceToken` and `IdempotencyKey`.
+- **F11–F12:** No `${{ }}` inside GitHub Actions `run:` scripts (use `env:`); never build shell command strings from untrusted data.
 
-### Commit Messages
+## Documentation & Reference Sync
 
-Follow conventional commits:
+When adding or changing CLI flags, environment switches, or ADRs:
 
-- `fix:` — Bug fixes
-- `feat:` — New features
-- `docs:` — Documentation changes
-- `chore:` — Maintenance, CI, releases
-- `refactor:` — Code changes that don't fix bugs or add features
+1. Regenerate CLI & dependency reference docs: `bun run docs:gen`
+2. Document any new environment variable in [`docs/reference/switches.md`](docs/reference/switches.md) and [`website/src/content/docs/reference/configuration.mdx`](website/src/content/docs/reference/configuration.mdx)
+3. Register new ADRs in both [`docs/adr/README.md`](docs/adr/README.md) and [`docs/architecture.md`](docs/architecture.md)
+4. Regenerate AI docs if website guides changed: `bun run web:llms`
 
-## Autonomous Pipeline
+## Pull Request Checklist
 
-Label a GitHub issue with `shipwright` and the autonomous pipeline processes it automatically. You can also create issues for Shipwright to process:
-
-1. [Create an issue](https://github.com/sethdford/shipwright/issues/new?template=shipwright-build.yml)
-2. Add the `shipwright` label
-3. The pipeline handles: triage → plan → build → test → review → PR
-
-## License
-
-MIT
+- [ ] Atomic, focused change with unit/integration tests
+- [ ] `bun run check` passes (`typecheck`, `lint`, `arch`, `test:ts`, `docs:check`, `port:check`, `parity`)
+- [ ] `bun run dashboard:test` passes (if touching `dashboard/`)
+- [ ] `bash scripts/check-version-consistency.sh` passes
+- [ ] New switches, events (`config/event-schema.json`), or ADRs documented in the same PR
