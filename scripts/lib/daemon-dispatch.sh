@@ -713,8 +713,8 @@ Check the associated PR for the implementation." 2>/dev/null || true
     "$SCRIPT_DIR/sw-tracker.sh" notify "completed" "$issue_num" 2>/dev/null || true
 
     # PM agent: record success for learning
-    if [[ -x "$SCRIPT_DIR/sw-pm.sh" ]]; then
-        bash "$SCRIPT_DIR/sw-pm.sh" learn "$issue_num" success 2>/dev/null || true
+    if [[ -x "$SCRIPT_DIR/sw" ]]; then
+        "$SCRIPT_DIR/sw" pm learn "$issue_num" success 2>/dev/null || true
     fi
 }
 

@@ -27,6 +27,13 @@ jobs:
       - name: Install jq
         run: sudo apt-get update && sudo apt-get install -y jq
 
+      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
+        with:
+          bun-version: 1.2.19
+
+      - name: Install TypeScript dependencies
+        run: bun install --frozen-lockfile --ignore-scripts
+
       - name: Configure git
         run: |
           git config user.name "shipwright[bot]"
@@ -41,16 +48,16 @@ jobs:
           set +e
 
           echo "--- Running self-optimization analysis ---"
-          bash ./scripts/sw-self-optimize.sh tune 2>&1 || echo "Optimization tune completed with warnings"
+          ./scripts/sw optimize tune 2>&1 || echo "Optimization tune completed with warnings"
 
           echo ""
           echo "--- Generating optimization report ---"
-          REPORT=$(bash ./scripts/sw-self-optimize.sh report 2>/dev/null || echo "No report generated")
+          REPORT=$(./scripts/sw optimize report 2>/dev/null || echo "No report generated")
           echo "$REPORT"
 
           echo ""
           echo "--- Evolving memory patterns ---"
-          bash ./scripts/sw-self-optimize.sh evolve-memory 2>&1 || echo "Memory evolution completed with warnings"
+          ./scripts/sw optimize evolve-memory 2>&1 || echo "Memory evolution completed with warnings"
 
       - name: Persist state to shipwright-data branch
         if: always()

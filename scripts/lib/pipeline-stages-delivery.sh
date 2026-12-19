@@ -328,9 +328,9 @@ EOF
             warn "Missing required evidence for $risk_tier tier: ${missing_evidence[*]}"
             emit_event "evidence.missing" "{\"tier\":\"$risk_tier\",\"missing\":\"${missing_evidence[*]}\"}"
             # Collect missing evidence
-            if [[ -x "$SCRIPT_DIR/sw-evidence.sh" ]]; then
+            if [[ -x "$SCRIPT_DIR/sw" ]]; then
                 for etype in "${missing_evidence[@]}"; do
-                    (cd "$REPO_DIR" && bash "$SCRIPT_DIR/sw-evidence.sh" capture "$etype" 2>/dev/null) || warn "Failed to collect $etype evidence"
+                    (cd "$REPO_DIR" && "$SCRIPT_DIR/sw" evidence capture "$etype" 2>/dev/null) || warn "Failed to collect $etype evidence"
                 done
             fi
         fi

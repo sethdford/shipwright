@@ -280,8 +280,8 @@
     "aliases": [],
     "script": "sw-cleanup.sh",
     "context": "platform",
-    "parity": "scripts/sw-cleanup-test.sh",
-    "status": "parity-green"
+    "parity": null,
+    "status": "bash-deleted"
   },
   {
     "command": "reaper",
@@ -801,8 +801,8 @@
     ],
     "script": "sw-evidence.sh",
     "context": "quality",
-    "parity": "scripts/sw-evidence-test.sh",
-    "status": "parity-green"
+    "parity": null,
+    "status": "bash-deleted"
   },
   {
     "command": "decide",
@@ -844,8 +844,8 @@
     "aliases": [],
     "script": "sw-pm.sh",
     "context": "planning",
-    "parity": "scripts/sw-pm-test.sh",
-    "status": "parity-green"
+    "parity": null,
+    "status": "bash-deleted"
   },
   {
     "command": "team-stages",
@@ -879,8 +879,8 @@
     "aliases": [],
     "script": "sw-hello.sh",
     "context": "platform",
-    "parity": "scripts/sw-hello-test.sh",
-    "status": "parity-green"
+    "parity": null,
+    "status": "bash-deleted"
   },
   {
     "command": "breaker",
