@@ -1184,5 +1184,14 @@
     "parity": null,
     "status": "ts-native",
     "notes": "New (v5.0 Wave E4): Anti-Entropy Architectural Immune System mining prose rules/failures into executable ast-grep rules with tests and scheduling diff-verify-gated refactoring plans."
+  },
+  {
+    "command": "merge-train",
+    "aliases": [],
+    "script": "ts-native",
+    "context": "delivery",
+    "parity": null,
+    "status": "ts-native",
+    "notes": "New (v5.0 Wave E5): Speculative semantic merge queue, anti-gaming worktree history sanitizer, and Merkle agent-transcript provenance verifier."
   }
 ]

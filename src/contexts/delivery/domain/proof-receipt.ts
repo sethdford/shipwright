@@ -72,6 +72,11 @@ export interface ProofReceipt {
     readonly verdict: "proved" | "counterexample" | "incomplete";
     readonly certificateSha256?: string;
   };
+  readonly transcriptMerkle?: {
+    readonly root: string;
+    readonly leafCount: number;
+    readonly modelFamilies: readonly string[];
+  };
   readonly dora?: {
     readonly selfHealCycles: number;
     readonly costUsd: number;

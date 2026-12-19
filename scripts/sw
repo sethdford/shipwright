@@ -560,9 +560,7 @@ main() {
         breaker)
             run_ts breaker "$@"
             ;;
-        pause)
-            run_ts pause "$@"
-            ;;
+        pause) run_ts pause "$@" ;;
         resume) run_ts resume "$@" ;;
         paused) run_ts paused "$@" ;;
         budget) run_ts budget "$@" ;;
@@ -596,6 +594,7 @@ main() {
         sre) run_ts sre "$@" ;;
         lead|spec-sync) run_ts lead "$@" ;;
         immune) run_ts immune "$@" ;;
+        merge-train) run_ts merge-train "$@" ;;
         otel-compile) run_ts otel-compile "$@" ;;
         *)
             error "Unknown command: ${cmd}"

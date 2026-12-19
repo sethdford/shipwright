@@ -42,6 +42,7 @@ import { logsCommand } from "./logs";
 import { loopCommand } from "./loop";
 import { mcpServerCommand } from "./mcp-server";
 import { memoryCommand } from "./memory";
+import { mergeTrainCommand } from "./merge-train";
 import { missionControlCommand } from "./mission-control";
 import { modelRouteCommand } from "./model-route";
 import { mutateCommand } from "./mutate";
@@ -169,6 +170,7 @@ export const commands: readonly Command[] = [
   sreCommand,
   leadCommand,
   immuneCommand,
+  mergeTrainCommand,
 ];
 
 export function findCommand(

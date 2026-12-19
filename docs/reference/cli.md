@@ -772,6 +772,14 @@ PIPELINE INTEGRATION
   ab-report                   Compare control vs treatment in A/B tests
 ```
 
+## `merge-train`
+
+Speculative semantic merge queue & Merkle agent-transcript provenance verifier
+
+```text
+shipwright merge-train <plan|verify-merkle> [--input PATH] [--leaf N] [--json]
+```
+
 ## `mission-control`
 
 Unified mission-control overview, alerts, and pipeline pause/resume/skip/retry
