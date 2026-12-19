@@ -1,6 +1,7 @@
 export { type Brief, buildBrief } from "./application/brief";
 export { type CostRunOutcome, runCost } from "./application/cost";
 export { type DecideIO, runDecide } from "./application/decide";
+export { type EscalateIO, runEscalate } from "./application/escalate";
 export { type EvalReport, type EvalRequest, evaluateLocalization } from "./application/evaluate";
 export { analyzeChange, type ImpactReport } from "./application/impact";
 export { type IntelligenceIO, runIntelligence } from "./application/intelligence";
@@ -72,6 +73,7 @@ export {
 } from "./domain/decision-engine";
 export { type ChangedFile, parseUnifiedDiff } from "./domain/diff";
 export { difficultyPrior, tierOfScore, tierUp } from "./domain/difficulty";
+export * from "./domain/escalation-policy";
 export { extractFacts } from "./domain/extract";
 export {
   extractFeatures,

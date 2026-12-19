@@ -497,15 +497,9 @@ main() {
                     ;;
             esac
             ;;
-        --version|-v)
-            show_version
-            ;;
-        hello)
-            run_ts hello "$@"
-            ;;
-        breaker)
-            run_ts breaker "$@"
-            ;;
+        --version|-v) show_version ;;
+        hello) run_ts hello "$@" ;;
+        breaker) run_ts breaker "$@" ;;
         pause) run_ts pause "$@" ;;
         resume) run_ts resume "$@" ;;
         paused) run_ts paused "$@" ;;
@@ -543,6 +537,8 @@ main() {
         merge-train) run_ts merge-train "$@" ;;
         twin) run_ts twin "$@" ;;
         guard) run_ts guard "$@" ;;
+        escalate) run_ts escalate "$@" ;;
+        self-play) run_ts self-play "$@" ;;
         otel-compile) run_ts otel-compile "$@" ;;
         *)
             error "Unknown command: ${cmd}"

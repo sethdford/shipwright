@@ -1211,5 +1211,23 @@
     "parity": null,
     "status": "ts-native",
     "notes": "New (v6.0 Pillar 4): RefineAct pre-execution runtime action verifier blocking protected-path writes, test tampering, secret exfiltration, and blast-radius spikes mid-turn."
+  },
+  {
+    "command": "escalate",
+    "aliases": [],
+    "script": "ts-native",
+    "context": "intelligence",
+    "parity": null,
+    "status": "ts-native",
+    "notes": "New (v6.0 Pillar 5a): Risk-calibrated Dim-Factory autonomy scorer outputting zero-touch auto-merge vs crisp 30-second human decision briefs."
+  },
+  {
+    "command": "self-play",
+    "aliases": [],
+    "script": "ts-native",
+    "context": "learning",
+    "parity": null,
+    "status": "ts-native",
+    "notes": "New (v6.0 Pillar 5b): SAGE 4-agent adversarial self-play (Challenger/Planner/Solver/Critic) with curriculum drift guard."
   }
 ]

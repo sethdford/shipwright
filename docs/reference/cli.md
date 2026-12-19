@@ -491,6 +491,14 @@ EXAMPLES
   shipwright env key --json                   Cache key and directory for GitHub Actions
 ```
 
+## `escalate`
+
+Risk-calibrated Dim-Factory autonomy scorer and 30-second human decision brief
+
+```text
+shipwright escalate <assess|brief|help> [--title STR] [--files N] [--lines N] [--protected] [--ambiguity STR] [--formal] [--twin] [--signed] [--unsafe] [--json]
+```
+
 ## `eval`
 
 Score eval runs (pass^k) and apply the paired ratchet rule to a candidate policy
@@ -1291,6 +1299,14 @@ OPTIONS
 
 EXIT CODES
   0  printed      1  could not read GitHub or the cost ledger      2  usage error
+```
+
+## `self-play`
+
+SAGE 4-agent adversarial self-play (Challenger/Planner/Solver/Critic) & curriculum drift guard
+
+```text
+shipwright self-play <run|curriculum|help> [--domain delivery|quality|governance|security] [--difficulty 1..10] [--rounds N] [--json]
 ```
 
 ## `session`

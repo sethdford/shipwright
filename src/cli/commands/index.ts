@@ -28,6 +28,7 @@ import { docsCommand } from "./docs";
 import { doctorCommand } from "./doctor";
 import { doraCommand } from "./dora";
 import { envCommand } from "./env";
+import { escalateCommand } from "./escalate";
 import { evalCommand } from "./eval";
 import { evidenceCommand } from "./evidence";
 import { evolveHarnessCommand } from "./evolve-harness";
@@ -86,6 +87,7 @@ import { reviewRerunCommand } from "./review-rerun";
 import { roiCommand } from "./roi";
 import { routeCommand } from "./route";
 import { scorecardCommand } from "./scorecard";
+import { selfPlayCommand } from "./self-play";
 import { sessionCommand } from "./session";
 import { setupCommand } from "./setup";
 import { specCheckCommand } from "./spec-check";
@@ -197,6 +199,8 @@ export const commands: readonly Command[] = [
   mergeTrainCommand,
   twinCommand,
   guardCommand,
+  escalateCommand,
+  selfPlayCommand,
   heartbeatCommand,
   checkpointCommand,
   changelogCommand,
