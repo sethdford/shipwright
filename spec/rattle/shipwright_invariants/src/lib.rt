@@ -1,0 +1,37 @@
+#![targets("x86_64-linux")]
+
+// Shipwright v5.0 Core Safety Invariants — Reference Rattle Contracts.
+// Mirrors the live Z3 SMT-LIB2 theorems in src/contexts/quality/domain/formal-prover.ts
+// using Anthropic Rattle's dependent `requires` / `ensures` contract syntax.
+
+#[total]
+pub fn fenced_write(current_lease_epoch: u64, writer_fence_epoch: u64) -> bool
+    requires { current_lease_epoch > 0 }
+    ensures stale_rejected { writer_fence_epoch < current_lease_epoch → result ≡ false }
+    ensures fresh_allowed { writer_fence_epoch ≥ current_lease_epoch → result ≡ true }
+{
+    writer_fence_epoch >= current_lease_epoch
+}
+
+#[total]
+pub fn budget_within_cap(spent_cents: u64, task_cost_cents: u64, daily_cap_cents: u64) -> bool
+    requires { daily_cap_cents > 0 }
+    requires { spent_cents ≤ daily_cap_cents }
+    ensures cap_preserved { result ≡ true → spent_cents + task_cost_cents ≤ daily_cap_cents }
+{
+    task_cost_cents <= daily_cap_cents - spent_cents
+}
+
+#[total]
+pub fn trust_tier_auto_merge_allowed(
+    diff_lines: u32,
+    mutation_kill_pct: u32,
+    touches_protected_path: bool,
+) -> bool
+    requires { mutation_kill_pct ≤ 100 }
+    ensures protected_never_auto { touches_protected_path ≡ true → result ≡ false }
+    ensures mutation_floor { result ≡ true → mutation_kill_pct ≥ 80 }
+    ensures blast_radius_bound { result ≡ true → diff_lines ≤ 150 }
+{
+    !touches_protected_path && diff_lines <= 150 && mutation_kill_pct >= 80
+}

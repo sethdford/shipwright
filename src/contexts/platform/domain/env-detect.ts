@@ -126,7 +126,16 @@ const php: Rule = (has) =>
       })
     : null;
 
-const RULES: readonly Rule[] = [node, python, ruby, go, rust, php];
+const rattle: Rule = (has) =>
+  has("MODULE.bazel") && has("BUILD.bazel")
+    ? part({
+        setup: [["bazel", "fetch", "//..."]],
+        keyFiles: ["MODULE.bazel", "BUILD.bazel"],
+        fingerprint: [["bazel", "--version"]],
+      })
+    : null;
+
+const RULES: readonly Rule[] = [node, python, ruby, go, rust, php, rattle];
 
 const uniq = <T>(xs: readonly T[], key: (x: T) => string = String): T[] => {
   const seen = new Set<string>();
