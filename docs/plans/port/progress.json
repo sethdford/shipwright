@@ -1265,5 +1265,23 @@
     "parity": null,
     "status": "ts-native",
     "notes": "New (v7.0 Pillar 3): Spec-First Review-by-Exception policy engine classifying pure implementation diffs for zero-human-review auto-merge."
+  },
+  {
+    "command": "shadow",
+    "aliases": [],
+    "script": "ts-native",
+    "context": "delivery",
+    "parity": null,
+    "status": "ts-native",
+    "notes": "New (v7.0 Pillar 4): Differential Production-Traffic Shadow Twin & Runtime Invariant Miner proving zero unintended regressions."
+  },
+  {
+    "command": "pcc",
+    "aliases": [],
+    "script": "ts-native",
+    "context": "quality",
+    "parity": null,
+    "status": "ts-native",
+    "notes": "New (v7.0 Pillar 5): Self-Verified <250-LOC Proof-Carrying Change (PCC) merge kernel enforcing all 8 proof gates + PCC-001 Z3 theorem."
   }
 ]

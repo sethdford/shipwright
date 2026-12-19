@@ -23,6 +23,7 @@ export {
   JUDGE_INSTRUCTIONS,
   RUBRIC_INSTRUCTIONS,
 } from "./application/prompts";
+export * from "./application/shadow-replay";
 export {
   type InspectRequest,
   inspectPull,
@@ -48,23 +49,7 @@ export {
 export type { ContextEnginePort } from "./context-ports";
 export { planBudget, TOURNAMENT_LIMITS } from "./domain/budget";
 export * from "./domain/claim-dag";
-export {
-  type ContextBundleSections,
-  type ContextCommand,
-  type ContextFilePreview,
-  type ContextHotspot,
-  type ContextMemorySnapshot,
-  extractGoalKeywords,
-  extractMarkdownSection,
-  formatCodebasePatterns,
-  formatFilePreviewsSection,
-  formatMemorySection,
-  formatUntrustedGoalBlock,
-  parseContextArgs,
-  renderContextBundle,
-  renderContextHelp,
-  stageGuidance,
-} from "./domain/context-engine";
+export * from "./domain/context-engine";
 export { isTestPath, renderMatrix, type TestMatrix } from "./domain/cross-tests";
 export * from "./domain/decision-diff";
 export {
@@ -184,6 +169,7 @@ export {
 export { INTEGRITY_CRITERIA, type Rubric, renderRubric } from "./domain/rubric";
 export * from "./domain/scope-blast-radius";
 export { SELECTION_RULE, type Selection } from "./domain/selection";
+export * from "./domain/shadow-replay";
 export { type BriefItem, type FixBrief, REPLIES_FILE } from "./domain/steward-brief";
 export type { CheckFailure, CheckRun } from "./domain/steward-ci";
 export {

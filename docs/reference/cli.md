@@ -1006,6 +1006,14 @@ EXAMPLES
   shipwright paused --gate && dispatch_next_issue
 ```
 
+## `pcc`
+
+Verify an 8-gate Proof-Carrying Change bundle via the <250-LOC TCB kernel (v7.0)
+
+```text
+shipwright pcc <verify|init> [--bundle <file.json>] [--json]
+```
+
 ## `pipeline`
 
 Autonomous delivery pipeline (intake -> plan -> build -> test -> review -> PR)
@@ -1347,6 +1355,14 @@ Interactive 4-phase Shipwright onboarding wizard
 
 ```text
 shipwright setup [--skip-daemon-prompt]
+```
+
+## `shadow`
+
+Differential production-traffic shadow replay and runtime invariant miner (v7.0)
+
+```text
+shipwright shadow <mine|replay|compare> [options]
 ```
 
 ## `spec`
