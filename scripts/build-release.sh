@@ -58,8 +58,12 @@ cp -R "$REPO_ROOT/claude-code" "$STAGING/"
 [[ -d "$REPO_ROOT/completions" ]] && cp -R "$REPO_ROOT/completions" "$STAGING/"
 [[ -d "$REPO_ROOT/docs" ]] && cp -R "$REPO_ROOT/docs" "$STAGING/"
 [[ -d "$REPO_ROOT/config" ]] && cp -R "$REPO_ROOT/config" "$STAGING/"
-# TypeScript CLI + Dashboard: scripts/sw routes ported commands to `bun src/cli.ts`
+# TypeScript CLI + Dashboard: scripts/sw routes ported commands to `bun src/cli.ts` (or `dist/cli.js` when standalone)
 cp -R "$REPO_ROOT/src" "$STAGING/"
+if command -v bun >/dev/null 2>&1; then
+    mkdir -p "$STAGING/dist"
+    (cd "$REPO_ROOT" && bun build src/cli.ts --target=bun --minify --outfile "$STAGING/dist/cli.js") >/dev/null 2>&1 || true
+fi
 if [[ -d "$REPO_ROOT/dashboard" ]]; then
     if command -v bun >/dev/null 2>&1; then
         (cd "$REPO_ROOT" && bun run dashboard:prod) >/dev/null 2>&1 || true

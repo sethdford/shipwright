@@ -18,11 +18,10 @@ SCRIPT_DIR="$(cd "$(dirname "$SOURCE")" && pwd)"
 
 # Route a command to the TypeScript CLI (strangler migration; see docs/plans/port/progress.json).
 run_ts() {
-    command -v bun >/dev/null 2>&1 || {
-        echo "✗ shipwright: '$1' now requires Bun (https://bun.sh)" >&2
-        exit 1
-    }
-    exec bun "$SCRIPT_DIR/../src/cli.ts" "$@"
+    command -v bun >/dev/null 2>&1 || { echo "✗ shipwright: '$1' now requires Bun (https://bun.sh)" >&2; exit 1; }
+    local entry="$SCRIPT_DIR/../src/cli.ts"
+    [[ -f "$SCRIPT_DIR/../dist/cli.js" && ! -d "$SCRIPT_DIR/../node_modules" ]] && entry="$SCRIPT_DIR/../dist/cli.js"
+    exec bun "$entry" "$@"
 }
 
 # Print a retirement notice pointing to the spec §7.5 replacement and exit non-zero.

@@ -108,7 +108,7 @@
     "scripts/lib/spec-driven.sh": 434,
     "scripts/lib/test-gate-baseline.sh": 569,
     "scripts/lib/test-holdout.sh": 419,
-    "scripts/sw": 552,
+    "scripts/sw": 551,
     "scripts/sw-activity.sh": 480,
     "scripts/sw-architecture-enforcer.sh": 319,
     "scripts/sw-auth.sh": 610,

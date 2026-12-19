@@ -3,8 +3,8 @@
 # Install: brew install sethdford/shipwright/shipwright
 
 class Shipwright < Formula
-  desc "Orchestrate autonomous Claude Code agent teams in tmux"
-  homepage "https://github.com/sethdford/shipwright"
+  desc "Self-verifying autonomous software factory with Z3 proofs, RefineAct guards, and SLSA receipts"
+  homepage "https://sethdford.github.io/shipwright"
   version "6.0.0"
   license "MIT"
 
@@ -34,9 +34,12 @@ class Shipwright < Formula
     libexec.install "templates" if Dir.exist?("templates")
     libexec.install "tmux" if Dir.exist?("tmux")
     libexec.install "config" if Dir.exist?("config")
-    # TypeScript CLI (scripts/sw runs `bun SCRIPT_DIR/../src/cli.ts`; src/main.ts imports ../package.json)
+    # TypeScript CLI + bundled standalone entry + built dashboard
     libexec.install "src" if Dir.exist?("src")
+    libexec.install "dist" if Dir.exist?("dist")
+    libexec.install "dashboard" if Dir.exist?("dashboard")
     libexec.install "package.json" if File.exist?("package.json")
+    libexec.install "SECURITY.md" if File.exist?("SECURITY.md")
     (libexec/".claude").install Dir[".claude/agents"] if Dir.exist?(".claude/agents")
     (libexec/".claude").install Dir[".claude/hooks"] if Dir.exist?(".claude/hooks")
 
