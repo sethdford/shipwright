@@ -1,5 +1,7 @@
 export { type PlatformIO, runChangelog } from "./application/changelog";
 export { type CleanupIO, runCleanup } from "./application/cleanup";
+export { runDb } from "./application/db";
+export { runDocs } from "./application/docs";
 export { runDoctor } from "./application/doctor";
 export {
   type HydrateOptions,
@@ -14,6 +16,7 @@ export { computeKey, type LoadedRecipe, loadRecipe } from "./application/env-run
 export { type ServiceOutcome, servicesDown, servicesUp } from "./application/env-services";
 export { hello } from "./application/hello";
 export { type HygieneIO, type HygienePort, runHygiene } from "./application/hygiene";
+export { runInit } from "./application/init";
 export { type PrepIO, runPrep } from "./application/prep";
 export { runRelease } from "./application/release";
 export { runSetup } from "./application/setup";
@@ -30,6 +33,14 @@ export type {
 export type { DoctorCmdResult, DoctorIO, DoctorPort } from "./doctor-ports";
 export { type A2AAgentCard, type A2ASkill, buildAgentCard } from "./domain/agent-card";
 export { filterOrphanedBranches } from "./domain/cleanup";
+export {
+  type AutoSection,
+  extractAutoSections,
+  renderFeatureFlagsTable,
+  renderScriptsTable,
+  renderTestSuitesTable,
+  replaceAutoSection,
+} from "./domain/docs-sync";
 export { detectRecipe } from "./domain/env-detect";
 export { isCacheKey } from "./domain/env-key";
 export {

@@ -362,7 +362,7 @@ main() {
         regression) run_ts regression "$@" ;;
         incident) retired_command "incident" "the circuit breaker incident issue (shipwright breaker)" ;;
         db)
-            exec "$SCRIPT_DIR/sw-db.sh" "$@"
+            run_ts db "$@"
             ;;
         deps) retired_command "deps" "Renovate or Dependabot" ;;
         fleet)
@@ -373,7 +373,7 @@ main() {
             run_ts fix "$@"
             ;;
         init)
-            exec "$SCRIPT_DIR/sw-init.sh" "$@"
+            run_ts init "$@"
             ;;
         setup)
             run_ts setup "$@"
@@ -434,7 +434,7 @@ main() {
             run_ts stream "$@"
             ;;
         docs)
-            exec "$SCRIPT_DIR/sw-docs.sh" "$@"
+            run_ts docs "$@"
             ;;
         changelog)
             run_ts changelog "$@"

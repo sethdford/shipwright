@@ -320,6 +320,14 @@ Aliases: `dash`
 shipwright dashboard <start|stop|status|build|help>
 ```
 
+## `db`
+
+SQLite persistence layer administration — init, migrate, status, query, backup
+
+```text
+shipwright db <init|migrate|status|query|export|import|cleanup|health|sync|help>
+```
+
 ## `decompose`
 
 Issue complexity analysis and DAG wave scheduling
@@ -345,6 +353,14 @@ Differential behavior prover comparing probe output between base ref and head
 
 ```text
 shipwright diff-verify [--base REF] [--ignore-whitespace] [--json] -- <probe-cmd...>
+```
+
+## `docs`
+
+Synchronize and check AUTO-generated markdown documentation sections
+
+```text
+shipwright docs <sync|check|wiki|report|help>
 ```
 
 ## `doctor`
@@ -674,6 +690,14 @@ Anti-Entropy Architectural Immune System — mine prose rules to ast-grep & scor
 
 ```text
 shipwright immune <entropy|scan|synthesize-rule> [--file PATH] [--id ID --pattern PAT --message MSG] [--json]
+```
+
+## `init`
+
+Bootstrap Claude Code settings, hooks, templates, and tmux workspace
+
+```text
+shipwright init [--no-claude-md] [--repair]
 ```
 
 ## `instrument`
