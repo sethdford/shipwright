@@ -1,15 +1,24 @@
 export { type ClassifyInput, type ClassifyResult, classifyAndDecide } from "./application/classify";
 export { type DiscoveryIO, runDiscovery } from "./application/discovery";
 export {
+  buildObservedCrossBackboneEvals,
   type EvolveHarnessDeps,
   type EvolveHarnessIO,
+  inferBackboneFamily,
+  type PersistedMgmArchive,
   runEvolveHarness,
 } from "./application/evolve-harness";
 export { type FeedbackIO, runFeedback } from "./application/feedback";
 export { type MemoryRunOutcome, runMemory } from "./application/memory";
 export { type OptimizeIO, type OptimizeStore, runOptimize } from "./application/optimize";
 export { type RetroIO, type RetroStore, runRetro } from "./application/retro";
-export { runSelfPlay, type SelfPlayIO } from "./application/self-play";
+export {
+  type PersistedDomainCurriculum,
+  type PersistedSelfPlayState,
+  runSelfPlay,
+  type SelfPlayDeps,
+  type SelfPlayIO,
+} from "./application/self-play";
 export {
   type ConsumptionRecord,
   computeDiscoveryConfidence,

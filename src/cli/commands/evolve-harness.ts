@@ -14,6 +14,7 @@ export const evolveHarnessCommand: Command = {
       args,
       {
         files: ctx.files(),
+        workspace: ctx.workspace(),
         readDefaultEvents: () =>
           ctx
             .observability()

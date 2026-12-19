@@ -1,5 +1,6 @@
 import { runSelfPlay } from "../../contexts/learning";
 import type { Command } from "../command";
+import { buildGroundedSelfPlayEvaluator } from "./self-play-evaluator";
 
 export const selfPlayCommand: Command = {
   name: "self-play",
@@ -9,6 +10,13 @@ export const selfPlayCommand: Command = {
   usage:
     "shipwright self-play <run|curriculum|help> [--domain delivery|quality|governance|security] [--difficulty 1..10] [--rounds N] [--json]",
   run(args, ctx) {
-    return runSelfPlay(args, ctx.io);
+    return runSelfPlay(
+      args,
+      {
+        evaluate: buildGroundedSelfPlayEvaluator(ctx),
+        workspace: ctx.workspace(),
+      },
+      ctx.io,
+    );
   },
 };
