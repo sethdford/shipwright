@@ -167,20 +167,66 @@ describe("dashboard frontier routes (A2A v1.0 Agent Card, POST /a2a RPC, /api/ro
     expect(text).toContain('"final":true');
   });
 
-  it("serves Shipwright v6.0 Beyond-the-Frontier scorecard at GET /api/frontier/v6", async () => {
+  it("grounds GET /api/frontier/v6 in real telemetry (0% cold, 100% when all 5 pillars observed)", async () => {
     const url = new URL("http://127.0.0.1:8767/api/frontier/v6");
-    const res = await handleFrontierRoute(new Request(url), url, { home: "/tmp/none" });
-    expect(res?.status).toBe(200);
-    const body = (await res?.json()) as {
+    const coldRes = await handleFrontierRoute(new Request(url), url, { home: "/tmp/none" });
+    expect(coldRes?.status).toBe(200);
+    const cold = (await coldRes?.json()) as {
       version: string;
+      activePillars: number;
+      installedPillars: number;
       scorePct: number;
-      pillars: Array<{ id: string }>;
+      pillars: Array<{ id: string; status: string }>;
     };
-    expect(body.version).toBe("6.0");
-    expect(body.scorePct).toBe(100);
-    expect(body.pillars).toHaveLength(5);
-    expect(body.pillars.map((p) => p.id)).toContain("mgm-evolution");
-    expect(body.pillars.map((p) => p.id)).toContain("production-twin");
-    expect(body.pillars.map((p) => p.id)).toContain("dim-factory-sage");
+    expect(cold.version).toBe("6.0");
+    expect(cold.installedPillars).toBe(5);
+    expect(cold.activePillars).toBe(0);
+    expect(cold.scorePct).toBe(0);
+    expect(cold.pillars.every((p) => p.status === "ready")).toBe(true);
+
+    tempHome = mkdtempSync(join(tmpdir(), "sw-v6-telemetry-"));
+    const swDir = join(tempHome, ".shipwright");
+    mkdirSync(swDir, { recursive: true });
+    writeFileSync(
+      join(swDir, "mgm-archive.json"),
+      JSON.stringify({ generation: 3, lineages: ["claude", "gemini"], promotedGenomeId: "hyb-g3" }),
+      "utf8",
+    );
+    writeFileSync(
+      join(swDir, "guard-audit.jsonl"),
+      `${JSON.stringify({ command: "check", decision: "deny", ruleId: "protected-path-write" })}\n${JSON.stringify({ command: "check", decision: "allow", ruleId: "allow" })}\n`,
+      "utf8",
+    );
+    writeFileSync(
+      join(swDir, "self-play-state.json"),
+      JSON.stringify({
+        totalSessions: 3,
+        totalRounds: 8,
+        overallPassRatePct: 100,
+        byDomain: {
+          quality: { rounds: 3, passRatePct: 100, difficulty: 6 },
+          delivery: { rounds: 2, passRatePct: 100, difficulty: 6 },
+        },
+      }),
+      "utf8",
+    );
+    const liveRes = await handleFrontierRoute(new Request(url), url, { home: tempHome });
+    expect(liveRes?.status).toBe(200);
+    const live = (await liveRes?.json()) as {
+      activePillars: number;
+      scorePct: number;
+      telemetry: {
+        mgmGeneration: number;
+        guardChecksTotal: number;
+        guardBlockedTotal: number;
+        selfPlayRounds: number;
+      };
+    };
+    expect(live.activePillars).toBe(5);
+    expect(live.scorePct).toBe(100);
+    expect(live.telemetry.mgmGeneration).toBe(3);
+    expect(live.telemetry.guardChecksTotal).toBe(2);
+    expect(live.telemetry.guardBlockedTotal).toBe(1);
+    expect(live.telemetry.selfPlayRounds).toBe(8);
   });
 });
