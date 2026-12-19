@@ -645,8 +645,8 @@ _daemon_report_final_failure() {
     _daemon_failure_report_copy "$failure_class" "$issue_num"
 
     # PM agent: record failure for learning (only when we're done with this issue)
-    if [[ -x "$SCRIPT_DIR/sw-pm.sh" ]]; then
-        bash "$SCRIPT_DIR/sw-pm.sh" learn "$issue_num" failure 2>/dev/null || true
+    if [[ -x "$SCRIPT_DIR/sw" ]]; then
+        "$SCRIPT_DIR/sw" pm learn "$issue_num" failure 2>/dev/null || true
     fi
 
     if [[ "$NO_GITHUB" != "true" ]]; then

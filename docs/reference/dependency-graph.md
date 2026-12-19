@@ -169,8 +169,11 @@ flowchart LR
   adapters_integrations --> kernel
   adapters_learning --> adapters
   adapters_learning --> adapters_state
+  adapters_learning --> delivery
+  adapters_learning --> governance
   adapters_learning --> kernel
   adapters_learning --> learning
+  adapters_learning --> quality
   adapters_observability --> adapters
   adapters_observability --> adapters_process
   adapters_observability --> kernel

@@ -472,12 +472,12 @@ test_checkpoint_round_trip() {
 test_evidence_check() {
     print_test_header "Evidence Check"
 
-    if [[ -x "$SCRIPT_DIR/sw-evidence.sh" ]]; then
+    if [[ -x "$SCRIPT_DIR/sw" ]]; then
         local out
-        out=$(bash "$SCRIPT_DIR/sw-evidence.sh" types 2>&1) || true
+        out=$("$SCRIPT_DIR/sw" evidence types 2>&1) || true
         assert_contains "Evidence types command works" "$out" "cli"
     else
-        assert_pass "sw-evidence.sh not found (optional)"
+        assert_pass "sw not found (optional)"
     fi
 }
 

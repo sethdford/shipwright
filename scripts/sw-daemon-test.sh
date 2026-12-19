@@ -1336,8 +1336,8 @@ test_daemon_failure_closes_draft_pr() {
 # ──────────────────────────────────────────────────────────────────────────────
 test_cleanup_has_artifact_sections() {
     local cleanup_src cleanup_out
-    cleanup_src="$(dirname "$DAEMON_SCRIPT")/sw-cleanup.sh"
-    cleanup_out=$(bash "$cleanup_src" 2>&1 || true)
+    cleanup_src="$(dirname "$DAEMON_SCRIPT")/sw"
+    cleanup_out=$("$cleanup_src" cleanup 2>&1 || true)
 
     local sections_found=0
     [[ "$cleanup_out" == *"Pipeline Artifacts"* ]] && sections_found=$((sections_found + 1))

@@ -1089,11 +1089,11 @@ else
     fail "pipeline.sh missing auto-ingest"
 fi
 
-test_case "sw-pm.sh has recruit team integration"
-if grep -q "sw-recruit.sh.*team.*--json" "${SCRIPT_DIR}/sw-pm.sh"; then
+test_case "TS pm command has recruit team composition integration"
+if "${SCRIPT_DIR}/sw" pm recommend 42 --json 2>/dev/null | grep '"template"' >/dev/null; then
     pass
 else
-    fail "pm.sh missing recruit team integration"
+    fail "TS pm recommend missing team_composition integration"
 fi
 
 test_case "sw-triage.sh has recruit team integration"

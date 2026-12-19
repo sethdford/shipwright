@@ -212,6 +212,10 @@ const RETIRED_BASH_COMMANDS = [
   "heartbeat",
   "regression",
   "hygiene",
+  "hello",
+  "pm",
+  "evidence",
+  "cleanup",
 ] as const;
 
 test.each(RETIRED_BASH_COMMANDS)(

@@ -793,8 +793,8 @@ jobs:
           HEALTH_SCORE="N/A"
           HEALTH_VERDICT="unknown"
 
-          if [[ -f "./scripts/sw-pipeline-vitals.sh" ]]; then
-            VITALS_OUTPUT=$(bash ./scripts/sw-pipeline-vitals.sh --issue "$ISSUE_NUMBER" --json 2>/dev/null || echo "{}")
+          if [[ -x "./scripts/sw" ]]; then
+            VITALS_OUTPUT=$(./scripts/sw vitals --issue "$ISSUE_NUMBER" --json 2>/dev/null || echo "{}")
             HEALTH_SCORE=$(echo "$VITALS_OUTPUT" | jq -r '.health_score // "N/A"' 2>/dev/null || echo "N/A")
             HEALTH_VERDICT=$(echo "$VITALS_OUTPUT" | jq -r '.verdict // "unknown"' 2>/dev/null || echo "unknown")
 

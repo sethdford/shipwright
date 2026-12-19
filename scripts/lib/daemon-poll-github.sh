@@ -399,11 +399,11 @@ daemon_poll_issues() {
 
         # Auto-select pipeline template: PM recommendation (if available) else labels + triage score
         local template=""
-        if [[ "$NO_GITHUB" != "true" ]] && [[ -x "$SCRIPT_DIR/sw-pm.sh" ]]; then
+        if [[ "$NO_GITHUB" != "true" ]] && [[ -x "$SCRIPT_DIR/sw" ]]; then
             local pm_rec
-            pm_rec=$(bash "$SCRIPT_DIR/sw-pm.sh" recommend --json "$issue_num" 2>/dev/null) || true
+            pm_rec=$("$SCRIPT_DIR/sw" pm recommend "$issue_num" --json 2>/dev/null) || true
             if [[ -n "$pm_rec" ]]; then
-                template=$(echo "$pm_rec" | jq -r '.team_composition.template // empty' 2>/dev/null) || true
+                template=$(echo "$pm_rec" | jq -r '.team_composition.template // .team.template // empty' 2>/dev/null) || true
                 # Capability self-assessment: low confidence → upgrade to full template
                 local confidence
                 confidence=$(echo "$pm_rec" | jq -r '.team_composition.confidence_percent // 100' 2>/dev/null) || true

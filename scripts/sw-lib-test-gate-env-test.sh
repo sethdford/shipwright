@@ -142,7 +142,7 @@ print_test_section "every test-command call site goes through the gate"
 # sw_test_gate_env or run inside ( sw_test_gate_scrub && … ), and every file with such a line must
 # load the lib itself.
 gated_files=(sw-loop.sh lib/pipeline-stages-build.sh lib/pipeline-stages-review.sh
-    lib/pipeline-quality-checks.sh lib/test-holdout.sh lib/mutation-executor.sh sw-evidence.sh)
+    lib/pipeline-quality-checks.sh lib/test-holdout.sh lib/mutation-executor.sh)
 run_re='(bash -c|eval|sw_test_gate_run(_timeout)?( [^ ]+)?) "\$\{?(test_cmd|TEST_CMD|active_test_cmd|extra_cmd|_vg_cmd|test_wrapper|extra_wrapper|command_str|property_cmd|check_cmd)'
 for f in "${gated_files[@]}"; do
     calls="$(grep -E "$run_re" "$SCRIPT_DIR/$f" | grep -c . || true)"
