@@ -7,6 +7,36 @@ Versioning follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ---
 
+## [6.0.0] — 2026-12-19
+
+Shipwright 6.0 completes the **100/100 TypeScript-on-Bun DDD architecture** (`112` CLI commands, `0` remaining bash commands, `0` baselined AST findings across `26/26` hard-error rules, `0` Biome diagnostics) and ships **5 grounded Beyond-the-Frontier pillars (ADR-0029)** plus **7 formally verified safeguards ported from `sethdford/ai-research` (ADR-0030)**.
+
+### Features
+
+- **v6.0 Grounded Beyond-the-Frontier Pillars (ADR-0029)** ([#8968](https://github.com/sethdford/shipwright/pull/8968)–[#8982](https://github.com/sethdford/shipwright/pull/8982)):
+  - **MGM Cross-Lineage Scaffold Evolution** (`shipwright evolve-harness --mode mgm|hybrid`): persistent archive, reaction-norm mutation, cross-lineage hybridization, and fail-closed cross-backbone transfer gating.
+  - **Automated Neuro-Symbolic Spec Synthesis** (`shipwright prove --synthesize <file.ts>`): pure recursive-descent TS AST analyzer + live Z3 SMT bug-finder emitting counterexamples and executable guards.
+  - **Ephemeral Production-Twin Sandboxes** (`shipwright twin plan|verify|chaos`): live loopback HTTP SaaS/webhook twins with deterministic chaos replay and SLO verification.
+  - **RefineAct Runtime Action Guard & Browser Proof** (`shipwright guard check|simulate|policy`, `shipwright proof browser`): pre-execution safety automaton persisted to `~/.shipwright/guard-audit.jsonl`, wired into live PR receipts alongside SHA-256 browser evidence.
+  - **Dim-Factory Escalation & Grounded SAGE Self-Play** (`shipwright escalate`, `shipwright self-play`): risk-calibrated 30-second Human Decision Briefs and 4-agent adversarial self-play grounded in live RefineAct, Z3, and loopback HTTP twins.
+- **7 Formally Verified Safeguards (ADR-0030)** ([#8983](https://github.com/sethdford/shipwright/pull/8983)–[#8990](https://github.com/sethdford/shipwright/pull/8990)):
+  - **SpecGuard Anti-Vacuity & Spec-Lock** (`shipwright prove --synthesize` / `--spec-lock`): live Z3 precondition SAT checks reject vacuous `@requires`; Spec-Lock blocks weakened `@ensures`, strengthened `@requires`, deleted contracts, and rename escapes.
+  - **PatchGuard-Lean 10-CVE Symbolic Verifier** (`shipwright prove --cve <file.ts>`): live Z3 verification across 10 CVE security-invariant templates distinguishing `vulnerable`, `shallow_bypass`, and `proved_safe` with benign preservation.
+  - **DecisionDiff Silent-Decision Auditor & JADE-1 Claim DAG**: detects undisclosed behavioral mutations (auto-escalating to Dim-Factory `human_brief`) and computes causal Claim DAG blast radius & trust score in PR `ProofReceipt` bodies.
+  - **BFT-SpecGuard Governance Arbiter** (`shipwright guard bft`): enforces asymmetric 1-honest-deterministic-verifier veto overriding correlated LLM peer juries (`N_eff`) and negative-EV slashing economics.
+  - **Kill-First BOED Verification Ladder**: Theorem-9 optimal verification ordering wired into live PR governance with expected savings in `ProofReceipt`.
+  - **BH-FDR Calibration, Automatic MGM Slashing & Queue Stability**: Benjamini–Hochberg step-up multi-variant promotion gate in `evolve-harness`, automatic `-35` fitness slashing for spec-gaming runs, and live `μ > λ` queue stability in `daemon metrics` and `/api/frontier/v6`.
+- **Hardened Trust Boundaries & Formal Presets** ([#8990](https://github.com/sethdford/shipwright/pull/8990), [#8996](https://github.com/sethdford/shipwright/pull/8996)):
+  - Added `BREAKER-001` (circuit-breaker monotonic lockout) and `F10-001` (fenced side-effect at-most-once idempotency) to `shipwright prove --preset all` (`5` live Z3-proved theorems).
+  - Added build-loop deletion & scoped blast-radius guards (`#8950`, `#8993`), hard model-family decorrelation policy (`#8994`), and structural `<UNTRUSTED_DATA>` turn isolation (`#8995`).
+
+### Architecture & CI
+
+- **100/100 TypeScript Port & Zero Debt** ([#8955](https://github.com/sethdford/shipwright/pull/8955)–[#8962](https://github.com/sethdford/shipwright/pull/8962), [#8996](https://github.com/sethdford/shipwright/pull/8996)): completed all 100/100 bash command ports, promoted all 26 ast-grep rules to hard error with `{}` baseline, eliminated all 21 Biome warnings/infos, and parallelized `TypeScript check` CI (`check` + `parity` jobs).
+- **Dashboard v6.0 Control Plane & Security** ([#8978](https://github.com/sethdford/shipwright/pull/8978), [#8987](https://github.com/sethdford/shipwright/pull/8987), [#8989](https://github.com/sethdford/shipwright/pull/8989)): grounded `/api/frontier/v6` telemetry bar (PatchGuard CVEs, BFT vetoes, MGM generation, SAGE rounds, queue stability) and RBAC hardening.
+
+---
+
 ## [5.0.0] — 2026-12-19
 
 Shipwright 5.0 delivers **Level 5 AI-Led Autonomous Software Factory** capabilities: neuro-symbolic formal verification (Z3 SMT-LIB2 + optional Anthropic Rattle/AnTT backend & JSON-IPC bridge), closed-loop SRE self-healing, AI Architect spec-code drift detection, an architectural immune system, speculative merge trains with Merkle agent-transcript provenance, anti-gaming worktree scrubbing, live M3 Postgres durability, and 80/100 commands ported to TypeScript.
