@@ -4,6 +4,7 @@ export {
   type Guidance,
   loadGuidance,
 } from "./application/guidance";
+export { type ImmuneIO, runImmune } from "./application/immune";
 export { classifyRuns, type MinedDraft, mineDrafts, type RunLog } from "./application/learn";
 export {
   BRIEF_LIMITS,
@@ -23,6 +24,7 @@ export {
   sectionText,
 } from "./domain/doc";
 export { globMatch } from "./domain/glob";
+export * from "./domain/immune-system";
 export {
   type Lesson,
   type LessonContext,

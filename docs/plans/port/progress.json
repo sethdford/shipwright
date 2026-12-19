@@ -1175,5 +1175,14 @@
     "parity": null,
     "status": "ts-native",
     "notes": "New (v5.0 Wave E3): AI Architect/Product Lead decomposing goals into codebase-grounded ExecutableSpecDags with HITL approval checkpoints and bidirectional spec-code drift detection."
+  },
+  {
+    "command": "immune",
+    "aliases": [],
+    "script": "ts-native",
+    "context": "governance",
+    "parity": null,
+    "status": "ts-native",
+    "notes": "New (v5.0 Wave E4): Anti-Entropy Architectural Immune System mining prose rules/failures into executable ast-grep rules with tests and scheduling diff-verify-gated refactoring plans."
   }
 ]
