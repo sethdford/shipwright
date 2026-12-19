@@ -1155,5 +1155,14 @@
     "parity": null,
     "status": "ts-native",
     "notes": "New (v5.0 Wave E1): Neuro-Symbolic SMT/Z3 formal verification station proving safety invariants mathematically and extracting counterexamples."
+  },
+  {
+    "command": "sre",
+    "aliases": [],
+    "script": "ts-native",
+    "context": "orchestration",
+    "parity": null,
+    "status": "ts-native",
+    "notes": "New (v5.0 Wave E2): Autonomous SRE & Universal Event Trigger loop (OTLP SLO, PagerDuty, GitHub CI, CVE, Webhook) with reversible mitigation and holdout repro synthesis."
   }
 ]

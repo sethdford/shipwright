@@ -12,6 +12,7 @@ import {
 import { evaluateCanarySlo, ingestOtlpTraces } from "../services/otlp-ingest.js";
 import { describeDurabilityBackend } from "../services/postgres-durability-reader.js";
 import { parseWindowDays } from "../services/quality-sources.js";
+import { listSreIncidents, triggerSreIncident } from "../services/sre-triggers.js";
 
 function jsonResponse(payload: unknown, status = 200, pretty = false): Response {
   const body = pretty ? JSON.stringify(payload, null, 2) : JSON.stringify(payload);
@@ -52,6 +53,10 @@ async function handleFrontierPost(
     const slo = Number(url.searchParams.get("slo") ?? process.env.SHIPWRIGHT_CANARY_SLO_ERROR_PCT ?? 5) || 5;
     return jsonResponse(ingestOtlpTraces(env.home, body, slo), 202);
   }
+  if (url.pathname === "/api/sre/trigger") {
+    const body = await readJsonBody(req);
+    return jsonResponse(triggerSreIncident(env.home, body), 202);
+  }
   return null;
 }
 
@@ -80,6 +85,9 @@ export async function handleFrontierRoute(
   if (url.pathname === "/api/otlp/canary-status") {
     const slo = Number(url.searchParams.get("slo") ?? process.env.SHIPWRIGHT_CANARY_SLO_ERROR_PCT ?? 5) || 5;
     return jsonResponse(evaluateCanarySlo(env.home, slo));
+  }
+  if (url.pathname === "/api/sre/incidents") {
+    return jsonResponse({ incidents: listSreIncidents(env.home) });
   }
   if (url.pathname === "/api/durability/backend") {
     const sqlitePath = join(env.home, ".shipwright", "durability.db");
