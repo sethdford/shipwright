@@ -143,6 +143,7 @@ flowchart LR
   adapters_env --> platform
   adapters_eval --> kernel
   adapters_eval --> quality
+  adapters_git --> adapters_agent
   adapters_git --> adapters_process
   adapters_git --> delivery
   adapters_git --> governance

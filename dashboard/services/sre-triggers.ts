@@ -11,11 +11,16 @@ export interface SreTriggerRecord {
   readonly mitigationAction: string;
   readonly idempotencyKey: string;
   readonly status: "mitigated" | "healed" | "monitoring";
+  readonly remediationQueued?: boolean;
   readonly receivedAt: string;
 }
 
 function incidentsPath(home: string): string {
   return join(home, ".shipwright", "sre-incidents.json");
+}
+
+function remediationQueuePath(home: string): string {
+  return join(home, ".shipwright", "sre-remediation-queue.json");
 }
 
 function hashTag(input: string): string {
@@ -86,8 +91,36 @@ function buildTriggerRecord(raw: unknown): SreTriggerRecord {
   };
 }
 
+function enqueueSreRemediation(home: string, record: SreTriggerRecord): boolean {
+  if (record.severity !== "P0" && record.severity !== "P1") return false;
+  const qPath = remediationQueuePath(home);
+  let queue: Array<{ idempotencyKey: string; incidentId: string; service: string; title: string; severity: string; queuedAt: string }> = [];
+  if (existsSync(qPath)) {
+    try {
+      const parsed = JSON.parse(readFileSync(qPath, "utf8"));
+      if (Array.isArray(parsed)) queue = parsed;
+    } catch {
+      queue = [];
+    }
+  }
+  if (queue.some((item) => item.idempotencyKey === record.idempotencyKey)) return true;
+  queue.unshift({
+    idempotencyKey: record.idempotencyKey,
+    incidentId: record.id,
+    service: record.service,
+    title: record.title,
+    severity: record.severity,
+    queuedAt: record.receivedAt,
+  });
+  mkdirSync(dirname(qPath), { recursive: true });
+  writeFileSync(qPath, `${JSON.stringify(queue.slice(0, 100), null, 2)}\n`);
+  return true;
+}
+
 export function triggerSreIncident(home: string, raw: unknown): SreTriggerRecord {
-  const record = buildTriggerRecord(raw);
+  const base = buildTriggerRecord(raw);
+  const remediationQueued = enqueueSreRemediation(home, base);
+  const record: SreTriggerRecord = { ...base, remediationQueued };
   const next = [record, ...listSreIncidents(home)].slice(0, 100);
   const file = incidentsPath(home);
   mkdirSync(dirname(file), { recursive: true });

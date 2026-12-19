@@ -4,6 +4,7 @@ import { isAbsolute, join } from "node:path";
 import type { Snapshot, Workspace, Workspaces } from "../../contexts/delivery";
 import type { AdapterError, ProcessRunner } from "../../shared/kernel/ports";
 import { err, ok, type Result } from "../../shared/kernel/result";
+import { scrubWorktreeHistory } from "../agent/antigaming-worktree";
 import { runOrFail } from "../process/run-or-fail";
 
 const GIT_TIMEOUT_MS = 120_000;
@@ -48,6 +49,9 @@ export class GitWorkspaces implements Workspaces {
     }
     const path = `${this.root}/${label}`;
     const r = await this.git(this.repo, ["worktree", "add", "--detach", "--", path, baseSha]);
+    if (r.ok && this.env?.SHIPWRIGHT_ANTIGAMING_SCRUB !== "0") {
+      scrubWorktreeHistory(path);
+    }
     return r.ok ? ok({ label, path }) : r;
   }
 

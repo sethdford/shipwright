@@ -18,6 +18,7 @@ describe("dashboard SRE universal triggers (Wave E2)", () => {
       expect(rec.severity).toBe("P0");
       expect(rec.mitigationAction).toBe("rollback_canary");
       expect(rec.status).toBe("mitigated");
+      expect(rec.remediationQueued).toBe(true);
       const all = listSreIncidents(dir);
       expect(all).toHaveLength(1);
       expect(all[0]?.id).toBe(rec.id);
