@@ -328,6 +328,14 @@ SQLite persistence layer administration — init, migrate, status, query, backup
 shipwright db <init|migrate|status|query|export|import|cleanup|health|sync|help>
 ```
 
+## `decide`
+
+Autonomous Decision Engine: signal triage, tiers and decision log
+
+```text
+shipwright decide <run|status|tiers|candidates|log|halt|resume|help>
+```
+
 ## `decompose`
 
 Issue complexity analysis and DAG wave scheduling
@@ -363,6 +371,14 @@ Differential behavior prover comparing probe output between base ref and head
 
 ```text
 shipwright diff-verify [--base REF] [--ignore-whitespace] [--json] -- <probe-cmd...>
+```
+
+## `discovery`
+
+Cross-pipeline discovery broadcast, query and memory promotion
+
+```text
+shipwright discovery <broadcast|query|inject|status|clean|prioritize|score|acknowledge|help>
 ```
 
 ## `docs`
@@ -752,6 +768,14 @@ EXAMPLES
   shipwright intake check --title "Security: lodash 4.17.20 in package-lock"
 ```
 
+## `intelligence`
+
+Issue intelligence analysis, pipeline composition and model recommendation
+
+```text
+shipwright intelligence <analyze|compose|recommend-model|predict-cost|search-memory|cache-init|help>
+```
+
 ## `launchd`
 
 Manage auto-start services via macOS launchd or Linux systemd
@@ -966,12 +990,28 @@ Compose, insert, downgrade, estimate, and validate dynamic pipelines
 shipwright pipeline-composer <create|insert|downgrade|estimate|validate|help>
 ```
 
+## `pm`
+
+Autonomous Product Manager: issue analysis, team and stage planning
+
+```text
+shipwright pm <analyze|team|orchestrate|recommend|history|learn|help>
+```
+
 ## `pr`
 
 Autonomous PR lifecycle management (review, merge, cleanup, status, patrol)
 
 ```text
 shipwright pr <review|merge|cleanup|status|patrol|help> [pr-number]
+```
+
+## `predict`
+
+Predictive risk scoring, anomaly detection and EMA baselines
+
+```text
+shipwright predict <risk|anomaly|baseline|prevent|patrol|help>
 ```
 
 ## `prep`
@@ -1370,6 +1410,16 @@ DESCRIPTION
 EXIT CODES
   0  done (scan: pass)   1  could not read or write GitHub or git   2  usage error
   3  scan: blocked (a secret)   4  scan: needs a fix
+```
+
+## `strategic`
+
+Autonomous strategic roadmap planner and outcome tracker
+
+Aliases: `strategy`
+
+```text
+shipwright strategic <run|status|outcomes|context|prompt|cooldown|help>
 ```
 
 ## `stream`

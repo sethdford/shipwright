@@ -251,12 +251,12 @@ route_intel() {
     local subcmd="${1:-}"
     shift 2>/dev/null || true
     case "$subcmd" in
-        predict)      exec "$SCRIPT_DIR/sw-predictive.sh" "$@" ;;
-        intelligence) exec "$SCRIPT_DIR/sw-intelligence.sh" "$@" ;;
-        strategic)    exec "$SCRIPT_DIR/sw-strategic.sh" "$@" ;;
+        predict)      run_ts predict "$@" ;;
+        intelligence) run_ts intelligence "$@" ;;
+        strategic)    run_ts strategic "$@" ;;
         optimize)     run_ts optimize "$@" ;;
         help)         echo "Usage: shipwright intel {predict|intelligence|strategic|optimize}"; exit 0 ;;
-        "")           exec "$SCRIPT_DIR/sw-intelligence.sh" "$@" ;;
+        "")           run_ts intelligence "$@" ;;
         *)            echo "Unknown intel subcommand: $subcmd"; echo "Usage: shipwright intel {predict|intelligence|strategic|optimize}"; exit 1 ;;
     esac
 }
@@ -415,18 +415,18 @@ main() {
             run_ts auth "$@"
             ;;
         intelligence)
-            exec "$SCRIPT_DIR/sw-intelligence.sh" "$@"
+            run_ts intelligence "$@"
             ;;
         optimize)
             run_ts optimize "$@"
             ;;
         predict)
-            exec "$SCRIPT_DIR/sw-predictive.sh" "$@"
+            run_ts predict "$@"
             ;;
         adversarial) retired_command "adversarial" "shipwright verify / shipwright eval" ;;
         simulation) retired_command "simulation" "shipwright verify / shipwright eval" ;;
         strategic|strategy)
-            exec "$SCRIPT_DIR/sw-strategic.sh" "$@"
+            run_ts strategic "$@"
             ;;
         architecture) run_ts architecture "$@" ;;
         vitals) run_ts vitals "$@" ;;
@@ -473,7 +473,7 @@ main() {
             run_ts decompose "$@"
             ;;
         discovery)
-            exec "$SCRIPT_DIR/sw-discovery.sh" "$@"
+            run_ts discovery "$@"
             ;;
         context)
             run_ts context "$@"
@@ -493,7 +493,7 @@ main() {
             run_ts evidence "$@"
             ;;
         decide)
-            exec "$SCRIPT_DIR/sw-decide.sh" "$@"
+            run_ts decide "$@"
             ;;
         otel)
             run_ts otel "$@"
@@ -509,7 +509,7 @@ main() {
             ;;
         code-review) retired_command "code-review" "shipwright evaluate" ;;
         pm)
-            exec "$SCRIPT_DIR/sw-pm.sh" "$@"
+            run_ts pm "$@"
             ;;
         team-stages) retired_command "team-stages" "shipwright pipeline (TaskDag & team planner)" ;;
         ux) retired_command "ux" "shipwright dashboard" ;;

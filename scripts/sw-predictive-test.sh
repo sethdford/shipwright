@@ -635,6 +635,43 @@ echo ""
 setup_env
 echo ""
 
+if grep -q "exec bun" "$SCRIPT_DIR/sw-predictive.sh" 2>/dev/null; then
+    export HOME="$TEST_TEMP_DIR/home"
+    export EVENTS_FILE="$TEST_TEMP_DIR/home/.shipwright/events.jsonl"
+    test_ts_risk() {
+        local o; o=$(bash "$SCRIPT_DIR/sw-predictive.sh" risk "Refactor auth database migration")
+        [[ "$(printf '%s' "$o" | jq -r '.risk_score')" -ge 50 ]]
+    }
+    test_ts_anomaly() {
+        local c w n
+        c=$(bash "$SCRIPT_DIR/sw-predictive.sh" anomaly build 181 60)
+        w=$(bash "$SCRIPT_DIR/sw-predictive.sh" anomaly build 150 60)
+        n=$(bash "$SCRIPT_DIR/sw-predictive.sh" anomaly build 119 60)
+        [[ "$(printf '%s' "$c" | jq -r '.status')" == "critical" ]]
+        [[ "$(printf '%s' "$w" | jq -r '.status')" == "warning" ]]
+        [[ "$(printf '%s' "$n" | jq -r '.status')" == "normal" ]]
+    }
+    test_ts_baseline_ema() {
+        local b1 b2
+        b1=$(bash "$SCRIPT_DIR/sw-predictive.sh" baseline build 100)
+        b2=$(bash "$SCRIPT_DIR/sw-predictive.sh" baseline build 200)
+        [[ "$(printf '%s' "$b1" | jq -r '.baseline')" == "100" ]]
+        [[ "$(printf '%s' "$b2" | jq -r '.baseline')" == "110" ]]
+    }
+    test_ts_patrol_help() {
+        local p h
+        p=$(bash "$SCRIPT_DIR/sw-predictive.sh" patrol)
+        h=$(bash "$SCRIPT_DIR/sw-predictive.sh" help)
+        [[ "$(printf '%s' "$p" | jq -r '.status')" == "healthy" ]]
+        [[ "$h" == *"shipwright predict"* ]]
+    }
+    run_test "TS CLI: risk scoring and event emission" test_ts_risk
+    run_test "TS CLI: anomaly thresholds (normal/warning/critical)" test_ts_anomaly
+    run_test "TS CLI: EMA baseline (100 -> 110)" test_ts_baseline_ema
+    run_test "TS CLI: patrol and help" test_ts_patrol_help
+    exit "$FAIL"
+fi
+
 # Risk tests
 echo -e "${PURPLE}${BOLD}Risk Assessment${RESET}"
 run_test "Risk returns valid schema with 0-100 range" test_risk_valid_schema

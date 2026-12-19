@@ -1,8 +1,11 @@
 export { type Brief, buildBrief } from "./application/brief";
 export { type CostRunOutcome, runCost } from "./application/cost";
+export { type DecideIO, runDecide } from "./application/decide";
 export { type EvalReport, type EvalRequest, evaluateLocalization } from "./application/evaluate";
 export { analyzeChange, type ImpactReport } from "./application/impact";
+export { type IntelligenceIO, runIntelligence } from "./application/intelligence";
 export { handleMcpLine, MCP_SERVER_NAME } from "./application/mcp";
+export { type PredictIO, runPredict } from "./application/predict";
 export {
   definitionText,
   dependenciesText,
@@ -54,6 +57,19 @@ export {
   summarizeOutcomes,
 } from "./domain/cost-render";
 export { decideRoute, fitBudget, HISTORY_RULE, UNDER_PROVISIONED } from "./domain/decide";
+export {
+  type AnomalyCheckResult,
+  analyzeIssueIntelligence,
+  assessPredictiveRisk,
+  classifyDecisionTier,
+  type DecisionTier,
+  detectDurationAnomaly,
+  type PredictiveRiskResult,
+  type ScoredDecision,
+  type SignalCandidate,
+  scoreCandidate,
+  updateEmaBaseline,
+} from "./domain/decision-engine";
 export { type ChangedFile, parseUnifiedDiff } from "./domain/diff";
 export { difficultyPrior, tierOfScore, tierUp } from "./domain/difficulty";
 export { extractFacts } from "./domain/extract";

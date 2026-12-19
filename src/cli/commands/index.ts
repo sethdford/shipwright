@@ -19,9 +19,11 @@ import { costCommand } from "./cost";
 import { daemonCommand } from "./daemon";
 import { dashboardCommand } from "./dashboard";
 import { dbCommand } from "./db";
+import { decideCommand } from "./decide";
 import { decomposeCommand } from "./decompose";
 import { deployCommand } from "./deploy";
 import { diffVerifyCommand } from "./diff-verify";
+import { discoveryCommand } from "./discovery";
 import { docsCommand } from "./docs";
 import { doctorCommand } from "./doctor";
 import { doraCommand } from "./dora";
@@ -44,6 +46,7 @@ import { immuneCommand } from "./immune";
 import { initCommand } from "./init";
 import { instrumentCommand } from "./instrument";
 import { intakeCommand } from "./intake";
+import { intelligenceCommand } from "./intelligence";
 import { launchdCommand } from "./launchd";
 import { leadCommand } from "./lead";
 import { logsCommand } from "./logs";
@@ -61,7 +64,9 @@ import { oversightCommand } from "./oversight";
 import { pauseCommand, pausedCommand, resumeCommand } from "./pause";
 import { pipelineCommand } from "./pipeline";
 import { pipelineComposerCommand } from "./pipeline-composer";
+import { pmCommand } from "./pm";
 import { prCommand } from "./pr";
+import { predictCommand } from "./predict";
 import { prepCommand } from "./prep";
 import { proofCommand } from "./proof";
 import { proveCommand } from "./prove";
@@ -87,6 +92,7 @@ import { sreCommand } from "./sre";
 import { stallDetectorCommand } from "./stall-detector";
 import { statusCommand } from "./status";
 import { stewardCommand } from "./steward";
+import { strategicCommand } from "./strategic";
 import { streamCommand } from "./stream";
 import { testgenCommand } from "./testgen";
 import { tournamentCommand } from "./tournament";
@@ -203,6 +209,12 @@ export const commands: readonly Command[] = [
   trackerCommand,
   deployCommand,
   githubCommand,
+  discoveryCommand,
+  pmCommand,
+  strategicCommand,
+  decideCommand,
+  predictCommand,
+  intelligenceCommand,
 ];
 
 export function findCommand(
