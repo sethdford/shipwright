@@ -33,6 +33,11 @@ export interface BeyondFrontierV6Telemetry {
   readonly mgmPromotedGenome: string | null;
   readonly guardChecksTotal: number;
   readonly guardBlockedTotal: number;
+  readonly bftVetoesTotal: number;
+  readonly patchGuardCvesChecked: number;
+  readonly patchGuardCvesProved: number;
+  readonly patchGuardShallowBypasses: number;
+  readonly patchGuardExploits: number;
   readonly selfPlaySessions: number;
   readonly selfPlayRounds: number;
   readonly selfPlayPassRatePct: number | null;
@@ -72,17 +77,19 @@ function readJsonFile<T>(path: string): T | null {
   }
 }
 
-function readGuardTelemetry(swDir: string): { total: number; blocked: number } {
+function readGuardTelemetry(swDir: string): { total: number; blocked: number; bftVetoes: number } {
   const file = join(swDir, "guard-audit.jsonl");
-  if (!existsSync(file)) return { total: 0, blocked: 0 };
+  if (!existsSync(file)) return { total: 0, blocked: 0, bftVetoes: 0 };
   let total = 0;
   let blocked = 0;
+  let bftVetoes = 0;
   try {
     const lines = readFileSync(file, "utf8").split("\n").filter((l) => l.trim().length > 0);
     for (const line of lines) {
       const rec = JSON.parse(line) as {
         command?: string;
         decision?: string;
+        verdict?: string;
         total?: number;
         denied?: number;
         escalated?: number;
@@ -93,12 +100,13 @@ function readGuardTelemetry(swDir: string): { total: number; blocked: number } {
       } else {
         total += 1;
         if (rec.decision && rec.decision !== "allow") blocked += 1;
+        if (rec.command === "bft" && rec.verdict === "vetoed") bftVetoes += 1;
       }
     }
   } catch {
-    return { total, blocked };
+    return { total, blocked, bftVetoes };
   }
-  return { total, blocked };
+  return { total, blocked, bftVetoes };
 }
 
 function buildV5Pillars(
@@ -152,10 +160,18 @@ interface SelfPlayStateFile {
   byDomain?: Record<string, { rounds?: number; passRatePct?: number; difficulty?: number }>;
 }
 
+interface PatchGuardAuditFile {
+  cvesChecked?: number;
+  provedSafe?: number;
+  shallowBypassesFound?: number;
+  exploitsFound?: number;
+}
+
 function collectV6Telemetry(home: string): BeyondFrontierV6Telemetry {
   const swDir = join(home, ".shipwright");
   const mgm = readJsonFile<MgmArchiveFile>(join(swDir, "mgm-archive.json"));
   const sage = readJsonFile<SelfPlayStateFile>(join(swDir, "self-play-state.json"));
+  const pg = readJsonFile<PatchGuardAuditFile>(join(swDir, "patchguard-audit.json"));
   const guard = readGuardTelemetry(swDir);
   const hitl = listHitlActions(home);
   return {
@@ -164,6 +180,11 @@ function collectV6Telemetry(home: string): BeyondFrontierV6Telemetry {
     mgmPromotedGenome: typeof mgm?.promotedGenomeId === "string" ? mgm.promotedGenomeId : null,
     guardChecksTotal: guard.total,
     guardBlockedTotal: guard.blocked,
+    bftVetoesTotal: guard.bftVetoes,
+    patchGuardCvesChecked: typeof pg?.cvesChecked === "number" ? pg.cvesChecked : 0,
+    patchGuardCvesProved: typeof pg?.provedSafe === "number" ? pg.provedSafe : 0,
+    patchGuardShallowBypasses: typeof pg?.shallowBypassesFound === "number" ? pg.shallowBypassesFound : 0,
+    patchGuardExploits: typeof pg?.exploitsFound === "number" ? pg.exploitsFound : 0,
     selfPlaySessions: typeof sage?.totalSessions === "number" ? sage.totalSessions : 0,
     selfPlayRounds: typeof sage?.totalRounds === "number" ? sage.totalRounds : 0,
     selfPlayPassRatePct: typeof sage?.overallPassRatePct === "number" ? sage.overallPassRatePct : null,
@@ -185,17 +206,17 @@ function v6Row(
 }
 
 function buildV6Pillars(t: BeyondFrontierV6Telemetry): AutonomyPillar[] {
-  const mgm = `Gen ${t.mgmGeneration} · ${t.mgmLineages} lineage(s) · promoted=${t.mgmPromotedGenome ?? "shadow"}`;
-  const z3 = `Live Z3 AST prover verified ${t.z3QualityRounds} quality round(s) with guard synthesis`;
-  const twin = `Live loopback HTTP twin verified ${t.twinDeliveryRounds} chaos-replay round(s)`;
-  const guard = `${t.guardChecksTotal} action check(s) audited (${t.guardBlockedTotal} blocked/escalated)`;
-  const sage = `${t.selfPlaySessions} SAGE session(s) · ${t.selfPlayRounds} round(s) (${t.selfPlayPassRatePct ?? 0}% pass) · ${t.hitlActionsCount} HITL`;
+  const mgm = `Gen ${t.mgmGeneration} · ${t.mgmLineages} lineage(s) · promoted=${t.mgmPromotedGenome ?? "shadow"} · BH-FDR gated`;
+  const z3 = `Live Z3 verified ${t.z3QualityRounds} round(s) · PatchGuard CVEs ${t.patchGuardCvesProved}/${t.patchGuardCvesChecked} proved · Anti-Vacuity & SpecLock`;
+  const twin = `Live loopback HTTP twin verified ${t.twinDeliveryRounds} chaos-replay round(s) · Kill-First BOED`;
+  const guard = `${t.guardChecksTotal} check(s) audited (${t.guardBlockedTotal} blocked · ${t.bftVetoesTotal} BFT deterministic veto)`;
+  const sage = `${t.selfPlaySessions} SAGE session(s) · ${t.selfPlayRounds} round(s) (${t.selfPlayPassRatePct ?? 0}% pass) · DecisionDiff & Claim DAG · ${t.hitlActionsCount} HITL`;
   return [
     v6Row("mgm-evolution", "MGM Cross-Lineage Scaffold Evolution", "shipwright evolve-harness --mode mgm", t.mgmGeneration > 0, mgm, "Ready — run `shipwright evolve-harness --mode mgm` to record real archive telemetry"),
-    v6Row("auto-spec-synth", "Automated Neuro-Symbolic Spec Synth", "shipwright prove --synthesize <file.ts>", t.z3QualityRounds > 0, z3, "Ready — recursive-descent TS AST & live Z3 SMT bug-finder available"),
-    v6Row("production-twin", "Ephemeral Production-Twin Sandboxes", "shipwright twin verify|chaos", t.twinDeliveryRounds > 0, twin, "Ready — live loopback HTTP SaaS/webhook chaos twin available"),
-    v6Row("refineact-browser", "RefineAct Action Guard & Browser Proof", "shipwright guard check | shipwright proof browser", t.guardChecksTotal > 0, guard, "Ready — pre-execution safety automaton & SHA-256 browser proof available"),
-    v6Row("dim-factory-sage", "Dim-Factory Escalation & SAGE Self-Play", "shipwright escalate | shipwright self-play", t.selfPlayRounds > 0 || t.hitlActionsCount > 0, sage, "Ready — risk-calibrated 30s human briefs & grounded 4-agent SAGE self-play available"),
+    v6Row("auto-spec-synth", "SpecGuard Z3 & PatchGuard 10-CVE", "shipwright prove --synthesize | --cve", t.z3QualityRounds > 0 || t.patchGuardCvesChecked > 0, z3, "Ready — anti-vacuity Z3 AST prover, SpecLock & 10-CVE PatchGuard available"),
+    v6Row("production-twin", "Ephemeral Production-Twin & BOED", "shipwright twin verify|chaos", t.twinDeliveryRounds > 0, twin, "Ready — live loopback HTTP SaaS/webhook chaos twin & Kill-First BOED available"),
+    v6Row("refineact-browser", "RefineAct & BFT-SpecGuard Arbiter", "shipwright guard check | bft", t.guardChecksTotal > 0, guard, "Ready — pre-execution safety automaton, BFT deterministic veto & browser proof available"),
+    v6Row("dim-factory-sage", "Dim-Factory, DecisionDiff & SAGE", "shipwright escalate | shipwright self-play", t.selfPlayRounds > 0 || t.hitlActionsCount > 0, sage, "Ready — silent-decision escalation, JADE-1 Claim DAG & grounded 4-agent SAGE available"),
   ];
 }
 

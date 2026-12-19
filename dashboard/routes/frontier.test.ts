@@ -194,7 +194,12 @@ describe("dashboard frontier routes (A2A v1.0 Agent Card, POST /a2a RPC, /api/ro
     );
     writeFileSync(
       join(swDir, "guard-audit.jsonl"),
-      `${JSON.stringify({ command: "check", decision: "deny", ruleId: "protected-path-write" })}\n${JSON.stringify({ command: "check", decision: "allow", ruleId: "allow" })}\n`,
+      `${JSON.stringify({ command: "check", decision: "deny", ruleId: "protected-path-write" })}\n${JSON.stringify({ command: "check", decision: "allow", ruleId: "allow" })}\n${JSON.stringify({ command: "bft", decision: "deny", verdict: "vetoed" })}\n`,
+      "utf8",
+    );
+    writeFileSync(
+      join(swDir, "patchguard-audit.json"),
+      JSON.stringify({ cvesChecked: 2, provedSafe: 2, shallowBypassesFound: 0, exploitsFound: 0 }),
       "utf8",
     );
     writeFileSync(
@@ -219,14 +224,20 @@ describe("dashboard frontier routes (A2A v1.0 Agent Card, POST /a2a RPC, /api/ro
         mgmGeneration: number;
         guardChecksTotal: number;
         guardBlockedTotal: number;
+        bftVetoesTotal: number;
+        patchGuardCvesChecked: number;
+        patchGuardCvesProved: number;
         selfPlayRounds: number;
       };
     };
     expect(live.activePillars).toBe(5);
     expect(live.scorePct).toBe(100);
     expect(live.telemetry.mgmGeneration).toBe(3);
-    expect(live.telemetry.guardChecksTotal).toBe(2);
-    expect(live.telemetry.guardBlockedTotal).toBe(1);
+    expect(live.telemetry.guardChecksTotal).toBe(3);
+    expect(live.telemetry.guardBlockedTotal).toBe(2);
+    expect(live.telemetry.bftVetoesTotal).toBe(1);
+    expect(live.telemetry.patchGuardCvesChecked).toBe(2);
+    expect(live.telemetry.patchGuardCvesProved).toBe(2);
     expect(live.telemetry.selfPlayRounds).toBe(8);
   });
 });

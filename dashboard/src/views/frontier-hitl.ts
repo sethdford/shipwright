@@ -46,7 +46,8 @@ function formatV6Telemetry(data: Record<string, unknown>): string {
   const parts = [
     `Durability: ${escapeHtml(String(data.durabilityBackend ?? "sqlite"))}`,
     `MGM Gen: ${String(t.mgmGeneration ?? 0)}`,
-    `Guard Checks: ${String(t.guardChecksTotal ?? 0)} (${String(t.guardBlockedTotal ?? 0)} blocked)`,
+    `PatchGuard CVEs: ${String(t.patchGuardCvesProved ?? 0)}/${String(t.patchGuardCvesChecked ?? 0)} proved`,
+    `Guard Checks: ${String(t.guardChecksTotal ?? 0)} (${String(t.guardBlockedTotal ?? 0)} blocked · ${String(t.bftVetoesTotal ?? 0)} BFT veto)`,
     `SAGE Rounds: ${String(t.selfPlayRounds ?? 0)}`,
     `HITL: ${String(t.hitlActionsCount ?? 0)}`,
   ];
