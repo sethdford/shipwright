@@ -73,22 +73,42 @@ const pipelineArgv = (body: string, issue = ISSUE) => [
   String(issue),
 ];
 
+function safeKill(pid: number, sig: NodeJS.Signals): void {
+  try {
+    process.kill(pid, sig);
+  } catch {
+    // already gone
+  }
+}
+
 afterEach(() => {
   for (const c of spawned.splice(0)) {
+    const pid = c.pid;
+    if (!pid) continue;
+    // Kill the parent root first so a resumed fork-loop cannot spawn new children during cleanup.
+    safeKill(pid, "SIGKILL");
+    safeKill(pid, "SIGCONT");
+    let tree: number[] = [];
     try {
-      // Clean up anything a failed test left behind: the whole tree, continued first.
-      const tree = processTree(c.pid as number, readProcessTable());
-      for (const p of tree) process.kill(p, "SIGCONT");
-      for (const p of tree) process.kill(p, "SIGKILL");
+      tree = processTree(pid, readProcessTable());
     } catch {
-      // already gone
+      tree = [];
+    }
+    for (const p of tree) {
+      safeKill(p, "SIGKILL");
+      safeKill(p, "SIGCONT");
     }
   }
   for (const tag of tags.splice(0)) {
+    let pids: number[] = [];
     try {
-      for (const p of byCommand(tag)) process.kill(p, "SIGKILL");
+      pids = byCommand(tag);
     } catch {
-      // already gone
+      pids = [];
+    }
+    for (const p of pids) {
+      safeKill(p, "SIGKILL");
+      safeKill(p, "SIGCONT");
     }
   }
 });
@@ -519,7 +539,7 @@ describe("pauseTrees, resumeTrees and stopTrees on real process trees", () => {
   it("pauses a tree that keeps forking: nothing in it is left running", async () => {
     const t = tag();
     const { root, startedAt } = await startTree(
-      `while :; do sleep ${t} & sleep 0.02; done`,
+      `i=0; while [ $i -lt 500 ]; do i=$((i+1)); sleep ${t} & sleep 0.02; done`,
       5,
     );
     const [r] = await pauseTrees(job(root, startedAt));
@@ -575,7 +595,7 @@ describe("pauseTrees, resumeTrees and stopTrees on real process trees", () => {
   it("leaves nothing of a forking tree that ignores SIGTERM, including children from the grace period", async () => {
     const t = tag();
     const { root, startedAt } = await startTree(
-      `trap "" TERM; while :; do sleep ${t} & sleep 0.02; done`,
+      `trap "" TERM; i=0; while [ $i -lt 500 ]; do i=$((i+1)); sleep ${t} & sleep 0.02; done`,
       5,
     );
     const [result] = await stopTrees(job(root, startedAt), 700);

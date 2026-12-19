@@ -1,3 +1,4 @@
+import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { listHitlActions } from "./hitl-control.js";
 import { evaluateCanarySlo } from "./otlp-ingest.js";
@@ -8,7 +9,7 @@ export interface AutonomyPillar {
   readonly id: string;
   readonly label: string;
   readonly command: string;
-  readonly status: "active" | "degraded";
+  readonly status: "active" | "ready" | "degraded";
   readonly detail: string;
 }
 
@@ -26,8 +27,78 @@ export interface AutonomyV5Scorecard {
   readonly pillars: readonly AutonomyPillar[];
 }
 
-function pillar(id: string, label: string, command: string, detail: string): AutonomyPillar {
-  return { id, label, command, status: "active", detail };
+export interface BeyondFrontierV6Telemetry {
+  readonly mgmGeneration: number;
+  readonly mgmLineages: number;
+  readonly mgmPromotedGenome: string | null;
+  readonly guardChecksTotal: number;
+  readonly guardBlockedTotal: number;
+  readonly selfPlaySessions: number;
+  readonly selfPlayRounds: number;
+  readonly selfPlayPassRatePct: number | null;
+  readonly z3QualityRounds: number;
+  readonly twinDeliveryRounds: number;
+  readonly hitlActionsCount: number;
+}
+
+export interface BeyondFrontierV6Scorecard {
+  readonly schema: 1;
+  readonly version: "6.0";
+  readonly tierLabel: string;
+  readonly installedPillars: number;
+  readonly activePillars: number;
+  readonly scorePct: number;
+  readonly durabilityBackend: string;
+  readonly telemetry: BeyondFrontierV6Telemetry;
+  readonly pillars: readonly AutonomyPillar[];
+}
+
+function pillar(
+  id: string,
+  label: string,
+  command: string,
+  detail: string,
+  status: AutonomyPillar["status"] = "active",
+): AutonomyPillar {
+  return { id, label, command, status, detail };
+}
+
+function readJsonFile<T>(path: string): T | null {
+  try {
+    if (!existsSync(path)) return null;
+    return JSON.parse(readFileSync(path, "utf8")) as T;
+  } catch {
+    return null;
+  }
+}
+
+function readGuardTelemetry(swDir: string): { total: number; blocked: number } {
+  const file = join(swDir, "guard-audit.jsonl");
+  if (!existsSync(file)) return { total: 0, blocked: 0 };
+  let total = 0;
+  let blocked = 0;
+  try {
+    const lines = readFileSync(file, "utf8").split("\n").filter((l) => l.trim().length > 0);
+    for (const line of lines) {
+      const rec = JSON.parse(line) as {
+        command?: string;
+        decision?: string;
+        total?: number;
+        denied?: number;
+        escalated?: number;
+      };
+      if (rec.command === "simulate") {
+        total += typeof rec.total === "number" ? rec.total : 1;
+        blocked += (rec.denied ?? 0) + (rec.escalated ?? 0);
+      } else {
+        total += 1;
+        if (rec.decision && rec.decision !== "allow") blocked += 1;
+      }
+    }
+  } catch {
+    return { total, blocked };
+  }
+  return { total, blocked };
 }
 
 function buildV5Pillars(
@@ -68,30 +139,80 @@ export function loadAutonomyV5Scorecard(home: string): AutonomyV5Scorecard {
   };
 }
 
-export interface BeyondFrontierV6Scorecard {
-  readonly schema: 1;
-  readonly version: "6.0";
-  readonly tierLabel: string;
-  readonly scorePct: number;
-  readonly durabilityBackend: string;
-  readonly pillars: readonly AutonomyPillar[];
+interface MgmArchiveFile {
+  generation?: number;
+  lineages?: string[];
+  promotedGenomeId?: string | null;
+}
+
+interface SelfPlayStateFile {
+  totalSessions?: number;
+  totalRounds?: number;
+  overallPassRatePct?: number;
+  byDomain?: Record<string, { rounds?: number; passRatePct?: number; difficulty?: number }>;
+}
+
+function collectV6Telemetry(home: string): BeyondFrontierV6Telemetry {
+  const swDir = join(home, ".shipwright");
+  const mgm = readJsonFile<MgmArchiveFile>(join(swDir, "mgm-archive.json"));
+  const sage = readJsonFile<SelfPlayStateFile>(join(swDir, "self-play-state.json"));
+  const guard = readGuardTelemetry(swDir);
+  const hitl = listHitlActions(home);
+  return {
+    mgmGeneration: typeof mgm?.generation === "number" ? mgm.generation : 0,
+    mgmLineages: Array.isArray(mgm?.lineages) ? mgm.lineages.length : 0,
+    mgmPromotedGenome: typeof mgm?.promotedGenomeId === "string" ? mgm.promotedGenomeId : null,
+    guardChecksTotal: guard.total,
+    guardBlockedTotal: guard.blocked,
+    selfPlaySessions: typeof sage?.totalSessions === "number" ? sage.totalSessions : 0,
+    selfPlayRounds: typeof sage?.totalRounds === "number" ? sage.totalRounds : 0,
+    selfPlayPassRatePct: typeof sage?.overallPassRatePct === "number" ? sage.overallPassRatePct : null,
+    z3QualityRounds: sage?.byDomain?.quality?.rounds ?? 0,
+    twinDeliveryRounds: sage?.byDomain?.delivery?.rounds ?? 0,
+    hitlActionsCount: hitl.length,
+  };
+}
+
+function v6Row(
+  id: string,
+  label: string,
+  command: string,
+  active: boolean,
+  activeDetail: string,
+  readyDetail: string,
+): AutonomyPillar {
+  return pillar(id, label, command, active ? activeDetail : readyDetail, active ? "active" : "ready");
+}
+
+function buildV6Pillars(t: BeyondFrontierV6Telemetry): AutonomyPillar[] {
+  const mgm = `Gen ${t.mgmGeneration} · ${t.mgmLineages} lineage(s) · promoted=${t.mgmPromotedGenome ?? "shadow"}`;
+  const z3 = `Live Z3 AST prover verified ${t.z3QualityRounds} quality round(s) with guard synthesis`;
+  const twin = `Live loopback HTTP twin verified ${t.twinDeliveryRounds} chaos-replay round(s)`;
+  const guard = `${t.guardChecksTotal} action check(s) audited (${t.guardBlockedTotal} blocked/escalated)`;
+  const sage = `${t.selfPlaySessions} SAGE session(s) · ${t.selfPlayRounds} round(s) (${t.selfPlayPassRatePct ?? 0}% pass) · ${t.hitlActionsCount} HITL`;
+  return [
+    v6Row("mgm-evolution", "MGM Cross-Lineage Scaffold Evolution", "shipwright evolve-harness --mode mgm", t.mgmGeneration > 0, mgm, "Ready — run `shipwright evolve-harness --mode mgm` to record real archive telemetry"),
+    v6Row("auto-spec-synth", "Automated Neuro-Symbolic Spec Synth", "shipwright prove --synthesize <file.ts>", t.z3QualityRounds > 0, z3, "Ready — recursive-descent TS AST & live Z3 SMT bug-finder available"),
+    v6Row("production-twin", "Ephemeral Production-Twin Sandboxes", "shipwright twin verify|chaos", t.twinDeliveryRounds > 0, twin, "Ready — live loopback HTTP SaaS/webhook chaos twin available"),
+    v6Row("refineact-browser", "RefineAct Action Guard & Browser Proof", "shipwright guard check | shipwright proof browser", t.guardChecksTotal > 0, guard, "Ready — pre-execution safety automaton & SHA-256 browser proof available"),
+    v6Row("dim-factory-sage", "Dim-Factory Escalation & SAGE Self-Play", "shipwright escalate | shipwright self-play", t.selfPlayRounds > 0 || t.hitlActionsCount > 0, sage, "Ready — risk-calibrated 30s human briefs & grounded 4-agent SAGE self-play available"),
+  ];
 }
 
 export function loadBeyondFrontierV6Scorecard(home: string): BeyondFrontierV6Scorecard {
   const durability = describeDurabilityBackend(join(home, ".shipwright", "durability.db"));
-  const pillars: AutonomyPillar[] = [
-    pillar("mgm-evolution", "MGM Cross-Lineage Scaffold Evolution", "shipwright evolve-harness --mode mgm", "MAP-Elites archive, multi-trajectory reaction-norm mutation & cross-backbone transfer gate"),
-    pillar("auto-spec-synth", "Automated Neuro-Symbolic Spec Synth", "shipwright prove --synthesize <file.ts>", "Extracts TS guards, synthesizes Z3 SMT-LIB2 + Rattle contracts & runs bounded proof-search tree"),
-    pillar("production-twin", "Ephemeral Production-Twin Sandboxes", "shipwright twin verify|chaos", "Live loopback HTTP SaaS/webhook twins, deterministic replay & chaos fault SLO verification"),
-    pillar("refineact-browser", "RefineAct Action Guard & Browser Proof", "shipwright guard check | shipwright proof browser", "Pre-execution safety automaton blocking tamper/exfil + SHA-256 live DOM/HTTP behavioral proof"),
-    pillar("dim-factory-sage", "Dim-Factory Escalation & SAGE Self-Play", "shipwright escalate | shipwright self-play", "Risk-calibrated 30s human briefs vs auto-merge + 4-agent adversarial self-play with drift guard"),
-  ];
+  const telemetry = collectV6Telemetry(home);
+  const pillars = buildV6Pillars(telemetry);
+  const activePillars = pillars.filter((p) => p.status === "active").length;
   return {
     schema: 1,
     version: "6.0",
-    tierLabel: "v6.0 — Beyond-the-Frontier Self-Verifying Agent Factory",
-    scorePct: 100,
+    tierLabel: `v6.0 — Beyond-the-Frontier (${activePillars}/${pillars.length} pillars observed)`,
+    installedPillars: pillars.length,
+    activePillars,
+    scorePct: Math.round((activePillars / pillars.length) * 100),
     durabilityBackend: durability.mode,
+    telemetry,
     pillars,
   };
 }

@@ -36,7 +36,8 @@ async function handleFrontierPost(
   url: URL,
   env: { home: string; version?: string },
 ): Promise<Response | null> {
-  if (url.pathname === "/a2a") {
+  const { pathname } = url;
+  if (req.method === "POST" && pathname === "/a2a") {
     const body = await readJsonBody(req);
     if (body && typeof body === "object" && (body as { method?: unknown }).method === "tasks/sendSubscribe") {
       return createA2AStreamResponse(body, { home: env.home, origin: url.origin, version: env.version }, CORS_HEADERS);
@@ -44,17 +45,17 @@ async function handleFrontierPost(
     const { status, payload } = dispatchA2ARpc(body, { home: env.home, origin: url.origin, version: env.version });
     return jsonResponse(payload, status);
   }
-  if (url.pathname === "/api/frontier/hitl") {
+  if (req.method === "POST" && pathname === "/api/frontier/hitl") {
     const parsed = validateHitlRequest(await readJsonBody(req));
     if (!parsed.ok) return jsonResponse({ error: parsed.error }, 400);
     return jsonResponse(recordHitlAction(env.home, parsed), 201);
   }
-  if (url.pathname === "/api/otlp/v1/traces") {
+  if (req.method === "POST" && pathname === "/api/otlp/v1/traces") {
     const body = await readJsonBody(req);
     const slo = Number(url.searchParams.get("slo") ?? process.env.SHIPWRIGHT_CANARY_SLO_ERROR_PCT ?? 5) || 5;
     return jsonResponse(ingestOtlpTraces(env.home, body, slo), 202);
   }
-  if (url.pathname === "/api/sre/trigger") {
+  if (req.method === "POST" && pathname === "/api/sre/trigger") {
     const body = await readJsonBody(req);
     return jsonResponse(triggerSreIncident(env.home, body), 202);
   }
@@ -66,7 +67,8 @@ export async function handleFrontierRoute(
   url: URL,
   env: { home: string; version?: string },
 ): Promise<Response | null> {
-  if (req.method === "POST") return handleFrontierPost(req, url, env);
+  const postRes = await handleFrontierPost(req, url, env);
+  if (postRes) return postRes;
   if (req.method !== "GET") return null;
   const p = url.pathname;
   if (p === "/.well-known/agent.json") return jsonResponse(buildDashboardAgentCard(url.origin, env.version), 200, true);
