@@ -52,6 +52,17 @@
       "ts_epoch": 1795976240,
       "pipeline_id": "pipeline-4693-8800",
       "repo": "sethdford/shipwright"
+    },
+    {
+      "input_tokens": 394725,
+      "output_tokens": 3977,
+      "model": "opus",
+      "stage": "pipeline",
+      "issue": "8948",
+      "cost_usd": 2.0730,
+      "cost_source": "estimated",
+      "ts": "2026-12-19T03:38:36Z",
+      "ts_epoch": 1797651516
     }
   ],
   "summary": {}
