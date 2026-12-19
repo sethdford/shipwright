@@ -3,11 +3,11 @@ title: Formal Verification, SpecGuard & PatchGuard 10-CVE
 description: Live Z3 SMT-LIB2 proofs, pure TypeScript AST bug-finding, SpecGuard anti-vacuity & Spec-Lock, PatchGuard 10-CVE symbolic verification, and optional Anthropic Rattle/AnTT.
 ---
 
-Shipwright v6.0 verifies critical code and security fixes mathematically — not just with example-based unit tests. Every check runs live against **Z3** (`z3 -smt2 -in`) and optionally **Anthropic Rattle/AnTT**, returning exit `0` only on `unsat` proof and exit `2` with concrete counterexample witnesses on failure.
+Shipwright v7.0 verifies critical code, merge gates, and security fixes mathematically — not just with example-based unit tests. Every check runs live against **Z3** (`z3 -smt2 -in`) and optionally **Anthropic Rattle/AnTT**, returning exit `0` only on `unsat` proof and exit `2` with concrete counterexample witnesses on failure.
 
 ## 1. Built-In Factory Invariants (`shipwright prove --preset all`)
 
-Five core safety invariants ship as executable SMT-LIB2 theorems proved live with Z3:
+Six core safety invariants ship as executable SMT-LIB2 theorems proved live with Z3:
 
 | ID | Preset | What Z3 Proves (`unsat` across all inputs) |
 | --- | --- | --- |
@@ -16,6 +16,7 @@ Five core safety invariants ship as executable SMT-LIB2 theorems proved live wit
 | `TRUST-001` | `trust-tier` | Any PR with high-risk paths, failed tests, mutation `< 80%`, or `> 150` lines can never auto-merge. |
 | `BREAKER-001` | `breaker-monotonicity` | Once daily spend trips the circuit breaker, non-negative spend can never silently untrip it. |
 | `F10-001` | `f10-idempotency` | Fenced `SideEffects` guarded by idempotency-key dedup execute at most once (`recorded + executed <= 1`). |
+| `PCC-001` | `pcc-kernel` | The `< 250`-LOC Proof-Carrying Change merge kernel can never emit `ALLOW_ZERO_HUMAN_MERGE` if any of its 8 proof gates fails. |
 
 ```bash
 shipwright prove --preset all --json
@@ -71,6 +72,7 @@ shipwright prove --backend rattle --file spec/rattle/shipwright_invariants/src/l
 
 ## Next Steps
 
+- [v7.0 Zero-Human-Review & PCC Kernel](/shipwright/guides/v7-zero-human-review/)
 - [v6.0 Safeguards, Twins & BOED](/shipwright/guides/v6-safeguards/)
 - [Trust & Cryptographic Attestations](/shipwright/guides/trust-and-attestations/)
 - [Self-Evolving Factory & SAGE](/shipwright/guides/self-evolving-factory/)

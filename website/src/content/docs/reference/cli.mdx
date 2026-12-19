@@ -844,13 +844,20 @@ All read from the base commit with `--ref`; nothing here writes a lesson file or
 
 ---
 
-## v5.0 & v6.0 Frontier Commands (TypeScript-Native)
+## v5.0–v7.0 Frontier & Zero-Human-Review Commands (TypeScript-Native)
 
-All **112 CLI commands** are 100% TypeScript-native (`src/cli/commands/`). For the complete auto-generated flag matrix across all 11 bounded contexts, see [docs/reference/cli.md](https://github.com/sethdford/shipwright/blob/main/docs/reference/cli.md).
+All **119 CLI commands** are 100% TypeScript-native (`src/cli/commands/`). For the complete auto-generated flag matrix across all 11 bounded contexts, see [docs/reference/cli.md](https://github.com/sethdford/shipwright/blob/main/docs/reference/cli.md).
 
 | Command | Summary | Guide |
 | --- | --- | --- |
-| `shipwright prove [--all \| --synthesize F \| --spec-lock F \| --cve F \| --backend z3\|rattle]` | Live Z3 SMT theorem prover (5 built-in theorems), AST spec synthesis with anti-vacuity lock, PatchGuard 10-CVE scanner, and optional Rattle/AnTT backend | [Formal Verification](/shipwright/guides/formal-verification/) |
+| `shipwright demo [--json]` | Zero-setup 10-stage live E2E proof (Z3 `6/6`, PatchGuard `CVE-2007-4559`, RefineAct, BFT veto, Dim-Factory, A2A/MCP, Spec Z3 unsat-core, SatisFix `100%`, PCC `8/8`, Progressive Canary) | [v7.0 Zero-Human-Review](/shipwright/guides/v7-zero-human-review/) |
+| `shipwright spec compile \| check --file <spec.md> [--out <spec.json>] [--json]` | Compiles Markdown specs into atomic `REQ-NNN` invariants and proves satisfiability or minimal contradicting `REQ-NNN` cores via live Z3 | [v7.0 Zero-Human-Review](/shipwright/guides/v7-zero-human-review/) |
+| `shipwright satisfix verify --spec <spec.json> --evidence <ev.json> [--diff <patch>]` | Enforces 100% `REQ-NNN` requirement-to-proof binding and scans diffs for satisficing shortcuts | [v7.0 Zero-Human-Review](/shipwright/guides/v7-zero-human-review/) |
+| `shipwright exception check [--base REF \| --files a,b] [--json]` | Classifies diffs for `zero_human_review` vs. `human_exception_required` (specs, verification kernel, irreversible boundaries) | [v7.0 Zero-Human-Review](/shipwright/guides/v7-zero-human-review/) |
+| `shipwright shadow mine \| replay \| compare [options]` | Differential production-traffic Shadow-Twin replay and runtime invariant miner proving zero unintended drift | [v7.0 Zero-Human-Review](/shipwright/guides/v7-zero-human-review/) |
+| `shipwright pcc init \| verify --bundle <bundle.json> [--json]` | `< 250`-LOC zero-dependency Proof-Carrying Change merge kernel verifying all 8 proof gates (`ALLOW_ZERO_HUMAN_MERGE`) | [v7.0 Zero-Human-Review](/shipwright/guides/v7-zero-human-review/) |
+| `shipwright canary evaluate --stage <1\|10\|50\|100> --error-pct <n> --p99-ms <n>` | Progressive canary rollout controller with automatic SLO breach rollback and permanent `@smt-invariant` compilation | [v7.0 Zero-Human-Review](/shipwright/guides/v7-zero-human-review/) |
+| `shipwright prove [--all \| --synthesize F \| --spec-lock F \| --cve F \| --backend z3\|rattle]` | Live Z3 SMT theorem prover (6 built-in theorems incl. `PCC-001`), AST spec synthesis with anti-vacuity lock, PatchGuard 10-CVE scanner, and optional Rattle/AnTT backend | [Formal Verification](/shipwright/guides/formal-verification/) |
 | `shipwright guard check \| simulate \| bft \| diff` | Pre-tool RefineAct action verifier, BFT-SpecGuard Byzantine quorum gate, and DecisionDiff divergence scorer | [v6.0 Runtime Safeguards](/shipwright/guides/v6-safeguards/) |
 | `shipwright twin start \| probe \| chaos \| stop` | Ephemeral loopback HTTP production-twin sandboxes with latency, 5xx, and disconnect chaos injection | [v6.0 Runtime Safeguards](/shipwright/guides/v6-safeguards/) |
 | `shipwright escalate evaluate \| status` | Dim-Factory 3-tier confidence escalation (`auto-ship`, `async-review`, `human-block`) | [v6.0 Runtime Safeguards](/shipwright/guides/v6-safeguards/) |

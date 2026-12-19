@@ -1,11 +1,28 @@
 ---
 title: Upgrading Shipwright
-description: Migration checklists for upgrading Shipwright from 3.x, 4.x, and 5.x to Shipwright v6.0.0.
+description: Migration checklists for upgrading Shipwright from 3.x, 4.x, 5.x, and 6.x to Shipwright v7.0.0.
 ---
+
+## 6.x to 7.0
+
+Shipwright 7.0 introduces the **Zero-Human-Code-Review, Proof-Carrying Autonomous Software Factory (ADR-0031)** (`119` TypeScript CLI commands, `6/6` live Z3 theorems including `PCC-001`, and a `246`-LOC zero-dependency PCC merge kernel).
+
+1. **Verify your install live in 5 seconds (zero API keys):**
+   ```bash
+   shipwright demo
+   ```
+2. **New v7.0 Zero-Human-Review commands & endpoints:**
+   - `shipwright spec compile | check` — Markdown → `REQ-NNN` atoms + Z3 `:produce-unsat-cores true` contradiction prover.
+   - `shipwright satisfix verify` — 100% `REQ-NNN` requirement traceability gate + anti-satisficing diff scanner.
+   - `shipwright exception check` — Spec-first Review-by-Exception policy (`zero_human_review` vs. human sign-off on specs, TCB, and irreversible boundaries).
+   - `shipwright shadow mine | replay | compare` — Differential production-traffic shadow replay & runtime invariant miner.
+   - `shipwright pcc init | verify` — `< 250`-LOC 8-gate Proof-Carrying Change merge kernel (`ALLOW_ZERO_HUMAN_MERGE`).
+   - `shipwright canary evaluate` — `1% → 10% → 50% → 100%` progressive rollout with automatic SLO breach rollback & `@smt-invariant` compilation.
+   - `GET /api/frontier/v7` & `POST /api/webhook/github` — v7.0 Zero-Human-Review Readiness scorecard and HMAC-SHA256 webhook intake.
 
 ## 5.x to 6.0
 
-Shipwright 6.0 completes the **100/100 TypeScript-on-Bun DDD architecture** (`112` CLI commands, `0` remaining bash commands) and introduces **v6.0 Beyond-the-Frontier pillars (ADR-0029)** plus **7 formally verified safeguards (ADR-0030)**.
+Shipwright 6.0 completed the **100/100 TypeScript-on-Bun DDD architecture** (`0` remaining bash commands) and introduced **v6.0 Beyond-the-Frontier pillars (ADR-0029)** plus **7 formally verified safeguards (ADR-0030)**.
 
 1. **Optional `z3` binary for live formal proofs & PatchGuard 10-CVE:**
    ```bash

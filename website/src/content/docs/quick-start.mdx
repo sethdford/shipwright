@@ -1,6 +1,6 @@
 ---
 title: Quick Start
-description: Install Shipwright v6.0 and launch your first autonomous issue-to-PR pipeline in under 5 minutes.
+description: Install Shipwright v7.0, run the 10-stage live proof demo with zero API keys, and launch your first proof-carrying autonomous pipeline in under 5 minutes.
 ---
 
 import { Tabs, TabItem, Steps } from "@astrojs/starlight/components";
@@ -13,16 +13,18 @@ import { Tabs, TabItem, Steps } from "@astrojs/starlight/components";
 | **Claude Code CLI** | latest  | `npm install -g @anthropic-ai/claude-code` |
 | **GitHub CLI**      | latest  | `gh auth login` |
 | **Git**             | any     | Required for worktrees & patch handoff |
-| **Z3** *(optional)* | 4.8+    | `brew install z3` or `sudo apt-get install -y z3` (live formal proofs & PatchGuard 10-CVE) |
+| **Z3** *(optional)* | 4.8+    | `brew install z3` or `sudo apt-get install -y z3` (live `6/6` formal proofs, Spec Compiler & PatchGuard 10-CVE) |
 | **tmux** *(optional)* | 3.2+  | `brew install tmux` (interactive split-pane viewer) |
 
 ## Installation
 
 <Tabs>
-  <TabItem label="Bun / npm (Recommended)">
+  <TabItem label="GitHub Packages / Bun">
     ```bash
-    bun add -g shipwright-cli
-    # or: npm install -g shipwright-cli
+    # Install from GitHub Packages (or npm)
+    bun add -g @sethdford/shipwright-cli
+    # Standalone native binaries & Homebrew tarballs:
+    # https://github.com/sethdford/shipwright/releases/latest
     ```
   </TabItem>
   <TabItem label="From Source">
@@ -33,6 +35,14 @@ import { Tabs, TabItem, Steps } from "@astrojs/starlight/components";
     ```
   </TabItem>
 </Tabs>
+
+## 5-Second Live Proof (Zero API Keys)
+
+Run all **10 live, non-mocked v7.0 proofs** locally — Z3 `6/6` theorems (`FENCE-001` through `PCC-001`), Z3 `unsat`-core spec contradiction detection, PatchGuard `CVE-2007-4559` exploit blocking, SatisFix `100%` traceability, the `< 250`-LOC PCC merge kernel (`8/8` gates), and progressive canary rollback:
+
+```bash
+shipwright demo
+```
 
 ## Your First Autonomous Pipeline
 
@@ -51,15 +61,15 @@ import { Tabs, TabItem, Steps } from "@astrojs/starlight/components";
    shipwright pipeline start --issue 42
    ```
 
-   Shipwright sizes the issue, runs agents inside an isolated clone with zero GitHub credentials, verifies changes with Kill-First BOED + Z3 + tests, and opens a PR carrying a signed `ProofReceipt`.
+   Shipwright compiles formal specs (`shipwright spec`), runs agents inside an isolated clone with zero GitHub credentials, verifies changes through the 8-gate `< 250`-LOC PCC kernel (`shipwright pcc`), and opens a PR carrying a signed `ProofReceipt`.
 
 3. **Open the Control Plane Studio**
 
    ```bash
-   shipwright dashboard
+   shipwright dashboard start
    ```
 
-   Browse live DORA & DX Core 4 metrics, `/api/frontier/v6` telemetry (MGM generation, PatchGuard CVEs proved, BFT vetoes, SAGE rounds), and interactive HITL controls at `http://127.0.0.1:8767`.
+   Browse live DORA & DX Core 4 metrics, `/api/frontier/v7` Zero-Human-Review Readiness telemetry, `/api/frontier/v6` safeguards, and interactive HITL controls at `http://127.0.0.1:8767`.
 
 4. **Optional: Watch agents live in tmux**
 
@@ -72,8 +82,9 @@ import { Tabs, TabItem, Steps } from "@astrojs/starlight/components";
 
 ## What's Next?
 
-- **[Formal Verification & PatchGuard 10-CVE](/shipwright/guides/formal-verification/)** — Run live Z3 proofs and 10-CVE checks
+- **[v7.0 Zero-Human-Review & PCC Kernel](/shipwright/guides/v7-zero-human-review/)** — Spec Z3 compiler, SatisFix, Review-by-Exception, Shadow Twin, `<250`-LOC PCC kernel & Progressive Canary
+- **[Formal Verification & PatchGuard 10-CVE](/shipwright/guides/formal-verification/)** — Run live Z3 `6/6` proofs and 10-CVE checks
 - **[v6.0 Safeguards, Twins & BOED](/shipwright/guides/v6-safeguards/)** — RefineAct, BFT-SpecGuard, DecisionDiff, Claim DAG & chaos twins
 - **[Delivery Pipeline](/shipwright/guides/pipeline/)** — Customize stages and templates
-- **[CLI Reference](/shipwright/reference/cli/)** — Browse all 112 TypeScript commands
-- **[Upgrading](/shipwright/upgrading/)** — Upgrade from 3.x, 4.x, or 5.x to v6.0.0
+- **[CLI Reference](/shipwright/reference/cli/)** — Browse all 119 TypeScript commands
+- **[Upgrading](/shipwright/upgrading/)** — Upgrade from 3.x, 4.x, 5.x, or 6.x to v7.0.0

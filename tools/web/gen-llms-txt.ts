@@ -82,7 +82,7 @@ function renderIndex(entries: readonly DocEntry[]): string {
   const lines = [
     "# Shipwright v7.0 — Zero-Human-Code-Review, Proof-Carrying Autonomous Software Factory",
     "",
-    "> Self-hosted, proof-carrying autonomous engineering platform in strict TypeScript on Bun (118+ CLI commands across 11 DDD contexts) with live Z3 6/6 theorems (including PCC-001), Intent-to-Formal-Spec Z3 unsat-core compiler, SatisFix 100% requirement traceability, Review-by-Exception policy, differential Shadow-Twin replay, <250-LOC PCC merge kernel, progressive canary auto-invariant rollback, PatchGuard 10-CVE symbolic verifier, BFT-SpecGuard, SLSA/Sigstore ProofReceipts, M1 SQLite / M3 Postgres 16 durability, native MCP, and A2A v1.0.",
+    "> Self-hosted, proof-carrying autonomous engineering platform in strict TypeScript on Bun (119 CLI commands across 11 DDD contexts) with live Z3 6/6 theorems (including PCC-001), Intent-to-Formal-Spec Z3 unsat-core compiler, SatisFix 100% requirement traceability, Review-by-Exception policy, differential Shadow-Twin replay, <250-LOC PCC merge kernel, progressive canary auto-invariant rollback, PatchGuard 10-CVE symbolic verifier, BFT-SpecGuard, SLSA/Sigstore ProofReceipts, M1 SQLite / M3 Postgres 16 durability, native MCP, and A2A v1.0.",
     "",
     `- Full documentation corpus: ${SITE_BASE}/llms-full.txt`,
     `- A2A v1.0 Agent Card: /.well-known/agent.json (JSON-RPC endpoint: POST /a2a)`,
