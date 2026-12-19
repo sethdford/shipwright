@@ -46,6 +46,9 @@ export interface ProofV6Governance {
   readonly autonomyTier: "auto_merge" | "async_notify" | "human_brief" | "hard_block";
   readonly autonomyRiskScore: number;
   readonly humanBriefHeadline?: string;
+  readonly undisclosedDecisions?: readonly string[];
+  readonly claimDagTrustPct?: number;
+  readonly taintedClaims?: readonly string[];
 }
 
 export interface ProofReceipt {
@@ -214,9 +217,16 @@ function appendV5ProofLines(receipt: ProofReceipt, lines: string[]): void {
   if (receipt.v6Governance) {
     const g = receipt.v6Governance;
     const brief = g.humanBriefHeadline ? ` · ${g.humanBriefHeadline}` : "";
+    const disc = g.undisclosedDecisions?.length
+      ? ` · ${g.undisclosedDecisions.length} undisclosed decision(s)`
+      : "";
+    const dag =
+      g.claimDagTrustPct !== undefined
+        ? ` · ClaimDAG trust=${g.claimDagTrustPct}%${g.taintedClaims?.length ? ` (tainted: ${g.taintedClaims.join(",")})` : ""}`
+        : "";
     lines.push(
-      `- **RefineAct Action Guard:** ${g.refineActClean ? "CLEAN" : `BLOCKED (${g.refineActViolations.join("; ")})`}`,
-      `- **Dim-Factory Autonomy Tier:** \`${g.autonomyTier.toUpperCase()}\` (risk=${g.autonomyRiskScore}/100${brief})`,
+      `- **RefineAct Action Guard:** ${g.refineActClean ? "CLEAN" : `BLOCKED (${g.refineActViolations.join("; ")})`}${disc}`,
+      `- **Dim-Factory Autonomy Tier:** \`${g.autonomyTier.toUpperCase()}\` (risk=${g.autonomyRiskScore}/100${brief}${dag})`,
     );
   }
   if (receipt.dora) {

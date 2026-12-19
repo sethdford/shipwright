@@ -112,16 +112,22 @@ interface ReceiptInputs {
   readonly ctx: StageContext;
 }
 
+function buildReceiptV6(input: ReceiptInputs) {
+  return evaluatePipelineV6Governance({
+    diff: input.diff,
+    goal: input.state.goal,
+    formalProof: input.formalProof,
+    hasDigests: Boolean(input.ctx.ports.intelligence?.sha256),
+    appProofPassed: input.state.appProofStatus === "pass",
+    testsPassed: input.state.testsPassed,
+    diffAuditPassed: input.integrity.passed,
+  });
+}
+
 function makeProofReceipt(input: ReceiptInputs): ProofReceipt {
   const { state, team, integrity, ctx } = input;
   const generatedAt = new Date(ctx.ports.now()).toISOString();
-  const v6Governance = evaluatePipelineV6Governance({
-    diff: input.diff,
-    goal: state.goal,
-    formalProof: input.formalProof,
-    hasDigests: Boolean(ctx.ports.intelligence?.sha256),
-    appProofPassed: state.appProofStatus === "pass",
-  });
+  const v6Governance = buildReceiptV6(input);
   const base: ProofReceipt = {
     schema: 1,
     runId: state.runId,

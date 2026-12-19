@@ -47,6 +47,7 @@ export {
 } from "./application/worktree";
 export type { ContextEnginePort } from "./context-ports";
 export { planBudget, TOURNAMENT_LIMITS } from "./domain/budget";
+export * from "./domain/claim-dag";
 export {
   type ContextBundleSections,
   type ContextCommand,
@@ -65,6 +66,7 @@ export {
   stageGuidance,
 } from "./domain/context-engine";
 export { isTestPath, renderMatrix, type TestMatrix } from "./domain/cross-tests";
+export * from "./domain/decision-diff";
 export {
   type AdaptiveMode,
   EARLY_STOP_RULE,
