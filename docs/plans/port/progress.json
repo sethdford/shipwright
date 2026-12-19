@@ -67,8 +67,9 @@
     "aliases": [],
     "script": "sw-testgen.sh",
     "context": "quality",
-    "parity": "scripts/sw-testgen-test.sh",
-    "status": "parity-green"
+    "parity": null,
+    "status": "bash-deleted",
+    "notes": "Ported to TypeScript (100% routed via run_ts); legacy bash script retired with zero runtime callers."
   },
   {
     "command": "hygiene",
@@ -102,8 +103,9 @@
     "aliases": [],
     "script": "sw-dora.sh",
     "context": "observability",
-    "parity": "scripts/sw-dora-test.sh",
-    "status": "parity-green"
+    "parity": null,
+    "status": "bash-deleted",
+    "notes": "Ported to TypeScript (100% routed via run_ts); legacy bash script retired with zero runtime callers."
   },
   {
     "command": "retro",
@@ -118,8 +120,9 @@
     "aliases": [],
     "script": "sw-stream.sh",
     "context": "observability",
-    "parity": "scripts/sw-stream-test.sh",
-    "status": "parity-green"
+    "parity": null,
+    "status": "bash-deleted",
+    "notes": "Ported to TypeScript (100% routed via run_ts); legacy bash script retired with zero runtime callers."
   },
   {
     "command": "activity",
@@ -134,8 +137,9 @@
     "aliases": [],
     "script": "sw-replay.sh",
     "context": "observability",
-    "parity": "scripts/sw-replay-test.sh",
-    "status": "parity-green"
+    "parity": null,
+    "status": "bash-deleted",
+    "notes": "Ported to TypeScript (100% routed via run_ts); legacy bash script retired with zero runtime callers."
   },
   {
     "command": "status",
@@ -161,8 +165,9 @@
     "aliases": [],
     "script": "sw-changelog.sh",
     "context": "platform",
-    "parity": "scripts/sw-changelog-test.sh",
-    "status": "parity-green"
+    "parity": null,
+    "status": "bash-deleted",
+    "notes": "Ported to TypeScript (100% routed via run_ts); legacy bash script retired with zero runtime callers."
   },
   {
     "command": "deploy",
@@ -232,8 +237,9 @@
     ],
     "script": "sw-mission-control.sh",
     "context": "observability",
-    "parity": "scripts/sw-mission-control-test.sh",
-    "status": "parity-green"
+    "parity": null,
+    "status": "bash-deleted",
+    "notes": "Ported to TypeScript (100% routed via run_ts); legacy bash script retired with zero runtime callers."
   },
   {
     "command": "ps",
@@ -248,8 +254,9 @@
     "aliases": [],
     "script": "sw-logs.sh",
     "context": "observability",
-    "parity": "scripts/sw-logs-test.sh",
-    "status": "parity-green"
+    "parity": null,
+    "status": "bash-deleted",
+    "notes": "Ported to TypeScript (100% routed via run_ts); legacy bash script retired with zero runtime callers."
   },
   {
     "command": "templates",
@@ -289,8 +296,9 @@
     "aliases": [],
     "script": "sw-upgrade.sh",
     "context": "platform",
-    "parity": "scripts/sw-upgrade-test.sh",
-    "status": "parity-green"
+    "parity": null,
+    "status": "bash-deleted",
+    "notes": "Ported to TypeScript (100% routed via run_ts); legacy bash script retired with zero runtime callers."
   },
   {
     "command": "loop",
@@ -313,8 +321,9 @@
     "aliases": [],
     "script": "sw-worktree.sh",
     "context": "delivery",
-    "parity": "scripts/sw-worktree-test.sh",
-    "status": "parity-green"
+    "parity": null,
+    "status": "bash-deleted",
+    "notes": "Ported to TypeScript (100% routed via run_ts); legacy bash script retired with zero runtime callers."
   },
   {
     "command": "prep",
@@ -356,8 +365,9 @@
     "aliases": [],
     "script": "sw-instrument.sh",
     "context": "observability",
-    "parity": "scripts/sw-instrument-test.sh",
-    "status": "parity-green"
+    "parity": null,
+    "status": "bash-deleted",
+    "notes": "Ported to TypeScript (100% routed via run_ts); legacy bash script retired with zero runtime callers."
   },
   {
     "command": "cost",
@@ -415,8 +425,9 @@
     "aliases": [],
     "script": "sw-fleet.sh",
     "context": "orchestration",
-    "parity": "scripts/sw-fleet-test.sh",
-    "status": "parity-green"
+    "parity": null,
+    "status": "bash-deleted",
+    "notes": "Ported to TypeScript (100% routed via run_ts); legacy bash script retired with zero runtime callers."
   },
   {
     "command": "fleet-viz",
@@ -432,24 +443,27 @@
     "aliases": [],
     "script": "sw-fix.sh",
     "context": "orchestration",
-    "parity": "scripts/sw-fix-test.sh",
-    "status": "parity-green"
+    "parity": null,
+    "status": "bash-deleted",
+    "notes": "Ported to TypeScript (100% routed via run_ts); legacy bash script retired with zero runtime callers."
   },
   {
     "command": "init",
     "aliases": [],
     "script": "sw-init.sh",
     "context": "platform",
-    "parity": "scripts/sw-init-test.sh",
-    "status": "parity-green"
+    "parity": null,
+    "status": "bash-deleted",
+    "notes": "Ported to TypeScript (100% routed via run_ts); legacy bash script retired with zero runtime callers."
   },
   {
     "command": "setup",
     "aliases": [],
     "script": "sw-setup.sh",
     "context": "platform",
-    "parity": "scripts/sw-setup-test.sh",
-    "status": "parity-green"
+    "parity": null,
+    "status": "bash-deleted",
+    "notes": "Ported to TypeScript (100% routed via run_ts); legacy bash script retired with zero runtime callers."
   },
   {
     "command": "dashboard",
@@ -458,8 +472,9 @@
     ],
     "script": "sw-dashboard.sh",
     "context": "observability",
-    "parity": "scripts/sw-dashboard-test.sh",
-    "status": "parity-green"
+    "parity": null,
+    "status": "bash-deleted",
+    "notes": "Ported to TypeScript (100% routed via run_ts); legacy bash script retired with zero runtime callers."
   },
   {
     "command": "public-dashboard",
@@ -468,8 +483,9 @@
     ],
     "script": "sw-public-dashboard.sh",
     "context": "observability",
-    "parity": "scripts/sw-public-dashboard-test.sh",
-    "status": "parity-green"
+    "parity": null,
+    "status": "bash-deleted",
+    "notes": "Ported to TypeScript (100% routed via run_ts); legacy bash script retired with zero runtime callers."
   },
   {
     "command": "jira",
@@ -527,8 +543,9 @@
     "aliases": [],
     "script": "sw-stall-detector.sh",
     "context": "observability",
-    "parity": "scripts/sw-stall-detector-test.sh",
-    "status": "parity-green"
+    "parity": null,
+    "status": "bash-deleted",
+    "notes": "Ported to TypeScript (100% routed via run_ts); legacy bash script retired with zero runtime callers."
   },
   {
     "command": "durable",
@@ -544,40 +561,45 @@
     "aliases": [],
     "script": "sw-webhook.sh",
     "context": "integrations",
-    "parity": "scripts/sw-webhook-test.sh",
-    "status": "parity-green"
+    "parity": null,
+    "status": "bash-deleted",
+    "notes": "Ported to TypeScript (100% routed via run_ts); legacy bash script retired with zero runtime callers."
   },
   {
     "command": "connect",
     "aliases": [],
     "script": "sw-connect.sh",
     "context": "integrations",
-    "parity": "scripts/sw-connect-test.sh",
-    "status": "parity-green"
+    "parity": null,
+    "status": "bash-deleted",
+    "notes": "Ported to TypeScript (100% routed via run_ts); legacy bash script retired with zero runtime callers."
   },
   {
     "command": "remote",
     "aliases": [],
     "script": "sw-remote.sh",
     "context": "orchestration",
-    "parity": "scripts/sw-remote-test.sh",
-    "status": "parity-green"
+    "parity": null,
+    "status": "bash-deleted",
+    "notes": "Ported to TypeScript (100% routed via run_ts); legacy bash script retired with zero runtime callers."
   },
   {
     "command": "launchd",
     "aliases": [],
     "script": "sw-launchd.sh",
     "context": "orchestration",
-    "parity": "scripts/sw-launchd-test.sh",
-    "status": "parity-green"
+    "parity": null,
+    "status": "bash-deleted",
+    "notes": "Ported to TypeScript (100% routed via run_ts); legacy bash script retired with zero runtime callers."
   },
   {
     "command": "auth",
     "aliases": [],
     "script": "sw-auth.sh",
     "context": "integrations",
-    "parity": "scripts/sw-auth-test.sh",
-    "status": "parity-green"
+    "parity": null,
+    "status": "bash-deleted",
+    "notes": "Ported to TypeScript (100% routed via run_ts); legacy bash script retired with zero runtime callers."
   },
   {
     "command": "adversarial",
@@ -691,16 +713,18 @@
     "aliases": [],
     "script": "sw-ci.sh",
     "context": "integrations",
-    "parity": "scripts/sw-ci-test.sh",
-    "status": "parity-green"
+    "parity": null,
+    "status": "bash-deleted",
+    "notes": "Ported to TypeScript (100% routed via run_ts); legacy bash script retired with zero runtime callers."
   },
   {
     "command": "github-app",
     "aliases": [],
     "script": "sw-github-app.sh",
     "context": "integrations",
-    "parity": "scripts/sw-github-app-test.sh",
-    "status": "parity-green"
+    "parity": null,
+    "status": "bash-deleted",
+    "notes": "Ported to TypeScript (100% routed via run_ts); legacy bash script retired with zero runtime callers."
   },
   {
     "command": "decompose",
@@ -731,16 +755,18 @@
     "aliases": [],
     "script": "sw-trace.sh",
     "context": "observability",
-    "parity": "scripts/sw-trace-test.sh",
-    "status": "parity-green"
+    "parity": null,
+    "status": "bash-deleted",
+    "notes": "Ported to TypeScript (100% routed via run_ts); legacy bash script retired with zero runtime callers."
   },
   {
     "command": "pr",
     "aliases": [],
     "script": "sw-pr-lifecycle.sh",
     "context": "integrations",
-    "parity": "scripts/sw-pr-lifecycle-test.sh",
-    "status": "parity-green"
+    "parity": null,
+    "status": "bash-deleted",
+    "notes": "Ported to TypeScript (100% routed via run_ts); legacy bash script retired with zero runtime callers."
   },
   {
     "command": "widgets",
@@ -791,8 +817,9 @@
     "aliases": [],
     "script": "sw-otel.sh",
     "context": "observability",
-    "parity": "scripts/sw-otel-test.sh",
-    "status": "parity-green"
+    "parity": null,
+    "status": "bash-deleted",
+    "notes": "Ported to TypeScript (100% routed via run_ts); legacy bash script retired with zero runtime callers."
   },
   {
     "command": "triage",

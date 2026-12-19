@@ -172,3 +172,48 @@ test("route persists decisions in durability.db without creating decisions.jsonl
     env.cleanup();
   }
 });
+
+const RETIRED_BASH_COMMANDS = [
+  "changelog",
+  "mission-control",
+  "instrument",
+  "public-dashboard",
+  "stall-detector",
+  "upgrade",
+  "auth",
+  "github-app",
+  "trace",
+  "otel",
+  "testgen",
+  "dora",
+  "stream",
+  "replay",
+  "webhook",
+  "remote",
+  "ci",
+  "pr",
+  "logs",
+  "worktree",
+  "fleet",
+  "fix",
+  "setup",
+  "init",
+  "dashboard",
+  "connect",
+  "launchd",
+] as const;
+
+test.each(RETIRED_BASH_COMMANDS)(
+  "%s --help runs cleanly in TS after bash retirement",
+  async (name) => {
+    const env = createTestEnv();
+    try {
+      const c = io();
+      const vars = { HOME: env.home, SHIPWRIGHT_STATE_DIR: env.stateDir };
+      expect(await main([name, "--help"], c.io, commands, fakeSafetyPorts, vars)).toBe(0);
+      expect(c.out.join("\n").length).toBeGreaterThan(0);
+    } finally {
+      env.cleanup();
+    }
+  },
+);
