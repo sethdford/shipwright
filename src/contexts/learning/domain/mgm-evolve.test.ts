@@ -16,7 +16,7 @@ const SEED_A: ScaffoldGenome = {
   lineageId: "linA",
   generation: 1,
   parentIds: [],
-  backboneModel: "claude-sonnet-4-6",
+  backboneModel: "sonnet",
   promptDirectives: ["prefer-small-diffs"],
   routingWeights: { backend: 0.85, frontend: 0.45 },
   verificationFlags: ["enforce-typecheck"],
@@ -51,7 +51,7 @@ describe("MGM Cross-Lineage Scaffold Evolution", () => {
         failureClass: "spec_drift",
         rootCause: "missing null check",
         costUsd: 0.4,
-        backboneModel: "claude-sonnet-4-6",
+        backboneModel: "sonnet",
       },
       {
         taskId: "t2",
