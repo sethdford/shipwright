@@ -22,6 +22,7 @@ import {
   type RattleRunVerdict,
 } from "../domain/rattle-prover";
 
+import { handleCveProveMode, handleSpecLockMode } from "./patch-guard";
 import { runSynthesizedProof } from "./spec-synth";
 
 export interface ProveIO {
@@ -36,11 +37,13 @@ const HELP_TEXT = [
   "  shipwright prove --preset <durability-fencing|budget-cap|trust-tier|all> [--out <cert.json>] [--json]",
   "  shipwright prove --file <path.smt2|spec.md|file.ts|lib.rt> [--backend auto|z3|rattle] [--out <cert.json>] [--json]",
   "  shipwright prove --synthesize <source.ts> [--out <cert.json>] [--json]",
+  "  shipwright prove --cve <source.ts> [--json]",
+  "  shipwright prove --spec-lock <before.ts> <after.ts> [--json]",
   "  shipwright prove --backend rattle --file <lib.rt> [--target //pkg:name] [--audit-diff <patch>] [--contracts-only] [--json]",
   "",
   "EXIT CODES",
   "  0  All proof obligations mathematically PROVED (or contracts/audit clean with --contracts-only)",
-  "  2  Mathematical COUNTEREXAMPLE, open Rattle proof goals, or proof-cheating detected",
+  "  2  Mathematical COUNTEREXAMPLE, vacuity/spec-drift, CVE exploit, or proof-cheating detected",
   "  1  Solver/toolchain unavailable or invalid input",
 ].join("\n");
 
@@ -227,6 +230,18 @@ export async function runProve(
   }
   const synthTarget = flagValue(args, "--synthesize");
   if (synthTarget) return handleSynthesizeMode(synthTarget, args, ws, io);
+  const cveTarget = flagValue(args, "--cve");
+  if (cveTarget) return handleCveProveMode(cveTarget, args.includes("--json"), ws, io);
+  const lockIdx = args.indexOf("--spec-lock");
+  if (lockIdx >= 0 && args[lockIdx + 1] && args[lockIdx + 2]) {
+    return handleSpecLockMode(
+      args[lockIdx + 1] as string,
+      args[lockIdx + 2] as string,
+      args.includes("--json"),
+      ws,
+      io,
+    );
+  }
   if (resolveBackend(args) === "rattle") return runRattleProve(args, ws, io);
   const obligations = await loadObligations(args, ws, io);
   if (!obligations) return 1;

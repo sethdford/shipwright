@@ -1,8 +1,7 @@
 /**
  * Application use case for `shipwright prove --synthesize <file.ts>` (F2).
- * Runs live Z3 on AST-synthesized SMT-LIB2 obligations. Reports real counterexamples
- * honestly (exit 2) while running bounded proof-search refinement to synthesize exact
- * missing TypeScript precondition guards.
+ * Runs live Z3 on AST-synthesized SMT-LIB2 obligations with SpecGuard anti-vacuity
+ * verification (preconditions must be satisfiable before accepting `unsat`).
  */
 import type { WorkspaceStore } from "../../../shared/kernel/ports";
 import {
@@ -11,6 +10,7 @@ import {
   parseZ3Output,
   summarizeCertificate,
 } from "../domain/formal-prover";
+import { buildPreconditionSatCheck } from "../domain/spec-lock";
 import {
   type ProofSearchNode,
   refineObligationFromCounterexample,
@@ -18,10 +18,32 @@ import {
   synthesizeSpecsForSource,
 } from "../domain/spec-synth";
 
+async function checkPreconditionVacuity(
+  ob: FormalObligation,
+  ws: WorkspaceStore,
+): Promise<FormalProofVerdict | null> {
+  const satCheck = buildPreconditionSatCheck(ob.smtLib2);
+  if (!satCheck) return null;
+  const proc = await ws.run(["z3", "-smt2", "-in"], { stdin: satCheck, timeoutMs: 15_000 });
+  if (proc.stdout.trimStart().startsWith("unsat")) {
+    return {
+      id: ob.id,
+      name: ob.name,
+      category: ob.category,
+      status: "counterexample",
+      counterexample: { vacuity: "unsatisfiable_preconditions" },
+      solverOutput: "SpecGuard anti-vacuity: preconditions are unsatisfiable (ex falso trap)",
+    };
+  }
+  return null;
+}
+
 async function runSingleSolverStep(
   ob: FormalObligation,
   ws: WorkspaceStore,
 ): Promise<FormalProofVerdict> {
+  const vacuous = await checkPreconditionVacuity(ob, ws);
+  if (vacuous) return vacuous;
   const proc = await ws.run(["z3", "-smt2", "-in"], { stdin: ob.smtLib2, timeoutMs: 15_000 });
   const parsed = parseZ3Output(proc.stdout);
   return {
@@ -34,11 +56,6 @@ async function runSingleSolverStep(
   };
 }
 
-/**
- * Evaluates the actual code first (depth 0). If Z3 finds a real counterexample,
- * preserves that truthful failure verdict in the certificate while searching up to
- * 2 refinement steps to synthesize the exact missing guard that makes it provable.
- */
 async function evaluateAndRefine(
   initial: FormalObligation,
   ws: WorkspaceStore,
@@ -46,8 +63,8 @@ async function evaluateAndRefine(
   guards: string[],
 ): Promise<FormalProofVerdict> {
   const initialVerdict = await runSingleSolverStep(initial, ws);
-  if (initialVerdict.status === "proved") {
-    trace.push({ obligationId: initial.id, depth: 0, status: "proved" });
+  if (initialVerdict.status === "proved" || initialVerdict.counterexample?.vacuity) {
+    trace.push({ obligationId: initial.id, depth: 0, status: initialVerdict.status });
     return initialVerdict;
   }
   let current = initial;
