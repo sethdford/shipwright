@@ -8,6 +8,7 @@ import { authCommand } from "./auth";
 import { benchCommand } from "./bench";
 import { breakerCommand } from "./breaker";
 import { budgetCommand } from "./budget";
+import { changelogCommand } from "./changelog";
 import { checkpointCommand } from "./checkpoint";
 import { checksCommand } from "./checks";
 import { ciCommand } from "./ci";
@@ -63,6 +64,7 @@ import { publicDashboardCommand } from "./public-dashboard";
 import { reaperCommand } from "./reaper";
 import { redteamCommand } from "./redteam";
 import { regressionCommand } from "./regression";
+import { releaseCommand } from "./release";
 import { remoteCommand } from "./remote";
 import { replayCommand } from "./replay";
 import { repomodelCommand } from "./repomodel";
@@ -71,6 +73,7 @@ import { reviewRerunCommand } from "./review-rerun";
 import { roiCommand } from "./roi";
 import { routeCommand } from "./route";
 import { scorecardCommand } from "./scorecard";
+import { setupCommand } from "./setup";
 import { specCheckCommand } from "./spec-check";
 import { sreCommand } from "./sre";
 import { stallDetectorCommand } from "./stall-detector";
@@ -82,6 +85,7 @@ import { tournamentCommand } from "./tournament";
 import { traceCommand } from "./trace";
 import { triageCommand } from "./triage";
 import { trustCommand } from "./trust";
+import { upgradeCommand } from "./upgrade";
 import { verifyCommand } from "./verify";
 import { vitalsCommand } from "./vitals";
 import { worktreeCommand } from "./worktree";
@@ -175,6 +179,10 @@ export const commands: readonly Command[] = [
   mergeTrainCommand,
   heartbeatCommand,
   checkpointCommand,
+  changelogCommand,
+  releaseCommand,
+  setupCommand,
+  upgradeCommand,
 ];
 
 export function findCommand(

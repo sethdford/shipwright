@@ -212,6 +212,14 @@ EXAMPLES
   shipwright budget check --estimate 2.50
 ```
 
+## `changelog`
+
+Generate release notes and recommend semantic version bumps
+
+```text
+shipwright changelog <generate|preview|version|migrate|formats|help>
+```
+
 ## `checkpoint`
 
 Save and restore mid-stage pipeline checkpoints & Claude resume context
@@ -1023,6 +1031,14 @@ Capture baselines and detect test/metric regressions
 shipwright regression <baseline|check|report|history> [options]
 ```
 
+## `release`
+
+Release train automation — status, changelog, tag, publish
+
+```text
+shipwright release <status|prepare|changelog|tag|publish|help> [options]
+```
+
 ## `remote`
 
 Register, monitor, and deploy Shipwright across remote machines
@@ -1194,6 +1210,14 @@ OPTIONS
 
 EXIT CODES
   0  printed      1  could not read GitHub or the cost ledger      2  usage error
+```
+
+## `setup`
+
+Interactive 4-phase Shipwright onboarding wizard
+
+```text
+shipwright setup [--skip-daemon-prompt]
 ```
 
 ## `spec-check`
@@ -1380,6 +1404,14 @@ Cryptographic ProofReceipt attestations and 3-tier auto-merge trust policy
 
 ```text
 shipwright trust <evaluate|sign|verify> [options]
+```
+
+## `upgrade`
+
+Detect and apply Shipwright updates from a repository checkout
+
+```text
+shipwright upgrade [--repo-path <dir>] [--apply]
 ```
 
 ## `verify`

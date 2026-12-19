@@ -162,7 +162,7 @@
     "script": "sw-changelog.sh",
     "context": "platform",
     "parity": "scripts/sw-changelog-test.sh",
-    "status": "bash"
+    "status": "parity-green"
   },
   {
     "command": "deploy",
@@ -181,7 +181,7 @@
     "script": "sw-release.sh",
     "context": "platform",
     "parity": "scripts/sw-release-test.sh",
-    "status": "bash"
+    "status": "parity-green"
   },
   {
     "command": "predict",
@@ -290,7 +290,7 @@
     "script": "sw-upgrade.sh",
     "context": "platform",
     "parity": "scripts/sw-upgrade-test.sh",
-    "status": "bash"
+    "status": "parity-green"
   },
   {
     "command": "loop",
@@ -449,7 +449,7 @@
     "script": "sw-setup.sh",
     "context": "platform",
     "parity": "scripts/sw-setup-test.sh",
-    "status": "bash"
+    "status": "parity-green"
   },
   {
     "command": "dashboard",

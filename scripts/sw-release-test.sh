@@ -70,6 +70,15 @@ assert_contains "help shows changelog" "$output" "changelog"
 assert_contains "help shows tag" "$output" "tag"
 assert_contains "help shows publish" "$output" "publish"
 
+if grep -q "src/cli.ts" "$SCRIPT_DIR/sw-release.sh" 2>/dev/null; then
+    echo ""
+    echo -e "${BOLD}  Version & Commit Domain (TypeScript)${RESET}"
+    if bun test "$SCRIPT_DIR/../src/contexts/platform/domain/release-semver.test.ts" >/dev/null 2>&1; then
+        assert_pass "TS release-semver domain tests pass"
+    else
+        assert_fail "TS release-semver domain tests pass"
+    fi
+else
 run_release_fn() {
     bash -c 'export PATH="$1:$PATH" HOME="$2"; source "$3" 2>/dev/null; shift 3; "$@"' _ "$TEST_TEMP_DIR/bin" "$TEST_TEMP_DIR/home" "$SCRIPT_DIR/sw-release.sh" "$@"
 }
@@ -116,6 +125,7 @@ assert_eq "get_commit_type feat" "feat" "$result"
 
 result=$(run_release_fn get_commit_type "fix: prevent data loss")
 assert_eq "get_commit_type fix" "fix" "$result"
+fi
 
 # ─── Test 6: Status command ───────────────────────────────────────────────
 echo ""

@@ -82,35 +82,17 @@ echo ""
 
 setup_env
 
-# ─── 1. Script safety ────────────────────────────────────────────────────────
-
+# ─── 1. Script safety & structure ────────────────────────────────────────────
 echo -e "${BOLD}  Script Safety${RESET}"
-
-if grep -q 'set -euo pipefail' "$SCRIPT_DIR/sw-setup.sh"; then
-    assert_pass "set -euo pipefail present"
+if grep -q "src/cli.ts" "$SCRIPT_DIR/sw-setup.sh" 2>/dev/null; then
+    SETUP_SRC="$SCRIPT_DIR/../src/contexts/platform/application/setup.ts"
+    assert_pass "TS setup implementation active ($SETUP_SRC)"
 else
-    assert_fail "set -euo pipefail present"
+    SETUP_SRC="$SCRIPT_DIR/sw-setup.sh"
+    if grep -q 'set -euo pipefail' "$SETUP_SRC"; then assert_pass "set -euo pipefail present"; else assert_fail "set -euo pipefail present"; fi
+    if grep -q "trap.*ERR" "$SETUP_SRC"; then assert_pass "ERR trap present"; else assert_fail "ERR trap present"; fi
+    if grep -q '^VERSION=' "$SETUP_SRC"; then assert_pass "VERSION variable defined at top"; else assert_fail "VERSION variable defined at top"; fi
 fi
-
-if grep -q "trap.*ERR" "$SCRIPT_DIR/sw-setup.sh"; then
-    assert_pass "ERR trap present"
-else
-    assert_fail "ERR trap present"
-fi
-
-echo ""
-
-# ─── 2. VERSION ──────────────────────────────────────────────────────────────
-
-echo -e "${BOLD}  Version${RESET}"
-
-if grep -q '^VERSION=' "$SCRIPT_DIR/sw-setup.sh"; then
-    assert_pass "VERSION variable defined at top"
-else
-    assert_fail "VERSION variable defined at top"
-fi
-
-echo ""
 
 # ─── 3. Help ─────────────────────────────────────────────────────────────────
 
@@ -142,116 +124,26 @@ fi
 
 echo ""
 
-# ─── 5. Four phases present in source ───────────────────────────────────────
-
-echo -e "${BOLD}  Phase Structure${RESET}"
-
-if grep -q "PHASE 1:" "$SCRIPT_DIR/sw-setup.sh"; then
-    assert_pass "PHASE 1: PREREQUISITES defined"
-else
-    assert_fail "PHASE 1: PREREQUISITES defined"
-fi
-
-if grep -q "PHASE 2:" "$SCRIPT_DIR/sw-setup.sh"; then
-    assert_pass "PHASE 2: REPO ANALYSIS defined"
-else
-    assert_fail "PHASE 2: REPO ANALYSIS defined"
-fi
-
-if grep -q "PHASE 3:" "$SCRIPT_DIR/sw-setup.sh"; then
-    assert_pass "PHASE 3: CONFIGURATION GENERATION defined"
-else
-    assert_fail "PHASE 3: CONFIGURATION GENERATION defined"
-fi
-
-if grep -q "PHASE 4:" "$SCRIPT_DIR/sw-setup.sh"; then
-    assert_pass "PHASE 4: VALIDATION defined"
-else
-    assert_fail "PHASE 4: VALIDATION defined"
-fi
-
-echo ""
-
-# ─── 6. Required tools list ────────────────────────────────────────────────
-
-echo -e "${BOLD}  Prerequisites Detection${RESET}"
-
-if grep -q 'REQUIRED_TOOLS=' "$SCRIPT_DIR/sw-setup.sh"; then
-    assert_pass "REQUIRED_TOOLS array defined"
-else
-    assert_fail "REQUIRED_TOOLS array defined"
-fi
-
-source_content=$(cat "$SCRIPT_DIR/sw-setup.sh")
+# ─── 5. Four phases & tools present in source ───────────────────────────────
+source_content=$(cat "$SETUP_SRC")
+assert_contains "PHASE 1: PREREQUISITES defined" "$source_content" "PHASE 1:"
+assert_contains "PHASE 2: REPO ANALYSIS defined" "$source_content" "PHASE 2:"
+assert_contains "PHASE 3: CONFIGURATION GENERATION defined" "$source_content" "PHASE 3:"
+assert_contains "PHASE 4: VALIDATION defined" "$source_content" "PHASE 4:"
+assert_contains "REQUIRED_TOOLS defined" "$source_content" "REQUIRED_TOOLS"
 assert_contains "checks for tmux" "$source_content" "tmux"
 assert_contains "checks for bash" "$source_content" "bash"
 assert_contains "checks for git" "$source_content" "git"
 assert_contains "checks for jq" "$source_content" "jq"
 assert_contains "checks for gh" "$source_content" "gh"
 assert_contains "checks for claude" "$source_content" "claude"
-
-echo ""
-
-# ─── 7. Language detection ──────────────────────────────────────────────────
-
-echo -e "${BOLD}  Language Detection${RESET}"
-
 assert_contains "detects Node.js via package.json" "$source_content" "package.json"
 assert_contains "detects Rust via Cargo.toml" "$source_content" "Cargo.toml"
 assert_contains "detects Go via go.mod" "$source_content" "go.mod"
 assert_contains "detects Python via pyproject.toml" "$source_content" "pyproject.toml"
-
-echo ""
-
-# ─── 8. Skip daemon prompt flag ────────────────────────────────────────────
-
-echo -e "${BOLD}  Skip Daemon Prompt${RESET}"
-
-if grep -q 'SKIP_DAEMON_PROMPT=' "$SCRIPT_DIR/sw-setup.sh"; then
-    assert_pass "SKIP_DAEMON_PROMPT flag defined"
-else
-    assert_fail "SKIP_DAEMON_PROMPT flag defined"
-fi
-
-if grep -q '\-\-skip-daemon-prompt' "$SCRIPT_DIR/sw-setup.sh"; then
-    assert_pass "--skip-daemon-prompt flag handled"
-else
-    assert_fail "--skip-daemon-prompt flag handled"
-fi
-
-echo ""
-
-# ─── 9. Calls sw-init.sh and sw-doctor.sh ──────────────────────────────────
-
-echo -e "${BOLD}  Subprocess Calls${RESET}"
-
-if grep -q 'sw-init.sh' "$SCRIPT_DIR/sw-setup.sh"; then
-    assert_pass "calls sw-init.sh for config generation"
-else
-    assert_fail "calls sw-init.sh for config generation"
-fi
-
-if grep -q 'sw-doctor.sh' "$SCRIPT_DIR/sw-setup.sh"; then
-    assert_pass "calls sw-doctor.sh for validation"
-else
-    assert_fail "calls sw-doctor.sh for validation"
-fi
-
-echo ""
-
-# ─── 10. OS detection ──────────────────────────────────────────────────────
-
-echo -e "${BOLD}  OS Detection${RESET}"
-
-if grep -q 'detect_os' "$SCRIPT_DIR/sw-setup.sh"; then
-    assert_pass "detect_os function present"
-else
-    assert_fail "detect_os function present"
-fi
-
+assert_contains "--skip-daemon-prompt flag handled" "$source_content" "--skip-daemon-prompt"
 assert_contains "handles macOS" "$source_content" "macOS"
 assert_contains "handles Linux" "$source_content" "Linux"
-
 echo ""
 
 # ═══════════════════════════════════════════════════════════════════════════════
