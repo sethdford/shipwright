@@ -3,7 +3,7 @@ title: CLI Reference
 description: Complete reference for every shipwright command, subcommand, and flag.
 ---
 
-The `shipwright` CLI is the main entry point for Shipwright. It routes to specialized scripts for each subcommand.
+The `shipwright` CLI is the main entry point for Shipwright. It dispatches **112 TypeScript-native commands** across 11 Clean DDD bounded contexts (`src/cli/commands/`).
 
 ## Setup & Diagnostics
 
@@ -844,18 +844,32 @@ All read from the base commit with `--ref`; nothing here writes a lesson file or
 
 ---
 
-## Frontier 2027 Commands (TypeScript-Native)
+## v5.0 & v6.0 Frontier Commands (TypeScript-Native)
+
+All **112 CLI commands** are 100% TypeScript-native (`src/cli/commands/`). For the complete auto-generated flag matrix across all 11 bounded contexts, see [docs/reference/cli.md](https://github.com/sethdford/shipwright/blob/main/docs/reference/cli.md).
 
 | Command | Summary | Guide |
 | --- | --- | --- |
-| `shipwright trust sign\|verify\|gate` | Sign/verify SLSA/in-toto Ed25519 `ProofReceipt` attestations and evaluate Tier 0/1/2 auto-merge eligibility | [Trust & Attestations](/shipwright/guides/trust-and-attestations/) |
-| `shipwright redteam scan\|pin\|verify-pins` | Exploit-gated adversarial security verification in an F9 sandbox + SHA-256 MCP/skill lockfile pinning | [Exploit-Gated Redteam](/shipwright/guides/adversarial-redteam/) |
+| `shipwright prove [--all \| --synthesize F \| --spec-lock F \| --cve F \| --backend z3\|rattle]` | Live Z3 SMT theorem prover (5 built-in theorems), AST spec synthesis with anti-vacuity lock, PatchGuard 10-CVE scanner, and optional Rattle/AnTT backend | [Formal Verification](/shipwright/guides/formal-verification/) |
+| `shipwright guard check \| simulate \| bft \| diff` | Pre-tool RefineAct action verifier, BFT-SpecGuard Byzantine quorum gate, and DecisionDiff divergence scorer | [v6.0 Runtime Safeguards](/shipwright/guides/v6-safeguards/) |
+| `shipwright twin start \| probe \| chaos \| stop` | Ephemeral loopback HTTP production-twin sandboxes with latency, 5xx, and disconnect chaos injection | [v6.0 Runtime Safeguards](/shipwright/guides/v6-safeguards/) |
+| `shipwright escalate evaluate \| status` | Dim-Factory 3-tier confidence escalation (`auto-ship`, `async-review`, `human-block`) | [v6.0 Runtime Safeguards](/shipwright/guides/v6-safeguards/) |
+| `shipwright self-play run \| status` | Grounded 4-agent SAGE self-play curriculum (Challenger, Solver, Judge, Curator) backed by real tests and Z3 | [Self-Evolving Factory](/shipwright/guides/self-evolving-factory/) |
+| `shipwright sre watch \| remediate \| status` | Autonomous SRE alert-to-fix triggers and canary rollback remediation | [v6.0 Runtime Safeguards](/shipwright/guides/v6-safeguards/) |
+| `shipwright lead spec-sync \| plan \| review` | Spec-sync engineering lead coordinating cross-file contracts and multi-agent plans | [Verification Frontier](/shipwright/guides/verification-frontier/) |
+| `shipwright immune scan \| quarantine \| status` | Immune system detector for flaky tests, dependency drift, and recurring failure antibodies | [Self-Evolving Factory](/shipwright/guides/self-evolving-factory/) |
+| `shipwright merge-train enqueue \| status \| tick` | Speculative merge queue with anti-gaming git scrubbing and Merkle proof verification | [Trust & Attestations](/shipwright/guides/trust-and-attestations/) |
+| `shipwright a2a send \| card \| stream` | Linux Foundation A2A `1.0.0` JSON-RPC client/server with SSE task streaming | [A2A v1.0 & Model ROI](/shipwright/guides/a2a-protocol/) |
+| `shipwright trust sign \| verify \| gate` | Sign/verify SLSA/in-toto Ed25519 & keyless Sigstore OIDC `ProofReceipt` attestations and Tier 0/1/2 auto-merge policy | [Trust & Attestations](/shipwright/guides/trust-and-attestations/) |
+| `shipwright redteam scan \| pin \| verify-pins` | Exploit-gated adversarial security verification in an F9 sandbox + SHA-256 MCP/skill lockfile pinning | [Exploit-Gated Redteam](/shipwright/guides/adversarial-redteam/) |
 | `shipwright spec-check [--file F] [--emit-properties]` | Pre-code specification contradiction/ambiguity checker and executable property-test synthesizer | [Verification Frontier](/shipwright/guides/verification-frontier/) |
 | `shipwright mutate [--base REF] [--min-score N]` | Diff-scoped mutation testing gate enriching `ProofReceipt` | [Verification Frontier](/shipwright/guides/verification-frontier/) |
 | `shipwright diff-verify [--base REF] [--probe CMD]` | Differential behavior prover comparing base ref vs head working tree | [Verification Frontier](/shipwright/guides/verification-frontier/) |
-| `shipwright evolve-harness [--events F] [--baseline V] [--candidate V] [--require-promotion]` | GEPA-style Reflective Pareto evolution, exact paired binomial sign-test promotion, and Temporal Code-Failure Graph | [Self-Evolving Factory](/shipwright/guides/self-evolving-factory/) |
+| `shipwright evolve-harness [--mode gepa\|mgm\|hybrid] [--events F] [--require-promotion]` | GEPA Reflective Pareto & MGM cross-lineage evolution, BH-FDR promotion gate, automatic `-35` slashing, and Temporal Failure Graph | [Self-Evolving Factory](/shipwright/guides/self-evolving-factory/) |
 | `shipwright otel-compile --input F [--slo-error-pct N] [--emit-tests] [--fail-on-rollback]` | Compiles production OTel/OTLP error spans into permanent `HoldoutCase` JSON, executable Bun tests, and SLO rollback verdicts | [Self-Evolving Factory](/shipwright/guides/self-evolving-factory/) |
 | `shipwright roi [--days N] [--json]` | Per-model Cost per Merged PR, First-Pass Merge Rate, Rework Rate, Mutation Kill %, and routing recommendations | [A2A v1.0 & Model ROI](/shipwright/guides/a2a-protocol/) |
 | `shipwright agent-card [--url ORIGIN]` | Emits the Linux Foundation A2A `1.0.0` Agent Card with `rpcEndpoint` and capabilities | [A2A v1.0 & Model ROI](/shipwright/guides/a2a-protocol/) |
-| `shipwright model-route [--stage S] [--builder-family F] [--json]` | Multi-provider ROI stage router (Anthropic, OpenAI, Google Gemini, local vLLM/Ollama) and independent cross-family reviewer selector | [A2A v1.0 & Model ROI](/shipwright/guides/a2a-protocol/) |
+| `shipwright model-route [--stage S] [--builder-family F] [--json]` | Multi-provider ROI stage router (Anthropic, OpenAI, Google Gemini, local vLLM/Ollama) and decorrelated cross-family reviewer selector | [A2A v1.0 & Model ROI](/shipwright/guides/a2a-protocol/) |
 | `shipwright mcp-server [--describe]` | Native JSON-RPC 2.0 MCP server (`2025-03-26`) exposing Shipwright's durable queue, journals, trust receipts, ROI, and model routing | [A2A v1.0 & Model ROI](/shipwright/guides/a2a-protocol/) |
+| `shipwright gates check \| status` / `shipwright breaker status` | Fail-closed autonomy safety gates and failure-window circuit breaker (ADR-0007) | [Trust Boundary](/shipwright/guides/trust-boundary/) |
+| `shipwright steward` / `shipwright proof` / `shipwright env` | PR CI steward, run-the-app proof engine (ADR-0019), and isolated environment manager | [Proof Engine](/shipwright/guides/proof/) |

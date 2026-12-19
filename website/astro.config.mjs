@@ -53,7 +53,7 @@ export default defineConfig({
           label: "Getting Started",
           items: [
             { label: "Quick Start", link: "/quick-start/" },
-            { label: "Upgrading to 4.0", link: "/upgrading/" },
+            { label: "Upgrading", link: "/upgrading/" },
             { label: "Compare", link: "/compare/" },
           ],
         },
@@ -84,13 +84,15 @@ export default defineConfig({
           ],
         },
         {
-          label: "Frontier 2027",
+          label: "v6.0 Beyond the Frontier",
           items: [
+            { label: "Formal Verification & 10-CVE Z3", link: "/guides/formal-verification/" },
+            { label: "v6.0 Safeguards, Twins & BOED", link: "/guides/v6-safeguards/" },
             { label: "Trust & Attestations", link: "/guides/trust-and-attestations/" },
             { label: "Verification Frontier (DST)", link: "/guides/verification-frontier/" },
             { label: "Exploit-Gated Redteam", link: "/guides/adversarial-redteam/" },
-            { label: "Self-Evolving Factory & OTel", link: "/guides/self-evolving-factory/" },
-            { label: "A2A v1.0 & Model ROI", link: "/guides/a2a-protocol/" },
+            { label: "Self-Evolving Factory & SAGE", link: "/guides/self-evolving-factory/" },
+            { label: "A2A v1.0, MCP & Model ROI", link: "/guides/a2a-protocol/" },
           ],
         },
         {

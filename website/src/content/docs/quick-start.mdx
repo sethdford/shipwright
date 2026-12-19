@@ -1,101 +1,79 @@
 ---
 title: Quick Start
-description: Install Shipwright and run your first agent team session in under 5 minutes.
+description: Install Shipwright v6.0 and launch your first autonomous issue-to-PR pipeline in under 5 minutes.
 ---
 
 import { Tabs, TabItem, Steps } from "@astrojs/starlight/components";
 
 ## Prerequisites
 
-| Requirement         | Version | Install                                    |
-| ------------------- | ------- | ------------------------------------------ |
-| **tmux**            | 3.2+    | `brew install tmux`                        |
-| **jq**              | any     | `brew install jq`                          |
+| Requirement         | Version | Install |
+| ------------------- | ------- | ------- |
+| **Bun**             | 1.2.19+ | `curl -fsSL https://bun.sh/install \| bash` |
 | **Claude Code CLI** | latest  | `npm install -g @anthropic-ai/claude-code` |
-| **Node.js**         | 20+     | For hooks                                  |
-| **Bun**             | 1.2.19+ | `curl -fsSL https://bun.sh/install \| bash` (dashboard and TypeScript commands) |
-| **Git**             | any     | For installation                           |
-
-:::caution[Terminal Compatibility]
-Split-pane agent teams require a real terminal emulator. **VS Code's integrated terminal and Ghostty are not supported.** Use iTerm2, Alacritty, Kitty, or WezTerm. See [Troubleshooting](/shipwright/troubleshooting/) for details.
-:::
+| **GitHub CLI**      | latest  | `gh auth login` |
+| **Git**             | any     | Required for worktrees & patch handoff |
+| **Z3** *(optional)* | 4.8+    | `brew install z3` or `sudo apt-get install -y z3` (live formal proofs & PatchGuard 10-CVE) |
+| **tmux** *(optional)* | 3.2+  | `brew install tmux` (interactive split-pane viewer) |
 
 ## Installation
 
 <Tabs>
-  <TabItem label="Full Install (Recommended)">
-    `install.sh` checks the prerequisites above, then runs the same installer as `scripts/sw-init.sh`. The installer sets up the tmux config and overlay, team and pipeline templates, Claude Code settings, quality gate hooks, and `.claude/CLAUDE.md`:
-
+  <TabItem label="Bun / npm (Recommended)">
     ```bash
-    git clone https://github.com/sethdford/shipwright.git
-    cd shipwright
-    ./install.sh
+    bun add -g shipwright-cli
+    # or: npm install -g shipwright-cli
     ```
-
   </TabItem>
-  <TabItem label="Installer only (skip prerequisite check)">
-    Runs the installer directly, without the prerequisite check in `install.sh`:
-
+  <TabItem label="From Source">
     ```bash
     git clone https://github.com/sethdford/shipwright.git
     cd shipwright
-    ./scripts/sw-init.sh
+    bun install && ./install.sh
     ```
-
   </TabItem>
 </Tabs>
 
-## Your First Team Session
+## Your First Autonomous Pipeline
 
 <Steps>
 
-1. **Start tmux**
+1. **Initialize your repository**
+
+   ```bash
+   shipwright init
+   shipwright doctor
+   ```
+
+2. **Run an autonomous issue-to-PR pipeline**
+
+   ```bash
+   shipwright pipeline start --issue 42
+   ```
+
+   Shipwright sizes the issue, runs agents inside an isolated clone with zero GitHub credentials, verifies changes with Kill-First BOED + Z3 + tests, and opens a PR carrying a signed `ProofReceipt`.
+
+3. **Open the Control Plane Studio**
+
+   ```bash
+   shipwright dashboard
+   ```
+
+   Browse live DORA & DX Core 4 metrics, `/api/frontier/v6` telemetry (MGM generation, PatchGuard CVEs proved, BFT vetoes, SAGE rounds), and interactive HITL controls at `http://127.0.0.1:8767`.
+
+4. **Optional: Watch agents live in tmux**
 
    ```bash
    tmux new -s dev
-   ```
-
-2. **Launch a team session with a template**
-
-   ```bash
    shipwright session my-feature --template feature-dev
    ```
 
-   This creates a 3-agent team (backend, frontend, tests) with the leader pane taking 65% of the screen.
-
-3. **Start coding with Claude**
-
-   ```bash
-   claude
-   ```
-
-   Tell Claude what you want to build. It will coordinate the agents across tmux panes.
-
-4. **Monitor your team**
-
-   ```bash
-   shipwright status      # Team dashboard
-   shipwright ps          # Running agent processes
-   ```
-
-   Or press `Ctrl-a` then `Ctrl-t` for an inline dashboard.
-
 </Steps>
-
-## Verify Your Setup
-
-Run the built-in doctor to check everything is configured correctly:
-
-```bash
-shipwright doctor
-```
-
-This checks tmux version, jq availability, overlay hooks, color configuration, and orphaned sessions.
 
 ## What's Next?
 
-- **[Delivery Pipeline](/shipwright/guides/pipeline/)** — Automate the full SDLC from issue to PR
-- **[Continuous Loop](/shipwright/guides/loop/)** — Run agents autonomously with quality gates
-- **[Team Templates](/shipwright/reference/templates/)** — Browse all 25 team compositions
-- **[CLI Reference](/shipwright/reference/cli/)** — Full command documentation
-- **[Upgrading](/shipwright/upgrading/)** — Move an existing install to a newer version
+- **[Formal Verification & PatchGuard 10-CVE](/shipwright/guides/formal-verification/)** — Run live Z3 proofs and 10-CVE checks
+- **[v6.0 Safeguards, Twins & BOED](/shipwright/guides/v6-safeguards/)** — RefineAct, BFT-SpecGuard, DecisionDiff, Claim DAG & chaos twins
+- **[Delivery Pipeline](/shipwright/guides/pipeline/)** — Customize stages and templates
+- **[CLI Reference](/shipwright/reference/cli/)** — Browse all 112 TypeScript commands
+- **[Upgrading](/shipwright/upgrading/)** — Upgrade from 3.x, 4.x, or 5.x to v6.0.0

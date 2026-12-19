@@ -58,12 +58,14 @@ function loadEntries(): DocEntry[] {
 
 function renderIndex(entries: readonly DocEntry[]): string {
   const groups: Record<string, DocEntry[]> = {
-    "Frontier 2027": [],
+    "v6.0 Beyond the Frontier": [],
     Guides: [],
     Reference: [],
     "Getting Started & Overview": [],
   };
   const frontierSlugs = new Set([
+    "guides/formal-verification",
+    "guides/v6-safeguards",
     "guides/trust-and-attestations",
     "guides/verification-frontier",
     "guides/adversarial-redteam",
@@ -71,15 +73,15 @@ function renderIndex(entries: readonly DocEntry[]): string {
     "guides/a2a-protocol",
   ]);
   for (const e of entries) {
-    if (frontierSlugs.has(e.slug)) groups["Frontier 2027"]?.push(e);
+    if (frontierSlugs.has(e.slug)) groups["v6.0 Beyond the Frontier"]?.push(e);
     else if (e.slug.startsWith("guides/")) groups.Guides?.push(e);
     else if (e.slug.startsWith("reference/")) groups.Reference?.push(e);
     else groups["Getting Started & Overview"]?.push(e);
   }
   const lines = [
-    "# Shipwright — Autonomous Software Factory",
+    "# Shipwright v6.0 — Self-Verifying Autonomous Software Factory",
     "",
-    "> Self-hosted, verification-first autonomous engineering platform in strict TypeScript on Bun with SLSA Ed25519 ProofReceipts, 100-seed Durability DST, exploit-gated redteam, A2A v1.0 task server, Reflective Pareto harness evolution, and OTel holdout compilation.",
+    "> Self-hosted, verification-first autonomous engineering platform in strict TypeScript on Bun (112 CLI commands across 11 DDD contexts) with live Z3 & Rattle formal proofs, SpecGuard anti-vacuity/Spec-Lock, PatchGuard 10-CVE symbolic verifier, RefineAct & BFT-SpecGuard, DecisionDiff, JADE-1 Claim DAG, Kill-First BOED, ephemeral HTTP chaos twins, MGM + BH-FDR evolution, SAGE self-play, SLSA/Sigstore ProofReceipts, M1 SQLite / M3 Postgres 16 durability, native MCP, and A2A v1.0.",
     "",
     `- Full documentation corpus: ${SITE_BASE}/llms-full.txt`,
     `- A2A v1.0 Agent Card: /.well-known/agent.json (JSON-RPC endpoint: POST /a2a)`,

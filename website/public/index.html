@@ -290,11 +290,21 @@
         opacity: 0;
       }
 
+      @keyframes heroLogoDraw {
+        from {
+          stroke-dashoffset: var(--dash-len, 200);
+        }
+        to {
+          stroke-dashoffset: 0;
+        }
+      }
+
       .hero-logo-svg path,
       .hero-logo-svg line,
       .hero-logo-svg circle {
         stroke-dasharray: var(--dash-len, 200);
-        stroke-dashoffset: var(--dash-len, 200);
+        stroke-dashoffset: 0;
+        animation: heroLogoDraw 1.1s cubic-bezier(0.22, 1, 0.36, 1) both;
       }
 
       .hero-badge {
@@ -1515,8 +1525,11 @@
         .scale-card::after {
           display: none;
         }
-        .nav-links {
+        .nav-links li:not(.nav-keep) {
           display: none;
+        }
+        .nav-links {
+          gap: 0.75rem;
         }
         .install-option {
           min-width: auto;
@@ -1638,13 +1651,13 @@
         <li><a href="#features">Features</a></li>
         <li><a href="#demo">Demo</a></li>
         <li><a href="#templates">Templates</a></li>
-        <li><a href="quick-start/">Docs</a></li>
-        <li>
+        <li class="nav-keep"><a href="quick-start/">Docs</a></li>
+        <li class="nav-keep">
           <a href="https://github.com/sethdford/shipwright" target="_blank"
             >GitHub</a
           >
         </li>
-        <li><a href="#cta" class="nav-cta">Get Started</a></li>
+        <li class="nav-keep"><a href="#cta" class="nav-cta">Get Started</a></li>
       </ul>
     </nav>
 
@@ -1791,7 +1804,7 @@
 
       <div class="hero-badge">
         <span class="dot"></span>
-        Autonomous Agent Factory · 5 DORA Metrics · SHA-256 Proof Receipts
+        Shipwright v6.0.0 · Z3 + Rattle Proofs · PatchGuard 10-CVE · RefineAct · M3 Postgres
       </div>
 
       <h1 class="hero-title">
@@ -1800,9 +1813,10 @@
       </h1>
 
       <p class="hero-sub">
-        Orchestrate autonomous Claude Code agent teams from issue intake to
-        verified PR — with dynamic TeamPlanner sizing, fenced SQLite durability,
-        SHA-256 proof receipts, and live DX Core 4 &amp; DORA telemetry.
+        The self-verifying autonomous software factory — 11 Clean DDD TypeScript
+        contexts orchestrating multi-model agent teams with live Z3 &amp; PatchGuard
+        10-CVE proofs, ephemeral chaos twins, RefineAct runtime guards, and
+        cryptographically signed SLSA ProofReceipts.
       </p>
 
       <div class="hero-actions">
@@ -1816,9 +1830,9 @@
           <svg class="icon icon-sm"><use href="icons.svg#icon-arrow-up-right" /></svg>
           Read Docs
         </a>
-        <a href="#demo" class="btn-secondary">
+        <a href="guides/formal-verification/" class="btn-secondary">
           <svg class="icon icon-sm"><use href="icons.svg#icon-play" /></svg>
-          Watch Demo
+          v6.0 Proofs
         </a>
       </div>
 
@@ -1826,12 +1840,12 @@
         <div
           class="install-cmd"
           onclick="
-            navigator.clipboard.writeText('npm install -g shipwright-cli');
+            navigator.clipboard.writeText('bun add -g shipwright-cli');
             this.querySelector('.copy-label').textContent = 'Copied!';
           "
         >
           <span class="prompt">$</span>
-          <span class="cmd">npm install -g shipwright-cli</span>
+          <span class="cmd">bun add -g shipwright-cli</span>
           <span class="copy-label">Copy</span>
         </div>
       </div>
@@ -2315,24 +2329,24 @@
             </div>
           </div>
           <div class="scale-card">
-            <div class="scale-number" data-count="109">0</div>
-            <div class="scale-unit">Scripts</div>
+            <div class="scale-number" data-count="112">0</div>
+            <div class="scale-unit">TypeScript CLI Commands</div>
             <div class="scale-detail">
-              ~117K lines of non-test bash powering the entire platform
+              100% strict TypeScript on Bun across 11 Clean DDD bounded contexts
             </div>
           </div>
           <div class="scale-card">
             <div class="scale-number" data-count="25">0</div>
             <div class="scale-unit">Team Templates</div>
             <div class="scale-detail">
-              Full SDLC coverage — build, quality, ops, planning
+              Full SDLC coverage — build, formal verify, ops, planning
             </div>
           </div>
           <div class="scale-card">
-            <div class="scale-number" data-count="174">0</div>
-            <div class="scale-unit">Shell Test Suites</div>
+            <div class="scale-number" data-count="26">0</div>
+            <div class="scale-unit">Zero-Baseline Fitness Rules</div>
             <div class="scale-detail">
-              Bash test suites covering the scripts, plus TypeScript and dashboard tests
+              F1–F12 architecture &amp; safety rules enforced in CI with 0 debt
             </div>
           </div>
         </div>
@@ -2904,18 +2918,18 @@
           { html: '<span class="t-prompt">$</span> <span class="t-cmd">shipwright pipeline start</span> <span class="t-flag">--issue 42</span> <span class="t-flag">--pipeline</span> <span class="t-string">autonomous</span>' },
           { html: "" },
           { html: '<span class="t-box">\u256d\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u256e</span>' },
-          { html: '<span class="t-box">\u2502</span>  <span class="t-info">Shipwright Agent Factory (v4)</span>           <span class="t-box">\u2502</span>' },
+          { html: '<span class="t-box">\u2502</span>  <span class="t-info">Shipwright Agent Factory (v6.0)</span>         <span class="t-box">\u2502</span>' },
           { html: '<span class="t-box">\u2570\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u256f</span>' },
           { html: "" },
-          { html: '<span class="t-dim">[intake]</span>  <span class="t-success">\u2713</span> #42 "Add JWT authentication to API" (untrusted gate: clean)' },
-          { html: '<span class="t-dim">[plan]</span>    <span class="t-success">\u2713</span> TeamPlanner: tier=medium topology=parallel (backend, frontend, tests)' },
-          { html: '<span class="t-dim">[build]</span>   <span class="t-success">\u2713</span> Judged patch applied cleanly across 5 files (3m 42s)' },
-          { html: '<span class="t-dim">[test]</span>    <span class="t-success">\u2713</span> lint: 0 errors  <span class="t-success">\u2713</span> types: clean  <span class="t-success">\u2713</span> tests: 14/14' },
-          { html: '<span class="t-dim">[proof]</span>   <span class="t-success">\u2713</span> SHA-256 ProofReceipt sealed \u2192 <span class="t-info">a9f3e21b84c0...</span>' },
-          { html: '<span class="t-dim">[verify]</span>  <span class="t-success">\u2713</span> Merge risk: <span class="t-success">0.08 (allow)</span>  Rework: <span class="t-info">0 cycles</span>' },
-          { html: '<span class="t-dim">[pr]</span>      <span class="t-success">\u2713</span> PR #87 created \u2192 <span class="t-info">feat/issue-42-jwt-auth</span>' },
+          { html: '<span class="t-dim">[intake]</span>  <span class="t-success">\u2713</span> #42 "Add JWT auth" (<span class="t-info">&lt;UNTRUSTED_DATA&gt;</span> turn-isolated)' },
+          { html: '<span class="t-dim">[route]</span>   <span class="t-success">\u2713</span> Builder: sonnet \u2022 Reviewer: gemini-2.5-pro (decorrelated)' },
+          { html: '<span class="t-dim">[build]</span>   <span class="t-success">\u2713</span> RefineAct guard: CLEAN \u2022 Scoped blast-radius: 5 files' },
+          { html: '<span class="t-dim">[prove]</span>   <span class="t-success">\u2713</span> Z3 SpecGuard + PatchGuard 10-CVE: <span class="t-success">unsat (0 bypasses)</span>' },
+          { html: '<span class="t-dim">[twin]</span>    <span class="t-success">\u2713</span> Loopback HTTP chaos twin: SLO pass \u2022 BOED saved 74%' },
+          { html: '<span class="t-dim">[proof]</span>   <span class="t-success">\u2713</span> Claim DAG trust=100% \u2022 SLSA Ed25519 sealed \u2192 <span class="t-info">a9f3e21b...</span>' },
+          { html: '<span class="t-dim">[pr]</span>      <span class="t-success">\u2713</span> PR #87 \u2192 <span class="t-info">feat/issue-42-jwt-auth</span> <span class="t-success">[AUTO_MERGE]</span>' },
           { html: "" },
-          { html: '<span class="t-success">&#9875; Pipeline complete in 4m 18s</span> <span class="t-dim">\u2022 Cost/PR: $3.42 \u2022 First-Pass Yield: 100%</span>' },
+          { html: '<span class="t-success">&#9875; Pipeline complete in 3m 54s</span> <span class="t-dim">\u2022 Cost/PR: $2.18 \u2022 First-Pass Yield: 100%</span>' },
         ];
 
         lines.forEach((l) => {
