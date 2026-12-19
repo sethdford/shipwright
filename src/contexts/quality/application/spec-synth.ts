@@ -1,7 +1,8 @@
 /**
  * Application use case for `shipwright prove --synthesize <file.ts>` (F2).
- * Decomposes TypeScript functions, synthesizes SMT-LIB2 + Rattle contracts,
- * and runs bounded Z3 proof-search tree verification via WorkspaceStore.
+ * Runs live Z3 on AST-synthesized SMT-LIB2 obligations. Reports real counterexamples
+ * honestly (exit 2) while running bounded proof-search refinement to synthesize exact
+ * missing TypeScript precondition guards.
  */
 import type { WorkspaceStore } from "../../../shared/kernel/ports";
 import {
@@ -33,32 +34,47 @@ async function runSingleSolverStep(
   };
 }
 
-async function proveWithTreeSearch(
+/**
+ * Evaluates the actual code first (depth 0). If Z3 finds a real counterexample,
+ * preserves that truthful failure verdict in the certificate while searching up to
+ * 2 refinement steps to synthesize the exact missing guard that makes it provable.
+ */
+async function evaluateAndRefine(
   initial: FormalObligation,
   ws: WorkspaceStore,
   trace: ProofSearchNode[],
+  guards: string[],
 ): Promise<FormalProofVerdict> {
+  const initialVerdict = await runSingleSolverStep(initial, ws);
+  if (initialVerdict.status === "proved") {
+    trace.push({ obligationId: initial.id, depth: 0, status: "proved" });
+    return initialVerdict;
+  }
   let current = initial;
-  let lastVerdict = await runSingleSolverStep(current, ws);
-  for (let depth = 0; depth < 3; depth++) {
-    if (depth > 0) lastVerdict = await runSingleSolverStep(current, ws);
-    if (lastVerdict.status === "proved") {
-      trace.push({ obligationId: current.id, depth, status: "proved" });
-      return lastVerdict;
-    }
-    const next = lastVerdict.counterexample
-      ? refineObligationFromCounterexample(current, lastVerdict.counterexample, depth)
+  let currentVerdict = initialVerdict;
+  for (let depth = 0; depth < 2; depth++) {
+    const next = currentVerdict.counterexample
+      ? refineObligationFromCounterexample(current, currentVerdict.counterexample, depth)
       : null;
     trace.push({
       obligationId: current.id,
       depth,
-      status: lastVerdict.status,
-      ...(next ? { strengthenedAssumption: next.assumption } : {}),
+      status: currentVerdict.status,
+      ...(next
+        ? { strengthenedAssumption: next.assumption, suggestedTsGuard: next.suggestedTsGuard }
+        : {}),
     });
-    if (!next) return lastVerdict;
+    if (!next) break;
+    const refinedVerdict = await runSingleSolverStep(next.obligation, ws);
+    if (refinedVerdict.status === "proved") {
+      guards.push(`[${initial.id}] ${next.suggestedTsGuard}`);
+      trace.push({ obligationId: initial.id, depth: depth + 1, status: "proved" });
+      break;
+    }
     current = next.obligation;
+    currentVerdict = refinedVerdict;
   }
-  return lastVerdict;
+  return initialVerdict;
 }
 
 export async function runSynthesizedProof(
@@ -71,9 +87,10 @@ export async function runSynthesizedProof(
   if (ver.exitCode !== 0) return { error: "Z3 SMT solver not installed" };
   const bundle = synthesizeSpecsForSource(source, targetPath);
   const trace: ProofSearchNode[] = [];
+  const suggestedGuards: string[] = [];
   const verdicts: FormalProofVerdict[] = [];
   for (const ob of bundle.obligations) {
-    verdicts.push(await proveWithTreeSearch(ob, ws, trace));
+    verdicts.push(await evaluateAndRefine(ob, ws, trace, suggestedGuards));
   }
   const certificate = summarizeCertificate("z3", ver.stdout.trim(), verdicts);
   return {
@@ -85,6 +102,7 @@ export async function runSynthesizedProof(
       certificate,
       rattleStub: bundle.rattleStub,
       searchTrace: trace,
+      suggestedGuards,
     },
   };
 }
