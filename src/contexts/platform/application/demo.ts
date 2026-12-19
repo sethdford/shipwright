@@ -10,6 +10,12 @@ import {
   parseDemoArgs,
   renderDemoReport,
 } from "../domain/demo";
+import {
+  stagePccKernel,
+  stageProgressiveCanary,
+  stageSatisfix100,
+  stageSpecCompilerZ3,
+} from "./demo-v7-stages";
 
 export interface DemoIO {
   out(text: string): void;
@@ -57,15 +63,15 @@ function parseJsonSafe(raw: string): Record<string, unknown> {
 }
 
 async function stageZ3Prove(ws: WorkspaceStore): Promise<DemoStageResult> {
-  return timedStage("z3", "Live Z3 SMT Formal Prover", async () => {
+  return timedStage("z3", "Live Z3 SMT Formal Prover (6/6 incl. PCC-001)", async () => {
     const argv = await resolveCliArgv(ws, ["prove", "--all", "--json"]);
     const res = await ws.run(argv, { timeoutMs: 25_000 });
     const data = parseJsonSafe(res.stdout);
     const proved = Number(data.proved ?? 0);
-    const passed = res.exitCode === 0 && data.verdict === "proved" && proved >= 5;
+    const passed = res.exitCode === 0 && data.verdict === "proved" && proved >= 6;
     return {
       passed,
-      detail: `solver=${String(data.solver ?? "unknown")} verdict=${String(data.verdict ?? "err")} proved=${proved}/5`,
+      detail: `solver=${String(data.solver ?? "unknown")} verdict=${String(data.verdict ?? "err")} proved=${proved}/6`,
     };
   });
 }
@@ -199,6 +205,10 @@ export async function runDemo(
     await stageBftVeto(ws),
     await stageDimFactory(ws),
     await stageInterop(ws),
+    await stageSpecCompilerZ3(ws, resolveCliArgv),
+    await stageSatisfix100(ws, resolveCliArgv),
+    await stagePccKernel(ws, resolveCliArgv),
+    await stageProgressiveCanary(ws, resolveCliArgv),
   ];
   const report = buildDemoReport(stages);
   io.out(opts.json ? `${JSON.stringify(report, null, 2)}\n` : `${renderDemoReport(report)}\n`);

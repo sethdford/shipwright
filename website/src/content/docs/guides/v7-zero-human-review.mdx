@@ -1,0 +1,33 @@
+---
+title: "v7.0 Zero-Human-Code-Review & PCC Kernel"
+description: "Proof-Carrying autonomous software delivery with Z3 spec compilation, SatisFix 100% traceability, Review-by-Exception, Shadow Twin replay, <250-LOC PCC merge kernel, and progressive canary auto-invariants."
+---
+
+Shipwright v7.0 shifts human engineering effort from reviewing generated diffs to authoring formal specifications, auditing a `< 250`-LOC Proof-Carrying Change (PCC) merge kernel, and approving irreversible side-effect boundaries.
+
+## The 6 Pillars of Zero-Human-Code-Review
+
+| Pillar | Command | Role |
+| --- | --- | --- |
+| **1. Intent-to-Formal-Spec Z3 Compiler** | `shipwright spec compile --file <spec.md>` | Parses Markdown specs into `REQ-NNN` atoms, emits SMT-LIB2 with `:produce-unsat-cores true`, and proves satisfiability via live Z3 (`exit 2` with minimal contradiction core on conflict). |
+| **2. SatisFix 100% Traceability Gate** | `shipwright satisfix verify --spec <spec.json> --evidence <ev.json>` | Ensures 100% of `REQ-NNN` requirements bind to passing verification evidence and flags skipped tests, tautological assertions, stubs, or lint suppressions. |
+| **3. Review-by-Exception Policy** | `shipwright exception check --base main` | Classifies diffs into `implementation`, `specification`, `verification_kernel`, and `irreversible_side_effect`. Pure implementation changes qualify for `zero_human_review`. |
+| **4. Differential Shadow Twin** | `shipwright shadow replay --base-url <u1> --candidate-url <u2> --traces <f>` | Mines runtime HTTP status, JSON key schema, and p99 latency invariants and proves zero unintended behavioral drift against production-like traffic. |
+| **5. `< 250`-LOC PCC Merge Kernel** | `shipwright pcc verify --bundle <bundle.json>` | Zero-dependency, `< 250`-LOC Trusted Computing Base enforcing all 8 proof gates (`G1_FORMAL_SPEC`–`G8_SIGNED_RECEIPT`), self-verified by live Z3 theorem `PCC-001`. |
+| **6. Progressive Canary & Auto-Invariant** | `shipwright canary evaluate --stage 1 --error-pct 0.2 --p99-ms 85` | Advances verified changes `1% → 10% → 50% → 100%`. Any SLO breach rolls back immediately and compiles a permanent `@smt-invariant` + holdout directive. |
+
+## Prove It Live in 5 Seconds (Zero API Keys)
+
+```bash
+shipwright demo
+```
+
+`shipwright demo` executes 10 live, non-mocked proofs — including `6/6` Z3 theorems (`FENCE-001`, `BUDGET-001`, `TRUST-001`, `BREAKER-001`, `F10-001`, `PCC-001`), live Z3 `unsat`-core spec contradiction detection, PatchGuard `CVE-2007-4559` exploit witness blocking, SatisFix 100% traceability, the `< 250`-LOC PCC merge kernel, and progressive canary rollback with automatic invariant compilation.
+
+## Live Control Plane API
+
+Query the v7.0 Zero-Human-Review Readiness scorecard from the local dashboard:
+
+```bash
+curl -s http://127.0.0.1:8767/api/frontier/v7 | jq
+```

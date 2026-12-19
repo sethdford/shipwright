@@ -8,6 +8,7 @@ import { authCommand } from "./auth";
 import { benchCommand } from "./bench";
 import { breakerCommand } from "./breaker";
 import { budgetCommand } from "./budget";
+import { canaryCommand } from "./canary";
 import { changelogCommand } from "./changelog";
 import { checkpointCommand } from "./checkpoint";
 import { checksCommand } from "./checks";
@@ -235,6 +236,7 @@ export const commands: readonly Command[] = [
   exceptionCommand,
   shadowCommand,
   pccCommand,
+  canaryCommand,
 ];
 
 export function findCommand(

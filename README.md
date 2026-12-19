@@ -12,18 +12,19 @@
 <p align="center">
   <a href="https://github.com/sethdford/shipwright/actions/workflows/ts-check.yml"><img src="https://github.com/sethdford/shipwright/actions/workflows/ts-check.yml/badge.svg" alt="TypeScript Check"></a>
   <a href="https://github.com/sethdford/shipwright/actions/workflows/m3-postgres-e2e.yml"><img src="https://github.com/sethdford/shipwright/actions/workflows/m3-postgres-e2e.yml/badge.svg" alt="M3 Postgres E2E"></a>
-  <img src="https://img.shields.io/badge/version-6.0.1-00d4ff?style=flat-square" alt="v6.0.1">
+  <img src="https://img.shields.io/badge/version-7.0.0-00d4ff?style=flat-square" alt="v7.0.0">
   <img src="https://img.shields.io/badge/runtime-TypeScript_%2B_Bun-00d4ff?style=flat-square" alt="TypeScript + Bun">
   <img src="https://img.shields.io/badge/architecture-11_DDD_Contexts-4ade80?style=flat-square" alt="11 DDD Contexts">
+  <img src="https://img.shields.io/badge/Z3_theorems-6%2F6_proved-4ade80?style=flat-square" alt="Z3 6/6 Proved">
   <img src="https://img.shields.io/badge/interop-MCP_%2B_A2A_v1.0-8b5cf6?style=flat-square" alt="MCP + A2A v1.0">
   <img src="https://img.shields.io/badge/license-MIT-green?style=flat-square" alt="MIT License">
 </p>
 
 <p align="center">
   <a href="https://sethdford.github.io/shipwright/">Documentation</a> ·
+  <a href="https://sethdford.github.io/shipwright/guides/v7-zero-human-review/">v7.0 Zero-Human-Review</a> ·
   <a href="https://sethdford.github.io/shipwright/quick-start/">Quick Start</a> ·
   <a href="https://sethdford.github.io/shipwright/llms.txt">AI Docs (<code>llms.txt</code>)</a> ·
-  <a href="docs/UPGRADING.md">Upgrading to 6.0</a> ·
   <a href="SECURITY.md">Security</a>
 </p>
 
@@ -31,27 +32,28 @@
 
 ## Why Shipwright?
 
-Most AI coding tools stop at generating a diff. **Shipwright v6.0** runs the complete, closed-loop software factory — sizing the issue, assembling the right agent team, proving safety invariants with live **Z3 SMT** & **Rattle**, testing against **ephemeral production twins**, guarding every tool action mid-turn, and opening a PR with a **cryptographically signed `ProofReceipt`**.
+Most AI coding tools stop at generating a diff and dumping it on a human reviewer. **Shipwright v7.0** is a **Zero-Human-Code-Review, Proof-Carrying Autonomous Software Factory (ADR-0031)** — compiling natural-language intent into Z3-checked `REQ-NNN` specs (`shipwright spec`), enforcing 100% requirement-to-proof traceability (`shipwright satisfix`), gating review-by-exception (`shipwright exception`), proving behavioral equivalence against shadow production traffic (`shipwright shadow`), verifying all 8 proof gates in a self-verified `< 250`-LOC PCC merge kernel (`shipwright pcc` + Z3 `PCC-001`), and rolling out through an SLO-gated progressive canary that compiles breaches into permanent SMT invariants (`shipwright canary`).
 
 ```text
-GitHub Issue / OTLP Alert
+Intent / GitHub Issue / OTLP Alert
    │
    ▼
-[1. Size & Plan]   Semantic triage · Adaptive compute router · Spec-first locked tests
+[1. Formal Spec]   shipwright spec (REQ-NNN atoms + live Z3 unsat-core contradiction check)
    │
    ▼
 [2. Isolated Build] Untrusted sandbox clone (no GH_TOKEN) · RefineAct runtime guard
    │
    ▼
-[3. Formal Verify] Kill-First BOED ladder: DecisionDiff → SpecLock → Z3 & PatchGuard 10-CVE
-   │               → Diff-scoped mutation gate → Ephemeral HTTP chaos twin
+[3. 8-Gate Proof]  Z3 6/6 (incl. PCC-001) · SatisFix 100% REQ coverage · PatchGuard 10-CVE
+   │               · Diff-scoped mutation · Shadow-Twin replay · Review-by-Exception
    ▼
-[4. Signed PR]     Cross-family review · JADE-1 Claim DAG · SLSA Ed25519 / Sigstore ProofReceipt
+[4. <250-LOC PCC]  shipwright pcc verify → ALLOW_ZERO_HUMAN_MERGE + SLSA/Sigstore receipt
    │
    ▼
-[5. Self-Heal]     PR Steward fixes CI · OTLP Canary rollback · MGM + BH-FDR harness evolution
+[5. Canary & Heal] shipwright canary (1%→10%→50%→100%) · Breach rollback → permanent @smt-invariant
 ```
 
+> **Try it in 5 seconds (zero API keys):** run `shipwright demo` to watch all **10 live, non-mocked proofs** execute locally — Z3 `6/6` theorems, Z3 `unsat`-core spec contradiction detection, PatchGuard `CVE-2007-4559` exploit witness, SatisFix 100% traceability, `< 250`-LOC PCC merge kernel, and progressive canary rollback.
 > **Dogfooded in production:** Shipwright builds itself on this repository. Label an issue `shipwright` and watch the [live autonomous pipeline](https://github.com/sethdford/shipwright/actions/workflows/shipwright-pipeline.yml) execute end-to-end.
 
 ---
@@ -143,7 +145,7 @@ dashboard/                  # Control Plane Studio UI + 14 modular route handler
 
 ---
 
-## What's New in v6.0.1
+## What's New in v7.0.0
 
 - **100/100 TypeScript DDD migration complete** — zero remaining bash commands, zero baselined AST findings, zero Biome warnings across 1,263 files.
 - **5 grounded v6.0 pillars ([ADR-0029](docs/adr/0029-v6-beyond-the-frontier.md))** — MGM evolution, pure TS AST + live Z3 spec synthesis, live loopback HTTP production twins, RefineAct runtime guard + browser proof, Dim-Factory escalation & grounded 4-agent SAGE self-play.

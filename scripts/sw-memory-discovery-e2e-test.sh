@@ -7,7 +7,7 @@
 set -euo pipefail
 
 # shellcheck disable=SC2034
-VERSION="6.0.1"
+VERSION="7.0.0"
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 source "$SCRIPT_DIR/lib/test-helpers.sh"
 sw_test_isolate

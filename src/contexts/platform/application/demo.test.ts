@@ -29,7 +29,7 @@ function createDemoMockWorkspace(): WorkspaceStore {
       if (cmd === "prove" && argv.includes("--all")) {
         return {
           exitCode: 0,
-          stdout: JSON.stringify({ solver: "z3", verdict: "proved", proved: 5 }),
+          stdout: JSON.stringify({ solver: "z3", verdict: "proved", proved: 6 }),
           stderr: "",
           timedOut: false,
         };
@@ -82,13 +82,64 @@ function createDemoMockWorkspace(): WorkspaceStore {
           timedOut: false,
         };
       }
+      if (cmd === "spec") {
+        return {
+          exitCode: 2,
+          stdout: JSON.stringify({
+            solver: "z3",
+            satisfiable: false,
+            contradictingReqIds: ["REQ-001", "REQ-002"],
+          }),
+          stderr: "",
+          timedOut: false,
+        };
+      }
+      if (cmd === "satisfix") {
+        return {
+          exitCode: 0,
+          stdout: JSON.stringify({ verdict: "COMPLETE", coveragePct: 100 }),
+          stderr: "",
+          timedOut: false,
+        };
+      }
+      if (cmd === "pcc" && argv[3] === "init") {
+        return { exitCode: 0, stdout: "ok", stderr: "", timedOut: false };
+      }
+      if (cmd === "pcc" && argv[3] === "verify") {
+        return {
+          exitCode: 0,
+          stdout: JSON.stringify({
+            verdict: "ALLOW_ZERO_HUMAN_MERGE",
+            passedCount: 8,
+            totalGates: 8,
+          }),
+          stderr: "",
+          timedOut: false,
+        };
+      }
+      if (cmd === "canary") {
+        const isBad = argv.includes("4.5");
+        return isBad
+          ? {
+              exitCode: 2,
+              stdout: JSON.stringify({ action: "rollback_and_compile_invariant", nextStage: 0 }),
+              stderr: "",
+              timedOut: false,
+            }
+          : {
+              exitCode: 0,
+              stdout: JSON.stringify({ action: "advance", nextStage: 10 }),
+              stderr: "",
+              timedOut: false,
+            };
+      }
       return { exitCode: 1, stdout: "", stderr: "unexpected", timedOut: false };
     },
   };
 }
 
 describe("runDemo", () => {
-  it("runs all 6 verification stages and emits valid JSON report", async () => {
+  it("runs all 10 v7.0 verification stages and emits valid JSON report", async () => {
     const out: string[] = [];
     const code = await runDemo(["--json"], createDemoMockWorkspace(), {
       out: (t) => out.push(t),
@@ -101,7 +152,7 @@ describe("runDemo", () => {
       totalCount: number;
     };
     expect(parsed.passed).toBe(true);
-    expect(parsed.passedCount).toBe(6);
-    expect(parsed.totalCount).toBe(6);
+    expect(parsed.passedCount).toBe(10);
+    expect(parsed.totalCount).toBe(10);
   });
 });

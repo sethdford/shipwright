@@ -1,0 +1,88 @@
+/**
+ * Shipwright v7.0 Pillar 6 — Progressive Canary Rollout Controller Use Case (F2).
+ */
+import {
+  type CanaryDecision,
+  evaluateProgressiveCanary,
+  normalizeCanaryStage,
+} from "../domain/progressive-canary";
+
+export interface CanaryIO {
+  readonly out: (line: string) => void;
+  readonly err: (line: string) => void;
+}
+
+const HELP_TEXT = [
+  "Usage:",
+  "  shipwright canary evaluate --stage <1|10|50|100> --error-pct <n> --p99-ms <n> [--samples <n>] [--max-error-pct <n>] [--max-p99-ms <n>] [--service <name>] [--json]",
+].join("\n");
+
+interface CanaryArgs {
+  readonly sub: string;
+  readonly stage: number;
+  readonly errorPct: number;
+  readonly p99Ms: number;
+  readonly samples: number;
+  readonly maxErrorPct: number;
+  readonly maxP99Ms: number;
+  readonly minSamples: number;
+  readonly service: string;
+  readonly json: boolean;
+}
+
+function parseCanaryArgs(args: readonly string[]): CanaryArgs {
+  const sub = args[0] ?? "help";
+  let stage = 1;
+  let errorPct = 0;
+  let p99Ms = 50;
+  let samples = 200;
+  let maxErrorPct = 1.0;
+  let maxP99Ms = 250;
+  let minSamples = 100;
+  let service = "api";
+  let json = false;
+  for (let i = 1; i < args.length; i++) {
+    const a = args[i] ?? "";
+    if (a === "--stage" && args[i + 1]) stage = Number(args[++i] ?? "1");
+    else if (a === "--error-pct" && args[i + 1]) errorPct = Number(args[++i] ?? "0");
+    else if (a === "--p99-ms" && args[i + 1]) p99Ms = Number(args[++i] ?? "50");
+    else if (a === "--samples" && args[i + 1]) samples = Number(args[++i] ?? "200");
+    else if (a === "--max-error-pct" && args[i + 1]) maxErrorPct = Number(args[++i] ?? "1");
+    else if (a === "--max-p99-ms" && args[i + 1]) maxP99Ms = Number(args[++i] ?? "250");
+    else if (a === "--min-samples" && args[i + 1]) minSamples = Number(args[++i] ?? "100");
+    else if (a === "--service" && args[i + 1]) service = args[++i] ?? "api";
+    else if (a === "--json") json = true;
+  }
+  return { sub, stage, errorPct, p99Ms, samples, maxErrorPct, maxP99Ms, minSamples, service, json };
+}
+
+function renderCanary(d: CanaryDecision): string {
+  const lines = [`canary: ${d.action} (${d.currentStage}% -> ${d.nextStage}%) — ${d.summary}`];
+  if (d.compiledInvariant) lines.push(`  invariant: ${d.compiledInvariant}`);
+  if (d.holdoutDirective) lines.push(`  holdout:   ${d.holdoutDirective}`);
+  return `${lines.join("\n")}\n`;
+}
+
+export async function runCanary(args: readonly string[], io: CanaryIO): Promise<number> {
+  const opts = parseCanaryArgs(args);
+  if (opts.sub === "help" || opts.sub === "--help" || opts.sub === "-h") {
+    io.out(`${HELP_TEXT}\n`);
+    return 0;
+  }
+  if (opts.sub !== "evaluate") {
+    io.err(`Unknown canary subcommand: ${opts.sub}\n${HELP_TEXT}\n`);
+    return 1;
+  }
+  const decision = evaluateProgressiveCanary({
+    stage: normalizeCanaryStage(opts.stage),
+    errorRatePct: opts.errorPct,
+    p99LatencyMs: opts.p99Ms,
+    sampleCount: opts.samples,
+    maxErrorRatePct: opts.maxErrorPct,
+    maxP99LatencyMs: opts.maxP99Ms,
+    minSamples: opts.minSamples,
+    service: opts.service,
+  });
+  io.out(opts.json ? `${JSON.stringify(decision, null, 2)}\n` : renderCanary(decision));
+  return decision.rollback ? 2 : 0;
+}

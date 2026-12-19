@@ -1,11 +1,11 @@
-# Shipwright v6.0 — Self-Verifying Autonomous Software Factory
+# Shipwright v7.0 — Zero-Human-Code-Review, Proof-Carrying Autonomous Software Factory
 
-> Self-hosted, verification-first autonomous engineering platform in strict TypeScript on Bun (112 CLI commands across 11 DDD contexts) with live Z3 & Rattle formal proofs, SpecGuard anti-vacuity/Spec-Lock, PatchGuard 10-CVE symbolic verifier, RefineAct & BFT-SpecGuard, DecisionDiff, JADE-1 Claim DAG, Kill-First BOED, ephemeral HTTP chaos twins, MGM + BH-FDR evolution, SAGE self-play, SLSA/Sigstore ProofReceipts, M1 SQLite / M3 Postgres 16 durability, native MCP, and A2A v1.0.
+> Self-hosted, proof-carrying autonomous engineering platform in strict TypeScript on Bun (118+ CLI commands across 11 DDD contexts) with live Z3 6/6 theorems (including PCC-001), Intent-to-Formal-Spec Z3 unsat-core compiler, SatisFix 100% requirement traceability, Review-by-Exception policy, differential Shadow-Twin replay, <250-LOC PCC merge kernel, progressive canary auto-invariant rollback, PatchGuard 10-CVE symbolic verifier, BFT-SpecGuard, SLSA/Sigstore ProofReceipts, M1 SQLite / M3 Postgres 16 durability, native MCP, and A2A v1.0.
 
 - Full documentation corpus: https://sethdford.github.io/shipwright/llms-full.txt
 - A2A v1.0 Agent Card: /.well-known/agent.json (JSON-RPC endpoint: POST /a2a)
 
-## v6.0 Beyond the Frontier
+## v7.0 Zero-Human-Review & Frontier
 
 - [A2A v1.0 Protocol & Per-Model ROI](https://sethdford.github.io/shipwright/guides/a2a-protocol/): Linux Foundation A2A v1.0 signed Agent Card discovery, JSON-RPC 2.0 task lifecycle server, and per-model cost-to-merged-PR ROI attribution.
 - [Exploit-Gated Redteam & MCP Supply-Chain Pinning](https://sethdford.github.io/shipwright/guides/adversarial-redteam/): Zero-false-positive exploit-verified security gating and SHA-256 lockfile pinning for skills, hooks, and MCP tool definitions.
@@ -13,6 +13,7 @@
 - [Self-Evolving Factory & OTel Holdout Compiler](https://sethdford.github.io/shipwright/guides/self-evolving-factory/): GEPA-style Reflective Pareto harness evolution, exact paired sign-test promotion, Temporal Code-Failure Graph, and closed-loop OTel production telemetry to permanent holdouts.
 - [Trust & Cryptographic Attestations](https://sethdford.github.io/shipwright/guides/trust-and-attestations/): SLSA / in-toto v1 Ed25519 ProofReceipt signing, tamper detection, and 3-tier risk-gated auto-merge policies.
 - [v6.0 Safeguards, Production Twins & BOED](https://sethdford.github.io/shipwright/guides/v6-safeguards/): RefineAct runtime action guards, BFT-SpecGuard asymmetric deterministic veto, DecisionDiff, JADE-1 Claim DAG, Kill-First BOED, ephemeral HTTP chaos twins, and Dim-Factory escalation.
+- [v7.0 Zero-Human-Code-Review & PCC Kernel](https://sethdford.github.io/shipwright/guides/v7-zero-human-review/): Proof-Carrying autonomous software delivery with Z3 spec compilation, SatisFix 100% traceability, Review-by-Exception, Shadow Twin replay, <250-LOC PCC merge kernel, and progressive canary auto-invariants.
 - [Verification Frontier (DST, Mutation & Spec Proving)](https://sethdford.github.io/shipwright/guides/verification-frontier/): Deterministic Simulation Testing for Durability, pre-code spec verification with property synthesis, diff-scoped mutation testing, and differential behavior proving.
 
 ## Guides

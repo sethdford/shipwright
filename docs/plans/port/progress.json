@@ -1283,5 +1283,14 @@
     "parity": null,
     "status": "ts-native",
     "notes": "New (v7.0 Pillar 5): Self-Verified <250-LOC Proof-Carrying Change (PCC) merge kernel enforcing all 8 proof gates + PCC-001 Z3 theorem."
+  },
+  {
+    "command": "canary",
+    "aliases": [],
+    "script": "ts-native",
+    "context": "delivery",
+    "parity": null,
+    "status": "ts-native",
+    "notes": "New (v7.0 Pillar 6): Progressive 1%->10%->50%->100% canary rollout controller with automatic SLO rollback and SMT invariant compiler."
   }
 ]

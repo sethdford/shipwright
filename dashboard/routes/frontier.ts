@@ -15,6 +15,7 @@ import { loadAutonomyV5Scorecard, loadBeyondFrontierV6Scorecard } from "../servi
 import { describeDurabilityBackend } from "../services/postgres-durability-reader.js";
 import { parseWindowDays } from "../services/quality-sources.js";
 import { listSreIncidents, triggerSreIncident } from "../services/sre-triggers.js";
+import { loadV7ZeroReviewScorecard } from "../services/v7-zero-review.js";
 
 function jsonResponse(payload: unknown, status = 200, pretty = false): Response {
   const body = pretty ? JSON.stringify(payload, null, 2) : JSON.stringify(payload);
@@ -85,6 +86,7 @@ export async function handleFrontierRoute(
   if (p === "/api/frontier/summary") return jsonResponse(loadFrontierControlSummary(env.home, url.origin, env.version));
   if (p === "/api/frontier/autonomy-v5") return jsonResponse(loadAutonomyV5Scorecard(env.home));
   if (p === "/api/frontier/v6") return jsonResponse(loadBeyondFrontierV6Scorecard(env.home));
+  if (p === "/api/frontier/v7") return jsonResponse(loadV7ZeroReviewScorecard(env.home));
   if (p === "/api/frontier/hitl") return jsonResponse({ actions: listHitlActions(env.home) });
   if (p === "/api/frontier/trace-stream") return createTraceStreamResponse(env.home, url.searchParams.get("once") === "1", CORS_HEADERS);
   if (p === "/api/otlp/canary-status") {
