@@ -42,17 +42,22 @@ URL: https://sethdford.github.io/shipwright/faq/
 
 ### What is Shipwright?
 
-Shipwright v6.0 is a self-hosted, verification-first **autonomous software factory** built in strict TypeScript on Bun (`112` CLI commands across `11` Clean DDD bounded contexts). It orchestrates multi-model coding agent teams from GitHub issue or OTLP alert to cryptographically signed PR — backed by live Z3 & Rattle formal proofs, PatchGuard 10-CVE verification, RefineAct runtime guards, ephemeral HTTP chaos twins, M1 SQLite / M3 Postgres 16 durability, and a real-time Control Plane Studio dashboard.
+Shipwright v7.0 is a self-hosted, **zero-human-code-review, proof-carrying autonomous software factory** built in strict TypeScript on Bun (`119` CLI commands across `11` Clean DDD bounded contexts). It compiles intent into Z3-checked `REQ-NNN` specs (`shipwright spec`), enforces 100% requirement traceability (`shipwright satisfix`), replays production-like shadow traffic (`shipwright shadow`), verifies all 8 proof gates in a `246`-LOC zero-dependency PCC merge kernel proved bypass-free by Z3 `PCC-001` (`shipwright pcc`), and rolls out via an SLO-gated progressive canary (`shipwright canary`) backed by M1 SQLite / M3 Postgres 16 durability and a real-time Control Plane Studio dashboard.
 
 ### What does Shipwright do that bare coding agents don't?
 
 Shipwright wraps coding agents in deterministic, fail-closed factory infrastructure:
 
+- **Zero-Human-Code-Review & `<250`-LOC PCC Kernel (v7.0)** — Intent-to-Formal-Spec Z3 `unsat`-core compiler, SatisFix 100% `REQ-NNN` traceability & anti-satisficing scanner, spec-first Review-by-Exception (`shipwright exception`), differential Shadow-Twin replay, `246`-LOC 8-gate PCC merge kernel, and progressive canary auto-invariant rollback
 - **Trust-boundary isolation** — agents never hold `GH_TOKEN` (F9) and cross into your checkout only as judged patches (ADR-0011)
-- **Formal verification & security** — live Z3 SMT proofs (`5` built-in theorems), pure TS AST bug-finding, SpecGuard anti-vacuity/Spec-Lock, and PatchGuard 10-CVE symbolic verification
+- **Formal verification & security** — live Z3 SMT proofs (`6/6` built-in theorems incl. `PCC-001`), pure TS AST bug-finding, SpecGuard anti-vacuity/Spec-Lock, and PatchGuard 10-CVE symbolic verification
 - **Runtime & governance safeguards** — RefineAct action automaton, BFT-SpecGuard asymmetric deterministic veto, DecisionDiff silent-decision auditor, JADE-1 Claim DAG, Kill-First BOED, and structural `<UNTRUSTED_DATA>` isolation
 - **Multi-model & interop** — Anthropic, OpenAI, Google Gemini & local vLLM/Ollama routing with hard reviewer decorrelation, native MCP server, and A2A v1.0 SSE
 - **Self-evolving factory** — MGM cross-lineage scaffold evolution gated by BH-FDR + automatic spec-gaming slashing, grounded 4-agent SAGE self-play, and OTLP canary rollback
+
+### Can I prove Shipwright works locally without an API key?
+
+Yes. Run `shipwright demo` to execute **10 live, non-mocked proofs** locally in ~7 seconds with zero API keys — including `6/6` Z3 theorems, Z3 `unsat`-core spec contradiction detection, PatchGuard `CVE-2007-4559` exploit blocking, SatisFix `100%`, the `<250`-LOC PCC merge kernel (`8/8`), and progressive canary rollback.
 
 ### Is Shipwright free?
 
@@ -1185,16 +1190,18 @@ How a user gets a role, in order:
 
 An unknown role string, or a session with no role, is treated as `viewer`. A refused request returns `403` with `{"code":"role_forbidden","required":"<permission>"}` and a readable `error`, which the UI shows. Auth-off mode is single-user, is allowed only on loopback, and has no role check.
 
-## Frontier Control Plane Studio (v5.0 & v6.0)
+## Frontier Control Plane Studio (v5.0–v7.0)
 
-Under **Safety → Proof & Quality**, the Dashboard renders the live **Frontier Control Plane Studio** backed by `GET /api/frontier/summary`, `GET /api/frontier/autonomy-v5`, `GET /api/frontier/v6`, `GET /api/roi`, `POST /api/otlp/v1/traces`, `POST /api/runs/:id/hitl`, `GET /.well-known/agent.json`, and `POST /a2a`:
+Under **Safety → Proof & Quality**, the Dashboard renders the live **Frontier Control Plane Studio** backed by `GET /api/frontier/v7`, `GET /api/frontier/v6`, `GET /api/frontier/summary`, `GET /api/frontier/autonomy-v5`, `GET /api/roi`, `POST /api/webhook/github`, `POST /api/otlp/v1/traces`, `POST /api/runs/:id/hitl`, `GET /.well-known/agent.json`, and `POST /a2a`:
 
-- **v6.0 Formal Proofs & PatchGuard 10-CVE** — Live Z3 SMT theorem count, PatchGuard 10-CVE audit verdicts (`~/.shipwright/patchguard-audit.json`), BFT-SpecGuard quorum vetoes & RefineAct blocks (`~/.shipwright/guard-audit.jsonl`), and `μ > λ` queue stability (`queue_stable`, `queue_load_ratio`).
+- **v7.0 Zero-Human-Review Readiness (`GET /api/frontier/v7`)** — Tracks all 6 v7.0 pillars (`spec`, `satisfix`, `exception`, `shadow`, `pcc`, `canary`), `6/6` live Z3 theorems (incl. `PCC-001`), `< 250`-LOC PCC merge kernel `8/8` verdicts (`~/.shipwright/pcc-latest.json`), Shadow-Twin equivalence (`~/.shipwright/shadow-latest.json`), and progressive canary stage (`~/.shipwright/canary-latest.json`).
+- **Event-Driven GitHub Webhooks (`POST /api/webhook/github`)** — Fail-closed `X-Hub-Signature-256` HMAC-SHA256 verification (`SHIPWRIGHT_GITHUB_WEBHOOK_SECRET`) enqueueing labeled issues and PR events directly into the durable `WorkQueue` with idempotent retry deduplication.
+- **v6.0 Formal Proofs & PatchGuard 10-CVE** — Live Z3 SMT theorem count (`6/6`), PatchGuard 10-CVE audit verdicts (`~/.shipwright/patchguard-audit.json`), BFT-SpecGuard quorum vetoes & RefineAct blocks (`~/.shipwright/guard-audit.jsonl`), and `μ > λ` queue stability (`queue_stable`, `queue_load_ratio`).
 - **Self-Evolving Factory (MGM + SAGE)** — Interactive SVG Pareto Frontier scatter plot (`Cost / Merged PR` vs `First-Pass Yield %`, bubble radius = `Mutation Kill %`), MGM cross-lineage generation & slashed directive counts (`~/.shipwright/mgm-archive.json`), grounded 4-agent SAGE self-play rounds (`~/.shipwright/self-play-state.json`), and Temporal Code-Failure Graph skill recommendations.
 - **SLSA Trust, Exploit-Gated Redteam & Canary SLO** — Ed25519 & keyless Sigstore OIDC attestation counts, Tier 0/1/2 auto-merge policy matrix, MCP/skill SHA-256 lockfile pins, live OTLP error-rate gauge (`hold_stable` vs `trip_breaker_and_rollback`), and HITL pause/approve controls.
 - **A2A v1.0 Live Task Console & M3 Postgres** — Inspect the SHA-256 signed Agent Card digest, dispatch live `POST /a2a` JSON-RPC 2.0 `tasks/send` calls (requires `operator` role when auth is enabled), and monitor shared M3 PostgreSQL worker leases.
 
-See [Formal Verification (Z3, SpecGuard & PatchGuard)](/shipwright/guides/formal-verification/), [v6.0 Runtime Safeguards](/shipwright/guides/v6-safeguards/), [A2A v1.0 & Model ROI](/shipwright/guides/a2a-protocol/), and [Self-Evolving Factory & OTel Holdouts](/shipwright/guides/self-evolving-factory/).
+See [v7.0 Zero-Human-Review & PCC Kernel](/shipwright/guides/v7-zero-human-review/), [Formal Verification (Z3, SpecGuard & PatchGuard)](/shipwright/guides/formal-verification/), [v6.0 Runtime Safeguards](/shipwright/guides/v6-safeguards/), [A2A v1.0 & Model ROI](/shipwright/guides/a2a-protocol/), and [Self-Evolving Factory & OTel Holdouts](/shipwright/guides/self-evolving-factory/).
 
 ---
 # Bulk Fix
@@ -4471,7 +4478,7 @@ For a comprehensive overview of all intelligence capabilities, configuration opt
 # CLI Reference
 URL: https://sethdford.github.io/shipwright/reference/cli/
 
-The `shipwright` CLI is the main entry point for Shipwright. It dispatches **112 TypeScript-native commands** across 11 Clean DDD bounded contexts (`src/cli/commands/`).
+The `shipwright` CLI is the main entry point for Shipwright. It dispatches **119 TypeScript-native commands** across 11 Clean DDD bounded contexts (`src/cli/commands/`).
 
 ## Setup & Diagnostics
 
