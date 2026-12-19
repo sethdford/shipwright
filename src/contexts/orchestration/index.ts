@@ -54,6 +54,7 @@ export { checkIntake } from "./application/intake";
 export { type LaunchdIO, runLaunchd } from "./application/launchd";
 export { type PauseOptions, pause, readPause, resume } from "./application/pause";
 export { runRemote } from "./application/remote";
+export { runSre } from "./application/sre";
 export type {
   DaemonConfigStore,
   DaemonIssueSource,
@@ -267,6 +268,7 @@ export {
   renderMachineListTable,
   renderRemoteHelp,
 } from "./domain/remote-render";
+export * from "./domain/sre-incident";
 export type { FixIO, FixPort, RepoPipelineOutcome } from "./fix-ports";
 export type {
   FleetDaemonSnapshot,

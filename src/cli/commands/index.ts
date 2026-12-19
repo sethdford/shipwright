@@ -67,6 +67,7 @@ import { roiCommand } from "./roi";
 import { routeCommand } from "./route";
 import { scorecardCommand } from "./scorecard";
 import { specCheckCommand } from "./spec-check";
+import { sreCommand } from "./sre";
 import { stallDetectorCommand } from "./stall-detector";
 import { statusCommand } from "./status";
 import { stewardCommand } from "./steward";
@@ -163,6 +164,7 @@ export const commands: readonly Command[] = [
   prepCommand,
   a2aCommand,
   proveCommand,
+  sreCommand,
 ];
 
 export function findCommand(

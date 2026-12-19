@@ -1162,6 +1162,14 @@ Pre-code verifier detecting contradictions, ambiguities, and missing criteria in
 shipwright spec-check [--file PATH | --text TEXT] [--min-score N] [--strict] [--json]
 ```
 
+## `sre`
+
+Autonomous SRE & universal event triggers (OTLP SLO, PagerDuty, CI, CVE) — triage, mitigate, heal
+
+```text
+shipwright sre <triage|mitigate|heal|status> [--input PATH] [--service NAME] [--error-pct N] [--json]
+```
+
 ## `stall-detector`
 
 Detect stalled pipeline heartbeats and abort stuck worker runs
