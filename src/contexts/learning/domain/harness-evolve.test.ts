@@ -108,6 +108,7 @@ describe("evolveHarness", () => {
     expect(args).toEqual({
       help: false,
       json: true,
+      mode: "gepa",
       eventsPath: "runs.jsonl",
       baselineVariant: "v1",
       candidateVariant: "v2",

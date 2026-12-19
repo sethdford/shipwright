@@ -77,6 +77,19 @@ export {
   renderMemoryStats,
 } from "./domain/memory-render";
 export {
+  type CrossBackboneEval,
+  crossLineageHybridize,
+  type MgmEvolutionReport,
+  reactionNormMutate,
+  renderMgmEvolutionReport,
+  runMgmEvolutionCycle,
+  type ScaffoldGenome,
+  selectArchiveParents,
+  type TrajectoryFailure,
+  type TransferVerdict,
+  verifyCrossBackboneTransfer,
+} from "./domain/mgm-evolve";
+export {
   analyzeContextEfficiency,
   type ContextEfficiencyReport,
   computeIterationModel,
