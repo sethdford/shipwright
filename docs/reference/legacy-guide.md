@@ -676,7 +676,7 @@ Most commands are bash. The dashboard server and the commands routed through `ru
 | `scripts/sw-upgrade.sh` | 470 | Detect and apply updates from the repo |
 | `scripts/sw-webhook.sh` | 620 | GitHub Webhook Receiver for Instant Issue Processing |
 | `scripts/sw-worktree.sh` | 421 | Git worktree management for multi-agent isolation |
-| `scripts/sw` | 608 | CLI router — dispatches subcommands via exec |
+| `scripts/sw` | 606 | CLI router — dispatches subcommands via exec |
 <!-- /AUTO:core-scripts -->
 
 ### GitHub API Modules
@@ -763,7 +763,7 @@ Most commands are bash. The dashboard server and the commands routed through `ru
 | `scripts/sw-github-checks-test.sh` | 250 | Validate Checks API CLI parity |
 | `scripts/sw-github-deploy-test.sh` | 526 | Validate Deployments API wrapper |
 | `scripts/sw-github-graphql-test.sh` | 664 | Unit tests for GitHub GraphQL client |
-| `scripts/sw-heartbeat-test.sh` | 584 | Validate heartbeat lifecycle, |
+| `scripts/sw-heartbeat-test.sh` | 589 | Validate heartbeat lifecycle, |
 | `scripts/sw-hello-test.sh` | 110 | Hello Command Test Suite |
 | `scripts/sw-holdout-gitignore-test.sh` | 109 |  |
 | `scripts/sw-hygiene-test.sh` | 199 | Repository Organization & Cleanup tests |
