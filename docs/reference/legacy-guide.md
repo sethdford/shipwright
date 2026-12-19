@@ -721,7 +721,7 @@ Most commands are bash. The dashboard server and the commands routed through `ru
 | `scripts/sw-auto-recovery-test.sh` | 199 | Auto Recovery System Test Suite (#8815) |
 | `scripts/sw-autoresearch-e2e-test.sh` | 419 | Autoresearch RL System E2E Test Suite |
 | `scripts/sw-budget-chaos-test.sh` | 252 | Budget Exhaustion & Chaos Tests |
-| `scripts/sw-changelog-test.sh` | 206 | Validate release notes generation |
+| `scripts/sw-changelog-test.sh` | 208 | Validate release notes generation |
 | `scripts/sw-chaos-test.sh` | 385 | Fault injection & recovery validation |
 | `scripts/sw-checkpoint-test.sh` | 353 | Validate checkpoint save/restore |
 | `scripts/sw-ci-bot-comments-test.sh` | 132 | SHIPWRIGHT-* markers from the bot only |
@@ -823,7 +823,7 @@ Most commands are bash. The dashboard server and the commands routed through `ru
 | `scripts/sw-otel-test.sh` | 147 | OpenTelemetry observability |
 | `scripts/sw-oversight-test.sh` | 165 | Quality oversight board tests |
 | `scripts/sw-patrol-meta-test.sh` | 440 | Validate self-improvement patrol |
-| `scripts/sw-pipeline-composer-test.sh` | 632 | Test Suite |
+| `scripts/sw-pipeline-composer-test.sh` | 647 | Test Suite |
 | `scripts/sw-pipeline-test.sh` | 1986 | E2E validation invoking the REAL pipeline |
 | `scripts/sw-pipeline-trust-boundaries-test.sh` | 367 |  |
 | `scripts/sw-pipeline-vitals-test.sh` | 164 | Validate pipeline health scoring |
@@ -838,7 +838,7 @@ Most commands are bash. The dashboard server and the commands routed through `ru
 | `scripts/sw-public-dashboard-test.sh` | 166 | Validate public dashboard generation |
 | `scripts/sw-quality-profile-test.sh` | 448 | Unit tests for quality profile library |
 | `scripts/sw-reaper-test.sh` | 166 | Validate automatic tmux pane cleanup |
-| `scripts/sw-recruit-test.sh` | 1390 | Test suite for AGI-level agent recruitment system |
+| `scripts/sw-recruit-test.sh` | 1414 | Test suite for AGI-level agent recruitment system |
 | `scripts/sw-regression-test.sh` | 241 | Validate regression detection pipeline |
 | `scripts/sw-release-test.sh` | 165 | Release train automation |
 | `scripts/sw-remote-test.sh` | 412 | Validate machine registry, atomic writes, |
@@ -851,7 +851,7 @@ Most commands are bash. The dashboard server and the commands routed through `ru
 | `scripts/sw-self-optimize-test.sh` | 130 | CLI parity suite for learning & tuning |
 | `scripts/sw-server-api-test.sh` | 717 | Dashboard Server API Test Suite |
 | `scripts/sw-session-restart-test.sh` | 523 | Intelligent restart briefing system |
-| `scripts/sw-session-test.sh` | 598 | E2E validation of session creation flow |
+| `scripts/sw-session-test.sh` | 604 | E2E validation of session creation flow |
 | `scripts/sw-setup-test.sh` | 155 | Validate comprehensive onboarding wizard |
 | `scripts/sw-spec-driven-test.sh` | 220 | Specification-Driven Development Test Suite |
 | `scripts/sw-spec-pipeline-test.sh` | 466 | Spec-Driven Pipeline Stages Test Suite |
