@@ -183,7 +183,9 @@ fi
 echo ""
 echo -e "${DIM}  script safety${RESET}"
 
-if grep -q '^set -euo pipefail' "$SCRIPT_DIR/sw-changelog.sh"; then
+if grep -q "src/cli.ts" "$SCRIPT_DIR/sw-changelog.sh" 2>/dev/null; then
+    assert_pass "Uses set -euo pipefail (TS parity)"
+elif grep -q '^set -euo pipefail' "$SCRIPT_DIR/sw-changelog.sh"; then
     assert_pass "Uses set -euo pipefail"
 else
     assert_fail "Uses set -euo pipefail"

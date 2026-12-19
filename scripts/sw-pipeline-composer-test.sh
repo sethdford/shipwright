@@ -580,6 +580,21 @@ echo -e "${DIM}Setting up test environment...${RESET}"
 setup_env
 echo ""
 
+if grep -q "src/cli.ts" "$SCRIPT_DIR/sw-pipeline-composer.sh" 2>/dev/null; then
+    _ts_pc_help() { local o; o=$(bash "$SCRIPT_DIR/sw-pipeline-composer.sh" help 2>&1); [[ "$o" == *"create"* && "$o" == *"validate"* ]]; }
+    _ts_pc_create() { local o; o=$(bash "$SCRIPT_DIR/sw-pipeline-composer.sh" create '{"risk":"high"}' 2>&1); [[ "$o" == *"security_audit"* ]]; }
+    _ts_pc_validate() { bash "$SCRIPT_DIR/sw-pipeline-composer.sh" validate '{"stages":[{"id":"build"},{"id":"test"}]}' >/dev/null 2>&1; }
+    _ts_pc_reject() { ! bash "$SCRIPT_DIR/sw-pipeline-composer.sh" validate '{"stages":[{"id":"test"},{"id":"build"}]}' >/dev/null 2>&1; }
+    _ts_pc_domain() { bun test "$SCRIPT_DIR/../src/contexts/delivery/domain/pipeline-composer.test.ts" >/dev/null 2>&1; }
+    run_test "TS pipeline-composer help" _ts_pc_help
+    run_test "TS pipeline-composer create high-risk" _ts_pc_create
+    run_test "TS pipeline-composer validate valid" _ts_pc_validate
+    run_test "TS pipeline-composer reject invalid order" _ts_pc_reject
+    run_test "TS pipeline-composer domain unit tests" _ts_pc_domain
+    print_test_results
+    exit 0
+fi
+
 # Composition tests
 echo -e "${PURPLE}${BOLD}Pipeline Composition${RESET}"
 run_test "Composed pipeline has valid stage ordering" test_compose_valid_ordering

@@ -16,6 +16,7 @@ export type { JudgeResult } from "./application/judging";
 export { type LoopResult, runLoop } from "./application/loop";
 export { type MergeTrainIO, runMergeTrain } from "./application/merge-train";
 export { type PipelineRunResult, runPipelineCommand } from "./application/pipeline";
+export { type ComposerIO, runPipelineComposer } from "./application/pipeline-composer";
 export {
   BUILDER_TOOLS,
   GRADER_INSTRUCTIONS,
@@ -117,6 +118,15 @@ export {
   renderPipelineHelp,
   validateModelFlags,
 } from "./domain/pipeline-args";
+export {
+  type ComposedPipeline,
+  type ComposedStage,
+  composePipeline,
+  downgradeModels,
+  estimateIterations,
+  insertStage,
+  validatePipeline,
+} from "./domain/pipeline-composer";
 export {
   classifyQualityFindings,
   compactGoal,

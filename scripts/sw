@@ -193,7 +193,7 @@ route_agent() {
     local subcmd="${1:-help}"
     shift 2>/dev/null || true
     case "$subcmd" in
-        recruit)      exec "$SCRIPT_DIR/sw-recruit.sh" "$@" ;;
+        recruit)      run_ts recruit "$@" ;;
         swarm)        retired_command "swarm" "SDK subagents via shipwright pipeline" ;;
         standup)      retired_command "standup" "shipwright status / shipwright vitals" ;;
         guild)        retired_command "guild" "SDK subagents via shipwright pipeline" ;;
@@ -300,7 +300,7 @@ main() {
         session)
             check_tmux
             check_in_tmux
-            exec "$SCRIPT_DIR/sw-session.sh" "$@"
+            run_ts session "$@"
             ;;
         status)
             check_tmux
@@ -502,7 +502,7 @@ main() {
             run_ts triage "$@"
             ;;
         pipeline-composer|composer)
-            exec "$SCRIPT_DIR/sw-pipeline-composer.sh" "$@"
+            run_ts pipeline-composer "$@"
             ;;
         oversight)
             run_ts oversight "$@"
@@ -514,7 +514,7 @@ main() {
         team-stages) retired_command "team-stages" "shipwright pipeline (TaskDag & team planner)" ;;
         ux) retired_command "ux" "shipwright dashboard" ;;
         recruit)
-            exec "$SCRIPT_DIR/sw-recruit.sh" "$@"
+            run_ts recruit "$@"
             ;;
         testgen)
             run_ts testgen "$@"
