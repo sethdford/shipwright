@@ -5,7 +5,7 @@
 class Shipwright < Formula
   desc "Self-verifying autonomous software factory with Z3 proofs, RefineAct guards, and SLSA receipts"
   homepage "https://sethdford.github.io/shipwright"
-  version "6.0.0"
+  version "6.0.1"
   license "MIT"
 
   on_macos do
