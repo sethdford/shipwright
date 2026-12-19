@@ -38,6 +38,8 @@ export interface BeyondFrontierV6Telemetry {
   readonly patchGuardCvesProved: number;
   readonly patchGuardShallowBypasses: number;
   readonly patchGuardExploits: number;
+  readonly queueStabilityRegime: "stable" | "saturated" | "diverging";
+  readonly queueUtilization: number;
   readonly selfPlaySessions: number;
   readonly selfPlayRounds: number;
   readonly selfPlayPassRatePct: number | null;
@@ -167,12 +169,39 @@ interface PatchGuardAuditFile {
   exploitsFound?: number;
 }
 
+function readQueueStabilityTelemetry(swDir: string): {
+  regime: "stable" | "saturated" | "diverging";
+  utilization: number;
+} {
+  const file = join(swDir, "events.jsonl");
+  if (!existsSync(file)) return { regime: "stable", utilization: 0 };
+  let arrivals = 0;
+  let verified = 0;
+  try {
+    for (const line of readFileSync(file, "utf8").split("\n")) {
+      if (!line.trim()) continue;
+      const ev = JSON.parse(line) as { type?: string; result?: string };
+      if (ev.type === "pipeline.completed" || ev.type === "daemon.reap") {
+        arrivals += 1;
+        if (ev.result === "success") verified += 1;
+      }
+    }
+  } catch {
+    return { regime: "stable", utilization: 0 };
+  }
+  if (arrivals === 0) return { regime: "stable", utilization: 0 };
+  const util = verified === 0 ? 1 : Math.round((arrivals / verified) * 100) / 100;
+  const regime = verified <= arrivals ? (verified === arrivals ? "saturated" : "diverging") : util >= 0.85 ? "saturated" : "stable";
+  return { regime, utilization: util };
+}
+
 function collectV6Telemetry(home: string): BeyondFrontierV6Telemetry {
   const swDir = join(home, ".shipwright");
   const mgm = readJsonFile<MgmArchiveFile>(join(swDir, "mgm-archive.json"));
   const sage = readJsonFile<SelfPlayStateFile>(join(swDir, "self-play-state.json"));
   const pg = readJsonFile<PatchGuardAuditFile>(join(swDir, "patchguard-audit.json"));
   const guard = readGuardTelemetry(swDir);
+  const queue = readQueueStabilityTelemetry(swDir);
   const hitl = listHitlActions(home);
   return {
     mgmGeneration: typeof mgm?.generation === "number" ? mgm.generation : 0,
@@ -185,6 +214,8 @@ function collectV6Telemetry(home: string): BeyondFrontierV6Telemetry {
     patchGuardCvesProved: typeof pg?.provedSafe === "number" ? pg.provedSafe : 0,
     patchGuardShallowBypasses: typeof pg?.shallowBypassesFound === "number" ? pg.shallowBypassesFound : 0,
     patchGuardExploits: typeof pg?.exploitsFound === "number" ? pg.exploitsFound : 0,
+    queueStabilityRegime: queue.regime,
+    queueUtilization: queue.utilization,
     selfPlaySessions: typeof sage?.totalSessions === "number" ? sage.totalSessions : 0,
     selfPlayRounds: typeof sage?.totalRounds === "number" ? sage.totalRounds : 0,
     selfPlayPassRatePct: typeof sage?.overallPassRatePct === "number" ? sage.overallPassRatePct : null,

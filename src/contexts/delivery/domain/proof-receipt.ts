@@ -49,6 +49,8 @@ export interface ProofV6Governance {
   readonly undisclosedDecisions?: readonly string[];
   readonly claimDagTrustPct?: number;
   readonly taintedClaims?: readonly string[];
+  readonly boedSavingsPct?: number;
+  readonly boedOrder?: readonly string[];
 }
 
 export interface ProofReceipt {
@@ -224,9 +226,10 @@ function appendV5ProofLines(receipt: ProofReceipt, lines: string[]): void {
       g.claimDagTrustPct !== undefined
         ? ` · ClaimDAG trust=${g.claimDagTrustPct}%${g.taintedClaims?.length ? ` (tainted: ${g.taintedClaims.join(",")})` : ""}`
         : "";
+    const boed = g.boedSavingsPct !== undefined ? ` · BOED savings=${g.boedSavingsPct}%` : "";
     lines.push(
       `- **RefineAct Action Guard:** ${g.refineActClean ? "CLEAN" : `BLOCKED (${g.refineActViolations.join("; ")})`}${disc}`,
-      `- **Dim-Factory Autonomy Tier:** \`${g.autonomyTier.toUpperCase()}\` (risk=${g.autonomyRiskScore}/100${brief}${dag})`,
+      `- **Dim-Factory Autonomy Tier:** \`${g.autonomyTier.toUpperCase()}\` (risk=${g.autonomyRiskScore}/100${brief}${dag}${boed})`,
     );
   }
   if (receipt.dora) {

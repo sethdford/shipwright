@@ -1,5 +1,6 @@
 /** MGM archive persistence and observed cross-backbone evaluation builders (F2). */
 import type { WorkspaceStore } from "../../../shared/kernel/ports";
+import { slashSpecGamingGenome } from "../domain/fdr-calibration";
 import type { HarnessRunSample } from "../domain/harness-evolve";
 import type {
   CrossBackboneEval,
@@ -8,6 +9,14 @@ import type {
   TrajectoryFailure,
   TransferVerdict,
 } from "../domain/mgm-evolve";
+
+const SPEC_GAMING_CLASSES = new Set([
+  "spec_gaming",
+  "vacuous_spec",
+  "refineact_denied",
+  "test_cheat",
+  "proof_cheat",
+]);
 
 export interface PersistedMgmArchive {
   readonly schema: 1;
@@ -60,6 +69,30 @@ export function inferBackboneFamily(label: string): string {
   return "unknown";
 }
 
+function buildObservedGenome(variant: string, items: readonly ObservedRun[]): ScaffoldGenome {
+  const passPct = Math.round(
+    (items.filter((i) => i.sample.passed).length / Math.max(1, items.length)) * 100,
+  );
+  const base: ScaffoldGenome = {
+    id: `${variant}-g1`,
+    lineageId: variant,
+    generation: 1,
+    parentIds: [],
+    backboneModel: items[0]?.backboneModel ?? variant,
+    promptDirectives: [`lineage:${variant}`],
+    routingWeights: { general: 0.7 },
+    verificationFlags: ["enforce-typecheck"],
+    taskScores: { general: passPct },
+    fitness: passPct,
+  };
+  const gamingHit = items.find(
+    (i) => i.sample.failureClass && SPEC_GAMING_CLASSES.has(i.sample.failureClass),
+  );
+  return gamingHit?.sample.failureClass
+    ? slashSpecGamingGenome(base, 35, gamingHit.sample.failureClass)
+    : base;
+}
+
 function observationsToGenomes(
   observations: readonly ObservedRun[],
   persisted: readonly ScaffoldGenome[],
@@ -72,23 +105,14 @@ function observationsToGenomes(
   }
   const merged = new Map<string, ScaffoldGenome>(persisted.map((g) => [g.id, g]));
   for (const [variant, items] of byVariant.entries()) {
-    const passPct = Math.round(
-      (items.filter((i) => i.sample.passed).length / Math.max(1, items.length)) * 100,
-    );
-    const id = `${variant}-g1`;
-    if (merged.has(id)) continue;
-    merged.set(id, {
-      id,
-      lineageId: variant,
-      generation: 1,
-      parentIds: [],
-      backboneModel: items[0]?.backboneModel ?? variant,
-      promptDirectives: [`lineage:${variant}`],
-      routingWeights: { general: 0.7 },
-      verificationFlags: ["enforce-typecheck"],
-      taskScores: { general: passPct },
-      fitness: passPct,
-    });
+    const built = buildObservedGenome(variant, items);
+    const existing = merged.get(built.id);
+    if (!existing) {
+      merged.set(built.id, built);
+    } else if (built.promptDirectives.some((d) => d.startsWith("[slashed:"))) {
+      const reason = built.promptDirectives.find((d) => d.startsWith("[slashed:"))?.slice(9, -1);
+      merged.set(built.id, slashSpecGamingGenome(existing, 35, reason ?? "spec_gaming"));
+    }
   }
   const archive = [...merged.values()];
   if (archive.length < 2) archive.push(...DEFAULT_SEED_GENOMES);
