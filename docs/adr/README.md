@@ -41,6 +41,7 @@ what agents are told, so do it in its own reviewed PR.
 | [0025](0025-reflective-pareto-evolution-and-otel-holdouts.md) | Reflective Pareto harness evolution and closed-loop OTel holdout compilation                                | accepted | Evolution    |
 | [0026](0026-multi-model-mcp-sigstore-microvm.md)             | Multi-model routing, native MCP server, keyless Sigstore, OTLP canary rollback, and MicroVM sandboxes        | accepted | Platform     |
 | [0027](0027-v5-formal-proofs-autonomous-sre-immune-merge-train.md) | Shipwright v5.0: Neuro-Symbolic Z3 proofs, Autonomous SRE, AI Lead/spec-sync, Immune System & Merge Train | accepted | Autonomy     |
+| [0028](0028-rattle-antt-verification-backend-and-ts-ipc-bridge.md) | Optional Anthropic Rattle/AnTT verification backend and TypeScript JSON-IPC sidecar bridge | accepted | Verification |
 
 ## How the records fit together
 

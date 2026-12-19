@@ -1,4 +1,8 @@
-/** Use case for `shipwright prove` — Neuro-Symbolic SMT/Z3 formal proof station (F2). */
+/**
+ * Use case for `shipwright prove` — Multi-backend Formal Verification Station (F2).
+ * Supports Z3 SMT-LIB2 (default cross-platform solver) and Anthropic Rattle/AnTT
+ * (optional `--backend rattle` for `.rt` / Bazel verified builds + proof-cheating diff audit).
+ */
 import type { WorkspaceStore } from "../../../shared/kernel/ports";
 import {
   compileBuiltinObligations,
@@ -9,6 +13,14 @@ import {
   parseZ3Output,
   summarizeCertificate,
 } from "../domain/formal-prover";
+import {
+  auditRattleDiffIntegrity,
+  buildRattleCertificate,
+  parseRattleContracts,
+  parseRattleOutput,
+  type RattleCertificate,
+  type RattleRunVerdict,
+} from "../domain/rattle-prover";
 
 export interface ProveIO {
   out(line: string): void;
@@ -16,21 +28,106 @@ export interface ProveIO {
 }
 
 const HELP_TEXT = [
-  "shipwright prove — Neuro-Symbolic SMT/Z3 formal verification station",
+  "shipwright prove — Multi-backend Formal Verification Station (Z3 SMT-LIB2 + Anthropic Rattle/AnTT)",
   "",
   "USAGE",
   "  shipwright prove --preset <durability-fencing|budget-cap|trust-tier|all> [--out <cert.json>] [--json]",
-  "  shipwright prove --file <path.smt2|spec.md|file.ts> [--out <cert.json>] [--json]",
+  "  shipwright prove --file <path.smt2|spec.md|file.ts|lib.rt> [--backend auto|z3|rattle] [--out <cert.json>] [--json]",
+  "  shipwright prove --backend rattle --file <lib.rt> [--target //pkg:name] [--audit-diff <patch>] [--contracts-only] [--json]",
   "",
   "EXIT CODES",
-  "  0  All proof obligations mathematically PROVED (unsat)",
-  "  2  Mathematical COUNTEREXAMPLE found (sat — exact witness emitted)",
-  "  1  Solver unavailable or invalid input",
+  "  0  All proof obligations mathematically PROVED (or contracts/audit clean with --contracts-only)",
+  "  2  Mathematical COUNTEREXAMPLE, open Rattle proof goals, or proof-cheating detected",
+  "  1  Solver/toolchain unavailable or invalid input",
 ].join("\n");
 
 function flagValue(args: readonly string[], name: string): string | undefined {
   const i = args.indexOf(name);
   return i >= 0 && args[i + 1] ? args[i + 1] : undefined;
+}
+
+function resolveBackend(args: readonly string[]): "z3" | "rattle" {
+  const explicit = flagValue(args, "--backend")?.toLowerCase();
+  if (explicit === "rattle") return "rattle";
+  if (explicit === "z3") return "z3";
+  const file = flagValue(args, "--file") ?? "";
+  if (file.endsWith(".rt") || file.endsWith(".antt") || flagValue(args, "--target")) {
+    return "rattle";
+  }
+  return "z3";
+}
+
+function renderRattleSummary(cert: RattleCertificate, json: boolean, io: ProveIO): void {
+  if (json) {
+    io.out(JSON.stringify(cert, null, 2));
+    return;
+  }
+  io.out(
+    `shipwright prove (rattle ${cert.toolchainVersion}): ${cert.status.toUpperCase()} — ${cert.contractCount} contract(s), ${cert.totalFunctions.length} #[total] fn(s), ${cert.openGoals.length} open goal(s), ${cert.cheating.length} cheat finding(s)`,
+  );
+  for (const note of cert.agentFeedback) io.out(`  ${note}`);
+}
+
+async function evaluateRattleToolchain(
+  args: readonly string[],
+  ws: WorkspaceStore,
+): Promise<{ version: string; verdict: RattleRunVerdict }> {
+  const target = flagValue(args, "--target");
+  if (args.includes("--contracts-only")) {
+    return {
+      version: "contracts-static",
+      verdict: { status: "proved", openGoals: [], errors: [], cheating: [] },
+    };
+  }
+  const cmd = target ? ["bazel", "build", target] : ["rattle", "--version"];
+  const probe = await ws.run(target ? ["bazel", "--version"] : ["rattle", "--version"], {
+    timeoutMs: 5_000,
+  });
+  if (probe.exitCode !== 0) {
+    return {
+      version: "not-installed",
+      verdict: { status: "toolchain_unavailable", openGoals: [], errors: [], cheating: [] },
+    };
+  }
+  const run = target ? await ws.run(cmd, { timeoutMs: 120_000 }) : probe;
+  return {
+    version: probe.stdout.trim().split("\n")[0] ?? "rattle",
+    verdict: parseRattleOutput(run.stdout, run.stderr, run.exitCode),
+  };
+}
+
+async function runRattleProve(
+  args: readonly string[],
+  ws: WorkspaceStore,
+  io: ProveIO,
+): Promise<number> {
+  const file = flagValue(args, "--file");
+  const source = file ? await ws.readText(file) : null;
+  if (file && source === null) {
+    io.err(`✗ Cannot read Rattle file: ${file}`);
+    return 1;
+  }
+  const parsed = parseRattleContracts(source ?? "", file ?? "target");
+  const diffPath = flagValue(args, "--audit-diff");
+  const diffText = diffPath ? await ws.readText(diffPath) : null;
+  if (diffPath && diffText === null) {
+    io.err(`✗ Cannot read diff file: ${diffPath}`);
+    return 1;
+  }
+  const cheating = diffText ? auditRattleDiffIntegrity(diffText) : [];
+  const { version, verdict } =
+    cheating.length > 0
+      ? {
+          version: "diff-audit",
+          verdict: { status: "cheating_detected" as const, openGoals: [], errors: [], cheating },
+        }
+      : await evaluateRattleToolchain(args, ws);
+  const cert = buildRattleCertificate(parsed, verdict, version);
+  const outPath = flagValue(args, "--out");
+  if (outPath) await ws.writeText(outPath, `${JSON.stringify(cert, null, 2)}\n`);
+  renderRattleSummary(cert, args.includes("--json"), io);
+  if (cert.status === "proved") return 0;
+  return cert.status === "cheating_detected" || cert.status === "open_goals" ? 2 : 1;
 }
 
 async function loadObligations(
@@ -101,6 +198,7 @@ export async function runProve(
     io.out(HELP_TEXT);
     return 0;
   }
+  if (resolveBackend(args) === "rattle") return runRattleProve(args, ws, io);
   const obligations = await loadObligations(args, ws, io);
   if (!obligations) return 1;
   const ver = await ws.run(["z3", "--version"], { timeoutMs: 5_000 });

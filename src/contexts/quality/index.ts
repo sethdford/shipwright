@@ -190,6 +190,7 @@ export {
   signTestP,
   type Vetoes,
 } from "./domain/ratchet";
+export * from "./domain/rattle-prover";
 export * from "./domain/redteam";
 export {
   DEFAULT_THRESHOLDS,

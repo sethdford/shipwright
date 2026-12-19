@@ -432,6 +432,57 @@ async function proveLiveV5AutonomyWaves(tmpDir: string, env: Record<string, stri
     console.log("• Wave E1 Z3 binary not installed in this runner (skipped live z3 binary check)");
   }
 
+  // E1b: Anthropic Rattle/AnTT multi-backend contract extraction & proof-cheating diff audit
+  const rattleOk = await runSw(
+    [
+      "prove",
+      "--backend",
+      "rattle",
+      "--file",
+      "spec/rattle/shipwright_invariants/src/lib.rt",
+      "--contracts-only",
+      "--json",
+    ],
+    env,
+  );
+  assert(rattleOk.code === 0, `shipwright prove --backend rattle failed: ${rattleOk.err}`);
+  const rCert = JSON.parse(rattleOk.out) as {
+    backend?: string;
+    totalFunctions?: string[];
+    contractCount?: number;
+  };
+  assert(
+    rCert.backend === "rattle" &&
+      (rCert.totalFunctions?.length ?? 0) === 3 &&
+      (rCert.contractCount ?? 0) >= 9,
+    `unexpected Rattle certificate: ${rattleOk.out}`,
+  );
+  const cheatPatch = join(tmpDir, "rattle-cheat.diff");
+  writeFileSync(
+    cheatPatch,
+    "diff --git a/BUILD.bazel b/BUILD.bazel\n+rattle_library(name = 'x', proved = False)\n",
+  );
+  const rattleCheat = await runSw(
+    [
+      "prove",
+      "--backend",
+      "rattle",
+      "--file",
+      "spec/rattle/shipwright_invariants/src/lib.rt",
+      "--audit-diff",
+      cheatPatch,
+      "--json",
+    ],
+    env,
+  );
+  assert(
+    rattleCheat.code === 2,
+    `expected exit 2 on Rattle proof-cheating, got ${rattleCheat.code}`,
+  );
+  console.log(
+    `✓ Live Rattle/AnTT backend (${rCert.totalFunctions?.length} #[total] fns, ${rCert.contractCount} contracts, cheat-audit exit=2)`,
+  );
+
   // E2: Autonomous SRE CLI
   const sre = await runSw(
     ["sre", "heal", "--service", "checkout-api", "--error-pct", "18.5", "--slo-pct", "5", "--json"],
