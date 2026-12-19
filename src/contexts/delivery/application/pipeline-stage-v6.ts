@@ -1,11 +1,12 @@
 /**
  * Live v6.0 Governance & Formal Proof Artifact Helpers for Pipeline PR Stage (F2).
- * Evaluates real unified diffs through RefineAct (`verifyActionSequence`) and
- * Dim-Factory Escalation (`assessAutonomyDecision`), and parses both flat and
- * nested `spec-synth` formal proof JSON artifacts.
+ * Evaluates real unified diffs through RefineAct, DecisionDiff silent-decision disclosure,
+ * JADE-1 Claim-Invalidation DAG, and Dim-Factory Escalation, and parses flat/nested formal proofs.
  */
 import { type AgentToolAction, verifyActionSequence } from "../../governance";
 import { assessAutonomyDecision } from "../../intelligence";
+import { buildPipelineClaimDag, evaluateClaimDag } from "../domain/claim-dag";
+import { auditDecisionDisclosure } from "../domain/decision-diff";
 import type { ProofReceipt, ProofV6Governance } from "../domain/proof-receipt";
 
 interface FormalProofShape {
@@ -76,11 +77,32 @@ export interface PipelineV6EvalInput {
   readonly formalProof?: ProofReceipt["formalProof"];
   readonly hasDigests: boolean;
   readonly appProofPassed: boolean;
+  readonly testsPassed?: boolean;
+  readonly diffAuditPassed?: boolean;
+}
+
+function evaluateV6ClaimDag(
+  input: PipelineV6EvalInput,
+  refineActClean: boolean,
+  disclosureClean: boolean,
+) {
+  const formalOk = input.formalProof?.verdict === "proved";
+  return evaluateClaimDag(
+    buildPipelineClaimDag({
+      diffAuditPassed: input.diffAuditPassed ?? true,
+      refineActClean,
+      decisionDisclosureClean: disclosureClean,
+      testsPassed: input.testsPassed ?? true,
+      formalProofPassed: input.formalProof ? formalOk : true,
+      appProofPassed: input.appProofPassed,
+    }),
+  );
 }
 
 /**
- * Runs real RefineAct temporal safety verification + Dim-Factory risk calibration
- * over a pipeline PR diff and returns the structured governance block for ProofReceipt.
+ * Runs live RefineAct, DecisionDiff silent-decision disclosure, JADE-1 Claim DAG, and
+ * Dim-Factory risk calibration over a pipeline PR diff. Undisclosed silent decisions
+ * automatically escalate to a Dim-Factory 30s Human Decision Brief (`human_brief`).
  */
 export function evaluatePipelineV6Governance(input: PipelineV6EvalInput): ProofV6Governance {
   const actions = diffToRefineActActions(input.diff);
@@ -88,24 +110,27 @@ export function evaluatePipelineV6Governance(input: PipelineV6EvalInput): ProofV
   const violations = seq.verdicts
     .filter((v) => v.decision !== "allow")
     .map((v) => `${v.ruleId}: ${v.reason}`);
-  const touchesProtectedSurface = seq.verdicts.some((v) => v.ruleId === "protected-path-write");
-  const totalLines = actions.reduce((s, a) => s + (a.linesChanged ?? 0), 0);
+  const disclosure = auditDecisionDisclosure(input.diff, input.goal);
   const decision = assessAutonomyDecision({
     title: input.goal || "Pipeline PR",
     filesChanged: actions.length,
-    linesChanged: totalLines,
-    touchesProtectedSurface,
-    openAmbiguities: [],
+    linesChanged: actions.reduce((s, a) => s + (a.linesChanged ?? 0), 0),
+    touchesProtectedSurface: seq.verdicts.some((v) => v.ruleId === "protected-path-write"),
+    openAmbiguities: disclosure.undisclosedSummaries,
     formalProofPassed: input.formalProof?.verdict === "proved",
     twinReplayPassed: input.appProofPassed,
     refineActClean: seq.clean,
     signedReceipt: input.hasDigests,
   });
+  const dag = evaluateV6ClaimDag(input, seq.clean, disclosure.clean);
   return {
     refineActClean: seq.clean,
     refineActViolations: violations,
     autonomyTier: decision.tier,
     autonomyRiskScore: decision.compositeRiskScore,
     ...(decision.humanBrief ? { humanBriefHeadline: decision.humanBrief.headline } : {}),
+    undisclosedDecisions: disclosure.undisclosedSummaries,
+    claimDagTrustPct: dag.trustScorePct,
+    taintedClaims: dag.taintedClaims,
   };
 }
