@@ -3169,6 +3169,13 @@
         "title"
       ]
     },
+    "strategic.issue_refused": {
+      "required": [],
+      "optional": [
+        "reason",
+        "title"
+      ]
+    },
     "stream.capture_cycle": {
       "required": [],
       "optional": []
