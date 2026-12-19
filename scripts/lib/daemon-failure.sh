@@ -458,16 +458,14 @@ daemon_on_failure() {
 
     # ── Auto-retry with strategy escalation ──
     if [[ "${RETRY_ESCALATION:-true}" == "true" ]]; then
-        local retry_count
-        # Read retry count from SQLite first (durable across daemon restarts),
-        # then fall back to JSON state file
+        local retry_count retry_state_key; retry_state_key=$(daemon_final_failed_key "$issue_num" "$repo_full_name")
+        # Read retry count from SQLite first (durable across daemon restarts), then JSON state
         local _db_file="${DAEMON_DIR}/shipwright.db"
         if command -v sqlite3 >/dev/null 2>&1 && [[ -f "$_db_file" ]]; then
             retry_count=$(sqlite3 -cmd ".timeout 3000" "$_db_file" \
                 "SELECT COALESCE(MAX(retry_count), 0) FROM daemon_state WHERE issue_number = ${issue_num};" 2>/dev/null || echo "0")
         else
-            retry_count=$(jq -r --arg num "$issue_num" \
-                '.retry_counts[$num] // 0' "$STATE_FILE" 2>/dev/null || echo "0")
+            retry_count=$(jq -r --arg k "$retry_state_key" --arg n "$issue_num" '.retry_counts[$k] // (if $k == $n then .retry_counts[$n] else 0 end) // 0' "$STATE_FILE" 2>/dev/null || echo "0")
         fi
 
         # Non-retryable failures — skip retry entirely
@@ -493,9 +491,9 @@ daemon_on_failure() {
                 if [[ "$retry_count" -lt "$effective_max" ]]; then
                     retry_count=$((retry_count + 1))
 
-                    # Update retry count in state (locked to prevent race)
+                    # Update retry count in state (locked to prevent race; org mode uses owner/repo:N #8626)
                     locked_state_update \
-                        --arg num "$issue_num" --argjson count "$retry_count" \
+                        --arg num "$retry_state_key" --argjson count "$retry_count" \
                         '.retry_counts[$num] = $count'
 
                     # Also persist to SQLite (survives daemon restarts/state resets)
@@ -697,9 +695,8 @@ _daemon_report_final_failure() {
 
         local retry_info=""
         if [[ "${RETRY_ESCALATION:-true}" == "true" ]]; then
-            local final_count final_max
-            final_count=$(jq -r --arg num "$issue_num" \
-                '.retry_counts[$num] // 0' "$STATE_FILE" 2>/dev/null || echo "0")
+            local final_count final_max final_retry_key; final_retry_key=$(daemon_final_failed_key "$issue_num" "$repo_full_name")
+            final_count=$(jq -r --arg k "$final_retry_key" --arg n "$issue_num" '.retry_counts[$k] // (if $k == $n then .retry_counts[$n] else 0 end) // 0' "$STATE_FILE" 2>/dev/null || echo "0")
             final_max=$(get_max_retries_for_class "$failure_class")
             retry_info="| Retries | ${final_count} / ${final_max} (${final_reason}) |"
         fi

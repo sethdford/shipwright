@@ -8,6 +8,8 @@ const SCAN_GLOBS = [
 ];
 // Any expression in a script is interpolated before the shell/JS parses it, so none are allowed.
 const EXPRESSION = /\$\{\{[\s\S]*?\}\}/g;
+// `cmd | grep -q` closes the pipe early and fails under GitHub Actions `bash -eo pipefail` (#8642).
+const GREP_Q_PIPE = /\|\s*grep\b[^\n;|&]*(?:-[a-zA-Z]*q[a-zA-Z]*|--quiet|--silent)\b/g;
 
 interface Step {
   name?: string;
@@ -43,11 +45,17 @@ export function findInjections(file: string, text: string): string[] {
   ]);
   if (Array.isArray(wf.runs?.steps)) groups.push(["action", wf.runs.steps]);
   return groups.flatMap(([job, steps]) =>
-    steps.flatMap((step, i) =>
-      [...executable(step).matchAll(EXPRESSION)].map(
-        (m) => `${file}:${job}:${step.name ?? `step-${i}`}:${m[0]}`,
-      ),
-    ),
+    steps.flatMap((step, i) => {
+      const label = step.name ?? `step-${i}`;
+      const exprs = [...executable(step).matchAll(EXPRESSION)].map(
+        (m) => `${file}:${job}:${label}:${m[0]}`,
+      );
+      const runText = typeof step.run === "string" ? step.run : "";
+      const greps = [...runText.matchAll(GREP_Q_PIPE)].map(
+        (m) => `${file}:${job}:${label}:pipe-grep-q:${m[0].trim()}`,
+      );
+      return [...exprs, ...greps];
+    }),
   );
 }
 
@@ -65,9 +73,10 @@ export async function scan(cwd = "."): Promise<string[]> {
 if (import.meta.main) {
   const found = await scan();
   for (const f of found) {
-    console.error(
-      `WF ${f} — pass it via the step's env: block (or a $GITHUB_* built-in) and use "$VAR".`,
-    );
+    const hint = f.includes(":pipe-grep-q:")
+      ? "use `| grep ... >/dev/null` instead of `| grep -q` under pipefail (#8642)."
+      : 'pass it via the step\'s env: block (or a $GITHUB_* built-in) and use "$VAR".';
+    console.error(`WF ${f} — ${hint}`);
   }
   process.exit(found.length ? 1 : 0);
 }

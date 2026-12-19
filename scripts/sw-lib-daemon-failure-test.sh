@@ -287,7 +287,9 @@ run_refused_failure() {
         MODEL="sonnet"
         PIPELINE_TEMPLATE="autonomous"
         _retry_spawned_for=""
-        jq -n --arg n "$issue" '{retry_counts: {($n): 1}}' > "$STATE_FILE"
+        local _seed_key
+        _seed_key=$(daemon_final_failed_key "$issue" "${REFUSE_REPO:-}")
+        jq -n --arg n "$_seed_key" '{retry_counts: {($n): 1}}' > "$STATE_FILE"
         echo "${RUN_LOG_TEXT:-some unclassified failure}" > "$LOG_DIR/issue-${issue}.log"
         daemon_on_failure "$issue" 1 "" "${REFUSE_REPO:-}" >/dev/null 2>&1
         now_epoch() { echo $(( $(date +%s) + 3600 )); }
@@ -539,5 +541,32 @@ assert_eq "first classification uses TS and returns auth_error" "auth_error" "$f
 assert_eq "failure record written to DAEMON_DIR/failure-records" "yes" "$([[ -f "$DAEMON_DIR/failure-records/issue-905.json" ]] && echo yes || echo no)"
 cached_cls="$(SW_BUN=/nonexistent/bun classify_failure 905)"
 assert_eq "second call reuses cached failure record without re-spawning bun" "auth_error" "$cached_cls"
+
+print_test_section "Org mode keeps retry_counts separate per owner/repo:N (#8626)"
+(
+    ORG_MODE=true
+    NO_GITHUB=true
+    RETRY_ESCALATION=true
+    MAX_RETRIES=2
+    STATE_FILE="$TEST_TEMP_DIR/org-retry-state.json"
+    echo '{"retry_counts":{},"queued_retries":{}}' > "$STATE_FILE"
+    printf 'transient error\n' > "$LOG_DIR/issue-42.log"
+    daemon_log() { :; }
+    emit_event() { :; }
+    locked_state_update() {
+        local tmp
+        tmp=$(mktemp)
+        jq "$@" "$STATE_FILE" > "$tmp" && mv "$tmp" "$STATE_FILE"
+    }
+    daemon_on_failure 42 1 "" "acme/repo-a" >/dev/null 2>&1 || true
+    daemon_on_failure 42 1 "" "acme/repo-a" >/dev/null 2>&1 || true
+    daemon_on_failure 42 1 "" "acme/repo-b" >/dev/null 2>&1 || true
+)
+assert_eq "repo-a issue 42 has retry_count=2" "2" \
+    "$(jq -r '.retry_counts["acme/repo-a:42"] // 0' "$TEST_TEMP_DIR/org-retry-state.json")"
+assert_eq "repo-b issue 42 has separate retry_count=1" "1" \
+    "$(jq -r '.retry_counts["acme/repo-b:42"] // 0' "$TEST_TEMP_DIR/org-retry-state.json")"
+assert_eq "bare issue key 42 is not polluted in org mode" "0" \
+    "$(jq -r '.retry_counts["42"] // 0' "$TEST_TEMP_DIR/org-retry-state.json")"
 
 print_test_results

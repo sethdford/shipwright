@@ -63,6 +63,19 @@ runs:
   ]);
 });
 
+test("flags | grep -q in workflow run blocks under pipefail (#8642)", () => {
+  const text = `
+jobs:
+  ci:
+    steps:
+      - name: BadPipe
+        run: echo "$OUT" | grep -qiE "FAIL"
+      - name: GoodPipe
+        run: echo "$OUT" | grep -iE "FAIL" >/dev/null
+`;
+  expect(findInjections("wf.yml", text)).toEqual(["wf.yml:ci:BadPipe:pipe-grep-q:| grep -qiE"]);
+});
+
 test("flags expressions in actions/github-script with.script", () => {
   const text = `
 jobs:

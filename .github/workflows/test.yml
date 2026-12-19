@@ -180,7 +180,7 @@ jobs:
       - name: Run integration-claude without secrets (expect skip)
         run: |
           out=$(bash scripts/sw-integration-claude-test.sh 2>&1) || exit 1
-          echo "$out" | grep -q "Skipping integration-claude" || (echo "$out"; exit 1)
+          echo "$out" | grep "Skipping integration-claude" >/dev/null || (echo "$out"; exit 1)
           echo "Skip path OK"
 
   dashboard-coverage:

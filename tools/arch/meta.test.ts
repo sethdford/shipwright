@@ -493,14 +493,14 @@ test("a force-added file is caught under every ignore form (anchored, no-slash, 
   try {
     const git = (...args: string[]) => Bun.spawnSync(["git", ...args], { cwd: repo });
     git("init", "-q");
-    const files = [
+    const gitignoreFiles = [
       ".claude/anchored.json",
       ".claude/noslashdir/x.json",
       ".claude/q1.json",
       ".claude/a.json",
       ".claude/nested.json",
-      ".claude/excl.json",
     ];
+    const files = [...gitignoreFiles, ".claude/excl.json"];
     writeFileSync(
       join(repo, ".gitignore"),
       "/.claude/anchored.json\n.claude/noslashdir\n.claude/q?.json\n.claude/[a].json\n",
@@ -511,7 +511,8 @@ test("a force-added file is caught under every ignore form (anchored, no-slash, 
     writeFileSync(join(repo, ".git/info/exclude"), ".claude/excl.json\n");
     for (const f of files) writeFileSync(join(repo, f), "{}\n");
     git("add", "-f", "--", ...files, ".claude/.gitignore");
-    expect(trackedRuntimeState(repo).sort()).toEqual([...files].sort());
+    // Only tracked .gitignore rules trigger RS violations; developer-local .git/info/exclude is ignored (#8713).
+    expect(trackedRuntimeState(repo).sort()).toEqual([...gitignoreFiles].sort());
   } finally {
     rmSync(repo, { recursive: true, force: true });
   }

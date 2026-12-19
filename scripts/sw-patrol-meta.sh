@@ -559,45 +559,6 @@ patrol_meta_verify_fix() {
     return 0
 }
 
-# ─── Rollback on Regression: Auto-revert if Metrics Regress ────────────────
-patrol_meta_rollback() {
-    local issue_number="$1"
-
-    if [[ "${NO_GITHUB:-false}" == "true" ]]; then
-        info "  [dry-run] Would rollback issue #${issue_number}"
-        return 0
-    fi
-
-    warn "  Metrics regression detected for issue #${issue_number}"
-
-    # Get the PR associated with this issue
-    local pr_number
-    pr_number=$(gh issue view "$issue_number" --json "pullRequests" --jq ".pullRequests[0].number" 2>/dev/null || echo "")
-
-    if [[ -n "$pr_number" ]]; then
-        info "  Reverting PR #${pr_number} due to metric regression"
-
-        # Check out the branch, revert the PR commit, force push
-        local branch
-        branch=$(gh pr view "$pr_number" --json "headRefName" --jq ".headRefName" 2>/dev/null || echo "")
-
-        if [[ -n "$branch" ]]; then
-            (
-                git fetch origin "$branch" 2>/dev/null || true
-                git checkout "$branch" 2>/dev/null || return 1
-                git revert HEAD --no-edit 2>/dev/null || return 1
-                sw_git_push origin "$branch" --force 2>/dev/null || return 1
-                emit_event "patrol.meta_rollback" "issue=$issue_number" "pr=$pr_number"
-            ) || {
-                warn "  Failed to rollback PR #${pr_number}"
-                return 1
-            }
-        fi
-    fi
-
-    return 0
-}
-
 # ─── Learn: Record Outcome in Memory System ────────────────────────────────
 patrol_meta_learn() {
     local issue_number="$1"
