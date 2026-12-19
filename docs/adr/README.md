@@ -43,6 +43,7 @@ what agents are told, so do it in its own reviewed PR.
 | [0027](0027-v5-formal-proofs-autonomous-sre-immune-merge-train.md) | Shipwright v5.0: Neuro-Symbolic Z3 proofs, Autonomous SRE, AI Lead/spec-sync, Immune System & Merge Train | accepted | Autonomy     |
 | [0028](0028-rattle-antt-verification-backend-and-ts-ipc-bridge.md) | Optional Anthropic Rattle/AnTT verification backend and TypeScript JSON-IPC sidecar bridge | accepted | Verification |
 | [0029](0029-v6-beyond-the-frontier.md) | Shipwright v6.0: MGM scaffold evolution, auto spec-synth, production twins, RefineAct guard, Dim-Factory & SAGE self-play | accepted | Frontier |
+| [0030](0030-formally-verified-ai-research-safeguards.md) | Formally verified safeguards: SpecGuard anti-vacuity/spec-lock, PatchGuard 10-CVE Z3, DecisionDiff, Claim DAG, BFT-SpecGuard, Kill-First BOED, BH-FDR & Queue Stability | accepted | Verification |
 
 ## How the records fit together
 
