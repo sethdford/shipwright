@@ -1,6 +1,6 @@
 # Pipeline switches and ablation arms
 
-Every behaviour added by ADR-0010 to ADR-0016 can be turned off or changed with an environment
+Every behaviour added by ADR-0005 to ADR-0030 can be turned off or changed with an environment
 variable, and most also with a pipeline-config key or a flag. This page lists them with their
 defaults and where they are read.
 
@@ -77,12 +77,33 @@ then the default.** The pipeline config is the template JSON the run uses (`PIPE
 | `SHIPWRIGHT_BENCH_BIN`         | `<repo>/scripts/sw` | The `shipwright` binary the benchmark's `shipwright` arm runs.                                                                                                                                                        | `src/adapters/bench/bench-factory.ts`          |
 | `SW_LEGACY_MODEL_ROUTING`      | retired (#8813)     | Retired. All model selection and mid-loop escalation now route through TS `shipwright route`.                                                                                                                         | `scripts/lib/pipeline-router.sh`               |
 
+## Multi-model, formal proofs, attestations & canary (v5.0–v6.0)
+
+| Variable                            | Default     | Effect                                                                                                                                                    | Read in                                             |
+| ----------------------------------- | ----------- | --------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------- |
+| `SHIPWRIGHT_MULTI_MODEL`            | unset (`0`) | Enables `MultiModelRouterRunner` across Anthropic, OpenAI, Google Gemini, and local OpenAI-compatible endpoints with automatic 429/transient failover.    | `src/adapters/agent/build-agent-runner.ts`          |
+| `SHIPWRIGHT_MODEL_FALLBACK_ORDER`   | `anthropic,openai,google,local` | Comma-separated provider failover order when `SHIPWRIGHT_MULTI_MODEL=1`.                                                                     | `src/adapters/agent/build-agent-runner.ts`          |
+| `SHIPWRIGHT_ALLOW_CORRELATED_REVIEW`| unset (`0`) | Explicit override allowing review/judge stages to share the builder's model family (`#8994`). Logged in every `model_decorrelation.decided` event.         | `src/contexts/intelligence/domain/model-decorrelation.ts` |
+| `SHIPWRIGHT_LOCAL_LLM_URL`, `SHIPWRIGHT_LOCAL_LLM_MODEL` | unset | OpenAI-compatible base URL and model name for local vLLM/Ollama routing.                                                                     | `src/adapters/agent/build-agent-runner.ts`          |
+| `SHIPWRIGHT_ATTESTATION_KEY`        | unset       | Path or PEM for Ed25519 signing of SLSA/in-toto `ProofReceipt` attestations (ADR-0021).                                                                   | `src/adapters/delivery/trust-adapter.ts`            |
+| `SHIPWRIGHT_OIDC_TOKEN`, `SHIPWRIGHT_FULCIO_URL`, `SHIPWRIGHT_REKOR_URL` | unset | Keyless Sigstore OIDC JWT + Fulcio/Rekor endpoints for `shipwright trust sign --sigstore` (ADR-0026).                                       | `src/adapters/delivery/sigstore-adapter.ts`         |
+| `SHIPWRIGHT_PROOF`                  | `auto`      | Controls run-the-app proof execution (`auto`, `on`, `off`; ADR-0019).                                                                                     | `src/adapters/quality/`                             |
+| `SHIPWRIGHT_ANTIGAMING_SCRUB`       | `1`         | Scrubs git history when creating disposable agent worktrees so agents cannot inspect prior commits or holdouts (ADR-0027).                                | `src/adapters/delivery/`                            |
+| `SHIPWRIGHT_CANARY_SLO_ERROR_PCT`   | `5`         | Error-rate threshold (%) for `POST /api/otlp/v1/traces` autonomous canary SLO rollback (ADR-0026).                                                        | `dashboard/services/otlp-ingest.ts`                 |
+| `SHIPWRIGHT_DASHBOARD_PORT`         | `8767`      | HTTP port for the Control Plane Studio dashboard server.                                                                                                  | `dashboard/server.ts`                               |
+| `SW_DASHBOARD_ORIGINS`              | loopback    | Comma-separated allowed CORS/WebSocket origins for an exposed dashboard (`docs/dashboard-exposure.md`).                                                   | `dashboard/services/request-guard.ts`               |
+
 ## Where the results go
 
 | File                                         | Written by                                                                                                                                                                      | Read by                                                  |
 | -------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------- |
+| `~/.shipwright/durability.db`                | M1 SQLite durability (`WorkQueue`, `RunJournal`, `Signals`, `SideEffects`)                                                                                                      | CLI, daemon, Control Plane Studio dashboard              |
 | `~/.shipwright/costs.json`                   | every pipeline run (`cost_record`)                                                                                                                                              | `shipwright cost`, `shipwright scorecard`, the dashboard |
-| `~/.shipwright/events.jsonl`                 | `emit_event` (for example `governance.brief`, `repo_model.brief`, `pr.verifier`, `build.tournament`, `acceptance.failed`, `intake.untrusted_refused`, `intake.checkout_failed`) | the dashboard, `shipwright activity`                     |
+| `~/.shipwright/events.jsonl`                 | `emit_event` (`governance.brief`, `pr.verifier`, `blast_radius.rejected`, `model_decorrelation.decided`, `pipeline.completed`, …)                                              | the dashboard, `shipwright activity`, queue stability    |
+| `~/.shipwright/mgm-archive.json`             | `shipwright evolve-harness --mode mgm` (cross-lineage genomes + slashed directives)                                                                                             | `evolve-harness`, `GET /api/frontier/v6`                 |
+| `~/.shipwright/guard-audit.jsonl`            | `shipwright guard check \| simulate \| bft` (RefineAct + BFT-SpecGuard verdicts)                                                                                                | `GET /api/frontier/v6`                                   |
+| `~/.shipwright/patchguard-audit.json`        | `shipwright prove --cve <file.ts>` (10-CVE live Z3 verdicts)                                                                                                                    | `GET /api/frontier/v6`                                   |
+| `~/.shipwright/self-play-state.json`         | `shipwright self-play run` (grounded 4-agent SAGE curriculum)                                                                                                                   | `self-play`, `GET /api/frontier/v6`                      |
 | `~/.shipwright/routing/decisions.jsonl`      | `shipwright route decide` and `outcome`                                                                                                                                         | `shipwright route stats`, the dashboard                  |
 | `~/.shipwright/verifier/model.json`          | `shipwright verify train`                                                                                                                                                       | `shipwright verify score` and `show`                     |
 | `~/.shipwright/repo-model/<hash>.json`       | any `shipwright repomodel` query                                                                                                                                                | the same                                                 |

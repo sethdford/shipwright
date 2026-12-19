@@ -1,7 +1,8 @@
 # Architecture
 
-Shipwright is a modular monolith in strict TypeScript on Bun, migrating command by command from
-bash (`scripts/`) to `src/`. Full design:
+Shipwright v6.0 is a modular monolith in strict TypeScript on Bun (`src/`) organized into **11
+Clean Architecture / DDD bounded contexts**, with **100/100** legacy bash commands ported to
+TypeScript (`112` registered CLI commands, `0` remaining bash commands). Full migration design:
 [the migration spec](superpowers/specs/2026-10-13-shipwright-ts-migration-design.md). Agent
 instructions: [AGENTS.md](../AGENTS.md).
 
@@ -12,36 +13,36 @@ Eleven bounded contexts. The authoritative command → context mapping is
 
 | Context       | Responsibility                                                                                                                                                                                                      |
 | ------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| delivery      | Pipelines, build loop, stages, worktrees; runs on the durability contract. In code: tournament builds (`shipwright tournament`), PR steward (`shipwright steward`, ADR-0017)                                        |
-| orchestration | Daemon, dispatch, fleet, remote workers, connect, launchd, all on `WorkQueue`                                                                                                                                       |
-| planning      | Triage, in-run decomposition (a feature DAG; it no longer files issues), the issue's acceptance contract (ADR-0015)                                                                                                 |
-| quality       | One independent evaluator, holdout checks, test generation, evidence. In code: delivery scorecard, eval ratchet, head-to-head benchmark, merge verifier, run-the-app proof (ADR-0012, ADR-0013, ADR-0018, ADR-0019) |
-| learning      | Memory, discovery, retros, one gated optimizer                                                                                                                                                                      |
-| governance    | ADRs, policies, standards and approved lessons for agent prompts, plus the lesson mining, trial and promotion loop (ADR-0010)                                                                                       |
-| intelligence  | Cost, the per-stage model and effort table, the adaptive compute router (ADR-0014) and the repository world model with its MCP server (ADR-0016)                                                                    |
-| integrations  | GitHub, tracker intake, CI, webhooks, PR lifecycle                                                                                                                                                                  |
-| observability | Status, DORA, vitals, logs, traces, dashboard over the journal                                                                                                                                                      |
-| teams         | tmux sessions (a viewer only), team stages, reaper                                                                                                                                                                  |
-| platform      | Doctor, setup, init, prep, upgrade, release, cached run environments (`shipwright env`, ADR-0020)                                                                                                                   |
+| delivery      | Pipelines, build loop, stages, worktrees, tournaments, PR steward (ADR-0017), merge trains, SLSA/Sigstore trust, DecisionDiff, JADE-1 Claim DAG, Kill-First BOED, scoped blast-radius guard, and ephemeral production twins |
+| orchestration | Daemon, dispatch gates, circuit breaker, budget, intake, fleet, remote workers, launchd, autonomous SRE, and PatchGuard `μ > λ` queue stability — all on `WorkQueue`                                                |
+| planning      | Triage, in-run decomposition (feature DAG), AI Lead / spec-sync drift gate, and locked spec-first acceptance contracts (ADR-0015)                                                                                   |
+| quality       | Z3 & Anthropic Rattle/AnTT formal prover (`prove`), SpecGuard anti-vacuity & Spec-Lock, PatchGuard 10-CVE symbolic verifier, delivery scorecard, eval ratchet, benchmark, merge verifier, mutation & redteam gates   |
+| learning      | Memory, discovery, retros, MGM cross-lineage scaffold evolution, BH-FDR calibration, automatic spec-gaming genome slashing, and grounded 4-agent SAGE self-play                                                      |
+| governance    | ADRs, policies, approved lessons, lesson mining/promotion loop (ADR-0010), RefineAct runtime action guard, BFT-SpecGuard deterministic arbiter, and Architectural Immune System                                      |
+| intelligence  | Cost, adaptive compute router (default: `apply`, ADR-0014), multi-model ROI router with hard reviewer decorrelation, structural `<UNTRUSTED_DATA>` turn isolation, Dim-Factory escalation, and repository world model |
+| integrations  | GitHub (fenced `GhGithubWriter`, F10), tracker intake, CI, webhooks, deploy, PR lifecycle, native MCP JSON-RPC 2.0 server, and bidirectional A2A v1.0 SSE                                                           |
+| observability | Status, DORA, vitals, logs, traces, OTLP holdout compiler, per-model ROI attribution, and Control Plane Studio dashboard                                                                                            |
+| teams         | tmux sessions (a viewer only), team templates, agent recruiting, reaper                                                                                                                                             |
+| platform      | Doctor, setup, init, prep, upgrade, release, auth, A2A agent card, and cached run environments (`shipwright env`, ADR-0020)                                                                                         |
 
 Commands on the spec's don't-port list (§7.5) survive only as aliases or "removed" stubs that name
-the replacement. Code so far:
+the replacement. All 112 TypeScript CLI commands by context:
 
 | Context       | Commands in TypeScript (`src/`)                                                                                                      |
 | ------------- | ------------------------------------------------------------------------------------------------------------------------------------ |
 | platform      | `hello`, `env` (ADR-0020), `doctor`, `cleanup`, `prep`, `auth`, `agent-card` (A2A v1.0, ADR-0024), `changelog`, `release`, `setup`, `upgrade`, `docs`, `init`, `db` |
-| orchestration | `gates`, `breaker`, `budget`, `intake`, `pause`/`resume`/`paused`, `daemon`, `fleet`, `fix`, `remote`, `launchd`, `stall-detector`, `heartbeat`, `checkpoint`, `sre` (ADR-0027), Durability DST (ADR-0022) |
-| delivery      | `pipeline`, `pipeline-composer`, `loop`, `worktree`, `context`, `tournament`, `steward` (ADR-0017), `merge-train` (ADR-0027), `trust` (SLSA/in-toto Ed25519 + Sigstore OIDC, ADR-0021, ADR-0026) |
+| orchestration | `gates`, `breaker`, `budget`, `intake`, `pause`/`resume`/`paused`, `daemon`, `fleet`, `fix`, `remote`, `launchd`, `stall-detector`, `heartbeat`, `checkpoint`, `sre` (ADR-0027), queue stability (ADR-0030), Durability DST (ADR-0022) |
+| delivery      | `pipeline`, `pipeline-composer`, `loop`, `worktree`, `context`, `tournament`, `steward` (ADR-0017), `merge-train` (ADR-0027), `trust` (SLSA/in-toto Ed25519 + Sigstore OIDC, ADR-0021, ADR-0026), `twin` (ADR-0029), DecisionDiff / Claim DAG / Kill-First BOED (ADR-0030) |
 | planning      | `triage`, `decompose`, `acceptance` (ADR-0015), `spec-check` (with `--emit-properties`, ADR-0022), `lead` (ADR-0027), `pm`, `strategic` |
-| quality       | `scorecard`, `eval`, `bench`, `verify`, `proof`, `prove` (Z3 + Rattle/AnTT, ADR-0027, ADR-0028), `evidence`, `mutate`, `diff-verify`, `regression`, `architecture`, `review-rerun`, `redteam` (ADR-0023), `hygiene`, `testgen` |
-| learning      | `failure`, `memory`, `discovery`, `retro`, `optimize`, `feedback`, `evolve-harness` (Reflective Pareto & Temporal Failure Graph, ADR-0025), `immune` (ADR-0027) |
-| governance    | `governance` (`brief`, `check`, `list`, `propose`, `mine`, `reflect`, `promote`; ADR-0010), `oversight`                              |
-| intelligence  | `cost`, `route` (ADR-0014), `model-route` (multi-provider ROI & cross-family review, ADR-0026), `repomodel` (ADR-0016), `decide`, `predict`, `intelligence` |
+| quality       | `scorecard`, `eval`, `bench`, `verify`, `proof`, `prove` (Z3 + Rattle/AnTT + SpecGuard + PatchGuard 10-CVE, ADR-0027..0030), `evidence`, `mutate`, `diff-verify`, `regression`, `architecture`, `review-rerun`, `redteam` (ADR-0023), `hygiene`, `testgen` |
+| learning      | `failure`, `memory`, `discovery`, `retro`, `optimize`, `feedback`, `evolve-harness` (MGM + BH-FDR + slashing, ADR-0025, ADR-0029, ADR-0030), `self-play` (SAGE, ADR-0029), `immune` (ADR-0027) |
+| governance    | `governance` (`brief`, `check`, `list`, `propose`, `mine`, `reflect`, `promote`; ADR-0010), `guard` (RefineAct + BFT-SpecGuard, ADR-0029, ADR-0030), `oversight` |
+| intelligence  | `cost`, `route` (ADR-0014), `model-route` (multi-provider ROI & hard cross-family decorrelation, ADR-0026), `escalate` (Dim-Factory, ADR-0029), `repomodel` (ADR-0016), `decide`, `predict`, `intelligence` |
 | integrations  | `ci`, `checks`, `pr`, `connect`, `github-app`, `github`, `deploy`, `tracker`, `webhook`, `a2a`, `mcp-server` (native MCP JSON-RPC 2.0, ADR-0026), fenced `GhGithubWriter` (F10) |
 | observability | `status`, `vitals`, `dora`, `activity`, `ps`, `logs`, `trace`, `otel`, `stream`, `replay`, `instrument`, `dashboard`, `mission-control`, `public-dashboard`, `roi` (ADR-0024), `otel-compile` (ADR-0025) |
 | teams         | `session`, `recruit`, `reaper`                                                                                                       |
 
-All eleven bounded contexts are **100% migrated to strict TypeScript** (**100/100** legacy bash commands ported — **71** parity-green, **29** legacy bash scripts deleted, **0** bash commands remaining — plus **37** TypeScript-native commands = **108** registered CLI commands), enforced by `bun run arch` with **zero baselined AST findings** and tracked in [`docs/plans/port/progress.json`](plans/port/progress.json).
+All eleven bounded contexts are **100% migrated to strict TypeScript** (**100/100** legacy bash commands ported — **71** parity-green, **29** legacy bash scripts deleted, **0** bash commands remaining — plus **41** TypeScript-native commands = **112** registered CLI commands), enforced by `bun run arch` with **zero baselined AST findings** across all **26/26** hard-error rules and **0** Biome diagnostics, tracked in [`docs/plans/port/progress.json`](plans/port/progress.json).
 
 ## Layers and rules
 
@@ -81,29 +82,17 @@ The current import graph is generated: [`docs/reference/dependency-graph.md`](re
 | F8  | Tests use `createTestEnv()` paths, never the real home or environment                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                         | ast-grep                          |
 | F9  | No permission-bypass spelling (in one string, template or `+` chain of literals) and no GitHub token name in `src/` or `dashboard/` (tests, `adapters/github` and `adapters/agent/privilege-guard.ts` excepted). Only `adapters/agent/agent-sdk-runner.ts` imports the SDK as a value, and it has exactly one `query` call, after `assertAgentOptions`. A `query` call takes options that are an object literal whose `env:` is a literal or a call such as `agentEnv()`, with a literal `permissionMode`, or a variable that `assertAgentOptions()` checks. `assertAgentOptions()` allowlists option keys, reads own data properties only (no getters, symbols or non-plain prototypes), requires `permissionMode: "dontAsk"` and refuses GitHub tokens in the env, compared case-insensitively. The runner asserts a frozen copy and passes that same object to `query`. `agentEnv()` drops the tokens. Bash: bypass flags, and `claude` (bare, quoted, behind an absolute path, after `command` or a wrapper such as `timeout`/`gtimeout`, or as `"$CLAUDE_BIN"`) without `env -u GH_TOKEN -u GITHUB_TOKEN` before it (error, no baseline) | ast-grep, unit tests              |
 | F10 | `gh` write subcommands only in `src/adapters/github/gh-github-writer.ts`; GitHub App installation token minting only in `src/adapters/github/github-app-token.ts` (`F10-bash-curl-github-writes` is `error`, no baseline). Every GitHub/integration writer port method, concrete `*Writer` adapter, and run-scoped durability write enforces `(FenceToken, IdempotencyKey)` via `SideEffects` (`tools/arch/f10-fence-check.ts`). Bash (`F10-bash-github-writes` is `error`, zero baseline): no direct `gh` writes, `gh api` writes, or `git push`; remaining bash scripts route through `scripts/lib/gh-write.sh` (`GhGithubWriter` + `SideEffects`)                                                                                                                                                                                                                                                                                                                                                                                                                                                                                          | ast-grep, `f10-fence-check.ts`    |
-| F11 | Bash: no `eval`/`command eval`/`source /dev/stdin <<<` or `source /dev/stdin <<EOF` with an expansion (ratcheted); no `sh -c`, `"$SHELL" -c`, `/usr/local/bin/bash -c` (any directory), `python -c`, `node -e`/`-p`/`--eval=`, `perl -E`, a here-string or unquoted heredoc into a shell, `echo "$x" \| bash` (data piped into a shell), `xargs sh -c` with `{}` in the code, or `ssh host "cmd $x"` built from data (ratcheted); no download run as code piped into a shell or interpreter (`error`, no baseline); no `${{` in Bash (`error`, no baseline; CI YAML lives in `templates/ci/` and is scanned by `workflow-injection.ts`); no `grep -q` reading a pipe (SIGPIPE under pipefail; use `grep >/dev/null`, `error`, no baseline); no BSD `date -j` or `date -r <epoch>` outside `scripts/lib/compat.sh` (use its date helpers, `error`, no baseline)                                                                                                                                                                                                                                                                                | ast-grep (Bash), findings ratchet |
+| F11 | Bash: no `eval`/`command eval`/`source /dev/stdin <<<` or `source /dev/stdin <<EOF` with an expansion (`error`, zero baseline); no `sh -c`, `"$SHELL" -c`, `/usr/local/bin/bash -c` (any directory), `python -c`, `node -e`/`-p`/`--eval=`, `perl -E`, a here-string or unquoted heredoc into a shell, `echo "$x" \| bash` (data piped into a shell), `xargs sh -c` with `{}` in the code, or `ssh host "cmd $x"` built from data (`error`, zero baseline); no download run as code piped into a shell or interpreter (`error`, no baseline); no `${{` in Bash (`error`, no baseline; CI YAML lives in `templates/ci/` and is scanned by `workflow-injection.ts`); no `grep -q` reading a pipe (SIGPIPE under pipefail; use `grep >/dev/null`, `error`, no baseline); no BSD `date -j` or `date -r <epoch>` outside `scripts/lib/compat.sh` (use its date helpers, `error`, no baseline)                                                                                                                                                                                                                                                                                | ast-grep (Bash), zero baseline    |
 | F12 | Dashboard: browser bundle and server never import each other and neither imports `src/` (D1); `services/` is the bottom layer (D2); routes never import `server.ts` or each other (D3); no cycles (D4); processes are spawned only by allowlisted services (`error`, no baseline; aliases of `Bun`, `createRequire`, `import … from "bun"` and computed `require` included), and an allowlisted service's raw command runner (`defaultRunner` in `claims.ts`, `runArgv` in `subprocess-guards.ts`) is never imported or exported; no shell command built from request data (`dashboard-no-shell-from-data`, ADR-0007)                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                         | dependency-cruiser, ast-grep      |
 
 Bash rules cover `scripts/**/*.sh`, `scripts/sw`, `.claude/hooks`, `claude-code/hooks`,
 `completions/*.bash` and `install.sh`.
 
-**Ratchets.** Remaining legacy violations of F11 are counted per rule and file in
-[`findings-baseline.json`](../tools/arch/findings-baseline.json) by
-[`ast-scan.ts`](../tools/arch/ast-scan.ts), which runs every ast-grep rule over the files git knows
-(never a directory walk). Counts may only go down: a new file or a higher count fails, and so does a
-count that dropped without tightening the baseline. A rule that reaches zero keeps an empty entry,
-which fails the meta-test until the rule is promoted to `severity: error`. In CI,
-`--against origin/<base>` also fails when this baseline or `arch-baseline.json` gained an entry or a
-count against the merge base, so a baseline cannot be raised in the same PR that adds the debt. A rule
-key that the merge-base baseline has and HEAD lacks also fails (a rename or removal would launder its
-debt); a rule keeps its key, empty when it reaches zero.
-
-Remaining ratcheted rules and burn-down targets:
-
-| Rule                            | Owner      | Target                                                                            |
-| ------------------------------- | ---------- | --------------------------------------------------------------------------------- |
-| `F11-bash-no-eval-expansion`    | `delivery` | Zeroed when `scripts/sw-loop.sh` verification runner ports to TypeScript (Wave 2) |
-| `F11-bash-no-shell-c-expansion` | `delivery` | Zeroed when `scripts/sw-loop.sh` verification runner ports to TypeScript (Wave 2) |
+**Zero-baseline enforcement.** [`findings-baseline.json`](../tools/arch/findings-baseline.json) is
+`{}` and all **26/26** ast-grep rules run at `severity: error` with zero ratcheted rules pinned in
+[`meta.test.ts`](../tools/arch/meta.test.ts). [`ast-scan.ts`](../tools/arch/ast-scan.ts) scans
+every git-tracked file; in CI, `--against origin/<base>` ensures neither `findings-baseline.json`
+nor `arch-baseline.json` can ever grow against the merge base.
 
 **Meta-checks** ([`meta.test.ts`](../tools/arch/meta.test.ts),
 [`depcruise-rules.test.ts`](../tools/arch/depcruise-rules.test.ts)): every ast-grep rule has a rule
@@ -141,27 +130,27 @@ with [`arch-baseline.json`](../tools/arch/arch-baseline.json),
 [`tools/arch/workflow-injection.ts`](../tools/arch/workflow-injection.ts),
 [`tools/arch/workflow-fail-closed.ts`](../tools/arch/workflow-fail-closed.ts).
 
-## Claude access
+## Claude & multi-model access
 
-All Claude calls go through the `AgentRunner` port, implemented once in
-[`src/adapters/agent/`](../src/adapters/agent) on `@anthropic-ai/claude-agent-sdk` (pinned).
-`decide<T>` is one-shot, tool-less and schema-validated; `runTask` is agentic with an allowlist of
-tools. Untrusted text is passed only as delimited data. The child environment is built from an
-allowlist, so `GH_TOKEN` never reaches an agent. See ADR-0003. The bash agent launcher
-([`scripts/lib/agent-exec.sh`](../scripts/lib/agent-exec.sh)) uses the same allowlist. Its limits: the
-agent runs as the pipeline's own user, so same-user files (`~/.netrc`, gh and git config, keychain
-items the user can unlock) and, on Linux, the parent's `/proc/$PPID/environ` stay readable. Real
-isolation needs a separate user or a sandbox (the Wave 1c sandbox work, ADR-0006).
+All model calls go through the `AgentRunner` port in [`src/adapters/agent/`](../src/adapters/agent):
+`AgentSdkRunner` (`@anthropic-ai/claude-agent-sdk`, pinned), `MultiModelRouterRunner` (Anthropic,
+OpenAI, Google Gemini, local vLLM/Ollama with automatic 429/transient failover and hard reviewer
+model-family decorrelation), and `SandboxAgentRunner` (`docker`, `podman`, `bwrap`, plus Firecracker,
+gVisor, and Kata MicroVM profiles, ADR-0006 & ADR-0026). `decide<T>` is one-shot, tool-less and
+schema-validated; `runTask` is agentic with an explicit tool allowlist. Untrusted issue, PR, and
+comment text is isolated inside nonce-delimited `<UNTRUSTED_DATA>` user-turn envelopes
+(`untrusted-isolation.ts`). The child environment is built from an allowlist, so `GH_TOKEN` never
+reaches an agent (ADR-0003, F9).
 
 ## Deployment modes and durability
 
 One codebase, three modes; the mode is configuration (ADR-0005).
 
-| Mode             | Durability adapter                               | Services                                 | Lands  |
-| ---------------- | ------------------------------------------------ | ---------------------------------------- | ------ |
-| M1 local         | SQLite (`bun:sqlite`, in-process)                | none                                     | Wave 1 |
-| M2 server        | Postgres                                         | one Postgres                             | Wave 2 |
-| M3 multi-machine | Postgres; workers pull over outbound connections | the same Postgres, over TLS or Tailscale | Wave 2 |
+| Mode             | Durability adapter                               | Services                                 | Status  |
+| ---------------- | ------------------------------------------------ | ---------------------------------------- | ------- |
+| M1 local         | SQLite (`bun:sqlite`, in-process)                | none                                     | Shipped |
+| M2 server        | SQLite or Postgres + Control Plane Studio        | local daemon + dashboard                 | Shipped |
+| M3 multi-machine | Postgres; workers pull over outbound connections | shared PostgreSQL 16 over TLS/Tailscale  | Shipped |
 
 Run state goes through four ports in
 [`src/shared/kernel/durability.ts`](../src/shared/kernel/durability.ts), never through ad-hoc files:
@@ -175,21 +164,20 @@ Run state goes through four ports in
 Each claim increments the item's lease epoch, which is its fence token. Every journal append and
 every side effect checks it, so a machine that lost its lease can no longer write, push or comment.
 
-Every adapter must pass
-[`src/testing/contracts/durability-contract.ts`](../src/testing/contracts/durability-contract.ts).
-The in-memory fake and the M1 SQLite durability adapter (`src/adapters/durability/sqlite`, backing
-`$SHIPWRIGHT_STATE_DIR/durability.db`) both pass the contract suite, and TS state adapters
-(`route`, `verify`, `repomodel`, and fenced `steward` writes) run on it. The legacy Wave 0
-`EventLog` port runs [`event-log-contract.ts`](../src/testing/contracts/event-log-contract.ts) and
-has no production callers (ADR-0005). Postgres joins in Wave 2, nightly and on adapter changes.
+Every adapter passes
+[`src/testing/contracts/durability-contract.ts`](../src/testing/contracts/durability-contract.ts):
+the in-memory fake, M1 `SqliteDurability` (`src/adapters/durability/sqlite`, backing
+`$SHIPWRIGHT_STATE_DIR/durability.db`), and M3 `PostgresDurability` (`src/adapters/durability/postgres`,
+tested live against `postgres:16-alpine` on every push to `main` via `.github/workflows/m3-postgres-e2e.yml`).
 
-### Delivery loop (Wave 1, planned)
+### Delivery loop
 
-Stages and transitions are data in `delivery/domain`. A pure `decide(state, event) → Command` picks
-the next step: run a stage, perform a side effect, await a signal, sleep, or finish. The orchestrator
-interprets each command against the ports above. Gates are `awaitSignal('approve:<stage>')`; nothing
-is auto-approved. Because the domain is pure, an external engine could interpret the same commands
-later (ADR-0005).
+Stages and transitions are pure data in `delivery/domain` (`pipeline-machine.ts`, `task-dag.ts`,
+`kill-first-boed.ts`, `decision-diff.ts`, `claim-dag.ts`). A pure `decide(state, event) → Command`
+drives execution across the durability ports above, while `pipeline-stage-v6.ts` evaluates every PR
+diff through RefineAct, DecisionDiff silent-decision disclosure, JADE-1 Claim DAG blast-radius
+propagation, Kill-First BOED verification planning, and Dim-Factory risk calibration before
+rendering a signed `ProofReceipt`.
 
 ## Safety controls
 

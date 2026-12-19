@@ -92,6 +92,18 @@ streaming A2A v1.0 with multi-model ROI routing and speculative semantic merge t
 SRE triggers (`shipwright sre`), and live Level 5 Autonomy scorecards close the loop from
 production telemetry back into permanent regression coverage (0025, 0026, 0027).
 
+**v6.0 Beyond-the-Frontier & Formally Verified Safeguards (0028 to 0030).** Optional Anthropic
+Rattle/AnTT verification runs behind a process-isolated JSON-IPC bridge alongside live Z3 proofs
+(0028). Five grounded v6.0 pillars add cross-lineage MGM scaffold evolution, pure TypeScript AST +
+live Z3 spec synthesis, loopback HTTP production twins, RefineAct runtime action guards with
+SHA-256 browser proof, Dim-Factory 30-second Human Decision Briefs, and grounded 4-agent SAGE
+self-play (0029). Seven formally verified safeguards ported from `sethdford/ai-research` close
+vacuous proofs & contract weakening (SpecGuard), shallow security patches (PatchGuard 10-CVE Z3),
+undisclosed behavioral diff decisions (DecisionDiff), cascading proof invalidation (JADE-1 Claim
+DAG), correlated LLM peer juries (BFT-SpecGuard asymmetric deterministic veto), flat verification
+spend (Kill-First BOED), and multiple-testing/backlog instability (BH-FDR calibration, automatic
+spec-gaming slashing, and `μ > λ` queue stability) (0030).
+
 ## Format
 
     # NNNN. Title
