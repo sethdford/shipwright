@@ -494,8 +494,8 @@ async function proveLiveV5AutonomyWaves(tmpDir: string, env: Record<string, stri
   };
   assert(
     rCert.backend === "rattle" &&
-      (rCert.totalFunctions?.length ?? 0) === 3 &&
-      (rCert.contractCount ?? 0) >= 9,
+      (rCert.totalFunctions?.length ?? 0) >= 6 &&
+      (rCert.contractCount ?? 0) >= 12,
     `unexpected Rattle certificate: ${rattleOk.out}`,
   );
   const cheatPatch = join(tmpDir, "rattle-cheat.diff");

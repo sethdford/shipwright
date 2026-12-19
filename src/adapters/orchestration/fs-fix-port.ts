@@ -116,11 +116,10 @@ export class FsFixPort implements FixPort {
     writeFileSync(logPath, content, "utf8");
   }
 
-  private resolvePipelineBin(): string {
-    return (
-      findExecutableInPath("sw-pipeline.sh", this.env.PATH) ??
-      join(this.repoRoot, "scripts", "sw-pipeline.sh")
-    );
+  private resolvePipelineArgv(): readonly string[] {
+    const bin =
+      findExecutableInPath("shipwright", this.env.PATH) ?? join(this.repoRoot, "scripts", "sw");
+    return [bin, "pipeline"];
   }
 
   private async prepareFixBranch(repoPath: string, branchName: string): Promise<void> {
@@ -158,7 +157,7 @@ export class FsFixPort implements FixPort {
     const started = Date.now();
     await this.prepareFixBranch(repoPath, branchName);
     const argv = [
-      this.resolvePipelineBin(),
+      ...this.resolvePipelineArgv(),
       "start",
       "--goal",
       opts.goal,
