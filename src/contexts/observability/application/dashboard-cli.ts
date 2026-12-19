@@ -8,50 +8,143 @@ export interface DashboardCliIO {
 const HELP_TEXT = [
   "shipwright dashboard — Launch or manage the Shipwright web dashboard",
   "",
-  "USAGE: shipwright dashboard [start|stop|status|build|help] [--port <port>]",
+  "USAGE: shipwright dashboard [start|stop|status|build|help] [--port <port>] [--host <host>]",
   "",
   "COMMANDS:",
-  "  start    Start the Bun dashboard server",
+  "  start    Start the Bun dashboard server in the background",
   "  stop     Stop the running dashboard server",
   "  status   Show dashboard server status",
   "  build    Build dashboard frontend assets",
   "  help     Show this help message",
 ].join("\n");
 
+interface DashboardFlags {
+  readonly port: number;
+  readonly host: string;
+}
+
+function parseFlags(args: readonly string[], env: WorkspaceStore["env"]): DashboardFlags {
+  let port = Number(env.SHIPWRIGHT_DASHBOARD_PORT || "8767");
+  let host = env.SW_DASHBOARD_HOST || "127.0.0.1";
+  for (let i = 0; i < args.length; i++) {
+    const a = args[i];
+    if (a === "--port" && args[i + 1]) {
+      port = Number(args[++i]);
+    } else if (a === "--host" && args[i + 1]) {
+      host = args[++i] ?? host;
+    }
+  }
+  const safePort = Number.isInteger(port) && port > 0 && port <= 65535 ? port : 8767;
+  return { port: safePort, host };
+}
+
+async function resolvePackageRoot(ws: WorkspaceStore): Promise<string> {
+  if (ws.packageRoot && (await ws.exists(`${ws.packageRoot}/dashboard/server.ts`))) {
+    return ws.packageRoot;
+  }
+  return ws.cwd;
+}
+
+async function isPidAlive(ws: WorkspaceStore, pid: string): Promise<boolean> {
+  if (!/^\d+$/.test(pid)) return false;
+  const res = await ws.run(["kill", "-0", pid], { timeoutMs: 2_000 });
+  return res.exitCode === 0;
+}
+
+async function handleStatus(
+  ws: WorkspaceStore,
+  pidPath: string,
+  io: DashboardCliIO,
+): Promise<number> {
+  const pid = (await ws.readText(pidPath))?.trim();
+  if (!pid) {
+    io.out("Dashboard is not running.");
+    return 0;
+  }
+  if (await isPidAlive(ws, pid)) {
+    io.out(`Dashboard running (pid ${pid})`);
+    return 0;
+  }
+  await ws.remove(pidPath);
+  io.out("Dashboard is not running (cleared stale pidfile).");
+  return 0;
+}
+
+async function handleStop(
+  ws: WorkspaceStore,
+  pidPath: string,
+  io: DashboardCliIO,
+): Promise<number> {
+  const pid = (await ws.readText(pidPath))?.trim();
+  if (!pid) {
+    io.out("Dashboard is not running.");
+    return 0;
+  }
+  if (/^\d+$/.test(pid)) {
+    await ws.run(["kill", "-TERM", pid], { timeoutMs: 3_000 });
+  }
+  await ws.remove(pidPath);
+  io.out(`Dashboard stopped (pid ${pid}).`);
+  return 0;
+}
+
+async function handleStart(
+  args: readonly string[],
+  ws: WorkspaceStore,
+  pidPath: string,
+  io: DashboardCliIO,
+): Promise<number> {
+  const existing = (await ws.readText(pidPath))?.trim();
+  if (existing && (await isPidAlive(ws, existing))) {
+    io.out(`Dashboard is already running (pid ${existing}).`);
+    return 0;
+  }
+  const { port, host } = parseFlags(args, ws.env);
+  const pkgRoot = await resolvePackageRoot(ws);
+  const serverPath = `${pkgRoot}/dashboard/server.ts`;
+  if (!(await ws.exists(serverPath))) {
+    io.err(`Dashboard server not found at ${serverPath}`);
+    return 1;
+  }
+  if (!ws.spawnDetached) {
+    io.out(`Run \`bun ${serverPath} ${port}\` to launch the live dashboard server.`);
+    return 0;
+  }
+  const logPath = `${ws.home}/.shipwright/dashboard.log`;
+  const pid = await ws.spawnDetached(["bun", serverPath, String(port)], {
+    cwd: pkgRoot,
+    logPath,
+    env: { SHIPWRIGHT_DASHBOARD_PORT: String(port), SW_DASHBOARD_HOST: host },
+  });
+  await ws.writeText(pidPath, `${pid}\n`);
+  io.out(`Dashboard started at http://${host}:${port} (pid ${pid}, log: ${logPath})`);
+  return 0;
+}
+
 export async function runDashboardCli(
   args: readonly string[],
   ws: WorkspaceStore,
   io: DashboardCliIO,
 ): Promise<number> {
-  const cmd = args[0] ?? "status";
-  if (cmd === "help" || cmd === "--help" || cmd === "-h") {
+  const first = args[0];
+  const cmd = !first ? "status" : first.startsWith("--") ? "start" : first;
+  if (cmd === "help" || first === "--help" || first === "-h") {
     io.out(HELP_TEXT);
     return 0;
   }
   const pidPath = `${ws.home}/.shipwright/dashboard.pid`;
-  if (cmd === "status") {
-    const pid = (await ws.readText(pidPath))?.trim();
-    io.out(pid ? `Dashboard running (pid ${pid})` : "Dashboard is not running.");
-    return 0;
-  }
-  if (cmd === "stop") {
-    if (!(await ws.exists(pidPath))) {
-      io.out("Dashboard is not running.");
-      return 0;
-    }
-    await ws.remove(pidPath);
-    io.out("Dashboard stopped.");
-    return 0;
+  if (cmd === "status") return handleStatus(ws, pidPath, io);
+  if (cmd === "stop") return handleStop(ws, pidPath, io);
+  if (cmd === "start") {
+    const flagArgs = first && !first.startsWith("--") ? args.slice(1) : args;
+    return handleStart(flagArgs, ws, pidPath, io);
   }
   if (cmd === "build") {
-    const res = await ws.run(["bun", "run", "dashboard:build"]);
+    const pkgRoot = await resolvePackageRoot(ws);
+    const res = await ws.run(["bun", "run", "dashboard:prod"], { cwd: pkgRoot, timeoutMs: 60_000 });
     if (res.stdout) io.out(res.stdout.trim());
     if (res.exitCode !== 0 && res.stderr) io.err(res.stderr.trim());
     return res.exitCode;
-  }
-  if (cmd === "start") {
-    io.out("Run `bun dashboard/server.ts` to launch the live dashboard server.");
-    return 0;
   }
   io.err(`Unknown command: ${cmd}`);
   return 1;

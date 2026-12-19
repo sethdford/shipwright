@@ -1,7 +1,7 @@
 {
   "name": "shipwright-cli",
   "version": "6.0.0",
-  "description": "Orchestrate autonomous Claude Code agent teams in tmux",
+  "description": "The self-verifying autonomous software factory — 112 TypeScript CLI commands with live Z3/PatchGuard 10-CVE proofs, RefineAct guards, chaos twins, and signed SLSA ProofReceipts.",
   "bin": {
     "shipwright": "scripts/sw",
     "sw": "scripts/sw",
@@ -11,6 +11,9 @@
     "config/",
     "scripts/",
     "!scripts/*-test.sh",
+    "!scripts/lib/*-test.sh",
+    "!scripts/fixtures/",
+    "!scripts/ci/",
     "!scripts/build-release.sh",
     "!scripts/update-version.sh",
     "!scripts/install-remote.sh",
@@ -23,15 +26,30 @@
     "tmux/tmux.conf",
     "tmux/shipwright-overlay.conf",
     "dashboard/",
+    "!dashboard/**/*.test.ts",
+    "!dashboard/node_modules/",
+    "!dashboard/coverage/",
+    "!dashboard/vitest.config.ts",
+    "!dashboard/public/dist/*.map",
     "claude-code/",
     ".claude/agents/",
     ".claude/hooks/",
     "completions/",
     "docs/",
+    "!docs/superpowers/",
+    "!docs/plans/",
+    "!docs/tmux-research/",
+    "!docs/research/",
     "LICENSE",
-    "README.md"
+    "README.md",
+    "SECURITY.md"
   ],
+  "publishConfig": {
+    "access": "public"
+  },
   "scripts": {
+    "prepack": "bun run dashboard:prod",
+    "pack:verify": "bun tools/release/verify-npm-pack.ts",
     "postinstall": "node scripts/postinstall.mjs",
     "dashboard:build": "bun build dashboard/src/main.ts --target=browser --outdir=dashboard/public/dist --sourcemap=linked",
     "dashboard:watch": "bun build dashboard/src/main.ts --target=browser --outdir=dashboard/public/dist --sourcemap=linked --watch",
@@ -75,10 +93,19 @@
   "keywords": [
     "claude",
     "claude-code",
-    "tmux",
+    "agent-factory",
     "agent-teams",
     "autonomous",
+    "formal-verification",
+    "z3",
+    "slsa",
+    "mcp",
+    "a2a",
     "pipeline",
+    "dora",
+    "typescript",
+    "bun",
+    "tmux",
     "ai"
   ],
   "author": "Seth Ford",
@@ -86,6 +113,9 @@
   "repository": {
     "type": "git",
     "url": "https://github.com/sethdford/shipwright.git"
+  },
+  "bugs": {
+    "url": "https://github.com/sethdford/shipwright/issues"
   },
   "homepage": "https://sethdford.github.io/shipwright",
   "engines": {

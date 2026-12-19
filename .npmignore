@@ -1,5 +1,17 @@
-# Test scripts (not needed for runtime)
+# Test scripts & fixtures (not needed for runtime)
 scripts/*-test.sh
+scripts/lib/*-test.sh
+scripts/fixtures/
+scripts/ci/
+dashboard/**/*.test.ts
+dashboard/node_modules/
+dashboard/coverage/
+dashboard/vitest.config.ts
+dashboard/public/dist/*.map
+docs/superpowers/
+docs/plans/
+docs/tmux-research/
+docs/research/
 
 # Build & release tooling
 scripts/build-release.sh
