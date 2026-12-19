@@ -512,7 +512,7 @@
     "script": "sw-heartbeat.sh",
     "context": "observability",
     "parity": "scripts/sw-heartbeat-test.sh",
-    "status": "bash"
+    "status": "parity-green"
   },
   {
     "command": "checkpoint",

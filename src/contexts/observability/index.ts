@@ -1,6 +1,7 @@
 export { type ActivityOutcome, runActivity } from "./application/activity";
 export { type DashboardCliIO, runDashboardCli } from "./application/dashboard-cli";
 export { runDora } from "./application/dora";
+export { type HeartbeatIO, runHeartbeat } from "./application/heartbeat";
 export { type InstrumentIO, runInstrument } from "./application/instrument";
 export { type LogsOutput, runLogs } from "./application/logs";
 export { type MissionControlIO, runMissionControl } from "./application/mission-control";

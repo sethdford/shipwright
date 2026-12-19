@@ -616,6 +616,14 @@ EXIT CODES
   3  propose: already covered; reflect: nothing to do; promote: retired
 ```
 
+## `heartbeat`
+
+File-based agent heartbeat protocol — write, check, list, clear
+
+```text
+shipwright heartbeat <write|check|list|clear> [job-id] [options]
+```
+
 ## `hello`
 
 Print hello world (CLI smoke test)
