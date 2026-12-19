@@ -176,6 +176,18 @@ async function loadPrContext(state: PipelineState, ctx: StageContext) {
   return { artDir, headRes, diff, planRes, reviewRes, proofRes, testRes, riskRes, formalRes };
 }
 
+async function writeReceiptArtifacts(
+  artDir: string,
+  commitSha: string,
+  diff: string,
+  receipt: ProofReceipt,
+  ctx: StageContext,
+): Promise<void> {
+  await ctx.ports.artifacts.write(`${artDir}/proof-receipt.json`, JSON.stringify(receipt, null, 2));
+  const pcc = evaluatePipelinePcc({ commitSha, diff, receipt });
+  await ctx.ports.artifacts.write(`${artDir}/pcc-report.json`, JSON.stringify(pcc.report, null, 2));
+}
+
 async function buildReceiptAndPrBody(
   state: PipelineState,
   branch: string,
@@ -184,10 +196,11 @@ async function buildReceiptAndPrBody(
   const loaded = await loadPrContext(state, ctx);
   const team = resolveTeamPlan(state, ctx);
   const verdict = loaded.reviewRes.ok ? parseReviewVerdict(loaded.reviewRes.value) : null;
+  const commitSha = loaded.headRes.ok ? loaded.headRes.value : "";
   const receipt = makeProofReceipt({
     state,
     branch,
-    commitSha: loaded.headRes.ok ? loaded.headRes.value : "",
+    commitSha,
     diff: loaded.diff,
     testLog: loaded.testRes.ok ? loaded.testRes.value : "",
     team,
@@ -197,19 +210,7 @@ async function buildReceiptAndPrBody(
     formalProof: loaded.formalRes.ok ? parseFormalProofArtifact(loaded.formalRes.value) : undefined,
     ctx,
   });
-  await ctx.ports.artifacts.write(
-    `${loaded.artDir}/proof-receipt.json`,
-    JSON.stringify(receipt, null, 2),
-  );
-  const pcc = evaluatePipelinePcc({
-    commitSha: loaded.headRes.ok ? loaded.headRes.value : "",
-    diff: loaded.diff,
-    receipt,
-  });
-  await ctx.ports.artifacts.write(
-    `${loaded.artDir}/pcc-report.json`,
-    JSON.stringify(pcc.report, null, 2),
-  );
+  await writeReceiptArtifacts(loaded.artDir, commitSha, loaded.diff, receipt, ctx);
   const planSummary = loaded.planRes.ok
     ? loaded.planRes.value.split("\n").slice(0, 12).join("\n")
     : "";

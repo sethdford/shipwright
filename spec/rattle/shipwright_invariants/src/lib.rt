@@ -1,8 +1,8 @@
 #![targets("x86_64-linux")]
 
-// Shipwright v5.0 Core Safety Invariants — Reference Rattle Contracts.
-// Mirrors the live Z3 SMT-LIB2 theorems in src/contexts/quality/domain/formal-prover.ts
-// using Anthropic Rattle's dependent `requires` / `ensures` contract syntax.
+// Shipwright v7.0 Core Safety Invariants — Reference Rattle/AnTT Contracts (6/6 Z3 Parity).
+// Mirrors all 6 live Z3 SMT-LIB2 theorems in src/contexts/quality/domain/formal-prover-obligations.ts:
+// FENCE-001, BUDGET-001, TRUST-001, BREAKER-001, F10-001, and PCC-001.
 
 #[total]
 pub fn fenced_write(current_lease_epoch: u64, writer_fence_epoch: u64) -> bool
@@ -34,4 +34,41 @@ pub fn trust_tier_auto_merge_allowed(
     ensures blast_radius_bound { result ≡ true → diff_lines ≤ 150 }
 {
     !touches_protected_path && diff_lines <= 150 && mutation_kill_pct >= 80
+}
+
+#[total]
+pub fn breaker_monotonic_lockout(spent_cents: u64, delta_cents: u64, daily_cap_cents: u64) -> bool
+    requires { spent_cents ≥ daily_cap_cents }
+    ensures stays_tripped { result ≡ true }
+{
+    spent_cents + delta_cents >= daily_cap_cents
+}
+
+#[total]
+pub fn f10_side_effect_at_most_once(
+    already_recorded: u8,
+    writer_epoch: u64,
+    active_epoch: u64,
+) -> u8
+    requires { already_recorded ≤ 1 }
+    ensures at_most_once { already_recorded + result ≤ 1 }
+{
+    if already_recorded == 0 && writer_epoch >= active_epoch { 1 } else { 0 }
+}
+
+#[total]
+pub fn pcc_kernel_no_bypass(
+    g1_spec: bool,
+    g2_z3: bool,
+    g3_satisfix: bool,
+    g4_patchguard: bool,
+    g5_shadow: bool,
+    g6_mutation: bool,
+    g7_exception: bool,
+    g8_attestation: bool,
+) -> bool
+    ensures all_eight_required { result ≡ true → (g1_spec ∧ g2_z3 ∧ g3_satisfix ∧ g4_patchguard ∧ g5_shadow ∧ g6_mutation ∧ g7_exception ∧ g8_attestation) }
+    ensures no_single_bypass { (¬g1_spec ∨ ¬g2_z3 ∨ ¬g3_satisfix ∨ ¬g4_patchguard ∨ ¬g5_shadow ∨ ¬g6_mutation ∨ ¬g7_exception ∨ ¬g8_attestation) → result ≡ false }
+{
+    g1_spec && g2_z3 && g3_satisfix && g4_patchguard && g5_shadow && g6_mutation && g7_exception && g8_attestation
 }

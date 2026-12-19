@@ -65,4 +65,45 @@ describe("Rattle & AnTT formal prover domain", () => {
     );
     expect(cert.agentFeedback[0]).toContain("Proof-cheating detected");
   });
+
+  test("parses all 6 v7.0 #[total] invariants including BREAKER-001, F10-001, and PCC-001", () => {
+    const v7Source = [
+      '#! [targets("x86_64-linux")]',
+      "#[total]",
+      "pub fn fenced_write(a: u64, b: u64) -> bool",
+      "    requires { a > 0 }",
+      "    ensures e1 { result ≡ true }",
+      "{ true }",
+      "#[total]",
+      "pub fn budget_within_cap(a: u64, b: u64) -> bool",
+      "    ensures e2 { result ≡ true }",
+      "{ true }",
+      "#[total]",
+      "pub fn trust_tier_auto_merge_allowed(a: u32) -> bool",
+      "    ensures e3 { result ≡ true }",
+      "{ true }",
+      "#[total]",
+      "pub fn breaker_monotonic_lockout(a: u64) -> bool",
+      "    ensures stays_tripped { result ≡ true }",
+      "{ true }",
+      "#[total]",
+      "pub fn f10_side_effect_at_most_once(a: u8) -> u8",
+      "    ensures at_most_once { a + result ≤ 1 }",
+      "{ 0 }",
+      "#[total]",
+      "pub fn pcc_kernel_no_bypass(g1: bool) -> bool",
+      "    ensures all_eight_required { result ≡ g1 }",
+      "{ g1 }",
+    ].join("\n");
+    const parsed = parseRattleContracts(v7Source, "lib.rt");
+    expect(parsed.totalFunctions).toEqual([
+      "fenced_write",
+      "budget_within_cap",
+      "trust_tier_auto_merge_allowed",
+      "breaker_monotonic_lockout",
+      "f10_side_effect_at_most_once",
+      "pcc_kernel_no_bypass",
+    ]);
+    expect(parsed.clauses.length).toBe(7);
+  });
 });
