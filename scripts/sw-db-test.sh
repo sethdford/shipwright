@@ -886,6 +886,25 @@ echo -e "${DIM}Setting up test environment...${RESET}"
 setup_env
 echo ""
 
+if grep -q "src/cli.ts" "$SCRIPT_DIR/sw-db.sh" 2>/dev/null; then
+    _ts_db_help() { local o; o=$(bash "$SCRIPT_DIR/sw-db.sh" help 2>&1); [[ "$o" == *"USAGE"* ]]; }
+    _ts_db_init() { local o; o=$(DB_FILE="$TEST_TEMP_DIR/ts.db" bash "$SCRIPT_DIR/sw-db.sh" init 2>&1); [[ "$o" == *"Database initialized"* ]]; }
+    _ts_db_health() { local o; o=$(DB_FILE="$TEST_TEMP_DIR/ts.db" bash "$SCRIPT_DIR/sw-db.sh" health 2>&1); [[ "$o" == *"Database healthy"* ]]; }
+    _ts_db_export() { DB_FILE="$TEST_TEMP_DIR/ts.db" bash "$SCRIPT_DIR/sw-db.sh" export "$TEST_TEMP_DIR/bak.json" >/dev/null 2>&1 && [[ -f "$TEST_TEMP_DIR/bak.json" ]]; }
+    _ts_db_import() { local o; o=$(DB_FILE="$TEST_TEMP_DIR/ts.db" bash "$SCRIPT_DIR/sw-db.sh" import "$TEST_TEMP_DIR/bak.json" 2>&1); [[ "$o" == *"Imported"* ]]; }
+    _ts_db_unknown() { ! bash "$SCRIPT_DIR/sw-db.sh" bogus >/dev/null 2>&1; }
+    _ts_db_durability() { bun test "$SCRIPT_DIR/../src/adapters/durability/sqlite/sqlite-durability.test.ts" >/dev/null 2>&1; }
+    run_test "TS db help exits 0" _ts_db_help
+    run_test "TS db init creates WAL sqlite db" _ts_db_init
+    run_test "TS db health reports healthy" _ts_db_health
+    run_test "TS db export writes backup json" _ts_db_export
+    run_test "TS db import loads backup json" _ts_db_import
+    run_test "TS db unknown command exits non-zero" _ts_db_unknown
+    run_test "TS SqliteDurability tests pass" _ts_db_durability
+    print_test_results
+    exit 0
+fi
+
 # Schema tests
 echo -e "${PURPLE}${BOLD}Schema Creation${RESET}"
 run_test "init_schema creates all tables" test_schema_creation

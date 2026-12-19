@@ -42,6 +42,31 @@ async function readTagAndCommits(ws: WorkspaceStore) {
   return { fromTag, commits };
 }
 
+async function handleChangelogAction(
+  sub: string,
+  ws: WorkspaceStore,
+  io: PlatformIO,
+): Promise<number> {
+  const { fromTag, commits } = await readTagAndCommits(ws);
+  if (sub === "migrate") {
+    const breaking = commits.filter((c) => c.breaking);
+    io.out(
+      breaking.length === 0
+        ? "Migration guide: No breaking changes detected."
+        : `Migration guide (${breaking.length} breaking changes):\n${breaking.map((b) => `- ${b.subject}`).join("\n")}`,
+    );
+    return 0;
+  }
+  const bump = recommendBump(commits);
+  const nextVer = bumpVersion(fromTag, bump) ?? "v0.1.0";
+  io.out(
+    sub === "version"
+      ? `Current: ${fromTag}\nRecommended bump: ${bump}\nNext version: ${nextVer}`
+      : renderChangelogMarkdown(fromTag, nextVer, commits),
+  );
+  return 0;
+}
+
 export async function runChangelog(
   args: readonly string[],
   ws: WorkspaceStore,
@@ -58,29 +83,8 @@ export async function runChangelog(
     );
     return 0;
   }
-  if (sub === "generate" || sub === "preview") {
-    const { fromTag, commits } = await readTagAndCommits(ws);
-    const bump = recommendBump(commits);
-    const nextVer = bumpVersion(fromTag, bump) ?? "v0.1.0";
-    io.out(renderChangelogMarkdown(fromTag, nextVer, commits));
-    return 0;
-  }
-  if (sub === "version") {
-    const { fromTag, commits } = await readTagAndCommits(ws);
-    const bump = recommendBump(commits);
-    const nextVer = bumpVersion(fromTag, bump) ?? "v0.1.0";
-    io.out(`Current: ${fromTag}\nRecommended bump: ${bump}\nNext version: ${nextVer}`);
-    return 0;
-  }
-  if (sub === "migrate") {
-    const { commits } = await readTagAndCommits(ws);
-    const breaking = commits.filter((c) => c.breaking);
-    io.out(
-      breaking.length === 0
-        ? "Migration guide: No breaking changes detected."
-        : `Migration guide (${breaking.length} breaking changes):\n${breaking.map((b) => `- ${b.subject}`).join("\n")}`,
-    );
-    return 0;
+  if (sub === "generate" || sub === "preview" || sub === "version" || sub === "migrate") {
+    return handleChangelogAction(sub, ws, io);
   }
   io.err(`Unknown command: ${sub}`);
   return 1;

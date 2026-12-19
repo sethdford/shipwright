@@ -70,7 +70,7 @@ export async function runSetup(
   io.out(`  Repo: ${root} (${langs.join(", ")})`);
 
   io.out("PHASE 3: CONFIGURATION GENERATION");
-  await ws.mkdir(`${ws.home}/.shipwright`);
+  await ws.run(["mkdir", "-p", `${ws.home}/.shipwright`], { timeoutMs: 2_000 });
   io.out(`  ✓ Workspace ready (${skipDaemonPrompt ? "daemon prompt skipped" : "ready"})`);
 
   io.out("PHASE 4: VALIDATION");

@@ -18,8 +18,10 @@ import { contextCommand } from "./context";
 import { costCommand } from "./cost";
 import { daemonCommand } from "./daemon";
 import { dashboardCommand } from "./dashboard";
+import { dbCommand } from "./db";
 import { decomposeCommand } from "./decompose";
 import { diffVerifyCommand } from "./diff-verify";
+import { docsCommand } from "./docs";
 import { doctorCommand } from "./doctor";
 import { doraCommand } from "./dora";
 import { envCommand } from "./env";
@@ -37,6 +39,7 @@ import { heartbeatCommand } from "./heartbeat";
 import { helloCommand } from "./hello";
 import { hygieneCommand } from "./hygiene";
 import { immuneCommand } from "./immune";
+import { initCommand } from "./init";
 import { instrumentCommand } from "./instrument";
 import { intakeCommand } from "./intake";
 import { launchdCommand } from "./launchd";
@@ -183,6 +186,9 @@ export const commands: readonly Command[] = [
   releaseCommand,
   setupCommand,
   upgradeCommand,
+  docsCommand,
+  initCommand,
+  dbCommand,
 ];
 
 export function findCommand(
