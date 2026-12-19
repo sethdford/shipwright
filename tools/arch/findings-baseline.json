@@ -1,8 +1,4 @@
 {
-  "F11-bash-no-eval-expansion": {
-    "scripts/sw-loop.sh": 2
-  },
-  "F11-bash-no-shell-c-expansion": {
-    "scripts/sw-loop.sh": 2
-  }
+  "F11-bash-no-eval-expansion": {},
+  "F11-bash-no-shell-c-expansion": {}
 }

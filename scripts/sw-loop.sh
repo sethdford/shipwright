@@ -967,17 +967,12 @@ run_test_gate() {
         TEST_LOG_FILE="$test_log"
         echo -e "  ${DIM}Running ${test_mode} tests...${RESET}"
 
-        local test_wrapper="$active_test_cmd"
-        if command -v timeout >/dev/null 2>&1; then
-            test_wrapper="timeout ${test_timeout} bash -c $(printf '%q' "$active_test_cmd")"
-        elif command -v gtimeout >/dev/null 2>&1; then
-            test_wrapper="gtimeout ${test_timeout} bash -c $(printf '%q' "$active_test_cmd")"
-        fi
-
-        local start_ts exit_code=0
-        start_ts=$(date +%s)
+        local -a test_argv=(); read -r -a test_argv <<< "$active_test_cmd"
+        local _to=""; command -v timeout >/dev/null 2>&1 && _to="timeout" || { command -v gtimeout >/dev/null 2>&1 && _to="gtimeout"; }
+        local -a run_argv=(${_to:+"$_to" "$test_timeout"} "${test_argv[@]}")
+        local start_ts exit_code=0; start_ts=$(date +%s)
         # FAIL_LOG_LINES: the differential gate needs every failing suite's full log (#8633).
-        FAIL_LOG_LINES=100000 sw_test_gate_env bash -c "$test_wrapper" > "$test_log" 2>&1 || exit_code=$?
+        FAIL_LOG_LINES=100000 sw_test_gate_env "${run_argv[@]}" > "$test_log" 2>&1 || exit_code=$?
         local duration=$(( $(date +%s) - start_ts ))
 
         if [[ "$exit_code" -ne 0 ]]; then
@@ -1005,23 +1000,17 @@ run_test_gate() {
     for extra_cmd in "${all_extra[@]+"${all_extra[@]}"}"; do
         [[ -z "$extra_cmd" ]] && continue
         local extra_log="${LOG_DIR}/tests-extra-iter-${ITERATION}.log"
-        # A test created during this loop has no counterpart on the base commit (#8633).
         local tg_eligible=1 _mid
         for _mid in "${mid_build_cmds[@]+"${mid_build_cmds[@]}"}"; do
             [[ "$_mid" == "$extra_cmd" ]] && tg_eligible=0
         done
         echo -e "  ${DIM}Running additional: ${extra_cmd}${RESET}"
 
-        local extra_wrapper="$extra_cmd"
-        if command -v timeout >/dev/null 2>&1; then
-            extra_wrapper="timeout ${test_timeout} bash -c $(printf '%q' "$extra_cmd")"
-        elif command -v gtimeout >/dev/null 2>&1; then
-            extra_wrapper="gtimeout ${test_timeout} bash -c $(printf '%q' "$extra_cmd")"
-        fi
-
-        local start_ts exit_code=0
-        start_ts=$(date +%s)
-        FAIL_LOG_LINES=100000 sw_test_gate_env bash -c "$extra_wrapper" > "$extra_log" 2>&1 || exit_code=$?
+        local -a extra_argv=(); read -r -a extra_argv <<< "$extra_cmd"
+        local _eto=""; command -v timeout >/dev/null 2>&1 && _eto="timeout" || { command -v gtimeout >/dev/null 2>&1 && _eto="gtimeout"; }
+        local -a extra_run_argv=(${_eto:+"$_eto" "$test_timeout"} "${extra_argv[@]}")
+        local start_ts exit_code=0; start_ts=$(date +%s)
+        FAIL_LOG_LINES=100000 sw_test_gate_env "${extra_run_argv[@]}" > "$extra_log" 2>&1 || exit_code=$?
         local duration=$(( $(date +%s) - start_ts ))
 
         if [[ "$exit_code" -ne 0 ]]; then
@@ -2355,13 +2344,13 @@ ${GOAL}"
             local verification_passed=true
 
             # 1. Re-run ALL test commands to double-check
-            local recheck_log="${LOG_DIR}/verification-iter-${ITERATION}.log"
+            local recheck_log="${LOG_DIR}/verification-iter-${ITERATION}.log"; local -a _vg_argv=()
             if [[ -n "$TEST_CMD" ]]; then
-                ( sw_test_gate_scrub && eval "$TEST_CMD" ) > "$recheck_log" 2>&1 || verification_passed=false
+                read -r -a _vg_argv <<< "$TEST_CMD"; ( sw_test_gate_scrub && "${_vg_argv[@]}" ) > "$recheck_log" 2>&1 || verification_passed=false
             fi
             for _vg_cmd in "${ADDITIONAL_TEST_CMDS[@]+"${ADDITIONAL_TEST_CMDS[@]}"}"; do
                 [[ -z "$_vg_cmd" ]] && continue
-                ( sw_test_gate_scrub && eval "$_vg_cmd" ) >> "$recheck_log" 2>&1 || verification_passed=false
+                read -r -a _vg_argv <<< "$_vg_cmd"; ( sw_test_gate_scrub && "${_vg_argv[@]}" ) >> "$recheck_log" 2>&1 || verification_passed=false
             done
 
             # 2. Check for uncommitted changes (quality gate)
