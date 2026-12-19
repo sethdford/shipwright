@@ -644,6 +644,14 @@ Repository organization, naming, dead-code, dependency, and platform-refactor au
 shipwright hygiene <report|structure|naming|dead-code|dependencies|platform-refactor|help>
 ```
 
+## `immune`
+
+Anti-Entropy Architectural Immune System — mine prose rules to ast-grep & score repo entropy
+
+```text
+shipwright immune <entropy|scan|synthesize-rule> [--file PATH] [--id ID --pattern PAT --message MSG] [--json]
+```
+
 ## `instrument`
 
 Record structured pipeline instrumentation runs, stage timings, and metrics

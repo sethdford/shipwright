@@ -33,6 +33,7 @@ import { githubAppCommand } from "./github-app";
 import { governanceCommand } from "./governance";
 import { helloCommand } from "./hello";
 import { hygieneCommand } from "./hygiene";
+import { immuneCommand } from "./immune";
 import { instrumentCommand } from "./instrument";
 import { intakeCommand } from "./intake";
 import { launchdCommand } from "./launchd";
@@ -167,6 +168,7 @@ export const commands: readonly Command[] = [
   proveCommand,
   sreCommand,
   leadCommand,
+  immuneCommand,
 ];
 
 export function findCommand(

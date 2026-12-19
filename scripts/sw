@@ -567,9 +567,7 @@ main() {
         paused) run_ts paused "$@" ;;
         budget) run_ts budget "$@" ;;
         intake) run_ts intake "$@" ;;
-        gates)
-            run_ts gates "$@"
-            ;;
+        gates) run_ts gates "$@" ;;
         failure) run_ts failure "$@" ;;
         scorecard) run_ts scorecard "$@" ;;
         eval) run_ts eval "$@" ;;
@@ -597,6 +595,7 @@ main() {
         prove) run_ts prove "$@" ;;
         sre) run_ts sre "$@" ;;
         lead|spec-sync) run_ts lead "$@" ;;
+        immune) run_ts immune "$@" ;;
         otel-compile) run_ts otel-compile "$@" ;;
         *)
             error "Unknown command: ${cmd}"
