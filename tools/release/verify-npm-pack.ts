@@ -117,18 +117,23 @@ async function verifyDashboardLifecycle(
     assert(bundleRes.status === 200, `/dist/main.js returned ${bundleRes.status}`);
     const v6Res = await fetch(`${base}/api/frontier/v6`);
     assert(v6Res.status === 200, `/api/frontier/v6 returned ${v6Res.status}`);
-    const v6Json = (await v6Res.json()) as { version?: string; scorePct?: number };
-    const majorMinor = version.split(".").slice(0, 2).join(".");
+    const v7Res = await fetch(`${base}/api/frontier/v7`);
+    assert(v7Res.status === 200, `/api/frontier/v7 returned ${v7Res.status}`);
+    const v7Json = (await v7Res.json()) as {
+      version?: string;
+      z3Theorems?: number;
+      pccGates?: number;
+    };
     assert(
-      v6Json.version === version || v6Json.version === majorMinor,
-      `Expected /api/frontier/v6 version ${majorMinor}, got ${v6Json.version}`,
+      v7Json.version === version && v7Json.z3Theorems === 6 && v7Json.pccGates === 8,
+      `Expected /api/frontier/v7 ${version} (6 Z3, 8 PCC), got ${JSON.stringify(v7Json)}`,
     );
     const cardRes = await fetch(`${base}/.well-known/agent.json`);
     assert(cardRes.status === 200, `/.well-known/agent.json returned ${cardRes.status}`);
     const st = runCmd(bin, ["dashboard", "status"], { cwd, env });
     assert(st.exitCode === 0 && st.stdout.includes("running"), `Unexpected status: ${st.stdout}`);
     console.log(
-      `✓ Packaged dashboard E2E green (port ${port}: /api/health, /dist/main.js, /api/frontier/v6, agent.json)`,
+      `✓ Packaged dashboard E2E green (port ${port}: /api/health, /dist/main.js, /api/frontier/v6, /api/frontier/v7, agent.json)`,
     );
   } finally {
     const stopped = runCmd(bin, ["dashboard", "stop"], { cwd, env });
@@ -149,7 +154,7 @@ function verifyInstalledCli(
   assert(prove.exitCode === 0, `prove --all failed: ${prove.stderr}`);
   const proveJson = JSON.parse(prove.stdout) as { verdict?: string; proved?: number };
   assert(
-    proveJson.verdict === "proved" && (proveJson.proved ?? 0) >= 5,
+    proveJson.verdict === "proved" && (proveJson.proved ?? 0) >= 6,
     `Unexpected prove: ${prove.stdout}`,
   );
 

@@ -5,7 +5,7 @@
 # ╚═══════════════════════════════════════════════════════════════════════════╝
 set -euo pipefail
 
-VERSION="6.0.1"
+VERSION="7.0.0"
 
 # Resolve symlinks (required for npm global install where bin/ symlinks to node_modules/)
 SOURCE="${BASH_SOURCE[0]}"
@@ -418,15 +418,9 @@ main() {
         github-app)
             run_ts github-app "$@"
             ;;
-        decompose)
-            run_ts decompose "$@"
-            ;;
-        discovery)
-            run_ts discovery "$@"
-            ;;
-        context)
-            run_ts context "$@"
-            ;;
+        decompose) run_ts decompose "$@" ;;
+        discovery) run_ts discovery "$@" ;;
+        context) run_ts context "$@" ;;
         trace) run_ts trace "$@" ;;
         pr) run_ts pr "$@" ;;
         widgets) retired_command "widgets" "shipwright dashboard" ;;
@@ -446,6 +440,7 @@ main() {
         testgen) run_ts testgen "$@" ;;
         shadow) run_ts shadow "$@" ;;
         pcc) run_ts pcc "$@" ;;
+        canary) run_ts canary "$@" ;;
         e2e) retired_command "e2e" "shipwright evaluate / shipwright pipeline" ;;
         security-audit|audit) retired_command "security-audit" "shipwright evaluate" ;;
         help|--help|-h)

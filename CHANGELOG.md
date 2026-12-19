@@ -7,6 +7,21 @@ Versioning follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ---
 
+## [7.0.0] — 2026-12-19
+
+Shipwright 7.0 introduces the **Zero-Human-Code-Review, Proof-Carrying Autonomous Software Factory (ADR-0031)** across 6 new CLI primitives, a `< 250`-LOC Trusted Computing Base merge kernel verified by a 6th live Z3 theorem (`PCC-001`), a `GET /api/frontier/v7` Control Plane scorecard, and a 10-stage live zero-API-key `shipwright demo`.
+
+### Features
+
+- **Pillar 1 — Intent-to-Formal-Spec Z3 Compiler (`shipwright spec`)** ([#9009](https://github.com/sethdford/shipwright/pull/9009)): compiles Markdown requirements into `REQ-NNN` atoms, generates QF_LIA SMT-LIB2 with `:produce-unsat-cores true`, runs live `z3 -in` to prove satisfiability or report exact contradicting `REQ-NNN` unsat cores (`exit 2`), and surfaces missing security/SLO boundary questions.
+- **Pillar 2 — SatisFix 100% Requirement Traceability Gate (`shipwright satisfix`)** ([#9009](https://github.com/sethdford/shipwright/pull/9009)): enforces 100% `REQ-NNN` binding to passing verification artifacts and scans diffs for satisficing shortcuts (skipped tests, tautological assertions, stubs, deferred throws, lint suppressions).
+- **Pillar 3 — Spec-First Review-by-Exception Policy (`shipwright exception`)** ([#9009](https://github.com/sethdford/shipwright/pull/9009)): classifies diffs into `implementation`, `specification`, `verification_kernel`, and `irreversible_side_effect`, authorizing `zero_human_review` for pure implementation changes while routing spec/TCB/boundary changes to human review.
+- **Pillar 4 — Differential Production-Traffic Shadow Twin & Invariant Miner (`shipwright shadow`)** ([#9010](https://github.com/sethdford/shipwright/pull/9010)): mines endpoint status, JSON key schema, and p99 latency invariants from recorded traffic and replays baseline vs. candidate via F5 `FetchShadowHttpAdapter`, blocking any unintended behavioral drift.
+- **Pillar 5 — Self-Verified `< 250`-LOC Proof-Carrying Merge Kernel (`shipwright pcc`) + Z3 `PCC-001`** ([#9010](https://github.com/sethdford/shipwright/pull/9010)): zero-dependency `246`-LOC TCB kernel verifying all 8 proof gates (`G1_FORMAL_SPEC`–`G8_SIGNED_RECEIPT`), mathematically proved bypass-free by the 6th live Z3 theorem (`PCC-001: pcc-kernel-no-bypass`, `6/6` proved).
+- **Pillar 6 — Progressive Canary Rollout & Auto-Invariant Compiler (`shipwright canary`), `GET /api/frontier/v7`, 10-Stage `shipwright demo`, ADR-0031 & Starlight Guide**: advances verified changes `1% → 10% → 50% → 100%` and automatically rolls back on SLO breach while emitting a permanent `@smt-invariant` + holdout directive.
+
+---
+
 ## [6.0.1] — 2026-12-19
 
 ### Features & Hardening

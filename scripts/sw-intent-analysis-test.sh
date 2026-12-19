@@ -11,7 +11,7 @@ sw_test_isolate
 source "${SCRIPT_DIR}/lib/helpers.sh"
 source "${SCRIPT_DIR}/lib/intent-analysis.sh"
 
-VERSION="6.0.1"
+VERSION="7.0.0"
 
 # ─── Test Counters ──────────────────────────────────────────────
 TESTS_PASSED=0

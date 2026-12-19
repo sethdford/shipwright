@@ -1,5 +1,6 @@
 export type { EarlyStopReport } from "./application/adaptive";
 export type { AttemptResult, TournamentRequest } from "./application/attempts";
+export * from "./application/canary";
 export { type CheckpointIO, runCheckpoint } from "./application/checkpoint";
 export { type ContextIO, runContextEngine } from "./application/context-engine";
 export {
@@ -155,6 +156,7 @@ export type {
   StageId,
   StageStatus,
 } from "./domain/pipeline-types";
+export * from "./domain/progressive-canary";
 export * from "./domain/proof-attestation";
 export {
   auditDiffIntegrity,

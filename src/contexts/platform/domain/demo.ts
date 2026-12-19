@@ -25,18 +25,22 @@ export interface DemoReport {
 }
 
 export const DEMO_HELP_TEXT = [
-  "shipwright demo — Zero-setup live E2E proof of Shipwright v6.0 (no API key required)",
+  "shipwright demo — Zero-setup live E2E proof of Shipwright v7.0 (no API key required)",
   "",
   "USAGE",
   "  shipwright demo [--json] [--help]",
   "",
   "STAGES EXECUTED LIVE",
-  "  1. Z3 Formal Prover         Prove 5/5 built-in concurrency & safety theorems",
+  "  1. Z3 Formal Prover         Prove 6/6 built-in safety theorems (incl. PCC-001)",
   "  2. PatchGuard 10-CVE        Catch & block a synthetic CVE-2007-4559 path traversal",
   "  3. RefineAct Action Guard   Block destructive delete of .github/workflows/ci.yml",
   "  4. BFT-SpecGuard Arbiter    Deterministic Z3 failure vetoes 5/5 LLM approvals",
   "  5. Dim-Factory Escalation   Verify zero-touch auto-merge risk scoring",
   "  6. A2A v1.0 & Native MCP    Verify signed Agent Card + MCP 2025-03-26 tools",
+  "  7. v7 Spec Z3 Compiler      Prove Z3 unsat-core catches contradictory requirements",
+  "  8. v7 SatisFix Gate         Verify 100% REQ-NNN requirement-to-proof traceability",
+  "  9. v7 <250-LOC PCC Kernel   Authorize ALLOW_ZERO_HUMAN_MERGE across all 8 proof gates",
+  " 10. v7 Progressive Canary    Advance healthy 1%->10% & rollback breach to @smt-invariant",
 ].join("\n");
 
 export function parseDemoArgs(args: readonly string[]): DemoOptions {
@@ -62,7 +66,7 @@ export function buildDemoReport(stages: readonly DemoStageResult[]): DemoReport 
 export function renderDemoReport(report: DemoReport): string {
   const lines: string[] = [
     "",
-    "  Shipwright v6.0 — Live Zero-Setup Self-Verification Demo",
+    "  Shipwright v7.0 — Live Zero-Setup Proof-Carrying Demo",
     "  ════════════════════════════════════════════════════════",
   ];
   for (const s of report.stages) {
