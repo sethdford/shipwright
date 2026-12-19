@@ -745,7 +745,7 @@ Most commands are bash. The dashboard server and the commands routed through `ru
 | `scripts/sw-db-test.sh` | 1008 | SQLite Persistence Layer Test Suite |
 | `scripts/sw-decide-test.sh` | 522 | Unit tests for the Autonomous Decision Engine |
 | `scripts/sw-decompose-test.sh` | 221 | Intelligent Issue Decomposition tests |
-| `scripts/sw-discovery-test.sh` | 269 | Cross-Pipeline Real-Time Learning tests |
+| `scripts/sw-discovery-test.sh` | 233 | Cross-Pipeline Real-Time Learning tests |
 | `scripts/sw-docs-test.sh` | 785 | Validate documentation keeper, AUTO sections, |
 | `scripts/sw-doctor-test.sh` | 352 | Validate setup diagnostics |
 | `scripts/sw-dod-scorecard-test.sh` | 435 | Machine-Verifiable DoD Scorecard Tests |
@@ -770,7 +770,7 @@ Most commands are bash. The dashboard server and the commands routed through `ru
 | `scripts/sw-init-test.sh` | 657 | E2E validation of init/setup flow |
 | `scripts/sw-instrument-test.sh` | 173 | Pipeline instrumentation & feedback loops |
 | `scripts/sw-integration-claude-test.sh` | 116 | Budget-limited real Claude smoke |
-| `scripts/sw-intelligence-test.sh` | 539 | Unit tests for intelligence core |
+| `scripts/sw-intelligence-test.sh` | 573 | Unit tests for intelligence core |
 | `scripts/sw-intent-analysis-test.sh` | 445 | Test suite for intent analysis module |
 | `scripts/sw-launchd-test.sh` | 903 | Validate service management on |
 | `scripts/sw-lib-acceptance-tests-test.sh` | 302 | spec-first acceptance (ADR-0015) |
@@ -827,11 +827,11 @@ Most commands are bash. The dashboard server and the commands routed through `ru
 | `scripts/sw-pipeline-test.sh` | 1986 | E2E validation invoking the REAL pipeline |
 | `scripts/sw-pipeline-trust-boundaries-test.sh` | 367 |  |
 | `scripts/sw-pipeline-vitals-test.sh` | 164 | Validate pipeline health scoring |
-| `scripts/sw-pm-test.sh` | 226 | Autonomous PM Agent test suite |
+| `scripts/sw-pm-test.sh` | 127 | Autonomous PM Agent test suite |
 | `scripts/sw-policy-e2e-test.sh` | 291 | Verify config/policy.json is honored |
 | `scripts/sw-policy-learner-test.sh` | 361 | Policy Learner Test Suite |
 | `scripts/sw-pr-lifecycle-test.sh` | 220 | Validate autonomous PR management |
-| `scripts/sw-predictive-test.sh` | 694 | Unit tests for predictive intelligence |
+| `scripts/sw-predictive-test.sh` | 731 | Unit tests for predictive intelligence |
 | `scripts/sw-prep-test.sh` | 639 | Validate repo preparation |
 | `scripts/sw-process-reward-test.sh` | 254 | Process Reward Model Test Suite |
 | `scripts/sw-ps-test.sh` | 214 | Validate agent process status display |
@@ -857,7 +857,7 @@ Most commands are bash. The dashboard server and the commands routed through `ru
 | `scripts/sw-spec-pipeline-test.sh` | 466 | Spec-Driven Pipeline Stages Test Suite |
 | `scripts/sw-stall-detector-test.sh` | 370 | Validate stall detection and abort |
 | `scripts/sw-status-test.sh` | 295 | Validate status dashboard and --json output |
-| `scripts/sw-strategic-test.sh` | 221 | Validate strategic intelligence agent |
+| `scripts/sw-strategic-test.sh` | 225 | Validate strategic intelligence agent |
 | `scripts/sw-stream-test.sh` | 141 | Live terminal output streaming |
 | `scripts/sw-test-all-test.sh` | 78 | named test files (the acceptance stage's per-file run) |
 | `scripts/sw-test-holdout-test.sh` | 216 | Test Holdout System Test Suite |
