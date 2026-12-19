@@ -3,6 +3,12 @@ export { type MineRequest, type MineResult, mineHoldout } from "./application/be
 export { type BenchReport, buildBenchReport, type TaskLine } from "./application/bench/report";
 export { type RunRequest, type RunSummary, runBenchmark } from "./application/bench/run";
 export { type OracleCheck, oracleOk, validateTask } from "./application/bench/validate";
+export {
+  type BrowserHttpProbePort,
+  type BrowserHttpProbeResult,
+  type BrowserProofIO,
+  runBrowserProof,
+} from "./application/browser-proof";
 export { CANDIDATE_TITLE, candidateVerifier } from "./application/candidate-verifier";
 export {
   CRITIC_CHECKS,
@@ -56,17 +62,9 @@ export type { ArchitecturePort } from "./architecture-ports";
 export type { DiffVerifyIO, DiffVerifyPort } from "./diff-verify-ports";
 export type { ArchitectureModel, ArchitectureViolation, RepoSnapshot } from "./domain/architecture";
 export * from "./domain/bench";
+export * from "./domain/browser-proof";
 export type { Calibration } from "./domain/calibration";
-export {
-  type ChangeSignals,
-  type ChangeSummary,
-  extractFeatures,
-  FEATURES,
-  type Feature,
-  type FeatureVector,
-  type FileChange,
-  NO_SIGNALS,
-} from "./domain/change-features";
+export * from "./domain/change-features";
 export {
   type BudgetCaps,
   type BudgetReservation,

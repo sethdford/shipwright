@@ -37,6 +37,7 @@ import type { CleanupPort, DoctorPort, EnvPorts, HygienePort } from "../contexts
 import type {
   ArchitecturePort,
   BenchFactory,
+  BrowserHttpProbePort,
   DiffVerifyPort,
   EvidencePort,
   MutationPort,
@@ -164,6 +165,8 @@ export interface CommandContext {
   readonly a2a: () => A2AClientPort;
   /** Ephemeral production-twin sandbox & chaos replay runtime for `shipwright twin`. */
   readonly twin: () => TwinRuntimePort;
+  /** Live behavioral/DOM HTTP probe with SHA-256 evidence digest for `shipwright proof browser`. */
+  readonly browserProbe: () => BrowserHttpProbePort;
 }
 
 /** Metadata is the single source for help text and docs/reference/cli.md. */

@@ -117,6 +117,24 @@ export interface HarnessPorts {
   readonly oversight?: import("../contexts/quality").OversightPort;
   readonly workspace?: WorkspaceStore;
   readonly a2a?: import("../contexts/integrations").A2AClientPort;
+  readonly twin?: import("../contexts/delivery").TwinRuntimePort;
+  readonly browserProbe?: import("../contexts/quality").BrowserHttpProbePort;
+}
+
+function frontierPorts(ports: HarnessPorts) {
+  return {
+    trust: given(ports.trust, "trust ports"),
+    redteam: given(ports.redteam, "redteam ports"),
+    retro: given(ports.retro, "retro ports"),
+    optimize: given(ports.optimize, "optimize ports"),
+    hygiene: given(ports.hygiene, "hygiene ports"),
+    testgen: given(ports.testgen, "testgen ports"),
+    oversight: given(ports.oversight, "oversight ports"),
+    workspace: given(ports.workspace, "workspace store"),
+    a2a: given(ports.a2a, "a2a ports"),
+    twin: given(ports.twin, "twin runtime"),
+    browserProbe: given(ports.browserProbe, "browser HTTP probe"),
+  };
 }
 
 function extraPorts(ports: HarnessPorts) {
@@ -147,15 +165,7 @@ function extraPorts(ports: HarnessPorts) {
     reviewRerun: given(ports.reviewRerun, "review-rerun ports"),
     regression: given(ports.regression, "regression ports"),
     architecture: given(ports.architecture, "architecture ports"),
-    trust: given(ports.trust, "trust ports"),
-    redteam: given(ports.redteam, "redteam ports"),
-    retro: given(ports.retro, "retro ports"),
-    optimize: given(ports.optimize, "optimize ports"),
-    hygiene: given(ports.hygiene, "hygiene ports"),
-    testgen: given(ports.testgen, "testgen ports"),
-    oversight: given(ports.oversight, "oversight ports"),
-    workspace: given(ports.workspace, "workspace store"),
-    a2a: given(ports.a2a, "a2a ports"),
+    ...frontierPorts(ports),
   };
 }
 

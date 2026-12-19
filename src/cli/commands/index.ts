@@ -39,6 +39,7 @@ import { gatesCommand } from "./gates";
 import { githubCommand } from "./github";
 import { githubAppCommand } from "./github-app";
 import { governanceCommand } from "./governance";
+import { guardCommand } from "./guard";
 import { heartbeatCommand } from "./heartbeat";
 import { helloCommand } from "./hello";
 import { hygieneCommand } from "./hygiene";
@@ -195,6 +196,7 @@ export const commands: readonly Command[] = [
   immuneCommand,
   mergeTrainCommand,
   twinCommand,
+  guardCommand,
   heartbeatCommand,
   checkpointCommand,
   changelogCommand,
