@@ -9,78 +9,20 @@ import type { FleetState, View, InsightsData, FailurePattern, Decision, PatrolFi
 
 function fetchInsightsData(): void {
   const cache = store.get("insightsCache");
-  if (cache) {
-    renderInsightsTab(cache);
-    return;
-  }
-
+  if (cache) { renderInsightsTab(cache); return; }
   const panel = document.getElementById("panel-insights");
-  if (panel)
-    panel.innerHTML =
-      '<div class="empty-state"><p>Loading insights...</p></div>';
-
-  const results: InsightsData = {
-    patterns: null,
-    decisions: null,
-    patrol: null,
-    heatmap: null,
-    globalLearnings: null,
-  };
-  let pending = 5;
-
-  function checkDone() {
-    pending--;
-    if (pending <= 0) {
-      store.set("insightsCache", results);
-      renderInsightsTab(results);
-    }
-  }
-
-  api
-    .fetchPatterns()
-    .then((d) => {
-      results.patterns = d.patterns || [];
-    })
-    .catch(() => {
-      results.patterns = [];
-    })
-    .then(checkDone);
-  api
-    .fetchDecisions()
-    .then((d) => {
-      results.decisions = d.decisions || [];
-    })
-    .catch(() => {
-      results.decisions = [];
-    })
-    .then(checkDone);
-  api
-    .fetchPatrol()
-    .then((d) => {
-      results.patrol = d.findings || [];
-    })
-    .catch(() => {
-      results.patrol = [];
-    })
-    .then(checkDone);
-  api
-    .fetchHeatmap()
-    .then((d) => {
-      results.heatmap = d;
-    })
-    .catch(() => {
-      results.heatmap = null;
-    })
-    .then(checkDone);
-  api
-    .fetchGlobalLearnings()
-    .then((d) => {
-      results.globalLearnings = d.learnings || [];
-    })
-    .catch(() => {
-      results.globalLearnings = [];
-    })
-    .then(checkDone);
+  if (panel) panel.innerHTML = '<div class="empty-state"><p>Loading insights...</p></div>';
+  void Promise.all([
+    api.fetchPatterns().then((d) => d.patterns || []).catch(() => []),
+    api.fetchDecisions().then((d) => d.decisions || []).catch(() => []),
+    api.fetchPatrol().then((d) => d.findings || []).catch(() => []),
+    api.fetchHeatmap().catch(() => null),
+    api.fetchGlobalLearnings().then((d) => d.learnings || []).catch(() => []),
+  ]).then(([patterns, decisions, patrol, heatmap, globalLearnings]) => {
+    const results: InsightsData = { patterns, decisions, patrol, heatmap, globalLearnings };
+    store.set("insightsCache", results);
+    renderInsightsTab(results);
+  });
 }
 
 function renderInsightsTab(data: InsightsData): void {
@@ -192,54 +134,36 @@ function renderGlobalLearnings(
   return html;
 }
 
-function renderFailureHeatmap(data: HeatmapData | null): string {
-  if (!data?.heatmap)
-    return '<div class="empty-state"><p>No heatmap data</p></div>';
-
-  const heatmap = data.heatmap;
-  const stages = Object.keys(heatmap);
-  if (stages.length === 0)
-    return '<div class="empty-state"><p>No heatmap data</p></div>';
-
-  const daysSet = new Set<string>();
-  for (const stage of stages) {
-    for (const day of Object.keys(heatmap[stage])) daysSet.add(day);
-  }
-  const days = Array.from(daysSet).sort();
-  if (days.length === 0)
-    return '<div class="empty-state"><p>No heatmap data</p></div>';
-
-  let maxCount = 0;
-  for (const stage of stages) {
-    for (const day of days) {
-      const count = heatmap[stage]?.[day] || 0;
-      if (count > maxCount) maxCount = count;
-    }
-  }
-  if (maxCount === 0) maxCount = 1;
-
-  let html = `<div class="heatmap-grid" style="grid-template-columns: 100px repeat(${days.length}, 1fr)">`;
-  html += '<div class="heatmap-corner"></div>';
+function buildHeatmapRow(
+  stage: string,
+  days: string[],
+  row: Record<string, number> | undefined,
+  maxCount: number,
+): string {
+  let out = `<div class="heatmap-stage-label">${escapeHtml(stage)}</div>`;
   for (const d of days) {
-    const parts = d.split("-");
-    const label = parts.length >= 3 ? parts[1] + "/" + parts[2] : d;
-    html += `<div class="heatmap-day-label">${escapeHtml(label)}</div>`;
+    const count = row?.[d] || 0;
+    const bgColor = count === 0 ? "transparent" : `rgba(244, 63, 94, ${(0.2 + (count / maxCount) * 0.8).toFixed(2)})`;
+    out += `<div class="heatmap-cell" style="background:${bgColor}" title="${escapeHtml(stage)} ${escapeHtml(d)}: ${count} failures">${count > 0 ? count : ""}</div>`;
   }
+  return out;
+}
 
-  for (const s of stages) {
-    html += `<div class="heatmap-stage-label">${escapeHtml(s)}</div>`;
-    for (const d of days) {
-      const count = heatmap[s]?.[d] || 0;
-      const intensity = count / maxCount;
-      const bgColor =
-        count === 0
-          ? "transparent"
-          : `rgba(244, 63, 94, ${(0.2 + intensity * 0.8).toFixed(2)})`;
-      html += `<div class="heatmap-cell" style="background:${bgColor}" title="${escapeHtml(s)} ${escapeHtml(d)}: ${count} failures">${count > 0 ? count : ""}</div>`;
-    }
-  }
-  html += "</div>";
-  return html;
+function renderFailureHeatmap(data: HeatmapData | null): string {
+  const heatmap = data?.heatmap;
+  const stages = heatmap ? Object.keys(heatmap) : [];
+  if (!heatmap || stages.length === 0) return '<div class="empty-state"><p>No heatmap data</p></div>';
+  const days = Array.from(new Set(stages.flatMap((s) => Object.keys(heatmap[s])))).sort();
+  if (days.length === 0) return '<div class="empty-state"><p>No heatmap data</p></div>';
+  const maxCount = Math.max(1, ...stages.flatMap((s) => days.map((d) => heatmap[s]?.[d] || 0)));
+  const header = days
+    .map((d) => {
+      const p = d.split("-");
+      return `<div class="heatmap-day-label">${escapeHtml(p.length >= 3 ? `${p[1]}/${p[2]}` : d)}</div>`;
+    })
+    .join("");
+  const body = stages.map((s) => buildHeatmapRow(s, days, heatmap[s], maxCount)).join("");
+  return `<div class="heatmap-grid" style="grid-template-columns: 100px repeat(${days.length}, 1fr)"><div class="heatmap-corner"></div>${header}${body}</div>`;
 }
 
 let lastRenderedInsights: InsightsData | null = null;

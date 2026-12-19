@@ -66,6 +66,24 @@ export interface RouterSummary {
   recent: Row[];
 }
 
+function buildRouterTier(
+  tier: string,
+  runs: Array<{ d: Row; o: Row }>,
+  tierOf: (d: Row) => string,
+) {
+  const mine = runs.filter((r) => tierOf(r.d) === tier);
+  const ok = mine.filter((r) => r.o.result === "success").length;
+  const costed = mine.filter((r) => num(r.o.costUsd) !== null);
+  const cost = costed.reduce((s, r) => s + (num(r.o.costUsd) ?? 0), 0);
+  return {
+    tier,
+    runs: mine.length,
+    successes: ok,
+    successRate: mine.length ? round2(ok / mine.length) : null,
+    costPerSuccessUsd: ok && costed.length ? round2(cost / ok) : null,
+  };
+}
+
 export function summarizeRouter(records: Row[]): RouterSummary {
   const decisions = new Map<string, Row>();
   const outcomes = new Map<string, Row>();
@@ -78,19 +96,6 @@ export function summarizeRouter(records: Row[]): RouterSummary {
     return d ? [{ d, o }] : [];
   });
   const tierOf = (d: Row) => str(obj(d.difficulty).tier) ?? "unknown";
-  const tiers = TIERS.map((tier) => {
-    const mine = runs.filter((r) => tierOf(r.d) === tier);
-    const ok = mine.filter((r) => r.o.result === "success").length;
-    const costed = mine.filter((r) => num(r.o.costUsd) !== null);
-    const cost = costed.reduce((s, r) => s + (num(r.o.costUsd) ?? 0), 0);
-    return {
-      tier,
-      runs: mine.length,
-      successes: ok,
-      successRate: mine.length ? round2(ok / mine.length) : null,
-      costPerSuccessUsd: ok && costed.length ? round2(cost / ok) : null,
-    };
-  });
   const recent = [...decisions.values()].slice(-RECENT).reverse().map((d) => {
     const o = outcomes.get(d.id as string);
     const applied = obj(d.applied);
@@ -107,7 +112,7 @@ export function summarizeRouter(records: Row[]): RouterSummary {
     runs: runs.length,
     open: Math.max(0, decisions.size - runs.length),
     byMode: { shadow: modeCount("shadow"), apply: modeCount("apply") },
-    tiers,
+    tiers: TIERS.map((tier) => buildRouterTier(tier, runs, tierOf)),
     recent,
   };
 }

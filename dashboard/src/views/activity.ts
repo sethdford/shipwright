@@ -96,81 +96,46 @@ function loadMoreActivity(): void {
     });
 }
 
+const SKIP_DETAIL_KEYS = new Set(["ts", "type", "timestamp", "issue", "stage", "duration_s", "issueTitle", "title"]);
+
+function formatEventDetail(ev: Record<string, unknown>): string {
+  const head = [ev.stage ? `stage=${ev.stage}` : "", ev.issueTitle || ev.title || ""].filter(Boolean).join(" ").trim();
+  if (head) return head;
+  return Object.entries(ev)
+    .filter(([k]) => !SKIP_DETAIL_KEYS.has(k))
+    .map(([k, v]) => `${k}=${v}`)
+    .join(" ");
+}
+
+function renderActivityRow(ev: Record<string, unknown>): string {
+  const typeRaw = String(ev.type || "unknown");
+  return (
+    `<div class="timeline-row">` +
+    `<span class="timeline-ts">${formatTime(String(ev.ts || ev.timestamp || ""))}</span>` +
+    `<span class="activity-badge ${getBadgeClass(typeRaw)}">${escapeHtml(getTypeShort(typeRaw))}</span>` +
+    (ev.issue ? `<span class="timeline-issue">#${ev.issue}</span>` : "") +
+    `<span class="timeline-detail">${escapeHtml(formatEventDetail(ev))}</span>` +
+    (ev.duration_s != null ? `<span class="timeline-duration">${formatDuration(Number(ev.duration_s))}</span>` : "") +
+    `</div>`
+  );
+}
+
 function renderActivityTimeline(): void {
   const container = document.getElementById("activity-timeline");
   const loadMoreWrap = document.getElementById("activity-load-more");
   if (!container) return;
-
-  const activityEvents = store.get("activityEvents");
   const activityFilter = store.get("activityFilter");
   const activityIssueFilter = store.get("activityIssueFilter");
   const activityHasMore = store.get("activityHasMore");
-
-  const filtered = activityEvents.filter((ev) => {
+  const filtered = store.get("activityEvents").filter((ev) => {
     const typeRaw = String(ev.type || "");
-    const badge = getBadgeClass(typeRaw);
-    if (
-      activityFilter !== "all" &&
-      badge !== activityFilter &&
-      !typeRaw.includes(activityFilter)
-    )
-      return false;
-    if (activityIssueFilter && String(ev.issue || "") !== activityIssueFilter)
-      return false;
+    if (activityFilter !== "all" && getBadgeClass(typeRaw) !== activityFilter && !typeRaw.includes(activityFilter)) return false;
+    if (activityIssueFilter && String(ev.issue || "") !== activityIssueFilter) return false;
     return true;
   });
-
-  if (filtered.length === 0) {
-    container.innerHTML =
-      '<div class="empty-state"><p>No matching events</p></div>';
-    if (loadMoreWrap)
-      loadMoreWrap.style.display = activityHasMore ? "" : "none";
-    return;
-  }
-
-  let html = "";
-  for (const ev of filtered) {
-    const typeRaw = String(ev.type || "unknown");
-    const typeShort = getTypeShort(typeRaw);
-    const badgeClass = getBadgeClass(typeRaw);
-
-    let detail = "";
-    if (ev.stage) detail += "stage=" + ev.stage + " ";
-    if (ev.issueTitle) detail += ev.issueTitle;
-    else if (ev.title) detail += ev.title;
-    detail = detail.trim();
-
-    if (!detail) {
-      const skip: Record<string, boolean> = {
-        ts: true,
-        type: true,
-        timestamp: true,
-        issue: true,
-        stage: true,
-        duration_s: true,
-        issueTitle: true,
-        title: true,
-      };
-      const dparts: string[] = [];
-      for (const [key, val] of Object.entries(ev)) {
-        if (!skip[key]) dparts.push(key + "=" + val);
-      }
-      detail = dparts.join(" ");
-    }
-
-    html +=
-      `<div class="timeline-row">` +
-      `<span class="timeline-ts">${formatTime(String(ev.ts || ev.timestamp || ""))}</span>` +
-      `<span class="activity-badge ${badgeClass}">${escapeHtml(typeShort)}</span>` +
-      (ev.issue ? `<span class="timeline-issue">#${ev.issue}</span>` : "") +
-      `<span class="timeline-detail">${escapeHtml(detail)}</span>` +
-      (ev.duration_s != null
-        ? `<span class="timeline-duration">${formatDuration(Number(ev.duration_s))}</span>`
-        : "") +
-      `</div>`;
-  }
-
-  container.innerHTML = html;
+  container.innerHTML = filtered.length
+    ? filtered.map(renderActivityRow).join("")
+    : '<div class="empty-state"><p>No matching events</p></div>';
   if (loadMoreWrap) loadMoreWrap.style.display = activityHasMore ? "" : "none";
 }
 

@@ -1,26 +1,25 @@
 // Overview tab - stats, pipelines, queue, activity, resources, cost, machines
 
-import { store } from "../core/state";
-import {
-  escapeHtml,
-  fmtNum,
-  formatDuration,
-  formatTime,
-  animateValue,
-  getBadgeClass,
-  getTypeShort,
-} from "../core/helpers";
 import { renderPipelineSVG } from "../components/charts/pipeline-rail";
 import { renderCostTicker } from "../components/header";
-import { switchTab } from "../core/router";
 import * as api from "../core/api";
-import { fetchPipelineDetail } from "./pipelines";
-import { renderFactoryEconomics } from "./factory-panels";
+import { animateValue, escapeHtml, fmtNum, formatDuration, formatTime, getBadgeClass, getTypeShort } from "../core/helpers";
+import { switchTab } from "../core/router";
+import { store } from "../core/state";
 import { icon } from "../design/icons";
-import type { FleetState, View, PipelineInfo, QueueItem, EventItem } from "../types/api";
+import type { FleetState, QueueItem, View } from "../types/api";
+import { renderFactoryEconomics } from "./factory-panels";
+import { fetchPipelineDetail } from "./pipelines";
 
 let lastQueueDetailAt = 0;
 let queueDetailCache: Array<Record<string, unknown>> | null = null;
+
+function setCountValue(id: string, value: number, suffix: string, durationMs: number, firstRender: boolean): void {
+  const el = document.getElementById(id);
+  if (!el) return;
+  if (firstRender && value > 0) animateValue(el, 0, value, durationMs, suffix);
+  else el.textContent = fmtNum(value) + suffix;
+}
 
 function renderStats(data: FleetState): void {
   const d = data.daemon || ({} as any);
@@ -33,18 +32,12 @@ function renderStats(data: FleetState): void {
     statusEl.className = d.paused ? "stat-value status-amber" : d.running ? "stat-value status-green" : "stat-value";
     statusDot.className = d.paused ? "pulse-dot warn" : d.running ? "pulse-dot active" : "pulse-dot";
   }
-
-  const active = data.pipelines ? data.pipelines.length : 0;
+  const active = data.pipelines?.length ?? 0;
   const max = d.maxParallel || 0;
-  const activeEl = document.getElementById("stat-active");
-  if (activeEl) {
-    if (firstRender && active > 0) animateValue(activeEl, 0, active, 600, " / " + fmtNum(max));
-    else activeEl.textContent = fmtNum(active) + " / " + fmtNum(max);
-  }
+  setCountValue("stat-active", active, ` / ${fmtNum(max)}`, 600, firstRender);
   const bar = document.getElementById("stat-active-bar");
-  if (bar) bar.style.width = (max > 0 ? Math.min((active / max) * 100, 100) : 0) + "%";
-
-  const queued = data.queue ? data.queue.length : 0;
+  if (bar) bar.style.width = `${max > 0 ? Math.min((active / max) * 100, 100) : 0}%`;
+  const queued = data.queue?.length ?? 0;
   const queueEl = document.getElementById("stat-queue");
   if (queueEl) {
     queueEl.textContent = fmtNum(queued);
@@ -52,17 +45,11 @@ function renderStats(data: FleetState): void {
   }
   const queueSub = document.getElementById("stat-queue-sub");
   if (queueSub) queueSub.textContent = queued === 1 ? "issue waiting" : "issues waiting";
-
-  const completed = m.completed ?? 0;
-  const completedEl = document.getElementById("stat-completed");
-  if (completedEl) {
-    if (firstRender && completed > 0) animateValue(completedEl, 0, completed, 800, "");
-    else completedEl.textContent = fmtNum(completed);
-  }
+  setCountValue("stat-completed", m.completed ?? 0, "", 800, firstRender);
   const failed = m.failed ?? 0;
   const failedSub = document.getElementById("stat-failed-sub");
   if (failedSub) {
-    failedSub.textContent = fmtNum(failed) + " failed";
+    failedSub.textContent = `${fmtNum(failed)} failed`;
     failedSub.className = failed > 0 ? "stat-subtitle failed-some" : "stat-subtitle failed-none";
   }
 }
@@ -71,33 +58,32 @@ function renderOverviewPipelines(data: FleetState): void {
   const container = document.getElementById("active-pipelines");
   if (!container) return;
   const firstRender = store.get("firstRender");
-  if (!data.pipelines || data.pipelines.length === 0) {
+  if (!data.pipelines?.length) {
     container.innerHTML = `<div class="empty-state">${icon("clock", 32)}<p>No active runs</p></div>`;
     return;
   }
-
-  let html = "";
-  for (let idx = 0; idx < data.pipelines.length; idx++) {
-    const p = data.pipelines[idx];
-    const maxIter = p.maxIterations || 20;
-    const curIter = p.iteration || 0;
-    const iterPct = maxIter > 0 ? Math.min((curIter / maxIter) * 100, 100) : 0;
-    const linesText = p.linesWritten != null ? fmtNum(p.linesWritten) + " lines" : "";
-    const testsText = p.testsPassing === true ? '<span class="tests-pass">Tests \u2713</span>' : p.testsPassing === false ? '<span class="tests-fail">Tests \u2717</span>' : "";
-    const metaParts = [linesText, testsText].filter(Boolean);
-    const animDelay = firstRender ? ` style="animation-delay:${idx * 0.05}s"` : "";
-    html +=
-      `<div class="pipeline-card" data-issue="${p.issue}"${animDelay}>` +
-      `<div class="pipeline-header"><span class="pipeline-issue">#${p.issue}</span>` +
-      `<span class="pipeline-title">${escapeHtml(p.title)}</span><span class="pipeline-elapsed">${formatDuration(p.elapsed_s)}</span></div>` +
-      `<div class="pipeline-svg-wrap">${renderPipelineSVG(p)}</div>` +
-      `<div class="pipeline-iter"><span class="pipeline-iter-label">Iteration ${curIter}/${maxIter}</span>` +
-      `<div class="iter-bar-track"><div class="iter-bar-fill" style="width:${iterPct}%"></div></div></div>` +
-      `<div class="pipeline-meta">${metaParts.join(" <span>\u00b7</span> ")}</div>` +
-      (p.worktree ? `<div class="pipeline-worktree">WORKTREE: ${escapeHtml(p.worktree)}</div>` : "") +
-      `</div>`;
-  }
-  container.innerHTML = html;
+  container.innerHTML = data.pipelines
+    .map((p, idx) => {
+      const maxIter = p.maxIterations || 20;
+      const curIter = p.iteration || 0;
+      const iterPct = maxIter > 0 ? Math.min((curIter / maxIter) * 100, 100) : 0;
+      const linesText = p.linesWritten != null ? `${fmtNum(p.linesWritten)} lines` : "";
+      const testsText = p.testsPassing === true ? '<span class="tests-pass">Tests \u2713</span>' : p.testsPassing === false ? '<span class="tests-fail">Tests \u2717</span>' : "";
+      const meta = [linesText, testsText].filter(Boolean).join(" <span>\u00b7</span> ");
+      const anim = firstRender ? ` style="animation-delay:${idx * 0.05}s"` : "";
+      return (
+        `<div class="pipeline-card" data-issue="${p.issue}"${anim}>` +
+        `<div class="pipeline-header"><span class="pipeline-issue">#${p.issue}</span>` +
+        `<span class="pipeline-title">${escapeHtml(p.title)}</span><span class="pipeline-elapsed">${formatDuration(p.elapsed_s)}</span></div>` +
+        `<div class="pipeline-svg-wrap">${renderPipelineSVG(p)}</div>` +
+        `<div class="pipeline-iter"><span class="pipeline-iter-label">Iteration ${curIter}/${maxIter}</span>` +
+        `<div class="iter-bar-track"><div class="iter-bar-fill" style="width:${iterPct}%"></div></div></div>` +
+        `<div class="pipeline-meta">${meta}</div>` +
+        (p.worktree ? `<div class="pipeline-worktree">WORKTREE: ${escapeHtml(p.worktree)}</div>` : "") +
+        `</div>`
+      );
+    })
+    .join("");
   container.querySelectorAll(".pipeline-card").forEach((card) => {
     card.addEventListener("click", () => {
       const issue = card.getAttribute("data-issue");
@@ -106,166 +92,134 @@ function renderOverviewPipelines(data: FleetState): void {
   });
 }
 
+function renderQueueRow(q: QueueItem, i: number): string {
+  const costEst = q.estimated_cost != null ? ` <span class="queue-cost-est">~$${q.estimated_cost.toFixed(2)}</span>` : "";
+  return (
+    `<div class="queue-row" data-queue-idx="${i}" data-issue="${q.issue}">` +
+    `<span class="queue-issue">#${q.issue}</span><span class="queue-title-text">${escapeHtml(q.title)}</span>` +
+    `<span class="queue-score">${q.score != null ? q.score : "\u2014"}</span>${costEst}</div>` +
+    `<div class="queue-scoring-detail" id="queue-detail-${i}" style="display:none">` +
+    (q.factors ? renderScoringFactors(q.factors as unknown as Record<string, unknown>) : "") +
+    `<div class="queue-triage-reasoning" id="queue-reasoning-${i}"></div></div>`
+  );
+}
+
+function renderTriageReasoning(match: Record<string, unknown>): string {
+  let html = "";
+  if (match.triage_reason || match.reason) html += `<div class="triage-reason"><strong>Triage:</strong> ${escapeHtml(String(match.triage_reason || match.reason))}</div>`;
+  if (match.complexity_estimate) html += `<div class="triage-detail"><strong>Complexity:</strong> ${escapeHtml(String(match.complexity_estimate))}</div>`;
+  if (match.labels) html += `<div class="triage-detail"><strong>Labels:</strong> ${escapeHtml(String(match.labels))}</div>`;
+  if (match.age_hours) html += `<div class="triage-detail"><strong>Age:</strong> ${Number(match.age_hours).toFixed(1)}h</div>`;
+  return html;
+}
+
 function renderQueue(data: FleetState): void {
   const container = document.getElementById("queue-list");
   if (!container) return;
-  if (!data.queue || data.queue.length === 0) {
-    container.innerHTML = '<div class="empty-state"><p>Queue clear</p></div>';
-    return;
-  }
-
-  let html = "";
-  for (let i = 0; i < data.queue.length; i++) {
-    const q = data.queue[i];
-    const costEst = q.estimated_cost != null ? ` <span class="queue-cost-est">~$${q.estimated_cost.toFixed(2)}</span>` : "";
-    html +=
-      `<div class="queue-row" data-queue-idx="${i}" data-issue="${q.issue}">` +
-      `<span class="queue-issue">#${q.issue}</span><span class="queue-title-text">${escapeHtml(q.title)}</span>` +
-      `<span class="queue-score">${q.score != null ? q.score : "\u2014"}</span>${costEst}</div>` +
-      `<div class="queue-scoring-detail" id="queue-detail-${i}" style="display:none">` +
-      (q.factors ? renderScoringFactors(q.factors as unknown as Record<string, unknown>) : "") +
-      `<div class="queue-triage-reasoning" id="queue-reasoning-${i}"></div></div>`;
-  }
-  container.innerHTML = html;
-
+  if (!data.queue?.length) { container.innerHTML = '<div class="empty-state"><p>Queue clear</p></div>'; return; }
+  container.innerHTML = data.queue.map(renderQueueRow).join("");
   const now = Date.now();
   if (!queueDetailCache || now - lastQueueDetailAt > 15000) {
     lastQueueDetailAt = now;
     api.fetchQueueDetailed().then((d) => { queueDetailCache = d.items || []; }).catch(() => {});
   }
-
   container.querySelectorAll(".queue-row").forEach((row) => {
     row.addEventListener("click", () => {
       const idx = row.getAttribute("data-queue-idx");
-      const detail = document.getElementById("queue-detail-" + idx);
+      const detail = document.getElementById(`queue-detail-${idx}`);
       if (!detail) return;
-      const isHidden = detail.style.display === "none";
-      detail.style.display = isHidden ? "" : "none";
-      if (isHidden && queueDetailCache) {
-        const reasoningEl = document.getElementById("queue-reasoning-" + idx);
-        const match = queueDetailCache.find((d) => String(d.issue) === row.getAttribute("data-issue"));
-        if (reasoningEl && !reasoningEl.innerHTML && match) {
-          let rHtml = "";
-          if (match.triage_reason || match.reason) rHtml += `<div class="triage-reason"><strong>Triage:</strong> ${escapeHtml(String(match.triage_reason || match.reason))}</div>`;
-          if (match.complexity_estimate) rHtml += `<div class="triage-detail"><strong>Complexity:</strong> ${escapeHtml(String(match.complexity_estimate))}</div>`;
-          if (match.labels) rHtml += `<div class="triage-detail"><strong>Labels:</strong> ${escapeHtml(String(match.labels))}</div>`;
-          if (match.age_hours) rHtml += `<div class="triage-detail"><strong>Age:</strong> ${Number(match.age_hours).toFixed(1)}h</div>`;
-          reasoningEl.innerHTML = rHtml;
-        }
-      }
+      const opening = detail.style.display === "none";
+      detail.style.display = opening ? "" : "none";
+      if (!opening || !queueDetailCache) return;
+      const reasoningEl = document.getElementById(`queue-reasoning-${idx}`);
+      const match = queueDetailCache.find((d) => String(d.issue) === row.getAttribute("data-issue"));
+      if (reasoningEl && !reasoningEl.innerHTML && match) reasoningEl.innerHTML = renderTriageReasoning(match);
     });
   });
 }
 
 function renderScoringFactors(factors: Record<string, unknown>): string {
   const keys = ["complexity", "impact", "priority", "age", "dependency", "memory"];
-  let html = '<div class="scoring-factors">';
-  for (const k of keys) {
-    const val = Number(factors[k] ?? 0);
-    const pct = Math.max(0, Math.min(100, val));
-    html +=
-      `<div class="scoring-factor-row">` +
-      `<span class="scoring-factor-label">${escapeHtml(k)}</span>` +
-      `<div class="scoring-factor-track"><div class="scoring-factor-fill" style="width:${pct}%"></div></div>` +
-      `<span class="scoring-factor-val">${pct}</span></div>`;
-  }
-  html += "</div>";
-  return html;
+  return (
+    '<div class="scoring-factors">' +
+    keys
+      .map((k) => {
+        const pct = Math.max(0, Math.min(100, Number(factors[k] ?? 0)));
+        return (
+          `<div class="scoring-factor-row"><span class="scoring-factor-label">${escapeHtml(k)}</span>` +
+          `<div class="scoring-factor-track"><div class="scoring-factor-fill" style="width:${pct}%"></div></div>` +
+          `<span class="scoring-factor-val">${pct}</span></div>`
+        );
+      })
+      .join("") +
+    "</div>"
+  );
 }
 
 function renderOverviewActivity(data: FleetState): void {
   const container = document.getElementById("activity-feed");
   if (!container) return;
+  if (!data.events?.length) { container.innerHTML = '<div class="empty-state"><p>Awaiting events...</p></div>'; return; }
+  const skip = new Set(["ts", "type", "timestamp"]);
+  container.innerHTML = data.events
+    .slice(-10)
+    .reverse()
+    .map((ev) => {
+      const typeRaw = String(ev.type || "unknown");
+      const detail = Object.entries(ev).filter(([k]) => !skip.has(k)).map(([k, v]) => `${k}=${v}`).join(" ");
+      return (
+        `<div class="activity-row"><span class="activity-ts">${formatTime(ev.ts || ev.timestamp)}</span>` +
+        `<span class="activity-badge ${getBadgeClass(typeRaw)}">${escapeHtml(getTypeShort(typeRaw))}</span>` +
+        `<span class="activity-detail">${escapeHtml(detail)}</span></div>`
+      );
+    })
+    .join("");
+}
 
-  if (!data.events || data.events.length === 0) {
-    container.innerHTML = '<div class="empty-state"><p>Awaiting events...</p></div>';
-    return;
+function setResourceBar(
+  barId: string,
+  infoId: string,
+  active: number,
+  max: number | null,
+  label: string,
+  fallback: string,
+  cls = "resource-bar-fill",
+): void {
+  const bar = document.getElementById(barId);
+  const info = document.getElementById(infoId);
+  if (!bar || !info) return;
+  if (max != null) {
+    bar.style.width = `${max > 0 ? Math.min((active / max) * 100, 100) : 0}%`;
+    bar.className = cls;
+    info.textContent = label;
+  } else {
+    bar.style.width = "0%";
+    info.textContent = fallback;
   }
-
-  const events = data.events.slice(-10).reverse();
-  let html = "";
-  for (const ev of events) {
-    const typeRaw = String(ev.type || "unknown");
-    const typeShort = getTypeShort(typeRaw);
-    const badgeClass = getBadgeClass(typeRaw);
-    const skip: Record<string, boolean> = { ts: true, type: true, timestamp: true };
-    const dparts: string[] = [];
-    for (const [key, val] of Object.entries(ev)) {
-      if (!skip[key]) dparts.push(key + "=" + val);
-    }
-    html +=
-      `<div class="activity-row">` +
-      `<span class="activity-ts">${formatTime(ev.ts || ev.timestamp)}</span>` +
-      `<span class="activity-badge ${badgeClass}">${escapeHtml(typeShort)}</span>` +
-      `<span class="activity-detail">${escapeHtml(dparts.join(" "))}</span></div>`;
-  }
-  container.innerHTML = html;
 }
 
 function renderResources(data: FleetState): void {
   const s = data.scale || ({} as any);
   const m = data.metrics || ({} as any);
-  const active = data.pipelines ? data.pipelines.length : 0;
-
+  const active = data.pipelines?.length ?? 0;
   const cores = m.cpuCores || s.cpuCores || 0;
   const maxByCpu = s.maxByCpu ?? null;
   const maxByMem = s.maxByMem ?? null;
   const maxByBudget = s.maxByBudget ?? null;
-
-  const cpuBar = document.getElementById("res-cpu-bar");
-  const cpuInfo = document.getElementById("res-cpu-info");
-  if (cpuBar && cpuInfo) {
-    if (maxByCpu != null) {
-      cpuBar.style.width = (maxByCpu > 0 ? Math.min((active / maxByCpu) * 100, 100) : 0) + "%";
-      cpuBar.className = "resource-bar-fill";
-      cpuInfo.textContent = maxByCpu + " max (" + cores + " cores)";
-    } else {
-      cpuBar.style.width = "0%";
-      cpuInfo.textContent = "\u2014";
-    }
-  }
-
-  const memBar = document.getElementById("res-mem-bar");
-  const memInfo = document.getElementById("res-mem-info");
-  if (memBar && memInfo) {
-    if (maxByMem != null) {
-      memBar.style.width = (maxByMem > 0 ? Math.min((active / maxByMem) * 100, 100) : 0) + "%";
-      memBar.className = maxByMem <= 1 ? "resource-bar-fill critical" : maxByMem <= 2 ? "resource-bar-fill warning" : "resource-bar-fill";
-      const memGb = s.availMemGb != null ? s.availMemGb + "GB free" : "";
-      memInfo.textContent = maxByMem + " max" + (memGb ? " (" + memGb + ")" : "");
-    } else {
-      memBar.style.width = "0%";
-      memInfo.textContent = "\u2014";
-    }
-  }
-
-  const budgetBar = document.getElementById("res-budget-bar");
-  const budgetInfo = document.getElementById("res-budget-info");
-  if (budgetBar && budgetInfo) {
-    if (maxByBudget != null) {
-      budgetBar.style.width = (maxByBudget > 0 ? Math.min((active / maxByBudget) * 100, 100) : 0) + "%";
-      budgetBar.className = "resource-bar-fill";
-      budgetInfo.textContent = maxByBudget + " max";
-    } else {
-      budgetBar.style.width = "0%";
-      budgetInfo.textContent = "unlimited";
-    }
-  }
-
+  const memCls = maxByMem != null && maxByMem <= 1 ? "resource-bar-fill critical" : maxByMem != null && maxByMem <= 2 ? "resource-bar-fill warning" : "resource-bar-fill";
+  const memGb = s.availMemGb != null ? ` (${s.availMemGb}GB free)` : "";
+  setResourceBar("res-cpu-bar", "res-cpu-info", active, maxByCpu, `${maxByCpu} max (${cores} cores)`, "\u2014");
+  setResourceBar("res-mem-bar", "res-mem-info", active, maxByMem, `${maxByMem} max${memGb}`, "\u2014", memCls);
+  setResourceBar("res-budget-bar", "res-budget-info", active, maxByBudget, `${maxByBudget} max`, "unlimited");
   const constraintEl = document.getElementById("resource-constraint");
-  if (constraintEl) {
-    if (maxByMem != null && maxByCpu != null) {
-      const minFactor = Math.min(maxByCpu || Infinity, maxByMem || Infinity, maxByBudget ?? Infinity);
-      if (minFactor === maxByMem && maxByMem <= 2) {
-        constraintEl.innerHTML = '<span class="constraint-badge warning">MEM-BOUND</span>';
-      } else if (maxByBudget != null && minFactor === maxByBudget) {
-        constraintEl.innerHTML = '<span class="constraint-badge warning">BUDGET-BOUND</span>';
-      } else {
-        constraintEl.innerHTML = '<span class="constraint-badge nominal">NOMINAL</span>';
-      }
-    } else {
-      constraintEl.innerHTML = '<span class="constraint-badge nominal">NOMINAL</span>';
-    }
+  if (!constraintEl) return;
+  if (maxByMem != null && maxByCpu != null) {
+    const minFactor = Math.min(maxByCpu || Infinity, maxByMem || Infinity, maxByBudget ?? Infinity);
+    if (minFactor === maxByMem && maxByMem <= 2) constraintEl.innerHTML = '<span class="constraint-badge warning">MEM-BOUND</span>';
+    else if (maxByBudget != null && minFactor === maxByBudget) constraintEl.innerHTML = '<span class="constraint-badge warning">BUDGET-BOUND</span>';
+    else constraintEl.innerHTML = '<span class="constraint-badge nominal">NOMINAL</span>';
+  } else {
+    constraintEl.innerHTML = '<span class="constraint-badge nominal">NOMINAL</span>';
   }
 }
 
@@ -273,22 +227,20 @@ function renderMachines(data: FleetState): void {
   const section = document.getElementById("machines-section");
   if (!section) return;
   const machines = data.machines || [];
-  if (machines.length === 0) {
-    section.style.display = "none";
-    return;
-  }
+  if (!machines.length) { section.style.display = "none"; return; }
   section.style.display = "";
   const grid = document.getElementById("machines-grid");
   if (!grid) return;
-  let html = "";
-  for (const m of machines) {
-    const statusCls = m.status === "online" ? "machine-online" : m.status === "degraded" ? "machine-degraded" : "machine-offline";
-    html +=
-      `<div class="machine-card ${statusCls}">` +
-      `<div class="machine-card-header"><span class="machine-name">${escapeHtml(m.name)}</span><span class="machine-status-dot"></span></div>` +
-      `<div class="machine-card-body"><span class="machine-host">${escapeHtml(m.host)}</span><span class="machine-workers">${m.active_workers}/${m.max_workers} workers</span></div></div>`;
-  }
-  grid.innerHTML = html;
+  grid.innerHTML = machines
+    .map((m) => {
+      const cls = m.status === "online" ? "machine-online" : m.status === "degraded" ? "machine-degraded" : "machine-offline";
+      return (
+        `<div class="machine-card ${cls}">` +
+        `<div class="machine-card-header"><span class="machine-name">${escapeHtml(m.name)}</span><span class="machine-status-dot"></span></div>` +
+        `<div class="machine-card-body"><span class="machine-host">${escapeHtml(m.host)}</span><span class="machine-workers">${m.active_workers}/${m.max_workers} workers</span></div></div>`
+      );
+    })
+    .join("");
 }
 
 export const overviewView: View = {
