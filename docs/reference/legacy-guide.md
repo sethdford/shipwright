@@ -636,7 +636,7 @@ Most commands are bash. The dashboard server and the commands routed through `ru
 | `scripts/sw-intelligence.sh` | 1418 | AI-Powered Analysis & Decision Engine |
 | `scripts/sw-launchd.sh` | 700 | Process supervision (macOS + Linux) |
 | `scripts/sw-logs.sh` | 356 | View and search agent pane logs |
-| `scripts/sw-loop.sh` | 2670 | Continuous agent loop harness for Claude Code |
+| `scripts/sw-loop.sh` | 2659 | Continuous agent loop harness for Claude Code |
 | `scripts/sw-memory.sh` | 2244 | Persistent Learning & Context System |
 | `scripts/sw-mission-control.sh` | 473 | Terminal-based pipeline mission control |
 | `scripts/sw-otel.sh` | 609 | OpenTelemetry Observability |
