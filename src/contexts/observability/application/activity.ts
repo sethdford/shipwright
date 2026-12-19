@@ -15,8 +15,7 @@ import {
 import type { ActivityStore } from "../ports";
 
 export type ActivityOutcome =
-  | { readonly ok: true; readonly output?: string }
-  | { readonly ok: false; readonly error: string };
+  { readonly ok: true; readonly output?: string } | { readonly ok: false; readonly error: string };
 
 export async function runActivity(
   store: ActivityStore,

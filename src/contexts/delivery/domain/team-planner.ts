@@ -8,19 +8,10 @@
 export type WorkTier = "xs" | "s" | "m" | "l" | "xl";
 
 export type TeamTopology =
-  | "solo"
-  | "builder-evaluator"
-  | "planner-builder-evaluator"
-  | "specialist-squad"
-  | "tournament";
+  "solo" | "builder-evaluator" | "planner-builder-evaluator" | "specialist-squad" | "tournament";
 
 export type AgentRoleName =
-  | "planner"
-  | "architect"
-  | "builder"
-  | "security-specialist"
-  | "test-specialist"
-  | "evaluator";
+  "planner" | "architect" | "builder" | "security-specialist" | "test-specialist" | "evaluator";
 
 export interface TeamRoleSpec {
   readonly role: AgentRoleName;

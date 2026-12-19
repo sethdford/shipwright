@@ -2,8 +2,7 @@ import { type EvalResults, parseEvalResults, scoreRuns } from "../domain/eval-re
 import { type CaseScore, decideRatchet, type RatchetVerdict } from "../domain/ratchet";
 
 type Outcome<T> =
-  | { readonly ok: true; readonly value: T }
-  | { readonly ok: false; readonly reason: string };
+  { readonly ok: true; readonly value: T } | { readonly ok: false; readonly reason: string };
 
 export interface EvalSummary {
   readonly policy: string;

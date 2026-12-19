@@ -40,11 +40,7 @@ export interface ShadowReplayPair {
 }
 
 export type ShadowDriftKind =
-  | "status_mismatch"
-  | "schema_drift"
-  | "body_mismatch"
-  | "latency_regression"
-  | "transport_error";
+  "status_mismatch" | "schema_drift" | "body_mismatch" | "latency_regression" | "transport_error";
 
 export interface ShadowDrift {
   readonly traceId: string;

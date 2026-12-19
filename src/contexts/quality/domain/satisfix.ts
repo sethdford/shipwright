@@ -6,11 +6,7 @@
  */
 
 export type EvidenceKind =
-  | "z3_proof"
-  | "locked_test"
-  | "shadow_trace"
-  | "mutation_kill"
-  | "twin_assert";
+  "z3_proof" | "locked_test" | "shadow_trace" | "mutation_kill" | "twin_assert";
 
 export interface RequirementBinding {
   readonly reqId: string;

@@ -35,11 +35,7 @@ export interface HarnessObjectiveVector {
 }
 
 export type HarnessMutationCategory =
-  | "prompt_tightening"
-  | "context_budget"
-  | "model_routing"
-  | "retry_cap"
-  | "skill_compilation";
+  "prompt_tightening" | "context_budget" | "model_routing" | "retry_cap" | "skill_compilation";
 
 export interface HarnessMutationProposal {
   readonly id: string;

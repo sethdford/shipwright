@@ -1,13 +1,7 @@
 /** Pure F1 domain logic for `shipwright triage`. */
 
 export type TriageType =
-  | "security"
-  | "performance"
-  | "bug"
-  | "refactor"
-  | "docs"
-  | "chore"
-  | "feature";
+  "security" | "performance" | "bug" | "refactor" | "docs" | "chore" | "feature";
 export type TriageComplexity = "trivial" | "simple" | "moderate" | "complex" | "epic";
 export type TriageRisk = "low" | "medium" | "high" | "critical";
 export type TriageEffort = "xs" | "s" | "m" | "l" | "xl";

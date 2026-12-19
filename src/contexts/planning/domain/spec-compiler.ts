@@ -6,11 +6,7 @@
  */
 
 export type RequirementCategory =
-  | "numeric_bound"
-  | "security_invariant"
-  | "slo_budget"
-  | "state_transition"
-  | "behavioral";
+  "numeric_bound" | "security_invariant" | "slo_budget" | "state_transition" | "behavioral";
 
 export type CompareOp = ">=" | "<=" | ">" | "<" | "=" | "!=";
 

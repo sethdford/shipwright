@@ -1,11 +1,7 @@
 /** Pure pre-code specification & requirement verifier (`shipwright spec-check`, F1). */
 
 export type SpecFindingKind =
-  | "contradiction"
-  | "ambiguity"
-  | "missing_criteria"
-  | "missing_edge_case"
-  | "missing_scope";
+  "contradiction" | "ambiguity" | "missing_criteria" | "missing_edge_case" | "missing_scope";
 export type SpecSeverity = "error" | "warn";
 
 export interface SpecFinding {

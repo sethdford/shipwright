@@ -20,12 +20,7 @@ export type StageId =
 export type StageGate = "auto" | "approve" | "skip";
 
 export type StageStatus =
-  | "pending"
-  | "running"
-  | "complete"
-  | "skipped"
-  | "failed"
-  | "waiting_approval";
+  "pending" | "running" | "complete" | "skipped" | "failed" | "waiting_approval";
 
 export type PipelineStatus =
   | "pending"

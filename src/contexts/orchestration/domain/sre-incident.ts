@@ -10,11 +10,7 @@ export type TriggerSource = "otlp_slo" | "pagerduty" | "github_ci" | "cve_adviso
 export type IncidentSeverity = "P0" | "P1" | "P2";
 
 export type MitigationAction =
-  | "rollback_canary"
-  | "pause_pool"
-  | "disable_feature_flag"
-  | "quarantine_dependency"
-  | "monitor";
+  "rollback_canary" | "pause_pool" | "disable_feature_flag" | "quarantine_dependency" | "monitor";
 
 export interface NormalizedIncident {
   readonly id: string;

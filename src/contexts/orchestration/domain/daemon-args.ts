@@ -1,15 +1,7 @@
 import { err, ok, type Result } from "../../../shared/kernel/result";
 
 export type DaemonSubcommand =
-  | "start"
-  | "stop"
-  | "status"
-  | "init"
-  | "logs"
-  | "metrics"
-  | "triage"
-  | "patrol"
-  | "help";
+  "start" | "stop" | "status" | "init" | "logs" | "metrics" | "triage" | "patrol" | "help";
 
 export interface DaemonCliOptions {
   readonly subcommand: DaemonSubcommand;

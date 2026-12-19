@@ -14,10 +14,7 @@ export interface TaskScopeBudget {
 }
 
 export type ScopeBlastViolationKind =
-  | "out_of_scope_path"
-  | "protected_path"
-  | "file_budget_exceeded"
-  | "line_budget_exceeded";
+  "out_of_scope_path" | "protected_path" | "file_budget_exceeded" | "line_budget_exceeded";
 
 export interface ScopeBlastViolation {
   readonly kind: ScopeBlastViolationKind;

@@ -67,8 +67,7 @@ const FORBIDDEN_SEGMENT =
 const FORBIDDEN_POLICY_SUFFIX = /(?:_cmd|_url|_file|_dir|_path)$/i;
 
 type Parsed<T> =
-  | { readonly ok: true; readonly value: T }
-  | { readonly ok: false; readonly reason: string };
+  { readonly ok: true; readonly value: T } | { readonly ok: false; readonly reason: string };
 
 const ID_RE = /^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$/;
 const SHA_RE = /^[0-9a-f]{40}$/;

@@ -20,11 +20,7 @@ export const idempotencyKey = (first: string, ...rest: readonly string[]): Idemp
   [first, ...rest].map(escapePart).join(":") as IdempotencyKey;
 
 export type DurabilityErrorKind =
-  | "stale_fence"
-  | "duplicate"
-  | "not_found"
-  | "transient"
-  | "failed";
+  "stale_fence" | "duplicate" | "not_found" | "transient" | "failed";
 export interface DurabilityError {
   readonly kind: DurabilityErrorKind;
   readonly message: string;
