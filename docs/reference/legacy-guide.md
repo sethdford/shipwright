@@ -605,77 +605,51 @@ Most commands are bash. The dashboard server and the commands routed through `ru
 | --- | ---: | --- |
 | `scripts/sw-activity.sh` | 480 | Live agent activity stream |
 | `scripts/sw-architecture-enforcer.sh` | 319 | Living Architecture Model & Enforcer |
-| `scripts/sw-auth.sh` | 610 | GitHub OAuth Authentication |
-| `scripts/sw-changelog.sh` | 696 | Automated Release Notes & Migration Guides |
 | `scripts/sw-checkpoint.sh` | 603 | Save and restore agent state mid-stage |
-| `scripts/sw-ci.sh` | 488 | GitHub Actions CI/CD Orchestration |
 | `scripts/sw-cleanup.sh` | 350 | Clean up orphaned Claude team sessions & artifacts |
-| `scripts/sw-connect.sh` | 688 | Sync local state to team dashboard |
 | `scripts/sw-context.sh` | 606 | Context Engine for Pipeline Stages |
 | `scripts/sw-cost.sh` | 1115 | Token Usage & Cost Intelligence |
 | `scripts/sw-daemon.sh` | 1428 | Autonomous GitHub Issue Watcher |
-| `scripts/sw-dashboard.sh` | 519 | Fleet Command Dashboard |
 | `scripts/sw-db.sh` | 2016 | SQLite Persistence Layer |
 | `scripts/sw-decide.sh` | 716 | Shipwright Autonomous Decision Engine |
 | `scripts/sw-decompose.sh` | 887 | Intelligent Issue Decomposition |
 | `scripts/sw-discovery.sh` | 913 | Cross-Pipeline Real-Time Learning |
 | `scripts/sw-docs.sh` | 626 | Documentation Keeper |
 | `scripts/sw-doctor.sh` | 1651 | Validate Shipwright setup |
-| `scripts/sw-dora.sh` | 605 | DORA Metrics Dashboard with Engineering Intelligence |
 | `scripts/sw-event-schema-sync.sh` | 93 | keep config/event-schema.json in step |
 | `scripts/sw-evidence.sh` | 1108 | Machine-Verifiable Proof for Agent Deliveries |
 | `scripts/sw-feedback.sh` | 1003 | Production Feedback Loop |
-| `scripts/sw-fix.sh` | 474 | Bulk Fix Across Multiple Repos |
 | `scripts/sw-fleet-discover.sh` | 550 | Auto-Discovery from GitHub Orgs |
-| `scripts/sw-fleet.sh` | 1369 | Multi-Repo Daemon Orchestrator |
 | `scripts/sw-heartbeat.sh` | 307 | File-based agent heartbeat protocol |
 | `scripts/sw-hello.sh` | 67 | Hello World Command |
 | `scripts/sw-hygiene.sh` | 724 | Repository Organization & Cleanup |
-| `scripts/sw-init.sh` | 865 | Complete setup for Shipwright + Shipwright |
-| `scripts/sw-instrument.sh` | 691 | Pipeline Instrumentation & Feedback Loops |
 | `scripts/sw-intelligence.sh` | 1418 | AI-Powered Analysis & Decision Engine |
-| `scripts/sw-launchd.sh` | 700 | Process supervision (macOS + Linux) |
-| `scripts/sw-logs.sh` | 356 | View and search agent pane logs |
 | `scripts/sw-loop.sh` | 2659 | Continuous agent loop harness for Claude Code |
 | `scripts/sw-memory.sh` | 2244 | Persistent Learning & Context System |
-| `scripts/sw-mission-control.sh` | 473 | Terminal-based pipeline mission control |
-| `scripts/sw-otel.sh` | 609 | OpenTelemetry Observability |
 | `scripts/sw-oversight.sh` | 757 | Quality Oversight Board |
 | `scripts/sw-patrol-meta.sh` | 786 | Shipwright Self-Improvement Patrol |
 | `scripts/sw-pipeline-composer.sh` | 444 | Dynamic Pipeline Composition |
 | `scripts/sw-pipeline-vitals.sh` | 1073 | Pipeline Vitals Engine |
 | `scripts/sw-pipeline.sh` | 273 | Autonomous Feature Delivery (Idea → Production) |
 | `scripts/sw-pm.sh` | 749 | Autonomous PM Agent for Team Orchestration |
-| `scripts/sw-pr-lifecycle.sh` | 688 | Autonomous PR Management |
 | `scripts/sw-predictive.sh` | 834 | Predictive & Proactive Intelligence |
 | `scripts/sw-prep.sh` | 1834 | Repository Preparation for Agent Teams |
 | `scripts/sw-ps.sh` | 156 | Show running agent process status |
-| `scripts/sw-public-dashboard.sh` | 797 | Public real-time pipeline progress |
 | `scripts/sw-reaper.sh` | 384 | Automatic tmux pane cleanup when agents exit |
 | `scripts/sw-recruit.sh` | 495 | AGI-Level Agent Recruitment & Talent Management |
 | `scripts/sw-regression.sh` | 632 | Regression Detection Pipeline |
 | `scripts/sw-release.sh` | 701 | Release train automation |
-| `scripts/sw-remote.sh` | 650 | Machine Registry & Remote Daemon Management |
-| `scripts/sw-replay.sh` | 542 | Pipeline run replay, timeline viewing, narratives |
 | `scripts/sw-retro.sh` | 813 | Sprint Retrospective Engine |
 | `scripts/sw-review-rerun.sh` | 222 | Canonical Rerun Comment Writer |
 | `scripts/sw-self-optimize.sh` | 1518 | Learning & Self-Tuning System |
 | `scripts/sw-session.sh` | 590 | Launch a Claude Code team session in a new tmux window |
-| `scripts/sw-setup.sh` | 376 | Comprehensive onboarding wizard |
-| `scripts/sw-stall-detector.sh` | 402 | Pipeline Stall & Deadlock Detection |
 | `scripts/sw-status.sh` | 862 | Dashboard showing Claude Code team status |
 | `scripts/sw-strategic.sh` | 961 |  |
-| `scripts/sw-stream.sh` | 451 | Live terminal output streaming from agent panes |
 | `scripts/sw-test-all.sh` | 252 | Run every test suite, report the FULL result |
-| `scripts/sw-testgen.sh` | 570 | Autonomous test generation and coverage maintenance |
 | `scripts/sw-tmux-role-color.sh` | 81 | Set pane border color by agent role |
 | `scripts/sw-tmux-status.sh` | 151 | Status bar widgets for tmux |
-| `scripts/sw-trace.sh` | 480 | E2E Traceability (Issue → Commit → PR → Deploy) |
 | `scripts/sw-tracker.sh` | 517 | Provider Router for Issue Tracker Integration |
 | `scripts/sw-triage.sh` | 820 | Intelligent Issue Labeling & Prioritization |
-| `scripts/sw-upgrade.sh` | 470 | Detect and apply updates from the repo |
-| `scripts/sw-webhook.sh` | 620 | GitHub Webhook Receiver for Instant Issue Processing |
-| `scripts/sw-worktree.sh` | 421 | Git worktree management for multi-agent isolation |
 | `scripts/sw` | 523 | CLI router — dispatches subcommands via exec |
 <!-- /AUTO:core-scripts -->
 
@@ -685,7 +659,6 @@ Most commands are bash. The dashboard server and the commands routed through `ru
 
 | File | Lines | Purpose |
 | --- | ---: | --- |
-| `scripts/sw-github-app.sh` | 588 | GitHub App Management & Webhook Receiver |
 | `scripts/sw-github-checks.sh` | 501 | Native GitHub Checks API Integration |
 | `scripts/sw-github-deploy.sh` | 513 | Native GitHub Deployments API Integration |
 | `scripts/sw-github-graphql.sh` | 969 | GitHub GraphQL API Client |
@@ -717,11 +690,9 @@ Most commands are bash. The dashboard server and the commands routed through `ru
 | `scripts/sw-adapters-test.sh` | 198 | Structural/smoke tests for terminal & deploy |
 | `scripts/sw-adversarial-review-test.sh` | 268 | Adversarial Review Stage Tests |
 | `scripts/sw-architecture-enforcer-test.sh` | 290 | Validate architecture model |
-| `scripts/sw-auth-test.sh` | 144 | Validate OAuth authentication commands |
 | `scripts/sw-auto-recovery-test.sh` | 199 | Auto Recovery System Test Suite (#8815) |
 | `scripts/sw-autoresearch-e2e-test.sh` | 419 | Autoresearch RL System E2E Test Suite |
 | `scripts/sw-budget-chaos-test.sh` | 252 | Budget Exhaustion & Chaos Tests |
-| `scripts/sw-changelog-test.sh` | 208 | Validate release notes generation |
 | `scripts/sw-chaos-test.sh` | 385 | Fault injection & recovery validation |
 | `scripts/sw-checkpoint-test.sh` | 353 | Validate checkpoint save/restore |
 | `scripts/sw-ci-bot-comments-test.sh` | 132 | SHIPWRIGHT-* markers from the bot only |
@@ -731,9 +702,7 @@ Most commands are bash. The dashboard server and the commands routed through `ru
 | `scripts/sw-ci-retry-state-test.sh` | 117 | auto-retry count and abandon marker |
 | `scripts/sw-ci-snapshot-agent-policy-test.sh` | 72 | the fetch never grafts a full clone |
 | `scripts/sw-ci-state-sync-test.sh` | 136 | shipwright-data restore and merge-persist |
-| `scripts/sw-ci-test.sh` | 199 | GitHub Actions CI/CD orchestration tests |
 | `scripts/sw-cleanup-test.sh` | 172 | Clean up orphaned sessions & artifacts |
-| `scripts/sw-connect-test.sh` | 1059 | Validate dashboard connection, heartbeat |
 | `scripts/sw-constitutional-test.sh` | 322 | Constitutional AI Test Suite |
 | `scripts/sw-context-budget-test.sh` | 336 | Context Window Budget Monitor tests |
 | `scripts/sw-context-test.sh` | 203 | Context Engine for Pipeline Stages tests |
@@ -749,17 +718,13 @@ Most commands are bash. The dashboard server and the commands routed through `ru
 | `scripts/sw-docs-test.sh` | 785 | Validate documentation keeper, AUTO sections, |
 | `scripts/sw-doctor-test.sh` | 352 | Validate setup diagnostics |
 | `scripts/sw-dod-scorecard-test.sh` | 435 | Machine-Verifiable DoD Scorecard Tests |
-| `scripts/sw-dora-test.sh` | 227 | Validate DORA metrics dashboard, DX metrics, |
 | `scripts/sw-e2e-integration-test.sh` | 391 | Real Claude + Real GitHub |
 | `scripts/sw-e2e-smoke-test.sh` | 854 | Pipeline orchestration without API keys |
 | `scripts/sw-e2e-system-test.sh` | 516 | Proves full daemon→pipeline→loop→PR flow |
 | `scripts/sw-evidence-test.sh` | 419 | Unit tests for sw-evidence.sh |
 | `scripts/sw-feedback-test.sh` | 303 | Production Feedback Loop tests |
-| `scripts/sw-fix-test.sh` | 622 | Unit tests for bulk fix across repos |
 | `scripts/sw-fleet-discover-test.sh` | 275 | Validate GitHub org auto-discovery, |
-| `scripts/sw-fleet-test.sh` | 825 | Unit tests for fleet orchestration |
 | `scripts/sw-formal-spec-test.sh` | 299 | Formal Specification System Test Suite |
-| `scripts/sw-github-app-test.sh` | 146 | Validate GitHub App management |
 | `scripts/sw-github-checks-test.sh` | 250 | Validate Checks API CLI parity |
 | `scripts/sw-github-deploy-test.sh` | 567 | Validate Deployments API wrapper |
 | `scripts/sw-github-graphql-test.sh` | 713 | Unit tests for GitHub GraphQL client |
@@ -767,12 +732,9 @@ Most commands are bash. The dashboard server and the commands routed through `ru
 | `scripts/sw-hello-test.sh` | 110 | Hello Command Test Suite |
 | `scripts/sw-holdout-gitignore-test.sh` | 109 |  |
 | `scripts/sw-hygiene-test.sh` | 199 | Repository Organization & Cleanup tests |
-| `scripts/sw-init-test.sh` | 657 | E2E validation of init/setup flow |
-| `scripts/sw-instrument-test.sh` | 173 | Pipeline instrumentation & feedback loops |
 | `scripts/sw-integration-claude-test.sh` | 116 | Budget-limited real Claude smoke |
 | `scripts/sw-intelligence-test.sh` | 573 | Unit tests for intelligence core |
 | `scripts/sw-intent-analysis-test.sh` | 445 | Test suite for intent analysis module |
-| `scripts/sw-launchd-test.sh` | 903 | Validate service management on |
 | `scripts/sw-lib-acceptance-tests-test.sh` | 302 | spec-first acceptance (ADR-0015) |
 | `scripts/sw-lib-audit-trail-test.sh` | 312 |  |
 | `scripts/sw-lib-claude-usage-test.sh` | 122 | pipeline runs record real tokens and USD |
@@ -813,14 +775,11 @@ Most commands are bash. The dashboard server and the commands routed through `ru
 | `scripts/sw-lib-test-sandbox-test.sh` | 158 | agent tests never run in the checkout |
 | `scripts/sw-lib-untrusted-test.sh` | 376 | prompt-injection defenses for issue text |
 | `scripts/sw-lib-verifier-gate-test.sh` | 102 | the merge verifier before a PR |
-| `scripts/sw-logs-test.sh` | 203 | Validate agent pane log viewing, searching, |
 | `scripts/sw-loop-test.sh` | 713 | Validate continuous agent loop harness |
 | `scripts/sw-memory-discovery-e2e-test.sh` | 410 | Memory & Discovery E2E Test |
 | `scripts/sw-memory-effectiveness-test.sh` | 498 | Unit tests |
 | `scripts/sw-memory-test.sh` | 700 | Unit tests for memory system & cost tracking |
-| `scripts/sw-mission-control-test.sh` | 154 | Validate mission control dashboard |
 | `scripts/sw-mutation-executor-test.sh` | 342 | Mutation Testing Engine Test Suite |
-| `scripts/sw-otel-test.sh` | 147 | OpenTelemetry observability |
 | `scripts/sw-oversight-test.sh` | 165 | Quality oversight board tests |
 | `scripts/sw-patrol-meta-test.sh` | 440 | Validate self-improvement patrol |
 | `scripts/sw-pipeline-composer-test.sh` | 647 | Test Suite |
@@ -830,19 +789,15 @@ Most commands are bash. The dashboard server and the commands routed through `ru
 | `scripts/sw-pm-test.sh` | 127 | Autonomous PM Agent test suite |
 | `scripts/sw-policy-e2e-test.sh` | 291 | Verify config/policy.json is honored |
 | `scripts/sw-policy-learner-test.sh` | 361 | Policy Learner Test Suite |
-| `scripts/sw-pr-lifecycle-test.sh` | 220 | Validate autonomous PR management |
 | `scripts/sw-predictive-test.sh` | 731 | Unit tests for predictive intelligence |
 | `scripts/sw-prep-test.sh` | 639 | Validate repo preparation |
 | `scripts/sw-process-reward-test.sh` | 254 | Process Reward Model Test Suite |
 | `scripts/sw-ps-test.sh` | 214 | Validate agent process status display |
-| `scripts/sw-public-dashboard-test.sh` | 166 | Validate public dashboard generation |
 | `scripts/sw-quality-profile-test.sh` | 448 | Unit tests for quality profile library |
 | `scripts/sw-reaper-test.sh` | 166 | Validate automatic tmux pane cleanup |
 | `scripts/sw-recruit-test.sh` | 1414 | Test suite for AGI-level agent recruitment system |
 | `scripts/sw-regression-test.sh` | 241 | Validate regression detection pipeline |
 | `scripts/sw-release-test.sh` | 165 | Release train automation |
-| `scripts/sw-remote-test.sh` | 412 | Validate machine registry, atomic writes, |
-| `scripts/sw-replay-test.sh` | 168 | Pipeline run replay & timeline viewing |
 | `scripts/sw-retro-test.sh` | 142 | Sprint retrospective engine tests |
 | `scripts/sw-review-rerun-test.sh` | 288 | SHA-deduped rerun comment writer |
 | `scripts/sw-reward-aggregator-test.sh` | 357 | Reward Aggregator Test Suite |
@@ -852,23 +807,15 @@ Most commands are bash. The dashboard server and the commands routed through `ru
 | `scripts/sw-server-api-test.sh` | 717 | Dashboard Server API Test Suite |
 | `scripts/sw-session-restart-test.sh` | 523 | Intelligent restart briefing system |
 | `scripts/sw-session-test.sh` | 604 | E2E validation of session creation flow |
-| `scripts/sw-setup-test.sh` | 155 | Validate comprehensive onboarding wizard |
 | `scripts/sw-spec-driven-test.sh` | 220 | Specification-Driven Development Test Suite |
 | `scripts/sw-spec-pipeline-test.sh` | 466 | Spec-Driven Pipeline Stages Test Suite |
-| `scripts/sw-stall-detector-test.sh` | 370 | Validate stall detection and abort |
 | `scripts/sw-status-test.sh` | 295 | Validate status dashboard and --json output |
 | `scripts/sw-strategic-test.sh` | 225 | Validate strategic intelligence agent |
-| `scripts/sw-stream-test.sh` | 141 | Live terminal output streaming |
 | `scripts/sw-test-all-test.sh` | 78 | named test files (the acceptance stage's per-file run) |
 | `scripts/sw-test-holdout-test.sh` | 216 | Test Holdout System Test Suite |
-| `scripts/sw-testgen-test.sh` | 161 | Test generation & coverage tests |
-| `scripts/sw-trace-test.sh` | 144 | E2E traceability (Issue → Commit → PR → Deploy) |
 | `scripts/sw-tracker-providers-test.sh` | 553 | Unit tests for GitHub, Linear, |
 | `scripts/sw-tracker-test.sh` | 537 | Validate tracker router, providers, and |
 | `scripts/sw-triage-test.sh` | 199 | Intelligent Issue Labeling & Prioritization |
-| `scripts/sw-upgrade-test.sh` | 262 | Validate upgrade detection and apply |
-| `scripts/sw-webhook-test.sh` | 171 | GitHub Webhook Receiver tests |
-| `scripts/sw-worktree-test.sh` | 149 | Git worktree management for agent isolation |
 <!-- /AUTO:test-suites -->
 
 ### Dashboard & Infra
