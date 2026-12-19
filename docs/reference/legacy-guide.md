@@ -721,7 +721,7 @@ Most commands are bash. The dashboard server and the commands routed through `ru
 | `scripts/sw-auto-recovery-test.sh` | 199 | Auto Recovery System Test Suite (#8815) |
 | `scripts/sw-autoresearch-e2e-test.sh` | 419 | Autoresearch RL System E2E Test Suite |
 | `scripts/sw-budget-chaos-test.sh` | 252 | Budget Exhaustion & Chaos Tests |
-| `scripts/sw-changelog-test.sh` | 202 | Validate release notes generation |
+| `scripts/sw-changelog-test.sh` | 206 | Validate release notes generation |
 | `scripts/sw-chaos-test.sh` | 385 | Fault injection & recovery validation |
 | `scripts/sw-checkpoint-test.sh` | 353 | Validate checkpoint save/restore |
 | `scripts/sw-ci-bot-comments-test.sh` | 132 | SHIPWRIGHT-* markers from the bot only |
@@ -840,7 +840,7 @@ Most commands are bash. The dashboard server and the commands routed through `ru
 | `scripts/sw-reaper-test.sh` | 166 | Validate automatic tmux pane cleanup |
 | `scripts/sw-recruit-test.sh` | 1390 | Test suite for AGI-level agent recruitment system |
 | `scripts/sw-regression-test.sh` | 241 | Validate regression detection pipeline |
-| `scripts/sw-release-test.sh` | 155 | Release train automation |
+| `scripts/sw-release-test.sh` | 165 | Release train automation |
 | `scripts/sw-remote-test.sh` | 412 | Validate machine registry, atomic writes, |
 | `scripts/sw-replay-test.sh` | 168 | Pipeline run replay & timeline viewing |
 | `scripts/sw-retro-test.sh` | 142 | Sprint retrospective engine tests |
@@ -852,7 +852,7 @@ Most commands are bash. The dashboard server and the commands routed through `ru
 | `scripts/sw-server-api-test.sh` | 717 | Dashboard Server API Test Suite |
 | `scripts/sw-session-restart-test.sh` | 523 | Intelligent restart briefing system |
 | `scripts/sw-session-test.sh` | 598 | E2E validation of session creation flow |
-| `scripts/sw-setup-test.sh` | 263 | Validate comprehensive onboarding wizard |
+| `scripts/sw-setup-test.sh` | 155 | Validate comprehensive onboarding wizard |
 | `scripts/sw-spec-driven-test.sh` | 220 | Specification-Driven Development Test Suite |
 | `scripts/sw-spec-pipeline-test.sh` | 466 | Spec-Driven Pipeline Stages Test Suite |
 | `scripts/sw-stall-detector-test.sh` | 370 | Validate stall detection and abort |
@@ -866,7 +866,7 @@ Most commands are bash. The dashboard server and the commands routed through `ru
 | `scripts/sw-tracker-providers-test.sh` | 553 | Unit tests for GitHub, Linear, |
 | `scripts/sw-tracker-test.sh` | 537 | Validate tracker router, providers, and |
 | `scripts/sw-triage-test.sh` | 199 | Intelligent Issue Labeling & Prioritization |
-| `scripts/sw-upgrade-test.sh` | 335 | Validate upgrade detection and apply |
+| `scripts/sw-upgrade-test.sh` | 262 | Validate upgrade detection and apply |
 | `scripts/sw-webhook-test.sh` | 168 | GitHub Webhook Receiver tests |
 | `scripts/sw-worktree-test.sh` | 149 | Git worktree management for agent isolation |
 <!-- /AUTO:test-suites -->
