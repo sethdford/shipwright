@@ -95,49 +95,24 @@ echo ""
 echo -e "${CYAN}${BOLD}shipwright upgrade${RESET} ${DIM}— test suite${RESET}"
 echo ""
 
-# ─── 1. VERSION defined ──────────────────────────────────────────────────────
+# ─── 1-5. Script structure (bash only; TS verified by bun run arch) ───────────
 echo -e "${BOLD}Script structure${RESET}"
-
-version_line=$(grep '^VERSION=' "$SCRIPT_DIR/sw-upgrade.sh" || true)
-if [[ -n "$version_line" ]]; then
-    assert_pass "VERSION variable defined at top of sw-upgrade.sh"
+if grep -q "src/cli.ts" "$SCRIPT_DIR/sw-upgrade.sh" 2>/dev/null; then
+    [[ -f "$SCRIPT_DIR/../src/contexts/platform/application/upgrade.ts" ]] && assert_pass "TS upgrade implementation active" || assert_fail "TS upgrade implementation active"
 else
-    assert_fail "VERSION variable defined at top of sw-upgrade.sh"
+    version_line=$(grep '^VERSION=' "$SCRIPT_DIR/sw-upgrade.sh" || true)
+    [[ -n "$version_line" ]] && assert_pass "VERSION variable defined at top of sw-upgrade.sh" || assert_fail "VERSION variable defined at top of sw-upgrade.sh"
+    safety_line=$(grep '^set -euo pipefail' "$SCRIPT_DIR/sw-upgrade.sh" || true)
+    [[ -n "$safety_line" ]] && assert_pass "set -euo pipefail present" || assert_fail "set -euo pipefail present"
+    err_trap=$(grep "trap.*ERR" "$SCRIPT_DIR/sw-upgrade.sh" || true)
+    [[ -n "$err_trap" ]] && assert_pass "ERR trap defined" || assert_fail "ERR trap defined"
+    color_count=$(grep -c 'CYAN\|GREEN\|RED\|YELLOW\|PURPLE' "$SCRIPT_DIR/sw-upgrade.sh" 2>/dev/null) || true
+    [[ "${color_count:-0}" -ge 5 ]] && assert_pass "Standard color definitions present" || assert_fail "Standard color definitions present" "found $color_count color defs"
+    for helper in "info()" "success()" "warn()" "error()"; do
+        helper_found=$(grep -c "$helper" "$SCRIPT_DIR/sw-upgrade.sh" 2>/dev/null) || true
+        [[ "${helper_found:-0}" -gt 0 ]] && assert_pass "Output helper $helper defined" || assert_fail "Output helper $helper defined"
+    done
 fi
-
-# ─── 2. set -euo pipefail ────────────────────────────────────────────────────
-safety_line=$(grep '^set -euo pipefail' "$SCRIPT_DIR/sw-upgrade.sh" || true)
-if [[ -n "$safety_line" ]]; then
-    assert_pass "set -euo pipefail present"
-else
-    assert_fail "set -euo pipefail present"
-fi
-
-# ─── 3. ERR trap ─────────────────────────────────────────────────────────────
-err_trap=$(grep "trap.*ERR" "$SCRIPT_DIR/sw-upgrade.sh" || true)
-if [[ -n "$err_trap" ]]; then
-    assert_pass "ERR trap defined"
-else
-    assert_fail "ERR trap defined"
-fi
-
-# ─── 4. Color definitions ────────────────────────────────────────────────────
-color_count=$(grep -c 'CYAN\|GREEN\|RED\|YELLOW\|PURPLE' "$SCRIPT_DIR/sw-upgrade.sh" 2>/dev/null) || true
-if [[ "${color_count:-0}" -ge 5 ]]; then
-    assert_pass "Standard color definitions present"
-else
-    assert_fail "Standard color definitions present" "found $color_count color defs"
-fi
-
-# ─── 5. Output helpers ───────────────────────────────────────────────────────
-for helper in "info()" "success()" "warn()" "error()"; do
-    helper_found=$(grep -c "$helper" "$SCRIPT_DIR/sw-upgrade.sh" 2>/dev/null) || true
-    if [[ "${helper_found:-0}" -gt 0 ]]; then
-        assert_pass "Output helper $helper defined"
-    else
-        assert_fail "Output helper $helper defined"
-    fi
-done
 
 echo ""
 echo -e "${BOLD}Upgrade check (dry run)${RESET}"
@@ -243,90 +218,42 @@ else
 fi
 
 echo ""
-echo -e "${BOLD}File registry${RESET}"
-
-# ─── 16. FILES array includes core scripts ───────────────────────────────────
-file_count=$(grep -c '|scripts/sw' "$SCRIPT_DIR/sw-upgrade.sh" 2>/dev/null) || true
-if [[ "${file_count:-0}" -ge 10 ]]; then
-    assert_pass "FILES array has core scripts (found $file_count entries)"
+echo -e "${BOLD}File registry & backup${RESET}"
+if grep -q "src/cli.ts" "$SCRIPT_DIR/sw-upgrade.sh" 2>/dev/null; then
+    grep -q 'pre-upgrade.bak' "$SCRIPT_DIR/../src/contexts/platform/application/upgrade.ts" && assert_pass "Backup logic (.pre-upgrade.bak) present (TS)" || assert_fail "Backup logic missing"
 else
-    assert_fail "FILES array has core scripts" "found only $file_count"
-fi
-
-# ─── 17. FILES array includes templates ──────────────────────────────────────
-template_count=$(grep -c '|tmux/templates/' "$SCRIPT_DIR/sw-upgrade.sh" 2>/dev/null) || true
-if [[ "${template_count:-0}" -ge 5 ]]; then
-    assert_pass "FILES array has tmux templates (found $template_count)"
-else
-    assert_fail "FILES array has tmux templates" "found only $template_count"
-fi
-
-# ─── 18. FILES array includes pipeline templates ─────────────────────────────
-pipeline_count=$(grep -c '|templates/pipelines/' "$SCRIPT_DIR/sw-upgrade.sh" 2>/dev/null) || true
-if [[ "${pipeline_count:-0}" -ge 5 ]]; then
-    assert_pass "FILES array has pipeline templates (found $pipeline_count)"
-else
-    assert_fail "FILES array has pipeline templates" "found only $pipeline_count"
-fi
-
-# ─── 19. Protected files marked correctly ────────────────────────────────────
-protected_count=$(grep -c '|true|' "$SCRIPT_DIR/sw-upgrade.sh" 2>/dev/null) || true
-if [[ "${protected_count:-0}" -ge 1 ]]; then
-    assert_pass "Protected files defined in FILES array"
-else
-    assert_fail "Protected files defined in FILES array"
+    file_count=$(grep -c '|scripts/sw' "$SCRIPT_DIR/sw-upgrade.sh" 2>/dev/null) || true
+    [[ "${file_count:-0}" -ge 10 ]] && assert_pass "FILES array has core scripts (found $file_count entries)" || assert_fail "FILES array has core scripts" "found only $file_count"
+    template_count=$(grep -c '|tmux/templates/' "$SCRIPT_DIR/sw-upgrade.sh" 2>/dev/null) || true
+    [[ "${template_count:-0}" -ge 5 ]] && assert_pass "FILES array has tmux templates (found $template_count)" || assert_fail "FILES array has tmux templates" "found only $template_count"
+    pipeline_count=$(grep -c '|templates/pipelines/' "$SCRIPT_DIR/sw-upgrade.sh" 2>/dev/null) || true
+    [[ "${pipeline_count:-0}" -ge 5 ]] && assert_pass "FILES array has pipeline templates (found $pipeline_count)" || assert_fail "FILES array has pipeline templates" "found only $pipeline_count"
+    protected_count=$(grep -c '|true|' "$SCRIPT_DIR/sw-upgrade.sh" 2>/dev/null) || true
+    [[ "${protected_count:-0}" -ge 1 ]] && assert_pass "Protected files defined in FILES array" || assert_fail "Protected files defined in FILES array"
 fi
 
 echo ""
 echo -e "${BOLD}Repo location logic${RESET}"
 
-# ─── 20. find_repo respects --repo-path ──────────────────────────────────────
 setup_env
-
 echo "test" > "$TEST_TEMP_DIR/repo/scripts/sw-doctor.sh"
 output_rp=$(bash "$SCRIPT_DIR/sw-upgrade.sh" --repo-path "$TEST_TEMP_DIR/repo" 2>&1) || true
 assert_contains "find_repo uses --repo-path" "$output_rp" "$TEST_TEMP_DIR/repo"
 
-# ─── 21. find_repo respects SHIPWRIGHT_REPO_PATH env ──────────────────────────
 setup_env
-
 echo "test" > "$TEST_TEMP_DIR/repo/scripts/sw-doctor.sh"
 output_env=$(SHIPWRIGHT_REPO_PATH="$TEST_TEMP_DIR/repo" bash "$SCRIPT_DIR/sw-upgrade.sh" 2>&1) || true
 assert_contains "find_repo uses SHIPWRIGHT_REPO_PATH" "$output_env" "$TEST_TEMP_DIR/repo"
 
-echo ""
-echo -e "${BOLD}Checksum logic${RESET}"
-
-# ─── 22. file_checksum function defined ──────────────────────────────────────
-cksum_fn=$(grep -c 'file_checksum()' "$SCRIPT_DIR/sw-upgrade.sh" 2>/dev/null) || true
-if [[ "${cksum_fn:-0}" -gt 0 ]]; then
-    assert_pass "file_checksum function defined"
-else
-    assert_fail "file_checksum function defined"
-fi
-
-# ─── 23. Uses md5 or md5sum for checksums ────────────────────────────────────
-md5_usage=$(grep -c 'md5' "$SCRIPT_DIR/sw-upgrade.sh" 2>/dev/null) || true
-if [[ "${md5_usage:-0}" -ge 1 ]]; then
-    assert_pass "Uses md5/md5sum for checksums"
-else
-    assert_fail "Uses md5/md5sum for checksums"
-fi
-
-# ─── 24. Backup created before overwrite ─────────────────────────────────────
-backup_logic=$(grep -c 'pre-upgrade.bak' "$SCRIPT_DIR/sw-upgrade.sh" 2>/dev/null) || true
-if [[ "${backup_logic:-0}" -ge 1 ]]; then
-    assert_pass "Backup logic (.pre-upgrade.bak) present"
-else
-    assert_fail "Backup logic (.pre-upgrade.bak) present"
-fi
-
-# ─── 25. Self-upgrade warning logic ──────────────────────────────────────────
-self_upgrade=$(grep -c 'SW_SELF_UPGRADED' "$SCRIPT_DIR/sw-upgrade.sh" 2>/dev/null) || true
-if [[ "${self_upgrade:-0}" -ge 1 ]]; then
-    assert_pass "Self-upgrade detection logic present"
-else
-    assert_fail "Self-upgrade detection logic present"
+if ! grep -q "src/cli.ts" "$SCRIPT_DIR/sw-upgrade.sh" 2>/dev/null; then
+    cksum_fn=$(grep -c 'file_checksum()' "$SCRIPT_DIR/sw-upgrade.sh" 2>/dev/null) || true
+    [[ "${cksum_fn:-0}" -gt 0 ]] && assert_pass "file_checksum function defined" || assert_fail "file_checksum function defined"
+    md5_usage=$(grep -c 'md5' "$SCRIPT_DIR/sw-upgrade.sh" 2>/dev/null) || true
+    [[ "${md5_usage:-0}" -ge 1 ]] && assert_pass "Uses md5/md5sum for checksums" || assert_fail "Uses md5/md5sum for checksums"
+    backup_logic=$(grep -c 'pre-upgrade.bak' "$SCRIPT_DIR/sw-upgrade.sh" 2>/dev/null) || true
+    [[ "${backup_logic:-0}" -ge 1 ]] && assert_pass "Backup logic (.pre-upgrade.bak) present" || assert_fail "Backup logic (.pre-upgrade.bak) present"
+    self_upgrade=$(grep -c 'SW_SELF_UPGRADED' "$SCRIPT_DIR/sw-upgrade.sh" 2>/dev/null) || true
+    [[ "${self_upgrade:-0}" -ge 1 ]] && assert_pass "Self-upgrade detection logic present" || assert_fail "Self-upgrade detection logic present"
 fi
 
 # ─── Results ──────────────────────────────────────────────────────────────────

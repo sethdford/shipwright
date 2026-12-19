@@ -238,11 +238,11 @@ route_release() {
     shift 2>/dev/null || true
     case "$subcmd" in
         release-manager)  retired_command "release-manager" "shipwright release / shipwright version" ;;
-        changelog)        exec "$SCRIPT_DIR/sw-changelog.sh" "$@" ;;
+        changelog)        run_ts changelog "$@" ;;
         deploy|deploys)   exec "$SCRIPT_DIR/sw-github-deploy.sh" "$@" ;;
         build)            exec "$SCRIPT_DIR/build-release.sh" "$@" ;;
         help)             echo "Usage: shipwright release [changelog|deploy|build]"; exit 0 ;;
-        ""|release)       exec "$SCRIPT_DIR/sw-release.sh" "$@" ;;
+        ""|release)       run_ts release "$@" ;;
         *)                echo "Unknown release subcommand: $subcmd"; echo "Usage: shipwright release [changelog|deploy|build]"; exit 1 ;;
     esac
 }
@@ -327,7 +327,7 @@ main() {
             run_ts reaper "$@"
             ;;
         upgrade)
-            exec "$SCRIPT_DIR/sw-upgrade.sh" "$@"
+            run_ts upgrade "$@"
             ;;
         loop)
             run_ts loop "$@"
@@ -376,7 +376,7 @@ main() {
             exec "$SCRIPT_DIR/sw-init.sh" "$@"
             ;;
         setup)
-            exec "$SCRIPT_DIR/sw-setup.sh" "$@"
+            run_ts setup "$@"
             ;;
         dashboard|dash)
             run_ts dashboard "$@"
@@ -437,7 +437,7 @@ main() {
             exec "$SCRIPT_DIR/sw-docs.sh" "$@"
             ;;
         changelog)
-            exec "$SCRIPT_DIR/sw-changelog.sh" "$@"
+            run_ts changelog "$@"
             ;;
         docs-agent) retired_command "docs-agent" "bun run docs:gen (generated references)" ;;
         doc-fleet) retired_command "doc-fleet" "bun run docs:gen (generated references)" ;;

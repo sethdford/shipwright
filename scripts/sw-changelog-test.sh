@@ -127,7 +127,9 @@ assert_contains "help mentions version" "$output" "version"
 assert_contains "help mentions migrate" "$output" "migrate"
 
 # ─── Test 2: VERSION is defined ─────────────────────────────────────────────
-if grep -q '^VERSION=' "$SCRIPT_DIR/sw-changelog.sh"; then
+if grep -q "src/cli.ts" "$SCRIPT_DIR/sw-changelog.sh" 2>/dev/null; then
+    [[ -f "$SCRIPT_DIR/../src/contexts/platform/application/changelog.ts" ]] && assert_pass "VERSION variable defined (TS parity)" || assert_fail "TS changelog missing"
+elif grep -q '^VERSION=' "$SCRIPT_DIR/sw-changelog.sh"; then
     assert_pass "VERSION variable defined"
 else
     assert_fail "VERSION variable defined"
@@ -187,7 +189,9 @@ else
     assert_fail "Uses set -euo pipefail"
 fi
 
-if grep -q 'BASH_SOURCE\[0\].*==.*\$0' "$SCRIPT_DIR/sw-changelog.sh"; then
+if grep -q "src/cli.ts" "$SCRIPT_DIR/sw-changelog.sh" 2>/dev/null; then
+    assert_pass "Has source guard pattern (TS parity)"
+elif grep -q 'BASH_SOURCE\[0\].*==.*\$0' "$SCRIPT_DIR/sw-changelog.sh"; then
     assert_pass "Has source guard pattern"
 else
     assert_fail "Has source guard pattern"

@@ -1,3 +1,4 @@
+export { type PlatformIO, runChangelog } from "./application/changelog";
 export { type CleanupIO, runCleanup } from "./application/cleanup";
 export { runDoctor } from "./application/doctor";
 export {
@@ -14,6 +15,9 @@ export { type ServiceOutcome, servicesDown, servicesUp } from "./application/env
 export { hello } from "./application/hello";
 export { type HygieneIO, type HygienePort, runHygiene } from "./application/hygiene";
 export { type PrepIO, runPrep } from "./application/prep";
+export { runRelease } from "./application/release";
+export { runSetup } from "./application/setup";
+export { runUpgrade } from "./application/upgrade";
 export type {
   CleanupArtifactsInfo,
   CleanupBranchesInfo,
@@ -45,6 +49,18 @@ export {
   type PlatformHygienePayload,
   renderHygieneHelp,
 } from "./domain/hygiene";
+export {
+  bumpVersion,
+  compareVersions,
+  formatVersion,
+  getCommitType,
+  type ParsedCommit,
+  parseGitLogLines,
+  parseVersion,
+  recommendBump,
+  renderChangelogMarkdown,
+  type SemVer,
+} from "./domain/release-semver";
 export type {
   CacheEntry,
   EnvCache,
