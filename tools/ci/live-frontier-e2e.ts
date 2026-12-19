@@ -3,7 +3,7 @@
  * Boots real local processes & HTTP/SSE servers (zero mocked fetch for dashboard/A2A/OTLP/HITL/MCP/Sigstore/Multi-Model)
  * and asserts every live contract end-to-end.
  */
-import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { createServer } from "node:net";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -228,13 +228,31 @@ async function proveLiveDashboardAndA2AAndOtlp(env: Record<string, string | unde
       `unexpected autonomy-v5: ${JSON.stringify(v5)}`,
     );
 
-    // 8. Live v6.0 Beyond-the-Frontier scorecard & live behavioral browser proof
+    // 8. Live v6.0 Beyond-the-Frontier scorecard (grounded in real telemetry) & live browser proof
     const v6Res = await fetch(`${baseUrl}/api/frontier/v6`);
     assert(v6Res.ok, `frontier/v6 HTTP ${v6Res.status}`);
-    const v6 = (await v6Res.json()) as { version?: string; pillars?: unknown[] };
+    const v6 = (await v6Res.json()) as {
+      version?: string;
+      activePillars?: number;
+      scorePct?: number;
+      telemetry?: {
+        mgmGeneration?: number;
+        guardChecksTotal?: number;
+        guardBlockedTotal?: number;
+        selfPlayRounds?: number;
+      };
+      pillars?: unknown[];
+    };
     assert(
-      v6.version === "6.0" && (v6.pillars?.length ?? 0) === 5,
-      `bad v6: ${JSON.stringify(v6)}`,
+      v6.version === "6.0" &&
+        (v6.pillars?.length ?? 0) === 5 &&
+        v6.activePillars === 5 &&
+        v6.scorePct === 100 &&
+        (v6.telemetry?.mgmGeneration ?? 0) >= 2 &&
+        (v6.telemetry?.guardChecksTotal ?? 0) >= 2 &&
+        (v6.telemetry?.guardBlockedTotal ?? 0) >= 1 &&
+        (v6.telemetry?.selfPlayRounds ?? 0) >= 8,
+      `bad grounded v6 telemetry: ${JSON.stringify(v6)}`,
     );
     const bp = await runSw(
       ["proof", "browser", "--url", `${baseUrl}/api/health`, "--expect", "ok", "--json"],
@@ -547,25 +565,88 @@ async function proveLiveV5AutonomyWaves(tmpDir: string, env: Record<string, stri
   );
 }
 
-async function proveLiveV6BeyondFrontier(env: Record<string, string | undefined>) {
-  // Pillar 1: MGM Cross-Lineage Scaffold Evolution
-  const mgm = await runSw(["evolve-harness", "--mode", "mgm", "--json"], env);
-  assert(mgm.code === 0, `evolve-harness --mode mgm failed: ${mgm.err}`);
-  const mgmJson = JSON.parse(mgm.out) as { mode?: string; offspring?: unknown[] };
-  assert(mgmJson.mode === "mgm" && (mgmJson.offspring?.length ?? 0) >= 1, `bad mgm: ${mgm.out}`);
+async function proveLiveV6BeyondFrontier(tmpDir: string, env: Record<string, string | undefined>) {
+  const homeDir = env.HOME ?? join(tmpDir, "home");
 
-  // Pillar 2: Automated Neuro-Symbolic Spec Synthesis + Live Z3 Proof-Search Tree
-  const synth = await runSw(
+  // Pillar 1: MGM Cross-Lineage Scaffold Evolution (single-family fails closed -> multi-family promotes + advances gen)
+  const singleEvents = join(tmpDir, "mgm-single.json");
+  writeFileSync(
+    singleEvents,
+    JSON.stringify([
+      { runId: "s1", variant: "v1", model: "sonnet", passed: true },
+      { runId: "s2", variant: "v1", model: "sonnet", passed: false, failureClass: "spec_drift" },
+    ]),
+  );
+  const mgmSingle = await runSw(
+    ["evolve-harness", "--mode", "mgm", "--events", singleEvents, "--require-promotion", "--json"],
+    env,
+  );
+  assert(
+    mgmSingle.code === 2 && JSON.parse(mgmSingle.out).promotedGenomeId === null,
+    `expected single-family MGM fail-closed exit 2, got ${mgmSingle.code}: ${mgmSingle.out}`,
+  );
+  const arch1 = JSON.parse(
+    readFileSync(join(homeDir, ".shipwright", "mgm-archive.json"), "utf8"),
+  ) as { generation?: number };
+
+  const multiEvents = join(tmpDir, "mgm-multi.json");
+  writeFileSync(
+    multiEvents,
+    JSON.stringify([
+      { runId: "m1", variant: "v1", model: "sonnet", passed: true },
+      { runId: "m2", variant: "v1", model: "sonnet", passed: true },
+      { runId: "m3", variant: "v2", model: "gemini-2.5-pro", passed: true },
+      { runId: "m4", variant: "v2", model: "gemini-2.5-pro", passed: true },
+    ]),
+  );
+  const mgmMulti = await runSw(
+    ["evolve-harness", "--mode", "mgm", "--events", multiEvents, "--require-promotion", "--json"],
+    env,
+  );
+  assert(mgmMulti.code === 0, `multi-family MGM failed: ${mgmMulti.err} ${mgmMulti.out}`);
+  const mgmJson = JSON.parse(mgmMulti.out) as {
+    mode?: string;
+    promotedGenomeId?: string | null;
+    transferGate?: { transferred?: boolean };
+  };
+  const arch2 = JSON.parse(
+    readFileSync(join(homeDir, ".shipwright", "mgm-archive.json"), "utf8"),
+  ) as { generation?: number };
+  assert(
+    mgmJson.mode === "mgm" &&
+      mgmJson.transferGate?.transferred === true &&
+      Boolean(mgmJson.promotedGenomeId) &&
+      (arch2.generation ?? 0) > (arch1.generation ?? 0),
+    `bad mgm promotion/archive: ${mgmMulti.out}`,
+  );
+
+  // Pillar 2: Automated Neuro-Symbolic Spec Synthesis — real TS AST + live Z3 proofs AND real bug catching
+  const synthSound = await runSw(
     ["prove", "--synthesize", "src/contexts/learning/domain/mgm-evolve.ts", "--json"],
     env,
   );
-  assert(synth.code === 0, `prove --synthesize failed: ${synth.err}`);
-  const synthJson = JSON.parse(synth.out) as {
-    certificate?: { verdict?: string; proved?: number };
+  assert(synthSound.code === 0, `prove --synthesize sound failed: ${synthSound.err}`);
+  const buggyFile = join(tmpDir, "buggy-math.ts");
+  writeFileSync(
+    buggyFile,
+    [
+      "export function unsafeDivide(a: number, b: number): number { return a / b; }",
+      "/** @ensures result >= 0 */",
+      "export function buggySub(a: number, b: number): number { return a - b; }",
+    ].join("\n"),
+  );
+  const synthBug = await runSw(["prove", "--synthesize", buggyFile, "--json"], env);
+  assert(synthBug.code === 2, `expected exit 2 on buggy TS file, got ${synthBug.code}`);
+  const bugJson = JSON.parse(synthBug.out) as {
+    certificate?: { verdict?: string; counterexamples?: number };
+    suggestedGuards?: string[];
   };
   assert(
-    synthJson.certificate?.verdict === "proved" && (synthJson.certificate?.proved ?? 0) >= 6,
-    `bad synth: ${synth.out}`,
+    bugJson.certificate?.verdict === "counterexample" &&
+      (bugJson.certificate?.counterexamples ?? 0) >= 2 &&
+      (bugJson.suggestedGuards?.length ?? 0) >= 1 &&
+      bugJson.suggestedGuards?.some((g) => g.includes("b === 0")),
+    `expected real Z3 counterexamples + guards, got: ${synthBug.out}`,
   );
 
   // Pillar 3: Ephemeral Production-Twin Sandbox + Live Chaos Replay
@@ -577,7 +658,7 @@ async function proveLiveV6BeyondFrontier(env: Record<string, string | undefined>
     `bad twin: ${twin.out}`,
   );
 
-  // Pillar 4: RefineAct Runtime Action Verifier (deny protected path + allow clean write)
+  // Pillar 4: RefineAct Runtime Action Verifier + real guard-audit.jsonl persistence
   const denyGuard = await runSw(
     ["guard", "check", "--kind", "write", "--target", ".github/workflows/ci.yml", "--json"],
     env,
@@ -588,8 +669,12 @@ async function proveLiveV6BeyondFrontier(env: Record<string, string | undefined>
     env,
   );
   assert(allowGuard.code === 0, `expected exit 0 for clean write, got ${allowGuard.code}`);
+  const auditLines = readFileSync(join(homeDir, ".shipwright", "guard-audit.jsonl"), "utf8")
+    .trim()
+    .split("\n");
+  assert(auditLines.length >= 2, `expected >=2 guard-audit lines, got ${auditLines.length}`);
 
-  // Pillar 5: Dim-Factory Escalation & SAGE 4-Agent Adversarial Self-Play
+  // Pillar 5: Dim-Factory Escalation & Grounded SAGE Self-Play (RefineAct + live Z3 + live HTTP twin)
   const autoMerge = await runSw(
     [
       "escalate",
@@ -627,17 +712,42 @@ async function proveLiveV6BeyondFrontier(env: Record<string, string | undefined>
     brief.code === 2 && Boolean(JSON.parse(brief.out).humanBrief),
     `bad escalate brief: ${brief.out}`,
   );
-  const sage = await runSw(
-    ["self-play", "run", "--domain", "security", "--difficulty", "6", "--rounds", "3", "--json"],
+  const sageGov = await runSw(
+    ["self-play", "run", "--domain", "governance", "--rounds", "3", "--json"],
+    env,
+  );
+  const sageQual = await runSw(
+    ["self-play", "run", "--domain", "quality", "--rounds", "3", "--json"],
+    env,
+  );
+  const sageDel = await runSw(
+    ["self-play", "run", "--domain", "delivery", "--rounds", "2", "--json"],
     env,
   );
   assert(
-    sage.code === 0 && JSON.parse(sage.out).roundsExecuted === 3,
-    `bad self-play: ${sage.out}`,
+    sageGov.code === 0 &&
+      JSON.parse(sageGov.out).rounds.every(
+        (r: { evidenceKind: string }) => r.evidenceKind === "refineact",
+      ),
+    `bad governance SAGE: ${sageGov.out}`,
+  );
+  assert(
+    sageQual.code === 0 &&
+      JSON.parse(sageQual.out).rounds.every(
+        (r: { evidenceKind: string }) => r.evidenceKind === "z3-spec-synth",
+      ),
+    `bad quality Z3 SAGE: ${sageQual.out}`,
+  );
+  assert(
+    sageDel.code === 0 &&
+      JSON.parse(sageDel.out).rounds.every(
+        (r: { evidenceKind: string }) => r.evidenceKind === "live-http-twin",
+      ),
+    `bad delivery HTTP-twin SAGE: ${sageDel.out}`,
   );
 
   console.log(
-    "✓ Live v6.0 Pillars 1–5 (MGM, Auto Spec-Synth Z3, Production Twin Chaos, RefineAct Guard, Dim-Factory & SAGE) passed",
+    "✓ Live Grounded v6.0 Pillars 1–5 (MGM fail-closed/promote, Z3 bug-catch+guards, HTTP Twin, RefineAct audit, Dim-Factory & Live SAGE) passed",
   );
 }
 
@@ -648,12 +758,12 @@ try {
     HOME: join(tmp, "home"),
     SHIPWRIGHT_STATE_DIR: join(tmp, "state"),
   };
+  await proveLiveV6BeyondFrontier(tmp, env);
   await proveLiveDashboardAndA2AAndOtlp(env);
   await proveLiveMcpStdio(env);
   await proveLiveTrustAndSigstore(tmp, env);
   await proveLiveMultiModelHttpFailover();
   await proveLiveV5AutonomyWaves(tmp, env);
-  await proveLiveV6BeyondFrontier(env);
   console.log("=== ALL LIVE NON-MOCKED FRONTIER, v5.0 & v6.0 E2E PROOFS PASSED ===");
 } finally {
   rmSync(tmp, { recursive: true, force: true });
