@@ -12,6 +12,7 @@ import {
 } from "../domain/proof-receipt";
 import type { planTeam } from "../domain/team-planner";
 import { resolveTeamPlan, type StageContext, type StageOutcome } from "./pipeline-stage-intake";
+import { evaluatePipelinePcc } from "./pipeline-stage-pcc";
 import { evaluatePipelineV6Governance, parseFormalProofArtifact } from "./pipeline-stage-v6";
 
 const splitCsv = (raw: string): string[] =>
@@ -199,6 +200,15 @@ async function buildReceiptAndPrBody(
   await ctx.ports.artifacts.write(
     `${loaded.artDir}/proof-receipt.json`,
     JSON.stringify(receipt, null, 2),
+  );
+  const pcc = evaluatePipelinePcc({
+    commitSha: loaded.headRes.ok ? loaded.headRes.value : "",
+    diff: loaded.diff,
+    receipt,
+  });
+  await ctx.ports.artifacts.write(
+    `${loaded.artDir}/pcc-report.json`,
+    JSON.stringify(pcc.report, null, 2),
   );
   const planSummary = loaded.planRes.ok
     ? loaded.planRes.value.split("\n").slice(0, 12).join("\n")

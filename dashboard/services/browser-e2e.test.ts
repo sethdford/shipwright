@@ -295,7 +295,8 @@ describe("Real Headless Chromium Playwright E2E (Dashboard + Website)", () => {
       const llmsRes = await fetch(`${siteUrl}llms.txt`);
       expect(llmsRes.status).toBe(200);
       const llmsText = await llmsRes.text();
-      expect(llmsText).toContain("v6.0 Beyond the Frontier");
+      expect(llmsText).toContain("v7.0 Zero-Human-Review");
+      expect(llmsText).toContain("/guides/v7-zero-human-review/");
       expect(llmsText).toContain("/guides/formal-verification/");
       expect(llmsText).toContain("/guides/v6-safeguards/");
     }

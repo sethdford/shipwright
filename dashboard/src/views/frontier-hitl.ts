@@ -2,6 +2,11 @@ import { escapeHtml } from "../core/helpers";
 
 export function renderHitlAndTraceCard(): string {
   return (
+    `<div class="frontier-card frontier-wide" data-autonomy-v7="1">` +
+    `<div class="frontier-card-head"><h3>v7.0 Zero-Human-Review &amp; &lt;250-LOC PCC Kernel</h3>` +
+    `<span class="frontier-pill" data-tone="ok" id="v7-verdict-badge">v7.0 Loading…</span></div>` +
+    `<div id="v7-telemetry-bar" class="frontier-meta" style="margin-top:6px;font-size:12px">Reading live PCC kernel verdicts, Shadow-Twin equivalence &amp; Progressive Canary telemetry…</div>` +
+    `<div id="v7-pillars-grid" class="frontier-meta" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(250px,1fr));gap:8px;margin-top:8px">Loading v7.0 Zero-Human-Review pillars…</div></div>` +
     `<div class="frontier-card frontier-wide" data-autonomy-v6="1">` +
     `<div class="frontier-card-head"><h3>v6.0 Beyond-the-Frontier Control Plane</h3>` +
     `<span class="frontier-pill" data-tone="ok" id="v6-tier-badge">v6.0 Loading…</span></div>` +
@@ -27,7 +32,7 @@ export function renderHitlAndTraceCard(): string {
 }
 
 function renderPillarTile(p: Record<string, unknown>): string {
-  const label = escapeHtml(String(p.label ?? ""));
+  const label = escapeHtml(String(p.label ?? p.name ?? ""));
   const detail = escapeHtml(String(p.detail ?? ""));
   const status = String(p.status ?? "active");
   const isActive = status === "active";
@@ -39,6 +44,38 @@ function renderPillarTile(p: Record<string, unknown>): string {
     `<span style="font-size:11px;color:var(--text-muted);line-height:1.35">${detail}</span>` +
     `</div>`
   );
+}
+
+function formatV7Telemetry(data: Record<string, unknown>): string {
+  return [
+    `Z3 Theorems: ${String(data.z3Theorems ?? 6)}/6 (incl. PCC-001)`,
+    `PCC Kernel: <${String(data.pccKernelMaxLoc ?? 250)} LOC (${String(data.pccGates ?? 8)} gates)`,
+    `Verdicts: ${String(data.recordedPccVerdicts ?? 0)} (${String(data.autoMergeRatePct ?? 100)}% auto-merge)`,
+    `SatisFix: ${String(data.satisfixAvgCoveragePct ?? 100)}%`,
+    `Shadow Eq: ${String(data.shadowEquivalencePct ?? 100)}%`,
+    `Canary: ${String(data.canaryStagePct ?? 100)}%`,
+  ].join(" · ");
+}
+
+function hydrateAutonomyV7(root: HTMLElement): void {
+  const badge = root.querySelector<HTMLElement>("#v7-verdict-badge");
+  const bar = root.querySelector<HTMLElement>("#v7-telemetry-bar");
+  const grid = root.querySelector<HTMLElement>("#v7-pillars-grid");
+  if (!grid || typeof fetch !== "function") return;
+  fetch("/api/frontier/v7")
+    .then((r) => (r.ok ? r.json() : null))
+    .then((data: Record<string, unknown> | null) => {
+      if (!data) return;
+      if (badge) {
+        badge.textContent = `v${String(data.version ?? "7.0.0")} · ${String(data.zeroReviewReadinessPct ?? 100)}% Ready`;
+      }
+      if (bar) bar.textContent = formatV7Telemetry(data);
+      const pillars = Array.isArray(data.pillars) ? (data.pillars as Array<Record<string, unknown>>) : [];
+      grid.innerHTML = pillars.map(renderPillarTile).join("");
+    })
+    .catch(() => {
+      /* keep fallback text */
+    });
 }
 
 function formatV6Telemetry(data: Record<string, unknown>): string {
@@ -125,6 +162,7 @@ function wireHitlButtons(root: HTMLElement, out: HTMLElement): void {
 let activeTraceSource: EventSource | null = null;
 
 export function wireHitlAndTracePanel(root: HTMLElement): void {
+  hydrateAutonomyV7(root);
   hydrateAutonomyV6(root);
   hydrateAutonomyV5(root);
   const out = root.querySelector<HTMLElement>("#hitl-trace-output");

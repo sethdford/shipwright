@@ -60,6 +60,44 @@ function renderPccReport(r: PccReport): string {
   return `${lines.join("\n")}\n`;
 }
 
+async function persistPccTelemetry(
+  ws: WorkspaceStore,
+  bundle: PccBundle,
+  report: PccReport,
+): Promise<void> {
+  const path = `${ws.home}/.shipwright/pcc-latest.json`;
+  try {
+    const prevRaw = await ws.readText(path);
+    const prev = prevRaw
+      ? (JSON.parse(prevRaw) as { recordedVerdicts?: number; allowedVerdicts?: number })
+      : {};
+    const recordedVerdicts = Number(prev.recordedVerdicts ?? 0) + 1;
+    const allowedVerdicts =
+      Number(prev.allowedVerdicts ?? 0) + (report.allowZeroHumanMerge ? 1 : 0);
+    const autoMergeRatePct = Math.round((allowedVerdicts / recordedVerdicts) * 10000) / 100;
+    await ws.writeText(
+      path,
+      `${JSON.stringify(
+        {
+          recordedVerdicts,
+          allowedVerdicts,
+          autoMergeRatePct,
+          satisfixCoveragePct: bundle.satisfix.coveragePct,
+          lastVerdict: report.verdict,
+          passedCount: report.passedCount,
+          totalGates: report.totalGates,
+          bundleDigest: report.bundleDigest,
+          updatedAt: new Date().toISOString(),
+        },
+        null,
+        2,
+      )}\n`,
+    );
+  } catch {
+    // Telemetry persistence is best-effort
+  }
+}
+
 export async function runPcc(
   args: readonly string[],
   ws: WorkspaceStore,
@@ -91,6 +129,7 @@ export async function runPcc(
     minMutationKillPct: opts.minMutation,
     minEquivalencePct: opts.minEq,
   });
+  await persistPccTelemetry(ws, bundle, report);
   io.out(opts.json ? `${JSON.stringify(report, null, 2)}\n` : renderPccReport(report));
   return report.allowZeroHumanMerge ? 0 : 2;
 }

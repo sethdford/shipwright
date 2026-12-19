@@ -1,6 +1,7 @@
 /**
  * Shipwright v7.0 Pillar 6 — Progressive Canary Rollout Controller Use Case (F2).
  */
+import type { WorkspaceStore } from "../../../shared/kernel/ports";
 import {
   type CanaryDecision,
   evaluateProgressiveCanary,
@@ -63,7 +64,22 @@ function renderCanary(d: CanaryDecision): string {
   return `${lines.join("\n")}\n`;
 }
 
-export async function runCanary(args: readonly string[], io: CanaryIO): Promise<number> {
+async function persistCanaryTelemetry(ws: WorkspaceStore, d: CanaryDecision): Promise<void> {
+  try {
+    await ws.writeText(
+      `${ws.home}/.shipwright/canary-latest.json`,
+      `${JSON.stringify({ ...d, updatedAt: new Date().toISOString() }, null, 2)}\n`,
+    );
+  } catch {
+    // Telemetry persistence is best-effort
+  }
+}
+
+export async function runCanary(
+  args: readonly string[],
+  io: CanaryIO,
+  ws?: WorkspaceStore,
+): Promise<number> {
   const opts = parseCanaryArgs(args);
   if (opts.sub === "help" || opts.sub === "--help" || opts.sub === "-h") {
     io.out(`${HELP_TEXT}\n`);
@@ -83,6 +99,7 @@ export async function runCanary(args: readonly string[], io: CanaryIO): Promise<
     minSamples: opts.minSamples,
     service: opts.service,
   });
+  if (ws) await persistCanaryTelemetry(ws, decision);
   io.out(opts.json ? `${JSON.stringify(decision, null, 2)}\n` : renderCanary(decision));
   return decision.rollback ? 2 : 0;
 }
