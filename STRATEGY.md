@@ -1,80 +1,72 @@
 # Shipwright Strategy
 
 > Living document. Read by the strategic intelligence agent to guide autonomous product development.
-> Last human review: 2026-12-10
+> Last human review: 2026-12-19 (Shipwright v5.0.0)
 
 ## Vision
 
-Make autonomous software delivery accessible to every developer. Shipwright is the definitive orchestration layer for Claude Code agent teams — turning GitHub issues into shipped, tested, reviewed pull requests inside verifiable trust boundaries.
+Make autonomous software delivery accessible to every developer. Shipwright is the definitive **Level 5 AI-Led Autonomous Software Factory** for Claude Code agent teams — turning GitHub issues and production alerts into formally verified, tested, reviewed, and attested pull requests inside verifiable trust boundaries.
 
 ## Mission
 
-Build a system that improves **only through measured evidence** — where every pipeline run is gated by fail-closed safety controls, patch-only trust boundaries, and paired evaluations rather than unmeasured heuristics.
+Build a system that improves **only through measured evidence** — where every pipeline run is gated by fail-closed safety controls, patch-only trust boundaries, neuro-symbolic formal proofs, and paired evaluations rather than unmeasured heuristics.
 
-## Current State (What We Have)
+## Current State (Shipped in v5.0.0 — Do NOT Re-File These)
 
-- **TypeScript modular monolith (in migration from bash)**: Strict TypeScript on Bun (`src/`) with executable architecture fitness rules (F1–F12) and strangler routing via `scripts/sw` and `docs/plans/port/progress.json` (ADR-0001..0004, ADR-0008)
-- **Fail-closed safety controls**: `shipwright gates`, `breaker`, `budget`, `intake`, and `pause`/`resume` gate every dispatch in both daemon and CI workflows (ADR-0007)
-- **Trust boundaries & quality primitives**: Patch handoff (`scripts/lib/patch-handoff.sh`, ADR-0011), spec-first acceptance tests (`shipwright acceptance`, ADR-0015), learned merge verifier with code-survival labels (`shipwright verify`, ADR-0012, ADR-0018), build-stage tournaments (`shipwright tournament`), run-the-app proof (`shipwright proof`, ADR-0019), and PR steward (`shipwright steward`, ADR-0017)
-- **Intelligence & governance**: Adaptive compute router (`shipwright route`, ADR-0014), repository world model + MCP server (`shipwright repomodel`, ADR-0016), base-commit governance pack & lessons loop (`shipwright governance`, ADR-0010), failure classification (`shipwright failure`, ADR-0009), delivery scorecard, eval ratchet, and head-to-head benchmark (`scorecard`, `eval`, `bench`, ADR-0013)
-- **Cached run environments**: Declarative `.shipwright/env.json` recipes with copy-on-write hydration (`shipwright env`, ADR-0020)
-- **Legacy bash core (still migrating)**: `pipeline`, `loop`, `daemon`, `worktree`, `fleet`, observability (`status`, `dora`, `vitals`, `logs`), and WebSocket dashboard (`dashboard/`)
+- **TypeScript modular monolith (`80/100` commands ported, `51/51` parity-green, `29` legacy bash scripts deleted, `37` TS-native commands)**: Strict TypeScript on Bun (`src/`) with executable architecture fitness rules (F1–F12) and strangler routing via `scripts/sw` and `docs/plans/port/progress.json` (ADR-0001..0004, ADR-0008). Core commands **`pipeline`, `loop`, `daemon`, `worktree`, `fleet`, `status`, `dora`, `vitals`, `logs`, `heartbeat`, `checkpoint`, `memory`, `cost`, `triage`, `decompose`, `ci`, `checks`, `pr`, `context`, `evidence`, `fix`, `doctor`, `cleanup`, `reaper`, `prep`** are ALREADY ported to TypeScript.
+- **Durable, fenced state (M1 SQLite + M3 PostgreSQL 16)**: `WorkQueue`, `RunJournal`, `Signals`, and `SideEffects` with `FenceToken` + `IdempotencyKey` are ALREADY implemented and verified by contract tests, DST, and live Postgres 16 CI (`src/adapters/durability/sqlite/` & `postgres/`, ADR-0005, ADR-0026).
+- **Fail-closed safety controls**: `shipwright gates`, `breaker`, `budget`, `intake`, and `pause`/`resume` gate every dispatch in both daemon and CI workflows (ADR-0007).
+- **v5.0 Neuro-Symbolic Formal Verification & Rattle/AnTT**: `shipwright prove` verifies SMT-LIB2 invariants via live Z3 and supports optional Anthropic Rattle/AnTT (`--backend auto|z3|rattle`) with a process-isolated TypeScript JSON-IPC bridge and proof-cheating diff audit (ADR-0027, ADR-0028).
+- **v5.0 Closed-Loop Autonomy**: `shipwright sre` + `/api/sre/trigger` (idempotent P0/P1 remediation queue), `shipwright lead` / `spec-sync` (DAG planner + bidirectional drift gate), `shipwright immune` (prose-to-`ast-grep` rule compiler + entropy scorer), `shipwright merge-train` (speculative conflict waves + Merkle agent-transcript provenance on `ProofReceipt` + automatic anti-gaming worktree history scrubbing).
+- **Trust boundaries, attestations & quality primitives**: Patch handoff (ADR-0011), Ed25519 + keyless Sigstore OIDC `ProofReceipt` attestations, spec-first acceptance tests (ADR-0015), diff-scoped mutation testing, exploit-gated redteam, learned merge verifier (ADR-0012, ADR-0018), build-stage tournaments, run-the-app proof (ADR-0019), and PR steward (ADR-0017).
+- **Control Plane Studio Dashboard & Protocols**: Operator views (Triage, Runs + Evidence, Agents, Safety, Cost & DORA, v5.0 Autonomy Command), interactive HITL + SSE trace streaming, A2A v1.0 task server, native Shipwright MCP JSON-RPC 2.0 server, and M3 Postgres reader (`dashboard/`).
 
-## Strategic Priorities
+## Strategic Priorities (Post-v5.0.0)
 
-### P0: Trust Boundaries, Reliability & Durability
+### P0: Complete the Strangler Migration (`80/100` → `100/100`)
 
-Every failure or bypass that breaks isolation or wastes retries undermines autonomous delivery.
+Finish retiring the final `20` legacy bash commands in `docs/plans/port/progress.json` and drive architecture debt to zero.
 
-- Close remaining trust-boundary gaps (agent-writable control files, bench/grader isolation, sandboxed execution per ADR-0006)
-- Implement SQLite and Postgres durability adapters (`WorkQueue`, `RunJournal`, `Signals`, `SideEffects`, `FenceToken`, ADR-0005) and retire ad-hoc JSON/JSONL state files
-- Consolidate duplicate bash subsystems (single TS model router via `shipwright route`, single TS failure classifier via `shipwright failure`, remove unmeasured RL/policy injections)
-- Keep local and CI test suites 100% hermetic and weekly live E2E green
+- **7 pure-CLI commands ready to port next**: `session`, `recruit`, `docs`, `decide`, `init`, `intelligence`, `github` (port into their Clean Architecture contexts with parity suites, flip `scripts/sw` to `run_ts`)
+- **13 bash-internal-coupled commands to modernize & port**: `changelog`, `deploy`, `release`, `predict`, `strategic`, `upgrade`, `db`, `setup`, `tracker`, `webhook`, `discovery`, `pipeline-composer`, `pm`
+- Burn down the remaining baselined findings in `tools/arch/findings-baseline.json` (especially `F11` `| grep -q` and `sh -c` in legacy scripts) to zero
 
-### P1: Core Strangler Migration (`scripts/` → `src/`)
+### P1: Decompose `dashboard/server.ts` `routeRequest` Monolith
 
-Replace the bash execution core command by command with parity-verified TypeScript.
+`dashboard/server.ts` is down to `4,192` LOC (6 of 7 oversized functions extracted), with `routeRequest` (`2,436` LOC) remaining.
 
-- Port Wave 1 core delivery and orchestration (`worktree`, `loop`, `pipeline` on pure `decide()`, `daemon` on `WorkQueue`)
-- Port Wave 2 multi-machine workers and integrations with fenced, idempotent GitHub writes (F10)
-- Port Wave 3 observability commands and a journal-backed dashboard server
-- Burn down ratcheted architecture findings in `tools/arch/findings-baseline.json` to zero
+- Split `routeRequest` into focused route modules under `dashboard/routes/` (`pipelines.ts`, `fleet.ts`, `interventions.ts`, `settings.ts`, `webhooks.ts`) with Vitest unit tests
+- Ratchet `tools/arch/arch-baseline.json` down after each extraction until `dashboard/server.ts` is a thin HTTP/WS bootstrap (< 600 LOC)
 
-### P2: Evidence-Gated Learning & Evaluation
+### P2: Trust-Boundary & Anti-Gaming Hardening
 
-Every policy, prompt, or model-routing change must earn its keep on paired benchmarks.
+- Enforce a blast-radius guard in the build loop (refuse/revert patches with disproportionate deletions or out-of-scope churn)
+- Upgrade prompt-injection defense from phrase matching toward structural turn isolation (`#8824`)
+- Decorrelate review and judge models from the builder model family across all pipeline stages (`#8819`)
 
-- Maintain calibrated merge-verifier and survival-labeled critic models (ADR-0012, ADR-0018)
-- Expand holdout evaluation corpora and paired `shipwright eval` / `shipwright bench` runs (ADR-0013)
-- Promote adaptive compute routing (`shipwright route`) from shadow mode only where the paired ratchet wins (ADR-0014)
-- Curate base-commit repository lessons through the `shipwright governance` mine/trial/promote loop (ADR-0010)
+### P3: Neuro-Symbolic & Rattle Formal Verification Expansion
 
-### P3: Operator UX & Observability
+- Expand `spec/rattle/shipwright_invariants/` and Z3 SMT-LIB2 theorems to cover speculative merge-train safety, idempotent GitHub side effects (F10), and budget circuit-breaker monotonicity
+- Wire automatic `shipwright prove --backend auto` artifact generation into the pipeline `verify`/`test` stage so every PR carries a fresh machine-checked `formalProof`
+- Expand paired holdout evaluation corpora (`shipwright eval` / `bench`) and promote `shipwright route` policies only on paired-ratchet wins
 
-Make autonomous delivery legible, controllable, and safe to supervise.
+### P4: Distribution, Release Hygiene & Live Self-Hosting
 
-- Complete the operator dashboard shell and views (Triage, Runs + Evidence, Agents, Safety, Cost & DORA) over the durable run journal
-- Emit end-to-end cost and OpenTelemetry traces per run and stage
-- Keep `shipwright env` setup fast and reliable across macOS and Linux CI
-
-### P4: Distribution & Community
-
-- Maintain clean, reproducible npm and Homebrew releases
-- Keep docs, CLI reference (`docs/reference/cli.md`), ADR index (`docs/adr/README.md`), and switches reference synchronized automatically in CI
+- Keep npm (`shipwright-cli`), Homebrew tap (`sethdford/homebrew-shipwright`), GitHub Releases, Starlight docs, and `llms.txt` cleanly published and synchronized
+- Keep live GitHub Actions self-hosting (`Shipwright Dispatch`, `Shipwright Label Dispatch`, `Shipwright Pipeline`, `Shipwright Strategic Intelligence`, `M3 Postgres Durability E2E` with live Z3) green and fast
 
 ## Technical Principles
 
 1. **TypeScript on Bun, strangler migration** — new capabilities land in `src/` behind Clean Architecture boundaries; legacy bash stays Bash 3.2 compatible until ported and deleted
 2. **Fail-closed trust boundaries** — agents never hold GitHub tokens or permission bypasses (F9); agent output crosses into the trusted checkout only as a judged patch (ADR-0011)
 3. **Executable fitness functions** — architecture, safety, and documentation invariants are enforced by `bun run check` and ratcheted, never suppressed (ADR-0008)
-4. **Durable, fenced state** — run state moves to `WorkQueue`, `RunJournal`, `Signals`, and `SideEffects` with lease fence tokens and idempotency keys (ADR-0005, F10)
+4. **Durable, fenced state** — run state flows through `WorkQueue`, `RunJournal`, `Signals`, and `SideEffects` with lease fence tokens and idempotency keys (ADR-0005, F10)
 5. **Measured adaptation only** — every adaptive decision logs its inputs and ships only after winning a paired ratchet (ADR-0009, ADR-0014)
 6. **Hermetic tests** — every test uses isolated environments (`createTestEnv()` / `sw_test_isolate`), never touching real `$HOME`, `~/.gitconfig`, or tmux
 
 ## What We're NOT Building
 
 - GUI desktop application (CLI-first, web dashboard for monitoring)
-- Non-Claude AI integration (Claude Code via `AgentRunner` is the execution engine)
 - Enterprise SaaS platform (open source, self-hosted)
 - General CI/CD replacement (orchestration layer, not a build system)
 
@@ -82,8 +74,8 @@ Make autonomous delivery legible, controllable, and safe to supervise.
 
 The strategic agent should consider these data sources:
 
+- **Migration progress**: `docs/plans/port/progress.json` (`20` remaining `bash` entries), `tools/arch/arch-baseline.json`, `tools/arch/findings-baseline.json`
 - **Delivery scorecard & eval ratchet**: `shipwright scorecard`, `shipwright eval`, `shipwright bench`
 - **Pipeline events & DORA metrics**: success/failure rates, stage durations, failure classes, lead time, MTTR
-- **Architecture & port progress**: `bun run port:check`, `tools/arch/findings-baseline.json`, `docs/plans/port/progress.json`
-- **Open issues & audit findings**: active P1/P2 bugs, failing CI/E2E runs, recurring failure patterns
+- **Open issues & live CI**: active P1/P2 bugs, failing CI/E2E runs, recurring failure patterns
 - **Cost & routing logs**: token usage, cost per successful pipeline, shadow vs applied `shipwright route` decisions
