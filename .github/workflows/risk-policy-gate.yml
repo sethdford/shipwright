@@ -74,7 +74,7 @@ jobs:
                 # Convert glob to regex for matching
                 local regex
                 regex=$(echo "$pattern" | sed 's/\./\\./g; s/\*\*/DOUBLESTAR/g; s/\*/[^\/]*/g; s/DOUBLESTAR/.*/g')
-                if echo "$file" | grep -qE "^${regex}$"; then
+                if echo "$file" | grep -E "^${regex}$" >/dev/null; then
                   return 0
                 fi
               done <<< "$CHANGED_FILES"
@@ -128,7 +128,7 @@ jobs:
             SOURCE_REGEX=$(echo "$SOURCE" | sed 's/\./\\./g; s/\*\*/DOUBLESTAR/g; s/\*/[^\/]*/g; s/DOUBLESTAR/.*/g')
             while IFS= read -r file; do
               [[ -z "$file" ]] && continue
-              if echo "$file" | grep -qE "^${SOURCE_REGEX}$"; then
+              if echo "$file" | grep -E "^${SOURCE_REGEX}$" >/dev/null; then
                 SOURCE_CHANGED="true"
                 break
               fi
@@ -138,7 +138,7 @@ jobs:
               # Check if any of the required docs were also changed
               while IFS= read -r doc; do
                 [[ -z "$doc" ]] && continue
-                if ! echo "$CHANGED_FILES" | grep -qF "$doc"; then
+                if ! echo "$CHANGED_FILES" | grep -F "$doc" >/dev/null; then
                   DRIFT_DETECTED="true"
                   DRIFT_DETAILS="${DRIFT_DETAILS}\n- \`${SOURCE}\` changed but \`${doc}\` was not updated"
                 fi

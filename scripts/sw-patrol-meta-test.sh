@@ -309,10 +309,10 @@ else
     assert_fail "patrol_meta_verify_fix() defined"
 fi
 
-if grep -q 'patrol_meta_rollback()' "$SRC"; then
-    assert_pass "patrol_meta_rollback() defined"
+if ! grep -q 'patrol_meta_rollback()' "$SRC" && ! grep -q 'sw_git_push.*--force' "$SRC"; then
+    assert_pass "patrol_meta_rollback() latent force-push removed (#8652)"
 else
-    assert_fail "patrol_meta_rollback() defined"
+    assert_fail "patrol_meta_rollback() latent force-push must remain removed (#8652)"
 fi
 
 if grep -q 'patrol_meta_learn()' "$SRC"; then

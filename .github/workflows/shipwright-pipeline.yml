@@ -518,7 +518,7 @@ jobs:
             exit 1
           fi
           echo "Verifying Claude Code authentication..."
-          if scripts/lib/agent-exec.sh claude -p "Reply with exactly: AUTH_OK" --max-turns 1 2>/tmp/auth-check-err.log | grep -q "AUTH_OK"; then
+          if scripts/lib/agent-exec.sh claude -p "Reply with exactly: AUTH_OK" --max-turns 1 2>/tmp/auth-check-err.log | grep "AUTH_OK" >/dev/null; then
             echo "Claude Code authentication verified"
           else
             echo "::error::Claude Code authentication failed — check CLAUDE_CODE_OAUTH_TOKEN secret"
@@ -540,14 +540,14 @@ jobs:
       - name: Check for partial work branch
         run: |
           BRANCH="shipwright/issue-${ISSUE_NUMBER}"
-          if git ls-remote --heads origin "$BRANCH" 2>/dev/null | grep -q "$BRANCH"; then
+          if git ls-remote --heads origin "$BRANCH" 2>/dev/null | grep "$BRANCH" >/dev/null; then
             echo "Found partial work branch: $BRANCH"
             git fetch origin "$BRANCH" 2>/dev/null || true
 
             # Check if branch is polluted with API error artifacts
             LAST_MSG=$(git log -1 --format='%s' "origin/$BRANCH" 2>/dev/null || echo "")
             BRANCH_CONTENT=$(git log -5 --format='%s' "origin/$BRANCH" 2>/dev/null || echo "")
-            if echo "$BRANCH_CONTENT" | grep -qiE 'Invalid API key|authentication_error|API key expired'; then
+            if echo "$BRANCH_CONTENT" | grep -iE 'Invalid API key|authentication_error|API key expired' >/dev/null; then
               echo "WARNING: Partial work branch appears polluted with API errors — deleting and starting fresh"
               git push origin --delete "$BRANCH" 2>/dev/null || true
             else
@@ -892,13 +892,13 @@ jobs:
             LOG_TAIL=""
             if [[ -f /tmp/pipeline.log ]]; then
               LOG_TAIL=$(tail -20 /tmp/pipeline.log 2>/dev/null || echo "")
-              if echo "$LOG_TAIL" | grep -qi "test.*fail\|assertion.*fail\|FAIL\|jest\|pytest"; then
+              if echo "$LOG_TAIL" | grep -i "test.*fail\|assertion.*fail\|FAIL\|jest\|pytest" >/dev/null; then
                 ERROR_TYPE="test_failure"
-              elif echo "$LOG_TAIL" | grep -qi "build.*error\|compile.*error\|syntax.*error\|tsc"; then
+              elif echo "$LOG_TAIL" | grep -i "build.*error\|compile.*error\|syntax.*error\|tsc" >/dev/null; then
                 ERROR_TYPE="build_error"
-              elif echo "$LOG_TAIL" | grep -qi "timeout\|timed out\|exceeded.*time"; then
+              elif echo "$LOG_TAIL" | grep -i "timeout\|timed out\|exceeded.*time" >/dev/null; then
                 ERROR_TYPE="timeout"
-              elif echo "$LOG_TAIL" | grep -qi "rate.*limit\|quota\|429\|503\|ECONNREFUSED"; then
+              elif echo "$LOG_TAIL" | grep -i "rate.*limit\|quota\|429\|503\|ECONNREFUSED" >/dev/null; then
                 ERROR_TYPE="infra"
               fi
             fi

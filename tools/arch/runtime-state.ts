@@ -16,7 +16,16 @@ export function ignoredByGit(
 ): string[] {
   if (paths.length === 0) return [];
   const proc = Bun.spawnSync(
-    ["git", "-c", "core.excludesFile=/dev/null", "check-ignore", "--no-index", "--stdin", "-z"],
+    [
+      "git",
+      "-c",
+      "core.excludesFile=/dev/null",
+      "check-ignore",
+      "--no-index",
+      "-v",
+      "--stdin",
+      "-z",
+    ],
     {
       cwd: root,
       env: { ...process.env, ...env },
@@ -27,7 +36,17 @@ export function ignoredByGit(
   if (proc.exitCode !== 0 && proc.exitCode !== 1) {
     throw new Error(`git check-ignore failed: ${proc.stderr.toString()}`);
   }
-  return proc.stdout.toString().split("\0").filter(Boolean);
+  // With `-v -z`, git outputs 4 NUL-separated fields per match: source, linenum, pattern, pathname.
+  // Exclude developer-local `.git/info/exclude` matches so only tracked `.gitignore` rules apply (#8713).
+  const tokens = proc.stdout.toString().split("\0");
+  const out: string[] = [];
+  for (let i = 0; i + 3 < tokens.length; i += 4) {
+    const source = tokens[i] ?? "";
+    const pathname = tokens[i + 3] ?? "";
+    if (!pathname || source.endsWith("/info/exclude") || source === ".git/info/exclude") continue;
+    out.push(pathname);
+  }
+  return out;
 }
 
 /** Files git tracks in the index (`--cached` only). */

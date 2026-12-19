@@ -121,7 +121,7 @@ jobs:
             ALL_BOTS="true"
             while IFS= read -r author; do
               [[ -z "$author" ]] && continue
-              if ! echo "$author" | grep -qiE "$BOT_PATTERNS"; then
+              if ! echo "$author" | grep -iE "$BOT_PATTERNS" >/dev/null; then
                 ALL_BOTS="false"
                 break
               fi
