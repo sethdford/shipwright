@@ -676,7 +676,7 @@ Most commands are bash. The dashboard server and the commands routed through `ru
 | `scripts/sw-upgrade.sh` | 470 | Detect and apply updates from the repo |
 | `scripts/sw-webhook.sh` | 620 | GitHub Webhook Receiver for Instant Issue Processing |
 | `scripts/sw-worktree.sh` | 421 | Git worktree management for multi-agent isolation |
-| `scripts/sw` | 606 | CLI router — dispatches subcommands via exec |
+| `scripts/sw` | 604 | CLI router — dispatches subcommands via exec |
 <!-- /AUTO:core-scripts -->
 
 ### GitHub API Modules
@@ -723,7 +723,7 @@ Most commands are bash. The dashboard server and the commands routed through `ru
 | `scripts/sw-budget-chaos-test.sh` | 252 | Budget Exhaustion & Chaos Tests |
 | `scripts/sw-changelog-test.sh` | 202 | Validate release notes generation |
 | `scripts/sw-chaos-test.sh` | 385 | Fault injection & recovery validation |
-| `scripts/sw-checkpoint-test.sh` | 342 | Validate checkpoint save/restore |
+| `scripts/sw-checkpoint-test.sh` | 353 | Validate checkpoint save/restore |
 | `scripts/sw-ci-bot-comments-test.sh` | 132 | SHIPWRIGHT-* markers from the bot only |
 | `scripts/sw-ci-git-token-credential-test.sh` | 158 | github.com over https only, get only |
 | `scripts/sw-ci-issue-dispatch-state-test.sh` | 65 | ready, active, handled, fails |
