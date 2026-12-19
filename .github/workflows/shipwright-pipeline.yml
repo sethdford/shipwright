@@ -484,7 +484,8 @@ jobs:
       - name: Install system dependencies
         run: |
           sudo apt-get update
-          sudo apt-get install -y tmux jq
+          sudo apt-get install -y --no-install-recommends tmux jq z3
+          z3 --version
 
       # Bun runs the TypeScript commands the bash pipeline calls: the governance brief and review checklist
       # (ADR-0010) and the failure classifier (W2-04). Without it they fall back or are skipped.
