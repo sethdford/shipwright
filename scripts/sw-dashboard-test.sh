@@ -151,7 +151,7 @@ test_server_exports_ws_route() {
 }
 
 test_server_exports_context_efficiency() {
-    assert_file_matches_grep "$SERVER_TS" '/api/context-efficiency' "exports /api/context-efficiency" &&
+    (grep -q '/api/context-efficiency' "$SERVER_TS" "$DASHBOARD_DIR/routes/telemetry.ts" 2>/dev/null) &&
     assert_file_matches_grep "$INDEX_HTML" 'context-efficiency-container' "index.html has context-efficiency container"
 }
 
