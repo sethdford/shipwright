@@ -1,18 +1,23 @@
 /** Application use case for `shipwright evolve-harness`. */
-import type { FileReader } from "../../../shared/kernel/ports";
-import { evolveHarness, type HarnessRunSample } from "../domain/harness-evolve";
+import type { FileReader, WorkspaceStore } from "../../../shared/kernel/ports";
+import { evolveHarness } from "../domain/harness-evolve";
 import {
   parseEvolveHarnessArgs,
   renderEvolveHarnessHelp,
   renderHarnessEvolveReport,
 } from "../domain/harness-evolve-render";
+import { renderMgmEvolutionReport, runMgmEvolutionCycle } from "../domain/mgm-evolve";
 import {
-  type CrossBackboneEval,
-  renderMgmEvolutionReport,
-  runMgmEvolutionCycle,
-  type ScaffoldGenome,
-  type TrajectoryFailure,
-} from "../domain/mgm-evolve";
+  buildMgmInputs,
+  buildObservedCrossBackboneEvals,
+  inferBackboneFamily,
+  loadPersistedArchive,
+  type ObservedRun,
+  type PersistedMgmArchive,
+  persistArchive,
+} from "./mgm-archive";
+
+export { buildObservedCrossBackboneEvals, inferBackboneFamily, type PersistedMgmArchive };
 
 export interface EvolveHarnessIO {
   readonly out: (line: string) => void;
@@ -21,6 +26,7 @@ export interface EvolveHarnessIO {
 
 export interface EvolveHarnessDeps {
   readonly files: FileReader;
+  readonly workspace?: WorkspaceStore;
   readonly readDefaultEvents?: () => Promise<readonly Record<string, unknown>[]>;
 }
 
@@ -45,9 +51,12 @@ function parseRecords(raw: string): readonly Record<string, unknown>[] {
   return out;
 }
 
-function toSample(rec: Record<string, unknown>, idx: number): HarnessRunSample | null {
+function toObservedRun(rec: Record<string, unknown>, idx: number): ObservedRun {
   const runId = String(rec.runId ?? rec.run_id ?? rec.issue ?? `run-${idx}`);
   const variant = String(rec.variant ?? rec.harness_variant ?? rec.model ?? "default");
+  const backboneModel = String(
+    rec.model ?? rec.backbone_model ?? rec.backboneModel ?? rec.variant ?? "default",
+  );
   const status = typeof rec.status === "string" ? rec.status : undefined;
   const passed =
     typeof rec.passed === "boolean"
@@ -56,117 +65,31 @@ function toSample(rec: Record<string, unknown>, idx: number): HarnessRunSample |
         ? status === "success" || status === "completed" || status === "merged"
         : rec.type === "pipeline_completed";
   return {
-    runId,
-    variant,
-    passed,
-    mutationKillPct: typeof rec.mutationKillPct === "number" ? rec.mutationKillPct : undefined,
-    costUsd:
-      typeof rec.costUsd === "number"
-        ? rec.costUsd
-        : typeof rec.cost_usd === "number"
-          ? rec.cost_usd
-          : undefined,
-    failureClass:
-      typeof rec.failureClass === "string"
-        ? rec.failureClass
-        : typeof rec.failure_class === "string"
-          ? rec.failure_class
-          : undefined,
-    file: typeof rec.file === "string" ? rec.file : undefined,
-    symbol: typeof rec.symbol === "string" ? rec.symbol : undefined,
-    reworkCycles: typeof rec.reworkCycles === "number" ? rec.reworkCycles : undefined,
-    survivingMutants: typeof rec.survivingMutants === "number" ? rec.survivingMutants : undefined,
-    ts: typeof rec.ts === "string" ? rec.ts : undefined,
+    backboneModel,
+    sample: {
+      runId,
+      variant,
+      passed,
+      mutationKillPct: typeof rec.mutationKillPct === "number" ? rec.mutationKillPct : undefined,
+      costUsd:
+        typeof rec.costUsd === "number"
+          ? rec.costUsd
+          : typeof rec.cost_usd === "number"
+            ? rec.cost_usd
+            : undefined,
+      failureClass:
+        typeof rec.failureClass === "string"
+          ? rec.failureClass
+          : typeof rec.failure_class === "string"
+            ? rec.failure_class
+            : undefined,
+      file: typeof rec.file === "string" ? rec.file : undefined,
+      symbol: typeof rec.symbol === "string" ? rec.symbol : undefined,
+      reworkCycles: typeof rec.reworkCycles === "number" ? rec.reworkCycles : undefined,
+      survivingMutants: typeof rec.survivingMutants === "number" ? rec.survivingMutants : undefined,
+      ts: typeof rec.ts === "string" ? rec.ts : undefined,
+    },
   };
-}
-
-const DEFAULT_SEED_GENOMES: readonly ScaffoldGenome[] = [
-  {
-    id: "seed-claude-g1",
-    lineageId: "claude-core",
-    generation: 1,
-    parentIds: [],
-    backboneModel: "sonnet",
-    promptDirectives: ["prefer-small-diffs"],
-    routingWeights: { backend: 0.85, frontend: 0.5 },
-    verificationFlags: ["enforce-typecheck"],
-    taskScores: { backend: 88, frontend: 68 },
-    fitness: 78,
-  },
-  {
-    id: "seed-gemini-g1",
-    lineageId: "gemini-synth",
-    generation: 1,
-    parentIds: [],
-    backboneModel: "gemini-2.5-pro",
-    promptDirectives: ["verify-dom-invariants"],
-    routingWeights: { backend: 0.55, frontend: 0.9 },
-    verificationFlags: ["enforce-browser-proof"],
-    taskScores: { backend: 72, frontend: 91 },
-    fitness: 81.5,
-  },
-];
-
-function samplesToArchive(samples: readonly HarnessRunSample[]): ScaffoldGenome[] {
-  const byVariant = new Map<string, HarnessRunSample[]>();
-  for (const s of samples) {
-    const arr = byVariant.get(s.variant) ?? [];
-    arr.push(s);
-    byVariant.set(s.variant, arr);
-  }
-  const archive: ScaffoldGenome[] = [...byVariant.entries()].map(([variant, items], idx) => {
-    const passPct = Math.round(
-      (items.filter((i) => i.passed).length / Math.max(1, items.length)) * 100,
-    );
-    return {
-      id: `${variant}-g1`,
-      lineageId: variant,
-      generation: 1,
-      parentIds: [],
-      backboneModel: idx % 2 === 0 ? "sonnet" : "gemini-2.5-pro",
-      promptDirectives: [`lineage:${variant}`],
-      routingWeights: { general: 0.7 },
-      verificationFlags: ["enforce-typecheck"],
-      taskScores: { general: passPct, reliability: Math.min(100, passPct + 5) },
-      fitness: passPct,
-    };
-  });
-  if (archive.length < 2) archive.push(...DEFAULT_SEED_GENOMES);
-  return archive;
-}
-
-function buildMgmSeedInputs(samples: readonly HarnessRunSample[]): {
-  archive: readonly ScaffoldGenome[];
-  trajectories: readonly TrajectoryFailure[];
-  evals: readonly CrossBackboneEval[];
-} {
-  const archive = samplesToArchive(samples);
-  const trajectories: TrajectoryFailure[] = samples
-    .filter((s) => !s.passed)
-    .map((s) => ({
-      taskId: s.runId,
-      category: s.file?.includes("dashboard") ? "frontend" : "backend",
-      failureClass: s.failureClass ?? "spec_drift",
-      rootCause: s.symbol ?? "unverified invariant",
-      costUsd: s.costUsd ?? 0.25,
-      backboneModel: s.variant,
-    }));
-  const passBase = archive.reduce((s, g) => s + g.fitness, 0) / Math.max(1, archive.length);
-  const evals: CrossBackboneEval[] = [
-    {
-      genomeId: "candidate",
-      backboneFamily: "claude",
-      passRatePct: Math.min(99, Math.round(passBase + 6)),
-      sampleCount: Math.max(4, samples.length),
-    },
-    {
-      genomeId: "candidate",
-      backboneFamily: "gemini",
-      passRatePct: Math.min(98, Math.round(passBase + 4)),
-      sampleCount: Math.max(4, samples.length),
-    },
-  ];
-  return { archive, trajectories, evals };
 }
 
 async function loadRawRecords(
@@ -200,13 +123,16 @@ export async function runEvolveHarness(
   }
   const rawRecords = await loadRawRecords(parsed.eventsPath, deps, io);
   if (rawRecords === null) return 1;
-  const samples = rawRecords.map(toSample).filter((s): s is HarnessRunSample => s !== null);
+  const observations = rawRecords.map(toObservedRun);
   if (parsed.mode === "mgm" || parsed.mode === "hybrid") {
-    const { archive, trajectories, evals } = buildMgmSeedInputs(samples);
+    const prev = await loadPersistedArchive(deps.workspace);
+    const { archive, trajectories, evals } = buildMgmInputs(observations, prev.genomes);
     const mgm = runMgmEvolutionCycle(archive, trajectories, evals, parsed.mode);
+    await persistArchive(deps.workspace, archive, mgm, prev.generation);
     io.out(parsed.json ? JSON.stringify(mgm, null, 2) : renderMgmEvolutionReport(mgm));
     return parsed.requirePromotion && !mgm.promotedGenomeId ? 2 : 0;
   }
+  const samples = observations.map((o) => o.sample);
   const report = evolveHarness(samples, {
     baselineVariant: parsed.baselineVariant,
     candidateVariant: parsed.candidateVariant,

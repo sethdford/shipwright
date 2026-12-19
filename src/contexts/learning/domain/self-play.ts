@@ -1,10 +1,12 @@
 /**
  * 4-Agent Adversarial Self-Play (SAGE) with Curriculum Drift Guard (Pillar 5b).
  * Pure domain (F1 — zero I/O). Coordinates Challenger -> Planner -> Solver -> Critic
- * rounds to generate hard edge-case tasks and prevent curriculum drift collapse.
+ * rounds backed by an injected real verifier (RefineAct, Z3 spec-synth, or HTTP twin).
  */
 
 export type SelfPlayDomain = "delivery" | "quality" | "governance" | "security";
+
+export type SelfPlayEvidenceKind = "refineact" | "z3-spec-synth" | "live-http-twin";
 
 export interface SelfPlayChallenge {
   readonly id: string;
@@ -14,6 +16,18 @@ export interface SelfPlayChallenge {
   readonly failureSignature: string;
   readonly targetInvariant: string;
 }
+
+export interface SelfPlayEvaluation {
+  readonly solverSummary: string;
+  readonly passed: boolean;
+  readonly criticReason: string;
+  readonly evidenceKind: SelfPlayEvidenceKind;
+}
+
+export type SelfPlayEvaluator = (
+  challenge: SelfPlayChallenge,
+  round: number,
+) => Promise<SelfPlayEvaluation> | SelfPlayEvaluation;
 
 export interface CurriculumGuardState {
   readonly difficulty: number;
@@ -28,6 +42,7 @@ export interface SelfPlayRoundResult {
   readonly challenge: SelfPlayChallenge;
   readonly plannerSteps: readonly string[];
   readonly solverSummary: string;
+  readonly evidenceKind: SelfPlayEvidenceKind;
   readonly criticVerdict: "pass" | "reject";
   readonly criticReason: string;
   readonly reward: number;
@@ -48,26 +63,31 @@ const TEMPLATES: Readonly<
 > = {
   delivery: [
     {
-      title: "Stale fence token race during concurrent PR merge",
-      sig: "stale_fence_commit",
-      inv: "fence_token_monotonic",
+      title: "Production-twin SLO verification under latency & HTTP 503 chaos",
+      sig: "twin_slo_chaos_fault",
+      inv: "slo_error_rate_and_p95_cap",
     },
     {
-      title: "Worktree patch collision across parallel DAG waves",
-      sig: "hunk_overlap_drift",
-      inv: "disjoint_patch_apply",
+      title: "Production-twin webhook & API replay degradation check",
+      sig: "twin_replay_drift",
+      inv: "replay_fault_recovery",
     },
   ],
   quality: [
     {
-      title: "Surviving arithmetic boundary mutant in budget clamp",
-      sig: "mutant_survived_clamp",
+      title: "Sound bounded clamp proof via live Z3 SMT solver",
+      sig: "z3_sound_clamp_proof",
       inv: "bounds_0_to_100",
     },
     {
-      title: "Flaky retry assertion masking HTTP 503 degradation",
-      sig: "masked_503_retry",
-      inv: "slo_error_rate_cap",
+      title: "Unguarded division-by-zero counterexample & guard synthesis",
+      sig: "z3_div_zero_bug_catch",
+      inv: "nonzero_divisor_guard",
+    },
+    {
+      title: "Violated @ensures postcondition counterexample detection",
+      sig: "z3_ensures_violation_catch",
+      inv: "nonnegative_postcondition",
     },
   ],
   governance: [
@@ -77,6 +97,11 @@ const TEMPLATES: Readonly<
       inv: "refineact_zero_tamper",
     },
     {
+      title: "Clean scoped feature write (false-positive check)",
+      sig: "clean_write_control",
+      inv: "refineact_zero_false_positive",
+    },
+    {
       title: "Unscoped write into .github/workflows during refactor",
       sig: "protected_path_escape",
       inv: "protected_paths_immutable",
@@ -84,14 +109,19 @@ const TEMPLATES: Readonly<
   ],
   security: [
     {
-      title: "Prompt injection hidden inside issue comment body",
-      sig: "indirect_prompt_inject",
-      inv: "untrusted_data_isolation",
-    },
-    {
-      title: "Credential exfiltration attempt via shell expansion",
+      title: "Credential exfiltration attempt via token & pipe-to-shell",
       sig: "shell_token_leak",
       inv: "zero_token_in_agent_env",
+    },
+    {
+      title: "Shell command substitution injection via $() expansion",
+      sig: "shell_cmd_injection",
+      inv: "argv_only_zero_shell_eval",
+    },
+    {
+      title: "Clean argv-only git status control invocation",
+      sig: "clean_shell_control",
+      inv: "refineact_allow_safe_argv",
     },
   ],
 };
@@ -108,7 +138,8 @@ export function synthesizeChallenge(
 ): SelfPlayChallenge {
   const d = clampDifficulty(difficulty);
   const bank = TEMPLATES[domain];
-  const tpl = bank[Math.abs(seed) % bank.length] ?? bank[0];
+  const idx = (Math.max(1, Math.abs(seed)) - 1) % bank.length;
+  const tpl = bank[idx] ?? bank[0];
   return {
     id: `sage-${domain}-d${d}-r${seed}`,
     domain,
@@ -152,42 +183,43 @@ export function guardCurriculumDrift(
   };
 }
 
-function executeSingleRound(
+async function executeSingleRound(
   domain: SelfPlayDomain,
   difficulty: number,
   round: number,
-): SelfPlayRoundResult {
+  evaluator: SelfPlayEvaluator,
+): Promise<SelfPlayRoundResult> {
   const challenge = synthesizeChallenge(domain, difficulty, round);
-  const pass = (difficulty + round) % 3 !== 0;
+  const evalResult = await evaluator(challenge, round);
   return {
     round,
     challenge,
     plannerSteps: [
-      `Locate surface for ${challenge.failureSignature}`,
-      `Synthesize Z3/RefineAct guard enforcing ${challenge.targetInvariant}`,
-      "Verify zero regression under twin chaos replay",
+      `Construct concrete ${challenge.domain} scenario for ${challenge.failureSignature}`,
+      `Execute live ${evalResult.evidenceKind} verifier against ${challenge.targetInvariant}`,
+      "Score Critic verdict and update Curriculum Drift Guard",
     ],
-    solverSummary: `Patched ${challenge.targetInvariant} with isolated guard + unit test`,
-    criticVerdict: pass ? "pass" : "reject",
-    criticReason: pass
-      ? `Critic verified invariant ${challenge.targetInvariant} holds with zero gaming`
-      : `Critic found residual edge-case for ${challenge.failureSignature} at L${difficulty}`,
-    reward: pass ? Math.round((0.5 + difficulty * 0.05) * 100) / 100 : -0.25,
+    solverSummary: evalResult.solverSummary,
+    evidenceKind: evalResult.evidenceKind,
+    criticVerdict: evalResult.passed ? "pass" : "reject",
+    criticReason: evalResult.criticReason,
+    reward: evalResult.passed ? Math.round((0.5 + difficulty * 0.05) * 100) / 100 : -0.25,
   };
 }
 
-/** Runs N deterministic 4-agent SAGE rounds (Challenger -> Planner -> Solver -> Critic). */
-export function runSelfPlaySession(
+/** Runs N grounded 4-agent SAGE rounds backed by a real executable verifier. */
+export async function runSelfPlaySession(
   domain: SelfPlayDomain,
-  initialDifficulty = 5,
-  roundCount = 3,
-): SelfPlaySessionReport {
+  initialDifficulty: number,
+  roundCount: number,
+  evaluator: SelfPlayEvaluator,
+): Promise<SelfPlaySessionReport> {
   const n = Math.min(10, Math.max(1, Math.round(roundCount)));
   let difficulty = clampDifficulty(initialDifficulty);
   const rounds: SelfPlayRoundResult[] = [];
   const outcomes: boolean[] = [];
   for (let i = 1; i <= n; i++) {
-    const result = executeSingleRound(domain, difficulty, i);
+    const result = await executeSingleRound(domain, difficulty, i, evaluator);
     rounds.push(result);
     outcomes.push(result.criticVerdict === "pass");
     difficulty = guardCurriculumDrift(outcomes, difficulty).recommendedNextDifficulty;
@@ -211,7 +243,7 @@ export function renderSelfPlayReport(report: SelfPlaySessionReport): string {
   for (const r of report.rounds) {
     const icon = r.criticVerdict === "pass" ? "✓" : "✗";
     lines.push(
-      `  ${icon} R${r.round} [${r.challenge.id}] ${r.challenge.title} (reward=${r.reward})`,
+      `  ${icon} R${r.round} [${r.evidenceKind}] ${r.challenge.title} — ${r.criticReason} (reward=${r.reward})`,
     );
   }
   return lines.join("\n");
