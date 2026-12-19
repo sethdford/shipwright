@@ -95,6 +95,45 @@ export const BUILTIN_OBLIGATIONS: Record<string, FormalObligation> = {
       "(get-model)",
     ].join("\n"),
   },
+  "breaker-monotonicity": {
+    id: "BREAKER-001",
+    name: "budget-breaker-monotonic-lockout",
+    category: "budget",
+    description:
+      "Proves once daily spend hits or exceeds cap (tripped), any non-negative additional spend keeps the circuit breaker tripped.",
+    smtLib2: [
+      "(set-logic QF_LIA)",
+      "(declare-const spent Int)",
+      "(declare-const delta Int)",
+      "(declare-const cap Int)",
+      "(assert (>= spent cap))",
+      "(assert (>= delta 0))",
+      "; Negation of monotonicity: can (+ spent delta) fall below cap?",
+      "(assert (< (+ spent delta) cap))",
+      "(check-sat)",
+      "(get-model)",
+    ].join("\n"),
+  },
+  "f10-idempotency": {
+    id: "F10-001",
+    name: "fenced-side-effect-at-most-once",
+    category: "fencing",
+    description:
+      "Proves F10 SideEffects guarded by idempotency-key dedup and active lease fence execute a side effect at most once.",
+    smtLib2: [
+      "(set-logic QF_LIA)",
+      "(declare-const recorded Int)",
+      "(declare-const executed Int)",
+      "(declare-const epoch Int)",
+      "(declare-const active_epoch Int)",
+      "(assert (and (>= recorded 0) (<= recorded 1)))",
+      "(assert (= executed (ite (and (= recorded 0) (>= epoch active_epoch)) 1 0)))",
+      "; Negation of at-most-once: can recorded + executed exceed 1?",
+      "(assert (> (+ recorded executed) 1))",
+      "(check-sat)",
+      "(get-model)",
+    ].join("\n"),
+  },
 };
 
 export function compileBuiltinObligations(preset: string): FormalObligation[] {

@@ -98,7 +98,9 @@ export {
 } from "./domain/loop-convergence";
 export {
   buildLoopPrompt,
+  type DeletionBlastRadiusVerdict,
   detectSecretLeak,
+  evaluateDeletionBlastRadius,
   evaluateTestGateDiff,
   type LoopPromptContext,
   type ParsedLoopState,

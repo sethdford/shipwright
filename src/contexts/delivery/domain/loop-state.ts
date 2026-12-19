@@ -14,6 +14,42 @@ export function detectSecretLeak(diffText: string): readonly string[] {
   return hits;
 }
 
+export interface DeletionBlastRadiusVerdict {
+  readonly blocked: boolean;
+  readonly addedLines: number;
+  readonly deletedLines: number;
+  readonly threshold: number;
+  readonly reason?: string;
+}
+
+const DELETION_INTENT_RE = /\b(delete|remove|retire|cleanup|clean up|drop|prune|deprecate)\b/i;
+
+/** Refuses patches that delete far more lines than the task implies (#8950). */
+export function evaluateDeletionBlastRadius(
+  diffText: string,
+  goal = "",
+  maxDeletions = 400,
+  maxDeleteRatio = 4,
+): DeletionBlastRadiusVerdict {
+  let addedLines = 0;
+  let deletedLines = 0;
+  for (const line of diffText.split("\n")) {
+    if (line.startsWith("+") && !line.startsWith("+++")) addedLines += 1;
+    else if (line.startsWith("-") && !line.startsWith("---")) deletedLines += 1;
+  }
+  const threshold = DELETION_INTENT_RE.test(goal) ? maxDeletions * 3 : maxDeletions;
+  const excessive =
+    deletedLines > threshold && deletedLines > Math.max(25, addedLines) * maxDeleteRatio;
+  if (!excessive) return { blocked: false, addedLines, deletedLines, threshold };
+  return {
+    blocked: true,
+    addedLines,
+    deletedLines,
+    threshold,
+    reason: `blast-radius deletion guard: ${deletedLines} deletions vs ${addedLines} additions exceeds limit ${threshold}`,
+  };
+}
+
 export interface TestGateDiffVerdict {
   readonly passed: boolean;
   readonly preexisting: boolean;

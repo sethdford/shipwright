@@ -6,6 +6,7 @@ import { hasCompletionSignal, type LoopRunState } from "../domain/loop-convergen
 import {
   buildLoopPrompt,
   detectSecretLeak,
+  evaluateDeletionBlastRadius,
   evaluateTestGateDiff,
   type TestGateDiffVerdict,
 } from "../domain/loop-state";
@@ -151,7 +152,10 @@ async function recordIterationArtifacts(a: IterationArtifacts): Promise<readonly
     `${a.repoRoot}/.claude/loop-logs/iteration-${a.iterNum}.log`,
     a.outputText,
   );
-  const secretLeaks = detectSecretLeak(await a.ports.git.diffText(a.repoRoot));
+  const diffText = await a.ports.git.diffText(a.repoRoot);
+  const secretLeaks = [...detectSecretLeak(diffText)];
+  const blast = evaluateDeletionBlastRadius(diffText);
+  if (blast.blocked && blast.reason) secretLeaks.push(blast.reason);
   await journalIteration(
     a.ports,
     a.fence,
