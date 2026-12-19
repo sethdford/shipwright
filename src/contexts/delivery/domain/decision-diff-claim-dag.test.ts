@@ -32,7 +32,7 @@ describe("DecisionDiff-Audit Silent-Decision Disclosure", () => {
       "-// timeoutMs = 5000",
       "+// timeoutMs = 9000",
       "+console.log('retryCount', 10);",
-      "+export const greet = (n: string) => `hi ${n}`;",
+      "+export const greet = (n: string) => 'hi ' + n;",
     ].join("\n");
     const res = auditDecisionDisclosure(refactorDiff, "Cleanup comments and add greeting helper");
     expect(res.clean).toBe(true);

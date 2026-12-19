@@ -101,6 +101,7 @@ export {
   MODEL_SCHEMA,
   type RepoModel,
 } from "./domain/model";
+export * from "./domain/model-decorrelation";
 export {
   type CatalogModel,
   type ComplexityTier,
@@ -141,6 +142,7 @@ export {
   selectAffectedTests,
   type TestSelectionOptions,
 } from "./domain/test-selector";
+export * from "./domain/untrusted-isolation";
 export type {
   CostStore,
   HistoryCommit,

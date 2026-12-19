@@ -37,7 +37,7 @@ const REMOTE_HEALTH_SCRIPT = [
   'if [ -f "$HOME/.shipwright/daemon.pid" ]; then p=$(cat "$HOME/.shipwright/daemon.pid" 2>/dev/null || true); if [ -n "$p" ] && kill -0 "$p" 2>/dev/null; then daemon_pid="$p"; fi; fi',
   'if [ -d "$HOME/.shipwright/heartbeats" ]; then hb_count=$(ls -1 "$HOME/.shipwright/heartbeats/" 2>/dev/null | wc -l | tr -d " "); fi',
   "if [ -f \"$HOME/.shipwright/daemon-state.json\" ]; then active=$(python3 -c \"import json; d=json.load(open('$HOME/.shipwright/daemon-state.json')); print(len(d.get('active_jobs',{})))\" 2>/dev/null || echo 0); fi",
-  'echo "${daemon_pid:-none}|${hb_count}|${active}"',
+  `echo "\${daemon_pid:-none}|\${hb_count}|\${active}"`,
 ].join("\n");
 
 function shellQuote(value: string): string {

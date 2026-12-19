@@ -68,7 +68,7 @@ function isOptionalParam(p: {
 }): boolean {
   if (p.optional) return true;
   const ann = p.typeAnnotation?.typeAnnotation;
-  if (!ann || ann.type !== "TsUnionType") return false;
+  if (ann?.type !== "TsUnionType") return false;
   return ann.types.some((t) => t.type === "TsKeywordType" && t.kind === "undefined");
 }
 

@@ -49,7 +49,7 @@ describe("ci domain", () => {
   test("scans secrets and parses git remote URLs for badges", () => {
     expect(
       scanWorkflowSecrets([
-        "env:\n  A: ${{ secrets.NPM_TOKEN }}\n  B: ${{ secrets.GITHUB_TOKEN }}",
+        `env:\n  A: \${{ secrets.NPM_TOKEN }}\n  B: \${{ secrets.GITHUB_TOKEN }}`,
       ]),
     ).toEqual(["GITHUB_TOKEN", "NPM_TOKEN"]);
     expect(parseRemoteOwnerRepo("git@github.com:testorg/testrepo.git")).toEqual({

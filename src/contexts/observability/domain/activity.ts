@@ -211,7 +211,7 @@ export function latestEventPerAgent(
   const out: ActivityEvent[] = [];
   for (let i = events.length - 1; i >= 0; i--) {
     const ev = events[i];
-    if (!ev || !ev.agent) continue;
+    if (!ev?.agent) continue;
     if (!includeSystem && ev.agent === "system") continue;
     if (seen.has(ev.agent)) continue;
     seen.add(ev.agent);

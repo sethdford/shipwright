@@ -39,7 +39,10 @@ export function parseAuthorship(out: string): Record<string, AuthorStat[]> {
         tally.set(p, byAuthor);
       }
       const cur = byAuthor.get(name) ?? { commits: 0, last: date };
-      byAuthor.set(name, { commits: cur.commits + 1, last: cur.last > date ? cur.last : date });
+      byAuthor.set(name, {
+        commits: cur.commits + 1,
+        last: cur.last.localeCompare(date) >= 0 ? cur.last : date,
+      });
     }
   }
   const out2: Record<string, AuthorStat[]> = {};
