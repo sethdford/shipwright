@@ -16,7 +16,7 @@ describe("parseDiff", () => {
   });
 });
 
-describe("parseDiff", () => {
+describe("parseDiff mode-only changes", () => {
   const modeFlip = (path: string) =>
     `diff --git a/${path} b/${path}\nold mode 100644\nnew mode 100755\n`;
 

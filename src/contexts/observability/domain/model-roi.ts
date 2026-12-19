@@ -215,7 +215,7 @@ export function renderModelRoiTable(report: ModelRoiReport): string {
     const cpr = m.costPerMergedPrUsd !== null ? `$${m.costPerMergedPrUsd.toFixed(2)}` : "n/a";
     const mut = m.avgMutationKillPct !== null ? `${m.avgMutationKillPct}%` : "—";
     lines.push(
-      `  ${m.model.padEnd(16)} ${String(m.runs).padStart(5)} ${(String(m.firstPassMergeRatePct) + "%").padStart(7)} ${(String(m.reworkRatePct) + "%").padStart(8)} ${cpr.padStart(8)} ${mut.padStart(6)}   ${m.riskGrade}`,
+      `  ${m.model.padEnd(16)} ${String(m.runs).padStart(5)} ${(`${String(m.firstPassMergeRatePct)}%`).padStart(7)} ${(`${String(m.reworkRatePct)}%`).padStart(8)} ${cpr.padStart(8)} ${mut.padStart(6)}   ${m.riskGrade}`,
     );
   }
   if (report.recommendations.length > 0) {

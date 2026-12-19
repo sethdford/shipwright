@@ -69,12 +69,12 @@ const DAEMON_MSG = String.raw`[A-Za-z0-9 :/._"'?=&%@+\-]{0,255}`;
 // Auth phrases, anchored after LEAD, optional column-0 Claude bullet, and PREFIX (#8696, #8714, #8722).
 const AUTH_PHRASES = [
   String.raw`(?:claude code )?authentication failed(?:[ \t]{0,3}[.:;!,]?[ \t]{0,3}$| for '| for https?://| — check )`,
-  String.raw`failed to authenticate${END}`,
+  `failed to authenticate${END}`,
   String.raw`api error: 401(?:[ \t:.,{]|$)`,
   String.raw`api error: 403 the security token included in the request is invalid\.?`,
   String.raw`api error: 403 \{${Q}error${Q}: ?\{${Q}code${Q}: ?403, ?${Q}message${Q}: ?${Q}[A-Za-z0-9 ._/'\-]{1,200}denied[A-Za-z0-9 ._/'\-]{0,200}${Q}, ?${Q}status${Q}: ?${Q}permission_denied${Q}\}\}`,
   String.raw`invalid api key(?:${END}|[ \t]{0,3}· (?:please run \/login|fix external api key)${END}| provided${END})`,
-  String.raw`invalid x-api-key(?:${END}| token${END})`,
+  `invalid x-api-key(?:${END}| token${END})`,
   String.raw`oauth token (?:is |has |has been )?(?:expired|invalid|revoked)(?:${END}|[ \t]{0,3}·)`,
   String.raw`not logged in(?:${END}|[ \t]{0,3}·| to (?:claude(?: api)?|github|anthropic|api)${END})`,
   "you are not logged into any github hosts",
@@ -92,13 +92,13 @@ const AUTH_PHRASES = [
   "remote: write access to repository not granted",
   String.raw`[A-Za-z0-9._\-]{1,64}@${HOST}: permission denied \(publickey`,
   String.raw`(?:remote: )?permission to [A-Za-z0-9._/\-]{1,200} denied to `,
-  String.raw`npm (?:err!|error) (?:code e401|code eneedauth|401 unauthorized)`,
+  `npm (?:err!|error) (?:code e401|code eneedauth|401 unauthorized)`,
   String.raw`an unexpected error occurred: "https?://${URL_CHARS}{1,255}: request failed \\"401 unauthorized\\""`,
   String.raw`error response from daemon: ${DAEMON_MSG}(?:unauthorized(?:: (?:authentication required|incorrect username or password)|[ \t]{0,3}$)|denied: denied[ \t]{0,3}$)`,
-  String.raw`failed to solve: failed to fetch anonymous token: ${DAEMON_MSG}40[13] (?:unauthorized|forbidden)`,
+  `failed to solve: failed to fetch anonymous token: ${DAEMON_MSG}40[13] (?:unauthorized|forbidden)`,
   String.raw`get https?://${URL_CHARS}{1,255} - 401[ \t]{0,3}$`,
-  String.raw`(?:panic: )?post "https?://${URL_CHARS}{1,255}": 40[13] (?:unauthorized|forbidden)`,
-  String.raw`(?:http 403: |graphql: )?resource not accessible by (?:integration|personal access token)`,
+  `(?:panic: )?post "https?://${URL_CHARS}{1,255}": 40[13] (?:unauthorized|forbidden)`,
+  `(?:http 403: |graphql: )?resource not accessible by (?:integration|personal access token)`,
   "the token in [a-z_]{1,40} is invalid",
   'please run [`"]?claude login',
   AUTH_BODY,
@@ -115,7 +115,7 @@ const AUTH_INDENTED = [
 // Structured 401/403 SDK/CLI responses after their emitter's token at the anchored lead-in (#8714).
 const SDK_ERROR = String.raw`(?:uncaught (?:\(in promise\) )?)?(?:[a-z_]{1,30}\.){0,3}(?:authentication|permissiondenied)error: (?:error code: )?`;
 const AUTH_RESPONSE = [
-  String.raw`${LEAD}(?:(?:●|⏺) )?${PREFIX}(?:${SDK_ERROR}|api error: |error code: )?40[13](?: -)? ${AUTH_BODY}`,
+  `${LEAD}(?:(?:●|⏺) )?${PREFIX}(?:${SDK_ERROR}|api error: |error code: )?40[13](?: -)? ${AUTH_BODY}`,
   String.raw`${LEAD}(?:(?:●|⏺) )?${PREFIX}${SDK_ERROR}40[13] \{${Q}message${Q}: ?${Q}the security token included in the request is invalid\.?${Q}\}`,
   String.raw`^(?:\d{4}-\d\d-\d\d \d\d:\d\d:\d\d,\d{3} - )?(?:error|critical|warning)(?::[a-z0-9_.]{1,40}:| - )error code: 40[13] - ${AUTH_BODY}`,
   String.raw`^\[(?:authentication|permissiondenied)error: 40[13] ${AUTH_BODY}`,

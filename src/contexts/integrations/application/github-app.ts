@@ -57,7 +57,7 @@ function buildManifest(name: string, baseUrl: string): Record<string, unknown> {
 
 async function handleEvents(ws: WorkspaceStore, io: GithubAppIO): Promise<number> {
   const raw = await ws.readText(`${ws.home}/.shipwright/webhook-events.jsonl`);
-  if (!raw || !raw.trim()) {
+  if (!raw?.trim()) {
     io.out("No webhook events recorded yet.");
     return 0;
   }

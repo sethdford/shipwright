@@ -80,8 +80,12 @@ function dropClosedFences(lines: readonly string[]): string[] {
 
 /** Drops the console/error line (+ stack frames) immediately above a bun `(fail)`/`(pass)` result line. */
 function popBunTestOutput(kept: string[]): void {
-  while (kept.length > 0 && /^[ \t]+at /.test(kept.at(-1)!)) kept.pop();
-  if (kept.length > 0 && !BLANK.test(kept.at(-1)!)) kept.pop();
+  let tail = kept.at(-1);
+  while (tail !== undefined && /^[ \t]+at /.test(tail)) {
+    kept.pop();
+    tail = kept.at(-1);
+  }
+  if (tail !== undefined && !BLANK.test(tail)) kept.pop();
 }
 
 type RunnerMode =

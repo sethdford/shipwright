@@ -82,7 +82,7 @@ export function aggregateBlameAuthors(rawJson: string): AuthorBlameSummary[] {
     } else {
       byAuthor.set(c.author, {
         commits: prev.commits + 1,
-        lastDate: c.date > prev.lastDate ? c.date : prev.lastDate,
+        lastDate: c.date.localeCompare(prev.lastDate) >= 0 ? c.date : prev.lastDate,
       });
     }
   }

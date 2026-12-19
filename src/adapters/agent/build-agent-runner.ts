@@ -24,7 +24,7 @@ function parsePositiveInt(
   fallback: number,
   name: string,
 ): Result<number, string> {
-  if (!raw || !raw.trim()) return ok(fallback);
+  if (!raw?.trim()) return ok(fallback);
   const n = Number.parseInt(raw.trim(), 10);
   if (!Number.isInteger(n) || n < 1) return err(`invalid ${name}: ${raw}`);
   return ok(n);
