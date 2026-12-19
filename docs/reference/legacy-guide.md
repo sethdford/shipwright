@@ -761,8 +761,8 @@ Most commands are bash. The dashboard server and the commands routed through `ru
 | `scripts/sw-formal-spec-test.sh` | 299 | Formal Specification System Test Suite |
 | `scripts/sw-github-app-test.sh` | 146 | Validate GitHub App management |
 | `scripts/sw-github-checks-test.sh` | 250 | Validate Checks API CLI parity |
-| `scripts/sw-github-deploy-test.sh` | 526 | Validate Deployments API wrapper |
-| `scripts/sw-github-graphql-test.sh` | 664 | Unit tests for GitHub GraphQL client |
+| `scripts/sw-github-deploy-test.sh` | 567 | Validate Deployments API wrapper |
+| `scripts/sw-github-graphql-test.sh` | 713 | Unit tests for GitHub GraphQL client |
 | `scripts/sw-heartbeat-test.sh` | 589 | Validate heartbeat lifecycle, |
 | `scripts/sw-hello-test.sh` | 110 | Hello Command Test Suite |
 | `scripts/sw-holdout-gitignore-test.sh` | 109 |  |
@@ -867,7 +867,7 @@ Most commands are bash. The dashboard server and the commands routed through `ru
 | `scripts/sw-tracker-test.sh` | 537 | Validate tracker router, providers, and |
 | `scripts/sw-triage-test.sh` | 199 | Intelligent Issue Labeling & Prioritization |
 | `scripts/sw-upgrade-test.sh` | 262 | Validate upgrade detection and apply |
-| `scripts/sw-webhook-test.sh` | 168 | GitHub Webhook Receiver tests |
+| `scripts/sw-webhook-test.sh` | 171 | GitHub Webhook Receiver tests |
 | `scripts/sw-worktree-test.sh` | 149 | Git worktree management for agent isolation |
 <!-- /AUTO:test-suites -->
 
