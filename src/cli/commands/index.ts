@@ -100,6 +100,7 @@ import { traceCommand } from "./trace";
 import { trackerCommand } from "./tracker";
 import { triageCommand } from "./triage";
 import { trustCommand } from "./trust";
+import { twinCommand } from "./twin";
 import { upgradeCommand } from "./upgrade";
 import { verifyCommand } from "./verify";
 import { vitalsCommand } from "./vitals";
@@ -193,6 +194,7 @@ export const commands: readonly Command[] = [
   leadCommand,
   immuneCommand,
   mergeTrainCommand,
+  twinCommand,
   heartbeatCommand,
   checkpointCommand,
   changelogCommand,

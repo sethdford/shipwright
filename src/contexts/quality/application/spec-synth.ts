@@ -17,44 +17,42 @@ import {
   synthesizeSpecsForSource,
 } from "../domain/spec-synth";
 
+async function runSingleSolverStep(
+  ob: FormalObligation,
+  ws: WorkspaceStore,
+): Promise<FormalProofVerdict> {
+  const proc = await ws.run(["z3", "-smt2", "-in"], { stdin: ob.smtLib2, timeoutMs: 15_000 });
+  const parsed = parseZ3Output(proc.stdout);
+  return {
+    id: ob.id,
+    name: ob.name,
+    category: ob.category,
+    status: parsed.status,
+    ...(parsed.counterexample ? { counterexample: parsed.counterexample } : {}),
+    solverOutput: proc.stdout.trim() || proc.stderr.trim(),
+  };
+}
+
 async function proveWithTreeSearch(
   initial: FormalObligation,
   ws: WorkspaceStore,
   trace: ProofSearchNode[],
 ): Promise<FormalProofVerdict> {
   let current = initial;
-  let lastVerdict: FormalProofVerdict = {
-    id: initial.id,
-    name: initial.name,
-    category: initial.category,
-    status: "unknown",
-    solverOutput: "",
-  };
+  let lastVerdict = await runSingleSolverStep(current, ws);
   for (let depth = 0; depth < 3; depth++) {
-    const proc = await ws.run(["z3", "-smt2", "-in"], {
-      stdin: current.smtLib2,
-      timeoutMs: 15_000,
-    });
-    const parsed = parseZ3Output(proc.stdout);
-    lastVerdict = {
-      id: current.id,
-      name: current.name,
-      category: current.category,
-      status: parsed.status,
-      ...(parsed.counterexample ? { counterexample: parsed.counterexample } : {}),
-      solverOutput: proc.stdout.trim() || proc.stderr.trim(),
-    };
-    if (parsed.status === "proved") {
+    if (depth > 0) lastVerdict = await runSingleSolverStep(current, ws);
+    if (lastVerdict.status === "proved") {
       trace.push({ obligationId: current.id, depth, status: "proved" });
       return lastVerdict;
     }
-    const next = parsed.counterexample
-      ? refineObligationFromCounterexample(current, parsed.counterexample, depth)
+    const next = lastVerdict.counterexample
+      ? refineObligationFromCounterexample(current, lastVerdict.counterexample, depth)
       : null;
     trace.push({
       obligationId: current.id,
       depth,
-      status: parsed.status,
+      status: lastVerdict.status,
       ...(next ? { strengthenedAssumption: next.assumption } : {}),
     });
     if (!next) return lastVerdict;
