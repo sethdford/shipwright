@@ -36,6 +36,7 @@ import { processStdio } from "./process/stdio-lines";
 import { TestGateExecutor } from "./process/test-gate-executor";
 import { buildProofPorts } from "./proof/build-proof-ports";
 import { DurabilityQualityOpsPort } from "./quality/durability-quality-ops";
+import { FetchBrowserHttpProbe } from "./quality/fetch-http-probe";
 import { FsArchitecturePort } from "./quality/fs-architecture-port";
 import { buildEvidencePort } from "./quality/fs-evidence-port";
 import { FsMutationPort } from "./quality/fs-mutation-port";
@@ -162,6 +163,7 @@ function buildWaveCPorts(
     oversight: once(() => new DurabilityQualityOpsPort(durability(), env)),
     a2a: once(() => new HttpA2APort()),
     twin: once(() => new LocalTwinRuntime(env)),
+    browserProbe: once(() => new FetchBrowserHttpProbe()),
   };
 }
 

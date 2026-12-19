@@ -1,3 +1,4 @@
+export { type GuardIO, runGuard } from "./application/guard";
 export {
   type BriefOptions,
   briefInputs,
@@ -6,6 +7,7 @@ export {
 } from "./application/guidance";
 export { type ImmuneIO, runImmune } from "./application/immune";
 export { classifyRuns, type MinedDraft, mineDrafts, type RunLog } from "./application/learn";
+export * from "./domain/action-verifier";
 export {
   BRIEF_LIMITS,
   buildChecklist,

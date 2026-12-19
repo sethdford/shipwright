@@ -1202,5 +1202,14 @@
     "parity": null,
     "status": "ts-native",
     "notes": "New (v6.0 Pillar 3): Ephemeral production-twin sandboxes with live loopback HTTP SaaS/webhook twins, deterministic replay, and chaos fault injection."
+  },
+  {
+    "command": "guard",
+    "aliases": [],
+    "script": "ts-native",
+    "context": "governance",
+    "parity": null,
+    "status": "ts-native",
+    "notes": "New (v6.0 Pillar 4): RefineAct pre-execution runtime action verifier blocking protected-path writes, test tampering, secret exfiltration, and blast-radius spikes mid-turn."
   }
 ]

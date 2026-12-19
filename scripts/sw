@@ -361,102 +361,52 @@ main() {
         adaptive) retired_command "adaptive" "shipwright route / delivery evals" ;;
         regression) run_ts regression "$@" ;;
         incident) retired_command "incident" "the circuit breaker incident issue (shipwright breaker)" ;;
-        db)
-            run_ts db "$@"
-            ;;
+        db) run_ts db "$@" ;;
         deps) retired_command "deps" "Renovate or Dependabot" ;;
-        fleet)
-            run_ts fleet "$@"
-            ;;
+        fleet) run_ts fleet "$@" ;;
         fleet-viz) retired_command "fleet-viz" "shipwright dashboard" ;;
-        fix)
-            run_ts fix "$@"
-            ;;
-        init)
-            run_ts init "$@"
-            ;;
-        setup)
-            run_ts setup "$@"
-            ;;
-        dashboard|dash)
-            run_ts dashboard "$@"
-            ;;
-        public-dashboard|share)
-            run_ts public-dashboard "$@"
-            ;;
+        fix) run_ts fix "$@" ;;
+        init) run_ts init "$@" ;;
+        setup) run_ts setup "$@" ;;
+        dashboard|dash) run_ts dashboard "$@" ;;
+        public-dashboard|share) run_ts public-dashboard "$@" ;;
         jira) retired_command "jira" "native tracker agent integrations" ;;
         linear) retired_command "linear" "native tracker agent integrations" ;;
-        model)
-            run_ts route "$@"
-            ;;
-        tracker)
-            run_ts tracker "$@"
-            ;;
+        model) run_ts route "$@" ;;
+        tracker) run_ts tracker "$@" ;;
         heartbeat) run_ts heartbeat "$@" ;;
         standup) retired_command "standup" "shipwright status / shipwright vitals" ;;
         checkpoint) run_ts checkpoint "$@" ;;
-        stall-detector)
-            run_ts stall-detector "$@"
-            ;;
+        stall-detector) run_ts stall-detector "$@" ;;
         durable) retired_command "durable" "Durability RunJournal & WorkQueue" ;;
-        webhook)
-            run_ts webhook "$@"
-            ;;
-        connect)
-            run_ts connect "$@"
-            ;;
-        remote)
-            run_ts remote "$@"
-            ;;
-        launchd)
-            run_ts launchd "$@"
-            ;;
-        auth)
-            run_ts auth "$@"
-            ;;
-        intelligence)
-            run_ts intelligence "$@"
-            ;;
-        optimize)
-            run_ts optimize "$@"
-            ;;
-        predict)
-            run_ts predict "$@"
-            ;;
+        webhook) run_ts webhook "$@" ;;
+        connect) run_ts connect "$@" ;;
+        remote) run_ts remote "$@" ;;
+        launchd) run_ts launchd "$@" ;;
+        auth) run_ts auth "$@" ;;
+        intelligence) run_ts intelligence "$@" ;;
+        optimize) run_ts optimize "$@" ;;
+        predict) run_ts predict "$@" ;;
         adversarial) retired_command "adversarial" "shipwright verify / shipwright eval" ;;
         simulation) retired_command "simulation" "shipwright verify / shipwright eval" ;;
-        strategic|strategy)
-            run_ts strategic "$@"
-            ;;
+        strategic|strategy) run_ts strategic "$@" ;;
         architecture) run_ts architecture "$@" ;;
         vitals) run_ts vitals "$@" ;;
-        stream)
-            run_ts stream "$@"
-            ;;
-        docs)
-            run_ts docs "$@"
-            ;;
-        changelog)
-            run_ts changelog "$@"
-            ;;
+        stream) run_ts stream "$@" ;;
+        docs) run_ts docs "$@" ;;
+        changelog) run_ts changelog "$@" ;;
         docs-agent) retired_command "docs-agent" "bun run docs:gen (generated references)" ;;
         doc-fleet) retired_command "doc-fleet" "bun run docs:gen (generated references)" ;;
         release-manager|rm) retired_command "release-manager" "shipwright release / shipwright version" ;;
-        replay)
-            run_ts replay "$@"
-            ;;
+        replay) run_ts replay "$@" ;;
         review-rerun|rr) run_ts review-rerun "$@" ;;
         scale) retired_command "scale" "shipwright daemon (WorkQueue pool concurrency)" ;;
         swarm) retired_command "swarm" "SDK subagents via shipwright pipeline" ;;
         dora) run_ts dora "$@" ;;
-        retro)
-            run_ts retro "$@"
-            ;;
+        retro) run_ts retro "$@" ;;
         tmux) retired_command "tmux" "a tmux viewer of the journal (spec §7.5)" ;;
         tmux-pipeline) retired_command "tmux-pipeline" "shipwright pipeline" ;;
-        github|gh-context)
-            run_ts github "$@"
-            ;;
+        github|gh-context) run_ts github "$@" ;;
         checks)
             run_ts checks "$@"
             ;;
@@ -586,12 +536,13 @@ main() {
         model-route) run_ts model-route "$@" ;;
         mcp-server) run_ts mcp-server "$@" ;;
         a2a) run_ts a2a "$@" ;;
+        lead|spec-sync) run_ts lead "$@" ;;
         prove) run_ts prove "$@" ;;
         sre) run_ts sre "$@" ;;
-        lead|spec-sync) run_ts lead "$@" ;;
         immune) run_ts immune "$@" ;;
         merge-train) run_ts merge-train "$@" ;;
         twin) run_ts twin "$@" ;;
+        guard) run_ts guard "$@" ;;
         otel-compile) run_ts otel-compile "$@" ;;
         *)
             error "Unknown command: ${cmd}"
