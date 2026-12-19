@@ -924,6 +924,14 @@ EXIT CODES
   2  usage error                                    3  blocked (enforce mode only)
 ```
 
+## `prove`
+
+Neuro-Symbolic SMT/Z3 formal verification of safety invariants & counterexamples
+
+```text
+shipwright prove [--preset all|durability-fencing|budget-cap|trust-tier] [--file PATH] [--out PATH] [--json]
+```
+
 ## `ps`
 
 Show running agent process status across tmux windows

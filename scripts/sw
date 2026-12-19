@@ -564,9 +564,7 @@ main() {
             run_ts pause "$@"
             ;;
         resume) run_ts resume "$@" ;;
-        paused)
-            run_ts paused "$@"
-            ;;
+        paused) run_ts paused "$@" ;;
         budget)
             run_ts budget "$@"
             ;;
@@ -600,6 +598,7 @@ main() {
         model-route) run_ts model-route "$@" ;;
         mcp-server) run_ts mcp-server "$@" ;;
         a2a) run_ts a2a "$@" ;;
+        prove) run_ts prove "$@" ;;
         otel-compile) run_ts otel-compile "$@" ;;
         *)
             error "Unknown command: ${cmd}"
