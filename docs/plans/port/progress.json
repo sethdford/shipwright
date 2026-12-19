@@ -520,7 +520,7 @@
     "script": "sw-checkpoint.sh",
     "context": "delivery",
     "parity": "scripts/sw-checkpoint-test.sh",
-    "status": "bash"
+    "status": "parity-green"
   },
   {
     "command": "stall-detector",

@@ -212,6 +212,14 @@ EXAMPLES
   shipwright budget check --estimate 2.50
 ```
 
+## `checkpoint`
+
+Save and restore mid-stage pipeline checkpoints & Claude resume context
+
+```text
+shipwright checkpoint <save|restore|list|clear|expire|save-context|restore-context> [options]
+```
+
 ## `checks`
 
 Native GitHub Checks API integration (check runs and annotations)
