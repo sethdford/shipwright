@@ -49,6 +49,7 @@ export {
 } from "./application/worktree";
 export type { ContextEnginePort } from "./context-ports";
 export { planBudget, TOURNAMENT_LIMITS } from "./domain/budget";
+export * from "./domain/cegar-feedback";
 export * from "./domain/claim-dag";
 export * from "./domain/context-engine";
 export { isTestPath, renderMatrix, type TestMatrix } from "./domain/cross-tests";

@@ -2,6 +2,7 @@ import { describe, expect, test } from "bun:test";
 import type { ProofReceipt } from "../domain/proof-receipt";
 import {
   evaluatePipelinePcc,
+  loadCegarRepairDirective,
   type PipelinePccArtifacts,
   parsePipelinePccArtifacts,
 } from "./pipeline-stage-pcc";
@@ -130,5 +131,34 @@ describe("evaluatePipelinePcc (fail-closed real proof assembly)", () => {
     });
     expect(parsed.specReport).toBeUndefined();
     expect(parsed.mutationReport?.killPct).toBe(90);
+  });
+
+  test("loadCegarRepairDirective loads prior mechanical proof failures and live SatisFix signals", async () => {
+    const files: Record<string, string> = {
+      "/art/pcc-report.json": JSON.stringify({
+        gates: [
+          { id: "G1_FORMAL_SPEC", passed: true, detail: "ok" },
+          { id: "G5_SHADOW_TWIN", passed: false, detail: "equivalence 91% < 100%" },
+        ],
+      }),
+      "/art/formal-proof.json": JSON.stringify({
+        theorems: [{ id: "BUDGET-001", status: "counterexample", counterexample: "spent=105" }],
+      }),
+      "/art/spec-report.json": JSON.stringify({
+        satisfiable: false,
+        contradictingReqIds: ["REQ-001", "REQ-002"],
+      }),
+      "/art/shadow-report.json": JSON.stringify({ unexpectedDrifts: 2 }),
+    };
+    const directive = await loadCegarRepairDirective(
+      "/art",
+      "+++ b/foo.test.ts\n+test.skip('x', () => {});\n",
+      async (p) => (p in files ? { ok: true, value: files[p] } : { ok: false }),
+    );
+    expect(directive).toContain("G5_SHADOW_TWIN");
+    expect(directive).toContain("BUDGET-001: spent=105");
+    expect(directive).toContain("REQ-001");
+    expect(directive).toContain("skipped_test");
+    expect(directive).toContain("2 unexpected Shadow Twin");
   });
 });

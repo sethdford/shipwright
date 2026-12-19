@@ -107,7 +107,8 @@ async function buildSpecReport(
     solver: solved.solver,
     satisfiable: solved.satisfiable,
     requirementCount: compiled.requirements.length,
-    constraintCount: compiled.requirements.filter((r) => Boolean(r.constraint)).length,
+    constraintCount: compiled.requirements.filter((r) => Boolean(r.constraint || r.symbolic))
+      .length,
     contradictingReqIds: solved.contradictingReqIds,
     missingBoundaryQuestions: compiled.missingBoundaryQuestions,
     requirements: compiled.requirements,

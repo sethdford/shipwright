@@ -34,4 +34,53 @@ describe("compileFormalSpec (v7.0 Pillar 1)", () => {
       contradictingReqIds: ["REQ-001", "REQ-002"],
     });
   });
+
+  it("compiles 3-var and 2-var relational arithmetic constraints into QF_LIA SMT-LIB2", () => {
+    const md = [
+      "- refund_amount <= order_total - prior_refunds",
+      "- retry_count must not exceed max_retries",
+      "- timeout_ms < deadline_ms",
+    ].join("\n");
+    const compiled = compileFormalSpec(md, "refunds.md");
+    expect(compiled.requirements[0]?.symbolic).toEqual({
+      smtExpr: "(<= refund_amount (- order_total prior_refunds))",
+      variables: ["refund_amount", "order_total", "prior_refunds"],
+      kind: "relational",
+    });
+    expect(compiled.requirements[1]?.symbolic).toEqual({
+      smtExpr: "(<= retry_count max_retries)",
+      variables: ["retry_count", "max_retries"],
+      kind: "relational",
+    });
+    expect(compiled.requirements[2]?.symbolic).toEqual({
+      smtExpr: "(< timeout_ms deadline_ms)",
+      variables: ["timeout_ms", "deadline_ms"],
+      kind: "relational",
+    });
+    expect(compiled.smt2).toContain("(declare-const order_total Int)");
+    expect(compiled.smt2).toContain("(declare-const prior_refunds Int)");
+    expect(compiled.smt2).toContain(
+      "(assert (! (<= refund_amount (- order_total prior_refunds)) :named REQ-001))",
+    );
+  });
+
+  it("compiles FSM state-transition rules and detects opposing allowed/forbidden transitions", () => {
+    const md = [
+      "- Order cannot transition from cancelled to shipped",
+      "- Must allow transition from cancelled to shipped",
+    ].join("\n");
+    const compiled = compileFormalSpec(md, "fsm.md");
+    expect(compiled.requirements[0]?.category).toBe("state_transition");
+    expect(compiled.requirements[0]?.symbolic).toEqual({
+      smtExpr: "(= tr_cancelled_to_shipped 0)",
+      variables: ["tr_cancelled_to_shipped"],
+      kind: "state_transition",
+    });
+    expect(compiled.requirements[1]?.symbolic).toEqual({
+      smtExpr: "(= tr_cancelled_to_shipped 1)",
+      variables: ["tr_cancelled_to_shipped"],
+      kind: "state_transition",
+    });
+    expect(detectStaticContradictions(compiled.requirements)).toEqual(["REQ-001", "REQ-002"]);
+  });
 });

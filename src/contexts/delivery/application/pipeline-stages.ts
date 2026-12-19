@@ -14,6 +14,7 @@ import {
   type StageContext,
   type StageOutcome,
 } from "./pipeline-stage-intake";
+import { loadCegarRepairDirective } from "./pipeline-stage-pcc";
 import { BUILDER_TOOLS } from "./prompts";
 
 export type { StageContext, StageOutcome };
@@ -124,11 +125,13 @@ async function runDesign(
 
 async function composeBuildGoal(state: PipelineState, ctx: StageContext): Promise<string> {
   const artDir = `${ctx.repoRoot}/.claude/pipeline-artifacts`;
-  const [planRes, designRes, grounding] = await Promise.all([
+  const [planRes, designRes, grounding, diff] = await Promise.all([
     ctx.ports.artifacts.read(`${artDir}/plan.md`),
     ctx.ports.artifacts.read(`${artDir}/design.md`),
     loadGroundingContext(state, ctx),
+    ctx.ports.git.diffText ? ctx.ports.git.diffText(ctx.repoRoot, state.baseBranch) : "",
   ]);
+  const cegar = await loadCegarRepairDirective(artDir, diff, (p) => ctx.ports.artifacts.read(p));
   const base = compactGoal(
     state.goal,
     planRes.ok ? planRes.value : "",
@@ -138,6 +141,7 @@ async function composeBuildGoal(state: PipelineState, ctx: StageContext): Promis
   if (state.issueBody.trim()) parts.push(`## Issue Requirements\n${state.issueBody.trim()}`);
   if (grounding.trim()) parts.push(`## Grounding & Governance\n${grounding.trim().slice(0, 4000)}`);
   if (state.lastError) parts.push(`## Required Fixes From Prior Gate\n${state.lastError}`);
+  if (cegar) parts.push(cegar);
   return parts.join("\n\n");
 }
 
@@ -260,13 +264,8 @@ async function runBuild(
   const clones: string[] = [];
   const buildCtx: BuildContext = { baseSha: baseRes.value, testCmd, goal, fastCmd };
   try {
-    const picked = await runTournamentCandidates(
-      state,
-      ctx,
-      buildCtx,
-      resolveTeamPlan(state, ctx).attempts,
-      clones,
-    );
+    const attempts = resolveTeamPlan(state, ctx).attempts;
+    const picked = await runTournamentCandidates(state, ctx, buildCtx, attempts, clones);
     if (!picked.ok) return picked;
     const applied = await ctx.ports.handoff.exportAndApply(
       ctx.repoRoot,
