@@ -427,32 +427,16 @@ main() {
         context)
             run_ts context "$@"
             ;;
-        trace)
-            run_ts trace "$@"
-            ;;
-        pr)
-            run_ts pr "$@"
-            ;;
+        trace) run_ts trace "$@" ;;
+        pr) run_ts pr "$@" ;;
         widgets) retired_command "widgets" "shipwright dashboard" ;;
-        feedback)
-            run_ts feedback "$@"
-            ;;
+        feedback) run_ts feedback "$@" ;;
         eventbus) retired_command "eventbus" "Durability RunJournal & Signals" ;;
-        evidence|ev)
-            run_ts evidence "$@"
-            ;;
-        decide)
-            run_ts decide "$@"
-            ;;
-        otel)
-            run_ts otel "$@"
-            ;;
-        triage)
-            run_ts triage "$@"
-            ;;
-        pipeline-composer|composer)
-            run_ts pipeline-composer "$@"
-            ;;
+        evidence|ev) run_ts evidence "$@" ;;
+        decide) run_ts decide "$@" ;;
+        otel) run_ts otel "$@" ;;
+        triage) run_ts triage "$@" ;;
+        pipeline-composer|composer) run_ts pipeline-composer "$@" ;;
         oversight)
             run_ts oversight "$@"
             ;;
@@ -540,6 +524,9 @@ main() {
         self-play) run_ts self-play "$@" ;;
         otel-compile) run_ts otel-compile "$@" ;;
         demo) run_ts demo "$@" ;;
+        spec) run_ts spec "$@" ;;
+        satisfix) run_ts satisfix "$@" ;;
+        exception) run_ts exception "$@" ;;
         *) error "Unknown command: ${cmd}"; echo ""; show_help; exit 1 ;;
     esac
 }

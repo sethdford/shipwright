@@ -7,6 +7,7 @@ export {
 } from "./application/guidance";
 export { type ImmuneIO, runImmune } from "./application/immune";
 export { classifyRuns, type MinedDraft, mineDrafts, type RunLog } from "./application/learn";
+export * from "./application/review-by-exception";
 export * from "./domain/action-verifier";
 export * from "./domain/bft-specguard";
 export {
@@ -53,4 +54,5 @@ export {
   type Reflection,
   reflectionPrompt,
 } from "./domain/reflect";
+export * from "./domain/review-by-exception";
 export type { DocSource, RepoDocs } from "./ports";

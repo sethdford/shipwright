@@ -19,6 +19,7 @@ export {
 export { type LeadIO, runLead } from "./application/lead";
 export { type PmIO, runPm } from "./application/pm";
 export { runSpecCheck, type SpecCheckIO } from "./application/spec-check";
+export * from "./application/spec-compile";
 export { runStrategic, type StrategicIO } from "./application/strategic";
 export { runTriage, type TriageRunOutcome } from "./application/triage";
 export { extractBlocks, MANIFEST_LABEL, parseAnswer } from "./domain/agent-output";
@@ -62,6 +63,7 @@ export {
   templateProblem,
 } from "./domain/run-command";
 export { greenVerdict, REASON_HELP, type RunVerdict, redVerdict } from "./domain/run-verdict";
+export * from "./domain/spec-compiler";
 export * from "./domain/spec-properties";
 export {
   parseSpecCheckArgs,
