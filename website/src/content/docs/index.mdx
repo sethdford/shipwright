@@ -10,8 +10,8 @@ hero:
       link: /shipwright/quick-start/
       icon: right-arrow
       variant: primary
-    - text: Formal Verification & v6.0
-      link: /shipwright/guides/formal-verification/
+    - text: v7.0 Zero-Human-Review
+      link: /shipwright/guides/v7-zero-human-review/
       variant: secondary
     - text: View on GitHub
       link: https://github.com/sethdford/shipwright
@@ -32,36 +32,36 @@ import { Card, CardGrid, Tabs, TabItem } from "@astrojs/starlight/components";
   <div class="flow-arrow">&rarr;</div>
   <div class="flow-step">
     <div class="flow-number">2</div>
-    <div class="flow-label">Size &amp; Route</div>
+    <div class="flow-label">Formal Spec</div>
     <div class="flow-desc">
-      Adaptive router, locked acceptance tests, decorrelated models
+      REQ-NNN relational &amp; FSM Z3 unsat-core check, adaptive router
     </div>
   </div>
   <div class="flow-arrow">&rarr;</div>
   <div class="flow-step">
     <div class="flow-number">3</div>
-    <div class="flow-label">Isolated Build</div>
-    <div class="flow-desc">Disposable clone (no GH_TOKEN), RefineAct runtime guard</div>
+    <div class="flow-label">CEGAR Build</div>
+    <div class="flow-desc">Disposable clone (no GH_TOKEN), RefineAct &amp; proof feedback</div>
   </div>
   <div class="flow-arrow">&rarr;</div>
   <div class="flow-step">
     <div class="flow-number">4</div>
-    <div class="flow-label">Formal Verify</div>
-    <div class="flow-desc">Kill-First BOED: DecisionDiff, SpecGuard Z3, PatchGuard 10-CVE</div>
+    <div class="flow-label">8-Gate PCC</div>
+    <div class="flow-desc">Z3 6/6, SatisFix 100%, PatchGuard 10-CVE, &lt;250-LOC kernel</div>
   </div>
   <div class="flow-arrow">&rarr;</div>
   <div class="flow-step">
     <div class="flow-number">5</div>
     <div class="flow-label">Twin &amp; Receipt</div>
     <div class="flow-desc">
-      Loopback HTTP chaos twin, Claim DAG, SLSA/Sigstore receipt
+      Shadow Twin replay, Claim DAG, SLSA/Sigstore receipt
     </div>
   </div>
   <div class="flow-arrow">&rarr;</div>
   <div class="flow-step">
     <div class="flow-number">6</div>
-    <div class="flow-label">Ship &amp; Evolve</div>
-    <div class="flow-desc">PR Steward, MGM + BH-FDR evolution, SAGE self-play</div>
+    <div class="flow-label">Canary &amp; Evolve</div>
+    <div class="flow-desc">SLO canary rollback → @smt-invariant, MGM + SAGE self-play</div>
   </div>
 </div>
 
@@ -69,42 +69,45 @@ import { Card, CardGrid, Tabs, TabItem } from "@astrojs/starlight/components";
 
 ---
 
-## By the Numbers (v6.0.0)
+## By the Numbers (v7.0.1)
 
 <div class="stats-grid">
   <div class="stat">
-    <div class="stat-number">112</div>
+    <div class="stat-number">119</div>
     <div class="stat-label">TypeScript CLI Commands</div>
   </div>
   <div class="stat">
-    <div class="stat-number">11</div>
-    <div class="stat-label">Clean DDD Contexts</div>
+    <div class="stat-number">6 / 6</div>
+    <div class="stat-label">Live Z3 &amp; Rattle Theorems</div>
   </div>
   <div class="stat">
-    <div class="stat-number">10-CVE</div>
-    <div class="stat-label">PatchGuard Live Z3 Prover</div>
+    <div class="stat-number">8-Gate</div>
+    <div class="stat-label">Fail-Closed PCC Merge Kernel</div>
   </div>
   <div class="stat">
-    <div class="stat-number">26 / 0</div>
-    <div class="stat-label">Fitness Rules / Baselined Debt</div>
+    <div class="stat-number">71 / 100</div>
+    <div class="stat-label">Legacy Bash Scripts Retired</div>
+  </div>
+  <div class="stat">
+    <div class="stat-number">0 / 0</div>
+    <div class="stat-label">Biome &amp; AST Debt (1,491 Files)</div>
   </div>
   <div class="stat">
     <div class="stat-number">M1–M3</div>
     <div class="stat-label">SQLite &amp; Postgres 16 Durability</div>
   </div>
-  <div class="stat">
-    <div class="stat-number">MCP + A2A</div>
-    <div class="stat-label">Native Interop Protocols</div>
-  </div>
 </div>
 
 ---
 
-## Shipwright v6.0 Capabilities
+## Shipwright v7.0 Capabilities
 
 <CardGrid>
-  <Card title="Z3 & Rattle Formal Verification + PatchGuard 10-CVE" icon="approve-check">
-    Live Z3 SMT proofs (`5` built-in theorems), pure TS AST bug-finding, SpecGuard anti-vacuity &amp; Spec-Lock, PatchGuard 10-CVE symbolic verifier, and optional Anthropic Rattle/AnTT backend. [Read guide &rarr;](/shipwright/guides/formal-verification/)
+  <Card title="Zero-Human-Review & 8-Gate PCC Merge Kernel" icon="approve-check">
+    Relational &amp; FSM Z3 spec compiler (`shipwright spec`), SatisFix 100% traceability &amp; CEGAR repair loop, Review-by-Exception policy, Shadow Twin replay, 246-LOC fail-closed PCC kernel (`PCC-001`), and SLO canary rollback. [Read guide &rarr;](/shipwright/guides/v7-zero-human-review/)
+  </Card>
+  <Card title="Z3 & Rattle Formal Verification + PatchGuard 10-CVE" icon="star">
+    Live Z3 SMT proofs (`6/6` built-in theorems), pure TS AST bug-finding, SpecGuard anti-vacuity &amp; Spec-Lock, PatchGuard 10-CVE symbolic verifier, and Anthropic Rattle/AnTT 6/6 parity backend. [Read guide &rarr;](/shipwright/guides/formal-verification/)
   </Card>
   <Card title="RefineAct, BFT-SpecGuard, DecisionDiff & Claim DAG" icon="warning">
     Pre-execution action verifier, asymmetric 1-honest-deterministic-verifier veto overriding correlated LLM juries, silent-decision escalation, Kill-First BOED ladder, and ephemeral HTTP chaos twins. [Read guide &rarr;](/shipwright/guides/v6-safeguards/)

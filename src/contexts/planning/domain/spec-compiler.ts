@@ -5,6 +5,12 @@
  * obligations, and surfaces missing boundary-condition questions before code is written.
  */
 
+import {
+  detectSymbolicContradictions,
+  extractSymbolicConstraint,
+  type SymbolicConstraint,
+} from "./spec-compiler-relational";
+
 export type RequirementCategory =
   "numeric_bound" | "security_invariant" | "slo_budget" | "state_transition" | "behavioral";
 
@@ -22,6 +28,7 @@ export interface RequirementAtom {
   readonly text: string;
   readonly category: RequirementCategory;
   readonly constraint?: NumericConstraint;
+  readonly symbolic?: SymbolicConstraint;
 }
 
 export interface CompiledSpec {
@@ -147,8 +154,9 @@ function buildSmt2Program(reqs: readonly RequirementAtom[], vars: readonly strin
   ];
   for (const v of vars) lines.push(`(declare-const ${v} Int)`);
   for (const req of reqs) {
-    if (!req.constraint) continue;
-    lines.push(`(assert (! ${toSmtExpr(req.constraint)} :named ${req.id}))`);
+    const expr = req.constraint ? toSmtExpr(req.constraint) : req.symbolic?.smtExpr;
+    if (!expr) continue;
+    lines.push(`(assert (! ${expr} :named ${req.id}))`);
   }
   lines.push("(check-sat)");
   lines.push("(get-unsat-core)");
@@ -183,8 +191,7 @@ function findMissingBoundaries(
   return questions;
 }
 
-/** Compiles Markdown / plain-text requirements into atomic `REQ-*` entries and Z3 SMT-LIB2. */
-export function compileFormalSpec(markdown: string, source = "spec.md"): CompiledSpec {
+function parseRequirementAtoms(markdown: string): RequirementAtom[] {
   const rawLines = markdown.split(/\r?\n/);
   const reqs: RequirementAtom[] = [];
   let idx = 0;
@@ -199,20 +206,35 @@ export function compileFormalSpec(markdown: string, source = "spec.md"): Compile
     const text = trimmed.replace(/^(?:[-*+]|\d+\.)\s+/, "").trim();
     if (text.length < 4) continue;
     const constraint = extractNumericConstraint(text);
+    const symbolic = constraint ? undefined : extractSymbolicConstraint(text);
+    const cat =
+      symbolic?.kind === "state_transition"
+        ? "state_transition"
+        : classifyRequirement(text, Boolean(constraint || symbolic));
     reqs.push({
       id: `REQ-${String(++idx).padStart(3, "0")}`,
       line: i + 1,
       text,
-      category: classifyRequirement(text, Boolean(constraint)),
+      category: cat,
       ...(constraint ? { constraint } : {}),
+      ...(symbolic ? { symbolic } : {}),
     });
   }
-  const vars = [
-    ...new Set(reqs.map((r) => r.constraint?.variable).filter((v): v is string => Boolean(v))),
-  ].sort();
+  return reqs;
+}
+
+/** Compiles Markdown / plain-text requirements into atomic `REQ-*` entries and Z3 SMT-LIB2. */
+export function compileFormalSpec(markdown: string, source = "spec.md"): CompiledSpec {
+  const reqs = parseRequirementAtoms(markdown);
+  const allVars: string[] = [];
+  for (const r of reqs) {
+    if (r.constraint) allVars.push(r.constraint.variable);
+    if (r.symbolic) allVars.push(...r.symbolic.variables);
+  }
+  const vars = [...new Set(allVars)].sort();
   const smt2 = buildSmt2Program(reqs, vars);
   const specDigest = fnv1aHex(
-    JSON.stringify(reqs.map((r) => [r.id, r.text, r.constraint ?? null])),
+    JSON.stringify(reqs.map((r) => [r.id, r.text, r.constraint ?? r.symbolic ?? null])),
   );
   return {
     schema: 1,
@@ -241,7 +263,7 @@ export function parseZ3SpecOutput(stdout: string): {
 
 /** Pure static contradiction fallback when Z3 binary is unavailable. */
 export function detectStaticContradictions(reqs: readonly RequirementAtom[]): readonly string[] {
-  const bad: string[] = [];
+  const bad: string[] = [...detectSymbolicContradictions(reqs)];
   const byVar = new Map<string, RequirementAtom[]>();
   for (const r of reqs) {
     if (!r.constraint) continue;
