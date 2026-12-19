@@ -204,8 +204,32 @@ async function proveLiveDashboardAndA2AAndOtlp(env: Record<string, string | unde
       `expected durability backend=${expectedMode}, got: ${JSON.stringify(backend)}`,
     );
 
+    // 7. Live v5 SRE trigger + Autonomy v5 Scorecard check
+    const sreRes = await fetch(`${baseUrl}/api/sre/trigger`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        service: "checkout-canary",
+        title: "5xx surge",
+        errorRatePct: 19,
+        sloThresholdPct: 5,
+      }),
+    });
+    assert(sreRes.ok, `SRE trigger HTTP ${sreRes.status}`);
+    const v5Res = await fetch(`${baseUrl}/api/frontier/autonomy-v5`);
+    assert(v5Res.ok, `autonomy-v5 HTTP ${v5Res.status}`);
+    const v5 = (await v5Res.json()) as {
+      maturityLevel?: number;
+      sreIncidentsTotal?: number;
+      pillars?: unknown[];
+    };
+    assert(
+      v5.maturityLevel === 5 && (v5.sreIncidentsTotal ?? 0) >= 1 && (v5.pillars?.length ?? 0) === 5,
+      `unexpected autonomy-v5: ${JSON.stringify(v5)}`,
+    );
+
     console.log(
-      `✓ Live Dashboard + A2A (discover/send/stream SSE) + OTLP Canary Rollback + HITL + Trace Stream SSE passed (${baseUrl})`,
+      `✓ Live Dashboard + A2A + OTLP Canary Rollback + HITL + SSE + SRE Trigger + v5 Level-5 Scorecard passed (${baseUrl})`,
     );
   } finally {
     server.kill();
@@ -395,6 +419,64 @@ async function proveLiveMultiModelHttpFailover() {
   }
 }
 
+async function proveLiveV5AutonomyWaves(tmpDir: string, env: Record<string, string | undefined>) {
+  // E1: Neuro-Symbolic Z3 Formal Proofs (if z3 is installed)
+  const z3Check = Bun.spawnSync(["which", "z3"]);
+  if (z3Check.exitCode === 0) {
+    const proved = await runSw(["prove", "--preset", "all", "--json"], env);
+    assert(proved.code === 0, `shipwright prove failed: ${proved.err}`);
+    const cert = JSON.parse(proved.out) as { verdict?: string; proved?: number };
+    assert(cert.verdict === "proved" && (cert.proved ?? 0) >= 3, `bad Z3 cert: ${proved.out}`);
+    console.log(`✓ Live Wave E1 Z3 formal proofs (${cert.proved} theorems unsat-proved)`);
+  } else {
+    console.log("• Wave E1 Z3 binary not installed in this runner (skipped live z3 binary check)");
+  }
+
+  // E2: Autonomous SRE CLI
+  const sre = await runSw(
+    ["sre", "heal", "--service", "checkout-api", "--error-pct", "18.5", "--slo-pct", "5", "--json"],
+    env,
+  );
+  assert(sre.code === 0, `shipwright sre failed: ${sre.err}`);
+  const sreJson = JSON.parse(sre.out) as { mitigation?: { action?: string } };
+  assert(sreJson.mitigation?.action === "rollback_canary", `unexpected sre plan: ${sre.out}`);
+
+  // E3: AI Lead DAG + Spec-Sync Drift Gate
+  const specFile = join(tmpDir, "spec-dag.json");
+  const plan = await runSw(
+    ["lead", "plan", "--goal", "Harden trust receipt crypto", "--out", specFile, "--json"],
+    env,
+  );
+  assert(plan.code === 0, `lead plan failed: ${plan.err}`);
+  const approve = await runSw(
+    ["lead", "approve", "--spec", specFile, "--actor", "e2e", "--json"],
+    env,
+  );
+  assert(approve.code === 0, `lead approve failed: ${approve.err}`);
+  const driftFail = await runSw(
+    ["spec-sync", "drift", "--spec", specFile, "--paths", "scripts/sw-daemon.sh", "--json"],
+    env,
+  );
+  assert(driftFail.code === 2, `expected exit 2 on unapproved drift, got ${driftFail.code}`);
+
+  // E4: Architectural Immune System
+  const immune = await runSw(["immune", "scan", "--file", "AGENTS.md", "--json"], env);
+  assert(immune.code === 0, `immune scan failed: ${immune.err}`);
+  const immJson = JSON.parse(immune.out) as { rules?: unknown[] };
+  assert((immJson.rules?.length ?? 0) >= 3, `expected >=3 mined ast-grep rules: ${immune.out}`);
+
+  // E5: Speculative Merge Train + Merkle Transcript Provenance
+  const train = await runSw(["merge-train", "plan", "--json"], env);
+  assert(train.code === 0, `merge-train plan failed: ${train.err}`);
+  const merkle = await runSw(["merge-train", "verify-merkle", "--json"], env);
+  assert(merkle.code === 0, `merge-train verify-merkle failed: ${merkle.err}`);
+  const mkJson = JSON.parse(merkle.out) as { valid?: boolean; root?: string };
+  assert(mkJson.valid === true && (mkJson.root?.length ?? 0) === 64, `bad merkle: ${merkle.out}`);
+  console.log(
+    "✓ Live Waves E2–E5 (SRE, Lead/Spec-Sync drift=2, Immune ast-grep, Merge-Train & Merkle) passed",
+  );
+}
+
 const tmp = mkdtempSync(join(tmpdir(), "sw-live-e2e-"));
 try {
   const env: Record<string, string | undefined> = {
@@ -406,7 +488,8 @@ try {
   await proveLiveMcpStdio(env);
   await proveLiveTrustAndSigstore(tmp, env);
   await proveLiveMultiModelHttpFailover();
-  console.log("=== ALL LIVE NON-MOCKED FRONTIER E2E PROOFS PASSED ===");
+  await proveLiveV5AutonomyWaves(tmp, env);
+  console.log("=== ALL LIVE NON-MOCKED FRONTIER & v5.0 E2E PROOFS PASSED ===");
 } finally {
   rmSync(tmp, { recursive: true, force: true });
 }

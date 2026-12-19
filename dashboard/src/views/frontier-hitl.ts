@@ -2,6 +2,10 @@ import { escapeHtml } from "../core/helpers";
 
 export function renderHitlAndTraceCard(): string {
   return (
+    `<div class="frontier-card frontier-wide" data-autonomy-v5="1">` +
+    `<div class="frontier-card-head"><h3>v5.0 AI-Led Autonomy Command</h3>` +
+    `<span class="frontier-pill" data-tone="ok" id="v5-maturity-badge">Level 5 Factory</span></div>` +
+    `<div id="v5-pillars-grid" class="frontier-meta">Loading v5 formal proofs, SRE triggers, spec-sync, immune &amp; merge-train…</div></div>` +
     `<div class="frontier-card frontier-wide" data-hitl-panel="1">` +
     `<div class="frontier-card-head"><h3>Interactive HITL Governance &amp; Live Agent Trace</h3>` +
     `<span class="frontier-pill" data-tone="ok" id="hitl-stream-badge">SSE Live</span></div>` +
@@ -15,6 +19,28 @@ export function renderHitlAndTraceCard(): string {
     `</div>` +
     `<pre id="hitl-trace-output" class="frontier-code">Connecting to /api/frontier/trace-stream…</pre></div>`
   );
+}
+
+function hydrateAutonomyV5(root: HTMLElement): void {
+  const badge = root.querySelector<HTMLElement>("#v5-maturity-badge");
+  const grid = root.querySelector<HTMLElement>("#v5-pillars-grid");
+  if (!grid || typeof fetch !== "function") return;
+  fetch("/api/frontier/autonomy-v5")
+    .then((r) => (r.ok ? r.json() : null))
+    .then((data: Record<string, unknown> | null) => {
+      if (!data) return;
+      if (badge) badge.textContent = `Level ${String(data.maturityLevel ?? 5)} (${String(data.scorePct ?? 100)}%)`;
+      const pillars = Array.isArray(data.pillars) ? (data.pillars as Array<Record<string, unknown>>) : [];
+      grid.innerHTML = pillars
+        .map(
+          (p) =>
+            `<span class="frontier-pill" data-tone="ok">${escapeHtml(String(p.label ?? ""))}: ${escapeHtml(String(p.detail ?? ""))}</span>`,
+        )
+        .join(" ");
+    })
+    .catch(() => {
+      /* keep fallback text */
+    });
 }
 
 function appendTraceLine(out: HTMLElement, line: string): void {
@@ -50,6 +76,7 @@ function wireHitlButtons(root: HTMLElement, out: HTMLElement): void {
 let activeTraceSource: EventSource | null = null;
 
 export function wireHitlAndTracePanel(root: HTMLElement): void {
+  hydrateAutonomyV5(root);
   const out = root.querySelector<HTMLElement>("#hitl-trace-output");
   if (!out) return;
   wireHitlButtons(root, out);

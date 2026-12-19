@@ -40,6 +40,7 @@ what agents are told, so do it in its own reviewed PR.
 | [0024](0024-a2a-v1-protocol-and-model-roi.md)                | Linux Foundation A2A v1.0 protocol and per-model ROI attribution                                             | accepted | Interop      |
 | [0025](0025-reflective-pareto-evolution-and-otel-holdouts.md) | Reflective Pareto harness evolution and closed-loop OTel holdout compilation                                | accepted | Evolution    |
 | [0026](0026-multi-model-mcp-sigstore-microvm.md)             | Multi-model routing, native MCP server, keyless Sigstore, OTLP canary rollback, and MicroVM sandboxes        | accepted | Platform     |
+| [0027](0027-v5-formal-proofs-autonomous-sre-immune-merge-train.md) | Shipwright v5.0: Neuro-Symbolic Z3 proofs, Autonomous SRE, AI Lead/spec-sync, Immune System & Merge Train | accepted | Autonomy     |
 
 ## How the records fit together
 
@@ -74,16 +75,19 @@ After a PR opens, the PR steward triages CI failures, answers review comments an
 fixes until green (0017). Cached, agent-built environments hydrate fresh worktrees and services
 from a declarative recipe (0020).
 
-**Frontier 2027 factory guarantees (0021 to 0026).** Every PR receipt is cryptographically signed
-in a SLSA/in-toto Ed25519 envelope (or keyless Sigstore/Fulcio OIDC + Rekor DSSE bundle) and gated
-by a 3-tier trust policy (0021, 0026). Durability invariants are chaos-tested across 100
-deterministic seeds while specs synthesize executable property tests (0022). Adversarial security
-blocks only on sandboxed reproducible PoCs while skills/MCP manifests are SHA-256 pinned and
-agents run inside MicroVM profiles (0023, 0026). External agents interoperate over native MCP and
-streaming A2A v1.0 with multi-model ROI routing and cross-family adversarial review (0024, 0026).
-Reflective Pareto evolution, live OTLP canary rollback, and closed-loop OTel holdout compilation
-turn every run and production failure into stronger harnesses and permanent regression coverage
-(0025, 0026).
+**Frontier 2027 & v5.0 Level 5 Autonomy (0021 to 0027).** Every PR receipt is cryptographically
+signed in a SLSA/in-toto Ed25519 envelope (or keyless Sigstore/Fulcio OIDC + Rekor DSSE bundle)
+with Merkle-hashed agent tool-call provenance and Z3 formal proof certificates, gated by a 3-tier
+trust policy (0021, 0026, 0027). Durability invariants are chaos-tested across 100 deterministic
+seeds and formally proved with Z3 while specs synthesize executable property tests and enforce
+bidirectional spec-code drift via `shipwright lead` / `spec-sync` (0022, 0027). Adversarial
+security blocks only on reproducible PoCs while skills/MCP manifests are SHA-256 pinned, agents
+run in history-scrubbed MicroVM worktrees, and `shipwright immune` compiles prose rules into
+tested `ast-grep` rules (0023, 0026, 0027). External agents interoperate over native MCP and
+streaming A2A v1.0 with multi-model ROI routing and speculative semantic merge trains
+(`shipwright merge-train`) (0024, 0026, 0027). Reflective Pareto evolution, universal OTLP/CVE
+SRE triggers (`shipwright sre`), and live Level 5 Autonomy scorecards close the loop from
+production telemetry back into permanent regression coverage (0025, 0026, 0027).
 
 ## Format
 
