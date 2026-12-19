@@ -9,6 +9,7 @@ export { type FeedbackIO, runFeedback } from "./application/feedback";
 export { type MemoryRunOutcome, runMemory } from "./application/memory";
 export { type OptimizeIO, type OptimizeStore, runOptimize } from "./application/optimize";
 export { type RetroIO, type RetroStore, runRetro } from "./application/retro";
+export { runSelfPlay, type SelfPlayIO } from "./application/self-play";
 export {
   type ConsumptionRecord,
   computeDiscoveryConfidence,
@@ -130,4 +131,5 @@ export {
   type RetryDecision,
   type RetryPolicy,
 } from "./domain/retry";
+export * from "./domain/self-play";
 export type { CaptureInputs, MemoryCliPort, RepoIdentity } from "./ports";
