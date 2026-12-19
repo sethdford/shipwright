@@ -1,0 +1,96 @@
+/**
+ * Shipwright v7.0 Pillar 5 — Proof-Carrying Change (PCC) Verification Use Case (F2).
+ */
+import type { WorkspaceStore } from "../../../shared/kernel/ports";
+import {
+  createReferencePccBundle,
+  type PccBundle,
+  type PccReport,
+  verifyProofCarryingChange,
+} from "../domain/pcc-kernel";
+
+export interface PccIO {
+  readonly out: (line: string) => void;
+  readonly err: (line: string) => void;
+}
+
+const HELP_TEXT = [
+  "Usage:",
+  "  shipwright pcc verify --bundle <bundle.json> [--min-mutation 80] [--min-eq 100] [--json]",
+  "  shipwright pcc init [--out <bundle.json>] [--commit <sha>] [--json]",
+].join("\n");
+
+interface PccArgs {
+  readonly sub: string;
+  readonly bundlePath: string;
+  readonly outPath: string;
+  readonly commitSha: string;
+  readonly minMutation: number;
+  readonly minEq: number;
+  readonly json: boolean;
+}
+
+function parsePccArgs(args: readonly string[]): PccArgs {
+  const sub = args[0] ?? "help";
+  let bundlePath = "";
+  let outPath = "";
+  let commitSha = "0000000000000000000000000000000000000000";
+  let minMutation = 80;
+  let minEq = 100;
+  let json = false;
+  for (let i = 1; i < args.length; i++) {
+    const a = args[i] ?? "";
+    if (a === "--bundle" && args[i + 1]) bundlePath = args[++i] ?? "";
+    else if (a === "--out" && args[i + 1]) outPath = args[++i] ?? "";
+    else if (a === "--commit" && args[i + 1]) commitSha = args[++i] ?? commitSha;
+    else if (a === "--min-mutation" && args[i + 1]) minMutation = Number(args[++i] ?? "80");
+    else if (a === "--min-eq" && args[i + 1]) minEq = Number(args[++i] ?? "100");
+    else if (a === "--json") json = true;
+  }
+  return { sub, bundlePath, outPath, commitSha, minMutation, minEq, json };
+}
+
+function renderPccReport(r: PccReport): string {
+  const lines = [
+    `pcc: ${r.verdict} (${r.passedCount}/${r.totalGates} gates passed, digest=${r.bundleDigest})`,
+  ];
+  for (const g of r.gates) {
+    lines.push(`  ${g.passed ? "✓" : "✗"} ${g.id}: ${g.detail}`);
+  }
+  return `${lines.join("\n")}\n`;
+}
+
+export async function runPcc(
+  args: readonly string[],
+  ws: WorkspaceStore,
+  io: PccIO,
+): Promise<number> {
+  const opts = parsePccArgs(args);
+  if (opts.sub === "help" || opts.sub === "--help" || opts.sub === "-h") {
+    io.out(`${HELP_TEXT}\n`);
+    return 0;
+  }
+  if (opts.sub === "init") {
+    const bundle = createReferencePccBundle(opts.commitSha);
+    const serialized = `${JSON.stringify(bundle, null, 2)}\n`;
+    if (opts.outPath) await ws.writeText(opts.outPath, serialized);
+    io.out(opts.json || !opts.outPath ? serialized : `Wrote PCC bundle to ${opts.outPath}\n`);
+    return 0;
+  }
+  if (opts.sub !== "verify" || !opts.bundlePath) {
+    io.err(`${HELP_TEXT}\n`);
+    return 1;
+  }
+  const raw = await ws.readText(opts.bundlePath);
+  if (raw === null) {
+    io.err(`Failed to read PCC bundle: ${opts.bundlePath}\n`);
+    return 1;
+  }
+  const bundle = JSON.parse(raw) as PccBundle;
+  const report = verifyProofCarryingChange(bundle, {
+    minMutationKillPct: opts.minMutation,
+    minEquivalencePct: opts.minEq,
+  });
+  io.out(opts.json ? `${JSON.stringify(report, null, 2)}\n` : renderPccReport(report));
+  return report.allowZeroHumanMerge ? 0 : 2;
+}

@@ -437,21 +437,15 @@ main() {
         otel) run_ts otel "$@" ;;
         triage) run_ts triage "$@" ;;
         pipeline-composer|composer) run_ts pipeline-composer "$@" ;;
-        oversight)
-            run_ts oversight "$@"
-            ;;
+        oversight) run_ts oversight "$@" ;;
         code-review) retired_command "code-review" "shipwright evaluate" ;;
-        pm)
-            run_ts pm "$@"
-            ;;
+        pm) run_ts pm "$@" ;;
         team-stages) retired_command "team-stages" "shipwright pipeline (TaskDag & team planner)" ;;
         ux) retired_command "ux" "shipwright dashboard" ;;
-        recruit)
-            run_ts recruit "$@"
-            ;;
-        testgen)
-            run_ts testgen "$@"
-            ;;
+        recruit) run_ts recruit "$@" ;;
+        testgen) run_ts testgen "$@" ;;
+        shadow) run_ts shadow "$@" ;;
+        pcc) run_ts pcc "$@" ;;
         e2e) retired_command "e2e" "shipwright evaluate / shipwright pipeline" ;;
         security-audit|audit) retired_command "security-audit" "shipwright evaluate" ;;
         help|--help|-h)

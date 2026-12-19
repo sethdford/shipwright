@@ -40,6 +40,7 @@ export {
   handleSpecLockMode,
   runPatchGuardProof,
 } from "./application/patch-guard";
+export * from "./application/pcc";
 export { type ProofReport, type ProofRequest, runProof } from "./application/proof";
 export { type ProveIO, runProve } from "./application/prove";
 export { type RedteamIO, runRedteam } from "./application/redteam";
@@ -161,6 +162,7 @@ export {
 } from "./domain/oversight";
 export { choose, passHatK } from "./domain/pass-k";
 export * from "./domain/patch-guard";
+export * from "./domain/pcc-kernel";
 export {
   type CliRun,
   type Flow,
@@ -261,26 +263,7 @@ export type {
   EvidenceShellResult,
 } from "./evidence-ports";
 export type { MutationIO, MutationPort, MutationTestResult } from "./mutation-ports";
-export type {
-  ArmOutcome,
-  ArmRunner,
-  BenchFactory,
-  BenchGrader,
-  BenchPorts,
-  BenchStore,
-  BenchWorkspaces,
-  ClosedPulls,
-  HoldoutSource,
-  LocalChange,
-  PullFiles,
-  QualityPorts,
-  ScoreLog,
-  SpendSource,
-  StoredVerifier,
-  SurvivalSource,
-  VerifierPorts,
-  VerifierStore,
-} from "./ports";
+export type * from "./ports";
 export type * from "./proof-ports";
 export type { RedteamPort } from "./redteam-ports";
 export type { BaselineHistoryEntry, RegressionPort } from "./regression-ports";

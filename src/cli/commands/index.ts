@@ -66,6 +66,7 @@ import { otelCommand } from "./otel";
 import { otelCompileCommand } from "./otel-compile";
 import { oversightCommand } from "./oversight";
 import { pauseCommand, pausedCommand, resumeCommand } from "./pause";
+import { pccCommand } from "./pcc";
 import { pipelineCommand } from "./pipeline";
 import { pipelineComposerCommand } from "./pipeline-composer";
 import { pmCommand } from "./pm";
@@ -93,6 +94,7 @@ import { scorecardCommand } from "./scorecard";
 import { selfPlayCommand } from "./self-play";
 import { sessionCommand } from "./session";
 import { setupCommand } from "./setup";
+import { shadowCommand } from "./shadow";
 import { specCommand } from "./spec";
 import { specCheckCommand } from "./spec-check";
 import { sreCommand } from "./sre";
@@ -231,6 +233,8 @@ export const commands: readonly Command[] = [
   specCommand,
   satisfixCommand,
   exceptionCommand,
+  shadowCommand,
+  pccCommand,
 ];
 
 export function findCommand(

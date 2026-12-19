@@ -225,6 +225,7 @@ flowchart LR
   adapters_tmux --> adapters_process
   adapters_tmux --> kernel
   cli --> adapters_agent
+  cli --> adapters_delivery
   cli --> adapters_process
   cli --> delivery
   cli --> governance
