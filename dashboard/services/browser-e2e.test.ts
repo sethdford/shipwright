@@ -290,11 +290,14 @@ describe("Real Headless Chromium Playwright E2E (Dashboard + Website)", () => {
     if (hasBuiltDist) {
       await page.goto(`${siteUrl}quick-start/`, { waitUntil: "networkidle" });
       expect(await page.locator("h1").first().textContent()).toContain("Quick Start");
-      await page.goto(`${siteUrl}guides/trust-and-attestations/`, { waitUntil: "networkidle" });
-      expect(await page.locator("h1").first().textContent()).toContain("Trust");
+      await page.goto(`${siteUrl}guides/formal-verification/`, { waitUntil: "networkidle" });
+      expect(await page.locator("h1").first().textContent()).toContain("Formal Verification");
       const llmsRes = await fetch(`${siteUrl}llms.txt`);
       expect(llmsRes.status).toBe(200);
-      expect(await llmsRes.text()).toContain("Frontier 2027");
+      const llmsText = await llmsRes.text();
+      expect(llmsText).toContain("v6.0 Beyond the Frontier");
+      expect(llmsText).toContain("/guides/formal-verification/");
+      expect(llmsText).toContain("/guides/v6-safeguards/");
     }
 
     expect(consoleErrors).toEqual([]);
