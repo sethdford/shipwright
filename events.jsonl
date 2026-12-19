@@ -7220,3 +7220,8 @@
 {"ts":"2026-12-18T16:03:53Z","ts_epoch":1797609833,"type":"strategic.issue_refused","title":"Port `shipwright status` to TypeScript, reading from the `RunJournal` port"}
 {"ts":"2026-12-18T16:03:53Z","ts_epoch":1797609833,"type":"strategic.cycle_complete","issues_created":0,"issues_skipped":3}
 {"ts":"2026-12-18T20:03:10Z","ts_epoch":1797624190,"type":"hygiene_platform_refactor","hardcoded":34,"fallback":68,"todo":37}
+{"ts":"2026-12-19T00:07:04Z","ts_epoch":1797638824,"type":"hygiene_platform_refactor","hardcoded":34,"fallback":68,"todo":37}
+{"ts":"2026-12-19T00:07:46Z","ts_epoch":1797638866,"type":"strategic.issue_refused","title":"Enforce a blast-radius guard in the build loop before agent patches are handed off"}
+{"ts":"2026-12-19T00:07:48Z","ts_epoch":1797638868,"type":"strategic.issue_refused","title":"Port the daemon claim loop onto the WorkQueue durability port with fenced leases"}
+{"ts":"2026-12-19T00:07:49Z","ts_epoch":1797638869,"type":"strategic.issue_refused","title":"Add a paired-ratchet promotion gate for `shipwright route` shadow decisions"}
+{"ts":"2026-12-19T00:07:49Z","ts_epoch":1797638869,"type":"strategic.cycle_complete","issues_created":0,"issues_skipped":3}
