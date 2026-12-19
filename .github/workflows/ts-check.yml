@@ -15,7 +15,7 @@ permissions:
 jobs:
   check:
     runs-on: ubuntu-latest
-    timeout-minutes: 15
+    timeout-minutes: 25
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
@@ -23,7 +23,7 @@ jobs:
       - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
         with:
           bun-version: 1.2.19
-      - name: Install system tools used by parity and Z3 proof suites
+      - name: Install system tools used by Z3 proof suites
         run: sudo apt-get update -qq && sudo apt-get install -y -qq jq tmux z3
       - run: bun install --frozen-lockfile
       - name: Typecheck
@@ -39,14 +39,26 @@ jobs:
           bun tools/arch/size-ratchet.ts --against "origin/$GITHUB_BASE_REF"
       - name: Unit, application and contract tests
         run: bun run test:ts
+      - name: Generated CLI reference is current
+        run: bun run docs:check
+      - name: Router points at TypeScript only for parity-green commands
+        run: bun run port:check
+
+  parity:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
+        with:
+          bun-version: 1.2.19
+      - name: Install system tools used by parity suites
+        run: sudo apt-get update -qq && sudo apt-get install -y -qq jq tmux z3
+      - run: bun install --frozen-lockfile
       - name: Failure-classifier fuzz, TS vs bash (1786 rows; one locale on PRs, both on main)
         # ~90 s per locale. The per-run unit test checks a fixed sample in both locales (#8715).
         env:
           FUZZ_LOCALE: ${{ github.event_name == 'push' && 'all' || 'C' }}
         run: bun src/testing/fixtures/wave2/classify-fuzz.ts --locale "$FUZZ_LOCALE"
-      - name: Generated CLI reference is current
-        run: bun run docs:check
-      - name: Router points at TypeScript only for parity-green commands
-        run: bun run port:check
       - name: Parity suites for ported commands
         run: bun run parity
