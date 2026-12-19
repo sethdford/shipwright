@@ -1,4 +1,4 @@
-import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { store } from "../core/state";
 import type { FleetState, MetricsData } from "../types/api";
 
@@ -50,7 +50,7 @@ function cleanupMetricsDOM(): void {
     "daily-chart",
     "dora-grades-container",
   ];
-  ids.forEach((id) => document.getElementById(id)?.remove());
+  ids.forEach((id) => { document.getElementById(id)?.remove(); });
 }
 
 function emptyFleetState(): FleetState {

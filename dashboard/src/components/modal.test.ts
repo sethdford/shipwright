@@ -1,10 +1,10 @@
-import { describe, it, expect, vi, beforeEach } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vitest";
 
 vi.mock("../core/api", () => ({ sendIntervention: vi.fn() }));
 
-import { sendRunAction, pausedRuns, confirmAbort } from "./modal";
-import { store } from "../core/state";
 import * as api from "../core/api";
+import { store } from "../core/state";
+import { confirmAbort, pausedRuns, sendRunAction } from "./modal";
 
 const toast = () => document.getElementById("toast");
 

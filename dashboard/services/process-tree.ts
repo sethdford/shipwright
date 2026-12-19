@@ -1,13 +1,13 @@
 // Process-tree pause, resume, leftover continuation, and stop coordination.
 // Snapshots are supplied by subprocess-guards.ts (the F12 allowlisted service).
 
-import { rootRefusal, type ProcInfo } from "./process-tree-matcher";
+import { type ProcInfo, rootRefusal } from "./process-tree-matcher";
 import {
   continueFrozen,
   isStopped,
   rememberFrozen,
-  Tree,
   type Snapshot,
+  Tree,
   type TreeJob,
   type TreeSignalResult,
 } from "./process-tree-state";
@@ -126,7 +126,7 @@ export async function resumeTreesWith(
         tree.result.failed.push({ pid: p.pid, error: "still stopped" });
     }
   }
-  results.forEach((r, i) => continueFrozen(jobs[i].issue, r, after));
+  results.forEach((r, i) => { continueFrozen(jobs[i].issue, r, after); });
   return results;
 }
 

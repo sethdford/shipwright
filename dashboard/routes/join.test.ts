@@ -1,19 +1,19 @@
 // @vitest-environment node
 import { afterEach, describe, expect, it, vi } from "vitest";
 import {
-  type JoinRouteDeps,
-  type JoinTokenRecord,
-  generateJoinScript,
-  handleJoinRoutes,
-  joinCommand,
-  teamJoinCommand,
-  validateDashboardUrl,
-} from "./join";
-import {
   SlidingWindowRateLimiter,
   verifyWorkerCredential,
   type WorkerCredentialRecord,
 } from "../services/auth-flow";
+import {
+  generateJoinScript,
+  handleJoinRoutes,
+  type JoinRouteDeps,
+  type JoinTokenRecord,
+  joinCommand,
+  teamJoinCommand,
+  validateDashboardUrl,
+} from "./join";
 
 const BASE = "http://dash.test";
 const JOIN_TOKEN = "join-tok-7f3a9c";

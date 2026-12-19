@@ -2,9 +2,8 @@
 
 import type * as api from "../core/api";
 import { switchTab } from "../core/router";
-import { h } from "./ui/dom";
-import { clock } from "./ui/states";
 import {
+  type Engaged,
   getEngaged,
   holds,
   isBusy,
@@ -12,8 +11,9 @@ import {
   runs,
   unanswered,
   watchOtherTab,
-  type Engaged,
 } from "./brake-state";
+import { h } from "./ui/dom";
+import { clock } from "./ui/states";
 
 export type BrakeJob = api.BrakeResult["jobs"][number];
 

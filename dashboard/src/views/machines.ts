@@ -1,16 +1,16 @@
 // Machines tab - machine grid, health checks, worker management
 
-import { store } from "../core/state";
-import { escapeHtml } from "../core/helpers";
-import { icon } from "../design/icons";
 import {
+  confirmMachineRemove,
+  machineHealthCheckAction,
   setupMachinesModals,
   updateWorkerCount,
-  machineHealthCheckAction,
-  confirmMachineRemove,
 } from "../components/modal";
 import * as api from "../core/api";
-import type { FleetState, View, MachineInfo, JoinToken } from "../types/api";
+import { escapeHtml } from "../core/helpers";
+import { store } from "../core/state";
+import { icon } from "../design/icons";
+import type { FleetState, JoinToken, MachineInfo, View } from "../types/api";
 
 let modalsSetup = false;
 

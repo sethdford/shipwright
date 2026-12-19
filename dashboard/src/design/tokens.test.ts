@@ -1,20 +1,20 @@
-import { describe, it, expect } from "vitest";
+import { describe, expect, it } from "vitest";
+import type { StageName } from "./tokens";
 import {
   colors,
-  fonts,
-  typeScale,
-  spacing,
-  radius,
-  shadows,
   duration,
   easing,
-  zIndex,
-  STAGES,
-  STAGE_SHORT,
+  fonts,
+  radius,
   STAGE_COLORS,
   STAGE_HEX,
+  STAGE_SHORT,
+  STAGES,
+  shadows,
+  spacing,
+  typeScale,
+  zIndex,
 } from "./tokens";
-import type { StageName } from "./tokens";
 
 describe("Design Tokens", () => {
   describe("colors", () => {

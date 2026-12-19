@@ -1,6 +1,6 @@
-import { join, extname } from "path";
-import { readFileSync, existsSync, writeFileSync, mkdirSync, renameSync } from "fs";
-import type { Session, AuthMode } from "../types/index.js";
+import { existsSync, mkdirSync, readFileSync, renameSync, writeFileSync } from "fs";
+import { extname, join } from "path";
+import type { AuthMode, Session } from "../types/index.js";
 import { SESSION_TTL_MS } from "./constants.js";
 
 // Auth Config
@@ -113,4 +113,4 @@ export function isAuthEnabled(): boolean {
   return getAuthMode() !== "none";
 }
 
-export { SESSION_SECRET, GITHUB_CLIENT_ID, GITHUB_CLIENT_SECRET, GITHUB_PAT, DASHBOARD_REPO };
+export { DASHBOARD_REPO, GITHUB_CLIENT_ID, GITHUB_CLIENT_SECRET, GITHUB_PAT, SESSION_SECRET };

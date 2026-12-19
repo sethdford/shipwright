@@ -21,6 +21,7 @@ import { GhTriagePort } from "./github/gh-triage-port";
 import { FsCiWorkflowPort } from "./integrations/fs-ci-workflow-port";
 import { buildConnectPort } from "./integrations/fs-connect-port";
 import { DurabilityLearningOpsStore } from "./learning/durability-learning-ops";
+import { buildGroundedSelfPlayEvaluator } from "./learning/grounded-self-play-evaluator";
 import { buildObservabilityPorts } from "./observability/build-observability-ports";
 import { buildDaemonPorts } from "./orchestration/build-daemon-ports";
 import { buildFixPort } from "./orchestration/fs-fix-port";
@@ -172,6 +173,9 @@ export function buildSharedPorts(
   durability: () => Durability,
   safety: () => SafetyPorts,
 ) {
+  const workspace = once(() => new FsWorkspaceStore(new BunProcessRunner(), env, process.cwd()));
+  const waveC = buildWaveCPorts(env, durability);
+  const twin = waveC.twin;
   return {
     files,
     repoDocs,
@@ -198,7 +202,8 @@ export function buildSharedPorts(
     evidence: once(() => buildEvidencePort(env, durability(), () => process.cwd())),
     ci: once(() => new FsCiWorkflowPort(durability(), new BunProcessRunner(), REPO_ROOT)),
     ...buildWaveBPorts(env, durability),
-    ...buildWaveCPorts(env, durability),
-    workspace: once(() => new FsWorkspaceStore(new BunProcessRunner(), env, process.cwd())),
+    ...waveC,
+    workspace,
+    selfPlayEvaluator: once(() => buildGroundedSelfPlayEvaluator({ workspace, twin })),
   };
 }

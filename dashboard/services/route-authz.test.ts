@@ -9,8 +9,8 @@ import {
   MUTATING_ROUTES,
   normalizeRole,
   PUBLIC_MUTATIONS,
-  resolveRole,
   ROLE_PERMISSIONS,
+  resolveRole,
   UNCLASSIFIED_PERMISSION,
 } from "./route-authz";
 

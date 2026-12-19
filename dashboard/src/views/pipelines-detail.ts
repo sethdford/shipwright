@@ -30,7 +30,7 @@ export function setupArtifactTabs(issue: number, getDetail: () => PipelineDetail
     btn.addEventListener("click", () => {
       const artifact = btn.getAttribute("data-artifact");
       const iss = btn.getAttribute("data-issue");
-      document.querySelectorAll(`.artifact-tab-btn[data-issue="${iss}"]`).forEach((s) => s.classList.remove("active"));
+      document.querySelectorAll(`.artifact-tab-btn[data-issue="${iss}"]`).forEach((s) => { s.classList.remove("active"); });
       btn.classList.add("active");
       if (iss && artifact) fetchArtifact(Number(iss), artifact, getDetail());
     });
@@ -94,8 +94,8 @@ function fetchArtifact(issue: number, type: string, detail: PipelineDetail | nul
   container.innerHTML = '<div class="empty-state"><p>Loading...</p></div>';
   const inline = renderInlineArtifact(detail, type);
   if (inline !== null) { container.innerHTML = inline; return; }
-  if (type === "reasoning") return loadReasoningArtifact(issue, container);
-  if (type === "failures") return loadFailuresArtifact(issue, container);
+  if (type === "reasoning") { loadReasoningArtifact(issue, container); return; }
+  if (type === "failures") { loadFailuresArtifact(issue, container); return; }
   api
     .fetchArtifact(issue, type)
     .then((data) => {
@@ -106,20 +106,33 @@ function fetchArtifact(issue: number, type: string, detail: PipelineDetail | nul
     .catch((err) => { container.innerHTML = `<div class="empty-state"><p>Not available: ${escapeHtml(String(err))}</p></div>`; });
 }
 
+interface GitHubStatusCheck {
+  name?: string;
+  status?: string;
+}
+
+interface GitHubStatusResponse {
+  configured?: boolean;
+  issue_state?: string;
+  pr_number?: number;
+  pr_url?: string;
+  checks?: GitHubStatusCheck[];
+}
+
 export function renderGitHubStatus(issue: number): void {
   const container = document.getElementById(`github-status-${issue}`);
   if (!container) return;
   api
     .fetchGitHubStatus(issue)
     .then((raw) => {
-      const data = raw as any;
+      const data = raw as GitHubStatusResponse;
       if (!data.configured) { container.innerHTML = ""; return; }
       let html = '<div class="github-banner">';
       if (data.issue_state) html += `<span class="github-badge ${escapeHtml(data.issue_state)}">${escapeHtml(data.issue_state)}</span>`;
       if (data.pr_number) html += `<a class="github-link" href="${escapeHtml(data.pr_url || "")}" target="_blank">PR #${data.pr_number}</a>`;
       if (data.checks?.length) {
         const checks = data.checks
-          .map((c: any) => {
+          .map((c) => {
             const ci = c.status === "success" ? "\u2713" : c.status === "failure" ? "\u2717" : "\u25CF";
             const cls = c.status === "success" ? "github-badge success" : c.status === "failure" ? "github-badge failure" : "github-badge pending";
             return `<span class="${cls}" title="${escapeHtml(c.name || "")}">${ci}</span>`;

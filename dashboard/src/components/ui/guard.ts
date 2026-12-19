@@ -1,6 +1,6 @@
 // UI side of the action gate in core/guard.ts: the reason is shown as an error toast.
 
-import { actionBlockReason, onActionBlocked, type GateOptions } from "../../core/guard";
+import { actionBlockReason, type GateOptions, onActionBlocked } from "../../core/guard";
 import { toast } from "./toast";
 
 export { actionBlockReason, markRoleUnavailable } from "../../core/guard";

@@ -1,4 +1,4 @@
-import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 function brakeOk() {
   return {
@@ -22,20 +22,20 @@ vi.mock("../core/api", () => ({
   daemonControl: vi.fn(() => Promise.resolve({ ok: true })),
 }));
 
+import * as api from "../core/api";
+import { store } from "../core/state";
+import { engageBrake } from "./brake";
 import {
-  daemonStopBody,
   bannerText,
   connectionShort,
   connectionState,
   connectionText,
+  daemonStopBody,
   initialsFor,
-  setupHeader,
   STALE_MS,
+  setupHeader,
 } from "./header";
-import { engageBrake } from "./brake";
 import { pausedRuns, sendRunAction } from "./modal";
-import { store } from "../core/state";
-import * as api from "../core/api";
 
 const T = new Date(2026, 9, 25, 14, 2, 0).getTime();
 const at1401 = new Date(2026, 9, 25, 14, 1).getTime();

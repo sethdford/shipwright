@@ -33,7 +33,7 @@ function setupPipelineFilters(): void {
     bar.querySelectorAll(".filter-chip").forEach((chip) => {
       chip.addEventListener("click", () => {
         store.set("pipelineFilter", chip.getAttribute("data-filter") || "all");
-        bar.querySelectorAll(".filter-chip").forEach((s) => s.classList.remove("active"));
+        bar.querySelectorAll(".filter-chip").forEach((s) => { s.classList.remove("active"); });
         chip.classList.add("active");
         const data = store.get("fleetState");
         if (data) renderPipelinesTab(data);
@@ -110,7 +110,7 @@ function wirePipelineTableHandlers(tbody: HTMLElement): void {
     tr.addEventListener("click", () => {
       const issue = tr.getAttribute("data-issue");
       if (!issue) return;
-      if (store.get("selectedPipelineIssue") == Number(issue)) closePipelineDetail();
+      if (store.get("selectedPipelineIssue") === Number(issue)) closePipelineDetail();
       else fetchPipelineDetail(Number(issue));
     });
   });
@@ -131,7 +131,7 @@ function renderPipelinesTab(data: FleetState): void {
   tbody.innerHTML = filtered
     .map(
       (r) =>
-        `<tr class="pipeline-row${selected == r.issue ? " row-selected" : ""}" data-issue="${r.issue}">` +
+        `<tr class="pipeline-row${selected === r.issue ? " row-selected" : ""}" data-issue="${r.issue}">` +
         `<td class="col-checkbox"><input type="checkbox" class="pipeline-checkbox" data-issue="${r.issue}"${checked[r.issue] ? " checked" : ""}></td>` +
         `<td class="col-issue">#${r.issue}</td><td class="col-title">${escapeHtml(r.title)}</td>` +
         `<td><span class="status-badge ${r.status}">${r.status.toUpperCase()}</span></td>` +
@@ -145,7 +145,7 @@ function renderPipelinesTab(data: FleetState): void {
 export function fetchPipelineDetail(issue: number): void {
   store.set("selectedPipelineIssue", issue);
   document.querySelectorAll("#pipeline-table-body .pipeline-row").forEach((tr) => {
-    tr.classList.toggle("row-selected", tr.getAttribute("data-issue") == String(issue));
+    tr.classList.toggle("row-selected", tr.getAttribute("data-issue") === String(issue));
   });
   const panel = document.getElementById("pipeline-detail-panel");
   const title = document.getElementById("detail-panel-title");
@@ -207,7 +207,7 @@ function closePipelineDetail(): void {
   store.set("pipelineDetail", null);
   localPipelineDetail = null;
   document.getElementById("pipeline-detail-panel")?.classList.remove("open");
-  document.querySelectorAll("#pipeline-table-body .pipeline-row").forEach((tr) => tr.classList.remove("row-selected"));
+  document.querySelectorAll("#pipeline-table-body .pipeline-row").forEach((tr) => { tr.classList.remove("row-selected"); });
 }
 
 export const pipelinesView: View = {

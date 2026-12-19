@@ -5,6 +5,7 @@
  */
 import { type AgentToolAction, verifyActionSequence } from "../../governance";
 import { assessAutonomyDecision } from "../../intelligence";
+import { headerPath } from "../../quality";
 import { buildPipelineClaimDag, evaluateClaimDag } from "../domain/claim-dag";
 import { auditDecisionDisclosure } from "../domain/decision-diff";
 import { planKillFirstLadder } from "../domain/kill-first-boed";
@@ -54,10 +55,10 @@ export function diffToRefineActActions(diffText: string): readonly AgentToolActi
   const files: { target: string; added: string[] }[] = [];
   let current: { target: string; added: string[] } | null = null;
   for (const line of diffText.split("\n")) {
-    const header = line.match(/^\+\+\+\s+b\/(.+)$/);
-    if (header?.[1]) {
-      current = { target: header[1], added: [] };
-      files.push(current);
+    if (line.startsWith("+++ ")) {
+      const target = headerPath(line.slice(4));
+      current = target ? { target, added: [] } : null;
+      if (current) files.push(current);
       continue;
     }
     if (current && line.startsWith("+") && !line.startsWith("+++")) {

@@ -2,12 +2,13 @@
 // Stop over HTTP against a real dashboard server and a real process tree (no tmux): the
 // request is held through the grace period, so it must outlast Bun's 10 s default idle timeout.
 // Bun applies it to a request with no body, which is how the client posts pause and stop.
-import { describe, it, expect, afterAll } from "vitest";
+
+import { type ChildProcess, execFileSync, spawn } from "node:child_process";
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { type AddressInfo, createServer } from "node:net";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { spawn, execFileSync, type ChildProcess } from "node:child_process";
-import { createServer, type AddressInfo } from "node:net";
+import { afterAll, describe, expect, it } from "vitest";
 
 const ISSUE = 7;
 const home = mkdtempSync(join(tmpdir(), "sw-stop-http-"));

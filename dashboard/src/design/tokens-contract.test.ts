@@ -1,9 +1,9 @@
-import { describe, it, expect } from "vitest";
 import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
-import { colourRoles, themes } from "./tokens";
-import type { ColourRole, Theme } from "./tokens";
+import { describe, expect, it } from "vitest";
 import { contrastRatio, parseOklch } from "./oklch";
+import type { ColourRole, Theme } from "./tokens";
+import { colourRoles, themes } from "./tokens";
 import { cssVarName, renderTokensCss } from "./tokens-css";
 
 // Pairs checked in both themes (spec 5.2 and 7). Text and status colours are

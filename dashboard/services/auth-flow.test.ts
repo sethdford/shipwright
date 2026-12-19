@@ -7,8 +7,8 @@ import {
   OAuthStateStore,
   oauthStateFromCookie,
   redeemJoinToken,
-  sanitizeJoinTokenMetadata,
   SlidingWindowRateLimiter,
+  sanitizeJoinTokenMetadata,
   verifyWorkerCredential,
 } from "./auth-flow";
 

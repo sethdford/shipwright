@@ -1,7 +1,7 @@
-import { describe, expect, it } from "vitest";
-import { mkdtempSync, mkdirSync, rmSync, writeFileSync } from "fs";
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "fs";
 import { tmpdir } from "os";
 import { join } from "path";
+import { describe, expect, it } from "vitest";
 import {
   extractDaemonFleetSlice,
   extractEventFleetSlice,
@@ -49,7 +49,7 @@ describe("fleet-readers", () => {
         }),
         stateFile,
       });
-      expect((fromDb?.active_jobs as Array<Record<string, unknown>>)[0].issue).toBe(11);
+      expect((fromDb?.active_jobs as Array<Record<string, unknown>> | undefined)?.[0]?.issue).toBe(11);
       const fromFile = readDaemonStateFromSources({ queryDbRows: () => null, stateFile });
       expect(fromFile?.pid).toBe(123);
     });

@@ -14,8 +14,8 @@ if ! command -v shipwright &>/dev/null && ! command -v sw &>/dev/null; then
   exit 1
 fi
 
-SW=\$(command -v shipwright || command -v sw)
-HOSTNAME=\$(hostname)
+SW=$(command -v shipwright || command -v sw)
+HOSTNAME=$(hostname)
 
 # Store per-worker credential with mode 0600
 mkdir -p "\${HOME}/.shipwright"
@@ -29,8 +29,8 @@ chmod 600 "\${TOKEN_FILE}"
 
 # Verify authenticated registration with the dashboard (fail closed; token travels on stdin, never argv)
 if [[ -s "\${TOKEN_FILE}" ]]; then
-  PAYLOAD=\$(printf '{"developer_id":"worker:%s","machine_name":"%s","max_workers":%s,"role":"worker"}' "\${WORKER_ID:-\${HOSTNAME}}" "\${HOSTNAME}" "\${MAX_WORKERS}")
-  if ! printf 'X-Shipwright-Token: %s\\n' "\$(cat "\${TOKEN_FILE}")" | \\
+  PAYLOAD=$(printf '{"developer_id":"worker:%s","machine_name":"%s","max_workers":%s,"role":"worker"}' "\${WORKER_ID:-\${HOSTNAME}}" "\${HOSTNAME}" "\${MAX_WORKERS}")
+  if ! printf 'X-Shipwright-Token: %s\\n' "$(cat "\${TOKEN_FILE}")" | \\
     curl -fsS -X POST -H 'Content-Type: application/json' -H @- -d "\${PAYLOAD}" "\${DASHBOARD_URL}/api/connect/heartbeat" >/dev/null; then
     echo "ERROR: failed to authenticate worker registration with \${DASHBOARD_URL}"
     exit 1

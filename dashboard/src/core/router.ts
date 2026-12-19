@@ -1,8 +1,8 @@
 // Destination routing: six destinations in a tablist, legacy hashes redirect to their new home,
 // and every registered view keeps its init/render/destroy lifecycle and error boundary.
 
-import { store } from "./state";
 import type { FleetState, TabId, View } from "../types/api";
+import { store } from "./state";
 
 export type DestinationId =
   "triage" | "runs" | "agents" | "safety" | "cost" | "settings";
@@ -130,7 +130,7 @@ function navigate(route: Route, mode: "push" | "replace"): void {
   const fleetState = store.get("fleetState");
   for (const id of next) mountView(id, fleetState);
   revealSection(route);
-  routeListeners.forEach((fn) => fn(route));
+  routeListeners.forEach((fn) => { fn(route); });
 }
 
 function syncChrome(route: Route): void {

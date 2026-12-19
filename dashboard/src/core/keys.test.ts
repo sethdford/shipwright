@@ -1,5 +1,5 @@
-import { describe, it, expect, vi, beforeEach } from "vitest";
-import { createKeyHandler, isTypingTarget, SEQUENCE_MS, SHORTCUTS, type KeyActions, type KeyLike } from "./keys";
+import { beforeEach, describe, expect, it, vi } from "vitest";
+import { createKeyHandler, isTypingTarget, type KeyActions, type KeyLike, SEQUENCE_MS, SHORTCUTS } from "./keys";
 
 function actions(overrides: Partial<KeyActions> = {}): KeyActions & Record<string, ReturnType<typeof vi.fn>> {
   return {

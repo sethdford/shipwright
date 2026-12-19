@@ -130,7 +130,8 @@ export function extractEventFleetSlice(
   for (const e of events) {
     const issue = e.issue as number | undefined;
     if (issue && issue > 0 && e.type === "stage.completed") {
-      (issueStages[issue] ??= []).push(String(e.stage || ""));
+      if (!issueStages[issue]) issueStages[issue] = [];
+      issueStages[issue].push(String(e.stage || ""));
     } else if (e.type === "pipeline.completed") {
       if (e.result === "success") completed++;
       else failed++;

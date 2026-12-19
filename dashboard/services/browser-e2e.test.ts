@@ -2,13 +2,14 @@
 // Real headless Chromium Playwright E2E test for the live Dashboard + built Website.
 // Verifies all 6 destinations, WebSocket hydration, SHA-256 ProofReceipt detail,
 // no 2-second HTTP storm, zero console/page/HTTP errors, and zero external CDN requests.
-import { describe, it, expect, beforeAll, afterAll } from "vitest";
+
+import { type ChildProcess, execFileSync, spawn } from "node:child_process";
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { createServer as createHttpServer, type Server } from "node:http";
-import { createServer as createNetServer, type AddressInfo } from "node:net";
+import { type AddressInfo, createServer as createNetServer } from "node:net";
 import { tmpdir } from "node:os";
 import { extname, join, resolve } from "node:path";
-import { spawn, execFileSync, type ChildProcess } from "node:child_process";
+import { afterAll, beforeAll, describe, expect, it } from "vitest";
 
 const CHROME_CANDIDATES = [
   process.env.SHIPWRIGHT_PROOF_CHROMIUM,

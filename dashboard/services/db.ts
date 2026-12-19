@@ -1,7 +1,7 @@
 import { Database } from "bun:sqlite";
 import { existsSync } from "fs";
-import { config } from "./config.js";
 import type { DaemonEvent } from "../types/index.js";
+import { config } from "./config.js";
 
 let db: Database | null = null;
 

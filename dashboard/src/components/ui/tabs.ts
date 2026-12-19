@@ -15,7 +15,7 @@ export function setupTablist(list: HTMLElement): void {
     else if (e.key === "End") n = all.length - 1;
     if (n === -1) return;
     e.preventDefault();
-    all.forEach((t, j) => (t.tabIndex = j === n ? 0 : -1));
+    all.forEach((t, j) => { t.tabIndex = j === n ? 0 : -1; });
     all[n].focus();
   });
   // Leaving the tablist hands the tab stop back to the selected tab.
@@ -23,6 +23,6 @@ export function setupTablist(list: HTMLElement): void {
     if (list.contains(e.relatedTarget as Node | null)) return;
     const all = tabs();
     const sel = all.find((t) => t.getAttribute("aria-selected") === "true") ?? all[0];
-    all.forEach((t) => (t.tabIndex = t === sel ? 0 : -1));
+    all.forEach((t) => { t.tabIndex = t === sel ? 0 : -1; });
   });
 }

@@ -210,7 +210,7 @@ function drawAlertBanner(): void {
   if (!container) return;
   const hide = () => { container.replaceChildren(); container.hidden = true; };
   const alerts = store.get("alertsCache") ?? [];
-  if (store.get("alertDismissed") || alerts.length === 0) return hide();
+  if (store.get("alertDismissed") || alerts.length === 0) { hide(); return; }
   const alert = alerts[0];
   const tone = alert.severity === "critical" || alert.severity === "error" ? "danger" : "warn";
   const actions = h("span", { class: "alert-actions" });

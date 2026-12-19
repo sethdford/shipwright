@@ -1,8 +1,8 @@
 // Machine management and join-link dialogs.
 
 import * as api from "../core/api";
-import { store } from "../core/state";
 import { isViewActive } from "../core/router";
+import { store } from "../core/state";
 import type { MachineHealth } from "../types/api";
 import { closeDialog, openDialog } from "./ui/dialog";
 import { toast } from "./ui/toast";
