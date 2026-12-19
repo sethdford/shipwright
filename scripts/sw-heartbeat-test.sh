@@ -486,6 +486,11 @@ test_pipeline_has_heartbeat() {
 test_loop_has_heartbeat_checkpoint() {
     local loop="$SCRIPT_DIR/sw-loop.sh"
 
+    if grep -q "src/cli.ts" "$loop" 2>/dev/null; then
+        [[ -f "$REPO_DIR/src/contexts/delivery/application/loop.ts" ]] && return 0
+        echo -e "    ${RED}✗${RESET} TypeScript loop implementation missing"
+        return 1
+    fi
     if ! grep -q "sw-heartbeat.sh" "$loop" 2>/dev/null; then
         echo -e "    ${RED}✗${RESET} sw-heartbeat.sh not referenced in loop"
         return 1

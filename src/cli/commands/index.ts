@@ -31,6 +31,7 @@ import { fleetCommand } from "./fleet";
 import { gatesCommand } from "./gates";
 import { githubAppCommand } from "./github-app";
 import { governanceCommand } from "./governance";
+import { heartbeatCommand } from "./heartbeat";
 import { helloCommand } from "./hello";
 import { hygieneCommand } from "./hygiene";
 import { immuneCommand } from "./immune";
@@ -171,6 +172,7 @@ export const commands: readonly Command[] = [
   leadCommand,
   immuneCommand,
   mergeTrainCommand,
+  heartbeatCommand,
 ];
 
 export function findCommand(
