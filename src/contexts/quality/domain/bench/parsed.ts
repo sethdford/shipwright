@@ -1,7 +1,6 @@
 /** A validation outcome: a value, or the reason the input was rejected. */
 export type Parsed<T> =
-  | { readonly ok: true; readonly value: T }
-  | { readonly ok: false; readonly reason: string };
+  { readonly ok: true; readonly value: T } | { readonly ok: false; readonly reason: string };
 
 export const accept = <T>(value: T): Parsed<T> => ({ ok: true, value });
 export const reject = <T>(reason: string): Parsed<T> => ({ ok: false, reason });

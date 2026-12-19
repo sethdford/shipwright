@@ -36,8 +36,7 @@ export interface LoopOptions {
 }
 
 export type LoopParseResult =
-  | { readonly kind: "help" }
-  | { readonly kind: "run"; readonly options: LoopOptions };
+  { readonly kind: "help" } | { readonly kind: "run"; readonly options: LoopOptions };
 
 export function renderLoopHelp(version: string): string {
   return [

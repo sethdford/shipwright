@@ -7,10 +7,7 @@
  */
 
 export type ChangePlane =
-  | "implementation"
-  | "specification"
-  | "verification_kernel"
-  | "irreversible_side_effect";
+  "implementation" | "specification" | "verification_kernel" | "irreversible_side_effect";
 
 export interface ClassifiedFile {
   readonly path: string;

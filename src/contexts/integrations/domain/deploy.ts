@@ -3,13 +3,7 @@
  */
 
 export type DeploymentState =
-  | "queued"
-  | "pending"
-  | "in_progress"
-  | "success"
-  | "failure"
-  | "error"
-  | "inactive";
+  "queued" | "pending" | "in_progress" | "success" | "failure" | "error" | "inactive";
 
 export interface DeploymentRecord {
   readonly id: number;

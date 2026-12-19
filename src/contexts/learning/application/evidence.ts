@@ -89,14 +89,7 @@ function popBunTestOutput(kept: string[]): void {
 }
 
 type RunnerMode =
-  | "none"
-  | "mocha"
-  | "jest"
-  | "jest_fail"
-  | "console"
-  | "panic"
-  | "vitest"
-  | "pytest";
+  "none" | "mocha" | "jest" | "jest_fail" | "console" | "panic" | "vitest" | "pytest";
 
 function staysInMode(mode: RunnerMode, line: string): boolean {
   if (mode === "jest") return /^[ \t]+[^ \t]/.test(line);

@@ -6,12 +6,7 @@
  */
 
 export type ClaimNodeKind =
-  | "code_gate"
-  | "formal_gate"
-  | "runtime_gate"
-  | "artifact"
-  | "claim"
-  | "conclusion";
+  "code_gate" | "formal_gate" | "runtime_gate" | "artifact" | "claim" | "conclusion";
 
 export interface ClaimDagNode {
   readonly id: string;

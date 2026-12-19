@@ -17,9 +17,7 @@ export type PccGateId =
   | "G8_SIGNED_RECEIPT";
 
 export type PccVerdict =
-  | "ALLOW_ZERO_HUMAN_MERGE"
-  | "REQUIRE_HUMAN_EXCEPTION"
-  | "REJECT_PROOF_FAILED";
+  "ALLOW_ZERO_HUMAN_MERGE" | "REQUIRE_HUMAN_EXCEPTION" | "REJECT_PROOF_FAILED";
 
 export interface PccBundle {
   readonly schema: 1;
