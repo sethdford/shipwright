@@ -15,7 +15,13 @@ import {
 } from "./route-authz";
 
 const DASHBOARD = join(__dirname, "..");
-const SOURCES = ["server.ts", "routes/join.ts"];
+const SOURCES = [
+  "server.ts",
+  "routes/join.ts",
+  "routes/gates.ts",
+  "routes/notifications.ts",
+  "routes/team.ts",
+];
 const MUTATING = /req\.method === "(POST|PUT|PATCH|DELETE)"/g;
 
 /** A concrete path that a route regex matches: \d+ becomes 1, [^/]+ becomes x. */
