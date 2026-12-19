@@ -13,6 +13,7 @@ export {
 } from "./application/dag-executor";
 export type { JudgeResult } from "./application/judging";
 export { type LoopResult, runLoop } from "./application/loop";
+export { type MergeTrainIO, runMergeTrain } from "./application/merge-train";
 export { type PipelineRunResult, runPipelineCommand } from "./application/pipeline";
 export {
   BUILDER_TOOLS,
@@ -99,6 +100,7 @@ export {
   renderLoopStateMarkdown,
   type TestGateDiffVerdict,
 } from "./domain/loop-state";
+export * from "./domain/merge-train";
 export {
   type HunkRange,
   integrateWorkerPatches,
