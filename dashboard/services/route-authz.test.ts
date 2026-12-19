@@ -19,6 +19,8 @@ const SOURCES = [
   "server.ts",
   "routes/join.ts",
   "routes/gates.ts",
+  "routes/interventions.ts",
+  "routes/machines.ts",
   "routes/notifications.ts",
   "routes/team.ts",
 ];

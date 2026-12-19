@@ -45,9 +45,13 @@ import {
   teamJoinCommand,
   validateDashboardUrl,
 } from "./routes/join.js";
+import { handleAlertsAndPredictionsRoute } from "./routes/alerts.js";
 import { handleAnalyticsMetricsRoute } from "./routes/analytics.js";
 import { handleFrontierRoute } from "./routes/frontier.js";
 import { handleGatesAndDaemonRoute } from "./routes/gates.js";
+import { handleInterventionsAndDaemonRoute } from "./routes/interventions.js";
+import { handleLogsAndInspectRoute } from "./routes/logs.js";
+import { handleMachinesAndTokensRoute } from "./routes/machines.js";
 import { handleMemoryAndPatrolRoute } from "./routes/memory.js";
 import { handleNotificationsAndRbacRoute } from "./routes/notifications.js";
 import { handleQualityRoute } from "./routes/quality.js";
@@ -1780,26 +1784,9 @@ async function routeRequest(
     });
   }
 
-  // REST: plan markdown for a specific issue
-  if (pathname.startsWith("/api/plans/")) {
-    const issueNum = parseInt(pathname.split("/")[3] || "0");
-    if (!issueNum || isNaN(issueNum)) {
-      return new Response(JSON.stringify({ error: "Invalid issue number" }), {
-        status: 400,
-        headers: { "Content-Type": "application/json", ...CORS_HEADERS },
-      });
-    }
-    return new Response(JSON.stringify(getPlanContent(issueNum)), {
-      headers: { "Content-Type": "application/json", ...CORS_HEADERS },
-    });
-  }
-
   // REST: enhanced activity feed with pagination and filtering
   if (pathname === "/api/activity") {
-    const limit = Math.min(
-      parseInt(url.searchParams.get("limit") || "50"),
-      200,
-    );
+    const limit = Math.min(parseInt(url.searchParams.get("limit") || "50"), 200);
     const offset = parseInt(url.searchParams.get("offset") || "0");
     const typeFilter = url.searchParams.get("type") || "all";
     const issueFilter = url.searchParams.get("issue") || "";
@@ -1818,159 +1805,10 @@ async function routeRequest(
 
   // REST: Timeline (Gantt data)
   if (pathname === "/api/timeline") {
-    const rangeParam = url.searchParams.get("range") || "24h";
-    const hours = parseInt(rangeParam) || 24;
+    const hours = parseInt(url.searchParams.get("range") || "24h") || 24;
     return new Response(JSON.stringify(getTimeline(hours)), {
       headers: { "Content-Type": "application/json", ...CORS_HEADERS },
     });
-  }
-
-  // REST: Bulk intervention (must be before generic /api/intervention/)
-  if (pathname === "/api/intervention/bulk" && req.method === "POST") {
-    try {
-      const body = (await req.json()) as {
-        issues: number[];
-        action: string;
-      };
-      const { issues, action } = body;
-      if (!Array.isArray(issues) || !action) {
-        return new Response(
-          JSON.stringify({ error: "Missing issues array or action" }),
-          {
-            status: 400,
-            headers: { "Content-Type": "application/json", ...CORS_HEADERS },
-          },
-        );
-      }
-
-      if (!["pause", "resume", "abort"].includes(action)) {
-        return new Response(
-          JSON.stringify({ error: `Unknown action: ${action}` }),
-          {
-            status: 400,
-            headers: { "Content-Type": "application/json", ...CORS_HEADERS },
-          },
-        );
-      }
-      const results = await runBulkIntervention(
-        issues,
-        issues.map(activeJob),
-        action as RunAction,
-      );
-      appendAuditLog("intervention-bulk", {
-        op: action,
-        actor: auditActor(req),
-        results,
-      });
-
-      return new Response(JSON.stringify({ results }), {
-        headers: { "Content-Type": "application/json", ...CORS_HEADERS },
-      });
-    } catch (err) {
-      return new Response(JSON.stringify({ error: String(err) }), {
-        status: 500,
-        headers: { "Content-Type": "application/json", ...CORS_HEADERS },
-      });
-    }
-  }
-
-  // REST: Intervention actions
-  if (pathname.startsWith("/api/intervention/") && req.method === "POST") {
-    const parts = pathname.split("/");
-    const issueNum = parseInt(parts[3]);
-    const action = parts[4]; // pause, resume, abort, message, skip
-    if (!issueNum || !action) {
-      return new Response(JSON.stringify({ error: "Invalid intervention" }), {
-        status: 400,
-        headers: { "Content-Type": "application/json", ...CORS_HEADERS },
-      });
-    }
-
-    // Find PID from daemon state
-    const daemonState = readDaemonState();
-    let pid: number | null = null;
-    let worktreeBase: string | null = null;
-    let runJob: Record<string, unknown> | null = null;
-    if (daemonState) {
-      const activeJobs =
-        (daemonState.active_jobs as Array<Record<string, unknown>>) || [];
-      for (const job of activeJobs) {
-        if ((job.issue as number) === issueNum) {
-          runJob = job;
-          pid = (job.pid as number) || null;
-          const wt = (job.worktree as string) || "";
-          const repo = (job.repo as string) || "";
-          if (wt && repo) worktreeBase = join(repo, wt);
-          break;
-        }
-      }
-    }
-
-    try {
-      switch (action) {
-        case "pause":
-        case "resume":
-        case "abort": {
-          const [r] = await runActions([issueNum], [runJob], action);
-          appendAuditLog("intervention", {
-            op: action,
-            actor: auditActor(req),
-            issue: issueNum,
-            ...r,
-          });
-          return new Response(
-            JSON.stringify({ ok: treeOk(r), action, issue: issueNum, ...r }),
-            {
-              headers: { "Content-Type": "application/json", ...CORS_HEADERS },
-            },
-          );
-        }
-        case "message": {
-          const body = (await req.json()) as { message?: string };
-          const msg = body.message || "";
-          if (worktreeBase && msg) {
-            const msgDir = join(worktreeBase, ".claude", "pipeline-artifacts");
-            mkdirSync(msgDir, { recursive: true });
-            const tmpFile = join(msgDir, "human-message.txt.tmp");
-            const msgFile = join(msgDir, "human-message.txt");
-            writeFileSync(tmpFile, msg, "utf-8");
-            renameSync(tmpFile, msgFile);
-          }
-          break;
-        }
-        case "skip": {
-          if (worktreeBase) {
-            const artDir = join(worktreeBase, ".claude", "pipeline-artifacts");
-            mkdirSync(artDir, { recursive: true });
-            const tmpFile = join(artDir, "skip-stage.txt.tmp");
-            const skipFile = join(artDir, "skip-stage.txt");
-            writeFileSync(tmpFile, "skip", "utf-8");
-            renameSync(tmpFile, skipFile);
-          }
-          break;
-        }
-        default:
-          return new Response(JSON.stringify({ error: "Unknown action" }), {
-            status: 400,
-            headers: { "Content-Type": "application/json", ...CORS_HEADERS },
-          });
-      }
-      appendAuditLog("intervention", {
-        op: action,
-        actor: auditActor(req),
-        issue: issueNum,
-        pid,
-      });
-      return new Response(
-        JSON.stringify({ ok: true, action, issue: issueNum }),
-        { headers: { "Content-Type": "application/json", ...CORS_HEADERS } },
-      );
-    } catch (err) {
-      return new Response(JSON.stringify({ error: String(err) }), {
-        status: 500,
-        headers: { "Content-Type": "application/json", ...CORS_HEADERS },
-      });
-    }
   }
 
   // REST: Linear integration status
@@ -1984,12 +1822,7 @@ async function routeRequest(
   if (pathname === "/api/me") {
     if (!isAuthEnabled()) {
       return new Response(
-        JSON.stringify({
-          username: "local",
-          avatarUrl: "",
-          isAdmin: true,
-          role: "admin",
-        }),
+        JSON.stringify({ username: "local", avatarUrl: "", isAdmin: true, role: "admin" }),
         { headers: { "Content-Type": "application/json", ...CORS_HEADERS } },
       );
     }
@@ -2011,248 +1844,42 @@ async function routeRequest(
     );
   }
 
-  // ── Phase 1: Pipeline Deep-Dive endpoints ─────────────────────
+  // ── Interventions, Emergency Brake & Daemon Control (dashboard/routes/interventions.ts) ──
+  const interventionRes = await handleInterventionsAndDaemonRoute(req, pathname, {
+    home: HOME,
+    daemonStatePath: DAEMON_STATE,
+    readDaemonState,
+    activeJob,
+    runBulkIntervention,
+    runActions,
+    treeOk,
+    runEmergencyBrake,
+    startLocalDaemon,
+    stopLocalDaemon,
+    signalPid,
+    auditActor,
+    appendAuditLog,
+  });
+  if (interventionRes) return interventionRes;
 
-  // SSE: Live log streaming for a pipeline
-  if (pathname.match(/^\/api\/logs\/\d+\/stream$/)) {
-    const issueNum = parseInt(pathname.split("/")[3] || "0");
-    if (!issueNum || isNaN(issueNum)) {
-      return new Response(JSON.stringify({ error: "Invalid issue number" }), {
-        status: 400,
-        headers: { "Content-Type": "application/json", ...CORS_HEADERS },
-      });
-    }
-    const logFile = join(LOGS_DIR, `issue-${issueNum}.log`);
-    if (!existsSync(logFile)) {
-      return new Response(JSON.stringify({ error: "Log file not found" }), {
-        status: 404,
-        headers: { "Content-Type": "application/json", ...CORS_HEADERS },
-      });
-    }
-
-    return createLogSseResponse(logFile, stripAnsi, CORS_HEADERS);
-  }
-
-  // REST: Pipeline build logs
-  if (pathname.startsWith("/api/logs/")) {
-    const issueNum = parseInt(pathname.split("/")[3] || "0");
-    if (!issueNum || isNaN(issueNum)) {
-      return new Response(JSON.stringify({ error: "Invalid issue number" }), {
-        status: 400,
-        headers: { "Content-Type": "application/json", ...CORS_HEADERS },
-      });
-    }
-    const logFile = join(LOGS_DIR, `issue-${issueNum}.log`);
-    const raw = readFileOr(logFile, "");
-    return new Response(JSON.stringify({ content: stripAnsi(raw) }), {
-      headers: { "Content-Type": "application/json", ...CORS_HEADERS },
-    });
-  }
-
-  // REST: Pipeline live diff (git diff from worktree)
-  if (/^\/api\/pipeline\/\d+\/diff$/.test(pathname)) {
-    const issueNum = parseInt(pathname.split("/")[3] || "0");
-    if (!issueNum || isNaN(issueNum)) {
-      return new Response(JSON.stringify({ error: "Invalid issue" }), {
-        status: 400,
-        headers: { "Content-Type": "application/json", ...CORS_HEADERS },
-      });
-    }
-    const worktreeBase = findWorktreeBase(issueNum);
-    const { diff, stats } =
-      worktreeBase && existsSync(worktreeBase)
-        ? readWorktreeDiff(worktreeBase)
-        : {
-            diff: "",
-            stats: { files_changed: 0, insertions: 0, deletions: 0 },
-          };
-    return new Response(
-      JSON.stringify({ diff, stats, worktree: worktreeBase || "" }),
-      {
-        headers: { "Content-Type": "application/json", ...CORS_HEADERS },
-      },
-    );
-  }
-
-  // REST: Pipeline changed files list
-  if (/^\/api\/pipeline\/\d+\/files$/.test(pathname)) {
-    const issueNum = parseInt(pathname.split("/")[3] || "0");
-    if (!issueNum || isNaN(issueNum)) {
-      return new Response(JSON.stringify({ error: "Invalid issue" }), {
-        status: 400,
-        headers: { "Content-Type": "application/json", ...CORS_HEADERS },
-      });
-    }
-    const worktreeBase = findWorktreeBase(issueNum);
-    const files =
-      worktreeBase && existsSync(worktreeBase)
-        ? readWorktreeChangedFiles(worktreeBase)
-        : [];
-    return new Response(JSON.stringify({ files }), {
-      headers: { "Content-Type": "application/json", ...CORS_HEADERS },
-    });
-  }
-
-  // REST: Pipeline test results
-  if (/^\/api\/pipeline\/\d+\/test-results$/.test(pathname)) {
-    const issueNum = parseInt(pathname.split("/")[3] || "0");
-    const worktreeBase = findWorktreeBase(issueNum);
-    let testResults: Record<string, unknown> = { available: false };
-    if (worktreeBase) {
-      const resultsPath = join(
-        worktreeBase,
-        ".claude",
-        "pipeline-artifacts",
-        "test-results.json",
-      );
-      if (existsSync(resultsPath)) {
-        try {
-          testResults = JSON.parse(readFileOr(resultsPath, "{}"));
-          testResults.available = true;
-        } catch {}
-      }
-    }
-    return new Response(JSON.stringify(testResults), {
-      headers: { "Content-Type": "application/json", ...CORS_HEADERS },
-    });
-  }
-
-  // REST: Pipeline reasoning (agent thinking/summary per stage)
-  if (/^\/api\/pipeline\/\d+\/reasoning$/.test(pathname)) {
-    const issueNum = parseInt(pathname.split("/")[3] || "0");
-    const worktreeBase = findWorktreeBase(issueNum);
-    let reasoning: Array<Record<string, unknown>> = [];
-    if (worktreeBase) {
-      const artifactsDir = join(worktreeBase, ".claude", "pipeline-artifacts");
-      // Look for reasoning.json or individual stage reasoning files
-      const reasoningPath = join(artifactsDir, "reasoning.json");
-      if (existsSync(reasoningPath)) {
-        try {
-          const raw = JSON.parse(readFileOr(reasoningPath, "[]"));
-          reasoning = Array.isArray(raw) ? raw : [raw];
-        } catch {}
-      }
-      // Also look for stage-specific reasoning files
-      for (const stage of [
-        "intake",
-        "plan",
-        "design",
-        "build",
-        "test",
-        "review",
-        "merge",
-      ]) {
-        const stagePath = join(artifactsDir, `${stage}-reasoning.md`);
-        if (existsSync(stagePath)) {
-          reasoning.push({
-            stage,
-            content: readFileOr(stagePath, ""),
-            type: "markdown",
-          });
-        }
-      }
-    }
-    return new Response(JSON.stringify({ reasoning }), {
-      headers: { "Content-Type": "application/json", ...CORS_HEADERS },
-    });
-  }
-
-  // REST: Pipeline failure analysis
-  if (/^\/api\/pipeline\/\d+\/failures$/.test(pathname)) {
-    const issueNum = parseInt(pathname.split("/")[3] || "0");
-    let failures: Array<Record<string, unknown>> = [];
-    // Check memory directory for this issue
-    const memDir = join(HOME, ".shipwright", "memory");
-    if (existsSync(memDir)) {
-      try {
-        const dirs = readdirSync(memDir);
-        for (const d of dirs) {
-          const failPath = join(memDir, d, "failures.json");
-          if (existsSync(failPath)) {
-            try {
-              const data = JSON.parse(readFileOr(failPath, "[]"));
-              const items = Array.isArray(data) ? data : [data];
-              for (const item of items) {
-                if (item.issue === issueNum || !item.issue) {
-                  failures.push(item);
-                }
-              }
-            } catch {}
-          }
-        }
-      } catch {}
-    }
-    // Also check events for stage failures
-    const events = readEvents();
-    for (const evt of events) {
-      if (
-        (evt as Record<string, unknown>).issue === issueNum &&
-        String((evt as Record<string, unknown>).type || "").includes("failed")
-      ) {
-        failures.push(evt as Record<string, unknown>);
-      }
-    }
-    return new Response(JSON.stringify({ failures }), {
-      headers: { "Content-Type": "application/json", ...CORS_HEADERS },
-    });
-  }
-
-  // REST: Circuit-breaker live snapshot
-  if (pathname === "/api/breaker" && req.method === "GET") {
-    return new Response(JSON.stringify(evaluateBreakerSnapshot(readEvents())), {
-      headers: { "Content-Type": "application/json", ...CORS_HEADERS },
-    });
-  }
-
-  // REST: Pipeline artifacts (plan, design, dod, tests, logs, proof-receipt, team-plan, merge-risk)
-  if (pathname.startsWith("/api/artifacts/")) {
-    const parts = pathname.split("/");
-    const issueNum = parseInt(parts[3] || "0");
-    const artifactType = parts[4] || "";
-    if (!issueNum || isNaN(issueNum) || !artifactType) {
-      return new Response(JSON.stringify({ error: "Invalid issue or artifact type" }), {
-        status: 400,
-        headers: { "Content-Type": "application/json", ...CORS_HEADERS },
-      });
-    }
-    const resolved = resolveArtifactContent(findWorktreeBase(issueNum), LOGS_DIR, issueNum, artifactType);
-    return new Response(JSON.stringify(resolved), {
-      headers: { "Content-Type": "application/json", ...CORS_HEADERS },
-    });
-  }
-
-  // REST: GitHub issue + PR info
-  if (pathname.startsWith("/api/github/")) {
-    const issueNum = parseInt(pathname.split("/")[3] || "0");
-    if (!issueNum || isNaN(issueNum)) {
-      return new Response(JSON.stringify({ error: "Invalid issue number" }), {
-        status: 400,
-        headers: { "Content-Type": "application/json", ...CORS_HEADERS },
-      });
-    }
-    const data = ghCached(`github-${issueNum}`, () =>
-      fetchGithubIssueSummary(issueNum),
-    );
-    return new Response(JSON.stringify(data), {
-      headers: { "Content-Type": "application/json", ...CORS_HEADERS },
-    });
-  }
-
-  // REST: Events filtered by issue
-  if (pathname.startsWith("/api/events/")) {
-    const issueNum = parseInt(pathname.split("/")[3] || "0");
-    if (!issueNum || isNaN(issueNum)) {
-      return new Response(JSON.stringify({ error: "Invalid issue number" }), {
-        status: 400,
-        headers: { "Content-Type": "application/json", ...CORS_HEADERS },
-      });
-    }
-    const allEvents = readEvents();
-    const filtered = allEvents.filter((e) => e.issue === issueNum);
-    return new Response(JSON.stringify({ events: filtered }), {
-      headers: { "Content-Type": "application/json", ...CORS_HEADERS },
-    });
-  }
+  // ── Logs, Pipeline Inspection, Breaker, Artifacts, Plans & Events (dashboard/routes/logs.ts) ──
+  const logsRes = handleLogsAndInspectRoute(req, pathname, {
+    home: HOME,
+    logsDir: LOGS_DIR,
+    readFileOr,
+    stripAnsi,
+    findWorktreeBase,
+    readWorktreeDiff,
+    readWorktreeChangedFiles,
+    readEvents,
+    getPlanContent,
+    ghCached,
+    fetchGithubIssueSummary,
+    evaluateBreakerSnapshot,
+    resolveArtifactContent,
+    createLogSseResponse,
+  });
+  if (logsRes) return logsRes;
 
   // ── DB, Queue, Cost, Context Efficiency & DORA Trend (dashboard/routes/telemetry.ts) ──
   const telemetryRes = handleTelemetryRoute(pathname, url, {
@@ -2286,691 +1913,37 @@ async function routeRequest(
   const analyticsResponse = handleAnalyticsMetricsRoute(pathname, url, { readEvents, readDaemonState });
   if (analyticsResponse) return analyticsResponse;
 
-  // ── Phase 5: Alerts + Bulk Actions + Emergency ──────────────
+  // ── Alerts & Pipeline Predictions (dashboard/routes/alerts.ts) ──
+  const alertsRes = handleAlertsAndPredictionsRoute(req, pathname, {
+    heartbeatDir: HEARTBEAT_DIR,
+    readEvents,
+    readDaemonState,
+    getCostInfo,
+    getFleetState,
+    getMetricsHistory,
+  });
+  if (alertsRes) return alertsRes;
 
-  // REST: Computed alerts
-  if (pathname === "/api/alerts") {
-    const events = readEvents();
-    const daemonState = readDaemonState();
-    const costInfo = getCostInfo();
-    const now = Math.floor(Date.now() / 1000);
-    const alerts: Array<{
-      type: string;
-      severity: string;
-      message: string;
-      issue?: number;
-      actions?: string[];
-    }> = [];
-
-    // Stuck pipelines: no stage change > 30min
-    if (daemonState) {
-      const activeJobs =
-        (daemonState.active_jobs as Array<Record<string, unknown>>) || [];
-      for (const job of activeJobs) {
-        const issue = (job.issue as number) || 0;
-        // Find most recent stage event for this issue
-        let lastStageEpoch = 0;
-        for (const e of events) {
-          if (
-            e.issue === issue &&
-            (e.type === "stage.started" || e.type === "stage.completed")
-          ) {
-            lastStageEpoch = Math.max(lastStageEpoch, e.ts_epoch || 0);
-          }
-        }
-        if (lastStageEpoch > 0 && now - lastStageEpoch > 1800) {
-          alerts.push({
-            type: "stuck_pipeline",
-            severity: "warning",
-            message: `Run #${issue} has had no stage change for ${durationText(now - lastStageEpoch)}`,
-            issue,
-            actions: ["pause", "abort", "message"],
-          });
-        }
-      }
-    }
-
-    // Budget warning (>80%)
-    if (costInfo.pct_used > 80) {
-      alerts.push({
-        type: "budget_warning",
-        severity: costInfo.pct_used > 95 ? "critical" : "warning",
-        message: `Budget usage at ${costInfo.pct_used}% ($${costInfo.today_spent}/$${costInfo.daily_budget})`,
-        actions: ["pause_daemon"],
-      });
-    }
-
-    // Queue depth (>10)
-    const queueDepth = daemonState
-      ? ((daemonState.queued as Array<unknown>) || []).length
-      : 0;
-    if (queueDepth > 10) {
-      alerts.push({
-        type: "queue_depth",
-        severity: queueDepth > 20 ? "critical" : "warning",
-        message: `Queue depth is ${queueDepth} issues`,
-        actions: ["scale_up"],
-      });
-    }
-
-    // Failure spike (>3 failures/hr)
-    const oneHourAgo = now - 3600;
-    let failuresLastHour = 0;
-    for (const e of events) {
-      if (
-        e.type === "pipeline.completed" &&
-        e.result !== "success" &&
-        (e.ts_epoch || 0) >= oneHourAgo
-      ) {
-        failuresLastHour++;
-      }
-    }
-    if (failuresLastHour > 3) {
-      alerts.push({
-        type: "failure_spike",
-        severity: "critical",
-        message: `${failuresLastHour} pipeline failures in the last hour`,
-        actions: ["emergency_brake", "review_logs"],
-      });
-    }
-
-    // Stale heartbeat (>5min)
-    if (existsSync(HEARTBEAT_DIR)) {
-      try {
-        const files = readdirSync(HEARTBEAT_DIR).filter((f) =>
-          f.endsWith(".json"),
-        );
-        for (const file of files) {
-          try {
-            const hb = JSON.parse(
-              readFileSync(join(HEARTBEAT_DIR, file), "utf-8"),
-            );
-            const updatedAt = hb.updated_at || "";
-            let hbEpoch = 0;
-            try {
-              hbEpoch = Math.floor(new Date(updatedAt).getTime() / 1000);
-            } catch {
-              /* ignore */
-            }
-            if (hbEpoch > 0 && now - hbEpoch > 300) {
-              const issue = (hb.issue as number) || 0;
-              alerts.push({
-                type: "stale_heartbeat",
-                severity: "warning",
-                message: `Agent heartbeat for ${file.replace(".json", "")} is ${Math.round((now - hbEpoch) / 60)}min stale`,
-                issue: issue || undefined,
-                actions: ["abort", "investigate"],
-              });
-            }
-          } catch {
-            // skip
-          }
-        }
-      } catch {
-        // ignore
-      }
-    }
-
-    return new Response(JSON.stringify({ alerts }), {
-      headers: { "Content-Type": "application/json", ...CORS_HEADERS },
-    });
-  }
-
-  // REST: Predictions for a pipeline (ETA, success probability, cost estimate)
-  if (pathname.match(/^\/api\/predictions\/\d+$/) && req.method === "GET") {
-    const issueNum = parseInt(pathname.split("/")[3] || "0");
-    if (!issueNum || isNaN(issueNum)) {
-      return new Response(JSON.stringify({ error: "Invalid issue" }), {
-        status: 400,
-        headers: { "Content-Type": "application/json", ...CORS_HEADERS },
-      });
-    }
-
-    try {
-      const fleetState = getFleetState();
-      const pipeline = fleetState.pipelines?.find(
-        (p: any) => p.issue === issueNum,
-      );
-
-      if (!pipeline) {
-        return new Response(JSON.stringify({}), {
-          headers: { "Content-Type": "application/json", ...CORS_HEADERS },
-        });
-      }
-
-      // Compute predictions from real historical data
-      const metricsHistory = getMetricsHistory(30);
-      const successRate =
-        metricsHistory.success_rate != null
-          ? metricsHistory.success_rate / 100
-          : 0.8;
-      const stagesDone = pipeline.stagesDone?.length || 0;
-
-      // Use real per-stage durations for ETA calculation
-      const stageDurations = metricsHistory.stage_durations || {};
-      const allStages = [
-        "intake",
-        "plan",
-        "design",
-        "build",
-        "test",
-        "review",
-        "merge",
-      ];
-      const currentStageIdx = allStages.indexOf(pipeline.stage || "intake");
-      let remainingTime = 0;
-
-      // Sum average durations for stages not yet completed
-      for (let i = currentStageIdx; i < allStages.length; i++) {
-        const stageName = allStages[i];
-        const stageDur = stageDurations[stageName];
-        if (typeof stageDur === "number" && stageDur > 0) {
-          remainingTime += stageDur;
-        } else {
-          // Fallback: use overall average divided by stage count
-          const avgDuration = metricsHistory.avg_duration_s || 600;
-          remainingTime += avgDuration / allStages.length;
-        }
-      }
-
-      // For the current stage, subtract time already spent
-      if (pipeline.elapsed_s && stagesDone > 0) {
-        const completedDurs = pipeline.stagesDone || [];
-        let completedTime = 0;
-        for (const sd of completedDurs) {
-          completedTime += (sd as any).duration_s || 0;
-        }
-        const currentStageElapsed = Math.max(
-          0,
-          (pipeline.elapsed_s || 0) - completedTime,
-        );
-        remainingTime = Math.max(0, remainingTime - currentStageElapsed);
-      }
-
-      const eta_s = Math.max(0, Math.round(remainingTime));
-      const progressPct =
-        currentStageIdx >= 0 ? currentStageIdx / allStages.length : 0;
-
-      // Success probability: starts at historical rate, decreases with iterations
-      const iterRatio =
-        (pipeline.iteration || 0) / (pipeline.maxIterations || 20);
-      const success_probability = Math.max(
-        0.05,
-        successRate * (1 - iterRatio * 0.5),
-      );
-
-      // Cost estimate: use real historical average cost per pipeline
-      const costInfo = getCostInfo();
-      const totalCompleted =
-        (metricsHistory.total_completed || 0) +
-        (metricsHistory.total_failed || 0);
-      const avgCostPerPipeline =
-        totalCompleted > 0 ? (costInfo.total_spent || 0) / totalCompleted : 2.5; // only fall back to 2.5 if no history at all
-      const estimated_cost =
-        avgCostPerPipeline * (1 - progressPct) + (pipeline.cost || 0);
-
-      return new Response(
-        JSON.stringify({
-          eta_s: Math.round(eta_s),
-          success_probability: Math.round(success_probability * 100) / 100,
-          estimated_cost: Math.round(estimated_cost * 100) / 100,
-        }),
-        {
-          headers: {
-            "Content-Type": "application/json",
-            ...CORS_HEADERS,
-          },
-        },
-      );
-    } catch (err) {
-      return new Response(JSON.stringify({}), {
-        headers: { "Content-Type": "application/json", ...CORS_HEADERS },
-      });
-    }
-  }
-
-  // REST: Emergency brake — pause all active pipelines + clear queue
-  if (pathname === "/api/emergency-brake" && req.method === "POST") {
-    try {
-      const brake = await runEmergencyBrake(readDaemonState());
-      appendAuditLog("emergency-brake", { actor: auditActor(req), ...brake });
-      return new Response(JSON.stringify(brake), {
-        headers: { "Content-Type": "application/json", ...CORS_HEADERS },
-      });
-    } catch (err) {
-      return new Response(JSON.stringify({ error: String(err) }), {
-        status: 500,
-        headers: { "Content-Type": "application/json", ...CORS_HEADERS },
-      });
-    }
-  }
-
-  // ── Machine Management endpoints ──────────────────────────────
-
-  // POST /api/machines — Register a new machine
-  if (pathname === "/api/machines" && req.method === "POST") {
-    try {
-      const body = (await req.json()) as Record<string, unknown>;
-      const name = (body.name as string) || "";
-      const host = (body.host as string) || "";
-      if (!name || !host) {
-        return new Response(
-          JSON.stringify({ error: "name and host are required" }),
-          {
-            status: 400,
-            headers: { "Content-Type": "application/json", ...CORS_HEADERS },
-          },
-        );
-      }
-      const fieldError = validateMachineFields(body);
-      if (fieldError) {
-        return new Response(JSON.stringify({ error: fieldError }), {
-          status: 400,
-          headers: { "Content-Type": "application/json", ...CORS_HEADERS },
-        });
-      }
-      const data = readMachinesFile();
-      if (data.machines.some((m) => (m.name as string) === name)) {
-        return new Response(
-          JSON.stringify({ error: `Machine "${name}" already exists` }),
-          {
-            status: 409,
-            headers: { "Content-Type": "application/json", ...CORS_HEADERS },
-          },
-        );
-      }
-      const newMachine: Record<string, unknown> = {
-        name,
-        host,
-        role: (body.role as string) || "worker",
-        max_workers: (body.max_workers as number) || 4,
-        ssh_user: (body.ssh_user as string) || undefined,
-        shipwright_path: (body.shipwright_path as string) || undefined,
-        registered_at: new Date().toISOString(),
-      };
-      data.machines.push(newMachine);
-      writeMachinesFile(data);
-      const agents = getAgents();
-      return new Response(
-        JSON.stringify(enrichMachineHealth(newMachine, agents)),
-        {
-          headers: { "Content-Type": "application/json", ...CORS_HEADERS },
-        },
-      );
-    } catch (err) {
-      return new Response(JSON.stringify({ error: String(err) }), {
-        status: 500,
-        headers: { "Content-Type": "application/json", ...CORS_HEADERS },
-      });
-    }
-  }
-
-  // GET /api/machines — List all machines with enriched health
-  if (pathname === "/api/machines" && req.method === "GET") {
-    return new Response(JSON.stringify(getMachines()), {
-      headers: { "Content-Type": "application/json", ...CORS_HEADERS },
-    });
-  }
-
-  // PATCH /api/machines/{name} — Scale workers or update fields
-  if (
-    pathname.startsWith("/api/machines/") &&
-    !pathname.includes("/health-check") &&
-    req.method === "PATCH"
-  ) {
-    const machineName = decodeURIComponent(pathname.split("/")[3] || "");
-    if (!machineName) {
-      return new Response(
-        JSON.stringify({ error: "Machine name is required" }),
-        {
-          status: 400,
-          headers: { "Content-Type": "application/json", ...CORS_HEADERS },
-        },
-      );
-    }
-    try {
-      const body = (await req.json()) as Record<string, unknown>;
-      const fieldError = validateMachineFields(body);
-      if (fieldError) {
-        return new Response(JSON.stringify({ error: fieldError }), {
-          status: 400,
-          headers: { "Content-Type": "application/json", ...CORS_HEADERS },
-        });
-      }
-      const data = readMachinesFile();
-      const idx = data.machines.findIndex(
-        (m) => (m.name as string) === machineName,
-      );
-      if (idx === -1) {
-        return new Response(
-          JSON.stringify({ error: `Machine "${machineName}" not found` }),
-          {
-            status: 400,
-            headers: { "Content-Type": "application/json", ...CORS_HEADERS },
-          },
-        );
-      }
-      // Update allowed fields
-      if (body.max_workers !== undefined)
-        data.machines[idx].max_workers = body.max_workers;
-      if (body.role !== undefined) data.machines[idx].role = body.role;
-      if (body.ssh_user !== undefined)
-        data.machines[idx].ssh_user = body.ssh_user;
-      if (body.shipwright_path !== undefined)
-        data.machines[idx].shipwright_path = body.shipwright_path;
-
-      // If scaling, attempt to send command to remote machine
-      if (body.max_workers !== undefined) {
-        const machine = data.machines[idx];
-        const sshUser = (machine.ssh_user as string) || "";
-        const mHost = (machine.host as string) || "";
-        const swPath = (machine.shipwright_path as string) || "shipwright";
-        // Values may come from an older machines.json, so re-validate here.
-        scaleRemoteDaemon(sshUser, mHost, swPath, body.max_workers as number);
-      }
-
-      writeMachinesFile(data);
-      const agents = getAgents();
-      return new Response(
-        JSON.stringify(enrichMachineHealth(data.machines[idx], agents)),
-        {
-          headers: { "Content-Type": "application/json", ...CORS_HEADERS },
-        },
-      );
-    } catch (err) {
-      return new Response(JSON.stringify({ error: String(err) }), {
-        status: 500,
-        headers: { "Content-Type": "application/json", ...CORS_HEADERS },
-      });
-    }
-  }
-
-  // POST /api/machines/{name}/health-check — On-demand health check
-  if (
-    pathname.match(/^\/api\/machines\/[^/]+\/health-check$/) &&
-    req.method === "POST"
-  ) {
-    const machineName = decodeURIComponent(pathname.split("/")[3] || "");
-    try {
-      const data = readMachinesFile();
-      const machine = data.machines.find(
-        (m) => (m.name as string) === machineName,
-      );
-      if (!machine) {
-        return new Response(
-          JSON.stringify({ error: `Machine "${machineName}" not found` }),
-          {
-            status: 400,
-            headers: { "Content-Type": "application/json", ...CORS_HEADERS },
-          },
-        );
-      }
-
-      const sshUser = (machine.ssh_user as string) || "";
-      const mHost = (machine.host as string) || "";
-      const swPath = (machine.shipwright_path as string) || "shipwright";
-      let daemonRunning = false;
-      let reachable = false;
-
-      if (!mHost || mHost === "localhost" || mHost === "127.0.0.1") {
-        // Local machine — check daemon state directly
-        reachable = true;
-        try {
-          const dState = readFileOr(DAEMON_STATE, "");
-          if (dState) {
-            const parsed = JSON.parse(dState);
-            daemonRunning = !!parsed.pid;
-          }
-        } catch {
-          // ignore
-        }
-      } else {
-        const remote = checkRemoteDaemonHealth(sshUser, mHost, swPath);
-        reachable = remote.reachable;
-        daemonRunning = remote.daemonRunning;
-      }
-
-      // Save health data
-      let healthData: Record<string, Record<string, unknown>> = {};
-      try {
-        if (existsSync(MACHINE_HEALTH_FILE)) {
-          healthData = JSON.parse(readFileSync(MACHINE_HEALTH_FILE, "utf-8"));
-        }
-      } catch {
-        // ignore
-      }
-      healthData[machineName] = {
-        daemon_running: daemonRunning,
-        reachable,
-        last_check: new Date().toISOString(),
-      };
-      const healthTmp = MACHINE_HEALTH_FILE + ".tmp";
-      writeFileSync(healthTmp, JSON.stringify(healthData, null, 2), "utf-8");
-      renameSync(healthTmp, MACHINE_HEALTH_FILE);
-
-      const agents = getAgents();
-      return new Response(
-        JSON.stringify({
-          machine: enrichMachineHealth(machine, agents),
-          reachable,
-          daemon_running: daemonRunning,
-          checked_at: new Date().toISOString(),
-        }),
-        { headers: { "Content-Type": "application/json", ...CORS_HEADERS } },
-      );
-    } catch (err) {
-      return new Response(JSON.stringify({ error: String(err) }), {
-        status: 500,
-        headers: { "Content-Type": "application/json", ...CORS_HEADERS },
-      });
-    }
-  }
-
-  // DELETE /api/machines/{name} — Remove a machine
-  if (pathname.startsWith("/api/machines/") && req.method === "DELETE") {
-    const machineName = decodeURIComponent(pathname.split("/")[3] || "");
-    if (!machineName) {
-      return new Response(
-        JSON.stringify({ error: "Machine name is required" }),
-        {
-          status: 400,
-          headers: { "Content-Type": "application/json", ...CORS_HEADERS },
-        },
-      );
-    }
-    try {
-      const data = readMachinesFile();
-      const idx = data.machines.findIndex(
-        (m) => (m.name as string) === machineName,
-      );
-      if (idx === -1) {
-        return new Response(
-          JSON.stringify({ error: `Machine "${machineName}" not found` }),
-          {
-            status: 400,
-            headers: { "Content-Type": "application/json", ...CORS_HEADERS },
-          },
-        );
-      }
-      data.machines.splice(idx, 1);
-      writeMachinesFile(data);
-      return new Response(JSON.stringify({ ok: true, removed: machineName }), {
-        headers: { "Content-Type": "application/json", ...CORS_HEADERS },
-      });
-    } catch (err) {
-      return new Response(JSON.stringify({ error: String(err) }), {
-        status: 500,
-        headers: { "Content-Type": "application/json", ...CORS_HEADERS },
-      });
-    }
-  }
-
-  // POST /api/join-token — Generate a join token and command
-  if (pathname === "/api/join-token" && req.method === "POST") {
-    try {
-      const body = (await req.json()) as Record<string, unknown>;
-      const maxWorkers = (body.max_workers as number) || 4;
-      const label = (body.label as string) || "";
-      const token = crypto.randomUUID();
-      const dashboardUrl = validateDashboardUrl(`${url.protocol}//${url.host}`);
-      if (!dashboardUrl) {
-        return new Response(
-          JSON.stringify({ error: "invalid dashboard host" }),
-          {
-            status: 400,
-            headers: { "Content-Type": "application/json", ...CORS_HEADERS },
-          },
-        );
-      }
-
-      // Save token
-      let tokens: Array<Record<string, unknown>> = [];
-      try {
-        if (existsSync(JOIN_TOKENS_FILE)) {
-          const raw = readFileSync(JOIN_TOKENS_FILE, "utf-8");
-          tokens = JSON.parse(raw);
-        }
-      } catch {
-        tokens = [];
-      }
-      tokens.push({
-        token,
-        label,
-        max_workers: maxWorkers,
-        created_at: new Date().toISOString(),
-        used: false,
-      });
-      const tokensTmp = JOIN_TOKENS_FILE + ".tmp";
-      writeFileSync(tokensTmp, JSON.stringify(tokens, null, 2), {
-        encoding: "utf-8",
-        mode: 0o600,
-      });
-      renameSync(tokensTmp, JOIN_TOKENS_FILE);
-
-      // The URL has no token: the join command prompts for it and sends it in a header.
-      const joinUrl = `${dashboardUrl}/api/join`;
-      const joinCmd = joinCommand(dashboardUrl);
-
-      return new Response(
-        JSON.stringify({
-          token,
-          join_url: joinUrl,
-          join_cmd: joinCmd,
-          max_workers: maxWorkers,
-        }),
-        {
-          headers: {
-            "Content-Type": "application/json",
-            "Cache-Control": "no-store",
-            ...CORS_HEADERS,
-          },
-        },
-      );
-    } catch (err) {
-      return new Response(JSON.stringify({ error: String(err) }), {
-        status: 500,
-        headers: { "Content-Type": "application/json", ...CORS_HEADERS },
-      });
-    }
-  }
-
-  // GET /api/join-token(s) — List join token metadata only (raw tokens are shown once on creation)
-  if ((pathname === "/api/join-token" || pathname === "/api/join-tokens") && req.method === "GET") {
-    try {
-      const tokens = sanitizeJoinTokenMetadata(readJoinTokensFile());
-      return new Response(JSON.stringify({ tokens }), {
-        headers: { "Content-Type": "application/json", "Cache-Control": "no-store", ...CORS_HEADERS },
-      });
-    } catch (err) {
-      return new Response(JSON.stringify({ error: String(err) }), {
-        status: 500,
-        headers: { "Content-Type": "application/json", ...CORS_HEADERS },
-      });
-    }
-  }
-
-  // ── Daemon Control endpoints ─────────────────────────────────
-
-  // POST /api/daemon/start — Start daemon in background
-  if (pathname === "/api/daemon/start" && req.method === "POST") {
-    try {
-      startLocalDaemon();
-      appendAuditLog("daemon-control", { op: "start", actor: auditActor(req) });
-      return new Response(JSON.stringify({ ok: true, action: "started" }), {
-        headers: { "Content-Type": "application/json", ...CORS_HEADERS },
-      });
-    } catch (err) {
-      return new Response(JSON.stringify({ ok: false, error: String(err) }), {
-        status: 500,
-        headers: { "Content-Type": "application/json", ...CORS_HEADERS },
-      });
-    }
-  }
-
-  // POST /api/daemon/stop — Stop daemon by PID
-  if (pathname === "/api/daemon/stop" && req.method === "POST") {
-    try {
-      let pid = 0;
-      try {
-        if (existsSync(DAEMON_STATE)) {
-          const state = JSON.parse(readFileSync(DAEMON_STATE, "utf-8"));
-          pid = state.pid || 0;
-        }
-      } catch { /* state file may be corrupt */ }
-      if (pid > 0) {
-        try { signalPid(pid, "SIGTERM"); } catch { /* process may already be gone */ }
-      }
-      try { stopLocalDaemon(); } catch { /* may fail if already stopped */ }
-      appendAuditLog("daemon-control", { op: "stop", pid, actor: auditActor(req) });
-      return new Response(JSON.stringify({ ok: true, action: "stopped", pid }), {
-        headers: { "Content-Type": "application/json", ...CORS_HEADERS },
-      });
-    } catch (err) {
-      return new Response(JSON.stringify({ ok: false, error: String(err) }), {
-        status: 500,
-        headers: { "Content-Type": "application/json", ...CORS_HEADERS },
-      });
-    }
-  }
-
-  // POST /api/daemon/pause — Pause daemon polling
-  if (pathname === "/api/daemon/pause" && req.method === "POST") {
-    try {
-      const flagPath = join(HOME, ".shipwright", "daemon-pause.flag");
-      const dir = join(HOME, ".shipwright");
-      if (!existsSync(dir)) mkdirSync(dir, { recursive: true });
-      const wasPaused = existsSync(flagPath);
-      if (!wasPaused) {
-        writeFileSync(flagPath, JSON.stringify({ paused: true, at: new Date().toISOString(), actor: auditActor(req) }));
-      }
-      appendAuditLog("daemon-control", { op: "pause", wasPaused, actor: auditActor(req) });
-      return new Response(JSON.stringify({ ok: true, action: "paused", wasPaused }), {
-        headers: { "Content-Type": "application/json", ...CORS_HEADERS },
-      });
-    } catch (err) {
-      return new Response(JSON.stringify({ ok: false, error: String(err) }), {
-        status: 500,
-        headers: { "Content-Type": "application/json", ...CORS_HEADERS },
-      });
-    }
-  }
-
-  // POST /api/daemon/resume — Resume daemon polling
-  if (pathname === "/api/daemon/resume" && req.method === "POST") {
-    try {
-      const flagPath = join(HOME, ".shipwright", "daemon-pause.flag");
-      if (existsSync(flagPath)) unlinkSync(flagPath);
-      appendAuditLog("daemon-control", { op: "resume", actor: auditActor(req) });
-      return new Response(JSON.stringify({ ok: true, action: "resumed" }), {
-        headers: { "Content-Type": "application/json", ...CORS_HEADERS },
-      });
-    } catch (err) {
-      return new Response(JSON.stringify({ ok: false, error: String(err) }), {
-        status: 500,
-        headers: { "Content-Type": "application/json", ...CORS_HEADERS },
-      });
-    }
-  }
+  // ── Machine Registry & Join Tokens (dashboard/routes/machines.ts) ──
+  const machinesRes = await handleMachinesAndTokensRoute(req, pathname, url, {
+    daemonStatePath: DAEMON_STATE,
+    machineHealthFile: MACHINE_HEALTH_FILE,
+    joinTokensFile: JOIN_TOKENS_FILE,
+    readFileOr,
+    readMachinesFile,
+    writeMachinesFile,
+    getMachines,
+    getAgents,
+    enrichMachineHealth,
+    validateMachineFields,
+    scaleRemoteDaemon,
+    checkRemoteDaemonHealth,
+    validateDashboardUrl,
+    joinCommand,
+    readJoinTokensFile,
+    sanitizeJoinTokenMetadata,
+  });
+  if (machinesRes) return machinesRes;
 
   // ── Notifications, RBAC & Audit Log (dashboard/routes/notifications.ts) ──
   const notifRes = await handleNotificationsAndRbacRoute(req, pathname, {
