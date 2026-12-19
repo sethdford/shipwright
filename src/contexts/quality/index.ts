@@ -35,6 +35,11 @@ export {
 } from "./application/holdout-harness";
 export { runMutate } from "./application/mutate";
 export { type OversightIO, type OversightPort, runOversight } from "./application/oversight";
+export {
+  handleCveProveMode,
+  handleSpecLockMode,
+  runPatchGuardProof,
+} from "./application/patch-guard";
 export { type ProofReport, type ProofRequest, runProof } from "./application/proof";
 export { type ProveIO, runProve } from "./application/prove";
 export { type RedteamIO, runRedteam } from "./application/redteam";
@@ -154,6 +159,7 @@ export {
   renderOversightStats,
 } from "./domain/oversight";
 export { choose, passHatK } from "./domain/pass-k";
+export * from "./domain/patch-guard";
 export {
   type CliRun,
   type Flow,
@@ -208,6 +214,7 @@ export {
   type Scorecard,
   type ScorecardConfig,
 } from "./domain/scorecard";
+export * from "./domain/spec-lock";
 export {
   type ExtractedFunctionSpec,
   type ExtractedParam,
