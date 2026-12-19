@@ -684,6 +684,16 @@ Manage auto-start services via macOS launchd or Linux systemd
 shipwright launchd <install|uninstall|status|logs|help>
 ```
 
+## `lead`
+
+AI Architect/Product Lead spec DAG planner & bidirectional spec-code drift detector
+
+Aliases: `spec-sync`
+
+```text
+shipwright lead <plan|approve|drift> [--goal TEXT] [--spec PATH] [--out PATH] [--paths a,b] [--json]
+```
+
 ## `logs`
 
 View and search agent pane logs

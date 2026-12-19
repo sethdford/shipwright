@@ -36,6 +36,7 @@ import { hygieneCommand } from "./hygiene";
 import { instrumentCommand } from "./instrument";
 import { intakeCommand } from "./intake";
 import { launchdCommand } from "./launchd";
+import { leadCommand } from "./lead";
 import { logsCommand } from "./logs";
 import { loopCommand } from "./loop";
 import { mcpServerCommand } from "./mcp-server";
@@ -165,6 +166,7 @@ export const commands: readonly Command[] = [
   a2aCommand,
   proveCommand,
   sreCommand,
+  leadCommand,
 ];
 
 export function findCommand(
