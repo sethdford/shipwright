@@ -10,11 +10,12 @@ export const evolveHarnessCommand: Command = {
   usage:
     "shipwright evolve-harness [--events <path>] [--baseline <v>] [--candidate <v>] [--require-promotion] [--json]",
   async run(args, ctx) {
+    const needsArchive = args.includes("mgm") || args.includes("hybrid");
     return runEvolveHarness(
       args,
       {
         files: ctx.files(),
-        workspace: ctx.workspace(),
+        ...(needsArchive ? { workspace: ctx.workspace() } : {}),
         readDefaultEvents: () =>
           ctx
             .observability()
