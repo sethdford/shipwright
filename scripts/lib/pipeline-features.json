@@ -1,0 +1,74 @@
+[
+  {
+    "name": "untrusted-input-guard",
+    "module": "scripts/lib/untrusted.sh",
+    "function": "untrusted_block",
+    "flag": "SW_UNTRUSTED_REVIEWED_LABEL"
+  },
+  {
+    "name": "patch-handoff-prepare",
+    "module": "scripts/lib/patch-handoff.sh",
+    "function": "handoff_prepare",
+    "flag": "SW_PATCH_HANDOFF"
+  },
+  {
+    "name": "patch-handoff-apply",
+    "module": "scripts/lib/patch-handoff.sh",
+    "function": "handoff_apply",
+    "flag": "SW_PATCH_HANDOFF"
+  },
+  {
+    "name": "acceptance-tests",
+    "module": "scripts/lib/acceptance-tests.sh",
+    "function": "acceptance_generate",
+    "flag": "SW_ACCEPTANCE"
+  },
+  {
+    "name": "verifier-gate",
+    "module": "scripts/lib/verifier-gate.sh",
+    "function": "verifier_gate",
+    "flag": "SHIPWRIGHT_VERIFIER"
+  },
+  {
+    "name": "proof-gate",
+    "module": "scripts/lib/proof-gate.sh",
+    "function": "proof_gate",
+    "flag": "SHIPWRIGHT_PROOF"
+  },
+  {
+    "name": "pr-steward-stage",
+    "module": "scripts/lib/pr-steward-stage.sh",
+    "function": "stage_steward",
+    "flag": "SHIPWRIGHT_STEWARD"
+  },
+  {
+    "name": "pr-steward-preflight",
+    "module": "scripts/lib/pr-steward-stage.sh",
+    "function": "steward_preflight",
+    "flag": "SHIPWRIGHT_STEWARD_SCAN"
+  },
+  {
+    "name": "env-cache",
+    "module": "scripts/lib/env-cache.sh",
+    "function": "sw_env_hydrate",
+    "flag": "SW_ENV_CACHE"
+  },
+  {
+    "name": "governance-brief",
+    "module": "scripts/lib/governance-brief.sh",
+    "function": "governance_brief_section",
+    "flag": "SHIPWRIGHT_GOVERNANCE"
+  },
+  {
+    "name": "repo-model",
+    "module": "scripts/lib/repo-model.sh",
+    "function": "repo_model_impact_section",
+    "flag": "SHIPWRIGHT_REPO_MODEL"
+  },
+  {
+    "name": "pipeline-router",
+    "module": "scripts/lib/pipeline-router.sh",
+    "function": "pipeline_route_start",
+    "flag": "SHIPWRIGHT_ROUTER"
+  }
+]

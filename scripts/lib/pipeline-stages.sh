@@ -16,13 +16,18 @@ _SKILL_REGISTRY_SH="${SCRIPT_DIR}/lib/skill-registry.sh"
 _SKILL_MEMORY_SH="${SCRIPT_DIR}/lib/skill-memory.sh"
 [[ -f "$_SKILL_MEMORY_SH" ]] && source "$_SKILL_MEMORY_SH"
 
-# Source dark factory modules (test holdout, spec-driven, causal graph)
-[[ -f "$SCRIPT_DIR/lib/test-holdout.sh" ]] && source "$SCRIPT_DIR/lib/test-holdout.sh" 2>/dev/null || true
-[[ -f "$SCRIPT_DIR/lib/spec-driven.sh" ]] && source "$SCRIPT_DIR/lib/spec-driven.sh" 2>/dev/null || true
-[[ -f "$SCRIPT_DIR/lib/causal-graph.sh" ]] && source "$SCRIPT_DIR/lib/causal-graph.sh" 2>/dev/null || true
-[[ -f "$SCRIPT_DIR/lib/constitutional.sh" ]] && source "$SCRIPT_DIR/lib/constitutional.sh" 2>/dev/null || true
-[[ -f "$SCRIPT_DIR/lib/formal-spec.sh" ]] && source "$SCRIPT_DIR/lib/formal-spec.sh" 2>/dev/null || true
-[[ -f "$SCRIPT_DIR/lib/mutation-executor.sh" ]] && source "$SCRIPT_DIR/lib/mutation-executor.sh" 2>/dev/null || true
+# Holdout sealing has an execution signal and is verified by stage_intake tests.
+[[ -f "$SCRIPT_DIR/lib/test-holdout.sh" ]] && source "$SCRIPT_DIR/lib/test-holdout.sh"
+
+# Unmeasured legacy bash dark-factory modules are gated off by default (#8818); opt in via
+# SHIPWRIGHT_LEGACY_DARK_FACTORY=on for paired eval ratchet comparisons.
+if [[ "${SHIPWRIGHT_LEGACY_DARK_FACTORY:-off}" == "on" ]]; then
+    [[ -f "$SCRIPT_DIR/lib/spec-driven.sh" ]] && source "$SCRIPT_DIR/lib/spec-driven.sh"
+    [[ -f "$SCRIPT_DIR/lib/causal-graph.sh" ]] && source "$SCRIPT_DIR/lib/causal-graph.sh"
+    [[ -f "$SCRIPT_DIR/lib/constitutional.sh" ]] && source "$SCRIPT_DIR/lib/constitutional.sh"
+    [[ -f "$SCRIPT_DIR/lib/formal-spec.sh" ]] && source "$SCRIPT_DIR/lib/formal-spec.sh"
+    [[ -f "$SCRIPT_DIR/lib/mutation-executor.sh" ]] && source "$SCRIPT_DIR/lib/mutation-executor.sh"
+fi
 # Cross-session reinforcement learning optimizer (Phase 7)
 [[ -f "$SCRIPT_DIR/lib/rl-optimizer.sh" ]] && source "$SCRIPT_DIR/lib/rl-optimizer.sh" 2>/dev/null || true
 # Autoresearch RL modules (Phase 8): reward aggregation, bandit selection, policy learning
