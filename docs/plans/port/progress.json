@@ -1229,5 +1229,14 @@
     "parity": null,
     "status": "ts-native",
     "notes": "New (v6.0 Pillar 5b): SAGE 4-agent adversarial self-play (Challenger/Planner/Solver/Critic) with curriculum drift guard."
+  },
+  {
+    "command": "demo",
+    "aliases": [],
+    "script": "ts-native",
+    "context": "platform",
+    "parity": null,
+    "status": "ts-native",
+    "notes": "New (v6.0.1): Zero-setup live E2E proof of Z3 5/5, PatchGuard 10-CVE, RefineAct, BFT deterministic veto, Dim-Factory, A2A v1.0, and MCP 2025-03-26."
   }
 ]

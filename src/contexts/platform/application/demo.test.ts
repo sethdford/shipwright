@@ -1,0 +1,107 @@
+import { describe, expect, it } from "bun:test";
+import type { WorkspaceStore } from "../../../shared/kernel/ports";
+import { runDemo } from "./demo";
+
+function createDemoMockWorkspace(): WorkspaceStore {
+  const files = new Map<string, string>([["/pkg/src/cli.ts", ""]]);
+  return {
+    home: "/tmp/demo-home",
+    cwd: "/tmp/demo-cwd",
+    packageRoot: "/pkg",
+    env: {},
+    async readText(p) {
+      return files.get(p) ?? null;
+    },
+    async writeText(p, c) {
+      files.set(p, c);
+    },
+    async exists(p) {
+      return files.has(p);
+    },
+    async listDir() {
+      return [];
+    },
+    async remove(p) {
+      files.delete(p);
+    },
+    async run(argv) {
+      const cmd = argv[2] ?? "";
+      if (cmd === "prove" && argv.includes("--all")) {
+        return {
+          exitCode: 0,
+          stdout: JSON.stringify({ solver: "z3", verdict: "proved", proved: 5 }),
+          stderr: "",
+          timedOut: false,
+        };
+      }
+      if (cmd === "prove" && argv.includes("--cve")) {
+        return {
+          exitCode: 2,
+          stdout: JSON.stringify({ passed: false, exploitsFound: 1 }),
+          stderr: "",
+          timedOut: false,
+        };
+      }
+      if (cmd === "guard" && argv[3] === "check") {
+        return {
+          exitCode: 2,
+          stdout: JSON.stringify({ decision: "deny" }),
+          stderr: "",
+          timedOut: false,
+        };
+      }
+      if (cmd === "guard" && argv[3] === "bft") {
+        return {
+          exitCode: 2,
+          stdout: JSON.stringify({ verdict: "vetoed" }),
+          stderr: "",
+          timedOut: false,
+        };
+      }
+      if (cmd === "escalate") {
+        return {
+          exitCode: 0,
+          stdout: JSON.stringify({ tier: "auto_merge" }),
+          stderr: "",
+          timedOut: false,
+        };
+      }
+      if (cmd === "agent-card") {
+        return {
+          exitCode: 0,
+          stdout: JSON.stringify({ protocolVersion: "1.0.0" }),
+          stderr: "",
+          timedOut: false,
+        };
+      }
+      if (cmd === "mcp-server") {
+        return {
+          exitCode: 0,
+          stdout: JSON.stringify({ protocol: "mcp-2025-03-26", tools: ["a", "b", "c", "d", "e"] }),
+          stderr: "",
+          timedOut: false,
+        };
+      }
+      return { exitCode: 1, stdout: "", stderr: "unexpected", timedOut: false };
+    },
+  };
+}
+
+describe("runDemo", () => {
+  it("runs all 6 verification stages and emits valid JSON report", async () => {
+    const out: string[] = [];
+    const code = await runDemo(["--json"], createDemoMockWorkspace(), {
+      out: (t) => out.push(t),
+      err: () => {},
+    });
+    expect(code).toBe(0);
+    const parsed = JSON.parse(out.join("")) as {
+      passed: boolean;
+      passedCount: number;
+      totalCount: number;
+    };
+    expect(parsed.passed).toBe(true);
+    expect(parsed.passedCount).toBe(6);
+    expect(parsed.totalCount).toBe(6);
+  });
+});

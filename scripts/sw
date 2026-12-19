@@ -539,12 +539,8 @@ main() {
         escalate) run_ts escalate "$@" ;;
         self-play) run_ts self-play "$@" ;;
         otel-compile) run_ts otel-compile "$@" ;;
-        *)
-            error "Unknown command: ${cmd}"
-            echo ""
-            show_help
-            exit 1
-            ;;
+        demo) run_ts demo "$@" ;;
+        *) error "Unknown command: ${cmd}"; echo ""; show_help; exit 1 ;;
     esac
 }
 

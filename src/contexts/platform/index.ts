@@ -1,6 +1,7 @@
 export { type PlatformIO, runChangelog } from "./application/changelog";
 export { type CleanupIO, runCleanup } from "./application/cleanup";
 export { runDb } from "./application/db";
+export { type DemoIO, runDemo } from "./application/demo";
 export { runDocs } from "./application/docs";
 export { runDoctor } from "./application/doctor";
 export {
@@ -33,6 +34,7 @@ export type {
 export type { DoctorCmdResult, DoctorIO, DoctorPort } from "./doctor-ports";
 export { type A2AAgentCard, type A2ASkill, buildAgentCard } from "./domain/agent-card";
 export { filterOrphanedBranches } from "./domain/cleanup";
+export * from "./domain/demo";
 export {
   type AutoSection,
   extractAutoSections,

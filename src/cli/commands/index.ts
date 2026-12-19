@@ -21,6 +21,7 @@ import { dashboardCommand } from "./dashboard";
 import { dbCommand } from "./db";
 import { decideCommand } from "./decide";
 import { decomposeCommand } from "./decompose";
+import { demoCommand } from "./demo";
 import { deployCommand } from "./deploy";
 import { diffVerifyCommand } from "./diff-verify";
 import { discoveryCommand } from "./discovery";
@@ -223,6 +224,7 @@ export const commands: readonly Command[] = [
   decideCommand,
   predictCommand,
   intelligenceCommand,
+  demoCommand,
 ];
 
 export function findCommand(

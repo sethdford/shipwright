@@ -355,6 +355,14 @@ COMMANDS
   visualize <file> [fmt]     Render DAG (text or mermaid format)
 ```
 
+## `demo`
+
+Zero-setup live E2E proof of Shipwright v6.0 (Z3, PatchGuard, RefineAct, BFT, A2A, MCP)
+
+```text
+shipwright demo [--json] [--help]
+```
+
 ## `deploy`
 
 GitHub Deployments inspection, rollback planning and ledger
