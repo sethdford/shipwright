@@ -45,6 +45,7 @@ export { type ProveIO, runProve } from "./application/prove";
 export { type RedteamIO, runRedteam } from "./application/redteam";
 export { type RegressionIO, runRegression } from "./application/regression";
 export { type ReviewRerunIO, runReviewRerun } from "./application/review-rerun";
+export * from "./application/satisfix";
 export { buildScorecard, type ScorecardReport } from "./application/scorecard";
 export { runSynthesizedProof } from "./application/spec-synth";
 export { runTestgen, type TestgenIO, type TestgenPort } from "./application/testgen";
@@ -203,6 +204,7 @@ export {
   type RegressionThresholds,
 } from "./domain/regression";
 export { DEFAULT_RERUN_MARKER } from "./domain/review-rerun";
+export * from "./domain/satisfix";
 export type { ScoreRecord } from "./domain/score-log";
 export {
   computeScorecard,
@@ -279,20 +281,7 @@ export type {
   VerifierPorts,
   VerifierStore,
 } from "./ports";
-export type {
-  AppLauncher,
-  BrowseRequest,
-  BrowserDriver,
-  CliExecutor,
-  ProofArtifacts,
-  ProofFile,
-  ProofPorts,
-  ProofPublisher,
-  ProofRepo,
-  RunningApp,
-  StartOutcome,
-  StartRequest,
-} from "./proof-ports";
+export type * from "./proof-ports";
 export type { RedteamPort } from "./redteam-ports";
 export type { BaselineHistoryEntry, RegressionPort } from "./regression-ports";
 export type { ReviewCheckRun, ReviewRerunPort } from "./review-rerun-ports";

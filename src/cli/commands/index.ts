@@ -33,6 +33,7 @@ import { escalateCommand } from "./escalate";
 import { evalCommand } from "./eval";
 import { evidenceCommand } from "./evidence";
 import { evolveHarnessCommand } from "./evolve-harness";
+import { exceptionCommand } from "./exception";
 import { failureCommand } from "./failure";
 import { feedbackCommand } from "./feedback";
 import { fixCommand } from "./fix";
@@ -87,10 +88,12 @@ import { retroCommand } from "./retro";
 import { reviewRerunCommand } from "./review-rerun";
 import { roiCommand } from "./roi";
 import { routeCommand } from "./route";
+import { satisfixCommand } from "./satisfix";
 import { scorecardCommand } from "./scorecard";
 import { selfPlayCommand } from "./self-play";
 import { sessionCommand } from "./session";
 import { setupCommand } from "./setup";
+import { specCommand } from "./spec";
 import { specCheckCommand } from "./spec-check";
 import { sreCommand } from "./sre";
 import { stallDetectorCommand } from "./stall-detector";
@@ -225,6 +228,9 @@ export const commands: readonly Command[] = [
   predictCommand,
   intelligenceCommand,
   demoCommand,
+  specCommand,
+  satisfixCommand,
+  exceptionCommand,
 ];
 
 export function findCommand(

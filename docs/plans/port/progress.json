@@ -1238,5 +1238,32 @@
     "parity": null,
     "status": "ts-native",
     "notes": "New (v6.0.1): Zero-setup live E2E proof of Z3 5/5, PatchGuard 10-CVE, RefineAct, BFT deterministic veto, Dim-Factory, A2A v1.0, and MCP 2025-03-26."
+  },
+  {
+    "command": "spec",
+    "aliases": [],
+    "script": "ts-native",
+    "context": "planning",
+    "parity": null,
+    "status": "ts-native",
+    "notes": "New (v7.0 Pillar 1): Intent-to-Formal-Spec Compiler & Z3 Contradiction Prover (REQ-NNN extraction, unsat-core contradictions, missing boundary elicitation)."
+  },
+  {
+    "command": "satisfix",
+    "aliases": [],
+    "script": "ts-native",
+    "context": "quality",
+    "parity": null,
+    "status": "ts-native",
+    "notes": "New (v7.0 Pillar 2): SatisFix 100% REQ-NNN requirement-to-proof traceability gate & anti-satisficing diff scanner."
+  },
+  {
+    "command": "exception",
+    "aliases": [],
+    "script": "ts-native",
+    "context": "governance",
+    "parity": null,
+    "status": "ts-native",
+    "notes": "New (v7.0 Pillar 3): Spec-First Review-by-Exception policy engine classifying pure implementation diffs for zero-human-review auto-merge."
   }
 ]

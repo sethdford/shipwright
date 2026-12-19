@@ -555,6 +555,14 @@ GEPA-style Reflective Pareto harness evolution, paired sign-test promotion, and 
 shipwright evolve-harness [--events <path>] [--baseline <v>] [--candidate <v>] [--require-promotion] [--json]
 ```
 
+## `exception`
+
+Classify changes for zero-human-review eligibility vs human exception review (v7.0)
+
+```text
+shipwright exception check [--files a.ts,b.ts | --base main] [--json]
+```
+
 ## `failure`
 
 Classify a failed run and decide retry or escalate (ADR-0009)
@@ -1280,6 +1288,14 @@ EXIT CODES
   0  done      1  could not read or write the routing log      2  usage error
 ```
 
+## `satisfix`
+
+Verify 100% REQ-NNN requirement traceability and block satisficing shortcuts (v7.0)
+
+```text
+shipwright satisfix verify --spec <spec.json> --evidence <ev.json> [--diff <patch>] [--json]
+```
+
 ## `scorecard`
 
 Delivery scorecard: merge, rework and revert rates and cost per merged PR
@@ -1331,6 +1347,14 @@ Interactive 4-phase Shipwright onboarding wizard
 
 ```text
 shipwright setup [--skip-daemon-prompt]
+```
+
+## `spec`
+
+Compile natural-language specs into REQ-NNN atoms and prove Z3 consistency (v7.0)
+
+```text
+shipwright spec <compile|check> --file <spec.md> [--out <spec.json>] [--json]
 ```
 
 ## `spec-check`
