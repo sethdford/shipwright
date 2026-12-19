@@ -70,12 +70,11 @@ async function readAll(
 
 export function isTransientSpawnEbadf(error: unknown): boolean {
   if (typeof error !== "object" || error === null) return false;
-  const code = (error as { code?: unknown }).code;
-  const syscall = (error as { syscall?: unknown }).syscall;
-  const msg = String((error as { message?: unknown }).message ?? "");
+  const e = error as { code?: unknown; errno?: unknown; syscall?: unknown; message?: unknown };
+  const text = `${String(e.message ?? "")} ${String(error)}`;
+  const isEbadf = e.code === "EBADF" || e.errno === -9 || text.includes("EBADF");
   return (
-    code === "EBADF" &&
-    (syscall === "epoll_ctl" || msg.includes("epoll_ctl") || msg.includes("EBADF"))
+    isEbadf && (e.syscall === "epoll_ctl" || text.includes("epoll_ctl") || text.includes("EBADF"))
   );
 }
 

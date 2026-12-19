@@ -7,10 +7,16 @@ import {
 } from "./formal-prover";
 
 describe("neuro-symbolic SMT-LIB2 formal prover (Wave E1)", () => {
-  test("compiles built-in fencing, budget, and trust-tier safety obligations", () => {
+  test("compiles built-in fencing, budget, breaker-monotonicity, f10, and trust-tier safety obligations", () => {
     const all = compileBuiltinObligations("all");
-    expect(all.length).toBe(3);
-    expect(all.map((o) => o.id)).toEqual(["FENCE-001", "BUDGET-001", "TRUST-001"]);
+    expect(all.length).toBe(5);
+    expect(all.map((o) => o.id)).toEqual([
+      "FENCE-001",
+      "BUDGET-001",
+      "TRUST-001",
+      "BREAKER-001",
+      "F10-001",
+    ]);
     for (const ob of all) {
       expect(ob.smtLib2).toContain("(check-sat)");
     }

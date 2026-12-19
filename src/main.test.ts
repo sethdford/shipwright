@@ -49,10 +49,11 @@ test("a non-Error throw is still reported", async () => {
 });
 
 test("top-level --version and -v print the package version", async () => {
+  const pkg = (await import("../package.json")).default as { version: string };
   for (const flag of ["--version", "-v"]) {
     const c = io();
     expect(await main([flag], c.io)).toBe(0);
-    expect(c.out).toEqual(["5.0.0"]);
+    expect(c.out).toEqual([pkg.version]);
   }
 });
 
@@ -91,9 +92,10 @@ test("help lists aliases when present", async () => {
 });
 
 test("args are forwarded to the command", async () => {
+  const pkg = (await import("../package.json")).default as { version: string };
   const c = io();
   expect(await main(["hello", "--version"], c.io)).toBe(0);
-  expect(c.out).toEqual(["5.0.0"]);
+  expect(c.out).toEqual([pkg.version]);
 });
 
 test("a command gets the injected safety factory; hello never calls it", async () => {
