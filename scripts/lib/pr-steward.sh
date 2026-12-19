@@ -24,7 +24,7 @@ _PR_STEWARD_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 source "${_PR_STEWARD_DIR}/untrusted.sh"
 # shellcheck source=patch-handoff.sh
 source "${_PR_STEWARD_DIR}/patch-handoff.sh"
-STEWARD_TS_CLI="${STEWARD_TS_CLI:-$(cd "${_PR_STEWARD_DIR}/../.." && pwd)/src/cli.ts}"
+STEWARD_TS_CLI="${STEWARD_TS_CLI:-${SW_TS_CLI:-$(cd "${_PR_STEWARD_DIR}/../.." && pwd)/src/cli.ts}}"
 # The fixer's per-comment report, relative to its clone (REPLIES_FILE in steward-brief.ts).
 STEWARD_REPLIES_FILE=".claude/steward-replies.json"
 # Briefs travel as one loop argument; Linux caps a single argument at 128 KiB.

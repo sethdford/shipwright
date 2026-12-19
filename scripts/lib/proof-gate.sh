@@ -16,7 +16,7 @@
 _PROOF_GATE_LOADED=1
 
 _PROOF_GATE_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
-PROOF_TS_CLI="${PROOF_TS_CLI:-$(cd "${_PROOF_GATE_DIR}/../.." && pwd)/src/cli.ts}"
+PROOF_TS_CLI="${PROOF_TS_CLI:-${SW_TS_CLI:-$(cd "${_PROOF_GATE_DIR}/../.." && pwd)/src/cli.ts}}"
 
 _proof_emit() {
     if [[ "$(type -t emit_event 2>/dev/null)" == "function" ]]; then

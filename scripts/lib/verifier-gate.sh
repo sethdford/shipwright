@@ -14,7 +14,7 @@
 _VERIFIER_GATE_LOADED=1
 
 _VERIFIER_GATE_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
-VERIFIER_TS_CLI="${VERIFIER_TS_CLI:-$(cd "${_VERIFIER_GATE_DIR}/../.." && pwd)/src/cli.ts}"
+VERIFIER_TS_CLI="${VERIFIER_TS_CLI:-${SW_TS_CLI:-$(cd "${_VERIFIER_GATE_DIR}/../.." && pwd)/src/cli.ts}}"
 
 # _verifier_emit <event> <key=value...> — emit_event when the pipeline loaded it.
 _verifier_emit() {
