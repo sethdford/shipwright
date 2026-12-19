@@ -10,6 +10,7 @@ import {
   validateHitlRequest,
 } from "../services/hitl-control.js";
 import { evaluateCanarySlo, ingestOtlpTraces } from "../services/otlp-ingest.js";
+import { loadAutonomyV5Scorecard } from "../services/autonomy-scorecard.js";
 import { describeDurabilityBackend } from "../services/postgres-durability-reader.js";
 import { parseWindowDays } from "../services/quality-sources.js";
 import { listSreIncidents, triggerSreIncident } from "../services/sre-triggers.js";
@@ -75,6 +76,9 @@ export async function handleFrontierRoute(
   }
   if (url.pathname === "/api/frontier/summary") {
     return jsonResponse(loadFrontierControlSummary(env.home, url.origin, env.version));
+  }
+  if (url.pathname === "/api/frontier/autonomy-v5") {
+    return jsonResponse(loadAutonomyV5Scorecard(env.home));
   }
   if (url.pathname === "/api/frontier/hitl") {
     return jsonResponse({ actions: listHitlActions(env.home) });
