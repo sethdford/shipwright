@@ -1,31 +1,38 @@
-// Global chrome: destination tabs, connection state, breaker pill, emergency brake, command
-// palette, shortcuts, theme and the account menu. Also the daemon control bar on Triage.
+// Global chrome: destination tabs, connection state, breaker pill, emergency brake, theme and account menu.
 
-import { store } from "../core/state";
 import * as api from "../core/api";
-import { createKeyHandler, SHORTCUTS } from "../core/keys";
-import { DESTINATIONS, switchTab } from "../core/router";
-import { buildCommands, setupCommandPalette, type Palette } from "./command-palette";
-import { h, hydrateInitialHidden } from "./ui/dom";
-import { kbd, modKey } from "./ui/kbd";
-import { setPill, GLYPHS } from "./ui/pill";
+import { switchTab } from "../core/router";
+import { store } from "../core/state";
+import type { FleetState } from "../types/api";
+import { brakeBlockReason, brakeClick, brakeEngaged, renderBrakeBody, setupBrake } from "./brake";
+import {
+  bannerText,
+  type ConnInputs,
+  type ConnState,
+  connectionShort,
+  connectionState,
+  connectionText,
+  isConnectionLive,
+  STALE_MS,
+  setupConnectionStatus,
+} from "./header-connection";
+import { daemonStopBody, fetchDaemonConfig, playTone, setupDaemonControlBar } from "./header-daemon";
+import { openRun, setupPaletteAndKeys } from "./header-keys";
+import { confirmAbort, setupNotificationsModal } from "./modal";
 import { setDisabled } from "./ui/button";
-import { openDialog, anyDialogOpen, confirmDialog } from "./ui/dialog";
+import { h, hydrateInitialHidden } from "./ui/dom";
+import { actionBlockReason, canAct, markRoleUnavailable } from "./ui/guard";
+import { GLYPHS } from "./ui/pill";
 import { setupTablist } from "./ui/tabs";
-import { toast } from "./ui/toast";
-import { clock } from "./ui/states";
-import { actionBlockReason, canAct, guardAction, markRoleUnavailable } from "./ui/guard";
-import { setupNotificationsModal, confirmAbort, pausedRuns, sendRunAction } from "./modal";
-import { brakeBlockReason, brakeClick, brakeEngaged, forgetIntake, renderBrakeBody, setupBrake } from "./brake";
-import { syncDaemonBadgeFromFleet, updateBreakerPill } from "../views/factory-panels";
-import type { FleetState, DaemonConfig } from "../types/api";
+
+export { bannerText, type ConnInputs, type ConnState, connectionShort, connectionState, connectionText, daemonStopBody, STALE_MS };
 
 let soundEnabled = false;
 let previousPipelineIds: Set<number> = new Set();
-let palette: Palette | null = null;
 
-/** Controls that change the fleet; each is disabled, with its reason, while actions are blocked. */
 const ACTION_CONTROLS = ["emergency-brake", "daemon-btn-start", "daemon-btn-stop", "daemon-btn-pause", "daemon-btn-patrol"];
+const THEMES = ["system", "dark", "light"] as const;
+type Theme = (typeof THEMES)[number];
 
 export function setupHeader(): void {
   hydrateInitialHidden();
@@ -33,28 +40,16 @@ export function setupHeader(): void {
   setupUserMenu();
   fetchUser();
   setupDaemonControlBar();
-  setupBrake({
-    isLive: () => {
-      conn.now = Date.now();
-      return connectionState(conn) === "live";
-    },
-    refresh: fetchDaemonConfig,
-    changed: drawAlertBanner,
-  });
+  setupBrake({ isLive: isConnectionLive, refresh: fetchDaemonConfig, changed: drawAlertBanner });
   setupNotificationsModal();
-  setupConnectionStatus();
-  setupPaletteAndKeys();
+  setupConnectionStatus(syncActionControls, drawAlertBanner);
+  setupPaletteAndKeys(cycleTheme);
   setupSkipLink();
   const tabs = document.getElementById("dest-tabs");
   if (tabs) setupTablist(tabs);
   fetchDaemonConfig();
   setInterval(fetchDaemonConfig, 30000);
 }
-
-// ── Theme: system (no attribute), dark, light ──────────────────────────
-
-const THEMES = ["system", "dark", "light"] as const;
-type Theme = (typeof THEMES)[number];
 
 function readTheme(): Theme {
   try {
@@ -69,19 +64,14 @@ function applyTheme(theme: Theme): void {
   const root = document.documentElement;
   if (theme === "system") root.removeAttribute("data-theme");
   else root.setAttribute("data-theme", theme);
-  const btn = document.getElementById("theme-toggle");
   const name = document.getElementById("theme-name");
   if (name) name.textContent = theme;
-  if (btn) btn.setAttribute("aria-label", `Theme: ${theme}. Activate to change`);
+  document.getElementById("theme-toggle")?.setAttribute("aria-label", `Theme: ${theme}. Activate to change`);
 }
 
 function cycleTheme(): void {
   const next = THEMES[(THEMES.indexOf(readTheme()) + 1) % THEMES.length];
-  try {
-    localStorage.setItem("sw-theme", next);
-  } catch {
-    // Private mode: the choice lasts for this page only.
-  }
+  try { localStorage.setItem("sw-theme", next); } catch { /* private mode */ }
   applyTheme(next);
 }
 
@@ -89,8 +79,6 @@ function setupTheme(): void {
   applyTheme(readTheme());
   document.getElementById("theme-toggle")?.addEventListener("click", cycleTheme);
 }
-
-// ── Account menu (initials only: the CSP blocks remote avatars) ────────
 
 export function initialsFor(name: string): string {
   const parts = name.trim().split(/[\s._-]+/).filter(Boolean);
@@ -115,7 +103,7 @@ function applyRoleRestrictions(role: string, isAdmin?: boolean): void {
     ".pipeline-checkbox", ".bulk-actions",
   ];
   for (const sel of selectors) {
-    document.querySelectorAll<HTMLElement>(sel).forEach((el) => (el.style.display = "none"));
+    document.querySelectorAll<HTMLElement>(sel).forEach((el) => { el.style.display = "none"; });
   }
 }
 
@@ -148,7 +136,6 @@ function syncActionControls(): void {
   }
 }
 
-/** The skip link moves focus without adding a history entry or a hash the router would see. */
 function setupSkipLink(): void {
   document.querySelector(".skip-link")?.addEventListener("click", (e) => {
     e.preventDefault();
@@ -184,224 +171,10 @@ function setupUserMenu(): void {
   });
 }
 
-// ── Connection state: one vocabulary for header and banner ─────────────
-// Live: connected with fresh data. Stale: connected, but no data for STALE_MS.
-// Reconnecting: disconnected for under STALE_MS. Offline: disconnected for longer.
-
-export type ConnState = "connecting" | "live" | "stale" | "reconnecting" | "offline";
-
-export const STALE_MS = 30000;
-
-export interface ConnInputs {
-  connected: boolean;
-  disconnectedAt: number | null;
-  lastDataAt: number | null;
-  now: number;
-}
-
-export function connectionState(c: ConnInputs): ConnState {
-  if (c.connected) {
-    if (c.lastDataAt === null) return "connecting";
-    return c.now - c.lastDataAt > STALE_MS ? "stale" : "live";
-  }
-  if (c.disconnectedAt === null) return c.lastDataAt === null ? "connecting" : "reconnecting";
-  return c.now - c.disconnectedAt > STALE_MS ? "offline" : "reconnecting";
-}
-
-const at = (t: number | null) => (t === null ? "" : clock(new Date(t)));
-
-export function connectionText(state: ConnState, c: ConnInputs): string {
-  const age = c.lastDataAt === null ? 0 : Math.max(0, Math.round((c.now - c.lastDataAt) / 1000));
-  switch (state) {
-    case "live":
-      return age < 5 ? "Live \u00b7 just now" : `Live \u00b7 updated ${age}s ago`;
-    case "stale":
-      return `Stale \u00b7 data from ${at(c.lastDataAt)}`;
-    case "offline":
-      return `Offline since ${at(c.disconnectedAt)}`;
-    case "reconnecting":
-      return "Reconnecting";
-    default:
-      return "Connecting";
-  }
-}
-
-/** Compact label for narrow headers: the same words, so state is never colour alone. */
-export function connectionShort(state: ConnState): string {
-  return state[0].toUpperCase() + state.slice(1);
-}
-
-/** Offline banner text, in the header's vocabulary, saying what still works. Short: it fits a phone. */
-export function bannerText(state: ConnState, c: ConnInputs): string {
-  const head = state === "offline" ? `Offline since ${at(c.disconnectedAt)}` : "Reconnecting";
-  const data = c.lastDataAt === null ? "no data yet" : `data from ${at(c.lastDataAt)}`;
-  return `${head} \u00b7 ${data}. Actions are off; the emergency brake still works.`;
-}
-
-const conn: ConnInputs = { connected: false, disconnectedAt: null, lastDataAt: null, now: 0 };
-let announced: ConnState | null = null;
-
-function setupConnectionStatus(): void {
-  store.subscribe("connected", (connected) => {
-    conn.connected = connected;
-    conn.disconnectedAt = connected ? null : Date.now();
-    renderConnection();
-  });
-  store.subscribe("fleetState", (data) => {
-    conn.lastDataAt = Date.now();
-    if (data?.breaker) updateBreakerPill(data.breaker);
-    if (data?.daemon) syncDaemonBadgeFromFleet(data);
-    syncActionControls();
-  });
-  store.subscribe("currentUser", () => {
-    syncActionControls();
-    drawAlertBanner();
-  });
-  store.subscribe("connected", drawAlertBanner);
-  renderConnection();
-  setInterval(renderConnection, 1000);
-}
-
-function renderConnection(): void {
-  conn.now = Date.now();
-  // A page that never connects gets no "connected" change (it starts false), but ws.ts shows
-  // its offline banner on the first failed attempt: count the outage from then.
-  const wsBanner = document.getElementById("offline-banner");
-  if (!conn.connected && conn.disconnectedAt === null && wsBanner && wsBanner.style.display !== "none") {
-    conn.disconnectedAt = conn.now;
-  }
-  const state = connectionState(conn);
-  const el = document.getElementById("conn");
-  const text = document.getElementById("conn-text");
-  const short = document.getElementById("conn-short");
-  if (el) el.dataset.state = state;
-  if (text) text.textContent = connectionText(state, conn);
-  if (short) short.textContent = connectionShort(state);
-  // Announce transitions only; the ticking age would be noise for a screen reader.
-  if (state !== announced) {
-    announced = state;
-    const live = document.getElementById("conn-live");
-    if (live) live.textContent = "Connection: " + connectionShort(state);
-  }
-  // ws.ts owns the offline banner and its Reconnect button; the text comes from here.
-  const banner = document.querySelector("#offline-banner > span:nth-child(2)");
-  if (banner && !conn.connected) banner.textContent = bannerText(state, conn);
-  syncActionControls();
-}
-
 export function updateEmergencyBrakeVisibility(_data: FleetState): void {
   const dlg = document.getElementById("emergency-modal") as HTMLDialogElement | null;
   if (dlg?.open) renderBrakeBody();
 }
-
-// ── Command palette and keyboard shortcuts ─────────────────────────────
-
-function openRun(issue: number): void {
-  switchTab("runs");
-  // The Runs view renders its rows on mount; open the row once it exists.
-  requestAnimationFrame(() => {
-    const row = document.querySelector<HTMLElement>(`.pipeline-row[data-issue="${issue}"]`);
-    if (row) {
-      row.click();
-      focusRow(row);
-    } else toast(`Run #${issue} is not in the run list.`);
-  });
-}
-
-function commands() {
-  return buildCommands({
-    destinations: DESTINATIONS,
-    fleet: store.get("fleetState"),
-    canAct: canAct(),
-    go: switchTab,
-    openRun,
-    isPaused: (n) => pausedRuns.has(n),
-    pauseRun: (n) => void sendRunAction(n, "pause"),
-    resumeRun: (n) => void sendRunAction(n, "resume"),
-    stopRun: (n, stage) => void confirmAbort(n, stage),
-    emergencyBrake: brakeClick,
-    brakeEngaged: brakeEngaged(),
-    toggleTheme: cycleTheme,
-    showShortcuts,
-  });
-}
-
-function showShortcuts(): void {
-  const list = document.getElementById("shortcut-list");
-  if (list && !list.childElementCount) {
-    for (const s of SHORTCUTS) {
-      const keys = s.keys.map((k) => (k === "⌘" ? modKey() : k));
-      list.append(h("div", { class: "shortcut" }, h("dt", null, kbd(...keys)), h("dd", { text: s.label })));
-    }
-  }
-  openDialog("shortcuts-modal");
-}
-
-const ROW_SELECTOR = "[data-row], .pipeline-row, .pipeline-card, .queue-row";
-
-function visibleRows(): HTMLElement[] {
-  const panel = document.querySelector<HTMLElement>("[data-route]:not([hidden])");
-  if (!panel) return [];
-  return Array.from(panel.querySelectorAll<HTMLElement>(ROW_SELECTOR)).filter(
-    (r) => r.offsetParent !== null || r.getClientRects().length > 0,
-  );
-}
-
-function focusRow(row: HTMLElement): void {
-  if (!row.hasAttribute("tabindex")) row.tabIndex = -1;
-  row.focus();
-  if (typeof row.scrollIntoView === "function") row.scrollIntoView({ block: "nearest" });
-}
-
-function moveRow(delta: 1 | -1): void {
-  const rows = visibleRows();
-  if (!rows.length) return;
-  const at = rows.indexOf(document.activeElement as HTMLElement);
-  const next = at === -1 ? (delta === 1 ? 0 : rows.length - 1) : Math.min(rows.length - 1, Math.max(0, at + delta));
-  focusRow(rows[next]);
-}
-
-function openRow(): boolean {
-  const el = document.activeElement as HTMLElement | null;
-  if (!el || !el.matches(ROW_SELECTOR)) return false;
-  el.click();
-  return true;
-}
-
-function escape(): void {
-  const menu = document.getElementById("user-dropdown");
-  if (menu && !menu.hidden) {
-    menu.hidden = true;
-    document.getElementById("user-avatar")?.setAttribute("aria-expanded", "false");
-    return;
-  }
-  const detail = document.querySelector<HTMLElement>(".pipeline-detail-panel.open");
-  if (detail) detail.querySelector<HTMLElement>(".detail-panel-close")?.click();
-}
-
-function setupPaletteAndKeys(): void {
-  palette = setupCommandPalette(commands);
-  const mod = modKey();
-  const hint = document.getElementById("palette-kbd");
-  if (hint) hint.textContent = mod === "Ctrl" ? "Ctrl K" : "⌘K";
-  document.getElementById("open-palette")?.addEventListener("click", () => palette?.open());
-  const onKey = createKeyHandler({
-    togglePalette: () => palette?.toggle(),
-    go: (key) => {
-      const dest = DESTINATIONS.find((d) => d.key === key);
-      if (dest) switchTab(dest.id);
-      return Boolean(dest);
-    },
-    showShortcuts,
-    moveRow,
-    openRow,
-    escape,
-    isBlocked: anyDialogOpen,
-  });
-  document.addEventListener("keydown", onKey);
-}
-
-// ── Counts on tabs, cost line, alerts ──────────────────────────────────
 
 export function renderCostTicker(data: FleetState): void {
   const runs = document.getElementById("count-runs");
@@ -415,7 +188,7 @@ export function renderCostTicker(data: FleetState): void {
   if (!cost) return;
   const el24 = document.getElementById("cost-24h");
   const elBudget = document.getElementById("cost-budget");
-  if (el24 && cost.today_spent != null) el24.textContent = "$" + cost.today_spent.toFixed(2);
+  if (el24 && cost.today_spent != null) el24.textContent = `$${cost.today_spent.toFixed(2)}`;
   if (elBudget) {
     const cap = cost.daily_budget ?? 0;
     elBudget.textContent =
@@ -428,24 +201,14 @@ export function renderCostTicker(data: FleetState): void {
 export function renderAlertBanner(_data: FleetState): void {
   api
     .fetchAlerts()
-    .then(({ alerts }) => {
-      store.set("alertsCache", alerts ?? []);
-      drawAlertBanner();
-    })
-    .catch(() => {
-      store.set("alertsCache", []);
-      drawAlertBanner();
-    });
+    .then(({ alerts }) => { store.set("alertsCache", alerts ?? []); drawAlertBanner(); })
+    .catch(() => { store.set("alertsCache", []); drawAlertBanner(); });
 }
 
-/** Draws the first alert. Also redrawn when the connection or role changes, so its actions do. */
 function drawAlertBanner(): void {
   const container = document.getElementById("alert-banner");
   if (!container) return;
-  const hide = () => {
-    container.replaceChildren();
-    container.hidden = true;
-  };
+  const hide = () => { container.replaceChildren(); container.hidden = true; };
   const alerts = store.get("alertsCache") ?? [];
   if (store.get("alertDismissed") || alerts.length === 0) return hide();
   const alert = alerts[0];
@@ -455,7 +218,6 @@ function drawAlertBanner(): void {
     actions.append(h("button", { type: "button", class: cls, text: label, onclick: fn }));
   const acts = canAct();
   const issue = alert.issue;
-  // On phones the actions collapse into one Review button (CSS swaps which show).
   add("Review", () => (issue ? openRun(issue) : switchTab("safety")), "btn sm alert-review");
   if (issue) add("View", () => openRun(issue));
   if (acts && alert.type === "failure_spike") add(brakeEngaged() ? "Release brake…" : "Emergency brake…", brakeClick, "btn sm danger");
@@ -474,7 +236,6 @@ function drawAlertBanner(): void {
   container.hidden = false;
 }
 
-/** Retired: the ambient indicator animated with no state change (spec section 4.2). */
 export function updateAmbientIndicator(_data: FleetState): void {}
 
 export function detectCompletions(data: FleetState): void {
@@ -488,114 +249,3 @@ export function detectCompletions(data: FleetState): void {
   }
   previousPipelineIds = currentIds;
 }
-
-function playTone(failed: boolean): void {
-  try {
-    const ctx = new AudioContext();
-    const osc = ctx.createOscillator();
-    const gain = ctx.createGain();
-    osc.connect(gain);
-    gain.connect(ctx.destination);
-    const t = ctx.currentTime;
-    if (failed) {
-      osc.type = "sawtooth";
-      osc.frequency.setValueAtTime(200, t);
-      osc.frequency.setValueAtTime(150, t + 0.2);
-    } else {
-      osc.frequency.setValueAtTime(523.25, t);
-      osc.frequency.setValueAtTime(659.25, t + 0.1);
-      osc.frequency.setValueAtTime(783.99, t + 0.2);
-    }
-    gain.gain.setValueAtTime(0.08, t);
-    gain.gain.exponentialRampToValueAtTime(0.01, t + 0.45);
-    osc.start(t);
-    osc.stop(t + 0.45);
-  } catch {
-    // Audio is optional.
-  }
-}
-
-// ── Daemon control bar (Triage) ────────────────────────────────────────
-
-function fetchDaemonConfig(): void {
-  api
-    .fetchDaemonConfig()
-    .then((data) => {
-      store.set("daemonConfig", data);
-      updateDaemonControlBar(data);
-    })
-    .catch(() => {});
-}
-
-function setupDaemonControlBar(): void {
-  for (const action of ["start", "patrol"]) {
-    document.getElementById("daemon-btn-" + action)?.addEventListener("click", () => daemonControlAction(action));
-  }
-  document.getElementById("daemon-btn-stop")?.addEventListener("click", async () => {
-    if (!guardAction()) return;
-    const ok = await confirmDialog({
-      title: "Stop the daemon?",
-      body: daemonStopBody(store.get("fleetState")?.pipelines?.length ?? 0),
-      confirmLabel: "Stop daemon",
-      cancelLabel: "Keep running",
-      danger: true,
-    });
-    if (ok) void daemonControlAction("stop");
-  });
-  document.getElementById("daemon-btn-pause")?.addEventListener("click", () => {
-    const badge = document.getElementById("daemon-status-badge");
-    daemonControlAction(badge?.dataset.state === "paused" ? "resume" : "pause");
-  });
-}
-
-/** What stopping the daemon does: its exit handler terminates every active run (sw-daemon.sh). */
-export function daemonStopBody(running: number): string {
-  const runs =
-    running === 0
-      ? "No runs are running now; any that start before it exits are terminated too."
-      : `All ${running} running run${running === 1 ? " is" : "s are"} terminated; they cannot be resumed from the dashboard.`;
-  return `The daemon stops polling and exits. ${runs} Queued work stays queued. Start it again from here.`;
-}
-
-async function daemonControlAction(action: string): Promise<void> {
-  if (!guardAction()) return;
-  const id = action === "resume" ? "pause" : action;
-  const btn = document.getElementById("daemon-btn-" + id) as HTMLButtonElement | null;
-  if (btn) btn.disabled = true;
-  try {
-    await api.daemonControl(action);
-    if (action === "resume") forgetIntake();
-    setTimeout(fetchDaemonConfig, 1000);
-  } catch (err) {
-    toast(`Daemon ${action} failed: ${String(err)}`, "error");
-  } finally {
-    if (btn) btn.disabled = false;
-  }
-}
-
-function updateDaemonControlBar(data: DaemonConfig): void {
-  const badge = document.getElementById("daemon-status-badge");
-  if (!badge) return;
-  const fleet = store.get("fleetState");
-  syncDaemonBadgeFromFleet({
-    daemon: { running: fleet?.daemon?.running, paused: Boolean(data.paused) },
-    breaker: fleet?.breaker ? { ...fleet.breaker, paused: Boolean(data.paused) } : undefined,
-  });
-
-  const cfg = (data.config ?? {}) as Record<string, unknown>;
-  const set = (id: string, v: unknown) => {
-    const el = document.getElementById(id);
-    if (el) el.textContent = v == null || v === "" ? "-" : String(v);
-  };
-  if (data.config) {
-    set("daemon-info-workers", cfg.max_workers);
-    set("daemon-info-poll", cfg.poll_interval);
-    set("daemon-info-patrol", (cfg.patrol as Record<string, unknown> | undefined)?.interval);
-  }
-  if (data.budget) {
-    const budget = data.budget as Record<string, unknown>;
-    const remaining = budget.remaining ?? budget.daily_limit;
-    set("daemon-info-budget", typeof remaining === "number" ? remaining.toFixed(2) : remaining);
-  }
-}
-

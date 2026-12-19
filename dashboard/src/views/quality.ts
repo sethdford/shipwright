@@ -119,8 +119,23 @@ function events(g: QualityEventGroup, empty: string, row: (r: QualityRow) => Cel
   return tiles(counts(g)) + table(head, g.recent.map(row));
 }
 
+function costSection(c: QualitySummary["cost"]): string {
+  if (c.runs === 0) return hint("No pipeline cost records in this window.");
+  return (
+    tiles([
+      ["Runs", String(c.runs)],
+      ["Total", usd(c.totalUsd)],
+      ["Reported / estimated", `${c.reported} / ${c.estimated}`],
+      ["Linked to a PR", String(c.withPr)],
+    ]) +
+    table(
+      ["When", "Issue", "PR", "Cost", "Source"],
+      c.recent.map((r) => [day(r.ts), r.issue, r.pr, usd(r.cost_usd), r.cost_source]),
+    )
+  );
+}
+
 function render(q: QualitySummary): string {
-  const c = q.cost;
   return (
     `<div class="insights-grid">` +
     hint(`Last ${q.windowDays} days. Generated ${day(q.generatedAt)}.`) +
@@ -142,30 +157,12 @@ function render(q: QualitySummary): string {
     section(
       "Governance and lessons",
       events(q.governance, "No governance briefs yet.",
-        (r) => [day(r.ts), r.type, r.lessons ?? r.id ?? r.reason, r.docs,
-          `${r.lessons_arm ?? "on"}/${r.governance_arm ?? "on"}`],
+        (r) => [day(r.ts), r.type, r.lessons ?? r.id ?? r.reason, r.docs, `${r.lessons_arm ?? "on"}/${r.governance_arm ?? "on"}`],
         ["When", "Event", "Lessons", "Docs", "Arms (lessons/gov)"]),
     ) +
-    section(
-      "Trust boundary",
-      events(q.safety, "No refusals or patch handoffs yet.",
-        (r) => [day(r.ts), r.issue, r.type], ["When", "Issue", "Event"]),
-    ) +
-    section(
-      "Cost per run",
-      c.runs === 0
-        ? hint("No pipeline cost records in this window.")
-        : tiles([
-            ["Runs", String(c.runs)],
-            ["Total", usd(c.totalUsd)],
-            ["Reported / estimated", `${c.reported} / ${c.estimated}`],
-            ["Linked to a PR", String(c.withPr)],
-          ]) +
-            table(["When", "Issue", "PR", "Cost", "Source"],
-              c.recent.map((r) => [day(r.ts), r.issue, r.pr, usd(r.cost_usd), r.cost_source])),
-    ) +
-    section("Repository model", events(q.repoModel, "No repository-model events yet.",
-      (r) => [day(r.ts), r.type, r.arm], ["When", "Event", "Arm"])) +
+    section("Trust boundary", events(q.safety, "No refusals or patch handoffs yet.", (r) => [day(r.ts), r.issue, r.type], ["When", "Issue", "Event"])) +
+    section("Cost per run", costSection(q.cost)) +
+    section("Repository model", events(q.repoModel, "No repository-model events yet.", (r) => [day(r.ts), r.type, r.arm], ["When", "Event", "Arm"])) +
     "</div>"
   );
 }

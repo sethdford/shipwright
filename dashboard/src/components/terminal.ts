@@ -21,51 +21,44 @@ const ANSI_COLORS: Record<string, string> = {
   "97": "#e8ecf4",
 };
 
-export function renderAnsiToHtml(text: string): string {
-  let result = "";
-  let openSpans = 0;
-  let i = 0;
+const ANSI_STYLES: Record<string, string> = {
+  "1": "font-weight:bold",
+  "2": "opacity:0.7",
+  "3": "font-style:italic",
+  "4": "text-decoration:underline",
+};
 
-  while (i < text.length) {
+function applyAnsiCodes(codes: string[], state: { result: string; openSpans: number }): void {
+  for (const code of codes) {
+    if (code === "0" || code === "") {
+      while (state.openSpans > 0) {
+        state.result += "</span>";
+        state.openSpans--;
+      }
+    } else if (ANSI_STYLES[code]) {
+      state.result += `<span style="${ANSI_STYLES[code]}">`;
+      state.openSpans++;
+    } else if (ANSI_COLORS[code]) {
+      state.result += `<span style="color:${ANSI_COLORS[code]}">`;
+      state.openSpans++;
+    }
+  }
+}
+
+export function renderAnsiToHtml(text: string): string {
+  const state = { result: "", openSpans: 0 };
+  for (let i = 0; i < text.length; i++) {
     if (text[i] === "\x1b" && text[i + 1] === "[") {
       const end = text.indexOf("m", i + 2);
       if (end !== -1) {
-        const codes = text.substring(i + 2, end).split(";");
-        for (const code of codes) {
-          if (code === "0" || code === "") {
-            while (openSpans > 0) {
-              result += "</span>";
-              openSpans--;
-            }
-          } else if (code === "1") {
-            result += '<span style="font-weight:bold">';
-            openSpans++;
-          } else if (code === "2") {
-            result += '<span style="opacity:0.7">';
-            openSpans++;
-          } else if (code === "3") {
-            result += '<span style="font-style:italic">';
-            openSpans++;
-          } else if (code === "4") {
-            result += '<span style="text-decoration:underline">';
-            openSpans++;
-          } else if (ANSI_COLORS[code]) {
-            result += `<span style="color:${ANSI_COLORS[code]}">`;
-            openSpans++;
-          }
-        }
-        i = end + 1;
+        applyAnsiCodes(text.substring(i + 2, end).split(";"), state);
+        i = end;
         continue;
       }
     }
-    result += escapeHtml(text[i]);
-    i++;
+    state.result += escapeHtml(text[i]);
   }
-  while (openSpans > 0) {
-    result += "</span>";
-    openSpans--;
-  }
-  return result;
+  return state.result + "</span>".repeat(state.openSpans);
 }
 
 export function stripAnsi(text: string): string {
