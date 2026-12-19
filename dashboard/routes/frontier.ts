@@ -10,7 +10,7 @@ import {
   validateHitlRequest,
 } from "../services/hitl-control.js";
 import { evaluateCanarySlo, ingestOtlpTraces } from "../services/otlp-ingest.js";
-import { loadAutonomyV5Scorecard } from "../services/autonomy-scorecard.js";
+import { loadAutonomyV5Scorecard, loadBeyondFrontierV6Scorecard } from "../services/autonomy-scorecard.js";
 import { describeDurabilityBackend } from "../services/postgres-durability-reader.js";
 import { parseWindowDays } from "../services/quality-sources.js";
 import { listSreIncidents, triggerSreIncident } from "../services/sre-triggers.js";
@@ -68,34 +68,19 @@ export async function handleFrontierRoute(
 ): Promise<Response | null> {
   if (req.method === "POST") return handleFrontierPost(req, url, env);
   if (req.method !== "GET") return null;
-  if (url.pathname === "/.well-known/agent.json") {
-    return jsonResponse(buildDashboardAgentCard(url.origin, env.version), 200, true);
-  }
-  if (url.pathname === "/api/roi") {
-    return jsonResponse(loadModelRoiSummary(env.home, parseWindowDays(url.searchParams.get("days"))));
-  }
-  if (url.pathname === "/api/frontier/summary") {
-    return jsonResponse(loadFrontierControlSummary(env.home, url.origin, env.version));
-  }
-  if (url.pathname === "/api/frontier/autonomy-v5") {
-    return jsonResponse(loadAutonomyV5Scorecard(env.home));
-  }
-  if (url.pathname === "/api/frontier/hitl") {
-    return jsonResponse({ actions: listHitlActions(env.home) });
-  }
-  if (url.pathname === "/api/frontier/trace-stream") {
-    return createTraceStreamResponse(env.home, url.searchParams.get("once") === "1", CORS_HEADERS);
-  }
-  if (url.pathname === "/api/otlp/canary-status") {
+  const p = url.pathname;
+  if (p === "/.well-known/agent.json") return jsonResponse(buildDashboardAgentCard(url.origin, env.version), 200, true);
+  if (p === "/api/roi") return jsonResponse(loadModelRoiSummary(env.home, parseWindowDays(url.searchParams.get("days"))));
+  if (p === "/api/frontier/summary") return jsonResponse(loadFrontierControlSummary(env.home, url.origin, env.version));
+  if (p === "/api/frontier/autonomy-v5") return jsonResponse(loadAutonomyV5Scorecard(env.home));
+  if (p === "/api/frontier/v6") return jsonResponse(loadBeyondFrontierV6Scorecard(env.home));
+  if (p === "/api/frontier/hitl") return jsonResponse({ actions: listHitlActions(env.home) });
+  if (p === "/api/frontier/trace-stream") return createTraceStreamResponse(env.home, url.searchParams.get("once") === "1", CORS_HEADERS);
+  if (p === "/api/otlp/canary-status") {
     const slo = Number(url.searchParams.get("slo") ?? process.env.SHIPWRIGHT_CANARY_SLO_ERROR_PCT ?? 5) || 5;
     return jsonResponse(evaluateCanarySlo(env.home, slo));
   }
-  if (url.pathname === "/api/sre/incidents") {
-    return jsonResponse({ incidents: listSreIncidents(env.home) });
-  }
-  if (url.pathname === "/api/durability/backend") {
-    const sqlitePath = join(env.home, ".shipwright", "durability.db");
-    return jsonResponse(describeDurabilityBackend(sqlitePath));
-  }
+  if (p === "/api/sre/incidents") return jsonResponse({ incidents: listSreIncidents(env.home) });
+  if (p === "/api/durability/backend") return jsonResponse(describeDurabilityBackend(join(env.home, ".shipwright", "durability.db")));
   return null;
 }

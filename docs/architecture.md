@@ -248,6 +248,7 @@ sealed sandbox. Tooling: [`tools/port/`](../tools/port).
 - [0026 Multi-model routing, native MCP server, keyless Sigstore, OTLP canary rollback, and MicroVM sandboxes](adr/0026-multi-model-mcp-sigstore-microvm.md)
 - [0027 Shipwright v5.0: Neuro-Symbolic Z3 proofs, Autonomous SRE, AI Lead/spec-sync, Immune System & Merge Train](adr/0027-v5-formal-proofs-autonomous-sre-immune-merge-train.md)
 - [0028 Optional Anthropic Rattle/AnTT verification backend and TypeScript JSON-IPC sidecar bridge](adr/0028-rattle-antt-verification-backend-and-ts-ipc-bridge.md)
+- [0029 Shipwright v6.0: MGM scaffold evolution, auto spec-synth, production twins, RefineAct guard, Dim-Factory & SAGE self-play](adr/0029-v6-beyond-the-frontier.md)
 
 Generated reference: [`docs/reference/cli.md`](reference/cli.md) and
 [`docs/reference/dependency-graph.md`](reference/dependency-graph.md) (`bun run docs:gen`).

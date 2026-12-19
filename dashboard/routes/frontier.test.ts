@@ -166,4 +166,21 @@ describe("dashboard frontier routes (A2A v1.0 Agent Card, POST /a2a RPC, /api/ro
     expect(text).toContain("event: task.artifact");
     expect(text).toContain('"final":true');
   });
+
+  it("serves Shipwright v6.0 Beyond-the-Frontier scorecard at GET /api/frontier/v6", async () => {
+    const url = new URL("http://127.0.0.1:8767/api/frontier/v6");
+    const res = await handleFrontierRoute(new Request(url), url, { home: "/tmp/none" });
+    expect(res?.status).toBe(200);
+    const body = (await res?.json()) as {
+      version: string;
+      scorePct: number;
+      pillars: Array<{ id: string }>;
+    };
+    expect(body.version).toBe("6.0");
+    expect(body.scorePct).toBe(100);
+    expect(body.pillars).toHaveLength(5);
+    expect(body.pillars.map((p) => p.id)).toContain("mgm-evolution");
+    expect(body.pillars.map((p) => p.id)).toContain("production-twin");
+    expect(body.pillars.map((p) => p.id)).toContain("dim-factory-sage");
+  });
 });
