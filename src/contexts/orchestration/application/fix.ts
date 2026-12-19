@@ -241,7 +241,7 @@ export async function runFix(args: readonly string[], port: FixPort, io: FixIO):
     for (const repoPath of expanded) {
       io.out(`  cd ${repoPath} && git checkout -b ${branch}`);
       io.out(
-        `  sw-pipeline.sh start --goal "${parsed.opts.goal}" --pipeline ${parsed.opts.template} --skip-gates\n`,
+        `  shipwright pipeline start --goal "${parsed.opts.goal}" --pipeline ${parsed.opts.template} --skip-gates\n`,
       );
     }
     return 0;

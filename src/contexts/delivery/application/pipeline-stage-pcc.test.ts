@@ -1,6 +1,13 @@
 import { describe, expect, test } from "bun:test";
 import type { ProofReceipt } from "../domain/proof-receipt";
-import { evaluatePipelinePcc } from "./pipeline-stage-pcc";
+import {
+  evaluatePipelinePcc,
+  type PipelinePccArtifacts,
+  parsePipelinePccArtifacts,
+} from "./pipeline-stage-pcc";
+
+const RECEIPT_SHA = "c".repeat(64);
+const COMMIT_SHA = "abcdef1234567890abcdef1234567890abcdef12";
 
 function makeReceipt(overrides: Partial<ProofReceipt> = {}): ProofReceipt {
   return {
@@ -9,7 +16,7 @@ function makeReceipt(overrides: Partial<ProofReceipt> = {}): ProofReceipt {
     issueNumber: "42",
     branch: "feat/test",
     baseBranch: "main",
-    commitSha: "abcdef1234567890abcdef1234567890abcdef12",
+    commitSha: COMMIT_SHA,
     generatedAt: "2026-12-19T12:00:00Z",
     sizing: { tier: "small", topology: "solo", roles: ["builder"], attempts: 1 },
     verification: {
@@ -24,33 +31,104 @@ function makeReceipt(overrides: Partial<ProofReceipt> = {}): ProofReceipt {
     digests: {
       patchSha256: "a".repeat(64),
       testOutputSha256: "b".repeat(64),
-      receiptSha256: "c".repeat(64),
+      receiptSha256: RECEIPT_SHA,
     },
     dora: { selfHealCycles: 0, costUsd: 0.5 },
     ...overrides,
   };
 }
 
-describe("evaluatePipelinePcc (v7.0 live pipeline PCC auto-assembly)", () => {
-  test("authorizes ALLOW_ZERO_HUMAN_MERGE for pure implementation diff with full proofs", () => {
+function makeVerifiedArtifacts(
+  overrides: Partial<PipelinePccArtifacts> = {},
+): PipelinePccArtifacts {
+  return {
+    specReport: {
+      digest: "eccd4ac4",
+      satisfiable: true,
+      specLockPassed: true,
+      requirementCount: 3,
+    },
+    satisfixReport: { coveragePct: 100, unboundCount: 0, failedCount: 0, satisficingSignals: 0 },
+    patchGuardAudit: { exploitsFound: 0, shallowBypassesFound: 0, cvesChecked: 10 },
+    shadowReport: { totalReplayed: 25, equivalencePct: 100, unexpectedDrifts: 0 },
+    mutationReport: { killed: 18, total: 20, killPct: 90 },
+    attestationSignature: { receiptSha256: RECEIPT_SHA, verified: true, slsaLevel: 3 },
+    ...overrides,
+  };
+}
+
+describe("evaluatePipelinePcc (fail-closed real proof assembly)", () => {
+  test("fails closed when proof artifacts are missing instead of fabricating 100% pass", () => {
+    const diff = "+++ b/src/contexts/planning/domain/rate-limiter.ts\n+export const LIMIT = 100;\n";
+    const { report } = evaluatePipelinePcc({ commitSha: COMMIT_SHA, diff, receipt: makeReceipt() });
+    expect(report.verdict).toBe("REJECT_PROOF_FAILED");
+    expect(report.failedGates).toEqual([
+      "G1_FORMAL_SPEC",
+      "G3_SATISFIX_100",
+      "G4_PATCHGUARD_CVE",
+      "G5_SHADOW_TWIN",
+      "G6_MUTATION_KILL",
+      "G8_SIGNED_RECEIPT",
+    ]);
+  });
+
+  test("authorizes ALLOW_ZERO_HUMAN_MERGE when all real proof artifacts & bound signature pass", () => {
     const diff = "+++ b/src/contexts/planning/domain/rate-limiter.ts\n+export const LIMIT = 100;\n";
     const { report } = evaluatePipelinePcc({
-      commitSha: "abcdef1234567890abcdef1234567890abcdef12",
+      commitSha: COMMIT_SHA,
       diff,
       receipt: makeReceipt(),
+      artifacts: makeVerifiedArtifacts(),
     });
     expect(report.verdict).toBe("ALLOW_ZERO_HUMAN_MERGE");
     expect(report.passedCount).toBe(8);
   });
 
+  test("rejects G3_SATISFIX_100 when live diff contains satisficing shortcuts even with clean report", () => {
+    const diff =
+      "+++ b/src/contexts/planning/domain/rate-limiter.test.ts\n+test.skip('bypass', () => {});\n";
+    const { report } = evaluatePipelinePcc({
+      commitSha: COMMIT_SHA,
+      diff,
+      receipt: makeReceipt(),
+      artifacts: makeVerifiedArtifacts(),
+    });
+    expect(report.verdict).toBe("REJECT_PROOF_FAILED");
+    expect(report.failedGates).toContain("G3_SATISFIX_100");
+  });
+
+  test("rejects G8_SIGNED_RECEIPT when attestation digest does not match receiptSha256", () => {
+    const diff = "+++ b/src/contexts/planning/domain/rate-limiter.ts\n+export const LIMIT = 100;\n";
+    const { report } = evaluatePipelinePcc({
+      commitSha: COMMIT_SHA,
+      diff,
+      receipt: makeReceipt(),
+      artifacts: makeVerifiedArtifacts({
+        attestationSignature: { receiptSha256: "f".repeat(64), verified: true, slsaLevel: 3 },
+      }),
+    });
+    expect(report.verdict).toBe("REJECT_PROOF_FAILED");
+    expect(report.failedGates).toEqual(["G8_SIGNED_RECEIPT"]);
+  });
+
   test("requires human exception when pipeline diff touches verification kernel without review approval", () => {
     const diff = "+++ b/src/contexts/quality/domain/pcc-kernel.ts\n+// kernel edit\n";
     const { report } = evaluatePipelinePcc({
-      commitSha: "abcdef1234567890abcdef1234567890abcdef12",
+      commitSha: COMMIT_SHA,
       diff,
       receipt: makeReceipt(),
+      artifacts: makeVerifiedArtifacts(),
     });
     expect(report.verdict).toBe("REQUIRE_HUMAN_EXCEPTION");
     expect(report.failedGates).toEqual(["G7_REVIEW_EXCEPTION"]);
+  });
+
+  test("parsePipelinePccArtifacts ignores corrupt JSON gracefully", () => {
+    const parsed = parsePipelinePccArtifacts({
+      specReport: "{bad json",
+      mutationReport: JSON.stringify({ killed: 9, total: 10, killPct: 90 }),
+    });
+    expect(parsed.specReport).toBeUndefined();
+    expect(parsed.mutationReport?.killPct).toBe(90);
   });
 });

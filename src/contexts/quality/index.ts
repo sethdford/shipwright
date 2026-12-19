@@ -93,6 +93,7 @@ export {
   type SurvivalInput,
   type SurvivalSample,
 } from "./domain/code-survival";
+export { headerPath } from "./domain/diff-paths";
 export * from "./domain/diff-verify";
 export { type EvalResults, type EvalRun, parseEvalResults, scoreRuns } from "./domain/eval-results";
 export * from "./domain/evidence";

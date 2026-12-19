@@ -12,7 +12,11 @@ import {
 } from "../domain/proof-receipt";
 import type { planTeam } from "../domain/team-planner";
 import { resolveTeamPlan, type StageContext, type StageOutcome } from "./pipeline-stage-intake";
-import { evaluatePipelinePcc } from "./pipeline-stage-pcc";
+import {
+  evaluatePipelinePcc,
+  loadPccArtifacts,
+  type PipelinePccArtifacts,
+} from "./pipeline-stage-pcc";
 import { evaluatePipelineV6Governance, parseFormalProofArtifact } from "./pipeline-stage-v6";
 
 const splitCsv = (raw: string): string[] =>
@@ -162,18 +166,31 @@ function makeProofReceipt(input: ReceiptInputs): ProofReceipt {
 
 async function loadPrContext(state: PipelineState, ctx: StageContext) {
   const artDir = `${ctx.repoRoot}/.claude/pipeline-artifacts`;
-  const [headRes, diff, planRes, reviewRes, proofRes, testRes, riskRes, formalRes] =
+  const read = (p: string) => ctx.ports.artifacts.read(p);
+  const [headRes, diff, planRes, reviewRes, proofRes, testRes, riskRes, formalRes, pccArtifacts] =
     await Promise.all([
       ctx.ports.git.headSha(ctx.repoRoot),
       ctx.ports.git.diffText ? ctx.ports.git.diffText(ctx.repoRoot, state.baseBranch) : "",
-      ctx.ports.artifacts.read(`${artDir}/plan.md`),
-      ctx.ports.artifacts.read(`${artDir}/review.md`),
-      ctx.ports.artifacts.read(`${artDir}/proof-section.md`),
-      ctx.ports.artifacts.read(`${artDir}/test-results.log`),
-      ctx.ports.artifacts.read(`${artDir}/merge-risk.json`),
-      ctx.ports.artifacts.read(`${artDir}/formal-proof.json`),
+      read(`${artDir}/plan.md`),
+      read(`${artDir}/review.md`),
+      read(`${artDir}/proof-section.md`),
+      read(`${artDir}/test-results.log`),
+      read(`${artDir}/merge-risk.json`),
+      read(`${artDir}/formal-proof.json`),
+      loadPccArtifacts(artDir, read),
     ]);
-  return { artDir, headRes, diff, planRes, reviewRes, proofRes, testRes, riskRes, formalRes };
+  return {
+    artDir,
+    headRes,
+    diff,
+    planRes,
+    reviewRes,
+    proofRes,
+    testRes,
+    riskRes,
+    formalRes,
+    pccArtifacts,
+  };
 }
 
 async function writeReceiptArtifacts(
@@ -181,11 +198,14 @@ async function writeReceiptArtifacts(
   commitSha: string,
   diff: string,
   receipt: ProofReceipt,
+  artifacts: PipelinePccArtifacts,
   ctx: StageContext,
 ): Promise<void> {
   await ctx.ports.artifacts.write(`${artDir}/proof-receipt.json`, JSON.stringify(receipt, null, 2));
-  const pcc = evaluatePipelinePcc({ commitSha, diff, receipt });
+  const pcc = evaluatePipelinePcc({ commitSha, diff, receipt, artifacts });
+  await ctx.ports.artifacts.write(`${artDir}/pcc-bundle.json`, JSON.stringify(pcc.bundle, null, 2));
   await ctx.ports.artifacts.write(`${artDir}/pcc-report.json`, JSON.stringify(pcc.report, null, 2));
+  ctx.emit(`  PCC: ${pcc.report.verdict} (${pcc.report.passedCount}/${pcc.report.totalGates})`);
 }
 
 async function buildReceiptAndPrBody(
@@ -193,35 +213,32 @@ async function buildReceiptAndPrBody(
   branch: string,
   ctx: StageContext,
 ): Promise<string> {
-  const loaded = await loadPrContext(state, ctx);
+  const l = await loadPrContext(state, ctx);
   const team = resolveTeamPlan(state, ctx);
-  const verdict = loaded.reviewRes.ok ? parseReviewVerdict(loaded.reviewRes.value) : null;
-  const commitSha = loaded.headRes.ok ? loaded.headRes.value : "";
+  const verdict = l.reviewRes.ok ? parseReviewVerdict(l.reviewRes.value) : null;
+  const commitSha = l.headRes.ok ? l.headRes.value : "";
   const receipt = makeProofReceipt({
     state,
     branch,
     commitSha,
-    diff: loaded.diff,
-    testLog: loaded.testRes.ok ? loaded.testRes.value : "",
+    diff: l.diff,
+    testLog: l.testRes.ok ? l.testRes.value : "",
     team,
-    integrity: auditDiffIntegrity(loaded.diff),
+    integrity: auditDiffIntegrity(l.diff),
     reviewApproved: state.reviewApproved || verdict?.approved === true,
-    mergeRisk: loaded.riskRes.ok ? parseMergeRiskJson(loaded.riskRes.value) : undefined,
-    formalProof: loaded.formalRes.ok ? parseFormalProofArtifact(loaded.formalRes.value) : undefined,
+    mergeRisk: l.riskRes.ok ? parseMergeRiskJson(l.riskRes.value) : undefined,
+    formalProof: l.formalRes.ok ? parseFormalProofArtifact(l.formalRes.value) : undefined,
     ctx,
   });
-  await writeReceiptArtifacts(loaded.artDir, commitSha, loaded.diff, receipt, ctx);
-  const planSummary = loaded.planRes.ok
-    ? loaded.planRes.value.split("\n").slice(0, 12).join("\n")
-    : "";
+  await writeReceiptArtifacts(l.artDir, commitSha, l.diff, receipt, l.pccArtifacts, ctx);
   return renderPrBodyWithProof({
     goal: state.goal,
     issueNumber: state.issueNumber,
-    planSummary,
+    planSummary: l.planRes.ok ? l.planRes.value.split("\n").slice(0, 12).join("\n") : "",
     teamPlan: team,
     receipt,
     reviewSummary: verdict?.summary ?? "Review completed.",
-    appProofSection: loaded.proofRes.ok ? loaded.proofRes.value : "",
+    appProofSection: l.proofRes.ok ? l.proofRes.value : "",
   });
 }
 
