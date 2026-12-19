@@ -7243,3 +7243,8 @@
 {"ts":"2026-12-19T08:04:06Z","ts_epoch":1797667446,"type":"strategic.issue_created","title":"Extract interventions, machines, logs and alerts routes from dashboard/server.ts into dashboard/routes/","priority":"P1","complexity":"standard"}
 {"ts":"2026-12-19T08:04:06Z","ts_epoch":1797667446,"type":"strategic.cycle_complete","issues_created":3,"issues_skipped":0}
 {"ts":"2026-12-19T12:03:58Z","ts_epoch":1797681838,"type":"hygiene_platform_refactor","hardcoded":34,"fallback":68,"todo":37}
+{"ts":"2026-12-19T16:03:02Z","ts_epoch":1797696182,"type":"hygiene_platform_refactor","hardcoded":34,"fallback":68,"todo":37}
+{"ts":"2026-12-19T16:03:51Z","ts_epoch":1797696231,"type":"strategic.issue_created","title":"Make the build-loop blast-radius guard fail closed on out-of-scope churn, not just deletions","priority":"P2","complexity":"standard"}
+{"ts":"2026-12-19T16:03:56Z","ts_epoch":1797696236,"type":"strategic.issue_created","title":"Enforce reviewer and judge model-family decorrelation in the TypeScript router with a hard error","priority":"P2","complexity":"standard"}
+{"ts":"2026-12-19T16:04:00Z","ts_epoch":1797696240,"type":"strategic.issue_created","title":"Replace the prompt-injection phrase regex with structural turn isolation in the AgentRunner port","priority":"P2","complexity":"full"}
+{"ts":"2026-12-19T16:04:00Z","ts_epoch":1797696240,"type":"strategic.cycle_complete","issues_created":3,"issues_skipped":0}
