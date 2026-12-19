@@ -1,9 +1,8 @@
 // Settled-outcome aggregation and state merging for emergency brake engage and release.
 
 import type * as api from "../core/api";
-import { pausedRuns } from "./modal";
-import { toast } from "./ui/toast";
 import {
+  type Engaged,
   ended_,
   getEngaged,
   holds,
@@ -13,7 +12,6 @@ import {
   save,
   snap,
   sync,
-  type Engaged,
 } from "./brake-state";
 import {
   formatEngageSuccessToast,
@@ -21,6 +19,8 @@ import {
   jobProblem,
   showAlert,
 } from "./brake-ui";
+import { pausedRuns } from "./modal";
+import { toast } from "./ui/toast";
 
 export type IntakeRes = PromiseSettledResult<{
   ok: boolean;
@@ -186,7 +186,7 @@ function collectReleaseOutcomes(e: Engaged, intake: RunRes, results: RunRes[]) {
     );
     acc.details.push(`intake: ${String(intake.reason)}`);
   }
-  results.forEach((r, i) => classifyReleaseRun(e.issues[i], r, acc));
+  results.forEach((r, i) => { classifyReleaseRun(e.issues[i], r, acc); });
   return acc;
 }
 

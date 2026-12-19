@@ -1,8 +1,8 @@
 // Agents tab - agent cards grid with intervention controls
 
+import { confirmAbort, openInterventionModal, pausedRuns, sendRunAction } from "../components/modal";
 import { escapeHtml, formatDuration } from "../core/helpers";
 import { icon } from "../design/icons";
-import { openInterventionModal, confirmAbort, pausedRuns, sendRunAction } from "../components/modal";
 import type { FleetState, View } from "../types/api";
 
 function renderAgentCard(p: FleetState["pipelines"][number]): string {

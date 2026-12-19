@@ -1,7 +1,7 @@
 // WebSocket connection with automatic reconnection, stale data indicator, offline resilience
 
-import { store } from "./state";
 import type { FleetState } from "../types/api";
+import { store } from "./state";
 
 let ws: WebSocket | null = null;
 let reconnectDelay = 1000;

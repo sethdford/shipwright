@@ -1,8 +1,8 @@
 // @vitest-environment node
 // Real processes, no tmux. Each run's root is a pipeline as the daemon starts it,
 // `bash …/sw-pipeline.sh start --issue 7`, whose script body is the test's process tree.
-import { describe, it, expect, afterEach, afterAll, vi } from "vitest";
-import { spawn, execFileSync, type ChildProcess } from "node:child_process";
+
+import { type ChildProcess, execFileSync, spawn } from "node:child_process";
 import {
   existsSync,
   mkdirSync,
@@ -12,6 +12,7 @@ import {
 } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { afterAll, afterEach, describe, expect, it, vi } from "vitest";
 import {
   isPipelineFor,
   parsePsTable,
@@ -724,8 +725,10 @@ describe("pauseTrees, resumeTrees and stopTrees on real process trees", () => {
     await waitGone([gone]);
     // A stale snapshot still lists the dead child: signalling it gets ESRCH.
     let first = true;
-    const snap = async () =>
-      first ? ((first = false), real) : readProcessTable();
+    const snap = async () => {
+      if (first) { first = false; return real; }
+      return readProcessTable();
+    };
     const [r] = await pauseTrees(job(root, startedAt), snap);
     expect(r.failed).toEqual([]);
     expect(r.signalled).not.toContain(gone);

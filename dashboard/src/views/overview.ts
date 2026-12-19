@@ -22,8 +22,8 @@ function setCountValue(id: string, value: number, suffix: string, durationMs: nu
 }
 
 function renderStats(data: FleetState): void {
-  const d = data.daemon || ({} as any);
-  const m = data.metrics || ({} as any);
+  const d: Partial<FleetState["daemon"]> = data.daemon ?? {};
+  const m: Partial<FleetState["metrics"]> = data.metrics ?? {};
   const firstRender = store.get("firstRender");
   const statusEl = document.getElementById("stat-status");
   const statusDot = document.getElementById("status-dot");
@@ -199,8 +199,8 @@ function setResourceBar(
 }
 
 function renderResources(data: FleetState): void {
-  const s = data.scale || ({} as any);
-  const m = data.metrics || ({} as any);
+  const s: Partial<FleetState["scale"]> = data.scale ?? {};
+  const m: Partial<FleetState["metrics"]> = data.metrics ?? {};
   const active = data.pipelines?.length ?? 0;
   const cores = m.cpuCores || s.cpuCores || 0;
   const maxByCpu = s.maxByCpu ?? null;

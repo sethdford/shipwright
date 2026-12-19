@@ -88,7 +88,8 @@ function aggregateMetricsEvents(events: readonly DaemonEvent[], nowEpoch: number
       if (bucket) bucket[ok ? "completed" : "failed"]++;
     }
     if (e.type === "stage.completed" && e.stage) {
-      (stageDurations[e.stage] ??= []).push(e.duration_s || 0);
+      if (!stageDurations[e.stage]) stageDurations[e.stage] = [];
+      stageDurations[e.stage].push(e.duration_s || 0);
     }
   }
   return { completed, failed, totalDuration, completedLast24h, stageDurations, dailyMap };
@@ -158,7 +159,8 @@ export function computeTimeline(
   const issueEvents: Record<number, DaemonEvent[]> = {};
   for (const e of events) {
     if (!e.issue || e.issue <= 0 || (e.ts_epoch || 0) < cutoff) continue;
-    (issueEvents[e.issue] ??= []).push(e);
+    if (!issueEvents[e.issue]) issueEvents[e.issue] = [];
+    issueEvents[e.issue].push(e);
     if (e.type === "pipeline.completed" && !titleMap[e.issue]) {
       titleMap[e.issue] = (e.title as string) || "";
     }

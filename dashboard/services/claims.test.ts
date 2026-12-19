@@ -1,6 +1,6 @@
 import { readFileSync } from "fs";
 import { join } from "path";
-import { describe, it, expect, vi, beforeEach } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vitest";
 
 // Any real subprocess call from the modules under test is a bug: fail loudly.
 vi.mock("child_process", () => {
@@ -16,19 +16,19 @@ vi.mock("child_process", () => {
 });
 
 import {
+  type CommandRunner,
   handleClaim,
   handleClaimRelease,
-  releaseStaleClaims,
-  parseIssueNumber,
   isValidMachineName,
   isValidRepo,
-  type CommandRunner,
+  parseIssueNumber,
+  releaseStaleClaims,
 } from "./claims";
 import {
-  validateMachineFields,
-  sshArgv,
   isSignalablePid,
   signalPid,
+  sshArgv,
+  validateMachineFields,
 } from "./subprocess-guards";
 
 /** Minimal POSIX-ish word splitter for the old shell command strings. */

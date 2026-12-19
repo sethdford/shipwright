@@ -119,6 +119,7 @@ export interface HarnessPorts {
   readonly a2a?: import("../contexts/integrations").A2AClientPort;
   readonly twin?: import("../contexts/delivery").TwinRuntimePort;
   readonly browserProbe?: import("../contexts/quality").BrowserHttpProbePort;
+  readonly selfPlayEvaluator?: import("../contexts/learning").SelfPlayEvaluator;
 }
 
 function frontierPorts(ports: HarnessPorts) {
@@ -134,6 +135,7 @@ function frontierPorts(ports: HarnessPorts) {
     a2a: given(ports.a2a, "a2a ports"),
     twin: given(ports.twin, "twin runtime"),
     browserProbe: given(ports.browserProbe, "browser HTTP probe"),
+    selfPlayEvaluator: given(ports.selfPlayEvaluator, "self-play evaluator"),
   };
 }
 

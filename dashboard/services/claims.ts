@@ -1,6 +1,6 @@
 // Label-based claim coordination (/api/claim, /api/claim/release, stale-claim reaper).
 // Inputs are validated at the boundary and subprocesses use argv arrays (execFileSync), never shells.
-import { execFileSync, type ExecFileSyncOptions } from "child_process";
+import { type ExecFileSyncOptions, execFileSync } from "child_process";
 
 export const MACHINE_NAME_RE = /^[A-Za-z0-9._-]{1,64}$/;
 export const REPO_RE = /^[A-Za-z0-9_.-]+\/[A-Za-z0-9_.-]+$/;

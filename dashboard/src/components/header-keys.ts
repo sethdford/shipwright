@@ -65,7 +65,7 @@ function openRow(): boolean {
   return true;
 }
 
-function escape(): void {
+function handleEscape(): void {
   const menu = document.getElementById("user-dropdown");
   if (menu && !menu.hidden) {
     menu.hidden = true;
@@ -107,7 +107,7 @@ export function setupPaletteAndKeys(cycleTheme: () => void): void {
     showShortcuts,
     moveRow,
     openRow,
-    escape,
+    escape: handleEscape,
     isBlocked: anyDialogOpen,
   });
   document.addEventListener("keydown", onKey);

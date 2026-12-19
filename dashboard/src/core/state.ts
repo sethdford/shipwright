@@ -1,17 +1,18 @@
 // Global state store with typed subscriptions
 
 import type {
-  FleetState,
-  TabId,
-  PipelineDetail,
-  InsightsData,
-  MetricsData,
-  MachineInfo,
-  JoinToken,
-  DaemonConfig,
   AlertInfo,
-  TeamData,
+  CostBreakdown,
+  DaemonConfig,
+  FleetState,
+  InsightsData,
+  JoinToken,
+  MachineInfo,
+  MetricsData,
+  PipelineDetail,
+  TabId,
   TeamActivityEvent,
+  TeamData,
   UserInfo,
 } from "../types/api";
 
@@ -32,7 +33,7 @@ export interface AppState {
   insightsCache: InsightsData | null;
   machinesCache: MachineInfo[] | null;
   joinTokensCache: JoinToken[] | null;
-  costBreakdownCache: Record<string, unknown> | null;
+  costBreakdownCache: CostBreakdown | null;
   alertsCache: AlertInfo[] | null;
   alertDismissed: boolean;
   teamCache: TeamData | null;
@@ -75,11 +76,16 @@ type Listener<K extends keyof AppState> = (
   value: AppState[K],
   prev: AppState[K],
 ) => void;
+type UnknownListener = (value: unknown, prev: unknown) => void;
 type AnyListener = (state: AppState) => void;
+
+function assignStateKey<K extends keyof AppState>(target: AppState, key: K, value: AppState[K]): void {
+  target[key] = value;
+}
 
 class Store {
   private state: AppState;
-  private listeners: Map<keyof AppState, Set<Listener<any>>> = new Map();
+  private listeners: Map<keyof AppState, Set<UnknownListener>> = new Map();
   private globalListeners: Set<AnyListener> = new Set();
 
   constructor() {
@@ -100,9 +106,9 @@ class Store {
     this.state = { ...this.state, [key]: value };
     const keyListeners = this.listeners.get(key);
     if (keyListeners) {
-      keyListeners.forEach((fn) => fn(value, prev));
+      keyListeners.forEach((fn) => { fn(value, prev); });
     }
-    this.globalListeners.forEach((fn) => fn(this.state));
+    this.globalListeners.forEach((fn) => { fn(this.state); });
   }
 
   update(partial: Partial<AppState>): void {
@@ -112,7 +118,7 @@ class Store {
     const nextState = { ...this.state };
     for (const key of keys) {
       if (nextState[key] !== partial[key]) {
-        (nextState as any)[key] = partial[key];
+        assignStateKey(nextState, key, partial[key] as AppState[typeof key]);
         changed = true;
       }
     }
@@ -122,20 +128,23 @@ class Store {
       if (prevState[key] !== this.state[key]) {
         const keyListeners = this.listeners.get(key);
         if (keyListeners) {
-          keyListeners.forEach((fn) => fn(this.state[key], prevState[key]));
+          keyListeners.forEach((fn) => { fn(this.state[key], prevState[key]); });
         }
       }
     }
-    this.globalListeners.forEach((fn) => fn(this.state));
+    this.globalListeners.forEach((fn) => { fn(this.state); });
   }
 
   subscribe<K extends keyof AppState>(key: K, fn: Listener<K>): () => void {
-    if (!this.listeners.has(key)) {
-      this.listeners.set(key, new Set());
+    let set = this.listeners.get(key);
+    if (!set) {
+      set = new Set();
+      this.listeners.set(key, set);
     }
-    this.listeners.get(key)!.add(fn);
+    const wrapped: UnknownListener = (v, p) => fn(v as AppState[K], p as AppState[K]);
+    set.add(wrapped);
     return () => {
-      this.listeners.get(key)?.delete(fn);
+      this.listeners.get(key)?.delete(wrapped);
     };
   }
 

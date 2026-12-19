@@ -1,6 +1,6 @@
-import { describe, it, expect } from "vitest";
-import { renderPipelineSVG, renderDoraGrades } from "./pipeline-rail";
+import { describe, expect, it } from "vitest";
 import type { PipelineInfo } from "../../types/api";
+import { renderDoraGrades, renderPipelineSVG } from "./pipeline-rail";
 
 describe("renderPipelineSVG", () => {
   it("renders SVG for an empty pipeline", () => {

@@ -12,20 +12,20 @@
 //   SW_DASHBOARD_ORIGINS): DNS rebinding gets 421. WebSocket upgrades from a foreign Origin get 403.
 
 import { createHash, timingSafeEqual } from "node:crypto";
-import { mutableResponse } from "./security-headers";
 import {
+  type GuardConfig,
   isFleetRoute,
   isLoopbackHost,
   LOOPBACK_HOSTNAMES,
-  type GuardConfig,
 } from "./request-guard-config";
+import { mutableResponse } from "./security-headers";
 
 export {
+  type GuardConfig,
   isFleetRoute,
   isLoopbackHost,
   loadGuardConfig,
   readFleetToken,
-  type GuardConfig,
 } from "./request-guard-config";
 
 export const TOKEN_HEADER = "x-shipwright-token";

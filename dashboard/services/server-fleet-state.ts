@@ -56,7 +56,7 @@ export function readFileOr(filePath: string, fallback: string): string {
 }
 
 export function stripAnsi(content: string): string {
-  return content.replace(/\x1b\[[0-9;]*m/g, "");
+  return content.replace(new RegExp(`${String.fromCharCode(27)}\\[[0-9;]*m`, "g"), "");
 }
 
 function readLegacyJsonlEvents(eventsFile: string, limit: number): DaemonEvent[] {

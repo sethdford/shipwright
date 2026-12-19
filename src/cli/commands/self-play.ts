@@ -1,6 +1,5 @@
 import { runSelfPlay } from "../../contexts/learning";
 import type { Command } from "../command";
-import { buildGroundedSelfPlayEvaluator } from "./self-play-evaluator";
 
 export const selfPlayCommand: Command = {
   name: "self-play",
@@ -13,7 +12,7 @@ export const selfPlayCommand: Command = {
     return runSelfPlay(
       args,
       {
-        evaluate: buildGroundedSelfPlayEvaluator(ctx),
+        evaluate: ctx.selfPlayEvaluator(),
         workspace: ctx.workspace(),
       },
       ctx.io,

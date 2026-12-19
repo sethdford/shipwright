@@ -1,14 +1,15 @@
 /**
- * Grounded SAGE self-play verifier wiring (CLI composition root).
- * Connects SAGE rounds to REAL executable engines across bounded contexts:
+ * Grounded SAGE self-play verifier adapter (`src/adapters/learning/`).
+ * Connects SAGE rounds to real executable engines across bounded contexts:
  * - governance/security -> RefineAct runtime automaton (verifyAgentAction)
  * - quality -> live Z3 SMT solver (runSynthesizedProof)
- * - delivery -> live loopback HTTP Production-Twin (ctx.twin().executeReplay)
+ * - delivery -> live loopback HTTP Production-Twin (twin().executeReplay)
  */
 import {
   DEFAULT_TWIN_MANIFEST,
   evaluateReplayOutcomes,
   type TwinManifest,
+  type TwinRuntimePort,
 } from "../../contexts/delivery";
 import {
   type AgentToolAction,
@@ -21,7 +22,12 @@ import type {
   SelfPlayEvaluator,
 } from "../../contexts/learning";
 import { runSynthesizedProof } from "../../contexts/quality";
-import type { CommandContext } from "../command";
+import type { WorkspaceStore } from "../../shared/kernel/ports";
+
+export interface GroundedSelfPlayDeps {
+  readonly workspace: () => WorkspaceStore;
+  readonly twin: () => TwinRuntimePort;
+}
 
 function evaluateGovernanceChallenge(ch: SelfPlayChallenge): SelfPlayEvaluation {
   const sig = ch.failureSignature;
@@ -96,9 +102,9 @@ function qualityFixtureFor(sig: string): { readonly expectProved: boolean; reado
 async function evaluateQualityChallenge(
   ch: SelfPlayChallenge,
   round: number,
-  ctx: CommandContext,
+  deps: GroundedSelfPlayDeps,
 ): Promise<SelfPlayEvaluation> {
-  const ws = ctx.workspace();
+  const ws = deps.workspace();
   const fixture = qualityFixtureFor(ch.failureSignature);
   const tmpPath = `${ws.home}/.shipwright/self-play-scratch/sage-r${round}-${ch.difficulty}.ts`;
   await ws.writeText(tmpPath, fixture.code);
@@ -133,7 +139,7 @@ async function evaluateQualityChallenge(
 
 async function evaluateDeliveryChallenge(
   ch: SelfPlayChallenge,
-  ctx: CommandContext,
+  deps: GroundedSelfPlayDeps,
 ): Promise<SelfPlayEvaluation> {
   const chaosRate = Math.min(0.5, Math.round(ch.difficulty * 3) / 100);
   const manifest: TwinManifest = {
@@ -141,7 +147,7 @@ async function evaluateDeliveryChallenge(
     name: `sage-twin-d${ch.difficulty}`,
     faults: DEFAULT_TWIN_MANIFEST.faults.map((f) => ({ ...f, rate: chaosRate })),
   };
-  const exec = await ctx.twin().executeReplay(manifest);
+  const exec = await deps.twin().executeReplay(manifest);
   const report = evaluateReplayOutcomes(manifest, exec.outcomes, exec.postgresReachable);
   return {
     evidenceKind: "live-http-twin",
@@ -153,11 +159,11 @@ async function evaluateDeliveryChallenge(
   };
 }
 
-export function buildGroundedSelfPlayEvaluator(ctx: CommandContext): SelfPlayEvaluator {
+export function buildGroundedSelfPlayEvaluator(deps: GroundedSelfPlayDeps): SelfPlayEvaluator {
   return async (challenge, round) => {
     if (challenge.domain === "governance") return evaluateGovernanceChallenge(challenge);
     if (challenge.domain === "security") return evaluateSecurityChallenge(challenge);
-    if (challenge.domain === "quality") return evaluateQualityChallenge(challenge, round, ctx);
-    return evaluateDeliveryChallenge(challenge, ctx);
+    if (challenge.domain === "quality") return evaluateQualityChallenge(challenge, round, deps);
+    return evaluateDeliveryChallenge(challenge, deps);
   };
 }

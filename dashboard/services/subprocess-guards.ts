@@ -3,10 +3,10 @@
 // control). Every call uses execFileSync or spawn with an argv array — never a
 // shell string — and validates all inputs at the boundary (#8534, F12).
 import {
+  type ExecFileSyncOptions,
   execFile,
   execFileSync,
   spawn,
-  type ExecFileSyncOptions,
 } from "child_process";
 import {
   isValidShipwrightPath,
@@ -15,23 +15,14 @@ import {
   isValidWorkerCount,
   sshArgv,
 } from "./machine-validators";
-import { parsePsTable, type ProcInfo } from "./process-tree-matcher";
 import { createTreeOps } from "./process-tree";
+import { type ProcInfo, parsePsTable } from "./process-tree-matcher";
 import {
   formatGithubIssueSummary,
   parseWorktreeChangedFiles,
   parseWorktreeStat,
 } from "./worktree-parsers";
 
-export {
-  isPipelineFor,
-  parsePsTable,
-  processTree,
-  protectedPids,
-  rootRefusal,
-  type ProcInfo,
-} from "./process-tree-matcher";
-export type { TreeJob, TreeSignalResult } from "./process-tree";
 
 export {
   isSignalablePid,
@@ -40,12 +31,21 @@ export {
   isValidSshUser,
   isValidWorkerCount,
   SHIPWRIGHT_PATH_RE,
-  signalPid,
   SSH_HOST_RE,
   SSH_USER_RE,
+  signalPid,
   sshArgv,
   validateMachineFields,
 } from "./machine-validators";
+export type { TreeJob, TreeSignalResult } from "./process-tree";
+export {
+  isPipelineFor,
+  type ProcInfo,
+  parsePsTable,
+  processTree,
+  protectedPids,
+  rootRefusal,
+} from "./process-tree-matcher";
 
 export type ArgvRunner = (
   file: string,

@@ -1,22 +1,22 @@
 // Command palette (Cmd+K / Ctrl+K): a combobox over a listbox, with aria-activedescendant
 // so focus stays in the input. Lists destinations, runs by number or title, and actions.
 
-import { h } from "./ui/dom";
-import { kbd } from "./ui/kbd";
-import { openDialog } from "./ui/dialog";
 import {
-  filterCommands,
   type Command,
   type CommandKind,
+  filterCommands,
 } from "./command-palette-data";
+import { openDialog } from "./ui/dialog";
+import { h } from "./ui/dom";
+import { kbd } from "./ui/kbd";
 
 export {
   buildCommands,
-  filterCommands,
-  scoreMatch,
   type Command,
   type CommandContext,
   type CommandKind,
+  filterCommands,
+  scoreMatch,
 } from "./command-palette-data";
 
 const KIND_LABEL: Record<CommandKind, string> = {
@@ -38,7 +38,7 @@ function setActiveOption(
   index: number,
 ): void {
   const opts = list.querySelectorAll<HTMLElement>('[role="option"]');
-  opts.forEach((o, j) => o.setAttribute("aria-selected", String(j === index)));
+  opts.forEach((o, j) => { o.setAttribute("aria-selected", String(j === index)); });
   const active = opts[index];
   if (active) {
     input.setAttribute("aria-activedescendant", active.id);

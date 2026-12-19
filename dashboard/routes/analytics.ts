@@ -42,7 +42,8 @@ function buildStagePerformance(events: AnalyticsEvent[], period: number) {
   const data: Record<string, { d: number[]; c: number[]; f: number[]; s: number[] }> = {};
   for (const e of events) {
     if ((e.ts_epoch || 0) < cutoff || e.type !== "stage.completed" || !e.stage) continue;
-    const slot = (data[e.stage] ??= { d: [], c: [], f: [], s: [] });
+    if (!data[e.stage]) data[e.stage] = { d: [], c: [], f: [], s: [] };
+    const slot = data[e.stage];
     const dur = e.duration_s || 0;
     slot.d.push(dur);
     ((e.ts_epoch || 0) < halfCutoff ? slot.f : slot.s).push(dur);
@@ -73,7 +74,8 @@ function buildBottlenecks(events: AnalyticsEvent[]) {
   const stageDurs: Record<string, number[]> = {};
   for (const e of events) {
     if ((e.ts_epoch || 0) < cutoff || e.type !== "stage.completed" || !e.stage) continue;
-    (stageDurs[e.stage] ??= []).push(e.duration_s || 0);
+    if (!stageDurs[e.stage]) stageDurs[e.stage] = [];
+    stageDurs[e.stage].push(e.duration_s || 0);
   }
   const bottlenecks = Object.entries(stageDurs)
     .map(([stage, d]) => ({ stage, avgDuration: Math.round(d.reduce((a, b) => a + b, 0) / d.length), count: d.length }))

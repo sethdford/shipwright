@@ -1,4 +1,4 @@
-import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { store } from "../core/state";
 import type { FleetState } from "../types/api";
 
@@ -69,7 +69,7 @@ function cleanupOverviewDOM(): void {
     "machines-section",
     "machines-grid",
   ];
-  ids.forEach((id) => document.getElementById(id)?.remove());
+  ids.forEach((id) => { document.getElementById(id)?.remove(); });
 }
 
 function emptyFleetState(): FleetState {

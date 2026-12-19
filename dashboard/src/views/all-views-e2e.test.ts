@@ -1,9 +1,10 @@
 // Frontend E2E test: mounts real dashboard/public/index.html and exercises all 6 destinations,
 // header controls, breaker pill, DX Core 4 economics, 5 DORA cards, Run Detail ProofReceipt,
 // Agents + Fleet (#machines-tab-grid), Safety Audit Log, and Settings (with XSS escaping).
-import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
+
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { store } from "../core/state";
 import type { FleetState } from "../types/api";
 

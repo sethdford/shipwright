@@ -27,9 +27,9 @@ export function openDialog(target: string | HTMLDialogElement): HTMLDialogElemen
     dlg.addEventListener("click", (e) => {
       if (e.target === dlg && dlg.dataset.dismissable !== "false") dlg.close();
     });
-    dlg.querySelectorAll<HTMLElement>("[data-close]").forEach((btn) =>
-      btn.addEventListener("click", () => dlg.close()),
-    );
+    dlg.querySelectorAll<HTMLElement>("[data-close]").forEach((btn) => {
+      btn.addEventListener("click", () => dlg.close());
+    });
   }
   // A toast about an earlier action would read as this dialog's result.
   const t = document.getElementById("toast");

@@ -1,9 +1,9 @@
-import { describe, it, expect, vi } from "vitest";
+import { describe, expect, it, vi } from "vitest";
+import { button, isDisabled, setDisabled } from "./button";
+import { anyDialogOpen, confirmDialog, openDialog } from "./dialog";
 import { h, hydrateInitialHidden } from "./dom";
 import { pill, setPill } from "./pill";
-import { button, setDisabled, isDisabled } from "./button";
-import { confirmDialog, openDialog, anyDialogOpen } from "./dialog";
-import { errorState, emptyState, skeleton } from "./states";
+import { emptyState, errorState, skeleton } from "./states";
 import { setupTablist } from "./tabs";
 import { toast } from "./toast";
 

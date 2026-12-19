@@ -1,11 +1,12 @@
 // @vitest-environment node
-import { describe, it, expect, beforeAll, afterAll } from "vitest";
+
+import { type ChildProcess, spawn } from "node:child_process";
 import { mkdtempSync, readFileSync, rmSync } from "node:fs";
+import { type AddressInfo, createServer } from "node:net";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { spawn, type ChildProcess } from "node:child_process";
-import { createServer, type AddressInfo } from "node:net";
-import { DASHBOARD_CSP, INLINE_PAGE_CSP, htmlSecurityHeaders, inlinePageHeaders, withSecurityHeaders } from "./security-headers";
+import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { DASHBOARD_CSP, htmlSecurityHeaders, INLINE_PAGE_CSP, inlinePageHeaders, withSecurityHeaders } from "./security-headers";
 
 function directives(csp: string): Map<string, string> {
   return new Map(

@@ -22,7 +22,12 @@ import type {
   RepoModelPorts,
   RoutingPorts,
 } from "../contexts/intelligence";
-import type { MemoryCliPort, OptimizeStore, RetroStore } from "../contexts/learning";
+import type {
+  MemoryCliPort,
+  OptimizeStore,
+  RetroStore,
+  SelfPlayEvaluator,
+} from "../contexts/learning";
 import type { ObservabilityPorts } from "../contexts/observability";
 import type {
   DaemonPorts,
@@ -167,6 +172,8 @@ export interface CommandContext {
   readonly twin: () => TwinRuntimePort;
   /** Live behavioral/DOM HTTP probe with SHA-256 evidence digest for `shipwright proof browser`. */
   readonly browserProbe: () => BrowserHttpProbePort;
+  /** Grounded cross-context SAGE self-play evaluator for `shipwright self-play`. */
+  readonly selfPlayEvaluator: () => SelfPlayEvaluator;
 }
 
 /** Metadata is the single source for help text and docs/reference/cli.md. */

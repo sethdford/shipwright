@@ -1,7 +1,7 @@
 // Empty, error, offline and loading states (spec section 4.4). Copy names the action.
 
-import { h } from "./dom";
 import { button } from "./button";
+import { h } from "./dom";
 
 export function emptyState(title: string, action?: string): HTMLDivElement {
   return h("div", { class: "state state-empty" },

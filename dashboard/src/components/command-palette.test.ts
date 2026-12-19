@@ -1,14 +1,14 @@
-import { describe, it, expect, vi, beforeEach } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vitest";
+import { DESTINATIONS } from "../core/router";
+import type { FleetState } from "../types/api";
 import {
   buildCommands,
+  type Command,
+  type CommandContext,
   filterCommands,
   scoreMatch,
   setupCommandPalette,
-  type Command,
-  type CommandContext,
 } from "./command-palette";
-import { DESTINATIONS } from "../core/router";
-import type { FleetState } from "../types/api";
 
 function mount(html: string): void {
   const doc = new DOMParser().parseFromString(html, "text/html");

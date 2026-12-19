@@ -51,7 +51,7 @@ export function renderCostBreakdown(): void {
   if (!container) return;
   api
     .fetchCostBreakdown()
-    .then((data) => { store.set("costBreakdownCache", data as any); container.innerHTML = buildCostBreakdownHtml(data); })
+    .then((data) => { store.set("costBreakdownCache", data); container.innerHTML = buildCostBreakdownHtml(data); })
     .catch((err) => { container.innerHTML = `<div class="empty-state"><p>Failed to load: ${escapeHtml(String(err))}</p></div>`; });
 }
 

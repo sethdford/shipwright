@@ -1,6 +1,15 @@
 {
   "$schema": "https://biomejs.dev/schemas/2.6.11/schema.json",
-  "files": { "includes": ["src/**", "tools/**"] },
+  "files": {
+    "includes": [
+      "src/**",
+      "tools/**",
+      "dashboard/**",
+      "!dashboard/public/**",
+      "!dashboard/coverage/**",
+      "!dashboard/node_modules/**"
+    ]
+  },
   "formatter": {
     "enabled": true,
     "indentStyle": "space",
@@ -10,5 +19,11 @@
   "linter": { "enabled": true, "rules": { "preset": "recommended" } },
   "javascript": {
     "formatter": { "quoteStyle": "double", "semicolons": "always" }
-  }
+  },
+  "overrides": [
+    {
+      "includes": ["dashboard/**"],
+      "formatter": { "enabled": false }
+    }
+  ]
 }

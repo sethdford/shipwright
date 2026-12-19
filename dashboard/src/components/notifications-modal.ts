@@ -1,8 +1,8 @@
 // Notification settings dialog (opened from the account menu).
 
 import * as api from "../core/api";
-import { h } from "./ui/dom";
 import { confirmDialog, openDialog } from "./ui/dialog";
+import { h } from "./ui/dom";
 import { toast } from "./ui/toast";
 
 function getVal(id: string): string {

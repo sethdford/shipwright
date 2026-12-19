@@ -1,7 +1,7 @@
 // Process-tree membership tracking and in-memory frozen-leftover registry.
 
-import { signalPid, type Signal } from "./machine-validators";
-import { protectedPids, type ProcInfo } from "./process-tree-matcher";
+import { type Signal, signalPid } from "./machine-validators";
+import { type ProcInfo, protectedPids } from "./process-tree-matcher";
 
 export interface TreeSignalResult {
   pid: number;

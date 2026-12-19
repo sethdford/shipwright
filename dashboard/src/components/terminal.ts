@@ -61,8 +61,10 @@ export function renderAnsiToHtml(text: string): string {
   return state.result + "</span>".repeat(state.openSpans);
 }
 
+const ANSI_RE = new RegExp(`${String.fromCharCode(27)}\\[[0-9;]*m`, "g");
+
 export function stripAnsi(text: string): string {
-  return text.replace(/\x1b\[[0-9;]*m/g, "");
+  return text.replace(ANSI_RE, "");
 }
 
 export function renderLogViewer(content: string): string {

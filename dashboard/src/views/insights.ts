@@ -1,11 +1,11 @@
 // Insights tab - failure patterns, patrol findings, decision log, failure heatmap
 
-import { store } from "../core/state";
-import { escapeHtml, formatTime } from "../core/helpers";
-import { icon } from "../design/icons";
-import { loadAuditLogInto } from "./factory-panels";
 import * as api from "../core/api";
-import type { FleetState, View, InsightsData, FailurePattern, Decision, PatrolFinding, HeatmapData } from "../types/api";
+import { escapeHtml, formatTime } from "../core/helpers";
+import { store } from "../core/state";
+import { icon } from "../design/icons";
+import type { Decision, FailurePattern, FleetState, HeatmapData, InsightsData, PatrolFinding, View } from "../types/api";
+import { loadAuditLogInto } from "./factory-panels";
 
 function fetchInsightsData(): void {
   const cache = store.get("insightsCache");

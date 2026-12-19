@@ -1,22 +1,22 @@
 // Typed REST client for all dashboard API endpoints
 
 import type {
-  PipelineDetail,
-  MetricsData,
-  TimelineEntry,
-  MachineInfo,
-  JoinToken,
-  CostBreakdown,
-  ContextEfficiency,
-  DaemonConfig,
   AlertInfo,
-  InsightsData,
+  ContextEfficiency,
+  CostBreakdown,
+  DaemonConfig,
   HeatmapData,
-  TeamData,
-  TeamActivityEvent,
-  StagePerformance,
-  UserInfo,
+  InsightsData,
+  JoinToken,
+  MachineInfo,
+  MetricsData,
+  PipelineDetail,
   QualitySummary,
+  StagePerformance,
+  TeamActivityEvent,
+  TeamData,
+  TimelineEntry,
+  UserInfo,
 } from "../types/api";
 import type { BrakeResult, TreeSignal } from "../types/intervention";
 import { del, patch, post, request } from "./api-client";

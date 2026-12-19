@@ -2,12 +2,13 @@
 // Full-stack E2E verification of dashboard/server.ts against an isolated temp HOME
 // seeded with real SQLite durability.db, daemon-state.json, proof-receipt.json,
 // team-plan.md, merge-risk.json, memory patterns, machines, budget, and logs.
-import { describe, it, expect, beforeAll, afterAll } from "vitest";
+
+import { type ChildProcess, execFileSync, spawn } from "node:child_process";
 import { existsSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { type AddressInfo, createServer } from "node:net";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { spawn, execFileSync, type ChildProcess } from "node:child_process";
-import { createServer, type AddressInfo } from "node:net";
+import { afterAll, beforeAll, describe, expect, it } from "vitest";
 
 const home = mkdtempSync(join(tmpdir(), "sw-dash-e2e-"));
 const repoDir = join(home, "repo");

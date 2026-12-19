@@ -1,6 +1,7 @@
 import { join } from "node:path";
 import { CORS_HEADERS } from "../middleware/constants.js";
 import { createA2AStreamResponse, dispatchA2ARpc } from "../services/a2a-tasks.js";
+import { loadAutonomyV5Scorecard, loadBeyondFrontierV6Scorecard } from "../services/autonomy-scorecard.js";
 import { buildDashboardAgentCard, loadModelRoiSummary } from "../services/frontier.js";
 import { loadFrontierControlSummary } from "../services/frontier-control.js";
 import { ingestGitHubWebhook } from "../services/github-webhook-ingest.js";
@@ -11,7 +12,6 @@ import {
   validateHitlRequest,
 } from "../services/hitl-control.js";
 import { evaluateCanarySlo, ingestOtlpTraces } from "../services/otlp-ingest.js";
-import { loadAutonomyV5Scorecard, loadBeyondFrontierV6Scorecard } from "../services/autonomy-scorecard.js";
 import { describeDurabilityBackend } from "../services/postgres-durability-reader.js";
 import { parseWindowDays } from "../services/quality-sources.js";
 import { listSreIncidents, triggerSreIncident } from "../services/sre-triggers.js";

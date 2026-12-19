@@ -2,10 +2,10 @@
 // compute router, tournaments, acceptance tests, governance and lessons, trust boundary, cost.
 // Data: GET /api/quality (dashboard/services/quality.ts). Read-only.
 
-import { escapeHtml } from "../core/helpers";
 import * as api from "../core/api";
-import { mountFrontierStudio } from "./frontier-studio";
+import { escapeHtml } from "../core/helpers";
 import type { QualityEventGroup, QualityRow, QualitySummary, View } from "../types/api";
+import { mountFrontierStudio } from "./frontier-studio";
 
 type Cell = unknown;
 

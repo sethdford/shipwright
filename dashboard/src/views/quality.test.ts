@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { __test } from "./quality";
 import type { QualitySummary } from "../types/api";
+import { __test } from "./quality";
 
 const empty = (): QualitySummary => ({
   generatedAt: "2026-11-26T12:00:00Z",

@@ -1,9 +1,9 @@
 // 2026 Industry Metrics (DX Core 4 / Factory Economics), Cryptographic Proof Receipt,
 // Circuit-Breaker Pill, and Safety Audit Log panel renderers.
 
-import { escapeHtml, formatTime } from "../core/helpers";
+import { GLYPHS, setPill } from "../components/ui/pill";
 import * as api from "../core/api";
-import { setPill, GLYPHS } from "../components/ui/pill";
+import { escapeHtml, formatTime } from "../core/helpers";
 import type { BreakerSnapshot, FactoryEconomics, ProofReceipt } from "../types/api";
 
 /** Updates the global header breaker pill from real server circuit-breaker state. */

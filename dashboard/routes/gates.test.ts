@@ -64,7 +64,7 @@ describe("extracted dashboard route modules", () => {
       getDb: () => null,
     });
     expect(telRes?.status).toBe(200);
-    expect(((await telRes?.json()) as { available: boolean }).available).toBe(false);
+    expect(((await telRes?.json()) as { available?: boolean } | undefined)?.available).toBe(false);
 
     const memRes = handleMemoryAndPatrolRoute("/api/memory/patterns", {
       memoryDir: home,
@@ -72,6 +72,6 @@ describe("extracted dashboard route modules", () => {
       readEvents: () => [],
     });
     expect(memRes?.status).toBe(200);
-    expect(((await memRes?.json()) as { patterns: unknown[] }).patterns).toHaveLength(1);
+    expect(((await memRes?.json()) as { patterns?: unknown[] } | undefined)?.patterns).toHaveLength(1);
   });
 });

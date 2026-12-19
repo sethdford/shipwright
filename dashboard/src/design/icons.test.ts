@@ -1,6 +1,6 @@
-import { describe, it, expect } from "vitest";
-import { icon, iconNames } from "./icons";
+import { describe, expect, it } from "vitest";
 import type { IconName } from "./icons";
+import { icon, iconNames } from "./icons";
 
 describe("Icons", () => {
   describe("iconNames", () => {

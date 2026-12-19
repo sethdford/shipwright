@@ -1,7 +1,7 @@
 // Cross-tab state, Web Locks serialization, and pure formatting helpers for the emergency brake.
 
-import { toast } from "./ui/toast";
 import { pausedRuns } from "./modal";
+import { toast } from "./ui/toast";
 
 export interface Hooks {
   /** Whether the live feed is current, so the dialog can state the running count. */

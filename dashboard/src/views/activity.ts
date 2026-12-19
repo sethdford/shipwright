@@ -1,6 +1,6 @@
 // Activity tab - filterable event feed with pagination
 
-import { store } from "../core/state";
+import * as api from "../core/api";
 import {
   escapeHtml,
   formatDuration,
@@ -8,10 +8,10 @@ import {
   getBadgeClass,
   getTypeShort,
 } from "../core/helpers";
+import { store } from "../core/state";
 import { icon } from "../design/icons";
-import { loadAuditLogInto } from "./factory-panels";
-import * as api from "../core/api";
 import type { FleetState, View } from "../types/api";
+import { loadAuditLogInto } from "./factory-panels";
 
 function setupActivityFilters(): void {
   const bar = document.getElementById("activity-filters");
@@ -20,7 +20,7 @@ function setupActivityFilters(): void {
     bar.querySelectorAll(".filter-chip").forEach((chip) => {
       chip.addEventListener("click", () => {
         store.set("activityFilter", chip.getAttribute("data-filter") || "all");
-        bar.querySelectorAll(".filter-chip").forEach((s) => s.classList.remove("active"));
+        bar.querySelectorAll(".filter-chip").forEach((s) => { s.classList.remove("active"); });
         chip.classList.add("active");
         renderActivityTimeline();
       });
