@@ -1,13 +1,14 @@
 /** CLI command for `shipwright memory`. */
-import { renderMemoryHelp, runMemory } from "../../contexts/learning";
+import { renderMemoryHelp, runExpGraphCommand, runMemory } from "../../contexts/learning";
 import type { Command } from "../command";
 
 export const memoryCommand: Command = {
   name: "memory",
   aliases: [],
-  summary: "Persistent repo & cross-repo learning, patterns, and stage context injection",
-  usage: renderMemoryHelp("5.0.0").trimEnd(),
+  summary: "Persistent repo & cross-repo learning, patterns, ExpGraph (v9.0), and stage injection",
+  usage: renderMemoryHelp("9.0.0").trimEnd(),
   async run(args, ctx) {
+    if (args[0] === "graph") return runExpGraphCommand(args.slice(1), ctx.workspace(), ctx.io);
     const outcome = await runMemory(args, ctx.memory(), ctx.version);
     if (outcome.stdout) ctx.io.out(outcome.stdout.replace(/\n$/, ""));
     if (outcome.stderr) ctx.io.err(outcome.stderr.replace(/\n$/, ""));

@@ -54,8 +54,44 @@ function parseFuzzArgs(args: readonly string[]): {
   return { sub, kind, iterations, seed, json };
 }
 
+async function recordFuzzTelemetry(
+  ws:
+    | {
+        readonly home: string;
+        readText(p: string): Promise<string | null>;
+        writeText(p: string, c: string): Promise<void>;
+      }
+    | undefined,
+  crashes: number,
+): Promise<void> {
+  if (!ws) return;
+  const path = `${ws.home}/.shipwright/v9-telemetry.json`;
+  let prev: Record<string, unknown> = {};
+  try {
+    const raw = await ws.readText(path);
+    if (raw) prev = JSON.parse(raw) as Record<string, unknown>;
+  } catch {
+    prev = {};
+  }
+  const next = {
+    ...prev,
+    fuzzRuns: (Number(prev.fuzzRuns ?? 0) || 0) + 1,
+    crashesMinimized: (Number(prev.crashesMinimized ?? 0) || 0) + crashes,
+    lastUpdatedAt: new Date().toISOString(),
+  };
+  await ws.writeText(path, `${JSON.stringify(next, null, 2)}\n`).catch(() => {});
+}
+
 /** Runs `shipwright fuzz <corpus|self-test>` deterministically. */
-export async function runFuzzCommand(args: readonly string[], io: FuzzIO): Promise<number> {
+export async function runFuzzCommand(
+  args: readonly string[],
+  io: FuzzIO,
+  ws?: {
+    readonly home: string;
+    readText(p: string): Promise<string | null>;
+    writeText(p: string, c: string): Promise<void>;
+  },
+): Promise<number> {
   const opts = parseFuzzArgs(args);
   if (opts.sub === "help" || opts.sub === "--help" || opts.sub === "-h") {
     io.out(`${HELP_TEXT}\n`);
@@ -63,6 +99,7 @@ export async function runFuzzCommand(args: readonly string[], io: FuzzIO): Promi
   }
   if (opts.sub === "corpus") {
     const corpus = generateFuzzCorpus(opts.kind, opts.iterations, opts.seed);
+    await recordFuzzTelemetry(ws, 0);
     const payload = { schema: 1, kind: opts.kind, seed: opts.seed, count: corpus.length, corpus };
     io.out(
       opts.json
@@ -80,6 +117,7 @@ export async function runFuzzCommand(args: readonly string[], io: FuzzIO): Promi
       },
       { kind: opts.kind, iterations: opts.iterations, seed: opts.seed },
     );
+    await recordFuzzTelemetry(ws, report.uniqueCrashes);
     const regression = report.findings[0]
       ? emitFuzzRegressionTest("demoPathParser", report.findings[0])
       : "";

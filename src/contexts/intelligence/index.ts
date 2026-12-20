@@ -1,3 +1,4 @@
+export * from "./application/algo-evolve-cli";
 export { type Brief, buildBrief } from "./application/brief";
 export { type CostRunOutcome, runCost } from "./application/cost";
 export { type DecideIO, runDecide } from "./application/decide";

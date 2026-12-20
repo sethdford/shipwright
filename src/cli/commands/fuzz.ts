@@ -10,6 +10,6 @@ export const fuzzCommand: Command = {
   usage:
     "shipwright fuzz <corpus|self-test> [--kind string|number|json] [--iterations 80] [--json]",
   run(args, ctx) {
-    return runFuzzCommand(args, ctx.io);
+    return runFuzzCommand(args, ctx.io, ctx.workspace());
   },
 };

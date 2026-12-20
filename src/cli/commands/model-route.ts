@@ -7,6 +7,7 @@ import {
   type ModelProvider,
   type PipelineStage,
   planCertifiedCascade,
+  runAlgoEvolveCommand,
   selectCrossFamilyReviewer,
   selectModelForStage,
 } from "../../contexts/intelligence";
@@ -33,6 +34,19 @@ function parseProviders(raw: string | undefined): ModelProvider[] {
     .split(",")
     .map((s) => s.trim().toLowerCase() as ModelProvider)
     .filter((p) => PROVIDERS.has(p));
+}
+
+function renderCatalog(ctx: CommandContext, json: boolean): number {
+  if (json) {
+    ctx.io.out(`${JSON.stringify({ models: FRONTIER_MODEL_CATALOG }, null, 2)}\n`);
+    return 0;
+  }
+  for (const m of FRONTIER_MODEL_CATALOG) {
+    ctx.io.out(
+      `${m.provider.padEnd(10)} ${m.id.padEnd(26)} ${m.tier.padEnd(9)} $${m.inputUsdPerM}/$${m.outputUsdPerM} per 1M\n`,
+    );
+  }
+  return 0;
 }
 
 function renderCascadeOutput(
@@ -101,23 +115,14 @@ export const modelRouteCommand: Command = {
   name: "model-route",
   aliases: [],
   summary:
-    "ROI-driven multi-model stage router, CertifiedCascade planner, and cross-family reviewer",
+    "ROI-driven multi-model stage router, CertifiedCascade planner, AlphaEvolve (v9.0), and cross-family reviewer",
   usage:
-    "shipwright model-route [plan|catalog|cascade] [--stage <stage>] [--tier S|M|L|XL] [--providers anthropic,openai,google,local] [--json]",
+    "shipwright model-route [plan|catalog|cascade|evolve] [--stage <stage>] [--tier S|M|L|XL] [--providers anthropic,openai,google,local] [--json]",
   async run(args, ctx) {
     const json = args.includes("--json");
     const sub = args.find((a) => !a.startsWith("-")) ?? "plan";
-    if (sub === "catalog") {
-      if (json) ctx.io.out(`${JSON.stringify({ models: FRONTIER_MODEL_CATALOG }, null, 2)}\n`);
-      else {
-        for (const m of FRONTIER_MODEL_CATALOG) {
-          ctx.io.out(
-            `${m.provider.padEnd(10)} ${m.id.padEnd(26)} ${m.tier.padEnd(9)} $${m.inputUsdPerM}/$${m.outputUsdPerM} per 1M\n`,
-          );
-        }
-      }
-      return 0;
-    }
+    if (sub === "catalog") return renderCatalog(ctx, json);
+    if (sub === "evolve") return runAlgoEvolveCommand(args.slice(1), ctx.workspace(), ctx.io);
     const stage = (flagVal(args, "--stage") ?? "build") as PipelineStage;
     const tier = (flagVal(args, "--tier") ?? "M").toUpperCase() as ComplexityTier;
     const providers = parseProviders(flagVal(args, "--providers"));
