@@ -104,6 +104,7 @@ export function buildPipelinePorts(
     proof: buildPipelineProofAdapter(env, shipwrightRoot, durability),
     steward: buildStewardPorts(cwd(), env, durability),
     sleep: (ms: number) => new Promise((r) => setTimeout(r, ms)),
+    budget: new LedgerBudgetChecker(env),
     now: () => Date.now(),
     cwd,
   };

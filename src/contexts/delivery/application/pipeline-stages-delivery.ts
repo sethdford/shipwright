@@ -3,6 +3,7 @@ import { err, ok, type Result } from "../../../shared/kernel/result";
 import { classifyQualityFindings } from "../domain/pipeline-machine";
 import type { PipelineState, StageId } from "../domain/pipeline-types";
 import { auditDiffIntegrity, parseReviewVerdict } from "../domain/proof-receipt";
+import { budgetBlock } from "./pipeline-budget-gate";
 import { resolveTeamPlan } from "./pipeline-stage-intake";
 import { runPr, runProofStage } from "./pipeline-stage-pr";
 import { runMergeStage, runStewardStage } from "./pipeline-stage-steward";
@@ -265,6 +266,8 @@ export async function executePipelineStage(
   state: PipelineState,
   ctx: StageContext,
 ): Promise<Result<StageOutcome, AdapterError>> {
+  const blocked = await budgetBlock(stage, ctx);
+  if (blocked) return err({ kind: "failed", message: blocked });
   const core = await runCoreStage(stage, state, ctx);
   if (core !== null) return core;
   if (stage === "spec_generation" || stage === "spec_verification") {
