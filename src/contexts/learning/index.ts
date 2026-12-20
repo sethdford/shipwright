@@ -142,4 +142,5 @@ export {
   type RetryPolicy,
 } from "./domain/retry";
 export * from "./domain/self-play";
+export * from "./domain/socratic-trace-compiler";
 export type { CaptureInputs, MemoryCliPort, RepoIdentity } from "./ports";

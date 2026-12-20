@@ -3831,36 +3831,36 @@ import { Card, CardGrid, Tabs, TabItem } from "@astrojs/starlight/components";
   <div class="flow-arrow">&rarr;</div>
   <div class="flow-step">
     <div class="flow-number">2</div>
-    <div class="flow-label">Formal Spec</div>
+    <div class="flow-label">Clarity &amp; Spec</div>
     <div class="flow-desc">
-      REQ-NNN relational &amp; FSM Z3 unsat-core check, adaptive router
+      SGVR entropy gate, 4-bucket faithfulness &amp; Z3 AutoSpec-Diff
     </div>
   </div>
   <div class="flow-arrow">&rarr;</div>
   <div class="flow-step">
     <div class="flow-number">3</div>
-    <div class="flow-label">CEGAR Build</div>
-    <div class="flow-desc">Disposable clone (no GH_TOKEN), RefineAct &amp; proof feedback</div>
+    <div class="flow-label">PASAC Build</div>
+    <div class="flow-desc">5-layer BAS sandbox, &lt;5% selective verifier &amp; CEGAR repair</div>
   </div>
   <div class="flow-arrow">&rarr;</div>
   <div class="flow-step">
     <div class="flow-number">4</div>
     <div class="flow-label">8-Gate PCC</div>
-    <div class="flow-desc">Z3 6/6, SatisFix 100%, PatchGuard 10-CVE, &lt;250-LOC kernel</div>
+    <div class="flow-desc">Z3 6/6, SatisFix + ProofGlass taint, SpecGuard Pro SARIF</div>
   </div>
   <div class="flow-arrow">&rarr;</div>
   <div class="flow-step">
     <div class="flow-number">5</div>
-    <div class="flow-label">Twin &amp; Receipt</div>
+    <div class="flow-label">Campaign &amp; PQ</div>
     <div class="flow-desc">
-      Shadow Twin replay, Claim DAG, SLSA/Sigstore receipt
+      SWE-EVO multi-PR waves, ProofSquash &amp; hybrid_pq_v1 receipts
     </div>
   </div>
   <div class="flow-arrow">&rarr;</div>
   <div class="flow-step">
     <div class="flow-number">6</div>
-    <div class="flow-label">Canary &amp; Evolve</div>
-    <div class="flow-desc">SLO canary rollback → @smt-invariant, MGM + SAGE self-play</div>
+    <div class="flow-label">Canary &amp; Learn</div>
+    <div class="flow-desc">SLO canary rollback, Socratic trace rules, MGM + SAGE</div>
   </div>
 </div>
 
@@ -6796,6 +6796,14 @@ EXIT CODES
   0  done      1  failed      2  usage error      3  stopped by budget, or an unfair oracle
 ```
 
+## `boundary`
+
+Verify 5-layer Proactive Boundary Assurance Stack (PASAC / BAS) & signed scope contracts (v8.0)
+
+```text
+shipwright boundary <verify|safe-exit|scope-check> [--allow-paths src/] [--egress-blocked true|false] [--json]
+```
+
 ## `breaker`
 
 Global circuit breaker: show it, or check it as a dispatch gate
@@ -6856,6 +6864,14 @@ OPTIONS
 
 EXAMPLES
   shipwright budget check --estimate 2.50
+```
+
+## `campaign`
+
+Plan, contract-verify, and rollback interdependent multi-PR release evolution campaigns (v8.0)
+
+```text
+shipwright campaign <plan|verify|rollback> --file <campaign.json> [--failed <pr-id>] [--json]
 ```
 
 ## `canary`

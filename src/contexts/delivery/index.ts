@@ -159,6 +159,7 @@ export type {
   StageId,
   StageStatus,
 } from "./domain/pipeline-types";
+export * from "./domain/pq-attestation";
 export * from "./domain/progressive-canary";
 export * from "./domain/proof-attestation";
 export {
