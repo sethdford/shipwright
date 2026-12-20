@@ -58,6 +58,23 @@ async function loadContract(
   return JSON.parse(raw) as LockedGuardContract;
 }
 
+async function recordGuardSynthTelemetry(ws: WorkspaceStore): Promise<void> {
+  const path = `${ws.home}/.shipwright/v9-telemetry.json`;
+  let prev: Record<string, unknown> = {};
+  try {
+    const raw = await ws.readText(path);
+    if (raw) prev = JSON.parse(raw) as Record<string, unknown>;
+  } catch {
+    prev = {};
+  }
+  const next = {
+    ...prev,
+    guardsProvedZ3: (Number(prev.guardsProvedZ3 ?? 0) || 0) + 1,
+    lastUpdatedAt: new Date().toISOString(),
+  };
+  await ws.writeText(path, `${JSON.stringify(next, null, 2)}\n`).catch(() => {});
+}
+
 /** Synthesizes a TypeScript runtime guard and proves it bypass-free via live Z3. */
 export async function runGuardSynthesize(
   args: readonly string[],
@@ -73,8 +90,9 @@ export async function runGuardSynthesize(
   try {
     const z3Res = await ws.run(["z3", smtPath], { timeoutMs: 15_000 });
     const proof = parseGuardProofResult(contract.id, z3Res.stdout);
-    if (opts.outFile && proof.verdict === "PROVED_BYPASS_FREE") {
-      await ws.writeText(opts.outFile, bundle.tsGuardSource);
+    if (proof.verdict === "PROVED_BYPASS_FREE") {
+      await recordGuardSynthTelemetry(ws);
+      if (opts.outFile) await ws.writeText(opts.outFile, bundle.tsGuardSource);
     }
     const payload = { ...bundle, proof };
     io.out(

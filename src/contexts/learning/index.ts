@@ -8,6 +8,7 @@ export {
   type PersistedMgmArchive,
   runEvolveHarness,
 } from "./application/evolve-harness";
+export * from "./application/exp-graph-cli";
 export { type FeedbackIO, runFeedback } from "./application/feedback";
 export { type MemoryRunOutcome, runMemory } from "./application/memory";
 export { type OptimizeIO, type OptimizeStore, runOptimize } from "./application/optimize";

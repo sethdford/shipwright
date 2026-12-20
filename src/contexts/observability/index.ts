@@ -1,4 +1,5 @@
 export { type ActivityOutcome, runActivity } from "./application/activity";
+export * from "./application/blame-cli";
 export { type DashboardCliIO, runDashboardCli } from "./application/dashboard-cli";
 export { runDora } from "./application/dora";
 export { type HeartbeatIO, runHeartbeat } from "./application/heartbeat";

@@ -1,13 +1,14 @@
 /** Thin CLI command for `shipwright trace`. */
-import { runTrace } from "../../contexts/observability";
+import { runTrace, runTraceBlameCommand } from "../../contexts/observability";
 import type { Command } from "../command";
 
 export const traceCommand: Command = {
   name: "trace",
   aliases: [],
-  summary: "End-to-end traceability from issue to commit, PR, pipeline, and deployment",
-  usage: "shipwright trace <show|list|search|export|help> [args]",
+  summary: "End-to-end traceability & counterfactual multi-agent credit assignment (v9.0)",
+  usage: "shipwright trace <show|list|search|export|blame|help> [args]",
   async run(args, ctx) {
+    if (args[0] === "blame") return runTraceBlameCommand(args.slice(1), ctx.workspace(), ctx.io);
     const store = ctx.observability().trace;
     if (!store) {
       ctx.io.err("trace store not configured\n");

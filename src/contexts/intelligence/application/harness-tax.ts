@@ -102,6 +102,23 @@ async function loadTurns(
   }
 }
 
+async function recordHarnessTelemetry(ws: WorkspaceStore): Promise<void> {
+  const path = `${ws.home}/.shipwright/v9-telemetry.json`;
+  let prev: Record<string, unknown> = {};
+  try {
+    const raw = await ws.readText(path);
+    if (raw) prev = JSON.parse(raw) as Record<string, unknown>;
+  } catch {
+    prev = {};
+  }
+  const next = {
+    ...prev,
+    harnessAudits: (Number(prev.harnessAudits ?? 0) || 0) + 1,
+    lastUpdatedAt: new Date().toISOString(),
+  };
+  await ws.writeText(path, `${JSON.stringify(next, null, 2)}\n`).catch(() => {});
+}
+
 /** Runs `shipwright harness <audit|prune>`. */
 export async function runHarnessCommand(
   args: readonly string[],
@@ -120,6 +137,7 @@ export async function runHarnessCommand(
   const loaded = await loadTurns(opts.file, opts.demo, ws, io);
   if (!loaded) return 1;
   const report = auditHarnessTax(loaded.runId, loaded.turns);
+  await recordHarnessTelemetry(ws);
   if (opts.sub === "prune") {
     const plan = recommendHarnessPrunes(report);
     io.out(

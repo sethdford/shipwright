@@ -905,10 +905,10 @@ shipwright mcp-server [--list] [--describe] [--once '<json-rpc>']
 
 ## `memory`
 
-Persistent repo & cross-repo learning, patterns, and stage context injection
+Persistent repo & cross-repo learning, patterns, ExpGraph (v9.0), and stage injection
 
 ```text
-shipwright memory v5.0.0 — Persistent Learning & Context System
+shipwright memory v9.0.0 — Persistent Learning & Context System
 
 USAGE
   shipwright memory <command> [options]
@@ -956,10 +956,10 @@ shipwright mission-control <show|agents|resources|alerts|pause|resume|skip|retry
 
 ## `model-route`
 
-ROI-driven multi-model stage router, CertifiedCascade planner, and cross-family reviewer
+ROI-driven multi-model stage router, CertifiedCascade planner, AlphaEvolve (v9.0), and cross-family reviewer
 
 ```text
-shipwright model-route [plan|catalog|cascade] [--stage <stage>] [--tier S|M|L|XL] [--providers anthropic,openai,google,local] [--json]
+shipwright model-route [plan|catalog|cascade|evolve] [--stage <stage>] [--tier S|M|L|XL] [--providers anthropic,openai,google,local] [--json]
 ```
 
 ## `mutate`
@@ -1574,10 +1574,10 @@ EXIT CODES
 
 ## `trace`
 
-End-to-end traceability from issue to commit, PR, pipeline, and deployment
+End-to-end traceability & counterfactual multi-agent credit assignment (v9.0)
 
 ```text
-shipwright trace <show|list|search|export|help> [args]
+shipwright trace <show|list|search|export|blame|help> [args]
 ```
 
 ## `tracker`
