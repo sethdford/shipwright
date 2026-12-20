@@ -107,6 +107,7 @@ export interface PipelineBuildLoopRequest {
   readonly testCmd: string;
   readonly fastTestCmd?: string;
   readonly maxIterations: number;
+  readonly maxMinutes?: number;
   readonly model: string;
   readonly effort?: string;
   readonly dodPath?: string;

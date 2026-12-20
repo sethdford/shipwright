@@ -79,6 +79,7 @@ import { pmCommand } from "./pm";
 import { prCommand } from "./pr";
 import { predictCommand } from "./predict";
 import { prepCommand } from "./prep";
+import { progressCommand } from "./progress";
 import { proofCommand } from "./proof";
 import { proveCommand } from "./prove";
 import { psCommand } from "./ps";
@@ -247,6 +248,7 @@ export const commands: readonly Command[] = [
   fuzzCommand,
   harnessCommand,
   capabilitiesCommand,
+  progressCommand,
 ];
 
 export function findCommand(

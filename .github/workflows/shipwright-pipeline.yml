@@ -756,11 +756,25 @@ jobs:
             PIPELINE_ARGS+=(--completed-stages "$COMPLETED_STAGES")
           fi
 
-          # Heartbeat: post progress marker every 10 minutes so watchdog knows we're alive
-          (while true; do
-            sleep 600
-            gh issue comment "$ISSUE_NUMBER" --body "<!-- SHIPWRIGHT-HEARTBEAT: $(date -u +%Y-%m-%dT%H:%M:%SZ):running -->" 2>/dev/null || true
-          done) &
+          # Progress comment (W2-06, #8570, #8594): one comment, edited every 10 minutes. The marker
+          # is run-scoped and holds the time of the last test movement. The alive line is a timer only.
+          export PROGRESS_LAST_FILE="$RUNNER_TEMP/progress.last"
+          export PROGRESS_MARKER_FILE="$RUNNER_TEMP/progress.marker"
+          (
+            COMMENT_ID=""
+            while true; do
+              sleep 600
+              MARKER=$(cat "$PROGRESS_MARKER_FILE" 2>/dev/null || echo "<!-- SHIPWRIGHT-PROGRESS: ${GITHUB_RUN_ID} none verdict=unknown -->")
+              BODY="$MARKER"$'\n'"<!-- SHIPWRIGHT-ALIVE: $(date -u +%Y-%m-%dT%H:%M:%SZ) -->"
+              if [[ -z "$COMMENT_ID" ]]; then
+                COMMENT_ID=$(gh api "repos/$GITHUB_REPOSITORY/issues/$ISSUE_NUMBER/comments" -f body="$BODY" --jq '.id') \
+                  || echo "::warning::progress comment could not be created"
+              else
+                gh api -X PATCH "repos/$GITHUB_REPOSITORY/issues/comments/$COMMENT_ID" -f body="$BODY" >/dev/null \
+                  || echo "::warning::progress comment could not be updated"
+              fi
+            done
+          ) &
           HEARTBEAT_PID=$!
 
           shipwright pipeline start "${PIPELINE_ARGS[@]}" 2>&1 | tee /tmp/pipeline.log

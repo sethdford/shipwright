@@ -36,6 +36,7 @@
       "gate": "auto",
       "config": {
         "max_iterations": 10,
+        "max_minutes": 60,
         "audit": false,
         "quality_gates": false
       }

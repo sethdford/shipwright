@@ -36,6 +36,9 @@ export class SubprocessPipelineLoopRunner implements PipelineLoopRunner {
         clean.PATH = clean.PATH ? `${binDir}:${clean.PATH}` : binDir;
       }
     }
+    for (const k of ["PROGRESS_LAST_FILE", "PROGRESS_MARKER_FILE", "GITHUB_RUN_ID"] as const) {
+      if (env[k]) clean[k] = env[k];
+    }
     this.env = clean;
     this.timeoutMs = resolveLoopTimeoutMs(env);
   }
@@ -48,14 +51,8 @@ export class SubprocessPipelineLoopRunner implements PipelineLoopRunner {
     return "sw";
   }
 
-  async runBuildLoop(
-    req: PipelineBuildLoopRequest,
-  ): Promise<Result<PipelineBuildLoopOutput, AdapterError>> {
-    // The goal (issue text) goes in a file beside the clone, not in argv: a test that matches
-    // command lines (pgrep -f, pkill -f) would otherwise match, and could kill, the loop (#8711).
-    const goalFile = join(dirname(req.repoDir), "build-goal.md");
-    writeFileSync(goalFile, `${req.goal}\n`, { mode: 0o600 });
-    const argv: string[] = [
+  private buildLoopArgv(req: PipelineBuildLoopRequest, goalFile: string): string[] {
+    const argv = [
       this.resolveSwBin(),
       "loop",
       "--goal-file",
@@ -71,16 +68,25 @@ export class SubprocessPipelineLoopRunner implements PipelineLoopRunner {
     if (req.effort) argv.push("--effort", req.effort);
     if (req.dodPath) argv.push("--definition-of-done", req.dodPath);
     if (req.local) argv.push("--local");
+    return argv;
+  }
 
-    const r = await runOrFail(this.runner, {
-      argv,
-      cwd: req.repoDir,
-      env: this.env,
-      timeoutMs: this.timeoutMs,
-    });
+  async runBuildLoop(
+    req: PipelineBuildLoopRequest,
+  ): Promise<Result<PipelineBuildLoopOutput, AdapterError>> {
+    // The goal (issue text) goes in a file beside the clone, not in argv: a test that matches
+    // command lines (pgrep -f, pkill -f) would otherwise match, and could kill, the loop (#8711).
+    const goalFile = join(dirname(req.repoDir), "build-goal.md");
+    writeFileSync(goalFile, `${req.goal}\n`, { mode: 0o600 });
+    const argv = this.buildLoopArgv(req, goalFile);
+    const timeoutMs =
+      req.maxMinutes && req.maxMinutes > 0
+        ? Math.min(this.timeoutMs, req.maxMinutes * 60_000)
+        : this.timeoutMs;
+    const r = await runOrFail(this.runner, { argv, cwd: req.repoDir, env: this.env, timeoutMs });
     if (r.exitCode !== 0 || r.timedOut) {
       const reason = r.timedOut
-        ? `sw loop timed out after ${Math.round(this.timeoutMs / 1000)}s`
+        ? `sw loop timed out after ${Math.round(timeoutMs / 1000)}s`
         : (r.stderr || r.stdout || `sw loop exited with ${r.exitCode}`).trim();
       return err({ kind: r.timedOut ? "transient" : "failed", message: reason });
     }
