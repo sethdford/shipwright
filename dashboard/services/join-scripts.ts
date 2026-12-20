@@ -82,7 +82,7 @@ export function generateJoinScript(
     `DASHBOARD_URL="${safeUrl}"`,
     `MAX_WORKERS="${safeWorkers}"`,
     `WORKER_ID="${safeWorkerId}"`,
-    'TOKEN_FILE="${HOME}/.shipwright/worker-token"',
+    ['TOKEN_FILE="$', '{HOME}/.shipwright/worker-token"'].join(""),
     "",
   ].join("\n");
   return `${header}${WORKER_ENROLL_BODY.replace("__WORKER_TOKEN__", safeWorkerToken)}`;

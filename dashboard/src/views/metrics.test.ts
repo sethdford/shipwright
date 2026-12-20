@@ -71,7 +71,7 @@ function emptyFleetState(): FleetState {
     agents: [],
     machines: [],
     cost: { today_spent: 0, daily_budget: 0, pct_used: 0 },
-    dora: {} as any,
+    dora: {} as FleetState["dora"],
   };
 }
 
@@ -97,7 +97,7 @@ describe("MetricsView", () => {
       total_failed: 4,
       stage_durations: { plan: 60, code: 300, review: 120 },
       daily_counts: [{ date: "2025-02-17", completed: 5, failed: 1 }],
-      dora_grades: {} as any,
+      dora_grades: {} as MetricsData["dora_grades"],
     };
     store.set("metricsCache", metricsData);
     const data = emptyFleetState();
@@ -120,7 +120,7 @@ describe("MetricsView", () => {
       total_failed: 0,
       stage_durations: {},
       daily_counts: [],
-      dora_grades: {} as any,
+      dora_grades: {} as MetricsData["dora_grades"],
     };
     store.set("metricsCache", emptyMetrics);
     const data = emptyFleetState();
@@ -139,7 +139,7 @@ describe("MetricsView", () => {
       total_failed: 10,
       stage_durations: {},
       daily_counts: [],
-      dora_grades: {} as any,
+      dora_grades: {} as MetricsData["dora_grades"],
     };
     store.set("metricsCache", metricsData);
     const data = emptyFleetState();
@@ -160,7 +160,7 @@ describe("MetricsView", () => {
       total_failed: 0,
       stage_durations: { plan: 120, code: 400 },
       daily_counts: [],
-      dora_grades: {} as any,
+      dora_grades: {} as MetricsData["dora_grades"],
     };
     store.set("metricsCache", metricsData);
     const data = emptyFleetState();

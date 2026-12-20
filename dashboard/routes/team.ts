@@ -50,7 +50,7 @@ function jsonRes(payload: unknown, status = 200, extra: Record<string, string> =
 function checkHeartbeatAuth(req: Request, body: Record<string, unknown>, deps: TeamRouteDeps): Response | null {
   const presented = deps.presentedToken(req);
   const authorized =
-    (Boolean(deps.fleetToken) && deps.tokenMatches(deps.fleetToken!, presented)) ||
+    (deps.fleetToken ? deps.tokenMatches(deps.fleetToken, presented) : false) ||
     deps.isWorkerTokenValid(presented);
   if (deps.inviteTokens.size === 0 || authorized) return null;
   const authToken = body.invite_token || (req.headers.get("authorization") || "").replace("Bearer ", "");

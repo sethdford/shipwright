@@ -120,7 +120,7 @@ async function startServer(extraEnv: Record<string, string> = {}): Promise<Runni
   const base = `http://127.0.0.1:${port}`;
   for (let i = 0; i < 100; i++) {
     try {
-      if ((await fetch(base + "/api/health")).ok) return { base, stop };
+      if ((await fetch(`${base}/api/health`)).ok) return { base, stop };
     } catch {
       // not listening yet
     }
@@ -140,13 +140,13 @@ describe("dashboard server sends the CSP (auth off)", () => {
   afterAll(() => srv?.stop(), 10000);
 
   it("on the dashboard page", async () => {
-    const res = await fetch(srv.base + "/");
+    const res = await fetch(`${srv.base}/`);
     expect(res.status).toBe(200);
     expect(res.headers.get("content-security-policy")).toBe(DASHBOARD_CSP);
   });
 
   it("on the logout confirmation page, which has no script or inline handler", async () => {
-    const res = await fetch(srv.base + "/auth/logout");
+    const res = await fetch(`${srv.base}/auth/logout`);
     expect(res.status).toBe(200);
     expect(res.headers.get("content-security-policy")).toBe(INLINE_PAGE_CSP);
     const html = await res.text();
@@ -155,26 +155,26 @@ describe("dashboard server sends the CSP (auth off)", () => {
   });
 
   it("not on stylesheets, but nosniff on every static asset and error", async () => {
-    const css = await fetch(srv.base + "/styles.css");
+    const css = await fetch(`${srv.base}/styles.css`);
     expect(css.headers.get("content-security-policy")).toBeNull();
     expect(css.headers.get("x-content-type-options")).toBe("nosniff");
-    const missing = await fetch(srv.base + "/no-such-file");
+    const missing = await fetch(`${srv.base}/no-such-file`);
     expect(missing.status).toBe(404);
     expect(missing.headers.get("x-content-type-options")).toBe("nosniff");
     // The wrapper must keep the type Bun gives a string body, or the 404 downloads.
     expect(missing.headers.get("content-type")).toMatch(/^text\/plain/);
     // An allowed Origin adds CORS headers first; that must not lose the type either.
-    const cors = await fetch(srv.base + "/no-such-file", { headers: { Origin: srv.base } });
+    const cors = await fetch(`${srv.base}/no-such-file`, { headers: { Origin: srv.base } });
     expect(cors.headers.get("access-control-allow-origin")).toBe(srv.base);
     expect(cors.headers.get("content-type")).toMatch(/^text\/plain/);
     expect(cors.headers.get("x-content-type-options")).toBe("nosniff");
     expect(css.headers.get("content-type")).toMatch(/^text\/css/);
-    const api = await fetch(srv.base + "/api/health");
+    const api = await fetch(`${srv.base}/api/health`);
     expect(api.headers.get("x-content-type-options")).toBe("nosniff");
   });
 
   it("on static SVG (an SVG document can carry script)", async () => {
-    const res = await fetch(srv.base + "/favicon.svg");
+    const res = await fetch(`${srv.base}/favicon.svg`);
     expect(res.headers.get("content-security-policy")).toBe(INLINE_PAGE_CSP);
   });
 });
@@ -187,7 +187,7 @@ describe("dashboard server sends the CSP (PAT sign-in)", () => {
   afterAll(() => srv?.stop(), 10000);
 
   it("on the login page, which the policy does not break", async () => {
-    const res = await fetch(srv.base + "/login");
+    const res = await fetch(`${srv.base}/login`);
     expect(res.status).toBe(200);
     expect(res.headers.get("content-security-policy")).toBe(INLINE_PAGE_CSP);
     const html = await res.text();

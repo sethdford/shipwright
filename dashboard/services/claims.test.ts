@@ -1,5 +1,5 @@
-import { readFileSync } from "fs";
-import { join } from "path";
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 // Any real subprocess call from the modules under test is a bug: fail loudly.
@@ -398,7 +398,7 @@ describe("subprocess guards", () => {
 });
 
 describe("server.ts regression guard", () => {
-  it("has no shell-string exec with ${} interpolation and no Bun.$", () => {
+  it("has no shell-string exec with template interpolation and no Bun.$", () => {
     const src = readFileSync(join(__dirname, "..", "server.ts"), "utf-8");
     // template-literal interpolation: exec(`... ${x}`)
     const templ = src.match(/\bexec(?:Sync)?\(\s*`[^`]*\$\{/g) || [];

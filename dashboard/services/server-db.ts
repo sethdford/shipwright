@@ -9,7 +9,7 @@ function mapEventRow(r: Record<string, unknown>): DaemonEvent {
     ts_epoch: r.ts_epoch as number,
     type: r.type as string,
   };
-  if (r.job_id) base.issue = parseInt(String(r.job_id).replace(/\D/g, "")) || undefined;
+  if (r.job_id) base.issue = parseInt(String(r.job_id).replace(/\D/g, ""), 10) || undefined;
   if (r.stage) base.stage = r.stage as string;
   if (r.duration_secs) base.duration_s = r.duration_secs as number;
   if (r.status) base.result = r.status as string;
@@ -120,7 +120,7 @@ function queryDbBudget(conn: Database | null): { dailyBudget: number } {
     const row = conn
       .query("SELECT daily_budget_usd, enabled FROM budgets WHERE id = 1")
       .get() as { daily_budget_usd: number; enabled: number } | null;
-    if (!row || row.enabled !== 1) return { dailyBudget: 0 };
+    if (row?.enabled !== 1) return { dailyBudget: 0 };
     return { dailyBudget: row.daily_budget_usd || 0 };
   } catch {
     return { dailyBudget: 0 };

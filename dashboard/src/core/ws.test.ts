@@ -40,7 +40,7 @@ describe("WebSocket module", () => {
 
     // Mock WebSocket
     MockWebSocket.reset();
-    (global as any).WebSocket = MockWebSocket;
+    (global as unknown as { WebSocket: typeof MockWebSocket }).WebSocket = MockWebSocket;
 
     // Mock location
     Object.defineProperty(window, "location", {

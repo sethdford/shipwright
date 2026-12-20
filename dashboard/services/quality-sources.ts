@@ -1,8 +1,8 @@
 // Reads the files behind the Quality tab. Read-only, no subprocesses: every source is a file that a
 // shipwright command or the bash pipeline already writes. Missing or unreadable files read as
 // empty, so the tab shows what exists and says what to run for the rest.
-import { existsSync, readFileSync, statSync } from "fs";
-import { join } from "path";
+import { existsSync, readFileSync, statSync } from "node:fs";
+import { join } from "node:path";
 import { buildQualitySummary, parseJsonLines, type QualitySummary } from "./quality.js";
 
 /** Largest tail of events.jsonl the tab reads, so a long-lived log cannot stall the server. */
@@ -18,7 +18,7 @@ export interface QualityPaths {
 /** Paths for a home directory and an optional SHIPWRIGHT_STATE_DIR (TypeScript commands use it). */
 export function qualityPaths(home: string, stateDir?: string): QualityPaths {
   const legacy = join(home, ".shipwright");
-  const state = stateDir && stateDir.startsWith("/") ? stateDir : legacy;
+  const state = stateDir?.startsWith("/") ? stateDir : legacy;
   return {
     eventsFile: join(legacy, "events.jsonl"),
     routingLog: join(state, "routing", "decisions.jsonl"),

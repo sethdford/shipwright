@@ -271,8 +271,8 @@ describe("#8628 fleet enrollment, URL validation, and invite rate limiting", () 
     expect(res.status).toBe(200);
     const script = await res.text();
     expect(creds).toHaveLength(1);
-    expect(creds[0]!.token_hash).toMatch(/^[0-9a-f]{64}$/);
-    expect(tokens[0]?.worker_id).toBe(creds[0]!.id);
+    expect(creds[0]?.token_hash).toMatch(/^[0-9a-f]{64}$/);
+    expect(tokens[0]?.worker_id).toBe(creds[0]?.id);
     // Script never runs the broken remote-add command or swallows registration failures.
     expect(script).not.toContain("remote add");
     expect(script).not.toContain("2>/dev/null || true");
@@ -286,7 +286,7 @@ describe("#8628 fleet enrollment, URL validation, and invite rate limiting", () 
       /SW_WORKER_CRED_EOF'\n([^\n]+)\nSW_WORKER_CRED_EOF/,
     );
     expect(match?.[1]).toMatch(/^sww_[0-9a-f]{64}$/);
-    expect(verifyWorkerCredential(creds, match![1]!)).toEqual(creds[0]);
+    expect(verifyWorkerCredential(creds, match?.[1] ?? "")).toEqual(creds[0]);
   });
 
   it("supports JSON enrollment (Accept: application/json) returning worker_id and worker_token", async () => {
@@ -304,11 +304,11 @@ describe("#8628 fleet enrollment, URL validation, and invite rate limiting", () 
       dashboard_url: string;
       max_workers: number;
     };
-    expect(body.worker_id).toBe(creds[0]!.id);
+    expect(body.worker_id).toBe(creds[0]?.id);
     expect(body.dashboard_url).toBe(BASE);
     expect(body.max_workers).toBe(2);
     expect(verifyWorkerCredential(creds, body.worker_token)).toEqual(creds[0]);
-    expect(body.worker_token).not.toBe(creds[0]!.token_hash);
+    expect(body.worker_token).not.toBe(creds[0]?.token_hash);
   });
 
   it("strictly validates dashboardUrl before splicing into scripts or commands", () => {

@@ -29,7 +29,7 @@ function jsonRes(payload: unknown, status = 200): Response {
 }
 
 function parseIssueSegment(pathname: string): number | null {
-  const issueNum = parseInt(pathname.split("/")[3] || "0");
+  const issueNum = parseInt(pathname.split("/")[3] || "0", 10);
   return !issueNum || Number.isNaN(issueNum) ? null : issueNum;
 }
 
@@ -114,13 +114,13 @@ function handlePipelineSubroute(pathname: string, deps: LogsAndInspectRouteDeps)
     return jsonRes({ files });
   }
   if (/^\/api\/pipeline\/\d+\/test-results$/.test(pathname)) {
-    return readPipelineTestResults(parseInt(pathname.split("/")[3] || "0"), deps);
+    return readPipelineTestResults(parseInt(pathname.split("/")[3] || "0", 10), deps);
   }
   if (/^\/api\/pipeline\/\d+\/reasoning$/.test(pathname)) {
-    return readPipelineReasoning(parseInt(pathname.split("/")[3] || "0"), deps);
+    return readPipelineReasoning(parseInt(pathname.split("/")[3] || "0", 10), deps);
   }
   if (/^\/api\/pipeline\/\d+\/failures$/.test(pathname)) {
-    return readPipelineFailures(parseInt(pathname.split("/")[3] || "0"), deps);
+    return readPipelineFailures(parseInt(pathname.split("/")[3] || "0", 10), deps);
   }
   return null;
 }
@@ -161,7 +161,7 @@ export function handleLogsAndInspectRoute(
   }
   if (pathname.startsWith("/api/artifacts/")) {
     const parts = pathname.split("/");
-    const issueNum = parseInt(parts[3] || "0");
+    const issueNum = parseInt(parts[3] || "0", 10);
     const artifactType = parts[4] || "";
     if (!issueNum || Number.isNaN(issueNum) || !artifactType) {
       return jsonRes({ error: "Invalid issue or artifact type" }, 400);

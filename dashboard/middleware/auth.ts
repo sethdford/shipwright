@@ -1,5 +1,5 @@
-import { existsSync, mkdirSync, readFileSync, renameSync, writeFileSync } from "fs";
-import { extname, join } from "path";
+import { existsSync, mkdirSync, readFileSync, renameSync, writeFileSync } from "node:fs";
+import { join } from "node:path";
 import type { AuthMode, Session } from "../types/index.js";
 import { SESSION_TTL_MS } from "./constants.js";
 
@@ -97,7 +97,7 @@ export function saveSessions(): void {
   for (const [id, sess] of sessions) {
     obj[id] = sess;
   }
-  const tmp = SESSIONS_FILE + ".tmp";
+  const tmp = `${SESSIONS_FILE}.tmp`;
   writeFileSync(tmp, JSON.stringify(obj, null, 2));
   renameSync(tmp, SESSIONS_FILE);
 }

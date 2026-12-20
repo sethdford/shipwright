@@ -40,7 +40,7 @@ function buildDemoInput(): {
   readonly candidates: readonly AlgorithmCandidateInput[];
 } {
   const base = (xs: readonly number[]) => [...xs].sort((a, b) => a - b)[xs.length - 1] ?? 0;
-  const fastOk = (xs: readonly number[]) => xs.reduce((m, x) => (x > m ? x : m), xs[0] ?? 0);
+  const fastOk = (xs: readonly number[]) => xs.reduce((m, x) => Math.max(x, m), xs[0] ?? 0);
   const fastBuggy = (xs: readonly number[]) => xs[0] ?? 0;
   const cases = [[], [4], [-3, 9, 2], [100, -1, 50]];
   const okEq = verifyBehavioralEquivalence(base, fastOk, cases);

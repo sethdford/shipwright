@@ -81,7 +81,7 @@ async function handleSingleIntervention(
   deps: InterventionsRouteDeps,
 ): Promise<Response> {
   const parts = pathname.split("/");
-  const issueNum = parseInt(parts[3]);
+  const issueNum = parseInt(parts[3], 10);
   const action = parts[4];
   if (!issueNum || !action) return jsonRes({ error: "Invalid intervention" }, 400);
   const { pid, worktreeBase, runJob } = findJobInfo(deps.readDaemonState(), issueNum);

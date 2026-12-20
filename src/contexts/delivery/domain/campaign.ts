@@ -163,7 +163,7 @@ export function verifyCampaignContracts(
   const impacted = new Set<string>();
   for (const edge of edges) {
     const actual = actualExportsByPr[edge.providerPrId];
-    if (!actual || !actual.includes(edge.contract)) {
+    if (!actual?.includes(edge.contract)) {
       violations.push({
         contract: edge.contract,
         providerPrId: edge.providerPrId,
