@@ -627,7 +627,7 @@ Most commands are bash. The dashboard server and the commands routed through `ru
 | `scripts/sw-review-rerun.sh` | 223 | rerun — Canonical Rerun Comment Writer |
 | `scripts/sw-self-optimize.sh` | 1519 | optimize — Learning & Self-Tuning System |
 | `scripts/sw-strategic.sh` | 962 | exec.sh. |
-| `scripts/sw-test-all.sh` | 253 | test-all — Run every test suite, report the FULL result |
+| `scripts/sw-test-all.sh` | 261 | test-all — Run every test suite, report the FULL result |
 | `scripts/sw-tmux-role-color.sh` | 82 | tmux-role-color.sh — Set pane border color by agent role |
 | `scripts/sw-tmux-status.sh` | 152 | tmux-status.sh — Status bar widgets for tmux |
 | `scripts/sw-tracker-github.sh` | 213 | tracker.sh — do not call directly |
