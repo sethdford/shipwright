@@ -122,6 +122,8 @@ export interface PipelineState {
   readonly testsPassed: boolean;
   readonly reviewApproved: boolean;
   readonly appProofStatus: "pass" | "fail" | "skipped";
+  /** The steward saw the PR green (all checks passed, nothing left to answer); `merge` requires it. */
+  readonly stewardDone?: boolean;
   readonly inputTokens: number;
   readonly outputTokens: number;
   readonly costUsd: number;

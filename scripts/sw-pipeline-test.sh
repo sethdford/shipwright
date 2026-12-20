@@ -180,6 +180,8 @@ if echo "$prompt" | grep >/dev/null -iE "code review|reviewer|senior.*review|spe
 ## Summary
 3 issues found: 0 critical, 1 bug, 1 warning, 1 suggestion.
 Code is generally acceptable with minor improvements recommended.
+
+VERDICT: APPROVE
 REVIEW
 elif echo "$prompt" | grep >/dev/null -iE "implementation plan|task checklist|create a.*plan"; then
     cat <<'PLAN'

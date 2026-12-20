@@ -3,6 +3,7 @@ import { dirname, join } from "node:path";
 import type { LoopPorts, PipelinePorts } from "../../contexts/delivery";
 import type { Durability } from "../../shared/kernel/durability";
 import { CliAgentRunner } from "../agent/cli-agent-runner";
+import { buildStewardPorts } from "../github/build-steward-ports";
 import { GhGithubWriter } from "../github/gh-github-writer";
 import { BashCommandRunner, testEnv } from "../process/bash-command-runner";
 import { BunProcessRunner } from "../process/bun-process-runner";
@@ -101,6 +102,8 @@ export function buildPipelinePorts(
     preflight: new ShellPipelinePreflight(runner, env, scriptDir),
     intelligence: buildPipelineIntelligenceAdapter(env, durability, runner),
     proof: buildPipelineProofAdapter(env, shipwrightRoot, durability),
+    steward: buildStewardPorts(cwd(), env, durability),
+    sleep: (ms: number) => new Promise((r) => setTimeout(r, ms)),
     now: () => Date.now(),
     cwd,
   };

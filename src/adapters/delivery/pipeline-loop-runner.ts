@@ -1,4 +1,4 @@
-import { existsSync } from "node:fs";
+import { existsSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import type {
   PipelineBuildLoopOutput,
@@ -10,7 +10,9 @@ import { err, ok, type Result } from "../../shared/kernel/result";
 import { testEnv } from "../process/bash-command-runner";
 import { runOrFail } from "../process/run-or-fail";
 
-const DEFAULT_LOOP_TIMEOUT_MS = 1_200_000;
+// 2 h: one agent iteration may take up to 30 min, and the CI pipeline job allows 180 min in all.
+// The old 20 min default killed healthy builds mid-loop (first CI run of the TS pipeline, #9060).
+const DEFAULT_LOOP_TIMEOUT_MS = 7_200_000;
 
 export function resolveLoopTimeoutMs(env: Readonly<Record<string, string | undefined>>): number {
   const raw = Number(env.SW_BUILD_LOOP_TIMEOUT_MS);
@@ -49,10 +51,15 @@ export class SubprocessPipelineLoopRunner implements PipelineLoopRunner {
   async runBuildLoop(
     req: PipelineBuildLoopRequest,
   ): Promise<Result<PipelineBuildLoopOutput, AdapterError>> {
+    // The goal (issue text) goes in a file beside the clone, not in argv: a test that matches
+    // command lines (pgrep -f, pkill -f) would otherwise match, and could kill, the loop (#8711).
+    const goalFile = join(dirname(req.repoDir), "build-goal.md");
+    writeFileSync(goalFile, `${req.goal}\n`, { mode: 0o600 });
     const argv: string[] = [
       this.resolveSwBin(),
       "loop",
-      req.goal,
+      "--goal-file",
+      goalFile,
       "--repo",
       req.repoDir,
       "--max-iterations",

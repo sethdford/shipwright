@@ -178,7 +178,7 @@ sw_test_isolate() {
     : > "$_SW_TEST_LOCK"
     # bash 3.2 does not replace an inherited fd 190 on `exec 190>>`, so close it first: a nested suite
     # gets its own lock, not its parent's.
-    exec 190>&- 2>/dev/null || true
+    { exec 190>&-; } 2>/dev/null || true  # braces: a bare exec 2>/dev/null hid the suite's stderr
     exec 190>>"$_SW_TEST_LOCK"
     export TMUX_TMPDIR="$_SW_TEST_TMUX_DIR"
     unset TMUX TMUX_PANE

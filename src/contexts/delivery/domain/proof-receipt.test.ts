@@ -135,3 +135,12 @@ describe("renderPrBodyWithProof", () => {
     expect(md).toContain("Login flow verified");
   });
 });
+
+describe("parseReviewVerdict explicit flag", () => {
+  test("marks explicit verdicts and leaves prose or empty reviews non-explicit", () => {
+    expect(parseReviewVerdict("VERDICT: APPROVE").explicit).toBe(true);
+    expect(parseReviewVerdict("VERDICT: REQUEST_CHANGES").explicit).toBe(true);
+    expect(parseReviewVerdict("# Code Review\nNo blocking issues found.").explicit).toBe(false);
+    expect(parseReviewVerdict("").explicit).toBe(false);
+  });
+});

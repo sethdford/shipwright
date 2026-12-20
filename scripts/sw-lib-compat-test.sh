@@ -448,25 +448,34 @@ done
 _counter="$_lock_tmp/counter"
 echo 0 > "$_counter"
 _worker() {
-    local i val
+    local id="$1" i val
     for i in 1 2 3 4 5 6 7 8 9 10; do
-        # 30s, not 5s: the other worker can hold the lock for most of a loaded runner's 5s (it
-        # re-acquires at once while this one sleeps), so 5s timed out in CI (got 18 of 20).
-        _sw_lock_acquire "$_lock_tmp/test.lock" 30 || exit 1
+        _sw_lock_acquire "$_lock_tmp/test.lock" 30 || { echo "worker $id: acquire timed out at $i" >> "$_lock_tmp/diag"; exit 1; }
         val=$(cat "$_counter")
         echo $((val + 1)) > "$_counter"
         _sw_lock_release "$_lock_tmp/test.lock"
+        echo "$i" > "$_lock_tmp/done.$id"
     done
 }
+# Each worker is waited for on its own: `wait p1 && wait p2` skipped p2 when p1 failed, and the
+# count was then read while p2 still ran. CI has read 18 or 19 here; the message says which worker
+# stopped where, so a lost update (a lock bug) and a dead worker are told apart.
+_s1=0
 (
     PATH="$_no_flock_bin"
-    _worker &
+    _worker 1 &
     _p1=$!
-    _worker &
+    _worker 2 &
     _p2=$!
-    wait "$_p1" && wait "$_p2"
-)
-assert_eq "mkdir lock fallback serializes concurrent updates (no flock)" "20" "$(cat "$_counter")"
+    _r=0
+    wait "$_p1" || _r=1
+    wait "$_p2" || _r=$((_r + 2))
+    exit "$_r"
+) || _s1=$?
+_lock_got="$(cat "$_counter")"
+_lock_why="exit=${_s1} done1=$(cat "$_lock_tmp/done.1" 2>/dev/null || echo 0) done2=$(cat "$_lock_tmp/done.2" 2>/dev/null || echo 0) $(tr '\n' ' ' < "$_lock_tmp/diag" 2>/dev/null || true)"
+[[ "$_lock_got" == "20" ]] || echo "    lock fallback: counter=${_lock_got} ${_lock_why}"
+assert_eq "mkdir lock fallback serializes concurrent updates (no flock)" "20" "$_lock_got"
 # Stale lock directory owned by a dead PID is recovered automatically
 mkdir -p "$_lock_tmp/stale.lock.d"
 echo "999999" > "$_lock_tmp/stale.lock.d/pid"
