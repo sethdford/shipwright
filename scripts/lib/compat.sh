@@ -290,39 +290,26 @@ _compat_is_int() { [[ "${1:-}" =~ ^-?[0-9]+$ ]]; }
 _compat_parse_epoch() {
     local zone="$1" s="${2:-}" out="" core
     if [[ "$zone" == "utc" ]]; then
-        [[ "$s" =~ ^[0-9]{4}-[0-9]{2}-[0-9]{2}(T[0-9]{2}:[0-9]{2}:[0-9]{2}(\.[0-9]+)?Z)?$ ]] || return 1
+        [[ "$s" =~ ^[0-9]{4}-[0-9]{2}-[0-9]{2}(T[0-9]{2}:[0-9]{2}:[0-9]{2}(\.[0-9]+)?(Z|[+-][0-9]{2}:[0-9]{2}))?$ ]] || return 1
     else
-        # macOS `ps -o lstart=` pads with trailing spaces; trim the ends (keep the inner day padding).
-        s="${s#"${s%%[![:space:]]*}"}"
-        s="${s%"${s##*[![:space:]]}"}"
+        s="${s#"${s%%[![:space:]]*}"}"; s="${s%"${s##*[![:space:]]}"}"
         [[ "$s" =~ ^[A-Za-z]{3}\ [A-Za-z]{3}\ [\ 0-9]{2}\ [0-9:]{8}\ [0-9]{4}$ ]] || return 1
     fi
     if _compat_date_is_gnu; then
-        if [[ "$zone" == "utc" ]]; then
-            out=$(date -u -d "$s" +%s 2>/dev/null) || out=""
-        else
-            out=$(date -d "$s" +%s 2>/dev/null) || out=""
-        fi
-    elif [[ "$zone" == "utc" ]]; then
-        # Fractional seconds are dropped. BSD `-j -f` fills fields the format does not cover from
-        # the current clock, so a date-only string gets an explicit 00:00:00.
-        core="${s%Z}"
-        core="${core%%.*}"
-        if [[ "$core" == *T* ]]; then
-            out=$(TZ=UTC date -j -f "%Y-%m-%dT%H:%M:%S" "$core" +%s 2>/dev/null) || out=""
-        else
-            out=$(TZ=UTC date -j -f "%Y-%m-%d %H:%M:%S" "$core 00:00:00" +%s 2>/dev/null) || out=""
-        fi
-    else
-        # ps lstart is local time, so no TZ override here.
+        if [[ "$zone" == "utc" ]]; then out=$(date -u -d "$s" +%s 2>/dev/null) || out=""; else out=$(date -d "$s" +%s 2>/dev/null) || out=""; fi
+    elif [[ "$zone" == "utc" && ( "$s" == *Z || "$s" != *T* ) ]]; then
+        core="${s%Z}"; core="${core%%.*}"
+        if [[ "$core" == *T* ]]; then out=$(TZ=UTC date -j -f "%Y-%m-%dT%H:%M:%S" "$core" +%s 2>/dev/null) || out=""
+        else out=$(TZ=UTC date -j -f "%Y-%m-%d %H:%M:%S" "$core 00:00:00" +%s 2>/dev/null) || out=""; fi
+    elif [[ "$zone" != "utc" ]]; then
         out=$(date -j -f "%a %b %e %H:%M:%S %Y" "$s" +%s 2>/dev/null) || out=""
     fi
     if ! _compat_is_int "$out" && command -v python3 >/dev/null 2>&1; then
         if [[ "$zone" == "utc" ]]; then
-            out=$(python3 -I -c 'import sys, calendar, datetime as d
-s = sys.argv[1].rstrip("Z").split(".")[0]
-f = "%Y-%m-%dT%H:%M:%S" if "T" in s else "%Y-%m-%d"
-print(calendar.timegm(d.datetime.strptime(s, f).timetuple()))' "$s" 2>/dev/null) || out=""
+            out=$(python3 -I -c 'import sys, datetime as d
+s = sys.argv[1]
+dt = d.datetime.fromisoformat(s[:-1] + "+00:00" if s.endswith("Z") else (s if "T" in s else s + "T00:00:00+00:00"))
+print(int(dt.timestamp()))' "$s" 2>/dev/null) || out=""
         else
             out=$(python3 -I -c 'import sys, time
 print(int(time.mktime(time.strptime(sys.argv[1], "%a %b %d %H:%M:%S %Y"))))' "$s" 2>/dev/null) || out=""

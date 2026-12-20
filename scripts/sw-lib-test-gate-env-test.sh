@@ -389,4 +389,16 @@ assert_eq "no agent claude invocation bypasses agent-exec (scripts, hooks, insta
 # sw-session.sh was retired in Wave 4 (ported to TypeScript); verify no bash heredoc launcher remains.
 assert_eq "sw-session.sh is retired (zero bash heredoc launchers)" "false" "$([[ -f "$SCRIPT_DIR/sw-session.sh" ]] && echo true || echo false)"
 
+# #8616: dev-machine ~/.netrc, curl config, ssh-agent, and ~/.claude config are isolated inside test gate
+gate_dev_isolation=$(
+    export SSH_AUTH_SOCK="/tmp/fake-ssh.sock" CURL_HOME="/tmp/real-curl" NETRC="/tmp/real-netrc" CLAUDE_CONFIG_DIR="/tmp/real-claude"
+    sw_test_gate_scrub
+    claude_isolated=0
+    [[ "${CLAUDE_CONFIG_DIR:-}" != "/tmp/real-claude" && -n "${CLAUDE_CONFIG_DIR:-}" ]] && claude_isolated=1
+    printf '%s|%s|%s|%s' "${CURL_HOME:-}" "${NETRC:-}" "${SSH_AUTH_SOCK:-}" "$claude_isolated"
+)
+assert_eq "#8616 test gate isolates CURL_HOME, NETRC, SSH_AUTH_SOCK, and CLAUDE_CONFIG_DIR" \
+    "/nonexistent/sw-no-curl-home|/nonexistent/sw-no-netrc||1" \
+    "$gate_dev_isolation"
+
 print_test_results

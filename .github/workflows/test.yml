@@ -57,9 +57,9 @@ jobs:
         run: |
           bash scripts/sw-test-all.sh --timeout 420
 
-  # The main matrix runs bash 5 only (Homebrew on macOS), so bash-3.2-only bugs (the fleet
-  # heartbeat `--data-binary @<(...)` bug, #8578) cannot show up there. This leg runs the
-  # gate, daemon, fleet and self-optimize suites under macOS system bash (/bin/bash, 3.2).
+  # The Linux leg runs bash 5 while macOS runners ship system /bin/bash 3.2.57 (Homebrew can place
+  # bash 5 earlier on PATH). This leg pins system /bin/bash 3.2 ahead of Homebrew so bash-3.2-only
+  # bugs (the fleet heartbeat `--data-binary @<(...)` bug, #8578) are always exercised on macOS.
   # bash resolves to system bash 3.2 for every step (asserted), so a suite's shebang picks 3.2 too.
   bash32-macos:
     runs-on: macos-latest

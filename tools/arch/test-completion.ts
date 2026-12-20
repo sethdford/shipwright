@@ -15,6 +15,35 @@ const PASS_COMPLETION =
   /All\s+(?:\$\{?[A-Za-z_]\w*\}?|\d+)\s+tests?\s+passed(?:["'\s$]|\\x1b|\$\{?RESET|$)/;
 const FAIL_COMPLETION =
   /(?:\$\{?[A-Za-z_]\w*\}?|\d+)\s+of\s+(?:\$\{?[A-Za-z_]\w*\}?|\d+)\s+tests?\s+failed/;
+const SHADOWED_ASSERT = /^\s*(?:function\s+)?assert_(?:pass|fail)\s*\(\s*\)/;
+const BSD_FIRST_STAT = /\bstat\s+-f\b[^|\n]*\|\|\s*stat\s+-c\b/;
+
+/** Forbids bash suites that source test-helpers.sh from redefining assert_pass/assert_fail (#8623). */
+export function findShadowedAssertViolations(file: string, text: string): string[] {
+  if (!text.includes("test-helpers.sh")) return [];
+  const violations: string[] = [];
+  for (const l of logicalLines(text)) {
+    if (SHADOWED_ASSERT.test(l.code)) {
+      violations.push(
+        `TEST-ASSERT ${file}:${l.line} — do not redefine assert_pass/assert_fail when sourcing test-helpers.sh (silent-pass risk, #8623).`,
+      );
+    }
+  }
+  return violations;
+}
+
+/** Forbids BSD-first `stat -f ... || stat -c ...` chains (Linux stat -f prints filesystem info, #8650). */
+export function findBsdFirstStatViolations(file: string, text: string): string[] {
+  const violations: string[] = [];
+  for (const l of logicalLines(text)) {
+    if (BSD_FIRST_STAT.test(l.code)) {
+      violations.push(
+        `F11-STAT ${file}:${l.line} — BSD-first \`stat -f ... || stat -c ...\` fails silently on Linux; put GNU \`stat -c\` first (#8650).`,
+      );
+    }
+  }
+  return violations;
+}
 
 export function findCompletionViolations(file: string, text: string): string[] {
   const lines = logicalLines(text);
@@ -38,10 +67,16 @@ export function findCompletionViolations(file: string, text: string): string[] {
 }
 
 export async function scan(root = ROOT): Promise<string[]> {
-  const files = (await trackedFiles(root)).filter((f) =>
-    SUITE_GLOBS.some((g) => new Bun.Glob(g).match(f)),
-  );
-  return files.flatMap((f) => findCompletionViolations(f, readFileSync(join(root, f), "utf8")));
+  const tracked = await trackedFiles(root);
+  const suiteFiles = tracked.filter((f) => SUITE_GLOBS.some((g) => new Bun.Glob(g).match(f)));
+  const bashFiles = tracked.filter((f) => f.startsWith("scripts/") && f.endsWith(".sh"));
+  return [
+    ...suiteFiles.flatMap((f) => {
+      const content = readFileSync(join(root, f), "utf8");
+      return [...findCompletionViolations(f, content), ...findShadowedAssertViolations(f, content)];
+    }),
+    ...bashFiles.flatMap((f) => findBsdFirstStatViolations(f, readFileSync(join(root, f), "utf8"))),
+  ];
 }
 
 if (import.meta.main) {

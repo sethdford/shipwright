@@ -97,23 +97,21 @@ patrol_docs_autosync_self_pid() {
     rm -f "$tmp"
 }
 
-# Prints the host name recorded in the lock, or "unknown" when the host name is unavailable.
+# Prints a stable host identifier for the lock (/etc/machine-id, macOS LocalHostName, or hostname).
 patrol_docs_autosync_host() {
-    local host
-    host=$(hostname 2>/dev/null | tr -d ' ' || true)
-    [[ -n "$host" ]] || host="unknown"
-    echo "$host"
+    local host=""
+    if [[ -r /etc/machine-id ]]; then host=$(tr -d ' \n' < /etc/machine-id 2>/dev/null || true); fi
+    if [[ -z "$host" ]] && command -v scutil >/dev/null 2>&1; then host=$(scutil --get LocalHostName 2>/dev/null | tr -d ' ' || true); fi
+    [[ -n "$host" ]] || host=$(hostname 2>/dev/null | tr -d ' ' || true)
+    echo "${host:-unknown}"
 }
 
-# Removes a lock entry that was moved aside: a symlink, or a legacy directory with a pid file.
+# Removes a moved-aside lock entry (symlink or legacy directory, including non-empty *.lock.stale.*).
 patrol_docs_autosync_remove_entry() {
     local entry="$1"
     if [[ -d "$entry" && ! -L "$entry" ]]; then
-        rm -f "$entry/pid"
-        rmdir "$entry" 2>/dev/null || true
-    else
-        rm -f "$entry"
-    fi
+        rm -f "$entry/pid"; rmdir "$entry" 2>/dev/null || { [[ "$entry" == *.lock.stale.* ]] && rm -rf "$entry" 2>/dev/null || true; }
+    else rm -f "$entry"; fi
 }
 
 # Writes content to dest atomically: a temp file in the same directory, then mv.

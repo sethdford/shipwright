@@ -740,4 +740,34 @@ fi
 assert_eq "race: $RACE_TRIALS trials, exactly one commits, the other skips, no leaks (${race_first_bad:-none})" \
     "0" "$race_bad"
 
+# #8672: restore path when another process replaces a stale lock between inspect and mv
+RESTORE_DIR="$TEST_TEMP_DIR/lock-restore"
+mkdir -p "$RESTORE_DIR"
+RESTORE_LOCK="$RESTORE_DIR/docs-sync.lock"
+ln -s "999999 0" "$RESTORE_LOCK"
+# Override mv in a subshell to simulate a concurrent holder replacing the lock right before mv
+restore_rc=0
+restore_target=$(
+    mv() {
+        rm -f "$1"
+        ln -s "$$ $(date +%s) $(patrol_docs_autosync_host)" "$1"
+        command mv "$@"
+    }
+    DP_SELF_PID="$$"
+    patrol_docs_autosync_acquire_lock "$RESTORE_LOCK" && exit 0 || rc=$?
+    readlink "$RESTORE_LOCK" 2>/dev/null || true
+    exit "$rc"
+) || restore_rc=$?
+assert_eq "#8672 restore path refuses to steal replaced lock (rc=1)" "1" "$restore_rc"
+assert_contains "#8672 restore path puts concurrent holder record back on lock path" "$restore_target" "$(patrol_docs_autosync_host)"
+assert_eq "#8672 restore path leaves no .stale.<pid> entry" "0" "$(find "$RESTORE_DIR" -maxdepth 1 -name '*.stale.*' | wc -l | tr -d ' ')"
+
+# #8672: non-empty legacy stale lock directory is completely removed
+NONEMPTY_STALE="$RESTORE_DIR/docs-sync.lock.stale.42"
+mkdir -p "$NONEMPTY_STALE"
+echo "1" > "$NONEMPTY_STALE/pid"
+echo "leftover" > "$NONEMPTY_STALE/extra"
+patrol_docs_autosync_remove_entry "$NONEMPTY_STALE"
+assert_eq "#8672 non-empty legacy stale lock dir is removed" "0" "$([[ -e "$NONEMPTY_STALE" ]] && echo 1 || echo 0)"
+
 print_test_results

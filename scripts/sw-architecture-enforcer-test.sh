@@ -62,18 +62,7 @@ STUBEOF
 
 trap 'cleanup_test_env; sw_test_teardown' EXIT
 
-assert_pass() {
-    local desc="$1"
-    echo -e "  ${GREEN}✓${RESET} ${desc}"
-}
 
-assert_fail() {
-    local desc="$1"
-    local detail="${2:-}"
-    FAILURES+=("$desc")
-    echo -e "  ${RED}✗${RESET} ${desc}"
-    if [[ -n "$detail" ]]; then echo -e "    ${DIM}${detail}${RESET}"; fi
-}
 
 assert_contains() {
     local desc="$1" haystack="$2" needle="$3"
