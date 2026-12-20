@@ -141,9 +141,12 @@ async function finishIteration(
   ctx: LoopContext,
 ): Promise<LoopRunState> {
   ctx.recentLogs.push(iter.outputText);
+  // Measured from the loop's start commit: the builder may `git commit`, and a diff against HEAD
+  // then reads committed work as no progress, which tripped the stuckness breaker (#9060).
+  const base = prev.loopStartCommit || undefined;
   const [insertions, diffHash] = await Promise.all([
-    ctx.ports.git.diffStatInsertions(ctx.repoRoot),
-    ctx.ports.git.diffHash(ctx.repoRoot),
+    ctx.ports.git.diffStatInsertions(ctx.repoRoot, base),
+    ctx.ports.git.diffHash(ctx.repoRoot, base),
   ]);
   const updated = advanceMetrics(prev, iter, insertions, ctx);
   const gate = await runLoopTestGate(ctx.opts, updated, ctx.repoRoot, ctx.ports);
