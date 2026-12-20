@@ -1134,8 +1134,8 @@ pipeline_start() {
         fi
 
         # Auto-ingest pipeline outcome into recruit profiles
-        if [[ -x "$SCRIPT_DIR/sw-recruit.sh" ]]; then
-            bash "$SCRIPT_DIR/sw-recruit.sh" ingest-pipeline 1 2>/dev/null || true
+        if [[ -x "$SCRIPT_DIR/sw" ]]; then
+            bash "$SCRIPT_DIR/sw" recruit ingest-pipeline 1 2>/dev/null || true
         fi
 
         # Capture success patterns to memory (learn what works — parallel the failure path)
@@ -1225,8 +1225,8 @@ pipeline_start() {
         fi
 
         # Auto-ingest pipeline outcome into recruit profiles
-        if [[ -x "$SCRIPT_DIR/sw-recruit.sh" ]]; then
-            bash "$SCRIPT_DIR/sw-recruit.sh" ingest-pipeline 1 2>/dev/null || true
+        if [[ -x "$SCRIPT_DIR/sw" ]]; then
+            bash "$SCRIPT_DIR/sw" recruit ingest-pipeline 1 2>/dev/null || true
         fi
 
         # Record RL episode for cross-session learning (Phase 7 — failure case)

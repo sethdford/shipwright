@@ -19,8 +19,6 @@ describe("DurabilityCostRecorder and CommandPipelineDeployAdapter", () => {
     const recorder = new DurabilityCostRecorder(
       durability,
       { HOME: env.home, SHIPWRIGHT_STATE_DIR: env.stateDir },
-      undefined,
-      undefined,
       () => new Date("2026-12-20T18:00:00Z"),
     );
     await recorder.record({
