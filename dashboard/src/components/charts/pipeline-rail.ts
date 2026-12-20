@@ -1,11 +1,11 @@
 // SVG Pipeline Stage Visualization
 
 import { escapeHtml } from "../../core/helpers";
-import { STAGE_SHORT, STAGES } from "../../design/tokens";
+import { STAGE_SHORT, STAGES, type StageName } from "../../design/tokens";
 import type { PipelineInfo } from "../../types/api";
 
 function renderStageNode(
-  stage: string,
+  stage: StageName,
   cx: number,
   yCenter: number,
   yLabel: number,

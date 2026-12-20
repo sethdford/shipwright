@@ -450,7 +450,9 @@ echo 0 > "$_counter"
 _worker() {
     local i val
     for i in 1 2 3 4 5 6 7 8 9 10; do
-        _sw_lock_acquire "$_lock_tmp/test.lock" 5 || exit 1
+        # 30s, not 5s: the other worker can hold the lock for most of a loaded runner's 5s (it
+        # re-acquires at once while this one sleeps), so 5s timed out in CI (got 18 of 20).
+        _sw_lock_acquire "$_lock_tmp/test.lock" 30 || exit 1
         val=$(cat "$_counter")
         echo $((val + 1)) > "$_counter"
         _sw_lock_release "$_lock_tmp/test.lock"
