@@ -175,8 +175,10 @@ async function runIterationCycle(state: LoopRunState, ctx: LoopContext): Promise
   }
   const budget = await ctx.ports.budget.checkDailyBudget();
   if (budget.ok && budget.value.exhausted) {
+    const limitPart =
+      budget.value.limitUsd !== null ? ` / $${budget.value.limitUsd.toFixed(2)}` : "";
     ctx.emit(
-      `Budget exhausted ($${budget.value.spentUsd.toFixed(2)}) — stopping (LOOP BUDGET_EXHAUSTED)`,
+      `Budget exhausted ($${budget.value.spentUsd.toFixed(2)}${limitPart}) — stopping (LOOP BUDGET_EXHAUSTED)`,
     );
     await ctx.ports.durability.journal.append(ctx.fence, {
       type: "loop.budget_exhausted",

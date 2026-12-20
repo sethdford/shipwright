@@ -892,14 +892,16 @@ jobs:
             LOG_TAIL=""
             if [[ -f /tmp/pipeline.log ]]; then
               LOG_TAIL=$(tail -20 /tmp/pipeline.log 2>/dev/null || echo "")
-              if echo "$LOG_TAIL" | grep -i "test.*fail\|assertion.*fail\|FAIL\|jest\|pytest" >/dev/null; then
-                ERROR_TYPE="test_failure"
-              elif echo "$LOG_TAIL" | grep -i "build.*error\|compile.*error\|syntax.*error\|tsc" >/dev/null; then
-                ERROR_TYPE="build_error"
-              elif echo "$LOG_TAIL" | grep -i "timeout\|timed out\|exceeded.*time" >/dev/null; then
+              if echo "$LOG_TAIL" | grep -E "LOOP BUDGET_EXHAUSTED|Budget exhausted|budget_exhausted" >/dev/null; then
+                ERROR_TYPE="budget_exhausted"
+              elif echo "$LOG_TAIL" | grep -iE "timeout|timed out|exceeded.*time" >/dev/null; then
                 ERROR_TYPE="timeout"
-              elif echo "$LOG_TAIL" | grep -i "rate.*limit\|quota\|429\|503\|ECONNREFUSED" >/dev/null; then
+              elif echo "$LOG_TAIL" | grep -iE "rate.*limit|quota|429|503|ECONNREFUSED" >/dev/null; then
                 ERROR_TYPE="infra"
+              elif echo "$LOG_TAIL" | grep -iE "build.*error|compile.*error|syntax.*error|tsc" >/dev/null; then
+                ERROR_TYPE="build_error"
+              elif echo "$LOG_TAIL" | grep -E "test.*fail|assertion.*fail|\bFAIL\b|jest|pytest|vitest" >/dev/null; then
+                ERROR_TYPE="test_failure"
               fi
             fi
 

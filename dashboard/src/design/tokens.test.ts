@@ -151,24 +151,30 @@ describe("Design Tokens", () => {
   });
 
   describe("STAGES", () => {
-    it("defines the pipeline stage sequence", () => {
-      expect(STAGES).toHaveLength(11);
+    it("defines the 17-stage TypeScript pipeline sequence", () => {
+      expect(STAGES).toHaveLength(17);
       expect(STAGES[0]).toBe("intake");
       expect(STAGES[STAGES.length - 1]).toBe("monitor");
     });
 
-    it("includes all expected stages", () => {
+    it("matches all 17 StageId values in pipeline-types.ts order", () => {
       const expected = [
         "intake",
+        "spec_generation",
         "plan",
         "design",
         "build",
         "test",
         "review",
+        "spec_verification",
         "compound_quality",
+        "audit",
+        "proof",
         "pr",
+        "steward",
         "merge",
         "deploy",
+        "validate",
         "monitor",
       ];
       expect([...STAGES]).toEqual(expected);

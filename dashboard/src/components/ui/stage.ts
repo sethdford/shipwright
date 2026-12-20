@@ -5,15 +5,21 @@ import type { StageName } from "../../design/tokens";
 
 const STAGE_LABELS: Record<StageName, string> = {
   intake: "Intake",
+  spec_generation: "Spec generation",
   plan: "Plan",
   design: "Design",
   build: "Build",
   test: "Test",
   review: "Review",
+  spec_verification: "Spec verification",
   compound_quality: "Compound quality",
+  audit: "Audit",
+  proof: "Proof",
   pr: "Pull request",
+  steward: "Steward",
   merge: "Merge",
   deploy: "Deploy",
+  validate: "Validate",
   monitor: "Monitor",
 };
 
