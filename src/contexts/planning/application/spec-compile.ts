@@ -17,6 +17,7 @@ import {
   parseZ3ImplicationOutput,
   type SpecDiffReport,
 } from "../domain/spec-diff";
+import { runSpecFaithfulness } from "./spec-faithfulness";
 
 export interface SpecCompileIO {
   out(text: string): void;
@@ -24,16 +25,17 @@ export interface SpecCompileIO {
 }
 
 const HELP_TEXT = [
-  "shipwright spec — Intent-to-Formal-Spec Compiler & Z3 Semantic Diff Prover (v7.0)",
+  "shipwright spec — Intent-to-Formal-Spec Compiler, Z3 Diff & 4-Bucket Faithfulness Prover (v8.0)",
   "",
   "USAGE",
   "  shipwright spec compile --file <spec.md> [--out <spec.json>] [--json]",
   "  shipwright spec check --file <spec.md> [--strict-boundaries] [--json]",
   "  shipwright spec diff --base <old.md> --head <new.md> [--out <diff.json>] [--json]",
+  "  shipwright spec faithfulness --file <spec.md> [--cases <cases.json>] [--json]",
   "",
   "EXIT CODES",
-  "  0  Specification is consistent (Z3 sat) or diff is EQUIVALENT / TIGHTENED",
-  "  2  Contradiction detected (Z3 unsat core), strict boundary gap, or spec WEAKENED",
+  "  0  Specification is consistent, non-weakened, or 100% faithful",
+  "  2  Contradiction (Z3 unsat core), boundary gap, spec WEAKENED, or UNFAITHFUL",
 ].join("\n");
 
 interface ParsedSpecArgs {
@@ -41,6 +43,7 @@ interface ParsedSpecArgs {
   readonly file: string;
   readonly baseFile: string;
   readonly headFile: string;
+  readonly casesFile: string;
   readonly outPath: string;
   readonly json: boolean;
   readonly strictBoundaries: boolean;
@@ -51,6 +54,7 @@ function parseSpecArgs(args: readonly string[]): ParsedSpecArgs {
   let file = "";
   let baseFile = "";
   let headFile = "";
+  let casesFile = "";
   let outPath = "";
   let json = false;
   let strictBoundaries = false;
@@ -59,11 +63,12 @@ function parseSpecArgs(args: readonly string[]): ParsedSpecArgs {
     if ((a === "--file" || a === "-f") && args[i + 1]) file = args[++i] ?? "";
     else if (a === "--base" && args[i + 1]) baseFile = args[++i] ?? "";
     else if (a === "--head" && args[i + 1]) headFile = args[++i] ?? "";
+    else if (a === "--cases" && args[i + 1]) casesFile = args[++i] ?? "";
     else if ((a === "--out" || a === "-o") && args[i + 1]) outPath = args[++i] ?? "";
     else if (a === "--json") json = true;
     else if (a === "--strict-boundaries") strictBoundaries = true;
   }
-  return { sub, file, baseFile, headFile, outPath, json, strictBoundaries };
+  return { sub, file, baseFile, headFile, casesFile, outPath, json, strictBoundaries };
 }
 
 async function runZ3Check(
@@ -225,6 +230,9 @@ export async function runSpecCompile(
     return 0;
   }
   if (opts.sub === "diff") return runSpecDiff(opts, ws, io);
+  if (opts.sub === "faithfulness") {
+    return runSpecFaithfulness(opts.file, opts.casesFile, opts.outPath, opts.json, ws, io);
+  }
   if ((opts.sub !== "compile" && opts.sub !== "check") || !opts.file) {
     io.err(
       "Usage: shipwright spec <compile|check|diff> --file <path.md> [--out <spec.json>] [--json]\n",
