@@ -14,12 +14,15 @@ afterEach(async () => {
   env = undefined;
 });
 
-function makeSpecContext(testEnv: TestEnv) {
+function makeSpecContext(
+  testEnv: TestEnv,
+  path = "/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/bin",
+) {
   const io = captureIO();
   const procEnv: Record<string, string | undefined> = {
     HOME: testEnv.home,
     SHIPWRIGHT_STATE_DIR: testEnv.stateDir,
-    PATH: "/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/bin",
+    PATH: path,
   };
   const ws = new FsWorkspaceStore(new BunProcessRunner(), procEnv, testEnv.root);
   return { io, ctx: commandContext(io, undefined, procEnv, undefined, { workspace: ws }) };
@@ -144,5 +147,19 @@ describe("shipwright spec live Z3 relational & FSM prover", () => {
       await specCommand.run(["diff", "--base", baseFile, "--head", eqFile, "--json"], e.ctx),
     ).toBe(0);
     expect(JSON.parse(e.io.outLines.join("")).verdict).toBe("EQUIVALENT");
+  });
+
+  test("spec diff fails closed (exit 3) when z3 is unavailable, even if no weakening is found", async () => {
+    env = await createTestEnv();
+    const baseFile = join(env.root, "base.md");
+    const weakFile = join(env.root, "weak.md");
+    writeFileSync(baseFile, "- requests_per_min <= 100\n", "utf8");
+    writeFileSync(weakFile, "- requests_per_min <= 500\n", "utf8");
+    const noZ3 = makeSpecContext(env, join(env.root, "empty-bin"));
+    expect(
+      await specCommand.run(["diff", "--base", baseFile, "--head", weakFile, "--json"], noZ3.ctx),
+    ).toBe(3);
+    expect(JSON.parse(noZ3.io.outLines.join("")).solver).toBe("static-fallback");
+    expect(noZ3.io.errLines.join("")).toContain("z3 unavailable");
   });
 });

@@ -192,7 +192,13 @@ async function runSpecDiff(
   const report = await buildSpecDiffReport(baseMd, headMd, opts, ws);
   if (opts.outPath) await ws.writeText(opts.outPath, `${JSON.stringify(report, null, 2)}\n`);
   io.out(opts.json ? `${JSON.stringify(report, null, 2)}\n` : renderHumanDiff(report));
-  return report.verdict === "WEAKENED" ? 2 : 0;
+  if (report.verdict === "WEAKENED") return 2;
+  // Without a solver, "no weakening found" is not a proof: fail closed rather than pass the diff.
+  if (report.solver !== "z3") {
+    io.err("spec diff: z3 unavailable; cannot prove the head spec does not weaken the base\n");
+    return 3;
+  }
+  return 0;
 }
 
 async function buildSpecReport(
