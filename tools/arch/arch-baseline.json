@@ -9,7 +9,7 @@
     "scripts/lib/audit-trail.sh": 309,
     "scripts/lib/auto-recovery.sh": 402,
     "scripts/lib/causal-graph.sh": 439,
-    "scripts/lib/compat.sh": 628,
+    "scripts/lib/compat.sh": 624,
     "scripts/lib/compound-audit.sh": 340,
     "scripts/lib/constitutional.sh": 447,
     "scripts/lib/context-budget.sh": 359,
