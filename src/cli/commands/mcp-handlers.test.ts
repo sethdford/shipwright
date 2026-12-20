@@ -1,0 +1,82 @@
+import { describe, expect, test } from "bun:test";
+import { handleShipwrightMcpRequest, SHIPWRIGHT_MCP_TOOLS } from "../../contexts/integrations";
+import { listCapabilities } from "../../contexts/platform";
+import { buildShipwrightMcpHandlers } from "./mcp-handlers";
+
+describe("21-tool Shipwright DDD MCP server", () => {
+  test("exposes 21 tools, 1-to-1 with capability catalog and handler registry", () => {
+    const handlers = buildShipwrightMcpHandlers();
+    expect(SHIPWRIGHT_MCP_TOOLS).toHaveLength(21);
+    const catalogMcp = new Set(listCapabilities({ mcpOnly: true }).map((c) => c.mcpTool));
+    for (const tool of SHIPWRIGHT_MCP_TOOLS) {
+      expect(typeof handlers[tool.name]).toBe("function");
+      expect(catalogMcp.has(tool.name)).toBe(true);
+    }
+  });
+
+  test("executes all 21 MCP tools cleanly via JSON-RPC 2.0", async () => {
+    const handlers = buildShipwrightMcpHandlers();
+    const argsByTool: Record<string, Record<string, unknown>> = {
+      shipwright_capabilities_list: { domain: "quality" },
+      shipwright_model_route: { stage: "build", tier: "M" },
+      shipwright_cross_family_review_plan: { authorProvider: "anthropic" },
+      shipwright_harness_audit: { runId: "r1", turns: [] },
+      shipwright_algo_evolve: { baselineMs: 10, candidateMs: 3.5, mismatchCount: 0 },
+      shipwright_spec_check: { text: "# Spec\n- Acceptance criteria: returns 200 OK." },
+      shipwright_spec_clarity: {
+        issueText: "Add rate limiting to POST /api/login with 429 status",
+      },
+      shipwright_spec_faithfulness: { specText: "x >= 0 and x <= 100" },
+      shipwright_team_plan: { complexity: 5, labels: ["security"] },
+      shipwright_redteam_scan: { diff: "+const ok = 1;" },
+      shipwright_satisfix_audit: { diff: "+export const ok = true;" },
+      shipwright_fuzz_selftest: { seed: 42, iterations: 15 },
+      shipwright_pcc_verify: { demo: true },
+      shipwright_guard_synthesize: { contractId: "billing_v1", maxSpendCents: 25000 },
+      shipwright_boundary_check: {
+        envKeys: ["PATH", "HOME"],
+        confidence: 0.9,
+        blastRadiusFiles: 2,
+      },
+      shipwright_exception_triage: { paths: ["src/contexts/platform/domain/capabilities.ts"] },
+      shipwright_trust_tier: { files: ["README.md"], linesChanged: 5, signed: true },
+      shipwright_campaign_plan: {
+        campaignId: "c1",
+        prs: [
+          {
+            id: "pr-1",
+            title: "Step 1",
+            ownedPaths: ["src/a.ts"],
+            dependsOn: [],
+            exportedContracts: [],
+            consumedContracts: [],
+          },
+        ],
+      },
+      shipwright_canary_evaluate: {
+        stage: 1,
+        errorRatePct: 0.1,
+        p99LatencyMs: 115,
+        sampleCount: 300,
+      },
+      shipwright_counterfactual_blame: { incidentId: "inc-1" },
+      shipwright_exp_graph_query: { changedFiles: {}, symbols: ["FenceToken"] },
+    };
+
+    for (const tool of SHIPWRIGHT_MCP_TOOLS) {
+      const res = await handleShipwrightMcpRequest(
+        {
+          jsonrpc: "2.0",
+          id: tool.name,
+          method: "tools/call",
+          params: { name: tool.name, arguments: argsByTool[tool.name] ?? {} },
+        },
+        handlers,
+      );
+      expect(res.error).toBeUndefined();
+      const result = res.result as { isError: boolean; structuredContent: unknown };
+      expect(result.isError).toBe(false);
+      expect(result.structuredContent).toBeDefined();
+    }
+  });
+});

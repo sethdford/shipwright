@@ -33,6 +33,18 @@ export type {
 } from "./cleanup-ports";
 export type { DoctorCmdResult, DoctorIO, DoctorPort } from "./doctor-ports";
 export { type A2AAgentCard, type A2ASkill, buildAgentCard } from "./domain/agent-card";
+export {
+  BOUNDED_CONTEXTS,
+  type BoundedContext,
+  CAPABILITY_CATALOG,
+  type CapabilityEntry,
+  type CapabilityFilter,
+  isBoundedContext,
+  listCapabilities,
+  renderCapabilitiesText,
+  resolveDomainVerb,
+  type SideEffectClass,
+} from "./domain/capabilities";
 export { filterOrphanedBranches } from "./domain/cleanup";
 export * from "./domain/demo";
 export {

@@ -236,6 +236,17 @@ Progressive 1%->10%->50%->100% canary controller with SLO rollback & invariant c
 shipwright canary evaluate --stage <1|10|50|100> --error-pct <n> --p99-ms <n> [--json]
 ```
 
+## `capabilities`
+
+List normalized DDD capabilities, side-effect classes, and MCP tools
+
+Aliases: `caps`
+
+```text
+shipwright capabilities [--domain <context>] [--mcp] [--side-effects <class>] [--json]
+  shipwright capabilities resolve <domain> <verb> [--json]
+```
+
 ## `changelog`
 
 Generate release notes and recommend semantic version bumps
@@ -897,7 +908,7 @@ shipwright loop <goal> [--max-iterations N] [--test-cmd CMD] [--resume]
 
 ## `mcp-server`
 
-Expose Shipwright frontier verification and routing tools over MCP (JSON-RPC 2.0)
+Expose 21 governed Shipwright DDD verification, planning, and routing tools over MCP
 
 ```text
 shipwright mcp-server [--list] [--describe] [--once '<json-rpc>']
