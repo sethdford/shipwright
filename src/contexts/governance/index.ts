@@ -46,6 +46,7 @@ export {
   parseTrialVerdict,
   type TrialVerdict,
 } from "./domain/promote";
+export * from "./domain/proofsquash-blueprint";
 export { type Proposal, type ProposalInput, proposeLesson } from "./domain/propose";
 export {
   applyReflection,

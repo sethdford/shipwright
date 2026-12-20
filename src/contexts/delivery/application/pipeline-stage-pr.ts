@@ -194,18 +194,36 @@ async function loadPrContext(state: PipelineState, ctx: StageContext) {
 }
 
 async function writeReceiptArtifacts(
-  artDir: string,
+  l: {
+    readonly artDir: string;
+    readonly diff: string;
+    readonly pccArtifacts: PipelinePccArtifacts;
+  },
   commitSha: string,
-  diff: string,
   receipt: ProofReceipt,
-  artifacts: PipelinePccArtifacts,
   ctx: StageContext,
-): Promise<void> {
-  await ctx.ports.artifacts.write(`${artDir}/proof-receipt.json`, JSON.stringify(receipt, null, 2));
-  const pcc = evaluatePipelinePcc({ commitSha, diff, receipt, artifacts });
-  await ctx.ports.artifacts.write(`${artDir}/pcc-bundle.json`, JSON.stringify(pcc.bundle, null, 2));
-  await ctx.ports.artifacts.write(`${artDir}/pcc-report.json`, JSON.stringify(pcc.report, null, 2));
+): Promise<string> {
+  await ctx.ports.artifacts.write(
+    `${l.artDir}/proof-receipt.json`,
+    JSON.stringify(receipt, null, 2),
+  );
+  const pcc = evaluatePipelinePcc({ commitSha, diff: l.diff, receipt, artifacts: l.pccArtifacts });
+  await ctx.ports.artifacts.write(
+    `${l.artDir}/pcc-bundle.json`,
+    JSON.stringify(pcc.bundle, null, 2),
+  );
+  await ctx.ports.artifacts.write(
+    `${l.artDir}/pcc-report.json`,
+    JSON.stringify(pcc.report, null, 2),
+  );
   ctx.emit(`  PCC: ${pcc.report.verdict} (${pcc.report.passedCount}/${pcc.report.totalGates})`);
+  if (pcc.blueprintMarkdown) {
+    await ctx.ports.artifacts.write(
+      `${l.artDir}/review-blueprint.md`,
+      `${pcc.blueprintMarkdown}\n`,
+    );
+  }
+  return pcc.blueprintMarkdown ?? "";
 }
 
 async function buildReceiptAndPrBody(
@@ -230,8 +248,8 @@ async function buildReceiptAndPrBody(
     formalProof: l.formalRes.ok ? parseFormalProofArtifact(l.formalRes.value) : undefined,
     ctx,
   });
-  await writeReceiptArtifacts(l.artDir, commitSha, l.diff, receipt, l.pccArtifacts, ctx);
-  return renderPrBodyWithProof({
+  const blueprintMd = await writeReceiptArtifacts(l, commitSha, receipt, ctx);
+  const body = renderPrBodyWithProof({
     goal: state.goal,
     issueNumber: state.issueNumber,
     planSummary: l.planRes.ok ? l.planRes.value.split("\n").slice(0, 12).join("\n") : "",
@@ -240,6 +258,7 @@ async function buildReceiptAndPrBody(
     reviewSummary: verdict?.summary ?? "Review completed.",
     appProofSection: l.proofRes.ok ? l.proofRes.value : "",
   });
+  return blueprintMd ? `${body}\n\n${blueprintMd}\n` : body;
 }
 
 export async function runPr(

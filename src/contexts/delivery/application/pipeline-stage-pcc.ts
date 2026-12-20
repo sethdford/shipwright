@@ -3,7 +3,7 @@
  * runs live SatisFix shortcut scanning + Review-by-Exception policy + <250-LOC PCC merge kernel,
  * and fails closed whenever any proof artifact or cryptographic signature is absent (F2).
  */
-import { evaluateReviewByException } from "../../governance";
+import { compileExceptionReviewBlueprint, evaluateReviewByException } from "../../governance";
 import {
   headerPath,
   type PccBundle,
@@ -193,15 +193,28 @@ function buildRuntimePccFields(input: PipelinePccInput, changedFiles: readonly s
 export function evaluatePipelinePcc(input: PipelinePccInput): {
   readonly bundle: PccBundle;
   readonly report: PccReport;
+  readonly blueprintMarkdown?: string;
 } {
   const changedFiles = extractChangedPaths(input.diff);
+  const exc = evaluateReviewByException(changedFiles);
   const bundle: PccBundle = {
     schema: 1,
     commitSha: input.commitSha || "0000000000000000000000000000000000000000",
     ...buildCorePccFields(input),
     ...buildRuntimePccFields(input, changedFiles),
   };
-  return { bundle, report: verifyProofCarryingChange(bundle) };
+  const blueprintMarkdown =
+    exc.exceptionFiles.length > 0
+      ? compileExceptionReviewBlueprint(
+          changedFiles,
+          exc.exceptionFiles.map((f) => ({ path: f.path, category: f.plane, reason: f.reason })),
+        ).markdown
+      : undefined;
+  return {
+    bundle,
+    report: verifyProofCarryingChange(bundle),
+    ...(blueprintMarkdown ? { blueprintMarkdown } : {}),
+  };
 }
 
 function extractPccFailures(raw?: Record<string, unknown>): readonly CegarPccFailure[] {
