@@ -12,7 +12,7 @@
 <p align="center">
   <a href="https://github.com/sethdford/shipwright/actions/workflows/ts-check.yml"><img src="https://github.com/sethdford/shipwright/actions/workflows/ts-check.yml/badge.svg" alt="TypeScript Check"></a>
   <a href="https://github.com/sethdford/shipwright/actions/workflows/m3-postgres-e2e.yml"><img src="https://github.com/sethdford/shipwright/actions/workflows/m3-postgres-e2e.yml/badge.svg" alt="M3 Postgres E2E"></a>
-  <img src="https://img.shields.io/badge/version-9.0.0-00d4ff?style=flat-square" alt="v9.0.0">
+  <img src="https://img.shields.io/badge/version-9.0.1-00d4ff?style=flat-square" alt="v9.0.1">
   <img src="https://img.shields.io/badge/runtime-TypeScript_%2B_Bun-00d4ff?style=flat-square" alt="TypeScript + Bun">
   <img src="https://img.shields.io/badge/architecture-11_DDD_Contexts-4ade80?style=flat-square" alt="11 DDD Contexts">
   <img src="https://img.shields.io/badge/Z3_theorems-6%2F6_proved-4ade80?style=flat-square" alt="Z3 6/6 Proved">
@@ -34,7 +34,7 @@
 
 ## Why Shipwright?
 
-Most AI coding tools stop at generating a diff and dumping it on a human reviewer. **Shipwright v9.0** is a **Post-Late-2026-Frontier, Self-Verifying Autonomous Software Factory (ADR-0031–ADR-0034)** — combining autonomous differential fuzzing (`shipwright fuzz`), HarnessTax overhead auditing & auto-pruning (`shipwright harness`), anti-inflation code-invalidated experience graphs (`ExpGraph`), live Z3 machine-checked runtime guard synthesis (`shipwright guard synthesize`), counterfactual multi-agent credit assignment + silent maintainer taste modeling (`ToM-SWE`), and equivalence-proved algorithmic evolution (`AlphaEvolve`) on top of v8.0's 4-bucket spec faithfulness, 5-layer PASAC containment, selective step verification, SGVR clarity, SWE-EVO multi-PR campaigns, `< 250`-LOC PCC merge kernel, and **Hybrid Post-Quantum Attestations (`hybrid_pq_v1`: Ed25519 + 67-chain WOTS-SHA256-w16)**.
+Most AI coding tools stop at generating a diff and dumping it on a human reviewer. **Shipwright v9.0** is a **Post-Late-2026-Frontier, Self-Verifying Autonomous Software Factory (ADR-0031–ADR-0034)** — combining autonomous differential fuzzing (`shipwright fuzz`), HarnessTax overhead auditing & auto-pruning (`shipwright harness`), anti-inflation code-invalidated experience graphs (`shipwright memory graph`), live Z3 machine-checked runtime guard synthesis (`shipwright guard synthesize`), counterfactual multi-agent credit assignment + silent maintainer taste modeling (`shipwright trace blame`), and equivalence-proved algorithmic evolution (`shipwright model-route evolve`) on top of v8.0's 4-bucket spec faithfulness, 5-layer PASAC containment, selective step verification, SGVR clarity, SWE-EVO multi-PR campaigns, `< 250`-LOC PCC merge kernel, and **Hybrid Post-Quantum Attestations (`hybrid_pq_v1`: Ed25519 + 67-chain WOTS-SHA256-w16)**.
 
 ```text
 Intent / GitHub Issue / OTLP Alert
@@ -55,8 +55,8 @@ Intent / GitHub Issue / OTLP Alert
 [5. Canary & Learn]  shipwright canary · counterfactual blame · ExpGraph (SHA-256) · shipwright harness prune · MGM + SAGE
 ```
 
-> **Try it in 5 seconds (zero API keys):** run `shipwright demo` to watch **16 live, non-mocked proofs** execute locally, plus `shipwright fuzz self-test`, `shipwright harness audit`, and `shipwright guard synthesize --demo` with live Z3.
-> **Live v9.0 Control Plane:** inspect `GET /api/frontier/v9` (plus `/api/frontier/v8` & `/api/frontier/v7`) on the dashboard for all 6 Post-Late-2026-Frontier engines (`ADR-0034`).
+> **Try it in 5 seconds (zero API keys):** run `shipwright demo` to watch **22 live, non-mocked proofs** execute locally, or invoke any v9.0 engine directly (`shipwright fuzz self-test`, `shipwright harness audit`, `shipwright memory graph --demo`, `shipwright guard synthesize --demo`, `shipwright trace blame --demo`, `shipwright model-route evolve --demo`).
+> **Live v9.0 Control Plane:** inspect `GET /api/frontier/v9` (plus `/api/frontier/v8` & `/api/frontier/v7`) on the dashboard for live telemetry across all 6 Post-Late-2026-Frontier engines (`ADR-0034`).
 > **Dogfooded in production:** Shipwright builds itself on this repository. Label an issue `shipwright` and watch the [live autonomous pipeline](https://github.com/sethdford/shipwright/actions/workflows/shipwright-pipeline.yml) execute end-to-end.
 
 ---
@@ -150,7 +150,7 @@ dashboard/                  # Control Plane Studio UI + 14 modular route handler
 
 ---
 
-## What's New in v9.0.0
+## What's New in v9.0.1
 
 - **6 Post-Late-2026-Frontier Engines ([ADR-0034](docs/adr/0034-shipwright-v9-post-frontier-2027.md))** — `shipwright fuzz` (`SWE-Fuzz` autonomous fuzzer & crash minimizer), `shipwright harness` (`HarnessTax` profiler & auto-pruner), SHA-256 code-invalidated anti-inflation `ExpGraph`, `shipwright guard synthesize` (live Z3 QF_LIA `PROVED_BYPASS_FREE` runtime guards), counterfactual causal credit assignment + `ToM-SWE` silent maintainer taste scoring, and `AlphaEvolve` equivalence-proved algorithmic evolution — all wired live into `shipwright pipeline` (`v9-assurance.json`), `GET /api/frontier/v9`, and the Dashboard Control Plane.
 - **22-Stage Zero-Setup Live Demo (`shipwright demo`)** — proves all v6, v7, v8, and v9.0 engines live locally with zero API keys (live Z3 `6/6` theorems, PatchGuard `CVE-2007-4559`, RefineAct, BFT-SpecGuard, Dim-Factory, A2A/MCP, Z3 spec `unsat`-core, SatisFix `100%`, PCC `8/8`, progressive canary, 4-bucket faithfulness, PASAC BAS, SWE-Verifier, SGVR clarity, SWE-EVO campaign, Socratic + 67-chain `WOTS-SHA256` PQ receipts, `SWE-Fuzz`, `HarnessTax`, `ExpGraph`, Z3 synthesized guards, counterfactual blame + `ToM-SWE`, and `AlphaEvolve`).
