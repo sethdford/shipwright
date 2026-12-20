@@ -222,8 +222,10 @@ function hydrateAllScorecards(root: HTMLElement): void {
     barId: "#v9-telemetry-bar",
     gridId: "#v9-engines-grid",
     fallbackVer: "9.0.0",
-    formatBar: (d) =>
-      `${String(d.adr ?? "ADR-0034")} · ${String(d.generation ?? "post-late-2026-frontier")} · SWE-Fuzz · HarnessTax · ExpGraph · Z3 Guards · Counterfactual Credit · AlphaEvolve`,
+    formatBar: (d) => {
+      const t = (d.telemetry ?? {}) as Record<string, unknown>;
+      return `${String(d.adr ?? "ADR-0034")} · Fuzz: ${String(t.fuzzRuns ?? 0)} (${String(t.crashesMinimized ?? 0)} minimized) · Harness Audits: ${String(t.harnessAudits ?? 0)} · Z3 Guards Proved: ${String(t.guardsProvedZ3 ?? 0)} · ExpGraph: ${String(t.expGraphNodes ?? 0)} nodes · Blame: ${String(t.counterfactualReports ?? 0)}`;
+    },
   });
   hydrateVersionEngines(root, {
     url: "/api/frontier/v8",

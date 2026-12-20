@@ -238,9 +238,21 @@ describe("Real Headless Chromium Playwright E2E (Dashboard + Website)", () => {
     const afterStorm = apiHits["/api/costs/breakdown"] || 0;
     expect(afterStorm - beforeStorm).toBeLessThanOrEqual(1);
 
-    // Safety -> verify Frontier Control Plane Studio (SVG Pareto chart, Trust/Redteam, OTel SLO, live A2A console)
+    // Verify clicking the Search / Command Palette header button opens #palette cleanly
+    await page.click("#open-palette");
+    await page.waitForSelector("dialog#palette[open]", { timeout: 3000 });
+    await page.keyboard.press("Escape");
+    await page.waitForFunction(() => !document.querySelector("dialog#palette[open]"), null, { timeout: 3000 });
+
+    // Safety -> verify Frontier Control Plane Studio (v9.0 ADR-0034 + v8.0 + SVG Pareto + live A2A console)
     await page.click('[role="tab"][data-dest="safety"]');
     await page.waitForSelector('[data-frontier-studio="1"] svg.pareto-svg', { timeout: 5000 });
+    await page.waitForFunction(
+      () => (document.getElementById("v9-verdict-badge")?.textContent || "").includes("6/6 Active"),
+      null,
+      { timeout: 5000 },
+    );
+    expect(await page.locator("#v9-engines-grid > div").count()).toBe(6);
     expect((await page.locator('[data-frontier-studio="1"]').textContent()) || "").toContain("SLSA Trust");
     await page.click("#a2a-send-btn");
     await page.waitForFunction(
@@ -248,6 +260,13 @@ describe("Real Headless Chromium Playwright E2E (Dashboard + Website)", () => {
       null,
       { timeout: 5000 },
     );
+
+    // Triage -> prove Model ROI panel does not cause a 2-second /api/roi storm
+    await page.click('[role="tab"][data-dest="triage"]');
+    await page.waitForTimeout(300);
+    const roiBefore = apiHits["/api/roi"] || 0;
+    await page.waitForTimeout(4500);
+    expect((apiHits["/api/roi"] || 0) - roiBefore).toBeLessThanOrEqual(1);
 
     // Responsive check: mobile viewport 390x844 has no horizontal document overflow
     await page.setViewportSize({ width: 390, height: 844 });

@@ -253,6 +253,7 @@ flowchart LR
   delivery_application --> intelligence
   delivery_application --> kernel
   delivery_application --> learning
+  delivery_application --> observability
   delivery_application --> planning
   delivery_application --> quality
   delivery_domain --> kernel
@@ -322,8 +323,10 @@ flowchart LR
   platform --> platform_application
   platform --> platform_domain
   platform_application --> delivery
+  platform_application --> intelligence
   platform_application --> kernel
   platform_application --> learning
+  platform_application --> observability
   platform_application --> platform
   platform_application --> platform_domain
   quality --> kernel

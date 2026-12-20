@@ -25,7 +25,7 @@ export interface DemoReport {
 }
 
 export const DEMO_HELP_TEXT = [
-  "shipwright demo — Zero-setup live E2E proof of Shipwright v8.0 (16 live stages, no API key)",
+  "shipwright demo — Zero-setup live E2E proof of Shipwright v9.0 (22 live stages, no API key)",
   "",
   "USAGE",
   "  shipwright demo [--json] [--help]",
@@ -47,6 +47,12 @@ export const DEMO_HELP_TEXT = [
   " 14. v8 SGVR & Clarity Gate   Halt vague issue with questions & compile plan milestones",
   " 15. v8 Release Campaign      Plan disjoint-path multi-PR waves & verify ABI contracts",
   " 16. v8 Socratic + Hybrid PQ  Compile trace rules & verify 67-chain WOTS-SHA256 PQ receipt",
+  " 17. v9 SWE-Fuzz              Catch & delta-minimize adversarial crash input",
+  " 18. v9 HarnessTax Pruner     Profile token/retry bloat & emit ranked prune plan",
+  " 19. v9 Anti-Inflation Graph  SHA-256 code-invalidate stale rules & demote inflated lessons",
+  " 20. v9 Z3 Guard Synthesizer  Synthesize TS guard & prove bypass-free via live Z3 (unsat)",
+  " 21. v9 Blame & ToM-SWE       Pinpoint root-cause span & score silent maintainer taste",
+  " 22. v9 AlphaEvolve Eq        Hard-veto fast buggy rewrite & promote Pareto-equivalent win",
 ].join("\n");
 
 export function parseDemoArgs(args: readonly string[]): DemoOptions {
@@ -72,8 +78,8 @@ export function buildDemoReport(stages: readonly DemoStageResult[]): DemoReport 
 export function renderDemoReport(report: DemoReport): string {
   const lines: string[] = [
     "",
-    "  Shipwright v8.0 — Live Zero-Setup Beyond-Frontier Proof Demo",
-    "  ════════════════════════════════════════════════════════════",
+    "  Shipwright v9.0 — Live Zero-Setup Post-Frontier Proof Demo",
+    "  ══════════════════════════════════════════════════════════",
   ];
   for (const s of report.stages) {
     const icon = s.passed ? "✓" : "✗";
