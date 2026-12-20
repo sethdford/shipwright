@@ -307,16 +307,13 @@ _compute_error_maturity() {
 }
 
 # ─── File Locking Helpers ──────────────────────────────────────────────────
-# macOS has no flock: compat's _sw_lock_acquire falls back to a portable lock there.
-_VITALS_LOCK=""
-_vitals_acquire_lock() {
+_vitals_acquire_lock() { # compat's lock: macOS has no flock
     _VITALS_LOCK="$1.lock"
     exec 200>"$_VITALS_LOCK"
     _sw_lock_acquire "$_VITALS_LOCK" 5 || { warn "Vitals lock timeout"; return 1; }
 }
 _vitals_release_lock() {
-    [[ -n "$_VITALS_LOCK" ]] && _sw_lock_release "$_VITALS_LOCK"
-    flock -u 200 2>/dev/null || true
+    if [[ -n "${_VITALS_LOCK:-}" ]]; then _sw_lock_release "$_VITALS_LOCK"; fi; flock -u 200 2>/dev/null || true
 }
 
 # ═══════════════════════════════════════════════════════════════════════════
