@@ -622,7 +622,8 @@ main() {
             [[ "$(grep -c "github.cache_hit" "$EVENTS_FILE" || echo 0)" -ge 1 ]]
         }
         test_ts_codeowners() {
-            export MOCK_GH_RESPONSE=$(printf '*.ts @team/frontend\n/api/ @team/backend @alice\n' | base64)
+            MOCK_GH_RESPONSE=$(printf '*.ts @team/frontend\n/api/ @team/backend @alice\n' | base64)
+            export MOCK_GH_RESPONSE
             local o; o=$(bash "$GRAPHQL_SCRIPT" codeowners testowner testrepo)
             assert_json_key "$o" '.[0].pattern' "*.ts" "codeowners pattern"
         }
