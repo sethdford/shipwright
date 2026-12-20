@@ -44,6 +44,7 @@ export interface V7ZeroReviewScorecard {
   readonly shadowEquivalencePct: number;
   readonly canaryStagePct: number;
   readonly pillars: readonly V7PillarStatus[];
+  readonly aiResearchEngines: readonly V7PillarStatus[];
 }
 
 function readJsonIfExists(filePath: string): Record<string, unknown> | null {
@@ -65,17 +66,55 @@ const V7_PILLAR_DEFS: ReadonlyArray<readonly [string, string, string]> = [
   ["P6_PROGRESSIVE_CANARY", "Progressive Canary Rollout & Auto-Invariant Compiler", "shipwright canary evaluate --stage 1 --error-pct 0.1 --p99-ms 80"],
 ];
 
+const AI_RESEARCH_V16_ENGINES: readonly V7PillarStatus[] = [
+  {
+    id: "R1_CERTIFIED_CASCADE",
+    name: "CertifiedCascade Router (Track 48)",
+    command: "shipwright model-route cascade --stage build --tier M --json",
+    status: "active",
+    detail: "Verifier-gated small->frontier cascade with exact Clopper-Pearson conformal UCB",
+  },
+  {
+    id: "R2_AUTOSPEC_DIFF",
+    name: "AutoSpec-Diff Semantic Weakening Prover (Track 39)",
+    command: "shipwright spec diff --base <old.md> --head <new.md>",
+    status: "active",
+    detail: "Z3 QF_LIA implication checks (head ∧ ¬base) detecting silent spec weakening & binder flips",
+  },
+  {
+    id: "R3_PROOFGLASS",
+    name: "ProofGlass Transitive Taint Graph (Tracks 34 & 38)",
+    command: "shipwright satisfix verify --spec <spec.json> --evidence <ev.json> --diff <patch>",
+    status: "active",
+    detail: "Multi-hop symbol call-graph taint propagation defeating stealth skip aliases & vacuous guards",
+  },
+  {
+    id: "R4_PROOFSQUASH",
+    name: "ProofSquash Review Blueprint Compiler (Track 40)",
+    command: "shipwright exception blueprint --base main",
+    status: "active",
+    detail: "Dead-node slicing, single-use helper contraction & dominator cutset blueprints for human PRs",
+  },
+  {
+    id: "R5_SPECGUARD_PRO_SARIF",
+    name: "SpecGuard Pro Polyglot + SARIF 2.1.0 (v15.0)",
+    command: "shipwright prove --polyglot <file> --sarif <out.sarif>",
+    status: "active",
+    detail: "Rust/C++/Solidity/Lean4/Rattle scanner + Z3 BitVec64 malloc wraparound + GitHub Code Scanning SARIF",
+  },
+];
+
 function buildV7Pillars(
   satisfixAvgCoveragePct: number,
   shadowEquivalencePct: number,
   canaryStagePct: number,
 ): readonly V7PillarStatus[] {
   const details = [
-    "Extracts REQ-NNN atoms + SMT-LIB2 with :produce-unsat-cores true",
-    `Average REQ-NNN proof binding coverage: ${satisfixAvgCoveragePct}%`,
-    "Pure implementation diffs auto-merge; humans review only specs, TCB, and boundaries",
+    "Relational & FSM REQ-NNN atoms + SMT-LIB2 with :produce-unsat-cores true",
+    `Average REQ-NNN proof binding coverage: ${satisfixAvgCoveragePct}% (ProofGlass multi-hop taint active)`,
+    "Pure implementation diffs auto-merge; humans review ProofSquash blueprints for specs/TCB/boundaries",
     `Behavioral equivalence: ${shadowEquivalencePct}%`,
-    "8 mechanical proof gates + live Z3 PCC-001 no-bypass theorem (6/6 proved)",
+    "8 mechanical proof gates + live Z3 PCC-001 no-bypass theorem (6/6 proved) + SARIF 2.1.0 export",
     `1% -> 10% -> 50% -> 100% SLO-gated rollout (current stage: ${canaryStagePct}%)`,
   ];
   return V7_PILLAR_DEFS.map(([id, name, command], i) => ({
@@ -109,5 +148,6 @@ export function loadV7ZeroReviewScorecard(home: string, version?: string): V7Zer
     shadowEquivalencePct,
     canaryStagePct,
     pillars: buildV7Pillars(satisfixAvgCoveragePct, shadowEquivalencePct, canaryStagePct),
+    aiResearchEngines: AI_RESEARCH_V16_ENGINES,
   };
 }

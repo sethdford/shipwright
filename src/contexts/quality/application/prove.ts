@@ -23,6 +23,7 @@ import {
 } from "../domain/rattle-prover";
 
 import { handleCveProveMode, handleSpecLockMode } from "./patch-guard";
+import { handlePolyglotProveMode, writeFormalCertSarif } from "./polyglot-prove";
 import { runSynthesizedProof } from "./spec-synth";
 
 export interface ProveIO {
@@ -31,19 +32,20 @@ export interface ProveIO {
 }
 
 const HELP_TEXT = [
-  "shipwright prove — Multi-backend Formal Verification Station (Z3 SMT-LIB2 + Anthropic Rattle/AnTT)",
+  "shipwright prove — Multi-backend Formal Verification Station (Z3 SMT-LIB2 + Rattle + SpecGuard Pro)",
   "",
   "USAGE",
-  "  shipwright prove --preset <durability-fencing|budget-cap|trust-tier|all> [--out <cert.json>] [--json]",
-  "  shipwright prove --file <path.smt2|spec.md|file.ts|lib.rt> [--backend auto|z3|rattle] [--out <cert.json>] [--json]",
+  "  shipwright prove --preset <durability-fencing|budget-cap|trust-tier|all> [--out <cert.json>] [--sarif <out.sarif>] [--json]",
+  "  shipwright prove --file <path.smt2|spec.md|file.ts|lib.rt> [--backend auto|z3|rattle] [--sarif <out.sarif>] [--json]",
   "  shipwright prove --synthesize <source.ts> [--out <cert.json>] [--json]",
   "  shipwright prove --cve <source.ts> [--json]",
+  "  shipwright prove --polyglot <file.rs|.c|.sol|.lean|.rt> [--sarif <out.sarif>] [--json]",
   "  shipwright prove --spec-lock <before.ts> <after.ts> [--json]",
   "  shipwright prove --backend rattle --file <lib.rt> [--target //pkg:name] [--audit-diff <patch>] [--contracts-only] [--json]",
   "",
   "EXIT CODES",
   "  0  All proof obligations mathematically PROVED (or contracts/audit clean with --contracts-only)",
-  "  2  Mathematical COUNTEREXAMPLE, vacuity/spec-drift, CVE exploit, or proof-cheating detected",
+  "  2  Mathematical COUNTEREXAMPLE, vacuity/spec-drift, CVE exploit, polyglot finding, or proof-cheating detected",
   "  1  Solver/toolchain unavailable or invalid input",
 ].join("\n");
 
@@ -219,19 +221,25 @@ async function handleSynthesizeMode(
   return res.report.certificate.verdict === "counterexample" ? 2 : 1;
 }
 
-export async function runProve(
+async function dispatchProveSpecialMode(
   args: readonly string[],
   ws: WorkspaceStore,
   io: ProveIO,
-): Promise<number> {
-  if (args.includes("--help") || args.includes("-h") || args[0] === "help") {
-    io.out(HELP_TEXT);
-    return 0;
-  }
+): Promise<number | null> {
   const synthTarget = flagValue(args, "--synthesize");
   if (synthTarget) return handleSynthesizeMode(synthTarget, args, ws, io);
   const cveTarget = flagValue(args, "--cve");
   if (cveTarget) return handleCveProveMode(cveTarget, args.includes("--json"), ws, io);
+  const polyTarget = flagValue(args, "--polyglot");
+  if (polyTarget) {
+    return handlePolyglotProveMode(
+      polyTarget,
+      flagValue(args, "--sarif"),
+      args.includes("--json"),
+      ws,
+      io,
+    );
+  }
   const lockIdx = args.indexOf("--spec-lock");
   if (lockIdx >= 0 && args[lockIdx + 1] && args[lockIdx + 2]) {
     return handleSpecLockMode(
@@ -243,6 +251,20 @@ export async function runProve(
     );
   }
   if (resolveBackend(args) === "rattle") return runRattleProve(args, ws, io);
+  return null;
+}
+
+export async function runProve(
+  args: readonly string[],
+  ws: WorkspaceStore,
+  io: ProveIO,
+): Promise<number> {
+  if (args.includes("--help") || args.includes("-h") || args[0] === "help") {
+    io.out(HELP_TEXT);
+    return 0;
+  }
+  const special = await dispatchProveSpecialMode(args, ws, io);
+  if (special !== null) return special;
   const obligations = await loadObligations(args, ws, io);
   if (!obligations) return 1;
   const ver = await ws.run(["z3", "--version"], { timeoutMs: 5_000 });
@@ -255,6 +277,9 @@ export async function runProve(
   const cert = summarizeCertificate("z3", ver.stdout.trim(), verdicts);
   const outPath = flagValue(args, "--out");
   if (outPath) await ws.writeText(outPath, `${JSON.stringify(cert, null, 2)}\n`);
+  const sarifPath = flagValue(args, "--sarif");
+  if (sarifPath)
+    await writeFormalCertSarif(cert, sarifPath, flagValue(args, "--file") ?? "preset", ws);
   renderSummary(cert, args.includes("--json"), io);
   if (cert.verdict === "proved") return 0;
   return cert.verdict === "counterexample" ? 2 : 1;

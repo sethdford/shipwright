@@ -239,6 +239,7 @@ sealed sandbox. Tooling: [`tools/port/`](../tools/port).
 - [0029 Shipwright v6.0: MGM scaffold evolution, auto spec-synth, production twins, RefineAct guard, Dim-Factory & SAGE self-play](adr/0029-v6-beyond-the-frontier.md)
 - [0030 Formally verified safeguards from ai-research: SpecGuard, PatchGuard 10-CVE, DecisionDiff, Claim DAG, BFT-SpecGuard, Kill-First BOED, BH-FDR & Queue Stability](adr/0030-formally-verified-ai-research-safeguards.md)
 - [0031 Shipwright v7.0: Zero-Human-Code-Review, Proof-Carrying Change (<250-LOC PCC Kernel, Z3 Spec Compiler, SatisFix, Review-by-Exception, Shadow Twin & Progressive Canary)](adr/0031-v7-zero-human-code-review-pcc.md)
+- [0032 AI-Research v16 Frontier Integration: CertifiedCascade, AutoSpec-Diff, ProofGlass, ProofSquash & SpecGuard Pro Polyglot SARIF 2.1.0](adr/0032-ai-research-v16-frontier-integration.md)
 
 Generated reference: [`docs/reference/cli.md`](reference/cli.md) and
 [`docs/reference/dependency-graph.md`](reference/dependency-graph.md) (`bun run docs:gen`).

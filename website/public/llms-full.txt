@@ -7211,10 +7211,10 @@ shipwright evolve-harness [--events <path>] [--baseline <v>] [--candidate <v>] [
 
 ## `exception`
 
-Classify changes for zero-human-review eligibility vs human exception review (v7.0)
+Classify changes for zero-human-review eligibility & compile ProofSquash blueprints (v7.0)
 
 ```text
-shipwright exception check [--files a.ts,b.ts | --base main] [--json]
+shipwright exception <check|blueprint> [--files a.ts,b.ts | --base main] [--blueprint] [--json]
 ```
 
 ## `failure`
@@ -7570,10 +7570,10 @@ shipwright mission-control <show|agents|resources|alerts|pause|resume|skip|retry
 
 ## `model-route`
 
-ROI-driven multi-model stage router and cross-family adversarial reviewer planner
+ROI-driven multi-model stage router, CertifiedCascade planner, and cross-family reviewer
 
 ```text
-shipwright model-route [plan|catalog] [--stage <stage>] [--tier S|M|L|XL] [--providers anthropic,openai,google,local] [--author-provider anthropic] [--json]
+shipwright model-route [plan|catalog|cascade] [--stage <stage>] [--tier S|M|L|XL] [--providers anthropic,openai,google,local] [--json]
 ```
 
 ## `mutate`
@@ -8021,10 +8021,10 @@ shipwright shadow <mine|replay|compare> [options]
 
 ## `spec`
 
-Compile natural-language specs into REQ-NNN atoms and prove Z3 consistency (v7.0)
+Compile natural-language specs into REQ-NNN atoms and prove Z3 consistency & diffs (v7.0)
 
 ```text
-shipwright spec <compile|check> --file <spec.md> [--out <spec.json>] [--json]
+shipwright spec <compile|check|diff> --file <spec.md> | --base <old.md> --head <new.md> [--json]
 ```
 
 ## `spec-check`
