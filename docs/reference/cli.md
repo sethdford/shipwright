@@ -381,7 +381,7 @@ COMMANDS
 
 ## `demo`
 
-Zero-setup live E2E proof of Shipwright v6.0 (Z3, PatchGuard, RefineAct, BFT, A2A, MCP)
+Zero-setup live E2E proof of Shipwright v8.0 (16 live proofs: Z3, PCC, PASAC, SGVR, SWE-EVO, Hybrid PQ)
 
 ```text
 shipwright demo [--json] [--help]

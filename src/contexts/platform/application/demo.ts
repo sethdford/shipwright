@@ -16,6 +16,14 @@ import {
   stageSatisfix100,
   stageSpecCompilerZ3,
 } from "./demo-v7-stages";
+import {
+  stageV8PasacBoundary,
+  stageV8ReleaseCampaign,
+  stageV8SelectiveVerifier,
+  stageV8SgvrClarity,
+  stageV8SocraticAndPq,
+  stageV8SpecFaithfulness,
+} from "./demo-v8-stages";
 
 export interface DemoIO {
   out(text: string): void;
@@ -209,6 +217,12 @@ export async function runDemo(
     await stageSatisfix100(ws, resolveCliArgv),
     await stagePccKernel(ws, resolveCliArgv),
     await stageProgressiveCanary(ws, resolveCliArgv),
+    await stageV8SpecFaithfulness(ws, resolveCliArgv),
+    await stageV8PasacBoundary(ws, resolveCliArgv),
+    await stageV8SelectiveVerifier(),
+    await stageV8SgvrClarity(ws, resolveCliArgv),
+    await stageV8ReleaseCampaign(ws, resolveCliArgv),
+    await stageV8SocraticAndPq(),
   ];
   const report = buildDemoReport(stages);
   io.out(opts.json ? `${JSON.stringify(report, null, 2)}\n` : `${renderDemoReport(report)}\n`);

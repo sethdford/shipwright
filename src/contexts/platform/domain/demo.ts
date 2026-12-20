@@ -25,7 +25,7 @@ export interface DemoReport {
 }
 
 export const DEMO_HELP_TEXT = [
-  "shipwright demo — Zero-setup live E2E proof of Shipwright v7.0 (no API key required)",
+  "shipwright demo — Zero-setup live E2E proof of Shipwright v8.0 (16 live stages, no API key)",
   "",
   "USAGE",
   "  shipwright demo [--json] [--help]",
@@ -41,6 +41,12 @@ export const DEMO_HELP_TEXT = [
   "  8. v7 SatisFix Gate         Verify 100% REQ-NNN requirement-to-proof traceability",
   "  9. v7 <250-LOC PCC Kernel   Authorize ALLOW_ZERO_HUMAN_MERGE across all 8 proof gates",
   " 10. v7 Progressive Canary    Advance healthy 1%->10% & rollback breach to @smt-invariant",
+  " 11. v8 Spec Faithfulness     Verify 4-bucket executable spec faithfulness probes",
+  " 12. v8 PASAC Boundary Stack  Verify 5-layer BAS containment & deny unauthorized publish",
+  " 13. v8 Selective Verifier    Micro-branch <5% high-leverage step (~1.08x vs 4.19x BoN)",
+  " 14. v8 SGVR & Clarity Gate   Halt vague issue with questions & compile plan milestones",
+  " 15. v8 Release Campaign      Plan disjoint-path multi-PR waves & verify ABI contracts",
+  " 16. v8 Socratic + Hybrid PQ  Compile trace rules & verify 67-chain WOTS-SHA256 PQ receipt",
 ].join("\n");
 
 export function parseDemoArgs(args: readonly string[]): DemoOptions {
@@ -66,8 +72,8 @@ export function buildDemoReport(stages: readonly DemoStageResult[]): DemoReport 
 export function renderDemoReport(report: DemoReport): string {
   const lines: string[] = [
     "",
-    "  Shipwright v7.0 — Live Zero-Setup Proof-Carrying Demo",
-    "  ════════════════════════════════════════════════════════",
+    "  Shipwright v8.0 — Live Zero-Setup Beyond-Frontier Proof Demo",
+    "  ════════════════════════════════════════════════════════════",
   ];
   for (const s of report.stages) {
     const icon = s.passed ? "✓" : "✗";

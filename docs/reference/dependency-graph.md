@@ -252,6 +252,8 @@ flowchart LR
   delivery_application --> governance
   delivery_application --> intelligence
   delivery_application --> kernel
+  delivery_application --> learning
+  delivery_application --> planning
   delivery_application --> quality
   delivery_domain --> kernel
   governance --> governance_application
@@ -319,7 +321,9 @@ flowchart LR
   platform --> kernel
   platform --> platform_application
   platform --> platform_domain
+  platform_application --> delivery
   platform_application --> kernel
+  platform_application --> learning
   platform_application --> platform
   platform_application --> platform_domain
   quality --> kernel
