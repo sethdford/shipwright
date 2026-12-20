@@ -96,6 +96,17 @@
       "cost_source": "estimated",
       "ts": "2026-12-20T16:50:59Z",
       "ts_epoch": 1797785459
+    },
+    {
+      "input_tokens": 335351,
+      "output_tokens": 5258,
+      "model": "opus",
+      "stage": "pipeline",
+      "issue": "9060",
+      "cost_usd": 1.8082,
+      "cost_source": "estimated",
+      "ts": "2026-12-20T21:46:02Z",
+      "ts_epoch": 1797803162
     }
   ],
   "summary": {}
