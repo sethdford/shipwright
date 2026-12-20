@@ -25,6 +25,7 @@ import {
   buildPipelineProofAdapter,
 } from "./pipeline-intelligence";
 import { SubprocessPipelineLoopRunner } from "./pipeline-loop-runner";
+import { FileProgressMarkerWriter } from "./progress-marker";
 import { FsTextArtifactStore } from "./text-artifact-store";
 
 function resolveScriptDir(
@@ -60,6 +61,14 @@ export function buildLoopPorts(
   const scriptDir = resolveScriptDir(env, shipwrightRoot);
   const gateScript = resolveTestGateScript(scriptDir, shipwrightRoot);
   const cleanEnv = definedEnv(env);
+  const progressMarker =
+    env.PROGRESS_LAST_FILE && env.PROGRESS_MARKER_FILE
+      ? new FileProgressMarkerWriter(
+          env.PROGRESS_LAST_FILE,
+          env.PROGRESS_MARKER_FILE,
+          env.GITHUB_RUN_ID || "local",
+        )
+      : undefined;
   return {
     durability,
     agent: new CliAgentRunner(runner, env),
@@ -68,6 +77,7 @@ export function buildLoopPorts(
     artifacts: new FsTextArtifactStore(),
     files: new NodeFileReader(),
     budget: new LedgerBudgetChecker(env),
+    ...(progressMarker ? { progressMarker } : {}),
     now: () => Date.now(),
     sleep: (ms: number) => new Promise((r) => setTimeout(r, ms)),
     cwd,

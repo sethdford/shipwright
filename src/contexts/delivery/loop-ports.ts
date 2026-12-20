@@ -1,6 +1,7 @@
 import type { Durability } from "../../shared/kernel/durability";
 import type { AdapterError, AgentRunner, FileReader } from "../../shared/kernel/ports";
 import type { Result } from "../../shared/kernel/result";
+import type { ProgressKind } from "./domain/progress";
 import type { CommandRunner } from "./ports";
 
 /** Plain-text artifact store for compatibility files (`.claude/loop-state.md`, pipeline artifacts). */
@@ -37,6 +38,10 @@ export interface BudgetChecker {
   checkDailyBudget(): Promise<Result<DailyBudgetStatus, AdapterError>>;
 }
 
+export interface LoopProgressMarkerPort {
+  record(verdict: ProgressKind, recordedAtIso: string): Promise<void>;
+}
+
 export interface LoopPorts {
   readonly durability: Durability;
   readonly agent: AgentRunner;
@@ -45,6 +50,7 @@ export interface LoopPorts {
   readonly artifacts: TextArtifactStore;
   readonly files: FileReader;
   readonly budget: BudgetChecker;
+  readonly progressMarker?: LoopProgressMarkerPort;
   readonly now: () => number;
   readonly sleep: (ms: number) => Promise<void>;
   readonly cwd: () => string;

@@ -231,6 +231,7 @@ export type {
   DailyBudgetStatus,
   LoopGitPort,
   LoopPorts,
+  LoopProgressMarkerPort,
   TextArtifactStore,
 } from "./loop-ports";
 export type {
