@@ -150,6 +150,14 @@ EXIT CODES
   0  done      1  failed      2  usage error      3  stopped by budget, or an unfair oracle
 ```
 
+## `boundary`
+
+Verify 5-layer Proactive Boundary Assurance Stack (PASAC / BAS) & signed scope contracts (v8.0)
+
+```text
+shipwright boundary <verify|safe-exit|scope-check> [--allow-paths src/] [--egress-blocked true|false] [--json]
+```
+
 ## `breaker`
 
 Global circuit breaker: show it, or check it as a dispatch gate

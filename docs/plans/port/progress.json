@@ -1319,5 +1319,14 @@
     "parity": null,
     "status": "ts-native",
     "notes": "New (v7.0 Pillar 6): Progressive 1%->10%->50%->100% canary rollout controller with automatic SLO rollback and SMT invariant compiler."
+  },
+  {
+    "command": "boundary",
+    "aliases": [],
+    "script": "ts-native",
+    "context": "governance",
+    "parity": null,
+    "status": "ts-native",
+    "notes": "New (v8.0 Pillar 2): 5-Layer Proactive Boundary Assurance Stack (PASAC / BAS, arXiv:2610.12463) with measured containment, signed scope contracts, safe-exit abstention, and covert-channel detection."
   }
 ]
