@@ -314,12 +314,8 @@ main() {
             run_ts doctor "$@"
             ;;
         cleanup) run_ts cleanup "$@" ;;
-        reaper)
-            run_ts reaper "$@"
-            ;;
-        upgrade)
-            run_ts upgrade "$@"
-            ;;
+        reaper) run_ts reaper "$@" ;;
+        upgrade) run_ts upgrade "$@" ;;
         loop)
             run_ts loop "$@"
             ;;
@@ -502,6 +498,7 @@ main() {
         boundary) run_ts boundary "$@" ;;
         campaign) run_ts campaign "$@" ;;
         fuzz) run_ts fuzz "$@" ;;
+        harness) run_ts harness "$@" ;;
         *) error "Unknown command: ${cmd}"; echo ""; show_help; exit 1 ;;
     esac
 }

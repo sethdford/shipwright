@@ -1346,5 +1346,14 @@
     "parity": null,
     "status": "ts-native",
     "notes": "New (v9.0 Pillar 1): SWE-Fuzz autonomous differential & coverage-guided fuzzer (arXiv:2612.11350) with delta-debugging crash shrinker and REQ-FUZZ regression synthesis."
+  },
+  {
+    "command": "harness",
+    "aliases": [],
+    "script": "ts-native",
+    "context": "intelligence",
+    "parity": null,
+    "status": "ts-native",
+    "notes": "New (v9.0 Pillar 2): HarnessTax per-run overhead profiler & auto-pruner (UC Berkeley, Dec 2026) targeting 2x-5x agent cost reduction across cache hits, duplicate reads, tool bloat, and dead retries."
   }
 ]
