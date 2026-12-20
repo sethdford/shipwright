@@ -123,9 +123,10 @@ test("shipwright-pipeline.yml: on: must be exactly workflow_dispatch", () => {
 });
 
 test("expression on-refusal is rejected and treated as notice mode (#8625)", () => {
-  const expr = wf(`${gates("g", "${{ 'notice' }}")}      - name: leak\n        run: echo\n`);
+  const ghaExpr = `${"$"}{{ 'notice' }}`;
+  const expr = wf(`${gates("g", ghaExpr)}      - name: leak\n        run: echo\n`);
   const found = findGateOrder("a.yml", expr).join("\n");
-  expect(found).toContain("no ${{ expression");
+  expect(found).toContain(`no ${"$"}{{ expression`);
   expect(found).toContain("leak");
 });
 
