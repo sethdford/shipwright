@@ -613,7 +613,6 @@ Most commands are bash. The dashboard server and the commands routed through `ru
 | `scripts/sw-decompose.sh` | 888 | Intelligent Issue Decomposition |
 | `scripts/sw-discovery.sh` | 914 | Cross-Pipeline Real-Time Learning |
 | `scripts/sw-docs.sh` | 627 | Documentation Keeper |
-| `scripts/sw-feedback.sh` | 1004 | Production Feedback Loop |
 | `scripts/sw-fleet-discover.sh` | 551 | discover — Auto-Discovery from GitHub Orgs |
 | `scripts/sw-intelligence.sh` | 1419 | AI-Powered Analysis & Decision Engine |
 | `scripts/sw-loop.sh` | 2660 | Continuous agent loop harness for Claude Code |
@@ -623,7 +622,6 @@ Most commands are bash. The dashboard server and the commands routed through `ru
 | `scripts/sw-pipeline-vitals.sh` | 1074 | Pipeline Vitals Engine |
 | `scripts/sw-pipeline.sh` | 274 | Autonomous Feature Delivery (Idea → Production) |
 | `scripts/sw-predictive.sh` | 835 | Predictive & Proactive Intelligence |
-| `scripts/sw-recruit.sh` | 496 | recruit.sh — AGI-Level Agent Recruitment & Talent Management |
 | `scripts/sw-review-rerun.sh` | 223 | rerun — Canonical Rerun Comment Writer |
 | `scripts/sw-self-optimize.sh` | 1519 | optimize — Learning & Self-Tuning System |
 | `scripts/sw-strategic.sh` | 962 | exec.sh. |
@@ -692,7 +690,6 @@ Most commands are bash. The dashboard server and the commands routed through `ru
 | `scripts/sw-e2e-integration-test.sh` | Automated test suite |
 | `scripts/sw-e2e-smoke-test.sh` | Automated test suite |
 | `scripts/sw-e2e-system-test.sh` | Automated test suite |
-| `scripts/sw-feedback-test.sh` | Automated test suite |
 | `scripts/sw-fleet-discover-test.sh` | Automated test suite |
 | `scripts/sw-formal-spec-test.sh` | Automated test suite |
 | `scripts/sw-github-checks-test.sh` | Automated test suite |
@@ -757,7 +754,6 @@ Most commands are bash. The dashboard server and the commands routed through `ru
 | `scripts/sw-predictive-test.sh` | Automated test suite |
 | `scripts/sw-process-reward-test.sh` | Automated test suite |
 | `scripts/sw-quality-profile-test.sh` | Automated test suite |
-| `scripts/sw-recruit-test.sh` | Automated test suite |
 | `scripts/sw-review-rerun-test.sh` | Automated test suite |
 | `scripts/sw-reward-aggregator-test.sh` | Automated test suite |
 | `scripts/sw-rl-optimizer-test.sh` | Automated test suite |
