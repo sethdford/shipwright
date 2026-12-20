@@ -14,6 +14,7 @@ import {
   evaluateBftSpecGuard,
   type LlmJudgeVote,
 } from "../domain/bft-specguard";
+import { runGuardSynthesize } from "./guard-synthesize";
 
 export interface GuardIO {
   out(line: string): void;
@@ -21,17 +22,18 @@ export interface GuardIO {
 }
 
 const HELP_TEXT = [
-  "shipwright guard — RefineAct Runtime Action Verifier & BFT-SpecGuard Arbiter",
+  "shipwright guard — RefineAct Action Verifier, BFT-SpecGuard & Z3 Guard Synthesizer (v9.0)",
   "",
   "USAGE",
   "  shipwright guard check --kind <write|delete|shell|http|git> --target <path> [--lines N] [--content STR] [--json]",
   "  shipwright guard simulate --trace <actions.json> [--json]",
   "  shipwright guard bft [--llm-approve N] [--llm-reject N] [--rho 0.7] [--det-pass name] [--det-fail name] [--json]",
+  "  shipwright guard synthesize (--contract <policy.json> | --demo) [--out <guard.ts>] [--json]",
   "  shipwright guard policy [--json]",
   "",
   "EXIT CODES",
-  "  0  Action(s) ALLOWED / APPROVED",
-  "  2  Action(s) DENIED, ESCALATED, VETOED, or REJECTED",
+  "  0  Action(s) ALLOWED / APPROVED / PROVED_BYPASS_FREE",
+  "  2  Action(s) DENIED, ESCALATED, VETOED, REJECTED, or COUNTEREXAMPLE_FOUND",
 ].join("\n");
 
 function flagVal(args: readonly string[], flag: string): string | undefined {
@@ -214,6 +216,13 @@ export async function runGuard(
   if (sub === "check") return handleCheck(args.slice(1), json, io, ws);
   if (sub === "simulate") return handleSimulate(args.slice(1), json, files, io, ws);
   if (sub === "bft") return handleBft(args.slice(1), json, io, ws);
+  if (sub === "synthesize") {
+    if (!ws) {
+      io.err("✗ guard synthesize requires a workspace store");
+      return 1;
+    }
+    return runGuardSynthesize(args, ws, io);
+  }
   io.err(`✗ Unknown guard subcommand: ${sub}`);
   return 1;
 }

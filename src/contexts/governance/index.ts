@@ -30,6 +30,7 @@ export {
   sectionText,
 } from "./domain/doc";
 export { globMatch } from "./domain/glob";
+export * from "./domain/guard-synthesizer";
 export * from "./domain/immune-system";
 export {
   type Lesson,
