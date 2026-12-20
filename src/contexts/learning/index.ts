@@ -26,6 +26,7 @@ export {
   patternsOverlap,
   prioritizeDiscovery,
 } from "./domain/discovery";
+export * from "./domain/exp-graph";
 export {
   classifyFailure,
   FAILURE_CLASSES,
