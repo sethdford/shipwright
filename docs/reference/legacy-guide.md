@@ -613,7 +613,6 @@ Most commands are bash. The dashboard server and the commands routed through `ru
 | `scripts/sw-decompose.sh` | 888 | Intelligent Issue Decomposition |
 | `scripts/sw-discovery.sh` | 914 | Cross-Pipeline Real-Time Learning |
 | `scripts/sw-docs.sh` | 627 | Documentation Keeper |
-| `scripts/sw-event-schema-sync.sh` | 94 | schema sync — keep config/event-schema.json in step |
 | `scripts/sw-feedback.sh` | 1004 | Production Feedback Loop |
 | `scripts/sw-fleet-discover.sh` | 551 | discover — Auto-Discovery from GitHub Orgs |
 | `scripts/sw-intelligence.sh` | 1419 | AI-Powered Analysis & Decision Engine |
@@ -627,8 +626,6 @@ Most commands are bash. The dashboard server and the commands routed through `ru
 | `scripts/sw-recruit.sh` | 496 | recruit.sh — AGI-Level Agent Recruitment & Talent Management |
 | `scripts/sw-review-rerun.sh` | 223 | rerun — Canonical Rerun Comment Writer |
 | `scripts/sw-self-optimize.sh` | 1519 | optimize — Learning & Self-Tuning System |
-| `scripts/sw-session.sh` | 591 | session.sh — Launch a Claude Code team session in a new tmux window |
-| `scripts/sw-status.sh` | 863 | status.sh — Dashboard showing Claude Code team status |
 | `scripts/sw-strategic.sh` | 962 | exec.sh. |
 | `scripts/sw-test-all.sh` | 253 | test-all — Run every test suite, report the FULL result |
 | `scripts/sw-tmux-role-color.sh` | 82 | tmux-role-color.sh — Set pane border color by agent role |
@@ -768,10 +765,8 @@ Most commands are bash. The dashboard server and the commands routed through `ru
 | `scripts/sw-self-optimize-test.sh` | Automated test suite |
 | `scripts/sw-server-api-test.sh` | Automated test suite |
 | `scripts/sw-session-restart-test.sh` | Automated test suite |
-| `scripts/sw-session-test.sh` | Automated test suite |
 | `scripts/sw-spec-driven-test.sh` | Automated test suite |
 | `scripts/sw-spec-pipeline-test.sh` | Automated test suite |
-| `scripts/sw-status-test.sh` | Automated test suite |
 | `scripts/sw-strategic-test.sh` | Automated test suite |
 | `scripts/sw-test-all-test.sh` | Automated test suite |
 | `scripts/sw-test-holdout-test.sh` | Automated test suite |
