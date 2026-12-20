@@ -41,7 +41,7 @@ function freePort(): Promise<number> {
   });
 }
 
-async function launchBrowser(): Promise<any | null> {
+async function launchBrowser(): Promise<import("playwright-core").Browser | null> {
   try {
     const pw = await import("playwright-core");
     const sys = CHROME_CANDIDATES.find((p) => existsSync(p));
@@ -137,7 +137,7 @@ async function startDashboard(home: string): Promise<{ proc: ChildProcess; url: 
 
 describe("Real Headless Chromium Playwright E2E (Dashboard + Website)", () => {
   const home = mkdtempSync(join(tmpdir(), "sw-browser-e2e-"));
-  let browser: any = null;
+  let browser: import("playwright-core").Browser | null = null;
   let dashProc: ChildProcess | null = null;
   let dashUrl = "";
   let siteSrv: Server | null = null;
@@ -180,16 +180,18 @@ describe("Real Headless Chromium Playwright E2E (Dashboard + Website)", () => {
     const externalRequests: string[] = [];
     const apiHits: Record<string, number> = {};
 
-    page.on("console", (m: any) => { if (m.type() === "error") consoleErrors.push(m.text()); });
+    page.on("console", (m: import("playwright-core").ConsoleMessage) => {
+      if (m.type() === "error") consoleErrors.push(m.text());
+    });
     page.on("pageerror", (e: Error) => pageErrors.push(e.message));
-    page.on("request", (req: any) => {
+    page.on("request", (req: import("playwright-core").Request) => {
       const u = new URL(req.url());
       if (u.hostname !== "127.0.0.1" && u.hostname !== "localhost" && u.protocol.startsWith("http")) {
         externalRequests.push(req.url());
       }
       if (u.pathname.startsWith("/api/")) apiHits[u.pathname] = (apiHits[u.pathname] || 0) + 1;
     });
-    page.on("response", (res: any) => {
+    page.on("response", (res: import("playwright-core").Response) => {
       if (res.status() >= 400) httpErrors.push(`${res.status()} ${res.url()}`);
     });
 
@@ -290,15 +292,17 @@ describe("Real Headless Chromium Playwright E2E (Dashboard + Website)", () => {
     const httpErrors: string[] = [];
     const externalRequests: string[] = [];
 
-    page.on("console", (m: any) => { if (m.type() === "error") consoleErrors.push(m.text()); });
+    page.on("console", (m: import("playwright-core").ConsoleMessage) => {
+      if (m.type() === "error") consoleErrors.push(m.text());
+    });
     page.on("pageerror", (e: Error) => pageErrors.push(e.message));
-    page.on("request", (req: any) => {
+    page.on("request", (req: import("playwright-core").Request) => {
       const u = new URL(req.url());
       if (u.hostname !== "127.0.0.1" && u.hostname !== "localhost" && u.protocol.startsWith("http")) {
         externalRequests.push(req.url());
       }
     });
-    page.on("response", (res: any) => {
+    page.on("response", (res: import("playwright-core").Response) => {
       if (res.status() >= 400) httpErrors.push(`${res.status()} ${res.url()}`);
     });
 

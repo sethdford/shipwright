@@ -1,5 +1,5 @@
-import { existsSync, readdirSync, readFileSync } from "fs";
-import { join } from "path";
+import { existsSync, readdirSync, readFileSync } from "node:fs";
+import { join } from "node:path";
 import {
   extractDaemonFleetSlice,
   extractEventFleetSlice,
@@ -112,13 +112,13 @@ export function readLogIterationsFromFile(
     const iters = [...content.matchAll(/Iteration (\d+)\/(\d+)/g)];
     const last = iters.length > 0 ? iters[iters.length - 1] : null;
     const lineMatches = [...content.matchAll(/(\d+) insertions?\(\+\)/g)];
-    const linesWritten = lineMatches.reduce((sum, m) => sum + parseInt(m[1]), 0);
+    const linesWritten = lineMatches.reduce((sum, m) => sum + parseInt(m[1], 10), 0);
     const testsPassing =
       content.includes("Tests: passed") ||
       content.toLowerCase().includes("tests passed");
     return {
-      iteration: last ? parseInt(last[1]) : 0,
-      maxIterations: last ? parseInt(last[2]) : 20,
+      iteration: last ? parseInt(last[1], 10) : 0,
+      maxIterations: last ? parseInt(last[2], 10) : 20,
       linesWritten,
       testsPassing,
     };

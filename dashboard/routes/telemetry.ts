@@ -37,7 +37,7 @@ function eventCost(e: DaemonEvent, pricing: Record<string, { input: number; outp
   const inp = (e.input_tokens as number) || 0;
   const out = (e.output_tokens as number) || 0;
   const model = ((e.model as string) || "sonnet").toLowerCase();
-  const rate = pricing[model] || pricing["sonnet"] || { input: 3, output: 15 };
+  const rate = pricing[model] || pricing.sonnet || { input: 3, output: 15 };
   return (inp / 1_000_000) * rate.input + (out / 1_000_000) * rate.output;
 }
 

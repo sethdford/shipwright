@@ -1,11 +1,11 @@
 // Centralized configuration for dashboard services
-import { join } from "path";
+import { join } from "node:path";
 
 const HOME = process.env.HOME || "";
 
 export const config = {
   port: parseInt(
-    process.argv[2] || process.env.SHIPWRIGHT_DASHBOARD_PORT || "8767",
+    process.argv[2] || process.env.SHIPWRIGHT_DASHBOARD_PORT || "8767", 10
   ),
   home: HOME,
   eventsFile: join(HOME, ".shipwright", "events.jsonl"),

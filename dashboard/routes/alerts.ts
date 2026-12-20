@@ -190,7 +190,7 @@ export function handleAlertsAndPredictionsRoute(
     return jsonRes({ alerts });
   }
   if (pathname.match(/^\/api\/predictions\/\d+$/) && req.method === "GET") {
-    const issueNum = parseInt(pathname.split("/")[3] || "0");
+    const issueNum = parseInt(pathname.split("/")[3] || "0", 10);
     if (!issueNum || Number.isNaN(issueNum)) return jsonRes({ error: "Invalid issue" }, 400);
     return computePrediction(issueNum, deps);
   }

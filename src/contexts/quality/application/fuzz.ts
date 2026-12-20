@@ -54,14 +54,14 @@ function parseFuzzArgs(args: readonly string[]): {
   return { sub, kind, iterations, seed, json };
 }
 
+type FuzzTelemetryStore = {
+  readonly home: string;
+  readText(p: string): Promise<string | null>;
+  writeText(p: string, c: string): Promise<void>;
+};
+
 async function recordFuzzTelemetry(
-  ws:
-    | {
-        readonly home: string;
-        readText(p: string): Promise<string | null>;
-        writeText(p: string, c: string): Promise<void>;
-      }
-    | undefined,
+  ws: FuzzTelemetryStore | undefined,
   crashes: number,
 ): Promise<void> {
   if (!ws) return;
@@ -82,15 +82,36 @@ async function recordFuzzTelemetry(
   await ws.writeText(path, `${JSON.stringify(next, null, 2)}\n`).catch(() => {});
 }
 
+async function runFuzzSelfTest(
+  opts: ReturnType<typeof parseFuzzArgs>,
+  io: FuzzIO,
+  ws?: FuzzTelemetryStore,
+): Promise<number> {
+  const report = runCrashFuzz(
+    "demoPathParser",
+    (raw) => {
+      if (raw.includes("..")) throw new Error("path traversal panic");
+      return raw.trim();
+    },
+    { kind: opts.kind, iterations: opts.iterations, seed: opts.seed },
+  );
+  await recordFuzzTelemetry(ws, report.uniqueCrashes);
+  const regression = report.findings[0]
+    ? emitFuzzRegressionTest("demoPathParser", report.findings[0])
+    : "";
+  io.out(
+    opts.json
+      ? `${JSON.stringify({ ...report, regressionTest: regression }, null, 2)}\n`
+      : `SWE-Fuzz self-test: ${report.verdict} (${report.uniqueCrashes} unique crash, minimized=${JSON.stringify(report.findings[0]?.minimizedInput ?? "")})\n`,
+  );
+  return report.verdict === "PASS" ? 0 : 2;
+}
+
 /** Runs `shipwright fuzz <corpus|self-test>` deterministically. */
 export async function runFuzzCommand(
   args: readonly string[],
   io: FuzzIO,
-  ws?: {
-    readonly home: string;
-    readText(p: string): Promise<string | null>;
-    writeText(p: string, c: string): Promise<void>;
-  },
+  ws?: FuzzTelemetryStore,
 ): Promise<number> {
   const opts = parseFuzzArgs(args);
   if (opts.sub === "help" || opts.sub === "--help" || opts.sub === "-h") {
@@ -108,26 +129,7 @@ export async function runFuzzCommand(
     );
     return 0;
   }
-  if (opts.sub === "self-test") {
-    const report = runCrashFuzz(
-      "demoPathParser",
-      (raw) => {
-        if (raw.includes("..")) throw new Error("path traversal panic");
-        return raw.trim();
-      },
-      { kind: opts.kind, iterations: opts.iterations, seed: opts.seed },
-    );
-    await recordFuzzTelemetry(ws, report.uniqueCrashes);
-    const regression = report.findings[0]
-      ? emitFuzzRegressionTest("demoPathParser", report.findings[0])
-      : "";
-    io.out(
-      opts.json
-        ? `${JSON.stringify({ ...report, regressionTest: regression }, null, 2)}\n`
-        : `SWE-Fuzz self-test: ${report.verdict} (${report.uniqueCrashes} unique crash, minimized=${JSON.stringify(report.findings[0]?.minimizedInput ?? "")})\n`,
-    );
-    return report.verdict === "PASS" ? 0 : 2;
-  }
+  if (opts.sub === "self-test") return runFuzzSelfTest(opts, io, ws);
   io.err(`Unknown fuzz subcommand: ${opts.sub}\n\n${HELP_TEXT}\n`);
   return 1;
 }

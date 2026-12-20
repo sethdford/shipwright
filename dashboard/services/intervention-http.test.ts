@@ -44,7 +44,7 @@ async function startServer(env: Record<string, string> = {}): Promise<string> {
   const base = `http://127.0.0.1:${port}`;
   for (let i = 0; i < 100; i++) {
     try {
-      if ((await fetch(base + "/api/health")).ok) break;
+      if ((await fetch(`${base}/api/health`)).ok) break;
     } catch {
       // not listening yet
     }

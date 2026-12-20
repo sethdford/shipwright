@@ -43,7 +43,7 @@ const ADVERSARIAL_STRINGS: readonly string[] = [
   "user\u202Eadmin",
   "\uFEFF\u200B\u200C\u200D",
   '{"__proto__":{"polluted":true}}',
-  '{"a":'.repeat(24) + "1" + "}".repeat(24),
+  `${'{"a":'.repeat(24)}1${"}".repeat(24)}`,
   "-0",
   "NaN",
   "Infinity",

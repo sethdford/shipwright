@@ -144,7 +144,7 @@ function emptyFleetState(): FleetState {
     agents: [],
     machines: [],
     cost: { today_spent: 0, daily_budget: 0, pct_used: 0 },
-    dora: {} as any,
+    dora: {} as FleetState["dora"],
   };
 }
 

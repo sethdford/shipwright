@@ -1,5 +1,5 @@
-import { existsSync, readFileSync, statSync, watch } from "fs";
-import { join } from "path";
+import { existsSync, readFileSync, statSync, watch } from "node:fs";
+import { join } from "node:path";
 import type { ProofReceiptArtifact } from "./durability-reader.js";
 
 export interface PipelineDetail {

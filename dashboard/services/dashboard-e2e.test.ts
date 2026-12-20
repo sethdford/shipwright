@@ -157,73 +157,103 @@ afterAll(() => {
   rmSync(home, { recursive: true, force: true });
 });
 
+type JsonObj = Record<string, unknown>;
+async function getJson<T = JsonObj>(url: string, init?: RequestInit): Promise<T> {
+  return (await (await fetch(url, init)).json()) as T;
+}
+
 describe("Dashboard full-stack API E2E", () => {
   it("merges durability.db, checks real PID liveness, computes 5 DORA metrics, breaker, and DX Core 4 economics", async () => {
-    const state = (await (await fetch(`${baseUrl}/api/status`)).json()) as any;
+    const state = await getJson<{
+      daemon: { running: boolean; pid: number };
+      breaker: { state: string };
+      dora: { rework_rate?: { value: number } };
+      economics: { shipped_prs: number; first_pass_yield_pct: number; cost_per_pr: number };
+      cost: { total_spent: number };
+      pipelines: Array<{ cost: number }>;
+    }>(`${baseUrl}/api/status`);
     expect(state.daemon.running).toBe(true);
     expect(state.daemon.pid).toBe(process.pid);
     expect(state.breaker.state).toBe("closed");
     expect(state.dora.rework_rate).toBeDefined();
-    expect(state.dora.rework_rate.value).toBe(50);
+    expect(state.dora.rework_rate?.value).toBe(50);
     expect(state.economics.shipped_prs).toBe(2);
     expect(state.economics.first_pass_yield_pct).toBe(50);
     expect(state.economics.cost_per_pr).toBeGreaterThan(0);
 
-    const breaker = (await (await fetch(`${baseUrl}/api/breaker`)).json()) as any;
+    const breaker = await getJson<{ state: string }>(`${baseUrl}/api/breaker`);
     expect(breaker.state).toBe("closed");
 
     expect(state.cost.total_spent).toBeGreaterThanOrEqual(4.4);
-    expect(state.pipelines[0].cost).toBe(0.4);
-    const pred = (await (await fetch(`${baseUrl}/api/predictions/42`)).json()) as any;
+    expect(state.pipelines[0]?.cost).toBe(0.4);
+    const pred = await getJson<{ estimated_cost: number; eta_s: number; success_probability: number }>(
+      `${baseUrl}/api/predictions/42`,
+    );
     expect(pred.estimated_cost).toBeGreaterThan(0.4);
     expect(pred.eta_s).toBeGreaterThanOrEqual(0);
     expect(pred.success_probability).toBeGreaterThan(0);
   });
 
   it("returns UI-compatible contracts for costs, metrics, DORA trend, stage perf, capacity, queue, and memory", async () => {
-    const breakdown = (await (await fetch(`${baseUrl}/api/costs/breakdown?period=7`)).json()) as any;
+    const breakdown = await getJson<{
+      by_model: Record<string, number>;
+      by_stage: Record<string, number>;
+      by_issue: unknown[];
+      budget: number;
+      cost_per_pr: number;
+    }>(`${baseUrl}/api/costs/breakdown?period=7`);
     expect(breakdown.by_model.sonnet).toBe(1.4);
     expect(breakdown.by_stage.build).toBe(1.4);
     expect(Array.isArray(breakdown.by_issue)).toBe(true);
     expect(breakdown.budget).toBe(50);
     expect(breakdown.cost_per_pr).toBeGreaterThan(0);
 
-    const costTrend = (await (await fetch(`${baseUrl}/api/costs/trend?period=7`)).json()) as any;
+    const costTrend = await getJson<{ points: unknown[] }>(`${baseUrl}/api/costs/trend?period=7`);
     expect(Array.isArray(costTrend.points)).toBe(true);
 
-    const doraTrend = (await (await fetch(`${baseUrl}/api/metrics/dora-trend?period=28`)).json()) as any;
+    const doraTrend = await getJson<{ deploy_freq: unknown[]; rework_rate: unknown[] }>(
+      `${baseUrl}/api/metrics/dora-trend?period=28`,
+    );
     expect(Array.isArray(doraTrend.deploy_freq)).toBe(true);
     expect(Array.isArray(doraTrend.rework_rate)).toBe(true);
 
-    const stagePerf = (await (await fetch(`${baseUrl}/api/metrics/stage-performance?period=7`)).json()) as any;
-    expect(stagePerf.stages[0].avg_s).toBeGreaterThan(0);
-    expect(typeof stagePerf.stages[0].trend_pct).toBe("number");
+    const stagePerf = await getJson<{ stages: Array<{ avg_s: number; trend_pct: number }> }>(
+      `${baseUrl}/api/metrics/stage-performance?period=7`,
+    );
+    expect(stagePerf.stages[0]?.avg_s).toBeGreaterThan(0);
+    expect(typeof stagePerf.stages[0]?.trend_pct).toBe("number");
 
-    const tp = (await (await fetch(`${baseUrl}/api/metrics/throughput-trend?period=7`)).json()) as any;
+    const tp = await getJson<{ points: unknown[] }>(`${baseUrl}/api/metrics/throughput-trend?period=7`);
     expect(Array.isArray(tp.points)).toBe(true);
 
-    const cap = (await (await fetch(`${baseUrl}/api/metrics/capacity`)).json()) as any;
+    const cap = await getJson<{ rate: number; queue_clear_hours: number }>(`${baseUrl}/api/metrics/capacity`);
     expect(typeof cap.rate).toBe("number");
     expect(typeof cap.queue_clear_hours).toBe("number");
 
-    const queue = (await (await fetch(`${baseUrl}/api/queue/detailed`)).json()) as any;
-    expect(queue.queue[0].triage_reason).toContain("High priority");
-    expect(queue.queue[0].complexity_estimate).toBe("S");
+    const queue = await getJson<{ queue: Array<{ triage_reason: string; complexity_estimate: string }> }>(
+      `${baseUrl}/api/queue/detailed`,
+    );
+    expect(queue.queue[0]?.triage_reason).toContain("High priority");
+    expect(queue.queue[0]?.complexity_estimate).toBe("S");
 
-    const patterns = (await (await fetch(`${baseUrl}/api/memory/patterns`)).json()) as any;
-    expect(patterns.patterns[0].root_cause).toBe("Interface drift");
+    const patterns = await getJson<{ patterns: Array<{ root_cause: string }> }>(`${baseUrl}/api/memory/patterns`);
+    expect(patterns.patterns[0]?.root_cause).toBe("Interface drift");
   });
 
   it("serves 2026 proof artifacts (proofReceipt, teamPlan, mergeRisk), tests, and logs", async () => {
-    const detail = (await (await fetch(`${baseUrl}/api/pipeline/42`)).json()) as any;
+    const detail = await getJson<{
+      proofReceipt: { digests: { receiptSha256: string } };
+      teamPlan: string;
+      mergeRisk: { verdict: string };
+    }>(`${baseUrl}/api/pipeline/42`);
     expect(detail.proofReceipt.digests.receiptSha256).toBe("c".repeat(64));
     expect(detail.teamPlan).toContain("topology: parallel");
     expect(detail.mergeRisk.verdict).toBe("allow");
 
-    const testsArt = (await (await fetch(`${baseUrl}/api/artifacts/42/tests`)).json()) as any;
+    const testsArt = await getJson<{ content: string }>(`${baseUrl}/api/artifacts/42/tests`);
     expect(testsArt.content).toContain('"passing":14');
 
-    const logsArt = (await (await fetch(`${baseUrl}/api/artifacts/42/logs`)).json()) as any;
+    const logsArt = await getJson<{ content: string }>(`${baseUrl}/api/artifacts/42/logs`);
     expect(logsArt.content).toContain("14 tests passed");
   });
 
@@ -235,7 +265,7 @@ describe("Dashboard full-stack API E2E", () => {
       body: JSON.stringify({ label: "ci-runner", max_workers: 4 }),
     });
     expect(created.ok).toBe(true);
-    const listed = (await (await fetch(`${baseUrl}/api/join-token`)).json()) as any;
+    const listed = await getJson<{ tokens: unknown[] }>(`${baseUrl}/api/join-token`);
     expect(Array.isArray(listed.tokens)).toBe(true);
     expect(listed.tokens.length).toBeGreaterThan(0);
 
@@ -244,30 +274,30 @@ describe("Dashboard full-stack API E2E", () => {
 
     const pauseRes = await fetch(`${baseUrl}/api/daemon/pause`, { method: "POST", headers: jsonHeaders });
     expect(pauseRes.ok).toBe(true);
-    const pausedBreaker = (await (await fetch(`${baseUrl}/api/breaker`)).json()) as any;
+    const pausedBreaker = await getJson<{ state: string }>(`${baseUrl}/api/breaker`);
     expect(pausedBreaker.state).toBe("paused");
-    const cfg = (await (await fetch(`${baseUrl}/api/daemon/config`)).json()) as any;
+    const cfg = await getJson<{ paused: boolean; budget: { daily_limit: number } }>(
+      `${baseUrl}/api/daemon/config`,
+    );
     expect(cfg.paused).toBe(true);
     expect(cfg.budget.daily_limit).toBe(50);
 
     const resumeRes = await fetch(`${baseUrl}/api/daemon/resume`, { method: "POST", headers: jsonHeaders });
     expect(resumeRes.ok).toBe(true);
-    const resumedBreaker = (await (await fetch(`${baseUrl}/api/breaker`)).json()) as any;
+    const resumedBreaker = await getJson<{ state: string }>(`${baseUrl}/api/breaker`);
     expect(resumedBreaker.state).toBe("closed");
 
-    const audit = (await (await fetch(`${baseUrl}/api/audit-log`)).json()) as any;
-    expect(audit.entries.some((e: any) => e.action === "daemon-control")).toBe(true);
+    const audit = await getJson<{ entries: Array<{ action: string }> }>(`${baseUrl}/api/audit-log`);
+    expect(audit.entries.some((e) => e.action === "daemon-control")).toBe(true);
 
-    const invite = (await (
-      await fetch(`${baseUrl}/api/team/invite`, {
-        method: "POST",
-        headers: jsonHeaders,
-        body: JSON.stringify({ expires_hours: 72 }),
-      })
-    ).json()) as any;
+    const invite = await getJson<{ expires_hours: number }>(`${baseUrl}/api/team/invite`, {
+      method: "POST",
+      headers: jsonHeaders,
+      body: JSON.stringify({ expires_hours: 72 }),
+    });
     expect(invite.expires_hours).toBe(72);
 
-    const teamAct = (await (await fetch(`${baseUrl}/api/team/activity`)).json()) as any;
+    const teamAct = await getJson<{ events: unknown[] }>(`${baseUrl}/api/team/activity`);
     expect(Array.isArray(teamAct.events)).toBe(true);
 
     const ssrfRes = await fetch(`${baseUrl}/api/notifications/webhook`, {
@@ -291,14 +321,19 @@ describe("Dashboard full-stack API E2E", () => {
     expect((await fetch(`${baseUrl}/dist/main.js`)).ok).toBe(true);
     expect((await fetch(`${baseUrl}/styles.css`)).ok).toBe(true);
 
-    const wsUrl = baseUrl.replace("http://", "ws://") + "/ws";
-    const msg = await new Promise<any>((resolve, reject) => {
+    const wsUrl = `${baseUrl.replace("http://", "ws://")}/ws`;
+    type WsFleetMsg = {
+      daemon: { running: boolean };
+      breaker: { state: string };
+      economics: { shipped_prs: number };
+    };
+    const msg = await new Promise<WsFleetMsg>((resolve, reject) => {
       const ws = new WebSocket(wsUrl);
       const timer = setTimeout(() => { ws.close(); reject(new Error("WS timeout")); }, 5000);
       ws.onmessage = (ev) => {
         clearTimeout(timer);
         ws.close();
-        resolve(JSON.parse(String(ev.data)));
+        resolve(JSON.parse(String(ev.data)) as WsFleetMsg);
       };
       ws.onerror = (err) => { clearTimeout(timer); reject(err); };
     });

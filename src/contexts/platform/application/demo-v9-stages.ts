@@ -252,7 +252,7 @@ export async function stageV9BlameAndTom(): Promise<DemoStageResult> {
 export async function stageV9AlphaEvolve(): Promise<DemoStageResult> {
   return timed("v9-alphaevolve", "v9 AlphaEvolve Equivalence-Proved Evolution", async () => {
     const base = (xs: readonly number[]) => [...xs].sort((a, b) => a - b)[xs.length - 1] ?? 0;
-    const fastOk = (xs: readonly number[]) => xs.reduce((m, x) => (x > m ? x : m), xs[0] ?? 0);
+    const fastOk = (xs: readonly number[]) => xs.reduce((m, x) => Math.max(x, m), xs[0] ?? 0);
     const fastBuggy = (xs: readonly number[]) => xs[0] ?? 0;
     const okEq = verifyBehavioralEquivalence(base, fastOk, [[], [4], [-3, 9, 2]]);
     const badEq = verifyBehavioralEquivalence(base, fastBuggy, [[], [4], [-3, 9, 2]]);

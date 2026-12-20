@@ -52,7 +52,7 @@ function freePort(): Promise<number> {
   });
 }
 
-async function launchBrowser(): Promise<any | null> {
+async function launchBrowser(): Promise<import("playwright-core").Browser | null> {
   try {
     const pw = await import("playwright-core");
     const sys = CHROME_CANDIDATES.find((p) => existsSync(p));
@@ -64,7 +64,7 @@ async function launchBrowser(): Promise<any | null> {
   }
 }
 
-async function runPageA11yAudit(page: any): Promise<A11yAuditReport> {
+async function runPageA11yAudit(page: import("playwright-core").Page): Promise<A11yAuditReport> {
   return (await page.evaluate(() => {
     const isVisible = (el: Element): boolean => {
       const style = window.getComputedStyle(el);
@@ -116,7 +116,7 @@ describe("Web T7: WCAG 2.1 AA Accessibility, Reflow & Performance Gate (#8704)",
   let siteServer: Server | undefined;
   let siteUrl: string;
   let hasBuiltDist = false;
-  let browser: any | null = null;
+  let browser: import("playwright-core").Browser | null = null;
 
   beforeAll(async () => {
     browser = await launchBrowser();

@@ -42,7 +42,7 @@ import {
 } from "./services/subprocess-guards.js";
 import type { AuthMode, HealthResponse, WsData } from "./types/server.js";
 
-const PORT = parseInt(process.argv[2] || process.env.SHIPWRIGHT_DASHBOARD_PORT || "8767");
+const PORT = parseInt(process.argv[2] || process.env.SHIPWRIGHT_DASHBOARD_PORT || "8767", 10);
 const HOST = process.env.SW_DASHBOARD_HOST || "127.0.0.1";
 const HOME = process.env.HOME || "";
 const PUBLIC_DIR = join(import.meta.dir, "public");
@@ -132,23 +132,23 @@ function handleWsUpgrade(req: Request, pathname: string, server: Bun.Server<WsDa
 function handleCoreApiRoutes(req: Request, pathname: string, url: URL): Response | null {
   if (pathname === "/api/status") return json(fleet.getFleetState());
   if (/^\/api\/pipeline\/\d+$/.test(pathname)) {
-    const issueNum = parseInt(pathname.split("/")[3] || "0");
-    return issueNum && !isNaN(issueNum) ? json(fleet.getPipelineDetail(issueNum)) : json({ error: "Invalid issue number" }, 400);
+    const issueNum = parseInt(pathname.split("/")[3] || "0", 10);
+    return issueNum && !Number.isNaN(issueNum) ? json(fleet.getPipelineDetail(issueNum)) : json({ error: "Invalid issue number" }, 400);
   }
   if (pathname === "/api/metrics/history") {
-    const p = parseInt(url.searchParams.get("period") || "7");
+    const p = parseInt(url.searchParams.get("period") || "7", 10);
     return json(fleet.getMetricsHistory(p > 0 && p <= 365 ? p : 7));
   }
   if (pathname === "/api/activity") {
     return json(fleet.getActivityFeed(
-      Math.min(parseInt(url.searchParams.get("limit") || "50"), 200),
-      parseInt(url.searchParams.get("offset") || "0"),
+      Math.min(parseInt(url.searchParams.get("limit") || "50", 10), 200),
+      parseInt(url.searchParams.get("offset") || "0", 10),
       url.searchParams.get("type") || "all",
       url.searchParams.get("issue") || "",
     ));
   }
   if (pathname === "/api/agents") return json(fleet.getAgents());
-  if (pathname === "/api/timeline") return json(fleet.getTimeline(parseInt(url.searchParams.get("range") || "24h") || 24));
+  if (pathname === "/api/timeline") return json(fleet.getTimeline(parseInt(url.searchParams.get("range") || "24h", 10) || 24));
   if (pathname === "/api/linear/status") return json(fleet.getLinearStatus());
   if (pathname === "/api/me") {
     if (!oauth.isAuthEnabled) return json({ username: "local", avatarUrl: "", isAdmin: true, role: "admin" });
