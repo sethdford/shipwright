@@ -241,6 +241,7 @@ sealed sandbox. Tooling: [`tools/port/`](../tools/port).
 - [0031 Shipwright v7.0: Zero-Human-Code-Review, Proof-Carrying Change (<250-LOC PCC Kernel, Z3 Spec Compiler, SatisFix, Review-by-Exception, Shadow Twin & Progressive Canary)](adr/0031-v7-zero-human-code-review-pcc.md)
 - [0032 AI-Research v16 Frontier Integration: CertifiedCascade, AutoSpec-Diff, ProofGlass, ProofSquash & SpecGuard Pro Polyglot SARIF 2.1.0](adr/0032-ai-research-v16-frontier-integration.md)
 - [0033 Shipwright v8.0 Beyond-Late-2026-Frontier: 4-Bucket Spec Faithfulness, PASAC 5-Layer BAS, SWE-Verifier, SGVR Clarity, SWE-EVO Campaigns, Socratic Rules & Hybrid PQ Receipts](adr/0033-shipwright-v8-beyond-2026-frontier.md)
+- [0034 Shipwright v9.0 Post-Late-2026-Frontier: SWE-Fuzz, HarnessTax Auto-Pruner, Anti-Inflation ExpGraph, Z3 Synthesized Runtime Guards, Counterfactual Credit + ToM-SWE & AlphaEvolve Equivalence](adr/0034-shipwright-v9-post-frontier-2027.md)
 
 Generated reference: [`docs/reference/cli.md`](reference/cli.md) and
 [`docs/reference/dependency-graph.md`](reference/dependency-graph.md) (`bun run docs:gen`).

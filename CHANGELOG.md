@@ -7,6 +7,21 @@ Versioning follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ---
 
+## [9.0.0] — 2026-12-20
+
+Shipwright 9.0 introduces the **Post-Late-2026-Frontier Autonomous Software Factory (`ADR-0034`)** — shipping 6 post-frontier engines derived from late-2026 arXiv research across clean DDD bounded contexts, live Z3 runtime guard synthesis, `GET /api/frontier/v9` Control Plane telemetry + Dashboard UI, and the `v9-post-frontier` Starlight documentation guide.
+
+### Post-Late-2026-Frontier Engines (`ADR-0034`)
+
+- **SWE-Fuzz Autonomous Differential & Coverage-Guided Fuzzer (`arXiv:2612.11350`)** ([#9047](https://github.com/sethdford/shipwright/pull/9047)): `shipwright fuzz <corpus|self-test>` adds deterministic PRNG boundary mutation, branch-coverage tracking, and delta-minimized crash reproducers (`51` `ts-native` CLI commands).
+- **HarnessTax Overhead Profiler & Auto-Pruner (UC Berkeley, Dec 2026)** ([#9048](https://github.com/sethdford/shipwright/pull/9048)): `shipwright harness <audit|prune>` profiles per-gate token/latency overhead vs. marginal defects caught and prunes negative-ROI verification bloat while protecting non-negotiable safety invariants (`52` `ts-native` CLI commands).
+- **Anti-Inflation Code-Invalidated Portable Experience Graph (`ExpGraph`, `arXiv:2608.00017` / `arXiv:2611.03219`)** ([#9049](https://github.com/sethdford/shipwright/pull/9049)): pure F1 `src/contexts/learning/domain/exp-graph.ts` binds learned memories to file SHA-256 hashes, auto-invalidates drifted lessons on code edits, and bounds prompt inflation via decay & eviction.
+- **Machine-Checked Synthesized Runtime Guards (`arXiv:2612.19882` / `Vero`, `arXiv:2608.13522v2`)** ([#9050](https://github.com/sethdford/shipwright/pull/9050)): `shipwright guard synthesize (--contract <policy.json> | --demo)` compiles locked contracts into standalone TypeScript runtime guard modules proved bypass-free via live Z3 QF_LIA (`PROVED_BYPASS_FREE`).
+- **Counterfactual Multi-Agent Credit Assignment (`arXiv:2612.22657`) & Maintainer Mental Modeling (`SWE-Journey` / `ToM-SWE`)** ([#9051](https://github.com/sethdford/shipwright/pull/9051)): pure F1 `src/contexts/observability/domain/counterfactual-blame.ts` walks causal ancestor spans to pinpoint true root causes (responsibility summing to `1.0`) and scores candidate PRs (`0..100`) against learned maintainer taste profiles without repetitive nagging.
+- **Equivalence-Proved Algorithmic Evolution (`AlphaEvolve` / `FrontierOR`, `arXiv:2611.26171`), Live `/api/frontier/v9` & `ADR-0034`**: pure F1 `src/contexts/intelligence/domain/algo-evolve.ts` hard-vetoes any performance rewrite failing differential value + exception parity and selects Pareto-optimal equivalent speedups, paired with `GET /api/frontier/v9`, live Dashboard UI panel, `ADR-0034`, and `v9-post-frontier` Starlight guide.
+
+---
+
 ## [8.0.0] — 2026-12-20
 
 Shipwright 8.0 introduces the **Beyond-Late-2026-Frontier Autonomous Software Factory (ADR-0032 & ADR-0033)** — integrating all 5 frontier `ai-research` v16 engines plus 6 post-2026 engines wired directly into the live autonomous pipeline, a 16-stage zero-API-key `shipwright demo`, live `GET /api/frontier/v8` Control Plane telemetry + Dashboard UI, and pure-F1 **Hybrid Post-Quantum Attestations (`hybrid_pq_v1`)**.

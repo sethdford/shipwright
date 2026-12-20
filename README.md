@@ -12,7 +12,7 @@
 <p align="center">
   <a href="https://github.com/sethdford/shipwright/actions/workflows/ts-check.yml"><img src="https://github.com/sethdford/shipwright/actions/workflows/ts-check.yml/badge.svg" alt="TypeScript Check"></a>
   <a href="https://github.com/sethdford/shipwright/actions/workflows/m3-postgres-e2e.yml"><img src="https://github.com/sethdford/shipwright/actions/workflows/m3-postgres-e2e.yml/badge.svg" alt="M3 Postgres E2E"></a>
-  <img src="https://img.shields.io/badge/version-8.0.0-00d4ff?style=flat-square" alt="v8.0.0">
+  <img src="https://img.shields.io/badge/version-9.0.0-00d4ff?style=flat-square" alt="v9.0.0">
   <img src="https://img.shields.io/badge/runtime-TypeScript_%2B_Bun-00d4ff?style=flat-square" alt="TypeScript + Bun">
   <img src="https://img.shields.io/badge/architecture-11_DDD_Contexts-4ade80?style=flat-square" alt="11 DDD Contexts">
   <img src="https://img.shields.io/badge/Z3_theorems-6%2F6_proved-4ade80?style=flat-square" alt="Z3 6/6 Proved">
@@ -22,6 +22,7 @@
 
 <p align="center">
   <a href="https://sethdford.github.io/shipwright/">Documentation</a> ·
+  <a href="https://sethdford.github.io/shipwright/guides/v9-post-frontier/">v9.0 Post-Frontier</a> ·
   <a href="https://sethdford.github.io/shipwright/guides/v8-beyond-frontier/">v8.0 Beyond-Frontier</a> ·
   <a href="https://sethdford.github.io/shipwright/guides/v7-zero-human-review/">v7.0 Zero-Human-Review</a> ·
   <a href="https://sethdford.github.io/shipwright/quick-start/">Quick Start</a> ·
@@ -33,7 +34,7 @@
 
 ## Why Shipwright?
 
-Most AI coding tools stop at generating a diff and dumping it on a human reviewer. **Shipwright v8.0** is a **Beyond-Frontier, Self-Verifying Autonomous Software Factory (ADR-0031, ADR-0032, ADR-0033)** — gating ambiguous issues with an active entropy gate (`shipwright spec clarity`) and 4-bucket spec faithfulness checks (`shipwright spec faithfulness`), enforcing a 5-layer Proactive Boundary Assurance Stack (`shipwright boundary`), selectively micro-branching high-leverage steps (`< 5%` at `~1.08×` vs `4.19×` Best-of-N), coordinating interdependent multi-PR release campaigns (`shipwright campaign`), proving 8 mechanical gates in a self-verified `< 250`-LOC PCC merge kernel (`shipwright pcc` + Z3 `PCC-001` + SARIF 2.1.0), mining Socratic behavioral micro-regressions, and signing receipts with **Hybrid Post-Quantum Attestations (`hybrid_pq_v1`: Ed25519 + 67-chain WOTS-SHA256-w16)**.
+Most AI coding tools stop at generating a diff and dumping it on a human reviewer. **Shipwright v9.0** is a **Post-Late-2026-Frontier, Self-Verifying Autonomous Software Factory (ADR-0031–ADR-0034)** — combining autonomous differential fuzzing (`shipwright fuzz`), HarnessTax overhead auditing & auto-pruning (`shipwright harness`), anti-inflation code-invalidated experience graphs (`ExpGraph`), live Z3 machine-checked runtime guard synthesis (`shipwright guard synthesize`), counterfactual multi-agent credit assignment + silent maintainer taste modeling (`ToM-SWE`), and equivalence-proved algorithmic evolution (`AlphaEvolve`) on top of v8.0's 4-bucket spec faithfulness, 5-layer PASAC containment, selective step verification, SGVR clarity, SWE-EVO multi-PR campaigns, `< 250`-LOC PCC merge kernel, and **Hybrid Post-Quantum Attestations (`hybrid_pq_v1`: Ed25519 + 67-chain WOTS-SHA256-w16)**.
 
 ```text
 Intent / GitHub Issue / OTLP Alert
@@ -42,20 +43,20 @@ Intent / GitHub Issue / OTLP Alert
 [1. Clarity & Spec]  shipwright spec clarity|milestones|compile|diff|faithfulness (Z3 unsat-core + 4-bucket probes)
    │
    ▼
-[2. PASAC Sandbox]   shipwright boundary verify (5-layer BAS, no GH_TOKEN, safe-exit abstention) · <5% selective verifier
+[2. PASAC & Guards]  shipwright boundary verify · shipwright guard synthesize (Z3 PROVED_BYPASS_FREE) · <5% selective verifier
    │
    ▼
-[3. 8-Gate Proof]    Z3 6/6 (incl. PCC-001) · SatisFix 100% + ProofGlass taint · PatchGuard 10-CVE · SpecGuard Pro SARIF
-   │                 · ProofSquash review blueprints · Shadow-Twin replay · SWE-EVO multi-PR contract checks
+[3. 8-Gate Proof]    Z3 6/6 (incl. PCC-001) · shipwright fuzz · AlphaEvolve eq · SatisFix 100% + ProofGlass · PatchGuard 10-CVE
+   │                 · SpecGuard Pro SARIF · ProofSquash blueprints · Shadow-Twin replay · SWE-EVO multi-PR ABI checks
    ▼
-[4. <250-LOC PCC]    shipwright pcc verify → ALLOW_ZERO_HUMAN_MERGE + hybrid_pq_v1 (Ed25519 + WOTS-SHA256) receipt
+[4. <250-LOC PCC]    shipwright pcc verify → ALLOW_ZERO_HUMAN_MERGE + ToM-SWE taste score + hybrid_pq_v1 receipt
    │
    ▼
-[5. Canary & Learn]  shipwright canary (1%→10%→50%→100%) · Socratic trace rule compiler · MGM + SAGE self-play
+[5. Canary & Learn]  shipwright canary · counterfactual blame · ExpGraph (SHA-256) · shipwright harness prune · MGM + SAGE
 ```
 
-> **Try it in 5 seconds (zero API keys):** run `shipwright demo` to watch all **16 live, non-mocked proofs** execute locally — Z3 `6/6` theorems (`PCC-001`), Z3 `unsat`-core spec contradiction detection, PatchGuard `CVE-2007-4559`, SatisFix 100%, `< 250`-LOC PCC kernel, progressive canary rollback, 4-bucket spec faithfulness, 5-layer PASAC boundary assurance, SWE-Verifier selective step economics, SGVR ambiguity gating, SWE-EVO campaign contracts, Socratic trace rules, and 67-chain `WOTS-SHA256-w16` post-quantum receipt verification.
-> **Live v8.0 Control Plane:** inspect `GET /api/frontier/v8` (and `/api/frontier/v7`) on the dashboard for all 6 Beyond-Late-2026-Frontier engines (`ADR-0033`) and 5 `ai-research` v16 engines (`ADR-0032`).
+> **Try it in 5 seconds (zero API keys):** run `shipwright demo` to watch **16 live, non-mocked proofs** execute locally, plus `shipwright fuzz self-test`, `shipwright harness audit`, and `shipwright guard synthesize --demo` with live Z3.
+> **Live v9.0 Control Plane:** inspect `GET /api/frontier/v9` (plus `/api/frontier/v8` & `/api/frontier/v7`) on the dashboard for all 6 Post-Late-2026-Frontier engines (`ADR-0034`).
 > **Dogfooded in production:** Shipwright builds itself on this repository. Label an issue `shipwright` and watch the [live autonomous pipeline](https://github.com/sethdford/shipwright/actions/workflows/shipwright-pipeline.yml) execute end-to-end.
 
 ---
@@ -149,7 +150,7 @@ dashboard/                  # Control Plane Studio UI + 14 modular route handler
 
 ---
 
-## What's New in v8.0.0
+## What's New in v9.0.0
 
 - **6 Zero-Human-Code-Review Pillars & CEGAR Repair Loop ([ADR-0031](docs/adr/0031-v7-zero-human-code-review-pcc.md))** — `shipwright spec` (relational multi-variable & FSM Z3 `unsat`-core compiler), `shipwright satisfix` (100% `REQ-NNN` traceability & anti-satisficing diff scanner), `shipwright exception` (spec-first review-by-exception), `shipwright shadow` (differential traffic replay & invariant miner), `shipwright pcc` (`246`-LOC fail-closed 8-gate merge kernel + 6th live Z3 theorem `PCC-001`), CEGAR mechanical proof feedback injected into autonomous build loops, and `shipwright canary` (`1% → 10% → 50% → 100%` rollout with auto-compiled `@smt-invariant`s on SLO breach).
 - **10-Stage Zero-Setup Live Demo (`shipwright demo`)** — proves all `6/6` Z3 theorems, PatchGuard `CVE-2007-4559`, RefineAct, BFT-SpecGuard, Dim-Factory, A2A/MCP, Z3 spec contradiction detection, SatisFix `100%`, PCC `8/8` merge authorization, and progressive canary rollback locally in ~7 seconds with zero API keys.

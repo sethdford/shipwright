@@ -27,6 +27,8 @@ export interface FailureEvidence {
   readonly apiErrorCode?: string;
   /** Log or error text, for example the tail of a run log. */
   readonly text?: string;
+  /** Strip OSC 8 hyperlinks, CR spinners, bracketed timestamps, and zero-width chars before matching. */
+  readonly normalize?: boolean;
 }
 
 // Exhaustive over AgentFailureKind: a new kind fails the typecheck until it is mapped here.
@@ -220,7 +222,19 @@ export function normalizeFailureText(raw: string): string {
 }
 
 function stripQuotedProse(text: string): string {
-  return text.replace(/"[^"\n]{1,160}"|'[^'\n]{1,160}'/g, '""');
+  return text.replace(/"([^"\n]{1,160})"(\s*:)?|'([^'\n]{1,160})'(\s*:)?/g, (m, d, c1, s, c2) => {
+    if (c1 || c2) return m;
+    const inner = String(d ?? s ?? "").toLowerCase();
+    if (
+      inner === "rate_limit_error" ||
+      inner === "overloaded_error" ||
+      inner === "api_error" ||
+      inner.startsWith("api error:")
+    ) {
+      return m;
+    }
+    return '""';
+  });
 }
 
 function classifyTrustedSignal(evidence: FailureEvidence): FailureClass | null {
@@ -243,7 +257,8 @@ function classifyTrustedSignal(evidence: FailureEvidence): FailureClass | null {
 export function classifyFailure(evidence: FailureEvidence): FailureClass {
   const trusted = classifyTrustedSignal(evidence);
   if (trusted !== null) return trusted;
-  const text = normalizeFailureText(evidence.text ?? "");
+  const raw = evidence.text ?? "";
+  const text = evidence.normalize ? normalizeFailureText(raw) : raw;
   for (const rule of RULES) {
     const base = rule.scope === "error" ? errorLines(text) : text;
     const haystack = rule.cls === "transient" ? stripQuotedProse(base) : base;

@@ -204,14 +204,17 @@ describe("hardened failure classification (#8674)", () => {
     ).toBe("unknown");
     expect(classifyFailure({ text: "Issue body mentions 'ECONNRESET' in docs" })).toBe("unknown");
     expect(classifyFailure({ text: "API Error: 503 Service Unavailable" })).toBe("transient");
+    expect(classifyFailure({ text: '{"status":429,"error":"busy"}' })).toBe("transient");
   });
 
   test("normalizes OSC 8 hyperlinks, CR spinner overwrites, timestamp prefixes, and 4+ zero-width chars", () => {
     const zw = "\u200B\u200C\u200D\uFEFF\u2060";
     const osc = "\x1b]8;;https://example.com\x07API Error: 401 unauthorized\x1b]8;;\x07";
-    expect(classifyFailure({ text: `[2026-12-20 01:02:03] ${zw}${osc}` })).toBe("auth");
-    expect(classifyFailure({ text: "spinning...\rAPI Error: 503 Service Unavailable" })).toBe(
-      "transient",
+    expect(classifyFailure({ text: `[2026-12-20 01:02:03] ${zw}${osc}`, normalize: true })).toBe(
+      "auth",
     );
+    expect(
+      classifyFailure({ text: "spinning...\rAPI Error: 503 Service Unavailable", normalize: true }),
+    ).toBe("transient");
   });
 });

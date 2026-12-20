@@ -17,6 +17,7 @@ import { parseWindowDays } from "../services/quality-sources.js";
 import { listSreIncidents, triggerSreIncident } from "../services/sre-triggers.js";
 import { loadV7ZeroReviewScorecard } from "../services/v7-zero-review.js";
 import { loadV8FrontierScorecard } from "../services/v8-frontier.js";
+import { loadV9FrontierScorecard } from "../services/v9-frontier.js";
 
 function jsonResponse(payload: unknown, status = 200, pretty = false): Response {
   const body = pretty ? JSON.stringify(payload, null, 2) : JSON.stringify(payload);
@@ -89,6 +90,7 @@ export async function handleFrontierRoute(
   if (p === "/api/frontier/v6") return jsonResponse(loadBeyondFrontierV6Scorecard(env.home));
   if (p === "/api/frontier/v7") return jsonResponse(loadV7ZeroReviewScorecard(env.home, env.version));
   if (p === "/api/frontier/v8") return jsonResponse(loadV8FrontierScorecard(env.version));
+  if (p === "/api/frontier/v9") return jsonResponse(loadV9FrontierScorecard(env.version));
   if (p === "/api/frontier/hitl") return jsonResponse({ actions: listHitlActions(env.home) });
   if (p === "/api/frontier/trace-stream") return createTraceStreamResponse(env.home, url.searchParams.get("once") === "1", CORS_HEADERS);
   if (p === "/api/otlp/canary-status") {
