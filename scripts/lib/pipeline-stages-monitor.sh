@@ -268,9 +268,9 @@ stage_monitor() {
                 "threshold=$error_threshold"
 
             # Feedback loop: collect deploy logs and optionally create issue
-            if [[ -f "$deploy_log_file" ]] && [[ -s "$deploy_log_file" ]] && [[ -x "$SCRIPT_DIR/sw-feedback.sh" ]]; then
-                (cd "$PROJECT_ROOT" && ARTIFACTS_DIR="$ARTIFACTS_DIR" bash "$SCRIPT_DIR/sw-feedback.sh" collect "$deploy_log_file" 2>/dev/null) || true
-                (cd "$PROJECT_ROOT" && ARTIFACTS_DIR="$ARTIFACTS_DIR" bash "$SCRIPT_DIR/sw-feedback.sh" create-issue 2>/dev/null) || true
+            if [[ -f "$deploy_log_file" ]] && [[ -s "$deploy_log_file" ]] && [[ -x "$SCRIPT_DIR/sw" ]]; then
+                (cd "$PROJECT_ROOT" && ARTIFACTS_DIR="$ARTIFACTS_DIR" bash "$SCRIPT_DIR/sw" feedback collect "$deploy_log_file" 2>/dev/null) || true
+                (cd "$PROJECT_ROOT" && ARTIFACTS_DIR="$ARTIFACTS_DIR" bash "$SCRIPT_DIR/sw" feedback create-issue 2>/dev/null) || true
             fi
 
             # Auto-rollback: feedback rollback (GitHub Deployments API) and/or config rollback_cmd
@@ -280,8 +280,8 @@ stage_monitor() {
                 echo "## Rollback" >> "$report_file"
 
                 # Trigger feedback rollback (calls sw-github-deploy.sh rollback)
-                if [[ -x "$SCRIPT_DIR/sw-feedback.sh" ]]; then
-                    (cd "$PROJECT_ROOT" && ARTIFACTS_DIR="$ARTIFACTS_DIR" bash "$SCRIPT_DIR/sw-feedback.sh" rollback production "Monitor threshold exceeded (${total_errors} errors)" >> "$report_file" 2>&1) || true
+                if [[ -x "$SCRIPT_DIR/sw" ]]; then
+                    (cd "$PROJECT_ROOT" && ARTIFACTS_DIR="$ARTIFACTS_DIR" bash "$SCRIPT_DIR/sw" feedback rollback production "Monitor threshold exceeded (${total_errors} errors)" >> "$report_file" 2>&1) || true
                 fi
 
                 if [[ -n "$rollback_cmd" ]] && sw_run_configured_cmd "$rollback_cmd" >> "$report_file" 2>&1; then
@@ -371,8 +371,8 @@ _Created automatically by \`shipwright pipeline\` monitor stage_" 2>/dev/null ||
     success "Post-deploy monitoring clean (${total_errors} errors in ${duration_minutes}m)"
 
     # Proactive feedback collection: always collect deploy logs for trend analysis
-    if [[ -f "$deploy_log_file" ]] && [[ -s "$deploy_log_file" ]] && [[ -x "$SCRIPT_DIR/sw-feedback.sh" ]]; then
-        (cd "$PROJECT_ROOT" && ARTIFACTS_DIR="$ARTIFACTS_DIR" bash "$SCRIPT_DIR/sw-feedback.sh" collect "$deploy_log_file" 2>/dev/null) || true
+    if [[ -f "$deploy_log_file" ]] && [[ -s "$deploy_log_file" ]] && [[ -x "$SCRIPT_DIR/sw" ]]; then
+        (cd "$PROJECT_ROOT" && ARTIFACTS_DIR="$ARTIFACTS_DIR" bash "$SCRIPT_DIR/sw" feedback collect "$deploy_log_file" 2>/dev/null) || true
     fi
 
     if [[ -n "$ISSUE_NUMBER" ]]; then

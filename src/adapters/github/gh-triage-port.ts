@@ -149,12 +149,15 @@ export class GhTriagePort implements TriagePort {
   async tryRecruitTeam(issueTitle: string): Promise<TriageTeamRecommendation | null> {
     const scriptDir = this.env.SCRIPT_DIR;
     if (!scriptDir) return null;
-    const recruitPath = join(scriptDir, "sw-recruit.sh");
-    if (!existsSync(recruitPath)) return null;
-    const res = await this.runner.run({
-      argv: ["bash", recruitPath, "team", "--json", issueTitle],
-      timeoutMs: 10_000,
-    });
+    const legacyPath = join(scriptDir, "sw-recruit.sh");
+    const swPath = join(scriptDir, "sw");
+    const argv = existsSync(legacyPath)
+      ? ["bash", legacyPath, "team", "--json", issueTitle]
+      : existsSync(swPath)
+        ? ["bash", swPath, "recruit", "team", "--json", issueTitle]
+        : null;
+    if (!argv) return null;
+    const res = await this.runner.run({ argv, timeoutMs: 10_000 });
     if (res.exitCode !== 0 || !res.stdout.trim()) return null;
     return parseRecruitJson(res.stdout.trim());
   }

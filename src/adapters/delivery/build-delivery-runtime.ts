@@ -106,7 +106,7 @@ export function buildPipelinePorts(
     artifacts: new FsTextArtifactStore(),
     templates: new FsPipelineTemplateLoader(env, join(shipwrightRoot, "templates", "pipelines")),
     loopRunner: new SubprocessPipelineLoopRunner(runner, env, scriptDir),
-    costs: new DurabilityCostRecorder(durability, env, runner, scriptDir),
+    costs: new DurabilityCostRecorder(durability, env),
     preflight: new ShellPipelinePreflight(runner, env, scriptDir),
     intelligence: buildPipelineIntelligenceAdapter(env, durability, runner),
     proof: buildPipelineProofAdapter(env, shipwrightRoot, durability),

@@ -398,10 +398,10 @@ if [[ "$AGENTS" -gt 1 ]]; then
 fi
 
 # Recruit-powered auto-role assignment when multi-agent but no roles specified
-if [[ "$AGENTS" -gt 1 ]] && [[ -z "$AGENT_ROLES" ]] && [[ -x "${SCRIPT_DIR:-}/sw-recruit.sh" ]]; then
+if [[ "$AGENTS" -gt 1 ]] && [[ -z "$AGENT_ROLES" ]] && [[ -x "${SCRIPT_DIR:-}/sw" ]]; then
     _recruit_goal="${GOAL:-}"
     if [[ -n "$_recruit_goal" ]]; then
-        _recruit_team=$(bash "$SCRIPT_DIR/sw-recruit.sh" team --json "$_recruit_goal" 2>/dev/null) || true
+        _recruit_team=$(bash "$SCRIPT_DIR/sw" recruit team --json "$_recruit_goal" 2>/dev/null) || true
         if [[ -n "$_recruit_team" ]]; then
             _recruit_roles=$(echo "$_recruit_team" | jq -r '.team | join(",")' 2>/dev/null) || true
             if [[ -n "$_recruit_roles" && "$_recruit_roles" != "null" ]]; then

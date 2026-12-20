@@ -584,7 +584,7 @@ cmd_team() {
     # ── Try recruit-powered team composition first ──
     local template="" model="" max_iterations="" agents=""
     local recruit_source="heuristic"
-    if [[ -x "${SCRIPT_DIR:-}/sw-recruit.sh" ]]; then
+    if [[ -x "${SCRIPT_DIR:-}/sw-recruit.sh" || -x "${SCRIPT_DIR:-}/sw" ]]; then
         local issue_title=""
         # Try to get title from GitHub; fall back to issue number as description
         if $gh_available; then
@@ -593,7 +593,7 @@ cmd_team() {
         [[ -z "$issue_title" ]] && issue_title="Issue #${issue}"
 
         local recruit_result
-        recruit_result=$(bash "$SCRIPT_DIR/sw-recruit.sh" team --json "$issue_title" 2>/dev/null) || true
+        if [[ -x "${SCRIPT_DIR:-}/sw-recruit.sh" ]]; then recruit_result=$(bash "$SCRIPT_DIR/sw-recruit.sh" team --json "$issue_title" 2>/dev/null) || true; else recruit_result=$(bash "$SCRIPT_DIR/sw" recruit team --json "$issue_title" 2>/dev/null) || true; fi
         if [[ -n "$recruit_result" ]] && echo "$recruit_result" | jq -e '.team' >/dev/null 2>&1; then
             model=$(echo "$recruit_result" | jq -r '.model // "sonnet"')
             agents=$(echo "$recruit_result" | jq -r '.agents // 2')

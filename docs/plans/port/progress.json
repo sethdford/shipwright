@@ -4,8 +4,8 @@
     "aliases": [],
     "script": "sw-recruit.sh",
     "context": "teams",
-    "parity": "scripts/sw-recruit-test.sh",
-    "status": "parity-green"
+    "status": "bash-deleted",
+    "parity": ""
   },
   {
     "command": "swarm",
@@ -784,8 +784,8 @@
     "aliases": [],
     "script": "sw-feedback.sh",
     "context": "learning",
-    "parity": "scripts/sw-feedback-test.sh",
-    "status": "parity-green"
+    "status": "bash-deleted",
+    "parity": ""
   },
   {
     "command": "eventbus",

@@ -84,22 +84,17 @@ export class ScriptCostRecorder implements PipelineCostRecorder {
 
 /**
  * F5-compliant pipeline cost recorder: writes cost rows directly to `DurabilityCostStore`
- * (SQLite M1/M2 or Postgres M3) with pure-TS pricing fallback, and optionally mirrors to
- * `sw-cost.sh` when present without ever failing on missing legacy bash scripts.
+ * (SQLite M1/M2 or Postgres M3) with pure-TS pricing fallback — zero legacy `sw-cost.sh` writes.
  */
 export class DurabilityCostRecorder implements PipelineCostRecorder {
   private readonly store: DurabilityCostStore;
-  private readonly legacy: ScriptCostRecorder | null;
 
   constructor(
     durability: Durability,
     env: Readonly<Record<string, string | undefined>>,
-    runner?: ProcessRunner,
-    scriptDir?: string,
     private readonly clock: () => Date = () => new Date(),
   ) {
     this.store = new DurabilityCostStore(durability, resolvePaths(env).home, clock);
-    this.legacy = runner && scriptDir ? new ScriptCostRecorder(runner, env, scriptDir) : null;
   }
 
   async record(entry: PipelineCostEntry): Promise<void> {
@@ -120,9 +115,6 @@ export class DurabilityCostRecorder implements PipelineCostRecorder {
       ts: now.toISOString(),
       tsEpoch: Math.floor(now.getTime() / 1000),
     });
-    if (this.legacy) {
-      await this.legacy.record(entry).catch(() => undefined);
-    }
   }
 }
 
@@ -152,7 +144,7 @@ export class CommandPipelineDeployAdapter implements PipelineDeployPort {
   }
 }
 
-/** Preflight checker verifying required CLI tools (`git`, `claude`) and CLI router availability. */
+/** Preflight checker verifying required CLI tools (`git`, `claude`) and loop/router availability. */
 export class ShellPipelinePreflight implements PipelinePreflightPort {
   private readonly env: Readonly<Record<string, string>>;
 
@@ -165,12 +157,12 @@ export class ShellPipelinePreflight implements PipelinePreflightPort {
   }
 
   async check(projectRoot: string): Promise<Result<void, AdapterError>> {
-    const swRouter = join(this.scriptDir, "sw");
     const loopScript = join(this.scriptDir, "sw-loop.sh");
-    if (!existsSync(swRouter) && !existsSync(loopScript)) {
+    const swRouter = join(this.scriptDir, "sw");
+    if (!existsSync(loopScript) && !existsSync(swRouter)) {
       return err({
         kind: "failed",
-        message: `Required shipwright CLI router not found at ${swRouter}`,
+        message: `Required sw-loop.sh (or shipwright CLI router) not found at ${loopScript}`,
       });
     }
     for (const bin of ["git", "claude"]) {

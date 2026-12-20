@@ -51,15 +51,10 @@ for f in sw-decompose.sh sw-decide.sh sw-patrol-meta.sh \
     n=$(grep -cE '(^|[^_[:alnum:]])gh issue create' "$REAL_SCRIPT_DIR/$f" || true)
     assert_eq "${f}: no bare gh issue create" "0" "${n:-0}"
 done
-# sw-feedback.sh: zero bare gh issue create; the two --repo passthrough sites use sw_gh_write
-n=$(grep -cE '(^|[^_[:alnum:]])gh issue create' "$REAL_SCRIPT_DIR/sw-feedback.sh" || true)
-assert_eq "sw-feedback.sh: no bare gh issue create" "0" "${n:-0}"
-n=$(grep -cE '(^|[^_[:alnum:]])sw_gh_write issue create' "$REAL_SCRIPT_DIR/sw-feedback.sh" || true)
-assert_eq "sw-feedback.sh: only the two known follow-up sites remain" "2" "${n:-0}"
+# sw-feedback.sh retired in Wave-5 (ported to TypeScript); confirm legacy bash script is absent
+assert_eq "sw-feedback.sh: legacy bash script retired" "absent" "$([[ -f "$REAL_SCRIPT_DIR/sw-feedback.sh" ]] && echo present || echo absent)"
 monitor_sites=$(grep -c 'patrol_issue_create --intake-label "incident"' "$REAL_SCRIPT_DIR/lib/pipeline-stages-monitor.sh" || true)
 assert_eq "lib/pipeline-stages-monitor.sh: both incident sites use the incident label" "2" "${monitor_sites:-0}"
-assert_contains "sw-feedback.sh: regression issue uses the hotfix label" \
-    "$(grep -A1 'patrol_issue_create' "$REAL_SCRIPT_DIR/sw-feedback.sh")" '--intake-label "hotfix"'
 
 # ─── sw-decompose.sh ─────────────────────────────────────────────────────
 print_test_section "sw-decompose subtasks"
