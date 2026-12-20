@@ -585,8 +585,10 @@ _ms_to_secs() {
 }
 
 # _sw_lock_acquire <lock_path> [timeout_secs]
-# Portable advisory lock: uses flock on fd 200 when available, otherwise an atomic
-# mkdir spin-lock (${lock_path}.d) with stale-PID recovery for macOS / minimal hosts.
+# Portable advisory lock: uses flock on fd 200 when available, otherwise ${lock_path}.d/pid,
+# created with bash noclobber (O_EXCL), with stale-PID recovery for macOS / minimal hosts.
+# The pid file is the claim: Rust coreutils' mkdir (Ubuntu 26.04) can exit 0 when another
+# process made the directory at the same moment, so mkdir's exit status is not a lock.
 # Call inside a subshell opened with `200>"$lock_path"` and pair with `_sw_lock_release`.
 _sw_lock_acquire() {
     local lock_path="$1"
@@ -595,26 +597,19 @@ _sw_lock_acquire() {
         flock -w "$timeout_s" 200 2>/dev/null
         return $?
     fi
-    local lock_dir="${lock_path}.d"
-    local waited=0
+    local lock_dir="${lock_path}.d" waited=0 holder_pid="" me="${BASHPID:-$$}"
     local max_iters=$(( timeout_s * 20 ))
     [[ "$max_iters" -lt 1 ]] && max_iters=1
-    while ! mkdir "$lock_dir" 2>/dev/null; do
-        if [[ -f "$lock_dir/pid" ]]; then
-            local holder_pid=""
-            holder_pid=$(cat "$lock_dir/pid" 2>/dev/null || true)
-            if [[ "$holder_pid" =~ ^[0-9]+$ ]] && ! kill -0 "$holder_pid" 2>/dev/null; then
-                rm -rf "$lock_dir" 2>/dev/null || true
-                continue
-            fi
+    until mkdir -p "$lock_dir" 2>/dev/null && (set -C; printf '%s\n' "$me" > "$lock_dir/pid") 2>/dev/null; do
+        holder_pid=$(cat "$lock_dir/pid" 2>/dev/null || true)
+        if [[ "$holder_pid" =~ ^[0-9]+$ ]] && ! kill -0 "$holder_pid" 2>/dev/null; then
+            rm -f "$lock_dir/pid" 2>/dev/null || true
+            continue
         fi
         waited=$((waited + 1))
-        if [[ "$waited" -ge "$max_iters" ]]; then
-            return 1
-        fi
+        [[ "$waited" -ge "$max_iters" ]] && return 1
         sleep 0.05
     done
-    printf '%s\n' "${BASHPID:-$$}" > "$lock_dir/pid" 2>/dev/null || true
     return 0
 }
 
@@ -623,6 +618,7 @@ _sw_lock_acquire() {
 _sw_lock_release() {
     local lock_path="$1"
     if ! command -v flock >/dev/null 2>&1; then
-        rm -rf "${lock_path}.d" 2>/dev/null || true
+        rm -f "${lock_path}.d/pid" 2>/dev/null || true
+        rmdir "${lock_path}.d" 2>/dev/null || true
     fi
 }

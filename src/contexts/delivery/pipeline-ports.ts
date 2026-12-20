@@ -2,7 +2,7 @@ import type { Durability, FenceToken, IdempotencyKey } from "../../shared/kernel
 import type { AdapterError, AgentRunner } from "../../shared/kernel/ports";
 import type { Result } from "../../shared/kernel/result";
 import type { PipelineTemplate } from "./domain/pipeline-types";
-import type { TextArtifactStore } from "./loop-ports";
+import type { BudgetChecker, TextArtifactStore } from "./loop-ports";
 import type { CommandRunner, StewardPorts, WriteOutcome } from "./ports";
 
 export interface PipelineIssue {
@@ -282,6 +282,8 @@ export interface PipelinePorts {
   /** Optional post-merge deployment hook (`SHIPWRIGHT_DEPLOY_CMD`); without it `deploy` fails closed. */
   readonly deploy?: PipelineDeployPort;
   readonly sleep?: (ms: number) => Promise<void>;
+  /** Daily budget; agent stages do not start once it is spent. */
+  readonly budget?: BudgetChecker;
   readonly now: () => number;
   readonly cwd: () => string;
 }

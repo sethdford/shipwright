@@ -29,6 +29,7 @@ function makePipelinePorts(
     template?: PipelineTemplate;
     issueLabels?: readonly string[];
     reviewSummary?: string;
+    budgetExhausted?: boolean;
   } = {},
 ) {
   let clock = 1_700_000_000_000;
@@ -37,6 +38,7 @@ function makePipelinePorts(
   const recordedCosts: PipelineCostEntry[] = [];
   const prCreated: string[] = [];
   let testCall = 0;
+  let agentCalls = 0;
   let handoffApplied = 0;
 
   const agent: AgentRunner = {
@@ -47,6 +49,7 @@ function makePipelinePorts(
         usage: { costUsd: 0, inputTokens: 0, outputTokens: 0, durationMs: 0 },
       }),
     runTask: async ({ prompt }) => {
+      agentCalls += 1;
       const summary = prompt.includes("plan")
         ? "# Plan\n### Task Checklist\n- [ ] Build\n### Definition of Done\n- [ ] Tests pass\n"
         : (opts.reviewSummary ?? "# Review\nLooks good.\nVERDICT: APPROVE");
@@ -134,6 +137,10 @@ function makePipelinePorts(
       },
     },
     preflight: { check: async () => ok(undefined) },
+    budget: {
+      checkDailyBudget: async () =>
+        ok({ exhausted: opts.budgetExhausted === true, spentUsd: 2.14, limitUsd: 1 }),
+    },
     now: () => (clock += 1000),
     cwd: () => "/repo",
   };
@@ -145,6 +152,7 @@ function makePipelinePorts(
     recordedCosts,
     prCreated,
     getHandoffApplied: () => handoffApplied,
+    getAgentCalls: () => agentCalls,
   };
 }
 
@@ -218,6 +226,21 @@ describe("runPipelineCommand (durable)", () => {
       expect(res.ok && res.value.status === "failed").toBe(true);
       expect(env.prCreated).toHaveLength(0);
     }
+  });
+
+  test("a spent daily budget stops the run before any agent stage spends", async () => {
+    const env = makePipelinePorts({ budgetExhausted: true });
+    const out: string[] = [];
+    const res = await runPipelineCommand(
+      mustParse(["start", "--goal", "Over budget", "--skip-gates", "--self-heal", "0"]),
+      env.ports,
+      (l) => out.push(l),
+    );
+    expect(res.ok && res.value.status === "failed").toBe(true);
+    expect(env.getAgentCalls()).toBe(0);
+    expect(out.join("\n")).toContain(
+      "Daily budget exhausted ($2.14 of $1.00 spent); not starting plan",
+    );
   });
 
   test("supports dry-run, list, show, status, and abort", async () => {

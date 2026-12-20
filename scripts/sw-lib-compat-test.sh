@@ -473,7 +473,7 @@ _s1=0
     exit "$_r"
 ) || _s1=$?
 _lock_got="$(cat "$_counter")"
-_lock_why="exit=${_s1} done1=$(cat "$_lock_tmp/done.1" 2>/dev/null || echo 0) done2=$(cat "$_lock_tmp/done.2" 2>/dev/null || echo 0) $(tr '\n' ' ' < "$_lock_tmp/diag" 2>/dev/null || true)"
+_lock_why="exit=${_s1} done1=$(cat "$_lock_tmp/done.1" 2>/dev/null || echo 0) done2=$(cat "$_lock_tmp/done.2" 2>/dev/null || echo 0) $({ tr '\n' ' ' < "$_lock_tmp/diag"; } 2>/dev/null || true)"
 [[ "$_lock_got" == "20" ]] || echo "    lock fallback: counter=${_lock_got} ${_lock_why}"
 assert_eq "mkdir lock fallback serializes concurrent updates (no flock)" "20" "$_lock_got"
 # Stale lock directory owned by a dead PID is recovered automatically

@@ -115,6 +115,7 @@ export function buildPipelinePorts(
       ? { deploy: new CommandPipelineDeployAdapter(commands, deployCmd, deployEnv) }
       : {}),
     sleep: (ms: number) => new Promise((r) => setTimeout(r, ms)),
+    budget: new LedgerBudgetChecker(env),
     now: () => Date.now(),
     cwd,
   };
