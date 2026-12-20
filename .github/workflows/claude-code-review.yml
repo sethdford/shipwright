@@ -62,21 +62,19 @@ jobs:
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
-          # config/models.json from the DEFAULT branch, not the PR checkout: a PR cannot change the reviewer's model.
-          # Until the file is on the default branch (merge order: W2-07 lands last), the pinned opus ID is used with a
-          # warning. The fallback literal is the one allowlisted line in tools/models/allowlist.json.
+          # Read config/models.json from the default branch (not the PR checkout).
+          # Workflows under .github/** are further guarded by CODEOWNERS and agent write policy.
           DEFAULT="$(gh api "repos/${GITHUB_REPOSITORY}" --jq '.default_branch')"
-          if gh api "repos/${GITHUB_REPOSITORY}/contents/config/models.json?ref=${DEFAULT}" --jq '.content' > "$RUNNER_TEMP/models.b64" 2>/dev/null; then
-            base64 -d < "$RUNNER_TEMP/models.b64" > "$RUNNER_TEMP/models.json"
-            MODEL="$(jq -r '.aliases.opus // empty' "$RUNNER_TEMP/models.json")"
-          else
-            echo "::warning::config/models.json is not on ${DEFAULT} yet; using the pinned opus ID"
-            MODEL="claude-opus-5-5"
+          if ! gh api "repos/${GITHUB_REPOSITORY}/contents/config/models.json?ref=${DEFAULT}" --jq '.content' > "$RUNNER_TEMP/models.b64"; then
+            echo "::error::failed to read config/models.json from trusted default branch (${DEFAULT})"
+            exit 1
           fi
-          case "$MODEL" in
-            claude-*) ;;
-            *) echo "::error::no opus alias in the trusted config/models.json"; exit 1 ;;
-          esac
+          base64 -d < "$RUNNER_TEMP/models.b64" > "$RUNNER_TEMP/models.json"
+          MODEL="$(jq -r '.aliases.opus // empty' "$RUNNER_TEMP/models.json")"
+          if [[ ! "$MODEL" =~ ^claude-[a-z0-9-]+$ ]]; then
+            echo "::error::invalid or missing opus alias in trusted config/models.json: ${MODEL}"
+            exit 1
+          fi
           echo "model=$MODEL" >> "$GITHUB_OUTPUT"
 
       - name: Run Claude Code Review

@@ -336,20 +336,20 @@ _tg_run_base_once() {
     local wt="$1" cmd="$2" limit="$3" log="$4" pid wd owner="$$" elapsed=0
     _tg_prepare_base_scripts "$wt" "$cmd"
     _TG_PGRP=""
-    if command -v perl >/dev/null 2>&1; then
-        ( trap - INT TERM EXIT
-          [[ "$(cksum "$_TG_OUT/run.sh" "$_TG_OUT/cmd.sh" "$_TG_OUT/test-gate-env.sh")" == "$_TG_SCRIPT_SUMS" ]] || exit 126
-          exec perl -e 'setpgrp(0, 0) or exit 1; exec @ARGV or exit 127' bash "$_TG_OUT/run.sh"
-        ) > "$log" 2>&1 &
-        _TG_PGRP="$!"
-    else
-        ( trap - INT TERM EXIT
-          [[ "$(cksum "$_TG_OUT/run.sh" "$_TG_OUT/cmd.sh" "$_TG_OUT/test-gate-env.sh")" == "$_TG_SCRIPT_SUMS" ]] || exit 126
-          exec bash "$_TG_OUT/run.sh"
-        ) > "$log" 2>&1 &
-    fi
-    pid=$!
-    _TG_PID="$pid"
+    local runner=""
+    command -v perl >/dev/null 2>&1 && runner="perl"
+    [[ -z "$runner" ]] && command -v setsid >/dev/null 2>&1 && runner="setsid"
+    [[ -z "$runner" ]] && command -v python3 >/dev/null 2>&1 && runner="python3"
+    ( trap - INT TERM EXIT
+      [[ "$(cksum "$_TG_OUT/run.sh" "$_TG_OUT/cmd.sh" "$_TG_OUT/test-gate-env.sh")" == "$_TG_SCRIPT_SUMS" ]] || exit 126
+      case "$runner" in
+        perl) exec perl -e 'setpgrp(0, 0) or exit 1; exec @ARGV or exit 127' bash "$_TG_OUT/run.sh" ;;
+        setsid) exec setsid bash "$_TG_OUT/run.sh" ;;
+        python3) exec python3 -c 'import os,sys; os.setpgrp(); os.execvp(sys.argv[1], sys.argv[1:])' bash "$_TG_OUT/run.sh" ;;
+        *) exec bash "$_TG_OUT/run.sh" ;;
+      esac
+    ) > "$log" 2>&1 &
+    pid=$!; _TG_PID="$pid"; [[ -n "$runner" ]] && _TG_PGRP="$pid"
     (
         trap - INT TERM EXIT
         while [[ "$elapsed" -lt "$limit" ]]; do

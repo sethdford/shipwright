@@ -21,6 +21,10 @@ export type FailureClass = (typeof FAILURE_CLASSES)[number];
 export interface FailureEvidence {
   /** The typed agent failure kind when the caller has one. It always wins over text. */
   readonly kind?: AgentFailureKind;
+  /** Trusted HTTP status from an adapter/runner (outranks free log text, #8674). */
+  readonly httpStatus?: number;
+  /** Trusted API error code/type from an adapter/runner (outranks free log text, #8674). */
+  readonly apiErrorCode?: string;
   /** Log or error text, for example the tail of a run log. */
   readonly text?: string;
 }
@@ -195,11 +199,54 @@ export function lastErrorLine(text: string): string {
   return errors.at(-1) ?? lines.at(-1) ?? "";
 }
 
-export function classifyFailure(evidence: FailureEvidence): FailureClass {
+/** Normalizes OSC 8 hyperlinks, ANSI escapes, mid-line CR spinners, timestamps, and zero-width chars (#8674). */
+export function normalizeFailureText(raw: string): string {
+  // biome-ignore lint/suspicious/noControlCharactersInRegex: intentional terminal escape normalization (#8674)
+  const osc8 = /\x1b\]8;;[^\x07\x1b]{0,512}(?:\x07|\x1b\\)/g;
+  // biome-ignore lint/suspicious/noControlCharactersInRegex: intentional ANSI CSI normalization (#8674)
+  const ansi = /\x1b\[[0-9;?]{0,32}[ -/]{0,4}[@-~]/g;
+  const cleaned = raw
+    .replace(osc8, "")
+    .replace(ansi, "")
+    .replace(/[\u200B-\u200D\uFEFF\u2060]+/g, "");
+  return cleaned
+    .split("\n")
+    .map((line) => {
+      const segments = line.split("\r").filter((s) => s.length > 0);
+      const latest = segments.length > 0 ? (segments[segments.length - 1] ?? "") : "";
+      return latest.replace(/^\[\d{4}-\d\d-\d\d[ T]\d\d:\d\d:\d\d\]\s+/, "");
+    })
+    .join("\n");
+}
+
+function stripQuotedProse(text: string): string {
+  return text.replace(/"[^"\n]{1,160}"|'[^'\n]{1,160}'/g, '""');
+}
+
+function classifyTrustedSignal(evidence: FailureEvidence): FailureClass | null {
   if (evidence.kind !== undefined) return KIND_CLASS[evidence.kind];
-  const text = evidence.text ?? "";
+  if (evidence.httpStatus === 401 || evidence.httpStatus === 403) return "auth";
+  if (
+    evidence.httpStatus === 429 ||
+    (evidence.httpStatus !== undefined && evidence.httpStatus >= 500)
+  ) {
+    return "transient";
+  }
+  const code = (evidence.apiErrorCode ?? "").toLowerCase();
+  if (code === "authentication_error" || code === "permission_error") return "auth";
+  if (code === "rate_limit_error" || code === "overloaded_error" || code === "api_error") {
+    return "transient";
+  }
+  return null;
+}
+
+export function classifyFailure(evidence: FailureEvidence): FailureClass {
+  const trusted = classifyTrustedSignal(evidence);
+  if (trusted !== null) return trusted;
+  const text = normalizeFailureText(evidence.text ?? "");
   for (const rule of RULES) {
-    const haystack = rule.scope === "error" ? errorLines(text) : text;
+    const base = rule.scope === "error" ? errorLines(text) : text;
+    const haystack = rule.cls === "transient" ? stripQuotedProse(base) : base;
     if (rule.pattern.test(haystack)) return rule.cls;
   }
   return "unknown";
