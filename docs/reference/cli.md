@@ -1375,10 +1375,10 @@ shipwright shadow <mine|replay|compare> [options]
 
 ## `spec`
 
-Compile natural-language specs into REQ-NNN atoms and prove Z3 consistency (v7.0)
+Compile natural-language specs into REQ-NNN atoms and prove Z3 consistency & diffs (v7.0)
 
 ```text
-shipwright spec <compile|check> --file <spec.md> [--out <spec.json>] [--json]
+shipwright spec <compile|check|diff> --file <spec.md> | --base <old.md> --head <new.md> [--json]
 ```
 
 ## `spec-check`

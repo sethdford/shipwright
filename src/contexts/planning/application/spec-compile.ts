@@ -11,26 +11,36 @@ import {
   type SpecVerificationReport,
 } from "../domain/spec-compiler";
 
+import {
+  classifySpecDiffVerdict,
+  compileSpecDiff,
+  parseZ3ImplicationOutput,
+  type SpecDiffReport,
+} from "../domain/spec-diff";
+
 export interface SpecCompileIO {
   out(text: string): void;
   err(text: string): void;
 }
 
 const HELP_TEXT = [
-  "shipwright spec — Intent-to-Formal-Spec Compiler & Z3 Contradiction Prover (v7.0)",
+  "shipwright spec — Intent-to-Formal-Spec Compiler & Z3 Semantic Diff Prover (v7.0)",
   "",
   "USAGE",
   "  shipwright spec compile --file <spec.md> [--out <spec.json>] [--json]",
   "  shipwright spec check --file <spec.md> [--strict-boundaries] [--json]",
+  "  shipwright spec diff --base <old.md> --head <new.md> [--out <diff.json>] [--json]",
   "",
   "EXIT CODES",
-  "  0  Specification is mathematically consistent (Z3 sat)",
-  "  2  Contradiction detected (Z3 unsat core) or strict boundary gap",
+  "  0  Specification is consistent (Z3 sat) or diff is EQUIVALENT / TIGHTENED",
+  "  2  Contradiction detected (Z3 unsat core), strict boundary gap, or spec WEAKENED",
 ].join("\n");
 
 interface ParsedSpecArgs {
   readonly sub: string;
   readonly file: string;
+  readonly baseFile: string;
+  readonly headFile: string;
   readonly outPath: string;
   readonly json: boolean;
   readonly strictBoundaries: boolean;
@@ -39,17 +49,21 @@ interface ParsedSpecArgs {
 function parseSpecArgs(args: readonly string[]): ParsedSpecArgs {
   const sub = args[0] ?? "help";
   let file = "";
+  let baseFile = "";
+  let headFile = "";
   let outPath = "";
   let json = false;
   let strictBoundaries = false;
   for (let i = 1; i < args.length; i++) {
     const a = args[i];
     if ((a === "--file" || a === "-f") && args[i + 1]) file = args[++i] ?? "";
+    else if (a === "--base" && args[i + 1]) baseFile = args[++i] ?? "";
+    else if (a === "--head" && args[i + 1]) headFile = args[++i] ?? "";
     else if ((a === "--out" || a === "-o") && args[i + 1]) outPath = args[++i] ?? "";
     else if (a === "--json") json = true;
     else if (a === "--strict-boundaries") strictBoundaries = true;
   }
-  return { sub, file, outPath, json, strictBoundaries };
+  return { sub, file, baseFile, headFile, outPath, json, strictBoundaries };
 }
 
 async function runZ3Check(
@@ -79,6 +93,20 @@ async function runZ3Check(
   return { solver: "z3", ...parsed };
 }
 
+async function runZ3Implication(
+  ws: WorkspaceStore,
+  smt2: string | null,
+): Promise<{ readonly ran: boolean; readonly sat: boolean; readonly witness?: string }> {
+  if (!smt2) return { ran: true, sat: false };
+  const res = await ws.run(["z3", "-in"], { stdin: smt2, timeoutMs: 15_000 }).catch(() => ({
+    exitCode: 127,
+    stdout: "",
+    stderr: "z3 unavailable",
+    timedOut: false,
+  }));
+  return parseZ3ImplicationOutput(res.stdout);
+}
+
 function renderHumanReport(report: SpecVerificationReport): string {
   const lines = [
     `spec: ${report.source} (digest ${report.specDigest}, solver=${report.solver})`,
@@ -87,6 +115,76 @@ function renderHumanReport(report: SpecVerificationReport): string {
   ];
   for (const q of report.missingBoundaryQuestions) lines.push(`  ? ${q}`);
   return `${lines.join("\n")}\n`;
+}
+
+function renderHumanDiff(report: SpecDiffReport): string {
+  const lines = [
+    `spec diff: ${report.baseSource} -> ${report.headSource} (solver=${report.solver})`,
+    `  verdict: ${report.verdict} (weakened=${report.weakened}, tightened=${report.tightened})`,
+  ];
+  if (report.weakeningWitness) lines.push(`  ! weakening witness: ${report.weakeningWitness}`);
+  for (const r of report.removedSecurityReqs) lines.push(`  ! removed security req: ${r}`);
+  for (const h of report.hazards) lines.push(`  ! hazard (${h.kind}): ${h.detail}`);
+  return `${lines.join("\n")}\n`;
+}
+
+async function buildSpecDiffReport(
+  baseMd: string,
+  headMd: string,
+  opts: ParsedSpecArgs,
+  ws: WorkspaceStore,
+): Promise<SpecDiffReport> {
+  const compiled = compileSpecDiff(baseMd, headMd, opts.baseFile, opts.headFile);
+  const [weak, tight] = await Promise.all([
+    runZ3Implication(ws, compiled.weakeningSmt2),
+    runZ3Implication(ws, compiled.tighteningSmt2),
+  ]);
+  const verdict = classifySpecDiffVerdict(
+    weak.sat,
+    tight.sat,
+    compiled.removedSecurityReqs,
+    compiled.hazards,
+  );
+  return {
+    schema: 1,
+    baseSource: opts.baseFile,
+    headSource: opts.headFile,
+    solver: weak.ran && tight.ran ? "z3" : "static-fallback",
+    verdict,
+    weakened: verdict === "WEAKENED",
+    tightened: tight.sat,
+    ...(weak.witness ? { weakeningWitness: weak.witness } : {}),
+    ...(tight.witness ? { tighteningWitness: tight.witness } : {}),
+    removedSecurityReqs: compiled.removedSecurityReqs,
+    hazards: compiled.hazards,
+    baseDigest: compiled.base.specDigest,
+    headDigest: compiled.head.specDigest,
+  };
+}
+
+async function runSpecDiff(
+  opts: ParsedSpecArgs,
+  ws: WorkspaceStore,
+  io: SpecCompileIO,
+): Promise<number> {
+  if (!opts.baseFile || !opts.headFile) {
+    io.err(
+      "Usage: shipwright spec diff --base <old.md> --head <new.md> [--out <diff.json>] [--json]\n",
+    );
+    return 1;
+  }
+  const [baseMd, headMd] = await Promise.all([
+    ws.readText(opts.baseFile),
+    ws.readText(opts.headFile),
+  ]);
+  if (baseMd === null || headMd === null) {
+    io.err(`Spec file not found: ${baseMd === null ? opts.baseFile : opts.headFile}\n`);
+    return 1;
+  }
+  const report = await buildSpecDiffReport(baseMd, headMd, opts, ws);
+  if (opts.outPath) await ws.writeText(opts.outPath, `${JSON.stringify(report, null, 2)}\n`);
+  io.out(opts.json ? `${JSON.stringify(report, null, 2)}\n` : renderHumanDiff(report));
+  return report.verdict === "WEAKENED" ? 2 : 0;
 }
 
 async function buildSpecReport(
@@ -126,9 +224,10 @@ export async function runSpecCompile(
     io.out(`${HELP_TEXT}\n`);
     return 0;
   }
+  if (opts.sub === "diff") return runSpecDiff(opts, ws, io);
   if ((opts.sub !== "compile" && opts.sub !== "check") || !opts.file) {
     io.err(
-      "Usage: shipwright spec <compile|check> --file <path.md> [--out <spec.json>] [--json]\n",
+      "Usage: shipwright spec <compile|check|diff> --file <path.md> [--out <spec.json>] [--json]\n",
     );
     return 1;
   }
