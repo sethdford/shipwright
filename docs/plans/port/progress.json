@@ -1337,5 +1337,14 @@
     "parity": null,
     "status": "ts-native",
     "notes": "New (v8.0 Pillar 5): Third-Generation Multi-PR Release Evolution Campaign Engine (SWE-EVO, arXiv:2512.18470) with topological disjoint-path waves, inter-PR ABI contract verification, and stacked rollback/rebase planning."
+  },
+  {
+    "command": "fuzz",
+    "aliases": [],
+    "script": "ts-native",
+    "context": "quality",
+    "parity": null,
+    "status": "ts-native",
+    "notes": "New (v9.0 Pillar 1): SWE-Fuzz autonomous differential & coverage-guided fuzzer (arXiv:2612.11350) with delta-debugging crash shrinker and REQ-FUZZ regression synthesis."
   }
 ]

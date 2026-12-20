@@ -41,6 +41,7 @@ import { failureCommand } from "./failure";
 import { feedbackCommand } from "./feedback";
 import { fixCommand } from "./fix";
 import { fleetCommand } from "./fleet";
+import { fuzzCommand } from "./fuzz";
 import { gatesCommand } from "./gates";
 import { githubCommand } from "./github";
 import { githubAppCommand } from "./github-app";
@@ -241,6 +242,7 @@ export const commands: readonly Command[] = [
   canaryCommand,
   boundaryCommand,
   campaignCommand,
+  fuzzCommand,
 ];
 
 export function findCommand(

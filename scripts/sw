@@ -305,18 +305,10 @@ main() {
             check_tmux
             run_ts status "$@"
             ;;
-        mission-control|mc)
-            run_ts mission-control "$@"
-            ;;
-        ps)
-            run_ts ps "$@"
-            ;;
-        logs)
-            run_ts logs "$@"
-            ;;
-        activity)
-            run_ts activity "$@"
-            ;;
+        mission-control|mc) run_ts mission-control "$@" ;;
+        ps) run_ts ps "$@" ;;
+        logs) run_ts logs "$@" ;;
+        activity) run_ts activity "$@" ;;
         templates) retired_command "templates" "structured pipeline templates & SDK subagents" ;;
         doctor)
             run_ts doctor "$@"
@@ -509,6 +501,7 @@ main() {
         exception) run_ts exception "$@" ;;
         boundary) run_ts boundary "$@" ;;
         campaign) run_ts campaign "$@" ;;
+        fuzz) run_ts fuzz "$@" ;;
         *) error "Unknown command: ${cmd}"; echo ""; show_help; exit 1 ;;
     esac
 }

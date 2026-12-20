@@ -25,6 +25,7 @@ export {
 } from "./application/eval";
 export { runEvidence } from "./application/evidence";
 export type { EvidenceIO } from "./application/evidence-collectors";
+export * from "./application/fuzz";
 export {
   type HoldoutEvalReport,
   type HoldoutEvalRequest,
@@ -234,6 +235,7 @@ export {
   synthesizeSpecsForSource,
 } from "./domain/spec-synth";
 export * from "./domain/supply-chain";
+export * from "./domain/swe-fuzz";
 export {
   analyzeFileCoverage,
   type CoverageReport,
