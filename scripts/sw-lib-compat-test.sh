@@ -486,4 +486,12 @@ else
 fi
 rm -rf "$_lock_tmp"
 
+# ISO-8601 explicit timezone offsets (#8650)
+assert_eq "date_to_epoch parses +00:00 offset identically to Z" \
+    "$(date_to_epoch "2026-10-05T10:00:00Z")" \
+    "$(date_to_epoch "2026-10-05T10:00:00+00:00")"
+assert_eq "date_to_epoch adjusts +02:00 offset to UTC" \
+    "$(date_to_epoch "2026-10-05T10:00:00Z")" \
+    "$(date_to_epoch "2026-10-05T12:00:00+02:00")"
+
 print_test_results

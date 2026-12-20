@@ -160,6 +160,9 @@ sw_test_gate_scrub() {
         return 1
     fi
     export SHIPWRIGHT_IN_TEST_GATE=1
+    export CURL_HOME=/nonexistent/sw-no-curl-home \
+        NETRC=/nonexistent/sw-no-netrc \
+        SSH_AUTH_SOCK=""
     unset CLAUDE_CODE_OAUTH_TOKEN ANTHROPIC_API_KEY ANTHROPIC_AUTH_TOKEN
     # The pipeline's own run state is not the project's: a suite that inherits ARTIFACTS_DIR writes into
     # the trusted checkout (read-only under the jail), and SW_REQUIRE_CI or ISSUE_NUMBER change what

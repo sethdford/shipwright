@@ -257,12 +257,10 @@ test_cache_stale_miss() {
     # Write cache file
     _gh_cache_set "$cache_key" '{"data": "old"}'
 
-    # Backdate the file to make it stale (2 hours ago)
-    if [[ "$(uname)" == "Darwin" ]]; then
-        touch -t "$(date -v-2H +%Y%m%d%H%M.%S)" "$cache_file"
-    else
-        touch -d "2 hours ago" "$cache_file"
-    fi
+    # Backdate the file to make it stale (2 hours ago) portably on GNU and BSD (#8650)
+    local stale_ts
+    stale_ts=$(epoch_format "$(( $(date +%s) - 7200 ))" '%Y%m%d%H%M.%S')
+    touch -t "$stale_ts" "$cache_file"
 
     # TTL of 60 seconds should make it stale
     local result

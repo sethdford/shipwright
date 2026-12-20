@@ -857,7 +857,7 @@ stage_audit() {
                 [[ -z "$file" ]] && continue
                 # Check for world-readable files
                 local perms
-                perms=$(stat -f "%OLp" "$file" 2>/dev/null || stat -c "%a" "$file" 2>/dev/null)
+                perms=$(stat -c "%a" "$file" 2>/dev/null || stat -f "%OLp" "$file" 2>/dev/null)
                 if [[ "$perms" =~ [4567]$ ]]; then  # world-readable
                     echo "WARN: World-readable sensitive file: $file ($perms)" >> "$audit_log"
                     warn "World-readable file: $file ($perms)"
