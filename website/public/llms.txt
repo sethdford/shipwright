@@ -33,6 +33,7 @@
 - [Proof Engine](https://sethdford.github.io/shipwright/guides/proof/): Measure what Shipwright delivers with the delivery scorecard, decide policy changes with the paired eval ratchet, and compare against bare Claude Code with the head-to-head benchmark.
 - [Issue Tracking](https://sethdford.github.io/shipwright/guides/tracking/): Bidirectional integration with Linear and Jira for pipeline-driven issue management.
 - [Trust Boundary](https://sethdford.github.io/shipwright/guides/trust-boundary/): How Shipwright keeps agent output, issue text and dashboard users from reaching what they should not, with patch handoff, untrusted-input defenses, locked tests, least-privilege agents and dashboard roles.
+- [v8.0 Beyond-Late-2026-Frontier & Hybrid PQ](https://sethdford.github.io/shipwright/guides/v8-beyond-frontier/): Six beyond-frontier autonomous engineering engines: 4-Bucket Spec Faithfulness, PASAC 5-Layer Boundary Assurance, SWE-Verifier Selective Step Gate, SGVR Clarity, SWE-EVO Multi-PR Campaigns, Socratic Rules & Hybrid Post-Quantum Receipts.
 - [How a Change Earns Its PR](https://sethdford.github.io/shipwright/guides/verification/): Spec-first acceptance tests, tournament builds and the merge verifier, the three independent checks a pipeline change passes before a pull request exists.
 
 ## Reference

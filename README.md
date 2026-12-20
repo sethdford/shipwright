@@ -22,6 +22,7 @@
 
 <p align="center">
   <a href="https://sethdford.github.io/shipwright/">Documentation</a> ·
+  <a href="https://sethdford.github.io/shipwright/guides/v8-beyond-frontier/">v8.0 Beyond-Frontier</a> ·
   <a href="https://sethdford.github.io/shipwright/guides/v7-zero-human-review/">v7.0 Zero-Human-Review</a> ·
   <a href="https://sethdford.github.io/shipwright/quick-start/">Quick Start</a> ·
   <a href="https://sethdford.github.io/shipwright/llms.txt">AI Docs (<code>llms.txt</code>)</a> ·
@@ -53,7 +54,7 @@ Intent / GitHub Issue / OTLP Alert
 [5. Canary & Learn]  shipwright canary (1%→10%→50%→100%) · Socratic trace rule compiler · MGM + SAGE self-play
 ```
 
-> **Try it in 5 seconds (zero API keys):** run `shipwright demo` to watch all **10 live, non-mocked proofs** execute locally — Z3 `6/6` theorems, Z3 `unsat`-core spec contradiction detection, PatchGuard `CVE-2007-4559` exploit witness, SatisFix 100% traceability, `< 250`-LOC PCC merge kernel, and progressive canary rollback.
+> **Try it in 5 seconds (zero API keys):** run `shipwright demo` to watch all **16 live, non-mocked proofs** execute locally — Z3 `6/6` theorems (`PCC-001`), Z3 `unsat`-core spec contradiction detection, PatchGuard `CVE-2007-4559`, SatisFix 100%, `< 250`-LOC PCC kernel, progressive canary rollback, 4-bucket spec faithfulness, 5-layer PASAC boundary assurance, SWE-Verifier selective step economics, SGVR ambiguity gating, SWE-EVO campaign contracts, Socratic trace rules, and 67-chain `WOTS-SHA256-w16` post-quantum receipt verification.
 > **Live v8.0 Control Plane:** inspect `GET /api/frontier/v8` (and `/api/frontier/v7`) on the dashboard for all 6 Beyond-Late-2026-Frontier engines (`ADR-0033`) and 5 `ai-research` v16 engines (`ADR-0032`).
 > **Dogfooded in production:** Shipwright builds itself on this repository. Label an issue `shipwright` and watch the [live autonomous pipeline](https://github.com/sethdford/shipwright/actions/workflows/shipwright-pipeline.yml) execute end-to-end.
 
