@@ -131,6 +131,7 @@ PROGEOF
 
 fixture_json=$(bash "$SCRIPT_DIR/sw-pipeline-vitals.sh" --state "$state_file" --artifacts "$TEST_TEMP_DIR/artifacts" --issue 1 --json 2>&1) && rc=0 || rc=$?
 assert_eq "fixture --json exits 0" "0" "$rc"
+printf '%s\n' "$fixture_json" | jq -e . >/dev/null 2>&1 || printf '    fixture output is not JSON; first lines:\n%s\n' "$(printf '%s\n' "$fixture_json" | head -5)"
 assert_eq "fixture detects build stage" "build" "$(printf '%s\n' "$fixture_json" | jq -r .pipeline.stage)"
 assert_eq "fixture detects iteration 3" "3" "$(printf '%s\n' "$fixture_json" | jq -r .pipeline.iteration)"
 assert_eq "fixture momentum is 60" "60" "$(printf '%s\n' "$fixture_json" | jq -r .signals.momentum)"

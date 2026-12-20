@@ -93,7 +93,7 @@ _pipeline_base_git_raw() {
             -u GIT_EXEC_PATH -u GIT_TEMPLATE_DIR -u GIT_NAMESPACE \
             GIT_CEILING_DIRECTORIES="$scratch" GIT_CONFIG_NOSYSTEM=1 GIT_CONFIG_GLOBAL=/dev/null \
             GIT_CONFIG_COUNT="$n" ${envs[@]+"${envs[@]}"} \
-            GIT_TERMINAL_PROMPT=0 GIT_NO_REPLACE_OBJECTS=1 \
+            GIT_TERMINAL_PROMPT=0 GIT_NO_REPLACE_OBJECTS=1 SSH_AUTH_SOCK="${_PB_SSH_AUTH_SOCK:-}" \
             git "$@"
     )
 }
@@ -111,9 +111,10 @@ _pipeline_base_git() {
     local ssh_cmd
     ssh_cmd="$(_pipeline_base_user_ssh)"
     if declare -F sw_test_gate_env >/dev/null 2>&1; then
-        _PB_SSH_CMD="$ssh_cmd" SW_TEST_JAIL="" sw_test_gate_env _pipeline_base_git_raw "$@"
+        # The gate blanks SSH_AUTH_SOCK for test code (#9072); this trusted fetch still needs the user's agent.
+        _PB_SSH_CMD="$ssh_cmd" _PB_SSH_AUTH_SOCK="${SSH_AUTH_SOCK:-}" SW_TEST_JAIL="" sw_test_gate_env _pipeline_base_git_raw "$@"
     else
-        _PB_SSH_CMD="$ssh_cmd" _pipeline_base_git_raw "$@"
+        _PB_SSH_CMD="$ssh_cmd" _PB_SSH_AUTH_SOCK="${SSH_AUTH_SOCK:-}" _pipeline_base_git_raw "$@"
     fi
 }
 
