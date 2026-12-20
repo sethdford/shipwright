@@ -19,7 +19,25 @@ export interface LogsAndInspectRouteDeps {
   createLogSseResponse: (logFile: string, stripAnsi: (s: string) => string, corsHeaders: Record<string, string>) => Response;
 }
 
-const REASONING_STAGES = ["intake", "plan", "design", "build", "test", "review", "merge"];
+const REASONING_STAGES = [
+  "intake",
+  "spec_generation",
+  "plan",
+  "design",
+  "build",
+  "test",
+  "review",
+  "spec_verification",
+  "compound_quality",
+  "audit",
+  "proof",
+  "pr",
+  "steward",
+  "merge",
+  "deploy",
+  "validate",
+  "monitor",
+];
 
 function jsonRes(payload: unknown, status = 200): Response {
   return new Response(JSON.stringify(payload), {
