@@ -273,9 +273,9 @@ main() {
 
     echo -e "${CYAN}${BOLD}════════════════════════════════════════════════════════${RESET}"
     if [[ "$FAIL" -eq 0 ]]; then
-        echo -e "${GREEN}${BOLD}  All ${TOTAL} tests passed ✓${RESET}"
+        echo -e "${GREEN}${BOLD}  All ${TOTAL} tests passed${RESET}"
     else
-        echo -e "${RED}${BOLD}  ${FAIL}/${TOTAL} tests failed${RESET}"
+        echo -e "${RED}${BOLD}  ${FAIL} of ${TOTAL} tests failed${RESET}"
         for f in "${FAILURES[@]}"; do
             echo -e "  ${RED}✗${RESET} $f"
         done

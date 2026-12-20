@@ -710,8 +710,8 @@ echo -e "\n${BOLD}━━━━━━━━━━━━━━━━━━━━�
 echo -e "${BOLD}Results: ${GREEN}$PASS passed${RESET} / ${RED}$FAIL failed${RESET} / ${YELLOW}$SKIP skipped${RESET} / $TOTAL total"
 
 if [[ $FAIL -gt 0 ]]; then
-    echo -e "${RED}${BOLD}FAIL${RESET}"
+    echo -e "  ${RED}${BOLD}$FAIL of $TOTAL tests failed${RESET}"
     exit 1
 else
-    echo -e "${GREEN}${BOLD}ALL TESTS PASSED${RESET}"
+    echo -e "  ${GREEN}${BOLD}All $TOTAL tests passed${RESET}"
 fi

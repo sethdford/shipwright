@@ -251,4 +251,11 @@ test_module_guard
 echo ""
 echo "PASS: $PASS"
 echo "FAIL: $FAIL"
-[[ "$FAIL" -eq 0 ]] && exit 0 || exit 1
+TOTAL=$((PASS + FAIL))
+if [[ "$FAIL" -eq 0 ]]; then
+    echo "  All $TOTAL tests passed"
+    exit 0
+else
+    echo "  $FAIL of $TOTAL tests failed"
+    exit 1
+fi

@@ -773,6 +773,11 @@ echo ""
 
 echo -e "${DIM}  ──────────────────────────────────────────${RESET}"
 echo -e "  ${GREEN}${BOLD}${PASS} passed${RESET}  ${RED}${BOLD}${FAIL} failed${RESET}  ${DIM}(${TOTAL} total)${RESET}"
+if [[ "$FAIL" -eq 0 ]]; then
+    echo -e "  ${GREEN}${BOLD}All ${TOTAL} tests passed${RESET}"
+else
+    echo -e "  ${RED}${BOLD}${FAIL} of ${TOTAL} tests failed${RESET}"
+fi
 if [[ ${#FAILURES[@]} -gt 0 ]]; then
     echo ""
     echo -e "${RED}${BOLD}Failed tests:${RESET}"

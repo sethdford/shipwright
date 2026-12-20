@@ -109,8 +109,10 @@ fi
 if ! grep -q "OK" "$out_file" 2>/dev/null; then
     echo "FAIL: Unexpected response (expected to contain OK):"
     head -20 "$out_file"
+    echo "  1 of 1 tests failed"
     exit 1
 fi
 
 echo "PASS: integration-claude smoke completed"
+echo "  All 1 tests passed"
 exit 0

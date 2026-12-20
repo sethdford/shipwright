@@ -179,6 +179,7 @@ const ARCH_STEPS = [
   "bun tools/arch/workflow-injection.ts",
   "bun tools/arch/workflow-fail-closed.ts",
   "bun tools/arch/test-isolation.ts",
+  "bun tools/arch/test-completion.ts",
   "bun tools/arch/runtime-state.ts",
   "bun tools/arch/bash-feature-ratchet.ts",
 ];

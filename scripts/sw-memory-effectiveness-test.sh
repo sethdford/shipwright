@@ -476,9 +476,9 @@ main() {
     echo ""
     echo -e "${BOLD}${CYAN}╔════════════════════════════════════════════════════════════╗${RESET}"
     if [[ "$FAIL" -eq 0 ]]; then
-        echo -e "${BOLD}${GREEN}║  Results: $PASS/$TOTAL passed ✓${RESET}"
+        echo -e "  ${BOLD}${GREEN}All $TOTAL tests passed${RESET}"
     else
-        echo -e "${BOLD}${RED}║  Results: $PASS/$TOTAL passed, $FAIL failed${RESET}"
+        echo -e "  ${BOLD}${RED}$FAIL of $TOTAL tests failed${RESET}"
     fi
     echo -e "${BOLD}${CYAN}╚════════════════════════════════════════════════════════════╝${RESET}"
     echo ""
