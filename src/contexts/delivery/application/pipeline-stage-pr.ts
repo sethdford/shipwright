@@ -12,12 +12,9 @@ import {
 } from "../domain/proof-receipt";
 import type { planTeam } from "../domain/team-planner";
 import { resolveTeamPlan, type StageContext, type StageOutcome } from "./pipeline-stage-intake";
-import {
-  evaluatePipelinePcc,
-  loadPccArtifacts,
-  type PipelinePccArtifacts,
-} from "./pipeline-stage-pcc";
+import { evaluatePipelinePcc, loadPccArtifacts } from "./pipeline-stage-pcc";
 import { evaluatePipelineV6Governance, parseFormalProofArtifact } from "./pipeline-stage-v6";
+import { writeV8PipelineArtifacts } from "./pipeline-stage-v8";
 
 const splitCsv = (raw: string): string[] =>
   raw
@@ -194,35 +191,27 @@ async function loadPrContext(state: PipelineState, ctx: StageContext) {
 }
 
 async function writeReceiptArtifacts(
-  l: {
-    readonly artDir: string;
-    readonly diff: string;
-    readonly pccArtifacts: PipelinePccArtifacts;
-  },
+  l: Awaited<ReturnType<typeof loadPrContext>>,
+  goal: string,
   commitSha: string,
   receipt: ProofReceipt,
   ctx: StageContext,
 ): Promise<string> {
-  await ctx.ports.artifacts.write(
-    `${l.artDir}/proof-receipt.json`,
-    JSON.stringify(receipt, null, 2),
-  );
+  const write = (p: string, c: string) => ctx.ports.artifacts.write(p, c);
+  await write(`${l.artDir}/proof-receipt.json`, JSON.stringify(receipt, null, 2));
   const pcc = evaluatePipelinePcc({ commitSha, diff: l.diff, receipt, artifacts: l.pccArtifacts });
-  await ctx.ports.artifacts.write(
-    `${l.artDir}/pcc-bundle.json`,
-    JSON.stringify(pcc.bundle, null, 2),
-  );
-  await ctx.ports.artifacts.write(
-    `${l.artDir}/pcc-report.json`,
-    JSON.stringify(pcc.report, null, 2),
-  );
+  await write(`${l.artDir}/pcc-bundle.json`, JSON.stringify(pcc.bundle, null, 2));
+  await write(`${l.artDir}/pcc-report.json`, JSON.stringify(pcc.report, null, 2));
   ctx.emit(`  PCC: ${pcc.report.verdict} (${pcc.report.passedCount}/${pcc.report.totalGates})`);
-  if (pcc.blueprintMarkdown) {
-    await ctx.ports.artifacts.write(
-      `${l.artDir}/review-blueprint.md`,
-      `${pcc.blueprintMarkdown}\n`,
-    );
-  }
+  if (pcc.blueprintMarkdown)
+    await write(`${l.artDir}/review-blueprint.md`, `${pcc.blueprintMarkdown}\n`);
+  const planMd = l.planRes.ok ? (l.planRes.value ?? "") : "";
+  await writeV8PipelineArtifacts(
+    l.artDir,
+    { runId: receipt.runId, commitSha, goal, planMd, diff: l.diff, receipt, pccReport: pcc.report },
+    write,
+    ctx.emit,
+  );
   return pcc.blueprintMarkdown ?? "";
 }
 
@@ -248,7 +237,7 @@ async function buildReceiptAndPrBody(
     formalProof: l.formalRes.ok ? parseFormalProofArtifact(l.formalRes.value) : undefined,
     ctx,
   });
-  const blueprintMd = await writeReceiptArtifacts(l, commitSha, receipt, ctx);
+  const blueprintMd = await writeReceiptArtifacts(l, state.goal, commitSha, receipt, ctx);
   const body = renderPrBodyWithProof({
     goal: state.goal,
     issueNumber: state.issueNumber,

@@ -83,6 +83,30 @@ function createDemoMockWorkspace(): WorkspaceStore {
         };
       }
       if (cmd === "spec") {
+        if (argv[3] === "faithfulness") {
+          return {
+            exitCode: 0,
+            stdout: JSON.stringify({ verdict: "FAITHFUL", faithfulnessPct: 100 }),
+            stderr: "",
+            timedOut: false,
+          };
+        }
+        if (argv[3] === "clarity") {
+          return {
+            exitCode: 2,
+            stdout: JSON.stringify({ verdict: "ASK_CLARIFICATION", entropyScore: 0.72 }),
+            stderr: "",
+            timedOut: false,
+          };
+        }
+        if (argv[3] === "milestones") {
+          return {
+            exitCode: 0,
+            stdout: JSON.stringify({ totalMilestones: 2 }),
+            stderr: "",
+            timedOut: false,
+          };
+        }
         return {
           exitCode: 2,
           stdout: JSON.stringify({
@@ -90,6 +114,38 @@ function createDemoMockWorkspace(): WorkspaceStore {
             satisfiable: false,
             contradictingReqIds: ["REQ-001", "REQ-002"],
           }),
+          stderr: "",
+          timedOut: false,
+        };
+      }
+      if (cmd === "boundary") {
+        if (argv[3] === "scope-check") {
+          return {
+            exitCode: 2,
+            stdout: JSON.stringify({ allowed: false }),
+            stderr: "",
+            timedOut: false,
+          };
+        }
+        return {
+          exitCode: 0,
+          stdout: JSON.stringify({ verdict: "ALLOW", layersPassed: 5 }),
+          stderr: "",
+          timedOut: false,
+        };
+      }
+      if (cmd === "campaign") {
+        if (argv[3] === "plan") {
+          return {
+            exitCode: 0,
+            stdout: JSON.stringify({ valid: true, waves: [{ wave: 1 }] }),
+            stderr: "",
+            timedOut: false,
+          };
+        }
+        return {
+          exitCode: 0,
+          stdout: JSON.stringify({ verdict: "PASS" }),
           stderr: "",
           timedOut: false,
         };
@@ -139,7 +195,7 @@ function createDemoMockWorkspace(): WorkspaceStore {
 }
 
 describe("runDemo", () => {
-  it("runs all 10 v7.0 verification stages and emits valid JSON report", async () => {
+  it("runs all 16 v8.0 verification stages and emits valid JSON report", async () => {
     const out: string[] = [];
     const code = await runDemo(["--json"], createDemoMockWorkspace(), {
       out: (t) => out.push(t),
@@ -152,7 +208,7 @@ describe("runDemo", () => {
       totalCount: number;
     };
     expect(parsed.passed).toBe(true);
-    expect(parsed.passedCount).toBe(10);
-    expect(parsed.totalCount).toBe(10);
+    expect(parsed.passedCount).toBe(16);
+    expect(parsed.totalCount).toBe(16);
   });
 });
