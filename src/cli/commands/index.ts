@@ -9,6 +9,7 @@ import { benchCommand } from "./bench";
 import { boundaryCommand } from "./boundary";
 import { breakerCommand } from "./breaker";
 import { budgetCommand } from "./budget";
+import { campaignCommand } from "./campaign";
 import { canaryCommand } from "./canary";
 import { changelogCommand } from "./changelog";
 import { checkpointCommand } from "./checkpoint";
@@ -239,6 +240,7 @@ export const commands: readonly Command[] = [
   pccCommand,
   canaryCommand,
   boundaryCommand,
+  campaignCommand,
 ];
 
 export function findCommand(

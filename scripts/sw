@@ -456,12 +456,8 @@ main() {
                     fi
                     exec "$SCRIPT_DIR/update-version.sh" "$@"
                     ;;
-                check)
-                    exec "$SCRIPT_DIR/check-version-consistency.sh" "$@"
-                    ;;
-                show|*)
-                    show_version
-                    ;;
+                check) exec "$SCRIPT_DIR/check-version-consistency.sh" "$@" ;;
+                show|*) show_version ;;
             esac
             ;;
         --version|-v) show_version ;;
@@ -512,6 +508,7 @@ main() {
         satisfix) run_ts satisfix "$@" ;;
         exception) run_ts exception "$@" ;;
         boundary) run_ts boundary "$@" ;;
+        campaign) run_ts campaign "$@" ;;
         *) error "Unknown command: ${cmd}"; echo ""; show_help; exit 1 ;;
     esac
 }

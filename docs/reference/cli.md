@@ -220,6 +220,14 @@ EXAMPLES
   shipwright budget check --estimate 2.50
 ```
 
+## `campaign`
+
+Plan, contract-verify, and rollback interdependent multi-PR release evolution campaigns (v8.0)
+
+```text
+shipwright campaign <plan|verify|rollback> --file <campaign.json> [--failed <pr-id>] [--json]
+```
+
 ## `canary`
 
 Progressive 1%->10%->50%->100% canary controller with SLO rollback & invariant compiler (v7.0)
