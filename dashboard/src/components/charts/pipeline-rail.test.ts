@@ -68,6 +68,26 @@ describe("renderPipelineSVG", () => {
     const svg = renderPipelineSVG(pipeline);
     expect(svg).toContain("stroke-dasharray");
   });
+
+  it("renders active and done nodes for all six TypeScript-only stages (#9060)", () => {
+    const tsOnly = [
+      { id: "spec_generation", code: "SPC" },
+      { id: "spec_verification", code: "VER" },
+      { id: "audit", code: "AUD" },
+      { id: "proof", code: "PRF" },
+      { id: "steward", code: "STW" },
+      { id: "validate", code: "VAL" },
+    ];
+    for (const { id, code } of tsOnly) {
+      const svg = renderPipelineSVG({
+        stagesDone: ["intake", id],
+        stage: id,
+        status: "running",
+      } as PipelineInfo);
+      expect(svg).toContain(code);
+      expect(svg).toContain("stage-node-active");
+    }
+  });
 });
 
 describe("renderDoraGrades", () => {

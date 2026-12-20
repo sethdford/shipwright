@@ -174,6 +174,11 @@ const RULES: readonly Rule[] = [
     scope: "any",
   },
   {
+    pattern: /\bLOOP BUDGET_EXHAUSTED\b|\bbudget_exhausted\b/i,
+    cls: "budget",
+    scope: "any",
+  },
+  {
     pattern:
       /\bHTTP(?:\/\d(?:\.\d)?)?\s+(?:429|5\d\d)\b|\bstatus"?\s*:\s*"?(?:429|5\d\d)\b|\b503 Service Unavailable\b|\b502 Bad Gateway\b|\bapi error: (?:429|5\d\d)\b|\b(?:rate_limit_error|overloaded_error|api_error)\b|\b(?:ECONNRESET|ETIMEDOUT|EAI_AGAIN)\b|\bretry-after\s*:/i,
     cls: "transient",
