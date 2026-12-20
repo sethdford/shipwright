@@ -1,4 +1,5 @@
 export type { EarlyStopReport } from "./application/adaptive";
+export { type AssessResult, assessHistoryFile } from "./application/assess";
 export type { AttemptResult, TournamentRequest } from "./application/attempts";
 export * from "./application/campaign";
 export * from "./application/canary";
@@ -160,6 +161,7 @@ export type {
   StageStatus,
 } from "./domain/pipeline-types";
 export * from "./domain/pq-attestation";
+export * from "./domain/progress";
 export * from "./domain/progressive-canary";
 export * from "./domain/proof-attestation";
 export {

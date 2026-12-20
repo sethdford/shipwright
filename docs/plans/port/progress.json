@@ -1368,5 +1368,14 @@
     "parity": null,
     "status": "ts-native",
     "notes": "Normalized 11-context DDD capability catalog & MCP tool manifest (--json / --mcp / resolve)."
+  },
+  {
+    "command": "progress",
+    "aliases": [],
+    "context": "delivery",
+    "status": "ts-native",
+    "notes": "W2-05 progress verdict from iteration history; test-signal movement only (ADR-0009, #8593).",
+    "script": "ts-native",
+    "parity": null
   }
 ]

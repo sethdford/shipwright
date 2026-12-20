@@ -311,15 +311,8 @@ main() {
         release)        route_release "$@" ;;
         intel)          route_intel "$@" ;;
 
-        session)
-            check_tmux
-            check_in_tmux
-            run_ts session "$@"
-            ;;
-        status)
-            check_tmux
-            run_ts status "$@"
-            ;;
+        session) check_tmux; check_in_tmux; run_ts session "$@" ;;
+        status) check_tmux; run_ts status "$@" ;;
         mission-control|mc) run_ts mission-control "$@" ;;
         ps) run_ts ps "$@" ;;
         logs) run_ts logs "$@" ;;
@@ -487,6 +480,7 @@ main() {
         fuzz) run_ts fuzz "$@" ;;
         harness) run_ts harness "$@" ;;
         capabilities|caps) run_ts capabilities "$@" ;;
+        progress) run_ts progress "$@" ;;
         *) error "Unknown command: ${cmd}"; echo ""; show_help; exit 1 ;;
     esac
 }

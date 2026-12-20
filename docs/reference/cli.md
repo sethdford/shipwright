@@ -1113,6 +1113,22 @@ Detect repo stack and generate CLAUDE.md, settings.json, hooks, and Definition o
 shipwright prep [--check] [--force] [--help]
 ```
 
+## `progress`
+
+Assess a build loop's progress from its iteration history (W2-05)
+
+```text
+USAGE
+  shipwright progress assess --history FILE [--json]
+
+DESCRIPTION
+  Reads a build loop's iteration history and prints the progress verdict. Progress means
+  test-signal movement; diff growth and new commits alone do not count.
+
+EXIT CODES
+  0  progressing, plateau or converged   3  stalled   1  could not read or assess (treat as no progress)   2  usage error
+```
+
 ## `proof`
 
 Run the changed app or live behavioral browser/HTTP probe as signed PR proof

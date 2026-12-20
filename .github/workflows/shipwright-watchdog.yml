@@ -100,29 +100,14 @@ jobs:
               continue
             fi
 
-            # Find the most recent SHIPWRIGHT-HEARTBEAT or SHIPWRIGHT-STAGE marker
-            LAST_SIGNAL_DATE=""
-
-            # Check for heartbeat markers: <!-- SHIPWRIGHT-HEARTBEAT: timestamp -->
-            HEARTBEAT_DATE=$(jq -r '.[] | select(.body | contains("SHIPWRIGHT-HEARTBEAT")) | .createdAt' <<<"$COMMENTS_JSON" | tail -1)
-
-            # Check for stage markers: <!-- SHIPWRIGHT-STAGE: ... -->
-            STAGE_DATE=$(jq -r '.[] | select(.body | contains("SHIPWRIGHT-STAGE")) | .createdAt' <<<"$COMMENTS_JSON" | tail -1)
-
-            # Check for the initial run ID marker: <!-- SHIPWRIGHT-RUN-ID: ... -->
-            START_DATE=$(jq -r --arg m "SHIPWRIGHT-RUN-ID: $RUN_ID" '.[] | select(.body | contains($m)) | .createdAt' <<<"$COMMENTS_JSON" | tail -1)
-
-            # Use the most recent signal
-            for date in "$HEARTBEAT_DATE" "$STAGE_DATE" "$START_DATE"; do
-              if [[ -n "$date" && ("$date" > "$LAST_SIGNAL_DATE" || -z "$LAST_SIGNAL_DATE") ]]; then
-                LAST_SIGNAL_DATE="$date"
-              fi
-            done
-
-            if [[ -z "$LAST_SIGNAL_DATE" ]]; then
-              echo "No progress signals found — using run start time"
-              LAST_SIGNAL_DATE="$CREATED_AT"
-            fi
+            # Last progress signal (W2-06, #8570, #8594): the newest of the run-scoped
+            # SHIPWRIGHT-PROGRESS time, SHIPWRIGHT-STAGE time, SHIPWRIGHT-RUN-ID time, and run start.
+            # Timer heartbeats (SHIPWRIGHT-HEARTBEAT / SHIPWRIGHT-ALIVE) are intentionally ignored.
+            PROGRESS_MARKER=$(jq -r --arg r "$RUN_ID" '[.[] | .body | strings | select(contains("SHIPWRIGHT-PROGRESS: \($r) "))] | last // ""' <<<"$COMMENTS_JSON")
+            PROGRESS_DATE=$(sed -n 's/.*SHIPWRIGHT-PROGRESS: [^ ]* \([0-9T:Z-]*\).*/\1/p' <<<"$PROGRESS_MARKER" | tail -1)
+            STAGE_DATE=$(jq -r '[.[] | select(.body | contains("SHIPWRIGHT-STAGE")) | .createdAt] | last // ""' <<<"$COMMENTS_JSON")
+            START_DATE=$(jq -r --arg m "SHIPWRIGHT-RUN-ID: $RUN_ID" '[.[] | select(.body | contains($m)) | .createdAt] | last // ""' <<<"$COMMENTS_JSON")
+            LAST_SIGNAL_DATE=$(printf '%s\n' "$PROGRESS_DATE" "$STAGE_DATE" "$START_DATE" "$CREATED_AT" | grep -E '^[0-9]{4}-' | sort | tail -1)
 
             # Calculate minutes since last signal
             if ! SIGNAL_EPOCH=$(date -d "$LAST_SIGNAL_DATE" +%s); then

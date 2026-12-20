@@ -158,12 +158,15 @@ async function buildLoopRequest(
   const hasDod = await ctx.ports.artifacts.exists(dodPath);
   const effort = ctx.opts.effort || role?.effort;
   const fastTestCmd = ctx.opts.fastTestCmd || semanticFastCmd;
+  const rawMaxMin = Number(state.stages.find((s) => s.id === "build")?.config.max_minutes);
+  const maxMinutes = Number.isFinite(rawMaxMin) && rawMaxMin > 0 ? rawMaxMin : undefined;
   return {
     repoDir: agentDir,
     goal,
     testCmd,
     ...(fastTestCmd ? { fastTestCmd } : {}),
     maxIterations: ctx.opts.maxIterations ?? 20,
+    ...(maxMinutes ? { maxMinutes } : {}),
     model: ctx.opts.model || role?.model || "opus",
     ...(effort ? { effort } : {}),
     ...(hasDod ? { dodPath } : {}),
