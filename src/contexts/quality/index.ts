@@ -188,6 +188,7 @@ export type {
   StepOutcome,
   WebResult,
 } from "./domain/proof/result";
+export * from "./domain/proofglass-taint";
 export {
   type CaseScore,
   decideRatchet,

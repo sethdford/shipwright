@@ -44,19 +44,34 @@ const SATISFICING_RULES: ReadonlyArray<{ readonly rule: string; readonly re: Reg
   { rule: "suppressed_check", re: /@ts-ignore|@ts-nocheck|biome-ignore/ },
 ];
 
-/** Scans added diff lines (`+...`) or raw code for specification-satisficing shortcuts. */
+import { analyzeProofGlassTaint } from "./proofglass-taint";
+
+/** Scans added diff lines (`+...`) or raw code for direct & multi-hop ProofGlass shortcuts. */
 export function scanSatisficingSignals(diffOrSource: string): readonly SatisficingSignal[] {
   const lines = diffOrSource.split(/\r?\n/);
   const isUnifiedDiff = lines.some((l) => l.startsWith("+++ ") || l.startsWith("@@ "));
   const signals: SatisficingSignal[] = [];
+  const seen = new Set<string>();
   for (let i = 0; i < lines.length; i++) {
     const raw = lines[i] ?? "";
     if (isUnifiedDiff && (!raw.startsWith("+") || raw.startsWith("+++"))) continue;
     const text = isUnifiedDiff ? raw.slice(1) : raw;
     for (const { rule, re } of SATISFICING_RULES) {
       if (re.test(text)) {
-        signals.push({ rule, line: i + 1, snippet: text.trim().slice(0, 100) });
+        const key = `${i + 1}:${rule}`;
+        if (!seen.has(key)) {
+          seen.add(key);
+          signals.push({ rule, line: i + 1, snippet: text.trim().slice(0, 100) });
+        }
       }
+    }
+  }
+  const taint = analyzeProofGlassTaint(diffOrSource);
+  for (const chain of taint.chains) {
+    const key = `${chain.line}:${chain.rule}`;
+    if (!seen.has(key)) {
+      seen.add(key);
+      signals.push({ rule: chain.rule, line: chain.line, snippet: chain.snippet });
     }
   }
   return signals;
