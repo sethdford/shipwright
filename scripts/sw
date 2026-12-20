@@ -444,12 +444,7 @@ main() {
         e2e) retired_command "e2e" "shipwright evaluate / shipwright pipeline" ;;
         security-audit|audit) retired_command "security-audit" "shipwright evaluate" ;;
         help|--help|-h)
-            if [[ "${1:-}" == "--all" || "${1:-}" == "-a" ]]; then
-                show_help_all
-            else
-                show_help
-            fi
-            ;;
+            if [[ "${1:-}" == "--all" || "${1:-}" == "-a" ]]; then show_help_all; else show_help; fi ;;
         version)
             case "${1:-show}" in
                 bump)
@@ -516,6 +511,7 @@ main() {
         spec) run_ts spec "$@" ;;
         satisfix) run_ts satisfix "$@" ;;
         exception) run_ts exception "$@" ;;
+        boundary) run_ts boundary "$@" ;;
         *) error "Unknown command: ${cmd}"; echo ""; show_help; exit 1 ;;
     esac
 }

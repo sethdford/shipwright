@@ -6,6 +6,7 @@ import { agentCardCommand } from "./agent-card";
 import { architectureCommand } from "./architecture";
 import { authCommand } from "./auth";
 import { benchCommand } from "./bench";
+import { boundaryCommand } from "./boundary";
 import { breakerCommand } from "./breaker";
 import { budgetCommand } from "./budget";
 import { canaryCommand } from "./canary";
@@ -237,6 +238,7 @@ export const commands: readonly Command[] = [
   shadowCommand,
   pccCommand,
   canaryCommand,
+  boundaryCommand,
 ];
 
 export function findCommand(

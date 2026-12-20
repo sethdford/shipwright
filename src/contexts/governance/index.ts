@@ -1,3 +1,4 @@
+export { type BoundaryIO, runBoundaryCommand } from "./application/boundary";
 export { type GuardIO, runGuard } from "./application/guard";
 export {
   type BriefOptions,
@@ -10,6 +11,7 @@ export { classifyRuns, type MinedDraft, mineDrafts, type RunLog } from "./applic
 export * from "./application/review-by-exception";
 export * from "./domain/action-verifier";
 export * from "./domain/bft-specguard";
+export * from "./domain/boundary-assurance";
 export {
   BRIEF_LIMITS,
   buildChecklist,
