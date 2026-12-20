@@ -104,4 +104,45 @@ describe("shipwright spec live Z3 relational & FSM prover", () => {
     expect(report.satisfiable).toBe(true);
     expect(report.constraintCount).toBe(2);
   });
+
+  test("AutoSpec-Diff proves WEAKENED (exit 2 + Z3 counterexample), TIGHTENED (exit 0), and EQUIVALENT (exit 0)", async () => {
+    env = await createTestEnv();
+    const baseFile = join(env.root, "base.md");
+    const weakFile = join(env.root, "weak.md");
+    const tightFile = join(env.root, "tight.md");
+    const eqFile = join(env.root, "eq.md");
+    writeFileSync(baseFile, "- requests_per_min <= 100\n- Must validate auth token\n", "utf8");
+    writeFileSync(weakFile, "- requests_per_min <= 500\n- Must validate auth token\n", "utf8");
+    writeFileSync(tightFile, "- requests_per_min <= 50\n- Must validate auth token\n", "utf8");
+    writeFileSync(
+      eqFile,
+      "- requests_per_min must be at most 100\n- Must validate auth token\n",
+      "utf8",
+    );
+
+    const w = makeSpecContext(env);
+    expect(
+      await specCommand.run(["diff", "--base", baseFile, "--head", weakFile, "--json"], w.ctx),
+    ).toBe(2);
+    const wRep = JSON.parse(w.io.outLines.join("")) as {
+      solver: string;
+      verdict: string;
+      weakeningWitness?: string;
+    };
+    expect(wRep.solver).toBe("z3");
+    expect(wRep.verdict).toBe("WEAKENED");
+    expect(wRep.weakeningWitness).toContain("requests_per_min=");
+
+    const t = makeSpecContext(env);
+    expect(
+      await specCommand.run(["diff", "--base", baseFile, "--head", tightFile, "--json"], t.ctx),
+    ).toBe(0);
+    expect(JSON.parse(t.io.outLines.join("")).verdict).toBe("TIGHTENED");
+
+    const e = makeSpecContext(env);
+    expect(
+      await specCommand.run(["diff", "--base", baseFile, "--head", eqFile, "--json"], e.ctx),
+    ).toBe(0);
+    expect(JSON.parse(e.io.outLines.join("")).verdict).toBe("EQUIVALENT");
+  });
 });
