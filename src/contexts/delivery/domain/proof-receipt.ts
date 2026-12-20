@@ -17,6 +17,8 @@ export interface ReviewVerdict {
   readonly approved: boolean;
   readonly blockingFindings: readonly string[];
   readonly summary: string;
+  /** True when the text carries an explicit `VERDICT: APPROVE` or `VERDICT: REQUEST_CHANGES` line. */
+  readonly explicit: boolean;
 }
 
 export interface ProofDigests {
@@ -185,7 +187,7 @@ export function parseReviewVerdict(reviewText: string): ReviewVerdict {
       .split("\n")
       .map((l) => l.trim())
       .find((l) => l.length > 0 && !l.startsWith("#")) ?? "Code review complete.";
-  return { approved, blockingFindings, summary };
+  return { approved, blockingFindings, summary, explicit: explicitApprove || explicitReject };
 }
 
 export interface PrBodyProofInput {

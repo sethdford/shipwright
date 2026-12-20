@@ -3,7 +3,7 @@ import type { AdapterError, AgentRunner } from "../../shared/kernel/ports";
 import type { Result } from "../../shared/kernel/result";
 import type { PipelineTemplate } from "./domain/pipeline-types";
 import type { TextArtifactStore } from "./loop-ports";
-import type { CommandRunner, WriteOutcome } from "./ports";
+import type { CommandRunner, StewardPorts, WriteOutcome } from "./ports";
 
 export interface PipelineIssue {
   readonly number: number;
@@ -60,6 +60,12 @@ export interface DeliveryGithubWriter {
     key: IdempotencyKey,
     repoDir: string,
     branch: string,
+  ): Promise<Result<WriteOutcome, AdapterError>>;
+  /** Squash-merges a PR (the `merge` stage). Optional: without it the merge stage fails closed. */
+  mergePullRequestSquash?(
+    fence: FenceToken,
+    key: IdempotencyKey,
+    pr: number,
   ): Promise<Result<WriteOutcome, AdapterError>>;
 }
 
@@ -251,6 +257,9 @@ export interface PipelinePorts {
   readonly preflight: PipelinePreflightPort;
   readonly intelligence?: PipelineIntelligencePort;
   readonly proof?: PipelineProofPort;
+  /** PR steward reads and writes (ADR-0017); without them `steward` and `merge` fail closed. */
+  readonly steward?: StewardPorts;
+  readonly sleep?: (ms: number) => Promise<void>;
   readonly now: () => number;
   readonly cwd: () => string;
 }

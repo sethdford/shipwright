@@ -164,8 +164,13 @@ export class GhGithubWriter
     return this.fencedGh(fence, key, ["pr", "comment", String(pr), "--body", body]);
   }
 
+  /** Merges as the push identity (SHIPWRIGHT_PUSH_TOKEN) when set, so the push to base starts CI. */
   mergePullRequestSquash(fence: FenceToken, key: IdempotencyKey, pr: number) {
-    return this.fencedGh(fence, key, ["pr", "merge", String(pr), "--squash", "--delete-branch"]);
+    return h.fencedOutcome(this.sideEffects, fence, key, async () => {
+      const args = ["pr", "merge", String(pr), "--squash", "--delete-branch"];
+      const r = await this.gh(args, undefined, 60_000, this.prEnv);
+      return r.ok ? ok("done" as const) : r;
+    });
   }
 
   createPatrolIssue(fence: FenceToken, key: IdempotencyKey, input: NewPatrolIssue) {

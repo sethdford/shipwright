@@ -5,6 +5,7 @@ import type { PipelineState, StageId } from "../domain/pipeline-types";
 import { auditDiffIntegrity, parseReviewVerdict } from "../domain/proof-receipt";
 import { resolveTeamPlan } from "./pipeline-stage-intake";
 import { runPr, runProofStage } from "./pipeline-stage-pr";
+import { runMergeStage, runStewardStage } from "./pipeline-stage-steward";
 import {
   resolvePipelineTestCmd,
   runCoreStage,
@@ -12,7 +13,8 @@ import {
   type StageOutcome,
 } from "./pipeline-stages";
 
-const TEST_TIMEOUT_MS = 180_000;
+// 30 min: real suites (this repo's bash suites take ~6 min) never fit the old 3 min.
+const TEST_TIMEOUT_MS = 1_800_000;
 const REVIEW_TIMEOUT_MS = 600_000;
 
 async function runTest(
@@ -63,12 +65,21 @@ interface ReviewerPassSpec {
   readonly prompt: string;
   readonly data: string;
   readonly artifactName: string;
-  readonly defaultReport: string;
   readonly failPrefix: string;
   readonly model: string;
   readonly effort: "low" | "medium" | "high";
   readonly allowedTools: readonly string[];
   readonly maxTurns: number;
+}
+
+/** Why a review blocks, or null when it approves. Fails closed: no explicit VERDICT is no approval. */
+function reviewBlocker(report: string, failPrefix: string): string | null {
+  const verdict = parseReviewVerdict(report);
+  if (!verdict.explicit) {
+    return `${failPrefix}: no VERDICT line in the review (${report ? "report had no verdict" : "empty report"})`;
+  }
+  if (verdict.approved) return null;
+  return `${failPrefix}: ${verdict.blockingFindings.join("; ") || verdict.summary}`;
 }
 
 async function runReviewerPass(
@@ -87,18 +98,13 @@ async function runReviewerPass(
     timeoutMs: REVIEW_TIMEOUT_MS,
   });
   if (!task.ok) return err({ kind: "failed", message: task.error.message });
-  const report = task.value.summary.trim() || spec.defaultReport;
+  const report = task.value.summary.trim();
   await ctx.ports.artifacts.write(
     `${ctx.repoRoot}/.claude/pipeline-artifacts/${spec.artifactName}`,
-    `${report}\n`,
+    `${report || "(the reviewer produced no report)"}\n`,
   );
-  const verdict = parseReviewVerdict(report);
-  if (!verdict.approved) {
-    return err({
-      kind: "failed",
-      message: `${spec.failPrefix}: ${verdict.blockingFindings.join("; ") || verdict.summary}`,
-    });
-  }
+  const blocked = reviewBlocker(report, spec.failPrefix);
+  if (blocked) return err({ kind: "failed", message: blocked });
   return ok({
     inputTokens: task.value.usage.inputTokens,
     outputTokens: task.value.usage.outputTokens,
@@ -128,9 +134,6 @@ function makeReviewSpec(
     prompt: isSec ? SECURITY_PROMPT : EVALUATOR_PROMPT,
     data,
     artifactName: isSec ? "security-audit.md" : "review.md",
-    defaultReport: isSec
-      ? "# Security Audit\n\nVERDICT: APPROVE\n"
-      : "# Code Review\n\nVERDICT: APPROVE\nNo blocking issues found.\n",
     failPrefix: isSec ? "Security specialist blocked" : "Independent review requested changes",
     model: ctx.opts.model || role?.model || "opus",
     effort: role?.effort ?? "high",
@@ -272,6 +275,12 @@ export async function executePipelineStage(
   if (stage === "compound_quality" || stage === "audit") return runDiffAuditAndQuality(state, ctx);
   if (stage === "proof") return runProofStage(state, ctx);
   if (stage === "pr") return runPr(state, ctx);
-  ctx.emit(`  Stage ${stage}: completed`);
+  if (stage === "steward") return runStewardStage(state, ctx);
+  if (stage === "merge") return runMergeStage(state, ctx);
+  if (stage === "deploy") {
+    // Never report a deploy that did not happen.
+    return err({ kind: "failed", message: "deploy is not implemented in the TypeScript pipeline" });
+  }
+  ctx.emit(`  Stage ${stage}: not implemented in the TypeScript pipeline; skipped`);
   return ok({});
 }

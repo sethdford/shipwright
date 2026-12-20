@@ -28,6 +28,7 @@ function makePipelinePorts(
     testResults?: readonly boolean[];
     template?: PipelineTemplate;
     issueLabels?: readonly string[];
+    reviewSummary?: string;
   } = {},
 ) {
   let clock = 1_700_000_000_000;
@@ -48,7 +49,7 @@ function makePipelinePorts(
     runTask: async ({ prompt }) => {
       const summary = prompt.includes("plan")
         ? "# Plan\n### Task Checklist\n- [ ] Build\n### Definition of Done\n- [ ] Tests pass\n"
-        : "# Review\nLooks good.";
+        : (opts.reviewSummary ?? "# Review\nLooks good.\nVERDICT: APPROVE");
       return ok({
         summary,
         usage: { costUsd: 0.1, inputTokens: 500, outputTokens: 150, durationMs: 10 },
@@ -204,6 +205,19 @@ describe("runPipelineCommand (durable)", () => {
     );
     expect(r2.ok && r2.value.status === "failed" && r2.value.exitCode === 1).toBe(true);
     expect(failed.recordedCosts).toHaveLength(1);
+  });
+
+  test("review fails closed on an empty report or one without a VERDICT line", async () => {
+    for (const reviewSummary of ["", "# Review\nLooks good."]) {
+      const env = makePipelinePorts({ reviewSummary });
+      const res = await runPipelineCommand(
+        mustParse(["start", "--goal", "Quiet reviewer", "--skip-gates", "--self-heal", "0"]),
+        env.ports,
+        () => {},
+      );
+      expect(res.ok && res.value.status === "failed").toBe(true);
+      expect(env.prCreated).toHaveLength(0);
+    }
   });
 
   test("supports dry-run, list, show, status, and abort", async () => {

@@ -20,7 +20,7 @@ import { BUILDER_TOOLS } from "./prompts";
 export type { StageContext, StageOutcome };
 
 const AGENT_TIMEOUT_MS = 600_000;
-const CANDIDATE_TEST_TIMEOUT_MS = 180_000;
+const CANDIDATE_TEST_TIMEOUT_MS = 1_800_000;
 
 export async function resolvePipelineTestCmd(
   state: PipelineState,

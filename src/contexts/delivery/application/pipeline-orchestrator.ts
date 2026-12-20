@@ -96,6 +96,9 @@ async function recordStageResult(
 ): Promise<PipelineState> {
   const nowIso = new Date(env.ports.now()).toISOString();
   if (!res.ok) {
+    // Print why: the job log and the failure comment show only stdout, and without this line a
+    // failed stage left no reason anywhere a person could read it (#9060's first CI run).
+    env.emit(`  ✗ Stage ${stage} failed: ${res.error.message.slice(0, 2000)}`);
     env.logs.push(`### ${stage}: failed (${res.error.message})`);
     await env.ports.durability.journal.append(env.fence, {
       type: "stage.failed",
