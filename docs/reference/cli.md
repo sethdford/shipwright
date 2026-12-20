@@ -748,6 +748,14 @@ RefineAct pre-execution runtime action verifier & temporal safety automaton
 shipwright guard <check|simulate|policy|help> [--kind write|delete|shell|http|git] [--target PATH] [--trace FILE] [--json]
 ```
 
+## `harness`
+
+Profile per-run HarnessTax (cache misses, duplicate reads, tool bloat) & auto-prune overhead (v9.0)
+
+```text
+shipwright harness <audit|prune> (--file <trace.json> | --demo) [--json]
+```
+
 ## `heartbeat`
 
 File-based agent heartbeat protocol — write, check, list, clear

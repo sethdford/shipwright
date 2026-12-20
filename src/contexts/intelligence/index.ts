@@ -3,6 +3,7 @@ export { type CostRunOutcome, runCost } from "./application/cost";
 export { type DecideIO, runDecide } from "./application/decide";
 export { type EscalateIO, runEscalate } from "./application/escalate";
 export { type EvalReport, type EvalRequest, evaluateLocalization } from "./application/evaluate";
+export * from "./application/harness-tax";
 export { analyzeChange, type ImpactReport } from "./application/impact";
 export { type IntelligenceIO, runIntelligence } from "./application/intelligence";
 export { handleMcpLine, MCP_SERVER_NAME } from "./application/mcp";
@@ -86,6 +87,7 @@ export {
   TIERS,
   type Tier,
 } from "./domain/features";
+export * from "./domain/harness-tax";
 export {
   type CaseResult,
   casesOf,

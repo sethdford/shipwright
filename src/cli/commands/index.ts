@@ -47,6 +47,7 @@ import { githubCommand } from "./github";
 import { githubAppCommand } from "./github-app";
 import { governanceCommand } from "./governance";
 import { guardCommand } from "./guard";
+import { harnessCommand } from "./harness";
 import { heartbeatCommand } from "./heartbeat";
 import { helloCommand } from "./hello";
 import { hygieneCommand } from "./hygiene";
@@ -243,6 +244,7 @@ export const commands: readonly Command[] = [
   boundaryCommand,
   campaignCommand,
   fuzzCommand,
+  harnessCommand,
 ];
 
 export function findCommand(
