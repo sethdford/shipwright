@@ -24,6 +24,14 @@ import {
   stageV8SocraticAndPq,
   stageV8SpecFaithfulness,
 } from "./demo-v8-stages";
+import {
+  stageV9AlphaEvolve,
+  stageV9BlameAndTom,
+  stageV9ExpGraph,
+  stageV9GuardSynthesize,
+  stageV9HarnessTax,
+  stageV9SweFuzz,
+} from "./demo-v9-stages";
 
 export interface DemoIO {
   out(text: string): void;
@@ -223,6 +231,12 @@ export async function runDemo(
     await stageV8SgvrClarity(ws, resolveCliArgv),
     await stageV8ReleaseCampaign(ws, resolveCliArgv),
     await stageV8SocraticAndPq(),
+    await stageV9SweFuzz(ws, resolveCliArgv),
+    await stageV9HarnessTax(ws, resolveCliArgv),
+    await stageV9ExpGraph(),
+    await stageV9GuardSynthesize(ws, resolveCliArgv),
+    await stageV9BlameAndTom(),
+    await stageV9AlphaEvolve(),
   ];
   const report = buildDemoReport(stages);
   io.out(opts.json ? `${JSON.stringify(report, null, 2)}\n` : `${renderDemoReport(report)}\n`);

@@ -215,21 +215,24 @@ export function mountFrontierStudio(hostPanel: HTMLElement | null): void {
     slot = document.createElement("section");
     slot.setAttribute("data-frontier-studio", "1");
     slot.className = "frontier-studio";
+    slot.innerHTML =
+      `<div class="frontier-studio-header"><div><h2 class="section-label">Frontier Control Plane (v5.0–v9.0)</h2>` +
+      `<p class="frontier-muted">Live post-frontier engines, Z3 proofs, hybrid PQ receipts, Pareto evolution, and A2A v1.0 orchestration.</p></div></div>` +
+      `<div class="frontier-grid" data-frontier-p0p4="1"></div>` +
+      `<div class="frontier-grid" data-frontier-versions="1">${renderHitlAndTraceCard()}</div>`;
     hostPanel.prepend(slot);
+    wireHitlAndTracePanel(slot);
   }
+  const p0p4Slot = slot.querySelector<HTMLElement>("[data-frontier-p0p4]");
   const target = slot;
   fetch("/api/frontier/summary")
     .then((r) => (r.ok ? r.json() : null))
     .then((data: FrontierSummary | null) => {
-      if (!data) return;
-      target.innerHTML =
-        `<div class="frontier-studio-header"><div><h2 class="section-label">Frontier Control Plane (P0–P4)</h2>` +
-        `<p class="frontier-muted">Live cryptographic attestations, exploit-gated security, Pareto evolution, OTel holdouts, and A2A v1.0 orchestration.</p></div></div>` +
-        `<div class="frontier-grid">${renderEvolutionAndGraph(data)}${renderTrustAndRedteam(data)}${renderOtelAndA2A(data)}${renderHitlAndTraceCard()}</div>`;
+      if (!data || !p0p4Slot) return;
+      p0p4Slot.innerHTML = `${renderEvolutionAndGraph(data)}${renderTrustAndRedteam(data)}${renderOtelAndA2A(data)}`;
       wireA2AConsole(target);
-      wireHitlAndTracePanel(target);
     })
     .catch(() => {
-      // Progressive enhancement: ignore if backend is unavailable
+      // Progressive enhancement: v5.0-v9.0 scorecards remain mounted
     });
 }

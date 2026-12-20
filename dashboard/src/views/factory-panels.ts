@@ -74,7 +74,14 @@ export function renderFactoryEconomics(econ: FactoryEconomics | undefined, conta
     "completed without human override",
     econ.autonomy_rate_pct >= 85 ? "ok" : "warn",
   );
-  container.innerHTML = `<div class="econ-grid">${c1}${c2}${c3}${c4}</div>`;
+  let gridSlot = container.querySelector<HTMLElement>("[data-econ-grid]");
+  if (!gridSlot) {
+    gridSlot = document.createElement("div");
+    gridSlot.setAttribute("data-econ-grid", "1");
+    gridSlot.className = "econ-grid";
+    container.prepend(gridSlot);
+  }
+  gridSlot.innerHTML = `${c1}${c2}${c3}${c4}`;
   renderModelRoiPanel(container);
 }
 
@@ -171,7 +178,34 @@ interface RoiRow {
   riskGrade: string;
 }
 
-/** Renders the Per-Model ROI & A2A v1.0 Readiness panel inside Metrics. */
+let lastRoiFetchAt = 0;
+let cachedRoiHtml: string | null = null;
+
+function buildRoiPanelHtml(data: { models?: RoiRow[]; recommendations?: string[] }): string {
+  const rows = (data.models ?? [])
+    .slice(0, 6)
+    .map(
+      (m) =>
+        `<tr><td>${escapeHtml(m.model)}</td><td>${m.runs}</td><td>${m.firstPassMergeRatePct}%</td>` +
+        `<td>${m.costPerMergedPrUsd !== null ? `$${m.costPerMergedPrUsd.toFixed(2)}` : "n/a"}</td>` +
+        `<td>${m.avgMutationKillPct !== null ? `${m.avgMutationKillPct}%` : "—"}</td>` +
+        `<td><span class="grade-badge">${escapeHtml(m.riskGrade)}</span></td></tr>`,
+    )
+    .join("");
+  const recs = (data.recommendations ?? [])
+    .map((rec) => `<li class="roi-rec">${escapeHtml(rec)}</li>`)
+    .join("");
+  return (
+    `<div class="frontier-roi-head"><strong>Model ROI &amp; Risk Attribution</strong>` +
+    `<span class="dim">A2A v1.0 · /a2a · /.well-known/agent.json</span></div>` +
+    (rows
+      ? `<table class="roi-table"><thead><tr><th>Model</th><th>Runs</th><th>Merge%</th><th>$/PR</th><th>Mut%</th><th>Grade</th></tr></thead><tbody>${rows}</tbody></table>`
+      : `<div class="dim">No model-attributed runs yet — run <code>shipwright roi</code>.</div>`) +
+    (recs ? `<ul class="roi-recs">${recs}</ul>` : "")
+  );
+}
+
+/** Renders the Per-Model ROI & A2A v1.0 Readiness panel inside Triage Overview (30s TTL). */
 export function renderModelRoiPanel(hostEl: HTMLElement | null): void {
   if (!hostEl || typeof fetch !== "function") return;
   let slot = hostEl.querySelector<HTMLElement>("[data-frontier-roi]");
@@ -179,35 +213,23 @@ export function renderModelRoiPanel(hostEl: HTMLElement | null): void {
     slot = document.createElement("div");
     slot.setAttribute("data-frontier-roi", "1");
     slot.className = "frontier-roi-panel";
+    slot.hidden = !cachedRoiHtml;
+    if (cachedRoiHtml) slot.innerHTML = cachedRoiHtml;
     hostEl.appendChild(slot);
   }
+  const now = Date.now();
+  if (cachedRoiHtml && now - lastRoiFetchAt < 30_000) return;
+  lastRoiFetchAt = now;
   const target = slot;
   fetch("/api/roi?days=30")
     .then((r) => (r.ok ? r.json() : null))
     .then((data: { models?: RoiRow[]; recommendations?: string[] } | null) => {
       if (!data) return;
-      const rows = (data.models ?? [])
-        .slice(0, 6)
-        .map(
-          (m) =>
-            `<tr><td>${escapeHtml(m.model)}</td><td>${m.runs}</td><td>${m.firstPassMergeRatePct}%</td>` +
-            `<td>${m.costPerMergedPrUsd !== null ? `$${m.costPerMergedPrUsd.toFixed(2)}` : "n/a"}</td>` +
-            `<td>${m.avgMutationKillPct !== null ? `${m.avgMutationKillPct}%` : "—"}</td>` +
-            `<td><span class="grade-badge">${escapeHtml(m.riskGrade)}</span></td></tr>`,
-        )
-        .join("");
-      const recs = (data.recommendations ?? [])
-        .map((rec) => `<li class="roi-rec">${escapeHtml(rec)}</li>`)
-        .join("");
-      target.innerHTML =
-        `<div class="frontier-roi-head"><strong>Model ROI &amp; Risk Attribution</strong>` +
-        `<span class="dim">A2A v1.0 · /a2a · /.well-known/agent.json</span></div>` +
-        (rows
-          ? `<table class="roi-table"><thead><tr><th>Model</th><th>Runs</th><th>Merge%</th><th>$/PR</th><th>Mut%</th><th>Grade</th></tr></thead><tbody>${rows}</tbody></table>`
-          : `<div class="dim">No model-attributed runs yet — run <code>shipwright roi</code>.</div>`) +
-        (recs ? `<ul class="roi-recs">${recs}</ul>` : "");
+      cachedRoiHtml = buildRoiPanelHtml(data);
+      target.innerHTML = cachedRoiHtml;
+      target.hidden = false;
     })
     .catch(() => {
-      /* optional progressive enhancement */
+      /* keep hidden or cached HTML if fetch fails */
     });
 }

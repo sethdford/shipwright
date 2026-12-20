@@ -128,12 +128,25 @@ async function verifyDashboardLifecycle(
       v7Json.version === version && v7Json.z3Theorems === 6 && v7Json.pccGates === 8,
       `Expected /api/frontier/v7 ${version} (6 Z3, 8 PCC), got ${JSON.stringify(v7Json)}`,
     );
+    const v8Res = await fetch(`${base}/api/frontier/v8`);
+    assert(v8Res.status === 200, `/api/frontier/v8 returned ${v8Res.status}`);
+    const v9Res = await fetch(`${base}/api/frontier/v9`);
+    assert(v9Res.status === 200, `/api/frontier/v9 returned ${v9Res.status}`);
+    const v9Json = (await v9Res.json()) as {
+      version?: string;
+      adr?: string;
+      enginesActive?: number;
+    };
+    assert(
+      v9Json.version === version && v9Json.adr === "ADR-0034" && v9Json.enginesActive === 6,
+      `Expected /api/frontier/v9 ${version} (ADR-0034, 6 engines), got ${JSON.stringify(v9Json)}`,
+    );
     const cardRes = await fetch(`${base}/.well-known/agent.json`);
     assert(cardRes.status === 200, `/.well-known/agent.json returned ${cardRes.status}`);
     const st = runCmd(bin, ["dashboard", "status"], { cwd, env });
     assert(st.exitCode === 0 && st.stdout.includes("running"), `Unexpected status: ${st.stdout}`);
     console.log(
-      `✓ Packaged dashboard E2E green (port ${port}: /api/health, /dist/main.js, /api/frontier/v6, /api/frontier/v7, agent.json)`,
+      `✓ Packaged dashboard E2E green (port ${port}: /api/health, /dist/main.js, /api/frontier/v6–v9, agent.json)`,
     );
   } finally {
     const stopped = runCmd(bin, ["dashboard", "stop"], { cwd, env });

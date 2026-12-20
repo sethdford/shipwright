@@ -189,13 +189,47 @@ function createDemoMockWorkspace(): WorkspaceStore {
               timedOut: false,
             };
       }
+      if (cmd === "fuzz") {
+        return {
+          exitCode: 2,
+          stdout: JSON.stringify({
+            verdict: "CRASH_FOUND",
+            findings: [{ minimizedInput: "..", originalLength: 19, minimizedLength: 2 }],
+          }),
+          stderr: "",
+          timedOut: false,
+        };
+      }
+      if (cmd === "harness") {
+        return {
+          exitCode: 0,
+          stdout: JSON.stringify({
+            report: { grade: "HIGH_TAX", effectiveCostMultiplier: 2.2 },
+            actions: [{ id: "PRUNE_CACHE_PREFIX" }, { id: "PRUNE_READ_DEDUPE" }],
+            projectedMultiplierAfterPrune: 1.2,
+          }),
+          stderr: "",
+          timedOut: false,
+        };
+      }
+      if (cmd === "guard" && argv[3] === "synthesize") {
+        return {
+          exitCode: 0,
+          stdout: JSON.stringify({
+            guardFunctionName: "evaluateGuard_demo_billing_guard",
+            proof: { verdict: "PROVED_BYPASS_FREE", rawOutput: "unsat" },
+          }),
+          stderr: "",
+          timedOut: false,
+        };
+      }
       return { exitCode: 1, stdout: "", stderr: "unexpected", timedOut: false };
     },
   };
 }
 
 describe("runDemo", () => {
-  it("runs all 16 v8.0 verification stages and emits valid JSON report", async () => {
+  it("runs all 22 v9.0 verification stages and emits valid JSON report", async () => {
     const out: string[] = [];
     const code = await runDemo(["--json"], createDemoMockWorkspace(), {
       out: (t) => out.push(t),
@@ -208,7 +242,7 @@ describe("runDemo", () => {
       totalCount: number;
     };
     expect(parsed.passed).toBe(true);
-    expect(parsed.passedCount).toBe(16);
-    expect(parsed.totalCount).toBe(16);
+    expect(parsed.passedCount).toBe(22);
+    expect(parsed.totalCount).toBe(22);
   });
 });

@@ -15,6 +15,7 @@ import { resolveTeamPlan, type StageContext, type StageOutcome } from "./pipelin
 import { evaluatePipelinePcc, loadPccArtifacts } from "./pipeline-stage-pcc";
 import { evaluatePipelineV6Governance, parseFormalProofArtifact } from "./pipeline-stage-v6";
 import { writeV8PipelineArtifacts } from "./pipeline-stage-v8";
+import { writeV9PipelineArtifacts } from "./pipeline-stage-v9";
 
 const splitCsv = (raw: string): string[] =>
   raw
@@ -209,6 +210,12 @@ async function writeReceiptArtifacts(
   await writeV8PipelineArtifacts(
     l.artDir,
     { runId: receipt.runId, commitSha, goal, planMd, diff: l.diff, receipt, pccReport: pcc.report },
+    write,
+    ctx.emit,
+  );
+  await writeV9PipelineArtifacts(
+    l.artDir,
+    { runId: receipt.runId, commitSha, diff: l.diff, receipt },
     write,
     ctx.emit,
   );
