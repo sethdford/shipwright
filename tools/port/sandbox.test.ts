@@ -45,8 +45,14 @@ function tmp(): string {
 }
 
 test("stubFor execs the TypeScript CLI for the command", () => {
-  expect(stubFor(entry("hello", "porting"), "/repo")).toBe(
-    '#!/usr/bin/env bash\nexec bun "/repo/src/cli.ts" hello "$@"\n',
+  expect(stubFor(entry("hello", "porting"), "/repo", "/opt/bun/bin/bun")).toBe(
+    `#!/usr/bin/env bash\nPATH="\${PATH:+$PATH:}/opt/bun/bin"\nexec bun "/repo/src/cli.ts" hello "$@"\n`,
+  );
+});
+
+test("stubFor appends bun's directory, so a suite's fixed PATH still finds bun", () => {
+  expect(stubFor(entry("hello", "porting"), "/repo")).toContain(
+    `$PATH:}${dirname(process.execPath)}"`,
   );
 });
 
