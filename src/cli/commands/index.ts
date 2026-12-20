@@ -11,6 +11,7 @@ import { breakerCommand } from "./breaker";
 import { budgetCommand } from "./budget";
 import { campaignCommand } from "./campaign";
 import { canaryCommand } from "./canary";
+import { capabilitiesCommand } from "./capabilities";
 import { changelogCommand } from "./changelog";
 import { checkpointCommand } from "./checkpoint";
 import { checksCommand } from "./checks";
@@ -245,6 +246,7 @@ export const commands: readonly Command[] = [
   campaignCommand,
   fuzzCommand,
   harnessCommand,
+  capabilitiesCommand,
 ];
 
 export function findCommand(

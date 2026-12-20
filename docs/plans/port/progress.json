@@ -1357,5 +1357,16 @@
     "parity": null,
     "status": "ts-native",
     "notes": "New (v9.0 Pillar 2): HarnessTax per-run overhead profiler & auto-pruner (UC Berkeley, Dec 2026) targeting 2x-5x agent cost reduction across cache hits, duplicate reads, tool bloat, and dead retries."
+  },
+  {
+    "command": "capabilities",
+    "aliases": [
+      "caps"
+    ],
+    "script": "ts-native",
+    "context": "platform",
+    "parity": null,
+    "status": "ts-native",
+    "notes": "Normalized 11-context DDD capability catalog & MCP tool manifest (--json / --mcp / resolve)."
   }
 ]

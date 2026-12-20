@@ -1,8 +1,6 @@
-export interface McpToolSpec {
-  readonly name: string;
-  readonly description: string;
-  readonly inputSchema: Record<string, unknown>;
-}
+import { type McpToolSpec, SHIPWRIGHT_MCP_TOOLS } from "./mcp-tools-catalog";
+
+export { type McpToolSpec, SHIPWRIGHT_MCP_TOOLS };
 
 export interface McpJsonRpcRequest {
   readonly jsonrpc?: string;
@@ -23,66 +21,8 @@ export type McpToolHandler = (args: Record<string, unknown>) => Promise<unknown>
 export const SHIPWRIGHT_MCP_PROTOCOL_VERSION = "2025-03-26";
 export const SHIPWRIGHT_MCP_SERVER_INFO = {
   name: "shipwright-mcp",
-  version: "5.0.0",
+  version: "9.0.1",
 } as const;
-
-export const SHIPWRIGHT_MCP_TOOLS: readonly McpToolSpec[] = [
-  {
-    name: "shipwright_model_route",
-    description:
-      "Select the highest-ROI provider and model for a pipeline stage and complexity tier.",
-    inputSchema: {
-      type: "object",
-      properties: {
-        stage: { type: "string", enum: ["triage", "plan", "build", "test", "review", "redteam"] },
-        tier: { type: "string", enum: ["S", "M", "L", "XL"] },
-        providers: { type: "array", items: { type: "string" } },
-      },
-      required: ["stage"],
-    },
-  },
-  {
-    name: "shipwright_cross_family_review_plan",
-    description: "Select an independent model family to adversarially review a candidate patch.",
-    inputSchema: {
-      type: "object",
-      properties: {
-        authorProvider: { type: "string", enum: ["anthropic", "openai", "google", "local"] },
-        providers: { type: "array", items: { type: "string" } },
-      },
-      required: ["authorProvider"],
-    },
-  },
-  {
-    name: "shipwright_spec_check",
-    description:
-      "Evaluate a specification document for ambiguity, unresolved placeholders, and testable criteria.",
-    inputSchema: {
-      type: "object",
-      properties: { text: { type: "string" } },
-      required: ["text"],
-    },
-  },
-  {
-    name: "shipwright_trust_tier",
-    description: "Classify diff paths into Shipwright SLSA/in-toto risk tiers (T0-T3).",
-    inputSchema: {
-      type: "object",
-      properties: { files: { type: "array", items: { type: "string" } } },
-      required: ["files"],
-    },
-  },
-  {
-    name: "shipwright_redteam_scan",
-    description:
-      "Run static adversarial pattern scan on a unified diff before exploit-gated PoC verification.",
-    inputSchema: {
-      type: "object",
-      properties: { diff: { type: "string" } },
-      required: ["diff"],
-    },
-  },
-];
 
 function okRpc(id: string | number | null, result: unknown): McpJsonRpcResponse {
   return { jsonrpc: "2.0", id, result };
