@@ -5,22 +5,22 @@
 class Shipwright < Formula
   desc "Self-verifying autonomous software factory with Z3 proofs, RefineAct guards, and SLSA receipts"
   homepage "https://sethdford.github.io/shipwright"
-  version "9.0.1"
+  version "9.1.0"
   license "MIT"
 
   on_macos do
     if Hardware::CPU.arm?
       url "https://github.com/sethdford/shipwright/releases/download/v#{version}/shipwright-darwin-arm64.tar.gz"
-      sha256 "f71fb5929730f0be8c87e6c6f3ce696043c5cfa70567c3f5d78af0834264b837"
+      sha256 "2c0895783bac3ce67cafeb0be4e2e6970d51a799650ab525bffd4dbdc2802bb9"
     else
       url "https://github.com/sethdford/shipwright/releases/download/v#{version}/shipwright-darwin-x86_64.tar.gz"
-      sha256 "f71fb5929730f0be8c87e6c6f3ce696043c5cfa70567c3f5d78af0834264b837"
+      sha256 "2c0895783bac3ce67cafeb0be4e2e6970d51a799650ab525bffd4dbdc2802bb9"
     end
   end
 
   on_linux do
     url "https://github.com/sethdford/shipwright/releases/download/v#{version}/shipwright-linux-x86_64.tar.gz"
-    sha256 "f71fb5929730f0be8c87e6c6f3ce696043c5cfa70567c3f5d78af0834264b837"
+    sha256 "2c0895783bac3ce67cafeb0be4e2e6970d51a799650ab525bffd4dbdc2802bb9"
   end
 
   depends_on "bash"
