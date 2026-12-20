@@ -112,8 +112,8 @@ function navigate(route: Route, mode: "push" | "replace"): void {
   const prev = current;
   const key = routeKey(route);
   if (location.hash.replace(/^#/, "") !== key) {
-    if (mode === "push" && prev) history.pushState(null, "", "#" + key);
-    else history.replaceState(null, "", "#" + key);
+    if (mode === "push" && prev) history.pushState(null, "", `#${key}`);
+    else history.replaceState(null, "", `#${key}`);
   }
   if (prev && routeKey(prev) === key) {
     current = route;
@@ -156,7 +156,7 @@ function syncChrome(route: Route): void {
 
 function revealSection(route: Route): void {
   if (route.kind !== "destination" || !route.section) return;
-  const el = document.getElementById("panel-" + route.section);
+  const el = document.getElementById(`panel-${route.section}`);
   if (el && typeof el.scrollIntoView === "function")
     el.scrollIntoView({ block: "start" });
 }
@@ -191,7 +191,7 @@ export function renderActiveView(): void {
 }
 
 function showViewError(id: TabId, err: unknown): void {
-  const panel = document.getElementById("panel-" + id);
+  const panel = document.getElementById(`panel-${id}`);
   if (!panel || panel.querySelector(".tab-error-boundary")) return;
   const box = document.createElement("div");
   box.className = "tab-error-boundary";

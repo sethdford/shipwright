@@ -114,9 +114,9 @@ describe("PipelinesView", () => {
     pipelinesView.render(data);
     const tbody = document.getElementById("pipeline-table-body");
     expect(tbody).toBeTruthy();
-    expect(tbody!.innerHTML).toContain("#100");
-    expect(tbody!.innerHTML).toContain("Add feature X");
-    expect(tbody!.innerHTML).toContain("ACTIVE");
+    expect(tbody?.innerHTML).toContain("#100");
+    expect(tbody?.innerHTML).toContain("Add feature X");
+    expect(tbody?.innerHTML).toContain("ACTIVE");
   });
 
   it("renders empty state when no pipelines", async () => {
@@ -126,7 +126,7 @@ describe("PipelinesView", () => {
     pipelinesView.render(data);
     const tbody = document.getElementById("pipeline-table-body");
     expect(tbody).toBeTruthy();
-    expect(tbody!.innerHTML).toContain("No pipelines match filter");
+    expect(tbody?.innerHTML).toContain("No pipelines match filter");
   });
 
   it("handles various pipeline statuses from events", async () => {
@@ -150,10 +150,10 @@ describe("PipelinesView", () => {
     ];
     pipelinesView.render(data);
     const tbody = document.getElementById("pipeline-table-body");
-    expect(tbody!.innerHTML).toContain("#50");
-    expect(tbody!.innerHTML).toContain("#51");
-    expect(tbody!.innerHTML).toContain("COMPLETED");
-    expect(tbody!.innerHTML).toContain("FAILED");
+    expect(tbody?.innerHTML).toContain("#50");
+    expect(tbody?.innerHTML).toContain("#51");
+    expect(tbody?.innerHTML).toContain("COMPLETED");
+    expect(tbody?.innerHTML).toContain("FAILED");
   });
 
   it("filters by status when pipelineFilter is set", async () => {
@@ -177,7 +177,7 @@ describe("PipelinesView", () => {
     ];
     pipelinesView.render(data);
     const tbody = document.getElementById("pipeline-table-body");
-    expect(tbody!.innerHTML).toContain("#1");
-    expect(tbody!.innerHTML).not.toContain("#2");
+    expect(tbody?.innerHTML).toContain("#1");
+    expect(tbody?.innerHTML).not.toContain("#2");
   });
 });

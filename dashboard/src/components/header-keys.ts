@@ -60,7 +60,7 @@ function moveRow(delta: 1 | -1): void {
 
 function openRow(): boolean {
   const el = document.activeElement as HTMLElement | null;
-  if (!el || !el.matches(ROW_SELECTOR)) return false;
+  if (!el?.matches(ROW_SELECTOR)) return false;
   el.click();
   return true;
 }

@@ -98,7 +98,9 @@ function renderStageBreakdown(stageDurations: Record<string, number>): void {
     .join("");
 }
 
-function renderDailyChart(dailyCounts: any[]): void {
+function renderDailyChart(
+  dailyCounts: Array<{ date: string; completed: number; failed: number }>,
+): void {
   const container = document.getElementById("daily-chart");
   if (!container) return;
   container.innerHTML = dailyCounts?.length ? renderSVGBarChart(dailyCounts) : '<div class="empty-state"><p>No data</p></div>';

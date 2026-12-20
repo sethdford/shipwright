@@ -140,7 +140,7 @@ describe("SHORTCUTS", () => {
   it("documents every destination and no single-key destructive action", () => {
     const labels = SHORTCUTS.map((s) => s.label).join(" ");
     for (const d of ["Triage", "Runs", "Agents", "Safety", "Cost and DORA", "Settings"]) {
-      expect(labels).toContain("Go to " + d);
+      expect(labels).toContain(`Go to ${d}`);
     }
     expect(labels).not.toMatch(/stop|abort|brake|delete/i);
   });

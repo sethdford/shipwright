@@ -100,10 +100,10 @@ function renderMachineCard(machine: MachineInfo): string {
   const lastHbAge = health.last_heartbeat_s_ago;
   let lastHbText = "\u2014";
   if (typeof lastHbAge === "number" && lastHbAge < 9999) {
-    if (lastHbAge < 60) lastHbText = lastHbAge + "s ago";
+    if (lastHbAge < 60) lastHbText = `${lastHbAge}s ago`;
     else if (lastHbAge < 3600)
-      lastHbText = Math.floor(lastHbAge / 60) + "m ago";
-    else lastHbText = Math.floor(lastHbAge / 3600) + "h ago";
+      lastHbText = `${Math.floor(lastHbAge / 60)}m ago`;
+    else lastHbText = `${Math.floor(lastHbAge / 3600)}h ago`;
   }
 
   return (

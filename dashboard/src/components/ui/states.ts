@@ -19,14 +19,14 @@ export interface ErrorStateOptions {
 
 /** A failed fetch: names the route, the status, when data was last good, and offers Retry. */
 export function errorState(opts: ErrorStateOptions): HTMLDivElement {
-  const status = opts.status == null ? "no response" : "HTTP " + opts.status;
-  const last = opts.lastGood ? "Showing data from " + clock(opts.lastGood) + "." : "No data loaded yet.";
+  const status = opts.status == null ? "no response" : `HTTP ${opts.status}`;
+  const last = opts.lastGood ? `Showing data from ${clock(opts.lastGood)}.` : "No data loaded yet.";
   return h("div", { class: "state state-error", role: "alert" },
     h("p", { class: "state-title" },
       h("span", { class: "glyph", "aria-hidden": "true", text: "✕" }),
       "Could not load ",
       h("code", { text: opts.route }),
-      " (" + status + ").",
+      ` (${status}).`,
     ),
     h("p", { class: "state-body", text: last }),
     button({ label: "Retry", size: "sm", onClick: opts.onRetry }),
@@ -41,5 +41,5 @@ export function skeleton(rows = 3): HTMLDivElement {
 }
 
 export function clock(d: Date): string {
-  return String(d.getHours()).padStart(2, "0") + ":" + String(d.getMinutes()).padStart(2, "0");
+  return `${String(d.getHours()).padStart(2, "0")}:${String(d.getMinutes()).padStart(2, "0")}`;
 }

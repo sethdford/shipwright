@@ -71,7 +71,9 @@ export function renderDoraGrades(
   ];
   let html = '<div class="dora-grades-row">';
   for (const m of metrics) {
-    const d = (dora as Record<string, any>)[m.key];
+    const d = (
+      dora as Record<string, { grade?: string; value?: number | null; unit?: string } | undefined>
+    )[m.key];
     if (!d) continue;
     const grade = (d.grade || "N/A").toLowerCase();
     html +=

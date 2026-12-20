@@ -41,8 +41,8 @@ class TimelineScene implements CanvasScene {
         if (e > this.latest) this.latest = e;
       }
     }
-    if (!isFinite(this.earliest)) this.earliest = Date.now() - 3600000;
-    if (!isFinite(this.latest)) this.latest = Date.now();
+    if (!Number.isFinite(this.earliest)) this.earliest = Date.now() - 3600000;
+    if (!Number.isFinite(this.latest)) this.latest = Date.now();
     this.totalSpan = this.latest - this.earliest || 1;
     this.playbackTime = -1;
   }

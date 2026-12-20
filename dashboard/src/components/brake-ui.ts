@@ -117,7 +117,7 @@ export function showAlert(spec: AlertSpec | null): void {
   el.replaceChildren(
     h("h2", { text: spec.title }),
     h("ul", null, ...spec.items.map((text) => h("li", { text }))),
-    h("p", { text: "Next: " + spec.next }),
+    h("p", { text: `Next: ${spec.next}` }),
     h(
       "div",
       { class: "alert-actions" },
