@@ -28,6 +28,7 @@ export {
 } from "./application/route";
 export { RepoSession, type Snapshot } from "./application/session";
 export { callTool, toolSpecs } from "./application/tools";
+export * from "./domain/certified-cascade";
 export {
   type BudgetCheckResult,
   type ContextEfficiencyEvent,
