@@ -84,8 +84,9 @@ export default defineConfig({
           ],
         },
         {
-          label: "v7.0 Zero-Human-Review & Frontier",
+          label: "v8.0 Beyond-Frontier & Zero-Review",
           items: [
+            { label: "v8.0 Beyond-Frontier & Hybrid PQ", link: "/guides/v8-beyond-frontier/" },
             { label: "v7.0 Zero-Human-Review & PCC Kernel", link: "/guides/v7-zero-human-review/" },
             { label: "Formal Verification & 10-CVE Z3", link: "/guides/formal-verification/" },
             { label: "v6.0 Safeguards, Twins & BOED", link: "/guides/v6-safeguards/" },

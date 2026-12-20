@@ -3591,6 +3591,61 @@ curl -s http://127.0.0.1:8767/api/frontier/v7 | jq
 - [Compare Shipwright vs. Vendor Agents](/shipwright/compare/)
 
 ---
+# v8.0 Beyond-Late-2026-Frontier & Hybrid PQ
+URL: https://sethdford.github.io/shipwright/guides/v8-beyond-frontier/
+
+Shipwright v8.0 closes the six structural bottlenecks separating proof-carrying software factories from post-frontier autonomous engineering ([ADR-0033](https://github.com/sethdford/shipwright/blob/main/docs/adr/0033-shipwright-v8-beyond-2026-frontier.md)). Every engine is implemented as pure F1 TypeScript with zero native dependencies and wired directly into the live pipeline, Dashboard Control Plane (`/api/frontier/v8`), and 16-stage `shipwright demo`.
+
+## The 6 Beyond-Late-2026-Frontier Engines
+
+| Engine | Research Lineage | Command / Surface | Role |
+| --- | --- | --- | --- |
+| **1. 4-Bucket Spec Faithfulness Gate** | Verus-SpecGym (`arXiv:2605.26457`) | `shipwright spec faithfulness --file <spec.md>` | Auto-synthesizes executable probes across `sound_complete`, `sound_incomplete`, `unsound_complete`, and `unsound_incomplete` buckets so Z3-consistent specs cannot miss or invert intent. |
+| **2. 5-Layer PASAC Boundary Assurance** | Agent Security Incidents 2026 (`arXiv:2610.12463`) | `shipwright boundary verify\|safe-exit\|scope-check` | Enforces measured containment, independent signed scope contracts, mandatory safe-exit abstention on stalled/probing runs, and cross-run covert-channel detection. |
+| **3. Selective Step-Level Action Verifier** | SWE-Verifier (`arXiv:2610.30284`) | `delivery/domain/selective-verifier` | Micro-branches only `< 5%` high-leverage steps (`~1.08×` vs `4.19×` Best-of-N, `> 70%` savings) with a two-stage rubric selector and hard safety/test vetoes. |
+| **4. SGVR Milestones & Ambiguity Entropy Gate** | SGVR & Active Clarification (`arXiv:2612.26814`) | `shipwright spec clarity\|milestones --file <doc.md>` | Halts high-entropy vague issues with `1–3` highest-information-gain questions before coding starts and binds `plan.md` to executable drift-catching milestones. |
+| **5. Multi-PR Release Evolution Campaign Engine** | SWE-EVO (`arXiv:2512.18470`) / SWE Refactor Bench | `shipwright campaign plan\|verify\|rollback --file <campaign.json>` | Schedules conflict-free topological waves with disjoint `ownedPaths` packing, verifies inter-PR ABI contracts fail-closed, and computes stacked rollback/rebase plans. |
+| **6. Socratic Trace Compiler + Hybrid PQ Receipts** | Socratic-SWE (`arXiv:2606.07412`) + Dec 2026 Joint PQC Roadmap | `learning/socratic-trace-compiler` + `delivery/pq-attestation` | Mines recurring CEGAR/PCC/review failures into ranked micro-regression rules (`SOC-NNN`) and signs receipts with `hybrid_pq_v1` (`Ed25519` + 67-chain FIPS 180-4 `WOTS-SHA256-w16`). |
+
+## End-to-End CLI Walkthrough
+
+```bash
+# 1. Gate ambiguous issues before wasting build tokens & compile plan.md milestones
+shipwright spec clarity --file issue.md --json
+shipwright spec milestones --file plan.md --json
+
+# 2. Prove spec semantics match intent across all 4 faithfulness buckets
+shipwright spec faithfulness --file spec.md --json
+
+# 3. Verify 5-layer PASAC boundary containment & signed scope contract
+shipwright boundary verify --json
+shipwright boundary scope-check --kind file_write --target src/app.ts --json
+
+# 4. Plan conflict-free multi-PR waves, verify ABI contracts, and prepare stacked rollback
+shipwright campaign plan --file campaign.json --json
+shipwright campaign verify --file campaign.json --json
+shipwright campaign rollback --file campaign.json --failed pr-1 --json
+```
+
+## Prove All 16 Stages Live in 5 Seconds (Zero API Keys)
+
+```bash
+shipwright demo
+```
+
+`shipwright demo` executes **16 live, non-mocked proofs** locally — covering all v6, v7, and v8.0 engines including live Z3 `6/6` theorems (`PCC-001`), PatchGuard `CVE-2007-4559`, SatisFix 100%, `< 250`-LOC PCC merge kernel, 4-bucket spec faithfulness, 5-layer PASAC boundary assurance, SWE-Verifier selective step economics, SGVR ambiguity gating, SWE-EVO campaign wave verification, Socratic trace rule compilation, and 67-chain `WOTS-SHA256-w16` post-quantum receipt verification & tamper rejection.
+
+## Live Control Plane API
+
+Query live Shipwright v8.0 telemetry from the dashboard (`shipwright dashboard start`):
+
+```bash
+curl -s http://127.0.0.1:8767/api/frontier/v8 | jq .
+```
+
+The live pipeline PR stage also writes `v8-assurance.json`, `pq-attestation.json` (`hybrid_pq_v1`), and `socratic-rules.md` into `.claude/pipeline-artifacts/` on every autonomous run.
+
+---
 # Verification Frontier (DST, Mutation & Spec Proving)
 URL: https://sethdford.github.io/shipwright/guides/verification-frontier/
 
@@ -7027,7 +7082,7 @@ COMMANDS
 
 ## `demo`
 
-Zero-setup live E2E proof of Shipwright v6.0 (Z3, PatchGuard, RefineAct, BFT, A2A, MCP)
+Zero-setup live E2E proof of Shipwright v8.0 (16 live proofs: Z3, PCC, PASAC, SGVR, SWE-EVO, Hybrid PQ)
 
 ```text
 shipwright demo [--json] [--help]
