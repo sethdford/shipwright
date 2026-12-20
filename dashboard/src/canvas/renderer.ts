@@ -1,6 +1,6 @@
 // Base Canvas2D renderer with requestAnimationFrame loop and dirty tracking
 
-import { colors, fonts, typeScale } from "../design/tokens";
+import { colors, typeScale } from "../design/tokens";
 
 export interface CanvasScene {
   update(dt: number): void;
@@ -27,7 +27,9 @@ export class CanvasRenderer {
     this.canvas.style.display = "block";
     container.appendChild(this.canvas);
 
-    this.ctx = this.canvas.getContext("2d")!;
+    const ctx2d = this.canvas.getContext("2d");
+    if (!ctx2d) throw new Error("2D canvas context unavailable");
+    this.ctx = ctx2d;
     this.dpr = window.devicePixelRatio || 1;
 
     this.handleResize();
@@ -99,8 +101,8 @@ export class CanvasRenderer {
     if (!rect) return;
     this.canvas.width = rect.width * this.dpr;
     this.canvas.height = rect.height * this.dpr;
-    this.canvas.style.width = rect.width + "px";
-    this.canvas.style.height = rect.height + "px";
+    this.canvas.style.width = `${rect.width}px`;
+    this.canvas.style.height = `${rect.height}px`;
     if (this.scene) this.scene.onResize(rect.width, rect.height);
   }
 

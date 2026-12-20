@@ -9,7 +9,6 @@ import {
   getTypeShort,
 } from "../core/helpers";
 import { store } from "../core/state";
-import { icon } from "../design/icons";
 import type { FleetState, View } from "../types/api";
 import { loadAuditLogInto } from "./factory-panels";
 

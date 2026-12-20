@@ -20,7 +20,7 @@ export function openDialog(target: string | HTMLDialogElement): HTMLDialogElemen
     dlg.addEventListener("close", () => {
       // The opener may have been re-rendered away (live tables redraw); fall back to <main>.
       const back = openers.get(dlg);
-      const target = back && back.isConnected ? back : document.getElementById("main");
+      const target = back?.isConnected ? back : document.getElementById("main");
       target?.focus();
     });
     // A click on the backdrop lands on the dialog element itself.
@@ -61,7 +61,7 @@ export interface ConfirmOptions {
  * by accident. Resolves true only when the confirm button is activated.
  */
 export function confirmDialog(opts: ConfirmOptions): Promise<boolean> {
-  const id = "dlg-" + Math.random().toString(36).slice(2, 8);
+  const id = `dlg-${Math.random().toString(36).slice(2, 8)}`;
   const cancel = h("button", { type: "button", class: "btn", autofocus: true, text: opts.cancelLabel ?? "Cancel" });
   const ok = h("button", {
     type: "button",
@@ -70,10 +70,10 @@ export function confirmDialog(opts: ConfirmOptions): Promise<boolean> {
   });
   const dlg = h(
     "dialog",
-    { class: "confirm-dialog", "aria-labelledby": id + "-t", "aria-describedby": id + "-d" },
+    { class: "confirm-dialog", "aria-labelledby": `${id}-t`, "aria-describedby": `${id}-d` },
     h("div", { class: "confirm" },
-      h("h2", { id: id + "-t", text: opts.title }),
-      h("p", { id: id + "-d", text: opts.body }),
+      h("h2", { id: `${id}-t`, text: opts.title }),
+      h("p", { id: `${id}-d`, text: opts.body }),
       h("div", { class: "actions" }, cancel, ok),
     ),
   );

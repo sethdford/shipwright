@@ -66,7 +66,7 @@ function addWebhook(): void {
       loadWebhookList();
     })
     .catch((err) =>
-      toast("Could not add the webhook: " + String(err), "error"),
+      toast(`Could not add the webhook: ${String(err)}`, "error"),
     );
 }
 
@@ -89,14 +89,14 @@ function loadWebhookList(): void {
             h("span", { class: "webhook-label", text: w.label }),
             h("span", {
               class: "webhook-url",
-              text: w.url.length > 50 ? w.url.slice(0, 50) + "\u2026" : w.url,
+              text: w.url.length > 50 ? `${w.url.slice(0, 50)}\u2026` : w.url,
             }),
             h("span", { class: "webhook-events", text: w.events.join(", ") }),
             h("button", {
               type: "button",
               class: "btn sm danger",
               text: "Remove",
-              "aria-label": "Remove webhook " + w.label,
+              "aria-label": `Remove webhook ${w.label}`,
               onclick: () => void removeWebhook(w.label, w.url),
             }),
           ),
@@ -118,6 +118,6 @@ async function removeWebhook(label: string, url: string): Promise<void> {
     .removeWebhook(url)
     .then(loadWebhookList)
     .catch((err) =>
-      toast("Could not remove the webhook: " + String(err), "error"),
+      toast(`Could not remove the webhook: ${String(err)}`, "error"),
     );
 }

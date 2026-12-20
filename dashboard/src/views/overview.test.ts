@@ -117,7 +117,7 @@ describe("OverviewView", () => {
     overviewView.render(data);
     const container = document.getElementById("active-pipelines");
     expect(container).toBeTruthy();
-    expect(container!.innerHTML).toContain("No active runs");
+    expect(container?.innerHTML).toContain("No active runs");
   });
 
   it("renders pipeline cards when pipelines exist", async () => {
@@ -137,9 +137,9 @@ describe("OverviewView", () => {
     overviewView.render(data);
     const container = document.getElementById("active-pipelines");
     expect(container).toBeTruthy();
-    expect(container!.innerHTML).toContain("#42");
-    expect(container!.innerHTML).toContain("Fix bug");
-    expect(container!.innerHTML).toContain("pipeline-card");
+    expect(container?.innerHTML).toContain("#42");
+    expect(container?.innerHTML).toContain("Fix bug");
+    expect(container?.innerHTML).toContain("pipeline-card");
   });
 
   it("handles null/undefined state gracefully", async () => {
@@ -150,7 +150,7 @@ describe("OverviewView", () => {
     (data as any).events = undefined;
     expect(() => overviewView.render(data)).not.toThrow();
     const pipelinesEl = document.getElementById("active-pipelines");
-    expect(pipelinesEl!.innerHTML).toContain("No active runs");
+    expect(pipelinesEl?.innerHTML).toContain("No active runs");
   });
 
   it("renders queue empty state", async () => {
@@ -159,7 +159,7 @@ describe("OverviewView", () => {
     overviewView.render(data);
     const queueEl = document.getElementById("queue-list");
     expect(queueEl).toBeTruthy();
-    expect(queueEl!.innerHTML).toContain("Queue clear");
+    expect(queueEl?.innerHTML).toContain("Queue clear");
   });
 
   it("renders activity empty state", async () => {
@@ -168,6 +168,6 @@ describe("OverviewView", () => {
     overviewView.render(data);
     const activityEl = document.getElementById("activity-feed");
     expect(activityEl).toBeTruthy();
-    expect(activityEl!.innerHTML).toContain("Awaiting events");
+    expect(activityEl?.innerHTML).toContain("Awaiting events");
   });
 });

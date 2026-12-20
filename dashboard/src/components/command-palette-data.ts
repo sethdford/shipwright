@@ -65,7 +65,7 @@ export function filterCommands(
     .map((c, i) => ({
       c,
       i,
-      s: scoreMatch(q, c.label + " " + (c.keywords ?? "")),
+      s: scoreMatch(q, `${c.label} ${c.keywords ?? ""}`),
     }))
     .filter((x) => x.s >= 0)
     .sort((a, b) => b.s - a.s || a.i - b.i)
@@ -80,21 +80,21 @@ function runActionCommands(
   const n = p.issue;
   const toggle: Command = ctx.isPaused(n)
     ? {
-        id: "resume-" + n,
+        id: `resume-${n}`,
         label: `Resume run #${n}`,
         kind: "action",
         needsQuery: true,
         run: () => ctx.resumeRun(n),
       }
     : {
-        id: "pause-" + n,
+        id: `pause-${n}`,
         label: `Pause run #${n}`,
         kind: "action",
         needsQuery: true,
         run: () => ctx.pauseRun(n),
       };
   const stop: Command = {
-    id: "stop-" + n,
+    id: `stop-${n}`,
     label: `Stop run #${n}…`,
     kind: "action",
     needsQuery: true,
@@ -123,8 +123,8 @@ function buildActionCommands(
 
 function baseCommands(ctx: CommandContext): Command[] {
   const dests: Command[] = ctx.destinations.map((d) => ({
-    id: "go-" + d.id,
-    label: "Go to " + d.label,
+    id: `go-${d.id}`,
+    label: `Go to ${d.label}`,
     kind: "destination",
     keys: ["g", d.key],
     run: () => ctx.go(d.id),
@@ -160,7 +160,7 @@ function baseCommands(ctx: CommandContext): Command[] {
 export function buildCommands(ctx: CommandContext): Command[] {
   const runs = ctx.fleet?.pipelines ?? [];
   const runCmds: Command[] = runs.map((p) => ({
-    id: "open-" + p.issue,
+    id: `open-${p.issue}`,
     label: `Open run #${p.issue} ${p.title || "Untitled"}`,
     kind: "run",
     keywords: p.stage,

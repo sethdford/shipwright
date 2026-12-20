@@ -91,7 +91,7 @@ export function updateWorkerCount(name: string, value: string): void {
     api
       .updateMachine(name, { max_workers: parseInt(value, 10) })
       .then((updated) => {
-        const card = document.getElementById("machine-card-" + name);
+        const card = document.getElementById(`machine-card-${name}`);
         const countEl = card?.querySelector(".workers-count");
         if (countEl) {
           countEl.textContent =
@@ -114,7 +114,7 @@ function updateMachineHealthCard(
     const statusEl = healthRows[0].querySelector(".health-status");
     if (statusEl) {
       statusEl.className =
-        "health-status " + (health.daemon_running ? "running" : "stopped");
+        `health-status ${health.daemon_running ? "running" : "stopped"}`;
       statusEl.textContent = health.daemon_running ? "Running" : "Stopped";
     }
     const hbEl = healthRows[1].querySelector(".health-value");
@@ -123,11 +123,11 @@ function updateMachineHealthCard(
     if (lastEl) lastEl.textContent = formatHbAge(health.last_heartbeat_s_ago);
   }
   const dot = card.querySelector(".presence-dot");
-  if (dot) dot.className = "presence-dot " + (m.status || "offline");
+  if (dot) dot.className = `presence-dot ${m.status || "offline"}`;
 }
 
 export function machineHealthCheckAction(name: string): void {
-  const card = document.getElementById("machine-card-" + name);
+  const card = document.getElementById(`machine-card-${name}`);
   const checkBtn = card?.querySelector(
     ".machine-action-btn",
   ) as HTMLButtonElement | null;
@@ -159,9 +159,9 @@ function resetCheckBtn(card: HTMLElement | null): void {
 
 function formatHbAge(age: number | undefined): string {
   if (typeof age !== "number" || age >= 9999) return "\u2014";
-  if (age < 60) return age + "s ago";
-  if (age < 3600) return Math.floor(age / 60) + "m ago";
-  return Math.floor(age / 3600) + "h ago";
+  if (age < 60) return `${age}s ago`;
+  if (age < 3600) return `${Math.floor(age / 60)}m ago`;
+  return `${Math.floor(age / 3600)}h ago`;
 }
 
 export function confirmMachineRemove(name: string): void {

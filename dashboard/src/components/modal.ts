@@ -53,7 +53,7 @@ export function openInterventionModal(issue: number): void {
   const msg = document.getElementById(
     "modal-message",
   ) as HTMLTextAreaElement | null;
-  if (title) title.textContent = "Send a message to run #" + issue;
+  if (title) title.textContent = `Send a message to run #${issue}`;
   if (msg) msg.value = "";
   openDialog("intervention-modal");
 }
@@ -203,7 +203,7 @@ export function setupBulkActions(): void {
     const ok = await confirmDialog({
       title: `Stop ${issues.length} run${issues.length === 1 ? "" : "s"}?`,
       body:
-        "Runs " + issues.map((i) => "#" + i).join(", ") + ". " + STOP_OUTCOME,
+        `Runs ${issues.map((i) => `#${i}`).join(", ")}. ${STOP_OUTCOME}`,
       confirmLabel: "Stop runs",
       cancelLabel: "Keep runs",
       danger: true,
@@ -225,5 +225,5 @@ export function updateBulkToolbar(): void {
   }
   toolbar.style.display = "";
   const countEl = document.getElementById("bulk-count");
-  if (countEl) countEl.textContent = count + " selected";
+  if (countEl) countEl.textContent = `${count} selected`;
 }

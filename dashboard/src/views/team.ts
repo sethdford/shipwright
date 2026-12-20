@@ -174,7 +174,7 @@ function setupAdminDebug(): void {
 }
 
 function handleClaimClick(resultEl: HTMLElement | null, issueInput: HTMLInputElement, machineInput: HTMLInputElement): void {
-  const issue = parseInt(issueInput?.value || "0");
+  const issue = parseInt(issueInput?.value || "0", 10);
   const machine = machineInput?.value.trim();
   if (!issue || !machine) {
     if (resultEl) resultEl.innerHTML = '<span style="color:var(--rose)">Issue # and machine name required</span>';
@@ -192,7 +192,7 @@ function handleClaimClick(resultEl: HTMLElement | null, issueInput: HTMLInputEle
 }
 
 function handleReleaseClick(resultEl: HTMLElement | null, issueInput: HTMLInputElement, machineInput: HTMLInputElement): void {
-  const issue = parseInt(issueInput?.value || "0");
+  const issue = parseInt(issueInput?.value || "0", 10);
   const machine = machineInput?.value.trim();
   if (!issue) {
     if (resultEl) resultEl.innerHTML = '<span style="color:var(--rose)">Issue # required</span>';

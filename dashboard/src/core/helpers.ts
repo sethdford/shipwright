@@ -3,9 +3,9 @@
 export function formatDuration(s: number | null | undefined): string {
   if (s == null) return "\u2014";
   s = Math.floor(s);
-  if (s < 60) return s + "s";
-  if (s < 3600) return Math.floor(s / 60) + "m " + (s % 60) + "s";
-  return Math.floor(s / 3600) + "h " + Math.floor((s % 3600) / 60) + "m";
+  if (s < 60) return `${s}s`;
+  if (s < 3600) return `${Math.floor(s / 60)}m ${s % 60}s`;
+  return `${Math.floor(s / 3600)}h ${Math.floor((s % 3600) / 60)}m`;
 }
 
 export function formatTime(iso: string | null | undefined): string {
@@ -36,11 +36,11 @@ export function truncate(
   maxLen: number,
 ): string {
   if (!str) return "";
-  return str.length > maxLen ? str.substring(0, maxLen) + "\u2026" : str;
+  return str.length > maxLen ? `${str.substring(0, maxLen)}\u2026` : str;
 }
 
 export function padZero(n: number): string {
-  return n < 10 ? "0" + n : "" + n;
+  return n < 10 ? `0${n}` : `${n}`;
 }
 
 export function getBadgeClass(typeRaw: string): string {
@@ -74,9 +74,10 @@ export function animateValue(
   suffix = "",
 ): void {
   if (!el) return;
+  const target = el;
   const diff = end - start;
   if (diff === 0) {
-    el.textContent = fmtNum(end) + suffix;
+    target.textContent = fmtNum(end) + suffix;
     return;
   }
   let startTime: number | null = null;
@@ -84,7 +85,7 @@ export function animateValue(
     if (!startTime) startTime = timestamp;
     const progress = Math.min((timestamp - startTime) / duration, 1);
     const current = Math.floor(start + diff * progress);
-    el!.textContent = fmtNum(current) + suffix;
+    target.textContent = fmtNum(current) + suffix;
     if (progress < 1) requestAnimationFrame(step);
   }
   requestAnimationFrame(step);
@@ -92,12 +93,12 @@ export function animateValue(
 
 export function timeAgo(date: Date): string {
   const seconds = Math.floor((Date.now() - date.getTime()) / 1000);
-  if (seconds < 60) return seconds + "s ago";
+  if (seconds < 60) return `${seconds}s ago`;
   const minutes = Math.floor(seconds / 60);
-  if (minutes < 60) return minutes + "m ago";
+  if (minutes < 60) return `${minutes}m ago`;
   const hours = Math.floor(minutes / 60);
-  if (hours < 24) return hours + "h ago";
-  return Math.floor(hours / 24) + "d ago";
+  if (hours < 24) return `${hours}h ago`;
+  return `${Math.floor(hours / 24)}d ago`;
 }
 
 export function formatMarkdown(text: string | null | undefined): string {
@@ -105,11 +106,11 @@ export function formatMarkdown(text: string | null | undefined): string {
   let escaped = escapeHtml(text);
   escaped = escaped.replace(
     /^#{1,3}\s+(.+)$/gm,
-    (_m, content) => "<strong>" + content + "</strong>",
+    (_m, content) => `<strong>${content}</strong>`,
   );
   escaped = escaped.replace(/```[\s\S]*?```/g, (block) => {
     const inner = block.replace(/^```\w*\n?/, "").replace(/\n?```$/, "");
-    return '<pre class="artifact-code">' + inner + "</pre>";
+    return `<pre class="artifact-code">${inner}</pre>`;
   });
   escaped = escaped.replace(/`([^`]+)`/g, "<code>$1</code>");
   escaped = escaped.replace(/\*\*(.+?)\*\*/g, "<strong>$1</strong>");

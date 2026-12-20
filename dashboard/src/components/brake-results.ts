@@ -208,7 +208,7 @@ function reportReleaseResult(
         : "",
     ].filter(Boolean);
     toast(
-      `Emergency brake released${parts.length ? ": " + parts.join("; ") : ""}.`,
+      `Emergency brake released${parts.length ? `: ${parts.join("; ")}` : ""}.`,
     );
     return;
   }

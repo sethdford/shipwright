@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 // Re-create store for each test to avoid state leakage
-function createStore() {
+function _createStore() {
   // Reset module cache to get fresh store
   const mod = require("./state");
   return mod.store;

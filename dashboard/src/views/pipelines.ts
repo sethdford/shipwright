@@ -194,7 +194,7 @@ function renderPipelineDetail(detail: PipelineDetail): void {
     meta +
     `<div class="quality-gate-panel" id="quality-gate-${issue}" style="display:none"></div>` +
     `<div class="approval-gate-banner" id="approval-gate-${issue}" style="display:none"></div>` +
-    renderArtifactViewer(issue!, detail);
+    (issue ? renderArtifactViewer(issue, detail) : "");
   if (!issue) return;
   renderGitHubStatus(issue);
   setupArtifactTabs(issue, () => localPipelineDetail);

@@ -61,9 +61,9 @@ function renderPaletteItems(
       h(
         "li",
         {
-          id: "palette-opt-" + i,
+          id: `palette-opt-${i}`,
           role: "option",
-          class: "pal-item" + (c.danger ? " is-danger" : ""),
+          class: `pal-item${c.danger ? " is-danger" : ""}`,
           "aria-selected": "false",
           onclick: () => runAt(i),
           onmousemove: () => hoverAt(i),

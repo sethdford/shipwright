@@ -2,6 +2,11 @@ import { escapeHtml } from "../core/helpers";
 
 export function renderHitlAndTraceCard(): string {
   return (
+    `<div class="frontier-card frontier-wide" data-autonomy-v8="1">` +
+    `<div class="frontier-card-head"><h3>v8.0 Beyond-Late-2026-Frontier &amp; Hybrid Post-Quantum Control Plane</h3>` +
+    `<span class="frontier-pill" data-tone="ok" id="v8-verdict-badge">v8.0 Loading…</span></div>` +
+    `<div id="v8-telemetry-bar" class="frontier-meta" style="margin-top:6px;font-size:12px">Reading live ADR-0033 engines, PASAC 5-layer BAS, SGVR clarity &amp; WOTS-SHA256 PQ attestations…</div>` +
+    `<div id="v8-engines-grid" class="frontier-meta" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(250px,1fr));gap:8px;margin-top:8px">Loading v8.0 Beyond-Frontier engines…</div></div>` +
     `<div class="frontier-card frontier-wide" data-autonomy-v7="1">` +
     `<div class="frontier-card-head"><h3>v7.0 Zero-Human-Review &amp; &lt;250-LOC PCC Kernel</h3>` +
     `<span class="frontier-pill" data-tone="ok" id="v7-verdict-badge">v7.0 Loading…</span></div>` +
@@ -159,9 +164,35 @@ function wireHitlButtons(root: HTMLElement, out: HTMLElement): void {
   }
 }
 
+function hydrateAutonomyV8(root: HTMLElement): void {
+  const badge = root.querySelector<HTMLElement>("#v8-verdict-badge");
+  const bar = root.querySelector<HTMLElement>("#v8-telemetry-bar");
+  const grid = root.querySelector<HTMLElement>("#v8-engines-grid");
+  if (!grid || typeof fetch !== "function") return;
+  fetch("/api/frontier/v8")
+    .then((r) => (r.ok ? r.json() : null))
+    .then((data: Record<string, unknown> | null) => {
+      if (!data) return;
+      if (badge) {
+        badge.textContent = `v${String(data.version ?? "8.0.0")} · ${String(data.enginesActive ?? 6)}/${String(data.totalEngines ?? 6)} Active`;
+      }
+      if (bar) {
+        bar.textContent = `${String(data.adr ?? "ADR-0033")} · ${String(data.generation ?? "beyond-late-2026-frontier")} · PQ: ${String(data.pqSignatureScheme ?? "hybrid_pq_v1")}`;
+      }
+      const engines = Array.isArray(data.engines)
+        ? (data.engines as Array<Record<string, unknown>>)
+        : [];
+      grid.innerHTML = engines.map(renderPillarTile).join("");
+    })
+    .catch(() => {
+      /* keep fallback text */
+    });
+}
+
 let activeTraceSource: EventSource | null = null;
 
 export function wireHitlAndTracePanel(root: HTMLElement): void {
+  hydrateAutonomyV8(root);
   hydrateAutonomyV7(root);
   hydrateAutonomyV6(root);
   hydrateAutonomyV5(root);

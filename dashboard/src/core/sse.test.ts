@@ -74,7 +74,7 @@ describe("SSEClient", () => {
       client.connect();
 
       expect(mockEventSource.onmessage).toBeDefined();
-      mockEventSource.onmessage!({ data: "hello world" });
+      mockEventSource.onmessage?.({ data: "hello world" });
       expect(onMessage).toHaveBeenCalledWith("hello world");
     });
 
@@ -84,7 +84,7 @@ describe("SSEClient", () => {
       client.connect();
 
       expect(mockEventSource.onerror).toBeDefined();
-      mockEventSource.onerror!();
+      mockEventSource.onerror?.();
       expect(onError).toHaveBeenCalled();
     });
   });
@@ -133,8 +133,8 @@ describe("SSEClient", () => {
       const client = new SSEClient("/api/stream", onMessage);
       client.connect();
 
-      mockEventSource.onmessage!({ data: "msg1" });
-      mockEventSource.onmessage!({ data: "msg2" });
+      mockEventSource.onmessage?.({ data: "msg1" });
+      mockEventSource.onmessage?.({ data: "msg2" });
 
       expect(onMessage).toHaveBeenCalledTimes(2);
       expect(onMessage).toHaveBeenNthCalledWith(1, "msg1");
