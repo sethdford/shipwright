@@ -1,6 +1,6 @@
 {
   "name": "shipwright-cli",
-  "version": "8.0.0",
+  "version": "9.0.0",
   "description": "The self-verifying autonomous software factory — 119 TypeScript CLI commands with live 6/6 Z3 + PatchGuard 10-CVE proofs, 8-gate PCC merge kernel, RefineAct guards, chaos twins, and signed SLSA ProofReceipts.",
   "bin": {
     "shipwright": "scripts/sw",

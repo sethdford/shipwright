@@ -1,39 +1,57 @@
 import { escapeHtml } from "../core/helpers";
 
-export function renderHitlAndTraceCard(): string {
+function renderScorecardSection(
+  attr: string,
+  title: string,
+  badgeId: string,
+  badgeFallback: string,
+  gridId: string,
+  gridFallback: string,
+  bar?: { id: string; fallback: string },
+): string {
+  const barHtml = bar
+    ? `<div id="${bar.id}" class="frontier-meta" style="margin-top:6px;font-size:12px">${bar.fallback}</div>`
+    : "";
   return (
-    `<div class="frontier-card frontier-wide" data-autonomy-v8="1">` +
-    `<div class="frontier-card-head"><h3>v8.0 Beyond-Late-2026-Frontier &amp; Hybrid Post-Quantum Control Plane</h3>` +
-    `<span class="frontier-pill" data-tone="ok" id="v8-verdict-badge">v8.0 Loading…</span></div>` +
-    `<div id="v8-telemetry-bar" class="frontier-meta" style="margin-top:6px;font-size:12px">Reading live ADR-0033 engines, PASAC 5-layer BAS, SGVR clarity &amp; WOTS-SHA256 PQ attestations…</div>` +
-    `<div id="v8-engines-grid" class="frontier-meta" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(250px,1fr));gap:8px;margin-top:8px">Loading v8.0 Beyond-Frontier engines…</div></div>` +
-    `<div class="frontier-card frontier-wide" data-autonomy-v7="1">` +
-    `<div class="frontier-card-head"><h3>v7.0 Zero-Human-Review &amp; &lt;250-LOC PCC Kernel</h3>` +
-    `<span class="frontier-pill" data-tone="ok" id="v7-verdict-badge">v7.0 Loading…</span></div>` +
-    `<div id="v7-telemetry-bar" class="frontier-meta" style="margin-top:6px;font-size:12px">Reading live PCC kernel verdicts, Shadow-Twin equivalence &amp; Progressive Canary telemetry…</div>` +
-    `<div id="v7-pillars-grid" class="frontier-meta" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(250px,1fr));gap:8px;margin-top:8px">Loading v7.0 Zero-Human-Review pillars…</div></div>` +
-    `<div class="frontier-card frontier-wide" data-autonomy-v6="1">` +
-    `<div class="frontier-card-head"><h3>v6.0 Beyond-the-Frontier Control Plane</h3>` +
-    `<span class="frontier-pill" data-tone="ok" id="v6-tier-badge">v6.0 Loading…</span></div>` +
-    `<div id="v6-telemetry-bar" class="frontier-meta" style="margin-top:6px;font-size:12px">Reading live MGM archive, RefineAct guard audit &amp; SAGE self-play telemetry…</div>` +
-    `<div id="v6-pillars-grid" class="frontier-meta" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(250px,1fr));gap:8px;margin-top:8px">Loading v6.0 pillars…</div></div>` +
-    `<div class="frontier-card frontier-wide" data-autonomy-v5="1">` +
-    `<div class="frontier-card-head"><h3>v5.0 AI-Led Autonomy Command</h3>` +
-    `<span class="frontier-pill" data-tone="ok" id="v5-maturity-badge">Level 5 Factory</span></div>` +
-    `<div id="v5-pillars-grid" class="frontier-meta" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(250px,1fr));gap:8px;margin-top:8px">Loading v5 formal proofs, SRE triggers, spec-sync, immune &amp; merge-train…</div></div>` +
-    `<div class="frontier-card frontier-wide" data-hitl-panel="1">` +
-    `<div class="frontier-card-head"><h3>Interactive HITL Governance &amp; Live Agent Trace</h3>` +
-    `<span class="frontier-pill" data-tone="ok" id="hitl-stream-badge">SSE Live</span></div>` +
-    `<div class="a2a-controls">` +
-    `<input id="hitl-issue-input" type="number" min="1" placeholder="Issue #" aria-label="Issue number" style="width:92px" />` +
-    `<input id="hitl-reason-input" type="text" placeholder="Operator reason (required)" aria-label="Operator reason" style="flex:1;min-width:160px" />` +
-    `<button type="button" class="btn-primary" data-hitl-action="approve">Approve</button>` +
-    `<button type="button" class="btn-secondary" data-hitl-action="request_changes">Request Changes</button>` +
-    `<button type="button" class="btn-secondary" data-hitl-action="rollback_canary">Rollback Canary</button>` +
-    `<button type="button" class="btn-danger" data-hitl-action="kill_switch">Kill Switch</button>` +
-    `</div>` +
-    `<pre id="hitl-trace-output" class="frontier-code">Connecting to /api/frontier/trace-stream…</pre></div>`
+    `<div class="frontier-card frontier-wide" ${attr}="1">` +
+    `<div class="frontier-card-head"><h3>${title}</h3>` +
+    `<span class="frontier-pill" data-tone="ok" id="${badgeId}">${badgeFallback}</span></div>` +
+    `${barHtml}` +
+    `<div id="${gridId}" class="frontier-meta" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(250px,1fr));gap:8px;margin-top:8px">${gridFallback}</div></div>`
   );
+}
+
+export function renderHitlAndTraceCard(): string {
+  return [
+    renderScorecardSection("data-autonomy-v9", "v9.0 Post-Late-2026-Frontier Control Plane", "v9-verdict-badge", "v9.0 Loading…", "v9-engines-grid", "Loading v9.0 Post-Frontier engines…", {
+      id: "v9-telemetry-bar",
+      fallback: "Reading live ADR-0034 engines: SWE-Fuzz, HarnessTax, ExpGraph, Z3 Guards, Counterfactual Credit &amp; AlphaEvolve…",
+    }),
+    renderScorecardSection("data-autonomy-v8", "v8.0 Beyond-Late-2026-Frontier &amp; Hybrid Post-Quantum Control Plane", "v8-verdict-badge", "v8.0 Loading…", "v8-engines-grid", "Loading v8.0 Beyond-Frontier engines…", {
+      id: "v8-telemetry-bar",
+      fallback: "Reading live ADR-0033 engines, PASAC 5-layer BAS, SGVR clarity &amp; WOTS-SHA256 PQ attestations…",
+    }),
+    renderScorecardSection("data-autonomy-v7", "v7.0 Zero-Human-Review &amp; &lt;250-LOC PCC Kernel", "v7-verdict-badge", "v7.0 Loading…", "v7-pillars-grid", "Loading v7.0 Zero-Human-Review pillars…", {
+      id: "v7-telemetry-bar",
+      fallback: "Reading live PCC kernel verdicts, Shadow-Twin equivalence &amp; Progressive Canary telemetry…",
+    }),
+    renderScorecardSection("data-autonomy-v6", "v6.0 Beyond-the-Frontier Control Plane", "v6-tier-badge", "v6.0 Loading…", "v6-pillars-grid", "Loading v6.0 pillars…", {
+      id: "v6-telemetry-bar",
+      fallback: "Reading live MGM archive, RefineAct guard audit &amp; SAGE self-play telemetry…",
+    }),
+    renderScorecardSection("data-autonomy-v5", "v5.0 AI-Led Autonomy Command", "v5-maturity-badge", "Level 5 Factory", "v5-pillars-grid", "Loading v5 formal proofs, SRE triggers, spec-sync, immune &amp; merge-train…"),
+    `<div class="frontier-card frontier-wide" data-hitl-panel="1">` +
+      `<div class="frontier-card-head"><h3>Interactive HITL Governance &amp; Live Agent Trace</h3>` +
+      `<span class="frontier-pill" data-tone="ok" id="hitl-stream-badge">SSE Live</span></div>` +
+      `<div class="a2a-controls">` +
+      `<input id="hitl-issue-input" type="number" min="1" placeholder="Issue #" aria-label="Issue number" style="width:92px" />` +
+      `<input id="hitl-reason-input" type="text" placeholder="Operator reason (required)" aria-label="Operator reason" style="flex:1;min-width:160px" />` +
+      `<button type="button" class="btn-primary" data-hitl-action="approve">Approve</button>` +
+      `<button type="button" class="btn-secondary" data-hitl-action="request_changes">Request Changes</button>` +
+      `<button type="button" class="btn-secondary" data-hitl-action="rollback_canary">Rollback Canary</button>` +
+      `<button type="button" class="btn-danger" data-hitl-action="kill_switch">Kill Switch</button>` +
+      `</div><pre id="hitl-trace-output" class="frontier-code">Connecting to /api/frontier/trace-stream…</pre></div>`,
+  ].join("");
 }
 
 function renderPillarTile(p: Record<string, unknown>): string {
@@ -164,24 +182,30 @@ function wireHitlButtons(root: HTMLElement, out: HTMLElement): void {
   }
 }
 
-function hydrateAutonomyV8(root: HTMLElement): void {
-  const badge = root.querySelector<HTMLElement>("#v8-verdict-badge");
-  const bar = root.querySelector<HTMLElement>("#v8-telemetry-bar");
-  const grid = root.querySelector<HTMLElement>("#v8-engines-grid");
+function hydrateVersionEngines(
+  root: HTMLElement,
+  opts: {
+    url: string;
+    badgeId: string;
+    barId: string;
+    gridId: string;
+    fallbackVer: string;
+    formatBar: (data: Record<string, unknown>) => string;
+  },
+): void {
+  const badge = root.querySelector<HTMLElement>(opts.badgeId);
+  const bar = root.querySelector<HTMLElement>(opts.barId);
+  const grid = root.querySelector<HTMLElement>(opts.gridId);
   if (!grid || typeof fetch !== "function") return;
-  fetch("/api/frontier/v8")
+  fetch(opts.url)
     .then((r) => (r.ok ? r.json() : null))
     .then((data: Record<string, unknown> | null) => {
       if (!data) return;
       if (badge) {
-        badge.textContent = `v${String(data.version ?? "8.0.0")} · ${String(data.enginesActive ?? 6)}/${String(data.totalEngines ?? 6)} Active`;
+        badge.textContent = `v${String(data.version ?? opts.fallbackVer)} · ${String(data.enginesActive ?? 6)}/${String(data.totalEngines ?? 6)} Active`;
       }
-      if (bar) {
-        bar.textContent = `${String(data.adr ?? "ADR-0033")} · ${String(data.generation ?? "beyond-late-2026-frontier")} · PQ: ${String(data.pqSignatureScheme ?? "hybrid_pq_v1")}`;
-      }
-      const engines = Array.isArray(data.engines)
-        ? (data.engines as Array<Record<string, unknown>>)
-        : [];
+      if (bar) bar.textContent = opts.formatBar(data);
+      const engines = Array.isArray(data.engines) ? (data.engines as Array<Record<string, unknown>>) : [];
       grid.innerHTML = engines.map(renderPillarTile).join("");
     })
     .catch(() => {
@@ -191,11 +215,32 @@ function hydrateAutonomyV8(root: HTMLElement): void {
 
 let activeTraceSource: EventSource | null = null;
 
-export function wireHitlAndTracePanel(root: HTMLElement): void {
-  hydrateAutonomyV8(root);
+function hydrateAllScorecards(root: HTMLElement): void {
+  hydrateVersionEngines(root, {
+    url: "/api/frontier/v9",
+    badgeId: "#v9-verdict-badge",
+    barId: "#v9-telemetry-bar",
+    gridId: "#v9-engines-grid",
+    fallbackVer: "9.0.0",
+    formatBar: (d) =>
+      `${String(d.adr ?? "ADR-0034")} · ${String(d.generation ?? "post-late-2026-frontier")} · SWE-Fuzz · HarnessTax · ExpGraph · Z3 Guards · Counterfactual Credit · AlphaEvolve`,
+  });
+  hydrateVersionEngines(root, {
+    url: "/api/frontier/v8",
+    badgeId: "#v8-verdict-badge",
+    barId: "#v8-telemetry-bar",
+    gridId: "#v8-engines-grid",
+    fallbackVer: "8.0.0",
+    formatBar: (d) =>
+      `${String(d.adr ?? "ADR-0033")} · ${String(d.generation ?? "beyond-late-2026-frontier")} · PQ: ${String(d.pqSignatureScheme ?? "hybrid_pq_v1")}`,
+  });
   hydrateAutonomyV7(root);
   hydrateAutonomyV6(root);
   hydrateAutonomyV5(root);
+}
+
+export function wireHitlAndTracePanel(root: HTMLElement): void {
+  hydrateAllScorecards(root);
   const out = root.querySelector<HTMLElement>("#hitl-trace-output");
   if (!out) return;
   wireHitlButtons(root, out);
