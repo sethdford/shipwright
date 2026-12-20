@@ -15,7 +15,7 @@ fi
 _SW_DB_LOADED=1
 
 # shellcheck disable=SC2034
-VERSION="9.0.1"
+VERSION="9.1.0"
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 # shellcheck disable=SC2034
 REPO_DIR="${REPO_DIR:-$(cd "$SCRIPT_DIR/.." && pwd)}"

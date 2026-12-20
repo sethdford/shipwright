@@ -7,6 +7,24 @@ Versioning follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ---
 
+## [9.1.0] — 2026-12-20
+
+Shipwright 9.1.0 normalizes the **11-context DDD agent & CLI capability surface**, expands the governed MCP server to **21 single-purpose tools**, closes every remaining TypeScript pipeline and dashboard stage gap (`deploy`, `validate`, `monitor`, durable cost journaling, 17-stage rail & routes), retires Wave-5 legacy bash scripts (**75/100 `bash-deleted`**), and closes **9 Wave-1a safety, portability, and test-harness issues**.
+
+### Agent Surface, MCP & Pipeline Completeness
+- **11-Context DDD Capability Catalog & 21-Tool MCP Server** ([#9067](https://github.com/sethdford/shipwright/pull/9067)): added `shipwright capabilities [--domain <ctx>] [--mcp] [--side-effects <class>] [--json]` (`sw caps`) indexing all 11 bounded contexts and 66 normalized `<domain> <verb>` capabilities; expanded `shipwright mcp-server` from 5 → **21 governed DDD tools** bound 1-to-1 to the catalog; modernized `scripts/sw --help` and `route_*` command groups.
+- **Real TypeScript `deploy`, `validate`, `monitor` Stages, F5 Durable Cost Journaling & 17-Stage Dashboard Routes** ([#9068](https://github.com/sethdford/shipwright/pull/9068), [#9071](https://github.com/sethdford/shipwright/pull/9071)): replaced TS pipeline stubs with real fail-closed `deploy` (`SHIPWRIGHT_DEPLOY_CMD`), `validate` (smoke check / HEAD sanity), and `monitor` (`evaluateProgressiveCanary` SLO rollback + SMT invariant compilation); replaced bash `sw-cost.sh` writes in `buildPipelinePorts` with F5-compliant `DurabilityCostRecorder` + `cost.recorded` journal events; aligned `dashboard/routes/{alerts,logs}.ts` to all 17 live TS stages.
+- **17-Stage Dashboard Pipeline Rail & Budget Preflight Diagnostics** ([#9062](https://github.com/sethdford/shipwright/pull/9062), [#9063](https://github.com/sethdford/shipwright/pull/9063)): added the 6 missing TS pipeline stages to `pipeline-rail.ts` (Closes `#9060`), checked daily budget before each agent stage, added `budget` failure classification, and raised the live dogfood budget cap on `shipwright-data`.
+
+### Wave-5 Retirement & Wave-1a Hardening
+- **Wave-5 Legacy Bash Retirement (`75/100 bash-deleted`)** ([#9071](https://github.com/sethdford/shipwright/pull/9071)): retired `scripts/sw-recruit.sh`, `scripts/sw-feedback.sh`, and their legacy bash suites (`-3,285` LOC; **25/25 parity suites green**).
+- **Wave-1a Security, Portability & Test-Harness Hardening** ([#9064](https://github.com/sethdford/shipwright/pull/9064), [#9065](https://github.com/sethdford/shipwright/pull/9065), [#9066](https://github.com/sethdford/shipwright/pull/9066), [#9072](https://github.com/sethdford/shipwright/pull/9072)):
+  - Enforced canonical bash suite completion lines across all suites (`#8654`), removed 12 shadowed `assert_pass`/`assert_fail` definitions (fixing **5 real silent-pass suites**) with permanent `TEST-ASSERT` arch check (`#8623`), hardened `test-isolate.sh` & failure logging (`#8655`, `#8666`), and isolated `CURL_HOME`, `NETRC`, and `SSH_AUTH_SOCK` inside `sw_test_gate_scrub` (`#8616`).
+  - Hardened `CODEOWNERS`, D2 transitive dashboard isolation, F6 `createRequire`/`import.meta.require`, and workflow gate-order enforcement (`#8620`, `#8625`).
+  - Closed date/`stat` portability follow-ups with permanent `F11-STAT` arch guard and ISO `±HH:MM` offset support (`#8650`), and hardened docs-sync lock host IDs + restore-path test coverage (`#8672`).
+
+---
+
 ## [9.0.1] — 2026-12-20
 
 Shipwright 9.0.1 hardens the **Post-Late-2026-Frontier Autonomous Software Factory (`ADR-0034`)** end-to-end — grounding all 6 v9.0 engines in live telemetry & CLI subcommands, eliminating every Biome warning/info across the entire codebase, fixing the remaining CI bash test regression, and retiring Wave-4 legacy bash scripts to reach **zero F9 bash permission-bypass exemptions**.
