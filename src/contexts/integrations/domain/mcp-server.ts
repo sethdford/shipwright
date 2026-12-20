@@ -21,7 +21,7 @@ export type McpToolHandler = (args: Record<string, unknown>) => Promise<unknown>
 export const SHIPWRIGHT_MCP_PROTOCOL_VERSION = "2025-03-26";
 export const SHIPWRIGHT_MCP_SERVER_INFO = {
   name: "shipwright-mcp",
-  version: "9.0.1",
+  version: "9.1.0",
 } as const;
 
 function okRpc(id: string | number | null, result: unknown): McpJsonRpcResponse {

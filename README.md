@@ -12,7 +12,7 @@
 <p align="center">
   <a href="https://github.com/sethdford/shipwright/actions/workflows/ts-check.yml"><img src="https://github.com/sethdford/shipwright/actions/workflows/ts-check.yml/badge.svg" alt="TypeScript Check"></a>
   <a href="https://github.com/sethdford/shipwright/actions/workflows/m3-postgres-e2e.yml"><img src="https://github.com/sethdford/shipwright/actions/workflows/m3-postgres-e2e.yml/badge.svg" alt="M3 Postgres E2E"></a>
-  <img src="https://img.shields.io/badge/version-9.0.1-00d4ff?style=flat-square" alt="v9.0.1">
+  <img src="https://img.shields.io/badge/version-9.1.0-00d4ff?style=flat-square" alt="v9.1.0">
   <img src="https://img.shields.io/badge/runtime-TypeScript_%2B_Bun-00d4ff?style=flat-square" alt="TypeScript + Bun">
   <img src="https://img.shields.io/badge/architecture-11_DDD_Contexts-4ade80?style=flat-square" alt="11 DDD Contexts">
   <img src="https://img.shields.io/badge/Z3_theorems-6%2F6_proved-4ade80?style=flat-square" alt="Z3 6/6 Proved">
@@ -115,7 +115,7 @@ Run `shipwright --help`, run `shipwright demo` for an instant **22-stage** live 
 | **v7.0 Zero-Human-Review** | `shipwright spec compile\|diff` · `shipwright satisfix verify` · `shipwright exception check\|blueprint` · `shipwright shadow mine\|replay` · `shipwright pcc init\|verify` · `shipwright canary evaluate` |
 | **Delivery** | `shipwright pipeline start --issue <N>` · `shipwright loop "<goal>"` · `shipwright steward` · `shipwright merge-train plan` · `shipwright worktree` |
 | **Formal Proofs & Safety** | `shipwright prove --preset all` · `shipwright prove --synthesize <file.ts>` · `shipwright prove --cve <file.ts>` · `shipwright guard check \| bft` · `shipwright trust sign \| gate` · `shipwright gates check` |
-| **Fleet & Interop** | `shipwright daemon start \| metrics` · `shipwright fleet` · `shipwright dashboard start\|stop\|status` · `shipwright mcp-server` · `shipwright a2a discover \| stream` · `shipwright roi` |
+| **Fleet & Interop** | `shipwright capabilities [--domain <ctx>] [--mcp] [--json]` · `shipwright mcp-server` (21 DDD tools) · `shipwright a2a discover \| stream` · `shipwright daemon start \| metrics` · `shipwright fleet` · `shipwright dashboard start\|stop\|status` · `shipwright roi` |
 
 ---
 
@@ -150,7 +150,7 @@ dashboard/                  # Control Plane Studio UI + 14 modular route handler
 
 ---
 
-## What's New in v9.0.1
+## What's New in v9.1.0
 
 - **6 Post-Late-2026-Frontier Engines ([ADR-0034](docs/adr/0034-shipwright-v9-post-frontier-2027.md))** — `shipwright fuzz` (`SWE-Fuzz` autonomous fuzzer & crash minimizer), `shipwright harness` (`HarnessTax` profiler & auto-pruner), SHA-256 code-invalidated anti-inflation `ExpGraph`, `shipwright guard synthesize` (live Z3 QF_LIA `PROVED_BYPASS_FREE` runtime guards), counterfactual causal credit assignment + `ToM-SWE` silent maintainer taste scoring, and `AlphaEvolve` equivalence-proved algorithmic evolution — all wired live into `shipwright pipeline` (`v9-assurance.json`), `GET /api/frontier/v9`, and the Dashboard Control Plane.
 - **22-Stage Zero-Setup Live Demo (`shipwright demo`)** — proves all v6, v7, v8, and v9.0 engines live locally with zero API keys (live Z3 `6/6` theorems, PatchGuard `CVE-2007-4559`, RefineAct, BFT-SpecGuard, Dim-Factory, A2A/MCP, Z3 spec `unsat`-core, SatisFix `100%`, PCC `8/8`, progressive canary, 4-bucket faithfulness, PASAC BAS, SWE-Verifier, SGVR clarity, SWE-EVO campaign, Socratic + 67-chain `WOTS-SHA256` PQ receipts, `SWE-Fuzz`, `HarnessTax`, `ExpGraph`, Z3 synthesized guards, counterfactual blame + `ToM-SWE`, and `AlphaEvolve`).

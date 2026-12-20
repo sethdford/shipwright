@@ -3965,7 +3965,7 @@ import { Card, CardGrid, Tabs, TabItem } from "@astrojs/starlight/components";
 
 ---
 
-## By the Numbers (v9.0.1)
+## By the Numbers (v9.1.0)
 
 <div class="stats-grid">
   <div class="stat">
