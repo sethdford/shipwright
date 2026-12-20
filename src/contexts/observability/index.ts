@@ -38,6 +38,7 @@ export {
   renderActivitySnapshot,
   renderActivityStats,
 } from "./domain/activity-render";
+export * from "./domain/counterfactual-blame";
 export {
   type AiMetrics,
   classifyDoraBand,
