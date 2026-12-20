@@ -253,10 +253,22 @@ describe("dashboard frontier routes (A2A v1.0 Agent Card, POST /a2a RPC, /api/ro
         pccGates: number;
         pillars: unknown[];
       };
-      expect(body.version).toMatch(/^7\.\d+\.\d+/);
+      expect(body.version).toMatch(/^\d+\.\d+\.\d+/);
       expect(body.z3Theorems).toBe(6);
       expect(body.pccGates).toBe(8);
       expect(body.pillars).toHaveLength(6);
+
+      const v8Url = new URL("http://localhost:8767/api/frontier/v8");
+      const v8Res = await handleFrontierRoute(new Request(v8Url), v8Url, { home });
+      expect(v8Res?.status).toBe(200);
+      const v8Body = (await v8Res?.json()) as {
+        version: string;
+        adr: string;
+        enginesActive: number;
+      };
+      expect(v8Body.version).toMatch(/^\d+\.\d+\.\d+/);
+      expect(v8Body.adr).toBe("ADR-0033");
+      expect(v8Body.enginesActive).toBe(6);
     } finally {
       rmSync(home, { recursive: true, force: true });
     }
