@@ -7,6 +7,21 @@ Versioning follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ---
 
+## [9.0.1] — 2026-12-20
+
+Shipwright 9.0.1 hardens the **Post-Late-2026-Frontier Autonomous Software Factory (`ADR-0034`)** end-to-end — grounding all 6 v9.0 engines in live telemetry & CLI subcommands, eliminating every Biome warning/info across the entire codebase, fixing the remaining CI bash test regression, and retiring Wave-4 legacy bash scripts to reach **zero F9 bash permission-bypass exemptions**.
+
+### Live v9.0 Wiring, Telemetry & CLIs
+- **Live v9.0 Pipeline, 22-Stage Demo & Dashboard Fixes** ([#9053](https://github.com/sethdford/shipwright/pull/9053)): wired all 6 v9.0 engines into the live autonomous PR stage (`pipeline-stage-v9.ts`), upgraded `shipwright demo` to **22/22 live non-mocked stages**, eliminated the 2-second `/api/roi` HTTP storm and empty white-box flicker in `factory-panels.ts`, made `mountFrontierStudio()` mount v5.0–v9.0 + HITL panels unconditionally, grounded `GET /api/frontier/v9` in real on-disk telemetry (`$HOME/.shipwright/v9-telemetry.json` & `guard-audit.jsonl`), and hardened Playwright Chromium E2E + `pack:verify` checks.
+- **Live Telemetry Persistence & 3 New v9.0 CLI Subcommands** ([#9055](https://github.com/sethdford/shipwright/pull/9055)): persisted live v9 telemetry across `fuzz`, `harness`, and `guard synthesize`, and exposed CLI subcommands for all 3 remaining domain-only v9.0 engines: `shipwright memory graph` (`ExpGraph`), `shipwright trace blame` (counterfactual multi-agent blame + `ToM-SWE`), and `shipwright model-route evolve` (`AlphaEvolve` equivalence).
+
+### Quality, Security & Clean Architecture
+- **CI Bash Test Gate Parity Fix** ([#9054](https://github.com/sethdford/shipwright/pull/9054)): updated `scripts/sw-lib-test-gate-env-test.sh` to recognize F11-safe argv-array test-gate invocations in `sw-loop.sh`.
+- **Literal 0/0 Biome Lint Across All 1,558 Files** ([#9056](https://github.com/sethdford/shipwright/pull/9056)): cleared all remaining Biome `warning` and `info` diagnostics across `src/`, `tools/`, and `dashboard/`, typed all Playwright E2E handlers cleanly, and extracted `runFuzzSelfTest` in `src/contexts/quality/application/fuzz.ts` to keep `runFuzzCommand` under the F7 40-line budget.
+- **Wave-4 Legacy Bash Retirement & Zero F9 Exemptions** ([#9057](https://github.com/sethdford/shipwright/pull/9057)): retired `scripts/sw-status.sh`, `scripts/sw-session.sh`, and `scripts/sw-event-schema-sync.sh` (`-2,495` LOC; **73/100 `bash-deleted`**) and eliminated the final `F9-bash-no-permission-bypass` exemption (`ignores: []`, pinned in `tools/arch/meta.test.ts`).
+
+---
+
 ## [9.0.0] — 2026-12-20
 
 Shipwright 9.0 introduces the **Post-Late-2026-Frontier Autonomous Software Factory (`ADR-0034`)** — shipping 6 post-frontier engines derived from late-2026 arXiv research across clean DDD bounded contexts, live Z3 runtime guard synthesis, `GET /api/frontier/v9` Control Plane telemetry + Dashboard UI, and the `v9-post-frontier` Starlight documentation guide.
