@@ -15,7 +15,7 @@ describe("loadV7ZeroReviewScorecard (v7.0)", () => {
     const home = mkdtempSync(join(tmpdir(), "sw-v7-card-"));
     dirs.push(home);
     const card = loadV7ZeroReviewScorecard(home);
-    expect(card.version).toMatch(/^7\.\d+\.\d+/);
+    expect(card.version).toMatch(/^\d+\.\d+\.\d+/);
     expect(card.z3Theorems).toBe(6);
     expect(card.pccKernelMaxLoc).toBe(250);
     expect(card.pccGates).toBe(8);

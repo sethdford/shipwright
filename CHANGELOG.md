@@ -7,6 +7,27 @@ Versioning follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ---
 
+## [8.0.0] — 2026-12-20
+
+Shipwright 8.0 introduces the **Beyond-Late-2026-Frontier Autonomous Software Factory (ADR-0032 & ADR-0033)** — integrating all 5 frontier `ai-research` v16 engines plus 6 post-2026 engines wired directly into the live autonomous pipeline, a 16-stage zero-API-key `shipwright demo`, live `GET /api/frontier/v8` Control Plane telemetry + Dashboard UI, and pure-F1 **Hybrid Post-Quantum Attestations (`hybrid_pq_v1`)**.
+
+### Beyond-Late-2026-Frontier Engines (`ADR-0033`)
+
+- **4-Bucket Executable Spec Faithfulness Gate (`Verus-SpecGym`, `arXiv:2605.26457`)** ([#9035](https://github.com/sethdford/shipwright/pull/9035)): `shipwright spec faithfulness` auto-synthesizes sound/unsound/complete/incomplete probes proving spec semantics match human intent.
+- **5-Layer Proactive Boundary Assurance Stack (`PASAC` / `BAS`, `arXiv:2610.12463`)** ([#9036](https://github.com/sethdford/shipwright/pull/9036)): `shipwright boundary <verify|safe-exit|scope-check>` enforces measured containment, independent signed scope contracts, mandatory safe-exit abstention, and cross-run covert-channel detection.
+- **Selective Step-Level Action Verifier (`SWE-Verifier`, `arXiv:2610.30284`)** ([#9037](https://github.com/sethdford/shipwright/pull/9037)): micro-branches only `< 5%` high-leverage steps (`~1.08×` vs `4.19×` Best-of-N) with a two-stage rubric selector and hard test/boundary vetoes.
+- **SGVR Sub-Goal Milestones & Active Ambiguity Entropy Gate (`arXiv:2612.26814`)** ([#9038](https://github.com/sethdford/shipwright/pull/9038)): `shipwright spec clarity|milestones` gates vague issues with `1–3` ranked clarifying questions and compiles `plan.md` into drift-catching executable milestones.
+- **Third-Generation Multi-PR Release Evolution Campaign Engine (`SWE-EVO`, `arXiv:2512.18470`)** ([#9039](https://github.com/sethdford/shipwright/pull/9039)): `shipwright campaign <plan|verify|rollback>` schedules conflict-free disjoint-path topological waves, verifies inter-PR ABI contracts fail-closed, and plans stacked rollbacks/rebases.
+- **Socratic Trace Compiler + Hybrid Post-Quantum Receipts + `/api/frontier/v8` (`Socratic-SWE`, `arXiv:2606.07412` + Dec 2026 Joint PQC Roadmap)** ([#9040](https://github.com/sethdford/shipwright/pull/9040)): compiles recurring CEGAR/PCC/review failures into ranked micro-regressions (`SOC-NNN`) and signs receipts with pure F1 `hybrid_pq_v1` (`Ed25519` + 67-chain FIPS 180-4 `WOTS-SHA256-w16`).
+
+### `ai-research` v16 Integration (`ADR-0032`), Live Pipeline & Hardening
+
+- **5 Frontier Engines from `sethdford/ai-research`** ([#9030](https://github.com/sethdford/shipwright/pull/9030)–[#9034](https://github.com/sethdford/shipwright/pull/9034)): `CertifiedCascade` (exact Clopper–Pearson UCB), `AutoSpec-Diff` Z3 weakening prover (`shipwright spec diff`), `ProofGlass` multi-hop taint graph, `ProofSquash` minimal review blueprints (`shipwright exception blueprint`), and `SpecGuard Pro` polyglot scanner + OASIS SARIF 2.1.0 (`--sarif`).
+- **Live Pipeline v8.0 Integration, 16-Stage Demo & Dashboard UI** ([#9042](https://github.com/sethdford/shipwright/pull/9042), [#9043](https://github.com/sethdford/shipwright/pull/9043), [#9045](https://github.com/sethdford/shipwright/pull/9045)): live PR stage emits `v8-assurance.json`, `pq-attestation.json`, and `socratic-rules.md`; `shipwright demo` executes 16 live non-mocked proofs; Dashboard renders live `/api/frontier/v8` panel with clean production Biome lint; added dedicated Starlight `v8-beyond-frontier` guide.
+- **Security & Correctness Fixes** ([#9025](https://github.com/sethdford/shipwright/pull/9025)–[#9029](https://github.com/sethdford/shipwright/pull/9029), [#9044](https://github.com/sethdford/shipwright/pull/9044)): CEGAR repair loop, relational & FSM Z3 spec compiler, hardened failure classifier (`#8674`), strict review-model validation (`#8708`), `setsid`/`python3` process-group fallbacks + duplicate test title guard (`#8659`), and safety issues `#8652`/`#8642`/`#8626`/`#8713`.
+
+---
+
 ## [7.0.1] — 2026-12-19
 
 Hardening, architecture zero-debt, and legacy bash retirement patch release for the v7.0 autonomous software factory.
