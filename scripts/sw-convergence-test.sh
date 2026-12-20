@@ -309,9 +309,9 @@ run_tests() {
     echo "╔════════════════════════════════════════════════════════════╗"
     local total=$((PASS + FAIL))
     if [[ "$FAIL" -eq 0 ]]; then
-        echo -e "║ ${GREEN}✓ ALL TESTS PASSED${RESET} ($PASS/$total)                    ║"
+        echo -e "  ${GREEN}All $total tests passed${RESET}"
     else
-        echo -e "║ ${RED}✗ SOME TESTS FAILED${RESET} ($PASS passed, $FAIL failed)     ║"
+        echo -e "  ${RED}$FAIL of $total tests failed${RESET}"
     fi
     echo "╚════════════════════════════════════════════════════════════╝"
     echo ""

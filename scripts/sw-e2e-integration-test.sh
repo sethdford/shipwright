@@ -375,6 +375,7 @@ main() {
     echo ""
 
     if [[ "$FAIL" -gt 0 ]]; then
+        echo -e "  ${RED}${BOLD}${FAIL} of ${TOTAL} tests failed${RESET}"
         echo -e "${RED}${BOLD}Failed tests:${RESET}"
         for f in "${FAILURES[@]}"; do
             echo -e "  ${RED}✗${RESET} $f"
@@ -383,7 +384,7 @@ main() {
         exit 1
     fi
 
-    echo -e "${GREEN}${BOLD}All $PASS integration tests passed!${RESET}"
+    echo -e "  ${GREEN}${BOLD}All $TOTAL tests passed${RESET}"
     echo ""
     exit 0
 }

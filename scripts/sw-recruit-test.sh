@@ -1409,6 +1409,10 @@ echo "════════════════════════�
 echo -e "Results: ${GREEN}${BOLD}$PASS PASS${RESET} | ${RED}${BOLD}$FAIL FAIL${RESET}"
 echo "════════════════════════════════════════════════════════════════"
 
+TOTAL=$((PASS + FAIL))
 if [[ $FAIL -gt 0 ]]; then
+    echo -e "  ${RED}${BOLD}$FAIL of $TOTAL tests failed${RESET}"
     exit 1
+else
+    echo -e "  ${GREEN}${BOLD}All $TOTAL tests passed${RESET}"
 fi

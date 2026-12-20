@@ -435,9 +435,9 @@ echo "Failed: $FAIL/$TOTAL"
 echo ""
 
 if [[ $FAIL -eq 0 ]]; then
-    echo -e "${PASS_COLOR}All tests passed!${RESET_COLOR}"
+    echo -e "  ${PASS_COLOR}All $TOTAL tests passed${RESET_COLOR}"
     exit 0
 else
-    echo -e "${FAIL_COLOR}Some tests failed.${RESET_COLOR}"
+    echo -e "  ${FAIL_COLOR}$FAIL of $TOTAL tests failed${RESET_COLOR}"
     exit 1
 fi

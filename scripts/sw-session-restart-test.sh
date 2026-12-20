@@ -516,8 +516,10 @@ echo "=========================================="
 echo "Test Results: ${PASS} PASS, ${FAIL} FAIL out of ${#TESTS[@]}"
 echo "=========================================="
 
+TOTAL=$((PASS + FAIL))
 if [[ "$FAIL" -gt 0 ]]; then
+    echo "  $FAIL of $TOTAL tests failed"
     exit 1
 fi
-
+echo "  All $TOTAL tests passed"
 exit 0

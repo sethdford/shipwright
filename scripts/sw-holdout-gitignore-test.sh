@@ -106,4 +106,10 @@ check "AC-4: sealed copy written" test -f "$P/.claude/test-holdout/.sealed/tests
 
 echo
 echo "Passed: $PASS  Failed: $FAIL"
-[[ "$FAIL" -eq 0 ]]
+TOTAL=$((PASS + FAIL))
+if [[ "$FAIL" -eq 0 ]]; then
+    echo "  All $TOTAL tests passed"
+else
+    echo "  $FAIL of $TOTAL tests failed"
+    exit 1
+fi
