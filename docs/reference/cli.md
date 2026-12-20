@@ -565,10 +565,10 @@ shipwright evolve-harness [--events <path>] [--baseline <v>] [--candidate <v>] [
 
 ## `exception`
 
-Classify changes for zero-human-review eligibility vs human exception review (v7.0)
+Classify changes for zero-human-review eligibility & compile ProofSquash blueprints (v7.0)
 
 ```text
-shipwright exception check [--files a.ts,b.ts | --base main] [--json]
+shipwright exception <check|blueprint> [--files a.ts,b.ts | --base main] [--blueprint] [--json]
 ```
 
 ## `failure`
