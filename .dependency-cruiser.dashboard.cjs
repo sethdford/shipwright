@@ -34,10 +34,10 @@ module.exports = {
     {
       name: "D2-services-are-the-bottom-layer",
       comment:
-        "D2: services/ and types/ never import routes/, middleware/ or server.ts. Pass what the service needs as parameters.",
+        "D2: services/ and types/ may only import services/ or types/ (never routes/, middleware/, server.ts, or an intermediate helper layer that could transitively reach them). Pass what the service needs as parameters.",
       severity: "error",
       from: { path: "^dashboard/(services|types)/" },
-      to: { path: "^dashboard/(routes|middleware|server\\.ts)" },
+      to: { path: "^dashboard/", pathNot: "^dashboard/(services|types)/" },
     },
     {
       name: "D2-middleware-not-routes",

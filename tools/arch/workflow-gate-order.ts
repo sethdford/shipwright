@@ -24,6 +24,7 @@ interface Step {
   name?: unknown;
   if?: unknown;
   uses?: unknown;
+  run?: unknown;
   with?: Record<string, unknown> | null;
 }
 interface Doc {
@@ -34,6 +35,27 @@ interface Doc {
 const usesOf = (st: Step, re: RegExp) => typeof st.uses === "string" && re.test(st.uses);
 const label = (st: Step, i: number) => (typeof st.name === "string" ? st.name : `step-${i}`);
 const condOf = (st: Step) => (typeof st.if === "string" ? st.if.replace(/\s+/g, " ").trim() : "");
+const INLINE_DISPATCH = /\bgh\s+workflow\s+run\s+shipwright-pipeline\.yml\b/;
+const INLINE_GATE_CHECK = /\bgates\s+check\b/;
+const HEREDOC_START = /(?<!<)<<(-?)\s*(['"]?)([A-Za-z_]\w*)\2/;
+
+/** Strip heredoc bodies and comment lines from a workflow run script so comment docs are ignored. */
+function stripRunHeredocs(script: string): string {
+  const out: string[] = [];
+  let end: { tag: string; strip: boolean } | null = null;
+  for (const raw of script.split("\n")) {
+    if (end) {
+      if ((end.strip ? raw.replace(/^\t+/, "") : raw).trim() === end.tag) end = null;
+      continue;
+    }
+    const trimmed = raw.trim();
+    if (trimmed.startsWith("#")) continue;
+    const h = HEREDOC_START.exec(raw);
+    if (h) end = { tag: h[3] ?? "", strip: h[1] === "-" };
+    out.push(raw);
+  }
+  return out.join("\n");
+}
 
 /** True only when `if:` is the gate's exact term, joined to the rest with `&&` alone. */
 export function isGatedBy(cond: string, gateId: string): boolean {
@@ -49,43 +71,66 @@ function jobSteps(job: { steps?: unknown } | null): Step[] {
   return Array.isArray(job?.steps) ? (job.steps as Step[]).map((s) => s ?? {}) : [];
 }
 
+function checkNoticeGate(file: string, job: string, steps: Step[], st: Step, i: number): string[] {
+  const mode = st.with?.["on-refusal"];
+  if (mode === undefined || mode === null || mode === "fail") return [];
+  const found: string[] = [];
+  const where = `${file}:${job}:${label(st, i)}`;
+  if (typeof mode === "string" && mode.includes("${{")) {
+    found.push(`${where}: on-refusal must be a literal "fail" or "notice" (no \${{ expression)`);
+  }
+  if (typeof st.id !== "string" || st.id === "") {
+    found.push(`${where}: on-refusal: notice needs an id (its allowed output gates the rest)`);
+    return found;
+  }
+  for (const [j, after] of steps.entries()) {
+    if (j <= i) continue;
+    if (!isGatedBy(condOf(after), st.id)) {
+      found.push(
+        `${file}:${job}:${label(after, j)}: runs after a notice-mode gate without a strict \`steps.${st.id}.outputs.allowed == 'true'\` term in its if:`,
+      );
+    }
+  }
+  return found;
+}
+
+function checkDispatchStep(
+  file: string,
+  job: string,
+  steps: Step[],
+  st: Step,
+  i: number,
+): string[] {
+  const isAction = usesOf(st, DISPATCH);
+  const runCode = typeof st.run === "string" ? stripRunHeredocs(st.run) : "";
+  const isInline = !isAction && INLINE_DISPATCH.test(runCode);
+  if (!isAction && !isInline) return [];
+  if (isInline && INLINE_GATE_CHECK.test(runCode)) return [];
+  const gate = steps
+    .slice(0, i)
+    .filter((s) => usesOf(s, GATES))
+    .pop();
+  const kind = isAction ? "dispatch-pipeline" : "inline gh workflow run shipwright-pipeline.yml";
+  if (typeof gate?.id !== "string" || gate.id === "") {
+    return [
+      `${file}:${job}:${label(st, i)}: ${kind} needs a gates step with an id earlier in the job`,
+    ];
+  }
+  if (!isGatedBy(condOf(st), gate.id)) {
+    return [
+      `${file}:${job}:${label(st, i)}: ${kind} must be gated by a strict \`steps.${gate.id}.outputs.allowed == 'true'\` term in its if:`,
+    ];
+  }
+  return [];
+}
+
 export function gateOrderFindings(file: string, doc: Doc): string[] {
   const found: string[] = [];
   for (const [job, def] of Object.entries(doc.jobs ?? {})) {
     const steps = jobSteps(def);
     steps.forEach((st, i) => {
-      if (!usesOf(st, GATES) || st.with?.["on-refusal"] !== "notice") return;
-      const where = `${file}:${job}:${label(st, i)}`;
-      if (typeof st.id !== "string" || st.id === "") {
-        found.push(`${where}: on-refusal: notice needs an id (its allowed output gates the rest)`);
-        return;
-      }
-      for (const [j, after] of steps.entries()) {
-        if (j <= i) continue;
-        if (!isGatedBy(condOf(after), st.id)) {
-          found.push(
-            `${file}:${job}:${label(after, j)}: runs after a notice-mode gate without a strict \`steps.${st.id}.outputs.allowed == 'true'\` term in its if:`,
-          );
-        }
-      }
-    });
-    steps.forEach((st, i) => {
-      if (!usesOf(st, DISPATCH)) return;
-      const gate = steps
-        .slice(0, i)
-        .filter((s) => usesOf(s, GATES))
-        .pop();
-      if (typeof gate?.id !== "string" || gate.id === "") {
-        found.push(
-          `${file}:${job}:${label(st, i)}: dispatch-pipeline needs a gates step with an id earlier in the job`,
-        );
-        return;
-      }
-      if (!isGatedBy(condOf(st), gate.id)) {
-        found.push(
-          `${file}:${job}:${label(st, i)}: dispatch-pipeline must be gated by a strict \`steps.${gate.id}.outputs.allowed == 'true'\` term in its if:`,
-        );
-      }
+      if (usesOf(st, GATES)) found.push(...checkNoticeGate(file, job, steps, st, i));
+      found.push(...checkDispatchStep(file, job, steps, st, i));
     });
   }
   return found;

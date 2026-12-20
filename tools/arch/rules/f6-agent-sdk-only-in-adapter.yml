@@ -29,6 +29,8 @@ rule:
         - any:
             - pattern: import($S)
             - pattern: require($S)
+            - pattern: import.meta.require($S)
+            - pattern: createRequire($$$)($S)
         - has:
             field: arguments
             kind: arguments
