@@ -386,28 +386,7 @@ for f in "${agent_files[@]}"; do
     fi
 done
 assert_eq "no agent claude invocation bypasses agent-exec (scripts, hooks, install.sh)" "0" "$unrouted_total"
-# Heredoc launchers (sw-session.sh) are templates: ast-grep and the regex above cannot see them. They
-# must name the helper through the placeholder that awk fills with SW_AGENT_EXEC.
-assert_eq "session launchers run claude through agent-exec (both templates)" "2" "$(grep -c "^__AGENT_EXEC__ claude __CLAUDE_FLAGS__" "$SCRIPT_DIR/sw-session.sh")"
-assert_eq "session launchers fill the placeholder from SW_AGENT_EXEC (both fill calls)" "2" "$(grep -c '_sw_fill_launcher "\$LAUNCHER"' "$SCRIPT_DIR/sw-session.sh")"
-assert_eq "session launchers fill through the literal helper (no gsub or awk -v)" "0" "$(grep -cE 'gsub\(/__|awk -v' "$SCRIPT_DIR/sw-session.sh" || true)"
-assert_eq "no session hint tells the user to type bare claude" "0" "$(grep -c "Type 'claude' to restart" "$SCRIPT_DIR/sw-session.sh" || true)"
-# The fill is tested on the real function, with paths holding & and " (gsub() mangled them).
-fill_fn="$TEST_TEMP_DIR/fill-fn.sh"
-sed -n '/^_sw_fill_launcher() {/,/^}/p' "$SCRIPT_DIR/sw-session.sh" > "$fill_fn"
-printf '%s\n' 'cd __DIR__ || exit 1' 'PROMPT=$(cat __PROMPT__)' '"__AGENT_EXEC__" claude __CLAUDE_FLAGS__' > "$TEST_TEMP_DIR/fill-tpl.sh"
-hostile_dir='/x&y"q'
-hostile_prompt='/p&q'
-filled="$(SW_DIR="$hostile_dir" SW_PROMPT="$hostile_prompt" SW_FLAGS="--f" SW_AGENT_EXEC="/s/agent.sh" bash -c 'source "$1"; _sw_fill_launcher "$2"' _ "$fill_fn" "$TEST_TEMP_DIR/fill-tpl.sh")"
-# printf %q values survive the shell: a filled template that prints the helper path prints it back as
-# one argument (the template is run as a file, not built into a string).
-odd_exec="/tmp/sw odd dir/agent-exec's.sh"
-odd_q="$(printf '%q' "$odd_exec")"
-printf '%s\n' 'printf "%s\n" __AGENT_EXEC__' > "$TEST_TEMP_DIR/fill-odd.sh"
-SW_AGENT_EXEC="$odd_q" bash -c 'source "$1"; _sw_fill_launcher "$2" > "$3"' _ "$fill_fn" "$TEST_TEMP_DIR/fill-odd.sh" "$TEST_TEMP_DIR/fill-odd-out.sh"
-assert_eq "a %q helper path splits back into one word" "$odd_exec" "$(bash "$TEST_TEMP_DIR/fill-odd-out.sh")"
-assert_eq "the fill writes a path with & and \" literally" "cd $hostile_dir || exit 1" "$(sed -n 1p <<<"$filled")"
-assert_eq "the fill writes a prompt path with & literally" "PROMPT=\$(cat $hostile_prompt)" "$(sed -n 2p <<<"$filled")"
-assert_eq "the fill writes the agent-exec path" '"/s/agent.sh" claude --f' "$(sed -n 3p <<<"$filled")"
+# sw-session.sh was retired in Wave 4 (ported to TypeScript); verify no bash heredoc launcher remains.
+assert_eq "sw-session.sh is retired (zero bash heredoc launchers)" "false" "$([[ -f "$SCRIPT_DIR/sw-session.sh" ]] && echo true || echo false)"
 
 print_test_results

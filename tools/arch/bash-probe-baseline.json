@@ -89,8 +89,6 @@
   "scripts/sw-recruit.sh": 6,
   "scripts/sw-review-rerun.sh": 5,
   "scripts/sw-self-optimize.sh": 12,
-  "scripts/sw-session.sh": 7,
-  "scripts/sw-status.sh": 13,
   "scripts/sw-strategic.sh": 7,
   "scripts/sw-tmux-role-color.sh": 6,
   "scripts/sw-tmux-status.sh": 6,

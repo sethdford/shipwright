@@ -131,12 +131,8 @@ const PINNED: Record<string, { ratchet: boolean; files: string[]; ignores: strin
     ],
   },
   "F9-bash-claude-token-scrub": { ratchet: false, files: BASH_FILES, ignores: [] },
-  // Error severity, zero baseline (#8614). The one exemption is the operator opt-in in sw-session.sh.
-  "F9-bash-no-permission-bypass": {
-    ratchet: false,
-    files: BASH_FILES,
-    ignores: ["scripts/sw-session.sh"],
-  },
+  // Error severity, zero baseline, zero exemptions (#8614, Wave 4 retirement of sw-session.sh).
+  "F9-bash-no-permission-bypass": { ratchet: false, files: BASH_FILES, ignores: [] },
   "F10-bash-github-writes": { ratchet: false, files: BASH_FILES, ignores: [] },
   "F10-bash-curl-github-writes": { ratchet: false, files: BASH_FILES, ignores: [] },
   "F11-bash-no-eval-expansion": { ratchet: false, files: BASH_FILES, ignores: [] },
@@ -534,11 +530,8 @@ test("the developer's global excludes do not change the verdict (#8667)", () => 
   }
 });
 
-test("the bash bypass exemption is narrow: sw-session.sh spells the bypass flag once (F9, #8614)", async () => {
-  const src = await Bun.file(join(ROOT, "scripts/sw-session.sh")).text();
-  const spellings = src.match(/dangerously-skip-permissions/g) ?? [];
-  expect(spellings).toHaveLength(1);
-  expect(src).toContain('OPERATOR_BYPASS_FLAG="--dangerously-skip-permissions"');
+test("F9 bash permission-bypass rule has zero exemptions: sw-session.sh is retired (#8614)", async () => {
+  expect(await Bun.file(join(ROOT, "scripts/sw-session.sh")).exists()).toBe(false);
 });
 
 test("agent-exec.sh applies the shared policy and refuses policy overrides (F9, #8614)", async () => {
