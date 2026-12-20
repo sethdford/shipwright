@@ -156,7 +156,7 @@ echo -e "\n${BOLD}4. Chaos: Corrupted Files${RESET}"
 test_corrupted_daemon_state() {
     echo "NOT VALID JSON {{{" > "$MOCK_SW/daemon-state.json"
     # Should not crash
-    bash "$SCRIPT_DIR/sw-status.sh" 2>/dev/null || true
+    "$SCRIPT_DIR/sw" status 2>/dev/null || true
     assert_pass "Status handles corrupted daemon state"
 }
 test_corrupted_daemon_state

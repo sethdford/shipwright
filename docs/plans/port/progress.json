@@ -146,8 +146,9 @@
     "aliases": [],
     "script": "sw-status.sh",
     "context": "observability",
-    "parity": "scripts/sw-status-test.sh",
-    "status": "parity-green"
+    "parity": null,
+    "status": "bash-deleted",
+    "notes": "Retired in Wave 4: ported to TypeScript (observability) with zero remaining bash callers."
   },
   {
     "command": "release-manager",
@@ -227,8 +228,9 @@
     "aliases": [],
     "script": "sw-session.sh",
     "context": "teams",
-    "parity": "scripts/sw-session-test.sh",
-    "status": "parity-green"
+    "parity": null,
+    "status": "bash-deleted",
+    "notes": "Retired in Wave 4: ported to TypeScript (teams) with zero callers; eliminates the final F9 bash permission-bypass exemption."
   },
   {
     "command": "mission-control",
