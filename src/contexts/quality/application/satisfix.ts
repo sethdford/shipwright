@@ -2,6 +2,7 @@
  * Pillar 2 (v7.0): F2 application use case for `shipwright satisfix verify`.
  */
 import type { WorkspaceStore } from "../../../shared/kernel/ports";
+import { buildSarifLog, type SarifFindingInput } from "../domain/sarif";
 import { evaluateSatisfix, type RequirementBinding, type SatisfixReport } from "../domain/satisfix";
 
 export interface SatisfixIO {
@@ -13,7 +14,7 @@ const HELP_TEXT = [
   "shipwright satisfix — Anti-Satisficing 100% Requirement Traceability Gate (v7.0)",
   "",
   "USAGE",
-  "  shipwright satisfix verify --spec <spec.json> --evidence <ev.json> [--diff <patch>] [--json]",
+  "  shipwright satisfix verify --spec <spec.json> --evidence <ev.json> [--diff <patch>] [--sarif <out.sarif>] [--json]",
   "",
   "EXIT CODES",
   "  0  100% REQ-NNN coverage verified with zero satisficing signals",
@@ -25,6 +26,7 @@ interface ParsedArgs {
   readonly specPath: string;
   readonly evidencePath: string;
   readonly diffPath: string;
+  readonly sarifPath: string;
   readonly json: boolean;
 }
 
@@ -33,15 +35,17 @@ function parseSatisfixArgs(args: readonly string[]): ParsedArgs {
   let specPath = "";
   let evidencePath = "";
   let diffPath = "";
+  let sarifPath = "";
   let json = false;
   for (let i = 1; i < args.length; i++) {
     const a = args[i];
     if (a === "--spec" && args[i + 1]) specPath = args[++i] ?? "";
     else if (a === "--evidence" && args[i + 1]) evidencePath = args[++i] ?? "";
     else if (a === "--diff" && args[i + 1]) diffPath = args[++i] ?? "";
+    else if (a === "--sarif" && args[i + 1]) sarifPath = args[++i] ?? "";
     else if (a === "--json") json = true;
   }
-  return { sub, specPath, evidencePath, diffPath, json };
+  return { sub, specPath, evidencePath, diffPath, sarifPath, json };
 }
 
 function extractReqIds(specRaw: string): readonly string[] {
@@ -71,6 +75,41 @@ function renderReport(report: SatisfixReport): string {
   return `${lines.join("\n")}\n`;
 }
 
+function satisfixToSarifInputs(
+  report: SatisfixReport,
+  opts: ParsedArgs,
+): readonly SarifFindingInput[] {
+  const out: SarifFindingInput[] = [];
+  for (const id of report.unboundReqIds) {
+    out.push({
+      ruleId: "SATISFIX-UNBOUND",
+      level: "error",
+      message: `Unbound requirement ${id}`,
+      uri: opts.specPath,
+      line: 1,
+    });
+  }
+  for (const id of report.failedReqIds) {
+    out.push({
+      ruleId: "SATISFIX-FAILED",
+      level: "error",
+      message: `Failed proof binding for ${id}`,
+      uri: opts.evidencePath,
+      line: 1,
+    });
+  }
+  for (const s of report.satisficingSignals) {
+    out.push({
+      ruleId: `SATISFIX-${s.rule.toUpperCase()}`,
+      level: "error",
+      message: s.snippet,
+      uri: opts.diffPath || opts.specPath,
+      line: s.line,
+    });
+  }
+  return out;
+}
+
 export async function runSatisfix(
   args: readonly string[],
   ws: WorkspaceStore,
@@ -83,7 +122,7 @@ export async function runSatisfix(
   }
   if (opts.sub !== "verify" || !opts.specPath || !opts.evidencePath) {
     io.err(
-      "Usage: shipwright satisfix verify --spec <spec.json> --evidence <ev.json> [--diff <patch>] [--json]\n",
+      "Usage: shipwright satisfix verify --spec <spec.json> --evidence <ev.json> [--diff <patch>] [--sarif <out.sarif>] [--json]\n",
     );
     return 1;
   }
@@ -95,6 +134,10 @@ export async function runSatisfix(
   }
   const diffRaw = opts.diffPath ? ((await ws.readText(opts.diffPath)) ?? "") : "";
   const report = evaluateSatisfix(extractReqIds(specRaw), extractBindings(evRaw), diffRaw);
+  if (opts.sarifPath) {
+    const sarif = buildSarifLog("Shipwright SatisFix", satisfixToSarifInputs(report, opts));
+    await ws.writeText(opts.sarifPath, `${JSON.stringify(sarif, null, 2)}\n`);
+  }
   io.out(opts.json ? `${JSON.stringify(report, null, 2)}\n` : renderReport(report));
   return report.passed ? 0 : 2;
 }

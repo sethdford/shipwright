@@ -164,6 +164,7 @@ export {
 export { choose, passHatK } from "./domain/pass-k";
 export * from "./domain/patch-guard";
 export * from "./domain/pcc-kernel";
+export * from "./domain/polyglot-specguard";
 export {
   type CliRun,
   type Flow,
@@ -208,6 +209,7 @@ export {
   type RegressionThresholds,
 } from "./domain/regression";
 export { DEFAULT_RERUN_MARKER } from "./domain/review-rerun";
+export * from "./domain/sarif";
 export * from "./domain/satisfix";
 export type { ScoreRecord } from "./domain/score-log";
 export {

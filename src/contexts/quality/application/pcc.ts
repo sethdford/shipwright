@@ -8,6 +8,7 @@ import {
   type PccReport,
   verifyProofCarryingChange,
 } from "../domain/pcc-kernel";
+import { buildSarifLog } from "../domain/sarif";
 
 export interface PccIO {
   readonly out: (line: string) => void;
@@ -16,7 +17,7 @@ export interface PccIO {
 
 const HELP_TEXT = [
   "Usage:",
-  "  shipwright pcc verify --bundle <bundle.json> [--min-mutation 80] [--min-eq 100] [--json]",
+  "  shipwright pcc verify --bundle <bundle.json> [--min-mutation 80] [--min-eq 100] [--sarif <out.sarif>] [--json]",
   "  shipwright pcc init [--out <bundle.json>] [--commit <sha>] [--json]",
 ].join("\n");
 
@@ -24,6 +25,7 @@ interface PccArgs {
   readonly sub: string;
   readonly bundlePath: string;
   readonly outPath: string;
+  readonly sarifPath: string;
   readonly commitSha: string;
   readonly minMutation: number;
   readonly minEq: number;
@@ -34,6 +36,7 @@ function parsePccArgs(args: readonly string[]): PccArgs {
   const sub = args[0] ?? "help";
   let bundlePath = "";
   let outPath = "";
+  let sarifPath = "";
   let commitSha = "0000000000000000000000000000000000000000";
   let minMutation = 80;
   let minEq = 100;
@@ -42,12 +45,13 @@ function parsePccArgs(args: readonly string[]): PccArgs {
     const a = args[i] ?? "";
     if (a === "--bundle" && args[i + 1]) bundlePath = args[++i] ?? "";
     else if (a === "--out" && args[i + 1]) outPath = args[++i] ?? "";
+    else if (a === "--sarif" && args[i + 1]) sarifPath = args[++i] ?? "";
     else if (a === "--commit" && args[i + 1]) commitSha = args[++i] ?? commitSha;
     else if (a === "--min-mutation" && args[i + 1]) minMutation = Number(args[++i] ?? "80");
     else if (a === "--min-eq" && args[i + 1]) minEq = Number(args[++i] ?? "100");
     else if (a === "--json") json = true;
   }
-  return { sub, bundlePath, outPath, commitSha, minMutation, minEq, json };
+  return { sub, bundlePath, outPath, sarifPath, commitSha, minMutation, minEq, json };
 }
 
 function renderPccReport(r: PccReport): string {
@@ -98,6 +102,27 @@ async function persistPccTelemetry(
   }
 }
 
+async function writePccSarif(
+  ws: WorkspaceStore,
+  sarifPath: string,
+  bundlePath: string,
+  report: PccReport,
+): Promise<void> {
+  const findings = report.gates
+    .filter((g) => !g.passed)
+    .map((g) => ({
+      ruleId: g.id,
+      level: "error" as const,
+      message: g.detail,
+      uri: bundlePath,
+      line: 1,
+    }));
+  await ws.writeText(
+    sarifPath,
+    `${JSON.stringify(buildSarifLog("Shipwright PCC Kernel", findings), null, 2)}\n`,
+  );
+}
+
 export async function runPcc(
   args: readonly string[],
   ws: WorkspaceStore,
@@ -130,6 +155,7 @@ export async function runPcc(
     minEquivalencePct: opts.minEq,
   });
   await persistPccTelemetry(ws, bundle, report);
+  if (opts.sarifPath) await writePccSarif(ws, opts.sarifPath, opts.bundlePath, report);
   io.out(opts.json ? `${JSON.stringify(report, null, 2)}\n` : renderPccReport(report));
   return report.allowZeroHumanMerge ? 0 : 2;
 }

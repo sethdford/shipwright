@@ -45,6 +45,7 @@ what agents are told, so do it in its own reviewed PR.
 | [0029](0029-v6-beyond-the-frontier.md) | Shipwright v6.0: MGM scaffold evolution, auto spec-synth, production twins, RefineAct guard, Dim-Factory & SAGE self-play | accepted | Frontier |
 | [0030](0030-formally-verified-ai-research-safeguards.md) | Formally verified safeguards: SpecGuard anti-vacuity/spec-lock, PatchGuard 10-CVE Z3, DecisionDiff, Claim DAG, BFT-SpecGuard, Kill-First BOED, BH-FDR & Queue Stability | accepted | Verification |
 | [0031](0031-v7-zero-human-code-review-pcc.md) | Shipwright v7.0: Zero-Human-Code-Review, Proof-Carrying Change (<250-LOC PCC Kernel, Z3 Spec Compiler, SatisFix, Review-by-Exception, Shadow Twin & Progressive Canary) | accepted | Autonomy |
+| [0032](0032-ai-research-v16-frontier-integration.md) | AI-Research v16 Frontier Integration: CertifiedCascade (Clopper–Pearson UCB), AutoSpec-Diff Z3, ProofGlass Transitive Taint, ProofSquash Blueprints & SpecGuard Pro Polyglot SARIF 2.1.0 | accepted | Frontier |
 
 ## How the records fit together
 
