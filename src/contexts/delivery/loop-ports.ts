@@ -16,9 +16,10 @@ export interface LoopGitPort {
   isGitRepo(cwd: string): Promise<boolean>;
   repoRoot(cwd: string): Promise<Result<string, AdapterError>>;
   headSha(cwd: string): Promise<Result<string, AdapterError>>;
-  diffStatInsertions(cwd: string): Promise<number>;
-  diffText(cwd: string): Promise<string>;
-  diffHash(cwd: string): Promise<string>;
+  /** Lines changed from `base` (default HEAD) to the working tree, commits since `base` included. */
+  diffStatInsertions(cwd: string, base?: string): Promise<number>;
+  diffText(cwd: string, base?: string): Promise<string>;
+  diffHash(cwd: string, base?: string): Promise<string>;
   statusShort(cwd: string): Promise<string>;
   recentLog(cwd: string, count: number): Promise<string>;
   commitCount(cwd: string, sinceSha: string): Promise<number>;

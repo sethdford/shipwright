@@ -21,9 +21,15 @@ export interface StubPlan {
   readonly content: string;
 }
 
-/** Replacement for a bash script once its command has moved to TypeScript. */
-export function stubFor(entry: ProgressEntry, repoRoot: string): string {
-  return `#!/usr/bin/env bash\nexec bun "${repoRoot}/src/cli.ts" ${entry.command} "$@"\n`;
+/**
+ * Replacement for a bash script once its command has moved to TypeScript. Bun's own directory is
+ * appended to PATH: suites run commands under a fixed PATH (/usr/local/bin:/usr/bin:/bin), which on
+ * CI runners does not hold bun (~/.bun/bin), so a bare `bun` exited 127 there. Appended, not
+ * prepended, so a suite's own `bun` mock earlier on PATH still wins.
+ */
+export function stubFor(entry: ProgressEntry, repoRoot: string, bun = process.execPath): string {
+  const bunDir = dirname(bun);
+  return `#!/usr/bin/env bash\nPATH="\${PATH:+$PATH:}${bunDir}"\nexec bun "${repoRoot}/src/cli.ts" ${entry.command} "$@"\n`;
 }
 
 /**

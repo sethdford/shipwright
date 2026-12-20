@@ -45,11 +45,13 @@ function makePorts(opts: {
   durability: Durability;
   artifacts: Map<string, string>;
   commits: number[];
+  diffBases: (string | undefined)[];
 } {
   let clock = 1_700_000_000_000;
   const durability = opts.durability ?? createInMemoryDurability(() => clock);
   const { store, files } = makeStore(opts.initialArtifacts);
   const commits: number[] = [];
+  const diffBases: (string | undefined)[] = [];
   let agentCall = 0;
   let testCall = 0;
 
@@ -75,9 +77,18 @@ function makePorts(opts: {
     isGitRepo: async () => true,
     repoRoot: async () => ok("/repo"),
     headSha: async () => ok("deadbeef00000000000000000000000000000000"),
-    diffStatInsertions: async () => opts.insertions ?? 10,
-    diffText: async () => opts.diffText ?? "+ export const ok = true;\n",
-    diffHash: async () => `hash-${agentCall}`,
+    diffStatInsertions: async (_cwd, base) => {
+      diffBases.push(base);
+      return opts.insertions ?? 10;
+    },
+    diffText: async (_cwd, base) => {
+      diffBases.push(base);
+      return opts.diffText ?? "+ export const ok = true;\n";
+    },
+    diffHash: async (_cwd, base) => {
+      diffBases.push(base);
+      return `hash-${agentCall}`;
+    },
     statusShort: async () => "M src/a.ts",
     recentLog: async () => "deadbee init",
     commitCount: async () => commits.length,
@@ -119,7 +130,7 @@ function makePorts(opts: {
     cwd: () => "/repo",
     checkClaudeAvailable: async () => true,
   };
-  return { ports, durability, artifacts: files, commits };
+  return { ports, durability, artifacts: files, commits, diffBases };
 }
 
 function mustParse(args: readonly string[]) {
@@ -153,6 +164,15 @@ describe("runLoop (durable)", () => {
       expect(types).toContain("loop.test_gate");
       expect(types).toContain("loop.completed");
     }
+  });
+
+  test("measures progress and scans secrets from the loop's start commit, not HEAD (#9060)", async () => {
+    // The builder may `git commit`; a diff against HEAD then read its work as no progress.
+    const { ports, diffBases } = makePorts({ responses: ["Implemented.\nLOOP_COMPLETE"] });
+    const res = await runLoop(mustParse(["Add widget", "--test-cmd", "bun test"]), ports, () => {});
+    expect(res.ok).toBe(true);
+    expect(diffBases.length).toBeGreaterThanOrEqual(3);
+    expect(new Set(diffBases)).toEqual(new Set(["deadbeef00000000000000000000000000000000"]));
   });
 
   test("recovers from test failure on iteration 1 and succeeds on iteration 2", async () => {

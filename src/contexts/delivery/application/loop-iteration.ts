@@ -13,7 +13,9 @@ import {
 import type { LoopPorts } from "../loop-ports";
 import { BUILDER_TOOLS } from "./prompts";
 
-const TEST_TIMEOUT_MS = 120_000;
+// 30 min, as in the pipeline's test stage: a 2 min cap failed every iteration of a repo whose
+// suite takes longer, and the loop read that as a stuck build (#9060).
+const TEST_TIMEOUT_MS = 1_800_000;
 const AGENT_TIMEOUT_MS = 1_800_000;
 const PASS_VERDICT: TestGateDiffVerdict = {
   passed: true,
@@ -145,6 +147,8 @@ interface IterationArtifacts {
   readonly usage: AgentUsage;
   readonly outputText: string;
   readonly promptLen: number;
+  /** The loop's start commit; secrets in committed work are scanned too. */
+  readonly base?: string;
 }
 
 async function recordIterationArtifacts(a: IterationArtifacts): Promise<readonly string[]> {
@@ -152,7 +156,7 @@ async function recordIterationArtifacts(a: IterationArtifacts): Promise<readonly
     `${a.repoRoot}/.claude/loop-logs/iteration-${a.iterNum}.log`,
     a.outputText,
   );
-  const diffText = await a.ports.git.diffText(a.repoRoot);
+  const diffText = await a.ports.git.diffText(a.repoRoot, a.base);
   const secretLeaks = [...detectSecretLeak(diffText)];
   const blast = evaluateDeletionBlastRadius(diffText);
   if (blast.blocked && blast.reason) secretLeaks.push(blast.reason);
@@ -220,6 +224,7 @@ export async function executeLoopIteration(
     iterNum: state.iteration + 1,
     ...res,
     promptLen: prompt.length,
+    ...(state.loopStartCommit ? { base: state.loopStartCommit } : {}),
   });
   return ok({ ...res, completedSignal: hasCompletionSignal(res.outputText), secretLeaks });
 }

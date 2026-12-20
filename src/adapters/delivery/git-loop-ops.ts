@@ -51,21 +51,21 @@ export class GitLoopOps implements LoopGitPort {
       : err({ kind: "failed", message: r.stderr.trim() || "failed to resolve HEAD" });
   }
 
-  async diffStatInsertions(cwd: string): Promise<number> {
-    const r = await this.git(cwd, ["diff", "--shortstat", "HEAD"]);
+  async diffStatInsertions(cwd: string, base = "HEAD"): Promise<number> {
+    const r = await this.git(cwd, ["diff", "--shortstat", base]);
     if (r.exitCode !== 0) return 0;
     const ins = Number(r.stdout.match(/(\d+)\s+insertion/)?.[1] ?? 0);
     const del = Number(r.stdout.match(/(\d+)\s+deletion/)?.[1] ?? 0);
     return ins + del;
   }
 
-  async diffText(cwd: string): Promise<string> {
-    const r = await this.git(cwd, ["diff", "HEAD"]);
+  async diffText(cwd: string, base = "HEAD"): Promise<string> {
+    const r = await this.git(cwd, ["diff", base]);
     return r.exitCode === 0 ? r.stdout : "";
   }
 
-  async diffHash(cwd: string): Promise<string> {
-    const text = await this.diffText(cwd);
+  async diffHash(cwd: string, base = "HEAD"): Promise<string> {
+    const text = await this.diffText(cwd, base);
     const st = await this.statusShort(cwd);
     return createHash("sha256").update(`${text}\n${st}`).digest("hex").slice(0, 16);
   }
