@@ -248,4 +248,29 @@ describe("runLoop (durable)", () => {
     );
     expect(fromFile.ok && fromFile.value.status === "complete").toBe(true);
   });
+
+  test("records SHIPWRIGHT-PROGRESS verdicts and stops early on stalled test signal even with diff growth", async () => {
+    const recorded: string[] = [];
+    const { ports } = makePorts({
+      responses: ["try 1", "try 2", "try 3", "try 4"],
+      testResults: [false, false, false, false],
+      insertions: 50,
+    });
+    const res = await runLoop(
+      mustParse(["Fix red tests", "--test-cmd", "bun test", "--max-iterations", "10"]),
+      {
+        ...ports,
+        progressMarker: {
+          record: async (verdict) => {
+            recorded.push(verdict);
+          },
+        },
+      },
+      () => {},
+    );
+    expect(res.ok && res.value.status === "circuit_breaker" && res.value.iterations === 3).toBe(
+      true,
+    );
+    expect(recorded.at(-1)).toBe("stalled");
+  });
 });

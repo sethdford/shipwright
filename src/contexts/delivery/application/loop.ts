@@ -10,8 +10,10 @@ import {
   type StucknessSample,
 } from "../domain/loop-convergence";
 import { renderLoopStateMarkdown } from "../domain/loop-state";
+import type { IterationSnapshot } from "../domain/progress";
 import type { LoopPorts } from "../loop-ports";
 import { executeLoopIteration, type IterationResult, runLoopTestGate } from "./loop-iteration";
+import { journalTestGateAndProgress } from "./loop-progress";
 import { acquireLoopLease, LOOP_LEASE_MS, prepareLoopRun } from "./loop-session";
 
 export interface LoopResult {
@@ -33,6 +35,7 @@ interface LoopContext {
   readonly dod: string;
   readonly recentLogs: string[];
   readonly samples: StucknessSample[];
+  readonly progressHistory: IterationSnapshot[];
   readonly logEntries: string[];
   testFeedback: string;
   stucknessHint: string;
@@ -158,13 +161,20 @@ async function finishIteration(
     exitCode: gate.passed ? iter.exitCode : 1,
   });
   ctx.logEntries.push(`### Iteration ${state.iteration}: tests=${gate.passed ? "pass" : "fail"}`);
-  await ctx.ports.durability.journal.append(ctx.fence, {
-    type: "loop.test_gate",
-    at: new Date(ctx.ports.now()).toISOString(),
-    data: { iteration: state.iteration, passed: gate.passed, verdict: gate.verdict.verdict },
-  });
+  const { iteration, totalCommits } = state;
+  const { stalledReason } = await journalTestGateAndProgress(
+    ctx.opts,
+    ctx.progressHistory,
+    { iteration, insertions, totalCommits, gate, completedSignal: iter.completedSignal },
+    ctx.fence,
+    ctx.ports,
+  );
   if (iter.completedSignal && gate.passed && state.qualityGatePassed) {
     return commitCompletedWork(state, ctx);
+  }
+  if (stalledReason) {
+    ctx.emit(`✗ Progress stalled: ${stalledReason}`);
+    return { ...state, status: "circuit_breaker" };
   }
   return evaluateStopConditions(state, iter.outputText, insertions, ctx);
 }
@@ -266,6 +276,7 @@ export async function runLoop(
     dod,
     recentLogs: [],
     samples: [],
+    progressHistory: [],
     logEntries: [],
     testFeedback: "",
     stucknessHint: "",
