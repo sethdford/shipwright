@@ -17,6 +17,7 @@ import {
   parseZ3ImplicationOutput,
   type SpecDiffReport,
 } from "../domain/spec-diff";
+import { runSpecClarity, runSpecMilestones } from "./spec-clarity";
 import { runSpecFaithfulness } from "./spec-faithfulness";
 
 export interface SpecCompileIO {
@@ -25,17 +26,19 @@ export interface SpecCompileIO {
 }
 
 const HELP_TEXT = [
-  "shipwright spec — Intent-to-Formal-Spec Compiler, Z3 Diff & 4-Bucket Faithfulness Prover (v8.0)",
+  "shipwright spec — Intent-to-Formal-Spec Compiler, Z3 Diff, Faithfulness & SGVR Clarity Gate (v8.0)",
   "",
   "USAGE",
   "  shipwright spec compile --file <spec.md> [--out <spec.json>] [--json]",
   "  shipwright spec check --file <spec.md> [--strict-boundaries] [--json]",
   "  shipwright spec diff --base <old.md> --head <new.md> [--out <diff.json>] [--json]",
   "  shipwright spec faithfulness --file <spec.md> [--cases <cases.json>] [--json]",
+  "  shipwright spec clarity --file <issue.md> [--max-entropy 0.45] [--json]",
+  "  shipwright spec milestones --file <plan.md> [--json]",
   "",
   "EXIT CODES",
-  "  0  Specification is consistent, non-weakened, or 100% faithful",
-  "  2  Contradiction (Z3 unsat core), boundary gap, spec WEAKENED, or UNFAITHFUL",
+  "  0  Specification is consistent, non-weakened, faithful, or clear to proceed",
+  "  2  Contradiction (Z3 unsat core), boundary gap, spec WEAKENED, UNFAITHFUL, or ASK_CLARIFICATION",
 ].join("\n");
 
 interface ParsedSpecArgs {
@@ -233,6 +236,8 @@ export async function runSpecCompile(
   if (opts.sub === "faithfulness") {
     return runSpecFaithfulness(opts.file, opts.casesFile, opts.outPath, opts.json, ws, io);
   }
+  if (opts.sub === "clarity") return runSpecClarity(args, ws, io);
+  if (opts.sub === "milestones") return runSpecMilestones(args, ws, io);
   if ((opts.sub !== "compile" && opts.sub !== "check") || !opts.file) {
     io.err(
       "Usage: shipwright spec <compile|check|diff> --file <path.md> [--out <spec.json>] [--json]\n",

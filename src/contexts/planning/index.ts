@@ -63,6 +63,7 @@ export {
   templateProblem,
 } from "./domain/run-command";
 export { greenVerdict, REASON_HELP, type RunVerdict, redVerdict } from "./domain/run-verdict";
+export * from "./domain/sgvr-clarity";
 export * from "./domain/spec-compiler";
 export * from "./domain/spec-compiler-relational";
 export * from "./domain/spec-diff";
