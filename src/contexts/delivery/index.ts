@@ -1,5 +1,6 @@
 export type { EarlyStopReport } from "./application/adaptive";
 export type { AttemptResult, TournamentRequest } from "./application/attempts";
+export * from "./application/campaign";
 export * from "./application/canary";
 export { type CheckpointIO, runCheckpoint } from "./application/checkpoint";
 export { type ContextIO, runContextEngine } from "./application/context-engine";
@@ -49,6 +50,7 @@ export {
 } from "./application/worktree";
 export type { ContextEnginePort } from "./context-ports";
 export { planBudget, TOURNAMENT_LIMITS } from "./domain/budget";
+export * from "./domain/campaign";
 export * from "./domain/cegar-feedback";
 export * from "./domain/claim-dag";
 export * from "./domain/context-engine";
