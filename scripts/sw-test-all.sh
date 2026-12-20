@@ -227,9 +227,17 @@ if [[ $failed -gt 0 || $timedout -gt 0 ]]; then
     if [[ "$fail_log_lines" -gt 0 ]]; then
         while IFS=$'\t' read -r fname fstatus _; do
             [[ "$fstatus" == "PASS" ]] && continue
+            local_log="$RESULTS_DIR/logs/$fname.log"
+            if [[ -s "$local_log" ]]; then
+                fail_lines=$(sed "s/$(printf '\033')\[[0-9;]*m//g" "$local_log" 2>/dev/null | grep -E '^ *✗ |FAIL:' || true)
+                if [[ -n "$fail_lines" ]]; then
+                    printf "\n${RED}${BOLD}── %s failing assertions ──${RESET}\n" "$fname"
+                    printf '%s\n' "$fail_lines" | sed 's/^/    /'
+                fi
+            fi
             printf "\n${RED}${BOLD}━━━ %s (%s) — last %s lines ━━━${RESET}\n" \
                 "$fname" "$fstatus" "$fail_log_lines"
-            tail -n "$fail_log_lines" "$RESULTS_DIR/logs/$fname.log" 2>/dev/null \
+            tail -n "$fail_log_lines" "$local_log" 2>/dev/null \
                 | sed 's/^/    /' || printf "    (no log captured)\n"
         done < "$RESULTS_DIR/results.tsv"
         printf "\n"

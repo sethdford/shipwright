@@ -139,8 +139,12 @@ _sw_test_collect_done_dirs() {
                 continue
             fi
         fi
+        # Keep the directory if a surviving private tmux server still holds its socket (#8655).
+        if command -v tmux >/dev/null 2>&1 && TMUX_TMPDIR="$d" tmux ls >/dev/null 2>&1; then
+            continue
+        fi
         rm -rf "$d"
-    done < <(find "$base" -maxdepth 1 -mindepth 1 -name 'sw-test-tmux.*' -type d -mtime +1 2>/dev/null)
+    done < <(find "$base" -maxdepth 1 -mindepth 1 -name 'sw-test-tmux.*' -type d -mmin +1440 2>/dev/null)
     return 0
 }
 

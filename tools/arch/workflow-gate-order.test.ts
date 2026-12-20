@@ -121,3 +121,27 @@ test("shipwright-pipeline.yml: on: must be exactly workflow_dispatch", () => {
   ).toBe(1);
   expect(findGateOrder(".github/workflows/other.yml", wf("      - run: echo\n"))).toEqual([]);
 });
+
+test("expression on-refusal is rejected and treated as notice mode (#8625)", () => {
+  const expr = wf(`${gates("g", "${{ 'notice' }}")}      - name: leak\n        run: echo\n`);
+  const found = findGateOrder("a.yml", expr).join("\n");
+  expect(found).toContain("no ${{ expression");
+  expect(found).toContain("leak");
+});
+
+test("inline gh workflow run shipwright-pipeline.yml must be gated (#8625)", () => {
+  const ungated = wf(
+    `      - name: dispatch\n        run: gh workflow run shipwright-pipeline.yml -f issue_number=1\n`,
+  );
+  expect(findGateOrder("a.yml", ungated).join("\n")).toContain("inline gh workflow run");
+
+  const gated = wf(
+    `${gates("g", "fail")}      - name: dispatch\n        if: ${GOOD}\n        run: gh workflow run shipwright-pipeline.yml -f issue_number=1\n`,
+  );
+  expect(findGateOrder("a.yml", gated)).toEqual([]);
+
+  const heredocDoc = wf(
+    `      - name: note\n        run: |\n          cat <<'EOF'\n          gh workflow run shipwright-pipeline.yml -f issue_number=1\n          EOF\n`,
+  );
+  expect(findGateOrder("a.yml", heredocDoc)).toEqual([]);
+});

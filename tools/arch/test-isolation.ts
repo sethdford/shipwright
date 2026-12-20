@@ -150,6 +150,22 @@ const BLOCK_CLOSE = /^(fi|done|esac)\b/;
 const FN_HEADER =
   /^(?:function\s+([A-Za-z_][\w.-]*)\s*(?:\(\s*\))?|([A-Za-z_][\w.-]*)\s*\(\s*\))\s*(\{)?/;
 
+function hasExecutedTeardown(trapBody: string): boolean {
+  return commands(trapBody).some((c) => invocation(c)[0] === "sw_test_teardown");
+}
+
+function isOrConditional(stripped: string, target: string): boolean {
+  const parts = stripped.split("||");
+  if (parts.length < 2) return false;
+  return !commands(parts[0] ?? "").some((c) => invocation(c)[0] === target);
+}
+
+function evalTrapText(inv: string[]): string | null {
+  if (inv[0] !== "eval") return null;
+  const joined = inv.slice(1).map(unquote).join(" ");
+  return /\btrap\b/.test(joined) && /\b(EXIT|0)\b/i.test(joined) ? joined : null;
+}
+
 export function findIsolationViolations(file: string, text: string): string[] {
   const lines = logicalLines(text);
   const out: string[] = [];
@@ -169,8 +185,9 @@ export function findIsolationViolations(file: string, text: string): string[] {
       exitAt = l.line;
     for (const cmd of commands(l.stripped)) {
       const inv = invocation(cmd);
-      if (inv[0] === "sw_test_isolate")
+      if (inv[0] === "sw_test_isolate" && !isOrConditional(l.stripped, "sw_test_isolate")) {
         isolates.push({ line: l.line, fn: stack.at(-1)?.name ?? null });
+      }
       if (inv[0] === "trap") {
         const body = inv[1] ?? "";
         const signals = inv
@@ -178,6 +195,12 @@ export function findIsolationViolations(file: string, text: string): string[] {
           .map((x) => unquote(x).toUpperCase().replace(/^SIG/, ""))
           .map((x) => (x === "0" ? "EXIT" : x));
         traps.push({ line: l.line, body: unquote(body), signals, reset: body === "-" });
+      }
+      const ev = evalTrapText(inv);
+      if (ev !== null) {
+        out.push(
+          `TEST-ISOLATION ${file}:${l.line} — do not set an EXIT trap through eval; write \`trap '<cleanup>; sw_test_teardown' EXIT\` directly (#8655).`,
+        );
       }
     }
     for (const c of l.code.matchAll(/(?:^|[\s;(])([{}])(?=$|[\s;)])/g)) {
@@ -203,7 +226,6 @@ export function findIsolationViolations(file: string, text: string): string[] {
   const reachable = isolates.filter((c) => {
     if (exitAt !== null && c.line > exitAt) return false;
     if (c.fn === null) return true;
-    // Inside a function: reachable only if something outside that function's body calls it.
     const name = c.fn;
     const body = fns.filter((f) => f.name === name);
     return lines.some((l) => {
@@ -232,7 +254,7 @@ export function findIsolationViolations(file: string, text: string): string[] {
       );
       continue;
     }
-    if (!/(^|[\s;&|(])sw_test_teardown(?=$|[\s;&|)])/.test(t.body)) {
+    if (!hasExecutedTeardown(t.body)) {
       out.push(
         `TEST-ISOLATION ${file}:${t.line} — EXIT trap must end with the teardown: trap '<cleanup>; sw_test_teardown' EXIT (#8648).`,
       );
