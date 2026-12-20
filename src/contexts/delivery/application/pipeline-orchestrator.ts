@@ -13,6 +13,7 @@ import type {
 import type { PipelinePorts } from "../pipeline-ports";
 import { recordPostRunLesson, runPostCompletionCleanup } from "./pipeline-cleanup";
 import { buildInitialState } from "./pipeline-stage-intake";
+import { recordRunCostEvents } from "./pipeline-stage-postmerge";
 import { executePipelineStage } from "./pipeline-stages-delivery";
 
 export { buildInitialState };
@@ -222,22 +223,7 @@ async function emitDoraCompletionEvent(final: PipelineState, env: OrchestratorEn
 }
 
 async function finalizeRun(final: PipelineState, env: OrchestratorEnv): Promise<PipelineRunResult> {
-  await env.ports.costs.record({
-    inputTokens: final.inputTokens,
-    outputTokens: final.outputTokens,
-    model: env.opts.model || "opus",
-    issueNumber: final.issueNumber,
-    costUsd: final.costUsd,
-  });
-  await env.ports.durability.journal.append(env.fence, {
-    type: "pipeline.cost",
-    at: new Date(env.ports.now()).toISOString(),
-    data: {
-      inputTokens: final.inputTokens,
-      outputTokens: final.outputTokens,
-      costUsd: final.costUsd,
-    },
-  });
+  await recordRunCostEvents(final, env.opts.model || "opus", env.fence, env.ports);
   const succeeded = final.status === "complete" || final.status === "waiting_approval";
   if (final.routeDecisionId && env.ports.intelligence?.recordRouteOutcome) {
     const outcome = final.status === "complete" ? "success" : "failure";

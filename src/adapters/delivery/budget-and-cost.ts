@@ -2,15 +2,22 @@ import { existsSync } from "node:fs";
 import { join } from "node:path";
 import type {
   BudgetChecker,
+  CommandRunner,
   DailyBudgetStatus,
   PipelineCostEntry,
   PipelineCostRecorder,
+  PipelineDeployPort,
+  PipelineDeployRequest,
+  PipelineDeployResult,
   PipelinePreflightPort,
 } from "../../contexts/delivery";
+import { calculateTokenCost } from "../../contexts/intelligence";
+import type { Durability } from "../../shared/kernel/durability";
 import type { AdapterError, ProcessRunner } from "../../shared/kernel/ports";
 import { err, ok, type Result } from "../../shared/kernel/result";
 import { resolvePaths } from "../paths";
 import { runOrFail } from "../process/run-or-fail";
+import { DurabilityCostStore } from "../state/durability-cost-store";
 import { JsonCostLedger } from "../state/json-cost-ledger";
 import { definedEnv } from "./git-loop-ops";
 
@@ -75,7 +82,77 @@ export class ScriptCostRecorder implements PipelineCostRecorder {
   }
 }
 
-/** Preflight checker verifying required CLI tools (`git`, `claude`) and loop availability. */
+/**
+ * F5-compliant pipeline cost recorder: writes cost rows directly to `DurabilityCostStore`
+ * (SQLite M1/M2 or Postgres M3) with pure-TS pricing fallback, and optionally mirrors to
+ * `sw-cost.sh` when present without ever failing on missing legacy bash scripts.
+ */
+export class DurabilityCostRecorder implements PipelineCostRecorder {
+  private readonly store: DurabilityCostStore;
+  private readonly legacy: ScriptCostRecorder | null;
+
+  constructor(
+    durability: Durability,
+    env: Readonly<Record<string, string | undefined>>,
+    runner?: ProcessRunner,
+    scriptDir?: string,
+    private readonly clock: () => Date = () => new Date(),
+  ) {
+    this.store = new DurabilityCostStore(durability, resolvePaths(env).home, clock);
+    this.legacy = runner && scriptDir ? new ScriptCostRecorder(runner, env, scriptDir) : null;
+  }
+
+  async record(entry: PipelineCostEntry): Promise<void> {
+    const now = this.clock();
+    const model = entry.model || "opus";
+    const costUsd =
+      entry.costUsd > 0
+        ? entry.costUsd
+        : calculateTokenCost(entry.inputTokens, entry.outputTokens, model);
+    await this.store.appendCostEntry({
+      inputTokens: entry.inputTokens,
+      outputTokens: entry.outputTokens,
+      model,
+      stage: "pipeline",
+      issue: entry.issueNumber ? entry.issueNumber.replace(/^#/, "") : "",
+      costUsd,
+      costSource: entry.costUsd > 0 ? "reported" : "estimated",
+      ts: now.toISOString(),
+      tsEpoch: Math.floor(now.getTime() / 1000),
+    });
+    if (this.legacy) {
+      await this.legacy.record(entry).catch(() => undefined);
+    }
+  }
+}
+
+/** Runs an operator-configured `SHIPWRIGHT_DEPLOY_CMD` via the F9-scrubbed `CommandRunner`. */
+export class CommandPipelineDeployAdapter implements PipelineDeployPort {
+  constructor(
+    private readonly commands: CommandRunner,
+    private readonly deployCmd: string,
+    private readonly environment = "production",
+  ) {}
+
+  async deploy(req: PipelineDeployRequest): Promise<Result<PipelineDeployResult, AdapterError>> {
+    const res = await this.commands.run(this.deployCmd, req.repoRoot, 300_000);
+    if (!res.ok) return res;
+    if (!res.value.passed) {
+      return err({
+        kind: "failed",
+        message: `deploy command failed: ${res.value.tail.trim() || this.deployCmd}`,
+      });
+    }
+    const envName = this.environment || req.environment;
+    return ok({
+      deployed: true,
+      environment: envName,
+      summary: `Executed deploy command (${this.deployCmd}) for ${req.branch}`,
+    });
+  }
+}
+
+/** Preflight checker verifying required CLI tools (`git`, `claude`) and CLI router availability. */
 export class ShellPipelinePreflight implements PipelinePreflightPort {
   private readonly env: Readonly<Record<string, string>>;
 
@@ -88,10 +165,13 @@ export class ShellPipelinePreflight implements PipelinePreflightPort {
   }
 
   async check(projectRoot: string): Promise<Result<void, AdapterError>> {
-    const loopScript = join(this.scriptDir, "sw-loop.sh");
     const swRouter = join(this.scriptDir, "sw");
-    if (!existsSync(loopScript) && !existsSync(swRouter)) {
-      return err({ kind: "failed", message: `Required sw-loop.sh not found at ${loopScript}` });
+    const loopScript = join(this.scriptDir, "sw-loop.sh");
+    if (!existsSync(swRouter) && !existsSync(loopScript)) {
+      return err({
+        kind: "failed",
+        message: `Required shipwright CLI router not found at ${swRouter}`,
+      });
     }
     for (const bin of ["git", "claude"]) {
       const r = await runOrFail(this.runner, {

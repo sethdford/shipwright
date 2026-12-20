@@ -242,6 +242,26 @@ export interface PipelinePreflightPort {
   check(projectRoot: string): Promise<Result<void, AdapterError>>;
 }
 
+export interface PipelineDeployRequest {
+  readonly repoRoot: string;
+  readonly branch: string;
+  readonly baseBranch: string;
+  readonly prUrl: string;
+  readonly issueNumber: string;
+  readonly environment: string;
+}
+
+export interface PipelineDeployResult {
+  readonly deployed: boolean;
+  readonly environment: string;
+  readonly deploymentUrl?: string;
+  readonly summary: string;
+}
+
+export interface PipelineDeployPort {
+  deploy(req: PipelineDeployRequest): Promise<Result<PipelineDeployResult, AdapterError>>;
+}
+
 export interface PipelinePorts {
   readonly durability: Durability;
   readonly agent: AgentRunner;
@@ -259,6 +279,8 @@ export interface PipelinePorts {
   readonly proof?: PipelineProofPort;
   /** PR steward reads and writes (ADR-0017); without them `steward` and `merge` fail closed. */
   readonly steward?: StewardPorts;
+  /** Optional post-merge deployment hook (`SHIPWRIGHT_DEPLOY_CMD`); without it `deploy` fails closed. */
+  readonly deploy?: PipelineDeployPort;
   readonly sleep?: (ms: number) => Promise<void>;
   readonly now: () => number;
   readonly cwd: () => string;

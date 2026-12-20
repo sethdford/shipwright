@@ -9,7 +9,12 @@ import { BashCommandRunner, testEnv } from "../process/bash-command-runner";
 import { BunProcessRunner } from "../process/bun-process-runner";
 import { runOrFail } from "../process/run-or-fail";
 import { NodeFileReader } from "../state/node-file-reader";
-import { LedgerBudgetChecker, ScriptCostRecorder, ShellPipelinePreflight } from "./budget-and-cost";
+import {
+  CommandPipelineDeployAdapter,
+  DurabilityCostRecorder,
+  LedgerBudgetChecker,
+  ShellPipelinePreflight,
+} from "./budget-and-cost";
 import { FsPipelineTemplateLoader } from "./fs-template-loader";
 import { GhPipelineReader } from "./gh-pipeline-reader";
 import { definedEnv, GitLoopOps } from "./git-loop-ops";
@@ -87,10 +92,13 @@ export function buildPipelinePorts(
   const runner = new BunProcessRunner({ reapGroup: true });
   const scriptDir = resolveScriptDir(env, shipwrightRoot);
   const gateScript = resolveTestGateScript(scriptDir, shipwrightRoot);
+  const commands = new BashCommandRunner(runner, testEnv(env), gateScript);
+  const deployCmd = env.SHIPWRIGHT_DEPLOY_CMD?.trim();
+  const deployEnv = env.SHIPWRIGHT_DEPLOY_ENV?.trim() || "production";
   return {
     durability,
     agent: new CliAgentRunner(runner, env),
-    commands: new BashCommandRunner(runner, testEnv(env), gateScript),
+    commands,
     git: new GitPipelineOps(runner, env),
     handoff: new ScriptPatchHandoff(runner, env, scriptDir, join(shipwrightRoot, "scripts")),
     githubReader: new GhPipelineReader(runner, env),
@@ -98,11 +106,14 @@ export function buildPipelinePorts(
     artifacts: new FsTextArtifactStore(),
     templates: new FsPipelineTemplateLoader(env, join(shipwrightRoot, "templates", "pipelines")),
     loopRunner: new SubprocessPipelineLoopRunner(runner, env, scriptDir),
-    costs: new ScriptCostRecorder(runner, env, scriptDir),
+    costs: new DurabilityCostRecorder(durability, env, runner, scriptDir),
     preflight: new ShellPipelinePreflight(runner, env, scriptDir),
     intelligence: buildPipelineIntelligenceAdapter(env, durability, runner),
     proof: buildPipelineProofAdapter(env, shipwrightRoot, durability),
     steward: buildStewardPorts(cwd(), env, durability),
+    ...(deployCmd
+      ? { deploy: new CommandPipelineDeployAdapter(commands, deployCmd, deployEnv) }
+      : {}),
     sleep: (ms: number) => new Promise((r) => setTimeout(r, ms)),
     now: () => Date.now(),
     cwd,

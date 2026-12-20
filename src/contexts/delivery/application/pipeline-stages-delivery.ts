@@ -4,6 +4,7 @@ import { classifyQualityFindings } from "../domain/pipeline-machine";
 import type { PipelineState, StageId } from "../domain/pipeline-types";
 import { auditDiffIntegrity, parseReviewVerdict } from "../domain/proof-receipt";
 import { resolveTeamPlan } from "./pipeline-stage-intake";
+import { runDeployStage, runMonitorStage, runValidateStage } from "./pipeline-stage-postmerge";
 import { runPr, runProofStage } from "./pipeline-stage-pr";
 import { runMergeStage, runStewardStage } from "./pipeline-stage-steward";
 import {
@@ -277,10 +278,8 @@ export async function executePipelineStage(
   if (stage === "pr") return runPr(state, ctx);
   if (stage === "steward") return runStewardStage(state, ctx);
   if (stage === "merge") return runMergeStage(state, ctx);
-  if (stage === "deploy") {
-    // Never report a deploy that did not happen.
-    return err({ kind: "failed", message: "deploy is not implemented in the TypeScript pipeline" });
-  }
-  ctx.emit(`  Stage ${stage}: not implemented in the TypeScript pipeline; skipped`);
-  return ok({});
+  if (stage === "deploy") return runDeployStage(state, ctx);
+  if (stage === "validate") return runValidateStage(state, ctx);
+  if (stage === "monitor") return runMonitorStage(state, ctx);
+  return err({ kind: "failed", message: `Unsupported pipeline stage: ${String(stage)}` });
 }
