@@ -924,10 +924,10 @@ shipwright mission-control <show|agents|resources|alerts|pause|resume|skip|retry
 
 ## `model-route`
 
-ROI-driven multi-model stage router and cross-family adversarial reviewer planner
+ROI-driven multi-model stage router, CertifiedCascade planner, and cross-family reviewer
 
 ```text
-shipwright model-route [plan|catalog] [--stage <stage>] [--tier S|M|L|XL] [--providers anthropic,openai,google,local] [--author-provider anthropic] [--json]
+shipwright model-route [plan|catalog|cascade] [--stage <stage>] [--tier S|M|L|XL] [--providers anthropic,openai,google,local] [--json]
 ```
 
 ## `mutate`

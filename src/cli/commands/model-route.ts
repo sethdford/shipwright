@@ -1,13 +1,16 @@
 /** Thin CLI command for `shipwright model-route`. */
 import {
+  type CascadeVerifierKind,
   type ComplexityTier,
+  decideCascadeStep,
   FRONTIER_MODEL_CATALOG,
   type ModelProvider,
   type PipelineStage,
+  planCertifiedCascade,
   selectCrossFamilyReviewer,
   selectModelForStage,
 } from "../../contexts/intelligence";
-import type { Command } from "../command";
+import type { Command, CommandContext } from "../command";
 
 const STAGES = new Set<PipelineStage>(["triage", "plan", "build", "test", "review", "redteam"]);
 const TIERS = new Set<ComplexityTier>(["S", "M", "L", "XL"]);
@@ -18,6 +21,12 @@ function flagVal(args: readonly string[], name: string): string | undefined {
   return idx >= 0 && idx + 1 < args.length ? args[idx + 1] : undefined;
 }
 
+function numFlag(args: readonly string[], name: string, fallback: number): number {
+  const raw = flagVal(args, name);
+  const parsed = raw !== undefined ? Number(raw) : Number.NaN;
+  return Number.isFinite(parsed) ? parsed : fallback;
+}
+
 function parseProviders(raw: string | undefined): ModelProvider[] {
   if (!raw) return ["anthropic", "openai", "google"];
   return raw
@@ -26,12 +35,75 @@ function parseProviders(raw: string | undefined): ModelProvider[] {
     .filter((p) => PROVIDERS.has(p));
 }
 
+function renderCascadeOutput(
+  ctx: CommandContext,
+  plan: ReturnType<typeof planCertifiedCascade>,
+  decision: ReturnType<typeof decideCascadeStep> | undefined,
+  json: boolean,
+): void {
+  if (json) {
+    ctx.io.out(`${JSON.stringify(decision ? { plan, decision } : { plan }, null, 2)}\n`);
+    return;
+  }
+  ctx.io.out(
+    `CertifiedCascade (${plan.stage}/${plan.tier}): ${plan.fastCandidate.id} -> ${plan.frontierFallback.id}\n`,
+  );
+  ctx.io.out(
+    `  Clopper-Pearson UCB: ${(plan.conformalUcb * 100).toFixed(2)}% (alpha=${(plan.alpha * 100).toFixed(1)}%, certified=${plan.certifiedRiskBounded})\n`,
+  );
+  ctx.io.out(
+    `  Economics: ${plan.economics.costSavingsFactor}x cost cut, ${plan.economics.latencySpeedupFactor}x latency speedup\n`,
+  );
+  if (decision) ctx.io.out(`  Decision: ${decision.action} -> ${decision.selectedModel}\n`);
+}
+
+function runCascadeSubcommand(
+  args: readonly string[],
+  ctx: CommandContext,
+  stage: PipelineStage,
+  tier: ComplexityTier,
+  providers: readonly ModelProvider[],
+): number {
+  const calFailures = numFlag(args, "--cal-failures", 0);
+  const calSamples = numFlag(args, "--cal-samples", 300);
+  const alpha = numFlag(args, "--alpha", 0.05);
+  const delta = numFlag(args, "--delta", 0.01);
+  const escalationRate = numFlag(args, "--escalation-rate", 0.2233);
+  const plan = planCertifiedCascade(stage, tier, providers, {
+    calFailures,
+    calSamples,
+    alpha,
+    delta,
+    escalationRate,
+  });
+  const verifierRaw = flagVal(args, "--verifier-passed");
+  const verifierKind = (flagVal(args, "--verifier") ?? "z3") as CascadeVerifierKind;
+  const decision =
+    verifierRaw !== undefined
+      ? decideCascadeStep({
+          stage,
+          tier,
+          fastModel: plan.fastCandidate.id,
+          frontierModel: plan.frontierFallback.id,
+          verifierPassed: verifierRaw === "true" || verifierRaw === "1",
+          verifierKind,
+          calFailures,
+          calSamples,
+          alpha,
+          delta,
+        })
+      : undefined;
+  renderCascadeOutput(ctx, plan, decision, args.includes("--json"));
+  return 0;
+}
+
 export const modelRouteCommand: Command = {
   name: "model-route",
   aliases: [],
-  summary: "ROI-driven multi-model stage router and cross-family adversarial reviewer planner",
+  summary:
+    "ROI-driven multi-model stage router, CertifiedCascade planner, and cross-family reviewer",
   usage:
-    "shipwright model-route [plan|catalog] [--stage <stage>] [--tier S|M|L|XL] [--providers anthropic,openai,google,local] [--author-provider anthropic] [--json]",
+    "shipwright model-route [plan|catalog|cascade] [--stage <stage>] [--tier S|M|L|XL] [--providers anthropic,openai,google,local] [--json]",
   async run(args, ctx) {
     const json = args.includes("--json");
     const sub = args.find((a) => !a.startsWith("-")) ?? "plan";
@@ -53,6 +125,7 @@ export const modelRouteCommand: Command = {
       ctx.io.err(`Invalid --stage (${stage}) or --tier (${tier})\n`);
       return 2;
     }
+    if (sub === "cascade") return runCascadeSubcommand(args, ctx, stage, tier, providers);
     const decision = selectModelForStage(stage, tier, providers);
     const author = (flagVal(args, "--author-provider") ?? decision.provider) as ModelProvider;
     const review = selectCrossFamilyReviewer(
