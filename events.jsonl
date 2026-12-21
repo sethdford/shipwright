@@ -7253,3 +7253,5 @@
 {"ts":"2026-12-20T16:46:30Z","ts_epoch":1797785190,"type":"cost.record","input_tokens":302353,"output_tokens":9454,"model":"opus","stage":"pipeline","issue":9060,"pr":"","pipeline_id":"","cost_usd":1.7481,"cost_source":"estimated"}
 {"ts":"2026-12-20T16:50:59Z","ts_epoch":1797785459,"type":"cost.record","input_tokens":269598,"output_tokens":7897,"model":"opus","stage":"pipeline","issue":9060,"pr":"","pipeline_id":"","cost_usd":1.5454,"cost_source":"estimated"}
 {"ts":"2026-12-20T21:46:02Z","ts_epoch":1797803162,"type":"cost.record","input_tokens":335351,"output_tokens":5258,"model":"opus","stage":"pipeline","issue":9060,"pr":"","pipeline_id":"","cost_usd":1.8082,"cost_source":"estimated"}
+{"ts":"2026-12-21T13:03:13Z","type":"regression.check","status":"fail","regressions":2,"improvements":1}
+{"ts":"2026-12-21T13:03:14Z","type":"regression.baseline","timestamp":"2026-12-21T13:03:14Z","test_count":0,"pass_rate":0,"script_count":148,"total_lines":69466}
