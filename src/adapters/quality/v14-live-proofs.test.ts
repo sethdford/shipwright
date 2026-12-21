@@ -160,4 +160,57 @@ describe("v14.0 live proofs — Pillar 1 Rust CIC dependent-type kernel", () => 
       env.cleanup();
     }
   });
+
+  test("binary-verifier-rs passes 6/6 self-test, certifies hardened gcc ELF64, and rejects real -z execstack ELF64", async () => {
+    const env = createTestEnv();
+    try {
+      const runner = new BunProcessRunner();
+      const { parseBinarySelfTestOutput, parseElf64AuditOutput } = await import(
+        "../../contexts/quality"
+      );
+      const bin = join(REPO_ROOT, "native/binary-verifier-rs/target/release/binary-verifier-rs");
+      const selfRes = await runner.run({ argv: [bin, "--self-test"], timeoutMs: 15_000 });
+      expect(selfRes.exitCode).toBe(0);
+      expect(parseBinarySelfTestOutput(selfRes.stdout)?.passed).toBe(true);
+
+      const cSrc = join(env.root, "hello.c");
+      writeFileSync(cSrc, "int main(void) { return 0; }\n");
+      const hardenedElf = join(env.root, "hardened");
+      const insecureElf = join(env.root, "insecure");
+      const gcc1 = await runner.run({
+        argv: [
+          "gcc",
+          "-fPIE",
+          "-pie",
+          "-Wl,-z,relro,-z,now",
+          "-Wl,-z,noexecstack",
+          cSrc,
+          "-o",
+          hardenedElf,
+        ],
+        timeoutMs: 15_000,
+      });
+      expect(gcc1.exitCode).toBe(0);
+      const okAudit = await runner.run({ argv: [bin, "--audit", hardenedElf], timeoutMs: 10_000 });
+      expect(okAudit.exitCode).toBe(0);
+      const parsedOk = parseElf64AuditOutput(okAudit.stdout);
+      expect(parsedOk?.passed).toBe(true);
+      expect(parsedOk?.pie).toBe(true);
+      expect(parsedOk?.nxStack).toBe(true);
+      expect(parsedOk?.fullRelro).toBe(true);
+
+      const gcc2 = await runner.run({
+        argv: ["gcc", "-fPIE", "-pie", "-Wl,-z,execstack", cSrc, "-o", insecureElf],
+        timeoutMs: 15_000,
+      });
+      expect(gcc2.exitCode).toBe(0);
+      const badAudit = await runner.run({ argv: [bin, "--audit", insecureElf], timeoutMs: 10_000 });
+      expect(badAudit.exitCode).toBe(1);
+      const parsedBad = parseElf64AuditOutput(badAudit.stdout);
+      expect(parsedBad?.passed).toBe(false);
+      expect(parsedBad?.nxStack).toBe(false);
+    } finally {
+      env.cleanup();
+    }
+  });
 });
