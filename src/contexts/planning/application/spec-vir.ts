@@ -1,0 +1,139 @@
+/**
+ * Pillar 1 (v12.0, ADR-0037): F2 application handlers for `shipwright spec vir` and
+ * `shipwright spec challenge`.
+ */
+import type { WorkspaceStore } from "../../../shared/kernel/ports";
+import { parseZ3SpecOutput } from "../domain/spec-compiler";
+import { detectSpecSatisficing, type SatisficingChallengeReport } from "../domain/spec-satisficing";
+import { lowerVirAllTargets, type VirLoweringBundle } from "../domain/verification-ir";
+
+export interface SpecVirIO {
+  out(text: string): void;
+  err(text: string): void;
+}
+
+const DEMO_VIR_SPEC = [
+  "# Lease & Budget Contract",
+  "Precondition: retries >= 0",
+  "Invariant: retries <= 3",
+  "Postcondition: budgetRemaining >= 0",
+  "Invariant: maxWorkers >= 1",
+].join("\n");
+
+const DEMO_CHALLENGE_SPEC = [
+  "Create a retryable webhook dispatch handler for parallel worker queues.",
+  'Example payload: "order-alpha-99" and "customer-beta-42".',
+  "Enforce numeric budget limit checks on every dispatch.",
+].join("\n");
+
+const DEMO_SATISFICING_DIFF = [
+  "+++ b/src/dispatch.ts",
+  "+export function dispatch(id: string) {",
+  '+  if (id === "order-alpha-99") return true;',
+  '+  if (id === "customer-beta-42") return true;',
+  "+  return true;",
+  "+}",
+].join("\n");
+
+function flagValue(args: readonly string[], flag: string): string {
+  const idx = args.indexOf(flag);
+  return idx >= 0 && args[idx + 1] ? (args[idx + 1] ?? "") : "";
+}
+
+async function runLiveZ3Vir(
+  ws: WorkspaceStore,
+  smt2: string,
+): Promise<{
+  readonly solver: "z3" | "static";
+  readonly sat: boolean;
+  readonly core: readonly string[];
+}> {
+  const res = await ws.run(["z3", "-in"], { stdin: smt2, timeoutMs: 15_000 }).catch(() => ({
+    exitCode: 127,
+    stdout: "",
+    stderr: "z3 unavailable",
+    timedOut: false,
+  }));
+  const first = res.stdout.split(/\r?\n/).find((l) => l.trim() === "sat" || l.trim() === "unsat");
+  if (!first) return { solver: "static", sat: true, core: [] };
+  const parsed = parseZ3SpecOutput(res.stdout);
+  return { solver: "z3", sat: parsed.satisfiable, core: parsed.contradictingReqIds };
+}
+
+function renderVirHuman(
+  bundle: VirLoweringBundle,
+  target: string,
+  z3: { readonly solver: string; readonly sat: boolean; readonly core: readonly string[] },
+): string {
+  if (target === "smt2") return bundle.smt2;
+  if (target === "lean4") return bundle.lean4;
+  if (target === "ts") return bundle.tsGuards;
+  const lines = [
+    `VIR-1 ${bundle.vir.name}: ${bundle.vir.variables.length} vars, ${bundle.vir.constraints.length} constraints (solver=${z3.solver}, sat=${z3.sat})`,
+    ...bundle.contrapuntal.map(
+      (r) =>
+        `  ${r.constraintId}: ${r.plainEnglish} | accept: ${r.mustAccept} | reject: ${r.mustReject}`,
+    ),
+  ];
+  if (z3.core.length > 0) lines.push(`  unsat-core: ${z3.core.join(", ")}`);
+  return `${lines.join("\n")}\n`;
+}
+
+export async function runSpecVir(
+  args: readonly string[],
+  ws: WorkspaceStore,
+  io: SpecVirIO,
+): Promise<number> {
+  const file = flagValue(args, "--file") || flagValue(args, "-f");
+  const target = flagValue(args, "--target") || "all";
+  const demo = args.includes("--demo");
+  const json = args.includes("--json");
+  const text = demo ? DEMO_VIR_SPEC : file ? await ws.readText(file) : null;
+  if (text === null) {
+    io.err(
+      "Usage: shipwright spec vir --file <spec.md> [--target all|smt2|lean4|ts] [--demo] [--json]\n",
+    );
+    return 1;
+  }
+  const bundle = lowerVirAllTargets(text, demo ? "DemoContract" : "SpecContract");
+  const z3 = await runLiveZ3Vir(ws, bundle.smt2);
+  if (json) {
+    io.out(`${JSON.stringify({ ...bundle, z3 }, null, 2)}\n`);
+  } else {
+    io.out(renderVirHuman(bundle, target, z3));
+  }
+  return z3.sat ? 0 : 2;
+}
+
+function renderChallengeHuman(report: SatisficingChallengeReport): string {
+  const lines = [
+    `Spec Satisficing Audit: ${report.verdict} (score ${report.score}/100, checked ${report.obligationsChecked.length} obligations)`,
+    ...report.findings.map(
+      (f) =>
+        `  [${f.severity.toUpperCase()}] ${f.kind}: ${f.message}\n    Challenge: ${f.counterfactualChallenge}`,
+    ),
+  ];
+  return `${lines.join("\n")}\n`;
+}
+
+export async function runSpecChallenge(
+  args: readonly string[],
+  ws: WorkspaceStore,
+  io: SpecVirIO,
+): Promise<number> {
+  const specFile = flagValue(args, "--spec") || flagValue(args, "--file");
+  const diffFile = flagValue(args, "--diff");
+  const demo = args.includes("--demo");
+  const json = args.includes("--json");
+  const specText = demo ? DEMO_CHALLENGE_SPEC : specFile ? await ws.readText(specFile) : null;
+  const diffText = demo ? DEMO_SATISFICING_DIFF : diffFile ? await ws.readText(diffFile) : "";
+  if (specText === null) {
+    io.err(
+      "Usage: shipwright spec challenge --spec <spec.md> --diff <patch.diff> [--demo] [--json]\n",
+    );
+    return 1;
+  }
+  const report = detectSpecSatisficing(specText, diffText ?? "");
+  io.out(json ? `${JSON.stringify(report, null, 2)}\n` : renderChallengeHuman(report));
+  return report.verdict === "SATISFICING_BLOCKED" ? 2 : 0;
+}

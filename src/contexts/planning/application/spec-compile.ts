@@ -19,6 +19,7 @@ import {
 } from "../domain/spec-diff";
 import { runSpecClarity, runSpecMilestones } from "./spec-clarity";
 import { runSpecFaithfulness } from "./spec-faithfulness";
+import { runSpecChallenge, runSpecVir } from "./spec-vir";
 
 export interface SpecCompileIO {
   out(text: string): void;
@@ -26,7 +27,7 @@ export interface SpecCompileIO {
 }
 
 const HELP_TEXT = [
-  "shipwright spec — Intent-to-Formal-Spec Compiler, Z3 Diff, Faithfulness & SGVR Clarity Gate (v8.0)",
+  "shipwright spec — Intent-to-Formal-Spec Compiler, VIR Multi-Logic Lowering & Satisficing Gate (v12.0)",
   "",
   "USAGE",
   "  shipwright spec compile --file <spec.md> [--out <spec.json>] [--json]",
@@ -35,10 +36,12 @@ const HELP_TEXT = [
   "  shipwright spec faithfulness --file <spec.md> [--cases <cases.json>] [--json]",
   "  shipwright spec clarity --file <issue.md> [--max-entropy 0.45] [--json]",
   "  shipwright spec milestones --file <plan.md> [--json]",
+  "  shipwright spec vir --file <spec.md> [--target all|smt2|lean4|ts] [--demo] [--json]",
+  "  shipwright spec challenge --spec <spec.md> --diff <patch.diff> [--demo] [--json]",
   "",
   "EXIT CODES",
-  "  0  Specification is consistent, non-weakened, faithful, or clear to proceed",
-  "  2  Contradiction (Z3 unsat core), boundary gap, spec WEAKENED, UNFAITHFUL, or ASK_CLARIFICATION",
+  "  0  Specification is consistent, non-weakened, faithful, clear, or sound contract",
+  "  2  Contradiction (Z3 unsat core), boundary gap, spec WEAKENED, UNFAITHFUL, SATISFICING_BLOCKED, or ASK_CLARIFICATION",
 ].join("\n");
 
 interface ParsedSpecArgs {
@@ -244,6 +247,8 @@ export async function runSpecCompile(
   }
   if (opts.sub === "clarity") return runSpecClarity(args, ws, io);
   if (opts.sub === "milestones") return runSpecMilestones(args, ws, io);
+  if (opts.sub === "vir") return runSpecVir(args, ws, io);
+  if (opts.sub === "challenge") return runSpecChallenge(args, ws, io);
   if ((opts.sub !== "compile" && opts.sub !== "check") || !opts.file) {
     io.err(
       "Usage: shipwright spec <compile|check|diff> --file <path.md> [--out <spec.json>] [--json]\n",

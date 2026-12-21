@@ -20,6 +20,7 @@ export { type LeadIO, runLead } from "./application/lead";
 export { type PmIO, runPm } from "./application/pm";
 export { runSpecCheck, type SpecCheckIO } from "./application/spec-check";
 export * from "./application/spec-compile";
+export * from "./application/spec-vir";
 export { runStrategic, type StrategicIO } from "./application/strategic";
 export { runTriage, type TriageRunOutcome } from "./application/triage";
 export { extractBlocks, MANIFEST_LABEL, parseAnswer } from "./domain/agent-output";
@@ -69,6 +70,7 @@ export * from "./domain/spec-compiler-relational";
 export * from "./domain/spec-diff";
 export * from "./domain/spec-faithfulness";
 export * from "./domain/spec-properties";
+export * from "./domain/spec-satisficing";
 export {
   parseSpecCheckArgs,
   renderSpecCheckHelp,
@@ -108,6 +110,7 @@ export {
   renderTriageHelp,
   renderTriageReport,
 } from "./domain/triage-render";
+export * from "./domain/verification-ir";
 export type {
   AcceptanceWorkspace,
   ArtifactStore,
