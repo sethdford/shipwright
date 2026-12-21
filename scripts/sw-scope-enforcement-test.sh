@@ -11,7 +11,7 @@ sw_test_isolate
 source "$SCRIPT_DIR/lib/helpers.sh"
 source "$SCRIPT_DIR/lib/scope-enforcement.sh"
 
-VERSION="9.2.0"
+VERSION="10.0.0"
 
 # Color codes
 PASS_COLOR="\033[32m"

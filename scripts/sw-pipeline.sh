@@ -16,7 +16,7 @@ unset SHIPWRIGHT_FLEET_TOKEN SHIPWRIGHT_FLEET_TOKEN_FILE
 trap '' HUP
 trap '' SIGPIPE
 
-VERSION="9.2.0"
+VERSION="10.0.0"
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 REPO_DIR="$(cd "$SCRIPT_DIR/.." && pwd)"
 

@@ -48,6 +48,7 @@ what agents are told, so do it in its own reviewed PR.
 | [0032](0032-ai-research-v16-frontier-integration.md) | AI-Research v16 Frontier Integration: CertifiedCascade (Clopper–Pearson UCB), AutoSpec-Diff Z3, ProofGlass Transitive Taint, ProofSquash Blueprints & SpecGuard Pro Polyglot SARIF 2.1.0 | accepted | Frontier |
 | [0033](0033-shipwright-v8-beyond-2026-frontier.md) | Shipwright v8.0 Beyond-Late-2026-Frontier: 4-Bucket Spec Faithfulness, PASAC 5-Layer BAS, SWE-Verifier Selective Step Gate, SGVR Clarity, SWE-EVO Multi-PR Campaigns, Socratic Rules & Hybrid PQ Receipts | accepted | Frontier |
 | [0034](0034-shipwright-v9-post-frontier-2027.md) | Shipwright v9.0 Post-Late-2026-Frontier: SWE-Fuzz, HarnessTax Auto-Pruner, Anti-Inflation ExpGraph, Z3 Synthesized Runtime Guards, Counterfactual Credit + ToM-SWE & AlphaEvolve Equivalence | accepted | Frontier |
+| [0035](0035-shipwright-v10-se3-verified-reference-monitor.md) | Shipwright v10.0 SE 3.0: TAP Formally Verified Reference Monitor, MemTrace Provenance Memory, Schwarz Obligation-Local Proof Repair, RuleEvolve CLI & Pre-Merge Semantic Conflict Verifier | accepted | Frontier |
 
 ## How the records fit together
 
