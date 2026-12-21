@@ -56,6 +56,8 @@ export * from "./domain/campaign";
 export * from "./domain/cegar-feedback";
 export * from "./domain/claim-dag";
 export * from "./domain/context-engine";
+export * from "./domain/context-folding";
+export * from "./domain/critic-rubric";
 export { isTestPath, renderMatrix, type TestMatrix } from "./domain/cross-tests";
 export * from "./domain/decision-diff";
 export {
@@ -231,6 +233,7 @@ export {
 } from "./domain/worktree";
 export type {
   BudgetChecker,
+  CriticRubricPort,
   DailyBudgetStatus,
   LoopExplorerPort,
   LoopGitPort,

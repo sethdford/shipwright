@@ -21,6 +21,7 @@ import { definedEnv, GitLoopOps } from "./git-loop-ops";
 import { ScriptPatchHandoff } from "./git-patch-handoff";
 import { GitPipelineOps } from "./git-pipeline-ops";
 import { GitProbeForkAdapter } from "./git-probe-fork";
+import { LedgerCriticRubricAdapter } from "./ledger-critic-rubric";
 import {
   buildPipelineIntelligenceAdapter,
   buildPipelineProofAdapter,
@@ -69,6 +70,7 @@ function buildOptionalLoopPorts(
     ...(progressMarker ? { progressMarker } : {}),
     probeFork: new GitProbeForkAdapter(runner, env),
     explorer: new RepoModelLoopExplorer(env, durability),
+    criticRubric: new LedgerCriticRubricAdapter(env),
   };
 }
 

@@ -30,6 +30,7 @@ export interface ProbeCriticPromptInput {
   readonly round: number;
   readonly maxRounds: number;
   readonly diffStat: string;
+  readonly rubricSection?: string;
 }
 
 export interface ProbeDecision {
@@ -91,6 +92,7 @@ export function buildProbeCriticPrompt(input: ProbeCriticPromptInput): string {
     "3. **Challenge silent assumptions:** Check for unstated repo invariants, missing negative tests, unhandled error branches, placeholder stubs, or claims not backed by runtime output.",
     "4. **Be strictly evidence-driven:** Only file a `blocker` or `major` defect if backed by concrete file/line evidence or a failing probe command.",
     "",
+    input.rubricSection ? `${input.rubricSection}\n` : "",
     input.diffStat ? `## Candidate Diff Summary\n${input.diffStat}\n` : "",
     "## Required Output Format",
     `End your response with a single line starting with \`${VERDICT_MARKER}\` followed by valid compact JSON:`,
