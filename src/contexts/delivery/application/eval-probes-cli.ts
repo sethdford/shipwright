@@ -1,9 +1,8 @@
 /**
  * Shipwright v13.0 Pillar 4 (ADR-0038): F2 CLI handler for `shipwright eval probes`.
  *
- * Runs De Bruijn AST alpha-equivalence + helper-extraction verification alongside dynamic
- * `invariant_probes` over TypeScript files (or built-in `--demo`), persisting counters to
- * `~/.shipwright/v13-telemetry.json`.
+ * Red-team hardened (M15): only runs demo De Bruijn fixtures under `--demo` and never inflates
+ * `debruijnAstChecks` on unrelated `--files` runs.
  */
 import type { WorkspaceStore } from "../../../shared/kernel/ports";
 import { compareDecisionSurfaceAst } from "../domain/debruijn-ast";
@@ -38,7 +37,7 @@ async function bumpV13ProbesTelemetry(
   astChecks: number,
   probesPassed: number,
 ): Promise<void> {
-  if (!ws?.home) return;
+  if (!ws?.home || (astChecks <= 0 && probesPassed <= 0)) return;
   const path = `${ws.home}/.shipwright/v13-telemetry.json`;
   const raw = await ws.readText(path).catch(() => null);
   let cur: Record<string, unknown> = {};
@@ -60,6 +59,17 @@ async function bumpV13ProbesTelemetry(
   await ws.writeText(path, `${JSON.stringify(cur, null, 2)}\n`).catch(() => {});
 }
 
+function runDemoAstCheck() {
+  const benign = compareDecisionSurfaceAst(DEMO_BEFORE, DEMO_AFTER_BENIGN);
+  const mutated = compareDecisionSurfaceAst(DEMO_BEFORE, DEMO_AFTER_MUTATED);
+  return {
+    benignRefactorEquiv: benign.alphaEquivalent,
+    inlinedHelpers: benign.inlinedAfter,
+    semanticMutationCaught: !mutated.alphaEquivalent,
+    passed: benign.alphaEquivalent && !mutated.alphaEquivalent,
+  };
+}
+
 export async function runEvalProbesCli(
   opts: { readonly files: readonly string[]; readonly demo: boolean; readonly json: boolean },
   io: { out(line: string): void; err(line: string): void },
@@ -78,25 +88,20 @@ export async function runEvalProbesCli(
       loaded.push({ path: f, content });
     }
   }
-  const benignAst = compareDecisionSurfaceAst(DEMO_BEFORE, DEMO_AFTER_BENIGN);
-  const mutatedAst = compareDecisionSurfaceAst(DEMO_BEFORE, DEMO_AFTER_MUTATED);
   const probes = evaluateInvariantProbes(loaded);
-  const passed = benignAst.alphaEquivalent && !mutatedAst.alphaEquivalent && probes.passed;
-  await bumpV13ProbesTelemetry(ws, 2, probes.passed ? probes.probesRun : 0);
+  const astResult = opts.demo ? runDemoAstCheck() : null;
+  const passed = probes.passed && (astResult ? astResult.passed : true);
+  await bumpV13ProbesTelemetry(ws, astResult ? 2 : 0, probes.passed ? probes.probesRun : 0);
   const payload = {
     schema: "eval-probes-1",
     passed,
-    debruijnAst: {
-      benignRefactorEquiv: benignAst.alphaEquivalent,
-      inlinedHelpers: benignAst.inlinedAfter,
-      semanticMutationCaught: !mutatedAst.alphaEquivalent,
-    },
+    ...(astResult ? { debruijnAst: astResult } : {}),
     invariantProbes: probes,
   };
   io.out(
     opts.json
       ? JSON.stringify(payload, null, 2)
-      : `eval probes [${passed ? "PASS" : "FAIL"}]: DeBruijn(benignEquiv=${benignAst.alphaEquivalent}, mutationCaught=${!mutatedAst.alphaEquivalent}), probes=${probes.probesRun} (${probes.findings.length} finding(s))`,
+      : `eval probes [${passed ? "PASS" : "FAIL"}]: probes=${probes.probesRun} (${probes.findings.length} finding(s))`,
   );
   return passed ? 0 : 2;
 }

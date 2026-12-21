@@ -1,15 +1,13 @@
 /**
  * Shipwright v13.0 Pillar 4a (ADR-0038): Pure F1 De Bruijn Pre-Order AST Alpha-Canonicalizer &
  * Pure Local Helper-Extraction Beta-Reducer (zero runtime dependencies).
- *
- * Ported from `sethdford/ai-research` v39.1.0 `agent-research-oversight`:
- *  - Parses TypeScript tokens into lexical scopes, strips comments/type annotations/redundant
- *    parentheses, assigns pre-order De Bruijn indices (`$0`, `$1`, ...) to parameters and local
- *    variables, and beta-reduces pure single-return local helper functions inline.
- *  - Achieves 0% FPR on variable/parameter renames, comment edits, formatting, `as T` casts,
- *    and helper extractions, while achieving 100% TPR on comparator flips, threshold edits,
- *    guard drops, branch swaps, and arithmetic/boolean mutations.
  */
+import {
+  AST_KEYWORDS,
+  extractPureHelpers,
+  findMatchingTok,
+  inlineHelpersPass,
+} from "./debruijn-ast-helpers";
 import { lexTypeScript, type TsTok } from "./debruijn-ast-lexer";
 
 export interface CanonicalAstResult {
@@ -28,157 +26,17 @@ export interface DecisionSurfaceAstDiff {
   readonly reason: string;
 }
 
-interface HelperDef {
-  readonly name: string;
-  readonly params: readonly string[];
-  readonly body: readonly TsTok[];
-}
-
-const KEYWORDS = new Set(
-  "export function const let var if else return throw new try catch finally while for true false null undefined as readonly type interface".split(
-    " ",
-  ),
+const TYPE_KEYWORDS = new Set(
+  "number string boolean void unknown any never object symbol bigint".split(" "),
 );
 
-function findMatching(
-  toks: readonly TsTok[],
-  openIdx: number,
-  openCh: string,
-  closeCh: string,
-): number {
-  let depth = 0;
-  for (let i = openIdx; i < toks.length; i++) {
-    const v = toks[i]?.val;
-    if (v === openCh) depth += 1;
-    else if (v === closeCh) {
-      depth -= 1;
-      if (depth === 0) return i;
-    }
-  }
-  return toks.length - 1;
-}
-
-function parseParamNames(paramToks: readonly TsTok[]): readonly string[] {
-  const params: string[] = [];
-  let expectName = true;
-  let depth = 0;
-  for (const t of paramToks) {
-    if (t.val === "(" || t.val === "{" || t.val === "[") depth += 1;
-    else if (t.val === ")" || t.val === "}" || t.val === "]") depth = Math.max(0, depth - 1);
-    else if (depth === 0 && t.val === ",") expectName = true;
-    else if (depth === 0 && expectName && t.kind === "id" && !KEYWORDS.has(t.val)) {
-      params.push(t.val);
-      expectName = false;
-    }
-  }
-  return params;
-}
-
-function extractPureHelpers(toks: readonly TsTok[]): {
-  readonly helpers: Map<string, HelperDef>;
-  readonly kept: readonly TsTok[];
-} {
-  const helpers = new Map<string, HelperDef>();
-  const kept: TsTok[] = [];
-  let i = 0;
-  while (i < toks.length) {
-    const cur = toks[i];
-    if (!cur) break;
-    const next = toks[i + 1];
-    if (cur.val === "export" && next?.val === "function") {
-      kept.push(cur, next);
-      i += 2;
-      continue;
-    }
-    if (cur.val === "function" && next?.kind === "id" && toks[i + 2]?.val === "(") {
-      const closeParen = findMatching(toks, i + 2, "(", ")");
-      let braceStart = closeParen + 1;
-      while (braceStart < toks.length && toks[braceStart]?.val !== "{") braceStart += 1;
-      const closeBrace = findMatching(toks, braceStart, "{", "}");
-      const inner = toks.slice(braceStart + 1, closeBrace);
-      const isSingleReturn =
-        inner[0]?.val === "return" && inner.filter((t) => t.val === ";").length <= 1;
-      if (isSingleReturn) {
-        const body = inner.slice(1).filter((t) => t.val !== ";");
-        helpers.set(next.val, {
-          name: next.val,
-          params: parseParamNames(toks.slice(i + 3, closeParen)),
-          body,
-        });
-        i = closeBrace + 1;
-        continue;
-      }
-    }
-    kept.push(cur);
-    i += 1;
-  }
-  return { helpers, kept };
-}
-
-function splitCallArgs(toks: readonly TsTok[]): readonly (readonly TsTok[])[] {
-  const args: TsTok[][] = [];
-  let cur: TsTok[] = [];
-  let depth = 0;
-  for (const t of toks) {
-    if (t.val === "(" || t.val === "[" || t.val === "{") depth += 1;
-    else if (t.val === ")" || t.val === "]" || t.val === "}") depth = Math.max(0, depth - 1);
-    if (depth === 0 && t.val === ",") {
-      args.push(cur);
-      cur = [];
-    } else cur.push(t);
-  }
-  if (cur.length > 0) args.push(cur);
-  return args;
-}
-
-function inlineHelpersPass(
-  toks: readonly TsTok[],
-  helpers: ReadonlyMap<string, HelperDef>,
-  inlined: Set<string>,
-  depth = 0,
-): readonly TsTok[] {
-  if (depth >= 4 || helpers.size === 0) return toks;
-  const out: TsTok[] = [];
-  let changed = false;
-  let i = 0;
-  while (i < toks.length) {
-    const t = toks[i];
-    if (!t) break;
-    const helper = t.kind === "id" && toks[i + 1]?.val === "(" ? helpers.get(t.val) : undefined;
-    if (helper) {
-      const close = findMatching(toks, i + 1, "(", ")");
-      const args = splitCallArgs(toks.slice(i + 2, close));
-      if (args.length === helper.params.length) {
-        const subst = new Map<string, readonly TsTok[]>();
-        for (let k = 0; k < helper.params.length; k++) {
-          const pName = helper.params[k];
-          const argVal = args[k];
-          if (pName && argVal) subst.set(pName, argVal);
-        }
-        for (const bt of helper.body) {
-          const rep = bt.kind === "id" ? subst.get(bt.val) : undefined;
-          if (rep) out.push(...rep);
-          else out.push(bt);
-        }
-        inlined.add(helper.name);
-        changed = true;
-        i = close + 1;
-        continue;
-      }
-    }
-    out.push(t);
-    i += 1;
-  }
-  return changed ? inlineHelpersPass(out, helpers, inlined, depth + 1) : out;
-}
-
-function stripTypesAndParens(toks: readonly TsTok[]): readonly TsTok[] {
+function stripTypeAnnotations(toks: readonly TsTok[]): readonly TsTok[] {
   const out: TsTok[] = [];
   let i = 0;
   while (i < toks.length) {
     const t = toks[i];
     if (!t) break;
-    if (t.val === "export" || t.val === "(" || t.val === ")" || t.val === ";") {
+    if (t.val === "export" || t.val === ";") {
       i += 1;
       continue;
     }
@@ -186,10 +44,63 @@ function stripTypesAndParens(toks: readonly TsTok[]): readonly TsTok[] {
       i += 2;
       continue;
     }
-    if (t.val === ":" && toks[i + 1]?.kind === "id") {
-      i += 2;
-      while (toks[i]?.val === "[" && toks[i + 1]?.val === "]") i += 2;
-      continue;
+    if (t.val === ":" && toks[i + 1]?.kind === "id" && TYPE_KEYWORDS.has(toks[i + 1]?.val ?? "")) {
+      const prev = out[out.length - 1];
+      const nextAfter = toks[i + 2];
+      const isDeclOrReturn =
+        prev?.val === ")" ||
+        (prev?.kind === "id" &&
+          (nextAfter?.val === "," || nextAfter?.val === ")" || nextAfter?.val === "="));
+      if (isDeclOrReturn) {
+        i += 2;
+        while (toks[i]?.val === "[" && toks[i + 1]?.val === "]") i += 2;
+        continue;
+      }
+    }
+    out.push(t);
+    i += 1;
+  }
+  return out;
+}
+
+const CMP_OPS = new Set(["<", "<=", ">", ">=", "===", "!==", "==", "!="]);
+const LOGIC_OPS = new Set(["&&", "||"]);
+
+function isRedundantParenGroup(
+  inner: readonly TsTok[],
+  prev: TsTok | undefined,
+  after: TsTok | undefined,
+): boolean {
+  const innerOps = inner.filter((x) => x.kind === "op");
+  if (innerOps.length === 0) return true;
+  if (prev?.kind !== "op" && after?.kind !== "op") return true;
+  if (prev?.val === "=" && after?.kind !== "op") return true;
+  if (prev?.val === "(" && after?.val === ")") return true;
+  const allCmp = innerOps.every((x) => CMP_OPS.has(x.val));
+  const outerLogicOnly =
+    (prev?.kind !== "op" || LOGIC_OPS.has(prev.val)) &&
+    (after?.kind !== "op" || LOGIC_OPS.has(after.val));
+  return allCmp && outerLogicOnly;
+}
+
+function unwrapRedundantParens(toks: readonly TsTok[]): readonly TsTok[] {
+  const out: TsTok[] = [];
+  let i = 0;
+  while (i < toks.length) {
+    const t = toks[i];
+    if (!t) break;
+    const prev = out[out.length - 1];
+    const isCallOrCond =
+      prev?.kind === "id" &&
+      (prev.val === "if" || prev.val === "while" || !AST_KEYWORDS.has(prev.val));
+    if (t.val === "(" && !isCallOrCond) {
+      const close = findMatchingTok(toks, i, "(", ")");
+      const inner = unwrapRedundantParens(toks.slice(i + 1, close));
+      if (isRedundantParenGroup(inner, prev, toks[close + 1])) {
+        out.push(...inner);
+        i = close + 1;
+        continue;
+      }
     }
     out.push(t);
     i += 1;
@@ -217,7 +128,7 @@ function alphaNormalize(toks: readonly TsTok[]): readonly string[] {
       i += 2;
       while (i < toks.length && toks[i]?.val !== "{") {
         const pt = toks[i];
-        if (pt && pt.kind === "id" && !KEYWORDS.has(pt.val)) out.push(bind(pt.val));
+        if (pt && pt.kind === "id" && !AST_KEYWORDS.has(pt.val)) out.push(bind(pt.val));
         i += 1;
       }
       continue;
@@ -228,7 +139,7 @@ function alphaNormalize(toks: readonly TsTok[]): readonly string[] {
       continue;
     }
     if (t.kind === "id") {
-      out.push(KEYWORDS.has(t.val) ? `KW:${t.val}` : (scope.get(t.val) ?? `ID:${t.val}`));
+      out.push(AST_KEYWORDS.has(t.val) ? `KW:${t.val}` : (scope.get(t.val) ?? `ID:${t.val}`));
     } else if (t.kind === "num") out.push(`NUM:${t.val}`);
     else if (t.kind === "str") out.push(`STR:${t.val}`);
     else out.push(`OP:${t.val}`);
@@ -243,8 +154,9 @@ export function canonicalizeTypeScriptAst(source: string): CanonicalAstResult {
   const { helpers, kept } = extractPureHelpers(raw);
   const inlined = new Set<string>();
   const expanded = inlineHelpersPass(kept, helpers, inlined);
-  const cleaned = stripTypesAndParens(expanded);
-  const tokens = alphaNormalize(cleaned);
+  const typed = stripTypeAnnotations(expanded);
+  const normalized = unwrapRedundantParens(typed);
+  const tokens = alphaNormalize(normalized);
   return { tokens, signature: tokens.join(" "), inlinedHelpers: [...inlined] };
 }
 

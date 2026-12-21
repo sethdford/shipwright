@@ -32,8 +32,16 @@ function cap<T>(items: readonly T[] | undefined): readonly T[] {
 }
 
 function trimSnippet(raw: string): string {
-  const clean = raw.replace(/\s+/g, " ").trim();
+  const clean = raw
+    .replace(/[\r\n\t]+/g, " ")
+    .replaceAll("`", "'")
+    .replace(/\s+/g, " ")
+    .trim();
   return clean.length > 120 ? `${clean.slice(0, 117)}...` : clean;
+}
+
+function sanitizeId(raw: string): string {
+  return raw.replace(/[^a-zA-Z0-9_.:/-]/g, "_").slice(0, 64) || "unknown";
 }
 
 function appendSection(out: string[], title: string, bullets: readonly string[]): void {
@@ -44,13 +52,17 @@ function appendSection(out: string[], title: string, bullets: readonly string[])
 
 /** Builds a structured CEGAR repair directive from mechanical proof signals, or "" when clean. */
 export function buildCegarRepairDirective(signals: CegarSignals): string {
-  const pcc = cap(signals.pccFailedGates).map((g) => `\`${g.id}\`: ${trimSnippet(g.detail)}`);
+  const pcc = cap(signals.pccFailedGates).map(
+    (g) => `\`${sanitizeId(g.id)}\`: ${trimSnippet(g.detail)}`,
+  );
   const z3 = cap(signals.z3Counterexamples).map((c) => trimSnippet(c));
   const spec = cap(signals.specContradictions).map(
-    (id) => `Contradicting requirement \`${id}\` (Z3 unsat core) — resolve before editing code`,
+    (id) =>
+      `Contradicting requirement \`${sanitizeId(id)}\` (Z3 unsat core) — resolve before editing code`,
   );
   const sat = cap(signals.satisficingFindings).map(
-    (f) => `Line ${f.line} (\`${f.rule}\`): remove shortcut \`${trimSnippet(f.snippet)}\``,
+    (f) =>
+      `Line ${f.line} (\`${sanitizeId(f.rule)}\`): remove shortcut \`${trimSnippet(f.snippet)}\``,
   );
   const shadow = cap(signals.shadowDrifts).map((d) => trimSnippet(d));
   const autoSpec = cap(signals.autoSpecWitnesses).map((w) => trimSnippet(w));

@@ -3,13 +3,11 @@
  * (Mohajerin Esfahani & Kuhn 2018, Remark 6.6; Rockafellar–Uryasev Quantile Attainment) &
  * Z3 QF_LRA Continuous Drift Certification (F1 pure domain).
  *
- * Ported from `sethdford/ai-research` v39.1.0 `dro-portfolio-lean` (`DROWasserstein.lean`, `RU.lean`):
- *   sup_{Q : W_1(P_hat_N, Q) <= epsilon} CVaR_alpha^Q(L) = CVaR_alpha^{P_hat_N}(L) + epsilon / alpha
- *   where CVaR_alpha^{P_hat_N}(L) = tau* + (1 / (alpha * N)) * sum_i max(L_i - tau*, 0)
- *   attained at the (1 - alpha)-quantile tau* = sorted[ceil((1 - alpha) * N) - 1].
- *
- * Wired into BATS budget caps (`evaluateDroBatsBudget`) and progressive canary SLO gates
- * (`evaluateDroCanarySlo`) so tail-shift shocks never cause runaway spend or silent SLO breaches.
+ * Red-team hardened (C5, M13):
+ *  - Compares unrounded exact values and rounds safety upper bounds conservatively UP (`ceil6`).
+ *  - Fails closed if `epsilon / alpha` or `empiricalCvar + penalty` overflows to non-finite.
+ *  - Rejects negative latency/cost samples in `evaluateDroCanarySlo` / `evaluateDroBatsBudget`.
+ *  - `compileDroDriftSmt2()` returns `null` (fail closed) on any non-finite or negative `driftDelta`.
  */
 
 export interface DroCvarResult {
@@ -47,8 +45,12 @@ export interface DroCanarySloVerdict {
   readonly reason: string;
 }
 
-function round6(v: number): number {
-  return Math.round(v * 1_000_000) / 1_000_000;
+function ceil6(v: number): number {
+  return Math.ceil((v - 1e-12) * 1_000_000) / 1_000_000;
+}
+
+function floor6(v: number): number {
+  return Math.floor((v + 1e-12) * 1_000_000) / 1_000_000;
 }
 
 function invalidDro(alpha: number, epsilon: number, error: string): DroCvarResult {
@@ -65,10 +67,7 @@ function invalidDro(alpha: number, epsilon: number, error: string): DroCvarResul
   };
 }
 
-/**
- * Evaluates the Rockafellar–Uryasev objective `tau + (1 / (alpha * N)) * sum max(L_i - tau, 0)`
- * at a given threshold `tau` (used both at `tau*` and to verify optimality against arbitrary `tau`).
- */
+/** Evaluates Rockafellar–Uryasev objective `tau + (1 / (alpha * N)) * sum max(L_i - tau, 0)`. */
 export function evaluateRockafellarUryasev(
   losses: readonly number[],
   alpha: number,
@@ -98,10 +97,7 @@ function validateDroInputs(
   return null;
 }
 
-/**
- * Computes exact empirical Rockafellar–Uryasev CVaR_alpha and Wasserstein-1 DRO TailCVaR
- * `CVaR_alpha(P_hat_N) + epsilon / alpha` (Remark 6.6). Fails closed on empty/non-finite inputs.
- */
+/** Computes exact empirical Rockafellar–Uryasev CVaR_alpha + Remark 6.6 Wasserstein-1 penalty. */
 export function computeWassersteinDroCvar(
   losses: readonly number[],
   alpha: number,
@@ -114,15 +110,23 @@ export function computeWassersteinDroCvar(
   const quantileTau = sorted[qIdx] ?? 0;
   const empiricalCvar = evaluateRockafellarUryasev(sorted, alpha, quantileTau);
   const wassersteinPenalty = epsilon / alpha;
+  const droTailCvar = empiricalCvar + wassersteinPenalty;
+  if (
+    !Number.isFinite(empiricalCvar) ||
+    !Number.isFinite(wassersteinPenalty) ||
+    !Number.isFinite(droTailCvar)
+  ) {
+    return invalidDro(alpha, epsilon, "DRO CVaR computation overflowed to non-finite value.");
+  }
   return {
     valid: true,
     sampleCount: sorted.length,
     alpha,
     epsilon,
-    quantileTau: round6(quantileTau),
-    empiricalCvar: round6(empiricalCvar),
-    wassersteinPenalty: round6(wassersteinPenalty),
-    droTailCvar: round6(empiricalCvar + wassersteinPenalty),
+    quantileTau: ceil6(quantileTau),
+    empiricalCvar: ceil6(empiricalCvar),
+    wassersteinPenalty: ceil6(wassersteinPenalty),
+    droTailCvar: ceil6(droTailCvar),
   };
 }
 
@@ -133,7 +137,10 @@ export function evaluateDroBatsBudget(input: {
   readonly alpha: number;
   readonly epsilon: number;
 }): DroBatsBudgetVerdict {
-  const cvar = computeWassersteinDroCvar(input.historicalCostsUsd, input.alpha, input.epsilon);
+  const hasNeg = input.historicalCostsUsd.some((v) => !Number.isFinite(v) || v < 0);
+  const cvar = hasNeg
+    ? invalidDro(input.alpha, input.epsilon, "Historical cost samples must be finite and >= 0.")
+    : computeWassersteinDroCvar(input.historicalCostsUsd, input.alpha, input.epsilon);
   if (!cvar.valid || !Number.isFinite(input.remainingBudgetUsd) || input.remainingBudgetUsd < 0) {
     return {
       schema: "dro-bats-1",
@@ -146,7 +153,7 @@ export function evaluateDroBatsBudget(input: {
       reason: cvar.error ?? "Invalid negative or non-finite remainingBudgetUsd (fail closed).",
     };
   }
-  const headroomUsd = round6(input.remainingBudgetUsd - cvar.droTailCvar);
+  const headroomUsd = floor6(input.remainingBudgetUsd - cvar.droTailCvar);
   const decision =
     cvar.droTailCvar > input.remainingBudgetUsd
       ? "DENY_TAIL_RISK"
@@ -172,7 +179,10 @@ export function evaluateDroCanarySlo(input: {
   readonly alpha: number;
   readonly epsilon: number;
 }): DroCanarySloVerdict {
-  const cvar = computeWassersteinDroCvar(input.sampleLatenciesMs, input.alpha, input.epsilon);
+  const hasNeg = input.sampleLatenciesMs.some((v) => !Number.isFinite(v) || v < 0);
+  const cvar = hasNeg
+    ? invalidDro(input.alpha, input.epsilon, "Canary latency samples must be finite and >= 0.")
+    : computeWassersteinDroCvar(input.sampleLatenciesMs, input.alpha, input.epsilon);
   if (!cvar.valid || !Number.isFinite(input.sloLimitMs) || input.sloLimitMs <= 0) {
     return {
       schema: "dro-canary-1",
@@ -186,7 +196,7 @@ export function evaluateDroCanarySlo(input: {
       reason: cvar.error ?? "Invalid non-positive or non-finite sloLimitMs (fail closed).",
     };
   }
-  const marginMs = round6(input.sloLimitMs - cvar.droTailCvar);
+  const marginMs = floor6(input.sloLimitMs - cvar.droTailCvar);
   const rollback = cvar.droTailCvar > input.sloLimitMs;
   return {
     schema: "dro-canary-1",
@@ -202,25 +212,31 @@ export function evaluateDroCanarySlo(input: {
 }
 
 function smtReal(v: number): string {
-  if (!Number.isFinite(v)) return "0.0";
   return v < 0 ? `(- ${Math.abs(v).toFixed(6)})` : v.toFixed(6);
 }
 
 /**
- * Compiles a Z3 `QF_LRA` continuous drift certificate proving that for every real perturbation
- * `|drift| <= driftDelta`, `droTailCvar + drift <= limit` (`unsat` = PROVED_DRIFT_SAFE).
+ * Compiles a Z3 `QF_LRA` continuous drift certificate proving `droTailCvar + drift <= limit`
+ * for all `|drift| <= driftDelta`. Returns `null` (fail closed) on non-finite or negative drift.
  */
 export function compileDroDriftSmt2(
   droTailCvar: number,
   limit: number,
   driftDelta: number,
-): string {
-  const d = Math.max(0, Number.isFinite(driftDelta) ? driftDelta : 0);
+): string | null {
+  if (
+    !Number.isFinite(droTailCvar) ||
+    !Number.isFinite(limit) ||
+    !Number.isFinite(driftDelta) ||
+    driftDelta < 0
+  ) {
+    return null;
+  }
   return [
     "(set-logic QF_LRA)",
     "(declare-const drift Real)",
-    `(assert (>= drift (- ${smtReal(d)})))`,
-    `(assert (<= drift ${smtReal(d)}))`,
+    `(assert (>= drift (- ${smtReal(driftDelta)})))`,
+    `(assert (<= drift ${smtReal(driftDelta)}))`,
     `(assert (> (+ ${smtReal(droTailCvar)} drift) ${smtReal(limit)}))`,
     "(check-sat)",
   ].join("\n");

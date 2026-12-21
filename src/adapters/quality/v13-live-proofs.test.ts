@@ -102,7 +102,9 @@ describe("v13.0 live formal proofs (non-mocked Z3 & Rust dual-kernel)", () => {
       epsilon: 10,
     });
     expect(safe.rollback).toBe(false);
-    expect(await runRealZ3(compileDroDriftSmt2(safe.droTailLatencyMs, 250, 10))).toBe("unsat");
+    const safeSmt = compileDroDriftSmt2(safe.droTailLatencyMs, 250, 10);
+    expect(safeSmt).not.toBeNull();
+    expect(await runRealZ3(safeSmt ?? "")).toBe("unsat");
 
     const edge = evaluateDroCanarySlo({
       sampleLatenciesMs: [120, 140, 160, 180, 195],
@@ -110,8 +112,11 @@ describe("v13.0 live formal proofs (non-mocked Z3 & Rust dual-kernel)", () => {
       alpha: 0.2,
       epsilon: 10,
     });
-    // droTailLatencyMs = 195 + 50 = 245ms -> within 250ms, but +-10ms continuous drift breaches 250ms!
     expect(edge.rollback).toBe(false);
-    expect(await runRealZ3(compileDroDriftSmt2(edge.droTailLatencyMs, 250, 10))).toBe("sat");
+    const edgeSmt = compileDroDriftSmt2(edge.droTailLatencyMs, 250, 10);
+    expect(edgeSmt).not.toBeNull();
+    expect(await runRealZ3(edgeSmt ?? "")).toBe("sat");
+    expect(compileDroDriftSmt2(Number.POSITIVE_INFINITY, 250, 5)).toBeNull();
+    expect(compileDroDriftSmt2(100, 250, -5)).toBeNull();
   });
 });
