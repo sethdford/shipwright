@@ -1142,22 +1142,9 @@ pipeline_start() {
         if [[ -x "$SCRIPT_DIR/sw-memory.sh" ]]; then
             bash "$SCRIPT_DIR/sw-memory.sh" capture "$STATE_FILE" "$ARTIFACTS_DIR" 2>/dev/null || true
         fi
-        # Record RL episode for cross-session learning (Phase 7)
-        if type rl_record_from_pipeline >/dev/null 2>&1; then
-            rl_record_from_pipeline true "$((SELF_HEAL_COUNT + 1))" "${total_cost:-0}" \
-                "${INTELLIGENCE_LANGUAGE:-}" "${INTELLIGENCE_COMPLEXITY:-}" \
-                "${INTELLIGENCE_ISSUE_TYPE:-}" "[]" "[]" 2>/dev/null || true
-        fi
-        # Autoresearch RL Phase 8: aggregate rewards, update bandits, learn policy
-        if type reward_aggregate_pipeline >/dev/null 2>&1; then
-            reward_aggregate_pipeline "${PIPELINE_JOB_ID:-$$}" "${INTELLIGENCE_LANGUAGE:-unknown}" "${INTELLIGENCE_COMPLEXITY:-medium}" 2>/dev/null || true
-        fi
         # Track memory effectiveness — close the feedback loop on injected memories
         if type memeff_on_pipeline_complete >/dev/null 2>&1; then
             memeff_on_pipeline_complete "${PIPELINE_JOB_ID:-$$}" "success" "" 2>/dev/null || true
-        fi
-        if type policy_learn_from_history >/dev/null 2>&1; then
-            policy_learn_from_history 2>/dev/null || true
         fi
         # Update memory baselines with successful run metrics
         if type memory_update_metrics >/dev/null 2>&1; then
@@ -1229,22 +1216,9 @@ pipeline_start() {
             bash "$SCRIPT_DIR/sw" recruit ingest-pipeline 1 2>/dev/null || true
         fi
 
-        # Record RL episode for cross-session learning (Phase 7 — failure case)
-        if type rl_record_from_pipeline >/dev/null 2>&1; then
-            rl_record_from_pipeline false "$((SELF_HEAL_COUNT + 1))" "${total_cost:-0}" \
-                "${INTELLIGENCE_LANGUAGE:-}" "${INTELLIGENCE_COMPLEXITY:-}" \
-                "${INTELLIGENCE_ISSUE_TYPE:-}" "[]" "[]" 2>/dev/null || true
-        fi
-        # Autoresearch RL Phase 8: aggregate rewards, update bandits, learn policy (failure case)
-        if type reward_aggregate_pipeline >/dev/null 2>&1; then
-            reward_aggregate_pipeline "${PIPELINE_JOB_ID:-$$}" "${INTELLIGENCE_LANGUAGE:-unknown}" "${INTELLIGENCE_COMPLEXITY:-medium}" 2>/dev/null || true
-        fi
         # Track memory effectiveness — close the feedback loop on injected memories (failure case)
         if type memeff_on_pipeline_complete >/dev/null 2>&1; then
             memeff_on_pipeline_complete "${PIPELINE_JOB_ID:-$$}" "failure" "${CURRENT_STAGE_ID:-unknown}" 2>/dev/null || true
-        fi
-        if type policy_learn_from_history >/dev/null 2>&1; then
-            policy_learn_from_history 2>/dev/null || true
         fi
 
         # Capture failure learnings to memory
