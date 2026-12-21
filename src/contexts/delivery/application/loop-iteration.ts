@@ -228,3 +228,12 @@ export async function executeLoopIteration(
   });
   return ok({ ...res, completedSignal: hasCompletionSignal(res.outputText), secretLeaks });
 }
+
+/** One line on what the agent returned, so a failed build shows why (#9060: 3 silent iterations). */
+export function agentLine(iter: {
+  readonly exitCode: number;
+  readonly outputText: string;
+}): string {
+  const text = iter.outputText.replace(/\s+/g, " ").trim().slice(0, 300) || "(no output)";
+  return `  Agent: ${iter.exitCode === 0 ? "ok" : "error"} — ${text}`;
+}

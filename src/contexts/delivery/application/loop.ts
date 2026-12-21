@@ -12,7 +12,12 @@ import {
 import { renderLoopStateMarkdown } from "../domain/loop-state";
 import type { IterationSnapshot } from "../domain/progress";
 import type { LoopPorts } from "../loop-ports";
-import { executeLoopIteration, type IterationResult, runLoopTestGate } from "./loop-iteration";
+import {
+  agentLine,
+  executeLoopIteration,
+  type IterationResult,
+  runLoopTestGate,
+} from "./loop-iteration";
 import { journalTestGateAndProgress } from "./loop-progress";
 import { acquireLoopLease, LOOP_LEASE_MS, prepareLoopRun } from "./loop-session";
 
@@ -144,8 +149,8 @@ async function finishIteration(
   ctx: LoopContext,
 ): Promise<LoopRunState> {
   ctx.recentLogs.push(iter.outputText);
-  // Measured from the loop's start commit: the builder may `git commit`, and a diff against HEAD
-  // then reads committed work as no progress, which tripped the stuckness breaker (#9060).
+  ctx.emit(agentLine(iter));
+  // From the loop's start commit: the builder may commit, and HEAD then hid its work (#9060).
   const base = prev.loopStartCommit || undefined;
   const [insertions, diffHash] = await Promise.all([
     ctx.ports.git.diffStatInsertions(ctx.repoRoot, base),

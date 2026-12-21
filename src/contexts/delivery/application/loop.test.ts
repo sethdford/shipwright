@@ -6,6 +6,7 @@ import { createInMemoryDurability } from "../../../testing/in-memory-durability"
 import { parseLoopArgs } from "../domain/loop-args";
 import type { LoopGitPort, LoopPorts, TextArtifactStore } from "../loop-ports";
 import { runLoop } from "./loop";
+import { agentLine } from "./loop-iteration";
 
 function makeStore(initial: Record<string, string> = {}): {
   store: TextArtifactStore;
@@ -173,6 +174,17 @@ describe("runLoop (durable)", () => {
     expect(res.ok).toBe(true);
     expect(diffBases.length).toBeGreaterThanOrEqual(3);
     expect(new Set(diffBases)).toEqual(new Set(["deadbeef00000000000000000000000000000000"]));
+  });
+
+  test("prints what the agent returned each iteration, error text included (#9060)", async () => {
+    const { ports } = makePorts({ responses: ["Implemented feature.\nLOOP_COMPLETE"] });
+    const out: string[] = [];
+    await runLoop(mustParse(["Add widget", "--test-cmd", "bun test"]), ports, (l) => out.push(l));
+    expect(out).toContain("  Agent: ok — Implemented feature. LOOP_COMPLETE");
+    expect(agentLine({ exitCode: 1, outputText: "reached max turns" })).toBe(
+      "  Agent: error — reached max turns",
+    );
+    expect(agentLine({ exitCode: 1, outputText: "" })).toBe("  Agent: error — (no output)");
   });
 
   test("recovers from test failure on iteration 1 and succeeds on iteration 2", async () => {

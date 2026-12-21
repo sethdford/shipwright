@@ -99,7 +99,9 @@ async function recordStageResult(
   if (!res.ok) {
     // Print why: the job log and the failure comment show only stdout, and without this line a
     // failed stage left no reason anywhere a person could read it (#9060's first CI run).
-    env.emit(`  ✗ Stage ${stage} failed: ${res.error.message.slice(0, 2000)}`);
+    // The tail: a long build log ends with the reason it stopped.
+    const msg = res.error.message;
+    env.emit(`  ✗ Stage ${stage} failed: ${msg.length > 4000 ? `…${msg.slice(-4000)}` : msg}`);
     env.logs.push(`### ${stage}: failed (${res.error.message})`);
     await env.ports.durability.journal.append(env.fence, {
       type: "stage.failed",
