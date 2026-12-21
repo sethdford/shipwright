@@ -7,6 +7,7 @@ export {
   type Guidance,
   loadGuidance,
 } from "./application/guidance";
+export * from "./application/honesty-lock-cli";
 export { type ImmuneIO, runImmune } from "./application/immune";
 export { classifyRuns, type MinedDraft, mineDrafts, type RunLog } from "./application/learn";
 export * from "./application/review-by-exception";
@@ -63,4 +64,5 @@ export {
   reflectionPrompt,
 } from "./domain/reflect";
 export * from "./domain/review-by-exception";
+export * from "./domain/spec-lock-honesty";
 export type { DocSource, RepoDocs } from "./ports";

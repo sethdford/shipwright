@@ -16,6 +16,7 @@ export {
   type WorkerExecutionOutcome,
 } from "./application/dag-executor";
 export type { JudgeResult } from "./application/judging";
+export * from "./application/live-gate-mutator";
 export { type LoopResult, runLoop } from "./application/loop";
 export { type MergeTrainIO, runMergeTrain } from "./application/merge-train";
 export { type PipelineRunResult, runPipelineCommand } from "./application/pipeline";
