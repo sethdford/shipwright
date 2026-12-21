@@ -23,6 +23,7 @@ export {
   type RatchetReport,
   summarizeEval,
 } from "./application/eval";
+export * from "./application/eval-mine";
 export { runEvidence } from "./application/evidence";
 export type { EvidenceIO } from "./application/evidence-collectors";
 export * from "./application/fuzz";
@@ -96,6 +97,7 @@ export {
 } from "./domain/code-survival";
 export { headerPath } from "./domain/diff-paths";
 export * from "./domain/diff-verify";
+export * from "./domain/eval-miner";
 export { type EvalResults, type EvalRun, parseEvalResults, scoreRuns } from "./domain/eval-results";
 export * from "./domain/evidence";
 export {

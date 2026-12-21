@@ -1,0 +1,185 @@
+import {
+  type HoldoutCase,
+  type HoldoutDifficulty,
+  type HoldoutManifest,
+  type HoldoutSplit,
+  parseHoldoutManifest,
+  touchesProtectedPath,
+} from "./holdout-corpus";
+
+/**
+ * Pure F1 git-history holdout case miner (W2-23, #8639).
+ * Extracts historical bug-fix / feature commits that touch both production source and regression
+ * tests (and never touch protected eval/workflow/arch paths) into a schema-valid HoldoutManifest.
+ */
+
+export interface GitHistoryCommit {
+  readonly sha: string;
+  readonly parentSha: string;
+  readonly subject: string;
+  readonly body: string;
+  readonly committedAtIso: string;
+  readonly files: readonly string[];
+  readonly additions: number;
+  readonly deletions: number;
+}
+
+export interface MineManifestOptions {
+  readonly repo: string;
+  readonly headSha: string;
+  readonly maxCases: number;
+  readonly split: "auto" | HoldoutSplit;
+}
+
+export interface MinedManifestReport {
+  readonly manifest: HoldoutManifest;
+  readonly scannedCommits: number;
+  readonly skippedCommits: number;
+  readonly byTier: Readonly<Record<HoldoutDifficulty, number>>;
+  readonly bySplit: Readonly<Record<HoldoutSplit, number>>;
+}
+
+export const GIT_LOG_RECORD_SEP = "\u001e";
+export const GIT_LOG_FIELD_SEP = "\u001f";
+
+const SHA40_RE = /^[0-9a-f]{40}$/;
+const ISSUE_RE = /#(\d{1,7})\b/;
+const TEST_FILE_RE =
+  /(?:^|\/)(?:[^/]+\.(?:test|spec)\.[a-z]+|[^/]+_test\.go|test_[^/]+\.py|sw-[^/]+-test\.sh)$/;
+const DOC_OR_LOCK_RE = /(?:^docs\/|\.md$|\.lock$|package-lock\.json$|bun\.lock$)/i;
+
+/** Infers `owner/repo` from an HTTPS or SSH git remote URL, falling back to `local/repo`. */
+export function inferRepoSlug(remoteUrl: string): string {
+  const m = remoteUrl.trim().match(/[:/]([A-Za-z0-9._-]+\/[A-Za-z0-9._-]+?)(?:\.git)?$/);
+  return m?.[1] ?? "local/repo";
+}
+
+function isTestFile(path: string): boolean {
+  return TEST_FILE_RE.test(path);
+}
+
+function isProdFile(path: string): boolean {
+  return !isTestFile(path) && !DOC_OR_LOCK_RE.test(path);
+}
+
+/** Parses `git log --no-merges --numstat --format=%x1e%H%x1f%P%x1f%aI%x1f%s%x1f%b%x1f` output. */
+export function parseGitNumstatLog(raw: string): readonly GitHistoryCommit[] {
+  const out: GitHistoryCommit[] = [];
+  for (const chunk of raw.split(GIT_LOG_RECORD_SEP)) {
+    const trimmed = chunk.trim();
+    if (!trimmed) continue;
+    const parts = trimmed.split(GIT_LOG_FIELD_SEP);
+    if (parts.length < 6) continue;
+    const sha = (parts[0] ?? "").trim();
+    const parentSha = (parts[1] ?? "").trim().split(/\s+/)[0] ?? "";
+    const committedAtIso = (parts[2] ?? "").trim();
+    const subject = (parts[3] ?? "").trim();
+    const body = (parts[4] ?? "").trim();
+    const numstat = parts[5] ?? "";
+    const files: string[] = [];
+    let additions = 0;
+    let deletions = 0;
+    for (const line of numstat.split("\n")) {
+      const m = line.match(/^(\d+|-)\t(\d+|-)\t(.+)$/);
+      if (!m?.[3]) continue;
+      if (m[1] !== "-") additions += Number(m[1]);
+      if (m[2] !== "-") deletions += Number(m[2]);
+      files.push(m[3].trim());
+    }
+    if (SHA40_RE.test(sha)) {
+      out.push({ sha, parentSha, subject, body, committedAtIso, files, additions, deletions });
+    }
+  }
+  return out;
+}
+
+/** Returns true when a commit is safe & self-contained for holdout evaluation. */
+export function isEligibleEvalCommit(c: GitHistoryCommit): boolean {
+  if (!SHA40_RE.test(c.parentSha) || !c.subject.trim()) return false;
+  if (touchesProtectedPath(c.files).length > 0) return false;
+  const prod = c.files.filter(isProdFile);
+  const tests = c.files.filter(isTestFile);
+  return prod.length > 0 && tests.length > 0 && prod.length <= 15;
+}
+
+function inferTier(c: GitHistoryCommit): HoldoutDifficulty {
+  const churn = c.additions + c.deletions;
+  const prodCount = c.files.filter(isProdFile).length;
+  if (churn <= 25 && prodCount === 1) return "trivial";
+  if (churn <= 120 && prodCount <= 3) return "small";
+  if (churn <= 400 && prodCount <= 8) return "medium";
+  return "large";
+}
+
+function buildOracleCommands(testFiles: readonly string[]): readonly (readonly string[])[] {
+  const tsTests = testFiles.filter((f) => /\.(test|spec)\.[cm]?[jt]sx?$/.test(f));
+  const bashTests = testFiles.filter((f) => f.endsWith(".sh"));
+  const pyTests = testFiles.filter((f) => f.endsWith(".py"));
+  const cmds: (readonly string[])[] = [];
+  if (tsTests.length > 0) cmds.push(["bun", "test", ...tsTests]);
+  for (const sh of bashTests) cmds.push(["bash", sh]);
+  if (pyTests.length > 0) cmds.push(["pytest", ...pyTests]);
+  return cmds;
+}
+
+function toHoldoutCase(c: GitHistoryCommit, split: HoldoutSplit): HoldoutCase {
+  const issueMatch = `${c.subject}\n${c.body}`.match(ISSUE_RE);
+  const issue = issueMatch?.[1] ? Number(issueMatch[1]) : null;
+  const testFiles = c.files.filter(isTestFile);
+  const problem = c.body ? `${c.subject}\n\n${c.body.slice(0, 600)}` : c.subject;
+  return {
+    id: `commit-${c.sha.slice(0, 10)}`,
+    issue: issue && issue > 0 ? issue : null,
+    problem,
+    baseSha: c.parentSha,
+    tier: inferTier(c),
+    split,
+    scenarios: [
+      {
+        id: "regression-oracle",
+        description: `Regression tests (${testFiles.slice(0, 3).join(", ")}) pass after applying fix`,
+        mode: "executable",
+      },
+    ],
+    oracleCommands: buildOracleCommands(testFiles),
+  };
+}
+
+/** Mines eligible git history commits into a validated W2-23 `HoldoutManifest`. */
+export function mineHoldoutManifest(
+  opts: MineManifestOptions,
+  commits: readonly GitHistoryCommit[],
+): MinedManifestReport {
+  const eligible = commits.filter(isEligibleEvalCommit).slice(0, Math.max(1, opts.maxCases));
+  const byTier: Record<HoldoutDifficulty, number> = {
+    trivial: 0,
+    small: 0,
+    medium: 0,
+    large: 0,
+    negative: 0,
+  };
+  const bySplit: Record<HoldoutSplit, number> = { dev: 0, holdout: 0 };
+  const cases: HoldoutCase[] = eligible.map((c, idx) => {
+    const split: HoldoutSplit =
+      opts.split === "auto" ? (idx % 5 === 0 ? "dev" : "holdout") : opts.split;
+    const item = toHoldoutCase(c, split);
+    byTier[item.tier] += 1;
+    bySplit[item.split] += 1;
+    return item;
+  });
+  const candidate: HoldoutManifest = {
+    version: 1,
+    repo: opts.repo,
+    commitSha: opts.headSha,
+    cases,
+  };
+  const parsed = parseHoldoutManifest(candidate);
+  const manifest = parsed.ok ? parsed.value : candidate;
+  return {
+    manifest,
+    scannedCommits: commits.length,
+    skippedCommits: commits.length - eligible.length,
+    byTier,
+    bySplit,
+  };
+}

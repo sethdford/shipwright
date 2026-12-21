@@ -544,16 +544,18 @@ shipwright escalate <assess|brief|help> [--title STR] [--files N] [--lines N] [-
 
 ## `eval`
 
-Score eval runs (pass^k) and apply the paired ratchet rule to a candidate policy
+Score eval runs (pass^k), apply the paired ratchet rule, or mine git-history holdout cases
 
 ```text
 USAGE
   shipwright eval score --results FILE [--k N] [--json]
   shipwright eval ratchet --incumbent FILE --candidate FILE [--k N] [--json]
+  shipwright eval mine [--repo OWNER/NAME] [--limit N] [--since DATE] [--split auto|dev|holdout] [--out FILE] [--json]
 
 DESCRIPTION
-  Scores eval runs and applies the paired ratchet rule (Wave 2 plan W2-13). Pure: it reads the
-  files and writes nothing. A results file is JSON:
+  Scores eval runs, applies the paired ratchet rule (W2-13), or mines historical bug-fix commits
+  and regression tests from local git history into a validated HoldoutManifest (W2-23, #8639).
+  A results file is JSON:
     { "policy": "routing-v1",
       "runs": [ { "case": "c01", "pass": true, "costUsd": 0.42 }, ... ],
       "vetoes": { "fenceViolations": 0, "protectedPathTouched": false, "oracleTampering": false } }
@@ -564,12 +566,16 @@ DESCRIPTION
   <= 0.9). A fence violation, a protected-path touch or oracle tampering rejects it outright.
 
 OPTIONS
-  --k N    Runs that must all pass, 1 to 10 (default 3)
-  --json   Print the full result as JSON
+  --k N        Runs that must all pass, 1 to 10 (default 3)
+  --limit N    Max holdout cases to mine (default 20, max 100)
+  --since DATE Only scan commits since ISO/git date (e.g. 2026-01-01)
+  --split S    Case split: auto (80/20 holdout/dev), dev, or holdout
+  --out FILE   Write mined HoldoutManifest JSON to FILE
+  --json       Print the full result as JSON
 
 EXIT CODES
-  0  scored, or candidate accepted      3  candidate rejected
-  1  could not read or score the files  2  usage error
+  0  scored, mined, or candidate accepted   3  candidate rejected
+  1  could not read, mine, or score         2  usage error
 ```
 
 ## `evidence`

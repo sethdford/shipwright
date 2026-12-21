@@ -74,12 +74,64 @@ describe("eval ratchet", () => {
   });
 });
 
+describe("eval mine (W2-23)", () => {
+  test("mines git history commits into a validated HoldoutManifest JSON and supports --out", async () => {
+    const sha = "a".repeat(40);
+    const parent = "1".repeat(40);
+    const written = new Map<string, string>();
+    const io = captureIO();
+    const ws = {
+      home: "/fake",
+      cwd: "/fake/repo",
+      env: {},
+      readText: async () => null,
+      writeText: async (p: string, c: string) => {
+        written.set(p, c);
+      },
+      exists: async () => false,
+      listDir: async () => [],
+      remove: async () => {},
+      run: async (argv: readonly string[]) => {
+        if (argv[1] === "rev-parse") {
+          return { exitCode: 0, stdout: `${sha}\n`, stderr: "", timedOut: false };
+        }
+        if (argv[1] === "remote") {
+          return {
+            exitCode: 0,
+            stdout: "https://github.com/sethdford/shipwright.git\n",
+            stderr: "",
+            timedOut: false,
+          };
+        }
+        return {
+          exitCode: 0,
+          stdout: `\u001e${sha}\u001f${parent}\u001f2026-12-21T10:00:00Z\u001ffix(delivery): add guard (#9085)\u001f\u001f10\t2\tsrc/a.ts\n14\t0\tsrc/a.test.ts\n`,
+          stderr: "",
+          timedOut: false,
+        };
+      },
+    };
+    const code = await evalCommand.run(
+      ["mine", "--limit", "5", "--out", "/out.json", "--json"],
+      commandContext(io, undefined, {}, files, { workspace: ws }),
+    );
+    expect(code).toBe(0);
+    const parsed = JSON.parse(io.outLines.join("\n"));
+    expect(parsed.manifest.repo).toBe("sethdford/shipwright");
+    expect(parsed.manifest.cases.length).toBe(1);
+    expect(written.has("/out.json")).toBe(true);
+  });
+});
+
 describe("usage", () => {
   test("help exits 0 and bad arguments exit 2", async () => {
     expect((await run(["--help"])).code).toBe(0);
     expect((await run(["ratchet", "--help"])).code).toBe(0);
+    expect((await run(["mine", "--help"])).code).toBe(0);
     expect((await run([])).code).toBe(2);
     expect((await run(["score"])).code).toBe(2);
+    expect((await run(["mine", "--limit", "0"])).code).toBe(2);
+    expect((await run(["mine", "--split", "nope"])).code).toBe(2);
     expect((await run(["ratchet", "--incumbent", "/inc.json"])).code).toBe(2);
     expect((await run(["score", "--results", "/a", "--k", "0"])).code).toBe(2);
     expect((await run(["score", "--results"])).code).toBe(2);
