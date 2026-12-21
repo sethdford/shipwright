@@ -7,6 +7,19 @@ Versioning follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ---
 
+## [11.0.0] — 2026-12-21
+
+Shipwright **11.0.0** advances from SE 3.0 into a **Self-Compiling, Verifier-Audited Autonomous Software Factory** (`ADR-0036`), shipping five late-December 2026 engines: **CVDP-Verified Verifier Soundness Auditing** (`shipwright eval audit`), **Neuro-Symbolic Workflow Crystallization & Drift-Guarded Exact Execution** (`shipwright optimize crystallize`), **Repo2Skill-Evo Silent Skill-Rot Detection** (`shipwright rules audit-skills`), **Agentic Symbolic Path Exploration with Live Z3 Witness Synthesis**, and **Cross-Attempt Shared-Blackboard Parallel Teams**.
+
+### Five v11.0 Self-Compiling & Verifier-Audited Pillars (`ADR-0036`)
+- **Pillar 1 — CVDP-Verified Verifier Soundness Auditor** (`arXiv:2612.29579`, [#9100](https://github.com/sethdford/shipwright/pull/9100)): audits test/holdout harnesses fail-closed (`shipwright eval audit`) for vacuous assertions, skipped tests, empty catches, zero-assertion suites, missing negative-path checks, and surviving synthetic mutants (`generateSyntheticMutants`), exiting `3` on unsound verifiers.
+- **Pillar 2 — Neuro-Symbolic Workflow Crystallizer & Advise-Execute-Verify Drift Gate** (`arXiv:2610.33876` + `arXiv:2612.23805`, [#9101](https://github.com/sethdford/shipwright/pull/9101)): `shipwright optimize crystallize` compiles recurring high-reliability trajectories (`support >= 3`, `successRate >= 0.90`) into 0-token deterministic TypeScript playbooks (`--emit-ts`) guarded by precondition and failure-streak drift detection.
+- **Pillar 3 — Repo2Skill-Evo Silent Skill-Rot Detector** (`arXiv:2608.21964`, [#9102](https://github.com/sethdford/shipwright/pull/9102)): `shipwright rules audit-skills` parses `.claude/skills/*/SKILL.md` for concrete file paths, `bun run` scripts, and `shipwright` CLI references, validating them against live repo truth with freshness scores and line-numbered repair hints.
+- **Pillar 4 — Agentic Symbolic Path Explorer** (`arXiv:2611.15596`, [#9103](https://github.com/sethdford/shipwright/pull/9103)): extracts TypeScript `if (...)` guards into `QF_LIA` SMT-LIB2 path constraints negating prior guards, solves concrete witnesses via real `z3 -in` to hit deep nested branches on run 1, and synthesizes minimal `bun:test` regression snippets.
+- **Pillar 5 — Cross-Attempt Shared-Blackboard Parallel Teams** (`arXiv:2611.09798` + `arXiv:2604.03632`, [#9104](https://github.com/sethdford/shipwright/pull/9104)): wired `SharedBlackboard` live into adaptive tournament attempts (`attempts.ts`, `adaptive.ts`) so verified dead-ends, localized files, and witnesses compound across attempts instead of repeating failing traps.
+
+---
+
 ## [10.0.0] — 2026-12-21
 
 Shipwright **10.0.0 (SE 3.0)** upgrades the autonomous software factory with **five late-2026 formally verified mediation, provenance-memory, proof-repair, rule-evolution, and semantic-merge engines** (`ADR-0035`), ships the **W2-22 closed-loop isolated worktree eval runner** (`shipwright eval run`, proved live at 100.0% `pass^1`), retires Wave-6 legacy bash scripts (`80/100 bash-deleted`, `-5,251` LOC), adds CI workflow concurrency hygiene, and fixes the live production pipeline progress-marker watchdog.
