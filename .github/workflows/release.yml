@@ -44,12 +44,22 @@ jobs:
       - name: Build release artifacts
         run: bash scripts/build-release.sh
 
+      - name: Build and ELF64-audit zero-crate Rust TCB binaries
+        run: |
+          for crate in dual-kernel-rs binary-verifier-rs sandbox-rs tcb-kernel-rs; do
+            cargo build --release --manifest-path "native/${crate}/Cargo.toml"
+            cp "native/${crate}/target/release/${crate}" "dist/shipwright-${crate}-linux-x64"
+          done
+          native/binary-verifier-rs/target/release/binary-verifier-rs --self-test
+          native/binary-verifier-rs/target/release/binary-verifier-rs --audit dist/shipwright-tcb-kernel-rs-linux-x64 --forbid-raw-syscalls
+          native/binary-verifier-rs/target/release/binary-verifier-rs --audit dist/shipwright-dual-kernel-rs-linux-x64
+
       - name: Cross-compile standalone native CLI binaries
         run: |
           bun build src/cli.ts --compile --minify --target=bun-linux-x64 --outfile dist/shipwright-bin-linux-x64
           bun build src/cli.ts --compile --minify --target=bun-darwin-arm64 --outfile dist/shipwright-bin-darwin-arm64
           bun build src/cli.ts --compile --minify --target=bun-darwin-x64 --outfile dist/shipwright-bin-darwin-x64
-          (cd dist && shasum -a 256 shipwright-bin-* >> checksums.txt)
+          (cd dist && shasum -a 256 shipwright-bin-* shipwright-*-rs-linux-x64 >> checksums.txt)
 
       - name: Upload artifacts
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
@@ -82,6 +92,7 @@ jobs:
           files: |
             dist/shipwright-*.tar.gz
             dist/shipwright-bin-*
+            dist/shipwright-*-rs-linux-x64
             dist/checksums.txt
 
   github-packages:
