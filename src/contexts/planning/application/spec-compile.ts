@@ -20,6 +20,7 @@ import {
 import { runSpecClarity, runSpecMilestones } from "./spec-clarity";
 import { runSpecFaithfulness } from "./spec-faithfulness";
 import { runSpecProbe } from "./spec-probe-cli";
+import { runSpecRepair } from "./spec-repair-cli";
 import { runSpecChallenge, runSpecVir } from "./spec-vir";
 
 export interface SpecCompileIO {
@@ -28,7 +29,7 @@ export interface SpecCompileIO {
 }
 
 const HELP_TEXT = [
-  "shipwright spec — Intent-to-Formal-Spec Compiler, VIR Multi-Logic Lowering, Z3 Probe & Satisficing Gate (v13.0)",
+  "shipwright spec — Intent-to-Formal-Spec Compiler, VIR Multi-Logic Lowering, Z3 Probe & AutoSpec-Fix (v13.0)",
   "",
   "USAGE",
   "  shipwright spec compile --file <spec.md> [--out <spec.json>] [--json]",
@@ -40,9 +41,10 @@ const HELP_TEXT = [
   "  shipwright spec vir --file <spec.md> [--target all|smt2|lean4|ts] [--demo] [--json]",
   "  shipwright spec challenge --spec <spec.md> --diff <patch.diff> [--demo] [--json]",
   "  shipwright spec probe (--file <spec.md> | --demo [--demo-kind nontrivial|vacuous|trivial]) [--json]",
+  "  shipwright spec repair (--spec <spec.md> [--diff <patch.diff>] | --demo) [--json]",
   "",
   "EXIT CODES",
-  "  0  Specification is consistent, non-weakened, non-trivial, faithful, clear, or sound contract",
+  "  0  Specification is consistent, non-weakened, non-trivial, faithful, clear, or repair plan synthesized",
   "  2  Contradiction (Z3 unsat core), VACUOUS/TRIVIAL/REFUTED/NOT_RUN probe, WEAKENED, UNFAITHFUL, or SATISFICING_BLOCKED",
 ].join("\n");
 
@@ -252,6 +254,7 @@ export async function runSpecCompile(
   if (opts.sub === "vir") return runSpecVir(args, ws, io);
   if (opts.sub === "challenge") return runSpecChallenge(args, ws, io);
   if (opts.sub === "probe") return runSpecProbe(args, ws, io);
+  if (opts.sub === "repair") return runSpecRepair(args, ws, io);
   if ((opts.sub !== "compile" && opts.sub !== "check") || !opts.file) {
     io.err(
       "Usage: shipwright spec <compile|check|diff> --file <path.md> [--out <spec.json>] [--json]\n",
