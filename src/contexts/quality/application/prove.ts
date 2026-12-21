@@ -22,6 +22,7 @@ import {
   type RattleRunVerdict,
 } from "../domain/rattle-prover";
 
+import { runProveDualKernel } from "./dual-kernel-cli";
 import { handleCveProveMode, handleSpecLockMode } from "./patch-guard";
 import { handlePolyglotProveMode, writeFormalCertSarif } from "./polyglot-prove";
 import { runSynthesizedProof } from "./spec-synth";
@@ -32,7 +33,7 @@ export interface ProveIO {
 }
 
 const HELP_TEXT = [
-  "shipwright prove — Multi-backend Formal Verification Station (Z3 SMT-LIB2 + Rattle + SpecGuard Pro)",
+  "shipwright prove — Multi-backend Formal Verification Station (Z3 + Rattle + Rust Dual-Kernel + LRAT)",
   "",
   "USAGE",
   "  shipwright prove --preset <durability-fencing|budget-cap|trust-tier|all> [--out <cert.json>] [--sarif <out.sarif>] [--json]",
@@ -42,10 +43,11 @@ const HELP_TEXT = [
   "  shipwright prove --polyglot <file.rs|.c|.sol|.lean|.rt> [--sarif <out.sarif>] [--json]",
   "  shipwright prove --spec-lock <before.ts> <after.ts> [--json]",
   "  shipwright prove --backend rattle --file <lib.rt> [--target //pkg:name] [--audit-diff <patch>] [--contracts-only] [--json]",
+  "  shipwright prove dual-kernel [--self-test | --lrat-demo | --export <file>] [--json]",
   "",
   "EXIT CODES",
   "  0  All proof obligations mathematically PROVED (or contracts/audit clean with --contracts-only)",
-  "  2  Mathematical COUNTEREXAMPLE, vacuity/spec-drift, CVE exploit, polyglot finding, or proof-cheating detected",
+  "  2  Mathematical COUNTEREXAMPLE, vacuity/spec-drift, CVE exploit, dual-kernel/LRAT failure, or proof-cheating",
   "  1  Solver/toolchain unavailable or invalid input",
 ].join("\n");
 
@@ -263,6 +265,7 @@ export async function runProve(
     io.out(HELP_TEXT);
     return 0;
   }
+  if (args[0] === "dual-kernel") return runProveDualKernel(args.slice(1), ws, io);
   const special = await dispatchProveSpecialMode(args, ws, io);
   if (special !== null) return special;
   const obligations = await loadObligations(args, ws, io);

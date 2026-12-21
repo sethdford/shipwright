@@ -17,6 +17,7 @@ export {
   runCritic,
 } from "./application/critic";
 export { runDiffVerify } from "./application/diff-verify";
+export * from "./application/dual-kernel-cli";
 export {
   compareEval,
   type EvalSummary,
@@ -99,6 +100,7 @@ export {
 } from "./domain/code-survival";
 export { headerPath } from "./domain/diff-paths";
 export * from "./domain/diff-verify";
+export * from "./domain/dual-kernel-lrat";
 export * from "./domain/eval-miner";
 export { type EvalResults, type EvalRun, parseEvalResults, scoreRuns } from "./domain/eval-results";
 export * from "./domain/eval-runner";

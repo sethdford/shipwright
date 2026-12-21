@@ -4,6 +4,7 @@ import {
   compileStatementProbeSmt2,
   parseSmtOutcome,
 } from "../../contexts/planning";
+import { parseDualKernelSelfTestOutput } from "../../contexts/quality";
 import { BunProcessRunner } from "../process/bun-process-runner";
 
 const runner = new BunProcessRunner();
@@ -17,7 +18,7 @@ async function runRealZ3(smt2: string) {
   return parseSmtOutcome(res.stdout, res.exitCode, res.timedOut);
 }
 
-describe("v13.0 live Z3 formal proofs (non-mocked)", () => {
+describe("v13.0 live formal proofs (non-mocked Z3 & Rust dual-kernel)", () => {
   test("real Z3 #probe distinguishes NON_TRIVIAL, VACUOUS, TRIVIAL, and REFUTED contracts", async () => {
     const probeOne = async (spec: string) => {
       const q = compileStatementProbeSmt2(spec);
@@ -54,5 +55,41 @@ describe("v13.0 live Z3 formal proofs (non-mocked)", () => {
     const refuted = await probeOne("Precondition: retries >= 5\nPostcondition: retries <= 2");
     expect(refuted.verdict).toBe("REFUTED");
     expect(refuted.sound).toBe(false);
+  });
+
+  test("compiled Rust dual-kernel-rs passes 27/27 self-test when cargo is available", async () => {
+    const cargo = await runner
+      .run({ argv: ["cargo", "--version"], timeoutMs: 5_000 })
+      .catch(() => ({ exitCode: 127, stdout: "", stderr: "", timedOut: false }));
+    if (cargo.exitCode !== 0) return;
+    const bin = `${process.cwd()}/native/dual-kernel-rs/target/release/dual-kernel-rs`;
+    let run = await runner
+      .run({ argv: [bin, "--self-test"], timeoutMs: 15_000 })
+      .catch(() => ({ exitCode: 127, stdout: "", stderr: "", timedOut: false }));
+    if (run.exitCode !== 0) {
+      const build = await runner.run({
+        argv: [
+          "cargo",
+          "build",
+          "--release",
+          "--manifest-path",
+          `${process.cwd()}/native/dual-kernel-rs/Cargo.toml`,
+        ],
+        timeoutMs: 60_000,
+      });
+      expect(build.exitCode).toBe(0);
+      run = await runner.run({ argv: [bin, "--self-test"], timeoutMs: 15_000 });
+    }
+    expect(run.exitCode).toBe(0);
+    const verdict = parseDualKernelSelfTestOutput(run.stdout);
+    expect(verdict).toMatchObject({
+      verifier: "dual-kernel-rs",
+      zeroExternalCrates: true,
+      sha256Kat: "PASS",
+      total: 27,
+      fp: 0,
+      fn: 0,
+      passed: true,
+    });
   });
 });

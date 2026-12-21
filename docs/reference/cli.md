@@ -1169,10 +1169,10 @@ DESCRIPTION
 
 ## `prove`
 
-Multi-backend formal verification station (Z3 SMT-LIB2 + Anthropic Rattle/AnTT contracts)
+Multi-backend formal verification station (Z3 SMT-LIB2, Rattle/AnTT, Rust Dual-Kernel & LRAT)
 
 ```text
-shipwright prove [--backend auto|z3|rattle] [--preset all|durability-fencing|budget-cap|trust-tier] [--file PATH] [--synthesize FILE] [--audit-diff PATCH] [--contracts-only] [--out PATH] [--json]
+shipwright prove [dual-kernel [--self-test|--lrat-demo|--export FILE]] [--backend auto|z3|rattle] [--preset all|durability-fencing|budget-cap|trust-tier] [--file PATH] [--synthesize FILE] [--audit-diff PATCH] [--contracts-only] [--out PATH] [--json]
 ```
 
 ## `ps`
