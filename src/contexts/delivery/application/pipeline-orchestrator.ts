@@ -117,6 +117,7 @@ async function recordStageResult(
     at: nowIso,
     data: { stage, costUsd: out.costUsd ?? 0 },
   });
+  await env.ports.progressMarker?.record("progressing", nowIso);
   const updates: Partial<PipelineState> = {
     ...(out.updates ?? {}),
     inputTokens: state.inputTokens + (out.inputTokens ?? 0),

@@ -53,19 +53,22 @@ export function defaultShipwrightRoot(): string {
   return dirname(dirname(dirname(import.meta.dir)));
 }
 
+function buildProgressMarker(env: Readonly<Record<string, string | undefined>>) {
+  return env.PROGRESS_LAST_FILE && env.PROGRESS_MARKER_FILE
+    ? new FileProgressMarkerWriter(
+        env.PROGRESS_LAST_FILE,
+        env.PROGRESS_MARKER_FILE,
+        env.GITHUB_RUN_ID || "local",
+      )
+    : undefined;
+}
+
 function buildOptionalLoopPorts(
   env: Readonly<Record<string, string | undefined>>,
   durability: Durability,
   runner: BunProcessRunner,
 ) {
-  const progressMarker =
-    env.PROGRESS_LAST_FILE && env.PROGRESS_MARKER_FILE
-      ? new FileProgressMarkerWriter(
-          env.PROGRESS_LAST_FILE,
-          env.PROGRESS_MARKER_FILE,
-          env.GITHUB_RUN_ID || "local",
-        )
-      : undefined;
+  const progressMarker = buildProgressMarker(env);
   return {
     ...(progressMarker ? { progressMarker } : {}),
     probeFork: new GitProbeForkAdapter(runner, env),
@@ -121,6 +124,7 @@ export function buildPipelinePorts(
   const commands = new BashCommandRunner(runner, testEnv(env), gateScript);
   const deployCmd = env.SHIPWRIGHT_DEPLOY_CMD?.trim();
   const deployEnv = env.SHIPWRIGHT_DEPLOY_ENV?.trim() || "production";
+  const progressMarker = buildProgressMarker(env);
   return {
     durability,
     agent: new CliAgentRunner(runner, env),
@@ -140,6 +144,7 @@ export function buildPipelinePorts(
     ...(deployCmd
       ? { deploy: new CommandPipelineDeployAdapter(commands, deployCmd, deployEnv) }
       : {}),
+    ...(progressMarker ? { progressMarker } : {}),
     sleep: (ms: number) => new Promise((r) => setTimeout(r, ms)),
     budget: new LedgerBudgetChecker(env),
     now: () => Date.now(),

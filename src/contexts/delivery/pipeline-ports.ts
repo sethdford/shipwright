@@ -286,6 +286,8 @@ export interface PipelinePorts {
   readonly sleep?: (ms: number) => Promise<void>;
   /** Daily budget; agent stages do not start once it is spent. */
   readonly budget?: BudgetChecker;
+  /** Run-scoped CI progress marker (W2-06); updated on succeeded stage transitions. */
+  readonly progressMarker?: import("./loop-ports").LoopProgressMarkerPort;
   readonly now: () => number;
   readonly cwd: () => string;
 }
