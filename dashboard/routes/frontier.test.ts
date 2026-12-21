@@ -281,6 +281,20 @@ describe("dashboard frontier routes (A2A v1.0 Agent Card, POST /a2a RPC, /api/ro
       expect(v9Body.version).toMatch(/^\d+\.\d+\.\d+/);
       expect(v9Body.adr).toBe("ADR-0034");
       expect(v9Body.enginesActive).toBe(6);
+
+      const v14Url = new URL("http://localhost:8767/api/frontier/v14");
+      const v14Res = await handleFrontierRoute(new Request(v14Url), v14Url, { home });
+      expect(v14Res?.status).toBe(200);
+      const v14Body = (await v14Res?.json()) as { adr: string; enginesActive: number };
+      expect(v14Body.adr).toBe("ADR-0039");
+      expect(v14Body.enginesActive).toBe(6);
+
+      const v15Url = new URL("http://localhost:8767/api/frontier/v15");
+      const v15Res = await handleFrontierRoute(new Request(v15Url), v15Url, { home });
+      expect(v15Res?.status).toBe(200);
+      const v15Body = (await v15Res?.json()) as { adr: string; enginesActive: number };
+      expect(v15Body.adr).toBe("ADR-0040");
+      expect(v15Body.enginesActive).toBe(3);
     } finally {
       rmSync(home, { recursive: true, force: true });
     }

@@ -145,4 +145,97 @@ describe("v15.0 live closed-loop proofs (ADR-0040)", () => {
       env.cleanup();
     }
   });
+
+  test("Pillar 3: shipwright prove attest signs live 67-chain WOTS-SHA256-w16 receipt, --verify accepts it, and --verify rejects 1-byte tamper", async () => {
+    const env = createTestEnv();
+    try {
+      const runner = new BunProcessRunner();
+      const probe = await runner
+        .run({ argv: ["lean", "--version"], timeoutMs: 5_000 })
+        .catch(() => ({ exitCode: 127, stdout: "", stderr: "", timedOut: false }));
+      if (probe.exitCode !== 0) return;
+
+      const receiptOut = join(env.root, "live-machine-receipt.json");
+      const res = await runner.run({
+        argv: [
+          "env",
+          `HOME=${env.home}`,
+          "bun",
+          join(REPO_ROOT, "src/cli.ts"),
+          "prove",
+          "attest",
+          "--out",
+          receiptOut,
+          "--json",
+        ],
+        cwd: REPO_ROOT,
+        timeoutMs: 90_000,
+      });
+      expect(res.exitCode).toBe(0);
+      const report = JSON.parse(res.stdout.trim()) as {
+        passed: boolean;
+        receipt: {
+          schema: string;
+          algorithm: string;
+          canonicalDigest: string;
+          wotsPublicKeyChains: string[];
+          wotsSignatureChains: string[];
+          claims: { leanTheoremsAudited: number; lean4CicTheoremsRechecked: number };
+        };
+      };
+      expect(report.passed).toBe(true);
+      expect(report.receipt.schema).toBe("machine-proof-receipt-v1");
+      expect(report.receipt.algorithm).toBe("WOTS-SHA256-w16");
+      expect(report.receipt.wotsPublicKeyChains).toHaveLength(67);
+      expect(report.receipt.wotsSignatureChains).toHaveLength(67);
+      expect(report.receipt.claims.leanTheoremsAudited).toBeGreaterThanOrEqual(25);
+      expect(report.receipt.claims.lean4CicTheoremsRechecked).toBeGreaterThanOrEqual(8);
+
+      // Offline --verify MUST pass on untampered receipt
+      const okVerify = await runner.run({
+        argv: [
+          "env",
+          `HOME=${env.home}`,
+          "bun",
+          join(REPO_ROOT, "src/cli.ts"),
+          "prove",
+          "attest",
+          "--verify",
+          receiptOut,
+          "--json",
+        ],
+        cwd: REPO_ROOT,
+        timeoutMs: 15_000,
+      });
+      expect(okVerify.exitCode).toBe(0);
+      expect((JSON.parse(okVerify.stdout.trim()) as { verified: boolean }).verified).toBe(true);
+
+      // Tamper 1 claim in saved receipt -> offline --verify MUST exit 2 (fail-closed)
+      const parsed = JSON.parse(readFileSync(receiptOut, "utf8")) as {
+        claims: { bitBlastLratSteps: number };
+      };
+      parsed.claims.bitBlastLratSteps += 1;
+      const tamperedPath = join(env.root, "tampered-receipt.json");
+      writeFileSync(tamperedPath, JSON.stringify(parsed, null, 2));
+      const badVerify = await runner.run({
+        argv: [
+          "env",
+          `HOME=${env.home}`,
+          "bun",
+          join(REPO_ROOT, "src/cli.ts"),
+          "prove",
+          "attest",
+          "--verify",
+          tamperedPath,
+          "--json",
+        ],
+        cwd: REPO_ROOT,
+        timeoutMs: 15_000,
+      });
+      expect(badVerify.exitCode).toBe(2);
+      expect((JSON.parse(badVerify.stdout.trim()) as { verified: boolean }).verified).toBe(false);
+    } finally {
+      env.cleanup();
+    }
+  }, 90_000);
 });

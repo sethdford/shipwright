@@ -40,6 +40,7 @@ export {
   runPairedHoldoutRatchet,
 } from "./application/holdout-harness";
 export * from "./application/lean-prover-cli";
+export * from "./application/machine-receipt-cli";
 export { runMutate } from "./application/mutate";
 export { type OversightIO, type OversightPort, runOversight } from "./application/oversight";
 export {
@@ -136,25 +137,7 @@ export {
   parseZ3Output,
   summarizeCertificate,
 } from "./domain/formal-prover";
-export {
-  checkHoldoutIsolation,
-  checkPolicyEvaluable,
-  HOLDOUT_SPLITS,
-  HOLDOUT_TIERS,
-  type HoldoutCase,
-  type HoldoutDifficulty,
-  type HoldoutManifest,
-  type HoldoutScenario,
-  type HoldoutSplit,
-  type IsolationCheck,
-  type PolicyEvaluability,
-  PROTECTED_PATHS,
-  parseHoldoutManifest,
-  type ScenarioOutcome,
-  scoreSatisfaction,
-  stratifiedSample,
-  touchesProtectedPath,
-} from "./domain/holdout-corpus";
+export * from "./domain/holdout-corpus";
 export {
   decorrelatedJudgeModel,
   isDecorrelated,
@@ -162,20 +145,10 @@ export {
   swappedPositions,
 } from "./domain/judge-decorrelation";
 export * from "./domain/lean-prover";
+export * from "./domain/machine-receipt";
 export * from "./domain/mutation";
 export { DEFAULT_LABELS, type LabelConfig } from "./domain/outcome-labels";
-export {
-  DEFAULT_OVERSIGHT_CONFIG,
-  DEFAULT_OVERSIGHT_MEMBERS,
-  type OversightConfig,
-  type OversightMember,
-  type OversightReviewRecord,
-  parseReviewSubmission,
-  renderOversightHelp,
-  renderOversightHistory,
-  renderOversightMembers,
-  renderOversightStats,
-} from "./domain/oversight";
+export * from "./domain/oversight";
 export { choose, passHatK } from "./domain/pass-k";
 export * from "./domain/patch-guard";
 export * from "./domain/pcc-kernel";
