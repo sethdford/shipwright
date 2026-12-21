@@ -138,14 +138,17 @@ async function finishIteration(
   ctx.recentLogs.push(iter.outputText);
   ctx.emit(agentLine(iter));
   const base = prev.loopStartCommit || undefined;
-  const [insertions, diffHash] = await Promise.all([
+  const [insertions, diffHash, fileHashes] = await Promise.all([
     ctx.ports.git.diffStatInsertions(ctx.repoRoot, base),
     ctx.ports.git.diffHash(ctx.repoRoot, base),
+    ctx.ports.git.changedFileHashes
+      ? ctx.ports.git.changedFileHashes(ctx.repoRoot, base)
+      : Promise.resolve({}),
   ]);
   const updated = advanceMetrics(prev, iter, insertions, ctx);
   const gate = await runLoopTestGate(ctx.opts, updated, ctx.repoRoot, ctx.ports);
   const state: LoopRunState = { ...updated, testPassed: gate.passed };
-  recordIterationSignals(state, iter, insertions, diffHash, gate, ctx);
+  recordIterationSignals(state, iter, insertions, diffHash, gate, ctx, fileHashes);
   const { iteration, totalCommits } = state;
   const { stalledReason } = await journalTestGateAndProgress(
     ctx.opts,

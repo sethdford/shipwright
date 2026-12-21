@@ -26,6 +26,7 @@ export interface LoopGitPort {
   recentLog(cwd: string, count: number): Promise<string>;
   commitCount(cwd: string, sinceSha: string): Promise<number>;
   autoCommit(cwd: string, message: string): Promise<Result<boolean, AdapterError>>;
+  changedFileHashes?(cwd: string, base?: string): Promise<Readonly<Record<string, string>>>;
   runBaseTests?(cwd: string, baseSha: string, command: string): Promise<string | null>;
 }
 

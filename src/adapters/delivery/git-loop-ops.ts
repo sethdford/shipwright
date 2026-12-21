@@ -97,6 +97,23 @@ export class GitLoopOps implements LoopGitPort {
     return ok(true);
   }
 
+  async changedFileHashes(cwd: string, base = "HEAD"): Promise<Readonly<Record<string, string>>> {
+    const diffNames = await this.git(cwd, ["diff", "--name-only", base]);
+    const paths = new Set<string>();
+    if (diffNames.exitCode === 0) {
+      for (const line of diffNames.stdout.split("\n")) {
+        const clean = line.trim();
+        if (clean) paths.add(clean);
+      }
+    }
+    const out: Record<string, string> = {};
+    for (const rel of [...paths].slice(0, 24)) {
+      const hashed = await this.git(cwd, ["hash-object", rel]);
+      out[rel] = hashed.exitCode === 0 ? hashed.stdout.trim() : "__DELETED__";
+    }
+    return out;
+  }
+
   async runBaseTests(cwd: string, baseSha: string, command: string): Promise<string | null> {
     const wt = mkdtempSync(join(tmpdir(), "sw-loop-base-"));
     try {
