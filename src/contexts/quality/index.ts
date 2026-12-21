@@ -3,6 +3,7 @@ export { type MineRequest, type MineResult, mineHoldout } from "./application/be
 export { type BenchReport, buildBenchReport, type TaskLine } from "./application/bench/report";
 export { type RunRequest, type RunSummary, runBenchmark } from "./application/bench/run";
 export { type OracleCheck, oracleOk, validateTask } from "./application/bench/validate";
+export * from "./application/bitvec-cli";
 export {
   type BrowserHttpProbePort,
   type BrowserHttpProbeResult,
@@ -75,6 +76,7 @@ export type { ArchitecturePort } from "./architecture-ports";
 export type { DiffVerifyIO, DiffVerifyPort } from "./diff-verify-ports";
 export type { ArchitectureModel, ArchitectureViolation, RepoSnapshot } from "./domain/architecture";
 export * from "./domain/bench";
+export * from "./domain/bitvec-prover";
 export * from "./domain/browser-proof";
 export type { Calibration } from "./domain/calibration";
 export * from "./domain/change-features";
