@@ -12,9 +12,9 @@
 <p align="center">
   <a href="https://github.com/sethdford/shipwright/actions/workflows/ts-check.yml"><img src="https://github.com/sethdford/shipwright/actions/workflows/ts-check.yml/badge.svg" alt="TypeScript Check"></a>
   <a href="https://github.com/sethdford/shipwright/actions/workflows/m3-postgres-e2e.yml"><img src="https://github.com/sethdford/shipwright/actions/workflows/m3-postgres-e2e.yml/badge.svg" alt="M3 Postgres E2E"></a>
-  <img src="https://img.shields.io/badge/version-11.0.0-00d4ff?style=flat-square" alt="v11.0.0">
-  <img src="https://img.shields.io/badge/runtime-TypeScript_%2B_Bun-00d4ff?style=flat-square" alt="TypeScript + Bun">
-  <img src="https://img.shields.io/badge/architecture-11_DDD_Contexts-4ade80?style=flat-square" alt="11 DDD Contexts">
+  <img src="https://img.shields.io/badge/version-11.1.0-00d4ff?style=flat-square" alt="v11.1.0">
+  <img src="https://img.shields.io/badge/runtime-100%25_Zero--Bash_TypeScript-00d4ff?style=flat-square" alt="100% Zero-Bash TypeScript">
+  <img src="https://img.shields.io/badge/architecture-11_DDD_Contexts_(156_CLI)-4ade80?style=flat-square" alt="11 DDD Contexts (156 CLI)">
   <img src="https://img.shields.io/badge/Z3_theorems-6%2F6_proved-4ade80?style=flat-square" alt="Z3 6/6 Proved">
   <img src="https://img.shields.io/badge/interop-MCP_%2B_A2A_v1.0-8b5cf6?style=flat-square" alt="MCP + A2A v1.0">
   <img src="https://img.shields.io/badge/license-MIT-green?style=flat-square" alt="MIT License">
@@ -34,7 +34,7 @@
 
 ## Why Shipwright?
 
-Most AI coding tools stop at generating a diff and dumping it on a human reviewer. **Shipwright v11.0** is a **Self-Compiling, Verifier-Audited Autonomous Software Factory (ADR-0031–ADR-0036)** — combining **CVDP-Verified Verifier Soundness Auditing** (`shipwright eval audit`), **Neuro-Symbolic Workflow Crystallization** (`shipwright optimize crystallize` compiling recurring runs into 0-token playbooks with drift fallback), **Repo2Skill-Evo Silent Skill-Rot Detection** (`shipwright rules audit-skills`), **Agentic Symbolic Path Exploration** (live Z3 branch-witness test synthesis), and **Cross-Attempt Shared-Blackboard Parallel Teams** on top of v10.0's Z3-proved TAP Reference Monitor, MemTrace hash-anchored working memory, Schwarz independent witness repair, RuleEvolve CLI, cross-worker semantic merge verifier, `< 250`-LOC PCC merge kernel, and **Hybrid Post-Quantum Attestations (`hybrid_pq_v1`)**.
+Most AI coding tools stop at generating a diff and dumping it on a human reviewer. **Shipwright v11.1** is a **100% Zero-Bash, Self-Compiling, Verifier-Audited Autonomous Software Factory (ADR-0031–ADR-0036)** — **156 pure TypeScript CLI commands** (`100/100` legacy bash commands retired, `0` remaining bash command LOC) across **11 Clean Architecture / DDD bounded contexts**, combining **CVDP-Verified Verifier Soundness Auditing** (`shipwright eval audit`), **Neuro-Symbolic Workflow Crystallization** (`shipwright optimize crystallize` compiling recurring runs into 0-token playbooks with drift fallback), **Repo2Skill-Evo Silent Skill-Rot Detection** (`shipwright rules audit-skills`), **Agentic Symbolic Path Exploration** (live Z3 branch-witness test synthesis), and **Cross-Attempt Shared-Blackboard Parallel Teams** on top of v10.0's Z3-proved TAP Reference Monitor, MemTrace hash-anchored working memory, Schwarz independent witness repair, RuleEvolve CLI, cross-worker semantic merge verifier, `< 250`-LOC PCC merge kernel, and **Hybrid Post-Quantum Attestations (`hybrid_pq_v1`)**.
 
 ```text
 Intent / GitHub Issue / OTLP Alert
@@ -150,7 +150,7 @@ dashboard/                  # Control Plane Studio UI + 14 modular route handler
 
 ---
 
-## What's New in v11.0.0
+## What's New in v11.1.0
 
 - **Probe-and-Resume Execution Critic + Run-Ledger Adversarial Rubric** — `LOOP_COMPLETE` candidates are probed inside a disposable S₀ + S_cand git worktree (`GitProbeForkAdapter`, `memoryRef: baseRef`) using anti-gaming invariants plus historical failure checks synthesized from the durable Run Ledger (`LedgerCriticRubricAdapter`); rejections resume the exact builder session (`--resume`, F9-validated) with concrete execution counterexamples, and silent `+0 insertions` turns receive explicit diagnostic nudges.
 - **Cheap AST Explorer + BATS + Trajectory-Informed Context Folding** — zero-LLM AST/import localization (`RepoModelLoopExplorer`) with a cheap read-only `haiku` fallback only when AST finds `< 2` files; live per-iteration `maxTurns`/`maxBudgetUsd`/`effort` scaling (`bats-budget.ts`); and bounded O(1) folded working memory (`context-folding.ts`) preventing context rot across multi-iteration loops.
