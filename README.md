@@ -12,7 +12,7 @@
 <p align="center">
   <a href="https://github.com/sethdford/shipwright/actions/workflows/ts-check.yml"><img src="https://github.com/sethdford/shipwright/actions/workflows/ts-check.yml/badge.svg" alt="TypeScript Check"></a>
   <a href="https://github.com/sethdford/shipwright/actions/workflows/m3-postgres-e2e.yml"><img src="https://github.com/sethdford/shipwright/actions/workflows/m3-postgres-e2e.yml/badge.svg" alt="M3 Postgres E2E"></a>
-  <img src="https://img.shields.io/badge/version-9.1.0-00d4ff?style=flat-square" alt="v9.1.0">
+  <img src="https://img.shields.io/badge/version-9.2.0-00d4ff?style=flat-square" alt="v9.2.0">
   <img src="https://img.shields.io/badge/runtime-TypeScript_%2B_Bun-00d4ff?style=flat-square" alt="TypeScript + Bun">
   <img src="https://img.shields.io/badge/architecture-11_DDD_Contexts-4ade80?style=flat-square" alt="11 DDD Contexts">
   <img src="https://img.shields.io/badge/Z3_theorems-6%2F6_proved-4ade80?style=flat-square" alt="Z3 6/6 Proved">
@@ -150,12 +150,12 @@ dashboard/                  # Control Plane Studio UI + 14 modular route handler
 
 ---
 
-## What's New in v9.1.0
+## What's New in v9.2.0
 
-- **6 Post-Late-2026-Frontier Engines ([ADR-0034](docs/adr/0034-shipwright-v9-post-frontier-2027.md))** — `shipwright fuzz` (`SWE-Fuzz` autonomous fuzzer & crash minimizer), `shipwright harness` (`HarnessTax` profiler & auto-pruner), SHA-256 code-invalidated anti-inflation `ExpGraph`, `shipwright guard synthesize` (live Z3 QF_LIA `PROVED_BYPASS_FREE` runtime guards), counterfactual causal credit assignment + `ToM-SWE` silent maintainer taste scoring, and `AlphaEvolve` equivalence-proved algorithmic evolution — all wired live into `shipwright pipeline` (`v9-assurance.json`), `GET /api/frontier/v9`, and the Dashboard Control Plane.
-- **22-Stage Zero-Setup Live Demo (`shipwright demo`)** — proves all v6, v7, v8, and v9.0 engines live locally with zero API keys (live Z3 `6/6` theorems, PatchGuard `CVE-2007-4559`, RefineAct, BFT-SpecGuard, Dim-Factory, A2A/MCP, Z3 spec `unsat`-core, SatisFix `100%`, PCC `8/8`, progressive canary, 4-bucket faithfulness, PASAC BAS, SWE-Verifier, SGVR clarity, SWE-EVO campaign, Socratic + 67-chain `WOTS-SHA256` PQ receipts, `SWE-Fuzz`, `HarnessTax`, `ExpGraph`, Z3 synthesized guards, counterfactual blame + `ToM-SWE`, and `AlphaEvolve`).
-- **Live v9.0 Control Plane (`GET /api/frontier/v9`) + Hardened Dashboard** — grounded in persisted `~/.shipwright/v9-telemetry.json` and `guard-audit.jsonl`, resilient Control Plane panel mounting, 30s-cached Model ROI panel (zero 2s HTTP storm), and Playwright headless Chromium + WCAG 2.1 AA verification (`51/51` dashboard suites, `888` tests).
-- **Multi-Channel Distribution** — `121` TypeScript CLI commands (`100/100` bash ports complete, `52` `ts-native`, `71/100` legacy bash scripts deleted), `0` baselined AST findings, native standalone Linux/macOS binaries, Homebrew formula, and GitHub Releases (`v9.0.0`).
+- **Probe-and-Resume Execution Critic + Run-Ledger Adversarial Rubric** — `LOOP_COMPLETE` candidates are probed inside a disposable S₀ + S_cand git worktree (`GitProbeForkAdapter`, `memoryRef: baseRef`) using anti-gaming invariants plus historical failure checks synthesized from the durable Run Ledger (`LedgerCriticRubricAdapter`); rejections resume the exact builder session (`--resume`, F9-validated) with concrete execution counterexamples, and silent `+0 insertions` turns receive explicit diagnostic nudges.
+- **Cheap AST Explorer + BATS + Trajectory-Informed Context Folding** — zero-LLM AST/import localization (`RepoModelLoopExplorer`) with a cheap read-only `haiku` fallback only when AST finds `< 2` files; live per-iteration `maxTurns`/`maxBudgetUsd`/`effort` scaling (`bats-budget.ts`); and bounded O(1) folded working memory (`context-folding.ts`) preventing context rot across multi-iteration loops.
+- **Durable Run Ledger (`W2-08`/`W2-09`) & Git-History Holdout Eval Miner (`W2-23`)** — `shipwright ledger` records fenced run journals + date-partitioned CI archives, `shipwright eval mine` mines real bug-fix commits + regression tests into validated `HoldoutManifest` suites, and `e2e-gate.ts` ratchets real-service E2E coverage across `1,620` Biome-clean files.
+- **6 Post-Frontier Engines (`ADR-0034`) + 11-Context DDD Surface** — `155` TypeScript CLI commands (`100/100` bash ports complete, `75/100` legacy bash scripts deleted, `25/25` parity suites passing), `21`-tool MCP server (`shipwright capabilities`), `22`-stage zero-setup `shipwright demo`, and live `Z3` + `Rattle` formal verification.
 
 See [CHANGELOG.md](CHANGELOG.md) for full release notes and [docs/UPGRADING.md](docs/UPGRADING.md) for migration steps.
 
