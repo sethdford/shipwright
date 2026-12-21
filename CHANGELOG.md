@@ -7,6 +7,24 @@ Versioning follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ---
 
+## [10.0.0] — 2026-12-21
+
+Shipwright **10.0.0 (SE 3.0)** upgrades the autonomous software factory with **five late-2026 formally verified mediation, provenance-memory, proof-repair, rule-evolution, and semantic-merge engines** (`ADR-0035`), ships the **W2-22 closed-loop isolated worktree eval runner** (`shipwright eval run`, proved live at 100.0% `pass^1`), retires Wave-6 legacy bash scripts (`80/100 bash-deleted`, `-5,251` LOC), adds CI workflow concurrency hygiene, and fixes the live production pipeline progress-marker watchdog.
+
+### Five SE 3.0 Beyond-Frontier Pillars (`ADR-0035`)
+- **Pillar 1 — TAP Formally Verified Tool-Call Reference Monitor** (`arXiv:2612.19882`, [#9094](https://github.com/sethdford/shipwright/pull/9094)): pure F1 harness-side state machine (`reference-monitor.ts`) enforcing `SOP-NO-CREDENTIAL-OR-BYPASS`, `SOP-PROTECTED-PATH`, `SOP-TEST-BEFORE-COMPLETE`, and `SOP-UNTRUSTED-TAINT`, proved sound via live Z3 (`compileMonitorSoundnessSmt2()` → `unsat` / `PROVED_SOP_SOUND`), verified across 200-step adversarial fuzzing (100% CSR), and mounted live into `shipwright mcp-server` (`McpToolGuard`).
+- **Pillar 2 — MemTrace State-Consistent Provenance Memory Graph** (`arXiv:2610.04838`, [#9095](https://github.com/sethdford/shipwright/pull/9095)): anchors every `runLoop` memory trace to live `(path, hash)` digests (`mem-trace.ts`, `GitLoopOps.changedFileHashes`), deterministically evicts traces whenever an anchored file changes or is deleted, and injects explicit stale-eviction warnings into the builder's next iteration prompt.
+- **Pillar 3 — Schwarz Obligation-Local Solver-Aware Proof Repair & Independent Witness Checker** (`arXiv:2608.30803` + `arXiv:2611.28704`, [#9096](https://github.com/sethdford/shipwright/pull/9096)): parses multi-line Z3 `(get-model)` counterexamples (`schwarz-repair.ts`), independently evaluates target invariants against concrete witness bindings with zero trust in the solver (verified live against `z3 -in`), escalates SMT theories (`QF_LIA` → `QF_NIA` → `QF_BV` → `AUFLIA`) on `unknown`/`timeout`, and emits compact obligation-local repair directives.
+- **Pillar 4 — RuleEvolve Eval-Ratcheted Self-Evolving Coding Rules** (`arXiv:2610.00650`, [#9097](https://github.com/sethdford/shipwright/pull/9097)): adds `shipwright rules evolve` (`rule-evolve.ts`, `rule-evolve-cli.ts`) synthesizing guard rules from recurring ledger failures, compressing bloated rules, pruning low-value rules under strict token budgets while preserving `protected: true` safety rules, and failing closed unless paired holdout `eval ratchet` accepts.
+- **Pillar 5 — Pre-Merge Cross-Worker Semantic Merge-Conflict Verifier** (`arXiv:2611.02285` + `arXiv:2605.20563`, [#9098](https://github.com/sethdford/shipwright/pull/9098)): detects `removed_export`, `arity_change`, and `field_removed` contract breaks across 100% textually disjoint worker diffs (`semantic-merge.ts`) and wires them fail-closed into `integrateWorkerPatches` (`clean: false`).
+
+### Closed-Loop Holdout Eval, Wave-6 Retirement & Production Watchdog Hardening
+- **W2-22 Closed-Loop Isolated Worktree Eval Runner** ([#9091](https://github.com/sethdford/shipwright/pull/9091), [#9092](https://github.com/sethdford/shipwright/pull/9092)): `shipwright eval run --manifest <file> --mode <head|agent> --k <N>` executes holdout tasks in isolated git worktrees with symlinked `node_modules` and streams `EvalResults` JSONL directly to `shipwright eval score` & `eval ratchet`.
+- **Wave-6 Legacy Bash Retirement (`80/100 bash-deleted`)** ([#9092](https://github.com/sethdford/shipwright/pull/9092)): retired 10 more legacy bash files (`-5,251` LOC) and tightened `scripts/sw` F7 size baseline to `476` lines ([#9097](https://github.com/sethdford/shipwright/pull/9097)).
+- **Live Pipeline Progress Watchdog & CI Concurrency Hygiene** ([#9090](https://github.com/sethdford/shipwright/pull/9090), [#9093](https://github.com/sethdford/shipwright/pull/9093)): wired `FileProgressMarkerWriter` into `PipelinePorts` so `SHIPWRIGHT-PROGRESS` advances on every succeeded pipeline stage (eliminating false post-build watchdog timeouts), and added `concurrency: { cancel-in-progress: true }` across all 5 core CI workflows.
+
+---
+
 ## [9.2.0] — 2026-12-21
 
 Shipwright 9.2.0 upgrades the live autonomous delivery loop (`runLoop` + `runPipeline`) with **4 late-2026 frontier execution & memory engines** (**Probe-and-Resume Execution Critic**, **Cheap AST Explorer + BATS Budget-Aware Test-Time Scaling**, **Trajectory-Informed Context Folding**, and **Run-Ledger Adversarial Critic Rubrics**), ships the **W2-08/W2-09 durable Run Ledger**, **W2-05/W2-06 progress watchdog**, **W2-20 E2E arch ratchet**, **W2-23 git-history holdout eval miner** (`shipwright eval mine`), and retires unproven legacy bash learners (**W2-16**, `-3,627` LOC).
