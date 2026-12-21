@@ -171,6 +171,7 @@ export { INTEGRITY_CRITERIA, type Rubric, renderRubric } from "./domain/rubric";
 export * from "./domain/scope-blast-radius";
 export { SELECTION_RULE, type Selection } from "./domain/selection";
 export * from "./domain/selective-verifier";
+export * from "./domain/semantic-merge";
 export * from "./domain/shadow-replay";
 export { type BriefItem, type FixBrief, REPLIES_FILE } from "./domain/steward-brief";
 export type { CheckFailure, CheckRun } from "./domain/steward-ci";

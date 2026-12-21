@@ -3,6 +3,7 @@
  * Parses unified diffs produced by parallel workers, checks strict path ownership and locked
  * holdout boundaries, and detects same-file / overlapping-hunk conflicts fail-closed.
  */
+import { detectSemanticMergeConflicts, type SemanticMergeConflict } from "./semantic-merge";
 import { pathsOverlap } from "./task-dag";
 
 export interface WorkerPatch {
@@ -41,6 +42,7 @@ export interface PatchIntegrationReport {
   readonly orderedPatches: readonly WorkerPatch[];
   readonly mergedFiles: readonly string[];
   readonly conflicts: readonly PatchConflict[];
+  readonly semanticConflicts: readonly SemanticMergeConflict[];
   readonly escapes: readonly PathEscape[];
 }
 
@@ -135,7 +137,8 @@ function recordFileConflicts(
 
 /**
  * Validates and orders parallel worker patches before applying to the trusted checkout.
- * Fails closed (`clean: false`) on any conflict, ownership escape, or locked holdout edit.
+ * Fails closed (`clean: false`) on textual conflicts, cross-worker semantic contract conflicts,
+ * ownership escapes, or locked holdout edits.
  */
 export function integrateWorkerPatches(
   patches: readonly WorkerPatch[],
@@ -160,12 +163,14 @@ export function integrateWorkerPatches(
       recordFileConflicts(seenByFile, file, patch.nodeId, conflicts);
     }
   }
+  const semanticConflicts = detectSemanticMergeConflicts(ordered);
 
   return {
-    clean: conflicts.length === 0 && escapes.length === 0,
+    clean: conflicts.length === 0 && escapes.length === 0 && semanticConflicts.length === 0,
     orderedPatches: ordered.filter((p) => p.diff.trim().length > 0),
     mergedFiles: [...mergedFileSet].sort(),
     conflicts,
+    semanticConflicts,
     escapes,
   };
 }
