@@ -230,6 +230,7 @@ export class AgentSdkRunner implements AgentRunner {
         : {}),
       maxTurns: spec.maxTurns,
       maxBudgetUsd: spec.maxBudgetUsd,
+      ...(spec.resumeSessionId ? { resume: spec.resumeSessionId } : {}),
     });
     if (!run.ok) return run;
     const { result, usage } = run.value;

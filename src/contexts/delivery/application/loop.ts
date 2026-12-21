@@ -1,4 +1,4 @@
-import { type FenceToken, idempotencyKey } from "../../../shared/kernel/durability";
+import { idempotencyKey } from "../../../shared/kernel/durability";
 import type { AdapterError } from "../../../shared/kernel/ports";
 import { err, ok, type Result } from "../../../shared/kernel/result";
 import type { LoopOptions } from "../domain/loop-args";
@@ -7,11 +7,18 @@ import {
   evaluateMaxIterations,
   type LoopRunState,
   type LoopStatus,
-  type StucknessSample,
 } from "../domain/loop-convergence";
 import { renderLoopStateMarkdown } from "../domain/loop-state";
-import type { IterationSnapshot } from "../domain/progress";
 import type { LoopPorts } from "../loop-ports";
+import {
+  buildIterationInput,
+  checkLoopSignals,
+  createLoopFrontierState,
+  initializeLoopExplorer,
+  type LoopFrontierState,
+  recordIterationSignals,
+  verifyCandidateWithProbeCritic,
+} from "./loop-frontier";
 import {
   agentLine,
   executeLoopIteration,
@@ -31,27 +38,7 @@ export interface LoopResult {
   readonly costUsd: number;
 }
 
-interface LoopContext {
-  readonly opts: LoopOptions;
-  readonly repoRoot: string;
-  readonly fence: FenceToken;
-  readonly ports: LoopPorts;
-  readonly emit: (line: string) => void;
-  readonly dod: string;
-  readonly recentLogs: string[];
-  readonly samples: StucknessSample[];
-  readonly progressHistory: IterationSnapshot[];
-  readonly logEntries: string[];
-  testFeedback: string;
-  stucknessHint: string;
-}
-
-async function checkSignals(ports: LoopPorts, runId: string): Promise<"cancel" | "pause" | null> {
-  const cancel = await ports.durability.signals.take(runId, "cancel");
-  if (cancel.ok && cancel.value) return "cancel";
-  const pause = await ports.durability.signals.take(runId, "pause");
-  return pause.ok && pause.value ? "pause" : null;
-}
+type LoopContext = LoopFrontierState;
 
 async function commitCompletedWork(state: LoopRunState, ctx: LoopContext): Promise<LoopRunState> {
   const key = idempotencyKey("loop", state.runId, "commit", String(state.iteration));
@@ -150,7 +137,6 @@ async function finishIteration(
 ): Promise<LoopRunState> {
   ctx.recentLogs.push(iter.outputText);
   ctx.emit(agentLine(iter));
-  // From the loop's start commit: the builder may commit, and HEAD then hid its work (#9060).
   const base = prev.loopStartCommit || undefined;
   const [insertions, diffHash] = await Promise.all([
     ctx.ports.git.diffStatInsertions(ctx.repoRoot, base),
@@ -159,13 +145,7 @@ async function finishIteration(
   const updated = advanceMetrics(prev, iter, insertions, ctx);
   const gate = await runLoopTestGate(ctx.opts, updated, ctx.repoRoot, ctx.ports);
   const state: LoopRunState = { ...updated, testPassed: gate.passed };
-  ctx.testFeedback = gate.passed ? "" : gate.output;
-  ctx.samples.push({
-    diffHash,
-    errorHash: gate.passed ? "none" : gate.output.slice(0, 120),
-    exitCode: gate.passed ? iter.exitCode : 1,
-  });
-  ctx.logEntries.push(`### Iteration ${state.iteration}: tests=${gate.passed ? "pass" : "fail"}`);
+  recordIterationSignals(state, iter, insertions, diffHash, gate, ctx);
   const { iteration, totalCommits } = state;
   const { stalledReason } = await journalTestGateAndProgress(
     ctx.opts,
@@ -175,7 +155,10 @@ async function finishIteration(
     ctx.ports,
   );
   if (iter.completedSignal && gate.passed && state.qualityGatePassed) {
-    return commitCompletedWork(state, ctx);
+    const probed = await verifyCandidateWithProbeCritic(state, ctx);
+    if (probed.accepted) return commitCompletedWork(probed.state, ctx);
+    if (probed.state.status !== "running") return probed.state;
+    return evaluateStopConditions(probed.state, iter.outputText, insertions, ctx);
   }
   if (stalledReason) {
     ctx.emit(`✗ Circuit breaker tripped (progress stalled): ${stalledReason}`);
@@ -185,7 +168,7 @@ async function finishIteration(
 }
 
 async function runIterationCycle(state: LoopRunState, ctx: LoopContext): Promise<LoopRunState> {
-  const sig = await checkSignals(ctx.ports, state.runId);
+  const sig = await checkLoopSignals(ctx.ports, state.runId);
   if (sig) {
     const status: LoopStatus = sig === "cancel" ? "cancelled" : "paused";
     ctx.emit(`Loop ${status} by durable signal.`);
@@ -207,12 +190,13 @@ async function runIterationCycle(state: LoopRunState, ctx: LoopContext): Promise
   }
   await ctx.ports.durability.queue.heartbeat(ctx.fence, LOOP_LEASE_MS);
   ctx.emit(`▸ Iteration ${state.iteration + 1}/${state.maxIterations}`);
+  const iterInput = buildIterationInput(state, budget.ok ? budget.value : null, ctx);
   const iterRes = await executeLoopIteration(
     ctx.opts,
     state,
     ctx.repoRoot,
     ctx.fence,
-    { testFeedback: ctx.testFeedback, stucknessHint: ctx.stucknessHint, dod: ctx.dod },
+    iterInput,
     ctx.ports,
   );
   return iterRes.ok ? finishIteration(state, iterRes.value, ctx) : { ...state, status: "failed" };
@@ -228,7 +212,7 @@ async function driveLoop(initial: LoopRunState, ctx: LoopContext): Promise<LoopR
       loopStartCommit: initial.loopStartCommit,
     },
   });
-  let state = initial;
+  let state = await initializeLoopExplorer(initial, ctx);
   while (state.status === "running") {
     state = await runIterationCycle(state, ctx);
     const md = renderLoopStateMarkdown(
@@ -272,20 +256,7 @@ export async function runLoop(
   const { repoRoot, initial, dod } = prepared.value;
   const fenceRes = await acquireLoopLease(ports, initial.runId);
   if (!fenceRes.ok) return fenceRes;
-  const ctx: LoopContext = {
-    opts,
-    repoRoot,
-    fence: fenceRes.value,
-    ports,
-    emit,
-    dod,
-    recentLogs: [],
-    samples: [],
-    progressHistory: [],
-    logEntries: [],
-    testFeedback: "",
-    stucknessHint: "",
-  };
+  const ctx = createLoopFrontierState(opts, repoRoot, fenceRes.value, ports, emit, dod);
   try {
     const final = await driveLoop(initial, ctx);
     await ports.durability.queue.complete(

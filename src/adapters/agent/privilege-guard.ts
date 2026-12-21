@@ -30,11 +30,14 @@ const ALLOWED_OPTION_KEYS = new Set([
   "outputFormat",
   "permissionMode",
   "persistSession",
+  "resume",
   "settingSources",
   "strictMcpConfig",
   "systemPrompt",
   "tools",
 ]);
+
+const SAFE_SESSION_ID_RE = /^[A-Za-z0-9][A-Za-z0-9._:-]{0,127}$/;
 
 /** The only permission mode an agent runs in: dontAsk denies anything not pre-allowed, no prompts. */
 const REQUIRED_PERMISSION_MODE = "dontAsk";
@@ -62,6 +65,12 @@ function ownDataProperties(value: unknown, what: string): Record<string, unknown
     out[key] = desc.value;
   }
   return out;
+}
+
+function assertSafeResume(resume: unknown): void {
+  if (resume !== undefined && (typeof resume !== "string" || !SAFE_SESSION_ID_RE.test(resume))) {
+    throw new Error("F9: refusing invalid resume session ID (must be alphanumeric session token)");
+  }
 }
 
 /**
@@ -95,6 +104,7 @@ export function assertAgentOptions(options: object): void {
   ) {
     throw new Error("F9: refusing a sandbox other than the agent policy (agent-permissions.ts)");
   }
+  assertSafeResume(record.resume);
   const env = record.env === undefined ? {} : ownDataProperties(record.env, "agent env");
   // Environment names are case-insensitive on Windows and the SDK's own lookup may not be; compare upper case.
   const leaked = Object.keys(env).filter((key) => GITHUB_TOKENS.includes(key.toUpperCase()));

@@ -26,10 +26,13 @@ interface CliInvokeReq {
   readonly maxTurns?: number;
   readonly maxBudgetUsd?: number;
   readonly jsonSchema?: string;
+  readonly resumeSessionId?: string;
   readonly allowedTools: readonly string[];
   readonly disallowedTools: readonly string[];
   readonly timeoutMs?: number;
 }
+
+const SAFE_SESSION_ID_RE = /^[A-Za-z0-9][A-Za-z0-9._:-]{0,127}$/;
 
 /**
  * Invokes the `claude` CLI via `ProcessRunner` with F9-filtered `agentEnv()`, `dontAsk`
@@ -93,6 +96,7 @@ export class CliAgentRunner implements AgentRunner {
       effort: spec.effort,
       maxTurns: spec.maxTurns,
       maxBudgetUsd: spec.maxBudgetUsd,
+      resumeSessionId: spec.resumeSessionId,
       allowedTools: allowed,
       disallowedTools: disallowed,
       timeoutMs: spec.timeoutMs,
@@ -110,6 +114,9 @@ export class CliAgentRunner implements AgentRunner {
       "user",
       "--strict-mcp-config",
     ];
+    if (req.resumeSessionId && SAFE_SESSION_ID_RE.test(req.resumeSessionId)) {
+      argv.push("--resume", req.resumeSessionId);
+    }
     if (req.model) argv.push("--model", req.model);
     if (req.effort) argv.push("--effort", req.effort);
     if (req.maxTurns !== undefined) argv.push("--max-turns", String(req.maxTurns));
@@ -142,13 +149,15 @@ export class CliAgentRunner implements AgentRunner {
       costUsd: extracted.costUsd,
       durationMs: 0,
     };
+    const sessionId = extracted.sessionId ?? "";
     if (out.exitCode !== 0 && !extracted.text) {
       return err({
         kind: "execution",
         message: (out.stderr || out.stdout || `claude exited with ${out.exitCode}`).trim(),
         usage,
+        ...(sessionId ? { sessionId } : {}),
       });
     }
-    return ok({ summary: extracted.text, usage, turns: 1, sessionId: "" });
+    return ok({ summary: extracted.text, usage, turns: 1, sessionId });
   }
 }

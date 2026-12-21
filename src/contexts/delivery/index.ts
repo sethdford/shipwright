@@ -50,6 +50,7 @@ export {
   type WorktreeOutput,
 } from "./application/worktree";
 export type { ContextEnginePort } from "./context-ports";
+export * from "./domain/bats-budget";
 export { planBudget, TOURNAMENT_LIMITS } from "./domain/budget";
 export * from "./domain/campaign";
 export * from "./domain/cegar-feedback";
@@ -64,6 +65,7 @@ export {
   type StopProbe,
   wouldStopAt,
 } from "./domain/early-stop";
+export * from "./domain/explorer-packet";
 export * from "./domain/kill-first-boed";
 export {
   type LoopEffort,
@@ -161,6 +163,7 @@ export type {
   StageStatus,
 } from "./domain/pipeline-types";
 export * from "./domain/pq-attestation";
+export * from "./domain/probe-critic";
 export * from "./domain/progress";
 export * from "./domain/progressive-canary";
 export * from "./domain/proof-attestation";
@@ -229,9 +232,12 @@ export {
 export type {
   BudgetChecker,
   DailyBudgetStatus,
+  LoopExplorerPort,
   LoopGitPort,
   LoopPorts,
   LoopProgressMarkerPort,
+  ProbeForkPort,
+  RepoLocalizationHit,
   TextArtifactStore,
 } from "./loop-ports";
 export type {

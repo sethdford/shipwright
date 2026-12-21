@@ -112,6 +112,7 @@ export interface PipelineBuildLoopRequest {
   readonly effort?: string;
   readonly dodPath?: string;
   readonly local: boolean;
+  readonly auditAgent?: boolean;
 }
 
 export interface PipelineBuildLoopOutput {

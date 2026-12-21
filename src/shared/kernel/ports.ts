@@ -155,6 +155,8 @@ export interface TaskSpec {
   readonly maxBudgetUsd: number;
   readonly timeoutMs: number;
   readonly signal?: AbortSignal;
+  /** Resumes an existing builder session ID (Probe-and-Resume, arXiv:2610.21088). */
+  readonly resumeSessionId?: string;
 }
 export interface TaskOutcome {
   readonly summary: string;

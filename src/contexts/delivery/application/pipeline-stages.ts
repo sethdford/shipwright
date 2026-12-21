@@ -9,6 +9,7 @@ import type { PipelineState, StageId } from "../domain/pipeline-types";
 import type { PipelineBuildLoopRequest } from "../pipeline-ports";
 import { tryRunFrontierDagBuild } from "./pipeline-frontier-build";
 import {
+  loadGroundingContext,
   resolveTeamPlan,
   runIntake,
   type StageContext,
@@ -33,20 +34,6 @@ export async function resolvePipelineTestCmd(
   return typeof fromTpl === "string" ? fromTpl : "";
 }
 
-async function loadGroundingContext(state: PipelineState, ctx: StageContext): Promise<string> {
-  const intel = ctx.ports.intelligence;
-  const [gov, repo, lessons] = await Promise.all([
-    intel?.loadGovernanceBrief ? intel.loadGovernanceBrief(ctx.repoRoot, state.baseBranch) : "",
-    intel?.loadRepoBrief
-      ? intel.loadRepoBrief(ctx.repoRoot, `${state.goal}\n${state.issueBody}`)
-      : "",
-    intel?.recallMemoryLessons
-      ? intel.recallMemoryLessons({ changedPaths: [], labels: state.issueLabels })
-      : "",
-  ]);
-  return [gov, repo, lessons].filter((s) => s.trim().length > 0).join("\n\n");
-}
-
 function buildDataEnvelope(state: PipelineState, extras: readonly string[]): string {
   const sections = [`Goal: ${state.goal}`];
   if (state.issueBody.trim()) sections.push(`Issue Details:\n${state.issueBody.trim()}`);
@@ -59,7 +46,7 @@ async function runPlan(
   ctx: StageContext,
 ): Promise<Result<StageOutcome, AdapterError>> {
   const role = resolveTeamPlan(state, ctx).roles.find((r) => r.role === "planner");
-  const grounding = await loadGroundingContext(state, ctx);
+  const grounding = await loadGroundingContext(state, ctx, true);
   const task = await ctx.ports.agent.runTask({
     prompt: "Create a concise implementation plan with a Task Checklist and Definition of Done.",
     data: buildDataEnvelope(state, [grounding]),
@@ -158,8 +145,10 @@ async function buildLoopRequest(
   const hasDod = await ctx.ports.artifacts.exists(dodPath);
   const effort = ctx.opts.effort || role?.effort;
   const fastTestCmd = ctx.opts.fastTestCmd || semanticFastCmd;
-  const rawMaxMin = Number(state.stages.find((s) => s.id === "build")?.config.max_minutes);
+  const buildCfg = state.stages.find((s) => s.id === "build")?.config;
+  const rawMaxMin = Number(buildCfg?.max_minutes);
   const maxMinutes = Number.isFinite(rawMaxMin) && rawMaxMin > 0 ? rawMaxMin : undefined;
+  const auditAgent = buildCfg?.audit_agent !== false && !ctx.opts.noGithub;
   return {
     repoDir: agentDir,
     goal,
@@ -171,6 +160,7 @@ async function buildLoopRequest(
     ...(effort ? { effort } : {}),
     ...(hasDod ? { dodPath } : {}),
     local: ctx.opts.noGithub,
+    ...(auditAgent ? { auditAgent: true } : {}),
   };
 }
 

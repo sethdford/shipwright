@@ -11,6 +11,7 @@ import type {
 } from "../domain/pipeline-types";
 import { planTeam, renderTeamPlanMarkdown } from "../domain/team-planner";
 import type { PipelinePorts, PipelineRouteAdvice } from "../pipeline-ports";
+import { explorePlanHint } from "./explorer";
 
 export interface StageContext {
   readonly repoRoot: string;
@@ -222,4 +223,32 @@ export async function runIntake(
       teamTopology: team.topology,
     },
   });
+}
+
+/** Loads governance brief, repo AST brief, recalled memory lessons, and optional cheap explorer note. */
+export async function loadGroundingContext(
+  state: PipelineState,
+  ctx: StageContext,
+  withExplorer = false,
+): Promise<string> {
+  const intel = ctx.ports.intelligence;
+  const query = `${state.goal}\n${state.issueBody}`;
+  const [gov, repo, lessons] = await Promise.all([
+    intel?.loadGovernanceBrief ? intel.loadGovernanceBrief(ctx.repoRoot, state.baseBranch) : "",
+    intel?.loadRepoBrief ? intel.loadRepoBrief(ctx.repoRoot, query) : "",
+    intel?.recallMemoryLessons
+      ? intel.recallMemoryLessons({ changedPaths: [], labels: state.issueLabels })
+      : "",
+  ]);
+  const base = [gov, repo, lessons].filter((s) => s.trim().length > 0).join("\n\n");
+  if (!withExplorer) return base;
+  const note = await explorePlanHint(
+    ctx.repoRoot,
+    query,
+    base,
+    ctx.ports.agent,
+    state.baseBranch,
+    Boolean(intel?.loadRepoBrief) && !ctx.opts.noGithub,
+  );
+  return [base, note].filter((s) => s.trim().length > 0).join("\n\n");
 }
