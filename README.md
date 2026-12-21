@@ -12,7 +12,7 @@
 <p align="center">
   <a href="https://github.com/sethdford/shipwright/actions/workflows/ts-check.yml"><img src="https://github.com/sethdford/shipwright/actions/workflows/ts-check.yml/badge.svg" alt="TypeScript Check"></a>
   <a href="https://github.com/sethdford/shipwright/actions/workflows/m3-postgres-e2e.yml"><img src="https://github.com/sethdford/shipwright/actions/workflows/m3-postgres-e2e.yml/badge.svg" alt="M3 Postgres E2E"></a>
-  <img src="https://img.shields.io/badge/version-11.1.0-00d4ff?style=flat-square" alt="v11.1.0">
+  <img src="https://img.shields.io/badge/version-12.0.0-00d4ff?style=flat-square" alt="v12.0.0">
   <img src="https://img.shields.io/badge/runtime-100%25_Zero--Bash_TypeScript-00d4ff?style=flat-square" alt="100% Zero-Bash TypeScript">
   <img src="https://img.shields.io/badge/architecture-11_DDD_Contexts_(156_CLI)-4ade80?style=flat-square" alt="11 DDD Contexts (156 CLI)">
   <img src="https://img.shields.io/badge/Z3_theorems-6%2F6_proved-4ade80?style=flat-square" alt="Z3 6/6 Proved">
@@ -34,29 +34,29 @@
 
 ## Why Shipwright?
 
-Most AI coding tools stop at generating a diff and dumping it on a human reviewer. **Shipwright v11.1** is a **100% Zero-Bash, Self-Compiling, Verifier-Audited Autonomous Software Factory (ADR-0031–ADR-0036)** — **156 pure TypeScript CLI commands** (`100/100` legacy bash commands retired, `0` remaining bash command LOC) across **11 Clean Architecture / DDD bounded contexts**, combining **CVDP-Verified Verifier Soundness Auditing** (`shipwright eval audit`), **Neuro-Symbolic Workflow Crystallization** (`shipwright optimize crystallize` compiling recurring runs into 0-token playbooks with drift fallback), **Repo2Skill-Evo Silent Skill-Rot Detection** (`shipwright rules audit-skills`), **Agentic Symbolic Path Exploration** (live Z3 branch-witness test synthesis), and **Cross-Attempt Shared-Blackboard Parallel Teams** on top of v10.0's Z3-proved TAP Reference Monitor, MemTrace hash-anchored working memory, Schwarz independent witness repair, RuleEvolve CLI, cross-worker semantic merge verifier, `< 250`-LOC PCC merge kernel, and **Hybrid Post-Quantum Attestations (`hybrid_pq_v1`)**.
+Most AI coding tools stop at generating a diff and dumping it on a human reviewer. **Shipwright v12.0** is a **100% Zero-Bash, Proof-Carrying, Non-Interferent, Causal Autonomous Software Factory (`ADR-0031–ADR-0037`)** — **156 pure TypeScript CLI commands** (`100/100` legacy bash commands retired, `0` remaining legacy bash command LOC) across **11 Clean Architecture / DDD bounded contexts**, uniting **Unified Verification IR (`VIR-1` → Z3 + Lean 4 + TS guards + Contrapuntal tables)**, **Specification Satisficing Detection** (`shipwright spec challenge`), **Purpose-Compiled Information-Flow Non-Interference (`guard ifc`, live Z3 proved)**, **Pre-Flight Verified Assurance Envelopes (`guard envelope`, live Z3 proved)**, **Causely OTLP↔AST↔Commit Root-Cause Localization (`sre causal`)**, **Symbol-Addressed Semantic AST-CRDT Workspaces (`merge-train crdt`)**, an **Algebraic Effect-Typed Capability Kernel with 100% Offline Time-Travel Replay (`replay effect`)**, **Difficulty-Aware Anti-Homogenization Topology Selection (`route topology`)**, and **Kernel-Locked Ouroboros Bounded Self-Evolution (`evolve-harness ouroboros`)** on top of v11/v10's CVDP verifier soundness auditing, 0-token workflow crystallization, Z3-proved TAP monitor, `< 250`-LOC PCC merge kernel, and **Hybrid Post-Quantum Attestations (`hybrid_pq_v1`)**.
 
 ```text
 Intent / GitHub Issue / OTLP Alert
    │
    ▼
-[1. Clarity & Audit] shipwright eval audit (CVDP verifier soundness) · shipwright rules audit-skills · Z3 spec compile
+[1. VIR & Envelope]  shipwright spec vir (Z3+Lean 4+TS+Contrapuntal) · guard envelope (Z3) · sre causal (OTLP↔AST)
    │
    ▼
-[2. Crystallize/TAP] 0-token crystallized playbooks (drift-gated) · TAP Z3-proved MCP monitor · MemTrace + Blackboard teams
+[2. IFC & Topology]  Purpose-Compiled IFC lattice (Z3 non-interference) · route topology (anti-homogenization) · TAP
    │
    ▼
-[3. 8-Gate Proof]    Z3 symbolic path explorer + Schwarz witness repair · SWE-Fuzz · Semantic merge verifier · PatchGuard 10-CVE
-   │                 · SpecGuard Pro SARIF · ProofSquash blueprints · Shadow-Twin replay · SWE-EVO multi-PR ABI checks
+[3. Build & CRDT]    0-token crystallized playbooks · AST-CRDT live ContractDelta · Symbolic Path Explorer · Schwarz
+   │                 · spec challenge (anti-satisficing) · PatchGuard 10-CVE · Semantic merge · Shadow-Twin replay
    ▼
-[4. <250-LOC PCC]    shipwright pcc verify → ALLOW_ZERO_HUMAN_MERGE + ToM-SWE taste score + hybrid_pq_v1 receipt
+[4. <250-LOC PCC]    shipwright pcc verify → ALLOW_ZERO_HUMAN_MERGE + ToM-SWE taste + hybrid_pq_v1 receipt
    │
    ▼
-[5. Eval & Evolve]   shipwright eval mine|run|score|ratchet · shipwright rules evolve · shipwright optimize crystallize
+[5. Replay & Evolve] shipwright replay effect (offline time-travel) · eval audit|ratchet · evolve-harness ouroboros
 ```
 
-> **Try it in 5 seconds (zero API keys):** run `shipwright eval audit --demo`, `shipwright optimize crystallize --demo --emit-ts`, `shipwright rules audit-skills`, `shipwright rules evolve --demo --ratchet-accept --json`, or `shipwright demo`.
-> **Live Control Plane:** inspect `GET /api/frontier/v9` (plus `/api/frontier/v8` & `/api/frontier/v7`) on the dashboard for live telemetry across the factory (`ADR-0034–ADR-0036`).
+> **Try it in 5 seconds (zero API keys):** run `shipwright spec vir --demo`, `shipwright spec challenge --demo`, `shipwright guard ifc --demo`, `shipwright guard envelope --demo`, `shipwright sre causal --demo`, `shipwright merge-train crdt --demo`, `shipwright route topology --demo`, `shipwright replay effect --demo`, or `shipwright evolve-harness ouroboros --demo`.
+> **Live Control Plane:** inspect `GET /api/frontier/v12` (Proof & Causal Glass) plus `/api/frontier/v9`–`/v7` on the dashboard (`ADR-0034–ADR-0037`).
 > **Dogfooded in production:** Shipwright builds itself on this repository. Label an issue `shipwright` and watch the [live autonomous pipeline](https://github.com/sethdford/shipwright/actions/workflows/shipwright-pipeline.yml) execute end-to-end.
 
 ---
@@ -150,7 +150,7 @@ dashboard/                  # Control Plane Studio UI + 14 modular route handler
 
 ---
 
-## What's New in v11.1.0
+## What's New in v12.0.0
 
 - **Probe-and-Resume Execution Critic + Run-Ledger Adversarial Rubric** — `LOOP_COMPLETE` candidates are probed inside a disposable S₀ + S_cand git worktree (`GitProbeForkAdapter`, `memoryRef: baseRef`) using anti-gaming invariants plus historical failure checks synthesized from the durable Run Ledger (`LedgerCriticRubricAdapter`); rejections resume the exact builder session (`--resume`, F9-validated) with concrete execution counterexamples, and silent `+0 insertions` turns receive explicit diagnostic nudges.
 - **Cheap AST Explorer + BATS + Trajectory-Informed Context Folding** — zero-LLM AST/import localization (`RepoModelLoopExplorer`) with a cheap read-only `haiku` fallback only when AST finds `< 2` files; live per-iteration `maxTurns`/`maxBudgetUsd`/`effort` scaling (`bats-budget.ts`); and bounded O(1) folded working memory (`context-folding.ts`) preventing context rot across multi-iteration loops.
