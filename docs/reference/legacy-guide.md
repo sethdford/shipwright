@@ -602,37 +602,15 @@ Most commands are bash. The dashboard server and the commands routed through `ru
 <!-- AUTO:core-scripts -->
 | File | Lines | Purpose |
 | --- | ---: | --- |
-| `scripts/sw` | 486 | CLI router |
-| `scripts/sw-architecture-enforcer.sh` | 320 | Living Architecture Model & Enforcer |
-| `scripts/sw-checkpoint.sh` | 604 | checkpoint.sh — Save and restore agent state mid-stage |
-| `scripts/sw-context.sh` | 607 | Context Engine for Pipeline Stages |
-| `scripts/sw-cost.sh` | 1116 | Token Usage & Cost Intelligence |
-| `scripts/sw-daemon.sh` | 1429 | Autonomous GitHub Issue Watcher |
-| `scripts/sw-db.sh` | 2017 | SQLite Persistence Layer |
-| `scripts/sw-decide.sh` | 717 | euo pipefail |
-| `scripts/sw-decompose.sh` | 888 | Intelligent Issue Decomposition |
-| `scripts/sw-discovery.sh` | 914 | Cross-Pipeline Real-Time Learning |
-| `scripts/sw-docs.sh` | 627 | Documentation Keeper |
+| `scripts/sw` | 477 | CLI router |
 | `scripts/sw-fleet-discover.sh` | 551 | discover — Auto-Discovery from GitHub Orgs |
-| `scripts/sw-intelligence.sh` | 1419 | AI-Powered Analysis & Decision Engine |
-| `scripts/sw-loop.sh` | 2617 | Continuous agent loop harness for Claude Code |
-| `scripts/sw-memory.sh` | 2245 | Persistent Learning & Context System |
 | `scripts/sw-patrol-meta.sh` | 748 | patrol-meta.sh — Shipwright Self-Improvement Patrol |
-| `scripts/sw-pipeline-composer.sh` | 445 | Dynamic Pipeline Composition |
-| `scripts/sw-pipeline-vitals.sh` | 1074 | Pipeline Vitals Engine |
-| `scripts/sw-pipeline.sh` | 274 | Autonomous Feature Delivery (Idea → Production) |
-| `scripts/sw-predictive.sh` | 835 | Predictive & Proactive Intelligence |
-| `scripts/sw-review-rerun.sh` | 223 | rerun — Canonical Rerun Comment Writer |
-| `scripts/sw-self-optimize.sh` | 1519 | optimize — Learning & Self-Tuning System |
-| `scripts/sw-strategic.sh` | 962 | exec.sh. |
 | `scripts/sw-test-all.sh` | 261 | test-all — Run every test suite, report the FULL result |
 | `scripts/sw-tmux-role-color.sh` | 82 | tmux-role-color.sh — Set pane border color by agent role |
 | `scripts/sw-tmux-status.sh` | 152 | tmux-status.sh — Status bar widgets for tmux |
 | `scripts/sw-tracker-github.sh` | 213 | tracker.sh — do not call directly |
 | `scripts/sw-tracker-jira.sh` | 475 | tracker.sh — do not call directly |
 | `scripts/sw-tracker-linear.sh` | 569 | tracker.sh — do not call directly |
-| `scripts/sw-tracker.sh` | 518 | Provider Router for Issue Tracker Integration |
-| `scripts/sw-triage.sh` | 821 | Intelligent Issue Labeling & Prioritization |
 <!-- /AUTO:core-scripts -->
 
 ### GitHub API Modules
@@ -660,11 +638,9 @@ Most commands are bash. The dashboard server and the commands routed through `ru
 | --- | --- |
 | `scripts/sw-adapters-test.sh` | Automated test suite |
 | `scripts/sw-adversarial-review-test.sh` | Automated test suite |
-| `scripts/sw-architecture-enforcer-test.sh` | Automated test suite |
 | `scripts/sw-auto-recovery-test.sh` | Automated test suite |
 | `scripts/sw-budget-chaos-test.sh` | Automated test suite |
 | `scripts/sw-chaos-test.sh` | Automated test suite |
-| `scripts/sw-checkpoint-test.sh` | Automated test suite |
 | `scripts/sw-ci-bot-comments-test.sh` | Automated test suite |
 | `scripts/sw-ci-git-token-credential-test.sh` | Automated test suite |
 | `scripts/sw-ci-issue-dispatch-state-test.sh` | Automated test suite |
@@ -673,30 +649,16 @@ Most commands are bash. The dashboard server and the commands routed through `ru
 | `scripts/sw-ci-snapshot-agent-policy-test.sh` | Automated test suite |
 | `scripts/sw-ci-state-sync-test.sh` | Automated test suite |
 | `scripts/sw-constitutional-test.sh` | Automated test suite |
-| `scripts/sw-context-budget-test.sh` | Automated test suite |
-| `scripts/sw-context-test.sh` | Automated test suite |
-| `scripts/sw-convergence-test.sh` | Automated test suite |
-| `scripts/sw-cost-test.sh` | Automated test suite |
-| `scripts/sw-daemon-test.sh` | Automated test suite |
 | `scripts/sw-dashboard-e2e-test.sh` | Automated test suite |
 | `scripts/sw-dashboard-test.sh` | Automated test suite |
-| `scripts/sw-db-test.sh` | Automated test suite |
-| `scripts/sw-decide-test.sh` | Automated test suite |
-| `scripts/sw-decompose-test.sh` | Automated test suite |
-| `scripts/sw-discovery-test.sh` | Automated test suite |
-| `scripts/sw-docs-test.sh` | Automated test suite |
 | `scripts/sw-dod-scorecard-test.sh` | Automated test suite |
 | `scripts/sw-e2e-integration-test.sh` | Automated test suite |
 | `scripts/sw-e2e-smoke-test.sh` | Automated test suite |
 | `scripts/sw-e2e-system-test.sh` | Automated test suite |
 | `scripts/sw-fleet-discover-test.sh` | Automated test suite |
 | `scripts/sw-formal-spec-test.sh` | Automated test suite |
-| `scripts/sw-github-checks-test.sh` | Automated test suite |
-| `scripts/sw-github-deploy-test.sh` | Automated test suite |
-| `scripts/sw-github-graphql-test.sh` | Automated test suite |
 | `scripts/sw-holdout-gitignore-test.sh` | Automated test suite |
 | `scripts/sw-integration-claude-test.sh` | Automated test suite |
-| `scripts/sw-intelligence-test.sh` | Automated test suite |
 | `scripts/sw-intent-analysis-test.sh` | Automated test suite |
 | `scripts/sw-lib-acceptance-tests-test.sh` | Automated test suite |
 | `scripts/sw-lib-audit-trail-test.sh` | Automated test suite |
@@ -707,13 +669,10 @@ Most commands are bash. The dashboard server and the commands routed through `ru
 | `scripts/sw-lib-daemon-failure-test.sh` | Automated test suite |
 | `scripts/sw-lib-daemon-gates-test.sh` | Automated test suite |
 | `scripts/sw-lib-daemon-patrol-test.sh` | Automated test suite |
-| `scripts/sw-lib-daemon-poll-test.sh` | Automated test suite |
 | `scripts/sw-lib-daemon-state-test.sh` | Automated test suite |
-| `scripts/sw-lib-daemon-triage-test.sh` | Automated test suite |
 | `scripts/sw-lib-env-cache-test.sh` | Automated test suite |
 | `scripts/sw-lib-governance-brief-test.sh` | Automated test suite |
 | `scripts/sw-lib-helpers-test.sh` | Automated test suite |
-| `scripts/sw-lib-lessons-loop-test.sh` | Automated test suite |
 | `scripts/sw-lib-merge-ci-test.sh` | Automated test suite |
 | `scripts/sw-lib-models-test.sh` | Automated test suite |
 | `scripts/sw-lib-patch-handoff-test.sh` | Automated test suite |
@@ -727,7 +686,6 @@ Most commands are bash. The dashboard server and the commands routed through `ru
 | `scripts/sw-lib-pipeline-state-test.sh` | Automated test suite |
 | `scripts/sw-lib-pr-content-test.sh` | Automated test suite |
 | `scripts/sw-lib-pr-steward-test.sh` | Automated test suite |
-| `scripts/sw-lib-progress-bridge-test.sh` | Automated test suite |
 | `scripts/sw-lib-proof-gate-test.sh` | Automated test suite |
 | `scripts/sw-lib-repo-model-test.sh` | Automated test suite |
 | `scripts/sw-lib-safety-gates-sites-test.sh` | Automated test suite |
@@ -739,32 +697,18 @@ Most commands are bash. The dashboard server and the commands routed through `ru
 | `scripts/sw-lib-test-sandbox-test.sh` | Automated test suite |
 | `scripts/sw-lib-untrusted-test.sh` | Automated test suite |
 | `scripts/sw-lib-verifier-gate-test.sh` | Automated test suite |
-| `scripts/sw-loop-test.sh` | Automated test suite |
 | `scripts/sw-memory-discovery-e2e-test.sh` | Automated test suite |
-| `scripts/sw-memory-effectiveness-test.sh` | Automated test suite |
-| `scripts/sw-memory-test.sh` | Automated test suite |
 | `scripts/sw-mutation-executor-test.sh` | Automated test suite |
 | `scripts/sw-patrol-meta-test.sh` | Automated test suite |
-| `scripts/sw-pipeline-composer-test.sh` | Automated test suite |
-| `scripts/sw-pipeline-test.sh` | Automated test suite |
 | `scripts/sw-pipeline-trust-boundaries-test.sh` | Automated test suite |
-| `scripts/sw-pipeline-vitals-test.sh` | Automated test suite |
 | `scripts/sw-policy-e2e-test.sh` | Automated test suite |
-| `scripts/sw-predictive-test.sh` | Automated test suite |
-| `scripts/sw-quality-profile-test.sh` | Automated test suite |
-| `scripts/sw-review-rerun-test.sh` | Automated test suite |
 | `scripts/sw-scope-enforcement-test.sh` | Automated test suite |
-| `scripts/sw-self-optimize-test.sh` | Automated test suite |
 | `scripts/sw-server-api-test.sh` | Automated test suite |
-| `scripts/sw-session-restart-test.sh` | Automated test suite |
 | `scripts/sw-spec-driven-test.sh` | Automated test suite |
 | `scripts/sw-spec-pipeline-test.sh` | Automated test suite |
-| `scripts/sw-strategic-test.sh` | Automated test suite |
 | `scripts/sw-test-all-test.sh` | Automated test suite |
 | `scripts/sw-test-holdout-test.sh` | Automated test suite |
 | `scripts/sw-tracker-providers-test.sh` | Automated test suite |
-| `scripts/sw-tracker-test.sh` | Automated test suite |
-| `scripts/sw-triage-test.sh` | Automated test suite |
 <!-- /AUTO:test-suites -->
 
 ### Dashboard & Infra
