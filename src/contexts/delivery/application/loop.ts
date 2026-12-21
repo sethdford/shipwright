@@ -135,12 +135,22 @@ function advanceMetrics(
   };
 }
 
+/** One line on what the agent returned, so a failed build shows why (#9060: 3 silent iterations). */
+export function agentLine(iter: {
+  readonly exitCode: number;
+  readonly outputText: string;
+}): string {
+  const text = iter.outputText.replace(/\s+/g, " ").trim().slice(0, 300) || "(no output)";
+  return `  Agent: ${iter.exitCode === 0 ? "ok" : "error"} — ${text}`;
+}
+
 async function finishIteration(
   prev: LoopRunState,
   iter: IterationResult,
   ctx: LoopContext,
 ): Promise<LoopRunState> {
   ctx.recentLogs.push(iter.outputText);
+  ctx.emit(agentLine(iter));
   // Measured from the loop's start commit: the builder may `git commit`, and a diff against HEAD
   // then reads committed work as no progress, which tripped the stuckness breaker (#9060).
   const base = prev.loopStartCommit || undefined;
