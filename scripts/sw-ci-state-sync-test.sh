@@ -133,4 +133,16 @@ expect_exit "an unknown command is refused" 2 "$SYNC" frobnicate
 expect_exit "an unreadable remote: restore warns and continues" 0 env STATE_REMOTE="$TEST_TEMP_DIR/missing.git" SW_STATE_HOME="$E" "$SYNC" restore
 expect_exit "an unreadable remote: persist fails" 1 env STATE_REMOTE="$TEST_TEMP_DIR/missing.git" SW_STATE_HOME="$E" STATE_SYNC_ATTEMPTS=1 "$SYNC" persist pipeline
 
+print_test_section "ledger restore sentinel (W2-09 D4)"
+L=$(run_home ledger)
+SW_STATE_HOME="$L" "$SYNC" restore ledger >/dev/null 2>&1
+assert_eq "successful restore writes ledger/.restored sentinel" "yes" "$([[ -f "$L/ledger/.restored" ]] && echo yes)"
+mkdir -p "$L/ledger/2026-10-16"
+echo '{"runId":"r1","seq":1,"type":"outcome","at":"2026-10-16T00:00:00Z","data":{"status":"succeeded"}}' > "$L/ledger/2026-10-16/r1.jsonl"
+SW_STATE_HOME="$L" "$SYNC" persist pipeline ledger >/dev/null 2>&1
+assert_eq "ledger file persisted to shipwright-data" "yes" "$([[ -n "$(branch_file ledger/2026-10-16/r1.jsonl)" ]] && echo yes)"
+assert_eq ".restored sentinel is not committed to shipwright-data" "no" "$([[ -n "$(branch_file ledger/.restored)" ]] && echo yes || echo no)"
+STATE_REMOTE="$TEST_TEMP_DIR/missing.git" SW_STATE_HOME="$L" "$SYNC" restore ledger >/dev/null 2>&1
+assert_eq "unreadable remote removes ledger/.restored sentinel" "no" "$([[ -f "$L/ledger/.restored" ]] && echo yes || echo no)"
+
 print_test_results

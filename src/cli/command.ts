@@ -28,7 +28,7 @@ import type {
   RetroStore,
   SelfPlayEvaluator,
 } from "../contexts/learning";
-import type { ObservabilityPorts } from "../contexts/observability";
+import type { LedgerPorts, LedgerScope, ObservabilityPorts } from "../contexts/observability";
 import type {
   DaemonPorts,
   FixPort,
@@ -174,6 +174,12 @@ export interface CommandContext {
   readonly browserProbe: () => BrowserHttpProbePort;
   /** Grounded cross-context SAGE self-play evaluator for `shipwright self-play`. */
   readonly selfPlayEvaluator: () => SelfPlayEvaluator;
+  /** Fenced Run Ledger and read-only RunIndex ports for `shipwright ledger` (W2-08 / W2-09). */
+  readonly ledger: (opts?: {
+    readonly dir?: string;
+    readonly scope?: LedgerScope;
+    readonly requireSentinel?: boolean;
+  }) => LedgerPorts;
 }
 
 /** Metadata is the single source for help text and docs/reference/cli.md. */

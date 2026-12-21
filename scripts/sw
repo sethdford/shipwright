@@ -293,15 +293,12 @@ show_welcome() {
 
 main() {
     local cmd="${1:-help}"
-
     # Special case: if no arguments and .claude/ doesn't exist, show welcome
     if [[ "$#" -eq 0 && ! -d ".claude" && ! -d "$(pwd)/.claude" ]]; then
         show_welcome
         return 0
     fi
-
     shift 2>/dev/null || true
-
     # shellcheck disable=SC2221,SC2222
     case "$cmd" in
         # Command groups
@@ -310,7 +307,6 @@ main() {
         observe)        route_observe "$@" ;;
         release)        route_release "$@" ;;
         intel)          route_intel "$@" ;;
-
         session) check_tmux; check_in_tmux; run_ts session "$@" ;;
         status) check_tmux; run_ts status "$@" ;;
         mission-control|mc) run_ts mission-control "$@" ;;
@@ -481,6 +477,7 @@ main() {
         harness) run_ts harness "$@" ;;
         capabilities|caps) run_ts capabilities "$@" ;;
         progress) run_ts progress "$@" ;;
+        ledger) run_ts ledger "$@" ;;
         *) error "Unknown command: ${cmd}"; echo ""; show_help; exit 1 ;;
     esac
 }

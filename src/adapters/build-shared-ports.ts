@@ -1,5 +1,6 @@
 /** Shared lazy port builders wired by src/main.ts (keeps main.ts concise under F7). */
 import { join } from "node:path";
+import type { LedgerScope } from "../contexts/observability";
 import type { SafetyPorts } from "../contexts/orchestration";
 import type { AcceptancePorts } from "../contexts/planning";
 import type { EnvPorts } from "../contexts/platform";
@@ -22,6 +23,7 @@ import { FsCiWorkflowPort } from "./integrations/fs-ci-workflow-port";
 import { buildConnectPort } from "./integrations/fs-connect-port";
 import { DurabilityLearningOpsStore } from "./learning/durability-learning-ops";
 import { buildGroundedSelfPlayEvaluator } from "./learning/grounded-self-play-evaluator";
+import { ArchiveRunLedger } from "./observability/archive-run-ledger";
 import { buildObservabilityPorts } from "./observability/build-observability-ports";
 import { buildDaemonPorts } from "./orchestration/build-daemon-ports";
 import { buildFixPort } from "./orchestration/fs-fix-port";
@@ -165,6 +167,23 @@ function buildWaveCPorts(
     a2a: once(() => new HttpA2APort()),
     twin: once(() => new LocalTwinRuntime(env)),
     browserProbe: once(() => new FetchBrowserHttpProbe()),
+    ledger: buildLedgerFactory(env),
+  };
+}
+
+function buildLedgerFactory(env: Readonly<Record<string, string | undefined>>) {
+  return (opts?: {
+    readonly dir?: string;
+    readonly scope?: LedgerScope;
+    readonly requireSentinel?: boolean;
+  }) => {
+    const rootDir = opts?.dir ?? join(resolvePaths(env).stateDir, "ledger");
+    const adapter = new ArchiveRunLedger({
+      rootDir,
+      scope: opts?.scope ?? (env.GITHUB_ACTIONS ? "shared" : "local"),
+      requireRestoreSentinel: opts?.requireSentinel ?? false,
+    });
+    return { ledger: adapter, index: adapter, now: () => Date.now() };
   };
 }
 

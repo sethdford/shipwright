@@ -120,6 +120,11 @@ export interface HarnessPorts {
   readonly twin?: import("../contexts/delivery").TwinRuntimePort;
   readonly browserProbe?: import("../contexts/quality").BrowserHttpProbePort;
   readonly selfPlayEvaluator?: import("../contexts/learning").SelfPlayEvaluator;
+  readonly ledger?: (opts?: {
+    readonly dir?: string;
+    readonly scope?: import("../contexts/observability").LedgerScope;
+    readonly requireSentinel?: boolean;
+  }) => import("../contexts/observability").LedgerPorts;
 }
 
 function frontierPorts(ports: HarnessPorts) {
@@ -136,6 +141,11 @@ function frontierPorts(ports: HarnessPorts) {
     twin: given(ports.twin, "twin runtime"),
     browserProbe: given(ports.browserProbe, "browser HTTP probe"),
     selfPlayEvaluator: given(ports.selfPlayEvaluator, "self-play evaluator"),
+    ledger: (opts?: {
+      readonly dir?: string;
+      readonly scope?: import("../contexts/observability").LedgerScope;
+      readonly requireSentinel?: boolean;
+    }) => given(ports.ledger, "ledger ports")()(opts),
   };
 }
 

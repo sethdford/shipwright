@@ -4,6 +4,14 @@ export { type DashboardCliIO, runDashboardCli } from "./application/dashboard-cl
 export { runDora } from "./application/dora";
 export { type HeartbeatIO, runHeartbeat } from "./application/heartbeat";
 export { type InstrumentIO, runInstrument } from "./application/instrument";
+export {
+  type AppendLedgerRequest,
+  appendLedgerEntry,
+  formatLedgerRead,
+  formatRunIndex,
+  listLedgerRuns,
+  readRunLedger,
+} from "./application/ledger";
 export { type LogsOutput, runLogs } from "./application/logs";
 export { type MissionControlIO, runMissionControl } from "./application/mission-control";
 export { type OtelIO, type OtelRuntimeConfig, type OtelStore, runOtel } from "./application/otel";
@@ -67,6 +75,32 @@ export {
   renderDoraTrends,
   renderDxMetrics,
 } from "./domain/dora-render";
+export {
+  type AgentCallPayload,
+  type DecisionPayload,
+  type FenceViolationPayload,
+  filterRunSummaries,
+  type HandoffPayload,
+  type IterationPayload,
+  isLedgerEntryType,
+  LEDGER_ENTRY_TYPES,
+  type LedgerEntry,
+  type LedgerEntryType,
+  type LedgerMode,
+  type LedgerReadResult,
+  type LedgerScope,
+  type LedgerValidationError,
+  ledgerDatePartition,
+  ledgerPartitionPath,
+  type OutcomePayload,
+  type PolicyVersions,
+  type RunIndexQuery,
+  type RunStartedPayload,
+  type RunSummary,
+  summarizeRun,
+  type ToolCallPayload,
+  validateRunId,
+} from "./domain/ledger";
 export {
   countLines,
   formatCaptureTimestamp,
@@ -201,6 +235,7 @@ export {
   type VitalsWeights,
 } from "./domain/vitals";
 export { renderVitalsDashboard } from "./domain/vitals-render";
+export type { LedgerPorts, RunIndexPort, RunLedgerPort } from "./ledger-ports";
 export type {
   ActivityStore,
   DoraStore,

@@ -877,6 +877,24 @@ Aliases: `spec-sync`
 shipwright lead <plan|approve|drift> [--goal TEXT] [--spec PATH] [--out PATH] [--paths a,b] [--json]
 ```
 
+## `ledger`
+
+Append to and query the fenced Run Ledger and RunIndex (W2-08 / W2-09)
+
+```text
+USAGE
+  shipwright ledger append --run-id ID --type TYPE --data JSON [--fence-epoch N] [--ledger-dir DIR] [--scope local|shared] [--json]
+  shipwright ledger read --run-id ID [--after-seq N] [--ledger-dir DIR] [--require-sentinel] [--json]
+  shipwright ledger list [--issue N] [--since ISO] [--limit N] [--ledger-dir DIR] [--require-sentinel] [--json]
+
+DESCRIPTION
+  Fenced, date-partitioned Run Ledger and read-only RunIndex (W2-08 / W2-09).
+  Entry types: run_started, agent_call, decision, iteration, outcome, tool_call, handoff, fence_violation.
+
+EXIT CODES
+  0  ok   1  ledger or validation error   2  usage error
+```
+
 ## `logs`
 
 View and search agent pane logs
