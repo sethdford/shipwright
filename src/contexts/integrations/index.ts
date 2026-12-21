@@ -100,6 +100,7 @@ export {
   handleShipwrightMcpRequest,
   type McpJsonRpcRequest,
   type McpJsonRpcResponse,
+  type McpToolGuard,
   type McpToolHandler,
   type McpToolSpec,
   SHIPWRIGHT_MCP_PROTOCOL_VERSION,
