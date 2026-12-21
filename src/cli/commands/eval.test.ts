@@ -123,15 +123,72 @@ describe("eval mine (W2-23)", () => {
   });
 });
 
+describe("eval run (W2-22)", () => {
+  test("executes manifest cases in disposable worktree, cleans up, and writes ratchet-ready JSON", async () => {
+    const sha = "a".repeat(40);
+    const manifestJson = JSON.stringify({
+      version: 1,
+      repo: "sethdford/shipwright",
+      commitSha: sha,
+      cases: [
+        {
+          id: "c-1",
+          issue: 9085,
+          problem: "Fix guard",
+          baseSha: sha,
+          tier: "small",
+          split: "holdout",
+          scenarios: [{ id: "s1", description: "passes", mode: "executable" }],
+          oracleCommands: [["bun", "test", "src/a.test.ts"]],
+        },
+      ],
+    });
+    const written = new Map<string, string>();
+    const cmds: string[] = [];
+    const io = captureIO();
+    const ws = {
+      home: "/fake",
+      cwd: "/fake/repo",
+      env: {},
+      readText: async (p: string) => (p === "/manifest.json" ? manifestJson : null),
+      writeText: async (p: string, c: string) => {
+        written.set(p, c);
+      },
+      exists: async () => false,
+      listDir: async () => [],
+      remove: async () => {},
+      run: async (argv: readonly string[]) => {
+        cmds.push(argv.join(" "));
+        return { exitCode: 0, stdout: "", stderr: "", timedOut: false };
+      },
+    };
+    const code = await evalCommand.run(
+      ["run", "--manifest", "/manifest.json", "--policy", "v9.2", "--out", "/res.json", "--json"],
+      commandContext(io, undefined, {}, files, { workspace: ws }),
+    );
+    expect(code).toBe(0);
+    expect(cmds.some((c) => c.startsWith("git worktree add --detach"))).toBe(true);
+    expect(cmds.some((c) => c.startsWith("git worktree remove --force"))).toBe(true);
+    const parsed = JSON.parse(io.outLines.join("\n"));
+    expect(parsed.summary.meanPassK).toBe(1);
+    expect(written.has("/res.json")).toBe(true);
+  });
+});
+
 describe("usage", () => {
   test("help exits 0 and bad arguments exit 2", async () => {
     expect((await run(["--help"])).code).toBe(0);
     expect((await run(["ratchet", "--help"])).code).toBe(0);
     expect((await run(["mine", "--help"])).code).toBe(0);
+    expect((await run(["run", "--help"])).code).toBe(0);
     expect((await run([])).code).toBe(2);
     expect((await run(["score"])).code).toBe(2);
     expect((await run(["mine", "--limit", "0"])).code).toBe(2);
     expect((await run(["mine", "--split", "nope"])).code).toBe(2);
+    expect((await run(["run", "--manifest", "/m.json"])).code).toBe(2);
+    expect(
+      (await run(["run", "--manifest", "/m.json", "--policy", "p", "--mode", "bad"])).code,
+    ).toBe(2);
     expect((await run(["ratchet", "--incumbent", "/inc.json"])).code).toBe(2);
     expect((await run(["score", "--results", "/a", "--k", "0"])).code).toBe(2);
     expect((await run(["score", "--results"])).code).toBe(2);

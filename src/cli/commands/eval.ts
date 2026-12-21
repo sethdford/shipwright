@@ -1,128 +1,42 @@
 import {
   compareEval,
-  type HoldoutSplit,
-  type MineRepoOptions,
   mineRepoHoldout,
   type RatchetReport,
+  runHoldoutManifest,
   summarizeEval,
 } from "../../contexts/quality";
 import type { Command, CommandContext } from "../command";
 import { isHelpRequest, usageError } from "../shared";
+import {
+  type MineFlags,
+  parseEvalFlags,
+  type RunEvalFlags,
+  type ScoreOrRatchetFlags,
+} from "./eval-flags";
 
 const usage = `USAGE
   shipwright eval score --results FILE [--k N] [--json]
   shipwright eval ratchet --incumbent FILE --candidate FILE [--k N] [--json]
   shipwright eval mine [--repo OWNER/NAME] [--limit N] [--since DATE] [--split auto|dev|holdout] [--out FILE] [--json]
+  shipwright eval run --manifest FILE --policy NAME [--split all|dev|holdout] [--limit N] [--k N] [--mode base|head] [--out FILE] [--json]
 
 DESCRIPTION
-  Scores eval runs, applies the paired ratchet rule (W2-13), or mines historical bug-fix commits
-  and regression tests from local git history into a validated HoldoutManifest (W2-23, #8639).
-  A results file is JSON:
-    { "policy": "routing-v1",
-      "runs": [ { "case": "c01", "pass": true, "costUsd": 0.42 }, ... ],
-      "vetoes": { "fenceViolations": 0, "protectedPathTouched": false, "oracleTampering": false } }
-  Every case needs at least k runs. pass^k is the unbiased estimate C(passes,k)/C(runs,k).
-
-  ratchet accepts the candidate when it is non-inferior (losses - wins <= 0 and losses <= 1) and
-  either superior (exact one-sided sign test, p <= 0.05) or cheaper (median paired cost ratio
-  <= 0.9). A fence violation, a protected-path touch or oracle tampering rejects it outright.
+  Scores eval runs, applies the paired ratchet rule (W2-13), mines historical bug-fix commits into
+  a validated HoldoutManifest (W2-23, #8639), or executes a manifest in isolated git worktrees to
+  emit ratchet-ready results JSON (W2-22, #8638).
 
 OPTIONS
-  --k N        Runs that must all pass, 1 to 10 (default 3)
-  --limit N    Max holdout cases to mine (default 20, max 100)
-  --since DATE Only scan commits since ISO/git date (e.g. 2026-01-01)
-  --split S    Case split: auto (80/20 holdout/dev), dev, or holdout
-  --out FILE   Write mined HoldoutManifest JSON to FILE
-  --json       Print the full result as JSON
+  --k N           Runs that must all pass, 1 to 10 (default 3 for score/ratchet, 1 for run)
+  --limit N       Max holdout cases to mine or run (1 to 100)
+  --since DATE    Only scan commits since ISO/git date (mine)
+  --split S       Case split: auto|dev|holdout (mine) or all|dev|holdout (run)
+  --mode base|head  Checkout ref inside disposable worktrees (run, default head)
+  --out FILE      Write HoldoutManifest (mine) or EvalResults (run) JSON to FILE
+  --json          Print the full result as JSON
 
 EXIT CODES
-  0  scored, mined, or candidate accepted   3  candidate rejected
-  1  could not read, mine, or score         2  usage error`;
-
-type Flags = {
-  readonly sub: "score" | "ratchet";
-  readonly files: Record<string, string>;
-  readonly k: number;
-  readonly json: boolean;
-};
-
-type MineFlags = {
-  readonly sub: "mine";
-  readonly opts: MineRepoOptions;
-  readonly json: boolean;
-};
-
-function parseMineFlags(rest: readonly string[]): MineFlags | string {
-  const vals: Record<string, string> = {};
-  let limit = 20;
-  let split: "auto" | HoldoutSplit = "auto";
-  let json = false;
-  for (let i = 0; i < rest.length; i++) {
-    const flag = rest[i] ?? "";
-    if (flag === "--json") {
-      json = true;
-      continue;
-    }
-    const value = rest[++i];
-    if (value === undefined || value.startsWith("--")) return `${flag} needs a value`;
-    if (flag === "--limit") {
-      const n = Number(value);
-      if (!Number.isInteger(n) || n < 1 || n > 100) return "--limit must be 1 to 100";
-      limit = n;
-    } else if (flag === "--split") {
-      if (value !== "auto" && value !== "dev" && value !== "holdout") {
-        return "--split must be auto, dev, or holdout";
-      }
-      split = value;
-    } else if (flag === "--repo" || flag === "--since" || flag === "--out") {
-      vals[flag.slice(2)] = value;
-    } else return `unknown option: ${flag}`;
-  }
-  const { repo, since, out: outFile } = vals;
-  return {
-    sub: "mine",
-    json,
-    opts: {
-      limit,
-      split,
-      ...(repo ? { repo } : {}),
-      ...(since ? { since } : {}),
-      ...(outFile ? { outFile } : {}),
-    },
-  };
-}
-
-function parseFlags(args: readonly string[]): Flags | MineFlags | string {
-  const [sub, ...rest] = args;
-  if (sub === "mine") return parseMineFlags(rest);
-  const files: Record<string, string> = {};
-  let k = 3;
-  let json = false;
-  for (let i = 0; i < rest.length; i++) {
-    const flag = rest[i] ?? "";
-    if (flag === "--json") {
-      json = true;
-      continue;
-    }
-    const value = rest[++i];
-    if (value === undefined || value.startsWith("--")) return `${flag} needs a value`;
-    if (flag === "--k") {
-      if (!/^([1-9]|10)$/.test(value)) return "--k must be 1 to 10";
-      k = Number(value);
-    } else if (["--results", "--incumbent", "--candidate"].includes(flag)) {
-      files[flag.slice(2)] = value;
-    } else {
-      return `unknown option: ${flag}`;
-    }
-  }
-  if (sub !== "score" && sub !== "ratchet") {
-    return `expected score, ratchet, or mine, got: ${sub ?? "nothing"}`;
-  }
-  const need = sub === "score" ? ["results"] : ["incumbent", "candidate"];
-  const missing = need.find((n) => files[n] === undefined);
-  if (missing) return `--${missing} is required`;
-  return { sub, files, k, json };
-}
+  0  scored, mined, ran, or candidate accepted   3  candidate rejected
+  1  could not read, mine, run, or score         2  usage error`;
 
 async function readJson(ctx: CommandContext, path: string): Promise<unknown | Error> {
   const raw = await ctx.files().readText(path);
@@ -164,15 +78,33 @@ async function runMine(flags: MineFlags, ctx: CommandContext): Promise<number> {
   return 0;
 }
 
-async function run(flags: Flags, ctx: CommandContext): Promise<number> {
+async function runEval(flags: RunEvalFlags, ctx: CommandContext): Promise<number> {
+  const res = await runHoldoutManifest(ctx.workspace(), flags.opts);
+  if (!res.ok) return fail(ctx, res.error);
+  const { summary: s, results, executions } = res.value;
+  if (flags.json) {
+    ctx.io.out(JSON.stringify(res.value, null, 2));
+    return 0;
+  }
+  const outNote = flags.opts.outFile ? ` -> ${flags.opts.outFile}` : "";
+  ctx.io.out(
+    `${s.policy} (${flags.opts.mode}): pass^${s.k} ${(s.meanPassK * 100).toFixed(1)}% over ${s.cases.length} case(s), ${s.runs} trial(s)${outNote}`,
+  );
+  for (const e of executions) {
+    ctx.io.out(`  ${e.pass ? "✓" : "✗"} ${e.caseId} (trial ${e.trial}): ${e.detail}`);
+  }
+  if (results.vetoes.protectedPathTouched || results.vetoes.oracleTampering) {
+    ctx.io.err("✗ eval: veto triggered (protected path or oracle tampering)");
+  }
+  return 0;
+}
+
+async function runScoreOrRatchet(flags: ScoreOrRatchetFlags, ctx: CommandContext): Promise<number> {
   const { io } = ctx;
   const loaded: Record<string, unknown> = {};
   for (const [name, path] of Object.entries(flags.files)) {
     const value = await readJson(ctx, path);
-    if (value instanceof Error) {
-      io.err(`✗ eval: ${value.message}`);
-      return 1;
-    }
+    if (value instanceof Error) return fail(ctx, value.message);
     loaded[name] = value;
   }
   if (flags.sub === "score") {
@@ -197,16 +129,17 @@ function fail(ctx: CommandContext, reason: string): number {
 export const evalCommand: Command = {
   name: "eval",
   aliases: [],
-  summary:
-    "Score eval runs (pass^k), apply the paired ratchet rule, or mine git-history holdout cases",
+  summary: "Score eval runs (pass^k), ratchet policies, mine holdout cases, or run isolated evals",
   usage,
   async run(args, ctx) {
-    if (isHelpRequest(args, ["score", "ratchet", "mine"])) {
+    if (isHelpRequest(args, ["score", "ratchet", "mine", "run"])) {
       ctx.io.out(usage);
       return 0;
     }
-    const flags = parseFlags(args);
+    const flags = parseEvalFlags(args);
     if (typeof flags === "string") return usageError(ctx.io, usage, flags);
-    return flags.sub === "mine" ? runMine(flags, ctx) : run(flags, ctx);
+    if (flags.sub === "mine") return runMine(flags, ctx);
+    if (flags.sub === "run") return runEval(flags, ctx);
+    return runScoreOrRatchet(flags, ctx);
   },
 };
