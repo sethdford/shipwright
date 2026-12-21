@@ -7,6 +7,23 @@ Versioning follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ---
 
+## [9.2.0] — 2026-12-21
+
+Shipwright 9.2.0 upgrades the live autonomous delivery loop (`runLoop` + `runPipeline`) with **4 late-2026 frontier execution & memory engines** (**Probe-and-Resume Execution Critic**, **Cheap AST Explorer + BATS Budget-Aware Test-Time Scaling**, **Trajectory-Informed Context Folding**, and **Run-Ledger Adversarial Critic Rubrics**), ships the **W2-08/W2-09 durable Run Ledger**, **W2-05/W2-06 progress watchdog**, **W2-20 E2E arch ratchet**, **W2-23 git-history holdout eval miner** (`shipwright eval mine`), and retires unproven legacy bash learners (**W2-16**, `-3,627` LOC).
+
+### Frontier Execution & Verification Engines (Live in `runLoop` + `runPipeline`)
+- **Probe-and-Resume Execution Critic & Zero-Diff Diagnostics** ([#9085](https://github.com/sethdford/shipwright/pull/9085)): added F9-validated session continuation (`resumeSessionId` across `TaskSpec`, `AgentSdkRunner`, `CliAgentRunner`, and `privilege-guard.ts`), disposable S₀ + S_cand git worktree forks (`GitProbeForkAdapter`), fail-closed `PROBE_VERDICT_JSON` verification inside the fork (`memoryRef: baseRef`), exact builder session resume with concrete counterexamples on rejection, and explicit zero-diff diagnostic nudges (`buildZeroDiffDiagnostic`).
+- **Cheap AST Explorer + BATS Budget-Aware Test-Time Scaling** ([#9085](https://github.com/sethdford/shipwright/pull/9085)): added pure F1 BATS allocation (`bats-budget.ts`) adapting per-iteration `maxTurns`, `maxBudgetUsd`, and `effort` with live `## Budget & Execution Status (BATS)` prompts, plus two-tier `RepoModelLoopExplorer` (zero-LLM AST/import localization first; cheap read-only `haiku` fallback only when AST finds `< 2` files).
+- **Trajectory-Informed Context Folding & Run-Ledger Adversarial Critic Rubric** ([#9086](https://github.com/sethdford/shipwright/pull/9086)): added O(1) bounded folded working memory (`context-folding.ts`) tracking recent attempts, ruled-out repeating traps, and active constraints across iterations, plus `LedgerCriticRubricAdapter` synthesizing anti-gaming + real Run Ledger failure checks directly into `buildProbeCriticPrompt`.
+
+### Wave-2 Intelligence, Durability & Eval Infrastructure
+- **W2-05/W2-06 Progress Signal & Watchdog** ([#9076](https://github.com/sethdford/shipwright/pull/9076), [#9078](https://github.com/sethdford/shipwright/pull/9078)), **Loop Agent Visibility** ([#9082](https://github.com/sethdford/shipwright/pull/9082)), and **Pipeline Lease Keepalive** ([#9084](https://github.com/sethdford/shipwright/pull/9084)).
+- **W2-08/W2-09 Durable Run Ledger & CI Sync** ([#9079](https://github.com/sethdford/shipwright/pull/9079)): `shipwright ledger`, `DurabilityRunLedger`, date-partitioned `ArchiveRunLedger` with `.restored` sentinel and no-force CI persist.
+- **W2-16 Legacy Bash Learner Retirement** ([#9083](https://github.com/sethdford/shipwright/pull/9083), `-3,627` LOC) & **W2-20 Real-Service E2E Gate Ratchet** ([#9080](https://github.com/sethdford/shipwright/pull/9080)).
+- **W2-23 Git-History Holdout Eval Miner** ([#9087](https://github.com/sethdford/shipwright/pull/9087)): `shipwright eval mine [--repo] [--limit] [--since] [--split] [--out] [--json]` mines historical commits + regression tests into schema-validated `HoldoutManifest` JSON while excluding protected paths.
+
+---
+
 ## [9.1.0] — 2026-12-20
 
 Shipwright 9.1.0 normalizes the **11-context DDD agent & CLI capability surface**, expands the governed MCP server to **21 single-purpose tools**, closes every remaining TypeScript pipeline and dashboard stage gap (`deploy`, `validate`, `monitor`, durable cost journaling, 17-stage rail & routes), retires Wave-5 legacy bash scripts (**75/100 `bash-deleted`**), and closes **9 Wave-1a safety, portability, and test-harness issues**.

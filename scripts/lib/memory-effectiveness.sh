@@ -9,7 +9,7 @@
 _MEMEFF_LOADED=1
 set -euo pipefail
 
-VERSION="9.1.0"
+VERSION="9.2.0"
 
 # ─── Helpers (loaded from parent context) ───────────────────────────────────
 # Expects: info(), success(), warn(), error(), emit_event(), now_iso()
