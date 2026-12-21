@@ -242,6 +242,7 @@ export {
 } from "./domain/spec-synth";
 export * from "./domain/supply-chain";
 export * from "./domain/swe-fuzz";
+export * from "./domain/symbolic-explorer";
 export {
   analyzeFileCoverage,
   type CoverageReport,
