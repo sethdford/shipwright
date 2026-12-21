@@ -46,57 +46,15 @@ stub_gate() {
 # ─── Structural ratchet: no bare `gh issue create` at the routed sites ───
 print_test_section "routed files file issues only through patrol_issue_create"
 
-for f in sw-decompose.sh sw-decide.sh sw-patrol-meta.sh \
-    sw-strategic.sh lib/pipeline-stages-monitor.sh lib/daemon-patrol.sh; do
+for f in sw-patrol-meta.sh lib/pipeline-stages-monitor.sh lib/daemon-patrol.sh; do
     n=$(grep -cE '(^|[^_[:alnum:]])gh issue create' "$REAL_SCRIPT_DIR/$f" || true)
     assert_eq "${f}: no bare gh issue create" "0" "${n:-0}"
 done
-# sw-feedback.sh retired in Wave-5 (ported to TypeScript); confirm legacy bash script is absent
-assert_eq "sw-feedback.sh: legacy bash script retired" "absent" "$([[ -f "$REAL_SCRIPT_DIR/sw-feedback.sh" ]] && echo present || echo absent)"
+# Legacy bash scripts retired in Waves 5-7 (ported to TypeScript); confirm they remain absent
+for retired in sw-feedback.sh sw-decompose.sh sw-decide.sh sw-strategic.sh; do
+    assert_eq "${retired}: legacy bash script retired" "absent" "$([[ -f "$REAL_SCRIPT_DIR/$retired" ]] && echo present || echo absent)"
+done
 monitor_sites=$(grep -c 'patrol_issue_create --intake-label "incident"' "$REAL_SCRIPT_DIR/lib/pipeline-stages-monitor.sh" || true)
 assert_eq "lib/pipeline-stages-monitor.sh: both incident sites use the incident label" "2" "${monitor_sites:-0}"
-
-# ─── sw-decompose.sh ─────────────────────────────────────────────────────
-print_test_section "sw-decompose subtasks"
-
-analysis=$(jq -n '{subtasks: [range(1;11) | {title: ("Subtask \(.)"), description: "d"}]}')
-site_decompose() {
-    source "$REAL_SCRIPT_DIR/sw-decompose.sh"
-    stub_gate
-    NO_GITHUB=false
-    decompose_create_subtasks 42 "$analysis"
-}
-INTAKE_RC=0
-run_site site_decompose
-assert_eq "decompose: at most 8 subtasks are filed" "8" "$(count_calls 'gh issue create')"
-assert_contains "decompose: gate asked with the subtask label" "$(calls)" \
-    "intake intake check --title Subtask 1 --label subtask"
-assert_eq "decompose: subtasks past the cap never reach the gate" "0" "$(count_calls 'Subtask 9 ')"
-
-INTAKE_RC=1
-run_site site_decompose
-assert_eq "decompose: nothing filed when refused" "0" "$(count_calls 'gh issue create')"
-
-# ─── sw-decide.sh: a refused filing is recorded as refused ───────────────
-print_test_section "sw-decide refused filing"
-
-site_decide() {
-    source "$REAL_SCRIPT_DIR/sw-decide.sh" > "$TEST_TEMP_DIR/decide-source.out"
-    stub_gate
-    NO_GITHUB=false
-    TIERS_DATA='{"tiers":{"auto":{"labels":["shipwright","shipwright:auto"]}}}'
-    _execute_decision '{"id":"d1","title":"Bump deps","category":"deps","value_score":60,"dedup_key":"deps:x"}' auto false
-    cp "$(_daily_log_file)" "$TEST_TEMP_DIR/decide-log.json"
-}
-INTAKE_RC=1
-run_site site_decide
-assert_eq "decide: sourcing does not run main (no usage printed)" "" "$(cat "$TEST_TEMP_DIR/decide-source.out" 2>/dev/null || echo missing)"
-assert_contains "decide: gate asked with the tier label" "$(calls)" \
-    "intake intake check --title Bump deps --label shipwright:auto"
-assert_eq "decide: nothing filed when refused" "0" "$(count_calls 'gh issue create')"
-record=$(jq -s -c 'map(select(.id == "d1")) | last' "$TEST_TEMP_DIR/decide-log.json" 2>/dev/null || true)
-assert_eq "decide: recorded as refused" "issue_refused" "$(echo "$record" | jq -r '.action' 2>/dev/null)"
-assert_eq "decide: a refusal costs nothing" "0" "$(echo "$record" | jq -r '.estimated_cost_usd' 2>/dev/null)"
-assert_eq "decide: a refusal keeps no dedup key (retried next cycle)" "" "$(echo "$record" | jq -r '.dedup_key' 2>/dev/null)"
 
 print_test_results

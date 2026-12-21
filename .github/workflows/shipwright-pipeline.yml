@@ -313,14 +313,14 @@ jobs:
           RISK_LEVEL="unknown"
           RISK_SCORE="0"
 
-          if [[ -f "./scripts/sw-predictive.sh" ]]; then
-            RISK_OUTPUT=$(bash ./scripts/sw-predictive.sh risk --issue "$ISSUE_NUMBER" --json 2>/dev/null || echo "{}")
+          if [[ -f "./src/cli.ts" ]] && command -v bun >/dev/null 2>&1; then
+            RISK_OUTPUT=$(bun ./src/cli.ts predict risk --issue "$ISSUE_NUMBER" --json 2>/dev/null || echo "{}")
             RISK_LEVEL=$(echo "$RISK_OUTPUT" | jq -r '.risk_level // "unknown"' 2>/dev/null || echo "unknown")
             RISK_SCORE=$(echo "$RISK_OUTPUT" | jq -r '.risk_score // "0"' 2>/dev/null || echo "0")
 
             echo "Risk assessment: level=$RISK_LEVEL score=$RISK_SCORE"
           else
-            echo "Predictive script not found — skipping risk assessment"
+            echo "Predictive CLI not available — skipping risk assessment"
           fi
 
           # Values come from LLM JSON influenced by issue text: allowlist before

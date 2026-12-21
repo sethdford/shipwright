@@ -264,12 +264,18 @@ jobs:
           GIT_CONFIG_KEY_4: core.fsmonitor
           GIT_CONFIG_VALUE_4: "false"
 
+      - name: Setup Bun for pristine review-rerun CLI
+        if: steps.findings.outputs.has_findings == 'true'
+        uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
+        with:
+          bun-version: 1.2.19
+
       - name: Request review rerun
         if: steps.findings.outputs.has_findings == 'true'
         run: |
-          # This step holds GH_TOKEN, so it never runs PR-head code. The rerun writer comes from scripts/ of
-          # the PR's BASE branch, fetched as a GitHub tarball: not the agent-edited working tree, not a git
-          # remote (the agent could repoint one), and not the PR head (a PR could change the writer or its lib/).
+          # This step holds GH_TOKEN, so it never runs PR-head code. The rerun writer comes from the
+          # PR's BASE branch, fetched as a GitHub tarball: not the agent-edited working tree, not a git
+          # remote (the agent could repoint one), and not the PR head (a PR could change the writer).
           NEW_HEAD=$(git rev-parse HEAD)
           git check-ref-format --branch "$BASE_REF" >/dev/null || { echo "::error::invalid base branch"; exit 1; }
           PRISTINE="$RUNNER_TEMP/pristine"
@@ -278,9 +284,10 @@ jobs:
           mkdir -p "$PRISTINE" "$BASE_TREE"
           gh api "repos/${GITHUB_REPOSITORY}/tarball/${BASE_REF}" > "$RUNNER_TEMP/base.tgz"
           tar -xzf "$RUNNER_TEMP/base.tgz" -C "$BASE_TREE" --strip-components=1
-          cp -R "$BASE_TREE/scripts" "$PRISTINE/"
-          if [[ -f "$PRISTINE/scripts/sw-review-rerun.sh" ]]; then
-            if ! bash "$PRISTINE/scripts/sw-review-rerun.sh" request "$PR_NUMBER" "$NEW_HEAD" "shipwright"; then
+          cp -R "$BASE_TREE/scripts" "$BASE_TREE/src" "$BASE_TREE/package.json" "$BASE_TREE/bun.lock" "$PRISTINE/"
+          if [[ -f "$PRISTINE/src/cli.ts" ]]; then
+            bun install --cwd "$PRISTINE" --frozen-lockfile --ignore-scripts --silent
+            if ! bun "$PRISTINE/src/cli.ts" review-rerun request "$PR_NUMBER" "$NEW_HEAD" "shipwright"; then
               echo "::error::could not request a re-review of the remediated head"
               exit 1
             fi

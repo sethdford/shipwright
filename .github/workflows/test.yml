@@ -109,7 +109,6 @@ jobs:
             scripts/sw-lib-safety-gates-sites-test.sh \
             scripts/sw-lib-daemon-gates-test.sh \
             scripts/sw-fleet-discover-test.sh \
-            scripts/sw-self-optimize-test.sh \
             scripts/sw-lib-test-isolate-test.sh; do
             echo "::group::$suite"
             if ! bash "$suite"; then

@@ -95,8 +95,8 @@
     "aliases": [],
     "script": "sw-pipeline-vitals.sh",
     "context": "observability",
-    "parity": "scripts/sw-pipeline-vitals-test.sh",
-    "status": "parity-green"
+    "parity": null,
+    "status": "bash-deleted"
   },
   {
     "command": "dora",
@@ -194,8 +194,8 @@
     "aliases": [],
     "script": "sw-predictive.sh",
     "context": "intelligence",
-    "parity": "scripts/sw-predictive-test.sh",
-    "status": "parity-green"
+    "parity": null,
+    "status": "bash-deleted"
   },
   {
     "command": "intelligence",
@@ -212,16 +212,16 @@
     ],
     "script": "sw-strategic.sh",
     "context": "planning",
-    "parity": "scripts/sw-strategic-test.sh",
-    "status": "parity-green"
+    "parity": null,
+    "status": "bash-deleted"
   },
   {
     "command": "optimize",
     "aliases": [],
     "script": "sw-self-optimize.sh",
     "context": "learning",
-    "parity": "scripts/sw-self-optimize-test.sh",
-    "status": "parity-green"
+    "parity": null,
+    "status": "bash-deleted"
   },
   {
     "command": "session",
@@ -634,8 +634,8 @@
     "aliases": [],
     "script": "sw-docs.sh",
     "context": "platform",
-    "parity": "scripts/sw-docs-test.sh",
-    "status": "parity-green"
+    "parity": null,
+    "status": "bash-deleted"
   },
   {
     "command": "docs-agent",
@@ -662,8 +662,8 @@
     ],
     "script": "sw-review-rerun.sh",
     "context": "quality",
-    "parity": "scripts/sw-review-rerun-test.sh",
-    "status": "parity-green"
+    "parity": null,
+    "status": "bash-deleted"
   },
   {
     "command": "scale",
@@ -733,8 +733,8 @@
     "aliases": [],
     "script": "sw-decompose.sh",
     "context": "planning",
-    "parity": "scripts/sw-decompose-test.sh",
-    "status": "parity-green"
+    "parity": null,
+    "status": "bash-deleted"
   },
   {
     "command": "discovery",
@@ -749,8 +749,8 @@
     "aliases": [],
     "script": "sw-context.sh",
     "context": "delivery",
-    "parity": "scripts/sw-context-test.sh",
-    "status": "parity-green"
+    "parity": null,
+    "status": "bash-deleted"
   },
   {
     "command": "trace",
@@ -811,8 +811,8 @@
     "aliases": [],
     "script": "sw-decide.sh",
     "context": "intelligence",
-    "parity": "scripts/sw-decide-test.sh",
-    "status": "parity-green"
+    "parity": null,
+    "status": "bash-deleted"
   },
   {
     "command": "otel",
@@ -828,8 +828,8 @@
     "aliases": [],
     "script": "sw-triage.sh",
     "context": "planning",
-    "parity": "scripts/sw-triage-test.sh",
-    "status": "parity-green"
+    "parity": null,
+    "status": "bash-deleted"
   },
   {
     "command": "pipeline-composer",
