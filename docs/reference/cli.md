@@ -1384,10 +1384,10 @@ EXIT CODES
 
 ## `rules`
 
-Eval-ratcheted self-evolving coding rules (add, compress, prune under token & safety budgets) (v10.0)
+Eval-ratcheted self-evolving coding rules (RuleEvolve) & silent skill-rot auditor (Repo2Skill-Evo)
 
 ```text
-shipwright rules evolve (--demo | --pool <pool.json>) [--signals <signals.json>] [--ratchet-accept] [--json]
+shipwright rules <evolve|audit-skills> [--demo | --pool FILE | --dir .claude/skills] [--ratchet-accept] [--json]
 ```
 
 ## `satisfix`
