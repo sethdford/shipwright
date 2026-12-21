@@ -1,5 +1,6 @@
 export { type ActivityOutcome, runActivity } from "./application/activity";
 export * from "./application/blame-cli";
+export * from "./application/causal-cli";
 export { type DashboardCliIO, runDashboardCli } from "./application/dashboard-cli";
 export { runDora } from "./application/dora";
 export { type HeartbeatIO, runHeartbeat } from "./application/heartbeat";
@@ -47,6 +48,7 @@ export {
   renderActivitySnapshot,
   renderActivityStats,
 } from "./domain/activity-render";
+export * from "./domain/causal-graph";
 export * from "./domain/counterfactual-blame";
 export {
   type AiMetrics,

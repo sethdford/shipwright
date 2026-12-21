@@ -26,6 +26,7 @@ export {
   JUDGE_INSTRUCTIONS,
   RUBRIC_INSTRUCTIONS,
 } from "./application/prompts";
+export * from "./application/semantic-crdt-cli";
 export * from "./application/shadow-replay";
 export {
   type InspectRequest,
@@ -171,6 +172,7 @@ export { INTEGRITY_CRITERIA, type Rubric, renderRubric } from "./domain/rubric";
 export * from "./domain/scope-blast-radius";
 export { SELECTION_RULE, type Selection } from "./domain/selection";
 export * from "./domain/selective-verifier";
+export * from "./domain/semantic-crdt";
 export * from "./domain/semantic-merge";
 export * from "./domain/shadow-replay";
 export * from "./domain/shared-blackboard";

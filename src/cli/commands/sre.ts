@@ -1,3 +1,4 @@
+import { runCausalCli } from "../../contexts/observability";
 import { runSre } from "../../contexts/orchestration";
 import type { Command } from "../command";
 
@@ -5,10 +6,11 @@ export const sreCommand: Command = {
   name: "sre",
   aliases: [],
   summary:
-    "Autonomous SRE & universal event triggers (OTLP SLO, PagerDuty, CI, CVE) — triage, mitigate, heal",
+    "Autonomous SRE, Causely OTLP<->AST causal root-cause engine & universal event triggers (v12.0)",
   usage:
-    "shipwright sre <triage|mitigate|heal|status> [--input PATH] [--service NAME] [--error-pct N] [--json]",
+    "shipwright sre <triage|mitigate|heal|status|causal> [--input PATH] [--service NAME] [--demo] [--json]",
   run(args, ctx) {
+    if (args[0] === "causal") return Promise.resolve(runCausalCli(args.slice(1), ctx.io));
     return runSre(args, ctx.workspace(), ctx.io, new Date().toISOString());
   },
 };
