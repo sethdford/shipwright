@@ -5,12 +5,14 @@
 //!
 //! Zero external crates (`std` only) — compiles offline in <1s with `cargo build --release`.
 
+mod cic;
+
 use std::collections::{BTreeMap, BTreeSet, HashMap};
 use std::env;
 use std::fs;
 use std::process;
 
-const STD_AXIOMS: &[&str] = &["propext", "Classical.choice", "Quot.sound"];
+pub(crate) const STD_AXIOMS: &[&str] = &["propext", "Classical.choice", "Quot.sound"];
 
 // ============================================================================
 // Pure-Rust FIPS 180-4 SHA-256 (zero external crates)
@@ -118,13 +120,14 @@ enum RawExpr {
     /// Alpha-canonical: binder name & binder info intentionally dropped!
     Lam(u64, u64),
     Pi(u64, u64),
+    Let(u64, u64, u64),
     Proj(String, u64, u64),
     LitNat(String),
     LitStr(String),
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
-enum CanonLevel {
+pub(crate) enum CanonLevel {
     Zero,
     Succ(Box<CanonLevel>),
     Max(Box<CanonLevel>, Box<CanonLevel>),
@@ -133,20 +136,22 @@ enum CanonLevel {
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
-enum CanonExpr {
+pub(crate) enum CanonExpr {
     BVar(u64),
+    FVar(u64),
     Sort(CanonLevel),
     Const(String, Vec<CanonLevel>),
     App(Box<CanonExpr>, Box<CanonExpr>),
     Lam(Box<CanonExpr>, Box<CanonExpr>),
     Pi(Box<CanonExpr>, Box<CanonExpr>),
+    Let(Box<CanonExpr>, Box<CanonExpr>, Box<CanonExpr>),
     Proj(String, u64, Box<CanonExpr>),
     LitNat(String),
     LitStr(String),
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
-enum DeclKind {
+pub(crate) enum DeclKind {
     Def,
     Thm,
     Ax,
@@ -167,27 +172,36 @@ impl DeclKind {
 }
 
 #[derive(Clone, Debug)]
-struct Decl {
-    kind: DeclKind,
-    name: String,
-    type_id: u64,
-    val_id: Option<u64>,
+pub(crate) struct Decl {
+    pub(crate) kind: DeclKind,
+    pub(crate) name: String,
+    pub(crate) level_params: Vec<String>,
+    pub(crate) type_id: u64,
+    pub(crate) val_id: Option<u64>,
 }
 
-struct ExportStream {
+pub(crate) struct ExportStream {
     levels: HashMap<u64, Level>,
     exprs: HashMap<u64, RawExpr>,
-    decls: BTreeMap<String, Decl>,
+    pub(crate) decls: BTreeMap<String, Decl>,
 }
 
 impl ExportStream {
-    fn parse(text: &str) -> Result<Self, String> {
+    pub(crate) fn parse(text: &str) -> Result<Self, String> {
         let mut names = HashMap::new();
         names.insert(0, String::new());
         let mut levels = HashMap::new();
         levels.insert(0, Level::Zero);
         let mut exprs = HashMap::new();
         let mut decls = BTreeMap::new();
+
+        let parse_level_params = |slice: &[&str], names_map: &HashMap<u64, String>| -> Vec<String> {
+            slice
+                .iter()
+                .filter_map(|s| s.parse::<u64>().ok())
+                .filter_map(|id| names_map.get(&id).cloned())
+                .collect()
+        };
 
         for (lineno, raw) in text.lines().enumerate() {
             let ln = raw.trim();
@@ -224,15 +238,17 @@ impl ExportStream {
                     .clone();
                 match tag {
                     "#AX" => {
+                        let level_params = parse_level_params(toks.get(3..).unwrap_or(&[]), &names);
                         decls.insert(
                             name.clone(),
-                            Decl { kind: DeclKind::Ax, name, type_id, val_id: None },
+                            Decl { kind: DeclKind::Ax, name, level_params, type_id, val_id: None },
                         );
                     }
                     "#OPAQUE" | "#OPAQ" => {
+                        let level_params = parse_level_params(toks.get(3..).unwrap_or(&[]), &names);
                         decls.insert(
                             name.clone(),
-                            Decl { kind: DeclKind::Opaque, name, type_id, val_id: None },
+                            Decl { kind: DeclKind::Opaque, name, level_params, type_id, val_id: None },
                         );
                     }
                     "#DEF" | "#THM" => {
@@ -241,16 +257,18 @@ impl ExportStream {
                             .ok_or_else(|| format!("line {}: missing val_id", lineno + 1))?
                             .parse()
                             .map_err(|_| format!("line {}: bad val_id", lineno + 1))?;
+                        let level_params = parse_level_params(toks.get(4..).unwrap_or(&[]), &names);
                         let kind = if tag == "#DEF" { DeclKind::Def } else { DeclKind::Thm };
                         decls.insert(
                             name.clone(),
-                            Decl { kind, name, type_id, val_id: Some(val_id) },
+                            Decl { kind, name, level_params, type_id, val_id: Some(val_id) },
                         );
                     }
                     "#IND" => {
+                        let level_params = parse_level_params(toks.get(3..).unwrap_or(&[]), &names);
                         decls.insert(
                             name.clone(),
-                            Decl { kind: DeclKind::Ind, name, type_id, val_id: None },
+                            Decl { kind: DeclKind::Ind, name, level_params, type_id, val_id: None },
                         );
                     }
                     _ => {}
@@ -336,6 +354,12 @@ impl ExportStream {
                         let body: u64 = toks[5].parse().map_err(|_| "bad #EP body")?;
                         exprs.insert(idx, RawExpr::Pi(dom, body));
                     }
+                    "#EZ" => {
+                        let ty: u64 = toks[3].parse().map_err(|_| "bad #EZ ty")?;
+                        let val: u64 = toks[4].parse().map_err(|_| "bad #EZ val")?;
+                        let body: u64 = toks[5].parse().map_err(|_| "bad #EZ body")?;
+                        exprs.insert(idx, RawExpr::Let(ty, val, body));
+                    }
                     "#EJ" => {
                         let s_nid: u64 = toks[2].parse().map_err(|_| "bad #EJ struct")?;
                         let s_name = names.get(&s_nid).cloned().unwrap_or_default();
@@ -376,7 +400,7 @@ impl ExportStream {
         }
     }
 
-    fn canon_expr(&self, eid: u64, depth: usize) -> Result<CanonExpr, String> {
+    pub(crate) fn canon_expr(&self, eid: u64, depth: usize) -> Result<CanonExpr, String> {
         if depth > 2048 {
             return Err("cyclic expression graph".into());
         }
@@ -400,6 +424,11 @@ impl ExportStream {
             )),
             Some(RawExpr::Pi(d, b)) => Ok(CanonExpr::Pi(
                 Box::new(self.canon_expr(*d, depth + 1)?),
+                Box::new(self.canon_expr(*b, depth + 1)?),
+            )),
+            Some(RawExpr::Let(t, v, b)) => Ok(CanonExpr::Let(
+                Box::new(self.canon_expr(*t, depth + 1)?),
+                Box::new(self.canon_expr(*v, depth + 1)?),
                 Box::new(self.canon_expr(*b, depth + 1)?),
             )),
             Some(RawExpr::Proj(s, i, o)) => Ok(CanonExpr::Proj(
@@ -427,6 +456,11 @@ impl ExportStream {
                     }
                     RawExpr::App(a, b) | RawExpr::Lam(a, b) | RawExpr::Pi(a, b) => {
                         stack.push(*a);
+                        stack.push(*b);
+                    }
+                    RawExpr::Let(t, v, b) => {
+                        stack.push(*t);
+                        stack.push(*v);
                         stack.push(*b);
                     }
                     RawExpr::Proj(_, _, o) => stack.push(*o),
@@ -499,8 +533,8 @@ impl ExportStream {
     }
 
     /// Transitive axiom closure of `thm_name`'s PROOF BODY (catches `sorryAx`, `Lean.ofReduceBool`,
-    /// `Lean.trustCompiler`, and custom axioms anywhere in the proof dependency cone).
-    fn proof_axiom_cone(&self, thm_name: &str) -> BTreeSet<String> {
+    /// `Lean.ofReduceNat`, `Lean.trustCompiler`, and custom axioms anywhere in the proof cone).
+    pub(crate) fn proof_axiom_cone(&self, thm_name: &str) -> BTreeSet<String> {
         let mut bad = BTreeSet::new();
         let Some(decl) = self.decls.get(thm_name) else {
             return bad;
@@ -517,7 +551,11 @@ impl ExportStream {
             if !seen.insert(c.clone()) {
                 continue;
             }
-            if c == "sorryAx" || c == "Lean.ofReduceBool" || c == "Lean.trustCompiler" {
+            if c == "sorryAx"
+                || c == "Lean.ofReduceBool"
+                || c == "Lean.ofReduceNat"
+                || c == "Lean.trustCompiler"
+            {
                 bad.insert(c.clone());
             }
             if let Some(cd) = self.decls.get(&c) {
@@ -857,15 +895,23 @@ fn run_self_test() -> Result<(), String> {
         return Err(format!("SHA-256 KAT failed: {}", abc_hash));
     }
 
+    // Run independent 12-case CIC dependent-type kernel self-test (6 valid + 6 forged)
+    let (cic_total, cic_tp, cic_tn, cic_fp, cic_fn) = cic::run_cic_self_test()?;
+
     println!(
-        "{{\"verifier\":\"dual-kernel-rs\",\"zero_external_crates\":true,\"sha256_kat\":\"PASS\",\"total\":{},\"tp\":{},\"tn\":{},\"fp\":{},\"fn\":{},\"tpr\":{:.4},\"fpr\":{:.4},\"PASS\":true}}",
+        "{{\"verifier\":\"dual-kernel-rs\",\"zero_external_crates\":true,\"sha256_kat\":\"PASS\",\"total\":{},\"tp\":{},\"tn\":{},\"fp\":{},\"fn\":{},\"tpr\":{:.4},\"fpr\":{:.4},\"cic_total\":{},\"cic_tp\":{},\"cic_tn\":{},\"cic_fp\":{},\"cic_fn\":{},\"PASS\":true}}",
         cases.len(),
         tp,
         tn,
         fp,
         fn_cnt,
         (tp as f64) / ((tp + fn_cnt).max(1) as f64),
-        (fp as f64) / ((fp + tn).max(1) as f64)
+        (fp as f64) / ((fp + tn).max(1) as f64),
+        cic_total,
+        cic_tp,
+        cic_tn,
+        cic_fp,
+        cic_fn
     );
     Ok(())
 }
@@ -873,6 +919,28 @@ fn run_self_test() -> Result<(), String> {
 fn run_cli(args: &[String]) -> Result<(), String> {
     match args[1].as_str() {
         "--self-test" => run_self_test(),
+        "--cic-self-test" => {
+            let (total, tp, tn, fp, fn_cnt) = cic::run_cic_self_test()?;
+            println!(
+                "{{\"verifier\":\"dual-kernel-rs-cic\",\"zero_external_crates\":true,\"total\":{},\"tp\":{},\"tn\":{},\"fp\":{},\"fn\":{},\"PASS\":true}}",
+                total, tp, tn, fp, fn_cnt
+            );
+            Ok(())
+        }
+        "--cic-check" => {
+            if args.len() != 3 {
+                Err("expected: --cic-check <file.export>".into())
+            } else {
+                let txt = fs::read_to_string(&args[2]).map_err(|e| e.to_string())?;
+                let s = ExportStream::parse(&txt)?;
+                let rep = cic::verify_cic_stream(&s)?;
+                println!(
+                    "{{\"verifier\":\"dual-kernel-rs-cic\",\"declarations_checked\":{},\"theorems_verified\":{},\"violations\":{:?},\"PASS\":{}}}",
+                    rep.declarations_checked, rep.theorems_verified, rep.violations, rep.passed
+                );
+                if rep.passed { Ok(()) } else { Err("CIC type-checking failed".into()) }
+            }
+        }
         "--diff" => {
             if args.len() != 5 {
                 Err("expected: --diff <ref> <cand> <thm>".into())
@@ -918,7 +986,7 @@ fn run_cli(args: &[String]) -> Result<(), String> {
 fn main() {
     let args: Vec<String> = env::args().collect();
     if args.len() < 2 {
-        eprintln!("Usage:\n  dual-kernel-rs --self-test\n  dual-kernel-rs --diff <ref.export> <cand.export> <thm_name>\n  dual-kernel-rs --audit <file.export>");
+        eprintln!("Usage:\n  dual-kernel-rs --self-test\n  dual-kernel-rs --cic-self-test\n  dual-kernel-rs --cic-check <file.export>\n  dual-kernel-rs --diff <ref.export> <cand.export> <thm_name>\n  dual-kernel-rs --audit <file.export>");
         process::exit(2);
     }
     if let Err(e) = run_cli(&args) {

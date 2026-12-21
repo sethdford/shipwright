@@ -67,40 +67,92 @@ async function bumpV13DualKernelTelemetry(
   await ws.writeText(path, `${JSON.stringify(cur, null, 2)}\n`).catch(() => {});
 }
 
+async function bumpV14CicTelemetry(ws: WorkspaceStore, delta: number): Promise<void> {
+  if (!ws.home || delta <= 0) return;
+  const path = `${ws.home}/.shipwright/v14-telemetry.json`;
+  const raw = await ws.readText(path).catch(() => null);
+  let cur: Record<string, unknown> = {};
+  if (raw) {
+    try {
+      const parsed = JSON.parse(raw) as unknown;
+      if (parsed && typeof parsed === "object" && !Array.isArray(parsed)) {
+        cur = parsed as Record<string, unknown>;
+      }
+    } catch {
+      cur = {};
+    }
+  }
+  const prev = typeof cur.cicProofsChecked === "number" ? cur.cicProofsChecked : 0;
+  cur.cicProofsChecked = prev + delta;
+  cur.lastUpdatedAt = new Date().toISOString();
+  await ws.writeText(path, `${JSON.stringify(cur, null, 2)}\n`).catch(() => {});
+}
+
+async function execDualKernelBinary(
+  ws: WorkspaceStore,
+  cliArgs: readonly string[],
+): Promise<{
+  readonly binaryPath: string;
+  readonly exitCode: number;
+  readonly stdout: string;
+  readonly stderr: string;
+}> {
+  const binaryPath = `${ws.cwd}/native/dual-kernel-rs/target/release/dual-kernel-rs`;
+  const manifestPath = `${ws.cwd}/native/dual-kernel-rs/Cargo.toml`;
+  let run = await ws
+    .run([binaryPath, ...cliArgs], { timeoutMs: 15_000 })
+    .catch(() => ({ exitCode: 127, stdout: "", stderr: "not built", timedOut: false }));
+  if (run.exitCode === 127) {
+    const build = await ws
+      .run(["cargo", "build", "--release", "--manifest-path", manifestPath], { timeoutMs: 60_000 })
+      .catch(() => ({ exitCode: 127, stdout: "", stderr: "cargo unavailable", timedOut: false }));
+    if (build.exitCode !== 0) {
+      return {
+        binaryPath,
+        exitCode: 127,
+        stdout: "",
+        stderr: `dual-kernel-rs build failed: ${build.stderr.trim() || "cargo unavailable"}`,
+      };
+    }
+    run = await ws
+      .run([binaryPath, ...cliArgs], { timeoutMs: 15_000 })
+      .catch(() => ({ exitCode: 127, stdout: "", stderr: "exec failed", timedOut: false }));
+  }
+  return { binaryPath, exitCode: run.exitCode, stdout: run.stdout, stderr: run.stderr };
+}
+
 async function runRustSelfTest(ws: WorkspaceStore): Promise<{
   readonly ran: boolean;
   readonly binaryPath: string;
   readonly verdict: DualKernelSelfTestVerdict | null;
   readonly error?: string;
 }> {
-  const binaryPath = `${ws.cwd}/native/dual-kernel-rs/target/release/dual-kernel-rs`;
-  const manifestPath = `${ws.cwd}/native/dual-kernel-rs/Cargo.toml`;
-  let run = await ws
-    .run([binaryPath, "--self-test"], { timeoutMs: 15_000 })
-    .catch(() => ({ exitCode: 127, stdout: "", stderr: "not built", timedOut: false }));
-  if (run.exitCode !== 0) {
-    const build = await ws
-      .run(["cargo", "build", "--release", "--manifest-path", manifestPath], { timeoutMs: 60_000 })
-      .catch(() => ({ exitCode: 127, stdout: "", stderr: "cargo unavailable", timedOut: false }));
-    if (build.exitCode !== 0) {
-      return {
-        ran: false,
-        binaryPath,
-        verdict: null,
-        error: `dual-kernel-rs build failed: ${build.stderr.trim() || "cargo unavailable"}`,
-      };
-    }
-    run = await ws
-      .run([binaryPath, "--self-test"], { timeoutMs: 15_000 })
-      .catch(() => ({ exitCode: 127, stdout: "", stderr: "exec failed", timedOut: false }));
-  }
+  const run = await execDualKernelBinary(ws, ["--self-test"]);
   const verdict = run.exitCode === 0 ? parseDualKernelSelfTestOutput(run.stdout) : null;
   return {
     ran: run.exitCode === 0 && verdict !== null,
-    binaryPath,
+    binaryPath: run.binaryPath,
     verdict,
     ...(verdict ? {} : { error: run.stderr.trim() || "Invalid dual-kernel-rs JSON output" }),
   };
+}
+
+async function handleCicMode(
+  cicFile: string | undefined,
+  json: boolean,
+  ws: WorkspaceStore,
+  io: DualKernelIO,
+): Promise<number> {
+  const cliArgs = cicFile ? ["--cic-check", cicFile] : ["--cic-self-test"];
+  const run = await execDualKernelBinary(ws, cliArgs);
+  const passed = run.exitCode === 0;
+  if (passed) await bumpV14CicTelemetry(ws, 1);
+  io.out(
+    json
+      ? run.stdout.trim() || JSON.stringify({ PASS: false, error: run.stderr.trim() })
+      : `dual-kernel CIC [${passed ? "PASS" : "FAIL"}]: ${run.stdout.trim() || run.stderr.trim()}`,
+  );
+  return passed ? 0 : 2;
 }
 
 async function handleExportAudit(
@@ -153,6 +205,8 @@ export async function runProveDualKernel(
   io: DualKernelIO,
 ): Promise<number> {
   const json = args.includes("--json");
+  const cicFile = flagVal(args, "--cic-check");
+  if (cicFile || args.includes("--cic-self-test")) return handleCicMode(cicFile, json, ws, io);
   const exportFile = flagVal(args, "--export");
   if (exportFile) return handleExportAudit(exportFile, json, ws, io);
   if (args.includes("--lrat-demo")) return handleLratDemo(json, ws, io);
@@ -161,6 +215,7 @@ export async function runProveDualKernel(
   const rust = await runRustSelfTest(ws);
   const passed = Boolean(rust.verdict?.passed && validLrat.verified && !forgedLrat.verified);
   await bumpV13DualKernelTelemetry(ws, rust.ran ? 1 : 0, validLrat.verified ? 1 : 0);
+  if (rust.verdict?.cicTotal) await bumpV14CicTelemetry(ws, 1);
   const report = {
     schema: "dual-kernel-report-1",
     passed,
@@ -172,7 +227,7 @@ export async function runProveDualKernel(
     },
   };
   const rustSummary = rust.verdict
-    ? `${rust.verdict.total}/${rust.verdict.total} (FP=${rust.verdict.fp}, FN=${rust.verdict.fn})`
+    ? `${rust.verdict.total}/${rust.verdict.total} + CIC ${rust.verdict.cicTotal ?? 0} (FP=${rust.verdict.fp}, FN=${rust.verdict.fn})`
     : rust.error;
   io.out(
     json
