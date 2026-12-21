@@ -6,6 +6,7 @@ import {
   recordOutcome,
   routeIssue,
 } from "../../contexts/intelligence";
+import { runTopologyCli } from "../../contexts/orchestration";
 import type { Command, CommandContext } from "../command";
 import { adapterFailure, isHelpRequest, usageError } from "../shared";
 import {
@@ -200,6 +201,7 @@ export const routeCommand: Command = {
       return 0;
     }
     const [sub, ...rest] = args;
+    if (sub === "topology") return runTopologyCli(rest, ctx.io);
     if (sub === undefined) return usageError(ctx.io, usage, "a subcommand is required");
     if (!(SUBCOMMANDS as readonly string[]).includes(sub)) {
       return usageError(ctx.io, usage, `unknown subcommand: ${sub}`);

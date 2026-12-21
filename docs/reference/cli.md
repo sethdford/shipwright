@@ -585,10 +585,10 @@ shipwright evidence <capture|verify|pre-pr|status|types|quality-score|artifact|h
 
 ## `evolve-harness`
 
-GEPA-style Reflective Pareto harness evolution, paired sign-test promotion, and Temporal Code-Failure Graph
+GEPA-style Reflective Pareto harness evolution, Ouroboros bounded self-evolution, and Temporal Code-Failure Graph (v12.0)
 
 ```text
-shipwright evolve-harness [--events <path>] [--baseline <v>] [--candidate <v>] [--require-promotion] [--json]
+shipwright evolve-harness [ouroboros --demo|--ratchet-accept] [--events <path>] [--baseline <v>] [--candidate <v>] [--require-promotion] [--json]
 ```
 
 ## `exception`
@@ -1248,10 +1248,10 @@ shipwright remote <add|remove|list|status|deploy|help> [options]
 
 ## `replay`
 
-Replay recorded pipeline runs, prose narratives, diffs, and Markdown reports
+Replay recorded pipeline runs, algebraic effect-kernel time-travel traces, diffs, and reports (v12.0)
 
 ```text
-shipwright replay <list|show|narrative|diff|export|compare|help> [args]
+shipwright replay <list|show|narrative|diff|export|compare|effect|help> [args]
 ```
 
 ## `repomodel`
