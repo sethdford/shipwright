@@ -4,7 +4,7 @@ description: The self-verifying autonomous software factory — from GitHub issu
 template: splash
 hero:
   title: The Self-Verifying Autonomous Software Factory
-  tagline: Label a GitHub issue or trigger an OTLP alert. Shipwright v11.1 is 100% Zero-Bash pure TypeScript (156 CLI commands, 11 DDD contexts) — auditing verifier soundness (CVDP-Verified), crystallizing recurring runs into 0-token playbooks with drift fallback, exploring deep branches with live Z3 symbolic execution, coordinating teams via a shared blackboard, and shipping cryptographically signed PRs.
+  tagline: Label a GitHub issue or trigger an OTLP alert. Shipwright v12.0 is 100% Zero-Bash pure TypeScript (156 CLI commands, 11 DDD contexts, ADR-0037) — lowering specs once via VIR-1 to Z3, Lean 4, TypeScript guards, and Contrapuntal tables, proving Purpose-Compiled IFC non-interference & pre-flight Assurance Envelopes live in Z3, isolating root causes with Causely OTLP↔AST causal graphs, merging via AST-CRDTs, replaying runs deterministically offline, and self-evolving under a locked safety kernel.
   actions:
     - text: 60-Second Quick Start
       link: /shipwright/quick-start/
@@ -26,50 +26,50 @@ import { Card, CardGrid, Tabs, TabItem } from "@astrojs/starlight/components";
 <div class="pipeline-flow">
   <div class="flow-step">
     <div class="flow-number">1</div>
-    <div class="flow-label">Issue or Alert</div>
-    <div class="flow-desc">GitHub label, webhook, or OTLP canary breach</div>
+    <div class="flow-label">Causal &amp; VIR</div>
+    <div class="flow-desc">Causely OTLP↔AST RCA, VIR-1 (Z3+Lean 4+TS+Contrapuntal)</div>
   </div>
   <div class="flow-arrow">&rarr;</div>
   <div class="flow-step">
     <div class="flow-number">2</div>
-    <div class="flow-label">Audit &amp; Spec</div>
+    <div class="flow-label">IFC &amp; Envelope</div>
     <div class="flow-desc">
-      CVDP verifier audit, Repo2Skill-Evo freshness &amp; Z3 spec compile
+      Z3-proved IFC non-interference &amp; pre-flight Assurance Envelopes
     </div>
   </div>
   <div class="flow-arrow">&rarr;</div>
   <div class="flow-step">
     <div class="flow-number">3</div>
-    <div class="flow-label">Crystallize &amp; TAP</div>
-    <div class="flow-desc">0-token playbooks (drift-gated), TAP monitor &amp; Blackboard teams</div>
+    <div class="flow-label">Topology &amp; CRDT</div>
+    <div class="flow-desc">Anti-homogenization routing, AST-CRDT deltas &amp; 0-token playbooks</div>
   </div>
   <div class="flow-arrow">&rarr;</div>
   <div class="flow-step">
     <div class="flow-number">4</div>
-    <div class="flow-label">Symbolic &amp; PCC</div>
-    <div class="flow-desc">Z3 symbolic path explorer, Schwarz witness repair &amp; semantic merge</div>
+    <div class="flow-label">Challenge &amp; PCC</div>
+    <div class="flow-desc">Spec satisficing gate, Schwarz repair &amp; &lt;250-LOC PCC kernel</div>
   </div>
   <div class="flow-arrow">&rarr;</div>
   <div class="flow-step">
     <div class="flow-number">5</div>
-    <div class="flow-label">Campaign &amp; PQ</div>
+    <div class="flow-label">Effect Replay</div>
     <div class="flow-desc">
-      SWE-EVO multi-PR waves, ToM-SWE taste &amp; hybrid_pq_v1 receipts
+      Algebraic Effect Kernel offline replay &amp; hybrid_pq_v1 receipts
     </div>
   </div>
   <div class="flow-arrow">&rarr;</div>
   <div class="flow-step">
     <div class="flow-number">6</div>
-    <div class="flow-label">Eval &amp; Evolve</div>
-    <div class="flow-desc">Worktree holdout ratchet, RuleEvolve &amp; workflow crystallizer</div>
+    <div class="flow-label">Ouroboros</div>
+    <div class="flow-desc">Kernel-locked bounded self-evolution &amp; worktree holdout ratchet</div>
   </div>
 </div>
 
-<div class="flow-loop-label">Every run is mathematically verified and improves the factory</div>
+<div class="flow-loop-label">Every run is mathematically verified, non-interferent, replayable, and improves the factory</div>
 
 ---
 
-## By the Numbers (v11.1.0 — 100% Zero-Bash)
+## By the Numbers (v12.0.0 — Proof-Carrying Causal Singularity)
 
 <div class="stats-grid">
   <div class="stat">
@@ -81,26 +81,26 @@ import { Card, CardGrid, Tabs, TabItem } from "@astrojs/starlight/components";
     <div class="stat-label">Legacy Bash Commands Retired (0 Remaining LOC)</div>
   </div>
   <div class="stat">
-    <div class="stat-number">21 Tools</div>
-    <div class="stat-label">TAP-Governed MCP Server + Capabilities Catalog</div>
+    <div class="stat-number">4 Logics</div>
+    <div class="stat-label">VIR-1 Lowering: Z3 · Lean 4 · TS Guards · Contrapuntal</div>
   </div>
   <div class="stat">
-    <div class="stat-number">17 Stages</div>
-    <div class="stat-label">End-to-End TS Pipeline (incl. Probe Critic &amp; Blackboard)</div>
+    <div class="stat-number">Z3 Live</div>
+    <div class="stat-label">IFC Non-Interference · Envelopes · TAP · PatchGuard</div>
   </div>
   <div class="stat">
     <div class="stat-number">0 / 0</div>
-    <div class="stat-label">Biome &amp; F1–F12 Arch Debt (1,655 Files)</div>
+    <div class="stat-label">Biome &amp; F1–F12 Arch Debt (1,683 Files)</div>
   </div>
   <div class="stat">
-    <div class="stat-number">6 / 6</div>
-    <div class="stat-label">Live Z3 &amp; Rattle Formal Theorems</div>
+    <div class="stat-number">0-LLM</div>
+    <div class="stat-label">Offline Deterministic Effect-Kernel Time-Travel Replay</div>
   </div>
 </div>
 
 ---
 
-## Shipwright v11.1 Capabilities
+## Shipwright v12.0 Capabilities
 
 <CardGrid>
   <Card title="Probe-and-Resume Critic, BATS & Context Folding" icon="approve-check">

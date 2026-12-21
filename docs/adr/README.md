@@ -50,6 +50,7 @@ what agents are told, so do it in its own reviewed PR.
 | [0034](0034-shipwright-v9-post-frontier-2027.md) | Shipwright v9.0 Post-Late-2026-Frontier: SWE-Fuzz, HarnessTax Auto-Pruner, Anti-Inflation ExpGraph, Z3 Synthesized Runtime Guards, Counterfactual Credit + ToM-SWE & AlphaEvolve Equivalence | accepted | Frontier |
 | [0035](0035-shipwright-v10-se3-verified-reference-monitor.md) | Shipwright v10.0 SE 3.0: TAP Formally Verified Reference Monitor, MemTrace Provenance Memory, Schwarz Obligation-Local Proof Repair, RuleEvolve CLI & Pre-Merge Semantic Conflict Verifier | accepted | Frontier |
 | [0036](0036-shipwright-v11-self-compiling-verifier-audited-factory.md) | Shipwright v11.0 Self-Compiling, Verifier-Audited Factory: CVDP-Verified Auditor, Neuro-Symbolic Workflow Crystallizer, Repo2Skill-Evo Skill-Rot Detector, Symbolic Path Explorer & Shared-Blackboard Teams | accepted | Frontier |
+| [0037](0037-proof-carrying-causal-singularity-v12.md) | Shipwright v12.0 Proof-Carrying, Non-Interferent, Causal Singularity: VIR-1 (Z3+Lean 4+TS+Contrapuntal), Spec Satisficing, Purpose-Compiled IFC, Assurance Envelopes, Causely SCM, AST-CRDT, Effect-Kernel Replay, Topology & Ouroboros | accepted | Frontier |
 
 ## How the records fit together
 

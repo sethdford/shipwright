@@ -7,6 +7,20 @@ Versioning follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ---
 
+## [12.0.0] — 2026-12-21
+
+Shipwright **12.0.0** delivers **The Proof-Carrying, Non-Interferent, Causal Engineering Singularity (`ADR-0037`)** — uniting late-2026 computer science, programming-languages, formal-methods, distributed-systems, and software-architecture breakthroughs across six modular pillars on top of 100/100 Zero-Bash pure TypeScript:
+
+### Six v12.0 Frontier Singularity Pillars (`ADR-0037`)
+- **Pillar 1 — Unified Verification IR (`VIR-1`), Contrapuntal Spec Validation & Spec Satisficing Challenger** (`arXiv:2611.02285`, `arXiv:2608.07625`, `arXiv:2610.30059`, `arXiv:2611.16289`, [#9109](https://github.com/sethdford/shipwright/pull/9109)): `shipwright spec vir` compiles requirements once to `VIR-1` and lowers simultaneously to live Z3 `QF_LIA` SMT-LIB2, Lean 4 structures/theorems, TypeScript runtime guards, and Contrapuntal accept/reject boundary tables; `shipwright spec challenge` blocks example-overfitting and missing implicit obligations (idempotency, rollback, fencing, boundary guards) with exit `2`.
+- **Pillar 2 — Purpose-Compiled Information-Flow Non-Interference (IFC) & Pre-Flight Verified Assurance Envelopes** (`arXiv:2610.16414` ICSE 2026, `arXiv:2609.16302`, [#9110](https://github.com/sethdford/shipwright/pull/9110)): `shipwright guard ifc` enforces a 4-level integrity lattice (`untrusted < derived < verifier_endorsed < trusted`) proved `PROVED_NON_INTERFERENT` via live Z3; `shipwright guard envelope` computes Z3-proved (`PROVED_ENVELOPE_SOUND`) pre-flight autonomy bounds (`AUTO_MERGE → DENY`) with monotonic mid-run tightening.
+- **Pillar 3 — Causely OTLP↔AST↔Commit Structural Causal Engine & Semantic AST-CRDT Workspace** (`arXiv:2605.18327`, `arXiv:2608.23740`, [#9111](https://github.com/sethdford/shipwright/pull/9111)): `shipwright sre causal` isolates root-cause commits/modules via counterfactual `do(node)` intervention while suppressing cascading service symptoms; `shipwright merge-train crdt` tracks vector-clock AST-symbol edits, broadcasts live `ContractDelta` updates, and catches cross-agent signature/invariant drift before merge time.
+- **Pillar 4 — Algebraic Effect-Typed Capability Kernel, Offline Time-Travel Replay, Anti-Homogenization Topology & Kernel-Locked Ouroboros Evolver** (`arXiv:2609.13890`, `arXiv:2610.09824`, `arXiv:2611.38501`, [#9112](https://github.com/sethdford/shipwright/pull/9112)): `src/shared/kernel/effect-kernel.ts` + `shipwright replay effect` delivers compile-time capability typing and 100% offline zero-LLM deterministic trace replay; `shipwright route topology` selects minimum-cost collaboration topology and re-seeds homogenized parallel clones; `shipwright evolve-harness ouroboros` proposes bounded, CVDP+ratchet-gated upgrades while cryptographically blocking any mutation inside `IMMUTABLE_KERNEL_PREFIXES`.
+- **Pillar 5 — Dead Legacy Bash Library Purge** ([#9113](https://github.com/sethdford/shipwright/pull/9113)): removed 17 unreachable legacy `scripts/lib/*.sh` helpers and orphaned tests (`-6,172` LOC) and tightened architecture size/probe baselines.
+- **Pillar 6 — Proof & Causal Glass Control Plane API (`GET /api/frontier/v12`)**: serves live telemetry across all eight v12.0 engines from `dashboard/services/v12-singularity.ts`.
+
+---
+
 ## [11.1.0] — 2026-12-21
 
 Shipwright **11.1.0** completes the **100% Zero-Bash Command Migration** (`100/100 bash-deleted`, `56 ts-native` = **156 pure TypeScript CLI commands** across 11 DDD bounded contexts, **`0` remaining legacy bash command LOC**), removing **`34,976` lines** of legacy bash command scripts and parity test suites across Waves 7 & 8 ([#9106](https://github.com/sethdford/shipwright/pull/9106), [#9107](https://github.com/sethdford/shipwright/pull/9107)).
