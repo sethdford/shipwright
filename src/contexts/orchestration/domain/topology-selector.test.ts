@@ -47,4 +47,53 @@ describe("Difficulty-Aware Topology Selector & Anti-Homogenization (arXiv:2609.1
     expect(report.redundantPairs[0]).toMatchObject({ a: "a1", b: "a2", jaccardSimilarity: 1 });
     expect(report.reseedDirectives[0]).toContain("re-seed a2");
   });
+
+  test("ADVERSARIAL: comment-disguised and diff-header-wrapped clones STILL score 1.0 Jaccard", () => {
+    const report = measureAttemptHomogenization([
+      {
+        attemptId: "a1",
+        strategy: "minimal-local-fix",
+        diffText: [
+          "diff --git a/src/retry.ts b/src/retry.ts",
+          "index 1111111..2222222 100644",
+          "--- a/src/retry.ts",
+          "+++ b/src/retry.ts",
+          "@@ -1,2 +1,3 @@",
+          "+// Attempt one explanation with unique tokens alpha beta gamma",
+          "+export function backoff(n: number) { return Math.min(30000, 100 * 2 ** n); }",
+        ].join("\n"),
+      },
+      {
+        attemptId: "a2",
+        strategy: "contract-first-refactor",
+        diffText: [
+          "diff --git a/src/retry.ts b/src/retry.ts",
+          "index 9999999..aaaaaaa 100644",
+          "--- a/src/retry.ts",
+          "+++ b/src/retry.ts",
+          "@@ -10,4 +10,6 @@",
+          "+/* Completely different multi-line comment to evade naive token shingling",
+          "+   with lots of unrelated decoy words zeta theta omega */",
+          "+export function backoff(n: number) { return Math.min(30000, 100 * 2 ** n); }",
+        ].join("\n"),
+      },
+    ]);
+    expect(report.homogenized).toBe(true);
+    expect(report.maxSimilarity).toBe(1);
+    expect(report.redundantPairs).toHaveLength(1);
+    expect(report.reseedDirectives[0]).toContain("re-seed a2");
+  });
+
+  test("ADVERSARIAL: NaN and Infinity signals fail safely without producing NaN difficulty", () => {
+    const res = selectExecutionTopology({
+      estimatedFiles: Number.NaN,
+      astCouplingDegree: Number.POSITIVE_INFINITY,
+      ambiguityScore: Number.NaN,
+      ledgerPriorPassRate: Number.NaN,
+      budgetUsd: Number.NaN,
+    });
+    expect(Number.isFinite(res.difficultyScore)).toBe(true);
+    expect(res.difficultyScore).toBeGreaterThanOrEqual(45);
+    expect(res.topology).toBe("single"); // NaN budget fails safely to 0 (< 1.5)
+  });
 });

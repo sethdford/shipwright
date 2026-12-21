@@ -1,5 +1,6 @@
 import type { AdapterError } from "../../../shared/kernel/ports";
 import { err, ok, type Result } from "../../../shared/kernel/result";
+import type { HomogenizationReport } from "../../orchestration";
 import { planBudget } from "../domain/budget";
 import { crossPassRate, type TestMatrix } from "../domain/cross-tests";
 import type { Rubric } from "../domain/rubric";
@@ -50,6 +51,8 @@ export interface TournamentReport {
   readonly notes: readonly string[];
   /** Adaptive attempts: what early stopping did or would have done; null when it was off. */
   readonly earlyStop: EarlyStopReport | null;
+  /** Anti-homogenization report across tournament attempts (v12 Pillar 3). */
+  readonly homogenization?: HomogenizationReport | null;
 }
 
 class Spend {
@@ -194,6 +197,48 @@ async function adoptWinner(
   return r.ok;
 }
 
+function noteHomogenization(hom: HomogenizationReport | null, spend: Spend): void {
+  if (!hom?.homogenized) return;
+  spend.notes.push(
+    `anti-homogenization: detected ${hom.redundantPairs.length} redundant attempt pair(s) (maxJaccard=${hom.maxSimilarity})`,
+  );
+}
+
+async function finalizeTournament(
+  ports: DeliveryPorts,
+  req: TournamentRequest,
+  baseSha: string,
+  adaptive: Awaited<ReturnType<typeof resolveAdaptive>>,
+  run: Awaited<ReturnType<typeof runAttempts>>,
+  rubricDraft: Awaited<ReturnType<typeof draftRubric>>,
+  perAttemptUsd: number,
+  spend: Spend,
+): Promise<TournamentReport> {
+  const rubric = spend.add(rubricDraft);
+  for (const a of run.attempts) spend.costUsd += a.costUsd;
+  noteHomogenization(run.homogenization, spend);
+  const { cs, matrix, scored } = await scoreContenders(ports, req, run.attempts, rubric, spend);
+  const { judged, selection } = await choose(ports, req, cs, scored, spend);
+  const winnerSha = cs.find((c) => c.id === selection.winner)?.snapshot.sha ?? null;
+  const adopted = await adoptWinner(ports, req, winnerSha, spend);
+  const outcome = { winner: selection.winner, candidates: scored };
+  return {
+    baseSha,
+    attempts: run.attempts.map(({ workspace: _, ...rest }) => rest),
+    rubric,
+    matrix,
+    candidates: scored,
+    judge: judged,
+    selection,
+    winnerSha,
+    adopted,
+    costUsd: Math.round(spend.costUsd * 100) / 100,
+    notes: spend.notes,
+    earlyStop: earlyStopReport(adaptive, req, run, outcome, perAttemptUsd),
+    homogenization: run.homogenization,
+  };
+}
+
 /**
  * Tournament mode: N independent attempts in separate worktrees, a rubric drafted from the task in
  * parallel, a cross-test matrix, rubric grades, and a blind group-wise judge among the finalists.
@@ -214,30 +259,20 @@ export async function runTournament(
     draftRubric(ports, req, plan.rubricUsd),
     runAttempts(ports, req, base.value, plan.perAttemptUsd, adaptive),
   ]);
-  const attempts = run.attempts;
   try {
-    const rubric = spend.add(rubricDraft);
-    for (const a of attempts) spend.costUsd += a.costUsd;
-    const { cs, matrix, scored } = await scoreContenders(ports, req, attempts, rubric, spend);
-    const { judged, selection } = await choose(ports, req, cs, scored, spend);
-    const winnerSha = cs.find((c) => c.id === selection.winner)?.snapshot.sha ?? null;
-    const adopted = await adoptWinner(ports, req, winnerSha, spend);
-    const outcome = { winner: selection.winner, candidates: scored };
-    return ok({
-      baseSha: base.value,
-      attempts: attempts.map(({ workspace: _, ...rest }) => rest),
-      rubric,
-      matrix,
-      candidates: scored,
-      judge: judged,
-      selection,
-      winnerSha,
-      adopted,
-      costUsd: Math.round(spend.costUsd * 100) / 100,
-      notes: spend.notes,
-      earlyStop: earlyStopReport(adaptive, req, run, outcome, plan.perAttemptUsd),
-    });
+    return ok(
+      await finalizeTournament(
+        ports,
+        req,
+        base.value,
+        adaptive,
+        run,
+        rubricDraft,
+        plan.perAttemptUsd,
+        spend,
+      ),
+    );
   } finally {
-    await cleanup(ports, attempts, spend);
+    await cleanup(ports, run.attempts, spend);
   }
 }

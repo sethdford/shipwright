@@ -1,3 +1,4 @@
+import { type HomogenizationReport, measureAttemptHomogenization } from "../../orchestration";
 import {
   type AdaptiveMode,
   EARLY_STOP_RULE,
@@ -47,6 +48,7 @@ export interface EarlyStopReport {
 export interface AttemptRun {
   readonly attempts: readonly AttemptResult[];
   readonly probes: readonly StopProbe[];
+  readonly homogenization: HomogenizationReport | null;
 }
 
 const ruleOf = (req: TournamentRequest): EarlyStopRule => ({
@@ -85,6 +87,27 @@ export async function resolveAdaptive(
 
 const eligible = (a: AttemptResult): boolean => hasPatch(a) && a.ownTests?.passed === true;
 
+function computeHomogenization(attempts: readonly AttemptResult[]): HomogenizationReport | null {
+  const artifacts = attempts
+    .filter(hasPatch)
+    .map((a) => ({ attemptId: a.id, strategy: a.strategy, diffText: a.snapshot.patch }));
+  return artifacts.length >= 2 ? measureAttemptHomogenization(artifacts) : null;
+}
+
+function buildAttemptBrief(
+  board: ReturnType<typeof emptyBlackboard>,
+  hom: HomogenizationReport | null,
+): string {
+  const base = renderBlackboardBrief(board);
+  if (!hom?.homogenized) return base;
+  const section = [
+    `## Anti-Homogenization Re-Seed Directive (maxJaccard=${hom.maxSimilarity})`,
+    "Prior attempts converged onto near-duplicate patches. Use a genuinely distinct strategy:",
+    ...hom.reseedDirectives.map((d) => `- ${d}`),
+  ].join("\n");
+  return base ? `${base}\n\n${section}` : section;
+}
+
 /** The verifier on this attempt alone: no cross-tests or rubric, which depend on other work. */
 async function probe(
   v: CandidateVerifier,
@@ -103,7 +126,7 @@ async function probe(
   return { id: a.id, index, eligible: true, p };
 }
 
-/** Enforce: one attempt at a time, sharing verified blackboard facts across attempts until early stop. */
+/** Enforce: one attempt at a time, sharing verified blackboard facts and anti-homogenization re-seeds. */
 async function runSequential(
   ports: DeliveryPorts,
   req: TournamentRequest,
@@ -114,8 +137,10 @@ async function runSequential(
   const attempts: AttemptResult[] = [];
   const probes: StopProbe[] = [];
   let board = emptyBlackboard();
+  let homogenization: HomogenizationReport | null = null;
   for (let i = 0; i < req.attempts; i++) {
-    const a = await runAttempt(ports, req, base, i, budgetUsd, renderBlackboardBrief(board));
+    const brief = buildAttemptBrief(board, homogenization);
+    const a = await runAttempt(ports, req, base, i, budgetUsd, brief);
     attempts.push(a);
     board = publishAttemptOutcome(board, {
       attemptId: a.id,
@@ -123,10 +148,11 @@ async function runSequential(
       touchedFiles: extractPatchFilePaths(a.snapshot?.patch ?? ""),
       ...(a.ownTests?.passed === false ? { failureTail: a.ownTests.tail } : {}),
     });
+    homogenization = computeHomogenization(attempts);
     probes.push(await probe(v, req, a, i));
     if (wouldStopAt(probes, ruleOf(req)) !== null) break;
   }
-  return { attempts, probes };
+  return { attempts, probes, homogenization };
 }
 
 /** Runs the attempts as the plan says: in parallel (off, shadow) or sequentially (enforce). */
@@ -143,9 +169,10 @@ export async function runAttempts(
   const attempts = await Promise.all(
     indexes.map((i) => runAttempt(ports, req, base, i, budgetUsd)),
   );
-  if (plan.mode !== "shadow" || !v) return { attempts, probes: [] };
+  const homogenization = computeHomogenization(attempts);
+  if (plan.mode !== "shadow" || !v) return { attempts, probes: [], homogenization };
   const probes = await Promise.all(attempts.map((a, i) => probe(v, req, a, i)));
-  return { attempts, probes };
+  return { attempts, probes, homogenization };
 }
 
 export interface Outcome {
