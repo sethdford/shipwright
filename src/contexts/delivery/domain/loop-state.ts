@@ -153,6 +153,8 @@ export interface LoopPromptContext {
   readonly gitStatus: string;
   readonly recentLog: string;
   readonly dodContent: string;
+  readonly batsBlock?: string;
+  readonly explorerPacket?: string;
 }
 
 /** Builds the trusted instruction prompt for one build-loop iteration. */
@@ -168,6 +170,8 @@ export function buildLoopPrompt(
     "Work toward completing the goal provided in the data section below.",
     "Make incremental, tested commits. When the goal is fully achieved and all tests pass, output `LOOP_COMPLETE`.",
   ];
+  if (ctx.batsBlock) parts.push("", "## Budget & Execution Status (BATS)", ctx.batsBlock);
+  if (ctx.explorerPacket) parts.push("", "## Repository Localization Packet", ctx.explorerPacket);
   if (ctx.testFeedback) parts.push("", "## Previous Test Output", ctx.testFeedback);
   if (ctx.stucknessHint) parts.push("", "## Stuckness Warning", ctx.stucknessHint);
   if (ctx.gitStatus) parts.push("", "## Working Tree Status", ctx.gitStatus);

@@ -68,6 +68,7 @@ export class SubprocessPipelineLoopRunner implements PipelineLoopRunner {
     if (req.effort) argv.push("--effort", req.effort);
     if (req.dodPath) argv.push("--definition-of-done", req.dodPath);
     if (req.local) argv.push("--local");
+    if (req.auditAgent) argv.push("--audit-agent", "--session-continuity");
     return argv;
   }
 

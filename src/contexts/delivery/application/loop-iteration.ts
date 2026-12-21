@@ -112,6 +112,7 @@ export interface IterationResult {
   readonly usage: AgentUsage;
   readonly completedSignal: boolean;
   readonly secretLeaks: readonly string[];
+  readonly sessionId?: string;
 }
 
 async function journalIteration(
@@ -172,28 +173,49 @@ async function recordIterationArtifacts(a: IterationArtifacts): Promise<readonly
   return secretLeaks;
 }
 
+export interface LoopIterationInput {
+  readonly testFeedback: string;
+  readonly stucknessHint: string;
+  readonly dod: string;
+  readonly batsBlock?: string;
+  readonly explorerPacket?: string;
+  readonly resumeSessionId?: string;
+  readonly maxTurns?: number;
+  readonly maxBudgetUsd?: number;
+  readonly effort?: import("../../../shared/kernel/ports").Effort;
+}
+
 async function invokeLoopAgent(
   opts: LoopOptions,
   state: LoopRunState,
   repoRoot: string,
   prompt: string,
+  input: LoopIterationInput,
   ports: LoopPorts,
-): Promise<{ readonly outputText: string; readonly usage: AgentUsage; readonly exitCode: number }> {
+): Promise<{
+  readonly outputText: string;
+  readonly usage: AgentUsage;
+  readonly exitCode: number;
+  readonly sessionId?: string;
+}> {
   const task = await ports.agent.runTask({
     prompt,
     data: state.goal,
     cwd: repoRoot,
     model: opts.model,
-    effort: opts.effort ?? "high",
+    effort: input.effort ?? opts.effort ?? "high",
     allowedTools: BUILDER_TOOLS,
-    maxTurns: opts.maxTurns ?? 30,
-    maxBudgetUsd: 5,
+    maxTurns: input.maxTurns ?? opts.maxTurns ?? 30,
+    maxBudgetUsd: input.maxBudgetUsd ?? 5,
     timeoutMs: AGENT_TIMEOUT_MS,
+    ...(input.resumeSessionId ? { resumeSessionId: input.resumeSessionId } : {}),
   });
+  const sessionId = task.ok ? task.value.sessionId : task.error.sessionId;
   return {
     outputText: task.ok ? task.value.summary : task.error.message,
     usage: task.ok ? task.value.usage : task.error.usage,
     exitCode: task.ok ? 0 : 1,
+    ...(sessionId ? { sessionId } : {}),
   };
 }
 
@@ -203,7 +225,7 @@ export async function executeLoopIteration(
   state: LoopRunState,
   repoRoot: string,
   fence: FenceToken,
-  feedback: { readonly testFeedback: string; readonly stucknessHint: string; readonly dod: string },
+  feedback: LoopIterationInput,
   ports: LoopPorts,
 ): Promise<Result<IterationResult, AdapterError>> {
   const [gitStatus, recentLog] = await Promise.all([
@@ -216,7 +238,7 @@ export async function executeLoopIteration(
     recentLog,
     dodContent: feedback.dod,
   });
-  const res = await invokeLoopAgent(opts, state, repoRoot, prompt, ports);
+  const res = await invokeLoopAgent(opts, state, repoRoot, prompt, feedback, ports);
   const secretLeaks = await recordIterationArtifacts({
     ports,
     repoRoot,

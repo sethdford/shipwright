@@ -164,4 +164,12 @@ describe("assertAgentOptions accepts only the agent policy as settings and sandb
       assertAgentOptions({ ...dontAsk, sandbox: { ...AGENT_SANDBOX, failIfUnavailable: false } }),
     ).toThrow(/F9/);
   });
+
+  test("accepts valid resume session ID and refuses flag-like or non-string resume values", () => {
+    expect(() => assertAgentOptions({ ...dontAsk, resume: "sess_abc-123:45" })).not.toThrow();
+    expect(() =>
+      assertAgentOptions({ ...dontAsk, resume: "--dangerously-skip-permissions" }),
+    ).toThrow(/F9/);
+    expect(() => assertAgentOptions({ ...dontAsk, resume: "" })).toThrow(/F9/);
+  });
 });

@@ -42,6 +42,26 @@ export interface LoopProgressMarkerPort {
   record(verdict: ProgressKind, recordedAtIso: string): Promise<void>;
 }
 
+/** Runs an independent execution critic inside a disposable fork of the candidate working tree. */
+export interface ProbeForkPort {
+  withCandidateFork<T>(
+    repoRoot: string,
+    baseRef: string,
+    fn: (forkDir: string) => Promise<T>,
+  ): Promise<Result<T, AdapterError>>;
+}
+
+export interface RepoLocalizationHit {
+  readonly candidateFiles: readonly string[];
+  readonly relatedTests: readonly string[];
+  readonly briefText: string;
+}
+
+/** Deterministic AST/import-graph repository localizer (Move 2: Cheap Explorer). */
+export interface LoopExplorerPort {
+  localizeRepo(repoRoot: string, query: string): Promise<RepoLocalizationHit>;
+}
+
 export interface LoopPorts {
   readonly durability: Durability;
   readonly agent: AgentRunner;
@@ -51,6 +71,8 @@ export interface LoopPorts {
   readonly files: FileReader;
   readonly budget: BudgetChecker;
   readonly progressMarker?: LoopProgressMarkerPort;
+  readonly probeFork?: ProbeForkPort;
+  readonly explorer?: LoopExplorerPort;
   readonly now: () => number;
   readonly sleep: (ms: number) => Promise<void>;
   readonly cwd: () => string;

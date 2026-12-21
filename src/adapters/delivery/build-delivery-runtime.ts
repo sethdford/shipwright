@@ -20,12 +20,14 @@ import { GhPipelineReader } from "./gh-pipeline-reader";
 import { definedEnv, GitLoopOps } from "./git-loop-ops";
 import { ScriptPatchHandoff } from "./git-patch-handoff";
 import { GitPipelineOps } from "./git-pipeline-ops";
+import { GitProbeForkAdapter } from "./git-probe-fork";
 import {
   buildPipelineIntelligenceAdapter,
   buildPipelineProofAdapter,
 } from "./pipeline-intelligence";
 import { SubprocessPipelineLoopRunner } from "./pipeline-loop-runner";
 import { FileProgressMarkerWriter } from "./progress-marker";
+import { RepoModelLoopExplorer } from "./repo-explorer";
 import { FsTextArtifactStore } from "./text-artifact-store";
 
 function resolveScriptDir(
@@ -50,7 +52,27 @@ export function defaultShipwrightRoot(): string {
   return dirname(dirname(dirname(import.meta.dir)));
 }
 
-/** Builds production `LoopPorts` backed by SQLite `Durability`, F9-scrubbed test execution, and `CliAgentRunner`. */
+function buildOptionalLoopPorts(
+  env: Readonly<Record<string, string | undefined>>,
+  durability: Durability,
+  runner: BunProcessRunner,
+) {
+  const progressMarker =
+    env.PROGRESS_LAST_FILE && env.PROGRESS_MARKER_FILE
+      ? new FileProgressMarkerWriter(
+          env.PROGRESS_LAST_FILE,
+          env.PROGRESS_MARKER_FILE,
+          env.GITHUB_RUN_ID || "local",
+        )
+      : undefined;
+  return {
+    ...(progressMarker ? { progressMarker } : {}),
+    probeFork: new GitProbeForkAdapter(runner, env),
+    explorer: new RepoModelLoopExplorer(env, durability),
+  };
+}
+
+/** Builds production `LoopPorts` backed by SQLite `Durability`, F9-scrubbed test execution, Probe-and-Resume fork, AST explorer, and `CliAgentRunner`. */
 export function buildLoopPorts(
   env: Readonly<Record<string, string | undefined>>,
   durability: Durability,
@@ -61,14 +83,6 @@ export function buildLoopPorts(
   const scriptDir = resolveScriptDir(env, shipwrightRoot);
   const gateScript = resolveTestGateScript(scriptDir, shipwrightRoot);
   const cleanEnv = definedEnv(env);
-  const progressMarker =
-    env.PROGRESS_LAST_FILE && env.PROGRESS_MARKER_FILE
-      ? new FileProgressMarkerWriter(
-          env.PROGRESS_LAST_FILE,
-          env.PROGRESS_MARKER_FILE,
-          env.GITHUB_RUN_ID || "local",
-        )
-      : undefined;
   return {
     durability,
     agent: new CliAgentRunner(runner, env),
@@ -77,7 +91,7 @@ export function buildLoopPorts(
     artifacts: new FsTextArtifactStore(),
     files: new NodeFileReader(),
     budget: new LedgerBudgetChecker(env),
-    ...(progressMarker ? { progressMarker } : {}),
+    ...buildOptionalLoopPorts(env, durability, runner),
     now: () => Date.now(),
     sleep: (ms: number) => new Promise((r) => setTimeout(r, ms)),
     cwd,

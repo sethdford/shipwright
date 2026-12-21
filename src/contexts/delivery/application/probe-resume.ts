@@ -1,0 +1,112 @@
+import type { FenceToken } from "../../../shared/kernel/durability";
+import type { AgentUsage } from "../../../shared/kernel/ports";
+import type { LoopOptions } from "../domain/loop-args";
+import {
+  buildProbeCriticPrompt,
+  CRITIC_PROBE_TOOLS,
+  decideProbeAction,
+  type ProbeCriticVerdict,
+  type ProbeDecision,
+  parseProbeCriticVerdict,
+} from "../domain/probe-critic";
+import type { LoopPorts } from "../loop-ports";
+
+const PROBE_TIMEOUT_MS = 300_000;
+const PROBE_MAX_TURNS = 10;
+const PROBE_MAX_BUDGET_USD = 1.5;
+const ZERO_USAGE: AgentUsage = { costUsd: 0, inputTokens: 0, outputTokens: 0, durationMs: 0 };
+
+export interface ProbeCheckInput {
+  readonly opts: LoopOptions;
+  readonly goal: string;
+  readonly repoRoot: string;
+  readonly baseRef: string;
+  readonly round: number;
+  readonly maxRounds: number;
+  readonly fence: FenceToken;
+  readonly ports: LoopPorts;
+}
+
+export interface ProbeCheckOutcome {
+  readonly decision: ProbeDecision;
+  readonly verdict: ProbeCriticVerdict;
+  readonly usage: AgentUsage;
+}
+
+function skippedOutcome(): ProbeCheckOutcome {
+  return {
+    decision: { action: "accept", feedback: "" },
+    verdict: {
+      approved: true,
+      summary: "probeFork unavailable — skipped",
+      defects: [],
+      checksRun: [],
+      challengerFindings: [],
+    },
+    usage: ZERO_USAGE,
+  };
+}
+
+async function runCriticInsideFork(
+  input: ProbeCheckInput,
+  prompt: string,
+): Promise<{ readonly raw: string; readonly usage: AgentUsage; readonly forkErr?: string }> {
+  const { ports, opts, repoRoot, baseRef } = input;
+  const fork = ports.probeFork;
+  if (!fork) return { raw: "", usage: ZERO_USAGE, forkErr: "missing probeFork" };
+  const forkRes = await fork.withCandidateFork(repoRoot, baseRef, async (forkDir) =>
+    ports.agent.runTask({
+      prompt,
+      data: input.goal,
+      cwd: forkDir,
+      memoryRef: baseRef || undefined,
+      model: opts.model,
+      effort: "medium",
+      allowedTools: CRITIC_PROBE_TOOLS,
+      maxTurns: PROBE_MAX_TURNS,
+      maxBudgetUsd: PROBE_MAX_BUDGET_USD,
+      timeoutMs: PROBE_TIMEOUT_MS,
+    }),
+  );
+  if (!forkRes.ok) return { raw: "", usage: ZERO_USAGE, forkErr: forkRes.error.message };
+  const task = forkRes.value;
+  return {
+    raw: task.ok ? task.value.summary : `PROBE_CRITIC_ERROR: ${task.error.message}`,
+    usage: task.ok ? task.value.usage : task.error.usage,
+  };
+}
+
+/**
+ * Runs the independent Probe-and-Resume Execution Critic inside a disposable git worktree fork
+ * of the candidate working tree (preserving S0 at `baseRef` and reading project memory from
+ * `baseRef` per #8673). Journals `loop.probe_critic` under `fence`.
+ */
+export async function runProbeAndResumeCheck(input: ProbeCheckInput): Promise<ProbeCheckOutcome> {
+  const { ports, opts, repoRoot, baseRef, round, maxRounds, fence } = input;
+  if (!ports.probeFork) return skippedOutcome();
+  const diffStat = await ports.git.statusShort(repoRoot);
+  const prompt = buildProbeCriticPrompt({
+    baseRef,
+    testCmd: opts.testCmd,
+    round,
+    maxRounds,
+    diffStat,
+  });
+  const run = await runCriticInsideFork(input, prompt);
+  const verdict = run.forkErr
+    ? { ...parseProbeCriticVerdict(""), summary: `Probe fork error: ${run.forkErr}` }
+    : parseProbeCriticVerdict(run.raw);
+  const decision = decideProbeAction(verdict, round, maxRounds);
+  await ports.durability.journal.append(fence, {
+    type: "loop.probe_critic",
+    at: new Date(ports.now()).toISOString(),
+    data: {
+      round,
+      approved: verdict.approved,
+      action: decision.action,
+      defectCount: verdict.defects.length,
+      costUsd: run.usage.costUsd,
+    },
+  });
+  return { decision, verdict, usage: run.usage };
+}
