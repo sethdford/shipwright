@@ -7,6 +7,12 @@ import {
   stopTrigger,
   wouldStopAt,
 } from "../domain/early-stop";
+import {
+  emptyBlackboard,
+  extractPatchFilePaths,
+  publishAttemptOutcome,
+  renderBlackboardBrief,
+} from "../domain/shared-blackboard";
 import type { CandidateVerifier, DeliveryPorts } from "../ports";
 import { type AttemptResult, hasPatch, runAttempt, type TournamentRequest } from "./attempts";
 
@@ -97,7 +103,7 @@ async function probe(
   return { id: a.id, index, eligible: true, p };
 }
 
-/** Enforce: one attempt at a time, probed as it finishes, until the rule says stop. */
+/** Enforce: one attempt at a time, sharing verified blackboard facts across attempts until early stop. */
 async function runSequential(
   ports: DeliveryPorts,
   req: TournamentRequest,
@@ -107,9 +113,16 @@ async function runSequential(
 ): Promise<AttemptRun> {
   const attempts: AttemptResult[] = [];
   const probes: StopProbe[] = [];
+  let board = emptyBlackboard();
   for (let i = 0; i < req.attempts; i++) {
-    const a = await runAttempt(ports, req, base, i, budgetUsd);
+    const a = await runAttempt(ports, req, base, i, budgetUsd, renderBlackboardBrief(board));
     attempts.push(a);
+    board = publishAttemptOutcome(board, {
+      attemptId: a.id,
+      passed: a.ownTests?.passed === true,
+      touchedFiles: extractPatchFilePaths(a.snapshot?.patch ?? ""),
+      ...(a.ownTests?.passed === false ? { failureTail: a.ownTests.tail } : {}),
+    });
     probes.push(await probe(v, req, a, i));
     if (wouldStopAt(probes, ruleOf(req)) !== null) break;
   }

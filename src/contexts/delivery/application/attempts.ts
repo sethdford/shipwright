@@ -47,10 +47,18 @@ interface Draft {
   note: string | null;
 }
 
-async function build(ports: DeliveryPorts, req: TournamentRequest, d: Draft, budgetUsd: number) {
+async function build(
+  ports: DeliveryPorts,
+  req: TournamentRequest,
+  d: Draft,
+  budgetUsd: number,
+  blackboardBrief = "",
+) {
   const ws = d.workspace as Workspace;
+  const basePrompt = builderPrompt(d.strategy, req.testCommand);
+  const prompt = blackboardBrief ? `${basePrompt}\n\n${blackboardBrief}` : basePrompt;
   const run = await ports.agent.runTask({
-    prompt: builderPrompt(d.strategy, req.testCommand),
+    prompt,
     data: req.goal,
     cwd: ws.path,
     model: req.model,
@@ -109,6 +117,7 @@ export async function runAttempt(
   base: string,
   index: number,
   budgetUsd: number,
+  blackboardBrief = "",
 ): Promise<AttemptResult> {
   const d: Draft = {
     id: `a${index + 1}`,
@@ -121,7 +130,7 @@ export async function runAttempt(
     note: null,
   };
   if (await prepare(ports, req, d, base)) {
-    await build(ports, req, d, budgetUsd);
+    await build(ports, req, d, budgetUsd, blackboardBrief);
     await finish(ports, req, d, base);
   }
   return { ...d };
