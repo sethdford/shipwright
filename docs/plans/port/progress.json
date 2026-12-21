@@ -1377,5 +1377,14 @@
     "notes": "W2-05 progress verdict from iteration history; test-signal movement only (ADR-0009, #8593).",
     "script": "ts-native",
     "parity": null
+  },
+  {
+    "command": "ledger",
+    "aliases": [],
+    "context": "observability",
+    "status": "ts-native",
+    "notes": "W2-08/W2-09 fenced Run Ledger and read-only RunIndex (ADR-0009, #8596, #8597).",
+    "script": "ts-native",
+    "parity": null
   }
 ]

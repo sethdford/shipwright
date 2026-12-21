@@ -87,10 +87,12 @@ cmd_restore() {
     wd=$(new_workdir)
     if ! state=$(open_branch "$wd"); then
         rm -rf "$wd"
+        for d in "$@"; do rm -f "$STATE_HOME/$d/.restored"; done
         warn "cannot read the ${BRANCH} branch; starting from empty state"
         return 0
     fi
     if [[ "$state" == "absent" ]]; then
+        for d in "$@"; do date -u +"%Y-%m-%dT%H:%M:%SZ" > "$STATE_HOME/$d/.restored"; done
         echo "No ${BRANCH} branch yet; starting fresh"
     else
         local f
@@ -100,6 +102,7 @@ cmd_restore() {
         for d in memory "$@"; do
             [[ -d "$wd/$d" ]] && cp -R "$wd/$d/." "$STATE_HOME/$d/"
         done
+        for d in "$@"; do date -u +"%Y-%m-%dT%H:%M:%SZ" > "$STATE_HOME/$d/.restored"; done
         echo "State restored from ${BRANCH}"
     fi
     rm -rf "$wd"
@@ -162,6 +165,7 @@ merge_into() {
         if [[ -d "$STATE_HOME/$d" ]]; then
             mkdir -p "$wd/$d"
             cp -R "$STATE_HOME/$d/." "$wd/$d/"
+            rm -f "$wd/$d/.restored"
         fi
     done
 }
