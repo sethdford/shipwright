@@ -84,7 +84,8 @@ export class SubprocessPipelineLoopRunner implements PipelineLoopRunner {
       req.maxMinutes && req.maxMinutes > 0
         ? Math.min(this.timeoutMs, req.maxMinutes * 60_000)
         : this.timeoutMs;
-    const r = await runOrFail(this.runner, { argv, cwd: req.repoDir, env: this.env, timeoutMs });
+    const env = { ...this.env, SW_TG_LOCKED_TESTS: (req.lockedTests ?? []).join("\n") };
+    const r = await runOrFail(this.runner, { argv, cwd: req.repoDir, env, timeoutMs });
     if (r.exitCode !== 0 || r.timedOut) {
       const reason = r.timedOut
         ? `sw loop timed out after ${Math.round(timeoutMs / 1000)}s`

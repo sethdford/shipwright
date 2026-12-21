@@ -62,6 +62,8 @@ export function renderPipelineHelp(): string {
     "  --no-github             Disable GitHub integration",
     "  --dry-run               Show what would happen without executing",
     "  --self-heal <n>         Build->test retry cycles on failure (default: 2)",
+    "  --acceptance <mode>     Locked acceptance tests: enforce (default), warn, off",
+    "  --tdd                   Same as --acceptance enforce",
     "  --worktree [=name]      Run in isolated git worktree",
   ].join("\n");
 }

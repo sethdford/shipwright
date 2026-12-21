@@ -4,6 +4,7 @@ import { classifyQualityFindings } from "../domain/pipeline-machine";
 import type { PipelineState, StageId } from "../domain/pipeline-types";
 import { auditDiffIntegrity, parseReviewVerdict } from "../domain/proof-receipt";
 import { budgetBlock } from "./pipeline-budget-gate";
+import { runAcceptanceGate } from "./pipeline-stage-acceptance";
 import { resolveTeamPlan } from "./pipeline-stage-intake";
 import { runDeployStage, runMonitorStage, runValidateStage } from "./pipeline-stage-postmerge";
 import { runPr, runProofStage } from "./pipeline-stage-pr";
@@ -29,6 +30,11 @@ async function runTest(
     const msg = "No test command configured or detected — refusing false-positive test pass";
     await ctx.ports.artifacts.write(`${artDir}/test-results.log`, `${msg}\n`);
     return err({ kind: "failed", message: msg });
+  }
+  const locked = await runAcceptanceGate(state, ctx);
+  if (!locked.ok) {
+    await ctx.ports.artifacts.write(`${artDir}/test-results.log`, `${locked.error.message}\n`);
+    return locked;
   }
   const res = await ctx.ports.commands.run(cmd, ctx.repoRoot, TEST_TIMEOUT_MS);
   if (!res.ok) return res;

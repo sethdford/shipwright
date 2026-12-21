@@ -1,3 +1,4 @@
+export type * from "./acceptance-ports";
 export type { EarlyStopReport } from "./application/adaptive";
 export { type AssessResult, assessHistoryFile } from "./application/assess";
 export type { AttemptResult, TournamentRequest } from "./application/attempts";
@@ -130,7 +131,6 @@ export {
   decide,
   extractChecklistFromPlan,
   extractDodFromPlan,
-  parseTemplateJson,
   type QualityClassification,
   shouldSkipStage,
   slugifyBranch,
@@ -146,7 +146,9 @@ export {
   renderPipelineStateMarkdown,
   renderPipelineStatus,
 } from "./domain/pipeline-render";
+export { parseTemplateJson } from "./domain/pipeline-template";
 export type {
+  AcceptanceMode,
   PipelineCommand,
   PipelineEffect,
   PipelineEvent,

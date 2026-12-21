@@ -1,3 +1,4 @@
+import { resolveAcceptance } from "./acceptance-mode";
 import type {
   PipelineStartOptions,
   PipelineState,
@@ -133,6 +134,7 @@ export function renderDryRun(template: PipelineTemplate, opts: PipelineStartOpti
     `  Base:     ${opts.baseBranch}`,
     `  Stages:   ${enabled.join(" → ")}`,
     `  Gates:    ${opts.skipGates ? "skipped (--skip-gates)" : gated.join(", ") || "none"}`,
+    `  Acceptance tests: ${resolveAcceptance(opts, template).acceptanceMode}`,
     "  Dry run complete — no branches or artifacts were created.",
   ].join("\n");
 }

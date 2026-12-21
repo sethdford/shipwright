@@ -1,0 +1,93 @@
+import type { AdapterError } from "../../../shared/kernel/ports";
+import { err, ok, type Result } from "../../../shared/kernel/result";
+import type { PipelineState } from "../domain/pipeline-types";
+import type { StageContext, StageOutcome } from "./pipeline-stage-intake";
+
+type Usage = Pick<StageOutcome, "inputTokens" | "outputTokens" | "costUsd">;
+
+/** What the build needs to know about the locked acceptance tests (ADR-0015). */
+export interface PreparedAcceptance {
+  readonly brief: string;
+  readonly tests: readonly string[];
+  readonly usage: Usage;
+}
+
+const NOTHING_LOCKED: PreparedAcceptance = { brief: "", tests: [], usage: {} };
+
+export function withUsage(out: StageOutcome, extra: Usage): StageOutcome {
+  return {
+    ...out,
+    inputTokens: (out.inputTokens ?? 0) + (extra.inputTokens ?? 0),
+    outputTokens: (out.outputTokens ?? 0) + (extra.outputTokens ?? 0),
+    costUsd: (out.costUsd ?? 0) + (extra.costUsd ?? 0),
+  };
+}
+
+const modeOf = (ctx: StageContext) => ctx.opts.acceptanceMode ?? "enforce";
+
+function emitLog(ctx: StageContext, log: string): void {
+  for (const line of log.split("\n")) if (line.trim()) ctx.emit(`  ${line}`);
+}
+
+/** Stops the run in `enforce`; in `warn` says so and goes on without locked tests. */
+function notLocked(ctx: StageContext, why: string, usage: Usage) {
+  if (modeOf(ctx) === "enforce") return err<AdapterError>({ kind: "failed", message: why });
+  ctx.emit(`  ⚠ ${why} (warn mode: building without them)`);
+  return ok({ ...NOTHING_LOCKED, usage });
+}
+
+/**
+ * Before any implementation: turns the issue into acceptance tests that fail for the right reason,
+ * and commits and locks them. A self-healing build or a resumed run reuses the branch's lock.
+ */
+export async function prepareAcceptance(
+  state: PipelineState,
+  ctx: StageContext,
+  testCmd: string,
+): Promise<Result<PreparedAcceptance, AdapterError>> {
+  const mode = modeOf(ctx);
+  if (mode === "off") return ok(NOTHING_LOCKED);
+  if (!testCmd.trim()) {
+    ctx.emit("  ⚠ Acceptance tests skipped: no test command found (set --test-cmd)");
+    return ok(NOTHING_LOCKED);
+  }
+  const res = await ctx.ports.acceptance.prepare({
+    repoRoot: ctx.repoRoot,
+    mode,
+    issueNumber: state.issueNumber,
+    goal: state.goal,
+    issueBody: state.issueBody,
+    testCmd,
+    ...(ctx.opts.acceptanceCommand ? { command: ctx.opts.acceptanceCommand } : {}),
+    model: ctx.opts.model,
+  });
+  if (!res.ok) return notLocked(ctx, `acceptance tests could not run: ${res.error.message}`, {});
+  const { status, detail, brief, tests, log, ...usage } = res.value;
+  emitLog(ctx, log);
+  if (status === "locked") return ok({ brief, tests, usage });
+  if (status === "not_testable") return ok({ ...NOTHING_LOCKED, usage });
+  const why = `no acceptance test could be proven red for the right reason\n${detail}`.trim();
+  return notLocked(ctx, why, usage);
+}
+
+/** The first part of the test stage: the locked tests, restored byte for byte, must pass. */
+export async function runAcceptanceGate(
+  state: PipelineState,
+  ctx: StageContext,
+): Promise<Result<void, AdapterError>> {
+  const mode = modeOf(ctx);
+  if (mode === "off") return ok(undefined);
+  const { repoRoot } = ctx;
+  const res = await ctx.ports.acceptance.gate({ repoRoot, mode, issueNumber: state.issueNumber });
+  if (res.ok) emitLog(ctx, res.value.log);
+  const failure = res.ok
+    ? res.value.status === "failed"
+      ? res.value.detail || "the locked acceptance tests failed"
+      : null
+    : `the acceptance gate could not run: ${res.error.message}`;
+  if (res.ok && res.value.status === "none") ctx.emit("  ○ No locked acceptance tests to run");
+  if (failure === null) return ok(undefined);
+  if (mode === "enforce") return err({ kind: "failed", message: failure });
+  ctx.emit(`  ⚠ ${failure} (warn mode: not blocking)`);
+  return ok(undefined);
+}

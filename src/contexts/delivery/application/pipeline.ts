@@ -1,5 +1,6 @@
 import type { AdapterError } from "../../../shared/kernel/ports";
 import { err, ok, type Result } from "../../../shared/kernel/result";
+import { resolveAcceptance } from "../domain/acceptance-mode";
 import {
   parsePipelineStateMarkdown,
   renderDryRun,
@@ -49,7 +50,8 @@ async function handleStart(
   }
   const runId = `pipeline-${ports.now()}`;
   const initial = buildInitialState(runId, tplRes.value.template, opts, {}, "");
-  return runOrchestrator(rootRes.value, tplRes.value.template, opts, initial, ports, emit);
+  const resolved = resolveAcceptance(opts, tplRes.value.template);
+  return runOrchestrator(rootRes.value, tplRes.value.template, resolved, initial, ports, emit);
 }
 
 async function handleResume(
@@ -70,7 +72,7 @@ async function handleResume(
   if (!tplRes.ok) return tplRes;
   emit(`▸ Resuming pipeline (${tplName})`);
   const mergedOpts: PipelineStartOptions = {
-    ...opts,
+    ...resolveAcceptance(opts, tplRes.value.template),
     goal: opts.goal || parsed.goal || "",
     issueNumber: opts.issueNumber || parsed.issue || "",
   };

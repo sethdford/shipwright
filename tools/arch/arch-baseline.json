@@ -4,7 +4,7 @@
   "dashboardFiles": {},
   "dashboardFunctions": {},
   "scriptFiles": {
-    "scripts/lib/acceptance-tests.sh": 435,
+    "scripts/lib/acceptance-tests.sh": 399,
     "scripts/lib/agent-exec.sh": 420,
     "scripts/lib/audit-trail.sh": 309,
     "scripts/lib/auto-recovery.sh": 402,
@@ -56,7 +56,7 @@
     "scripts/adapters/tmux-adapter.sh#spawn_agent": 44,
     "scripts/adapters/wezterm-adapter.sh#spawn_agent": 49,
     "scripts/install-remote.sh#install": 58,
-    "scripts/lib/acceptance-tests.sh#acceptance_generate": 68,
+    "scripts/lib/acceptance-tests.sh#acceptance_generate": 65,
     "scripts/lib/acceptance-tests.sh#acceptance_prompt": 61,
     "scripts/lib/audit-trail.sh#_audit_build_json": 62,
     "scripts/lib/audit-trail.sh#_audit_build_markdown": 91,

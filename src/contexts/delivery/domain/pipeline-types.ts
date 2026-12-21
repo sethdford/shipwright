@@ -1,3 +1,6 @@
+/** ADR-0015: `enforce` blocks, `warn` only reports, `off` writes and runs no acceptance tests. */
+export type AcceptanceMode = "enforce" | "warn" | "off";
+
 export type StageId =
   | "intake"
   | "spec_generation"
@@ -45,6 +48,7 @@ export interface PipelineTemplate {
   readonly defaults: Readonly<Record<string, unknown>>;
   readonly stages: readonly StageDefinition[];
   readonly tdd?: boolean;
+  readonly acceptance?: { readonly mode?: AcceptanceMode; readonly command?: readonly string[] };
 }
 
 export interface PipelineStartOptions {
@@ -77,7 +81,9 @@ export interface PipelineStartOptions {
   readonly detach?: boolean;
   readonly slackWebhook: string;
   readonly tdd: boolean;
-  readonly acceptanceMode: "enforce" | "warn" | "off";
+  /** From `--acceptance`, `--tdd` or `SW_ACCEPTANCE`; unset until the template is known. */
+  readonly acceptanceMode?: AcceptanceMode;
+  readonly acceptanceCommand?: readonly string[];
   readonly complexity: number;
 }
 

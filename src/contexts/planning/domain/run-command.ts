@@ -141,15 +141,15 @@ export function deriveTemplate(testCmd: string): RunTemplate | null {
   return null;
 }
 
-/** Drops positional path arguments (`bun test ./src`), so the run covers only the one file. */
+/** Drops positional paths and filters (`bun test ./src`, `pytest tests`): only the one file runs. */
 function withoutPathArgs(words: readonly string[]): string[] {
   const kept: string[] = [];
   let flagValueNext = false;
-  for (const w of words) {
+  for (const [i, w] of words.entries()) {
     if (w.startsWith("-")) {
       kept.push(w);
       flagValueNext = !w.includes("=");
-    } else if (flagValueNext || !(w.includes("/") || w.startsWith("."))) {
+    } else if (i === 0 || flagValueNext || SUBCOMMANDS.has(w)) {
       kept.push(w);
       flagValueNext = false;
     }

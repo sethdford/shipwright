@@ -30,6 +30,8 @@ source "$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)/patch-handoff.sh"
 # under the OS write jail, never in the trusted checkout (lib/test-sandbox.sh).
 # shellcheck source=lib/test-sandbox.sh
 source "$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)/test-sandbox.sh"
+# shellcheck source=lib/acceptance-writer.sh
+source "$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)/acceptance-writer.sh"
 
 # acceptance_mode — off | warn | enforce
 acceptance_mode() {
@@ -226,78 +228,29 @@ _acceptance_discard() {
 }
 
 # _acceptance_commit_and_lock MANIFEST TEST_CMD — commit exactly the test files, then lock them.
+# When the lock fails, the commit is undone: left behind, it would make every retry "add nothing new".
 _acceptance_commit_and_lock() {
     local manifest="$1" test_cmd="$2" paths=() p ids
     while IFS= read -r p; do [[ -n "$p" ]] && paths+=("$p"); done \
         < <(jq -r '.tests[].path' "$manifest" 2>/dev/null)
     [[ ${#paths[@]} -gt 0 ]] || return 1
     ids=$(jq -r '[.criteria[].id] | join(", ")' "$manifest" 2>/dev/null || echo "")
-    git -C "$PROJECT_ROOT" add -- "${paths[@]}" || return 1
+    local before
+    before=$(git -C "$PROJECT_ROOT" rev-parse HEAD) || return 1
     # --no-verify: the tests are red by design, so a hook that runs them would refuse the commit.
-    git -C "$PROJECT_ROOT" commit -q --no-verify \
-        -m "test: acceptance tests${ISSUE_NUMBER:+ for #${ISSUE_NUMBER}} (${ids})" -- "${paths[@]}" || return 1
+    if ! git -C "$PROJECT_ROOT" add -- "${paths[@]}" || ! git -C "$PROJECT_ROOT" commit -q --no-verify \
+        -m "test: acceptance tests${ISSUE_NUMBER:+ for #${ISSUE_NUMBER}} (${ids})" -- "${paths[@]}"; then
+        git -C "$PROJECT_ROOT" reset -q --mixed "$before" || true
+        return 1
+    fi
     local cmd_json args=(lock --manifest "$manifest" --lock "$(acceptance_lock_file)" --root "$PROJECT_ROOT" --test-cmd "$test_cmd")
     cmd_json=$(_acceptance_command_json)
     [[ -n "$cmd_json" ]] && args+=(--command "$cmd_json")
-    _acceptance_sw "${args[@]}" || return 1
+    if ! _acceptance_sw "${args[@]}"; then
+        git -C "$PROJECT_ROOT" reset -q --mixed "$before" || true
+        return 1
+    fi
     cp "$(acceptance_lock_file)" "${ARTIFACTS_DIR}/acceptance-lock.json" 2>/dev/null || true
-}
-
-# _acceptance_tree_state — HEAD plus the working-tree status, to detect a writer that edits files.
-_acceptance_tree_state() {
-    git -C "$PROJECT_ROOT" rev-parse HEAD 2>/dev/null || echo "none"
-    git -C "$PROJECT_ROOT" status --porcelain --untracked-files=all 2>/dev/null || true
-}
-
-# _acceptance_undo_writer BEFORE — undo commits and file changes the writer made with its tools.
-# Only paths whose status changed are touched, so earlier uncommitted work is left alone.
-_acceptance_undo_writer() {
-    local before="$1" head line path
-    head=$(printf '%s\n' "$before" | head -1)
-    if [[ "$head" != "none" && "$(git -C "$PROJECT_ROOT" rev-parse HEAD 2>/dev/null)" != "$head" ]]; then
-        git -C "$PROJECT_ROOT" reset -q --mixed "$head" || return 1
-    fi
-    while IFS= read -r line; do
-        [[ -z "$line" ]] && continue
-        grep -Fx -- "$line" <<< "$before" >/dev/null && continue
-        path="${line:3}"
-        [[ "$path" == *" -> "* || "$path" == /* || "$path" == *..* ]] && continue
-        if [[ "${line:0:2}" == "??" ]]; then
-            rm -f -- "${PROJECT_ROOT}/${path}"
-        else
-            git -C "$PROJECT_ROOT" checkout -q -- "$path" 2>/dev/null || true
-        fi
-    done < <(git -C "$PROJECT_ROOT" status --porcelain --untracked-files=all 2>/dev/null || true)
-}
-
-# _acceptance_write_answer PROMPT FILE — one test-writer call; the answer goes to FILE. Under patch
-# handoff the writer reads and runs in a fresh disposable clone at HEAD, never the trusted checkout;
-# whatever it does there is thrown away with the clone.
-_acceptance_write_answer() {
-    local prompt="$1" out="$2" model timeout_s
-    model="${CLAUDE_MODEL:-${MODEL:-sonnet}}"
-    [[ -z "$model" || "$model" == "null" ]] && model="sonnet"
-    timeout_s=$(_smart_int "timeouts.tdd_generation" 600 2>/dev/null || echo 600)
-    if [[ "${SW_PATCH_HANDOFF:-true}" == "false" ]]; then
-        _acceptance_run_writer "$PROJECT_ROOT" "$prompt" "$out" "$model" "$timeout_s"
-        return
-    fi
-    local work base rc=0
-    base=$(git -C "$PROJECT_ROOT" rev-parse HEAD) || return 1
-    work=$(mktemp -d "${TMPDIR:-/tmp}/sw-acceptance.XXXXXX") || return 1
-    if handoff_prepare "$PROJECT_ROOT" "$base" "$work/clone"; then
-        _acceptance_run_writer "$work/clone" "$prompt" "$out" "$model" "$timeout_s" || rc=$?
-    else
-        rc=1
-    fi
-    rm -rf "$work"
-    return "$rc"
-}
-
-_acceptance_run_writer() {
-    local dir="$1" prompt="$2" out="$3" model="$4" timeout_s="$5"
-    printf '%s' "$prompt" | (cd "$dir" && "$SW_AGENT_EXEC" timeout "$timeout_s" claude --print --model "$model") \
-        > "$out" 2>/dev/null
 }
 
 # _acceptance_judge MANIFEST — the patch judge on exactly the materialized test files (protected
@@ -314,6 +267,20 @@ _acceptance_judge() {
     why=$(handoff_judge "$patch") && return 0
     printf '%s\n' "$why"
     return 1
+}
+
+# _acceptance_prove_and_lock MANIFEST TEST_CMD COMMAND_JSON — prove the tests red, then lock them.
+# Prints why not (also in acceptance-red.log) and returns non-zero when either step fails.
+_acceptance_prove_and_lock() {
+    local manifest="$1" test_cmd="$2" cmd_json="$3" out rc=0
+    local args=(verify-red --manifest "$manifest" --test-cmd "$test_cmd")
+    [[ -n "$cmd_json" ]] && args+=(--command "$cmd_json")
+    out=$(_acceptance_sandboxed "${args[@]}" 2>&1) || rc=$?
+    if [[ "$rc" -eq 0 ]]; then
+        out=$(_acceptance_commit_and_lock "$manifest" "$test_cmd" 2>&1) || rc=$?
+    fi
+    printf '%s\n' "$out" | tee "${ARTIFACTS_DIR}/acceptance-red.log"
+    return "$rc"
 }
 
 # acceptance_generate TEST_CMD — write, prove red, commit and lock the acceptance tests.
@@ -370,11 +337,8 @@ $(printf '%s' "$out" | head -c 2000)"
             _acceptance_discard "$manifest"
             continue
         fi
-        local args=(verify-red --manifest "$manifest" --test-cmd "$test_cmd")
-        [[ -n "$cmd_json" ]] && args+=(--command "$cmd_json")
-        out=$(_acceptance_sandboxed "${args[@]}" 2>&1) || rc=$?
-        printf '%s\n' "$out" > "${ARTIFACTS_DIR}/acceptance-red.log"
-        if [[ "$rc" -eq 0 ]] && _acceptance_commit_and_lock "$manifest" "$test_cmd"; then
+        out=$(_acceptance_prove_and_lock "$manifest" "$test_cmd" "$cmd_json") || rc=$?
+        if [[ "$rc" -eq 0 ]]; then
             success "Acceptance tests proven red and locked: $(jq -r '[.criteria[].id] | join(", ")' "$manifest")"
             emit_event "acceptance.locked" "issue=${ISSUE_NUMBER:-0}" "attempt=${attempt}" 2>/dev/null || true
             return 0

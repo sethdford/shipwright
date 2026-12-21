@@ -1,4 +1,5 @@
 import { err, ok, type Result } from "../../../shared/kernel/result";
+import { parseAcceptanceMode } from "./acceptance-mode";
 import { validateModelFlags } from "./pipeline-help";
 import type { PipelineCommand, PipelineStartOptions, StageId } from "./pipeline-types";
 
@@ -32,9 +33,7 @@ type MutableStart = { -readonly [K in keyof PipelineStartOptions]: PipelineStart
 function defaultStart(env: Readonly<Record<string, string | undefined>>): MutableStart {
   const complexity = Number(env.INTELLIGENCE_COMPLEXITY ?? "5");
   const selfHeal = Number(env.BUILD_TEST_RETRIES ?? "2");
-  const rawAcc = env.SW_ACCEPTANCE ?? "enforce";
-  const acceptanceMode =
-    rawAcc === "enforce" || rawAcc === "warn" || rawAcc === "off" ? rawAcc : "enforce";
+  const acceptanceMode = parseAcceptanceMode(env.SW_ACCEPTANCE);
   return {
     goal: "",
     issueNumber: "",
@@ -61,7 +60,7 @@ function defaultStart(env: Readonly<Record<string, string | undefined>>): Mutabl
     worktreeName: "",
     slackWebhook: "",
     tdd: false,
-    acceptanceMode,
+    ...(acceptanceMode ? { acceptanceMode } : {}),
     complexity: Number.isFinite(complexity) ? complexity : 5,
     positional: "",
   };
