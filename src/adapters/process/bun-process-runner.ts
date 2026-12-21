@@ -41,6 +41,7 @@ export const allProcessRunners = {
 async function readAll(
   stream: ReadableStream<Uint8Array> | number | null | undefined,
   deadline: Promise<void>,
+  onOutput?: (chunk: string) => void,
 ): Promise<string> {
   if (!stream || typeof stream === "number" || typeof stream.getReader !== "function") return "";
   const reader = stream.getReader();
@@ -54,7 +55,9 @@ async function readAll(
         completed = true;
         return;
       }
-      text += decoder.decode(value, { stream: true });
+      const chunk = decoder.decode(value, { stream: true });
+      text += chunk;
+      if (onOutput && chunk) onOutput(chunk);
     }
   })();
   await Promise.race([pump, deadline]);
@@ -112,12 +115,13 @@ export class BunProcessRunner implements ProcessRunner {
       if (!isTransientSpawnEbadf(error)) throw error;
       return runViaSpawnSyncFallback(request);
     }
-    return this.awaitSpawned(spawned, request.timeoutMs);
+    return this.awaitSpawned(spawned, request.timeoutMs, request.onOutput);
   }
 
   private async awaitSpawned(
     spawned: ReturnType<BunProcessRunner["spawn"]>,
     timeoutMs: number | undefined,
+    onOutput?: (chunk: string) => void,
   ): Promise<ProcessResult> {
     const { proc, exited, hasExited } = spawned;
     const { pid, stdout: outStream, stderr: errStream } = proc;
@@ -135,7 +139,13 @@ export class BunProcessRunner implements ProcessRunner {
           }, timeoutMs),
         );
       }
-      const [stdout, stderr, exitCode] = await this.collect(exited, outStream, errStream, timers);
+      const [stdout, stderr, exitCode] = await this.collect(
+        exited,
+        outStream,
+        errStream,
+        timers,
+        onOutput,
+      );
       return { exitCode, stdout, stderr, timedOut };
     } finally {
       // The leader may have exited on SIGTERM while a grandchild ignored it: don't leave it behind.
@@ -196,6 +206,7 @@ export class BunProcessRunner implements ProcessRunner {
     outStream: ReadableStream<Uint8Array> | number | null | undefined,
     errStream: ReadableStream<Uint8Array> | number | null | undefined,
     timers: ReturnType<typeof setTimeout>[],
+    onOutput?: (chunk: string) => void,
   ) {
     // Pipes may be held open by grandchildren: bound the drain once the child itself is gone.
     let settled = false;
@@ -209,8 +220,8 @@ export class BunProcessRunner implements ProcessRunner {
       () => {},
     );
     return Promise.all([
-      readAll(outStream, deadline),
-      readAll(errStream, deadline),
+      readAll(outStream, deadline, onOutput),
+      readAll(errStream, deadline, onOutput),
       exited,
     ]).finally(() => {
       settled = true;
