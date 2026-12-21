@@ -441,22 +441,9 @@ for INTAKE_RC in 1 0; do
         assert_contains "meta: refusal returns 1 and emits an event" "$(calls)" "meta_rc=1"
     fi
 
-    : > "$CALLS"
-    (
-        NO_GITHUB=false
-        source "$REAL_SCRIPT_DIR/sw-strategic.sh"
-        _sw_ts() { printf 'intake %s\n' "$*" >> "$CALLS"; return "$INTAKE_RC"; }
-        strategic_create_issue "Strategic: faster builds" "P1" "standard" "speed" "d" "a" \
-            || echo "strategic_rc=$?" >> "$CALLS"
-    ) >/dev/null 2>&1 || true
-    assert_contains "strategic: intake gate asked with the auto-patrol label (intake rc=${INTAKE_RC})" "$(calls)" \
-        "intake intake check --title Strategic: faster builds --label auto-patrol"
-    if [[ "$INTAKE_RC" -eq 0 ]]; then
-        assert_eq "strategic: allowed issue is filed" "1" "$(count_calls 'gh issue create --title Strategic: faster builds')"
-    else
-        assert_eq "strategic: refused issue is not filed" "0" "$(count_calls 'gh issue create')"
-        assert_contains "strategic: refusal returns 1" "$(calls)" "strategic_rc=1"
-    fi
+    # sw-strategic.sh retired in Wave-7 (ported to TypeScript)
+    assert_eq "strategic: legacy bash script retired" "absent" \
+        "$([[ -f "$REAL_SCRIPT_DIR/sw-strategic.sh" ]] && echo present || echo absent)"
 done
 
 print_test_results
