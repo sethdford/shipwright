@@ -968,10 +968,10 @@ PIPELINE INTEGRATION
 
 ## `merge-train`
 
-Speculative semantic merge queue & Merkle agent-transcript provenance verifier
+Speculative semantic merge queue, AST-CRDT workspace conflict oracle & Merkle provenance verifier (v12.0)
 
 ```text
-shipwright merge-train <plan|verify-merkle> [--input PATH] [--leaf N] [--json]
+shipwright merge-train <plan|verify-merkle|crdt> [--input PATH] [--leaf N] [--demo] [--json]
 ```
 
 ## `mission-control`
@@ -1477,10 +1477,10 @@ shipwright spec-check [--file PATH | --text TEXT] [--min-score N] [--strict] [--
 
 ## `sre`
 
-Autonomous SRE & universal event triggers (OTLP SLO, PagerDuty, CI, CVE) — triage, mitigate, heal
+Autonomous SRE, Causely OTLP<->AST causal root-cause engine & universal event triggers (v12.0)
 
 ```text
-shipwright sre <triage|mitigate|heal|status> [--input PATH] [--service NAME] [--error-pct N] [--json]
+shipwright sre <triage|mitigate|heal|status|causal> [--input PATH] [--service NAME] [--demo] [--json]
 ```
 
 ## `stall-detector`
