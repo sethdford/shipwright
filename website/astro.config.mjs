@@ -84,8 +84,9 @@ export default defineConfig({
           ],
         },
         {
-          label: "v9.0 Post-Frontier & Zero-Review",
+          label: "v15.0 Machine-Verified TCB & Frontier",
           items: [
+            { label: "v14 & v15 Machine-Verified TCB", link: "/guides/v14-v15-machine-verified-tcb/" },
             { label: "v9.0 Post-Late-2026-Frontier", link: "/guides/v9-post-frontier/" },
             { label: "v8.0 Beyond-Frontier & Hybrid PQ", link: "/guides/v8-beyond-frontier/" },
             { label: "v7.0 Zero-Human-Review & PCC Kernel", link: "/guides/v7-zero-human-review/" },

@@ -1,7 +1,7 @@
 {
   "name": "shipwright-cli",
-  "version": "14.0.0",
-  "description": "The self-verifying autonomous software factory — 100% Zero-Bash TypeScript + Lean 4 Machine-Checked TCB, Rust CIC Kernel, ELF64/x86-64 Verifier, Z3-Proved seccomp-bpf Kernel Sandbox, QF_BV/LRAT Proofs, and Minimal Native Rust TCB.",
+  "version": "15.0.0",
+  "description": "The self-verifying autonomous software factory — 100% Zero-Bash TypeScript + Closed-Loop Lean 4 ↔ Rust CIC Bridge, Intel CET/ELF64 Verifier, Hermetic Z3-Proved seccomp-bpf Sandbox, Native Rust TCB & WOTS-SHA256-w16 Machine ProofReceipts.",
   "bin": {
     "shipwright": "scripts/sw",
     "sw": "scripts/sw",

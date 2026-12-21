@@ -4,14 +4,14 @@ description: The self-verifying autonomous software factory — from GitHub issu
 template: splash
 hero:
   title: The Self-Verifying Autonomous Software Factory
-  tagline: Label a GitHub issue or trigger an OTLP alert. Shipwright v12.0 is 100% Zero-Bash pure TypeScript (156 CLI commands, 11 DDD contexts, ADR-0037) — lowering specs once via VIR-1 to Z3, Lean 4, TypeScript guards, and Contrapuntal tables, proving Purpose-Compiled IFC non-interference & pre-flight Assurance Envelopes live in Z3, isolating root causes with Causely OTLP↔AST causal graphs, merging via AST-CRDTs, replaying runs deterministically offline, and self-evolving under a locked safety kernel.
+  tagline: Label a GitHub issue or trigger an OTLP alert. Shipwright v15.0 is 100% Zero-Bash pure TypeScript + Lean 4.37.1 (--trust=0) + 4 zero-crate Rust TCB binaries (ADR-0040) — closing the loop from compiled Lean 4 kernel ASTs to independent Rust CIC verification, ELF64 Intel CET (IBT/SHSTK), hermetic Linux rlimit/namespace seccomp-bpf sandboxing, and offline-verifiable 67-chain WOTS-SHA256-w16 Machine ProofReceipts.
   actions:
     - text: 60-Second Quick Start
       link: /shipwright/quick-start/
       icon: right-arrow
       variant: primary
-    - text: Frontier Guides
-      link: /shipwright/guides/v9-post-frontier/
+    - text: v14/v15 Machine-Verified TCB
+      link: /shipwright/guides/v14-v15-machine-verified-tcb/
       variant: secondary
     - text: View on GitHub
       link: https://github.com/sethdford/shipwright
@@ -26,75 +26,75 @@ import { Card, CardGrid, Tabs, TabItem } from "@astrojs/starlight/components";
 <div class="pipeline-flow">
   <div class="flow-step">
     <div class="flow-number">1</div>
-    <div class="flow-label">Causal &amp; VIR</div>
-    <div class="flow-desc">Causely OTLP↔AST RCA, VIR-1 (Z3+Lean 4+TS+Contrapuntal)</div>
+    <div class="flow-label">Spec &amp; Honesty</div>
+    <div class="flow-desc">VIR-1 (Z3+Lean 4+TS), Z3 #probe + B1–B8 &amp; Honesty Lock</div>
   </div>
   <div class="flow-arrow">&rarr;</div>
   <div class="flow-step">
     <div class="flow-number">2</div>
-    <div class="flow-label">IFC &amp; Envelope</div>
+    <div class="flow-label">Hermetic Sandbox</div>
     <div class="flow-desc">
-      Z3-proved IFC non-interference &amp; pre-flight Assurance Envelopes
+      unshare + setrlimit + Z3-proved 46-insn seccomp-bpf &amp; IFC
     </div>
   </div>
   <div class="flow-arrow">&rarr;</div>
   <div class="flow-step">
     <div class="flow-number">3</div>
-    <div class="flow-label">Topology &amp; CRDT</div>
-    <div class="flow-desc">Anti-homogenization routing, AST-CRDT deltas &amp; 0-token playbooks</div>
+    <div class="flow-label">Lean 4 ↔ Rust CIC</div>
+    <div class="flow-desc">Real Lean 4.37.1 (--trust=0) ASTs re-checked by zero-crate Rust CIC</div>
   </div>
   <div class="flow-arrow">&rarr;</div>
   <div class="flow-step">
     <div class="flow-number">4</div>
-    <div class="flow-label">Challenge &amp; PCC</div>
-    <div class="flow-desc">Spec satisficing gate, Schwarz repair &amp; &lt;250-LOC PCC kernel</div>
+    <div class="flow-label">QF_BV &amp; ELF64 CET</div>
+    <div class="flow-desc">Bit-exact QF_BV + 28-step LRAT &amp; Intel CET (IBT/SHSTK) audit</div>
   </div>
   <div class="flow-arrow">&rarr;</div>
   <div class="flow-step">
     <div class="flow-number">5</div>
-    <div class="flow-label">Effect Replay</div>
+    <div class="flow-label">Native TCB &amp; PCC</div>
     <div class="flow-desc">
-      Algebraic Effect Kernel offline replay &amp; hybrid_pq_v1 receipts
+      Zero-JS native Rust TCB (G9_MACHINE_TCB) in &lt;250-LOC PCC kernel
     </div>
   </div>
   <div class="flow-arrow">&rarr;</div>
   <div class="flow-step">
     <div class="flow-number">6</div>
-    <div class="flow-label">Ouroboros</div>
-    <div class="flow-desc">Kernel-locked bounded self-evolution &amp; worktree holdout ratchet</div>
+    <div class="flow-label">WOTS-PQ Receipt</div>
+    <div class="flow-desc">67-chain WOTS-SHA256-w16 offline-verifiable Machine ProofReceipt</div>
   </div>
 </div>
 
-<div class="flow-loop-label">Every run is mathematically verified, non-interferent, replayable, and improves the factory</div>
+<div class="flow-loop-label">Every run is mathematically proved from dependent types down to Linux kernel bytecode and signed post-quantum</div>
 
 ---
 
-## By the Numbers (v12.0.0 — Proof-Carrying Causal Singularity)
+## By the Numbers (v15.0.0 — Closed-Loop Machine-Verified Autonomy)
 
 <div class="stats-grid">
   <div class="stat">
-    <div class="stat-number">156</div>
-    <div class="stat-label">Pure TypeScript CLI Commands (11 DDD Contexts)</div>
+    <div class="stat-number">25 + 8</div>
+    <div class="stat-label">Lean 4.37.1 (--trust=0) TCB Theorems &amp; Rust CIC Re-Verified Proofs</div>
+  </div>
+  <div class="stat">
+    <div class="stat-number">4 Binaries</div>
+    <div class="stat-label">Zero-Crate Rust TCB: CIC · ELF64/CET · Hermetic seccomp · Native TCB</div>
   </div>
   <div class="stat">
     <div class="stat-number">100 / 100</div>
-    <div class="stat-label">Legacy Bash Commands Retired (0 Remaining LOC)</div>
+    <div class="stat-label">Legacy Bash Commands Retired (0 Remaining Bash Command LOC)</div>
   </div>
   <div class="stat">
-    <div class="stat-number">4 Logics</div>
-    <div class="stat-label">VIR-1 Lowering: Z3 · Lean 4 · TS Guards · Contrapuntal</div>
+    <div class="stat-number">28 Stages</div>
+    <div class="stat-label">Zero-API-Key Live Non-Mocked Proof Showcase (shipwright demo)</div>
   </div>
   <div class="stat">
-    <div class="stat-number">Z3 Live</div>
-    <div class="stat-label">IFC Non-Interference · Envelopes · TAP · PatchGuard</div>
+    <div class="stat-number">67-Chain</div>
+    <div class="stat-label">Post-Quantum WOTS-SHA256-w16 Offline-Verifiable Machine Receipts</div>
   </div>
   <div class="stat">
     <div class="stat-number">0 / 0</div>
-    <div class="stat-label">Biome &amp; F1–F12 Arch Debt (1,683 Files)</div>
-  </div>
-  <div class="stat">
-    <div class="stat-number">0-LLM</div>
-    <div class="stat-label">Offline Deterministic Effect-Kernel Time-Travel Replay</div>
+    <div class="stat-label">Biome Lint &amp; F1–F12 Architecture Debt Across Entire Monorepo</div>
   </div>
 </div>
 
