@@ -105,14 +105,13 @@ export class BunProcessRunner implements ProcessRunner {
 
   async run(request: ProcessRequest): Promise<ProcessResult> {
     if (request.argv.length === 0) throw new Error("argv must not be empty");
-    let spawned: ReturnType<BunProcessRunner["spawn"]>;
     try {
-      spawned = await this.spawnWithRetry(request);
+      const spawned = await this.spawnWithRetry(request);
+      return await this.awaitSpawned(spawned, request.timeoutMs);
     } catch (error) {
       if (!isTransientSpawnEbadf(error)) throw error;
       return runViaSpawnSyncFallback(request);
     }
-    return this.awaitSpawned(spawned, request.timeoutMs);
   }
 
   private async awaitSpawned(
@@ -167,6 +166,8 @@ export class BunProcessRunner implements ProcessRunner {
       resolveExit = resolve;
       rejectExit = reject;
     });
+    // Prevent UnhandledPromiseRejection if Bun.spawn triggers onExit(EBADF) while throwing/retrying.
+    exited.catch(() => {});
     const proc = Bun.spawn([...request.argv], {
       cwd: request.cwd,
       env: request.env ? { ...request.env } : undefined,
