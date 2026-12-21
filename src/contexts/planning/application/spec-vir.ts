@@ -46,7 +46,10 @@ async function bumpV12Telemetry(ws: WorkspaceStore, field: string, delta = 1): P
   const raw = await ws.readText(path).catch(() => null);
   let cur: Record<string, unknown> = {};
   try {
-    if (raw) cur = JSON.parse(raw) as Record<string, unknown>;
+    const parsed = raw ? (JSON.parse(raw) as unknown) : null;
+    if (parsed && typeof parsed === "object" && !Array.isArray(parsed)) {
+      cur = parsed as Record<string, unknown>;
+    }
   } catch {
     cur = {};
   }
@@ -61,7 +64,7 @@ async function runLiveZ3Vir(
   ws: WorkspaceStore,
   smt2: string,
 ): Promise<{
-  readonly solver: "z3" | "static";
+  readonly solver: "z3" | "static" | "z3_error";
   readonly sat: boolean;
   readonly core: readonly string[];
 }> {
@@ -71,8 +74,10 @@ async function runLiveZ3Vir(
     stderr: "z3 unavailable",
     timedOut: false,
   }));
+  if (res.exitCode === 127) return { solver: "static", sat: true, core: [] };
+  if (res.timedOut) return { solver: "z3_error", sat: false, core: ["z3_timeout"] };
   const first = res.stdout.split(/\r?\n/).find((l) => l.trim() === "sat" || l.trim() === "unsat");
-  if (!first) return { solver: "static", sat: true, core: [] };
+  if (!first) return { solver: "z3_error", sat: false, core: ["z3_unknown_or_error"] };
   const parsed = parseZ3SpecOutput(res.stdout);
   return { solver: "z3", sat: parsed.satisfiable, core: parsed.contradictingReqIds };
 }
@@ -136,9 +141,9 @@ async function resolveChallengeDiff(
   ws: WorkspaceStore,
   diffFile: string,
   demo: boolean,
-): Promise<string> {
+): Promise<string | null> {
   if (demo) return DEMO_SATISFICING_DIFF;
-  if (diffFile) return (await ws.readText(diffFile)) ?? "";
+  if (diffFile) return ws.readText(diffFile);
   const r = await ws.run(["git", "diff", "HEAD"], { timeoutMs: 10_000 }).catch(() => ({
     exitCode: 1,
     stdout: "",
@@ -165,6 +170,10 @@ export async function runSpecChallenge(
     return 1;
   }
   const diffText = await resolveChallengeDiff(ws, diffFile, demo);
+  if (diffText === null) {
+    io.err(`Diff file not found: ${diffFile}\n`);
+    return 2;
+  }
   const report = detectSpecSatisficing(specText, diffText);
   if (report.verdict === "SATISFICING_BLOCKED") {
     await bumpV12Telemetry(ws, "satisficingBlocked", 1);

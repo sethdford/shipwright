@@ -1,6 +1,7 @@
 /**
  * Pillar 2 (v12.0, ADR-0037): F2 application handlers for `shipwright guard ifc` and
- * `shipwright guard envelope` with live Z3 proofs, real git diff metrics, and v12 telemetry.
+ * `shipwright guard envelope` with strict CLI validation, NUL-delimited live git diff inspection,
+ * live Z3 proofs, and null-safe v12 telemetry persistence.
  */
 import type { WorkspaceStore } from "../../../shared/kernel/ports";
 import {
@@ -16,6 +17,8 @@ import {
   evaluateIfcFlow,
   type IntegrityLabel,
   type PrivilegedSink,
+  VALID_INTEGRITY_LABELS,
+  VALID_PRIVILEGED_SINKS,
 } from "../domain/purpose-ifc";
 
 export interface GuardV12IO {
@@ -34,7 +37,10 @@ async function bumpV12Telemetry(ws: WorkspaceStore | undefined, field: string): 
   const raw = await ws.readText(path).catch(() => null);
   let cur: Record<string, unknown> = {};
   try {
-    if (raw) cur = JSON.parse(raw) as Record<string, unknown>;
+    const parsed = raw ? (JSON.parse(raw) as unknown) : null;
+    if (parsed && typeof parsed === "object" && !Array.isArray(parsed)) {
+      cur = parsed as Record<string, unknown>;
+    }
   } catch {
     cur = {};
   }
@@ -68,8 +74,18 @@ export async function runGuardIfc(
 ): Promise<number> {
   const json = args.includes("--json");
   const demo = args.includes("--demo");
-  const sink = (flagVal(args, "--sink") ?? (demo ? "git_push" : "edit_worktree")) as PrivilegedSink;
-  const label = (flagVal(args, "--label") ?? (demo ? "untrusted" : "trusted")) as IntegrityLabel;
+  const rawSink = flagVal(args, "--sink") ?? (demo ? "git_push" : "edit_worktree");
+  const rawLabel = flagVal(args, "--label") ?? (demo ? "untrusted" : "trusted");
+  if (!VALID_PRIVILEGED_SINKS.includes(rawSink as PrivilegedSink)) {
+    io.err(`Invalid --sink '${rawSink}'. Allowed: ${VALID_PRIVILEGED_SINKS.join(", ")}`);
+    return 2;
+  }
+  if (!VALID_INTEGRITY_LABELS.includes(rawLabel as IntegrityLabel)) {
+    io.err(`Invalid --label '${rawLabel}'. Allowed: ${VALID_INTEGRITY_LABELS.join(", ")}`);
+    return 2;
+  }
+  const sink = rawSink as PrivilegedSink;
+  const label = rawLabel as IntegrityLabel;
   const endorseId = flagVal(args, "--endorse") ?? "";
 
   let datum = { id: "d1", source: demo ? "github-issue-body" : "cli", label };
@@ -95,18 +111,16 @@ async function inspectLiveDiffStats(ws: WorkspaceStore | undefined): Promise<{
 } | null> {
   if (!ws) return null;
   const res = await ws
-    .run(["git", "diff", "--numstat", "HEAD"], { timeoutMs: 10_000 })
-    .catch(() => ({
-      exitCode: 1,
-      stdout: "",
-      stderr: "",
-      timedOut: false,
-    }));
-  if (res.exitCode !== 0 || !res.stdout.trim()) return null;
+    .run(["git", "-c", "core.quotepath=false", "diff", "--numstat", "-z", "--no-renames", "HEAD"], {
+      timeoutMs: 10_000,
+    })
+    .catch(() => ({ exitCode: 1, stdout: "", stderr: "", timedOut: false }));
+  if (res.exitCode !== 0 || !res.stdout) return null;
   const paths: string[] = [];
   let loc = 0;
-  for (const line of res.stdout.trim().split(/\r?\n/)) {
-    const [a, d, p] = line.split("\t");
+  for (const record of res.stdout.split("\0")) {
+    if (!record) continue;
+    const [a, d, p] = record.split("\t");
     if (!p) continue;
     paths.push(p);
     loc += (Number.parseInt(a ?? "0", 10) || 0) + (Number.parseInt(d ?? "0", 10) || 0);
@@ -123,7 +137,7 @@ async function resolveEnvelopeInput(
     ?.split(",")
     .map((s) => s.trim())
     .filter(Boolean);
-  const liveDiff = !demo && !flagVal(args, "--files") ? await inspectLiveDiffStats(ws) : null;
+  const liveDiff = !demo && !explicitPaths ? await inspectLiveDiffStats(ws) : null;
   return {
     estimatedFiles: Number(
       flagVal(args, "--files") ?? (liveDiff ? String(liveDiff.files) : demo ? "4" : "2"),

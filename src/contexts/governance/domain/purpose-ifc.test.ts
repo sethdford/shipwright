@@ -54,4 +54,23 @@ describe("Purpose-Compiled Information-Flow Non-Interference (arXiv:2610.16414)"
     expect(smt).toContain("(set-logic QF_LIA)");
     expect(smt).toContain("(check-sat)");
   });
+
+  test("RED-TEAM C3: unknown/non-canonical labels and unknown sinks fail closed to untrusted/DENY", () => {
+    const badLabel = "UNTRUSTED" as unknown as "untrusted";
+    expect(meetIntegrity(["trusted", badLabel])).toBe("untrusted");
+    const decision = evaluateIfcFlow(
+      DEFAULT_PURPOSE_POLICY,
+      [{ id: "x", source: "cli", label: badLabel }],
+      "git_push",
+    );
+    expect(decision.allowed).toBe(false);
+    expect(decision.effectiveLabel).toBe("untrusted");
+    const badSink = evaluateIfcFlow(
+      DEFAULT_PURPOSE_POLICY,
+      [{ id: "op", source: "cli", label: "trusted" }],
+      "unknown_sink" as unknown as "git_push",
+    );
+    expect(badSink.allowed).toBe(false);
+    expect(badSink.ruleId).toBe("IFC-PURPOSE-DENIED");
+  });
 });

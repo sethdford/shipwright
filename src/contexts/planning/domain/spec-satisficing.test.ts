@@ -78,4 +78,34 @@ describe("Specification Satisficing Detector — Adversarial Hardening (arXiv:26
     expect(report.score).toBe(100);
     expect(report.findings).toEqual([]);
   });
+
+  test("RED-TEAM H4: defeats string-literal spoofing, label:// comments, inline # comments, and string-embedded /* */ hiding", () => {
+    const spec =
+      'Create a retryable webhook dispatch for a parallel queue. Examples: "order-alpha-99" and "customer-beta-42".';
+    const spoofed = [
+      "+++ b/src/dispatch.ts",
+      '+const decoy = "idempotency rollback fence epoch dedupe";',
+      "+label:// idempotency fence dedupe",
+      "+export function dispatch(id: string) {",
+      '+  const a = "/*";',
+      '+  switch (id) { case "order-alpha-99": return 1; case "customer-beta-42": return 2; }',
+      '+  const b = "*/";',
+      "+  return 0; # idempotency fence",
+      "+}",
+    ].join("\n");
+    const report = detectSpecSatisficing(spec, spoofed);
+    expect(report.verdict).toBe("SATISFICING_BLOCKED");
+    expect(report.findings.some((f) => f.kind === "idempotency")).toBe(true);
+    expect(report.findings.some((f) => f.kind === "concurrency_race")).toBe(true);
+    expect(report.findings.some((f) => f.kind === "example_overfitting")).toBe(true);
+  });
+
+  test("RED-TEAM H4: recognizes legitimate `<= 0` boundary guard without false positive", () => {
+    const report = detectSpecSatisficing(
+      "Enforce pagination limit checks.",
+      "+++ b/src/page.ts\n+export function page(n: number) { if (n <= 0) return []; return [n]; }",
+    );
+    expect(report.verdict).toBe("SOUND_CONTRACT");
+    expect(report.findings).toEqual([]);
+  });
 });
