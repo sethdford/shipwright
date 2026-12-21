@@ -1,5 +1,6 @@
 /**
  * Pillar 4b (v12.0, ADR-0037): F2 CLI handler for `shipwright route topology`.
+ * Red-team hardened: strict `--attempts-file` validation, `--help` support, and null-safe `ws.home` telemetry.
  */
 import type { WorkspaceStore } from "../../../shared/kernel/ports";
 import {
@@ -14,6 +15,9 @@ export interface TopologyCliIO {
   out(line: string): void;
   err(line: string): void;
 }
+
+const TOPOLOGY_USAGE =
+  "Usage: shipwright route topology [--files N] [--coupling N] [--ambiguity 0..1] [--pass-rate 0..1] [--budget USD] [--attempts-file <json>] [--threshold 0..1] [--demo] [--json]\n";
 
 function flagVal(args: readonly string[], flag: string): string | undefined {
   const idx = args.indexOf(flag);
@@ -50,16 +54,14 @@ function parseAttemptsFile(raw: string): AttemptArtifact[] | null {
     if (!Array.isArray(parsed)) return null;
     const out: AttemptArtifact[] = [];
     for (const item of parsed) {
-      if (item && typeof item === "object") {
-        const rec = item as Record<string, unknown>;
-        if (typeof rec.attemptId === "string" && typeof rec.diffText === "string") {
-          out.push({
-            attemptId: rec.attemptId,
-            diffText: rec.diffText,
-            strategy: typeof rec.strategy === "string" ? rec.strategy : "default",
-          });
-        }
-      }
+      if (!item || typeof item !== "object" || Array.isArray(item)) return null;
+      const rec = item as Record<string, unknown>;
+      if (typeof rec.attemptId !== "string" || typeof rec.diffText !== "string") return null;
+      out.push({
+        attemptId: rec.attemptId,
+        diffText: rec.diffText,
+        strategy: typeof rec.strategy === "string" ? rec.strategy : "default",
+      });
     }
     return out;
   } catch {
@@ -71,25 +73,32 @@ async function bumpV12Telemetry(
   ws: WorkspaceStore | undefined,
   reseedCount: number,
 ): Promise<void> {
-  if (!ws) return;
-  const home = ws.env.HOME;
-  if (!home) return;
-  const path = `${home}/.shipwright/v12-telemetry.json`;
-  const existing = await ws.readText(path);
+  if (!ws?.home) return;
+  const path = `${ws.home}/.shipwright/v12-telemetry.json`;
+  const existing = await ws.readText(path).catch(() => null);
   let data: Record<string, unknown> = {};
   if (existing) {
     try {
-      data = JSON.parse(existing) as Record<string, unknown>;
+      const parsed = JSON.parse(existing) as unknown;
+      if (parsed && typeof parsed === "object" && !Array.isArray(parsed)) {
+        data = parsed as Record<string, unknown>;
+      }
     } catch {
       data = {};
     }
   }
-  const prevTop = typeof data.topologiesSelected === "number" ? data.topologiesSelected : 0;
-  const prevRes = typeof data.homogenizationReseeds === "number" ? data.homogenizationReseeds : 0;
+  const prevTop =
+    typeof data.topologiesSelected === "number" && Number.isFinite(data.topologiesSelected)
+      ? data.topologiesSelected
+      : 0;
+  const prevRes =
+    typeof data.homogenizationReseeds === "number" && Number.isFinite(data.homogenizationReseeds)
+      ? data.homogenizationReseeds
+      : 0;
   data.topologiesSelected = prevTop + 1;
   if (reseedCount > 0) data.homogenizationReseeds = prevRes + reseedCount;
   data.lastUpdatedAt = new Date().toISOString();
-  await ws.writeText(path, `${JSON.stringify(data, null, 2)}\n`);
+  await ws.writeText(path, `${JSON.stringify(data, null, 2)}\n`).catch(() => {});
 }
 
 const DEMO_ATTEMPTS: readonly AttemptArtifact[] = [
@@ -126,7 +135,8 @@ async function loadAttemptsArg(
     io.err("WorkspaceStore required to read --attempts-file");
     return { ok: false };
   }
-  const raw = await ws.readText(attemptsPath);
+  const full = attemptsPath.startsWith("/") ? attemptsPath : `${ws.cwd}/${attemptsPath}`;
+  const raw = await ws.readText(full);
   if (raw === null) {
     io.err(`Failed to read --attempts-file ${attemptsPath}: file not found`);
     return { ok: false };
@@ -144,6 +154,10 @@ export async function runTopologyCli(
   io: TopologyCliIO,
   ws?: WorkspaceStore,
 ): Promise<number> {
+  if (args.includes("--help") || args.includes("-h")) {
+    io.out(TOPOLOGY_USAGE);
+    return 0;
+  }
   const json = args.includes("--json");
   const decision = selectExecutionTopology({
     estimatedFiles: flagNum(args, "--files", 4),

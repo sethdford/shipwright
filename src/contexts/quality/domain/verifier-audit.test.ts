@@ -70,4 +70,19 @@ describe("CVDP-Verified Verifier Soundness Auditor (arXiv:2612.29579)", () => {
     expect(mutants[1]?.mutatedSource).toContain("return null as never;");
     expect(mutants[2]?.mutatedSource).toContain("if (false)");
   });
+
+  test("RED-TEAM H5: rejects empty/README and comment-spoofed verifier files with zero_assertions", () => {
+    const readme = auditTestSuiteSource([
+      { path: "README.md", content: "# Hello\nNo tests here." },
+    ]);
+    expect(readme.sound).toBe(false);
+    expect(readme.defects.some((d) => d.kind === "zero_assertions")).toBe(true);
+
+    const commentOnly = auditTestSuiteSource([
+      { path: "src/fake.test.ts", content: "// expect(add(1, 2)).toBe(3)\n/* assert(true) */" },
+    ]);
+    expect(commentOnly.sound).toBe(false);
+    expect(commentOnly.assertionCount).toBe(0);
+    expect(commentOnly.defects.some((d) => d.kind === "zero_assertions")).toBe(true);
+  });
 });
