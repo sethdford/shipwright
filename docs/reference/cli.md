@@ -1463,10 +1463,10 @@ shipwright shadow <mine|replay|compare> [options]
 
 ## `spec`
 
-Compile natural-language specs into REQ-NNN / VIR-1 multi-logic proofs & challenge satisficing (v12.0)
+Compile specs into VIR-1 multi-logic proofs, Z3 non-triviality #probe & challenge satisficing (v13.0)
 
 ```text
-shipwright spec <compile|check|diff|vir|challenge> --file <spec.md> [--demo] [--json]
+shipwright spec <compile|check|diff|vir|challenge|probe> --file <spec.md> [--demo] [--json]
 ```
 
 ## `spec-check`
