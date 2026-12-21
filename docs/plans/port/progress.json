@@ -178,8 +178,8 @@
     ],
     "script": "sw-github-deploy.sh",
     "context": "integrations",
-    "parity": "scripts/sw-github-deploy-test.sh",
-    "status": "parity-green"
+    "parity": "",
+    "status": "bash-deleted"
   },
   {
     "command": "release",
@@ -626,8 +626,8 @@
     "aliases": [],
     "script": "sw-architecture-enforcer.sh",
     "context": "quality",
-    "parity": "scripts/sw-architecture-enforcer-test.sh",
-    "status": "parity-green"
+    "parity": "",
+    "status": "bash-deleted"
   },
   {
     "command": "docs",
@@ -699,16 +699,16 @@
     ],
     "script": "sw-github-graphql.sh",
     "context": "integrations",
-    "parity": "scripts/sw-github-graphql-test.sh",
-    "status": "parity-green"
+    "parity": "",
+    "status": "bash-deleted"
   },
   {
     "command": "checks",
     "aliases": [],
     "script": "sw-github-checks.sh",
     "context": "integrations",
-    "parity": "scripts/sw-github-checks-test.sh",
-    "status": "parity-green"
+    "parity": "",
+    "status": "bash-deleted"
   },
   {
     "command": "ci",
@@ -838,8 +838,8 @@
     ],
     "script": "sw-pipeline-composer.sh",
     "context": "delivery",
-    "parity": "scripts/sw-pipeline-composer-test.sh",
-    "status": "parity-green"
+    "parity": "",
+    "status": "bash-deleted"
   },
   {
     "command": "pm",

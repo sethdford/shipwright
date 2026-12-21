@@ -114,9 +114,15 @@ async function runSingleTrial(
       `worktree add failed: ${added.stderr.trim() || added.exitCode}`,
     );
   }
+  const srcModules = `${ws.cwd}/node_modules`;
+  const linkedModules = await ws.exists(srcModules);
+  if (linkedModules) {
+    await ws.run(["ln", "-s", srcModules, `${worktreeDir}/node_modules`], { cwd: ws.cwd });
+  }
   try {
     return await evaluateWorktree(ws, c, trial, worktreeDir, start);
   } finally {
+    if (linkedModules) await ws.remove(`${worktreeDir}/node_modules`).catch(() => {});
     await ws.run(["git", "worktree", "remove", "--force", worktreeDir], { cwd: ws.cwd });
   }
 }
