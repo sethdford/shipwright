@@ -52,6 +52,11 @@ export interface DualKernelSelfTestVerdict {
   readonly tn: number;
   readonly fp: number;
   readonly fn: number;
+  readonly cicTotal?: number;
+  readonly cicTp?: number;
+  readonly cicTn?: number;
+  readonly cicFp?: number;
+  readonly cicFn?: number;
   readonly passed: boolean;
 }
 
@@ -237,6 +242,20 @@ export function auditLeanExportStream(wireText: string): LeanExportAuditResult {
   };
 }
 
+function extractCicFields(raw: Record<string, unknown>): {
+  readonly ok: boolean;
+  readonly fields: Partial<DualKernelSelfTestVerdict>;
+} {
+  if (typeof raw.cic_total !== "number") return { ok: true, fields: {} };
+  const cicTotal = raw.cic_total;
+  const cicTp = typeof raw.cic_tp === "number" ? raw.cic_tp : 0;
+  const cicTn = typeof raw.cic_tn === "number" ? raw.cic_tn : 0;
+  const cicFp = typeof raw.cic_fp === "number" ? raw.cic_fp : -1;
+  const cicFn = typeof raw.cic_fn === "number" ? raw.cic_fn : -1;
+  const ok = cicTotal >= 12 && cicTp + cicTn === cicTotal && cicFp === 0 && cicFn === 0;
+  return { ok, fields: { cicTotal, cicTp, cicTn, cicFp, cicFn } };
+}
+
 /** Parses and validates JSON output from the independent Rust `dual-kernel-rs --self-test` binary. */
 export function parseDualKernelSelfTestOutput(stdout: string): DualKernelSelfTestVerdict | null {
   try {
@@ -249,6 +268,7 @@ export function parseDualKernelSelfTestOutput(stdout: string): DualKernelSelfTes
     const fn = typeof raw.fn === "number" ? raw.fn : -1;
     const sha256Kat = typeof raw.sha256_kat === "string" ? raw.sha256_kat : "FAIL";
     const zeroExternalCrates = raw.zero_external_crates === true;
+    const cic = extractCicFields(raw);
     const passed =
       raw.PASS === true &&
       zeroExternalCrates &&
@@ -256,7 +276,8 @@ export function parseDualKernelSelfTestOutput(stdout: string): DualKernelSelfTes
       total >= 27 &&
       tp + tn === total &&
       fp === 0 &&
-      fn === 0;
+      fn === 0 &&
+      cic.ok;
     return {
       verifier: typeof raw.verifier === "string" ? raw.verifier : "unknown",
       zeroExternalCrates,
@@ -266,6 +287,7 @@ export function parseDualKernelSelfTestOutput(stdout: string): DualKernelSelfTes
       tn,
       fp,
       fn,
+      ...cic.fields,
       passed,
     };
   } catch {

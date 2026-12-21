@@ -1,0 +1,74 @@
+import { describe, expect, test } from "bun:test";
+import { writeFileSync } from "node:fs";
+import { join } from "node:path";
+import { parseDualKernelSelfTestOutput } from "../../contexts/quality";
+import { createTestEnv } from "../../testing/test-env";
+import { BunProcessRunner } from "../process/bun-process-runner";
+
+const REPO_ROOT = join(import.meta.dir, "..", "..", "..");
+
+describe("v14.0 live proofs — Pillar 1 Rust CIC dependent-type kernel", () => {
+  test("compiled dual-kernel-rs passes 27/27 fidelity + 12/12 CIC self-test and rejects forged proofs", async () => {
+    const env = createTestEnv();
+    try {
+      const runner = new BunProcessRunner();
+      const bin = join(REPO_ROOT, "native/dual-kernel-rs/target/release/dual-kernel-rs");
+      const full = await runner.run({ argv: [bin, "--self-test"], timeoutMs: 15_000 });
+      expect(full.exitCode).toBe(0);
+      const verdict = parseDualKernelSelfTestOutput(full.stdout);
+      expect(verdict?.passed).toBe(true);
+      expect(verdict?.cicTotal).toBe(12);
+      expect(verdict?.cicTp).toBe(6);
+      expect(verdict?.cicTn).toBe(6);
+      expect(verdict?.cicFp).toBe(0);
+      expect(verdict?.cicFn).toBe(0);
+
+      const validPath = join(env.root, "valid.export");
+      writeFileSync(
+        validPath,
+        [
+          "3.0.0",
+          "1 #NS 0 ThmId",
+          "2 #NS 0 P",
+          "3 #NS 0 h",
+          "1 #ES 0",
+          "2 #EV 0",
+          "3 #EV 1",
+          "4 #EP 3 #BD 2 3",
+          "5 #EP 2 #BD 1 4",
+          "6 #EL 3 #BD 2 2",
+          "7 #EL 2 #BD 1 6",
+          "#THM 1 5 7",
+        ].join("\n"),
+      );
+      const okRun = await runner.run({ argv: [bin, "--cic-check", validPath], timeoutMs: 10_000 });
+      expect(okRun.exitCode).toBe(0);
+      expect(okRun.stdout).toContain('"PASS":true');
+
+      const forgedPath = join(env.root, "forged.export");
+      writeFileSync(
+        forgedPath,
+        [
+          "3.0.0",
+          "1 #NS 0 FakeImp",
+          "2 #NS 0 x",
+          "1 #ES 0",
+          "2 #EV 0",
+          "3 #EV 1",
+          "5 #EP 2 #BD 3 3",
+          "6 #EP 2 #BD 1 5",
+          "7 #EP 2 #BD 1 6",
+          "8 #EL 2 #BD 3 2",
+          "9 #EL 2 #BD 1 8",
+          "10 #EL 2 #BD 1 9",
+          "#THM 1 7 10",
+        ].join("\n"),
+      );
+      const badRun = await runner.run({ argv: [bin, "--cic-check", forgedPath], timeoutMs: 10_000 });
+      expect(badRun.exitCode).toBe(1);
+      expect(badRun.stdout).toContain('"PASS":false');
+    } finally {
+      env.cleanup();
+    }
+  });
+});
