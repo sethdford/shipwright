@@ -24,6 +24,10 @@ export interface Elf64AuditVerdict {
   readonly wxClean: boolean;
   readonly fullRelro: boolean;
   readonly hasRpath: boolean;
+  readonly cetIbt?: boolean;
+  readonly cetShstk?: boolean;
+  readonly endbr64Count?: number;
+  readonly ropGadgetDensityPerKb?: number;
   readonly forbiddenImports: readonly string[];
   readonly rawSyscallOpcodes: number;
   readonly rawInt80Opcodes: number;
@@ -109,6 +113,17 @@ function checkElfHardening(
   return { pie, nxStack, wxClean, fullRelro, hasRpath, passed };
 }
 
+function extractCetFields(raw: Record<string, unknown>): Partial<Elf64AuditVerdict> {
+  return {
+    ...(typeof raw.cetIbt === "boolean" ? { cetIbt: raw.cetIbt } : {}),
+    ...(typeof raw.cetShstk === "boolean" ? { cetShstk: raw.cetShstk } : {}),
+    ...(typeof raw.endbr64Count === "number" ? { endbr64Count: asCount(raw.endbr64Count) } : {}),
+    ...(typeof raw.ropGadgetDensityPerKb === "number"
+      ? { ropGadgetDensityPerKb: asCount(raw.ropGadgetDensityPerKb) }
+      : {}),
+  };
+}
+
 /** Strictly parses `binary-verifier-rs --audit <elf>` JSON (enforces SHA-256 & Merkle validity). */
 export function parseElf64AuditOutput(stdout: string): Elf64AuditVerdict | null {
   try {
@@ -126,6 +141,7 @@ export function parseElf64AuditOutput(stdout: string): Elf64AuditVerdict | null 
     return {
       schema: "elf64-verify-1",
       ...flags,
+      ...extractCetFields(raw),
       arch: typeof raw.arch === "string" ? raw.arch : "unknown",
       forbiddenImports,
       rawSyscallOpcodes: asCount(raw.rawSyscallOpcodes),

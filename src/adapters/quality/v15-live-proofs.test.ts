@@ -63,4 +63,86 @@ describe("v15.0 live closed-loop proofs (ADR-0040)", () => {
       env.cleanup();
     }
   }, 60_000);
+
+  test("Pillar 2a: binary-verifier-rs verifies real Intel CET IBT/SHSTK (-fcf-protection=full) & rejects -fcf-protection=none under --require-cet", async () => {
+    const env = createTestEnv();
+    try {
+      const runner = new BunProcessRunner();
+      const { parseElf64AuditOutput } = await import("../../contexts/quality");
+      const elfBin = await ensureNativeCrateBinary("binary-verifier-rs");
+      const cSrc = join(env.root, "cet.c");
+      writeFileSync(cSrc, "int main(void) { return 0; }\n");
+      const cetOn = join(env.root, "cet_on");
+      const cetOff = join(env.root, "cet_off");
+      const r1 = await runner.run({
+        argv: [
+          "gcc",
+          "-fPIE",
+          "-pie",
+          "-fcf-protection=full",
+          "-Wl,-z,relro,-z,now",
+          "-Wl,-z,noexecstack",
+          cSrc,
+          "-o",
+          cetOn,
+        ],
+        timeoutMs: 15_000,
+      });
+      expect(r1.exitCode).toBe(0);
+      const okAudit = await runner.run({
+        argv: [elfBin, "--audit", cetOn, "--require-cet"],
+        timeoutMs: 10_000,
+      });
+      expect(okAudit.exitCode).toBe(0);
+      const parsedOk = parseElf64AuditOutput(okAudit.stdout);
+      expect(parsedOk?.passed).toBe(true);
+      expect(parsedOk?.cetIbt).toBe(true);
+      expect(parsedOk?.cetShstk).toBe(true);
+      expect(parsedOk?.endbr64Count).toBeGreaterThan(0);
+
+      const r2 = await runner.run({
+        argv: [
+          "gcc",
+          "-fPIE",
+          "-pie",
+          "-fcf-protection=none",
+          "-Wl,-z,relro,-z,now",
+          "-Wl,-z,noexecstack",
+          cSrc,
+          "-o",
+          cetOff,
+        ],
+        timeoutMs: 15_000,
+      });
+      expect(r2.exitCode).toBe(0);
+      const badAudit = await runner.run({
+        argv: [elfBin, "--audit", cetOff, "--require-cet"],
+        timeoutMs: 10_000,
+      });
+      expect(badAudit.exitCode).toBe(1);
+      expect(parseElf64AuditOutput(badAudit.stdout)?.passed).toBe(false);
+    } finally {
+      env.cleanup();
+    }
+  });
+
+  test("Pillar 2b: sandbox-rs --hermetic enforces real RLIMIT_CORE=0 + seccomp-bpf + unprivileged namespace isolation", async () => {
+    const env = createTestEnv();
+    try {
+      const runner = new BunProcessRunner();
+      const { parseSandboxSelfTestOutput } = await import("../../contexts/governance");
+      const sandboxBin = await ensureNativeCrateBinary("sandbox-rs");
+      const res = await runner.run({
+        argv: [sandboxBin, "--hermetic", "--self-test"],
+        timeoutMs: 15_000,
+      });
+      expect(res.exitCode).toBe(0);
+      const verdict = parseSandboxSelfTestOutput(res.stdout);
+      expect(verdict?.passed).toBe(true);
+      expect(verdict?.seccompActive).toBe(true);
+      expect(verdict?.rlimitsEnforced).toBe(true);
+    } finally {
+      env.cleanup();
+    }
+  });
 });

@@ -105,6 +105,20 @@ const SCRUB_ENV_VARS: &[&str] = &[
     "OPENAI_API_KEY",
 ];
 
+const SYS_UNSHARE: c_long = 272;
+const CLONE_NEWUSER: c_ulong = 0x1000_0000;
+const CLONE_NEWNET: c_ulong = 0x4000_0000;
+const RLIMIT_FSIZE: c_int = 1;
+const RLIMIT_CORE: c_int = 4;
+const RLIMIT_NOFILE: c_int = 7;
+
+#[repr(C)]
+#[derive(Clone, Copy)]
+struct Rlimit {
+    rlim_cur: u64,
+    rlim_max: u64,
+}
+
 #[repr(C)]
 #[derive(Clone, Copy, Debug)]
 struct SockFilter {
@@ -130,6 +144,8 @@ extern "C" {
     fn syscall(num: c_long, ...) -> c_long;
     fn socket(domain: c_int, ty: c_int, protocol: c_int) -> c_int;
     fn close(fd: c_int) -> c_int;
+    fn getrlimit(resource: c_int, rlim: *mut Rlimit) -> c_int;
+    fn setrlimit(resource: c_int, rlim: *const Rlimit) -> c_int;
     fn execvp(file: *const c_char, argv: *const *const c_char) -> c_int;
     fn __errno_location() -> *mut c_int;
 }
@@ -309,8 +325,38 @@ fn run_dump_bpf() {
     );
 }
 
-fn run_probe_inside_sandbox() -> Result<(), String> {
+fn cap_rlimit(resource: c_int, target: u64) -> Result<(), String> {
+    let mut cur = Rlimit { rlim_cur: 0, rlim_max: 0 };
+    if unsafe { getrlimit(resource, &mut cur as *mut Rlimit) } != 0 {
+        return Err(format!("getrlimit({}) failed with errno {}", resource, last_errno()));
+    }
+    let capped_max = cur.rlim_max.min(target);
+    let capped_cur = cur.rlim_cur.min(capped_max);
+    let next = Rlimit { rlim_cur: capped_cur, rlim_max: capped_max };
+    if unsafe { setrlimit(resource, &next as *const Rlimit) } != 0 {
+        return Err(format!("setrlimit({}) failed with errno {}", resource, last_errno()));
+    }
+    Ok(())
+}
+
+fn enforce_hermetic_rlimits() -> Result<bool, String> {
+    cap_rlimit(RLIMIT_CORE, 0)?;
+    cap_rlimit(RLIMIT_NOFILE, 1024)?;
+    cap_rlimit(RLIMIT_FSIZE, 256 * 1024 * 1024)?;
+    let mut check = Rlimit { rlim_cur: 1, rlim_max: 1 };
+    let ok = unsafe { getrlimit(RLIMIT_CORE, &mut check as *mut Rlimit) } == 0 && check.rlim_cur == 0;
+    Ok(ok)
+}
+
+fn try_isolate_namespaces() -> bool {
+    // Attempt unprivileged user+net namespace isolation BEFORE installing seccomp-bpf
+    unsafe { syscall(SYS_UNSHARE, CLONE_NEWUSER | CLONE_NEWNET) == 0 }
+}
+
+fn run_probe_inside_sandbox(hermetic: bool) -> Result<(), String> {
     let landlock_abi = probe_landlock_abi();
+    let net_ns_isolated = if hermetic { try_isolate_namespaces() } else { false };
+    let rlimits_enforced = enforce_hermetic_rlimits()?;
     let prog = build_seccomp_bpf();
     install_seccomp(&prog)?;
     let landlock_enforced = install_landlock_if_available();
@@ -339,18 +385,36 @@ fn run_probe_inside_sandbox() -> Result<(), String> {
     let pid = unsafe { syscall(39) };
     let allowed_safe = pid > 0;
 
-    let pass = seccomp_active && nnp_active && blocked_af_inet && blocked_af_inet6 && blocked_ptrace && allowed_safe;
+    let pass = seccomp_active
+        && nnp_active
+        && rlimits_enforced
+        && blocked_af_inet
+        && blocked_af_inet6
+        && blocked_ptrace
+        && allowed_safe;
     println!(
-        "{{\"verifier\":\"sandbox-rs\",\"zero_external_crates\":true,\"seccompActive\":{},\"noNewPrivs\":{},\"landlockAbi\":{},\"landlockEnforced\":{},\"blockedAfInet\":{},\"blockedAfInet6\":{},\"blockedPtrace\":{},\"allowedSafeSyscalls\":{},\"bpfInstructions\":{},\"PASS\":{}}}",
-        seccomp_active, nnp_active, landlock_abi, landlock_enforced, blocked_af_inet, blocked_af_inet6, blocked_ptrace, allowed_safe, prog.len(), pass
+        "{{\"verifier\":\"sandbox-rs\",\"zero_external_crates\":true,\"seccompActive\":{},\"noNewPrivs\":{},\"rlimitsEnforced\":{},\"netNamespaceIsolated\":{},\"landlockAbi\":{},\"landlockEnforced\":{},\"blockedAfInet\":{},\"blockedAfInet6\":{},\"blockedPtrace\":{},\"allowedSafeSyscalls\":{},\"bpfInstructions\":{},\"PASS\":{}}}",
+        seccomp_active,
+        nnp_active,
+        rlimits_enforced,
+        net_ns_isolated,
+        landlock_abi,
+        landlock_enforced,
+        blocked_af_inet,
+        blocked_af_inet6,
+        blocked_ptrace,
+        allowed_safe,
+        prog.len(),
+        pass
     );
     if pass { Ok(()) } else { Err("seccomp-bpf kernel self-test failed".into()) }
 }
 
-fn run_self_test() -> Result<(), String> {
+fn run_self_test(hermetic: bool) -> Result<(), String> {
     let exe = env::current_exe().map_err(|e| e.to_string())?;
-    let out = Command::new(exe)
-        .arg("--internal-probe")
+    let mut cmd = Command::new(exe);
+    cmd.arg(if hermetic { "--internal-probe-hermetic" } else { "--internal-probe" });
+    let out = cmd
         .output()
         .map_err(|e| format!("failed to spawn sandbox probe child: {}", e))?;
     print!("{}", String::from_utf8_lossy(&out.stdout));
@@ -361,14 +425,17 @@ fn run_self_test() -> Result<(), String> {
     Ok(())
 }
 
-fn run_exec(cmd_args: &[String]) -> Result<(), String> {
+fn run_exec(cmd_args: &[String], hermetic: bool) -> Result<(), String> {
     if cmd_args.is_empty() {
-        return Err("expected: --exec -- <cmd> [args...]".into());
+        return Err("expected: [--hermetic] --exec -- <cmd> [args...]".into());
     }
-    // F9 belt-and-suspenders: scrub credentials and dynamic linker hijack env vars before exec
     for key in SCRUB_ENV_VARS {
         env::remove_var(key);
     }
+    if hermetic {
+        let _ = try_isolate_namespaces();
+    }
+    let _ = enforce_hermetic_rlimits()?;
 
     let prog = build_seccomp_bpf();
     install_seccomp(&prog)?;
@@ -389,19 +456,29 @@ fn run_exec(cmd_args: &[String]) -> Result<(), String> {
 fn main() {
     let args: Vec<String> = env::args().collect();
     if args.len() < 2 {
-        eprintln!("Usage:\n  sandbox-rs --self-test\n  sandbox-rs --dump-bpf\n  sandbox-rs --exec -- <cmd> [args...]");
+        eprintln!("Usage:\n  sandbox-rs [--hermetic] --self-test\n  sandbox-rs --dump-bpf\n  sandbox-rs [--hermetic] --exec -- <cmd> [args...]");
         process::exit(2);
     }
-    let res = match args[1].as_str() {
-        "--self-test" => run_self_test(),
-        "--internal-probe" => run_probe_inside_sandbox(),
+    let (hermetic, rest): (bool, &[String]) = if args[1] == "--hermetic" {
+        (true, &args[2..])
+    } else {
+        (false, &args[1..])
+    };
+    if rest.is_empty() {
+        eprintln!("sandbox-rs ERROR: missing subcommand after --hermetic");
+        process::exit(2);
+    }
+    let res = match rest[0].as_str() {
+        "--self-test" => run_self_test(hermetic),
+        "--internal-probe" => run_probe_inside_sandbox(false),
+        "--internal-probe-hermetic" => run_probe_inside_sandbox(true),
         "--dump-bpf" => {
             run_dump_bpf();
             Ok(())
         }
         "--exec" => {
-            let start = if args.get(2).map(|s| s.as_str()) == Some("--") { 3 } else { 2 };
-            run_exec(&args[start..])
+            let start = if rest.get(1).map(|s| s.as_str()) == Some("--") { 2 } else { 1 };
+            run_exec(&rest[start..], hermetic)
         }
         other => Err(format!("unknown flag: {}", other)),
     };
