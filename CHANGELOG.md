@@ -7,6 +7,21 @@ Versioning follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ---
 
+## [14.0.0] — 2026-12-21
+
+Shipwright **14.0.0** drops formal verification all the way from **machine-checked Lean 4 dependent-type proofs** down to **compiled ELF64 / x86-64 machine code, Linux kernel `seccomp-bpf` bytecode, and a zero-JS-runtime native Rust TCB (`ADR-0039`)**:
+
+### Six v14.0 Lean 4 & Machine-Level TCB Pillars (`ADR-0039`)
+- **Pillar 1 — Full Dependent-Type (CIC) Kernel Verifier in Zero-Crate Rust** ([#9130](https://github.com/sethdford/shipwright/pull/9130)): upgrades `native/dual-kernel-rs` with `src/cic.rs` (universe algebra, de Bruijn substitution, bounded-fuel WHNF β/δ/ζ, η-conversion, `Prop` proof-irrelevance, incremental declaration-order `verified_env`, `#IND` backdoor rejection, standard-axiom signature enforcement; `15/15` CIC + `27/27` fidelity self-tests, `0` FP/FN).
+- **Pillar 2 — Real Lean 4 Formalization of Shipwright's TCB Kernel** ([#9131](https://github.com/sethdford/shipwright/pull/9131)): `lean/ShipwrightKernel/` proves **25/25** zero-`sorry`, zero-custom-axiom theorems (`FenceToken`, `IfcLattice`, `DroTailCvar`, `LratSoundness`) audited under `lean --trust=0` via `shipwright prove lean`, and upgrades VIR-1 `lowerVirToLean4` to emit real `by omega`-discharged proofs.
+- **Pillar 3 — Bit-Exact `QF_BV` Machine-Word Prover & Bit-Blasted LRAT Synthesizer** ([#9132](https://github.com/sethdford/shipwright/pull/9132)): `shipwright prove bitvec` verifies 5 fixed-width `u32`/`i32`/`u64` overflow/underflow/truncation/shift-UB invariants with live Z3 `QF_BV` alongside a 27-bit (56-clause, 28-step) independently verified Tseitin CNF + RUP LRAT UNSAT certificate.
+- **Pillar 4 — Zero-Crate Rust ELF64 & x86-64 Machine-Code Verifier** ([#9133](https://github.com/sethdford/shipwright/pull/9133)): `native/binary-verifier-rs` (`shipwright prove binary`) parses authoritative ELF64 Program Headers (`PT_DYNAMIC`, `PT_LOAD PF_X`, `PT_GNU_RELRO p_memsz > 0`) and sections with checked arithmetic to enforce PIE, Full RELRO, NX stack, strict W^X, zero `RPATH`/`RUNPATH` (including stripped `e_shnum=0` binaries), 19 forbidden dynamic imports, raw x86-64/aarch64 trap opcode scanning, and deterministic segment+section ELF SHA-256 Merkle roots (`7/7` self-test).
+- **Pillar 5 — Linux Kernel `seccomp-bpf` Machine-Code Sandbox & Z3 `QF_BV` BPF Proof** ([#9134](https://github.com/sethdford/shipwright/pull/9134)): `native/sandbox-rs` (`shipwright guard sandbox`) installs `PR_SET_NO_NEW_PRIVS` + a real 46-instruction x86-64 cBPF filter (+ Landlock when enabled) denying wrong-ABI calls, x32 ABI (`nr >= 0x40000000`), 7 socket domains, and 30 dangerous syscalls (`EPERM`/`KILL_PROCESS`), formally proved leak-free across all 2^96 `(arch, nr, arg0)` bit-vectors by Z3 `QF_BV`.
+- **Pillar 6 — Unified Minimal Zero-Crate Native Rust TCB Kernel** ([#9135](https://github.com/sethdford/shipwright/pull/9135)): `native/tcb-kernel-rs` (`shipwright prove tcb`) mirrors all 4 Lean 4 `ShipwrightKernel` modules completely outside the JS/Bun runtime (`12/12` checks), undergoes pre-execution `binary-verifier-rs --audit --forbid-raw-syscalls` verification, executes strictly inside `sandbox-rs` `seccomp-bpf` (fail-closed without sandbox), and cross-attests bit-for-bit (`selfSha256 === binarySha256`, non-zero).
+- **Control Plane Scorecard & Hostile Red-Team Hardening**: added `GET /api/frontier/v14` (`dashboard/services/v14-machine-verified.ts`), `ADR-0039`, and remediated all **17/17** hostile red-team audit findings with permanent regression coverage (`src/adapters/quality/v14-redteam-regressions.test.ts`).
+
+---
+
 ## [13.0.0] — 2026-12-21
 
 Shipwright **13.0.0** integrates **six verified-autonomy breakthroughs from `sethdford/ai-research` `v39.1.0` (`ADR-0038`)**, unifying independent Rust dual-kernel verification, checkable LRAT UNSAT proofs, live Z3 `#probe` non-triviality checking, `B1–B8` unseen-session claim-gate hardening, De Bruijn AST alpha-canonicalization, deterministic AutoSpec-Fix CEGAR witness repair, and exact Wasserstein-1 DRO TailCVaR budget/SLO certification:

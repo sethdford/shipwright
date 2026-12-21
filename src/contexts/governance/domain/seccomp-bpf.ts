@@ -41,9 +41,13 @@ export interface SandboxSelfTestVerdict {
 
 const BPF_LD_W_ABS = 0x20;
 const BPF_JMP_JEQ_K = 0x15;
+const BPF_JMP_JGE_K = 0x35;
 const BPF_RET_K = 0x06;
-const SECCOMP_RET_ALLOW = 0x7fff0000;
+const AUDIT_ARCH_X86_64 = 0xc000003e;
+const X32_SYSCALL_BIT = 0x40000000;
 const SYS_SOCKET = 41;
+const REQUIRED_FORBIDDEN_SYSCALLS: readonly number[] = [101, 165, 166, 272, 308, 321, 425, 438];
+const REQUIRED_BLOCKED_DOMAINS: readonly number[] = [2, 10, 17];
 
 function bv32(n: number): string {
   return `#x${(n >>> 0).toString(16).padStart(8, "0")}`;
@@ -114,39 +118,42 @@ function evalBpfNode(
     if (!nextAcc) return null;
     return evalBpfNode(prog, pc + 1, nextAcc, depth + 1);
   }
-  if (ins.code === BPF_JMP_JEQ_K) {
+  if (ins.code === BPF_JMP_JEQ_K || ins.code === BPF_JMP_JGE_K) {
     const tExpr = evalBpfNode(prog, pc + 1 + ins.jt, acc, depth + 1);
     const fExpr = evalBpfNode(prog, pc + 1 + ins.jf, acc, depth + 1);
     if (!tExpr || !fExpr) return null;
-    return `(ite (= ${acc} ${bv32(ins.k)}) ${tExpr} ${fExpr})`;
+    const op = ins.code === BPF_JMP_JEQ_K ? "=" : "bvuge";
+    return `(ite (${op} ${acc} ${bv32(ins.k)}) ${tExpr} ${fExpr})`;
   }
   return null;
 }
 
 /**
  * Compiles the exact `BpfDump` machine bytecode into a Z3 `QF_BV` SMT-LIB2 safety proof.
- * Returns `null` if the BPF program contains unknown opcodes, cycles, or out-of-bounds jumps.
+ * Enforces canonical x86-64 `AUDIT_ARCH`, x32 ABI kill (`nr >= 0x40000000`), required forbidden
+ * syscalls/domains, and proves only `KILL_PROCESS`/`KILL_THREAD`/`ERRNO` actions are reachable.
  */
 export function compileBpfToZ3Smt2(dump: BpfDump): string | null {
+  if (dump.auditArch !== AUDIT_ARCH_X86_64) return null;
   const verdictExpr = evalBpfNode(dump.instructions, 0, "#x00000000", 0);
   if (!verdictExpr) return null;
-  const forbiddenClauses = dump.forbiddenSyscalls.map((nr) => `(= nr ${bv32(nr)})`);
-  const domainClauses = dump.blockedSocketDomains.map((d) => `(= arg0 ${bv32(d)})`);
-  const sockClause =
-    domainClauses.length > 0
-      ? `(and (= nr ${bv32(SYS_SOCKET)}) (or ${domainClauses.join(" ")}))`
-      : "false";
+  const mergedForb = [...new Set([...REQUIRED_FORBIDDEN_SYSCALLS, ...dump.forbiddenSyscalls])];
+  const mergedDoms = [...new Set([...REQUIRED_BLOCKED_DOMAINS, ...dump.blockedSocketDomains])];
+  const forbiddenClauses = mergedForb.map((nr) => `(= nr ${bv32(nr)})`);
+  const domainClauses = mergedDoms.map((d) => `(= arg0 ${bv32(d)})`);
+  const sockClause = `(and (= nr ${bv32(SYS_SOCKET)}) (or ${domainClauses.join(" ")}))`;
+  const actionMask = "(bvand bpf_verdict #xffff0000)";
+  const safeAction = `(or (= ${actionMask} #x80000000) (= ${actionMask} #x00000000) (= ${actionMask} #x00050000))`;
   return [
     "(set-logic QF_BV)",
     "(declare-const arch (_ BitVec 32))",
     "(declare-const nr (_ BitVec 32))",
     "(declare-const arg0 (_ BitVec 32))",
     `(define-fun bpf_verdict () (_ BitVec 32) ${verdictExpr})`,
-    `; Negated safety: can ANY wrong-ABI, forbidden syscall, or blocked socket reach SECCOMP_RET_ALLOW?`,
-    `(assert (= bpf_verdict ${bv32(SECCOMP_RET_ALLOW)}))`,
-    `(assert (or (not (= arch ${bv32(dump.auditArch)})) ${forbiddenClauses.join(" ")} ${sockClause}))`,
+    `; Negated safety: can ANY wrong-ABI, x32 syscall, forbidden syscall, or blocked socket bypass KILL/ERRNO?`,
+    `(assert (not ${safeAction}))`,
+    `(assert (or (not (= arch ${bv32(AUDIT_ARCH_X86_64)})) (bvuge nr ${bv32(X32_SYSCALL_BIT)}) ${forbiddenClauses.join(" ")} ${sockClause}))`,
     "(check-sat)",
-    "(get-model)",
   ].join("\n");
 }
 

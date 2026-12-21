@@ -184,6 +184,33 @@ pub(crate) struct ExportStream {
     levels: HashMap<u64, Level>,
     exprs: HashMap<u64, RawExpr>,
     pub(crate) decls: BTreeMap<String, Decl>,
+    pub(crate) decl_order: Vec<String>,
+}
+
+fn tok_u64(toks: &[&str], idx: usize, lineno: usize, label: &str) -> Result<u64, String> {
+    toks.get(idx)
+        .ok_or_else(|| format!("line {}: missing {}", lineno + 1, label))?
+        .parse::<u64>()
+        .map_err(|_| format!("line {}: bad {}", lineno + 1, label))
+}
+
+fn parse_level_params_strict(
+    slice: &[&str],
+    names_map: &HashMap<u64, String>,
+    lineno: usize,
+) -> Result<Vec<String>, String> {
+    let mut out = Vec::with_capacity(slice.len());
+    for s in slice {
+        let id = s
+            .parse::<u64>()
+            .map_err(|_| format!("line {}: bad level param id '{}'", lineno + 1, s))?;
+        let name = names_map
+            .get(&id)
+            .ok_or_else(|| format!("line {}: unknown level param name_id {}", lineno + 1, id))?
+            .clone();
+        out.push(name);
+    }
+    Ok(out)
 }
 
 impl ExportStream {
@@ -194,14 +221,7 @@ impl ExportStream {
         levels.insert(0, Level::Zero);
         let mut exprs = HashMap::new();
         let mut decls = BTreeMap::new();
-
-        let parse_level_params = |slice: &[&str], names_map: &HashMap<u64, String>| -> Vec<String> {
-            slice
-                .iter()
-                .filter_map(|s| s.parse::<u64>().ok())
-                .filter_map(|id| names_map.get(&id).cloned())
-                .collect()
-        };
+        let mut decl_order = Vec::new();
 
         for (lineno, raw) in text.lines().enumerate() {
             let ln = raw.trim();
@@ -213,7 +233,6 @@ impl ExportStream {
                 continue;
             }
             let tag = toks[0];
-            // Accept standard `lean4export` format version header line (e.g. `3.0.0`, `0.1.0`)
             if lineno == 0
                 && toks.len() == 1
                 && tag.split('.').count() == 3
@@ -222,162 +241,138 @@ impl ExportStream {
                 continue;
             }
             if tag.starts_with('#') {
-                let name_id: u64 = toks
-                    .get(1)
-                    .ok_or_else(|| format!("line {}: missing name_id", lineno + 1))?
-                    .parse()
-                    .map_err(|_| format!("line {}: bad name_id", lineno + 1))?;
-                let type_id: u64 = toks
-                    .get(2)
-                    .ok_or_else(|| format!("line {}: missing type_id", lineno + 1))?
-                    .parse()
-                    .map_err(|_| format!("line {}: bad type_id", lineno + 1))?;
+                let name_id = tok_u64(&toks, 1, lineno, "name_id")?;
+                let type_id = tok_u64(&toks, 2, lineno, "type_id")?;
                 let name = names
                     .get(&name_id)
                     .ok_or_else(|| format!("line {}: unknown name_id {}", lineno + 1, name_id))?
                     .clone();
+                if decls.contains_key(&name) {
+                    return Err(format!("line {}: duplicate declaration '{}'", lineno + 1, name));
+                }
                 match tag {
                     "#AX" => {
-                        let level_params = parse_level_params(toks.get(3..).unwrap_or(&[]), &names);
-                        decls.insert(
-                            name.clone(),
-                            Decl { kind: DeclKind::Ax, name, level_params, type_id, val_id: None },
-                        );
+                        let level_params = parse_level_params_strict(toks.get(3..).unwrap_or(&[]), &names, lineno)?;
+                        decl_order.push(name.clone());
+                        decls.insert(name.clone(), Decl { kind: DeclKind::Ax, name, level_params, type_id, val_id: None });
                     }
                     "#OPAQUE" | "#OPAQ" => {
-                        let level_params = parse_level_params(toks.get(3..).unwrap_or(&[]), &names);
-                        decls.insert(
-                            name.clone(),
-                            Decl { kind: DeclKind::Opaque, name, level_params, type_id, val_id: None },
-                        );
+                        let level_params = parse_level_params_strict(toks.get(3..).unwrap_or(&[]), &names, lineno)?;
+                        decl_order.push(name.clone());
+                        decls.insert(name.clone(), Decl { kind: DeclKind::Opaque, name, level_params, type_id, val_id: None });
                     }
                     "#DEF" | "#THM" => {
-                        let val_id: u64 = toks
-                            .get(3)
-                            .ok_or_else(|| format!("line {}: missing val_id", lineno + 1))?
-                            .parse()
-                            .map_err(|_| format!("line {}: bad val_id", lineno + 1))?;
-                        let level_params = parse_level_params(toks.get(4..).unwrap_or(&[]), &names);
+                        let val_id = tok_u64(&toks, 3, lineno, "val_id")?;
+                        let level_params = parse_level_params_strict(toks.get(4..).unwrap_or(&[]), &names, lineno)?;
                         let kind = if tag == "#DEF" { DeclKind::Def } else { DeclKind::Thm };
-                        decls.insert(
-                            name.clone(),
-                            Decl { kind, name, level_params, type_id, val_id: Some(val_id) },
-                        );
+                        decl_order.push(name.clone());
+                        decls.insert(name.clone(), Decl { kind, name, level_params, type_id, val_id: Some(val_id) });
                     }
                     "#IND" => {
-                        let level_params = parse_level_params(toks.get(3..).unwrap_or(&[]), &names);
-                        decls.insert(
-                            name.clone(),
-                            Decl { kind: DeclKind::Ind, name, level_params, type_id, val_id: None },
-                        );
+                        let level_params = parse_level_params_strict(toks.get(3..).unwrap_or(&[]), &names, lineno)?;
+                        decl_order.push(name.clone());
+                        decls.insert(name.clone(), Decl { kind: DeclKind::Ind, name, level_params, type_id, val_id: None });
                     }
                     _ => {}
                 }
             } else {
-                let idx: u64 = toks[0]
-                    .parse()
-                    .map_err(|_| format!("line {}: bad index '{}'", lineno + 1, toks[0]))?;
+                let idx = tok_u64(&toks, 0, lineno, "index")?;
                 let op = *toks
                     .get(1)
                     .ok_or_else(|| format!("line {}: missing op", lineno + 1))?;
                 match op {
                     "#NS" => {
-                        let parent_id: u64 = toks[2].parse().map_err(|_| "bad parent_id")?;
+                        let parent_id = tok_u64(&toks, 2, lineno, "parent_id")?;
+                        let seg_slice = toks.get(3..).ok_or_else(|| format!("line {}: missing #NS seg", lineno + 1))?;
                         let parent = names.get(&parent_id).cloned().unwrap_or_default();
-                        let seg = toks[3..].join(" ");
-                        let full = if parent.is_empty() {
-                            seg
-                        } else {
-                            format!("{}.{}", parent, seg)
-                        };
+                        let seg = seg_slice.join(" ");
+                        let full = if parent.is_empty() { seg } else { format!("{}.{}", parent, seg) };
                         names.insert(idx, full);
                     }
                     "#NI" => {
-                        let parent_id: u64 = toks[2].parse().map_err(|_| "bad parent_id")?;
+                        let parent_id = tok_u64(&toks, 2, lineno, "parent_id")?;
+                        let seg = *toks.get(3).ok_or_else(|| format!("line {}: missing #NI seg", lineno + 1))?;
                         let parent = names.get(&parent_id).cloned().unwrap_or_default();
-                        let seg = toks[3];
-                        let full = if parent.is_empty() {
-                            seg.to_string()
-                        } else {
-                            format!("{}.{}", parent, seg)
-                        };
+                        let full = if parent.is_empty() { seg.to_string() } else { format!("{}.{}", parent, seg) };
                         names.insert(idx, full);
                     }
                     "#US" => {
-                        let sub: u64 = toks[2].parse().map_err(|_| "bad #US")?;
+                        let sub = tok_u64(&toks, 2, lineno, "#US")?;
                         levels.insert(idx, Level::Succ(sub));
                     }
                     "#UM" => {
-                        let a: u64 = toks[2].parse().map_err(|_| "bad #UM a")?;
-                        let b: u64 = toks[3].parse().map_err(|_| "bad #UM b")?;
+                        let a = tok_u64(&toks, 2, lineno, "#UM a")?;
+                        let b = tok_u64(&toks, 3, lineno, "#UM b")?;
                         levels.insert(idx, Level::Max(a, b));
                     }
                     "#UIM" => {
-                        let a: u64 = toks[2].parse().map_err(|_| "bad #UIM a")?;
-                        let b: u64 = toks[3].parse().map_err(|_| "bad #UIM b")?;
+                        let a = tok_u64(&toks, 2, lineno, "#UIM a")?;
+                        let b = tok_u64(&toks, 3, lineno, "#UIM b")?;
                         levels.insert(idx, Level::IMax(a, b));
                     }
                     "#UP" => {
-                        let nid: u64 = toks[2].parse().map_err(|_| "bad #UP")?;
+                        let nid = tok_u64(&toks, 2, lineno, "#UP")?;
                         let n = names.get(&nid).cloned().unwrap_or_default();
                         levels.insert(idx, Level::Param(n));
                     }
                     "#EV" => {
-                        let b: u64 = toks[2].parse().map_err(|_| "bad #EV")?;
+                        let b = tok_u64(&toks, 2, lineno, "#EV")?;
                         exprs.insert(idx, RawExpr::BVar(b));
                     }
                     "#ES" => {
-                        let l: u64 = toks[2].parse().map_err(|_| "bad #ES")?;
+                        let l = tok_u64(&toks, 2, lineno, "#ES")?;
                         exprs.insert(idx, RawExpr::Sort(l));
                     }
                     "#EC" => {
-                        let nid: u64 = toks[2].parse().map_err(|_| "bad #EC name")?;
+                        let nid = tok_u64(&toks, 2, lineno, "#EC name")?;
                         let cname = names.get(&nid).cloned().unwrap_or_default();
                         let mut lvls = Vec::new();
-                        for s in &toks[3..] {
-                            lvls.push(s.parse::<u64>().map_err(|_| "bad #EC level")?);
+                        for s in toks.get(3..).unwrap_or(&[]) {
+                            lvls.push(s.parse::<u64>().map_err(|_| format!("line {}: bad #EC level", lineno + 1))?);
                         }
                         exprs.insert(idx, RawExpr::Const(cname, lvls));
                     }
                     "#EA" => {
-                        let f: u64 = toks[2].parse().map_err(|_| "bad #EA f")?;
-                        let a: u64 = toks[3].parse().map_err(|_| "bad #EA a")?;
+                        let f = tok_u64(&toks, 2, lineno, "#EA f")?;
+                        let a = tok_u64(&toks, 3, lineno, "#EA a")?;
                         exprs.insert(idx, RawExpr::App(f, a));
                     }
                     "#EL" => {
-                        let dom: u64 = toks[4].parse().map_err(|_| "bad #EL dom")?;
-                        let body: u64 = toks[5].parse().map_err(|_| "bad #EL body")?;
+                        let dom = tok_u64(&toks, 4, lineno, "#EL dom")?;
+                        let body = tok_u64(&toks, 5, lineno, "#EL body")?;
                         exprs.insert(idx, RawExpr::Lam(dom, body));
                     }
                     "#EP" => {
-                        let dom: u64 = toks[4].parse().map_err(|_| "bad #EP dom")?;
-                        let body: u64 = toks[5].parse().map_err(|_| "bad #EP body")?;
+                        let dom = tok_u64(&toks, 4, lineno, "#EP dom")?;
+                        let body = tok_u64(&toks, 5, lineno, "#EP body")?;
                         exprs.insert(idx, RawExpr::Pi(dom, body));
                     }
                     "#EZ" => {
-                        let ty: u64 = toks[3].parse().map_err(|_| "bad #EZ ty")?;
-                        let val: u64 = toks[4].parse().map_err(|_| "bad #EZ val")?;
-                        let body: u64 = toks[5].parse().map_err(|_| "bad #EZ body")?;
+                        let ty = tok_u64(&toks, 3, lineno, "#EZ ty")?;
+                        let val = tok_u64(&toks, 4, lineno, "#EZ val")?;
+                        let body = tok_u64(&toks, 5, lineno, "#EZ body")?;
                         exprs.insert(idx, RawExpr::Let(ty, val, body));
                     }
                     "#EJ" => {
-                        let s_nid: u64 = toks[2].parse().map_err(|_| "bad #EJ struct")?;
+                        let s_nid = tok_u64(&toks, 2, lineno, "#EJ struct")?;
                         let s_name = names.get(&s_nid).cloned().unwrap_or_default();
-                        let fld: u64 = toks[3].parse().map_err(|_| "bad #EJ field")?;
-                        let obj: u64 = toks[4].parse().map_err(|_| "bad #EJ obj")?;
+                        let fld = tok_u64(&toks, 3, lineno, "#EJ field")?;
+                        let obj = tok_u64(&toks, 4, lineno, "#EJ obj")?;
                         exprs.insert(idx, RawExpr::Proj(s_name, fld, obj));
                     }
                     "#ELN" => {
-                        exprs.insert(idx, RawExpr::LitNat(toks[2].to_string()));
+                        let lit = *toks.get(2).ok_or_else(|| format!("line {}: missing #ELN", lineno + 1))?;
+                        exprs.insert(idx, RawExpr::LitNat(lit.to_string()));
                     }
                     "#ELS" => {
-                        exprs.insert(idx, RawExpr::LitStr(toks[2..].join(" ")));
+                        let lit = toks.get(2..).ok_or_else(|| format!("line {}: missing #ELS", lineno + 1))?.join(" ");
+                        exprs.insert(idx, RawExpr::LitStr(lit));
                     }
                     _ => {}
                 }
             }
         }
-        Ok(Self { levels, exprs, decls })
+        Ok(Self { levels, exprs, decls, decl_order })
     }
 
     fn canon_level(&self, lid: u64, depth: usize) -> Result<CanonLevel, String> {
@@ -916,6 +911,27 @@ fn run_self_test() -> Result<(), String> {
     Ok(())
 }
 
+fn json_esc(s: &str) -> String {
+    let mut out = String::with_capacity(s.len());
+    for ch in s.chars() {
+        match ch {
+            '"' => out.push_str("\\\""),
+            '\\' => out.push_str("\\\\"),
+            '\n' => out.push_str("\\n"),
+            '\r' => out.push_str("\\r"),
+            '\t' => out.push_str("\\t"),
+            c if (c as u32) < 0x20 => out.push_str(&format!("\\u{:04x}", c as u32)),
+            c => out.push(c),
+        }
+    }
+    out
+}
+
+fn json_str_arr(items: &[String]) -> String {
+    let parts: Vec<String> = items.iter().map(|s| format!("\"{}\"", json_esc(s))).collect();
+    format!("[{}]", parts.join(","))
+}
+
 fn run_cli(args: &[String]) -> Result<(), String> {
     match args[1].as_str() {
         "--self-test" => run_self_test(),
@@ -935,8 +951,8 @@ fn run_cli(args: &[String]) -> Result<(), String> {
                 let s = ExportStream::parse(&txt)?;
                 let rep = cic::verify_cic_stream(&s)?;
                 println!(
-                    "{{\"verifier\":\"dual-kernel-rs-cic\",\"declarations_checked\":{},\"theorems_verified\":{},\"violations\":{:?},\"PASS\":{}}}",
-                    rep.declarations_checked, rep.theorems_verified, rep.violations, rep.passed
+                    "{{\"verifier\":\"dual-kernel-rs-cic\",\"declarations_checked\":{},\"theorems_verified\":{},\"violations\":{},\"PASS\":{}}}",
+                    rep.declarations_checked, rep.theorems_verified, json_str_arr(&rep.violations), rep.passed
                 );
                 if rep.passed { Ok(()) } else { Err("CIC type-checking failed".into()) }
             }
@@ -951,8 +967,8 @@ fn run_cli(args: &[String]) -> Result<(), String> {
                 let cs = ExportStream::parse(&ctxt)?;
                 let v = diff_fidelity(&rs, &cs, &args[4])?;
                 println!(
-                    "{{\"theorem\":\"{}\",\"clean\":{},\"cone_size\":{},\"findings\":{:?}}}",
-                    args[4], v.clean, v.cone_size, v.findings
+                    "{{\"theorem\":\"{}\",\"clean\":{},\"cone_size\":{},\"findings\":{}}}",
+                    json_esc(&args[4]), v.clean, v.cone_size, json_str_arr(&v.findings)
                 );
                 if v.clean { Ok(()) } else { Err("fidelity check failed".into()) }
             }
@@ -975,8 +991,9 @@ fn run_cli(args: &[String]) -> Result<(), String> {
                         }
                     }
                 }
-                println!("{{\"theorems\":{},\"violations\":{},\"PASS\":{}}}", total, bad_total, bad_total == 0);
-                if bad_total == 0 { Ok(()) } else { Err("audit violations found".into()) }
+                let pass = total > 0 && bad_total == 0;
+                println!("{{\"theorems\":{},\"violations\":{},\"PASS\":{}}}", total, bad_total, pass);
+                if pass { Ok(()) } else { Err("audit violations or zero theorems".into()) }
             }
         }
         other => Err(format!("unknown flag: {}", other)),

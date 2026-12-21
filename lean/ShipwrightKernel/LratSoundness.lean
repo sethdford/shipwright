@@ -68,4 +68,27 @@ theorem implied_clause_preserves_models (a : Assignment) (f : List Clause) (c : 
     have hc := hent hf
     simp [evalFormula, hf, hc]
 
+/-- Theorem 6 (RUP Binary Resolution Soundness): if a formula forces both `[l]` and `[-l]`
+    for any positive variable `v`, the formula is unsatisfiable under every assignment. -/
+theorem evalFormula_mem (a : Assignment) : ∀ (f : List Clause) (c : Clause),
+    c ∈ f → evalFormula a f = true → evalClause a c = true
+  | [], _, h, _ => by cases h
+  | x :: xs, c, h, hf => by
+    simp only [evalFormula, Bool.and_eq_true] at hf
+    cases h with
+    | head => exact hf.1
+    | tail _ hm => exact evalFormula_mem a xs c hm hf.2
+
+theorem rup_complementary_units_unsat (a : Assignment) (f : List Clause) (v : Nat) (hv : v > 0)
+    (h1 : [(v : Int)] ∈ f) (h2 : [-(v : Int)] ∈ f) :
+    evalFormula a f = false := by
+  cases hf : evalFormula a f with
+  | false => rfl
+  | true =>
+    have hp := unit_clause_forces_lit a (v : Int) (evalFormula_mem a f _ h1 hf)
+    have hn := unit_clause_forces_lit a (-(v : Int)) (evalFormula_mem a f _ h2 hf)
+    have hcontra := complementary_lits_contradict a v hv hp
+    rw [hcontra] at hn
+    cases hn
+
 end ShipwrightKernel.LratSoundness

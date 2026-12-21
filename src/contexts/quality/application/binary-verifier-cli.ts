@@ -87,11 +87,18 @@ async function auditTargetFile(
 }> {
   const cliArgs = ["--audit", filePath, ...(forbidRawSyscalls ? ["--forbid-raw-syscalls"] : [])];
   const res = await execBinaryVerifier(ws, cliArgs);
-  const audit = parseElf64AuditOutput(res.stdout);
+  const parsed = parseElf64AuditOutput(res.stdout);
+  const audit = parsed && (res.exitCode === 0 || !parsed.passed) ? parsed : null;
   return {
     target: filePath,
     audit,
-    ...(audit ? {} : { error: res.stderr.trim() || "Failed to parse ELF64 audit JSON" }),
+    ...(audit
+      ? {}
+      : {
+          error:
+            res.stderr.trim() ||
+            `binary-verifier-rs exited with code ${res.exitCode} without valid verdict`,
+        }),
   };
 }
 

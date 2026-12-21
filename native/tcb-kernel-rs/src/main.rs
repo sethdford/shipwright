@@ -116,13 +116,16 @@ struct LratStep {
 fn verify_lrat(initial: &[(u64, Vec<i64>)], steps: &[LratStep]) -> bool {
     let mut db: BTreeMap<u64, Vec<i64>> = BTreeMap::new();
     for (id, lits) in initial {
-        if *id == 0 || lits.iter().any(|&l| l == 0) {
+        if *id == 0 || db.contains_key(id) || lits.iter().any(|&l| l == 0 || l == i64::MIN) {
             return false;
         }
         db.insert(*id, lits.clone());
     }
     for step in steps {
-        if step.id == 0 || db.contains_key(&step.id) || step.lits.iter().any(|&l| l == 0) {
+        if step.id == 0
+            || db.contains_key(&step.id)
+            || step.lits.iter().any(|&l| l == 0 || l == i64::MIN)
+        {
             return false;
         }
         // RUP check: assume negation of all literals in step.lits, propagate hints to conflict
@@ -138,7 +141,7 @@ fn verify_lrat(initial: &[(u64, Vec<i64>)], steps: &[LratStep]) -> bool {
             let Some(clause) = db.get(&hid) else {
                 return false;
             };
-            let mut open = Vec::new();
+            let mut open: BTreeSet<i64> = BTreeSet::new();
             let mut already_sat = false;
             for &lit in clause {
                 if falsified.contains(&-lit) {
@@ -146,7 +149,7 @@ fn verify_lrat(initial: &[(u64, Vec<i64>)], steps: &[LratStep]) -> bool {
                     break;
                 }
                 if !falsified.contains(&lit) {
-                    open.push(lit);
+                    open.insert(lit);
                 }
             }
             if already_sat {
@@ -157,7 +160,9 @@ fn verify_lrat(initial: &[(u64, Vec<i64>)], steps: &[LratStep]) -> bool {
                 break;
             }
             if open.len() == 1 {
-                falsified.insert(-open[0]);
+                if let Some(&u) = open.iter().next() {
+                    falsified.insert(-u);
+                }
             } else {
                 return false;
             }
@@ -173,12 +178,13 @@ fn verify_lrat(initial: &[(u64, Vec<i64>)], steps: &[LratStep]) -> bool {
     false
 }
 
-fn self_binary_sha256() -> String {
-    env::current_exe()
-        .ok()
-        .and_then(|p| fs::read(p).ok())
-        .map(|b| sha256_hex(&b))
-        .unwrap_or_else(|| "0".repeat(64))
+fn self_binary_sha256() -> Result<String, String> {
+    let exe = env::current_exe().map_err(|e| format!("current_exe failed: {}", e))?;
+    let bytes = fs::read(&exe).map_err(|e| format!("failed to read own binary: {}", e))?;
+    if bytes.is_empty() {
+        return Err("own binary read returned 0 bytes".into());
+    }
+    Ok(sha256_hex(&bytes))
 }
 
 fn run_self_test() -> Result<(), String> {
@@ -198,6 +204,10 @@ fn run_self_test() -> Result<(), String> {
         LratStep { id: 7, lits: vec![], hints: vec![5, 6] },
     ];
     let forged_lrat = vec![LratStep { id: 5, lits: vec![], hints: vec![1, 3] }];
+    let dup_id_cnf = vec![(1, vec![1]), (1, vec![-1])];
+    let min_lit_cnf = vec![(1, vec![i64::MIN]), (2, vec![1])];
+    let dup_lit_cnf = vec![(1, vec![1, 1]), (2, vec![-1])];
+    let dup_lit_lrat = vec![LratStep { id: 3, lits: vec![], hints: vec![1, 2] }];
 
     let checks: Vec<(&str, bool, bool)> = vec![
         ("fence_live_epoch_accept", true, check_fence(7, 7)),
@@ -209,6 +219,9 @@ fn run_self_test() -> Result<(), String> {
         ("dro_scaled_slo_breach", false, check_dro_scaled(210_000_000, 10_000_000, 200_000, 250_000_000)),
         ("lrat_valid_unsat_accept", true, verify_lrat(&cnf, &valid_lrat)),
         ("lrat_forged_unsat_reject", false, verify_lrat(&cnf, &forged_lrat)),
+        ("lrat_dup_initial_id_reject", false, verify_lrat(&dup_id_cnf, &dup_lit_lrat)),
+        ("lrat_i64_min_lit_reject", false, verify_lrat(&min_lit_cnf, &dup_lit_lrat)),
+        ("lrat_dup_unit_lit_accept", true, verify_lrat(&dup_lit_cnf, &dup_lit_lrat)),
     ];
 
     let (mut tp, mut tn, mut fp, mut fn_cnt) = (0usize, 0usize, 0usize, 0usize);
@@ -222,7 +235,7 @@ fn run_self_test() -> Result<(), String> {
         }
     }
 
-    let self_hash = self_binary_sha256();
+    let self_hash = self_binary_sha256()?;
     let receipt_digest = sha256_hex(format!("tcb-kernel-rs|{}|tp={}|tn={}", self_hash, tp, tn).as_bytes());
     println!(
         "{{\"verifier\":\"tcb-kernel-rs\",\"zero_external_crates\":true,\"zero_js_runtime_in_tcb\":true,\"sha256_kat\":\"PASS\",\"lean4_mirror\":[\"FenceToken\",\"IfcLattice\",\"DroTailCvar\",\"LratSoundness\"],\"total\":{},\"tp\":{},\"tn\":{},\"fp\":{},\"fn\":{},\"selfSha256\":\"{}\",\"receiptDigest\":\"{}\",\"PASS\":true}}",

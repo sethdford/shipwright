@@ -17,8 +17,8 @@ describe("v14.0 live proofs — Pillar 1 Rust CIC dependent-type kernel", () => 
       expect(full.exitCode).toBe(0);
       const verdict = parseDualKernelSelfTestOutput(full.stdout);
       expect(verdict?.passed).toBe(true);
-      expect(verdict?.cicTotal).toBe(12);
-      expect(verdict?.cicTp).toBe(6);
+      expect(verdict?.cicTotal).toBe(15);
+      expect(verdict?.cicTp).toBe(9);
       expect(verdict?.cicTn).toBe(6);
       expect(verdict?.cicFp).toBe(0);
       expect(verdict?.cicFn).toBe(0);
@@ -243,11 +243,13 @@ describe("v14.0 live proofs — Pillar 1 Rust CIC dependent-type kernel", () => 
       });
       expect(z3Ok.stdout.trim().startsWith("unsat")).toBe(true);
 
-      // Mutate BPF instruction 4 (ptrace jump) so jt=0 -> Z3 MUST catch the bypass (sat)!
+      // Mutate ptrace (101) BPF jump so jt=0 -> Z3 MUST catch the bypass (sat)!
       if (dump) {
         const mutated = {
           ...dump,
-          instructions: dump.instructions.map((ins, i) => (i === 4 ? { ...ins, jt: 0 } : ins)),
+          instructions: dump.instructions.map((ins) =>
+            ins.code === 0x15 && ins.k === 101 ? { ...ins, jt: 0 } : ins,
+          ),
         };
         const badSmt = compileBpfToZ3Smt2(mutated);
         const z3Bad = await runner.run({
@@ -262,7 +264,7 @@ describe("v14.0 live proofs — Pillar 1 Rust CIC dependent-type kernel", () => 
     }
   });
 
-  test("tcb-kernel-rs runs inside seccomp-bpf sandbox, passes 9/9 checks, and cross-attests bit-for-bit via binary-verifier-rs", async () => {
+  test("tcb-kernel-rs runs inside seccomp-bpf sandbox, passes 12/12 checks, and cross-attests bit-for-bit via binary-verifier-rs", async () => {
     const env = createTestEnv();
     try {
       const runner = new BunProcessRunner();
@@ -272,6 +274,14 @@ describe("v14.0 live proofs — Pillar 1 Rust CIC dependent-type kernel", () => 
       const tcbBin = join(REPO_ROOT, "native/tcb-kernel-rs/target/release/tcb-kernel-rs");
       const elfBin = join(REPO_ROOT, "native/binary-verifier-rs/target/release/binary-verifier-rs");
 
+      const elfRun = await runner.run({
+        argv: [elfBin, "--audit", tcbBin, "--forbid-raw-syscalls"],
+        timeoutMs: 15_000,
+      });
+      expect(elfRun.exitCode).toBe(0);
+      const elf = parseElf64AuditOutput(elfRun.stdout);
+      expect(elf?.passed).toBe(true);
+
       const tcbRun = await runner.run({
         argv: [sandboxBin, "--exec", "--", tcbBin, "--self-test"],
         timeoutMs: 15_000,
@@ -279,13 +289,8 @@ describe("v14.0 live proofs — Pillar 1 Rust CIC dependent-type kernel", () => 
       expect(tcbRun.exitCode).toBe(0);
       const tcb = parseNativeTcbOutput(tcbRun.stdout);
       expect(tcb?.passed).toBe(true);
-      expect(tcb?.total).toBe(9);
+      expect(tcb?.total).toBe(12);
       expect(tcb?.zeroJsRuntimeInTcb).toBe(true);
-
-      const elfRun = await runner.run({ argv: [elfBin, "--audit", tcbBin], timeoutMs: 15_000 });
-      expect(elfRun.exitCode).toBe(0);
-      const elf = parseElf64AuditOutput(elfRun.stdout);
-      expect(elf?.passed).toBe(true);
       expect(verifyTcbBinaryAttestation(tcb, elf).attested).toBe(true);
     } finally {
       env.cleanup();

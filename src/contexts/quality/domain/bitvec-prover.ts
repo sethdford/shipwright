@@ -44,6 +44,10 @@ export const ALL_BITVEC_PRESETS: readonly BitVecPresetId[] = [
   "shift32",
 ];
 
+function maybeGetModel(guarded: boolean): string {
+  return guarded ? "; expected unsat (no get-model)" : "(get-model)";
+}
+
 function buildU32AddSmt(guarded: boolean): string {
   const guard = guarded ? "(assert (bvule a (bvsub #xffffffff b)))" : "; unguarded";
   return [
@@ -51,26 +55,28 @@ function buildU32AddSmt(guarded: boolean): string {
     "(declare-const a (_ BitVec 32))",
     "(declare-const b (_ BitVec 32))",
     guard,
-    "; Negated safety: does (a + b) wrap below a in 32-bit unsigned arithmetic?",
     "(assert (bvult (bvadd a b) a))",
     "(check-sat)",
-    "(get-model)",
+    maybeGetModel(guarded),
   ].join("\n");
 }
 
 function buildI32AddSmt(guarded: boolean): string {
+  // #10: Checks BOTH positive signed overflow (INT32_MAX+1) AND negative signed underflow (INT32_MIN-1)
   const guard = guarded
-    ? "(assert (bvsge a #x00000000))\n(assert (bvsge b #x00000000))\n(assert (bvsle a (bvsub #x7fffffff b)))"
-    : "(assert (bvsge a #x00000000))\n(assert (bvsge b #x00000000))";
+    ? [
+        "(assert (=> (and (bvsge a #x00000000) (bvsge b #x00000000)) (bvsle a (bvsub #x7fffffff b))))",
+        "(assert (=> (and (bvslt a #x00000000) (bvslt b #x00000000)) (bvsge a (bvsub #x80000000 b))))",
+      ].join("\n")
+    : "; unguarded";
   return [
     "(set-logic QF_BV)",
     "(declare-const a (_ BitVec 32))",
     "(declare-const b (_ BitVec 32))",
     guard,
-    "; Negated safety: does adding two non-negative i32 values wrap into negative?",
-    "(assert (bvslt (bvadd a b) #x00000000))",
+    "(assert (or (and (bvsge a #x00000000) (bvsge b #x00000000) (bvslt (bvadd a b) #x00000000)) (and (bvslt a #x00000000) (bvslt b #x00000000) (bvsge (bvadd a b) #x00000000))))",
     "(check-sat)",
-    "(get-model)",
+    maybeGetModel(guarded),
   ].join("\n");
 }
 
@@ -81,10 +87,9 @@ function buildU32SubSmt(guarded: boolean): string {
     "(declare-const a (_ BitVec 32))",
     "(declare-const b (_ BitVec 32))",
     guard,
-    "; Negated safety: does unsigned (a - b) wrap above a?",
     "(assert (bvugt (bvsub a b) a))",
     "(check-sat)",
-    "(get-model)",
+    maybeGetModel(guarded),
   ].join("\n");
 }
 
@@ -94,10 +99,9 @@ function buildTrunc64Smt(guarded: boolean): string {
     "(set-logic QF_BV)",
     "(declare-const x (_ BitVec 64))",
     guard,
-    "; Negated safety: does zero-extending the low 32 bits differ from original u64?",
     "(assert (not (= ((_ zero_extend 32) ((_ extract 31 0) x)) x)))",
     "(check-sat)",
-    "(get-model)",
+    maybeGetModel(guarded),
   ].join("\n");
 }
 
@@ -106,10 +110,9 @@ function buildShift32Smt(guarded: boolean): string {
   return [
     "(set-logic QF_BV)",
     "(declare-const s (_ BitVec 32))",
-    `; Negated safety: can shift count reach >= 32 (C/LLVM UB)?`,
     `(assert (bvuge ${shiftExpr} #x00000020))`,
     "(check-sat)",
-    "(get-model)",
+    maybeGetModel(guarded),
   ].join("\n");
 }
 
@@ -119,7 +122,7 @@ const BITVEC_META: Record<
 > = {
   "u32-add": { title: "u32 addition overflow safety", widthBits: 32, build: buildU32AddSmt },
   "i32-add": {
-    title: "i32 signed two's-complement overflow safety",
+    title: "i32 signed two's-complement overflow/underflow safety",
     widthBits: 32,
     build: buildI32AddSmt,
   },
@@ -146,7 +149,7 @@ export function buildBitVecObligation(id: BitVecPresetId, guarded: boolean): Bit
   return { id, title: m.title, widthBits: m.widthBits, guarded, smt2: m.build(guarded) };
 }
 
-/** Strict fail-closed parser for Z3 `QF_BV` output (rejects Z3 errors & non-zero exit). */
+/** Strict fail-closed parser for Z3 `QF_BV` output (#9: requires exitCode===0 and zero stdout/stderr errors). */
 export function parseZ3BitVecOutput(
   id: BitVecPresetId,
   guarded: boolean,
@@ -154,15 +157,23 @@ export function parseZ3BitVecOutput(
   stderr: string,
   exitCode: number,
 ): BitVecZ3Verdict {
-  const firstWord = stdout
+  const combined = `${stdout}\n${stderr}`;
+  if (exitCode !== 0 || /\(error\b/i.test(combined)) {
+    return {
+      id,
+      guarded,
+      status: "ERROR",
+      reason: `Z3 QF_BV error (exit ${exitCode}): ${(stderr || stdout).trim().slice(0, 200)}`,
+    };
+  }
+  const firstLine = stdout
     .split(/\r?\n/)
     .map((l) => l.trim())
-    .find((l) => l === "unsat" || l === "sat" || l === "unknown");
-  const hasStderrErr = /\(error\b/i.test(stderr);
-  if (firstWord === "unsat" && !hasStderrErr) {
+    .find(Boolean);
+  if (firstLine === "unsat") {
     return { id, guarded, status: "PROVED_UNSAT", reason: `Z3 QF_BV proved ${id} safe (unsat).` };
   }
-  if (firstWord === "sat" && !hasStderrErr) {
+  if (firstLine === "sat") {
     return {
       id,
       guarded,
@@ -171,50 +182,69 @@ export function parseZ3BitVecOutput(
       reason: `Z3 QF_BV found bit-exact counterexample for ${id}.`,
     };
   }
-  const detail =
-    exitCode !== 0
-      ? `exit ${exitCode}: ${stderr.trim() || stdout.trim()}`
-      : `output: ${firstWord ?? "empty"}`;
-  return { id, guarded, status: "ERROR", reason: `Z3 QF_BV error (${detail})` };
+  return {
+    id,
+    guarded,
+    status: "ERROR",
+    reason: `Unexpected Z3 QF_BV output: ${firstLine ?? "empty"}`,
+  };
+}
+
+function buildUpperBitsCnf(upperBits: number) {
+  const clauses: CnfClause[] = [];
+  const outVars: number[] = [];
+  const maskIds: number[] = [];
+  const andIds: number[] = [];
+  let nextId = 1;
+  for (let i = 0; i < upperBits; i++) {
+    const maskVar = 1 + i * 2;
+    const outVar = 2 + i * 2;
+    outVars.push(outVar);
+    maskIds.push(nextId);
+    clauses.push({ id: nextId++, literals: [-maskVar] });
+    andIds.push(nextId);
+    clauses.push({ id: nextId++, literals: [-outVar, maskVar] });
+  }
+  const ubVar = 1 + upperBits * 2;
+  const orClauseId = nextId++;
+  clauses.push({ id: orClauseId, literals: [-ubVar, ...outVars] });
+  const triggerClauseId = nextId++;
+  clauses.push({ id: triggerClauseId, literals: [ubVar] });
+  return { clauses, outVars, maskIds, andIds, orClauseId, triggerClauseId, nextId };
 }
 
 /**
- * Bit-blasts the hardware invariant:
- *   `masked = s & 0x1f` (clearing bit 5, bit 6, bit 7) cannot satisfy `masked >= 32`
- * into Tseitin CNF clauses and synthesizes a real RUP LRAT UNSAT proof certificate
- * independently checked by `verifyLratCertificate` (zero trust in Z3!).
- *
- * Vars:
- *   1 = raw_bit5, 2 = mask_bit5 (0), 3 = out_bit5 (raw_bit5 AND mask_bit5),
- *   4 = raw_bit6, 5 = mask_bit6 (0), 6 = out_bit6 (raw_bit6 AND mask_bit6),
- *   7 = ub_trigger (out_bit5 OR out_bit6)
+ * #10: Programmatically bit-blasts ALL 27 upper bits (`5..31`) of the 32-bit hardware invariant
+ * `(s & 0x1f) < 32` into Tseitin CNF clauses and synthesizes a complete 28-step RUP LRAT UNSAT
+ * proof certificate independently verified by `verifyLratCertificate` (zero trust in Z3!).
  */
 export function synthesizeBitBlastLratProof(): BitBlastLratBundle {
-  const clauses: readonly CnfClause[] = [
-    // Mask clears bits 5 & 6: mask_bit5 = 0, mask_bit6 = 0
-    { id: 1, literals: [-2] },
-    { id: 2, literals: [-5] },
-    // Tseitin AND gates: out_bit5 -> mask_bit5, out_bit6 -> mask_bit6
-    { id: 3, literals: [-3, 2] },
-    { id: 4, literals: [-6, 5] },
-    // Tseitin OR trigger: ub_trigger -> (out_bit5 OR out_bit6)
-    { id: 5, literals: [-7, 3, 6] },
-    // Negated safety claim: assume shift UB triggered (ub_trigger = 1)
-    { id: 6, literals: [7] },
-  ];
-  const proof: readonly LratStep[] = [
-    // Derive ¬out_bit5 from clauses 1 (-2) and 3 (-3, 2)
-    { id: 7, kind: "add", literals: [-3], hints: [1, 3] },
-    // Derive ¬out_bit6 from clauses 2 (-5) and 4 (-6, 5)
-    { id: 8, kind: "add", literals: [-6], hints: [2, 4] },
-    // Derive ⊥ from ub_trigger (6), trigger clause (5), ¬out_bit5 (7), ¬out_bit6 (8)
-    { id: 9, kind: "add", literals: [], hints: [6, 7, 8, 5] },
-  ];
-  const check = verifyLratCertificate(clauses, proof);
+  const upperBits = 27;
+  const cnf = buildUpperBitsCnf(upperBits);
+  const proof: LratStep[] = [];
+  let stepId = cnf.nextId;
+  const derivedNegOutIds: number[] = [];
+  for (let i = 0; i < upperBits; i++) {
+    derivedNegOutIds.push(stepId);
+    proof.push({
+      id: stepId++,
+      kind: "add",
+      literals: [-(cnf.outVars[i] ?? 0)],
+      hints: [cnf.maskIds[i] ?? 0, cnf.andIds[i] ?? 0],
+    });
+  }
+  proof.push({
+    id: stepId,
+    kind: "add",
+    literals: [],
+    hints: [cnf.triggerClauseId, ...derivedNegOutIds, cnf.orClauseId],
+  });
+  const check = verifyLratCertificate(cnf.clauses, proof);
   return {
     schema: "bitblast-lrat-1",
-    property: "shift32_mask_0x1f_prevents_high_bits (bit-blasted Tseitin CNF + RUP LRAT)",
-    clauses,
+    property:
+      "shift32_mask_0x1f_all_27_upper_bits_zero (bits 5..31 Tseitin CNF + 28-step RUP LRAT)",
+    clauses: cnf.clauses,
     proof,
     verified: check.verified,
     stepsChecked: check.stepsChecked,

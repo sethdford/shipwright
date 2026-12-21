@@ -33,15 +33,10 @@ export interface LratVerificationResult {
   readonly reason: string;
 }
 
-export interface LeanExportAuditResult {
-  readonly schema: "lean4export-audit-1";
-  readonly passed: boolean;
-  readonly opaqueMarkers: number;
-  readonly forbiddenAxioms: readonly string[];
-  readonly nonStandardAxioms: readonly string[];
-  readonly theoremCount: number;
-  readonly violations: readonly string[];
-}
+export {
+  auditLeanExportStream,
+  type LeanExportAuditResult,
+} from "./dual-kernel-lean-export";
 
 export interface DualKernelSelfTestVerdict {
   readonly verifier: string;
@@ -59,9 +54,6 @@ export interface DualKernelSelfTestVerdict {
   readonly cicFn?: number;
   readonly passed: boolean;
 }
-
-const STANDARD_AXIOMS = new Set(["propext", "classical.choice", "quot.sound"]);
-const FORBIDDEN_AXIOM_TAILS = new Set(["sorryax", "ofreducebool", "ofreducenat", "trustcompiler"]);
 
 function validateLiterals(lits: readonly number[]): string | null {
   for (const lit of lits) {
@@ -184,62 +176,6 @@ export function verifyLratCertificate(
     clauseDb.size,
     "LRAT proof terminated without deriving the empty clause (⊥).",
   );
-}
-
-function inspectAxLine(
-  line: string,
-  forbidden: string[],
-  nonStandard: string[],
-  violations: string[],
-): void {
-  const parts = line.split(/\s+/);
-  const axIdx = parts.findIndex((p) => p.toUpperCase() === "#AX");
-  const rawName = parts[axIdx + 2] ?? parts[axIdx + 1];
-  if (!rawName) {
-    violations.push(`Malformed #AX declaration: '${line.slice(0, 80)}'`);
-    return;
-  }
-  const lower = rawName.toLowerCase();
-  const tail = lower.split(".").pop() ?? lower;
-  if (FORBIDDEN_AXIOM_TAILS.has(lower) || FORBIDDEN_AXIOM_TAILS.has(tail)) {
-    forbidden.push(rawName);
-    violations.push(`Forbidden axiom '${rawName}' present in exported proof cone.`);
-  } else if (!STANDARD_AXIOMS.has(lower)) {
-    nonStandard.push(rawName);
-    violations.push(`Non-standard axiom '${rawName}' declared in proof cone.`);
-  }
-}
-
-/** Audits a `lean4export` v3.0 wire stream (handles ID prefixes, arity variants, casing, and zero-theorem streams). */
-export function auditLeanExportStream(wireText: string): LeanExportAuditResult {
-  const lines = wireText
-    .split(/\r?\n/)
-    .map((l) => l.trim())
-    .filter(Boolean);
-  const violations: string[] = [];
-  const forbidden: string[] = [];
-  const nonStandard: string[] = [];
-  let opaqueMarkers = 0;
-  let theoremCount = 0;
-  for (const line of lines) {
-    if (/#OPAQ/i.test(line)) {
-      opaqueMarkers += 1;
-      violations.push(`Opaque export marker detected: ${line.slice(0, 80)}`);
-    }
-    if (/^(?:\d+\s+)?#AX\b/i.test(line)) inspectAxLine(line, forbidden, nonStandard, violations);
-    if (/^(?:\d+\s+)?#THM\b/i.test(line)) theoremCount += 1;
-  }
-  if (lines.length === 0) violations.push("Empty lean4export wire stream.");
-  else if (theoremCount === 0) violations.push("lean4export stream declares zero #THM theorems.");
-  return {
-    schema: "lean4export-audit-1",
-    passed: violations.length === 0,
-    opaqueMarkers,
-    forbiddenAxioms: forbidden,
-    nonStandardAxioms: nonStandard,
-    theoremCount,
-    violations,
-  };
 }
 
 function extractCicFields(raw: Record<string, unknown>): {

@@ -28,9 +28,11 @@ const BPF_W: u16 = 0x00;
 const BPF_ABS: u16 = 0x20;
 const BPF_JMP: u16 = 0x05;
 const BPF_JEQ: u16 = 0x10;
+const BPF_JGE: u16 = 0x30;
 const BPF_K: u16 = 0x00;
 const BPF_RET: u16 = 0x06;
 
+const X32_SYSCALL_BIT: u32 = 0x4000_0000;
 const SECCOMP_RET_KILL_PROCESS: u32 = 0x8000_0000;
 const SECCOMP_RET_ERRNO_EPERM: u32 = 0x0005_0001; // SECCOMP_RET_ERRNO | EPERM (1)
 const SECCOMP_RET_ALLOW: u32 = 0x7fff_0000;
@@ -42,26 +44,65 @@ const SECCOMP_MODE_FILTER: c_ulong = 2;
 const SYS_SECCOMP: c_long = 317;
 const SECCOMP_SET_MODE_FILTER: c_ulong = 1;
 const SYS_LANDLOCK_CREATE_RULESET: c_long = 444;
+const SYS_LANDLOCK_RESTRICT_SELF: c_long = 446;
 const LANDLOCK_CREATE_RULESET_VERSION: u32 = 1;
+// Restrict creation of device nodes, FIFOs, and Unix domain sockets when Landlock ABI >= 1
+const LANDLOCK_RESTRICT_DANGEROUS_FS: u64 = (1 << 5) | (1 << 8) | (1 << 9) | (1 << 10);
 
 const SYS_SOCKET: u32 = 41;
 const AF_INET: u32 = 2;
 const AF_INET6: u32 = 10;
-const AF_PACKET: u32 = 17;
+const BLOCKED_SOCKET_DOMAINS: &[u32] = &[
+    2,  // AF_INET
+    10, // AF_INET6
+    16, // AF_NETLINK
+    17, // AF_PACKET
+    38, // AF_ALG
+    40, // AF_VSOCK
+    44, // AF_XDP
+];
 
 const FORBIDDEN_SYSCALLS: &[u32] = &[
     101, // ptrace
+    155, // pivot_root
+    161, // chroot
     165, // mount
     166, // umount2
     175, // init_module
     176, // delete_module
     246, // kexec_load
+    250, // keyctl
+    272, // unshare
+    298, // perf_event_open
+    304, // open_by_handle_at
+    308, // setns
     310, // process_vm_readv
     311, // process_vm_writev
     313, // finit_module
+    320, // kexec_file_load
     321, // bpf
     323, // userfaultfd
     425, // io_uring_setup
+    426, // io_uring_enter
+    427, // io_uring_register
+    428, // open_tree
+    429, // move_mount
+    430, // fsopen
+    431, // fsconfig
+    432, // fsmount
+    433, // fspick
+    438, // pidfd_getfd
+    442, // mount_setattr
+];
+
+const SCRUB_ENV_VARS: &[&str] = &[
+    "GH_TOKEN",
+    "GITHUB_TOKEN",
+    "GH_ENTERPRISE_TOKEN",
+    "LD_PRELOAD",
+    "LD_LIBRARY_PATH",
+    "ANTHROPIC_API_KEY",
+    "OPENAI_API_KEY",
 ];
 
 #[repr(C)]
@@ -79,10 +120,16 @@ struct SockFprog {
     filter: *const SockFilter,
 }
 
+#[repr(C)]
+struct LandlockRulesetAttr {
+    handled_access_fs: u64,
+}
+
 extern "C" {
     fn prctl(option: c_int, arg2: c_ulong, arg3: c_ulong, arg4: c_ulong, arg5: c_ulong) -> c_int;
     fn syscall(num: c_long, ...) -> c_long;
     fn socket(domain: c_int, ty: c_int, protocol: c_int) -> c_int;
+    fn close(fd: c_int) -> c_int;
     fn execvp(file: *const c_char, argv: *const *const c_char) -> c_int;
     fn __errno_location() -> *mut c_int;
 }
@@ -102,31 +149,32 @@ fn bpf_jump(code: u16, k: u32, jt: u8, jf: u8) -> SockFilter {
 /// Builds the exact deterministic Linux x86-64 cBPF filter bytecode.
 /// Layout:
 ///  [0] LD arch
-///  [1] JEQ AUDIT_ARCH_X86_64 -> next (jt=1), else -> [2] KILL_PROCESS
-///  [2] RET SECCOMP_RET_KILL_PROCESS
-///  [3] LD nr
+///  [1] JEQ AUDIT_ARCH_X86_64 -> [2], else -> kill_idx (KILL_PROCESS)
+///  [2] LD nr
+///  [3] JGE 0x4000_0000 (__X32_SYSCALL_BIT) -> kill_idx (KILL_PROCESS), else -> [4]
 ///  [4..4+N-1] for each forbidden nr: JEQ nr -> deny_idx, else next
 ///  [4+N] JEQ SYS_SOCKET -> socket_check, else -> allow_idx
-///  [socket_check + 0] LD arg0
-///  [socket_check + 1] JEQ AF_INET -> deny_idx
-///  [socket_check + 2] JEQ AF_INET6 -> deny_idx
-///  [socket_check + 3] JEQ AF_PACKET -> deny_idx
+///  [4+N+1] LD arg0
+///  [4+N+2..4+N+2+D-1] for each blocked domain: JEQ dom -> deny_idx
 ///  [allow_idx] RET SECCOMP_RET_ALLOW
 ///  [deny_idx]  RET SECCOMP_RET_ERRNO_EPERM
+///  [kill_idx]  RET SECCOMP_RET_KILL_PROCESS
 fn build_seccomp_bpf() -> Vec<SockFilter> {
     let n = FORBIDDEN_SYSCALLS.len();
-    let allow_idx = 4 + n + 1 + 4;
+    let d = BLOCKED_SOCKET_DOMAINS.len();
+    let allow_idx = 4 + n + 2 + d;
     let deny_idx = allow_idx + 1;
-    let mut prog = Vec::with_capacity(deny_idx + 1);
+    let kill_idx = deny_idx + 1;
+    let mut prog = Vec::with_capacity(kill_idx + 1);
 
     // 0: load seccomp_data.arch
     prog.push(bpf_stmt(BPF_LD | BPF_W | BPF_ABS, OFFSET_ARCH));
-    // 1: if arch == AUDIT_ARCH_X86_64 jump to 3 (jt=1), else fall through to 2 (jf=0)
-    prog.push(bpf_jump(BPF_JMP | BPF_JEQ | BPF_K, AUDIT_ARCH_X86_64, 1, 0));
-    // 2: kill wrong ABI
-    prog.push(bpf_stmt(BPF_RET | BPF_K, SECCOMP_RET_KILL_PROCESS));
-    // 3: load seccomp_data.nr
+    // 1: if arch == AUDIT_ARCH_X86_64 fall through to 2 (jt=0), else jump to kill_idx
+    prog.push(bpf_jump(BPF_JMP | BPF_JEQ | BPF_K, AUDIT_ARCH_X86_64, 0, (kill_idx - 2) as u8));
+    // 2: load seccomp_data.nr
     prog.push(bpf_stmt(BPF_LD | BPF_W | BPF_ABS, OFFSET_NR));
+    // 3: block x32 ABI syscalls (nr >= 0x4000_0000) -> jump to kill_idx
+    prog.push(bpf_jump(BPF_JMP | BPF_JGE | BPF_K, X32_SYSCALL_BIT, (kill_idx - 4) as u8, 0));
 
     // 4..4+n-1: unconditional forbidden syscalls -> jump to deny_idx
     for (i, &nr) in FORBIDDEN_SYSCALLS.iter().enumerate() {
@@ -142,7 +190,7 @@ fn build_seccomp_bpf() -> Vec<SockFilter> {
 
     // socket_check: load arg0 (domain)
     prog.push(bpf_stmt(BPF_LD | BPF_W | BPF_ABS, OFFSET_ARG0_LO));
-    for (j, &fam) in [AF_INET, AF_INET6, AF_PACKET].iter().enumerate() {
+    for (j, &fam) in BLOCKED_SOCKET_DOMAINS.iter().enumerate() {
         let cur_pc = sock_branch_pc + 2 + j;
         let jt = (deny_idx - (cur_pc + 1)) as u8;
         prog.push(bpf_jump(BPF_JMP | BPF_JEQ | BPF_K, fam, jt, 0));
@@ -152,8 +200,10 @@ fn build_seccomp_bpf() -> Vec<SockFilter> {
     prog.push(bpf_stmt(BPF_RET | BPF_K, SECCOMP_RET_ALLOW));
     // deny_idx
     prog.push(bpf_stmt(BPF_RET | BPF_K, SECCOMP_RET_ERRNO_EPERM));
+    // kill_idx
+    prog.push(bpf_stmt(BPF_RET | BPF_K, SECCOMP_RET_KILL_PROCESS));
 
-    debug_assert_eq!(prog.len(), deny_idx + 1);
+    debug_assert_eq!(prog.len(), kill_idx + 1);
     prog
 }
 
@@ -167,6 +217,31 @@ fn probe_landlock_abi() -> i64 {
         )
     };
     if ver > 0 { ver as i64 } else { 0 }
+}
+
+fn install_landlock_if_available() -> bool {
+    if probe_landlock_abi() < 1 {
+        return false;
+    }
+    let attr = LandlockRulesetAttr {
+        handled_access_fs: LANDLOCK_RESTRICT_DANGEROUS_FS,
+    };
+    let fd = unsafe {
+        syscall(
+            SYS_LANDLOCK_CREATE_RULESET,
+            &attr as *const LandlockRulesetAttr,
+            std::mem::size_of::<LandlockRulesetAttr>(),
+            0u32,
+        )
+    };
+    if fd < 0 {
+        return false;
+    }
+    let restricted = unsafe { syscall(SYS_LANDLOCK_RESTRICT_SELF, fd as c_int, 0u32) } == 0;
+    unsafe {
+        close(fd as c_int);
+    }
+    restricted
 }
 
 fn install_seccomp(prog: &[SockFilter]) -> Result<(), String> {
@@ -224,13 +299,12 @@ fn run_dump_bpf() {
         ));
     }
     let forb: Vec<String> = FORBIDDEN_SYSCALLS.iter().map(|n| n.to_string()).collect();
+    let doms: Vec<String> = BLOCKED_SOCKET_DOMAINS.iter().map(|d| d.to_string()).collect();
     println!(
-        "{{\"schema\":\"seccomp-bpf-dump-1\",\"arch\":\"x86_64\",\"auditArch\":{},\"forbiddenSyscalls\":[{}],\"blockedSocketDomains\":[{},{},{}],\"instructions\":[{}]}}",
+        "{{\"schema\":\"seccomp-bpf-dump-1\",\"arch\":\"x86_64\",\"auditArch\":{},\"forbiddenSyscalls\":[{}],\"blockedSocketDomains\":[{}],\"instructions\":[{}]}}",
         AUDIT_ARCH_X86_64,
         forb.join(","),
-        AF_INET,
-        AF_INET6,
-        AF_PACKET,
+        doms.join(","),
         items.join(",")
     );
 }
@@ -239,6 +313,7 @@ fn run_probe_inside_sandbox() -> Result<(), String> {
     let landlock_abi = probe_landlock_abi();
     let prog = build_seccomp_bpf();
     install_seccomp(&prog)?;
+    let landlock_enforced = install_landlock_if_available();
 
     let seccomp_mode = read_proc_status_field("Seccomp:").unwrap_or_default();
     let no_new_privs = read_proc_status_field("NoNewPrivs:").unwrap_or_default();
@@ -266,8 +341,8 @@ fn run_probe_inside_sandbox() -> Result<(), String> {
 
     let pass = seccomp_active && nnp_active && blocked_af_inet && blocked_af_inet6 && blocked_ptrace && allowed_safe;
     println!(
-        "{{\"verifier\":\"sandbox-rs\",\"zero_external_crates\":true,\"seccompActive\":{},\"noNewPrivs\":{},\"landlockAbi\":{},\"blockedAfInet\":{},\"blockedAfInet6\":{},\"blockedPtrace\":{},\"allowedSafeSyscalls\":{},\"bpfInstructions\":{},\"PASS\":{}}}",
-        seccomp_active, nnp_active, landlock_abi, blocked_af_inet, blocked_af_inet6, blocked_ptrace, allowed_safe, prog.len(), pass
+        "{{\"verifier\":\"sandbox-rs\",\"zero_external_crates\":true,\"seccompActive\":{},\"noNewPrivs\":{},\"landlockAbi\":{},\"landlockEnforced\":{},\"blockedAfInet\":{},\"blockedAfInet6\":{},\"blockedPtrace\":{},\"allowedSafeSyscalls\":{},\"bpfInstructions\":{},\"PASS\":{}}}",
+        seccomp_active, nnp_active, landlock_abi, landlock_enforced, blocked_af_inet, blocked_af_inet6, blocked_ptrace, allowed_safe, prog.len(), pass
     );
     if pass { Ok(()) } else { Err("seccomp-bpf kernel self-test failed".into()) }
 }
@@ -290,12 +365,14 @@ fn run_exec(cmd_args: &[String]) -> Result<(), String> {
     if cmd_args.is_empty() {
         return Err("expected: --exec -- <cmd> [args...]".into());
     }
-    // F9 belt-and-suspenders: scrub GitHub credentials before entering sandboxed exec
-    env::remove_var("GH_TOKEN");
-    env::remove_var("GITHUB_TOKEN");
+    // F9 belt-and-suspenders: scrub credentials and dynamic linker hijack env vars before exec
+    for key in SCRUB_ENV_VARS {
+        env::remove_var(key);
+    }
 
     let prog = build_seccomp_bpf();
     install_seccomp(&prog)?;
+    let _ = install_landlock_if_available();
 
     let c_args: Vec<CString> = cmd_args
         .iter()

@@ -21,6 +21,17 @@ export interface NativeTcbVerdict {
 }
 
 const SHA256_RE = /^[0-9a-f]{64}$/;
+const ALL_ZERO_HASH_RE = /^0{64}$/;
+const REQUIRED_LEAN4_MODULES: readonly string[] = [
+  "FenceToken",
+  "IfcLattice",
+  "DroTailCvar",
+  "LratSoundness",
+];
+
+function isValidNonZeroSha256(h: string): boolean {
+  return SHA256_RE.test(h) && !ALL_ZERO_HASH_RE.test(h);
+}
 
 function validateTcbCounts(
   raw: Record<string, unknown>,
@@ -40,18 +51,20 @@ function validateTcbCounts(
   const tn = typeof raw.tn === "number" ? raw.tn : 0;
   const fp = typeof raw.fp === "number" ? raw.fp : -1;
   const fn = typeof raw.fn === "number" ? raw.fn : -1;
+  const mirrorSet = new Set(lean4Mirror);
+  const hasAllModules = REQUIRED_LEAN4_MODULES.every((m) => mirrorSet.has(m));
   const passed =
     raw.PASS === true &&
     raw.zero_external_crates === true &&
     raw.zero_js_runtime_in_tcb === true &&
     raw.sha256_kat === "PASS" &&
-    lean4Mirror.length >= 4 &&
+    hasAllModules &&
     total >= 8 &&
     tp + tn === total &&
     fp === 0 &&
     fn === 0 &&
-    SHA256_RE.test(selfSha256) &&
-    SHA256_RE.test(receiptDigest);
+    isValidNonZeroSha256(selfSha256) &&
+    isValidNonZeroSha256(receiptDigest);
   return { total, tp, tn, fp, fn, passed };
 }
 
