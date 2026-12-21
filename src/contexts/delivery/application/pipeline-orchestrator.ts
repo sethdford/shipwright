@@ -12,13 +12,12 @@ import type {
 } from "../domain/pipeline-types";
 import type { PipelinePorts } from "../pipeline-ports";
 import { recordPostRunLesson, runPostCompletionCleanup } from "./pipeline-cleanup";
+import { PIPELINE_LEASE_MS, withLeaseKeepAlive } from "./pipeline-lease";
 import { buildInitialState } from "./pipeline-stage-intake";
 import { recordRunCostEvents } from "./pipeline-stage-postmerge";
 import { executePipelineStage } from "./pipeline-stages-delivery";
 
 export { buildInitialState };
-
-const PIPELINE_LEASE_MS = 300_000;
 
 export interface PipelineRunResult {
   readonly exitCode: number;
@@ -141,13 +140,15 @@ async function runStageEffect(
   await env.ports.durability.queue.heartbeat(env.fence, PIPELINE_LEASE_MS);
   env.emit(`▸ Stage: ${stage}`);
   await persistState(state, env);
-  const res = await executePipelineStage(stage, state, {
-    repoRoot: env.repoRoot,
-    opts: env.opts,
-    fence: env.fence,
-    ports: env.ports,
-    emit: env.emit,
-  });
+  const res = await withLeaseKeepAlive(env.ports, env.fence, () =>
+    executePipelineStage(stage, state, {
+      repoRoot: env.repoRoot,
+      opts: env.opts,
+      fence: env.fence,
+      ports: env.ports,
+      emit: env.emit,
+    }),
+  );
   return recordStageResult(state, stage, res, env);
 }
 
