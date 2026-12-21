@@ -15,6 +15,7 @@ import {
   type LlmJudgeVote,
 } from "../domain/bft-specguard";
 import { runGuardSynthesize } from "./guard-synthesize";
+import { runGuardEnvelope, runGuardIfc } from "./guard-v12";
 
 export interface GuardIO {
   out(line: string): void;
@@ -22,13 +23,15 @@ export interface GuardIO {
 }
 
 const HELP_TEXT = [
-  "shipwright guard — RefineAct Action Verifier, BFT-SpecGuard & Z3 Guard Synthesizer (v9.0)",
+  "shipwright guard — RefineAct, Purpose-Compiled IFC, Assurance Envelopes & Z3 Guard Synthesizer (v12.0)",
   "",
   "USAGE",
   "  shipwright guard check --kind <write|delete|shell|http|git> --target <path> [--lines N] [--content STR] [--json]",
   "  shipwright guard simulate --trace <actions.json> [--json]",
   "  shipwright guard bft [--llm-approve N] [--llm-reject N] [--rho 0.7] [--det-pass name] [--det-fail name] [--json]",
   "  shipwright guard synthesize (--contract <policy.json> | --demo) [--out <guard.ts>] [--json]",
+  "  shipwright guard ifc [--sink <sink>] [--label <untrusted|derived|verifier_endorsed|trusted>] [--endorse ID] [--demo] [--json]",
+  "  shipwright guard envelope [--files N] [--loc N] [--verifier-score N] [--irreversible] [--shrink-demo] [--demo] [--json]",
   "  shipwright guard policy [--json]",
   "",
   "EXIT CODES",
@@ -216,6 +219,8 @@ export async function runGuard(
   if (sub === "check") return handleCheck(args.slice(1), json, io, ws);
   if (sub === "simulate") return handleSimulate(args.slice(1), json, files, io, ws);
   if (sub === "bft") return handleBft(args.slice(1), json, io, ws);
+  if (sub === "ifc") return runGuardIfc(args.slice(1), io, ws);
+  if (sub === "envelope") return runGuardEnvelope(args.slice(1), io, ws);
   if (sub === "synthesize") {
     if (!ws) {
       io.err("✗ guard synthesize requires a workspace store");

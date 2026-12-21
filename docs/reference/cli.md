@@ -754,10 +754,10 @@ EXIT CODES
 
 ## `guard`
 
-RefineAct pre-execution runtime action verifier & temporal safety automaton
+RefineAct action verifier, Purpose-Compiled IFC non-interference & pre-flight Assurance Envelopes (v12.0)
 
 ```text
-shipwright guard <check|simulate|policy|help> [--kind write|delete|shell|http|git] [--target PATH] [--trace FILE] [--json]
+shipwright guard <check|simulate|bft|synthesize|ifc|envelope|policy|help> [--demo] [--json]
 ```
 
 ## `harness`
