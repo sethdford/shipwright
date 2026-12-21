@@ -588,7 +588,7 @@ shipwright evidence <capture|verify|pre-pr|status|types|quality-score|artifact|h
 GEPA-style Reflective Pareto harness evolution, Ouroboros bounded self-evolution, and Temporal Code-Failure Graph (v12.0)
 
 ```text
-shipwright evolve-harness [ouroboros --demo|--ratchet-accept] [--events <path>] [--baseline <v>] [--candidate <v>] [--require-promotion] [--json]
+shipwright evolve-harness [ouroboros --ledger <path> --verifier-files <csv> --ratchet-file <json> --kernel-lock <json> --out <plan.json>|--demo] [--events <path>] [--baseline <v>] [--candidate <v>] [--require-promotion] [--json]
 ```
 
 ## `exception`
