@@ -28,7 +28,7 @@ else
     assert_fail "COST_MODEL_RATES default is not valid JSON: $rates"
 fi
 
-print_test_section "per-million rates match sw-cost.sh defaults"
+print_test_section "per-million rates match canonical defaults (sw-cost.sh retired)"
 assert_eq "opus input rate" "5" "$(printf '%s\n' "$rates" | jq -r --arg m opus '.[$m].input')"
 assert_eq "opus output rate" "25" "$(printf '%s\n' "$rates" | jq -r --arg m opus '.[$m].output')"
 assert_eq "sonnet input rate" "3" "$(printf '%s\n' "$rates" | jq -r --arg m sonnet '.[$m].input')"
@@ -36,12 +36,11 @@ assert_eq "sonnet output rate" "15" "$(printf '%s\n' "$rates" | jq -r --arg m so
 assert_eq "haiku input rate" "1" "$(printf '%s\n' "$rates" | jq -r --arg m haiku '.[$m].input')"
 assert_eq "haiku output rate" "5" "$(printf '%s\n' "$rates" | jq -r --arg m haiku '.[$m].output')"
 
-cost_default_val() {
-    awk -F= -v k="$1" '$1 == k { printf "%g", $2; exit }' "$SCRIPT_DIR/sw-cost.sh"
-}
-expected_summary="$(cost_default_val _DEFAULT_OPUS_INPUT_PER_M)/$(cost_default_val _DEFAULT_OPUS_OUTPUT_PER_M) $(cost_default_val _DEFAULT_SONNET_INPUT_PER_M)/$(cost_default_val _DEFAULT_SONNET_OUTPUT_PER_M) $(cost_default_val _DEFAULT_HAIKU_INPUT_PER_M)/$(cost_default_val _DEFAULT_HAIKU_OUTPUT_PER_M)"
+expected_summary="5/25 3/15 1/5"
 actual_summary="$(printf '%s\n' "$rates" | jq -r '"\(.opus.input)/\(.opus.output) \(.sonnet.input)/\(.sonnet.output) \(.haiku.input)/\(.haiku.output)"')"
-assert_eq "rates match sw-cost.sh _DEFAULT_*_PER_M" "$expected_summary" "$actual_summary"
+assert_eq "rates match canonical _DEFAULT_*_PER_M" "$expected_summary" "$actual_summary"
+assert_eq "sw-cost.sh legacy bash script retired" "absent" \
+    "$([[ -f "$SCRIPT_DIR/sw-cost.sh" ]] && echo present || echo absent)"
 
 print_test_section "_pipeline_total_cost fallback and env override"
 fallback_cost() (

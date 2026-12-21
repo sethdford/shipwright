@@ -147,7 +147,7 @@ run_test() {
 # ═════════════════════════════════════════════════════════════════════════════
 
 test_set_budget() {
-    bash "$SCRIPT_DIR/sw-cost.sh" budget set "$MAX_BUDGET_USD" >/dev/null 2>&1
+    "$SCRIPT_DIR/sw" cost budget set "$MAX_BUDGET_USD" >/dev/null 2>&1
 }
 
 test_create_issue() {
@@ -180,7 +180,7 @@ test_run_pipeline() {
     local timeout_cmd="timeout"
     command -v gtimeout &>/dev/null && timeout_cmd="gtimeout"
     set +o pipefail
-    SHIPWRIGHT_STEWARD="${SHIPWRIGHT_STEWARD:-off}" "$timeout_cmd" "$PIPELINE_TIMEOUT" bash "$SCRIPT_DIR/sw-pipeline.sh" start \
+    SHIPWRIGHT_STEWARD="${SHIPWRIGHT_STEWARD:-off}" "$timeout_cmd" "$PIPELINE_TIMEOUT" "$SCRIPT_DIR/sw" pipeline start \
         --issue "$ISSUE_NUMBER" \
         --pipeline fast \
         --ci \
@@ -299,7 +299,7 @@ test_cost_recorded() {
 
 test_cost_under_budget() {
     local remaining
-    remaining=$(bash "$SCRIPT_DIR/sw-cost.sh" remaining-budget 2>/dev/null || echo "unknown")
+    remaining=$("$SCRIPT_DIR/sw" cost remaining-budget 2>/dev/null || echo "unknown")
 
     # If budget is unlimited or remaining > 0, we're under budget
     if [[ "$remaining" == "unlimited" ]]; then

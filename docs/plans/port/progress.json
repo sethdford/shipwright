@@ -202,8 +202,8 @@
     "aliases": [],
     "script": "sw-intelligence.sh",
     "context": "intelligence",
-    "parity": "scripts/sw-intelligence-test.sh",
-    "status": "parity-green"
+    "parity": null,
+    "status": "bash-deleted"
   },
   {
     "command": "strategic",
@@ -307,16 +307,16 @@
     "aliases": [],
     "script": "sw-loop.sh",
     "context": "delivery",
-    "parity": "scripts/sw-loop-test.sh",
-    "status": "parity-green"
+    "parity": null,
+    "status": "bash-deleted"
   },
   {
     "command": "pipeline",
     "aliases": [],
     "script": "sw-pipeline.sh",
     "context": "delivery",
-    "parity": "scripts/sw-pipeline-test.sh",
-    "status": "parity-green"
+    "parity": null,
+    "status": "bash-deleted"
   },
   {
     "command": "worktree",
@@ -340,8 +340,8 @@
     "aliases": [],
     "script": "sw-daemon.sh",
     "context": "orchestration",
-    "parity": "scripts/sw-daemon-test.sh",
-    "status": "parity-green"
+    "parity": null,
+    "status": "bash-deleted"
   },
   {
     "command": "autonomous",
@@ -359,8 +359,8 @@
     "aliases": [],
     "script": "sw-memory.sh",
     "context": "learning",
-    "parity": "scripts/sw-memory-test.sh",
-    "status": "parity-green"
+    "parity": null,
+    "status": "bash-deleted"
   },
   {
     "command": "instrument",
@@ -376,8 +376,8 @@
     "aliases": [],
     "script": "sw-cost.sh",
     "context": "intelligence",
-    "parity": "scripts/sw-cost-test.sh",
-    "status": "parity-green"
+    "parity": null,
+    "status": "bash-deleted"
   },
   {
     "command": "adaptive",
@@ -410,8 +410,8 @@
     "aliases": [],
     "script": "sw-db.sh",
     "context": "platform",
-    "parity": "scripts/sw-db-test.sh",
-    "status": "parity-green"
+    "parity": null,
+    "status": "bash-deleted"
   },
   {
     "command": "deps",
@@ -521,8 +521,8 @@
     "aliases": [],
     "script": "sw-tracker.sh",
     "context": "integrations",
-    "parity": "scripts/sw-tracker-test.sh",
-    "status": "parity-green"
+    "parity": null,
+    "status": "bash-deleted"
   },
   {
     "command": "heartbeat",
@@ -537,8 +537,8 @@
     "aliases": [],
     "script": "sw-checkpoint.sh",
     "context": "delivery",
-    "parity": "scripts/sw-checkpoint-test.sh",
-    "status": "parity-green"
+    "parity": null,
+    "status": "bash-deleted"
   },
   {
     "command": "stall-detector",
@@ -741,8 +741,8 @@
     "aliases": [],
     "script": "sw-discovery.sh",
     "context": "learning",
-    "parity": "scripts/sw-discovery-test.sh",
-    "status": "parity-green"
+    "parity": null,
+    "status": "bash-deleted"
   },
   {
     "command": "context",

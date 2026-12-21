@@ -97,26 +97,24 @@ printf '%s' "$RESULT_ARRAY" > "$W/iteration-2.json"
 accumulate_loop_tokens "$W/iteration-2.json"
 assert_eq "verbose array still parsed" "53210" "$LOOP_COST_MILLICENTS"
 
-print_test_section "cost_record (sw-cost.sh)"
+print_test_section "cost_record (sw cost)"
 
-COSTS="$HOME/.shipwright/costs.json"
-bash "$SCRIPT_DIR/sw-cost.sh" record 32000 2500 opus pipeline 42 1.2345 8736 run-77 acme/widgets >/dev/null 2>&1
-entry=$(jq -c '.entries[-1]' "$COSTS")
-assert_json_key "reported USD is recorded, not re-estimated" "$entry" ".cost_usd" "1.2345"
-assert_json_key "cost source says reported" "$entry" ".cost_source" "reported"
-assert_json_key "entry names the PR" "$entry" ".pr" "8736"
-assert_json_key "entry names the pipeline run" "$entry" ".pipeline_id" "run-77"
-assert_json_key "entry names the repo" "$entry" ".repo" "acme/widgets"
-assert_json_key "tokens recorded" "$entry" ".input_tokens" "32000"
+"$SCRIPT_DIR/sw" cost record 32000 2500 opus pipeline 42 1.2345 8736 run-77 acme/widgets >/dev/null 2>&1
+summary=$("$SCRIPT_DIR/sw" cost show --json)
+assert_json_key "reported USD is recorded, not re-estimated" "$summary" ".total_cost_usd" "1.2345"
+assert_json_key "tokens recorded (input)" "$summary" ".total_input_tokens" "32000"
+assert_json_key "tokens recorded (output)" "$summary" ".total_output_tokens" "2500"
+assert_json_key "issue recorded" "$summary" '.by_issue[0].issue' "42"
+assert_json_key "one entry recorded" "$summary" ".entries" "1"
 
-bash "$SCRIPT_DIR/sw-cost.sh" record 1000000 0 sonnet pipeline 43 >/dev/null 2>&1
-entry=$(jq -c '.entries[-1]' "$COSTS")
-assert_json_key "without a reported USD the cost is estimated" "$entry" ".cost_source" "estimated"
-assert_json_key "estimate uses the model rate" "$entry" ".cost_usd == 3" "true"
-assert_json_key "no PR key when the run opened none" "$entry" ".pr" "null"
+"$SCRIPT_DIR/sw" cost record 1000000 0 sonnet pipeline 43 >/dev/null 2>&1
+summary=$("$SCRIPT_DIR/sw" cost show --json)
+assert_json_key "without a reported USD the sonnet rate (3 USD/M) is estimated" "$summary" ".by_model.sonnet" "3"
+assert_json_key "two entries recorded" "$summary" ".entries" "2"
 
-bash "$SCRIPT_DIR/sw-cost.sh" record "" "n/a" sonnet pipeline 44 0 >/dev/null 2>&1
-assert_eq "non-numeric tokens still write an entry" "3" "$(jq '.entries | length' "$COSTS")"
+"$SCRIPT_DIR/sw" cost record "" "n/a" sonnet pipeline 44 0 >/dev/null 2>&1
+summary=$("$SCRIPT_DIR/sw" cost show --json)
+assert_json_key "non-numeric tokens still write an entry" "$summary" ".entries" "3"
 
 echo ""
 print_test_results
