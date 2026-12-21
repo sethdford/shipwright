@@ -261,4 +261,34 @@ describe("v14.0 live proofs — Pillar 1 Rust CIC dependent-type kernel", () => 
       env.cleanup();
     }
   });
+
+  test("tcb-kernel-rs runs inside seccomp-bpf sandbox, passes 9/9 checks, and cross-attests bit-for-bit via binary-verifier-rs", async () => {
+    const env = createTestEnv();
+    try {
+      const runner = new BunProcessRunner();
+      const { parseElf64AuditOutput, parseNativeTcbOutput, verifyTcbBinaryAttestation } =
+        await import("../../contexts/quality");
+      const sandboxBin = join(REPO_ROOT, "native/sandbox-rs/target/release/sandbox-rs");
+      const tcbBin = join(REPO_ROOT, "native/tcb-kernel-rs/target/release/tcb-kernel-rs");
+      const elfBin = join(REPO_ROOT, "native/binary-verifier-rs/target/release/binary-verifier-rs");
+
+      const tcbRun = await runner.run({
+        argv: [sandboxBin, "--exec", "--", tcbBin, "--self-test"],
+        timeoutMs: 15_000,
+      });
+      expect(tcbRun.exitCode).toBe(0);
+      const tcb = parseNativeTcbOutput(tcbRun.stdout);
+      expect(tcb?.passed).toBe(true);
+      expect(tcb?.total).toBe(9);
+      expect(tcb?.zeroJsRuntimeInTcb).toBe(true);
+
+      const elfRun = await runner.run({ argv: [elfBin, "--audit", tcbBin], timeoutMs: 15_000 });
+      expect(elfRun.exitCode).toBe(0);
+      const elf = parseElf64AuditOutput(elfRun.stdout);
+      expect(elf?.passed).toBe(true);
+      expect(verifyTcbBinaryAttestation(tcb, elf).attested).toBe(true);
+    } finally {
+      env.cleanup();
+    }
+  });
 });

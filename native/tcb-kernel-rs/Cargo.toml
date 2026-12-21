@@ -1,0 +1,7 @@
+[package]
+name = "tcb-kernel-rs"
+version = "0.1.0"
+edition = "2021"
+description = "Minimal zero-crate native Rust Trusted Computing Base (TCB) kernel matching Lean 4 ShipwrightKernel theorems (Shipwright v14.0 Pillar 6)"
+
+[dependencies]
