@@ -196,12 +196,12 @@ export const routeCommand: Command = {
   summary: "Adaptive compute router: pick template, model, effort and attempts by issue difficulty",
   usage,
   async run(args, ctx) {
+    const [sub, ...rest] = args;
+    if (sub === "topology") return runTopologyCli(rest, ctx.io, ctx.workspace());
     if (isHelpRequest(args, [...SUBCOMMANDS])) {
       ctx.io.out(usage);
       return 0;
     }
-    const [sub, ...rest] = args;
-    if (sub === "topology") return runTopologyCli(rest, ctx.io, ctx.workspace());
     if (sub === undefined) return usageError(ctx.io, usage, "a subcommand is required");
     if (!(SUBCOMMANDS as readonly string[]).includes(sub)) {
       return usageError(ctx.io, usage, `unknown subcommand: ${sub}`);

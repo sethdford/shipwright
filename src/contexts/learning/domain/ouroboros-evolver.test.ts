@@ -67,15 +67,19 @@ describe("Ouroboros Bounded Self-Developing Harness — Adversarial Hardening (a
   });
 
   test("ADVERSARIAL: halts ENTIRE cycle fail-closed when SHA-256 kernel integrity lock is tampered", () => {
+    const H1 = "a".repeat(64);
+    const H2 = "b".repeat(64);
+    const H_BAD = "f".repeat(64);
     const integrity = verifyKernelIntegrity(
       {
-        "src/contexts/governance/domain/reference-monitor.ts": "aaaa1111",
-        "tools/arch/f10-fence-check.ts": "bbbb2222",
+        "src/contexts/governance/domain/reference-monitor.ts": H1,
+        "tools/arch/f10-fence-check.ts": H2,
       },
       {
-        "src/contexts/governance/domain/reference-monitor.ts": "ffff9999",
-        "tools/arch/f10-fence-check.ts": "bbbb2222",
+        "src/contexts/governance/domain/reference-monitor.ts": H_BAD,
+        "tools/arch/f10-fence-check.ts": H2,
       },
+      ["src/contexts/governance/domain/reference-monitor.ts", "tools/arch/f10-fence-check.ts"],
     );
     expect(integrity.intact).toBe(false);
     expect(integrity.tamperedFiles).toEqual([
@@ -106,6 +110,25 @@ describe("Ouroboros Bounded Self-Developing Harness — Adversarial Hardening (a
     expect(report.proposals[0]?.status).toBe("REJECTED_KERNEL_TAMPERED");
   });
 
+  test("RED-TEAM C4 & H5: blocks Ouroboros self-edit, 4x URL encoding, exact protected dirs, empty/partial lockfiles, and prototype keys", () => {
+    expect(isImmutableKernelPath("src/contexts/learning/domain/ouroboros-evolver.ts")).toBe(true);
+    expect(isImmutableKernelPath("src/contexts/delivery/application/pipeline-stage-v12.ts")).toBe(
+      true,
+    );
+    expect(isImmutableKernelPath("src/contexts/planning/domain/spec-satisficing.ts")).toBe(true);
+    expect(isImmutableKernelPath("%2525252e%2525252e/.github/workflows/ci.yml")).toBe(true);
+    expect(isImmutableKernelPath(".github/workflows")).toBe(true);
+    expect(isImmutableKernelPath("src/contexts/governance")).toBe(true);
+
+    expect(verifyKernelIntegrity({}, {}).intact).toBe(false);
+    expect(
+      verifyKernelIntegrity({ "README.md": "a".repeat(64) }, { "README.md": "a".repeat(64) })
+        .intact,
+    ).toBe(false);
+    const protoRes = verifyKernelIntegrity(JSON.parse(`{"toString":"${"a".repeat(64)}"}`), {});
+    expect(protoRes.intact).toBe(false);
+  });
+
   test("fails closed on weak CVDP verifier, rejected ratchet, or NaN passRateDelta", () => {
     const clusters = [
       {
@@ -134,16 +157,17 @@ describe("Ouroboros Bounded Self-Developing Harness — Adversarial Hardening (a
     ).toBe("REJECTED_RATCHET");
   });
 
-  test("mines recurring failure clusters from real Run Ledger entries while ignoring passing runs", () => {
+  test("mines recurring failure clusters from real Run Ledger entries and survives non-string fields (Red-Team M4)", () => {
     const clusters = mineLedgerFailureClusters([
       { runId: "r1", outcome: "pass" },
       { runId: "r2", outcome: "fail", error: "max_turns budget starvation" },
       { runId: "r3", outcome: "failed", error: "timeout budget reached" },
       { runId: "r4", status: "error", reason: "turn budget exceeded" },
       { runId: "r5", outcome: "fail", error: "duplicate clone homogenization" },
+      { runId: "r6", outcome: 500 as unknown as string, error: "budget timeout" },
     ]);
     const budget = clusters.find((c) => c.failureClass === "budget-starvation");
-    expect(budget?.occurrences).toBe(3);
+    expect(budget?.occurrences).toBe(4);
     expect(budget?.targetPath).toBe("src/contexts/delivery/domain/bats-budget.ts");
     const hom = clusters.find((c) => c.failureClass === "attempt-homogenization");
     expect(hom?.occurrences).toBe(1);

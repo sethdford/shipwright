@@ -57,36 +57,44 @@ const KNOB_RULES: ReadonlyArray<readonly [RegExp, KnobMapping]> = [
   ],
 ];
 
+function safeStr(v: unknown): string {
+  return typeof v === "string" ? v.trim() : "";
+}
+
 function classifyLedgerFailure(entry: RawLedgerEntry): KnobMapping {
-  const explicitTarget = typeof entry.targetPath === "string" ? entry.targetPath.trim() : "";
+  const explicitTarget = safeStr(entry.targetPath);
+  const failureClass = safeStr(entry.failureClass);
+  const explicitKnob = safeStr(entry.proposedKnob);
   if (explicitTarget) {
     return {
-      failureClass: entry.failureClass || "explicit-target",
+      failureClass: failureClass || "explicit-target",
       targetPath: explicitTarget,
-      proposedKnob:
-        typeof entry.proposedKnob === "string" && entry.proposedKnob.trim()
-          ? entry.proposedKnob.trim()
-          : "bounded-parameter-tune",
+      proposedKnob: explicitKnob || "bounded-parameter-tune",
     };
   }
-  const signal = [entry.failureClass, entry.error, entry.reason, entry.stage]
+  const signal = [failureClass, safeStr(entry.error), safeStr(entry.reason), safeStr(entry.stage)]
     .filter(Boolean)
     .join(" ")
     .toLowerCase();
   const matched = KNOB_RULES.find(([re]) => re.test(signal));
   if (matched) return matched[1];
   return {
-    failureClass: entry.failureClass || "transient-retry",
+    failureClass: failureClass || "transient-retry",
     targetPath: "src/contexts/delivery/domain/loop-state.ts",
     proposedKnob: "backoffMultiplier=1.5",
   };
 }
 
 function isFailedLedgerEntry(e: RawLedgerEntry): boolean {
-  const state = (e.outcome ?? e.status ?? "").toLowerCase();
+  const rawState = safeStr(e.outcome) || safeStr(e.status);
+  const state = rawState.toLowerCase();
   if (state === "pass" || state === "passed" || state === "ok" || state === "success") return false;
   return Boolean(
-    state === "fail" || state === "failed" || state === "error" || e.failureClass || e.error,
+    state === "fail" ||
+      state === "failed" ||
+      state === "error" ||
+      safeStr(e.failureClass) ||
+      safeStr(e.error),
   );
 }
 
@@ -96,11 +104,11 @@ export function mineLedgerFailureClusters(
 ): readonly LedgerFailureCluster[] {
   const buckets = new Map<string, { mapping: KnobMapping; count: number; samples: string[] }>();
   for (const rec of records) {
-    if (!isFailedLedgerEntry(rec)) continue;
+    if (!rec || typeof rec !== "object" || !isFailedLedgerEntry(rec)) continue;
     const mapping = classifyLedgerFailure(rec);
     const key = `${mapping.failureClass}::${mapping.targetPath}`;
     const existing = buckets.get(key);
-    const sample = rec.error ?? rec.reason ?? mapping.failureClass;
+    const sample = safeStr(rec.error) || safeStr(rec.reason) || mapping.failureClass;
     if (existing) {
       existing.count += 1;
       if (existing.samples.length < 3) existing.samples.push(sample);
