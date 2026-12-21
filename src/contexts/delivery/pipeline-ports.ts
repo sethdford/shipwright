@@ -11,6 +11,8 @@ export interface PipelineIssue {
   readonly body: string;
   readonly labels: readonly string[];
   readonly milestone?: string;
+  /** Absent when the reader can't tell; only an explicit "closed" stops intake. */
+  readonly state?: "open" | "closed";
 }
 
 export interface PipelineGithubReader {

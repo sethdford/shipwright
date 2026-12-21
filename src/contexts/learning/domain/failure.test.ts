@@ -85,6 +85,13 @@ describe("escalations come only from structured error lines (#8696)", () => {
       }),
     ).toBe("invalid_input");
   });
+
+  test("a closed issue or an already-met goal is invalid input, so it is never retried", () => {
+    const closed = "  ✗ Stage intake failed: issue #9060 is closed; not starting a pipeline";
+    const done = "  ✗ Stage build failed: already done: the goal is already met on the base";
+    expect(classifyFailure({ text: closed })).toBe("invalid_input");
+    expect(classifyFailure({ text: done })).toBe("invalid_input");
+  });
 });
 
 describe("contamination signals (one test per signal)", () => {

@@ -89,20 +89,27 @@ export function buildInitialState(
 async function fetchIssueDetails(
   state: PipelineState,
   ctx: StageContext,
-): Promise<{ readonly goal: string; readonly body: string; readonly labels: string[] }> {
+): Promise<{
+  readonly goal: string;
+  readonly body: string;
+  readonly labels: string[];
+  readonly closed: boolean;
+}> {
+  let closed = false;
   let goal = state.goal;
   let body = state.issueBody;
   let labels = [...state.issueLabels];
   if (state.issueNumber && !ctx.opts.noGithub && (await ctx.ports.githubReader.isAvailable())) {
     const issue = await ctx.ports.githubReader.getIssue(Number(state.issueNumber));
     if (issue.ok) {
+      closed = issue.value.state === "closed";
       goal = goal || issue.value.title;
       body = body || issue.value.body;
       labels = [...new Set([...labels, ...issue.value.labels])];
       ctx.emit(`  Fetched Issue #${issue.value.number}: ${issue.value.title}`);
     }
   }
-  return { goal, body, labels };
+  return { goal, body, labels, closed };
 }
 
 export function resolveTeamPlan(
@@ -189,11 +196,18 @@ async function writeIntakeArtifacts(
   ]);
 }
 
+// A closed issue is done or dropped: running agents on it only burns budget (#9060 runs 3-6).
+const closedIssueError = (issue: string): AdapterError => ({
+  kind: "failed",
+  message: `issue #${issue} is closed; not starting a pipeline (reopen it to run)`,
+});
+
 export async function runIntake(
   state: PipelineState,
   ctx: StageContext,
 ): Promise<Result<StageOutcome, AdapterError>> {
-  const { goal, body, labels } = await fetchIssueDetails(state, ctx);
+  const { goal, body, labels, closed } = await fetchIssueDetails(state, ctx);
+  if (closed) return err(closedIssueError(state.issueNumber));
   const gate = ctx.ports.intelligence?.gateUntrusted([goal, body], labels);
   if (gate && !gate.allowed) {
     return err({ kind: "failed", message: gate.reason ?? "untrusted input refused" });

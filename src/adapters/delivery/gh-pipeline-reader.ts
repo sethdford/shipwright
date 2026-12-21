@@ -12,6 +12,7 @@ const GhIssueSchema = z.object({
   body: z.string().nullable().optional(),
   labels: z.array(z.object({ name: z.string() })).optional(),
   milestone: z.object({ title: z.string() }).nullable().optional(),
+  state: z.string().optional(),
 });
 
 /** Read-only GitHub adapter for pipeline intake (`gh auth status`, `gh issue view`). */
@@ -42,7 +43,7 @@ export class GhPipelineReader implements PipelineGithubReader {
         "view",
         String(issueNumber),
         "--json",
-        "number,title,body,labels,milestone",
+        "number,title,body,labels,milestone,state",
       ],
       env: this.env,
       timeoutMs: 30_000,
@@ -56,6 +57,9 @@ export class GhPipelineReader implements PipelineGithubReader {
         body: parsed.body ?? "",
         labels: (parsed.labels ?? []).map((l) => l.name),
         milestone: parsed.milestone?.title,
+        ...(parsed.state
+          ? { state: parsed.state.toUpperCase() === "OPEN" ? "open" : "closed" }
+          : {}),
       });
     } catch (cause) {
       return err({ kind: "failed", message: `unexpected gh issue output: ${String(cause)}` });
