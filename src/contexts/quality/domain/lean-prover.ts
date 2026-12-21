@@ -75,6 +75,32 @@ function classifyAxiom(
   }
 }
 
+const FORBIDDEN_LEAN_SOURCE_RE =
+  /(?:^|[\s([,])(#eval\b|IO\.println\b|IO\.print\b|implemented_by\b|extern\s+"|unsafe\s+(?:def|axiom|partial)\b)/;
+
+/** Rejects spoofed `#eval` / `IO.println` / `unsafe` directives and option-injected filenames (#6, #7). */
+export function validateLeanFileInput(filePath: string, sourceText: string): readonly string[] {
+  const errs: string[] = [];
+  if (
+    !filePath ||
+    filePath.startsWith("-") ||
+    filePath.includes("\0") ||
+    /(?:^|\/)\.\.(?:\/|$)/.test(filePath)
+  ) {
+    errs.push(`Unsafe Lean file path rejected: '${filePath}'`);
+  }
+  if (!filePath.endsWith(".lean")) {
+    errs.push(`Lean target must have .lean extension: '${filePath}'`);
+  }
+  const match = sourceText.match(FORBIDDEN_LEAN_SOURCE_RE);
+  if (match) {
+    errs.push(
+      `Forbidden directive '${match[1]}' in Lean proof file (stdout spoofing / unsafe escape blocked).`,
+    );
+  }
+  return errs;
+}
+
 /** Audits parsed Lean 4 `#print axioms` output and compiler exit status (fail-closed). */
 export function auditLeanAxiomOutput(
   stdout: string,
@@ -85,13 +111,14 @@ export function auditLeanAxiomOutput(
   const violations: string[] = [];
   const forbidden: string[] = [];
   const nonStandard: string[] = [];
+  const combined = `${stdout}\n${stderr}`;
 
   if (exitCode !== 0) {
     violations.push(
       `Lean 4 kernel exited with code ${exitCode}: ${stderr.trim().slice(0, 200) || "typecheck error"}`,
     );
   }
-  if (/\bsorry\b/i.test(stderr) && /declaration uses 'sorry'/i.test(stderr)) {
+  if (/declaration uses [`']sorry[`']/i.test(combined)) {
     violations.push("Lean 4 compiler warning: declaration uses 'sorry'.");
   }
   if (theorems.length === 0) {

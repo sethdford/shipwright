@@ -49,4 +49,14 @@ theorem dro_ceiling_never_underestimates (empCvar epsScaled alphaScaled : Nat)
     Nat.mul_comm _ _
   omega
 
+/-- Checked DRO bound matching `tcb-kernel-rs`: rejects invalid α = 0 or α > 1_000_000. -/
+def droTailCvarChecked (empCvar epsScaled alphaScaled : Nat) : Option Nat :=
+  if alphaScaled == 0 || alphaScaled > 1000000 then none
+  else some (droTailCvarScaled empCvar epsScaled alphaScaled)
+
+/-- Theorem 5: Invalid α = 0 fails closed with `none` (never silently drops Wasserstein shift). -/
+theorem dro_checked_none_when_alpha_zero (empCvar epsScaled : Nat) :
+    droTailCvarChecked empCvar epsScaled 0 = none := by
+  simp [droTailCvarChecked]
+
 end ShipwrightKernel.DroTailCvar

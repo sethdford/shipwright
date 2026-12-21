@@ -1,7 +1,7 @@
 {
   "name": "shipwright-cli",
-  "version": "13.0.0",
-  "description": "The self-verifying autonomous software factory — 100% Zero-Bash TypeScript + Rust Dual-Kernel Verifier, LRAT UNSAT proofs, Z3 #probe/DRO TailCVaR, De Bruijn AST probes, Honesty Spec Lock, AutoSpec-Fix CEGAR, and hybrid PQ ProofReceipts.",
+  "version": "14.0.0",
+  "description": "The self-verifying autonomous software factory — 100% Zero-Bash TypeScript + Lean 4 Machine-Checked TCB, Rust CIC Kernel, ELF64/x86-64 Verifier, Z3-Proved seccomp-bpf Kernel Sandbox, QF_BV/LRAT Proofs, and Minimal Native Rust TCB.",
   "bin": {
     "shipwright": "scripts/sw",
     "sw": "scripts/sw",

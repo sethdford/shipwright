@@ -137,6 +137,23 @@ async function runRustSelfTest(ws: WorkspaceStore): Promise<{
   };
 }
 
+function validateCicJson(stdout: string, isCheckFile: boolean): boolean {
+  try {
+    const raw = JSON.parse(stdout.trim()) as Record<string, unknown>;
+    if (!raw || typeof raw !== "object" || Array.isArray(raw) || raw.PASS !== true) return false;
+    if (isCheckFile) return typeof raw.theorems_verified === "number" && raw.theorems_verified > 0;
+    return (
+      raw.zero_external_crates === true &&
+      typeof raw.total === "number" &&
+      raw.total >= 15 &&
+      raw.fp === 0 &&
+      raw.fn === 0
+    );
+  } catch {
+    return false;
+  }
+}
+
 async function handleCicMode(
   cicFile: string | undefined,
   json: boolean,
@@ -145,7 +162,7 @@ async function handleCicMode(
 ): Promise<number> {
   const cliArgs = cicFile ? ["--cic-check", cicFile] : ["--cic-self-test"];
   const run = await execDualKernelBinary(ws, cliArgs);
-  const passed = run.exitCode === 0;
+  const passed = run.exitCode === 0 && validateCicJson(run.stdout, Boolean(cicFile));
   if (passed) await bumpV14CicTelemetry(ws, 1);
   io.out(
     json

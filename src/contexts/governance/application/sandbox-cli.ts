@@ -75,6 +75,7 @@ async function execSandboxBinary(
 
 function parseZ3BpfResult(
   instructions: number,
+  exitCode: number,
   stdout: string,
   stderr: string,
 ): {
@@ -83,11 +84,12 @@ function parseZ3BpfResult(
   readonly verdict: "PROVED_UNSAT" | "BYPASS_SAT" | "ERROR";
   readonly detail: string;
 } {
+  const hasErr = /\(error\b/i.test(stdout) || /\(error\b/i.test(stderr);
   const first = stdout
     .split(/\r?\n/)
     .map((l) => l.trim())
     .find((l) => l === "unsat" || l === "sat" || l === "unknown");
-  if (first === "unsat" && !/\(error\b/i.test(stderr)) {
+  if (exitCode === 0 && first === "unsat" && !hasErr) {
     return {
       proved: true,
       instructions,
@@ -98,8 +100,8 @@ function parseZ3BpfResult(
   return {
     proved: false,
     instructions,
-    verdict: first === "sat" ? "BYPASS_SAT" : "ERROR",
-    detail: (stderr || stdout).trim().slice(0, 240) || "Z3 verification failed",
+    verdict: first === "sat" && !hasErr ? "BYPASS_SAT" : "ERROR",
+    detail: (stderr || stdout).trim().slice(0, 240) || `Z3 exited ${exitCode}`,
   };
 }
 
@@ -126,7 +128,7 @@ async function verifyBpfWithZ3(ws: WorkspaceStore) {
   const z3 = await ws
     .run(["z3", "-in", "-smt2"], { stdin: smt, timeoutMs: 10_000 })
     .catch(() => ({ exitCode: 127, stdout: "", stderr: "z3 unavailable", timedOut: false }));
-  return parseZ3BpfResult(dump.instructions.length, z3.stdout, z3.stderr);
+  return parseZ3BpfResult(dump.instructions.length, z3.exitCode, z3.stdout, z3.stderr);
 }
 
 async function handleSandboxExec(

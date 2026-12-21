@@ -17,11 +17,11 @@ describe("bitvec-prover (v14.0 Pillar 3)", () => {
     }
   });
 
-  test("synthesizes a bit-blasted shift32 mask LRAT UNSAT proof independently verified by verifyLratCertificate", () => {
+  test("synthesizes a bit-blasted shift32 mask LRAT UNSAT proof across all 27 upper bits independently verified by verifyLratCertificate", () => {
     const bundle = synthesizeBitBlastLratProof();
     expect(bundle.verified).toBe(true);
-    expect(bundle.stepsChecked).toBe(3);
-    expect(bundle.clauses.length).toBe(6);
+    expect(bundle.stepsChecked).toBe(28);
+    expect(bundle.clauses.length).toBe(56);
   });
 
   test("parseZ3BitVecOutput distinguishes PROVED_UNSAT, COUNTEREXAMPLE_SAT, and fails closed on errors", () => {

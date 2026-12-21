@@ -10,13 +10,18 @@ structure FenceState where
   currentEpoch : Nat
   deriving DecidableEq, Repr
 
-/-- A write is accepted iff its fence token matches the live lease epoch. -/
+/-- A write is accepted iff the lease epoch is active (> 0) and the fence token matches. -/
 def writeAllowed (s : FenceState) (token : Nat) : Bool :=
-  token == s.currentEpoch
+  decide (s.currentEpoch > 0) && (token == s.currentEpoch)
 
 /-- Lease takeover strictly advances the fence epoch by 1. -/
 def takeover (s : FenceState) : FenceState :=
   { currentEpoch := s.currentEpoch + 1 }
+
+/-- Theorem 0: Epoch 0 (uninitialized lease) rejects every token, matching `tcb-kernel-rs`. -/
+theorem zero_epoch_always_rejected (token : Nat) :
+    writeAllowed { currentEpoch := 0 } token = false := by
+  simp [writeAllowed]
 
 /-- Theorem 1: Takeover strictly increases the lease epoch. -/
 theorem takeover_strictly_increases_epoch (s : FenceState) :
@@ -27,8 +32,8 @@ theorem takeover_strictly_increases_epoch (s : FenceState) :
 theorem stale_fence_always_rejected (s : FenceState) (token : Nat)
     (h : token < s.currentEpoch) :
     writeAllowed s token = false := by
-  simp only [writeAllowed, beq_eq_false_iff_ne]
-  omega
+  have hne : token ≠ s.currentEpoch := by omega
+  simp [writeAllowed, hne]
 
 /-- Theorem 3: After a lease takeover, the previous holder's fence token is immediately rejected. -/
 theorem old_holder_rejected_after_takeover (s : FenceState) :
@@ -40,7 +45,7 @@ theorem old_holder_rejected_after_takeover (s : FenceState) :
 theorem single_live_writer_exclusivity (s : FenceState) (t1 t2 : Nat)
     (h1 : writeAllowed s t1 = true) (h2 : writeAllowed s t2 = true) :
     t1 = t2 := by
-  simp only [writeAllowed, beq_iff_eq] at h1 h2
+  simp only [writeAllowed, Bool.and_eq_true, decide_eq_true_eq, beq_iff_eq] at h1 h2
   omega
 
 /-- Theorem 5: Iterated takeovers preserve strict monotonicity across arbitrary k >= 1 steps. -/

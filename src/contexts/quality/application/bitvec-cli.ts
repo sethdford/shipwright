@@ -123,6 +123,6 @@ export async function runProveBitvec(
   const unguardedAllCaught = unguardedResults.every((r) => r.status === "COUNTEREXAMPLE_SAT");
   const passed =
     !args.includes("--unguarded") && guardedAllSafe && unguardedAllCaught && lrat.verified;
-  if (guardedAllSafe && lrat.verified) await bumpV14BitVecTelemetry(ws, guardedResults.length, 1);
+  if (passed) await bumpV14BitVecTelemetry(ws, guardedResults.length, 1);
   return emitBitVecReport(presets.length, guardedResults, unguardedResults, lrat, passed, json, io);
 }

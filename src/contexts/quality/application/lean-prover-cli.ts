@@ -6,7 +6,11 @@
  * axioms), and fails closed if `lean` is unavailable or any theorem fails verification.
  */
 import type { WorkspaceStore } from "../../../shared/kernel/ports";
-import { auditLeanAxiomOutput, type LeanAuditReport } from "../domain/lean-prover";
+import {
+  auditLeanAxiomOutput,
+  type LeanAuditReport,
+  validateLeanFileInput,
+} from "../domain/lean-prover";
 
 export interface LeanProverIO {
   out(line: string): void;
@@ -59,23 +63,39 @@ async function bumpV14LeanTelemetry(ws: WorkspaceStore, theoremsProved: number):
   await ws.writeText(path, `${JSON.stringify(cur, null, 2)}\n`).catch(() => {});
 }
 
+async function resolveOleanDir(ws: WorkspaceStore): Promise<string | null> {
+  if (ws.home) return `${ws.home}/.shipwright/lean-olean-cache`;
+  const tmp = await ws.run(["mktemp", "-d"], { timeoutMs: 5_000 }).catch(() => ({
+    exitCode: 1,
+    stdout: "",
+    stderr: "",
+    timedOut: false,
+  }));
+  return tmp.exitCode === 0 && tmp.stdout.trim() ? tmp.stdout.trim() : null;
+}
+
 async function compileAndVerifyKernel(
   leanBin: string,
   ws: WorkspaceStore,
 ): Promise<{ readonly audit: LeanAuditReport; readonly failedModule?: string }> {
-  const oleanBase = `${ws.home ?? "/tmp"}/.shipwright/lean-olean-cache`;
+  const oleanBase = await resolveOleanDir(ws);
+  if (!oleanBase)
+    return { audit: auditLeanAxiomOutput("", 1, "Failed to allocate private olean dir") };
   const modDir = `${oleanBase}/ShipwrightKernel`;
   await ws.run(["mkdir", "-p", modDir], { timeoutMs: 5_000 });
   for (const mod of KERNEL_MODULES) {
     const src = `${ws.cwd}/lean/ShipwrightKernel/${mod}.lean`;
     const out = `${modDir}/${mod}.olean`;
     const compile = await ws.run([leanBin, "-o", out, src], { timeoutMs: 45_000 });
-    if (compile.exitCode !== 0) {
+    const warnSorry = /declaration uses [`']sorry[`']/i.test(
+      `${compile.stdout}\n${compile.stderr}`,
+    );
+    if (compile.exitCode !== 0 || warnSorry) {
       return {
         failedModule: mod,
         audit: auditLeanAxiomOutput(
           compile.stdout,
-          compile.exitCode,
+          compile.exitCode || 1,
           `${mod}: ${compile.stderr || compile.stdout}`,
         ),
       };
@@ -117,6 +137,19 @@ function emitLeanReport(
   return audit.passed ? 0 : 2;
 }
 
+async function runTargetLeanFile(
+  leanBin: string,
+  targetFile: string,
+  ws: WorkspaceStore,
+): Promise<LeanAuditReport> {
+  const src = await ws.readText(targetFile);
+  if (src === null) return auditLeanAxiomOutput("", 1, `Cannot read Lean file '${targetFile}'`);
+  const errs = validateLeanFileInput(targetFile, src);
+  if (errs.length > 0) return auditLeanAxiomOutput("", 1, errs.join("; "));
+  const res = await ws.run([leanBin, "--trust=0", targetFile], { timeoutMs: 45_000 });
+  return auditLeanAxiomOutput(res.stdout, res.exitCode, res.stderr);
+}
+
 export async function runProveLean(
   args: readonly string[],
   ws: WorkspaceStore,
@@ -140,9 +173,7 @@ export async function runProveLean(
   }
   const targetLabel = targetFile ?? "lean/ShipwrightKernel/VerifyAll.lean";
   const audit = targetFile
-    ? await ws
-        .run([lean.bin, "--trust=0", targetFile], { timeoutMs: 45_000 })
-        .then((res) => auditLeanAxiomOutput(res.stdout, res.exitCode, res.stderr))
+    ? await runTargetLeanFile(lean.bin, targetFile, ws)
     : (await compileAndVerifyKernel(lean.bin, ws)).audit;
   if (audit.passed) await bumpV14LeanTelemetry(ws, audit.theoremsAudited);
   return emitLeanReport(audit, lean.version, targetLabel, json, io);

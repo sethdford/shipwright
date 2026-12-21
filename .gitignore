@@ -58,4 +58,4 @@ website/dist/
 website/.astro/
 
 # Native Rust dual-kernel build artifacts
-native/dual-kernel-rs/target/
+native/*/target/

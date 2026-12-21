@@ -597,6 +597,66 @@ impl CicKernel {
         }
     }
 
+    fn check_std_axiom_signature(&self, decl: &CicDecl) -> Result<(), String> {
+        // #3: Never allow whitelisted standard axioms to smuggle arbitrary types like `∀ P : Prop, P`
+        let is_absurd_forall_prop = matches!(
+            &decl.ty,
+            CanonExpr::Pi(dom, body)
+                if matches!(dom.as_ref(), CanonExpr::Sort(CanonLevel::Zero))
+                    && matches!(body.as_ref(), CanonExpr::BVar(0))
+        );
+        if is_absurd_forall_prop {
+            return Err(format!("standard axiom '{}' has forged uninhabited type", decl.name));
+        }
+        match decl.name.as_str() {
+            "propext" => {
+                // propext : ∀ {a b : Prop}, (a ↔ b) → a = b (requires at least 3 nested Pi binders)
+                let mut cur = &decl.ty;
+                let mut pis = 0usize;
+                while let CanonExpr::Pi(_, b) = cur {
+                    pis += 1;
+                    cur = b;
+                }
+                if pis < 3 {
+                    return Err("standard axiom 'propext' signature arity invalid (expected >=3 Pis)".into());
+                }
+                Ok(())
+            }
+            "Classical.choice" => {
+                // Classical.choice.{u} : ∀ {α : Sort u}, Nonempty α → α (requires 1 universe param & >=2 Pis)
+                if decl.level_params.len() != 1 {
+                    return Err("standard axiom 'Classical.choice' requires exactly 1 universe param".into());
+                }
+                let mut cur = &decl.ty;
+                let mut pis = 0usize;
+                while let CanonExpr::Pi(_, b) = cur {
+                    pis += 1;
+                    cur = b;
+                }
+                if pis < 2 {
+                    return Err("standard axiom 'Classical.choice' signature arity invalid".into());
+                }
+                Ok(())
+            }
+            "Quot.sound" => {
+                if decl.level_params.len() != 1 {
+                    return Err("standard axiom 'Quot.sound' requires exactly 1 universe param".into());
+                }
+                let mut cur = &decl.ty;
+                let mut pis = 0usize;
+                while let CanonExpr::Pi(_, b) = cur {
+                    pis += 1;
+                    cur = b;
+                }
+                if pis < 4 {
+                    return Err("standard axiom 'Quot.sound' signature arity invalid".into());
+                }
+                Ok(())
+            }
+            other => Err(format!("non-standard axiom '{}' declared", other)),
+        }
+    }
+
     fn check_decl(&mut self, decl: &CicDecl) -> Result<(), String> {
         let ctx: Vec<LocalEntry> = Vec::new();
         match decl.kind {
@@ -605,13 +665,14 @@ impl CicKernel {
                 if !STD_AXIOMS.contains(&decl.name.as_str()) {
                     return Err(format!("non-standard axiom '{}' declared", decl.name));
                 }
+                self.check_std_axiom_signature(decl)?;
                 Ok(())
             }
             DeclKind::Opaque => Err(format!("opaque declaration '{}' rejected", decl.name)),
-            DeclKind::Ind => {
-                let _ = self.infer_sort(&decl.ty, &ctx)?;
-                Ok(())
-            }
+            DeclKind::Ind => Err(format!(
+                "unchecked #IND declaration '{}' rejected (full positivity/recursor metadata required)",
+                decl.name
+            )),
             DeclKind::Def => {
                 let _ = self.infer_sort(&decl.ty, &ctx)?;
                 let val = decl
@@ -653,37 +714,28 @@ impl CicKernel {
 }
 
 pub fn verify_cic_stream(stream: &ExportStream) -> Result<CicReport, String> {
-    let mut env: BTreeMap<String, CicDecl> = BTreeMap::new();
-    let mut order: Vec<String> = Vec::new();
-    for (name, d) in &stream.decls {
+    // #1: Incremental verification in declaration order — no self-reference or forward cycles!
+    let mut verified_env: BTreeMap<String, CicDecl> = BTreeMap::new();
+    let mut violations = Vec::new();
+    let mut theorems_verified = 0usize;
+    let mut seen_thms = BTreeSet::new();
+
+    for name in &stream.decl_order {
+        let Some(d) = stream.decls.get(name) else {
+            continue;
+        };
         let ty = stream.canon_expr(d.type_id, 0)?;
         let val = match d.val_id {
             Some(vid) => Some(stream.canon_expr(vid, 0)?),
             None => None,
         };
-        env.insert(
-            name.clone(),
-            CicDecl {
-                kind: d.kind.clone(),
-                name: name.clone(),
-                level_params: d.level_params.clone(),
-                ty,
-                val,
-            },
-        );
-        order.push(name.clone());
-    }
-
-    let mut violations = Vec::new();
-    let mut theorems_verified = 0usize;
-    let mut seen_thms = BTreeSet::new();
-
-    for name in &order {
-        let decl = match env.get(name) {
-            Some(d) => d.clone(),
-            None => continue,
+        let decl = CicDecl {
+            kind: d.kind.clone(),
+            name: name.clone(),
+            level_params: d.level_params.clone(),
+            ty,
+            val,
         };
-        // Check transitive axiom closure for theorems before/alongside CIC typing
         if decl.kind == DeclKind::Thm {
             seen_thms.insert(name.clone());
             let bad_ax = stream.proof_axiom_cone(name);
@@ -695,12 +747,13 @@ pub fn verify_cic_stream(stream: &ExportStream) -> Result<CicReport, String> {
                 continue;
             }
         }
-        let mut kernel = CicKernel::new(env.clone());
+        let mut kernel = CicKernel::new(verified_env.clone());
         match kernel.check_decl(&decl) {
             Ok(()) => {
                 if decl.kind == DeclKind::Thm {
                     theorems_verified += 1;
                 }
+                verified_env.insert(name.clone(), decl);
             }
             Err(err) => {
                 violations.push(format!("{}: {}", name, err));
@@ -713,7 +766,7 @@ pub fn verify_cic_stream(stream: &ExportStream) -> Result<CicReport, String> {
     }
 
     Ok(CicReport {
-        declarations_checked: order.len(),
+        declarations_checked: stream.decl_order.len(),
         theorems_verified,
         passed: violations.is_empty(),
         violations,
@@ -956,6 +1009,49 @@ pub fn run_cic_self_test() -> Result<(usize, usize, usize, usize, usize), String
              #DEF 2 3 4\n\
              5 #EC 2\n\
              #THM 3 3 5\n",
+        ),
+        // 13. Forged (#1): Self-referential #THM Absurd : (∀ P : Prop, P) := Absurd
+        (
+            "cic_forged_self_referential_thm",
+            false,
+            "3.0.0\n\
+             1 #NS 0 Absurd\n\
+             2 #NS 0 P\n\
+             1 #ES 0\n\
+             2 #EV 0\n\
+             3 #EP 2 #BD 1 2\n\
+             4 #EC 1\n\
+             #THM 1 3 4\n",
+        ),
+        // 14. Forged (#2): Unchecked #IND used as arbitrary axiom backdoor
+        (
+            "cic_forged_ind_axiom_backdoor",
+            false,
+            "3.0.0\n\
+             1 #NS 0 FakeInd\n\
+             2 #NS 0 ProvedFalse\n\
+             3 #NS 0 P\n\
+             1 #ES 0\n\
+             2 #EV 0\n\
+             3 #EP 3 #BD 1 2\n\
+             #IND 1 3\n\
+             4 #EC 1\n\
+             #THM 2 3 4\n",
+        ),
+        // 15. Forged (#3): Whitelisted standard axiom propext given absurd type ∀ P : Prop, P
+        (
+            "cic_forged_propext_type_spoof",
+            false,
+            "3.0.0\n\
+             1 #NS 0 propext\n\
+             2 #NS 0 FakeThm\n\
+             3 #NS 0 P\n\
+             1 #ES 0\n\
+             2 #EV 0\n\
+             3 #EP 3 #BD 1 2\n\
+             #AX 1 3\n\
+             4 #EC 1\n\
+             #THM 2 3 4\n",
         ),
     ];
 

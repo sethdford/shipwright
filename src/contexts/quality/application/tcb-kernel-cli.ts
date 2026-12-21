@@ -64,17 +64,23 @@ async function executeTcbAndAudit(
   ws: WorkspaceStore,
   tcbBin: string,
   elfBin: string,
-  sandboxBin: string | null,
+  sandboxBin: string,
 ) {
-  const execArgv = sandboxBin
-    ? [sandboxBin, "--exec", "--", tcbBin, "--self-test"]
-    : [tcbBin, "--self-test"];
-  const tcbRun = await ws.run(execArgv, { timeoutMs: 15_000 });
-  const tcb = tcbRun.exitCode === 0 ? parseNativeTcbOutput(tcbRun.stdout) : null;
-  const elfRun = await ws.run([elfBin, "--audit", tcbBin], { timeoutMs: 15_000 });
+  // Verify the compiled ELF64 binary (including zero raw kernel trap opcodes) BEFORE executing it
+  const elfRun = await ws.run([elfBin, "--audit", tcbBin, "--forbid-raw-syscalls"], {
+    timeoutMs: 15_000,
+  });
   const elf = elfRun.exitCode === 0 ? parseElf64AuditOutput(elfRun.stdout) : null;
+  if (!elf?.passed) {
+    const attestation = verifyTcbBinaryAttestation(null, elf);
+    return { tcb: null, elf, attestation, passed: false };
+  }
+  const tcbRun = await ws.run([sandboxBin, "--exec", "--", tcbBin, "--self-test"], {
+    timeoutMs: 15_000,
+  });
+  const tcb = tcbRun.exitCode === 0 ? parseNativeTcbOutput(tcbRun.stdout) : null;
   const attestation = verifyTcbBinaryAttestation(tcb, elf);
-  const passed = Boolean(tcb?.passed && elf?.passed && attestation.attested);
+  const passed = Boolean(tcb?.passed && elf.passed && attestation.attested);
   return { tcb, elf, attestation, passed };
 }
 
@@ -87,17 +93,17 @@ export async function runProveTcb(
   const tcbBin = await ensureNativeBinary(ws, "tcb-kernel-rs");
   const elfBin = await ensureNativeBinary(ws, "binary-verifier-rs");
   const sandboxBin = await ensureNativeBinary(ws, "sandbox-rs");
-  if (!tcbBin || !elfBin) {
-    const err = "Failed to build native tcb-kernel-rs or binary-verifier-rs (fail-closed).";
-    return emitTcbReport(
+  if (!tcbBin || !elfBin || !sandboxBin) {
+    const err =
+      "Failed to build native tcb-kernel-rs, binary-verifier-rs, or sandbox-rs (fail-closed: unsandboxed TCB execution forbidden).";
+    emitTcbReport(
       { schema: "tcb-kernel-report-1", passed: false, error: err },
       false,
       `✗ ${err}`,
       json,
       io,
-    ) === 0
-      ? 0
-      : 1;
+    );
+    return 1;
   }
   const { tcb, elf, attestation, passed } = await executeTcbAndAudit(
     ws,
@@ -109,11 +115,12 @@ export async function runProveTcb(
   const payload = {
     schema: "tcb-kernel-report-1",
     passed,
-    executedUnderSeccompSandbox: Boolean(sandboxBin),
+    executedUnderSeccompSandbox: true,
+    elfAuditedBeforeExec: true,
     tcb,
     elfAudit: elf,
     attestation,
   };
-  const summary = `prove tcb [${passed ? "PASS" : "FAIL"}]: ${tcb?.total ?? 0}/${tcb?.total ?? 0} native TCB checks (sandbox=${sandboxBin ? "seccomp-bpf" : "direct"}), ${attestation.reason}`;
+  const summary = `prove tcb [${passed ? "PASS" : "FAIL"}]: ${tcb?.total ?? 0}/${tcb?.total ?? 0} native TCB checks (sandbox=seccomp-bpf, pre-exec ELF audited), ${attestation.reason}`;
   return emitTcbReport(payload, passed, summary, json, io);
 }
