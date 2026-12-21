@@ -1002,12 +1002,12 @@ shipwright mutate [--base REF] [--file PATH] [--min-score PCT] [--dry-run] [--js
 
 ## `optimize`
 
-Self-tuning optimization loop for template weights, iteration models, and context efficiency
+Self-tuning optimization loop for template weights, iteration models, context efficiency, and workflow crystallization
 
 Aliases: `self-optimize`
 
 ```text
-shipwright optimize <analyze-outcome|tune|report|quality-index|ingest-retro|evolve-memory|context-efficiency|help>
+shipwright optimize <analyze-outcome|tune|report|quality-index|ingest-retro|evolve-memory|context-efficiency|crystallize|help>
 ```
 
 ## `otel`
