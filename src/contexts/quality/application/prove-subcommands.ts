@@ -7,6 +7,7 @@ import { runProveBinary } from "./binary-verifier-cli";
 import { runProveBitvec } from "./bitvec-cli";
 import { runProveDualKernel } from "./dual-kernel-cli";
 import { runProveLean } from "./lean-prover-cli";
+import { runProveTcb } from "./tcb-kernel-cli";
 
 export interface ProveSubcommandIO {
   out(line: string): void;
@@ -22,5 +23,6 @@ export async function dispatchProveSubcommand(
   if (args[0] === "lean") return runProveLean(args.slice(1), ws, io);
   if (args[0] === "bitvec") return runProveBitvec(args.slice(1), ws, io);
   if (args[0] === "binary") return runProveBinary(args.slice(1), ws, io);
+  if (args[0] === "tcb") return runProveTcb(args.slice(1), ws, io);
   return null;
 }
