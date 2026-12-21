@@ -1386,5 +1386,14 @@
     "notes": "W2-08/W2-09 fenced Run Ledger and read-only RunIndex (ADR-0009, #8596, #8597).",
     "script": "ts-native",
     "parity": null
+  },
+  {
+    "command": "rules",
+    "aliases": [],
+    "context": "learning",
+    "status": "ts-native",
+    "notes": "v10.0 Pillar 4 RuleEvolve eval-ratcheted self-evolving coding rules (arXiv:2610.00650).",
+    "script": "ts-native",
+    "parity": null
   }
 ]

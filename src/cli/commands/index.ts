@@ -97,6 +97,7 @@ import { retroCommand } from "./retro";
 import { reviewRerunCommand } from "./review-rerun";
 import { roiCommand } from "./roi";
 import { routeCommand } from "./route";
+import { rulesCommand } from "./rules";
 import { satisfixCommand } from "./satisfix";
 import { scorecardCommand } from "./scorecard";
 import { selfPlayCommand } from "./self-play";
@@ -251,6 +252,7 @@ export const commands: readonly Command[] = [
   capabilitiesCommand,
   progressCommand,
   ledgerCommand,
+  rulesCommand,
 ];
 
 export function findCommand(

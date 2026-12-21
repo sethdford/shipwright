@@ -1381,6 +1381,14 @@ EXIT CODES
   0  done      1  could not read or write the routing log      2  usage error
 ```
 
+## `rules`
+
+Eval-ratcheted self-evolving coding rules (add, compress, prune under token & safety budgets) (v10.0)
+
+```text
+shipwright rules evolve (--demo | --pool <pool.json>) [--signals <signals.json>] [--ratchet-accept] [--json]
+```
+
 ## `satisfix`
 
 Verify 100% REQ-NNN requirement traceability and block satisficing shortcuts (v7.0)

@@ -407,23 +407,13 @@ main() {
         canary) run_ts canary "$@" ;;
         e2e) retired_command "e2e" "shipwright evaluate / shipwright pipeline" ;;
         security-audit|audit) retired_command "security-audit" "shipwright evaluate" ;;
-        help|--help|-h)
-            if [[ "${1:-}" == "--all" || "${1:-}" == "-a" ]]; then show_help_all; else show_help; fi ;;
+        help|--help|-h) [[ "${1:-}" == "--all" || "${1:-}" == "-a" ]] && show_help_all || show_help ;;
         version)
             case "${1:-show}" in
-                bump)
-                    shift
-                    if [[ -z "${1:-}" ]]; then
-                        error "Usage: shipwright version bump <x.y.z>"
-                        echo -e "  ${DIM}Example: shipwright version bump 2.3.0${RESET}"
-                        exit 1
-                    fi
-                    exec "$SCRIPT_DIR/update-version.sh" "$@"
-                    ;;
+                bump) shift; [[ -n "${1:-}" ]] || { error "Usage: shipwright version bump <x.y.z>"; exit 1; }; exec "$SCRIPT_DIR/update-version.sh" "$@" ;;
                 check) exec "$SCRIPT_DIR/check-version-consistency.sh" "$@" ;;
                 show|*) show_version ;;
-            esac
-            ;;
+            esac ;;
         --version|-v) show_version ;;
         hello) run_ts hello "$@" ;;
         breaker) run_ts breaker "$@" ;;
@@ -478,6 +468,7 @@ main() {
         capabilities|caps) run_ts capabilities "$@" ;;
         progress) run_ts progress "$@" ;;
         ledger) run_ts ledger "$@" ;;
+        rules) run_ts rules "$@" ;;
         *) error "Unknown command: ${cmd}"; echo ""; show_help; exit 1 ;;
     esac
 }
