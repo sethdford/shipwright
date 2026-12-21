@@ -1,5 +1,12 @@
 import type { FenceToken } from "../../../shared/kernel/durability";
 import { computeBatsAllocation, renderBatsBudgetBlock } from "../domain/bats-budget";
+import {
+  emptyFoldedMemory,
+  type FoldedWorkingMemory,
+  foldIterationMemory,
+  recordCriticConstraints,
+  renderFoldedMemory,
+} from "../domain/context-folding";
 import { renderExplorerPacket } from "../domain/explorer-packet";
 import type { LoopOptions } from "../domain/loop-args";
 import type { LoopRunState, StucknessSample } from "../domain/loop-convergence";
@@ -24,6 +31,7 @@ export interface LoopFrontierState {
   readonly samples: StucknessSample[];
   readonly progressHistory: IterationSnapshot[];
   readonly logEntries: string[];
+  foldedMemory: FoldedWorkingMemory;
   testFeedback: string;
   stucknessHint: string;
   explorerPacket: string;
@@ -57,7 +65,7 @@ export async function initializeLoopExplorer(
     : initial;
 }
 
-/** Builds per-iteration inputs with live BATS allocation, ExplorerPacket, and session resume ID. */
+/** Builds per-iteration inputs with live BATS allocation, ExplorerPacket, folded memory, and session resume ID. */
 export function buildIterationInput(
   state: LoopRunState,
   budgetStatus: DailyBudgetStatus | null,
@@ -74,6 +82,7 @@ export function buildIterationInput(
     preferredEffort: ctx.opts.effort,
   };
   const alloc = computeBatsAllocation(snap);
+  const folded = renderFoldedMemory(ctx.foldedMemory);
   const shouldResume =
     Boolean(ctx.builderSessionId) && (ctx.opts.sessionContinuity || ctx.probeResumePending);
   return {
@@ -81,6 +90,7 @@ export function buildIterationInput(
     stucknessHint: ctx.stucknessHint,
     dod: ctx.dod,
     batsBlock: renderBatsBudgetBlock(snap, alloc),
+    ...(folded ? { foldedMemory: folded } : {}),
     ...(state.iteration === 0 && ctx.explorerPacket ? { explorerPacket: ctx.explorerPacket } : {}),
     ...(shouldResume ? { resumeSessionId: ctx.builderSessionId } : {}),
     maxTurns: alloc.maxTurns,
@@ -89,7 +99,7 @@ export function buildIterationInput(
   };
 }
 
-/** Records test feedback, stuckness sample, builder session ID, and zero-diff diagnostic nudge. */
+/** Records test feedback, folded trajectory memory, stuckness sample, builder session ID, and zero-diff diagnostic. */
 export function recordIterationSignals(
   state: LoopRunState,
   iter: IterationResult,
@@ -101,6 +111,14 @@ export function recordIterationSignals(
   ctx.testFeedback = gate.passed ? "" : gate.output;
   if (iter.sessionId) ctx.builderSessionId = iter.sessionId;
   ctx.probeResumePending = false;
+  ctx.foldedMemory = foldIterationMemory(ctx.foldedMemory, {
+    iteration: state.iteration,
+    insertions,
+    testsPassed: gate.passed,
+    testOutput: gate.output,
+    agentSummary: iter.outputText,
+    secretLeaks: iter.secretLeaks,
+  });
   if (insertions === 0 && !iter.completedSignal && gate.passed) {
     ctx.stucknessHint = buildZeroDiffDiagnostic(state.iteration, iter.exitCode, iter.outputText);
   }
@@ -119,15 +137,16 @@ export async function verifyCandidateWithProbeCritic(
 ): Promise<{ readonly accepted: boolean; readonly state: LoopRunState }> {
   if (!ctx.opts.auditAgent || !ctx.ports.probeFork) return { accepted: true, state };
   ctx.probeRounds += 1;
+  const { opts, repoRoot, fence, ports } = ctx;
   const check = await runProbeAndResumeCheck({
-    opts: ctx.opts,
+    opts,
     goal: state.goal,
-    repoRoot: ctx.repoRoot,
+    repoRoot,
     baseRef: state.loopStartCommit,
     round: ctx.probeRounds,
     maxRounds: MAX_PROBE_ROUNDS,
-    fence: ctx.fence,
-    ports: ctx.ports,
+    fence,
+    ports,
   });
   const nextState: LoopRunState = {
     ...state,
@@ -141,9 +160,11 @@ export async function verifyCandidateWithProbeCritic(
   }
   ctx.testFeedback = check.decision.feedback;
   ctx.probeResumePending = true;
+  const defectLines = check.verdict.defects.map((d) => `${d.location}: ${d.evidence}`);
+  ctx.foldedMemory = recordCriticConstraints(ctx.foldedMemory, defectLines);
   if (check.decision.action === "resume_builder") {
     ctx.emit(
-      `  ⚠ Probe critic rejected (round ${ctx.probeRounds}/${MAX_PROBE_ROUNDS}) — resuming builder: ${check.verdict.summary}`,
+      `  ⚠ Probe critic rejected (${ctx.probeRounds}/${MAX_PROBE_ROUNDS}) — resuming: ${check.verdict.summary}`,
     );
     return { accepted: false, state: nextState };
   }
@@ -183,6 +204,7 @@ export function createLoopFrontierState(
     samples: [],
     progressHistory: [],
     logEntries: [],
+    foldedMemory: emptyFoldedMemory(),
     testFeedback: "",
     stucknessHint: "",
     explorerPacket: "",

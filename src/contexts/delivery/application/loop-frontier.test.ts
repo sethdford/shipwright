@@ -90,6 +90,11 @@ function makeFrontierHarness(opts: {
         briefText: "Files: src/app.ts, src/util.ts",
       }),
     },
+    criticRubric: {
+      loadRecentFailures: async () => [
+        { kind: "fence_violation:F10", count: 3, sample: "F10 missing FenceToken on write" },
+      ],
+    },
     now: () => Date.parse("2026-12-21T12:00:00Z"),
     sleep: async () => {},
     cwd: () => "/fake/repo",
@@ -98,8 +103,8 @@ function makeFrontierHarness(opts: {
   return { ports, seenSpecs, forkCalls };
 }
 
-describe("Live Loop Moves 1 & 2: Probe-and-Resume + Cheap AST Explorer + BATS", () => {
-  test("Probe-and-Resume rejects first LOOP_COMPLETE in disposable fork, resumes exact builder session, and approves round 2", async () => {
+describe("Live Loop Moves 1-4: Probe-and-Resume + Cheap AST Explorer + BATS + Context Folding + Ledger Rubric", () => {
+  test("Probe-and-Resume injects Run-Ledger rubric, rejects first LOOP_COMPLETE, resumes builder with folded working memory, and approves round 2", async () => {
     const h = makeFrontierHarness({
       onTask: (spec, n) => {
         if (spec.cwd === "/tmp/fake-probe-fork") {
@@ -129,15 +134,20 @@ describe("Live Loop Moves 1 & 2: Probe-and-Resume + Cheap AST Explorer + BATS", 
     expect(res.value.status).toBe("complete");
     expect(res.value.iterations).toBe(2);
     expect(h.forkCalls).toHaveLength(2);
-    // Call 1: Builder iter 1 (gets BATS + AST ExplorerPacket, 0 LLM explorer calls because 2 AST files matched)
+    // Call 1: Builder iter 1 (gets BATS + AST ExplorerPacket, no folded memory yet)
     expect(h.seenSpecs[0]?.prompt).toContain("## Budget & Execution Status (BATS)");
     expect(h.seenSpecs[0]?.prompt).toContain("## Repository Localization Packet");
+    expect(h.seenSpecs[0]?.prompt).not.toContain("## Working Memory (Trajectory-Folded)");
     expect(h.seenSpecs[0]?.resumeSessionId).toBeUndefined();
-    // Call 2: Probe critic in disposable fork with memoryRef pinned to S0 baseSha
+    // Call 2: Probe critic in disposable fork receives anti-gaming + Run-Ledger adversarial rubric
     expect(h.seenSpecs[1]?.cwd).toBe("/tmp/fake-probe-fork");
     expect(h.seenSpecs[1]?.memoryRef).toBe("base-sha-000");
-    // Call 3: Builder iter 2 RESUMES exact builder session with critic's concrete execution defects
+    expect(h.seenSpecs[1]?.prompt).toContain("## Repo-Specific Adversarial Rubric");
+    expect(h.seenSpecs[1]?.prompt).toContain("ledger-fence");
+    // Call 3: Builder iter 2 RESUMES exact session with folded working memory + critic defects
     expect(h.seenSpecs[2]?.resumeSessionId).toBe("builder-sess-42");
+    expect(h.seenSpecs[2]?.prompt).toContain("## Working Memory (Trajectory-Folded)");
+    expect(h.seenSpecs[2]?.prompt).toContain("src/app.ts:9: throws TypeError");
     expect(h.seenSpecs[2]?.prompt).toContain("[BLOCKER] src/app.ts:9: throws TypeError");
     expect(h.seenSpecs[2]?.prompt).toContain("bun test src/app.test.ts");
   });

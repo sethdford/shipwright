@@ -155,6 +155,7 @@ export interface LoopPromptContext {
   readonly dodContent: string;
   readonly batsBlock?: string;
   readonly explorerPacket?: string;
+  readonly foldedMemory?: string;
 }
 
 /** Builds the trusted instruction prompt for one build-loop iteration. */
@@ -172,6 +173,7 @@ export function buildLoopPrompt(
   ];
   if (ctx.batsBlock) parts.push("", "## Budget & Execution Status (BATS)", ctx.batsBlock);
   if (ctx.explorerPacket) parts.push("", "## Repository Localization Packet", ctx.explorerPacket);
+  if (ctx.foldedMemory) parts.push("", "## Working Memory (Trajectory-Folded)", ctx.foldedMemory);
   if (ctx.testFeedback) parts.push("", "## Previous Test Output", ctx.testFeedback);
   if (ctx.stucknessHint) parts.push("", "## Stuckness Warning", ctx.stucknessHint);
   if (ctx.gitStatus) parts.push("", "## Working Tree Status", ctx.gitStatus);

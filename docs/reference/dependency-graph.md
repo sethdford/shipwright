@@ -126,6 +126,7 @@ flowchart LR
   adapters_delivery --> adapters_agent
   adapters_delivery --> adapters_git
   adapters_delivery --> adapters_github
+  adapters_delivery --> adapters_observability
   adapters_delivery --> adapters_process
   adapters_delivery --> adapters_proof
   adapters_delivery --> adapters_state
@@ -134,6 +135,7 @@ flowchart LR
   adapters_delivery --> intelligence
   adapters_delivery --> kernel
   adapters_delivery --> learning
+  adapters_delivery --> observability
   adapters_delivery --> quality
   adapters_durability --> adapters
   adapters_durability --> kernel

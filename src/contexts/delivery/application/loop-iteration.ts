@@ -179,6 +179,7 @@ export interface LoopIterationInput {
   readonly dod: string;
   readonly batsBlock?: string;
   readonly explorerPacket?: string;
+  readonly foldedMemory?: string;
   readonly resumeSessionId?: string;
   readonly maxTurns?: number;
   readonly maxBudgetUsd?: number;

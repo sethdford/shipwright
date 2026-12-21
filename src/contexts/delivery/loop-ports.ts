@@ -1,6 +1,7 @@
 import type { Durability } from "../../shared/kernel/durability";
 import type { AdapterError, AgentRunner, FileReader } from "../../shared/kernel/ports";
 import type { Result } from "../../shared/kernel/result";
+import type { HistoricalFailureSignal } from "./domain/critic-rubric";
 import type { ProgressKind } from "./domain/progress";
 import type { CommandRunner } from "./ports";
 
@@ -62,6 +63,11 @@ export interface LoopExplorerPort {
   localizeRepo(repoRoot: string, query: string): Promise<RepoLocalizationHit>;
 }
 
+/** Reads recent failure signatures from the durable Run Ledger to sharpen the Probe Critic (Move 4). */
+export interface CriticRubricPort {
+  loadRecentFailures(limit?: number): Promise<readonly HistoricalFailureSignal[]>;
+}
+
 export interface LoopPorts {
   readonly durability: Durability;
   readonly agent: AgentRunner;
@@ -73,6 +79,7 @@ export interface LoopPorts {
   readonly progressMarker?: LoopProgressMarkerPort;
   readonly probeFork?: ProbeForkPort;
   readonly explorer?: LoopExplorerPort;
+  readonly criticRubric?: CriticRubricPort;
   readonly now: () => number;
   readonly sleep: (ms: number) => Promise<void>;
   readonly cwd: () => string;

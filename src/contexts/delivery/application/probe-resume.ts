@@ -1,5 +1,6 @@
 import type { FenceToken } from "../../../shared/kernel/durability";
 import type { AgentUsage } from "../../../shared/kernel/ports";
+import { renderCriticRubricSection, synthesizeCriticRubric } from "../domain/critic-rubric";
 import type { LoopOptions } from "../domain/loop-args";
 import {
   buildProbeCriticPrompt,
@@ -79,18 +80,23 @@ async function runCriticInsideFork(
 /**
  * Runs the independent Probe-and-Resume Execution Critic inside a disposable git worktree fork
  * of the candidate working tree (preserving S0 at `baseRef` and reading project memory from
- * `baseRef` per #8673). Journals `loop.probe_critic` under `fence`.
+ * `baseRef` per #8673). Injects anti-gaming + Run-Ledger failure rubric and journals under `fence`.
  */
 export async function runProbeAndResumeCheck(input: ProbeCheckInput): Promise<ProbeCheckOutcome> {
   const { ports, opts, repoRoot, baseRef, round, maxRounds, fence } = input;
   if (!ports.probeFork) return skippedOutcome();
-  const diffStat = await ports.git.statusShort(repoRoot);
+  const [diffStat, failures] = await Promise.all([
+    ports.git.statusShort(repoRoot),
+    ports.criticRubric ? ports.criticRubric.loadRecentFailures(20).catch(() => []) : [],
+  ]);
+  const rubricChecks = synthesizeCriticRubric(failures);
   const prompt = buildProbeCriticPrompt({
     baseRef,
     testCmd: opts.testCmd,
     round,
     maxRounds,
     diffStat,
+    rubricSection: renderCriticRubricSection(rubricChecks),
   });
   const run = await runCriticInsideFork(input, prompt);
   const verdict = run.forkErr
@@ -105,6 +111,7 @@ export async function runProbeAndResumeCheck(input: ProbeCheckInput): Promise<Pr
       approved: verdict.approved,
       action: decision.action,
       defectCount: verdict.defects.length,
+      rubricCheckCount: rubricChecks.length,
       costUsd: run.usage.costUsd,
     },
   });
