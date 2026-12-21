@@ -30,7 +30,13 @@ export type AuditEvalFlags = {
   readonly json: boolean;
 };
 
-export type ParsedEvalFlags = ScoreOrRatchetFlags | MineFlags | RunEvalFlags | AuditEvalFlags;
+export type MutateGatesFlags = {
+  readonly sub: "mutate-gates";
+  readonly json: boolean;
+};
+
+export type ParsedEvalFlags =
+  ScoreOrRatchetFlags | MineFlags | RunEvalFlags | AuditEvalFlags | MutateGatesFlags;
 
 function parseBoundedInt(raw: string, flag: string, min: number, max: number): number | string {
   const n = Number(raw);
@@ -162,12 +168,22 @@ function parseAuditFlags(rest: readonly string[]): AuditEvalFlags | string {
   return { sub: "audit", json, opts: { files, demo } };
 }
 
-/** Parses CLI flags for `shipwright eval <score|ratchet|mine|run|audit>`. */
+function parseMutateGatesFlags(rest: readonly string[]): MutateGatesFlags | string {
+  let json = false;
+  for (const flag of rest) {
+    if (flag === "--json") json = true;
+    else return `unknown option: ${flag}`;
+  }
+  return { sub: "mutate-gates", json };
+}
+
+/** Parses CLI flags for `shipwright eval <score|ratchet|mine|run|audit|mutate-gates>`. */
 export function parseEvalFlags(args: readonly string[]): ParsedEvalFlags | string {
   const [sub, ...rest] = args;
   if (sub === "mine") return parseMineFlags(rest);
   if (sub === "run") return parseRunFlags(rest);
   if (sub === "audit") return parseAuditFlags(rest);
+  if (sub === "mutate-gates") return parseMutateGatesFlags(rest);
   const files: Record<string, string> = {};
   let k = 3;
   let json = false;
@@ -188,7 +204,7 @@ export function parseEvalFlags(args: readonly string[]): ParsedEvalFlags | strin
     } else return `unknown option: ${flag}`;
   }
   if (sub !== "score" && sub !== "ratchet") {
-    return `expected score, ratchet, mine, run, or audit, got: ${sub ?? "nothing"}`;
+    return `expected score, ratchet, mine, run, audit, or mutate-gates, got: ${sub ?? "nothing"}`;
   }
   const need = sub === "score" ? ["results"] : ["incumbent", "candidate"];
   const missing = need.find((n) => files[n] === undefined);

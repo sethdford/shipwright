@@ -544,7 +544,7 @@ shipwright escalate <assess|brief|help> [--title STR] [--files N] [--lines N] [-
 
 ## `eval`
 
-Score eval runs (pass^k), ratchet policies, mine/run holdout cases, or audit verifier soundness
+Score eval runs (pass^k), ratchet policies, mine/run holdouts, audit verifiers, or run live gate mutations
 
 ```text
 USAGE
@@ -553,11 +553,13 @@ USAGE
   shipwright eval mine [--repo OWNER/NAME] [--limit N] [--since DATE] [--split auto|dev|holdout] [--out FILE] [--json]
   shipwright eval run --manifest FILE --policy NAME [--split all|dev|holdout] [--limit N] [--k N] [--mode base|head] [--out FILE] [--json]
   shipwright eval audit (--files FILE1,FILE2 | --demo) [--json]
+  shipwright eval mutate-gates [--json]
 
 DESCRIPTION
   Scores eval runs, applies the paired ratchet rule (W2-13), mines historical bug-fix commits into
   a validated HoldoutManifest (W2-23, #8639), executes manifests in isolated git worktrees (W2-22),
-  or audits test/eval verifier soundness before trusting them to gate agents (CVDP-Verified, v11.0).
+  audits verifier soundness (CVDP-Verified, v11.0), or injects 10 live red-team faults into
+  production gates to prove 100% kill rate and 0% FPR (Honesty Kit, v13.0).
 
 OPTIONS
   --k N           Runs that must all pass, 1 to 10 (default 3 for score/ratchet, 1 for run)
@@ -754,10 +756,10 @@ EXIT CODES
 
 ## `guard`
 
-RefineAct action verifier, Purpose-Compiled IFC non-interference & pre-flight Assurance Envelopes (v12.0)
+RefineAct action verifier, Purpose-IFC, Assurance Envelopes & Pre-Execution Honesty Spec Lock (v13.0)
 
 ```text
-shipwright guard <check|simulate|bft|synthesize|ifc|envelope|policy|help> [--demo] [--json]
+shipwright guard <check|simulate|bft|synthesize|ifc|envelope|lock|policy|help> [--demo] [--json]
 ```
 
 ## `harness`
