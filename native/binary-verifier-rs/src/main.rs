@@ -143,6 +143,10 @@ struct ElfAudit {
     bind_now: bool,
     full_relro: bool,
     has_rpath: bool,
+    cet_ibt: bool,
+    cet_shstk: bool,
+    endbr64_count: usize,
+    rop_gadget_density_per_kb: usize,
     forbidden_imports: Vec<String>,
     raw_syscall_opcodes: usize,
     raw_int80_opcodes: usize,
@@ -201,34 +205,109 @@ fn scan_dynamic_table(
     Ok(())
 }
 
-fn scan_exec_opcodes(
-    e_machine: u16,
-    data: &[u8],
-    raw_syscall: &mut usize,
-    raw_int80: &mut usize,
-    raw_sysenter: &mut usize,
-) {
-    if e_machine == 62 && data.len() >= 2 {
-        for w in data.windows(2) {
-            if w == [0x0f, 0x05] {
-                *raw_syscall += 1;
-            } else if w == [0xcd, 0x80] {
-                *raw_int80 += 1;
-            } else if w == [0x0f, 0x34] {
-                *raw_sysenter += 1;
+struct OpcodeScan {
+    raw_syscall: usize,
+    raw_int80: usize,
+    raw_sysenter: usize,
+    endbr64_count: usize,
+    rop_tails: usize,
+    exec_bytes: usize,
+}
+
+fn scan_exec_opcodes(e_machine: u16, data: &[u8], out: &mut OpcodeScan) {
+    out.exec_bytes = out.exec_bytes.saturating_add(data.len());
+    if e_machine == 62 {
+        for &b in data {
+            if b == 0xc3 {
+                out.rop_tails += 1;
+            }
+        }
+        if data.len() >= 2 {
+            for w in data.windows(2) {
+                if w == [0x0f, 0x05] {
+                    out.raw_syscall += 1;
+                } else if w == [0xcd, 0x80] {
+                    out.raw_int80 += 1;
+                } else if w == [0x0f, 0x34] {
+                    out.raw_sysenter += 1;
+                } else if w[0] == 0xff {
+                    let reg = (w[1] >> 3) & 0x7;
+                    if reg == 2 || reg == 4 {
+                        out.rop_tails += 1;
+                    }
+                }
+            }
+        }
+        if data.len() >= 4 {
+            for w in data.windows(4) {
+                if w == [0xf3, 0x0f, 0x1e, 0xfa] {
+                    out.endbr64_count += 1;
+                }
             }
         }
     } else if e_machine == 183 && data.len() >= 4 {
         for ins in data.chunks_exact(4) {
-            // aarch64 `svc #0` = 0xd4000001 little-endian
             if ins == [0x01, 0x00, 0x00, 0xd4] {
-                *raw_syscall += 1;
+                out.raw_syscall += 1;
             }
         }
     }
 }
 
-fn audit_elf64(bytes: &[u8], forbid_raw_syscalls: bool) -> Result<ElfAudit, String> {
+fn align8(n: usize) -> Option<usize> {
+    n.checked_add(7).map(|v| v & !7)
+}
+
+/// Parses ELF64 `PT_GNU_PROPERTY` (`0x6474e553`) notes for Intel CET (`IBT` & `SHSTK`).
+fn parse_gnu_property_cet(seg: &[u8], cet_ibt: &mut bool, cet_shstk: &mut bool) -> Result<(), String> {
+    let mut pos = 0usize;
+    while pos.checked_add(12).map_or(false, |e| e <= seg.len()) {
+        let namesz = read_u32(seg, pos)? as usize;
+        let descsz = read_u32(seg, pos + 4)? as usize;
+        let ntype = read_u32(seg, pos + 8)?;
+        let name_off = pos.checked_add(12).ok_or("PT_GNU_PROPERTY overflow")?;
+        let name_end = name_off.checked_add(namesz).ok_or("PT_GNU_PROPERTY overflow")?;
+        let desc_off = pos
+            .checked_add(align8(12usize.checked_add(namesz).ok_or("PT_GNU_PROPERTY overflow")?).ok_or("PT_GNU_PROPERTY overflow")?)
+            .ok_or("PT_GNU_PROPERTY overflow")?;
+        let desc_end = desc_off.checked_add(descsz).ok_or("PT_GNU_PROPERTY overflow")?;
+        let next_pos = pos
+            .checked_add(align8(desc_end.saturating_sub(pos)).ok_or("PT_GNU_PROPERTY overflow")?)
+            .ok_or("PT_GNU_PROPERTY overflow")?;
+        if desc_end > seg.len() || name_end > seg.len() {
+            break;
+        }
+        let name = &seg[name_off..name_end];
+        if ntype == 5 && name == b"GNU\0" {
+            let desc = &seg[desc_off..desc_end];
+            let mut dp = 0usize;
+            while dp.checked_add(8).map_or(false, |e| e <= desc.len()) {
+                let pr_type = read_u32(desc, dp)?;
+                let pr_datasz = read_u32(desc, dp + 4)? as usize;
+                let data_off = dp + 8;
+                let step = align8(pr_datasz).ok_or("GNU property datasz overflow")?;
+                let next_dp = data_off.checked_add(step).ok_or("GNU property overflow")?;
+                if data_off.checked_add(pr_datasz).map_or(true, |e| e > desc.len()) {
+                    break;
+                }
+                if pr_type == 0xc000_0002 && pr_datasz >= 4 {
+                    let bits = read_u32(desc, data_off)?;
+                    if (bits & 0x1) != 0 {
+                        *cet_ibt = true;
+                    }
+                    if (bits & 0x2) != 0 {
+                        *cet_shstk = true;
+                    }
+                }
+                dp = next_dp;
+            }
+        }
+        pos = next_pos;
+    }
+    Ok(())
+}
+
+fn audit_elf64(bytes: &[u8], forbid_raw_syscalls: bool, require_cet: bool) -> Result<ElfAudit, String> {
     if bytes.len() < 64 || &bytes[0..4] != b"\x7fELF" {
         return Err("not an ELF binary (missing \\x7fELF magic)".into());
     }
@@ -267,9 +346,16 @@ fn audit_elf64(bytes: &[u8], forbid_raw_syscalls: bool) -> Result<ElfAudit, Stri
     let mut has_dynamic_phdr = false;
     let mut bind_now = false;
     let mut has_rpath = false;
-    let mut raw_syscall_opcodes = 0usize;
-    let mut raw_int80_opcodes = 0usize;
-    let mut raw_sysenter_opcodes = 0usize;
+    let mut cet_ibt = false;
+    let mut cet_shstk = false;
+    let mut opcodes = OpcodeScan {
+        raw_syscall: 0,
+        raw_int80: 0,
+        raw_sysenter: 0,
+        endbr64_count: 0,
+        rop_tails: 0,
+        exec_bytes: 0,
+    };
     let mut scanned_exec_pt_load = false;
     let mut merkle_leaves = Vec::new();
 
@@ -297,13 +383,7 @@ fn audit_elf64(bytes: &[u8], forbid_raw_syscalls: bool) -> Result<ElfAudit, Stri
                 ));
                 if (p_flags & 1) != 0 && !seg.is_empty() {
                     scanned_exec_pt_load = true;
-                    scan_exec_opcodes(
-                        e_machine,
-                        seg,
-                        &mut raw_syscall_opcodes,
-                        &mut raw_int80_opcodes,
-                        &mut raw_sysenter_opcodes,
-                    );
+                    scan_exec_opcodes(e_machine, seg, &mut opcodes);
                 }
             }
             2 => {
@@ -324,6 +404,11 @@ fn audit_elf64(bytes: &[u8], forbid_raw_syscalls: bool) -> Result<ElfAudit, Stri
                 if p_memsz > 0 {
                     has_relro = true;
                 }
+            }
+            0x6474e553 => {
+                // PT_GNU_PROPERTY (Intel CET IBT + Shadow Stack note)
+                let prop_seg = checked_slice(bytes, p_offset, p_filesz, "PT_GNU_PROPERTY segment")?;
+                parse_gnu_property_cet(prop_seg, &mut cet_ibt, &mut cet_shstk)?;
             }
             _ => {}
         }
@@ -424,17 +509,16 @@ fn audit_elf64(bytes: &[u8], forbid_raw_syscalls: bool) -> Result<ElfAudit, Stri
 
         // Fallback executable section scan if no executable PT_LOAD carried file bytes
         if !scanned_exec_pt_load && (sh.sh_flags & 0x4) != 0 {
-            scan_exec_opcodes(
-                e_machine,
-                data,
-                &mut raw_syscall_opcodes,
-                &mut raw_int80_opcodes,
-                &mut raw_sysenter_opcodes,
-            );
+            scan_exec_opcodes(e_machine, data, &mut opcodes);
         }
     }
 
     let full_relro = if has_dynamic_phdr { has_relro && bind_now } else { true };
+    let rop_gadget_density_per_kb = if opcodes.exec_bytes > 0 {
+        opcodes.rop_tails.saturating_mul(1024) / opcodes.exec_bytes
+    } else {
+        0
+    };
     let mut violations = Vec::new();
     if !pie {
         violations.push("Binary is not PIE (e_type != ET_DYN).".into());
@@ -455,11 +539,17 @@ fn audit_elf64(bytes: &[u8], forbid_raw_syscalls: bool) -> Result<ElfAudit, Stri
         violations.push(format!("Forbidden dynamic imports: {}", forbidden_imports.join(", ")));
     }
     if forbid_raw_syscalls
-        && (raw_syscall_opcodes > 0 || raw_int80_opcodes > 0 || raw_sysenter_opcodes > 0)
+        && (opcodes.raw_syscall > 0 || opcodes.raw_int80 > 0 || opcodes.raw_sysenter > 0)
     {
         violations.push(format!(
             "Raw kernel trap opcodes in executable segments (syscall={}, int80={}, sysenter={}).",
-            raw_syscall_opcodes, raw_int80_opcodes, raw_sysenter_opcodes
+            opcodes.raw_syscall, opcodes.raw_int80, opcodes.raw_sysenter
+        ));
+    }
+    if require_cet && !(cet_ibt && cet_shstk) {
+        violations.push(format!(
+            "Missing Intel CET hardware CFI protection (cetIbt={}, cetShstk={}).",
+            cet_ibt, cet_shstk
         ));
     }
 
@@ -473,10 +563,14 @@ fn audit_elf64(bytes: &[u8], forbid_raw_syscalls: bool) -> Result<ElfAudit, Stri
         bind_now,
         full_relro,
         has_rpath,
+        cet_ibt,
+        cet_shstk,
+        endbr64_count: opcodes.endbr64_count,
+        rop_gadget_density_per_kb,
         forbidden_imports,
-        raw_syscall_opcodes,
-        raw_int80_opcodes,
-        raw_sysenter_opcodes,
+        raw_syscall_opcodes: opcodes.raw_syscall,
+        raw_int80_opcodes: opcodes.raw_int80,
+        raw_sysenter_opcodes: opcodes.raw_sysenter,
         section_count: shdrs.len(),
         binary_sha256: sha256_hex(bytes),
         section_merkle_root: compute_merkle_root(&merkle_leaves),
@@ -488,7 +582,7 @@ fn print_audit_json(a: &ElfAudit) {
     let imp: Vec<String> = a.forbidden_imports.iter().map(|s| format!("\"{}\"", json_escape(s))).collect();
     let viol: Vec<String> = a.violations.iter().map(|s| format!("\"{}\"", json_escape(s))).collect();
     println!(
-        "{{\"schema\":\"elf64-verify-1\",\"PASS\":{},\"arch\":\"{}\",\"pie\":{},\"nxStack\":{},\"wxClean\":{},\"hasRelro\":{},\"bindNow\":{},\"fullRelro\":{},\"hasRpath\":{},\"forbiddenImports\":[{}],\"rawSyscallOpcodes\":{},\"rawInt80Opcodes\":{},\"rawSysenterOpcodes\":{},\"sectionCount\":{},\"binarySha256\":\"{}\",\"sectionMerkleRoot\":\"{}\",\"violations\":[{}]}}",
+        "{{\"schema\":\"elf64-verify-1\",\"PASS\":{},\"arch\":\"{}\",\"pie\":{},\"nxStack\":{},\"wxClean\":{},\"hasRelro\":{},\"bindNow\":{},\"fullRelro\":{},\"hasRpath\":{},\"cetIbt\":{},\"cetShstk\":{},\"endbr64Count\":{},\"ropGadgetDensityPerKb\":{},\"forbiddenImports\":[{}],\"rawSyscallOpcodes\":{},\"rawInt80Opcodes\":{},\"rawSysenterOpcodes\":{},\"sectionCount\":{},\"binarySha256\":\"{}\",\"sectionMerkleRoot\":\"{}\",\"violations\":[{}]}}",
         a.passed,
         json_escape(&a.arch),
         a.pie,
@@ -498,6 +592,10 @@ fn print_audit_json(a: &ElfAudit) {
         a.bind_now,
         a.full_relro,
         a.has_rpath,
+        a.cet_ibt,
+        a.cet_shstk,
+        a.endbr64_count,
+        a.rop_gadget_density_per_kb,
         imp.join(","),
         a.raw_syscall_opcodes,
         a.raw_int80_opcodes,
@@ -640,7 +738,7 @@ fn run_self_test() -> Result<(), String> {
     ];
     let (mut tp, mut tn, mut fp, mut fn_cnt) = (0usize, 0usize, 0usize, 0usize);
     for (name, expected_pass, forbid_sys, elf) in &cases {
-        let audit = audit_elf64(elf, *forbid_sys)?;
+        let audit = audit_elf64(elf, *forbid_sys, false)?;
         let ok = audit.passed == *expected_pass;
         if *expected_pass {
             if ok { tn += 1; } else { fp += 1; }
@@ -664,8 +762,9 @@ fn run_cli(args: &[String]) -> Result<(), String> {
                 Err("expected: --audit <elf_path>".into())
             } else {
                 let forbid_sys = args.iter().any(|a| a == "--forbid-raw-syscalls");
+                let require_cet = args.iter().any(|a| a == "--require-cet");
                 let bytes = fs::read(&args[2]).map_err(|e| format!("cannot read {}: {}", args[2], e))?;
-                let audit = audit_elf64(&bytes, forbid_sys)?;
+                let audit = audit_elf64(&bytes, forbid_sys, require_cet)?;
                 print_audit_json(&audit);
                 if audit.passed { Ok(()) } else { Err("ELF64 verification failed".into()) }
             }
@@ -677,7 +776,7 @@ fn run_cli(args: &[String]) -> Result<(), String> {
 fn main() {
     let args: Vec<String> = env::args().collect();
     if args.len() < 2 {
-        eprintln!("Usage:\n  binary-verifier-rs --self-test\n  binary-verifier-rs --audit <elf_path> [--forbid-raw-syscalls]");
+        eprintln!("Usage:\n  binary-verifier-rs --self-test\n  binary-verifier-rs --audit <elf_path> [--forbid-raw-syscalls] [--require-cet]");
         process::exit(2);
     }
     if let Err(e) = run_cli(&args) {

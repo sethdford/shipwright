@@ -79,13 +79,19 @@ async function execBinaryVerifier(
 async function auditTargetFile(
   filePath: string,
   forbidRawSyscalls: boolean,
+  requireCet: boolean,
   ws: WorkspaceStore,
 ): Promise<{
   readonly target: string;
   readonly audit: Elf64AuditVerdict | null;
   readonly error?: string;
 }> {
-  const cliArgs = ["--audit", filePath, ...(forbidRawSyscalls ? ["--forbid-raw-syscalls"] : [])];
+  const cliArgs = [
+    "--audit",
+    filePath,
+    ...(forbidRawSyscalls ? ["--forbid-raw-syscalls"] : []),
+    ...(requireCet ? ["--require-cet"] : []),
+  ];
   const res = await execBinaryVerifier(ws, cliArgs);
   const parsed = parseElf64AuditOutput(res.stdout);
   const audit = parsed && (res.exitCode === 0 || !parsed.passed) ? parsed : null;
@@ -109,9 +115,10 @@ export async function runProveBinary(
 ): Promise<number> {
   const json = args.includes("--json");
   const forbidSys = args.includes("--forbid-raw-syscalls");
+  const requireCet = args.includes("--require-cet");
   const fileArg = flagVal(args, "--file");
   if (fileArg) {
-    const res = await auditTargetFile(fileArg, forbidSys, ws);
+    const res = await auditTargetFile(fileArg, forbidSys, requireCet, ws);
     const passed = Boolean(res.audit?.passed);
     if (passed) await bumpV14BinaryTelemetry(ws, 1);
     io.out(
@@ -124,7 +131,7 @@ export async function runProveBinary(
 
   const selfRun = await execBinaryVerifier(ws, ["--self-test"]);
   const selfTest = selfRun.exitCode === 0 ? parseBinarySelfTestOutput(selfRun.stdout) : null;
-  const selfBinaryAudit = await auditTargetFile(selfRun.binaryPath, false, ws);
+  const selfBinaryAudit = await auditTargetFile(selfRun.binaryPath, false, false, ws);
   const passed = Boolean(selfTest?.passed && selfBinaryAudit.audit?.passed);
   if (passed) await bumpV14BinaryTelemetry(ws, 1);
   const report = {
