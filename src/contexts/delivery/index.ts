@@ -173,6 +173,7 @@ export { SELECTION_RULE, type Selection } from "./domain/selection";
 export * from "./domain/selective-verifier";
 export * from "./domain/semantic-merge";
 export * from "./domain/shadow-replay";
+export * from "./domain/shared-blackboard";
 export { type BriefItem, type FixBrief, REPLIES_FILE } from "./domain/steward-brief";
 export type { CheckFailure, CheckRun } from "./domain/steward-ci";
 export {
