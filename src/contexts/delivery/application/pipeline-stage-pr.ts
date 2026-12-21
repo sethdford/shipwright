@@ -14,8 +14,7 @@ import type { planTeam } from "../domain/team-planner";
 import { resolveTeamPlan, type StageContext, type StageOutcome } from "./pipeline-stage-intake";
 import { evaluatePipelinePcc, loadPccArtifacts } from "./pipeline-stage-pcc";
 import { evaluatePipelineV6Governance, parseFormalProofArtifact } from "./pipeline-stage-v6";
-import { writeV8PipelineArtifacts } from "./pipeline-stage-v8";
-import { writeV9PipelineArtifacts } from "./pipeline-stage-v9";
+import { parseMergeRiskJson, writeFrontierStageArtifacts } from "./pipeline-stage-v12";
 
 const splitCsv = (raw: string): string[] =>
   raw
@@ -45,23 +44,6 @@ export async function runProofStage(
     });
   }
   return ok({ updates: { appProofStatus: res.value.status } });
-}
-
-function parseMergeRiskJson(raw: string): ProofMergeRisk | undefined {
-  try {
-    const p = JSON.parse(raw) as Partial<ProofMergeRisk>;
-    if (typeof p.probability === "number" && typeof p.verdict === "string") {
-      return {
-        probability: p.probability,
-        verdict: p.verdict === "block" ? "block" : p.verdict === "warn" ? "warn" : "pass",
-        model: typeof p.model === "string" ? p.model : "prior",
-        drivers: Array.isArray(p.drivers) ? p.drivers.map(String) : [],
-      };
-    }
-  } catch {
-    // ignore corrupt optional artifact
-  }
-  return undefined;
 }
 
 function buildPipelineMerkle(
@@ -193,40 +175,47 @@ async function loadPrContext(state: PipelineState, ctx: StageContext) {
 
 async function writeReceiptArtifacts(
   l: Awaited<ReturnType<typeof loadPrContext>>,
-  goal: string,
+  state: PipelineState,
   commitSha: string,
   receipt: ProofReceipt,
   ctx: StageContext,
-): Promise<string> {
+): Promise<{ readonly blueprintMd: string; readonly blockReason?: string }> {
   const write = (p: string, c: string) => ctx.ports.artifacts.write(p, c);
   await write(`${l.artDir}/proof-receipt.json`, JSON.stringify(receipt, null, 2));
   const pcc = evaluatePipelinePcc({ commitSha, diff: l.diff, receipt, artifacts: l.pccArtifacts });
   await write(`${l.artDir}/pcc-bundle.json`, JSON.stringify(pcc.bundle, null, 2));
   await write(`${l.artDir}/pcc-report.json`, JSON.stringify(pcc.report, null, 2));
   ctx.emit(`  PCC: ${pcc.report.verdict} (${pcc.report.passedCount}/${pcc.report.totalGates})`);
-  if (pcc.blueprintMarkdown)
+  if (pcc.blueprintMarkdown) {
     await write(`${l.artDir}/review-blueprint.md`, `${pcc.blueprintMarkdown}\n`);
-  const planMd = l.planRes.ok ? (l.planRes.value ?? "") : "";
-  await writeV8PipelineArtifacts(
-    l.artDir,
-    { runId: receipt.runId, commitSha, goal, planMd, diff: l.diff, receipt, pccReport: pcc.report },
+  }
+  const v12 = await writeFrontierStageArtifacts(
+    {
+      artDir: l.artDir,
+      runId: receipt.runId,
+      commitSha,
+      goal: state.goal,
+      issueBody: state.issueBody,
+      planMd: l.planRes.ok ? (l.planRes.value ?? "") : "",
+      diff: l.diff,
+      testsPassed: state.testsPassed,
+      receipt,
+      pccReport: pcc.report,
+    },
     write,
     ctx.emit,
   );
-  await writeV9PipelineArtifacts(
-    l.artDir,
-    { runId: receipt.runId, commitSha, diff: l.diff, receipt },
-    write,
-    ctx.emit,
-  );
-  return pcc.blueprintMarkdown ?? "";
+  return {
+    blueprintMd: pcc.blueprintMarkdown ?? "",
+    ...(v12.blockReason ? { blockReason: v12.blockReason } : {}),
+  };
 }
 
 async function buildReceiptAndPrBody(
   state: PipelineState,
   branch: string,
   ctx: StageContext,
-): Promise<string> {
+): Promise<{ readonly body: string; readonly blockReason?: string }> {
   const l = await loadPrContext(state, ctx);
   const team = resolveTeamPlan(state, ctx);
   const verdict = l.reviewRes.ok ? parseReviewVerdict(l.reviewRes.value) : null;
@@ -244,17 +233,19 @@ async function buildReceiptAndPrBody(
     formalProof: l.formalRes.ok ? parseFormalProofArtifact(l.formalRes.value) : undefined,
     ctx,
   });
-  const blueprintMd = await writeReceiptArtifacts(l, state.goal, commitSha, receipt, ctx);
+  const art = await writeReceiptArtifacts(l, state, commitSha, receipt, ctx);
+  const planSummary = l.planRes.ok ? l.planRes.value.split("\n").slice(0, 12).join("\n") : "";
   const body = renderPrBodyWithProof({
     goal: state.goal,
     issueNumber: state.issueNumber,
-    planSummary: l.planRes.ok ? l.planRes.value.split("\n").slice(0, 12).join("\n") : "",
+    planSummary,
     teamPlan: team,
     receipt,
     reviewSummary: verdict?.summary ?? "Review completed.",
     appProofSection: l.proofRes.ok ? l.proofRes.value : "",
   });
-  return blueprintMd ? `${body}\n\n${blueprintMd}\n` : body;
+  const fullBody = art.blueprintMd ? `${body}\n\n${art.blueprintMd}\n` : body;
+  return art.blockReason ? { body: fullBody, blockReason: art.blockReason } : { body: fullBody };
 }
 
 export async function runPr(
@@ -269,7 +260,10 @@ export async function runPr(
   }
   const cur = await ctx.ports.git.currentBranch(ctx.repoRoot);
   const branch = curr.branch || (cur.ok ? cur.value : "main");
-  const body = await buildReceiptAndPrBody(curr, branch, ctx);
+  const { body, blockReason } = await buildReceiptAndPrBody(curr, branch, ctx);
+  if (blockReason && !ctx.opts.skipGates) {
+    return err({ kind: "failed", message: blockReason });
+  }
   if (ctx.opts.noGithub) {
     ctx.emit("  GitHub disabled (--no-github) — proof receipt written, skipping PR creation");
     return ok({ updates: { appProofStatus: curr.appProofStatus } });
