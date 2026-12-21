@@ -615,7 +615,7 @@ Most commands are bash. The dashboard server and the commands routed through `ru
 | `scripts/sw-docs.sh` | 627 | Documentation Keeper |
 | `scripts/sw-fleet-discover.sh` | 551 | discover — Auto-Discovery from GitHub Orgs |
 | `scripts/sw-intelligence.sh` | 1419 | AI-Powered Analysis & Decision Engine |
-| `scripts/sw-loop.sh` | 2660 | Continuous agent loop harness for Claude Code |
+| `scripts/sw-loop.sh` | 2617 | Continuous agent loop harness for Claude Code |
 | `scripts/sw-memory.sh` | 2245 | Persistent Learning & Context System |
 | `scripts/sw-patrol-meta.sh` | 748 | patrol-meta.sh — Shipwright Self-Improvement Patrol |
 | `scripts/sw-pipeline-composer.sh` | 445 | Dynamic Pipeline Composition |
@@ -662,7 +662,6 @@ Most commands are bash. The dashboard server and the commands routed through `ru
 | `scripts/sw-adversarial-review-test.sh` | Automated test suite |
 | `scripts/sw-architecture-enforcer-test.sh` | Automated test suite |
 | `scripts/sw-auto-recovery-test.sh` | Automated test suite |
-| `scripts/sw-autoresearch-e2e-test.sh` | Automated test suite |
 | `scripts/sw-budget-chaos-test.sh` | Automated test suite |
 | `scripts/sw-chaos-test.sh` | Automated test suite |
 | `scripts/sw-checkpoint-test.sh` | Automated test suite |
@@ -751,13 +750,9 @@ Most commands are bash. The dashboard server and the commands routed through `ru
 | `scripts/sw-pipeline-trust-boundaries-test.sh` | Automated test suite |
 | `scripts/sw-pipeline-vitals-test.sh` | Automated test suite |
 | `scripts/sw-policy-e2e-test.sh` | Automated test suite |
-| `scripts/sw-policy-learner-test.sh` | Automated test suite |
 | `scripts/sw-predictive-test.sh` | Automated test suite |
-| `scripts/sw-process-reward-test.sh` | Automated test suite |
 | `scripts/sw-quality-profile-test.sh` | Automated test suite |
 | `scripts/sw-review-rerun-test.sh` | Automated test suite |
-| `scripts/sw-reward-aggregator-test.sh` | Automated test suite |
-| `scripts/sw-rl-optimizer-test.sh` | Automated test suite |
 | `scripts/sw-scope-enforcement-test.sh` | Automated test suite |
 | `scripts/sw-self-optimize-test.sh` | Automated test suite |
 | `scripts/sw-server-api-test.sh` | Automated test suite |
