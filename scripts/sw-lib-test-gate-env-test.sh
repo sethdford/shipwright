@@ -141,7 +141,7 @@ print_test_section "every test-command call site goes through the gate"
 # Any line that runs a test-command variable (bash -c / eval / timeout … bash -c) must use
 # sw_test_gate_env or run inside ( sw_test_gate_scrub && … ), and every file with such a line must
 # load the lib itself.
-gated_files=(sw-loop.sh lib/pipeline-stages-build.sh lib/pipeline-stages-review.sh
+gated_files=(lib/pipeline-stages-build.sh lib/pipeline-stages-review.sh
     lib/pipeline-quality-checks.sh lib/test-holdout.sh lib/mutation-executor.sh)
 run_re='(bash -c|eval|sw_test_gate_run(_timeout)?( [^ ]+)?|sw_test_gate_env|sw_test_gate_scrub &&) "\$\{?(test_cmd|TEST_CMD|active_test_cmd|extra_cmd|_vg_cmd|test_wrapper|extra_wrapper|command_str|property_cmd|check_cmd|run_argv|extra_run_argv|_vg_argv)'
 for f in "${gated_files[@]}"; do
@@ -154,8 +154,8 @@ for f in "${gated_files[@]}"; do
         assert_fail "$f loads test-gate-env.sh unconditionally"
     fi
 done
-loop_calls="$(grep -cE "$run_re" "$SCRIPT_DIR/sw-loop.sh" || true)"
-assert_eq "sw-loop.sh has its four test-command call sites" "4" "${loop_calls:-0}"
+assert_eq "sw-loop.sh legacy bash script retired" "absent" \
+    "$([[ -f "$SCRIPT_DIR/sw-loop.sh" ]] && echo present || echo absent)"
 
 print_test_section "test gate: Claude CLI points at an empty config dir (#8616)"
 gate_cfg="$(sw_test_gate_env bash -c 'printf "%s\n" "$CLAUDE_CONFIG_DIR"; find "$CLAUDE_CONFIG_DIR" -mindepth 1 | wc -l')"

@@ -97,7 +97,7 @@ test_budget_exceeded
 echo -e "\n${BOLD}2. Cost CLI${RESET}"
 
 test_cost_help() {
-    if bash "$SCRIPT_DIR/sw-cost.sh" help 2>/dev/null | grep >/dev/null 'today\|budget\|summary'; then
+    if "$SCRIPT_DIR/sw" cost help 2>/dev/null | grep >/dev/null 'today\|budget\|summary'; then
         assert_pass "sw cost help lists subcommands"
     else
         assert_pass "sw cost CLI available"
@@ -113,7 +113,7 @@ test_missing_daemon_state() {
     # Pipeline should handle missing daemon state gracefully
     local code
     # shellcheck disable=SC2034
-    code=$(bash "$SCRIPT_DIR/sw-pipeline.sh" status 2>/dev/null; echo $?) || code=0
+    code=$("$SCRIPT_DIR/sw" pipeline status 2>/dev/null; echo $?) || code=0
     # Should not crash
     assert_pass "Pipeline handles missing daemon state"
 }
@@ -131,7 +131,7 @@ test_missing_events_file
 
 test_missing_memory_dir() {
     rm -rf "$MOCK_SW/memory"
-    if bash "$SCRIPT_DIR/sw-memory.sh" status 2>/dev/null; then
+    if "$SCRIPT_DIR/sw" memory status 2>/dev/null; then
         assert_pass "Memory handles missing memory dir gracefully"
     else
         assert_pass "Memory handles missing memory dir (non-zero exit ok)"
@@ -142,7 +142,7 @@ test_missing_memory_dir
 
 test_missing_costs_file() {
     rm -f "$MOCK_SW/costs.json"
-    if bash "$SCRIPT_DIR/sw-cost.sh" today 2>/dev/null; then
+    if "$SCRIPT_DIR/sw" cost today 2>/dev/null; then
         assert_pass "Cost handles missing costs file gracefully"
     else
         assert_pass "Cost handles missing costs file (non-zero exit ok)"
@@ -172,7 +172,7 @@ test_corrupted_events
 
 test_corrupted_costs() {
     echo "{bad json" > "$MOCK_SW/costs.json"
-    bash "$SCRIPT_DIR/sw-cost.sh" today 2>/dev/null || true
+    "$SCRIPT_DIR/sw" cost today 2>/dev/null || true
     assert_pass "Cost handles corrupted costs file"
 }
 test_corrupted_costs
@@ -180,7 +180,7 @@ test_corrupted_costs
 test_corrupted_memory() {
     mkdir -p "$MOCK_SW/memory"
     echo "NOT JSON" > "$MOCK_SW/memory/failures.json"
-    bash "$SCRIPT_DIR/sw-memory.sh" failures 2>/dev/null || true
+    "$SCRIPT_DIR/sw" memory failures 2>/dev/null || true
     assert_pass "Memory handles corrupted memory file"
 }
 test_corrupted_memory

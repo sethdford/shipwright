@@ -114,27 +114,10 @@ assert_eq "agent-exec sends --effort xhigh through unchanged" "0" \
     "$(run_exec "$REPO_ROOT/scripts/lib/agent-exec.sh" "$CMD_WORD" -p hi --model opus --effort xhigh)"
 effort_val="$(argv_of | sed -n '/^--effort$/{n;p;}')"
 assert_eq "claude receives --effort xhigh" "xhigh" "$effort_val"
-loop_repo="$TEST_TEMP_DIR/loop-repo"
-mkdir -p "$loop_repo" && (cd "$loop_repo" && git init -q && git -c user.name=t -c user.email=t@example.invalid commit -q --allow-empty -m init)
-rm -f "$rec.argv"
-( cd "$loop_repo" && PATH="$bin:/usr/bin:/bin:/usr/sbin:/sbin" HOME="$TEST_TEMP_DIR/home" \
-    perl -e 'alarm 25; exec @ARGV' bash "$REPO_ROOT/scripts/sw-loop.sh" --effort xhigh "Add a README" ) >"$TEST_TEMP_DIR/loop-out.txt" 2>&1 || true
-loop_effort="$(tr '\0' '\n' < "$rec.argv" 2>/dev/null | sed -n '/^--effort$/{n;p;}' | head -1)"
-assert_eq "sw loop --effort xhigh reaches the mocked claude" "xhigh" "$loop_effort"
-assert_eq "sw loop does not reject xhigh" "no" "$(grep -q -- '--effort must be' "$TEST_TEMP_DIR/loop-out.txt" && echo yes || echo no)"
-
-# ─── Learner gate, behaviourally: extract the real function and call it ─────
-print_test_section "learned routing: select_audit_model is off by default (behavioural)"
-audit_fn="$TEST_TEMP_DIR/select_audit_model.sh"
-awk '/^select_audit_model\(\) \{/{p=1} p{print} p&&/^}/{exit}' "$REPO_ROOT/scripts/sw-loop.sh" > "$audit_fn"
-mkdir -p "$TEST_TEMP_DIR/home/.shipwright/optimization"
-echo '{"haiku_success_rate": 10}' > "$TEST_TEMP_DIR/home/.shipwright/optimization/audit-tuning.json"
-audit_model() {
-    env "$@" HOME="$TEST_TEMP_DIR/home" bash -c '_smart_model() { echo haiku; }; source "$1"; source "$2"; select_audit_model' _ \
-        "$REPO_ROOT/scripts/lib/models.sh" "$audit_fn"
-}
-assert_eq "with a low success rate, select_audit_model stays deterministic (haiku)" "haiku" "$(audit_model)"
-assert_eq "legacy SW_LEGACY_MODEL_ROUTING=true is retired and has no effect" "haiku" "$(audit_model SW_LEGACY_MODEL_ROUTING=true)"
+assert_eq "sw-loop.sh legacy bash script retired" "absent" \
+    "$([[ -f "$REPO_ROOT/scripts/sw-loop.sh" ]] && echo present || echo absent)"
+loop_help="$("$REPO_ROOT/scripts/sw" loop --help 2>&1 || true)"
+assert_contains "TS sw loop --help exposes --effort" "$loop_help" "--effort"
 
 # ─── Pipeline start validation ────────────────────────────────────────────────
 print_test_section "pipeline start: --model, --fallback-model and SW_MODEL_* are checked before any stage"

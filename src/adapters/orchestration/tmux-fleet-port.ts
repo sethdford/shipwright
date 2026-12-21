@@ -159,8 +159,7 @@ export class TmuxFleetPort implements FleetPort {
     repoPath: string,
     daemonConfigPath: string,
   ): Promise<void> {
-    const daemonBin =
-      findInPath("sw-daemon.sh", this.env.PATH) ?? join(this.repoRoot, "scripts", "sw-daemon.sh");
+    const swBin = findInPath("shipwright", this.env.PATH) ?? join(this.repoRoot, "scripts", "sw");
     await this.runner.run({
       argv: [
         "tmux",
@@ -168,7 +167,7 @@ export class TmuxFleetPort implements FleetPort {
         "-d",
         "-s",
         sessionName,
-        `cd '${repoPath}' && '${daemonBin}' start --config ${daemonConfigPath}`,
+        `cd '${repoPath}' && '${swBin}' daemon start --config '${daemonConfigPath}'`,
       ],
       env: this.childEnv,
       timeoutMs: 10_000,

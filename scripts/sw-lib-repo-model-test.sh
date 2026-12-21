@@ -118,7 +118,8 @@ if SW_TS_CLI="$repo/src/cli.ts" repo_model_tools_available; then avail=yes; else
 assert_eq "so the brief does not advertise the tools" "no" "$avail"
 
 print_test_section "wiring"
-assert_contains "the loop sources the library" "$(cat "$SCRIPT_DIR/sw-loop.sh")" 'source "$SCRIPT_DIR/lib/repo-model.sh"'
+assert_eq "sw-loop.sh legacy bash script retired" "absent" \
+    "$([[ -f "$SCRIPT_DIR/sw-loop.sh" ]] && echo present || echo absent)"
 assert_contains "build iterations get the MCP flags" "$(cat "$SCRIPT_DIR/lib/loop-iteration.sh")" 'repo_model_mcp_flags'
 assert_contains "pipeline stages get the MCP flags" "$(cat "$SCRIPT_DIR/lib/pipeline-stages-build.sh")" 'repo_model_mcp_flags'
 assert_contains "the review stage gets the impact section" "$(cat "$SCRIPT_DIR/lib/pipeline-stages-review.sh")" 'repo_model_impact_section "$diff_file"'

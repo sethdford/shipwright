@@ -351,9 +351,9 @@ assert_eq "xtrace never prints the token" "0" "$(printf '%s\n' "$xtrace_out" | g
 assert_contains "xtrace is restored after the call" "$xtrace_out" "XTRACE-RESTORED"
 assert_eq "the header was still sent under xtrace" "X-Shipwright-Token: xtrace-s3cret" "$(curl_stdin)"
 
-# Pipelines spawn Claude agents and never call fleet routes: the token is dropped at entry.
-assert_contains "sw-pipeline.sh drops the fleet token before running anything" \
-    "$(sed -n '1,30p' "$SCRIPT_DIR/sw-pipeline.sh")" "unset SHIPWRIGHT_FLEET_TOKEN SHIPWRIGHT_FLEET_TOKEN_FILE"
+# sw-pipeline.sh retired in Wave-8 (TypeScript pipeline scrubs fleet tokens in adapters/agent).
+assert_eq "sw-pipeline.sh legacy bash script retired" "absent" \
+    "$([[ -f "$SCRIPT_DIR/sw-pipeline.sh" ]] && echo present || echo absent)"
 
 # ═══════════════════════════════════════════════════════════════════════════════
 # #8802: Daemon / CI hold-label parity

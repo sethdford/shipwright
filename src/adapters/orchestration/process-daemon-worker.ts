@@ -19,7 +19,9 @@ interface RunningHandle {
 
 function buildPipelineArgv(scriptDir: string, spec: SpawnPipelineSpec): string[] {
   const swBin = join(scriptDir, "sw");
-  const entry = existsSync(swBin) ? [swBin, "pipeline"] : [join(scriptDir, "sw-pipeline.sh")];
+  const entry = existsSync(swBin)
+    ? [swBin, "pipeline"]
+    : [process.execPath, join(scriptDir, "..", "src", "cli.ts"), "pipeline"];
   return [
     ...entry,
     "start",
@@ -35,7 +37,7 @@ function buildPipelineArgv(scriptDir: string, spec: SpawnPipelineSpec): string[]
   ];
 }
 
-/** Spawns isolated git worktrees and `sw-pipeline.sh` child workers for `shipwright daemon`. */
+/** Spawns isolated git worktrees and `shipwright pipeline` child workers for `shipwright daemon`. */
 export class ProcessDaemonWorker implements DaemonWorkerPort {
   private readonly handles = new Map<number, RunningHandle>();
 

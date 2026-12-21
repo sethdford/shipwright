@@ -92,14 +92,14 @@ async function createTmuxWindow(
 }
 
 async function readMemoryInjection(ws: WorkspaceStore): Promise<string> {
-  const candidates = [
-    ...(ws.env.TMPDIR ? [`${ws.env.TMPDIR}/scripts/sw-memory.sh`] : []),
-    `${ws.cwd}/scripts/sw-memory.sh`,
-    `${ws.cwd}/../scripts/sw-memory.sh`,
+  const swCandidates = [
+    ...(ws.env.TMPDIR ? [`${ws.env.TMPDIR}/scripts/sw`] : []),
+    `${ws.cwd}/scripts/sw`,
+    `${ws.cwd}/../scripts/sw`,
   ];
-  for (const script of candidates) {
-    if (await ws.exists(script)) {
-      const r = await ws.run(["bash", script, "inject", "build"], { timeoutMs: 3_000 });
+  for (const swBin of swCandidates) {
+    if (await ws.exists(swBin)) {
+      const r = await ws.run([swBin, "memory", "inject", "build"], { timeoutMs: 3_000 });
       if (r.exitCode === 0 && r.stdout.trim()) return r.stdout.trim();
     }
   }
