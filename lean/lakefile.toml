@@ -1,0 +1,6 @@
+name = "ShipwrightKernel"
+version = "0.1.0"
+defaultTargets = ["ShipwrightKernel"]
+
+[[lean_lib]]
+name = "ShipwrightKernel"

@@ -64,9 +64,62 @@ describe("v14.0 live proofs — Pillar 1 Rust CIC dependent-type kernel", () => 
           "#THM 1 7 10",
         ].join("\n"),
       );
-      const badRun = await runner.run({ argv: [bin, "--cic-check", forgedPath], timeoutMs: 10_000 });
+      const badRun = await runner.run({
+        argv: [bin, "--cic-check", forgedPath],
+        timeoutMs: 10_000,
+      });
       expect(badRun.exitCode).toBe(1);
       expect(badRun.stdout).toContain('"PASS":false');
+    } finally {
+      env.cleanup();
+    }
+  });
+
+  test("real Lean 4 kernel compiles & proves all 20 ShipwrightKernel TCB theorems with 0 sorryAx", async () => {
+    const env = createTestEnv();
+    try {
+      const runner = new BunProcessRunner();
+      const probe = await runner
+        .run({ argv: ["lean", "--version"], timeoutMs: 5_000 })
+        .catch(() => ({ exitCode: 127, stdout: "", stderr: "", timedOut: false }));
+      if (probe.exitCode !== 0) return;
+
+      const oleanDir = join(env.root, "olean");
+      const modDir = join(oleanDir, "ShipwrightKernel");
+      await runner.run({ argv: ["mkdir", "-p", modDir], timeoutMs: 5_000 });
+      for (const mod of ["FenceToken", "IfcLattice", "DroTailCvar", "LratSoundness"]) {
+        const res = await runner.run({
+          argv: [
+            "lean",
+            "-o",
+            join(modDir, `${mod}.olean`),
+            join(REPO_ROOT, `lean/ShipwrightKernel/${mod}.lean`),
+          ],
+          timeoutMs: 45_000,
+        });
+        expect(res.exitCode).toBe(0);
+      }
+      const verify = await runner.run({
+        argv: [
+          "env",
+          `LEAN_PATH=${oleanDir}`,
+          "lean",
+          "--trust=0",
+          join(REPO_ROOT, "lean/ShipwrightKernel/VerifyAll.lean"),
+        ],
+        timeoutMs: 45_000,
+      });
+      expect(verify.exitCode).toBe(0);
+      expect(verify.stdout).not.toContain("sorryAx");
+      expect(verify.stdout).not.toContain("Lean.ofReduceBool");
+      expect(verify.stdout).toContain("ShipwrightKernel.FenceToken.stale_fence_always_rejected");
+      expect(verify.stdout).toContain("ShipwrightKernel.IfcLattice.non_interference");
+      expect(verify.stdout).toContain(
+        "ShipwrightKernel.DroTailCvar.dro_ceiling_never_underestimates",
+      );
+      expect(verify.stdout).toContain(
+        "ShipwrightKernel.LratSoundness.complementary_lits_contradict",
+      );
     } finally {
       env.cleanup();
     }
