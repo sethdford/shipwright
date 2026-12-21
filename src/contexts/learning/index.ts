@@ -21,6 +21,7 @@ export {
   type SelfPlayDeps,
   type SelfPlayIO,
 } from "./application/self-play";
+export * from "./application/workflow-crystallizer-cli";
 export {
   type ConsumptionRecord,
   computeDiscoveryConfidence,
@@ -147,4 +148,5 @@ export {
 export * from "./domain/rule-evolve";
 export * from "./domain/self-play";
 export * from "./domain/socratic-trace-compiler";
+export * from "./domain/workflow-crystallizer";
 export type { CaptureInputs, MemoryCliPort, RepoIdentity } from "./ports";
