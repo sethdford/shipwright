@@ -4,10 +4,12 @@
  * Grounded in: arXiv:2611.16289 (Nov 2026) — "Eliciting and Mitigating Specification Satisficing
  * in Coding Agents".
  *
- * Detects when a candidate patch merely satisfices (passes literal examples or happy-path tests)
- * while omitting implicit engineering obligations (idempotency, partial-failure rollback,
- * concurrency/race safety, boundary/empty/overflow checks, backwards compatibility, error codes)
- * or hardcoding example values. Pure F1 (zero I/O).
+ * Adversarially hardened pure F1:
+ *  - Strips single-line (`//`, `#`) and block (`/* ... *\/`) comments before checking obligation
+ *    guards so comment-spoofing (`// idempotency rollback fence`) CANNOT bypass detection.
+ *  - Checks 7 implicit obligations (idempotency, partial-failure rollback, concurrency fencing,
+ *    boundary/empty/overflow, unicode/encoding, error contracts, backwards compatibility) plus
+ *    both string-literal and numeric-magic-example overfitting.
  */
 
 export type ImplicitObligationKind =
@@ -15,6 +17,7 @@ export type ImplicitObligationKind =
   | "partial_failure_rollback"
   | "concurrency_race"
   | "boundary_empty_overflow"
+  | "unicode_encoding"
   | "error_contract"
   | "backwards_compat"
   | "example_overfitting";
@@ -84,9 +87,19 @@ const OBLIGATION_RULES: readonly ObligationRule[] = [
       "Pass 0, -1, NaN, Infinity, and empty array []: does the function fail closed cleanly?",
   },
   {
+    kind: "unicode_encoding",
+    triggerRe: /\b(unicode|utf-?8|i18n|slug|sanitize|filename|encoding|normaliz)/i,
+    satisfiedRe: /\b(normalize\(|TextEncoder|TextDecoder|encodeURI|decodeURI|codePointAt|NFC|NFKC)/,
+    severity: "warn",
+    message:
+      "Text/encoding requirement lacks visible Unicode normalization or UTF-8 boundary handling.",
+    challenge:
+      "Supply combining diacritics (e.g. e\\u0301 vs \\u00e9), emoji surrogate pairs, and null bytes: does behavior stay consistent?",
+  },
+  {
     kind: "error_contract",
     triggerRe: /\b(api|endpoint|cli|handler|parse|validate|auth|token)\b/i,
-    satisfiedRe: /\b(err\(|throw new|exitCode|status:\s*4\d\d|return\s+false|invalid|denied)\b/i,
+    satisfiedRe: /\b(err\(|throw new|exitCode|status:\s*4\d\d|return\s+false|invalid|denied)/i,
     severity: "warn",
     message: "Boundary handler does not expose a structured failure/error contract.",
     challenge:
@@ -95,7 +108,7 @@ const OBLIGATION_RULES: readonly ObligationRule[] = [
   {
     kind: "backwards_compat",
     triggerRe: /\b(schema|rename|deprecate|v\d+|migration|protocol|format)\b/i,
-    satisfiedRe: /\b(fallback|legacy|compat|alias|default|version|migrate)\b/i,
+    satisfiedRe: /\b(fallback|legacy|compat|alias|default|version|migrate)/i,
     severity: "warn",
     message:
       "Schema/protocol change lacks visible backwards-compatibility or version migration path.",
@@ -105,53 +118,70 @@ const OBLIGATION_RULES: readonly ObligationRule[] = [
 ];
 
 function extractAddedLines(diffText: string): string {
-  return diffText
-    .split(/\r?\n/)
+  const lines = diffText.split(/\r?\n/);
+  const hasDiffMarkers = lines.some((l) => l.startsWith("+++") || l.startsWith("@@"));
+  if (!hasDiffMarkers) return diffText;
+  return lines
     .filter((l) => l.startsWith("+") && !l.startsWith("+++"))
     .map((l) => l.slice(1))
     .join("\n");
 }
 
-function detectExampleOverfitting(specText: string, addedCode: string): SatisficingFinding | null {
-  const literals = [...specText.matchAll(/["'`]([a-zA-Z0-9_:/.-]{6,40})["'`]/g)]
+/** Strips block (`/* ... *\/`), line (`//`), and hash (`#`) comments so comments cannot spoof guards. */
+export function stripCodeComments(code: string): string {
+  return code
+    .replace(/\/\*[\s\S]*?\*\//g, " ")
+    .replace(/(^|[^:])\/\/.*$/gm, "$1 ")
+    .replace(/^\s*#.*$/gm, " ");
+}
+
+function countOverfitHits(specText: string, codeNoComments: string): number {
+  const strLiterals = [...specText.matchAll(/["'`]([a-zA-Z0-9_:/.-]{6,40})["'`]/g)]
     .map((m) => m[1] ?? "")
     .filter((s) => !/^(https?:|application\/|utf-?8|string|number|boolean)$/i.test(s));
-  const uniqueLiterals = [...new Set(literals)];
-  let hardcodedHits = 0;
-  for (const lit of uniqueLiterals) {
+  let hits = 0;
+  for (const lit of new Set(strLiterals)) {
     const escaped = lit.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
-    if (new RegExp(`===\\s*["'\`]${escaped}["'\`]`).test(addedCode)) {
-      hardcodedHits++;
-    }
+    if (new RegExp(`===\\s*["'\`]${escaped}["'\`]`).test(codeNoComments)) hits++;
   }
-  if (hardcodedHits >= 2) {
-    return {
-      kind: "example_overfitting",
-      severity: "block",
-      message: `Patch hardcodes ${hardcodedHits} literal example strings from the specification in equality checks.`,
-      counterfactualChallenge:
-        "Replace every example value in the spec with fresh unseen inputs: does the implementation still hold?",
-    };
+  const numLiterals = [...specText.matchAll(/\b(\d{4,9})\b/g)].map((m) => m[1] ?? "");
+  for (const num of new Set(numLiterals)) {
+    if (new RegExp(`===\\s*${num}\\b`).test(codeNoComments)) hits++;
   }
-  return null;
+  return hits;
+}
+
+function detectExampleOverfitting(
+  specText: string,
+  codeNoComments: string,
+): SatisficingFinding | null {
+  const hardcodedHits = countOverfitHits(specText, codeNoComments);
+  if (hardcodedHits < 2) return null;
+  return {
+    kind: "example_overfitting",
+    severity: "block",
+    message: `Patch hardcodes ${hardcodedHits} literal example values from the specification in equality checks.`,
+    counterfactualChallenge:
+      "Replace every example value in the spec with fresh unseen inputs: does the implementation still hold?",
+  };
 }
 
 /**
  * Evaluates a specification and candidate diff for specification satisficing (arXiv:2611.16289).
- * Returns `SATISFICING_BLOCKED` on blocking implicit-obligation gaps or example overfitting.
+ * Strips comments before scanning so adversarial comment-spoofing cannot bypass obligations.
  */
 export function detectSpecSatisficing(
   specText: string,
   diffText: string,
 ): SatisficingChallengeReport {
-  const added = extractAddedLines(diffText) || diffText;
+  const executableCode = stripCodeComments(extractAddedLines(diffText));
   const findings: SatisficingFinding[] = [];
   const checked: ImplicitObligationKind[] = [];
 
   for (const rule of OBLIGATION_RULES) {
     if (!rule.triggerRe.test(specText)) continue;
     checked.push(rule.kind);
-    if (!rule.satisfiedRe.test(added)) {
+    if (!rule.satisfiedRe.test(executableCode)) {
       findings.push({
         kind: rule.kind,
         severity: rule.severity,
@@ -162,7 +192,7 @@ export function detectSpecSatisficing(
   }
 
   checked.push("example_overfitting");
-  const overfit = detectExampleOverfitting(specText, added);
+  const overfit = detectExampleOverfitting(specText, executableCode);
   if (overfit) findings.push(overfit);
 
   const blockers = findings.filter((f) => f.severity === "block").length;
@@ -171,11 +201,5 @@ export function detectSpecSatisficing(
   const verdict =
     blockers > 0 ? "SATISFICING_BLOCKED" : warns > 0 ? "SATISFICING_RISK" : "SOUND_CONTRACT";
 
-  return {
-    schema: "satisficing-1",
-    verdict,
-    score,
-    obligationsChecked: checked,
-    findings,
-  };
+  return { schema: "satisficing-1", verdict, score, obligationsChecked: checked, findings };
 }

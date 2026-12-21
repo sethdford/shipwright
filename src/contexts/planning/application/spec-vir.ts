@@ -1,6 +1,6 @@
 /**
  * Pillar 1 (v12.0, ADR-0037): F2 application handlers for `shipwright spec vir` and
- * `shipwright spec challenge`.
+ * `shipwright spec challenge`, supporting live `git diff HEAD` and v12 telemetry persistence.
  */
 import type { WorkspaceStore } from "../../../shared/kernel/ports";
 import { parseZ3SpecOutput } from "../domain/spec-compiler";
@@ -38,6 +38,23 @@ const DEMO_SATISFICING_DIFF = [
 function flagValue(args: readonly string[], flag: string): string {
   const idx = args.indexOf(flag);
   return idx >= 0 && args[idx + 1] ? (args[idx + 1] ?? "") : "";
+}
+
+async function bumpV12Telemetry(ws: WorkspaceStore, field: string, delta = 1): Promise<void> {
+  if (!ws.home || delta <= 0) return;
+  const path = `${ws.home}/.shipwright/v12-telemetry.json`;
+  const raw = await ws.readText(path).catch(() => null);
+  let cur: Record<string, unknown> = {};
+  try {
+    if (raw) cur = JSON.parse(raw) as Record<string, unknown>;
+  } catch {
+    cur = {};
+  }
+  const prev =
+    typeof cur[field] === "number" && Number.isFinite(cur[field]) ? (cur[field] as number) : 0;
+  cur[field] = prev + delta;
+  cur.lastUpdatedAt = new Date().toISOString();
+  await ws.writeText(path, `${JSON.stringify(cur, null, 2)}\n`).catch(() => {});
 }
 
 async function runLiveZ3Vir(
@@ -97,11 +114,10 @@ export async function runSpecVir(
   }
   const bundle = lowerVirAllTargets(text, demo ? "DemoContract" : "SpecContract");
   const z3 = await runLiveZ3Vir(ws, bundle.smt2);
-  if (json) {
-    io.out(`${JSON.stringify({ ...bundle, z3 }, null, 2)}\n`);
-  } else {
-    io.out(renderVirHuman(bundle, target, z3));
-  }
+  await bumpV12Telemetry(ws, "virDocumentsCompiled", 1);
+  io.out(
+    json ? `${JSON.stringify({ ...bundle, z3 }, null, 2)}\n` : renderVirHuman(bundle, target, z3),
+  );
   return z3.sat ? 0 : 2;
 }
 
@@ -116,6 +132,22 @@ function renderChallengeHuman(report: SatisficingChallengeReport): string {
   return `${lines.join("\n")}\n`;
 }
 
+async function resolveChallengeDiff(
+  ws: WorkspaceStore,
+  diffFile: string,
+  demo: boolean,
+): Promise<string> {
+  if (demo) return DEMO_SATISFICING_DIFF;
+  if (diffFile) return (await ws.readText(diffFile)) ?? "";
+  const r = await ws.run(["git", "diff", "HEAD"], { timeoutMs: 10_000 }).catch(() => ({
+    exitCode: 1,
+    stdout: "",
+    stderr: "",
+    timedOut: false,
+  }));
+  return r.exitCode === 0 ? r.stdout : "";
+}
+
 export async function runSpecChallenge(
   args: readonly string[],
   ws: WorkspaceStore,
@@ -126,14 +158,17 @@ export async function runSpecChallenge(
   const demo = args.includes("--demo");
   const json = args.includes("--json");
   const specText = demo ? DEMO_CHALLENGE_SPEC : specFile ? await ws.readText(specFile) : null;
-  const diffText = demo ? DEMO_SATISFICING_DIFF : diffFile ? await ws.readText(diffFile) : "";
   if (specText === null) {
     io.err(
-      "Usage: shipwright spec challenge --spec <spec.md> --diff <patch.diff> [--demo] [--json]\n",
+      "Usage: shipwright spec challenge --spec <spec.md> [--diff <patch.diff>] [--demo] [--json]\n",
     );
     return 1;
   }
-  const report = detectSpecSatisficing(specText, diffText ?? "");
+  const diffText = await resolveChallengeDiff(ws, diffFile, demo);
+  const report = detectSpecSatisficing(specText, diffText);
+  if (report.verdict === "SATISFICING_BLOCKED") {
+    await bumpV12Telemetry(ws, "satisficingBlocked", 1);
+  }
   io.out(json ? `${JSON.stringify(report, null, 2)}\n` : renderChallengeHuman(report));
   return report.verdict === "SATISFICING_BLOCKED" ? 2 : 0;
 }
