@@ -35,8 +35,20 @@ export type MutateGatesFlags = {
   readonly json: boolean;
 };
 
+export type ProbesEvalFlags = {
+  readonly sub: "probes";
+  readonly files: readonly string[];
+  readonly demo: boolean;
+  readonly json: boolean;
+};
+
 export type ParsedEvalFlags =
-  ScoreOrRatchetFlags | MineFlags | RunEvalFlags | AuditEvalFlags | MutateGatesFlags;
+  | ScoreOrRatchetFlags
+  | MineFlags
+  | RunEvalFlags
+  | AuditEvalFlags
+  | MutateGatesFlags
+  | ProbesEvalFlags;
 
 function parseBoundedInt(raw: string, flag: string, min: number, max: number): number | string {
   const n = Number(raw);
@@ -177,13 +189,25 @@ function parseMutateGatesFlags(rest: readonly string[]): MutateGatesFlags | stri
   return { sub: "mutate-gates", json };
 }
 
-/** Parses CLI flags for `shipwright eval <score|ratchet|mine|run|audit|mutate-gates>`. */
+function parseProbesFlags(rest: readonly string[]): ProbesEvalFlags | string {
+  const parsed = parseAuditFlags(rest);
+  if (typeof parsed === "string") return parsed;
+  return {
+    sub: "probes",
+    files: parsed.opts.files,
+    demo: Boolean(parsed.opts.demo),
+    json: parsed.json,
+  };
+}
+
+/** Parses CLI flags for `shipwright eval <score|ratchet|mine|run|audit|mutate-gates|probes>`. */
 export function parseEvalFlags(args: readonly string[]): ParsedEvalFlags | string {
   const [sub, ...rest] = args;
   if (sub === "mine") return parseMineFlags(rest);
   if (sub === "run") return parseRunFlags(rest);
   if (sub === "audit") return parseAuditFlags(rest);
   if (sub === "mutate-gates") return parseMutateGatesFlags(rest);
+  if (sub === "probes") return parseProbesFlags(rest);
   const files: Record<string, string> = {};
   let k = 3;
   let json = false;
@@ -204,7 +228,7 @@ export function parseEvalFlags(args: readonly string[]): ParsedEvalFlags | strin
     } else return `unknown option: ${flag}`;
   }
   if (sub !== "score" && sub !== "ratchet") {
-    return `expected score, ratchet, mine, run, audit, or mutate-gates, got: ${sub ?? "nothing"}`;
+    return `expected score, ratchet, mine, run, audit, mutate-gates, or probes, got: ${sub ?? "nothing"}`;
   }
   const need = sub === "score" ? ["results"] : ["incumbent", "candidate"];
   const missing = need.find((n) => files[n] === undefined);
