@@ -80,7 +80,7 @@
     "typecheck": "tsc -p tsconfig.json && tsc -p dashboard/tsconfig.server.json && tsc -p dashboard/tsconfig.json",
     "lint": "biome check src tools dashboard",
     "format": "biome check --write src tools dashboard",
-    "arch": "depcruise src --config .dependency-cruiser.cjs && depcruise dashboard --config .dependency-cruiser.dashboard.cjs && bun tools/arch/ast-scan.ts && ast-grep test --skip-snapshot-tests --include-off && bun tools/arch/size-ratchet.ts && bun tools/arch/f10-fence-check.ts && bun tools/arch/workflow-injection.ts && bun tools/arch/workflow-fail-closed.ts && bun tools/arch/test-isolation.ts && bun tools/arch/test-completion.ts && bun tools/arch/runtime-state.ts && bun tools/arch/bash-feature-ratchet.ts",
+    "arch": "depcruise src --config .dependency-cruiser.cjs && depcruise dashboard --config .dependency-cruiser.dashboard.cjs && bun tools/arch/ast-scan.ts && ast-grep test --skip-snapshot-tests --include-off && bun tools/arch/size-ratchet.ts && bun tools/arch/f10-fence-check.ts && bun tools/arch/workflow-injection.ts && bun tools/arch/workflow-fail-closed.ts && bun tools/arch/test-isolation.ts && bun tools/arch/test-completion.ts && bun tools/arch/runtime-state.ts && bun tools/arch/bash-feature-ratchet.ts && bun tools/arch/e2e-gate.ts",
     "test:ts": "bun test ./src/contexts ./src/cli ./src/shared ./src/main.test.ts ./src/shutdown.test.ts && bun test ./src/adapters && bun test ./src/testing ./tools",
     "docs:gen": "bun tools/docs/gen-cli-reference.ts && bun tools/docs/gen-dependency-graph.ts",
     "docs:check": "bun tools/docs/gen-cli-reference.ts --check && bun tools/docs/gen-dependency-graph.ts --check && bun tools/docs/check-adr-index.ts && bun tools/docs/check-switches.ts",

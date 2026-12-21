@@ -182,6 +182,7 @@ const ARCH_STEPS = [
   "bun tools/arch/test-completion.ts",
   "bun tools/arch/runtime-state.ts",
   "bun tools/arch/bash-feature-ratchet.ts",
+  "bun tools/arch/e2e-gate.ts",
 ];
 
 // A fix names an action. Extend the list when a new rule needs another verb.
