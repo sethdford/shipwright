@@ -3,10 +3,13 @@
  *
  * Wires Pillar 1 (Specification Satisficing Challenger) and Pillar 2 (Pre-Flight Verified
  * Assurance Envelopes + Purpose-Compiled IFC Non-Interference) directly into `runPr` BEFORE
- * `git push` / `createPullRequest`. Fails closed on:
- *   - `SATISFICING_BLOCKED` (hardcoded spec examples or missing blocking implicit obligations)
- *   - `DENY` Assurance Envelope (protected/escaping paths attempted)
- *   - `IFC` violation on `git_push` without deterministic endorsement
+ * `git push` / `createPullRequest` — NEVER bypassed by `--skip-gates` / `--headless` / `--ci`.
+ *
+ * Red-team hardened:
+ *  - Consumes untruncated `authoritativePaths` from `git diff --name-status -z` when available
+ *    (defeating 32 KB diff-truncation hiding) and fails closed if git diff inspection errored.
+ *  - Tracks diff header vs hunk state, parses C-quoted `diff --git` headers, `Binary files`,
+ *    `rename`/`copy` headers, and never double-strips `a/`/`b/` prefixes.
  */
 import {
   type AssuranceEnvelope,
@@ -30,6 +33,8 @@ export interface PipelineV12GateInput {
   readonly testsPassed: boolean;
   readonly reviewApproved: boolean;
   readonly receipt: ProofReceipt;
+  /** Untruncated changed-files list from git (`null` signals git diff failure -> fail closed). */
+  readonly authoritativePaths?: readonly string[] | null;
 }
 
 export interface PipelineV12GateResult {
@@ -41,9 +46,44 @@ export interface PipelineV12GateResult {
   readonly ifc: IfcFlowDecision;
 }
 
-function addHeaderPath(paths: Set<string>, raw: string): void {
-  const p = headerPath(raw);
-  if (p && p !== "/dev/null") paths.add(p);
+function unquoteGitToken(raw: string): string {
+  const s = raw.trim();
+  if (s.startsWith('"') && s.endsWith('"') && s.length >= 2) {
+    return s.slice(1, -1).replace(/\\(.)/g, "$1");
+  }
+  return s;
+}
+
+function addDiffToken(paths: Set<string>, raw: string, alreadyStripped = false): void {
+  const unquoted = unquoteGitToken(raw);
+  if (!unquoted || unquoted === "/dev/null") return;
+  const normalized = alreadyStripped ? unquoted : (headerPath(unquoted) ?? unquoted);
+  if (normalized && normalized !== "/dev/null") paths.add(normalized);
+}
+
+function parseGitHeaderLine(line: string, paths: Set<string>): boolean {
+  if (line.startsWith("diff --git ")) {
+    const rest = line.slice("diff --git ".length);
+    const m = /^("(?:\\.|[^"])+"|\S+)\s+("(?:\\.|[^"])+"|\S+)$/.exec(rest);
+    if (m?.[1]) addDiffToken(paths, m[1], false);
+    if (m?.[2]) addDiffToken(paths, m[2], false);
+    return true;
+  }
+  if (line.startsWith("Binary files ")) {
+    const m = /^Binary files ("(?:\\.|[^"])+"|\S+) and ("(?:\\.|[^"])+"|\S+) differ$/.exec(line);
+    if (m?.[1]) addDiffToken(paths, m[1], false);
+    if (m?.[2]) addDiffToken(paths, m[2], false);
+    return true;
+  }
+  if (/^(?:rename|copy) (?:from|to) /.test(line)) {
+    addDiffToken(paths, line.replace(/^(?:rename|copy) (?:from|to) /, ""), true);
+    return true;
+  }
+  if (line.startsWith("+++ ") || line.startsWith("--- ")) {
+    addDiffToken(paths, line.slice(4), false);
+    return true;
+  }
+  return false;
 }
 
 function parseDiffSummary(diff: string): {
@@ -52,20 +92,16 @@ function parseDiffSummary(diff: string): {
 } {
   const paths = new Set<string>();
   let loc = 0;
+  let inHunk = false;
   for (const line of diff.split(/\r?\n/)) {
-    if (line.startsWith("+++ ") || line.startsWith("--- ")) {
-      addHeaderPath(paths, line.slice(4));
-    } else if (line.startsWith("rename from ") || line.startsWith("rename to ")) {
-      addHeaderPath(paths, line.replace(/^rename (?:from|to) /, ""));
-    } else if (line.startsWith("diff --git ")) {
-      const m = /^diff --git a\/(.+?) b\/(.+)$/.exec(line);
-      if (m?.[1]) addHeaderPath(paths, m[1]);
-      if (m?.[2]) addHeaderPath(paths, m[2]);
-    } else if (
-      (line.startsWith("+") || line.startsWith("-")) &&
-      !line.startsWith("+++") &&
-      !line.startsWith("---")
-    ) {
+    if (line.startsWith("diff --git ")) {
+      inHunk = false;
+      parseGitHeaderLine(line, paths);
+    } else if (line.startsWith("@@ ")) {
+      inHunk = true;
+    } else if (!inHunk) {
+      parseGitHeaderLine(line, paths);
+    } else if (line.startsWith("+") || line.startsWith("-")) {
       loc += 1;
     }
   }
@@ -101,8 +137,12 @@ function resolveV12BlockReason(
   envelope: AssuranceEnvelope,
   satisficing: SatisficingChallengeReport,
   ifc: IfcFlowDecision,
-  hasDiff: boolean,
+  hasChanges: boolean,
+  gitError: boolean,
 ): string | undefined {
+  if (gitError) {
+    return "Assurance Envelope DENIED: failed to inspect authoritative git changed-files list.";
+  }
   if (envelope.ceiling === "DENY") {
     return `Assurance Envelope DENIED: ${envelope.reasons.join("; ")}`;
   }
@@ -113,7 +153,7 @@ function resolveV12BlockReason(
       .join("; ");
     return `Specification Satisficing BLOCKED: ${details}`;
   }
-  if (hasDiff && !ifc.allowed) {
+  if (hasChanges && !ifc.allowed) {
     return `Purpose-IFC DENIED (${ifc.ruleId}): ${ifc.reason}`;
   }
   return undefined;
@@ -121,9 +161,11 @@ function resolveV12BlockReason(
 
 /** Evaluates v12.0 pre-PR fail-closed gates (Satisficing + Assurance Envelope + Purpose-IFC). */
 export function evaluateV12PrePrGate(input: PipelineV12GateInput): PipelineV12GateResult {
-  const hasDiff = input.diff.trim().length > 0;
-  const { paths, loc } = parseDiffSummary(input.diff);
-  const satisficing = hasDiff
+  const gitError = input.authoritativePaths === null;
+  const { paths: diffPaths, loc } = parseDiffSummary(input.diff);
+  const allPaths = [...new Set([...diffPaths, ...(input.authoritativePaths ?? [])])];
+  const hasChanges = input.diff.trim().length > 0 || allPaths.length > 0;
+  const satisficing = input.diff.trim()
     ? detectSpecSatisficing(input.specText, input.diff)
     : {
         schema: "satisficing-1" as const,
@@ -132,14 +174,14 @@ export function evaluateV12PrePrGate(input: PipelineV12GateInput): PipelineV12Ga
         obligationsChecked: [],
         findings: [],
       };
-  const envelope = computeV12Envelope(input, paths, loc, satisficing.verdict);
+  const envelope = computeV12Envelope(input, allPaths, loc, satisficing.verdict);
   const baseDatum = { id: input.runId, source: "pipeline-diff", label: "derived" as const };
   const pushDatum =
     input.testsPassed && input.reviewApproved
       ? endorseDatum(baseDatum, `pcc:${input.receipt.digests?.receiptSha256 ?? input.runId}`)
       : baseDatum;
   const ifc = evaluateIfcFlow(DEFAULT_PURPOSE_POLICY, [pushDatum], "git_push");
-  const blockReason = resolveV12BlockReason(envelope, satisficing, ifc, hasDiff);
+  const blockReason = resolveV12BlockReason(envelope, satisficing, ifc, hasChanges, gitError);
   return {
     schema: "v12-gate-1",
     allowed: !blockReason,
@@ -172,6 +214,7 @@ export interface FrontierArtifactsInput {
   readonly issueBody?: string;
   readonly planMd: string;
   readonly diff: string;
+  readonly authoritativePaths?: readonly string[] | null;
   readonly testsPassed: boolean;
   readonly receipt: ProofReceipt;
   readonly pccReport: Parameters<typeof writeV8PipelineArtifacts>[1]["pccReport"];
@@ -183,36 +226,25 @@ export async function writeFrontierStageArtifacts(
   write: (path: string, content: string) => Promise<unknown>,
   emit: (line: string) => void,
 ): Promise<PipelineV12GateResult> {
+  const { artDir, runId, commitSha, goal, planMd, diff, receipt, pccReport } = input;
   await writeV8PipelineArtifacts(
-    input.artDir,
-    {
-      runId: input.runId,
-      commitSha: input.commitSha,
-      goal: input.goal,
-      planMd: input.planMd,
-      diff: input.diff,
-      receipt: input.receipt,
-      pccReport: input.pccReport,
-    },
+    artDir,
+    { runId, commitSha, goal, planMd, diff, receipt, pccReport },
     write,
     emit,
   );
-  await writeV9PipelineArtifacts(
-    input.artDir,
-    { runId: input.runId, commitSha: input.commitSha, diff: input.diff, receipt: input.receipt },
-    write,
-    emit,
-  );
-  const specText = [input.goal, input.issueBody, input.planMd].filter(Boolean).join("\n");
+  await writeV9PipelineArtifacts(artDir, { runId, commitSha, diff, receipt }, write, emit);
+  const specText = [goal, input.issueBody, planMd].filter(Boolean).join("\n");
   return writeV12PipelineArtifacts(
-    input.artDir,
+    artDir,
     {
-      runId: input.runId,
+      runId,
       specText,
-      diff: input.diff,
+      diff,
+      authoritativePaths: input.authoritativePaths,
       testsPassed: input.testsPassed,
-      reviewApproved: input.receipt.verification.reviewApproved,
-      receipt: input.receipt,
+      reviewApproved: receipt.verification.reviewApproved,
+      receipt,
     },
     write,
     emit,

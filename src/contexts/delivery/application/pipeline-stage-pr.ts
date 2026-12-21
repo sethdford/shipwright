@@ -147,22 +147,26 @@ function makeProofReceipt(input: ReceiptInputs): ProofReceipt {
 async function loadPrContext(state: PipelineState, ctx: StageContext) {
   const artDir = `${ctx.repoRoot}/.claude/pipeline-artifacts`;
   const read = (p: string) => ctx.ports.artifacts.read(p);
-  const [headRes, diff, planRes, reviewRes, proofRes, testRes, riskRes, formalRes, pccArtifacts] =
-    await Promise.all([
-      ctx.ports.git.headSha(ctx.repoRoot),
-      ctx.ports.git.diffText ? ctx.ports.git.diffText(ctx.repoRoot, state.baseBranch) : "",
-      read(`${artDir}/plan.md`),
-      read(`${artDir}/review.md`),
-      read(`${artDir}/proof-section.md`),
-      read(`${artDir}/test-results.log`),
-      read(`${artDir}/merge-risk.json`),
-      read(`${artDir}/formal-proof.json`),
-      loadPccArtifacts(artDir, read),
-    ]);
+  const { git } = ctx.ports;
+  const [headRes, diff, changedFiles, pccArtifacts] = await Promise.all([
+    git.headSha(ctx.repoRoot),
+    git.diffText ? git.diffText(ctx.repoRoot, state.baseBranch) : "",
+    git.changedFiles ? git.changedFiles(ctx.repoRoot, state.baseBranch) : undefined,
+    loadPccArtifacts(artDir, read),
+  ]);
+  const [planRes, reviewRes, proofRes, testRes, riskRes, formalRes] = await Promise.all([
+    read(`${artDir}/plan.md`),
+    read(`${artDir}/review.md`),
+    read(`${artDir}/proof-section.md`),
+    read(`${artDir}/test-results.log`),
+    read(`${artDir}/merge-risk.json`),
+    read(`${artDir}/formal-proof.json`),
+  ]);
   return {
     artDir,
     headRes,
     diff,
+    changedFiles,
     planRes,
     reviewRes,
     proofRes,
@@ -198,6 +202,7 @@ async function writeReceiptArtifacts(
       issueBody: state.issueBody,
       planMd: l.planRes.ok ? (l.planRes.value ?? "") : "",
       diff: l.diff,
+      authoritativePaths: l.changedFiles,
       testsPassed: state.testsPassed,
       receipt,
       pccReport: pcc.report,
@@ -261,7 +266,7 @@ export async function runPr(
   const cur = await ctx.ports.git.currentBranch(ctx.repoRoot);
   const branch = curr.branch || (cur.ok ? cur.value : "main");
   const { body, blockReason } = await buildReceiptAndPrBody(curr, branch, ctx);
-  if (blockReason && !ctx.opts.skipGates) {
+  if (blockReason) {
     return err({ kind: "failed", message: blockReason });
   }
   if (ctx.opts.noGithub) {

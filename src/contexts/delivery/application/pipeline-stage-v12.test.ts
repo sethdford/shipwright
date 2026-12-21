@@ -117,4 +117,47 @@ describe("Live Pipeline Pre-PR Fail-Closed v12 Gate (ADR-0037)", () => {
     expect(res.ifc.allowed).toBe(true);
     expect(res.ifc.effectiveLabel).toBe("verifier_endorsed");
   });
+
+  test("RED-TEAM C2: authoritativePaths catches protected file hidden beyond 32KB diff truncation and fails closed on null", () => {
+    const truncated = evaluateV12PrePrGate({
+      runId: "run-trunc",
+      specText: "Update docs.",
+      diff: "+++ b/a-docs.md\n+hello",
+      authoritativePaths: ["a-docs.md", "tools/arch/f10-fence-check.ts"],
+      testsPassed: true,
+      reviewApproved: true,
+      receipt: SAMPLE_RECEIPT,
+    });
+    expect(truncated.allowed).toBe(false);
+    expect(truncated.envelope.ceiling).toBe("DENY");
+
+    const gitErr = evaluateV12PrePrGate({
+      runId: "run-giterr",
+      specText: "Update docs.",
+      diff: "",
+      authoritativePaths: null,
+      testsPassed: true,
+      reviewApproved: true,
+      receipt: SAMPLE_RECEIPT,
+    });
+    expect(gitErr.allowed).toBe(false);
+    expect(gitErr.blockReason).toContain("authoritative git changed-files");
+  });
+
+  test("RED-TEAM H3: catches C-quoted binary workflow diff without ---/+++ headers", () => {
+    const res = evaluateV12PrePrGate({
+      runId: "run-bin",
+      specText: "Add asset.",
+      diff: [
+        'diff --git "a/.github/workflows/ci\\303\\251.yml" "b/.github/workflows/ci\\303\\251.yml"',
+        "new file mode 100644",
+        'Binary files /dev/null and "b/.github/workflows/ci\\303\\251.yml" differ',
+      ].join("\n"),
+      testsPassed: true,
+      reviewApproved: true,
+      receipt: SAMPLE_RECEIPT,
+    });
+    expect(res.allowed).toBe(false);
+    expect(res.envelope.ceiling).toBe("DENY");
+  });
 });

@@ -76,6 +76,34 @@ export class GitPipelineOps implements PipelineGitPort {
     return r.exitCode === 0 ? r.stdout.slice(0, MAX_DIFF_CHARS) : "";
   }
 
+  async changedFiles(cwd: string, baseBranch: string): Promise<readonly string[] | null> {
+    const r = await this.git(cwd, [
+      "-c",
+      "core.quotepath=false",
+      "diff",
+      "--name-status",
+      "-z",
+      `${baseBranch}...HEAD`,
+    ]);
+    if (r.exitCode !== 0) return null;
+    const tokens = r.stdout.split("\0");
+    const paths = new Set<string>();
+    for (let i = 0; i < tokens.length; i++) {
+      const status = tokens[i];
+      if (!status) continue;
+      if (status.startsWith("R") || status.startsWith("C")) {
+        const from = tokens[++i];
+        const to = tokens[++i];
+        if (from) paths.add(from);
+        if (to) paths.add(to);
+      } else {
+        const p = tokens[++i];
+        if (p) paths.add(p);
+      }
+    }
+    return [...paths];
+  }
+
   async detectTestCmd(cwd: string): Promise<string> {
     const pkgPath = join(cwd, "package.json");
     if (existsSync(pkgPath)) {

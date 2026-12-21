@@ -24,6 +24,10 @@ export interface V12LiveTelemetry {
   readonly causalDiagnoses: number;
   readonly crdtConflictsCaught: number;
   readonly offlineReplaysDeterministic: number;
+  readonly topologiesSelected: number;
+  readonly homogenizationReseeds: number;
+  readonly ouroborosCycles: number;
+  readonly ouroborosPromoted: number;
   readonly ouroborosKernelBlocks: number;
   readonly lastUpdatedAt: string | null;
 }
@@ -125,14 +129,16 @@ function resolveVersion(): string {
   } catch {
     // fallback
   }
-  return "12.0.0";
+  return "12.1.0";
 }
 
 function readJsonObj(filePath: string): Record<string, unknown> {
   try {
     if (!existsSync(filePath)) return {};
     const parsed = JSON.parse(readFileSync(filePath, "utf8")) as unknown;
-    return parsed && typeof parsed === "object" ? (parsed as Record<string, unknown>) : {};
+    return parsed && typeof parsed === "object" && !Array.isArray(parsed)
+      ? (parsed as Record<string, unknown>)
+      : {};
   } catch {
     return {};
   }
@@ -148,6 +154,10 @@ function loadV12Telemetry(home?: string): V12LiveTelemetry {
       causalDiagnoses: 0,
       crdtConflictsCaught: 0,
       offlineReplaysDeterministic: 0,
+      topologiesSelected: 0,
+      homogenizationReseeds: 0,
+      ouroborosCycles: 0,
+      ouroborosPromoted: 0,
       ouroborosKernelBlocks: 0,
       lastUpdatedAt: null,
     };
@@ -163,7 +173,11 @@ function loadV12Telemetry(home?: string): V12LiveTelemetry {
     causalDiagnoses: num("causalDiagnoses"),
     crdtConflictsCaught: num("crdtConflictsCaught"),
     offlineReplaysDeterministic: num("offlineReplaysDeterministic"),
-    ouroborosKernelBlocks: num("ouroborosKernelBlocks"),
+    topologiesSelected: num("topologiesSelected"),
+    homogenizationReseeds: num("homogenizationReseeds"),
+    ouroborosCycles: num("ouroborosCycles"),
+    ouroborosPromoted: num("ouroborosPromoted"),
+    ouroborosKernelBlocks: num("ouroborosKernelBlocks") || num("ouroborosKernelBlocked"),
     lastUpdatedAt: typeof raw.lastUpdatedAt === "string" ? raw.lastUpdatedAt : null,
   };
 }

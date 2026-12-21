@@ -5,11 +5,12 @@
  * in Coding Agents".
  *
  * Adversarially hardened pure F1:
- *  - Strips single-line (`//`, `#`) and block (`/* ... *\/`) comments before checking obligation
- *    guards so comment-spoofing (`// idempotency rollback fence`) CANNOT bypass detection.
- *  - Checks 7 implicit obligations (idempotency, partial-failure rollback, concurrency fencing,
- *    boundary/empty/overflow, unicode/encoding, error contracts, backwards compatibility) plus
- *    both string-literal and numeric-magic-example overfitting.
+ *  - Single-pass lexer tracks string/template literals and comments (`//`, `/* *\/`, `#`) so:
+ *    - Comment-spoofing (`// idempotency`, `label:// idempotency`, `return 1 # rollback`) fails.
+ *    - String-literal spoofing (`const _ = "idempotency rollback fence"`) fails.
+ *    - Fake string-embedded `/*` / `*\/` delimiters cannot hide hardcoded example checks.
+ *  - Checks 7 implicit obligations plus string/numeric example overfitting across `===`, `==`,
+ *    Yoda comparisons, `case <lit>:`, and `.includes(<lit>)`.
  */
 
 export type ImplicitObligationKind =
@@ -79,7 +80,7 @@ const OBLIGATION_RULES: readonly ObligationRule[] = [
     kind: "boundary_empty_overflow",
     triggerRe: /\b(parse|limit|budget|quota|count|pagination|index|slice|timeout|amount)\b/i,
     satisfiedRe:
-      /\b(isFinite|NaN|<= 0|< 0|=== 0|length === 0|Math\.max|Math\.min|clamp|Number\.isInteger)\b/,
+      /(?:(?:\b(?:isFinite|NaN|length\s*===\s*0|Math\.max|Math\.min|clamp|Number\.isInteger)\b)|(?:<=|<|===)\s*0\b)/,
     severity: "warn",
     message:
       "Numeric/collection logic has no visible guard for 0, negative, NaN, empty, or overflow inputs.",
@@ -127,12 +128,76 @@ function extractAddedLines(diffText: string): string {
     .join("\n");
 }
 
-/** Strips block (`/* ... *\/`), line (`//`), and hash (`#`) comments so comments cannot spoof guards. */
+function consumeQuoted(code: string, start: number, quote: string): number {
+  let i = start + 1;
+  while (i < code.length) {
+    if (code[i] === "\\") {
+      i += 2;
+      continue;
+    }
+    if (code[i] === quote) return i + 1;
+    i += 1;
+  }
+  return code.length;
+}
+
+/**
+ * Single-pass lexer stripping comments (`//`, `/* *\/`, `#`) while properly respecting string
+ * and template literals. Also returns a string-contents-erased view so string-literal spoofing
+ * (`const _ = "idempotency rollback fence"`) cannot satisfy executable obligation guards.
+ */
+function lexExecutableViews(code: string): {
+  readonly noComments: string;
+  readonly noCommentsOrStrings: string;
+} {
+  let noComments = "";
+  let noStrings = "";
+  let i = 0;
+  while (i < code.length) {
+    const ch = code[i] ?? "";
+    const next = code[i + 1] ?? "";
+    if (ch === "'" || ch === '"' || ch === "`") {
+      const end = consumeQuoted(code, i, ch);
+      noComments += code.slice(i, end);
+      noStrings += `${ch}${ch}`;
+      i = end;
+    } else if (ch === "/" && next === "/") {
+      while (i < code.length && code[i] !== "\n") i += 1;
+      noComments += " ";
+      noStrings += " ";
+    } else if (ch === "/" && next === "*") {
+      i += 2;
+      while (i < code.length && !(code[i] === "*" && code[i + 1] === "/")) i += 1;
+      i = Math.min(code.length, i + 2);
+      noComments += " ";
+      noStrings += " ";
+    } else if (ch === "#") {
+      while (i < code.length && code[i] !== "\n") i += 1;
+      noComments += " ";
+      noStrings += " ";
+    } else {
+      noComments += ch;
+      noStrings += ch;
+      i += 1;
+    }
+  }
+  return { noComments, noCommentsOrStrings: noStrings };
+}
+
+/** Strips block (`/* *\/`), line (`//`), and hash (`#`) comments while preserving string literals. */
 export function stripCodeComments(code: string): string {
-  return code
-    .replace(/\/\*[\s\S]*?\*\//g, " ")
-    .replace(/(^|[^:])\/\/.*$/gm, "$1 ")
-    .replace(/^\s*#.*$/gm, " ");
+  return lexExecutableViews(code).noComments;
+}
+
+function matchesHardcodedLiteral(code: string, escaped: string, quoted: boolean): boolean {
+  const token = quoted ? `["'\`]${escaped}["'\`]` : `\\b${escaped}\\b`;
+  const patterns = [
+    new RegExp(`={2,3}\\s*${token}`),
+    new RegExp(`${token}\\s*={2,3}`),
+    new RegExp(`\\bcase\\s+${token}\\s*:`),
+    new RegExp(`\\.includes\\(\\s*${token}\\s*\\)`),
+  ];
+  return patterns.some((re) => re.test(code));
 }
 
 function countOverfitHits(specText: string, codeNoComments: string): number {
@@ -142,11 +207,11 @@ function countOverfitHits(specText: string, codeNoComments: string): number {
   let hits = 0;
   for (const lit of new Set(strLiterals)) {
     const escaped = lit.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
-    if (new RegExp(`===\\s*["'\`]${escaped}["'\`]`).test(codeNoComments)) hits++;
+    if (matchesHardcodedLiteral(codeNoComments, escaped, true)) hits++;
   }
   const numLiterals = [...specText.matchAll(/\b(\d{4,9})\b/g)].map((m) => m[1] ?? "");
   for (const num of new Set(numLiterals)) {
-    if (new RegExp(`===\\s*${num}\\b`).test(codeNoComments)) hits++;
+    if (matchesHardcodedLiteral(codeNoComments, num, false)) hits++;
   }
   return hits;
 }
@@ -168,20 +233,21 @@ function detectExampleOverfitting(
 
 /**
  * Evaluates a specification and candidate diff for specification satisficing (arXiv:2611.16289).
- * Strips comments before scanning so adversarial comment-spoofing cannot bypass obligations.
+ * Strips comments and string contents for obligation scanning so comment- and string-spoofing
+ * cannot bypass detection, while inspecting string/numeric literals for example overfitting.
  */
 export function detectSpecSatisficing(
   specText: string,
   diffText: string,
 ): SatisficingChallengeReport {
-  const executableCode = stripCodeComments(extractAddedLines(diffText));
+  const { noComments, noCommentsOrStrings } = lexExecutableViews(extractAddedLines(diffText));
   const findings: SatisficingFinding[] = [];
   const checked: ImplicitObligationKind[] = [];
 
   for (const rule of OBLIGATION_RULES) {
     if (!rule.triggerRe.test(specText)) continue;
     checked.push(rule.kind);
-    if (!rule.satisfiedRe.test(executableCode)) {
+    if (!rule.satisfiedRe.test(noCommentsOrStrings)) {
       findings.push({
         kind: rule.kind,
         severity: rule.severity,
@@ -192,7 +258,7 @@ export function detectSpecSatisficing(
   }
 
   checked.push("example_overfitting");
-  const overfit = detectExampleOverfitting(specText, executableCode);
+  const overfit = detectExampleOverfitting(specText, noComments);
   if (overfit) findings.push(overfit);
 
   const blockers = findings.filter((f) => f.severity === "block").length;

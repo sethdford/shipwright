@@ -81,6 +81,8 @@ export interface PipelineGitPort {
   detectTestCmd(cwd: string): Promise<string>;
   diffStat(cwd: string, baseBranch: string): Promise<string>;
   diffText?(cwd: string, baseBranch: string): Promise<string>;
+  /** Untruncated list of all paths touched between baseBranch and HEAD (null on git error). */
+  changedFiles?(cwd: string, baseBranch: string): Promise<readonly string[] | null>;
 }
 
 /** ADR-0011 judged patch handoff: build loop runs in a disposable clone and crosses only as a judged patch. */

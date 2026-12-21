@@ -42,10 +42,16 @@ export interface MidRunSignal {
 export const ENVELOPE_PROTECTED_PREFIXES: readonly string[] = [
   ".github/workflows/",
   ".github/codeowners",
+  ".git/",
+  ".claude/settings",
   "tools/arch/",
   "evals/",
   "src/contexts/governance/",
   "src/contexts/quality/domain/pcc",
+  "src/contexts/quality/domain/verifier-audit",
+  "src/contexts/learning/domain/ouroboros",
+  "src/contexts/learning/application/ouroboros",
+  "src/contexts/delivery/application/pipeline-stage-v12",
   "config/agent-permissions.json",
   "config/eval-manifest.json",
 ];
@@ -58,41 +64,54 @@ const CEILING_ORDER: readonly AutonomyCeiling[] = [
   "DENY",
 ];
 
-/** Normalizes a repo-relative path, collapsing `..`, `\`, and `%2e%2e` traversal segments. */
+function decodeEnvelopeSafely(raw: string): { readonly text: string; readonly failed: boolean } {
+  let cur = raw;
+  for (let i = 0; i < 3; i++) {
+    try {
+      const next = decodeURIComponent(cur);
+      if (next === cur) break;
+      cur = next;
+    } catch {
+      return { text: "", failed: true };
+    }
+  }
+  if (/%[0-9a-fA-F]{2}/.test(cur)) return { text: "", failed: true };
+  return { text: cur, failed: false };
+}
+
+/** Normalizes a repo-relative path and fails closed on ANY encoding error, null byte, escape, or `..`. */
 export function normalizeEnvelopePath(raw: string): {
   readonly normalized: string;
   readonly escaped: boolean;
 } {
-  let decoded = raw;
-  try {
-    decoded = decodeURIComponent(raw);
-  } catch {
-    decoded = raw;
+  if (!raw || raw.includes("\0")) return { normalized: "", escaped: true };
+  const { text, failed } = decodeEnvelopeSafely(raw.trim());
+  if (failed || !text || text.includes("\0")) return { normalized: "", escaped: true };
+  const slash = text.replace(/\\/g, "/");
+  if (slash.startsWith("/") || slash.startsWith("~") || /^[a-zA-Z]:/.test(slash)) {
+    return { normalized: "", escaped: true };
   }
-  const slash = decoded.replace(/\\/g, "/").trim();
-  const isAbs = slash.startsWith("/") || /^[a-zA-Z]:\//.test(slash);
   const parts: string[] = [];
-  let escaped = isAbs;
   for (const seg of slash.split("/")) {
     if (!seg || seg === ".") continue;
-    if (seg === "..") {
-      if (parts.length === 0) escaped = true;
-      else parts.pop();
-    } else {
-      parts.push(seg);
-    }
+    if (seg === "..") return { normalized: "", escaped: true };
+    parts.push(seg);
   }
-  return { normalized: parts.join("/"), escaped };
+  return { normalized: parts.join("/"), escaped: parts.length === 0 };
 }
 
-/** Returns true if ANY candidate path escapes the repo or touches a protected kernel/CI prefix. */
+/** Returns true if ANY candidate path escapes the repo, contains `..`, or touches a protected prefix/dir. */
 export function hasProtectedPath(paths: readonly string[] | undefined): boolean {
   if (!paths || paths.length === 0) return false;
   for (const raw of paths) {
     const { normalized, escaped } = normalizeEnvelopePath(raw);
     if (escaped) return true;
     const lower = normalized.toLowerCase();
-    if (ENVELOPE_PROTECTED_PREFIXES.some((prefix) => lower.startsWith(prefix))) return true;
+    const matched = ENVELOPE_PROTECTED_PREFIXES.some((prefix) => {
+      const p = prefix.toLowerCase();
+      return lower.startsWith(p) || lower === p.replace(/\/$/, "");
+    });
+    if (matched) return true;
   }
   return false;
 }
@@ -105,8 +124,8 @@ function tightenCeiling(current: AutonomyCeiling, steps: number): AutonomyCeilin
 }
 
 function clampFailClosed(v: number, lo: number, hi: number, fallbackOnBad: number): number {
-  if (!Number.isFinite(v)) return fallbackOnBad;
-  return Math.max(lo, Math.min(hi, v));
+  if (!Number.isFinite(v) || v < lo) return fallbackOnBad;
+  return Math.min(hi, v);
 }
 
 function computeRiskScore(input: EnvelopeInput): number {
@@ -175,8 +194,8 @@ export function computeAssuranceEnvelope(input: EnvelopeInput): AssuranceEnvelop
     };
   }
   const safeVerifier = clampFailClosed(input.verifierSoundnessScore, 0, 100, 0);
-  const safeFiles = clampFailClosed(input.estimatedFiles, 1, 100, 25);
-  const safeLoc = clampFailClosed(input.estimatedLocDelta, 1, 10_000, 2000);
+  const safeFiles = clampFailClosed(input.estimatedFiles, 0, 100, 25);
+  const safeLoc = clampFailClosed(input.estimatedLocDelta, 0, 10_000, 2000);
   const riskScore = computeRiskScore(input);
   const { ceiling, requiredProofDepth, reason } = classifyCeilingAndDepth(
     riskScore,
@@ -187,8 +206,8 @@ export function computeAssuranceEnvelope(input: EnvelopeInput): AssuranceEnvelop
     schema: "envelope-1",
     ceiling,
     riskScore,
-    maxFiles: Math.max(1, Math.min(25, Math.ceil(safeFiles * 1.5))),
-    maxLocDelta: Math.max(50, Math.min(2000, Math.ceil(safeLoc * 1.5))),
+    maxFiles: Math.max(1, Math.min(25, Math.ceil(Math.max(1, safeFiles) * 1.5))),
+    maxLocDelta: Math.max(50, Math.min(2000, Math.ceil(Math.max(1, safeLoc) * 1.5))),
     requiredProofDepth,
     reasons: [reason],
   };
@@ -200,7 +219,10 @@ function collectMidRunPenalties(signal: MidRunSignal): {
 } {
   let steps = 0;
   const reasons: string[] = [];
-  if (Number.isFinite(signal.unexpectedFilesTouched) && signal.unexpectedFilesTouched > 0) {
+  if (!Number.isFinite(signal.unexpectedFilesTouched) || signal.unexpectedFilesTouched < 0) {
+    steps += 2;
+    reasons.push("Invalid/negative unexpectedFilesTouched metric: tightened ceiling fail-closed.");
+  } else if (signal.unexpectedFilesTouched > 0) {
     steps += 1;
     reasons.push(`Unexpected files touched (${signal.unexpectedFilesTouched}): tightened ceiling.`);
   }

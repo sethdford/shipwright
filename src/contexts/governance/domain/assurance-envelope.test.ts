@@ -114,4 +114,41 @@ describe("Pre-Flight Verified Assurance Envelopes — Adversarial Hardening (arX
   test("compiles QF_LIA soundness theorem", () => {
     expect(compileEnvelopeSoundnessSmt2()).toContain("(set-logic QF_LIA)");
   });
+
+  test("RED-TEAM H2: defeats double-encoding, malformed %, null bytes, protected dirs, and negative numbers", () => {
+    const bypasses = [
+      "%252e%252e/.github/workflows/ci.yml",
+      "a/%/%2e%2e/%2e%2e/.github/workflows/ci.yml",
+      ".github/workflows\0/ci.yml",
+      "~/.ssh/id_rsa",
+      "C:.github/workflows/ci.yml",
+      ".github/workflows",
+      "tools/arch",
+      "src/contexts/governance",
+      "src/contexts/learning/domain/ouroboros-evolver.ts",
+    ];
+    for (const p of bypasses) {
+      expect(
+        computeAssuranceEnvelope({
+          estimatedFiles: 1,
+          estimatedLocDelta: 10,
+          verifierSoundnessScore: 100,
+          historicalFailureRate: 0,
+          reversible: true,
+          touchesProtectedPaths: false,
+          candidatePaths: [p],
+        }).ceiling,
+      ).toBe("DENY");
+    }
+    const neg = computeAssuranceEnvelope({
+      estimatedFiles: -10,
+      estimatedLocDelta: -500,
+      verifierSoundnessScore: 95,
+      historicalFailureRate: -1,
+      reversible: true,
+      touchesProtectedPaths: false,
+    });
+    expect(neg.ceiling).not.toBe("AUTO_MERGE");
+    expect(neg.riskScore).toBeGreaterThanOrEqual(80);
+  });
 });
