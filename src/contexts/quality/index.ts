@@ -37,6 +37,7 @@ export {
   runHoldoutEval,
   runPairedHoldoutRatchet,
 } from "./application/holdout-harness";
+export * from "./application/lean-prover-cli";
 export { runMutate } from "./application/mutate";
 export { type OversightIO, type OversightPort, runOversight } from "./application/oversight";
 export {
@@ -155,6 +156,7 @@ export {
   type SwappedPair,
   swappedPositions,
 } from "./domain/judge-decorrelation";
+export * from "./domain/lean-prover";
 export * from "./domain/mutation";
 export { DEFAULT_LABELS, type LabelConfig } from "./domain/outcome-labels";
 export {

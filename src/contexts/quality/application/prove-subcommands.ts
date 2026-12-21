@@ -1,0 +1,22 @@
+/**
+ * Shipwright v13/v14 subcommand dispatcher for `shipwright prove <subcommand>`.
+ * Keeps `prove.ts` strictly within F7 file-size limits as formal backends expand.
+ */
+import type { WorkspaceStore } from "../../../shared/kernel/ports";
+import { runProveDualKernel } from "./dual-kernel-cli";
+import { runProveLean } from "./lean-prover-cli";
+
+export interface ProveSubcommandIO {
+  out(line: string): void;
+  err(line: string): void;
+}
+
+export async function dispatchProveSubcommand(
+  args: readonly string[],
+  ws: WorkspaceStore,
+  io: ProveSubcommandIO,
+): Promise<number | null> {
+  if (args[0] === "dual-kernel") return runProveDualKernel(args.slice(1), ws, io);
+  if (args[0] === "lean") return runProveLean(args.slice(1), ws, io);
+  return null;
+}

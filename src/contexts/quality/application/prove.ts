@@ -21,10 +21,9 @@ import {
   type RattleCertificate,
   type RattleRunVerdict,
 } from "../domain/rattle-prover";
-
-import { runProveDualKernel } from "./dual-kernel-cli";
 import { handleCveProveMode, handleSpecLockMode } from "./patch-guard";
 import { handlePolyglotProveMode, writeFormalCertSarif } from "./polyglot-prove";
+import { dispatchProveSubcommand } from "./prove-subcommands";
 import { runSynthesizedProof } from "./spec-synth";
 
 export interface ProveIO {
@@ -265,7 +264,8 @@ export async function runProve(
     io.out(HELP_TEXT);
     return 0;
   }
-  if (args[0] === "dual-kernel") return runProveDualKernel(args.slice(1), ws, io);
+  const sub = await dispatchProveSubcommand(args, ws, io);
+  if (sub !== null) return sub;
   const special = await dispatchProveSpecialMode(args, ws, io);
   if (special !== null) return special;
   const obligations = await loadObligations(args, ws, io);
