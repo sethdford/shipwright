@@ -1,4 +1,4 @@
-import { runLiveGateMutatorCli } from "../../contexts/delivery";
+import { runEvalProbesCli, runLiveGateMutatorCli } from "../../contexts/delivery";
 import {
   compareEval,
   mineRepoHoldout,
@@ -25,12 +25,13 @@ const usage = `USAGE
   shipwright eval run --manifest FILE --policy NAME [--split all|dev|holdout] [--limit N] [--k N] [--mode base|head] [--out FILE] [--json]
   shipwright eval audit (--files FILE1,FILE2 | --demo) [--json]
   shipwright eval mutate-gates [--json]
+  shipwright eval probes (--files FILE1,FILE2 | --demo) [--json]
 
 DESCRIPTION
   Scores eval runs, applies the paired ratchet rule (W2-13), mines historical bug-fix commits into
   a validated HoldoutManifest (W2-23, #8639), executes manifests in isolated git worktrees (W2-22),
-  audits verifier soundness (CVDP-Verified, v11.0), or injects 10 live red-team faults into
-  production gates to prove 100% kill rate and 0% FPR (Honesty Kit, v13.0).
+  audits verifier soundness (CVDP-Verified, v11.0), injects live red-team faults into production
+  gates (Honesty Kit, v13.0), or runs De Bruijn AST & dynamic semantic invariant probes (v13.0).
 
 OPTIONS
   --k N           Runs that must all pass, 1 to 10 (default 3 for score/ratchet, 1 for run)
@@ -145,10 +146,12 @@ export const evalCommand: Command = {
   name: "eval",
   aliases: [],
   summary:
-    "Score eval runs (pass^k), ratchet policies, mine/run holdouts, audit verifiers, or run live gate mutations",
+    "Score eval runs (pass^k), ratchet policies, mine/run holdouts, audit verifiers, mutate gates, or run AST probes",
   usage,
   async run(args, ctx) {
-    if (isHelpRequest(args, ["score", "ratchet", "mine", "run", "audit", "mutate-gates"])) {
+    if (
+      isHelpRequest(args, ["score", "ratchet", "mine", "run", "audit", "mutate-gates", "probes"])
+    ) {
       ctx.io.out(usage);
       return 0;
     }
@@ -159,6 +162,9 @@ export const evalCommand: Command = {
     if (flags.sub === "audit") return runAudit(flags, ctx);
     if (flags.sub === "mutate-gates") {
       return runLiveGateMutatorCli(flags.json ? ["--json"] : [], ctx.io, ctx.workspace());
+    }
+    if (flags.sub === "probes") {
+      return runEvalProbesCli(flags, ctx.io, ctx.workspace());
     }
     return runScoreOrRatchet(flags, ctx);
   },
