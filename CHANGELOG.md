@@ -7,6 +7,17 @@ Versioning follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ---
 
+## [11.1.0] — 2026-12-21
+
+Shipwright **11.1.0** completes the **100% Zero-Bash Command Migration** (`100/100 bash-deleted`, `56 ts-native` = **156 pure TypeScript CLI commands** across 11 DDD bounded contexts, **`0` remaining legacy bash command LOC**), removing **`34,976` lines** of legacy bash command scripts and parity test suites across Waves 7 & 8 ([#9106](https://github.com/sethdford/shipwright/pull/9106), [#9107](https://github.com/sethdford/shipwright/pull/9107)).
+
+### 100/100 Zero-Bash Retirement (Waves 7 & 8)
+- **Wave 7 (`90/100 bash-deleted`, `-11,979` LOC)** ([#9106](https://github.com/sethdford/shipwright/pull/9106)): retired `review-rerun`, `predict`, `vitals`, `optimize`, `triage`, `decompose`, `decide`, `strategic`, `context`, and `docs` (+ their 10 legacy parity suites); cut over `.github/workflows/review-remediation.yml` and `.github/workflows/shipwright-pipeline.yml` to TypeScript CLI.
+- **Wave 8 (`100/100 bash-deleted`, `-22,997` LOC)** ([#9107](https://github.com/sethdford/shipwright/pull/9107)): retired the final 10 legacy bash commands (`discovery`, `checkpoint`, `tracker`, `db`, `intelligence`, `memory`, `cost`, `daemon`, `pipeline`, `loop`) + their 10 legacy parity suites; cut over E2E smoke/system/integration tests and runtime adapters (`tmux-fleet-port.ts`, `process-daemon-worker.ts`, `upgrade.ts`, `session.ts`) to pure TypeScript + durable SQLite/Postgres storage.
+- **Zero Debt Baseline**: **0/0** Biome diagnostics across `1,655` files, **0** F1–F12 architecture violations across all 26 hard-error ast-grep rules, `port:check` pinned at `100/100 bash-deleted` / `0` remaining bash command LOC.
+
+---
+
 ## [11.0.0] — 2026-12-21
 
 Shipwright **11.0.0** advances from SE 3.0 into a **Self-Compiling, Verifier-Audited Autonomous Software Factory** (`ADR-0036`), shipping five late-December 2026 engines: **CVDP-Verified Verifier Soundness Auditing** (`shipwright eval audit`), **Neuro-Symbolic Workflow Crystallization & Drift-Guarded Exact Execution** (`shipwright optimize crystallize`), **Repo2Skill-Evo Silent Skill-Rot Detection** (`shipwright rules audit-skills`), **Agentic Symbolic Path Exploration with Live Z3 Witness Synthesis**, and **Cross-Attempt Shared-Blackboard Parallel Teams**.

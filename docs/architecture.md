@@ -1,8 +1,9 @@
 # Architecture
 
-Shipwright v7.0 is a modular monolith in strict TypeScript on Bun (`src/`) organized into **11
-Clean Architecture / DDD bounded contexts**, with **100/100** legacy bash commands ported to
-TypeScript (`119` registered CLI commands, `0` remaining bash commands). Full migration design:
+Shipwright v11.1 is a **100% Zero-Bash** modular monolith in strict TypeScript on Bun (`src/`)
+organized into **11 Clean Architecture / DDD bounded contexts**, with **100/100** legacy bash
+commands ported and deleted (`100 bash-deleted`, `56 ts-native` = **156** registered TypeScript
+CLI commands, **0** remaining legacy bash command LOC). Full migration design:
 [the migration spec](superpowers/specs/2026-10-13-shipwright-ts-migration-design.md). Agent
 instructions: [AGENTS.md](../AGENTS.md).
 
@@ -42,7 +43,7 @@ the replacement. All 119 TypeScript CLI commands by context:
 | observability | `status`, `vitals`, `dora`, `activity`, `ps`, `logs`, `trace`, `otel`, `stream`, `replay`, `instrument`, `dashboard`, `mission-control`, `public-dashboard`, `roi` (ADR-0024), `otel-compile` (ADR-0025) |
 | teams         | `session`, `recruit`, `reaper`                                                                                                       |
 
-All eleven bounded contexts are **100% migrated to strict TypeScript** (**100/100** legacy bash commands ported — **71** parity-green, **29** legacy bash scripts deleted, **0** bash commands remaining — plus **48** TypeScript-native commands = **119** registered CLI commands), enforced by `bun run arch` with **zero baselined AST findings** across all **26/26** hard-error rules and **0** Biome diagnostics, tracked in [`docs/plans/port/progress.json`](plans/port/progress.json).
+All eleven bounded contexts are **100% migrated to strict TypeScript** (**100/100** legacy bash commands ported and deleted — **100** `bash-deleted`, **0** `parity-green`, **0** `bash`, **0** remaining legacy bash command LOC — plus **56** TypeScript-native commands = **156** registered CLI commands), enforced by `bun run arch` with **zero baselined AST findings** across all **26/26** hard-error rules and **0/0** Biome diagnostics, tracked in [`docs/plans/port/progress.json`](plans/port/progress.json).
 
 ## Layers and rules
 
