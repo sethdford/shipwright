@@ -602,7 +602,7 @@ Most commands are bash. The dashboard server and the commands routed through `ru
 <!-- AUTO:core-scripts -->
 | File | Lines | Purpose |
 | --- | ---: | --- |
-| `scripts/sw` | 489 | CLI router |
+| `scripts/sw` | 486 | CLI router |
 | `scripts/sw-architecture-enforcer.sh` | 320 | Living Architecture Model & Enforcer |
 | `scripts/sw-checkpoint.sh` | 604 | checkpoint.sh — Save and restore agent state mid-stage |
 | `scripts/sw-context.sh` | 607 | Context Engine for Pipeline Stages |
