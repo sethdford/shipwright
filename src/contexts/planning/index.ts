@@ -21,11 +21,13 @@ export { type PmIO, runPm } from "./application/pm";
 export { runSpecCheck, type SpecCheckIO } from "./application/spec-check";
 export * from "./application/spec-compile";
 export * from "./application/spec-probe-cli";
+export * from "./application/spec-repair-cli";
 export * from "./application/spec-vir";
 export { runStrategic, type StrategicIO } from "./application/strategic";
 export { runTriage, type TriageRunOutcome } from "./application/triage";
 export { extractBlocks, MANIFEST_LABEL, parseAnswer } from "./domain/agent-output";
 export * from "./domain/ai-lead";
+export * from "./domain/autospec-fix";
 export * from "./domain/claim-gate-b1-b8";
 export {
   analyzeCriticalPath,

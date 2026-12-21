@@ -22,6 +22,7 @@ export interface CegarSignals {
   readonly specContradictions?: readonly string[];
   readonly satisficingFindings?: readonly CegarSatisficingFinding[];
   readonly shadowDrifts?: readonly string[];
+  readonly autoSpecWitnesses?: readonly string[];
 }
 
 const MAX_ITEMS_PER_SECTION = 8;
@@ -52,7 +53,8 @@ export function buildCegarRepairDirective(signals: CegarSignals): string {
     (f) => `Line ${f.line} (\`${f.rule}\`): remove shortcut \`${trimSnippet(f.snippet)}\``,
   );
   const shadow = cap(signals.shadowDrifts).map((d) => trimSnippet(d));
-  const total = pcc.length + z3.length + spec.length + sat.length + shadow.length;
+  const autoSpec = cap(signals.autoSpecWitnesses).map((w) => trimSnippet(w));
+  const total = pcc.length + z3.length + spec.length + sat.length + shadow.length + autoSpec.length;
   if (total === 0) return "";
   const lines: string[] = [
     "## CEGAR Repair Directives (Mechanical Proof Feedback)",
@@ -63,5 +65,6 @@ export function buildCegarRepairDirective(signals: CegarSignals): string {
   appendSection(lines, "Formal Spec Contradictions", spec);
   appendSection(lines, "SatisFix Shortcut Violations", sat);
   appendSection(lines, "Shadow Twin Behavioral Drifts", shadow);
+  appendSection(lines, "AutoSpec-Fix Counterexample Witnesses", autoSpec);
   return lines.join("\n");
 }
