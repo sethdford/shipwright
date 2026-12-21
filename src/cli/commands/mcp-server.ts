@@ -1,15 +1,31 @@
-/** Thin CLI command for `shipwright mcp-server` (governed MCP JSON-RPC 2.0 server). */
+/** Thin CLI command for `shipwright mcp-server` (governed MCP JSON-RPC 2.0 server with TAP Reference Monitor). */
+import {
+  classifyMcpToolCall,
+  createMonitorState,
+  evaluateMonitorCall,
+} from "../../contexts/governance";
 import {
   handleShipwrightMcpRequest,
+  type McpToolGuard,
   type McpToolHandler,
   SHIPWRIGHT_MCP_TOOLS,
 } from "../../contexts/integrations";
 import type { Command } from "../command";
 import { buildShipwrightMcpHandlers } from "./mcp-handlers";
 
+function createMcpMonitorGuard(): McpToolGuard {
+  let state = createMonitorState();
+  return (name, args) => {
+    const decision = evaluateMonitorCall(state, classifyMcpToolCall(name, args));
+    state = decision.nextState;
+    return { allowed: decision.allowed, ruleId: decision.ruleId, reason: decision.reason };
+  };
+}
+
 async function serveStdio(
   handlers: Record<string, McpToolHandler>,
   stdio: { lines(): AsyncIterable<string>; write(line: string): void },
+  guard: McpToolGuard,
 ): Promise<number> {
   for await (const raw of stdio.lines()) {
     const line = raw.trim();
@@ -27,7 +43,7 @@ async function serveStdio(
       );
       continue;
     }
-    const res = await handleShipwrightMcpRequest(req, handlers);
+    const res = await handleShipwrightMcpRequest(req, handlers, SHIPWRIGHT_MCP_TOOLS, guard);
     stdio.write(JSON.stringify(res));
   }
   return 0;
@@ -45,11 +61,12 @@ export const mcpServerCommand: Command = {
     }
     if (args.includes("--describe")) {
       ctx.io.out(
-        `${JSON.stringify({ ready: true, protocol: "mcp-2025-03-26", count: SHIPWRIGHT_MCP_TOOLS.length, tools: SHIPWRIGHT_MCP_TOOLS.map((t) => t.name) })}\n`,
+        `${JSON.stringify({ ready: true, protocol: "mcp-2025-03-26", tapMonitor: true, count: SHIPWRIGHT_MCP_TOOLS.length, tools: SHIPWRIGHT_MCP_TOOLS.map((t) => t.name) })}\n`,
       );
       return 0;
     }
     const handlers = buildShipwrightMcpHandlers();
+    const guard = createMcpMonitorGuard();
     const onceIdx = args.indexOf("--once");
     if (onceIdx >= 0 && onceIdx + 1 < args.length) {
       let req: unknown;
@@ -59,10 +76,10 @@ export const mcpServerCommand: Command = {
         ctx.io.err("Invalid JSON passed to --once\n");
         return 2;
       }
-      const res = await handleShipwrightMcpRequest(req, handlers);
+      const res = await handleShipwrightMcpRequest(req, handlers, SHIPWRIGHT_MCP_TOOLS, guard);
       ctx.io.out(`${JSON.stringify(res)}\n`);
       return res.error ? 1 : 0;
     }
-    return serveStdio(handlers, ctx.stdio());
+    return serveStdio(handlers, ctx.stdio(), guard);
   },
 };
