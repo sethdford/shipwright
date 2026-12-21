@@ -223,13 +223,75 @@ function createDemoMockWorkspace(): WorkspaceStore {
           timedOut: false,
         };
       }
+      if (cmd === "prove" && argv[3] === "dual-kernel") {
+        return {
+          exitCode: 0,
+          stdout: JSON.stringify({ PASS: true, total: 15, tp: 9, tn: 6, fp: 0, fn: 0 }),
+          stderr: "",
+          timedOut: false,
+        };
+      }
+      if (cmd === "prove" && argv[3] === "lean") {
+        return {
+          exitCode: 0,
+          stdout: JSON.stringify({
+            passed: true,
+            audit: { theoremsAudited: 25, constructiveTheorems: 8 },
+          }),
+          stderr: "",
+          timedOut: false,
+        };
+      }
+      if (cmd === "prove" && argv[3] === "bitvec") {
+        return {
+          exitCode: 0,
+          stdout: JSON.stringify({
+            passed: true,
+            guardedAllSafe: true,
+            bitBlastLrat: { verified: true, stepsChecked: 28 },
+          }),
+          stderr: "",
+          timedOut: false,
+        };
+      }
+      if (cmd === "prove" && argv[3] === "binary") {
+        return {
+          exitCode: 0,
+          stdout: JSON.stringify({ passed: true, selfTest: { total: 7 } }),
+          stderr: "",
+          timedOut: false,
+        };
+      }
+      if (cmd === "guard" && argv[3] === "sandbox") {
+        return {
+          exitCode: 0,
+          stdout: JSON.stringify({
+            passed: true,
+            z3BpfProof: { proved: true, verdict: "PROVED_UNSAT", instructions: 46 },
+          }),
+          stderr: "",
+          timedOut: false,
+        };
+      }
+      if (cmd === "prove" && argv[3] === "tcb") {
+        return {
+          exitCode: 0,
+          stdout: JSON.stringify({
+            passed: true,
+            executedUnderSeccompSandbox: true,
+            attestation: { attested: true },
+          }),
+          stderr: "",
+          timedOut: false,
+        };
+      }
       return { exitCode: 1, stdout: "", stderr: "unexpected", timedOut: false };
     },
   };
 }
 
 describe("runDemo", () => {
-  it("runs all 22 v9.0 verification stages and emits valid JSON report", async () => {
+  it("runs all 28 v14.0 verification stages and emits valid JSON report", async () => {
     const out: string[] = [];
     const code = await runDemo(["--json"], createDemoMockWorkspace(), {
       out: (t) => out.push(t),
@@ -242,7 +304,7 @@ describe("runDemo", () => {
       totalCount: number;
     };
     expect(parsed.passed).toBe(true);
-    expect(parsed.passedCount).toBe(22);
-    expect(parsed.totalCount).toBe(22);
+    expect(parsed.passedCount).toBe(28);
+    expect(parsed.totalCount).toBe(28);
   });
 });

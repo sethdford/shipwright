@@ -10,6 +10,8 @@ import {
 } from "../domain/pcc-kernel";
 import { buildSarifLog } from "../domain/sarif";
 
+import { runProveTcb } from "./tcb-kernel-cli";
+
 export interface PccIO {
   readonly out: (line: string) => void;
   readonly err: (line: string) => void;
@@ -17,7 +19,7 @@ export interface PccIO {
 
 const HELP_TEXT = [
   "Usage:",
-  "  shipwright pcc verify --bundle <bundle.json> [--min-mutation 80] [--min-eq 100] [--sarif <out.sarif>] [--json]",
+  "  shipwright pcc verify --bundle <bundle.json> [--min-mutation 80] [--min-eq 100] [--machine-tcb] [--sarif <out.sarif>] [--json]",
   "  shipwright pcc init [--out <bundle.json>] [--commit <sha>] [--json]",
 ].join("\n");
 
@@ -29,6 +31,7 @@ interface PccArgs {
   readonly commitSha: string;
   readonly minMutation: number;
   readonly minEq: number;
+  readonly machineTcb: boolean;
   readonly json: boolean;
 }
 
@@ -40,6 +43,7 @@ function parsePccArgs(args: readonly string[]): PccArgs {
   let commitSha = "0000000000000000000000000000000000000000";
   let minMutation = 80;
   let minEq = 100;
+  let machineTcb = false;
   let json = false;
   for (let i = 1; i < args.length; i++) {
     const a = args[i] ?? "";
@@ -49,9 +53,10 @@ function parsePccArgs(args: readonly string[]): PccArgs {
     else if (a === "--commit" && args[i + 1]) commitSha = args[++i] ?? commitSha;
     else if (a === "--min-mutation" && args[i + 1]) minMutation = Number(args[++i] ?? "80");
     else if (a === "--min-eq" && args[i + 1]) minEq = Number(args[++i] ?? "100");
+    else if (a === "--machine-tcb") machineTcb = true;
     else if (a === "--json") json = true;
   }
-  return { sub, bundlePath, outPath, sarifPath, commitSha, minMutation, minEq, json };
+  return { sub, bundlePath, outPath, sarifPath, commitSha, minMutation, minEq, machineTcb, json };
 }
 
 function renderPccReport(r: PccReport): string {
@@ -123,6 +128,32 @@ async function writePccSarif(
   );
 }
 
+async function attachMachineTcbGate(report: PccReport, ws: WorkspaceStore): Promise<PccReport> {
+  const lines: string[] = [];
+  const code = await runProveTcb(["--json"], ws, { out: (l) => lines.push(l), err: () => {} });
+  let detail = "Native Rust TCB kernel + pre-exec ELF64 + seccomp-bpf failed (fail-closed).";
+  if (code === 0) {
+    try {
+      const parsed = JSON.parse(lines.join("\n")) as { attestation?: { reason?: string } };
+      detail = parsed.attestation?.reason ?? "Native Rust TCB cross-attested under seccomp-bpf.";
+    } catch {
+      detail = "Native Rust TCB passed under seccomp-bpf.";
+    }
+  }
+  const gate = { id: "G9_MACHINE_TCB" as const, passed: code === 0, detail };
+  const gates = [...report.gates, gate];
+  const passedCount = gates.filter((g) => g.passed).length;
+  const allOk = passedCount === gates.length;
+  return {
+    ...report,
+    gates,
+    passedCount,
+    totalGates: gates.length,
+    allowZeroHumanMerge: allOk,
+    verdict: allOk ? "ALLOW_ZERO_HUMAN_MERGE" : "REJECT_PROOF_FAILED",
+  };
+}
+
 export async function runPcc(
   args: readonly string[],
   ws: WorkspaceStore,
@@ -150,10 +181,11 @@ export async function runPcc(
     return 1;
   }
   const bundle = JSON.parse(raw) as PccBundle;
-  const report = verifyProofCarryingChange(bundle, {
+  const baseReport = verifyProofCarryingChange(bundle, {
     minMutationKillPct: opts.minMutation,
     minEquivalencePct: opts.minEq,
   });
+  const report = opts.machineTcb ? await attachMachineTcbGate(baseReport, ws) : baseReport;
   await persistPccTelemetry(ws, bundle, report);
   if (opts.sarifPath) await writePccSarif(ws, opts.sarifPath, opts.bundlePath, report);
   io.out(opts.json ? `${JSON.stringify(report, null, 2)}\n` : renderPccReport(report));
