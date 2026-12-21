@@ -243,6 +243,7 @@ sealed sandbox. Tooling: [`tools/port/`](../tools/port).
 - [0033 Shipwright v8.0 Beyond-Late-2026-Frontier: 4-Bucket Spec Faithfulness, PASAC 5-Layer BAS, SWE-Verifier, SGVR Clarity, SWE-EVO Campaigns, Socratic Rules & Hybrid PQ Receipts](adr/0033-shipwright-v8-beyond-2026-frontier.md)
 - [0034 Shipwright v9.0 Post-Late-2026-Frontier: SWE-Fuzz, HarnessTax Auto-Pruner, Anti-Inflation ExpGraph, Z3 Synthesized Runtime Guards, Counterfactual Credit + ToM-SWE & AlphaEvolve Equivalence](adr/0034-shipwright-v9-post-frontier-2027.md)
 - [0035 Shipwright v10.0 SE 3.0: TAP Formally Verified Reference Monitor, MemTrace Provenance Memory, Schwarz Obligation-Local Proof Repair, RuleEvolve CLI & Pre-Merge Semantic Conflict Verifier](adr/0035-shipwright-v10-se3-verified-reference-monitor.md)
+- [0036 Shipwright v11.0 Self-Compiling, Verifier-Audited Factory: CVDP-Verified Auditor, Neuro-Symbolic Workflow Crystallizer, Repo2Skill-Evo Skill-Rot Detector, Symbolic Path Explorer & Shared-Blackboard Teams](adr/0036-shipwright-v11-self-compiling-verifier-audited-factory.md)
 
 Generated reference: [`docs/reference/cli.md`](reference/cli.md) and
 [`docs/reference/dependency-graph.md`](reference/dependency-graph.md) (`bun run docs:gen`).

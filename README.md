@@ -12,7 +12,7 @@
 <p align="center">
   <a href="https://github.com/sethdford/shipwright/actions/workflows/ts-check.yml"><img src="https://github.com/sethdford/shipwright/actions/workflows/ts-check.yml/badge.svg" alt="TypeScript Check"></a>
   <a href="https://github.com/sethdford/shipwright/actions/workflows/m3-postgres-e2e.yml"><img src="https://github.com/sethdford/shipwright/actions/workflows/m3-postgres-e2e.yml/badge.svg" alt="M3 Postgres E2E"></a>
-  <img src="https://img.shields.io/badge/version-10.0.0-00d4ff?style=flat-square" alt="v10.0.0">
+  <img src="https://img.shields.io/badge/version-11.0.0-00d4ff?style=flat-square" alt="v11.0.0">
   <img src="https://img.shields.io/badge/runtime-TypeScript_%2B_Bun-00d4ff?style=flat-square" alt="TypeScript + Bun">
   <img src="https://img.shields.io/badge/architecture-11_DDD_Contexts-4ade80?style=flat-square" alt="11 DDD Contexts">
   <img src="https://img.shields.io/badge/Z3_theorems-6%2F6_proved-4ade80?style=flat-square" alt="Z3 6/6 Proved">
@@ -34,29 +34,29 @@
 
 ## Why Shipwright?
 
-Most AI coding tools stop at generating a diff and dumping it on a human reviewer. **Shipwright v10.0 (SE 3.0)** is a **Formally Mediated, Self-Verifying Autonomous Software Factory (ADR-0031–ADR-0035)** — combining a **TAP Formally Verified Tool-Call Reference Monitor** (live Z3 `unsat` soundness proof + MCP mediation), **MemTrace State-Consistent Provenance Memory** (hash-anchored stale-trace eviction in `runLoop`), **Schwarz Obligation-Local Proof Repair & Independent Z3 Witness Checker**, **RuleEvolve Eval-Ratcheted Self-Evolving Coding Rules** (`shipwright rules evolve`), and a **Pre-Merge Cross-Worker Semantic Merge-Conflict Verifier** on top of v9.x's Probe-and-Resume critic, Cheap AST Explorer + BATS scaling, closed-loop isolated worktree holdout eval (`shipwright eval mine` → `eval run` → `eval score`), SWE-Fuzz, HarnessTax auto-pruner, ExpGraph, Z3 runtime guard synthesis, `< 250`-LOC PCC merge kernel, and **Hybrid Post-Quantum Attestations (`hybrid_pq_v1`)**.
+Most AI coding tools stop at generating a diff and dumping it on a human reviewer. **Shipwright v11.0** is a **Self-Compiling, Verifier-Audited Autonomous Software Factory (ADR-0031–ADR-0036)** — combining **CVDP-Verified Verifier Soundness Auditing** (`shipwright eval audit`), **Neuro-Symbolic Workflow Crystallization** (`shipwright optimize crystallize` compiling recurring runs into 0-token playbooks with drift fallback), **Repo2Skill-Evo Silent Skill-Rot Detection** (`shipwright rules audit-skills`), **Agentic Symbolic Path Exploration** (live Z3 branch-witness test synthesis), and **Cross-Attempt Shared-Blackboard Parallel Teams** on top of v10.0's Z3-proved TAP Reference Monitor, MemTrace hash-anchored working memory, Schwarz independent witness repair, RuleEvolve CLI, cross-worker semantic merge verifier, `< 250`-LOC PCC merge kernel, and **Hybrid Post-Quantum Attestations (`hybrid_pq_v1`)**.
 
 ```text
 Intent / GitHub Issue / OTLP Alert
    │
    ▼
-[1. Clarity & Spec]  shipwright spec clarity|milestones|compile|diff|faithfulness (Z3 unsat-core + 4-bucket probes)
+[1. Clarity & Audit] shipwright eval audit (CVDP verifier soundness) · shipwright rules audit-skills · Z3 spec compile
    │
    ▼
-[2. TAP & MemTrace]  TAP Z3-proved MCP reference monitor · Probe-and-Resume + MemTrace hash-anchored working memory · BATS
+[2. Crystallize/TAP] 0-token crystallized playbooks (drift-gated) · TAP Z3-proved MCP monitor · MemTrace + Blackboard teams
    │
    ▼
-[3. 8-Gate Proof]    Z3 + Schwarz independent witness repair · shipwright fuzz · Semantic merge verifier · PatchGuard 10-CVE
+[3. 8-Gate Proof]    Z3 symbolic path explorer + Schwarz witness repair · SWE-Fuzz · Semantic merge verifier · PatchGuard 10-CVE
    │                 · SpecGuard Pro SARIF · ProofSquash blueprints · Shadow-Twin replay · SWE-EVO multi-PR ABI checks
    ▼
 [4. <250-LOC PCC]    shipwright pcc verify → ALLOW_ZERO_HUMAN_MERGE + ToM-SWE taste score + hybrid_pq_v1 receipt
    │
    ▼
-[5. Eval & Evolve]   shipwright eval mine|run|score|ratchet · shipwright rules evolve · ExpGraph · HarnessTax prune · SAGE
+[5. Eval & Evolve]   shipwright eval mine|run|score|ratchet · shipwright rules evolve · shipwright optimize crystallize
 ```
 
-> **Try it in 5 seconds (zero API keys):** run `shipwright demo` to watch live, non-mocked proofs execute locally, or invoke v10.0 engines directly (`shipwright rules evolve --demo --ratchet-accept --json`, `shipwright mcp-server --describe`, `shipwright eval mine --limit 5 --json`).
-> **Live Control Plane:** inspect `GET /api/frontier/v9` (plus `/api/frontier/v8` & `/api/frontier/v7`) on the dashboard for live telemetry across the factory (`ADR-0034–ADR-0035`).
+> **Try it in 5 seconds (zero API keys):** run `shipwright eval audit --demo`, `shipwright optimize crystallize --demo --emit-ts`, `shipwright rules audit-skills`, `shipwright rules evolve --demo --ratchet-accept --json`, or `shipwright demo`.
+> **Live Control Plane:** inspect `GET /api/frontier/v9` (plus `/api/frontier/v8` & `/api/frontier/v7`) on the dashboard for live telemetry across the factory (`ADR-0034–ADR-0036`).
 > **Dogfooded in production:** Shipwright builds itself on this repository. Label an issue `shipwright` and watch the [live autonomous pipeline](https://github.com/sethdford/shipwright/actions/workflows/shipwright-pipeline.yml) execute end-to-end.
 
 ---
@@ -150,7 +150,7 @@ dashboard/                  # Control Plane Studio UI + 14 modular route handler
 
 ---
 
-## What's New in v10.0.0
+## What's New in v11.0.0
 
 - **Probe-and-Resume Execution Critic + Run-Ledger Adversarial Rubric** — `LOOP_COMPLETE` candidates are probed inside a disposable S₀ + S_cand git worktree (`GitProbeForkAdapter`, `memoryRef: baseRef`) using anti-gaming invariants plus historical failure checks synthesized from the durable Run Ledger (`LedgerCriticRubricAdapter`); rejections resume the exact builder session (`--resume`, F9-validated) with concrete execution counterexamples, and silent `+0 insertions` turns receive explicit diagnostic nudges.
 - **Cheap AST Explorer + BATS + Trajectory-Informed Context Folding** — zero-LLM AST/import localization (`RepoModelLoopExplorer`) with a cheap read-only `haiku` fallback only when AST finds `< 2` files; live per-iteration `maxTurns`/`maxBudgetUsd`/`effort` scaling (`bats-budget.ts`); and bounded O(1) folded working memory (`context-folding.ts`) preventing context rot across multi-iteration loops.
