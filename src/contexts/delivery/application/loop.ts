@@ -17,6 +17,7 @@ import {
   createLoopFrontierState,
   initializeLoopExplorer,
   type LoopFrontierState,
+  readIterationGitSnapshot,
   recordIterationSignals,
   verifyCandidateWithProbeCritic,
 } from "./loop-frontier";
@@ -152,14 +153,10 @@ async function finishIteration(
 ): Promise<LoopRunState> {
   ctx.recentLogs.push(iter.outputText);
   ctx.emit(agentLine(iter));
-  const base = prev.loopStartCommit || undefined;
-  const [insertions, diffHash, fileHashes] = await Promise.all([
-    ctx.ports.git.diffStatInsertions(ctx.repoRoot, base),
-    ctx.ports.git.diffHash(ctx.repoRoot, base),
-    ctx.ports.git.changedFileHashes
-      ? ctx.ports.git.changedFileHashes(ctx.repoRoot, base)
-      : Promise.resolve({}),
-  ]);
+  const { insertions, diffHash, fileHashes } = await readIterationGitSnapshot(
+    prev.loopStartCommit || undefined,
+    ctx,
+  );
   const updated = advanceMetrics(prev, iter, insertions, ctx);
   const gate = await runLoopTestGate(ctx.opts, updated, ctx.repoRoot, ctx.ports);
   const state: LoopRunState = { ...updated, testPassed: gate.passed };

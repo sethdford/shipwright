@@ -1,4 +1,9 @@
-import type { EvalRunOptions, HoldoutSplit, MineRepoOptions } from "../../contexts/quality";
+import type {
+  EvalAuditOptions,
+  EvalRunOptions,
+  HoldoutSplit,
+  MineRepoOptions,
+} from "../../contexts/quality";
 
 export type ScoreOrRatchetFlags = {
   readonly sub: "score" | "ratchet";
@@ -19,7 +24,13 @@ export type RunEvalFlags = {
   readonly json: boolean;
 };
 
-export type ParsedEvalFlags = ScoreOrRatchetFlags | MineFlags | RunEvalFlags;
+export type AuditEvalFlags = {
+  readonly sub: "audit";
+  readonly opts: EvalAuditOptions;
+  readonly json: boolean;
+};
+
+export type ParsedEvalFlags = ScoreOrRatchetFlags | MineFlags | RunEvalFlags | AuditEvalFlags;
 
 function parseBoundedInt(raw: string, flag: string, min: number, max: number): number | string {
   const n = Number(raw);
@@ -126,11 +137,37 @@ function parseRunFlags(rest: readonly string[]): RunEvalFlags | string {
   };
 }
 
-/** Parses CLI flags for `shipwright eval <score|ratchet|mine|run>`. */
+function parseAuditFlags(rest: readonly string[]): AuditEvalFlags | string {
+  const files: string[] = [];
+  let demo = false;
+  let json = false;
+  for (let i = 0; i < rest.length; i++) {
+    const flag = rest[i] ?? "";
+    if (flag === "--json") {
+      json = true;
+    } else if (flag === "--demo") {
+      demo = true;
+    } else if (flag === "--files") {
+      const val = rest[++i];
+      if (!val || val.startsWith("--")) return "--files needs a comma-separated list";
+      files.push(
+        ...val
+          .split(",")
+          .map((s) => s.trim())
+          .filter(Boolean),
+      );
+    } else return `unknown option: ${flag}`;
+  }
+  if (!demo && files.length === 0) return "--files or --demo is required";
+  return { sub: "audit", json, opts: { files, demo } };
+}
+
+/** Parses CLI flags for `shipwright eval <score|ratchet|mine|run|audit>`. */
 export function parseEvalFlags(args: readonly string[]): ParsedEvalFlags | string {
   const [sub, ...rest] = args;
   if (sub === "mine") return parseMineFlags(rest);
   if (sub === "run") return parseRunFlags(rest);
+  if (sub === "audit") return parseAuditFlags(rest);
   const files: Record<string, string> = {};
   let k = 3;
   let json = false;
@@ -151,7 +188,7 @@ export function parseEvalFlags(args: readonly string[]): ParsedEvalFlags | strin
     } else return `unknown option: ${flag}`;
   }
   if (sub !== "score" && sub !== "ratchet") {
-    return `expected score, ratchet, mine, or run, got: ${sub ?? "nothing"}`;
+    return `expected score, ratchet, mine, run, or audit, got: ${sub ?? "nothing"}`;
   }
   const need = sub === "score" ? ["results"] : ["incumbent", "candidate"];
   const missing = need.find((n) => files[n] === undefined);

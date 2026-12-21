@@ -2,12 +2,15 @@ import {
   compareEval,
   mineRepoHoldout,
   type RatchetReport,
+  renderVerifierAuditSummary,
   runHoldoutManifest,
+  runVerifierAudit,
   summarizeEval,
 } from "../../contexts/quality";
 import type { Command, CommandContext } from "../command";
 import { isHelpRequest, usageError } from "../shared";
 import {
+  type AuditEvalFlags,
   type MineFlags,
   parseEvalFlags,
   type RunEvalFlags,
@@ -19,11 +22,12 @@ const usage = `USAGE
   shipwright eval ratchet --incumbent FILE --candidate FILE [--k N] [--json]
   shipwright eval mine [--repo OWNER/NAME] [--limit N] [--since DATE] [--split auto|dev|holdout] [--out FILE] [--json]
   shipwright eval run --manifest FILE --policy NAME [--split all|dev|holdout] [--limit N] [--k N] [--mode base|head] [--out FILE] [--json]
+  shipwright eval audit (--files FILE1,FILE2 | --demo) [--json]
 
 DESCRIPTION
   Scores eval runs, applies the paired ratchet rule (W2-13), mines historical bug-fix commits into
-  a validated HoldoutManifest (W2-23, #8639), or executes a manifest in isolated git worktrees to
-  emit ratchet-ready results JSON (W2-22, #8638).
+  a validated HoldoutManifest (W2-23, #8639), executes manifests in isolated git worktrees (W2-22),
+  or audits test/eval verifier soundness before trusting them to gate agents (CVDP-Verified, v11.0).
 
 OPTIONS
   --k N           Runs that must all pass, 1 to 10 (default 3 for score/ratchet, 1 for run)
@@ -121,6 +125,14 @@ async function runScoreOrRatchet(flags: ScoreOrRatchetFlags, ctx: CommandContext
   return r.value.verdict.accept ? 0 : 3;
 }
 
+async function runAudit(flags: AuditEvalFlags, ctx: CommandContext): Promise<number> {
+  const res = await runVerifierAudit(ctx.workspace(), flags.opts);
+  if (!res.ok) return fail(ctx, res.error);
+  const r = res.value;
+  ctx.io.out(flags.json ? JSON.stringify(r, null, 2) : renderVerifierAuditSummary(r));
+  return r.sound ? 0 : 3;
+}
+
 function fail(ctx: CommandContext, reason: string): number {
   ctx.io.err(`✗ eval: ${reason}`);
   return 1;
@@ -129,10 +141,11 @@ function fail(ctx: CommandContext, reason: string): number {
 export const evalCommand: Command = {
   name: "eval",
   aliases: [],
-  summary: "Score eval runs (pass^k), ratchet policies, mine holdout cases, or run isolated evals",
+  summary:
+    "Score eval runs (pass^k), ratchet policies, mine/run holdout cases, or audit verifier soundness",
   usage,
   async run(args, ctx) {
-    if (isHelpRequest(args, ["score", "ratchet", "mine", "run"])) {
+    if (isHelpRequest(args, ["score", "ratchet", "mine", "run", "audit"])) {
       ctx.io.out(usage);
       return 0;
     }
@@ -140,6 +153,7 @@ export const evalCommand: Command = {
     if (typeof flags === "string") return usageError(ctx.io, usage, flags);
     if (flags.sub === "mine") return runMine(flags, ctx);
     if (flags.sub === "run") return runEval(flags, ctx);
+    if (flags.sub === "audit") return runAudit(flags, ctx);
     return runScoreOrRatchet(flags, ctx);
   },
 };
