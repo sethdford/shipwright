@@ -13,7 +13,7 @@ describe("statement-probe (v13.0 Pillar 2a)", () => {
     expect(q.preconditionCount).toBe(2);
     expect(q.goalCount).toBe(1);
     expect(q.antecedentSatSmt2).toContain("(set-logic QF_LIA)");
-    expect(q.negationSatSmt2).toContain("(not (<= retries 3))");
+    expect(q.negationSatSmt2).toContain("(not (<= v_retries 3))");
   });
 
   test("classifies NON_TRIVIAL, VACUOUS, REFUTED, TRIVIAL, EMPTY_CONTRACT, and B6 NOT_RUN", () => {

@@ -1,14 +1,12 @@
 /**
  * Shipwright v13.0 Pillar 1 (ADR-0038): Pre-Execution Spec Lock, Eval-Arm Accountability & Corrections Gate.
  *
- * Ported from `sethdford/ai-research` v39.1.0 `honesty-kit` (`claim_lock.py`, `check_prereg_arms.py`,
- * `check_corrections.py`):
- *  - Separates pre-execution acceptance specs from downstream results/code via SHA-256 + commit
- *    ordering locks (a lock whose spec and implementation landed in one commit is flagged `unlocked`).
- *  - Enforces 100% eval-arm accounting: every arm declared in ```prereg-arms MUST receive a verdict
- *    in ```results-verdicts (`alive | dead | void | inconclusive`) with a mandatory reason for
- *    `void` / `inconclusive` — zero silent arm dropping.
- *  - Validates 5-question honesty entries (`claim`, `was`, `now`, `why`, `where-fixed`).
+ * Red-team hardened (C1, C2, H10):
+ *  - Runtime type guards & strict POSIX repo-relative path normalization (rejects `..`, leading `/`, NUL).
+ *  - Fail-closed L5 commit ordering: if `lockCommit` is set (or `anchorLevel !== "L1_HASH"`), missing
+ *    `lockCommitFiles` ALWAYS fails closed (`ORDERING_VIOLATION`), never downgrading to `LOCKED_NO_COMMIT`.
+ *  - Audits ALL fenced ```prereg-arms and ```results-verdicts blocks, rejects pipe-only empty reasons,
+ *    and requires real path/issue/section citations in `**where-fixed**`.
  */
 
 export type ArmVerdict = "alive" | "dead" | "void" | "inconclusive";
@@ -55,6 +53,17 @@ export interface CorrectionEntryAudit {
 const VALID_VERDICTS: readonly ArmVerdict[] = ["alive", "dead", "void", "inconclusive"];
 const NEEDS_REASON = new Set<ArmVerdict>(["void", "inconclusive"]);
 const SHA256_RE = /^[a-f0-9]{64}$/i;
+const GIT_SHA_RE = /^[a-f0-9]{7,40}$/i;
+
+/** Normalizes a repo-relative POSIX path; returns null on traversal (`..`), absolute paths, or NUL. */
+export function normalizeRepoRelPath(raw: unknown): string | null {
+  if (typeof raw !== "string" || raw.length === 0 || raw.includes("\0")) return null;
+  const posix = raw.replaceAll("\\", "/").replace(/\/+/g, "/").trim();
+  if (posix.startsWith("/") || /^[a-zA-Z]:/.test(posix)) return null;
+  const parts = posix.split("/").filter((seg) => seg.length > 0 && seg !== ".");
+  if (parts.length === 0 || parts.some((seg) => seg === "..")) return null;
+  return parts.join("/");
+}
 
 export function createSpecLockRecord(input: {
   readonly specPath: string;
@@ -75,8 +84,8 @@ export function createSpecLockRecord(input: {
     schema: "spec-lock-1",
     lockId: `lock-${input.specSha256.slice(0, 12)}`,
     kind: input.kind ?? "acceptance_spec",
-    specPath: input.specPath,
-    governsPath: input.governsPath,
+    specPath: normalizeRepoRelPath(input.specPath) ?? input.specPath,
+    governsPath: normalizeRepoRelPath(input.governsPath) ?? input.governsPath,
     specSha256: input.specSha256.toLowerCase(),
     createdAt: input.createdAt,
     ...(input.lockCommit ? { lockCommit: input.lockCommit } : {}),
@@ -86,71 +95,95 @@ export function createSpecLockRecord(input: {
 }
 
 function verifyCommitOrder(
-  lock: SpecLockRecord,
-  lockCommitFiles: readonly string[],
+  specNorm: string,
+  govNorm: string,
+  lockCommit: string,
+  lockCommitFiles: readonly string[] | undefined,
 ): SpecLockVerification {
-  const hasSpec = lockCommitFiles.includes(lock.specPath);
-  const hasGoverns = lockCommitFiles.includes(lock.governsPath);
+  if (!GIT_SHA_RE.test(lockCommit) || !lockCommitFiles) {
+    return {
+      valid: false,
+      status: "ORDERING_VIOLATION",
+      reasons: [`Commit '${lockCommit}' could not be verified (L5 ordering fails closed).`],
+    };
+  }
+  const normFiles = new Set(
+    lockCommitFiles.map((f) => normalizeRepoRelPath(f)).filter((f): f is string => f !== null),
+  );
+  const hasSpec = normFiles.has(specNorm);
+  const hasGoverns = normFiles.has(govNorm);
   if (hasSpec && !hasGoverns) {
     return {
       valid: true,
       status: "LOCKED_AND_ORDERED",
-      reasons: [`Spec locked and ordered prior to '${lock.governsPath}' at ${lock.lockCommit}.`],
+      reasons: [`Spec locked and ordered prior to '${govNorm}' at ${lockCommit}.`],
     };
   }
   const reasons: string[] = [];
-  if (!hasSpec) reasons.push(`Lock commit ${lock.lockCommit} does not contain '${lock.specPath}'.`);
+  if (!hasSpec) reasons.push(`Lock commit ${lockCommit} does not contain '${specNorm}'.`);
   if (hasGoverns) {
     reasons.push(
-      `Ordering violation: '${lock.governsPath}' landed in same lock commit ${lock.lockCommit} as '${lock.specPath}'.`,
+      `Ordering violation: '${govNorm}' landed in same commit ${lockCommit} as '${specNorm}'.`,
     );
   }
   return { valid: false, status: "ORDERING_VIOLATION", reasons };
 }
 
-/**
- * Verifies a pre-execution spec lock against current spec SHA-256 and optional lock commit files.
- * Fails closed on hash mismatch, invalid SHA-256, or same-commit implementation landing.
- */
+/** Verifies a pre-execution spec lock (fails closed on type confusion, traversal, drift, or L5 failure). */
 export function verifySpecLock(input: {
   readonly lock: SpecLockRecord;
   readonly currentSpecSha256: string | null;
   readonly lockCommitFiles?: readonly string[];
 }): SpecLockVerification {
   const { lock, currentSpecSha256, lockCommitFiles } = input;
-  if (!lock.specPath || !lock.governsPath || !SHA256_RE.test(lock.specSha256)) {
-    return { valid: false, status: "INVALID_LOCK", reasons: ["Malformed lock record or SHA-256."] };
+  const specNorm = normalizeRepoRelPath(lock?.specPath);
+  const govNorm = normalizeRepoRelPath(lock?.governsPath);
+  const shaOk = typeof lock?.specSha256 === "string" && SHA256_RE.test(lock.specSha256);
+  if (!specNorm || !govNorm || !shaOk) {
+    return { valid: false, status: "INVALID_LOCK", reasons: ["Malformed lock paths or SHA-256."] };
   }
-  if (!currentSpecSha256 || currentSpecSha256.toLowerCase() !== lock.specSha256.toLowerCase()) {
-    const got = currentSpecSha256 ? currentSpecSha256.slice(0, 12) : "missing";
+  if (
+    typeof currentSpecSha256 !== "string" ||
+    currentSpecSha256.toLowerCase() !== lock.specSha256.toLowerCase()
+  ) {
+    const got = typeof currentSpecSha256 === "string" ? currentSpecSha256.slice(0, 12) : "missing";
     return {
       valid: false,
       status: "HASH_MISMATCH",
       reasons: [
-        `Spec '${lock.specPath}' drifted (expected ${lock.specSha256.slice(0, 12)}, got ${got}).`,
+        `Spec '${specNorm}' drifted (expected ${lock.specSha256.slice(0, 12)}, got ${got}).`,
       ],
     };
   }
-  if (!lock.lockCommit || !lockCommitFiles) {
+  const requiresCommit =
+    Boolean(lock.lockCommit) || (lock.anchorLevel && lock.anchorLevel !== "L1_HASH");
+  if (!requiresCommit) {
     return {
       valid: true,
       status: "LOCKED_NO_COMMIT",
       reasons: ["Spec SHA-256 matches lock (L1 hash verified; no L5 git commit ordering bound)."],
     };
   }
-  return verifyCommitOrder(lock, lockCommitFiles);
+  const commit = typeof lock.lockCommit === "string" ? lock.lockCommit : "";
+  return verifyCommitOrder(specNorm, govNorm, commit, lockCommitFiles);
 }
 
-function extractFencedBlock(markdown: string, tag: string): readonly string[] | null {
+function extractAllFencedBlocks(markdown: string, tag: string): readonly string[] {
   const escaped = tag.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
-  const match = new RegExp(`^\`\`\`${escaped}\\s*\\r?\\n([\\s\\S]*?)^\\\`\\\`\\\`\\s*$`, "m").exec(
-    markdown,
-  );
-  if (!match?.[1]) return null;
-  return match[1]
-    .split(/\r?\n/)
-    .map((l) => l.trim())
-    .filter((l) => l.length > 0 && !l.startsWith("#"));
+  const re = new RegExp(`^\`\`\`${escaped}\\s*\\r?\\n([\\s\\S]*?)^\\\`\\\`\\\`\\s*$`, "gm");
+  const lines: string[] = [];
+  for (const m of markdown.matchAll(re)) {
+    const body = m[1] ?? "";
+    for (const raw of body.split(/\r?\n/)) {
+      const trimmed = raw.trim();
+      if (trimmed.length > 0 && !trimmed.startsWith("#")) lines.push(trimmed);
+    }
+  }
+  return lines;
+}
+
+function meaningfulText(raw: string): string {
+  return raw.replaceAll("|", " ").trim();
 }
 
 function parseArmDeclarations(lines: readonly string[], violations: string[]): Map<string, string> {
@@ -158,8 +191,8 @@ function parseArmDeclarations(lines: readonly string[], violations: string[]): M
   for (const line of lines) {
     const parts = line.split("|").map((s) => s.trim());
     const id = parts[0] ?? "";
-    const desc = parts.slice(1).join(" | ").trim();
-    if (!id || !desc) {
+    const desc = meaningfulText(parts.slice(1).join(" "));
+    if (!id || !/[a-zA-Z0-9]/.test(desc)) {
       violations.push(`Malformed prereg-arms line: '${line}' (expected 'ARM_ID | description').`);
       continue;
     }
@@ -178,14 +211,14 @@ function parseArmVerdicts(
     const parts = line.split("|").map((s) => s.trim());
     const id = parts[0] ?? "";
     const rawVerdict = (parts[1] ?? "").toLowerCase() as ArmVerdict;
-    const reason = parts.slice(2).join(" | ").trim();
+    const reason = meaningfulText(parts.slice(2).join(" "));
     if (!id || !VALID_VERDICTS.includes(rawVerdict)) {
       violations.push(
         `Invalid results-verdicts line '${line}' (verdict must be ${VALID_VERDICTS.join("|")}).`,
       );
       continue;
     }
-    if (NEEDS_REASON.has(rawVerdict) && reason.length < 3) {
+    if (NEEDS_REASON.has(rawVerdict) && !/[a-zA-Z0-9]{3,}/.test(reason)) {
       violations.push(`Arm '${id}' verdict '${rawVerdict}' requires an explicit reason.`);
     }
     if (out.has(id)) violations.push(`Duplicate verdict for arm '${id}'.`);
@@ -194,30 +227,21 @@ function parseArmVerdicts(
   return out;
 }
 
-/** Audits ```prereg-arms vs ```results-verdicts for 100% non-dropping accountability. */
+/** Audits ALL ```prereg-arms vs ```results-verdicts blocks for 100% non-dropping accountability. */
 export function auditPreregArms(preregMarkdown: string, resultsMarkdown: string): PreregArmAudit {
   const violations: string[] = [];
   const counts: Record<ArmVerdict, number> = { alive: 0, dead: 0, void: 0, inconclusive: 0 };
-  const armLines = extractFencedBlock(preregMarkdown, "prereg-arms");
-  const verdictLines = extractFencedBlock(resultsMarkdown, "results-verdicts");
-  if (!armLines || armLines.length === 0) {
-    violations.push("Missing or empty ```prereg-arms block in pre-registration spec.");
-  }
-  if (!verdictLines || verdictLines.length === 0) {
-    violations.push("Missing or empty ```results-verdicts block in results report.");
-  }
-  const declared = armLines
-    ? parseArmDeclarations(armLines, violations)
-    : new Map<string, string>();
-  const verdicts = verdictLines
-    ? parseArmVerdicts(verdictLines, violations)
-    : new Map<string, { readonly verdict: ArmVerdict; readonly reason: string }>();
+  const armLines = extractAllFencedBlocks(preregMarkdown, "prereg-arms");
+  const verdictLines = extractAllFencedBlocks(resultsMarkdown, "results-verdicts");
+  if (armLines.length === 0) violations.push("Missing or empty ```prereg-arms block.");
+  if (verdictLines.length === 0) violations.push("Missing or empty ```results-verdicts block.");
+  const declared = parseArmDeclarations(armLines, violations);
+  const verdicts = parseArmVerdicts(verdictLines, violations);
   let answeredCount = 0;
   for (const id of declared.keys()) {
     const v = verdicts.get(id);
-    if (!v) {
-      violations.push(`Silent arm drop: declared arm '${id}' has no verdict in results.`);
-    } else {
+    if (!v) violations.push(`Silent arm drop: declared arm '${id}' has no verdict in results.`);
+    else {
       answeredCount += 1;
       counts[v.verdict] += 1;
     }
@@ -236,6 +260,7 @@ export function auditPreregArms(preregMarkdown: string, resultsMarkdown: string)
 }
 
 const REQUIRED_CORRECTION_FIELDS = ["claim", "was", "now", "why", "where-fixed"] as const;
+const WHERE_FIXED_REF_RE = /(?:[\w.-]+\/[\w.-]+|#\d+|§\s*\d+)/;
 
 /** Validates that every ## section in a CORRECTIONS ledger answers all 5 honesty questions. */
 export function validateCorrectionsLedger(markdown: string): CorrectionEntryAudit {
@@ -254,9 +279,9 @@ export function validateCorrectionsLedger(markdown: string): CorrectionEntryAudi
       const m = new RegExp(`^-\\s*\\*\\*${field}\\*\\*:\\s*(.+)$`, "im").exec(sec);
       if (!m?.[1]?.trim()) {
         violations.push(`Correction '${title}' is missing required field '**${field}**:'.`);
-      } else if (field === "where-fixed" && !/[/.#§]/.test(m[1])) {
+      } else if (field === "where-fixed" && !WHERE_FIXED_REF_RE.test(m[1])) {
         violations.push(
-          `Correction '${title}' '**where-fixed**' must cite a file path or section.`,
+          `Correction '${title}' '**where-fixed**' must cite a repo path, #issue, or §section.`,
         );
       }
     }

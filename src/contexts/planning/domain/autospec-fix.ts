@@ -47,7 +47,7 @@ function boundaryViolationValue(c: VirConstraint): number {
 }
 
 const PROBE_REPAIR_TEMPLATES: Record<
-  "VACUOUS" | "TRIVIAL" | "REFUTED",
+  "VACUOUS" | "TRIVIAL" | "REFUTED" | "EMPTY_CONTRACT" | "NOT_RUN",
   {
     readonly failingInput: string;
     readonly expected: string;
@@ -78,6 +78,20 @@ const PROBE_REPAIR_TEMPLATES: Record<
     action: "Align goal range with precondition domain before code generation",
     snippet: "# Ensure goal bound intersects precondition interval (P ∧ G is sat)",
   },
+  EMPTY_CONTRACT: {
+    failingInput: "Specification contains zero postconditions or invariants",
+    expected: "Declare at least one falsifiable Postcondition or Invariant",
+    contract: "Non-empty formal contract requirement",
+    action: "Add explicit falsifiable Postcondition/Invariant lines to the specification",
+    snippet: "Postcondition: retries <= 3",
+  },
+  NOT_RUN: {
+    failingInput: "Z3 verification layer did not complete (NOT_RUN — B6 fail-closed)",
+    expected: "Z3 must execute cleanly with exit 0 and return sat/unsat",
+    contract: "B6 mandatory verifier execution",
+    action: "Restore Z3 solver availability and ensure spec integer bounds are safe integers",
+    snippet: "# Verify `z3 --version` succeeds and spec bounds stay within Number.MAX_SAFE_INTEGER",
+  },
 };
 
 function synthesizeProbeRepairs(
@@ -85,10 +99,7 @@ function synthesizeProbeRepairs(
   witnesses: WitnessCase[],
   repairs: ContractRepairPatch[],
 ): void {
-  if (!probe || probe.sound) return;
-  if (probe.verdict !== "VACUOUS" && probe.verdict !== "TRIVIAL" && probe.verdict !== "REFUTED") {
-    return;
-  }
+  if (!probe || probe.sound || probe.verdict === "NON_TRIVIAL") return;
   const tpl = PROBE_REPAIR_TEMPLATES[probe.verdict];
   witnesses.push({
     id: `W-PROBE-${probe.verdict}`,

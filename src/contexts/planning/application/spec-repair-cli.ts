@@ -1,8 +1,9 @@
 /**
  * Shipwright v13.0 Pillar 5 (ADR-0038): F2 CLI handler for `shipwright spec repair`.
  *
- * Runs live Z3 `#probe` + `detectSpecSatisficing`, then deterministically synthesizes concrete
- * counterexample witnesses, minimal contract repair patches, and CEGAR build-loop directives.
+ * Red-team hardened (H12):
+ *  - Fails closed (exit 1) if `--diff` is specified but unreadable (never silently skips satisficing).
+ *  - Fails closed (exit 2) when Z3 probe returns `NOT_RUN` (B6) or `invalidBounds`.
  */
 import type { WorkspaceStore } from "../../../shared/kernel/ports";
 import { synthesizeAutoSpecRepair } from "../domain/autospec-fix";
@@ -73,43 +74,61 @@ async function bumpV13RepairTelemetry(ws: WorkspaceStore, count: number): Promis
   await ws.writeText(path, `${JSON.stringify(cur, null, 2)}\n`).catch(() => {});
 }
 
+async function loadRepairInputs(
+  args: readonly string[],
+  ws: WorkspaceStore,
+): Promise<
+  { readonly specText: string; readonly diffText: string; readonly name: string } | string
+> {
+  if (args.includes("--demo")) {
+    return { specText: DEMO_BROKEN_SPEC, diffText: DEMO_BROKEN_DIFF, name: "DemoRepair" };
+  }
+  const specFile = flagVal(args, "--spec") || flagVal(args, "--file");
+  const specText = specFile ? await ws.readText(specFile) : null;
+  if (specText === null) {
+    return "Usage: shipwright spec repair (--spec <spec.md> [--diff <patch.diff>] | --demo) [--json]";
+  }
+  const diffFile = flagVal(args, "--diff");
+  if (!diffFile) return { specText, diffText: "", name: "SpecContract" };
+  const diffText = await ws.readText(diffFile);
+  if (diffText === null) return `✗ spec repair: cannot read diff file '${diffFile}'`;
+  return { specText, diffText, name: "SpecContract" };
+}
+
 export async function runSpecRepair(
   args: readonly string[],
   ws: WorkspaceStore,
   io: SpecRepairIO,
 ): Promise<number> {
-  const demo = args.includes("--demo");
-  const json = args.includes("--json");
-  const specFile = flagVal(args, "--spec") || flagVal(args, "--file");
-  const diffFile = flagVal(args, "--diff");
-  const specText = demo ? DEMO_BROKEN_SPEC : specFile ? await ws.readText(specFile) : null;
-  if (specText === null) {
-    io.err(
-      "Usage: shipwright spec repair (--spec <spec.md> [--diff <patch.diff>] | --demo) [--json]\n",
-    );
+  const loaded = await loadRepairInputs(args, ws);
+  if (typeof loaded === "string") {
+    io.err(`${loaded}\n`);
     return 1;
   }
-  const diffText = demo ? DEMO_BROKEN_DIFF : diffFile ? ((await ws.readText(diffFile)) ?? "") : "";
-  const q = compileStatementProbeSmt2(specText, demo ? "DemoRepair" : "SpecContract");
-  const [antecedent, goalWithAntecedent, negatedGoalWithAntecedent] = await Promise.all([
-    runZ3(ws, q.antecedentSatSmt2),
-    runZ3(ws, q.goalSatSmt2),
-    runZ3(ws, q.negationSatSmt2),
-  ]);
+  const q = compileStatementProbeSmt2(loaded.specText, loaded.name);
+  const outcomes: readonly [SmtSatOutcome, SmtSatOutcome, SmtSatOutcome] = q.invalidBounds
+    ? ["not_run", "not_run", "not_run"]
+    : await Promise.all([
+        runZ3(ws, q.antecedentSatSmt2),
+        runZ3(ws, q.goalSatSmt2),
+        runZ3(ws, q.negationSatSmt2),
+      ]);
   const probe = classifyStatementProbe({
     preconditionCount: q.preconditionCount,
     goalCount: q.goalCount,
-    antecedent,
-    goalWithAntecedent,
-    negatedGoalWithAntecedent,
+    antecedent: outcomes[0],
+    goalWithAntecedent: outcomes[1],
+    negatedGoalWithAntecedent: outcomes[2],
   });
-  const satisficing = diffText ? detectSpecSatisficing(specText, diffText) : undefined;
+  const satisficing = loaded.diffText
+    ? detectSpecSatisficing(loaded.specText, loaded.diffText)
+    : undefined;
   const plan = synthesizeAutoSpecRepair({ probe, satisficing, vir: q.vir });
   await bumpV13RepairTelemetry(ws, plan.repairs.length);
   io.out(
-    json
+    args.includes("--json")
       ? `${JSON.stringify({ probe, plan }, null, 2)}\n`
       : `spec repair [${plan.needsRepair ? "REPAIRS_SYNTHESIZED" : "CLEAN"}]: ${plan.witnesses.length} witness(es), ${plan.repairs.length} repair patch(es)\n`,
   );
-  return 0;
+  return probe.verdict === "NOT_RUN" ? 2 : 0;
 }

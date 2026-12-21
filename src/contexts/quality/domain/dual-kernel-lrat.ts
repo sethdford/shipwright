@@ -2,13 +2,14 @@
  * Shipwright v13.0 Pillar 3 (ADR-0038): Independent LRAT Proof-Certificate Verifier &
  * Lean4Export Definitional-Cone Auditor (F1 pure domain).
  *
- * Grounded in `sethdford/ai-research` v39.1.0 (`dual-kernel-rs`, `lean4export-fidelity-audit`,
- * `TrieLRAT`):
- *  - Verifies checkable UNSAT proof certificates in LRAT format via strict Reverse Unit
- *    Propagation (RUP) over explicit hint chains — zero trust in solver stdout strings.
- *  - Audits `lean4export` v3.0 wire streams for forbidden axioms (`sorryAx`, `Lean.ofReduceBool`,
- *    `Lean.trustCompiler`), non-standard axioms, and `#OPAQ`/`#OPAQUE` export defects.
- *  - Parses and validates independent Rust `dual-kernel-rs --self-test` JSON outputs.
+ * Red-team hardened (H8, H9):
+ *  - Validates every literal in CNF and LRAT steps with `Number.isSafeInteger(lit) && lit !== 0`
+ *    BEFORE checking tautology (defeats `[NaN, NaN]` and trailing invalid-literal bypasses).
+ *  - Deduplicates literals per clause so valid DIMACS duplicate literals don't break unit detection.
+ *  - Enforces strict `step.kind` and `Array.isArray(step.literals)` checks.
+ *  - Audits `lean4export` lines regardless of ID prefix, arity, or casing; fails closed when
+ *    `theoremCount === 0` or on `#OPAQ*` / forbidden axioms (`sorryAx`, `ofReduceBool`, `ofReduceNat`, `trustCompiler`).
+ *  - Requires `zeroExternalCrates === true && tp + tn === total` in Rust dual-kernel self-test parsing.
  */
 
 export interface CnfClause {
@@ -54,43 +55,53 @@ export interface DualKernelSelfTestVerdict {
   readonly passed: boolean;
 }
 
-const STANDARD_AXIOMS = new Set(["propext", "Classical.choice", "Quot.sound"]);
-const FORBIDDEN_AXIOMS = new Set(["sorryAx", "Lean.ofReduceBool", "Lean.trustCompiler"]);
+const STANDARD_AXIOMS = new Set(["propext", "classical.choice", "quot.sound"]);
+const FORBIDDEN_AXIOM_TAILS = new Set(["sorryax", "ofreducebool", "ofreducenat", "trustcompiler"]);
+
+function validateLiterals(lits: readonly number[]): string | null {
+  for (const lit of lits) {
+    if (!Number.isSafeInteger(lit) || lit === 0) {
+      return `Invalid literal '${String(lit)}' (must be non-zero safe integer).`;
+    }
+  }
+  return null;
+}
 
 function checkRupStep(
   clauseDb: Map<number, readonly number[]>,
   candidateLiterals: readonly number[],
   hints: readonly number[],
 ): string | null {
+  const litErr = validateLiterals(candidateLiterals);
+  if (litErr) return litErr;
   const assignedTrue = new Set<number>();
+  let tautology = false;
   for (const lit of candidateLiterals) {
-    if (lit === 0) return "Literal 0 is invalid inside a clause.";
-    if (assignedTrue.has(lit)) return null; // tautological candidate
+    if (assignedTrue.has(lit)) tautology = true;
     assignedTrue.add(-lit);
   }
+  if (tautology) return null;
   for (const hintId of hints) {
+    if (!Number.isSafeInteger(hintId) || hintId <= 0) return `Invalid hint clause id #${hintId}.`;
     const hintClause = clauseDb.get(hintId);
     if (!hintClause) return `Hint clause #${hintId} does not exist or was deleted.`;
     let satisfied = false;
-    let unassignedLit: number | null = null;
-    let unassignedCount = 0;
+    const unassigned = new Set<number>();
     for (const lit of hintClause) {
       if (assignedTrue.has(lit)) {
         satisfied = true;
         break;
       }
-      if (!assignedTrue.has(-lit)) {
-        unassignedCount += 1;
-        unassignedLit = lit;
-      }
+      if (!assignedTrue.has(-lit)) unassigned.add(lit);
     }
     if (satisfied) continue;
-    if (unassignedCount === 0) return null; // RUP conflict derived!
-    if (unassignedCount === 1 && unassignedLit !== null) {
-      assignedTrue.add(unassignedLit);
+    if (unassigned.size === 0) return null;
+    if (unassigned.size === 1) {
+      const [sole] = unassigned;
+      if (sole !== undefined) assignedTrue.add(sole);
       continue;
     }
-    return `Hint clause #${hintId} is not unit (${unassignedCount} unassigned literals).`;
+    return `Hint clause #${hintId} is not unit (${unassigned.size} unassigned literals).`;
   }
   return "Hint chain ended without deriving a conflict (not RUP).";
 }
@@ -103,14 +114,19 @@ function applyLratStep(
     for (const delId of step.hints) clauseDb.delete(delId);
     return { emptyDerived: false };
   }
-  if (!Number.isInteger(step.id) || step.id <= 0 || clauseDb.has(step.id)) {
+  if (step.kind !== "add") {
+    return { error: `Unknown LRAT step kind '${String(step.kind)}'.`, emptyDerived: false };
+  }
+  if (!Number.isSafeInteger(step.id) || step.id <= 0 || clauseDb.has(step.id)) {
     return { error: `Invalid or duplicate clause id #${step.id}.`, emptyDerived: false };
   }
-  const lits = step.literals ?? [];
-  const err = checkRupStep(clauseDb, lits, step.hints);
+  if (!Array.isArray(step.literals)) {
+    return { error: `Step #${step.id} missing literals array.`, emptyDerived: false };
+  }
+  const err = checkRupStep(clauseDb, step.literals, step.hints);
   if (err) return { error: `Step #${step.id}: ${err}`, emptyDerived: false };
-  clauseDb.set(step.id, lits);
-  return { emptyDerived: lits.length === 0 };
+  clauseDb.set(step.id, [...new Set(step.literals)]);
+  return { emptyDerived: step.literals.length === 0 };
 }
 
 function lratResult(
@@ -136,10 +152,12 @@ export function verifyLratCertificate(
 ): LratVerificationResult {
   const clauseDb = new Map<number, readonly number[]>();
   for (const c of formula) {
-    if (!Number.isInteger(c.id) || c.id <= 0 || clauseDb.has(c.id)) {
+    if (!Number.isSafeInteger(c.id) || c.id <= 0 || clauseDb.has(c.id)) {
       return lratResult(false, 0, clauseDb.size, `Malformed or duplicate CNF clause id #${c.id}.`);
     }
-    clauseDb.set(c.id, c.literals);
+    const litErr = validateLiterals(c.literals);
+    if (litErr) return lratResult(false, 0, clauseDb.size, `CNF clause #${c.id}: ${litErr}`);
+    clauseDb.set(c.id, [...new Set(c.literals)]);
   }
   let checked = 0;
   for (const step of steps) {
@@ -163,7 +181,31 @@ export function verifyLratCertificate(
   );
 }
 
-/** Audits a `lean4export` v3.0 wire stream for `#OPAQ`, forbidden axioms, and non-standard axioms. */
+function inspectAxLine(
+  line: string,
+  forbidden: string[],
+  nonStandard: string[],
+  violations: string[],
+): void {
+  const parts = line.split(/\s+/);
+  const axIdx = parts.findIndex((p) => p.toUpperCase() === "#AX");
+  const rawName = parts[axIdx + 2] ?? parts[axIdx + 1];
+  if (!rawName) {
+    violations.push(`Malformed #AX declaration: '${line.slice(0, 80)}'`);
+    return;
+  }
+  const lower = rawName.toLowerCase();
+  const tail = lower.split(".").pop() ?? lower;
+  if (FORBIDDEN_AXIOM_TAILS.has(lower) || FORBIDDEN_AXIOM_TAILS.has(tail)) {
+    forbidden.push(rawName);
+    violations.push(`Forbidden axiom '${rawName}' present in exported proof cone.`);
+  } else if (!STANDARD_AXIOMS.has(lower)) {
+    nonStandard.push(rawName);
+    violations.push(`Non-standard axiom '${rawName}' declared in proof cone.`);
+  }
+}
+
+/** Audits a `lean4export` v3.0 wire stream (handles ID prefixes, arity variants, casing, and zero-theorem streams). */
 export function auditLeanExportStream(wireText: string): LeanExportAuditResult {
   const lines = wireText
     .split(/\r?\n/)
@@ -175,24 +217,15 @@ export function auditLeanExportStream(wireText: string): LeanExportAuditResult {
   let opaqueMarkers = 0;
   let theoremCount = 0;
   for (const line of lines) {
-    if (/#OPAQ(?:UE)?\b/.test(line)) {
+    if (/#OPAQ/i.test(line)) {
       opaqueMarkers += 1;
       violations.push(`Opaque export marker detected: ${line.slice(0, 80)}`);
     }
-    const axMatch = /^#AX\s+\S+\s+(\S+)/.exec(line);
-    if (axMatch?.[1]) {
-      const name = axMatch[1];
-      if (FORBIDDEN_AXIOMS.has(name)) {
-        forbidden.push(name);
-        violations.push(`Forbidden axiom '${name}' present in exported proof cone.`);
-      } else if (!STANDARD_AXIOMS.has(name)) {
-        nonStandard.push(name);
-        violations.push(`Non-standard axiom '${name}' declared in proof cone.`);
-      }
-    }
-    if (/^#THM\b/.test(line)) theoremCount += 1;
+    if (/^(?:\d+\s+)?#AX\b/i.test(line)) inspectAxLine(line, forbidden, nonStandard, violations);
+    if (/^(?:\d+\s+)?#THM\b/i.test(line)) theoremCount += 1;
   }
   if (lines.length === 0) violations.push("Empty lean4export wire stream.");
+  else if (theoremCount === 0) violations.push("lean4export stream declares zero #THM theorems.");
   return {
     schema: "lean4export-audit-1",
     passed: violations.length === 0,
@@ -215,10 +248,18 @@ export function parseDualKernelSelfTestOutput(stdout: string): DualKernelSelfTes
     const fp = typeof raw.fp === "number" ? raw.fp : -1;
     const fn = typeof raw.fn === "number" ? raw.fn : -1;
     const sha256Kat = typeof raw.sha256_kat === "string" ? raw.sha256_kat : "FAIL";
-    const passed = raw.PASS === true && sha256Kat === "PASS" && total >= 27 && fp === 0 && fn === 0;
+    const zeroExternalCrates = raw.zero_external_crates === true;
+    const passed =
+      raw.PASS === true &&
+      zeroExternalCrates &&
+      sha256Kat === "PASS" &&
+      total >= 27 &&
+      tp + tn === total &&
+      fp === 0 &&
+      fn === 0;
     return {
       verifier: typeof raw.verifier === "string" ? raw.verifier : "unknown",
-      zeroExternalCrates: raw.zero_external_crates === true,
+      zeroExternalCrates,
       sha256Kat,
       total,
       tp,

@@ -1,8 +1,10 @@
 /**
  * Shipwright v13.0 Pillar 2 (ADR-0038): F2 CLI handler for `shipwright spec probe`.
  *
- * Runs live Z3 QF_LIA `#probe` non-triviality checks (VACUOUS / TRIVIAL / REFUTED / NON_TRIVIAL)
- * on a frozen specification, failing closed (exit 2, `NOT_RUN`) if `z3` is missing (B6).
+ * Red-team hardened (C4, M15):
+ *  - Rejects unknown `--demo-kind` values instead of silently falling back to `nontrivial`.
+ *  - Fails closed (`NOT_RUN`) on invalid/unsafe integer bounds before invoking Z3.
+ *  - Only increments `vacuousSpecsBlocked` on actual spec defects (`VACUOUS`/`TRIVIAL`/`REFUTED`).
  */
 import type { WorkspaceStore } from "../../../shared/kernel/ports";
 import {
@@ -38,9 +40,9 @@ const DEMO_PROBE_SPECS = {
   ].join("\n"),
 } as const;
 
-function flagVal(args: readonly string[], flag: string): string {
+function flagVal(args: readonly string[], flag: string): string | undefined {
   const idx = args.indexOf(flag);
-  return idx >= 0 && args[idx + 1] ? (args[idx + 1] ?? "") : "";
+  return idx >= 0 && args[idx + 1] !== undefined ? args[idx + 1] : undefined;
 }
 
 async function runZ3Query(ws: WorkspaceStore, smt2: string): Promise<SmtSatOutcome> {
@@ -74,7 +76,13 @@ async function bumpV13ProbeTelemetry(
   const prevRuns = typeof cur.statementProbesRun === "number" ? cur.statementProbesRun : 0;
   const prevBlocked = typeof cur.vacuousSpecsBlocked === "number" ? cur.vacuousSpecsBlocked : 0;
   cur.statementProbesRun = prevRuns + 1;
-  if (!report.sound) cur.vacuousSpecsBlocked = prevBlocked + 1;
+  if (
+    report.verdict === "VACUOUS" ||
+    report.verdict === "TRIVIAL" ||
+    report.verdict === "REFUTED"
+  ) {
+    cur.vacuousSpecsBlocked = prevBlocked + 1;
+  }
   cur.lastUpdatedAt = new Date().toISOString();
   await ws.writeText(path, `${JSON.stringify(cur, null, 2)}\n`).catch(() => {});
 }
@@ -82,20 +90,23 @@ async function bumpV13ProbeTelemetry(
 async function loadProbeText(
   args: readonly string[],
   ws: WorkspaceStore,
-): Promise<{ readonly name: string; readonly text: string } | null> {
-  const demoMode = flagVal(args, "--demo-kind") || "nontrivial";
+): Promise<{ readonly name: string; readonly text: string } | { readonly error: string }> {
   if (args.includes("--demo")) {
-    const text =
-      demoMode === "vacuous"
-        ? DEMO_PROBE_SPECS.vacuous
-        : demoMode === "trivial"
-          ? DEMO_PROBE_SPECS.trivial
-          : DEMO_PROBE_SPECS.nontrivial;
-    return { name: `Demo_${demoMode}`, text };
+    const demoMode = flagVal(args, "--demo-kind") ?? "nontrivial";
+    if (demoMode !== "nontrivial" && demoMode !== "vacuous" && demoMode !== "trivial") {
+      return { error: `Unknown --demo-kind '${demoMode}' (expected nontrivial|vacuous|trivial)` };
+    }
+    return { name: `Demo_${demoMode}`, text: DEMO_PROBE_SPECS[demoMode] };
   }
-  const file = flagVal(args, "--file") || flagVal(args, "-f");
+  const file = flagVal(args, "--file") ?? flagVal(args, "-f");
   const text = file ? await ws.readText(file) : null;
-  return text === null ? null : { name: "SpecContract", text };
+  if (text === null) {
+    return {
+      error:
+        "Usage: shipwright spec probe (--file <spec.md> | --demo [--demo-kind nontrivial|vacuous|trivial]) [--json]",
+    };
+  }
+  return { name: "SpecContract", text };
 }
 
 export async function runSpecProbe(
@@ -104,24 +115,24 @@ export async function runSpecProbe(
   io: SpecProbeIO,
 ): Promise<number> {
   const loaded = await loadProbeText(args, ws);
-  if (!loaded) {
-    io.err(
-      "Usage: shipwright spec probe (--file <spec.md> | --demo [--demo-kind nontrivial|vacuous|trivial]) [--json]\n",
-    );
-    return 1;
+  if ("error" in loaded) {
+    io.err(`${loaded.error}\n`);
+    return 2;
   }
   const q = compileStatementProbeSmt2(loaded.text, loaded.name);
-  const [antecedent, goalWithAntecedent, negatedGoalWithAntecedent] = await Promise.all([
-    runZ3Query(ws, q.antecedentSatSmt2),
-    runZ3Query(ws, q.goalSatSmt2),
-    runZ3Query(ws, q.negationSatSmt2),
-  ]);
+  const outcomes: readonly [SmtSatOutcome, SmtSatOutcome, SmtSatOutcome] = q.invalidBounds
+    ? ["not_run", "not_run", "not_run"]
+    : await Promise.all([
+        runZ3Query(ws, q.antecedentSatSmt2),
+        runZ3Query(ws, q.goalSatSmt2),
+        runZ3Query(ws, q.negationSatSmt2),
+      ]);
   const report = classifyStatementProbe({
     preconditionCount: q.preconditionCount,
     goalCount: q.goalCount,
-    antecedent,
-    goalWithAntecedent,
-    negatedGoalWithAntecedent,
+    antecedent: outcomes[0],
+    goalWithAntecedent: outcomes[1],
+    negatedGoalWithAntecedent: outcomes[2],
   });
   await bumpV13ProbeTelemetry(ws, report);
   io.out(

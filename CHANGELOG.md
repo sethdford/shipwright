@@ -7,6 +7,21 @@ Versioning follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ---
 
+## [13.0.0] — 2026-12-21
+
+Shipwright **13.0.0** integrates **six verified-autonomy breakthroughs from `sethdford/ai-research` `v39.1.0` (`ADR-0038`)**, unifying independent Rust dual-kernel verification, checkable LRAT UNSAT proofs, live Z3 `#probe` non-triviality checking, `B1–B8` unseen-session claim-gate hardening, De Bruijn AST alpha-canonicalization, deterministic AutoSpec-Fix CEGAR witness repair, and exact Wasserstein-1 DRO TailCVaR budget/SLO certification:
+
+### Six v13.0 AI-Research Verified Autonomy Pillars (`ADR-0038`)
+- **Pillar 1 — Pre-Execution Honesty Spec Lock & Live Gate Mutation Harness** (`honesty-kit`, [#9123](https://github.com/sethdford/shipwright/pull/9123)): `shipwright guard lock` enforces L1/L5/L6 SHA-256 + git-commit ordering locks, 100% `prereg-arms` vs `results-verdicts` accountability (zero silent arm drops), and 5-question `CORRECTIONS` ledger validation; `shipwright eval mutate-gates` injects 10 real red-team faults + 2 clean controls into live production gates proving 100% kill rate and 0% FPR.
+- **Pillar 2 — Live Z3 Statement `#probe` & `B1–B8` Unseen-Session Claim Gate** (`verified-claims-pipeline`, [#9124](https://github.com/sethdford/shipwright/pull/9124)): `shipwright spec probe` compiles 3 Z3 `QF_LIA` queries classifying `NON_TRIVIAL`, `VACUOUS`, `TRIVIAL`, `REFUTED`, or fail-closed `NOT_RUN` (`B6`), paired with all 8 unseen-session bypass defenses (`B1–B8`).
+- **Pillar 3 — Zero-Crate Rust Dual-Kernel Verifier & Independent LRAT UNSAT Proof Checker** (`dual-kernel-rs`, `lean4export-fidelity-audit`, `TrieLRAT`, [#9125](https://github.com/sethdford/shipwright/pull/9125)): offline-compiled `std`-only Rust binary (`native/dual-kernel-rs/`, FIPS 180-4 SHA-256 + `27/27` self-test with 0 FP/FN) plus pure F1 Reverse Unit Propagation (RUP) LRAT UNSAT checker and `lean4export` v3.0 auditor (`shipwright prove dual-kernel`).
+- **Pillar 4 — Zero-Dep De Bruijn Pre-Order AST Canonicalizer & Dynamic `invariant_probes`** (`agent-research-oversight`, [#9126](https://github.com/sethdford/shipwright/pull/9126)): lexical De Bruijn indexing + pure helper-extraction beta-reduction (`60`-case multi-domain adversarial fuzzer: `0/30` FPR, `30/30` TPR) plus full-module baseline semantic probes (`shipwright eval probes`).
+- **Pillar 5 — AutoSpec-Fix Deterministic Counterexample Witness Synthesis & CEGAR Hook** (`autospec-fix`, [#9127](https://github.com/sethdford/shipwright/pull/9127)): `shipwright spec repair` synthesizes concrete failing witnesses, minimal contract repair patches, and `### AutoSpec-Fix Counterexample Witnesses` directives injected into `buildCegarRepairDirective`.
+- **Pillar 6 — Exact Wasserstein-1 DRO TailCVaR & Z3 `QF_LRA` Continuous Drift Prover** (`dro-portfolio-lean` Mathlib Remark 6.6 & `RU.lean`, [#9128](https://github.com/sethdford/shipwright/pull/9128)): Rockafellar–Uryasev empirical $\text{CVaR}_\alpha^{\hat{P}_N}(L)$ + Remark 6.6 $+\varepsilon/\alpha$ guarding BATS budgets and progressive canary SLO rollbacks, certified under continuous $\pm\delta$ drift via live Z3 `QF_LRA` (`shipwright canary dro`).
+- **Control Plane Scorecard & Hostile Red-Team Hardening**: added `GET /api/frontier/v13` (`dashboard/services/v13-ai-research.ts`) with full `~/.shipwright/v13-telemetry.json` parity, `ADR-0038`, and independent hostile red-team audit remediation.
+
+---
+
 ## [12.1.0] — 2026-12-21
 
 Shipwright **12.1.0** completes **E2E Live Pipeline Wiring, Hostile Red-Team Hardening, and Phase-2 Dead Bash Library Purge** across all five `v12` pillars (`ADR-0037`):

@@ -51,6 +51,7 @@ what agents are told, so do it in its own reviewed PR.
 | [0035](0035-shipwright-v10-se3-verified-reference-monitor.md) | Shipwright v10.0 SE 3.0: TAP Formally Verified Reference Monitor, MemTrace Provenance Memory, Schwarz Obligation-Local Proof Repair, RuleEvolve CLI & Pre-Merge Semantic Conflict Verifier | accepted | Frontier |
 | [0036](0036-shipwright-v11-self-compiling-verifier-audited-factory.md) | Shipwright v11.0 Self-Compiling, Verifier-Audited Factory: CVDP-Verified Auditor, Neuro-Symbolic Workflow Crystallizer, Repo2Skill-Evo Skill-Rot Detector, Symbolic Path Explorer & Shared-Blackboard Teams | accepted | Frontier |
 | [0037](0037-proof-carrying-causal-singularity-v12.md) | Shipwright v12.0 Proof-Carrying, Non-Interferent, Causal Singularity: VIR-1 (Z3+Lean 4+TS+Contrapuntal), Spec Satisficing, Purpose-Compiled IFC, Assurance Envelopes, Causely SCM, AST-CRDT, Effect-Kernel Replay, Topology & Ouroboros | accepted | Frontier |
+| [0038](0038-v13-ai-research-verified-autonomy.md) | Shipwright v13.0 AI-Research v39.1.0 Verified Autonomy: Pre-Execution Honesty Spec Lock, Live Gate Mutator, Z3 `#probe` + B1–B8 Claim Gate, Rust Dual-Kernel + LRAT Verifier, De Bruijn AST + `invariant_probes`, AutoSpec-Fix CEGAR & Wasserstein-1 DRO TailCVaR | accepted | Frontier |
 
 ## How the records fit together
 
