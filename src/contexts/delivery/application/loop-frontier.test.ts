@@ -17,6 +17,7 @@ function makeFrontierHarness(opts: {
   };
   readonly candidateFiles?: readonly string[];
   readonly insertionsByCall?: readonly number[];
+  readonly fileHashesByCall?: readonly Record<string, string>[];
 }): {
   readonly ports: LoopPorts;
   readonly seenSpecs: TaskSpec[];
@@ -26,6 +27,7 @@ function makeFrontierHarness(opts: {
   const forkCalls: number[] = [];
   let calls = 0;
   let diffIdx = 0;
+  let hashIdx = 0;
   const durability = createInMemoryDurability(() => Date.now());
   const agent: AgentRunner = {
     decide: async () => {
@@ -65,6 +67,7 @@ function makeFrontierHarness(opts: {
       recentLog: async () => "abc1234 initial",
       commitCount: async () => 1,
       autoCommit: async () => ok(true),
+      changedFileHashes: async () => opts.fileHashesByCall?.[hashIdx++] ?? {},
     },
     artifacts: {
       read: async () => ok(""),
@@ -189,5 +192,32 @@ describe("Live Loop Moves 1-4: Probe-and-Resume + Cheap AST Explorer + BATS + Co
     expect(h.seenSpecs[1]?.prompt).toContain("Primary file: src/target.ts");
     // Call 3: Builder iter 2 receives explicit zero-diff diagnostic nudge
     expect(h.seenSpecs[2]?.prompt).toContain("+0 diff insertions");
+  });
+
+  test("MemTrace reconciles live file hashes across iterations and evicts stale pre-edit traces", async () => {
+    const h = makeFrontierHarness({
+      fileHashesByCall: [
+        { "src/app.ts": "hash-v1" },
+        { "src/app.ts": "hash-v2" },
+        { "src/app.ts": "hash-v2" },
+      ],
+      onTask: (_spec, n) => {
+        if (n === 1) return { summary: "Observed old buggy parser in src/app.ts" };
+        if (n === 2) return { summary: "Rewrote parser in src/app.ts" };
+        return { summary: "Verified final tests. LOOP_COMPLETE" };
+      },
+    });
+    const parsed = parseLoopArgs(
+      ["Fix parser", "--test-cmd", "bun test", "--max-iterations", "4"],
+      {},
+    );
+    if (!parsed.ok || parsed.value.kind !== "run") throw new Error("parse failed");
+    const res = await runLoop(parsed.value.options, h.ports, () => {});
+    expect(res.ok).toBe(true);
+    // Iter 2 receives valid iter-1 trace anchored at hash-v1
+    expect(h.seenSpecs[1]?.prompt).toContain("src/app.ts@hash-v1");
+    // Iter 3 sees iter-1 trace evicted after src/app.ts changed to hash-v2
+    expect(h.seenSpecs[2]?.prompt).toContain("Stale traces evicted");
+    expect(h.seenSpecs[2]?.prompt).toContain("invalidated at iter 2 by `src/app.ts`");
   });
 });

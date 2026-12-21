@@ -10,6 +10,14 @@ import {
 import { renderExplorerPacket } from "../domain/explorer-packet";
 import type { LoopOptions } from "../domain/loop-args";
 import type { LoopRunState, StucknessSample } from "../domain/loop-convergence";
+import {
+  anchorsFromHashes,
+  emptyMemTrace,
+  type MemTraceGraph,
+  reconcileMemTrace,
+  recordMemoryTrace,
+  renderMemTraceSection,
+} from "../domain/mem-trace";
 import { buildZeroDiffDiagnostic } from "../domain/probe-critic";
 import type { IterationSnapshot } from "../domain/progress";
 import type { DailyBudgetStatus, LoopPorts } from "../loop-ports";
@@ -32,6 +40,7 @@ export interface LoopFrontierState {
   readonly progressHistory: IterationSnapshot[];
   readonly logEntries: string[];
   foldedMemory: FoldedWorkingMemory;
+  memTrace: MemTraceGraph;
   testFeedback: string;
   stucknessHint: string;
   explorerPacket: string;
@@ -65,7 +74,14 @@ export async function initializeLoopExplorer(
     : initial;
 }
 
-/** Builds per-iteration inputs with live BATS allocation, ExplorerPacket, folded memory, and session resume ID. */
+function combineWorkingMemory(ctx: LoopFrontierState): string {
+  const parts = [renderFoldedMemory(ctx.foldedMemory), renderMemTraceSection(ctx.memTrace)].filter(
+    (s) => s.trim().length > 0,
+  );
+  return parts.join("\n\n");
+}
+
+/** Builds per-iteration inputs with live BATS allocation, ExplorerPacket, folded memory + MemTrace, and session resume ID. */
 export function buildIterationInput(
   state: LoopRunState,
   budgetStatus: DailyBudgetStatus | null,
@@ -82,7 +98,7 @@ export function buildIterationInput(
     preferredEffort: ctx.opts.effort,
   };
   const alloc = computeBatsAllocation(snap);
-  const folded = renderFoldedMemory(ctx.foldedMemory);
+  const folded = combineWorkingMemory(ctx);
   const shouldResume =
     Boolean(ctx.builderSessionId) && (ctx.opts.sessionContinuity || ctx.probeResumePending);
   return {
@@ -99,7 +115,7 @@ export function buildIterationInput(
   };
 }
 
-/** Records test feedback, folded trajectory memory, stuckness sample, builder session ID, and zero-diff diagnostic. */
+/** Records test feedback, folded trajectory memory, MemTrace provenance graph, stuckness sample, and zero-diff diagnostic. */
 export function recordIterationSignals(
   state: LoopRunState,
   iter: IterationResult,
@@ -107,6 +123,7 @@ export function recordIterationSignals(
   diffHash: string,
   gate: { readonly passed: boolean; readonly output: string },
   ctx: LoopFrontierState,
+  liveFileHashes: Readonly<Record<string, string>> = {},
 ): void {
   ctx.testFeedback = gate.passed ? "" : gate.output;
   if (iter.sessionId) ctx.builderSessionId = iter.sessionId;
@@ -118,6 +135,15 @@ export function recordIterationSignals(
     testOutput: gate.output,
     agentSummary: iter.outputText,
     secretLeaks: iter.secretLeaks,
+  });
+  ctx.memTrace = reconcileMemTrace(ctx.memTrace, liveFileHashes, state.iteration);
+  ctx.memTrace = recordMemoryTrace(ctx.memTrace, {
+    iteration: state.iteration,
+    kind: gate.passed ? "observation" : "test_signal",
+    anchors: anchorsFromHashes(liveFileHashes),
+    summary: gate.passed
+      ? iter.outputText.slice(0, 140) || `iter ${state.iteration} passed (+${insertions})`
+      : gate.output.slice(0, 140) || `iter ${state.iteration} test failure`,
   });
   if (insertions === 0 && !iter.completedSignal && gate.passed) {
     ctx.stucknessHint = buildZeroDiffDiagnostic(state.iteration, iter.exitCode, iter.outputText);
@@ -205,6 +231,7 @@ export function createLoopFrontierState(
     progressHistory: [],
     logEntries: [],
     foldedMemory: emptyFoldedMemory(),
+    memTrace: emptyMemTrace(),
     testFeedback: "",
     stucknessHint: "",
     explorerPacket: "",

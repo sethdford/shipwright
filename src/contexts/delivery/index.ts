@@ -76,20 +76,7 @@ export {
   parseLoopArgs,
   renderLoopHelp,
 } from "./domain/loop-args";
-export {
-  computeVelocityAvg,
-  detectStuckness,
-  type ExtractedClaudeOutput,
-  evaluateMaxIterations,
-  extractClaudeOutput,
-  hasCompletionSignal,
-  type LoopRunState,
-  type LoopStatus,
-  type MaxIterationDecision,
-  type StucknessInput,
-  type StucknessResult,
-  type StucknessSample,
-} from "./domain/loop-convergence";
+export * from "./domain/loop-convergence";
 export {
   buildLoopPrompt,
   type DeletionBlastRadiusVerdict,
@@ -102,6 +89,7 @@ export {
   renderLoopStateMarkdown,
   type TestGateDiffVerdict,
 } from "./domain/loop-state";
+export * from "./domain/mem-trace";
 export * from "./domain/merge-train";
 export {
   type HunkRange,
