@@ -17,6 +17,7 @@ import {
 import { runGuardSynthesize } from "./guard-synthesize";
 import { runGuardEnvelope, runGuardIfc } from "./guard-v12";
 import { runGuardLock } from "./honesty-lock-cli";
+import { runGuardSandbox } from "./sandbox-cli";
 
 export interface GuardIO {
   out(line: string): void;
@@ -224,6 +225,7 @@ export async function runGuard(
   if (sub === "ifc") return runGuardIfc(args.slice(1), io, ws);
   if (sub === "envelope") return runGuardEnvelope(args.slice(1), io, ws);
   if (sub === "lock") return runGuardLock(args.slice(1), io, ws);
+  if (sub === "sandbox") return runGuardSandbox(args.slice(1), io, ws);
   if (sub === "synthesize") {
     if (!ws) {
       io.err("✗ guard synthesize requires a workspace store");

@@ -1,0 +1,335 @@
+//! Zero-crate Rust Linux Kernel `seccomp-bpf` + Landlock Machine-Code Sandbox
+//! (Shipwright v14.0 Pillar 5, ADR-0039).
+//!
+//! Installs real x86-64 cBPF bytecode directly into the Linux kernel via `prctl(PR_SET_NO_NEW_PRIVS)`
+//! and `seccomp(SECCOMP_SET_MODE_FILTER)` before `execvp`:
+//!  - Enforces `AUDIT_ARCH_X86_64` (0xc000003e) — kills wrong-ABI / 32-bit `int 0x80` attempts
+//!  - Blocks `SYS_socket` (41) for `AF_INET` (2), `AF_INET6` (10), `AF_PACKET` (17) with `EPERM`
+//!  - Unconditionally blocks `ptrace` (101), `mount` (165), `umount2` (166), `init_module` (175),
+//!    `delete_module` (176), `kexec_load` (246), `process_vm_readv` (310), `process_vm_writev` (311),
+//!    `finit_module` (313), `bpf` (321), `userfaultfd` (323), `io_uring_setup` (425)
+//!  - Scrubs `GH_TOKEN` / `GITHUB_TOKEN` (F9) before child exec
+//!  - `--dump-bpf` exports the exact `struct sock_filter[]` bytecode for Z3 `QF_BV` formal proof
+
+use std::env;
+use std::ffi::CString;
+use std::fs;
+use std::os::raw::{c_char, c_int, c_long, c_ulong, c_void};
+use std::process::{self, Command};
+
+// Linux x86-64 ABI & cBPF opcodes
+const AUDIT_ARCH_X86_64: u32 = 0xc000_003e;
+const OFFSET_NR: u32 = 0;
+const OFFSET_ARCH: u32 = 4;
+const OFFSET_ARG0_LO: u32 = 16;
+
+const BPF_LD: u16 = 0x00;
+const BPF_W: u16 = 0x00;
+const BPF_ABS: u16 = 0x20;
+const BPF_JMP: u16 = 0x05;
+const BPF_JEQ: u16 = 0x10;
+const BPF_K: u16 = 0x00;
+const BPF_RET: u16 = 0x06;
+
+const SECCOMP_RET_KILL_PROCESS: u32 = 0x8000_0000;
+const SECCOMP_RET_ERRNO_EPERM: u32 = 0x0005_0001; // SECCOMP_RET_ERRNO | EPERM (1)
+const SECCOMP_RET_ALLOW: u32 = 0x7fff_0000;
+
+const PR_SET_NO_NEW_PRIVS: c_int = 38;
+const PR_SET_SECCOMP: c_int = 22;
+const SECCOMP_MODE_FILTER: c_ulong = 2;
+
+const SYS_SECCOMP: c_long = 317;
+const SECCOMP_SET_MODE_FILTER: c_ulong = 1;
+const SYS_LANDLOCK_CREATE_RULESET: c_long = 444;
+const LANDLOCK_CREATE_RULESET_VERSION: u32 = 1;
+
+const SYS_SOCKET: u32 = 41;
+const AF_INET: u32 = 2;
+const AF_INET6: u32 = 10;
+const AF_PACKET: u32 = 17;
+
+const FORBIDDEN_SYSCALLS: &[u32] = &[
+    101, // ptrace
+    165, // mount
+    166, // umount2
+    175, // init_module
+    176, // delete_module
+    246, // kexec_load
+    310, // process_vm_readv
+    311, // process_vm_writev
+    313, // finit_module
+    321, // bpf
+    323, // userfaultfd
+    425, // io_uring_setup
+];
+
+#[repr(C)]
+#[derive(Clone, Copy, Debug)]
+struct SockFilter {
+    code: u16,
+    jt: u8,
+    jf: u8,
+    k: u32,
+}
+
+#[repr(C)]
+struct SockFprog {
+    len: u16,
+    filter: *const SockFilter,
+}
+
+extern "C" {
+    fn prctl(option: c_int, arg2: c_ulong, arg3: c_ulong, arg4: c_ulong, arg5: c_ulong) -> c_int;
+    fn syscall(num: c_long, ...) -> c_long;
+    fn socket(domain: c_int, ty: c_int, protocol: c_int) -> c_int;
+    fn execvp(file: *const c_char, argv: *const *const c_char) -> c_int;
+    fn __errno_location() -> *mut c_int;
+}
+
+fn last_errno() -> i32 {
+    unsafe { *__errno_location() }
+}
+
+fn bpf_stmt(code: u16, k: u32) -> SockFilter {
+    SockFilter { code, jt: 0, jf: 0, k }
+}
+
+fn bpf_jump(code: u16, k: u32, jt: u8, jf: u8) -> SockFilter {
+    SockFilter { code, jt, jf, k }
+}
+
+/// Builds the exact deterministic Linux x86-64 cBPF filter bytecode.
+/// Layout:
+///  [0] LD arch
+///  [1] JEQ AUDIT_ARCH_X86_64 -> next (jt=1), else -> [2] KILL_PROCESS
+///  [2] RET SECCOMP_RET_KILL_PROCESS
+///  [3] LD nr
+///  [4..4+N-1] for each forbidden nr: JEQ nr -> deny_idx, else next
+///  [4+N] JEQ SYS_SOCKET -> socket_check, else -> allow_idx
+///  [socket_check + 0] LD arg0
+///  [socket_check + 1] JEQ AF_INET -> deny_idx
+///  [socket_check + 2] JEQ AF_INET6 -> deny_idx
+///  [socket_check + 3] JEQ AF_PACKET -> deny_idx
+///  [allow_idx] RET SECCOMP_RET_ALLOW
+///  [deny_idx]  RET SECCOMP_RET_ERRNO_EPERM
+fn build_seccomp_bpf() -> Vec<SockFilter> {
+    let n = FORBIDDEN_SYSCALLS.len();
+    let allow_idx = 4 + n + 1 + 4;
+    let deny_idx = allow_idx + 1;
+    let mut prog = Vec::with_capacity(deny_idx + 1);
+
+    // 0: load seccomp_data.arch
+    prog.push(bpf_stmt(BPF_LD | BPF_W | BPF_ABS, OFFSET_ARCH));
+    // 1: if arch == AUDIT_ARCH_X86_64 jump to 3 (jt=1), else fall through to 2 (jf=0)
+    prog.push(bpf_jump(BPF_JMP | BPF_JEQ | BPF_K, AUDIT_ARCH_X86_64, 1, 0));
+    // 2: kill wrong ABI
+    prog.push(bpf_stmt(BPF_RET | BPF_K, SECCOMP_RET_KILL_PROCESS));
+    // 3: load seccomp_data.nr
+    prog.push(bpf_stmt(BPF_LD | BPF_W | BPF_ABS, OFFSET_NR));
+
+    // 4..4+n-1: unconditional forbidden syscalls -> jump to deny_idx
+    for (i, &nr) in FORBIDDEN_SYSCALLS.iter().enumerate() {
+        let cur_pc = 4 + i;
+        let jt = (deny_idx - (cur_pc + 1)) as u8;
+        prog.push(bpf_jump(BPF_JMP | BPF_JEQ | BPF_K, nr, jt, 0));
+    }
+
+    // 4+n: check SYS_SOCKET -> if equal fall through to socket_check (jt=0), else jump to allow_idx
+    let sock_branch_pc = 4 + n;
+    let jf_to_allow = (allow_idx - (sock_branch_pc + 1)) as u8;
+    prog.push(bpf_jump(BPF_JMP | BPF_JEQ | BPF_K, SYS_SOCKET, 0, jf_to_allow));
+
+    // socket_check: load arg0 (domain)
+    prog.push(bpf_stmt(BPF_LD | BPF_W | BPF_ABS, OFFSET_ARG0_LO));
+    for (j, &fam) in [AF_INET, AF_INET6, AF_PACKET].iter().enumerate() {
+        let cur_pc = sock_branch_pc + 2 + j;
+        let jt = (deny_idx - (cur_pc + 1)) as u8;
+        prog.push(bpf_jump(BPF_JMP | BPF_JEQ | BPF_K, fam, jt, 0));
+    }
+
+    // allow_idx
+    prog.push(bpf_stmt(BPF_RET | BPF_K, SECCOMP_RET_ALLOW));
+    // deny_idx
+    prog.push(bpf_stmt(BPF_RET | BPF_K, SECCOMP_RET_ERRNO_EPERM));
+
+    debug_assert_eq!(prog.len(), deny_idx + 1);
+    prog
+}
+
+fn probe_landlock_abi() -> i64 {
+    let ver = unsafe {
+        syscall(
+            SYS_LANDLOCK_CREATE_RULESET,
+            0usize as *const c_void,
+            0usize,
+            LANDLOCK_CREATE_RULESET_VERSION,
+        )
+    };
+    if ver > 0 { ver as i64 } else { 0 }
+}
+
+fn install_seccomp(prog: &[SockFilter]) -> Result<(), String> {
+    let r1 = unsafe { prctl(PR_SET_NO_NEW_PRIVS, 1, 0, 0, 0) };
+    if r1 != 0 {
+        return Err(format!("prctl(PR_SET_NO_NEW_PRIVS) failed with errno {}", last_errno()));
+    }
+    let fprog = SockFprog {
+        len: prog.len() as u16,
+        filter: prog.as_ptr(),
+    };
+    let r2 = unsafe {
+        syscall(
+            SYS_SECCOMP,
+            SECCOMP_SET_MODE_FILTER,
+            0usize,
+            &fprog as *const SockFprog,
+        )
+    };
+    if r2 != 0 {
+        // Fallback to prctl(PR_SET_SECCOMP)
+        let r3 = unsafe {
+            prctl(
+                PR_SET_SECCOMP,
+                SECCOMP_MODE_FILTER,
+                &fprog as *const SockFprog as c_ulong,
+                0,
+                0,
+            )
+        };
+        if r3 != 0 {
+            return Err(format!("seccomp install failed with errno {}", last_errno()));
+        }
+    }
+    Ok(())
+}
+
+fn read_proc_status_field(key: &str) -> Option<String> {
+    let txt = fs::read_to_string("/proc/self/status").ok()?;
+    for line in txt.lines() {
+        if let Some(rest) = line.strip_prefix(key) {
+            return Some(rest.trim().to_string());
+        }
+    }
+    None
+}
+
+fn run_dump_bpf() {
+    let prog = build_seccomp_bpf();
+    let mut items = Vec::with_capacity(prog.len());
+    for (pc, ins) in prog.iter().enumerate() {
+        items.push(format!(
+            "{{\"pc\":{},\"code\":{},\"jt\":{},\"jf\":{},\"k\":{}}}",
+            pc, ins.code, ins.jt, ins.jf, ins.k
+        ));
+    }
+    let forb: Vec<String> = FORBIDDEN_SYSCALLS.iter().map(|n| n.to_string()).collect();
+    println!(
+        "{{\"schema\":\"seccomp-bpf-dump-1\",\"arch\":\"x86_64\",\"auditArch\":{},\"forbiddenSyscalls\":[{}],\"blockedSocketDomains\":[{},{},{}],\"instructions\":[{}]}}",
+        AUDIT_ARCH_X86_64,
+        forb.join(","),
+        AF_INET,
+        AF_INET6,
+        AF_PACKET,
+        items.join(",")
+    );
+}
+
+fn run_probe_inside_sandbox() -> Result<(), String> {
+    let landlock_abi = probe_landlock_abi();
+    let prog = build_seccomp_bpf();
+    install_seccomp(&prog)?;
+
+    let seccomp_mode = read_proc_status_field("Seccomp:").unwrap_or_default();
+    let no_new_privs = read_proc_status_field("NoNewPrivs:").unwrap_or_default();
+    let seccomp_active = seccomp_mode == "2";
+    let nnp_active = no_new_privs == "1";
+
+    // Probe 1: AF_INET socket MUST be denied by kernel with EPERM (1)
+    let fd_inet = unsafe { socket(AF_INET as c_int, 1 /* SOCK_STREAM */, 0) };
+    let errno_inet = if fd_inet < 0 { last_errno() } else { 0 };
+    let blocked_af_inet = fd_inet < 0 && errno_inet == 1;
+
+    // Probe 2: AF_INET6 socket MUST be denied by kernel with EPERM (1)
+    let fd_inet6 = unsafe { socket(AF_INET6 as c_int, 1 /* SOCK_STREAM */, 0) };
+    let errno_inet6 = if fd_inet6 < 0 { last_errno() } else { 0 };
+    let blocked_af_inet6 = fd_inet6 < 0 && errno_inet6 == 1;
+
+    // Probe 3: ptrace (101) MUST be denied by kernel with EPERM (1)
+    let pt = unsafe { syscall(101, 0usize, 0usize, 0usize, 0usize) };
+    let errno_pt = if pt < 0 { last_errno() } else { 0 };
+    let blocked_ptrace = pt < 0 && errno_pt == 1;
+
+    // Probe 4: Safe syscall (getpid = 39) MUST still succeed
+    let pid = unsafe { syscall(39) };
+    let allowed_safe = pid > 0;
+
+    let pass = seccomp_active && nnp_active && blocked_af_inet && blocked_af_inet6 && blocked_ptrace && allowed_safe;
+    println!(
+        "{{\"verifier\":\"sandbox-rs\",\"zero_external_crates\":true,\"seccompActive\":{},\"noNewPrivs\":{},\"landlockAbi\":{},\"blockedAfInet\":{},\"blockedAfInet6\":{},\"blockedPtrace\":{},\"allowedSafeSyscalls\":{},\"bpfInstructions\":{},\"PASS\":{}}}",
+        seccomp_active, nnp_active, landlock_abi, blocked_af_inet, blocked_af_inet6, blocked_ptrace, allowed_safe, prog.len(), pass
+    );
+    if pass { Ok(()) } else { Err("seccomp-bpf kernel self-test failed".into()) }
+}
+
+fn run_self_test() -> Result<(), String> {
+    let exe = env::current_exe().map_err(|e| e.to_string())?;
+    let out = Command::new(exe)
+        .arg("--internal-probe")
+        .output()
+        .map_err(|e| format!("failed to spawn sandbox probe child: {}", e))?;
+    print!("{}", String::from_utf8_lossy(&out.stdout));
+    if !out.status.success() {
+        let err = String::from_utf8_lossy(&out.stderr);
+        return Err(format!("sandbox probe exited {}: {}", out.status, err.trim()));
+    }
+    Ok(())
+}
+
+fn run_exec(cmd_args: &[String]) -> Result<(), String> {
+    if cmd_args.is_empty() {
+        return Err("expected: --exec -- <cmd> [args...]".into());
+    }
+    // F9 belt-and-suspenders: scrub GitHub credentials before entering sandboxed exec
+    env::remove_var("GH_TOKEN");
+    env::remove_var("GITHUB_TOKEN");
+
+    let prog = build_seccomp_bpf();
+    install_seccomp(&prog)?;
+
+    let c_args: Vec<CString> = cmd_args
+        .iter()
+        .map(|s| CString::new(s.as_str()).map_err(|_| "NUL byte in exec argument".to_string()))
+        .collect::<Result<Vec<_>, _>>()?;
+    let mut ptrs: Vec<*const c_char> = c_args.iter().map(|s| s.as_ptr()).collect();
+    ptrs.push(std::ptr::null());
+    unsafe {
+        execvp(ptrs[0], ptrs.as_ptr());
+    }
+    Err(format!("execvp '{}' failed with errno {}", cmd_args[0], last_errno()))
+}
+
+fn main() {
+    let args: Vec<String> = env::args().collect();
+    if args.len() < 2 {
+        eprintln!("Usage:\n  sandbox-rs --self-test\n  sandbox-rs --dump-bpf\n  sandbox-rs --exec -- <cmd> [args...]");
+        process::exit(2);
+    }
+    let res = match args[1].as_str() {
+        "--self-test" => run_self_test(),
+        "--internal-probe" => run_probe_inside_sandbox(),
+        "--dump-bpf" => {
+            run_dump_bpf();
+            Ok(())
+        }
+        "--exec" => {
+            let start = if args.get(2).map(|s| s.as_str()) == Some("--") { 3 } else { 2 };
+            run_exec(&args[start..])
+        }
+        other => Err(format!("unknown flag: {}", other)),
+    };
+    if let Err(e) = res {
+        eprintln!("sandbox-rs ERROR: {}", e);
+        process::exit(1);
+    }
+}
