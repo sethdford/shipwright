@@ -544,7 +544,7 @@ shipwright escalate <assess|brief|help> [--title STR] [--files N] [--lines N] [-
 
 ## `eval`
 
-Score eval runs (pass^k), ratchet policies, mine holdout cases, or run isolated evals
+Score eval runs (pass^k), ratchet policies, mine/run holdout cases, or audit verifier soundness
 
 ```text
 USAGE
@@ -552,11 +552,12 @@ USAGE
   shipwright eval ratchet --incumbent FILE --candidate FILE [--k N] [--json]
   shipwright eval mine [--repo OWNER/NAME] [--limit N] [--since DATE] [--split auto|dev|holdout] [--out FILE] [--json]
   shipwright eval run --manifest FILE --policy NAME [--split all|dev|holdout] [--limit N] [--k N] [--mode base|head] [--out FILE] [--json]
+  shipwright eval audit (--files FILE1,FILE2 | --demo) [--json]
 
 DESCRIPTION
   Scores eval runs, applies the paired ratchet rule (W2-13), mines historical bug-fix commits into
-  a validated HoldoutManifest (W2-23, #8639), or executes a manifest in isolated git worktrees to
-  emit ratchet-ready results JSON (W2-22, #8638).
+  a validated HoldoutManifest (W2-23, #8639), executes manifests in isolated git worktrees (W2-22),
+  or audits test/eval verifier soundness before trusting them to gate agents (CVDP-Verified, v11.0).
 
 OPTIONS
   --k N           Runs that must all pass, 1 to 10 (default 3 for score/ratchet, 1 for run)

@@ -115,6 +115,24 @@ export function buildIterationInput(
   };
 }
 
+/** Fetches insertions, diffHash, and live changed file hashes for the current iteration. */
+export async function readIterationGitSnapshot(
+  base: string | undefined,
+  ctx: LoopFrontierState,
+): Promise<{
+  readonly insertions: number;
+  readonly diffHash: string;
+  readonly fileHashes: Readonly<Record<string, string>>;
+}> {
+  const { git } = ctx.ports;
+  const [insertions, diffHash, fileHashes] = await Promise.all([
+    git.diffStatInsertions(ctx.repoRoot, base),
+    git.diffHash(ctx.repoRoot, base),
+    git.changedFileHashes?.(ctx.repoRoot, base) ?? Promise.resolve({}),
+  ]);
+  return { insertions, diffHash, fileHashes };
+}
+
 /** Records test feedback, folded trajectory memory, MemTrace provenance graph, stuckness sample, and zero-diff diagnostic. */
 export function recordIterationSignals(
   state: LoopRunState,

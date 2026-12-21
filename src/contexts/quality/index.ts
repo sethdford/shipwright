@@ -53,6 +53,7 @@ export * from "./application/satisfix";
 export { buildScorecard, type ScorecardReport } from "./application/scorecard";
 export { runSynthesizedProof } from "./application/spec-synth";
 export { runTestgen, type TestgenIO, type TestgenPort } from "./application/testgen";
+export * from "./application/verifier-audit";
 export type { LabelSummary } from "./application/verifier-labels";
 export {
   type CandidateRequest,
@@ -250,6 +251,7 @@ export {
   scoreTestQuality,
   type TestQualityScore,
 } from "./domain/testgen";
+export * from "./domain/verifier-audit";
 export { PRIOR_MODEL, predict, type VerifierModel } from "./domain/verifier-model";
 export {
   type Decision,
