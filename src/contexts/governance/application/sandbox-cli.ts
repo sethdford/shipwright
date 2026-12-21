@@ -1,0 +1,179 @@
+/**
+ * Shipwright v14.0 Pillar 5 (ADR-0039): F2 CLI handler for `shipwright guard sandbox`.
+ *
+ * Runs the zero-crate Rust Linux `seccomp-bpf` kernel sandbox (`native/sandbox-rs`),
+ * dumps the exact cBPF bytecode, formally proves it leak-free via live Z3 `QF_BV`
+ * across all 2^96 `(arch, nr, arg0)` inputs, and supports `--exec -- <cmd>` execution.
+ */
+import type { WorkspaceStore } from "../../../shared/kernel/ports";
+import {
+  compileBpfToZ3Smt2,
+  parseBpfDump,
+  parseSandboxSelfTestOutput,
+} from "../domain/seccomp-bpf";
+
+export interface SandboxIO {
+  out(line: string): void;
+  err(line: string): void;
+}
+
+async function bumpV14SandboxTelemetry(ws: WorkspaceStore, bpfProved: boolean): Promise<void> {
+  if (!ws.home) return;
+  const path = `${ws.home}/.shipwright/v14-telemetry.json`;
+  const raw = await ws.readText(path).catch(() => null);
+  let cur: Record<string, unknown> = {};
+  if (raw) {
+    try {
+      const parsed = JSON.parse(raw) as unknown;
+      if (parsed && typeof parsed === "object" && !Array.isArray(parsed)) {
+        cur = parsed as Record<string, unknown>;
+      }
+    } catch {
+      cur = {};
+    }
+  }
+  const prevSelf = typeof cur.sandboxSelfTestsPassed === "number" ? cur.sandboxSelfTestsPassed : 0;
+  const prevBpf = typeof cur.seccompBpfProved === "number" ? cur.seccompBpfProved : 0;
+  cur.sandboxSelfTestsPassed = prevSelf + 1;
+  cur.seccompBpfProved = prevBpf + (bpfProved ? 1 : 0);
+  cur.lastUpdatedAt = new Date().toISOString();
+  await ws.writeText(path, `${JSON.stringify(cur, null, 2)}\n`).catch(() => {});
+}
+
+async function execSandboxBinary(
+  ws: WorkspaceStore,
+  cliArgs: readonly string[],
+): Promise<{
+  readonly binaryPath: string;
+  readonly exitCode: number;
+  readonly stdout: string;
+  readonly stderr: string;
+}> {
+  const binaryPath = `${ws.cwd}/native/sandbox-rs/target/release/sandbox-rs`;
+  const manifestPath = `${ws.cwd}/native/sandbox-rs/Cargo.toml`;
+  let run = await ws
+    .run([binaryPath, ...cliArgs], { timeoutMs: 15_000 })
+    .catch(() => ({ exitCode: 127, stdout: "", stderr: "not built", timedOut: false }));
+  if (run.exitCode === 127) {
+    const build = await ws
+      .run(["cargo", "build", "--release", "--manifest-path", manifestPath], { timeoutMs: 60_000 })
+      .catch(() => ({ exitCode: 127, stdout: "", stderr: "cargo unavailable", timedOut: false }));
+    if (build.exitCode !== 0) {
+      return {
+        binaryPath,
+        exitCode: 127,
+        stdout: "",
+        stderr: build.stderr.trim() || "cargo build failed",
+      };
+    }
+    run = await ws
+      .run([binaryPath, ...cliArgs], { timeoutMs: 15_000 })
+      .catch(() => ({ exitCode: 127, stdout: "", stderr: "exec failed", timedOut: false }));
+  }
+  return { binaryPath, exitCode: run.exitCode, stdout: run.stdout, stderr: run.stderr };
+}
+
+function parseZ3BpfResult(
+  instructions: number,
+  stdout: string,
+  stderr: string,
+): {
+  readonly proved: boolean;
+  readonly instructions: number;
+  readonly verdict: "PROVED_UNSAT" | "BYPASS_SAT" | "ERROR";
+  readonly detail: string;
+} {
+  const first = stdout
+    .split(/\r?\n/)
+    .map((l) => l.trim())
+    .find((l) => l === "unsat" || l === "sat" || l === "unknown");
+  if (first === "unsat" && !/\(error\b/i.test(stderr)) {
+    return {
+      proved: true,
+      instructions,
+      verdict: "PROVED_UNSAT",
+      detail: `Z3 QF_BV proved all ${instructions} cBPF instructions leak-free across 2^96 (arch,nr,arg0) inputs.`,
+    };
+  }
+  return {
+    proved: false,
+    instructions,
+    verdict: first === "sat" ? "BYPASS_SAT" : "ERROR",
+    detail: (stderr || stdout).trim().slice(0, 240) || "Z3 verification failed",
+  };
+}
+
+async function verifyBpfWithZ3(ws: WorkspaceStore) {
+  const dumpRun = await execSandboxBinary(ws, ["--dump-bpf"]);
+  const dump = dumpRun.exitCode === 0 ? parseBpfDump(dumpRun.stdout) : null;
+  if (!dump) {
+    return {
+      proved: false,
+      instructions: 0,
+      verdict: "ERROR" as const,
+      detail: "Failed to dump BPF bytecode",
+    };
+  }
+  const smt = compileBpfToZ3Smt2(dump);
+  if (!smt) {
+    return {
+      proved: false,
+      instructions: dump.instructions.length,
+      verdict: "ERROR" as const,
+      detail: "Invalid cBPF graph",
+    };
+  }
+  const z3 = await ws
+    .run(["z3", "-in", "-smt2"], { stdin: smt, timeoutMs: 10_000 })
+    .catch(() => ({ exitCode: 127, stdout: "", stderr: "z3 unavailable", timedOut: false }));
+  return parseZ3BpfResult(dump.instructions.length, z3.stdout, z3.stderr);
+}
+
+async function handleSandboxExec(
+  args: readonly string[],
+  execIdx: number,
+  ws: WorkspaceStore,
+  io: SandboxIO,
+): Promise<number> {
+  const rest = args.slice(execIdx + 1);
+  const cmd = rest[0] === "--" ? rest.slice(1) : rest;
+  if (cmd.length === 0) {
+    io.err("Usage: shipwright guard sandbox --exec -- <cmd> [args...]");
+    return 1;
+  }
+  const res = await execSandboxBinary(ws, ["--exec", "--", ...cmd]);
+  if (res.stdout) io.out(res.stdout.trimEnd());
+  if (res.stderr) io.err(res.stderr.trimEnd());
+  return res.exitCode;
+}
+
+export async function runGuardSandbox(
+  args: readonly string[],
+  io: SandboxIO,
+  ws?: WorkspaceStore,
+): Promise<number> {
+  if (!ws) {
+    io.err("✗ guard sandbox requires a workspace store");
+    return 1;
+  }
+  const execIdx = args.indexOf("--exec");
+  if (execIdx >= 0) return handleSandboxExec(args, execIdx, ws, io);
+  const json = args.includes("--json");
+  const selfRun = await execSandboxBinary(ws, ["--self-test"]);
+  const kernel = selfRun.exitCode === 0 ? parseSandboxSelfTestOutput(selfRun.stdout) : null;
+  const z3Bpf = await verifyBpfWithZ3(ws);
+  const passed = Boolean(kernel?.passed && z3Bpf.proved);
+  if (passed) await bumpV14SandboxTelemetry(ws, z3Bpf.proved);
+  const report = {
+    schema: "seccomp-sandbox-report-1",
+    passed,
+    kernelSelfTest: kernel,
+    z3BpfProof: z3Bpf,
+  };
+  io.out(
+    json
+      ? JSON.stringify(report, null, 2)
+      : `guard sandbox [${passed ? "PASS" : "FAIL"}]: seccomp=${kernel?.seccompActive ? "ACTIVE" : "OFF"} bpf=${z3Bpf.verdict} (${z3Bpf.instructions} insns)`,
+  );
+  return passed ? 0 : 2;
+}

@@ -1,0 +1,7 @@
+[package]
+name = "sandbox-rs"
+version = "0.1.0"
+edition = "2021"
+description = "Zero-crate Rust Linux kernel seccomp-bpf + Landlock machine-code sandbox (Shipwright v14.0 Pillar 5)"
+
+[dependencies]
