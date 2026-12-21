@@ -12,6 +12,7 @@ export * from "./application/exp-graph-cli";
 export { type FeedbackIO, runFeedback } from "./application/feedback";
 export { type MemoryRunOutcome, runMemory } from "./application/memory";
 export { type OptimizeIO, type OptimizeStore, runOptimize } from "./application/optimize";
+export * from "./application/ouroboros-cli";
 export { type RetroIO, type RetroStore, runRetro } from "./application/retro";
 export * from "./application/rule-evolve-cli";
 export {
@@ -117,6 +118,7 @@ export {
   renderOptimizeReport,
   type TemplateWeightsPayload,
 } from "./domain/optimize";
+export * from "./domain/ouroboros-evolver";
 export {
   extractLessonFromFeedback,
   type FactoryLesson,

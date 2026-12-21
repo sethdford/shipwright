@@ -3,6 +3,7 @@ export * from "./application/blame-cli";
 export * from "./application/causal-cli";
 export { type DashboardCliIO, runDashboardCli } from "./application/dashboard-cli";
 export { runDora } from "./application/dora";
+export * from "./application/effect-replay-cli";
 export { type HeartbeatIO, runHeartbeat } from "./application/heartbeat";
 export { type InstrumentIO, runInstrument } from "./application/instrument";
 export {
