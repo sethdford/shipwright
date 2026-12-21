@@ -3,6 +3,7 @@
  * Keeps `prove.ts` strictly within F7 file-size limits as formal backends expand.
  */
 import type { WorkspaceStore } from "../../../shared/kernel/ports";
+import { runProveBitvec } from "./bitvec-cli";
 import { runProveDualKernel } from "./dual-kernel-cli";
 import { runProveLean } from "./lean-prover-cli";
 
@@ -18,5 +19,6 @@ export async function dispatchProveSubcommand(
 ): Promise<number | null> {
   if (args[0] === "dual-kernel") return runProveDualKernel(args.slice(1), ws, io);
   if (args[0] === "lean") return runProveLean(args.slice(1), ws, io);
+  if (args[0] === "bitvec") return runProveBitvec(args.slice(1), ws, io);
   return null;
 }

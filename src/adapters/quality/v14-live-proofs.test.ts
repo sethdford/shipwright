@@ -124,4 +124,40 @@ describe("v14.0 live proofs — Pillar 1 Rust CIC dependent-type kernel", () => 
       env.cleanup();
     }
   });
+
+  test("live Z3 QF_BV proves all 5 guarded machine-word invariants unsat and catches all 5 unguarded wraps", async () => {
+    const env = createTestEnv();
+    try {
+      const runner = new BunProcessRunner();
+      const {
+        ALL_BITVEC_PRESETS,
+        buildBitVecObligation,
+        parseZ3BitVecOutput,
+        synthesizeBitBlastLratProof,
+      } = await import("../../contexts/quality");
+      for (const id of ALL_BITVEC_PRESETS) {
+        const g = buildBitVecObligation(id, true);
+        const gRes = await runner.run({
+          argv: ["z3", "-in", "-smt2"],
+          stdin: g.smt2,
+          timeoutMs: 10_000,
+        });
+        expect(parseZ3BitVecOutput(id, true, gRes.stdout, gRes.stderr, gRes.exitCode).status).toBe(
+          "PROVED_UNSAT",
+        );
+        const u = buildBitVecObligation(id, false);
+        const uRes = await runner.run({
+          argv: ["z3", "-in", "-smt2"],
+          stdin: u.smt2,
+          timeoutMs: 10_000,
+        });
+        expect(parseZ3BitVecOutput(id, false, uRes.stdout, uRes.stderr, uRes.exitCode).status).toBe(
+          "COUNTEREXAMPLE_SAT",
+        );
+      }
+      expect(synthesizeBitBlastLratProof().verified).toBe(true);
+    } finally {
+      env.cleanup();
+    }
+  });
 });
