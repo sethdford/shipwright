@@ -1,5 +1,6 @@
 export { type BoundaryIO, runBoundaryCommand } from "./application/boundary";
 export { type GuardIO, runGuard } from "./application/guard";
+export * from "./application/guard-v12";
 export {
   type BriefOptions,
   briefInputs,
@@ -10,6 +11,7 @@ export { type ImmuneIO, runImmune } from "./application/immune";
 export { classifyRuns, type MinedDraft, mineDrafts, type RunLog } from "./application/learn";
 export * from "./application/review-by-exception";
 export * from "./domain/action-verifier";
+export * from "./domain/assurance-envelope";
 export * from "./domain/bft-specguard";
 export * from "./domain/boundary-assurance";
 export {
@@ -51,6 +53,7 @@ export {
 } from "./domain/promote";
 export * from "./domain/proofsquash-blueprint";
 export { type Proposal, type ProposalInput, proposeLesson } from "./domain/propose";
+export * from "./domain/purpose-ifc";
 export * from "./domain/reference-monitor";
 export {
   applyReflection,
