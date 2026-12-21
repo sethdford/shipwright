@@ -173,7 +173,7 @@ async function finishIteration(
     return commitCompletedWork(state, ctx);
   }
   if (stalledReason) {
-    ctx.emit(`✗ Progress stalled: ${stalledReason}`);
+    ctx.emit(`✗ Circuit breaker tripped (progress stalled): ${stalledReason}`);
     return { ...state, status: "circuit_breaker" };
   }
   return evaluateStopConditions(state, iter.outputText, insertions, ctx);

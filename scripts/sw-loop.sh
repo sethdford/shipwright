@@ -66,15 +66,6 @@ source "$SCRIPT_DIR/lib/test-gate-baseline.sh"
 # Audit trail for compliance-grade pipeline traceability
 # shellcheck source=lib/audit-trail.sh
 [[ -f "$SCRIPT_DIR/lib/audit-trail.sh" ]] && source "$SCRIPT_DIR/lib/audit-trail.sh" 2>/dev/null || true
-# Process reward model for per-step iteration scoring (Phase 3)
-# shellcheck source=lib/process-reward.sh
-[[ -f "$SCRIPT_DIR/lib/process-reward.sh" ]] && source "$SCRIPT_DIR/lib/process-reward.sh" 2>/dev/null || true
-# Cross-session reinforcement learning optimizer (Phase 7)
-# shellcheck source=lib/rl-optimizer.sh
-[[ -f "$SCRIPT_DIR/lib/rl-optimizer.sh" ]] && source "$SCRIPT_DIR/lib/rl-optimizer.sh" 2>/dev/null || true
-# Autoresearch RL modules (Phase 8): reward aggregation, bandit selection, policy learning
-[[ -f "$SCRIPT_DIR/lib/reward-aggregator.sh" ]] && source "$SCRIPT_DIR/lib/reward-aggregator.sh" 2>/dev/null || true
-[[ -f "$SCRIPT_DIR/lib/policy-learner.sh" ]] && source "$SCRIPT_DIR/lib/policy-learner.sh" 2>/dev/null || true
 # Fallbacks when helpers not loaded (e.g. test env with overridden SCRIPT_DIR)
 [[ "$(type -t info 2>/dev/null)" == "function" ]]    || info()    { echo -e "\033[38;2;0;212;255m\033[1m▸\033[0m $*"; }
 [[ "$(type -t success 2>/dev/null)" == "function" ]] || success() { echo -e "\033[38;2;74;222;128m\033[1m✓\033[0m $*"; }
@@ -615,37 +606,8 @@ TOKJSON
 }
 
 # ─── Adaptive Iteration Budget ──────────────────────────────────────────────
-# Reads tuning config for smarter iteration/circuit-breaker thresholds.
+# Unproven loop-tuning.json / iteration-model.json learners retired in W2-16 (#8604).
 apply_adaptive_budget() {
-    local tuning_file="$HOME/.shipwright/optimization/loop-tuning.json"
-    if [[ -f "$tuning_file" ]] && command -v jq >/dev/null 2>&1; then
-        local tuned_max tuned_ext tuned_ext_count tuned_cb
-        tuned_max=$(jq -r '.max_iterations // ""' "$tuning_file" 2>/dev/null || echo "")
-        tuned_ext=$(jq -r '.extension_size // ""' "$tuning_file" 2>/dev/null || echo "")
-        tuned_ext_count=$(jq -r '.max_extensions // ""' "$tuning_file" 2>/dev/null || echo "")
-        tuned_cb=$(jq -r '.circuit_breaker_threshold // ""' "$tuning_file" 2>/dev/null || echo "")
-
-        # Only apply tuned values if user didn't explicitly set them
-        if ! $MAX_ITERATIONS_EXPLICIT && [[ -n "$tuned_max" && "$tuned_max" != "null" ]]; then
-            MAX_ITERATIONS="$tuned_max"
-        fi
-        [[ -n "$tuned_ext" && "$tuned_ext" != "null" ]] && EXTENSION_SIZE="$tuned_ext"
-        [[ -n "$tuned_ext_count" && "$tuned_ext_count" != "null" ]] && MAX_EXTENSIONS="$tuned_ext_count"
-        [[ -n "$tuned_cb" && "$tuned_cb" != "null" ]] && CIRCUIT_BREAKER_THRESHOLD="$tuned_cb"
-    fi
-
-    # Read learned iteration model
-    local _iter_model="${HOME}/.shipwright/optimization/iteration-model.json"
-    if [[ -f "$_iter_model" ]] && ! $MAX_ITERATIONS_EXPLICIT && command -v jq >/dev/null 2>&1; then
-        local _complexity="${ISSUE_COMPLEXITY:-${COMPLEXITY:-medium}}"
-        local _predicted_max
-        _predicted_max=$(jq -r --arg c "$_complexity" '.predictions[$c].max_iterations // ""' "$_iter_model" 2>/dev/null) || true
-        if [[ -n "${_predicted_max:-}" && "${_predicted_max:-}" != "null" && "${_predicted_max:-0}" -gt 0 ]]; then
-            MAX_ITERATIONS="${_predicted_max}"
-            info "Iteration model: ${_complexity} complexity → max ${_predicted_max} iterations"
-        fi
-    fi
-
     # Try intelligence-based iteration estimate
     if type intelligence_estimate_iterations >/dev/null 2>&1 && ! $MAX_ITERATIONS_EXPLICIT; then
         local est
@@ -2211,11 +2173,6 @@ ${GOAL}"
 
         # Record iteration data for stuckness detection (diff hash, error hash, exit code)
         record_iteration_stuckness_data "$exit_code"
-
-        # Dark factory: score this iteration with process reward model
-        if type process_reward_score_iteration >/dev/null 2>&1; then
-            process_reward_score_iteration "$PROJECT_ROOT" "${TEST_OUTPUT:-}" "$ITERATION" 2>/dev/null || true
-        fi
 
         # Detect fatal CLI errors (API key, auth, network) — abort immediately
         if check_fatal_error "$log_file" "$exit_code"; then
