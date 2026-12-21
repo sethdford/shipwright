@@ -216,6 +216,7 @@ export {
 export { DEFAULT_RERUN_MARKER } from "./domain/review-rerun";
 export * from "./domain/sarif";
 export * from "./domain/satisfix";
+export * from "./domain/schwarz-repair";
 export type { ScoreRecord } from "./domain/score-log";
 export {
   computeScorecard,
