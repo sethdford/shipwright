@@ -55,8 +55,36 @@ jobs:
   # ────────────────────────────────────────────────────────────────────────────
   # Stage 1: Triage — vet the issue and determine delivery strategy
   # ────────────────────────────────────────────────────────────────────────────
-  triage:
+  # A closed issue is done or dropped: never spend an agent run on it (#9060 runs 3-6 did). The run
+  # ends green with a notice, so auto-retry does not re-dispatch it; an unreadable state fails closed.
+  open-check:
     if: github.event_name == 'workflow_dispatch'
+    runs-on: ubuntu-latest
+    timeout-minutes: 2
+    outputs:
+      open: ${{ steps.state.outputs.open }}
+    env:
+      ISSUE_NUMBER: ${{ github.event.inputs.issue_number }}
+      GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+      GH_REPO: ${{ github.repository }}
+    steps:
+      - name: Refuse closed issues
+        id: state
+        run: |
+          if ! STATE=$(gh issue view "$ISSUE_NUMBER" --json state --jq .state); then
+            echo "::error::cannot read the state of #$ISSUE_NUMBER; not starting a pipeline"
+            exit 1
+          fi
+          if [ "$STATE" != "OPEN" ]; then
+            echo "::notice::issue #$ISSUE_NUMBER is closed; not starting a pipeline (reopen it to run)"
+            echo "open=false" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          echo "open=true" >> "$GITHUB_OUTPUT"
+
+  triage:
+    needs: open-check
+    if: github.event_name == 'workflow_dispatch' && needs.open-check.outputs.open == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 5
     outputs:

@@ -170,6 +170,8 @@ interface CandidateAttempt {
   readonly inputTokens: number;
   readonly outputTokens: number;
   readonly costUsd: number;
+  /** Set when the loop accepted ALREADY_DONE: the goal was met on the base with no change. */
+  readonly alreadyDone?: string;
 }
 
 interface BuildContext {
@@ -198,9 +200,11 @@ async function runSingleCandidate(
     const t = await ctx.ports.commands.run(b.testCmd, cloneRes.value, CANDIDATE_TEST_TIMEOUT_MS);
     passed = t.ok && t.value.passed;
   }
+  const done = /✓ ALREADY_DONE accepted on iteration \d+: ([^\n]+)/.exec(built.value.output);
   return ok({
     dir: cloneRes.value,
     passed,
+    ...(done?.[1] ? { alreadyDone: done[1].trim() } : {}),
     inputTokens: built.value.inputTokens ?? 0,
     outputTokens: built.value.outputTokens ?? 0,
     costUsd: built.value.costUsd ?? 0,
@@ -260,6 +264,14 @@ async function runBuild(
     const attempts = resolveTeamPlan(state, ctx).attempts;
     const picked = await runTournamentCandidates(state, ctx, buildCtx, attempts, clones);
     if (!picked.ok) return picked;
+    const done = picked.value.winner.alreadyDone;
+    if (done) {
+      // No diff means no PR. Fail with the reason (not "stuck") so a person can close the issue.
+      return err({
+        kind: "failed",
+        message: `already done: the goal is already met on the base, so there is nothing to change (${done}). Close the issue if that is right.`,
+      });
+    }
     const applied = await ctx.ports.handoff.exportAndApply(
       ctx.repoRoot,
       baseRes.value,

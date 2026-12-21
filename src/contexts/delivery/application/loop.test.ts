@@ -187,6 +187,27 @@ describe("runLoop (durable)", () => {
     expect(agentLine({ exitCode: 1, outputText: "" })).toBe("  Agent: error — (no output)");
   });
 
+  test("ends as already_done, not stuck, when the goal is met with no change (#9060)", async () => {
+    const say = "Checked: fix exists.\nALREADY_DONE: dashboard/stages.ts:12 already lists steward";
+    const { ports, commits } = makePorts({ responses: [say], insertions: 0 });
+    const out: string[] = [];
+    const res = await runLoop(mustParse(["Fix it", "--test-cmd", "bun test"]), ports, (l) =>
+      out.push(l),
+    );
+    expect(res.ok && res.value.status === "already_done" && res.value.exitCode === 0).toBe(true);
+    expect(commits).toHaveLength(0);
+    expect(out).toContain(
+      "✓ ALREADY_DONE accepted on iteration 1: dashboard/stages.ts:12 already lists steward",
+    );
+    const changed = makePorts({ responses: [say, "LOOP_COMPLETE"], insertions: 5 });
+    const res2 = await runLoop(
+      mustParse(["Fix it", "--test-cmd", "bun test"]),
+      changed.ports,
+      () => {},
+    );
+    expect(res2.ok && res2.value.status).toBe("complete");
+  });
+
   test("recovers from test failure on iteration 1 and succeeds on iteration 2", async () => {
     const { ports } = makePorts({
       responses: ["First try LOOP_COMPLETE", "Fixed test!\nLOOP_COMPLETE"],

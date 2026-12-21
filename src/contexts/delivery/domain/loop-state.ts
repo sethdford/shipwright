@@ -170,6 +170,7 @@ export function buildLoopPrompt(
     "## Instructions",
     "Work toward completing the goal provided in the data section below.",
     "Make incremental, tested commits. When the goal is fully achieved and all tests pass, output `LOOP_COMPLETE`.",
+    "If the goal was already met before you changed anything, change nothing: confirm it with the tests, then output one line `ALREADY_DONE: <evidence>` naming the file:line or commit that already does it.",
   ];
   if (ctx.batsBlock) parts.push("", "## Budget & Execution Status (BATS)", ctx.batsBlock);
   if (ctx.explorerPacket) parts.push("", "## Repository Localization Packet", ctx.explorerPacket);

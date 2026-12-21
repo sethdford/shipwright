@@ -30,6 +30,7 @@ function makePipelinePorts(
     issueLabels?: readonly string[];
     reviewSummary?: string;
     budgetExhausted?: boolean;
+    issueState?: "open" | "closed";
   } = {},
 ) {
   let clock = 1_700_000_000_000;
@@ -100,6 +101,7 @@ function makePipelinePorts(
           title: "JWT Auth",
           body: "Add JWT",
           labels: opts.issueLabels ?? ["feature"],
+          ...(opts.issueState ? { state: opts.issueState } : {}),
         }),
     },
     githubWriter: {
@@ -241,6 +243,19 @@ describe("runPipelineCommand (durable)", () => {
     expect(out.join("\n")).toContain(
       "Daily budget exhausted ($2.14 of $1.00 spent); not starting plan",
     );
+  });
+
+  test("a closed issue stops intake before any agent stage spends", async () => {
+    const env = makePipelinePorts({ issueState: "closed" });
+    const out: string[] = [];
+    const res = await runPipelineCommand(
+      mustParse(["start", "--issue", "9060", "--skip-gates", "--self-heal", "0"]),
+      env.ports,
+      (l) => out.push(l),
+    );
+    expect(res.ok && res.value.status === "failed").toBe(true);
+    expect(env.getAgentCalls()).toBe(0);
+    expect(out.join("\n")).toContain("issue #9060 is closed; not starting a pipeline");
   });
 
   test("supports dry-run, list, show, status, and abort", async () => {

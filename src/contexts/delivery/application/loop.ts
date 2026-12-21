@@ -3,6 +3,7 @@ import type { AdapterError } from "../../../shared/kernel/ports";
 import { err, ok, type Result } from "../../../shared/kernel/result";
 import type { LoopOptions } from "../domain/loop-args";
 import {
+  alreadyDoneEvidence,
   detectStuckness,
   evaluateMaxIterations,
   type LoopRunState,
@@ -130,6 +131,20 @@ function advanceMetrics(
   };
 }
 
+/** Nothing to change is an answer, not a stall: end here instead of tripping stuck detection. */
+function acceptAlreadyDone(
+  state: LoopRunState,
+  iter: IterationResult,
+  insertions: number,
+  testsPassed: boolean,
+  ctx: LoopContext,
+): LoopRunState | null {
+  const evidence = alreadyDoneEvidence(iter.outputText);
+  if (!evidence || insertions !== 0 || !testsPassed) return null;
+  ctx.emit(`✓ ALREADY_DONE accepted on iteration ${state.iteration}: ${evidence}`);
+  return { ...state, status: "already_done" };
+}
+
 async function finishIteration(
   prev: LoopRunState,
   iter: IterationResult,
@@ -154,6 +169,8 @@ async function finishIteration(
     ctx.fence,
     ctx.ports,
   );
+  const done = acceptAlreadyDone(state, iter, insertions, gate.passed, ctx);
+  if (done) return done;
   if (iter.completedSignal && gate.passed && state.qualityGatePassed) {
     const probed = await verifyCandidateWithProbeCritic(state, ctx);
     if (probed.accepted) return commitCompletedWork(probed.state, ctx);
@@ -238,7 +255,7 @@ function toLoopResult(final: LoopRunState): LoopResult {
     runId: final.runId,
     status: final.status,
     iterations: final.iteration,
-    exitCode: final.status === "complete" ? 0 : 1,
+    exitCode: final.status === "complete" || final.status === "already_done" ? 0 : 1,
     inputTokens: final.inputTokens,
     outputTokens: final.outputTokens,
     costUsd: final.costUsd,
@@ -261,7 +278,7 @@ export async function runLoop(
     const final = await driveLoop(initial, ctx);
     await ports.durability.queue.complete(
       fenceRes.value,
-      final.status === "complete" ? "succeeded" : "failed",
+      final.status === "complete" || final.status === "already_done" ? "succeeded" : "failed",
     );
     return ok(toLoopResult(final));
   } catch (cause) {
