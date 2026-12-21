@@ -57,8 +57,8 @@ const STRATEGY_SEEDS: readonly string[] = [
   "inverse-fault-isolation",
 ];
 
-function clamp(v: number, lo: number, hi: number): number {
-  if (!Number.isFinite(v)) return lo;
+function clamp(v: number, lo: number, hi: number, fallback = lo): number {
+  if (!Number.isFinite(v)) return fallback;
   return Math.max(lo, Math.min(hi, v));
 }
 
@@ -104,7 +104,8 @@ function pickTopologyTier(
   difficultyScore: number,
   budgetUsd: number,
 ): Omit<TopologyDecision, "schema" | "difficultyScore"> {
-  const tier = (budgetUsd < 1.5
+  const safeBudget = clamp(budgetUsd, 0, Number.MAX_SAFE_INTEGER, 0);
+  const tier = (safeBudget < 1.5
     ? TOPOLOGY_TIERS[0]
     : TOPOLOGY_TIERS.find((t) => difficultyScore <= t.maxDifficulty)) ?? {
     topology: "wave_campaign" as const,
@@ -121,10 +122,14 @@ function pickTopologyTier(
 
 /** Selects the minimum effective collaboration topology to avoid over-collaboration tax. */
 export function selectExecutionTopology(signals: TopologySignals): TopologyDecision {
-  const fileTerm = clamp(signals.estimatedFiles * 5, 0, 30);
-  const couplingTerm = clamp(signals.astCouplingDegree * 3, 0, 25);
-  const ambigTerm = clamp(Math.round(signals.ambiguityScore * 25), 0, 25);
-  const failPriorTerm = clamp(Math.round((1 - signals.ledgerPriorPassRate) * 20), 0, 20);
+  const safeFiles = clamp(signals.estimatedFiles, 0, 100, 1);
+  const safeCoupling = clamp(signals.astCouplingDegree, 0, 100, 0);
+  const safeAmbiguity = clamp(signals.ambiguityScore, 0, 1, 1);
+  const safePassRate = clamp(signals.ledgerPriorPassRate, 0, 1, 0);
+  const fileTerm = clamp(safeFiles * 5, 0, 30);
+  const couplingTerm = clamp(safeCoupling * 3, 0, 25);
+  const ambigTerm = clamp(Math.round(safeAmbiguity * 25), 0, 25);
+  const failPriorTerm = clamp(Math.round((1 - safePassRate) * 20), 0, 20);
   const difficultyScore = clamp(fileTerm + couplingTerm + ambigTerm + failPriorTerm, 0, 100);
   return {
     schema: "topology-1",
@@ -133,9 +138,22 @@ export function selectExecutionTopology(signals: TopologySignals): TopologyDecis
   };
 }
 
+function stripCommentsAndDiffHeaders(text: string): string {
+  const body = text
+    .split(/\r?\n/)
+    .filter(
+      (line) => !/^(?:diff --git |index [0-9a-f]+\.\.[0-9a-f]+|--- |\+\+\+ |@@ .* @@)/.test(line),
+    )
+    .map((line) => line.replace(/^[+-]/, ""))
+    .join("\n");
+  return body
+    .replace(/\/\*[\s\S]*?\*\//g, " ")
+    .replace(/\/\/[^\n]*/g, " ")
+    .replace(/(^|\s)#[^\n]*/g, "$1 ");
+}
+
 function tokenShingles(text: string): Set<string> {
-  const tokens = text
-    .replace(/^[+-]{1,3}/gm, "")
+  const tokens = stripCommentsAndDiffHeaders(text)
     .split(/[^a-zA-Z0-9_]+/)
     .filter((t) => t.length >= 2);
   const out = new Set<string>();
@@ -162,6 +180,7 @@ export function measureAttemptHomogenization(
   attempts: readonly AttemptArtifact[],
   threshold = 0.85,
 ): HomogenizationReport {
+  const safeThreshold = clamp(threshold, 0.05, 1, 0.85);
   const shingles = attempts.map((a) => tokenShingles(a.diffText));
   const redundantPairs: HomogenizationPair[] = [];
   let maxSimilarity = 0;
@@ -175,7 +194,7 @@ export function measureAttemptHomogenization(
       if (!a || !b || !sa || !sb) continue;
       const sim = jaccard(sa, sb);
       if (sim > maxSimilarity) maxSimilarity = sim;
-      if (sim >= threshold) {
+      if (sim >= safeThreshold) {
         redundantPairs.push({ a: a.attemptId, b: b.attemptId, jaccardSimilarity: sim });
       }
     }
