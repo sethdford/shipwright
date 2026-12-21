@@ -15,6 +15,8 @@ import {
   verifyLratCertificate,
 } from "../domain/dual-kernel-lrat";
 
+import { runLean4CicBridge } from "./lean4-cic-bridge-cli";
+
 export interface DualKernelIO {
   out(line: string): void;
   err(line: string): void;
@@ -216,12 +218,26 @@ async function handleLratDemo(
   return passed ? 0 : 2;
 }
 
+async function handleLean4Bridge(
+  json: boolean,
+  ws: WorkspaceStore,
+  io: DualKernelIO,
+): Promise<number> {
+  const probe = await execDualKernelBinary(ws, ["--cic-self-test"]);
+  if (probe.exitCode === 127) {
+    io.err(`✗ ${probe.stderr}`);
+    return 1;
+  }
+  return runLean4CicBridge(json, ws, io, probe.binaryPath);
+}
+
 export async function runProveDualKernel(
   args: readonly string[],
   ws: WorkspaceStore,
   io: DualKernelIO,
 ): Promise<number> {
   const json = args.includes("--json");
+  if (args.includes("--lean4-bridge")) return handleLean4Bridge(json, ws, io);
   const cicFile = flagVal(args, "--cic-check");
   if (cicFile || args.includes("--cic-self-test")) return handleCicMode(cicFile, json, ws, io);
   const exportFile = flagVal(args, "--export");
