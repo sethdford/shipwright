@@ -106,6 +106,7 @@ flowchart LR
   adapters --> adapters_state
   adapters --> adapters_teams
   adapters --> kernel
+  adapters --> observability
   adapters --> orchestration
   adapters --> planning
   adapters --> platform
@@ -297,11 +298,13 @@ flowchart LR
   main --> kernel
   main --> orchestration
   main --> quality
+  observability --> kernel
   observability --> observability_application
   observability --> observability_domain
   observability_application --> kernel
   observability_application --> observability
   observability_application --> observability_domain
+  observability_domain --> kernel
   orchestration --> integrations
   orchestration --> kernel
   orchestration --> orchestration_application

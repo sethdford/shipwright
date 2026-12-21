@@ -59,6 +59,7 @@ import { intakeCommand } from "./intake";
 import { intelligenceCommand } from "./intelligence";
 import { launchdCommand } from "./launchd";
 import { leadCommand } from "./lead";
+import { ledgerCommand } from "./ledger";
 import { logsCommand } from "./logs";
 import { loopCommand } from "./loop";
 import { mcpServerCommand } from "./mcp-server";
@@ -249,6 +250,7 @@ export const commands: readonly Command[] = [
   harnessCommand,
   capabilitiesCommand,
   progressCommand,
+  ledgerCommand,
 ];
 
 export function findCommand(
