@@ -7,6 +7,18 @@ Versioning follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ---
 
+## [12.1.0] — 2026-12-21
+
+Shipwright **12.1.0** completes **E2E Live Pipeline Wiring, Hostile Red-Team Hardening, and Phase-2 Dead Bash Library Purge** across all five `v12` pillars (`ADR-0037`):
+
+### End-to-End Wiring & Adversarial Hardening
+- **Pillars 1 & 2 Live Fail-Closed Pre-PR Gate** ([#9115](https://github.com/sethdford/shipwright/pull/9115), [#9119](https://github.com/sethdford/shipwright/pull/9119)): wired Specification Satisficing, Pre-Flight/Mid-Run Assurance Envelopes, and Purpose-IFC unconditionally into `runPr` BEFORE `pushBranch` / `createPullRequest` (never bypassed by `--skip-gates`, `--headless`, `--ci`, or daemon config). Added untruncated NUL-delimited `GitPipelineOps.changedFiles()` defeating 32 KB diff-truncation hiding, a single-pass string/comment lexer defeating comment- and string-literal spoofing, hunk-aware C-quoted/binary/deletion/rename diff parsing, and fail-closed validation for unknown IFC labels/sinks, double/multi-URL encoding, protected directories, and negative metrics.
+- **Pillar 3 Live Tournament Anti-Homogenization** ([#9116](https://github.com/sethdford/shipwright/pull/9116), [#9121](https://github.com/sethdford/shipwright/pull/9121)): wired `measureAttemptHomogenization` live into `adaptive.ts` / `tournament.ts` to inject orthogonal `## Anti-Homogenization Re-Seed Directive` briefs into subsequent attempts and expose `homogenization` on `TournamentReport`. Hardened shingling against comment disguises, `https://` URL corruption, inverted operators (`<` vs `>`), and trivial variable renames, and added `--attempts-file <json>` + `--help` to `shipwright route topology`.
+- **Pillar 4 Ouroboros Real Ledger, CVDP, Ratchet & SHA-256 Kernel Lock** ([#9117](https://github.com/sethdford/shipwright/pull/9117), [#9121](https://github.com/sethdford/shipwright/pull/9121)): wired `shipwright evolve-harness ouroboros` to real Run Ledger JSONL mining (`--ledger`), real CVDP verifier auditing (`--verifier-files`, rejecting zero-assertion and comment-spoofed files), real ratchet JSON (`--ratchet-file`), and real FIPS 180-4 SHA-256 kernel integrity locking (`--kernel-lock`) protecting Ouroboros itself, v12 pre-PR gates, and all core governance/arch files against traversal, 4x URL encoding, empty/partial lockfiles, and prototype-key injection.
+- **Pillar 5 Dead Bash Library Purge Phase 2 & Dashboard Telemetry Alignment** ([#9118](https://github.com/sethdford/shipwright/pull/9118), [#9119](https://github.com/sethdford/shipwright/pull/9119)): deleted 9 runtime-unreachable `scripts/lib/*.sh` libraries and 4 orphaned tests (`-5,174` LOC, `-33` arch-baseline entries, `-7` bash-probe entries) and aligned `dashboard/services/v12-singularity.ts` with all live v12 CLI telemetry counters (`ouroborosKernelBlocks`, `topologiesSelected`, `homogenizationReseeds`, `ouroborosCycles`, `ouroborosPromoted`).
+
+---
+
 ## [12.0.0] — 2026-12-21
 
 Shipwright **12.0.0** delivers **The Proof-Carrying, Non-Interferent, Causal Engineering Singularity (`ADR-0037`)** — uniting late-2026 computer science, programming-languages, formal-methods, distributed-systems, and software-architecture breakthroughs across six modular pillars on top of 100/100 Zero-Bash pure TypeScript:
