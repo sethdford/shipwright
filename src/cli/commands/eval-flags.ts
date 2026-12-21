@@ -1,9 +1,4 @@
-import type {
-  EvalRunMode,
-  EvalRunOptions,
-  HoldoutSplit,
-  MineRepoOptions,
-} from "../../contexts/quality";
+import type { EvalRunOptions, HoldoutSplit, MineRepoOptions } from "../../contexts/quality";
 
 export type ScoreOrRatchetFlags = {
   readonly sub: "score" | "ratchet";
