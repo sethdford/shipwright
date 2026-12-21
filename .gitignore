@@ -56,3 +56,6 @@ node_modules/
 website/node_modules/
 website/dist/
 website/.astro/
+
+# Native Rust dual-kernel build artifacts
+native/dual-kernel-rs/target/

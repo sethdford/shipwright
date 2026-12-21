@@ -1,0 +1,9 @@
+[package]
+name = "dual-kernel-rs"
+version = "0.1.0"
+edition = "2021"
+description = "Zero-dependency independent Rust verifier for lean4export wire streams, de Bruijn alpha-equivalence, definitional type cones, and proof-body axiom closure."
+
+[[bin]]
+name = "dual-kernel-rs"
+path = "src/main.rs"
