@@ -376,5 +376,5 @@ Template at `docs/definition-of-done.example.md` (or `~/.shipwright/templates/` 
 
 ```bash
 npm test              # All 174 shell test suites
-./scripts/sw-pipeline-test.sh   # Pipeline tests only (no real Claude/GitHub)
+bun test src/contexts/delivery   # Pipeline tests only (no real Claude/GitHub)
 ```

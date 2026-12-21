@@ -1,10 +1,15 @@
 # Architecture
 
-Shipwright v13.0 is a **100% Zero-Bash** modular monolith in strict TypeScript on Bun (`src/`)
-organized into **11 Clean Architecture / DDD bounded contexts**, an **Algebraic Effect-Typed
-Capability Kernel** (`src/shared/kernel/effect-kernel.ts`), and a zero-crate standalone **Rust
-Dual-Kernel Verifier** (`native/dual-kernel-rs/`), with **100/100** legacy bash commands ported and
-deleted (`0` remaining legacy bash command LOC; `ADR-0037`, `ADR-0038`). Full migration design:
+Shipwright v14.0 is a modular monolith in strict TypeScript on Bun (`src/`), organized into
+**11 Clean Architecture / DDD bounded contexts**. Every CLI command is TypeScript; `scripts/` keeps
+the `sw` launcher and the bash helpers that have not been retired. An algebraic effect kernel
+(`src/shared/kernel/effect-kernel.ts`) types what each effect may do and makes traces replayable.
+
+Two directories sit outside the TypeScript runtime (ADR-0038, ADR-0039): `native/` holds four Rust
+programs with no external crates (`dual-kernel-rs`, `binary-verifier-rs`, `sandbox-rs`,
+`tcb-kernel-rs`), and `lean/ShipwrightKernel/` holds the Lean 4 proofs of the core invariants. The
+`prove` and `guard sandbox` commands build and run them from a source checkout; no pipeline stage
+depends on them. Full migration design:
 [the migration spec](superpowers/specs/2026-10-13-shipwright-ts-migration-design.md). Agent
 instructions: [AGENTS.md](../AGENTS.md).
 
@@ -23,16 +28,16 @@ Eleven bounded contexts. The authoritative command → context mapping is
 | governance    | Spec-first Review-by-Exception policy (`exception`, ADR-0031), ADRs, approved lessons & promotion loop (ADR-0010), RefineAct action guard, BFT-SpecGuard arbiter, and Architectural Immune System                   |
 | intelligence  | Cost, adaptive compute router (default: `apply`, ADR-0014), multi-model ROI router with hard reviewer decorrelation, structural `<UNTRUSTED_DATA>` turn isolation, Dim-Factory escalation, and repository world model |
 | integrations  | GitHub (fenced `GhGithubWriter`, F10), tracker intake, CI, webhooks, deploy, PR lifecycle, native MCP JSON-RPC 2.0 server, and bidirectional A2A v1.0 SSE                                                           |
-| observability | Status, DORA, vitals, logs, traces, OTLP holdout compiler, per-model ROI attribution, and Control Plane Studio dashboard (`/api/frontier/v7`)                                                                       |
+| observability | Status, DORA, vitals, logs, traces, OTLP holdout compiler, per-model ROI attribution, and Control Plane Studio dashboard (`/api/frontier/v6` to `/v9` and `/v12` to `/v14`)                                                                       |
 | teams         | tmux sessions (a viewer only), team templates, agent recruiting, reaper                                                                                                                                             |
-| platform      | 10-stage zero-setup live `demo`, doctor, setup, init, prep, upgrade, release, auth, A2A agent card, and cached run environments (`shipwright env`, ADR-0020)                                                        |
+| platform      | 22-stage zero-setup live `demo`, doctor, setup, init, prep, upgrade, release, auth, A2A agent card, and cached run environments (`shipwright env`, ADR-0020)                                                        |
 
 Commands on the spec's don't-port list (§7.5) survive only as aliases or "removed" stubs that name
-the replacement. All 119 TypeScript CLI commands by context:
+the replacement. All 127 TypeScript CLI commands, by context:
 
 | Context       | Commands in TypeScript (`src/`)                                                                                                      |
 | ------------- | ------------------------------------------------------------------------------------------------------------------------------------ |
-| platform      | `hello`, `demo` (10-stage live proof), `env` (ADR-0020), `doctor`, `cleanup`, `prep`, `auth`, `agent-card` (A2A v1.0, ADR-0024), `changelog`, `release`, `setup`, `upgrade`, `docs`, `init`, `db` |
+| platform      | `hello`, `demo` (22-stage live proof), `env` (ADR-0020), `doctor`, `cleanup`, `prep`, `auth`, `agent-card` (A2A v1.0, ADR-0024), `changelog`, `release`, `setup`, `upgrade`, `docs`, `init`, `db` |
 | orchestration | `gates`, `breaker`, `budget`, `intake`, `pause`/`resume`/`paused`, `daemon`, `fleet`, `fix`, `remote`, `launchd`, `stall-detector`, `heartbeat`, `checkpoint`, `sre` (ADR-0027), queue stability (ADR-0030), Durability DST (ADR-0022) |
 | delivery      | `pipeline`, `pipeline-composer`, `loop`, `worktree`, `context`, `tournament`, `steward` (ADR-0017), `merge-train` (ADR-0027), `trust` (SLSA/in-toto Ed25519 + Sigstore OIDC, ADR-0021, ADR-0026), `twin` (ADR-0029), `shadow`, `canary` (ADR-0031), DecisionDiff / Claim DAG / Kill-First BOED (ADR-0030) |
 | planning      | `spec` (Z3 `unsat`-core compiler, ADR-0031), `triage`, `decompose`, `acceptance` (ADR-0015), `spec-check` (with `--emit-properties`, ADR-0022), `lead` (ADR-0027), `pm`, `strategic` |
@@ -44,7 +49,10 @@ the replacement. All 119 TypeScript CLI commands by context:
 | observability | `status`, `vitals`, `dora`, `activity`, `ps`, `logs`, `trace`, `otel`, `stream`, `replay`, `instrument`, `dashboard`, `mission-control`, `public-dashboard`, `roi` (ADR-0024), `otel-compile` (ADR-0025) |
 | teams         | `session`, `recruit`, `reaper`                                                                                                       |
 
-All eleven bounded contexts are **100% migrated to strict TypeScript** (**100/100** legacy bash commands ported and deleted — **100** `bash-deleted`, **0** `parity-green`, **0** `bash`, **0** remaining legacy bash command LOC — plus **56** TypeScript-native commands = **156** registered CLI commands), enforced by `bun run arch` with **zero baselined AST findings** across all **26/26** hard-error rules and **0/0** Biome diagnostics, tracked in [`docs/plans/port/progress.json`](plans/port/progress.json).
+All 100 original bash commands are retired: ported to TypeScript, or removed with a stub that names
+the replacement. With the 56 commands that were TypeScript from the start, the port tracker
+([`docs/plans/port/progress.json`](plans/port/progress.json)) has 156 entries; 127 of them are
+commands you can run today. `bun run arch` enforces the boundaries.
 
 ## Layers and rules
 
@@ -248,7 +256,7 @@ sealed sandbox. Tooling: [`tools/port/`](../tools/port).
 - [0036 Shipwright v11.0 Self-Compiling, Verifier-Audited Factory: CVDP-Verified Auditor, Neuro-Symbolic Workflow Crystallizer, Repo2Skill-Evo Skill-Rot Detector, Symbolic Path Explorer & Shared-Blackboard Teams](adr/0036-shipwright-v11-self-compiling-verifier-audited-factory.md)
 - [0037 Shipwright v12.0 Proof-Carrying, Non-Interferent, Causal Singularity: VIR-1 (Z3+Lean 4+TS+Contrapuntal), Spec Satisficing, Purpose-Compiled IFC, Assurance Envelopes, Causely SCM, AST-CRDT, Effect-Kernel Replay, Topology & Ouroboros](adr/0037-proof-carrying-causal-singularity-v12.md)
 - [0038 Shipwright v13.0 AI-Research v39.1.0 Verified Autonomy: Pre-Execution Honesty Spec Lock, Live Gate Mutator, Z3 #probe + B1–B8 Claim Gate, Rust Dual-Kernel + LRAT Verifier, De Bruijn AST + invariant_probes, AutoSpec-Fix CEGAR & Wasserstein-1 DRO TailCVaR](adr/0038-v13-ai-research-verified-autonomy.md)
-- [0039 Shipwright v14.0 Lean 4 Machine-Checked TCB & Machine-Level Verification: Rust Full CIC Kernel, 20 Lean 4 TCB Theorems (--trust=0), QF_BV + LRAT Prover, ELF64/x86-64 Verifier, Z3-Proved seccomp-bpf Kernel Sandbox & Minimal Native Rust TCB](adr/0039-v14-lean4-and-machine-level-tcb.md)
+- [0039 Shipwright v14.0 Lean 4 Machine-Checked TCB & Machine-Level Verification: Rust Full CIC Kernel, 25 Lean 4 TCB Theorems (--trust=0), QF_BV + LRAT Prover, ELF64/x86-64 Verifier, Z3-Proved seccomp-bpf Kernel Sandbox & Minimal Native Rust TCB](adr/0039-v14-lean4-and-machine-level-tcb.md)
 
 Generated reference: [`docs/reference/cli.md`](reference/cli.md) and
 [`docs/reference/dependency-graph.md`](reference/dependency-graph.md) (`bun run docs:gen`).

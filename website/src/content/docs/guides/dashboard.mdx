@@ -37,7 +37,7 @@ The dashboard organizes operations into six top-level destinations with keyboard
 3. **Agents** (`3`) — Live agent session cards (`Message`, `Pause`/`Resume`, `Abort`) paired with the **Fleet** machine registry, worker scaling sliders, health checks, and one-time join links.
 4. **Safety** (`4`) — Filterable event stream, **Operator Audit Log** (`daemon-control`, approvals, rejections, emergency brake), and the **Quality** stack (Delivery Scorecard, Merge Verifier calibration, Compute Router, Tournaments, Acceptance Tests, and Trust Boundary events). The **Circuit Breaker pill** and **Emergency Brake** stay visible in the global header on every page.
 5. **Cost and DORA** (`5`) — **5 DORA Metrics**, **DX Core 4 Factory Economics**, stage performance & bottleneck alerts, cost breakdown by model/stage/issue, daily cost & throughput trends, context efficiency gauges, capacity forecast, and persistent memory **Insights** (failure patterns, patrol findings, decision log, failure heatmap).
-6. **Settings** (`6`) — Multi-developer team presence, expiring invite tokens (`expires_hours`), GitHub & Linear integration status, issue claims, and admin database diagnostics.
+6. **Settings** (`6`) — Multi-developer team presence, expiring invite tokens (`expires_hours`), GitHub integration status, issue claims, and admin database diagnostics.
 
 ## Industry Key Metrics
 
@@ -65,7 +65,7 @@ In **Runs**, clicking any pipeline opens the **Proof** and **Team Plan** tabs so
 
 - SHA-256 digests (`receiptSha256`, `patchSha256`, `testOutputSha256`)
 - `TeamPlanner` sizing tier, topology, and active roles
-- Verification status (tests, diff audit, adversarial review, app proof)
+- Verification status (tests, diff audit, review, app proof)
 - Merge risk probability & verdict, self-heal cycle count, and run cost
 
 ### Context Efficiency
@@ -140,12 +140,13 @@ How a user gets a role, in order:
 
 An unknown role string, or a session with no role, is treated as `viewer`. A refused request returns `403` with `{"code":"role_forbidden","required":"<permission>"}` and a readable `error`, which the UI shows. Auth-off mode is single-user, is allowed only on loopback, and has no role check.
 
-## Frontier Control Plane Studio (v5.0–v7.0)
+## Frontier Control Plane Studio (v5.0 to v14.0)
 
 Under **Safety → Proof & Quality**, the Dashboard renders the live **Frontier Control Plane Studio** backed by `GET /api/frontier/v7`, `GET /api/frontier/v6`, `GET /api/frontier/summary`, `GET /api/frontier/autonomy-v5`, `GET /api/roi`, `POST /api/webhook/github`, `POST /api/otlp/v1/traces`, `POST /api/runs/:id/hitl`, `GET /.well-known/agent.json`, and `POST /a2a`:
 
+- **v8 to v14 (`GET /api/frontier/v8`, `v9`, `v12`, `v13`, `v14`)** — One JSON scorecard per release, for example `curl -s http://127.0.0.1:8767/api/frontier/v14`. v10 and v11 have none.
 - **v7.0 Zero-Human-Review Readiness (`GET /api/frontier/v7`)** — Tracks all 6 v7.0 pillars (`spec`, `satisfix`, `exception`, `shadow`, `pcc`, `canary`), `6/6` live Z3 theorems (incl. `PCC-001`), `< 250`-LOC PCC merge kernel `8/8` verdicts (`~/.shipwright/pcc-latest.json`), Shadow-Twin equivalence (`~/.shipwright/shadow-latest.json`), and progressive canary stage (`~/.shipwright/canary-latest.json`).
-- **Event-Driven GitHub Webhooks (`POST /api/webhook/github`)** — Fail-closed `X-Hub-Signature-256` HMAC-SHA256 verification (`SHIPWRIGHT_GITHUB_WEBHOOK_SECRET`) enqueueing labeled issues and PR events directly into the durable `WorkQueue` with idempotent retry deduplication.
+- **Event-Driven GitHub Webhooks (`POST /api/webhook/github`)** — Fail-closed `X-Hub-Signature-256` HMAC-SHA256 verification (`SHIPWRIGHT_WEBHOOK_SECRET`) enqueueing labeled issues and PR events directly into the durable `WorkQueue` with idempotent retry deduplication.
 - **v6.0 Formal Proofs & PatchGuard 10-CVE** — Live Z3 SMT theorem count (`6/6`), PatchGuard 10-CVE audit verdicts (`~/.shipwright/patchguard-audit.json`), BFT-SpecGuard quorum vetoes & RefineAct blocks (`~/.shipwright/guard-audit.jsonl`), and `μ > λ` queue stability (`queue_stable`, `queue_load_ratio`).
 - **Self-Evolving Factory (MGM + SAGE)** — Interactive SVG Pareto Frontier scatter plot (`Cost / Merged PR` vs `First-Pass Yield %`, bubble radius = `Mutation Kill %`), MGM cross-lineage generation & slashed directive counts (`~/.shipwright/mgm-archive.json`), grounded 4-agent SAGE self-play rounds (`~/.shipwright/self-play-state.json`), and Temporal Code-Failure Graph skill recommendations.
 - **SLSA Trust, Exploit-Gated Redteam & Canary SLO** — Ed25519 & keyless Sigstore OIDC attestation counts, Tier 0/1/2 auto-merge policy matrix, MCP/skill SHA-256 lockfile pins, live OTLP error-rate gauge (`hold_stable` vs `trip_breaker_and_rollback`), and HITL pause/approve controls.

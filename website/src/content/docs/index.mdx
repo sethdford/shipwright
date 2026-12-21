@@ -1,17 +1,17 @@
 ---
 title: Shipwright
-description: The self-verifying autonomous software factory — from GitHub issue or OTLP alert to formally proved, twin-tested, cryptographically signed PR.
+description: A self-hosted software factory that takes a GitHub issue to a tested, reviewed pull request with signed evidence.
 template: splash
 hero:
   title: The Self-Verifying Autonomous Software Factory
-  tagline: Label a GitHub issue or trigger an OTLP alert. Shipwright v12.0 is 100% Zero-Bash pure TypeScript (156 CLI commands, 11 DDD contexts, ADR-0037) — lowering specs once via VIR-1 to Z3, Lean 4, TypeScript guards, and Contrapuntal tables, proving Purpose-Compiled IFC non-interference & pre-flight Assurance Envelopes live in Z3, isolating root causes with Causely OTLP↔AST causal graphs, merging via AST-CRDTs, replaying runs deterministically offline, and self-evolving under a locked safety kernel.
+  tagline: "Label a GitHub issue. Shipwright plans, builds, tests and reviews the change with coding agents in isolated clones, then opens a pull request with a signed record of what was checked. Version 14.0.0, self-hosted, TypeScript on Bun."
   actions:
     - text: 60-Second Quick Start
       link: /shipwright/quick-start/
       icon: right-arrow
       variant: primary
-    - text: Frontier Guides
-      link: /shipwright/guides/v9-post-frontier/
+    - text: What's New in v14
+      link: /shipwright/guides/v10-v14-verified-autonomy/
       variant: secondary
     - text: View on GitHub
       link: https://github.com/sethdford/shipwright
@@ -26,106 +26,102 @@ import { Card, CardGrid, Tabs, TabItem } from "@astrojs/starlight/components";
 <div class="pipeline-flow">
   <div class="flow-step">
     <div class="flow-number">1</div>
-    <div class="flow-label">Causal &amp; VIR</div>
-    <div class="flow-desc">Causely OTLP↔AST RCA, VIR-1 (Z3+Lean 4+TS+Contrapuntal)</div>
+    <div class="flow-label">Intake</div>
+    <div class="flow-desc">Read the issue, block prompt injection, size the work</div>
   </div>
   <div class="flow-arrow">&rarr;</div>
   <div class="flow-step">
     <div class="flow-number">2</div>
-    <div class="flow-label">IFC &amp; Envelope</div>
-    <div class="flow-desc">
-      Z3-proved IFC non-interference &amp; pre-flight Assurance Envelopes
-    </div>
+    <div class="flow-label">Plan</div>
+    <div class="flow-desc">Acceptance criteria, plan and design</div>
   </div>
   <div class="flow-arrow">&rarr;</div>
   <div class="flow-step">
     <div class="flow-number">3</div>
-    <div class="flow-label">Topology &amp; CRDT</div>
-    <div class="flow-desc">Anti-homogenization routing, AST-CRDT deltas &amp; 0-token playbooks</div>
+    <div class="flow-label">Build</div>
+    <div class="flow-desc">Agents work in a disposable clone with no GitHub token</div>
   </div>
   <div class="flow-arrow">&rarr;</div>
   <div class="flow-step">
     <div class="flow-number">4</div>
-    <div class="flow-label">Challenge &amp; PCC</div>
-    <div class="flow-desc">Spec satisficing gate, Schwarz repair &amp; &lt;250-LOC PCC kernel</div>
+    <div class="flow-label">Check</div>
+    <div class="flow-desc">Tests, independent review and a diff audit</div>
   </div>
   <div class="flow-arrow">&rarr;</div>
   <div class="flow-step">
     <div class="flow-number">5</div>
-    <div class="flow-label">Effect Replay</div>
-    <div class="flow-desc">
-      Algebraic Effect Kernel offline replay &amp; hybrid_pq_v1 receipts
-    </div>
+    <div class="flow-label">Prove</div>
+    <div class="flow-desc">Signed receipt and an assurance gate that can block the PR</div>
   </div>
   <div class="flow-arrow">&rarr;</div>
   <div class="flow-step">
     <div class="flow-number">6</div>
-    <div class="flow-label">Ouroboros</div>
-    <div class="flow-desc">Kernel-locked bounded self-evolution &amp; worktree holdout ratchet</div>
+    <div class="flow-label">Deliver</div>
+    <div class="flow-desc">Open the PR, fix failing CI, then merge and deploy if you enable it</div>
   </div>
 </div>
 
-<div class="flow-loop-label">Every run is mathematically verified, non-interferent, replayable, and improves the factory</div>
+<div class="flow-loop-label">Outcomes and lessons from each run feed the next one</div>
 
 ---
 
-## By the Numbers (v12.0.0 — Proof-Carrying Causal Singularity)
+## By the Numbers (v14.0.0)
 
 <div class="stats-grid">
   <div class="stat">
-    <div class="stat-number">156</div>
-    <div class="stat-label">Pure TypeScript CLI Commands (11 DDD Contexts)</div>
+    <div class="stat-number">127</div>
+    <div class="stat-label">CLI commands, all in TypeScript</div>
   </div>
   <div class="stat">
-    <div class="stat-number">100 / 100</div>
-    <div class="stat-label">Legacy Bash Commands Retired (0 Remaining LOC)</div>
+    <div class="stat-number">16</div>
+    <div class="stat-label">Pipeline stages, each one optional</div>
   </div>
   <div class="stat">
-    <div class="stat-number">4 Logics</div>
-    <div class="stat-label">VIR-1 Lowering: Z3 · Lean 4 · TS Guards · Contrapuntal</div>
+    <div class="stat-number">22</div>
+    <div class="stat-label">Live demo checks, no API key needed</div>
   </div>
   <div class="stat">
-    <div class="stat-number">Z3 Live</div>
-    <div class="stat-label">IFC Non-Interference · Envelopes · TAP · PatchGuard</div>
+    <div class="stat-number">6 / 6</div>
+    <div class="stat-label">Built-in safety theorems proved with Z3</div>
   </div>
   <div class="stat">
-    <div class="stat-number">0 / 0</div>
-    <div class="stat-label">Biome &amp; F1–F12 Arch Debt (1,683 Files)</div>
+    <div class="stat-number">25</div>
+    <div class="stat-label">Lean 4 theorems about the trusted kernel</div>
   </div>
   <div class="stat">
-    <div class="stat-number">0-LLM</div>
-    <div class="stat-label">Offline Deterministic Effect-Kernel Time-Travel Replay</div>
+    <div class="stat-number">4</div>
+    <div class="stat-label">Rust verifiers with no external crates</div>
   </div>
 </div>
 
 ---
 
-## Shipwright v12.0 Capabilities
+## What v14 Can Do
 
 <CardGrid>
-  <Card title="Probe-and-Resume Critic, BATS & Context Folding" icon="approve-check">
-    Disposable S₀ + S_cand worktree critic with Run-Ledger adversarial rubrics &amp; exact builder session resume (`--resume`), Cheap AST Explorer (`haiku` fallback), BATS dynamic turn/budget scaling, and bounded O(1) folded working memory. [Read guide &rarr;](/shipwright/guides/v9-post-frontier/)
+  <Card title="Machine-level verification" icon="approve-check">
+    Check proofs with independent Rust and Lean 4 kernels, prove 32- and 64-bit overflow safety, audit compiled Linux binaries, and run code in a `seccomp` sandbox. [Read guide &rarr;](/shipwright/guides/v10-v14-verified-autonomy/)
   </Card>
-  <Card title="Durable Run Ledger & Git-History Eval Miner" icon="star">
-    Fenced `shipwright ledger` archives (`W2-08`/`W2-09`), `shipwright eval mine` (`W2-23`) mining real commits + regression tests into held-out `HoldoutManifest` suites, and live Z3/Rattle `6/6` formal proofs + PatchGuard 10-CVE. [Read guide &rarr;](/shipwright/guides/formal-verification/)
+  <Card title="Specs that can fail" icon="document">
+    Compile requirements to Z3, find contradictions, and catch specs that are trivial or impossible before anyone builds them. [Read guide &rarr;](/shipwright/guides/v7-zero-human-review/)
   </Card>
-  <Card title="RefineAct, BFT-SpecGuard, DecisionDiff & Claim DAG" icon="warning">
-    Pre-execution action verifier, asymmetric 1-honest-deterministic-verifier veto overriding correlated LLM juries, silent-decision escalation, Kill-First BOED ladder, and ephemeral HTTP chaos twins. [Read guide &rarr;](/shipwright/guides/v6-safeguards/)
+  <Card title="Proofs and CVE checks" icon="star">
+    Six safety theorems and ten CVE patterns checked live with Z3, plus fuzzing and mutation tests. [Read guide &rarr;](/shipwright/guides/formal-verification/)
   </Card>
-  <Card title="SLSA Ed25519 / Sigstore Attestations & Trust Gate" icon="rocket">
-    Every PR carries a tamper-evident Ed25519 or keyless Sigstore OIDC `ProofReceipt` evaluated against a deterministic Tier 0/1/2 auto-merge policy. [Read guide &rarr;](/shipwright/guides/trust-and-attestations/)
+  <Card title="Limits on agents" icon="warning">
+    Actions, data flow and autonomy are checked before an agent acts, and risky silent decisions are escalated. [Read guide &rarr;](/shipwright/guides/v6-safeguards/)
   </Card>
-  <Card title="MGM Evolution, BH-FDR Slashing & SAGE Self-Play" icon="setting">
-    Cross-lineage scaffold evolution gated by Benjamini–Hochberg FDR, automatic `-35` spec-gaming genome slashing, OTLP-to-holdout compilation, and grounded 4-agent SAGE self-play. [Read guide &rarr;](/shipwright/guides/self-evolving-factory/)
+  <Card title="Signed receipts" icon="rocket">
+    Receipts signed with Ed25519 or Sigstore, checked against a three-tier merge policy. [Read guide &rarr;](/shipwright/guides/trust-and-attestations/)
   </Card>
-  <Card title="Exploit-Gated Redteam & MCP Pinning" icon="error">
-    Zero-false-positive sandboxed PoC verification paired with SHA-256 lockfile pinning for skills, hooks, and MCP manifests. [Read guide &rarr;](/shipwright/guides/adversarial-redteam/)
+  <Card title="Measured self-improvement" icon="setting">
+    A changed prompt, rule or policy is kept only if it wins a paired evaluation. [Read guide &rarr;](/shipwright/guides/self-evolving-factory/)
   </Card>
-  <Card title="Linux Foundation A2A v1.0, MCP & Model ROI" icon="open-book">
-    Signed Agent Card at `/.well-known/agent.json`, JSON-RPC 2.0 task server at `POST /a2a`, and per-model cost-to-merged-PR attribution. [Read guide &rarr;](/shipwright/guides/a2a-protocol/)
+  <Card title="Exploit-gated security scans" icon="error">
+    A finding is reported only when a sandboxed exploit confirms it. Skills and MCP servers are pinned by hash. [Read guide &rarr;](/shipwright/guides/adversarial-redteam/)
   </Card>
-  <Card title="AI-Native Docs (llms.txt)" icon="document">
-    Machine-ingestible documentation index at `/shipwright/llms.txt` and full corpus at `/shipwright/llms-full.txt` for autonomous coding agents.
+  <Card title="Works with other agents" icon="open-book">
+    An A2A v1.0 agent card, an MCP server with 21 tools, and docs for agents at `/shipwright/llms.txt`. [Read guide &rarr;](/shipwright/guides/a2a-protocol/)
   </Card>
 </CardGrid>
 
@@ -136,10 +132,10 @@ import { Card, CardGrid, Tabs, TabItem } from "@astrojs/starlight/components";
 Every stage can be enabled, disabled, or gated. The intelligence layer composes the optimal combination for each issue, backed by a fenced SQLite durability journal (`durability.db`), dynamic `TeamPlanner` topology selection, and cryptographic `ProofReceipt` attestation.
 
 ```
-intake → spec_generation → plan → design → build → test → review → spec_verification → compound_quality → audit → pr → merge → deploy → validate → monitor
+intake → spec_generation → plan → design → build → test → review → spec_verification → compound_quality → audit → pr → steward → merge → deploy → validate → monitor
 ```
 
-The full template runs all 15 stages. Stages can be disabled per template, and gated (auto or approve).
+The full template runs all 16 stages. Stages can be disabled per template, and gated (auto or approve).
 
 <CardGrid>
   <Card title="Dynamic TeamPlanner & Sizing" icon="star">
@@ -157,20 +153,19 @@ The full template runs all 15 stages. Stages can be disabled per template, and g
     loop with that context. Agents read failures and fix them — just like a
     human developer, but without the frustration.
   </Card>
-  <Card title="Adversarial Review" icon="warning">
-    After the primary agent writes code, a second adversarial agent tries to
-    break it. Security flaws, race conditions, edge cases. They iterate until
-    the adversary finds nothing critical.
+  <Card title="Independent Review" icon="warning">
+    A reviewer that did not write the code checks the diff against your
+    governance documents, with a security pass on sensitive changes. No clear
+    verdict means the stage fails.
   </Card>
-  <Card title="Developer Simulation" icon="group">
-    Before PR submission, three simulated reviewers — security, performance,
-    maintainability — raise objections. The agent addresses concerns before any
-    human sees the code. Fewer review cycles, faster merges.
+  <Card title="Diff Integrity Audit" icon="approve-check">
+    Looks for weakened tests, stray run output and other shortcuts, and scores
+    how likely the change is to merge and stay merged.
   </Card>
-  <Card title="Compound Quality" icon="approve-check">
-    Multi-dimensional quality audit combining adversarial testing, negative
-    testing, end-to-end validation, and definition-of-done verification in a
-    single stage. Not just "do tests pass" — does this code actually work.
+  <Card title="Assurance Gate" icon="group">
+    Runs before every PR and cannot be skipped with `--skip-gates`. It checks
+    for spec shortcuts, too much autonomy for the risk, and untrusted data
+    reaching a sensitive action.
   </Card>
 </CardGrid>
 
@@ -205,7 +200,7 @@ The full template runs all 15 stages. Stages can be disabled per template, and g
   </div>
 </div>
 
-Seven modules working together: intelligence core, pipeline composer, self-optimization, predictive analytics, adversarial review, developer simulation, and architecture enforcement. All behind feature flags. All degrade gracefully when disabled.
+These are the intelligence core, pipeline composer, self-optimization, predictive analytics and architecture enforcement modules. All behind feature flags. All degrade gracefully when disabled.
 
 ---
 
@@ -237,7 +232,7 @@ shipwright fix "Update lodash to 4.17.21" --repos ~/api,~/web,~/mobile
 
 <CardGrid>
   <Card title="Delivery Pipeline" icon="rocket">
-    15-stage pipeline from intake to monitoring. Self-healing builds, GitHub
+    16-stage pipeline from intake to monitoring. Self-healing builds, GitHub
     integration, quality gates, and nine templates — from fast hotfixes to
     enterprise deployments with approval gates.
   </Card>
@@ -333,7 +328,7 @@ Shipwright implements the complete **Code Factory** pattern — the control-plan
       <li>Autonomous pipeline from issue to PR</li>
       <li>Persistent memory across every run</li>
       <li>Fleet operations across all your repos</li>
-      <li>Compound quality gates, adversarial review</li>
+      <li>Independent review, diff audit, signed receipts</li>
       <li>Full SDLC automation with DORA metrics</li>
       <li>Self-improving intelligence that learns</li>
     </ul>
@@ -346,17 +341,21 @@ Shipwright implements the complete **Code Factory** pattern — the control-plan
 
 {/* prettier-ignore */}
 <Tabs>
-  <TabItem label="curl">
+  <TabItem label="From source">
     ```bash
-    curl -fsSL https://raw.githubusercontent.com/sethdford/shipwright/main/scripts/install-remote.sh | bash
+    git clone --branch v14.0.0 https://github.com/sethdford/shipwright.git
+    cd shipwright
+    bun install && bun run dashboard:build && bun link
     ```
   </TabItem>
-  <TabItem label="Git">
+  <TabItem label="Bun (CLI only)">
     ```bash
-    git clone https://github.com/sethdford/shipwright.git
-    cd shipwright && ./install.sh
+    # No dashboard UI in this install
+    bun add -g github:sethdford/shipwright#v14.0.0
     ```
   </TabItem>
 </Tabs>
+
+Install from GitHub for now. The npm package `shipwright-cli` is still 3.3.0, the Homebrew tap is older still, and the v10 to v14 releases have no download files, so the `curl` installer does not work.
 
 Open source under the MIT license. Requires Claude Code, tmux, and Bun 1.2.19+ (for the dashboard and TypeScript commands). See the [Quick Start](/shipwright/quick-start/) for the full prerequisites.

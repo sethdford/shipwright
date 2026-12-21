@@ -5,6 +5,18 @@ description: Spec-first acceptance tests, tournament builds and the merge verifi
 
 import { Aside, Steps } from "@astrojs/starlight/components";
 
+<Aside type="caution" title="What the pipeline does with this in v14.0.0">
+This guide describes the design. Since the pipeline moved to TypeScript in v7.0:
+
+- It does not write, lock or run acceptance tests. `shipwright acceptance` works on its own.
+- `PIPELINE_ATTEMPTS` is not read. The router and team plan choose up to 3 candidates. The cross-test
+  tournament runs through `shipwright tournament`.
+- The merge verifier runs in `compound_quality` and `audit`, and reads `SHIPWRIGHT_VERIFY`, not
+  `SHIPWRIGHT_VERIFIER`.
+
+The [switch reference](https://github.com/sethdford/shipwright/blob/main/docs/reference/switches.md#what-the-typescript-pipeline-reads) lists the rest.
+</Aside>
+
 Most pipeline PRs that never merged failed in the same few ways: the change did not do what the
 issue asked, the tests passed because they did not test the issue, or the PR carried run output and
 model chatter instead of a change. Three checks now stand between a build and a pull request. Each

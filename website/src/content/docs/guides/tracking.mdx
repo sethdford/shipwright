@@ -1,113 +1,33 @@
 ---
 title: Issue Tracking
-description: Bidirectional integration with Linear and Jira for pipeline-driven issue management.
+description: How Shipwright works with GitHub Issues, and what is left of the Linear and Jira integration.
 ---
 
-Shipwright integrates with issue trackers to provide bidirectional sync between pipelines and your project management tool. When a pipeline completes a stage, the tracker is updated automatically. When issues are created or updated in the tracker, they can trigger pipeline runs.
+import { Aside } from "@astrojs/starlight/components";
+
+Shipwright runs on **GitHub Issues**. Label an issue and the [daemon](/shipwright/guides/daemon/) picks it up, or start one yourself with `shipwright pipeline start --issue 42`.
 
 ## Supported Trackers
 
-| Tracker           | Status       | Features                                               |
-| ----------------- | ------------ | ------------------------------------------------------ |
-| **Linear**        | Full support | Bidirectional sync, status updates, stage comments     |
-| **Jira**          | Full support | Bidirectional sync, status transitions, stage comments |
-| **GitHub Issues** | Built-in     | Always available, no configuration needed              |
+| Tracker | Status |
+| --- | --- |
+| **GitHub Issues** | Built in. Reads the issue, opens the PR, and puts the issue's labels on it. |
+| **Linear** | No sync. You can record it as your provider, and events are logged locally. |
+| **Jira** | No sync. You can record it as your provider, and events are logged locally. |
 
-## Architecture
+<Aside type="caution">
+The Linear and Jira sync was part of the bash scripts and was retired with them. The
+`shipwright linear` and `shipwright jira` commands no longer exist, and nothing in v14.0.0 calls
+either service.
+</Aside>
 
-Shipwright uses a **router pattern** for tracker integration:
-
-```
-Pipeline → sw-tracker.sh (router) → sw-tracker-github.sh
-                                   → sw-tracker-linear.sh
-                                   → sw-tracker-jira.sh
-```
-
-The router reads `~/.shipwright/tracker-config.json` to determine which provider to use, then delegates to the provider-specific script.
-
-## Configuration
-
-### Initial Setup
+## The `tracker` command
 
 ```bash
-# Configure Linear
-shipwright linear init
-
-# Configure Jira
-shipwright jira init
+shipwright tracker available            # List known providers
+shipwright tracker init linear          # Save the provider to ~/.shipwright/tracker-config.json
+shipwright tracker status               # Show the saved provider
+shipwright tracker notify stage_complete 42 "build done"   # Append to ~/.shipwright/events.jsonl
 ```
 
-### Configuration File
-
-The tracker configuration lives at `~/.shipwright/tracker-config.json`:
-
-```json
-{
-  "provider": "linear",
-  "linear": {
-    "api_key": "lin_api_...",
-    "team_id": "TEAM-ID",
-    "project_id": "PROJECT-ID"
-  }
-}
-```
-
-For Jira:
-
-```json
-{
-  "provider": "jira",
-  "jira": {
-    "base_url": "https://yourcompany.atlassian.net",
-    "email": "you@company.com",
-    "api_token": "...",
-    "project_key": "PROJ"
-  }
-}
-```
-
-## Pipeline Integration
-
-The pipeline automatically notifies the tracker at key points:
-
-| Event                 | When                      | What Gets Updated            |
-| --------------------- | ------------------------- | ---------------------------- |
-| **Stage complete**    | After each stage finishes | Stage name, duration, status |
-| **Stage failed**      | When a stage fails        | Error context, failed stage  |
-| **PR created**        | After PR stage            | PR URL linked to issue       |
-| **Pipeline complete** | On successful completion  | Issue status moved to "Done" |
-| **Pipeline failed**   | On final failure          | Issue gets failure summary   |
-
-## Daemon Integration
-
-The daemon also integrates with the tracker:
-
-| Event             | Description                         |
-| ----------------- | ----------------------------------- |
-| **Job spawned**   | Issue marked as "In Progress"       |
-| **Job completed** | Issue marked as "Done" with PR link |
-| **Job failed**    | Issue updated with failure details  |
-
-## Commands
-
-```bash
-# Check current tracker configuration
-shipwright tracker status
-
-# Manual sync (usually automatic)
-shipwright tracker notify stage_complete <issue> "<stage>|<duration>|<description>"
-
-# Linear-specific commands
-shipwright linear init             # Configure Linear
-shipwright linear sync <issue>   # Manual sync
-
-# Jira-specific commands
-shipwright jira init               # Configure Jira
-shipwright jira sync <issue>     # Manual sync
-```
-
-## Disabling Tracker Integration
-
-If you only want GitHub Issues (the default), simply don't configure a tracker. The pipeline always posts progress comments to GitHub Issues regardless of tracker configuration.
-
-
+`tracker notify` writes a `tracker.notify` event to the local event log. To update Linear or Jira, read those events from your own script. The pipeline does not call `tracker` itself.

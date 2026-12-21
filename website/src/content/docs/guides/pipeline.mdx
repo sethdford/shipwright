@@ -3,22 +3,22 @@ title: Delivery Pipeline
 description: Chain the full SDLC into a single command — from issue intake to PR creation with self-healing builds and GitHub integration.
 ---
 
-import { Tabs, TabItem } from "@astrojs/starlight/components";
+import { Aside, Tabs, TabItem } from "@astrojs/starlight/components";
 
 The delivery pipeline (`shipwright pipeline`) automates the entire software development lifecycle. Start from a GitHub issue or a goal description and Shipwright handles planning, building, testing, reviewing, and PR creation.
 
 ## Pipeline Stages
 
 ```
-intake → spec_generation → plan → design → build → test → review → spec_verification → compound_quality → audit → pr → merge → deploy → validate → monitor
+intake → spec_generation → plan → design → build → test → review → spec_verification → compound_quality → audit → pr → steward → merge → deploy → validate → monitor
 ```
 
-15 stages. Each template enables a subset of them, and each enabled stage has a gate: `auto` proceeds immediately, `approve` pauses for approval.
+16 stages. Each template enables a subset of them, and each enabled stage has a gate: `auto` proceeds immediately, `approve` pauses for approval.
 
 Every run, whatever its template, also passes these steps (each has a switch, see [Run-wide steps](#run-wide-steps)):
 
 ```
-intake gate ─► router ─► … plan (+ repo model) … ─► acceptance tests ─► build (+ governance brief, repo model) ─► test (locked tests first) ─► … review (+ checklist) … ─► merge verifier ─► pr
+intake gate ─► router ─► … plan (+ repo model) … ─► build (+ governance brief, repo model) ─► test ─► review (+ checklist) ─► … audit (+ merge verifier) ─► proof, receipt and assurance gate ─► pr
 ```
 
 | Stage                 | What Happens                                                                                                                                                                                                   |
@@ -27,13 +27,14 @@ intake gate ─► router ─► … plan (+ repo model) … ─► acceptance t
 | **spec_generation**   | Turn the issue or goal into acceptance criteria and edge cases                                                                                                                                                 |
 | **plan**              | Claude generates an implementation plan, with a repository-model brief of the likely files                                                                                                                     |
 | **design**            | Design interfaces, data models, and API contracts                                                                                                                                                              |
-| **build**             | Runs `shipwright loop` in a disposable clone and applies its work as a judged patch, or runs a tournament of 2 to 5 attempts                                                                                   |
-| **test**              | Restore and run the locked acceptance tests, then the full suite                                                                                                                                               |
-| **review**            | Claude reviews the changes, checking each governance document that applies                                                                                                                                     |
+| **build**             | Runs `shipwright loop` in a disposable clone and applies its work as a judged patch, or runs up to 3 candidates and keeps the best                                                                                   |
+| **test**              | Run the full test suite                                                                                                                                               |
+| **review**            | An independent reviewer checks the changes against each governance document that applies, with an optional security pass. No clear verdict fails the stage                                                                                                                                     |
 | **spec_verification** | Check the implementation against the acceptance criteria                                                                                                                                                       |
-| **compound_quality**  | Multi-dimensional quality audit — adversarial, negative, e2e, DoD                                                                                                                                              |
+| **compound_quality**  | Diff-integrity audit, merge-risk score, and an optional factory evaluation gate                                                                                                                                              |
 | **audit**             | Additional checks such as secret scanning, file permissions, and coverage delta                                                                                                                                |
-| **pr**                | Ask the merge verifier, then create a GitHub PR with labels, milestone, and reviewers. The PR carries only the change and a real title                                                                         |
+| **pr**                | Prove the app runs (when it can be started), write the signed receipt, apply the v12 assurance gate, then open a GitHub PR with labels and reviewers                                                                         |
+| **steward**           | Watch the PR, fix failing CI checks, and answer review comments (see [PR steward](https://github.com/sethdford/shipwright/blob/main/docs/adr/0017-pr-steward.md)) |
 | **merge**             | Squash-merge the PR, with an optional CI wait                                                                                                                                                                  |
 | **deploy**            | Deploy to staging or production (if configured)                                                                                                                                                                |
 | **validate**          | Post-deploy smoke tests and health URL checks                                                                                                                                                                  |
@@ -73,15 +74,15 @@ Pass a template with `--pipeline <name>` (default: `standard`). There are nine t
 
 | Template     | Enabled stages | Approval gates                                   | Use Case                                                               |
 | ------------ | -------------- | ------------------------------------------------ | ---------------------------------------------------------------------- |
-| `fast`       | 6              | none (all auto)                                  | Quick fixes                                                            |
-| `hotfix`     | 6              | none (all auto)                                  | Urgent production fixes                                                |
-| `standard`   | 11             | plan, design, review, pr, merge                  | Normal feature work                                                    |
-| `tdd`        | 11             | plan, design, review, pr, merge                  | Test-first work on Sonnet (acceptance tests now run in every template) |
-| `full`       | 15             | plan, design, review, pr, merge, deploy          | Production deployment                                                  |
-| `autonomous` | 13             | none (all auto; deploy and validate disabled)    | Fully autonomous operation                                             |
-| `deployed`   | 14             | deploy                                           | Deploy plus monitoring                                                 |
-| `enterprise` | 14             | all except spec_generation and spec_verification | Maximum safety                                                         |
-| `cost-aware` | 10             | plan, review, pr (deploy and validate disabled)  | Budget-limited delivery                                                |
+| `fast`       | 7              | none (all auto)                                  | Quick fixes                                                            |
+| `hotfix`     | 7              | none (all auto)                                  | Urgent production fixes                                                |
+| `standard`   | 12             | plan, design, review, pr, merge                  | Normal feature work                                                    |
+| `tdd`        | 12             | plan, design, review, pr, merge                  | Test-first work on Sonnet                                              |
+| `full`       | 16             | plan, design, review, pr, merge, deploy          | Production deployment                                                  |
+| `autonomous` | 14             | none (all auto; deploy and validate disabled)    | Fully autonomous operation                                             |
+| `deployed`   | 15             | deploy                                           | Deploy plus monitoring                                                 |
+| `enterprise` | 15             | all except spec_generation, spec_verification, steward | Maximum safety                                                         |
+| `cost-aware` | 11             | plan, review, pr (deploy and validate disabled)  | Budget-limited delivery                                                |
 
 See the [Templates reference](/shipwright/reference/templates/) for the full stage list and key config of each template.
 
@@ -102,28 +103,31 @@ Static templates remain as fallbacks when intelligence is disabled or when a Cla
 
 These run in every template. Details: [How a Change Earns Its PR](/shipwright/guides/verification/), [Trust Boundary](/shipwright/guides/trust-boundary/), [Lessons and Governance](/shipwright/guides/governance/) and the [Intelligence guide](/shipwright/guides/intelligence/#adaptive-compute-router).
 
-| Step                 | When                      | What it does                                                                                                                  | Switch (default)                                   |
-| -------------------- | ------------------------- | ----------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------- |
-| **Intake gate**      | intake                    | Sanitizes issue text, frames it as data, refuses clear injection attempts until a maintainer adds `shipwright:input-reviewed` | always on                                          |
-| **Compute router**   | after template selection  | Picks template, model, effort, attempts and cost cap by difficulty, and logs it                                               | `SHIPWRIGHT_ROUTER` (`apply`)                      |
-| **Governance brief** | build prompt              | Accepted ADRs, policies and up to 5 active lessons, from the base commit                                                      | `SHIPWRIGHT_GOVERNANCE`, `SHIPWRIGHT_LESSONS` (on) |
-| **Repository model** | plan and build            | A brief of likely files, plus the `repomodel` MCP tools                                                                       | `SHIPWRIGHT_REPO_MODEL` (on)                       |
-| **Acceptance tests** | before build              | Criteria and tests, proven red, committed and locked                                                                          | `SW_ACCEPTANCE` (`enforce`)                        |
-| **Patch handoff**    | build                     | The loop runs in a disposable clone; its work is judged and applied as a patch                                                | `SW_PATCH_HANDOFF` (`true`)                        |
-| **Tournament**       | build                     | 2 to 5 attempts, cross-tests, rubric, blind judge                                                                             | `PIPELINE_ATTEMPTS` (1)                            |
-| **Acceptance gate**  | start of test             | Integrity check, then the locked tests restored and run                                                                       | `SW_ACCEPTANCE`                                    |
-| **Review checklist** | review                    | Each document whose `applies_to` matches a changed path                                                                       | `SHIPWRIGHT_GOVERNANCE`                            |
-| **Merge verifier**   | pr, before `gh pr create` | Hard stops and a calibrated merge prediction                                                                                  | `SHIPWRIGHT_VERIFIER` (`advisory`)                 |
-| **Cost record**      | end of run                | One ledger row per run with its PR number                                                                                     | always on                                          |
+| Step | When | What it does | Switch (default) |
+| --- | --- | --- | --- |
+| **Intake gate** | intake | Sanitizes issue text, frames it as data, refuses clear injection attempts until a maintainer adds `shipwright:input-reviewed` | always on |
+| **Compute router** | intake | Scores difficulty and logs a route for template, model, effort, attempts and cost cap | `SHIPWRIGHT_ROUTE_MODE` (`shadow`; `apply` uses the route) |
+| **Governance brief** | build prompt | Accepted ADRs, policies and up to 5 active lessons, from the base commit | `SHIPWRIGHT_GOVERNANCE` (on) |
+| **Repository model** | plan and build | A brief of likely files, plus the `repomodel` MCP tools | `SHIPWRIGHT_REPO_MODEL` (on) |
+| **Patch handoff** | build | The loop runs in a disposable clone; its work is judged and applied as a patch | always on |
+| **Candidates** | build | Up to 3 attempts, set by the router and team plan; the best one is kept | `--agents` |
+| **Review checklist** | review | Each document whose `applies_to` matches a changed path | `SHIPWRIGHT_GOVERNANCE` (on) |
+| **Merge verifier** | compound_quality, audit | Hard stops and a calibrated merge prediction | `SHIPWRIGHT_VERIFY` (`advisory`) |
+| **Assurance gate** | pr | Spec satisficing, autonomy envelope and information-flow checks. `--skip-gates` does not bypass it | always on |
+| **Cost record** | end of run | One ledger row per run with its PR number | always on |
 
 ```bash
-# A hardened run: block on verifier hard stops, three build attempts, router applied
-SHIPWRIGHT_VERIFIER=enforce PIPELINE_ATTEMPTS=3 SHIPWRIGHT_ROUTER=apply \
+# A hardened run: block on verifier hard stops and apply the router's choices
+SHIPWRIGHT_VERIFY=enforce SHIPWRIGHT_ROUTE_MODE=apply \
   shipwright pipeline start --issue 42
-
-# Soften the acceptance gate while you measure it
-shipwright pipeline start --issue 42 --acceptance warn
 ```
+
+<Aside type="caution" title="Acceptance tests are a separate step for now">
+The pipeline accepts `--acceptance`, but since it moved to TypeScript in v7.0 it does not write or
+run locked acceptance tests. Use the [`shipwright acceptance`](/shipwright/guides/verification/)
+commands yourself. Which switches the pipeline reads today is listed in the
+[switch reference](https://github.com/sethdford/shipwright/blob/main/docs/reference/switches.md#what-the-typescript-pipeline-reads).
+</Aside>
 
 All switches: [docs/reference/switches.md](https://github.com/sethdford/shipwright/blob/main/docs/reference/switches.md).
 
@@ -136,17 +140,15 @@ When tests fail after a build, the pipeline automatically captures the error out
 shipwright pipeline start --goal "Build payment flow" --self-heal 3
 ```
 
-The compound quality stage orchestrates this: it runs tests, and if they fail, feeds the failure output back to the build agent as context for the next iteration.
+When a stage that can be healed fails, the pipeline returns to the build stage with the failure as context, up to the `--self-heal` limit.
 
 ## GitHub Integration
 
 The pipeline integrates with GitHub when starting from an issue:
 
-- **Auto-fetches** issue title, body, labels, and milestone
-- **Self-assigns** the issue to signal work has started
-- **Posts progress comments** as stages complete
-- **Creates PRs** with labels, milestone, and reviewers propagated from the issue
-- **Closes the issue** in the monitor stage, but only when `close_issue` is `true` in the validate stage config (`validate.config.close_issue`) and the monitor stage runs
+- **Fetches** the issue title, body and labels
+- **Creates the PR** with the issue's labels, or the ones you pass with `--labels` and `--reviewers`
+- **Follows the PR** in the steward stage: fixes failing checks and answers review comments
 
 ## Auto-Detection
 
@@ -170,21 +172,8 @@ shipwright pipeline status
 shipwright pipeline abort
 ```
 
-## Notifications
-
-Get notified about pipeline events via webhooks:
-
-```bash
-# Slack webhook
-shipwright pipeline start --goal "Add auth" --slack-webhook https://hooks.slack.com/...
-
-# Custom webhook (via environment variable)
-export SHIPWRIGHT_WEBHOOK_URL=https://your-webhook.example.com
-shipwright pipeline start --goal "Add auth"
-```
-
 ## Pipeline State
 
 Pipeline progress is tracked in `.claude/pipeline-state.md` and artifacts are stored in `.claude/pipeline-artifacts/`. This allows pipelines to be resumed after interruption.
 
-Artifacts added by the run-wide steps include `tournament.json` (candidates, scores, margin and confidence), the acceptance manifest and a copy of the lock (the lock the gate trusts lives in the state directory), `pre-build.patch.moved` and `agent.patch.refused` from the patch handoff, and `.claude-usage-<step>.json` files (one per Claude call, such as `plan` or `adversarial`) with the tokens and USD that call reported.
+The artifacts include the plan, the review, the test log, the signed proof receipt and `pr-url.txt`.

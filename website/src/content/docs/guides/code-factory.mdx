@@ -31,8 +31,8 @@ All risk tiers, merge requirements, docs drift rules, evidence specs, and harnes
 {
   "riskTierRules": {
     "critical": [".github/workflows/**", "config/policy.json"],
-    "high": ["scripts/sw-pipeline.sh", "scripts/sw-daemon.sh"],
-    "medium": ["scripts/sw-*.sh", "dashboard/**"],
+    "high": ["src/contexts/delivery/**", "src/contexts/governance/**"],
+    "medium": ["src/**", "dashboard/**"],
     "low": ["docs/**", "website/**", "**"]
   },
   "mergePolicy": {
@@ -226,15 +226,9 @@ production regression → incident detected → harness gap issue created
 → test case written → gap resolved → SLA tracked
 ```
 
-The `shipwright incident gap` commands manage this loop:
+The `shipwright incident` commands that tracked this loop were retired with the bash scripts. Track gaps as GitHub issues, and turn a production trace into a test case with [`shipwright eval`](/shipwright/guides/proof/).
 
-```bash
-shipwright incident gap list          # Show all open gaps
-shipwright incident gap sla           # Show SLA compliance metrics
-shipwright incident gap resolve gap-inc-123 scripts/sw-auth-test.sh
-```
-
-SLAs are enforced by policy:
+The policy file sets these targets:
 
 - P0: 24 hours to add test case
 - P1: 72 hours
@@ -247,9 +241,9 @@ Gaps that exceed SLA are flagged as overdue. GitHub issues are auto-created for 
 ## How Shipwright Goes Beyond the Baseline
 
 <CardGrid>
-  <Card title="15-Stage Pipeline" icon="rocket">
-    Not just build-test-merge. A full 15-stage pipeline with intake, planning,
-    design, adversarial review, compound quality gates, deployment, validation,
+  <Card title="16-Stage Pipeline" icon="rocket">
+    Not just build-test-merge. A full 16-stage pipeline with intake, planning,
+    design, independent review, compound quality gates, deployment, validation,
     and monitoring. Each stage has configurable quality gates.
   </Card>
   <Card title="Predictive Risk" icon="warning">
@@ -298,11 +292,6 @@ npm run harness:evidence:pre-pr           # Capture + verify in one step
 bun run check:fast
 bun run check
 bun run parity
-
-# Incident-to-harness loop
-shipwright incident gap list
-shipwright incident gap sla
-shipwright incident gap resolve <gap-id> <test-file>
 
 # Review rerun management
 shipwright review-rerun request <pr#> <sha> [agent]

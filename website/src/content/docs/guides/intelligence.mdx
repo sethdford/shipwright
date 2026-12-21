@@ -13,14 +13,12 @@ All intelligence features are behind feature flags and degrade gracefully to sta
 
 Two newer pieces live in the TypeScript `intelligence` context and are measured on the eval
 ratchet before they change defaults: the [adaptive compute router](#adaptive-compute-router) and the
-[repository world model](#repository-world-model). The seven older bash modules work together:
+[repository world model](#repository-world-model). The older modules are:
 
 - **Intelligence Core** — Analyzes issues semantically, manages cached analysis, and provides unified API
 - **Pipeline Composer** — Dynamically composes pipeline configurations from analysis
 - **Self-Optimize** — Learns from historical metrics and tunes configuration
 - **Predictive Analytics** — Pre-pipeline risk assessment and anomaly detection
-- **Adversarial Review** — Red-team code for edge cases and security issues
-- **Developer Simulation** — Simulates reviewer personas before PR submission
 - **Architecture Enforcer** — Validates changes against established architectural patterns
 
 ## Adaptive Compute Router
@@ -56,7 +54,9 @@ The caps are placeholders until the cost ledger has enough runs to set p90 caps.
   `defer`. Values the caller set (`--pipeline`, `--model`, `--effort`, `PIPELINE_ATTEMPTS`) always
   win.
 
-**Modes** (`SHIPWRIGHT_ROUTER`):
+**Modes.** `shipwright route` reads `SHIPWRIGHT_ROUTER`. The pipeline reads `SHIPWRIGHT_ROUTE_MODE`
+instead, defaults to `shadow`, and has no `off` ([switch reference](https://github.com/sethdford/shipwright/blob/main/docs/reference/switches.md#what-the-typescript-pipeline-reads)). The table shows the
+`route` command's modes:
 
 | Mode              | Effect                                                                                                                                                                               |
 | ----------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
@@ -117,7 +117,7 @@ against the files the merged PR changed.
 
 ## Enabling Intelligence
 
-The intelligence flags default to `"auto"`. Each one turns on when the Claude CLI is detected, and `daemon init` writes these values. The modules that are off by default are `adversarial`, `simulation`, and `architecture`. Override in `.claude/daemon-config.json`:
+The intelligence flags default to `"auto"`. Each one turns on when the Claude CLI is detected, and `daemon init` writes these values. The `architecture` module is off by default. The `adversarial` and `simulation` flags are still written but have no effect. Override in `.claude/daemon-config.json`:
 
 ```json
 {
@@ -145,8 +145,6 @@ The intelligence flags default to `"auto"`. Each one turns on when the Claude CL
 Enable additional modules as your workflows mature:
 
 - `composer_enabled` — Custom pipelines based on issue analysis, set to `"auto"` by default (advanced)
-- `adversarial_enabled: true` — Extra code review pass (slower pipelines)
-- `simulation_enabled: true` — Simulate PR review before submitting
 - `architecture_enabled: true` — Enforce architectural patterns (requires initial model build)
 
 ## Intelligence Core
@@ -398,69 +396,11 @@ Returns: `normal`, `warning`, or `critical` based on deviation from historical b
 
 Injects prevention context into stages based on memory patterns for similar work.
 
-## Adversarial Review
+## Independent Review
 
-The `sw-adversarial.sh` module adds a red-team code review pass.
+The pipeline's `review` stage uses a reviewer that did not write the code, with an optional security pass on sensitive changes. A review with no clear verdict fails the stage. `compound_quality` then audits the diff for integrity problems such as weakened tests. See [How a Change Earns Its PR](/shipwright/guides/verification/).
 
-After the primary agent writes code, an adversarial agent tries to break it:
-
-```bash
-shipwright adversarial review <code_diff> [context]
-```
-
-Returns findings with severity (critical/high/medium/low) and exploit scenarios:
-
-```json
-[
-  {
-    "severity": "critical",
-    "category": "security",
-    "description": "SQL injection in query builder",
-    "location": "db.ts:145",
-    "exploit_scenario": "Pass malicious WHERE clause in user input"
-  }
-]
-```
-
-### Iterative Hardening
-
-Up to 3 rounds of find-and-fix. After adversarial review finds issues, the primary agent addresses them and the adversarial agent re-reviews:
-
-```bash
-shipwright adversarial iterate <primary_code> <findings_json> [round]
-```
-
-Use `ADVERSARIAL_MAX_ROUNDS` environment variable to control iteration count (default: 3).
-
-## Developer Simulation
-
-The `sw-developer-simulation.sh` module simulates reviewer personas before PR submission.
-
-Instead of waiting for human review, simulate three reviewer personas:
-
-```bash
-shipwright simulation review <pr_diff> [pr_description]
-```
-
-### Reviewer Personas
-
-1. **Security** — Focuses on authentication, injection risks, data exposure, privilege escalation
-2. **Performance** — Focuses on N+1 queries, allocations, caching, algorithmic complexity
-3. **Maintainability** — Focuses on code smells, test coverage, naming, coupling
-
-Each persona returns concerns with severity and specific suggestions.
-
-### Address Objections
-
-After simulated review, the agent addresses each concern:
-
-```bash
-shipwright simulation address <objections_json> [implementation_context]
-```
-
-Returns for each concern: `will_fix`, `wont_fix`, or `already_addressed`, with explanations.
-
-Use `SIMULATION_MAX_ROUNDS` environment variable (default: 3).
+The older adversarial review and developer simulation modules were retired with the bash pipeline. Their `adversarial_enabled` and `simulation_enabled` flags no longer do anything.
 
 ## Architecture Enforcer
 
@@ -534,20 +474,6 @@ shipwright predict risk <issue_json>                 # Pre-pipeline risk assessm
 shipwright predict anomaly <stage> <metric> <value>  # Detect metric anomaly
 ```
 
-### Adversarial
-
-```bash
-shipwright adversarial review <diff> [context]       # Red-team code review
-shipwright adversarial iterate <code> <findings> [r] # Iterative hardening
-```
-
-### Simulation
-
-```bash
-shipwright simulation review <diff> [description]    # Multi-persona PR review
-shipwright simulation address <objections> [ctx]     # Address reviewer concerns
-```
-
 ### Architecture
 
 ```bash
@@ -567,8 +493,8 @@ All intelligence settings go in `.claude/daemon-config.json` under `intelligence
 | `composer_enabled`     | `"auto"` | Enable dynamic pipeline composition                  |
 | `optimization_enabled` | `"auto"` | Enable self-tuning based on DORA metrics             |
 | `prediction_enabled`   | `"auto"` | Enable risk assessment and anomaly detection         |
-| `adversarial_enabled`  | `false`  | Enable adversarial code review pass                  |
-| `simulation_enabled`   | `false`  | Enable developer workflow simulation                 |
+| `adversarial_enabled`  | `false`  | No effect since v7.0 (module retired)                |
+| `simulation_enabled`   | `false`  | No effect since v7.0 (module retired)                |
 | `architecture_enabled` | `false`  | Enable architecture rule enforcement                 |
 | `ab_test_ratio`        | `0.2`    | Fraction of runs using composed pipelines (A/B test) |
 | `anomaly_threshold`    | `3.0`    | Standard deviations from baseline for anomaly alert  |
@@ -591,9 +517,7 @@ Clear cache with `shipwright intelligence cache-clear`.
 Optimization and prediction default to `"auto"`, which turns them on when the Claude CLI is detected. Enable additional features in order of impact:
 
 1. **Default:** `optimization_enabled` + `prediction_enabled` set to `"auto"` — Active when the Claude CLI is detected
-2. **Phase 2:** `simulation_enabled: true` — Simulated PR review (adds time)
-3. **Phase 3:** `adversarial_enabled: true` — Red-team review (slower)
-4. **Advanced:** `architecture_enabled: true`, `composer_enabled: true`
+2. **Advanced:** `architecture_enabled: true`, `composer_enabled: true`
 
 The default configuration gives immediate feedback without slowing pipelines significantly.
 

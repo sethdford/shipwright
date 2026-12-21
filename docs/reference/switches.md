@@ -1,6 +1,6 @@
 # Pipeline switches and ablation arms
 
-Every behaviour added by ADR-0005 to ADR-0031 can be turned off or changed with an environment
+Most behaviours added since ADR-0005 can be turned off or changed with an environment
 variable, and most also with a pipeline-config key or a flag. This page lists them with their
 defaults and where they are read.
 
@@ -12,6 +12,26 @@ exist for that measurement, and as escape hatches.
 Precedence, where more than one source exists: **flag, then environment, then pipeline config,
 then the default.** The pipeline config is the template JSON the run uses (`PIPELINE_CONFIG`: the first of
 `templates/pipelines/<name>.json` in Shipwright, in the project, or in `~/.shipwright/pipelines/`).
+
+## What the TypeScript pipeline reads
+
+`shipwright pipeline` has run in TypeScript since v7.0. Some switches below were written for the
+bash pipeline and have not been carried over. As of v14.0.0:
+
+| You want to | Set this | Note |
+| --- | --- | --- |
+| Apply the compute router's choices | `SHIPWRIGHT_ROUTE_MODE=apply` | Default is `shadow`, which only logs. The pipeline does not read `SHIPWRIGHT_ROUTER`; `shipwright route` does. |
+| Block on, or skip, the merge verifier | `SHIPWRIGHT_VERIFY=enforce` or `off` | Default is `advisory`. The pipeline does not read `SHIPWRIGHT_VERIFIER`; `shipwright verify` does. |
+| Turn off the governance brief | `SHIPWRIGHT_GOVERNANCE=off` | Also drops lessons. `SHIPWRIGHT_LESSONS` applies to `shipwright governance` only. |
+| Turn off the repository model | `SHIPWRIGHT_REPO_MODEL=off` | |
+
+**No effect on the pipeline today:** `SW_ACCEPTANCE`, `SW_ACCEPTANCE_COMMAND` and `--acceptance` (the
+pipeline does not run locked acceptance tests; `shipwright acceptance` still works),
+`PIPELINE_ATTEMPTS`, `PIPELINE_TOURNAMENT_BUDGET_USD`, `PIPELINE_SETUP_CMD`, `SW_PATCH_HANDOFF`
+(patch handoff is always on, and the `HANDOFF_*` limits still apply), `SW_TEST_SANDBOX`,
+`SW_TEST_SANDBOX_DEPS`, `SW_ENV_CACHE`, `SW_GOVERNANCE_REF`, `SW_UNTRUSTED_REVIEWED_LABEL`,
+`SHIPWRIGHT_VERIFIER_CRITIC`, `SHIPWRIGHT_STEWARD`, `SHIPWRIGHT_STEWARD_SCAN`,
+`SHIPWRIGHT_PROOF_TIMEOUT`, `SHIPWRIGHT_LOOP_SCRIPT` and `SHIPWRIGHT_LEGACY_DARK_FACTORY`.
 
 ## Build and verification
 
@@ -104,7 +124,7 @@ then the default.** The pipeline config is the template JSON the run uses (`PIPE
 | `SHIPWRIGHT_PROOF`                  | `auto`      | Controls run-the-app proof execution (`auto`, `on`, `off`; ADR-0019).                                                                                     | `src/adapters/quality/`                             |
 | `SHIPWRIGHT_ANTIGAMING_SCRUB`       | `1`         | Scrubs git history when creating disposable agent worktrees so agents cannot inspect prior commits or holdouts (ADR-0027).                                | `src/adapters/delivery/`                            |
 | `SHIPWRIGHT_CANARY_SLO_ERROR_PCT`   | `5`         | Error-rate threshold (%) for `POST /api/otlp/v1/traces` autonomous canary SLO rollback (ADR-0026, ADR-0031).                                              | `dashboard/services/otlp-ingest.ts`                 |
-| `SHIPWRIGHT_GITHUB_WEBHOOK_SECRET`  | unset       | HMAC-SHA256 secret verifying `X-Hub-Signature-256` on `POST /api/webhook/github` before enqueueing into durable `WorkQueue` (fail-closed if unset, `#8825`). | `dashboard/services/github-webhook-ingest.ts`       |
+| `SHIPWRIGHT_WEBHOOK_SECRET`         | unset       | HMAC-SHA256 secret verifying `X-Hub-Signature-256` on `POST /api/webhook/github` before enqueueing into durable `WorkQueue` (fail-closed if unset, `#8825`). | `dashboard/services/github-webhook-ingest.ts`       |
 | `SHIPWRIGHT_DASHBOARD_PORT`         | `8767`      | HTTP port for the Control Plane Studio dashboard server.                                                                                                  | `dashboard/server.ts`                               |
 | `SW_DASHBOARD_ORIGINS`              | loopback    | Comma-separated allowed CORS/WebSocket origins for an exposed dashboard (`docs/dashboard-exposure.md`).                                                   | `dashboard/services/request-guard.ts`               |
 | `SHIPWRIGHT_DEPLOY_CMD`, `SHIPWRIGHT_DEPLOY_ENV` | unset / `production` | Command executed by the TypeScript pipeline `deploy` stage (and target environment name); stage fails closed when unset.                | `src/adapters/delivery/build-delivery-runtime.ts`   |

@@ -84,8 +84,9 @@ export default defineConfig({
           ],
         },
         {
-          label: "v9.0 Post-Frontier & Zero-Review",
+          label: "Verified Autonomy (v5 to v14)",
           items: [
+            { label: "What v10 to v14 Added", link: "/guides/v10-v14-verified-autonomy/" },
             { label: "v9.0 Post-Late-2026-Frontier", link: "/guides/v9-post-frontier/" },
             { label: "v8.0 Beyond-Frontier & Hybrid PQ", link: "/guides/v8-beyond-frontier/" },
             { label: "v7.0 Zero-Human-Review & PCC Kernel", link: "/guides/v7-zero-human-review/" },
