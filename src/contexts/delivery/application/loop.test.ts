@@ -5,7 +5,8 @@ import { err, ok } from "../../../shared/kernel/result";
 import { createInMemoryDurability } from "../../../testing/in-memory-durability";
 import { parseLoopArgs } from "../domain/loop-args";
 import type { LoopGitPort, LoopPorts, TextArtifactStore } from "../loop-ports";
-import { agentLine, runLoop } from "./loop";
+import { runLoop } from "./loop";
+import { agentLine } from "./loop-iteration";
 
 function makeStore(initial: Record<string, string> = {}): {
   store: TextArtifactStore;

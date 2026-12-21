@@ -12,7 +12,12 @@ import {
 import { renderLoopStateMarkdown } from "../domain/loop-state";
 import type { IterationSnapshot } from "../domain/progress";
 import type { LoopPorts } from "../loop-ports";
-import { executeLoopIteration, type IterationResult, runLoopTestGate } from "./loop-iteration";
+import {
+  agentLine,
+  executeLoopIteration,
+  type IterationResult,
+  runLoopTestGate,
+} from "./loop-iteration";
 import { journalTestGateAndProgress } from "./loop-progress";
 import { acquireLoopLease, LOOP_LEASE_MS, prepareLoopRun } from "./loop-session";
 
@@ -138,15 +143,6 @@ function advanceMetrics(
   };
 }
 
-/** One line on what the agent returned, so a failed build shows why (#9060: 3 silent iterations). */
-export function agentLine(iter: {
-  readonly exitCode: number;
-  readonly outputText: string;
-}): string {
-  const text = iter.outputText.replace(/\s+/g, " ").trim().slice(0, 300) || "(no output)";
-  return `  Agent: ${iter.exitCode === 0 ? "ok" : "error"} — ${text}`;
-}
-
 async function finishIteration(
   prev: LoopRunState,
   iter: IterationResult,
@@ -154,8 +150,7 @@ async function finishIteration(
 ): Promise<LoopRunState> {
   ctx.recentLogs.push(iter.outputText);
   ctx.emit(agentLine(iter));
-  // Measured from the loop's start commit: the builder may `git commit`, and a diff against HEAD
-  // then reads committed work as no progress, which tripped the stuckness breaker (#9060).
+  // From the loop's start commit: the builder may commit, and HEAD then hid its work (#9060).
   const base = prev.loopStartCommit || undefined;
   const [insertions, diffHash] = await Promise.all([
     ctx.ports.git.diffStatInsertions(ctx.repoRoot, base),
