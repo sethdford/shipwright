@@ -6,8 +6,9 @@ export const canaryCommand: Command = {
   name: "canary",
   aliases: [],
   summary:
-    "Progressive 1%->10%->50%->100% canary controller with SLO rollback & invariant compiler (v7.0)",
-  usage: "shipwright canary evaluate --stage <1|10|50|100> --error-pct <n> --p99-ms <n> [--json]",
+    "Progressive 1%->100% canary controller & Wasserstein-1 DRO TailCVaR Z3 drift gate (v13.0)",
+  usage:
+    "shipwright canary <evaluate|dro> [--stage 1|10|50|100 --error-pct N --p99-ms N] [--demo] [--json]",
   run(args, ctx) {
     return runCanary(args, ctx.io, ctx.workspace());
   },

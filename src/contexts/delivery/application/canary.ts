@@ -7,6 +7,7 @@ import {
   evaluateProgressiveCanary,
   normalizeCanaryStage,
 } from "../domain/progressive-canary";
+import { runCanaryDro } from "./dro-cli";
 
 export interface CanaryIO {
   readonly out: (line: string) => void;
@@ -16,6 +17,7 @@ export interface CanaryIO {
 const HELP_TEXT = [
   "Usage:",
   "  shipwright canary evaluate --stage <1|10|50|100> --error-pct <n> --p99-ms <n> [--samples <n>] [--max-error-pct <n>] [--max-p99-ms <n>] [--service <name>] [--json]",
+  "  shipwright canary dro [--demo | --samples N,N,... --limit MS --alpha A --epsilon E --drift D --budget USD] [--json]",
 ].join("\n");
 
 interface CanaryArgs {
@@ -85,6 +87,7 @@ export async function runCanary(
     io.out(`${HELP_TEXT}\n`);
     return 0;
   }
+  if (opts.sub === "dro") return runCanaryDro(args.slice(1), io, ws);
   if (opts.sub !== "evaluate") {
     io.err(`Unknown canary subcommand: ${opts.sub}\n${HELP_TEXT}\n`);
     return 1;

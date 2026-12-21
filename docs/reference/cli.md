@@ -230,10 +230,10 @@ shipwright campaign <plan|verify|rollback> --file <campaign.json> [--failed <pr-
 
 ## `canary`
 
-Progressive 1%->10%->50%->100% canary controller with SLO rollback & invariant compiler (v7.0)
+Progressive 1%->100% canary controller & Wasserstein-1 DRO TailCVaR Z3 drift gate (v13.0)
 
 ```text
-shipwright canary evaluate --stage <1|10|50|100> --error-pct <n> --p99-ms <n> [--json]
+shipwright canary <evaluate|dro> [--stage 1|10|50|100 --error-pct N --p99-ms N] [--demo] [--json]
 ```
 
 ## `capabilities`

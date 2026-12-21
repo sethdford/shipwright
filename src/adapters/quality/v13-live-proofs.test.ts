@@ -1,4 +1,5 @@
 import { describe, expect, test } from "bun:test";
+import { compileDroDriftSmt2, evaluateDroCanarySlo } from "../../contexts/delivery";
 import {
   classifyStatementProbe,
   compileStatementProbeSmt2,
@@ -91,5 +92,26 @@ describe("v13.0 live formal proofs (non-mocked Z3 & Rust dual-kernel)", () => {
       fn: 0,
       passed: true,
     });
+  });
+
+  test("real Z3 QF_LRA certifies Wasserstein-1 DRO continuous drift safety (unsat) and catches edge breach (sat)", async () => {
+    const safe = evaluateDroCanarySlo({
+      sampleLatenciesMs: [60, 70, 80, 90, 110, 130],
+      sloLimitMs: 250,
+      alpha: 0.2,
+      epsilon: 10,
+    });
+    expect(safe.rollback).toBe(false);
+    expect(await runRealZ3(compileDroDriftSmt2(safe.droTailLatencyMs, 250, 10))).toBe("unsat");
+
+    const edge = evaluateDroCanarySlo({
+      sampleLatenciesMs: [120, 140, 160, 180, 195],
+      sloLimitMs: 250,
+      alpha: 0.2,
+      epsilon: 10,
+    });
+    // droTailLatencyMs = 195 + 50 = 245ms -> within 250ms, but +-10ms continuous drift breaches 250ms!
+    expect(edge.rollback).toBe(false);
+    expect(await runRealZ3(compileDroDriftSmt2(edge.droTailLatencyMs, 250, 10))).toBe("sat");
   });
 });

@@ -15,6 +15,7 @@ export {
   type WaveReport,
   type WorkerExecutionOutcome,
 } from "./application/dag-executor";
+export * from "./application/dro-cli";
 export * from "./application/eval-probes-cli";
 export type { JudgeResult } from "./application/judging";
 export * from "./application/live-gate-mutator";
@@ -64,6 +65,7 @@ export * from "./domain/critic-rubric";
 export { isTestPath, renderMatrix, type TestMatrix } from "./domain/cross-tests";
 export * from "./domain/debruijn-ast";
 export * from "./domain/decision-diff";
+export * from "./domain/dro-tailcvar";
 export {
   type AdaptiveMode,
   EARLY_STOP_RULE,
@@ -227,46 +229,8 @@ export {
   type WorktreeAction,
   type WorktreeEntry,
 } from "./domain/worktree";
-export type {
-  BudgetChecker,
-  CriticRubricPort,
-  DailyBudgetStatus,
-  LoopExplorerPort,
-  LoopGitPort,
-  LoopPorts,
-  LoopProgressMarkerPort,
-  ProbeForkPort,
-  RepoLocalizationHit,
-  TextArtifactStore,
-} from "./loop-ports";
-export type {
-  CreatedPullRequest,
-  CreatePullRequestInput,
-  DecomposedTaskSpec,
-  DeliveryGithubWriter,
-  PatchHandoffPort,
-  PipelineBuildLoopOutput,
-  PipelineBuildLoopRequest,
-  PipelineCostEntry,
-  PipelineCostRecorder,
-  PipelineDeployPort,
-  PipelineDeployRequest,
-  PipelineDeployResult,
-  PipelineFactoryEvalOutcome,
-  PipelineGithubReader,
-  PipelineGitPort,
-  PipelineHoldoutOutcome,
-  PipelineIntelligencePort,
-  PipelineIssue,
-  PipelineLoopRunner,
-  PipelineMergeRiskSummary,
-  PipelinePorts,
-  PipelinePreflightPort,
-  PipelineProofPort,
-  PipelineProofSummary,
-  PipelineRouteAdvice,
-  PipelineTemplateLoader,
-} from "./pipeline-ports";
+export type * from "./loop-ports";
+export type * from "./pipeline-ports";
 export type {
   CandidateVerifier,
   ChangeDiff,
