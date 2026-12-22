@@ -172,7 +172,7 @@
     "findings": 0
   },
   "evidence": {
-    "coveragePct": 93.1,
+    "coveragePct": 93.3,
     "findings": 0
   },
   "evolve-harness": {
@@ -220,7 +220,7 @@
     "findings": 0
   },
   "guard": {
-    "coveragePct": 83.9,
+    "coveragePct": 84,
     "findings": 0
   },
   "harness": {
@@ -464,7 +464,7 @@
     "findings": 0
   },
   "self-play": {
-    "coveragePct": 93.9,
+    "coveragePct": 95.3,
     "findings": 0
   },
   "session": {
@@ -504,7 +504,7 @@
     "findings": 0
   },
   "src/adapters/delivery": {
-    "coveragePct": 78.3,
+    "coveragePct": 81.3,
     "findings": 0
   },
   "src/adapters/durability": {
@@ -528,23 +528,23 @@
     "findings": 0
   },
   "src/adapters/integrations": {
-    "coveragePct": 79.2,
+    "coveragePct": 88.7,
     "findings": 0
   },
   "src/adapters/learning": {
-    "coveragePct": 23.6,
+    "coveragePct": 95.3,
     "findings": 0
   },
   "src/adapters/observability": {
-    "coveragePct": 78.9,
+    "coveragePct": 89.7,
     "findings": 0
   },
   "src/adapters/orchestration": {
-    "coveragePct": 68.4,
+    "coveragePct": 91.5,
     "findings": 0
   },
   "src/adapters/platform": {
-    "coveragePct": 62,
+    "coveragePct": 95.7,
     "findings": 0
   },
   "src/adapters/process": {
@@ -556,7 +556,7 @@
     "findings": 0
   },
   "src/adapters/quality": {
-    "coveragePct": 67.8,
+    "coveragePct": 89.2,
     "findings": 0
   },
   "src/adapters/state": {
@@ -568,7 +568,7 @@
     "findings": 0
   },
   "src/adapters/teams": {
-    "coveragePct": 49,
+    "coveragePct": 92.7,
     "findings": 0
   },
   "src/adapters/tmux": {
@@ -580,7 +580,7 @@
     "findings": 0
   },
   "src/cli.ts": {
-    "coveragePct": 0,
+    "coveragePct": 77.7,
     "findings": 0
   },
   "src/cli/commands": {
@@ -696,7 +696,7 @@
     "findings": 0
   },
   "twin": {
-    "coveragePct": 90,
+    "coveragePct": 92.8,
     "findings": 0
   },
   "upgrade": {

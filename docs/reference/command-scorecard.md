@@ -12,7 +12,7 @@ option, it documents every option it reads, and it gives no verdict without inpu
 (`tools/assurance/*.test.ts`). "Proved rules" marks commands that use the decisions proved in Lean
 ([ADR-0046](../adr/README.md)).
 
-**142 of 142 commands and 30 of 39 shared areas meet the bar.**
+**142 of 142 commands and 38 of 39 shared areas meet the bar.**
 
 ## Commands
 
@@ -61,7 +61,7 @@ option, it documents every option it reads, and it gives no verdict without inpu
 | `env` | yes | 94.3% | 0 | |
 | `escalate` | yes | 95.2% | 0 | |
 | `eval` | yes | 92.2% | 0 | yes |
-| `evidence` | yes | 93.1% | 0 | |
+| `evidence` | yes | 93.3% | 0 | |
 | `evolve-harness` | yes | 92.1% | 0 | |
 | `exception` | yes | 93.6% | 0 | |
 | `failure` | yes | 96% | 0 | |
@@ -73,7 +73,7 @@ option, it documents every option it reads, and it gives no verdict without inpu
 | `github` | yes | 97.4% | 0 | |
 | `github-app` | yes | 100% | 0 | |
 | `governance` | yes | 99.1% | 0 | |
-| `guard` | yes | 83.9% | 0 | yes |
+| `guard` | yes | 84% | 0 | yes |
 | `harness` | yes | 89.6% | 0 | |
 | `heartbeat` | yes | 93.2% | 0 | |
 | `hello` | yes | 100% | 0 | |
@@ -134,7 +134,7 @@ option, it documents every option it reads, and it gives no verdict without inpu
 | `runtime` | yes | 81.9% | 0 | |
 | `satisfix` | yes | 89.3% | 0 | |
 | `scorecard` | yes | 100% | 0 | |
-| `self-play` | yes | 93.9% | 0 | |
+| `self-play` | yes | 95.3% | 0 | |
 | `session` | yes | 100% | 0 | |
 | `setup` | yes | 94.7% | 0 | |
 | `shadow` | yes | 91.2% | 0 | |
@@ -153,7 +153,7 @@ option, it documents every option it reads, and it gives no verdict without inpu
 | `tracker` | yes | 93.3% | 0 | |
 | `triage` | yes | 94.9% | 0 | |
 | `trust` | yes | 99.6% | 0 | yes |
-| `twin` | yes | 90% | 0 | |
+| `twin` | yes | 92.8% | 0 | |
 | `upgrade` | yes | 100% | 0 | |
 | `verify` | yes | 95.6% | 0 | |
 | `vitals` | yes | 93.7% | 0 | |
@@ -169,26 +169,26 @@ option, it documents every option it reads, and it gives no verdict without inpu
 | `src/adapters/a2a` | yes | 95.6% | 0 |
 | `src/adapters/agent` | yes | 92.8% | 0 |
 | `src/adapters/bench` | yes | 88.6% | 0 |
-| `src/adapters/delivery` | no | 78.3% | 0 |
+| `src/adapters/delivery` | yes | 81.3% | 0 |
 | `src/adapters/durability` | yes | 88.2% | 0 |
 | `src/adapters/env` | yes | 93.9% | 0 |
 | `src/adapters/eval` | yes | 86% | 0 |
 | `src/adapters/git` | yes | 87.4% | 0 |
 | `src/adapters/github` | yes | 87.5% | 0 |
-| `src/adapters/integrations` | no | 79.2% | 0 |
-| `src/adapters/learning` | no | 23.6% | 0 |
-| `src/adapters/observability` | no | 78.9% | 0 |
-| `src/adapters/orchestration` | no | 68.4% | 0 |
-| `src/adapters/platform` | no | 62% | 0 |
+| `src/adapters/integrations` | yes | 88.7% | 0 |
+| `src/adapters/learning` | yes | 95.3% | 0 |
+| `src/adapters/observability` | yes | 89.7% | 0 |
+| `src/adapters/orchestration` | yes | 91.5% | 0 |
+| `src/adapters/platform` | yes | 95.7% | 0 |
 | `src/adapters/process` | yes | 94.9% | 0 |
 | `src/adapters/proof` | yes | 87% | 0 |
-| `src/adapters/quality` | no | 67.8% | 0 |
+| `src/adapters/quality` | yes | 89.2% | 0 |
 | `src/adapters/state` | yes | 82.4% | 0 |
 | `src/adapters/store` | yes | 92% | 0 |
-| `src/adapters/teams` | no | 49% | 0 |
+| `src/adapters/teams` | yes | 92.7% | 0 |
 | `src/adapters/tmux` | yes | 100% | 0 |
 | `src/cli` | yes | 100% | 0 |
-| `src/cli.ts` | no | 0% | 0 |
+| `src/cli.ts` | no | 77.7% | 0 |
 | `src/cli/commands` | yes | 100% | 0 |
 | `src/contexts/delivery` | yes | 97.2% | 0 |
 | `src/contexts/governance` | yes | 100% | 0 |
