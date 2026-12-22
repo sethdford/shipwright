@@ -88,9 +88,9 @@ option, it documents every option it reads, and it gives no verdict without inpu
 | `lead` | no | 72.8% | 1 | |
 | `ledger` | yes | 81.7% | 0 | |
 | `logs` | no | 93.7% | 1 | |
-| `loop` | no | 94.2% | 1 | |
+| `loop` | no | 94.3% | 1 | |
 | `mcp-server` | no | 95.1% | 7 | yes |
-| `memory` | no | 85% | 2 | |
+| `memory` | no | 86.9% | 2 | |
 | `merge-train` | no | 77% | 0 | |
 | `mesh` | yes | 83% | 0 | |
 | `migrate` | no | 50.8% | 0 | |
@@ -105,7 +105,7 @@ option, it documents every option it reads, and it gives no verdict without inpu
 | `pause` | no | 100% | 1 | |
 | `paused` | no | 100% | 1 | |
 | `pcc` | no | 64.3% | 1 | yes |
-| `pipeline` | no | 95.6% | 10 | yes |
+| `pipeline` | no | 95.5% | 10 | yes |
 | `pipeline-composer` | no | 66.4% | 0 | |
 | `pm` | no | 53.2% | 0 | |
 | `pr` | yes | 83.5% | 0 | |
@@ -169,7 +169,7 @@ option, it documents every option it reads, and it gives no verdict without inpu
 | `src/adapters/a2a` | yes | 85.3% | 0 |
 | `src/adapters/agent` | yes | 92.8% | 0 |
 | `src/adapters/bench` | yes | 88.6% | 0 |
-| `src/adapters/delivery` | no | 66% | 3 |
+| `src/adapters/delivery` | no | 66.9% | 3 |
 | `src/adapters/durability` | yes | 88.2% | 0 |
 | `src/adapters/env` | yes | 90.2% | 0 |
 | `src/adapters/eval` | yes | 86% | 0 |
@@ -183,7 +183,7 @@ option, it documents every option it reads, and it gives no verdict without inpu
 | `src/adapters/process` | yes | 93.9% | 0 |
 | `src/adapters/proof` | yes | 81.5% | 0 |
 | `src/adapters/quality` | no | 35.4% | 1 |
-| `src/adapters/state` | no | 68.5% | 1 |
+| `src/adapters/state` | no | 68.4% | 1 |
 | `src/adapters/store` | yes | 92% | 0 |
 | `src/adapters/teams` | no | 21.8% | 0 |
 | `src/adapters/tmux` | yes | 100% | 0 |
@@ -194,7 +194,7 @@ option, it documents every option it reads, and it gives no verdict without inpu
 | `src/contexts/governance` | yes | 100% | 0 |
 | `src/contexts/integrations` | yes | 100% | 0 |
 | `src/contexts/intelligence` | yes | 94.7% | 0 |
-| `src/contexts/learning` | yes | 100% | 0 |
+| `src/contexts/learning` | yes | 86.3% | 0 |
 | `src/contexts/observability` | yes | 100% | 0 |
 | `src/contexts/orchestration` | yes | 96.9% | 0 |
 | `src/contexts/planning` | yes | 94.9% | 0 |

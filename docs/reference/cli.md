@@ -1052,7 +1052,7 @@ PIPELINE INTEGRATION
   fix-outcome <pat> <a> <r>   Record fix effectiveness
   search-weighted <query>     Weighted recency+relevance search (JSON)
   decay [days]                Decay old failure/decision weights
-  ab-report                   Compare control vs treatment in A/B tests
+  ab-report                   Show whether lessons from earlier runs help: with them and without
 ```
 
 Also accepts: `--demo`, `--file <path>`, `--json`

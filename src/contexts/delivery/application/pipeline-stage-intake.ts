@@ -14,6 +14,7 @@ import type { StageFailure, StageUsage } from "../domain/stage-usage";
 import { planTeam, renderTeamPlanMarkdown } from "../domain/team-planner";
 import type { PipelinePorts, PipelineRouteAdvice } from "../pipeline-ports";
 import { explorePlanHint } from "./explorer";
+import { recallLessons } from "./pipeline-lessons";
 
 export interface StageContext {
   readonly repoRoot: string;
@@ -256,21 +257,19 @@ export async function runIntake(
   });
 }
 
-/** Loads governance brief, repo AST brief and recalled memory lessons. */
+/** Lessons from earlier runs, the governance brief and the repo brief. Readers cut the end. */
 export async function loadGroundingContext(
   state: PipelineState,
   ctx: StageContext,
 ): Promise<string> {
   const intel = ctx.ports.intelligence;
   const query = `${state.goal}\n${state.issueBody}`;
-  const [gov, repo, lessons] = await Promise.all([
+  const [lessons, gov, repo] = await Promise.all([
+    recallLessons(state, ctx),
     intel?.loadGovernanceBrief ? intel.loadGovernanceBrief(ctx.repoRoot, state.baseBranch) : "",
     intel?.loadRepoBrief ? intel.loadRepoBrief(ctx.repoRoot, query) : "",
-    intel?.recallMemoryLessons
-      ? intel.recallMemoryLessons({ changedPaths: [], labels: state.issueLabels })
-      : "",
   ]);
-  return [gov, repo, lessons].filter((s) => s.trim().length > 0).join("\n\n");
+  return [lessons, gov, repo].filter((s) => s.trim().length > 0).join("\n\n");
 }
 
 /** The grounding for the plan stage, with a cheap explorer's note when the repo brief found no files. */

@@ -280,7 +280,7 @@
     "findings": 1
   },
   "loop": {
-    "coveragePct": 94.2,
+    "coveragePct": 94.3,
     "findings": 1
   },
   "mcp-server": {
@@ -288,7 +288,7 @@
     "findings": 7
   },
   "memory": {
-    "coveragePct": 85,
+    "coveragePct": 86.9,
     "findings": 2
   },
   "merge-train": {
@@ -348,7 +348,7 @@
     "findings": 1
   },
   "pipeline": {
-    "coveragePct": 95.6,
+    "coveragePct": 95.5,
     "findings": 10
   },
   "pipeline-composer": {
@@ -504,7 +504,7 @@
     "findings": 0
   },
   "src/adapters/delivery": {
-    "coveragePct": 66,
+    "coveragePct": 66.9,
     "findings": 3
   },
   "src/adapters/durability": {
@@ -560,7 +560,7 @@
     "findings": 1
   },
   "src/adapters/state": {
-    "coveragePct": 68.5,
+    "coveragePct": 68.4,
     "findings": 1
   },
   "src/adapters/store": {
@@ -604,7 +604,7 @@
     "findings": 0
   },
   "src/contexts/learning": {
-    "coveragePct": 100,
+    "coveragePct": 86.3,
     "findings": 0
   },
   "src/contexts/observability": {

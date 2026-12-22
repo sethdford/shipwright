@@ -7,6 +7,7 @@ import type { PipelineDeployPort } from "./deploy-ports";
 import type { PipelineTemplate } from "./domain/pipeline-types";
 import type { StageFailure, StageUsage } from "./domain/stage-usage";
 import type { WorkTier } from "./domain/team-planner";
+import type { LessonRunRef, RunLessonsPort } from "./lesson-ports";
 import type { BudgetChecker, TextArtifactStore } from "./loop-ports";
 import type { CommandRunner, StewardPorts, WriteOutcome } from "./ports";
 
@@ -136,6 +137,8 @@ export interface PipelineBuildLoopRequest {
   readonly local: boolean;
   readonly auditAgent?: boolean;
   readonly lockedTests?: readonly string[];
+  /** The run the loop learns for (ADR-0048). */
+  readonly lessonRun?: LessonRunRef;
 }
 
 export interface PipelineBuildLoopOutput extends StageUsage {
@@ -212,18 +215,6 @@ export interface PipelineIntelligencePort {
   recordRouteOutcome?(outcome: PipelineRouteOutcome): Promise<void>;
   loadGovernanceBrief?(repoRoot: string, baseBranch: string): Promise<string>;
   loadRepoBrief?(repoRoot: string, query: string): Promise<string>;
-  recallMemoryLessons?(input: {
-    readonly changedPaths: readonly string[];
-    readonly labels: readonly string[];
-  }): Promise<string>;
-  recordPipelineLesson?(input: {
-    readonly runId: string;
-    readonly issueNumber: string;
-    readonly goal: string;
-    readonly outcome: "success" | "failure";
-    readonly lastError?: string;
-    readonly labels: readonly string[];
-  }): Promise<void>;
   selectFastTestCmd?(repoRoot: string, baseBranch: string): Promise<string | undefined>;
   loadDecomposedDag?(repoRoot: string, issueNumber: string): Promise<readonly DecomposedTaskSpec[]>;
   verifyHiddenHoldouts?(repoRoot: string, issueId: string): Promise<PipelineHoldoutOutcome | null>;
@@ -282,6 +273,7 @@ export interface PipelinePorts {
   readonly costs: PipelineCostRecorder;
   readonly preflight: PipelinePreflightPort;
   readonly intelligence?: PipelineIntelligencePort;
+  readonly lessons?: RunLessonsPort;
   readonly proof?: PipelineProofPort;
   readonly receiptKeys?: ReceiptKeyring;
   /** PR steward reads and writes (ADR-0017); without them `steward` and `merge` fail closed. */
