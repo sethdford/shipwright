@@ -36,7 +36,7 @@ function makePorts(opts: {
   responses: readonly string[];
   testResults?: readonly boolean[];
   insertions?: number;
-  diffText?: string;
+  diffText?: string | ((agentCalls: number) => string);
   budgetExhausted?: boolean;
   initialArtifacts?: Record<string, string>;
   durability?: Durability;
@@ -84,7 +84,8 @@ function makePorts(opts: {
     },
     diffText: async (_cwd, base) => {
       diffBases.push(base);
-      return opts.diffText ?? "+ export const ok = true;\n";
+      const d = opts.diffText;
+      return typeof d === "function" ? d(agentCall) : (d ?? "+ export const ok = true;\n");
     },
     diffHash: async (_cwd, base) => {
       diffBases.push(base);
@@ -254,6 +255,21 @@ describe("runLoop (durable)", () => {
       () => {},
     );
     expect(leak.ok && leak.value.status === "max_iterations").toBe(true);
+  });
+
+  test("a flagged diff that is cleaned up no longer blocks LOOP_COMPLETE (#4566)", async () => {
+    const out: string[] = [];
+    const res = await runLoop(
+      mustParse(["Leak", "--max-iterations", "3", "--test-cmd", "bun test"]),
+      makePorts({
+        responses: ["LOOP_COMPLETE"],
+        diffText: (n) =>
+          n === 1 ? "+ const t = 'ghp_123456789012345678901234567890123456';" : "+ ok\n",
+      }).ports,
+      (l) => out.push(l),
+    );
+    expect(res.ok && res.value.status).toBe("complete");
+    expect(out.some((l) => l.includes("LOOP_COMPLETE refused by the quality gate"))).toBe(true);
   });
 
   test("honors --goal-file, --resume, and durable cancel signal", async () => {

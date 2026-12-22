@@ -108,9 +108,9 @@ handoff_prepare() {
     handoff_check_git || return 1
     [[ "$base" =~ ^[0-9a-f]{40}([0-9a-f]{24})?$ ]] || { _handoff_err "base must be a full sha: $base"; return 1; }
     [[ -e "$dir" ]] && { _handoff_err "agent dir already exists: $dir"; return 1; }
-    _handoff_in "$trusted" cat-file -e "${base}^{commit}" 2>/dev/null \
-        || { _handoff_err "base $base is not a commit in $trusted"; return 1; }
-    _handoff_git clone -q --no-hardlinks --no-checkout --no-tags "$trusted" "$dir" \
+    _handoff_in "$trusted" cat-file -e "${base}^{commit}" 2>/dev/null || { _handoff_err "base $base is not a commit in $trusted"; return 1; }
+    _handoff_git clone -q --no-hardlinks --no-checkout --no-tags -c user.name=shipwright-agent \
+        -c user.email=shipwright-agent@users.noreply.github.com "$trusted" "$dir" \
         || { _handoff_err "clone failed"; return 1; }
     (_handoff_in "$dir" remote remove origin \
         && _handoff_in "$dir" -c advice.detachedHead=false checkout -q --detach "$base") \

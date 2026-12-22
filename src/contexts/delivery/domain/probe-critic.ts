@@ -136,7 +136,11 @@ function failClosedVerdict(reason: string): ProbeCriticVerdict {
 /** Parses the critic's `PROBE_VERDICT_JSON:` line. Fails closed on missing or invalid JSON. */
 export function parseProbeCriticVerdict(rawOutput: string): ProbeCriticVerdict {
   const idx = rawOutput.lastIndexOf(VERDICT_MARKER);
-  if (idx === -1) return failClosedVerdict("missing PROBE_VERDICT_JSON marker");
+  if (idx === -1) {
+    // Name what the critic said instead: #4566 run 4 failed on this line with no clue why.
+    const said = rawOutput.replace(/\s+/g, " ").trim().slice(-240) || "(no output)";
+    return failClosedVerdict(`missing PROBE_VERDICT_JSON marker; the critic ended with: ${said}`);
+  }
   const tail = rawOutput.slice(idx + VERDICT_MARKER.length).trim();
   const firstLine = tail.split("\n")[0]?.trim() ?? "";
   let parsed: unknown;

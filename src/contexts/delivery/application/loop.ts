@@ -115,8 +115,18 @@ function advanceMetrics(
     inputTokens: prev.inputTokens + iter.usage.inputTokens,
     outputTokens: prev.outputTokens + iter.usage.outputTokens,
     costUsd: prev.costUsd + iter.usage.costUsd,
-    qualityGatePassed: iter.secretLeaks.length === 0 ? prev.qualityGatePassed : false,
+    // Re-judged each iteration on the whole diff since the loop started: once sticky, a single
+    // flagged iteration refused every later LOOP_COMPLETE, and the loop ran until cancelled (#4566).
+    qualityGatePassed: iter.secretLeaks.length === 0,
   };
+}
+
+/** Says why a LOOP_COMPLETE with green tests was refused, in the log and in the next prompt. */
+function explainGateRefusal(state: LoopRunState, iter: IterationResult, ctx: LoopContext): void {
+  if (state.qualityGatePassed) return;
+  const why = iter.secretLeaks.join("; ");
+  ctx.emit(`  ✗ LOOP_COMPLETE refused by the quality gate: ${why}`);
+  ctx.stucknessHint = `Your LOOP_COMPLETE was refused: the diff since the loop started trips the quality gate (${why}). Remove what it flags, keep the tests green, then emit LOOP_COMPLETE again.`;
 }
 
 /** Decides on a LOOP_COMPLETE whose tests pass: refused, sent back by the critic, or committed. */
@@ -160,6 +170,7 @@ async function finishIteration(
   );
   const done = acceptAlreadyDone(state, iter, insertions, gate.passed, ctx);
   if (done) return done;
+  if (iter.completedSignal && gate.passed) explainGateRefusal(state, iter, ctx);
   if (iter.completedSignal && gate.passed && state.qualityGatePassed) {
     return judgeCompletion(state, iter, insertions, ctx);
   }

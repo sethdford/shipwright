@@ -24,6 +24,13 @@ describe("Probe-and-Resume Execution Critic domain (arXiv:2610.21088)", () => {
     expect(CRITIC_PROBE_TOOLS).toContain("Bash(bun test *)");
   });
 
+  test("a missing marker names the critic's last words, so the failure can be diagnosed (#4566)", () => {
+    const v = parseProbeCriticVerdict("Ran the suite.\n  Reached max turns (10)");
+    expect(v.approved).toBe(false);
+    expect(v.summary).toContain("the critic ended with: Ran the suite. Reached max turns (10)");
+    expect(parseProbeCriticVerdict("").summary).toContain("(no output)");
+  });
+
   test("parseProbeCriticVerdict approves clean verdict and rejects when blocking defects exist", () => {
     const okOut =
       'Ran edge probes.\nPROBE_VERDICT_JSON: {"approved":true,"summary":"All probes passed","checksRun":["bun test"],"challengerFindings":[],"defects":[]}';

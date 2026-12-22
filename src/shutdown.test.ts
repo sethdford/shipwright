@@ -1,7 +1,7 @@
 import { expect, test } from "bun:test";
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
-import { installShutdown, ShutdownRegistry } from "./shutdown";
+import { exitWhenDone, installShutdown, ShutdownRegistry } from "./shutdown";
 import { createTestEnv } from "./testing/test-env";
 
 function fakes() {
@@ -24,6 +24,15 @@ test("SIGTERM kills children, waits the grace, then SIGKILLs and exits 143", asy
   await Bun.sleep(40);
   expect(f.signals).toEqual(["SIGTERM", "SIGKILL"]);
   expect(f.exits).toEqual([143]);
+});
+
+test("a finished command that is still alive after the grace kills its children and exits (#4566)", async () => {
+  const f = fakes();
+  exitWhenDone(f.runner, f.proc, 1, 10);
+  expect(f.exits).toEqual([]);
+  await Bun.sleep(1100);
+  expect(f.signals).toEqual(["SIGTERM", "SIGKILL"]);
+  expect(f.exits).toEqual([1]);
 });
 
 test("SIGINT exits 130, and a second signal does not repeat the shutdown", async () => {
