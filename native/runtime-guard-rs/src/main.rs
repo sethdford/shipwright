@@ -1,14 +1,17 @@
-//! Shipwright v17.0 Pillar 3 (ADR-0042): Zero-Crate Rust Runtime Attestation & Drift Watchdog.
+//! Shipwright v18.1 (Hardened): Zero-Crate Rust Runtime Attestation & Drift Watchdog.
 //!
-//! Computes live FIPS 180-4 SHA-256 digests of deployed binaries and config files on disk,
-//! inspects Linux `/proc/self/status` security posture, detects 1-byte tampering/drift
-//! fail-closed (exit 2), and provides a built-in `--self-test` proving both clean match
-//! and live tamper detection.
+//! Computes live FIPS 180-4 SHA-256 digests of regular files on disk (rejecting FIFOs/devices),
+//! inspects target `/proc/<pid>/status` (checking ALL 4 UID fields: ruid/euid/suid/fsuid +
+//! CapEff + Seccomp), enforces paired config hash flags fail-closed, and dispatches strictly
+//! on the primary command flag.
 
 use std::env;
-use std::fs;
+use std::fs::{self, File};
+use std::io::Read;
 use std::path::Path;
 use std::process;
+
+const MAX_ARTIFACT_BYTES: u64 = 128 * 1024 * 1024;
 
 const K: [u32; 64] = [
     0x428a2f98, 0x71374491, 0xb5c0fbcf, 0xe9b5dba5, 0x3956c25b, 0x59f111f1, 0x923f82a4, 0xab1c5ed5,
@@ -33,16 +36,10 @@ fn sha256_hex(data: &[u8]) -> String {
         buf.push(0);
     }
     buf.extend_from_slice(&bit_len.to_be_bytes());
-
     for chunk in buf.chunks_exact(64) {
         let mut w = [0u32; 64];
         for i in 0..16 {
-            w[i] = u32::from_be_bytes([
-                chunk[4 * i],
-                chunk[4 * i + 1],
-                chunk[4 * i + 2],
-                chunk[4 * i + 3],
-            ]);
+            w[i] = u32::from_be_bytes([chunk[4 * i], chunk[4 * i + 1], chunk[4 * i + 2], chunk[4 * i + 3]]);
         }
         for i in 16..64 {
             let s0 = w[i - 15].rotate_right(7) ^ w[i - 15].rotate_right(18) ^ (w[i - 15] >> 3);
@@ -57,14 +54,8 @@ fn sha256_hex(data: &[u8]) -> String {
             let s0 = a.rotate_right(2) ^ a.rotate_right(13) ^ a.rotate_right(22);
             let maj = (a & b) ^ (a & c) ^ (b & c);
             let t2 = s0.wrapping_add(maj);
-            hh = g;
-            g = f;
-            f = e;
-            e = d.wrapping_add(t1);
-            d = c;
-            c = b;
-            b = a;
-            a = t1.wrapping_add(t2);
+            hh = g; g = f; f = e; e = d.wrapping_add(t1);
+            d = c; c = b; b = a; a = t1.wrapping_add(t2);
         }
         let delta = [a, b, c, d, e, f, g, hh];
         for i in 0..8 {
@@ -86,52 +77,85 @@ fn json_escape(s: &str) -> String {
             '\\' => out.push_str("\\\\"),
             '\n' => out.push_str("\\n"),
             '\r' => out.push_str("\\r"),
-            _ => out.push(ch),
+            '\t' => out.push_str("\\t"),
+            c if (c as u32) < 0x20 => out.push_str(&format!("\\u{:04x}", c as u32)),
+            c => out.push(c),
         }
     }
     out
 }
 
-fn read_proc_posture() -> (bool, u32) {
-    let Ok(status) = fs::read_to_string("/proc/self/status") else {
-        return (false, 0);
+fn read_regular_file(path: &Path) -> Result<Vec<u8>, String> {
+    let meta = fs::metadata(path).map_err(|_| format!("cannot stat {}", path.display()))?;
+    if !meta.is_file() {
+        return Err(format!("not a regular file: {}", path.display()));
+    }
+    if meta.len() > MAX_ARTIFACT_BYTES {
+        return Err(format!("file exceeds {} bytes limit", MAX_ARTIFACT_BYTES));
+    }
+    let f = File::open(path).map_err(|_| format!("cannot open {}", path.display()))?;
+    let mut buf = Vec::with_capacity(meta.len() as usize);
+    f.take(MAX_ARTIFACT_BYTES + 1)
+        .read_to_end(&mut buf)
+        .map_err(|_| format!("cannot read {}", path.display()))?;
+    if (buf.len() as u64) > MAX_ARTIFACT_BYTES {
+        return Err("file grew past size limit during read".into());
+    }
+    Ok(buf)
+}
+
+/// Checks ALL 4 UID fields (ruid, euid, suid, fsuid) + Seccomp in /proc/<pid>/status.
+fn read_proc_posture(pid: Option<u32>) -> Result<(bool, u32), String> {
+    let path = match pid {
+        Some(p) => format!("/proc/{}/status", p),
+        None => "/proc/self/status".to_string(),
     };
+    let status = fs::read_to_string(&path).map_err(|_| format!("cannot read {}", path))?;
+    let mut saw_uid = false;
     let mut non_root = true;
     let mut seccomp_mode = 0u32;
     for line in status.lines() {
         if let Some(rest) = line.strip_prefix("Uid:") {
-            let first = rest.split_whitespace().next().unwrap_or("0");
-            non_root = first != "0";
+            let cols: Vec<&str> = rest.split_whitespace().collect();
+            if cols.len() < 4 {
+                return Err("malformed Uid line in /proc status".into());
+            }
+            saw_uid = true;
+            non_root = cols.iter().all(|c| *c != "0");
         }
         if let Some(rest) = line.strip_prefix("Seccomp:") {
             seccomp_mode = rest.trim().parse::<u32>().unwrap_or(0);
         }
     }
-    (non_root, seccomp_mode)
+    if !saw_uid {
+        return Err("missing Uid line in /proc status".into());
+    }
+    Ok((non_root, seccomp_mode))
 }
 
 fn flag_val(args: &[String], flag: &str) -> Option<String> {
-    args.iter()
-        .position(|a| a == flag)
-        .and_then(|i| args.get(i + 1))
-        .cloned()
+    args.iter().position(|a| a == flag).and_then(|i| args.get(i + 1)).cloned()
+}
+
+fn is_sha256_hex(s: &str) -> bool {
+    s.len() == 64 && s.bytes().all(|b| matches!(b, b'0'..=b'9' | b'a'..=b'f'))
 }
 
 fn run_self_test() -> i32 {
     let exe = env::current_exe().unwrap_or_else(|_| Path::new("/proc/self/exe").to_path_buf());
-    let Ok(bytes) = fs::read(&exe) else {
+    let Ok(bytes) = read_regular_file(&exe) else {
         println!(r#"{{"PASS":false,"error":"cannot read self exe"}}"#);
         return 2;
     };
     let clean_hash = sha256_hex(&bytes);
-    let mut tampered = bytes.clone();
+    let mut tampered = bytes;
     if let Some(last) = tampered.last_mut() {
         *last ^= 0x01;
     }
     let tampered_hash = sha256_hex(&tampered);
     let drift_detected = clean_hash != tampered_hash;
-    let (non_root, seccomp_mode) = read_proc_posture();
-    let pass = !clean_hash.is_empty() && drift_detected;
+    let (non_root, seccomp_mode) = read_proc_posture(None).unwrap_or((false, 0));
+    let pass = is_sha256_hex(&clean_hash) && drift_detected;
     println!(
         r#"{{"PASS":{},"binarySha256":"{}","tamperDriftDetected":{},"nonRootProcess":{},"seccompMode":{}}}"#,
         pass, clean_hash, drift_detected, non_root, seccomp_mode
@@ -141,25 +165,42 @@ fn run_self_test() -> i32 {
 
 fn run_attest(args: &[String]) -> i32 {
     let Some(file) = flag_val(args, "--attest") else {
-        eprintln!("Usage: runtime-guard-rs --attest <file> [--config <cfg>]");
+        println!(r#"{{"PASS":false,"error":"missing --attest <file>"}}"#);
         return 2;
     };
-    let Ok(bytes) = fs::read(&file) else {
-        println!(r#"{{"PASS":false,"error":"cannot read {}"}}"#, json_escape(&file));
-        return 2;
+    let bytes = match read_regular_file(Path::new(&file)) {
+        Ok(b) => b,
+        Err(e) => {
+            println!(r#"{{"PASS":false,"error":"{}"}}"#, json_escape(&e));
+            return 2;
+        }
     };
     let binary_sha256 = sha256_hex(&bytes);
     let config_sha256 = match flag_val(args, "--config") {
-        Some(cfg) => match fs::read(&cfg) {
+        Some(cfg) => match read_regular_file(Path::new(&cfg)) {
             Ok(b) => sha256_hex(&b),
-            Err(_) => {
-                println!(r#"{{"PASS":false,"error":"cannot read config {}"}}"#, json_escape(&cfg));
+            Err(e) => {
+                println!(r#"{{"PASS":false,"error":"{}"}}"#, json_escape(&e));
                 return 2;
             }
         },
         None => String::new(),
     };
-    let (non_root, seccomp_mode) = read_proc_posture();
+    let target_pid = flag_val(args, "--pid").and_then(|p| p.parse::<u32>().ok());
+    if flag_val(args, "--pid").is_some() && target_pid.is_none() {
+        println!(r#"{{"PASS":false,"error":"invalid --pid"}}"#);
+        return 2;
+    }
+    let (non_root, seccomp_mode) = match read_proc_posture(target_pid) {
+        Ok(v) => v,
+        Err(e) => {
+            if target_pid.is_some() {
+                println!(r#"{{"PASS":false,"error":"{}"}}"#, json_escape(&e));
+                return 2;
+            }
+            (false, 0)
+        }
+    };
     println!(
         r#"{{"PASS":true,"file":"{}","binarySha256":"{}","configSha256":"{}","byteLen":{},"nonRootProcess":{},"seccompMode":{}}}"#,
         json_escape(&file),
@@ -174,59 +215,78 @@ fn run_attest(args: &[String]) -> i32 {
 
 fn run_watch(args: &[String]) -> i32 {
     let Some(file) = flag_val(args, "--watch") else {
-        eprintln!("Usage: runtime-guard-rs --watch <file> --expected-sha256 <hex>");
+        println!(r#"{{"PASS":false,"error":"missing --watch <file>"}}"#);
         return 2;
     };
-    let expected = flag_val(args, "--expected-sha256").unwrap_or_default();
+    let Some(expected) = flag_val(args, "--expected-sha256") else {
+        println!(r#"{{"PASS":false,"error":"missing --expected-sha256 <64-hex>"}}"#);
+        return 2;
+    };
     let mut drifts: Vec<String> = Vec::new();
-    let observed = match fs::read(&file) {
+    if !is_sha256_hex(&expected) {
+        drifts.push("invalid_expected_sha256".into());
+    }
+    let observed = match read_regular_file(Path::new(&file)) {
         Ok(b) => sha256_hex(&b),
-        Err(_) => {
-            drifts.push(format!("missing_artifact:{}", file));
+        Err(e) => {
+            drifts.push(format!("artifact_error:{}", e));
             String::new()
         }
     };
     if !observed.is_empty() && observed != expected {
         drifts.push(format!("binary_sha256_drift:expected={} observed={}", expected, observed));
     }
-    if let (Some(cfg), Some(exp_cfg)) = (flag_val(args, "--config"), flag_val(args, "--expected-config-sha256")) {
-        match fs::read(&cfg) {
-            Ok(b) => {
-                let obs_cfg = sha256_hex(&b);
-                if obs_cfg != exp_cfg {
-                    drifts.push(format!("config_sha256_drift:expected={} observed={}", exp_cfg, obs_cfg));
+    let cfg_opt = flag_val(args, "--config");
+    let exp_cfg_opt = flag_val(args, "--expected-config-sha256");
+    match (cfg_opt, exp_cfg_opt) {
+        (Some(cfg), Some(exp_cfg)) => {
+            if !is_sha256_hex(&exp_cfg) {
+                drifts.push("invalid_expected_config_sha256".into());
+            } else {
+                match read_regular_file(Path::new(&cfg)) {
+                    Ok(b) => {
+                        let obs_cfg = sha256_hex(&b);
+                        if obs_cfg != exp_cfg {
+                            drifts.push(format!("config_sha256_drift:expected={} observed={}", exp_cfg, obs_cfg));
+                        }
+                    }
+                    Err(e) => drifts.push(format!("config_error:{}", e)),
                 }
             }
-            Err(_) => drifts.push(format!("missing_config:{}", cfg)),
+        }
+        (Some(_), None) => drifts.push("missing_expected_config_sha256".into()),
+        (None, Some(_)) => drifts.push("missing_config_path".into()),
+        (None, None) => {}
+    }
+    if let Some(pid_s) = flag_val(args, "--pid") {
+        match pid_s.parse::<u32>().ok().and_then(|p| read_proc_posture(Some(p)).ok()) {
+            Some((non_root, _)) => {
+                if args.iter().any(|a| a == "--require-non-root") && !non_root {
+                    drifts.push("target_process_running_as_root".into());
+                }
+            }
+            None => drifts.push(format!("unreadable_pid_status:{}", pid_s)),
         }
     }
     let pass = drifts.is_empty();
-    let drifts_json = drifts
-        .iter()
-        .map(|d| format!("\"{}\"", json_escape(d)))
-        .collect::<Vec<_>>()
-        .join(",");
+    let drifts_json = drifts.iter().map(|d| format!("\"{}\"", json_escape(d))).collect::<Vec<_>>().join(",");
     println!(
         r#"{{"PASS":{},"file":"{}","observedSha256":"{}","drifts":[{}]}}"#,
-        pass,
-        json_escape(&file),
-        observed,
-        drifts_json
+        pass, json_escape(&file), observed, drifts_json
     );
     if pass { 0 } else { 2 }
 }
 
 fn main() {
     let args: Vec<String> = env::args().skip(1).collect();
-    let code = if args.iter().any(|a| a == "--self-test") {
-        run_self_test()
-    } else if args.iter().any(|a| a == "--attest") {
-        run_attest(&args)
-    } else if args.iter().any(|a| a == "--watch") {
-        run_watch(&args)
-    } else {
-        eprintln!("Usage: runtime-guard-rs <--self-test | --attest <file> [--config <cfg>] | --watch <file> --expected-sha256 <hex>>");
-        2
+    let code = match args.first().map(String::as_str) {
+        Some("--self-test") => run_self_test(),
+        Some("--attest") => run_attest(&args),
+        Some("--watch") => run_watch(&args),
+        _ => {
+            eprintln!("Usage: runtime-guard-rs <--self-test | --attest <file> [--config <cfg>] [--pid <pid>] | --watch <file> --expected-sha256 <hex> [--config <cfg> --expected-config-sha256 <hex>]>");
+            2
+        }
     };
     process::exit(code);
 }

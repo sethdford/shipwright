@@ -40,4 +40,45 @@ describe("transparency-log (v18.0 Pillar 3 — RFC 6962 Inclusion & Consistency 
     };
     expect(verifyRfc6962ConsistencyProof(badCp)).toBe(false);
   });
+
+  test("hostile regressions: rejects 2^32 / 2^32+1 bit-shift forgery, float indices, and empty-hash split forgery", () => {
+    const valid = generateRfc6962InclusionProof(entries, 0);
+    // Split-boundary forgery: leafHash="" and auditPath=[L + P0]
+    expect(
+      verifyRfc6962InclusionProof({
+        ...valid,
+        leafHash: "",
+        auditPath: [valid.leafHash + (valid.auditPath[0] ?? "")],
+      }),
+    ).toBe(false);
+    // 32-bit shift wraparound forgery at 2^32 and 2^32+1 (must terminate immediately and reject)
+    const leaf = valid.leafHash;
+    expect(
+      verifyRfc6962InclusionProof({
+        schema: "rfc6962-inclusion-v1",
+        leafIndex: 0,
+        treeSize: 2 ** 32 + 1,
+        leafHash: leaf,
+        rootHash: leaf,
+        auditPath: [],
+      }),
+    ).toBe(false);
+    expect(
+      verifyRfc6962InclusionProof({
+        schema: "rfc6962-inclusion-v1",
+        leafIndex: 2 ** 32,
+        treeSize: 2 ** 32 + 1,
+        leafHash: leaf,
+        rootHash: leaf,
+        auditPath: [leaf],
+      }),
+    ).toBe(false);
+    // Float indices must be rejected
+    expect(
+      verifyRfc6962InclusionProof({
+        ...valid,
+        leafIndex: 0.9,
+      }),
+    ).toBe(false);
+  });
 });
