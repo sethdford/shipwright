@@ -1,7 +1,8 @@
 /** One computer on which four runs already happened, and a way to run any command there. */
-import { execFile, execFileSync } from "node:child_process";
+import { execFileSync, spawn } from "node:child_process";
 import { chmodSync, mkdirSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
+import type { Readable } from "node:stream";
 import { BunProcessRunner } from "../../src/adapters/process/bun-process-runner";
 import { durabilitySession } from "../../src/adapters/state/build-durable-ports";
 import type { JournalRow } from "../../src/shared/kernel/run-history";
@@ -75,10 +76,45 @@ export interface Answer {
 
 const SW = join(import.meta.dir, "..", "..", "scripts", "sw");
 const TIMEOUT_MS = 60_000;
+/** How long output may still come after the command itself has ended. */
+const DRAIN_MS = 2000;
 /** The exit code of a command that had to be stopped. */
 export const STOPPED = -1;
 
 const COLOR = new RegExp(`${String.fromCharCode(27)}\\[[0-9;]*m`, "g");
+
+const collectText = (stream: Readable): (() => string) => {
+  const chunks: Buffer[] = [];
+  stream.on("data", (chunk: Buffer) => chunks.push(chunk));
+  return () => Buffer.concat(chunks).toString().replace(COLOR, "");
+};
+
+/**
+ * Runs one command as a person would: the real `sw`. It gets a process group of its own, which
+ * ends with it, so that something it leaves running can't hold up the tour.
+ */
+function typed(argv: readonly string[], cwd: string, env: Record<string, string>) {
+  return new Promise<Answer>((done) => {
+    const child = spawn("bash", [SW, ...argv], { cwd, env, detached: true, stdio: "pipe" });
+    const [out, err] = [collectText(child.stdout), collectText(child.stderr)];
+    child.stdin.end();
+    let code = STOPPED;
+    const endGroup = () => {
+      try {
+        process.kill(-(child.pid ?? 0), "SIGKILL");
+      } catch {
+        // Nothing is left of the group, as it should be.
+      }
+    };
+    const limit = setTimeout(endGroup, TIMEOUT_MS);
+    child.on("exit", (exitCode) => {
+      code = exitCode ?? STOPPED;
+      clearTimeout(limit);
+      setTimeout(endGroup, DRAIN_MS).unref();
+    });
+    child.on("close", () => done({ code, out: out(), err: err() }));
+  });
+}
 
 export async function createTourWorld(runs = FOUR_RUNS) {
   const test = createTestEnv();
@@ -102,18 +138,7 @@ export async function createTourWorld(runs = FOUR_RUNS) {
   const anHourAgo = Date.now() - 3_600_000;
   await seedJournal(env, join(test.stateDir, "durability.db"), storyRows(runs, anHourAgo));
 
-  /** Runs one command as a person would: the real `sw`, in this world's folder. */
-  function run(...argv: string[]): Promise<Answer> {
-    return new Promise((done) => {
-      const limits = { cwd, env, timeout: TIMEOUT_MS, maxBuffer: 16 * 1024 * 1024 };
-      const child = execFile("bash", [SW, ...argv], limits, (error, out, err) => {
-        const plain = (text: string) => text.replace(COLOR, "");
-        const code = child.exitCode ?? (error ? STOPPED : 0);
-        done({ code, out: plain(out), err: plain(err) });
-      });
-      child.stdin?.end();
-    });
-  }
+  const run = (...argv: string[]): Promise<Answer> => typed(argv, cwd, env);
   return { cwd, home: test.home, env, run, close: test.cleanup };
 }
 export type TourWorld = Awaited<ReturnType<typeof createTourWorld>>;
