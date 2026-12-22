@@ -9,7 +9,8 @@ import { err, ok } from "../../../shared/kernel/result";
 import type { PipelineState } from "../domain/pipeline-types";
 import {
   evaluateTrustTier,
-  type TrustEvaluation,
+  type MergeFacts,
+  mergeFacts,
   type TrustEvaluationInput,
 } from "../domain/proof-attestation";
 import { MAX_DIFF_CHARS, type ProofReceipt } from "../domain/proof-receipt";
@@ -28,6 +29,8 @@ type Out = StageResult;
 export interface MergeVerdict {
   readonly allowed: boolean;
   readonly reasons: readonly string[];
+  /** What the proved rule was asked; missing when the evidence was refused before that. */
+  readonly facts?: MergeFacts;
 }
 
 const fail = (message: string): Out => err({ kind: "failed", message });
@@ -74,10 +77,10 @@ async function loadScope(state: PipelineState, headSha: string, ctx: StageContex
     : null;
 }
 
-const verdictOf = (t: TrustEvaluation): MergeVerdict => ({
-  allowed: t.autoMergeAllowed,
-  reasons: t.reasons,
-});
+function askRule(input: TrustEvaluationInput): MergeVerdict {
+  const { autoMergeAllowed: allowed, reasons } = evaluateTrustTier(input);
+  return { allowed, reasons, facts: mergeFacts(input) };
+}
 
 /** Asks the proved rule. Mutation tests are slow, so they run only when nothing else says no. */
 export async function judgeMerge(
@@ -96,18 +99,28 @@ export async function judgeMerge(
   if (typeof loaded === "string") return refuse(loaded);
   const { mutation: _claimed, ...receipt } = loaded.receipt;
   const input: TrustEvaluationInput = { ...scope, receipt, signed: loaded.signed };
-  const first = evaluateTrustTier(input);
-  if (first.autoMergeAllowed) return verdictOf(first);
+  const first = askRule(input);
+  if (first.allowed) return first;
   const perfect = { scorePct: 100, killed: 1, survived: 0, total: 1, verdict: "pass" as const };
-  const best = evaluateTrustTier({ ...input, receipt: { ...receipt, mutation: perfect } });
-  if (!best.autoMergeAllowed) return verdictOf(best);
+  const best = askRule({ ...input, receipt: { ...receipt, mutation: perfect } });
+  if (!best.allowed) return best;
   const { filesChanged } = scope;
   const testCmd = await resolvePipelineTestCmd(state, ctx);
   const { summary, note } = await measureMutationScore(headSha, filesChanged, diff, testCmd, ctx);
   if (!summary) return refuse(`there is no mutation score: ${note}`);
-  const last = evaluateTrustTier({ ...input, receipt: { ...receipt, mutation: summary } });
-  if (last.autoMergeAllowed) return verdictOf(last);
-  return refuse(...last.reasons, ...(note ? [note] : []));
+  const last = askRule({ ...input, receipt: { ...receipt, mutation: summary } });
+  return last.allowed || !note ? last : { ...last, reasons: [...last.reasons, note] };
+}
+
+/** Journals the decision with its evidence, so that the proved rule can be asked again (a bake does). */
+async function recordVerdict(pr: number, headSha: string, v: MergeVerdict, ctx: StageContext) {
+  const at = new Date(ctx.ports.now()).toISOString();
+  const data = { pr, headSha, allowed: v.allowed, reasons: v.reasons, facts: v.facts ?? null };
+  return ctx.ports.durability.journal.append(ctx.fence, {
+    type: "pipeline.merge_verdict",
+    at,
+    data,
+  });
 }
 
 /** The comment that tells a person why the PR waits. File names come from the change: inert text. */
@@ -179,6 +192,9 @@ async function mergeOnce(state: PipelineState, ctx: StageContext): Promise<Out> 
   if (decision.action !== "done") return fail(`merge: PR #${pr} is not green (${decision.reason})`);
   if (state.approvedStage !== "merge") {
     const verdict = await judgeMerge(state, headSha, ctx);
+    const noted = await recordVerdict(pr, headSha, verdict, ctx);
+    if (!noted.ok)
+      return fail(`merge: the decision could not be written down (${noted.error.kind})`);
     if (!verdict.allowed) return waitForPerson(state, pr, headSha, verdict.reasons, ctx);
   }
   const key = idempotencyKey("pipeline", state.runId, "merge", String(pr), headSha);

@@ -205,7 +205,7 @@ export function buildSharedPorts(
     routing: once(() => buildRoutingPorts(env, durability())),
     cost: once(() => new DurabilityCostStore(durability(), resolvePaths(env).home)),
     steward: once(() => buildStewardPorts(process.cwd(), env, durability())),
-    repoModel: once(() => buildRepoModelPorts(env, durability())),
+    repoModel: once(() => buildRepoModelPorts(env)),
     environments: once(() => buildEnvPorts(env)),
     proof: (outDir: string | null) =>
       buildProofPorts(env, process.cwd(), REPO_ROOT, outDir, durability()),

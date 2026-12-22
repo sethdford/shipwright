@@ -32,8 +32,8 @@ read-only tools over it.
    Python, Go, Rust, bash, Java/Kotlin, Ruby) with no native dependency; a tree-sitter extractor can replace a rule
    table without changing the model. Plus CODEOWNERS and authorship from the last 400 commits.
 2. **Incremental by construction.** Entries are keyed by size and mtime, then by a content hash; a refresh reads
-   only new and edited files and re-reads authorship only when HEAD moves. The cache is one JSON file per root
-   under `<stateDir>/repo-model/`. A full build of this repository (723 files) takes about 0.5 s, a no-change
+   only new and edited files and re-reads authorship only when HEAD moves. The cache is `<stateDir>/repo-model.db`,
+   which keeps the newest model of the last eight checkouts. A full build of this repository (723 files) takes about 0.5 s, a no-change
    refresh about 0.15 s, so every query refreshes first and sees the agent's uncommitted edits.
 3. **The graph and indexes** are derived in memory: definitions by name, resolved imports and importers, reference
    edges between files of one language family (Aider's weighting), a BM25 entity index (one document per file and

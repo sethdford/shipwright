@@ -16,6 +16,7 @@ import { join, resolve } from "node:path";
 import { type GhFault, startFakeGithub } from "./fake-github";
 import { FakeGitRemote } from "./git-remote";
 import { type ModelCall, type ModelTurn, startModel } from "./model-server";
+import type { StageOrder } from "./replay";
 
 /** The Shipwright under test: this checkout, or another one, to see whether a rule catches an old bug. */
 const SHIPWRIGHT = resolve(process.env.FACTORY_SHIPWRIGHT_ROOT ?? join(import.meta.dir, "../.."));
@@ -72,7 +73,7 @@ function makeProject(root: string, daemon: object): { work: string; git: FakeGit
 }
 
 /** The same steps with shorter waits: the shipped template polls GitHub once a minute. */
-function quickTemplate(home: string): void {
+function quickTemplate(home: string): readonly StageOrder[] {
   const shipped = readFileSync(join(SHIPWRIGHT, "templates/pipelines/autonomous.json"), "utf8");
   const template = JSON.parse(shipped);
   for (const stage of template.stages) {
@@ -81,6 +82,7 @@ function quickTemplate(home: string): void {
   const dir = join(home, ".shipwright", "pipelines");
   mkdirSync(dir, { recursive: true });
   writeFileSync(join(dir, "autonomous.json"), JSON.stringify(template));
+  return template.stages;
 }
 
 const KEPT_FROM_HOST = ["PATH", "LANG", "LC_ALL", "TMPDIR", "SSL_CERT_FILE", "NODE_EXTRA_CA_CERTS"];
@@ -123,7 +125,7 @@ export function createWorld(opts: WorldOptions) {
   const root = realpathSync(mkdtempSync(join(tmpdir(), "sw-factory-")));
   const home = join(root, "home");
   const { work, git } = makeProject(root, { ...DAEMON, ...opts.daemon });
-  quickTemplate(home);
+  const stages = quickTemplate(home);
   const bunDir = join(home, ".bun", "bin");
   mkdirSync(bunDir, { recursive: true });
   copyFileSync(process.execPath, join(bunDir, "bun"));
@@ -154,6 +156,8 @@ export function createWorld(opts: WorldOptions) {
     work,
     state,
     git,
+    /** The pipeline's stages, in their order. */
+    stages,
     github,
     calls,
     /** Runs `shipwright <args>` in the project, as a person would. */

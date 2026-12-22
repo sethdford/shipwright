@@ -12,10 +12,10 @@ import { GhClosedPulls } from "../github/gh-closed-pulls";
 import { GhPullFiles } from "../github/gh-pull-files";
 import { resolvePaths } from "../paths";
 import { BunProcessRunner } from "../process/bun-process-runner";
-import { DurabilityModelStore } from "./durability-model-store";
 import { DurabilityRoutingLog } from "./durability-routing-log";
 import { DurabilityScoreLog } from "./durability-score-log";
 import { DurabilityVerifierStore } from "./durability-verifier-store";
+import { SqliteModelStore } from "./sqlite-model-store";
 
 export const openDurability = (
   env: Readonly<Record<string, string | undefined>>,
@@ -33,19 +33,16 @@ export function durabilitySession(env: Readonly<Record<string, string | undefine
   };
 }
 
-/** Adapters for the repository world model (ADR-0016): working tree via git, cache in SQLite durability. */
+/** Adapters for the repository world model (ADR-0016): working tree via git, cache in a file of its own. */
 export function buildRepoModelPorts(
   env: Readonly<Record<string, string | undefined>>,
-  durability: Durability = openDurability(env),
 ): RepoModelPorts {
+  const { stateDir } = resolvePaths(env);
   return {
     source: new GitRepoSource(new BunProcessRunner()),
-    store: new DurabilityModelStore(durability),
+    store: new SqliteModelStore(join(stateDir, "repo-model.db")),
     now: () => new Date().toISOString(),
-    history: new GitHistorySource(
-      new BunProcessRunner(),
-      join(resolvePaths(env).stateDir, "repo-model"),
-    ),
+    history: new GitHistorySource(new BunProcessRunner(), join(stateDir, "repo-model")),
   };
 }
 

@@ -3,6 +3,19 @@ import { join } from "node:path";
 import { type Feature, issueFor, testFile } from "./engineer";
 import type { World } from "./world";
 
+/** Runs the tests in `dir` in a folder of their own; null when they pass. */
+function failuresIn(world: World, dir: string, tests: readonly Feature[]): string | null {
+  mkdirSync(join(dir, "hidden"));
+  for (const feature of tests) {
+    writeFileSync(join(dir, "hidden", `${feature.name}.test.ts`), testFile(feature, "../"));
+  }
+  const run = Bun.spawnSync([process.execPath, "test", "./hidden/"], {
+    cwd: dir,
+    env: { PATH: process.env.PATH, HOME: world.home },
+  });
+  return run.exitCode === 0 ? null : run.stderr.toString();
+}
+
 /**
  * Runs, against the code each issue ended with, tests that no agent has seen: on main once it is
  * merged, on the pull request's branch while it is open. Returns what they found.
@@ -18,14 +31,22 @@ export function hiddenFailures(world: World, features: readonly Feature[]): read
     const dir = join(world.root, "hidden", feature.name);
     const ref = pull.state === "merged" ? "main" : pull.headRef;
     if (!world.git.checkout(ref, dir)) return [`"${title}": cannot check out ${ref}`];
-    const file = "hidden/hidden.test.ts";
-    mkdirSync(join(dir, "hidden"));
-    writeFileSync(join(dir, file), testFile(feature, "../"));
-    const run = Bun.spawnSync([process.execPath, "test", `./${file}`], {
-      cwd: dir,
-      env: { PATH: process.env.PATH, HOME: world.home },
-    });
-    if (run.exitCode === 0) return [];
-    return [`"${title}" fails the hidden tests:\n${run.stderr.toString().slice(-800)}`];
+    const failed = failuresIn(world, dir, [feature]);
+    return failed ? [`"${title}" fails the hidden tests:\n${failed.slice(-800)}`] : [];
   });
+}
+
+/** A real model may miss as many issues as the scenario says; one more, and each miss is a problem. */
+export const tooManyMissed = (failures: readonly string[], mayMiss = 0): readonly string[] =>
+  failures.length > mayMiss ? failures : [];
+
+/** Everything that was merged must still work together on main when the bake is over. */
+export function brokenOnMain(world: World, merged: readonly Feature[]): readonly string[] {
+  if (merged.length === 0) return [];
+  const dir = join(world.root, "hidden", "main");
+  if (!world.git.checkout("main", dir)) return ["main cannot be checked out"];
+  const failed = failuresIn(world, dir, merged);
+  if (!failed) return [];
+  const names = [...failed.matchAll(/^\(fail\) (\S+)/gm)].map((m) => m[1]);
+  return [`main fails the hidden tests of ${names.join(", ") || `${failed.slice(-800)}`}`];
 }

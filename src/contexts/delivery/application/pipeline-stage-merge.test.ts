@@ -34,6 +34,7 @@ interface World {
   tamper: Record<string, unknown>;
   sealed: boolean;
   commentFails: boolean;
+  journalFails: boolean;
 }
 
 const GOOD: World = {
@@ -48,6 +49,7 @@ const GOOD: World = {
   tamper: {},
   sealed: true,
   commentFails: false,
+  journalFails: false,
 };
 
 function writeEvidence(w: World, store: Map<string, string>) {
@@ -110,9 +112,18 @@ function world(over: Partial<World> = {}) {
     comments: [] as string[],
     runs: 0,
     cleaned: 0,
+    verdicts: [] as Record<string, unknown>[],
   };
   const ports = {
     steward: fakeSteward(w),
+    durability: {
+      journal: {
+        append: async (_f: unknown, e: { data: Record<string, unknown> }) => {
+          seen.verdicts.push(e.data);
+          return w.journalFails ? err({ kind: "stale_fence" }) : ok(undefined);
+        },
+      },
+    },
     now: () => 1_700_000_000_000,
     sleep: async () => {},
     intelligence: { sha256 },
@@ -270,6 +281,18 @@ describe("pipeline merge stage follows the proved merge rule", () => {
     const r = await runMergeStage(state(), done.ctx);
     expect(r.ok && !r.value.needsApproval).toBe(true);
     expect(seen.merged.length + done.seen.merged.length).toBe(0);
+  });
+
+  test("writes down what the rule was asked, and merges nothing it could not write down", async () => {
+    const { ctx, seen } = world();
+    await runMergeStage(state(), ctx);
+    const facts = { linesChanged: 2, filesChanged: 1, testsPassed: true, mutationOk: true };
+    expect(seen.verdicts).toMatchObject([{ pr: 42, headSha: SHA, allowed: true, facts }]);
+    const no = await expectWait({ passes: () => true }, "tests miss");
+    expect(no.verdicts).toMatchObject([{ allowed: false, facts: { mutationOk: false } }]);
+    const lost = world({ journalFails: true });
+    expect((await runMergeStage(state(), lost.ctx)).ok).toBe(false);
+    expect(lost.seen.merged).toEqual([]);
   });
 
   test("still waits when the comment can't be posted; reasons can't break out of the block", async () => {

@@ -1,5 +1,5 @@
 import { collect, livePipelines, watchPipelines } from "./evidence";
-import { hiddenFailures } from "./hidden-tests";
+import { hiddenFailures, tooManyMissed } from "./hidden-tests";
 import { alwaysTrue } from "./rules";
 import { labeled, SCENARIOS, type Scenario } from "./scenarios";
 import { createWorld, hasModelSignIn, type World } from "./world";
@@ -74,13 +74,19 @@ export async function runScenario(s: Scenario, keep: boolean): Promise<ScenarioR
     const evidence = collect(world, watch.most, run.stopped);
     const maxStarts = 1 + Number(s.world.daemon?.max_retries ?? 2) + (s.crashWhen ? 1 : 0);
     const rules = [...alwaysTrue({ maxStarts, parallel: s.issues.length }), s.expect];
+    const missed = s.live ? hiddenFailures(world, s.issues) : [];
     const problems = [
       ...run.problems,
       ...(gone ? [] : ["a pipeline outlived the daemon that was stopped"]),
       ...rules.flatMap((rule) => rule(evidence)),
-      ...(s.live ? hiddenFailures(world, s.issues) : []),
+      ...tooManyMissed(missed, s.mayMiss),
     ];
-    if (s.live) console.log(`  spent $${evidence.ledgerUsd.toFixed(2)}`);
+    if (s.live) {
+      const right = s.issues.length - missed.length;
+      console.log(
+        `  spent $${evidence.ledgerUsd.toFixed(2)}, ${right} of ${s.issues.length} right`,
+      );
+    }
     if (problems.length > 0 || s.live) {
       console.log(output.join("\n").slice(-4000));
       console.log(world.logs().slice(-12_000));

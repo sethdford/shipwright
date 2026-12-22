@@ -68,6 +68,14 @@ export function leaks(samples: readonly Sample[]): readonly string[] | null {
   });
 }
 
+/** The journal keeps every entry, so it may grow, but by a small amount for each issue. */
+const DATABASE_KB = { base: 2048, perIssue: 200 } as const;
+
+export function databaseGrowth(kb: number, issues: number): readonly string[] {
+  const most = DATABASE_KB.base + DATABASE_KB.perIssue * issues;
+  return kb > most ? [`the database took ${kb} KB for ${issues} issues, not ${most} at most`] : [];
+}
+
 export interface Leftovers {
   readonly processes: number;
   readonly worktrees: number;

@@ -158,27 +158,39 @@ export const isDocOrTest = (path: string): boolean => DOC_OR_TEST_RE.test(path);
 
 const isDocOrTestOnly = (files: readonly string[]) => files.length > 0 && files.every(isDocOrTest);
 
+const highRiskOf = (files: readonly string[]) => files.filter((p) => HIGH_RISK_RE.test(p));
+
+/** What the proved rule is asked, by the names of its parameters: enough to ask it again later. */
+export function mergeFacts(input: TrustEvaluationInput) {
+  const { receipt: r, filesChanged } = input;
+  return {
+    highRiskFiles: highRiskOf(filesChanged).length,
+    linesChanged: input.linesChanged,
+    filesChanged: filesChanged.length,
+    redteamFailed: input.redteamPassed === false,
+    hasReceipt: Boolean(r),
+    testsPassed: r?.verification.testsPassed === true,
+    auditPassed: r?.verification.diffAuditPassed === true,
+    appProofFailed: r?.verification.appProofStatus === "fail",
+    mergeRiskBlocked: r?.mergeRisk?.verdict === "block",
+    reviewApproved: r?.verification.reviewApproved === true,
+    mutationOk: isDocOrTestOnly(filesChanged) || (r?.mutation?.scorePct ?? 0) >= 80,
+    unsigned: input.signed === false,
+  };
+}
+export type MergeFacts = ReturnType<typeof mergeFacts>;
+
 /** The proved rule decides (ADR-0046); the reason lists only explain a "no". */
-function mayAutoMerge(input: TrustEvaluationInput, highRiskFiles: number): boolean {
-  const r = input.receipt;
+export function mayAutoMerge(f: MergeFacts): boolean {
   return autoMergeAllowed(
-    highRiskFiles,
-    input.linesChanged,
-    input.filesChanged.length,
-    input.redteamPassed === false,
-    Boolean(r),
-    r?.verification.testsPassed === true,
-    r?.verification.diffAuditPassed === true,
-    r?.verification.appProofStatus === "fail",
-    r?.mergeRisk?.verdict === "block",
-    r?.verification.reviewApproved === true,
-    isDocOrTestOnly(input.filesChanged) || (r?.mutation?.scorePct ?? 0) >= 80,
-    input.signed === false,
+    ...([f.highRiskFiles, f.linesChanged, f.filesChanged, f.redteamFailed, f.hasReceipt] as const),
+    ...([f.testsPassed, f.auditPassed, f.appProofFailed, f.mergeRiskBlocked] as const),
+    ...([f.reviewApproved, f.mutationOk, f.unsigned] as const),
   );
 }
 
 export function evaluateTrustTier(input: TrustEvaluationInput): TrustEvaluation {
-  const highRiskPaths = input.filesChanged.filter((p) => HIGH_RISK_RE.test(p));
+  const highRiskPaths = highRiskOf(input.filesChanged);
   const tier2 = collectTier2Blockers(input, highRiskPaths);
   if (tier2.length > 0) {
     return {
@@ -191,7 +203,7 @@ export function evaluateTrustTier(input: TrustEvaluationInput): TrustEvaluation 
     };
   }
   const tier1 = collectTier1Reasons(input);
-  if (!mayAutoMerge(input, highRiskPaths.length)) {
+  if (!mayAutoMerge(mergeFacts(input))) {
     return {
       tier: 1,
       policy: "spec_receipt_signoff",
