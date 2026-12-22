@@ -90,38 +90,29 @@ const THREAT_RULES: readonly {
   },
 ];
 
+function threatsIn(added: string, file: string, line: number): readonly ThreatCandidate[] {
+  return THREAT_RULES.filter((rule) => rule.re.test(added)).map((rule) => ({
+    file,
+    line,
+    category: rule.category,
+    severity: rule.severity,
+    evidence: added.trim().slice(0, 120),
+    remediation: rule.remediation,
+  }));
+}
+
 export function scanDiffAttackSurface(diffText: string): ThreatCandidate[] {
   const candidates: ThreatCandidate[] = [];
   let file = "unknown";
   let lineNo = 0;
   for (const raw of diffText.split("\n")) {
-    const hdr = /^\+\+\+\s+b\/(.+)$/.exec(raw);
-    if (hdr?.[1]) {
-      file = hdr[1];
-      continue;
-    }
-    const hunk = /^@@\s+-\d+(?:,\d+)?\s+\+(\d+)/.exec(raw);
-    if (hunk?.[1]) {
-      lineNo = Number.parseInt(hunk[1], 10) - 1;
-      continue;
-    }
+    const header = /^\+\+\+\s+b\/(.+)$/.exec(raw)?.[1];
+    const hunk = /^@@\s+-\d+(?:,\d+)?\s+\+(\d+)/.exec(raw)?.[1];
+    if (header) file = header;
+    else if (hunk) lineNo = Number.parseInt(hunk, 10) - 1;
+    else if (!raw.startsWith("-")) lineNo++;
     if (raw.startsWith("+") && !raw.startsWith("+++")) {
-      lineNo++;
-      const added = raw.slice(1);
-      for (const rule of THREAT_RULES) {
-        if (rule.re.test(added)) {
-          candidates.push({
-            file,
-            line: lineNo,
-            category: rule.category,
-            severity: rule.severity,
-            evidence: added.trim().slice(0, 120),
-            remediation: rule.remediation,
-          });
-        }
-      }
-    } else if (!raw.startsWith("-")) {
-      lineNo++;
+      candidates.push(...threatsIn(raw.slice(1), file, lineNo));
     }
   }
   return candidates;

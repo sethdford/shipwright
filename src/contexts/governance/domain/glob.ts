@@ -1,26 +1,18 @@
 const cache = new Map<string, RegExp>();
 
+const WILDCARDS: ReadonlyMap<string, string> = new Map([
+  ["**/", "(?:.*/)?"],
+  ["**", ".*"],
+  ["*", "[^/]*"],
+  ["?", "[^/]"],
+]);
+
 function toRegExp(glob: string): RegExp {
-  let out = "";
-  let i = 0;
-  while (i < glob.length) {
-    const c = glob[i] ?? "";
-    if (c === "*" && glob[i + 1] === "*") {
-      const slash = glob[i + 2] === "/";
-      out += slash ? "(?:.*/)?" : ".*";
-      i += slash ? 3 : 2;
-    } else if (c === "*") {
-      out += "[^/]*";
-      i += 1;
-    } else if (c === "?") {
-      out += "[^/]";
-      i += 1;
-    } else {
-      out += /[.+^${}()|[\]\\]/.test(c) ? `\\${c}` : c;
-      i += 1;
-    }
-  }
-  return new RegExp(`^${out}$`);
+  const pattern = glob.replace(
+    /\*\*\/|\*\*|[*?.+^${}()|[\]\\]/g,
+    (found) => WILDCARDS.get(found) ?? `\\${found}`,
+  );
+  return new RegExp(`^${pattern}$`);
 }
 
 /**
