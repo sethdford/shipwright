@@ -64,12 +64,15 @@ test("delivery: harder rounds inject more faults, and the replay decides", async
   ]);
 });
 
-test.skipIf(!hasZ3).each([
+const solverChallenges = [
   ["z3_sound_clamp_proof", "proved sound function"],
   ["z3_div_zero_bug_catch", "synthesized guard"],
   ["z3_ensures_violation_catch", "caught real bug"],
-])("quality: %s is decided by the solver", async (signature, reason) => {
-  const judged = await play("quality", signature);
-  expect(judged).toMatchObject({ evidenceKind: "z3-spec-synth", passed: true });
-  expect(judged.criticReason).toContain(reason);
-});
+] as const;
+for (const [signature, reason] of solverChallenges) {
+  test.skipIf(!hasZ3)(`quality: ${signature} is decided by the solver`, async () => {
+    const judged = await play("quality", signature);
+    expect(judged).toMatchObject({ evidenceKind: "z3-spec-synth", passed: true });
+    expect(judged.criticReason).toContain(reason);
+  });
+}
