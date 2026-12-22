@@ -81,12 +81,13 @@ async function compileAndVerifyKernel(
   const oleanBase = await resolveOleanDir(ws);
   if (!oleanBase)
     return { audit: auditLeanAxiomOutput("", 1, "Failed to allocate private olean dir") };
+  const root = ws.packageRoot ?? ws.cwd;
   const modDir = `${oleanBase}/ShipwrightKernel`;
   await ws.run(["mkdir", "-p", modDir], { timeoutMs: 5_000 });
   for (const mod of KERNEL_MODULES) {
-    const src = `${ws.cwd}/lean/ShipwrightKernel/${mod}.lean`;
+    const src = `${root}/lean/ShipwrightKernel/${mod}.lean`;
     const out = `${modDir}/${mod}.olean`;
-    const compile = await ws.run([leanBin, "-o", out, src], { timeoutMs: 45_000 });
+    const compile = await ws.run([leanBin, "-o", out, src], { cwd: root, timeoutMs: 45_000 });
     const warnSorry = /declaration uses [`']sorry[`']/i.test(
       `${compile.stdout}\n${compile.stderr}`,
     );
@@ -107,9 +108,9 @@ async function compileAndVerifyKernel(
       `LEAN_PATH=${oleanBase}`,
       leanBin,
       "--trust=0",
-      `${ws.cwd}/lean/ShipwrightKernel/VerifyAll.lean`,
+      `${root}/lean/ShipwrightKernel/VerifyAll.lean`,
     ],
-    { timeoutMs: 45_000 },
+    { cwd: root, timeoutMs: 45_000 },
   );
   return { audit: auditLeanAxiomOutput(verify.stdout, verify.exitCode, verify.stderr) };
 }

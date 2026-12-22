@@ -9,6 +9,7 @@
 import type { WorkspaceStore } from "../../../shared/kernel/ports";
 import { parseElf64AuditOutput } from "../domain/binary-verifier";
 import { parseNativeTcbOutput, verifyTcbBinaryAttestation } from "../domain/tcb-kernel";
+import { resolveNativeCrateBinary } from "./native-crate";
 
 export interface TcbKernelIO {
   out(line: string): void;
@@ -30,23 +31,17 @@ async function bumpV14TcbTelemetry(ws: WorkspaceStore): Promise<void> {
       cur = {};
     }
   }
-  const prev = typeof cur.nativeTcbChecks === "number" ? cur.nativeTcbChecks : 0;
-  cur.nativeTcbChecks = prev + 1;
+  const prevTcb = typeof cur.nativeTcbChecks === "number" ? cur.nativeTcbChecks : 0;
+  const prevElf = typeof cur.elfBinariesVerified === "number" ? cur.elfBinariesVerified : 0;
+  cur.nativeTcbChecks = prevTcb + 1;
+  cur.elfBinariesVerified = prevElf + 1;
   cur.lastUpdatedAt = new Date().toISOString();
   await ws.writeText(path, `${JSON.stringify(cur, null, 2)}\n`).catch(() => {});
 }
 
 async function ensureNativeBinary(ws: WorkspaceStore, crateName: string): Promise<string | null> {
-  const bin = `${ws.cwd}/native/${crateName}/target/release/${crateName}`;
-  const manifest = `${ws.cwd}/native/${crateName}/Cargo.toml`;
-  const probe = await ws
-    .run(["test", "-x", bin], { timeoutMs: 5_000 })
-    .catch(() => ({ exitCode: 1, stdout: "", stderr: "", timedOut: false }));
-  if (probe.exitCode === 0) return bin;
-  const build = await ws
-    .run(["cargo", "build", "--release", "--manifest-path", manifest], { timeoutMs: 60_000 })
-    .catch(() => ({ exitCode: 127, stdout: "", stderr: "", timedOut: false }));
-  return build.exitCode === 0 ? bin : null;
+  const res = await resolveNativeCrateBinary(ws, crateName);
+  return res.ok ? res.binaryPath : null;
 }
 
 function emitTcbReport(

@@ -1,6 +1,6 @@
 {
   "name": "shipwright-cli",
-  "version": "15.0.0",
+  "version": "15.0.1",
   "description": "The self-verifying autonomous software factory — 100% Zero-Bash TypeScript + Closed-Loop Lean 4 ↔ Rust CIC Bridge, Intel CET/ELF64 Verifier, Hermetic Z3-Proved seccomp-bpf Sandbox, Native Rust TCB & WOTS-SHA256-w16 Machine ProofReceipts.",
   "bin": {
     "shipwright": "scripts/sw",
@@ -21,6 +21,9 @@
     "src/",
     "!src/**/*.test.ts",
     "!src/testing/",
+    "lean/",
+    "native/*/Cargo.toml",
+    "native/*/src/",
     "templates/",
     "tmux/templates/",
     "tmux/tmux.conf",

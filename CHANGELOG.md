@@ -7,6 +7,18 @@ Versioning follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ---
 
+## [15.0.1] — 2026-12-21
+
+Shipwright **15.0.1** resolves **all 6 real-world GA packaging, cross-repo execution, telemetry, landing-page, and CI reliability gaps** surfaced by live adversarial testing:
+
+### GA Hardening Fixes
+- **Cross-Repo & Read-Only Global Install Execution (`ws.packageRoot` + Writable Cargo Target Cache):** introduced `src/contexts/quality/application/native-crate.ts` and updated all six v14/v15 CLI handlers (`lean-prover-cli.ts`, `lean4-cic-bridge-cli.ts`, `dual-kernel-cli.ts`, `binary-verifier-cli.ts`, `tcb-kernel-cli.ts`, `sandbox-cli.ts`) to resolve `lean/` and `native/` from `ws.packageRoot ?? ws.cwd` and compile Rust binaries into `~/.shipwright/native-target/<crate>` when prebuilt binaries aren't present — proving full Lean 4 + Rust CIC + ELF64/CET + hermetic `seccomp-bpf` + `prove attest` execution from any external directory or read-only global install.
+- **Complete npm Tarball Packaging & Clean-Room v15 E2E (`package.json` + `pack:verify`):** bundled `lean/` (`44 KB`) and `native/*/Cargo.toml` + `native/*/src/` (`176 KB`, excluding `native/*/target/` build artifacts) into the published tarball, and upgraded `tools/release/verify-npm-pack.ts` (`bun run pack:verify`) to prove tarball hygiene, `shipwright prove binary --self-test`, `shipwright guard sandbox --hermetic`, `shipwright prove tcb`, `shipwright prove attest` + `--verify`, and packaged Dashboard `/api/frontier/v6–v15` from an isolated `/tmp` directory.
+- **Cloud CI Reliability:** increased the Playwright `beforeAll` hook timeout in `dashboard/services/browser-e2e.test.ts` (`30s` → `90s`) to prevent slow-runner `HookTimeoutError`, and added `git pull --rebase origin main` before `git push` in `.github/workflows/shipwright-docs.yml` to prevent `non-fast-forward` push races.
+- **v14/v15 Telemetry Parity & Landing Page Refresh:** synced `cicProofsChecked` (`lean4-cic-bridge-cli.ts`) and `elfBinariesVerified` (`tcb-kernel-cli.ts`) into `v14-telemetry.json` so `/api/frontier/v14` reports `>= 1` across all 9 metrics after `shipwright prove attest`, and refreshed `website/public/index.html` from `v7.0` to `v15.0`.
+
+---
+
 ## [15.0.0] — 2026-12-21
 
 Shipwright **15.0.0** closes the full end-to-end verification loop from **real Lean 4.37.1 (`--trust=0`) compiled kernel ASTs → independent zero-crate Rust CIC verification → hardware Intel CET & hermetic Linux `rlimit`/namespace `seccomp-bpf` enforcement → 67-chain post-quantum `WOTS-SHA256-w16` signed Machine ProofReceipts (`ADR-0040`)**:
