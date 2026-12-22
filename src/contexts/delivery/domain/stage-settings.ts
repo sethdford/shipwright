@@ -1,5 +1,5 @@
 /** Reads what the pipeline template sets for one stage. A flag on the command line comes first. */
-import type { PipelineState, StageId } from "./pipeline-types";
+import type { PipelineState, PipelineTemplate, StageId } from "./pipeline-types";
 
 const configOf = (state: PipelineState, stage: StageId): Readonly<Record<string, unknown>> =>
   state.stages.find((s) => s.id === stage)?.config ?? {};
@@ -26,4 +26,45 @@ export function stageModel(
   const fromTemplate = typeof raw === "string" ? raw.trim() : "";
   const chosen = state.route ? roleModel || fromTemplate : fromTemplate || roleModel;
   return flag || chosen || "opus";
+}
+
+/** True only when the template says exactly `true`. */
+export const stageFlag = (state: PipelineState, stage: StageId, key: string): boolean =>
+  configOf(state, stage)[key] === true;
+
+/** A text setting. Empty, or a placeholder such as `__HEALTH_URL__` that nobody filled in, is "". */
+export function stageText(state: PipelineState, stage: StageId, key: string): string {
+  const raw = configOf(state, stage)[key];
+  const text = typeof raw === "string" ? raw.trim() : "";
+  return /^__[A-Z_]+__$/.test(text) ? "" : text;
+}
+
+/** Every setting that the pipeline reads. One that is not listed here does nothing. */
+const WORKING: Readonly<Record<string, readonly string[]>> = {
+  defaults: ["test_cmd"],
+  plan: ["model"],
+  design: ["model"],
+  build: ["model", "max_iterations", "max_minutes", "audit_agent"],
+  test: ["coverage_min"],
+  review: ["model"],
+  steward: ["model", "max_rounds", "max_iterations", "wait_timeout_s", "poll_interval_s"],
+  validate: ["smoke_cmd", "health_url"],
+  monitor: [
+    "health_url",
+    "duration_minutes",
+    "error_threshold",
+    "log_cmd",
+    "log_pattern",
+    "auto_rollback",
+  ],
+};
+
+/** Settings of a template that nothing reads, such as `build.quality_gates`. */
+export function unusedSettings(t: Pick<PipelineTemplate, "defaults" | "stages">): string[] {
+  const unread = (section: string, config: Readonly<Record<string, unknown>>) =>
+    Object.keys(config)
+      .filter((key) => !WORKING[section]?.includes(key))
+      .map((key) => `${section}.${key}`);
+  const stages = t.stages.filter((s) => s.enabled).flatMap((s) => unread(s.id, s.config));
+  return [...unread("defaults", t.defaults), ...stages];
 }

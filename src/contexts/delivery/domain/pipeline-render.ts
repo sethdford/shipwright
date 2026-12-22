@@ -9,6 +9,7 @@ import type {
   StageId,
   StageStatus,
 } from "./pipeline-types";
+import { unusedSettings } from "./stage-settings";
 import { quoteField, readField } from "./state-field";
 
 export function renderPipelineStateMarkdown(
@@ -113,6 +114,8 @@ export function renderPipelineShow(t: PipelineTemplate): string {
     const gate = gateFor(s);
     lines.push(`    ${mark} ${s.id}${gate}`);
   }
+  const unused = unusedSettings(t);
+  if (unused.length > 0) lines.push("", `  ⚠ Set, but not used: ${unused.join(", ")}`);
   return lines.join("\n");
 }
 

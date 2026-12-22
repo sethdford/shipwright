@@ -1,16 +1,7 @@
 {
   "name": "enterprise",
   "description": "Maximum safety pipeline: all stages enabled, all gates on approve, strict quality, auto-rollback",
-  "defaults": {
-    "test_cmd": "npm test",
-    "model": "opus",
-    "agents": 1
-  },
-  "intelligence": {
-    "adversarial_enabled": true,
-    "architecture_enabled": true,
-    "simulation_enabled": true
-  },
+  "defaults": { "test_cmd": "npm test" },
   "stages": [
     {
       "id": "intake",
@@ -40,11 +31,7 @@
       "id": "build",
       "enabled": true,
       "gate": "approve",
-      "config": {
-        "max_iterations": 20,
-        "audit": true,
-        "quality_gates": true
-      }
+      "config": { "max_iterations": 20 }
     },
     {
       "id": "test",
@@ -68,22 +55,13 @@
       "id": "compound_quality",
       "enabled": true,
       "gate": "approve",
-      "config": {
-        "adversarial": true,
-        "negative": true,
-        "e2e": true,
-        "dod_audit": true,
-        "max_cycles": 5,
-        "strict_quality": true,
-        "audit_intensity": "auto",
-        "compound_quality_blocking": true
-      }
+      "config": { "adversarial": true, "max_cycles": 5 }
     },
     {
       "id": "pr",
       "enabled": true,
       "gate": "approve",
-      "config": { "wait_ci": true }
+      "config": {}
     },
     {
       "id": "steward",
@@ -100,38 +78,19 @@
       "id": "merge",
       "enabled": true,
       "gate": "approve",
-      "config": {
-        "merge_method": "squash",
-        "wait_ci_timeout_s": 900,
-        "auto_delete_branch": true
-      }
+      "config": {}
     },
     {
       "id": "deploy",
       "enabled": true,
       "gate": "approve",
-      "config": {
-        "staging_cmd": "",
-        "production_cmd": "",
-        "rollback_cmd": "",
-        "deploy_strategy": "direct",
-        "canary_cmd": "__CANARY_CMD__",
-        "promote_cmd": "__PROMOTE_CMD__",
-        "switch_cmd": "__SWITCH_CMD__",
-        "health_url": "__HEALTH_URL__",
-        "pre_deploy_ci_status": true,
-        "pre_deploy_min_coverage": 80
-      }
+      "config": {}
     },
     {
       "id": "validate",
       "enabled": true,
       "gate": "approve",
-      "config": {
-        "smoke_cmd": "",
-        "health_url": "",
-        "close_issue": true
-      }
+      "config": { "smoke_cmd": "", "health_url": "" }
     },
     {
       "id": "monitor",
@@ -143,7 +102,6 @@
         "error_threshold": 3,
         "log_pattern": "ERROR|FATAL|PANIC",
         "log_cmd": "",
-        "rollback_cmd": "",
         "auto_rollback": true
       }
     }

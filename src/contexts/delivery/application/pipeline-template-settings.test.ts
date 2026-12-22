@@ -2,6 +2,7 @@ import { expect, test } from "bun:test";
 import { ok } from "../../../shared/kernel/result";
 import { makePipelinePorts, TEMPLATE } from "../../../testing/fake-pipeline-ports";
 import { parsePipelineArgs } from "../domain/pipeline-args";
+import { renderPipelineShow } from "../domain/pipeline-render";
 import type { PipelineState } from "../domain/pipeline-types";
 import { stageCount, stageModel } from "../domain/stage-settings";
 import type { PipelineBuildLoopRequest } from "../pipeline-ports";
@@ -73,4 +74,23 @@ test("an applied route wins over the template, and unusable values fall back", (
     const odd = { stages: [build] } as unknown as PipelineState;
     expect(stageCount(odd, "build", "max_iterations", 20)).toBe(20);
   }
+});
+
+test("a run names the settings that nothing reads, for the stages that it runs", async () => {
+  const odd = TEMPLATE.stages.map((s) => {
+    if (s.id === "build") return { ...s, config: { quality_gates: true, max_iterations: 3 } };
+    return s.id === "plan" ? { ...s, enabled: false, config: { effort: "x" } } : s;
+  });
+  const template = { ...TEMPLATE, defaults: { test_cmd: "bun test", agents: 1 }, stages: odd };
+  const parsed = parsePipelineArgs(["start", "--goal", "Add JWT", "--dry-run"]);
+  if (!parsed.ok) throw new Error(parsed.error);
+  const lines: string[] = [];
+  await runPipelineCommand(parsed.value, makePipelinePorts({ template }).ports, (l) => {
+    lines.push(l);
+  });
+  const named = lines.filter((l) => l.includes("does not use"));
+  expect(named).toEqual([
+    "  ⚠ The template sets what the pipeline does not use: defaults.agents, build.quality_gates",
+  ]);
+  expect(renderPipelineShow(template)).toContain("not used: defaults.agents, build.quality_gates");
 });

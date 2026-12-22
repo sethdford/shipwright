@@ -1,16 +1,7 @@
 {
   "name": "full",
   "description": "Full deployment pipeline: all stages from intake to production monitoring",
-  "defaults": {
-    "test_cmd": "npm test",
-    "model": "opus",
-    "agents": 1
-  },
-  "intelligence": {
-    "adversarial_enabled": true,
-    "architecture_enabled": true,
-    "simulation_enabled": true
-  },
+  "defaults": { "test_cmd": "npm test" },
   "stages": [
     {
       "id": "intake",
@@ -40,11 +31,7 @@
       "id": "build",
       "enabled": true,
       "gate": "auto",
-      "config": {
-        "max_iterations": 20,
-        "audit": true,
-        "quality_gates": true
-      }
+      "config": { "max_iterations": 20 }
     },
     {
       "id": "test",
@@ -68,34 +55,19 @@
       "id": "compound_quality",
       "enabled": true,
       "gate": "auto",
-      "config": {
-        "adversarial": true,
-        "negative": true,
-        "e2e": true,
-        "dod_audit": true,
-        "max_cycles": 3,
-        "strict_quality": true,
-        "audit_intensity": "auto",
-        "compound_quality_blocking": true
-      }
+      "config": { "adversarial": true, "max_cycles": 3 }
     },
     {
       "id": "audit",
       "enabled": true,
       "gate": "auto",
-      "config": {
-        "secret_scan": true,
-        "file_permissions": true,
-        "atomic_writes": true,
-        "coverage_delta": true,
-        "blocking": true
-      }
+      "config": {}
     },
     {
       "id": "pr",
       "enabled": true,
       "gate": "approve",
-      "config": { "wait_ci": true }
+      "config": {}
     },
     {
       "id": "steward",
@@ -112,40 +84,19 @@
       "id": "merge",
       "enabled": true,
       "gate": "approve",
-      "config": {
-        "merge_method": "squash",
-        "wait_ci_timeout_s": 600,
-        "auto_delete_branch": true,
-        "auto_merge": false,
-        "auto_approve": false
-      }
+      "config": { "auto_merge": false }
     },
     {
       "id": "deploy",
       "enabled": true,
       "gate": "approve",
-      "config": {
-        "staging_cmd": "",
-        "production_cmd": "",
-        "rollback_cmd": "",
-        "deploy_strategy": "direct",
-        "canary_cmd": "__CANARY_CMD__",
-        "promote_cmd": "__PROMOTE_CMD__",
-        "switch_cmd": "__SWITCH_CMD__",
-        "health_url": "__HEALTH_URL__",
-        "pre_deploy_ci_status": true,
-        "pre_deploy_min_coverage": 80
-      }
+      "config": {}
     },
     {
       "id": "validate",
       "enabled": true,
       "gate": "auto",
-      "config": {
-        "smoke_cmd": "",
-        "health_url": "",
-        "close_issue": true
-      }
+      "config": { "smoke_cmd": "", "health_url": "" }
     },
     {
       "id": "monitor",
@@ -157,7 +108,6 @@
         "error_threshold": 5,
         "log_pattern": "ERROR|FATAL|PANIC",
         "log_cmd": "",
-        "rollback_cmd": "",
         "auto_rollback": false
       }
     }

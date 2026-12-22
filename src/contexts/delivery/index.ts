@@ -189,6 +189,7 @@ export * from "./domain/semantic-crdt";
 export * from "./domain/semantic-merge";
 export * from "./domain/shadow-replay";
 export * from "./domain/shared-blackboard";
+export { unusedSettings } from "./domain/stage-settings";
 export {
   LOOP_ACCOUNT_REFUSED,
   parseLoopUsage,

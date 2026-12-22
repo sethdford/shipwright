@@ -1,16 +1,7 @@
 {
   "name": "standard",
   "description": "Feature pipeline: intake → plan → design → build → test → review → PR",
-  "defaults": {
-    "test_cmd": "npm test",
-    "model": "opus",
-    "agents": 1
-  },
-  "intelligence": {
-    "adversarial_enabled": true,
-    "architecture_enabled": true,
-    "simulation_enabled": true
-  },
+  "defaults": { "test_cmd": "npm test" },
   "stages": [
     {
       "id": "intake",
@@ -40,11 +31,7 @@
       "id": "build",
       "enabled": true,
       "gate": "auto",
-      "config": {
-        "max_iterations": 20,
-        "audit": true,
-        "quality_gates": true
-      }
+      "config": { "max_iterations": 20 }
     },
     {
       "id": "test",
@@ -68,21 +55,13 @@
       "id": "compound_quality",
       "enabled": true,
       "gate": "auto",
-      "config": {
-        "adversarial": true,
-        "negative": true,
-        "e2e": true,
-        "dod_audit": true,
-        "max_cycles": 3,
-        "audit_intensity": "auto",
-        "compound_quality_blocking": true
-      }
+      "config": { "adversarial": true, "max_cycles": 3 }
     },
     {
       "id": "pr",
       "enabled": true,
       "gate": "approve",
-      "config": { "wait_ci": false }
+      "config": {}
     },
     {
       "id": "steward",
@@ -99,33 +78,19 @@
       "id": "merge",
       "enabled": true,
       "gate": "approve",
-      "config": {
-        "merge_method": "squash",
-        "wait_ci_timeout_s": 600,
-        "auto_delete_branch": true,
-        "auto_merge": true,
-        "auto_approve": true
-      }
+      "config": { "auto_merge": true }
     },
     {
       "id": "deploy",
       "enabled": false,
       "gate": "approve",
-      "config": {
-        "staging_cmd": "",
-        "production_cmd": "",
-        "rollback_cmd": ""
-      }
+      "config": {}
     },
     {
       "id": "validate",
       "enabled": false,
       "gate": "auto",
-      "config": {
-        "smoke_cmd": "",
-        "health_url": "",
-        "close_issue": true
-      }
+      "config": { "smoke_cmd": "", "health_url": "" }
     },
     {
       "id": "monitor",
@@ -137,7 +102,6 @@
         "error_threshold": 5,
         "log_pattern": "ERROR|FATAL|PANIC",
         "log_cmd": "",
-        "rollback_cmd": "",
         "auto_rollback": false
       }
     }

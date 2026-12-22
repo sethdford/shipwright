@@ -1,13 +1,8 @@
 {
   "name": "tdd",
   "description": "Test-first pipeline: plan → design → generate tests → build → test → review → PR",
-  "defaults": { "test_cmd": "npm test", "model": "sonnet", "agents": 1 },
+  "defaults": { "test_cmd": "npm test" },
   "tdd": true,
-  "intelligence": {
-    "adversarial_enabled": true,
-    "architecture_enabled": true,
-    "simulation_enabled": true
-  },
   "stages": [
     { "id": "intake", "enabled": true, "gate": "auto", "config": {} },
     {
@@ -32,7 +27,7 @@
       "id": "build",
       "enabled": true,
       "gate": "auto",
-      "config": { "max_iterations": 20, "audit": true, "quality_gates": true }
+      "config": { "max_iterations": 20 }
     },
     {
       "id": "test",
@@ -51,21 +46,13 @@
       "id": "compound_quality",
       "enabled": true,
       "gate": "auto",
-      "config": {
-        "adversarial": true,
-        "negative": true,
-        "e2e": true,
-        "dod_audit": true,
-        "max_cycles": 3,
-        "audit_intensity": "auto",
-        "compound_quality_blocking": true
-      }
+      "config": { "adversarial": true, "max_cycles": 3 }
     },
     {
       "id": "pr",
       "enabled": true,
       "gate": "approve",
-      "config": { "wait_ci": false }
+      "config": {}
     },
     {
       "id": "steward",
@@ -82,13 +69,7 @@
       "id": "merge",
       "enabled": true,
       "gate": "approve",
-      "config": {
-        "merge_method": "squash",
-        "wait_ci_timeout_s": 600,
-        "auto_delete_branch": true,
-        "auto_merge": false,
-        "auto_approve": false
-      }
+      "config": { "auto_merge": false }
     },
     { "id": "deploy", "enabled": false, "gate": "approve", "config": {} }
   ]

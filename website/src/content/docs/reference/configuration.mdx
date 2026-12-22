@@ -493,7 +493,7 @@ Each entry in the `repos` array can override the fleet defaults:
 
 ## Deploy Configuration
 
-Set up deploys by copying the `deployed` pipeline template and filling in its commands. The adapters in `scripts/adapters/` print the usual commands for each platform.
+Set `SHIPWRIGHT_DEPLOY_CMD` to the command that deploys and `SHIPWRIGHT_ROLLBACK_CMD` to the one that takes a broken deploy back, and run the `deployed` pipeline template. The adapters in `scripts/adapters/` print the usual commands for each platform.
 
 Available deploy adapters:
 
@@ -504,7 +504,7 @@ Available deploy adapters:
 | Railway | `adapters/railway-deploy.sh` | Railway deployment      |
 | Docker  | `adapters/docker-deploy.sh`  | Docker-based deployment |
 
-The `deployed` pipeline template uses placeholder commands (`__STAGING_CMD__`, `__PRODUCTION_CMD__`, `__ROLLBACK_CMD__`, `__SMOKE_CMD__`, `__HEALTH_URL__`). Replace them with your own; the adapters above suggest values.
+The `deployed` pipeline template has placeholders for what to check after a deploy (`__SMOKE_CMD__`, `__HEALTH_URL__`). Replace them in your copy; the adapters above suggest values. The deploy and rollback commands are only read from the environment, because build agents can edit files in the repository.
 
 ## Environment Variables
 
