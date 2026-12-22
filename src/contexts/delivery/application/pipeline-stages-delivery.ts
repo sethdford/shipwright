@@ -13,7 +13,8 @@ import { runMergeStage } from "./pipeline-stage-merge";
 import { runDeployStage, runMonitorStage, runValidateStage } from "./pipeline-stage-postmerge";
 import { runPr, runProofStage } from "./pipeline-stage-pr";
 import { runStewardStage } from "./pipeline-stage-steward";
-import { resolvePipelineTestCmd, runCoreStage, type StageContext } from "./pipeline-stages";
+import { runCoreStage, type StageContext } from "./pipeline-stages";
+import { resolvePipelineTestCmd } from "./pipeline-test-cmd";
 
 // 30 min: real suites (this repo's bash suites take ~6 min) never fit the old 3 min.
 const TEST_TIMEOUT_MS = 1_800_000;

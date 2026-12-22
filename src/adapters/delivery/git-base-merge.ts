@@ -4,7 +4,7 @@ import { dirname, join } from "node:path";
 import type { BaseConflict, BaseMerge, BaseMergePort } from "../../contexts/delivery";
 import type { AdapterError, ProcessResult, ProcessRunner } from "../../shared/kernel/ports";
 import { err, ok, type Result } from "../../shared/kernel/result";
-import { fetchBase, type GitRun, isCommit } from "../git/base-branch";
+import { fetchBase, type GitRun, isCommit, newestBase } from "../git/base-branch";
 import { testEnv } from "../process/bash-command-runner";
 import { runOrFail } from "../process/run-or-fail";
 
@@ -12,6 +12,8 @@ const TIMEOUT_MS = 120_000;
 /** The three marker lines that git writes and a normal file does not hold (`=======` can be a heading). */
 const MARKERS = "^(<{7}|[|]{7}|>{7})( |$)";
 const SAFE = ["-c", "core.hooksPath=/dev/null", "-c", "core.fsmonitor=false"];
+/** Ends the message of a merge whose conflict an agent resolved, so that later runs can tell. */
+const RESOLVED_MARK = "Shipwright-Conflict: resolved by an agent";
 const AUTHOR = [
   "-c",
   "user.name=shipwright-pipeline",
@@ -97,7 +99,17 @@ export class GitBaseMerge implements BaseMergePort {
       const list = [...left.value].join(", ");
       return err({ kind: "failed", message: `conflict markers are left in ${list}` });
     }
-    return this.commitTree(draft, "HEAD^{tree}", conflict.head, conflict.base, message);
+    const text = `${message}\n\n${RESOLVED_MARK}`;
+    return this.commitTree(draft, "HEAD^{tree}", conflict.head, conflict.base, text);
+  }
+
+  async holdsResolvedConflict(cwd: string, baseBranch: string): Promise<boolean> {
+    const git = this.git(cwd);
+    const base = await newestBase(git, baseBranch);
+    if (!base) return true;
+    const find = ["--merges", "-1", "--format=%H", "--fixed-strings", `--grep=${RESOLVED_MARK}`];
+    const r = await git(["log", ...find, `${base}..HEAD`, "--"]);
+    return r.exitCode !== 0 || r.timedOut || r.stdout.trim() !== "";
   }
 
   /** Which of `files` hold a conflict marker line at `ref`. */
