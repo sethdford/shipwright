@@ -12,16 +12,17 @@
 <p align="center">
   <a href="https://github.com/sethdford/shipwright/actions/workflows/ts-check.yml"><img src="https://github.com/sethdford/shipwright/actions/workflows/ts-check.yml/badge.svg" alt="TypeScript Check"></a>
   <a href="https://github.com/sethdford/shipwright/actions/workflows/m3-postgres-e2e.yml"><img src="https://github.com/sethdford/shipwright/actions/workflows/m3-postgres-e2e.yml/badge.svg" alt="M3 Postgres E2E"></a>
-  <img src="https://img.shields.io/badge/version-17.0.0-00d4ff?style=flat-square" alt="v17.0.0">
+  <img src="https://img.shields.io/badge/version-18.0.0-00d4ff?style=flat-square" alt="v18.0.0">
   <img src="https://img.shields.io/badge/runtime-100%25_Zero--Bash_TypeScript-00d4ff?style=flat-square" alt="100% Zero-Bash TypeScript">
-  <img src="https://img.shields.io/badge/enterprise_packs-6_Verified_Domains_%2B_v17_Mesh-4ade80?style=flat-square" alt="6 Verified Enterprise Domains + v17 Mesh">
-  <img src="https://img.shields.io/badge/TCB-Lean_4.37.1_%E2%86%94_5_Zero--Crate_Rust_Binaries-4ade80?style=flat-square" alt="Lean 4 <-> 5 Zero-Crate Rust Binaries">
-  <img src="https://img.shields.io/badge/interop-32_MCP_Tools_%2B_A2A_v1.0-8b5cf6?style=flat-square" alt="32 MCP Tools + A2A v1.0">
+  <img src="https://img.shields.io/badge/enterprise_packs-6_Verified_Domains_%2B_v18_Autopilot-4ade80?style=flat-square" alt="6 Verified Enterprise Domains + v18 Autopilot">
+  <img src="https://img.shields.io/badge/TCB-Lean_4.37.1_%E2%86%94_6_Zero--Crate_Rust_Binaries-4ade80?style=flat-square" alt="Lean 4 <-> 6 Zero-Crate Rust Binaries">
+  <img src="https://img.shields.io/badge/interop-36_MCP_Tools_%2B_A2A_v1.0-8b5cf6?style=flat-square" alt="36 MCP Tools + A2A v1.0">
   <img src="https://img.shields.io/badge/license-MIT-green?style=flat-square" alt="MIT License">
 </p>
 
 <p align="center">
   <a href="https://sethdford.github.io/shipwright/">Documentation</a> ·
+  <a href="https://sethdford.github.io/shipwright/guides/v18-inductive-zk-enclave-autopilot/">v18.0 k-Induction, ZK Circuits &amp; Autopilot</a> ·
   <a href="https://sethdford.github.io/shipwright/guides/v17-distributed-zk-runtime-mesh/">v17.0 Distributed BMC, ZK &amp; Mesh</a> ·
   <a href="https://sethdford.github.io/shipwright/guides/v16-universal-control-plane/">v16.0 Universal Control Plane (6 Packs)</a> ·
   <a href="https://sethdford.github.io/shipwright/guides/v14-v15-machine-verified-tcb/">v14/v15 Machine-Verified TCB</a> ·
@@ -37,27 +38,27 @@
 
 ## Why Shipwright?
 
-Most AI coding tools stop at generating a diff and dumping it on a human reviewer. **Shipwright v16.0** is a **100% Zero-Bash, Universal Formally Verified Autonomous Control Plane (`ADR-0001–ADR-0041`)** — uniting **11 Clean Architecture / DDD TypeScript contexts** (`100/100` legacy bash commands retired), **real Lean 4.37.1 (`--trust=0`) machine-checked TCB proofs**, a **closed-loop Lean 4 → `ExportCic.lean` → zero-crate Rust CIC verifier** (`native/dual-kernel-rs`), **bit-exact Z3 `QF_BV` + 28-step LRAT proofs**, an **ELF64 / x86-64 Intel CET (`IBT`/`SHSTK`) verifier** (`native/binary-verifier-rs`), a **Z3-proved hermetic Linux `rlimit`/namespace `seccomp-bpf` sandbox** (`native/sandbox-rs`), a **zero-JS native Rust TCB kernel** (`native/tcb-kernel-rs`), **offline-verifiable 67-chain `WOTS-SHA256-w16` Receipts**, and **6 Enterprise Domain Packs** (`shipwright ops`, `data`, `iac`, `supply-chain`, `migrate`, `comply`) backed by statically enforced F10 `(FenceToken, IdempotencyKey)` writers.
+Most AI coding tools stop at generating a diff and dumping it on a human reviewer. **Shipwright v18.0** is a **100% Zero-Bash, Universal Formally Verified Autonomous Control Plane (`ADR-0001–ADR-0043`)** — uniting **11 Clean Architecture / DDD TypeScript contexts** (`100/100` legacy bash commands retired), **unbounded Z3 `k`-induction + Lean 4.37.1 (`--trust=0`) machine-checked TCB proofs**, **6 zero-crate Rust TCB binaries** (`dual-kernel-rs`, `binary-verifier-rs`, `sandbox-rs`, `tcb-kernel-rs`, `runtime-guard-rs`, and 255-bit Pedersen/CDS arithmetic ZK prover `zk-prover-rs`), **RFC 6962 transparency logs + hardware enclave quotes** (`shipwright enclave`), **Assume-Guarantee multi-service verification** (`shipwright compose`), **ddmin chaos-to-invariant synthesis** (`shipwright chaos`), **closed-loop Proof-Carrying Autopilot** (`shipwright autopilot`), **6 Enterprise Domain Packs** (`ops`, `data`, `iac`, `supply-chain`, `migrate`, `comply`), and **36 governed MCP tools** under the TAP Reference Monitor.
 
 ```text
 Intent / GitHub Issue / OTLP Alert / Data Pipeline / IaC / Migration / Release
    │
    ▼
-[1. Spec & Formal]   VIR-1 (Z3+Lean 4+TS) · spec probe (B1–B8) · guard lock (Honesty) · 6 Enterprise Z3 Provers
+[1. Spec & Formal]   VIR-1 (Z3+Lean 4+TS) · k-Induction+Lean4 · Assume-Guarantee Compose · 6 Enterprise Z3 Provers
    │
    ▼
-[2. Build]    build → test, in an isolated clone, with self-healing retries or up to three attempts
+[2. Build]           build → test, in an isolated clone, with self-healing retries or up to three attempts
    ▼
-[3. Verify]   review → spec_verification → compound_quality → audit
+[3. Verify]          review → spec_verification → compound_quality → ddmin chaos guards → Rust zk-prover-rs
    ▼
 [4. F10 Fenced Ops]  OpsWriter · DataWriter · MigrationWriter · GithubWriter (FenceToken + IdempotencyKey via SideEffects)
    │
    ▼
-[5. PQ Attest]       WOTS-SHA256-w16 Machine, Supply-Chain & SOC2/ISO27001/HIPAA Compliance Bundles · GET /api/frontier/v16
+[5. PQ & Enclave]    RFC 6962 Consistency + SEV-SNP/TDX Quotes · WOTS-SHA256-w16 Autopilot Receipts · GET /api/frontier/v18
 ```
 
-> **Try it in 10 seconds (zero API keys):** run `shipwright demo` for all **34 live non-mocked stages** (including all 6 Enterprise Domain Packs), or run `shipwright ops|data|iac|supply-chain|migrate|comply demo --json` and `shipwright prove attest --json`.
-> **Live Control Plane:** inspect `GET /api/frontier/v16`, `/v15`, `/v14`, `/v13`, and `/v12`–`/v7` on the Control Plane Studio dashboard (`ADR-0038–ADR-0041`).
+> **Try it in 10 seconds (zero API keys):** run `shipwright demo` for all **43 live non-mocked stages** (including all v16/v17/v18 engines), or run `shipwright protocol --inductive --json`, `shipwright zk --circuit --json`, `shipwright enclave|compose|chaos|autopilot demo --json`.
+> **Live Control Plane:** inspect `GET /api/frontier/v18`, `/v17`, `/v16`, `/v15`, `/v14`, `/v13`, and `/v12`–`/v7` on the Control Plane Studio dashboard (`ADR-0038–ADR-0043`).
 > **Dogfooded in production:** Shipwright builds itself on this repository. Label an issue `shipwright` and watch the [live autonomous pipeline](https://github.com/sethdford/shipwright/actions/workflows/shipwright-pipeline.yml) execute end-to-end.
 
 ---

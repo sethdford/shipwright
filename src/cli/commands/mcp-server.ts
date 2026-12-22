@@ -53,7 +53,7 @@ export const mcpServerCommand: Command = {
   name: "mcp-server",
   aliases: [],
   summary:
-    "Expose 32 governed Shipwright DDD verification, planning, enterprise, and frontier tools over MCP",
+    "Expose 36 governed Shipwright DDD verification, planning, enterprise, and frontier tools over MCP",
   usage: "shipwright mcp-server [--list] [--describe] [--once '<json-rpc>']",
   async run(args, ctx) {
     if (args.includes("--list")) {

@@ -4,6 +4,7 @@
  */
 
 import { MCP_TOOLS_V17 } from "./mcp-tools-v17";
+import { MCP_TOOLS_V18 } from "./mcp-tools-v18";
 
 export interface McpToolSpec {
   readonly name: string;
@@ -261,4 +262,5 @@ export const SHIPWRIGHT_MCP_TOOLS: readonly McpToolSpec[] = [
     inputSchema: obj({ modelId: { type: "string" }, dropArm: { type: "boolean" } }),
   },
   ...MCP_TOOLS_V17,
+  ...MCP_TOOLS_V18,
 ];
