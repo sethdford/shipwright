@@ -12,7 +12,7 @@ option, it documents every option it reads, and it gives no verdict without inpu
 (`tools/assurance/*.test.ts`). "Proved rules" marks commands that use the decisions proved in Lean
 ([ADR-0046](../adr/README.md)).
 
-**30 of 142 commands and 28 of 39 shared areas meet the bar.**
+**30 of 142 commands and 27 of 39 shared areas meet the bar.**
 
 ## Commands
 
@@ -180,7 +180,7 @@ option, it documents every option it reads, and it gives no verdict without inpu
 | `src/adapters/observability` | no | 67.2% | 1 |
 | `src/adapters/orchestration` | no | 33.5% | 1 |
 | `src/adapters/platform` | no | 35.2% | 1 |
-| `src/adapters/process` | yes | 93.9% | 0 |
+| `src/adapters/process` | no | 94.3% | 1 |
 | `src/adapters/proof` | yes | 81.5% | 0 |
 | `src/adapters/quality` | no | 35.4% | 1 |
 | `src/adapters/state` | no | 68.4% | 1 |
@@ -203,4 +203,4 @@ option, it documents every option it reads, and it gives no verdict without inpu
 | `src/contexts/teams` | yes | 100% | 0 |
 | `src/main.ts` | yes | 80.5% | 0 |
 | `src/shared/kernel` | yes | 100% | 0 |
-| `src/shutdown.ts` | yes | 96.3% | 0 |
+| `src/shutdown.ts` | yes | 96.4% | 0 |

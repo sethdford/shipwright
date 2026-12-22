@@ -548,8 +548,8 @@
     "findings": 1
   },
   "src/adapters/process": {
-    "coveragePct": 93.9,
-    "findings": 0
+    "coveragePct": 94.3,
+    "findings": 1
   },
   "src/adapters/proof": {
     "coveragePct": 81.5,
@@ -640,7 +640,7 @@
     "findings": 0
   },
   "src/shutdown.ts": {
-    "coveragePct": 96.3,
+    "coveragePct": 96.4,
     "findings": 0
   },
   "sre": {

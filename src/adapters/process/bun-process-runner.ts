@@ -34,6 +34,25 @@ const allActive = new Map<
   { readonly argv: readonly string[]; readonly startedAt: number }
 >();
 
+/** The last few children to finish, newest last: what ran just before a stall. */
+const recentlyFinished: string[] = [];
+const RECENT_LIMIT = 5;
+
+function forget(pid: number, outcome: string): void {
+  const child = allActive.get(pid);
+  allActive.delete(pid);
+  if (child) rememberFinished(pid, child.argv, child.startedAt, outcome);
+}
+
+function rememberFinished(pid: number, argv: readonly string[], startedAt: number, code: string) {
+  const secs = Math.round((Date.now() - startedAt) / 1000);
+  const at = new Date().toISOString().slice(11, 19);
+  const cmd = argv.slice(0, 4).join(" ");
+  const short = cmd.length > 160 ? `${cmd.slice(0, 160)}…` : cmd;
+  recentlyFinished.push(`pid ${pid}, ${code}, ended ${at}Z after ${secs}s: ${short}`);
+  if (recentlyFinished.length > RECENT_LIMIT) recentlyFinished.shift();
+}
+
 /** Shutdown handle covering every in-flight child process group across all BunProcessRunner instances. */
 export const allProcessRunners = {
   killAll(signal: Signal = "SIGTERM"): void {
@@ -47,6 +66,10 @@ export const allProcessRunners = {
       const shown = cmd.length > 160 ? `${cmd.slice(0, 160)}…` : cmd;
       return `pid ${pid}, ${mins} min: ${shown}`;
     });
+  },
+  /** The last children to finish, oldest first. */
+  describeFinished(): string[] {
+    return [...recentlyFinished];
   },
 };
 
@@ -148,6 +171,7 @@ export class BunProcessRunner implements ProcessRunner {
     const timers: ReturnType<typeof setTimeout>[] = [];
     let timedOut = false;
     let aborted = false;
+    let outcome = "failed to run";
     const stop = (why: "timeout" | "abort") => {
       if (hasExited()) return;
       if (why === "timeout") timedOut = true;
@@ -163,6 +187,7 @@ export class BunProcessRunner implements ProcessRunner {
       }
       const collected = this.collect(exited, outStream, errStream, timers, request.onOutput);
       const [stdout, stderr, exitCode] = await collected;
+      outcome = timedOut ? "timed out" : aborted ? "stopped" : `exit ${exitCode}`;
       return { exitCode, stdout, stderr, timedOut };
     } finally {
       request.abort?.removeEventListener("abort", onAbort);
@@ -170,7 +195,7 @@ export class BunProcessRunner implements ProcessRunner {
       if (timedOut || aborted || this.reapGroup) killGroup(pid, "SIGKILL");
       for (const timer of timers) clearTimeout(timer);
       this.active.delete(pid);
-      allActive.delete(pid);
+      forget(pid, outcome);
     }
   }
 

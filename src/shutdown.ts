@@ -69,11 +69,13 @@ export function exitWhenDone(
 }
 
 /** What a long-running command is waiting on: its running children, oldest first. */
-export function describeWait(running: readonly string[]): string {
-  const children = running.map((r) => `    ${r}`).join("\n");
-  return running.length > 0
-    ? `waiting on ${running.length} child process(es):\n${children}`
-    : "no child process is running (waiting inside shipwright itself)";
+export function describeWait(running: readonly string[], finished: readonly string[] = []): string {
+  const list = (lines: readonly string[]) => lines.map((r) => `    ${r}`).join("\n");
+  const now =
+    running.length > 0
+      ? `waiting on ${running.length} child process(es) or agent call(s):\n${list(running)}`
+      : "no child process or agent call is running (waiting inside shipwright itself)";
+  return finished.length > 0 ? `${now}\n  last to finish:\n${list(finished)}` : now;
 }
 
 /**
@@ -82,7 +84,7 @@ export function describeWait(running: readonly string[]): string {
  * The timer is unref'd: it never keeps the process alive. Returns a stop function.
  */
 export function reportWhileRunning(
-  describe: () => readonly string[],
+  describe: () => string,
   write: (line: string) => void,
   intervalMs = 600_000,
   now: () => number = Date.now,
@@ -90,7 +92,7 @@ export function reportWhileRunning(
   const started = now();
   const timer = setInterval(() => {
     const mins = Math.round((now() - started) / 60_000);
-    write(`… still running after ${mins} min; ${describeWait(describe())}\n`);
+    write(`… still running after ${mins} min; ${describe()}\n`);
   }, intervalMs);
   (timer as { unref?: () => void }).unref?.();
   return () => clearInterval(timer);
