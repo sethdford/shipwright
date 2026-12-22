@@ -8,6 +8,8 @@ on:
       # Footer.astro imports the CLI version from the root package.json at build time,
       # so a version bump must redeploy the site or the footer shows the old version (#8719).
       - 'package.json'
+      # The landing page reads its stages and gates from these at build time.
+      - 'templates/pipelines/**'
       - '.github/workflows/website.yml'
   workflow_dispatch:
 

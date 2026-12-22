@@ -37,10 +37,9 @@ export default defineConfig({
       plugins: [starlightLinksValidator()],
       title: "Shipwright",
       description:
-        "Orchestrate AI coding teams with autonomous agents, delivery pipelines, and DORA metrics.",
+        "Shipwright takes a GitHub issue, sends Claude Code agents to build it, and opens a pull request after the checks pass.",
       logo: {
-        light: "./src/assets/logo-light.svg",
-        dark: "./src/assets/logo-dark.svg",
+        src: "./src/assets/mark.svg",
         replacesTitle: false,
       },
       social: [

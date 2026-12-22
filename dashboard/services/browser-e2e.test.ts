@@ -156,9 +156,8 @@ describe("Real Headless Chromium Playwright E2E (Dashboard + Website)", () => {
     dashProc = dash.proc;
     dashUrl = dash.url;
     const distDir = resolve(repoRoot, "website", "dist");
-    const pubDir = resolve(repoRoot, "website", "public");
     hasBuiltDist = existsSync(join(distDir, "index.html"));
-    const site = await startStaticSite(hasBuiltDist ? distDir : pubDir);
+    const site = await startStaticSite(distDir);
     siteSrv = site.server;
     siteUrl = site.url;
   }, 90000);
@@ -283,7 +282,10 @@ describe("Real Headless Chromium Playwright E2E (Dashboard + Website)", () => {
     await ctx.close();
   }, 30000);
 
-  it("renders the Website landing page, 16-stage pipeline SVG, and Docs with zero CDN requests and zero errors", async () => {
+  // The landing page is built by Astro, so this needs website/dist. website-check.yml builds the
+  // site and runs this test on every PR that touches it; elsewhere it is skipped, not passed.
+  it("renders the Website landing page, 16-stage ship, and Docs with zero CDN requests and zero errors", async (t) => {
+    if (!hasBuiltDist) return t.skip();
     if (!browser) return;
     const ctx = await browser.newContext({ viewport: { width: 1440, height: 900 } });
     const page = await ctx.newPage();
@@ -308,33 +310,34 @@ describe("Real Headless Chromium Playwright E2E (Dashboard + Website)", () => {
 
     await page.goto(siteUrl, { waitUntil: "networkidle" });
     expect(await page.locator("h1").first().textContent()).toBeTruthy();
-    const stageCircles = await page.locator("circle.pipeline-node-circle").count();
-    expect(stageCircles).toBeGreaterThanOrEqual(16);
+    expect(await page.locator("#picker [data-stage]").count()).toBe(16);
+    await page.locator("#picker label", { hasText: "enterprise" }).click();
+    expect(await page.locator("#picker-result").textContent()).toContain("Runs 15 of 16 stages");
+    await page.locator("#tab-smuggle").click();
+    expect(await page.locator("#panel-smuggle").isVisible()).toBe(true);
+    expect(await page.locator("#panel-rewrite").isVisible()).toBe(false);
 
-    if (hasBuiltDist) {
-      await page.goto(`${siteUrl}quick-start/`, { waitUntil: "networkidle" });
-      expect(await page.locator("h1").first().textContent()).toContain("Quick Start");
-      await page.goto(`${siteUrl}guides/formal-verification/`, { waitUntil: "networkidle" });
-      expect(await page.locator("h1").first().textContent()).toContain("Formal Verification");
-      await page.goto(`${siteUrl}guides/v14-v15-machine-verified-tcb/`, { waitUntil: "networkidle" });
-      expect(await page.locator("h1").first().textContent()).toContain("Machine-Verified TCB");
-      await page.goto(`${siteUrl}guides/v16-universal-control-plane/`, { waitUntil: "networkidle" });
-      expect(await page.locator("h1").first().textContent()).toContain("Universal Control Plane");
-      await page.goto(`${siteUrl}guides/v17-distributed-zk-runtime-mesh/`, { waitUntil: "networkidle" });
-      expect(await page.locator("h1").first().textContent()).toContain("Distributed BMC");
-      const llmsRes = await fetch(`${siteUrl}llms.txt`);
-      expect(llmsRes.status).toBe(200);
-      const llmsText = await llmsRes.text();
-      expect(llmsText).toContain("v17.0 Distributed BMC");
-      expect(llmsText).toContain("/guides/v17-distributed-zk-runtime-mesh/");
-      expect(llmsText).toContain("v16.0 Universal Control Plane");
-      expect(llmsText).toContain("/guides/v16-universal-control-plane/");
-      expect(llmsText).toContain("v14 & v15 Machine-Verified TCB");
-      expect(llmsText).toContain("/guides/v14-v15-machine-verified-tcb/");
-      expect(llmsText).toContain("/guides/v7-zero-human-review/");
-      expect(llmsText).toContain("/guides/formal-verification/");
-      expect(llmsText).toContain("/guides/v6-safeguards/");
-    }
+    await page.goto(`${siteUrl}quick-start/`, { waitUntil: "networkidle" });
+    expect(await page.locator("h1").first().textContent()).toContain("Quick Start");
+    await page.goto(`${siteUrl}guides/formal-verification/`, { waitUntil: "networkidle" });
+    expect(await page.locator("h1").first().textContent()).toContain("Formal Verification");
+    await page.goto(`${siteUrl}guides/v14-v15-machine-verified-tcb/`, { waitUntil: "networkidle" });
+    expect(await page.locator("h1").first().textContent()).toContain("Machine-Verified TCB");
+    await page.goto(`${siteUrl}guides/v16-universal-control-plane/`, { waitUntil: "networkidle" });
+    expect(await page.locator("h1").first().textContent()).toContain("Universal Control Plane");
+    await page.goto(`${siteUrl}guides/v17-distributed-zk-runtime-mesh/`, { waitUntil: "networkidle" });
+    expect(await page.locator("h1").first().textContent()).toContain("Distributed BMC");
+    const llmsRes = await fetch(`${siteUrl}llms.txt`);
+    expect(llmsRes.status).toBe(200);
+    const llmsText = await llmsRes.text();
+    expect(llmsText).toContain("v16.0 Universal Control Plane");
+    expect(llmsText).toContain("/guides/v16-universal-control-plane/");
+    expect(llmsText).toContain("/guides/v17-distributed-zk-runtime-mesh/");
+    expect(llmsText).toContain("Machine-Verified TCB");
+    expect(llmsText).toContain("/guides/v14-v15-machine-verified-tcb/");
+    expect(llmsText).toContain("/guides/v7-zero-human-review/");
+    expect(llmsText).toContain("/guides/formal-verification/");
+    expect(llmsText).toContain("/guides/v6-safeguards/");
 
     expect(consoleErrors).toEqual([]);
     expect(pageErrors).toEqual([]);

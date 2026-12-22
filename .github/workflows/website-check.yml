@@ -8,6 +8,7 @@ on:
   pull_request:
     paths:
       - 'website/**'
+      - 'templates/pipelines/**' # the landing page shows these stages and gates
       - 'package.json' # Footer.astro imports the CLI version from it at build time
       - '.github/workflows/website-check.yml'
 
@@ -46,6 +47,11 @@ jobs:
       - name: Build and check internal links
         run: npm run build
         working-directory: website
+
+      - name: Open the built site in a real browser
+        run: |
+          bun install --frozen-lockfile
+          bun run dashboard:test browser-e2e a11y-layout -t "Website landing page|on Website"
 
       - name: Enforce zero external CDN origins and JS/CSS gzip budgets
         run: |

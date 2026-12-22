@@ -1,13 +1,23 @@
 /* Shipwright brand overrides for Starlight.
  * Colours and type come from tokens.css (generated from dashboard/src/design/tokens.ts),
- * so the docs, the dashboard and the landing share one source. Dark is the default. */
+ * so the docs and the dashboard share one source. The docs swap in the landing page's red-lead accent
+ * and heading face (src/landing/landing.css). Dark is the default. */
 @import "./tokens.css";
 
-/* Body and mono are self-hosted. Instrument Serif is for docs page titles only. */
+/* All faces are self-hosted. Archivo is for headings, as on the landing page. */
 @font-face {
   font-family: "Plus Jakarta Sans";
   src: url("/fonts/plus-jakarta-sans-latin-var.woff2") format("woff2");
   font-weight: 200 800;
+  font-style: normal;
+  font-display: swap;
+}
+
+@font-face {
+  font-family: "Archivo";
+  src: url("/fonts/archivo-latin-var.woff2") format("woff2");
+  font-weight: 400 900;
+  font-stretch: 100% 125%;
   font-style: normal;
   font-display: swap;
 }
@@ -20,24 +30,9 @@
   font-display: swap;
 }
 
-@font-face {
-  font-family: "Instrument Serif";
-  src: url("/fonts/instrument-serif-latin-regular.woff2") format("woff2");
-  font-weight: 400;
-  font-style: normal;
-  font-display: swap;
-}
-
-@font-face {
-  font-family: "Instrument Serif";
-  src: url("/fonts/instrument-serif-latin-italic.woff2") format("woff2");
-  font-weight: 400;
-  font-style: italic;
-  font-display: swap;
-}
-
 :root {
   color-scheme: dark;
+  --sw-accent: #ff7a50;
   --sl-font: var(--sw-font-body);
   --sl-font-mono: var(--sw-font-mono);
   --sl-color-black: var(--sw-bg-0);
@@ -54,13 +49,7 @@
   --sl-color-text-accent: var(--sw-accent);
   --sl-color-gray-7: var(--sw-bg-1);
   --sl-color-bg-inline-code: var(--sw-bg-2);
-  --sw-gradient: linear-gradient(135deg, #00d4ff 0%, #7c3aed 100%);
-  --sw-gradient-warm: linear-gradient(
-    135deg,
-    #00d4ff 0%,
-    #0066ff 50%,
-    #7c3aed 100%
-  );
+  --sw-gradient: linear-gradient(135deg, #ff5a2b 0%, #ff8a4d 100%);
   --sw-card-bg: color-mix(in oklch, var(--sw-bg-1) 60%, transparent);
   --sw-card-border: var(--sw-line);
   --sw-card-hover: color-mix(in oklch, var(--sw-accent) 30%, transparent);
@@ -68,6 +57,7 @@
 
 :root[data-theme="light"] {
   color-scheme: light;
+  --sw-accent: #b93208;
   --sl-color-black: var(--sw-bg-1);
   --sl-color-gray-6: var(--sw-bg-0);
   --sl-color-gray-5: var(--sw-bg-2);
@@ -87,12 +77,13 @@
   --sw-card-hover: color-mix(in oklch, var(--sw-accent) 20%, transparent);
 }
 
-/* Display face for docs page titles only (spec 5.3). Body text keeps the body face. */
+/* Display face for docs page titles only. Body text keeps the body face. */
 .content-panel h1 {
-  font-family: var(--sw-font-display);
-  font-size: var(--sw-size-h-1);
-  font-weight: 400;
-  letter-spacing: -0.01em;
+  font-family: Archivo, var(--sw-font-body);
+  font-size: clamp(2.25rem, 4.5vw, 3.25rem);
+  font-weight: 800;
+  font-stretch: 125%;
+  letter-spacing: -0.03em;
   line-height: var(--sw-leading-heading);
 }
 
@@ -202,7 +193,7 @@
   align-items: center;
   justify-content: center;
   margin-bottom: 0.75rem;
-  box-shadow: 0 0 24px rgba(0, 212, 255, 0.25);
+  box-shadow: 0 0 24px rgba(255, 90, 43, 0.25);
 }
 
 .flow-label {
@@ -295,11 +286,11 @@
 
 .intel-card.highlight {
   border-color: var(--sl-color-accent);
-  box-shadow: 0 0 32px rgba(0, 212, 255, 0.12);
+  box-shadow: 0 0 32px rgba(255, 90, 43, 0.12);
   background: linear-gradient(
     135deg,
-    rgba(0, 212, 255, 0.06) 0%,
-    rgba(124, 58, 237, 0.06) 100%
+    rgba(255, 90, 43, 0.06) 0%,
+    rgba(255, 138, 77, 0.06) 100%
   );
 }
 
@@ -342,11 +333,11 @@
 
 .comparison-col.highlight {
   border-color: var(--sl-color-accent);
-  box-shadow: 0 0 40px rgba(0, 212, 255, 0.1);
+  box-shadow: 0 0 40px rgba(255, 90, 43, 0.1);
   background: linear-gradient(
     180deg,
-    rgba(0, 212, 255, 0.08) 0%,
-    rgba(124, 58, 237, 0.04) 100%
+    rgba(255, 90, 43, 0.08) 0%,
+    rgba(255, 138, 77, 0.04) 100%
   );
 }
 
