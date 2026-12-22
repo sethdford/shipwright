@@ -136,6 +136,7 @@ flowchart LR
   adapters_delivery --> kernel
   adapters_delivery --> learning
   adapters_delivery --> observability
+  adapters_delivery --> orchestration
   adapters_delivery --> quality
   adapters_durability --> adapters
   adapters_durability --> kernel

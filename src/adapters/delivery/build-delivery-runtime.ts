@@ -98,7 +98,7 @@ export function buildLoopPorts(
     git: new GitLoopOps(runner, env, gateScript),
     artifacts: new FsTextArtifactStore(),
     files: new NodeFileReader(),
-    budget: new LedgerBudgetChecker(env),
+    budget: new LedgerBudgetChecker(env, durability),
     ...buildOptionalLoopPorts(env, durability, runner),
     now: () => Date.now(),
     sleep: (ms: number) => new Promise((r) => setTimeout(r, ms)),
@@ -153,7 +153,7 @@ export function buildPipelinePorts(
       : {}),
     ...(progressMarker ? { progressMarker } : {}),
     sleep: (ms: number) => new Promise((r) => setTimeout(r, ms)),
-    budget: new LedgerBudgetChecker(env),
+    budget: new LedgerBudgetChecker(env, durability),
     now: () => Date.now(),
     cwd,
   };

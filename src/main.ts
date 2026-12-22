@@ -19,8 +19,8 @@ import {
   buildVerifierPorts,
   durabilitySession,
 } from "./adapters/state/build-durable-ports";
+import { DurabilityCostLedger } from "./adapters/state/durability-cost-ledger";
 import { FilePauseFlag } from "./adapters/state/file-pause-flag";
-import { JsonCostLedger } from "./adapters/state/json-cost-ledger";
 import { LedgerSpend } from "./adapters/state/ledger-spend";
 import type { CliIO, Command, CommandContext } from "./cli/command";
 import { commands, findCommand } from "./cli/commands";
@@ -62,20 +62,22 @@ export function buildSafetyPorts(
     pauseFlag: new FilePauseFlag(join(legacyDir, "daemon-pause.flag")),
     pauseLabel: new GhPauseLabel(runner),
     github: new GhGithubWriter(runner, durability.sideEffects),
-    costs: new JsonCostLedger(legacyDir),
+    costs: new DurabilityCostLedger(durability, resolvePaths(env).home),
     pulls: new GhPullRequests(runner),
     issues: new GhOpenIssues(runner),
   };
 }
 
 /** Read-only adapters for the scorecard. */
-export function buildQualityPorts(env: Readonly<Record<string, string | undefined>>): QualityPorts {
-  const legacyDir = join(resolvePaths(env).home, ".shipwright");
+export function buildQualityPorts(
+  env: Readonly<Record<string, string | undefined>>,
+  durability: Durability,
+): QualityPorts {
   const runner = new BunProcessRunner();
   return {
     now: () => Date.now(),
     pulls: new GhClosedPulls(runner),
-    spend: new LedgerSpend(new JsonCostLedger(legacyDir)),
+    spend: new LedgerSpend(new DurabilityCostLedger(durability, resolvePaths(env).home)),
   };
 }
 
@@ -165,7 +167,7 @@ export async function main(
   registry: readonly Command[] = commands,
   safety?: () => SafetyPorts,
   env: Readonly<Record<string, string | undefined>> = process.env,
-  quality: () => QualityPorts = once(() => buildQualityPorts(env)),
+  quality?: () => QualityPorts,
   bench: () => BenchFactory = once(() => buildBenchFactory(env, join(import.meta.dir, ".."))),
   verifier?: () => VerifierPorts,
   delivery?: () => DeliveryPorts,
@@ -180,6 +182,7 @@ export async function main(
   }
   const session = durabilitySession(env);
   const safetyPorts = safety ?? once(() => buildSafetyPorts(env, session.get()));
+  const qPorts = quality ?? once(() => buildQualityPorts(env, session.get()));
   const vPorts = verifier ?? once(() => buildVerifierPorts(env, process.cwd(), session.get()));
   const dPorts = delivery ?? once(() => buildDeliveryPorts(env, process.cwd(), vPorts));
   try {
@@ -188,7 +191,7 @@ export async function main(
       version: pkg.version,
       safety: safetyPorts,
       env,
-      quality,
+      quality: qPorts,
       bench,
       verifier: vPorts,
       delivery: dPorts,
