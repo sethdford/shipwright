@@ -63,6 +63,7 @@ what agents are told, so do it in its own reviewed PR.
 | [0047](0047-merge-follows-the-proved-rule.md) | The pipeline merges only what the proved rule allows: evidence for the exact commit, a measured mutation score, otherwise it waits for a person | accepted | Verification |
 | [0048](0048-lessons-from-repaired-failures.md) | A lesson is a repair that made a failed check pass; lessons are found by similarity and measured against runs that get none | accepted | Learning |
 | [0049](0049-the-steward-resolves-base-conflicts.md) | The steward resolves a conflict with the base branch through the patch handoff; runs start from the current base | accepted | Delivery |
+| [0050](0050-a-run-waits-when-its-budget-is-spent.md) | A run waits for a person when it has spent its planned budget; each approval adds the planned amount once | accepted | Delivery |
 
 ## How the records fit together
 
@@ -148,6 +149,9 @@ five goes without lessons so that their effect can be measured.
 
 **Changes that meet each other (0049).** When the base moves and a pull request conflicts with it, the steward
 (0017) resolves the conflict through the patch handoff (0011), and a person merges the result (0047).
+
+**What one run may spend (0050).** The team plan sets a budget for each run. A run that has spent it waits for a
+person before its next agent stage.
 
 ## Format
 

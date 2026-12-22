@@ -17,6 +17,7 @@ import { runPostCompletionCleanup } from "./pipeline-cleanup";
 import { acquirePipelineLease, PIPELINE_LEASE_MS, withLeaseKeepAlive } from "./pipeline-lease";
 import { noteGateFailure, noteGatePassed, noteRunFinished } from "./pipeline-lessons";
 import { recordResumeFacts } from "./pipeline-resume";
+import { explainSpentBudget, withinRunBudget } from "./pipeline-run-budget";
 import { emitDoraCompletionEvent, recordRouteResult } from "./pipeline-run-outcome";
 import { buildInitialState } from "./pipeline-stage-intake";
 import { recordRunCostEvents } from "./pipeline-stage-postmerge";
@@ -66,6 +67,7 @@ async function handleApprovalEffect(
     const next = decide(state, { type: "signal_approved", stage });
     return applyEffects(next.state, next.effects, env);
   }
+  await explainSpentBudget(state, stage, env);
   env.emit(`  ⏸ Stage ${stage} waiting for approval signal: ${signalName}`);
   await env.ports.durability.journal.append(env.fence, {
     type: "stage.gate_waiting",
@@ -136,16 +138,21 @@ async function recordStageResult(
 }
 
 async function runStageEffect(
-  state: PipelineState,
+  entered: PipelineState,
   stage: StageId,
   env: OrchestratorEnv,
 ): Promise<PipelineState> {
-  const cancel = await env.ports.durability.signals.take(state.runId, "cancel");
+  const cancel = await env.ports.durability.signals.take(entered.runId, "cancel");
   if (cancel.ok && cancel.value) {
-    const aborted = decide(state, { type: "signal_cancelled", reason: "cancel signal" });
+    const aborted = decide(entered, { type: "signal_cancelled", reason: "cancel signal" });
     return applyEffects(aborted.state, aborted.effects, env);
   }
   await env.ports.durability.queue.heartbeat(env.fence, PIPELINE_LEASE_MS);
+  const state = await withinRunBudget(entered, stage, env);
+  if (state === null) {
+    const held = decide(entered, { type: "stage_needs_approval", stage });
+    return applyEffects(held.state, held.effects, env);
+  }
   env.emit(`▸ Stage: ${stage}`);
   await persistState(state, env);
   // An approval that is already there counts before the merge rule runs its slow checks again.

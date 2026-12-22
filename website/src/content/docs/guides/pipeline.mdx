@@ -204,6 +204,17 @@ When the daemon started the run and is still running, leave out the second comma
 
 `--skip-gates` does not skip this. These changes always wait: shell scripts and other files without mutation support, projects whose tests don't run in a fresh clone, and pull requests that the steward had to fix. See [ADR-0047](https://github.com/sethdford/shipwright/blob/main/docs/adr/0047-merge-follows-the-proved-rule.md).
 
+## When a run has spent its budget
+
+The plan gives each run a budget by the size of its task: $2, $5, $12, $25 or $50. A run that has spent it waits before its next agent stage and says so on the issue. One approval adds the same amount again:
+
+```bash
+shipwright pipeline approve build
+shipwright pipeline resume
+```
+
+Name the stage where the run waits. `--skip-gates` does not skip this, and the daily budget still applies. See [ADR-0050](https://github.com/sethdford/shipwright/blob/main/docs/adr/0050-a-run-waits-when-its-budget-is-spent.md).
+
 ## When tests were already broken
 
 When the test command fails, the `test` stage runs it again on the commit your branch started from. Failures that are there too do not stop the run: the pull request lists them and waits for a person to merge it. A new failure stops the stage as before. So does a failure that the output does not name, or a run that times out.

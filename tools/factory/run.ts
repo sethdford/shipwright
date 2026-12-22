@@ -73,7 +73,7 @@ export async function runScenario(s: Scenario, keep: boolean): Promise<ScenarioR
     if (world.dailyCapUsd !== null) {
       await world.shipwright("cost", "budget", "set", String(world.dailyCapUsd)).exited;
     }
-    for (const feature of s.issues) labeled(world, feature);
+    for (const feature of s.issues) labeled(world, feature, s.labels);
     const run = await drive(s, world, output);
     const gone = await until(() => livePipelines(world.home).length === 0, Date.now() + STOP_MS);
     watch.stop();

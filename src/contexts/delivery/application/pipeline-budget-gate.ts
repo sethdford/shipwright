@@ -6,7 +6,7 @@
 import type { StageId } from "../domain/pipeline-types";
 import type { StageContext } from "./pipeline-stage-intake";
 
-const AGENT_STAGES: ReadonlySet<StageId> = new Set([
+export const AGENT_STAGES: ReadonlySet<StageId> = new Set([
   "plan",
   "design",
   "build",
