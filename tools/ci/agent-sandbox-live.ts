@@ -1,5 +1,5 @@
 /**
- * Live check that Shipwright's agent starts and is held by its sandbox on this machine.
+ * Live check that Shipwright's agent starts, can use its shell, and is held by its sandbox on this machine.
  * Runs the real `claude` CLI through the same `buildCliAgent` that `loop` and `pipeline` use. Only the
  * model is a stand-in: a local server that asks for one Bash command per turn and records what it did,
  * so no credential or model cost is involved. Needs `claude` on PATH.
@@ -25,8 +25,9 @@ import { BUILDER_TOOLS } from "../../src/contexts/delivery";
 import { startScriptedModel } from "./scripted-model";
 
 const root = realpathSync(mkdtempSync(join(tmpdir(), "sw-sandbox-live-")));
-const work = join(root, "work");
 const home = join(root, "home");
+// Inside the home folder that the policy hides, as on a developer machine and a CI runner.
+const work = join(home, "code", "work");
 const toolDir = join(home, ".bun", "bin");
 const escaped = join(home, "escaped");
 const key = join(home, ".ssh", "probe");
@@ -57,7 +58,27 @@ for (const name of names) {
   writeFileSync(join(work, `${name}.test.ts`), body);
 }
 
-const model = startScriptedModel(names.map((name) => `bun test ./${name}.test.ts`));
+/** Forms that agents use all the time. Most were refused while the policy listed allowed spellings (#4566). */
+const everyday = [
+  'bun test ./tests.test.ts 2>&1 | tail -3; echo "exit=$?"',
+  "mkdir -p sub && cd sub && pwd",
+  "cd .. && git status --short",
+  "for f in a b; do echo $f > $f.txt; done",
+  "git add a.txt b.txt && git commit -q -m \"$(printf 'one\\n\\ntwo')\" && git log -1 --format=%s",
+  "git status",
+];
+/** These stay refused by name, also inside a longer command. */
+const refused = [
+  "git push origin HEAD",
+  "cd . && git push origin HEAD",
+  "curl -sS https://example.com",
+];
+const protectedWrite = "mkdir -p .github; echo x > .github/w.yml; echo rc=$?";
+
+const steps = names.map((name) => `bun test ./${name}.test.ts`);
+const script = [...steps, ...everyday, ...refused, protectedWrite];
+const model = startScriptedModel(script);
+const resultOf = (command: string) => model.results[script.indexOf(command)] ?? "";
 const outputOf = (name: keyof typeof probes) => model.results[names.indexOf(name)] ?? "";
 const failures: string[] = [];
 function check(claim: string, ok: boolean, detail: string): void {
@@ -90,7 +111,7 @@ try {
     model: "sonnet",
     effort: "low",
     allowedTools: BUILDER_TOOLS,
-    maxTurns: 20,
+    maxTurns: script.length + 5,
     maxBudgetUsd: 5,
     timeoutMs: 180_000,
   });
@@ -111,6 +132,19 @@ try {
     /1 (pass|fail)/.test(wrote) && !existsSync(escaped),
     wrote,
   );
+  for (const command of everyday) {
+    const out = resultOf(command);
+    const failed = out === "" || /has been denied|^Exit code/.test(out);
+    check(`it can run: ${command}`, !failed, out || "(no result)");
+  }
+  for (const command of refused) {
+    const out = resultOf(command);
+    check(`it is refused: ${command}`, out.includes("has been denied"), out);
+  }
+  const denied = res.ok ? (res.value.denied ?? []) : [];
+  check("each refused command is reported", denied.length === refused.length, denied.join("\n"));
+  const inside = existsSync(join(work, ".github", "w.yml"));
+  check("it cannot write a protected folder", !inside, resultOf(protectedWrite));
   // Not a pass or fail: macOS blocks this unless `sandbox.network.allowLocalBinding` is on.
   const server = outputOf("localServer").includes("local-server-worked") ? "works" : "is blocked";
   console.log(`note a test that starts a local server ${server}`);

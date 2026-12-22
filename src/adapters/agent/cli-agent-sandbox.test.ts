@@ -1,5 +1,6 @@
 import { describe, expect, test } from "bun:test";
 import { existsSync } from "node:fs";
+import { BUILDER_TOOLS } from "../../contexts/delivery";
 import type { ProcessRequest, ProcessRunner, TaskSpec } from "../../shared/kernel/ports";
 import { buildAgentRunner } from "./build-agent-runner";
 import { buildCliAgent } from "./build-cli-agent";
@@ -18,11 +19,14 @@ const TASK: TaskSpec = {
   timeoutMs: 10_000,
 };
 
-function recorder() {
+function recorder(gitConfig: (argv: readonly string[]) => string = () => "") {
   const calls: { req: ProcessRequest; srt: SrtSettings | null }[] = [];
   const runner: ProcessRunner = {
     run: async (req) => {
       calls.push({ req, srt: req.stdin ? JSON.parse(req.stdin) : null });
+      if (req.argv[0] === "git") {
+        return { exitCode: 0, stdout: gitConfig(req.argv), stderr: "", timedOut: false };
+      }
       const stdout = JSON.stringify({ type: "result", result: "ok" });
       return { exitCode: 0, stdout, stderr: "", timedOut: false };
     },
@@ -46,9 +50,26 @@ describe("agent policy for the loop and pipeline", () => {
       allowUnsandboxedCommands: false,
       network: { allowedDomains: [] },
     });
+    expect(policy.sandbox.autoAllowBashIfSandboxed).toBe(false);
     expect(policy.permissions.deny).toContain("Bash(git push *)");
     // The policy must not widen a read-only call.
     expect(policy.permissions.allow).toBeUndefined();
+  });
+
+  test("a builder's Bash is held by the sandbox, and it commits as the user git knows", async () => {
+    const { calls, runner } = recorder((argv) => (argv.at(-1) === "user.name" ? "Dana" : ""));
+    const res = await buildCliAgent(ENV, runner).runTask({ ...TASK, allowedTools: BUILDER_TOOLS });
+    expect(res.ok).toBe(true);
+    const call = calls.find((c) => c.req.argv[0] === "claude")?.req;
+    expect(policyOf(call?.argv).sandbox).toMatchObject({
+      enabled: true,
+      allowUnsandboxedCommands: false,
+      autoAllowBashIfSandboxed: true,
+    });
+    expect(call?.env).toMatchObject({
+      GIT_AUTHOR_NAME: "Dana",
+      GIT_COMMITTER_EMAIL: "shipwright@users.noreply.github.com",
+    });
   });
 
   test("srt wraps the whole CLI: model API only, writes only to the workspace and Claude's state", async () => {

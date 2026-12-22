@@ -13,10 +13,11 @@ import type {
 import { err, ok, type Result } from "../../shared/kernel/result";
 import { runOrFail } from "../process/run-or-fail";
 import { ZERO_USAGE } from "./agent-failure";
+import { gitIdentityEnv } from "./agent-git-identity";
 import {
   AGENT_DENIED_TOOLS,
-  AGENT_SANDBOX,
   AGENT_SETTINGS,
+  sandboxFor,
   scopeAllowedTools,
 } from "./agent-permissions";
 import { type AgentEnv, agentEnv } from "./agent-sdk-runner";
@@ -56,7 +57,7 @@ const SAFE_SESSION_ID_RE = /^[A-Za-z0-9][A-Za-z0-9._:-]{0,127}$/;
  */
 export class CliAgentRunner implements AgentRunner {
   private readonly env: AgentEnv;
-  private readonly settings: string;
+  private readonly nested: boolean;
 
   constructor(
     private readonly runner: ProcessRunner,
@@ -65,15 +66,15 @@ export class CliAgentRunner implements AgentRunner {
   ) {
     this.env = agentEnv(parentEnv);
     // macOS cannot start a sandbox inside another; there srt alone holds the agent's Bash commands.
-    const nested = !(opts.srt && (opts.platform ?? process.platform) === "darwin");
+    this.nested = !(opts.srt && (opts.platform ?? process.platform) === "darwin");
+  }
+
+  private settingsFor(allowedTools: readonly string[]): string {
     // What a call may use comes from its own --allowedTools, so the policy's allow list is left out:
     // it would hand a read-only call Edit and Bash.
     const { allow: _allow, ...permissions } = AGENT_SETTINGS.permissions ?? {};
-    this.settings = JSON.stringify({
-      ...AGENT_SETTINGS,
-      permissions,
-      sandbox: nested ? AGENT_SANDBOX : { enabled: false },
-    });
+    const sandbox = this.nested ? sandboxFor(allowedTools) : { enabled: false };
+    return JSON.stringify({ ...AGENT_SETTINGS, permissions, sandbox });
   }
 
   async decide<T>(req: DecideRequest<T>): Promise<Result<Decision<T>, AgentFailure>> {
@@ -139,7 +140,7 @@ export class CliAgentRunner implements AgentRunner {
       "--setting-sources",
       "user",
       "--strict-mcp-config",
-      `--settings=${this.settings}`,
+      `--settings=${this.settingsFor(req.allowedTools)}`,
     ];
     if (req.resumeSessionId && SAFE_SESSION_ID_RE.test(req.resumeSessionId)) {
       argv.push("--resume", req.resumeSessionId);
@@ -163,10 +164,11 @@ export class CliAgentRunner implements AgentRunner {
     const argv = this.buildArgv(req);
     const timeoutMs = req.timeoutMs ?? DEFAULT_TIMEOUT_MS;
     const at = req.cwd ? { cwd: req.cwd } : {};
-    if (!this.opts.srt) {
-      return runOrFail(this.runner, { argv, ...at, env: this.env, timeoutMs });
-    }
-    const { dispose, ...boxed } = wrapInSrt(argv, this.env, req.cwd);
+    const env = req.allowedTools.includes("Bash")
+      ? { ...this.env, ...(await gitIdentityEnv(this.runner, this.env, req.cwd)) }
+      : this.env;
+    if (!this.opts.srt) return runOrFail(this.runner, { argv, ...at, env, timeoutMs });
+    const { dispose, ...boxed } = wrapInSrt(argv, env, req.cwd);
     try {
       return await runOrFail(this.runner, { ...boxed, ...at, timeoutMs });
     } finally {
@@ -195,6 +197,8 @@ export class CliAgentRunner implements AgentRunner {
         ...(sessionId ? { sessionId } : {}),
       });
     }
-    return ok({ summary: extracted.text, usage, turns: 1, sessionId });
+    const { denied } = extracted;
+    const more = denied?.length ? { denied } : {};
+    return ok({ summary: extracted.text, usage, turns: 1, sessionId, ...more });
   }
 }

@@ -115,6 +115,7 @@ export interface IterationResult {
   readonly completedSignal: boolean;
   readonly secretLeaks: readonly string[];
   readonly sessionId?: string;
+  readonly denied?: readonly string[];
 }
 
 async function journalIteration(
@@ -200,6 +201,7 @@ async function invokeLoopAgent(
   readonly usage: AgentUsage;
   readonly exitCode: number;
   readonly sessionId?: string;
+  readonly denied?: readonly string[];
 }> {
   const task = await ports.agent.runTask({
     prompt,
@@ -219,6 +221,7 @@ async function invokeLoopAgent(
     usage: task.ok ? task.value.usage : task.error.usage,
     exitCode: task.ok ? 0 : 1,
     ...(sessionId ? { sessionId } : {}),
+    ...(task.ok && task.value.denied ? { denied: task.value.denied } : {}),
   };
 }
 
@@ -261,4 +264,11 @@ export function agentLine(iter: {
 }): string {
   const text = iter.outputText.replace(/\s+/g, " ").trim().slice(0, 300) || "(no output)";
   return `  Agent: ${iter.exitCode === 0 ? "ok" : "error"} — ${text}`;
+}
+
+/** The tool calls the policy refused, so a run shows what stopped its agent (#4566). */
+export function deniedLines(denied: readonly string[] = []): readonly string[] {
+  if (denied.length === 0) return [];
+  const shown = denied.slice(0, 5).map((d) => `    ${d}`);
+  return [`  Refused by the agent policy: ${denied.length} call(s)`, ...shown];
 }
