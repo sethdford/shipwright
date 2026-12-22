@@ -15,6 +15,7 @@ import {
   type PipelineRunResult,
   runOrchestrator,
 } from "./pipeline-orchestrator";
+import { buildResumedState } from "./pipeline-resume";
 
 export type { PipelineRunResult };
 
@@ -76,15 +77,10 @@ async function handleResume(
     goal: opts.goal || parsed.goal || "",
     issueNumber: opts.issueNumber || parsed.issue || "",
   };
-  const runId = parsed.runId ?? `pipeline-${ports.now()}`;
-  const initial = buildInitialState(
-    runId,
-    tplRes.value.template,
-    mergedOpts,
-    parsed.stages,
-    parsed.branch ?? "",
-  );
-  return runOrchestrator(rootRes.value, tplRes.value.template, mergedOpts, initial, ports, emit);
+  const { template } = tplRes.value;
+  const initial = await buildResumedState(rootRes.value, template, mergedOpts, parsed, ports);
+  if (!initial.ok) return initial;
+  return runOrchestrator(rootRes.value, template, mergedOpts, initial.value, ports, emit);
 }
 
 async function handleAbort(

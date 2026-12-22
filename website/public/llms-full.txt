@@ -2591,8 +2591,8 @@ intake gate ─► router ─► … plan (+ repo model) … ─► build (+ gov
 | **steward**           | Watch the PR, fix failing CI checks, and answer review comments (see [PR steward](https://github.com/sethdford/shipwright/blob/main/docs/adr/0017-pr-steward.md)) |
 | **merge**             | Squash-merge the PR, with an optional CI wait                                                                                                                                                                  |
 | **deploy**            | Deploy to staging or production (if configured)                                                                                                                                                                |
-| **validate**          | Post-deploy smoke tests and health URL checks                                                                                                                                                                  |
-| **monitor**           | Check canary telemetry when you provide it. With no telemetry file, v15.0.1 reports a healthy rollout without measuring one |
+| **validate**          | Runs `--test-cmd`, or the command the test stage used or detects. Fails when there is no command to run                                                                                                        |
+| **monitor**           | Judges `canary-telemetry.json` (see [Monitoring a deploy](#monitoring-a-deploy)). Fails on a breach                                                                                                         |
 
 ## Quick Start
 
@@ -2728,6 +2728,28 @@ shipwright pipeline status
 # Abort a running pipeline
 shipwright pipeline abort
 ```
+
+`resume` switches to the pipeline's branch, keeps the stages that finished, and runs the first failed or interrupted stage again along with everything after it. If a deploy was interrupted, the deploy command runs again, so make it safe to repeat.
+
+A build that changes nothing fails when the branch has no changes against the base. It never opens an empty pull request.
+
+## Monitoring a deploy
+
+`monitor` reads `.claude/pipeline-artifacts/canary-telemetry.json`, which your deploy command or monitoring system writes:
+
+```json
+{ "stage": 100, "errorRatePct": 0.1, "p99LatencyMs": 120, "sampleCount": 500 }
+```
+
+`stage` is the share of traffic, in percent. All four values are required. `maxErrorRatePct`, `maxP99LatencyMs` and `minSamples` are optional limits.
+
+| Telemetry | Pipeline deploys | Pipeline does not deploy |
+| --- | --- | --- |
+| Within limits | Passes | Passes |
+| Over a limit | Fails | Fails |
+| Missing, invalid, or too few samples | Fails: the deploy was not measured | Passes, reported as "not measured" |
+
+Shipwright does not undo the deploy itself. The verdict is in `.claude/pipeline-artifacts/monitor-report.json`, where `rollback: true` means your own tooling should roll back.
 
 ## Pipeline State
 
@@ -4736,7 +4758,7 @@ Environment switches such as `SHIPWRIGHT_ROUTE_MODE`, `SHIPWRIGHT_VERIFY` and `S
 
 ### `shipwright pipeline resume`
 
-Resume a pipeline from where it left off.
+Resume a pipeline from where it left off. The failed or interrupted stage runs again, along with every stage after it.
 
 ```bash
 shipwright pipeline resume
@@ -6493,7 +6515,7 @@ All 16 stages enabled. Plan, design, review, pr, merge, and deploy require appro
 
 ### Autonomous (`autonomous`)
 
-Runs without human gates. 14 stages are enabled: all except deploy and validate, which are disabled. The `audit` stage runs here, and `merge` and `monitor` are enabled.
+Runs without human gates. 14 stages are enabled: all except deploy and validate, which are disabled. The `audit` stage runs here, and `merge` and `monitor` are enabled. With no deploy to measure, `monitor` reports "not measured" and passes.
 
 ### Deployed (`deployed`)
 

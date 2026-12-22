@@ -32,6 +32,10 @@ function makePipelinePorts(
     reviewSummary?: string;
     budgetExhausted?: boolean;
     issueState?: "open" | "closed";
+    /** What each build's patch did; the last value repeats. */
+    patches?: readonly boolean[];
+    diffStat?: string;
+    crashInBuild?: { armed: boolean };
   } = {},
 ) {
   let clock = 1_700_000_000_000;
@@ -39,6 +43,7 @@ function makePipelinePorts(
   const artifacts = new Map<string, string>();
   const recordedCosts: PipelineCostEntry[] = [];
   const prCreated: string[] = [];
+  const pushKeys: string[] = [];
   let testCall = 0;
   let agentCalls = 0;
   let handoffApplied = 0;
@@ -84,12 +89,14 @@ function makePipelinePorts(
       checkoutNewBranch: async () => ok(undefined),
       checkoutBranch: async () => ok(undefined),
       detectTestCmd: async () => "bun test",
-      diffStat: async () => "src/feature.ts | 10 +++",
+      diffStat: async () => opts.diffStat ?? "src/feature.ts | 10 +++",
     },
     handoff: {
       prepare: async () => ok("/tmp/scratch"),
       exportAndApply: async () => {
+        const applied = opts.patches?.[Math.min(handoffApplied, opts.patches.length - 1)] ?? true;
         handoffApplied++;
+        if (!applied) return ok({ applied: false });
         return ok({ applied: true, sha: "2222222222222222222222222222222222222222" });
       },
       cleanup: async () => {},
@@ -113,7 +120,10 @@ function makePipelinePorts(
       },
       commentOnIssue: async () => ok("done"),
       editIssueLabels: async () => ok("done"),
-      pushBranch: async () => ok("done"),
+      pushBranch: async (_fence, key) => {
+        pushKeys.push(key);
+        return ok("done");
+      },
     },
     artifacts: {
       read: async (p) =>
@@ -134,7 +144,12 @@ function makePipelinePorts(
       list: async () => ok([tpl]),
     },
     acceptance: fakeAcceptance(),
-    loopRunner: { runBuildLoop: async () => ok({ output: "LOOP_COMPLETE" }) },
+    loopRunner: {
+      runBuildLoop: async () => {
+        if (opts.crashInBuild?.armed) throw new Error("machine lost");
+        return ok({ output: "LOOP_COMPLETE" });
+      },
+    },
     costs: {
       record: async (entry) => {
         recordedCosts.push(entry);
@@ -155,6 +170,7 @@ function makePipelinePorts(
     artifacts,
     recordedCosts,
     prCreated,
+    pushKeys,
     getHandoffApplied: () => handoffApplied,
     getAgentCalls: () => agentCalls,
   };
@@ -197,6 +213,105 @@ describe("runPipelineCommand (durable)", () => {
 
     const resumed = await runPipelineCommand(mustParse(["resume"]), env.ports, () => {});
     expect(resumed.ok && resumed.value.status === "complete").toBe(true);
+  });
+
+  const start = ["start", "--goal", "Resume me", "--skip-gates", "--self-heal", "0"];
+
+  test("resume runs a failed test stage again before review and PR", async () => {
+    const env = makePipelinePorts({ testResults: [false, false, true] });
+    const first = await runPipelineCommand(mustParse(start), env.ports, () => {});
+    expect(first.ok && first.value.status).toBe("failed");
+
+    const resume = mustParse(["resume", "--skip-gates", "--self-heal", "0"]);
+    const still = await runPipelineCommand(resume, env.ports, () => {});
+    expect(still.ok && still.value.status).toBe("failed");
+    expect(env.prCreated).toHaveLength(0);
+
+    const out: string[] = [];
+    const fixed = await runPipelineCommand(resume, env.ports, (l) => out.push(l));
+    expect(fixed.ok && fixed.value.status).toBe("complete");
+    expect(out.filter((l) => l.startsWith("▸ Stage"))).toEqual([
+      "▸ Stage: test",
+      "▸ Stage: review",
+      "▸ Stage: pr",
+    ]);
+    expect(env.getHandoffApplied()).toBe(1);
+  });
+
+  test("resume after a crash in build builds, and keeps the issue text", async () => {
+    const crash = { armed: true };
+    const env = makePipelinePorts({ crashInBuild: crash });
+    const args = ["start", "--issue", "7", "--skip-gates", "--self-heal", "0"];
+    const first = await runPipelineCommand(mustParse(args), env.ports, () => {});
+    expect(first.ok).toBe(false);
+    expect(env.artifacts.get("/repo/.claude/pipeline-state.md")).toContain("build: running");
+
+    crash.armed = false;
+    const prompts: string[] = [];
+    const runBuildLoop: PipelinePorts["loopRunner"]["runBuildLoop"] = async (req) => {
+      prompts.push(req.goal);
+      return ok({ output: "LOOP_COMPLETE" });
+    };
+    const ports = { ...env.ports, loopRunner: { runBuildLoop } };
+    const res = await runPipelineCommand(mustParse(["resume", "--skip-gates"]), ports, () => {});
+    expect(res.ok && res.value.status).toBe("complete");
+    expect(prompts).toHaveLength(1);
+    expect(prompts[0]).toContain("Add JWT");
+    expect(env.prCreated).toHaveLength(1);
+  });
+
+  test("resume pushes again when the branch moved on after a failed PR", async () => {
+    const env = makePipelinePorts();
+    const at = (head: string, prOk: boolean): PipelinePorts => ({
+      ...env.ports,
+      git: { ...env.ports.git, headSha: async () => ok(head.repeat(40)) },
+      githubWriter: {
+        ...env.ports.githubWriter,
+        ...(prOk
+          ? {}
+          : { createPullRequest: async () => err({ kind: "failed" as const, message: "502" }) }),
+      },
+    });
+    const first = await runPipelineCommand(mustParse(start), at("a", false), () => {});
+    expect(first.ok && first.value.status).toBe("failed");
+    const resume = mustParse(["resume", "--skip-gates"]);
+    const res = await runPipelineCommand(resume, at("b", true), () => {});
+    expect(res.ok && res.value.status).toBe("complete");
+    expect(new Set(env.pushKeys).size).toBe(2);
+    expect(env.prCreated).toHaveLength(1);
+  });
+
+  test("a build that changed nothing fails instead of opening an empty PR", async () => {
+    const env = makePipelinePorts({ patches: [false], diffStat: "" });
+    const out: string[] = [];
+    const res = await runPipelineCommand(mustParse(start), env.ports, (l) => out.push(l));
+    expect(res.ok && res.value.status).toBe("failed");
+    expect(out.join("\n")).toContain("build changed nothing");
+    expect(env.prCreated).toHaveLength(0);
+  });
+
+  test("locked acceptance tests on the branch do not make an empty build look like work", async () => {
+    const env = makePipelinePorts({ patches: [false] });
+    const tests = ["tests/widget.acceptance.test.ts"];
+    const git = { ...env.ports.git, changedFiles: async () => tests };
+    const acceptance = fakeAcceptance({ prepared: { status: "locked", tests } });
+    const ports = { ...env.ports, git, acceptance };
+    const out: string[] = [];
+    const res = await runPipelineCommand(mustParse(start), ports, (l) => out.push(l));
+    expect(res.ok && res.value.status).toBe("failed");
+    expect(out.join("\n")).toContain("build changed nothing");
+  });
+
+  test("a repair that changes nothing is judged again by the gates", async () => {
+    const env = makePipelinePorts({ patches: [true, false], testResults: [false, true] });
+    let builds = 0;
+    const output = "✓ ALREADY_DONE accepted on iteration 1: the branch has it";
+    env.ports.loopRunner.runBuildLoop = async () =>
+      ok({ output: ++builds === 1 ? "LOOP_COMPLETE" : output });
+    const args = ["start", "--goal", "Flaky", "--skip-gates", "--self-heal", "1"];
+    const res = await runPipelineCommand(mustParse(args), env.ports, () => {});
+    expect(res.ok && res.value.status).toBe("complete");
+    expect(env.getHandoffApplied()).toBe(2);
   });
 
   test("self-heals failing tests and records cost even when pipeline ultimately fails", async () => {
