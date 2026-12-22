@@ -8,7 +8,9 @@ describe("PCC evidence", () => {
     const e = assessPccEvidence({}, undefined);
     expect(e.missing).toHaveLength(7);
     expect(e.contradicted).toEqual([]);
-    expect(describePccEvidence(e, score)).toContain("not proven, so a person must review it");
+    expect(describePccEvidence(e, score)).toContain(
+      "not proven; the merge rule decides whether a person must review it",
+    );
   });
 
   test("a report that contradicts the change is a rejection", () => {

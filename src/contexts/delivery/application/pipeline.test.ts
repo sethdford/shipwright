@@ -167,7 +167,9 @@ describe("runPipelineCommand (durable)", () => {
 
     const stale = await runWith("9".repeat(40));
     expect(stale).toMatchObject({ status: "complete", prs: 1 });
-    expect(stale.out).toContain("This change is not proven, so a person must review it.");
+    expect(stale.out).toContain(
+      "This change is not proven; the merge rule decides whether a person must review it.",
+    );
   });
 
   test("locked acceptance tests on the branch do not make an empty build look like work", async () => {
