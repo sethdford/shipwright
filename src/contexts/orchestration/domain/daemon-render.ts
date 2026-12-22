@@ -1,3 +1,4 @@
+import { endMark } from "../../../shared/kernel/run-summary";
 import { type DaemonMetricsReport, formatDuration } from "./daemon-metrics";
 import type { PatrolSummary } from "./daemon-patrol";
 
@@ -64,36 +65,38 @@ export function renderDaemonHelp(version: string, watchLabel: string): string {
   ].join("\n");
 }
 
+function daemonMark(s: DaemonStatusView): string {
+  if (s.running && s.pid !== null) return `  ● Running (PID: ${s.pid})`;
+  return s.stalePid ? "  ● Stopped (stale PID file)" : "  ● Stopped";
+}
+
+const listOrNone = (rows: readonly string[]): readonly string[] =>
+  (rows.length === 0 ? ["None"] : rows).map((row) => `    ${row}`);
+
 export function renderDaemonStatus(s: DaemonStatusView): string {
-  const lines = ["━━━ Daemon Status ━━━", ""];
-  if (s.running && s.pid !== null) lines.push(`  ● Running (PID: ${s.pid})`);
-  else if (s.stalePid) lines.push("  ● Stopped (stale PID file)");
-  else lines.push("  ● Stopped");
-  if (!s.hasState) {
-    lines.push("", "  No state found. Start the daemon first.");
-    return lines.join("\n");
-  }
-  lines.push(`  Started:   ${s.startedAt}`, `  Last poll: ${s.lastPoll}`, "");
-  lines.push(`  Active Jobs (${s.activeJobs.length}/${s.maxParallel})`);
-  if (s.activeJobs.length === 0) lines.push("    None");
-  else {
-    for (const j of s.activeJobs) {
-      const age = j.ageSecs !== undefined ? ` (${formatDuration(j.ageSecs)})` : "";
-      lines.push(`    #${j.issue}  ${j.title}${age}`);
-    }
-  }
-  lines.push("", `  Queued (${s.queued.length})`);
-  if (s.queued.length === 0) lines.push("    None");
-  else for (const q of s.queued) lines.push(`    #${q}`);
-  lines.push("", `  Recently Completed (${s.completed.length})`);
-  if (s.completed.length === 0) lines.push("    None");
-  else {
-    for (const c of s.completed.slice(-10).reverse()) {
-      const icon = c.result === "success" ? "✓" : "✗";
-      lines.push(`    ${icon} #${c.issue}  ${c.result}  (${c.duration})`);
-    }
-  }
-  return lines.join("\n");
+  const head = ["━━━ Daemon Status ━━━", "", daemonMark(s)];
+  if (!s.hasState) return [...head, "", "  No state found. Start the daemon first."].join("\n");
+  const jobs = s.activeJobs.map((j) => {
+    const age = j.ageSecs !== undefined ? ` (${formatDuration(j.ageSecs)})` : "";
+    return `#${j.issue}  ${j.title}${age}`;
+  });
+  const ended = s.completed.slice(-10).reverse();
+  return [
+    ...head,
+    `  Started:   ${s.startedAt}`,
+    `  Last poll: ${s.lastPoll}`,
+    "",
+    `  Active Jobs (${s.activeJobs.length}/${s.maxParallel})`,
+    ...listOrNone(jobs),
+    "",
+    `  Queued (${s.queued.length})`,
+    ...listOrNone(s.queued.map((q) => `#${q}`)),
+    "",
+    `  Recently Completed (${s.completed.length})`,
+    ...listOrNone(
+      ended.map((c) => `${endMark(c.result)} #${c.issue}  ${c.result}  (${c.duration})`),
+    ),
+  ].join("\n");
 }
 
 function renderMetricsTail(m: DaemonMetricsReport): string[] {

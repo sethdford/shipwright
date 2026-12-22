@@ -2,25 +2,17 @@
  * OpenTelemetry observability domain (`shipwright otel`: metrics, OTLP traces, dashboard, report).
  * Pure domain (F1): no I/O or Node/Bun built-ins.
  */
+import { type RunEvent, totalSpend } from "../../../shared/kernel/run-history";
+import { countRuns, summarizeRuns } from "../../../shared/kernel/run-summary";
 
-export interface OtelEventRow {
-  readonly ts?: string;
-  readonly type?: string;
-  readonly issue?: number | string;
-  readonly stage?: string;
-  readonly status?: string;
-  readonly result?: string;
-  readonly cost_usd?: number;
-  readonly costUsd?: number;
-  readonly duration_s?: number;
-  readonly duration_secs?: number;
-}
+export type OtelEventRow = RunEvent;
 
 export interface OtelMetricsSnapshot {
   readonly pipelinesTotal: number;
   readonly pipelinesCompleted: number;
   readonly pipelinesFailed: number;
   readonly activePipelines: number;
+  readonly waitingPipelines: number;
   readonly costTotalUsd: number;
   readonly queueDepth: number;
   readonly eventCount: number;
@@ -48,30 +40,14 @@ export function computeOtelMetrics(
   events: readonly OtelEventRow[],
   queueDepth = 0,
 ): OtelMetricsSnapshot {
-  let started = 0;
-  let completed = 0;
-  let failed = 0;
-  let costTotalUsd = 0;
-  for (const ev of events) {
-    const t = ev.type ?? "";
-    if (t === "pipeline_start" || t === "pipeline.started") started += 1;
-    else if (t === "pipeline_complete" || (t === "pipeline.completed" && ev.result !== "failure")) {
-      completed += 1;
-    } else if (t === "pipeline_failed" || (t === "pipeline.completed" && ev.result === "failure")) {
-      failed += 1;
-    }
-    const c = ev.costUsd ?? ev.cost_usd;
-    if (typeof c === "number" && Number.isFinite(c)) costTotalUsd += c;
-  }
-  const finished = completed + failed;
-  const pipelinesTotal = Math.max(started, finished);
-  const activePipelines = Math.max(0, started - finished);
+  const runs = countRuns(summarizeRuns(events));
   return {
-    pipelinesTotal,
-    pipelinesCompleted: completed,
-    pipelinesFailed: failed,
-    activePipelines,
-    costTotalUsd: Math.round(costTotalUsd * 100) / 100,
+    pipelinesTotal: runs.total,
+    pipelinesCompleted: runs.succeeded,
+    pipelinesFailed: runs.failed,
+    activePipelines: runs.active,
+    waitingPipelines: runs.waiting,
+    costTotalUsd: Math.round(totalSpend(events) * 100) / 100,
     queueDepth,
     eventCount: events.length,
   };
@@ -85,6 +61,9 @@ export function renderPrometheusMetrics(m: OtelMetricsSnapshot): string {
     "# HELP shipwright_active_pipelines Currently active pipelines",
     "# TYPE shipwright_active_pipelines gauge",
     `shipwright_active_pipelines ${m.activePipelines}`,
+    "# HELP shipwright_waiting_pipelines Pipelines that wait for a person to approve a stage",
+    "# TYPE shipwright_waiting_pipelines gauge",
+    `shipwright_waiting_pipelines ${m.waitingPipelines}`,
     "# HELP shipwright_cost_total_usd Total pipeline spend in USD",
     "# TYPE shipwright_cost_total_usd counter",
     `shipwright_cost_total_usd ${m.costTotalUsd}`,
@@ -103,6 +82,7 @@ export function buildMetricsJson(m: OtelMetricsSnapshot, nowIso: string) {
       pipelines_completed: { type: "counter", value: m.pipelinesCompleted },
       pipelines_failed: { type: "counter", value: m.pipelinesFailed },
       active_pipelines: { type: "gauge", value: m.activePipelines },
+      waiting_pipelines: { type: "gauge", value: m.waitingPipelines },
       cost_total_usd: { type: "counter", value: m.costTotalUsd },
       queue_depth: { type: "gauge", value: m.queueDepth },
     },
@@ -121,7 +101,7 @@ export function buildOtlpTracePayload(events: readonly OtelEventRow[], version: 
         ? [{ key: "shipwright.issue", value: { stringValue: String(ev.issue) } }]
         : []),
     ],
-    status: { code: ev.type === "pipeline_failed" ? 2 : 1 },
+    status: { code: ev.type === "pipeline_failed" || ev.result === "failure" ? 2 : 1 },
   }));
   return {
     resourceSpans: [
@@ -189,6 +169,7 @@ export function renderOtelReport(m: OtelMetricsSnapshot): string {
     "Pipeline Metrics:",
     `  Pipelines total:     ${m.pipelinesTotal}`,
     `  Active pipelines:    ${m.activePipelines}`,
+    `  Waiting for you:     ${m.waitingPipelines}`,
     `  Completed / Failed:  ${m.pipelinesCompleted} / ${m.pipelinesFailed}`,
     `  Total cost (USD):    $${m.costTotalUsd.toFixed(2)}`,
     `  Queue depth:         ${m.queueDepth}`,

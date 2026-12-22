@@ -1,7 +1,7 @@
 import type { AgentFailureKind } from "../../../shared/kernel/ports";
 import { anyOf } from "../../../shared/kernel/text";
 import { errorLines, lastErrorLine, normalizeFailureText } from "./failure-lines";
-import { PIPELINE_VERDICT_RULE } from "./failure-verdicts";
+import { PIPELINE_VERDICT_RULES } from "./failure-verdicts";
 import { fnv1a, normalizeErrorLine } from "./fingerprint";
 
 // Failure classes (spec §6.2 error fingerprinting). Pure: F1 allows importing shared/kernel types.
@@ -156,7 +156,7 @@ const RULES: readonly Rule[] = [
     cls: "invalid_input",
     scope: "error",
   },
-  PIPELINE_VERDICT_RULE,
+  ...PIPELINE_VERDICT_RULES,
   {
     pattern: /sandbox is enabled but dependencies are missing/i,
     cls: "environment",

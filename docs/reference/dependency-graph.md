@@ -180,6 +180,7 @@ flowchart LR
   adapters_learning --> quality
   adapters_observability --> adapters
   adapters_observability --> adapters_process
+  adapters_observability --> adapters_state
   adapters_observability --> kernel
   adapters_observability --> observability
   adapters_orchestration --> adapters

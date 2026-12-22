@@ -53,25 +53,28 @@ describe("fleet domain", () => {
   test("computes per-repo and aggregate DORA metrics with period filter", () => {
     const now = 1_700_000_000;
     const lines = [
-      JSON.stringify({
+      {
+        ts: "",
         ts_epoch: now - 100,
         type: "pipeline.completed",
         result: "success",
         repo: "api",
-      }),
-      JSON.stringify({
+      },
+      {
+        ts: "",
         ts_epoch: now - 90,
         type: "pipeline.completed",
         result: "failure",
         repo: "web",
-      }),
-      JSON.stringify({
+      },
+      {
+        ts: "",
         ts_epoch: now - 86_400 * 30,
         type: "pipeline.completed",
         result: "success",
         repo: "old",
-      }),
-    ].join("\n");
+      },
+    ];
     const report = computeFleetMetrics(lines, 7, now);
     expect(report).not.toBeNull();
     if (!report) return;

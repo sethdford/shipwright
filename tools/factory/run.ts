@@ -1,7 +1,8 @@
 import { collect, livePipelines, watchPipelines } from "./evidence";
+import { hiddenFailures } from "./hidden-tests";
 import { alwaysTrue } from "./rules";
 import { labeled, SCENARIOS, type Scenario } from "./scenarios";
-import { createWorld, type World } from "./world";
+import { createWorld, hasModelSignIn, type World } from "./world";
 
 /** After the last issue is settled the daemon runs on: a rule may only break then. */
 const SETTLE_MS = 6000;
@@ -83,8 +84,10 @@ export async function runScenario(s: Scenario, keep: boolean): Promise<ScenarioR
       ...run.problems,
       ...(gone ? [] : ["a pipeline outlived the daemon that was stopped"]),
       ...rules.flatMap((rule) => rule(evidence)),
+      ...(s.live ? hiddenFailures(world, s.issues) : []),
     ];
-    if (problems.length > 0) {
+    if (s.live) console.log(`  spent $${evidence.ledgerUsd.toFixed(2)}`);
+    if (problems.length > 0 || s.live) {
       console.log(output.join("\n").slice(-4000));
       console.log(world.logs().slice(-12_000));
     }
@@ -105,10 +108,14 @@ if (import.meta.main) {
     process.exit(2);
   }
   const chosen = SCENARIOS.filter((s) =>
-    names.length === 0 ? !s.openBug : names.includes(s.name),
+    names.length === 0 ? !(s.openBug || s.live) : names.includes(s.name),
   );
   if (names.length === 0) {
     for (const s of SCENARIOS) if (s.openBug) console.log(`○ ${s.name}: not run, ${s.openBug}`);
+  }
+  if (chosen.some((s) => s.live) && !hasModelSignIn()) {
+    console.error("A run with the real model needs CLAUDE_CODE_OAUTH_TOKEN or ANTHROPIC_API_KEY");
+    process.exit(2);
   }
   let failed = 0;
   for (const s of chosen) {

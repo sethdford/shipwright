@@ -56,6 +56,11 @@ export class FakeGitRemote {
     return shas.split("\n").slice(1);
   }
 
+  /** Checks out `ref` into `dir`, a new folder. */
+  checkout(ref: string, dir: string): boolean {
+    return this.git("worktree", "add", "-q", "--detach", dir, ref) !== null;
+  }
+
   read(branch: string, file: string): string | null {
     return this.git("show", `refs/heads/${branch}:${file}`);
   }

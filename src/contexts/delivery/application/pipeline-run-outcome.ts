@@ -2,7 +2,7 @@
 import type { PipelineState } from "../domain/pipeline-types";
 import type { PipelinePorts } from "../pipeline-ports";
 
-const DORA_EVENTS_STREAM = "daemon:events";
+export const DORA_EVENTS_STREAM = "daemon:events";
 
 function secondsSince(startedAt: string, nowMs: number): number {
   const startedMs = Date.parse(startedAt);

@@ -183,12 +183,12 @@ export function computeDxMetrics(events: readonly DoraEvent[]): DxMetrics {
   const completed = events.filter((e) => e.type === "pipeline.completed");
   const iterations = events.filter((e) => e.type === "build.iteration");
   const totalRuns = completed.length;
-  const byIssue = new Map<string, number>();
-  for (const e of completed) {
-    const k = e.issueId ?? "__none__";
-    byIssue.set(k, (byIssue.get(k) ?? 0) + 1);
-  }
-  const singlePass = [...byIssue.values()].filter((count) => count === 1).length;
+  const tried = new Set<string>();
+  const singlePass = completed.filter((e) => {
+    const again = e.issueId !== undefined && tried.has(e.issueId);
+    if (e.issueId !== undefined) tried.add(e.issueId);
+    return e.result === "success" && !again && !e.selfHealCycles;
+  }).length;
   const ftpRate = totalRuns > 0 ? (singlePass / totalRuns) * 100 : 0;
   const avgIterations =
     iterations.length > 0

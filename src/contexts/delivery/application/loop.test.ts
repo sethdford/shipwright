@@ -5,7 +5,7 @@ import { err, ok } from "../../../shared/kernel/result";
 import { createInMemoryDurability } from "../../../testing/in-memory-durability";
 import { parseLoopArgs } from "../domain/loop-args";
 import { extractClaudeOutput } from "../domain/loop-convergence";
-import { parseLoopUsage } from "../domain/stage-usage";
+import { LOOP_ACCOUNT_REFUSED, parseLoopUsage } from "../domain/stage-usage";
 import type { RunLessonsPort, RunRepair } from "../lesson-ports";
 import type { LoopGitPort, LoopPorts, TextArtifactStore } from "../loop-ports";
 import { runLoop } from "./loop";
@@ -427,6 +427,32 @@ describe("what counts as complete", () => {
     );
     expect(res.ok && res.value.status).toBe("failed");
     expect(out.join("\n")).toContain("not committed (no identity)");
+  });
+
+  test("ends at once, before the tests, when the model refuses the account (#4121)", async () => {
+    const { ports, commits } = makePorts({ responses: [""] });
+    const usage = { costUsd: 0.01, inputTokens: 5, outputTokens: 1, durationMs: 10 };
+    let calls = 0;
+    const agent: AgentRunner = {
+      decide: ports.agent.decide,
+      runTask: async () => {
+        calls += 1;
+        return err({ kind: "auth", message: "You've hit your weekly limit", usage });
+      },
+    };
+    let testRuns = 0;
+    const commands: LoopPorts["commands"] = {
+      run: (...a) => {
+        testRuns += 1;
+        return ports.commands.run(...a);
+      },
+    };
+    const out: string[] = [];
+    const res = await runLoop(mustParse(args), { ...ports, agent, commands }, (l) => out.push(l));
+    expect(res.ok && res.value).toMatchObject({ status: "failed", iterations: 1, costUsd: 0.01 });
+    expect([calls, testRuns, commits.length]).toEqual([1, 0, 0]);
+    expect(out).toContain("  Agent: error — You've hit your weekly limit");
+    expect(out).toContain(LOOP_ACCOUNT_REFUSED);
   });
 
   test("LOOP_COMPLETE with nothing changed is refused until the breaker trips", async () => {

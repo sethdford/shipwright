@@ -1,10 +1,13 @@
 import type { AdapterError } from "../../../shared/kernel/ports";
 import { err, ok, type Result } from "../../../shared/kernel/result";
+import { toRunEvents } from "../../../shared/kernel/run-history";
 import { goOnSignal } from "../../../shared/kernel/run-signals";
+import { type RunSummary, summarizeRuns } from "../../../shared/kernel/run-summary";
 import { resolveAcceptance } from "../domain/acceptance-mode";
 import {
   parsePipelineStateMarkdown,
   renderDryRun,
+  renderNoPipelineHere,
   renderPipelineList,
   renderPipelineShow,
   renderPipelineStatus,
@@ -17,6 +20,7 @@ import {
   runOrchestrator,
 } from "./pipeline-orchestrator";
 import { buildResumedState } from "./pipeline-resume";
+import { DORA_EVENTS_STREAM } from "./pipeline-run-outcome";
 
 export type { PipelineRunResult };
 
@@ -128,6 +132,15 @@ async function handleApprove(
   return ok({ exitCode: 0, runId });
 }
 
+/** The daemon runs its pipelines in folders of their own, so the newest run may be elsewhere. */
+async function newestRun(ports: PipelinePorts): Promise<RunSummary | undefined> {
+  const rows = await ports.durability.journal.read(DORA_EVENTS_STREAM);
+  if (!rows.ok) return undefined;
+  return summarizeRuns(toRunEvents(rows.value.map((row) => ({ ...row, run_id: row.runId })))).at(
+    -1,
+  );
+}
+
 /** Runs any `shipwright pipeline` subcommand backed by `Durability` + fenced GitHub writes. */
 export async function runPipelineCommand(
   cmd: PipelineCommand,
@@ -154,7 +167,8 @@ export async function runPipelineCommand(
   }
   if (cmd.kind === "status") {
     const md = await ports.artifacts.read(`${root}/.claude/pipeline-state.md`);
-    emit(renderPipelineStatus(md.ok ? parsePipelineStateMarkdown(md.value) : null));
+    if (md.ok) emit(renderPipelineStatus(parsePipelineStateMarkdown(md.value)));
+    else emit(renderNoPipelineHere(await newestRun(ports)));
     return ok({ exitCode: 0 });
   }
   return ok({ exitCode: 0 });

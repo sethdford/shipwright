@@ -114,6 +114,7 @@ export {
   computeTemplateWeights,
   type IterationModelPayload,
   type OutcomeRecord,
+  outcomesOfRuns,
   parsePipelineStateOutcome,
   renderOptimizeHelp,
   renderOptimizeReport,
