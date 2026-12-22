@@ -32,6 +32,7 @@ function fakePorts(
     ws: {
       readText: read,
       writeText: write,
+      isFile: async () => true,
       exists: async (p) => written.has(p),
       headCommit: async () => ok("a".repeat(40)),
       blobAt: async () => ok(null),

@@ -28,6 +28,7 @@ import {
 } from "../contexts/orchestration";
 import type { AgentRunner, ProcessRequest, ProcessRunner } from "../shared/kernel/ports";
 import { ok } from "../shared/kernel/result";
+import { fakeAcceptance } from "./fake-acceptance";
 import { createFakeDaemonPorts } from "./fake-daemon-ports";
 import { createTestEnv, type TestEnv } from "./test-env";
 
@@ -166,6 +167,7 @@ function createFactoryPorts(opts: {
     git: new GitPipelineOps(realRunner, procEnv),
     commands: new BashCommandRunner(realRunner, testEnv(procEnv)),
     handoff: new ScriptPatchHandoff(realRunner, procEnv, join(shipwrightRoot, "scripts")),
+    acceptance: fakeAcceptance(),
     loopRunner: {
       runBuildLoop: async (req) => {
         await opts.onBuild(req);

@@ -29,6 +29,7 @@ import {
 import { SubprocessPipelineLoopRunner } from "./pipeline-loop-runner";
 import { FileProgressMarkerWriter } from "./progress-marker";
 import { RepoModelLoopExplorer } from "./repo-explorer";
+import { ScriptAcceptance } from "./script-acceptance";
 import { FsTextArtifactStore } from "./text-artifact-store";
 
 function resolveScriptDir(
@@ -131,6 +132,7 @@ export function buildPipelinePorts(
     commands,
     git: new GitPipelineOps(runner, env),
     handoff: new ScriptPatchHandoff(runner, env, scriptDir, join(shipwrightRoot, "scripts")),
+    acceptance: new ScriptAcceptance(runner, env, join(shipwrightRoot, "scripts", "lib")),
     githubReader: new GhPipelineReader(runner, env),
     githubWriter: new GhGithubWriter(runner, durability.sideEffects, env),
     artifacts: new FsTextArtifactStore(),

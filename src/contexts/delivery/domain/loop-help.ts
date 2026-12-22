@@ -33,6 +33,8 @@ export interface LoopOptions {
   readonly circuitBreakerThreshold: number;
   readonly minProgressLines: number;
   readonly sleepBetweenIterationsMs: number;
+  /** Locked acceptance tests (`SW_TG_LOCKED_TESTS`): red on the base by design. */
+  readonly lockedTests: readonly string[];
 }
 
 export type LoopParseResult =

@@ -13,9 +13,7 @@ function defaultOpts(env: Readonly<Record<string, string | undefined>>): Mutable
   const maxIter = Number(env.SW_MAX_ITERATIONS ?? "20");
   const sleepSec = Number(env.SHIPWRIGHT_LOOP_SLEEP_BETWEEN_ITERATIONS ?? "2");
   const rawEffort = env.SW_EFFORT_LEVEL?.trim();
-  const effort = VALID_EFFORTS.includes(rawEffort as LoopEffort)
-    ? (rawEffort as LoopEffort)
-    : undefined;
+  const effort = VALID_EFFORTS.find((e) => e === rawEffort);
   return {
     goal: "",
     local: env.NO_GITHUB === "true" || env.NO_GITHUB === "1",
@@ -47,6 +45,7 @@ function defaultOpts(env: Readonly<Record<string, string | undefined>>): Mutable
     circuitBreakerThreshold: 3,
     minProgressLines: 5,
     sleepBetweenIterationsMs: Number.isFinite(sleepSec) && sleepSec >= 0 ? sleepSec * 1000 : 2000,
+    lockedTests: (env.SW_TG_LOCKED_TESTS ?? "").split("\n").filter(Boolean),
   };
 }
 

@@ -2,6 +2,7 @@ import { describe, expect, test } from "bun:test";
 import type { Durability } from "../../../shared/kernel/durability";
 import type { AgentRunner } from "../../../shared/kernel/ports";
 import { err, ok } from "../../../shared/kernel/result";
+import { fakeAcceptance } from "../../../testing/fake-acceptance";
 import { createInMemoryDurability } from "../../../testing/in-memory-durability";
 import { parsePipelineArgs } from "../domain/pipeline-args";
 import type { PipelineTemplate } from "../domain/pipeline-types";
@@ -142,6 +143,7 @@ function makePipelinePorts(
       find: async () => ok({ path: `/templates/${tpl.name}.json`, template: tpl }),
       list: async () => ok([tpl]),
     },
+    acceptance: fakeAcceptance(),
     loopRunner: {
       runBuildLoop: async () => {
         if (opts.crashInBuild?.armed) throw new Error("machine lost");
@@ -286,6 +288,18 @@ describe("runPipelineCommand (durable)", () => {
     expect(res.ok && res.value.status).toBe("failed");
     expect(out.join("\n")).toContain("build changed nothing");
     expect(env.prCreated).toHaveLength(0);
+  });
+
+  test("locked acceptance tests on the branch do not make an empty build look like work", async () => {
+    const env = makePipelinePorts({ patches: [false] });
+    const tests = ["tests/widget.acceptance.test.ts"];
+    const git = { ...env.ports.git, changedFiles: async () => tests };
+    const acceptance = fakeAcceptance({ prepared: { status: "locked", tests } });
+    const ports = { ...env.ports, git, acceptance };
+    const out: string[] = [];
+    const res = await runPipelineCommand(mustParse(start), ports, (l) => out.push(l));
+    expect(res.ok && res.value.status).toBe("failed");
+    expect(out.join("\n")).toContain("build changed nothing");
   });
 
   test("a repair that changes nothing is judged again by the gates", async () => {

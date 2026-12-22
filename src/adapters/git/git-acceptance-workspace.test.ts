@@ -63,6 +63,13 @@ function ports() {
 }
 
 describe("acceptance tests on a real repository with bun test", () => {
+  test("a directory named by the test command is not a lockable file", async () => {
+    const { ws } = ports();
+    expect(await ws.isFile("src")).toBe(false);
+    expect(await ws.isFile("src/other.ts")).toBe(true);
+    expect(await ws.isFile("../repo/src/other.ts/..")).toBe(false);
+  });
+
   test("red for the missing feature, locked, then green once implemented; tampering is undone and blocks", async () => {
     const p = ports();
     const manifestPath = join(env.root, "artifacts", "acceptance.json");

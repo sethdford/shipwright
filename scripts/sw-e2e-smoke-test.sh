@@ -12,21 +12,32 @@ sw_test_isolate
 
 SW="$SCRIPT_DIR/sw"
 
+# Prints a command's output. If the command fails, shows the output on stderr, then fails the suite.
+run_sw() {
+    local out rc=0
+    out=$("$SW" "$@" 2>&1) || rc=$?
+    if [[ $rc -ne 0 ]]; then
+        printf 'sw %s exited %s:\n%s\n' "$*" "$rc" "$out" >&2
+        return "$rc"
+    fi
+    printf '%s\n' "$out"
+}
+
 print_test_section "TypeScript CLI Smoke Checks"
 
 ver_out=$("$SW" --version 2>&1)
 assert_contains "sw --version reports version" "$ver_out" "shipwright"
 
-caps_out=$("$SW" capabilities --json 2>&1)
+caps_out=$(run_sw capabilities --json)
 assert_contains "sw capabilities --json returns domains" "$caps_out" '"domains"'
 
-mcp_out=$("$SW" mcp-server --describe 2>&1)
+mcp_out=$(run_sw mcp-server --describe)
 assert_contains "sw mcp-server --describe reports TAP monitor active" "$mcp_out" '"tapMonitor":true'
 
-rules_out=$("$SW" rules evolve --demo --ratchet-accept --json 2>&1)
+rules_out=$(run_sw rules evolve --demo --ratchet-accept --json)
 assert_contains "sw rules evolve promotes demo pool when ratchet accepts" "$rules_out" '"promoted": true'
 
-cryst_out=$("$SW" optimize crystallize --demo --json 2>&1)
+cryst_out=$(run_sw optimize crystallize --demo --json)
 assert_contains "sw optimize crystallize emits deterministic playbooks" "$cryst_out" '"playbooks"'
 
 eval_rc=0

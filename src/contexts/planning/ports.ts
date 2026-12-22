@@ -11,6 +11,8 @@ export interface AcceptanceWorkspace {
   writeText(path: string, text: string): Promise<Result<void, AdapterError>>;
   /** True when the path exists in the working tree (tracked or not). */
   exists(path: string): Promise<boolean>;
+  /** True for a file, false for a directory or a missing path. */
+  isFile(path: string): Promise<boolean>;
   headCommit(): Promise<Result<string, AdapterError>>;
   /** The blob id of `path` at `commit`, or null when the commit does not have it. */
   blobAt(commit: string, path: string): Promise<Result<string | null, AdapterError>>;

@@ -1,6 +1,7 @@
 import type { Durability, FenceToken, IdempotencyKey } from "../../shared/kernel/durability";
 import type { AdapterError, AgentRunner } from "../../shared/kernel/ports";
 import type { Result } from "../../shared/kernel/result";
+import type { PipelineAcceptancePort } from "./acceptance-ports";
 import type { PipelineTemplate } from "./domain/pipeline-types";
 import type { BudgetChecker, TextArtifactStore } from "./loop-ports";
 import type { CommandRunner, StewardPorts, WriteOutcome } from "./ports";
@@ -117,6 +118,7 @@ export interface PipelineBuildLoopRequest {
   readonly dodPath?: string;
   readonly local: boolean;
   readonly auditAgent?: boolean;
+  readonly lockedTests?: readonly string[];
 }
 
 export interface PipelineBuildLoopOutput {
@@ -274,6 +276,7 @@ export interface PipelinePorts {
   readonly commands: CommandRunner;
   readonly git: PipelineGitPort;
   readonly handoff: PatchHandoffPort;
+  readonly acceptance: PipelineAcceptancePort;
   readonly githubReader: PipelineGithubReader;
   readonly githubWriter: DeliveryGithubWriter;
   readonly artifacts: TextArtifactStore;

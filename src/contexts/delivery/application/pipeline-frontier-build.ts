@@ -9,6 +9,7 @@ import {
   executeTaskDag,
   type WorkerExecutionOutcome,
 } from "./dag-executor";
+import type { BuildContext } from "./pipeline-build-request";
 import { finishBuild } from "./pipeline-empty-build";
 import { resolveTeamPlan, type StageContext, type StageOutcome } from "./pipeline-stage-intake";
 
@@ -47,34 +48,30 @@ function buildNodeGoal(
 }
 
 function buildWorkerLoopRequest(
-  state: PipelineState,
-  ctx: StageContext,
+  rt: DagBuildRuntime,
   cloneDir: string,
-  testCmd: string,
   goal: string,
-  fastTestCmd?: string,
 ): PipelineBuildLoopRequest {
+  const { state, ctx, build } = rt;
   const role = resolveTeamPlan(state, ctx).roles.find((r) => r.role === "builder");
   const effort = ctx.opts.effort || role?.effort;
   return {
     repoDir: cloneDir,
     goal,
-    testCmd,
-    ...(fastTestCmd ? { fastTestCmd } : {}),
+    testCmd: build.testCmd,
+    ...(build.fastCmd ? { fastTestCmd: build.fastCmd } : {}),
     maxIterations: ctx.opts.maxIterations ?? 20,
     model: ctx.opts.model || role?.model || "opus",
     ...(effort ? { effort } : {}),
     local: ctx.opts.noGithub,
+    ...(build.lockedTests.length > 0 ? { lockedTests: build.lockedTests } : {}),
   };
 }
 
 interface DagBuildRuntime {
   readonly state: PipelineState;
   readonly ctx: StageContext;
-  readonly baseSha: string;
-  readonly testCmd: string;
-  readonly fastTestCmd?: string;
-  readonly baseGoal: string;
+  readonly build: BuildContext;
   readonly clones: Map<string, string>;
   /** Tasks whose patch changed something. */
   readonly applied: Set<string>;
@@ -104,25 +101,22 @@ async function runDagWorkerInClone(
   completedSummaries: ReadonlyMap<string, string>,
 ): Promise<WorkerExecutionOutcome> {
   const started = rt.ctx.ports.now();
-  const cloneRes = await rt.ctx.ports.handoff.prepare(rt.ctx.repoRoot, rt.baseSha);
+  const cloneRes = await rt.ctx.ports.handoff.prepare(rt.ctx.repoRoot, rt.build.baseSha);
   if (!cloneRes.ok) {
     return workerFailure(node, started, rt.ctx.ports.now(), cloneRes.error.message);
   }
   rt.clones.set(node.id, cloneRes.value);
   const req = buildWorkerLoopRequest(
-    rt.state,
-    rt.ctx,
+    rt,
     cloneRes.value,
-    rt.testCmd,
-    buildNodeGoal(rt.baseGoal, node, completedSummaries),
-    rt.fastTestCmd,
+    buildNodeGoal(rt.build.goal, node, completedSummaries),
   );
   const built = await rt.ctx.ports.loopRunner.runBuildLoop(req);
   if (!built.ok) {
     return workerFailure(node, started, rt.ctx.ports.now(), built.error.message);
   }
   const diff = rt.ctx.ports.git.diffText
-    ? await rt.ctx.ports.git.diffText(cloneRes.value, rt.baseSha)
+    ? await rt.ctx.ports.git.diffText(cloneRes.value, rt.build.baseSha)
     : "";
   return {
     nodeId: node.id,
@@ -144,7 +138,7 @@ async function applyVerifiedDagPatches(
     if (!dir) continue;
     const applied = await rt.ctx.ports.handoff.exportAndApply(
       rt.ctx.repoRoot,
-      rt.baseSha,
+      rt.build.baseSha,
       dir,
       `build(${patch.nodeId}): ${rt.state.goal}`,
     );
@@ -188,10 +182,7 @@ function makeDagExecutionPorts(rt: DagBuildRuntime): DagExecutionPorts {
 export async function tryRunFrontierDagBuild(
   state: PipelineState,
   ctx: StageContext,
-  baseSha: string,
-  testCmd: string,
-  baseGoal: string,
-  fastTestCmd?: string,
+  build: BuildContext,
 ): Promise<Result<StageOutcome, AdapterError> | null> {
   const loader = ctx.ports.intelligence?.loadDecomposedDag;
   if (!loader) return null;
@@ -206,8 +197,7 @@ export async function tryRunFrontierDagBuild(
   );
   const clones = new Map<string, string>();
   const applied = new Set<string>();
-  const base = { baseSha, testCmd, fastTestCmd, baseGoal };
-  const rt: DagBuildRuntime = { state, ctx, ...base, clones, applied };
+  const rt: DagBuildRuntime = { state, ctx, build, clones, applied };
   try {
     const report = await executeTaskDag(scheduled.value, makeDagExecutionPorts(rt), {
       maxConcurrency: Math.max(1, Math.min(4, resolveTeamPlan(state, ctx).attempts + 1)),
@@ -217,7 +207,13 @@ export async function tryRunFrontierDagBuild(
     if (!report.ok) {
       return err({ kind: "failed", message: report.failureReason ?? "parallel DAG build failed" });
     }
-    return finishBuild(rt.applied.size > 0, { costUsd: report.totalCostUsd }, state, ctx);
+    return finishBuild(
+      rt.applied.size > 0,
+      { costUsd: report.totalCostUsd },
+      state,
+      ctx,
+      build.lockedTests,
+    );
   } finally {
     await Promise.all([...clones.values()].map((d) => ctx.ports.handoff.cleanup(d)));
   }

@@ -51,5 +51,18 @@ orchestrates.
   producing an unverified PR. The default should be checked with a paired eval run (`SW_ACCEPTANCE=off` vs enforce).
 - The red check is pattern based. Runner output it does not know reads as "unexplained" and fails closed; add the
   pattern to `run-verdict.ts` with a test.
-- Not covered yet: the issue text is not wrapped as untrusted input (#8738), and a builder can still add tests that
+- Not covered yet: a builder can still add tests that
   pass trivially beside the locked ones (the locked ones still have to pass).
+
+## Amendment (2026-12-21): the TypeScript pipeline
+The move to the TypeScript pipeline (v7.0.0) kept `--acceptance` and `SW_ACCEPTANCE` but ran none of the above. The
+decision stands, and the pipeline now carries it out through `PipelineAcceptancePort`
+(`src/adapters/delivery/script-acceptance.ts`, which runs `scripts/lib/acceptance-exec.sh`):
+
+- The build stage writes, proves red and locks the tests before the first build. Self-healing builds and resumed runs
+  reuse the lock. The test stage starts with the gate.
+- The build loop gets the locked paths (`SW_TG_LOCKED_TESTS`). They are red on its base commit by design, so its
+  differential test gate never counts them as pre-existing failures.
+- Locked files the gate restores are committed, so the next patch handoff finds a clean checkout.
+- The gate fails closed when the artifacts show that the branch's tests were locked but the lock is gone.
+- In a build split into a task DAG, every worker sees all the locked tests, also those of its sibling tasks.

@@ -21,6 +21,9 @@ class FakeWorkspace implements AcceptanceWorkspace {
     this.files.set(p, t);
     return ok(undefined);
   }
+  async isFile(p: string) {
+    return this.exists(p);
+  }
   async exists(p: string) {
     return this.files.has(p);
   }

@@ -34,9 +34,9 @@ jobs:
         with:
           bun-version: 1.2.19
 
-      # Without node_modules, Bun downloads packages while the first command runs.
+      # Without node_modules, bun downloads packages while `sw` runs, and any registry hiccup fails the suite.
       - name: Install packages
-        run: bun install --frozen-lockfile
+        run: bun install --frozen-lockfile --ignore-scripts
 
       - name: Run E2E smoke tests
         run: bash scripts/sw-e2e-smoke-test.sh

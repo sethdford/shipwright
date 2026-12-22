@@ -1,14 +1,11 @@
 import type { AdapterError } from "../../../shared/kernel/ports";
 import { err, ok, type Result } from "../../../shared/kernel/result";
-import {
-  compactGoal,
-  extractChecklistFromPlan,
-  extractDodFromPlan,
-} from "../domain/pipeline-machine";
+import { extractChecklistFromPlan, extractDodFromPlan } from "../domain/pipeline-machine";
 import type { PipelineState, StageId } from "../domain/pipeline-types";
-import type { PipelineBuildLoopRequest } from "../pipeline-ports";
+import { type BuildContext, buildLoopRequest, createBuildContext } from "./pipeline-build-request";
 import { branchHasChanges, finishBuild } from "./pipeline-empty-build";
 import { tryRunFrontierDagBuild } from "./pipeline-frontier-build";
+import { type PreparedAcceptance, prepareAcceptance, withUsage } from "./pipeline-stage-acceptance";
 import {
   loadGroundingContext,
   resolveTeamPlan,
@@ -16,7 +13,6 @@ import {
   type StageContext,
   type StageOutcome,
 } from "./pipeline-stage-intake";
-import { loadCegarRepairDirective } from "./pipeline-stage-pcc";
 import { BUILDER_TOOLS } from "./prompts";
 
 export type { StageContext, StageOutcome };
@@ -111,60 +107,6 @@ async function runDesign(
   });
 }
 
-async function composeBuildGoal(state: PipelineState, ctx: StageContext): Promise<string> {
-  const artDir = `${ctx.repoRoot}/.claude/pipeline-artifacts`;
-  const [planRes, designRes, grounding, diff] = await Promise.all([
-    ctx.ports.artifacts.read(`${artDir}/plan.md`),
-    ctx.ports.artifacts.read(`${artDir}/design.md`),
-    loadGroundingContext(state, ctx),
-    ctx.ports.git.diffText ? ctx.ports.git.diffText(ctx.repoRoot, state.baseBranch) : "",
-  ]);
-  const cegar = await loadCegarRepairDirective(artDir, diff, (p) => ctx.ports.artifacts.read(p));
-  const base = compactGoal(
-    state.goal,
-    planRes.ok ? planRes.value : "",
-    designRes.ok ? designRes.value : "",
-  );
-  const parts = [base];
-  if (state.issueBody.trim()) parts.push(`## Issue Requirements\n${state.issueBody.trim()}`);
-  if (grounding.trim()) parts.push(`## Grounding & Governance\n${grounding.trim().slice(0, 4000)}`);
-  if (state.lastError) parts.push(`## Required Fixes From Prior Gate\n${state.lastError}`);
-  if (cegar) parts.push(cegar);
-  return parts.join("\n\n");
-}
-
-async function buildLoopRequest(
-  state: PipelineState,
-  ctx: StageContext,
-  agentDir: string,
-  testCmd: string,
-  goal: string,
-  semanticFastCmd?: string,
-): Promise<PipelineBuildLoopRequest> {
-  const role = resolveTeamPlan(state, ctx).roles.find((r) => r.role === "builder");
-  const dodPath = `${ctx.repoRoot}/.claude/pipeline-artifacts/dod.md`;
-  const hasDod = await ctx.ports.artifacts.exists(dodPath);
-  const effort = ctx.opts.effort || role?.effort;
-  const fastTestCmd = ctx.opts.fastTestCmd || semanticFastCmd;
-  const buildCfg = state.stages.find((s) => s.id === "build")?.config;
-  const rawMaxMin = Number(buildCfg?.max_minutes);
-  const maxMinutes = Number.isFinite(rawMaxMin) && rawMaxMin > 0 ? rawMaxMin : undefined;
-  const auditAgent = buildCfg?.audit_agent !== false && !ctx.opts.noGithub;
-  return {
-    repoDir: agentDir,
-    goal,
-    testCmd,
-    ...(fastTestCmd ? { fastTestCmd } : {}),
-    maxIterations: ctx.opts.maxIterations ?? 20,
-    ...(maxMinutes ? { maxMinutes } : {}),
-    model: ctx.opts.model || role?.model || "opus",
-    ...(effort ? { effort } : {}),
-    ...(hasDod ? { dodPath } : {}),
-    local: ctx.opts.noGithub,
-    ...(auditAgent ? { auditAgent: true } : {}),
-  };
-}
-
 interface CandidateAttempt {
   readonly dir: string;
   readonly passed: boolean;
@@ -175,13 +117,6 @@ interface CandidateAttempt {
   readonly alreadyDone?: string;
 }
 
-interface BuildContext {
-  readonly baseSha: string;
-  readonly testCmd: string;
-  readonly goal: string;
-  readonly fastCmd?: string;
-}
-
 async function runSingleCandidate(
   state: PipelineState,
   ctx: StageContext,
@@ -190,7 +125,7 @@ async function runSingleCandidate(
 ): Promise<Result<CandidateAttempt, AdapterError>> {
   const cloneRes = await ctx.ports.handoff.prepare(ctx.repoRoot, b.baseSha);
   if (!cloneRes.ok) return cloneRes;
-  const req = await buildLoopRequest(state, ctx, cloneRes.value, b.testCmd, b.goal, b.fastCmd);
+  const req = await buildLoopRequest(state, ctx, cloneRes.value, b);
   const built = await ctx.ports.loopRunner.runBuildLoop(req);
   if (!built.ok) {
     await ctx.ports.handoff.cleanup(cloneRes.value);
@@ -243,30 +178,37 @@ async function runTournamentCandidates(
   return winner ? ok({ winner, usage: { inputTokens, outputTokens, costUsd } }) : err(lastErr);
 }
 
-/** Runs build in parallel DAG waves (when decomposed) or disposable tournament clone(s) via ADR-0011. */
+/** Locks the acceptance tests (ADR-0015), then builds on the commit that holds them. */
 async function runBuild(
   state: PipelineState,
   ctx: StageContext,
 ): Promise<Result<StageOutcome, AdapterError>> {
+  const testCmd = await resolvePipelineTestCmd(state, ctx);
+  const locked = await prepareAcceptance(state, ctx, testCmd);
+  if (!locked.ok) return locked;
+  const built = await buildOnLock(state, ctx, testCmd, locked.value);
+  return built.ok ? ok(withUsage(built.value, locked.value.usage)) : built;
+}
+
+/** Runs build in parallel DAG waves (when decomposed) or disposable tournament clone(s) via ADR-0011. */
+async function buildOnLock(
+  state: PipelineState,
+  ctx: StageContext,
+  testCmd: string,
+  locked: PreparedAcceptance,
+): Promise<Result<StageOutcome, AdapterError>> {
   const baseRes = await ctx.ports.git.headSha(ctx.repoRoot);
   if (!baseRes.ok) return baseRes;
-  const [testCmd, goal, fastCmd] = await Promise.all([
-    resolvePipelineTestCmd(state, ctx),
-    composeBuildGoal(state, ctx),
-    !ctx.opts.fastTestCmd
-      ? (ctx.ports.intelligence?.selectFastTestCmd?.(ctx.repoRoot, state.baseBranch) ?? undefined)
-      : undefined,
-  ]);
-  const dagOut = await tryRunFrontierDagBuild(state, ctx, baseRes.value, testCmd, goal, fastCmd);
+  const buildCtx = await createBuildContext(state, ctx, baseRes.value, testCmd, locked);
+  const dagOut = await tryRunFrontierDagBuild(state, ctx, buildCtx);
   if (dagOut !== null) return dagOut;
   const clones: string[] = [];
-  const buildCtx: BuildContext = { baseSha: baseRes.value, testCmd, goal, fastCmd };
   try {
     const attempts = resolveTeamPlan(state, ctx).attempts;
     const picked = await runTournamentCandidates(state, ctx, buildCtx, attempts, clones);
     if (!picked.ok) return picked;
     const done = picked.value.winner.alreadyDone;
-    if (done && !(await branchHasChanges(state, ctx))) {
+    if (done && !(await branchHasChanges(state, ctx, locked.tests))) {
       // No diff means no PR. Fail with the reason (not "stuck") so a person can close the issue.
       return err({
         kind: "failed",
@@ -277,7 +219,7 @@ async function runBuild(
     const msg = `build: ${state.goal}`;
     const applied = await ctx.ports.handoff.exportAndApply(ctx.repoRoot, baseRes.value, dir, msg);
     if (!applied.ok) return applied;
-    return finishBuild(applied.value.applied, picked.value.usage, state, ctx);
+    return finishBuild(applied.value.applied, picked.value.usage, state, ctx, locked.tests);
   } finally {
     await Promise.all(clones.map((d) => ctx.ports.handoff.cleanup(d)));
   }

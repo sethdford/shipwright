@@ -66,12 +66,24 @@ function parseFailedSuites(output: string): Set<string> {
   return suites;
 }
 
-/** Differential test gate: fails closed without base commit, ignores strictly pre-existing failures. */
+/** Whether a failing suite is a locked acceptance test, by path or by file name. */
+function isLockedSuite(suite: string, lockedTests: readonly string[]): boolean {
+  return lockedTests.some((path) => {
+    const base = path.slice(path.lastIndexOf("/") + 1);
+    return suite === path || suite === base || suite === base.replace(/\..*$/, "");
+  });
+}
+
+/**
+ * Differential test gate: fails closed without base commit, ignores strictly pre-existing failures.
+ * A locked acceptance test fails on the base by design, so its failure is never pre-existing.
+ */
 export function evaluateTestGateDiff(
   currentPassed: boolean,
   currentOutput: string,
   baseOutput: string | null,
   hasBaseCommit: boolean,
+  lockedTests: readonly string[] = [],
 ): TestGateDiffVerdict {
   if (currentPassed) {
     return { passed: true, preexisting: false, newFailures: [], verdict: "pass" };
@@ -84,7 +96,7 @@ export function evaluateTestGateDiff(
   if (current.size === 0) {
     return { passed: false, preexisting: false, newFailures: [], verdict: "fail-closed" };
   }
-  const added = [...current].filter((s) => !base.has(s)).sort();
+  const added = [...current].filter((s) => !base.has(s) || isLockedSuite(s, lockedTests)).sort();
   if (added.length === 0) {
     return { passed: true, preexisting: true, newFailures: [], verdict: "preexisting" };
   }

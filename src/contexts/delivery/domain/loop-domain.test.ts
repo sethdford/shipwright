@@ -177,6 +177,14 @@ describe("loop-state helpers", () => {
     expect(preexisting.passed).toBe(true);
     expect(preexisting.preexisting).toBe(true);
 
+    // A locked acceptance test is red on the base by design (ADR-0015): it still has to pass.
+    for (const locked of ["scripts/suite-old.sh", "suite-old"]) {
+      const out = "  ✗ suite-old\n";
+      const r = evaluateTestGateDiff(false, out, out, true, [locked]);
+      expect(r.passed).toBe(false);
+      expect(r.newFailures).toEqual(["suite-old"]);
+    }
+
     const regressed = evaluateTestGateDiff(
       false,
       "  ✗ suite-old\n  ✗ suite-new\n",

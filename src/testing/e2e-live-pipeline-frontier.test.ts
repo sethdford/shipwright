@@ -13,6 +13,7 @@ import {
   runPipelineCommand,
 } from "../contexts/delivery";
 import { err, ok } from "../shared/kernel/result";
+import { fakeAcceptance } from "./fake-acceptance";
 import { createTestEnv, type TestEnv } from "./test-env";
 
 let env: TestEnv | undefined;
@@ -124,6 +125,7 @@ function makeFakePorts(
       find: async () => ok({ path: "frontier.json", template: TEMPLATE }),
       list: async () => ok([TEMPLATE]),
     },
+    acceptance: fakeAcceptance(),
     loopRunner: {
       runBuildLoop: async (req) => {
         opts.buildCalls.push(req);
