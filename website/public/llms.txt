@@ -1,4 +1,4 @@
-# Shipwright v16.0.0: self-hosted autonomous software factory
+# Shipwright v16.1.0: self-hosted autonomous software factory
 
 > Shipwright takes a GitHub issue to a tested, reviewed pull request with a record of what was checked. TypeScript on Bun, 133 CLI commands. It also ships standalone verification commands: Z3 proofs of specs and safety rules, CVE checks, independent Rust and Lean 4 proof checking, compiled-binary audits, and a seccomp sandbox. It speaks MCP and A2A v1.0.
 
@@ -50,9 +50,10 @@
 
 ## Getting Started & Overview
 
+- [This page isn’t on the chart](https://sethdford.github.io/shipwright/404/): The page you asked for doesn’t exist.
 - [Compare](https://sethdford.github.io/shipwright/compare/): How Shipwright differs from vendor-hosted agent services across cryptographic attestations, DST verification, security, A2A interop, and cost.
 - [FAQ](https://sethdford.github.io/shipwright/faq/): Frequently asked questions about Shipwright.
 - [Shipwright](https://sethdford.github.io/shipwright/): Universal Formally Verified Autonomous Control Plane — from code & PRs to Ops/AIOps, Data Pipelines, IaC/FinOps, Supply-Chain, DB Migrations & Regulated Compliance.
-- [Quick Start](https://sethdford.github.io/shipwright/quick-start/): Install Shipwright v16.0.0, run the live checks with no API key, and start your first pipeline.
+- [Quick Start](https://sethdford.github.io/shipwright/quick-start/): Install Shipwright v16.1.0, run the live checks with no API key, and start your first pipeline.
 - [Troubleshooting](https://sethdford.github.io/shipwright/troubleshooting/): Known issues and solutions for common Shipwright problems.
 - [Upgrading Shipwright](https://sethdford.github.io/shipwright/upgrading/): Migration checklists for upgrading Shipwright from any version since 3.x to Shipwright v15.0.1.

@@ -1,245 +1,117 @@
-import { drawShip, SAIL_COUNT, type Look, type Scene, type View } from "./ship";
+import { ATTACKS } from "./attacks";
+import { type Rigging, Voyage } from "./voyage";
 
-const calm = matchMedia("(prefers-reduced-motion: reduce)");
-const clamp = (n: number, lo = 0, hi = 1): number => Math.min(hi, Math.max(lo, n));
+const words = (s?: string): string[] => (s ?? "").split(",").filter(Boolean);
 
-const DAY: Look = {
-  sail: [255, 255, 255],
-  sailShadow: [255, 186, 148],
-  signal: [255, 176, 92],
-  signalShadow: [220, 90, 40],
-  hull: [13, 33, 29],
-  rig: "#0d211d",
-  sea: "#06231f",
-  crest: "#2c6b5e",
-  xray: "#ff7a50",
-  disc: "#ffa766",
-};
-const NIGHT: Look = {
-  sail: [240, 247, 243],
-  sailShadow: [118, 168, 156],
-  signal: [255, 104, 58],
-  signalShadow: [168, 46, 14],
-  hull: [255, 84, 38],
-  rig: "#8fb5a9",
-  sea: "#031613",
-  crest: "#1d5247",
-  xray: "#3f8a7a",
-  disc: "#0d3a34",
-};
-
-interface Stage {
-  look: Look;
-  view: (w: number, h: number, time: number) => View;
-  update?: (dt: number) => void;
-  set: number[];
-  signal: boolean[];
-}
-
-/** Runs a canvas only while it is on screen, and draws single frames when motion is reduced. */
-function mount(canvas: HTMLCanvasElement, stage: Stage): () => void {
-  const ctx = canvas.getContext("2d");
-  if (!ctx) return () => {};
-  let frame = 0;
-  let last = 0;
-  let onScreen = false;
-
-  const render = (now: number): void => {
-    const [w, h] = [canvas.clientWidth, canvas.clientHeight];
-    const dpr = Math.min(devicePixelRatio || 1, w > 900 ? 2 : 1.5);
-    if (canvas.width !== Math.round(w * dpr) || canvas.height !== Math.round(h * dpr)) {
-      canvas.width = Math.round(w * dpr);
-      canvas.height = Math.round(h * dpr);
-    }
-    stage.update?.(calm.matches ? 1 : Math.min(0.1, (now - last) / 1000));
-    last = now;
-    const time = calm.matches ? 0 : now / 1000;
-    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-    ctx.clearRect(0, 0, w, h);
-    const scene: Scene = { ...stage, view: stage.view(w, h, time), time };
-    drawShip(ctx, scene, w, h);
-  };
-  // Slow swell needs few frames. Draw at 30 a second, and fewer when drawing itself is slow.
-  let cost = 0;
-  const loop = (now: number): void => {
-    if (now - last >= Math.max(31, cost * 4) || calm.matches) {
-      const start = performance.now();
-      render(now);
-      cost += (performance.now() - start - cost) * 0.2;
-    }
-    frame = onScreen && !calm.matches ? requestAnimationFrame(loop) : 0;
-  };
-  const wake = (): void => {
-    if (onScreen && !frame) frame = requestAnimationFrame(loop);
-  };
-  new IntersectionObserver(([entry]) => {
-    onScreen = entry?.isIntersecting ?? false;
-    wake();
-  }).observe(canvas);
-  new ResizeObserver(wake).observe(canvas);
-  addEventListener("scroll", wake, { passive: true });
-  calm.addEventListener("change", wake);
-  return wake;
-}
-
-const allSet = (): number[] => Array.from({ length: SAIL_COUNT }, () => 1);
-const noSignal = (): boolean[] => Array.from({ length: SAIL_COUNT }, () => false);
-
-const hull = (time: number): { roll: number; bob: number } => ({
-  roll: Math.sin(time * 0.6) * 0.025,
-  bob: Math.sin(time * 0.8) * 3,
-});
-
-function hero(): void {
-  const canvas = document.querySelector<HTMLCanvasElement>("#hero-ship");
-  const area = canvas?.closest("section");
-  if (!canvas || !area) return;
-  let turn = 0;
-  let target = 0;
-  let dragFrom: number | null = null;
-  const stage: Stage = {
-    look: DAY,
-    set: allSet(),
-    signal: noSignal(),
-    update: (dt) => {
-      turn += (target - turn) * Math.min(1, dt * 4);
-    },
-    view: (w, h, time) => {
-      const wide = w > 900;
-      const { roll, bob } = hull(time);
-      return {
-        cx: wide ? w * 0.685 : w * 0.46,
-        cy: h * (wide ? 0.8 : 0.84) + bob,
-        size: wide ? Math.min(w * 0.215, h * 0.47) : Math.min(w * 0.33, h * 0.25),
-        yaw: 0.62 + turn,
-        pitch: -0.05,
-        roll: roll + 0.03,
-      };
-    },
-  };
-  const wake = mount(canvas, stage);
-  let base = 0;
-  canvas.addEventListener("pointerdown", (e) => {
-    dragFrom = e.clientX;
-    base = target;
-    canvas.setPointerCapture(e.pointerId);
-  });
-  canvas.addEventListener("pointermove", (e) => {
-    if (dragFrom === null) return;
-    target = base + (e.clientX - dragFrom) * 0.008;
-    wake();
-  });
-  const release = (): void => {
-    dragFrom = null;
-  };
-  canvas.addEventListener("pointerup", release);
-  canvas.addEventListener("pointercancel", release);
-}
-
-function voyage(): void {
-  const canvas = document.querySelector<HTMLCanvasElement>("#voyage-ship");
+/** Reads the page to decide which sails should be up. Returns the rule the ship follows. */
+function stages(ship: () => Voyage | undefined): Rigging {
+  const order = words(document.querySelector<HTMLElement>("#stages")?.dataset.order);
   const steps = [...document.querySelectorAll<HTMLElement>("[data-stages]")];
   const picker = document.querySelector<HTMLElement>("#picker");
-  if (!canvas || !picker) return;
-  const order = (canvas.dataset.order ?? "").split(",");
-  const inputs = [...picker.querySelectorAll<HTMLInputElement>("input[type=radio]")];
-  const result = picker.querySelector<HTMLElement>("#picker-result");
+  const inputs = [...document.querySelectorAll<HTMLInputElement>("#picker input[type=radio]")];
+  const result = document.querySelector<HTMLElement>("#picker-result");
+  const texts = [...document.querySelectorAll<HTMLElement>(".log .step")];
   let progress = 0;
 
-  const chosen = (): { runs: Set<string>; waits: Set<string> } => {
+  const chosen = (): { runs: string[]; waits: string[] } => {
     const input = inputs.find((i) => i.checked);
-    const split = (s?: string): Set<string> => new Set((s ?? "").split(",").filter(Boolean));
-    return { runs: split(input?.dataset.runs), waits: split(input?.dataset.waits) };
+    return { runs: words(input?.dataset.runs), waits: words(input?.dataset.waits) };
   };
   const describe = (): void => {
     const input = inputs.find((i) => i.checked);
     if (!input || !result) return;
     result.textContent = input.dataset.summary ?? "";
     const { runs, waits } = chosen();
-    for (const chip of picker.querySelectorAll<HTMLElement>("[data-stage]")) {
+    for (const chip of document.querySelectorAll<HTMLElement>("#picker [data-stage]")) {
       const id = chip.dataset.stage ?? "";
-      chip.dataset.state = waits.has(id) ? "waits" : runs.has(id) ? "runs" : "off";
+      chip.dataset.state = waits.includes(id) ? "waits" : runs.includes(id) ? "runs" : "off";
     }
   };
-
-  const stage: Stage = {
-    look: NIGHT,
-    set: Array.from({ length: SAIL_COUNT }, () => 0),
-    signal: noSignal(),
-    update: (dt) => {
-      // The reading line sits a little below the middle, where a step's heading is read.
-      const line = innerHeight * 0.68;
-      const picking = picker.getBoundingClientRect().top < line;
-      const active = steps.filter((s) => s.getBoundingClientRect().top < line);
-      const reached = new Set(active.flatMap((s) => (s.dataset.stages ?? "").split(",")));
-      const now = new Set((active.at(-1)?.dataset.stages ?? "").split(","));
-      const { runs, waits } = chosen();
-      order.forEach((id, i) => {
-        const goal = (picking ? runs : reached).has(id) ? 1 : 0;
-        stage.signal[i] = picking ? waits.has(id) : now.has(id);
-        const from = stage.set[i] ?? 0;
-        stage.set[i] = from + (goal - from) * Math.min(1, dt * (2.6 + (i % 3) * 0.7));
-      });
-      progress += ((picking ? 1 : active.length / (steps.length + 1)) - progress) * Math.min(1, dt * 2);
-      for (const s of steps) s.toggleAttribute("data-active", s === active.at(-1) && !picking);
-    },
-    view: (w, h, time) => {
-      const wide = w > 900;
-      const { roll, bob } = hull(time);
-      return {
-        cx: wide ? w * 0.7 : w * 0.5,
-        cy: h * (wide ? 0.78 : 0.8) + bob,
-        size: wide ? Math.min(w * 0.2, h * 0.43) : Math.min(w * 0.3, h * 0.46),
-        yaw: -0.35 + progress * 1.15,
-        pitch: -0.05,
-        roll,
-      };
-    },
-  };
-  const wake = mount(canvas, stage);
   for (const input of inputs) {
     input.addEventListener("change", () => {
       describe();
-      wake();
+      ship()?.wake();
     });
   }
   describe();
+
+  return () => {
+    // The reading line sits a little below the middle, where a step's heading is read.
+    const line = innerHeight * 0.68;
+    const picking = (picker?.getBoundingClientRect().top ?? 0) < line;
+    const active = steps.filter((s) => s.getBoundingClientRect().top < line);
+    const current = picking ? undefined : active.at(-1);
+    for (const s of steps) s.toggleAttribute("data-active", s === current);
+    // On a phone the words rise past the ship, so they fade before they reach it.
+    for (const text of texts) {
+      const top = text.firstElementChild?.getBoundingClientRect().top ?? 0;
+      const seen = innerWidth > 900 ? 1 : Math.min(1, Math.max(0, (top / innerHeight - (text === picker ? 0.2 : 0.3)) / 0.14));
+      text.style.opacity = seen === 1 ? "" : seen.toFixed(2);
+    }
+    const now = words(current?.dataset.stages);
+    const { runs, waits } = chosen();
+    const up = picking ? runs : active.flatMap((s) => words(s.dataset.stages));
+    const glow = picking ? waits : now;
+    const goal = picking ? 1 : active.length / (steps.length + 1);
+    progress = ship()?.quiet ? goal : progress + (goal - progress) * 0.035;
+    return {
+      up: (i) => up.includes(order[i] ?? ""),
+      glow: (i) => glow.includes(order[i] ?? ""),
+      labels: now.map((id) => order.indexOf(id)),
+      progress,
+    };
+  };
 }
 
-function farewell(): void {
-  const canvas = document.querySelector<HTMLCanvasElement>("#last-ship");
-  if (!canvas) return;
-  mount(canvas, {
-    look: DAY,
-    set: allSet(),
-    signal: noSignal(),
-    view: (w, h, time) => {
-      const box = canvas.getBoundingClientRect();
-      const seen = clamp((innerHeight - box.top) / (box.height + innerHeight * 0.2));
-      const { roll, bob } = hull(time);
-      return {
-        cx: w * (0.18 + 0.52 * seen),
-        cy: h * 0.8 + bob,
-        size: Math.min(w * 0.2, h * 0.34),
-        yaw: 0.5,
-        pitch: -0.05,
-        roll: roll + 0.03,
-      };
-    },
+/** Drag the ship in the first screen to turn it. */
+function dragging(voyage: Voyage): void {
+  const hero = document.querySelector<HTMLElement>(".hero");
+  let from: number | null = null;
+  hero?.addEventListener("pointerdown", (e) => {
+    if (e.target !== hero) return;
+    from = e.clientX;
+    hero.setPointerCapture(e.pointerId);
   });
+  hero?.addEventListener("pointermove", (e) => {
+    if (from === null) return;
+    voyage.turnBy((e.clientX - from) * 0.008);
+    from = e.clientX;
+  });
+  for (const end of ["pointerup", "pointercancel"]) {
+    hero?.addEventListener(end, () => {
+      from = null;
+    });
+  }
 }
 
-function attacks(): void {
+/** The five attacks: each tab fires at the ship, and the answer prints once it lands. */
+function attacks(voyage?: Voyage): void {
+  const section = document.querySelector<HTMLElement>("#sink");
   const tabs = [...document.querySelectorAll<HTMLButtonElement>("[role=tab]")];
-  const show = (tab: HTMLButtonElement, focus = false): void => {
-    for (const t of tabs) {
+  const tally = document.querySelector<HTMLElement>("#tally");
+  let shots = 0;
+  const count = (): void => {
+    shots++;
+    if (tally) tally.textContent = `${shots} ${shots === 1 ? "shot" : "shots"} fired. Still afloat.`;
+  };
+  const fire = (i: number, panel: HTMLElement): void => {
+    const wait = voyage?.fire(ATTACKS[i] ?? "ball") ?? 0;
+    panel.style.setProperty("--lands", `${wait}s`);
+    panel.classList.remove("fired");
+    void panel.offsetWidth;
+    panel.classList.add("fired");
+    count();
+  };
+  const show = (tab: HTMLButtonElement, shoot = true): void => {
+    tabs.forEach((t, i) => {
       const on = t === tab;
       t.setAttribute("aria-selected", String(on));
       t.tabIndex = on ? 0 : -1;
       const panel = document.getElementById(t.getAttribute("aria-controls") ?? "");
-      if (panel) panel.hidden = !on;
-    }
-    if (focus) tab.focus();
+      if (!panel) return;
+      panel.hidden = !on;
+      if (on && shoot) fire(i, panel);
+    });
   };
   tabs.forEach((tab, i) => {
     tab.addEventListener("click", () => show(tab));
@@ -248,10 +120,26 @@ function attacks(): void {
       const next = step ? tabs[(i + step + tabs.length) % tabs.length] : undefined;
       if (!next) return;
       e.preventDefault();
-      show(next, true);
+      show(next);
+      next.focus();
     });
   });
-  if (tabs[0]) show(tabs[0]);
+  if (tabs[0]) show(tabs[0], false);
+  if (!voyage) return;
+  // The first shot goes off by itself, once the ship is in view.
+  const sight = section?.querySelector("[data-waterline]");
+  const watch = new IntersectionObserver(([entry]) => {
+    if (!entry?.isIntersecting || !tabs[0]) return;
+    watch.disconnect();
+    if (shots === 0) show(tabs[0]);
+  }, { threshold: 0.7 });
+  if (sight) watch.observe(sight);
+  // Click the storm and you fire from there.
+  section?.addEventListener("click", (e) => {
+    if ((e.target as HTMLElement).closest("button, a, [role=tabpanel], h2, p")) return;
+    voyage.fire("ball", [e.clientX, e.clientY]);
+    count();
+  });
 }
 
 function copyButtons(): void {
@@ -278,8 +166,34 @@ function copyButtons(): void {
   }
 }
 
-hero();
-voyage();
-farewell();
-attacks();
+/** A way to the install steps from anywhere, except where one is already on screen. */
+function hail(): void {
+  const link = document.querySelector<HTMLElement>(".hail");
+  const spots = document.querySelectorAll(".hero, #sink, #start, .last");
+  const seen = new Set<Element>();
+  const watch = new IntersectionObserver((entries) => {
+    for (const e of entries) e.isIntersecting ? seen.add(e.target) : seen.delete(e.target);
+    link?.toggleAttribute("data-on", seen.size === 0);
+  });
+  for (const spot of spots) watch.observe(spot);
+}
+
+function launch(): Voyage | undefined {
+  const canvas = document.querySelector<HTMLCanvasElement>("#sea");
+  if (!canvas) return undefined;
+  let voyage: Voyage | undefined;
+  const rigging = stages(() => voyage);
+  try {
+    voyage = new Voyage(canvas, rigging);
+  } catch {
+    // Without WebGL 2 the page keeps its colours and a still picture of the ship.
+    document.documentElement.classList.add("still");
+  }
+  return voyage;
+}
+
+const voyage = launch();
+if (voyage) dragging(voyage);
+attacks(voyage);
 copyButtons();
+hail();

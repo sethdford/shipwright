@@ -164,8 +164,11 @@ const fleet = [
   <body>
     <a class="skip" href="#main">Skip to content</a>
 
-    <section class="hero">
-      <canvas id="hero-ship" role="img" aria-label="A tall ship under full sail. Its frames show through the water. Drag to turn it."></canvas>
+    <canvas id="sea" role="img" aria-label="A tall ship with sixteen sails. It sails through the page, from dawn into a storm and out again."></canvas>
+    <div class="labels" aria-hidden="true">{STAGES.map((id) => <span data-sail-label>{human(id)}</span>)}</div>
+    <a class="hail" href="#start">Get started</a>
+
+    <section class="hero" data-mood="dawn">
       <header>
         <a class="mark" href="./" aria-label="Shipwright home">
           <svg viewBox="0 0 32 32" aria-hidden="true"><path d="M15 3v17H4C9 16 13 10 15 3Zm2 3c6 3 10 8 11 14H17V6ZM3 23h26l-4 6H8l-5-6Z" /></svg>
@@ -190,8 +193,7 @@ const fleet = [
     </section>
 
     <main>
-      <section class="voyage" id="stages">
-        <div class="scene"><canvas id="voyage-ship" data-order={STAGES.join(",")} aria-hidden="true"></canvas></div>
+      <section class="voyage" id="stages" data-mood="night" data-order={STAGES.join(",")}>
         <div class="log">
           <div class="step intro">
             <h2>Sixteen stages, sixteen sails</h2>
@@ -201,7 +203,7 @@ const fleet = [
             <article class="step" data-stages={s.stages.join(",")}>
               <h3>{s.title}</h3>
               <p>{s.text}</p>
-              <ul class="chips" aria-label="Stages in this step">{s.stages.map((id) => <li>{human(id)}</li>)}</ul>
+              <ul class="chips named" aria-label="Stages in this step">{s.stages.map((id) => <li>{human(id)}</li>)}</ul>
             </article>
           ))}
           <div class="step" id="picker">
@@ -222,28 +224,28 @@ const fleet = [
         </div>
       </section>
 
-      <section class="sink" id="sink">
+      <section class="sink" id="sink" data-mood="storm">
         <div class="wrap">
           <div class="head">
             <h2>Go on, try to sink it</h2>
-            <p>Agents cut corners, and strangers write issues. We tried five ways to get bad work through. This is what v16.0.0 printed, trimmed to fit.</p>
+            <p>Agents cut corners, and strangers write issues. We tried five ways to get bad work through. Pick one and fire. The output is what v16.1.0 printed, trimmed to fit.</p>
           </div>
-          <div class="attacks">
-            <div role="tablist" aria-label="Ways to break it" aria-orientation="vertical">
-              {attacks.map((a) => (
-                <button type="button" role="tab" id={`tab-${a.id}`} aria-controls={`panel-${a.id}`}>{a.name}</button>
-              ))}
-            </div>
-            <div class="panels">
-              {attacks.map((a) => (
-                <div role="tabpanel" id={`panel-${a.id}`} aria-labelledby={`tab-${a.id}`} tabindex="0">
-                  <pre><code><span class="cmd">{a.cmd.startsWith("#") ? a.cmd : `$ ${a.cmd}`}</span>{"\n\n"}{a.out.join("\n")}</code></pre>
+          <div class="arena" data-waterline aria-hidden="true"><p id="tally">Click the storm to fire your own.</p></div>
+          <div role="tablist" aria-label="Ways to break it" aria-orientation="vertical">
+            {attacks.map((a) => (
+              <button type="button" role="tab" id={`tab-${a.id}`} aria-controls={`panel-${a.id}`}>{a.name}</button>
+            ))}
+          </div>
+          <div class="panels">
+            {attacks.map((a) => (
+              <div role="tabpanel" id={`panel-${a.id}`} aria-labelledby={`tab-${a.id}`} tabindex="0" style={`--lines:${a.out.length}`}>
+                <pre><code><span class="cmd">{a.cmd.startsWith("#") ? a.cmd : `$ ${a.cmd}`}</span>{"\n\n"}{a.out.map((line, n) => <span class="line" style={`--n:${n}`}>{`${line}\n`}</span>)}</code></pre>
+                <div class="answer">
                   <p class="verdict">{a.verdict}</p>
-                  <p>{a.why}</p>
-                  <p class="where">{a.where}</p>
+                  <div><p>{a.why}</p><p class="where">{a.where}</p></div>
                 </div>
-              ))}
-            </div>
+              </div>
+            ))}
           </div>
         </div>
       </section>
@@ -293,9 +295,9 @@ const fleet = [
         </div>
       </section>
 
-      <section class="fleet">
+      <section class="fleet" id="fleet" data-mood="morning">
         <div class="wrap">
-          <h2>Start with one issue. Grow into a fleet.</h2>
+          <div class="horizon" data-waterline><h2>Start with one issue. Grow into a fleet.</h2></div>
           <ul>
             {fleet.map(([cmd, what, href]) => (
               <li><a href={href}><code>{cmd}</code><span>{what}</span></a></li>
@@ -316,9 +318,8 @@ const fleet = [
       </section>
     </main>
 
-    <footer>
-      <div class="last">
-        <canvas id="last-ship" aria-hidden="true"></canvas>
+    <footer data-mood="dawn">
+      <div class="last" data-waterline>
         <h2>Give it one issue</h2>
         <div class="actions"><a class="button" href="#start">Get started</a><a href={repo}>View the source</a></div>
       </div>

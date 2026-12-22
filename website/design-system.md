@@ -6,7 +6,13 @@ Version 3.0 — March 2026
 > `src/landing/`) has its own direction, and the docs borrow its accent and heading face:
 >
 > - **Idea.** A pull request is the part above the waterline. The pipeline is a ship whose 16 sails
->   are the 16 stages, drawn by `src/landing/ship.ts`. Stage and template facts come from
+>   are the 16 stages. One ship sails the whole page in WebGL 2, from dawn through night and storm to
+>   morning: `model.ts` is its shape, `shaders.ts` and `sea.ts` draw it, `moods.ts` holds the light
+>   for each section, `voyage.ts` ties it to the scroll and `shots.ts` runs the attacks. A section
+>   joins in with `data-mood`; its waterline is the bottom of its `data-waterline` element.
+> - **Fallbacks.** Reduced motion and machines without a graphics card get still frames that change
+>   on scroll. Without WebGL 2 the section colours and `public/still.webp` stand in.
+> - **Facts.** Stage and template facts come from
 >   `templates/pipelines/*.json`, and the install command from the root `package.json`.
 > - **Colour.** Red lead `#ff5a2b`, deep sea `#06231f`, ink `#0d211d`, mist `#cfe4da`, white. Orange
 >   means "now" or "waits for you". No cyan and purple gradients.

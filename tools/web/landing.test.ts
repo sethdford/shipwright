@@ -1,7 +1,8 @@
 import { expect, test } from "bun:test";
 import { readFileSync } from "node:fs";
 import { join, resolve } from "node:path";
-import { SAIL_COUNT } from "../../website/src/landing/ship";
+import { ATTACKS } from "../../website/src/landing/attacks";
+import { SAIL_COUNT } from "../../website/src/landing/model";
 import { STAGES, TEMPLATES } from "../../website/src/landing/stages";
 
 const ROOT = resolve(import.meta.dir, "..", "..");
@@ -16,6 +17,10 @@ test("every template on the page only uses stages the ship can show", () => {
     expect(t.runs.filter((id) => !STAGES.includes(id))).toEqual([]);
     expect(t.waits.filter((id) => !t.runs.includes(id))).toEqual([]);
   }
+});
+
+test("each attack on the page has its own way of hitting the ship", () => {
+  expect(page.match(/^ {4}verdict: "/gm)).toHaveLength(ATTACKS.length);
 });
 
 // no-cdn.ts does not read .astro files, so the landing markup is checked here.
