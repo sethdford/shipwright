@@ -162,5 +162,11 @@ export const shippedOrWaiting: Rule = ({ issues, pulls }) => {
   ];
 };
 
+/** Every pull request tells the person about `text`. */
+export const namesInPull =
+  (text: string): Rule =>
+  ({ pulls }) =>
+    pulls.every((p) => p.body.includes(text)) ? [] : [`a pull request does not name "${text}"`];
+
 export const nothingMerged: Rule = ({ mainCommits }) =>
   mainCommits.length > 0 ? ["work reached main although it should not have"] : [];

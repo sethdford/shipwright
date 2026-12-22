@@ -61,6 +61,16 @@ describe("proof-attestation & 3-tier trust policy", () => {
     expect(lowMut.autoMergeAllowed).toBe(false);
   });
 
+  test("a change on top of failing tests waits for a person, also when it only changes docs", () => {
+    const { verification } = GREEN_RECEIPT;
+    const receipt = { ...GREEN_RECEIPT, verification: { ...verification, oldFailures: ["old"] } };
+    for (const filesChanged of [["src/a.ts"], ["docs/a.md"]]) {
+      const res = evaluateTrustTier({ filesChanged, linesChanged: 5, receipt, signed: true });
+      expect(res.autoMergeAllowed).toBe(false);
+      expect(res.reasons.join()).toContain("1 test(s) that already failed on the base branch");
+    }
+  });
+
   test("escalates to Tier 2 on security/workflow paths or failed verification", () => {
     const wf = evaluateTrustTier({
       filesChanged: [".github/workflows/ci.yml"],

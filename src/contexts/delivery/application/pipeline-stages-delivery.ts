@@ -7,44 +7,15 @@ import { stageModel } from "../domain/stage-settings";
 import { addUsage, agentFailed, alsoSpent, type StageUsage } from "../domain/stage-usage";
 import { budgetBlock } from "./pipeline-budget-gate";
 import { readWholeDiff } from "./pipeline-empty-build";
-import { runAcceptanceGate } from "./pipeline-stage-acceptance";
 import { resolveTeamPlan, type StageResult } from "./pipeline-stage-intake";
 import { runMergeStage } from "./pipeline-stage-merge";
 import { runDeployStage, runMonitorStage, runValidateStage } from "./pipeline-stage-postmerge";
 import { runPr, runProofStage } from "./pipeline-stage-pr";
 import { runStewardStage } from "./pipeline-stage-steward";
+import { runTest } from "./pipeline-stage-test";
 import { runCoreStage, type StageContext } from "./pipeline-stages";
-import { resolvePipelineTestCmd } from "./pipeline-test-cmd";
 
-// 30 min: real suites (this repo's bash suites take ~6 min) never fit the old 3 min.
-const TEST_TIMEOUT_MS = 1_800_000;
 const REVIEW_TIMEOUT_MS = 600_000;
-
-async function runTest(state: PipelineState, ctx: StageContext): Promise<StageResult> {
-  const cmd = await resolvePipelineTestCmd(state, ctx);
-  const artDir = `${ctx.repoRoot}/.claude/pipeline-artifacts`;
-  if (!cmd.trim()) {
-    const msg = "No test command configured or detected — refusing false-positive test pass";
-    await ctx.ports.artifacts.write(`${artDir}/test-results.log`, `${msg}\n`);
-    return err({ kind: "failed", message: msg });
-  }
-  const locked = await runAcceptanceGate(state, ctx);
-  if (!locked.ok) {
-    await ctx.ports.artifacts.write(`${artDir}/test-results.log`, `${locked.error.message}\n`);
-    return locked;
-  }
-  const res = await ctx.ports.commands.run(cmd, ctx.repoRoot, TEST_TIMEOUT_MS);
-  if (!res.ok) return res;
-  await ctx.ports.artifacts.write(`${artDir}/test-results.log`, `${res.value.tail}\n`);
-  await ctx.ports.artifacts.write(
-    `${artDir}/coverage-summary.json`,
-    JSON.stringify({ passed: res.value.passed, command: cmd, issue: state.issueNumber }),
-  );
-  if (!res.value.passed) {
-    return err({ kind: "failed", message: res.value.tail || `Test command failed: ${cmd}` });
-  }
-  return ok({ updates: { lastTestCommand: cmd, testsPassed: true } });
-}
 
 async function buildReviewData(state: PipelineState, ctx: StageContext): Promise<string> {
   const artDir = `${ctx.repoRoot}/.claude/pipeline-artifacts`;
