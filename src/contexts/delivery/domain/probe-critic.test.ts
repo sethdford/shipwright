@@ -21,7 +21,7 @@ describe("Probe-and-Resume Execution Critic domain (arXiv:2610.21088)", () => {
     expect(prompt).toContain("DISPOSABLE FORK");
     expect(prompt).toContain("PROBE_VERDICT_JSON:");
     expect(CRITIC_PROBE_TOOLS).toContain("Edit");
-    expect(CRITIC_PROBE_TOOLS).toContain("Bash(bun test *)");
+    expect(CRITIC_PROBE_TOOLS).toContain("Bash");
   });
 
   test("a missing marker names the critic's last words, so the failure can be diagnosed (#4566)", () => {

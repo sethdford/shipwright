@@ -127,6 +127,7 @@ async function runSingleCandidate(
   if (!cloneRes.ok) return cloneRes;
   const req = await buildLoopRequest(state, ctx, cloneRes.value, b);
   const built = await ctx.ports.loopRunner.runBuildLoop(req);
+  ctx.emit(`  Build loop ${built.ok ? "finished" : "failed"}; judging its patch`);
   if (!built.ok) {
     await ctx.ports.handoff.cleanup(cloneRes.value);
     return built;
@@ -219,6 +220,7 @@ async function buildOnLock(
     const msg = `build: ${state.goal}`;
     const applied = await ctx.ports.handoff.exportAndApply(ctx.repoRoot, baseRes.value, dir, msg);
     if (!applied.ok) return applied;
+    ctx.emit(`  Patch ${applied.value.applied ? "applied to the branch" : "was empty"}`);
     return finishBuild(applied.value.applied, picked.value.usage, state, ctx, locked.tests);
   } finally {
     await Promise.all(clones.map((d) => ctx.ports.handoff.cleanup(d)));

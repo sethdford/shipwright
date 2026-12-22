@@ -39,6 +39,7 @@ export interface ExtractedClaudeOutput {
   readonly outputTokens: number;
   readonly costUsd: number;
   readonly sessionId?: string;
+  readonly denied?: readonly string[];
 }
 
 interface RawClaudeRecord {
@@ -47,6 +48,7 @@ interface RawClaudeRecord {
   readonly content?: unknown;
   readonly total_cost_usd?: unknown;
   readonly session_id?: unknown;
+  readonly permission_denials?: unknown;
   readonly usage?: {
     readonly input_tokens?: unknown;
     readonly output_tokens?: unknown;
@@ -57,6 +59,15 @@ interface RawClaudeRecord {
 
 const toNum = (v: unknown): number =>
   typeof v === "number" && Number.isFinite(v) && v >= 0 ? v : 0;
+
+/** One line per refused tool call: the tool and the start of its command or path. */
+function deniedCalls(raw: unknown): readonly string[] {
+  if (!Array.isArray(raw)) return [];
+  return raw.map((d: { tool_name?: unknown; tool_input?: Record<string, unknown> } | null) => {
+    const what = d?.tool_input?.command ?? d?.tool_input?.file_path ?? "";
+    return `${d?.tool_name ?? "tool"}: ${what}`.replace(/\s+/g, " ").slice(0, 120);
+  });
+}
 
 function extractRecord(rec: RawClaudeRecord): ExtractedClaudeOutput {
   const text =
@@ -73,7 +84,9 @@ function extractRecord(rec: RawClaudeRecord): ExtractedClaudeOutput {
   const outputTokens = toNum(u?.output_tokens);
   const costUsd = toNum(rec.total_cost_usd);
   const sessionId = typeof rec.session_id === "string" ? rec.session_id : undefined;
-  return { text: text || "(no output)", inputTokens, outputTokens, costUsd, sessionId };
+  const denied = deniedCalls(rec.permission_denials);
+  const more = denied.length > 0 ? { denied } : {};
+  return { text: text || "(no output)", inputTokens, outputTokens, costUsd, sessionId, ...more };
 }
 
 function tryJson(raw: string): unknown {

@@ -20,9 +20,9 @@ import { err, ok, type Result } from "../../shared/kernel/result";
 import { type Collected, failure, ZERO_USAGE } from "./agent-failure";
 import {
   AGENT_DENIED_TOOLS,
-  AGENT_SANDBOX,
   AGENT_SETTING_SOURCES,
   AGENT_SETTINGS,
+  sandboxFor,
   scopeAllowedTools,
 } from "./agent-permissions";
 import { assertAgentOptions } from "./privilege-guard";
@@ -222,7 +222,7 @@ export class AgentSdkRunner implements AgentRunner {
       allowedTools: scopeAllowedTools(spec.allowedTools),
       disallowedTools: [...AGENT_DENIED_TOOLS],
       settings: AGENT_SETTINGS,
-      sandbox: AGENT_SANDBOX,
+      sandbox: sandboxFor(spec.allowedTools),
       strictMcpConfig: true,
       settingSources: [...AGENT_SETTING_SOURCES],
       ...(memory

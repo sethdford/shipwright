@@ -130,6 +130,8 @@ export interface PipelineState {
   readonly appProofStatus: "pass" | "fail" | "skipped";
   /** The steward saw the PR green (all checks passed, nothing left to answer); `merge` requires it. */
   readonly stewardDone?: boolean;
+  /** The stage a person approved with `pipeline approve`. `--skip-gates` never sets it. */
+  readonly approvedStage?: StageId;
   readonly inputTokens: number;
   readonly outputTokens: number;
   readonly costUsd: number;
@@ -143,6 +145,7 @@ export type PipelineEvent =
       readonly updates?: Partial<PipelineState>;
     }
   | { readonly type: "stage_failed"; readonly stage: StageId; readonly error: string }
+  | { readonly type: "stage_needs_approval"; readonly stage: StageId }
   | { readonly type: "signal_approved"; readonly stage: StageId }
   | { readonly type: "signal_cancelled"; readonly reason?: string };
 

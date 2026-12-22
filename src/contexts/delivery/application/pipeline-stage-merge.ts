@@ -1,0 +1,159 @@
+/**
+ * The pipeline's `merge` stage (ADR-0047). A PR merges without a person only when the steward saw it
+ * green, a fresh look agrees, and the proved rule `autoMergeAllowed` (ADR-0046) accepts evidence about
+ * exactly the commit that gets merged. Otherwise the PR stays open and the run waits for a person.
+ */
+import { idempotencyKey } from "../../../shared/kernel/durability";
+import type { AdapterError } from "../../../shared/kernel/ports";
+import { checkReceiptSeal } from "../../../shared/kernel/receipt-seal";
+import { err, ok, type Result } from "../../../shared/kernel/result";
+import type { PipelineState } from "../domain/pipeline-types";
+import {
+  evaluateTrustTier,
+  type TrustEvaluation,
+  type TrustEvaluationInput,
+} from "../domain/proof-attestation";
+import { MAX_DIFF_CHARS, type ProofReceipt } from "../domain/proof-receipt";
+import { EMPTY_HISTORY } from "../domain/steward-policy";
+import { STEWARD_MARK } from "../domain/steward-reviews";
+import { measureMutationScore } from "./pipeline-merge-mutation";
+import type { StageContext, StageOutcome } from "./pipeline-stage-intake";
+import { tryJsonObject } from "./pipeline-stage-pcc";
+import { inspect, prNumberFromUrl, stewardPorts } from "./pipeline-stage-steward";
+import { resolvePipelineTestCmd } from "./pipeline-stages";
+
+type Out = Result<StageOutcome, AdapterError>;
+
+export interface MergeVerdict {
+  readonly allowed: boolean;
+  readonly reasons: readonly string[];
+}
+
+const fail = (message: string): Out => err({ kind: "failed", message });
+const refuse = (...reasons: string[]): MergeVerdict => ({ allowed: false, reasons });
+
+/** The run's receipt for this commit, and whether a trusted key sealed exactly this content. */
+async function loadReceipt(
+  headSha: string,
+  ctx: StageContext,
+): Promise<{ readonly receipt: ProofReceipt; readonly signed: boolean } | null> {
+  const dir = `${ctx.repoRoot}/.claude/pipeline-artifacts`;
+  const [raw, sealRaw] = await Promise.all([
+    ctx.ports.artifacts.read(`${dir}/proof-receipt.json`),
+    ctx.ports.artifacts.read(`${dir}/receipt-seal.json`),
+  ]);
+  const receipt = tryJsonObject(raw.ok ? raw.value : undefined) as ProofReceipt | undefined;
+  if (!receipt?.verification || receipt.commitSha !== headSha) return null;
+  const { digests, ...body } = receipt;
+  const content = JSON.stringify({
+    ...body,
+    patchSha256: digests?.patchSha256,
+    testOutputSha256: digests?.testOutputSha256,
+  });
+  const digest = ctx.ports.intelligence?.sha256?.(content) ?? "";
+  const seal = tryJsonObject(sealRaw.ok ? sealRaw.value : undefined)?.seal;
+  const { receiptKeys } = ctx.ports;
+  const check = await checkReceiptSeal(receiptKeys, "pipeline-receipt", digest, seal);
+  return { receipt, signed: check.trusted };
+}
+
+async function loadScope(state: PipelineState, headSha: string, ctx: StageContext) {
+  const { git } = ctx.ports;
+  const head = await git.headSha(ctx.repoRoot);
+  if (!head.ok || head.value !== headSha) return null;
+  const [files, lines] = await Promise.all([
+    git.changedFiles?.(ctx.repoRoot, state.baseBranch),
+    git.changedLines?.(ctx.repoRoot, state.baseBranch),
+  ]);
+  return files && files.length > 0 && typeof lines === "number"
+    ? { filesChanged: files, linesChanged: lines }
+    : null;
+}
+
+const verdictOf = (t: TrustEvaluation): MergeVerdict => ({
+  allowed: t.autoMergeAllowed,
+  reasons: t.reasons,
+});
+
+/** Asks the proved rule. Mutation tests are slow, so they run only when nothing else says no. */
+export async function judgeMerge(
+  state: PipelineState,
+  headSha: string,
+  ctx: StageContext,
+): Promise<MergeVerdict> {
+  const scope = await loadScope(state, headSha, ctx);
+  if (!scope) return refuse("the size of the change at the PR's current commit is unknown");
+  const diff = (await ctx.ports.git.diffText?.(ctx.repoRoot, state.baseBranch)) ?? "";
+  if (!diff || diff.length >= MAX_DIFF_CHARS) return refuse("the change was not checked in full");
+  const loaded = await loadReceipt(headSha, ctx);
+  if (!loaded) return refuse("there is no proof receipt for the PR's current commit");
+  const { mutation: _claimed, ...receipt } = loaded.receipt;
+  const input: TrustEvaluationInput = { ...scope, receipt, signed: loaded.signed };
+  const first = evaluateTrustTier(input);
+  if (first.autoMergeAllowed) return verdictOf(first);
+  const perfect = { scorePct: 100, killed: 1, survived: 0, total: 1, verdict: "pass" as const };
+  const best = evaluateTrustTier({ ...input, receipt: { ...receipt, mutation: perfect } });
+  if (!best.autoMergeAllowed) return verdictOf(best);
+  const { filesChanged } = scope;
+  const testCmd = await resolvePipelineTestCmd(state, ctx);
+  const { summary, note } = await measureMutationScore(headSha, filesChanged, diff, testCmd, ctx);
+  if (!summary) return refuse(`there is no mutation score: ${note}`);
+  const last = evaluateTrustTier({ ...input, receipt: { ...receipt, mutation: summary } });
+  if (last.autoMergeAllowed) return verdictOf(last);
+  return refuse(...last.reasons, ...(note ? [note] : []));
+}
+
+/** The comment that tells a person why the PR waits. File names come from the change: inert text. */
+export function waitingComment(headSha: string, reasons: readonly string[]): string {
+  const inert = (s: string) => s.replace(/[`\r\n]/g, " ").slice(0, 300);
+  return [
+    "**Waiting for a person to merge.** The checks are green, but Shipwright does not merge this change by itself:",
+    "",
+    "```text",
+    ...reasons.slice(0, 10).map((r) => `- ${inert(r)}`),
+    "```",
+    "",
+    `Commit: ${headSha}. To go ahead, merge this pull request. Or run \`shipwright pipeline approve merge\` and then \`shipwright pipeline resume\` in the checkout where the run started.`,
+    `${STEWARD_MARK} merge-wait -->`,
+  ].join("\n");
+}
+
+async function waitForPerson(
+  state: PipelineState,
+  pr: number,
+  headSha: string,
+  reasons: readonly string[],
+  ctx: StageContext,
+): Promise<Out> {
+  ctx.emit(`  PR #${pr} is green and waits for a person:`);
+  for (const r of reasons) ctx.emit(`    ${r}`);
+  const key = idempotencyKey("pipeline", state.runId, "merge-wait", String(pr), headSha);
+  const body = waitingComment(headSha, reasons);
+  const said = await ctx.ports.githubWriter.commentOnIssue(ctx.fence, key, pr, body);
+  if (!said.ok) ctx.emit(`  Could not comment on the PR: ${said.error.message}`);
+  return ok({ needsApproval: true });
+}
+
+export async function runMergeStage(state: PipelineState, ctx: StageContext): Promise<Out> {
+  if (ctx.opts.noGithub) return ok({});
+  const ports = stewardPorts(ctx);
+  const merge = ctx.ports.githubWriter.mergePullRequestSquash;
+  if (!ports || !merge) return fail("merge: GitHub merge ports unavailable");
+  if (!state.stewardDone) return fail("merge: the steward has not seen this PR green");
+  const pr = prNumberFromUrl(state.prUrl);
+  if (pr === null) return fail(`merge: no PR number in "${state.prUrl}"`);
+  const report = await inspect(ports, pr, EMPTY_HISTORY, !ctx.opts.ciMode);
+  if (!report.ok) return report;
+  if (report.value.state === "merged") return ok({});
+  const { decision, headSha } = report.value;
+  if (decision.action !== "done") return fail(`merge: PR #${pr} is not green (${decision.reason})`);
+  if (state.approvedStage !== "merge") {
+    const verdict = await judgeMerge(state, headSha, ctx);
+    if (!verdict.allowed) return waitForPerson(state, pr, headSha, verdict.reasons, ctx);
+  }
+  const key = idempotencyKey("pipeline", state.runId, "merge", String(pr), headSha);
+  const merged = await merge.call(ctx.ports.githubWriter, ctx.fence, key, pr, headSha);
+  if (!merged.ok) return merged;
+  ctx.emit(`  ✓ Merged PR #${pr}`);
+  return ok({});
+}

@@ -35,7 +35,7 @@ intake gate ─► router ─► … plan (+ repo model) … ─► build (+ gov
 | **audit**             | Additional checks such as secret scanning, file permissions, and coverage delta                                                                                                                                |
 | **pr**                | Prove the app runs (when it can be started), write the receipt, apply the v12 assurance gate, then open a GitHub PR with labels and reviewers                                                                         |
 | **steward**           | Watch the PR, fix failing CI checks, and answer review comments (see [PR steward](https://github.com/sethdford/shipwright/blob/main/docs/adr/0017-pr-steward.md)) |
-| **merge**             | Squash-merge the PR, with an optional CI wait                                                                                                                                                                  |
+| **merge**             | Squash-merge the green PR when the proved auto-merge rule allows it. Otherwise [wait for you](#when-a-merge-waits-for-you) |
 | **deploy**            | Deploy to staging or production (if configured)                                                                                                                                                                |
 | **validate**          | Runs `--test-cmd`, or the command the test stage used or detects. Fails when there is no command to run                                                                                                        |
 | **monitor**           | Judges `canary-telemetry.json` (see [Monitoring a deploy](#monitoring-a-deploy)). Fails on a breach                                                                                                         |
@@ -178,6 +178,23 @@ shipwright pipeline abort
 `resume` switches to the pipeline's branch, keeps the stages that finished, and runs the first failed or interrupted stage again along with everything after it. If a deploy was interrupted, the deploy command runs again, so make it safe to repeat.
 
 A build that changes nothing fails when the branch has no changes against the base. It never opens an empty pull request.
+
+## When a merge waits for you
+
+`merge` first needs a green pull request with its review comments handled. Then it asks the [formally verified auto-merge rule](/shipwright/guides/formal-verification/), which allows a merge without a person only when:
+
+- the change has at most 150 lines in 6 files, and touches no high-risk path such as auth, workflows or migrations
+- the tests, the diff audit and the review passed, with a sealed receipt for exactly this commit
+- the tests catch at least 80% of up to 20 small wrong versions of the change (not needed for docs and tests)
+
+Otherwise the pull request stays open with a comment that says why. Merge it on GitHub, or approve it from the checkout where the run started:
+
+```bash
+shipwright pipeline approve merge
+shipwright pipeline resume
+```
+
+`--skip-gates` does not skip this. These changes always wait: shell scripts and other files without mutation support, projects whose tests don't run in a fresh clone, and pull requests that the steward had to fix. See [ADR-0047](https://github.com/sethdford/shipwright/blob/main/docs/adr/0047-merge-follows-the-proved-rule.md).
 
 ## Monitoring a deploy
 

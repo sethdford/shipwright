@@ -26,6 +26,8 @@ export interface StageOutcome {
   readonly inputTokens?: number;
   readonly outputTokens?: number;
   readonly costUsd?: number;
+  /** The stage did its checks and stops for a person: the run waits for `pipeline approve <stage>`. */
+  readonly needsApproval?: boolean;
 }
 
 const parseLabels = (raw: string): string[] =>

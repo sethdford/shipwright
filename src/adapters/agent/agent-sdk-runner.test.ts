@@ -243,7 +243,10 @@ describe("runTask", () => {
     if (!r.ok) throw new Error(r.error.message);
     const options = (captured[0] as Captured).options;
     expect(options.settings).toEqual(AGENT_SETTINGS);
-    expect(options.sandbox).toEqual(AGENT_SANDBOX);
+    expect(options.sandbox).toMatchObject({
+      ...AGENT_SANDBOX,
+      autoAllowBashIfSandboxed: expect.any(Boolean),
+    });
     expect((options.sandbox as { failIfUnavailable: boolean }).failIfUnavailable).toBe(true);
   });
 

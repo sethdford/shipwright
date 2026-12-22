@@ -6,9 +6,10 @@ import { auditDiffIntegrity, parseReviewVerdict } from "../domain/proof-receipt"
 import { budgetBlock } from "./pipeline-budget-gate";
 import { runAcceptanceGate } from "./pipeline-stage-acceptance";
 import { resolveTeamPlan } from "./pipeline-stage-intake";
+import { runMergeStage } from "./pipeline-stage-merge";
 import { runDeployStage, runMonitorStage, runValidateStage } from "./pipeline-stage-postmerge";
 import { runPr, runProofStage } from "./pipeline-stage-pr";
-import { runMergeStage, runStewardStage } from "./pipeline-stage-steward";
+import { runStewardStage } from "./pipeline-stage-steward";
 import {
   resolvePipelineTestCmd,
   runCoreStage,

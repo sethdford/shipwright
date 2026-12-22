@@ -111,7 +111,7 @@ export class BunProcessRunner implements ProcessRunner {
     let spawned: ReturnType<BunProcessRunner["spawn"]> | undefined;
     try {
       spawned = await this.spawnWithRetry(request);
-      return await this.awaitSpawned(spawned, request.timeoutMs, request.onOutput);
+      return await this.awaitSpawned(spawned, request);
     } catch (error) {
       if (!isTransientSpawnEbadf(error)) throw error;
       if (spawned && !spawned.hasExited()) {
@@ -124,8 +124,7 @@ export class BunProcessRunner implements ProcessRunner {
 
   private async awaitSpawned(
     spawned: ReturnType<BunProcessRunner["spawn"]>,
-    timeoutMs: number | undefined,
-    onOutput?: (chunk: string) => void,
+    request: ProcessRequest,
   ): Promise<ProcessResult> {
     const { proc, exited, hasExited } = spawned;
     const { pid, stdout: outStream, stderr: errStream } = proc;
@@ -133,27 +132,27 @@ export class BunProcessRunner implements ProcessRunner {
     allActivePids.add(pid);
     const timers: ReturnType<typeof setTimeout>[] = [];
     let timedOut = false;
+    let aborted = false;
+    const stop = (why: "timeout" | "abort") => {
+      if (hasExited()) return;
+      if (why === "timeout") timedOut = true;
+      else aborted = true;
+      this.terminate(pid, timers);
+    };
+    const onAbort = () => stop("abort");
+    request.abort?.addEventListener("abort", onAbort, { once: true });
     try {
-      if (timeoutMs !== undefined) {
-        timers.push(
-          setTimeout(() => {
-            if (hasExited()) return;
-            timedOut = true;
-            this.terminate(pid, timers);
-          }, timeoutMs),
-        );
+      if (request.abort?.aborted) stop("abort");
+      if (request.timeoutMs !== undefined) {
+        timers.push(setTimeout(() => stop("timeout"), request.timeoutMs));
       }
-      const [stdout, stderr, exitCode] = await this.collect(
-        exited,
-        outStream,
-        errStream,
-        timers,
-        onOutput,
-      );
+      const collected = this.collect(exited, outStream, errStream, timers, request.onOutput);
+      const [stdout, stderr, exitCode] = await collected;
       return { exitCode, stdout, stderr, timedOut };
     } finally {
+      request.abort?.removeEventListener("abort", onAbort);
       // The leader may have exited on SIGTERM while a grandchild ignored it: don't leave it behind.
-      if (timedOut || this.reapGroup) killGroup(pid, "SIGKILL");
+      if (timedOut || aborted || this.reapGroup) killGroup(pid, "SIGKILL");
       for (const timer of timers) clearTimeout(timer);
       this.active.delete(pid);
       allActivePids.delete(pid);

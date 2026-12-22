@@ -1,0 +1,278 @@
+import { describe, expect, test } from "bun:test";
+import { createHash } from "node:crypto";
+import { err, ok } from "../../../shared/kernel/result";
+import { createInMemoryDurability } from "../../../testing/in-memory-durability";
+import type { PipelineState } from "../domain/pipeline-types";
+import { MAX_DIFF_CHARS } from "../domain/proof-receipt";
+import type { StageContext } from "./pipeline-stage-intake";
+import { runMergeStage, waitingComment } from "./pipeline-stage-merge";
+
+const SHA = "a".repeat(40);
+const ART = "/repo/.claude/pipeline-artifacts";
+const sha256 = (t: string) => createHash("sha256").update(t).digest("hex");
+const SOURCE = "export function allowed(a: number, b: number) {\n  return a > b && b === 1;\n}\n";
+const DIFF = `diff --git a/src/a.ts b/src/a.ts
+--- a/src/a.ts
++++ b/src/a.ts
+@@ -1,3 +1,3 @@
+ export function allowed(a: number, b: number) {
+-  return true;
++  return a > b && b === 1;
+ }
+`;
+
+interface World {
+  files: string[] | null;
+  lines: number | null;
+  diff: string;
+  head: string;
+  conclusion: string;
+  prState: "open" | "merged";
+  /** Does the test suite pass on this source text? */
+  passes: (source: string) => boolean;
+  receipt: Record<string, unknown>;
+  tamper: Record<string, unknown>;
+  sealed: boolean;
+  commentFails: boolean;
+}
+
+const GOOD: World = {
+  files: ["src/a.ts"],
+  lines: 2,
+  diff: DIFF,
+  head: SHA,
+  conclusion: "success",
+  prState: "open",
+  passes: (source) => source === SOURCE,
+  receipt: {},
+  tamper: {},
+  sealed: true,
+  commentFails: false,
+};
+
+function writeEvidence(w: World, store: Map<string, string>) {
+  const base = {
+    schema: 1,
+    commitSha: SHA,
+    verification: {
+      testsPassed: true,
+      diffAuditPassed: true,
+      reviewApproved: true,
+      appProofStatus: "skipped",
+      diffBlocking: [],
+    },
+    mergeRisk: { probability: 0.1, verdict: "pass", model: "m", drivers: [] },
+    ...w.receipt,
+  };
+  const parts = { patchSha256: sha256("p"), testOutputSha256: sha256("t") };
+  const receiptSha256 = sha256(JSON.stringify({ ...base, ...parts }));
+  const receipt = { ...base, digests: { ...parts, receiptSha256 }, ...w.tamper };
+  store.set(`${ART}/proof-receipt.json`, JSON.stringify(receipt));
+  const seal = {
+    schema: "receipt-seal-v1",
+    keyId: "c".repeat(64),
+    ed25519Base64: `signed:${receiptSha256}`,
+  };
+  if (w.sealed) store.set(`${ART}/receipt-seal.json`, JSON.stringify({ receiptSha256, seal }));
+}
+
+function fakeSteward(w: World) {
+  return {
+    reader: {
+      self: async () => ok("shipwright[bot]"),
+      pull: async (n: number) =>
+        ok({
+          number: n,
+          state: w.prState,
+          headSha: SHA,
+          baseSha: "b".repeat(40),
+          headRef: "x",
+          crossRepository: false,
+        }),
+      checkRuns: async () =>
+        ok([{ name: "test", status: "completed", conclusion: w.conclusion, jobId: 1 }]),
+      permission: async () => ok("read"),
+      jobLog: async () => ok(""),
+      comments: async () => ok([]),
+    },
+    writer: {},
+    change: {},
+    queue: createInMemoryDurability(() => 0).queue,
+  };
+}
+
+function world(over: Partial<World> = {}) {
+  const w = { ...GOOD, ...over };
+  const store = new Map<string, string>([["/clone/src/a.ts", SOURCE]]);
+  writeEvidence(w, store);
+  const seen = {
+    merged: [] as unknown[][],
+    comments: [] as string[],
+    runs: 0,
+    cleaned: 0,
+  };
+  const ports = {
+    steward: fakeSteward(w),
+    now: () => 1_700_000_000_000,
+    sleep: async () => {},
+    intelligence: { sha256 },
+    receiptKeys: {
+      check: async (_k: string, digest: string, seal: { ed25519Base64: string }) => ({
+        trusted: seal.ed25519Base64 === `signed:${digest}`,
+        reason: "",
+      }),
+    },
+    artifacts: {
+      read: async (p: string) =>
+        store.has(p) ? ok(store.get(p) ?? "") : err({ kind: "not_found", message: p }),
+      write: async (p: string, c: string) => {
+        store.set(p, c);
+        return ok(undefined);
+      },
+    },
+    git: {
+      headSha: async () => ok(w.head),
+      changedFiles: async () => w.files,
+      changedLines: async () => w.lines,
+      diffText: async () => w.diff,
+      detectTestCmd: async () => "bun test",
+    },
+    handoff: {
+      prepare: async () => ok("/clone"),
+      cleanup: async () => {
+        seen.cleaned++;
+      },
+    },
+    commands: {
+      run: async () => {
+        seen.runs++;
+        return ok({ passed: w.passes(store.get("/clone/src/a.ts") ?? ""), tail: "" });
+      },
+    },
+    githubWriter: {
+      mergePullRequestSquash: async (_f: unknown, _k: unknown, pr: number, head?: string) => {
+        seen.merged.push([pr, head]);
+        return ok("done");
+      },
+      commentOnIssue: async (_f: unknown, _k: unknown, _n: number, body: string) => {
+        seen.comments.push(body);
+        return w.commentFails ? err({ kind: "failed", message: "no" }) : ok("done");
+      },
+    },
+  };
+  const ctx = {
+    repoRoot: "/repo",
+    opts: { noGithub: false, ciMode: true, model: "opus" },
+    fence: { workId: "w", epoch: 1 },
+    ports,
+    emit: () => {},
+  } as unknown as StageContext;
+  return { ctx, seen, store };
+}
+
+const state = (over: Partial<PipelineState> = {}) =>
+  ({
+    runId: "run-1",
+    prUrl: "https://github.com/o/r/pull/42",
+    baseBranch: "main",
+    templateDefaults: {},
+    stewardDone: true,
+    ...over,
+  }) as PipelineState;
+
+/** Runs the stage and expects it to leave the PR open for a person, with this reason. */
+async function expectWait(over: Partial<World>, reason: string) {
+  const { ctx, seen } = world(over);
+  const r = await runMergeStage(state(), ctx);
+  expect(r.ok && r.value.needsApproval).toBe(true);
+  expect(seen.merged).toEqual([]);
+  expect(seen.comments).toHaveLength(1);
+  expect(seen.comments[0]).toContain(reason);
+  return seen;
+}
+
+describe("pipeline merge stage follows the proved merge rule", () => {
+  test("merges the checked commit when the evidence passes, and restores the clone", async () => {
+    const { ctx, seen, store } = world();
+    const r = await runMergeStage(state(), ctx);
+    expect(r.ok && !r.value.needsApproval).toBe(true);
+    expect(seen.merged).toEqual([[42, SHA]]);
+    expect(seen.comments).toEqual([]);
+    expect(seen.runs).toBeGreaterThan(1);
+    expect(seen.cleaned).toBe(1);
+    expect(store.get("/clone/src/a.ts")).toBe(SOURCE);
+  });
+
+  test("docs and tests need no mutation score", async () => {
+    const { ctx, seen } = world({ files: ["docs/a.md"] });
+    expect((await runMergeStage(state(), ctx)).ok).toBe(true);
+    expect(seen.merged).toHaveLength(1);
+    expect(seen.runs).toBe(0);
+  });
+
+  test("waits when the tests miss wrong versions of the change", async () => {
+    const seen = await expectWait(
+      { passes: () => true },
+      "tests miss a wrong version of src/a.ts:2",
+    );
+    expect(seen.cleaned).toBe(1);
+  });
+
+  test("waits, without slow checks, when the rule refuses for another reason", async () => {
+    expect((await expectWait({ lines: 151 }, "151")).runs).toBe(0);
+    const review = { testsPassed: true, diffAuditPassed: true, reviewApproved: false };
+    expect((await expectWait({ receipt: { verification: review } }, "review")).runs).toBe(0);
+    expect((await expectWait({ files: [".github/workflows/ci.yml"] }, "")).runs).toBe(0);
+  });
+
+  test("a mutation score written into the receipt does not count", async () => {
+    const mutation = { scorePct: 100, killed: 9, survived: 0, total: 9, verdict: "pass" };
+    await expectWait({ receipt: { mutation }, passes: () => true }, "tests miss");
+  });
+
+  test("waits when evidence is missing, stale, unsealed or changed", async () => {
+    await expectWait({ files: null }, "size of the change");
+    await expectWait({ lines: null }, "size of the change");
+    await expectWait({ head: "d".repeat(40) }, "size of the change");
+    await expectWait({ receipt: { commitSha: "d".repeat(40) } }, "no proof receipt");
+    await expectWait({ diff: "x".repeat(MAX_DIFF_CHARS) }, "not checked in full");
+    expect((await expectWait({ sealed: false }, "")).runs).toBe(0);
+    expect((await expectWait({ tamper: { branch: "other" } }, "")).runs).toBe(0);
+  });
+
+  test("waits when the change can't be measured", async () => {
+    await expectWait({ passes: () => false }, "do not pass in a fresh copy");
+    await expectWait({ files: ["src/a.ts", "run.sh"] }, "do not cover run.sh");
+    await expectWait({ diff: `${DIFF}new file mode 120000\n` }, "symlink");
+    await expectWait({ diff: "no hunks" }, "no line of the change");
+  });
+
+  test("a person's approval merges a green PR the rule refuses, never a red one", async () => {
+    const approved = state({ approvedStage: "merge" });
+    const a = world({ lines: 5000 });
+    expect((await runMergeStage(approved, a.ctx)).ok).toBe(true);
+    expect(a.seen.merged).toEqual([[42, SHA]]);
+    const red = world({ conclusion: "failure" });
+    expect((await runMergeStage(approved, red.ctx)).ok).toBe(false);
+    expect(red.seen.merged).toEqual([]);
+    const other = world({ lines: 5000 });
+    const r = await runMergeStage(state({ approvedStage: "plan" }), other.ctx);
+    expect(r.ok && r.value.needsApproval).toBe(true);
+  });
+
+  test("refuses a PR the steward did not see green; accepts one a person merged", async () => {
+    const { ctx, seen } = world();
+    expect((await runMergeStage(state({ stewardDone: false }), ctx)).ok).toBe(false);
+    const done = world({ prState: "merged" });
+    const r = await runMergeStage(state(), done.ctx);
+    expect(r.ok && !r.value.needsApproval).toBe(true);
+    expect(seen.merged.length + done.seen.merged.length).toBe(0);
+  });
+
+  test("still waits when the comment can't be posted; reasons can't break out of the block", async () => {
+    await expectWait({ lines: 151, commentFails: true }, "151");
+    const body = waitingComment(SHA, ["bad ```\n@everyone"]);
+    expect(body.match(/```/g)).toHaveLength(2);
+    expect(body).toContain("<!-- shipwright-steward");
+  });
+});

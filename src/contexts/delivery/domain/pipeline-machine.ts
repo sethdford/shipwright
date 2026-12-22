@@ -53,20 +53,30 @@ function findNextStage(state: PipelineState): StageDefinition | undefined {
   });
 }
 
+function waitForPerson(
+  curr: PipelineState,
+  stage: StageId,
+  effects: readonly PipelineEffect[],
+): DecideOutcome {
+  const state: PipelineState = {
+    ...curr,
+    status: "waiting_approval",
+    currentStage: stage,
+    stageStatuses: { ...curr.stageStatuses, [stage]: "waiting_approval" },
+  };
+  return {
+    state,
+    effects: [...effects, { type: "await_signal", stage, signalName: `approve:${stage}` }],
+  };
+}
+
 function enterStage(
   curr: PipelineState,
   next: StageDefinition,
   effects: PipelineEffect[],
 ): DecideOutcome {
   if (next.gate === "approve" && !curr.skipGates) {
-    const waiting: PipelineState = {
-      ...curr,
-      status: "waiting_approval",
-      currentStage: next.id,
-      stageStatuses: { ...curr.stageStatuses, [next.id]: "waiting_approval" },
-    };
-    effects.push({ type: "await_signal", stage: next.id, signalName: `approve:${next.id}` });
-    return { state: waiting, effects };
+    return waitForPerson(curr, next.id, effects);
   }
   const running: PipelineState = {
     ...curr,
@@ -140,10 +150,13 @@ export function decide(state: PipelineState, event: PipelineEvent): DecideOutcom
         state: { ...state, status: "aborted", lastError: event.reason ?? "aborted" },
         effects: [{ type: "finish", status: "aborted" }],
       };
+    case "stage_needs_approval":
+      return waitForPerson(state, event.stage, []);
     case "signal_approved":
       return {
         state: {
           ...state,
+          approvedStage: event.stage,
           status: "running",
           currentStage: event.stage,
           stageStatuses: { ...state.stageStatuses, [event.stage]: "running" },

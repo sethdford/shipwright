@@ -6,6 +6,9 @@ import type { TeamPlan } from "./team-planner";
  * independent evaluator verdict parser, and PR ProofReceipt renderer (F1: no I/O).
  */
 
+/** The pipeline reads at most this much of a diff, so a diff this long was not checked in full. */
+export const MAX_DIFF_CHARS = 32_000;
+
 export interface DiffIntegrityReport {
   readonly passed: boolean;
   readonly blocking: readonly string[];

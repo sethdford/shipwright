@@ -4,9 +4,10 @@ import type { AgentRunner } from "../../../shared/kernel/ports";
 import { err, ok } from "../../../shared/kernel/result";
 import { createInMemoryDurability } from "../../../testing/in-memory-durability";
 import { parseLoopArgs } from "../domain/loop-args";
+import { extractClaudeOutput } from "../domain/loop-convergence";
 import type { LoopGitPort, LoopPorts, TextArtifactStore } from "../loop-ports";
 import { runLoop } from "./loop";
-import { agentLine } from "./loop-iteration";
+import { agentLine, deniedLines } from "./loop-iteration";
 
 function makeStore(initial: Record<string, string> = {}): {
   store: TextArtifactStore;
@@ -186,6 +187,20 @@ describe("runLoop (durable)", () => {
       "  Agent: error — reached max turns",
     );
     expect(agentLine({ exitCode: 1, outputText: "" })).toBe("  Agent: error — (no output)");
+  });
+
+  test("names the commands the agent policy refused (#4566)", () => {
+    const permission_denials = [
+      { tool_name: "Bash", tool_input: { command: "git status;\n echo $?" } },
+      { tool_name: "Edit", tool_input: { file_path: ".github/x.yml" } },
+    ];
+    const raw = JSON.stringify({ type: "result", result: "ok", permission_denials });
+    expect(deniedLines(extractClaudeOutput(raw).denied)).toEqual([
+      "  Refused by the agent policy: 2 call(s)",
+      "    Bash: git status; echo $?",
+      "    Edit: .github/x.yml",
+    ]);
+    expect(deniedLines(extractClaudeOutput('{"result":"ok"}').denied)).toEqual([]);
   });
 
   test("ends as already_done, not stuck, when the goal is met with no change (#9060)", async () => {

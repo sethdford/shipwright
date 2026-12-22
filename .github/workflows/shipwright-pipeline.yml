@@ -934,8 +934,12 @@ jobs:
 
           if [[ "$EXIT_CODE" == "0" ]]; then
             # --- Success comment ---
+            HEADLINE="✅ **Pipeline Completed Successfully**"
+            if [[ "$STATE_STATUS" == "waiting_approval" ]]; then
+              HEADLINE="⏸ **Waiting for a person** at stage \`${LAST_STAGE:-unknown}\`. If that is \`merge\`, the pull request says why."
+            fi
             gh issue comment "$ISSUE_NUMBER" --body "$(cat <<EOF
-          ✅ **Pipeline Completed Successfully**
+          ${HEADLINE}
 
           ${STAGE_TIMELINE}
 

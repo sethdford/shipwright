@@ -172,6 +172,7 @@ export * from "./domain/proof-attestation";
 export {
   auditDiffIntegrity,
   type DiffIntegrityReport,
+  MAX_DIFF_CHARS,
   type PrBodyProofInput,
   type ProofReceipt,
   type ProofV6Governance,

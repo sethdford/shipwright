@@ -169,6 +169,17 @@ export const AGENT_SANDBOX: SdkSandbox = {
   },
 };
 
+/**
+ * The sandbox for one call. A caller that lists plain `Bash` gets every command the deny list does not
+ * name, held by the sandbox: no network, writes only to the workspace, protected paths read-only.
+ * Matching allowed spellings instead refused `bash x-test.sh; echo $?`, `cd scripts` and multi-line
+ * commit messages, while a test script the agent wrote could already run any program (#4566).
+ */
+export const sandboxFor = (allowedTools: readonly string[]): SdkSandbox => ({
+  ...AGENT_SANDBOX,
+  autoAllowBashIfSandboxed: allowedTools.includes("Bash"),
+});
+
 /** The inline settings the runner sends: hooks off, and the permissions block. */
 export const AGENT_SETTINGS: SdkSettings = {
   disableAllHooks: true,
