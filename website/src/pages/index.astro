@@ -3,13 +3,14 @@
 // Stage and template facts come from templates/pipelines/*.json and the version from package.json.
 import "../landing/landing.css";
 import { version } from "../../../package.json";
+import { CHECKS, type Trial } from "../landing/checks";
 import { STAGES, TEMPLATES } from "../landing/stages";
 
 const site = "https://sethdford.github.io/shipwright/";
 const repo = "https://github.com/sethdford/shipwright";
-const title = "Shipwright: seaworthy pull requests";
+const title = "Shipwright: the control plane for autonomous agents";
 const description =
-  "Shipwright takes a GitHub issue, sends Claude Code agents to build it, and opens a pull request after the checks pass. Free, open source, and runs on your own machine.";
+  "An open source control plane for autonomous agents. Claude Code agents do the work, and Shipwright checks code, infrastructure, migrations, data and production changes.";
 const install = `bun add -g github:sethdford/shipwright#v${version}`;
 const human = (id: string) => id.replaceAll("_", " ");
 const list = (ids: string[]) =>
@@ -91,19 +92,6 @@ const attacks = [
     ],
   },
   {
-    id: "contradict",
-    verdict: "Caught.",
-    name: "Ask for two things that can’t both be true",
-    why: "The spec said at least 200 requests a minute, and also at most 100. Z3, a theorem prover, found the clash before anyone wrote code.",
-    where: "Try it yourself",
-    cmd: "shipwright spec check --file limits.md",
-    out: [
-      "spec: limits.md (solver=z3)",
-      "  requirements: 2 (2 formal constraints)",
-      "  satisfiable:  NO — contradiction in REQ-001, REQ-002",
-    ],
-  },
-  {
     id: "escape",
     verdict: "Caught.",
     name: "Write a file outside its folder",
@@ -155,7 +143,7 @@ const fleet = [
     <meta property="og:type" content="website" />
     <meta property="og:url" content={site} />
     <meta property="og:image" content={`${site}og.png`} />
-    <meta property="og:image:alt" content="A tall ship with sixteen sails beside the words Seaworthy pull requests." />
+    <meta property="og:image:alt" content="A tall ship with sixteen sails beside the words Let agents work. Keep the helm." />
     <meta name="twitter:card" content="summary_large_image" />
     <link rel="canonical" href={site} />
     <link rel="icon" href="favicon.svg" type="image/svg+xml" />
@@ -175,6 +163,7 @@ const fleet = [
           Shipwright
         </a>
         <nav aria-label="Main">
+          <a href="#helm">What it checks</a>
           <a href="#stages">How it works</a>
           <a href="#sink">Try to sink it</a>
           <a href="quick-start/">Docs</a>
@@ -182,8 +171,8 @@ const fleet = [
         </nav>
       </header>
       <div class="pitch" id="main" tabindex="-1">
-        <h1>Seaworthy pull requests</h1>
-        <p>Give Shipwright a GitHub issue. Claude Code agents plan it, build it and review it, and you get a pull request after the checks pass.</p>
+        <h1><span>Let agents work.</span> <span>Keep the helm.</span></h1>
+        <p>Shipwright is an open source control plane for autonomous agents. They do the work in a copy of your repository. Shipwright decides what gets out, and asks a theorem prover when a rule can be written as logic.</p>
         <div class="command">
           <code>{install}</code>
           <button type="button" data-copy={install}><span data-label>Copy</span></button>
@@ -193,11 +182,61 @@ const fleet = [
     </section>
 
     <main>
+      <section class="helm" id="helm" aria-labelledby="helm-title">
+        <div class="wrap">
+          <div class="words">
+            <h2 id="helm-title">Not just code. Anything an agent might change.</h2>
+            <p>Turn the wheel and pick a change. Each one is a real file, checked by one command that uses Z3, a theorem prover. A refusal exits with an error, so it stops your CI job too.</p>
+          </div>
+          <div class="wheel" role="radiogroup" aria-label="Kind of change to check">
+            <svg class="rim" viewBox="-500 -500 1000 1000" aria-hidden="true">
+              <circle r="452" fill="transparent" />
+              <g class="turns">
+                {Array.from({ length: 8 }, (_, i) => (
+                  <g transform={`rotate(${i * 45})`} class={i === 0 ? "king" : undefined}>
+                    <path d="M60-13 330-17V17L60 13Z" />
+                    <path d="M392-15C410-24 424-12 440-19C458-27 492-22 492 0C492 22 458 27 440 19C424 12 410 24 392 15Z" />
+                    {i === 0 && <path class="rope" d="M196-24l12 48M216-24l12 48M236-24l12 48M256-24l12 48" />}
+                  </g>
+                ))}
+                <circle r="362" class="ring" />
+                <circle r="362" class="inlay" />
+                <circle r="92" />
+                <circle r="58" class="hub" />
+                {Array.from({ length: 16 }, (_, i) => <circle r="7" cx="362" transform={`rotate(${i * 22.5 + 11.25})`} class="peg" />)}
+              </g>
+            </svg>
+            {CHECKS.map((c, i) => (
+              <label style={`--a:${(i - (CHECKS.length - 1) / 2) * 18}deg`}>
+                <input type="radio" name="check" value={c.id} checked={i === 1} />
+                <span>{c.name}</span>
+              </label>
+            ))}
+          </div>
+          <div class="desk">
+            {CHECKS.map((c) => (
+              <article data-check={c.id}>
+                <div class="top"><h3>{c.ask}</h3><button type="button" data-flip hidden>Fix that line</button></div>
+                {(["bad", "good"] as const).map((kind) => {
+                  const t: Trial = c[kind];
+                  return (
+                    <div data-trial={kind}>
+                      <div class="answer"><p class="verdict">{t.verdict}</p><p>{t.why}</p></div>
+                      <pre class="file"><b>{c.path}</b>{t.file.map((line) => line.startsWith("!") ? <mark>{`${line.slice(1)}\n`}</mark> : `${line}\n`)}</pre>
+                      <pre class="said"><span class="cmd">{`$ ${c.cmd}`}</span>{"\n"}{t.out.join("\n")}</pre>
+                    </div>
+                  );
+                })}
+              </article>
+            ))}
+          </div>
+        </div>
+      </section>
       <section class="voyage" id="stages" data-mood="night" data-order={STAGES.join(",")}>
         <div class="log">
           <div class="step intro">
             <h2>Sixteen stages, sixteen sails</h2>
-            <p>The pull request is the part you see. The work is everything that happens before it. Each sail that goes up is one stage of the pipeline.</p>
+            <p>For code, the agents take it all the way: a GitHub issue goes in, and a pull request comes out. Each sail that goes up is one stage in between.</p>
           </div>
           {steps.map((s) => (
             <article class="step" data-stages={s.stages.join(",")}>
@@ -228,7 +267,7 @@ const fleet = [
         <div class="wrap">
           <div class="head">
             <h2>Go on, try to sink it</h2>
-            <p>Agents cut corners, and strangers write issues. We tried five ways to get bad work through. Pick one and fire. The output is what v16.1.0 printed, trimmed to fit.</p>
+            <p>Agents cut corners, and strangers write issues. We tried four ways to get bad work through. Pick one and fire. The output is what v17.0.0 printed, trimmed to fit.</p>
           </div>
           <div class="arena" data-waterline aria-hidden="true"><p id="tally">Click the storm to fire your own.</p></div>
           <div role="tablist" aria-label="Ways to break it" aria-orientation="vertical">
@@ -308,12 +347,25 @@ const fleet = [
 
       <section class="limits">
         <div class="wrap">
-          <h2>What we haven’t proved yet</h2>
-          <dl>
-            <div><dt>No benchmark numbers</dt><dd>The benchmark harness is in the repository, but we haven’t published a comparison with plain Claude Code.</dd></div>
-            <div><dt>Install from GitHub only</dt><dd>The npm and Homebrew packages are several versions behind, so use the command on this page.</dd></div>
-            <div><dt>Proofs cover the rules</dt><dd>The Lean 4 theorems are about models of the core safety rules. They don’t prove the TypeScript itself.</dd></div>
-          </dl>
+          <h2>What’s proved, and what isn’t</h2>
+          <div class="ledger">
+            <div>
+              <h3>Proved</h3>
+              <dl>
+                <div><dt>Models of the core safety rules</dt><dd>Lean 4 checks theorems about them on every change: only one worker can hold a job, and secrets can’t flow to public places.</dd></div>
+                <div><dt>The answers at the wheel</dt><dd>Z3 works each one out for the file you give it. If Z3 isn’t installed, the infrastructure check fails instead of guessing.</dd></div>
+              </dl>
+            </div>
+            <div>
+              <h3>Not yet</h3>
+              <dl>
+                <div><dt>Shipwright’s own code</dt><dd>The theorems are about models of the rules. Nothing ties them to the TypeScript that runs.</dd></div>
+                <div><dt>Rules nobody wrote down</dt><dd>Each check knows a short list. The migration check, for one, lets a TRUNCATE through.</dd></div>
+                <div><dt>Hands-off production</dt><dd>The production check plans a fix and tests it against limits. It doesn’t touch your cluster.</dd></div>
+                <div><dt>Benchmark numbers</dt><dd>We haven’t published a comparison with plain Claude Code. The harness for it is in the repository.</dd></div>
+              </dl>
+            </div>
+          </div>
         </div>
       </section>
     </main>
@@ -328,7 +380,7 @@ const fleet = [
           <a href="quick-start/">Quick start</a>
           <a href="reference/cli/">CLI reference</a>
           <a href="compare/">Compare</a>
-          <a href="guides/v16-universal-control-plane/">New in v16</a>
+          <a href="guides/v17-distributed-zk-runtime-mesh/">New in v17</a>
           <a href="faq/">FAQ</a>
           <a href="llms.txt">llms.txt</a>
           <a href={`${repo}/blob/main/LICENSE`}>MIT license</a>

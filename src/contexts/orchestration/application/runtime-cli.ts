@@ -48,7 +48,7 @@ async function isLinuxHost(ws: WorkspaceStore): Promise<boolean> {
   return r.exitCode === 0 && r.stdout.trim() === "Linux";
 }
 
-async function resolveRuntimeGuardBinary(ws: WorkspaceStore): Promise<string | null> {
+export async function resolveRuntimeGuardBinary(ws: WorkspaceStore): Promise<string | null> {
   const root = ws.packageRoot ?? ws.cwd;
   const prebuilt = `${root}/native/runtime-guard-rs/target/release/runtime-guard-rs`;
   if (await isExec(ws, prebuilt)) return prebuilt;

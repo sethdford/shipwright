@@ -12,10 +12,15 @@ async function runCliJson(
   stateDir: string,
   args: readonly string[],
 ): Promise<{ readonly exitCode: number; readonly data: Record<string, unknown> }> {
+  // rustup finds its toolchain through HOME, which is replaced here. Without this, cargo can't run.
+  const rustup = await runner
+    .run({ argv: ["rustup", "show", "home"], timeoutMs: 5_000 })
+    .catch(() => null);
   const res = await runner.run({
     argv: [
       "env",
       `HOME=${home}`,
+      ...(rustup?.exitCode === 0 ? [`RUSTUP_HOME=${rustup.stdout.trim()}`] : []),
       `SHIPWRIGHT_STATE_DIR=${stateDir}`,
       "bun",
       join(REPO_ROOT, "src/cli.ts"),
