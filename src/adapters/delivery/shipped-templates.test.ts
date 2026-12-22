@@ -11,18 +11,13 @@ afterEach(() => {
   env = undefined;
 });
 
-/** Promised by the templates and not built yet: a run warns about each. Only ever remove from here. */
-const NOT_BUILT = ["merge.auto_merge"];
-
 test("the shipped templates set only what the pipeline uses", async () => {
   env = createTestEnv();
   const shipped = join(import.meta.dir, "../../../templates/pipelines");
   const listed = await new FsPipelineTemplateLoader({ HOME: env.home }, shipped).list(env.home);
   if (!listed.ok) throw new Error(listed.error.message);
   expect(listed.value.length).toBe(9);
-  const unused = new Set(listed.value.flatMap(unusedSettings));
-  expect([...unused].filter((s) => !NOT_BUILT.includes(s))).toEqual([]);
-  expect(NOT_BUILT.filter((s) => !unused.has(s))).toEqual([]);
+  expect(listed.value.flatMap(unusedSettings)).toEqual([]);
 });
 
 test("httpStatus gives the last status after redirects, and null when nothing answers", async () => {

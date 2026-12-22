@@ -15,6 +15,7 @@ import {
   type TrustEvaluationInput,
 } from "../domain/proof-attestation";
 import { MAX_DIFF_CHARS, type ProofReceipt } from "../domain/proof-receipt";
+import { stageOff } from "../domain/stage-settings";
 import { alsoSpent } from "../domain/stage-usage";
 import { EMPTY_HISTORY } from "../domain/steward-policy";
 import { STEWARD_MARK } from "../domain/steward-reviews";
@@ -89,6 +90,9 @@ export async function judgeMerge(
   headSha: string,
   ctx: StageContext,
 ): Promise<MergeVerdict> {
+  if (stageOff(state, "merge", "auto_merge")) {
+    return refuse("the template sets merge.auto_merge to false, so a person merges");
+  }
   const scope = await loadScope(state, headSha, ctx);
   if (!scope) return refuse("the size of the change at the PR's current commit is unknown");
   if (await ctx.ports.baseMerge?.holdsResolvedConflict(ctx.repoRoot, state.baseBranch)) {

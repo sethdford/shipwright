@@ -32,6 +32,10 @@ export function stageModel(
 export const stageFlag = (state: PipelineState, stage: StageId, key: string): boolean =>
   configOf(state, stage)[key] === true;
 
+/** True only when the template says exactly `false`. */
+export const stageOff = (state: PipelineState, stage: StageId, key: string): boolean =>
+  configOf(state, stage)[key] === false;
+
 /** A text setting. Empty, or a placeholder such as `__HEALTH_URL__` that nobody filled in, is "". */
 export function stageText(state: PipelineState, stage: StageId, key: string): string {
   const raw = configOf(state, stage)[key];
@@ -49,6 +53,7 @@ const WORKING: Readonly<Record<string, readonly string[]>> = {
   review: ["model"],
   compound_quality: ["adversarial", "max_cycles", "model"],
   steward: ["model", "max_rounds", "max_iterations", "wait_timeout_s", "poll_interval_s"],
+  merge: ["auto_merge"],
   validate: ["smoke_cmd", "health_url"],
   monitor: [
     "health_url",
