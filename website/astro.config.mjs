@@ -37,7 +37,7 @@ export default defineConfig({
       plugins: [starlightLinksValidator()],
       title: "Shipwright",
       description:
-        "Shipwright takes a GitHub issue, sends Claude Code agents to build it, and opens a pull request after the checks pass.",
+        "An open source control plane for autonomous agents. Claude Code agents do the work, and Shipwright checks it before it gets out.",
       logo: {
         src: "./src/assets/mark.svg",
         replacesTitle: false,

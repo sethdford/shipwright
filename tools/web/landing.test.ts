@@ -2,6 +2,7 @@ import { expect, test } from "bun:test";
 import { readFileSync } from "node:fs";
 import { join, resolve } from "node:path";
 import { ATTACKS } from "../../website/src/landing/attacks";
+import { CHECKS } from "../../website/src/landing/checks";
 import { SAIL_COUNT } from "../../website/src/landing/model";
 import { STAGES, TEMPLATES } from "../../website/src/landing/stages";
 
@@ -27,4 +28,11 @@ test("each attack on the page has its own way of hitting the ship", () => {
 test("the landing page loads nothing from another origin", () => {
   expect(page).not.toMatch(/\b(src|srcset|poster)\s*=\s*[{"'`]+\s*(https?:)?\/\//i);
   expect(page).not.toMatch(/<link\b(?![^>]*rel="canonical")[^>]*href="(https?:)?\/\//i);
+});
+
+test("each check at the wheel points at one line in both versions of its file", () => {
+  for (const { id, bad, good } of CHECKS) {
+    const marked = [bad, good].map((t) => t.file.filter((line) => line.startsWith("!")).length);
+    expect([id, ...marked]).toEqual([id, 1, 1]);
+  }
 });
