@@ -3,7 +3,7 @@ import { execFileSync } from "node:child_process";
 import { writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { FEATURES, issueFor } from "./engineer";
-import { hiddenFailures } from "./hidden-tests";
+import { brokenOnMain, hiddenFailures, tooManyMissed } from "./hidden-tests";
 import { createWorld, type World } from "./world";
 
 const features = FEATURES.filter((f) => f.name === "reaches");
@@ -48,4 +48,20 @@ test("code that is wrong at the edge fails", () => {
 
 test("an issue nobody worked on fails", () => {
   expect(hiddenFailures(world, features).join()).toContain("no pull request");
+});
+
+test("main is judged as a whole, and the broken feature is named", () => {
+  expect(brokenOnMain(world, features).join()).toContain("hidden tests of reaches");
+});
+
+test("main passes with every merged feature in it", () => {
+  deliver("export const reaches = (a: number, b: number): number => (a >= b ? 1 : 0);\n");
+  execFileSync("git", ["push", "-q", "origin", "feat:main"], { cwd: world.work, stdio: "pipe" });
+  expect(brokenOnMain(world, features)).toEqual([]);
+});
+
+test("one miss more than allowed reports them all", () => {
+  expect(tooManyMissed(["a"], 1)).toEqual([]);
+  expect(tooManyMissed(["a", "b"], 1)).toEqual(["a", "b"]);
+  expect(tooManyMissed(["a"])).toEqual(["a"]);
 });

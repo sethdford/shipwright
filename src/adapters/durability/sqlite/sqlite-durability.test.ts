@@ -125,6 +125,26 @@ describe("SqliteDurability", () => {
     expect(winners).toHaveLength(1);
   });
 
+  test("drops the repository models that older versions kept in the journal, and nothing else", async () => {
+    env = createTestEnv();
+    const dbPath = join(env.stateDir, "old.db");
+    SqliteDurability.open(dbPath).close();
+    const raw = new Database(dbPath);
+    for (const run of [
+      "state:repo-model:0a",
+      "state:repo-model:ff",
+      "state:repo-models",
+      "run-1",
+    ]) {
+      raw.run("INSERT INTO journal_entries VALUES (?, 1, 't', 'now', '{}')", [run]);
+    }
+    using store = SqliteDurability.open(dbPath);
+    const left = raw.query("SELECT run_id FROM journal_entries ORDER BY run_id").values().flat();
+    raw.close();
+    expect(left).toEqual(["run-1", "state:repo-models"]);
+    expect(await store.journal.read("run-1")).toMatchObject({ ok: true, value: [{ seq: 1 }] });
+  });
+
   test("refuses a database from a newer schema version and rolls back failed migrations", () => {
     env = createTestEnv();
     const futurePath = join(env.stateDir, "future.db");

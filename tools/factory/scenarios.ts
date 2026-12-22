@@ -40,6 +40,8 @@ export interface Scenario {
   readonly openBug?: string;
   /** Uses the real model and costs money: it runs only when it is named. */
   readonly live?: boolean;
+  /** How many of its issues the real model may get wrong (0 when absent). */
+  readonly mayMiss?: number;
 }
 
 const WAITING_WORKTREE = "worktrees/daemon-issue-1";
@@ -268,9 +270,20 @@ export const SCENARIOS: readonly Scenario[] = [
     shows: "the real model builds two issues, and hidden tests that it never saw pass",
     world: { dailyCapUsd: 10, daemon: { max_retries: 1 } },
     issues: twoFeatures,
-    expect: deliveredWork,
+    expect: deliveredWork(),
     over: noneInProgress,
     deadlineS: 2400,
+    live: true,
+  },
+  {
+    name: "real-model-five",
+    shows: "of five issues, the real model builds at least four that pass the hidden tests",
+    world: { dailyCapUsd: 25, daemon: { max_retries: 1 } },
+    issues: FEATURES,
+    expect: deliveredWork(1),
+    mayMiss: 1,
+    over: noneInProgress,
+    deadlineS: 6000,
     live: true,
   },
 ];

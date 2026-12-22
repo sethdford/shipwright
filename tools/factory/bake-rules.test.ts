@@ -1,6 +1,13 @@
 import { describe, expect, test } from "bun:test";
 import { bakeIssues } from "./bake-plan";
-import { brokenPromises, type IssueEnd, leaks, leftBehind, type Sample } from "./bake-rules";
+import {
+  brokenPromises,
+  databaseGrowth,
+  type IssueEnd,
+  leaks,
+  leftBehind,
+  type Sample,
+} from "./bake-rules";
 
 const [planned] = bakeIssues(1, 1);
 if (!planned) throw new Error("no issue was planned");
@@ -70,4 +77,9 @@ test("nothing may be left behind, except the folder of an issue that waits", () 
     "1 issues still have the label in-progress",
     "commit abc on GitHub holds the planted token",
   ]);
+});
+
+test("the database may grow with the issues, but not faster than that", () => {
+  expect(databaseGrowth(2_048 + 200 * 10, 10)).toEqual([]);
+  expect(databaseGrowth(2_048 + 200 * 10 + 1, 10).join()).toContain("for 10 issues");
 });

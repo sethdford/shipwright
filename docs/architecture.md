@@ -215,6 +215,20 @@ never fails, that bad work and the token never land, that no pipeline is silent 
 that memory, processes and open files stay level. The seed that a red run prints repeats its issues
 and faults: `bun run bake --seed N`, shorter with `--issues` and `--minutes`.
 
+At the end a bake decides again (`tools/factory/replay.ts`): it reads what Shipwright wrote down, asks
+the proved rules of `verified-core.ts` the same questions, and fails when an answer differs. That
+covers the stage order of every run, every retry, and every merge, whose size it measures in GitHub's
+copy of the repository. It also runs the hidden tests of everything that was merged, together, on the
+final main, and fails when the database grew by more than 200 KB per issue.
+
+### Release bake
+
+`.github/workflows/release-bake.yml` bakes every version tag for 24 machine hours: five machines with
+different seeds, each fed new issues for 290 minutes (`bun run bake --fill 290`). It runs beside the
+release and does not hold it back. Started by hand with `real_model` on, it also lets the real model
+build five issues (`bun run factory real-model-five`, at most $25); four must pass tests that no agent
+has seen.
+
 ## Safety controls
 
 Spec §6.2, ADR-0007. Pure policies in `orchestration/domain` (`breaker`, `pause`, `budget`, `flow`,

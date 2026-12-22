@@ -116,6 +116,13 @@ function migrate(db: Database, migrations: readonly string[]): void {
   });
 }
 
+/** Copies of the repository model that older versions kept here forever; it has its own file now. */
+function dropOldModels(db: Database): void {
+  const where = "run_id >= 'state:repo-model:' AND run_id < 'state:repo-model;'";
+  if (!db.query(`SELECT 1 FROM journal_entries WHERE ${where} LIMIT 1`).get()) return;
+  execImmediate(db, () => db.run(`DELETE FROM journal_entries WHERE ${where}`));
+}
+
 export function openDurabilityDb(
   path: string,
   migrations: readonly string[] = MIGRATIONS,
@@ -127,6 +134,7 @@ export function openDurabilityDb(
     if (path !== ":memory:") enableWal(db);
     db.run("PRAGMA synchronous = NORMAL");
     migrate(db, migrations);
+    dropOldModels(db);
   } catch (error) {
     db.close();
     throw error;

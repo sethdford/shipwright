@@ -77,7 +77,7 @@ function buildOptionalLoopPorts(
   return {
     ...(progressMarker ? { progressMarker } : {}),
     probeFork: new GitProbeForkAdapter(runner, env),
-    explorer: new RepoModelLoopExplorer(env, durability),
+    explorer: new RepoModelLoopExplorer(env),
     criticRubric: new LedgerCriticRubricAdapter(env),
     lessons: new DurabilityRunLessons(env, durability, runner),
   };

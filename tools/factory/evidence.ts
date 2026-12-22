@@ -2,6 +2,7 @@ import { Database } from "bun:sqlite";
 import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { roleOf } from "./engineer";
+import type { QueuedStart } from "./replay";
 import type { World } from "./world";
 
 export interface JournalEntry {
@@ -43,21 +44,36 @@ export interface Evidence {
   readonly stoppedCleanly: boolean;
 }
 
-export function readJournal(state: string): readonly JournalEntry[] {
+function rowsOf<Row>(state: string, query: string): readonly Row[] {
   const file = join(state, "durability.db");
   if (!existsSync(file)) return [];
   const db = new Database(file, { readonly: true });
   try {
-    const rows = db.query("SELECT run_id, type, at, data FROM journal_entries ORDER BY at").all();
-    return (rows as { run_id: string; type: string; at: string; data: string }[]).map((r) => ({
-      stream: r.run_id,
-      type: r.type,
-      at: Date.parse(r.at),
-      data: JSON.parse(r.data),
-    }));
+    return db.query(query).all() as Row[];
   } finally {
     db.close();
   }
+}
+
+export function readJournal(state: string): readonly JournalEntry[] {
+  type Row = { run_id: string; type: string; at: string; data: string };
+  const query = "SELECT run_id, type, at, data FROM journal_entries ORDER BY at, run_id, seq";
+  return rowsOf<Row>(state, query).map((r) => ({
+    stream: r.run_id,
+    type: r.type,
+    at: Date.parse(r.at),
+    data: JSON.parse(r.data),
+  }));
+}
+
+/** The daemon's own queue: one row for each start or retry of an issue. */
+export function readQueue(state: string): readonly QueuedStart[] {
+  type Row = { payload: string; outcome: string | null; epoch: number };
+  const query = "SELECT payload, outcome, epoch FROM work_items WHERE run_id LIKE 'issue-%'";
+  return rowsOf<Row>(state, query).map(({ payload, outcome, epoch }) => {
+    const { issue, retryAttempt } = JSON.parse(payload);
+    return { issue, attempt: retryAttempt, outcome, claims: epoch };
+  });
 }
 
 const read = (path: string): string => {

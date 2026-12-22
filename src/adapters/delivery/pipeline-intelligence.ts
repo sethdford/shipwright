@@ -98,12 +98,11 @@ async function loadBriefImpl(
 
 async function loadRepoBriefImpl(
   env: Readonly<Record<string, string | undefined>>,
-  durability: Durability,
   repoRoot: string,
   query: string,
 ): Promise<string> {
   if (env.SHIPWRIGHT_REPO_MODEL?.trim().toLowerCase() === "off") return "";
-  const session = new RepoSession(buildRepoModelPorts(env, durability), repoRoot);
+  const session = new RepoSession(buildRepoModelPorts(env), repoRoot);
   const res = await buildBrief(session, query, false);
   return res.ok ? res.value.text : "";
 }
@@ -161,7 +160,7 @@ export function buildPipelineIntelligenceAdapter(
       await recordOutcome(routingPorts, { ...outcome, ...(failureClass ? { failureClass } : {}) });
     },
     loadGovernanceBrief: (repoRoot, baseBranch) => loadBriefImpl(env, docs, repoRoot, baseBranch),
-    loadRepoBrief: (repoRoot, query) => loadRepoBriefImpl(env, durability, repoRoot, query),
+    loadRepoBrief: (repoRoot, query) => loadRepoBriefImpl(env, repoRoot, query),
     ...buildFrontierIntelligenceHooks(env, durability, runner),
     scoreMergeRisk: (input) => scoreMergeRiskImpl(env, durability, input),
     sha256: (text) => createHash("sha256").update(text).digest("hex"),

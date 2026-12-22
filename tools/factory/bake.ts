@@ -2,19 +2,38 @@
 /**
  * Baking: the factory run for hours, on many issues, with things going wrong on purpose.
  *   bun run bake [--issues 200] [--minutes 110] [--seed N] [--keep]
+ *   bun run bake --fill 290 [--minutes 330]   new issues for 290 minutes, however many that are
  * The same seed gives the same issues and faults; the order in which they meet can still differ.
  */
 import { existsSync } from "node:fs";
 import { join } from "node:path";
 import { parseArgs } from "node:util";
 import { bakeIssues, bakeModel, flakyGithub, randomFrom } from "./bake-plan";
-import { brokenPromises, type IssueEnd, leaks, leftBehind, type Sample } from "./bake-rules";
-import { describe, issueEnds, processesOf, sample, secretCommits, worktreesOf } from "./bake-watch";
+import {
+  brokenPromises,
+  databaseGrowth,
+  type IssueEnd,
+  leaks,
+  leftBehind,
+  type Sample,
+} from "./bake-rules";
+import {
+  databaseKb,
+  describe,
+  issueEnds,
+  processesOf,
+  replayDecisions,
+  sample,
+  secretCommits,
+  worktreesOf,
+} from "./bake-watch";
 import { issueFor } from "./engineer";
 import { collect, livePipelines, watchPipelines } from "./evidence";
+import { brokenOnMain } from "./hidden-tests";
 import { alwaysTrue } from "./rules";
 import { createWorld, type World } from "./world";
 
+const MOST_ISSUES = 2000;
 const PARALLEL = 3;
 const MAX_RETRIES = 1;
 /** Issues that are labeled at one time: the queue is never empty and never long. */
@@ -28,17 +47,21 @@ const { values: flags } = parseArgs({
   options: {
     issues: { type: "string", default: "200" },
     minutes: { type: "string", default: "110" },
+    fill: { type: "string" },
     seed: { type: "string", default: String(Math.floor(Date.now() / 86_400_000)) },
     keep: { type: "boolean", default: false },
   },
 });
-const whole = (name: "issues" | "minutes" | "seed"): number => {
+const whole = (name: "issues" | "minutes" | "seed" | "fill"): number => {
   const value = Number(flags[name]);
   if (Number.isInteger(value) && value > 0) return value;
   console.error(`--${name} needs a whole number above 0, not "${flags[name]}"`);
   process.exit(2);
 };
-const [count, minutes, seed] = [whole("issues"), whole("minutes"), whole("seed")];
+const [minutes, seed] = [whole("minutes"), whole("seed")];
+/** With --fill the time ends the bake, so there are more issues than it can ever start. */
+const fillMs = flags.fill === undefined ? Number.POSITIVE_INFINITY : whole("fill") * 60_000;
+const count = flags.fill === undefined ? whole("issues") : MOST_ISSUES;
 
 const say = (text: string) => console.log(`${new Date().toISOString().slice(11, 19)} ${text}`);
 
@@ -67,12 +90,16 @@ const busy = (world: World): boolean => active(world) > 0 || livePipelines(world
 /** Feeds the daemon until every issue ended or the time is up. Kills it now and then. */
 async function bake(world: World) {
   const plan = bakeIssues(count, seed);
-  const deadline = Date.now() + minutes * 60_000;
+  const started = Date.now();
+  const deadline = started + minutes * 60_000;
+  const full = () => fed >= plan.length || Date.now() - started >= fillMs;
+  /** From 0 to 1, by issues or by time, whichever is further. */
+  const progress = () => Math.max(fed / plan.length, (Date.now() - started) / fillMs);
   const random = randomFrom(seed + 1);
   // Two to four kills, all in the first half: the second half shows whether one daemon stays level.
-  const killAt = Array.from({ length: 2 + Math.floor(random() * 3) }, () =>
-    Math.ceil((random() * count) / 2),
-  ).sort((x, y) => x - y);
+  const killAt = Array.from({ length: 2 + Math.floor(random() * 3) }, () => random() / 2).sort(
+    (x, y) => x - y,
+  );
   const kills: number[] = [];
   const samples: Sample[] = [];
   const problems: string[] = [];
@@ -80,14 +107,17 @@ async function bake(world: World) {
   let fed = 0;
   let pauses = 0;
   let sampled = Date.now();
-  while (Date.now() < deadline && (fed < plan.length || busy(world))) {
-    const next = plan[fed];
+  while (Date.now() < deadline && (!full() || busy(world))) {
+    const next = full() ? undefined : plan[fed];
     if (next && active(world) < QUEUE) {
       world.github.store.createIssue({ ...issueFor(next.feature), labels: ["shipwright"] });
       fed += 1;
-      if (fed % 10 === 0) say(`${fed} of ${count} issues labeled`);
+      if (fed % 10 === 0) say(`${fed} issues labeled`);
     }
-    if (fed >= (killAt[0] ?? Number.POSITIVE_INFINITY) && livePipelines(world.home).length > 0) {
+    if (
+      progress() >= (killAt[0] ?? Number.POSITIVE_INFINITY) &&
+      livePipelines(world.home).length > 0
+    ) {
       killAt.shift();
       say("the daemon is killed");
       kills.push(Date.now());
@@ -110,20 +140,21 @@ async function bake(world: World) {
     }
     await Bun.sleep(TICK_MS);
   }
-  if (fed < plan.length || busy(world)) {
-    problems.push(`not finished after ${minutes} minutes: ${fed} of ${count} issues were started`);
+  if (!full() || busy(world)) {
+    problems.push(`not finished after ${minutes} minutes: ${fed} issues were started`);
   }
   await world.shipwright("daemon", "stop").exited;
   const stopped = await until(() => daemon.exitCode !== null, Date.now() + STOP_MS);
   if (!stopped) daemon.kill("SIGKILL");
   await until(() => processesOf(world.home).length === 0, Date.now() + STOP_MS);
-  return { plan, kills, pauses, samples, problems, stopped };
+  return { plan: plan.slice(0, fed), kills, pauses, samples, problems, stopped };
 }
 
 type BakeRun = Awaited<ReturnType<typeof bake>>;
 
 /** A table of what each kind of issue came to. */
-function report(ends: readonly IssueEnd[], { samples, kills, pauses }: BakeRun): void {
+function report(ends: readonly IssueEnd[], run: BakeRun, databaseMb: number): void {
+  const { samples, kills, pauses } = run;
   const rows = new Map<string, number>();
   for (const { fate, end } of ends) {
     rows.set(`${fate}: ${end}`, (rows.get(`${fate}: ${end}`) ?? 0) + 1);
@@ -132,7 +163,7 @@ function report(ends: readonly IssueEnd[], { samples, kills, pauses }: BakeRun):
   const top = (key: "daemonMb" | "processes" | "openFiles") =>
     Math.max(0, ...samples.map((s) => s[key]));
   console.log(
-    `  daemon killed ${kills.length} times, paused itself ${pauses} times; at most ${top("daemonMb")} MB, ${top("processes")} processes, ${top("openFiles")} open files`,
+    `  daemon killed ${kills.length} times, paused itself ${pauses} times; at most ${top("daemonMb")} MB, ${top("processes")} processes, ${top("openFiles")} open files, a database of ${databaseMb} MB`,
   );
 }
 
@@ -141,7 +172,8 @@ const world = createWorld({
   githubFault: flakyGithub(GITHUB_REFUSES, seed + 2),
   daemon: { max_parallel: PARALLEL, max_retries: MAX_RETRIES },
 });
-say(`baking ${count} issues for at most ${minutes} minutes, seed ${seed}`);
+const size = flags.fill === undefined ? `${count} issues` : `new issues for ${flags.fill} minutes`;
+say(`baking ${size}, at most ${minutes} minutes, seed ${seed}`);
 const watch = watchPipelines(world.home);
 const run = await bake(world);
 watch.stop();
@@ -151,8 +183,13 @@ const ends = issueEnds(world, run.plan, run.kills);
 const grown = leaks(run.samples);
 // Starts are counted per issue below, where a kill allows one more.
 const rules = alwaysTrue({ maxStarts: null, parallel: PARALLEL });
+const kb = databaseKb(world);
+const mergedFeatures = ends.filter((e) => e.end === "merged").map((e) => e.feature);
 const problems = [
   ...run.problems,
+  ...replayDecisions(world, MAX_RETRIES),
+  ...brokenOnMain(world, mergedFeatures),
+  ...databaseGrowth(kb, ends.length),
   ...rules.flatMap((rule) => rule(evidence)),
   ...ends.flatMap((issue) => brokenPromises(issue, MAX_RETRIES)),
   ...(grown ?? []),
@@ -164,7 +201,7 @@ const problems = [
     secretCommits: secretCommits(world),
   }),
 ];
-report(ends, run);
+report(ends, run, Math.round(kb / 1024));
 if (!grown) console.log("  too short to tell whether anything grows");
 for (const pid of left) console.log(`  left: ${describe(pid)}`);
 for (const problem of problems) console.log(`✗ ${problem}`);
@@ -172,7 +209,7 @@ if (problems.length > 0) console.log(world.logs().slice(-20_000));
 console.log(
   problems.length === 0
     ? "✓ no rule broke"
-    : `✗ ${problems.length} problems. Again: bun run bake --issues ${count} --seed ${seed}`,
+    : `✗ ${problems.length} problems. Again: bun run bake --issues ${ends.length} --seed ${seed}`,
 );
 if (flags.keep) console.log(`kept in ${world.root}`);
 world.close(flags.keep);

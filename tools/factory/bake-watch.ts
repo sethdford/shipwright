@@ -1,10 +1,11 @@
-import { existsSync, readdirSync, readFileSync, readlinkSync } from "node:fs";
+import { existsSync, readdirSync, readFileSync, readlinkSync, statSync } from "node:fs";
 import { join } from "node:path";
 import { PLANTED_SECRET } from "./bad-engineers";
 import type { BakeIssue } from "./bake-plan";
 import type { End, IssueEnd, Sample } from "./bake-rules";
 import { featureOf, issueFor } from "./engineer";
-import { type JournalEntry, readJournal } from "./evidence";
+import { type JournalEntry, readJournal, readQueue } from "./evidence";
+import { replayMerges, replayStages, replayStarts } from "./replay";
 import type { World } from "./world";
 
 const read = (path: string): string => {
@@ -64,6 +65,25 @@ export function secretCommits(world: World): readonly string[] {
   const run = Bun.spawnSync(["git", "-C", world.git.path, ...args]);
   if (run.exitCode !== 0) throw new Error(`git log failed: ${run.stderr}`);
   return run.stdout.toString().split("\n").filter(Boolean);
+}
+
+export const databaseKb = (world: World): number =>
+  Math.round(statSync(join(world.state, "durability.db")).size / 1024);
+
+/** Every decision that the bake can check again, asked again of the proved rules. */
+export function replayDecisions(world: World, maxRetries: number): readonly string[] {
+  const journal = readJournal(world.state);
+  const merged = world.github.store.listPulls("all").flatMap((p) => {
+    if (p.state !== "merged" || !p.mergeSha) return [];
+    const files = world.git.files(`${p.mergeSha}^`, p.mergeSha);
+    const lines = files.reduce((n, f) => n + f.additions + f.deletions, 0);
+    return [{ number: p.number, headSha: p.headSha, files: files.length, lines }];
+  });
+  return [
+    ...replayStages(journal, world.stages),
+    ...replayStarts(readQueue(world.state), journal, maxRetries),
+    ...replayMerges(journal, merged),
+  ];
 }
 
 type Span = readonly [from: number, to: number];
