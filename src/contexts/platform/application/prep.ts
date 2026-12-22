@@ -61,6 +61,7 @@ const GENERIC_STACK: DetectedStack = {
 async function detectNodePm(root: string, ws: WorkspaceStore): Promise<string> {
   if (await ws.exists(`${root}/pnpm-lock.yaml`)) return "pnpm";
   if (await ws.exists(`${root}/yarn.lock`)) return "yarn";
+  if (await ws.exists(`${root}/bun.lock`)) return "bun";
   if (await ws.exists(`${root}/bun.lockb`)) return "bun";
   return "npm";
 }

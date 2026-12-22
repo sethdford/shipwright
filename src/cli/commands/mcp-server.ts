@@ -55,7 +55,12 @@ export const mcpServerCommand: Command = {
   summary:
     "Expose 36 governed Shipwright DDD verification, planning, enterprise, and frontier tools over MCP",
   usage: "shipwright mcp-server [--list] [--describe] [--once '<json-rpc>']",
+  subcommands: ["serve"],
   async run(args, ctx) {
+    if (args.includes("--help") || args.includes("-h")) {
+      ctx.io.out(`Usage: ${this.usage}\n\nWithout a flag it serves MCP on stdin and stdout.`);
+      return 0;
+    }
     if (args.includes("--list")) {
       ctx.io.out(`${JSON.stringify({ tools: SHIPWRIGHT_MCP_TOOLS }, null, 2)}\n`);
       return 0;

@@ -7,6 +7,7 @@ export const decomposeCommand: Command = {
   aliases: [],
   summary: "Issue complexity analysis and DAG wave scheduling",
   usage: renderDecomposeHelp().trimEnd(),
+  moreFlags: ["--version"],
   async run(args, ctx) {
     const outcome = await runDecompose(args, ctx.decompose(), ctx.version);
     if (outcome.stdout) ctx.io.out(outcome.stdout.replace(/\n$/, ""));

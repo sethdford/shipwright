@@ -9,6 +9,7 @@ export const optimizeCommand: Command = {
     "Self-tuning optimization loop for template weights, iteration models, context efficiency, and workflow crystallization",
   usage:
     "shipwright optimize <analyze-outcome|tune|report|quality-index|ingest-retro|evolve-memory|context-efficiency|crystallize|help>",
+  moreFlags: ["--demo", "--file <path>", "--emit-ts", "--json"],
   async run(args, ctx) {
     if (args[0] === "crystallize") {
       return runCrystallizeCommand(args.slice(1), ctx.workspace(), ctx.io);

@@ -7,6 +7,7 @@ export const agentCardCommand: Command = {
   aliases: [],
   summary: "Print Shipwright's Linux Foundation A2A Agent Card JSON for multi-agent discovery",
   usage: "shipwright agent-card [--url URL]",
+  subcommands: [],
   async run(args, ctx) {
     let url: string | undefined;
     for (let i = 0; i < args.length; i++) {

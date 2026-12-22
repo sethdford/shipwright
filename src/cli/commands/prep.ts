@@ -7,6 +7,7 @@ export const prepCommand: Command = {
   aliases: [],
   summary: "Detect repo stack and generate CLAUDE.md, settings.json, hooks, and Definition of Done",
   usage: "shipwright prep [--check] [--force] [--help]",
+  subcommands: ["check", "help"],
   run(args, ctx) {
     return runPrep(args, ctx.workspace(), {
       out: (line) => ctx.io.out(`${line}\n`),

@@ -40,7 +40,7 @@ Surviving mutants feed directly into the **ProofReceipt** and the [Self-Evolving
 `shipwright diff-verify` runs deterministic probe commands against both the base commit and the head working tree, surfacing exact behavioral diffs rather than trusting prose summaries (`src/cli/commands/diff-verify.ts`).
 
 ```bash
-shipwright diff-verify --base main --probe "bun test src/contexts/planning"
+shipwright diff-verify --base main -- bun test src/contexts/planning
 ```
 
 ## 5. Live Z3 SMT (`6/6`) & PatchGuard 10-CVE Proving
@@ -48,7 +48,7 @@ shipwright diff-verify --base main --probe "bun test src/contexts/planning"
 `shipwright prove` runs a real **Z3 SMT-LIB2** solver (plus optional Anthropic **Rattle / AnTT** dependent-type proofs) over **6 built-in concurrency, budget, and PCC merge-kernel theorems** (`FENCE-001`, `BUDGET-001`, `TRUST-001`, `BREAKER-001`, `F10-001`, `PCC-001`), AST-synthesized contracts (`--synthesize`) with **SpecGuard anti-vacuity** (`--spec-lock`), and **PatchGuard 10-CVE** vulnerability detection (`--cve`) across SQLi, SSRF, path traversal, auth bypass, and command injection.
 
 ```bash
-shipwright prove --all --json
+shipwright prove --json
 shipwright prove --cve src/adapters/github/gh-github-writer.ts --json
 ```
 

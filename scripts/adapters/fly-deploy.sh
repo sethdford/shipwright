@@ -2,7 +2,7 @@
 # ╔═══════════════════════════════════════════════════════════════════════════╗
 # ║  fly-deploy.sh — Deploy adapter for Fly.io                             ║
 # ║                                                                          ║
-# ║  Sourced by shipwright init --deploy to generate platform-specific commands.   ║
+# ║  Source this file to get platform-specific deploy commands.                   ║
 # ║  Exports: staging_cmd, production_cmd, rollback_cmd, detect_platform    ║
 # ╚═══════════════════════════════════════════════════════════════════════════╝
 

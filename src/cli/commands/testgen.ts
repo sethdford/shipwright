@@ -8,6 +8,7 @@ export const testgenCommand: Command = {
   summary:
     "Function test coverage analysis, gap detection, threshold policy, and test quality scoring",
   usage: "shipwright testgen <coverage|gaps|quality|threshold|help> [args]",
+  moreFlags: ["--version"],
   async run(args, ctx) {
     return runTestgen(args, ctx.testgen(), ctx.version, {
       out: (line) => ctx.io.out(`${line}\n`),

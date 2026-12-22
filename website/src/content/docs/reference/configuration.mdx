@@ -493,7 +493,7 @@ Each entry in the `repos` array can override the fleet defaults:
 
 ## Deploy Configuration
 
-Deploy configuration is set up via `shipwright init --deploy` or by using the `deployed` pipeline template. Deploy adapters live in `scripts/adapters/`.
+Set up deploys by copying the `deployed` pipeline template and filling in its commands. The adapters in `scripts/adapters/` print the usual commands for each platform.
 
 Available deploy adapters:
 
@@ -504,7 +504,7 @@ Available deploy adapters:
 | Railway | `adapters/railway-deploy.sh` | Railway deployment      |
 | Docker  | `adapters/docker-deploy.sh`  | Docker-based deployment |
 
-The `deployed` pipeline template uses placeholder commands (`__STAGING_CMD__`, `__PRODUCTION_CMD__`, `__ROLLBACK_CMD__`, `__SMOKE_CMD__`, `__HEALTH_URL__`) that are replaced during `shipwright init --deploy`.
+The `deployed` pipeline template uses placeholder commands (`__STAGING_CMD__`, `__PRODUCTION_CMD__`, `__ROLLBACK_CMD__`, `__SMOKE_CMD__`, `__HEALTH_URL__`). Replace them with your own; the adapters above suggest values.
 
 ## Environment Variables
 

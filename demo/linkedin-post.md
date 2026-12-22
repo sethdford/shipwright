@@ -22,7 +22,7 @@ Here's what it does now:
 
 **DORA metrics** — Lead time, deploy frequency, change failure rate, MTTR. The daemon can self-optimize its own parameters based on these metrics.
 
-**Deploy adapters** — Vercel, Fly.io, Railway, Docker. `shipwright init --deploy` detects your platform and wires up staging, production, rollback, and health checks.
+**Deploy adapters** — Vercel, Fly.io, Railway, Docker. Adapters in `scripts/adapters/` cover staging, production, rollback, and health checks.
 
 Plus: 12 team templates, quality gate hooks, continuous loop, layout presets, and a premium dark tmux theme.
 

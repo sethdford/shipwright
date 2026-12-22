@@ -195,6 +195,16 @@ export const routeCommand: Command = {
   aliases: [],
   summary: "Adaptive compute router: pick template, model, effort and attempts by issue difficulty",
   usage,
+  moreFlags: [
+    "--attempts-file <path>",
+    "--demo",
+    "--files <n>",
+    "--coupling <n>",
+    "--ambiguity <n>",
+    "--pass-rate <n>",
+    "--budget <usd>",
+    "--threshold <n>",
+  ],
   async run(args, ctx) {
     const [sub, ...rest] = args;
     if (sub === "topology") return runTopologyCli(rest, ctx.io, ctx.workspace());

@@ -7,6 +7,7 @@ export const oversightCommand: Command = {
   aliases: [],
   summary: "Multi-persona quality oversight board for PR reviews, quorum config, and history",
   usage: "shipwright oversight <members|config|review|stats|history|help> [args]",
+  moreFlags: ["--reject-if <reason>"],
   async run(args, ctx) {
     return runOversight(args, ctx.oversight(), {
       out: (line) => ctx.io.out(`${line}\n`),

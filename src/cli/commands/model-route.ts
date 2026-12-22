@@ -118,6 +118,19 @@ export const modelRouteCommand: Command = {
     "ROI-driven multi-model stage router, CertifiedCascade planner, AlphaEvolve (v9.0), and cross-family reviewer",
   usage:
     "shipwright model-route [plan|catalog|cascade|evolve] [--stage <stage>] [--tier S|M|L|XL] [--providers anthropic,openai,google,local] [--json]",
+  moreFlags: [
+    "--cal-failures <n>",
+    "--cal-samples <n>",
+    "--alpha <n>",
+    "--delta <n>",
+    "--escalation-rate <n>",
+    "--verifier-passed <bool>",
+    "--verifier <kind>",
+    "--author-provider <name>",
+    "--demo",
+    "--file <path>",
+  ],
+  subcommands: ["plan", "catalog", "cascade", "evolve"],
   async run(args, ctx) {
     const json = args.includes("--json");
     const sub = args.find((a) => !a.startsWith("-")) ?? "plan";

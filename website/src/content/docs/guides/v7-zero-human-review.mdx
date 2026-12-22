@@ -33,7 +33,7 @@ shipwright shadow mine --traces traces.json --out invariants.json
 shipwright shadow replay --base-url http://127.0.0.1:4000 --candidate-url http://127.0.0.1:4001 --traces traces.json
 
 # 5. Verify all 8 proof gates in the <250-LOC PCC merge kernel (proved bypass-free by Z3 PCC-001)
-shipwright prove --all --json
+shipwright prove --json
 shipwright pcc verify --bundle pcc-bundle.json --json
 
 # 6. Evaluate progressive canary rollout (exit 0 advance/hold/complete; exit 2 rollback + @smt-invariant)

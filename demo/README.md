@@ -50,7 +50,7 @@ When using this demo with `shipwright pipeline`, consider creating these issues:
 
 ```bash
 # From the repo root:
-shipwright pipeline --dir demo --issue 1 --base main
+shipwright pipeline start --repo demo --issue 1 --base main
 ```
 
 The pipeline will detect the failing tests, apply self-healing fixes, and open a PR.
