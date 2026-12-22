@@ -164,7 +164,12 @@ const FORGERIES: readonly [string, Run, unknown, (path: string) => readonly stri
   ["supply-chain", runSupplyChainCommand, supplyReceipt, (p) => ["verify", "--receipt", p]],
   ["comply", runComplyCommand, complianceBundle, (p) => ["verify", "--bundle", p]],
   ["zk", runZkCommand, disclosure, (p) => ["verify", "--proof", p]],
-  ["enclave", runEnclaveCommand, quote, (p) => ["verify-quote", "--file", p, "--measurement", SHA]],
+  [
+    "enclave",
+    runEnclaveCommand,
+    quote,
+    (p) => ["verify-quote", "--file", p, "--expected-measurement", SHA],
+  ],
   ["autopilot", runAutopilot, autopilot, (p) => ["verify", "--file", p]],
   ["mesh", runMeshCommand, handoff, (p) => ["verify-handoff", "--file", p]],
 ];

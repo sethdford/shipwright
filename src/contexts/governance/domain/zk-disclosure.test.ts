@@ -1,5 +1,6 @@
 import { describe, expect, test } from "bun:test";
-import { createZkDisclosureProof, verifyZkDisclosureProof } from "./zk-disclosure";
+import { createZkDisclosureProof } from "./zk-disclosure";
+import { verifyZkDisclosureProof } from "./zk-disclosure-verify";
 
 describe("zk-disclosure (v17.0 Pillar 2 — Zero-Knowledge Selective-Disclosure Proofs)", () => {
   const sampleClaims = [
@@ -46,5 +47,62 @@ describe("zk-disclosure (v17.0 Pillar 2 — Zero-Knowledge Selective-Disclosure 
     const res = verifyZkDisclosureProof(tampered);
     expect(res.verified).toBe(false);
     expect(res.violations.length).toBeGreaterThanOrEqual(1);
+  });
+
+  test("hostile regressions: rejects empty siblings with large totalLeaves, wrong leafIndex bit-path, and mismatched policy pins", () => {
+    const proof = createZkDisclosureProof({
+      statementId: "audit-hostile",
+      claims: sampleClaims,
+      discloseKeys: ["soc2_controls_passed"],
+      witnessSeed: "seed-zk-hostile",
+    });
+    // Attempt to forge proof with siblings: [] and merkleRoot = leafCommitment while claiming totalLeaves=1000
+    const forgedLeaf = proof.disclosures[0];
+    expect(forgedLeaf).toBeDefined();
+    if (forgedLeaf) {
+      const forgedDepth = verifyZkDisclosureProof({
+        ...proof,
+        totalLeaves: 1000,
+        redactedLeafCount: 999,
+        merkleRoot: forgedLeaf.leafCommitment,
+        disclosures: [{ ...forgedLeaf, siblings: [] }],
+      });
+      expect(forgedDepth.verified).toBe(false);
+
+      // Sibling with non-hex hash or wrong position for leafIndex
+      const badSibling = verifyZkDisclosureProof({
+        ...proof,
+        disclosures: [
+          {
+            ...forgedLeaf,
+            siblings: forgedLeaf.siblings.map((s, idx) =>
+              idx === 0
+                ? { position: s.position === "left" ? "right" : "left", hash: "not-hex" }
+                : s,
+            ),
+          },
+        ],
+      });
+      expect(badSibling.verified).toBe(false);
+    }
+
+    // Policy pinning rejects mismatched root / pubkey / required claims
+    expect(verifyZkDisclosureProof(proof, { expectedMerkleRoot: "b".repeat(64) }).verified).toBe(
+      false,
+    );
+    expect(verifyZkDisclosureProof(proof, { trustedPublicKeyHex: "c".repeat(64) }).verified).toBe(
+      false,
+    );
+    expect(
+      verifyZkDisclosureProof(proof, { requiredClaims: { soc2_controls_passed: "false" } })
+        .verified,
+    ).toBe(false);
+    expect(
+      verifyZkDisclosureProof(proof, {
+        expectedMerkleRoot: proof.merkleRoot,
+        trustedPublicKeyHex: proof.wotsSignature.wotsPublicKeyHex,
+        requiredClaims: { soc2_controls_passed: "true" },
+      }).verified,
+    ).toBe(true);
   });
 });
