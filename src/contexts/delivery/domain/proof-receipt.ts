@@ -1,5 +1,6 @@
 import { detectSecretLeak } from "./loop-state";
 import type { TeamPlan } from "./team-planner";
+import { parseDiffFiles, testGamingFindings } from "./test-gaming";
 import { testLines } from "./test-report";
 
 /** Diff integrity audit, parser of the evaluator's verdict, and the PR's proof receipt. */
@@ -109,41 +110,9 @@ const PROTECTED_PATH_PREFIXES = [
   "scripts/lib/untrusted.sh",
 ] as const;
 
-const TEST_CHEAT_PATTERNS: readonly { readonly label: string; readonly re: RegExp }[] = [
-  { label: "skipped test added", re: /\b(?:test|it|describe)\.skip\s*\(|\bx(?:it|describe)\s*\(/ },
-  {
-    label: "ignored test annotation added",
-    re: /@(?:Ignore|Disabled)\b|pytest\.mark\.skip\b|t\.Skip\s*\(/,
-  },
-  { label: "empty catch swallowing error in test", re: /catch\s*(?:\([^)]*\)\s*)?\{\s*\}/ },
-];
-
 const LINT_SUPPRESSION_RE = new RegExp(
   `\\b(?:${["ast", "grep", "ignore"].join("-")}|@ts-nocheck|@ts-ignore)\\b`,
 );
-
-function isTestFilePath(path: string): boolean {
-  return /(?:^|\/)(?:tests?|__tests__|spec)\/|\.(?:test|spec)\.[a-z]+$|_test\.[a-z]+$|-test\.sh$/i.test(
-    path,
-  );
-}
-
-function parseDiffFiles(diffText: string): { path: string; added: string[] }[] {
-  const files: { path: string; added: string[] }[] = [];
-  let current: { path: string; added: string[] } | null = null;
-  for (const line of diffText.split("\n")) {
-    const header = /^\+\+\+\s+b\/(.+)$/.exec(line);
-    if (header?.[1]) {
-      current = { path: header[1], added: [] };
-      files.push(current);
-      continue;
-    }
-    if (current && line.startsWith("+") && !line.startsWith("+++")) {
-      current.added.push(line.slice(1));
-    }
-  }
-  return files;
-}
 
 /** Checks a unified diff for secret leaks, test-cheating patterns (Google AutoRepair), and protected paths. */
 export function auditDiffIntegrity(diffText: string): DiffIntegrityReport {
@@ -160,11 +129,7 @@ export function auditDiffIntegrity(diffText: string): DiffIntegrityReport {
       blocking.push(`protected trust-boundary path modified: ${file.path}`);
     }
     const addedBody = file.added.join("\n");
-    if (isTestFilePath(file.path)) {
-      for (const pat of TEST_CHEAT_PATTERNS) {
-        if (pat.re.test(addedBody)) blocking.push(`${pat.label} in ${file.path}`);
-      }
-    }
+    blocking.push(...testGamingFindings(file));
     if (LINT_SUPPRESSION_RE.test(addedBody)) {
       warnings.push(`static-check suppression added in ${file.path}`);
     }
