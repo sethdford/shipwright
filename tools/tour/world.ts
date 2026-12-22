@@ -1,8 +1,17 @@
 /** One computer on which four runs already happened, and a way to run any command there. */
-import { execFileSync, spawn } from "node:child_process";
-import { chmodSync, mkdirSync, writeFileSync } from "node:fs";
+import { spawn } from "node:child_process";
+import {
+  chmodSync,
+  closeSync,
+  mkdirSync,
+  mkdtempSync,
+  openSync,
+  readFileSync,
+  rmSync,
+  writeFileSync,
+} from "node:fs";
+import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
-import type { Readable } from "node:stream";
 import { BunProcessRunner } from "../../src/adapters/process/bun-process-runner";
 import { durabilitySession } from "../../src/adapters/state/build-durable-ports";
 import type { JournalRow } from "../../src/shared/kernel/run-history";
@@ -26,7 +35,11 @@ const PROJECT: Readonly<Record<string, string>> = {
 };
 
 function makeRepo(cwd: string, env: Record<string, string>): void {
-  const git = (...args: string[]) => execFileSync("git", args, { cwd, env, stdio: "pipe" });
+  // Not execFileSync: under Bun 1.2.19 it makes other children, of other worlds, never seem to end.
+  const git = (...args: string[]) => {
+    const { exitCode, stderr } = Bun.spawnSync(["git", ...args], { cwd, env });
+    if (exitCode !== 0) throw new Error(`git ${args[0]}: ${stderr}`);
+  };
   const write = (name: string, text: string) => {
     mkdirSync(dirname(join(cwd, name)), { recursive: true });
     writeFileSync(join(cwd, name), text);
@@ -76,44 +89,44 @@ export interface Answer {
 
 const SW = join(import.meta.dir, "..", "..", "scripts", "sw");
 const TIMEOUT_MS = 60_000;
-/** How long output may still come after the command itself has ended. */
-const DRAIN_MS = 2000;
 /** The exit code of a command that had to be stopped. */
 export const STOPPED = -1;
 
 const COLOR = new RegExp(`${String.fromCharCode(27)}\\[[0-9;]*m`, "g");
 
-const collectText = (stream: Readable): (() => string) => {
-  const chunks: Buffer[] = [];
-  stream.on("data", (chunk: Buffer) => chunks.push(chunk));
-  return () => Buffer.concat(chunks).toString().replace(COLOR, "");
-};
-
 /**
- * Runs one command as a person would: the real `sw`. It gets a process group of its own, which
- * ends with it, so that something it leaves running can't hold up the tour.
+ * Runs one command as a person would: the real `sw`. Its output goes to files, because a process that
+ * it leaves running would keep a pipe open. It gets a process group of its own, which ends with it.
  */
-function typed(argv: readonly string[], cwd: string, env: Record<string, string>) {
-  return new Promise<Answer>((done) => {
-    const child = spawn("bash", [SW, ...argv], { cwd, env, detached: true, stdio: "pipe" });
-    const [out, err] = [collectText(child.stdout), collectText(child.stderr)];
-    child.stdin.end();
-    let code = STOPPED;
-    const endGroup = () => {
-      try {
-        process.kill(-(child.pid ?? 0), "SIGKILL");
-      } catch {
-        // Nothing is left of the group, as it should be.
-      }
-    };
-    const limit = setTimeout(endGroup, TIMEOUT_MS);
-    child.on("exit", (exitCode) => {
-      code = exitCode ?? STOPPED;
-      clearTimeout(limit);
-      setTimeout(endGroup, DRAIN_MS).unref();
-    });
-    child.on("close", () => done({ code, out: out(), err: err() }));
+async function typed(argv: readonly string[], cwd: string, env: Record<string, string>) {
+  const dir = mkdtempSync(join(tmpdir(), "sw-tour-out-"));
+  const paths = [join(dir, "out"), join(dir, "err")] as const;
+  const [out, err] = [openSync(paths[0], "w"), openSync(paths[1], "w")];
+  const child = spawn("bash", [SW, ...argv], {
+    cwd,
+    env,
+    detached: true,
+    stdio: ["ignore", out, err],
   });
+  const endGroup = () => {
+    try {
+      process.kill(-(child.pid ?? 0), "SIGKILL");
+    } catch {
+      // Nothing is left of the group, as it should be.
+    }
+  };
+  const limit = setTimeout(endGroup, TIMEOUT_MS);
+  const code = await new Promise<number>((done) => {
+    child.on("exit", (exitCode) => done(exitCode ?? STOPPED));
+    child.on("error", () => done(STOPPED));
+  });
+  clearTimeout(limit);
+  endGroup();
+  closeSync(out);
+  closeSync(err);
+  const [said, complained] = paths.map((p) => readFileSync(p, "utf8").replace(COLOR, ""));
+  rmSync(dir, { recursive: true });
+  return { code, out: said ?? "", err: complained ?? "" };
 }
 
 export async function createTourWorld(runs = FOUR_RUNS) {

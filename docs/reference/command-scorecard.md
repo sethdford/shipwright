@@ -12,7 +12,7 @@ option, it documents every option it reads, and it gives no verdict without inpu
 (`tools/assurance/*.test.ts`). "Proved rules" marks commands that use the decisions proved in Lean
 ([ADR-0046](../adr/README.md)).
 
-**30 of 142 commands and 27 of 39 shared areas meet the bar.**
+**32 of 142 commands and 27 of 39 shared areas meet the bar.**
 
 ## Commands
 
@@ -44,7 +44,7 @@ option, it documents every option it reads, and it gives no verdict without inpu
 | `context` | yes | 96% | 0 | |
 | `contract` | no | 70.4% | 2 | |
 | `cost` | no | 67.9% | 0 | |
-| `daemon` | no | 94.7% | 4 | yes |
+| `daemon` | no | 94.7% | 3 | yes |
 | `dashboard` | yes | 83% | 0 | |
 | `data` | no | 51.6% | 0 | |
 | `db` | no | 33.7% | 0 | |
@@ -88,8 +88,8 @@ option, it documents every option it reads, and it gives no verdict without inpu
 | `lead` | no | 72.8% | 1 | |
 | `ledger` | yes | 81.7% | 0 | |
 | `logs` | no | 93.7% | 1 | |
-| `loop` | no | 94.3% | 1 | |
-| `mcp-server` | no | 95.1% | 7 | yes |
+| `loop` | yes | 94.3% | 0 | |
+| `mcp-server` | no | 95.1% | 4 | yes |
 | `memory` | no | 86.9% | 2 | |
 | `merge-train` | no | 77% | 0 | |
 | `mesh` | yes | 83% | 0 | |
@@ -138,18 +138,18 @@ option, it documents every option it reads, and it gives no verdict without inpu
 | `session` | no | 29.1% | 0 | |
 | `setup` | no | 44.7% | 0 | |
 | `shadow` | no | 57.2% | 1 | |
-| `spec` | no | 77.3% | 5 | |
+| `spec` | no | 77.3% | 2 | |
 | `spec-check` | yes | 95.1% | 0 | |
 | `sre` | no | 80.9% | 1 | |
 | `stall-detector` | no | 45.3% | 0 | |
-| `status` | no | 81.9% | 1 | |
+| `status` | yes | 81.9% | 0 | |
 | `steward` | no | 99% | 1 | |
 | `strategic` | no | 48.9% | 0 | |
 | `stream` | no | 33.3% | 0 | |
 | `supply-chain` | no | 71.1% | 0 | |
 | `testgen` | no | 48.2% | 0 | |
 | `tournament` | no | 97.4% | 1 | |
-| `trace` | no | 67.4% | 1 | |
+| `trace` | no | 67.4% | 0 | |
 | `tracker` | no | 56.9% | 0 | |
 | `triage` | yes | 87.7% | 0 | |
 | `trust` | no | 71.8% | 0 | yes |
@@ -177,7 +177,7 @@ option, it documents every option it reads, and it gives no verdict without inpu
 | `src/adapters/github` | no | 76.1% | 1 |
 | `src/adapters/integrations` | no | 56.2% | 0 |
 | `src/adapters/learning` | no | 9.6% | 0 |
-| `src/adapters/observability` | no | 67.2% | 1 |
+| `src/adapters/observability` | no | 67.2% | 0 |
 | `src/adapters/orchestration` | no | 33.5% | 1 |
 | `src/adapters/platform` | no | 35.2% | 1 |
 | `src/adapters/process` | no | 94.3% | 1 |
