@@ -32,7 +32,7 @@ Several checks reported success without looking at the change or the file in fro
    root, a system folder or the home folder. `guard check` uses the same list.
 5. **Proof-carrying change: contradiction blocks, absence is reported.** A report that contradicts the
    change (counterexample, unsatisfiable spec, known vulnerability, behavior drift) stops the PR. Missing
-   reports are listed in the PR body with "not proven, so a person must review it".
+   reports are listed in the PR body with "not proven; the merge rule decides whether a person must review it".
    A report counts only if its `commitSha` names the commit under review, because reports stay in the
    artifact folder between runs.
 

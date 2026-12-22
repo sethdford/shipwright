@@ -72,5 +72,5 @@ export function describePccEvidence(
   if (e.contradicted.length > 0) return `${score}. Rejected: ${e.contradicted.join("; ")}.`;
   if (report.allow) return `${score}.`;
   const missing = e.missing.length > 0 ? ` Not run for this change: ${e.missing.join(", ")}.` : "";
-  return `${score}.${missing} This change is not proven, so a person must review it.`;
+  return `${score}.${missing} This change is not proven; the merge rule decides whether a person must review it.`;
 }
