@@ -12,8 +12,8 @@ Version 3.0 — March 2026
 >   joins in with `data-mood`; its waterline is the bottom of its `data-waterline` element.
 > - **The helm.** The ship's wheel (`wheel.ts`) is how visitors pick one of six checks. Each check in
 >   `checks.ts` has a file that fails, the same file fixed, and the output of both.
-> - **Claims.** Say "control plane" and "machine-checked models of its core safety rules". Don't say
->   Shipwright or its code is formally verified until the proofs are tied to the TypeScript.
+> - **Claims.** Say "control plane" and "formally verified safety rules" (ADR-0046). Don't say all
+>   of Shipwright is formally verified, or that the pipeline's merge step uses the proved verdict.
 > - **Fallbacks.** Reduced motion and machines without a graphics card get still frames that change
 >   on scroll. Without WebGL 2 the section colours and `public/still.webp` stand in.
 > - **Facts.** Stage and template facts come from

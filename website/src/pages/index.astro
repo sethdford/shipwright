@@ -10,7 +10,7 @@ const site = "https://sethdford.github.io/shipwright/";
 const repo = "https://github.com/sethdford/shipwright";
 const title = "Shipwright: the control plane for autonomous agents";
 const description =
-  "An open source control plane for autonomous agents. Claude Code agents do the work, and Shipwright checks code, infrastructure, migrations, data and production changes.";
+  "An open source control plane for autonomous agents, with formally verified safety rules. It checks code, infrastructure, APIs, migrations, data and production changes.";
 const install = `bun add -g github:sethdford/shipwright#v${version}`;
 const human = (id: string) => id.replaceAll("_", " ");
 const list = (ids: string[]) =>
@@ -172,7 +172,7 @@ const fleet = [
       </header>
       <div class="pitch" id="main" tabindex="-1">
         <h1><span>Let agents work.</span> <span>Keep the helm.</span></h1>
-        <p>Shipwright is an open source control plane for autonomous agents. They do the work in a copy of your repository. Shipwright decides what gets out, and asks a theorem prover when a rule can be written as logic.</p>
+        <p>Shipwright is an open source control plane for autonomous agents, with formally verified safety rules. Agents work in a copy of your repository, and only a checked patch gets out.</p>
         <div class="command">
           <code>{install}</code>
           <button type="button" data-copy={install}><span data-label>Copy</span></button>
