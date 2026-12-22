@@ -3,6 +3,7 @@ import type { AdapterError, AgentRunner, FileReader } from "../../shared/kernel/
 import type { Result } from "../../shared/kernel/result";
 import type { HistoricalFailureSignal } from "./domain/critic-rubric";
 import type { ProgressKind } from "./domain/progress";
+import type { RunLessonsPort } from "./lesson-ports";
 import type { CommandRunner } from "./ports";
 
 /** Plain-text artifact store for compatibility files (`.claude/loop-state.md`, pipeline artifacts). */
@@ -95,6 +96,7 @@ export interface LoopPorts {
   readonly probeFork?: ProbeForkPort;
   readonly explorer?: LoopExplorerPort;
   readonly criticRubric?: CriticRubricPort;
+  readonly lessons?: RunLessonsPort;
   readonly now: () => number;
   readonly sleep: (ms: number) => Promise<void>;
   readonly cwd: () => string;

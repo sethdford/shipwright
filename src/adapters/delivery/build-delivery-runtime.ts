@@ -31,6 +31,7 @@ import { SubprocessPipelineLoopRunner } from "./pipeline-loop-runner";
 import { FileProgressMarkerWriter } from "./progress-marker";
 import { FileReceiptKeyring } from "./receipt-keyring";
 import { RepoModelLoopExplorer } from "./repo-explorer";
+import { DurabilityRunLessons } from "./run-lessons";
 import { ScriptAcceptance } from "./script-acceptance";
 import { FsTextArtifactStore } from "./text-artifact-store";
 
@@ -77,6 +78,7 @@ function buildOptionalLoopPorts(
     probeFork: new GitProbeForkAdapter(runner, env),
     explorer: new RepoModelLoopExplorer(env, durability),
     criticRubric: new LedgerCriticRubricAdapter(env),
+    lessons: new DurabilityRunLessons(env, durability, runner),
   };
 }
 
@@ -102,7 +104,7 @@ export function buildLoopPorts(
     costs: new DurabilityCostRecorder(durability, env, () => new Date(), "loop"),
     ...buildOptionalLoopPorts(env, durability, runner),
     now: () => Date.now(),
-    sleep: (ms: number) => new Promise((r) => setTimeout(r, ms)),
+    sleep,
     cwd,
     checkClaudeAvailable: async () => {
       const r = await runOrFail(runner, {
@@ -119,6 +121,13 @@ const deployEnv = (env: Readonly<Record<string, string | undefined>>): string =>
   env.SHIPWRIGHT_DEPLOY_ENV?.trim() || "production";
 
 /** Builds production `PipelinePorts` backed by SQLite `Durability`, F9-scrubbed test execution, F10 `GhGithubWriter`, and ADR-0010/0011/0014/0019 adapters. */
+const sleep = (ms: number) => new Promise<void>((r) => setTimeout(r, ms));
+
+const progressMarkerOf = (env: Parameters<typeof buildProgressMarker>[0]) => {
+  const progressMarker = buildProgressMarker(env);
+  return progressMarker ? { progressMarker } : {};
+};
+
 export function buildPipelinePorts(
   env: Readonly<Record<string, string | undefined>>,
   durability: Durability,
@@ -130,7 +139,6 @@ export function buildPipelinePorts(
   const gateScript = resolveTestGateScript(scriptDir, shipwrightRoot);
   const commands = new BashCommandRunner(runner, testEnv(env), gateScript);
   const deployCmd = env.SHIPWRIGHT_DEPLOY_CMD?.trim();
-  const progressMarker = buildProgressMarker(env);
   return {
     durability,
     agent: buildCliAgent(env, runner),
@@ -146,14 +154,15 @@ export function buildPipelinePorts(
     costs: new DurabilityCostRecorder(durability, env),
     preflight: new ShellPipelinePreflight(runner, env, scriptDir),
     intelligence: buildPipelineIntelligenceAdapter(env, durability, runner),
+    lessons: new DurabilityRunLessons(env, durability, runner),
     receiptKeys: new FileReceiptKeyring(resolvePaths(env).home),
     proof: buildPipelineProofAdapter(env, shipwrightRoot, durability),
     steward: buildStewardPorts(cwd(), env, durability),
     ...(deployCmd
       ? { deploy: new CommandPipelineDeployAdapter(commands, deployCmd, deployEnv(env)) }
       : {}),
-    ...(progressMarker ? { progressMarker } : {}),
-    sleep: (ms: number) => new Promise((r) => setTimeout(r, ms)),
+    ...progressMarkerOf(env),
+    sleep,
     budget: new LedgerBudgetChecker(env, durability),
     now: () => Date.now(),
     cwd,

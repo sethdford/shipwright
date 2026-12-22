@@ -3,6 +3,7 @@ import type { AdapterError } from "../../shared/kernel/ports";
 import type { Result } from "../../shared/kernel/result";
 import type { GlobalMemorySnapshot, ProjectPatterns, RepoMemorySnapshot } from "./domain/memory";
 import type { FactoryLesson } from "./domain/postmortem-memory";
+import type { LessonRecord } from "./domain/run-lessons";
 
 export interface RepoIdentity {
   readonly repoHash: string;
@@ -27,5 +28,7 @@ export interface MemoryCliPort {
   readCaptureInputs(stateFile: string, artifactsDir: string): Promise<CaptureInputs>;
   readTextFile(path: string): Promise<Result<string, AdapterError>>;
   listFactoryLessons(): Promise<readonly FactoryLesson[]>;
+  /** The log behind the lessons from runs in this repository (ADR-0048). */
+  runLessonRecords(): Promise<readonly LessonRecord[]>;
   now(): Date;
 }

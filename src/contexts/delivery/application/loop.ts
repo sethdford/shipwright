@@ -28,6 +28,7 @@ import {
   type IterationResult,
   runLoopTestGate,
 } from "./loop-iteration";
+import { learnFromGate, noteLoopFinished, openWithLessons } from "./loop-lessons";
 import { journalTestGateAndProgress } from "./loop-progress";
 import { acquireLoopLease, LOOP_LEASE_MS, prepareLoopRun } from "./loop-session";
 import { meteredAgent } from "./metered-agent";
@@ -163,6 +164,7 @@ async function finishIteration(
   const gate = await runLoopTestGate(ctx.opts, updated, ctx.repoRoot, ctx.ports);
   const state: LoopRunState = { ...updated, testPassed: gate.passed };
   recordIterationSignals(state, iter, insertions, diffHash, gate, ctx, fileHashes);
+  await learnFromGate(state, iter, gate, fileHashes, ctx);
   const { iteration, totalCommits } = state;
   const { stalledReason } = await journalTestGateAndProgress(
     ctx.opts,
@@ -236,6 +238,7 @@ async function driveLoop(initial: LoopRunState, ctx: LoopContext): Promise<LoopR
   // An agent turn or a test run can outlast the lease, so it is renewed all through the work.
   const held = <T>(fn: () => Promise<T>) => withLeaseKeepAlive(ctx.ports, ctx.fence, fn);
   let state = await held(() => initializeLoopExplorer(initial, ctx));
+  await openWithLessons(state, ctx);
   while (state.status === "running") {
     const before = state;
     state = await held(() => runIterationCycle(before, ctx));
@@ -255,6 +258,7 @@ async function driveLoop(initial: LoopRunState, ctx: LoopContext): Promise<LoopR
     at: new Date(ctx.ports.now()).toISOString(),
     data: { status: state.status, iterations: state.iteration, costUsd: state.costUsd },
   });
+  await noteLoopFinished(state, ctx);
   return state;
 }
 

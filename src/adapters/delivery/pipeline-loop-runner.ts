@@ -11,6 +11,7 @@ import type { ProcessRunner } from "../../shared/kernel/ports";
 import { err, ok, type Result } from "../../shared/kernel/result";
 import { testEnv } from "../process/bash-command-runner";
 import { runOrFail } from "../process/run-or-fail";
+import { LESSON_REPO_ENV, LESSON_RUN_ENV } from "./run-lessons";
 
 // 2 h: one agent iteration may take up to 30 min, and the CI pipeline job allows 180 min in all.
 // The old 20 min default killed healthy builds mid-loop (first CI run of the TS pipeline, #9060).
@@ -53,6 +54,14 @@ export function watchForResult(graceMs: number) {
     dispose: () => clearTimeout(timer),
   };
 }
+
+const loopEnv = ({ lockedTests, lessonRun, issueNumber }: PipelineBuildLoopRequest) => ({
+  SW_TG_LOCKED_TESTS: (lockedTests ?? []).join("\n"),
+  SW_COST_ISSUE: issueNumber ?? "",
+  ...(lessonRun
+    ? { [LESSON_RUN_ENV]: lessonRun.runId, [LESSON_REPO_ENV]: lessonRun.repoRoot }
+    : {}),
+});
 
 /** Invokes `sw loop` with `--repo <scratchDir>` and F9-scrubbed env for the pipeline build stage. */
 export class SubprocessPipelineLoopRunner implements PipelineLoopRunner {
@@ -120,11 +129,7 @@ export class SubprocessPipelineLoopRunner implements PipelineLoopRunner {
       req.maxMinutes && req.maxMinutes > 0
         ? Math.min(this.timeoutMs, req.maxMinutes * 60_000)
         : this.timeoutMs;
-    const env = {
-      ...this.env,
-      SW_TG_LOCKED_TESTS: (req.lockedTests ?? []).join("\n"),
-      SW_COST_ISSUE: req.issueNumber ?? "",
-    };
+    const env = { ...this.env, ...loopEnv(req) };
     const watch = watchForResult(this.exitGraceMs);
     const r = await runOrFail(this.runner, {
       argv,

@@ -13,8 +13,9 @@ import type {
 import { addUsage, type StageFailure } from "../domain/stage-usage";
 import type { PipelinePorts } from "../pipeline-ports";
 import { meteredAgent } from "./metered-agent";
-import { recordPostRunLesson, runPostCompletionCleanup } from "./pipeline-cleanup";
+import { runPostCompletionCleanup } from "./pipeline-cleanup";
 import { PIPELINE_LEASE_MS, withLeaseKeepAlive } from "./pipeline-lease";
+import { noteGateFailure, noteGatePassed, noteRunFinished } from "./pipeline-lessons";
 import { recordResumeFacts } from "./pipeline-resume";
 import { emitDoraCompletionEvent, recordRouteResult } from "./pipeline-run-outcome";
 import { buildInitialState } from "./pipeline-stage-intake";
@@ -114,7 +115,8 @@ async function recordStageFailure(
   const paid = { ...state, ...addUsage(state, usage), agentFailure };
   await recordResumeFacts(paid, env.fence, env.ports);
   const next = decide(paid, { type: "stage_failed", stage, error: error.message });
-  return applyEffects(next.state, next.effects, env);
+  const noted = await noteGateFailure(next.state, stage, error.message, env);
+  return applyEffects(noted, next.effects, env);
 }
 
 async function recordStageResult(
@@ -137,6 +139,12 @@ async function recordStageResult(
     ...(out.updates ?? {}),
     ...addUsage(state, out),
     agentFailure: undefined,
+    openFailure: await noteGatePassed(
+      out.updates?.openFailure ?? state.openFailure,
+      state,
+      stage,
+      env,
+    ),
   };
   await recordResumeFacts({ ...state, ...updates }, env.fence, env.ports);
   const next = decide(state, { type: "stage_succeeded", stage, updates });
@@ -217,7 +225,7 @@ async function finalizeRun(final: PipelineState, env: OrchestratorEnv): Promise<
   await recordRouteResult(final, env.ports);
   await Promise.all([
     emitDoraCompletionEvent(final, env.startedAt, env.ports),
-    recordPostRunLesson(final, env.ports),
+    noteRunFinished(final, env),
   ]);
   if (final.status === "complete") {
     await runPostCompletionCleanup(

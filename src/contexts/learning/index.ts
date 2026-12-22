@@ -15,6 +15,7 @@ export { type OptimizeIO, type OptimizeStore, runOptimize } from "./application/
 export * from "./application/ouroboros-cli";
 export { type RetroIO, type RetroStore, runRetro } from "./application/retro";
 export * from "./application/rule-evolve-cli";
+export * from "./application/run-lessons";
 export {
   type PersistedDomainCurriculum,
   type PersistedSelfPlayState,
@@ -66,6 +67,7 @@ export {
   renderEvolveHarnessHelp,
   renderHarnessEvolveReport,
 } from "./domain/harness-evolve-render";
+export * from "./domain/lesson-trial";
 export {
   decayMemoryEntries,
   emptyRepoMemory,
@@ -149,6 +151,7 @@ export {
   type RetryPolicy,
 } from "./domain/retry";
 export * from "./domain/rule-evolve";
+export * from "./domain/run-lessons";
 export * from "./domain/self-play";
 export * from "./domain/skill-rot";
 export * from "./domain/socratic-trace-compiler";

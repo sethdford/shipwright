@@ -113,6 +113,7 @@ async function runFixRound(
       model: ctx.opts.model || "opus",
       local: true,
       issueNumber: state.issueNumber,
+      lessonRun: { repoRoot: ctx.repoRoot, runId: state.runId },
     });
     if (!built.ok) return built;
     const usage = addUsage(built.value, {});

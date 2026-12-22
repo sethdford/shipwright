@@ -100,6 +100,14 @@ export type PipelineCommand =
   | { readonly kind: "resume"; readonly options: PipelineStartOptions }
   | { readonly kind: "start"; readonly options: PipelineStartOptions };
 
+/** A failed gate that a build is asked to repair; `fix` and `files` say what that build did. */
+export interface OpenFailure {
+  readonly stage: StageId;
+  readonly error: string;
+  readonly fix?: string;
+  readonly files?: readonly string[];
+}
+
 /** What the router chose for the whole run. */
 export interface RouteChoice {
   readonly tier: WorkTier;
@@ -151,6 +159,7 @@ export interface PipelineState {
   readonly earlierCostUsd?: number;
   /** Why the last failed stage's agent call failed, when that is what failed it. */
   readonly agentFailure?: AgentFailureKind;
+  readonly openFailure?: OpenFailure;
 }
 
 export type PipelineEvent =
