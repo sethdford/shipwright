@@ -34,6 +34,10 @@ jobs:
         with:
           bun-version: 1.2.19
 
+      # Without node_modules, Bun downloads packages while the first command runs.
+      - name: Install packages
+        run: bun install --frozen-lockfile
+
       - name: Run E2E smoke tests
         run: bash scripts/sw-e2e-smoke-test.sh
 

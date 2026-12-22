@@ -1,5 +1,37 @@
 # Upgrading Shipwright
 
+## 7.x to 15.0
+
+v8 to v15 add commands and one new gate. They don't remove any command that 7.0 supported in TypeScript.
+
+### 1. Check how you installed
+
+The `shipwright-cli` package on npm is still 3.3.0, so `npm install -g shipwright-cli@latest` downgrades you. Install from the release tag or a source checkout instead (see [Apply Upgrade](#apply-upgrade)).
+
+### 2. Expect a new gate before every pull request (v12)
+
+The `pr` stage now blocks when a change looks like it games its spec, breaks the information-flow policy, or exceeds its autonomy limits. `--skip-gates`, `--headless` and `--ci` don't turn it off. If a run stops in `pr`, the reason is printed in the stage output.
+
+### 3. Update scripts that call `scripts/sw-*.sh`
+
+v11.1 deleted the last of the legacy command scripts, such as `scripts/sw-pipeline.sh` and `scripts/sw-daemon.sh`. Call `shipwright <command>` instead.
+
+### 4. Optional tools for the new verifiers
+
+| Commands | Needs |
+| --- | --- |
+| `prove bitvec`, `spec probe`, `canary dro` | `z3` |
+| `prove dual-kernel` | Rust |
+| `prove binary`, `prove tcb`, `guard sandbox` | Rust and Linux |
+| `prove lean` | Lean 4 |
+| `prove attest`, `prove dual-kernel --lean4-bridge` | Rust, Lean 4 and Linux |
+
+`shipwright demo` runs 28 checks with no API key. With Bun and Z3 installed, 22 of them should pass anywhere. The other six test the v14 machine-level tools and also need Rust and Lean 4, on Linux. A missing tool shows as a failed check, and the demo then ends with "VERIFICATION FAILED".
+
+After each upgrade, delete `~/.shipwright/native-target`, and `native/*/target` in a source checkout. Shipwright reuses Rust tools it has already built, so old ones can make new options such as `guard sandbox --hermetic` fail.
+
+---
+
 ## 6.x to 7.0
 
 Shipwright 7.0 introduces the **Zero-Human-Code-Review, Proof-Carrying Autonomous Software Factory (ADR-0031)** (`119` registered TypeScript CLI commands, `6/6` live Z3 theorems including `PCC-001`, and a `246`-LOC zero-dependency PCC merge kernel).
@@ -69,7 +101,7 @@ shipwright prove --preset all
 
 ## 4.0 to 4.1
 
-1. **Patch handoff is on by default (`SW_PATCH_HANDOFF=true`, ADR-0011):** build agents work in disposable clones with zero GitHub credentials and submit judged patches.
+1. **Patch handoff is on by default (ADR-0011):** build agents work in disposable clones with zero GitHub credentials and submit judged patches.
 2. **Dashboard RBAC is enforced on all mutating routes (`#8736`):** default role is `viewer` (never `admin`); mutating calls without operator/admin role return `403` (`role_forbidden`). Add explicit entries in `rbac.json` or set `DASHBOARD_REPO`.
 3. **Exposed dashboards refuse PAT sign-in (`#8736`):** binding outside `127.0.0.1` requires GitHub OAuth + `SHIPWRIGHT_FLEET_TOKEN` (see [dashboard-exposure.md](dashboard-exposure.md)).
 
@@ -89,13 +121,14 @@ shipwright prove --preset all
 ## Apply Upgrade
 
 ```bash
-# Package install
-bun add -g shipwright-cli@latest
-# or: npm install -g shipwright-cli@latest
+# Source checkout: everything, including the dashboard
+git fetch --tags && git checkout v15.0.1
+bun install && bun run dashboard:build && bun link
 
-# Source checkout
-git pull && bun install && ./install.sh
+# Or the CLI only (no dashboard bundle)
+bun add -g github:sethdford/shipwright#v15.0.1
 
-# Verify installation & environment
+# Verify
+shipwright --version
 shipwright doctor
 ```

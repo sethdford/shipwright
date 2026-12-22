@@ -3,7 +3,17 @@ title: "v14 & v15 Machine-Verified TCB"
 description: "Closed-loop Lean 4.37.1 to zero-crate Rust CIC verification, ELF64 Intel CET (IBT/SHSTK), hermetic Linux rlimit/namespace seccomp-bpf sandboxing, native Rust TCB, and 67-chain WOTS-SHA256-w16 Machine ProofReceipts."
 ---
 
+import { Aside } from "@astrojs/starlight/components";
+
 Shipwright **v14.0 (`ADR-0039`)** and **v15.0 (`ADR-0040`)** drop formal verification all the way from **machine-checked Lean 4.37.1 dependent-type proofs** down to **compiled ELF64 / x86-64 Intel CET binaries, Linux kernel `seccomp-bpf` bytecode, a zero-JS native Rust TCB, and post-quantum `WOTS-SHA256-w16` signed Machine ProofReceipts** — building on **v13.0 (`ADR-0038`)** AI-Research verified autonomy.
+
+<Aside type="caution" title="Before you rely on this">
+- These are commands you run yourself. The pipeline does not run them on your change.
+- They need Rust, Lean 4 and Z3, on Linux. If one is missing, the check fails. Since v15.0.1 they work from any folder.
+- The Lean theorems are about models of the core rules. Nothing yet links them to the TypeScript that runs.
+- `prove attest --verify` shows that a receipt was not altered. It does not show who made it, because the public key travels inside the receipt.
+- With Rust 1.97, `prove tcb` can fail its binary audit, and `prove attest` and `shipwright demo` then fail too.
+</Aside>
 
 ## Closed-Loop Architecture (v13.0 – v15.0)
 
@@ -21,7 +31,7 @@ Shipwright **v14.0 (`ADR-0039`)** and **v15.0 (`ADR-0040`)** drop formal verific
 ## End-to-End CLI Walkthrough
 
 ```bash
-# 1. Run all 28 live non-mocked verification stages (zero API keys)
+# 1. Run all 28 checks (no API key)
 shipwright demo
 
 # 2. Run the closed-loop Lean 4.37.1 -> ExportCic -> zero-crate Rust CIC bridge

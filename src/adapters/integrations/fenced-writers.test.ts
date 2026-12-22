@@ -4,6 +4,7 @@ import { idempotencyKey } from "../../shared/kernel/durability";
 import { createTestEnv } from "../../testing/test-env";
 import { SqliteDurability } from "../durability/sqlite";
 import { FencedDataWriter } from "./fenced-data-writer";
+import { FencedMigrationWriter } from "./fenced-migration-writer";
 import { FencedOpsWriter } from "./fenced-ops-writer";
 
 describe("F10-fenced OpsWriter & DataWriter against real SqliteDurability", () => {
@@ -98,6 +99,61 @@ describe("F10-fenced OpsWriter & DataWriter against real SqliteDurability", () =
       });
       expect(replay.ok && replay.value.status).toBe("replayed");
       expect(loads).toBe(1);
+    } finally {
+      db.close();
+      env.cleanup();
+    }
+  });
+
+  test("FencedMigrationWriter applies DDL once, replays idempotently, rolls back, and rejects stale fence", async () => {
+    const env = createTestEnv();
+    const db = SqliteDurability.open(join(env.stateDir, "mig.db"));
+    try {
+      await db.queue.enqueue({ pool: "mig", runId: "r-3", dedupeKey: "mig-1", payload: {} });
+      const lease = await db.queue.claim("mig", "w-1", 30_000);
+      expect(lease.ok && lease.value).toBeTruthy();
+      if (!lease.ok || !lease.value) return;
+
+      let applied = 0;
+      let rolled = 0;
+      const writer = new FencedMigrationWriter(db.sideEffects, {
+        apply: async () => {
+          applied++;
+        },
+        rollback: async () => {
+          rolled++;
+        },
+      });
+      const key = idempotencyKey("r-3", "ddl", "20261222_loyalty");
+      const inp = {
+        migrationId: "20261222_loyalty",
+        database: "orders_prod",
+        phase: "expand" as const,
+        statementCount: 2,
+      };
+      const r1 = await writer.applyMigration(lease.value.fence, key, inp);
+      expect(r1.ok && r1.value.status).toBe("applied");
+      expect(applied).toBe(1);
+
+      const r2 = await writer.applyMigration(lease.value.fence, key, inp);
+      expect(r2.ok && r2.value.status).toBe("replayed");
+      expect(applied).toBe(1);
+
+      const rb = await writer.rollbackMigration(
+        lease.value.fence,
+        idempotencyKey("r-3", "rollback", "20261222_loyalty"),
+        "20261222_loyalty",
+        "orders_prod",
+      );
+      expect(rb.ok && rb.value.status).toBe("rolled_back");
+      expect(rolled).toBe(1);
+
+      const stale = await writer.applyMigration(
+        { workId: lease.value.fence.workId, epoch: lease.value.fence.epoch - 1 },
+        idempotencyKey("r-3", "ddl", "stale"),
+        inp,
+      );
+      expect(stale.ok).toBe(false);
     } finally {
       db.close();
       env.cleanup();

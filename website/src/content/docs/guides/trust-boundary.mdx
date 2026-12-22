@@ -73,7 +73,7 @@ for agents, and the patch handoff.
 ## Patch handoff
 
 Design: [ADR-0011](https://github.com/sethdford/shipwright/blob/main/docs/adr/0011-patch-handoff-trust-boundary.md).
-**On by default**; `SW_PATCH_HANDOFF=false` restores the old shared-checkout build.
+**Always on** in the TypeScript pipeline (v7.0 and later). `SW_PATCH_HANDOFF=false` no longer turns it off.
 
 The build agent and the trusted pipeline used to share one checkout and one git directory. Every
 in-repo guard closed one path (git config, hooks, fsmonitor, sshCommand, refs, replace objects) and

@@ -4,13 +4,14 @@
 # Compare
 URL: https://sethdford.github.io/shipwright/compare/
 
-Shipwright is self-hosted, verification-first, and fails closed. Vendor-hosted agent services run on vendor infrastructure. This page compares the two categories with repository file sources for every Shipwright capability, checked against `main` on 2026-12-19 (v7.0.0). Where a vendor-hosted service is stronger, the vendor cell says so.
+Shipwright is self-hosted, verification-first, and fails closed. Vendor-hosted agent services run on vendor infrastructure. This page compares the two categories with repository file sources for every Shipwright capability, checked against `main` on 2026-12-19 (v7.0.0). The machine-level verification row was added for v15.0.1 on 2026-12-21. Where a vendor-hosted service is stronger, the vendor cell says so.
 
 <div className="compare-table">
 
 | Area | Shipwright | Vendor-hosted agents (category) |
 | --- | --- | --- |
 | **v7.0 Zero-Human-Code-Review & `<250`-LOC PCC Kernel (ADR-0031)** | End-to-end Proof-Carrying Change pipeline: Markdown-to-Z3 `unsat`-core spec compiler (`shipwright spec`), 100% `REQ-NNN` SatisFix traceability & anti-satisficing diff scanner (`shipwright satisfix`), spec-first Review-by-Exception (`shipwright exception`), differential Shadow-Twin replay (`shipwright shadow`), `246`-LOC zero-dependency 8-gate PCC merge kernel proved bypass-free by Z3 `PCC-001` (`shipwright pcc`), and progressive canary SLO rollback compiling breaches into permanent `@smt-invariant`s (`shipwright canary`). Source: `src/contexts/planning/domain/spec-compiler.ts`, `src/contexts/quality/domain/satisfix.ts`, `src/contexts/governance/domain/review-by-exception.ts`, `src/contexts/delivery/domain/shadow-replay.ts`, `src/contexts/quality/domain/pcc-kernel.ts`, `src/contexts/delivery/domain/progressive-canary.ts`. | Still rely on human line-by-line PR review; no Z3 spec contradiction prover, SatisFix traceability gate, `<250`-LOC PCC kernel, or shadow-twin replay. |
+| **Machine-Level Verification (v13 to v15, ADR-0038 to ADR-0040)** | Standalone commands: independent Rust proof checking (`shipwright prove dual-kernel`), 25 Lean 4 theorems (`prove lean`), bit-exact overflow proofs (`prove bitvec`), ELF64 binary audits (`prove binary`) and a `seccomp-bpf` sandbox for Linux (`guard sandbox`). They are not pipeline stages. Source: `native/`, `lean/`. | The vendor runs and secures its own sandbox, so you have less to set up. |
 | **Hosting & Durability** | You run it. Embedded SQLite (`M1/M2`) or shared Postgres 16 (`M3`, with live Postgres dashboard reader & CI smoke job) with fenced `WorkQueue`, `RunJournal`, `Signals`, and `SideEffects` verified by a 100-seed / 4,200-op deterministic chaos simulator. Source: `src/adapters/durability/sqlite/`, `src/adapters/durability/postgres/`, `dashboard/services/postgres-durability-reader.ts`. | The vendor runs the agents on its infrastructure. **Stronger for vendor-hosted:** zero infrastructure setup. |
 | **v6.0 Formal Safeguards (ADR-0029 & ADR-0030)** | Pure TS AST + live Z3 spec synthesis with SpecGuard anti-vacuity & Spec-Lock, PatchGuard 10-CVE symbolic verifier, DecisionDiff silent-decision auditor, JADE-1 Claim DAG receipts, BFT-SpecGuard asymmetric deterministic veto, Kill-First BOED verification ladder, BH-FDR + automatic spec-gaming slashing, PatchGuard `μ > λ` queue stability, loopback HTTP chaos twins, Dim-Factory 30s briefs, and grounded 4-agent SAGE self-play. Source: `src/contexts/quality/domain/patch-guard.ts`, `src/contexts/delivery/domain/decision-diff.ts`, `src/contexts/governance/domain/bft-specguard.ts`, `src/contexts/learning/domain/fdr-calibration.ts`. | No live Z3 anti-vacuity/10-CVE symbolic verification, BFT deterministic veto, Claim DAG blast radius, or BH-FDR evolution gating. |
 | **Cryptographic Attestations & MicroVMs** | Every PR can carry a SLSA/in-toto v1 `ProofReceipt` signed with Ed25519 or keyless Sigstore/Fulcio OIDC + Rekor DSSE bundles, evaluated by a 3-tier auto-merge policy (`shipwright trust`) and runnable inside Firecracker, gVisor, or Kata MicroVM sandboxes. Source: `src/contexts/delivery/domain/proof-attestation.ts`, `src/adapters/delivery/sigstore-bundle.ts`, `src/adapters/agent/microvm-sandbox.ts`. | Rarely exposed as verifiable cryptographic build provenance. |
@@ -42,13 +43,14 @@ URL: https://sethdford.github.io/shipwright/faq/
 
 ### What is Shipwright?
 
-Shipwright v7.0 is a self-hosted, **zero-human-code-review, proof-carrying autonomous software factory** built in strict TypeScript on Bun (`119` CLI commands across `11` Clean DDD bounded contexts). It compiles intent into Z3-checked `REQ-NNN` specs (`shipwright spec`), enforces 100% requirement traceability (`shipwright satisfix`), replays production-like shadow traffic (`shipwright shadow`), verifies all 8 proof gates in a `246`-LOC zero-dependency PCC merge kernel proved bypass-free by Z3 `PCC-001` (`shipwright pcc`), and rolls out via an SLO-gated progressive canary (`shipwright canary`) backed by M1 SQLite / M3 Postgres 16 durability and a real-time Control Plane Studio dashboard.
+Shipwright is a self-hosted software factory built in TypeScript on Bun. The current version is v15.0.1, with 127 CLI commands. It takes a GitHub issue through planning, building, testing and review with coding agents, then opens a pull request with a record of what was checked. It also ships verification tools you can run on their own, from Z3 proofs of specs to audits of compiled binaries. See [What v10 to v15 Added](/shipwright/guides/v10-v15-verified-autonomy/).
 
 ### What does Shipwright do that bare coding agents don't?
 
 Shipwright wraps coding agents in deterministic, fail-closed factory infrastructure:
 
 - **Zero-Human-Code-Review & `<250`-LOC PCC Kernel (v7.0)** — Intent-to-Formal-Spec Z3 `unsat`-core compiler, SatisFix 100% `REQ-NNN` traceability & anti-satisficing scanner, spec-first Review-by-Exception (`shipwright exception`), differential Shadow-Twin replay, `246`-LOC 8-gate PCC merge kernel, and progressive canary auto-invariant rollback
+- **Machine-level verification (v13 to v15)** — independent Rust and Lean 4 proof checking, bit-exact overflow proofs, ELF64 binary audits, and a `seccomp-bpf` sandbox. These are commands you run, not pipeline stages
 - **Trust-boundary isolation** — agents never hold `GH_TOKEN` (F9) and cross into your checkout only as judged patches (ADR-0011)
 - **Formal verification & security** — live Z3 SMT proofs (`6/6` built-in theorems incl. `PCC-001`), pure TS AST bug-finding, SpecGuard anti-vacuity/Spec-Lock, and PatchGuard 10-CVE symbolic verification
 - **Runtime & governance safeguards** — RefineAct action automaton, BFT-SpecGuard asymmetric deterministic veto, DecisionDiff silent-decision auditor, JADE-1 Claim DAG, Kill-First BOED, and structural `<UNTRUSTED_DATA>` isolation
@@ -57,7 +59,7 @@ Shipwright wraps coding agents in deterministic, fail-closed factory infrastruct
 
 ### Can I prove Shipwright works locally without an API key?
 
-Yes. Run `shipwright demo` to execute **10 live, non-mocked proofs** locally in ~7 seconds with zero API keys — including `6/6` Z3 theorems, Z3 `unsat`-core spec contradiction detection, PatchGuard `CVE-2007-4559` exploit blocking, SatisFix `100%`, the `<250`-LOC PCC merge kernel (`8/8`), and progressive canary rollback.
+Yes. `shipwright demo` runs 28 checks with no API key. With Bun and Z3 installed, 22 of them should pass anywhere. The other six test the v14 machine-level tools and also need Rust and Lean 4, on Linux. A missing tool shows as a failed check, and the demo then ends with "VERIFICATION FAILED".
 
 ### Is Shipwright free?
 
@@ -270,8 +272,8 @@ All risk tiers, merge requirements, docs drift rules, evidence specs, and harnes
 {
   "riskTierRules": {
     "critical": [".github/workflows/**", "config/policy.json"],
-    "high": ["scripts/sw-pipeline.sh", "scripts/sw-daemon.sh"],
-    "medium": ["scripts/sw-*.sh", "dashboard/**"],
+    "high": ["src/contexts/delivery/**", "src/contexts/governance/**"],
+    "medium": ["src/**", "dashboard/**"],
     "low": ["docs/**", "website/**", "**"]
   },
   "mergePolicy": {
@@ -465,15 +467,9 @@ production regression → incident detected → harness gap issue created
 → test case written → gap resolved → SLA tracked
 ```
 
-The `shipwright incident gap` commands manage this loop:
+The `shipwright incident` commands that tracked this loop were retired with the bash scripts. Track gaps as GitHub issues, and turn a production trace into a test case with [`shipwright eval`](/shipwright/guides/proof/).
 
-```bash
-shipwright incident gap list          # Show all open gaps
-shipwright incident gap sla           # Show SLA compliance metrics
-shipwright incident gap resolve gap-inc-123 scripts/sw-auth-test.sh
-```
-
-SLAs are enforced by policy:
+The policy file sets these targets:
 
 - P0: 24 hours to add test case
 - P1: 72 hours
@@ -486,9 +482,9 @@ Gaps that exceed SLA are flagged as overdue. GitHub issues are auto-created for 
 ## How Shipwright Goes Beyond the Baseline
 
 <CardGrid>
-  <Card title="15-Stage Pipeline" icon="rocket">
-    Not just build-test-merge. A full 15-stage pipeline with intake, planning,
-    design, adversarial review, compound quality gates, deployment, validation,
+  <Card title="16-Stage Pipeline" icon="rocket">
+    Not just build-test-merge. A full 16-stage pipeline with intake, planning,
+    design, independent review, compound quality gates, deployment, validation,
     and monitoring. Each stage has configurable quality gates.
   </Card>
   <Card title="Predictive Risk" icon="warning">
@@ -537,11 +533,6 @@ npm run harness:evidence:pre-pr           # Capture + verify in one step
 bun run check:fast
 bun run check
 bun run parity
-
-# Incident-to-harness loop
-shipwright incident gap list
-shipwright incident gap sla
-shipwright incident gap resolve <gap-id> <test-file>
 
 # Review rerun management
 shipwright review-rerun request <pr#> <sha> [agent]
@@ -1087,7 +1078,7 @@ The dashboard organizes operations into six top-level destinations with keyboard
 3. **Agents** (`3`) — Live agent session cards (`Message`, `Pause`/`Resume`, `Abort`) paired with the **Fleet** machine registry, worker scaling sliders, health checks, and one-time join links.
 4. **Safety** (`4`) — Filterable event stream, **Operator Audit Log** (`daemon-control`, approvals, rejections, emergency brake), and the **Quality** stack (Delivery Scorecard, Merge Verifier calibration, Compute Router, Tournaments, Acceptance Tests, and Trust Boundary events). The **Circuit Breaker pill** and **Emergency Brake** stay visible in the global header on every page.
 5. **Cost and DORA** (`5`) — **5 DORA Metrics**, **DX Core 4 Factory Economics**, stage performance & bottleneck alerts, cost breakdown by model/stage/issue, daily cost & throughput trends, context efficiency gauges, capacity forecast, and persistent memory **Insights** (failure patterns, patrol findings, decision log, failure heatmap).
-6. **Settings** (`6`) — Multi-developer team presence, expiring invite tokens (`expires_hours`), GitHub & Linear integration status, issue claims, and admin database diagnostics.
+6. **Settings** (`6`) — Multi-developer team presence, expiring invite tokens (`expires_hours`), GitHub integration status, issue claims, and admin database diagnostics.
 
 ## Industry Key Metrics
 
@@ -1115,7 +1106,7 @@ In **Runs**, clicking any pipeline opens the **Proof** and **Team Plan** tabs so
 
 - SHA-256 digests (`receiptSha256`, `patchSha256`, `testOutputSha256`)
 - `TeamPlanner` sizing tier, topology, and active roles
-- Verification status (tests, diff audit, adversarial review, app proof)
+- Verification status (tests, diff audit, review, app proof)
 - Merge risk probability & verdict, self-heal cycle count, and run cost
 
 ### Context Efficiency
@@ -1190,12 +1181,13 @@ How a user gets a role, in order:
 
 An unknown role string, or a session with no role, is treated as `viewer`. A refused request returns `403` with `{"code":"role_forbidden","required":"<permission>"}` and a readable `error`, which the UI shows. Auth-off mode is single-user, is allowed only on loopback, and has no role check.
 
-## Frontier Control Plane Studio (v5.0–v7.0)
+## Frontier Control Plane Studio (v5.0 to v15.0)
 
 Under **Safety → Proof & Quality**, the Dashboard renders the live **Frontier Control Plane Studio** backed by `GET /api/frontier/v7`, `GET /api/frontier/v6`, `GET /api/frontier/summary`, `GET /api/frontier/autonomy-v5`, `GET /api/roi`, `POST /api/webhook/github`, `POST /api/otlp/v1/traces`, `POST /api/runs/:id/hitl`, `GET /.well-known/agent.json`, and `POST /a2a`:
 
+- **v8 to v15 (`GET /api/frontier/v8`, `v9`, `v12`, `v13`, `v14`, `v15`)** — One JSON scorecard per release, for example `curl -s http://127.0.0.1:8767/api/frontier/v15`. v10 and v11 have none.
 - **v7.0 Zero-Human-Review Readiness (`GET /api/frontier/v7`)** — Tracks all 6 v7.0 pillars (`spec`, `satisfix`, `exception`, `shadow`, `pcc`, `canary`), `6/6` live Z3 theorems (incl. `PCC-001`), `< 250`-LOC PCC merge kernel `8/8` verdicts (`~/.shipwright/pcc-latest.json`), Shadow-Twin equivalence (`~/.shipwright/shadow-latest.json`), and progressive canary stage (`~/.shipwright/canary-latest.json`).
-- **Event-Driven GitHub Webhooks (`POST /api/webhook/github`)** — Fail-closed `X-Hub-Signature-256` HMAC-SHA256 verification (`SHIPWRIGHT_GITHUB_WEBHOOK_SECRET`) enqueueing labeled issues and PR events directly into the durable `WorkQueue` with idempotent retry deduplication.
+- **Event-Driven GitHub Webhooks (`POST /api/webhook/github`)** — Fail-closed `X-Hub-Signature-256` HMAC-SHA256 verification (`SHIPWRIGHT_WEBHOOK_SECRET`) enqueueing labeled issues and PR events directly into the durable `WorkQueue` with idempotent retry deduplication.
 - **v6.0 Formal Proofs & PatchGuard 10-CVE** — Live Z3 SMT theorem count (`6/6`), PatchGuard 10-CVE audit verdicts (`~/.shipwright/patchguard-audit.json`), BFT-SpecGuard quorum vetoes & RefineAct blocks (`~/.shipwright/guard-audit.jsonl`), and `μ > λ` queue stability (`queue_stable`, `queue_load_ratio`).
 - **Self-Evolving Factory (MGM + SAGE)** — Interactive SVG Pareto Frontier scatter plot (`Cost / Merged PR` vs `First-Pass Yield %`, bubble radius = `Mutation Kill %`), MGM cross-lineage generation & slashed directive counts (`~/.shipwright/mgm-archive.json`), grounded 4-agent SAGE self-play rounds (`~/.shipwright/self-play-state.json`), and Temporal Code-Failure Graph skill recommendations.
 - **SLSA Trust, Exploit-Gated Redteam & Canary SLO** — Ed25519 & keyless Sigstore OIDC attestation counts, Tier 0/1/2 auto-merge policy matrix, MCP/skill SHA-256 lockfile pins, live OTLP error-rate gauge (`hold_stable` vs `trip_breaker_and_rollback`), and HITL pause/approve controls.
@@ -1469,7 +1461,7 @@ Team members or worker machines join with an invite token. The token is never pa
 # Formal Verification, SpecGuard & PatchGuard 10-CVE
 URL: https://sethdford.github.io/shipwright/guides/formal-verification/
 
-Shipwright v7.0 verifies critical code, merge gates, and security fixes mathematically — not just with example-based unit tests. Every check runs live against **Z3** (`z3 -smt2 -in`) and optionally **Anthropic Rattle/AnTT**, returning exit `0` only on `unsat` proof and exit `2` with concrete counterexample witnesses on failure.
+Shipwright verifies critical code, merge gates, and security fixes mathematically — not just with example-based unit tests. Every check runs live against **Z3** (`z3 -smt2 -in`) and optionally **Anthropic Rattle/AnTT**, returning exit `0` only on `unsat` proof and exit `2` with concrete counterexample witnesses on failure.
 
 ## 1. Built-In Factory Invariants (`shipwright prove --preset all`)
 
@@ -1716,14 +1708,12 @@ All intelligence features are behind feature flags and degrade gracefully to sta
 
 Two newer pieces live in the TypeScript `intelligence` context and are measured on the eval
 ratchet before they change defaults: the [adaptive compute router](#adaptive-compute-router) and the
-[repository world model](#repository-world-model). The seven older bash modules work together:
+[repository world model](#repository-world-model). The older modules are:
 
 - **Intelligence Core** — Analyzes issues semantically, manages cached analysis, and provides unified API
 - **Pipeline Composer** — Dynamically composes pipeline configurations from analysis
 - **Self-Optimize** — Learns from historical metrics and tunes configuration
 - **Predictive Analytics** — Pre-pipeline risk assessment and anomaly detection
-- **Adversarial Review** — Red-team code for edge cases and security issues
-- **Developer Simulation** — Simulates reviewer personas before PR submission
 - **Architecture Enforcer** — Validates changes against established architectural patterns
 
 ## Adaptive Compute Router
@@ -1759,7 +1749,9 @@ The caps are placeholders until the cost ledger has enough runs to set p90 caps.
   `defer`. Values the caller set (`--pipeline`, `--model`, `--effort`, `PIPELINE_ATTEMPTS`) always
   win.
 
-**Modes** (`SHIPWRIGHT_ROUTER`):
+**Modes.** `shipwright route` reads `SHIPWRIGHT_ROUTER`. The pipeline reads `SHIPWRIGHT_ROUTE_MODE`
+instead, defaults to `shadow`, and has no `off` ([switch reference](https://github.com/sethdford/shipwright/blob/main/docs/reference/switches.md#what-the-typescript-pipeline-reads)). The table shows the
+`route` command's modes:
 
 | Mode              | Effect                                                                                                                                                                               |
 | ----------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
@@ -1820,7 +1812,7 @@ against the files the merged PR changed.
 
 ## Enabling Intelligence
 
-The intelligence flags default to `"auto"`. Each one turns on when the Claude CLI is detected, and `daemon init` writes these values. The modules that are off by default are `adversarial`, `simulation`, and `architecture`. Override in `.claude/daemon-config.json`:
+The intelligence flags default to `"auto"`. Each one turns on when the Claude CLI is detected, and `daemon init` writes these values. The `architecture` module is off by default. The `adversarial` and `simulation` flags are still written but have no effect. Override in `.claude/daemon-config.json`:
 
 ```json
 {
@@ -1848,8 +1840,6 @@ The intelligence flags default to `"auto"`. Each one turns on when the Claude CL
 Enable additional modules as your workflows mature:
 
 - `composer_enabled` — Custom pipelines based on issue analysis, set to `"auto"` by default (advanced)
-- `adversarial_enabled: true` — Extra code review pass (slower pipelines)
-- `simulation_enabled: true` — Simulate PR review before submitting
 - `architecture_enabled: true` — Enforce architectural patterns (requires initial model build)
 
 ## Intelligence Core
@@ -2101,69 +2091,11 @@ Returns: `normal`, `warning`, or `critical` based on deviation from historical b
 
 Injects prevention context into stages based on memory patterns for similar work.
 
-## Adversarial Review
+## Independent Review
 
-The `sw-adversarial.sh` module adds a red-team code review pass.
+The pipeline's `review` stage uses a reviewer that did not write the code, with an optional security pass on sensitive changes. A review with no clear verdict fails the stage. `compound_quality` then audits the diff for integrity problems such as weakened tests. See [How a Change Earns Its PR](/shipwright/guides/verification/).
 
-After the primary agent writes code, an adversarial agent tries to break it:
-
-```bash
-shipwright adversarial review <code_diff> [context]
-```
-
-Returns findings with severity (critical/high/medium/low) and exploit scenarios:
-
-```json
-[
-  {
-    "severity": "critical",
-    "category": "security",
-    "description": "SQL injection in query builder",
-    "location": "db.ts:145",
-    "exploit_scenario": "Pass malicious WHERE clause in user input"
-  }
-]
-```
-
-### Iterative Hardening
-
-Up to 3 rounds of find-and-fix. After adversarial review finds issues, the primary agent addresses them and the adversarial agent re-reviews:
-
-```bash
-shipwright adversarial iterate <primary_code> <findings_json> [round]
-```
-
-Use `ADVERSARIAL_MAX_ROUNDS` environment variable to control iteration count (default: 3).
-
-## Developer Simulation
-
-The `sw-developer-simulation.sh` module simulates reviewer personas before PR submission.
-
-Instead of waiting for human review, simulate three reviewer personas:
-
-```bash
-shipwright simulation review <pr_diff> [pr_description]
-```
-
-### Reviewer Personas
-
-1. **Security** — Focuses on authentication, injection risks, data exposure, privilege escalation
-2. **Performance** — Focuses on N+1 queries, allocations, caching, algorithmic complexity
-3. **Maintainability** — Focuses on code smells, test coverage, naming, coupling
-
-Each persona returns concerns with severity and specific suggestions.
-
-### Address Objections
-
-After simulated review, the agent addresses each concern:
-
-```bash
-shipwright simulation address <objections_json> [implementation_context]
-```
-
-Returns for each concern: `will_fix`, `wont_fix`, or `already_addressed`, with explanations.
-
-Use `SIMULATION_MAX_ROUNDS` environment variable (default: 3).
+The older adversarial review and developer simulation modules were retired with the bash pipeline. Their `adversarial_enabled` and `simulation_enabled` flags no longer do anything.
 
 ## Architecture Enforcer
 
@@ -2237,20 +2169,6 @@ shipwright predict risk <issue_json>                 # Pre-pipeline risk assessm
 shipwright predict anomaly <stage> <metric> <value>  # Detect metric anomaly
 ```
 
-### Adversarial
-
-```bash
-shipwright adversarial review <diff> [context]       # Red-team code review
-shipwright adversarial iterate <code> <findings> [r] # Iterative hardening
-```
-
-### Simulation
-
-```bash
-shipwright simulation review <diff> [description]    # Multi-persona PR review
-shipwright simulation address <objections> [ctx]     # Address reviewer concerns
-```
-
 ### Architecture
 
 ```bash
@@ -2270,8 +2188,8 @@ All intelligence settings go in `.claude/daemon-config.json` under `intelligence
 | `composer_enabled`     | `"auto"` | Enable dynamic pipeline composition                  |
 | `optimization_enabled` | `"auto"` | Enable self-tuning based on DORA metrics             |
 | `prediction_enabled`   | `"auto"` | Enable risk assessment and anomaly detection         |
-| `adversarial_enabled`  | `false`  | Enable adversarial code review pass                  |
-| `simulation_enabled`   | `false`  | Enable developer workflow simulation                 |
+| `adversarial_enabled`  | `false`  | No effect since v7.0 (module retired)                |
+| `simulation_enabled`   | `false`  | No effect since v7.0 (module retired)                |
 | `architecture_enabled` | `false`  | Enable architecture rule enforcement                 |
 | `ab_test_ratio`        | `0.2`    | Fraction of runs using composed pipelines (A/B test) |
 | `anomaly_threshold`    | `3.0`    | Standard deviations from baseline for anomaly alert  |
@@ -2294,9 +2212,7 @@ Clear cache with `shipwright intelligence cache-clear`.
 Optimization and prediction default to `"auto"`, which turns them on when the Claude CLI is detected. Enable additional features in order of impact:
 
 1. **Default:** `optimization_enabled` + `prediction_enabled` set to `"auto"` — Active when the Claude CLI is detected
-2. **Phase 2:** `simulation_enabled: true` — Simulated PR review (adds time)
-3. **Phase 3:** `adversarial_enabled: true` — Red-team review (slower)
-4. **Advanced:** `architecture_enabled: true`, `composer_enabled: true`
+2. **Advanced:** `architecture_enabled: true`, `composer_enabled: true`
 
 The default configuration gives immediate feedback without slowing pipelines significantly.
 
@@ -2641,41 +2557,42 @@ See the [Intelligence guide](/shipwright/guides/intelligence/) for details on se
 # Delivery Pipeline
 URL: https://sethdford.github.io/shipwright/guides/pipeline/
 
-import { Tabs, TabItem } from "@astrojs/starlight/components";
+import { Aside, Tabs, TabItem } from "@astrojs/starlight/components";
 
 The delivery pipeline (`shipwright pipeline`) automates the entire software development lifecycle. Start from a GitHub issue or a goal description and Shipwright handles planning, building, testing, reviewing, and PR creation.
 
 ## Pipeline Stages
 
 ```
-intake → spec_generation → plan → design → build → test → review → spec_verification → compound_quality → audit → pr → merge → deploy → validate → monitor
+intake → spec_generation → plan → design → build → test → review → spec_verification → compound_quality → audit → pr → steward → merge → deploy → validate → monitor
 ```
 
-15 stages. Each template enables a subset of them, and each enabled stage has a gate: `auto` proceeds immediately, `approve` pauses for approval.
+16 stages. Each template enables a subset of them, and each enabled stage has a gate: `auto` proceeds immediately, `approve` pauses for approval.
 
 Every run, whatever its template, also passes these steps (each has a switch, see [Run-wide steps](#run-wide-steps)):
 
 ```
-intake gate ─► router ─► … plan (+ repo model) … ─► acceptance tests ─► build (+ governance brief, repo model) ─► test (locked tests first) ─► … review (+ checklist) … ─► merge verifier ─► pr
+intake gate ─► router ─► … plan (+ repo model) … ─► build (+ governance brief, repo model) ─► test ─► review (+ checklist) ─► … audit (+ merge verifier) ─► proof, receipt and assurance gate ─► pr
 ```
 
 | Stage                 | What Happens                                                                                                                                                                                                   |
 | --------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | **intake**            | Fetch issue metadata from GitHub, or parse the goal description. Issue text is sanitized, and clear injection attempts stop here. If the branch cannot be checked out, intake fails (`intake.checkout_failed`) |
-| **spec_generation**   | Turn the issue or goal into acceptance criteria and edge cases                                                                                                                                                 |
+| **spec_generation**   | Save the goal and issue text as the spec that later stages read |
 | **plan**              | Claude generates an implementation plan, with a repository-model brief of the likely files                                                                                                                     |
 | **design**            | Design interfaces, data models, and API contracts                                                                                                                                                              |
-| **build**             | Runs `shipwright loop` in a disposable clone and applies its work as a judged patch, or runs a tournament of 2 to 5 attempts                                                                                   |
-| **test**              | Restore and run the locked acceptance tests, then the full suite                                                                                                                                               |
-| **review**            | Claude reviews the changes, checking each governance document that applies                                                                                                                                     |
-| **spec_verification** | Check the implementation against the acceptance criteria                                                                                                                                                       |
-| **compound_quality**  | Multi-dimensional quality audit — adversarial, negative, e2e, DoD                                                                                                                                              |
+| **build**             | Runs `shipwright loop` in a disposable clone and applies its work as a judged patch, or runs up to 3 attempts and keeps the first that passes                                                                                   |
+| **test**              | Run the full test suite                                                                                                                                               |
+| **review**            | An independent reviewer checks the changes against each governance document that applies, with an optional security pass. No clear verdict fails the stage                                                                                                                                     |
+| **spec_verification** | Check that a spec exists or that tests passed. It does not compare the code with the spec |
+| **compound_quality**  | Diff-integrity audit, merge-risk score, and an optional factory evaluation gate                                                                                                                                              |
 | **audit**             | Additional checks such as secret scanning, file permissions, and coverage delta                                                                                                                                |
-| **pr**                | Ask the merge verifier, then create a GitHub PR with labels, milestone, and reviewers. The PR carries only the change and a real title                                                                         |
+| **pr**                | Prove the app runs (when it can be started), write the receipt, apply the v12 assurance gate, then open a GitHub PR with labels and reviewers                                                                         |
+| **steward**           | Watch the PR, fix failing CI checks, and answer review comments (see [PR steward](https://github.com/sethdford/shipwright/blob/main/docs/adr/0017-pr-steward.md)) |
 | **merge**             | Squash-merge the PR, with an optional CI wait                                                                                                                                                                  |
 | **deploy**            | Deploy to staging or production (if configured)                                                                                                                                                                |
 | **validate**          | Post-deploy smoke tests and health URL checks                                                                                                                                                                  |
-| **monitor**           | Watch for errors post-deploy, with auto-rollback where configured                                                                                                                                              |
+| **monitor**           | Check canary telemetry when you provide it. With no telemetry file, v15.0.1 reports a healthy rollout without measuring one |
 
 ## Quick Start
 
@@ -2711,15 +2628,15 @@ Pass a template with `--pipeline <name>` (default: `standard`). There are nine t
 
 | Template     | Enabled stages | Approval gates                                   | Use Case                                                               |
 | ------------ | -------------- | ------------------------------------------------ | ---------------------------------------------------------------------- |
-| `fast`       | 6              | none (all auto)                                  | Quick fixes                                                            |
-| `hotfix`     | 6              | none (all auto)                                  | Urgent production fixes                                                |
-| `standard`   | 11             | plan, design, review, pr, merge                  | Normal feature work                                                    |
-| `tdd`        | 11             | plan, design, review, pr, merge                  | Test-first work on Sonnet (acceptance tests now run in every template) |
-| `full`       | 15             | plan, design, review, pr, merge, deploy          | Production deployment                                                  |
-| `autonomous` | 13             | none (all auto; deploy and validate disabled)    | Fully autonomous operation                                             |
-| `deployed`   | 14             | deploy                                           | Deploy plus monitoring                                                 |
-| `enterprise` | 14             | all except spec_generation and spec_verification | Maximum safety                                                         |
-| `cost-aware` | 10             | plan, review, pr (deploy and validate disabled)  | Budget-limited delivery                                                |
+| `fast`       | 7              | none (all auto)                                  | Quick fixes                                                            |
+| `hotfix`     | 7              | none (all auto)                                  | Urgent production fixes                                                |
+| `standard`   | 12             | plan, design, review, pr, merge                  | Normal feature work                                                    |
+| `tdd`        | 12             | plan, design, review, pr, merge                  | Test-first work on Sonnet                                              |
+| `full`       | 16             | plan, design, review, pr, merge, deploy          | Production deployment                                                  |
+| `autonomous` | 14             | none (all auto; deploy and validate disabled)    | Fully autonomous operation                                             |
+| `deployed`   | 15             | deploy                                           | Deploy plus monitoring                                                 |
+| `enterprise` | 15             | all except spec_generation, spec_verification, steward | Maximum safety                                                         |
+| `cost-aware` | 11             | plan, review, pr (deploy and validate disabled)  | Budget-limited delivery                                                |
 
 See the [Templates reference](/shipwright/reference/templates/) for the full stage list and key config of each template.
 
@@ -2740,28 +2657,31 @@ Static templates remain as fallbacks when intelligence is disabled or when a Cla
 
 These run in every template. Details: [How a Change Earns Its PR](/shipwright/guides/verification/), [Trust Boundary](/shipwright/guides/trust-boundary/), [Lessons and Governance](/shipwright/guides/governance/) and the [Intelligence guide](/shipwright/guides/intelligence/#adaptive-compute-router).
 
-| Step                 | When                      | What it does                                                                                                                  | Switch (default)                                   |
-| -------------------- | ------------------------- | ----------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------- |
-| **Intake gate**      | intake                    | Sanitizes issue text, frames it as data, refuses clear injection attempts until a maintainer adds `shipwright:input-reviewed` | always on                                          |
-| **Compute router**   | after template selection  | Picks template, model, effort, attempts and cost cap by difficulty, and logs it                                               | `SHIPWRIGHT_ROUTER` (`apply`)                      |
-| **Governance brief** | build prompt              | Accepted ADRs, policies and up to 5 active lessons, from the base commit                                                      | `SHIPWRIGHT_GOVERNANCE`, `SHIPWRIGHT_LESSONS` (on) |
-| **Repository model** | plan and build            | A brief of likely files, plus the `repomodel` MCP tools                                                                       | `SHIPWRIGHT_REPO_MODEL` (on)                       |
-| **Acceptance tests** | before build              | Criteria and tests, proven red, committed and locked                                                                          | `SW_ACCEPTANCE` (`enforce`)                        |
-| **Patch handoff**    | build                     | The loop runs in a disposable clone; its work is judged and applied as a patch                                                | `SW_PATCH_HANDOFF` (`true`)                        |
-| **Tournament**       | build                     | 2 to 5 attempts, cross-tests, rubric, blind judge                                                                             | `PIPELINE_ATTEMPTS` (1)                            |
-| **Acceptance gate**  | start of test             | Integrity check, then the locked tests restored and run                                                                       | `SW_ACCEPTANCE`                                    |
-| **Review checklist** | review                    | Each document whose `applies_to` matches a changed path                                                                       | `SHIPWRIGHT_GOVERNANCE`                            |
-| **Merge verifier**   | pr, before `gh pr create` | Hard stops and a calibrated merge prediction                                                                                  | `SHIPWRIGHT_VERIFIER` (`advisory`)                 |
-| **Cost record**      | end of run                | One ledger row per run with its PR number                                                                                     | always on                                          |
+| Step | When | What it does | Switch (default) |
+| --- | --- | --- | --- |
+| **Intake gate** | intake | Sanitizes issue text, frames it as data, refuses clear injection attempts until a maintainer adds `shipwright:input-reviewed` | always on |
+| **Compute router** | intake | Scores difficulty and logs a route for template, model, effort, attempts and cost cap | `SHIPWRIGHT_ROUTE_MODE` (`shadow`; `apply` uses the route) |
+| **Governance brief** | build prompt | Accepted ADRs, policies and up to 5 active lessons, from the base commit | `SHIPWRIGHT_GOVERNANCE` (on) |
+| **Repository model** | plan and build | A brief of likely files, plus the `repomodel` MCP tools | `SHIPWRIGHT_REPO_MODEL` (on) |
+| **Patch handoff** | build | The loop runs in a disposable clone; its work is judged and applied as a patch | always on |
+| **Candidates** | build | Up to 3 attempts, one after another, set by the router and team plan; the first that passes is kept | `--agents` |
+| **Review checklist** | review | Each document whose `applies_to` matches a changed path | `SHIPWRIGHT_GOVERNANCE` (on) |
+| **Merge verifier** | compound_quality, audit | Hard stops and a calibrated merge prediction | `SHIPWRIGHT_VERIFY` (`advisory`) |
+| **Assurance gate** | pr | Spec satisficing, autonomy envelope and information-flow checks. `--skip-gates` does not bypass it | always on |
+| **Cost record** | end of run | One ledger row per run with its PR number | always on |
 
 ```bash
-# A hardened run: block on verifier hard stops, three build attempts, router applied
-SHIPWRIGHT_VERIFIER=enforce PIPELINE_ATTEMPTS=3 SHIPWRIGHT_ROUTER=apply \
+# A hardened run: block on verifier hard stops and apply the router's choices
+SHIPWRIGHT_VERIFY=enforce SHIPWRIGHT_ROUTE_MODE=apply \
   shipwright pipeline start --issue 42
-
-# Soften the acceptance gate while you measure it
-shipwright pipeline start --issue 42 --acceptance warn
 ```
+
+<Aside type="caution" title="Acceptance tests are a separate step for now">
+The pipeline accepts `--acceptance`, but since it moved to TypeScript in v7.0 it does not write or
+run locked acceptance tests. Use the [`shipwright acceptance`](/shipwright/guides/verification/)
+commands yourself. Which switches the pipeline reads today is listed in the
+[switch reference](https://github.com/sethdford/shipwright/blob/main/docs/reference/switches.md#what-the-typescript-pipeline-reads).
+</Aside>
 
 All switches: [docs/reference/switches.md](https://github.com/sethdford/shipwright/blob/main/docs/reference/switches.md).
 
@@ -2774,17 +2694,15 @@ When tests fail after a build, the pipeline automatically captures the error out
 shipwright pipeline start --goal "Build payment flow" --self-heal 3
 ```
 
-The compound quality stage orchestrates this: it runs tests, and if they fail, feeds the failure output back to the build agent as context for the next iteration.
+When a stage that can be healed fails, the pipeline returns to the build stage with the failure as context, up to the `--self-heal` limit.
 
 ## GitHub Integration
 
 The pipeline integrates with GitHub when starting from an issue:
 
-- **Auto-fetches** issue title, body, labels, and milestone
-- **Self-assigns** the issue to signal work has started
-- **Posts progress comments** as stages complete
-- **Creates PRs** with labels, milestone, and reviewers propagated from the issue
-- **Closes the issue** in the monitor stage, but only when `close_issue` is `true` in the validate stage config (`validate.config.close_issue`) and the monitor stage runs
+- **Fetches** the issue title, body and labels
+- **Creates the PR** with the issue's labels, or the ones you pass with `--labels` and `--reviewers`
+- **Follows the PR** in the steward stage: fixes failing checks and answers review comments
 
 ## Auto-Detection
 
@@ -2808,24 +2726,11 @@ shipwright pipeline status
 shipwright pipeline abort
 ```
 
-## Notifications
-
-Get notified about pipeline events via webhooks:
-
-```bash
-# Slack webhook
-shipwright pipeline start --goal "Add auth" --slack-webhook https://hooks.slack.com/...
-
-# Custom webhook (via environment variable)
-export SHIPWRIGHT_WEBHOOK_URL=https://your-webhook.example.com
-shipwright pipeline start --goal "Add auth"
-```
-
 ## Pipeline State
 
 Pipeline progress is tracked in `.claude/pipeline-state.md` and artifacts are stored in `.claude/pipeline-artifacts/`. This allows pipelines to be resumed after interruption.
 
-Artifacts added by the run-wide steps include `tournament.json` (candidates, scores, margin and confidence), the acceptance manifest and a copy of the lock (the lock the gate trusts lives in the state directory), `pre-build.patch.moved` and `agent.patch.refused` from the patch handoff, and `.claude-usage-<step>.json` files (one per Claude call, such as `plan` or `adversarial`) with the tokens and USD that call reported.
+The artifacts include the plan, the review, the test log, the proof receipt and `pr-url.txt`.
 
 ---
 # Repo Preparation
@@ -3019,18 +2924,16 @@ write nothing.
 
 ### What the ratchet decides
 
-Every new default in this release has an off switch so it can be measured this way
+These defaults have a control arm so it can be measured this way
 ([full list](https://github.com/sethdford/shipwright/blob/main/docs/reference/switches.md)):
 
 | Feature | Control arm |
 | --- | --- |
-| Acceptance tests (on by default) | `SW_ACCEPTANCE=off` |
 | Governance brief | `SHIPWRIGHT_GOVERNANCE=off` |
-| Repository lessons | `SHIPWRIGHT_LESSONS=off` |
 | A proposed lesson | `SHIPWRIGHT_LESSONS_TRIAL=L-NNNN` as the candidate |
 | Repository world model | `SHIPWRIGHT_REPO_MODEL=off` |
-| Compute router | `SHIPWRIGHT_ROUTER=shadow` vs `apply` |
-| Tournament mode | `PIPELINE_ATTEMPTS=1` vs `3` |
+| Compute router | `SHIPWRIGHT_ROUTE_MODE=shadow` vs `apply` |
+| Tournament mode | `shipwright loop` vs `shipwright tournament` |
 
 ## Head-to-head benchmark
 
@@ -3177,112 +3080,34 @@ Inspect the interactive **SVG Pareto Frontier scatter plot**, **MGM archive & sl
 # Issue Tracking
 URL: https://sethdford.github.io/shipwright/guides/tracking/
 
-Shipwright integrates with issue trackers to provide bidirectional sync between pipelines and your project management tool. When a pipeline completes a stage, the tracker is updated automatically. When issues are created or updated in the tracker, they can trigger pipeline runs.
+import { Aside } from "@astrojs/starlight/components";
+
+Shipwright runs on **GitHub Issues**. Label an issue and the [daemon](/shipwright/guides/daemon/) picks it up, or start one yourself with `shipwright pipeline start --issue 42`.
 
 ## Supported Trackers
 
-| Tracker           | Status       | Features                                               |
-| ----------------- | ------------ | ------------------------------------------------------ |
-| **Linear**        | Full support | Bidirectional sync, status updates, stage comments     |
-| **Jira**          | Full support | Bidirectional sync, status transitions, stage comments |
-| **GitHub Issues** | Built-in     | Always available, no configuration needed              |
+| Tracker | Status |
+| --- | --- |
+| **GitHub Issues** | Built in. Reads the issue, opens the PR, and puts the issue's labels on it. |
+| **Linear** | No sync. You can record it as your provider, and events are logged locally. |
+| **Jira** | No sync. You can record it as your provider, and events are logged locally. |
 
-## Architecture
+<Aside type="caution">
+The Linear and Jira sync was part of the bash scripts and was retired with them. The
+`shipwright linear` and `shipwright jira` commands no longer exist, and nothing in v15.0.1 calls
+either service.
+</Aside>
 
-Shipwright uses a **router pattern** for tracker integration:
-
-```
-Pipeline → sw-tracker.sh (router) → sw-tracker-github.sh
-                                   → sw-tracker-linear.sh
-                                   → sw-tracker-jira.sh
-```
-
-The router reads `~/.shipwright/tracker-config.json` to determine which provider to use, then delegates to the provider-specific script.
-
-## Configuration
-
-### Initial Setup
+## The `tracker` command
 
 ```bash
-# Configure Linear
-shipwright linear init
-
-# Configure Jira
-shipwright jira init
+shipwright tracker available            # List known providers
+shipwright tracker init linear          # Save the provider to ~/.shipwright/tracker-config.json
+shipwright tracker status               # Show the saved provider
+shipwright tracker notify stage_complete 42 "build done"   # Append to ~/.shipwright/events.jsonl
 ```
 
-### Configuration File
-
-The tracker configuration lives at `~/.shipwright/tracker-config.json`:
-
-```json
-{
-  "provider": "linear",
-  "linear": {
-    "api_key": "lin_api_...",
-    "team_id": "TEAM-ID",
-    "project_id": "PROJECT-ID"
-  }
-}
-```
-
-For Jira:
-
-```json
-{
-  "provider": "jira",
-  "jira": {
-    "base_url": "https://yourcompany.atlassian.net",
-    "email": "you@company.com",
-    "api_token": "...",
-    "project_key": "PROJ"
-  }
-}
-```
-
-## Pipeline Integration
-
-The pipeline automatically notifies the tracker at key points:
-
-| Event                 | When                      | What Gets Updated            |
-| --------------------- | ------------------------- | ---------------------------- |
-| **Stage complete**    | After each stage finishes | Stage name, duration, status |
-| **Stage failed**      | When a stage fails        | Error context, failed stage  |
-| **PR created**        | After PR stage            | PR URL linked to issue       |
-| **Pipeline complete** | On successful completion  | Issue status moved to "Done" |
-| **Pipeline failed**   | On final failure          | Issue gets failure summary   |
-
-## Daemon Integration
-
-The daemon also integrates with the tracker:
-
-| Event             | Description                         |
-| ----------------- | ----------------------------------- |
-| **Job spawned**   | Issue marked as "In Progress"       |
-| **Job completed** | Issue marked as "Done" with PR link |
-| **Job failed**    | Issue updated with failure details  |
-
-## Commands
-
-```bash
-# Check current tracker configuration
-shipwright tracker status
-
-# Manual sync (usually automatic)
-shipwright tracker notify stage_complete <issue> "<stage>|<duration>|<description>"
-
-# Linear-specific commands
-shipwright linear init             # Configure Linear
-shipwright linear sync <issue>   # Manual sync
-
-# Jira-specific commands
-shipwright jira init               # Configure Jira
-shipwright jira sync <issue>     # Manual sync
-```
-
-## Disabling Tracker Integration
-
-If you only want GitHub Issues (the default), simply don't configure a tracker. The pipeline always posts progress comments to GitHub Issues regardless of tracker configuration.
+`tracker notify` writes a `tracker.notify` event to the local event log. To update Linear or Jira, read those events from your own script. The pipeline does not call `tracker` itself.
 
 ---
 # Trust & Cryptographic Attestations
@@ -3355,6 +3180,25 @@ in the trusted pipeline. Tournament builders get a subset of the policy's tools.
 the read-only repository model (`mcp__repomodel`), and it is attached only when the Shipwright CLI
 lives outside the agent's working tree, because MCP servers run outside the sandbox.
 
+The sandbox gives the agent's shell commands no network at all. On Linux it needs `bubblewrap` and
+`socat` (`sudo apt-get install -y bubblewrap socat`). Without them the agent refuses to start, and
+`shipwright doctor` tells you what is missing. Steps that download packages belong in your setup, not
+in the agent's work.
+
+### Isolate the whole agent process
+
+By default only the agent's shell commands are sandboxed. To put the whole Claude process in a sandbox
+too, install Anthropic's sandbox runtime (it needs Node.js 22.12 or later) and turn it on:
+
+```bash
+npm install -g @anthropic-ai/sandbox-runtime
+export SHIPWRIGHT_SANDBOX_BACKEND=srt
+```
+
+The process can then reach only the model API, write only to its workspace, a scratch folder and
+Claude's own state folder, and not read your SSH, cloud or GitHub credentials. On macOS sandboxes do
+not nest, so there this one replaces the shell sandbox, and shell commands can reach the model API too.
+
 ## Untrusted issue text
 
 A maintainer who labels an issue sees the rendered issue, not the raw text, so instructions hidden
@@ -3382,7 +3226,7 @@ for agents, and the patch handoff.
 ## Patch handoff
 
 Design: [ADR-0011](https://github.com/sethdford/shipwright/blob/main/docs/adr/0011-patch-handoff-trust-boundary.md).
-**On by default**; `SW_PATCH_HANDOFF=false` restores the old shared-checkout build.
+**Always on** in the TypeScript pipeline (v7.0 and later). `SW_PATCH_HANDOFF=false` no longer turns it off.
 
 The build agent and the trusted pipeline used to share one checkout and one git directory. Every
 in-repo guard closed one path (git config, hooks, fsmonitor, sshCommand, refs, replace objects) and
@@ -3417,8 +3261,8 @@ credentials, and its winner comes back through the same export, judge and apply 
 **Not covered yet:**
 
 - **Test commands** still run agent-written code in the trusted checkout. Credentials are stripped.
-- **Host isolation.** The agent runs as the same OS user, so isolating it from the host is the
-  sandbox backend's job.
+- **Host isolation.** The agent runs as the same OS user. Its shell commands are sandboxed, and the
+  whole process only with `SHIPWRIGHT_SANDBOX_BACKEND=srt`.
 - **Base sha, goal and branch** should come only from the out-of-repo record (#8671).
 
 ## Locked acceptance tests
@@ -3465,6 +3309,189 @@ not a number blocks), and the `shipwright:pause` label. Operator runbook:
 
 - [Dashboard](/shipwright/guides/dashboard/)
 - [How a Change Earns Its PR](/shipwright/guides/verification/)
+
+---
+# What v10 to v15 Added
+URL: https://sethdford.github.io/shipwright/guides/v10-v15-verified-autonomy/
+
+import { Aside } from "@astrojs/starlight/components";
+
+Versions 10 to 15 extend Shipwright's checks in two directions: earlier, to whether a specification means anything, and lower, to compiled code and the Linux kernel. Some of this runs in every pipeline. Most of it is a set of commands you run yourself.
+
+## What runs automatically
+
+| Where | What it does | Since |
+| --- | --- | --- |
+| **Pull request stage** | An assurance gate checks for spec shortcuts, too much autonomy for the risk, and untrusted data reaching a sensitive action. A failure blocks the PR, and `--skip-gates` does not bypass it. | v12 |
+| **Build loop** | Notes from earlier iterations are tied to file hashes and dropped when the file changes. | v10 |
+| **Parallel workers** | Patches that merge cleanly but break each other, such as a removed export another worker calls, are refused. | v10 |
+| **MCP server** | A monitor checks each tool call against fixed rules, such as no credentials and no protected paths. | v10 |
+| **`shipwright tournament`** | Attempts share dead ends and useful findings, and near-identical attempts are detected. | v11, v12 |
+
+Everything below is a command. The pipeline does not call it for you.
+
+## v15: connecting the machine-level checks
+
+Design: [ADR-0040](https://github.com/sethdford/shipwright/blob/main/docs/adr/0040-v15-closed-loop-lean4-cic-cet-hermetic-receipts.md). Details and limits: [v14 & v15 Machine-Verified TCB](/shipwright/guides/v14-v15-machine-verified-tcb/).
+
+| Command | What it does |
+| --- | --- |
+| `shipwright prove dual-kernel --lean4-bridge` | Exports compiled Lean 4 proofs and rechecks them in Rust |
+| `shipwright prove binary --require-cet` | Also checks a binary for Intel CET |
+| `shipwright guard sandbox --hermetic` | Adds process limits and tries to isolate the network |
+| `shipwright prove attest` | Runs the machine-level checks and writes one tamper-evident receipt |
+| `shipwright pcc verify --machine-tcb` | Adds the native check as an optional ninth gate |
+
+## v14: down to the machine
+
+Design: [ADR-0039](https://github.com/sethdford/shipwright/blob/main/docs/adr/0039-v14-lean4-and-machine-level-tcb.md).
+
+| Command | What it checks | Needs |
+| --- | --- | --- |
+| `shipwright prove lean` | 25 Lean 4 theorems about the trusted kernel, with no `sorry` and no custom axioms | Lean 4 |
+| `shipwright prove bitvec` | Overflow, truncation and shift bugs in 32- and 64-bit arithmetic | Z3 |
+| `shipwright prove binary` | A compiled ELF64 binary: PIE, RELRO, no executable stack, no forbidden imports or raw system calls | Rust |
+| `shipwright prove tcb` | The Rust kernel, after a binary audit and inside the sandbox | Rust, Linux x86-64 |
+| `shipwright guard sandbox` | A `seccomp-bpf` filter that blocks network sockets and dangerous system calls, with a Z3 proof of the filter | Rust, Z3, Linux x86-64 |
+
+<Aside type="note">
+`prove lean`, `binary`, `tcb`, `dual-kernel` and `guard sandbox` build code from `native/` and
+`lean/`. Since v15.0.1 they work from any folder. `prove tcb` is sensitive to the
+compiler: with Rust 1.97 the binary audit can flag one byte pattern as a raw system call and refuse
+to run.
+</Aside>
+
+## v13: checks on the checks
+
+Design: [ADR-0038](https://github.com/sethdford/shipwright/blob/main/docs/adr/0038-v13-ai-research-verified-autonomy.md).
+
+```bash
+shipwright spec probe --demo        # is this spec trivial, impossible, or real?
+shipwright spec repair --demo       # suggest a fix, with a concrete failing input
+shipwright guard lock --demo        # lock a spec before work starts
+shipwright eval mutate-gates        # inject 10 faults and confirm the gates catch each one
+shipwright eval probes --demo       # check a whole module for broken invariants
+shipwright canary dro --demo        # bound worst-case error rates before widening a rollout
+shipwright prove dual-kernel        # recheck proofs with an independent Rust kernel
+```
+
+## v12: causes, data flow and replay
+
+Design: [ADR-0037](https://github.com/sethdford/shipwright/blob/main/docs/adr/0037-proof-carrying-causal-singularity-v12.md).
+
+```bash
+shipwright spec vir --demo              # one spec, lowered to Z3, Lean 4, TypeScript guards and a boundary table
+shipwright spec challenge --demo        # find shortcuts that satisfy the examples but not the intent
+shipwright guard ifc --demo             # block untrusted data from reaching a sensitive action
+shipwright guard envelope --demo        # set how much autonomy a change is allowed
+shipwright sre causal --demo            # trace a production failure to its root cause
+shipwright merge-train crdt --demo      # merge parallel edits by symbol, and report broken contracts
+shipwright route topology --demo        # choose a team shape for the task
+shipwright replay effect --demo         # replay a recorded run offline
+shipwright evolve-harness ouroboros --demo   # self-improvement that cannot touch the safety kernel
+```
+
+`spec challenge`, `guard ifc` and `merge-train crdt` exit with code 2 in demo mode. That is the block being shown, not an error.
+
+## v11: audits and reuse
+
+Design: [ADR-0036](https://github.com/sethdford/shipwright/blob/main/docs/adr/0036-shipwright-v11-self-compiling-verifier-audited-factory.md).
+
+- `shipwright eval audit` looks for tests that cannot fail: empty assertions, skipped cases, swallowed errors.
+- `shipwright rules audit-skills` finds skill files that mention paths or commands that no longer exist.
+- `shipwright optimize crystallize` turns a workflow that keeps succeeding into a script that needs no model calls.
+
+v11 also moved the last bash commands to TypeScript. Some helper scripts are still bash.
+
+## v10: rules that earn their place
+
+Design: [ADR-0035](https://github.com/sethdford/shipwright/blob/main/docs/adr/0035-shipwright-v10-se3-verified-reference-monitor.md).
+
+`shipwright rules evolve` proposes coding rules from repeated failures and keeps one only if a paired evaluation accepts it. The rest of v10 runs automatically, as listed at the top.
+
+## Scorecards
+
+With the dashboard running, each of these returns JSON:
+
+```bash
+curl -s http://127.0.0.1:8767/api/frontier/v15
+curl -s http://127.0.0.1:8767/api/frontier/v14
+curl -s http://127.0.0.1:8767/api/frontier/v13
+curl -s http://127.0.0.1:8767/api/frontier/v12
+```
+
+For a quick look at the older checks, run `shipwright demo`. For every flag, see the [generated command reference](https://github.com/sethdford/shipwright/blob/main/docs/reference/cli.md).
+
+---
+# v14 & v15 Machine-Verified TCB
+URL: https://sethdford.github.io/shipwright/guides/v14-v15-machine-verified-tcb/
+
+import { Aside } from "@astrojs/starlight/components";
+
+Shipwright **v14.0 (`ADR-0039`)** and **v15.0 (`ADR-0040`)** drop formal verification all the way from **machine-checked Lean 4.37.1 dependent-type proofs** down to **compiled ELF64 / x86-64 Intel CET binaries, Linux kernel `seccomp-bpf` bytecode, a zero-JS native Rust TCB, and post-quantum `WOTS-SHA256-w16` signed Machine ProofReceipts** — building on **v13.0 (`ADR-0038`)** AI-Research verified autonomy.
+
+<Aside type="caution" title="Before you rely on this">
+- These are commands you run yourself. The pipeline does not run them on your change.
+- They need Rust, Lean 4 and Z3, on Linux. If one is missing, the check fails. Since v15.0.1 they work from any folder.
+- The Lean theorems are about models of the core rules. Nothing yet links them to the TypeScript that runs.
+- `prove attest --verify` shows that a receipt was not altered. It does not show who made it, because the public key travels inside the receipt.
+- With Rust 1.97, `prove tcb` can fail its binary audit, and `prove attest` and `shipwright demo` then fail too.
+</Aside>
+
+## Closed-Loop Architecture (v13.0 – v15.0)
+
+| Layer | ADR / Release | Command / Surface | What It Proves & Enforces |
+| --- | --- | --- | --- |
+| **Lean 4.37.1 → Rust CIC Bridge** | `ADR-0040` (v15) | `shipwright prove dual-kernel --lean4-bridge` | Compiles `lean/ShipwrightKernel/CicExportable.lean` under real `lean --trust=0`, exports its compiled `Lean.Environment` AST via `ExportCic.lean` (`lean4export` v3.0), and independently re-typechecks all 9 decls / 8 theorems in zero-crate `native/dual-kernel-rs --cic-check`. |
+| **Lean 4 Machine-Checked TCB** | `ADR-0039` (v14) | `shipwright prove lean` | Proves `25/25` zero-`sorry`, zero-custom-axiom theorems across `FenceToken`, `IfcLattice`, `DroTailCvar`, and `LratSoundness` under `lean --trust=0` with `#eval`/`unsafe`/`extern` input guards. |
+| **Bit-Exact `QF_BV` & 28-Step LRAT** | `ADR-0039` (v14) | `shipwright prove bitvec` | Live Z3 `QF_BV` proofs for `u32`/`i32`/`u64` overflow, underflow, truncation, and shift-width UB paired with an independently checked 27-bit (56-clause, 28-step) bit-blasted RUP LRAT certificate. |
+| **ELF64 & Hardware Intel CET** | `ADR-0039`/`0040` | `shipwright prove binary --require-cet` | Program-Header-authoritative ELF64 parser (`native/binary-verifier-rs`) enforcing PIE, Full RELRO, NX stack, strict W^X, zero `RPATH`/`RUNPATH`, 19 forbidden imports, trap opcode scan, hardware Intel CET (`PT_GNU_PROPERTY` `IBT`/`SHSTK`, `endbr64` count, ROP density), and deterministic SHA-256 Merkle root. |
+| **Hermetic `seccomp-bpf` Sandbox** | `ADR-0039`/`0040` | `shipwright guard sandbox --hermetic` | Applies POSIX `setrlimit` (`RLIMIT_CORE=0`, `NOFILE<=1024`, `FSIZE<=256MiB`) + unprivileged `unshare(CLONE_NEWUSER\|CLONE_NEWNET)` before locking `PR_SET_NO_NEW_PRIVS` + 46-instruction `seccomp-bpf` proved leak-free across 2^96 inputs by Z3 `QF_BV`. |
+| **Zero-JS Native Rust TCB (`G9_MACHINE_TCB`)** | `ADR-0039`/`0040` | `shipwright prove tcb` · `shipwright pcc verify --machine-tcb` | Mirrors all 4 Lean 4 modules outside Bun/JS (`12/12`), pre-exec ELF64 audited (`--forbid-raw-syscalls`), executed strictly inside `sandbox-rs`, cross-attested bit-for-bit, and wired into the `<250`-LOC PCC kernel as Gate 9. |
+| **Signed `WOTS-SHA256-w16` Machine ProofReceipts** | `ADR-0040` (v15) | `shipwright prove attest [--out <file>] [--verify <file>]` | Executes all live v15 engines and binds commit SHA, Lean 4 theorem count, Lean 4 → Rust CIC export SHA-256, `QF_BV` + LRAT, ELF64 Merkle root, hermetic `rlimit` + `seccomp-bpf`, and native TCB SHA-256 into an offline-verifiable 67-chain post-quantum receipt. |
+| **v13.0 AI-Research Verified Autonomy** | `ADR-0038` (v13) | `shipwright guard lock` · `shipwright eval mutate-gates` · `shipwright spec probe` · `shipwright canary dro` | Pre-execution Honesty Spec Lock (`L1/L5/L6`), 10-fault Gate Mutator (`100%` kill / `0%` FPR), live Z3 `#probe` + `B1–B8` Claim Gate, De Bruijn AST canonicalizer, AutoSpec-Fix CEGAR, and Wasserstein-1 DRO TailCVaR with Z3 `QF_LRA` continuous drift proofs. |
+
+## End-to-End CLI Walkthrough
+
+```bash
+# 1. Run all 28 checks (no API key)
+shipwright demo
+
+# 2. Run the closed-loop Lean 4.37.1 -> ExportCic -> zero-crate Rust CIC bridge
+shipwright prove dual-kernel --lean4-bridge --json
+
+# 3. Verify ELF64 hardening + hardware Intel CET (IBT/SHSTK)
+shipwright prove binary --self-test --json
+
+# 4. Run hermetic POSIX rlimit + user/net namespace + Z3-proved seccomp-bpf self-test
+shipwright guard sandbox --hermetic --json
+
+# 5. Enforce Gate 9 (G9_MACHINE_TCB) in the <250-LOC PCC merge kernel
+shipwright pcc verify --machine-tcb --json
+
+# 6. Sign & offline-verify a 67-chain WOTS-SHA256-w16 Machine ProofReceipt
+shipwright prove attest --json
+shipwright prove attest --verify ~/.shipwright/v15-machine-receipt.json --json
+```
+
+## Live Runtime Sandboxing
+
+`sandbox-rs` runs commands that need no network. It blocks every internet socket, so it cannot run a live agent, which has to reach the model API. `loop` and `pipeline` refuse `SHIPWRIGHT_SANDBOX_BACKEND=seccomp` for that reason. To isolate live agents, use `srt`: see [Isolate the whole agent process](/shipwright/guides/trust-boundary/#isolate-the-whole-agent-process).
+
+```bash
+sandbox-rs --self-test                    # prove the filter works on this kernel
+sandbox-rs --hermetic --exec -- bun test  # run a command under it
+```
+
+## Live Control Plane APIs (`v13` / `v14` / `v15`)
+
+```bash
+curl -s http://127.0.0.1:8767/api/frontier/v15 | jq .
+curl -s http://127.0.0.1:8767/api/frontier/v14 | jq .
+curl -s http://127.0.0.1:8767/api/frontier/v13 | jq .
+```
+
+The Control Plane Studio Dashboard (`shipwright dashboard start`) automatically hydrates live `v15.0`, `v14.0`, and `v13.0` telemetry and receipt status cards above the `v9.0`–`v5.0` panels.
 
 ---
 # v6.0 Safeguards, Production Twins & BOED
@@ -3573,7 +3600,7 @@ shipwright canary evaluate --stage 1 --error-pct 0.2 --p99-ms 85 --samples 300 -
 shipwright demo
 ```
 
-`shipwright demo` executes **10 live, non-mocked proofs** — including `6/6` Z3 theorems (`FENCE-001`, `BUDGET-001`, `TRUST-001`, `BREAKER-001`, `F10-001`, `PCC-001`), live Z3 `unsat`-core spec contradiction detection, PatchGuard `CVE-2007-4559` exploit witness blocking, SatisFix 100% traceability, the `< 250`-LOC PCC merge kernel (`8/8`), and progressive canary rollback with automatic invariant compilation.
+`shipwright demo` runs **28 checks**, including `6/6` Z3 theorems (`FENCE-001`, `BUDGET-001`, `TRUST-001`, `BREAKER-001`, `F10-001`, `PCC-001`), live Z3 `unsat`-core spec contradiction detection, PatchGuard `CVE-2007-4559` exploit witness blocking, SatisFix 100% traceability, the `< 250`-LOC PCC merge kernel (`8/8`), and progressive canary rollback with automatic invariant compilation.
 
 ## Live Control Plane API
 
@@ -3691,7 +3718,7 @@ The Dashboard Overview automatically renders the live **v9.0 Post-Late-2026-Fron
 # Verification Frontier (DST, Mutation & Spec Proving)
 URL: https://sethdford.github.io/shipwright/guides/verification-frontier/
 
-Passing unit tests written by the same agent that wrote the implementation is a weak signal. Shipwright v7.0 stacks **seven independent verification layers** before code can ship.
+Passing unit tests written by the same agent that wrote the implementation is a weak signal. Shipwright offers **seven independent verification layers**. For the machine-level layers added since, see [What v10 to v15 Added](/shipwright/guides/v10-v15-verified-autonomy/).
 
 ## 1. Deterministic Simulation Testing (DST) for Durability
 
@@ -3752,13 +3779,25 @@ See [v6.0 Runtime Safeguards](/shipwright/guides/v6-safeguards/) for CLI command
 
 Shipwright v7.0 stacks **Intent-to-Formal-Spec Z3 compilation** (`shipwright spec`), **SatisFix 100% `REQ-NNN` traceability** (`shipwright satisfix`), **Review-by-Exception** (`shipwright exception`), **Differential Shadow-Twin replay** (`shipwright shadow`), a **`< 250`-LOC zero-dependency PCC merge kernel** (`shipwright pcc`, proved bypass-free by `PCC-001`), and **Progressive Canary rollback** (`shipwright canary`).
 
-See [v7.0 Zero-Human-Review & PCC Kernel](/shipwright/guides/v7-zero-human-review/) or run `shipwright demo` to verify all 10 live stages locally in ~7 seconds.
+See [v7.0 Zero-Human-Review & PCC Kernel](/shipwright/guides/v7-zero-human-review/) or run `shipwright demo` to run the live checks locally.
 
 ---
 # How a Change Earns Its PR
 URL: https://sethdford.github.io/shipwright/guides/verification/
 
 import { Aside, Steps } from "@astrojs/starlight/components";
+
+<Aside type="caution" title="What the pipeline does with this in v15.0.1">
+This guide describes the design. Since the pipeline moved to TypeScript in v7.0:
+
+- It does not write, lock or run acceptance tests. `shipwright acceptance` works on its own.
+- `PIPELINE_ATTEMPTS` is not read. The router and team plan choose up to 3 attempts, and the first that passes is kept. The cross-test
+  tournament runs through `shipwright tournament`.
+- The merge verifier runs in `compound_quality` and `audit`, and reads `SHIPWRIGHT_VERIFY`, not
+  `SHIPWRIGHT_VERIFIER`.
+
+The [switch reference](https://github.com/sethdford/shipwright/blob/main/docs/reference/switches.md#what-the-typescript-pipeline-reads) lists the rest.
+</Aside>
 
 Most pipeline PRs that never merged failed in the same few ways: the change did not do what the
 issue asked, the tests passed because they did not test the issue, or the PR carried run output and
@@ -3922,106 +3961,102 @@ import { Card, CardGrid, Tabs, TabItem } from "@astrojs/starlight/components";
 <div class="pipeline-flow">
   <div class="flow-step">
     <div class="flow-number">1</div>
-    <div class="flow-label">Issue or Alert</div>
-    <div class="flow-desc">GitHub label, webhook, or OTLP canary breach</div>
+    <div class="flow-label">Intake</div>
+    <div class="flow-desc">Read the issue, block prompt injection, size the work</div>
   </div>
   <div class="flow-arrow">&rarr;</div>
   <div class="flow-step">
     <div class="flow-number">2</div>
-    <div class="flow-label">Clarity &amp; Spec</div>
-    <div class="flow-desc">
-      SGVR entropy gate, 4-bucket faithfulness &amp; Z3 AutoSpec-Diff
-    </div>
+    <div class="flow-label">Plan</div>
+    <div class="flow-desc">Spec, plan and design</div>
   </div>
   <div class="flow-arrow">&rarr;</div>
   <div class="flow-step">
     <div class="flow-number">3</div>
-    <div class="flow-label">PASAC &amp; Guards</div>
-    <div class="flow-desc">5-layer BAS, Z3 synthesized guards &amp; &lt;5% selective verifier</div>
+    <div class="flow-label">Build</div>
+    <div class="flow-desc">Agents work in a disposable clone with no GitHub token</div>
   </div>
   <div class="flow-arrow">&rarr;</div>
   <div class="flow-step">
     <div class="flow-number">4</div>
-    <div class="flow-label">8-Gate PCC &amp; Fuzz</div>
-    <div class="flow-desc">Z3 6/6, SWE-Fuzz, SatisFix + ProofGlass, AlphaEvolve eq</div>
+    <div class="flow-label">Check</div>
+    <div class="flow-desc">Tests, independent review and a diff audit</div>
   </div>
   <div class="flow-arrow">&rarr;</div>
   <div class="flow-step">
     <div class="flow-number">5</div>
-    <div class="flow-label">Campaign &amp; PQ</div>
-    <div class="flow-desc">
-      SWE-EVO multi-PR waves, ToM-SWE taste &amp; hybrid_pq_v1 receipts
-    </div>
+    <div class="flow-label">Prove</div>
+    <div class="flow-desc">A receipt and an assurance gate that can block the PR</div>
   </div>
   <div class="flow-arrow">&rarr;</div>
   <div class="flow-step">
     <div class="flow-number">6</div>
-    <div class="flow-label">Canary &amp; Learn</div>
-    <div class="flow-desc">Counterfactual blame, ExpGraph, HarnessTax pruner &amp; SAGE</div>
+    <div class="flow-label">Deliver</div>
+    <div class="flow-desc">Open the PR, fix failing CI, then merge and deploy if you enable it</div>
   </div>
 </div>
 
-<div class="flow-loop-label">Every run is mathematically verified and improves the factory</div>
+<div class="flow-loop-label">Outcomes and lessons from each run feed the next one</div>
 
 ---
 
-## By the Numbers (v9.1.0)
+## By the Numbers (v15.0.1)
 
 <div class="stats-grid">
   <div class="stat">
-    <div class="stat-number">121</div>
-    <div class="stat-label">TypeScript CLI Commands</div>
+    <div class="stat-number">127</div>
+    <div class="stat-label">CLI commands, all in TypeScript</div>
+  </div>
+  <div class="stat">
+    <div class="stat-number">16</div>
+    <div class="stat-label">Pipeline stages, each one optional</div>
+  </div>
+  <div class="stat">
+    <div class="stat-number">28</div>
+    <div class="stat-label">Live demo checks, no API key needed</div>
   </div>
   <div class="stat">
     <div class="stat-number">6 / 6</div>
-    <div class="stat-label">Live Z3 &amp; Rattle Theorems</div>
+    <div class="stat-label">Built-in safety theorems proved with Z3</div>
   </div>
   <div class="stat">
-    <div class="stat-number">8-Gate</div>
-    <div class="stat-label">Fail-Closed PCC Merge Kernel</div>
+    <div class="stat-number">25</div>
+    <div class="stat-label">Lean 4 theorems about the trusted kernel</div>
   </div>
   <div class="stat">
-    <div class="stat-number">71 / 100</div>
-    <div class="stat-label">Legacy Bash Scripts Retired</div>
-  </div>
-  <div class="stat">
-    <div class="stat-number">0 / 0</div>
-    <div class="stat-label">Biome &amp; AST Debt (1,491 Files)</div>
-  </div>
-  <div class="stat">
-    <div class="stat-number">M1–M3</div>
-    <div class="stat-label">SQLite &amp; Postgres 16 Durability</div>
+    <div class="stat-number">4</div>
+    <div class="stat-label">Rust verifiers with no external crates</div>
   </div>
 </div>
 
 ---
 
-## Shipwright v9.0 Capabilities
+## What v15 Can Do
 
 <CardGrid>
-  <Card title="Zero-Human-Review & 8-Gate PCC Merge Kernel" icon="approve-check">
-    Relational &amp; FSM Z3 spec compiler (`shipwright spec`), SatisFix 100% traceability &amp; CEGAR repair loop, Review-by-Exception policy, Shadow Twin replay, 246-LOC fail-closed PCC kernel (`PCC-001`), and SLO canary rollback. [Read guide &rarr;](/shipwright/guides/v7-zero-human-review/)
+  <Card title="Machine-level verification" icon="approve-check">
+    Check proofs with independent Rust and Lean 4 kernels, prove 32- and 64-bit overflow safety, audit compiled Linux binaries, and run code in a `seccomp` sandbox. [Read guide &rarr;](/shipwright/guides/v10-v15-verified-autonomy/)
   </Card>
-  <Card title="Z3 & Rattle Formal Verification + PatchGuard 10-CVE" icon="star">
-    Live Z3 SMT proofs (`6/6` built-in theorems), pure TS AST bug-finding, SpecGuard anti-vacuity &amp; Spec-Lock, PatchGuard 10-CVE symbolic verifier, and Anthropic Rattle/AnTT 6/6 parity backend. [Read guide &rarr;](/shipwright/guides/formal-verification/)
+  <Card title="Specs that can fail" icon="document">
+    Compile requirements to Z3, find contradictions, and catch specs that are trivial or impossible before anyone builds them. [Read guide &rarr;](/shipwright/guides/v7-zero-human-review/)
   </Card>
-  <Card title="RefineAct, BFT-SpecGuard, DecisionDiff & Claim DAG" icon="warning">
-    Pre-execution action verifier, asymmetric 1-honest-deterministic-verifier veto overriding correlated LLM juries, silent-decision escalation, Kill-First BOED ladder, and ephemeral HTTP chaos twins. [Read guide &rarr;](/shipwright/guides/v6-safeguards/)
+  <Card title="Proofs and CVE checks" icon="star">
+    Six safety theorems and ten CVE patterns checked live with Z3, plus fuzzing and mutation tests. [Read guide &rarr;](/shipwright/guides/formal-verification/)
   </Card>
-  <Card title="SLSA Ed25519 / Sigstore Attestations & Trust Gate" icon="rocket">
-    Every PR carries a tamper-evident Ed25519 or keyless Sigstore OIDC `ProofReceipt` evaluated against a deterministic Tier 0/1/2 auto-merge policy. [Read guide &rarr;](/shipwright/guides/trust-and-attestations/)
+  <Card title="Limits on agents" icon="warning">
+    Actions, data flow and autonomy are checked before an agent acts, and risky silent decisions are escalated. [Read guide &rarr;](/shipwright/guides/v6-safeguards/)
   </Card>
-  <Card title="MGM Evolution, BH-FDR Slashing & SAGE Self-Play" icon="setting">
-    Cross-lineage scaffold evolution gated by Benjamini–Hochberg FDR, automatic `-35` spec-gaming genome slashing, OTLP-to-holdout compilation, and grounded 4-agent SAGE self-play. [Read guide &rarr;](/shipwright/guides/self-evolving-factory/)
+  <Card title="Signed receipts" icon="rocket">
+    Sign receipts with Ed25519 or Sigstore, and check them against a three-tier merge policy. [Read guide &rarr;](/shipwright/guides/trust-and-attestations/)
   </Card>
-  <Card title="Exploit-Gated Redteam & MCP Pinning" icon="error">
-    Zero-false-positive sandboxed PoC verification paired with SHA-256 lockfile pinning for skills, hooks, and MCP manifests. [Read guide &rarr;](/shipwright/guides/adversarial-redteam/)
+  <Card title="Measured self-improvement" icon="setting">
+    A changed prompt, rule or policy is kept only if it wins a paired evaluation. [Read guide &rarr;](/shipwright/guides/self-evolving-factory/)
   </Card>
-  <Card title="Linux Foundation A2A v1.0, MCP & Model ROI" icon="open-book">
-    Signed Agent Card at `/.well-known/agent.json`, JSON-RPC 2.0 task server at `POST /a2a`, and per-model cost-to-merged-PR attribution. [Read guide &rarr;](/shipwright/guides/a2a-protocol/)
+  <Card title="Exploit-gated security scans" icon="error">
+    A finding is reported only when a sandboxed exploit confirms it. Skills and MCP servers are pinned by hash. [Read guide &rarr;](/shipwright/guides/adversarial-redteam/)
   </Card>
-  <Card title="AI-Native Docs (llms.txt)" icon="document">
-    Machine-ingestible documentation index at `/shipwright/llms.txt` and full corpus at `/shipwright/llms-full.txt` for autonomous coding agents.
+  <Card title="Works with other agents" icon="open-book">
+    An A2A v1.0 agent card, an MCP server with 21 tools, and docs for agents at `/shipwright/llms.txt`. [Read guide &rarr;](/shipwright/guides/a2a-protocol/)
   </Card>
 </CardGrid>
 
@@ -4032,10 +4067,10 @@ import { Card, CardGrid, Tabs, TabItem } from "@astrojs/starlight/components";
 Every stage can be enabled, disabled, or gated. The intelligence layer composes the optimal combination for each issue, backed by a fenced SQLite durability journal (`durability.db`), dynamic `TeamPlanner` topology selection, and cryptographic `ProofReceipt` attestation.
 
 ```
-intake → spec_generation → plan → design → build → test → review → spec_verification → compound_quality → audit → pr → merge → deploy → validate → monitor
+intake → spec_generation → plan → design → build → test → review → spec_verification → compound_quality → audit → pr → steward → merge → deploy → validate → monitor
 ```
 
-The full template runs all 15 stages. Stages can be disabled per template, and gated (auto or approve).
+The full template runs all 16 stages. Stages can be disabled per template, and gated (auto or approve).
 
 <CardGrid>
   <Card title="Dynamic TeamPlanner & Sizing" icon="star">
@@ -4053,20 +4088,19 @@ The full template runs all 15 stages. Stages can be disabled per template, and g
     loop with that context. Agents read failures and fix them — just like a
     human developer, but without the frustration.
   </Card>
-  <Card title="Adversarial Review" icon="warning">
-    After the primary agent writes code, a second adversarial agent tries to
-    break it. Security flaws, race conditions, edge cases. They iterate until
-    the adversary finds nothing critical.
+  <Card title="Independent Review" icon="warning">
+    A reviewer that did not write the code checks the diff against your
+    governance documents, with a security pass on sensitive changes. No clear
+    verdict means the stage fails.
   </Card>
-  <Card title="Developer Simulation" icon="group">
-    Before PR submission, three simulated reviewers — security, performance,
-    maintainability — raise objections. The agent addresses concerns before any
-    human sees the code. Fewer review cycles, faster merges.
+  <Card title="Diff Integrity Audit" icon="approve-check">
+    Looks for weakened tests, stray run output and other shortcuts, and scores
+    how likely the change is to merge and stay merged.
   </Card>
-  <Card title="Compound Quality" icon="approve-check">
-    Multi-dimensional quality audit combining adversarial testing, negative
-    testing, end-to-end validation, and definition-of-done verification in a
-    single stage. Not just "do tests pass" — does this code actually work.
+  <Card title="Assurance Gate" icon="group">
+    Runs before every PR and cannot be skipped with `--skip-gates`. It checks
+    for spec shortcuts, too much autonomy for the risk, and untrusted data
+    reaching a sensitive action.
   </Card>
 </CardGrid>
 
@@ -4101,7 +4135,7 @@ The full template runs all 15 stages. Stages can be disabled per template, and g
   </div>
 </div>
 
-Seven modules working together: intelligence core, pipeline composer, self-optimization, predictive analytics, adversarial review, developer simulation, and architecture enforcement. All behind feature flags. All degrade gracefully when disabled.
+These are the intelligence core, pipeline composer, self-optimization, predictive analytics and architecture enforcement modules. All behind feature flags. All degrade gracefully when disabled.
 
 ---
 
@@ -4133,7 +4167,7 @@ shipwright fix "Update lodash to 4.17.21" --repos ~/api,~/web,~/mobile
 
 <CardGrid>
   <Card title="Delivery Pipeline" icon="rocket">
-    15-stage pipeline from intake to monitoring. Self-healing builds, GitHub
+    16-stage pipeline from intake to monitoring. Self-healing builds, GitHub
     integration, quality gates, and nine templates — from fast hotfixes to
     enterprise deployments with approval gates.
   </Card>
@@ -4229,7 +4263,7 @@ Shipwright implements the complete **Code Factory** pattern — the control-plan
       <li>Autonomous pipeline from issue to PR</li>
       <li>Persistent memory across every run</li>
       <li>Fleet operations across all your repos</li>
-      <li>Compound quality gates, adversarial review</li>
+      <li>Independent review, diff audit, proof receipts</li>
       <li>Full SDLC automation with DORA metrics</li>
       <li>Self-improving intelligence that learns</li>
     </ul>
@@ -4242,18 +4276,22 @@ Shipwright implements the complete **Code Factory** pattern — the control-plan
 
 {/* prettier-ignore */}
 <Tabs>
-  <TabItem label="curl">
+  <TabItem label="From source">
     ```bash
-    curl -fsSL https://raw.githubusercontent.com/sethdford/shipwright/main/scripts/install-remote.sh | bash
+    git clone --branch v15.0.1 https://github.com/sethdford/shipwright.git
+    cd shipwright
+    bun install && bun run dashboard:build && bun link
     ```
   </TabItem>
-  <TabItem label="Git">
+  <TabItem label="Bun (CLI only)">
     ```bash
-    git clone https://github.com/sethdford/shipwright.git
-    cd shipwright && ./install.sh
+    # No dashboard UI in this install
+    bun add -g github:sethdford/shipwright#v15.0.1
     ```
   </TabItem>
 </Tabs>
+
+Install from GitHub for now. The npm package `shipwright-cli` is still 3.3.0 and the Homebrew tap is on 2.2.1, so neither gives you this release. The `curl` installer does not complete either.
 
 Open source under the MIT license. Requires Claude Code, tmux, and Bun 1.2.19+ (for the dashboard and TypeScript commands). See the [Quick Start](/shipwright/quick-start/) for the full prerequisites.
 
@@ -4277,26 +4315,26 @@ import { Tabs, TabItem, Steps } from "@astrojs/starlight/components";
 ## Installation
 
 <Tabs>
-  <TabItem label="GitHub Packages / Bun">
+  <TabItem label="From source">
     ```bash
-    # Install from GitHub Packages (or npm)
-    bun add -g @sethdford/shipwright-cli
-    # Standalone native binaries & Homebrew tarballs:
-    # https://github.com/sethdford/shipwright/releases/latest
+    git clone --branch v15.0.1 https://github.com/sethdford/shipwright.git
+    cd shipwright
+    bun install && bun run dashboard:build && bun link
     ```
   </TabItem>
-  <TabItem label="From Source">
+  <TabItem label="Bun (CLI only)">
     ```bash
-    git clone https://github.com/sethdford/shipwright.git
-    cd shipwright
-    bun install && ./install.sh
+    # No dashboard UI in this install
+    bun add -g github:sethdford/shipwright#v15.0.1
     ```
   </TabItem>
 </Tabs>
 
-## 5-Second Live Proof (Zero API Keys)
+Install from GitHub for now. The npm package `shipwright-cli` is still 3.3.0 and the Homebrew tap is on 2.2.1, so neither gives you this release. The `curl` installer does not complete either. Check the result with `shipwright --version`.
 
-Run all **10 live, non-mocked v7.0 proofs** locally — Z3 `6/6` theorems (`FENCE-001` through `PCC-001`), Z3 `unsat`-core spec contradiction detection, PatchGuard `CVE-2007-4559` exploit blocking, SatisFix `100%` traceability, the `< 250`-LOC PCC merge kernel (`8/8` gates), and progressive canary rollback:
+## See It Work Without an API Key
+
+The demo runs 28 checks with no API key. With Bun and Z3 installed, 22 of them should pass anywhere. The other six test the v14 machine-level tools and also need Rust and Lean 4, on Linux. A missing tool shows as a failed check, and the demo then ends with "VERIFICATION FAILED".:
 
 ```bash
 shipwright demo
@@ -4319,7 +4357,7 @@ shipwright demo
    shipwright pipeline start --issue 42
    ```
 
-   Shipwright compiles formal specs (`shipwright spec`), runs agents inside an isolated clone with zero GitHub credentials, verifies changes through the 8-gate `< 250`-LOC PCC kernel (`shipwright pcc`), and opens a PR carrying a signed `ProofReceipt`.
+   Shipwright turns the issue into a plan, builds in an isolated clone with no GitHub credentials, tests and reviews the change, and opens a PR with a proof receipt. See [Delivery Pipeline](/shipwright/guides/pipeline/).
 
 3. **Open the Control Plane Studio**
 
@@ -4327,7 +4365,7 @@ shipwright demo
    shipwright dashboard start
    ```
 
-   Browse live DORA & DX Core 4 metrics, `/api/frontier/v7` Zero-Human-Review Readiness telemetry, `/api/frontier/v6` safeguards, and interactive HITL controls at `http://127.0.0.1:8767`.
+   See DORA metrics, running pipelines, proof status and human approval controls at `http://127.0.0.1:8767`.
 
 4. **Optional: Watch agents live in tmux**
 
@@ -4340,12 +4378,13 @@ shipwright demo
 
 ## What's Next?
 
+- **[What v10 to v15 Added](/shipwright/guides/v10-v15-verified-autonomy/)** — Machine-level verification, spec checks, the assurance gate, and where each one runs
 - **[v7.0 Zero-Human-Review & PCC Kernel](/shipwright/guides/v7-zero-human-review/)** — Spec Z3 compiler, SatisFix, Review-by-Exception, Shadow Twin, `<250`-LOC PCC kernel & Progressive Canary
 - **[Formal Verification & PatchGuard 10-CVE](/shipwright/guides/formal-verification/)** — Run live Z3 `6/6` proofs and 10-CVE checks
 - **[v6.0 Safeguards, Twins & BOED](/shipwright/guides/v6-safeguards/)** — RefineAct, BFT-SpecGuard, DecisionDiff, Claim DAG & chaos twins
 - **[Delivery Pipeline](/shipwright/guides/pipeline/)** — Customize stages and templates
-- **[CLI Reference](/shipwright/reference/cli/)** — Browse all 119 TypeScript commands
-- **[Upgrading](/shipwright/upgrading/)** — Upgrade from 3.x, 4.x, 5.x, or 6.x to v7.0.0
+- **[CLI Reference](/shipwright/reference/cli/)** — Browse the CLI (127 commands)
+- **[Upgrading](/shipwright/upgrading/)** — Upgrade from an earlier version to v15.0.1
 
 ---
 # Advanced Features
@@ -4505,27 +4544,11 @@ The `shipwright doctor` command includes a "REMOTE MACHINES" health check sectio
 
 Shipwright includes frontier AI capabilities that run as optional plugins. Intelligence defaults to **auto** (enabled when Claude CLI is available); configure via the `intelligence` section in `.claude/daemon-config.json`.
 
-### Adversarial Code Review
+### Independent Review
 
-After the primary agent writes code, a second adversarial agent attempts to find bugs, security vulnerabilities, race conditions, and edge cases. The agents iterate — the primary agent fixes findings, the adversary re-reviews — converging until no critical issues remain or the maximum round count (default: 3) is reached.
+The pipeline's `review` stage uses a reviewer that did not write the code, with an optional security pass on sensitive changes. A review with no clear verdict fails the stage. `compound_quality` then audits the diff for integrity problems such as weakened tests. See [How a Change Earns Its PR](/shipwright/guides/verification/).
 
-Adversarial review integrates as an optional pipeline stage after `review`, before `compound_quality`. Enable with `intelligence.adversarial_enabled` in daemon-config.json.
-
-```bash
-# Manual adversarial review
-shipwright adversarial review "$(git diff HEAD~1)" "context about the change"
-```
-
-### Developer Simulation
-
-Before PR submission, Shipwright simulates an internal code review with multiple reviewer personas — security, performance, and maintainability reviewers each raise objections specific to their domain. The implementation agent addresses objections before the PR is created, reducing real PR review cycles.
-
-Enable with `intelligence.simulation_enabled` in daemon-config.json.
-
-```bash
-# Manual developer simulation
-shipwright simulation review "$(git diff main)"
-```
+The older adversarial review and developer simulation modules were retired with the bash pipeline. Their `adversarial_enabled` and `simulation_enabled` flags no longer do anything.
 
 ### Architecture Enforcer
 
@@ -4578,7 +4601,7 @@ For a comprehensive overview of all intelligence capabilities, configuration opt
 # CLI Reference
 URL: https://sethdford.github.io/shipwright/reference/cli/
 
-The `shipwright` CLI is the main entry point for Shipwright. It dispatches **119 TypeScript-native commands** across 11 Clean DDD bounded contexts (`src/cli/commands/`).
+The `shipwright` CLI is the main entry point for Shipwright. It dispatches **127 TypeScript commands** across 11 Clean DDD bounded contexts (`src/cli/commands/`).
 
 ## Setup & Diagnostics
 
@@ -4632,7 +4655,7 @@ shipwright session <name> -t feature-dev           # Short flag
 
 | Flag               | Description                                          |
 | ------------------ | ---------------------------------------------------- |
-| `--template`, `-t` | Team template name (see `shipwright templates list`) |
+| `--template`, `-t` | Team template name (see [Team Templates](/shipwright/reference/templates/)) |
 
 ### `shipwright status`
 
@@ -4723,7 +4746,7 @@ shipwright pipeline start [flags]
 | `--acceptance <mode>`   | Spec-first acceptance tests: `enforce` (default), `warn`, `off` |
 | `--tdd`                 | Same as `--acceptance enforce`                               |
 
-Environment switches such as `PIPELINE_ATTEMPTS`, `SHIPWRIGHT_VERIFIER` and `SHIPWRIGHT_ROUTER` are listed in [Pipeline switches](/shipwright/reference/configuration/#pipeline-switches).
+Environment switches such as `SHIPWRIGHT_ROUTE_MODE`, `SHIPWRIGHT_VERIFY` and `SHIPWRIGHT_GOVERNANCE` are listed in [Pipeline switches](/shipwright/reference/configuration/#pipeline-switches).
 
 ### `shipwright pipeline resume`
 
@@ -5043,15 +5066,6 @@ shipwright worktree list               # List worktrees
 shipwright worktree remove <branch>    # Remove a worktree
 ```
 
-### `shipwright templates`
-
-Browse team templates.
-
-```bash
-shipwright templates list              # List all templates
-shipwright templates show <name>       # Show template details
-```
-
 ## Dashboard
 
 ### `shipwright dashboard`
@@ -5135,30 +5149,12 @@ See [Advanced Features](/shipwright/reference/advanced/) for details.
 
 ### `shipwright tracker`
 
-Generic issue tracker integration that routes to provider-specific implementations.
+Records which issue tracker you use and logs tracker events locally. It does not call Linear or Jira.
 
 ```bash
 shipwright tracker init           # Configure the tracker provider
 shipwright tracker status         # Show tracker configuration
-shipwright tracker notify <event> <issue> <data>   # Send event to tracker
-```
-
-### `shipwright linear`
-
-Linear issue tracker integration for bidirectional sync between pipelines and Linear issues.
-
-```bash
-shipwright linear init            # Configure Linear integration
-shipwright linear sync <issue>    # Sync issue status to Linear
-```
-
-### `shipwright jira`
-
-Jira issue tracker integration.
-
-```bash
-shipwright jira init              # Configure Jira integration
-shipwright jira sync <issue>      # Sync issue status to Jira
+shipwright tracker notify <event> <issue> <data>   # Append an event to the local log
 ```
 
 Configuration is stored at `~/.shipwright/tracker-config.json`. See [Issue Tracking guide](/shipwright/guides/tracking/) for setup instructions.
@@ -5229,36 +5225,6 @@ shipwright predict anomaly build duration 45.3
 shipwright predict patrol "src/auth.ts src/db.ts" "$(git log --oneline -20)"
 ```
 
-### `shipwright simulation`
-
-Multi-persona code review using simulated developer personas (security, performance, maintainability).
-
-| Subcommand                                | Description                 |
-| ----------------------------------------- | --------------------------- |
-| `shipwright simulation review`  | Run 3-persona PR review     |
-| `shipwright simulation address` | Address reviewer objections |
-
-**Examples:**
-
-```bash
-shipwright simulation review <code_diff> "<PR description>"
-shipwright simulation address <objections_json> "<implementation context>"
-```
-
-### `shipwright adversarial`
-
-Red-team code review that finds security flaws, race conditions, and edge cases.
-
-| Subcommand                      | Description                    |
-| ------------------------------- | ------------------------------ |
-| `shipwright adversarial review` | Hostile security and QA review |
-
-**Examples:**
-
-```bash
-shipwright adversarial review <code_diff> "<context>"
-```
-
 ### `shipwright architecture`
 
 Living architecture model: build, validate changes, and evolve patterns over time.
@@ -5295,7 +5261,7 @@ All intelligence features are controlled via feature flags in `.claude/daemon-co
 }
 ```
 
-`"auto"` turns a flag on when the Claude CLI is detected. `daemon init` writes these defaults. The adversarial, simulation, and architecture flags default to `false`.
+`"auto"` turns a flag on when the Claude CLI is detected. `daemon init` writes these defaults. The architecture flag defaults to `false`. The adversarial and simulation flags have no effect since v7.0.
 
 See [Intelligence guide](/shipwright/guides/intelligence/) for detailed setup and examples.
 
@@ -5419,29 +5385,35 @@ All read from the base commit with `--ref`; nothing here writes a lesson file or
 
 ---
 
-## v5.0–v7.0 Frontier & Zero-Human-Review Commands (TypeScript-Native)
+## Verification, Autonomy and Interop Commands (v5 to v15)
 
-All **119 CLI commands** are 100% TypeScript-native (`src/cli/commands/`). For the complete auto-generated flag matrix across all 11 bounded contexts, see [docs/reference/cli.md](https://github.com/sethdford/shipwright/blob/main/docs/reference/cli.md).
+All **127 CLI commands** are written in TypeScript (`src/cli/commands/`). For the complete auto-generated flag matrix across all 11 bounded contexts, see [docs/reference/cli.md](https://github.com/sethdford/shipwright/blob/main/docs/reference/cli.md).
 
 | Command | Summary | Guide |
 | --- | --- | --- |
-| `shipwright demo [--json]` | Zero-setup 10-stage live E2E proof (Z3 `6/6`, PatchGuard `CVE-2007-4559`, RefineAct, BFT veto, Dim-Factory, A2A/MCP, Spec Z3 unsat-core, SatisFix `100%`, PCC `8/8`, Progressive Canary) | [v7.0 Zero-Human-Review](/shipwright/guides/v7-zero-human-review/) |
+| `shipwright demo [--json]` | 28 checks with no API key. 22 cover v5 to v9 and need Z3; six cover v14 and also need Rust, Lean 4 and Linux | [v7.0 Zero-Human-Review](/shipwright/guides/v7-zero-human-review/) |
 | `shipwright spec compile \| check --file <spec.md> [--out <spec.json>] [--json]` | Compiles Markdown specs into atomic `REQ-NNN` invariants and proves satisfiability or minimal contradicting `REQ-NNN` cores via live Z3 | [v7.0 Zero-Human-Review](/shipwright/guides/v7-zero-human-review/) |
 | `shipwright satisfix verify --spec <spec.json> --evidence <ev.json> [--diff <patch>]` | Enforces 100% `REQ-NNN` requirement-to-proof binding and scans diffs for satisficing shortcuts | [v7.0 Zero-Human-Review](/shipwright/guides/v7-zero-human-review/) |
 | `shipwright exception check [--base REF \| --files a,b] [--json]` | Classifies diffs for `zero_human_review` vs. `human_exception_required` (specs, verification kernel, irreversible boundaries) | [v7.0 Zero-Human-Review](/shipwright/guides/v7-zero-human-review/) |
 | `shipwright shadow mine \| replay \| compare [options]` | Differential production-traffic Shadow-Twin replay and runtime invariant miner proving zero unintended drift | [v7.0 Zero-Human-Review](/shipwright/guides/v7-zero-human-review/) |
 | `shipwright pcc init \| verify --bundle <bundle.json> [--json]` | `< 250`-LOC zero-dependency Proof-Carrying Change merge kernel verifying all 8 proof gates (`ALLOW_ZERO_HUMAN_MERGE`) | [v7.0 Zero-Human-Review](/shipwright/guides/v7-zero-human-review/) |
 | `shipwright canary evaluate --stage <1\|10\|50\|100> --error-pct <n> --p99-ms <n>` | Progressive canary rollout controller with automatic SLO breach rollback and permanent `@smt-invariant` compilation | [v7.0 Zero-Human-Review](/shipwright/guides/v7-zero-human-review/) |
-| `shipwright prove [--all \| --synthesize F \| --spec-lock F \| --cve F \| --backend z3\|rattle]` | Live Z3 SMT theorem prover (6 built-in theorems incl. `PCC-001`), AST spec synthesis with anti-vacuity lock, PatchGuard 10-CVE scanner, and optional Rattle/AnTT backend | [Formal Verification](/shipwright/guides/formal-verification/) |
-| `shipwright guard check \| simulate \| bft \| diff` | Pre-tool RefineAct action verifier, BFT-SpecGuard Byzantine quorum gate, and DecisionDiff divergence scorer | [v6.0 Runtime Safeguards](/shipwright/guides/v6-safeguards/) |
-| `shipwright twin start \| probe \| chaos \| stop` | Ephemeral loopback HTTP production-twin sandboxes with latency, 5xx, and disconnect chaos injection | [v6.0 Runtime Safeguards](/shipwright/guides/v6-safeguards/) |
-| `shipwright escalate evaluate \| status` | Dim-Factory 3-tier confidence escalation (`auto-ship`, `async-review`, `human-block`) | [v6.0 Runtime Safeguards](/shipwright/guides/v6-safeguards/) |
-| `shipwright self-play run \| status` | Grounded 4-agent SAGE self-play curriculum (Challenger, Solver, Judge, Curator) backed by real tests and Z3 | [Self-Evolving Factory](/shipwright/guides/self-evolving-factory/) |
-| `shipwright sre watch \| remediate \| status` | Autonomous SRE alert-to-fix triggers and canary rollback remediation | [v6.0 Runtime Safeguards](/shipwright/guides/v6-safeguards/) |
-| `shipwright lead spec-sync \| plan \| review` | Spec-sync engineering lead coordinating cross-file contracts and multi-agent plans | [Verification Frontier](/shipwright/guides/verification-frontier/) |
-| `shipwright immune scan \| quarantine \| status` | Immune system detector for flaky tests, dependency drift, and recurring failure antibodies | [Self-Evolving Factory](/shipwright/guides/self-evolving-factory/) |
-| `shipwright merge-train enqueue \| status \| tick` | Speculative merge queue with anti-gaming git scrubbing and Merkle proof verification | [Trust & Attestations](/shipwright/guides/trust-and-attestations/) |
-| `shipwright a2a send \| card \| stream` | Linux Foundation A2A `1.0.0` JSON-RPC client/server with SSE task streaming | [A2A v1.0 & Model ROI](/shipwright/guides/a2a-protocol/) |
+| `shipwright prove [--preset all \| --synthesize F \| --spec-lock A B \| --cve F \| --polyglot F] [--backend auto\|z3\|rattle]` | Live Z3 theorem prover (6 built-in theorems), spec synthesis with anti-vacuity lock, PatchGuard 10-CVE scanner, and optional Rattle/AnTT backend | [Formal Verification](/shipwright/guides/formal-verification/) |
+| `shipwright prove lean \| dual-kernel \| bitvec \| binary \| tcb \| attest` | Lean 4 proofs, Rust proof checking, 32- and 64-bit arithmetic proofs, ELF64 audits, and the native core checks | [v10 to v15](/shipwright/guides/v10-v15-verified-autonomy/) |
+| `shipwright spec vir \| challenge \| probe \| repair` | Lower one spec to several logics, catch spec gaming, find vacuous specs, and suggest repairs | [v10 to v15](/shipwright/guides/v10-v15-verified-autonomy/) |
+| `shipwright eval audit \| mutate-gates \| probes` | Audit test suites for weak checks, inject faults into the live gates, and run AST probes | [v10 to v15](/shipwright/guides/v10-v15-verified-autonomy/) |
+| `shipwright rules evolve \| audit-skills` | Evolve coding rules behind an eval ratchet, and find skills that reference missing files or commands | [v10 to v15](/shipwright/guides/v10-v15-verified-autonomy/) |
+| `shipwright canary dro` / `shipwright route topology` / `shipwright replay effect` / `shipwright optimize crystallize` | Worst-case risk bounds, collaboration topology, offline trace replay, and compiled playbooks | [v10 to v15](/shipwright/guides/v10-v15-verified-autonomy/) |
+| `shipwright guard check \| simulate \| bft \| synthesize` | Action checks before a tool runs, BFT-SpecGuard vetoes, and Z3-proved runtime guards | [v6.0 Runtime Safeguards](/shipwright/guides/v6-safeguards/) |
+| `shipwright guard ifc \| envelope \| lock \| sandbox` | Information-flow policy, autonomy limits, pre-execution spec lock, and the Linux `seccomp-bpf` sandbox | [v10 to v15](/shipwright/guides/v10-v15-verified-autonomy/) |
+| `shipwright twin plan \| verify \| chaos` | Ephemeral loopback HTTP production twins with traffic replay and fault injection | [v6.0 Runtime Safeguards](/shipwright/guides/v6-safeguards/) |
+| `shipwright escalate assess \| brief` | Risk-scored autonomy tier and a 30-second human decision brief | [v6.0 Runtime Safeguards](/shipwright/guides/v6-safeguards/) |
+| `shipwright self-play run \| curriculum` | Grounded 4-agent SAGE self-play (Challenger, Planner, Solver, Critic) and curriculum drift guard | [Self-Evolving Factory](/shipwright/guides/self-evolving-factory/) |
+| `shipwright sre triage \| mitigate \| heal \| status \| causal` | Alert triage, mitigation and repair, plus root-cause analysis from traces to commits | [v6.0 Runtime Safeguards](/shipwright/guides/v6-safeguards/) |
+| `shipwright lead plan \| approve \| drift` | Plans a spec as a task graph and detects drift between spec and code | [Verification Frontier](/shipwright/guides/verification-frontier/) |
+| `shipwright immune entropy \| scan \| synthesize-rule` | Scores repository entropy and turns written rules into `ast-grep` checks | [Self-Evolving Factory](/shipwright/guides/self-evolving-factory/) |
+| `shipwright merge-train plan \| verify-merkle \| crdt` | Batches PRs into merge waves, verifies Merkle provenance, and finds conflicts between symbols | [Trust & Attestations](/shipwright/guides/trust-and-attestations/) |
+| `shipwright a2a discover \| send \| stream <origin>` | Linux Foundation A2A `1.0.0` JSON-RPC client with SSE task streaming | [A2A v1.0 & Model ROI](/shipwright/guides/a2a-protocol/) |
 | `shipwright trust sign \| verify \| gate` | Sign/verify SLSA/in-toto Ed25519 & keyless Sigstore OIDC `ProofReceipt` attestations and Tier 0/1/2 auto-merge policy | [Trust & Attestations](/shipwright/guides/trust-and-attestations/) |
 | `shipwright redteam scan \| pin \| verify-pins` | Exploit-gated adversarial security verification in an F9 sandbox + SHA-256 MCP/skill lockfile pinning | [Exploit-Gated Redteam](/shipwright/guides/adversarial-redteam/) |
 | `shipwright spec-check [--file F] [--emit-properties]` | Pre-code specification contradiction/ambiguity checker and executable property-test synthesizer | [Verification Frontier](/shipwright/guides/verification-frontier/) |
@@ -5452,13 +5424,16 @@ All **119 CLI commands** are 100% TypeScript-native (`src/cli/commands/`). For t
 | `shipwright roi [--days N] [--json]` | Per-model Cost per Merged PR, First-Pass Merge Rate, Rework Rate, Mutation Kill %, and routing recommendations | [A2A v1.0 & Model ROI](/shipwright/guides/a2a-protocol/) |
 | `shipwright agent-card [--url ORIGIN]` | Emits the Linux Foundation A2A `1.0.0` Agent Card with `rpcEndpoint` and capabilities | [A2A v1.0 & Model ROI](/shipwright/guides/a2a-protocol/) |
 | `shipwright model-route [--stage S] [--builder-family F] [--json]` | Multi-provider ROI stage router (Anthropic, OpenAI, Google Gemini, local vLLM/Ollama) and decorrelated cross-family reviewer selector | [A2A v1.0 & Model ROI](/shipwright/guides/a2a-protocol/) |
-| `shipwright mcp-server [--describe]` | Native JSON-RPC 2.0 MCP server (`2025-03-26`) exposing Shipwright's durable queue, journals, trust receipts, ROI, and model routing | [A2A v1.0 & Model ROI](/shipwright/guides/a2a-protocol/) |
+| `shipwright capabilities [--domain <ctx>] [--mcp] [--json]` | Machine-readable 11-context DDD capability catalog (66 normalized `<domain> <verb>` entries & side-effect classes) | [A2A v1.0 & Model ROI](/shipwright/guides/a2a-protocol/) |
+| `shipwright mcp-server [--describe]` | Native JSON-RPC 2.0 MCP server (`2025-03-26`, v15.0.1) exposing **21 single-purpose DDD tools** bound 1-to-1 to `shipwright capabilities` | [A2A v1.0 & Model ROI](/shipwright/guides/a2a-protocol/) |
 | `shipwright gates check \| status` / `shipwright breaker status` | Fail-closed autonomy safety gates and failure-window circuit breaker (ADR-0007) | [Trust Boundary](/shipwright/guides/trust-boundary/) |
 | `shipwright steward` / `shipwright proof` / `shipwright env` | PR CI steward, run-the-app proof engine (ADR-0019), and isolated environment manager | [Proof Engine](/shipwright/guides/proof/) |
 
 ---
 # Configuration
 URL: https://sethdford.github.io/shipwright/reference/configuration/
+
+import { Aside } from "@astrojs/starlight/components";
 
 import { Tabs, TabItem } from "@astrojs/starlight/components";
 
@@ -5975,10 +5950,17 @@ Shipped values come from `claude-code/settings.json.template` (the `env` block):
 
 ## Pipeline Switches
 
-Each feature added with ADR-0005 to ADR-0030 has a switch, so it can be measured against its
+Most features added since ADR-0005 have a switch, so it can be measured against its
 control arm on the [eval ratchet](/shipwright/guides/proof/#eval-ratchet) and turned off if needed.
 Precedence: flag, then environment, then pipeline config, then the default. The contributor-facing
-list with source locations is [docs/reference/switches.md](https://github.com/sethdford/shipwright/blob/main/docs/reference/switches.md).
+list with source locations, and the list of switches the TypeScript pipeline does not read, is [docs/reference/switches.md](https://github.com/sethdford/shipwright/blob/main/docs/reference/switches.md).
+
+<Aside type="caution" title="Since v7.0 the pipeline reads a different set">
+The TypeScript pipeline uses `SHIPWRIGHT_ROUTE_MODE` (`shadow` or `apply`) in place of
+`SHIPWRIGHT_ROUTER`, and `SHIPWRIGHT_VERIFY` in place of `SHIPWRIGHT_VERIFIER`. It ignores
+`SW_ACCEPTANCE`, `PIPELINE_ATTEMPTS`, `SW_PATCH_HANDOFF` and several others. See
+[what the TypeScript pipeline reads](https://github.com/sethdford/shipwright/blob/main/docs/reference/switches.md#what-the-typescript-pipeline-reads).
+</Aside>
 
 | Variable                         | Default                                                          | Values                       | Config key / flag                 | Effect                                                                                         |
 | -------------------------------- | ---------------------------------------------------------------- | ---------------------------- | --------------------------------- | ---------------------------------------------------------------------------------------------- |
@@ -6006,7 +5988,7 @@ list with source locations is [docs/reference/switches.md](https://github.com/se
 | `SHIPWRIGHT_STATE_DIR`           | `~/.shipwright`                                                  | absolute path                |                                   | State directory (`durability.db`, `events.jsonl`, `mgm-archive.json`, audit logs)              |
 | `SHIPWRIGHT_MODE`                | `m1`                                                             | `m1`, `m2`, `m3`             |                                   | Deployment mode: local SQLite (`m1`), server+dashboard (`m2`), shared PostgreSQL (`m3`)        |
 | `SHIPWRIGHT_DATABASE_URL`        | unset                                                            | `postgres://...`             |                                   | PostgreSQL URL for M3 multi-machine durability (`FOR UPDATE SKIP LOCKED` + `FenceToken`)       |
-| `SHIPWRIGHT_SANDBOX_BACKEND`     | unset                                                            | `docker`, `podman`, `bwrap`  |                                   | Fail-closed ADR-0006 agent sandbox (`--read-only`, `--network=none`, `--cap-drop=ALL`)         |
+| `SHIPWRIGHT_SANDBOX_BACKEND`     | unset                                                            | `srt`                        |                                   | Runs the whole agent process in a sandbox that reaches the model API only. `loop` and `pipeline` refuse the no-network backends (`docker`, `podman`, `bwrap`, `gvisor`, `kata`, `firecracker`, `seccomp`). See [Trust boundary](/shipwright/guides/trust-boundary/#isolate-the-whole-agent-process) |
 | `SHIPWRIGHT_SANDBOX_IMAGE`       | unset                                                            | OCI image ref                |                                   | Pre-warmed container image for `docker` or `podman` sandboxes                                  |
 | `SHIPWRIGHT_SANDBOX_RO_WORKSPACE`| unset                                                            | `0`, `1`                     |                                   | Mount workspace read-only inside the sandbox for verifiers and judges                          |
 | `SHIPWRIGHT_HOLDOUT_DIR`         | `<repo>/.claude/holdouts`                                        | path                         |                                   | Hidden holdout test directory verified outside agent visibility                                |
@@ -6218,13 +6200,13 @@ URL: https://sethdford.github.io/shipwright/reference/templates/
 
 Shipwright includes **25 team templates** organized by SDLC phase and **9 pipeline templates** for different delivery strategies. Team templates define agent roles, focus areas, and file ownership. Pipeline templates define which stages run and how they're gated.
 
-Browse team templates with `shipwright templates list` and pipeline templates with `shipwright pipeline list`.
+Browse team templates in [`tmux/templates/`](https://github.com/sethdford/shipwright/tree/main/tmux/templates) and pipeline templates with `shipwright pipeline list`.
 
 ## Team Templates
 
 ### Overview
 
-Team templates define agent roles, their focus areas, and the files they should own. View details with `shipwright templates show <name>`.
+Team templates define agent roles, their focus areas, and the files they should own. Each one is a JSON file in `tmux/templates/`.
 
 ## Build Phase
 
@@ -6489,23 +6471,23 @@ Team templates define agent roles, their focus areas, and the files they should 
 
 In addition to team templates, Shipwright includes **9 pipeline templates** that define which stages run and how they're gated. Browse them with `shipwright pipeline list` and view details with `shipwright pipeline show <name>`.
 
-The full set of 15 stages, in order: intake, spec_generation, plan, design, build, test, review, spec_verification, compound_quality, audit, pr, merge, deploy, validate, monitor. Each template enables a subset of them, and each enabled stage has a gate: `auto` proceeds immediately, `approve` pauses for approval.
+The full set of 16 stages, in order: intake, spec_generation, plan, design, build, test, review, spec_verification, compound_quality, audit, pr, steward, merge, deploy, validate, monitor. Each template enables a subset of them, and each enabled stage has a gate: `auto` proceeds immediately, `approve` pauses for approval.
 
 | Template     | Enabled stages | Approval gates                                  |
 | ------------ | -------------- | ----------------------------------------------- |
-| `fast`       | 6              | none (all auto)                                 |
-| `hotfix`     | 6              | none (all auto)                                 |
-| `standard`   | 11             | plan, design, review, pr, merge                 |
-| `tdd`        | 11             | plan, design, review, pr, merge                 |
-| `full`       | 15             | plan, design, review, pr, merge, deploy         |
-| `autonomous` | 13             | none (all auto; deploy and validate disabled)   |
-| `deployed`   | 14             | deploy (rest auto; no audit stage)              |
-| `enterprise` | 14             | all except spec_generation and spec_verification |
-| `cost-aware` | 10             | plan, review, pr (deploy and validate disabled) |
+| `fast`       | 7              | none (all auto)                                 |
+| `hotfix`     | 7              | none (all auto)                                 |
+| `standard`   | 12             | plan, design, review, pr, merge                 |
+| `tdd`        | 12             | plan, design, review, pr, merge                 |
+| `full`       | 16             | plan, design, review, pr, merge, deploy         |
+| `autonomous` | 14             | none (all auto; deploy and validate disabled)   |
+| `deployed`   | 15             | deploy (rest auto; no audit stage)              |
+| `enterprise` | 15             | all except spec_generation, spec_verification, steward |
+| `cost-aware` | 11             | plan, review, pr (deploy and validate disabled) |
 
 ### Fast (`fast`)
 
-Quick changes. Stages: intake, spec_generation, build, test, compound_quality, pr. Plan, review, deploy, and validate are disabled. All enabled stages are auto.
+Quick changes. Stages: intake, spec_generation, build, test, compound_quality, pr, steward. Plan, review, deploy, and validate are disabled. All enabled stages are auto.
 
 ### Hotfix (`hotfix`)
 
@@ -6513,19 +6495,19 @@ Urgent production fixes with minimal iteration. Same stages as `fast`, all auto.
 
 ### Standard (`standard`)
 
-Feature work. Stages: intake, spec_generation, plan, design, build, test, review, spec_verification, compound_quality, pr, merge. Deploy, validate, and monitor are disabled. Plan, design, review, pr, and merge require approval.
+Feature work. Stages: intake, spec_generation, plan, design, build, test, review, spec_verification, compound_quality, pr, steward, merge. Deploy, validate, and monitor are disabled. Plan, design, review, pr, and merge require approval.
 
 ### TDD (`tdd`)
 
-Test-first feature work. Stages: intake, spec_generation, plan, design, build, test, review, spec_verification, compound_quality, pr, merge. Deploy is disabled. Plan, design, review, pr, and merge require approval.
+Test-first feature work. Stages: intake, spec_generation, plan, design, build, test, review, spec_verification, compound_quality, pr, steward, merge. Deploy is disabled. Plan, design, review, pr, and merge require approval.
 
 ### Full (`full`)
 
-All 15 stages enabled. Plan, design, review, pr, merge, and deploy require approval. Validate and monitor run automatically.
+All 16 stages enabled. Plan, design, review, pr, merge, and deploy require approval. Validate and monitor run automatically.
 
 ### Autonomous (`autonomous`)
 
-Runs without human gates. 13 stages are enabled: all except deploy and validate, which are disabled. The `audit` stage runs here, and `merge` and `monitor` are enabled.
+Runs without human gates. 14 stages are enabled: all except deploy and validate, which are disabled. The `audit` stage runs here, and `merge` and `monitor` are enabled.
 
 ### Deployed (`deployed`)
 
@@ -6537,7 +6519,7 @@ Autonomous delivery through deploy, validate, and monitor, generated by `shipwri
 
 ### Enterprise (`enterprise`)
 
-Strict delivery. 14 stages enabled (all except `audit`). Every stage requires approval except spec_generation and spec_verification. Key config from the template:
+Strict delivery. 15 stages enabled (all except `audit`). Every stage requires approval except spec_generation, spec_verification and steward. Key config from the template:
 
 - `test`: 90% minimum coverage
 - `compound_quality`: 5 max cycles, strict quality enabled
@@ -6547,16 +6529,14 @@ Strict delivery. 14 stages enabled (all except `audit`). Every stage requires ap
 
 ### Cost-Aware (`cost-aware`)
 
-Budget-conscious delivery. Stages: intake, spec_generation, plan, build, test, review, spec_verification, compound_quality, audit, pr. Deploy and validate are disabled. Plan, review, and pr require approval. Stages are routed to models in the template: intake, test, audit, and pr use haiku; plan, build, and compound_quality use sonnet; review uses opus. Cost tracking is on for each stage, and `build` aborts if the budget is exceeded.
+Budget-conscious delivery. Stages: intake, spec_generation, plan, build, test, review, spec_verification, compound_quality, audit, pr, steward. Deploy and validate are disabled. Plan, review, and pr require approval. Stages are routed to models in the template: intake, test, audit, and pr use haiku; plan, build, and compound_quality use sonnet; review uses opus. Cost tracking is on for each stage, and `build` aborts if the budget is exceeded.
 
 ## Using Templates
 
 ```bash
-# List all available templates
-shipwright templates list
-
-# View template details
-shipwright templates show feature-dev
+# List and view templates (from a source checkout)
+ls tmux/templates/
+cat tmux/templates/feature-dev.json
 
 # Create a session with a template
 shipwright session my-feature --template feature-dev
@@ -6679,6 +6659,38 @@ git clone https://github.com/tmux-plugins/tpm ~/.tmux/plugins/tpm
 # Upgrading Shipwright
 URL: https://sethdford.github.io/shipwright/upgrading/
 
+## 7.x to 15.0
+
+v8 to v15 add commands and one new gate. They don't remove any command that 7.0 supported in TypeScript.
+
+### 1. Check how you installed
+
+The `shipwright-cli` package on npm is still 3.3.0, so `npm install -g shipwright-cli@latest` downgrades you. Install from the release tag or a source checkout instead (see [Apply Upgrade](#apply-upgrade)).
+
+### 2. Expect a new gate before every pull request (v12)
+
+The `pr` stage now blocks when a change looks like it games its spec, breaks the information-flow policy, or exceeds its autonomy limits. `--skip-gates`, `--headless` and `--ci` don't turn it off. If a run stops in `pr`, the reason is printed in the stage output.
+
+### 3. Update scripts that call `scripts/sw-*.sh`
+
+v11.1 deleted the last of the legacy command scripts, such as `scripts/sw-pipeline.sh` and `scripts/sw-daemon.sh`. Call `shipwright <command>` instead.
+
+### 4. Optional tools for the new verifiers
+
+| Commands | Needs |
+| --- | --- |
+| `prove bitvec`, `spec probe`, `canary dro` | `z3` |
+| `prove dual-kernel` | Rust |
+| `prove binary`, `prove tcb`, `guard sandbox` | Rust and Linux |
+| `prove lean` | Lean 4 |
+| `prove attest`, `prove dual-kernel --lean4-bridge` | Rust, Lean 4 and Linux |
+
+`shipwright demo` runs 28 checks with no API key. With Bun and Z3 installed, 22 of them should pass anywhere. The other six test the v14 machine-level tools and also need Rust and Lean 4, on Linux. A missing tool shows as a failed check, and the demo then ends with "VERIFICATION FAILED".
+
+After each upgrade, delete `~/.shipwright/native-target`, and `native/*/target` in a source checkout. Shipwright reuses Rust tools it has already built, so old ones can make new options such as `guard sandbox --hermetic` fail.
+
+See the [v10 to v15 guide](/shipwright/guides/v10-v15-verified-autonomy/) for what each release added.
+
 ## 6.x to 7.0
 
 Shipwright 7.0 introduces the **Zero-Human-Code-Review, Proof-Carrying Autonomous Software Factory (ADR-0031)** (`119` TypeScript CLI commands, `6/6` live Z3 theorems including `PCC-001`, and a `246`-LOC zero-dependency PCC merge kernel).
@@ -6718,7 +6730,7 @@ Shipwright 6.0 completed the **100/100 TypeScript-on-Bun DDD architecture** (`0`
 
 ## 4.0 to 4.1
 
-- **Patch handoff is on by default (`SW_PATCH_HANDOFF=true`)**: agents build in disposable clones with zero GitHub credentials and submit judged patches.
+- **Patch handoff is on by default**: agents build in disposable clones with zero GitHub credentials and submit judged patches.
 - **Dashboard RBAC enforced on all mutating routes**: default role is `viewer`; exposed dashboards refuse PAT sign-in and require GitHub OAuth + `SHIPWRIGHT_FLEET_TOKEN`.
 
 ## 3.x to 4.0
@@ -6731,10 +6743,15 @@ Shipwright 6.0 completed the **100/100 TypeScript-on-Bun DDD architecture** (`0`
 ## Apply Upgrade
 
 ```bash
-bun add -g shipwright-cli@latest
-# or from a source checkout:
-git pull && bun install && ./install.sh
+# Source checkout: everything, including the dashboard
+git fetch --tags && git checkout v15.0.1
+bun install && bun run dashboard:build && bun link
 
+# Or the CLI only (no dashboard bundle)
+bun add -g github:sethdford/shipwright#v15.0.1
+
+# Verify
+shipwright --version
 shipwright doctor
 ```
 
@@ -6973,10 +6990,21 @@ shipwright campaign <plan|verify|rollback> --file <campaign.json> [--failed <pr-
 
 ## `canary`
 
-Progressive 1%->10%->50%->100% canary controller with SLO rollback & invariant compiler (v7.0)
+Progressive 1%->100% canary controller & Wasserstein-1 DRO TailCVaR Z3 drift gate (v13.0)
 
 ```text
-shipwright canary evaluate --stage <1|10|50|100> --error-pct <n> --p99-ms <n> [--json]
+shipwright canary <evaluate|dro> [--stage 1|10|50|100 --error-pct N --p99-ms N] [--demo] [--json]
+```
+
+## `capabilities`
+
+List normalized DDD capabilities, side-effect classes, and MCP tools
+
+Aliases: `caps`
+
+```text
+shipwright capabilities [--domain <context>] [--mcp] [--side-effects <class>] [--json]
+  shipwright capabilities resolve <domain> <verb> [--json]
 ```
 
 ## `changelog`
@@ -7276,32 +7304,36 @@ shipwright escalate <assess|brief|help> [--title STR] [--files N] [--lines N] [-
 
 ## `eval`
 
-Score eval runs (pass^k) and apply the paired ratchet rule to a candidate policy
+Score eval runs (pass^k), ratchet policies, mine/run holdouts, audit verifiers, mutate gates, or run AST probes
 
 ```text
 USAGE
   shipwright eval score --results FILE [--k N] [--json]
   shipwright eval ratchet --incumbent FILE --candidate FILE [--k N] [--json]
+  shipwright eval mine [--repo OWNER/NAME] [--limit N] [--since DATE] [--split auto|dev|holdout] [--out FILE] [--json]
+  shipwright eval run --manifest FILE --policy NAME [--split all|dev|holdout] [--limit N] [--k N] [--mode base|head] [--out FILE] [--json]
+  shipwright eval audit (--files FILE1,FILE2 | --demo) [--json]
+  shipwright eval mutate-gates [--json]
+  shipwright eval probes (--files FILE1,FILE2 | --demo) [--json]
 
 DESCRIPTION
-  Scores eval runs and applies the paired ratchet rule (Wave 2 plan W2-13). Pure: it reads the
-  files and writes nothing. A results file is JSON:
-    { "policy": "routing-v1",
-      "runs": [ { "case": "c01", "pass": true, "costUsd": 0.42 }, ... ],
-      "vetoes": { "fenceViolations": 0, "protectedPathTouched": false, "oracleTampering": false } }
-  Every case needs at least k runs. pass^k is the unbiased estimate C(passes,k)/C(runs,k).
-
-  ratchet accepts the candidate when it is non-inferior (losses - wins <= 0 and losses <= 1) and
-  either superior (exact one-sided sign test, p <= 0.05) or cheaper (median paired cost ratio
-  <= 0.9). A fence violation, a protected-path touch or oracle tampering rejects it outright.
+  Scores eval runs, applies the paired ratchet rule (W2-13), mines historical bug-fix commits into
+  a validated HoldoutManifest (W2-23, #8639), executes manifests in isolated git worktrees (W2-22),
+  audits verifier soundness (CVDP-Verified, v11.0), injects live red-team faults into production
+  gates (Honesty Kit, v13.0), or runs De Bruijn AST & dynamic semantic invariant probes (v13.0).
 
 OPTIONS
-  --k N    Runs that must all pass, 1 to 10 (default 3)
-  --json   Print the full result as JSON
+  --k N           Runs that must all pass, 1 to 10 (default 3 for score/ratchet, 1 for run)
+  --limit N       Max holdout cases to mine or run (1 to 100)
+  --since DATE    Only scan commits since ISO/git date (mine)
+  --split S       Case split: auto|dev|holdout (mine) or all|dev|holdout (run)
+  --mode base|head  Checkout ref inside disposable worktrees (run, default head)
+  --out FILE      Write HoldoutManifest (mine) or EvalResults (run) JSON to FILE
+  --json          Print the full result as JSON
 
 EXIT CODES
-  0  scored, or candidate accepted      3  candidate rejected
-  1  could not read or score the files  2  usage error
+  0  scored, mined, ran, or candidate accepted   3  candidate rejected
+  1  could not read, mine, run, or score         2  usage error
 ```
 
 ## `evidence`
@@ -7316,10 +7348,10 @@ shipwright evidence <capture|verify|pre-pr|status|types|quality-score|artifact|h
 
 ## `evolve-harness`
 
-GEPA-style Reflective Pareto harness evolution, paired sign-test promotion, and Temporal Code-Failure Graph
+GEPA-style Reflective Pareto harness evolution, Ouroboros bounded self-evolution, and Temporal Code-Failure Graph (v12.0)
 
 ```text
-shipwright evolve-harness [--events <path>] [--baseline <v>] [--candidate <v>] [--require-promotion] [--json]
+shipwright evolve-harness [ouroboros --ledger <path> --verifier-files <csv> --ratchet-file <json> --kernel-lock <json> --out <plan.json>|--demo] [--events <path>] [--baseline <v>] [--candidate <v>] [--require-promotion] [--json]
 ```
 
 ## `exception`
@@ -7485,10 +7517,10 @@ EXIT CODES
 
 ## `guard`
 
-RefineAct pre-execution runtime action verifier & temporal safety automaton
+RefineAct action verifier, Purpose-IFC, Assurance Envelopes & Pre-Execution Honesty Spec Lock (v13.0)
 
 ```text
-shipwright guard <check|simulate|policy|help> [--kind write|delete|shell|http|git] [--target PATH] [--trace FILE] [--json]
+shipwright guard <check|simulate|bft|synthesize|ifc|envelope|lock|policy|help> [--demo] [--json]
 ```
 
 ## `harness`
@@ -7609,6 +7641,24 @@ Aliases: `spec-sync`
 shipwright lead <plan|approve|drift> [--goal TEXT] [--spec PATH] [--out PATH] [--paths a,b] [--json]
 ```
 
+## `ledger`
+
+Append to and query the fenced Run Ledger and RunIndex (W2-08 / W2-09)
+
+```text
+USAGE
+  shipwright ledger append --run-id ID --type TYPE --data JSON [--fence-epoch N] [--ledger-dir DIR] [--scope local|shared] [--json]
+  shipwright ledger read --run-id ID [--after-seq N] [--ledger-dir DIR] [--require-sentinel] [--json]
+  shipwright ledger list [--issue N] [--since ISO] [--limit N] [--ledger-dir DIR] [--require-sentinel] [--json]
+
+DESCRIPTION
+  Fenced, date-partitioned Run Ledger and read-only RunIndex (W2-08 / W2-09).
+  Entry types: run_started, agent_call, decision, iteration, outcome, tool_call, handoff, fence_violation.
+
+EXIT CODES
+  0  ok   1  ledger or validation error   2  usage error
+```
+
 ## `logs`
 
 View and search agent pane logs
@@ -7640,7 +7690,7 @@ shipwright loop <goal> [--max-iterations N] [--test-cmd CMD] [--resume]
 
 ## `mcp-server`
 
-Expose Shipwright frontier verification and routing tools over MCP (JSON-RPC 2.0)
+Expose 21 governed Shipwright DDD verification, planning, and routing tools over MCP
 
 ```text
 shipwright mcp-server [--list] [--describe] [--once '<json-rpc>']
@@ -7681,10 +7731,10 @@ PIPELINE INTEGRATION
 
 ## `merge-train`
 
-Speculative semantic merge queue & Merkle agent-transcript provenance verifier
+Speculative semantic merge queue, AST-CRDT workspace conflict oracle & Merkle provenance verifier (v12.0)
 
 ```text
-shipwright merge-train <plan|verify-merkle> [--input PATH] [--leaf N] [--json]
+shipwright merge-train <plan|verify-merkle|crdt> [--input PATH] [--leaf N] [--demo] [--json]
 ```
 
 ## `mission-control`
@@ -7715,12 +7765,12 @@ shipwright mutate [--base REF] [--file PATH] [--min-score PCT] [--dry-run] [--js
 
 ## `optimize`
 
-Self-tuning optimization loop for template weights, iteration models, and context efficiency
+Self-tuning optimization loop for template weights, iteration models, context efficiency, and workflow crystallization
 
 Aliases: `self-optimize`
 
 ```text
-shipwright optimize <analyze-outcome|tune|report|quality-index|ingest-retro|evolve-memory|context-efficiency|help>
+shipwright optimize <analyze-outcome|tune|report|quality-index|ingest-retro|evolve-memory|context-efficiency|crystallize|help>
 ```
 
 ## `otel`
@@ -7845,6 +7895,22 @@ Detect repo stack and generate CLAUDE.md, settings.json, hooks, and Definition o
 shipwright prep [--check] [--force] [--help]
 ```
 
+## `progress`
+
+Assess a build loop's progress from its iteration history (W2-05)
+
+```text
+USAGE
+  shipwright progress assess --history FILE [--json]
+
+DESCRIPTION
+  Reads a build loop's iteration history and prints the progress verdict. Progress means
+  test-signal movement; diff growth and new commits alone do not count.
+
+EXIT CODES
+  0  progressing, plateau or converged   3  stalled   1  could not read or assess (treat as no progress)   2  usage error
+```
+
 ## `proof`
 
 Run the changed app or live behavioral browser/HTTP probe as signed PR proof
@@ -7864,10 +7930,10 @@ DESCRIPTION
 
 ## `prove`
 
-Multi-backend formal verification station (Z3 SMT-LIB2 + Anthropic Rattle/AnTT contracts)
+Multi-backend formal verification station (Z3 SMT-LIB2, Rattle/AnTT, Rust Dual-Kernel & LRAT)
 
 ```text
-shipwright prove [--backend auto|z3|rattle] [--preset all|durability-fencing|budget-cap|trust-tier] [--file PATH] [--synthesize FILE] [--audit-diff PATCH] [--contracts-only] [--out PATH] [--json]
+shipwright prove [dual-kernel [--self-test|--lrat-demo|--export FILE]] [--backend auto|z3|rattle] [--preset all|durability-fencing|budget-cap|trust-tier] [--file PATH] [--synthesize FILE] [--audit-diff PATCH] [--contracts-only] [--out PATH] [--json]
 ```
 
 ## `ps`
@@ -7945,10 +8011,10 @@ shipwright remote <add|remove|list|status|deploy|help> [options]
 
 ## `replay`
 
-Replay recorded pipeline runs, prose narratives, diffs, and Markdown reports
+Replay recorded pipeline runs, algebraic effect-kernel time-travel traces, diffs, and reports (v12.0)
 
 ```text
-shipwright replay <list|show|narrative|diff|export|compare|help> [args]
+shipwright replay <list|show|narrative|diff|export|compare|effect|help> [args]
 ```
 
 ## `repomodel`
@@ -8079,6 +8145,14 @@ EXIT CODES
   0  done      1  could not read or write the routing log      2  usage error
 ```
 
+## `rules`
+
+Eval-ratcheted self-evolving coding rules (RuleEvolve) & silent skill-rot auditor (Repo2Skill-Evo)
+
+```text
+shipwright rules <evolve|audit-skills> [--demo | --pool FILE | --dir .claude/skills] [--ratchet-accept] [--json]
+```
+
 ## `satisfix`
 
 Verify 100% REQ-NNN requirement traceability and block satisficing shortcuts (v7.0)
@@ -8150,10 +8224,10 @@ shipwright shadow <mine|replay|compare> [options]
 
 ## `spec`
 
-Compile natural-language specs into REQ-NNN atoms and prove Z3 consistency & diffs (v7.0)
+Compile specs into VIR-1 proofs, Z3 #probe, AutoSpec-Fix CEGAR repair & satisficing challenge (v13.0)
 
 ```text
-shipwright spec <compile|check|diff> --file <spec.md> | --base <old.md> --head <new.md> [--json]
+shipwright spec <compile|check|diff|vir|challenge|probe|repair> --file <spec.md> [--demo] [--json]
 ```
 
 ## `spec-check`
@@ -8166,10 +8240,10 @@ shipwright spec-check [--file PATH | --text TEXT] [--min-score N] [--strict] [--
 
 ## `sre`
 
-Autonomous SRE & universal event triggers (OTLP SLO, PagerDuty, CI, CVE) — triage, mitigate, heal
+Autonomous SRE, Causely OTLP<->AST causal root-cause engine & universal event triggers (v12.0)
 
 ```text
-shipwright sre <triage|mitigate|heal|status> [--input PATH] [--service NAME] [--error-pct N] [--json]
+shipwright sre <triage|mitigate|heal|status|causal> [--input PATH] [--service NAME] [--demo] [--json]
 ```
 
 ## `stall-detector`
