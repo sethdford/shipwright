@@ -66,6 +66,7 @@ function makeCtx(steward: StewardPorts | undefined, opts: { ciMode?: boolean } =
 const state = (over: Partial<PipelineState> = {}) =>
   ({
     runId: "run-1",
+    stages: [],
     prUrl: "https://github.com/o/r/pull/42",
     branch: "shipwright/issue-1",
     ...over,

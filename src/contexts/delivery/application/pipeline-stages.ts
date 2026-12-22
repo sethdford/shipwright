@@ -1,6 +1,7 @@
 import { err, ok, type Result } from "../../../shared/kernel/result";
 import { extractChecklistFromPlan, extractDodFromPlan } from "../domain/pipeline-machine";
 import type { PipelineState, StageId } from "../domain/pipeline-types";
+import { stageModel } from "../domain/stage-settings";
 import {
   addUsage,
   agentFailed,
@@ -54,7 +55,7 @@ async function runPlan(state: PipelineState, ctx: StageContext): Promise<StageRe
     prompt: "Create a concise implementation plan with a Task Checklist and Definition of Done.",
     data: buildDataEnvelope(state, [grounding.text]),
     cwd: ctx.repoRoot,
-    model: ctx.opts.model || role?.model || "opus",
+    model: stageModel(state, "plan", ctx.opts.model, role?.model),
     effort: role?.effort ?? "high",
     allowedTools: [...(role?.allowedTools ?? ["Read", "Glob", "Grep"])],
     maxTurns: role?.maxTurns ?? 6,
@@ -87,7 +88,7 @@ async function runDesign(state: PipelineState, ctx: StageContext): Promise<Stage
     prompt: "Create a concise architecture design document covering interfaces and data models.",
     data: buildDataEnvelope(state, [planRes.ok ? planRes.value : "", grounding]),
     cwd: ctx.repoRoot,
-    model: ctx.opts.model || role?.model || "opus",
+    model: stageModel(state, "design", ctx.opts.model, role?.model),
     effort: role?.effort ?? "high",
     allowedTools: [...(role?.allowedTools ?? ["Read", "Glob", "Grep"])],
     maxTurns: role?.maxTurns ?? 6,

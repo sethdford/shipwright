@@ -9,6 +9,7 @@ import { idempotencyKey } from "../../../shared/kernel/durability";
 import type { AdapterError } from "../../../shared/kernel/ports";
 import { err, ok, type Result } from "../../../shared/kernel/result";
 import type { PipelineState } from "../domain/pipeline-types";
+import { stageCount, stageModel } from "../domain/stage-settings";
 import { addUsage, alsoSpent, type StageUsage } from "../domain/stage-usage";
 import type { FixBrief } from "../domain/steward-brief";
 import { DEFAULT_LIMITS, EMPTY_HISTORY, type StewardHistory } from "../domain/steward-policy";
@@ -18,11 +19,8 @@ import type { StageContext, StageResult } from "./pipeline-stage-intake";
 import { resolvePipelineTestCmd } from "./pipeline-stages";
 import { inspectPull, rerunJobs, type StewardReport } from "./steward";
 
-const WAIT_TIMEOUT_MS = 3_600_000;
-const POLL_MS = 60_000;
 /** Outside CI a PR with no checks after this long has no CI (SW_REQUIRE_CI semantics in CI). */
 const NO_CHECKS_GRACE_MS = 600_000;
-const FIX_MAX_ITERATIONS = 6;
 const MAX_BRIEF_CHARS = 60_000;
 
 type Out = StageResult;
@@ -59,11 +57,12 @@ export async function inspect(
   pr: number,
   history: StewardHistory,
   noChecksOk: boolean,
+  maxRounds = DEFAULT_LIMITS.maxRounds,
 ): Promise<Result<StewardReport, AdapterError>> {
   return inspectPull(ports, {
     pr,
     history,
-    limits: DEFAULT_LIMITS,
+    limits: { ...DEFAULT_LIMITS, maxRounds },
     bots: new Set(DEFAULT_REVIEW_BOTS),
     noChecksOk,
   });
@@ -109,8 +108,8 @@ async function runFixRound(
       repoDir: clone.value,
       goal: stewardFixGoal(report.brief),
       testCmd: await resolvePipelineTestCmd(state, ctx),
-      maxIterations: FIX_MAX_ITERATIONS,
-      model: ctx.opts.model || "opus",
+      maxIterations: stageCount(state, "steward", "max_iterations", 6),
+      model: stageModel(state, "steward", ctx.opts.model, undefined),
       local: true,
       lessonRun: { repoRoot: ctx.repoRoot, runId: state.runId },
     });
@@ -174,9 +173,12 @@ async function watchPr(
   loop: Loop,
 ): Promise<Out> {
   const start = ctx.ports.now();
-  while (ctx.ports.now() - start < WAIT_TIMEOUT_MS) {
+  const setting = (key: string, fallback: number) => stageCount(state, "steward", key, fallback);
+  const waitMs = setting("wait_timeout_s", 3600) * 1000;
+  const maxRounds = setting("max_rounds", DEFAULT_LIMITS.maxRounds);
+  while (ctx.ports.now() - start < waitMs) {
     const noChecksOk = !ctx.opts.ciMode && ctx.ports.now() - start >= NO_CHECKS_GRACE_MS;
-    const report = await inspect(ports, pr, loop.history, noChecksOk);
+    const report = await inspect(ports, pr, loop.history, noChecksOk, maxRounds);
     if (!report.ok) {
       loop.errors += 1;
       if (loop.errors >= 3) return fail(`steward: cannot read PR #${pr}: ${report.error.message}`);
@@ -185,9 +187,9 @@ async function watchPr(
       const done = await act(state, ctx, ports, report.value, loop);
       if (done) return done;
     }
-    await sleep(ctx, POLL_MS);
+    await sleep(ctx, setting("poll_interval_s", 60) * 1000);
   }
-  return fail(`steward: PR #${pr} not green after ${WAIT_TIMEOUT_MS / 60_000} min; left open`);
+  return fail(`steward: PR #${pr} not green after ${Math.round(waitMs / 60_000)} min; left open`);
 }
 
 /** `steward`: drives the PR to green and reports what its fix rounds cost, whatever the result. */
