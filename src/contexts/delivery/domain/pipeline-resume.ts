@@ -13,6 +13,8 @@ const FACT_KEYS = [
   "lastError",
   "lastTestCommand",
   "testsPassed",
+  "oldFailures",
+  "coverage",
   "reviewApproved",
   "appProofStatus",
   "stewardDone",
@@ -39,7 +41,7 @@ function isRouteChoice(value: unknown): value is RouteChoice {
 }
 
 function isFact(key: string, value: unknown): boolean {
-  if (key === "issueLabels") {
+  if (key === "issueLabels" || key === "oldFailures") {
     return Array.isArray(value) && value.every((v) => typeof v === "string");
   }
   if (key === "route") return isRouteChoice(value);

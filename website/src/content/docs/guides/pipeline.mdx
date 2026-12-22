@@ -190,7 +190,7 @@ A binary file, or a file that one side deleted, is left to you: the stage fails 
 `merge` first needs a green pull request with its review comments handled. Then it asks the [formally verified auto-merge rule](/shipwright/guides/formal-verification/), which allows a merge without a person only when:
 
 - the change has at most 150 lines in 6 files, and touches no high-risk path such as auth, workflows or migrations
-- the tests, the diff audit and the review passed, with a sealed receipt for exactly this commit
+- the tests passed without an old failure, the diff audit and the review passed, with a sealed receipt for exactly this commit
 - the tests catch at least 80% of up to 20 small wrong versions of the change (not needed for docs and tests)
 
 Otherwise the pull request stays open with a comment that says why. Merge it on GitHub, or approve it from the checkout where the run started:
@@ -201,6 +201,12 @@ shipwright pipeline resume
 ```
 
 `--skip-gates` does not skip this. These changes always wait: shell scripts and other files without mutation support, projects whose tests don't run in a fresh clone, and pull requests that the steward had to fix. See [ADR-0047](https://github.com/sethdford/shipwright/blob/main/docs/adr/0047-merge-follows-the-proved-rule.md).
+
+## When tests were already broken
+
+When the test command fails, the `test` stage runs it again on the commit your branch started from. Failures that are there too do not stop the run: the pull request lists them and waits for a person to merge it. A new failure stops the stage as before. So does a failure that the output does not name, or a run that times out.
+
+This works with the output of Bun, Jest, Vitest, pytest and Go.
 
 ## Monitoring a deploy
 

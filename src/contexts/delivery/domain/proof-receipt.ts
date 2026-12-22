@@ -1,10 +1,8 @@
 import { detectSecretLeak } from "./loop-state";
 import type { TeamPlan } from "./team-planner";
+import { testLines } from "./test-report";
 
-/**
- * Pure diff integrity auditor (anti-test-cheating + protected paths + secrets),
- * independent evaluator verdict parser, and PR ProofReceipt renderer (F1: no I/O).
- */
+/** Diff integrity audit, parser of the evaluator's verdict, and the PR's proof receipt. */
 
 /** The pipeline reads at most this much of a diff, so a diff this long was not checked in full. */
 export const MAX_DIFF_CHARS = 32_000;
@@ -73,6 +71,8 @@ export interface ProofReceipt {
   readonly verification: {
     readonly testCommand: string;
     readonly testsPassed: boolean;
+    readonly oldFailures?: readonly string[];
+    readonly coverage?: string;
     readonly diffAuditPassed: boolean;
     readonly diffBlocking: readonly string[];
     readonly reviewApproved: boolean;
@@ -255,7 +255,7 @@ function renderVerificationLines(input: PrBodyProofInput): string[] {
   const lines = [
     "## Verification & Proof Receipt",
     `- **Commit:** \`${input.receipt.commitSha || "pending"}\``,
-    `- **Tests (\`${v.testCommand || "none"}\`):** ${v.testsPassed ? "PASS" : "FAIL"}`,
+    ...testLines(v),
     `- **Diff Integrity & Anti-Cheat Audit:** ${diffAudit}`,
     `- **Independent Review:** ${v.reviewApproved ? "APPROVE" : "REQUEST_CHANGES"} — ${input.reviewSummary}`,
     `- **Run-the-App Proof:** \`${v.appProofStatus}\``,

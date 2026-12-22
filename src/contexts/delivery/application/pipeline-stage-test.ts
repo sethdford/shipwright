@@ -1,0 +1,95 @@
+import type { AdapterError } from "../../../shared/kernel/ports";
+import { err, ok } from "../../../shared/kernel/result";
+import { evaluateTestGateDiff } from "../domain/loop-state";
+import type { PipelineState } from "../domain/pipeline-types";
+import { stageCount } from "../domain/stage-settings";
+import { describeCoverage } from "../domain/test-report";
+import type { CommandOutcome } from "../ports";
+import { runAcceptanceGate } from "./pipeline-stage-acceptance";
+import type { StageContext, StageResult } from "./pipeline-stage-intake";
+import { resolvePipelineTestCmd } from "./pipeline-test-cmd";
+
+// 30 min: real suites (this repo's bash suites take ~6 min) never fit the old 3 min.
+const TEST_TIMEOUT_MS = 1_800_000;
+
+const fullOutput = (o: CommandOutcome): string => o.output ?? o.tail;
+
+/** What the tests print on the commit where the branch left its base; null when that is unknown. */
+async function testsOnBase(state: PipelineState, ctx: StageContext, cmd: string) {
+  const { git, handoff, commands } = ctx.ports;
+  const base = await git.forkPoint?.(ctx.repoRoot, state.baseBranch);
+  if (!base) return null;
+  const clone = await handoff.prepare(ctx.repoRoot, base);
+  if (!clone.ok) return null;
+  try {
+    // Without the installed packages every test fails there, so every failure would look old.
+    await handoff.linkDependencies?.(ctx.repoRoot, clone.value);
+    const res = await commands.run(cmd, clone.value, TEST_TIMEOUT_MS);
+    return res.ok && !res.value.timedOut ? fullOutput(res.value) : null;
+  } finally {
+    await handoff.cleanup(clone.value);
+  }
+}
+
+/**
+ * Compares a failed test run with the base, by the build loop's own rule: only a failure that is
+ * named, and that the base has too, is an old one. Anything unclear counts as new.
+ */
+export async function compareWithBase(
+  state: PipelineState,
+  ctx: StageContext,
+  cmd: string,
+  outcome: CommandOutcome,
+): Promise<{ readonly old: readonly string[]; readonly added: readonly string[] }> {
+  if (outcome.timedOut) return { old: [], added: [] };
+  const base = await testsOnBase(state, ctx, cmd);
+  const v = evaluateTestGateDiff(false, fullOutput(outcome), base, base !== null);
+  return { old: v.oldFailures, added: v.newFailures };
+}
+
+function emitOldFailures(old: readonly string[], base: string, ctx: StageContext): void {
+  if (old.length === 0) return;
+  ctx.emit(`  ⚠ ${old.length} failing test(s) already fail on ${base}; not blocking:`);
+  for (const name of old.slice(0, 20)) ctx.emit(`    ${name}`);
+}
+
+function failure(tail: string, cmd: string, added: readonly string[], base: string) {
+  const news = added.length > 0 ? `\nNot failing on ${base}: ${added.join(", ")}` : "";
+  const message = (tail || `Test command failed: ${cmd}`) + news;
+  return err<AdapterError>({ kind: "failed", message });
+}
+
+export async function runTest(state: PipelineState, ctx: StageContext): Promise<StageResult> {
+  const cmd = await resolvePipelineTestCmd(state, ctx);
+  const artDir = `${ctx.repoRoot}/.claude/pipeline-artifacts`;
+  const log = (text: string) => ctx.ports.artifacts.write(`${artDir}/test-results.log`, text);
+  if (!cmd.trim()) {
+    const msg = "No test command configured or detected — refusing false-positive test pass";
+    await log(`${msg}\n`);
+    return err({ kind: "failed", message: msg });
+  }
+  const locked = await runAcceptanceGate(state, ctx);
+  if (!locked.ok) {
+    await log(`${locked.error.message}\n`);
+    return locked;
+  }
+  const res = await ctx.ports.commands.run(cmd, ctx.repoRoot, TEST_TIMEOUT_MS);
+  if (!res.ok) return res;
+  const { passed, tail } = res.value;
+  await log(`${tail}\n`);
+  const coverage = describeCoverage(
+    fullOutput(res.value),
+    stageCount(state, "test", "coverage_min", 0),
+  );
+  const { old, added } = passed
+    ? { old: [], added: [] }
+    : await compareWithBase(state, ctx, cmd, res.value);
+  await ctx.ports.artifacts.write(
+    `${artDir}/coverage-summary.json`,
+    JSON.stringify({ passed, command: cmd, issue: state.issueNumber, oldFailures: old, coverage }),
+  );
+  if (coverage) ctx.emit(`  Coverage: ${coverage}`);
+  if (!passed && old.length === 0) return failure(tail, cmd, added, state.baseBranch);
+  emitOldFailures(old, state.baseBranch, ctx);
+  return ok({ updates: { lastTestCommand: cmd, testsPassed: true, oldFailures: old, coverage } });
+}

@@ -85,6 +85,13 @@ export class GitPipelineOps implements PipelineGitPort {
     return newestBase((args) => this.git(cwd, args), baseBranch);
   }
 
+  async forkPoint(cwd: string, baseBranch: string): Promise<string | null> {
+    const base = await this.resolveBase(cwd, baseBranch);
+    if (!base) return null;
+    const r = await this.git(cwd, ["merge-base", base, "HEAD"]);
+    return r.exitCode === 0 ? r.stdout.trim() : null;
+  }
+
   private async range(cwd: string, baseBranch: string): Promise<string> {
     return `${(await this.resolveBase(cwd, baseBranch)) ?? baseBranch}...HEAD`;
   }

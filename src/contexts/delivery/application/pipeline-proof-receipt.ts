@@ -90,6 +90,8 @@ export function makeProofReceipt(input: ReceiptInputs): ProofReceipt {
     verification: {
       testCommand: state.lastTestCommand || ctx.opts.testCmd,
       testsPassed: state.testsPassed,
+      ...(state.oldFailures?.length ? { oldFailures: state.oldFailures } : {}),
+      ...(state.coverage ? { coverage: state.coverage } : {}),
       diffAuditPassed: integrity.passed && v6Governance.refineActClean,
       diffBlocking: [...integrity.blocking, ...v6Governance.refineActViolations],
       reviewApproved: input.reviewApproved,

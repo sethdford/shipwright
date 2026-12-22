@@ -1,0 +1,75 @@
+/** What the test stage found beside its verdict. The pull request shows it; it never blocks a run. */
+const SHOWN = 20;
+
+const NUMBER = String.raw`\| ([\d.]+) `;
+
+/**
+ * Total coverage as the usual tools print it, in percent, on a line with single spaces. A table's
+ * "Lines" column counts.
+ */
+const TOTALS: readonly RegExp[] = [
+  // Istanbul (Jest, Vitest, c8): statements, branches, functions, lines
+  new RegExp(`^All files ${NUMBER.repeat(4)}\\|`),
+  // Bun: functions, lines
+  new RegExp(`^All files ${NUMBER.repeat(2)}\\|`),
+  // Istanbul's text summary
+  /^Lines : ([\d.]+)%/,
+  // coverage.py
+  /^TOTAL (?:\d+ )+([\d.]+)%$/,
+  // go tool cover -func
+  /^total: \(statements\) ([\d.]+)%/,
+  // cargo tarpaulin
+  /^([\d.]+)% coverage\b/,
+];
+
+// biome-ignore lint/suspicious/noControlCharactersInRegex: removes terminal colours
+const COLOURS = /\x1b\[[0-9;]*m/g;
+
+/** The last total the output states; null when it states none. */
+export function readCoverage(output: string): number | null {
+  const lines = output
+    .replace(COLOURS, "")
+    .split("\n")
+    .map((l) => l.split(/\s+/).filter(Boolean).join(" "))
+    .reverse();
+  for (const total of TOTALS) {
+    const found = lines.map((l) => total.exec(l)).find((m) => m !== null);
+    const pct = Number(found?.at(-1) ?? Number.NaN);
+    if (pct >= 0 && pct <= 100) return pct;
+  }
+  return null;
+}
+
+/** Coverage against the template's `coverage_min`; empty when the template sets no limit. */
+export function describeCoverage(output: string, minimum: number): string {
+  if (minimum <= 0) return "";
+  const pct = readCoverage(output);
+  if (pct === null) return `not measured: the test command prints no total (template: ${minimum}%)`;
+  return `${pct}%, ${pct < minimum ? "below" : "meets"} the template's ${minimum}%`;
+}
+
+/** A test's name comes from the code under test: plain text on one line, and no mention or markup. */
+const inert = (name: string) =>
+  name
+    .replace(/[`\s]+/g, " ")
+    .trim()
+    .slice(0, 200);
+
+/** The tests' lines of the pull request. */
+export function testLines(v: {
+  readonly testCommand: string;
+  readonly testsPassed: boolean;
+  readonly oldFailures?: readonly string[];
+  readonly coverage?: string;
+}): string[] {
+  const old = v.oldFailures ?? [];
+  const failed = old.length === 1 ? "1 test" : `${old.length} tests`;
+  const but = old.length > 0 ? `, except ${failed} that already failed on the base branch:` : "";
+  const more = old.length - SHOWN;
+  return [
+    `- **Tests (\`${v.testCommand || "none"}\`):** ${v.testsPassed ? "PASS" : "FAIL"}${but}`,
+    ...old.slice(0, SHOWN).map((name) => `  - \`${inert(name)}\``),
+    ...(more > 0 ? [`  - and ${more} more`] : []),
+    ...(v.coverage ? [`- **Coverage:** ${v.coverage}`] : []),
+  ];
+}
