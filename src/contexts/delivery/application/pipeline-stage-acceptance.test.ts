@@ -4,7 +4,7 @@ import { parseAcceptanceMode, resolveAcceptance } from "../domain/acceptance-mod
 import { parsePipelineArgs } from "../domain/pipeline-args";
 import { parseTemplateJson } from "../domain/pipeline-template";
 import type { PipelineStartOptions, PipelineState } from "../domain/pipeline-types";
-import { prepareAcceptance, runAcceptanceGate, withUsage } from "./pipeline-stage-acceptance";
+import { prepareAcceptance, runAcceptanceGate } from "./pipeline-stage-acceptance";
 import type { StageContext } from "./pipeline-stage-intake";
 
 const STATE = { goal: "Add slugify", issueBody: "Dashes", issueNumber: "7" } as PipelineState;
@@ -76,7 +76,7 @@ describe("prepareAcceptance", () => {
     const r = await prepareAcceptance(STATE, ctxWith(acc).ctx, "bun test");
     expect(acc.prepares[0]).toMatchObject({ mode: "enforce", issueNumber: "7", goal: STATE.goal });
     expect(r.ok && r.value.tests).toEqual(["t.test.ts"]);
-    expect(r.ok && withUsage({ costUsd: 1 }, r.value.usage).costUsd).toBeCloseTo(1.2);
+    expect(r.ok && r.value.usage.costUsd).toBeCloseTo(0.2);
   });
 
   test("enforce stops the run when nothing was proven red, or when it could not run", async () => {

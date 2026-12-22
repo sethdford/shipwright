@@ -1,0 +1,159 @@
+import { describe, expect, test } from "bun:test";
+import type { AgentFailureKind } from "../../../shared/kernel/ports";
+import { err, ok } from "../../../shared/kernel/result";
+import { makePipelinePorts, TEMPLATE } from "../../../testing/fake-pipeline-ports";
+import { parsePipelineArgs } from "../domain/pipeline-args";
+import type { PipelinePorts, PipelineRouteOutcome } from "../pipeline-ports";
+import { runPipelineCommand } from "./pipeline";
+
+const ARTIFACTS = "/repo/.claude/pipeline-artifacts";
+const START = ["start", "--goal", "Rework the parser", "--skip-gates", "--self-heal", "0"];
+
+async function run(args: readonly string[], ports: PipelinePorts) {
+  const parsed = parsePipelineArgs(args);
+  if (!parsed.ok) throw new Error(parsed.error);
+  const res = await runPipelineCommand(parsed.value, ports, () => {});
+  return res.ok ? res.value.status : res.error.message;
+}
+
+/** A router that says "large, 3 attempts", and a log of the outcomes it is told. */
+function withRouter(applies: boolean, opts: Parameters<typeof makePipelinePorts>[0] = {}) {
+  const env = makePipelinePorts(opts);
+  const outcomes: PipelineRouteOutcome[] = [];
+  const intelligence: NonNullable<PipelinePorts["intelligence"]> = {
+    gateUntrusted: () => ({ allowed: true }),
+    routeWork: async () =>
+      ok({
+        decisionId: "d-1",
+        applies,
+        tier: "l",
+        score: 70,
+        model: "opus",
+        effort: "high",
+        attempts: 3,
+        budgetUsd: 30,
+        template: "standard",
+        reasons: [],
+      }),
+    recordRouteOutcome: async (o) => {
+      outcomes.push(o);
+    },
+  };
+  return { ...env, outcomes, ports: { ...env.ports, intelligence } };
+}
+
+/** Every candidate's own tests fail, so the build uses all the attempts it has. */
+function countCandidates(ports: PipelinePorts) {
+  const seen = { loops: 0 };
+  const counted: PipelinePorts = {
+    ...ports,
+    commands: {
+      run: async (_cmd, dir) => {
+        const passed = dir !== "/tmp/scratch";
+        return ok({ passed, timedOut: false, tail: "" });
+      },
+    },
+    loopRunner: {
+      runBuildLoop: async () => {
+        seen.loops += 1;
+        return ok({ output: "LOOP_COMPLETE", costUsd: 1 });
+      },
+    },
+  };
+  return { seen, ports: counted };
+}
+
+const failingAgent = (kind: AgentFailureKind, costUsd: number): PipelinePorts["agent"] => {
+  const failed = async () =>
+    err({
+      kind,
+      message: `agent stopped: ${kind}`,
+      usage: { costUsd, inputTokens: 10, outputTokens: 5, durationMs: 1 },
+    });
+  return { decide: failed, runTask: failed };
+};
+
+describe("the router's choice", () => {
+  test("in apply mode reaches the build stage, not only the intake report", async () => {
+    const env = withRouter(true);
+    const { seen, ports } = countCandidates(env.ports);
+    expect(await run(START, ports)).toBe("complete");
+    expect(seen.loops).toBe(3);
+    expect(env.artifacts.get(`${ARTIFACTS}/team-plan.md`)).toContain("**Tier:** l");
+  });
+
+  test("survives a pause and a resume", async () => {
+    const env = withRouter(true);
+    const { seen, ports } = countCandidates(env.ports);
+    expect(await run(["start", "--goal", "Rework the parser"], ports)).toBe("waiting_approval");
+    await run(["approve", "plan"], ports);
+    expect(await run(["resume"], ports)).toBe("complete");
+    expect(seen.loops).toBe(3);
+  });
+
+  test("in shadow mode is logged and changes nothing, also not the reported team", async () => {
+    const plain = makePipelinePorts();
+    await run(START, plain.ports);
+    const env = withRouter(false);
+    const { seen, ports } = countCandidates(env.ports);
+    expect(await run(START, ports)).toBe("complete");
+    expect(seen.loops).toBe(1);
+    const plan = `${ARTIFACTS}/team-plan.md`;
+    expect(env.artifacts.get(plan)).toBe(plain.artifacts.get(plan) ?? "");
+    const intake = JSON.parse(env.artifacts.get(`${ARTIFACTS}/intake.json`) ?? "{}");
+    expect(intake).toMatchObject({ route_decision_id: "d-1", route_applied: false });
+  });
+});
+
+describe("what the router learns from a run", () => {
+  test("nothing while the run waits for a person, then one success with the whole cost", async () => {
+    const stages = TEMPLATE.stages.map((s) => ({
+      ...s,
+      gate: s.id === "review" ? ("approve" as const) : ("auto" as const),
+    }));
+    const env = withRouter(true, { template: { ...TEMPLATE, stages } });
+    await run(["start", "--goal", "Rework the parser"], env.ports);
+    expect(env.outcomes).toEqual([]);
+    const beforePause = env.recordedCosts[0]?.costUsd ?? 0;
+    expect(beforePause).toBeGreaterThan(0);
+
+    await run(["approve", "review"], env.ports);
+    await run(["resume"], env.ports);
+    const afterPause = env.recordedCosts[1]?.costUsd ?? 0;
+    expect(env.outcomes).toHaveLength(1);
+    expect(env.outcomes[0]?.result).toBe("success");
+    expect(env.outcomes[0]?.costUsd).toBeCloseTo(beforePause + afterPause);
+  });
+
+  test("why the agent failed, so a retry can get more room", async () => {
+    const env = withRouter(true);
+    expect(await run(START, { ...env.ports, agent: failingAgent("max_turns", 0.3) })).toBe(
+      "failed",
+    );
+    expect(env.outcomes).toEqual([
+      { decisionId: "d-1", result: "failure", costUsd: 0.3, agentFailure: "max_turns" },
+    ]);
+  });
+});
+
+describe("what a failed stage cost", () => {
+  test("is recorded for a failed plan", async () => {
+    const env = makePipelinePorts();
+    await run(START, { ...env.ports, agent: failingAgent("budget", 0.3) });
+    expect(env.recordedCosts).toMatchObject([{ costUsd: 0.3, inputTokens: 10, outputTokens: 5 }]);
+  });
+
+  test("is recorded for a build loop that failed", async () => {
+    const env = makePipelinePorts();
+    const runBuildLoop: PipelinePorts["loopRunner"]["runBuildLoop"] = async () =>
+      err({ kind: "failed", message: "stuck", usage: { costUsd: 4 } });
+    expect(await run(START, { ...env.ports, loopRunner: { runBuildLoop } })).toBe("failed");
+    expect(env.recordedCosts[0]?.costUsd).toBeCloseTo(4.1);
+  });
+
+  test("is recorded for a review that asked for changes", async () => {
+    const env = makePipelinePorts({ reviewSummary: "[Blocking] wrong\nVERDICT: REQUEST_CHANGES" });
+    expect(await run(START, env.ports)).toBe("failed");
+    expect(env.recordedCosts[0]?.costUsd).toBeCloseTo(0.2);
+  });
+});

@@ -5,6 +5,7 @@ import { err, ok } from "../../../shared/kernel/result";
 import { createInMemoryDurability } from "../../../testing/in-memory-durability";
 import { parseLoopArgs } from "../domain/loop-args";
 import { extractClaudeOutput } from "../domain/loop-convergence";
+import { parseLoopUsage } from "../domain/stage-usage";
 import type { LoopGitPort, LoopPorts, TextArtifactStore } from "../loop-ports";
 import { runLoop } from "./loop";
 import { agentLine, deniedLines } from "./loop-iteration";
@@ -155,6 +156,8 @@ describe("runLoop (durable)", () => {
     if (!res.ok) return;
     expect(res.value.status).toBe("complete");
     expect(res.value.exitCode).toBe(0);
+    const { inputTokens, outputTokens, costUsd } = res.value;
+    expect(parseLoopUsage(out.join("\n"))).toEqual({ inputTokens, outputTokens, costUsd });
     expect(commits).toHaveLength(1);
     expect(artifacts.has("/repo/.claude/loop-state.md")).toBe(true);
 

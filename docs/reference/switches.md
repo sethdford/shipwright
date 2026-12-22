@@ -20,7 +20,7 @@ bash pipeline and have not been carried over. As of v15.0.1:
 
 | You want to | Set this | Note |
 | --- | --- | --- |
-| Apply the compute router's choices | `SHIPWRIGHT_ROUTE_MODE=apply` | Default is `shadow`, which only logs. The pipeline does not read `SHIPWRIGHT_ROUTER`; `shipwright route` does. |
+| Apply the compute router's choices | `SHIPWRIGHT_ROUTE_MODE=apply` | Default is `shadow`, which only logs. `apply` uses the tier (team and models) and the build attempts in every stage; the template, effort and cost cap are still only logged. The pipeline does not read `SHIPWRIGHT_ROUTER`; `shipwright route` does. |
 | Block on, or skip, the merge verifier | `SHIPWRIGHT_VERIFY=enforce` or `off` | Default is `advisory`. The pipeline does not read `SHIPWRIGHT_VERIFIER`; `shipwright verify` does. |
 | Turn off the governance brief | `SHIPWRIGHT_GOVERNANCE=off` | Also drops lessons. `SHIPWRIGHT_LESSONS` applies to `shipwright governance` only. |
 | Turn off the repository model | `SHIPWRIGHT_REPO_MODEL=off` | |

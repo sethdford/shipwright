@@ -5,7 +5,8 @@
  * subagent model tiering + Stripe bounded deterministic rails).
  */
 
-export type WorkTier = "xs" | "s" | "m" | "l" | "xl";
+export const WORK_TIERS = ["xs", "s", "m", "l", "xl"] as const;
+export type WorkTier = (typeof WORK_TIERS)[number];
 
 export type TeamTopology =
   "solo" | "builder-evaluator" | "planner-builder-evaluator" | "specialist-squad" | "tournament";

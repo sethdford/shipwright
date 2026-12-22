@@ -1,10 +1,12 @@
 import type { Durability, FenceToken, IdempotencyKey } from "../../shared/kernel/durability";
-import type { AdapterError, AgentRunner } from "../../shared/kernel/ports";
+import type { AdapterError, AgentFailureKind, AgentRunner } from "../../shared/kernel/ports";
 import type { ReceiptKeyring } from "../../shared/kernel/receipt-seal";
 import type { Result } from "../../shared/kernel/result";
 import type { PipelineAcceptancePort } from "./acceptance-ports";
 import type { PipelineDeployPort } from "./deploy-ports";
 import type { PipelineTemplate } from "./domain/pipeline-types";
+import type { StageFailure, StageUsage } from "./domain/stage-usage";
+import type { WorkTier } from "./domain/team-planner";
 import type { BudgetChecker, TextArtifactStore } from "./loop-ports";
 import type { CommandRunner, StewardPorts, WriteOutcome } from "./ports";
 
@@ -133,22 +135,21 @@ export interface PipelineBuildLoopRequest {
   readonly lockedTests?: readonly string[];
 }
 
-export interface PipelineBuildLoopOutput {
+export interface PipelineBuildLoopOutput extends StageUsage {
   readonly output: string;
-  readonly inputTokens?: number;
-  readonly outputTokens?: number;
-  readonly costUsd?: number;
 }
 
 export interface PipelineLoopRunner {
   runBuildLoop(
     req: PipelineBuildLoopRequest,
-  ): Promise<Result<PipelineBuildLoopOutput, AdapterError>>;
+  ): Promise<Result<PipelineBuildLoopOutput, StageFailure>>;
 }
 
 export interface PipelineRouteAdvice {
   readonly decisionId: string;
-  readonly tier: "xs" | "s" | "m" | "l" | "xl";
+  /** False in shadow mode: the decision is only logged and must not change the run (ADR-0014). */
+  readonly applies: boolean;
+  readonly tier: WorkTier;
   readonly score: number;
   readonly model: string;
   readonly effort: string;
@@ -156,6 +157,13 @@ export interface PipelineRouteAdvice {
   readonly budgetUsd: number;
   readonly template: string;
   readonly reasons: readonly string[];
+}
+
+export interface PipelineRouteOutcome {
+  readonly decisionId: string;
+  readonly result: "success" | "failure";
+  readonly costUsd: number;
+  readonly agentFailure?: AgentFailureKind;
 }
 
 export interface PipelineMergeRiskSummary {
@@ -198,11 +206,7 @@ export interface PipelineIntelligencePort {
     readonly labels: readonly string[];
     readonly issueNumber?: number;
   }): Promise<Result<PipelineRouteAdvice, AdapterError>>;
-  recordRouteOutcome?(
-    decisionId: string,
-    result: "success" | "failure",
-    costUsd: number,
-  ): Promise<void>;
+  recordRouteOutcome?(outcome: PipelineRouteOutcome): Promise<void>;
   loadGovernanceBrief?(repoRoot: string, baseBranch: string): Promise<string>;
   loadRepoBrief?(repoRoot: string, query: string): Promise<string>;
   recallMemoryLessons?(input: {

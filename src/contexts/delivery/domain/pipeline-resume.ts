@@ -1,11 +1,14 @@
-import type { PipelineState, StageDefinition, StageStatus } from "./pipeline-types";
+import type { PipelineState, RouteChoice, StageDefinition, StageStatus } from "./pipeline-types";
+import { WORK_TIERS } from "./team-planner";
 
-/** What finished stages learned and later stages read. Costs stay out: each attempt records its own. */
+/** What finished stages learned and later stages read. Each attempt records its own cost; only the sum of earlier ones is kept. */
 const FACT_KEYS = [
   "issueBody",
   "issueLabels",
   "routeDecisionId",
   "teamTopology",
+  "route",
+  "earlierCostUsd",
   "prUrl",
   "lastError",
   "lastTestCommand",
@@ -18,13 +21,29 @@ const FACT_KEYS = [
 export type ResumeFacts = Partial<Pick<PipelineState, (typeof FACT_KEYS)[number]>>;
 
 export function pickResumeFacts(state: PipelineState): ResumeFacts {
-  return Object.fromEntries(FACT_KEYS.map((k) => [k, state[k]]).filter(([, v]) => v !== undefined));
+  const facts = { ...state, earlierCostUsd: (state.earlierCostUsd ?? 0) + state.costUsd };
+  return Object.fromEntries(FACT_KEYS.map((k) => [k, facts[k]]).filter(([, v]) => v !== undefined));
+}
+
+const isAmount = (v: unknown): v is number => typeof v === "number" && Number.isFinite(v) && v >= 0;
+
+function isRouteChoice(value: unknown): value is RouteChoice {
+  if (typeof value !== "object" || value === null) return false;
+  const r = value as Partial<Record<keyof RouteChoice, unknown>>;
+  return (
+    WORK_TIERS.some((t) => t === r.tier) &&
+    Number.isInteger(r.attempts) &&
+    isAmount(r.attempts) &&
+    isAmount(r.budgetUsd)
+  );
 }
 
 function isFact(key: string, value: unknown): boolean {
   if (key === "issueLabels") {
     return Array.isArray(value) && value.every((v) => typeof v === "string");
   }
+  if (key === "route") return isRouteChoice(value);
+  if (key === "earlierCostUsd") return isAmount(value);
   if (key === "testsPassed" || key === "reviewApproved" || key === "stewardDone") {
     return typeof value === "boolean";
   }
