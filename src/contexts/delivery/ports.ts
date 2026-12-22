@@ -46,6 +46,8 @@ export interface CommandOutcome {
   readonly timedOut: boolean;
   /** The last lines of output, for the report. */
   readonly tail: string;
+  /** All of the output, for a caller that must see every failure. */
+  readonly output?: string;
 }
 
 /** Runs an operator-configured command (test or setup) in a workspace. Never model or issue text. */

@@ -10,7 +10,12 @@ function fakeLessons() {
   const repairs: RunRepair[] = [];
   const failures: string[] = [];
   const results: Parameters<RunLessonsPort["finished"]>[1][] = [];
+  const attempts: unknown[] = [];
   const port: RunLessonsPort = {
+    lastAttempt: async (_run, issue) => `LAST RUN ON ${issue} FAILED`,
+    attemptEnded: async (_run, issue, failure) => {
+      attempts.push({ issue, failure });
+    },
     recall: async (_run, q) => (q.error ? `LESSON FOR ERROR ${q.error}` : `LESSON FOR ${q.task}`),
     checkFailed: async (_run, error) => {
       failures.push(error);
@@ -22,7 +27,7 @@ function fakeLessons() {
       results.push(r);
     },
   };
-  return { port, repairs, failures, results };
+  return { port, attempts, repairs, failures, results };
 }
 
 async function run(args: readonly string[], opts: FakePipelineOptions, changed = ["src/a.ts"]) {
@@ -81,5 +86,31 @@ describe("the pipeline learns", () => {
     expect(builds[0]?.goal).toContain("LESSON FOR Add JWT");
     expect(builds[1]?.goal).toContain("LESSON FOR ERROR");
     expect(builds[0]?.lessonRun?.repoRoot).toBe("/repo");
+  });
+});
+
+describe("a new run on an issue", () => {
+  const issue = ["--issue", "7", "--no-github"];
+
+  test("is told how the last run failed, before anything else", async () => {
+    const { builds } = await run(issue, {});
+    expect(builds[0]?.goal).toContain("LAST RUN ON 7 FAILED");
+  });
+
+  test("leaves its own failure, with the repair that did not help, to the next run", async () => {
+    const r = await run([...issue, "--self-heal", "1"], { testResults: [false] });
+    expect(r.attempts).toMatchObject([
+      { issue: "7", failure: { stage: "test", tried: "repaired by build 2", files: ["src/a.ts"] } },
+    ]);
+  });
+
+  test("clears it by succeeding", async () => {
+    expect((await run(issue, {})).attempts).toEqual([{ issue: "7", failure: null }]);
+  });
+
+  test("is not asked for without an issue", async () => {
+    const r = await run([], {});
+    expect(r.attempts).toEqual([]);
+    expect(r.builds[0]?.goal).not.toContain("LAST RUN");
   });
 });

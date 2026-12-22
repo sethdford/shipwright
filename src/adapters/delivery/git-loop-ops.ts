@@ -1,5 +1,5 @@
 import { createHash } from "node:crypto";
-import { copyFileSync, existsSync, mkdtempSync, rmSync } from "node:fs";
+import { copyFileSync, existsSync, mkdtempSync, rmSync, symlinkSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import type { LoopGitPort } from "../../contexts/delivery";
@@ -119,6 +119,11 @@ export class GitLoopOps implements LoopGitPort {
     try {
       const add = await this.git(cwd, ["worktree", "add", "--detach", wt, baseSha]);
       if (add.exitCode !== 0) return null;
+      // Without the installed packages every test fails there, so no failure would look old.
+      const packages = join(cwd, "node_modules");
+      if (existsSync(packages) && !existsSync(join(wt, "node_modules"))) {
+        symlinkSync(packages, join(wt, "node_modules"));
+      }
       const argv = [...(this.gateScript ? ["bash", this.gateScript] : []), "bash", "-c", command];
       const r = await runOrFail(this.runner, {
         argv,

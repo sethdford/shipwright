@@ -226,3 +226,9 @@ describe("hardened failure classification (#8674)", () => {
     ).toBe("transient");
   });
 });
+
+test("the pipeline's own budget stop is a budget failure, not an unknown one", () => {
+  const text =
+    "Stage plan failed: Daily budget exhausted ($2.14 of $1.00 spent); not starting plan";
+  expect(classifyFailure({ text })).toBe("budget");
+});

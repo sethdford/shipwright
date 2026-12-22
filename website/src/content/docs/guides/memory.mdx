@@ -28,6 +28,8 @@ When a check fails, an agent edits the code and the same check then passes, Ship
 
 Later runs in the same repository get at most three lessons: short ones that match the task at the start, and detailed ones that match the error when a check fails. A lesson whose failure keeps coming back is no longer offered.
 
+A new run on an issue is also told how the last run on that issue failed: the stage, the end of its output and the last change that did not help.
+
 One run in five that a lesson matches goes without, so you can see whether lessons help:
 
 ```bash

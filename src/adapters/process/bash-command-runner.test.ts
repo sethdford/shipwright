@@ -7,7 +7,10 @@ test("the command runs with bash in the workspace, with the given environment", 
     { prefix: ["bash", "-c"], result: { exitCode: 0, stdout: "12 pass\n", stderr: "" } },
   ]);
   const r = await new BashCommandRunner(fake, { PATH: "/bin" }).run("bun test", "/wt/a1", 5000);
-  expect(r).toEqual({ ok: true, value: { passed: true, timedOut: false, tail: "12 pass" } });
+  expect(r).toEqual({
+    ok: true,
+    value: { passed: true, timedOut: false, tail: "12 pass", output: "12 pass" },
+  });
   expect(fake.calls[0]).toMatchObject({
     argv: ["bash", "-c", "bun test"],
     cwd: "/wt/a1",
