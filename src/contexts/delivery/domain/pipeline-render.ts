@@ -7,6 +7,7 @@ import type {
   StageId,
   StageStatus,
 } from "./pipeline-types";
+import { quoteField, readField } from "./state-field";
 
 export function renderPipelineStateMarkdown(
   state: PipelineState,
@@ -19,7 +20,7 @@ export function renderPipelineStateMarkdown(
     "---",
     `run_id: "${state.runId}"`,
     `pipeline: ${state.templateName}`,
-    `goal: "${state.goal.replaceAll('"', '\\"')}"`,
+    `goal: ${quoteField(state.goal)}`,
     `status: ${state.status}`,
     `issue: "${state.issueNumber}"`,
     `branch: "${state.branch}"`,
@@ -48,10 +49,7 @@ export interface ParsedPipelineState {
 }
 
 export function parsePipelineStateMarkdown(md: string): ParsedPipelineState {
-  const get = (key: string): string | undefined => {
-    const m = md.match(new RegExp(`^${key}:\\s*"?([^"\\n]*)"?\\s*$`, "m"));
-    return m?.[1]?.trim();
-  };
+  const get = (key: string): string | undefined => readField(md, key)?.trim();
   const stages: Record<string, StageStatus> = {};
   const lines = md.split("\n");
   let inStages = false;
