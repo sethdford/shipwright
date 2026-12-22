@@ -1,0 +1,12 @@
+[package]
+name = "zk-prover-rs"
+version = "0.1.0"
+edition = "2021"
+description = "Zero-crate Rust 255-bit Pedersen + Fiat-Shamir Schnorr & CDS Bit-Range Zero-Knowledge Arithmetic Circuit Prover for Shipwright v18.0 (ADR-0043)"
+
+[dependencies]
+
+[profile.release]
+opt-level = 3
+lto = true
+strip = false
