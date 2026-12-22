@@ -356,4 +356,5 @@ flowchart LR
   teams_application --> kernel
   teams_application --> teams
   teams_application --> teams_domain
+  teams_domain --> kernel
 ```

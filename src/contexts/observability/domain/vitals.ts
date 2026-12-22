@@ -1,5 +1,3 @@
-import { lookUp } from "../../../shared/kernel/flags";
-
 export interface ProgressSnapshotEntry {
   readonly stage?: string;
   readonly iteration?: number;
@@ -22,7 +20,6 @@ export interface BudgetConfigRecord {
 
 export type VitalsVerdict = "continue" | "warn" | "intervene" | "abort";
 export type BudgetTrajectory = "ok" | "warn" | "stop";
-export type VitalsOutputMode = "dashboard" | "json" | "score" | "verdict" | "budget";
 
 export interface VitalsWeights {
   readonly momentum: number;
@@ -37,18 +34,6 @@ export const DEFAULT_VITALS_WEIGHTS: VitalsWeights = {
   budget: 20,
   errorMaturity: 15,
 };
-
-export interface VitalsRequest {
-  readonly issueNum: string;
-  readonly stateFile: string | null;
-  readonly artifactsDir: string | null;
-  readonly mode: VitalsOutputMode;
-}
-
-export type ParseVitalsResult =
-  | { readonly ok: true; readonly kind: "help" }
-  | { readonly ok: true; readonly kind: "run"; readonly request: VitalsRequest }
-  | { readonly ok: false; readonly error: string };
 
 export interface ParsedPipelineState {
   readonly stage: string;
@@ -83,49 +68,6 @@ export interface VitalsReport {
   };
   readonly prev_score: number | null;
   readonly ts: string;
-}
-
-function takeOpt(args: readonly string[], idx: number, flag: string): string | null {
-  const value = args[idx + 1];
-  if (value === undefined) return null;
-  if (value === "" && flag === "") return null;
-  return value;
-}
-
-const VITALS_MODES: Readonly<Record<string, VitalsOutputMode>> = {
-  "--json": "json",
-  "--score": "score",
-  "--verdict": "verdict",
-  "--budget": "budget",
-};
-const VITALS_OPTIONS: Readonly<Record<string, "issueNum" | "stateFile" | "artifactsDir">> = {
-  "--issue": "issueNum",
-  "-i": "issueNum",
-  "--state": "stateFile",
-  "--artifacts": "artifactsDir",
-};
-
-export function parseVitalsArgs(args: readonly string[]): ParseVitalsResult {
-  const given: Partial<Record<"issueNum" | "stateFile" | "artifactsDir", string>> = {};
-  let mode: VitalsOutputMode = "dashboard";
-  for (let i = 0; i < args.length; i++) {
-    const arg = args[i] ?? "";
-    if (arg === "--help" || arg === "-h" || arg === "help") return { ok: true, kind: "help" };
-    const option = lookUp(VITALS_OPTIONS, arg);
-    if (option) {
-      const val = takeOpt(args, i, arg);
-      const what = option === "issueNum" ? "value" : "path";
-      if (val === null) return { ok: false, error: `${arg} requires a ${what}` };
-      given[option] = val;
-      i++;
-      continue;
-    }
-    const wanted = lookUp(VITALS_MODES, arg);
-    if (!wanted) return { ok: false, error: `Unknown option: ${arg}` };
-    mode = wanted;
-  }
-  const { issueNum = "", stateFile = null, artifactsDir = null } = given;
-  return { ok: true, kind: "run", request: { issueNum, stateFile, artifactsDir, mode } };
 }
 
 export function resolveVitalsWeights(

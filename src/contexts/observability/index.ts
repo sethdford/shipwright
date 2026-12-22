@@ -227,17 +227,19 @@ export {
   computeMomentum,
   DEFAULT_VITALS_WEIGHTS,
   type ParsedPipelineState,
-  type ParseVitalsResult,
-  parseVitalsArgs,
   parseVitalsPipelineState,
   recommendedActionFor,
   resolveVitalsWeights,
-  type VitalsOutputMode,
   type VitalsReport,
-  type VitalsRequest,
   type VitalsVerdict,
   type VitalsWeights,
 } from "./domain/vitals";
+export {
+  type ParseVitalsResult,
+  parseVitalsArgs,
+  type VitalsOutputMode,
+  type VitalsRequest,
+} from "./domain/vitals-args";
 export { renderVitalsDashboard } from "./domain/vitals-render";
 export type { LedgerPorts, RunIndexPort, RunLedgerPort } from "./ledger-ports";
 export type {
