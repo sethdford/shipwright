@@ -7,6 +7,7 @@ import {
 } from "../domain/pipeline-machine";
 import type { PipelineState, StageId } from "../domain/pipeline-types";
 import type { PipelineBuildLoopRequest } from "../pipeline-ports";
+import { branchHasChanges, finishBuild } from "./pipeline-empty-build";
 import { tryRunFrontierDagBuild } from "./pipeline-frontier-build";
 import {
   loadGroundingContext,
@@ -265,20 +266,18 @@ async function runBuild(
     const picked = await runTournamentCandidates(state, ctx, buildCtx, attempts, clones);
     if (!picked.ok) return picked;
     const done = picked.value.winner.alreadyDone;
-    if (done) {
+    if (done && !(await branchHasChanges(state, ctx))) {
       // No diff means no PR. Fail with the reason (not "stuck") so a person can close the issue.
       return err({
         kind: "failed",
         message: `already done: the goal is already met on the base, so there is nothing to change (${done}). Close the issue if that is right.`,
       });
     }
-    const applied = await ctx.ports.handoff.exportAndApply(
-      ctx.repoRoot,
-      baseRes.value,
-      picked.value.winner.dir,
-      `build: ${state.goal}`,
-    );
-    return applied.ok ? ok(picked.value.usage) : applied;
+    const { dir } = picked.value.winner;
+    const msg = `build: ${state.goal}`;
+    const applied = await ctx.ports.handoff.exportAndApply(ctx.repoRoot, baseRes.value, dir, msg);
+    if (!applied.ok) return applied;
+    return finishBuild(applied.value.applied, picked.value.usage, state, ctx);
   } finally {
     await Promise.all(clones.map((d) => ctx.ports.handoff.cleanup(d)));
   }

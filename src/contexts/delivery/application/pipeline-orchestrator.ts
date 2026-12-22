@@ -13,6 +13,7 @@ import type {
 import type { PipelinePorts } from "../pipeline-ports";
 import { recordPostRunLesson, runPostCompletionCleanup } from "./pipeline-cleanup";
 import { PIPELINE_LEASE_MS, withLeaseKeepAlive } from "./pipeline-lease";
+import { recordResumeFacts } from "./pipeline-resume";
 import { buildInitialState } from "./pipeline-stage-intake";
 import { recordRunCostEvents } from "./pipeline-stage-postmerge";
 import { executePipelineStage } from "./pipeline-stages-delivery";
@@ -124,6 +125,7 @@ async function recordStageResult(
     outputTokens: state.outputTokens + (out.outputTokens ?? 0),
     costUsd: state.costUsd + (out.costUsd ?? 0),
   };
+  await recordResumeFacts({ ...state, ...updates }, env.fence, env.ports);
   const next = decide(state, { type: "stage_succeeded", stage, updates });
   return applyEffects(next.state, next.effects, env);
 }

@@ -107,7 +107,7 @@ then the default.** The pipeline config is the template JSON the run uses (`PIPE
 | `SHIPWRIGHT_GITHUB_WEBHOOK_SECRET`  | unset       | HMAC-SHA256 secret verifying `X-Hub-Signature-256` on `POST /api/webhook/github` before enqueueing into durable `WorkQueue` (fail-closed if unset, `#8825`). | `dashboard/services/github-webhook-ingest.ts`       |
 | `SHIPWRIGHT_DASHBOARD_PORT`         | `8767`      | HTTP port for the Control Plane Studio dashboard server.                                                                                                  | `dashboard/server.ts`                               |
 | `SW_DASHBOARD_ORIGINS`              | loopback    | Comma-separated allowed CORS/WebSocket origins for an exposed dashboard (`docs/dashboard-exposure.md`).                                                   | `dashboard/services/request-guard.ts`               |
-| `SHIPWRIGHT_DEPLOY_CMD`, `SHIPWRIGHT_DEPLOY_ENV` | unset / `production` | Command executed by the TypeScript pipeline `deploy` stage (and target environment name); stage fails closed when unset.                | `src/adapters/delivery/build-delivery-runtime.ts`   |
+| `SHIPWRIGHT_DEPLOY_CMD`, `SHIPWRIGHT_DEPLOY_ENV` | unset / `production` | Command executed by the TypeScript pipeline `deploy` stage (and target environment name); stage fails closed when unset. `monitor` then needs `.claude/pipeline-artifacts/canary-telemetry.json` and fails without it.                | `src/adapters/delivery/build-delivery-runtime.ts`   |
 
 ## Where the results go
 
