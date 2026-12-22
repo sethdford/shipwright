@@ -12,25 +12,25 @@ option, it documents every option it reads, and it gives no verdict without inpu
 (`tools/assurance/*.test.ts`). "Proved rules" marks commands that use the decisions proved in Lean
 ([ADR-0046](../adr/README.md)).
 
-**99 of 142 commands and 28 of 39 shared areas meet the bar.**
+**142 of 142 commands and 30 of 39 shared areas meet the bar.**
 
 ## Commands
 
 | Command | Meets the bar | Lines tested | Sonar findings | Proved rules |
 | --- | --- | --- | --- | --- |
 | `a2a` | yes | 85.7% | 0 | |
-| `acceptance` | no | 97% | 3 | |
+| `acceptance` | yes | 97.3% | 0 | |
 | `activity` | yes | 81% | 0 | |
 | `agent-card` | yes | 100% | 0 | |
 | `architecture` | yes | 81.5% | 0 | |
 | `auth` | yes | 100% | 0 | |
-| `autopilot` | no | 83.5% | 1 | |
+| `autopilot` | yes | 83.6% | 0 | |
 | `bench` | yes | 91.8% | 0 | |
 | `boundary` | yes | 86.6% | 0 | |
-| `breaker` | no | 96.3% | 1 | |
+| `breaker` | yes | 96.3% | 0 | |
 | `budget` | yes | 100% | 0 | yes |
 | `campaign` | yes | 80% | 0 | |
-| `canary` | no | 94.9% | 1 | |
+| `canary` | yes | 95.1% | 0 | |
 | `capabilities` | yes | 87.3% | 0 | |
 | `changelog` | yes | 99.3% | 0 | |
 | `chaos` | yes | 95.6% | 0 | |
@@ -42,70 +42,70 @@ option, it documents every option it reads, and it gives no verdict without inpu
 | `compose` | yes | 92% | 0 | |
 | `connect` | yes | 90.6% | 0 | |
 | `context` | yes | 96% | 0 | |
-| `contract` | no | 89.1% | 2 | |
+| `contract` | yes | 89.2% | 0 | |
 | `cost` | yes | 92.2% | 0 | |
-| `daemon` | no | 96% | 3 | yes |
+| `daemon` | yes | 96% | 0 | yes |
 | `dashboard` | yes | 84.6% | 0 | |
 | `data` | yes | 94.6% | 0 | |
 | `db` | yes | 86.2% | 0 | |
 | `decide` | yes | 99.2% | 0 | |
-| `decompose` | no | 97% | 1 | |
+| `decompose` | yes | 97.8% | 0 | |
 | `demo` | yes | 96.4% | 0 | |
 | `deploy` | yes | 97% | 0 | |
 | `diff-verify` | yes | 91.2% | 0 | |
 | `discovery` | yes | 93.8% | 0 | |
 | `docs` | yes | 100% | 0 | |
-| `doctor` | no | 84.5% | 3 | |
+| `doctor` | yes | 84.8% | 0 | |
 | `dora` | yes | 97.4% | 0 | |
-| `enclave` | no | 91% | 1 | |
+| `enclave` | yes | 91.2% | 0 | |
 | `env` | yes | 94.3% | 0 | |
 | `escalate` | yes | 95.2% | 0 | |
-| `eval` | no | 92.1% | 7 | yes |
+| `eval` | yes | 92.2% | 0 | yes |
 | `evidence` | yes | 93.1% | 0 | |
-| `evolve-harness` | no | 92% | 3 | |
-| `exception` | no | 92.9% | 1 | |
-| `failure` | no | 95.2% | 1 | |
+| `evolve-harness` | yes | 92.1% | 0 | |
+| `exception` | yes | 93.6% | 0 | |
+| `failure` | yes | 96% | 0 | |
 | `feedback` | yes | 87.1% | 0 | |
-| `fix` | no | 94.2% | 1 | |
-| `fleet` | no | 87.9% | 1 | |
+| `fix` | yes | 94.5% | 0 | |
+| `fleet` | yes | 88.9% | 0 | |
 | `fuzz` | yes | 90.3% | 0 | |
 | `gates` | yes | 98.6% | 0 | yes |
 | `github` | yes | 97.4% | 0 | |
 | `github-app` | yes | 100% | 0 | |
-| `governance` | no | 99.1% | 1 | |
+| `governance` | yes | 99.1% | 0 | |
 | `guard` | yes | 83.9% | 0 | yes |
 | `harness` | yes | 89.6% | 0 | |
 | `heartbeat` | yes | 93.2% | 0 | |
 | `hello` | yes | 100% | 0 | |
 | `hygiene` | yes | 100% | 0 | |
-| `iac` | no | 83.4% | 1 | |
-| `immune` | no | 81.3% | 1 | |
+| `iac` | yes | 83.5% | 0 | |
+| `immune` | yes | 82.2% | 0 | |
 | `init` | yes | 93.4% | 0 | |
 | `instrument` | yes | 92.2% | 0 | |
 | `intake` | yes | 100% | 0 | |
 | `intelligence` | yes | 92.3% | 0 | |
 | `launchd` | yes | 85.3% | 0 | |
-| `lead` | no | 92.2% | 1 | |
+| `lead` | yes | 93.6% | 0 | |
 | `ledger` | yes | 83.1% | 0 | |
-| `logs` | no | 93.7% | 1 | |
+| `logs` | yes | 93.1% | 0 | |
 | `loop` | yes | 94.5% | 0 | |
-| `mcp-server` | no | 95.4% | 4 | yes |
-| `memory` | no | 87.1% | 2 | |
+| `mcp-server` | yes | 95.4% | 0 | yes |
+| `memory` | yes | 87.2% | 0 | |
 | `merge-train` | yes | 86.1% | 0 | |
 | `mesh` | yes | 95.2% | 0 | |
 | `migrate` | yes | 93.6% | 0 | |
 | `mission-control` | yes | 99.2% | 0 | |
 | `model-route` | yes | 94% | 0 | |
-| `mutate` | no | 93.4% | 3 | |
+| `mutate` | yes | 94% | 0 | |
 | `ops` | yes | 91.8% | 0 | |
 | `optimize` | yes | 87.5% | 0 | |
 | `otel` | yes | 89.9% | 0 | |
-| `otel-compile` | no | 93.1% | 1 | |
+| `otel-compile` | yes | 93.4% | 0 | |
 | `oversight` | yes | 94.5% | 0 | |
-| `pause` | no | 100% | 1 | |
-| `paused` | no | 100% | 1 | |
+| `pause` | yes | 100% | 0 | |
+| `paused` | yes | 100% | 0 | |
 | `pcc` | yes | 90.7% | 0 | yes |
-| `pipeline` | no | 96.3% | 10 | yes |
+| `pipeline` | yes | 96.3% | 0 | yes |
 | `pipeline-composer` | yes | 97.4% | 0 | |
 | `pm` | yes | 93.4% | 0 | |
 | `pr` | yes | 88.8% | 0 | |
@@ -114,49 +114,49 @@ option, it documents every option it reads, and it gives no verdict without inpu
 | `progress` | yes | 97% | 0 | |
 | `proof` | yes | 93.4% | 0 | |
 | `protocol` | yes | 86.2% | 0 | |
-| `prove` | no | 82.2% | 5 | |
+| `prove` | yes | 82.1% | 0 | |
 | `ps` | yes | 99.4% | 0 | |
 | `public-dashboard` | yes | 99.7% | 0 | |
-| `reaper` | no | 100% | 1 | |
+| `reaper` | yes | 100% | 0 | |
 | `recruit` | yes | 97.2% | 0 | |
-| `redteam` | no | 91.8% | 1 | |
+| `redteam` | yes | 91.6% | 0 | |
 | `regression` | yes | 99.6% | 0 | |
 | `release` | yes | 87.1% | 0 | |
 | `remote` | yes | 100% | 0 | |
 | `replay` | yes | 91.3% | 0 | |
-| `repomodel` | no | 97.6% | 2 | |
-| `resume` | no | 100% | 1 | |
-| `retro` | no | 95.3% | 1 | |
+| `repomodel` | yes | 97.6% | 0 | |
+| `resume` | yes | 100% | 0 | |
+| `retro` | yes | 95% | 0 | |
 | `review-rerun` | yes | 100% | 0 | |
 | `roi` | yes | 98.2% | 0 | |
-| `route` | no | 86.4% | 1 | |
+| `route` | yes | 86.4% | 0 | |
 | `rules` | yes | 88.3% | 0 | |
 | `runtime` | yes | 81.9% | 0 | |
-| `satisfix` | no | 89.3% | 1 | |
-| `scorecard` | no | 100% | 1 | |
+| `satisfix` | yes | 89.3% | 0 | |
+| `scorecard` | yes | 100% | 0 | |
 | `self-play` | yes | 93.9% | 0 | |
 | `session` | yes | 100% | 0 | |
 | `setup` | yes | 94.7% | 0 | |
-| `shadow` | no | 90.7% | 1 | |
-| `spec` | no | 93.2% | 2 | |
+| `shadow` | yes | 91.2% | 0 | |
+| `spec` | yes | 93.2% | 0 | |
 | `spec-check` | yes | 96.9% | 0 | |
-| `sre` | no | 83.9% | 1 | |
+| `sre` | yes | 84.1% | 0 | |
 | `stall-detector` | yes | 86% | 0 | |
 | `status` | yes | 94.2% | 0 | |
-| `steward` | no | 99% | 1 | |
+| `steward` | yes | 99% | 0 | |
 | `strategic` | yes | 91.3% | 0 | |
 | `stream` | yes | 99% | 0 | |
 | `supply-chain` | yes | 92.5% | 0 | |
 | `testgen` | yes | 88.5% | 0 | |
-| `tournament` | no | 97.4% | 1 | |
+| `tournament` | yes | 97.3% | 0 | |
 | `trace` | yes | 82.1% | 0 | |
 | `tracker` | yes | 93.3% | 0 | |
 | `triage` | yes | 94.9% | 0 | |
 | `trust` | yes | 99.6% | 0 | yes |
 | `twin` | yes | 90% | 0 | |
 | `upgrade` | yes | 100% | 0 | |
-| `verify` | no | 95.7% | 1 | |
-| `vitals` | no | 91.4% | 2 | |
+| `verify` | yes | 95.6% | 0 | |
+| `vitals` | yes | 93.7% | 0 | |
 | `webhook` | yes | 94.1% | 0 | |
 | `worktree` | yes | 87.8% | 0 | |
 | `zk` | yes | 83.2% | 0 | |
@@ -169,21 +169,21 @@ option, it documents every option it reads, and it gives no verdict without inpu
 | `src/adapters/a2a` | yes | 95.6% | 0 |
 | `src/adapters/agent` | yes | 92.8% | 0 |
 | `src/adapters/bench` | yes | 88.6% | 0 |
-| `src/adapters/delivery` | no | 78.2% | 3 |
+| `src/adapters/delivery` | no | 78.3% | 0 |
 | `src/adapters/durability` | yes | 88.2% | 0 |
 | `src/adapters/env` | yes | 93.9% | 0 |
 | `src/adapters/eval` | yes | 86% | 0 |
 | `src/adapters/git` | yes | 87.4% | 0 |
-| `src/adapters/github` | no | 87.3% | 1 |
+| `src/adapters/github` | yes | 87.5% | 0 |
 | `src/adapters/integrations` | no | 79.2% | 0 |
 | `src/adapters/learning` | no | 23.6% | 0 |
 | `src/adapters/observability` | no | 78.9% | 0 |
-| `src/adapters/orchestration` | no | 68.5% | 1 |
+| `src/adapters/orchestration` | no | 68.4% | 0 |
 | `src/adapters/platform` | no | 62% | 0 |
 | `src/adapters/process` | yes | 94.9% | 0 |
 | `src/adapters/proof` | yes | 87% | 0 |
-| `src/adapters/quality` | no | 67.6% | 1 |
-| `src/adapters/state` | no | 81.8% | 1 |
+| `src/adapters/quality` | no | 67.8% | 0 |
+| `src/adapters/state` | yes | 82.4% | 0 |
 | `src/adapters/store` | yes | 92% | 0 |
 | `src/adapters/teams` | no | 49% | 0 |
 | `src/adapters/tmux` | yes | 100% | 0 |
