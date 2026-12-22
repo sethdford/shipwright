@@ -27,6 +27,22 @@ async function timed<T>(p: Promise<T>): Promise<{ value: T; ms: number }> {
   return { value, ms: Date.now() - t };
 }
 
+test("streams each chunk to onOutput while the child runs, and still returns all output", async () => {
+  const seen: string[] = [];
+  let seenBeforeExit = 0;
+  const r = await runner.run({
+    argv: ["sh", "-c", "echo first; sleep 0.3; echo second >&2"],
+    onOutput: (c) => {
+      seen.push(c);
+      if (c.includes("first")) seenBeforeExit = seen.length;
+    },
+  });
+  expect(seenBeforeExit).toBe(1);
+  expect(seen.join("")).toContain("second");
+  expect(r.stdout).toBe("first\n");
+  expect(r.stderr).toBe("second\n");
+});
+
 test("captures stdout, stderr and exit code", async () => {
   const r = await runner.run({ argv: ["sh", "-c", "echo out; echo err >&2; exit 3"] });
   expect(r).toEqual({ exitCode: 3, stdout: "out\n", stderr: "err\n", timedOut: false });

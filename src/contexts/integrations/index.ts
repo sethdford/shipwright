@@ -20,6 +20,7 @@ export { runWebhook, type WebhookIO } from "./application/webhook";
 export type { ChecksPort } from "./checks-ports";
 export type { CiWorkflowPort } from "./ci-ports";
 export type { ConnectIO, ConnectPaths, ConnectPort } from "./connect-ports";
+export type * from "./data-writer-port";
 export {
   batchAnnotations,
   buildAnnotationsPayload,
@@ -146,6 +147,7 @@ export {
   parseWebhookEvent,
   type WebhookEventSummary,
 } from "./domain/webhook";
+export type * from "./ops-writer-port";
 export type {
   DaemonGithubWriter,
   DaemonWriteOutcome,

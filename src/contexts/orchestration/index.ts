@@ -53,35 +53,13 @@ export {
 } from "./application/gates";
 export { checkIntake } from "./application/intake";
 export { type LaunchdIO, runLaunchd } from "./application/launchd";
+export * from "./application/ops-cli";
 export { type PauseOptions, pause, readPause, resume } from "./application/pause";
 export { runRemote } from "./application/remote";
 export { runSre } from "./application/sre";
 export * from "./application/topology-cli";
-export type {
-  DaemonConfigStore,
-  DaemonIssueSource,
-  DaemonObservabilityReader,
-  DaemonPorts,
-  DaemonRuntimePort,
-  DaemonWorkerPort,
-  JobPollResult,
-  LegacyDaemonState,
-  PreflightReport,
-  SpawnedJob,
-  SpawnPipelineSpec,
-  SystemResources,
-} from "./daemon-ports";
-export {
-  type BreakerPolicy,
-  type BreakerState,
-  breakerAllowsDispatch,
-  breakerPolicy,
-  DEFAULT_BREAKER_POLICY,
-  describeBreaker,
-  evaluateBreaker,
-  type RunOutcome,
-  type RunRecord,
-} from "./domain/breaker";
+export type * from "./daemon-ports";
+export * from "./domain/breaker";
 export {
   type BudgetVerdict,
   type CostEntry,
@@ -101,22 +79,7 @@ export {
   parseDaemonConfig,
   renderDefaultDaemonConfigJson,
 } from "./domain/daemon-config";
-export {
-  type AutoScaleInput,
-  assessProgress,
-  type ConsecutiveFailureState,
-  computeAutoScale,
-  isRateLimited,
-  mapVitalsVerdict,
-  nextRateLimitState,
-  type ProgressHistory,
-  type ProgressSnapshot,
-  type ProgressThresholds,
-  type ProgressVerdict,
-  type RateLimitState,
-  trackConsecutiveFailure,
-  type VitalsVerdict,
-} from "./domain/daemon-health";
+export * from "./domain/daemon-health";
 export {
   computeDaemonMetrics,
   type DaemonEvent,
@@ -243,6 +206,7 @@ export {
   type SupervisorServicePaths,
   type SystemdUnitSpec,
 } from "./domain/launchd";
+export * from "./domain/ops-remediation";
 export {
   type LocalPause,
   PAUSE_LABEL,
