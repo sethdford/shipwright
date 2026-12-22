@@ -50,7 +50,7 @@ const DOC_OR_LOCK_RE = /(?:^docs\/|\.md$|\.lock$|package-lock\.json$|bun\.lock$)
 
 /** Infers `owner/repo` from an HTTPS or SSH git remote URL, falling back to `local/repo`. */
 export function inferRepoSlug(remoteUrl: string): string {
-  const m = remoteUrl.trim().match(/[:/]([A-Za-z0-9._-]+\/[A-Za-z0-9._-]+?)(?:\.git)?$/);
+  const m = /[:/]([A-Za-z0-9._-]+\/[A-Za-z0-9._-]+?)(?:\.git)?$/.exec(remoteUrl.trim());
   return m?.[1] ?? "local/repo";
 }
 
@@ -80,7 +80,7 @@ export function parseGitNumstatLog(raw: string): readonly GitHistoryCommit[] {
     let additions = 0;
     let deletions = 0;
     for (const line of numstat.split("\n")) {
-      const m = line.match(/^(\d+|-)\t(\d+|-)\t(.+)$/);
+      const m = /^(\d+|-)\t(\d+|-)\t(.+)$/.exec(line);
       if (!m?.[3]) continue;
       if (m[1] !== "-") additions += Number(m[1]);
       if (m[2] !== "-") deletions += Number(m[2]);
@@ -123,7 +123,7 @@ function buildOracleCommands(testFiles: readonly string[]): readonly (readonly s
 }
 
 function toHoldoutCase(c: GitHistoryCommit, split: HoldoutSplit): HoldoutCase {
-  const issueMatch = `${c.subject}\n${c.body}`.match(ISSUE_RE);
+  const issueMatch = ISSUE_RE.exec(`${c.subject}\n${c.body}`);
   const issue = issueMatch?.[1] ? Number(issueMatch[1]) : null;
   const testFiles = c.files.filter(isTestFile);
   const problem = c.body ? `${c.subject}\n\n${c.body.slice(0, 600)}` : c.subject;

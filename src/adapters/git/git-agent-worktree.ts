@@ -10,6 +10,7 @@ import {
 } from "node:fs";
 import { join } from "node:path";
 import type { AgentWorktreePort } from "../../contexts/delivery";
+import { byCodeUnit } from "../../shared/kernel/order";
 import type { AdapterError, ProcessRunner } from "../../shared/kernel/ports";
 import { err, ok, type Result } from "../../shared/kernel/result";
 
@@ -45,7 +46,7 @@ export class GitAgentWorktree implements AgentWorktreePort {
     return readdirSync(worktreeDir, { withFileTypes: true })
       .filter((d) => d.isDirectory())
       .map((d) => d.name)
-      .sort();
+      .sort(byCodeUnit);
   }
 
   async dirExists(path: string): Promise<boolean> {

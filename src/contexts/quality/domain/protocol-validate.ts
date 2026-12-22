@@ -22,7 +22,7 @@ export interface ProtocolSpec {
   readonly safetyInvariantSmt: string;
 }
 
-const IDENT_RE = /^[a-zA-Z][a-zA-Z0-9_]*$/;
+const IDENT_RE = /^[a-zA-Z]\w*$/;
 const FORBIDDEN_SMT_RE =
   /(?:^|[\s(])(?:assert|check-sat|check-sat-assuming|exit|declare-[a-z-]+|define-[a-z-]+|set-[a-z-]+|reset|reset-assertions|push|pop|get-[a-z-]+|echo|eval|forall|exists|simplify|maximize|minimize)(?=$|[\s)])/i;
 
@@ -55,7 +55,7 @@ export function validateSmtExpr(
     }
   }
   if (depth !== 0) errors.push(`${label} has unbalanced parentheses.`);
-  for (const m of expr.matchAll(/\{\{([^}]*)\}\}/g)) {
+  for (const m of expr.matchAll(/\{\{([^{}]*)\}\}/g)) {
     const v = m[1] ?? "";
     if (!knownVars.has(v)) errors.push(`${label} references undeclared variable '{{${v}}}'.`);
   }

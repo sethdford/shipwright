@@ -16,7 +16,7 @@ const LOOP_COMMIT = /^\[[^\]\n]+\][ \t]*loop:/;
 // Model-written analysis and pipeline progress markers. Their prose is not evidence of what failed.
 // Written the same way as the awk in bash (_DAEMON_DROP_PROSE): any first token, no counted or Unicode classes.
 const MODEL_PROSE =
-  /^[ \t]*(?:[^ \t]+[ \t]+)?(?:failure analyzed|failure diagnosis|analyzing failure)(?:[^a-z0-9_]|$)|^[ \t]*[^ \t]*[ \t]*▸/i;
+  /^[ \t]*(?:[^ \t]+[ \t]+)?(?:failure analyzed|failure diagnosis|analyzing failure)(?:[^a-z0-9_]|$)|^[ \t]*(?:[^ \t]+[ \t]*)?▸/i;
 
 // Test-runner output (#8696, #8722). A test's title and its console output are written by whoever wrote the test,
 // so "✕ API Error: 401 when token missing" or "(fail) not logged in" says nothing about why the run failed.
@@ -46,7 +46,7 @@ const PYTEST_END =
 const BLANK = /^[ \t]*$/;
 const FENCE_OPEN = /^[ \t]*```/;
 const FENCE_CLOSE = /^[ \t]*```[ \t]*$/;
-const XTRACE_HEREDOC = /^\+ [^\n]*<<-?['"]?([A-Za-z_][A-Za-z0-9_]*)['"]?[ \t]*$/;
+const XTRACE_HEREDOC = /^\+ [^\n]*<<-?['"]?([A-Za-z_]\w*)['"]?[ \t]*$/;
 
 /** Drops closed markdown code fences and closed shell xtrace heredocs; unclosed ones are preserved. */
 function dropClosedFences(lines: readonly string[]): string[] {

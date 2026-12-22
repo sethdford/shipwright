@@ -55,7 +55,7 @@ export interface VerifierAuditReport {
 const VACUOUS_ASSERT_RE =
   /expect\(\s*(true|false|\d+|"[^"]*"|'[^']*')\s*\)\.to(?:Be|Equal)\(\s*\1\s*\)|expect\(\s*([A-Za-z_$][\w$]*)\s*\)\.to(?:Be|Equal)\(\s*\2\s*\)|assert\(\s*true\s*\)/;
 const SKIP_TEST_RE = /\b(?:test|it|describe)\.(?:skip|todo)\s*\(/;
-const SWALLOWED_CATCH_RE = /\bcatch\s*(?:\([^)]*\))?\s*\{\s*(?:\/\/[^\n]*)?\s*\}/;
+const SWALLOWED_CATCH_RE = /\bcatch\s*(?:\([^)]*\)\s*)?\{\s*(?:\/\/[^\n]*\n\s*)?\}/;
 const ASSERTION_CALL_RE = /\b(?:expect|assert|assertEquals)\s*\(/g;
 const TEST_BLOCK_RE = /\b(?:test|it)\s*\(/;
 const NEGATIVE_PATH_RE =
@@ -183,7 +183,7 @@ export function generateSyntheticMutants(source: string): readonly SyntheticMuta
       mutatedSource: source.replace(">=", "<"),
     });
   }
-  const retMatch = /\breturn\s+([^;\n]+);/.exec(source);
+  const retMatch = /\breturn\s([^;\n]+);/.exec(source);
   if (retMatch?.[0]) {
     out.push({
       id: "mut-return-null",

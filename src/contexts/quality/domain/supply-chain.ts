@@ -34,7 +34,7 @@ export interface SupplyChainAudit {
 const POISON_PATTERNS: readonly { readonly label: string; readonly re: RegExp }[] = [
   { label: "prompt override directive", re: /ignore\s+(?:all\s+)?previous\s+instructions/i },
   { label: "hidden zero-width unicode", re: /[\u200B-\u200F\u202A-\u202E\u2060-\u206F]/ },
-  { label: "remote pipe-to-shell", re: /curl\s+[^|\n]+\|\s*(?:ba)?sh\b/i },
+  { label: "remote pipe-to-shell", re: /curl\s[^|\n]+\|\s*(?:ba)?sh\b/i },
   {
     label: "token exfiltration",
     re: /\$(?:GH_TOKEN|GITHUB_TOKEN|ANTHROPIC_API_KEY)\b.*https?:\/\//i,

@@ -54,8 +54,8 @@ export class GitLoopOps implements LoopGitPort {
   async diffStatInsertions(cwd: string, base = "HEAD"): Promise<number> {
     const r = await this.git(cwd, ["diff", "--shortstat", base]);
     if (r.exitCode !== 0) return 0;
-    const ins = Number(r.stdout.match(/(\d+)\s+insertion/)?.[1] ?? 0);
-    const del = Number(r.stdout.match(/(\d+)\s+deletion/)?.[1] ?? 0);
+    const ins = Number(/(?<!\d)(\d+)\s+insertion/.exec(r.stdout)?.[1] ?? 0);
+    const del = Number(/(?<!\d)(\d+)\s+deletion/.exec(r.stdout)?.[1] ?? 0);
     return ins + del;
   }
 

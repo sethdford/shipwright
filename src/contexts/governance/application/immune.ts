@@ -95,7 +95,7 @@ async function sampleRepoFileSizes(ws: WorkspaceStore): Promise<FileSizeSample[]
   if (counted.exitCode !== 0) return [];
   const samples: FileSizeSample[] = [];
   for (const line of counted.stdout.split("\n")) {
-    const m = /^\s*(\d+)\s+(.+)$/.exec(line);
+    const m = /^\s*(\d+)\s+(\S.*)$/.exec(line);
     if (m?.[1] && m[2] && m[2] !== "total") {
       samples.push({ path: m[2], lines: Number(m[1]) });
     }

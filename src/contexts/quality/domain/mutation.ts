@@ -98,12 +98,12 @@ export function parseChangedLinesByFile(
   let currentFile: string | null = null;
   let newLine = 0;
   for (const line of diffText.split("\n")) {
-    const fileMatch = line.match(/^\+\+\+\s+b\/(.+)$/);
+    const fileMatch = /^\+\+\+\s+b\/(.+)$/.exec(line);
     if (fileMatch?.[1]) {
       currentFile = isMutableSourceFile(fileMatch[1]) ? fileMatch[1] : null;
       continue;
     }
-    const hunk = line.match(/^@@ -\d+(?:,\d+)? \+(\d+)(?:,\d+)? @@/);
+    const hunk = /^@@ -\d+(?:,\d+)? \+(\d+)(?:,\d+)? @@/.exec(line);
     if (hunk?.[1]) {
       newLine = Number.parseInt(hunk[1], 10);
       continue;
@@ -172,7 +172,7 @@ export function generateMutantsForFile(
     const line = lines[idx] ?? "";
     if (!isSafeMutationLine(line)) continue;
     // Strip single-line comments and quoted strings for operator eligibility check
-    const codeOnly = line.replace(/(["'`])(?:\\.|(?!\1).)*\1/g, '""').replace(/\/\/.*$/, "");
+    const [codeOnly = ""] = line.replace(/(["'`])(?:\\.|(?!\1).)*\1/g, '""').split("//", 1);
     for (const rule of MUTATION_RULES) {
       if (mutants.length >= maxCount) break;
       if (!rule.pattern.test(codeOnly)) continue;

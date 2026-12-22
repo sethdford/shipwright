@@ -1,3 +1,5 @@
+import { byCodeUnit } from "../../../shared/kernel/order";
+
 /**
  * MGM Cross-Lineage Scaffold Evolution & Reaction-Norm Multi-Trajectory Mutation.
  * Pure domain (F1 — zero I/O). Implements Meta-Genetic-Mutation (MGM) archive
@@ -109,7 +111,7 @@ function synthesizeInvariantDirectives(trajectories: readonly TrajectoryFailure[
   const directives: string[] = [];
   const flags: string[] = [];
   for (const [cls, items] of byClass) {
-    const categories = [...new Set(items.map((i) => i.category))].sort().join("+");
+    const categories = [...new Set(items.map((i) => i.category))].sort(byCodeUnit).join("+");
     directives.push(
       `[invariant:${cls}] guard across ${categories} (${items.length} trajectories): verify ${items[0]?.rootCause ?? cls}`,
     );
@@ -206,7 +208,7 @@ export function verifyCrossBackboneTransfer(
     list.push(e.passRatePct);
     byFamily.set(e.backboneFamily, list);
   }
-  const families = [...byFamily.keys()].sort();
+  const families = [...byFamily.keys()].sort(byCodeUnit);
   if (families.length < minFamilies) {
     return {
       transferred: false,
@@ -255,7 +257,9 @@ export function runMgmEvolutionCycle(
     ? transferEvals.filter((e) => e.genomeId === bestOffspring.id || e.genomeId === "candidate")
     : [];
   const transferGate = verifyCrossBackboneTransfer(candidateEvals);
-  const lineages = [...new Set([...archive, ...offspring].map((g) => g.lineageId))].sort();
+  const lineages = [...new Set([...archive, ...offspring].map((g) => g.lineageId))].sort(
+    byCodeUnit,
+  );
   return {
     mode,
     archiveSize: archive.length + offspring.length,

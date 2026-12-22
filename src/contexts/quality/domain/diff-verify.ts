@@ -1,3 +1,5 @@
+import { byCodeUnit } from "../../../shared/kernel/order";
+
 /** Pure differential behavior verifier domain (`shipwright diff-verify`, F1). */
 
 export interface ProbeRunOutput {
@@ -86,7 +88,7 @@ function stripJsonKeys(value: unknown, drop: ReadonlySet<string>): unknown {
   if (Array.isArray(value)) return value.map((v) => stripJsonKeys(v, drop));
   if (value !== null && typeof value === "object") {
     const out: Record<string, unknown> = {};
-    for (const key of Object.keys(value as Record<string, unknown>).sort()) {
+    for (const key of Object.keys(value as Record<string, unknown>).sort(byCodeUnit)) {
       if (drop.has(key)) continue;
       out[key] = stripJsonKeys((value as Record<string, unknown>)[key], drop);
     }

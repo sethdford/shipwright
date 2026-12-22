@@ -38,7 +38,7 @@ function unquote(q: string): string {
 
 /** The repository path in a `--- a/x` or `+++ b/x` header value; null for `/dev/null`. */
 export function headerPath(raw: string): string | null {
-  const v = raw.replace(/\t.*$/, "").trimEnd();
+  const v = (raw.split("\t", 1)[0] ?? "").trimEnd();
   if (v === "/dev/null") return null;
   const path = v.startsWith('"') && v.endsWith('"') && v.length >= 2 ? unquote(v) : v;
   return path.replace(/^[ab]\//, "");

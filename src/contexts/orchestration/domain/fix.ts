@@ -1,3 +1,5 @@
+import { trimChars } from "../../../shared/kernel/text";
+
 /** Pure domain logic for `shipwright fix` (bulk fix across multiple repos). */
 
 export interface FixRunOptions {
@@ -39,12 +41,13 @@ export interface FixSessionState {
 }
 
 export function sanitizeBranchName(raw: string): string {
-  return raw
-    .toLowerCase()
-    .replace(/[^a-z0-9]/g, "-")
-    .replace(/-+/g, "-")
-    .replace(/^-+|-+$/g, "")
-    .slice(0, 50);
+  return trimChars(
+    raw
+      .toLowerCase()
+      .replace(/[^a-z0-9]/g, "-")
+      .replace(/-+/g, "-"),
+    "-",
+  ).slice(0, 50);
 }
 
 export function formatFixDuration(secs: number): string {

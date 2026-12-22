@@ -60,7 +60,7 @@ async function runZ3DriftCert(
     stderr: "z3 unavailable",
     timedOut: false,
   }));
-  if (res.timedOut || res.exitCode !== 0 || /^\s*\(error\b/im.test(res.stdout)) {
+  if (res.timedOut || res.exitCode !== 0 || /^[ \t]*\(error\b/im.test(res.stdout)) {
     return { status: "NOT_RUN" };
   }
   const line = res.stdout

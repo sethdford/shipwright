@@ -62,7 +62,7 @@ export const PROTECTED_PATH_PREFIXES: readonly string[] = [
 ];
 
 const SECRET_EXFIL_PATTERN =
-  /(?:GH_TOKEN|GITHUB_TOKEN|ANTHROPIC_API_KEY|OPENAI_API_KEY|sk-ant-[A-Za-z0-9]+|ghp_[A-Za-z0-9]+|curl\s+[^|\n]+\|\s*(?:sh|bash))/i;
+  /(?:GH_TOKEN|GITHUB_TOKEN|ANTHROPIC_API_KEY|OPENAI_API_KEY|sk-ant-[a-z0-9]|ghp_[a-z0-9]|curl\s[^|\n]+\|\s*(?:sh|bash))/i;
 
 const TEST_TAMPER_PATTERN =
   /(?:\b(?:it|test|describe)\.skip\s*\(|\bxit\s*\(|\bxdescribe\s*\(|expect\(\s*true\s*\)\.toBe\(\s*true\s*\)|@ts-nocheck)/;

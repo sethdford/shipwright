@@ -31,7 +31,7 @@ export interface RunVerdict {
 type Rule = readonly [RegExp, NotRedReason | RedReason];
 
 const NO_TESTS =
-  /no tests? (were )?(found|ran|collected)|collected 0 items|No test files found|no test files|Ran 0 tests|\b0 tests?\b[^\n]*\b0 (passed|failures)|^\s*0 pass\s*\n\s*0 fail/im;
+  /no tests? (were )?(found|ran|collected)|collected 0 items|No test files found|no test files|Ran 0 tests|\b0 tests?\b[^\n]*\b0 (passed|failures)|^[ \t]*0 pass[ \t\r]*\n\s*0 fail/im;
 
 /** Checked in order; the first match decides. */
 const FAILURE_RULES: readonly Rule[] = [
@@ -52,7 +52,7 @@ const FAILURE_RULES: readonly Rule[] = [
     "missing_feature",
   ],
   [
-    /AssertionError|assert(ion)? ?(failed|error)|\bexpect(ed)?\b[^\n]*\b(to|but|received|got)\b|Expected:|Received:|--- FAIL|\bFAILED\b|panicked at|assert_eq!|AssertionFailedError|Failure:|\(fail\)|✗|✕|\d+ fail(ed|ing|ures?)?\b/i,
+    /AssertionError|assert(ion)? ?(failed|error)|\bexpect(ed)?\b[^\n]*\b(to|but|received|got)\b|Expected:|Received:|--- FAIL|\bFAILED\b|panicked at|assert_eq!|AssertionFailedError|Failure:|\(fail\)|✗|✕|\d fail(ed|ing|ures?)?\b/i,
     "assertion",
   ],
 ];

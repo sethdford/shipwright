@@ -1,3 +1,4 @@
+import { trimChars } from "../../../../shared/kernel/text";
 import type { Flow } from "./config";
 import type { WebFramework } from "./detect";
 
@@ -16,7 +17,7 @@ interface Router {
 }
 
 const indexless = (p: string): string => p.replace(/(^|\/)index$/, "").replace(/\/$/, "");
-const groups = (p: string): string => p.replace(/\([^/)]*\)\/?/g, "");
+const groups = (p: string): string => p.replace(/\([^/()]*\)\/?/g, "");
 
 const ROUTERS: Partial<Record<WebFramework, readonly Router[]>> = {
   next: [
@@ -85,8 +86,7 @@ export function changedRoutes(framework: WebFramework, changed: readonly string[
 
 /** A screenshot name for a route: "/" is "home", "/settings/profile" is "settings-profile". */
 export function slugOf(route: string): string {
-  const slug = route
-    .replace(/^\/+|\/+$/g, "")
+  const slug = trimChars(route, "/")
     .replace(/[^A-Za-z0-9]+/g, "-")
     .slice(0, 50);
   return slug === "" ? "home" : slug;

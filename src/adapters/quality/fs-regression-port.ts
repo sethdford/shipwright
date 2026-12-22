@@ -1,4 +1,5 @@
 /** F5-compliant adapter for `shipwright regression` using NodeArtifactStore and Durability RunJournal. */
+
 import {
   existsSync,
   lstatSync,
@@ -18,6 +19,7 @@ import {
   type RegressionThresholds,
 } from "../../contexts/quality";
 import type { Durability } from "../../shared/kernel/durability";
+import { byCodeUnit } from "../../shared/kernel/order";
 import type { ProcessRunner } from "../../shared/kernel/ports";
 import { resolvePaths } from "../paths";
 import { NodeArtifactStore } from "../state/node-artifact-store";
@@ -182,7 +184,7 @@ export class FsRegressionPort implements RegressionPort {
     }
     const files = readdirSync(dir)
       .filter((f) => f.startsWith("baseline-") && f.endsWith(".json"))
-      .sort()
+      .sort(byCodeUnit)
       .reverse()
       .slice(0, limit);
     const out: BaselineHistoryEntry[] = [];

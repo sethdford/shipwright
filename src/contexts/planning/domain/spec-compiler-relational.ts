@@ -1,3 +1,5 @@
+import { trimChars } from "../../../shared/kernel/text";
+
 /**
  * Pillar 1 (v7.0+): Multi-variable linear relational & finite state-machine (FSM)
  * SMT-LIB2 constraint extractor for `compileFormalSpec` (F1 pure domain).
@@ -46,10 +48,7 @@ const STOP_WORDS = new Set([
 ]);
 
 function normIdent(raw: string): string {
-  const clean = raw
-    .toLowerCase()
-    .replace(/[^a-z0-9_]+/g, "_")
-    .replace(/^_+|_+$/g, "");
+  const clean = trimChars(raw.toLowerCase().replace(/[^a-z0-9_]+/g, "_"), "_");
   return /^[a-z]/.test(clean) ? clean : `v_${clean || "x"}`;
 }
 

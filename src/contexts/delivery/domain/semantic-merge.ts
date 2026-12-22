@@ -31,9 +31,9 @@ export interface DiffCarrier {
   readonly diff: string;
 }
 
-const EXPORT_FN_RE = /^\s*export\s+(?:async\s+)?function\s+([A-Za-z_][A-Za-z0-9_]*)\s*\(([^)]*)\)/;
-const EXPORT_SYM_RE = /^\s*export\s+(?:const|type|interface|class)\s+([A-Za-z_][A-Za-z0-9_]*)\b/;
-const FIELD_DECL_RE = /^\s+(?:readonly\s+)?([a-z][A-Za-z0-9_]{2,})\??\s*:\s*[^;={]+;/;
+const EXPORT_FN_RE = /^\s*export\s+(?:async\s+)?function\s+([A-Za-z_]\w*)\s*\(([^)]*)\)/;
+const EXPORT_SYM_RE = /^\s*export\s+(?:const|type|interface|class)\s+([A-Za-z_]\w*)\b/;
+const FIELD_DECL_RE = /^\s+(?:readonly\s+)?([a-z]\w{2,})\??\s*:[^;={]+;/;
 const NOISE_FIELDS = new Set(["return", "const", "case", "default", "export", "import"]);
 
 function splitDiffLines(diff: string): { readonly removed: string[]; readonly added: string[] } {

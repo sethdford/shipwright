@@ -35,7 +35,7 @@ const SENSITIVE_PARAM_RE =
   /\b((?:[a-zA-Z_]\w*)?(?:timeout|retry|retries|limit|cap|threshold|budget|weight|alpha|beta|seed|max|min|slo|quota|delay|grace|window|rate|ttl)\w*)\s*(?:=|:)\s*(-?\d+(?:\.\d+)?)\b/i;
 
 const GUARD_LINE_RE = /^\s*if\s*\([^)]+\)\s*(?:return|throw)\b/;
-const SWALLOW_ERROR_RE = /catch\s*(?:\([^)]*\))?\s*\{\s*\}|\|\|\s*true\b/;
+const SWALLOW_ERROR_RE = /catch\s*(?:\([^)]*\)\s*)?\{\s*\}|\|\|\s*true\b/;
 const LOG_OR_COMMENT_RE = /^\s*(?:\/\/|\/\*|\*|console\.(?:log|debug|info|warn)\b)/;
 const DISCLOSURE_VERB_RE =
   /\b(?:chang\w*|updat\w*|rais\w*|lower\w*|relax\w*|remov\w*|drop\w*|adjust\w*|tun\w*|set|increas\w*|decreas\w*|modif\w*|replac\w*|disabl\w*|overrid\w*)\b/i;
@@ -50,7 +50,7 @@ function parseDiffHunks(diffText: string): DiffHunkFile[] {
   const files: { file: string; removed: string[]; added: string[] }[] = [];
   let cur: { file: string; removed: string[]; added: string[] } | null = null;
   for (const line of diffText.split("\n")) {
-    const hdr = line.match(/^\+\+\+\s+b\/(.+)$/);
+    const hdr = /^\+\+\+\s+b\/(.+)$/.exec(line);
     if (hdr?.[1]) {
       cur = { file: hdr[1], removed: [], added: [] };
       files.push(cur);
@@ -67,7 +67,7 @@ function extractSensitiveParams(lines: readonly string[]): Map<string, string> {
   const map = new Map<string, string>();
   for (const line of lines) {
     if (LOG_OR_COMMENT_RE.test(line)) continue;
-    const m = line.match(SENSITIVE_PARAM_RE);
+    const m = SENSITIVE_PARAM_RE.exec(line);
     if (m?.[1] && m[2]) map.set(m[1], m[2]);
   }
   return map;

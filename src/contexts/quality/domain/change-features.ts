@@ -62,7 +62,7 @@ export type Feature = (typeof FEATURES)[number];
 export type FeatureVector = Readonly<Record<Feature, number>>;
 
 const RUN_ARTIFACT =
-  /(^|\/)(\.claude\/(loop-|pipeline-|intelligence-|daemon-|cache|.*\.log$)|loop-state|.*\.jsonl$)/;
+  /(^|\/)(\.claude\/(loop-|pipeline-|intelligence-|daemon-|cache)|loop-state)|(^|\/)\.claude\/.*\.log$|\.jsonl$/;
 const PLAN_ONLY = /^docs\/plans\/.*\.md$|^\.claude\/[^/]*PLAN[^/]*\.md$/i;
 const HARNESS =
   /^(\.github\/workflows\/|tools\/arch\/findings-baseline\.json$|biome\.jsonc?$|tsconfig[^/]*\.json$|bunfig\.toml$|vitest\.config|\.eslintrc|lefthook)/;

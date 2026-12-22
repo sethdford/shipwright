@@ -146,7 +146,7 @@ export function cleanNote(note: string): string {
   if (containsSecret(visible)) return WITHHELD;
   const text = visible
     .replace(/!\[/g, "[")
-    .replace(/\[([^\]]*)\]\([^)]*\)/g, "$1")
+    .replace(/\[([^\]]{0,2000})\]\([^)]{0,2000}\)/g, "$1")
     .replace(/\b(?:https?|ftp|file):\/\/\S+|\bwww\.\S+/gi, "(link removed)")
     .replace(/\s+/g, " ")
     .trim();

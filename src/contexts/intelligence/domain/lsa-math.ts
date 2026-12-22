@@ -1,3 +1,5 @@
+import { byCodeUnit } from "../../../shared/kernel/order";
+
 export interface SemanticDoc {
   readonly path: string;
   readonly tokens: readonly string[];
@@ -33,7 +35,7 @@ export function weigh(docs: readonly SemanticDoc[]) {
   const vocab = [...df.entries()]
     .filter(([, n]) => n >= 2 && n <= Math.max(2, docs.length / 2))
     .map(([t]) => t)
-    .sort();
+    .sort(byCodeUnit);
   const row = new Map(vocab.map((t, i) => [t, i] as const));
   const idf = new Map(vocab.map((t) => [t, Math.log(docs.length / (df.get(t) ?? 1))] as const));
   const ptr = new Int32Array(docs.length + 1);

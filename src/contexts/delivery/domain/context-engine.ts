@@ -1,3 +1,5 @@
+import { byCodeUnit } from "../../../shared/kernel/order";
+
 /** Pure F1 domain logic for `shipwright context` (Context Engine for Pipeline Stages). */
 
 export type ContextCommand =
@@ -109,7 +111,7 @@ export function formatCodebasePatterns(legacyGuide: string | null): string {
 
 export function extractGoalKeywords(goal: string, maxKeywords = 10): string[] {
   const matches = goal.toLowerCase().match(/\b[a-z]+\b/g) ?? [];
-  return [...new Set(matches)].sort().slice(0, maxKeywords);
+  return [...new Set(matches)].sort(byCodeUnit).slice(0, maxKeywords);
 }
 
 export function formatUntrustedGoalBlock(goal: string): string {

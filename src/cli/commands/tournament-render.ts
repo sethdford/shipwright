@@ -69,7 +69,10 @@ const inert = (text: string): string =>
   text
     .replace(/[<>]/g, "")
     .replace(/@/g, "@\u200b")
-    .replace(/\s*\n\s*/g, " ")
+    .split("\n")
+    .map((line) => line.trim())
+    .filter(Boolean)
+    .join(" ")
     .trim();
 
 function judgeSection(r: TournamentReport): string[] {

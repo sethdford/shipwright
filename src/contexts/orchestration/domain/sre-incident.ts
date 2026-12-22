@@ -105,7 +105,7 @@ function inferSeverity(source: TriggerSource, obj: Record<string, unknown>): Inc
 
 function extractPathsFromStack(frames: readonly string[]): string[] {
   const found = new Set<string>();
-  const pathRe = /([a-zA-Z0-9_.-]+(?:\/[a-zA-Z0-9_.-]+)+\.[a-zA-Z0-9]+)/g;
+  const pathRe = /(?<![\w.-])([\w.-]+(?:\/[\w.-]+)+\.[a-zA-Z0-9]+)/g;
   for (const frame of frames) {
     for (const match of frame.matchAll(pathRe)) {
       if (match[1]) found.add(match[1]);

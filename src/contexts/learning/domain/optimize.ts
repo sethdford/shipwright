@@ -58,7 +58,7 @@ export function renderOptimizeHelp(): string {
 
 export function parsePipelineStateOutcome(text: string, nowIso: string): OutcomeRecord {
   const get = (key: string, fallback: string) =>
-    text.match(new RegExp(`^${key}:\\s*(.+)$`, "m"))?.[1]?.trim() ?? fallback;
+    new RegExp(`^${key}:\\s*(.+)$`, "m").exec(text)?.[1]?.trim() ?? fallback;
   const issue = get("issue", "unknown").replace(/^#/, "");
   const template = get("template", "standard");
   const rawStatus = get("status", "success").toLowerCase();

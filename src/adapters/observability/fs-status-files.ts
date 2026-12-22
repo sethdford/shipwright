@@ -9,6 +9,7 @@ import type {
   TeamConfigRecord,
   TrackerConfigRecord,
 } from "../../contexts/observability";
+import { byCodeUnit } from "../../shared/kernel/order";
 
 export function readJsonSafe(path: string): unknown | null {
   if (!existsSync(path)) return null;
@@ -37,7 +38,7 @@ export function readTeamConfigs(homeDir: string): readonly TeamConfigRecord[] {
   const names = readdirSync(dir, { withFileTypes: true })
     .filter((d) => d.isDirectory())
     .map((d) => d.name)
-    .sort();
+    .sort(byCodeUnit);
   return names.map((name) => {
     const cfgPath = join(dir, name, "config.json");
     if (!existsSync(cfgPath)) return { name, members: 0, has_config: false };
@@ -57,7 +58,7 @@ export function readTaskLists(homeDir: string): readonly TaskListRecord[] {
   const teams = readdirSync(dir, { withFileTypes: true })
     .filter((d) => d.isDirectory())
     .map((d) => d.name)
-    .sort();
+    .sort(byCodeUnit);
   return teams.map((team) => {
     const teamDir = join(dir, team);
     const files = readdirSync(teamDir, { withFileTypes: true }).filter(
@@ -166,7 +167,7 @@ export async function readHeartbeatsDir(
   const files = readdirSync(dir, { withFileTypes: true })
     .filter((f) => f.isFile() && f.name.endsWith(".json"))
     .map((f) => f.name)
-    .sort();
+    .sort(byCodeUnit);
   const out: HeartbeatRecord[] = [];
   for (const file of files) {
     const parsed = readJsonSafe(join(dir, file));

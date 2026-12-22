@@ -1,4 +1,5 @@
 import { err, ok, type Result } from "../../../shared/kernel/result";
+import { trimChars } from "../../../shared/kernel/text";
 import type {
   PipelineEffect,
   PipelineEvent,
@@ -226,11 +227,7 @@ export function classifyQualityFindings(input: {
 }
 
 export function slugifyBranch(goal: string, issueNumber: string, prefix = "feat"): string {
-  const slug = goal
-    .toLowerCase()
-    .replace(/[^a-z0-9]+/g, "-")
-    .replace(/^-+|-+$/g, "")
-    .slice(0, 40);
+  const slug = trimChars(goal.toLowerCase().replace(/[^a-z0-9]+/g, "-"), "-").slice(0, 40);
   const core = issueNumber ? `issue-${issueNumber}-${slug || "work"}` : slug || "pipeline-work";
   return `${prefix}/${core}`;
 }

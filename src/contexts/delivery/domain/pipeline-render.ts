@@ -49,7 +49,7 @@ export interface ParsedPipelineState {
 
 export function parsePipelineStateMarkdown(md: string): ParsedPipelineState {
   const get = (key: string): string | undefined => {
-    const m = md.match(new RegExp(`^${key}:\\s*"?([^"\\n]*)"?\\s*$`, "m"));
+    const m = new RegExp(`^${key}:\\s*"?([^"\\n]*)"?\\s*$`, "m").exec(md);
     return m?.[1]?.trim();
   };
   const stages: Record<string, StageStatus> = {};
@@ -61,7 +61,7 @@ export function parsePipelineStateMarkdown(md: string): ParsedPipelineState {
       continue;
     }
     if (inStages) {
-      const m = line.match(/^\s{2}([a-z_]+):\s*([a-z_]+)\s*$/);
+      const m = /^\s{2}([a-z_]+):\s*([a-z_]+)\s*$/.exec(line);
       if (m?.[1] && m[2]) stages[m[1]] = m[2] as StageStatus;
       else if (line.trim() === "---" || !line.startsWith(" ")) inStages = false;
     }

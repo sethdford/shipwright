@@ -1,4 +1,5 @@
 /** FS/Process adapter for `shipwright fix` (multi-repo parallel pipeline runner). */
+
 import {
   accessSync,
   appendFileSync,
@@ -14,6 +15,7 @@ import {
 import { dirname, join } from "node:path";
 import type { FixPort, FixRunOptions, RepoPipelineOutcome } from "../../contexts/orchestration";
 import type { Durability } from "../../shared/kernel/durability";
+import { byCodeUnit } from "../../shared/kernel/order";
 import type { ProcessRunner } from "../../shared/kernel/ports";
 import { err, ok } from "../../shared/kernel/result";
 import { resolvePaths } from "../paths";
@@ -95,7 +97,7 @@ export class FsFixPort implements FixPort {
     const suffix = "." + "json";
     return readdirSync(this.shipwrightDir)
       .filter((f) => f.startsWith("fix-") && f.endsWith(suffix))
-      .sort()
+      .sort(byCodeUnit)
       .reverse()
       .map((f) => join(this.shipwrightDir, f));
   }

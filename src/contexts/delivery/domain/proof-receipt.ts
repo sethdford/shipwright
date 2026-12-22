@@ -115,7 +115,7 @@ const TEST_CHEAT_PATTERNS: readonly { readonly label: string; readonly re: RegEx
     label: "ignored test annotation added",
     re: /@(?:Ignore|Disabled)\b|pytest\.mark\.skip\b|t\.Skip\s*\(/,
   },
-  { label: "empty catch swallowing error in test", re: /catch\s*(?:\([^)]*\))?\s*\{\s*\}/ },
+  { label: "empty catch swallowing error in test", re: /catch\s*(?:\([^)]*\)\s*)?\{\s*\}/ },
 ];
 
 const LINT_SUPPRESSION_RE = new RegExp(
@@ -132,7 +132,7 @@ function parseDiffFiles(diffText: string): { path: string; added: string[] }[] {
   const files: { path: string; added: string[] }[] = [];
   let current: { path: string; added: string[] } | null = null;
   for (const line of diffText.split("\n")) {
-    const header = line.match(/^\+\+\+\s+b\/(.+)$/);
+    const header = /^\+\+\+\s+b\/(.+)$/.exec(line);
     if (header?.[1]) {
       current = { path: header[1], added: [] };
       files.push(current);
@@ -174,8 +174,8 @@ export function auditDiffIntegrity(diffText: string): DiffIntegrityReport {
 
 /** Parses independent evaluator review output for explicit verdict or blocking findings. */
 export function parseReviewVerdict(reviewText: string): ReviewVerdict {
-  const explicitReject = /^\s*VERDICT:\s*REQUEST_CHANGES\b/im.test(reviewText);
-  const explicitApprove = /^\s*VERDICT:\s*APPROVE\b/im.test(reviewText);
+  const explicitReject = /^[ \t]*VERDICT:\s*REQUEST_CHANGES\b/im.test(reviewText);
+  const explicitApprove = /^[ \t]*VERDICT:\s*APPROVE\b/im.test(reviewText);
   const blockingFindings = reviewText
     .split("\n")
     .filter((l) => /\[(Critical|Blocking)\]/i.test(l))

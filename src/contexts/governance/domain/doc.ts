@@ -59,15 +59,15 @@ function defaultId(kind: DocKind, path: string): string {
 }
 
 function firstHeading(body: string): string | undefined {
-  const m = /^#\s+(.+)$/m.exec(body);
+  const m = /^#[ \t]+(\S.*)$/m.exec(body);
   // "0009. Closed-loop learning" and "ADR-0009: Closed-loop learning" both become "Closed-loop learning".
   return m?.[1]?.trim().replace(/^(?:adr[-_ ]?)?\d+[.:)]?\s+/i, "");
 }
 
 function bodyStatus(body: string): string | undefined {
-  const inline = /^\s*[*_]*status[*_]*\s*[:|]\s*[*_]*([A-Za-z-]+)/im.exec(body);
+  const inline = /^[ \t]*[*_]*status[*_]*\s*[:|]\s*[*_]*([a-z-]+)/im.exec(body);
   if (inline?.[1]) return inline[1];
-  const section = /^##+\s*status\s*\n+\s*[*_]*([A-Za-z-]+)/im.exec(body);
+  const section = /^##+[ \t]*status[ \t\r]*\n\s*[*_]*([a-z-]+)/im.exec(body);
   return section?.[1];
 }
 

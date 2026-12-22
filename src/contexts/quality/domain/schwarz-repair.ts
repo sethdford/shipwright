@@ -91,7 +91,7 @@ function evalSimpleExpr(
   env: ReadonlyMap<string, number | boolean>,
 ): number | boolean | null {
   const trimmed = expr.trim();
-  const binary = /^(.+?)\s+([+-])\s+(.+)$/.exec(trimmed);
+  const binary = /^(.+?)\s([+-])\s(.+)$/.exec(trimmed);
   if (binary) {
     const a = resolveAtom(binary[1] ?? "", env);
     const b = resolveAtom(binary[3] ?? "", env);

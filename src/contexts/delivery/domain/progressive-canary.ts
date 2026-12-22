@@ -1,3 +1,5 @@
+import { trimChars } from "../../../shared/kernel/text";
+
 /**
  * Shipwright v7.0 Pillar 6 — Progressive Canary Rollout Controller (F1 pure domain).
  * Advances verified changes through 1% -> 10% -> 50% -> 100% traffic stages.
@@ -45,12 +47,7 @@ function nextStageOf(stage: CanaryStage): CanaryStage {
 }
 
 function sanitizeId(raw: string): string {
-  return (
-    raw
-      .toLowerCase()
-      .replace(/[^a-z0-9_-]+/g, "-")
-      .replace(/^-+|-+$/g, "") || "service"
-  );
+  return trimChars(raw.toLowerCase().replace(/[^a-z0-9_-]+/g, "-"), "-") || "service";
 }
 
 function buildRollbackDecision(

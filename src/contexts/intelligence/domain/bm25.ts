@@ -24,8 +24,8 @@ export function tokenize(text: string): string[] {
   for (const m of text.matchAll(/[A-Za-z][A-Za-z0-9]*/g)) {
     const parts = m[0]
       .replace(/([a-z0-9])([A-Z])/g, "$1 $2")
-      .replace(/([A-Z]+)([A-Z][a-z])/g, "$1 $2")
-      .replace(/[0-9]+/g, " ")
+      .replace(/([A-Z])([A-Z][a-z])/g, "$1 $2")
+      .replace(/\d+/g, " ")
       .split(" ");
     for (const p of parts) {
       const w = p.toLowerCase();

@@ -1,3 +1,5 @@
+import { byCodeUnit } from "../../../shared/kernel/order";
+
 /**
  * Progress verdict for a build loop (W2-05, ADR-0009, #8593) and progress-aware
  * watchdog signal evaluation (W2-06, #8570, #8594). Pure F1 domain — no I/O.
@@ -148,12 +150,12 @@ export function evaluateWatchdogLiveness(input: {
     `SHIPWRIGHT-PROGRESS:\\s*${input.runId}\\s+(\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}Z)`,
   );
   for (const c of input.comments) {
-    const m = c.body.match(progressRe);
+    const m = progressRe.exec(c.body);
     if (m?.[1]) candidates.push(m[1]);
     if (c.body.includes("SHIPWRIGHT-STAGE")) candidates.push(c.createdAt);
     if (c.body.includes(`SHIPWRIGHT-RUN-ID: ${input.runId}`)) candidates.push(c.createdAt);
   }
-  const isoCandidates = candidates.filter((d) => /^\d{4}-\d{2}-\d{2}T/.test(d)).sort();
+  const isoCandidates = candidates.filter((d) => /^\d{4}-\d{2}-\d{2}T/.test(d)).sort(byCodeUnit);
   const lastProgressIso = isoCandidates.at(-1) ?? input.runCreatedAt;
   const silentMins = Math.floor((input.nowEpochMs - Date.parse(lastProgressIso)) / 60_000);
   const status: WatchdogStatus =

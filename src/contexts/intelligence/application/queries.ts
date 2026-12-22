@@ -1,3 +1,4 @@
+import { byCodeUnit } from "../../../shared/kernel/order";
 import { searchBm25 } from "../domain/bm25";
 import { enclosingSymbol, findDefs } from "../domain/graph";
 import { localize } from "../domain/localize";
@@ -59,7 +60,7 @@ export async function referencesText(
     ...findDefs(snap.graph, bare).map((d) => d.path),
   ]);
   const out: string[] = [];
-  for (const path of [...paths].sort()) {
+  for (const path of [...paths].sort(byCodeUnit)) {
     const text = await session.read(path);
     const file = snap.graph.byPath.get(path);
     if (!text.ok || !file) continue;

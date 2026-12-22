@@ -17,6 +17,7 @@ import type { ProofFile, ProofPublisher } from "../../contexts/quality";
 import { type Durability, idempotencyKey } from "../../shared/kernel/durability";
 import type { AdapterError } from "../../shared/kernel/ports";
 import { err, ok, type Result } from "../../shared/kernel/result";
+import { trimChars } from "../../shared/kernel/text";
 import { withStateLease } from "../state/state-lease";
 
 /**
@@ -32,10 +33,7 @@ const MAX_TOTAL = 60_000_000;
 const PATH = /^[A-Za-z0-9][A-Za-z0-9._-]{0,120}(\/[A-Za-z0-9][A-Za-z0-9._-]{0,120}){0,3}$/;
 
 export function labelSlug(label: string): string {
-  const slug = label
-    .replace(/[^A-Za-z0-9._-]+/g, "-")
-    .replace(/^[-.]+|[-.]+$/g, "")
-    .slice(0, 60);
+  const slug = trimChars(label.replace(/[^A-Za-z0-9._-]+/g, "-"), "-.").slice(0, 60);
   return slug === "" ? "run" : slug;
 }
 

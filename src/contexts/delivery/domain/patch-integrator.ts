@@ -3,6 +3,7 @@
  * Parses unified diffs produced by parallel workers, checks strict path ownership and locked
  * holdout boundaries, and detects same-file / overlapping-hunk conflicts fail-closed.
  */
+import { byCodeUnit } from "../../../shared/kernel/order";
 import { detectSemanticMergeConflicts, type SemanticMergeConflict } from "./semantic-merge";
 import { pathsOverlap } from "./task-dag";
 
@@ -168,7 +169,7 @@ export function integrateWorkerPatches(
   return {
     clean: conflicts.length === 0 && escapes.length === 0 && semanticConflicts.length === 0,
     orderedPatches: ordered.filter((p) => p.diff.trim().length > 0),
-    mergedFiles: [...mergedFileSet].sort(),
+    mergedFiles: [...mergedFileSet].sort(byCodeUnit),
     conflicts,
     semanticConflicts,
     escapes,

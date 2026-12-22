@@ -25,7 +25,7 @@ export interface TrainFlags {
 }
 
 const MODEL = /^[A-Za-z0-9._:[\]-]{1,80}$/;
-const NUMBERS = /^[1-9][0-9]{0,6}(,[1-9][0-9]{0,6})*$/;
+const NUMBERS = /^[1-9]\d{0,6}(,[1-9]\d{0,6})*$/;
 
 const unit = (v: string): number | null => (/^(0(\.\d+)?|1(\.0+)?)$/.test(v) ? Number(v) : null);
 
@@ -128,7 +128,7 @@ const numbers = (v: string, flag: string): number[] | string =>
 
 function trainOption(flag: string, v: string, f: TrainFlags): string | null {
   if (flag === "--days") {
-    if (!/^[1-9][0-9]{0,3}$/.test(v) || Number(v) > 3650) return "--days must be 1 to 3650";
+    if (!/^[1-9]\d{0,3}$/.test(v) || Number(v) > 3650) return "--days must be 1 to 3650";
     f.days = Number(v);
   } else if (flag === "--human-weight") {
     const w = unit(v);
@@ -152,7 +152,7 @@ function outcomeOption(flag: string, v: string, f: TrainFlags): string | null {
     if (v !== "merge" && v !== "survival") return "--outcome must be merge or survival";
     f.labels = { ...f.labels, outcome: v };
   } else if (flag === "--survival-days") {
-    if (!/^[1-9][0-9]{0,2}$/.test(v) || Number(v) > 365) return "--survival-days must be 1 to 365";
+    if (!/^[1-9]\d{0,2}$/.test(v) || Number(v) > 365) return "--survival-days must be 1 to 365";
     f.labels = { ...f.labels, survivalDays: Number(v) };
   } else {
     return `unknown option: ${flag}`;

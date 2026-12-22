@@ -44,8 +44,8 @@ function smtInt(n: number): string {
 }
 
 function sanitizeSym(prefix: string, opName: string, fieldName: string, idx: number): string {
-  const opClean = opName.replace(/[^a-zA-Z0-9_]/g, "_").slice(0, 32);
-  const fClean = fieldName.replace(/[^a-zA-Z0-9_]/g, "_").slice(0, 32);
+  const opClean = opName.replace(/\W/g, "_").slice(0, 32);
+  const fClean = fieldName.replace(/\W/g, "_").slice(0, 32);
   return `${prefix}_${opClean}_${fClean}_${idx}`;
 }
 

@@ -1,4 +1,5 @@
 /** Application use cases for `shipwright fix`. */
+import { trimEndChars } from "../../../shared/kernel/text";
 import {
   expandTilde,
   extractPrUrl,
@@ -29,7 +30,7 @@ interface FixRunCtx {
   readonly startEpoch: number;
 }
 
-const basename = (p: string) => p.replace(/\/+$/, "").split("/").at(-1) || p;
+const basename = (p: string) => trimEndChars(p, "/").split("/").at(-1) || p;
 
 const emit = (port: FixPort, type: string, fields: Readonly<Record<string, string | number>>) =>
   port.emitEventLine(type, fields, formatFixEventJsonl(port.nowIso(), type, fields));

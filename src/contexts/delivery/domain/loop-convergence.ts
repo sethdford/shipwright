@@ -1,3 +1,5 @@
+import { trimEndChars } from "../../../shared/kernel/text";
+
 export type LoopStatus =
   | "running"
   | "complete"
@@ -125,7 +127,7 @@ export const hasCompletionSignal = (text: string): boolean => text.includes("LOO
 /** The evidence after an `ALREADY_DONE:` line start (goal met before any change), or null. */
 export function alreadyDoneEvidence(text: string): string | null {
   const m = /^[ \t>*`]{0,4}ALREADY_DONE:[ \t]{0,4}([^\n]{1,300})/m.exec(text);
-  const evidence = m?.[1]?.replace(/`+$/, "").trim();
+  const evidence = trimEndChars(m?.[1] ?? "", "`").trim();
   return evidence ? evidence : null;
 }
 

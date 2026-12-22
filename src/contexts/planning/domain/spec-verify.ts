@@ -96,9 +96,9 @@ const CONTRADICTION_PAIRS: readonly ContradictionPair[] = [
 function detectNumericConflicts(text: string): SpecFinding[] {
   const findings: SpecFinding[] = [];
   const metrics: readonly [string, RegExp][] = [
-    ["timeout", /\btimeout\s*(?:of|=|:|<=?|>=?)?\s*(\d+)\s*(ms|s|sec|seconds|m|min)?\b/gi],
-    ["port", /\bport\s*(?:=|:|#)?\s*(\d{2,5})\b/gi],
-    ["retry limit", /\b(?:max\s+)?retr(?:y|ies)\s*(?:of|=|:)?\s*(\d+)\b/gi],
+    ["timeout", /\btimeout\s*(?:(?:of|[=:]|[<>]=?)\s*)?(\d+)\s*(ms|s|sec|seconds|m|min)?\b/gi],
+    ["port", /\bport\s*(?:[=:#]\s*)?(\d{2,5})\b/gi],
+    ["retry limit", /\b(?:max\s+)?retr(?:y|ies)\s*(?:(?:of|[=:])\s*)?(\d+)\b/gi],
   ];
   for (const [name, re] of metrics) {
     const seen = new Set<string>();
@@ -158,7 +158,7 @@ function detectAmbiguities(text: string): SpecFinding[] {
 }
 
 function countAcceptanceCriteria(text: string): number {
-  const checklist = (text.match(/^\s*[-*]\s+\[[ xX]\]/gm) ?? []).length;
+  const checklist = (text.match(/^[ \t]*[-*]\s+\[[ xX]\]/gm) ?? []).length;
   const gwt = (text.match(/\b(?:Given|When|Then)\b/g) ?? []).length >= 3 ? 1 : 0;
   const musts = (
     text.match(/\bmust\s+(?:return|emit|reject|fail|exit|create|reject|block|pass)\b/gi) ?? []

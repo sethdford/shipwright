@@ -1,3 +1,4 @@
+import { byCodeUnit } from "../../../shared/kernel/order";
 import type { ChangedFile } from "./diff";
 import { enclosingSymbol, type RepoGraph } from "./graph";
 import { resolveImport } from "./imports";
@@ -54,7 +55,7 @@ function touchedSymbols(graph: RepoGraph, change: ChangedFile): SymbolDef[] {
 function fileImpact(graph: RepoGraph, change: ChangedFile, inChange: ReadonlySet<string>) {
   const touched = touchedSymbols(graph, change);
   const outside = (paths: readonly string[]) =>
-    [...new Set(paths)].filter((p) => !inChange.has(p) && p !== change.path).sort();
+    [...new Set(paths)].filter((p) => !inChange.has(p) && p !== change.path).sort(byCodeUnit);
   const callers = touched
     .filter((s) => s.exported)
     .slice(0, MAX_LIST)
@@ -88,7 +89,7 @@ function orphansOf(graph: RepoGraph, deleted: readonly string[], inChange: Reado
   }
   return [...hits.entries()].map(([path, importers]) => ({
     path,
-    importers: listed([...new Set(importers)].sort()),
+    importers: listed([...new Set(importers)].sort(byCodeUnit)),
   }));
 }
 

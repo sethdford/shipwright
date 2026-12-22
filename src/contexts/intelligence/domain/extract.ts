@@ -1,3 +1,4 @@
+import { byCodeUnit } from "../../../shared/kernel/order";
 import { DEF_RULES, type DefRule, exportedBy, NOT_METHODS } from "./extract-rules";
 import { importsOf } from "./imports";
 import { type FileFacts, type Lang, langOf, type SymbolDef } from "./model";
@@ -101,13 +102,13 @@ export function symbolsOf(lang: Lang, text: string): readonly SymbolDef[] {
 /** Distinct identifiers used in the text, minus keywords and the names it defines itself. */
 export function refsOf(text: string, own: ReadonlySet<string>): readonly string[] {
   const seen = new Set<string>();
-  for (const m of text.matchAll(/[A-Za-z_][A-Za-z0-9_]*/g)) {
+  for (const m of text.matchAll(/[A-Za-z_]\w*/g)) {
     const id = m[0];
     if (id.length < 3 || KEYWORDS.has(id) || own.has(id)) continue;
     seen.add(id);
     if (seen.size >= MAX_REFS) break;
   }
-  return [...seen].sort();
+  return [...seen].sort(byCodeUnit);
 }
 
 export function extractFacts(path: string, text: string): FileFacts {

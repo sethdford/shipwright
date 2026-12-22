@@ -196,8 +196,7 @@ function stripCommentsStringAware(code: string): string {
 
 function tokenShingles(text: string): Set<string> {
   const cleaned = stripCommentsStringAware(extractAddedPayload(text));
-  const rawTokens =
-    cleaned.match(/(?:===|!==|<=|>=|&&|\|\||[<>!=]=?|[a-zA-Z_][a-zA-Z0-9_]*|\d+)/g) ?? [];
+  const rawTokens = cleaned.match(/(?:===|!==|<=|>=|&&|\|\||[<>!=]=?|[a-zA-Z_]\w*|\d+)/g) ?? [];
   const varMap = new Map<string, string>();
   const tokens = rawTokens.map((tok) => {
     if (!/^[a-zA-Z_]/.test(tok) || RESERVED_KEYWORDS.has(tok)) return tok;

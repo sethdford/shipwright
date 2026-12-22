@@ -1,9 +1,11 @@
 /** F5/F10-compliant GitHub + Durability adapter for `shipwright triage`. */
+
 import { existsSync } from "node:fs";
 import { join } from "node:path";
 import type { DaemonGithubWriter } from "../../contexts/integrations";
 import type { TriageIssue, TriagePort, TriageTeamRecommendation } from "../../contexts/planning";
 import { type Durability, idempotencyKey } from "../../shared/kernel/durability";
+import { byCodeUnit } from "../../shared/kernel/order";
 import type { AdapterError, ProcessRunner } from "../../shared/kernel/ports";
 import { err, ok, type Result } from "../../shared/kernel/result";
 import { withStateLease } from "../state/state-lease";
@@ -140,7 +142,11 @@ export class GhTriagePort implements TriagePort {
       return err({ kind: "failed", message: `Invalid issue number: ${issue}` });
     }
     return withStateLease(this.durability, `triage:label:${issueNum}`, async (fence) => {
-      const key = idempotencyKey("triage-label", String(issueNum), [...labels].sort().join(","));
+      const key = idempotencyKey(
+        "triage-label",
+        String(issueNum),
+        [...labels].sort(byCodeUnit).join(","),
+      );
       const written = await this.writer.updateIssueLabels(fence, key, issueNum, { add: labels });
       return written.ok ? ok(undefined) : written;
     });

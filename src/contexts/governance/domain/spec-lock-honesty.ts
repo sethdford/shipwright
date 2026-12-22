@@ -260,7 +260,7 @@ export function auditPreregArms(preregMarkdown: string, resultsMarkdown: string)
 }
 
 const REQUIRED_CORRECTION_FIELDS = ["claim", "was", "now", "why", "where-fixed"] as const;
-const WHERE_FIXED_REF_RE = /(?:[\w.-]+\/[\w.-]+|#\d+|§\s*\d+)/;
+const WHERE_FIXED_REF_RE = /(?:[\w.-]\/[\w.-]|#\d|§\s*\d)/;
 
 /** Validates that every ## section in a CORRECTIONS ledger answers all 5 honesty questions. */
 export function validateCorrectionsLedger(markdown: string): CorrectionEntryAudit {

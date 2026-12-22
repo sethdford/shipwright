@@ -1,4 +1,5 @@
 /** F5-compliant adapter for `shipwright context` (markdown bundle + Durability RunJournal). */
+
 import { createHash } from "node:crypto";
 import {
   existsSync,
@@ -17,6 +18,7 @@ import type {
   ContextMemorySnapshot,
 } from "../../contexts/delivery";
 import type { Durability } from "../../shared/kernel/durability";
+import { byCodeUnit } from "../../shared/kernel/order";
 import type { ProcessRunner } from "../../shared/kernel/ports";
 import { ok } from "../../shared/kernel/result";
 import { resolvePaths } from "../paths";
@@ -163,7 +165,7 @@ export class FsContextEnginePort implements ContextEnginePort {
       .flatMap((e) => e.result?.results ?? [])
       .map((r) => `${r.file ?? ""}: ${r.relevance ?? 0}% — ${r.summary ?? ""}`)
       .filter(Boolean);
-    const unique = [...new Set(items)].sort().reverse();
+    const unique = [...new Set(items)].sort(byCodeUnit).reverse();
     const body = unique.length > 0 ? unique.join("\n") : "(No file hotspot data in cache)";
     return `# File Hotspots\n\nFrom intelligence analysis:\n\n${body}`;
   }

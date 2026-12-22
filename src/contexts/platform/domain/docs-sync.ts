@@ -1,3 +1,5 @@
+import { byCodeUnit } from "../../../shared/kernel/order";
+
 /**
  * Pure AUTO-marker documentation section parser and renderer (F1).
  */
@@ -36,7 +38,7 @@ export function extractScriptPurpose(name: string, content: string): string {
       .replace(/^#\s*/, "")
       .replace(/[║╔╗╚╝═]/g, "")
       .trim();
-    const dash = clean.match(/(?:—|--|-)\s*(.+)$/);
+    const dash = /(?:—|--|-)(.+)$/.exec(clean);
     if (dash?.[1]) return dash[1].trim();
   }
   return "Shipwright CLI module";
@@ -60,7 +62,7 @@ export function renderScriptsTable(entries: readonly ScriptMeta[]): string {
 export function renderTestSuitesTable(scripts: readonly string[]): string {
   const rows = scripts
     .filter((f) => f.endsWith("-test.sh"))
-    .sort()
+    .sort(byCodeUnit)
     .map((f) => `| \`scripts/${f}\` | Automated test suite |`);
   return ["| Test Suite | Coverage |", "| --- | --- |", ...rows].join("\n");
 }

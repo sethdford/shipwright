@@ -1,3 +1,4 @@
+import { byCodeUnit } from "../../../shared/kernel/order";
 import { type DaemonEvent, doraGrade } from "./daemon-metrics";
 
 export interface PatrolFinding {
@@ -90,7 +91,7 @@ export function evaluateUntestedScripts(
   const untested = scriptFileNames
     .filter((name) => /^sw-[a-z0-9-]+\.sh$/.test(name) && !name.endsWith("-test.sh"))
     .filter((name) => !all.has(name.replace(/\.sh$/, "-test.sh")))
-    .sort();
+    .sort(byCodeUnit);
   if (untested.length === 0) return null;
   return {
     check: "untested-scripts",

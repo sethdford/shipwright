@@ -193,7 +193,7 @@ function extractDivisions(
   const stripped = body.replace(/\/\/[^\n]*/g, "").replace(/\/\*[\s\S]*?\*\//g, "");
   const sites: DivisionSite[] = [];
   const seen = new Set<string>();
-  for (const m of stripped.matchAll(/(?<![/*])\/(?![/*=])\s*([A-Za-z_][A-Za-z0-9_]*)\b/g)) {
+  for (const m of stripped.matchAll(/(?<![/*])\/(?![/*=])\s*([A-Za-z_]\w*)\b/g)) {
     const denom = m[1] ?? "";
     if (!params.has(denom) || seen.has(denom)) continue;
     seen.add(denom);
@@ -229,7 +229,7 @@ function extractJsDocContracts(
   requiresExprs: string[];
 } {
   const prefix = src.slice(Math.max(0, fnStart - 400), fnStart);
-  const block = prefix.match(/\/\*\*[\s\S]*?\*\/\s*$/)?.[0] ?? "";
+  const block = /\/\*\*[\s\S]*?\*\/\s*$/.exec(prefix)?.[0] ?? "";
   let ensuresExpr: string | undefined;
   const requiresExprs: string[] = [];
   for (const m of block.matchAll(/@ensures\s+([^\n*]+)/g)) {
@@ -241,19 +241,21 @@ function extractJsDocContracts(
   return { ensuresExpr, requiresExprs };
 }
 
+/** `n = 1` without its default value. */
+const beforeDefault = (text: string): string => text.split("=", 1)[0] ?? "";
+
 function parseParams(raw: string): ExtractedParam[] {
   if (!raw.trim()) return [];
   return raw.split(",").map((part) => {
     const [lhs, rhs] = part.split(":");
     return {
       name:
-        (lhs ?? "x")
+        beforeDefault(lhs ?? "x")
           .replace(/^\.\.\./, "")
           .replace(/\?$/, "")
-          .replace(/=.*$/, "")
           .trim()
-          .replace(/[^A-Za-z0-9_]/g, "_") || "x",
-      type: (rhs ?? "unknown").replace(/=.*$/, "").trim(),
+          .replace(/\W/g, "_") || "x",
+      type: beforeDefault(rhs ?? "unknown").trim(),
     };
   });
 }
@@ -261,8 +263,7 @@ function parseParams(raw: string): ExtractedParam[] {
 /** Extracts exported TypeScript functions with real balanced bodies, AST expressions, and contracts. */
 export function extractFunctionSpecs(tsSource: string): readonly ExtractedFunctionSpec[] {
   const specs: ExtractedFunctionSpec[] = [];
-  const fnRe =
-    /export\s+(?:async\s+)?function\s+([A-Za-z0-9_]+)\s*\(([^)]*)\)\s*(?::\s*([^{=]+))?\{/g;
+  const fnRe = /export\s+(?:async\s+)?function\s+(\w+)\s*\(([^)]*)\)\s*(?::([^{=]+))?\{/g;
   for (const m of tsSource.matchAll(fnRe)) {
     const name = m[1] ?? "fn";
     const params = parseParams(m[2] ?? "");

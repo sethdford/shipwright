@@ -1,3 +1,4 @@
+import { byCodeUnit } from "../../../shared/kernel/order";
 import type { RepoGraph } from "./graph";
 
 /** A test "uses" a file when it refers to at least one specific name (or several plain ones) it defines. */
@@ -51,5 +52,5 @@ export function sourcesFor(graph: RepoGraph, testPath: string): string[] {
   );
   const stem = stemOf(testPath);
   for (const f of graph.model.files) if (!f.test && stemOf(f.path) === stem) out.add(f.path);
-  return [...out].sort();
+  return [...out].sort(byCodeUnit);
 }

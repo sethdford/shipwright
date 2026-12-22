@@ -32,13 +32,13 @@ const MODEL = /^[A-Za-z0-9._:[\]-]{1,80}$/;
 const MINUTE = 60_000;
 
 function int(value: string, lo: number, hi: number): number | null {
-  if (!/^[0-9]{1,4}$/.test(value)) return null;
+  if (!/^\d{1,4}$/.test(value)) return null;
   const n = Number(value);
   return n >= lo && n <= hi ? n : null;
 }
 
 function usd(value: string): number | null {
-  if (!/^[0-9]{1,3}(\.[0-9]{1,2})?$/.test(value)) return null;
+  if (!/^\d{1,3}(\.\d{1,2})?$/.test(value)) return null;
   const n = Number(value);
   return n >= 1 && n <= TOURNAMENT_LIMITS.maxBudgetUsd ? n : null;
 }
@@ -80,7 +80,7 @@ function asAdaptive(v: string): Patch {
 }
 
 function asStopAt(v: string): Patch {
-  const n = /^0?\.[0-9]{1,2}$/.test(v) ? Number(v) : Number.NaN;
+  const n = /^0?\.\d{1,2}$/.test(v) ? Number(v) : Number.NaN;
   return n >= 0.5 && n <= 0.99 ? { stopAt: n } : "--stop-at must be 0.5 to 0.99";
 }
 

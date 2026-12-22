@@ -1,4 +1,5 @@
 /** Pure F1 summaries and renderers for `shipwright cost`. */
+import { byCodeUnit } from "../../../shared/kernel/order";
 import {
   type ContextEfficiencyEvent,
   type CostOutcomeRecord,
@@ -195,7 +196,7 @@ function renderCostJson(summary: CostSummary, ctxEff: ContextEfficiencySummary):
 
 function renderBreakdown(title: string, map: Record<string, number>, prefix = ""): string[] {
   const lines = ["", `  ${title}`];
-  for (const [k, v] of Object.entries(map).sort()) {
+  for (const [k, v] of Object.entries(map).sort(([a], [b]) => byCodeUnit(a, b))) {
     lines.push(`    ${prefix}${k.padEnd(18 - prefix.length)} $${v.toFixed(2)}`);
   }
   return lines;

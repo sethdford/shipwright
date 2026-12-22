@@ -197,9 +197,9 @@ export function compilePlanMilestones(planMd: string): readonly PlanMilestone[] 
   for (const rawLine of planMd.split(/\r?\n/)) {
     const line = rawLine.trim();
     const match =
-      line.match(/^-\s*\[[ xX]\]\s+(.+)$/) ??
-      line.match(/^\d+\.\s+(.+)$/) ??
-      line.match(/^#{2,3}\s+Step\s+\d+[:.-]?\s+(.+)$/i);
+      /^-\s*\[[ xX]\]\s+(\S.*)$/.exec(line) ??
+      /^\d+\.\s+(\S.*)$/.exec(line) ??
+      /^#{2,3}\s+Step\s+\d+[:.-]?\s+(\S.*)$/i.exec(line);
     if (!match?.[1]) continue;
     const title = match[1].trim();
     const index = milestones.length + 1;

@@ -17,10 +17,10 @@ const MAX_RE = /\b(?:at most|max(?:imum)?|<=|under|within)\s+(\d+(?:\.\d+)?)\s*(
 const MIN_RE = /\b(?:at least|min(?:imum)?|>=|over)\s+(\d+(?:\.\d+)?)\s*([a-z%]*)/i;
 const FORBIDDEN_RE = /\b(?:must never|never|cannot|must not|forbidden)\b/i;
 const REQUIRED_RE = /\b(?:must always|must return|must preserve|idempotent|always)\b/i;
-const CHECKBOX_RE = /^\s*[-*]\s*\[\s?[xX ]?\s?\]\s+(.+)$/;
+const CHECKBOX_RE = /^\s*[-*]\s*\[\s?[xX ]?\s?\]\s+(\S.*)$/;
 
 function matchNumericBound(body: string, id: string): ExtractedInvariant | null {
-  const between = body.match(BETWEEN_RE);
+  const between = BETWEEN_RE.exec(body);
   if (between?.[1] && between?.[2]) {
     return {
       id,
@@ -31,7 +31,7 @@ function matchNumericBound(body: string, id: string): ExtractedInvariant | null 
       boundB: Number(between[2]),
     };
   }
-  const maxM = body.match(MAX_RE);
+  const maxM = MAX_RE.exec(body);
   if (maxM?.[1]) {
     return {
       id,
@@ -42,7 +42,7 @@ function matchNumericBound(body: string, id: string): ExtractedInvariant | null 
       metric: maxM[2] || undefined,
     };
   }
-  const minM = body.match(MIN_RE);
+  const minM = MIN_RE.exec(body);
   if (minM?.[1]) {
     return {
       id,
@@ -76,7 +76,7 @@ export function extractSpecInvariants(specText: string): ExtractedInvariant[] {
   for (const raw of specText.split("\n")) {
     const line = raw.trim();
     if (!line || line.startsWith("#")) continue;
-    const cb = line.match(CHECKBOX_RE);
+    const cb = CHECKBOX_RE.exec(line);
     const body = cb?.[1]?.trim() ?? line.replace(/^[-*]\s+/, "").trim();
     if (body.length < 8 || seen.has(body)) continue;
     const inv = classifyInvariantLine(body, Boolean(cb), `INV-${idx}`);

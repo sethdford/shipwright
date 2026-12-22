@@ -46,7 +46,7 @@ function numericParams(spec: ExtractedFunctionSpec): ExtractedParam[] {
 }
 
 function parseSimpleComparisonToSmt(expr: string): string | null {
-  const m = expr.trim().match(/^([A-Za-z_][A-Za-z0-9_]*)\s*(>=|<=|!==?|===?|>|<)\s*(-?\d+)$/);
+  const m = /^([A-Za-z_]\w*)\s*(>=|<=|!==?|===?|>|<)\s*(-?\d+)$/.exec(expr.trim());
   if (!m) return null;
   const [, sym, op, rawVal] = m;
   const val = Number(rawVal) < 0 ? `(- ${Math.abs(Number(rawVal))})` : rawVal;
@@ -193,7 +193,7 @@ export function refineObligationFromCounterexample(
   const entries = Object.entries(counterexample).filter(([k]) => k !== "result");
   if (entries.length === 0) return null;
   const [sym, val] = entries[0] ?? ["x", "0"];
-  const safeSym = sym.replace(/[^A-Za-z0-9_]/g, "");
+  const safeSym = sym.replace(/\W/g, "");
   if (!safeSym) return null;
   const isZero = val.trim() === "0";
   const isNeg = val.includes("-");

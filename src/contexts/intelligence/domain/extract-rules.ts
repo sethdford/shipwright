@@ -75,7 +75,7 @@ const PY: readonly DefRule[] = [
 
 const GO: readonly DefRule[] = [
   {
-    re: /^func\s+\(\s*\w*\s*\*?(\w+)(\[[^\]]*\])?\s*\)\s*(\w+)/,
+    re: /^func\s+\(\s*(?:\w+\s+)?\*?(\w+)(\[[^\]]*\])?\s*\)\s*(\w+)/,
     kind: "method",
     group: 3,
     receiver: 1,
@@ -126,7 +126,7 @@ const JAVA: readonly DefRule[] = [
     group: 1,
   },
   {
-    re: /^\s+(?:(?:public|private|protected|static|final|abstract|synchronized|native|default)\s+)+[\w<>[\],.?\s]+\s+(\w+)\s*\(/,
+    re: /^\s+(?:(?:public|private|protected|static|final|abstract|synchronized|native|default)\s+)+[\w<>[\],.?\s]+\s(\w+)\s*\(/,
     kind: "method",
     group: 1,
     inside: true,

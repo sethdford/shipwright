@@ -58,14 +58,14 @@ export const fenceError = (e: DurabilityError): AdapterError =>
     : { kind: "failed", message: `${e.kind}: ${e.message}` };
 
 export const parseIssueUrl = (stdout: string): Result<number, AdapterError> => {
-  const match = stdout.trim().match(/\/issues\/(\d+)$/)?.[1];
+  const match = /\/issues\/(\d+)$/.exec(stdout.trim())?.[1];
   return match
     ? ok(Number(match))
     : err({ kind: "failed", message: `no issue URL in gh output: ${stdout}` });
 };
 
 export const parsePrUrl = (stdout: string): string =>
-  stdout.trim().match(/https?:\/\/\S+/)?.[0] ?? stdout.trim();
+  /https?:\/\/\S+/.exec(stdout.trim())?.[0] ?? stdout.trim();
 
 export const cachedPr = (
   res: Readonly<Record<string, unknown>> | undefined,

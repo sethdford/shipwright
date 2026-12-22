@@ -1,6 +1,7 @@
 /**
  * F2 Gate loaders for `shipwright evolve-harness ouroboros` (Ledger, CVDP, Ratchet, Kernel Lock).
  */
+import { byCodeUnit } from "../../../shared/kernel/order";
 import type { WorkspaceStore } from "../../../shared/kernel/ports";
 import {
   CORE_KERNEL_LOCK_FILES,
@@ -92,7 +93,7 @@ export async function loadLedgerClusters(
   const direct = await ws.readText(full);
   if (direct !== null) return mineLedgerFailureClusters(parseJsonlRecords(direct));
   const entries = await ws.listDir(full);
-  const jsonlFiles = entries.filter((f) => f.endsWith(".jsonl")).sort();
+  const jsonlFiles = entries.filter((f) => f.endsWith(".jsonl")).sort(byCodeUnit);
   if (jsonlFiles.length === 0) {
     io.err(`No ledger .jsonl files found at ${ledgerArg}`);
     return null;

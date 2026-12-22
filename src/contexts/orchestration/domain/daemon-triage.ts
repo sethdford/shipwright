@@ -45,7 +45,7 @@ export interface TemplateSelectionInput {
   readonly weights?: Readonly<Record<string, TemplateWeight>>;
 }
 
-const FILE_REF_RE = /[a-zA-Z0-9_/-]+\.(?:ts|js|py|go|rs|sh|json|yaml|yml|md)/g;
+const FILE_REF_RE = /(?<![\w/-])[\w/-]+\.(?:ts|js|py|go|rs|sh|json|yaml|yml|md)/g;
 const DEP_RE = /(?:depends on|blocked by|after) #(\d+)/gi;
 
 /** Extracts referenced dependency issue numbers from issue text. */

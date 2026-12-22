@@ -95,12 +95,14 @@ function parsePackageLockJson(raw: string): readonly LockedPackage[] {
 /** One line per package: `"key": ["name@version", "registry", {...}, "sha512-..."],`. */
 function parseBunLock(raw: string): readonly LockedPackage[] {
   const pkgs: LockedPackage[] = [];
-  for (const m of raw.matchAll(/^\s*"[^"]+":\s*\["([^"]+)"(.*)\],?\s*$/gm)) {
+  for (const m of raw.matchAll(/^[ \t]*"[^"\n]+": *\["([^"\n]+)"(.*)$/gm)) {
     const spec = m[1] ?? "";
+    const rest = (m[2] ?? "").trimEnd();
+    if (!/\],?$/.test(rest)) continue;
     const at = spec.lastIndexOf("@");
     const version = spec.slice(at + 1);
     if (at <= 0 || !version || version.startsWith("workspace:")) continue;
-    const integrity = /"(sha\d+-[A-Za-z0-9+/=]+)"$/.exec(m[2] ?? "")?.[1] ?? "";
+    const integrity = /"(sha\d+-[A-Za-z0-9+/=]+)"\],?$/.exec(rest)?.[1] ?? "";
     pkgs.push(fromIntegrity(spec.slice(0, at), version, integrity));
   }
   return pkgs;

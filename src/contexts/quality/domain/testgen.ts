@@ -37,12 +37,10 @@ export function renderTestgenHelp(): string {
 
 export function extractFunctionNames(source: string): readonly string[] {
   const names = new Set<string>();
-  for (const m of source.matchAll(
-    /^(?:export\s+)?(?:async\s+)?function\s+([A-Za-z_][A-Za-z0-9_]*)\s*\(/gm,
-  )) {
+  for (const m of source.matchAll(/^(?:export\s+)?(?:async\s+)?function\s+([A-Za-z_]\w*)\s*\(/gm)) {
     if (m[1]) names.add(m[1]);
   }
-  for (const m of source.matchAll(/^([A-Za-z_][A-Za-z0-9_]*)\s*\(\)\s*\{/gm)) {
+  for (const m of source.matchAll(/^([A-Za-z_]\w*)\s*\(\)\s*\{/gm)) {
     if (m[1]) names.add(m[1]);
   }
   return [...names];

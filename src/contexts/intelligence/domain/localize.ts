@@ -63,7 +63,7 @@ function mentions(graph: RepoGraph, text: string, ev: Map<string, Evidence>): vo
       evidenceFor(ev, f.path).named = true;
     }
   }
-  const words = new Set(text.match(/[A-Za-z_][A-Za-z0-9_]{3,}/g) ?? []);
+  const words = new Set(text.match(/[A-Za-z_]\w{3,}/g) ?? []);
   for (const w of words) {
     const defs = graph.defs.get(w);
     if (!defs || defs.length > 6 || !/[a-z][A-Z]|_|^[A-Z][a-z]+[A-Z]/.test(w)) continue;

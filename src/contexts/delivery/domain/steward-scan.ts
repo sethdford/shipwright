@@ -45,7 +45,7 @@ const RULES: readonly ScanRule[] = [
   {
     id: "secret-github",
     severity: "block",
-    pattern: /\b(gh[pousr]_[A-Za-z0-9]{36,}|github_pat_[A-Za-z0-9_]{60,})\b/,
+    pattern: /\b(gh[pousr]_[A-Za-z0-9]{36,}|github_pat_\w{60,})\b/,
     message: "a GitHub token",
   },
   {

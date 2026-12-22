@@ -42,7 +42,7 @@ export interface GuardProofVerdict {
 }
 
 function safeIdent(raw: string): string {
-  return raw.replace(/[^a-zA-Z0-9_]/g, "_").replace(/^(\d)/, "_$1");
+  return raw.replace(/\W/g, "_").replace(/^(\d)/, "_$1");
 }
 
 function buildRoleSmtExpr(allowedRoleIds: readonly number[]): string {

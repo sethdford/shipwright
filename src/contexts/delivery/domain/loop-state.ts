@@ -1,3 +1,4 @@
+import { byCodeUnit } from "../../../shared/kernel/order";
 import type { LoopOptions } from "./loop-args";
 import type { LoopRunState } from "./loop-convergence";
 
@@ -60,7 +61,7 @@ export interface TestGateDiffVerdict {
 function parseFailedSuites(output: string): Set<string> {
   const suites = new Set<string>();
   for (const line of output.split("\n")) {
-    const m = line.match(/^\s*✗\s+([A-Za-z0-9._/-]+)/);
+    const m = /^\s*✗\s+([A-Za-z0-9._/-]+)/.exec(line);
     if (m?.[1]) suites.add(m[1]);
   }
   return suites;
@@ -70,7 +71,7 @@ function parseFailedSuites(output: string): Set<string> {
 function isLockedSuite(suite: string, lockedTests: readonly string[]): boolean {
   return lockedTests.some((path) => {
     const base = path.slice(path.lastIndexOf("/") + 1);
-    return suite === path || suite === base || suite === base.replace(/\..*$/, "");
+    return suite === path || suite === base || suite === base.split(".", 1)[0];
   });
 }
 
@@ -96,7 +97,9 @@ export function evaluateTestGateDiff(
   if (current.size === 0) {
     return { passed: false, preexisting: false, newFailures: [], verdict: "fail-closed" };
   }
-  const added = [...current].filter((s) => !base.has(s) || isLockedSuite(s, lockedTests)).sort();
+  const added = [...current]
+    .filter((s) => !base.has(s) || isLockedSuite(s, lockedTests))
+    .sort(byCodeUnit);
   if (added.length === 0) {
     return { passed: true, preexisting: true, newFailures: [], verdict: "preexisting" };
   }
@@ -140,7 +143,7 @@ export interface ParsedLoopState {
 
 export function parseLoopStateMarkdown(md: string): ParsedLoopState {
   const get = (key: string): string | undefined => {
-    const m = md.match(new RegExp(`^${key}:\\s*"?([^"\\n]+)"?\\s*$`, "m"));
+    const m = new RegExp(`^${key}:\\s*"?([^"\\n]+)"?\\s*$`, "m").exec(md);
     return m?.[1]?.trim();
   };
   const num = (key: string): number | undefined => {
