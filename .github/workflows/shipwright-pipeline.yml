@@ -599,12 +599,20 @@ jobs:
             if echo "$BRANCH_CONTENT" | grep -iE 'Invalid API key|authentication_error|API key expired' >/dev/null; then
               echo "WARNING: Partial work branch appears polluted with API errors — deleting and starting fresh"
               git push origin --delete "$BRANCH" 2>/dev/null || true
-            else
-              echo "Merging partial work branch..."
+            elif printf '%s\n' "${COMPLETED_STAGES//,/$'\n'}" | grep -x build >/dev/null; then
+              # Resuming after build: the later stages need the judged patch the build pushed.
+              echo "Merging partial work branch (resuming after build)..."
               git merge "origin/$BRANCH" --no-edit 2>/dev/null || {
                 echo "Merge conflict on partial branch — starting fresh"
                 git merge --abort 2>/dev/null || true
               }
+            else
+              # A fresh build must start from the base. Merging a failed run's code made the new
+              # acceptance tests pass before the build (#9205), and it would put agent-written files
+              # in the checkout without a judged patch (ADR-0011). Keep only the planning artifacts.
+              echo "Fresh build: restoring planning artifacts only, not the partial code"
+              git checkout "origin/$BRANCH" -- .claude/pipeline-artifacts 2>/dev/null || true
+              git reset -q 2>/dev/null || true
             fi
           fi
 
