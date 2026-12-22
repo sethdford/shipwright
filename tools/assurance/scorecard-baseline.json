@@ -104,7 +104,7 @@
     "findings": 0
   },
   "daemon": {
-    "coveragePct": 94.2,
+    "coveragePct": 94.7,
     "findings": 4
   },
   "dashboard": {
@@ -148,7 +148,7 @@
     "findings": 0
   },
   "doctor": {
-    "coveragePct": 81.5,
+    "coveragePct": 81.3,
     "findings": 3
   },
   "dora": {
@@ -280,7 +280,7 @@
     "findings": 1
   },
   "loop": {
-    "coveragePct": 94,
+    "coveragePct": 94.2,
     "findings": 1
   },
   "mcp-server": {
@@ -348,7 +348,7 @@
     "findings": 1
   },
   "pipeline": {
-    "coveragePct": 95.3,
+    "coveragePct": 95.6,
     "findings": 10
   },
   "pipeline-composer": {
@@ -377,7 +377,7 @@
   },
   "proof": {
     "coveragePct": 93.4,
-    "findings": 1
+    "findings": 0
   },
   "protocol": {
     "coveragePct": 63.1,
@@ -504,7 +504,7 @@
     "findings": 0
   },
   "src/adapters/delivery": {
-    "coveragePct": 63.1,
+    "coveragePct": 66,
     "findings": 3
   },
   "src/adapters/durability": {
@@ -560,7 +560,7 @@
     "findings": 1
   },
   "src/adapters/state": {
-    "coveragePct": 66.9,
+    "coveragePct": 68.5,
     "findings": 1
   },
   "src/adapters/store": {
@@ -632,7 +632,7 @@
     "findings": 0
   },
   "src/main.ts": {
-    "coveragePct": 80.9,
+    "coveragePct": 80.5,
     "findings": 0
   },
   "src/shared/kernel": {

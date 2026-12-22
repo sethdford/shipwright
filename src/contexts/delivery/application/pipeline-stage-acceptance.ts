@@ -2,27 +2,17 @@ import type { AdapterError } from "../../../shared/kernel/ports";
 import { err, ok, type Result } from "../../../shared/kernel/result";
 import type { AcceptanceGateResult } from "../acceptance-ports";
 import type { PipelineState } from "../domain/pipeline-types";
-import type { StageContext, StageOutcome } from "./pipeline-stage-intake";
-
-type Usage = Pick<StageOutcome, "inputTokens" | "outputTokens" | "costUsd">;
+import type { StageFailure, StageUsage } from "../domain/stage-usage";
+import type { StageContext } from "./pipeline-stage-intake";
 
 /** What the build needs to know about the locked acceptance tests (ADR-0015). */
 export interface PreparedAcceptance {
   readonly brief: string;
   readonly tests: readonly string[];
-  readonly usage: Usage;
+  readonly usage: StageUsage;
 }
 
 const NOTHING_LOCKED: PreparedAcceptance = { brief: "", tests: [], usage: {} };
-
-export function withUsage(out: StageOutcome, extra: Usage): StageOutcome {
-  return {
-    ...out,
-    inputTokens: (out.inputTokens ?? 0) + (extra.inputTokens ?? 0),
-    outputTokens: (out.outputTokens ?? 0) + (extra.outputTokens ?? 0),
-    costUsd: (out.costUsd ?? 0) + (extra.costUsd ?? 0),
-  };
-}
 
 const modeOf = (ctx: StageContext) => ctx.opts.acceptanceMode ?? "enforce";
 
@@ -31,8 +21,10 @@ function emitLog(ctx: StageContext, log: string): void {
 }
 
 /** Stops the run in `enforce`; in `warn` says so and goes on without locked tests. */
-function notLocked(ctx: StageContext, why: string, usage: Usage) {
-  if (modeOf(ctx) === "enforce") return err<AdapterError>({ kind: "failed", message: why });
+function notLocked(ctx: StageContext, why: string, usage: StageUsage) {
+  if (modeOf(ctx) === "enforce") {
+    return err<StageFailure>({ kind: "failed", message: why, usage });
+  }
   ctx.emit(`  ⚠ ${why} (warn mode: building without them)`);
   return ok({ ...NOTHING_LOCKED, usage });
 }
@@ -45,7 +37,7 @@ export async function prepareAcceptance(
   state: PipelineState,
   ctx: StageContext,
   testCmd: string,
-): Promise<Result<PreparedAcceptance, AdapterError>> {
+): Promise<Result<PreparedAcceptance, StageFailure>> {
   const mode = modeOf(ctx);
   if (mode === "off") return ok(NOTHING_LOCKED);
   if (!testCmd.trim()) {

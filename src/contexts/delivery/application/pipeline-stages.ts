@@ -1,17 +1,25 @@
-import type { AdapterError } from "../../../shared/kernel/ports";
 import { err, ok, type Result } from "../../../shared/kernel/result";
 import { extractChecklistFromPlan, extractDodFromPlan } from "../domain/pipeline-machine";
 import type { PipelineState, StageId } from "../domain/pipeline-types";
+import {
+  addUsage,
+  agentFailed,
+  alsoSpent,
+  type StageFailure,
+  type StageUsage,
+} from "../domain/stage-usage";
 import { type BuildContext, buildLoopRequest, createBuildContext } from "./pipeline-build-request";
 import { branchHasChanges, finishBuild } from "./pipeline-empty-build";
 import { tryRunFrontierDagBuild } from "./pipeline-frontier-build";
-import { type PreparedAcceptance, prepareAcceptance, withUsage } from "./pipeline-stage-acceptance";
+import { type PreparedAcceptance, prepareAcceptance } from "./pipeline-stage-acceptance";
 import {
   loadGroundingContext,
+  loadPlanGrounding,
   resolveTeamPlan,
   runIntake,
   type StageContext,
   type StageOutcome,
+  type StageResult,
 } from "./pipeline-stage-intake";
 import { BUILDER_TOOLS } from "./prompts";
 
@@ -38,15 +46,12 @@ function buildDataEnvelope(state: PipelineState, extras: readonly string[]): str
   return sections.join("\n\n");
 }
 
-async function runPlan(
-  state: PipelineState,
-  ctx: StageContext,
-): Promise<Result<StageOutcome, AdapterError>> {
+async function runPlan(state: PipelineState, ctx: StageContext): Promise<StageResult> {
   const role = resolveTeamPlan(state, ctx).roles.find((r) => r.role === "planner");
-  const grounding = await loadGroundingContext(state, ctx, true);
+  const grounding = await loadPlanGrounding(state, ctx);
   const task = await ctx.ports.agent.runTask({
     prompt: "Create a concise implementation plan with a Task Checklist and Definition of Done.",
-    data: buildDataEnvelope(state, [grounding]),
+    data: buildDataEnvelope(state, [grounding.text]),
     cwd: ctx.repoRoot,
     model: ctx.opts.model || role?.model || "opus",
     effort: role?.effort ?? "high",
@@ -55,7 +60,7 @@ async function runPlan(
     maxBudgetUsd: 2,
     timeoutMs: AGENT_TIMEOUT_MS,
   });
-  if (!task.ok) return err({ kind: "failed", message: task.error.message });
+  if (!task.ok) return alsoSpent(agentFailed(task.error), grounding.usage);
   const planMd =
     task.value.summary.trim() ||
     `# Implementation Plan\n\n## Task Checklist\n- [ ] ${state.goal}\n`;
@@ -67,17 +72,10 @@ async function runPlan(
     ctx.ports.artifacts.write(`${ctx.repoRoot}/.claude/pipeline-tasks.md`, checklist),
     ctx.ports.artifacts.write(`${ctx.repoRoot}/.claude/tasks.md`, checklist),
   ]);
-  return ok({
-    inputTokens: task.value.usage.inputTokens,
-    outputTokens: task.value.usage.outputTokens,
-    costUsd: task.value.usage.costUsd,
-  });
+  return ok(addUsage(task.value.usage, grounding.usage));
 }
 
-async function runDesign(
-  state: PipelineState,
-  ctx: StageContext,
-): Promise<Result<StageOutcome, AdapterError>> {
+async function runDesign(state: PipelineState, ctx: StageContext): Promise<StageResult> {
   const role = resolveTeamPlan(state, ctx).roles.find((r) => r.role === "architect");
   const artDir = `${ctx.repoRoot}/.claude/pipeline-artifacts`;
   const [planRes, grounding] = await Promise.all([
@@ -95,22 +93,16 @@ async function runDesign(
     maxBudgetUsd: 2,
     timeoutMs: AGENT_TIMEOUT_MS,
   });
-  if (!task.ok) return err({ kind: "failed", message: task.error.message });
+  if (!task.ok) return agentFailed(task.error);
   const design = task.value.summary.trim() || `# Architecture Design\n\n${state.goal}`;
   await ctx.ports.artifacts.write(`${artDir}/design.md`, `${design}\n`);
-  return ok({
-    inputTokens: task.value.usage.inputTokens,
-    outputTokens: task.value.usage.outputTokens,
-    costUsd: task.value.usage.costUsd,
-  });
+  return ok(addUsage(task.value.usage, {}));
 }
 
 interface CandidateAttempt {
   readonly dir: string;
   readonly passed: boolean;
-  readonly inputTokens: number;
-  readonly outputTokens: number;
-  readonly costUsd: number;
+  readonly usage: StageUsage;
   /** Set when the loop accepted ALREADY_DONE: the goal was met on the base with no change. */
   readonly alreadyDone?: string;
 }
@@ -120,7 +112,7 @@ async function runSingleCandidate(
   ctx: StageContext,
   b: BuildContext,
   verifyInsideClone: boolean,
-): Promise<Result<CandidateAttempt, AdapterError>> {
+): Promise<Result<CandidateAttempt, StageFailure>> {
   const cloneRes = await ctx.ports.handoff.prepare(ctx.repoRoot, b.baseSha);
   if (!cloneRes.ok) return cloneRes;
   const req = await buildLoopRequest(state, ctx, cloneRes.value, b);
@@ -141,9 +133,7 @@ async function runSingleCandidate(
     dir: cloneRes.value,
     passed,
     ...(done?.[1] ? { alreadyDone: done[1].trim() } : {}),
-    inputTokens: built.value.inputTokens ?? 0,
-    outputTokens: built.value.outputTokens ?? 0,
-    costUsd: built.value.costUsd ?? 0,
+    usage: addUsage(built.value, {}),
   });
 }
 
@@ -154,40 +144,56 @@ async function runTournamentCandidates(
   attempts: number,
   clones: string[],
 ): Promise<
-  Result<{ readonly winner: CandidateAttempt; readonly usage: StageOutcome }, AdapterError>
+  Result<{ readonly winner: CandidateAttempt; readonly usage: StageUsage }, StageFailure>
 > {
   let winner: CandidateAttempt | null = null;
-  let lastErr: AdapterError = { kind: "failed", message: "build produced no candidate" };
-  let inputTokens = 0;
-  let outputTokens = 0;
-  let costUsd = 0;
+  let lastErr: StageFailure = { kind: "failed", message: "build produced no candidate" };
+  let usage: StageUsage = {};
   for (let i = 1; i <= attempts; i++) {
     if (attempts > 1) ctx.emit(`  Tournament candidate ${i}/${attempts}...`);
     const cand = await runSingleCandidate(state, ctx, b, attempts > 1);
     if (!cand.ok) {
       lastErr = cand.error;
+      usage = addUsage(usage, cand.error.usage ?? {});
       continue;
     }
     clones.push(cand.value.dir);
-    inputTokens += cand.value.inputTokens;
-    outputTokens += cand.value.outputTokens;
-    costUsd += cand.value.costUsd;
+    usage = addUsage(usage, cand.value.usage);
     winner = cand.value;
     if (cand.value.passed) break;
   }
-  return winner ? ok({ winner, usage: { inputTokens, outputTokens, costUsd } }) : err(lastErr);
+  return winner ? ok({ winner, usage }) : err({ ...lastErr, usage });
+}
+
+/** Brings the winning clone's patch to the branch, or says why there is nothing to bring. */
+async function applyWinner(
+  state: PipelineState,
+  ctx: StageContext,
+  b: BuildContext,
+  winner: CandidateAttempt,
+): Promise<StageResult> {
+  const { dir, alreadyDone: done } = winner;
+  if (done && !(await branchHasChanges(state, ctx, b.lockedTests))) {
+    // No diff means no PR. Fail with the reason (not "stuck") so a person can close the issue.
+    return err({
+      kind: "failed",
+      message: `already done: the goal is already met on the base, so there is nothing to change (${done}). Close the issue if that is right.`,
+    });
+  }
+  const msg = `build: ${state.goal}`;
+  const applied = await ctx.ports.handoff.exportAndApply(ctx.repoRoot, b.baseSha, dir, msg);
+  if (!applied.ok) return applied;
+  ctx.emit(`  Patch ${applied.value.applied ? "applied to the branch" : "was empty"}`);
+  return finishBuild(applied.value.applied, {}, state, ctx, b.lockedTests);
 }
 
 /** Locks the acceptance tests (ADR-0015), then builds on the commit that holds them. */
-async function runBuild(
-  state: PipelineState,
-  ctx: StageContext,
-): Promise<Result<StageOutcome, AdapterError>> {
+async function runBuild(state: PipelineState, ctx: StageContext): Promise<StageResult> {
   const testCmd = await resolvePipelineTestCmd(state, ctx);
   const locked = await prepareAcceptance(state, ctx, testCmd);
   if (!locked.ok) return locked;
   const built = await buildOnLock(state, ctx, testCmd, locked.value);
-  return built.ok ? ok(withUsage(built.value, locked.value.usage)) : built;
+  return alsoSpent(built, locked.value.usage);
 }
 
 /** Runs build in parallel DAG waves (when decomposed) or disposable tournament clone(s) via ADR-0011. */
@@ -196,7 +202,7 @@ async function buildOnLock(
   ctx: StageContext,
   testCmd: string,
   locked: PreparedAcceptance,
-): Promise<Result<StageOutcome, AdapterError>> {
+): Promise<StageResult> {
   const baseRes = await ctx.ports.git.headSha(ctx.repoRoot);
   if (!baseRes.ok) return baseRes;
   const buildCtx = await createBuildContext(state, ctx, baseRes.value, testCmd, locked);
@@ -207,20 +213,8 @@ async function buildOnLock(
     const attempts = resolveTeamPlan(state, ctx).attempts;
     const picked = await runTournamentCandidates(state, ctx, buildCtx, attempts, clones);
     if (!picked.ok) return picked;
-    const done = picked.value.winner.alreadyDone;
-    if (done && !(await branchHasChanges(state, ctx, locked.tests))) {
-      // No diff means no PR. Fail with the reason (not "stuck") so a person can close the issue.
-      return err({
-        kind: "failed",
-        message: `already done: the goal is already met on the base, so there is nothing to change (${done}). Close the issue if that is right.`,
-      });
-    }
-    const { dir } = picked.value.winner;
-    const msg = `build: ${state.goal}`;
-    const applied = await ctx.ports.handoff.exportAndApply(ctx.repoRoot, baseRes.value, dir, msg);
-    if (!applied.ok) return applied;
-    ctx.emit(`  Patch ${applied.value.applied ? "applied to the branch" : "was empty"}`);
-    return finishBuild(applied.value.applied, picked.value.usage, state, ctx, locked.tests);
+    const { winner, usage } = picked.value;
+    return alsoSpent(await applyWinner(state, ctx, buildCtx, winner), usage);
   } finally {
     await Promise.all(clones.map((d) => ctx.ports.handoff.cleanup(d)));
   }
@@ -230,7 +224,7 @@ export async function runCoreStage(
   stage: StageId,
   state: PipelineState,
   ctx: StageContext,
-): Promise<Result<StageOutcome, AdapterError> | null> {
+): Promise<StageResult | null> {
   if (stage === "intake") return runIntake(state, ctx);
   if (stage === "plan") return runPlan(state, ctx);
   if (stage === "design") return runDesign(state, ctx);

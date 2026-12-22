@@ -1,7 +1,7 @@
-import type { AdapterError } from "../../../shared/kernel/ports";
-import { err, type Result } from "../../../shared/kernel/result";
+import { err } from "../../../shared/kernel/result";
 import type { WorkerPatch } from "../domain/patch-integrator";
 import type { PipelineState } from "../domain/pipeline-types";
+import { alsoSpent } from "../domain/stage-usage";
 import { type DagTaskNode, scheduleTaskDag } from "../domain/task-dag";
 import type { DecomposedTaskSpec, PipelineBuildLoopRequest } from "../pipeline-ports";
 import {
@@ -11,7 +11,7 @@ import {
 } from "./dag-executor";
 import type { BuildContext } from "./pipeline-build-request";
 import { finishBuild } from "./pipeline-empty-build";
-import { resolveTeamPlan, type StageContext, type StageOutcome } from "./pipeline-stage-intake";
+import { resolveTeamPlan, type StageContext, type StageResult } from "./pipeline-stage-intake";
 
 function toDagNodes(tasks: readonly DecomposedTaskSpec[], model: string): readonly DagTaskNode[] {
   return tasks.map((t) => ({
@@ -82,6 +82,7 @@ function workerFailure(
   started: number,
   now: number,
   error: string,
+  costUsd = 0,
 ): WorkerExecutionOutcome {
   return {
     nodeId: node.id,
@@ -89,7 +90,7 @@ function workerFailure(
     ok: false,
     diff: "",
     summary: "",
-    costUsd: 0,
+    costUsd,
     durationMs: Math.max(1, now - started),
     error,
   };
@@ -113,7 +114,8 @@ async function runDagWorkerInClone(
   );
   const built = await rt.ctx.ports.loopRunner.runBuildLoop(req);
   if (!built.ok) {
-    return workerFailure(node, started, rt.ctx.ports.now(), built.error.message);
+    const { message, usage } = built.error;
+    return workerFailure(node, started, rt.ctx.ports.now(), message, usage?.costUsd);
   }
   const diff = rt.ctx.ports.git.diffText
     ? await rt.ctx.ports.git.diffText(cloneRes.value, rt.build.baseSha)
@@ -183,7 +185,7 @@ export async function tryRunFrontierDagBuild(
   state: PipelineState,
   ctx: StageContext,
   build: BuildContext,
-): Promise<Result<StageOutcome, AdapterError> | null> {
+): Promise<StageResult | null> {
   const loader = ctx.ports.intelligence?.loadDecomposedDag;
   if (!loader) return null;
   const tasks = await loader(ctx.repoRoot, state.issueNumber || state.runId);
@@ -204,16 +206,13 @@ export async function tryRunFrontierDagBuild(
     });
     const artDir = `${ctx.repoRoot}/.claude/pipeline-artifacts`;
     await ctx.ports.artifacts.write(`${artDir}/dag-report.json`, JSON.stringify(report, null, 2));
+    const usage = { costUsd: report.totalCostUsd };
     if (!report.ok) {
-      return err({ kind: "failed", message: report.failureReason ?? "parallel DAG build failed" });
+      const message = report.failureReason ?? "parallel DAG build failed";
+      return err({ kind: "failed", message, usage });
     }
-    return finishBuild(
-      rt.applied.size > 0,
-      { costUsd: report.totalCostUsd },
-      state,
-      ctx,
-      build.lockedTests,
-    );
+    const done = await finishBuild(rt.applied.size > 0, {}, state, ctx, build.lockedTests);
+    return alsoSpent(done, usage);
   } finally {
     await Promise.all([...clones.values()].map((d) => ctx.ports.handoff.cleanup(d)));
   }

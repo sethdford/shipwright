@@ -8,6 +8,7 @@ import {
   type LoopStatus,
 } from "../domain/loop-convergence";
 import { renderLoopStateMarkdown } from "../domain/loop-state";
+import { renderLoopUsage } from "../domain/stage-usage";
 import type { LoopPorts } from "../loop-ports";
 import { acceptAlreadyDone, commitCompletedWork, refuseDoneWithoutChange } from "./loop-completion";
 import {
@@ -244,6 +245,7 @@ async function driveLoop(initial: LoopRunState, ctx: LoopContext): Promise<LoopR
       ctx.logEntries,
     );
     await ctx.ports.artifacts.write(`${ctx.repoRoot}/.claude/loop-state.md`, md);
+    ctx.emit(renderLoopUsage(state));
     if (state.status === "running" && ctx.opts.sleepBetweenIterationsMs > 0) {
       await ctx.ports.sleep(ctx.opts.sleepBetweenIterationsMs);
     }

@@ -10,10 +10,12 @@ import type {
   PipelineTemplate,
   StageId,
 } from "../domain/pipeline-types";
+import { addUsage, type StageFailure } from "../domain/stage-usage";
 import type { PipelinePorts } from "../pipeline-ports";
 import { recordPostRunLesson, runPostCompletionCleanup } from "./pipeline-cleanup";
 import { acquirePipelineLease, PIPELINE_LEASE_MS, withLeaseKeepAlive } from "./pipeline-lease";
 import { recordResumeFacts } from "./pipeline-resume";
+import { emitDoraCompletionEvent, recordRouteResult } from "./pipeline-run-outcome";
 import { buildInitialState } from "./pipeline-stage-intake";
 import { recordRunCostEvents } from "./pipeline-stage-postmerge";
 import { executePipelineStage } from "./pipeline-stages-delivery";
@@ -71,19 +73,25 @@ async function handleApprovalEffect(
 async function recordStageFailure(
   state: PipelineState,
   stage: StageId,
-  error: string,
+  error: StageFailure,
   env: OrchestratorEnv,
 ): Promise<PipelineState> {
   // Print why: the job log and the failure comment show only stdout, and without this line a
   // failed stage left no reason anywhere a person could read it (#9060's first CI run).
   // The tail: a long build log ends with the reason it stopped.
-  const shown = error.length > 4000 ? `…${error.slice(-4000)}` : error;
+  const msg = error.message;
+  const shown = msg.length > 4000 ? `…${msg.slice(-4000)}` : msg;
   env.emit(`  ✗ Stage ${stage} failed: ${shown}`);
-  env.logs.push(`### ${stage}: failed (${error})`);
-  const at = new Date(env.ports.now()).toISOString();
-  const data = { stage, error };
-  await env.ports.durability.journal.append(env.fence, { type: "stage.failed", at, data });
-  const next = decide(state, { type: "stage_failed", stage, error });
+  env.logs.push(`### ${stage}: failed (${error.message})`);
+  await env.ports.durability.journal.append(env.fence, {
+    type: "stage.failed",
+    at: new Date(env.ports.now()).toISOString(),
+    data: { stage, error: error.message, costUsd: error.usage?.costUsd ?? 0 },
+  });
+  const { usage = {}, agentFailure } = error;
+  const paid = { ...state, ...addUsage(state, usage), agentFailure };
+  await recordResumeFacts(paid, env.fence, env.ports);
+  const next = decide(paid, { type: "stage_failed", stage, error: error.message });
   return applyEffects(next.state, next.effects, env);
 }
 
@@ -94,7 +102,7 @@ async function recordStageResult(
   env: OrchestratorEnv,
 ): Promise<PipelineState> {
   const nowIso = new Date(env.ports.now()).toISOString();
-  if (!res.ok) return recordStageFailure(state, stage, res.error.message, env);
+  if (!res.ok) return recordStageFailure(state, stage, res.error, env);
   const out = res.value;
   env.logs.push(`### ${stage}: complete`);
   await env.ports.durability.journal.append(env.fence, {
@@ -105,9 +113,8 @@ async function recordStageResult(
   await env.ports.progressMarker?.record("progressing", nowIso);
   const updates: Partial<PipelineState> = {
     ...(out.updates ?? {}),
-    inputTokens: state.inputTokens + (out.inputTokens ?? 0),
-    outputTokens: state.outputTokens + (out.outputTokens ?? 0),
-    costUsd: state.costUsd + (out.costUsd ?? 0),
+    ...addUsage(state, out),
+    agentFailure: undefined,
   };
   await recordResumeFacts({ ...state, ...updates }, env.fence, env.ports);
   const next = decide(state, { type: "stage_succeeded", stage, updates });
@@ -182,54 +189,14 @@ async function applyEffects(
   return state;
 }
 
-const DORA_EVENTS_STREAM = "daemon:events";
-
-async function emitDoraCompletionEvent(final: PipelineState, env: OrchestratorEnv): Promise<void> {
-  if (final.status === "waiting_approval") return;
-  const nowMs = env.ports.now();
-  const startedMs = Date.parse(env.startedAt);
-  const durationSec = Number.isFinite(startedMs)
-    ? Math.max(0, Math.round((nowMs - startedMs) / 1000))
-    : 0;
-  const atIso = new Date(nowMs).toISOString();
-  const enq = await env.ports.durability.queue.enqueue({
-    pool: DORA_EVENTS_STREAM,
-    runId: DORA_EVENTS_STREAM,
-    dedupeKey: `pipeline.completed:${final.runId}:${nowMs}`,
-    payload: {},
-  });
-  if (!enq.ok && enq.error.kind !== "duplicate") return;
-  const claimed = await env.ports.durability.queue.claim(DORA_EVENTS_STREAM, final.runId, 10_000);
-  if (!claimed.ok || !claimed.value) return;
-  try {
-    await env.ports.durability.journal.append(claimed.value.fence, {
-      type: "pipeline.completed",
-      at: atIso,
-      data: {
-        ts_epoch: Math.floor(nowMs / 1000),
-        run_id: final.runId,
-        result: final.status === "complete" ? "success" : "failure",
-        duration_s: durationSec,
-        issue: final.issueNumber ? Number(final.issueNumber) || final.issueNumber : undefined,
-        pr_url: final.prUrl || undefined,
-        topology: final.teamTopology || undefined,
-        self_heal_cycles: final.selfHealCount,
-        cost_usd: final.costUsd,
-      },
-    });
-  } finally {
-    await env.ports.durability.queue.complete(claimed.value.fence, "succeeded");
-  }
-}
-
 async function finalizeRun(final: PipelineState, env: OrchestratorEnv): Promise<PipelineRunResult> {
   await recordRunCostEvents(final, env.opts.model || "opus", env.fence, env.ports);
   const succeeded = final.status === "complete" || final.status === "waiting_approval";
-  if (final.routeDecisionId && env.ports.intelligence?.recordRouteOutcome) {
-    const outcome = final.status === "complete" ? "success" : "failure";
-    await env.ports.intelligence.recordRouteOutcome(final.routeDecisionId, outcome, final.costUsd);
-  }
-  await Promise.all([emitDoraCompletionEvent(final, env), recordPostRunLesson(final, env.ports)]);
+  await recordRouteResult(final, env.ports);
+  await Promise.all([
+    emitDoraCompletionEvent(final, env.startedAt, env.ports),
+    recordPostRunLesson(final, env.ports),
+  ]);
   if (final.status === "complete") {
     await runPostCompletionCleanup(
       env.repoRoot,

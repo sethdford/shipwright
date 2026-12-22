@@ -12,7 +12,7 @@ option, it documents every option it reads, and it gives no verdict without inpu
 (`tools/assurance/*.test.ts`). "Proved rules" marks commands that use the decisions proved in Lean
 ([ADR-0046](../adr/README.md)).
 
-**29 of 142 commands and 28 of 39 shared areas meet the bar.**
+**30 of 142 commands and 28 of 39 shared areas meet the bar.**
 
 ## Commands
 
@@ -44,7 +44,7 @@ option, it documents every option it reads, and it gives no verdict without inpu
 | `context` | yes | 96% | 0 | |
 | `contract` | no | 70.4% | 2 | |
 | `cost` | no | 67.9% | 0 | |
-| `daemon` | no | 94.2% | 4 | yes |
+| `daemon` | no | 94.7% | 4 | yes |
 | `dashboard` | yes | 83% | 0 | |
 | `data` | no | 51.6% | 0 | |
 | `db` | no | 33.7% | 0 | |
@@ -55,7 +55,7 @@ option, it documents every option it reads, and it gives no verdict without inpu
 | `diff-verify` | yes | 83% | 0 | |
 | `discovery` | no | 34.6% | 0 | |
 | `docs` | no | 24.8% | 0 | |
-| `doctor` | no | 81.5% | 3 | |
+| `doctor` | no | 81.3% | 3 | |
 | `dora` | yes | 97.4% | 0 | |
 | `enclave` | no | 79% | 1 | |
 | `env` | yes | 94.3% | 0 | |
@@ -88,7 +88,7 @@ option, it documents every option it reads, and it gives no verdict without inpu
 | `lead` | no | 72.8% | 1 | |
 | `ledger` | yes | 81.7% | 0 | |
 | `logs` | no | 93.7% | 1 | |
-| `loop` | no | 94% | 1 | |
+| `loop` | no | 94.2% | 1 | |
 | `mcp-server` | no | 95.1% | 7 | yes |
 | `memory` | no | 85% | 2 | |
 | `merge-train` | no | 77% | 0 | |
@@ -105,14 +105,14 @@ option, it documents every option it reads, and it gives no verdict without inpu
 | `pause` | no | 100% | 1 | |
 | `paused` | no | 100% | 1 | |
 | `pcc` | no | 64.3% | 1 | yes |
-| `pipeline` | no | 95.3% | 10 | yes |
+| `pipeline` | no | 95.6% | 10 | yes |
 | `pipeline-composer` | no | 66.4% | 0 | |
 | `pm` | no | 53.2% | 0 | |
 | `pr` | yes | 83.5% | 0 | |
 | `predict` | no | 50.2% | 0 | |
 | `prep` | no | 29.2% | 0 | |
 | `progress` | yes | 97% | 0 | |
-| `proof` | no | 93.4% | 1 | |
+| `proof` | yes | 93.4% | 0 | |
 | `protocol` | no | 63.1% | 0 | |
 | `prove` | no | 64.1% | 5 | |
 | `ps` | yes | 99.4% | 0 | |
@@ -169,7 +169,7 @@ option, it documents every option it reads, and it gives no verdict without inpu
 | `src/adapters/a2a` | yes | 85.3% | 0 |
 | `src/adapters/agent` | yes | 92.8% | 0 |
 | `src/adapters/bench` | yes | 88.6% | 0 |
-| `src/adapters/delivery` | no | 63.1% | 3 |
+| `src/adapters/delivery` | no | 66% | 3 |
 | `src/adapters/durability` | yes | 88.2% | 0 |
 | `src/adapters/env` | yes | 90.2% | 0 |
 | `src/adapters/eval` | yes | 86% | 0 |
@@ -183,7 +183,7 @@ option, it documents every option it reads, and it gives no verdict without inpu
 | `src/adapters/process` | yes | 93.9% | 0 |
 | `src/adapters/proof` | yes | 81.5% | 0 |
 | `src/adapters/quality` | no | 35.4% | 1 |
-| `src/adapters/state` | no | 66.9% | 1 |
+| `src/adapters/state` | no | 68.5% | 1 |
 | `src/adapters/store` | yes | 92% | 0 |
 | `src/adapters/teams` | no | 21.8% | 0 |
 | `src/adapters/tmux` | yes | 100% | 0 |
@@ -201,6 +201,6 @@ option, it documents every option it reads, and it gives no verdict without inpu
 | `src/contexts/platform` | yes | 100% | 0 |
 | `src/contexts/quality` | yes | 91.9% | 0 |
 | `src/contexts/teams` | yes | 100% | 0 |
-| `src/main.ts` | yes | 80.9% | 0 |
+| `src/main.ts` | yes | 80.5% | 0 |
 | `src/shared/kernel` | yes | 100% | 0 |
 | `src/shutdown.ts` | yes | 96.3% | 0 |
