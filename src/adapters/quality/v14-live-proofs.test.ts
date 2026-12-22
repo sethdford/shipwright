@@ -76,7 +76,7 @@ describe("v14.0 live proofs — Pillar 1 Rust CIC dependent-type kernel", () => 
     }
   });
 
-  test("real Lean 4 kernel compiles & proves all 20 ShipwrightKernel TCB theorems with 0 sorryAx", async () => {
+  test("real Lean 4 kernel proves the theorems about production code and the ShipwrightKernel models with 0 sorryAx", async () => {
     const env = createTestEnv();
     try {
       const runner = new BunProcessRunner();
@@ -88,9 +88,12 @@ describe("v14.0 live proofs — Pillar 1 Rust CIC dependent-type kernel", () => 
       const oleanDir = join(env.root, "olean");
       const modDir = join(oleanDir, "ShipwrightKernel");
       await runner.run({ argv: ["mkdir", "-p", modDir], timeoutMs: 5_000 });
-      for (const mod of ["FenceToken", "IfcLattice", "DroTailCvar", "LratSoundness"]) {
+      const models = ["FenceToken", "IfcLattice", "DroTailCvar", "LratSoundness"];
+      for (const mod of ["Core", "CoreTheorems", ...models]) {
         const res = await runner.run({
           argv: [
+            "env",
+            `LEAN_PATH=${oleanDir}`,
             "lean",
             "-o",
             join(modDir, `${mod}.olean`),
@@ -113,6 +116,7 @@ describe("v14.0 live proofs — Pillar 1 Rust CIC dependent-type kernel", () => 
       expect(verify.exitCode).toBe(0);
       expect(verify.stdout).not.toContain("sorryAx");
       expect(verify.stdout).not.toContain("Lean.ofReduceBool");
+      expect(verify.stdout).toContain("CoreTheorems.superseded_worker_is_always_refused");
       expect(verify.stdout).toContain("ShipwrightKernel.FenceToken.stale_fence_always_rejected");
       expect(verify.stdout).toContain("ShipwrightKernel.IfcLattice.non_interference");
       expect(verify.stdout).toContain(

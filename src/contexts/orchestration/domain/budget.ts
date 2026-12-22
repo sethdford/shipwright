@@ -1,6 +1,8 @@
 // Pre-dispatch budget guard (spec §6.2). Same arithmetic as scripts/sw-cost.sh: today is the UTC
 // calendar day, and a cap of 0 or a disabled budget means unlimited.
 
+import { budgetAllows } from "../../../shared/kernel/verified-core";
+
 export interface CostEntry {
   readonly costUsd: number;
   readonly atEpochS: number;
@@ -37,6 +39,12 @@ export function utcDayStartEpochS(nowMs: number): number {
   return Date.UTC(d.getUTCFullYear(), d.getUTCMonth(), d.getUTCDate()) / 1000;
 }
 
+/** Whole millionths of a dollar, so that sums and comparisons are exact. NaN blocks the dispatch. */
+function toMicros(amountUsd: number): number {
+  const micros = Math.round(amountUsd * 1_000_000);
+  return Number.isSafeInteger(micros) ? micros : Number.NaN;
+}
+
 /**
  * The rule shared with `sw-cost.sh check-budget` and the daemon: something must be left
  * (spend below the cap, the daemon's `remaining <= 0` block) and the estimate must fit
@@ -58,20 +66,14 @@ export function evaluateBudget(
   // A full ledger whose oldest kept entry is already today has dropped older entries of today,
   // so the total is only a lower bound: block rather than guess.
   const oldest = entries.reduce((m, e) => Math.min(m, e.atEpochS), Number.POSITIVE_INFINITY);
-  if (entries.length >= LEDGER_CAPACITY && oldest >= since) {
-    return {
-      allowed: false,
-      limitUsd: budget.limitUsd,
-      spentTodayUsd,
-      remainingUsd: budget.limitUsd - spentTodayUsd,
-      truncated: true,
-    };
-  }
+  const truncated = entries.length >= LEDGER_CAPACITY && oldest >= since;
+  const [spent, estimate, cap] = [spentTodayUsd, estimateUsd, budget.limitUsd].map(toMicros);
   return {
-    allowed: spentTodayUsd < budget.limitUsd && spentTodayUsd + estimateUsd <= budget.limitUsd,
+    allowed: budgetAllows(!truncated, spent as number, estimate as number, cap as number),
     limitUsd: budget.limitUsd,
     spentTodayUsd,
     remainingUsd: budget.limitUsd - spentTodayUsd,
+    ...(truncated ? { truncated: true as const } : {}),
   };
 }
 

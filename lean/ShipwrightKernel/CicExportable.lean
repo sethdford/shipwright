@@ -1,5 +1,9 @@
 /-
-  Shipwright v15.0 Pillar 1 (ADR-0040): Pure-CIC Closed-Loop Exportable TCB Theorems.
+  Shipwright v15.0 Pillar 1 (ADR-0040): Test vectors for the proof checker, not safety proofs.
+
+  These statements are logical identities such as `P → P`. They say nothing about Shipwright: their
+  job is to give the Rust checker real Lean terms (lambdas, universes, let, definitions) to re-check.
+  The theorems about the code are in `CoreTheorems.lean` (ADR-0046).
 
   Every theorem in this module is 100% constructive (zero axioms, zero Prelude inductives)
   so Lean 4.37.1 (`--trust=0`) compiles it to `.olean`, `ExportCic.lean` extracts its exact

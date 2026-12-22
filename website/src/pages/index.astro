@@ -352,14 +352,14 @@ const fleet = [
             <div>
               <h3>Proved</h3>
               <dl>
-                <div><dt>Models of the core safety rules</dt><dd>Lean 4 checks theorems about them on every change: only one worker can hold a job, and secrets can’t flow to public places.</dd></div>
+                <div><dt>The safety rules that Shipwright runs</dt><dd>Lean 4 checks theorems about the shipped code on every change: a worker that lost its job can’t write to it, and no run starts once the day’s budget is spent.</dd></div>
                 <div><dt>The answers at the wheel</dt><dd>Z3 works each one out for the file you give it. If Z3 isn’t installed, the infrastructure check fails instead of guessing.</dd></div>
               </dl>
             </div>
             <div>
               <h3>Not yet</h3>
               <dl>
-                <div><dt>Shipwright’s own code</dt><dd>The theorems are about models of the rules. Nothing ties them to the TypeScript that runs.</dd></div>
+                <div><dt>The rest of Shipwright’s code</dt><dd>The theorems cover the rules that decide, not the code around them. That code is tested.</dd></div>
                 <div><dt>Rules nobody wrote down</dt><dd>Each check knows a short list. The migration check, for one, lets a TRUNCATE through.</dd></div>
                 <div><dt>Hands-off production</dt><dd>The production check plans a fix and tests it against limits. It doesn’t touch your cluster.</dd></div>
                 <div><dt>Benchmark numbers</dt><dd>We haven’t published a comparison with plain Claude Code. The harness for it is in the repository.</dd></div>

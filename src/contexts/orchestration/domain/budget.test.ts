@@ -63,3 +63,15 @@ test("truncation does not matter without a cap", () => {
   const entries = Array.from({ length: 1000 }, () => spent(0.01, TODAY));
   expect(evaluateBudget(null, entries, NOW).allowed).toBe(true);
 });
+
+test("an amount that is not a number blocks the dispatch", () => {
+  expect(evaluateBudget({ limitUsd: 10 }, [spent(Number.NaN, TODAY)], NOW).allowed).toBe(false);
+  expect(evaluateBudget({ limitUsd: 10 }, [], NOW, Number.NaN).allowed).toBe(false);
+  expect(evaluateBudget({ limitUsd: Number.NaN }, [], NOW).allowed).toBe(false);
+});
+
+test("sums that land exactly on the cap are allowed despite binary fractions", () => {
+  const entries = [spent(0.1, TODAY), spent(0.1, TODAY)];
+  expect(evaluateBudget({ limitUsd: 0.3 }, entries, NOW, 0.1).allowed).toBe(true);
+  expect(evaluateBudget({ limitUsd: 0.3 }, entries, NOW, 0.100001).allowed).toBe(false);
+});

@@ -1,7 +1,8 @@
 /-!
 Shipwright v14.0 Pillar 2 (ADR-0039): Machine-Checked Lean 4 Formalization of
 Durability Lease Fence-Token Monotonicity & Single-Writer Exclusivity.
-Zero `sorry`, zero extra axioms.
+Zero `sorry`, zero extra axioms. This is a model written by hand. For theorems about the production
+rule `leaseIsLive`, see `CoreTheorems.lean` (ADR-0046).
 -/
 
 namespace ShipwrightKernel.FenceToken

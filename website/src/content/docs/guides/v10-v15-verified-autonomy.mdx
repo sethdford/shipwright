@@ -37,7 +37,7 @@ Design: [ADR-0039](https://github.com/sethdford/shipwright/blob/main/docs/adr/00
 
 | Command | What it checks | Needs |
 | --- | --- | --- |
-| `shipwright prove lean` | 25 Lean 4 theorems about the trusted kernel, with no `sorry` and no custom axioms | Lean 4 |
+| `shipwright prove lean` | 59 Lean 4 theorems, 34 of them about the safety rules that production calls, with no `sorry` and no custom axioms | Lean 4 |
 | `shipwright prove bitvec` | Overflow, truncation and shift bugs in 32- and 64-bit arithmetic | Z3 |
 | `shipwright prove binary` | A compiled ELF64 binary: PIE, RELRO, no executable stack, no forbidden imports or raw system calls | Rust |
 | `shipwright prove tcb` | The Rust kernel, after a binary audit and inside the sandbox | Rust, Linux x86-64 |

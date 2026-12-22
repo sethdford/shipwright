@@ -10,6 +10,7 @@ import type {
   WorkQueue,
 } from "../../../shared/kernel/durability";
 import { err, ok, type Result } from "../../../shared/kernel/result";
+import { leaseIsFree, leaseIsLive, nextEpoch } from "../../../shared/kernel/verified-core";
 import { asDurabilityError, runImmediate } from "./schema";
 
 type R<T> = Promise<Result<T, DurabilityError>>;
@@ -46,7 +47,7 @@ export function requireLiveFence(
     )
     .get(fence.workId);
   if (!row) return fail("not_found", `no work item ${fence.workId}`);
-  if (row.outcome !== null || row.epoch !== fence.epoch || row.expires_at <= nowMs) {
+  if (!leaseIsLive(row.outcome !== null, row.epoch, fence.epoch, row.expires_at, nowMs)) {
     return fail("stale_fence", `epoch ${fence.epoch} is not the live lease on ${fence.workId}`);
   }
   return ok(row);
@@ -104,23 +105,24 @@ export class SqliteWorkQueue implements WorkQueue {
         if ((count ?? 0) >= limits.maxActive) return ok(null);
       }
       const row = this.db
-        .query<WorkRow, [string, number, number]>(
-          `SELECT seq, id, run_id, worker_id, epoch, expires_at, outcome, payload
+        .query<WorkRow & { not_before: number }, [string, number, number]>(
+          `SELECT seq, id, run_id, worker_id, epoch, expires_at, outcome, payload, not_before
            FROM work_items
            WHERE pool = ? AND outcome IS NULL AND not_before <= ? AND expires_at <= ?
            ORDER BY seq ASC LIMIT 1`,
         )
         .get(pool, t, t);
       if (!row) return ok(null);
-      const nextEpoch = row.epoch + 1;
+      if (!leaseIsFree(row.outcome !== null, row.not_before, row.expires_at, t)) return ok(null);
+      const epoch = nextEpoch(row.epoch);
       const expiresAt = t + leaseMs;
       this.db.run("UPDATE work_items SET epoch = ?, worker_id = ?, expires_at = ? WHERE seq = ?", [
-        nextEpoch,
+        epoch,
         workerId,
         expiresAt,
         row.seq,
       ]);
-      return ok(leaseOf(row, nextEpoch, workerId, expiresAt));
+      return ok(leaseOf(row, epoch, workerId, expiresAt));
     });
   }
 

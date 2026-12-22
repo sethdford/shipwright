@@ -1,8 +1,11 @@
 /**
  * Shipwright v7.0 Pillar 5 — Proof-Carrying Change (PCC) Merge Kernel.
- * Trusted Computing Base (TCB): strictly < 250 LOC, zero imports, pure F1 logic.
+ * Trusted Computing Base (TCB): strictly < 250 LOC, pure F1 logic. The verdict comes from the proved
+ * functions in `verified-core.ts` (ADR-0046), which is its only import.
  * Mechanically verifies all 8 independent proof gates before authorizing zero-human-review merge.
  */
+
+import { patchGuardGate, pccAllowsMerge, proofGate } from "../../../shared/kernel/verified-core";
 
 export const PCC_KERNEL_MAX_LOC = 250;
 
@@ -123,19 +126,15 @@ function evaluateCoreGates(b: PccBundle, p: PccPolicy): readonly PccGateResult[]
     b.spec.satisfiable &&
     b.spec.specLockPassed &&
     b.spec.requirementCount > 0;
-  const g2 =
-    b.formalProof.provedCount >= p.minProvedTheorems &&
-    b.formalProof.counterexamples === 0 &&
-    b.formalProof.vacuousCount === 0;
+  const f = b.formalProof;
+  const g2 = proofGate(f.provedCount, p.minProvedTheorems, f.counterexamples, f.vacuousCount);
   const g3 =
     b.satisfix.coveragePct === 100 &&
     b.satisfix.unboundCount === 0 &&
     b.satisfix.failedCount === 0 &&
     b.satisfix.satisficingSignals === 0;
-  const g4 =
-    b.patchGuard.exploitsFound === 0 &&
-    b.patchGuard.shallowBypassesFound === 0 &&
-    b.patchGuard.cvesChecked >= p.minCvesChecked;
+  const { exploitsFound, shallowBypassesFound, cvesChecked } = b.patchGuard;
+  const g4 = patchGuardGate(exploitsFound, shallowBypassesFound, cvesChecked, p.minCvesChecked);
   return [
     gate("G1_FORMAL_SPEC", g1, `digest=${b.spec.digest || "none"} sat=${b.spec.satisfiable}`),
     gate(
@@ -200,19 +199,29 @@ export function verifyProofCarryingChange(
   const gates = [...evaluateCoreGates(bundle, policy), ...evaluateRuntimeGates(bundle, policy)];
   const failedGates = gates.filter((g) => !g.passed).map((g) => g.id);
   const onlyExceptionFailed = failedGates.length === 1 && failedGates[0] === "G7_REVIEW_EXCEPTION";
-  const verdict: PccVerdict =
-    failedGates.length === 0
-      ? "ALLOW_ZERO_HUMAN_MERGE"
-      : onlyExceptionFailed
-        ? "REQUIRE_HUMAN_EXCEPTION"
-        : "REJECT_PROOF_FAILED";
+  const passed = (id: PccGateId) => gates.some((g) => g.id === id && g.passed);
+  const allowed = pccAllowsMerge(
+    passed("G1_FORMAL_SPEC"),
+    passed("G2_Z3_PROOFS"),
+    passed("G3_SATISFIX_100"),
+    passed("G4_PATCHGUARD_CVE"),
+    passed("G5_SHADOW_TWIN"),
+    passed("G6_MUTATION_KILL"),
+    passed("G7_REVIEW_EXCEPTION"),
+    passed("G8_SIGNED_RECEIPT"),
+  );
+  const verdict: PccVerdict = allowed
+    ? "ALLOW_ZERO_HUMAN_MERGE"
+    : onlyExceptionFailed
+      ? "REQUIRE_HUMAN_EXCEPTION"
+      : "REJECT_PROOF_FAILED";
   const bundleDigest = fnv1aHex(
     `${bundle.commitSha}:${bundle.spec.digest}:${bundle.attestation.receiptSha256}:${gates.map((g) => `${g.id}=${g.passed ? 1 : 0}`).join(",")}`,
   );
   return {
     schema: 1,
     verdict,
-    allowZeroHumanMerge: verdict === "ALLOW_ZERO_HUMAN_MERGE",
+    allowZeroHumanMerge: allowed,
     commitSha: bundle.commitSha,
     passedCount: gates.length - failedGates.length,
     totalGates: gates.length,

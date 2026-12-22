@@ -59,6 +59,7 @@ what agents are told, so do it in its own reviewed PR.
 | [0043](0043-v18-inductive-zk-enclave-autopilot.md) | Shipwright v18.0 Unbounded k-Induction + Lean 4, Rust 255-bit Arithmetic ZK (`zk-prover-rs`), RFC 6962 + Hardware Enclave Quotes, Assume-Guarantee Compose, ddmin Chaos Synthesizer & Closed-Loop Proof-Carrying Autopilot (36 MCP Tools, 43-Stage Demo) | accepted | Platform |
 | [0044](0044-trusted-receipt-seals.md) | Receipts are verified against a trusted key: Ed25519 + ML-DSA-65 seals, Sigstore identity from the certificate, only real evidence is sealed | accepted | Security |
 | [0045](0045-no-pass-without-evidence.md) | A check that checked nothing does not pass: sample data only under `demo`, destructive commands stop the PR, missing proof is reported | accepted | Verification |
+| [0046](0046-proofs-about-the-shipped-code.md) | Proofs are about the code that runs: Lean and Z3 definitions generated from the safety rules that production calls | accepted | Verification |
 
 ## How the records fit together
 
@@ -136,7 +137,8 @@ invariants are proved in Lean 4 and checked again by small Rust programs, down t
 and a `seccomp-bpf` sandbox (0039). v15 feeds compiled Lean proofs to the Rust checker and binds the
 results into one receipt (0040). These run as commands, not as pipeline stages. Every receipt is
 sealed with a key that the verifier already trusts (0044). A check that was given nothing to check says
-so and does not pass (0045).
+so and does not pass (0045). The safety rules that production calls live in one file, and the Lean and Z3
+proofs are generated from it (0046).
 
 ## Format
 

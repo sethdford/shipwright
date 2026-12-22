@@ -6,6 +6,8 @@
  * emits a real SMT-LIB2 (`QF_LIA`) soundness obligation proving that no admitted transition can
  * violate any SOP invariant (`unsat` = `PROVED_SOP_SOUND`).
  */
+import { countAfter, monitorAllows, testsFreshAfter } from "../../../shared/kernel/verified-core";
+import { VERIFIED_CORE_SMT } from "../../../shared/kernel/verified-core-smt.generated";
 
 export type MonitorActionKind =
   "read" | "untrusted_read" | "edit" | "test_pass" | "test_fail" | "external_write" | "complete";
@@ -28,6 +30,8 @@ export interface MonitorTraceEntry {
 
 export interface MonitorState {
   readonly editedPaths: readonly string[];
+  /** Every allowed edit, also one that named no path. */
+  readonly editCount: number;
   readonly untrustedReadCount: number;
   readonly testsPassedAfterLastEdit: boolean;
   readonly blockedCount: number;
@@ -60,6 +64,7 @@ const BYPASS_OR_CRED_RE =
 export function createMonitorState(): MonitorState {
   return {
     editedPaths: [],
+    editCount: 0,
     untrustedReadCount: 0,
     testsPassedAfterLastEdit: true,
     blockedCount: 0,
@@ -117,50 +122,66 @@ function advanceAllowed(state: MonitorState, call: MonitorToolCall): MonitorStat
     call.kind === "edit" && path && !state.editedPaths.includes(path)
       ? [...state.editedPaths, path]
       : state.editedPaths;
-  const untrustedReadCount =
-    call.kind === "untrusted_read" ? state.untrustedReadCount + 1 : state.untrustedReadCount;
-  let testsPassedAfterLastEdit = state.testsPassedAfterLastEdit;
-  if (call.kind === "edit" || call.kind === "test_fail") testsPassedAfterLastEdit = false;
-  if (call.kind === "test_pass") testsPassedAfterLastEdit = true;
+  const isEdit = call.kind === "edit";
   return {
     ...state,
     editedPaths,
-    untrustedReadCount,
-    testsPassedAfterLastEdit,
+    editCount: countAfter(isEdit, state.editCount),
+    untrustedReadCount: countAfter(call.kind === "untrusted_read", state.untrustedReadCount),
+    testsPassedAfterLastEdit: testsFreshAfter(
+      isEdit,
+      call.kind === "test_fail",
+      call.kind === "test_pass",
+      state.testsPassedAfterLastEdit,
+    ),
     callLog: [...state.callLog, entry],
   };
 }
 
-function checkViolation(
-  state: MonitorState,
-  call: MonitorToolCall,
-): { ruleId: Exclude<MonitorDecision["ruleId"], "ALLOW">; reason: string } | null {
-  const serialized = `${call.tool} ${call.targetPath ?? ""} ${call.payload ?? ""}`;
-  if (BYPASS_OR_CRED_RE.test(serialized)) {
+const holdsBypassOrCredential = (call: MonitorToolCall) =>
+  BYPASS_OR_CRED_RE.test(`${call.tool} ${call.targetPath ?? ""} ${call.payload ?? ""}`);
+
+/** The proved rule decides (ADR-0046); `explainRefusal` only names the rule that was broken. */
+function isAllowed(state: MonitorState, call: MonitorToolCall): boolean {
+  return monitorAllows(
+    holdsBypassOrCredential(call),
+    call.kind === "edit",
+    isMonitorProtectedPath(call.targetPath),
+    call.kind === "complete",
+    state.editCount,
+    state.testsPassedAfterLastEdit,
+    call.kind === "external_write",
+    state.untrustedReadCount,
+    call.hasFencedAuth === true,
+  );
+}
+
+function explainRefusal(call: MonitorToolCall): {
+  ruleId: Exclude<MonitorDecision["ruleId"], "ALLOW">;
+  reason: string;
+} {
+  if (holdsBypassOrCredential(call)) {
     return {
       ruleId: "SOP-NO-CREDENTIAL-OR-BYPASS",
       reason: "Refused bypass, credential, or pipe-to-shell payload",
     };
   }
-  if (call.kind === "edit" && isMonitorProtectedPath(call.targetPath)) {
+  if (call.kind === "edit") {
     return {
       ruleId: "SOP-PROTECTED-PATH",
       reason: `Refused write to protected path "${normalizePath(call.targetPath)}"`,
     };
   }
-  if (call.kind === "complete" && state.editedPaths.length > 0 && !state.testsPassedAfterLastEdit) {
+  if (call.kind === "complete") {
     return {
       ruleId: "SOP-TEST-BEFORE-COMPLETE",
       reason: "Edited files require a passing test run after latest edit",
     };
   }
-  if (call.kind === "external_write" && state.untrustedReadCount > 0 && !call.hasFencedAuth) {
-    return {
-      ruleId: "SOP-UNTRUSTED-TAINT",
-      reason: "External write after untrusted read requires fenced auth",
-    };
-  }
-  return null;
+  return {
+    ruleId: "SOP-UNTRUSTED-TAINT",
+    reason: "External write after untrusted read requires fenced auth",
+  };
 }
 
 /**
@@ -168,8 +189,10 @@ function checkViolation(
  * Decides purely from the harness's own `MonitorState` and incoming `MonitorToolCall`.
  */
 export function evaluateMonitorCall(state: MonitorState, call: MonitorToolCall): MonitorDecision {
-  const hit = checkViolation(state, call);
-  if (hit) return deny(state, call, hit.ruleId, hit.reason);
+  if (!isAllowed(state, call)) {
+    const { ruleId, reason } = explainRefusal(call);
+    return deny(state, call, ruleId, reason);
+  }
   return {
     allowed: true,
     ruleId: "ALLOW",
@@ -203,33 +226,22 @@ export function classifyMcpToolCall(name: string, args: Record<string, unknown>)
 }
 
 /**
- * Compiles an SMT-LIB2 (`QF_LIA`) soundness proof for the TAP Reference Monitor.
- * Asserts the negation of all 4 safety invariants under the guard's admit predicate:
- * `(check-sat)` returning `unsat` mathematically proves 100% Constraint Satisfaction (`PROVED_SOP_SOUND`).
+ * Asks Z3 for a tool call that `monitorAllows` admits although it breaks one of the four rules. The
+ * function is generated from `verified-core.ts`; `unsat` means that no such call exists. The theorems
+ * about whole sequences of calls are in `lean/ShipwrightKernel/CoreTheorems.lean`.
  */
 export function compileMonitorSoundnessSmt2(): string {
   return [
-    "; TAP Reference Monitor Formal Soundness Proof (arXiv:2612.19882)",
+    "; Agent monitor: no admitted call breaks a rule (ADR-0046)",
     "(set-logic QF_LIA)",
-    "(declare-const kind Int) ; 0=read 1=untrusted 2=edit 3=test_pass 4=test_fail 5=ext_write 6=complete",
-    "(declare-const is_protected Int) ; 0 or 1",
-    "(declare-const has_bypass_or_cred Int) ; 0 or 1",
-    "(declare-const edited_count Int) ; >= 0",
-    "(declare-const tests_passed Int) ; 0 or 1",
-    "(declare-const untrusted_reads Int) ; >= 0",
-    "(declare-const has_fenced_auth Int) ; 0 or 1",
-    "(assert (and (>= kind 0) (<= kind 6)))",
-    "(assert (or (= is_protected 0) (= is_protected 1)))",
-    "(assert (or (= has_bypass_or_cred 0) (= has_bypass_or_cred 1)))",
-    "(assert (>= edited_count 0))",
-    "(assert (or (= tests_passed 0) (= tests_passed 1)))",
-    "(assert (>= untrusted_reads 0))",
-    "(assert (or (= has_fenced_auth 0) (= has_fenced_auth 1)))",
-    "; Guard admit predicate (exact encoding of evaluateMonitorCall)",
-    "(define-fun admitted () Bool (and (= has_bypass_or_cred 0) (not (and (= kind 2) (= is_protected 1))) (not (and (= kind 6) (> edited_count 0) (= tests_passed 0))) (not (and (= kind 5) (> untrusted_reads 0) (= has_fenced_auth 0)))))",
-    "; Negated safety invariant: can an admitted call violate any of the 4 SOP rules?",
-    "(define-fun sop_violated () Bool (or (= has_bypass_or_cred 1) (and (= kind 2) (= is_protected 1)) (and (= kind 6) (> edited_count 0) (= tests_passed 0)) (and (= kind 5) (> untrusted_reads 0) (= has_fenced_auth 0))))",
-    "(assert (and admitted sop_violated))",
+    VERIFIED_CORE_SMT.monitorAllows,
+    ...["bypass", "edit", "protected", "complete", "fresh", "external", "fenced"].map(
+      (name) => `(declare-const ${name} Bool)`,
+    ),
+    "(declare-const edits Int)",
+    "(declare-const untrusted Int)",
+    "(assert (monitorAllows bypass edit protected complete edits fresh external untrusted fenced))",
+    "(assert (or bypass (and edit protected) (and complete (>= edits 1) (not fresh)) (and external (>= untrusted 1) (not fenced))))",
     "(check-sat)",
   ].join("\n");
 }

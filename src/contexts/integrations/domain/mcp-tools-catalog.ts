@@ -176,7 +176,7 @@ export const SHIPWRIGHT_MCP_TOOLS: readonly McpToolSpec[] = [
         linesChanged: { type: "number" },
         signed: { type: "boolean" },
       },
-      ["files"],
+      ["files", "linesChanged"],
     ),
   },
   {

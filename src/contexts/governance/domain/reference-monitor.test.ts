@@ -104,4 +104,11 @@ describe("TAP Formally Verified Tool-Call Reference Monitor (arXiv:2612.19882)",
     expect(classifyMcpToolCall("shipwright_pr_create", { path: "a" }).kind).toBe("external_write");
     expect(compileMonitorSoundnessSmt2()).toContain("(check-sat)");
   });
+
+  test("an edit that names no path still needs a test run before completion", () => {
+    const edited = evaluateMonitorCall(createMonitorState(), { tool: "patch", kind: "edit" });
+    expect(edited.allowed).toBe(true);
+    const done = evaluateMonitorCall(edited.nextState, { tool: "finish", kind: "complete" });
+    expect(done.ruleId).toBe("SOP-TEST-BEFORE-COMPLETE");
+  });
 });
