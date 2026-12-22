@@ -35,19 +35,15 @@ function parseStrictNum(raw: string | undefined, fallback: number, name: string)
   return Number.isFinite(n) ? n : `Flag ${name} must be a finite number (got '${raw}').`;
 }
 
-function parseStrictNumList(
-  raw: string | undefined,
-  fallback: readonly number[],
-): readonly number[] | string {
-  if (raw === undefined) return fallback;
-  if (raw.trim().length === 0) return "Flag --samples cannot be empty.";
+function parseStrictNumList(raw: string, name: string): readonly number[] | string {
+  if (raw.trim().length === 0) return `Flag ${name} cannot be empty.`;
   const parts = raw.split(",");
   const nums: number[] = [];
   for (const part of parts) {
     const t = part.trim();
-    if (t.length === 0) return `Empty sample entry in --samples '${raw}'.`;
+    if (t.length === 0) return `Empty entry in ${name} '${raw}'.`;
     const n = Number(t);
-    if (!Number.isFinite(n)) return `Non-numeric sample '${t}' in --samples.`;
+    if (!Number.isFinite(n)) return `Non-numeric entry '${t}' in ${name}.`;
     nums.push(n);
   }
   return nums;
@@ -101,8 +97,20 @@ async function bumpV13DroTelemetry(
 }
 
 function parseDroCliParams(args: readonly string[]) {
-  const latencies = parseStrictNumList(flagVal(args, "--samples"), DEMO_LATENCIES_MS);
+  const demo = args.includes("--demo");
+  const rawSamples = flagVal(args, "--samples");
+  const rawCosts = flagVal(args, "--costs");
+  if (rawSamples === undefined && !demo) return "pass --samples N,N,... or --demo.";
+  const latencies =
+    rawSamples === undefined ? DEMO_LATENCIES_MS : parseStrictNumList(rawSamples, "--samples");
   if (typeof latencies === "string") return latencies;
+  const costs =
+    rawCosts === undefined
+      ? demo && rawSamples === undefined
+        ? DEMO_COSTS_USD
+        : null
+      : parseStrictNumList(rawCosts, "--costs");
+  if (typeof costs === "string") return costs;
   const limitMs = parseStrictNum(flagVal(args, "--limit"), 250, "--limit");
   if (typeof limitMs === "string") return limitMs;
   const alpha = parseStrictNum(flagVal(args, "--alpha"), 0.2, "--alpha");
@@ -113,7 +121,7 @@ function parseDroCliParams(args: readonly string[]) {
   if (typeof driftDelta === "string") return driftDelta;
   const budgetUsd = parseStrictNum(flagVal(args, "--budget"), 2.5, "--budget");
   if (typeof budgetUsd === "string") return budgetUsd;
-  return { latencies, limitMs, alpha, epsilon, driftDelta, budgetUsd };
+  return { latencies, costs, limitMs, alpha, epsilon, driftDelta, budgetUsd };
 }
 
 export async function runCanaryDro(
@@ -132,12 +140,15 @@ export async function runCanaryDro(
     alpha: params.alpha,
     epsilon: params.epsilon,
   });
-  const bats = evaluateDroBatsBudget({
-    historicalCostsUsd: DEMO_COSTS_USD,
-    remainingBudgetUsd: params.budgetUsd,
-    alpha: params.alpha,
-    epsilon: 0.05,
-  });
+  // Without --costs there is no spending history, so the budget is reported as not checked.
+  const bats = params.costs
+    ? evaluateDroBatsBudget({
+        historicalCostsUsd: params.costs,
+        remainingBudgetUsd: params.budgetUsd,
+        alpha: params.alpha,
+        epsilon: 0.05,
+      })
+    : { decision: "NOT_RUN" as const };
   const smt2 = compileDroDriftSmt2(canary.droTailLatencyMs, params.limitMs, params.driftDelta);
   const z3Drift = await runZ3DriftCert(ws, smt2);
   const passed =

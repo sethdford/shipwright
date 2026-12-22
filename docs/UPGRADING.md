@@ -51,7 +51,7 @@ shipwright demo
 - `shipwright exception check --base main` — classifies diffs for `zero_human_review` vs. `human_exception_required` (specs, verification kernel, irreversible boundaries).
 - `shipwright shadow mine | replay | compare` — mines runtime invariants and proves zero unintended behavioral drift against baseline traffic.
 - `shipwright pcc init | verify --bundle <bundle.json>` — evaluates all 8 proof gates in the `< 250`-LOC PCC merge kernel (`ALLOW_ZERO_HUMAN_MERGE` / `REQUIRE_HUMAN_EXCEPTION` / `REJECT_PROOF_FAILED`).
-- `shipwright canary evaluate --stage <1|10|50|100> --error-pct <n> --p99-ms <n>` — SLO-gated progressive rollout that compiles breaches into permanent `@smt-invariant`s.
+- `shipwright canary evaluate --stage <1|10|50|100> --error-pct <n> --p99-ms <n> --samples <n>` — SLO-gated progressive rollout that compiles breaches into permanent `@smt-invariant`s.
 - `GET /api/frontier/v7` — live v7.0 Zero-Human-Review Readiness scorecard (`6` pillars, `6/6` Z3 theorems, `8` PCC gates).
 - `POST /api/webhook/github` — HMAC-SHA256 verified event-driven GitHub webhook → durable `WorkQueue` intake.
 

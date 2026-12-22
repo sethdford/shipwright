@@ -14,7 +14,7 @@ const HELP_TEXT = [
   "shipwright escalate — Risk-Calibrated Dim-Factory Escalation & 30s Decision Brief",
   "",
   "USAGE",
-  "  shipwright escalate assess [--title STR] [--files N] [--lines N] [--protected]",
+  "  shipwright escalate assess --files N --lines N [--title STR] [--protected]",
   "                             [--ambiguity STR]... [--formal] [--twin] [--signed] [--unsafe] [--json]",
   "  shipwright escalate brief  (alias for assess)",
   "",
@@ -29,14 +29,14 @@ function parseInput(args: readonly string[]): {
   readonly json: boolean;
 } {
   let title = "Autonomous change";
-  let filesChanged = 2;
-  let linesChanged = 40;
+  let filesChanged = Number.NaN;
+  let linesChanged = Number.NaN;
   const openAmbiguities: string[] = [];
   for (let i = 0; i < args.length; i++) {
     const a = args[i];
     if (a === "--title" && args[i + 1]) title = args[++i] ?? title;
-    else if (a === "--files" && args[i + 1]) filesChanged = Number(args[++i]) || 0;
-    else if (a === "--lines" && args[i + 1]) linesChanged = Number(args[++i]) || 0;
+    else if (a === "--files" && args[i + 1]) filesChanged = Number(args[++i]);
+    else if (a === "--lines" && args[i + 1]) linesChanged = Number(args[++i]);
     else if (a === "--ambiguity" && args[i + 1]) openAmbiguities.push(args[++i] ?? "");
   }
   return {
@@ -66,6 +66,10 @@ export async function runEscalate(args: readonly string[], io: EscalateIO): Prom
     return 1;
   }
   const { input, json } = parseInput(args.slice(1));
+  if (!Number.isFinite(input.filesChanged) || !Number.isFinite(input.linesChanged)) {
+    io.err(`✗ escalate ${sub} needs numbers for --files and --lines`);
+    return 2;
+  }
   const decision = assessAutonomyDecision(input);
   io.out(json ? JSON.stringify(decision, null, 2) : renderAutonomyDecision(decision));
   if (decision.tier === "hard_block") return 3;

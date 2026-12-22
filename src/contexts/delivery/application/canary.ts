@@ -16,8 +16,8 @@ export interface CanaryIO {
 
 const HELP_TEXT = [
   "Usage:",
-  "  shipwright canary evaluate --stage <1|10|50|100> --error-pct <n> --p99-ms <n> [--samples <n>] [--max-error-pct <n>] [--max-p99-ms <n>] [--service <name>] [--json]",
-  "  shipwright canary dro [--demo | --samples N,N,... --limit MS --alpha A --epsilon E --drift D --budget USD] [--json]",
+  "  shipwright canary evaluate --stage <1|10|50|100> --error-pct <n> --p99-ms <n> --samples <n> [--min-samples <n>] [--max-error-pct <n>] [--max-p99-ms <n>] [--service <name>] [--json]",
+  "  shipwright canary dro <--demo | --samples N,N,...> [--costs USD,USD,...] [--limit MS --alpha A --epsilon E --drift D --budget USD] [--json]",
 ].join("\n");
 
 interface CanaryArgs {
@@ -36,9 +36,9 @@ interface CanaryArgs {
 function parseCanaryArgs(args: readonly string[]): CanaryArgs {
   const sub = args[0] ?? "help";
   let stage = 1;
-  let errorPct = 0;
-  let p99Ms = 50;
-  let samples = 200;
+  let errorPct = Number.NaN;
+  let p99Ms = Number.NaN;
+  let samples = 0;
   let maxErrorPct = 1.0;
   let maxP99Ms = 250;
   let minSamples = 100;
@@ -47,9 +47,9 @@ function parseCanaryArgs(args: readonly string[]): CanaryArgs {
   for (let i = 1; i < args.length; i++) {
     const a = args[i] ?? "";
     if (a === "--stage" && args[i + 1]) stage = Number(args[++i] ?? "1");
-    else if (a === "--error-pct" && args[i + 1]) errorPct = Number(args[++i] ?? "0");
-    else if (a === "--p99-ms" && args[i + 1]) p99Ms = Number(args[++i] ?? "50");
-    else if (a === "--samples" && args[i + 1]) samples = Number(args[++i] ?? "200");
+    else if (a === "--error-pct" && args[i + 1]) errorPct = Number(args[++i]);
+    else if (a === "--p99-ms" && args[i + 1]) p99Ms = Number(args[++i]);
+    else if (a === "--samples" && args[i + 1]) samples = Number(args[++i]);
     else if (a === "--max-error-pct" && args[i + 1]) maxErrorPct = Number(args[++i] ?? "1");
     else if (a === "--max-p99-ms" && args[i + 1]) maxP99Ms = Number(args[++i] ?? "250");
     else if (a === "--min-samples" && args[i + 1]) minSamples = Number(args[++i] ?? "100");
@@ -91,6 +91,10 @@ export async function runCanary(
   if (opts.sub !== "evaluate") {
     io.err(`Unknown canary subcommand: ${opts.sub}\n${HELP_TEXT}\n`);
     return 1;
+  }
+  if (![opts.errorPct, opts.p99Ms, opts.samples].every(Number.isFinite)) {
+    io.err("✗ canary evaluate needs numbers for --error-pct, --p99-ms and --samples\n");
+    return 2;
   }
   const decision = evaluateProgressiveCanary({
     stage: normalizeCanaryStage(opts.stage),

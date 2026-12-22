@@ -2,6 +2,7 @@
  * Shipwright v7.0 Pillar 5 — Proof-Carrying Change (PCC) Verification Use Case (F2).
  */
 import type { WorkspaceStore } from "../../../shared/kernel/ports";
+import { createBlankPccBundle } from "../domain/pcc-blank";
 import {
   createReferencePccBundle,
   type PccBundle,
@@ -20,7 +21,7 @@ export interface PccIO {
 const HELP_TEXT = [
   "Usage:",
   "  shipwright pcc verify --bundle <bundle.json> [--min-mutation 80] [--min-eq 100] [--machine-tcb] [--sarif <out.sarif>] [--json]",
-  "  shipwright pcc init [--out <bundle.json>] [--commit <sha>] [--json]",
+  "  shipwright pcc init [--out <bundle.json>] [--commit <sha>] [--demo] [--json]",
 ].join("\n");
 
 interface PccArgs {
@@ -165,7 +166,9 @@ export async function runPcc(
     return 0;
   }
   if (opts.sub === "init") {
-    const bundle = createReferencePccBundle(opts.commitSha);
+    const bundle = args.includes("--demo")
+      ? createReferencePccBundle(opts.commitSha)
+      : createBlankPccBundle(opts.commitSha);
     const serialized = `${JSON.stringify(bundle, null, 2)}\n`;
     if (opts.outPath) await ws.writeText(opts.outPath, serialized);
     io.out(opts.json || !opts.outPath ? serialized : `Wrote PCC bundle to ${opts.outPath}\n`);

@@ -63,7 +63,7 @@ const V7_PILLAR_DEFS: ReadonlyArray<readonly [string, string, string]> = [
   ["P3_REVIEW_BY_EXCEPTION", "Spec-First Review-by-Exception Policy", "shipwright exception check --base main"],
   ["P4_SHADOW_TWIN", "Differential Production-Traffic Shadow Twin", "shipwright shadow replay --base-url <u1> --candidate-url <u2> --traces <f>"],
   ["P5_PCC_KERNEL", "<250-LOC Proof-Carrying Change Merge Kernel", "shipwright pcc verify --bundle <bundle.json>"],
-  ["P6_PROGRESSIVE_CANARY", "Progressive Canary Rollout & Auto-Invariant Compiler", "shipwright canary evaluate --stage 1 --error-pct 0.1 --p99-ms 80"],
+  ["P6_PROGRESSIVE_CANARY", "Progressive Canary Rollout & Auto-Invariant Compiler", "shipwright canary evaluate --stage 1 --error-pct 0.1 --p99-ms 80 --samples 300"],
 ];
 
 const AI_RESEARCH_V16_ENGINES: readonly V7PillarStatus[] = [

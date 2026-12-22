@@ -17,7 +17,7 @@ const HELP_TEXT = [
   "shipwright predict — Predictive risk scoring, anomaly detection & EMA baselines",
   "",
   "USAGE",
-  "  shipwright predict <risk|anomaly|baseline|prevent|patrol|help> [args]",
+  "  shipwright predict <risk|anomaly|baseline|prevent|help> [args]",
 ].join("\n");
 
 function baselinePath(ws: WorkspaceStore): string {
@@ -47,13 +47,19 @@ async function loadBaselines(ws: WorkspaceStore): Promise<Record<string, number>
   }
 }
 
+function refuseMetric(sub: string, io: PredictIO): number {
+  io.err(`Usage: shipwright predict ${sub} <metric> <seconds>`);
+  return 1;
+}
+
 async function handleAnomaly(
   args: readonly string[],
   ws: WorkspaceStore,
   io: PredictIO,
 ): Promise<number> {
-  const metric = args[1] ?? "stage";
-  const value = Number(args[2] ?? 0);
+  const metric = args[1] ?? "";
+  const value = Number(args[2] || Number.NaN);
+  if (!metric || !Number.isFinite(value)) return refuseMetric("anomaly", io);
   const baselines = await loadBaselines(ws);
   const base = args[3] ? Number(args[3]) : (baselines[metric] ?? null);
   const res = detectDurationAnomaly(value, base);
@@ -69,8 +75,9 @@ async function handleBaseline(
   ws: WorkspaceStore,
   io: PredictIO,
 ): Promise<number> {
-  const metric = args[1] ?? "build";
-  const value = Number(args[2] ?? 0);
+  const metric = args[1] ?? "";
+  const value = Number(args[2] || Number.NaN);
+  if (!metric || !Number.isFinite(value)) return refuseMetric("baseline", io);
   const baselines = await loadBaselines(ws);
   const next = updateEmaBaseline(baselines[metric] ?? null, value);
   baselines[metric] = next;
@@ -104,14 +111,10 @@ export async function runPredict(
     const stage = args[1] ?? "";
     const patterns = (await ws.readText(`${ws.home}/.shipwright/memory/failures.json`)) ?? "";
     io.out(
-      patterns.includes(stage) && stage
-        ? `Preventative guidance for ${stage}: check prior failures.`
-        : "",
+      stage && patterns.includes(stage)
+        ? `Failures are recorded for ${stage}: see \`shipwright memory show\`.`
+        : `No failures are recorded for ${stage}.`,
     );
-    return 0;
-  }
-  if (sub === "patrol") {
-    io.out(JSON.stringify({ findings: [], status: "healthy" }));
     return 0;
   }
   io.err(`Unknown command: ${sub}`);

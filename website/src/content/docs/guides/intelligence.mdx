@@ -175,40 +175,22 @@ Returns structured analysis:
 }
 ```
 
-### Pipeline Composition
-
-Generates initial pipeline configuration from issue analysis:
-
-```bash
-shipwright intelligence compose <analysis_json> [repo_context] [budget_usd]
-```
-
 ### Cost Prediction
 
 Estimates cost and iterations before pipeline runs:
 
 ```bash
-shipwright intelligence predict <analysis_json> [historical_data]
+shipwright intelligence predict-cost "<issue text>"
 ```
 
 Returns:
 
 ```json
 {
-  "estimated_cost_usd": 12.5,
-  "estimated_iterations": 8,
-  "estimated_tokens": 750000,
-  "likely_failure_stage": "test",
-  "confidence": 75
+  "estimated_cost_usd": 2.25,
+  "complexity": 5,
+  "recommended_model": "sonnet"
 }
-```
-
-### Memory Search
-
-Ranks memory entries by relevance to current context:
-
-```bash
-shipwright intelligence search-memory "auth refactor" [memory_dir] [top_n]
 ```
 
 ### Model Recommendation
@@ -216,7 +198,7 @@ shipwright intelligence search-memory "auth refactor" [memory_dir] [top_n]
 Recommends the right model (opus/sonnet/haiku) for each stage based on complexity and budget:
 
 ```bash
-shipwright intelligence recommend-model design 8 50
+shipwright intelligence recommend-model "<issue text>"
 ```
 
 ## Pipeline Composer
@@ -313,14 +295,6 @@ Switches from Opus to Sonnet when Sonnet achieves 90%+ success rate with suffici
 The legacy bash model routing (`SW_LEGACY_MODEL_ROUTING`) has been retired (#8813); models resolve
 through `config/models.json` aliases and the [adaptive compute router](#adaptive-compute-router) is
 the sole model authority.
-
-### Memory Evolution
-
-Prunes stale failure patterns, strengthens confirmed ones, and promotes cross-repo patterns:
-
-```bash
-shipwright optimize evolve-memory
-```
 
 ### Context Efficiency Closed Loop
 
@@ -449,13 +423,8 @@ The system decides if changes represent intentional evolution and updates the mo
 
 ```bash
 shipwright intelligence analyze <issue_json>          # Semantic issue analysis
-shipwright intelligence compose <analysis> [ctx] [$$] # Dynamic pipeline composition
-shipwright intelligence predict <analysis> [history]  # Cost and effort prediction
-shipwright intelligence synthesize <findings_json>    # Unify findings into strategy
-shipwright intelligence search-memory <context> [dir] # Ranked memory search
-shipwright intelligence recommend-model <stage> [cplx]# Model recommendation
-shipwright intelligence cache-stats                   # Show cache statistics
-shipwright intelligence cache-clear                   # Clear intelligence cache
+shipwright intelligence predict-cost <issue text>     # Cost estimate
+shipwright intelligence recommend-model <issue text>  # Model recommendation
 ```
 
 ### Self-Optimize
@@ -464,7 +433,6 @@ shipwright intelligence cache-clear                   # Clear intelligence cache
 shipwright optimize analyze-outcome <state-file> # Record pipeline outcome
 shipwright optimize tune                        # Run full optimization
 shipwright optimize report                      # Show 7-day report
-shipwright optimize evolve-memory               # Evolve memory patterns
 ```
 
 ### Predict
@@ -510,7 +478,7 @@ Intelligence analysis results are cached to avoid repeated Claude calls. Cache T
 - **Memory search** — Cached by context+directory hash
 - **Risk assessment** — Cached per-issue
 
-Clear cache with `shipwright intelligence cache-clear`.
+To clear the cache, delete `.claude/intelligence-cache.json`.
 
 ### Feature Flag Interactions
 
@@ -530,10 +498,10 @@ With `composer_enabled: true`, `ab_test_ratio` controls how often composed pipel
 ### View Cache Statistics
 
 ```bash
-shipwright intelligence cache-stats
+cat .claude/intelligence-cache.json
 ```
 
-Shows cache hit rate and age of entries.
+Shows each cached analysis and when it was saved. `shipwright dora ai` shows the hit rate.
 
 ### Review Optimization Report
 
@@ -573,7 +541,7 @@ claude --version
 Clear cache if analysis is outdated:
 
 ```bash
-shipwright intelligence cache-clear
+rm .claude/intelligence-cache.json
 ```
 
 Monitor cache size — it grows as more unique issues are analyzed. Clear periodically if size exceeds 10MB.

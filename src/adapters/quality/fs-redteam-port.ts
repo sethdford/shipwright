@@ -51,22 +51,23 @@ export class FsRedteamPort implements RedteamPort {
     return isAbsolute(p) ? p : join(this.cwd(), p);
   }
 
-  async gitDiff(baseRef: string): Promise<string> {
+  async gitDiff(baseRef: string): Promise<string | null> {
     try {
       const r = await this.runner.run({
         argv: ["git", "diff", `${baseRef}...HEAD`],
         cwd: this.cwd(),
         timeoutMs: 10_000,
       });
-      if (r.exitCode === 0 && r.stdout.trim()) return r.stdout;
+      if (r.exitCode !== 0) return null;
+      if (r.stdout.trim()) return r.stdout;
       const wt = await this.runner.run({
         argv: ["git", "diff"],
         cwd: this.cwd(),
         timeoutMs: 10_000,
       });
-      return wt.exitCode === 0 ? wt.stdout : "";
+      return wt.exitCode === 0 ? wt.stdout : null;
     } catch {
-      return "";
+      return null;
     }
   }
 

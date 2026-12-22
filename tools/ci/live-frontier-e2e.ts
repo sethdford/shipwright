@@ -553,9 +553,9 @@ async function proveLiveV5AutonomyWaves(tmpDir: string, env: Record<string, stri
   assert((immJson.rules?.length ?? 0) >= 3, `expected >=3 mined ast-grep rules: ${immune.out}`);
 
   // E5: Speculative Merge Train + Merkle Transcript Provenance
-  const train = await runSw(["merge-train", "plan", "--json"], env);
+  const train = await runSw(["merge-train", "plan", "--demo", "--json"], env);
   assert(train.code === 0, `merge-train plan failed: ${train.err}`);
-  const merkle = await runSw(["merge-train", "verify-merkle", "--json"], env);
+  const merkle = await runSw(["merge-train", "verify-merkle", "--demo", "--json"], env);
   assert(merkle.code === 0, `merge-train verify-merkle failed: ${merkle.err}`);
   const mkJson = JSON.parse(merkle.out) as { valid?: boolean; root?: string };
   assert(mkJson.valid === true && (mkJson.root?.length ?? 0) === 64, `bad merkle: ${merkle.out}`);
@@ -649,7 +649,7 @@ async function proveLiveV6BeyondFrontier(tmpDir: string, env: Record<string, str
   );
 
   // Pillar 3: Ephemeral Production-Twin Sandbox + Live Chaos Replay
-  const twin = await runSw(["twin", "chaos", "--chaos-rate", "1.0", "--json"], env);
+  const twin = await runSw(["twin", "chaos", "--demo", "--chaos-rate", "1.0", "--json"], env);
   assert(twin.code === 0, `twin chaos failed: ${twin.err}`);
   const twinJson = JSON.parse(twin.out) as { sloPassed?: boolean; chaosFaultsInjected?: number };
   assert(
@@ -701,6 +701,10 @@ async function proveLiveV6BeyondFrontier(tmpDir: string, env: Record<string, str
       "assess",
       "--title",
       "Ambiguous billing",
+      "--files",
+      "2",
+      "--lines",
+      "40",
       "--ambiguity",
       "Refund or credit?",
       "--json",

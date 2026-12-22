@@ -32,8 +32,8 @@ const HELP_TEXT = [
   "  shipwright guard simulate --trace <actions.json> [--json]",
   "  shipwright guard bft [--llm-approve N] [--llm-reject N] [--rho 0.7] [--det-pass name] [--det-fail name] [--json]",
   "  shipwright guard synthesize (--contract <policy.json> | --demo) [--out <guard.ts>] [--json]",
-  "  shipwright guard ifc [--sink <sink>] [--label <untrusted|derived|verifier_endorsed|trusted>] [--endorse ID] [--demo] [--json]",
-  "  shipwright guard envelope [--files N] [--loc N] [--verifier-score N] [--irreversible] [--shrink-demo] [--demo] [--json]",
+  "  shipwright guard ifc <--demo | --sink <sink> --label <untrusted|derived|verifier_endorsed|trusted>> [--endorse ID] [--json]",
+  "  shipwright guard envelope <--demo | --verifier-score N --fail-rate N> [--files N --loc N] [--irreversible] [--shrink-demo] [--json]",
   "  shipwright guard lock <create|verify|arms|--demo> [--spec FILE --governs FILE] [--lock FILE] [--prereg FILE --results FILE] [--json]",
   "  shipwright guard policy [--json]",
   "",
@@ -154,7 +154,7 @@ function numFlag(args: readonly string[], flag: string, fallback: number): numbe
 }
 
 function parseBftInput(args: readonly string[]) {
-  const approveCount = Math.max(0, Math.floor(numFlag(args, "--llm-approve", 3)));
+  const approveCount = Math.max(0, Math.floor(numFlag(args, "--llm-approve", 0)));
   const rejectCount = Math.max(0, Math.floor(numFlag(args, "--llm-reject", 0)));
   const llmVotes: LlmJudgeVote[] = [
     ...Array.from({ length: approveCount }, (_, i) => ({

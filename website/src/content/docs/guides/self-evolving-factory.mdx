@@ -34,7 +34,7 @@ Continuously hardens the factory against regressions using a 4-agent curriculum 
 
 ```bash
 shipwright self-play run --rounds 3 --json
-shipwright self-play status --json
+shipwright self-play curriculum --difficulty 5 --pass-rate 60 --json
 ```
 
 ## 3. Temporal Code-Failure Graph

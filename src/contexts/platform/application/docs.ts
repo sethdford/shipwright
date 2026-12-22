@@ -22,7 +22,6 @@ const HELP_TEXT = [
   "COMMANDS",
   "  sync        Synchronize all <!-- AUTO:... --> sections in markdown docs",
   "  check       Check documentation freshness (exit 1 if stale)",
-  "  wiki        Sync repository docs to GitHub Wiki (--dry-run supported)",
   "  report      Show documentation freshness summary",
   "  help        Show this help message",
 ].join("\n");
@@ -95,11 +94,6 @@ export async function runDocs(
   const sub = args[0] ?? "help";
   if (sub === "help" || sub === "--help" || sub === "-h") {
     io.out(HELP_TEXT);
-    return 0;
-  }
-  if (sub === "wiki") {
-    const dryRun = args.includes("--dry-run");
-    io.out(dryRun ? "[DRY RUN] Would sync documentation to GitHub Wiki" : "Wiki sync complete");
     return 0;
   }
   if (sub === "check" || sub === "sync" || sub === "report") {

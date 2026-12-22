@@ -37,7 +37,12 @@ export const vitalsCommand: Command = {
       return 0;
     }
     const weights = resolveVitalsWeights(ctx.env);
-    ctx.io.out(await runVitals(ctx.observability().vitals, parsed.request, weights));
+    const text = await runVitals(ctx.observability().vitals, parsed.request, weights);
+    if (text === null) {
+      ctx.io.err("✗ vitals: no pipeline run found here, so there is no health to score");
+      return 1;
+    }
+    ctx.io.out(text);
     return 0;
   },
 };

@@ -2,9 +2,8 @@ import { describe, expect, test } from "bun:test";
 import { readFileSync } from "node:fs";
 import { join, resolve } from "node:path";
 import { commands } from "../../src/cli/commands";
-import { main } from "../../src/main";
-import { createTestEnv } from "../../src/testing/test-env";
 import { commandSources } from "./command-graph";
+import { runCli } from "./run-cli";
 
 const ROOT = resolve(import.meta.dir, "../..");
 const sources = commandSources();
@@ -56,28 +55,13 @@ function flagsRead(files: readonly string[]): Set<string> {
   return flags;
 }
 
-async function run(argv: readonly string[]) {
-  const env = createTestEnv();
-  const lines: string[] = [];
-  const io = { out: (t: string) => lines.push(t), err: (t: string) => lines.push(t) };
-  try {
-    const code = await main(argv, io, commands, undefined, {
-      HOME: env.home,
-      SHIPWRIGHT_STATE_DIR: env.stateDir,
-    });
-    return { code, text: lines.join("\n") };
-  } finally {
-    env.cleanup();
-  }
-}
-
 describe("every command refuses what it does not understand", () => {
   test("the source map covers every registered command", () => {
     expect(commands.map((c) => c.name).filter((n) => !sources.has(n))).toEqual([]);
   });
 
   test.each(commands.map((c) => [c.name] as const))("%s refuses a mistyped flag", async (name) => {
-    const { code, text } = await run([name, "--definitely-not-a-flag"]);
+    const { code, text } = await runCli([name, "--definitely-not-a-flag"]);
     // `paused` answers "paused" (0) when it cannot tell: that is its fail-closed answer.
     if (name === "paused") return expect(code).toBe(0);
     expect(code).toBe(2);
@@ -88,7 +72,7 @@ describe("every command refuses what it does not understand", () => {
     "%s documents each flag it reads",
     async (name) => {
       const command = commands.find((c) => c.name === name);
-      const { text } = await run([name, "--help"]);
+      const { text } = await runCli([name, "--help"]);
       const documented = `${command?.usage}\n${command?.moreFlags?.join(" ") ?? ""}\n${text}`;
       const missing = [...flagsRead(sources.get(name) ?? [])].filter(
         (f) => f !== "--help" && !documented.includes(f) && !NOT_OWN[name]?.includes(f),

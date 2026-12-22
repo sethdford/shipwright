@@ -15,10 +15,7 @@ const HELP_TEXT = [
   "  analyze <file>                                        Analyze collected errors",
   "  learn <title> <fix>                                   Record an incident lesson",
   "  report                                                Show incident report",
-  "  create-issue <file>                                   File an issue for error spike",
-  "  post-merge <sha> <env> [window] [interval]            Record post-merge monitor",
   "  regressions <file>                                    Detect post-merge regressions (JSON)",
-  "  correlate <pr>                                        Correlate PR changes (JSON)",
   "  outcomes <pr> <merge> <deploy> <reg> <type>           Record merge outcome",
   "  health [days]                                         Show merge health statistics",
   "  help                                                  Show this help message",
@@ -40,13 +37,16 @@ async function resolveRepoRoot(ws: WorkspaceStore): Promise<string> {
 }
 
 async function handleCollect(
-  target: string | undefined,
+  src: string | undefined,
   ws: WorkspaceStore,
   io: FeedbackIO,
 ): Promise<number> {
-  const src = target ?? ".claude/pipeline-artifacts";
+  const content = src ? await ws.readText(src) : null;
+  if (content === null) {
+    io.err(`Cannot read the log file: ${src ?? "(none given)"}`);
+    return 1;
+  }
   io.out(`Collecting errors from ${src}...`);
-  const content = (await ws.readText(src)) ?? "";
   const matches = content.split("\n").filter((l) => /error|exception|fatal/i.test(l));
   const root = await resolveRepoRoot(ws);
   const outPath = `${root}/.claude/pipeline-artifacts/errors-collected.json`;
@@ -61,8 +61,7 @@ async function handleCollect(
   return 0;
 }
 
-async function handleAnalyzeOrIssue(
-  cmd: string,
+async function handleAnalyze(
   file: string | undefined,
   ws: WorkspaceStore,
   io: FeedbackIO,
@@ -73,17 +72,9 @@ async function handleAnalyzeOrIssue(
   }
   const raw = (await ws.readText(file)) ?? "{}";
   const parsed = JSON.parse(raw) as { total_errors?: number; error_types?: string };
-  if (cmd === "analyze") {
-    io.out("Error Analysis Report");
-    io.out(`  Total errors: ${parsed.total_errors ?? 0}`);
-    io.out(`  Types: ${parsed.error_types ?? "none"}`);
-    return 0;
-  }
-  if (ws.env.NO_GITHUB === "true" || ws.env.NO_GITHUB === "1") {
-    io.out("Skipping GitHub issue creation (NO_GITHUB is set).");
-    return 0;
-  }
-  io.out(`Issue queued for ${parsed.total_errors ?? 0} errors.`);
+  io.out("Error Analysis Report");
+  io.out(`  Total errors: ${parsed.total_errors ?? 0}`);
+  io.out(`  Types: ${parsed.error_types ?? "none"}`);
   return 0;
 }
 
@@ -95,8 +86,11 @@ async function handleIncidents(
 ): Promise<number> {
   const file = `${ws.home}/.shipwright/incidents.jsonl`;
   if (cmd === "learn") {
-    const title = args[1] ?? "Untitled incident";
-    const fix = args[2] ?? "";
+    const [, title, fix] = args;
+    if (!title || !fix) {
+      io.err("Usage: shipwright feedback learn <title> <fix>");
+      return 1;
+    }
     await appendJsonl(ws, file, { timestamp: new Date().toISOString(), title, fix });
     io.out(`Incident captured: ${title}`);
     return 0;
@@ -112,41 +106,25 @@ async function handleIncidents(
   return 0;
 }
 
-async function handlePostMerge(
-  args: readonly string[],
-  ws: WorkspaceStore,
-  io: FeedbackIO,
-): Promise<number> {
-  const sha = args[1] ?? "HEAD";
-  const envName = args[2] ?? "production";
-  const dir = ws.env.ARTIFACTS_DIR || ".claude/pipeline-artifacts";
-  const now = Math.floor(Date.now() / 1000);
-  io.out(`Starting post-merge monitoring for ${sha} (${envName})...`);
-  const payload = {
-    merge_sha: sha,
-    environment: envName,
-    errors_detected: 0,
-    deployment_status: "success",
-    start_epoch: now,
-    end_epoch: now + 1,
-  };
-  await ws.writeText(`${dir}/post-merge-monitoring.json`, `${JSON.stringify(payload, null, 2)}\n`);
-  return 0;
-}
-
 async function handleRegressions(
   file: string | undefined,
   ws: WorkspaceStore,
   io: FeedbackIO,
 ): Promise<number> {
   const raw = file ? await ws.readText(file) : null;
-  const data = raw
-    ? (JSON.parse(raw) as {
-        merge_sha?: string;
-        errors_detected?: number;
-        deployment_status?: string;
-      })
-    : {};
+  if (raw === null) {
+    io.err(`Cannot read the monitoring result: ${file ?? "(none given)"}`);
+    return 1;
+  }
+  const data = JSON.parse(raw) as {
+    merge_sha?: string;
+    errors_detected?: number;
+    deployment_status?: string;
+  };
+  if (data.errors_detected === undefined && data.deployment_status === undefined) {
+    io.err(`${file} has neither errors_detected nor deployment_status, so nothing was checked`);
+    return 1;
+  }
   const deployFail = data.deployment_status === "failed";
   const spike = (data.errors_detected ?? 0) >= 5;
   const result = deployFail
@@ -158,28 +136,34 @@ async function handleRegressions(
   return 0;
 }
 
-async function handleOutcomesOrHealth(
-  cmd: string,
+const mergeOutcomesPath = (ws: WorkspaceStore): string =>
+  `${ws.home}/.shipwright/optimization/merge-outcomes.jsonl`;
+
+async function handleOutcomes(
   args: readonly string[],
   ws: WorkspaceStore,
   io: FeedbackIO,
 ): Promise<number> {
-  const file = `${ws.home}/.shipwright/optimization/merge-outcomes.jsonl`;
-  if (cmd === "outcomes") {
-    const pr = Number(args[1] ?? 0);
-    io.out(`Recording merge outcome for PR #${pr}...`);
-    await appendJsonl(ws, file, {
-      timestamp: new Date().toISOString(),
-      pr_number: pr,
-      merge_result: args[2] ?? "success",
-      deploy_result: args[3] ?? "deployed",
-      regression_detected: args[4] === "true",
-      regression_type: args[5] ?? "none",
-      time_to_detect_secs: 60,
-    });
-    return 0;
+  const pr = Number(args[1]);
+  const [, , merge, deploy, regression] = args;
+  if (!Number.isInteger(pr) || pr <= 0 || !merge || !deploy || !regression) {
+    io.err("Usage: shipwright feedback outcomes <pr> <merge> <deploy> <true|false> [type]");
+    return 1;
   }
-  const raw = await ws.readText(file);
+  io.out(`Recording merge outcome for PR #${pr}...`);
+  await appendJsonl(ws, mergeOutcomesPath(ws), {
+    timestamp: new Date().toISOString(),
+    pr_number: pr,
+    merge_result: merge,
+    deploy_result: deploy,
+    regression_detected: regression === "true",
+    regression_type: args[5] ?? "none",
+  });
+  return 0;
+}
+
+async function handleHealth(ws: WorkspaceStore, io: FeedbackIO): Promise<number> {
+  const raw = await ws.readText(mergeOutcomesPath(ws));
   if (!raw?.trim()) {
     io.out("No merge outcomes recorded.");
     return 0;
@@ -209,22 +193,11 @@ export async function runFeedback(
     return 0;
   }
   if (cmd === "collect") return handleCollect(args[1], ws, io);
-  if (cmd === "analyze" || cmd === "create-issue")
-    return handleAnalyzeOrIssue(cmd, args[1], ws, io);
+  if (cmd === "analyze") return handleAnalyze(args[1], ws, io);
   if (cmd === "learn" || cmd === "report") return handleIncidents(cmd, args, ws, io);
-  if (cmd === "post-merge") return handlePostMerge(args, ws, io);
   if (cmd === "regressions") return handleRegressions(args[1], ws, io);
-  if (cmd === "correlate") {
-    io.out(
-      JSON.stringify(
-        { pr_number: Number(args[1] ?? 0), commits: [], files: [], risk: "low" },
-        null,
-        2,
-      ),
-    );
-    return 0;
-  }
-  if (cmd === "outcomes" || cmd === "health") return handleOutcomesOrHealth(cmd, args, ws, io);
+  if (cmd === "outcomes") return handleOutcomes(args, ws, io);
+  if (cmd === "health") return handleHealth(ws, io);
   io.err(`Unknown subcommand: ${cmd}`);
   return 1;
 }

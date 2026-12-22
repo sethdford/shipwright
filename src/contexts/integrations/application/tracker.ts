@@ -33,9 +33,11 @@ async function handleNotify(
   io: TrackerIO,
 ): Promise<number> {
   const cfg = await loadTrackerConfig(ws);
-  if (!isTrackerAvailable(cfg)) return 0;
-  const event = args[1] ?? "update";
-  const issue = args[2] ?? "0";
+  if (!isTrackerAvailable(cfg)) {
+    io.out("No tracker provider is set, so nothing was recorded.");
+    return 0;
+  }
+  const [, event = "", issue = ""] = args;
   const stage = args[3] ?? "";
   let externalRef: { linearId?: string; jiraKey?: string } = {};
   if (ws.env.NO_GITHUB !== "true" && ws.env.NO_GITHUB !== "1") {
@@ -54,7 +56,7 @@ async function handleNotify(
   const evPath = `${ws.home}/.shipwright/events.jsonl`;
   const prev = (await ws.readText(evPath)) ?? "";
   await ws.writeText(evPath, `${prev}${JSON.stringify(ev)}\n`);
-  io.out(`Notified ${cfg.provider}: ${event} #${issue}`);
+  io.out(`Recorded ${event} #${issue} for ${cfg.provider} in ${evPath} (not sent)`);
   return 0;
 }
 
@@ -79,12 +81,16 @@ export async function runTracker(
     return 0;
   }
   if (sub === "describe") {
-    io.out(getStageDescription(args[1] ?? "build"));
+    io.out(getStageDescription(args[1] ?? ""));
     return 0;
   }
   if (sub === "notify") return handleNotify(args, ws, io);
   if (sub === "init") {
-    const provider = args[1] ?? "none";
+    const provider = args[1] ?? "";
+    if (!["none", "github", "linear", "jira"].includes(provider)) {
+      io.err("Usage: shipwright tracker init <none|github|linear|jira>");
+      return 1;
+    }
     await ws.writeText(
       `${ws.home}/.shipwright/tracker-config.json`,
       `${JSON.stringify({ provider }, null, 2)}\n`,

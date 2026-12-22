@@ -567,26 +567,20 @@ The intelligence layer provides AI-powered analysis and optimization. All intell
 
 ### `shipwright intelligence`
 
-Core intelligence engine for semantic analysis, pipeline composition, cost prediction, and decision synthesis.
+Core intelligence engine for issue analysis, cost prediction and model choice.
 
 | Subcommand                                | Description                              |
 | ----------------------------------------- | ---------------------------------------- |
 | `shipwright intelligence analyze`         | Semantic analysis of issues for triage   |
-| `shipwright intelligence compose`         | AI-driven pipeline composition           |
-| `shipwright intelligence predict`         | Cost and complexity prediction           |
-| `shipwright intelligence synthesize`      | Synthesize findings into recommendations |
-| `shipwright intelligence search-memory`   | Search cross-repo memory for patterns    |
+| `shipwright intelligence predict-cost`    | Cost and complexity prediction           |
 | `shipwright intelligence recommend-model` | Recommend Claude model for stage         |
-| `shipwright intelligence cache-stats`     | Show intelligence cache statistics       |
-| `shipwright intelligence cache-clear`     | Clear intelligence cache                 |
 
 **Examples:**
 
 ```bash
 shipwright intelligence analyze '{"title":"Add auth","labels":["feature"]}'
-shipwright intelligence compose <issue_json>
-shipwright intelligence predict '{"title":"Refactor API"}'
-shipwright intelligence recommend-model test
+shipwright intelligence predict-cost '{"title":"Refactor API"}'
+shipwright intelligence recommend-model "Refactor API"
 ```
 
 ### `shipwright optimize`
@@ -598,7 +592,6 @@ Self-optimization and learning system. Analyzes outcomes, tunes template weights
 | `shipwright optimize analyze-outcome` | Analyze completed pipeline outcome      |
 | `shipwright optimize tune`            | Full outcome analysis and model tuning  |
 | `shipwright optimize report`          | Show optimization learnings and metrics |
-| `shipwright optimize evolve-memory`   | Evolve memory from optimization data    |
 
 **Examples:**
 
@@ -616,7 +609,6 @@ Predictive analytics for risk assessment, anomaly detection, and proactive codeb
 | ----------------------------- | ------------------------------------------ |
 | `shipwright predict risk`     | Pre-pipeline risk assessment               |
 | `shipwright predict anomaly`  | Compare metrics against running baselines  |
-| `shipwright predict patrol`   | AI-driven code analysis for high-risk code |
 | `shipwright predict baseline` | Update running metric baselines (EMA)      |
 
 **Examples:**
@@ -624,7 +616,6 @@ Predictive analytics for risk assessment, anomaly detection, and proactive codeb
 ```bash
 shipwright predict risk '{"title":"Add payment","complexity":7}'
 shipwright predict anomaly build duration 45.3
-shipwright predict patrol "src/auth.ts src/db.ts" "$(git log --oneline -20)"
 ```
 
 ### `shipwright architecture`

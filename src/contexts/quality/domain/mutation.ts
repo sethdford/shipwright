@@ -29,7 +29,8 @@ export interface MutationReport {
   readonly killed: number;
   readonly survived: number;
   readonly timedOut: number;
-  readonly scorePct: number;
+  /** Null when there was nothing to mutate: no test was tried, so there is no score. */
+  readonly scorePct: number | null;
   readonly minScorePct: number;
   readonly verdict: "pass" | "warn" | "fail";
   readonly survivors: readonly MutantSpec[];
@@ -214,8 +215,8 @@ export function summarizeMutationRun(
   const timedOut = outcomes.filter((o) => o.status === "timeout").length;
   const survivors = outcomes.filter((o) => o.status === "survived").map((o) => o.mutant);
   const survived = survivors.length;
-  const scorePct = total === 0 ? 100 : Math.round(((killed + timedOut) / total) * 1000) / 10;
-  const verdict = total === 0 ? "warn" : scorePct >= meta.minScorePct ? "pass" : "fail";
+  const scorePct = total === 0 ? null : Math.round(((killed + timedOut) / total) * 1000) / 10;
+  const verdict = scorePct === null ? "warn" : scorePct >= meta.minScorePct ? "pass" : "fail";
   return {
     schema: 1,
     generatedAt: meta.generatedAt,
@@ -234,10 +235,14 @@ export function summarizeMutationRun(
 
 export function renderMutationReport(report: MutationReport): string {
   const icon = report.verdict === "pass" ? "✓" : report.verdict === "warn" ? "⚠" : "✗";
+  const score =
+    report.scorePct === null
+      ? "nothing to mutate, so no test was checked"
+      : `${report.scorePct}% kill score`;
   const lines = [
     "",
     "━━━ Shipwright Diff-Scoped Mutation Gate ━━━",
-    `  Verdict:     ${icon} ${report.verdict.toUpperCase()} (${report.scorePct}% kill score, threshold ${report.minScorePct}%)`,
+    `  Verdict:     ${icon} ${report.verdict.toUpperCase()} (${score}, threshold ${report.minScorePct}%)`,
     `  Mutants:     ${report.total} total · ${report.killed} killed · ${report.timedOut} timeout · ${report.survived} survived`,
     `  Test cmd:    ${report.testCommand.join(" ")}`,
   ];

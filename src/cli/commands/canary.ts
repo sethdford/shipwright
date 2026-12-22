@@ -10,6 +10,10 @@ export const canaryCommand: Command = {
   usage:
     "shipwright canary <evaluate|dro> [--stage 1|10|50|100 --error-pct N --p99-ms N] [--demo] [--json]",
   moreFlags: ["--min-samples <n>"],
+  needs: {
+    evaluate: ["--error-pct", "--p99-ms", "--samples"],
+    dro: ["--samples|--demo"],
+  },
   run(args, ctx) {
     return runCanary(args, ctx.io, ctx.workspace());
   },

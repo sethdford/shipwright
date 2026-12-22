@@ -38,7 +38,18 @@ async function loadVitalsInputs(store: VitalsStore, request: VitalsRequest, now:
     issueNum ? store.readProgress(issueNum) : Promise.resolve(null),
     store.readErrorStats(`${artifactsDir}/error-log.jsonl`),
   ]);
-  return { parsed, issueNum, progress, errors, budgetCfg, todaySpent, avgStageCost, diffLines };
+  const hasRun = stateMd !== null || progress !== null || errors.total > 0;
+  return {
+    hasRun,
+    parsed,
+    issueNum,
+    progress,
+    errors,
+    budgetCfg,
+    todaySpent,
+    avgStageCost,
+    diffLines,
+  };
 }
 
 type VitalsInputs = Awaited<ReturnType<typeof loadVitalsInputs>>;
@@ -94,22 +105,28 @@ export async function computeVitalsReport(
   store: VitalsStore,
   request: VitalsRequest,
   weights: VitalsWeights,
-): Promise<{ readonly report: VitalsReport; readonly budgetTrajectory: BudgetTrajectory }> {
+): Promise<{
+  readonly report: VitalsReport;
+  readonly budgetTrajectory: BudgetTrajectory;
+  readonly hasRun: boolean;
+}> {
   const now = store.now();
   const data = await loadVitalsInputs(store, request, now);
   const built = assembleVitalsReport(data, weights, now);
   if (data.issueNum && data.progress !== null) {
     await store.writeLastHealthScore(data.issueNum, built.report.health_score);
   }
-  return built;
+  return { ...built, hasRun: data.hasRun };
 }
 
+/** The report as text, or null when there is no pipeline run to score. */
 export async function runVitals(
   store: VitalsStore,
   request: VitalsRequest,
   weights: VitalsWeights,
-): Promise<string> {
-  const { report, budgetTrajectory } = await computeVitalsReport(store, request, weights);
+): Promise<string | null> {
+  const { report, budgetTrajectory, hasRun } = await computeVitalsReport(store, request, weights);
+  if (!hasRun && request.mode !== "budget") return null;
   switch (request.mode) {
     case "json":
       return JSON.stringify(report, null, 2);

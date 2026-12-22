@@ -33,7 +33,7 @@
 | ------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------- | --------- |
 | ~~**pipeline-quality.sh**~~          | **Done.** Sourced by `sw-pipeline.sh` and `sw-quality.sh`; duplicate policy_get for thresholds removed.                                           | Wired.    |
 | ~~**daemon-health.sh**~~             | **Done.** Sourced by `sw-daemon.sh`; `get_adaptive_heartbeat_timeout` calls `daemon_health_timeout_for_stage` when loaded.                        | Wired.    |
-| ~~**Strategic + platform-hygiene**~~ | **Done.** `shipwright-strategic.yml` now runs `hygiene platform-refactor` before strategic analysis, feeding fresh data to the AI agent.          | Wired.    |
+| ~~**Strategic + platform-hygiene**~~ | Removed. The scheduled strategic workflow did nothing after the TypeScript port; use `strategic prompt` and `strategic parse`. | Removed. |
 | ~~**Test suite and policy**~~        | **Done.** Policy read test added to `sw-hygiene-test.sh` (Test 12): verifies `policy_get` reads from config and returns default when key missing. | Covered.  |
 
 ---

@@ -55,10 +55,6 @@ jobs:
           REPORT=$(./scripts/sw optimize report 2>/dev/null || echo "No report generated")
           echo "$REPORT"
 
-          echo ""
-          echo "--- Evolving memory patterns ---"
-          ./scripts/sw optimize evolve-memory 2>&1 || echo "Memory evolution completed with warnings"
-
       - name: Persist state to shipwright-data branch
         if: always()
         # Never fails the job: a state write that loses every push race is a warning, not a failed run.

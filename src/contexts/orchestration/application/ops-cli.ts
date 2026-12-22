@@ -112,6 +112,9 @@ function flagVal(args: readonly string[], flag: string): string | undefined {
   return idx >= 0 && args[idx + 1] ? args[idx + 1] : undefined;
 }
 
+const INVALID_ALERT =
+  "pass a readable --file alert.json, or --target with --observed, --threshold and --replicas";
+
 async function loadCustomAlert(
   args: readonly string[],
   ws: WorkspaceStore,
@@ -127,14 +130,16 @@ async function loadCustomAlert(
     }
   }
   const target = flagVal(args, "--target");
-  if (!target) return null;
+  const numbers = ["--observed", "--threshold", "--replicas"].map((f) => Number(flagVal(args, f)));
+  const [observed = NaN, threshold = NaN, currentReplicas = NaN] = numbers;
+  if (!target || !numbers.every(Number.isFinite)) return null;
   return {
     service: target,
     namespace: flagVal(args, "--namespace") ?? "production",
     metric: (flagVal(args, "--metric") as OpsAlertSignal["metric"]) ?? "p99_latency_ms",
-    observed: Number(flagVal(args, "--observed") ?? 950),
-    threshold: Number(flagVal(args, "--threshold") ?? 500),
-    currentReplicas: Number(flagVal(args, "--replicas") ?? 4),
+    observed,
+    threshold,
+    currentReplicas,
   };
 }
 
@@ -211,7 +216,7 @@ export async function runOpsCommand(
   const json = args.includes("--json");
   if (args.includes("--help") || args.includes("-h")) {
     io.out(
-      "Usage: shipwright ops <verify [--file alert.json | --target svc --namespace ns --replicas N]|demo> [--json]",
+      "Usage: shipwright ops <verify [--file alert.json | --target svc --observed N --threshold N --replicas N [--metric name] [--namespace ns]]|demo> [--json]",
     );
     return 0;
   }
@@ -223,9 +228,9 @@ export async function runOpsCommand(
           ? JSON.stringify({
               schema: "ops-remediation-report-1",
               passed: false,
-              error: "Invalid or unreadable alert input",
+              error: INVALID_ALERT,
             })
-          : "ops verify [FAIL]: invalid alert input",
+          : `ops verify [NOT CHECKED]: ${INVALID_ALERT}`,
       );
       return 2;
     }

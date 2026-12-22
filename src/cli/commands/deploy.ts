@@ -7,6 +7,9 @@ export const deployCommand: Command = {
   summary: "GitHub Deployments inspection, rollback planning and ledger",
   usage: "shipwright deploy <list|latest|status|plan-rollback|record|help>",
   moreFlags: ["--table"],
+  needs: {
+    record: ["<deploy-id>", "<environment>", "<ref>", "<state>"],
+  },
   run(args, ctx) {
     return runDeploy(args, ctx.workspace(), ctx.io);
   },

@@ -1,6 +1,7 @@
 import {
   type AiMetrics,
   classifyDoraBand,
+  type DoraMetricKey,
   type DoraPeriodMetrics,
   type DxMetrics,
   doraTrendArrow,
@@ -29,15 +30,20 @@ function pctDelta(current: number, previous: number): string {
   return `${pct >= 0 ? "+" : ""}${pct.toFixed(1)}`;
 }
 
+/** Zero runs, or no recovery to time, is missing data; it must not read as "Elite". */
+function bandOf(metric: DoraMetricKey, value: number, measured: boolean): string {
+  return measured ? classifyDoraBand(metric, value) : "No data";
+}
+
 export function renderDoraDashboard(
   current: DoraPeriodMetrics,
   previous: DoraPeriodMetrics,
 ): string {
-  const dfBand = classifyDoraBand("deploy_frequency", current.deployFreq);
-  const ctBand = classifyDoraBand("lead_time", current.cycleTimeHours);
-  const cfrBand = classifyDoraBand("cfr", current.cfr);
-  const mttrBand = classifyDoraBand("mttr", current.mttrHours);
-  const reworkBand = classifyDoraBand("rework_rate", current.reworkRate);
+  const dfBand = bandOf("deploy_frequency", current.deployFreq, current.total > 0);
+  const ctBand = bandOf("lead_time", current.cycleTimeHours, current.cycleTimeHours > 0);
+  const cfrBand = bandOf("cfr", current.cfr, current.total > 0);
+  const mttrBand = bandOf("mttr", current.mttrHours, current.mttrHours > 0);
+  const reworkBand = bandOf("rework_rate", current.reworkRate, current.total > 0);
   const dfTrend = doraTrendArrow(current.deployFreq, previous.deployFreq, "deploy_frequency");
   const ctTrend = doraTrendArrow(current.cycleTimeHours, previous.cycleTimeHours, "lead_time");
   const cfrTrend = doraTrendArrow(current.cfr, previous.cfr, "cfr");

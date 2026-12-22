@@ -22,13 +22,13 @@ function fakeVitalsStore(overrides: Partial<VitalsStore> = {}): VitalsStore {
 
 describe("vitals application", () => {
   test("produces JSON, score, verdict, budget, and dashboard views", async () => {
-    const store = fakeVitalsStore();
+    const store = fakeVitalsStore({ readPipelineState: async () => "current_stage: build\n" });
     const jsonOut = await runVitals(
       store,
       { issueNum: "", stateFile: null, artifactsDir: null, mode: "json" },
       DEFAULT_VITALS_WEIGHTS,
     );
-    const parsed = JSON.parse(jsonOut);
+    const parsed = JSON.parse(jsonOut ?? "");
     expect(parsed.health_score).toBe(79);
     expect(parsed.verdict).toBe("continue");
     expect(parsed.signals).toEqual({
@@ -65,6 +65,20 @@ describe("vitals application", () => {
       DEFAULT_VITALS_WEIGHTS,
     );
     expect(dashOut).toContain("Pipeline Vitals");
+  });
+
+  test("has no score to give without a pipeline run, but still reports the budget", async () => {
+    const request = { issueNum: "", stateFile: null, artifactsDir: null };
+    for (const mode of ["json", "score", "verdict", "dashboard"] as const) {
+      const out = await runVitals(fakeVitalsStore(), { ...request, mode }, DEFAULT_VITALS_WEIGHTS);
+      expect(out).toBeNull();
+    }
+    const budget = await runVitals(
+      fakeVitalsStore(),
+      { ...request, mode: "budget" },
+      DEFAULT_VITALS_WEIGHTS,
+    );
+    expect(budget).toBe("ok");
   });
 
   test("persists last_health_score when progress file exists", async () => {

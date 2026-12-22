@@ -25,6 +25,7 @@ export interface MergeTrainArgs {
   readonly sub: MergeTrainSub;
   readonly inputPath?: string;
   readonly leafIndex: number;
+  readonly demo: boolean;
   readonly json: boolean;
 }
 
@@ -35,6 +36,7 @@ const HELP_TEXT = [
   "",
   "Options:",
   "  --input <path>   JSON array of MergeCandidate (for plan) or TranscriptLeaf (for verify-merkle)",
+  "  --demo           Use the built-in sample data instead of --input",
   "  --leaf <index>   Leaf index to prove inclusion for verify-merkle (default: 0)",
   "  --json           Emit machine-readable JSON output",
 ].join("\n");
@@ -57,7 +59,7 @@ export function parseMergeTrainArgs(argv: readonly string[]): MergeTrainArgs {
     else if (a === "--input" && rest[i + 1]) inputPath = rest[++i];
     else if (a === "--leaf" && rest[i + 1]) leafIndex = Number(rest[++i]) || 0;
   }
-  return { sub, inputPath, leafIndex, json };
+  return { sub, inputPath, leafIndex, demo: argv.includes("--demo"), json };
 }
 
 function defaultDemoCandidates(): MergeCandidate[] {
@@ -83,13 +85,47 @@ function defaultDemoCandidates(): MergeCandidate[] {
   ];
 }
 
+const DEMO_LEAVES: readonly TranscriptLeaf[] = [
+  {
+    seq: 1,
+    actor: "builder",
+    modelFamily: "anthropic",
+    tool: "z3_prove",
+    target: "durability-fencing",
+    digest: "unsat",
+    timestamp: "2026-12-19T00:00:00Z",
+  },
+];
+
+/** The rows of `--input`, the samples for `--demo`, or null after saying what is wrong. */
+async function loadRows<T>(
+  args: MergeTrainArgs,
+  samples: readonly T[],
+  ws: WorkspaceStore,
+  io: MergeTrainIO,
+): Promise<readonly T[] | null> {
+  if (args.inputPath === undefined && args.demo) return samples;
+  if (args.inputPath === undefined) {
+    io.err(`✗ merge-train ${args.sub}: pass --input <path> or --demo\n`);
+    return null;
+  }
+  try {
+    const rows: unknown = JSON.parse((await ws.readText(args.inputPath)) ?? "");
+    if (Array.isArray(rows)) return rows as T[];
+  } catch {
+    // reported below: a file that is missing or not JSON is not an empty merge queue
+  }
+  io.err(`✗ merge-train ${args.sub}: ${args.inputPath} is not a readable JSON array\n`);
+  return null;
+}
+
 async function handlePlan(
   args: MergeTrainArgs,
   ws: WorkspaceStore,
   io: MergeTrainIO,
 ): Promise<number> {
-  const raw = args.inputPath ? await ws.readText(args.inputPath) : null;
-  const candidates = raw ? (JSON.parse(raw) as MergeCandidate[]) : defaultDemoCandidates();
+  const candidates = await loadRows(args, defaultDemoCandidates(), ws, io);
+  if (!candidates) return 2;
   const plan = planSpeculativeTrain(candidates);
   io.out(
     args.json
@@ -104,20 +140,8 @@ async function handleVerifyMerkle(
   ws: WorkspaceStore,
   io: MergeTrainIO,
 ): Promise<number> {
-  const raw = args.inputPath ? await ws.readText(args.inputPath) : null;
-  const leaves: TranscriptLeaf[] = raw
-    ? (JSON.parse(raw) as TranscriptLeaf[])
-    : [
-        {
-          seq: 1,
-          actor: "builder",
-          modelFamily: "anthropic",
-          tool: "z3_prove",
-          target: "durability-fencing",
-          digest: "unsat",
-          timestamp: "2026-12-19T00:00:00Z",
-        },
-      ];
+  const leaves = await loadRows(args, DEMO_LEAVES, ws, io);
+  if (!leaves) return 2;
   const tree = buildTranscriptMerkleTree(leaves);
   const proof = proveTranscriptInclusion(leaves, args.leafIndex);
   const valid = proof ? verifyTranscriptInclusion(proof) : false;

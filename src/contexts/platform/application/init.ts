@@ -52,7 +52,8 @@ function stripJsoncComments(raw: string): string {
   return raw.replace(/^\s*\/\/.*$/gm, "").trim();
 }
 
-async function mergeClaudeSettings(ws: WorkspaceStore): Promise<void> {
+/** Null when merged, else why the user's settings file was left alone. */
+async function mergeClaudeSettings(ws: WorkspaceStore): Promise<string | null> {
   const path = `${ws.home}/.claude/settings.json`;
   const existingRaw = await ws.readText(path);
   let settings: Record<string, unknown> = {};
@@ -60,7 +61,7 @@ async function mergeClaudeSettings(ws: WorkspaceStore): Promise<void> {
     try {
       settings = JSON.parse(stripJsoncComments(existingRaw)) as Record<string, unknown>;
     } catch {
-      settings = {};
+      return `${path} is not valid JSON; fix it and run init again`;
     }
   }
   const env = (settings.env as Record<string, unknown> | undefined) ?? {};
@@ -76,6 +77,12 @@ async function mergeClaudeSettings(ws: WorkspaceStore): Promise<void> {
   }
   settings.hooks = hooks;
   await ws.writeText(path, `${JSON.stringify(settings, null, 2)}\n`);
+  return null;
+}
+
+async function writeScriptIfMissing(ws: WorkspaceStore, path: string): Promise<void> {
+  if (await ws.exists(path)) return;
+  await ws.writeText(path, "#!/usr/bin/env bash\nset -euo pipefail\nexit 0\n", 0o755);
 }
 
 async function copyTemplates(
@@ -131,31 +138,28 @@ export async function runInit(
     io.out(HELP_TEXT);
     return 0;
   }
-  await mergeClaudeSettings(ws);
-  await ws.writeText(
-    `${ws.home}/.claude/hooks/session-start.sh`,
-    "#!/usr/bin/env bash\nset -euo pipefail\nexit 0\n",
-    0o755,
-  );
-  await ws.writeText(
-    `${ws.home}/.shipwright/adapters/tmux-adapter.sh`,
-    "#!/usr/bin/env bash\nset -euo pipefail\nexit 0\n",
-    0o755,
-  );
+  const refused = await mergeClaudeSettings(ws);
+  if (refused) {
+    io.err(`✗ init: ${refused}`);
+    return 1;
+  }
+  const source = ws.packageRoot ?? ws.cwd;
+  await writeScriptIfMissing(ws, `${ws.home}/.claude/hooks/session-start.sh`);
+  await writeScriptIfMissing(ws, `${ws.home}/.shipwright/adapters/tmux-adapter.sh`);
   await copyTemplates(
     ws,
-    `${ws.cwd}/tmux/templates`,
+    `${source}/tmux/templates`,
     `${ws.home}/.shipwright/templates`,
     FALLBACK_TEAM_TEMPLATES,
   );
   await copyTemplates(
     ws,
-    `${ws.cwd}/templates/pipelines`,
+    `${source}/templates/pipelines`,
     `${ws.home}/.shipwright/pipelines`,
     FALLBACK_PIPELINE_TEMPLATES,
   );
   await configureTmuxAndPlugins(ws);
-  io.out("Verified tmux config and Shipwright workspace.");
-  io.out("Running doctor checks...");
+  io.out("Wrote the Claude settings, tmux config, hooks and templates.");
+  io.out("Run `shipwright doctor` to check the installation.");
   return 0;
 }

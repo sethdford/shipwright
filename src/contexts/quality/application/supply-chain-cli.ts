@@ -51,6 +51,8 @@ interface AttestOptions {
   readonly lockfile?: string;
   readonly release?: string;
   readonly advisories?: string;
+  /** The demo describes Shipwright itself; everything else describes the current directory. */
+  readonly demo: boolean;
 }
 
 async function packageVersionTag(ws: WorkspaceStore, root: string): Promise<string> {
@@ -65,7 +67,7 @@ async function packageVersionTag(ws: WorkspaceStore, root: string): Promise<stri
 }
 
 async function loadProjectSbom(ws: WorkspaceStore, opts: AttestOptions) {
-  const root = ws.packageRoot ?? ws.cwd;
+  const root = opts.demo ? (ws.packageRoot ?? ws.cwd) : ws.cwd;
   const lockfile = opts.lockfile ?? `${root}/bun.lock`;
   const raw = (await ws.readText(lockfile).catch(() => null)) ?? "";
   const parsed = parseLockfileToCycloneDx(lockfile, raw);
@@ -252,6 +254,7 @@ async function attestSupplyChain(
     lockfile: flagVal(args, "--lockfile"),
     release: flagVal(args, "--release"),
     advisories: flagVal(args, "--advisories"),
+    demo: args[0] === "demo",
   });
   const sbomOut = flagVal(args, "--sbom-out");
   if (passed && sbomOut) {

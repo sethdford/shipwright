@@ -22,7 +22,6 @@ const HELP_TEXT = [
   "  prepare     Prepare next release version and notes",
   "  changelog   Generate changelog from commits since last tag",
   "  tag         Create annotated release git tag (--dry-run supported)",
-  "  publish     Publish GitHub release (--dry-run supported)",
   "  help        Show this help message",
 ].join("\n");
 
@@ -95,15 +94,6 @@ export async function runRelease(
   if (sub === "status") return handleStatus(ws, io);
   if (sub === "tag") return handleTag(args.slice(1), ws, io);
   if (sub === "changelog" || sub === "prepare") return handleChangelog(ws, io);
-  if (sub === "publish") {
-    const tag = await readCurrentTag(ws);
-    io.out(
-      args.includes("--dry-run")
-        ? `[DRY RUN] Would publish release ${tag}`
-        : `Prepared publish for ${tag}`,
-    );
-    return 0;
-  }
   io.err(`Unknown command: ${sub}`);
   return 1;
 }

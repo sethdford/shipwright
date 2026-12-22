@@ -195,6 +195,13 @@ export interface Command {
   readonly moreFlags?: readonly string[];
   /** The only words accepted as the first argument, for a command that cannot refuse others itself. */
   readonly subcommands?: readonly string[];
+  /**
+   * What each subcommand cannot answer without: `"--files"`, either of `"--input|--demo"`, or a
+   * positional `"<task>"`. Without it the command would report on numbers that nobody gave it.
+   */
+  readonly needs?: Readonly<Record<string, readonly string[]>>;
+  /** Subcommands that people may still type but that do nothing yet, and what to use instead. */
+  readonly notBuilt?: Readonly<Record<string, string>>;
   /** The command refuses bad arguments itself, with an exit code that carries a meaning (`paused`). */
   readonly refusesOwnArgs?: boolean;
   run(args: readonly string[], ctx: CommandContext): Promise<number>;

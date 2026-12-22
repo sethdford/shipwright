@@ -25,9 +25,16 @@ async function handleScan(
   io: RedteamIO,
 ): Promise<number> {
   const diff = await port.gitDiff(baseRef);
+  if (diff === null) {
+    io.err(
+      `✗ redteam scan: git cannot compare with ${baseRef}, so nothing was scanned (--base <ref>)`,
+    );
+    return 1;
+  }
   const candidates = scanDiffAttackSurface(diff);
   const poc = pocCmd ? await port.runSandboxedPoc(pocCmd) : null;
-  const report = evaluateExploitGate(candidates, poc);
+  const gate = evaluateExploitGate(candidates, poc);
+  const report = diff.trim() || poc ? gate : { ...gate, summary: "No changes to scan." };
   await port.recordEvent("redteam.scan", {
     verdict: report.verdict,
     candidates: candidates.length,

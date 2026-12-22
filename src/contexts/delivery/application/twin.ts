@@ -19,10 +19,15 @@ export interface TwinIO {
 
 async function loadManifest(
   path: string | undefined,
+  demo: boolean,
   files: FileReader,
   io: TwinIO,
 ): Promise<TwinManifest | null> {
-  if (!path) return DEFAULT_TWIN_MANIFEST;
+  if (!path && demo) return DEFAULT_TWIN_MANIFEST;
+  if (!path) {
+    io.err("✗ twin: pass --manifest <file.json> or --demo");
+    return null;
+  }
   const res = await files.readText(path);
   if (!res.ok) {
     io.err(`✗ twin: cannot read manifest ${path}: ${res.error.message}`);
@@ -47,7 +52,7 @@ export async function runTwin(
     io.out(renderTwinHelp());
     return 0;
   }
-  const base = await loadManifest(parsed.manifestPath, files, io);
+  const base = await loadManifest(parsed.manifestPath, args.includes("--demo"), files, io);
   if (!base) return 1;
   const manifest =
     parsed.subcommand === "chaos" ? applyChaosPreset(base, parsed.chaosRate ?? 1.0) : base;

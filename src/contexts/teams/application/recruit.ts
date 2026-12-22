@@ -27,7 +27,7 @@ const HELP_TEXT = [
   "Shipwright Recruit — Agent role matching, team composition & feedback profiles",
   "",
   "USAGE",
-  "  shipwright recruit <roles|match|team|profiles|stats|evaluate|promote|onboard|create-role|record-outcome|evolve|specializations|reflect|mind|decompose|self-tune|audit|help>",
+  "  shipwright recruit <roles|match|team|profiles|stats|evaluate|promote|onboard|create-role|record-outcome|help>",
 ].join("\n");
 
 function recruitDir(ws: WorkspaceStore): string {
@@ -80,9 +80,12 @@ async function handleRecordAndCreate(
     io.out(`Created role ${id} (origin: manual)`);
     return 0;
   }
-  const agent = args[1] ?? "agent-1";
-  const role = args[2] ?? "builder";
-  const ok = (args[3] ?? "success") === "success";
+  const [, agent, role, outcome] = args;
+  if (!agent || !role || (outcome !== "success" && outcome !== "failure")) {
+    io.err("Usage: shipwright recruit record-outcome <agent> <role> <success|failure>");
+    return 1;
+  }
+  const ok = outcome === "success";
   const prev = db.profiles[agent] ?? { agent, role, runs: 0, successes: 0, successRate: 0 };
   const runs = prev.runs + 1;
   const successes = prev.successes + (ok ? 1 : 0);
@@ -92,18 +95,6 @@ async function handleRecordAndCreate(
   io.out(`Recorded outcome for ${formatProfileLine(updated)}`);
   return 0;
 }
-
-const LIFECYCLE_SUBS = new Set([
-  "evolve",
-  "specializations",
-  "reflect",
-  "invent",
-  "mind",
-  "decompose",
-  "self-tune",
-  "audit",
-  "ingest-pipeline",
-]);
 
 function handleEvalOrStats(
   sub: string,
@@ -123,9 +114,9 @@ function handleEvalOrStats(
     io.out(
       p
         ? `${p.agent}: ${Math.round(p.successRate * 100)}% success (population threshold: 75%) -> ${p.successRate >= 0.75 ? "promote" : "retain"}`
-        : "No profile data found (population threshold: 75%).",
+        : `No outcomes recorded for ${args[1] ?? "(no agent given)"}, so there is nothing to judge.`,
     );
-    return 0;
+    return p ? 0 : 1;
   }
   if (sub === "onboard") {
     const role = args[1] ?? "builder";
@@ -206,10 +197,6 @@ export async function runRecruit(
     return handleRecordAndCreate(sub, args, ws, db, io);
   const queried = handleQuerySub(sub, args, db, io);
   if (queried !== null) return queried;
-  if (LIFECYCLE_SUBS.has(sub)) {
-    io.out(`recruit ${sub}: ok (${args[1] ?? "fleet"})`);
-    return 0;
-  }
   io.err(`Unknown command: ${sub}`);
   return 1;
 }

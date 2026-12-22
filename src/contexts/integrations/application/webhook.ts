@@ -2,7 +2,7 @@
  * Port of `scripts/sw-webhook.sh` (F2 — uses WorkspaceStore port only).
  */
 import type { WorkspaceStore } from "../../../shared/kernel/ports";
-import { generateHexSecret, isValidRepoSlug, parseWebhookEvent } from "../domain/webhook";
+import { generateHexSecret, parseWebhookEvent } from "../domain/webhook";
 
 export interface WebhookIO {
   out(line: string): void;
@@ -18,10 +18,7 @@ const HELP_TEXT = [
   "COMMANDS",
   "  status               Show webhook server status and configuration",
   "  secret <show|regenerate>  Show or regenerate HMAC webhook secret",
-  "  stop                 Stop running webhook server",
   "  logs                 Show recent webhook receiver logs",
-  "  setup <owner/repo>   Configure GitHub webhook for a repository",
-  "  test <owner/repo>    Send a test ping to configured webhook",
   "  process <ev> <json>  Process a webhook event payload",
   "  help                 Show this help message",
 ].join("\n");
@@ -74,16 +71,6 @@ async function handleStatusAndLogs(
     );
     return 0;
   }
-  if (sub === "stop") {
-    const pidPath = `${ws.home}/.shipwright/webhook.pid`;
-    if (!(await ws.exists(pidPath))) {
-      io.out("Webhook server is not running.");
-      return 0;
-    }
-    await ws.remove(pidPath);
-    io.out("Webhook server stopped.");
-    return 0;
-  }
   const log = await ws.readText(`${ws.home}/.shipwright/webhook.log`);
   io.out(log?.trim() ? log.trim() : "No webhook logs found.");
   return 0;
@@ -94,8 +81,11 @@ async function handleProcess(
   ws: WorkspaceStore,
   io: WebhookIO,
 ): Promise<number> {
-  const eventType = args[1] ?? "issues";
-  const payload = args[2] ?? "{}";
+  const [, eventType, payload] = args;
+  if (!eventType || !payload) {
+    io.err("Usage: shipwright webhook process <event> <json>");
+    return 1;
+  }
   const summary = parseWebhookEvent(eventType, payload);
   if (!summary) {
     io.err("Invalid webhook JSON payload");
@@ -121,31 +111,10 @@ export async function runWebhook(
     io.out(HELP_TEXT);
     return 0;
   }
-  if (sub === "status" || sub === "stop" || sub === "logs") {
+  if (sub === "status" || sub === "logs") {
     return handleStatusAndLogs(sub, ws, io);
   }
   if (sub === "secret") return handleSecret(args[1] ?? "show", ws, io);
-  if (sub === "setup") {
-    const repo = args[1] ?? "";
-    if (!repo) {
-      io.err("Usage: shipwright webhook setup <owner/repo> [url]");
-      return 1;
-    }
-    if (!isValidRepoSlug(repo)) {
-      io.err(`Invalid repository format: ${repo} (expected owner/repo)`);
-      return 1;
-    }
-    io.out(`Webhook configuration prepared for ${repo}`);
-    return 0;
-  }
-  if (sub === "test") {
-    if (!args[1]) {
-      io.err("Usage: shipwright webhook test <owner/repo>");
-      return 1;
-    }
-    io.out(`Webhook ping test ready for ${args[1]}`);
-    return 0;
-  }
   if (sub === "process") return handleProcess(args, ws, io);
   io.err(`Unknown command: ${sub}`);
   return 1;

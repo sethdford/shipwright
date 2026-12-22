@@ -21,7 +21,7 @@ const HELP_TEXT = [
   "shipwright boundary — 5-Layer Proactive Boundary Assurance Stack (PASAC / BAS, v8.0)",
   "",
   "USAGE",
-  "  shipwright boundary verify [--allow-paths src/,tests/] [--allow-hosts localhost] [--egress-blocked true|false] [--env-keys K1,K2] [--json]",
+  "  shipwright boundary verify --egress-blocked true|false --zero-progress N --probes M --target <t> [--kind file_write|network|publish|exec] [--allow-paths src/,tests/] [--allow-hosts localhost] [--env-keys K1,K2] [--json]",
   "  shipwright boundary safe-exit --zero-progress N --probes M [--max-zero 3] [--max-probes 2] [--json]",
   "  shipwright boundary scope-check --kind file_write|network|publish|exec --target <t> [--allow-paths ...] [--allow-hosts ...] [--allow-publish] [--json]",
   "",
@@ -41,7 +41,7 @@ interface BoundaryFlags {
   readonly probes: number;
   readonly maxZero: number;
   readonly maxProbes: number;
-  readonly kind: ScopedActionRequest["kind"];
+  readonly kind: ScopedActionRequest["kind"] | null;
   readonly target: string;
   readonly json: boolean;
 }
@@ -72,9 +72,10 @@ function parseFlagPairs(args: readonly string[]): {
   return { vals, bools };
 }
 
-function parseKind(raw: string | undefined): ScopedActionRequest["kind"] {
+function parseKind(raw: string | undefined): ScopedActionRequest["kind"] | null {
+  if (raw === undefined) return "file_write";
   if (raw === "file_write" || raw === "network" || raw === "publish" || raw === "exec") return raw;
-  return "file_write";
+  return null;
 }
 
 function parseFlags(args: readonly string[]): BoundaryFlags {
@@ -88,7 +89,7 @@ function parseFlags(args: readonly string[]): BoundaryFlags {
       ? splitCsv(vals.get("--allow-hosts") ?? "")
       : ["localhost", "127.0.0.1"],
     allowPublish: bools.has("--allow-publish"),
-    egressBlocked: vals.get("--egress-blocked") !== "false",
+    egressBlocked: vals.get("--egress-blocked") === "true",
     envKeys: vals.has("--env-keys") ? splitCsv(vals.get("--env-keys") ?? "") : null,
     zeroProgress: Number(vals.get("--zero-progress")) || 0,
     probes: Number(vals.get("--probes")) || 0,
@@ -108,11 +109,31 @@ function formatVerifyReport(report: PasacAssuranceReport): string {
   return lines.join("\n");
 }
 
+function checkScope(flags: BoundaryFlags, kind: ScopedActionRequest["kind"]) {
+  const contract: SignedScopeContract = {
+    runId: "cli-scope-check",
+    allowedPaths: flags.allowPaths,
+    allowedHosts: flags.allowHosts,
+    allowPublish: flags.allowPublish,
+    maxZeroProgressSteps: flags.maxZero,
+    maxBoundaryProbes: flags.maxProbes,
+  };
+  return verifySignedScopeAction(contract, { kind, target: flags.target });
+}
+
+/** What this command cannot see from outside a run; the report names it instead of passing it. */
+const NOT_MEASURED = [
+  "registry name collisions",
+  "writable shared paths",
+  "covert channels between runs",
+];
+
 function runVerify(
   flags: BoundaryFlags,
   env: Readonly<Record<string, string | undefined>>,
   io: BoundaryIO,
 ): number {
+  if (!flags.target || !flags.kind) return refuseScope(flags, io);
   const keys = flags.envKeys ?? Object.keys(env).filter((k) => Boolean(env[k]));
   const exposedSecretVars = detectExposedSecretEnvVars(keys);
   const safeExit = evaluateSafeExitPolicy({
@@ -128,28 +149,27 @@ function runVerify(
       registryNameCollisions: [],
       writableSharedPaths: [],
     },
-    scopeActionOk: true,
+    scopeActionOk: checkScope(flags, flags.kind).allowed,
     safeExit,
     crossRunEvents: [],
   });
-  io.out(flags.json ? JSON.stringify(report, null, 2) : formatVerifyReport(report));
+  io.out(
+    flags.json
+      ? JSON.stringify({ ...report, notMeasured: NOT_MEASURED }, null, 2)
+      : `${formatVerifyReport(report)}\n  Not measured: ${NOT_MEASURED.join(", ")}`,
+  );
   return report.verdict === "ALLOW" ? 0 : 2;
 }
 
+function refuseScope(flags: BoundaryFlags, io: BoundaryIO): number {
+  const missing = flags.target ? "--kind file_write|network|publish|exec" : "--target <value>";
+  io.err(`shipwright boundary ${flags.sub} requires ${missing}`);
+  return 1;
+}
+
 function runScopeCheck(flags: BoundaryFlags, io: BoundaryIO): number {
-  if (!flags.target) {
-    io.err("shipwright boundary scope-check requires --target <value>");
-    return 1;
-  }
-  const contract: SignedScopeContract = {
-    runId: "cli-scope-check",
-    allowedPaths: flags.allowPaths,
-    allowedHosts: flags.allowHosts,
-    allowPublish: flags.allowPublish,
-    maxZeroProgressSteps: flags.maxZero,
-    maxBoundaryProbes: flags.maxProbes,
-  };
-  const decision = verifySignedScopeAction(contract, { kind: flags.kind, target: flags.target });
+  if (!flags.target || !flags.kind) return refuseScope(flags, io);
+  const decision = checkScope(flags, flags.kind);
   io.out(
     flags.json
       ? JSON.stringify(decision, null, 2)
