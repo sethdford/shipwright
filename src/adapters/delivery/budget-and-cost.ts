@@ -134,6 +134,16 @@ export class CommandPipelineDeployAdapter implements PipelineDeployPort {
   }
 }
 
+/** Runs `SHIPWRIGHT_ROLLBACK_CMD`, the same way as the deploy command. */
+export const rollbackCommand =
+  (commands: CommandRunner, command: string) =>
+  async (repoRoot: string): Promise<Result<void, AdapterError>> => {
+    const res = await commands.run(command, repoRoot, 300_000);
+    if (!res.ok) return res;
+    if (res.value.passed) return ok(undefined);
+    return err({ kind: "failed", message: res.value.tail.trim() || `${command} failed` });
+  };
+
 /** Preflight checker verifying required CLI tools (`git`, `claude`) and loop/router availability. */
 export class ShellPipelinePreflight implements PipelinePreflightPort {
   private readonly env: Readonly<Record<string, string>>;

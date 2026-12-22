@@ -4,7 +4,11 @@ import { ok } from "../../shared/kernel/result";
 import { createTestEnv, type TestEnv } from "../../testing/test-env";
 import { SqliteDurability } from "../durability/sqlite";
 import { DurabilityCostStore } from "../state/durability-cost-store";
-import { CommandPipelineDeployAdapter, DurabilityCostRecorder } from "./budget-and-cost";
+import {
+  CommandPipelineDeployAdapter,
+  DurabilityCostRecorder,
+  rollbackCommand,
+} from "./budget-and-cost";
 
 let env: TestEnv | undefined;
 afterEach(() => {
@@ -71,5 +75,19 @@ describe("DurabilityCostRecorder and CommandPipelineDeployAdapter", () => {
     });
     expect(failed.ok).toBe(false);
     if (!failed.ok) expect(failed.error.message).toContain("boom");
+  });
+
+  test("rollbackCommand runs the command in the repo and passes its failure on", async () => {
+    const ran: string[] = [];
+    const answer = (passed: boolean) => ({
+      run: async (command: string, cwd: string) => {
+        ran.push(`${cwd}: ${command}`);
+        return ok({ passed, tail: passed ? "" : "no such release", timedOut: false });
+      },
+    });
+    expect((await rollbackCommand(answer(true), "undo")("/repo")).ok).toBe(true);
+    const failed = await rollbackCommand(answer(false), "undo")("/repo");
+    expect(failed.ok ? "" : failed.error.message).toBe("no such release");
+    expect(ran).toEqual(["/repo: undo", "/repo: undo"]);
   });
 });

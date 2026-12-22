@@ -146,7 +146,7 @@ print_test_section "build stage: the template's model resolves to the full ID"
 flags="$(bash -c '
     source "$1" >/dev/null 2>&1
     _stage_effort_level() { echo high; }
-    _pipeline_claude_flags build "$(jq -r ".defaults.model" "$2")"
+    _pipeline_claude_flags build "$(jq -r ".stages[] | select(.id == \"plan\") | .config.model" "$2")"
 ' _ "$REPO_ROOT/scripts/lib/pipeline-stages-build.sh" "$REPO_ROOT/templates/pipelines/autonomous.json" 2>/dev/null || echo FAILED)"
 assert_eq "the build flags carry the template's full model ID" "--model claude-opus-5-5 --effort high" "$flags"
 

@@ -278,7 +278,11 @@ export interface PipelinePorts {
   readonly steward?: StewardPorts;
   /** `SHIPWRIGHT_DEPLOY_CMD`; without it `deploy` fails closed. */
   readonly deploy?: PipelineDeployPort;
+  /** `SHIPWRIGHT_ROLLBACK_CMD`; without it a broken deploy stays live. */
+  readonly rollback?: (repoRoot: string) => Promise<Result<void, AdapterError>>;
   readonly sleep?: (ms: number) => Promise<void>;
+  /** The status a URL answers a GET with, after redirects; null when it does not answer. */
+  readonly httpStatus?: (url: string) => Promise<number | null>;
   /** Daily budget; agent stages do not start once it is spent. */
   readonly budget?: BudgetChecker;
   /** Run-scoped CI progress marker (W2-06); updated on succeeded stage transitions. */

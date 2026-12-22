@@ -1,27 +1,13 @@
 {
   "name": "cost-aware",
   "description": "Cost-optimized pipeline: budget limits, model routing (haiku→sonnet→opus), per-stage tracking",
-  "defaults": {
-    "test_cmd": "npm test",
-    "model": "sonnet",
-    "agents": 1,
-    "cost_tracking": true,
-    "budget_check": true
-  },
-  "intelligence": {
-    "adversarial_enabled": true,
-    "architecture_enabled": true,
-    "simulation_enabled": true
-  },
+  "defaults": { "test_cmd": "npm test" },
   "stages": [
     {
       "id": "intake",
       "enabled": true,
       "gate": "auto",
-      "config": {
-        "model": "haiku",
-        "cost_tracking": true
-      }
+      "config": {}
     },
     {
       "id": "spec_generation",
@@ -33,42 +19,25 @@
       "id": "plan",
       "enabled": true,
       "gate": "approve",
-      "config": {
-        "model": "sonnet",
-        "cost_tracking": true
-      }
+      "config": { "model": "sonnet" }
     },
     {
       "id": "build",
       "enabled": true,
       "gate": "auto",
-      "config": {
-        "model": "sonnet",
-        "max_iterations": 20,
-        "audit": true,
-        "quality_gates": true,
-        "cost_tracking": true,
-        "abort_on_budget": true
-      }
+      "config": { "model": "sonnet", "max_iterations": 20 }
     },
     {
       "id": "test",
       "enabled": true,
       "gate": "auto",
-      "config": {
-        "coverage_min": 80,
-        "model": "haiku",
-        "cost_tracking": true
-      }
+      "config": { "coverage_min": 80 }
     },
     {
       "id": "review",
       "enabled": true,
       "gate": "approve",
-      "config": {
-        "model": "opus",
-        "cost_tracking": true
-      }
+      "config": { "model": "opus" }
     },
     {
       "id": "spec_verification",
@@ -80,41 +49,19 @@
       "id": "compound_quality",
       "enabled": true,
       "gate": "auto",
-      "config": {
-        "adversarial": true,
-        "negative": true,
-        "e2e": true,
-        "dod_audit": true,
-        "max_cycles": 2,
-        "audit_intensity": "auto",
-        "compound_quality_blocking": true,
-        "model": "sonnet",
-        "cost_tracking": true
-      }
+      "config": { "adversarial": true, "max_cycles": 2 }
     },
     {
       "id": "audit",
       "enabled": true,
       "gate": "auto",
-      "config": {
-        "secret_scan": true,
-        "file_permissions": true,
-        "atomic_writes": true,
-        "coverage_delta": true,
-        "blocking": false,
-        "model": "haiku",
-        "cost_tracking": true
-      }
+      "config": {}
     },
     {
       "id": "pr",
       "enabled": true,
       "gate": "approve",
-      "config": {
-        "wait_ci": false,
-        "model": "haiku",
-        "cost_tracking": true
-      }
+      "config": {}
     },
     {
       "id": "steward",
@@ -131,23 +78,13 @@
       "id": "deploy",
       "enabled": false,
       "gate": "approve",
-      "config": {
-        "staging_cmd": "",
-        "production_cmd": "",
-        "rollback_cmd": "",
-        "cost_tracking": true
-      }
+      "config": {}
     },
     {
       "id": "validate",
       "enabled": false,
       "gate": "auto",
-      "config": {
-        "smoke_cmd": "",
-        "health_url": "",
-        "close_issue": true,
-        "cost_tracking": true
-      }
+      "config": { "smoke_cmd": "", "health_url": "" }
     }
   ]
 }

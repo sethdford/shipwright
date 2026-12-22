@@ -130,7 +130,8 @@ and `SHIPWRIGHT_LEGACY_DARK_FACTORY`. The acceptance step alone still reads `SW_
 | `SHIPWRIGHT_WEBHOOK_SECRET`         | unset       | HMAC-SHA256 secret verifying `X-Hub-Signature-256` on `POST /api/webhook/github` before enqueueing into durable `WorkQueue` (fail-closed if unset, `#8825`). | `dashboard/services/github-webhook-ingest.ts`       |
 | `SHIPWRIGHT_DASHBOARD_PORT`         | `8767`      | HTTP port for the Control Plane Studio dashboard server.                                                                                                  | `dashboard/server.ts`                               |
 | `SW_DASHBOARD_ORIGINS`              | loopback    | Comma-separated allowed CORS/WebSocket origins for an exposed dashboard (`docs/dashboard-exposure.md`).                                                   | `dashboard/services/request-guard.ts`               |
-| `SHIPWRIGHT_DEPLOY_CMD`, `SHIPWRIGHT_DEPLOY_ENV` | unset / `production` | Command executed by the TypeScript pipeline `deploy` stage (and target environment name); stage fails closed when unset. `monitor` then needs `.claude/pipeline-artifacts/canary-telemetry.json` and fails without it.                | `src/adapters/delivery/build-delivery-runtime.ts`   |
+| `SHIPWRIGHT_DEPLOY_CMD`, `SHIPWRIGHT_DEPLOY_ENV` | unset / `production` | Command executed by the TypeScript pipeline `deploy` stage (and target environment name); stage fails closed when unset. `monitor` then needs a `health_url` or `log_cmd` in the template, or `.claude/pipeline-artifacts/canary-telemetry.json`, and fails without any.                | `src/adapters/delivery/build-delivery-runtime.ts`   |
+| `SHIPWRIGHT_ROLLBACK_CMD` | unset | Command that takes a broken deploy back. The `monitor` stage runs it when the template sets `monitor.auto_rollback` (ADR-0051). When unset, the run says that the broken version is still live. | `src/adapters/delivery/build-delivery-runtime.ts` |
 
 ## Where the results go
 

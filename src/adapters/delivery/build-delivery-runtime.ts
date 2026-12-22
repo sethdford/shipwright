@@ -14,6 +14,7 @@ import {
   CommandPipelineDeployAdapter,
   DurabilityCostRecorder,
   LedgerBudgetChecker,
+  rollbackCommand,
   ShellPipelinePreflight,
 } from "./budget-and-cost";
 import { FsPipelineTemplateLoader } from "./fs-template-loader";
@@ -23,6 +24,7 @@ import { definedEnv, GitLoopOps } from "./git-loop-ops";
 import { ScriptPatchHandoff } from "./git-patch-handoff";
 import { GitPipelineOps } from "./git-pipeline-ops";
 import { GitProbeForkAdapter } from "./git-probe-fork";
+import { httpStatus } from "./http-status";
 import { LedgerCriticRubricAdapter } from "./ledger-critic-rubric";
 import {
   buildPipelineIntelligenceAdapter,
@@ -121,6 +123,21 @@ export function buildLoopPorts(
 const deployEnv = (env: Readonly<Record<string, string | undefined>>): string =>
   env.SHIPWRIGHT_DEPLOY_ENV?.trim() || "production";
 
+/** What runs against production comes from the environment only: agents can edit a template. */
+function deployPorts(
+  commands: BashCommandRunner,
+  env: Readonly<Record<string, string | undefined>>,
+) {
+  const deploy = env.SHIPWRIGHT_DEPLOY_CMD?.trim();
+  const rollback = env.SHIPWRIGHT_ROLLBACK_CMD?.trim();
+  return {
+    ...(deploy
+      ? { deploy: new CommandPipelineDeployAdapter(commands, deploy, deployEnv(env)) }
+      : {}),
+    ...(rollback ? { rollback: rollbackCommand(commands, rollback) } : {}),
+  };
+}
+
 /** Builds production `PipelinePorts` backed by SQLite `Durability`, F9-scrubbed test execution, F10 `GhGithubWriter`, and ADR-0010/0011/0014/0019 adapters. */
 const sleep = (ms: number) => new Promise<void>((r) => setTimeout(r, ms));
 
@@ -153,7 +170,6 @@ export function buildPipelinePorts(
   const scriptDir = resolveScriptDir(env, shipwrightRoot);
   const gateScript = resolveTestGateScript(scriptDir, shipwrightRoot);
   const commands = new BashCommandRunner(runner, testEnv(env), gateScript);
-  const deployCmd = env.SHIPWRIGHT_DEPLOY_CMD?.trim();
   return {
     durability,
     agent: buildCliAgent(env, runner),
@@ -172,11 +188,10 @@ export function buildPipelinePorts(
     receiptKeys: new FileReceiptKeyring(resolvePaths(env).home),
     proof: buildPipelineProofAdapter(env, shipwrightRoot, durability),
     steward: buildStewardPorts(cwd(), env, durability),
-    ...(deployCmd
-      ? { deploy: new CommandPipelineDeployAdapter(commands, deployCmd, deployEnv(env)) }
-      : {}),
+    ...deployPorts(commands, env),
     ...progressMarkerOf(env),
     sleep,
+    httpStatus,
     budget: new LedgerBudgetChecker(env, durability),
     now: () => Date.now(),
     cwd,

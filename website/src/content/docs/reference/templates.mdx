@@ -299,8 +299,14 @@ A stage's `config` can set these, and a flag on the command line wins:
 | `max_minutes` | build | Time limit of the build loop |
 | `max_rounds`, `wait_timeout_s`, `poll_interval_s` | steward | How often an open PR is fixed, how long it is watched, and how often it is checked |
 | `coverage_min` | test | The run and the PR show coverage against this limit. It never stops a run, and it needs a test command that prints a total |
+| `smoke_cmd`, `health_url` | validate | The command to run after the merge, in place of the test command, and the address that must then answer with a 2xx. It is asked up to five times over 75 seconds |
+| `health_url`, `log_cmd`, `log_pattern` | monitor | What to watch after a deploy, every 30 seconds: an address that must answer with a 2xx, and a command that prints the logs. A log line that is new since the first check and matches `log_pattern` (default `ERROR\|FATAL\|PANIC`) is an error, and so is a `log_cmd` that fails |
+| `duration_minutes`, `error_threshold` | monitor | How long to watch (default 5), and the number of errors that fails the stage (default 5). It also fails when the last health check failed |
+| `auto_rollback` | monitor | `true` runs `SHIPWRIGHT_ROLLBACK_CMD` when the watch shows that the deploy is broken. The run still fails and says what happened |
 
-Other settings in the shipped templates have no effect in the TypeScript pipeline yet.
+A placeholder that nobody filled in, such as `__HEALTH_URL__`, counts as not set. `pipeline start` and `pipeline show` name every setting in a template that the pipeline does not use.
+
+A template cannot set the commands that deploy or roll back. Set `SHIPWRIGHT_DEPLOY_CMD` and `SHIPWRIGHT_ROLLBACK_CMD` in the environment: build agents can edit files in the repository, and they must not choose what runs against production.
 
 ### Fast (`fast`)
 
@@ -328,10 +334,9 @@ Runs without human gates. 14 stages are enabled: all except deploy and validate,
 
 ### Deployed (`deployed`)
 
-Autonomous delivery through deploy, validate, and monitor. Copy it from `templates/pipelines/deployed.json` and fill in the deploy commands. Stages: all except `audit`. Only `deploy` requires approval. Key config from the template:
+Autonomous delivery through deploy, validate, and monitor. Set `SHIPWRIGHT_DEPLOY_CMD`, copy `templates/pipelines/deployed.json`, and fill in the smoke command and the health address. Stages: all except `audit`. Only `deploy` requires approval. Key config from the template:
 
-- `merge`: squash merge, waits up to 600s for CI, deletes the branch afterwards
-- `monitor`: 5-minute health watch, error threshold 5, auto-rollback on `ERROR|FATAL|PANIC`
+- `monitor`: 5-minute health and log watch, error threshold 5, automatic rollback
 - `validate`: smoke command and health URL check
 
 ### Enterprise (`enterprise`)
@@ -339,14 +344,11 @@ Autonomous delivery through deploy, validate, and monitor. Copy it from `templat
 Strict delivery. 15 stages enabled (all except `audit`). Every stage requires approval except spec_generation, spec_verification and steward. Key config from the template:
 
 - `test`: 90% minimum coverage
-- `compound_quality`: 5 max cycles, strict quality enabled
-- `pr`: waits for CI to pass
-- `merge`: CI wait timeout 900s
-- `monitor`: 10-minute watch, error threshold 3, auto-rollback enabled
+- `monitor`: 10-minute watch, error threshold 3, automatic rollback
 
 ### Cost-Aware (`cost-aware`)
 
-Budget-conscious delivery. Stages: intake, spec_generation, plan, build, test, review, spec_verification, compound_quality, audit, pr, steward. Deploy and validate are disabled. Plan, review, and pr require approval. Stages are routed to models in the template: intake, test, audit, and pr use haiku; plan, build, and compound_quality use sonnet; review uses opus. Cost tracking is on for each stage, and `build` aborts if the budget is exceeded.
+Budget-conscious delivery. Stages: intake, spec_generation, plan, build, test, review, spec_verification, compound_quality, audit, pr, steward. Deploy and validate are disabled. Plan, review, and pr require approval. Plan and build use sonnet, and review uses opus.
 
 ## Using Templates
 

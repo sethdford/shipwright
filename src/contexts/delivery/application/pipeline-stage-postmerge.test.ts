@@ -2,8 +2,9 @@ import { describe, expect, test } from "bun:test";
 import { err, ok } from "../../../shared/kernel/result";
 import type { PipelineState } from "../domain/pipeline-types";
 import type { PipelineDeployPort } from "../pipeline-ports";
+import { runMonitorStage } from "./pipeline-stage-canary";
 import type { StageContext } from "./pipeline-stage-intake";
-import { runDeployStage, runMonitorStage, runValidateStage } from "./pipeline-stage-postmerge";
+import { runDeployStage, runValidateStage } from "./pipeline-stage-postmerge";
 
 function makeFixture(overrides?: {
   deploy?: PipelineDeployPort;

@@ -1,16 +1,7 @@
 {
   "name": "hotfix",
   "description": "Urgent production fixes: intake → build → test → PR (all auto, minimal iteration)",
-  "defaults": {
-    "test_cmd": "npm test",
-    "model": "opus",
-    "agents": 1
-  },
-  "intelligence": {
-    "adversarial_enabled": true,
-    "architecture_enabled": true,
-    "simulation_enabled": true
-  },
+  "defaults": { "test_cmd": "npm test" },
   "stages": [
     {
       "id": "intake",
@@ -34,11 +25,7 @@
       "id": "build",
       "enabled": true,
       "gate": "auto",
-      "config": {
-        "max_iterations": 10,
-        "audit": false,
-        "quality_gates": false
-      }
+      "config": { "max_iterations": 10 }
     },
     {
       "id": "test",
@@ -56,21 +43,13 @@
       "id": "compound_quality",
       "enabled": true,
       "gate": "auto",
-      "config": {
-        "adversarial": true,
-        "negative": true,
-        "e2e": false,
-        "dod_audit": true,
-        "max_cycles": 1,
-        "audit_intensity": "auto",
-        "compound_quality_blocking": true
-      }
+      "config": { "adversarial": true, "max_cycles": 1 }
     },
     {
       "id": "pr",
       "enabled": true,
       "gate": "auto",
-      "config": { "wait_ci": false }
+      "config": {}
     },
     {
       "id": "steward",

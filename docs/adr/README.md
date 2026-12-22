@@ -64,6 +64,7 @@ what agents are told, so do it in its own reviewed PR.
 | [0048](0048-lessons-from-repaired-failures.md) | A lesson is a repair that made a failed check pass; lessons are found by similarity and measured against runs that get none | accepted | Learning |
 | [0049](0049-the-steward-resolves-base-conflicts.md) | The steward resolves a conflict with the base branch through the patch handoff; runs start from the current base | accepted | Delivery |
 | [0050](0050-a-run-waits-when-its-budget-is-spent.md) | A run waits for a person when it has spent its planned budget; each approval adds the planned amount once | accepted | Delivery |
+| [0051](0051-a-broken-deploy-is-rolled-back.md) | `monitor` watches a deploy, and rolls a broken one back when the template says so | accepted | Delivery |
 
 ## How the records fit together
 
