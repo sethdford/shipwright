@@ -11,7 +11,7 @@ import {
 import type { McpToolHandler } from "../../contexts/integrations";
 import { analyzeCompositionTopology, type CompositionTopology } from "../../contexts/orchestration";
 import { CHAOS_SCENARIOS, synthesizeChaosRegression } from "../../contexts/quality";
-import { type McpArgs, needList, needObject, needText } from "./mcp-args";
+import { type McpArgs, needObject, needText } from "./mcp-args";
 
 /** These handlers have no keyring, so they check integrity and never vouch for who made the file. */
 const NOT_SEALED = { sealedByTrustedKey: false, hardwareSignatureChecked: false };
@@ -28,8 +28,6 @@ function handleEnclaveVerify(a: McpArgs) {
 
 function handleComposeVerify(a: McpArgs) {
   const topology = needObject<CompositionTopology>(a, "topology");
-  needList(topology as unknown as McpArgs, "services");
-  needList(topology as unknown as McpArgs, "edges");
   const { smt2, ...res } = analyzeCompositionTopology(topology);
   const passed =
     res.acyclic && res.edgeViolations.length === 0 && res.sloSatisfied && res.retryStormSafe;

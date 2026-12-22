@@ -6,23 +6,26 @@
  */
 import type { WorkspaceStore } from "../../../shared/kernel/ports";
 import { refuseWithoutInput } from "../../../shared/kernel/sample-data";
-import { analyzeCompositionTopology, type CompositionTopology } from "../domain/assume-guarantee";
 import {
   AUTH_DOWNGRADE_TOPOLOGY,
+  analyzeCompositionTopology,
+  type CompositionTopology,
   RETRY_STORM_TOPOLOGY,
   SAFE_PAYMENT_TOPOLOGY,
-} from "../domain/sample-topologies";
+} from "../domain/assume-guarantee";
 
 export interface ComposeCliIO {
   out(line: string): void;
   err(line: string): void;
 }
 
-async function isZ3Unsat(ws: WorkspaceStore, smt2: string): Promise<boolean> {
+async function runZ3Status(ws: WorkspaceStore, smt2: string): Promise<"unsat" | "sat" | "error"> {
   const res = await ws
     .run(["z3", "-in"], { stdin: smt2, timeoutMs: 15_000 })
     .catch(() => ({ exitCode: 127, stdout: "", stderr: "", timedOut: false }));
-  return (res.stdout.trim().split("\n")[0]?.trim() ?? "") === "unsat";
+  const first = res.stdout.trim().split("\n")[0]?.trim() ?? "";
+  if (first === "unsat" || first === "sat") return first;
+  return "error";
 }
 
 async function bumpV18ComposeTelemetry(ws: WorkspaceStore): Promise<void> {
@@ -46,7 +49,8 @@ async function bumpV18ComposeTelemetry(ws: WorkspaceStore): Promise<void> {
 
 function flagVal(args: readonly string[], flag: string): string | undefined {
   const idx = args.indexOf(flag);
-  return idx >= 0 && args[idx + 1] ? args[idx + 1] : undefined;
+  const val = idx >= 0 ? args[idx + 1] : undefined;
+  return val && !val.startsWith("--") ? val : undefined;
 }
 
 function emitComposeError(io: ComposeCliIO, json: boolean, msg: string): number {
@@ -65,7 +69,8 @@ async function verifyTopologyFile(
   try {
     const topo = JSON.parse(raw) as CompositionTopology;
     const analysis = analyzeCompositionTopology(topo);
-    const z3Unsat = await isZ3Unsat(ws, analysis.smt2);
+    const z3Status = await runZ3Status(ws, analysis.smt2);
+    const z3Unsat = z3Status === "unsat";
     const passed =
       analysis.acyclic &&
       analysis.edgeViolations.length === 0 &&
@@ -78,6 +83,7 @@ async function verifyTopologyFile(
       file,
       passed,
       z3Unsat,
+      z3Status,
       worstCaseLatencyMs: analysis.worstCaseLatencyMs,
       maxRetryProduct: analysis.maxRetryProduct,
       edgeViolations: analysis.edgeViolations,
@@ -85,12 +91,44 @@ async function verifyTopologyFile(
     io.out(
       json
         ? JSON.stringify(report, null, 2)
-        : `compose verify [${passed ? "PASS" : "FAIL"}]: latency=${analysis.worstCaseLatencyMs}ms retryProd=${analysis.maxRetryProduct}x z3Unsat=${z3Unsat}`,
+        : `compose verify [${passed ? "PASS" : "FAIL"}]: latency=${analysis.worstCaseLatencyMs}ms retryProd=${analysis.maxRetryProduct}x z3=${z3Status}`,
     );
     return passed ? 0 : 2;
   } catch {
     return emitComposeError(io, json, "compose verify [FAIL]: invalid JSON topology");
   }
+}
+
+async function runComposeDemo(
+  ws: WorkspaceStore,
+  json: boolean,
+  io: ComposeCliIO,
+): Promise<number> {
+  const safe = analyzeCompositionTopology(SAFE_PAYMENT_TOPOLOGY);
+  const storm = analyzeCompositionTopology(RETRY_STORM_TOPOLOGY);
+  const auth = analyzeCompositionTopology(AUTH_DOWNGRADE_TOPOLOGY);
+  const [safeZ3, stormZ3, authZ3] = await Promise.all([
+    runZ3Status(ws, safe.smt2),
+    runZ3Status(ws, storm.smt2),
+    runZ3Status(ws, auth.smt2),
+  ]);
+  const passed =
+    safeZ3 === "unsat" && stormZ3 === "sat" && authZ3 === "sat" && safe.edgeViolations.length === 0;
+  const report = {
+    schema: "compose-report-1",
+    passed,
+    safeMeshProved: safeZ3 === "unsat",
+    worstCaseLatencyMs: safe.worstCaseLatencyMs,
+    retryStormRejected: stormZ3 === "sat",
+    retryStormProduct: storm.maxRetryProduct,
+    authDowngradeRejected: authZ3 === "sat",
+  };
+  io.out(
+    json
+      ? JSON.stringify(report, null, 2)
+      : `compose [${passed ? "PASS" : "FAIL"}]: safeMesh=${safeZ3} (${safe.worstCaseLatencyMs}ms) stormBlocked=${stormZ3 === "sat"} (${storm.maxRetryProduct}x) authDowngradeBlocked=${authZ3 === "sat"}`,
+  );
+  return passed ? 0 : 2;
 }
 
 export async function runComposeCommand(
@@ -103,32 +141,21 @@ export async function runComposeCommand(
     io.out("Usage: shipwright compose <verify --file topology.json | demo> [--json]");
     return 0;
   }
-  const file = flagVal(args, "--file");
-  if (file) return verifyTopologyFile(file, ws, json, io);
+  const sub = args.find((a) => !a.startsWith("-"));
+  if (sub === "verify" || args.includes("--file")) {
+    const file = flagVal(args, "--file");
+    if (!file)
+      return emitComposeError(
+        io,
+        json,
+        "compose verify [FAIL]: --file <topology.json> is required",
+      );
+    return verifyTopologyFile(file, ws, json, io);
+  }
+  if (sub && sub !== "demo") {
+    return emitComposeError(io, json, `compose [FAIL]: unknown subcommand '${sub}'`);
+  }
   const refused = refuseWithoutInput(args, "compose", "--file topology.json", io);
   if (refused !== null) return refused;
-  const safe = analyzeCompositionTopology(SAFE_PAYMENT_TOPOLOGY);
-  const storm = analyzeCompositionTopology(RETRY_STORM_TOPOLOGY);
-  const auth = analyzeCompositionTopology(AUTH_DOWNGRADE_TOPOLOGY);
-  const [safeUnsat, stormUnsat, authUnsat] = await Promise.all([
-    isZ3Unsat(ws, safe.smt2),
-    isZ3Unsat(ws, storm.smt2),
-    isZ3Unsat(ws, auth.smt2),
-  ]);
-  const passed = safeUnsat && !stormUnsat && !authUnsat && safe.edgeViolations.length === 0;
-  const report = {
-    schema: "compose-report-1",
-    passed,
-    safeMeshProved: safeUnsat,
-    worstCaseLatencyMs: safe.worstCaseLatencyMs,
-    retryStormRejected: !stormUnsat,
-    retryStormProduct: storm.maxRetryProduct,
-    authDowngradeRejected: !authUnsat,
-  };
-  io.out(
-    json
-      ? JSON.stringify(report, null, 2)
-      : `compose [${passed ? "PASS" : "FAIL"}]: safeMesh=${safeUnsat} (${safe.worstCaseLatencyMs}ms) stormBlocked=${!stormUnsat} (${storm.maxRetryProduct}x) authDowngradeBlocked=${!authUnsat}`,
-  );
-  return passed ? 0 : 2;
+  return runComposeDemo(ws, json, io);
 }

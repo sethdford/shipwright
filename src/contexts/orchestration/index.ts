@@ -241,7 +241,6 @@ export {
   renderRemoteHelp,
 } from "./domain/remote-render";
 export * from "./domain/runtime-attestation";
-export * from "./domain/sample-topologies";
 export * from "./domain/sre-incident";
 export * from "./domain/topology-selector";
 export type { FixIO, FixPort, RepoPipelineOutcome } from "./fix-ports";

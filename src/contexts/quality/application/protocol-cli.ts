@@ -184,6 +184,19 @@ async function runProtocolDemo(
   return passed ? 0 : 2;
 }
 
+function parseStrictSteps(
+  args: readonly string[],
+): { readonly ok: true; readonly steps?: number } | { readonly ok: false; readonly err: string } {
+  if (!args.includes("--steps")) return { ok: true };
+  const raw = flagVal(args, "--steps");
+  if (!raw || !/^\d+$/.test(raw)) {
+    return { ok: false, err: "--steps must be an integer between 1 and 20" };
+  }
+  const n = Number.parseInt(raw, 10);
+  if (n < 1 || n > 20) return { ok: false, err: "--steps must be between 1 and 20" };
+  return { ok: true, steps: n };
+}
+
 export async function runProtocolCommand(
   args: readonly string[],
   ws: WorkspaceStore,
@@ -192,16 +205,32 @@ export async function runProtocolCommand(
   const json = args.includes("--json");
   if (args.includes("--help") || args.includes("-h")) {
     io.out(
-      "Usage: shipwright protocol <verify --file protocol.json | --inductive | demo> [--steps K] [--json]",
+      "Usage: shipwright protocol <verify --file protocol.json | --inductive [--file protocol.json] [--require-lean] | demo> [--steps K] [--json]",
     );
     return 0;
   }
-  if (args.includes("--inductive")) return runProtocolInductiveMode(ws, json, io);
-  const rawSteps = flagVal(args, "--steps");
-  const stepsOverride = rawSteps ? Number.parseInt(rawSteps, 10) : undefined;
+  const parsedSteps = parseStrictSteps(args);
+  if (!parsedSteps.ok) return emitProtocolFail(io, json, parsedSteps.err);
   const file = flagVal(args, "--file");
-  if (file) return runProtocolFileVerify(file, stepsOverride, ws, json, io);
+  if (args.includes("--file") && !file) {
+    return emitProtocolFail(io, json, "--file requires a protocol JSON path");
+  }
+  if (args.includes("--inductive")) {
+    return runProtocolInductiveMode(ws, json, io, {
+      file,
+      steps: parsedSteps.steps,
+      requireLean: args.includes("--require-lean"),
+    });
+  }
+  const sub = args.find((a) => !a.startsWith("-"));
+  if (sub === "verify" || args.includes("--file")) {
+    if (!file) return emitProtocolFail(io, json, "verify requires --file <protocol.json>");
+    return runProtocolFileVerify(file, parsedSteps.steps, ws, json, io);
+  }
+  if (sub && sub !== "demo") {
+    return emitProtocolFail(io, json, `unknown subcommand '${sub}'`);
+  }
   const refused = refuseWithoutInput(args, "protocol", "--file protocol.json", io);
   if (refused !== null) return refused;
-  return runProtocolDemo(stepsOverride, ws, json, io);
+  return runProtocolDemo(parsedSteps.steps, ws, json, io);
 }
