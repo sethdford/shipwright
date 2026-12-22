@@ -52,7 +52,7 @@ what agents are told, so do it in its own reviewed PR.
 | [0036](0036-shipwright-v11-self-compiling-verifier-audited-factory.md) | Shipwright v11.0 Self-Compiling, Verifier-Audited Factory: CVDP-Verified Auditor, Neuro-Symbolic Workflow Crystallizer, Repo2Skill-Evo Skill-Rot Detector, Symbolic Path Explorer & Shared-Blackboard Teams | accepted | Frontier |
 | [0037](0037-proof-carrying-causal-singularity-v12.md) | Shipwright v12.0 Proof-Carrying, Non-Interferent, Causal Singularity: VIR-1 (Z3+Lean 4+TS+Contrapuntal), Spec Satisficing, Purpose-Compiled IFC, Assurance Envelopes, Causely SCM, AST-CRDT, Effect-Kernel Replay, Topology & Ouroboros | accepted | Frontier |
 | [0038](0038-v13-ai-research-verified-autonomy.md) | Shipwright v13.0 AI-Research v39.1.0 Verified Autonomy: Pre-Execution Honesty Spec Lock, Live Gate Mutator, Z3 `#probe` + B1–B8 Claim Gate, Rust Dual-Kernel + LRAT Verifier, De Bruijn AST + `invariant_probes`, AutoSpec-Fix CEGAR & Wasserstein-1 DRO TailCVaR | accepted | Frontier |
-| [0039](0039-v14-lean4-and-machine-level-tcb.md) | Shipwright v14.0 Lean 4 Machine-Checked TCB & Machine-Level Verification: Rust Full CIC Kernel, 20 Lean 4 TCB Theorems (`--trust=0`), `QF_BV` Bit-Vector + LRAT Prover, ELF64/x86-64 Binary Verifier, Z3-Proved `seccomp-bpf` Kernel Sandbox & Minimal Native Rust TCB | accepted | Frontier |
+| [0039](0039-v14-lean4-and-machine-level-tcb.md) | Shipwright v14.0 Lean 4 Machine-Checked TCB & Machine-Level Verification: Rust Full CIC Kernel, 25 Lean 4 TCB Theorems (`--trust=0`), `QF_BV` Bit-Vector + LRAT Prover, ELF64/x86-64 Binary Verifier, Z3-Proved `seccomp-bpf` Kernel Sandbox & Minimal Native Rust TCB | accepted | Frontier |
 | [0040](0040-v15-closed-loop-lean4-cic-cet-hermetic-receipts.md) | Shipwright v15.0 Closed-Loop Lean 4 ↔ Rust CIC Bridge, ELF64 Intel CET (`IBT`/`SHSTK`), Hermetic `rlimit`/Namespace `seccomp-bpf` Sandbox & Post-Quantum `WOTS-SHA256-w16` Signed Machine ProofReceipts | accepted | Frontier |
 
 ## How the records fit together
@@ -113,6 +113,23 @@ undisclosed behavioral diff decisions (DecisionDiff), cascading proof invalidati
 DAG), correlated LLM peer juries (BFT-SpecGuard asymmetric deterministic veto), flat verification
 spend (Kill-First BOED), and multiple-testing/backlog instability (BH-FDR calibration, automatic
 spec-gaming slashing, and `μ > λ` queue stability) (0030).
+
+**v7 to v9: proof-carrying changes (0031 to 0034).** Markdown requirements compile to Z3 specs, every
+requirement must trace to evidence, and an 8-gate merge kernel under 250 lines records whether a
+change could merge without review (0031). v8 adds spec faithfulness probes, a boundary stack and
+multi-PR campaigns (0033); v9 adds fuzzing, harness overhead pruning and synthesized guards (0034).
+
+**v10 to v12: monitored agents and an assurance gate (0035 to 0037).** A tool-call monitor guards the
+MCP server and a semantic check catches worker patches that merge cleanly but break each other
+(0035). Verifiers are themselves audited, and tournament attempts share what they learned (0036).
+A fail-closed gate before every PR checks for spec satisficing, information-flow violations and
+autonomy limits (0037).
+
+**v13 to v15: verifying the verifiers (0038 to 0040).** Specs are probed for vacuity and locked
+before work starts, and faults are injected into live gates to prove that they fire (0038). Core
+invariants are proved in Lean 4 and checked again by small Rust programs, down to compiled binaries
+and a `seccomp-bpf` sandbox (0039). v15 feeds compiled Lean proofs to the Rust checker and binds the
+results into one receipt (0040). These run as commands, not as pipeline stages.
 
 ## Format
 

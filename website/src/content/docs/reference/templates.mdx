@@ -5,13 +5,13 @@ description: 25 team templates and 9 pipeline templates — from feature develop
 
 Shipwright includes **25 team templates** organized by SDLC phase and **9 pipeline templates** for different delivery strategies. Team templates define agent roles, focus areas, and file ownership. Pipeline templates define which stages run and how they're gated.
 
-Browse team templates with `shipwright templates list` and pipeline templates with `shipwright pipeline list`.
+Browse team templates in [`tmux/templates/`](https://github.com/sethdford/shipwright/tree/main/tmux/templates) and pipeline templates with `shipwright pipeline list`.
 
 ## Team Templates
 
 ### Overview
 
-Team templates define agent roles, their focus areas, and the files they should own. View details with `shipwright templates show <name>`.
+Team templates define agent roles, their focus areas, and the files they should own. Each one is a JSON file in `tmux/templates/`.
 
 ## Build Phase
 
@@ -276,23 +276,23 @@ Team templates define agent roles, their focus areas, and the files they should 
 
 In addition to team templates, Shipwright includes **9 pipeline templates** that define which stages run and how they're gated. Browse them with `shipwright pipeline list` and view details with `shipwright pipeline show <name>`.
 
-The full set of 15 stages, in order: intake, spec_generation, plan, design, build, test, review, spec_verification, compound_quality, audit, pr, merge, deploy, validate, monitor. Each template enables a subset of them, and each enabled stage has a gate: `auto` proceeds immediately, `approve` pauses for approval.
+The full set of 16 stages, in order: intake, spec_generation, plan, design, build, test, review, spec_verification, compound_quality, audit, pr, steward, merge, deploy, validate, monitor. Each template enables a subset of them, and each enabled stage has a gate: `auto` proceeds immediately, `approve` pauses for approval.
 
 | Template     | Enabled stages | Approval gates                                  |
 | ------------ | -------------- | ----------------------------------------------- |
-| `fast`       | 6              | none (all auto)                                 |
-| `hotfix`     | 6              | none (all auto)                                 |
-| `standard`   | 11             | plan, design, review, pr, merge                 |
-| `tdd`        | 11             | plan, design, review, pr, merge                 |
-| `full`       | 15             | plan, design, review, pr, merge, deploy         |
-| `autonomous` | 13             | none (all auto; deploy and validate disabled)   |
-| `deployed`   | 14             | deploy (rest auto; no audit stage)              |
-| `enterprise` | 14             | all except spec_generation and spec_verification |
-| `cost-aware` | 10             | plan, review, pr (deploy and validate disabled) |
+| `fast`       | 7              | none (all auto)                                 |
+| `hotfix`     | 7              | none (all auto)                                 |
+| `standard`   | 12             | plan, design, review, pr, merge                 |
+| `tdd`        | 12             | plan, design, review, pr, merge                 |
+| `full`       | 16             | plan, design, review, pr, merge, deploy         |
+| `autonomous` | 14             | none (all auto; deploy and validate disabled)   |
+| `deployed`   | 15             | deploy (rest auto; no audit stage)              |
+| `enterprise` | 15             | all except spec_generation, spec_verification, steward |
+| `cost-aware` | 11             | plan, review, pr (deploy and validate disabled) |
 
 ### Fast (`fast`)
 
-Quick changes. Stages: intake, spec_generation, build, test, compound_quality, pr. Plan, review, deploy, and validate are disabled. All enabled stages are auto.
+Quick changes. Stages: intake, spec_generation, build, test, compound_quality, pr, steward. Plan, review, deploy, and validate are disabled. All enabled stages are auto.
 
 ### Hotfix (`hotfix`)
 
@@ -300,19 +300,19 @@ Urgent production fixes with minimal iteration. Same stages as `fast`, all auto.
 
 ### Standard (`standard`)
 
-Feature work. Stages: intake, spec_generation, plan, design, build, test, review, spec_verification, compound_quality, pr, merge. Deploy, validate, and monitor are disabled. Plan, design, review, pr, and merge require approval.
+Feature work. Stages: intake, spec_generation, plan, design, build, test, review, spec_verification, compound_quality, pr, steward, merge. Deploy, validate, and monitor are disabled. Plan, design, review, pr, and merge require approval.
 
 ### TDD (`tdd`)
 
-Test-first feature work. Stages: intake, spec_generation, plan, design, build, test, review, spec_verification, compound_quality, pr, merge. Deploy is disabled. Plan, design, review, pr, and merge require approval.
+Test-first feature work. Stages: intake, spec_generation, plan, design, build, test, review, spec_verification, compound_quality, pr, steward, merge. Deploy is disabled. Plan, design, review, pr, and merge require approval.
 
 ### Full (`full`)
 
-All 15 stages enabled. Plan, design, review, pr, merge, and deploy require approval. Validate and monitor run automatically.
+All 16 stages enabled. Plan, design, review, pr, merge, and deploy require approval. Validate and monitor run automatically.
 
 ### Autonomous (`autonomous`)
 
-Runs without human gates. 13 stages are enabled: all except deploy and validate, which are disabled. The `audit` stage runs here, and `merge` and `monitor` are enabled. With no deploy to measure, `monitor` reports "not measured" and passes.
+Runs without human gates. 14 stages are enabled: all except deploy and validate, which are disabled. The `audit` stage runs here, and `merge` and `monitor` are enabled. With no deploy to measure, `monitor` reports "not measured" and passes.
 
 ### Deployed (`deployed`)
 
@@ -324,7 +324,7 @@ Autonomous delivery through deploy, validate, and monitor, generated by `shipwri
 
 ### Enterprise (`enterprise`)
 
-Strict delivery. 14 stages enabled (all except `audit`). Every stage requires approval except spec_generation and spec_verification. Key config from the template:
+Strict delivery. 15 stages enabled (all except `audit`). Every stage requires approval except spec_generation, spec_verification and steward. Key config from the template:
 
 - `test`: 90% minimum coverage
 - `compound_quality`: 5 max cycles, strict quality enabled
@@ -334,16 +334,14 @@ Strict delivery. 14 stages enabled (all except `audit`). Every stage requires ap
 
 ### Cost-Aware (`cost-aware`)
 
-Budget-conscious delivery. Stages: intake, spec_generation, plan, build, test, review, spec_verification, compound_quality, audit, pr. Deploy and validate are disabled. Plan, review, and pr require approval. Stages are routed to models in the template: intake, test, audit, and pr use haiku; plan, build, and compound_quality use sonnet; review uses opus. Cost tracking is on for each stage, and `build` aborts if the budget is exceeded.
+Budget-conscious delivery. Stages: intake, spec_generation, plan, build, test, review, spec_verification, compound_quality, audit, pr, steward. Deploy and validate are disabled. Plan, review, and pr require approval. Stages are routed to models in the template: intake, test, audit, and pr use haiku; plan, build, and compound_quality use sonnet; review uses opus. Cost tracking is on for each stage, and `build` aborts if the budget is exceeded.
 
 ## Using Templates
 
 ```bash
-# List all available templates
-shipwright templates list
-
-# View template details
-shipwright templates show feature-dev
+# List and view templates (from a source checkout)
+ls tmux/templates/
+cat tmux/templates/feature-dev.json
 
 # Create a session with a template
 shipwright session my-feature --template feature-dev
