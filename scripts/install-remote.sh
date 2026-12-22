@@ -9,7 +9,7 @@ set -euo pipefail
 HOME="${HOME:-${USERPROFILE:-$(cd ~ 2>/dev/null && pwd || true)}}"
 [[ -z "$HOME" ]] && { echo "Error: could not determine HOME directory"; exit 1; }
 
-VERSION="15.0.1"
+VERSION="16.0.0"
 REPO="${SHIPWRIGHT_GITHUB_REPO:-sethdford/shipwright}"
 INSTALL_DIR="${SHIPWRIGHT_INSTALL_DIR:-$HOME/.local/bin}"
 INSTALL_LIB="${SHIPWRIGHT_INSTALL_LIB:-$HOME/.local/lib/shipwright}"
