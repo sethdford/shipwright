@@ -1,7 +1,9 @@
 /**
- * Built-in SMT-LIB2 formal safety theorems for `shipwright prove` (F1).
- * Includes the 5 v5/v6 kernel theorems + v7.0 `PCC-001` self-verification theorem.
+ * Built-in Z3 questions for `shipwright prove` (F1). Each one asks for an input on which the function
+ * that production calls breaks its promise; `unsat` means that there is none. The functions come from
+ * `verified-core.ts` through the generated SMT file, never from a copy written here (ADR-0046).
  */
+import { VERIFIED_CORE_SMT } from "../../../shared/kernel/verified-core-smt.generated";
 
 export type ObligationCategory = "fencing" | "budget" | "trust" | "spec" | "smt2";
 
@@ -13,128 +15,103 @@ export interface FormalObligation {
   readonly smtLib2: string;
 }
 
+type CoreName = keyof typeof VERIFIED_CORE_SMT;
+
+function question(
+  uses: readonly CoreName[],
+  ints: string,
+  bools: string,
+  asserts: readonly string[],
+): string {
+  const declare = (names: string, type: string) =>
+    names.split(" ").flatMap((n) => (n ? [`(declare-const ${n} ${type})`] : []));
+  return [
+    "(set-logic QF_LIA)",
+    ...uses.map((name) => VERIFIED_CORE_SMT[name]),
+    ...declare(ints, "Int"),
+    ...declare(bools, "Bool"),
+    ...asserts.map((a) => `(assert ${a})`),
+    "(check-sat)",
+    "(get-model)",
+  ].join("\n");
+}
+
 export const BUILTIN_OBLIGATIONS: Record<string, FormalObligation> = {
   "durability-fencing": {
     id: "FENCE-001",
-    name: "monotonic-fence-mutual-exclusion",
+    name: "superseded-worker-cannot-write",
     category: "fencing",
     description:
-      "Proves no stale worker epoch (< active_epoch) can pass the fence check (epoch >= active_epoch) while a newer lease is live.",
-    smtLib2: [
-      "(set-logic QF_LIA)",
-      "(declare-const stale_epoch Int)",
-      "(declare-const active_epoch Int)",
-      "(assert (>= stale_epoch 1))",
-      "(assert (> active_epoch stale_epoch))",
-      "; Negation of safety property: can stale_epoch pass (>= stale_epoch active_epoch)?",
-      "(assert (>= stale_epoch active_epoch))",
-      "(check-sat)",
-      "(get-model)",
-    ].join("\n"),
+      "No worker whose epoch is older than the row's current epoch passes the lease check, at any time.",
+    smtLib2: question(["leaseIsLive"], "row_epoch fence_epoch expires_at now", "finished", [
+      "(< fence_epoch row_epoch)",
+      "(leaseIsLive finished row_epoch fence_epoch expires_at now)",
+    ]),
   },
   "budget-cap": {
     id: "BUDGET-001",
-    name: "daily-spend-never-exceeds-cap",
+    name: "admitted-run-stays-within-cap",
     category: "budget",
     description:
-      "Proves fail-closed budget admission (spent + est <= cap, est >= 0) guarantees post-run spend never exceeds daily cap.",
-    smtLib2: [
-      "(set-logic QF_LIA)",
-      "(declare-const spent Int)",
-      "(declare-const est Int)",
-      "(declare-const cap Int)",
-      "(assert (>= spent 0))",
-      "(assert (>= est 0))",
-      "(assert (>= cap 0))",
-      "(assert (<= (+ spent est) cap))",
-      "; Negation of safety property: can (+ spent est) exceed cap?",
-      "(assert (> (+ spent est) cap))",
-      "(check-sat)",
-      "(get-model)",
-    ].join("\n"),
+      "A run that the budget check admits, and that costs at most its estimate, cannot take spend past the cap.",
+    smtLib2: question(["budgetAllows"], "spent estimate actual cap", "ledger_complete", [
+      "(budgetAllows ledger_complete spent estimate cap)",
+      "(<= actual estimate)",
+      "(> (+ spent actual) cap)",
+    ]),
   },
   "trust-tier": {
     id: "TRUST-001",
     name: "high-risk-or-untested-never-auto-merges",
     category: "trust",
     description:
-      "Proves any PR with high-risk paths, failed tests/audit/review, mutation < 80%, or >150 lines can never receive Tier 0 auto-merge.",
-    smtLib2: [
-      "(set-logic QF_LIA)",
-      "(declare-const lines Int)",
-      "(declare-const files Int)",
-      "(declare-const high_risk Int)",
-      "(declare-const mut_pct Int)",
-      "(declare-const tests_ok Bool)",
-      "(declare-const auto_merge Bool)",
-      "(assert (= auto_merge (and (<= lines 150) (<= files 6) (= high_risk 0) (>= mut_pct 80) tests_ok)))",
-      "; Negation of safety: can auto_merge be true when any guard is violated?",
-      "(assert (and auto_merge (or (> high_risk 0) (not tests_ok) (< mut_pct 80) (> lines 150))))",
-      "(check-sat)",
-      "(get-model)",
-    ].join("\n"),
+      "No change with high-risk files, failed or missing tests, review, audit or receipt, or more than 150 lines is auto-merged.",
+    smtLib2: question(
+      ["autoMergeAllowed"],
+      "high_risk lines files",
+      "redteam_failed receipt tests audit app_failed blocked review mutation unsigned",
+      [
+        "(autoMergeAllowed high_risk lines files redteam_failed receipt tests audit app_failed blocked review mutation unsigned)",
+        "(or (> high_risk 0) (> lines 150) (not tests) (not audit) (not review) (not receipt) redteam_failed)",
+      ],
+    ),
   },
   "breaker-monotonicity": {
     id: "BREAKER-001",
-    name: "budget-breaker-monotonic-lockout",
+    name: "spent-budget-stays-closed",
     category: "budget",
     description:
-      "Proves once daily spend hits or exceeds cap (tripped), any non-negative additional spend keeps the circuit breaker tripped.",
-    smtLib2: [
-      "(set-logic QF_LIA)",
-      "(declare-const spent Int)",
-      "(declare-const delta Int)",
-      "(declare-const cap Int)",
-      "(assert (>= spent cap))",
-      "(assert (>= delta 0))",
-      "; Negation of monotonicity: can (+ spent delta) fall below cap?",
-      "(assert (< (+ spent delta) cap))",
-      "(check-sat)",
-      "(get-model)",
-    ].join("\n"),
+      "Once spend reaches the cap, further spend never makes the budget check admit a run again that day.",
+    smtLib2: question(["budgetAllows"], "spent more estimate cap", "ledger_complete", [
+      "(>= spent cap)",
+      "(>= more 0)",
+      "(budgetAllows ledger_complete (+ spent more) estimate cap)",
+    ]),
   },
   "f10-idempotency": {
     id: "F10-001",
-    name: "fenced-side-effect-at-most-once",
+    name: "side-effect-needs-the-current-lease",
     category: "fencing",
     description:
-      "Proves F10 SideEffects guarded by idempotency-key dedup and active lease fence execute a side effect at most once.",
-    smtLib2: [
-      "(set-logic QF_LIA)",
-      "(declare-const recorded Int)",
-      "(declare-const executed Int)",
-      "(declare-const epoch Int)",
-      "(declare-const active_epoch Int)",
-      "(assert (and (>= recorded 0) (<= recorded 1)))",
-      "(assert (= executed (ite (and (= recorded 0) (>= epoch active_epoch)) 1 0)))",
-      "; Negation of at-most-once: can recorded + executed exceed 1?",
-      "(assert (> (+ recorded executed) 1))",
-      "(check-sat)",
-      "(get-model)",
-    ].join("\n"),
+      "After a takeover, the previous holder's token cannot start or finish a side effect. (That one key runs once is a database constraint, tested but not proved here.)",
+    smtLib2: question(["leaseIsLive", "nextEpoch"], "epoch expires_at now", "finished", [
+      "(leaseIsLive finished (nextEpoch epoch) epoch expires_at now)",
+    ]),
   },
   "pcc-kernel": {
     id: "PCC-001",
     name: "pcc-kernel-no-bypass",
     category: "trust",
     description:
-      "Proves the v7.0 Proof-Carrying Change merge kernel can never emit ALLOW_ZERO_HUMAN_MERGE if any of the 8 proof gates fails.",
-    smtLib2: [
-      "(set-logic QF_LIA)",
-      "(declare-const g1 Bool)",
-      "(declare-const g2 Bool)",
-      "(declare-const g3 Bool)",
-      "(declare-const g4 Bool)",
-      "(declare-const g5 Bool)",
-      "(declare-const g6 Bool)",
-      "(declare-const g7 Bool)",
-      "(declare-const g8 Bool)",
-      "(declare-const allow_merge Bool)",
-      "(assert (= allow_merge (and g1 g2 g3 g4 g5 g6 g7 g8)))",
-      "; Negation of safety: can allow_merge be true when any gate g1..g8 is false?",
-      "(assert (and allow_merge (or (not g1) (not g2) (not g3) (not g4) (not g5) (not g6) (not g7) (not g8))))",
-      "(check-sat)",
-      "(get-model)",
-    ].join("\n"),
+      "The proof-carrying change kernel never allows a merge without a person when any of its 8 gates fails or a counterexample exists.",
+    smtLib2: question(
+      ["proofGate", "pccAllowsMerge"],
+      "proved min_proved counterexamples vacuous",
+      "g1 g3 g4 g5 g6 g7 g8",
+      [
+        "(pccAllowsMerge g1 (proofGate proved min_proved counterexamples vacuous) g3 g4 g5 g6 g7 g8)",
+        "(or (not g1) (not g3) (not g4) (not g5) (not g6) (not g7) (not g8) (> counterexamples 0))",
+      ],
+    ),
   },
 };

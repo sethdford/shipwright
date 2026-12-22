@@ -1,3 +1,4 @@
+import ShipwrightKernel.CoreTheorems
 import ShipwrightKernel.FenceToken
 import ShipwrightKernel.IfcLattice
 import ShipwrightKernel.DroTailCvar
@@ -5,9 +6,45 @@ import ShipwrightKernel.LratSoundness
 
 /-!
 Shipwright v14.0 Pillar 2 (ADR-0039): Root Verification Harness & Axiom Audit.
-Compiles all four Shipwright TCB formalizations and prints exact axiom dependencies
+Compiles the theorems about the production code (`CoreTheorems`, ADR-0046) and four hand-written
+models (`FenceToken`, `IfcLattice`, `DroTailCvar`, `LratSoundness`), and prints exact axiom dependencies
 for every theorem (`shipwright prove lean` verifies zero `sorryAx` and zero custom axioms).
 -/
+
+#print axioms ShipwrightKernel.CoreTheorems.epoch_never_goes_back
+#print axioms ShipwrightKernel.CoreTheorems.superseded_worker_is_always_refused
+#print axioms ShipwrightKernel.CoreTheorems.every_claim_gets_a_new_token
+#print axioms ShipwrightKernel.CoreTheorems.one_live_token
+#print axioms ShipwrightKernel.CoreTheorems.epochs_count_the_claims
+#print axioms ShipwrightKernel.CoreTheorems.live_lease_cannot_be_taken
+#print axioms ShipwrightKernel.CoreTheorems.expired_lease_cannot_write
+#print axioms ShipwrightKernel.CoreTheorems.finished_stays_finished
+#print axioms ShipwrightKernel.CoreTheorems.finished_work_is_final
+#print axioms ShipwrightKernel.CoreTheorems.work_is_never_claimed_early
+#print axioms ShipwrightKernel.CoreTheorems.free_work_can_be_claimed_and_written
+#print axioms ShipwrightKernel.CoreTheorems.spend_never_passes_the_cap
+#print axioms ShipwrightKernel.CoreTheorems.overshoot_is_less_than_one_run
+#print axioms ShipwrightKernel.CoreTheorems.spent_budget_admits_nothing
+#print axioms ShipwrightKernel.CoreTheorems.unknown_spend_admits_nothing
+#print axioms ShipwrightKernel.CoreTheorems.estimate_may_land_on_the_cap
+#print axioms ShipwrightKernel.CoreTheorems.merge_needs_every_gate
+#print axioms ShipwrightKernel.CoreTheorems.counterexample_stops_merge
+#print axioms ShipwrightKernel.CoreTheorems.vacuous_or_missing_proof_stops_merge
+#print axioms ShipwrightKernel.CoreTheorems.vulnerability_stops_merge
+#print axioms ShipwrightKernel.CoreTheorems.clean_evidence_passes_its_gates
+#print axioms ShipwrightKernel.CoreTheorems.auto_merge_implies_all_evidence
+#print axioms ShipwrightKernel.CoreTheorems.small_proven_change_can_auto_merge
+#print axioms ShipwrightKernel.CoreTheorems.protected_path_is_never_edited
+#print axioms ShipwrightKernel.CoreTheorems.bypass_is_never_allowed
+#print axioms ShipwrightKernel.CoreTheorems.no_completion_with_untested_edits
+#print axioms ShipwrightKernel.CoreTheorems.failing_run_blocks_completion
+#print axioms ShipwrightKernel.CoreTheorems.every_event_is_counted_once
+#print axioms ShipwrightKernel.CoreTheorems.no_unfenced_write_after_untrusted_read
+#print axioms ShipwrightKernel.CoreTheorems.protected_path_can_be_read
+#print axioms ShipwrightKernel.CoreTheorems.clean_work_is_allowed
+#print axioms ShipwrightKernel.CoreTheorems.low_trust_never_reaches_a_stricter_sink
+#print axioms ShipwrightKernel.CoreTheorems.unknown_sink_gets_nothing
+#print axioms ShipwrightKernel.CoreTheorems.trusted_data_flows
 
 #print axioms ShipwrightKernel.FenceToken.zero_epoch_always_rejected
 #print axioms ShipwrightKernel.FenceToken.takeover_strictly_increases_epoch

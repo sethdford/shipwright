@@ -14,6 +14,7 @@
  * privileged sink unless explicitly declassified through a deterministic verifier endorsement,
  * and compiles a real `QF_LIA` Z3 non-interference proof obligation (`unsat` = PROVED_NON_INTERFERENT).
  */
+import { flowAllowed } from "../../../shared/kernel/verified-core";
 
 export type IntegrityLabel = "untrusted" | "derived" | "verifier_endorsed" | "trusted";
 
@@ -140,11 +141,13 @@ export function evaluateIfcFlow(
     ? policy.sinkMinIntegrity[sink]
     : undefined;
   const req: IntegrityLabel = rawReq && Object.hasOwn(RANK, rawReq) ? rawReq : "trusted";
-  if (!rawReq || !Object.hasOwn(RANK, rawReq) || !policy.allowedSinks.includes(sink)) {
+  const inPurpose =
+    rawReq !== undefined && Object.hasOwn(RANK, rawReq) && policy.allowedSinks.includes(sink);
+  if (!inPurpose) {
     const msg = `Sink '${sink}' is unknown or outside compiled purpose '${policy.purposeId}'.`;
     return ifcDecision(false, "IFC-PURPOSE-DENIED", eff, req, sink, msg);
   }
-  if (RANK[eff] < RANK[req]) {
+  if (!flowAllowed(inPurpose, RANK[eff], RANK[req])) {
     const rule = req === "verifier_endorsed" ? "IFC-ENDORSEMENT-REQUIRED" : "IFC-TAINT-VIOLATION";
     const msg = `Non-interference violation: input integrity '${eff}' cannot flow to '${sink}' (requires '${req}').`;
     return ifcDecision(false, rule, eff, req, sink, msg);

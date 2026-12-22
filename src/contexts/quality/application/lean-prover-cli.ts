@@ -1,11 +1,12 @@
 /**
  * Shipwright v14.0 Pillar 2 (ADR-0039): F2 CLI handler for `shipwright prove lean`.
  *
- * Compiles and type-checks Shipwright's real Lean 4 TCB formalization (`lean/ShipwrightKernel/`)
+ * Checks the theorems about the code that production calls (ADR-0046) and four hand-written models,
  * or a user-provided `.lean` file, audits `#print axioms` output (zero `sorryAx`, zero custom
  * axioms), and fails closed if `lean` is unavailable or any theorem fails verification.
  */
 import type { WorkspaceStore } from "../../../shared/kernel/ports";
+import { emitLeanCore, LEAN_CORE_PATH, VERIFIED_CORE_PATH } from "../domain/core-emit";
 import {
   auditLeanAxiomOutput,
   type LeanAuditReport,
@@ -17,7 +18,14 @@ export interface LeanProverIO {
   err(line: string): void;
 }
 
-const KERNEL_MODULES = ["FenceToken", "IfcLattice", "DroTailCvar", "LratSoundness"] as const;
+const KERNEL_MODULES = [
+  "Core",
+  "CoreTheorems",
+  "FenceToken",
+  "IfcLattice",
+  "DroTailCvar",
+  "LratSoundness",
+] as const;
 
 function flagVal(args: readonly string[], flag: string): string | undefined {
   const idx = args.indexOf(flag);
@@ -74,6 +82,18 @@ async function resolveOleanDir(ws: WorkspaceStore): Promise<string | null> {
   return tmp.exitCode === 0 && tmp.stdout.trim() ? tmp.stdout.trim() : null;
 }
 
+/** A proof about an older version of the code is not a proof about the code that runs. */
+async function staleCore(ws: WorkspaceStore, root: string): Promise<string | null> {
+  const source = await ws.readText(`${root}/${VERIFIED_CORE_PATH}`);
+  const lean = await ws.readText(`${root}/${LEAN_CORE_PATH}`);
+  if (source === null || lean === null) return `Cannot read ${VERIFIED_CORE_PATH} or its Lean file`;
+  try {
+    return emitLeanCore(source) === lean ? null : `${LEAN_CORE_PATH} does not match the code`;
+  } catch (error) {
+    return error instanceof Error ? error.message : String(error);
+  }
+}
+
 async function compileAndVerifyKernel(
   leanBin: string,
   ws: WorkspaceStore,
@@ -82,12 +102,17 @@ async function compileAndVerifyKernel(
   if (!oleanBase)
     return { audit: auditLeanAxiomOutput("", 1, "Failed to allocate private olean dir") };
   const root = ws.packageRoot ?? ws.cwd;
+  const stale = await staleCore(ws, root);
+  if (stale) return { audit: auditLeanAxiomOutput("", 1, stale) };
   const modDir = `${oleanBase}/ShipwrightKernel`;
   await ws.run(["mkdir", "-p", modDir], { timeoutMs: 5_000 });
   for (const mod of KERNEL_MODULES) {
     const src = `${root}/lean/ShipwrightKernel/${mod}.lean`;
     const out = `${modDir}/${mod}.olean`;
-    const compile = await ws.run([leanBin, "-o", out, src], { cwd: root, timeoutMs: 45_000 });
+    const compile = await ws.run(["env", `LEAN_PATH=${oleanBase}`, leanBin, "-o", out, src], {
+      cwd: root,
+      timeoutMs: 45_000,
+    });
     const warnSorry = /declaration uses [`']sorry[`']/i.test(
       `${compile.stdout}\n${compile.stderr}`,
     );

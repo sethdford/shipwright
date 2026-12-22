@@ -1,4 +1,5 @@
 /** Pure SLSA/in-toto ProofAttestation & 3-tier Trust Auto-Merge Policy (F1 — no I/O). */
+import { autoMergeAllowed } from "../../../shared/kernel/verified-core";
 import type { ProofReceipt } from "./proof-receipt";
 
 export type TrustTier = 0 | 1 | 2;
@@ -141,9 +142,7 @@ function collectTier1Reasons(input: TrustEvaluationInput): string[] {
     return reasons;
   }
   if (!r.verification.reviewApproved) reasons.push("independent review not yet approved");
-  const docOrTestOnly =
-    input.filesChanged.length > 0 && input.filesChanged.every((p) => DOC_OR_TEST_RE.test(p));
-  if (!docOrTestOnly) {
+  if (!isDocOrTestOnly(input.filesChanged)) {
     if (!r.mutation) reasons.push("diff-scoped mutation score missing for code change");
     else if (r.mutation.scorePct < 80) {
       reasons.push(`mutation kill score ${r.mutation.scorePct}% < 80% auto-merge bar`);
@@ -151,6 +150,28 @@ function collectTier1Reasons(input: TrustEvaluationInput): string[] {
   }
   if (input.signed === false) reasons.push("ProofReceipt is not cryptographically signed");
   return reasons;
+}
+
+const isDocOrTestOnly = (files: readonly string[]) =>
+  files.length > 0 && files.every((p) => DOC_OR_TEST_RE.test(p));
+
+/** The proved rule decides (ADR-0046); the reason lists only explain a "no". */
+function mayAutoMerge(input: TrustEvaluationInput, highRiskFiles: number): boolean {
+  const r = input.receipt;
+  return autoMergeAllowed(
+    highRiskFiles,
+    input.linesChanged,
+    input.filesChanged.length,
+    input.redteamPassed === false,
+    Boolean(r),
+    r?.verification.testsPassed === true,
+    r?.verification.diffAuditPassed === true,
+    r?.verification.appProofStatus === "fail",
+    r?.mergeRisk?.verdict === "block",
+    r?.verification.reviewApproved === true,
+    isDocOrTestOnly(input.filesChanged) || (r?.mutation?.scorePct ?? 0) >= 80,
+    input.signed === false,
+  );
 }
 
 export function evaluateTrustTier(input: TrustEvaluationInput): TrustEvaluation {
@@ -167,14 +188,14 @@ export function evaluateTrustTier(input: TrustEvaluationInput): TrustEvaluation 
     };
   }
   const tier1 = collectTier1Reasons(input);
-  if (tier1.length > 0) {
+  if (!mayAutoMerge(input, highRiskPaths.length)) {
     return {
       tier: 1,
       policy: "spec_receipt_signoff",
       autoMergeAllowed: false,
       requiredApprovals: 1,
       highRiskPaths,
-      reasons: tier1,
+      reasons: tier1.length > 0 ? tier1 : ["evidence is incomplete or not a number"],
     };
   }
   return {

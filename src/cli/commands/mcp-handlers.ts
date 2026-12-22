@@ -178,7 +178,7 @@ function buildDeliveryHandlers(): Record<string, McpToolHandler> {
     shipwright_trust_tier: (a) =>
       evaluateTrustTier({
         filesChanged: needList<string>(a, "files").map(String),
-        linesChanged: typeof a.linesChanged === "number" ? a.linesChanged : 20,
+        linesChanged: needNumber(a, "linesChanged"),
         signed: Boolean(a.signed ?? false),
       }),
     shipwright_campaign_plan: (a) =>

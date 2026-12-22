@@ -60,6 +60,10 @@ jobs:
         run: bun run test:ts
       - name: Generated CLI reference is current
         run: bun run docs:check
+      - name: Proofs are about the current code
+        run: bun run proofs:check
+      - name: Proofs hold, and every wrong version of the code breaks one
+        run: bun run proofs:mutants
       - name: Router points at TypeScript only for parity-green commands
         run: bun run port:check
 

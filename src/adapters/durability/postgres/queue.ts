@@ -9,6 +9,7 @@ import type {
   WorkQueue,
 } from "../../../shared/kernel/durability";
 import { err, ok, type Result } from "../../../shared/kernel/result";
+import { leaseIsFree, leaseIsLive, nextEpoch } from "../../../shared/kernel/verified-core";
 import {
   asPgDurabilityError,
   isPgUniqueViolation,
@@ -63,8 +64,8 @@ export async function requireLivePgFence(
   );
   const row = rows[0];
   if (!row) return fail("not_found", `no work item ${fence.workId}`);
-  const expiresAt = Number(row.expires_at);
-  if (row.outcome !== null || Number(row.epoch) !== fence.epoch || expiresAt <= nowMs) {
+  const finished = row.outcome !== null;
+  if (!leaseIsLive(finished, Number(row.epoch), fence.epoch, Number(row.expires_at), nowMs)) {
     return fail("stale_fence", `epoch ${fence.epoch} is not the live lease on ${fence.workId}`);
   }
   return ok(row);
@@ -121,8 +122,8 @@ export class PostgresWorkQueue implements WorkQueue {
         );
         if (Number(countRows[0]?.n ?? 0) >= limits.maxActive) return ok(null);
       }
-      const rows = await tx.query<PgWorkRow>(
-        `SELECT seq, id, run_id, worker_id, epoch, expires_at, outcome, payload
+      const rows = await tx.query<PgWorkRow & { readonly not_before: number | string }>(
+        `SELECT seq, id, run_id, worker_id, epoch, expires_at, outcome, payload, not_before
          FROM work_items
          WHERE pool = $1 AND outcome IS NULL AND not_before <= $2 AND expires_at <= $3
          ORDER BY seq ASC LIMIT 1
@@ -131,13 +132,15 @@ export class PostgresWorkQueue implements WorkQueue {
       );
       const row = rows[0];
       if (!row) return ok(null);
-      const nextEpoch = Number(row.epoch) + 1;
+      const [notBefore, heldUntil] = [Number(row.not_before), Number(row.expires_at)];
+      if (!leaseIsFree(row.outcome !== null, notBefore, heldUntil, t)) return ok(null);
+      const epoch = nextEpoch(Number(row.epoch));
       const expiresAt = t + leaseMs;
       await tx.query(
         "UPDATE work_items SET epoch = $1, worker_id = $2, expires_at = $3 WHERE seq = $4",
-        [nextEpoch, workerId, expiresAt, Number(row.seq)],
+        [epoch, workerId, expiresAt, Number(row.seq)],
       );
-      return ok(leaseOf(row, nextEpoch, workerId, expiresAt));
+      return ok(leaseOf(row, epoch, workerId, expiresAt));
     });
   }
 
