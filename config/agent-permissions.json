@@ -117,6 +117,32 @@
         "~/.aws",
         "~/.gnupg",
         "~/Library/Keychains"
+      ],
+      "allowRead": [
+        "~/.asdf",
+        "~/.bun/bin",
+        "~/.bun/install",
+        "~/.cargo/bin",
+        "~/.cargo/git",
+        "~/.cargo/registry",
+        "~/.deno/bin",
+        "~/.fnm",
+        "~/.local/bin",
+        "~/.local/share/fnm",
+        "~/.local/share/mise",
+        "~/.local/share/pnpm",
+        "~/.local/share/uv",
+        "~/.npm-global",
+        "~/.nvm",
+        "~/.pyenv",
+        "~/.rbenv",
+        "~/.rustup",
+        "~/.sdkman/candidates",
+        "~/.volta",
+        "~/go/bin",
+        "~/go/pkg",
+        "~/Library/Application Support/fnm",
+        "~/Library/pnpm"
       ]
     }
   }

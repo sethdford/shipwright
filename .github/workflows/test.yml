@@ -127,6 +127,34 @@ jobs:
           done
           exit "$failed"
 
+  # The real Claude CLI under Shipwright's sandbox policy, with a scripted stand-in for the model: no
+  # secret and no cost, so it always runs. Unit tests only see the flags; this sees what they do.
+  agent-sandbox:
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 10
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [macos-latest, ubuntu-latest]
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+
+      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
+        with:
+          bun-version: 1.2.19
+
+      - name: Install packages
+        run: bun install --frozen-lockfile --ignore-scripts
+
+      - name: Install Claude Code CLI
+        run: npm install -g @anthropic-ai/claude-code@2.1.301
+
+      - name: Install agent sandbox (Linux; macOS has one built in)
+        run: scripts/ci/agent-sandbox-setup.sh
+
+      - name: Run a sandboxed agent
+        run: bun tools/ci/agent-sandbox-live.ts
+
   # Budget-limited real-Claude smoke (~$0.25/PR); runs only when Claude secret is set
   integration-claude:
     runs-on: ubuntu-latest
