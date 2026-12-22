@@ -603,14 +603,14 @@ Most commands are bash. The dashboard server and the commands routed through `ru
 | File | Lines | Purpose |
 | --- | ---: | --- |
 | `scripts/sw` | 477 | CLI router |
-| `scripts/sw-fleet-discover.sh` | 551 | discover — Auto-Discovery from GitHub Orgs |
-| `scripts/sw-patrol-meta.sh` | 748 | patrol-meta.sh — Shipwright Self-Improvement Patrol |
-| `scripts/sw-test-all.sh` | 261 | test-all — Run every test suite, report the FULL result |
-| `scripts/sw-tmux-role-color.sh` | 82 | tmux-role-color.sh — Set pane border color by agent role |
-| `scripts/sw-tmux-status.sh` | 152 | tmux-status.sh — Status bar widgets for tmux |
-| `scripts/sw-tracker-github.sh` | 213 | tracker.sh — do not call directly |
-| `scripts/sw-tracker-jira.sh` | 475 | tracker.sh — do not call directly |
-| `scripts/sw-tracker-linear.sh` | 569 | tracker.sh — do not call directly |
+| `scripts/sw-fleet-discover.sh` | 551 | Auto-Discovery from GitHub Orgs |
+| `scripts/sw-patrol-meta.sh` | 748 | Shipwright Self-Improvement Patrol |
+| `scripts/sw-test-all.sh` | 261 | Run every test suite, report the FULL result |
+| `scripts/sw-tmux-role-color.sh` | 82 | Set pane border color by agent role |
+| `scripts/sw-tmux-status.sh` | 152 | Status bar widgets for tmux |
+| `scripts/sw-tracker-github.sh` | 213 | do not call directly |
+| `scripts/sw-tracker-jira.sh` | 475 | do not call directly |
+| `scripts/sw-tracker-linear.sh` | 569 | do not call directly |
 <!-- /AUTO:core-scripts -->
 
 ### GitHub API Modules
