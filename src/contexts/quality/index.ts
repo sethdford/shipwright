@@ -18,6 +18,7 @@ export {
   type CriticResult,
   runCritic,
 } from "./application/critic";
+export * from "./application/data-cli";
 export { runDiffVerify } from "./application/diff-verify";
 export * from "./application/dual-kernel-cli";
 export {
@@ -105,6 +106,7 @@ export {
   type SurvivalInput,
   type SurvivalSample,
 } from "./domain/code-survival";
+export * from "./domain/data-pipeline-verifier";
 export { headerPath } from "./domain/diff-paths";
 export * from "./domain/diff-verify";
 export * from "./domain/dual-kernel-lrat";
