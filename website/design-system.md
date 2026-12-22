@@ -2,6 +2,19 @@
 
 Version 3.0 — March 2026
 
+> **Landing page and docs headings (December 2026).** The landing page (`src/pages/index.astro`,
+> `src/landing/`) has its own direction, and the docs borrow its accent and heading face:
+>
+> - **Idea.** A pull request is the part above the waterline. The pipeline is a ship whose 16 sails
+>   are the 16 stages, drawn by `src/landing/ship.ts`. Stage and template facts come from
+>   `templates/pipelines/*.json`, and the install command from the root `package.json`.
+> - **Colour.** Red lead `#ff5a2b`, deep sea `#06231f`, ink `#0d211d`, mist `#cfe4da`, white. Orange
+>   means "now" or "waits for you". No cyan and purple gradients.
+> - **Type.** Archivo at 125% width for headings, Archivo for text, JetBrains Mono for commands.
+> - **Copy.** Plain words. Any output shown is real output from the version on the page.
+>
+> The sections below still describe the dashboard.
+
 ---
 
 ## 1. Brand Strategy

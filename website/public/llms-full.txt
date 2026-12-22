@@ -3479,6 +3479,43 @@ curl -s http://127.0.0.1:8767/api/frontier/v13 | jq .
 The Control Plane Studio Dashboard (`shipwright dashboard start`) automatically hydrates live `v15.0`, `v14.0`, and `v13.0` telemetry and receipt status cards above the `v9.0`–`v5.0` panels.
 
 ---
+# v16.0 Universal Control Plane (6 Enterprise Packs)
+URL: https://sethdford.github.io/shipwright/guides/v16-universal-control-plane/
+
+Shipwright **v16.0 (`ADR-0041`)** turns Shipwright's machine-verified verification engine (Lean 4.37.1, Z3 SMT, 4 zero-crate Rust TCB binaries, F10 `(FenceToken, IdempotencyKey)` durability fencing, and 67-chain `WOTS-SHA256-w16` post-quantum receipts) into a **Universal Formally Verified Autonomous Control Plane** spanning **six Enterprise Domain Packs**.
+
+## The 6 Enterprise Domain Packs
+
+| Pack | CLI Command | MCP Tool | Formal Proof / Cryptographic Guarantee | F10 Fenced Writer |
+| --- | --- | --- | --- | --- |
+| **1. Autonomous Ops & AIOps** | `shipwright ops demo --json` | `shipwright_ops_plan` | Z3 `QF_LIA` blast-radius, quorum, traffic-shift & hourly cost bounds + automatic inverse rollback | `OpsWriter` / `FencedOpsWriter` |
+| **2. Verified Data Pipelines** | `shipwright data demo --json` | `shipwright_data_verify` | Schema widening + Z3 `QF_LIA` column-level `PUBLIC < INTERNAL < PII < PCI` IFC + Shadow-Twin row/revenue drift | `DataWriter` / `FencedDataWriter` |
+| **3. IaC Policy & Cloud FinOps** | `shipwright iac demo --json` | `shipwright_iac_audit` | Z3 `QF_LIA` Terraform/K8s hardening (0 wildcard IAM, 0 public S3, 0 open DB ports, 0 privileged pods) + p99 FinOps right-sizing | Read-only prover |
+| **4. Zero-Trust Supply-Chain** | `shipwright supply-chain demo --json` | `shipwright_supply_chain_verify` | CycloneDX SBOM & lockfile pinning + live `binary-verifier-rs --audit` + `sandbox-rs --hermetic` + `WOTS-SHA256-w16` receipt | Offline PQ verifier |
+| **5. Zero-Downtime DB Migrations** | `shipwright migrate demo --json` | `shipwright_migrate_verify` | Z3 `QF_LIA` expand-contract lock-safety & reversibility + live dual-version (N-1 / N+1) SQLite query verification | `MigrationWriter` / `FencedMigrationWriter` |
+| **6. MLOps & Regulated Compliance** | `shipwright comply demo --json` | `shipwright_comply_gate` | Honesty Lock ML gate (0 silent arm drops + exact sign-test) + Z3 double-entry conservation + `WOTS-SHA256-w16` SOC 2 / ISO 27001 / HIPAA bundle | Offline PQ verifier |
+
+## Try All 6 Packs Live (Zero API Keys)
+
+```bash
+# Run all 34 live non-mocked stages (v5–v16) in one command
+shipwright demo
+
+# Or verify any Enterprise Pack directly with structured JSON output
+shipwright ops demo --json
+shipwright data demo --json
+shipwright iac demo --json
+shipwright supply-chain demo --json
+shipwright migrate demo --json
+shipwright comply demo --json
+```
+
+## Live Control Plane Studio & Discovery
+
+- **Dashboard API:** `GET /api/frontier/v16` reports all 6 active domain engines and live run counters (`~/.shipwright/v16-telemetry.json`) surfaced in **Safety → Proof & Quality** (`v5.0–v16.0`).
+- **Agent Discovery:** run `shipwright capabilities --json` or `shipwright mcp-server --describe` to inspect all **27 governed MCP tools** mediated by the TAP Reference Monitor.
+
+---
 # v6.0 Safeguards, Production Twins & BOED
 URL: https://sethdford.github.io/shipwright/guides/v6-safeguards/
 
@@ -4303,7 +4340,7 @@ import { Tabs, TabItem, Steps } from "@astrojs/starlight/components";
 <Tabs>
   <TabItem label="From source">
     ```bash
-    git clone --branch v15.0.1 https://github.com/sethdford/shipwright.git
+    git clone --branch v16.0.0 https://github.com/sethdford/shipwright.git
     cd shipwright
     bun install && bun run dashboard:build && bun link
     ```
@@ -4311,7 +4348,7 @@ import { Tabs, TabItem, Steps } from "@astrojs/starlight/components";
   <TabItem label="Bun (CLI only)">
     ```bash
     # No dashboard UI in this install
-    bun add -g github:sethdford/shipwright#v15.0.1
+    bun add -g github:sethdford/shipwright#v16.0.0
     ```
   </TabItem>
 </Tabs>
@@ -4320,7 +4357,7 @@ Install from GitHub for now. The npm package `shipwright-cli` is still 3.3.0 and
 
 ## See It Work Without an API Key
 
-The demo runs 28 checks with no API key. With Bun and Z3 installed, 22 of them should pass anywhere. The other six test the v14 machine-level tools and also need Rust and Lean 4, on Linux. A missing tool shows as a failed check, and the demo then ends with "VERIFICATION FAILED".:
+The demo runs 34 checks with no API key. Most of them need only Bun and Z3. Six test the v14 machine-level tools and also need Rust and Lean 4, on Linux. A missing tool shows as a failed check, and the demo then ends with "VERIFICATION FAILED":
 
 ```bash
 shipwright demo
@@ -7033,6 +7070,14 @@ Clean up orphaned sessions, artifacts, and branches
 shipwright cleanup [--force]
 ```
 
+## `comply`
+
+AI/ML Model Ops Release Gate & WOTS-signed SOC 2 / ISO 27001 / HIPAA Compliance Bundle
+
+```text
+shipwright comply <ml-gate|audit|bundle|demo> [--json]
+```
+
 ## `connect`
 
 Sync local developer/daemon state to a Shipwright dashboard
@@ -7099,6 +7144,14 @@ Aliases: `dash`
 
 ```text
 shipwright dashboard <start|stop|status|build|help>
+```
+
+## `data`
+
+Verified Data Pipelines — schema evolution, Z3 PII IFC proofs, and F10 backfill
+
+```text
+shipwright data <verify|ifc|shadow|backfill|demo> [--json]
 ```
 
 ## `db`
@@ -7553,6 +7606,14 @@ Repository organization, naming, dead-code, dependency, and platform-refactor au
 shipwright hygiene <report|structure|naming|dead-code|dependencies|platform-refactor|help>
 ```
 
+## `iac`
+
+Infrastructure-as-Code Policy Verifier (Terraform/K8s Z3) & Cloud FinOps right-sizing
+
+```text
+shipwright iac <verify|finops|demo> [--json]
+```
+
 ## `immune`
 
 Anti-Entropy Architectural Immune System — mine prose rules to ast-grep & score repo entropy
@@ -7676,7 +7737,7 @@ shipwright loop <goal> [--max-iterations N] [--test-cmd CMD] [--resume]
 
 ## `mcp-server`
 
-Expose 21 governed Shipwright DDD verification, planning, and routing tools over MCP
+Expose 27 governed Shipwright DDD verification, planning, enterprise, and routing tools over MCP
 
 ```text
 shipwright mcp-server [--list] [--describe] [--once '<json-rpc>']
@@ -7723,6 +7784,14 @@ Speculative semantic merge queue, AST-CRDT workspace conflict oracle & Merkle pr
 shipwright merge-train <plan|verify-merkle|crdt> [--input PATH] [--leaf N] [--demo] [--json]
 ```
 
+## `migrate`
+
+Zero-Downtime Database Migrations — Z3 expand-contract proofs, dual-version SQLite & F10 apply
+
+```text
+shipwright migrate <verify|shadow|apply|demo> [--json]
+```
+
 ## `mission-control`
 
 Unified mission-control overview, alerts, and pipeline pause/resume/skip/retry
@@ -7747,6 +7816,14 @@ Run diff-scoped mutation testing to verify test suites catch injected bugs
 
 ```text
 shipwright mutate [--base REF] [--file PATH] [--min-score PCT] [--dry-run] [--json] [-- <test-cmd>]
+```
+
+## `ops`
+
+Autonomous Operations & AIOps — Z3 blast-radius proofs and F10-fenced remediation
+
+```text
+shipwright ops <plan|verify|apply|rollback|demo> [--json]
 ```
 
 ## `optimize`
@@ -8316,6 +8393,14 @@ Stream, list, configure, and replay live agent terminal output
 
 ```text
 shipwright stream <start|stop|list|watch|replay|config|help> [args]
+```
+
+## `supply-chain`
+
+Zero-Trust Supply-Chain — SBOM/lockfile, ELF64 audit, hermetic sandbox & WOTS attestation
+
+```text
+shipwright supply-chain <verify|attest|demo> [--json]
 ```
 
 ## `testgen`

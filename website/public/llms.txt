@@ -1,15 +1,12 @@
-# Shipwright v16.0 — Universal Formally Verified Autonomous Control Plane
+# Shipwright v16.0.0: self-hosted autonomous software factory
 
-> Self-hosted, 100% Zero-Bash TypeScript-on-Bun Universal Formally Verified Autonomous Control Plane (11 DDD contexts, 4 zero-crate Rust TCB binaries, Lean 4.37.1 `--trust=0`, ADR-0041) uniting closed-loop Lean 4 → Rust CIC proofs, 25 Lean 4 TCB theorems, bit-exact Z3 QF_BV + 28-step LRAT, ELF64 Intel CET (IBT/SHSTK), hermetic Linux seccomp-bpf sandboxing, 67-chain WOTS-SHA256-w16 receipts, and **6 Enterprise Domain Packs** (`shipwright ops`, `data`, `iac`, `supply-chain`, `migrate`, `comply`) with statically enforced F10 `(FenceToken, IdempotencyKey)` writers, 27 governed MCP tools, 34-stage live `shipwright demo`, M1 SQLite / M3 Postgres 16 durability, and A2A v1.0.
+> Shipwright takes a GitHub issue to a tested, reviewed pull request with a record of what was checked. TypeScript on Bun, 133 CLI commands. It also ships standalone verification commands: Z3 proofs of specs and safety rules, CVE checks, independent Rust and Lean 4 proof checking, compiled-binary audits, and a seccomp sandbox. It speaks MCP and A2A v1.0.
 
 - Full documentation corpus: https://sethdford.github.io/shipwright/llms-full.txt
 - A2A v1.0 Agent Card: /.well-known/agent.json (JSON-RPC endpoint: POST /a2a)
-- Universal Control Plane APIs: GET /api/frontier/v16, /api/frontier/v15, /api/frontier/v14, /api/frontier/v13
 
-## v16.0 Universal Control Plane & v15.0 Machine-Verified TCB
+## Verified Autonomy (v5 to v15)
 
-- [v16.0 Universal Control Plane (6 Enterprise Packs)](https://sethdford.github.io/shipwright/guides/v16-universal-control-plane/): Autonomous Ops/AIOps (`ops`), Verified Data Pipelines & Z3 PII IFC (`data`), IaC Policy & Cloud FinOps (`iac`), Zero-Trust Supply-Chain & WOTS Attestation (`supply-chain`), Zero-Downtime DB Migrations (`migrate`), and MLOps Release Gate & Regulated Compliance Bundles (`comply`).
-- [v14 & v15 Machine-Verified TCB](https://sethdford.github.io/shipwright/guides/v14-v15-machine-verified-tcb/): Closed-loop Lean 4.37.1 → Rust CIC bridge, 25 Lean 4 TCB theorems, QF_BV + 28-step LRAT, ELF64 Intel CET (IBT/SHSTK), hermetic rlimit/namespace seccomp-bpf sandboxing, native Rust TCB (`G9_MACHINE_TCB`), and 67-chain WOTS-SHA256-w16 Machine ProofReceipts.
 - [A2A v1.0 Protocol & Per-Model ROI](https://sethdford.github.io/shipwright/guides/a2a-protocol/): Linux Foundation A2A v1.0 signed Agent Card discovery, JSON-RPC 2.0 task lifecycle server, and per-model cost-to-merged-PR ROI attribution.
 - [Exploit-Gated Redteam & MCP Supply-Chain Pinning](https://sethdford.github.io/shipwright/guides/adversarial-redteam/): Zero-false-positive exploit-verified security gating and SHA-256 lockfile pinning for skills, hooks, and MCP tool definitions.
 - [Formal Verification, SpecGuard & PatchGuard 10-CVE](https://sethdford.github.io/shipwright/guides/formal-verification/): Live Z3 SMT-LIB2 proofs, pure TypeScript AST bug-finding, SpecGuard anti-vacuity & Spec-Lock, PatchGuard 10-CVE symbolic verification, and optional Anthropic Rattle/AnTT.
@@ -40,6 +37,7 @@
 - [Proof Engine](https://sethdford.github.io/shipwright/guides/proof/): Measure what Shipwright delivers with the delivery scorecard, decide policy changes with the paired eval ratchet, and compare against bare Claude Code with the head-to-head benchmark.
 - [Issue Tracking](https://sethdford.github.io/shipwright/guides/tracking/): How Shipwright works with GitHub Issues, and what is left of the Linear and Jira integration.
 - [Trust Boundary](https://sethdford.github.io/shipwright/guides/trust-boundary/): How Shipwright keeps agent output, issue text and dashboard users from reaching what they should not, with patch handoff, untrusted-input defenses, locked tests, least-privilege agents and dashboard roles.
+- [v16.0 Universal Control Plane (6 Enterprise Packs)](https://sethdford.github.io/shipwright/guides/v16-universal-control-plane/): Extend Shipwright's formally verified, F10-fenced, post-quantum attested autonomy beyond PRs to Operations/AIOps, Data Pipelines, IaC & FinOps, Supply-Chain Releases, Zero-Downtime DB Migrations, and MLOps & Regulated Compliance (ADR-0041).
 - [How a Change Earns Its PR](https://sethdford.github.io/shipwright/guides/verification/): Spec-first acceptance tests, tournament builds and the merge verifier, the three independent checks a pipeline change passes before a pull request exists.
 
 ## Reference
@@ -54,7 +52,7 @@
 
 - [Compare](https://sethdford.github.io/shipwright/compare/): How Shipwright differs from vendor-hosted agent services across cryptographic attestations, DST verification, security, A2A interop, and cost.
 - [FAQ](https://sethdford.github.io/shipwright/faq/): Frequently asked questions about Shipwright.
-- [Shipwright](https://sethdford.github.io/shipwright/): A self-hosted software factory that takes a GitHub issue to a tested, reviewed pull request with evidence.
-- [Quick Start](https://sethdford.github.io/shipwright/quick-start/): Install Shipwright v15.0.1, run the live checks with no API key, and start your first pipeline.
+- [Shipwright](https://sethdford.github.io/shipwright/): Universal Formally Verified Autonomous Control Plane — from code & PRs to Ops/AIOps, Data Pipelines, IaC/FinOps, Supply-Chain, DB Migrations & Regulated Compliance.
+- [Quick Start](https://sethdford.github.io/shipwright/quick-start/): Install Shipwright v16.0.0, run the live checks with no API key, and start your first pipeline.
 - [Troubleshooting](https://sethdford.github.io/shipwright/troubleshooting/): Known issues and solutions for common Shipwright problems.
 - [Upgrading Shipwright](https://sethdford.github.io/shipwright/upgrading/): Migration checklists for upgrading Shipwright from any version since 3.x to Shipwright v15.0.1.
