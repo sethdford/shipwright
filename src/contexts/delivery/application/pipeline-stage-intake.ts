@@ -6,9 +6,11 @@ import type {
   PipelineStartOptions,
   PipelineState,
   PipelineTemplate,
+  RouteChoice,
   StageId,
   StageStatus,
 } from "../domain/pipeline-types";
+import type { StageFailure, StageUsage } from "../domain/stage-usage";
 import { planTeam, renderTeamPlanMarkdown } from "../domain/team-planner";
 import type { PipelinePorts, PipelineRouteAdvice } from "../pipeline-ports";
 import { explorePlanHint } from "./explorer";
@@ -21,14 +23,13 @@ export interface StageContext {
   readonly emit: (line: string) => void;
 }
 
-export interface StageOutcome {
+export interface StageOutcome extends StageUsage {
   readonly updates?: Partial<PipelineState>;
-  readonly inputTokens?: number;
-  readonly outputTokens?: number;
-  readonly costUsd?: number;
   /** The stage did its checks and stops for a person: the run waits for `pipeline approve <stage>`. */
   readonly needsApproval?: boolean;
 }
+
+export type StageResult = Result<StageOutcome, StageFailure>;
 
 const parseLabels = (raw: string): string[] =>
   raw
@@ -114,23 +115,22 @@ async function fetchIssueDetails(
   return { goal, body, labels, closed };
 }
 
+/** The run's team. Every stage gets the same one, because the router's choice is kept in the state. */
 export function resolveTeamPlan(
   state: PipelineState,
   ctx: StageContext,
-  tierOverride?: PipelineRouteAdvice["tier"],
-  routeAttempts?: number,
-  budgetUsd?: number,
 ): ReturnType<typeof planTeam> {
-  const attempts = Math.max(routeAttempts ?? 0, ctx.opts.agents > 1 ? ctx.opts.agents : 0);
+  const { route } = state;
+  const attempts = Math.max(route?.attempts ?? 0, ctx.opts.agents > 1 ? ctx.opts.agents : 0);
   return planTeam({
-    tier: tierOverride,
+    tier: route?.tier,
     complexity: state.complexity,
     labels: state.issueLabels,
     requestedAgents: ctx.opts.agents,
     modelOverride: ctx.opts.model || undefined,
     effortOverride: ctx.opts.effort || undefined,
     ...(attempts > 0 ? { routeAttempts: Math.min(attempts, 3) } : {}),
-    ...(budgetUsd !== undefined ? { budgetUsd } : {}),
+    ...(route ? { budgetUsd: route.budgetUsd } : {}),
   });
 }
 
@@ -141,7 +141,8 @@ async function sizeAndPlanTeam(
   state: PipelineState,
   ctx: StageContext,
 ): Promise<{
-  readonly route: PipelineRouteAdvice | null;
+  readonly advice: PipelineRouteAdvice | null;
+  readonly route: RouteChoice | undefined;
   readonly team: ReturnType<typeof planTeam>;
 }> {
   const num = state.issueNumber ? Number(state.issueNumber) : undefined;
@@ -153,15 +154,12 @@ async function sizeAndPlanTeam(
         ...(num !== undefined && Number.isFinite(num) ? { issueNumber: num } : {}),
       })
     : null;
-  const route = routeRes?.ok ? routeRes.value : null;
-  const team = resolveTeamPlan(
-    { ...state, issueLabels: labels },
-    ctx,
-    route?.tier,
-    route?.attempts,
-    route?.budgetUsd,
-  );
-  return { route, team };
+  const advice = routeRes?.ok ? routeRes.value : null;
+  const route = advice?.applies
+    ? { tier: advice.tier, attempts: advice.attempts, budgetUsd: advice.budgetUsd }
+    : undefined;
+  const team = resolveTeamPlan({ ...state, issueLabels: labels, route }, ctx);
+  return { advice, route, team };
 }
 
 async function writeIntakeArtifacts(
@@ -170,7 +168,7 @@ async function writeIntakeArtifacts(
   body: string,
   labels: readonly string[],
   branch: string,
-  route: PipelineRouteAdvice | null,
+  advice: PipelineRouteAdvice | null,
   team: ReturnType<typeof planTeam>,
   ctx: StageContext,
 ): Promise<void> {
@@ -184,7 +182,8 @@ async function writeIntakeArtifacts(
       branch,
       base_branch: state.baseBranch,
       complexity: state.complexity,
-      route_decision_id: route?.decisionId ?? null,
+      route_decision_id: advice?.decisionId ?? null,
+      route_applied: advice?.applies ?? false,
       tier: team.tier,
       team_topology: team.topology,
       team_roles: team.roles.map((r) => ({ role: r.role, model: r.model, effort: r.effort })),
@@ -235,8 +234,8 @@ export async function runIntake(
     const checked = await ctx.ports.git.checkoutNewBranch(ctx.repoRoot, branch);
     if (!checked.ok) return checked;
   }
-  const { route, team } = await sizeAndPlanTeam(goal, body, labels, state, ctx);
-  await writeIntakeArtifacts(state, goal, body, labels, branch, route, team, ctx);
+  const { advice, route, team } = await sizeAndPlanTeam(goal, body, labels, state, ctx);
+  await writeIntakeArtifacts(state, goal, body, labels, branch, advice, team, ctx);
   if (state.issueNumber && !ctx.opts.noGithub && !ctx.opts.noGithubLabel) {
     const key = idempotencyKey("pipeline", state.runId, "intake-label", state.issueNumber);
     await ctx.ports.githubWriter.editIssueLabels(ctx.fence, key, Number(state.issueNumber), [
@@ -250,17 +249,17 @@ export async function runIntake(
       issueBody: body,
       issueLabels: labels,
       branch,
-      routeDecisionId: route?.decisionId ?? "",
+      routeDecisionId: advice?.decisionId ?? "",
+      route,
       teamTopology: team.topology,
     },
   });
 }
 
-/** Loads governance brief, repo AST brief, recalled memory lessons, and optional cheap explorer note. */
+/** Loads governance brief, repo AST brief and recalled memory lessons. */
 export async function loadGroundingContext(
   state: PipelineState,
   ctx: StageContext,
-  withExplorer = false,
 ): Promise<string> {
   const intel = ctx.ports.intelligence;
   const query = `${state.goal}\n${state.issueBody}`;
@@ -271,15 +270,23 @@ export async function loadGroundingContext(
       ? intel.recallMemoryLessons({ changedPaths: [], labels: state.issueLabels })
       : "",
   ]);
-  const base = [gov, repo, lessons].filter((s) => s.trim().length > 0).join("\n\n");
-  if (!withExplorer) return base;
-  const note = await explorePlanHint(
+  return [gov, repo, lessons].filter((s) => s.trim().length > 0).join("\n\n");
+}
+
+/** The grounding for the plan stage, with a cheap explorer's note when the repo brief found no files. */
+export async function loadPlanGrounding(
+  state: PipelineState,
+  ctx: StageContext,
+): Promise<{ readonly text: string; readonly usage: StageUsage }> {
+  const base = await loadGroundingContext(state, ctx);
+  const hint = await explorePlanHint(
     ctx.repoRoot,
-    query,
+    `${state.goal}\n${state.issueBody}`,
     base,
     ctx.ports.agent,
     state.baseBranch,
-    Boolean(intel?.loadRepoBrief) && !ctx.opts.noGithub,
+    Boolean(ctx.ports.intelligence?.loadRepoBrief) && !ctx.opts.noGithub,
   );
-  return [base, note].filter((s) => s.trim().length > 0).join("\n\n");
+  const text = [base, hint.note].filter((s) => s.trim().length > 0).join("\n\n");
+  return { text, usage: { costUsd: hint.costUsd } };
 }

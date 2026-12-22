@@ -9,11 +9,12 @@ import { idempotencyKey } from "../../../shared/kernel/durability";
 import type { AdapterError } from "../../../shared/kernel/ports";
 import { err, ok, type Result } from "../../../shared/kernel/result";
 import type { PipelineState } from "../domain/pipeline-types";
+import { addUsage, alsoSpent, type StageUsage } from "../domain/stage-usage";
 import type { FixBrief } from "../domain/steward-brief";
 import { DEFAULT_LIMITS, EMPTY_HISTORY, type StewardHistory } from "../domain/steward-policy";
 import { DEFAULT_REVIEW_BOTS } from "../domain/steward-reviews";
 import type { StewardPorts } from "../ports";
-import type { StageContext, StageOutcome } from "./pipeline-stage-intake";
+import type { StageContext, StageResult } from "./pipeline-stage-intake";
 import { resolvePipelineTestCmd } from "./pipeline-stages";
 import { inspectPull, rerunJobs, type StewardReport } from "./steward";
 
@@ -24,7 +25,7 @@ const NO_CHECKS_GRACE_MS = 600_000;
 const FIX_MAX_ITERATIONS = 6;
 const MAX_BRIEF_CHARS = 60_000;
 
-type Out = Result<StageOutcome, AdapterError>;
+type Out = StageResult;
 
 const fail = (message: string): Out => err({ kind: "failed", message });
 
@@ -113,25 +114,12 @@ async function runFixRound(
       local: true,
     });
     if (!built.ok) return built;
+    const usage = addUsage(built.value, {});
     const pushed = await applyAndPush(state, ctx, base.value, clone.value, round);
-    if (!pushed.ok) return pushed;
-    const { inputTokens, outputTokens, costUsd } = built.value;
-    return ok({
-      inputTokens: inputTokens ?? 0,
-      outputTokens: outputTokens ?? 0,
-      costUsd: costUsd ?? 0,
-    });
+    return pushed.ok ? ok(usage) : err({ ...pushed.error, usage });
   } finally {
     await ctx.ports.handoff.cleanup(clone.value);
   }
-}
-
-function addUsage(a: StageOutcome, b: StageOutcome): StageOutcome {
-  return {
-    inputTokens: (a.inputTokens ?? 0) + (b.inputTokens ?? 0),
-    outputTokens: (a.outputTokens ?? 0) + (b.outputTokens ?? 0),
-    costUsd: (a.costUsd ?? 0) + (b.costUsd ?? 0),
-  };
 }
 
 function afterFix(h: StewardHistory, report: StewardReport): StewardHistory {
@@ -144,7 +132,7 @@ function afterFix(h: StewardHistory, report: StewardReport): StewardHistory {
 
 interface Loop {
   history: StewardHistory;
-  usage: StageOutcome;
+  spent: StageUsage;
   errors: number;
 }
 
@@ -158,7 +146,7 @@ async function act(
 ): Promise<Out | null> {
   const d = report.decision;
   ctx.emit(`  Steward PR #${report.pr}: ${d.action} (${d.reason})`);
-  if (d.action === "done") return ok({ ...loop.usage, updates: { stewardDone: true } });
+  if (d.action === "done") return ok({ updates: { stewardDone: true } });
   if (d.action === "stop") return fail(`steward stopped: ${d.reason}; PR left open`);
   if (d.action === "rerun") {
     const r = await rerunJobs(ports, report.pr, d.rerunJobs, ctx.fence);
@@ -170,21 +158,21 @@ async function act(
   } else if (d.action === "fix") {
     const fixed = await runFixRound(state, ctx, report, loop.history.rounds + 1);
     if (!fixed.ok) return fixed;
-    loop.usage = addUsage(loop.usage, fixed.value);
+    loop.spent = addUsage(loop.spent, fixed.value);
     loop.history = afterFix(loop.history, report);
   }
   return null;
 }
 
-/** `steward`: rounds of inspect -> act until the PR is green (done), stopped, or out of time. */
-export async function runStewardStage(state: PipelineState, ctx: StageContext): Promise<Out> {
-  if (ctx.opts.noGithub) return ok({});
-  const ports = stewardPorts(ctx);
-  if (!ports) return fail("steward: GitHub steward ports unavailable; not merging unchecked");
-  const pr = prNumberFromUrl(state.prUrl);
-  if (pr === null) return fail(`steward: no PR number in "${state.prUrl}"`);
+/** Rounds of inspect -> act until the PR is green (done), stopped, or out of time. */
+async function watchPr(
+  state: PipelineState,
+  ctx: StageContext,
+  ports: StewardPorts,
+  pr: number,
+  loop: Loop,
+): Promise<Out> {
   const start = ctx.ports.now();
-  const loop: Loop = { history: EMPTY_HISTORY, usage: {}, errors: 0 };
   while (ctx.ports.now() - start < WAIT_TIMEOUT_MS) {
     const noChecksOk = !ctx.opts.ciMode && ctx.ports.now() - start >= NO_CHECKS_GRACE_MS;
     const report = await inspect(ports, pr, loop.history, noChecksOk);
@@ -199,4 +187,15 @@ export async function runStewardStage(state: PipelineState, ctx: StageContext): 
     await sleep(ctx, POLL_MS);
   }
   return fail(`steward: PR #${pr} not green after ${WAIT_TIMEOUT_MS / 60_000} min; left open`);
+}
+
+/** `steward`: drives the PR to green and reports what its fix rounds cost, whatever the result. */
+export async function runStewardStage(state: PipelineState, ctx: StageContext): Promise<Out> {
+  if (ctx.opts.noGithub) return ok({});
+  const ports = stewardPorts(ctx);
+  if (!ports) return fail("steward: GitHub steward ports unavailable; not merging unchecked");
+  const pr = prNumberFromUrl(state.prUrl);
+  if (pr === null) return fail(`steward: no PR number in "${state.prUrl}"`);
+  const loop: Loop = { history: EMPTY_HISTORY, spent: {}, errors: 0 };
+  return alsoSpent(await watchPr(state, ctx, ports, pr, loop), loop.spent);
 }

@@ -83,4 +83,33 @@ describe("SubprocessPipelineLoopRunner", () => {
     expect(Date.now() - started).toBeLessThan(10_000);
     expect(res.ok).toBe(true);
   });
+
+  test("reports what the loop spent, whether it succeeded, failed or was killed", async () => {
+    env = await createTestEnv();
+    const repoDir = join(env.root, "agent", "repo");
+    mkdirSync(repoDir, { recursive: true });
+    const stdout = [
+      "LOOP_USAGE input=100 output=20 cost_usd=0.400000",
+      "  Agent: ok — LOOP_USAGE input=0 output=0 cost_usd=0.000000",
+      "LOOP_USAGE input=300 output=50 cost_usd=1.250000",
+    ].join("\n");
+    const run = (exitCode: number, timedOut: boolean) =>
+      new SubprocessPipelineLoopRunner(
+        { run: async () => ({ exitCode, stdout, stderr: "", timedOut }) },
+        { PATH: "/usr/bin" },
+      ).runBuildLoop({
+        repoDir,
+        goal: "g",
+        testCmd: "",
+        maxIterations: 3,
+        model: "sonnet",
+        local: true,
+      });
+    const spent = { inputTokens: 300, outputTokens: 50, costUsd: 1.25 };
+    const good = await run(0, false);
+    expect(good.ok && good.value).toMatchObject(spent);
+    for (const bad of [await run(1, false), await run(124, true)]) {
+      expect(!bad.ok && bad.error.usage).toEqual(spent);
+    }
+  });
 });

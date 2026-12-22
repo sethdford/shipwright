@@ -8,6 +8,7 @@ import type {
 } from "../../contexts/delivery";
 import { briefInputs, loadGuidance, renderBrief } from "../../contexts/governance";
 import { buildBrief, RepoSession, recordOutcome, routeIssue } from "../../contexts/intelligence";
+import { classifyFailure } from "../../contexts/learning";
 import { NO_SIGNALS, type ProofMode, runProof, scoreChange } from "../../contexts/quality";
 import type { Durability } from "../../shared/kernel/durability";
 import type { AdapterError, ProcessRunner } from "../../shared/kernel/ports";
@@ -60,6 +61,7 @@ async function routeWorkImpl(
   const d = res.value;
   return ok({
     decisionId: d.id,
+    applies: mode === "apply",
     tier: toWorkTier(d.difficulty.tier),
     score: d.difficulty.score,
     model: d.applied.model,
@@ -143,8 +145,9 @@ export function buildPipelineIntelligenceAdapter(
   return {
     gateUntrusted: (texts, labels) => gateUntrustedInput(texts, labels),
     routeWork: (input) => routeWorkImpl(routingPorts, mode, input),
-    recordRouteOutcome: async (decisionId, result, costUsd) => {
-      await recordOutcome(routingPorts, { decisionId, result, costUsd });
+    recordRouteOutcome: async ({ agentFailure, ...outcome }) => {
+      const failureClass = agentFailure && classifyFailure({ kind: agentFailure });
+      await recordOutcome(routingPorts, { ...outcome, ...(failureClass ? { failureClass } : {}) });
     },
     loadGovernanceBrief: (repoRoot, baseBranch) => loadBriefImpl(env, docs, repoRoot, baseBranch),
     loadRepoBrief: (repoRoot, query) => loadRepoBriefImpl(env, durability, repoRoot, query),

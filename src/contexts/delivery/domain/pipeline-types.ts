@@ -1,3 +1,6 @@
+import type { AgentFailureKind } from "../../../shared/kernel/ports";
+import type { WorkTier } from "./team-planner";
+
 /** ADR-0015: `enforce` blocks, `warn` only reports, `off` writes and runs no acceptance tests. */
 export type AcceptanceMode = "enforce" | "warn" | "off";
 
@@ -97,6 +100,13 @@ export type PipelineCommand =
   | { readonly kind: "resume"; readonly options: PipelineStartOptions }
   | { readonly kind: "start"; readonly options: PipelineStartOptions };
 
+/** What the router chose for the whole run. */
+export interface RouteChoice {
+  readonly tier: WorkTier;
+  readonly attempts: number;
+  readonly budgetUsd: number;
+}
+
 export interface PipelineState {
   readonly runId: string;
   readonly templateName: string;
@@ -109,6 +119,8 @@ export interface PipelineState {
   readonly complexity: number;
   readonly routeDecisionId: string;
   readonly teamTopology: string;
+  /** The router's choice for this run; absent when the router only watches (shadow mode, ADR-0014). */
+  readonly route?: RouteChoice;
   readonly templateDefaults: Readonly<Record<string, unknown>>;
   readonly branch: string;
   readonly baseBranch: string;
@@ -135,6 +147,10 @@ export interface PipelineState {
   readonly inputTokens: number;
   readonly outputTokens: number;
   readonly costUsd: number;
+  /** What earlier attempts of this run cost; `costUsd` counts only this attempt. */
+  readonly earlierCostUsd?: number;
+  /** Why the last failed stage's agent call failed, when that is what failed it. */
+  readonly agentFailure?: AgentFailureKind;
 }
 
 export type PipelineEvent =

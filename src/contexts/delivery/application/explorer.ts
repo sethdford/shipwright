@@ -108,10 +108,10 @@ export async function explorePlanHint(
   agent: AgentRunner,
   baseRef: string,
   enabled: boolean,
-): Promise<string> {
+): Promise<{ readonly note: string; readonly costUsd: number }> {
   const hasAstLocalization =
     grounding.includes("## Repository model") && !grounding.includes("(nothing matched");
-  if (!enabled || hasAstLocalization) return "";
+  if (!enabled || hasAstLocalization) return { note: "", costUsd: 0 };
   const pkt = await localizeForTask({
     repoRoot,
     query,
@@ -119,5 +119,5 @@ export async function explorePlanHint(
     allowLlmFallback: true,
     baseRef,
   });
-  return pkt.explorerNotes ?? "";
+  return { note: pkt.explorerNotes ?? "", costUsd: pkt.explorerCostUsd };
 }

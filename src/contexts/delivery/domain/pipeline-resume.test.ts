@@ -45,3 +45,17 @@ test("parseResumeFacts drops fields of the wrong type", () => {
     parseResumeFacts({ testsPassed: "yes", reviewApproved: true, prUrl: 4, issueLabels: ["a"] }),
   ).toEqual({ reviewApproved: true, issueLabels: ["a"] });
 });
+
+test("a route that was tampered with is dropped, a whole one is kept", () => {
+  const route = { tier: "l" as const, attempts: 3, budgetUsd: 30 };
+  expect(parseResumeFacts({ route, earlierCostUsd: 1.5 })).toEqual({ route, earlierCostUsd: 1.5 });
+  for (const bad of [
+    null,
+    { ...route, tier: "huge" },
+    { ...route, attempts: -1 },
+    { ...route, attempts: 1.5 },
+    { ...route, budgetUsd: "30" },
+  ]) {
+    expect(parseResumeFacts({ route: bad, earlierCostUsd: -1 })).toEqual({});
+  }
+});
