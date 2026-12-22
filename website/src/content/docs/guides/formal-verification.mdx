@@ -3,7 +3,7 @@ title: Formal Verification, SpecGuard & PatchGuard 10-CVE
 description: Live Z3 SMT-LIB2 proofs, pure TypeScript AST bug-finding, SpecGuard anti-vacuity & Spec-Lock, PatchGuard 10-CVE symbolic verification, and optional Anthropic Rattle/AnTT.
 ---
 
-Shipwright v7.0 verifies critical code, merge gates, and security fixes mathematically — not just with example-based unit tests. Every check runs live against **Z3** (`z3 -smt2 -in`) and optionally **Anthropic Rattle/AnTT**, returning exit `0` only on `unsat` proof and exit `2` with concrete counterexample witnesses on failure.
+Shipwright verifies critical code, merge gates, and security fixes mathematically — not just with example-based unit tests. Every check runs live against **Z3** (`z3 -smt2 -in`) and optionally **Anthropic Rattle/AnTT**, returning exit `0` only on `unsat` proof and exit `2` with concrete counterexample witnesses on failure.
 
 ## 1. Built-In Factory Invariants (`shipwright prove --preset all`)
 

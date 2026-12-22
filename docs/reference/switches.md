@@ -1,6 +1,6 @@
 # Pipeline switches and ablation arms
 
-Every behaviour added by ADR-0005 to ADR-0031 can be turned off or changed with an environment
+Most behaviours added since ADR-0005 can be turned off or changed with an environment
 variable, and most also with a pipeline-config key or a flag. This page lists them with their
 defaults and where they are read.
 
@@ -12,6 +12,27 @@ exist for that measurement, and as escape hatches.
 Precedence, where more than one source exists: **flag, then environment, then pipeline config,
 then the default.** The pipeline config is the template JSON the run uses (`PIPELINE_CONFIG`: the first of
 `templates/pipelines/<name>.json` in Shipwright, in the project, or in `~/.shipwright/pipelines/`).
+
+## What the TypeScript pipeline reads
+
+`shipwright pipeline` has run in TypeScript since v7.0. Some switches below were written for the
+bash pipeline and have not been carried over. As of v15.0.1:
+
+| You want to | Set this | Note |
+| --- | --- | --- |
+| Apply the compute router's choices | `SHIPWRIGHT_ROUTE_MODE=apply` | Default is `shadow`, which only logs. The pipeline does not read `SHIPWRIGHT_ROUTER`; `shipwright route` does. |
+| Block on, or skip, the merge verifier | `SHIPWRIGHT_VERIFY=enforce` or `off` | Default is `advisory`. The pipeline does not read `SHIPWRIGHT_VERIFIER`; `shipwright verify` does. |
+| Turn off the governance brief | `SHIPWRIGHT_GOVERNANCE=off` | Also drops lessons. `SHIPWRIGHT_LESSONS` applies to `shipwright governance` only. |
+| Turn off the repository model | `SHIPWRIGHT_REPO_MODEL=off` | |
+| Only report on, or skip, the acceptance tests | `SW_ACCEPTANCE=warn` or `off` | Default is `enforce`. Same as `--acceptance`. v7.0.0 to v15.0.1 ignored both. |
+
+**No effect on the pipeline today:** `PIPELINE_ATTEMPTS`, `PIPELINE_TOURNAMENT_BUDGET_USD`,
+`PIPELINE_SETUP_CMD`, `SW_PATCH_HANDOFF` (patch handoff is always on, and the `HANDOFF_*` limits still
+apply), `SW_TEST_SANDBOX`, `SW_TEST_SANDBOX_DEPS`, `SW_ENV_CACHE`, `SW_GOVERNANCE_REF`,
+`SW_UNTRUSTED_REVIEWED_LABEL`, `SHIPWRIGHT_VERIFIER_CRITIC`, `SHIPWRIGHT_STEWARD`,
+`SHIPWRIGHT_STEWARD_SCAN`, `SHIPWRIGHT_SANDBOX_*`, `SHIPWRIGHT_PROOF_TIMEOUT`, `SHIPWRIGHT_LOOP_SCRIPT`
+and `SHIPWRIGHT_LEGACY_DARK_FACTORY`. The acceptance step alone still reads `SW_PATCH_HANDOFF`,
+`SW_TEST_SANDBOX` and `SW_TEST_SANDBOX_DEPS`.
 
 ## Build and verification
 
@@ -80,7 +101,7 @@ then the default.** The pipeline config is the template JSON the run uses (`PIPE
 | `SHIPWRIGHT_STATE_DIR`         | `~/.shipwright`     | State directory (absolute path). Holds `durability.db`, `costs.json`, `events.jsonl`, `routing/`, `verifier/`, `repo-model/`, `tournaments/` and more.                                                                | `src/adapters/paths.ts`                        |
 | `SHIPWRIGHT_MODE`              | `m1`                | Deployment mode: `m1` (local embedded SQLite), `m2` (long-running server + dashboard on SQLite), or `m3` (multi-machine stateless pull workers on shared PostgreSQL; requires `SHIPWRIGHT_DATABASE_URL`).             | `src/adapters/durability/open-durability.ts`   |
 | `SHIPWRIGHT_DATABASE_URL`      | unset               | PostgreSQL connection URL (`postgres://` or `postgresql://`) for M3 multi-machine durability (`PostgresDurability` with `FOR UPDATE SKIP LOCKED` lease claims and monotonic `FenceToken` enforcement).                 | `src/adapters/durability/open-durability.ts`   |
-| `SHIPWRIGHT_SANDBOX_BACKEND`   | unset               | ADR-0006/ADR-0039 agent sandbox backend: `docker`, `podman`, `bwrap`, `gvisor`, `kata`, `firecracker`, or `seccomp` (`native/sandbox-rs` Linux kernel `seccomp-bpf` + Landlock). Routes all `AgentRunner` calls through `SandboxAgentRunner` (fails closed). | `src/adapters/agent/build-agent-runner.ts`     |
+| `SHIPWRIGHT_SANDBOX_BACKEND`   | unset               | ADR-0006/ADR-0039 agent sandbox backend: `docker`, `podman`, `bwrap`, `gvisor`, `kata`, `firecracker`, or `seccomp` (`native/sandbox-rs` Linux kernel `seccomp-bpf` + Landlock). Wraps agent calls in `SandboxAgentRunner` (fails closed). In v15.0.1 this does not affect `shipwright pipeline` or `shipwright loop`, which start agents without the wrapper. | `src/adapters/agent/build-agent-runner.ts`     |
 | `SHIPWRIGHT_SANDBOX_IMAGE`     | unset               | Pre-warmed OCI container image reference (required when `SHIPWRIGHT_SANDBOX_BACKEND` is `docker` or `podman`).                                                                                                        | `src/adapters/agent/build-agent-runner.ts`     |
 | `SHIPWRIGHT_SANDBOX_UID`, `SHIPWRIGHT_SANDBOX_GID` | `1000` | Non-root numeric UID/GID inside the sandbox (must be `>= 1`; root `0` is refused fail-closed).                                                                                                                        | `src/adapters/agent/build-agent-runner.ts`     |
 | `SHIPWRIGHT_SANDBOX_MEMORY`, `SHIPWRIGHT_SANDBOX_PIDS` | `2g`, `256` | Container memory ceiling and max PID count for `docker`/`podman` sandboxes.                                                                                                                                           | `src/adapters/agent/build-agent-runner.ts`     |
@@ -104,7 +125,7 @@ then the default.** The pipeline config is the template JSON the run uses (`PIPE
 | `SHIPWRIGHT_PROOF`                  | `auto`      | Controls run-the-app proof execution (`auto`, `on`, `off`; ADR-0019).                                                                                     | `src/adapters/quality/`                             |
 | `SHIPWRIGHT_ANTIGAMING_SCRUB`       | `1`         | Scrubs git history when creating disposable agent worktrees so agents cannot inspect prior commits or holdouts (ADR-0027).                                | `src/adapters/delivery/`                            |
 | `SHIPWRIGHT_CANARY_SLO_ERROR_PCT`   | `5`         | Error-rate threshold (%) for `POST /api/otlp/v1/traces` autonomous canary SLO rollback (ADR-0026, ADR-0031).                                              | `dashboard/services/otlp-ingest.ts`                 |
-| `SHIPWRIGHT_GITHUB_WEBHOOK_SECRET`  | unset       | HMAC-SHA256 secret verifying `X-Hub-Signature-256` on `POST /api/webhook/github` before enqueueing into durable `WorkQueue` (fail-closed if unset, `#8825`). | `dashboard/services/github-webhook-ingest.ts`       |
+| `SHIPWRIGHT_WEBHOOK_SECRET`         | unset       | HMAC-SHA256 secret verifying `X-Hub-Signature-256` on `POST /api/webhook/github` before enqueueing into durable `WorkQueue` (fail-closed if unset, `#8825`). | `dashboard/services/github-webhook-ingest.ts`       |
 | `SHIPWRIGHT_DASHBOARD_PORT`         | `8767`      | HTTP port for the Control Plane Studio dashboard server.                                                                                                  | `dashboard/server.ts`                               |
 | `SW_DASHBOARD_ORIGINS`              | loopback    | Comma-separated allowed CORS/WebSocket origins for an exposed dashboard (`docs/dashboard-exposure.md`).                                                   | `dashboard/services/request-guard.ts`               |
 | `SHIPWRIGHT_DEPLOY_CMD`, `SHIPWRIGHT_DEPLOY_ENV` | unset / `production` | Command executed by the TypeScript pipeline `deploy` stage (and target environment name); stage fails closed when unset.                | `src/adapters/delivery/build-delivery-runtime.ts`   |

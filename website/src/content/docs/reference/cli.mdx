@@ -3,7 +3,7 @@ title: CLI Reference
 description: Complete reference for every shipwright command, subcommand, and flag.
 ---
 
-The `shipwright` CLI is the main entry point for Shipwright. It dispatches **119 TypeScript-native commands** across 11 Clean DDD bounded contexts (`src/cli/commands/`).
+The `shipwright` CLI is the main entry point for Shipwright. It dispatches **127 TypeScript commands** across 11 Clean DDD bounded contexts (`src/cli/commands/`).
 
 ## Setup & Diagnostics
 
@@ -57,7 +57,7 @@ shipwright session <name> -t feature-dev           # Short flag
 
 | Flag               | Description                                          |
 | ------------------ | ---------------------------------------------------- |
-| `--template`, `-t` | Team template name (see `shipwright templates list`) |
+| `--template`, `-t` | Team template name (see [Team Templates](/shipwright/reference/templates/)) |
 
 ### `shipwright status`
 
@@ -148,7 +148,7 @@ shipwright pipeline start [flags]
 | `--acceptance <mode>`   | Spec-first acceptance tests: `enforce` (default), `warn`, `off` |
 | `--tdd`                 | Same as `--acceptance enforce`                               |
 
-Environment switches such as `PIPELINE_ATTEMPTS`, `SHIPWRIGHT_VERIFIER` and `SHIPWRIGHT_ROUTER` are listed in [Pipeline switches](/shipwright/reference/configuration/#pipeline-switches).
+Environment switches such as `SHIPWRIGHT_ROUTE_MODE`, `SHIPWRIGHT_VERIFY` and `SHIPWRIGHT_GOVERNANCE` are listed in [Pipeline switches](/shipwright/reference/configuration/#pipeline-switches).
 
 ### `shipwright pipeline resume`
 
@@ -468,15 +468,6 @@ shipwright worktree list               # List worktrees
 shipwright worktree remove <branch>    # Remove a worktree
 ```
 
-### `shipwright templates`
-
-Browse team templates.
-
-```bash
-shipwright templates list              # List all templates
-shipwright templates show <name>       # Show template details
-```
-
 ## Dashboard
 
 ### `shipwright dashboard`
@@ -560,30 +551,12 @@ See [Advanced Features](/shipwright/reference/advanced/) for details.
 
 ### `shipwright tracker`
 
-Generic issue tracker integration that routes to provider-specific implementations.
+Records which issue tracker you use and logs tracker events locally. It does not call Linear or Jira.
 
 ```bash
 shipwright tracker init           # Configure the tracker provider
 shipwright tracker status         # Show tracker configuration
-shipwright tracker notify <event> <issue> <data>   # Send event to tracker
-```
-
-### `shipwright linear`
-
-Linear issue tracker integration for bidirectional sync between pipelines and Linear issues.
-
-```bash
-shipwright linear init            # Configure Linear integration
-shipwright linear sync <issue>    # Sync issue status to Linear
-```
-
-### `shipwright jira`
-
-Jira issue tracker integration.
-
-```bash
-shipwright jira init              # Configure Jira integration
-shipwright jira sync <issue>      # Sync issue status to Jira
+shipwright tracker notify <event> <issue> <data>   # Append an event to the local log
 ```
 
 Configuration is stored at `~/.shipwright/tracker-config.json`. See [Issue Tracking guide](/shipwright/guides/tracking/) for setup instructions.
@@ -654,36 +627,6 @@ shipwright predict anomaly build duration 45.3
 shipwright predict patrol "src/auth.ts src/db.ts" "$(git log --oneline -20)"
 ```
 
-### `shipwright simulation`
-
-Multi-persona code review using simulated developer personas (security, performance, maintainability).
-
-| Subcommand                                | Description                 |
-| ----------------------------------------- | --------------------------- |
-| `shipwright simulation review`  | Run 3-persona PR review     |
-| `shipwright simulation address` | Address reviewer objections |
-
-**Examples:**
-
-```bash
-shipwright simulation review <code_diff> "<PR description>"
-shipwright simulation address <objections_json> "<implementation context>"
-```
-
-### `shipwright adversarial`
-
-Red-team code review that finds security flaws, race conditions, and edge cases.
-
-| Subcommand                      | Description                    |
-| ------------------------------- | ------------------------------ |
-| `shipwright adversarial review` | Hostile security and QA review |
-
-**Examples:**
-
-```bash
-shipwright adversarial review <code_diff> "<context>"
-```
-
 ### `shipwright architecture`
 
 Living architecture model: build, validate changes, and evolve patterns over time.
@@ -720,7 +663,7 @@ All intelligence features are controlled via feature flags in `.claude/daemon-co
 }
 ```
 
-`"auto"` turns a flag on when the Claude CLI is detected. `daemon init` writes these defaults. The adversarial, simulation, and architecture flags default to `false`.
+`"auto"` turns a flag on when the Claude CLI is detected. `daemon init` writes these defaults. The architecture flag defaults to `false`. The adversarial and simulation flags have no effect since v7.0.
 
 See [Intelligence guide](/shipwright/guides/intelligence/) for detailed setup and examples.
 
@@ -844,29 +787,35 @@ All read from the base commit with `--ref`; nothing here writes a lesson file or
 
 ---
 
-## v5.0–v7.0 Frontier & Zero-Human-Review Commands (TypeScript-Native)
+## Verification, Autonomy and Interop Commands (v5 to v15)
 
-All **119 CLI commands** are 100% TypeScript-native (`src/cli/commands/`). For the complete auto-generated flag matrix across all 11 bounded contexts, see [docs/reference/cli.md](https://github.com/sethdford/shipwright/blob/main/docs/reference/cli.md).
+All **127 CLI commands** are written in TypeScript (`src/cli/commands/`). For the complete auto-generated flag matrix across all 11 bounded contexts, see [docs/reference/cli.md](https://github.com/sethdford/shipwright/blob/main/docs/reference/cli.md).
 
 | Command | Summary | Guide |
 | --- | --- | --- |
-| `shipwright demo [--json]` | Zero-setup 10-stage live E2E proof (Z3 `6/6`, PatchGuard `CVE-2007-4559`, RefineAct, BFT veto, Dim-Factory, A2A/MCP, Spec Z3 unsat-core, SatisFix `100%`, PCC `8/8`, Progressive Canary) | [v7.0 Zero-Human-Review](/shipwright/guides/v7-zero-human-review/) |
+| `shipwright demo [--json]` | 28 checks with no API key. 22 cover v5 to v9 and need Z3; six cover v14 and also need Rust, Lean 4 and Linux | [v7.0 Zero-Human-Review](/shipwright/guides/v7-zero-human-review/) |
 | `shipwright spec compile \| check --file <spec.md> [--out <spec.json>] [--json]` | Compiles Markdown specs into atomic `REQ-NNN` invariants and proves satisfiability or minimal contradicting `REQ-NNN` cores via live Z3 | [v7.0 Zero-Human-Review](/shipwright/guides/v7-zero-human-review/) |
 | `shipwright satisfix verify --spec <spec.json> --evidence <ev.json> [--diff <patch>]` | Enforces 100% `REQ-NNN` requirement-to-proof binding and scans diffs for satisficing shortcuts | [v7.0 Zero-Human-Review](/shipwright/guides/v7-zero-human-review/) |
 | `shipwright exception check [--base REF \| --files a,b] [--json]` | Classifies diffs for `zero_human_review` vs. `human_exception_required` (specs, verification kernel, irreversible boundaries) | [v7.0 Zero-Human-Review](/shipwright/guides/v7-zero-human-review/) |
 | `shipwright shadow mine \| replay \| compare [options]` | Differential production-traffic Shadow-Twin replay and runtime invariant miner proving zero unintended drift | [v7.0 Zero-Human-Review](/shipwright/guides/v7-zero-human-review/) |
 | `shipwright pcc init \| verify --bundle <bundle.json> [--json]` | `< 250`-LOC zero-dependency Proof-Carrying Change merge kernel verifying all 8 proof gates (`ALLOW_ZERO_HUMAN_MERGE`) | [v7.0 Zero-Human-Review](/shipwright/guides/v7-zero-human-review/) |
 | `shipwright canary evaluate --stage <1\|10\|50\|100> --error-pct <n> --p99-ms <n>` | Progressive canary rollout controller with automatic SLO breach rollback and permanent `@smt-invariant` compilation | [v7.0 Zero-Human-Review](/shipwright/guides/v7-zero-human-review/) |
-| `shipwright prove [--all \| --synthesize F \| --spec-lock F \| --cve F \| --backend z3\|rattle]` | Live Z3 SMT theorem prover (6 built-in theorems incl. `PCC-001`), AST spec synthesis with anti-vacuity lock, PatchGuard 10-CVE scanner, and optional Rattle/AnTT backend | [Formal Verification](/shipwright/guides/formal-verification/) |
-| `shipwright guard check \| simulate \| bft \| diff` | Pre-tool RefineAct action verifier, BFT-SpecGuard Byzantine quorum gate, and DecisionDiff divergence scorer | [v6.0 Runtime Safeguards](/shipwright/guides/v6-safeguards/) |
-| `shipwright twin start \| probe \| chaos \| stop` | Ephemeral loopback HTTP production-twin sandboxes with latency, 5xx, and disconnect chaos injection | [v6.0 Runtime Safeguards](/shipwright/guides/v6-safeguards/) |
-| `shipwright escalate evaluate \| status` | Dim-Factory 3-tier confidence escalation (`auto-ship`, `async-review`, `human-block`) | [v6.0 Runtime Safeguards](/shipwright/guides/v6-safeguards/) |
-| `shipwright self-play run \| status` | Grounded 4-agent SAGE self-play curriculum (Challenger, Solver, Judge, Curator) backed by real tests and Z3 | [Self-Evolving Factory](/shipwright/guides/self-evolving-factory/) |
-| `shipwright sre watch \| remediate \| status` | Autonomous SRE alert-to-fix triggers and canary rollback remediation | [v6.0 Runtime Safeguards](/shipwright/guides/v6-safeguards/) |
-| `shipwright lead spec-sync \| plan \| review` | Spec-sync engineering lead coordinating cross-file contracts and multi-agent plans | [Verification Frontier](/shipwright/guides/verification-frontier/) |
-| `shipwright immune scan \| quarantine \| status` | Immune system detector for flaky tests, dependency drift, and recurring failure antibodies | [Self-Evolving Factory](/shipwright/guides/self-evolving-factory/) |
-| `shipwright merge-train enqueue \| status \| tick` | Speculative merge queue with anti-gaming git scrubbing and Merkle proof verification | [Trust & Attestations](/shipwright/guides/trust-and-attestations/) |
-| `shipwright a2a send \| card \| stream` | Linux Foundation A2A `1.0.0` JSON-RPC client/server with SSE task streaming | [A2A v1.0 & Model ROI](/shipwright/guides/a2a-protocol/) |
+| `shipwright prove [--preset all \| --synthesize F \| --spec-lock A B \| --cve F \| --polyglot F] [--backend auto\|z3\|rattle]` | Live Z3 theorem prover (6 built-in theorems), spec synthesis with anti-vacuity lock, PatchGuard 10-CVE scanner, and optional Rattle/AnTT backend | [Formal Verification](/shipwright/guides/formal-verification/) |
+| `shipwright prove lean \| dual-kernel \| bitvec \| binary \| tcb \| attest` | Lean 4 proofs, Rust proof checking, 32- and 64-bit arithmetic proofs, ELF64 audits, and the native core checks | [v10 to v15](/shipwright/guides/v10-v15-verified-autonomy/) |
+| `shipwright spec vir \| challenge \| probe \| repair` | Lower one spec to several logics, catch spec gaming, find vacuous specs, and suggest repairs | [v10 to v15](/shipwright/guides/v10-v15-verified-autonomy/) |
+| `shipwright eval audit \| mutate-gates \| probes` | Audit test suites for weak checks, inject faults into the live gates, and run AST probes | [v10 to v15](/shipwright/guides/v10-v15-verified-autonomy/) |
+| `shipwright rules evolve \| audit-skills` | Evolve coding rules behind an eval ratchet, and find skills that reference missing files or commands | [v10 to v15](/shipwright/guides/v10-v15-verified-autonomy/) |
+| `shipwright canary dro` / `shipwright route topology` / `shipwright replay effect` / `shipwright optimize crystallize` | Worst-case risk bounds, collaboration topology, offline trace replay, and compiled playbooks | [v10 to v15](/shipwright/guides/v10-v15-verified-autonomy/) |
+| `shipwright guard check \| simulate \| bft \| synthesize` | Action checks before a tool runs, BFT-SpecGuard vetoes, and Z3-proved runtime guards | [v6.0 Runtime Safeguards](/shipwright/guides/v6-safeguards/) |
+| `shipwright guard ifc \| envelope \| lock \| sandbox` | Information-flow policy, autonomy limits, pre-execution spec lock, and the Linux `seccomp-bpf` sandbox | [v10 to v15](/shipwright/guides/v10-v15-verified-autonomy/) |
+| `shipwright twin plan \| verify \| chaos` | Ephemeral loopback HTTP production twins with traffic replay and fault injection | [v6.0 Runtime Safeguards](/shipwright/guides/v6-safeguards/) |
+| `shipwright escalate assess \| brief` | Risk-scored autonomy tier and a 30-second human decision brief | [v6.0 Runtime Safeguards](/shipwright/guides/v6-safeguards/) |
+| `shipwright self-play run \| curriculum` | Grounded 4-agent SAGE self-play (Challenger, Planner, Solver, Critic) and curriculum drift guard | [Self-Evolving Factory](/shipwright/guides/self-evolving-factory/) |
+| `shipwright sre triage \| mitigate \| heal \| status \| causal` | Alert triage, mitigation and repair, plus root-cause analysis from traces to commits | [v6.0 Runtime Safeguards](/shipwright/guides/v6-safeguards/) |
+| `shipwright lead plan \| approve \| drift` | Plans a spec as a task graph and detects drift between spec and code | [Verification Frontier](/shipwright/guides/verification-frontier/) |
+| `shipwright immune entropy \| scan \| synthesize-rule` | Scores repository entropy and turns written rules into `ast-grep` checks | [Self-Evolving Factory](/shipwright/guides/self-evolving-factory/) |
+| `shipwright merge-train plan \| verify-merkle \| crdt` | Batches PRs into merge waves, verifies Merkle provenance, and finds conflicts between symbols | [Trust & Attestations](/shipwright/guides/trust-and-attestations/) |
+| `shipwright a2a discover \| send \| stream <origin>` | Linux Foundation A2A `1.0.0` JSON-RPC client with SSE task streaming | [A2A v1.0 & Model ROI](/shipwright/guides/a2a-protocol/) |
 | `shipwright trust sign \| verify \| gate` | Sign/verify SLSA/in-toto Ed25519 & keyless Sigstore OIDC `ProofReceipt` attestations and Tier 0/1/2 auto-merge policy | [Trust & Attestations](/shipwright/guides/trust-and-attestations/) |
 | `shipwright redteam scan \| pin \| verify-pins` | Exploit-gated adversarial security verification in an F9 sandbox + SHA-256 MCP/skill lockfile pinning | [Exploit-Gated Redteam](/shipwright/guides/adversarial-redteam/) |
 | `shipwright spec-check [--file F] [--emit-properties]` | Pre-code specification contradiction/ambiguity checker and executable property-test synthesizer | [Verification Frontier](/shipwright/guides/verification-frontier/) |
@@ -878,6 +827,6 @@ All **119 CLI commands** are 100% TypeScript-native (`src/cli/commands/`). For t
 | `shipwright agent-card [--url ORIGIN]` | Emits the Linux Foundation A2A `1.0.0` Agent Card with `rpcEndpoint` and capabilities | [A2A v1.0 & Model ROI](/shipwright/guides/a2a-protocol/) |
 | `shipwright model-route [--stage S] [--builder-family F] [--json]` | Multi-provider ROI stage router (Anthropic, OpenAI, Google Gemini, local vLLM/Ollama) and decorrelated cross-family reviewer selector | [A2A v1.0 & Model ROI](/shipwright/guides/a2a-protocol/) |
 | `shipwright capabilities [--domain <ctx>] [--mcp] [--json]` | Machine-readable 11-context DDD capability catalog (66 normalized `<domain> <verb>` entries & side-effect classes) | [A2A v1.0 & Model ROI](/shipwright/guides/a2a-protocol/) |
-| `shipwright mcp-server [--describe]` | Native JSON-RPC 2.0 MCP server (`2025-03-26`, v9.1.0) exposing **21 single-purpose DDD tools** bound 1-to-1 to `shipwright capabilities` | [A2A v1.0 & Model ROI](/shipwright/guides/a2a-protocol/) |
+| `shipwright mcp-server [--describe]` | Native JSON-RPC 2.0 MCP server (`2025-03-26`, v15.0.1) exposing **21 single-purpose DDD tools** bound 1-to-1 to `shipwright capabilities` | [A2A v1.0 & Model ROI](/shipwright/guides/a2a-protocol/) |
 | `shipwright gates check \| status` / `shipwright breaker status` | Fail-closed autonomy safety gates and failure-window circuit breaker (ADR-0007) | [Trust Boundary](/shipwright/guides/trust-boundary/) |
 | `shipwright steward` / `shipwright proof` / `shipwright env` | PR CI steward, run-the-app proof engine (ADR-0019), and isolated environment manager | [Proof Engine](/shipwright/guides/proof/) |

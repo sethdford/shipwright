@@ -46,7 +46,7 @@ shipwright canary evaluate --stage 1 --error-pct 0.2 --p99-ms 85 --samples 300 -
 shipwright demo
 ```
 
-`shipwright demo` executes **10 live, non-mocked proofs** — including `6/6` Z3 theorems (`FENCE-001`, `BUDGET-001`, `TRUST-001`, `BREAKER-001`, `F10-001`, `PCC-001`), live Z3 `unsat`-core spec contradiction detection, PatchGuard `CVE-2007-4559` exploit witness blocking, SatisFix 100% traceability, the `< 250`-LOC PCC merge kernel (`8/8`), and progressive canary rollback with automatic invariant compilation.
+`shipwright demo` runs **28 checks**, including `6/6` Z3 theorems (`FENCE-001`, `BUDGET-001`, `TRUST-001`, `BREAKER-001`, `F10-001`, `PCC-001`), live Z3 `unsat`-core spec contradiction detection, PatchGuard `CVE-2007-4559` exploit witness blocking, SatisFix 100% traceability, the `< 250`-LOC PCC merge kernel (`8/8`), and progressive canary rollback with automatic invariant compilation.
 
 ## Live Control Plane API
 

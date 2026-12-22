@@ -1,0 +1,112 @@
+---
+title: "What v10 to v15 Added"
+description: Spec checks, limits on agents, machine-level verification and the pre-PR assurance gate, with which parts run in the pipeline and which are commands you run yourself.
+---
+
+import { Aside } from "@astrojs/starlight/components";
+
+Versions 10 to 15 extend Shipwright's checks in two directions: earlier, to whether a specification means anything, and lower, to compiled code and the Linux kernel. Some of this runs in every pipeline. Most of it is a set of commands you run yourself.
+
+## What runs automatically
+
+| Where | What it does | Since |
+| --- | --- | --- |
+| **Pull request stage** | An assurance gate checks for spec shortcuts, too much autonomy for the risk, and untrusted data reaching a sensitive action. A failure blocks the PR, and `--skip-gates` does not bypass it. | v12 |
+| **Build loop** | Notes from earlier iterations are tied to file hashes and dropped when the file changes. | v10 |
+| **Parallel workers** | Patches that merge cleanly but break each other, such as a removed export another worker calls, are refused. | v10 |
+| **MCP server** | A monitor checks each tool call against fixed rules, such as no credentials and no protected paths. | v10 |
+| **`shipwright tournament`** | Attempts share dead ends and useful findings, and near-identical attempts are detected. | v11, v12 |
+
+Everything below is a command. The pipeline does not call it for you.
+
+## v15: connecting the machine-level checks
+
+Design: [ADR-0040](https://github.com/sethdford/shipwright/blob/main/docs/adr/0040-v15-closed-loop-lean4-cic-cet-hermetic-receipts.md). Details and limits: [v14 & v15 Machine-Verified TCB](/shipwright/guides/v14-v15-machine-verified-tcb/).
+
+| Command | What it does |
+| --- | --- |
+| `shipwright prove dual-kernel --lean4-bridge` | Exports compiled Lean 4 proofs and rechecks them in Rust |
+| `shipwright prove binary --require-cet` | Also checks a binary for Intel CET |
+| `shipwright guard sandbox --hermetic` | Adds process limits and tries to isolate the network |
+| `shipwright prove attest` | Runs the machine-level checks and writes one tamper-evident receipt |
+| `shipwright pcc verify --machine-tcb` | Adds the native check as an optional ninth gate |
+
+## v14: down to the machine
+
+Design: [ADR-0039](https://github.com/sethdford/shipwright/blob/main/docs/adr/0039-v14-lean4-and-machine-level-tcb.md).
+
+| Command | What it checks | Needs |
+| --- | --- | --- |
+| `shipwright prove lean` | 25 Lean 4 theorems about the trusted kernel, with no `sorry` and no custom axioms | Lean 4 |
+| `shipwright prove bitvec` | Overflow, truncation and shift bugs in 32- and 64-bit arithmetic | Z3 |
+| `shipwright prove binary` | A compiled ELF64 binary: PIE, RELRO, no executable stack, no forbidden imports or raw system calls | Rust |
+| `shipwright prove tcb` | The Rust kernel, after a binary audit and inside the sandbox | Rust, Linux x86-64 |
+| `shipwright guard sandbox` | A `seccomp-bpf` filter that blocks network sockets and dangerous system calls, with a Z3 proof of the filter | Rust, Z3, Linux x86-64 |
+
+<Aside type="note">
+`prove lean`, `binary`, `tcb`, `dual-kernel` and `guard sandbox` build code from `native/` and
+`lean/`. Since v15.0.1 they work from any folder. `prove tcb` is sensitive to the
+compiler: with Rust 1.97 the binary audit can flag one byte pattern as a raw system call and refuse
+to run.
+</Aside>
+
+## v13: checks on the checks
+
+Design: [ADR-0038](https://github.com/sethdford/shipwright/blob/main/docs/adr/0038-v13-ai-research-verified-autonomy.md).
+
+```bash
+shipwright spec probe --demo        # is this spec trivial, impossible, or real?
+shipwright spec repair --demo       # suggest a fix, with a concrete failing input
+shipwright guard lock --demo        # lock a spec before work starts
+shipwright eval mutate-gates        # inject 10 faults and confirm the gates catch each one
+shipwright eval probes --demo       # check a whole module for broken invariants
+shipwright canary dro --demo        # bound worst-case error rates before widening a rollout
+shipwright prove dual-kernel        # recheck proofs with an independent Rust kernel
+```
+
+## v12: causes, data flow and replay
+
+Design: [ADR-0037](https://github.com/sethdford/shipwright/blob/main/docs/adr/0037-proof-carrying-causal-singularity-v12.md).
+
+```bash
+shipwright spec vir --demo              # one spec, lowered to Z3, Lean 4, TypeScript guards and a boundary table
+shipwright spec challenge --demo        # find shortcuts that satisfy the examples but not the intent
+shipwright guard ifc --demo             # block untrusted data from reaching a sensitive action
+shipwright guard envelope --demo        # set how much autonomy a change is allowed
+shipwright sre causal --demo            # trace a production failure to its root cause
+shipwright merge-train crdt --demo      # merge parallel edits by symbol, and report broken contracts
+shipwright route topology --demo        # choose a team shape for the task
+shipwright replay effect --demo         # replay a recorded run offline
+shipwright evolve-harness ouroboros --demo   # self-improvement that cannot touch the safety kernel
+```
+
+`spec challenge`, `guard ifc` and `merge-train crdt` exit with code 2 in demo mode. That is the block being shown, not an error.
+
+## v11: audits and reuse
+
+Design: [ADR-0036](https://github.com/sethdford/shipwright/blob/main/docs/adr/0036-shipwright-v11-self-compiling-verifier-audited-factory.md).
+
+- `shipwright eval audit` looks for tests that cannot fail: empty assertions, skipped cases, swallowed errors.
+- `shipwright rules audit-skills` finds skill files that mention paths or commands that no longer exist.
+- `shipwright optimize crystallize` turns a workflow that keeps succeeding into a script that needs no model calls.
+
+v11 also moved the last bash commands to TypeScript. Some helper scripts are still bash.
+
+## v10: rules that earn their place
+
+Design: [ADR-0035](https://github.com/sethdford/shipwright/blob/main/docs/adr/0035-shipwright-v10-se3-verified-reference-monitor.md).
+
+`shipwright rules evolve` proposes coding rules from repeated failures and keeps one only if a paired evaluation accepts it. The rest of v10 runs automatically, as listed at the top.
+
+## Scorecards
+
+With the dashboard running, each of these returns JSON:
+
+```bash
+curl -s http://127.0.0.1:8767/api/frontier/v15
+curl -s http://127.0.0.1:8767/api/frontier/v14
+curl -s http://127.0.0.1:8767/api/frontier/v13
+curl -s http://127.0.0.1:8767/api/frontier/v12
+```
+
+For a quick look at the older checks, run `shipwright demo`. For every flag, see the [generated command reference](https://github.com/sethdford/shipwright/blob/main/docs/reference/cli.md).

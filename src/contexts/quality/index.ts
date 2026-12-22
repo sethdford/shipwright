@@ -58,6 +58,7 @@ export { type ReviewRerunIO, runReviewRerun } from "./application/review-rerun";
 export * from "./application/satisfix";
 export { buildScorecard, type ScorecardReport } from "./application/scorecard";
 export { runSynthesizedProof } from "./application/spec-synth";
+export * from "./application/supply-chain-cli";
 export * from "./application/tcb-kernel-cli";
 export { runTestgen, type TestgenIO, type TestgenPort } from "./application/testgen";
 export * from "./application/verifier-audit";
@@ -225,6 +226,7 @@ export {
   synthesizeSpecsForSource,
 } from "./domain/spec-synth";
 export * from "./domain/supply-chain";
+export * from "./domain/supply-chain-release";
 export * from "./domain/swe-fuzz";
 export * from "./domain/symbolic-explorer";
 export * from "./domain/tcb-kernel";

@@ -3,6 +3,8 @@ title: Configuration
 description: Configure tmux theme, Claude Code settings, hooks, environment variables and pipeline switches.
 ---
 
+import { Aside } from "@astrojs/starlight/components";
+
 import { Tabs, TabItem } from "@astrojs/starlight/components";
 
 ## tmux Theme
@@ -518,10 +520,17 @@ Shipped values come from `claude-code/settings.json.template` (the `env` block):
 
 ## Pipeline Switches
 
-Each feature added with ADR-0005 to ADR-0030 has a switch, so it can be measured against its
+Most features added since ADR-0005 have a switch, so it can be measured against its
 control arm on the [eval ratchet](/shipwright/guides/proof/#eval-ratchet) and turned off if needed.
 Precedence: flag, then environment, then pipeline config, then the default. The contributor-facing
-list with source locations is [docs/reference/switches.md](https://github.com/sethdford/shipwright/blob/main/docs/reference/switches.md).
+list with source locations, and the list of switches the TypeScript pipeline does not read, is [docs/reference/switches.md](https://github.com/sethdford/shipwright/blob/main/docs/reference/switches.md).
+
+<Aside type="caution" title="Since v7.0 the pipeline reads a different set">
+The TypeScript pipeline uses `SHIPWRIGHT_ROUTE_MODE` (`shadow` or `apply`) in place of
+`SHIPWRIGHT_ROUTER`, and `SHIPWRIGHT_VERIFY` in place of `SHIPWRIGHT_VERIFIER`. It ignores
+`PIPELINE_ATTEMPTS`, `SW_PATCH_HANDOFF` and several others. See
+[what the TypeScript pipeline reads](https://github.com/sethdford/shipwright/blob/main/docs/reference/switches.md#what-the-typescript-pipeline-reads).
+</Aside>
 
 | Variable                         | Default                                                          | Values                       | Config key / flag                 | Effect                                                                                         |
 | -------------------------------- | ---------------------------------------------------------------- | ---------------------------- | --------------------------------- | ---------------------------------------------------------------------------------------------- |
@@ -549,7 +558,7 @@ list with source locations is [docs/reference/switches.md](https://github.com/se
 | `SHIPWRIGHT_STATE_DIR`           | `~/.shipwright`                                                  | absolute path                |                                   | State directory (`durability.db`, `events.jsonl`, `mgm-archive.json`, audit logs)              |
 | `SHIPWRIGHT_MODE`                | `m1`                                                             | `m1`, `m2`, `m3`             |                                   | Deployment mode: local SQLite (`m1`), server+dashboard (`m2`), shared PostgreSQL (`m3`)        |
 | `SHIPWRIGHT_DATABASE_URL`        | unset                                                            | `postgres://...`             |                                   | PostgreSQL URL for M3 multi-machine durability (`FOR UPDATE SKIP LOCKED` + `FenceToken`)       |
-| `SHIPWRIGHT_SANDBOX_BACKEND`     | unset                                                            | `docker`, `podman`, `bwrap`  |                                   | Fail-closed ADR-0006 agent sandbox (`--read-only`, `--network=none`, `--cap-drop=ALL`)         |
+| `SHIPWRIGHT_SANDBOX_BACKEND`     | unset                                                            | `docker`, `podman`, `bwrap`  |                                   | Fail-closed ADR-0006 agent sandbox (`--read-only`, `--network=none`, `--cap-drop=ALL`). Not used by `shipwright pipeline` or `shipwright loop` in v15.0.1 |
 | `SHIPWRIGHT_SANDBOX_IMAGE`       | unset                                                            | OCI image ref                |                                   | Pre-warmed container image for `docker` or `podman` sandboxes                                  |
 | `SHIPWRIGHT_SANDBOX_RO_WORKSPACE`| unset                                                            | `0`, `1`                     |                                   | Mount workspace read-only inside the sandbox for verifiers and judges                          |
 | `SHIPWRIGHT_HOLDOUT_DIR`         | `<repo>/.claude/holdouts`                                        | path                         |                                   | Hidden holdout test directory verified outside agent visibility                                |

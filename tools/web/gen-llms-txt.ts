@@ -10,6 +10,17 @@ const DOCS_DIR = join(REPO_ROOT, "website", "src", "content", "docs");
 const PUBLIC_DIR = join(REPO_ROOT, "website", "public");
 const SITE_BASE = "https://sethdford.github.io/shipwright";
 
+const VERSION = (
+  JSON.parse(readFileSync(join(REPO_ROOT, "package.json"), "utf8")) as { version: string }
+).version;
+const CLI_REFERENCE = join(REPO_ROOT, "docs", "reference", "cli.md");
+const FRONTIER_GROUP = "Verified Autonomy (v5 to v15)";
+
+/** Commands in the generated CLI reference, so the count cannot drift from the registry. */
+function commandCount(): number {
+  return (readFileSync(CLI_REFERENCE, "utf8").match(/^## `/gm) ?? []).length;
+}
+
 interface DocEntry {
   readonly slug: string;
   readonly url: string;
@@ -58,12 +69,16 @@ function loadEntries(): DocEntry[] {
 
 function renderIndex(entries: readonly DocEntry[]): string {
   const groups: Record<string, DocEntry[]> = {
-    "v7.0 Zero-Human-Review & Frontier": [],
+    [FRONTIER_GROUP]: [],
     Guides: [],
     Reference: [],
     "Getting Started & Overview": [],
   };
   const frontierSlugs = new Set([
+    "guides/v10-v15-verified-autonomy",
+    "guides/v14-v15-machine-verified-tcb",
+    "guides/v9-post-frontier",
+    "guides/v8-beyond-frontier",
     "guides/v7-zero-human-review",
     "guides/formal-verification",
     "guides/v6-safeguards",
@@ -74,15 +89,15 @@ function renderIndex(entries: readonly DocEntry[]): string {
     "guides/a2a-protocol",
   ]);
   for (const e of entries) {
-    if (frontierSlugs.has(e.slug)) groups["v7.0 Zero-Human-Review & Frontier"]?.push(e);
+    if (frontierSlugs.has(e.slug)) groups[FRONTIER_GROUP]?.push(e);
     else if (e.slug.startsWith("guides/")) groups.Guides?.push(e);
     else if (e.slug.startsWith("reference/")) groups.Reference?.push(e);
     else groups["Getting Started & Overview"]?.push(e);
   }
   const lines = [
-    "# Shipwright v7.0 — Zero-Human-Code-Review, Proof-Carrying Autonomous Software Factory",
+    `# Shipwright v${VERSION}: self-hosted autonomous software factory`,
     "",
-    "> Self-hosted, proof-carrying autonomous engineering platform in strict TypeScript on Bun (119 CLI commands across 11 DDD contexts) with live Z3 6/6 theorems (including PCC-001), Intent-to-Formal-Spec Z3 unsat-core compiler, SatisFix 100% requirement traceability, Review-by-Exception policy, differential Shadow-Twin replay, <250-LOC PCC merge kernel, progressive canary auto-invariant rollback, PatchGuard 10-CVE symbolic verifier, BFT-SpecGuard, SLSA/Sigstore ProofReceipts, M1 SQLite / M3 Postgres 16 durability, native MCP, and A2A v1.0.",
+    `> Shipwright takes a GitHub issue to a tested, reviewed pull request with a record of what was checked. TypeScript on Bun, ${commandCount()} CLI commands. It also ships standalone verification commands: Z3 proofs of specs and safety rules, CVE checks, independent Rust and Lean 4 proof checking, compiled-binary audits, and a seccomp sandbox. It speaks MCP and A2A v1.0.`,
     "",
     `- Full documentation corpus: ${SITE_BASE}/llms-full.txt`,
     `- A2A v1.0 Agent Card: /.well-known/agent.json (JSON-RPC endpoint: POST /a2a)`,
@@ -105,13 +120,12 @@ function renderFull(entries: readonly DocEntry[]): string {
     "",
     ...entries.flatMap((e) => [`---`, `# ${e.title}`, `URL: ${e.url}`, "", e.body, ""]),
   ];
-  const cliRefPath = join(REPO_ROOT, "docs", "reference", "cli.md");
-  if (existsSync(cliRefPath)) {
+  if (existsSync(CLI_REFERENCE)) {
     sections.push(
       "---",
       "# Auto-Generated TypeScript CLI Reference",
       "",
-      readFileSync(cliRefPath, "utf8").trim(),
+      readFileSync(CLI_REFERENCE, "utf8").trim(),
       "",
     );
   }

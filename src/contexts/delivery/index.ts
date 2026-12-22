@@ -22,6 +22,7 @@ export type { JudgeResult } from "./application/judging";
 export * from "./application/live-gate-mutator";
 export { type LoopResult, runLoop } from "./application/loop";
 export { type MergeTrainIO, runMergeTrain } from "./application/merge-train";
+export * from "./application/migrate-cli";
 export { type PipelineRunResult, runPipelineCommand } from "./application/pipeline";
 export { type ComposerIO, runPipelineComposer } from "./application/pipeline-composer";
 export {
@@ -99,6 +100,7 @@ export {
 } from "./domain/loop-state";
 export * from "./domain/mem-trace";
 export * from "./domain/merge-train";
+export * from "./domain/migration-verifier";
 export {
   type HunkRange,
   integrateWorkerPatches,
