@@ -47,7 +47,8 @@ async function bumpV18ChaosTelemetry(ws: WorkspaceStore, count: number): Promise
 
 function flagVal(args: readonly string[], flag: string): string | undefined {
   const idx = args.indexOf(flag);
-  return idx >= 0 && args[idx + 1] ? args[idx + 1] : undefined;
+  const val = idx >= 0 ? args[idx + 1] : undefined;
+  return val && !val.startsWith("--") ? val : undefined;
 }
 
 async function verifyScenario(ws: WorkspaceStore, scenario: ChaosScenario) {
@@ -57,12 +58,18 @@ async function verifyScenario(ws: WorkspaceStore, scenario: ChaosScenario) {
     runZ3Verdict(ws, synth.guardedSmt2),
   ]);
   const shrunk = synth.minimalTraceLength < synth.initialTraceLength;
-  const passed = synth.faultReproduced && shrunk && unguarded === "sat" && guarded === "unsat";
+  const passed =
+    synth.faultReproduced &&
+    synth.guardBlocksMinimalTrace &&
+    shrunk &&
+    unguarded === "sat" &&
+    guarded === "unsat";
   return {
     scenarioId: synth.scenarioId,
     invariantName: synth.invariantName,
     initialTraceLength: synth.initialTraceLength,
     minimalTraceLength: synth.minimalTraceLength,
+    guardBlocksMinimalTrace: synth.guardBlocksMinimalTrace,
     unguardedZ3: unguarded,
     guardedZ3: guarded,
     guardTsExpression: synth.guardTsExpression,
@@ -85,7 +92,15 @@ export async function runChaosCommand(
     io.out("Usage: shipwright chaos <run [--scenario id] | demo> [--json]");
     return 0;
   }
+  const sub = args.find((a) => !a.startsWith("-"));
+  if (sub && sub !== "run" && sub !== "demo") {
+    return emitChaosError(io, json, `chaos [FAIL]: unknown subcommand '${sub}'`);
+  }
+  const hasScenarioFlag = args.includes("--scenario");
   const wanted = flagVal(args, "--scenario");
+  if (hasScenarioFlag && !wanted) {
+    return emitChaosError(io, json, "chaos [FAIL]: --scenario requires a scenario id");
+  }
   const selected = wanted ? CHAOS_SCENARIOS.filter((s) => s.id === wanted) : CHAOS_SCENARIOS;
   if (selected.length === 0)
     return emitChaosError(io, json, `chaos [FAIL]: unknown scenario ${wanted}`);
