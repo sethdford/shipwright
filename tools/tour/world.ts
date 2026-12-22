@@ -110,7 +110,12 @@ function typed(argv: readonly string[], cwd: string, env: Record<string, string>
     child.on("exit", (exitCode) => {
       code = exitCode ?? STOPPED;
       clearTimeout(limit);
-      setTimeout(endGroup, DRAIN_MS).unref();
+      // Something with a process group of its own can still hold the pipes open: don't wait for it.
+      setTimeout(() => {
+        endGroup();
+        child.stdout.destroy();
+        child.stderr.destroy();
+      }, DRAIN_MS).unref();
     });
     child.on("close", () => done({ code, out: out(), err: err() }));
   });
