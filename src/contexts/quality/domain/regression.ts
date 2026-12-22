@@ -131,14 +131,21 @@ function compareSyntaxErrors(
   return { status: "same", line: `= Syntax Errors: ${base} → ${curr}` };
 }
 
+/** A repository without code and test results has nothing that could get worse. */
+export const isMeasured = (m: RegressionMetrics): boolean => m.test_count > 0 || m.script_count > 0;
+
 export function compareRegressionMetrics(
   base: RegressionMetrics,
   curr: RegressionMetrics,
   thresholds: RegressionThresholds = DEFAULT_THRESHOLDS,
 ): RegressionCheckResult {
-  const checks = [
+  // Without test results on both sides a pass rate of 0% would only mean "not measured".
+  const tested = base.test_count > 0 && curr.test_count > 0;
+  const checks: readonly { readonly status: Change; readonly line?: string }[] = [
     compareDirectional("Test Count", base.test_count, curr.test_count, "decrease", 0),
-    comparePassRate(base.pass_rate, curr.pass_rate, thresholds.pass_rate_drop),
+    tested
+      ? comparePassRate(base.pass_rate, curr.pass_rate, thresholds.pass_rate_drop)
+      : { status: "same", line: "? Pass Rate: not compared, there are no test results" },
     compareDirectional(
       "Total Lines",
       base.total_lines,
@@ -146,7 +153,7 @@ export function compareRegressionMetrics(
       "increase",
       thresholds.line_count_increase,
     ),
-    compareDirectional("Script Count", base.script_count, curr.script_count, "decrease", 0),
+    compareDirectional("Source Files", base.script_count, curr.script_count, "decrease", 0),
     compareDirectional("Function Count", base.function_count, curr.function_count, "decrease", 0),
     compareSyntaxErrors(base.syntax_errors, curr.syntax_errors),
   ];
@@ -181,7 +188,7 @@ function renderMarkdownReport(b: RegressionMetrics, c: RegressionMetrics): strin
     `| Test Count | ${b.test_count} | ${c.test_count} | ${signedInt(c.test_count - b.test_count)} |`,
     `| Pass Rate | ${b.pass_rate}% | ${c.pass_rate}% | ${signedPct(c.pass_rate - b.pass_rate)} |`,
     `| Total Lines | ${b.total_lines} | ${c.total_lines} | ${signedInt(c.total_lines - b.total_lines)} |`,
-    `| Scripts | ${b.script_count} | ${c.script_count} | ${signedInt(c.script_count - b.script_count)} |`,
+    `| Source files | ${b.script_count} | ${c.script_count} | ${signedInt(c.script_count - b.script_count)} |`,
     `| Functions | ${b.function_count} | ${c.function_count} | ${signedInt(c.function_count - b.function_count)} |`,
     `| Syntax Errors | ${b.syntax_errors} | ${c.syntax_errors} | ${signedInt(c.syntax_errors - b.syntax_errors)} |`,
   ].join("\n");
@@ -195,7 +202,7 @@ function renderTextReport(b: RegressionMetrics, c: RegressionMetrics): string {
     `  Timestamp:     ${b.timestamp}`,
     `  Test Count:    ${b.test_count}`,
     `  Pass Rate:     ${b.pass_rate}%`,
-    `  Scripts:       ${b.script_count}`,
+    `  Source files:  ${b.script_count}`,
     `  Total Lines:   ${b.total_lines}`,
     `  Functions:     ${b.function_count}`,
     `  Syntax Errors: ${b.syntax_errors}`,
@@ -204,7 +211,7 @@ function renderTextReport(b: RegressionMetrics, c: RegressionMetrics): string {
     `  Timestamp:     ${c.timestamp}`,
     `  Test Count:    ${c.test_count}`,
     `  Pass Rate:     ${c.pass_rate}%`,
-    `  Scripts:       ${c.script_count}`,
+    `  Source files:  ${c.script_count}`,
     `  Total Lines:   ${c.total_lines}`,
     `  Functions:     ${c.function_count}`,
     `  Syntax Errors: ${c.syntax_errors}`,
@@ -236,10 +243,10 @@ export function renderRegressionHelp(): string {
     "  help                  Show this help",
     "",
     "METRICS TRACKED",
-    "  • Test count (must not decrease)",
+    "  • Test count, from .claude/pipeline-artifacts/test-results.json (must not decrease)",
     "  • Test suite pass rate (must not drop >5% by default)",
-    "  • Total script line count (must not increase >20% by default)",
-    "  • Script count (must not decrease)",
+    "  • Total source line count (must not increase >20% by default)",
+    "  • Source file count (must not decrease)",
     "  • Function count (must not decrease)",
     "  • Bash syntax errors (must not increase)",
     "",

@@ -36,41 +36,38 @@ function hasBinary(name: string, pathEnv: string | undefined): boolean {
     .some((d) => existsSync(join(d, name)));
 }
 
+/** What `read` finds, or undefined for a file or folder that cannot be read. */
+function readable<T>(read: () => T): T | undefined {
+  try {
+    return read();
+  } catch {
+    return undefined;
+  }
+}
+
+function isPreview(full: string, size: number, keywords: readonly string[]): boolean {
+  const lower = full.toLowerCase();
+  return (
+    size <= 102_400 &&
+    PREVIEW_EXTS.has(full.slice(full.lastIndexOf("."))) &&
+    keywords.some((kw) => lower.includes(kw))
+  );
+}
+
 function walkMatchingFiles(
   root: string,
   keywords: readonly string[],
   out: string[],
   maxFiles = 3,
 ): void {
-  if (out.length >= maxFiles || !existsSync(root)) return;
-  let entries: string[];
-  try {
-    entries = readdirSync(root);
-  } catch {
-    return;
-  }
-  for (const name of entries) {
+  const names = readable(() => readdirSync(root)) ?? [];
+  for (const name of names.filter((n) => !SKIP_DIRS.has(n))) {
     if (out.length >= maxFiles) return;
-    if (SKIP_DIRS.has(name)) continue;
     const full = join(root, name);
-    let st: ReturnType<typeof statSync>;
-    try {
-      st = statSync(full);
-    } catch {
-      continue;
-    }
-    if (st.isDirectory()) {
-      walkMatchingFiles(full, keywords, out, maxFiles);
-    } else if (st.isFile() && st.size <= 102_400) {
-      const ext = name.slice(name.lastIndexOf("."));
-      const lower = full.toLowerCase();
-      if (
-        PREVIEW_EXTS.has(ext) &&
-        keywords.some((kw) => lower.includes(kw)) &&
-        !out.includes(full)
-      ) {
-        out.push(full);
-      }
+    const st = readable(() => statSync(full));
+    if (st?.isDirectory()) walkMatchingFiles(full, keywords, out, maxFiles);
+    else if (st?.isFile() && isPreview(full, st.size, keywords) && !out.includes(full)) {
+      out.push(full);
     }
   }
 }

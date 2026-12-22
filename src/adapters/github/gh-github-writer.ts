@@ -2,6 +2,7 @@
 // Every GitHub write (GithubWriter, StewardWriter, DaemonGithubWriter, DeliveryGithubWriter)
 // requires a live FenceToken + IdempotencyKey validated against SideEffects before acting.
 import type {
+  CreatedPullRequest,
   CreatePullRequestInput,
   DeliveryGithubWriter,
   StewardWriter,
@@ -24,6 +25,7 @@ import { classifyGhError } from "./gh-json";
 import { ghGet, markedBy } from "./gh-steward-reader";
 import * as g from "./gh-writer-git";
 import * as h from "./gh-writer-helpers";
+import { patiently, type Sleep } from "./patiently";
 
 export const { INCIDENT_LABEL, idempotencyMarker, MAX_BODY_CHARS, MAX_TITLE_CHARS } = h;
 
@@ -39,13 +41,14 @@ export class GhGithubWriter
     private readonly runner: ProcessRunner,
     private readonly sideEffects: SideEffects,
     env?: Readonly<Record<string, string | undefined>>,
+    private readonly sleep: Sleep = Bun.sleep,
   ) {
     this.prEnv = h.pushTokenEnv(env);
   }
 
   ensureIncident(fence: FenceToken, key: IdempotencyKey, report: IncidentReport) {
-    return h.fencedIncident(this.sideEffects, fence, key, () =>
-      this.reconcileIncident(key, report),
+    return patiently(this.sleep, () =>
+      h.fencedIncident(this.sideEffects, fence, key, () => this.reconcileIncident(key, report)),
     );
   }
 
@@ -74,15 +77,17 @@ export class GhGithubWriter
     body: string,
   ) {
     const list = `${h.STEWARD_REPO}/pulls/${pr}/comments`;
-    return h.fencedOutcome(this.sideEffects, fence, key, () =>
-      this.postOnce(key, list, `${list}/${threadId}/replies`, body),
+    return patiently(this.sleep, () =>
+      h.fencedOutcome(this.sideEffects, fence, key, () =>
+        this.postOnce(key, list, `${list}/${threadId}/replies`, body),
+      ),
     );
   }
 
   commentOnPull(fence: FenceToken, key: IdempotencyKey, pr: number, body: string) {
     const path = `${h.STEWARD_REPO}/issues/${pr}/comments`;
-    return h.fencedOutcome(this.sideEffects, fence, key, () =>
-      this.postOnce(key, path, path, body),
+    return patiently(this.sleep, () =>
+      h.fencedOutcome(this.sideEffects, fence, key, () => this.postOnce(key, path, path, body)),
     );
   }
 
@@ -100,27 +105,32 @@ export class GhGithubWriter
   pushCommit(fence: FenceToken, key: IdempotencyKey, repoDir: string, branch: string, sha: string) {
     if (!h.FULL_SHA.test(sha) || !h.BRANCH_NAME.test(branch))
       return h.invalidPush(`refusing push of ${sha} to ${branch}`);
-    return h.fencedOutcome(this.sideEffects, fence, key, () =>
-      g.gitPushRef(this.runner, repoDir, branch, sha),
+    return patiently(this.sleep, () =>
+      h.fencedOutcome(this.sideEffects, fence, key, () =>
+        g.gitPushRef(this.runner, repoDir, branch, sha),
+      ),
     );
   }
 
   pushBranch(fence: FenceToken, key: IdempotencyKey, repoDir: string, branch: string) {
     if (!h.BRANCH_NAME.test(branch))
       return h.invalidPush(`refusing push to invalid branch ${branch}`);
-    return h.fencedOutcome(this.sideEffects, fence, key, () =>
-      g.gitPushHead(this.runner, repoDir, branch),
+    return patiently(this.sleep, () =>
+      h.fencedOutcome(this.sideEffects, fence, key, () =>
+        g.gitPushHead(this.runner, repoDir, branch),
+      ),
     );
   }
 
   createPullRequest(fence: FenceToken, key: IdempotencyKey, input: CreatePullRequestInput) {
-    return h.fencedPr(this.sideEffects, fence, key, async () => {
+    const open = async (): R<CreatedPullRequest> => {
       const existing = await h.findOpenPrUrl(this.runner, input.head, this.prEnv);
       if (existing) return ok({ url: existing, action: "unchanged" });
       const args = ["pr", "create", ...h.prCreateFlags(input, key)];
       const created = await this.gh(args, undefined, 30_000, this.prEnv);
       return created.ok ? ok({ url: h.parsePrUrl(created.value), action: "done" }) : created;
-    });
+    };
+    return patiently(this.sleep, () => h.fencedPr(this.sideEffects, fence, key, open));
   }
 
   updateIssueLabels(
@@ -131,7 +141,9 @@ export class GhGithubWriter
   ) {
     const flags = h.labelFlags(labels);
     if (flags.length === 0) return Promise.resolve(ok("unchanged" as const));
-    return this.fencedGh(fence, key, ["issue", "edit", String(issue), ...flags]);
+    return patiently(this.sleep, () =>
+      this.fencedGh(fence, key, ["issue", "edit", String(issue), ...flags]),
+    );
   }
 
   editIssueLabels(
@@ -142,7 +154,9 @@ export class GhGithubWriter
   ) {
     const flags = h.labelFlags({ add: addLabels });
     if (flags.length === 0) return Promise.resolve(ok("unchanged" as const));
-    return this.fencedGh(fence, key, ["issue", "edit", String(issueNumber), ...flags]);
+    return patiently(this.sleep, () =>
+      this.fencedGh(fence, key, ["issue", "edit", String(issueNumber), ...flags]),
+    );
   }
 
   commentOnIssue(fence: FenceToken, key: IdempotencyKey, issue: number, body: string) {
@@ -151,8 +165,11 @@ export class GhGithubWriter
   }
 
   closeIssue(fence: FenceToken, key: IdempotencyKey, issue: number, comment?: string) {
-    const extra = comment ? ["--comment", comment] : [];
-    return this.fencedGh(fence, key, ["issue", "close", String(issue), ...extra]);
+    if (!comment)
+      return patiently(this.sleep, () =>
+        this.fencedGh(fence, key, ["issue", "close", String(issue)]),
+      );
+    return this.fencedGh(fence, key, ["issue", "close", String(issue), "--comment", comment]);
   }
 
   closePullRequest(fence: FenceToken, key: IdempotencyKey, pr: number, deleteBranch: boolean) {
@@ -166,12 +183,16 @@ export class GhGithubWriter
 
   /** Merges as the push identity (SHIPWRIGHT_PUSH_TOKEN) when set, so the push to base starts CI. */
   mergePullRequestSquash(fence: FenceToken, key: IdempotencyKey, pr: number, headSha?: string) {
-    return h.fencedOutcome(this.sideEffects, fence, key, async () => {
-      const pin = headSha ? ["--match-head-commit", headSha] : [];
-      const args = ["pr", "merge", String(pr), "--squash", "--delete-branch", ...pin];
-      const r = await this.gh(args, undefined, 60_000, this.prEnv);
-      return r.ok ? ok("done" as const) : r;
-    });
+    const pin = headSha ? ["--match-head-commit", headSha] : [];
+    const args = ["pr", "merge", String(pr), "--squash", "--delete-branch", ...pin];
+    return patiently(this.sleep, (attempt) =>
+      h.fencedOutcome(this.sideEffects, fence, key, async () => {
+        // The answer of the first attempt can be lost after GitHub merged.
+        if (attempt > 0 && (await h.isMerged(this.runner, pr))) return ok("done" as const);
+        const r = await this.gh(args, undefined, 60_000, this.prEnv);
+        return r.ok ? ok("done" as const) : r;
+      }),
+    );
   }
 
   createPatrolIssue(fence: FenceToken, key: IdempotencyKey, input: NewPatrolIssue) {

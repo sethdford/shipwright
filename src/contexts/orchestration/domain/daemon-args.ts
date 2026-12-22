@@ -57,7 +57,7 @@ function parsePositiveInt(raw: string | undefined, flag: string): Result<number,
   return Number.isFinite(n) && n > 0 ? ok(n) : err(`${flag} requires a positive integer`);
 }
 
-function applyBooleanFlag(arg: string, state: MutableCliOptions): boolean {
+function applyBooleanFlag(arg: string, state: MutableCliOptions): void {
   if (arg === "--help" || arg === "-h") state.subcommand = "help";
   else if (arg === "--detach" || arg === "-d") state.detach = true;
   else if (arg === "--follow" || arg === "-f") state.follow = true;
@@ -65,29 +65,27 @@ function applyBooleanFlag(arg: string, state: MutableCliOptions): boolean {
   else if (arg === "--json") state.json = true;
   else if (arg === "--once") state.once = true;
   else if (arg === "--dry-run") state.dryRun = true;
-  else return false;
-  return true;
 }
 
 function parseFlags(
   rest: readonly string[],
   state: MutableCliOptions,
 ): Result<DaemonCliOptions, string> {
-  for (let i = 0; i < rest.length; i++) {
-    const arg = rest[i] ?? "";
-    if (applyBooleanFlag(arg, state)) continue;
+  // `--config=x` and `--config x` mean the same.
+  const words = rest.flatMap((arg) => {
+    const [, name, value] = /^(--config|--period)=(.*)$/s.exec(arg) ?? [];
+    return name === undefined ? [arg] : [name, value];
+  });
+  for (let i = 0; i < words.length; i++) {
+    const arg = words[i] ?? "";
     if (arg === "--config") {
-      const next = rest[++i];
-      if (!next) return err("--config requires a path");
-      state.configPath = next;
-    } else if (arg.startsWith("--config=")) {
-      state.configPath = arg.slice("--config=".length);
-    } else if (arg === "--period" || arg.startsWith("--period=")) {
-      const raw = arg === "--period" ? rest[++i] : arg.slice("--period=".length);
-      const p = parsePositiveInt(raw, "--period");
-      if (!p.ok) return p;
-      state.periodDays = p.value;
-    }
+      state.configPath = words[++i];
+      if (!state.configPath) return err("--config requires a path");
+    } else if (arg === "--period") {
+      const period = parsePositiveInt(words[++i], "--period");
+      if (!period.ok) return period;
+      state.periodDays = period.value;
+    } else applyBooleanFlag(arg, state);
   }
   return ok(state);
 }

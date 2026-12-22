@@ -90,31 +90,27 @@ function matchClause(
 }
 
 export function parseRattleContracts(source: string, filename = "lib.rt"): ParsedRattleFile {
-  const lines = source.split("\n");
   const totalFunctions: string[] = [];
   const clauses: RattleContractClause[] = [];
   let pendingTotal = false;
-  let currentFn = "";
-  let currentTotal = false;
-  for (let i = 0; i < lines.length; i++) {
-    const line = lines[i] ?? "";
+  let current: { readonly name: string; readonly total: boolean } | null = null;
+  for (const [index, line] of source.split("\n").entries()) {
     if (/^\s*#\[total\]/.test(line)) {
       pendingTotal = true;
       continue;
     }
-    const fnMatch = /^\s*(?:pub\s+)?fn\s+([a-zA-Z_]\w*)\s*[<(]/.exec(line);
-    if (fnMatch?.[1]) {
-      currentFn = fnMatch[1];
-      currentTotal = pendingTotal;
-      if (pendingTotal) totalFunctions.push(currentFn);
+    const name = /^\s*(?:pub\s+)?fn\s+([a-zA-Z_]\w*)\s*[<(]/.exec(line)?.[1];
+    if (name) {
+      current = { name, total: pendingTotal };
+      if (pendingTotal) totalFunctions.push(name);
       pendingTotal = false;
       continue;
     }
-    if (currentFn) {
-      const clause = matchClause(line);
-      if (clause) clauses.push({ fnName: currentFn, ...clause, total: currentTotal, line: i + 1 });
-      if (line.trim() === "{") currentFn = "";
+    const clause = current && matchClause(line);
+    if (current && clause) {
+      clauses.push({ fnName: current.name, ...clause, total: current.total, line: index + 1 });
     }
+    if (line.trim() === "{") current = null;
   }
   return { filename, targets: extractTargets(source), totalFunctions, clauses };
 }

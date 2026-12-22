@@ -114,6 +114,9 @@ export function parseRemoteArgs(args: readonly string[]): RemoteCommand {
   }
 }
 
+/** A name that starts with a dash would be read by ssh as an option. */
+const SSH_NAME = /^[\w:][\w.:%-]*$/;
+
 export function validateAddMachine(
   name: string,
   opts: RemoteOptions,
@@ -122,13 +125,17 @@ export function validateAddMachine(
   | { ok: false; error: string; showUsage?: boolean } {
   if (!name) return { ok: false, error: "Machine name is required", showUsage: true };
   if (!opts.host) return { ok: false, error: "Host is required (--host)" };
+  if (!SSH_NAME.test(opts.host)) return { ok: false, error: `Not a host name: ${opts.host}` };
+  if (opts.user && !SSH_NAME.test(opts.user)) {
+    return { ok: false, error: `Not a user name: ${opts.user}` };
+  }
   if (!opts.path) return { ok: false, error: "Shipwright path is required (--path)" };
   const role = opts.role || "worker";
   if (role !== "primary" && role !== "worker") {
     return { ok: false, error: `Role must be 'primary' or 'worker', got: ${role}` };
   }
   const maxStr = opts.maxWorkers || "4";
-  if (!/^\d+$/.test(maxStr)) {
+  if (!/^[1-9]\d*$/.test(maxStr)) {
     return { ok: false, error: `max-workers must be a positive integer, got: ${maxStr}` };
   }
   return { ok: true, role, maxWorkers: Number(maxStr) };
@@ -166,10 +173,7 @@ export function removeMachineFromRegistry(
   return { machines: registry.machines.filter((m) => m.name !== name) };
 }
 
-export function parseHealthOutput(
-  raw: string,
-  isLocal: boolean,
-): {
+export function parseHealthOutput(raw: string): {
   readonly status: "online" | "no-daemon" | "offline";
   readonly activeWorkers: number;
   readonly heartbeats: number;
@@ -179,7 +183,7 @@ export function parseHealthOutput(
   const activeWorkers = /^\d+$/.test(activeStr) ? Number(activeStr) : 0;
   if (daemonPid === "error") return { status: "offline", activeWorkers, heartbeats };
   if (daemonPid === "none") {
-    return { status: isLocal ? "no-daemon" : "offline", activeWorkers, heartbeats };
+    return { status: "no-daemon", activeWorkers, heartbeats };
   }
   return { status: "online", activeWorkers, heartbeats };
 }

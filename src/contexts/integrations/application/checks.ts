@@ -36,14 +36,13 @@ async function handleList(sha: string, port: ChecksPort, io: ChecksIO): Promise<
   if (!slug) return 1;
   io.out(`▸ Listing check runs for ${sha}...`);
   if (port.isNoGithub()) {
-    io.out("▸ No check runs found");
+    io.err("⚠ NO_GITHUB is set, so GitHub was not asked");
     return 0;
   }
   const listed = await port.listCheckRuns(slug.owner, slug.repo, sha);
   if (!listed.ok) {
-    io.err(`⚠ Failed to list check runs for ${sha}`);
-    io.out("▸ No check runs found");
-    return 0;
+    io.err(`✗ Failed to list check runs for ${sha}: ${listed.error.message}`);
+    return 1;
   }
   io.out(renderCheckRunsTable(listed.value));
   return 0;

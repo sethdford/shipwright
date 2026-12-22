@@ -114,20 +114,13 @@ export class GitPipelineOps implements PipelineGitPort {
       await this.range(cwd, baseBranch),
     ]);
     if (r.exitCode !== 0) return null;
+    // Each entry is a status and its path; a rename or a copy has the old and the new path.
     const tokens = r.stdout.split("\0");
     const paths = new Set<string>();
     for (let i = 0; i < tokens.length; i++) {
-      const status = tokens[i];
-      if (!status) continue;
-      if (status.startsWith("R") || status.startsWith("C")) {
-        const from = tokens[++i];
-        const to = tokens[++i];
-        if (from) paths.add(from);
-        if (to) paths.add(to);
-      } else {
-        const p = tokens[++i];
-        if (p) paths.add(p);
-      }
+      const count = /^[RC]/.test(tokens[i] ?? "") ? 2 : 1;
+      for (const path of tokens.slice(i + 1, i + 1 + count)) if (path) paths.add(path);
+      i += count;
     }
     return [...paths];
   }

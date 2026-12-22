@@ -1,4 +1,5 @@
 import type { WorkspaceStore } from "../../../shared/kernel/ports";
+import type { GithubAppPort } from "../ports";
 
 export interface GithubAppIO {
   out(line: string): void;
@@ -23,7 +24,7 @@ const HELP_TEXT = [
   "  manifest <name> <url>          Generate a GitHub App manifest JSON",
   "  events                         Show recent webhook events",
   "  token                          Mint an installation access token",
-  "  verify                         Verify a GitHub webhook HMAC signature",
+  "  verify <body-file> <signature> Check the signature of a webhook that GitHub sent",
   "  help                           Show this help message",
 ].join("\n");
 
@@ -56,44 +57,83 @@ function buildManifest(name: string, baseUrl: string): Record<string, unknown> {
 }
 
 async function handleEvents(ws: WorkspaceStore, io: GithubAppIO): Promise<number> {
-  const raw = await ws.readText(`${ws.home}/.shipwright/webhook-events.jsonl`);
-  if (!raw?.trim()) {
+  const received = (await ws.runEvents()).filter((e) => e.type === "webhook.enqueued");
+  if (received.length === 0) {
     io.out("No webhook events recorded yet.");
     return 0;
   }
   io.out("Recent Webhook Events");
-  for (const line of raw.trim().split("\n").slice(-20)) {
-    try {
-      const ev = JSON.parse(line) as { timestamp?: string; event_type?: string };
-      io.out(`  ${ev.timestamp ?? ""}  ${ev.event_type ?? "event"}`);
-    } catch {
-      io.out(`  ${line}`);
-    }
+  for (const e of received.slice(-20)) {
+    io.out(`  ${e.ts}  ${e.event ?? "event"}  ${e.runId ?? ""}  ${e.status ?? ""}`.trimEnd());
   }
   return 0;
 }
 
-async function handleTokenOrVerify(
-  cmd: string,
+async function handleToken(
   cfg: GithubAppConfig | null,
   ws: WorkspaceStore,
+  app: GithubAppPort,
   io: GithubAppIO,
 ): Promise<number> {
   if (!cfg) {
     io.err("GitHub App is not configured.");
     return 1;
   }
-  if (cmd === "token") {
-    const keyPath = cfg.private_key_path ?? "";
-    if (!keyPath || !(await ws.exists(keyPath))) {
-      io.err(`Private key not found: ${keyPath || "(unset)"}`);
-      return 1;
-    }
-    io.out("Token ready.");
-    return 0;
+  const keyPath = cfg.private_key_path ?? "";
+  const privateKey = keyPath ? await ws.readText(keyPath) : null;
+  if (!privateKey) {
+    io.err(`Private key not found: ${keyPath || "(unset)"}`);
+    return 1;
   }
-  if (!cfg.webhook_secret) {
+  if (!cfg.app_id || !cfg.installation_id) {
+    io.err("github-app.json needs app_id and installation_id.");
+    return 1;
+  }
+  const token = await app.installationToken({
+    appId: String(cfg.app_id),
+    installationId: String(cfg.installation_id),
+    privateKey,
+  });
+  if (!token.ok) {
+    io.err(`GitHub gave no token: ${token.error.message}`);
+    return 1;
+  }
+  io.out(token.value);
+  return 0;
+}
+
+/** The secret from the places where the dashboard looks, then from the app's own settings. */
+async function webhookSecret(ws: WorkspaceStore, cfg: GithubAppConfig | null): Promise<string> {
+  const file = await ws.readText(`${ws.home}/.shipwright/webhook-secret`);
+  return (
+    ws.env.SHIPWRIGHT_WEBHOOK_SECRET?.trim() || file?.trim() || cfg?.webhook_secret?.trim() || ""
+  );
+}
+
+async function handleVerify(
+  args: readonly string[],
+  cfg: GithubAppConfig | null,
+  ws: WorkspaceStore,
+  app: GithubAppPort,
+  io: GithubAppIO,
+): Promise<number> {
+  const [, bodyPath, signature] = args;
+  if (!bodyPath || !signature) {
+    io.err("Usage: shipwright github-app verify <body-file> <sha256=signature>");
+    return 1;
+  }
+  const secret = await webhookSecret(ws, cfg);
+  if (!secret) {
     io.err("Webhook secret not configured.");
+    return 1;
+  }
+  const body = await ws.readText(bodyPath);
+  if (body === null) {
+    io.err(`Could not read the webhook body: ${bodyPath}`);
+    return 1;
+  }
+  if (!app.signatureMatches(body, signature, secret)) {
+    io.err("The signature does not belong to this body.");
     return 1;
   }
   io.out("Webhook signature verified.");
@@ -103,6 +143,7 @@ async function handleTokenOrVerify(
 export async function runGithubApp(
   args: readonly string[],
   ws: WorkspaceStore,
+  app: GithubAppPort,
   io: GithubAppIO,
 ): Promise<number> {
   const cmd = args[0] ?? "help";
@@ -129,7 +170,8 @@ export async function runGithubApp(
     io.out(`Webhook Secret: ${cfg.webhook_secret ? "configured" : "not set"}`);
     return 0;
   }
-  if (cmd === "token" || cmd === "verify") return handleTokenOrVerify(cmd, cfg, ws, io);
+  if (cmd === "token") return handleToken(cfg, ws, app, io);
+  if (cmd === "verify") return handleVerify(args, cfg, ws, app, io);
   io.err(`Unknown command: ${cmd}`);
   return 1;
 }

@@ -62,22 +62,20 @@ export interface VirLoweringBundle {
   readonly contrapuntal: readonly ContrapuntalRow[];
 }
 
-const COMP_PATTERNS: ReadonlyArray<{ readonly re: RegExp; readonly op: VirComparator }> = [
-  {
-    re: /\b([a-z_]\w*)\s*(?:>=|at least|no less than|minimum(?:\s+of)?)\s*(-?\d+)\b/i,
-    op: ">=",
-  },
-  {
-    re: /\b([a-z_]\w*)\s*(?:<=|at most|no more than|maximum(?:\s+of)?|must not exceed)\s*(-?\d+)\b/i,
-    op: "<=",
-  },
-  {
-    re: /\b([a-z_]\w*)\s*(?:>|greater than|strictly above|more than)\s*(-?\d+)\b/i,
-    op: ">",
-  },
-  { re: /\b([a-z_]\w*)\s*(?:<|less than|strictly below|under)\s*(-?\d+)\b/i, op: "<" },
-  { re: /\b([a-z_]\w*)\s*(?:==|=|equals|must be)\s*(-?\d+)\b/i, op: "=" },
-  { re: /\b([a-z_]\w*)\s*(?:!=|must not equal|never)\s*(-?\d+)\b/i, op: "!=" },
+/** The verb between a name and its bound is not the name: "quantity is at most 10". */
+const VERB = String.raw`(?:(?:is|are|be|stays|must|should|may|can)\s+)*`;
+const comparison = (words: string, op: VirComparator) => ({
+  re: new RegExp(String.raw`\b([a-z_]\w*)\s*${VERB}(?:${words})\s*(-?\d+)\b`, "i"),
+  op,
+});
+
+const COMP_PATTERNS: readonly { readonly re: RegExp; readonly op: VirComparator }[] = [
+  comparison(String.raw`>=|at least|no less than|minimum(?:\s+of)?`, ">="),
+  comparison(String.raw`<=|at most|no more than|maximum(?:\s+of)?|must not exceed`, "<="),
+  comparison(">|greater than|strictly above|more than", ">"),
+  comparison("<|less than|strictly below|under", "<"),
+  comparison("==|=|equals|must be", "="),
+  comparison("!=|must not equal|never", "!="),
 ];
 
 function classifyKind(line: string): VirConstraint["kind"] {

@@ -34,10 +34,11 @@ export function isValidDeployState(state: string): state is DeploymentState {
   return VALID_STATES.has(state as DeploymentState);
 }
 
-export function parseDeploymentList(raw: string): DeploymentRecord[] {
+/** Null when GitHub's answer is not a list. */
+export function parseDeploymentList(raw: string): DeploymentRecord[] | null {
   try {
     const parsed = JSON.parse(raw) as unknown;
-    if (!Array.isArray(parsed)) return [];
+    if (!Array.isArray(parsed)) return null;
     return parsed
       .filter((x): x is Record<string, unknown> => Boolean(x) && typeof x === "object")
       .map((x) => ({
@@ -48,19 +49,30 @@ export function parseDeploymentList(raw: string): DeploymentRecord[] {
         ...(typeof x.created_at === "string" ? { created_at: x.created_at } : {}),
       }));
   } catch {
-    return [];
+    return null;
   }
 }
 
-export function selectRollbackTarget(
+/** What runs now, and the older deployments that a rollback could go back to, newest first. */
+export function rollbackCandidates(
   deployments: readonly DeploymentRecord[],
   environment: string,
-): { readonly current: DeploymentRecord; readonly target: DeploymentRecord } | null {
-  const matching = deployments.filter((d) => d.environment === environment);
-  const current = matching[0];
-  const target = matching[1];
-  if (!current || !target) return null;
-  return { current, target };
+): { readonly current?: DeploymentRecord; readonly older: readonly DeploymentRecord[] } {
+  const [current, ...older] = deployments.filter((d) => d.environment === environment);
+  return { ...(current ? { current } : {}), older: older.filter((d) => d.ref !== current?.ref) };
+}
+
+/** Did this deployment ever succeed? GitHub marks it `inactive` once a newer one replaces it. */
+export function everSucceeded(statusesJson: string): boolean {
+  try {
+    const parsed = JSON.parse(statusesJson) as unknown;
+    return (
+      Array.isArray(parsed) &&
+      parsed.some((s: { state?: unknown } | null) => s?.state === "success")
+    );
+  } catch {
+    return false;
+  }
 }
 
 export function formatDeploymentTable(deployments: readonly DeploymentRecord[]): string {

@@ -128,6 +128,17 @@ function extractAddedLines(diffText: string): string {
     .join("\n");
 }
 
+/** Where the comment that starts at `start` ends, or null when none starts there. */
+function endOfComment(code: string, start: number): number | null {
+  if (code[start] === "#" || code.startsWith("//", start)) {
+    const end = code.indexOf("\n", start);
+    return end < 0 ? code.length : end;
+  }
+  if (!code.startsWith("/*", start)) return null;
+  const end = code.indexOf("*/", start + 2);
+  return end < 0 ? code.length : end + 2;
+}
+
 function consumeQuoted(code: string, start: number, quote: string): number {
   let i = start + 1;
   while (i < code.length) {
@@ -155,27 +166,18 @@ function lexExecutableViews(code: string): {
   let i = 0;
   while (i < code.length) {
     const ch = code[i] ?? "";
-    const next = code[i + 1] ?? "";
-    if (ch === "'" || ch === '"' || ch === "`") {
-      const end = consumeQuoted(code, i, ch);
-      noComments += code.slice(i, end);
-      noStrings += `${ch}${ch}`;
-      i = end;
-    } else if (ch === "#" || (ch === "/" && next === "/")) {
-      while (i < code.length && code[i] !== "\n") i += 1;
+    const afterComment = endOfComment(code, i);
+    if (afterComment !== null) {
       noComments += " ";
       noStrings += " ";
-    } else if (ch === "/" && next === "*") {
-      i += 2;
-      while (i < code.length && !(code[i] === "*" && code[i + 1] === "/")) i += 1;
-      i = Math.min(code.length, i + 2);
-      noComments += " ";
-      noStrings += " ";
-    } else {
-      noComments += ch;
-      noStrings += ch;
-      i += 1;
+      i = afterComment;
+      continue;
     }
+    const isQuote = ch === "'" || ch === '"' || ch === "`";
+    const end = isQuote ? consumeQuoted(code, i, ch) : i + 1;
+    noComments += code.slice(i, end);
+    noStrings += isQuote ? `${ch}${ch}` : ch;
+    i = end;
   }
   return { noComments, noCommentsOrStrings: noStrings };
 }

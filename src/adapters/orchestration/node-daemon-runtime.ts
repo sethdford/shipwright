@@ -70,10 +70,15 @@ export class NodeDaemonRuntime implements DaemonRuntimePort {
   async isPidAlive(pid: number): Promise<boolean> {
     try {
       process.kill(pid, 0);
-      return true;
     } catch {
       return false;
     }
+    // A process that ended keeps its number until its parent asks: a busy tmux can take long.
+    const ps = await runOrFail(this.runner, {
+      argv: ["ps", "-o", "stat=", "-p", String(pid)],
+      timeoutMs: 5_000,
+    });
+    return !ps.stdout.trim().startsWith("Z");
   }
 
   async acquireStartLock(): Promise<Result<() => void, AdapterError>> {
@@ -184,7 +189,6 @@ export class NodeDaemonRuntime implements DaemonRuntimePort {
       cpuCores: Math.max(1, cpus().length),
       loadAvg1m: loadavg()[0] ?? 0,
       availMemGb: Math.max(1, Math.floor(freemem() / 1024 ** 3)),
-      freeDiskKb: 10_000_000,
     };
   }
 }

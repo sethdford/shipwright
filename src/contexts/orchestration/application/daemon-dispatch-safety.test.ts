@@ -4,7 +4,7 @@ import { createFakeDaemonPorts } from "../../../testing/fake-daemon-ports";
 import { createInMemoryDurability } from "../../../testing/in-memory-durability";
 import { DEFAULT_DAEMON_CONFIG } from "../domain/daemon-config";
 import type { DaemonIssue } from "../domain/daemon-triage";
-import { DAEMON_ISSUE_POOL } from "./daemon-journal";
+import { DAEMON_CONTROL_STREAM, DAEMON_ISSUE_POOL } from "./daemon-journal";
 import { reapAndHeartbeatActive } from "./daemon-reaper";
 import { runDaemonStart } from "./daemon-start";
 import {
@@ -102,6 +102,25 @@ describe("daemon dispatch safety", () => {
     expect([...s.labels]).toEqual(["pipeline/failed"]);
   });
 
+  test("no setting retries an issue more than three times", async () => {
+    const s = setup();
+    const generous = { ...CONFIG, maxRetries: 50 };
+    await s.ports.durability.queue.enqueue({
+      pool: DAEMON_ISSUE_POOL,
+      runId: "issue-7",
+      dedupeKey: "issue:7:attempt:3",
+      payload: { issue: 7, title: "Task", template: "fast", retryAttempt: 3, attempts: [] },
+    });
+    s.labels.delete(CONFIG.watchLabel);
+    const state = await cycle(s);
+    expect(s.controls.spawned).toHaveLength(1);
+    s.controls.pollResults.set(7, { state: "exited", exitCode: 1, logTail: "HTTP 503" });
+    await reapAndHeartbeatActive(s.ports, generous, state, GH);
+    expect([...s.labels]).toContain("pipeline/failed");
+    const comment = s.controls.githubWriter.writes.find((w) => w.op === "comment");
+    expect(String(comment?.detail)).toContain("retry 4 is over the retry cap");
+  });
+
   test("stopping the daemon gives its running issues back", async () => {
     const s = setup();
     s.ports.runtime.sleep = async () => {
@@ -113,6 +132,28 @@ describe("daemon dispatch safety", () => {
     expect([...s.labels]).toEqual(["shipwright"]);
     await cycle(s);
     expect(s.controls.spawned).toHaveLength(2);
+  });
+
+  test("a stop is noticed within a second, however long the poll interval is", async () => {
+    const s = setup();
+    const waits: number[] = [];
+    s.ports.runtime.sleep = async (ms) => {
+      waits.push(ms);
+      s.controls.shutdownFlag = waits.length === 3;
+    };
+    expect((await runDaemonStart(s.ports, { detach: false, noGithub: false })).ok).toBe(true);
+    expect(waits).toEqual([1000, 1000, 1000]);
+  });
+
+  test("a stop that an earlier daemon never read does not end the next one", async () => {
+    const s = setup();
+    const stop = { runId: DAEMON_CONTROL_STREAM, name: "shutdown", payload: { pid: 1 } };
+    await s.ports.durability.signals.send(stop);
+    s.ports.runtime.sleep = async () => {
+      s.controls.shutdownFlag = true;
+    };
+    const run = await runDaemonStart(s.ports, { detach: false, noGithub: false });
+    expect(run.ok && run.value.cycles).toBe(1);
   });
 
   test("a pipeline left by a dead daemon is not started a second time while it runs", async () => {
@@ -139,6 +180,7 @@ describe("daemon dispatch safety", () => {
     expect(s.controls.spawned).toHaveLength(1);
     expect([...s.labels]).toContain("pipeline/complete");
     expect([...s.labels]).not.toContain("in-progress");
+    expect(s.controls.cleanedWorktrees).toEqual(["/tmp/wt-7"]);
   });
 
   test("the lease outlives a long poll interval", () => {

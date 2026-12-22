@@ -38,6 +38,8 @@ export interface FleetPort {
     repoPath: string,
     daemonConfigPath: string,
   ): Promise<void>;
+  /** Gives a daemon that cannot work the time to end. */
+  settle(): Promise<void>;
   tmuxStopSession(sessionName: string): Promise<void>;
   stopBackgroundPid(pid: number): void;
   readDaemonSnapshot(): FleetDaemonSnapshot;

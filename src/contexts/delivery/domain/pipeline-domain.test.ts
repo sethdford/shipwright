@@ -153,6 +153,26 @@ describe("decide() pure pipeline state machine", () => {
     expect(terminal.effects).toEqual([{ type: "finish", status: "failed" }]);
   });
 
+  test("a repair runs every check again, and keeps the other stages", () => {
+    const stageStatuses = { intake: "complete", plan: "skipped", test: "complete" } as const;
+    const s = makeState({ stageStatuses: { ...stageStatuses, review: "running" }, maxSelfHeal: 1 });
+    const heal = decide(s, { type: "stage_failed", stage: "review", error: "a bug" });
+    expect(heal.state.stageStatuses).toMatchObject({
+      intake: "complete",
+      plan: "skipped",
+      test: "pending",
+      review: "pending",
+      build: "running",
+    });
+  });
+
+  test("a stage that did not end well is never passed over", () => {
+    for (const status of ["failed", "running", "pending"] as const) {
+      const s = makeState({ skipGates: true, stageStatuses: { intake: status } });
+      expect(decide(s, { type: "start" }).state.currentStage).toBe("intake");
+    }
+  });
+
   test("cancels cleanly on signal_cancelled", () => {
     const aborted = decide(makeState(), { type: "signal_cancelled", reason: "operator abort" });
     expect(aborted.state.status).toBe("aborted");

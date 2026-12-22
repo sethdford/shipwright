@@ -1,5 +1,5 @@
 import { pause, readPause, resume, sanitizeReason } from "../../contexts/orchestration";
-import type { Command } from "../command";
+import type { Command, CommandContext } from "../command";
 import { adapterFailure, allowNoGithub, isHelp, isHelpRequest, usageError } from "../shared";
 
 const pauseUsage = `USAGE
@@ -80,6 +80,27 @@ export const resumeCommand: Command = {
   },
 };
 
+/** Says whether dispatch is paused. Null when that could not be found out. */
+async function tellPause(
+  io: CommandContext["io"],
+  safety: CommandContext["safety"],
+  github: boolean,
+): Promise<boolean | null> {
+  try {
+    const r = await readPause(safety(), { github });
+    if (!r.ok) {
+      adapterFailure(io, "pause", r.error);
+      return null;
+    }
+    const { paused, reasons } = r.value;
+    io.out(paused ? `paused: ${reasons.join("; ")}` : "not paused");
+    return paused;
+  } catch (e) {
+    io.err(`✗ pause: cannot verify: ${e instanceof Error ? e.message : String(e)}`);
+    return null;
+  }
+}
+
 export const pausedCommand: Command = {
   name: "paused",
   aliases: [],
@@ -101,22 +122,8 @@ export const pausedCommand: Command = {
     if (!github && !allowNoGithub(io, pausedUsage, env, "shipwright:pause label")) {
       return gate ? 2 : 0;
     }
-    try {
-      const r = await readPause(safety(), { github });
-      if (!r.ok) {
-        adapterFailure(io, "pause", r.error);
-        return gate ? 1 : 0; // fail closed: an unknown pause state counts as paused
-      }
-      const { paused, reasons } = r.value;
-      if (gate) {
-        io.out(paused ? `paused: ${reasons.join("; ")}` : "not paused");
-        return paused ? 1 : 0;
-      }
-      io.out(paused ? `paused: ${reasons.join("; ")}` : "not paused");
-      return paused ? 0 : 1;
-    } catch (e) {
-      io.err(`✗ pause: cannot verify: ${e instanceof Error ? e.message : String(e)}`);
-      return gate ? 1 : 0;
-    }
+    const paused = await tellPause(io, safety, github);
+    // Fail closed: an unknown pause state counts as paused.
+    return (paused ?? true) === gate ? 1 : 0;
   },
 };

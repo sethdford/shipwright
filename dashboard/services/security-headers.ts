@@ -44,6 +44,12 @@ export function inlinePageHeaders(): Record<string, string> {
   return { "Content-Type": "text/html; charset=utf-8", "Content-Security-Policy": INLINE_PAGE_CSP };
 }
 
+/** Headers for a page that is made to be shown on other sites. It runs no script. */
+export function sharedPageHeaders(): Record<string, string> {
+  const policy = INLINE_PAGE_CSP.replace("frame-ancestors 'none'", "frame-ancestors *");
+  return { ...inlinePageHeaders(), "Content-Security-Policy": policy, "Cache-Control": "no-store" };
+}
+
 /**
  * The response with headers that can be set. Headers are set on the response itself where
  * possible: copying it with `new Response(body, res)` loses the type Bun infers for a string

@@ -2,6 +2,7 @@
  * Shipwright v7.0 Pillar 4 — Differential Shadow-Twin Replay Application Use Case (F2).
  * Depends only on WorkspaceStore and ShadowHttpPort (zero direct I/O).
  */
+import { readFlags } from "../../../shared/kernel/flags";
 import type { WorkspaceStore } from "../../../shared/kernel/ports";
 import {
   evaluateShadowReplay,
@@ -41,41 +42,31 @@ interface ShadowArgs {
   readonly json: boolean;
 }
 
+const VALUED = [
+  "--traces",
+  "--pairs",
+  "--out",
+  "--base-url",
+  "--candidate-url",
+  "--min-eq",
+  "--max-latency-ratio",
+  "--allow-path",
+];
+
 function parseShadowArgs(args: readonly string[]): ShadowArgs {
-  const sub = args[0] ?? "help";
-  let tracesPath = "";
-  let pairsPath = "";
-  let outPath = "";
-  let baseUrl = "";
-  let candidateUrl = "";
-  let minEq = 100;
-  let maxLatencyRatio = 2.5;
-  const allowedPaths: string[] = [];
-  let json = false;
-  for (let i = 1; i < args.length; i++) {
-    const a = args[i] ?? "";
-    if (a === "--traces" && args[i + 1]) tracesPath = args[++i] ?? "";
-    else if (a === "--pairs" && args[i + 1]) pairsPath = args[++i] ?? "";
-    else if (a === "--out" && args[i + 1]) outPath = args[++i] ?? "";
-    else if (a === "--base-url" && args[i + 1]) baseUrl = args[++i] ?? "";
-    else if (a === "--candidate-url" && args[i + 1]) candidateUrl = args[++i] ?? "";
-    else if (a === "--min-eq" && args[i + 1]) minEq = Number(args[++i] ?? "100");
-    else if (a === "--max-latency-ratio" && args[i + 1])
-      maxLatencyRatio = Number(args[++i] ?? "2.5");
-    else if (a === "--allow-path" && args[i + 1]) allowedPaths.push(args[++i] ?? "");
-    else if (a === "--json") json = true;
-  }
+  const [sub = "help", ...rest] = args;
+  const flags = readFlags(rest, VALUED);
   return {
     sub,
-    tracesPath,
-    pairsPath,
-    outPath,
-    baseUrl,
-    candidateUrl,
-    minEq,
-    maxLatencyRatio,
-    allowedPaths,
-    json,
+    tracesPath: flags.value("--traces") ?? "",
+    pairsPath: flags.value("--pairs") ?? "",
+    outPath: flags.value("--out") ?? "",
+    baseUrl: flags.value("--base-url") ?? "",
+    candidateUrl: flags.value("--candidate-url") ?? "",
+    minEq: Number(flags.value("--min-eq") ?? 100),
+    maxLatencyRatio: Number(flags.value("--max-latency-ratio") ?? 2.5),
+    allowedPaths: [...flags.all("--allow-path")],
+    json: flags.has("--json"),
   };
 }
 

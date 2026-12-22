@@ -1,4 +1,5 @@
 import { describe, expect, test } from "bun:test";
+import { ok } from "../../../shared/kernel/result";
 import { createFakeDaemonPorts } from "../../../testing/fake-daemon-ports";
 import { fakeSafetyPorts, MemoryPauseFlag } from "../../../testing/fake-safety-ports";
 import { DEFAULT_DAEMON_CONFIG } from "../domain/daemon-config";
@@ -229,7 +230,12 @@ describe("daemon durable worker loop and start lifecycle", () => {
     const detached = await runDaemonStart(ports, { detach: true, noGithub: true });
     expect(detached.ok && detached.value.mode).toBe("detached");
     expect(controls.detachedArgs.length).toBe(1);
+    const deadPorts = createFakeDaemonPorts().ports;
+    deadPorts.runtime.launchDetachedTmux = async () => ok(undefined);
+    const dead = await runDaemonStart(deadPorts, { detach: true, noGithub: true });
+    expect(!dead.ok && dead.error.message).toContain("did not come up");
 
+    controls.pidAlive = false;
     const onceRes = await runDaemonStart(ports, { detach: false, noGithub: true, once: true });
     expect(onceRes.ok && onceRes.value.cycles).toBe(1);
 

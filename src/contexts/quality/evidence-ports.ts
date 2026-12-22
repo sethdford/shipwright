@@ -35,6 +35,7 @@ export interface EvidencePort {
   readonly readEvidenceText: (relName: string) => Promise<string | null>;
   readonly writeEvidenceText: (relName: string, text: string) => Promise<void>;
   readonly readRepoFile: (relPath: string) => Promise<string | null>;
+  readonly writeRepoFile: (relPath: string, text: string) => Promise<void>;
   readonly runShellCommand: (command: string, timeoutSec: number) => Promise<EvidenceShellResult>;
   readonly runHttpRequest: (req: EvidenceHttpRequest) => Promise<EvidenceHttpResponse>;
   readonly captureArtifactFile: (

@@ -2,6 +2,7 @@
  * Argument parsing and human rendering for `shipwright evolve-harness`.
  * Pure domain (F1).
  */
+import { readFlags } from "../../../shared/kernel/flags";
 import { renderFailureGraph } from "./failure-graph";
 import type { HarnessEvolveReport } from "./harness-evolve";
 
@@ -16,40 +17,21 @@ export interface EvolveHarnessArgs {
   readonly requirePromotion: boolean;
 }
 
+const MODES = ["gepa", "mgm", "hybrid"] as const;
+
 export function parseEvolveHarnessArgs(args: readonly string[]): EvolveHarnessArgs {
-  let help = false;
-  let json = false;
-  let mode: "gepa" | "mgm" | "hybrid" = "gepa";
-  let eventsPath: string | undefined;
-  let baselineVariant: string | undefined;
-  let candidateVariant: string | undefined;
-  let alpha = 0.05;
-  let requirePromotion = false;
-  for (let i = 0; i < args.length; i++) {
-    const a = args[i];
-    if (a === "--help" || a === "-h") help = true;
-    else if (a === "--json") json = true;
-    else if (a === "--require-promotion") requirePromotion = true;
-    else if (a === "--mode" && args[i + 1]) {
-      const m = args[++i];
-      if (m === "mgm" || m === "hybrid" || m === "gepa") mode = m;
-    } else if (a === "--events" && args[i + 1]) eventsPath = args[++i];
-    else if (a === "--baseline" && args[i + 1]) baselineVariant = args[++i];
-    else if (a === "--candidate" && args[i + 1]) candidateVariant = args[++i];
-    else if (a === "--alpha" && args[i + 1]) {
-      const v = Number(args[++i]);
-      if (Number.isFinite(v) && v > 0 && v < 1) alpha = v;
-    }
-  }
+  const valued = ["--mode", "--events", "--baseline", "--candidate", "--alpha"];
+  const flags = readFlags(args, valued);
+  const alpha = Number(flags.value("--alpha"));
   return {
-    help,
-    json,
-    mode,
-    eventsPath,
-    baselineVariant,
-    candidateVariant,
-    alpha,
-    requirePromotion,
+    help: flags.has("--help", "-h"),
+    json: flags.has("--json"),
+    mode: MODES.find((mode) => mode === flags.value("--mode")) ?? "gepa",
+    eventsPath: flags.value("--events"),
+    baselineVariant: flags.value("--baseline"),
+    candidateVariant: flags.value("--candidate"),
+    alpha: alpha > 0 && alpha < 1 ? alpha : 0.05,
+    requirePromotion: flags.has("--require-promotion"),
   };
 }
 

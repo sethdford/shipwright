@@ -5,44 +5,51 @@
 import { parseLiveIacJsonSnapshot } from "./iac-plan-json";
 import type { IacResource } from "./iac-policy-verifier";
 
+function iamPolicy(id: string, body: string): IacResource {
+  const anyAction = /"?Action"?\s*[:=]\s*(?:"\*"|\[[^\]]*"\*"|\[[^\]]*":\*")/i.test(body);
+  const anyResource = /"?Resource"?\s*[:=]\s*(?:"\*"|\[[^\]]*"\*")/i.test(body);
+  return {
+    id,
+    kind: "terraform_iam_policy",
+    iamActions: anyAction ? ["*"] : ["s3:GetObject"],
+    iamResources: anyResource ? ["*"] : ["arn:aws:s3:::scoped/*"],
+  };
+}
+
+function s3Bucket(id: string, body: string): IacResource {
+  const publicAcl = /acl\s*=\s*"(public-read|public-read-write)"/i.test(body);
+  return {
+    id,
+    kind: "terraform_s3_bucket",
+    publicAccessBlocked: !publicAcl && !/block_public_acls\s*=\s*false/i.test(body),
+    acl: publicAcl ? "public-read" : "private",
+  };
+}
+
+function securityGroup(id: string, body: string): IacResource {
+  const openWorld = /0\.0\.0\.0\/0|::\/0/.test(body);
+  const ports = [...body.matchAll(/(?:from_port|to_port)\s*=\s*(\d+)/g)].map((p) => Number(p[1]));
+  return {
+    id,
+    kind: "terraform_security_group",
+    openCidrs: openWorld ? ports.map((port) => ({ cidr: "0.0.0.0/0", port })) : [],
+  };
+}
+
+const TERRAFORM: ReadonlyMap<string, (id: string, body: string) => IacResource> = new Map([
+  ["aws_iam_policy", iamPolicy],
+  ["aws_iam_role_policy", iamPolicy],
+  ["aws_s3_bucket", s3Bucket],
+  ["aws_s3_bucket_acl", s3Bucket],
+  ["aws_security_group", securityGroup],
+]);
+
 function parseTerraformHcl(content: string): readonly IacResource[] {
-  const resources: IacResource[] = [];
   const blockRe = /resource\s+"([^"]+)"\s+"([^"]+)"\s*\{([\s\S]*?)^\}/gm;
-  for (const m of content.matchAll(blockRe)) {
-    const type = m[1] ?? "";
-    const id = `${type}.${m[2] ?? "unnamed"}`;
-    const body = m[3] ?? "";
-    if (type === "aws_iam_policy" || type === "aws_iam_role_policy") {
-      const hasWildAct = /"?Action"?\s*[:=]\s*(?:"\*"|\[[^\]]*"\*"|\[[^\]]*":\*")/i.test(body);
-      const hasWildRes = /"?Resource"?\s*[:=]\s*(?:"\*"|\[[^\]]*"\*")/i.test(body);
-      resources.push({
-        id,
-        kind: "terraform_iam_policy",
-        iamActions: hasWildAct ? ["*"] : ["s3:GetObject"],
-        iamResources: hasWildRes ? ["*"] : ["arn:aws:s3:::scoped/*"],
-      });
-    } else if (type === "aws_s3_bucket" || type === "aws_s3_bucket_acl") {
-      const pubAcl = /acl\s*=\s*"(public-read|public-read-write)"/i.test(body);
-      const blocked = !pubAcl && !/block_public_acls\s*=\s*false/i.test(body);
-      resources.push({
-        id,
-        kind: "terraform_s3_bucket",
-        publicAccessBlocked: blocked,
-        acl: pubAcl ? "public-read" : "private",
-      });
-    } else if (type === "aws_security_group") {
-      const openWorld = /0\.0\.0\.0\/0|::\/0/.test(body);
-      const ports = [...body.matchAll(/(?:from_port|to_port)\s*=\s*(\d+)/g)].map((p) =>
-        Number(p[1]),
-      );
-      resources.push({
-        id,
-        kind: "terraform_security_group",
-        openCidrs: openWorld ? ports.map((port) => ({ cidr: "0.0.0.0/0", port })) : [],
-      });
-    }
-  }
-  return resources;
+  return [...content.matchAll(blockRe)].flatMap(([, type = "", name = "unnamed", body = ""]) => {
+    const parse = TERRAFORM.get(type);
+    return parse ? [parse(`${type}.${name}`, body)] : [];
+  });
 }
 
 function parseKubernetesYaml(content: string): readonly IacResource[] {

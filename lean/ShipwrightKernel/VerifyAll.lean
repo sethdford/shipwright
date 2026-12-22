@@ -45,6 +45,20 @@ for every theorem (`shipwright prove lean` verifies zero `sorryAx` and zero cust
 #print axioms ShipwrightKernel.CoreTheorems.low_trust_never_reaches_a_stricter_sink
 #print axioms ShipwrightKernel.CoreTheorems.unknown_sink_gets_nothing
 #print axioms ShipwrightKernel.CoreTheorems.trusted_data_flows
+#print axioms ShipwrightKernel.CoreTheorems.starts_are_counted
+#print axioms ShipwrightKernel.CoreTheorems.an_issue_never_starts_too_often
+#print axioms ShipwrightKernel.CoreTheorems.attempt_over_the_cap_never_starts
+#print axioms ShipwrightKernel.CoreTheorems.every_retry_that_is_allowed_can_start
+#print axioms ShipwrightKernel.CoreTheorems.first_start_and_last_retry_are_allowed
+#print axioms ShipwrightKernel.CoreTheorems.no_stage_runs_early
+#print axioms ShipwrightKernel.CoreTheorems.pipeline_ends_after_every_stage
+#print axioms ShipwrightKernel.CoreTheorems.settled_stage_never_runs_again
+#print axioms ShipwrightKernel.CoreTheorems.repair_is_checked_again
+#print axioms ShipwrightKernel.CoreTheorems.repair_keeps_other_stages
+#print axioms ShipwrightKernel.CoreTheorems.no_violation_reaches_the_branch
+#print axioms ShipwrightKernel.CoreTheorems.agent_changes_stay_in_budget
+#print axioms ShipwrightKernel.CoreTheorems.patch_for_old_code_never_lands
+#print axioms ShipwrightKernel.CoreTheorems.patch_lands_only_when
 
 #print axioms ShipwrightKernel.FenceToken.zero_epoch_always_rejected
 #print axioms ShipwrightKernel.FenceToken.takeover_strictly_increases_epoch

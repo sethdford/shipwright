@@ -1,4 +1,5 @@
 import type { ProcessRequest, ProcessResult, ProcessRunner } from "../../shared/kernel/ports";
+import { askingAgain } from "./gh-read-retry";
 import { runViaSpawnSyncFallback } from "./node-spawn-fallback";
 
 type Signal = "SIGTERM" | "SIGKILL";
@@ -146,6 +147,10 @@ export class BunProcessRunner implements ProcessRunner {
 
   async run(request: ProcessRequest): Promise<ProcessResult> {
     if (request.argv.length === 0) throw new Error("argv must not be empty");
+    return askingAgain(request, () => this.runOnce(request));
+  }
+
+  private async runOnce(request: ProcessRequest): Promise<ProcessResult> {
     let spawned: ReturnType<BunProcessRunner["spawn"]> | undefined;
     try {
       spawned = await this.spawnWithRetry(request);
@@ -187,7 +192,8 @@ export class BunProcessRunner implements ProcessRunner {
       }
       const collected = this.collect(exited, outStream, errStream, timers, request.onOutput);
       const [stdout, stderr, exitCode] = await collected;
-      outcome = timedOut ? "timed out" : aborted ? "stopped" : `exit ${exitCode}`;
+      outcome = aborted ? "stopped" : `exit ${exitCode}`;
+      if (timedOut) outcome = "timed out";
       return { exitCode, stdout, stderr, timedOut };
     } finally {
       request.abort?.removeEventListener("abort", onAbort);

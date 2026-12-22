@@ -96,3 +96,11 @@ test("a new issue starts from origin's base, not from the copy that nobody pulle
   const next = await worker.spawnPipeline(spec);
   expect(next.ok && existsSync(join(next.value.worktree, "merged.ts"))).toBe(true);
 });
+
+test("a new daemon removes the worktree of an issue that an earlier one started", async () => {
+  const { worker, worktree } = await start("complete");
+  await worker.cleanupIssue(8);
+  expect(existsSync(worktree)).toBe(true);
+  await worker.cleanupIssue(7);
+  expect(existsSync(worktree)).toBe(false);
+});

@@ -166,22 +166,33 @@ function bestWeightedTemplate(
 }
 
 /** Selects the pipeline template using template_map, DORA/quality memory, learned weights, and score. */
+/** What the quality of recent work asks for, if it asks for anything. */
+function templateForQuality({ quality, score }: TemplateSelectionInput): string | null {
+  if (!quality) return null;
+  if (quality.criticalFindings > 0) return "enterprise";
+  if (quality.avgScore < 60) return "full";
+  return quality.avgScore > 80 && score >= 60 ? "fast" : null;
+}
+
+/** What the share of recent changes that failed asks for, if it asks for anything. */
+function templateForFailures({ recentCfrPct, score }: TemplateSelectionInput): string | null {
+  if (typeof recentCfrPct !== "number") return null;
+  if (recentCfrPct > 40) return "enterprise";
+  return recentCfrPct < 10 && score >= 70 ? "fast" : null;
+}
+
+function templateForScore(score: number): string {
+  if (score >= 70) return "fast";
+  return score >= 40 ? "standard" : "full";
+}
+
 export function selectPipelineTemplate(input: TemplateSelectionInput): string {
   if (!input.autoTemplate) return input.defaultTemplate;
-  const mapped = matchTemplateMap(input.labels, input.templateMap);
-  if (mapped) return mapped;
-  if (input.quality) {
-    if (input.quality.criticalFindings > 0) return "enterprise";
-    if (input.quality.avgScore < 60) return "full";
-    if (input.quality.avgScore > 80 && input.score >= 60) return "fast";
-  }
-  if (typeof input.recentCfrPct === "number") {
-    if (input.recentCfrPct > 40) return "enterprise";
-    if (input.recentCfrPct < 10 && input.score >= 70) return "fast";
-  }
-  const weighted = bestWeightedTemplate(input.weights);
-  if (weighted) return weighted;
-  if (input.score >= 70) return "fast";
-  if (input.score >= 40) return "standard";
-  return "full";
+  return (
+    matchTemplateMap(input.labels, input.templateMap) ||
+    templateForQuality(input) ||
+    templateForFailures(input) ||
+    bestWeightedTemplate(input.weights) ||
+    templateForScore(input.score)
+  );
 }

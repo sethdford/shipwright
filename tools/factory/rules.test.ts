@@ -49,6 +49,7 @@ describe("rules of every run", () => {
       { pulls: [...merged.pulls, ...merged.pulls] },
       "2 pull requests were merged",
     ],
+    ["a watcher that sees nothing", { liveAtOnce: new Map() }, "no running pipeline was ever seen"],
     ["a prompt nobody scripted", { unknownPrompts: ["Hello"] }, "does not know this prompt"],
     ["a gh call nobody scripted", { refusedGhCalls: ["gh x"] }, "does not know this call"],
     ["a daemon that hangs", { stoppedCleanly: false }, "did not stop"],

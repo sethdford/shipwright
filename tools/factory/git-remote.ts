@@ -1,5 +1,12 @@
 import type { TwinPullFile } from "../../src/testing/github-twin";
 
+interface GitCommit {
+  readonly sha: string;
+  readonly at: string;
+  readonly name: string;
+  readonly subject: string;
+}
+
 /** GitHub's side of git: a bare repository that takes real pushes and does real merges. */
 export class FakeGitRemote {
   constructor(readonly path: string) {}
@@ -27,6 +34,26 @@ export class FakeGitRemote {
       const [additions = "0", deletions = "0", filename] = row.split("\t");
       if (!filename) return [];
       return [{ filename, additions: Number(additions), deletions: Number(deletions) }];
+    });
+  }
+
+  diff(base: string, head: string, namesOnly: boolean): string {
+    const flags = namesOnly ? ["--name-only"] : [];
+    return `${this.git("diff", ...flags, `${base}...${head}`) ?? ""}\n`;
+  }
+
+  /** The commits of `ref` that touch `path` (all of them without one), newest first. */
+  log(ref: string, path?: string): readonly GitCommit[] {
+    const rows = this.git(
+      "log",
+      "--format=%H%x09%cI%x09%an%x09%s",
+      ref,
+      "--",
+      ...(path ? [path] : []),
+    );
+    return (rows ?? "").split("\n").flatMap((row) => {
+      const [sha, at = "", name = "", subject = ""] = row.split("\t");
+      return sha ? [{ sha, at, name, subject }] : [];
     });
   }
 

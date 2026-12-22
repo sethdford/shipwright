@@ -20,7 +20,6 @@ export interface BudgetConfigRecord {
 
 export type VitalsVerdict = "continue" | "warn" | "intervene" | "abort";
 export type BudgetTrajectory = "ok" | "warn" | "stop";
-export type VitalsOutputMode = "dashboard" | "json" | "score" | "verdict" | "budget";
 
 export interface VitalsWeights {
   readonly momentum: number;
@@ -35,18 +34,6 @@ export const DEFAULT_VITALS_WEIGHTS: VitalsWeights = {
   budget: 20,
   errorMaturity: 15,
 };
-
-export interface VitalsRequest {
-  readonly issueNum: string;
-  readonly stateFile: string | null;
-  readonly artifactsDir: string | null;
-  readonly mode: VitalsOutputMode;
-}
-
-export type ParseVitalsResult =
-  | { readonly ok: true; readonly kind: "help" }
-  | { readonly ok: true; readonly kind: "run"; readonly request: VitalsRequest }
-  | { readonly ok: false; readonly error: string };
 
 export interface ParsedPipelineState {
   readonly stage: string;
@@ -81,48 +68,6 @@ export interface VitalsReport {
   };
   readonly prev_score: number | null;
   readonly ts: string;
-}
-
-function takeOpt(args: readonly string[], idx: number, flag: string): string | null {
-  const value = args[idx + 1];
-  if (value === undefined) return null;
-  if (value === "" && flag === "") return null;
-  return value;
-}
-
-export function parseVitalsArgs(args: readonly string[]): ParseVitalsResult {
-  let issueNum = "";
-  let stateFile: string | null = null;
-  let artifactsDir: string | null = null;
-  let mode: VitalsOutputMode = "dashboard";
-
-  for (let i = 0; i < args.length; i++) {
-    const arg = args[i] ?? "";
-    if (arg === "--help" || arg === "-h" || arg === "help") return { ok: true, kind: "help" };
-    if (arg === "--json") mode = "json";
-    else if (arg === "--score") mode = "score";
-    else if (arg === "--verdict") mode = "verdict";
-    else if (arg === "--budget") mode = "budget";
-    else if (arg === "--issue" || arg === "-i") {
-      const val = takeOpt(args, i, arg);
-      if (val === null) return { ok: false, error: `${arg} requires a value` };
-      issueNum = val;
-      i++;
-    } else if (arg === "--state") {
-      const val = takeOpt(args, i, arg);
-      if (val === null) return { ok: false, error: "--state requires a path" };
-      stateFile = val;
-      i++;
-    } else if (arg === "--artifacts") {
-      const val = takeOpt(args, i, arg);
-      if (val === null) return { ok: false, error: "--artifacts requires a path" };
-      artifactsDir = val;
-      i++;
-    } else {
-      return { ok: false, error: `Unknown option: ${arg}` };
-    }
-  }
-  return { ok: true, kind: "run", request: { issueNum, stateFile, artifactsDir, mode } };
 }
 
 export function resolveVitalsWeights(
@@ -187,23 +132,24 @@ export function computeMomentum(
   return clampScore(score);
 }
 
+/** By how many percent the snapshots with an error became fewer. Null when there is no trend. */
+function errorReduction(progress: ProgressRecord): number | null {
+  if (progress.snapshots.length < 2) return null;
+  const mid = Math.floor(progress.snapshots.length / 2);
+  const errorsIn = (from: number, to?: number) =>
+    progress.snapshots.slice(from, to).filter((s) => Boolean(s.last_error)).length;
+  const early = errorsIn(0, mid);
+  return early > 0 ? Math.trunc(((early - errorsIn(mid)) * 100) / early) : null;
+}
+
 export function computeConvergence(totalErrors: number, progress: ProgressRecord | null): number {
   if (totalErrors <= 0) return 100;
-  if (progress && progress.snapshots.length >= 2) {
-    const mid = Math.floor(progress.snapshots.length / 2);
-    const hasErr = (s: { readonly last_error?: string }) =>
-      typeof s.last_error === "string" && s.last_error.length > 0;
-    const early = progress.snapshots.slice(0, mid).filter(hasErr).length;
-    const late = progress.snapshots.slice(mid).filter(hasErr).length;
-    if (early > 0) {
-      const reductionPct = Math.trunc(((early - late) * 100) / early);
-      if (reductionPct > 50) return 100;
-      if (reductionPct > 0) return 75;
-      if (reductionPct === 0) return 40;
-    }
-  }
-  if (progress && progress.no_progress_count >= 3) return 10;
-  return 40;
+  if (!progress) return 40;
+  const reduction = errorReduction(progress);
+  if (reduction !== null && reduction > 50) return 100;
+  if (reduction !== null && reduction > 0) return 75;
+  if (reduction === 0) return 40;
+  return progress.no_progress_count >= 3 ? 10 : 40;
 }
 
 export function computeBudgetScore(
