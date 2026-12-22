@@ -165,8 +165,6 @@ export const SCENARIOS: readonly Scenario[] = [
     expect: shippedOrWaiting,
     over: noneInProgress,
     deadlineS: 420,
-    openBug:
-      "a pull request that main outran after its steward stage fails instead of taking main in",
   },
   {
     name: "waits-for-person",
