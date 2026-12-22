@@ -80,6 +80,12 @@ expect_ok "a small source change passes the judge" handoff_judge "$T/p1.patch"
 mkdir -p "$T/agent/.claude/loop-logs" && echo log > "$T/agent/.claude/loop-logs/x.log"
 handoff_export "$T/agent" "$BASE" "$T/trusted" "$T/p1b.patch"
 if grep -q '\.claude/' "$T/p1b.patch"; then assert_fail ".claude/ runtime state is never in the patch"; else assert_pass ".claude/ runtime state is never in the patch"; fi
+# Many projects ignore .claude/, and then `git add` refuses a pathspec that names it.
+printf '.claude/\n' > "$T/agent/.gitignore"
+expect_ok "exports from a repository that ignores .claude/" handoff_export "$T/agent" "$BASE" "$T/trusted" "$T/p1c.patch"
+if grep -q '\.claude/loop-logs' "$T/p1c.patch"; then assert_fail "and still leaves .claude/ out"; else assert_pass "and still leaves .claude/ out"; fi
+if grep -q 'src/new.txt' "$T/p1c.patch"; then assert_pass "and still holds the work"; else assert_fail "and still holds the work"; fi
+rm "$T/agent/.gitignore"
 
 # ═══════════════════════════════════════════════════════════════════════════════
 print_test_section "handoff_export ignores everything in the agent's .git"

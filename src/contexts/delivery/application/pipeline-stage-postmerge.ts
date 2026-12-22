@@ -210,20 +210,13 @@ export async function runMonitorStage(state: PipelineState, ctx: StageContext): 
   return ok({});
 }
 
-/** Persists run cost to `PipelinePorts.costs` and appends durable `pipeline.cost` + `cost.recorded` events. */
+/** Appends what the run cost to its journal. The ledger already has every call (`meteredAgent`). */
 export async function recordRunCostEvents(
   final: PipelineState,
   model: string,
   fence: StageContext["fence"],
   ports: StageContext["ports"],
 ): Promise<void> {
-  await ports.costs.record({
-    inputTokens: final.inputTokens,
-    outputTokens: final.outputTokens,
-    model,
-    issueNumber: final.issueNumber,
-    costUsd: final.costUsd,
-  });
   const at = new Date(ports.now()).toISOString();
   const data = {
     inputTokens: final.inputTokens,

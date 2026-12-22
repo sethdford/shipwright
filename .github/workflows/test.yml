@@ -157,6 +157,31 @@ jobs:
       - name: Run a sandboxed agent
         run: bun tools/ci/agent-sandbox-live.ts
 
+  # A labeled issue to a merged pull request, and what goes wrong on the way: the real daemon,
+  # pipeline, loop, Claude CLI, git and sandbox, with a scripted model and a GitHub on this machine.
+  # No secret and no cost.
+  factory:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+
+      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
+        with:
+          bun-version: 1.2.19
+
+      - name: Install packages
+        run: bun install --frozen-lockfile --ignore-scripts
+
+      - name: Install Claude Code CLI
+        run: npm install -g @anthropic-ai/claude-code@2.1.301
+
+      - name: Install agent sandbox
+        run: scripts/ci/agent-sandbox-setup.sh
+
+      - name: Run the factory
+        run: bun run factory
+
   # Budget-limited real-Claude smoke (~$0.25/PR); runs only when Claude secret is set
   integration-claude:
     runs-on: ubuntu-latest

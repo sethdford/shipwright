@@ -55,8 +55,9 @@ export function watchForResult(graceMs: number) {
   };
 }
 
-const loopEnv = ({ lockedTests, lessonRun }: PipelineBuildLoopRequest) => ({
+const loopEnv = ({ lockedTests, lessonRun, issueNumber }: PipelineBuildLoopRequest) => ({
   SW_TG_LOCKED_TESTS: (lockedTests ?? []).join("\n"),
+  SW_COST_ISSUE: issueNumber ?? "",
   ...(lessonRun
     ? { [LESSON_RUN_ENV]: lessonRun.runId, [LESSON_REPO_ENV]: lessonRun.repoRoot }
     : {}),

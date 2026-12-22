@@ -12,6 +12,7 @@ import type {
 } from "../domain/pipeline-types";
 import { addUsage, type StageFailure } from "../domain/stage-usage";
 import type { PipelinePorts } from "../pipeline-ports";
+import { withMeteredAgent } from "./metered-agent";
 import { runPostCompletionCleanup } from "./pipeline-cleanup";
 import { acquirePipelineLease, PIPELINE_LEASE_MS, withLeaseKeepAlive } from "./pipeline-lease";
 import { noteGateFailure, noteGatePassed, noteRunFinished } from "./pipeline-lessons";
@@ -226,9 +227,10 @@ export async function runOrchestrator(
   template: PipelineTemplate,
   opts: PipelineStartOptions,
   initial: PipelineState,
-  ports: PipelinePorts,
+  unmetered: PipelinePorts,
   emit: (line: string) => void,
 ): Promise<Result<PipelineRunResult, AdapterError>> {
+  const ports = withMeteredAgent(unmetered, initial.issueNumber);
   const fenceRes = await acquirePipelineLease(ports, initial.runId);
   if (!fenceRes.ok) return fenceRes;
   const startedAt = new Date(ports.now()).toISOString();

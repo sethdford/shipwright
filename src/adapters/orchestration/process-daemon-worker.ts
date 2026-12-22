@@ -1,4 +1,4 @@
-import { existsSync, mkdirSync, readFileSync } from "node:fs";
+import { closeSync, existsSync, mkdirSync, openSync, readFileSync, writeSync } from "node:fs";
 import { join } from "node:path";
 import { parsePipelineStateMarkdown } from "../../contexts/delivery";
 import type {
@@ -11,6 +11,14 @@ import type { AdapterError, ProcessRunner } from "../../shared/kernel/ports";
 import { err, ok, type Result } from "../../shared/kernel/result";
 import { fetchBase, newestBase } from "../git/base-branch";
 import { runOrFail } from "../process/run-or-fail";
+
+const ATTEMPT_MARK = "\n══ Shipwright daemon, attempt ";
+
+/** The part of an issue's log that its latest attempt wrote. */
+const lastAttempt = (log: string): string => {
+  const at = log.lastIndexOf(ATTEMPT_MARK);
+  return at < 0 ? log : log.slice(log.indexOf("\n", at + 1) + 1);
+};
 
 interface RunningHandle {
   readonly proc: ReturnType<typeof Bun.spawn>;
@@ -98,13 +106,17 @@ export class ProcessDaemonWorker implements DaemonWorkerPort {
     const logDir = join(this.stateDir, "logs");
     mkdirSync(logDir, { recursive: true });
     const logPath = join(logDir, `issue-${spec.issue}.log`);
-    const logFile = Bun.file(logPath);
+    // Appended, so a retry keeps the log of the attempt it repeats. One handle for both streams:
+    // opened twice, stdout and stderr write over each other.
+    const log = openSync(logPath, "a");
+    writeSync(log, `${ATTEMPT_MARK}${spec.retryAttempt + 1}, ${new Date().toISOString()}\n`);
     const proc = Bun.spawn(buildPipelineArgv(this.scriptDir, spec), {
       cwd: wt.value.worktree,
       env: { ...this.env, SHIPWRIGHT_STATE_DIR: this.stateDir },
-      stdout: logFile,
-      stderr: logFile,
+      stdout: log,
+      stderr: log,
     });
+    closeSync(log);
     const handle: RunningHandle = { proc, logPath, exited: false, exitCode: 0, stopping: false };
     void proc.exited.then((code) => {
       handle.exited = true;
@@ -129,7 +141,7 @@ export class ProcessDaemonWorker implements DaemonWorkerPort {
     if (!handle.exited) return { state: "running" };
     this.handles.delete(job.issue);
     const tail = existsSync(handle.logPath)
-      ? readFileSync(handle.logPath, "utf8").split("\n").slice(-50).join("\n")
+      ? lastAttempt(readFileSync(handle.logPath, "utf8")).split("\n").slice(-50).join("\n")
       : "";
     const waitingAt = waitingStage(job.worktree);
     return {

@@ -1,5 +1,5 @@
 /** In-memory `PipelinePorts` for driving whole pipeline runs in tests. */
-import type { PipelineCostEntry, PipelinePorts, PipelineTemplate } from "../contexts/delivery";
+import type { AgentCost, PipelinePorts, PipelineTemplate } from "../contexts/delivery";
 import type { Durability } from "../shared/kernel/durability";
 import type { AgentRunner } from "../shared/kernel/ports";
 import { err, ok } from "../shared/kernel/result";
@@ -37,7 +37,7 @@ export interface FakePipelineOptions {
 /** What the fakes saw. */
 class Seen {
   readonly artifacts = new Map<string, string>();
-  readonly recordedCosts: PipelineCostEntry[] = [];
+  readonly recordedCosts: AgentCost[] = [];
   readonly prCreated: string[] = [];
   readonly pushKeys: string[] = [];
   testCalls = 0;

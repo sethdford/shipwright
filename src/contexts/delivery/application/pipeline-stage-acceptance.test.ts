@@ -4,6 +4,7 @@ import { parseAcceptanceMode, resolveAcceptance } from "../domain/acceptance-mod
 import { parsePipelineArgs } from "../domain/pipeline-args";
 import { parseTemplateJson } from "../domain/pipeline-template";
 import type { PipelineStartOptions, PipelineState } from "../domain/pipeline-types";
+import type { AgentCost } from "../loop-ports";
 import { prepareAcceptance, runAcceptanceGate } from "./pipeline-stage-acceptance";
 import type { StageContext } from "./pipeline-stage-intake";
 
@@ -20,13 +21,14 @@ function ctxWith(
   acceptanceMode?: PipelineStartOptions["acceptanceMode"],
 ) {
   const lines: string[] = [];
+  const costs: AgentCost[] = [];
   const ctx = {
     repoRoot: "/repo",
     opts: { model: "opus", acceptanceMode },
-    ports: { acceptance },
+    ports: { acceptance, costs: { record: async (c: AgentCost) => void costs.push(c) } },
     emit: (l: string) => lines.push(l),
   } as unknown as StageContext;
-  return { ctx, lines };
+  return { ctx, lines, costs };
 }
 
 function startOptions(
@@ -73,7 +75,9 @@ describe("acceptance mode", () => {
 describe("prepareAcceptance", () => {
   test("hands the builder the locked tests and counts the writer's cost", async () => {
     const acc = fakeAcceptance({ prepared: LOCKED });
-    const r = await prepareAcceptance(STATE, ctxWith(acc).ctx, "bun test");
+    const { ctx, costs } = ctxWith(acc);
+    const r = await prepareAcceptance(STATE, ctx, "bun test");
+    expect(costs).toMatchObject([{ costUsd: 0.2, issueNumber: "7", model: "opus" }]);
     expect(acc.prepares[0]).toMatchObject({ mode: "enforce", issueNumber: "7", goal: STATE.goal });
     expect(r.ok && r.value.tests).toEqual(["t.test.ts"]);
     expect(r.ok && r.value.usage.costUsd).toBeCloseTo(0.2);

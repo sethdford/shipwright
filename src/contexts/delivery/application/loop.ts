@@ -31,6 +31,7 @@ import {
 import { learnFromGate, noteLoopFinished, openWithLessons } from "./loop-lessons";
 import { journalTestGateAndProgress } from "./loop-progress";
 import { acquireLoopLease, LOOP_LEASE_MS, prepareLoopRun } from "./loop-session";
+import { withMeteredAgent } from "./metered-agent";
 import { withLeaseKeepAlive } from "./pipeline-lease";
 
 export interface LoopResult {
@@ -277,9 +278,10 @@ function toLoopResult(final: LoopRunState): LoopResult {
 /** Runs the durable continuous agent loop backed by `Durability` (`WorkQueue`, `RunJournal`, `Signals`, `SideEffects`). */
 export async function runLoop(
   opts: LoopOptions,
-  ports: LoopPorts,
+  unmetered: LoopPorts,
   emit: (line: string) => void,
 ): Promise<Result<LoopResult, AdapterError>> {
+  const ports = withMeteredAgent(unmetered, opts.costIssue);
   const prepared = await prepareLoopRun(opts, ports);
   if (!prepared.ok) return prepared;
   const { repoRoot, initial, dod } = prepared.value;
@@ -287,12 +289,10 @@ export async function runLoop(
   if (!fenceRes.ok) return fenceRes;
   const ctx = createLoopFrontierState(opts, repoRoot, fenceRes.value, ports, emit, dod);
   try {
-    const final = await driveLoop(initial, ctx);
-    await ports.durability.queue.complete(
-      fenceRes.value,
-      final.status === "complete" || final.status === "already_done" ? "succeeded" : "failed",
-    );
-    return ok(toLoopResult(final));
+    const result = toLoopResult(await driveLoop(initial, ctx));
+    const outcome = result.exitCode === 0 ? "succeeded" : "failed";
+    await ports.durability.queue.complete(fenceRes.value, outcome);
+    return ok(result);
   } catch (cause) {
     await ports.durability.queue.complete(fenceRes.value, "failed");
     return err({ kind: "failed", message: String(cause) });

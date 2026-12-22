@@ -76,6 +76,7 @@ async function agentRound(
       maxIterations: stageCount(state, "steward", "max_iterations", 6),
       model: stageModel(state, "steward", ctx.opts.model, undefined),
       local: true,
+      issueNumber: state.issueNumber,
       lessonRun: { repoRoot: ctx.repoRoot, runId: state.runId },
     });
     if (!built.ok) return built;

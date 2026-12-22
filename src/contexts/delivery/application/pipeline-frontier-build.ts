@@ -65,6 +65,7 @@ function buildWorkerLoopRequest(
     model: stageModel(state, "build", ctx.opts.model, role?.model),
     ...(effort ? { effort } : {}),
     local: ctx.opts.noGithub,
+    issueNumber: rt.state.issueNumber,
     ...(build.lockedTests.length > 0 ? { lockedTests: build.lockedTests } : {}),
     lessonRun: { repoRoot: ctx.repoRoot, runId: state.runId },
   };
