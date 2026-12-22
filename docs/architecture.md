@@ -204,6 +204,17 @@ tests that no agent has seen; `.github/workflows/e2e-integration.yml` runs it ev
 `bun run factory <name> --keep` runs one and keeps its folder. `FACTORY_SHIPWRIGHT_ROOT` points it at
 another checkout, to see whether a rule catches an old bug. It needs Linux, for `/proc`.
 
+### Night bake
+
+`bun run bake` is the factory run for hours; `.github/workflows/bake.yml` runs it every night with 200
+issues. About four in ten go wrong on purpose: agents that break, cheat or commit a planted token, two
+issues that edit the same file, a model that is overloaded. GitHub refuses one call in a hundred, and
+the daemon is killed two to four times in the first half. Besides the rules of every factory run,
+`tools/factory/bake-rules.ts` asks that every issue ends merged, waiting or failed, that good work
+never fails, that bad work and the token never land, that no pipeline is silent for ten minutes, and
+that memory, processes and open files stay level. The seed that a red run prints repeats its issues
+and faults: `bun run bake --seed N`, shorter with `--issues` and `--minutes`.
+
 ## Safety controls
 
 Spec §6.2, ADR-0007. Pure policies in `orchestration/domain` (`breaker`, `pause`, `budget`, `flow`,

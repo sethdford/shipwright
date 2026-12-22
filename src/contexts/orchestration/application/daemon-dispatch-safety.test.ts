@@ -180,6 +180,7 @@ describe("daemon dispatch safety", () => {
     expect(s.controls.spawned).toHaveLength(1);
     expect([...s.labels]).toContain("pipeline/complete");
     expect([...s.labels]).not.toContain("in-progress");
+    expect(s.controls.cleanedWorktrees).toEqual(["/tmp/wt-7"]);
   });
 
   test("the lease outlives a long poll interval", () => {

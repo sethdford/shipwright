@@ -1,6 +1,7 @@
 import type { ZodType } from "zod";
 import type { AdapterError, ProcessResult, ProcessRunner } from "../../shared/kernel/ports";
 import { err, ok, type Result } from "../../shared/kernel/result";
+import { OUT_OF_REACH } from "../process/gh-read-retry";
 import { runOrFail } from "../process/run-or-fail";
 
 export function classifyGhError(r: ProcessResult): AdapterError {
@@ -11,11 +12,7 @@ export function classifyGhError(r: ProcessResult): AdapterError {
   if (/could not resolve to an? (issue|pull request)/i.test(message)) {
     return { kind: "not_found", message };
   }
-  if (
-    /rate limit|HTTP (429|5\d\d)|timed? ?out|connection (reset|refused)|no such host|could not resolve host|dial tcp|EOF/i.test(
-      message,
-    )
-  ) {
+  if (OUT_OF_REACH.test(message) || /rate limit|HTTP 429/i.test(message)) {
     return { kind: "transient", message };
   }
   if (/HTTP 401|HTTP 403|bad credentials|gh auth login|authentication/i.test(message)) {

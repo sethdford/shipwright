@@ -107,6 +107,8 @@ export interface DaemonWorkerPort {
   /** Asks the job to stop; a second call for the same job forces it. */
   killJob(job: SpawnedJob): Promise<void>;
   cleanupWorktree(worktree: string, branch: string): Promise<void>;
+  /** The same for an issue whose job another daemon started, if its worktree still exists. */
+  cleanupIssue(issue: number): Promise<void>;
 }
 
 export interface LegacyDaemonState {

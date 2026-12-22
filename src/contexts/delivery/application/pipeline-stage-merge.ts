@@ -21,7 +21,7 @@ import { measureMutationScore } from "./pipeline-merge-mutation";
 import type { StageContext, StageResult } from "./pipeline-stage-intake";
 import { tryJsonObject } from "./pipeline-stage-pcc";
 import { inspect, prNumberFromUrl, runStewardStage, stewardPorts } from "./pipeline-stage-steward";
-import { resolvePipelineTestCmd } from "./pipeline-stages";
+import { resolvePipelineTestCmd } from "./pipeline-test-cmd";
 
 type Out = StageResult;
 
@@ -87,6 +87,9 @@ export async function judgeMerge(
 ): Promise<MergeVerdict> {
   const scope = await loadScope(state, headSha, ctx);
   if (!scope) return refuse("the size of the change at the PR's current commit is unknown");
+  if (await ctx.ports.baseMerge?.holdsResolvedConflict(ctx.repoRoot, state.baseBranch)) {
+    return refuse(`an agent resolved a conflict with ${state.baseBranch} in this change`);
+  }
   const diff = (await ctx.ports.git.diffText?.(ctx.repoRoot, state.baseBranch)) ?? "";
   if (!diff || diff.length >= MAX_DIFF_CHARS) return refuse("the change was not checked in full");
   const loaded = await loadReceipt(headSha, ctx);

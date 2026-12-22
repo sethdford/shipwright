@@ -11,8 +11,9 @@ import { GitPipelineOps } from "../adapters/delivery/git-pipeline-ops";
 import { BunProcessRunner } from "../adapters/process/bun-process-runner";
 import type { PipelinePorts } from "../contexts/delivery";
 import { openBranch } from "../contexts/delivery/application/pipeline-branch";
-import { runMergeStage } from "../contexts/delivery/application/pipeline-stage-merge";
+import { judgeMerge, runMergeStage } from "../contexts/delivery/application/pipeline-stage-merge";
 import { runStewardStage } from "../contexts/delivery/application/pipeline-stage-steward";
+import { resolveBaseConflict } from "../contexts/delivery/application/pipeline-steward-rounds";
 import type { PipelineState } from "../contexts/delivery/domain/pipeline-types";
 import { err, ok } from "../shared/kernel/result";
 import { createInMemoryDurability } from "./in-memory-durability";
@@ -234,7 +235,7 @@ describe("the base moves right before the merge", () => {
     const r = await runMergeStage(state({ stewardDone: true, approvedStage: "merge" }), ctx);
     expect(r).toMatchObject({ ok: true, value: { needsApproval: true, costUsd: 0.5 } });
     expect(seen).toMatchObject({ merges: 0, comments: 1 });
-    expect(emitted.join()).toContain("the PR changed after it was reviewed");
+    expect(emitted.join()).toContain("an agent resolved a conflict with main in this change");
     expect(conflictsOnGithub()).toBe(false);
   });
 
@@ -265,14 +266,51 @@ describe("a new run on the branch of an earlier one", () => {
     git(repo, "checkout", "-q", "main");
     const { ctx, emitted } = world(() => {});
     expect((await openBranch(ctx, BRANCH, "main")).ok).toBe(true);
-    expect(emitted.join()).toContain("continuing as it is");
+    expect(emitted.join()).toContain("the build stage resolves that first");
     expect(git(repo, "rev-parse", "HEAD")).toBe(head);
     expect((await openBranch(ctx, "feat/new", "main")).ok).toBe(true);
     expect(emitted).toHaveLength(1);
   });
 });
 
+describe("a retry on a branch that conflicts with the base", () => {
+  test("resolves the conflict before it builds again", async () => {
+    mergeElsewhere("limits.ts", "export const LIMIT = 20;\nexport const NAME = 'b';\n");
+    const { ctx, seen } = world(resolve);
+    expect(await resolveBaseConflict(state(), ctx)).toMatchObject({ costUsd: 0.5 });
+    expect(seen.goals).toHaveLength(1);
+    expect(readFileSync(join(repo, "limits.ts"), "utf8")).toBe(RESOLVED);
+    const verdict = await judgeMerge(state(), git(repo, "rev-parse", "HEAD"), ctx);
+    expect(verdict).toEqual({
+      allowed: false,
+      reasons: ["an agent resolved a conflict with main in this change"],
+    });
+    expect(await resolveBaseConflict(state(), ctx)).toEqual({});
+    expect(seen.goals).toHaveLength(1);
+  });
+
+  test("builds without the base's commits when the agent cannot resolve it", async () => {
+    mergeElsewhere("limits.ts", "export const LIMIT = 20;\nexport const NAME = 'b';\n");
+    const head = git(repo, "rev-parse", "HEAD");
+    const { ctx, emitted } = world(() => {});
+    expect(await resolveBaseConflict(state(), ctx)).toMatchObject({ costUsd: 0.5 });
+    expect(emitted.join()).toContain("Going on without the new commits of main");
+    expect(git(repo, "rev-parse", "HEAD")).toBe(head);
+  });
+});
+
 describe("GitBaseMerge", () => {
+  test("knows a branch with a resolved conflict from one that merged cleanly", async () => {
+    const merge = new GitBaseMerge(new BunProcessRunner(), vars());
+    expect(await merge.holdsResolvedConflict(repo, "main")).toBe(false);
+    expect(await merge.holdsResolvedConflict(repo, "no-such-base")).toBe(true);
+    mergeElsewhere("other.ts", "export const other = 1;\n");
+    const clean = await merge.merge(repo, "main");
+    if (!clean.ok || clean.value.kind !== "clean") throw new Error("expected a clean merge");
+    await merge.advance(repo, clean.value.commit);
+    expect(await merge.holdsResolvedConflict(repo, "main")).toBe(false);
+  });
+
   test("says when there is nothing to do, and moves a branch without own work forward", async () => {
     const port = new GitBaseMerge(new BunProcessRunner(), vars());
     expect(await port.merge(repo, "main")).toEqual(ok({ kind: "current" }));

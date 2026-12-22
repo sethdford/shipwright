@@ -6,13 +6,13 @@
 import { idempotencyKey } from "../../../shared/kernel/durability";
 import type { AdapterError } from "../../../shared/kernel/ports";
 import { err, ok, type Result } from "../../../shared/kernel/result";
-import type { BaseConflict, BaseMergePort } from "../base-merge-port";
+import type { BaseConflict, BaseMerge, BaseMergePort } from "../base-merge-port";
 import type { PipelineState } from "../domain/pipeline-types";
 import { stageCount, stageModel } from "../domain/stage-settings";
 import { addUsage, type StageFailure, type StageUsage } from "../domain/stage-usage";
 import { conflictBrief, type FixBrief } from "../domain/steward-brief";
 import type { StageContext, StageResult } from "./pipeline-stage-intake";
-import { resolvePipelineTestCmd } from "./pipeline-stages";
+import { resolvePipelineTestCmd } from "./pipeline-test-cmd";
 import type { StewardReport } from "./steward";
 
 const MAX_BRIEF_CHARS = 60_000;
@@ -145,7 +145,26 @@ async function resolveConflict(
   }
 }
 
-/** One round that merges the base into the PR branch, with an agent for the conflicts, and pushes it. */
+/** Moves the checked-out branch to its merge with the base, with an agent for the conflicts. */
+async function takeBase(
+  state: PipelineState,
+  ctx: StageContext,
+  port: BaseMergePort,
+  merge: Exclude<BaseMerge, { kind: "current" }>,
+): Promise<Result<Merged, StageFailure>> {
+  if (merge.kind === "conflict") {
+    ctx.emit(`  Resolving the conflict with ${state.baseBranch}: ${merge.files.join(", ")}`);
+  }
+  const done: Result<Merged, StageFailure> =
+    merge.kind === "clean"
+      ? ok({ commit: merge.commit, usage: {} })
+      : await resolveConflict(state, ctx, port, merge);
+  if (!done.ok) return done;
+  const moved = await port.advance(ctx.repoRoot, done.value.commit);
+  return moved.ok ? done : err({ ...moved.error, usage: done.value.usage });
+}
+
+/** One round that brings the base into the PR branch and pushes it. */
 export async function mergeBaseRound(
   state: PipelineState,
   ctx: StageContext,
@@ -158,17 +177,28 @@ export async function mergeBaseRound(
   const merge = await port.merge(ctx.repoRoot, state.baseBranch);
   if (!merge.ok) return merge;
   if (merge.value.kind === "current") return ok({});
-  if (merge.value.kind === "conflict") {
-    ctx.emit(`  Resolving the conflict with ${state.baseBranch}: ${merge.value.files.join(", ")}`);
-  }
-  const done: Result<Merged, StageFailure> =
-    merge.value.kind === "clean"
-      ? ok({ commit: merge.value.commit, usage: {} })
-      : await resolveConflict(state, ctx, port, merge.value);
-  if (!done.ok) return done;
-  const { commit, usage } = done.value;
-  const moved = await port.advance(ctx.repoRoot, commit);
-  if (!moved.ok) return err({ ...moved.error, usage });
+  const merged = await takeBase(state, ctx, port, merge.value);
+  if (!merged.ok) return merged;
+  const { commit, usage } = merged.value;
   const pushed = await pushHead(state, ctx, commit);
   return pushed.ok ? ok(usage) : err({ ...pushed.error, usage });
+}
+
+/**
+ * Before a build: an earlier run's branch can conflict with the base, and a build on top of it could
+ * never merge. A conflict that stays is left to the steward stage. The merge stage still leaves such
+ * a PR to a person (ADR-0049). Returns what the agent cost.
+ */
+export async function resolveBaseConflict(
+  state: PipelineState,
+  ctx: StageContext,
+): Promise<StageUsage> {
+  const port = ctx.ports.baseMerge;
+  if (!port || ctx.opts.noGithub) return {};
+  const merge = await port.merge(ctx.repoRoot, state.baseBranch);
+  if (!merge.ok || merge.value.kind !== "conflict") return {};
+  const merged = await takeBase(state, ctx, port, merge.value);
+  if (merged.ok) return merged.value.usage;
+  ctx.emit(`  Going on without the new commits of ${state.baseBranch}: ${merged.error.message}`);
+  return merged.error.usage ?? {};
 }

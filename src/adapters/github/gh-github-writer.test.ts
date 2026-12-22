@@ -39,7 +39,7 @@ async function fencedWriter(runner: FakeProcessRunner) {
   const claimed = await durability.queue.claim("breaker", "w1", 60_000);
   if (!claimed.ok || !claimed.value) throw new Error("expected lease");
   return {
-    writer: new GhGithubWriter(runner, durability.sideEffects),
+    writer: new GhGithubWriter(runner, durability.sideEffects, undefined, async () => {}),
     fence: claimed.value.fence as FenceToken,
     durability,
   };
