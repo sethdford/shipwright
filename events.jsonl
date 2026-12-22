@@ -7255,3 +7255,4 @@
 {"ts":"2026-12-20T21:46:02Z","ts_epoch":1797803162,"type":"cost.record","input_tokens":335351,"output_tokens":5258,"model":"opus","stage":"pipeline","issue":9060,"pr":"","pipeline_id":"","cost_usd":1.8082,"cost_source":"estimated"}
 {"ts":"2026-12-21T13:03:13Z","type":"regression.check","status":"fail","regressions":2,"improvements":1}
 {"ts":"2026-12-21T13:03:14Z","type":"regression.baseline","timestamp":"2026-12-21T13:03:14Z","test_count":0,"pass_rate":0,"script_count":148,"total_lines":69466}
+{"ts":"2026-12-22T02:05:40Z","ts_epoch":1797905140,"type":"acceptance.locked","issue":4566,"attempt":2}
