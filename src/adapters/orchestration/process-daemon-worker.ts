@@ -6,6 +6,7 @@ import type {
   JobPollResult,
   SpawnedJob,
   SpawnPipelineSpec,
+  WaitingRun,
 } from "../../contexts/orchestration";
 import type { AdapterError, ProcessRunner } from "../../shared/kernel/ports";
 import { err, ok, type Result } from "../../shared/kernel/result";
@@ -68,6 +69,12 @@ export class ProcessDaemonWorker implements DaemonWorkerPort {
     private readonly stateDir: string,
     private readonly env: Readonly<Record<string, string | undefined>>,
   ) {}
+
+  async waitingRun(issue: number): Promise<WaitingRun | null> {
+    const { worktree } = this.placeOf(issue);
+    const stage = waitingStage(worktree);
+    return stage ? { stage, worktree } : null;
+  }
 
   /** Nobody pulls on a daemon's machine: without this fetch every issue starts from old code. */
   private async upToDateBase(baseBranch: string): Promise<string> {
