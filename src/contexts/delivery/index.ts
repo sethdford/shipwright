@@ -188,6 +188,7 @@ export * from "./domain/semantic-crdt";
 export * from "./domain/semantic-merge";
 export * from "./domain/shadow-replay";
 export * from "./domain/shared-blackboard";
+export { parseLoopUsage, type StageFailure, type StageUsage } from "./domain/stage-usage";
 export { type BriefItem, type FixBrief, REPLIES_FILE } from "./domain/steward-brief";
 export type { CheckFailure, CheckRun } from "./domain/steward-ci";
 export {

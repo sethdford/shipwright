@@ -1,11 +1,13 @@
 import { existsSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
-import type {
-  PipelineBuildLoopOutput,
-  PipelineBuildLoopRequest,
-  PipelineLoopRunner,
+import {
+  type PipelineBuildLoopOutput,
+  type PipelineBuildLoopRequest,
+  type PipelineLoopRunner,
+  parseLoopUsage,
+  type StageFailure,
 } from "../../contexts/delivery";
-import type { AdapterError, ProcessRunner } from "../../shared/kernel/ports";
+import type { ProcessRunner } from "../../shared/kernel/ports";
 import { err, ok, type Result } from "../../shared/kernel/result";
 import { testEnv } from "../process/bash-command-runner";
 import { runOrFail } from "../process/run-or-fail";
@@ -108,7 +110,7 @@ export class SubprocessPipelineLoopRunner implements PipelineLoopRunner {
 
   async runBuildLoop(
     req: PipelineBuildLoopRequest,
-  ): Promise<Result<PipelineBuildLoopOutput, AdapterError>> {
+  ): Promise<Result<PipelineBuildLoopOutput, StageFailure>> {
     // The goal (issue text) goes in a file beside the clone, not in argv: a test that matches
     // command lines (pgrep -f, pkill -f) would otherwise match, and could kill, the loop (#8711).
     const goalFile = join(dirname(req.repoDir), "build-goal.md");
@@ -129,18 +131,20 @@ export class SubprocessPipelineLoopRunner implements PipelineLoopRunner {
       abort: watch.abort,
     });
     watch.dispose();
+    const output = `${r.stdout}\n${r.stderr}`.trim();
+    const usage = parseLoopUsage(r.stdout);
     if (watch.stopped()) {
       process.stderr.write(
         `  ⚠ sw loop printed its result but had not exited ${Math.round(this.exitGraceMs / 1000)}s later; stopped it (#4566)\n`,
       );
-      if (LOOP_SUCCESS.test(r.stdout)) return ok({ output: `${r.stdout}\n${r.stderr}`.trim() });
+      if (LOOP_SUCCESS.test(r.stdout)) return ok({ output, ...usage });
     }
     if (r.exitCode !== 0 || r.timedOut) {
       const reason = r.timedOut
         ? `sw loop timed out after ${Math.round(timeoutMs / 1000)}s`
         : (r.stderr || r.stdout || `sw loop exited with ${r.exitCode}`).trim();
-      return err({ kind: r.timedOut ? "transient" : "failed", message: reason });
+      return err({ kind: r.timedOut ? "transient" : "failed", message: reason, usage });
     }
-    return ok({ output: `${r.stdout}\n${r.stderr}`.trim() });
+    return ok({ output, ...usage });
   }
 }
