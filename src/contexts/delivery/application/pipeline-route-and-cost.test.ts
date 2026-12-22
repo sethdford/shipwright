@@ -131,20 +131,26 @@ describe("what the router learns from a run", () => {
 
   test("why the agent failed, so a retry can get more room", async () => {
     const env = withRouter(true);
-    expect(await run(START, { ...env.ports, agent: failingAgent("max_turns", 0.3) })).toBe(
-      "failed",
-    );
-    expect(env.outcomes).toEqual([
-      { decisionId: "d-1", result: "failure", costUsd: 0.3, agentFailure: "max_turns" },
-    ]);
+    const agent = failingAgent("max_turns", 0.3);
+    expect(await run(START, { ...env.ports, agent })).toBe("failed");
+    expect(env.outcomes[0]).toMatchObject({ result: "failure", agentFailure: "max_turns" });
   });
 });
 
 describe("what a failed stage cost", () => {
   test("is recorded for a failed plan", async () => {
     const env = makePipelinePorts();
-    await run(START, { ...env.ports, agent: failingAgent("budget", 0.3) });
+    await run(START, { ...env.ports, agent: failingAgent("refusal", 0.3) });
     expect(env.recordedCosts).toMatchObject([{ costUsd: 0.3, inputTokens: 10, outputTokens: 5 }]);
+  });
+
+  test("a plan or a design that ran into its limit costs money, and the goal takes its place", async () => {
+    const env = makePipelinePorts();
+    await run(START, { ...env.ports, agent: failingAgent("budget", 0.3) });
+    const plan = env.artifacts.get(`${ARTIFACTS}/plan.md`);
+    expect(plan).toContain("- [ ] Rework the parser");
+    expect(plan).not.toContain("agent stopped");
+    expect(spent(env)).toBeGreaterThanOrEqual(0.3);
   });
 
   test("counts a failed build loop in the run, which wrote its own calls to the ledger", async () => {

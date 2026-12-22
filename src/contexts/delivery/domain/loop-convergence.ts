@@ -42,6 +42,8 @@ export interface ExtractedClaudeOutput {
   readonly costUsd: number;
   readonly sessionId?: string;
   readonly denied?: readonly string[];
+  /** The result message itself, which also says whether the call was stopped or failed. */
+  readonly record?: object;
 }
 
 interface RawClaudeRecord {
@@ -88,7 +90,7 @@ function extractRecord(rec: RawClaudeRecord): ExtractedClaudeOutput {
   const costUsd = toNum(rec.total_cost_usd);
   const sessionId = typeof rec.session_id === "string" ? rec.session_id : undefined;
   const denied = deniedCalls(rec.permission_denials);
-  const more = denied.length > 0 ? { denied } : {};
+  const more = denied.length > 0 ? { denied, record: rec } : { record: rec };
   return { text: text || "(no output)", inputTokens, outputTokens, costUsd, sessionId, ...more };
 }
 
