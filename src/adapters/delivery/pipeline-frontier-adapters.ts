@@ -81,11 +81,27 @@ async function loadDecomposedDagImpl(
   return parseTaskDagList(latest?.tasks ?? latest?.subtasks);
 }
 
+/** File names come from agent-written commits: only plain ones may enter a shell command (#8534). */
+const SHELL_SAFE_PATH = /^[A-Za-z0-9_@+][A-Za-z0-9._/@+-]*$/;
+
+function usesBunTest(repoRoot: string): boolean {
+  try {
+    const pkg = JSON.parse(readFileSync(join(repoRoot, "package.json"), "utf8")) as {
+      scripts?: Record<string, unknown>;
+    };
+    return Object.values(pkg.scripts ?? {}).some((s) => /\bbun test\b/.test(String(s)));
+  } catch {
+    return false;
+  }
+}
+
+/** The affected tests' command, or undefined to run the full suite. */
 async function selectFastTestCmdImpl(
   runner: ProcessRunner,
   repoRoot: string,
   baseBranch: string,
 ): Promise<string | undefined> {
+  if (!usesBunTest(repoRoot)) return undefined;
   const [changed, allFiles] = await Promise.all([
     listGitLines(runner, repoRoot, ["git", "diff", "--name-only", `${baseBranch}...HEAD`]),
     listGitLines(runner, repoRoot, ["git", "ls-files"]),
@@ -94,7 +110,7 @@ async function selectFastTestCmdImpl(
   const sel = selectAffectedTests(changed, [], allFiles);
   if (sel.fallbackToFullSuite || sel.selectedTests.length === 0) return undefined;
   const tsTests = sel.selectedTests.filter((p) => /\.(?:test|spec)\.[cm]?[jt]sx?$/.test(p));
-  if (tsTests.length === 0) return undefined;
+  if (tsTests.length === 0 || !tsTests.every((p) => SHELL_SAFE_PATH.test(p))) return undefined;
   return `bun test ${tsTests.join(" ")}`;
 }
 

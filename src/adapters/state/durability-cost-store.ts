@@ -13,8 +13,8 @@ import {
 import type { Durability } from "../../shared/kernel/durability";
 import { withStateLease } from "./state-lease";
 
-const COSTS_RUN_ID = "intelligence:costs";
-const BUDGET_RUN_ID = "intelligence:budget";
+export const COSTS_RUN_ID = "intelligence:costs";
+export const BUDGET_RUN_ID = "intelligence:budget";
 const PRICING_RUN_ID = "intelligence:pricing";
 const OUTCOMES_RUN_ID = "intelligence:outcomes";
 

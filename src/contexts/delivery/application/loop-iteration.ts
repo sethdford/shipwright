@@ -151,6 +151,7 @@ interface IterationArtifacts {
   readonly usage: AgentUsage;
   readonly outputText: string;
   readonly promptLen: number;
+  readonly goal: string;
   /** The loop's start commit; secrets in committed work are scanned too. */
   readonly base?: string;
 }
@@ -162,7 +163,7 @@ async function recordIterationArtifacts(a: IterationArtifacts): Promise<readonly
   );
   const diffText = await a.ports.git.diffText(a.repoRoot, a.base);
   const secretLeaks = [...detectSecretLeak(diffText)];
-  const blast = evaluateDeletionBlastRadius(diffText);
+  const blast = evaluateDeletionBlastRadius(diffText, a.goal);
   if (blast.blocked && blast.reason) secretLeaks.push(blast.reason);
   await journalIteration(
     a.ports,
@@ -252,6 +253,7 @@ export async function executeLoopIteration(
     iterNum: state.iteration + 1,
     ...res,
     promptLen: prompt.length,
+    goal: state.goal,
     ...(state.loopStartCommit ? { base: state.loopStartCommit } : {}),
   });
   return ok({ ...res, completedSignal: hasCompletionSignal(res.outputText), secretLeaks });

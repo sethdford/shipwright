@@ -2,16 +2,23 @@ import type { LoopOptions } from "./loop-args";
 import type { LoopRunState } from "./loop-convergence";
 
 const SECRET_PATTERNS: readonly { readonly label: string; readonly re: RegExp }[] = [
-  { label: "api key leak", re: /\bapi[_ -]?key\s*(leaked|[:=]\s*["']?[A-Za-z0-9_-]{8,})/i },
+  // A literal value: long, with a digit and a letter, and nothing after it that makes it code.
+  {
+    label: "api key leak",
+    re: /api[_-]?key["']?\s*[:=]\s*["']?(?=[\w-]*\d)(?=[\w-]*[A-Za-z])[\w-]{16,}["']?\s*[;,]?\s*$/i,
+  },
+  { label: "anthropic or openai key", re: /\bsk-(ant-|proj-)?[A-Za-z0-9_-]{24,}/ },
   { label: "private key", re: /-----BEGIN (RSA |EC |OPENSSH )?PRIVATE KEY-----/ },
   { label: "aws access key", re: /\bAKIA[0-9A-Z]{16}\b/ },
   { label: "github token", re: /\bgh[pousr]_[A-Za-z0-9]{20,}\b/ },
+  { label: "github token", re: /\bgithub_pat_[A-Za-z0-9_]{20,}/ },
 ];
 
+/** Secrets in the lines a diff adds. Removed and unchanged lines are not this change's leak. */
 export function detectSecretLeak(diffText: string): readonly string[] {
-  const hits: string[] = [];
-  for (const p of SECRET_PATTERNS) if (p.re.test(diffText)) hits.push(p.label);
-  return hits;
+  const added = diffText.split("\n").filter((l) => l.startsWith("+") && !l.startsWith("+++ "));
+  const hits = SECRET_PATTERNS.filter((p) => added.some((line) => p.re.test(line)));
+  return [...new Set(hits.map((p) => p.label))];
 }
 
 export interface DeletionBlastRadiusVerdict {
