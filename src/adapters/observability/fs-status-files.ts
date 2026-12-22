@@ -4,7 +4,6 @@ import type {
   DaemonCompletionRecord,
   DaemonJobRecord,
   HeartbeatRecord,
-  StatusEventRecord,
   TaskListRecord,
   TeamConfigRecord,
   TrackerConfigRecord,
@@ -98,33 +97,6 @@ export function readRemoteMachinesFile(
   return parsed.machines.filter(isRecord);
 }
 
-const RELEVANT_EVENTS = new Set([
-  "daemon.spawn",
-  "daemon.reap",
-  "stage.started",
-  "stage.completed",
-  "daemon.poll",
-]);
-
-export function readRecentEventsFile(homeDir: string): readonly StatusEventRecord[] {
-  const file = join(homeDir, ".shipwright", "events.jsonl");
-  if (!existsSync(file)) return [];
-  const lines = readFileSync(file, "utf8").split("\n").slice(-200);
-  const events: StatusEventRecord[] = [];
-  for (const line of lines) {
-    if (!line.trim()) continue;
-    try {
-      const obj = JSON.parse(line);
-      if (isRecord(obj) && typeof obj.type === "string" && RELEVANT_EVENTS.has(obj.type)) {
-        events.push(obj as unknown as StatusEventRecord);
-      }
-    } catch {
-      // Skip malformed line.
-    }
-  }
-  return events.slice(-8);
-}
-
 export function parseDaemonStatePayload(
   raw: Record<string, unknown>,
   running: boolean,
@@ -158,6 +130,34 @@ export function parseDaemonStatePayload(
   };
 }
 
+const textOr = <T>(value: unknown, otherwise: T): string | T =>
+  typeof value === "string" ? value : otherwise;
+const numberOr = <T>(value: unknown, otherwise: T): number | T =>
+  typeof value === "number" ? value : otherwise;
+const numberOrText = (value: unknown): number | string | null =>
+  numberOr(value, null) ?? textOr(value, null);
+
+async function readHeartbeat(
+  path: string,
+  isAlive: (pid: number) => Promise<boolean>,
+): Promise<HeartbeatRecord> {
+  const parsed = readJsonSafe(path);
+  const rec = isRecord(parsed) ? parsed : {};
+  const pid = Number(rec.pid);
+  return {
+    job_id: basename(path, ".json"),
+    stage: textOr(rec.stage, "unknown"),
+    timestamp: textOr(rec.timestamp, null),
+    iteration: numberOr(rec.iteration, 0),
+    pid: numberOrText(rec.pid),
+    alive: Number.isFinite(pid) && pid > 0 && (await isAlive(pid)),
+    issue: numberOrText(rec.issue),
+    last_activity: textOr(rec.last_activity, null),
+    updated_at: textOr(rec.updated_at, null),
+    memory_mb: numberOr(rec.memory_mb, 0),
+  };
+}
+
 export async function readHeartbeatsDir(
   homeDir: string,
   isAlive: (pid: number) => Promise<boolean>,
@@ -169,23 +169,6 @@ export async function readHeartbeatsDir(
     .map((f) => f.name)
     .sort(byCodeUnit);
   const out: HeartbeatRecord[] = [];
-  for (const file of files) {
-    const parsed = readJsonSafe(join(dir, file));
-    const rec = isRecord(parsed) ? parsed : {};
-    const pidVal = typeof rec.pid === "number" ? rec.pid : Number(rec.pid);
-    const alive = Number.isFinite(pidVal) && pidVal > 0 ? await isAlive(pidVal) : false;
-    out.push({
-      job_id: basename(file, ".json"),
-      stage: typeof rec.stage === "string" ? rec.stage : "unknown",
-      timestamp: typeof rec.timestamp === "string" ? rec.timestamp : null,
-      iteration: typeof rec.iteration === "number" ? rec.iteration : 0,
-      pid: typeof rec.pid === "number" || typeof rec.pid === "string" ? rec.pid : null,
-      alive,
-      issue: typeof rec.issue === "number" || typeof rec.issue === "string" ? rec.issue : null,
-      last_activity: typeof rec.last_activity === "string" ? rec.last_activity : null,
-      updated_at: typeof rec.updated_at === "string" ? rec.updated_at : null,
-      memory_mb: typeof rec.memory_mb === "number" ? rec.memory_mb : 0,
-    });
-  }
+  for (const file of files) out.push(await readHeartbeat(join(dir, file), isAlive));
   return out;
 }

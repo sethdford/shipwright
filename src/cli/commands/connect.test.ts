@@ -25,8 +25,6 @@ function makeFakeConnect(opts?: {
       teamConfigFile: "/home/u/.shipwright/team-config.json",
       connectLog: "/home/u/.shipwright/connect.log",
       daemonPidFile: "/home/u/.shipwright/daemon.pid",
-      daemonStateFile: "/home/u/.shipwright/daemon-state.json",
-      eventsFile: "/home/u/.shipwright/events.jsonl",
     }),
     ensureShipwrightDir: () => {},
     readPidFile: (p) => pids.get(p) ?? null,
@@ -46,8 +44,7 @@ function makeFakeConnect(opts?: {
     saveTeamConfig: (json) => {
       savedConfig = parseTeamConfig(json);
     },
-    readDaemonStateRaw: () => null,
-    readEventsRaw: () => null,
+    readWork: () => ({ activeJobs: [], queued: [], events: [] }),
     readDefaultDashboardPort: () => 8767,
     resolveGitUserName: async () => "git-dev",
     resolveShortHostname: async () => "mac-01",

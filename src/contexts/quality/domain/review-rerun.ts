@@ -56,8 +56,7 @@ export function hasRerunRequest(
   marker: string,
   headSha: string,
 ): boolean {
-  const joined = comments.join("\n");
-  return joined.includes(marker) && joined.includes(`sha:${headSha}`);
+  return comments.some((c) => c.includes(marker) && c.includes(`sha:${headSha}`));
 }
 
 export function buildRerunCommentBody(
@@ -78,19 +77,16 @@ export function buildRerunCommentBody(
   ].join("\n");
 }
 
+/** Ends that let a review count. A cancelled, stale or timed-out check has reviewed nothing. */
+const REVIEWED = new Set<string | null>(["success", "neutral", "skipped"]);
+
 export function evaluateReviewChecks(
   checks: readonly ReviewCheckRun[],
 ): "none" | "pending" | "passed" | "failed" {
   const relevant = checks.filter((c) => /review|code.review/i.test(c.name));
   if (relevant.length === 0) return "none";
-  let allComplete = true;
-  let anyFailure = false;
-  for (const c of relevant) {
-    if (c.status !== "completed") allComplete = false;
-    if (c.conclusion === "failure" || c.conclusion === "action_required") anyFailure = true;
-  }
-  if (!allComplete) return "pending";
-  return anyFailure ? "failed" : "passed";
+  if (relevant.some((c) => c.status !== "completed")) return "pending";
+  return relevant.every((c) => REVIEWED.has(c.conclusion)) ? "passed" : "failed";
 }
 
 export function renderReviewRerunHelp(): string {

@@ -54,36 +54,24 @@ export function getCommitType(subject: string): string {
   return m?.[1]?.toLowerCase() ?? "other";
 }
 
-export function parseGitLogLines(raw: string): ParsedCommit[] {
-  const out: ParsedCommit[] = [];
-  for (const line of raw.split("\n")) {
-    const trimmed = line.trim();
-    if (!trimmed) continue;
-    const parts = trimmed.split("|");
-    if (parts.length >= 5) {
-      const subject = parts[4] ?? "";
-      const body = parts[5] ?? "";
-      out.push({
-        sha: parts[0] ?? "",
-        author: parts[1] ?? "",
-        date: parts[3] ?? "",
-        type: getCommitType(subject),
-        subject,
-        breaking: subject.includes("!:") || body.includes("BREAKING CHANGE"),
-      });
-    } else if (parts.length >= 2) {
-      const subject = parts[1] ?? "";
-      out.push({
-        sha: parts[0] ?? "",
-        author: "",
-        date: "",
-        type: getCommitType(subject),
-        subject,
-        breaking: subject.includes("!:"),
-      });
-    }
-  }
-  return out;
+/** Control characters between fields and commits: a subject or a body can hold anything else. */
+const FIELD = "\u001f";
+const COMMIT = "\u001e";
+export const GIT_LOG_FORMAT = "--pretty=format:%h%x1f%an%x1f%ad%x1f%s%x1f%b%x1e";
+
+export function parseGitLog(raw: string): ParsedCommit[] {
+  return raw
+    .split(COMMIT)
+    .map((record) => record.trimStart().split(FIELD))
+    .filter(([sha]) => sha)
+    .map(([sha = "", author = "", date = "", subject = "", body = ""]) => ({
+      sha,
+      author,
+      date,
+      type: getCommitType(subject),
+      subject,
+      breaking: /^\w+(\([^)]*\))?!:/.test(subject) || /^BREAKING[ -]CHANGE/m.test(body),
+    }));
 }
 
 export function recommendBump(commits: readonly ParsedCommit[]): "major" | "minor" | "patch" {

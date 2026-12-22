@@ -117,3 +117,36 @@ export function summarizeActionRuns(rawJson: string): ActionRunSummary[] {
     return [];
   }
 }
+
+/** The text of a file from GitHub's contents API, which sends it in base64. */
+export function decodeContents(rawJson: string): string {
+  const { content = "" } = JSON.parse(rawJson) as { content?: string };
+  const bytes = Uint8Array.from(atob(content.replace(/\s+/g, "")), (c) => c.charCodeAt(0));
+  return new TextDecoder().decode(bytes);
+}
+
+export interface SimilarIssue {
+  readonly number: number;
+  readonly title: string;
+  readonly state: string;
+}
+
+export function parseSearch(rawJson: string): SimilarIssue[] {
+  const { items = [] } = JSON.parse(rawJson) as { items?: readonly SimilarIssue[] };
+  return items.map(({ number, title, state }) => ({ number, title, state }));
+}
+
+interface HistoryCount {
+  readonly data?: {
+    readonly repository?: {
+      readonly defaultBranchRef?: {
+        readonly target?: { readonly history?: { readonly totalCount?: number } };
+      };
+    };
+  };
+}
+
+export function parseCount(rawJson: string): number {
+  const { data } = JSON.parse(rawJson) as HistoryCount;
+  return data?.repository?.defaultBranchRef?.target?.history?.totalCount ?? 0;
+}

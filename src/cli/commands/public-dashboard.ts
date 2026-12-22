@@ -6,7 +6,7 @@ export const publicDashboardCommand: Command = {
   name: "public-dashboard",
   aliases: ["share"],
   summary: "Export shareable static status dashboards, embeds, and revocable share links",
-  usage: "shipwright public-dashboard <export|embed|list|revoke|cleanup|config|help> [args]",
+  usage: "shipwright public-dashboard <export|share|embed|list|revoke|cleanup|config|help> [args]",
   run(args, ctx) {
     return runPublicDashboard(args, ctx.workspace(), {
       out: (line) => ctx.io.out(`${line}\n`),

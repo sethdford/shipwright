@@ -278,4 +278,167 @@ theorem unknown_sink_gets_nothing (input required : Int) :
 theorem trusted_data_flows (rank : Int) : flowAllowed true rank rank = true := by
   simp [flowAllowed]
 
+/-! ## Starts of one issue: the daemon starts it, it fails, or the daemon is killed under it -/
+
+structure Issue where
+  attempt : Int
+  running : Bool
+  starts : Int
+  kills : Int
+
+/-- A killed daemon starts the same attempt again; a failure leads to the next attempt. -/
+inductive IssueStep (maxRetries cap : Int) : Issue → Issue → Prop
+  | start (i : Issue) (hr : i.running = false) (h : attemptAllowed i.attempt cap = true) :
+      IssueStep maxRetries cap i { i with running := true, starts := i.starts + 1 }
+  | killed (i : Issue) (hr : i.running = true) :
+      IssueStep maxRetries cap i { i with running := false, kills := i.kills + 1 }
+  | failed (i : Issue) (hr : i.running = true) (h : retryAllowed i.attempt maxRetries cap = true) :
+      IssueStep maxRetries cap i { i with running := false, attempt := i.attempt + 1 }
+
+inductive Life (maxRetries cap : Int) : Issue → Prop
+  | labeled : Life maxRetries cap ⟨0, false, 0, 0⟩
+  | step {a b : Issue} : Life maxRetries cap a → IssueStep maxRetries cap a b → Life maxRetries cap b
+
+theorem starts_are_counted {m c : Int} {i : Issue} (h : Life m c i) :
+    0 ≤ i.attempt ∧ (i.attempt ≤ m ∨ i.attempt = 0) ∧ (i.attempt ≤ c ∨ i.attempt = 0) ∧
+    i.starts = i.attempt + i.kills + (if i.running then 1 else 0) := by
+  induction h with
+  | labeled => simp
+  | step _ s ih =>
+    cases s with
+    | start hr _ => simp [hr] at ih ⊢; omega
+    | killed hr => simp [hr] at ih ⊢; omega
+    | failed hr h => simp [hr, retryAllowed] at ih h ⊢; omega
+
+/-- No chain of failures starts an issue more often than its settings and the cap allow. -/
+theorem an_issue_never_starts_too_often {m c : Int} {i : Issue} (h : Life m c i)
+    (hm : 0 ≤ m) (hc : 0 ≤ c) :
+    i.starts ≤ 1 + m + i.kills ∧ i.starts ≤ 1 + c + i.kills := by
+  have := starts_are_counted h
+  cases hr : i.running <;> simp [hr] at this <;> omega
+
+theorem attempt_over_the_cap_never_starts (attempt cap : Int) (h : cap < attempt ∨ attempt < 0) :
+    attemptAllowed attempt cap = false := by
+  simp [attemptAllowed]; omega
+
+theorem every_retry_that_is_allowed_can_start (attempt maxRetries cap : Int) (h0 : 0 ≤ attempt)
+    (h : retryAllowed attempt maxRetries cap = true) : attemptAllowed (attempt + 1) cap = true := by
+  simp [retryAllowed] at h; simp [attemptAllowed]; omega
+
+theorem first_start_and_last_retry_are_allowed (n : Int) (h : 0 ≤ n) :
+    attemptAllowed 0 n = true ∧ attemptAllowed n n = true ∧
+    retryAllowed n (n + 1) (n + 1) = true := by
+  simp [attemptAllowed, retryAllowed]; omega
+
+/-! ## Stage order, for any list of stages -/
+
+structure Stage where
+  enabled : Bool
+  complete : Bool
+  skipped : Bool
+  isCheck : Bool
+
+def Stage.settled (s : Stage) : Bool := stageSettled s.enabled s.complete s.skipped
+
+/-- What `findNextStage` does. -/
+def nextStage (stages : List Stage) : Option Stage := stages.find? (fun s => !s.settled)
+
+/-- When a stage runs, every stage above it that is switched on is complete or was skipped. -/
+theorem no_stage_runs_early {stages : List Stage} {s : Stage} (h : nextStage stages = some s) :
+    ∃ above below, stages = above ++ s :: below ∧
+      ∀ x ∈ above, x.enabled = true → x.complete = true ∨ x.skipped = true := by
+  obtain ⟨_, above, below, hl, ha⟩ := List.find?_eq_some_iff_append.mp h
+  refine ⟨above, below, hl, fun x hx he => ?_⟩
+  simpa [Stage.settled, stageSettled, he] using ha x hx
+
+/-- A pipeline is complete only when no stage is left out. -/
+theorem pipeline_ends_after_every_stage {stages : List Stage} (h : nextStage stages = none) :
+    ∀ x ∈ stages, x.enabled = true → x.complete = true ∨ x.skipped = true := by
+  intro x hx he
+  have := List.find?_eq_none.mp h x hx
+  cases hc : x.complete <;> simp_all [Stage.settled, stageSettled]
+
+theorem settled_stage_never_runs_again {stages : List Stage} {s : Stage}
+    (h : nextStage stages = some s) :
+    s.enabled = true ∧ s.complete = false ∧ s.skipped = false := by
+  have := List.find?_some h
+  simpa [Stage.settled, stageSettled, and_assoc] using this
+
+/-- What a repair does to the stages. -/
+def repaired (stages : List Stage) : List Stage :=
+  stages.map fun s => { s with
+    complete := countsAfterRepair s.isCheck s.complete
+    skipped := countsAfterRepair s.isCheck s.skipped }
+
+/-- After a repair nothing below a check runs before that check has run again. -/
+theorem repair_is_checked_again {stages : List Stage} {s : Stage}
+    (h : nextStage (repaired stages) = some s) :
+    ∃ above below, repaired stages = above ++ s :: below ∧
+      ∀ x ∈ above, x.isCheck = true → x.enabled = false := by
+  obtain ⟨above, below, hl, ha⟩ := no_stage_runs_early h
+  refine ⟨above, below, hl, fun x hx hc => ?_⟩
+  have hm : x ∈ repaired stages := by simp [hl, hx]
+  obtain ⟨y, _, rfl⟩ := List.mem_map.mp hm
+  cases he : y.enabled
+  · rfl
+  · have := ha _ hx he
+    simp at hc
+    simp [countsAfterRepair, hc] at this
+
+/-- A repair costs no other work: what is not a check stays as it was. -/
+theorem repair_keeps_other_stages (settled : Bool) : countsAfterRepair false settled = settled := by
+  simp [countsAfterRepair]
+
+/-! ## Agent changes: the trusted branch after any number of patches -/
+
+structure Trusted where
+  head : Int
+  violations : Int
+  files : Int
+  patches : Int
+
+/-- A patch was made for the commit `base`. Landing makes a new commit. -/
+inductive Lands (maxFiles : Int) : Trusted → Trusted → Prop
+  | patch (t : Trusted) (base violations files added maxAdded deleted maxDeleted : Int)
+      (clean : Bool)
+      (h : patchMayLand (t.head == base) clean violations files maxFiles added maxAdded
+        deleted maxDeleted = true) :
+      Lands maxFiles t ⟨t.head + 1, t.violations + violations, t.files + files, t.patches + 1⟩
+
+inductive History (maxFiles : Int) (start : Int) : Trusted → Prop
+  | empty : History maxFiles start ⟨start, 0, 0, 0⟩
+  | land {a b : Trusted} : History maxFiles start a → Lands maxFiles a b → History maxFiles start b
+
+/-- However many patches land, none of them brought in anything that the judge refuses. -/
+theorem no_violation_reaches_the_branch {m s : Int} {t : Trusted} (h : History m s t) :
+    t.violations = 0 := by
+  induction h with
+  | empty => rfl
+  | land _ l ih => cases l; simp_all [patchMayLand]
+
+theorem agent_changes_stay_in_budget {m s : Int} {t : Trusted} (h : History m s t) :
+    t.files ≤ t.patches * m := by
+  induction h with
+  | empty => simp
+  | land _ l ih =>
+    cases l with
+    | patch _ _ _ _ _ _ _ _ h =>
+      simp [patchMayLand] at h
+      simp [Int.add_mul]; omega
+
+/-- Of two patches made for the same commit only one can land; the other was judged on old code. -/
+theorem patch_for_old_code_never_lands (t : Trusted) (clean : Bool)
+    (violations files maxFiles added maxAdded deleted maxDeleted : Int) :
+    patchMayLand (t.head + 1 == t.head) clean violations files maxFiles added maxAdded
+      deleted maxDeleted = false := by
+  have : (t.head + 1 == t.head) = false := by simp; omega
+  simp [patchMayLand, this]
+
+theorem patch_lands_only_when (base clean : Bool)
+    (violations files maxFiles added maxAdded deleted maxDeleted : Int) :
+    patchMayLand base clean violations files maxFiles added maxAdded deleted maxDeleted = true ↔
+      base = true ∧ clean = true ∧ violations = 0 ∧ files ≤ maxFiles ∧ added ≤ maxAdded ∧
+      deleted ≤ maxDeleted := by
+  simp [patchMayLand, and_assoc]
+
 end ShipwrightKernel.CoreTheorems

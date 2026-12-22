@@ -1,4 +1,5 @@
 /** Pure diff-scoped mutation testing domain for `shipwright mutate` (F1: no I/O). */
+import { readFlags } from "../../../shared/kernel/flags";
 
 export type MutationOperator = "equality" | "relational" | "logical" | "boolean" | "arithmetic";
 
@@ -56,70 +57,51 @@ export function isMutableSourceFile(path: string): boolean {
   return SOURCE_FILE_RE.test(path) && !TEST_FILE_RE.test(path);
 }
 
+const wholeOr = (otherwise: number, raw: string | undefined): number =>
+  Number.parseInt(raw ?? "", 10) || otherwise;
+
 export function parseMutationArgs(args: readonly string[]): MutateArgs {
-  let baseRef = "HEAD";
-  const files: string[] = [];
-  let testCmd: string[] = ["bun", "test"];
-  let maxMutants = 30;
-  let minScorePct = 70;
-  let timeoutMs = 15_000;
-  let dryRun = false;
-  let json = false;
-  let help = false;
-  for (let i = 0; i < args.length; i++) {
-    const a = args[i] ?? "";
-    if (a === "--help" || a === "-h" || a === "help") help = true;
-    else if (a === "--json") json = true;
-    else if (a === "--dry-run") dryRun = true;
-    else if (a === "--base" && args[i + 1]) baseRef = args[++i] ?? "HEAD";
-    else if (a === "--file" && args[i + 1]) files.push(args[++i] ?? "");
-    else if (a === "--max-mutants" && args[i + 1]) {
-      maxMutants = Math.max(1, Number.parseInt(args[++i] ?? "30", 10) || 30);
-    } else if (a === "--min-score" && args[i + 1]) {
-      minScorePct = Math.min(100, Math.max(0, Number.parseInt(args[++i] ?? "70", 10) || 70));
-    } else if (a === "--timeout-ms" && args[i + 1]) {
-      timeoutMs = Math.max(500, Number.parseInt(args[++i] ?? "15000", 10) || 15_000);
-    } else if (a === "--test-cmd" && args[i + 1]) {
-      testCmd = (args[++i] ?? "").trim().split(/\s+/).filter(Boolean);
-    } else if (a === "--") {
-      const rest = args.slice(i + 1).filter(Boolean);
-      if (rest.length > 0) testCmd = [...rest];
-      break;
-    }
-  }
-  return { baseRef, files, testCmd, maxMutants, minScorePct, timeoutMs, dryRun, json, help };
+  const dashes = args.indexOf("--");
+  const own = dashes === -1 ? args : args.slice(0, dashes);
+  const command = dashes === -1 ? [] : args.slice(dashes + 1).filter(Boolean);
+  const valued = ["--base", "--file", "--max-mutants", "--min-score", "--timeout-ms", "--test-cmd"];
+  const flags = readFlags(own, valued);
+  const testCmd = flags.value("--test-cmd")?.trim().split(/\s+/).filter(Boolean);
+  return {
+    baseRef: flags.value("--base") ?? "HEAD",
+    files: [...flags.all("--file")],
+    testCmd: command.length > 0 ? command : (testCmd ?? ["bun", "test"]),
+    maxMutants: Math.max(1, wholeOr(30, flags.value("--max-mutants"))),
+    minScorePct: Math.min(100, Math.max(0, wholeOr(70, flags.value("--min-score")))),
+    timeoutMs: Math.max(500, wholeOr(15_000, flags.value("--timeout-ms"))),
+    dryRun: flags.has("--dry-run"),
+    json: flags.has("--json"),
+    help: flags.has("--help", "-h", "help"),
+  };
 }
 
 /** Parses a unified diff and returns 1-indexed added/modified line numbers per source file. */
+/** The file and the line number from which on a line of a diff speaks, if it says so. */
+function diffPosition(line: string): { file?: string | null; newLine?: number } | null {
+  const file = /^\+\+\+\s+b\/(.+)$/.exec(line)?.[1];
+  if (file) return { file: isMutableSourceFile(file) ? file : null };
+  const hunk = /^@@ -\d+(?:,\d+)? \+(\d+)(?:,\d+)? @@/.exec(line)?.[1];
+  return hunk ? { newLine: Number.parseInt(hunk, 10) } : null;
+}
+
 export function parseChangedLinesByFile(
   diffText: string,
 ): ReadonlyMap<string, ReadonlySet<number>> {
   const result = new Map<string, Set<number>>();
-  let currentFile: string | null = null;
-  let newLine = 0;
+  let at: { file: string | null; newLine: number } = { file: null, newLine: 0 };
   for (const line of diffText.split("\n")) {
-    const fileMatch = /^\+\+\+\s+b\/(.+)$/.exec(line);
-    if (fileMatch?.[1]) {
-      currentFile = isMutableSourceFile(fileMatch[1]) ? fileMatch[1] : null;
-      continue;
-    }
-    const hunk = /^@@ -\d+(?:,\d+)? \+(\d+)(?:,\d+)? @@/.exec(line);
-    if (hunk?.[1]) {
-      newLine = Number.parseInt(hunk[1], 10);
-      continue;
-    }
-    if (!currentFile || newLine === 0) continue;
+    const position = diffPosition(line);
+    if (position) at = { ...at, ...position };
+    if (position || !at.file || at.newLine === 0 || line.startsWith("-")) continue;
     if (line.startsWith("+") && !line.startsWith("+++")) {
-      let set = result.get(currentFile);
-      if (!set) {
-        set = new Set<number>();
-        result.set(currentFile, set);
-      }
-      set.add(newLine);
-      newLine++;
-    } else if (!line.startsWith("-")) {
-      newLine++;
+      result.set(at.file, (result.get(at.file) ?? new Set()).add(at.newLine));
     }
+    at.newLine++;
   }
   return result;
 }
@@ -156,6 +138,26 @@ function isSafeMutationLine(line: string): boolean {
 }
 
 /** Generates targeted single-line mutants for changed (or all) lines of a file. */
+/** The first rule that changes the code of a line, with the changed line. */
+function mutateLine(line: string): Omit<MutantSpec, "id" | "file" | "line"> | null {
+  if (!isSafeMutationLine(line)) return null;
+  // Comments and quoted strings do not count: only an operator in the code makes a mutant.
+  const [codeOnly = ""] = line.replace(/(["'`])(?:\\.|(?!\1).)*\1/g, '""').split("//", 1);
+  for (const rule of MUTATION_RULES) {
+    const mutatedLine = rule.pattern.test(codeOnly)
+      ? line.replace(rule.pattern, rule.replace)
+      : line;
+    if (mutatedLine === line) continue;
+    return {
+      operator: rule.operator,
+      originalLine: line,
+      mutatedLine,
+      description: rule.label,
+    };
+  }
+  return null;
+}
+
 export function generateMutantsForFile(
   file: string,
   content: string,
@@ -163,32 +165,12 @@ export function generateMutantsForFile(
   maxCount: number,
   startIndex = 1,
 ): readonly MutantSpec[] {
-  const lines = content.split("\n");
   const mutants: MutantSpec[] = [];
-  let seq = startIndex;
-  for (let idx = 0; idx < lines.length && mutants.length < maxCount; idx++) {
-    const lineNo = idx + 1;
-    if (changedLines && !changedLines.has(lineNo)) continue;
-    const line = lines[idx] ?? "";
-    if (!isSafeMutationLine(line)) continue;
-    // Strip single-line comments and quoted strings for operator eligibility check
-    const [codeOnly = ""] = line.replace(/(["'`])(?:\\.|(?!\1).)*\1/g, '""').split("//", 1);
-    for (const rule of MUTATION_RULES) {
-      if (mutants.length >= maxCount) break;
-      if (!rule.pattern.test(codeOnly)) continue;
-      const mutatedLine = line.replace(rule.pattern, rule.replace);
-      if (mutatedLine === line) continue;
-      mutants.push({
-        id: `M${seq++}`,
-        file,
-        line: lineNo,
-        operator: rule.operator,
-        originalLine: line,
-        mutatedLine,
-        description: rule.label,
-      });
-      break;
-    }
+  for (const [index, text] of content.split("\n").entries()) {
+    if (mutants.length >= maxCount) break;
+    const line = index + 1;
+    const mutant = !changedLines || changedLines.has(line) ? mutateLine(text) : null;
+    if (mutant) mutants.push({ id: `M${startIndex + mutants.length}`, file, line, ...mutant });
   }
   return mutants;
 }

@@ -46,6 +46,8 @@ export interface LoopFrontierState {
   memTrace: MemTraceGraph;
   testFeedback: string;
   stucknessHint: string;
+  /** What the quality gate said last, and how often in a row. */
+  gateRefusal: { readonly why: string; readonly count: number };
   explorerPacket: string;
   builderSessionId: string;
   probeRounds: number;
@@ -262,6 +264,7 @@ export function createLoopFrontierState(
     memTrace: emptyMemTrace(),
     testFeedback: "",
     stucknessHint: "",
+    gateRefusal: { why: "", count: 0 },
     explorerPacket: "",
     builderSessionId: "",
     probeRounds: 0,

@@ -145,6 +145,7 @@ export async function settleOrphan(
   const durSec = Math.floor(orphan.ageMs / 1000);
   const closed = noGithub ? null : await ports.issues.isIssueClosed(dispatch.issue);
   if (closed?.ok && closed.value) {
+    await ports.workers.cleanupIssue(dispatch.issue);
     await finishIssue(ports, config, dispatch, durSec, noGithub);
     return true;
   }

@@ -5,14 +5,18 @@
  * optionally probes live Postgres when SHIPWRIGHT_DATABASE_URL is configured,
  * and tears down cleanly in finally.
  */
-import type {
-  ChaosFaultRule,
-  ReplayOutcome,
-  TwinManifest,
-  TwinReplayExecution,
-  TwinRouteSpec,
-  TwinRuntimePort,
+import {
+  type ChaosFaultRule,
+  isFaulty,
+  type ReplayOutcome,
+  type TwinManifest,
+  type TwinReplayExecution,
+  type TwinRouteSpec,
+  type TwinRuntimePort,
 } from "../../contexts/delivery";
+
+/** Tells the replay that this answer had a fault. */
+const FAULT_HEADER = "x-twin-fault";
 
 function buildRouteTable(manifest: TwinManifest): Map<string, TwinRouteSpec> {
   const table = new Map<string, TwinRouteSpec>();
@@ -44,30 +48,27 @@ async function probePostgres(dbUrl: string | undefined): Promise<boolean | undef
   }
 }
 
-function createTwinServer(
-  manifest: TwinManifest,
-  routes: Map<string, TwinRouteSpec>,
-  injectedSet: Set<string>,
-) {
+function createTwinServer(manifest: TwinManifest, routes: Map<string, TwinRouteSpec>) {
+  const asked = new Map<string, number>();
   return Bun.serve({
     port: 0,
     hostname: "127.0.0.1",
     async fetch(req) {
       const path = new URL(req.url).pathname;
       const fault = findFault(manifest, path);
-      if (fault && fault.rate >= 0.5) {
-        injectedSet.add(path);
-        if (fault.fault === "latency" && fault.latencyMs) {
-          await Bun.sleep(Math.min(200, fault.latencyMs));
-        } else if (fault.fault === "http-503") {
-          return new Response(JSON.stringify({ chaos: true }), { status: 503 });
-        }
+      const nth = (asked.get(path) ?? 0) + 1;
+      asked.set(path, nth);
+      const faulty = fault !== undefined && isFaulty(fault.rate, nth);
+      const chaos: Record<string, string> = faulty ? { [FAULT_HEADER]: fault.fault } : {};
+      if (faulty && fault.fault === "http-503") {
+        return new Response(JSON.stringify({ chaos: true }), { status: 503, headers: chaos });
       }
+      if (faulty && fault.latencyMs) await Bun.sleep(Math.min(200, fault.latencyMs));
       const route = routes.get(`${req.method} ${path}`);
       if (!route) return new Response(JSON.stringify({ error: "not_found" }), { status: 404 });
       return new Response(JSON.stringify(route.bodyJson), {
         status: route.status,
-        headers: { "Content-Type": "application/json" },
+        headers: { "Content-Type": "application/json", ...chaos },
       });
     },
   });
@@ -77,8 +78,7 @@ export class LocalTwinRuntime implements TwinRuntimePort {
   constructor(private readonly env: Readonly<Record<string, string | undefined>>) {}
 
   async executeReplay(manifest: TwinManifest): Promise<TwinReplayExecution> {
-    const injectedSet = new Set<string>();
-    const server = createTwinServer(manifest, buildRouteTable(manifest), injectedSet);
+    const server = createTwinServer(manifest, buildRouteTable(manifest));
     try {
       const outcomes: ReplayOutcome[] = [];
       for (const step of manifest.replay) {
@@ -87,7 +87,7 @@ export class LocalTwinRuntime implements TwinRuntimePort {
           method: step.method,
         });
         const latencyMs = Math.round((performance.now() - t0) * 100) / 100;
-        const faultInjected = injectedSet.has(step.path);
+        const faultInjected = res.headers.has(FAULT_HEADER);
         const passed =
           res.status === step.expectStatus || (step.allowFaultRecovery === true && faultInjected);
         outcomes.push({

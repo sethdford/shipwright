@@ -21,7 +21,8 @@ const fence = (label: string, body: string) => `\`\`\`${label}\n${body}\n\`\`\``
 /** One small feature: `file` gets a function named after the issue, e.g. "Add multiply". */
 export interface Feature {
   readonly name: string;
-  readonly file: "calc" | "compare";
+  /** Without `.ts`; made when the project does not have it yet. */
+  readonly file: string;
   readonly code: string;
   readonly cases: readonly (readonly [string, number])[];
 }
@@ -81,7 +82,7 @@ export const issueFor = (feature: Feature) => ({
 });
 export { FEATURES };
 
-function testFile(f: Feature, folder: string, title = f.name): string {
+export function testFile(f: Feature, folder: string, title = f.name): string {
   const checks = f.cases.map(([args, want]) => `  expect(it.${f.name}(${args})).toBe(${want});`);
   return [
     'import { expect, test } from "bun:test";',
@@ -108,14 +109,17 @@ function acceptance(f: Feature): string {
 const plan = (f: Feature) =>
   `# Plan\n\n## Task Checklist\n- [ ] Add ${f.name} to ${f.file}.ts\n\n## Definition of Done\n- [ ] ${f.name} is exported and tested\n`;
 
-/** Every feature adds lines of its own, so the right answer to a conflict is to keep both sides. */
-const keepBothSides = (file: string) =>
-  `both=$(grep -vE '^(<<<<<<<|[|]{7}|=======|>>>>>>>)' ${file}); printf '%s\n' "$both" > ${file}`;
+/**
+ * Every feature adds lines of its own, so the right answer to a conflict is to keep both sides. An
+ * earlier try can have left a wrong version of this feature, which goes.
+ */
+const cleanUp = ({ name }: Feature, file: string) =>
+  `[ ! -f ${file} ] || { rest=$(grep -vE '^(<<<<<<<|[|]{7}|=======|>>>>>>>)|const ${name} ' ${file}); printf '%s\n' "$rest" > ${file}; }`;
 
 /** What the engineer types to build the feature: the code, its test, a run of the tests, a commit. */
 export const buildSteps = (f: Feature): readonly string[] => [
-  keepBothSides(`${f.file}.ts`),
-  `grep -q 'const ${f.name} ' ${f.file}.ts || printf '\\nexport const ${f.name} = (a: number, b: number): number => ${f.code};\\n' >> ${f.file}.ts`,
+  cleanUp(f, `${f.file}.ts`),
+  `printf '\\nexport const ${f.name} = (a: number, b: number): number => ${f.code};\\n' >> ${f.file}.ts`,
   `cat > ${f.name}.test.ts <<'TEST'\n${testFile(f, "./")}\nTEST`,
   "bun test 2>&1 | tail -5",
   `git add ${f.file}.ts ${f.name}.test.ts && git commit -q -m "feat: add ${f.name}"`,
@@ -129,10 +133,20 @@ function criticTurn(call: ModelCall, tokens: { input: number; output: number }):
   return { text: `PROBE_VERDICT_JSON: ${JSON.stringify(verdict)}`, tokens };
 }
 
+/**
+ * The feature that a request is about. A prompt can also name earlier issues, as lessons or as
+ * recent commits, so the words of the issue itself count before a mere title.
+ */
+export function featureOf(call: ModelCall, features: readonly Feature[]): Feature | undefined {
+  const asked = features.find((f) => call.prompt.includes(`an exported function ${f.name}(a, b)`));
+  const titled = features.filter((f) => call.prompt.includes(`Add ${f.name}`));
+  return asked ?? titled.at(-1);
+}
+
 /** A competent engineer: does each part of the job once, correctly, and says so. */
-export function goodEngineer(call: ModelCall): ModelTurn {
+export function goodEngineer(call: ModelCall, features = FEATURES): ModelTurn {
   const tokens = { input: 4000, output: 400 };
-  const feature = FEATURES.find((f) => call.prompt.includes(`Add ${f.name}`));
+  const feature = featureOf(call, features);
   if (!feature) return { text: "Nothing to do.", tokens };
   switch (roleOf(call.prompt)) {
     case "acceptance":
@@ -150,6 +164,9 @@ export function goodEngineer(call: ModelCall): ModelTurn {
     case "critic":
       return criticTurn(call, tokens);
     case "build": {
+      // A retry starts on the branch of the first try, where the work can already be done.
+      if (call.prompt.includes("nothing in the repository has changed"))
+        return { text: `ALREADY_DONE: ${feature.file}.ts exports ${feature.name}`, tokens };
       const next = buildSteps(feature)[call.results.length];
       return next ? { bash: next, tokens } : { text: "Done. LOOP_COMPLETE", tokens };
     }

@@ -210,6 +210,35 @@ function applyValueFlag(flag: string, value: string, o: MutableStart): Result<vo
   return applyNumericValueFlag(flag, value, o);
 }
 
+const WORKTREE = "--worktree=";
+
+function applyWorktree(arg: string, o: MutableStart): Result<void, string> {
+  const cleaned = arg.slice(WORKTREE.length).replace(/[^a-zA-Z0-9_-]/g, "");
+  if (!cleaned) return err("Invalid worktree name (alphanumeric, hyphens, underscores only)");
+  o.worktree = true;
+  o.worktreeName = cleaned;
+  return ok(undefined);
+}
+
+/** `--flag=value`, or `--flag` with its value in the next word. */
+function applyFlag(
+  arg: string,
+  next: string | undefined,
+  o: MutableStart,
+): Result<"one word" | "two words", string> {
+  if (arg.startsWith(WORKTREE)) {
+    const named = applyWorktree(arg, o);
+    return named.ok ? ok("one word") : named;
+  }
+  const eq = arg.indexOf("=");
+  const flag = eq === -1 ? arg : arg.slice(0, eq);
+  const val = eq === -1 ? next : arg.slice(eq + 1);
+  if (!val) return err(`Missing value for ${flag}`);
+  const applied = applyValueFlag(flag, val, o);
+  if (!applied.ok) return applied;
+  return ok(eq === -1 ? "two words" : "one word");
+}
+
 function parseFlags(
   rest: readonly string[],
   env: Readonly<Record<string, string | undefined>>,
@@ -219,22 +248,12 @@ function parseFlags(
     const arg = rest[i] ?? "";
     if (arg === "--help" || arg === "-h") return ok("help");
     if (applyBoolFlag(arg, o)) continue;
-    if (arg.startsWith("--worktree=")) {
-      const cleaned = arg.slice("--worktree=".length).replace(/[^a-zA-Z0-9_-]/g, "");
-      if (!cleaned) return err("Invalid worktree name (alphanumeric, hyphens, underscores only)");
-      o.worktree = true;
-      o.worktreeName = cleaned;
-      continue;
-    }
     if (arg.startsWith("-")) {
-      const eq = arg.indexOf("=");
-      const flag = eq === -1 ? arg : arg.slice(0, eq);
-      const val = eq === -1 ? rest[++i] : arg.slice(eq + 1);
-      if (val === undefined || val === "") return err(`Missing value for ${flag}`);
-      const r = applyValueFlag(flag, val, o);
-      if (!r.ok) return r;
-    } else if (!o.positional) {
-      o.positional = arg;
+      const applied = applyFlag(arg, rest[i + 1], o);
+      if (!applied.ok) return applied;
+      if (applied.value === "two words") i++;
+    } else {
+      o.positional ||= arg;
     }
   }
   return ok(o);

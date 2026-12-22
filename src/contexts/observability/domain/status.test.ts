@@ -53,7 +53,10 @@ describe("status domain", () => {
         last_poll: "2026-02-12T10:01:00Z",
         active_jobs: [{ issue: 42, title: "Streaming" }],
         queued: [35],
-        recent_completions: [{ issue: 4, result: "success", duration: "5m" }],
+        recent_completions: [
+          { issue: 4, result: "success", duration: "5m" },
+          { issue: 5, result: "waiting", duration: "5m" },
+        ],
       },
       worktreeMeta: new Map(),
       events: [],
@@ -70,5 +73,7 @@ describe("status domain", () => {
     expect(output).toContain("ISSUE TRACKER");
     expect(output).toContain("AGENT HEARTBEATS");
     expect(output).toContain("REMOTE MACHINES");
+    expect(output).toContain("✓ #4  success");
+    expect(output).toContain("⏸ #5  waiting");
   });
 });

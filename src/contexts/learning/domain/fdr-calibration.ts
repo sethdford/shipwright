@@ -144,36 +144,34 @@ export function slashSpecGamingGenome(
 }
 
 /** Computes BH-FDR calibration across all candidate harness variants versus a baseline. */
+/** Per variant, whether each of its runs passed. */
+function runsByVariant(
+  samples: readonly HarnessRunSample[],
+): ReadonlyMap<string, ReadonlyMap<string, boolean>> {
+  const variants = new Map<string, Map<string, boolean>>();
+  for (const s of samples) {
+    const runs = variants.get(s.variant) ?? new Map<string, boolean>();
+    variants.set(s.variant, runs.set(s.runId, s.passed));
+  }
+  return variants;
+}
+
 export function evaluateMultiVariantFdr(
   samples: readonly HarnessRunSample[],
   baselineVariant: string,
   q = 0.05,
 ): BenjaminiHochbergReport {
-  const baselineByRun = new Map<string, boolean>();
-  const variantRuns = new Map<string, Map<string, boolean>>();
-  for (const s of samples) {
-    if (s.variant === baselineVariant) {
-      baselineByRun.set(s.runId, s.passed);
-    } else {
-      const m = variantRuns.get(s.variant) ?? new Map<string, boolean>();
-      m.set(s.runId, s.passed);
-      variantRuns.set(s.variant, m);
-    }
-  }
-  const candidates: FdrCandidate[] = [];
-  for (const [variant, runs] of variantRuns) {
-    let wins = 0;
-    let losses = 0;
-    let ties = 0;
-    for (const [runId, passed] of runs) {
-      const base = baselineByRun.get(runId);
-      if (base === undefined) continue;
-      if (passed && !base) wins++;
-      else if (!passed && base) losses++;
-      else ties++;
-    }
-    const verdict = exactPairedSignTest(wins, losses, ties, variant, baselineVariant, q);
-    candidates.push({ id: variant, pValue: verdict.pValue });
-  }
+  const variants = runsByVariant(samples);
+  const baseline = variants.get(baselineVariant) ?? new Map<string, boolean>();
+  const candidates = [...variants]
+    .filter(([variant]) => variant !== baselineVariant)
+    .map(([variant, runs]): FdrCandidate => {
+      const pairs = [...runs].filter(([runId]) => baseline.has(runId));
+      const wins = pairs.filter(([runId, passed]) => passed && !baseline.get(runId)).length;
+      const losses = pairs.filter(([runId, passed]) => !passed && baseline.get(runId)).length;
+      const ties = pairs.length - wins - losses;
+      const verdict = exactPairedSignTest(wins, losses, ties, variant, baselineVariant, q);
+      return { id: variant, pValue: verdict.pValue };
+    });
   return applyBenjaminiHochbergFdr(candidates, q);
 }

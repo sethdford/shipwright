@@ -15,7 +15,7 @@ function makeFakeFleet(): {
   const port: FleetPort = {
     cwd: () => "/work/main",
     fleetStatePath: () => "/home/u/.shipwright/fleet-state.json",
-    eventsFilePath: () => "/home/u/.shipwright/events.jsonl",
+    runEvents: () => [],
     hasTmux: async () => true,
     fileExists: (p) => files.has(p),
     dirExists: (p) => p.startsWith("/repos/"),
@@ -32,6 +32,7 @@ function makeFakeFleet(): {
     tmuxStartDaemonSession: async (s) => {
       sessions.add(s);
     },
+    settle: async () => {},
     tmuxStopSession: async (s) => {
       sessions.delete(s);
     },
@@ -67,5 +68,17 @@ describe("fleet CLI command", () => {
     expect(await fleetCommand.run(["stop"], ctx)).toBe(0);
     expect(fake.sessions.size).toBe(0);
     expect(fake.events).toContain("fleet.stopped");
+  });
+
+  test("a daemon that ends at once is not called started", async () => {
+    const fake = makeFakeFleet();
+    const port = { ...fake.port, settle: async () => fake.sessions.clear() };
+    const io = captureIO();
+    const ctx = commandContext(io, undefined, {}, undefined, { fleet: port });
+    await fleetCommand.run(["init"], ctx);
+    expect(await fleetCommand.run(["start"], ctx)).toBe(1);
+    expect(io.outLines.join("\n")).toContain("Fleet: 0 started");
+    expect(io.outLines.join("\n")).toContain("1 failed");
+    expect(io.errLines.join("\n")).toContain("The daemon of api ended at once");
   });
 });

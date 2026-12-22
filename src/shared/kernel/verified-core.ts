@@ -147,3 +147,45 @@ export function flowAllowed(
 ): boolean {
   return sinkInPurpose && requiredRank <= inputRank;
 }
+
+/** `attempt` is 0 for the first start of an issue and N for its Nth retry. */
+export function attemptAllowed(attempt: number, cap: number): boolean {
+  return 0 <= attempt && attempt <= cap;
+}
+
+/** Whether another start may follow a failed `attempt`. The cap holds however high the settings go. */
+export function retryAllowed(attempt: number, maxRetries: number, cap: number): boolean {
+  return attempt < maxRetries && attempt < cap;
+}
+
+/** The first stage that is not settled runs next, so a stage never runs before the ones above it. */
+export function stageSettled(enabled: boolean, complete: boolean, skipped: boolean): boolean {
+  return !enabled || complete || skipped;
+}
+
+/** A repair changes the code, so what a check said before it no longer counts. */
+export function countsAfterRepair(isCheck: boolean, settled: boolean): boolean {
+  return settled && !isCheck;
+}
+
+/** An agent's patch enters the trusted checkout only when it was judged clean and fits the budgets. */
+export function patchMayLand(
+  onExpectedCommit: boolean,
+  checkoutClean: boolean,
+  violations: number,
+  files: number,
+  maxFiles: number,
+  added: number,
+  maxAdded: number,
+  deleted: number,
+  maxDeleted: number,
+): boolean {
+  return (
+    onExpectedCommit &&
+    checkoutClean &&
+    violations === 0 &&
+    files <= maxFiles &&
+    added <= maxAdded &&
+    deleted <= maxDeleted
+  );
+}

@@ -1,3 +1,4 @@
+import type { RunSummary } from "../../../shared/kernel/run-summary";
 import { resolveAcceptance } from "./acceptance-mode";
 import type {
   PipelineStartOptions,
@@ -115,8 +116,19 @@ export function renderPipelineShow(t: PipelineTemplate): string {
   return lines.join("\n");
 }
 
-export function renderPipelineStatus(parsed: ParsedPipelineState | null): string {
-  if (!parsed) return "No active or recent pipeline state found.";
+export function renderNoPipelineHere(newest: RunSummary | undefined): string {
+  const here = "No pipeline state found in this folder.";
+  if (!newest) return here;
+  const what = newest.issue ? `issue #${newest.issue}` : newest.id;
+  const pr = newest.prUrl ? `, ${newest.prUrl}` : "";
+  return [
+    here,
+    `The newest run that ended on this machine: ${what}, ${newest.status}, ${newest.durationS}s${pr}.`,
+    "`shipwright trace list` shows every run.",
+  ].join("\n");
+}
+
+export function renderPipelineStatus(parsed: ParsedPipelineState): string {
   const lines = [
     `━━━ Pipeline Status: ${parsed.pipeline ?? "standard"} ━━━`,
     `  Status:  ${parsed.status ?? "unknown"}`,

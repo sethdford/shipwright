@@ -252,7 +252,7 @@ route_release() {
         build)            exec "$SCRIPT_DIR/build-release.sh" "$@" ;;
         help)             echo "Usage: shipwright release [changelog|deploy|canary|campaign|build]"; exit 0 ;;
         ""|release)       run_ts release "$@" ;;
-        *)                echo "Unknown release subcommand: $subcmd"; echo "Usage: shipwright release [changelog|deploy|canary|campaign|build]"; exit 1 ;;
+        *)                run_ts release "$subcmd" "$@" ;;
     esac
 }
 
@@ -307,8 +307,8 @@ main() {
         observe)        route_observe "$@" ;;
         release)        route_release "$@" ;;
         intel)          route_intel "$@" ;;
-        session) check_tmux; check_in_tmux; run_ts session "$@" ;;
-        status) check_tmux; run_ts status "$@" ;;
+        session) case "${1:-}" in help|-h|--help) ;; *) check_tmux; check_in_tmux ;; esac; run_ts session "$@" ;;
+        status) run_ts status "$@" ;;
         mission-control|mc) run_ts mission-control "$@" ;;
         ps) run_ts ps "$@" ;;
         logs) run_ts logs "$@" ;;
@@ -380,7 +380,7 @@ main() {
         github|gh-context) run_ts github "$@" ;;
         checks) run_ts checks "$@" ;;
         ci) run_ts ci "$@" ;;
-        deploys|deployments) run_ts deploy "$@" ;;
+        deploy|deploys|deployments) run_ts deploy "$@" ;;
         github-app) run_ts github-app "$@" ;;
         decompose) run_ts decompose "$@" ;;
         discovery) run_ts discovery "$@" ;;

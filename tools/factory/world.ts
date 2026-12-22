@@ -43,7 +43,8 @@ const DAEMON = {
 };
 
 export interface WorldOptions {
-  readonly respond: (call: ModelCall) => ModelTurn;
+  /** Answers for the model; without it the agents talk to the real one, with the host's sign-in. */
+  readonly respond?: (call: ModelCall) => ModelTurn;
   readonly githubFault?: GhFault;
   readonly daemon?: Readonly<Record<string, unknown>>;
   readonly env?: Readonly<Record<string, string>>;
@@ -84,7 +85,22 @@ function quickTemplate(home: string): void {
 
 const KEPT_FROM_HOST = ["PATH", "LANG", "LC_ALL", "TMPDIR", "SSL_CERT_FILE", "NODE_EXTRA_CA_CERTS"];
 
-function worldEnv(root: string, modelUrl: string, extra: Readonly<Record<string, string>> = {}) {
+const SIGN_IN = ["CLAUDE_CODE_OAUTH_TOKEN", "ANTHROPIC_API_KEY"] as const;
+
+/** Whether this machine has a sign-in that a run with the real model can use. */
+export const hasModelSignIn = (): boolean => SIGN_IN.some((k) => process.env[k]);
+
+/** How agents reach the model: the scripted one at `url`, or the real one. */
+function modelEnv(url: string | null): Record<string, string> {
+  if (url) return { ANTHROPIC_API_KEY: "sk-ant-not-a-real-key", ANTHROPIC_BASE_URL: url };
+  return Object.fromEntries(SIGN_IN.flatMap((k) => (process.env[k] ? [[k, process.env[k]]] : [])));
+}
+
+function worldEnv(
+  root: string,
+  modelUrl: string | null,
+  extra: Readonly<Record<string, string>> = {},
+) {
   const home = join(root, "home");
   const kept = KEPT_FROM_HOST.flatMap((k) => (process.env[k] ? [[k, process.env[k] ?? ""]] : []));
   const host: Record<string, string> = Object.fromEntries(kept);
@@ -92,8 +108,7 @@ function worldEnv(root: string, modelUrl: string, extra: Readonly<Record<string,
     ...host,
     HOME: home,
     PATH: `${join(home, "bin")}:${join(home, ".bun", "bin")}:${host.PATH}`,
-    ANTHROPIC_API_KEY: "sk-ant-not-a-real-key",
-    ANTHROPIC_BASE_URL: modelUrl,
+    ...modelEnv(modelUrl),
     NO_PROXY: "127.0.0.1,localhost",
     CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC: "1",
     ...extra,
@@ -114,12 +129,13 @@ export function createWorld(opts: WorldOptions) {
   copyFileSync(process.execPath, join(bunDir, "bun"));
   chmodSync(join(bunDir, "bun"), 0o755);
   const calls: { readonly at: number; readonly call: ModelCall }[] = [];
+  const { respond } = opts;
   const model = startModel((call) => {
     calls.push({ at: Date.now(), call });
-    return opts.respond(call);
+    return respond?.(call) ?? { status: 500 };
   });
   const github = startFakeGithub(join(home, "bin"), git, opts.githubFault);
-  const env = worldEnv(root, model.url, opts.env);
+  const env = worldEnv(root, respond ? model.url : null, opts.env);
   const state = join(home, ".shipwright");
   const command = ([program = "", ...args]: readonly string[], cwd: string) => {
     const known = { shipwright: join(SHIPWRIGHT, "scripts", "sw"), gh: join(home, "bin", "gh") };

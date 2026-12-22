@@ -15,6 +15,7 @@ import { planTeam, renderTeamPlanMarkdown } from "../domain/team-planner";
 import type { PipelinePorts, PipelineRouteAdvice } from "../pipeline-ports";
 import { explorePlanHint } from "./explorer";
 import { openBranch } from "./pipeline-branch";
+import { readAssignment } from "./pipeline-issue";
 import { recallLessons } from "./pipeline-lessons";
 
 export interface StageContext {
@@ -89,32 +90,6 @@ export function buildInitialState(
     skipGates: opts.skipGates || opts.headless || opts.ciMode,
     maxSelfHeal: opts.selfHealRetries,
   };
-}
-
-async function fetchIssueDetails(
-  state: PipelineState,
-  ctx: StageContext,
-): Promise<{
-  readonly goal: string;
-  readonly body: string;
-  readonly labels: string[];
-  readonly closed: boolean;
-}> {
-  let closed = false;
-  let goal = state.goal;
-  let body = state.issueBody;
-  let labels = [...state.issueLabels];
-  if (state.issueNumber && !ctx.opts.noGithub && (await ctx.ports.githubReader.isAvailable())) {
-    const issue = await ctx.ports.githubReader.getIssue(Number(state.issueNumber));
-    if (issue.ok) {
-      closed = issue.value.state === "closed";
-      goal = goal || issue.value.title;
-      body = body || issue.value.body;
-      labels = [...new Set([...labels, ...issue.value.labels])];
-      ctx.emit(`  Fetched Issue #${issue.value.number}: ${issue.value.title}`);
-    }
-  }
-  return { goal, body, labels, closed };
 }
 
 /** The run's team. Every stage gets the same one, because the router's choice is kept in the state. */
@@ -199,12 +174,6 @@ async function writeIntakeArtifacts(
   ]);
 }
 
-// A closed issue is done or dropped: running agents on it only burns budget (#9060 runs 3-6).
-const closedIssueError = (issue: string): AdapterError => ({
-  kind: "failed",
-  message: `issue #${issue} is closed; not starting a pipeline (reopen it to run)`,
-});
-
 /** Every later gate compares with the base branch, and against a missing one a change reads as empty. */
 async function requireBase(
   state: PipelineState,
@@ -222,8 +191,9 @@ export async function runIntake(
   state: PipelineState,
   ctx: StageContext,
 ): Promise<Result<StageOutcome, AdapterError>> {
-  const { goal, body, labels, closed } = await fetchIssueDetails(state, ctx);
-  if (closed) return err(closedIssueError(state.issueNumber));
+  const assignment = await readAssignment(state, ctx);
+  if (!assignment.ok) return assignment;
+  const { goal, body, labels } = assignment.value;
   const gate = ctx.ports.intelligence?.gateUntrusted([goal, body], labels);
   if (gate && !gate.allowed) {
     return err({ kind: "failed", message: gate.reason ?? "untrusted input refused" });

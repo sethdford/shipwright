@@ -28,7 +28,6 @@ export interface SystemResources {
   readonly cpuCores: number;
   readonly loadAvg1m: number;
   readonly availMemGb: number;
-  readonly freeDiskKb: number;
 }
 
 export interface DaemonRuntimePort {
@@ -118,6 +117,8 @@ export interface DaemonWorkerPort {
   /** Asks the job to stop; a second call for the same job forces it. */
   killJob(job: SpawnedJob): Promise<void>;
   cleanupWorktree(worktree: string, branch: string): Promise<void>;
+  /** The same for an issue whose job another daemon started, if its worktree still exists. */
+  cleanupIssue(issue: number): Promise<void>;
   /** The run of this issue that waits for a person, also one that an earlier daemon started. */
   waitingRun(issue: number): Promise<WaitingRun | null>;
   /** Every run of this repository that waits for a person. */

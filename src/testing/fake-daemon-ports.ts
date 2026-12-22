@@ -118,7 +118,7 @@ const DEFAULT_PREFLIGHT: PreflightReport = {
   ghAuthenticated: true,
 };
 
-const DEFAULT_RESOURCES = { cpuCores: 4, loadAvg1m: 0.5, availMemGb: 8, freeDiskKb: 5_000_000 };
+const DEFAULT_RESOURCES = { cpuCores: 4, loadAvg1m: 0.5, availMemGb: 8 };
 
 function makeFakeRuntime(c: FakeDaemonControls): DaemonRuntimePort {
   return {
@@ -151,6 +151,7 @@ function makeFakeRuntime(c: FakeDaemonControls): DaemonRuntimePort {
     checkAuth: async () => ({ ghOk: true, claudeOk: true }),
     launchDetachedTmux: async (_s, args) => {
       c.detachedArgs.push(args);
+      Object.assign(c, { pid: 9001, pidAlive: true });
       return ok(undefined);
     },
     killTmuxSession: async (s) => {
@@ -180,6 +181,9 @@ function makeFakeWorkers(c: FakeDaemonControls): DaemonWorkerPort {
     waitingRuns: async () => [...c.waitingRuns.values()],
     cleanupWorktree: async (wt) => {
       c.cleanedWorktrees.push(wt);
+    },
+    cleanupIssue: async (issue) => {
+      c.cleanedWorktrees.push(`/tmp/wt-${issue}`);
     },
   };
 }

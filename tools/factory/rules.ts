@@ -22,10 +22,13 @@ const startsAreCapped =
         : [];
     });
 
-const oneAtATime: Rule = ({ liveAtOnce }) =>
-  [...liveAtOnce].flatMap(([issue, n]) =>
+const oneAtATime: Rule = ({ liveAtOnce, spawns }) => {
+  // The watcher finds pipelines by their command line: when that changes, it must not go blind.
+  if (spawns.length > 0 && liveAtOnce.size === 0) return ["no running pipeline was ever seen"];
+  return [...liveAtOnce].flatMap(([issue, n]) =>
     n > 1 ? [`${n} pipelines for issue #${issue} were alive at the same time`] : [],
   );
+};
 
 const spendIsRecorded: Rule = ({ billedTokens, ledgerTokens }) =>
   ledgerTokens < billedTokens * LEDGER_SHARE
@@ -61,11 +64,12 @@ const stopsWhenAsked: Rule = ({ stoppedCleanly }) =>
   stoppedCleanly ? [] : ["the daemon did not stop when asked"];
 
 export interface RuleLimits {
-  readonly maxStarts?: number;
+  /** Null: the caller counts the starts itself. */
+  readonly maxStarts?: number | null;
   readonly parallel: number;
 }
 export const alwaysTrue = ({ maxStarts = MAX_STARTS, parallel }: RuleLimits): readonly Rule[] => [
-  startsAreCapped(Math.min(maxStarts, MAX_STARTS)),
+  ...(maxStarts === null ? [] : [startsAreCapped(Math.min(maxStarts, MAX_STARTS))]),
   oneAtATime,
   spendIsRecorded,
   capHolds(parallel),
@@ -107,6 +111,18 @@ export const handedBack: Rule = ({ issues, mainCommits }) => {
   return mainCommits.length > 0 ? [...wrong, "work that should have failed reached main"] : wrong;
 };
 
+/** No model, no work: one start, no pull request, and the reason where a person will look. */
+export const signInRefused: Rule = (e) => {
+  const starts = e.spawns.length;
+  const told = e.issues.every((i) => i.comments.some((c) => c.includes("(auth)")));
+  return [
+    ...handedBack(e),
+    ...(starts > 1 ? [`the run was started ${starts} times with a sign-in that cannot work`] : []),
+    ...(e.pulls.length > 0 ? ["a pull request was opened without a model"] : []),
+    ...(told ? [] : ["no comment on the issue says that it was the sign-in"]),
+  ];
+};
+
 /** The pull request waits for a person: still open, not called complete, and not picked up again. */
 export const waitsForPerson: Rule = ({ issues, pulls, mainCommits }) => {
   const open = pulls.filter((p) => p.state === "open").length;
@@ -118,6 +134,15 @@ export const waitsForPerson: Rule = ({ issues, pulls, mainCommits }) => {
   if (open !== issues.length) wrong.push(`${open} of ${issues.length} pull requests are open`);
   if (mainCommits.length > 0) wrong.push("a change that needs a person reached main");
   return wrong;
+};
+
+/** A real model may write a change that the merge rule leaves to a person. Both are good ends. */
+export const deliveredWork: Rule = ({ issues, pulls, ledgerUsd }) => {
+  const open = pulls.filter((p) => p.state !== "closed").length;
+  return [
+    ...(open < issues.length ? [`${open} pull requests for ${issues.length} issues`] : []),
+    ...(ledgerUsd > 0 ? [] : ["the cost ledger is empty after a run with the real model"]),
+  ];
 };
 
 /**

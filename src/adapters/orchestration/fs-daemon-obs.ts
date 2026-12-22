@@ -47,6 +47,16 @@ function readJsonFile(path: string): unknown | null {
 }
 
 /** Read-only observability adapter for legacy daemon files, logs, memory, and scripts. */
+function recurringFailures(raw: unknown): readonly RecurringFailureEntry[] {
+  const patterns = (raw as { patterns?: unknown } | null)?.patterns;
+  if (!Array.isArray(patterns)) return [];
+  return (patterns as Record<string, unknown>[]).flatMap(({ pattern, count, stage }) =>
+    typeof pattern === "string" && typeof count === "number"
+      ? [{ pattern, stage: typeof stage === "string" ? stage : "unknown", seenCount: count }]
+      : [],
+  );
+}
+
 export class FsDaemonObservabilityReader implements DaemonObservabilityReader {
   constructor(
     private readonly stateDir: string,
@@ -194,23 +204,10 @@ export class FsDaemonObservabilityReader implements DaemonObservabilityReader {
   async readRecurringFailures(): Promise<readonly RecurringFailureEntry[]> {
     const memDir = join(this.legacyDir, "memory");
     if (!existsSync(memDir)) return [];
-    const results: RecurringFailureEntry[] = [];
-    for (const entry of readdirSync(memDir, { withFileTypes: true })) {
-      if (!entry.isDirectory()) continue;
-      const raw = readJsonFile(join(memDir, entry.name, "failures.json"));
-      if (typeof raw !== "object" || raw === null) continue;
-      const patterns = (raw as Record<string, unknown>).patterns;
-      if (!Array.isArray(patterns)) continue;
-      for (const p of patterns as Record<string, unknown>[]) {
-        if (typeof p.pattern === "string" && typeof p.count === "number") {
-          results.push({
-            pattern: p.pattern,
-            stage: typeof p.stage === "string" ? p.stage : "unknown",
-            seenCount: p.count,
-          });
-        }
-      }
-    }
-    return results;
+    return readdirSync(memDir, { withFileTypes: true })
+      .filter((entry) => entry.isDirectory())
+      .flatMap((entry) =>
+        recurringFailures(readJsonFile(join(memDir, entry.name, "failures.json"))),
+      );
   }
 }

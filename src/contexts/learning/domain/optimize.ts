@@ -2,6 +2,7 @@
  * Learning & self-tuning domain (`shipwright optimize` / `self-optimize`).
  * Pure domain (F1): no I/O or Node/Bun built-ins.
  */
+import type { RunSummary } from "../../../shared/kernel/run-summary";
 
 export interface OutcomeRecord {
   readonly ts: string;
@@ -12,7 +13,8 @@ export interface OutcomeRecord {
   readonly model: string;
   readonly iterations: number;
   readonly cost: number;
-  readonly complexity: number;
+  /** Unknown for a run that nobody scored. */
+  readonly complexity?: number;
   readonly stages: readonly string[];
 }
 
@@ -86,6 +88,31 @@ export function parsePipelineStateOutcome(text: string, nowIso: string): Outcome
   };
 }
 
+/** What the finished runs say, for every issue that has no recorded outcome of its own. */
+export function outcomesOfRuns(
+  runs: readonly RunSummary[],
+  recorded: readonly OutcomeRecord[],
+): readonly OutcomeRecord[] {
+  const known = new Set(recorded.map((outcome) => outcome.issue));
+  return runs.flatMap((run) => {
+    if (run.status !== "success" && run.status !== "failure") return [];
+    if (run.issue !== undefined && known.has(run.issue)) return [];
+    return [
+      {
+        ts: run.lastTs,
+        issue: run.issue ?? run.id,
+        template: run.pipeline ?? "standard",
+        result: run.status,
+        labels: "",
+        model: run.model ?? "",
+        iterations: run.selfHealCycles + 1,
+        cost: run.costUsd,
+        stages: run.stages,
+      },
+    ];
+  });
+}
+
 export function computeTemplateWeights(
   outcomes: readonly OutcomeRecord[],
   nowIso: string,
@@ -112,6 +139,7 @@ export function computeIterationModel(
 ): IterationModelPayload {
   const buckets = new Map<string, number[]>();
   for (const o of outcomes) {
+    if (o.complexity === undefined) continue;
     const bucket = `complexity_${o.complexity}`;
     const list = buckets.get(bucket) ?? [];
     list.push(o.iterations);

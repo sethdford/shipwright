@@ -1,4 +1,5 @@
 import { type Attempt, classifyAndDecide, parseAttempts } from "../../contexts/learning";
+import { readFlags } from "../../shared/kernel/flags";
 import type { AgentFailureKind } from "../../shared/kernel/ports";
 import type { Command, CommandContext } from "../command";
 
@@ -33,30 +34,22 @@ interface Flags {
   readonly json: boolean;
 }
 
+const VALUED = ["--log", "--kind", "--attempts"];
+
 function parseFlags(args: readonly string[]): Flags | string {
-  let log: string | undefined;
-  let kind: string | undefined;
-  let attempts: string | undefined;
-  let json = false;
   for (let i = 0; i < args.length; i++) {
-    const arg = args[i];
-    if (arg === "--json") {
-      json = true;
-    } else if (arg === "--log" || arg === "--kind" || arg === "--attempts") {
-      const value = args[i + 1];
-      if (value === undefined || value.startsWith("--")) return `${arg} needs a value`;
-      if (arg === "--log") log = value;
-      else if (arg === "--kind") kind = value;
-      else attempts = value;
-      i++;
-    } else {
-      return `unknown option: ${arg}`;
-    }
+    const arg = args[i] ?? "";
+    if (arg === "--json") continue;
+    if (!VALUED.includes(arg)) return `unknown option: ${arg}`;
+    const value = args[++i];
+    if (!value || value.startsWith("--")) return `${arg} needs a value`;
   }
+  const flags = readFlags(args, VALUED);
+  const [log, kind, attempts] = VALUED.map((name) => flags.value(name));
   if (log === undefined) return "--log is required";
   return {
     log,
-    json,
+    json: flags.has("--json"),
     ...(kind === undefined ? {} : { kind }),
     ...(attempts === undefined ? {} : { attempts }),
   };

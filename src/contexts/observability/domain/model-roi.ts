@@ -1,4 +1,5 @@
 /** Pure per-model ROI, cost-to-merged-value, and risk attribution domain (`shipwright roi`, F1). */
+import { spendEvents } from "../../../shared/kernel/run-history";
 import type { DoraEvent } from "./dora";
 
 export interface ModelRoiRow {
@@ -96,18 +97,19 @@ function accumulateModelBuckets(
     }
     return b;
   };
-  for (const ev of events) {
-    if (ev.tsEpoch < cutoffEpoch) continue;
-    const model = (ev.model ?? "default").trim() || "default";
+  const recent = events.filter((ev) => ev.tsEpoch >= cutoffEpoch);
+  const modelOf = (ev: DoraEvent) => ev.model?.trim() || "default";
+  for (const ev of spendEvents(recent)) {
+    get(modelOf(ev)).costUsd += ev.costUsd ?? ev.amountUsd ?? 0;
+  }
+  for (const ev of recent) {
+    const model = modelOf(ev);
     if (ev.type === "pipeline.completed") {
       const b = get(model);
       b.runs++;
       if (ev.result === "success" || ev.result === "merged") b.merged++;
       else b.failed++;
       if ((ev.selfHealCycles ?? 0) > 0 || (ev.iterationNum ?? 1) > 1) b.rework++;
-      b.costUsd += ev.costUsd ?? ev.amountUsd ?? 0;
-    } else if (ev.type === "cost.recorded" || ev.type === "token.cost") {
-      get(model).costUsd += ev.costUsd ?? ev.amountUsd ?? 0;
     } else if (ev.type === "quality.mutation_run" && typeof ev.mutationScorePct === "number") {
       const b = get(model);
       b.mutationSum += ev.mutationScorePct;

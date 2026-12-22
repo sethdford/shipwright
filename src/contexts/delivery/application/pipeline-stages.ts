@@ -1,4 +1,4 @@
-import type { AgentFailure, AgentFailureKind, TaskOutcome } from "../../../shared/kernel/ports";
+import type { AgentFailure, TaskOutcome } from "../../../shared/kernel/ports";
 import { err, ok, type Result } from "../../../shared/kernel/result";
 import { extractChecklistFromPlan, extractDodFromPlan } from "../domain/pipeline-machine";
 import type { PipelineState, StageId } from "../domain/pipeline-types";
@@ -9,6 +9,7 @@ import {
   alsoSpent,
   type StageFailure,
   type StageUsage,
+  stoppedAtLimit,
 } from "../domain/stage-usage";
 import { type BuildContext, buildLoopRequest, createBuildContext } from "./pipeline-build-request";
 import { branchHasChanges, finishBuild } from "./pipeline-empty-build";
@@ -40,12 +41,11 @@ function buildDataEnvelope(state: PipelineState, extras: readonly string[]): str
   return sections.join("\n\n");
 }
 
-const LIMITS: ReadonlySet<AgentFailureKind> = new Set(["max_turns", "budget", "truncated"]);
-
 /** What a planning agent wrote. One that ran into its limit wrote nothing usable: the run goes on without. */
 function planned(task: Result<TaskOutcome, AgentFailure>, what: string, ctx: StageContext) {
   if (task.ok) return ok({ text: task.value.summary.trim(), usage: task.value.usage });
-  if (!LIMITS.has(task.error.kind)) return agentFailed(task.error);
+  if (!stoppedAtLimit(task.error.kind) && task.error.kind !== "truncated")
+    return agentFailed(task.error);
   ctx.emit(`  ⚠ No ${what}: ${task.error.message}. Going on with the goal alone.`);
   return ok({ text: "", usage: task.error.usage });
 }
@@ -162,6 +162,7 @@ async function runTournamentCandidates(
     if (!cand.ok) {
       lastErr = cand.error;
       usage = addUsage(usage, cand.error.usage ?? {});
+      if (cand.error.agentFailure === "auth") break; // the next candidate would be refused too
       continue;
     }
     clones.push(cand.value.dir);

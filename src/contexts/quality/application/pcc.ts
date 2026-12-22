@@ -37,27 +37,23 @@ interface PccArgs {
 }
 
 function parsePccArgs(args: readonly string[]): PccArgs {
-  const sub = args[0] ?? "help";
-  let bundlePath = "";
-  let outPath = "";
-  let sarifPath = "";
-  let commitSha = "0000000000000000000000000000000000000000";
-  let minMutation = 80;
-  let minEq = 100;
-  let machineTcb = false;
-  let json = false;
-  for (let i = 1; i < args.length; i++) {
-    const a = args[i] ?? "";
-    if (a === "--bundle" && args[i + 1]) bundlePath = args[++i] ?? "";
-    else if (a === "--out" && args[i + 1]) outPath = args[++i] ?? "";
-    else if (a === "--sarif" && args[i + 1]) sarifPath = args[++i] ?? "";
-    else if (a === "--commit" && args[i + 1]) commitSha = args[++i] ?? commitSha;
-    else if (a === "--min-mutation" && args[i + 1]) minMutation = Number(args[++i] ?? "80");
-    else if (a === "--min-eq" && args[i + 1]) minEq = Number(args[++i] ?? "100");
-    else if (a === "--machine-tcb") machineTcb = true;
-    else if (a === "--json") json = true;
-  }
-  return { sub, bundlePath, outPath, sarifPath, commitSha, minMutation, minEq, machineTcb, json };
+  const values = new Map<string, string>();
+  const [sub = "help", ...rest] = args;
+  rest.forEach((word, i) => {
+    const next = rest[i + 1];
+    if (word.startsWith("--") && next) values.set(word, next);
+  });
+  return {
+    sub,
+    bundlePath: values.get("--bundle") ?? "",
+    outPath: values.get("--out") ?? "",
+    sarifPath: values.get("--sarif") ?? "",
+    commitSha: values.get("--commit") ?? "0".repeat(40),
+    minMutation: Number(values.get("--min-mutation") ?? "80"),
+    minEq: Number(values.get("--min-eq") ?? "100"),
+    machineTcb: rest.includes("--machine-tcb"),
+    json: rest.includes("--json"),
+  };
 }
 
 function renderPccReport(r: PccReport): string {
@@ -129,6 +125,20 @@ async function writePccSarif(
   );
 }
 
+/** Null when the text is not a bundle: not JSON, or without the parts that the gates read. */
+function checkBundle(raw: string, opts: PccArgs): { bundle: PccBundle; report: PccReport } | null {
+  try {
+    const bundle = JSON.parse(raw) as PccBundle;
+    const report = verifyProofCarryingChange(bundle, {
+      minMutationKillPct: opts.minMutation,
+      minEquivalencePct: opts.minEq,
+    });
+    return { bundle, report };
+  } catch {
+    return null;
+  }
+}
+
 async function attachMachineTcbGate(report: PccReport, ws: WorkspaceStore): Promise<PccReport> {
   const lines: string[] = [];
   const code = await runProveTcb(["--json"], ws, { out: (l) => lines.push(l), err: () => {} });
@@ -183,11 +193,12 @@ export async function runPcc(
     io.err(`Failed to read PCC bundle: ${opts.bundlePath}\n`);
     return 1;
   }
-  const bundle = JSON.parse(raw) as PccBundle;
-  const baseReport = verifyProofCarryingChange(bundle, {
-    minMutationKillPct: opts.minMutation,
-    minEquivalencePct: opts.minEq,
-  });
+  const checked = checkBundle(raw, opts);
+  if (!checked) {
+    io.err(`Not a PCC bundle, so nothing was verified: ${opts.bundlePath}\n`);
+    return 1;
+  }
+  const { bundle, report: baseReport } = checked;
   const report = opts.machineTcb ? await attachMachineTcbGate(baseReport, ws) : baseReport;
   await persistPccTelemetry(ws, bundle, report);
   if (opts.sarifPath) await writePccSarif(ws, opts.sarifPath, opts.bundlePath, report);

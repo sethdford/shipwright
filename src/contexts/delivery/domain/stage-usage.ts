@@ -26,6 +26,10 @@ export function addUsage(a: StageUsage, b: StageUsage): Required<StageUsage> {
 export const agentFailed = (e: AgentFailure): Result<never, StageFailure> =>
   err({ kind: "failed", message: e.message, usage: e.usage, agentFailure: e.kind });
 
+/** Out of turns or budget: the agent gave no answer, but what it did until then is there. */
+export const stoppedAtLimit = (kind: AgentFailureKind): boolean =>
+  kind === "max_turns" || kind === "budget";
+
 /** Adds what earlier steps of a stage spent to its result, whether it succeeded or failed. */
 export function alsoSpent<T extends StageUsage>(
   res: Result<T, StageFailure>,
@@ -34,6 +38,9 @@ export function alsoSpent<T extends StageUsage>(
   if (res.ok) return { ok: true, value: { ...res.value, ...addUsage(res.value, spent) } };
   return err({ ...res.error, usage: addUsage(res.error.usage ?? {}, spent) });
 }
+
+/** The line `sw loop` ends with when the model refused the account, so its caller knows why. */
+export const LOOP_ACCOUNT_REFUSED = "✗ Loop stopped: the model refused this account.";
 
 /** The line `sw loop` prints after each iteration, so its caller knows the cost of a killed loop too. */
 export function renderLoopUsage(u: Required<StageUsage>): string {

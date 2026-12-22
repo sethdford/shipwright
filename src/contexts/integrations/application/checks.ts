@@ -36,14 +36,13 @@ async function handleList(sha: string, port: ChecksPort, io: ChecksIO): Promise<
   if (!slug) return 1;
   io.out(`▸ Listing check runs for ${sha}...`);
   if (port.isNoGithub()) {
-    io.out("▸ No check runs found");
+    io.err("⚠ NO_GITHUB is set, so GitHub was not asked");
     return 0;
   }
   const listed = await port.listCheckRuns(slug.owner, slug.repo, sha);
   if (!listed.ok) {
-    io.err(`⚠ Failed to list check runs for ${sha}`);
-    io.out("▸ No check runs found");
-    return 0;
+    io.err(`✗ Failed to list check runs for ${sha}: ${listed.error.message}`);
+    return 1;
   }
   io.out(renderCheckRunsTable(listed.value));
   return 0;
@@ -270,9 +269,11 @@ export async function runChecks(
     case "stage-update":
       return handleStageUpdate(cmd, port, io);
     case "available": {
-      if (port.isNoGithub()) return 1;
-      const slug = await resolveSlug(port, io, cmd.owner, cmd.repo);
-      return slug && (await port.checkAvailable(slug.owner, slug.repo)) ? 0 : 1;
+      const slug = port.isNoGithub() ? null : await resolveSlug(port, io, cmd.owner, cmd.repo);
+      const usable = slug !== null && (await port.checkAvailable(slug.owner, slug.repo));
+      if (usable) io.out("✓ The GitHub Checks API answers");
+      else io.err("✗ The GitHub Checks API can't be used from here");
+      return usable ? 0 : 1;
     }
     case "unknown":
       io.err(`✗ Unknown command: ${cmd.subcommand}`);

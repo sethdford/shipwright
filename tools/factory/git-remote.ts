@@ -1,5 +1,12 @@
 import type { TwinPullFile } from "../../src/testing/github-twin";
 
+interface GitCommit {
+  readonly sha: string;
+  readonly at: string;
+  readonly name: string;
+  readonly subject: string;
+}
+
 /** GitHub's side of git: a bare repository that takes real pushes and does real merges. */
 export class FakeGitRemote {
   constructor(readonly path: string) {}
@@ -30,6 +37,26 @@ export class FakeGitRemote {
     });
   }
 
+  diff(base: string, head: string, namesOnly: boolean): string {
+    const flags = namesOnly ? ["--name-only"] : [];
+    return `${this.git("diff", ...flags, `${base}...${head}`) ?? ""}\n`;
+  }
+
+  /** The commits of `ref` that touch `path` (all of them without one), newest first. */
+  log(ref: string, path?: string): readonly GitCommit[] {
+    const rows = this.git(
+      "log",
+      "--format=%H%x09%cI%x09%an%x09%s",
+      ref,
+      "--",
+      ...(path ? [path] : []),
+    );
+    return (rows ?? "").split("\n").flatMap((row) => {
+      const [sha, at = "", name = "", subject = ""] = row.split("\t");
+      return sha ? [{ sha, at, name, subject }] : [];
+    });
+  }
+
   /** One commit on `base` with everything from `branch`, or null when they conflict. */
   squash(base: string, branch: string, message: string): string | null {
     const onto = this.head(base);
@@ -54,6 +81,11 @@ export class FakeGitRemote {
   newOnMain(): readonly string[] {
     const shas = this.git("rev-list", "--reverse", "refs/heads/main") ?? "";
     return shas.split("\n").slice(1);
+  }
+
+  /** Checks out `ref` into `dir`, a new folder. */
+  checkout(ref: string, dir: string): boolean {
+    return this.git("worktree", "add", "-q", "--detach", dir, ref) !== null;
   }
 
   read(branch: string, file: string): string | null {

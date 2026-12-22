@@ -59,29 +59,22 @@ function evalCompare(op: string, a: number, b: number): boolean {
   return true;
 }
 
+const NOT_EQUAL = /^\(not (\(=.*\))\)$/;
+const COMPARISON = /^\(([<>]?=|[<>]) (\w+) (?:(-?\w+)|\(([+-]) (\w+) (-?\w+)\))\)$/;
+
+/** An atom about a variable without a value can't be violated. */
 function evalSmtAtom(expr: string, values: Readonly<Record<string, number>>): boolean {
-  const notEq = /^\(not\s+\(=\s+([a-z0-9_]+)\s+(\S.*)\)\)$/.exec(expr.trim());
-  if (notEq?.[1] && notEq[2]) return !evalSmtAtom(`(= ${notEq[1]} ${notEq[2]})`, values);
-  const binArith =
-    /^\((<=|>=|<|>|=)\s+([a-z0-9_]+)\s+\(([+-])\s+([a-z0-9_]+)\s+(-?[a-z0-9_]+)\)\)$/.exec(
-      expr.trim(),
-    );
-  if (binArith?.[1] && binArith[2] && binArith[3] && binArith[4] && binArith[5]) {
-    const lhs = values[binArith[2]];
-    const r1 = values[binArith[4]];
-    const r2 = /^-?\d+$/.test(binArith[5]) ? Number.parseInt(binArith[5], 10) : values[binArith[5]];
-    if (lhs === undefined || r1 === undefined || r2 === undefined) return true;
-    const rhs = binArith[3] === "+" ? r1 + r2 : r1 - r2;
-    return evalCompare(binArith[1], lhs, rhs);
-  }
-  const simple = /^\((<=|>=|<|>|=)\s+([a-z0-9_]+)\s+(-?[a-z0-9_]+)\)$/.exec(expr.trim());
-  if (simple?.[1] && simple[2] && simple[3]) {
-    const lhs = values[simple[2]];
-    const rhs = /^-?\d+$/.test(simple[3]) ? Number.parseInt(simple[3], 10) : values[simple[3]];
-    if (lhs === undefined || rhs === undefined) return true;
-    return evalCompare(simple[1], lhs, rhs);
-  }
-  return true;
+  const text = expr.trim().replace(/\s+/g, " ");
+  const equality = NOT_EQUAL.exec(text)?.[1];
+  const [, op = "", left = "", single, sign, first = "", second = ""] =
+    COMPARISON.exec(equality ?? text) ?? [];
+  const numberFor = (name: string) => (/^-?\d+$/.test(name) ? Number(name) : values[name]);
+  const lhs = numberFor(left);
+  const a = numberFor(single ?? first);
+  const b = single === undefined ? numberFor(second) : 0;
+  if (lhs === undefined || a === undefined || b === undefined) return true;
+  const holds = evalCompare(op, lhs, sign === "-" ? a - b : a + b);
+  return equality === undefined ? holds : !holds;
 }
 
 /** Evaluates every compiled numeric, relational, and FSM requirement on a concrete assignment. */
@@ -91,6 +84,7 @@ export function evaluateSpecAssignment(
 ): { readonly accepted: boolean; readonly violatedReqIds: readonly string[] } {
   const violated: string[] = [];
   for (const req of spec.requirements) {
+    if (req.conditional) continue;
     if (req.constraint) {
       const v = values[req.constraint.variable];
       if (v !== undefined && !evalCompare(req.constraint.op, v, req.constraint.value)) {
@@ -107,7 +101,7 @@ export function evaluateSpecAssignment(
 
 function boundaryValueFor(req: RequirementAtom): { valid: number; invalid: number } | null {
   const c = req.constraint;
-  if (!c) return null;
+  if (!c || req.conditional) return null;
   if (c.op === "<=") return { valid: c.value, invalid: c.value + 1 };
   if (c.op === "<") return { valid: c.value - 1, invalid: c.value };
   if (c.op === ">=") return { valid: c.value, invalid: c.value - 1 };

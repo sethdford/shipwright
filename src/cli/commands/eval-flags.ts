@@ -1,9 +1,5 @@
-import type {
-  EvalAuditOptions,
-  EvalRunOptions,
-  HoldoutSplit,
-  MineRepoOptions,
-} from "../../contexts/quality";
+import type { EvalAuditOptions, EvalRunOptions, MineRepoOptions } from "../../contexts/quality";
+import { lookUp } from "../../shared/kernel/flags";
 
 export type ScoreOrRatchetFlags = {
   readonly sub: "score" | "ratchet";
@@ -55,10 +51,12 @@ function parseBoundedInt(raw: string, flag: string, min: number, max: number): n
   return Number.isInteger(n) && n >= min && n <= max ? n : `${flag} must be ${min} to ${max}`;
 }
 
-function parseMineFlags(rest: readonly string[]): MineFlags | string {
-  const vals: Record<string, string> = {};
-  let limit = 20;
-  let split: "auto" | HoldoutSplit = "auto";
+/** `--json`, and options with a value, by name without the dashes. A string says what is wrong. */
+function readPairs(
+  rest: readonly string[],
+  allowed: readonly string[],
+): { readonly json: boolean; readonly values: Record<string, string> } | string {
+  const values: Record<string, string> = {};
   let json = false;
   for (let i = 0; i < rest.length; i++) {
     const flag = rest[i] ?? "";
@@ -68,23 +66,24 @@ function parseMineFlags(rest: readonly string[]): MineFlags | string {
     }
     const value = rest[++i];
     if (value === undefined || value.startsWith("--")) return `${flag} needs a value`;
-    if (flag === "--limit") {
-      const n = parseBoundedInt(value, "--limit", 1, 100);
-      if (typeof n === "string") return n;
-      limit = n;
-    } else if (flag === "--split") {
-      if (value !== "auto" && value !== "dev" && value !== "holdout") {
-        return "--split must be auto, dev, or holdout";
-      }
-      split = value;
-    } else if (flag === "--repo" || flag === "--since" || flag === "--out") {
-      vals[flag.slice(2)] = value;
-    } else return `unknown option: ${flag}`;
+    if (!allowed.includes(flag)) return `unknown option: ${flag}`;
+    values[flag.slice(2)] = value;
   }
-  const { repo, since, out: outFile } = vals;
+  return { json, values };
+}
+
+function parseMineFlags(rest: readonly string[]): MineFlags | string {
+  const read = readPairs(rest, ["--limit", "--split", "--repo", "--since", "--out"]);
+  if (typeof read === "string") return read;
+  const { limit: rawLimit = "20", split = "auto", repo, since, out: outFile } = read.values;
+  const limit = parseBoundedInt(rawLimit, "--limit", 1, 100);
+  if (typeof limit === "string") return limit;
+  if (split !== "auto" && split !== "dev" && split !== "holdout") {
+    return "--split must be auto, dev, or holdout";
+  }
   return {
     sub: "mine",
-    json,
+    json: read.json,
     opts: {
       limit,
       split,
@@ -201,36 +200,35 @@ function parseProbesFlags(rest: readonly string[]): ProbesEvalFlags | string {
 }
 
 /** Parses CLI flags for `shipwright eval <score|ratchet|mine|run|audit|mutate-gates|probes>`. */
-export function parseEvalFlags(args: readonly string[]): ParsedEvalFlags | string {
-  const [sub, ...rest] = args;
-  if (sub === "mine") return parseMineFlags(rest);
-  if (sub === "run") return parseRunFlags(rest);
-  if (sub === "audit") return parseAuditFlags(rest);
-  if (sub === "mutate-gates") return parseMutateGatesFlags(rest);
-  if (sub === "probes") return parseProbesFlags(rest);
-  const files: Record<string, string> = {};
-  let k = 3;
-  let json = false;
-  for (let i = 0; i < rest.length; i++) {
-    const flag = rest[i] ?? "";
-    if (flag === "--json") {
-      json = true;
-      continue;
-    }
-    const value = rest[++i];
-    if (value === undefined || value.startsWith("--")) return `${flag} needs a value`;
-    if (flag === "--k") {
-      const n = parseBoundedInt(value, "--k", 1, 10);
-      if (typeof n === "string") return n;
-      k = n;
-    } else if (["--results", "--incumbent", "--candidate"].includes(flag)) {
-      files[flag.slice(2)] = value;
-    } else return `unknown option: ${flag}`;
-  }
+const OWN_PARSERS: Readonly<Record<string, (rest: readonly string[]) => ParsedEvalFlags | string>> =
+  {
+    mine: parseMineFlags,
+    run: parseRunFlags,
+    audit: parseAuditFlags,
+    "mutate-gates": parseMutateGatesFlags,
+    probes: parseProbesFlags,
+  };
+
+function parseScoreFlags(
+  sub: string | undefined,
+  rest: readonly string[],
+): ParsedEvalFlags | string {
+  const read = readPairs(rest, ["--k", "--results", "--incumbent", "--candidate"]);
+  if (typeof read === "string") return read;
+  const { json, values } = read;
+  const k = values.k === undefined ? 3 : parseBoundedInt(values.k, "--k", 1, 10);
+  if (typeof k === "string") return k;
   if (sub !== "score" && sub !== "ratchet") {
     return `expected score, ratchet, mine, run, audit, mutate-gates, or probes, got: ${sub ?? "nothing"}`;
   }
+  const { k: _k, ...files } = values;
   const need = sub === "score" ? ["results"] : ["incumbent", "candidate"];
   const missing = need.find((n) => files[n] === undefined);
   return missing ? `--${missing} is required` : { sub, files, k, json };
+}
+
+export function parseEvalFlags(args: readonly string[]): ParsedEvalFlags | string {
+  const [sub, ...rest] = args;
+  const own = lookUp(OWN_PARSERS, sub ?? "");
+  return own ? own(rest) : parseScoreFlags(sub, rest);
 }

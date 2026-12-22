@@ -230,6 +230,18 @@ export function buildMergeFeedbackComment(prNumber: number): string {
   ].join("\n");
 }
 
+const PASSED = new Set(["SUCCESS", "NEUTRAL", "SKIPPED"]);
+
+/** A check run has a conclusion once it ended; a commit status has a state. The worst one counts. */
+function checksVerdict(checks: readonly PrStatusCheckEntry[]): string {
+  if (checks.length === 0) return "no checks";
+  const states = checks.map((c) => (c.conclusion || c.state || "PENDING").toUpperCase());
+  const waiting = states.filter((s) => s === "PENDING" || s === "EXPECTED").length;
+  const failed = states.filter((s) => !PASSED.has(s)).length - waiting;
+  if (failed > 0) return `FAILURE (${failed} of ${states.length})`;
+  return waiting > 0 ? `PENDING (${waiting} of ${states.length})` : "SUCCESS";
+}
+
 export function renderPrStatusTable(prs: readonly PrInfo[], nowMs: number): string {
   if (prs.length === 0) return "No open pull requests";
   const lines = [
@@ -240,7 +252,7 @@ export function renderPrStatusTable(prs: readonly PrInfo[], nowMs: number): stri
     const title = pr.title.slice(0, 40).padEnd(40);
     const age = formatPrAge(pr.createdAt, nowMs).padEnd(5);
     const review = (pr.reviewDecision || "PENDING").padEnd(10);
-    const check = pr.statusCheckRollup[0]?.state ?? "unknown";
+    const check = checksVerdict(pr.statusCheckRollup);
     const number = `#${pr.number}`.padEnd(5);
     lines.push(`${number}│ ${title} ${age} ${review} ${check}`);
   }

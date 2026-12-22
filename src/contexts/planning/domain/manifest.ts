@@ -82,33 +82,35 @@ export function parseManifest(json: string): ManifestResult {
   };
 }
 
+/** Each value from its second appearance on. */
+function repeated(values: readonly string[]): readonly string[] {
+  return values.filter((value, at) => values.indexOf(value) < at);
+}
+
+function testProblems(t: AcceptanceTest, ids: ReadonlySet<string>): string[] {
+  const problem = testPathProblem(t.path);
+  const unknown = t.criteria.filter((c) => !ids.has(c));
+  return [
+    ...(problem ? [`tests: ${t.path} cannot hold an acceptance test (${problem})`] : []),
+    ...unknown.map((c) => `tests: ${t.path} names unknown criterion ${c}`),
+  ];
+}
+
 function contractProblems(
   criteria: readonly Criterion[],
   tests: readonly AcceptanceTest[],
 ): string[] {
-  const problems: string[] = [];
-  if (criteria.length === 0)
-    problems.push("criteria: at least one acceptance criterion is required");
-  if (tests.length === 0) problems.push("tests: at least one test file is required");
-  const ids = new Set<string>();
-  for (const c of criteria) {
-    if (ids.has(c.id)) problems.push(`criteria: ${c.id} is listed twice`);
-    ids.add(c.id);
-  }
-  const paths = new Set<string>();
-  const covered = new Set<string>();
-  for (const t of tests) {
-    const problem = testPathProblem(t.path);
-    if (problem) problems.push(`tests: ${t.path} cannot hold an acceptance test (${problem})`);
-    if (paths.has(t.path)) problems.push(`tests: ${t.path} is listed twice`);
-    paths.add(t.path);
-    for (const c of t.criteria) {
-      if (!ids.has(c)) problems.push(`tests: ${t.path} names unknown criterion ${c}`);
-      covered.add(c);
-    }
-  }
-  for (const c of ids) if (!covered.has(c)) problems.push(`criteria: ${c} has no test`);
-  return problems;
+  const ids = new Set(criteria.map((c) => c.id));
+  const covered = new Set(tests.flatMap((t) => t.criteria));
+  const without = [...ids].filter((c) => !covered.has(c));
+  return [
+    ...(criteria.length === 0 ? ["criteria: at least one acceptance criterion is required"] : []),
+    ...(tests.length === 0 ? ["tests: at least one test file is required"] : []),
+    ...repeated(criteria.map((c) => c.id)).map((id) => `criteria: ${id} is listed twice`),
+    ...tests.flatMap((t) => testProblems(t, ids)),
+    ...repeated(tests.map((t) => t.path)).map((path) => `tests: ${path} is listed twice`),
+    ...without.map((c) => `criteria: ${c} has no test`),
+  ];
 }
 
 /**

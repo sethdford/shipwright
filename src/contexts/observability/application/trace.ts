@@ -1,6 +1,7 @@
 /** Application use case for `shipwright trace`. */
 import {
   filterEventsForIssue,
+  linkedPullRequests,
   renderTraceHelp,
   renderTraceList,
   renderTraceShow,
@@ -43,7 +44,8 @@ async function handleShowOrExport(
   ]);
   const issueEvents = filterEventsForIssue(events, issue);
   const deployments = issueEvents.filter((e) => (e.type ?? "").includes("deploy"));
-  const bundle = { issue: meta, events: issueEvents, commits, pullRequests: prs, deployments };
+  const pullRequests = linkedPullRequests(prs, issueEvents);
+  const bundle = { issue: meta, events: issueEvents, commits, pullRequests, deployments };
   io.out(asJson ? JSON.stringify(bundle, null, 2) : renderTraceShow(bundle));
   return 0;
 }
