@@ -2,6 +2,7 @@ import { describe, expect, test } from "bun:test";
 import { createFakeDaemonPorts } from "../../../testing/fake-daemon-ports";
 import { fakeSafetyPorts, MemoryPauseFlag } from "../../../testing/fake-safety-ports";
 import { DEFAULT_DAEMON_CONFIG } from "../domain/daemon-config";
+import { settleOrphan } from "./daemon-finish";
 import { DAEMON_CONTROL_STREAM, DAEMON_ISSUE_POOL } from "./daemon-journal";
 import { reapAndHeartbeatActive } from "./daemon-reaper";
 import { runDaemonStart } from "./daemon-start";
@@ -110,6 +111,32 @@ describe("daemon durable worker loop and start lifecycle", () => {
     expect(comment?.detail).toContain("A comment on the pull request says why.");
     const events = await ports.durability.journal.read("issue-7");
     expect(events.ok && events.value.at(-1)?.data.result).toBe("waiting");
+  });
+
+  test("a new daemon leaves the run that waits for a person as it is", async () => {
+    const { ports, controls } = createFakeDaemonPorts();
+    controls.openIssues = [{ number: 7, title: "Ship feature", body: "", labels: ["shipwright"] }];
+    const state = createWorkerLoopState(2);
+    await pollAndEnqueueIssues(ports, DEFAULT_DAEMON_CONFIG, state, { noGithub: false });
+    await claimAndDispatchOne(ports, DEFAULT_DAEMON_CONFIG, state, {
+      noGithub: false,
+      workerId: "w-1",
+    });
+    const orphan = state.active.get(7);
+    if (!orphan) throw new Error("expected a running job");
+    controls.pidAlive = false;
+    // Neither closed nor waiting: the pipeline died, and the issue is started again.
+    expect(await settleOrphan(ports, DEFAULT_DAEMON_CONFIG, orphan, false)).toBe(false);
+
+    controls.waitingRuns.set(7, { stage: "merge", worktree: "/tmp/wt-7" });
+    expect(await settleOrphan(ports, DEFAULT_DAEMON_CONFIG, orphan, false)).toBe(true);
+    const [labels, comment] = controls.githubWriter.writes.slice(-2);
+    expect(labels?.detail).toEqual({ remove: ["in-progress", "shipwright"], add: [] });
+    expect(comment?.detail).toContain("in the `wt-7` folder");
+    const events = await ports.durability.journal.read("issue-7");
+    expect(events.ok && events.value.at(-1)?.data.result).toBe("waiting");
+    // Handled once: when a person adds the label again, the issue starts over.
+    expect(await settleOrphan(ports, DEFAULT_DAEMON_CONFIG, orphan, false)).toBe(false);
   });
 
   test("a pipeline over the hard time limit is stopped, then handled as a failure", async () => {

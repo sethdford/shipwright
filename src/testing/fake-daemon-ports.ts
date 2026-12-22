@@ -18,6 +18,7 @@ import type {
   RecurringFailureEntry,
   SpawnedJob,
   SpawnPipelineSpec,
+  WaitingRun,
 } from "../contexts/orchestration";
 import type { Durability, FenceToken, IdempotencyKey } from "../shared/kernel/durability";
 import type { AdapterError } from "../shared/kernel/ports";
@@ -82,6 +83,7 @@ export interface FakeDaemonControls {
   openIssues: DaemonIssue[];
   closedIssues: Set<number>;
   pollResults: Map<number, JobPollResult>;
+  waitingRuns: Map<number, WaitingRun>;
   legacyEvents: DaemonEvent[] | null;
   legacyState: LegacyDaemonState | null;
   logLines: string[] | null;
@@ -173,6 +175,7 @@ function makeFakeWorkers(c: FakeDaemonControls): DaemonWorkerPort {
     },
     pollJob: async (job) => c.pollResults.get(job.issue) ?? { state: "running" },
     killJob: async () => {},
+    waitingRun: async (issue) => c.waitingRuns.get(issue) ?? null,
     cleanupWorktree: async (wt) => {
       c.cleanedWorktrees.push(wt);
     },
@@ -209,6 +212,7 @@ function makeInitialControls(
     openIssues: [],
     closedIssues: new Set(),
     pollResults: new Map(),
+    waitingRuns: new Map(),
     legacyEvents: null,
     legacyState: null,
     logLines: null,

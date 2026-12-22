@@ -144,6 +144,16 @@ export const SCENARIOS: readonly Scenario[] = [
     deadlineS: 420,
   },
   {
+    name: "killed-before-approval",
+    shows: "a change that waits for a person still waits after its daemon was killed and replaced",
+    world: { respond: goodEngineer },
+    issues: named("multiply"),
+    expect: waitsForPerson,
+    over: noneInProgress,
+    crashWhen: building,
+    deadlineS: 420,
+  },
+  {
     name: "model-outage",
     shows: "the issue is merged although the model first answers with errors",
     world: { respond: brieflyDown(6, { status: 529 }) },
