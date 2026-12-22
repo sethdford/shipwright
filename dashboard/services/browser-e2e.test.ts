@@ -327,12 +327,15 @@ describe("Real Headless Chromium Playwright E2E (Dashboard + Website)", () => {
     expect(await page.locator("h1").first().textContent()).toContain("Universal Control Plane");
     await page.goto(`${siteUrl}guides/v17-distributed-zk-runtime-mesh/`, { waitUntil: "networkidle" });
     expect(await page.locator("h1").first().textContent()).toContain("Distributed BMC");
+    await page.goto(`${siteUrl}guides/v18-inductive-zk-enclave-autopilot/`, { waitUntil: "networkidle" });
+    expect(await page.locator("h1").first().textContent()).toContain("k-Induction");
     const llmsRes = await fetch(`${siteUrl}llms.txt`);
     expect(llmsRes.status).toBe(200);
     const llmsText = await llmsRes.text();
     expect(llmsText).toContain("v16.0 Universal Control Plane");
     expect(llmsText).toContain("/guides/v16-universal-control-plane/");
     expect(llmsText).toContain("/guides/v17-distributed-zk-runtime-mesh/");
+    expect(llmsText).toContain("/guides/v18-inductive-zk-enclave-autopilot/");
     expect(llmsText).toContain("Machine-Verified TCB");
     expect(llmsText).toContain("/guides/v14-v15-machine-verified-tcb/");
     expect(llmsText).toContain("/guides/v7-zero-human-review/");

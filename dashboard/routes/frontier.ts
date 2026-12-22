@@ -24,6 +24,7 @@ import { loadV14MachineScorecard } from "../services/v14-machine-verified.js";
 import { loadV15ClosedLoopScorecard } from "../services/v15-closed-loop.js";
 import { loadV16EnterpriseScorecard } from "../services/v16-enterprise-packs.js";
 import { loadV17FrontierScorecard } from "../services/v17-frontier-mesh.js";
+import { loadV18FrontierScorecard } from "../services/v18-frontier-mesh.js";
 
 function jsonResponse(payload: unknown, status = 200, pretty = false): Response {
   const body = pretty ? JSON.stringify(payload, null, 2) : JSON.stringify(payload);
@@ -103,6 +104,7 @@ export async function handleFrontierRoute(
   if (p === "/api/frontier/v15") return jsonResponse(loadV15ClosedLoopScorecard(env.home, env.version));
   if (p === "/api/frontier/v16") return jsonResponse(loadV16EnterpriseScorecard(env.home, env.version));
   if (p === "/api/frontier/v17") return jsonResponse(loadV17FrontierScorecard(env.home, env.version));
+  if (p === "/api/frontier/v18") return jsonResponse(loadV18FrontierScorecard(env.home, env.version));
   if (p === "/api/frontier/hitl") return jsonResponse({ actions: listHitlActions(env.home) });
   if (p === "/api/frontier/trace-stream") return createTraceStreamResponse(env.home, url.searchParams.get("once") === "1", CORS_HEADERS);
   if (p === "/api/otlp/canary-status") {

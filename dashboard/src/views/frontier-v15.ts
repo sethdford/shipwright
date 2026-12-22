@@ -37,6 +37,19 @@ function renderEngineTile(e: Record<string, unknown>): string {
   );
 }
 
+function renderV18Card(): string {
+  return renderCardShell(
+    "data-autonomy-v18",
+    "v18.0 Unbounded k-Induction+Lean4, Rust 255-bit ZK Circuits, RFC 6962 Enclave &amp; Proof-Carrying Autopilot",
+    "v18-verdict-badge",
+    "v18.0 Loading…",
+    "v18-telemetry-bar",
+    "Reading live ADR-0043 telemetry: Unbounded k-Induction+Lean4, Rust zk-prover-rs, RFC 6962 + Enclave Quotes, Assume-Guarantee Compose, ddmin Chaos &amp; Autopilot…",
+    "v18-engines-grid",
+    "Loading v18.0 Deep-Frontier engines…",
+  );
+}
+
 function renderV17Card(): string {
   return renderCardShell(
     "data-autonomy-v17",
@@ -65,6 +78,7 @@ function renderV16Card(): string {
 
 export function renderV13ToV15Cards(): string {
   return [
+    renderV18Card(),
     renderV17Card(),
     renderV16Card(),
     renderCardShell(
@@ -98,6 +112,17 @@ export function renderV13ToV15Cards(): string {
       "Loading v13.0 AI-Research engines…",
     ),
   ].join("");
+}
+
+function formatV18Telemetry(t: Record<string, unknown>): string {
+  return [
+    `k-Induction+Lean4: ${String(t.inductiveProofsPassed ?? 0)}`,
+    `ZK Circuits: ${String(t.zkCircuitsProved ?? 0)}`,
+    `Enclave/RFC6962: ${String(t.enclaveLogsVerified ?? 0)}`,
+    `Compose DAGs: ${String(t.compositionsProved ?? 0)}`,
+    `Chaos Guards: ${String(t.chaosInvariantsSynthesized ?? 0)}`,
+    `Autopilot Loops: ${String(t.autopilotLoopsProved ?? 0)}`,
+  ].join(" · ");
 }
 
 function formatV17Telemetry(t: Record<string, unknown>): string {
@@ -181,39 +206,23 @@ function hydrateCard(
 }
 
 export function hydrateV13ToV15Cards(root: HTMLElement): void {
-  hydrateCard(
-    root,
-    "/api/frontier/v17",
-    { badge: "v17-verdict-badge", bar: "v17-telemetry-bar", grid: "v17-engines-grid" },
-    "17.0.0",
-    formatV17Telemetry,
-  );
-  hydrateCard(
-    root,
-    "/api/frontier/v16",
-    { badge: "v16-verdict-badge", bar: "v16-telemetry-bar", grid: "v16-engines-grid" },
-    "17.0.0",
-    formatV16Telemetry,
-  );
-  hydrateCard(
-    root,
-    "/api/frontier/v15",
-    { badge: "v15-verdict-badge", bar: "v15-telemetry-bar", grid: "v15-engines-grid" },
-    "15.0.0",
-    formatV15Telemetry,
-  );
-  hydrateCard(
-    root,
-    "/api/frontier/v14",
-    { badge: "v14-verdict-badge", bar: "v14-telemetry-bar", grid: "v14-engines-grid" },
-    "14.0.0",
-    formatV14Telemetry,
-  );
-  hydrateCard(
-    root,
-    "/api/frontier/v13",
-    { badge: "v13-verdict-badge", bar: "v13-telemetry-bar", grid: "v13-engines-grid" },
-    "13.0.0",
-    formatV13Telemetry,
-  );
+  const cards: ReadonlyArray<
+    [string, string, string, (t: Record<string, unknown>) => string]
+  > = [
+    ["v18", "/api/frontier/v18", "18.0.0", formatV18Telemetry],
+    ["v17", "/api/frontier/v17", "18.0.0", formatV17Telemetry],
+    ["v16", "/api/frontier/v16", "18.0.0", formatV16Telemetry],
+    ["v15", "/api/frontier/v15", "15.0.0", formatV15Telemetry],
+    ["v14", "/api/frontier/v14", "14.0.0", formatV14Telemetry],
+    ["v13", "/api/frontier/v13", "13.0.0", formatV13Telemetry],
+  ];
+  for (const [prefix, url, ver, fmt] of cards) {
+    hydrateCard(
+      root,
+      url,
+      { badge: `${prefix}-verdict-badge`, bar: `${prefix}-telemetry-bar`, grid: `${prefix}-engines-grid` },
+      ver,
+      fmt,
+    );
+  }
 }
