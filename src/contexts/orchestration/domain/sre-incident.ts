@@ -161,10 +161,7 @@ export function planReversibleMitigation(incident: NormalizedIncident): Mitigati
       "rollback_canary",
       key,
       `OTLP canary error rate ${incident.errorRatePct}% breached SLO ${threshold}%`,
-      [
-        `shipwright pause --reason "OTLP SLO breach on ${incident.service} (${incident.errorRatePct}%)"`,
-        "shipwright trust gate --require-tier 0",
-      ],
+      [`shipwright pause "SLO breach, incident ${incident.fingerprint}"`, "shipwright trust gate"],
     );
   }
   if (incident.source === "cve_advisory") {
@@ -172,7 +169,7 @@ export function planReversibleMitigation(incident: NormalizedIncident): Mitigati
       "quarantine_dependency",
       key,
       `CVE (${incident.severity}) affecting ${incident.service}`,
-      [`shipwright redteam --target "${incident.service}"`, "shipwright diff-verify"],
+      ["shipwright redteam scan", "shipwright redteam verify-pins"],
     );
   }
   if (incident.severity === "P0") {
@@ -180,7 +177,7 @@ export function planReversibleMitigation(incident: NormalizedIncident): Mitigati
       "pause_pool",
       key,
       `P0 ${incident.source} incident requires dispatch fence`,
-      [`shipwright pause --reason "P0 SRE containment: ${incident.title}"`],
+      [`shipwright pause "P0 containment, incident ${incident.fingerprint}"`],
     );
   }
   const action = incident.source === "pagerduty" ? "disable_feature_flag" : "monitor";

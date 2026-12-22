@@ -8,6 +8,7 @@ export const replayCommand: Command = {
   summary:
     "Replay recorded pipeline runs, algebraic effect-kernel time-travel traces, diffs, and reports (v12.0)",
   usage: "shipwright replay <list|show|narrative|diff|export|compare|effect|help> [args]",
+  moreFlags: ["--json", "--demo"],
   run(args, ctx) {
     const io = {
       out: (line: string) => ctx.io.out(`${line}\n`),

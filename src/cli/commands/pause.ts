@@ -85,6 +85,7 @@ export const pausedCommand: Command = {
   aliases: [],
   summary: "Exit 0 when dispatch is paused (flag or label), 1 when not",
   usage: pausedUsage,
+  refusesOwnArgs: true,
   async run(args, { io, safety, env }) {
     if (isHelpRequest(args)) {
       io.out(pausedUsage);

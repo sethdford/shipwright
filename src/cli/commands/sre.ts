@@ -9,6 +9,7 @@ export const sreCommand: Command = {
     "Autonomous SRE, Causely OTLP<->AST causal root-cause engine & universal event triggers (v12.0)",
   usage:
     "shipwright sre <triage|mitigate|heal|status|causal> [--input PATH] [--service NAME] [--demo] [--json]",
+  subcommands: ["triage", "mitigate", "heal", "status", "causal", "help"],
   run(args, ctx) {
     if (args[0] === "causal") return Promise.resolve(runCausalCli(args.slice(1), ctx.io));
     return runSre(args, ctx.workspace(), ctx.io, new Date().toISOString());

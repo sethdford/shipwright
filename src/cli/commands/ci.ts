@@ -7,6 +7,7 @@ export const ciCommand: Command = {
   summary: "GitHub Actions CI/CD workflow generation, analysis, caching, secrets, and validation",
   usage:
     "shipwright ci <generate|analyze|matrix|cache|secrets|reusable|badges|runners|validate|help|version> [args]",
+  moreFlags: ["--version"],
   async run(args, ctx) {
     const out = await runCi(args, ctx.ci(), ctx.version);
     for (const line of out.stdout) ctx.io.out(line);

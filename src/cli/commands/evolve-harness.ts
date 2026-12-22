@@ -11,6 +11,8 @@ export const evolveHarnessCommand: Command = {
     "GEPA-style Reflective Pareto harness evolution, Ouroboros bounded self-evolution, and Temporal Code-Failure Graph (v12.0)",
   usage:
     "shipwright evolve-harness [ouroboros --ledger <path> --verifier-files <csv> --ratchet-file <json> --kernel-lock <json> --out <plan.json>|--demo] [--events <path>] [--baseline <v>] [--candidate <v>] [--require-promotion] [--json]",
+  moreFlags: ["--weak-verifier", "--ratchet-accept", "--min-occurrences <n>"],
+  subcommands: ["ouroboros", "mgm", "hybrid"],
   async run(args, ctx) {
     if (args[0] === "ouroboros") {
       return runOuroborosCli(

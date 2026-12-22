@@ -10,7 +10,10 @@ function renderCommand(c: Command): string {
   const aliases = c.aliases.length
     ? `Aliases: ${c.aliases.map((a) => `\`${a}\``).join(", ")}\n\n`
     : "";
-  return `## \`${c.name}\`\n\n${c.summary}\n\n${aliases}\`\`\`text\n${c.usage}\n\`\`\`\n`;
+  const more = c.moreFlags?.length
+    ? `\nAlso accepts: ${c.moreFlags.map((f) => `\`${f}\``).join(", ")}\n`
+    : "";
+  return `## \`${c.name}\`\n\n${c.summary}\n\n${aliases}\`\`\`text\n${c.usage}\n\`\`\`\n${more}`;
 }
 
 export function renderCliReference(cmds: readonly Command[]): string {

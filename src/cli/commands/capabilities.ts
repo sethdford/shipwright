@@ -59,6 +59,7 @@ export const capabilitiesCommand: Command = {
   summary: "List normalized DDD capabilities, side-effect classes, and MCP tools",
   usage:
     "shipwright capabilities [--domain <context>] [--mcp] [--side-effects <class>] [--json]\n  shipwright capabilities resolve <domain> <verb> [--json]",
+  subcommands: ["resolve"],
   async run(args, ctx) {
     const f = parseFlags(args);
     if (f.help) {

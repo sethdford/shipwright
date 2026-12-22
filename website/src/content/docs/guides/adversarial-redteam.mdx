@@ -13,7 +13,7 @@ Static security scanners drown autonomous pipelines in false positives, while un
 
 ```bash
 # Scan diff attack surface and verify a PoC exploit command
-shipwright redteam scan --diff-file pr.diff --poc-cmd "bun test security/poc.test.ts" --json
+shipwright redteam scan --base main --poc "bun test security/poc.test.ts" --json
 ```
 
 ## MCP & Skill Supply-Chain Pinning

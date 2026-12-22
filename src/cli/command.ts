@@ -191,5 +191,11 @@ export interface Command {
   readonly aliases: readonly string[];
   readonly summary: string;
   readonly usage: string;
+  /** Accepted flags that neither `usage` nor `--help` shows, e.g. `--alpha <n>`. */
+  readonly moreFlags?: readonly string[];
+  /** The only words accepted as the first argument, for a command that cannot refuse others itself. */
+  readonly subcommands?: readonly string[];
+  /** The command refuses bad arguments itself, with an exit code that carries a meaning (`paused`). */
+  readonly refusesOwnArgs?: boolean;
   run(args: readonly string[], ctx: CommandContext): Promise<number>;
 }

@@ -6,6 +6,7 @@ export const regressionCommand: Command = {
   aliases: [],
   summary: "Capture baselines and detect test/metric regressions",
   usage: "shipwright regression <baseline|check|report|history> [options]",
+  moreFlags: ["--markdown"],
   run(args, ctx) {
     return runRegression(args, ctx.regression(), ctx.io);
   },

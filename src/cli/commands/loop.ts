@@ -6,6 +6,7 @@ export const loopCommand: Command = {
   aliases: [],
   summary: "Continuous autonomous Claude Code agent loop until goal & tests pass",
   usage: "shipwright loop <goal> [--max-iterations N] [--test-cmd CMD] [--resume]",
+  moreFlags: ["--session-continuity", "--no-session-continuity"],
   async run(args: readonly string[], ctx: CommandContext): Promise<number> {
     const parsed = parseLoopArgs(args, ctx.env);
     if (!parsed.ok) {

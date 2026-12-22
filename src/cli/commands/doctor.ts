@@ -7,6 +7,7 @@ export const doctorCommand: Command = {
   aliases: [],
   summary: "Validate Shipwright prerequisites, installed files, and runtime health",
   usage: "shipwright doctor [--fix|--fix-dry|--intelligence|--skip-platform-scan|--version]",
+  subcommands: [],
   async run(args, ctx) {
     return runDoctor(
       args,

@@ -25,6 +25,7 @@ export const zkCommand: Command = {
   summary: "Selective-Disclosure Audit Proofs — salted Merkle commitments, sealed by a trusted key",
   usage:
     "shipwright zk <prove [--bundle file.json] [--disclose k1,k2] [--out proof.json] | verify --proof file.json | demo> [--json]",
+  moreFlags: ["--receipt <file>"],
   run(args, ctx) {
     return runZkCommand(args, ctx.workspace(), ctx.io);
   },

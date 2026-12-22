@@ -24,6 +24,7 @@ import { JsonCostLedger } from "./adapters/state/json-cost-ledger";
 import { LedgerSpend } from "./adapters/state/ledger-spend";
 import type { CliIO, Command, CommandContext } from "./cli/command";
 import { commands, findCommand } from "./cli/commands";
+import { refuseArgs } from "./cli/refuse-args";
 import type { DeliveryPorts } from "./contexts/delivery";
 import type { SafetyPorts } from "./contexts/orchestration";
 import {
@@ -126,6 +127,11 @@ async function runCommand(
   ctx: CommandContext,
 ): Promise<number> {
   try {
+    const refused = await refuseArgs(command, args, ctx);
+    if (refused) {
+      ctx.io.err(`✗ ${command.name}: ${refused}. See: shipwright ${command.name} --help`);
+      return 2;
+    }
     return await command.run(args, ctx);
   } catch (error) {
     ctx.io.err(`✗ ${error instanceof Error ? error.message : String(error)}`);

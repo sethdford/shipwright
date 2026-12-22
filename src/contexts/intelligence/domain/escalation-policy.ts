@@ -68,7 +68,7 @@ function buildHumanBrief(
     headline: `30s Decision Brief — ${input.title}`,
     estimatedReviewSeconds: Math.min(90, 20 + questions.length * 10),
     questions,
-    rollbackPlan: "git revert -m 1 <merge_sha> && shipwright sre mitigate --auto",
+    rollbackPlan: "git revert -m 1 <merge_sha>",
   };
 }
 

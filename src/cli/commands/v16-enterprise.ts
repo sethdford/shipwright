@@ -14,6 +14,7 @@ export const opsCommand: Command = {
   summary: "Autonomous Operations & AIOps — Z3 blast-radius proofs and F10-fenced remediation",
   usage:
     "shipwright ops <verify [--file alert.json | --target svc --namespace ns --replicas N]|plan|apply|rollback|demo> [--json]",
+  moreFlags: ["--metric <name>", "--observed <n>", "--threshold <n>"],
   run(args, ctx) {
     return runOpsCommand(args, ctx.workspace(), ctx.durability(), ctx.io);
   },
@@ -46,6 +47,7 @@ export const supplyChainCommand: Command = {
     "Zero-Trust Supply-Chain — SBOM/lockfile, ELF64 audit, hermetic sandbox & sealed receipt",
   usage:
     "shipwright supply-chain <verify --receipt file.json | attest [--out file.json] | demo> [--json]",
+  subcommands: ["verify", "attest", "demo"],
   run(args, ctx) {
     return runSupplyChainCommand(args, ctx.workspace(), ctx.io);
   },

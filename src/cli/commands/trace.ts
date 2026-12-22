@@ -7,6 +7,7 @@ export const traceCommand: Command = {
   aliases: [],
   summary: "End-to-end traceability & counterfactual multi-agent credit assignment (v9.0)",
   usage: "shipwright trace <show|list|search|export|blame|help> [args]",
+  moreFlags: ["--demo", "--file <path>", "--json"],
   async run(args, ctx) {
     if (args[0] === "blame") return runTraceBlameCommand(args.slice(1), ctx.workspace(), ctx.io);
     const store = ctx.observability().trace;

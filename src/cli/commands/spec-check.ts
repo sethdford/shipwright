@@ -7,6 +7,7 @@ export const specCheckCommand: Command = {
   aliases: [],
   summary: "Pre-code verifier detecting contradictions, ambiguities, and missing criteria in specs",
   usage: "shipwright spec-check [--file PATH | --text TEXT] [--min-score N] [--strict] [--json]",
+  moreFlags: ["--emit-properties"],
   async run(args, ctx) {
     return runSpecCheck(args, ctx.files(), {
       out: (line) => ctx.io.out(`${line}\n`),

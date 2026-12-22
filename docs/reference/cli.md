@@ -244,6 +244,8 @@ Progressive 1%->100% canary controller & Wasserstein-1 DRO TailCVaR Z3 drift gat
 shipwright canary <evaluate|dro> [--stage 1|10|50|100 --error-pct N --p99-ms N] [--demo] [--json]
 ```
 
+Also accepts: `--min-samples <n>`
+
 ## `capabilities`
 
 List normalized DDD capabilities, side-effect classes, and MCP tools
@@ -650,6 +652,8 @@ GEPA-style Reflective Pareto harness evolution, Ouroboros bounded self-evolution
 shipwright evolve-harness [ouroboros --ledger <path> --verifier-files <csv> --ratchet-file <json> --kernel-lock <json> --out <plan.json>|--demo] [--events <path>] [--baseline <v>] [--candidate <v>] [--require-promotion] [--json]
 ```
 
+Also accepts: `--weak-verifier`, `--ratchet-accept`, `--min-occurrences <n>`
+
 ## `exception`
 
 Classify changes for zero-human-review eligibility & compile ProofSquash blueprints (v7.0)
@@ -819,6 +823,8 @@ RefineAct action verifier, Purpose-IFC, Assurance Envelopes & Pre-Execution Hone
 shipwright guard <check|simulate|bft|synthesize|ifc|envelope|lock|policy|help> [--demo] [--json]
 ```
 
+Also accepts: `--paths <list>`, `--files <n>`, `--loc <n>`, `--verifier-score <n>`, `--fail-rate <n>`, `--protected`, `--irreversible`, `--shrink-demo`, `--cheat-gain <n>`, `--detect-prob <n>`, `--slash <n>`, `--commit <sha>`, `--prereg <path>`, `--results <path>`, `--hermetic`, `--exec <cmd>`, `--self-test`
+
 ## `harness`
 
 Profile per-run HarnessTax (cache misses, duplicate reads, tool bloat) & auto-prune overhead (v9.0)
@@ -963,6 +969,8 @@ EXIT CODES
   0  ok   1  ledger or validation error   2  usage error
 ```
 
+Also accepts: `--at <iso>`
+
 ## `logs`
 
 View and search agent pane logs
@@ -991,6 +999,8 @@ Continuous autonomous Claude Code agent loop until goal & tests pass
 ```text
 shipwright loop <goal> [--max-iterations N] [--test-cmd CMD] [--resume]
 ```
+
+Also accepts: `--session-continuity`, `--no-session-continuity`
 
 ## `mcp-server`
 
@@ -1032,6 +1042,8 @@ PIPELINE INTEGRATION
   decay [days]                Decay old failure/decision weights
   ab-report                   Compare control vs treatment in A/B tests
 ```
+
+Also accepts: `--demo`, `--file <path>`, `--json`
 
 ## `merge-train`
 
@@ -1075,6 +1087,8 @@ ROI-driven multi-model stage router, CertifiedCascade planner, AlphaEvolve (v9.0
 shipwright model-route [plan|catalog|cascade|evolve] [--stage <stage>] [--tier S|M|L|XL] [--providers anthropic,openai,google,local] [--json]
 ```
 
+Also accepts: `--cal-failures <n>`, `--cal-samples <n>`, `--alpha <n>`, `--delta <n>`, `--escalation-rate <n>`, `--verifier-passed <bool>`, `--verifier <kind>`, `--author-provider <name>`, `--demo`, `--file <path>`
+
 ## `mutate`
 
 Run diff-scoped mutation testing to verify test suites catch injected bugs
@@ -1091,6 +1105,8 @@ Autonomous Operations & AIOps — Z3 blast-radius proofs and F10-fenced remediat
 shipwright ops <verify [--file alert.json | --target svc --namespace ns --replicas N]|plan|apply|rollback|demo> [--json]
 ```
 
+Also accepts: `--metric <name>`, `--observed <n>`, `--threshold <n>`
+
 ## `optimize`
 
 Self-tuning optimization loop for template weights, iteration models, context efficiency, and workflow crystallization
@@ -1100,6 +1116,8 @@ Aliases: `self-optimize`
 ```text
 shipwright optimize <analyze-outcome|tune|report|quality-index|ingest-retro|evolve-memory|context-efficiency|crystallize|help>
 ```
+
+Also accepts: `--demo`, `--file <path>`, `--emit-ts`, `--json`
 
 ## `otel`
 
@@ -1183,6 +1201,8 @@ Autonomous delivery pipeline (intake -> plan -> build -> test -> review -> PR)
 shipwright pipeline <start|resume|status|abort|approve|list|show> [options]
 ```
 
+Also accepts: `--ci`, `--ignore-budget`, `--detach`, `--foreground`, `--resume`, `--max-iterations <n>`, `--max-restarts <n>`, `--template <name>`, `--fallback-model <model>`, `--effort <level>`, `--reviewers <list>`, `--labels <list>`, `--fast-test-cmd <cmd>`, `--slack-webhook <url>`, `--completed-stages <list>`
+
 ## `pipeline-composer`
 
 Compose, insert, downgrade, estimate, and validate dynamic pipelines
@@ -1256,6 +1276,8 @@ DESCRIPTION
   SHA-256 evidence digests bindable into ProofReceipt attestations.
 ```
 
+Also accepts: `--browser`
+
 ## `protocol`
 
 Bounded Temporal & Distributed Protocol Prover — multi-step Z3 BMC with counterexample traces
@@ -1271,6 +1293,8 @@ Multi-backend formal verification station (Z3 SMT-LIB2, Rattle/AnTT, Rust Dual-K
 ```text
 shipwright prove [dual-kernel [--self-test|--lrat-demo|--export FILE]] [--backend auto|z3|rattle] [--preset all|durability-fencing|budget-cap|trust-tier] [--file PATH] [--synthesize FILE] [--audit-diff PATCH] [--contracts-only] [--out PATH] [--json]
 ```
+
+Also accepts: `--unguarded`, `--forbid-raw-syscalls`, `--require-cet`, `--lean4-bridge`, `--cic-check <file>`, `--cic-self-test`, `--hermetic`, `--verify <receipt>`, `--commit <sha>`, `--target <bazel target>`, `--cve <id>`, `--polyglot <file>`, `--sarif <path>`, `--spec-lock <path>`
 
 ## `ps`
 
@@ -1352,6 +1376,8 @@ Replay recorded pipeline runs, algebraic effect-kernel time-travel traces, diffs
 ```text
 shipwright replay <list|show|narrative|diff|export|compare|effect|help> [args]
 ```
+
+Also accepts: `--json`
 
 ## `repomodel`
 
@@ -1481,6 +1507,8 @@ EXIT CODES
   0  done      1  could not read or write the routing log      2  usage error
 ```
 
+Also accepts: `--attempts-file <path>`, `--demo`, `--files <n>`, `--coupling <n>`, `--ambiguity <n>`, `--pass-rate <n>`, `--budget <usd>`, `--threshold <n>`
+
 ## `rules`
 
 Eval-ratcheted self-evolving coding rules (RuleEvolve) & silent skill-rot auditor (Repo2Skill-Evo)
@@ -1566,6 +1594,8 @@ Differential production-traffic shadow replay and runtime invariant miner (v7.0)
 shipwright shadow <mine|replay|compare> [options]
 ```
 
+Also accepts: `--max-latency-ratio <n>`
+
 ## `spec`
 
 Compile specs into VIR-1 proofs, Z3 #probe, AutoSpec-Fix CEGAR repair & satisficing challenge (v13.0)
@@ -1581,6 +1611,8 @@ Pre-code verifier detecting contradictions, ambiguities, and missing criteria in
 ```text
 shipwright spec-check [--file PATH | --text TEXT] [--min-score N] [--strict] [--json]
 ```
+
+Also accepts: `--emit-properties`
 
 ## `sre`
 
@@ -1748,6 +1780,8 @@ End-to-end traceability & counterfactual multi-agent credit assignment (v9.0)
 ```text
 shipwright trace <show|list|search|export|blame|help> [args]
 ```
+
+Also accepts: `--demo`, `--file <path>`, `--json`
 
 ## `tracker`
 

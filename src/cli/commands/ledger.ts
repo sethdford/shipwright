@@ -123,6 +123,7 @@ export const ledgerCommand: Command = {
   aliases: [],
   summary: "Append to and query the fenced Run Ledger and RunIndex (W2-08 / W2-09)",
   usage,
+  moreFlags: ["--at <iso>"],
   async run(args, ctx) {
     const [sub, ...rest] = args;
     if (sub === undefined || sub === "--help" || sub === "-h") {

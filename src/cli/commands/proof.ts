@@ -74,6 +74,7 @@ export const proofCommand: Command = {
   aliases: [],
   summary: "Run the changed app or live behavioral browser/HTTP probe as signed PR proof",
   usage,
+  moreFlags: ["--browser"],
   async run(args, ctx) {
     if (isHelpRequest(args, SUBCOMMANDS)) {
       ctx.io.out(usage);
