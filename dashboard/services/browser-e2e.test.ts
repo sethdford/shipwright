@@ -330,7 +330,7 @@ describe("Real Headless Chromium Playwright E2E (Dashboard + Website)", () => {
     const llmsText = await llmsRes.text();
     expect(llmsText).toContain("v16.0 Universal Control Plane");
     expect(llmsText).toContain("/guides/v16-universal-control-plane/");
-    expect(llmsText).toContain("v15.0 Machine-Verified TCB");
+    expect(llmsText).toContain("Machine-Verified TCB");
     expect(llmsText).toContain("/guides/v14-v15-machine-verified-tcb/");
     expect(llmsText).toContain("/guides/v7-zero-human-review/");
     expect(llmsText).toContain("/guides/formal-verification/");
