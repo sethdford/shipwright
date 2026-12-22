@@ -5,6 +5,7 @@ export {
   RUN_HISTORY_LIMIT,
 } from "./application/breaker";
 export { checkBudget } from "./application/budget";
+export * from "./application/compose-cli";
 export {
   loadDaemonConfig,
   runDaemonInit,
@@ -61,6 +62,7 @@ export { runSre } from "./application/sre";
 export * from "./application/topology-cli";
 export type * from "./daemon-ports";
 export * from "./domain/alert-webhooks";
+export * from "./domain/assume-guarantee";
 export * from "./domain/breaker";
 export {
   type BudgetVerdict,

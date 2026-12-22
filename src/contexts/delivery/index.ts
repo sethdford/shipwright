@@ -2,6 +2,7 @@ export type * from "./acceptance-ports";
 export type { EarlyStopReport } from "./application/adaptive";
 export { type AssessResult, assessHistoryFile } from "./application/assess";
 export type { AttemptResult, TournamentRequest } from "./application/attempts";
+export * from "./application/autopilot-cli";
 export * from "./application/campaign";
 export * from "./application/canary";
 export { type CheckpointIO, runCheckpoint } from "./application/checkpoint";
@@ -56,6 +57,7 @@ export {
   type WorktreeOutput,
 } from "./application/worktree";
 export type { ContextEnginePort } from "./context-ports";
+export * from "./domain/autopilot";
 export * from "./domain/bats-budget";
 export { planBudget, TOURNAMENT_LIMITS } from "./domain/budget";
 export * from "./domain/campaign";
