@@ -124,6 +124,38 @@ export const AGENT_DENIED_TOOLS: readonly string[] = [
   "Edit(~/.shipwright/**)",
 ];
 
+/**
+ * Where tools installed for one user live. `blockReadsOutsideWorkingDirectories` hides the whole home
+ * folder from the agent's Bash commands, so without these `bun`, `node` or `cargo` is "command not
+ * found". Only folders that hold tools and packages: never a folder that also holds a credential file.
+ */
+const TOOLCHAIN_DIRS: readonly string[] = [
+  "~/.asdf",
+  "~/.bun/bin",
+  "~/.bun/install",
+  "~/.cargo/bin",
+  "~/.cargo/git",
+  "~/.cargo/registry",
+  "~/.deno/bin",
+  "~/.fnm",
+  "~/.local/bin",
+  "~/.local/share/fnm",
+  "~/.local/share/mise",
+  "~/.local/share/pnpm",
+  "~/.local/share/uv",
+  "~/.npm-global",
+  "~/.nvm",
+  "~/.pyenv",
+  "~/.rbenv",
+  "~/.rustup",
+  "~/.sdkman/candidates",
+  "~/.volta",
+  "~/go/bin",
+  "~/go/pkg",
+  "~/Library/Application Support/fnm",
+  "~/Library/pnpm",
+];
+
 /** The Bash sandbox: no network domains, fail closed when the sandbox cannot start (mirrors the JSON). */
 export const AGENT_SANDBOX: SdkSandbox = {
   enabled: true,
@@ -133,6 +165,7 @@ export const AGENT_SANDBOX: SdkSandbox = {
   network: { allowedDomains: [] },
   filesystem: {
     denyRead: ["~/.ssh", "~/.config/gh", "~/.netrc", "~/.aws", "~/.gnupg", "~/Library/Keychains"],
+    allowRead: [...TOOLCHAIN_DIRS],
   },
 };
 

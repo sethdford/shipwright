@@ -54,3 +54,8 @@ sandbox was off for them.
   worse than not running.
 - Rejected: opening the network of the container backends. Without a filtering proxy that allows all
   egress.
+- `blockReadsOutsideWorkingDirectories` hides the whole home folder from Bash commands, tools included:
+  `bun` from `~/.bun/bin` was "command not found". `sandbox.filesystem.allowRead` reopens the folders
+  where tools live, and no folder that holds a credential.
+- `tools/ci/agent-sandbox-live.ts` runs the real CLI under the policy on macOS and Linux in CI, with a
+  scripted stand-in for the model.
