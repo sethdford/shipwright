@@ -25,3 +25,11 @@ export interface RunRepair {
   readonly fix: string;
   readonly files: readonly string[];
 }
+
+export type FileHashes = Readonly<Record<string, string>>;
+
+/** The test command failed; `files` is the working tree the agent then went on from. */
+export interface OpenLoopFailure {
+  readonly error: string;
+  readonly files: FileHashes;
+}

@@ -103,7 +103,7 @@ export function buildLoopPorts(
     budget: new LedgerBudgetChecker(env, durability),
     ...buildOptionalLoopPorts(env, durability, runner),
     now: () => Date.now(),
-    sleep: (ms: number) => new Promise((r) => setTimeout(r, ms)),
+    sleep,
     cwd,
     checkClaudeAvailable: async () => {
       const r = await runOrFail(runner, {
@@ -120,6 +120,13 @@ const deployEnv = (env: Readonly<Record<string, string | undefined>>): string =>
   env.SHIPWRIGHT_DEPLOY_ENV?.trim() || "production";
 
 /** Builds production `PipelinePorts` backed by SQLite `Durability`, F9-scrubbed test execution, F10 `GhGithubWriter`, and ADR-0010/0011/0014/0019 adapters. */
+const sleep = (ms: number) => new Promise<void>((r) => setTimeout(r, ms));
+
+const progressMarkerOf = (env: Parameters<typeof buildProgressMarker>[0]) => {
+  const progressMarker = buildProgressMarker(env);
+  return progressMarker ? { progressMarker } : {};
+};
+
 export function buildPipelinePorts(
   env: Readonly<Record<string, string | undefined>>,
   durability: Durability,
@@ -131,7 +138,6 @@ export function buildPipelinePorts(
   const gateScript = resolveTestGateScript(scriptDir, shipwrightRoot);
   const commands = new BashCommandRunner(runner, testEnv(env), gateScript);
   const deployCmd = env.SHIPWRIGHT_DEPLOY_CMD?.trim();
-  const progressMarker = buildProgressMarker(env);
   return {
     durability,
     agent: buildCliAgent(env, runner),
@@ -154,8 +160,8 @@ export function buildPipelinePorts(
     ...(deployCmd
       ? { deploy: new CommandPipelineDeployAdapter(commands, deployCmd, deployEnv(env)) }
       : {}),
-    ...(progressMarker ? { progressMarker } : {}),
-    sleep: (ms: number) => new Promise((r) => setTimeout(r, ms)),
+    ...progressMarkerOf(env),
+    sleep,
     budget: new LedgerBudgetChecker(env, durability),
     now: () => Date.now(),
     cwd,

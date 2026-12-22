@@ -55,6 +55,13 @@ export function watchForResult(graceMs: number) {
   };
 }
 
+const loopEnv = ({ lockedTests, lessonRun }: PipelineBuildLoopRequest) => ({
+  SW_TG_LOCKED_TESTS: (lockedTests ?? []).join("\n"),
+  ...(lessonRun
+    ? { [LESSON_RUN_ENV]: lessonRun.runId, [LESSON_REPO_ENV]: lessonRun.repoRoot }
+    : {}),
+});
+
 /** Invokes `sw loop` with `--repo <scratchDir>` and F9-scrubbed env for the pipeline build stage. */
 export class SubprocessPipelineLoopRunner implements PipelineLoopRunner {
   private readonly env: Readonly<Record<string, string>>;
@@ -121,13 +128,7 @@ export class SubprocessPipelineLoopRunner implements PipelineLoopRunner {
       req.maxMinutes && req.maxMinutes > 0
         ? Math.min(this.timeoutMs, req.maxMinutes * 60_000)
         : this.timeoutMs;
-    const env = {
-      ...this.env,
-      SW_TG_LOCKED_TESTS: (req.lockedTests ?? []).join("\n"),
-      ...(req.lessonRun
-        ? { [LESSON_RUN_ENV]: req.lessonRun.runId, [LESSON_REPO_ENV]: req.lessonRun.repoRoot }
-        : {}),
-    };
+    const env = { ...this.env, ...loopEnv(req) };
     const watch = watchForResult(this.exitGraceMs);
     const r = await runOrFail(this.runner, {
       argv,

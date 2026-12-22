@@ -3,7 +3,6 @@
 import { withoutLoopMarkers } from "../domain/loop-convergence";
 import type { OpenFailure, PipelineState, StageId } from "../domain/pipeline-types";
 import type { PipelinePorts } from "../pipeline-ports";
-import type { StageContext } from "./pipeline-stage-intake";
 
 export interface LessonSource {
   readonly repoRoot: string;
@@ -16,7 +15,7 @@ const runOf = (state: PipelineState, src: LessonSource) => ({
 });
 
 /** Lessons for the failure being repaired, or for the task when nothing has failed. */
-export async function recallLessons(state: PipelineState, ctx: StageContext): Promise<string> {
+export async function recallLessons(state: PipelineState, ctx: LessonSource): Promise<string> {
   const task = `${state.goal}\n${state.issueBody}`;
   const query = state.lastError ? { error: state.lastError } : { task };
   return (await ctx.ports.lessons?.recall(runOf(state, ctx), query)) ?? "";
@@ -38,7 +37,7 @@ const AGENT_LINE = /^ {2}Agent: ok — (.+)$/gm;
 /** Adds what this build changed to the failure it was asked to repair. */
 export async function describeRepair(
   state: PipelineState,
-  ctx: StageContext,
+  ctx: LessonSource,
   baseSha: string,
   loopOutput: string,
 ): Promise<Partial<PipelineState>> {

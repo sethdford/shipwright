@@ -1,15 +1,8 @@
 /** The build loop's side of learning from failures (ADR-0048). Most repairs happen here. */
 import { type LoopRunState, withoutLoopMarkers } from "../domain/loop-convergence";
+import type { FileHashes } from "../lesson-ports";
 import type { LoopFrontierState } from "./loop-frontier";
 import type { IterationResult } from "./loop-iteration";
-
-type FileHashes = Readonly<Record<string, string>>;
-
-/** The test command failed; `files` is the working tree the agent then went on from. */
-export interface OpenLoopFailure {
-  readonly error: string;
-  readonly files: FileHashes;
-}
 
 const runOf = (state: LoopRunState, ctx: LoopFrontierState) => ({
   repoRoot: ctx.repoRoot,

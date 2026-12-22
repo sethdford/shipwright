@@ -43,9 +43,12 @@ describe("SubprocessPipelineLoopRunner", () => {
       model: "sonnet",
       local: true,
       lockedTests: ["a.test.ts", "b.test.ts"],
+      lessonRun: { repoRoot: "/trusted", runId: "run-1" },
     });
     expect(seenEnv?.GITHUB_TOKEN).toBeUndefined();
     expect(seenEnv?.SW_TG_LOCKED_TESTS).toBe("a.test.ts\nb.test.ts");
+    expect(seenEnv?.SHIPWRIGHT_LESSON_RUN).toBe("run-1");
+    expect(seenEnv?.SHIPWRIGHT_LESSON_REPO).toBe("/trusted");
     expect(seenArgv).not.toContain("fix bug in the parser");
     const goalFile = seenArgv[seenArgv.indexOf("--goal-file") + 1] ?? "";
     expect(readFileSync(goalFile, "utf8")).toContain("fix bug in the parser");
