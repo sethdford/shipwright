@@ -1,12 +1,8 @@
 /** Application use case for `shipwright spec-check` (F2: ports only). */
 import type { FileReader } from "../../../shared/kernel/ports";
 import { extractSpecInvariants, synthesizePropertyTestFile } from "../domain/spec-properties";
-import {
-  parseSpecCheckArgs,
-  renderSpecCheckHelp,
-  renderSpecReport,
-  verifySpec,
-} from "../domain/spec-verify";
+import { parseSpecCheckArgs, verifySpec } from "../domain/spec-verify";
+import { renderSpecCheckHelp, renderSpecReport } from "../domain/spec-verify-render";
 
 export interface SpecCheckIO {
   out(line: string): void;

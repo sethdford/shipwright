@@ -53,7 +53,7 @@ interface PackageJson {
 }
 
 const SAFE_NAME = /^[A-Za-z0-9@][A-Za-z0-9@._/-]{0,100}$/;
-const SAFE_PATH = /^(\.\/)?[A-Za-z0-9_][A-Za-z0-9._/-]{0,200}$/;
+const SAFE_PATH = /^(\.\/)?\w[A-Za-z0-9._/-]{0,200}$/;
 
 function parsePackage(text: string | null): PackageJson | null {
   if (text === null) return null;
@@ -135,7 +135,7 @@ function detectNodeCli(pkg: PackageJson, markers: readonly string[]): CliApp | n
 
 function detectCargoCli(cargo: string | null): CliApp | null {
   if (cargo === null || (/^\[lib\]/m.test(cargo) && !/^\[\[bin\]\]/m.test(cargo))) return null;
-  const name = /^\s*name\s*=\s*"([A-Za-z0-9_-]{1,64})"/m.exec(cargo)?.[1];
+  const name = /^[ \t]*name\s*=\s*"([A-Za-z0-9_-]{1,64})"/m.exec(cargo)?.[1];
   return name ? { name, argv: ["cargo", "run", "--quiet", "--"] } : null;
 }
 

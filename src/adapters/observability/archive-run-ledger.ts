@@ -15,6 +15,7 @@ import {
   validateRunId,
 } from "../../contexts/observability";
 import type { DurabilityError, FenceToken } from "../../shared/kernel/durability";
+import { byCodeUnit } from "../../shared/kernel/order";
 import { err, ok, type Result } from "../../shared/kernel/result";
 import { parseLedgerJsonLine, validateLedgerPayload } from "./ledger-schema";
 
@@ -134,10 +135,10 @@ export class ArchiveRunLedger implements RunLedgerPort, RunIndexPort {
       return [];
     }
     const out: { runId: string; date: string; filePath: string }[] = [];
-    for (const dir of entries.filter((d) => DATE_DIR_RE.test(d)).sort()) {
+    for (const dir of entries.filter((d) => DATE_DIR_RE.test(d)).sort(byCodeUnit)) {
       const dirPath = join(this.rootDir, dir);
       const files = await readdir(dirPath).catch(() => [] as string[]);
-      for (const file of files.filter((f) => f.endsWith(".jsonl")).sort()) {
+      for (const file of files.filter((f) => f.endsWith(".jsonl")).sort(byCodeUnit)) {
         const runId = file.slice(0, -".jsonl".length);
         if (validateRunId(runId).ok) {
           out.push({ runId, date: dir, filePath: join(dirPath, file) });

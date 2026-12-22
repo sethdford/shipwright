@@ -1,3 +1,5 @@
+import { byCodeUnit } from "../../../shared/kernel/order";
+
 /**
  * Progress verdict for a build loop (W2-05, ADR-0009, #8593) and progress-aware
  * watchdog signal evaluation (W2-06, #8570, #8594). Pure F1 domain — no I/O.
@@ -129,6 +131,14 @@ export interface WatchdogEvaluation {
   readonly elapsedMins: number;
 }
 
+function statusFor(elapsedMins: number, silentMins: number): WatchdogStatus {
+  if (elapsedMins < 30) return "young";
+  if (silentMins < 20) return "healthy";
+  if (silentMins < 45) return "stale";
+  if (silentMins < 120) return "stuck";
+  return "abandoned";
+}
+
 /**
  * Computes the watchdog's liveness status from progress signals only (W2-06, #8570):
  * newest of run-scoped `SHIPWRIGHT-PROGRESS: <runId> <ISO>`, `SHIPWRIGHT-STAGE`,
@@ -148,23 +158,14 @@ export function evaluateWatchdogLiveness(input: {
     `SHIPWRIGHT-PROGRESS:\\s*${input.runId}\\s+(\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}Z)`,
   );
   for (const c of input.comments) {
-    const m = c.body.match(progressRe);
+    const m = progressRe.exec(c.body);
     if (m?.[1]) candidates.push(m[1]);
     if (c.body.includes("SHIPWRIGHT-STAGE")) candidates.push(c.createdAt);
     if (c.body.includes(`SHIPWRIGHT-RUN-ID: ${input.runId}`)) candidates.push(c.createdAt);
   }
-  const isoCandidates = candidates.filter((d) => /^\d{4}-\d{2}-\d{2}T/.test(d)).sort();
+  const isoCandidates = candidates.filter((d) => /^\d{4}-\d{2}-\d{2}T/.test(d)).sort(byCodeUnit);
   const lastProgressIso = isoCandidates.at(-1) ?? input.runCreatedAt;
   const silentMins = Math.floor((input.nowEpochMs - Date.parse(lastProgressIso)) / 60_000);
-  const status: WatchdogStatus =
-    elapsedMins < 30
-      ? "young"
-      : silentMins < 20
-        ? "healthy"
-        : silentMins < 45
-          ? "stale"
-          : silentMins < 120
-            ? "stuck"
-            : "abandoned";
+  const status: WatchdogStatus = statusFor(elapsedMins, silentMins);
   return { status, lastProgressIso, silentMins, elapsedMins };
 }

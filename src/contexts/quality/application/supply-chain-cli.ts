@@ -6,9 +6,11 @@
  * (Linux seccomp-bpf + RLIMIT_CORE=0), and seals the release receipt with
  * this machine's receipt key (ADR-0044). CVEs are checked only against an --advisories file.
  */
+
 import type { WorkspaceStore } from "../../../shared/kernel/ports";
 import { checkReceiptSeal, withSealCheck } from "../../../shared/kernel/receipt-seal";
 import { refuseWithoutInput } from "../../../shared/kernel/sample-data";
+import { wordFor } from "../../../shared/kernel/text";
 import { parseElf64AuditOutput } from "../domain/binary-verifier";
 import { matchLockfileAdvisories, parseLockfileToCycloneDx } from "../domain/lockfile-sbom";
 import { machineSha256Hex } from "../domain/machine-receipt";
@@ -215,7 +217,7 @@ async function verifySupplyReceiptFile(
     io.out(
       json
         ? JSON.stringify(out, null, 2)
-        : `supply-chain verify [${res.verified ? "PASS" : "FAIL"}]: ${res.reason}`,
+        : `supply-chain verify [${wordFor(res.verified, "PASS", "FAIL")}]: ${res.reason}`,
     );
     return res.verified ? 0 : 2;
   } catch {
@@ -271,7 +273,7 @@ async function attestSupplyChain(
   io.out(
     json
       ? JSON.stringify(payload, null, 2)
-      : `supply-chain [${passed ? "PASS" : "FAIL"}]: pkgs=${report.packageCount} elf=${report.elfHardened} hermetic=${report.hermeticSandboxProved} cveScan=${report.cveScan} sealed=${report.wotsReceiptVerified} tamperRejected=${report.tamperRejected}`,
+      : `supply-chain [${wordFor(passed, "PASS", "FAIL")}]: pkgs=${report.packageCount} elf=${report.elfHardened} hermetic=${report.hermeticSandboxProved} cveScan=${report.cveScan} sealed=${report.wotsReceiptVerified} tamperRejected=${report.tamperRejected}`,
   );
   return passed ? 0 : 2;
 }

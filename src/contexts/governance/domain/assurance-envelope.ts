@@ -237,6 +237,12 @@ function collectMidRunPenalties(signal: MidRunSignal): {
   return { steps, reasons };
 }
 
+function requiredProofDepthFor(ceiling: AutonomyCeiling, envelope: AssuranceEnvelope) {
+  if (ceiling === "HUMAN_COPILOT" || ceiling === "DENY") return "human_review";
+  if (ceiling === "DRAFT_PR" || ceiling === "SHADOW_ONLY") return "z3_and_twin";
+  return envelope.requiredProofDepth;
+}
+
 /** Monotonically tightens an active Assurance Envelope when mid-run anomalies appear. */
 export function shrinkEnvelopeMidRun(
   envelope: AssuranceEnvelope,
@@ -255,12 +261,7 @@ export function shrinkEnvelopeMidRun(
   }
   const { steps, reasons } = collectMidRunPenalties(signal);
   const ceiling = tightenCeiling(envelope.ceiling, steps);
-  const requiredProofDepth =
-    ceiling === "HUMAN_COPILOT" || ceiling === "DENY"
-      ? "human_review"
-      : ceiling === "DRAFT_PR" || ceiling === "SHADOW_ONLY"
-        ? "z3_and_twin"
-        : envelope.requiredProofDepth;
+  const requiredProofDepth = requiredProofDepthFor(ceiling, envelope);
   return {
     ...envelope,
     ceiling,

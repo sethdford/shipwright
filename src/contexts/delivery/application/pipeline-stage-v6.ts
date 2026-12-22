@@ -21,6 +21,13 @@ interface FormalProofShape {
   certificate?: FormalProofShape;
 }
 
+function verdictFor(rawVerdict: string) {
+  if (rawVerdict === "proved") return "proved";
+  if (rawVerdict === "counterexample" || rawVerdict === "cheating_detected")
+    return "counterexample";
+  return "incomplete";
+}
+
 /**
  * Parses formal-proof JSON from either flat `shipwright prove` / Rattle certificates
  * OR nested `shipwright prove --synthesize` (`{ certificate: { solver, proved, ... } }`).
@@ -33,12 +40,7 @@ export function parseFormalProofArtifact(raw: string): ProofReceipt["formalProof
     const solver = p.solver ?? p.backend;
     const rawVerdict = p.verdict ?? p.status;
     if (!solver || !rawVerdict) return undefined;
-    const verdict =
-      rawVerdict === "proved"
-        ? "proved"
-        : rawVerdict === "counterexample" || rawVerdict === "cheating_detected"
-          ? "counterexample"
-          : "incomplete";
+    const verdict = verdictFor(rawVerdict);
     return {
       solver,
       proved: typeof p.proved === "number" ? p.proved : (p.contractCount ?? 0),
@@ -75,7 +77,7 @@ export function diffToRefineActActions(diffText: string): readonly AgentToolActi
 export interface PipelineV6EvalInput {
   readonly diff: string;
   readonly goal: string;
-  readonly formalProof?: ProofReceipt["formalProof"];
+  readonly formalProof?: NonNullable<ProofReceipt["formalProof"]>;
   readonly hasDigests: boolean;
   readonly appProofPassed: boolean;
   readonly testsPassed?: boolean;

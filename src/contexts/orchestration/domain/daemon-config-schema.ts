@@ -1,97 +1,95 @@
 import { z } from "zod";
 
-export const RawDaemonConfigSchema = z
-  .object({
-    watch_label: z.string().optional(),
-    poll_interval: z.number().positive().optional(),
-    max_parallel: z.number().int().positive().optional(),
-    issue_limit: z.number().int().positive().optional(),
-    pipeline_template: z.string().optional(),
-    skip_gates: z.boolean().optional(),
-    model: z.string().optional(),
-    effort_level: z.string().optional(),
-    fallback_model: z.string().optional(),
-    base_branch: z.string().optional(),
-    on_success: z
-      .object({
-        remove_label: z.string().optional(),
-        add_label: z.string().optional(),
-        close_issue: z.boolean().optional(),
-      })
-      .optional(),
-    on_failure: z
-      .object({
-        add_label: z.string().optional(),
-        comment_log_lines: z.number().int().nonnegative().optional(),
-      })
-      .optional(),
-    notifications: z.object({ slack_webhook: z.string().nullable().optional() }).optional(),
-    health: z
-      .object({
-        stale_timeout_s: z.number().int().positive().optional(),
-        heartbeat_timeout_s: z.number().int().positive().optional(),
-        progress_based: z.boolean().optional(),
-        stale_checks_before_warn: z.number().int().positive().optional(),
-        stale_checks_before_kill: z.number().int().positive().optional(),
-        hard_limit_s: z.number().int().nonnegative().optional(),
-        checkpoint_enabled: z.boolean().optional(),
-      })
-      .optional(),
-    priority_labels: z.string().optional(),
-    alerts: z
-      .object({
-        degradation_window: z.number().int().positive().optional(),
-        cfr_threshold: z.number().min(0).max(100).optional(),
-        success_threshold: z.number().min(0).max(100).optional(),
-      })
-      .optional(),
-    patrol: z
-      .object({
-        interval: z.number().int().positive().optional(),
-        max_issues: z.number().int().nonnegative().optional(),
-        label: z.string().optional(),
-        auto_watch: z.boolean().optional(),
-        checks: z
-          .object({
-            recurring_failures: z
-              .object({ threshold: z.number().int().positive().optional() })
-              .optional(),
-            dora_degradation: z.object({ enabled: z.boolean().optional() }).optional(),
-            untested_scripts: z.object({ enabled: z.boolean().optional() }).optional(),
-            retry_exhaustion: z
-              .object({
-                enabled: z.boolean().optional(),
-                threshold: z.number().int().positive().optional(),
-              })
-              .optional(),
-          })
-          .optional(),
-      })
-      .optional(),
-    auto_template: z.boolean().optional(),
-    template_map: z.record(z.string(), z.string()).optional(),
-    max_retries: z.number().int().nonnegative().optional(),
-    retry_escalation: z.boolean().optional(),
-    self_optimize: z.boolean().optional(),
-    optimize_interval: z.number().int().positive().optional(),
-    priority_lane: z.boolean().optional(),
-    priority_lane_labels: z.string().optional(),
-    priority_lane_max: z.number().int().nonnegative().optional(),
-    watch_mode: z.enum(["repo", "org"]).optional(),
-    org: z.string().nullable().optional(),
-    repo_filter: z.string().nullable().optional(),
-    auto_scale: z.boolean().optional(),
-    auto_scale_interval: z.number().int().positive().optional(),
-    max_workers: z.number().int().positive().optional(),
-    min_workers: z.number().int().positive().optional(),
-    worker_mem_gb: z.number().positive().optional(),
-    estimated_cost_per_job_usd: z.number().positive().optional(),
-    dashboard_url: z.string().nullable().optional(),
-    intelligence: z
-      .object({ adaptive_enabled: z.union([z.boolean(), z.literal("auto")]).optional() })
-      .optional(),
-  })
-  .passthrough();
+export const RawDaemonConfigSchema = z.looseObject({
+  watch_label: z.string().optional(),
+  poll_interval: z.number().positive().optional(),
+  max_parallel: z.number().int().positive().optional(),
+  issue_limit: z.number().int().positive().optional(),
+  pipeline_template: z.string().optional(),
+  skip_gates: z.boolean().optional(),
+  model: z.string().optional(),
+  effort_level: z.string().optional(),
+  fallback_model: z.string().optional(),
+  base_branch: z.string().optional(),
+  on_success: z
+    .object({
+      remove_label: z.string().optional(),
+      add_label: z.string().optional(),
+      close_issue: z.boolean().optional(),
+    })
+    .optional(),
+  on_failure: z
+    .object({
+      add_label: z.string().optional(),
+      comment_log_lines: z.number().int().nonnegative().optional(),
+    })
+    .optional(),
+  notifications: z.object({ slack_webhook: z.string().nullable().optional() }).optional(),
+  health: z
+    .object({
+      stale_timeout_s: z.number().int().positive().optional(),
+      heartbeat_timeout_s: z.number().int().positive().optional(),
+      progress_based: z.boolean().optional(),
+      stale_checks_before_warn: z.number().int().positive().optional(),
+      stale_checks_before_kill: z.number().int().positive().optional(),
+      hard_limit_s: z.number().int().nonnegative().optional(),
+      checkpoint_enabled: z.boolean().optional(),
+    })
+    .optional(),
+  priority_labels: z.string().optional(),
+  alerts: z
+    .object({
+      degradation_window: z.number().int().positive().optional(),
+      cfr_threshold: z.number().min(0).max(100).optional(),
+      success_threshold: z.number().min(0).max(100).optional(),
+    })
+    .optional(),
+  patrol: z
+    .object({
+      interval: z.number().int().positive().optional(),
+      max_issues: z.number().int().nonnegative().optional(),
+      label: z.string().optional(),
+      auto_watch: z.boolean().optional(),
+      checks: z
+        .object({
+          recurring_failures: z
+            .object({ threshold: z.number().int().positive().optional() })
+            .optional(),
+          dora_degradation: z.object({ enabled: z.boolean().optional() }).optional(),
+          untested_scripts: z.object({ enabled: z.boolean().optional() }).optional(),
+          retry_exhaustion: z
+            .object({
+              enabled: z.boolean().optional(),
+              threshold: z.number().int().positive().optional(),
+            })
+            .optional(),
+        })
+        .optional(),
+    })
+    .optional(),
+  auto_template: z.boolean().optional(),
+  template_map: z.record(z.string(), z.string()).optional(),
+  max_retries: z.number().int().nonnegative().optional(),
+  retry_escalation: z.boolean().optional(),
+  self_optimize: z.boolean().optional(),
+  optimize_interval: z.number().int().positive().optional(),
+  priority_lane: z.boolean().optional(),
+  priority_lane_labels: z.string().optional(),
+  priority_lane_max: z.number().int().nonnegative().optional(),
+  watch_mode: z.enum(["repo", "org"]).optional(),
+  org: z.string().nullable().optional(),
+  repo_filter: z.string().nullable().optional(),
+  auto_scale: z.boolean().optional(),
+  auto_scale_interval: z.number().int().positive().optional(),
+  max_workers: z.number().int().positive().optional(),
+  min_workers: z.number().int().positive().optional(),
+  worker_mem_gb: z.number().positive().optional(),
+  estimated_cost_per_job_usd: z.number().positive().optional(),
+  dashboard_url: z.string().nullable().optional(),
+  intelligence: z
+    .object({ adaptive_enabled: z.union([z.boolean(), z.literal("auto")]).optional() })
+    .optional(),
+});
 
 export type RawDaemonConfig = z.infer<typeof RawDaemonConfigSchema>;
 

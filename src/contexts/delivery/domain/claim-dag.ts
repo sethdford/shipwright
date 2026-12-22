@@ -1,3 +1,5 @@
+import { byCodeUnit } from "../../../shared/kernel/order";
+
 /**
  * JADE-1 Deterministic Causal Claim-Invalidation DAG (F1 pure domain).
  * Ported from `sethdford/ai-research/agent-research-oversight/oversight_audit/claim_dag.py`
@@ -53,7 +55,7 @@ function topologicalSort(nodes: readonly ClaimDagNode[]): readonly ClaimDagNode[
   const queue = [...indeg.entries()]
     .filter(([, d]) => d === 0)
     .map(([id]) => id)
-    .sort();
+    .sort(byCodeUnit);
   const order: ClaimDagNode[] = [];
   while (queue.length > 0) {
     const u = queue.shift() as string;
@@ -87,7 +89,7 @@ export function evaluateClaimDag(nodes: readonly ClaimDagNode[]): ClaimDagReport
   const ordered = topologicalSort(nodes);
   const rootCauses = propagateRootCauses(ordered);
   const evaluations: ClaimNodeEvaluation[] = ordered.map((n) => {
-    const causes = [...(rootCauses.get(n.id) ?? [])].sort();
+    const causes = [...(rootCauses.get(n.id) ?? [])].sort(byCodeUnit);
     return {
       id: n.id,
       kind: n.kind,

@@ -174,9 +174,9 @@ export type ChosenTemplate =
 
 /** Picks the template to use, most trusted source first. */
 export function chooseTemplate(input: {
-  readonly configured?: RunTemplate | undefined;
-  readonly testCmd?: string | undefined;
-  readonly proposed?: RunTemplate | undefined;
+  readonly configured?: RunTemplate;
+  readonly testCmd?: string;
+  readonly proposed?: RunTemplate;
 }): ChosenTemplate {
   if (input.configured) {
     const problem = templateProblem(input.configured);

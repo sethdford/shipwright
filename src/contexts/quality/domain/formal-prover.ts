@@ -152,6 +152,16 @@ export function parseZ3Output(stdout: string): {
   return { status: "unknown" };
 }
 
+function verdictFor(
+  counterexamples: number,
+  verdicts: readonly FormalProofVerdict[],
+  proved: number,
+) {
+  if (counterexamples > 0) return "counterexample";
+  if (verdicts.length > 0 && proved === verdicts.length) return "proved";
+  return "incomplete";
+}
+
 export function summarizeCertificate(
   solver: string,
   solverVersion: string,
@@ -160,12 +170,7 @@ export function summarizeCertificate(
   const proved = verdicts.filter((v) => v.status === "proved").length;
   const counterexamples = verdicts.filter((v) => v.status === "counterexample").length;
   const unknown = verdicts.length - proved - counterexamples;
-  const verdict =
-    counterexamples > 0
-      ? "counterexample"
-      : verdicts.length > 0 && proved === verdicts.length
-        ? "proved"
-        : "incomplete";
+  const verdict = verdictFor(counterexamples, verdicts, proved);
   return {
     schema: 1,
     solver,

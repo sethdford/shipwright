@@ -65,9 +65,10 @@ async function handleExportOrSearch(
   const hits = searchWeightedMemory(snap, req.query, epoch, 20);
   if (hits.length === 0)
     return { exitCode: 0, stdout: `No memories matching "${req.query}"\n`, stderr: "" };
+  const found = hits.map((h) => `  [${h.source}] ${h.text}`).join("\n");
   return {
     exitCode: 0,
-    stdout: `${hits.map((h) => `  [${h.source}] ${h.text}`).join("\n")}\n`,
+    stdout: `${found}\n`,
     stderr: "",
   };
 }

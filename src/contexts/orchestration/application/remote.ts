@@ -57,10 +57,9 @@ async function verifyInstallAndSsh(
     io.out("✓ SSH connection verified");
   }
   io.out(`▸ Checking shipwright installation at ${swPath}...`);
+  const localCheck = () => (port.localFileExists(`${swPath}/scripts/sw`) ? "found" : "missing");
   const check = isLocalhost(host)
-    ? port.localFileExists(`${swPath}/scripts/sw`)
-      ? "found"
-      : "missing"
+    ? localCheck()
     : await port.sshCheckShipwright(host, sshUser, swPath);
   if (check === "missing") {
     io.out(`⚠ Shipwright not found at ${swPath} on ${host}`);

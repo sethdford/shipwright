@@ -1,3 +1,5 @@
+import { byCodeUnit } from "../../../shared/kernel/order";
+
 /** Pure domain logic for `shipwright architecture` (F1 — no I/O). */
 
 export interface ArchitectureModel {
@@ -53,7 +55,7 @@ function extractDependencies(manifestName: string | null, manifestText: string |
       };
       return [...Object.keys(pkg.dependencies ?? {}), ...Object.keys(pkg.devDependencies ?? {})]
         .slice(0, 20)
-        .sort();
+        .sort(byCodeUnit);
     } catch {
       return [];
     }
@@ -75,7 +77,7 @@ export function inferArchitectureModel(
     const dot = clean.lastIndexOf(".");
     if (dot >= 0) exts.add(clean.slice(dot + 1));
   }
-  const layers = topDirs.size > 0 ? Array.from(topDirs).sort() : ["core"];
+  const layers = topDirs.size > 0 ? Array.from(topDirs).sort(byCodeUnit) : ["core"];
   const patterns: string[] = [];
   if (snapshot.files.some((f) => f.includes("/domain/") || f.includes("/application/"))) {
     patterns.push("ports-and-adapters");
@@ -103,7 +105,7 @@ export function validateDiffAgainstModel(
 ): ArchitectureViolation[] {
   const violations: ArchitectureViolation[] = [];
   const hasDomainPattern = model.patterns.includes("ports-and-adapters");
-  if (hasDomainPattern && /\+\s*import\s+.*["']node:(fs|child_process)["']/.test(diff)) {
+  if (hasDomainPattern && /^\+\s*import\s[^\n]*["']node:(fs|child_process)["']/m.test(diff)) {
     if (/a\/src\/contexts\/[^/]+\/domain\//.test(diff)) {
       violations.push({
         violation: "Domain layer imports Node I/O built-in",
@@ -132,9 +134,9 @@ export function evolveArchitectureModel(
   const lower = changesSummary.toLowerCase();
   const layers = new Set(current.layers);
   const patterns = new Set(current.patterns);
-  const layerMatch = lower.match(/\blayer[:\s]+([a-z0-9_-]+)/);
+  const layerMatch = /\blayer[:\s]+([a-z0-9_-]+)/.exec(lower);
   if (layerMatch?.[1]) layers.add(layerMatch[1]);
-  const patternMatch = lower.match(/\bpattern[:\s]+([a-z0-9_-]+)/);
+  const patternMatch = /\bpattern[:\s]+([a-z0-9_-]+)/.exec(lower);
   if (patternMatch?.[1]) patterns.add(patternMatch[1]);
   if (layers.size === current.layers.length && patterns.size === current.patterns.length) {
     return { evolved: false };
@@ -143,8 +145,8 @@ export function evolveArchitectureModel(
     evolved: true,
     updated: {
       ...current,
-      layers: Array.from(layers).sort(),
-      patterns: Array.from(patterns).sort(),
+      layers: Array.from(layers).sort(byCodeUnit),
+      patterns: Array.from(patterns).sort(byCodeUnit),
       built_at: nowIso,
     },
   };

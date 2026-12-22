@@ -107,6 +107,13 @@ export function parseBpfDump(stdout: string): BpfDump | null {
   }
 }
 
+function nextAccFor(ins: BpfInstruction) {
+  if (ins.k === 4) return "arch";
+  if (ins.k === 0) return "nr";
+  if (ins.k === 16) return "arg0";
+  return null;
+}
+
 function evalBpfNode(
   prog: readonly BpfInstruction[],
   pc: number,
@@ -118,7 +125,7 @@ function evalBpfNode(
   if (!ins) return null;
   if (ins.code === BPF_RET_K) return bv32(ins.k);
   if (ins.code === BPF_LD_W_ABS) {
-    const nextAcc = ins.k === 4 ? "arch" : ins.k === 0 ? "nr" : ins.k === 16 ? "arg0" : null;
+    const nextAcc = nextAccFor(ins);
     if (!nextAcc) return null;
     return evalBpfNode(prog, pc + 1, nextAcc, depth + 1);
   }

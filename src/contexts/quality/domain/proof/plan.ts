@@ -38,7 +38,7 @@ export interface PlanInput {
   /** Why proof.json could not be used (it is then ignored and the app detected). */
   readonly configProblems?: readonly string[];
   /** Parsed `.shipwright/proof.json` at the base ref when this change edited it. */
-  readonly baseConfig?: ProofConfig | undefined;
+  readonly baseConfig?: ProofConfig;
   /** Extra plan-level failures (e.g. changedFiles or baseConfig read error). */
   readonly extraProblems?: readonly string[];
 }

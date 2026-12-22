@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { byCodeUnit } from "../../../shared/kernel/order";
 
 /**
  * An environment recipe (ADR-0020): how to make a fresh checkout of a repository ready to build
@@ -118,8 +119,9 @@ export function canonicalJson(value: unknown): string {
   if (value !== null && typeof value === "object") {
     const entries = Object.entries(value as Record<string, unknown>)
       .filter(([, v]) => v !== undefined)
-      .sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0));
-    return `{${entries.map(([k, v]) => `${JSON.stringify(k)}:${canonicalJson(v)}`).join(",")}}`;
+      .sort(([a], [b]) => byCodeUnit(a, b));
+    const fields = entries.map(([k, v]) => `${JSON.stringify(k)}:${canonicalJson(v)}`).join(",");
+    return `{${fields}}`;
   }
   return JSON.stringify(value);
 }

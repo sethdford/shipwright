@@ -1,4 +1,6 @@
 import {
+  type BenchReport,
+  type BenchRow,
   buildBenchReport,
   estimateUsd,
   oracleOk,
@@ -31,6 +33,12 @@ export async function benchPlan(flags: BenchFlags, ctx: CommandContext): Promise
   return 0;
 }
 
+function outcomeFor(row: BenchRow) {
+  if (row.resolved === null) return "pending";
+  if (row.resolved) return "resolved";
+  return "unresolved";
+}
+
 /** Runs the benchmark under a hard budget; resumable. */
 export async function benchRun(flags: BenchFlags, ctx: CommandContext): Promise<number> {
   const manifest = await loadManifest(ctx, flags);
@@ -41,7 +49,7 @@ export async function benchRun(flags: BenchFlags, ctx: CommandContext): Promise<
     { tasks: manifest.tasks, arms, trials: flags.trials, budgetUsd },
     ports,
     (row, i, n) => {
-      const outcome = row.resolved === null ? "pending" : row.resolved ? "resolved" : "unresolved";
+      const outcome = outcomeFor(row);
       const cost = row.costUsd === null ? "$?" : `$${row.costUsd.toFixed(2)}`;
       ctx.io.out(
         `[${i}/${n}] ${row.taskId} ${row.armId} t${row.trial}: ${row.status}, ${outcome}, ${cost}`,
@@ -60,6 +68,12 @@ export async function benchRun(flags: BenchFlags, ctx: CommandContext): Promise<
     return 3;
   }
   return 0;
+}
+
+function reportText(format: string, report: BenchReport, md: string) {
+  if (format === "json") return JSON.stringify(report, null, 2);
+  if (format === "html") return renderBenchHtml(report);
+  return md;
 }
 
 /** Writes report.md, report.html and report.json into the results directory. */
@@ -85,13 +99,7 @@ export async function benchReport(flags: BenchFlags, ctx: CommandContext): Promi
     if (!w.ok) throw new BenchError(w.error.message);
   }
   const format = flags.values.format ?? "md";
-  ctx.io.out(
-    format === "json"
-      ? JSON.stringify(report, null, 2)
-      : format === "html"
-        ? renderBenchHtml(report)
-        : md,
-  );
+  ctx.io.out(reportText(format, report, md));
   return 0;
 }
 
@@ -104,8 +112,9 @@ export async function benchValidate(flags: BenchFlags, ctx: CommandContext): Pro
     const c = await validateTask(task, ports);
     const good = oracleOk(c);
     if (!good) bad++;
+    const note = good ? "" : ` (${c.note.slice(0, 200)})`;
     ctx.io.out(
-      `${good ? "✓" : "✗"} ${task.id}: fails on base ${c.failsOnBase}, passes on gold ${c.passesOnGold}${good ? "" : ` (${c.note.slice(0, 200)})`}`,
+      `${good ? "✓" : "✗"} ${task.id}: fails on base ${c.failsOnBase}, passes on gold ${c.passesOnGold}${note}`,
     );
   }
   ctx.io.out(

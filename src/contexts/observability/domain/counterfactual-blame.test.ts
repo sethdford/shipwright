@@ -1,10 +1,6 @@
 import { describe, expect, it } from "bun:test";
-import {
-  assignCounterfactualCredit,
-  buildMaintainerProfile,
-  type CausalSpan,
-  scorePrTasteAlignment,
-} from "./counterfactual-blame";
+import { assignCounterfactualCredit, type CausalSpan } from "./counterfactual-blame";
+import { buildMaintainerProfile, scorePrTasteAlignment } from "./maintainer-taste";
 
 describe("counterfactual multi-agent credit assignment (arXiv:2612.22657)", () => {
   it("attributes highest blame to the earliest non-nominal causal origin rather than the terminal symptom", () => {

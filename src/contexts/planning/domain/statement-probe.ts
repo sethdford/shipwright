@@ -39,7 +39,7 @@ export interface StatementProbeReport {
 }
 
 function smtVar(name: string): string {
-  const clean = name.replace(/[^a-zA-Z0-9_]/g, "_");
+  const clean = name.replace(/\W/g, "_");
   return `v_${clean || "x"}`;
 }
 
@@ -103,7 +103,7 @@ export function parseSmtOutcome(
   timedOut: boolean,
 ): SmtSatOutcome {
   if (timedOut || exitCode !== 0) return "not_run";
-  if (/^\s*\(error\b/im.test(stdout)) return "not_run";
+  if (/^[ \t]*\(error\b/im.test(stdout)) return "not_run";
   for (const raw of stdout.split(/\r?\n/)) {
     const line = raw.trim();
     if (line === "sat" || line === "unsat" || line === "unknown") return line;

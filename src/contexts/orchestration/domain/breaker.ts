@@ -1,3 +1,5 @@
+import { byCodeUnit } from "../../../shared/kernel/order";
+
 // Global circuit breaker (spec §6.2, ADR-0007). Pure: the state is recomputed from run history on
 // every check, so every caller (CI workflows, the daemon, any machine) reaches the same answer.
 
@@ -71,9 +73,7 @@ function step(fold: Fold, run: Finished, policy: BreakerPolicy): Fold {
 }
 
 const byCompletion = (a: Finished, b: Finished) =>
-  a.finished.at - b.finished.at ||
-  a.startedAt - b.startedAt ||
-  (a.id < b.id ? -1 : a.id > b.id ? 1 : 0);
+  a.finished.at - b.finished.at || a.startedAt - b.startedAt || byCodeUnit(a.id, b.id);
 
 /**
  * Folds finished runs in completion order (ties: start time, then id), then applies the cool-down

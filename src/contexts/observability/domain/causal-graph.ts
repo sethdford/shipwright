@@ -92,6 +92,12 @@ function reachableWithStrength(
   return best;
 }
 
+function kindPriorFor(node: CausalNode) {
+  if (node.kind === "commit") return 1.08;
+  if (node.kind === "ast_module") return 1.04;
+  return 0.95;
+}
+
 function scoreNodeIntervention(
   node: CausalNode,
   adj: Map<string, CausalEdge[]>,
@@ -113,7 +119,7 @@ function scoreNodeIntervention(
 
   const coverage = totalSeverity > 0 ? explainedWeight / totalSeverity : 0;
   const upstreamBonus = incomingAnomalous.has(node.id) ? 0.72 : 1.0;
-  const kindPrior = node.kind === "commit" ? 1.08 : node.kind === "ast_module" ? 1.04 : 0.95;
+  const kindPrior = kindPriorFor(node);
   const causalScore = Math.min(100, Math.round(coverage * upstreamBonus * kindPrior * 100));
   const counterfactualDropPct = Math.min(100, Math.round(coverage * 100));
   return {

@@ -6,10 +6,12 @@
  * row-level financial/null-rate/Shadow-Twin drift bounds in Z3, and executes an F10-fenced
  * exactly-once partition backfill against real Durability.
  */
+
 import type { Durability, FenceToken, IdempotencyKey } from "../../../shared/kernel/durability";
 import { idempotencyKey } from "../../../shared/kernel/durability";
 import type { WorkspaceStore } from "../../../shared/kernel/ports";
 import { refuseWithoutInput } from "../../../shared/kernel/sample-data";
+import { wordFor } from "../../../shared/kernel/text";
 import {
   auditColumnIfcFlow,
   checkSchemaEvolution,
@@ -50,7 +52,7 @@ async function bumpV16DataTelemetry(ws: WorkspaceStore): Promise<void> {
 }
 
 async function verifyFencedPartitionBackfill(durability: Durability) {
-  const runId = `data-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
+  const runId = `data-${Date.now()}-${crypto.randomUUID().slice(0, 8)}`;
   const enq = await durability.queue.enqueue({
     pool: "data-backfill",
     runId,
@@ -195,7 +197,7 @@ async function runCustomDataFileCheck(
   io.out(
     json
       ? JSON.stringify(report, null, 2)
-      : `data verify [${passed ? "PASS" : "FAIL"}]: file=${file} checked=${checked.join(",")} violations=${schema.violations.length + ifc.violations.length}`,
+      : `data verify [${wordFor(passed, "PASS", "FAIL")}]: file=${file} checked=${checked.join(",")} violations=${schema.violations.length + ifc.violations.length}`,
   );
   return passed ? 0 : 2;
 }
@@ -230,7 +232,7 @@ async function runDataDemo(
   io.out(
     json
       ? JSON.stringify(report, null, 2)
-      : `data [${passed ? "PASS" : "FAIL"}]: schema=${schema.compatible} piiIfc=${z3SafeIfc.verdict} leakCaught=${report.piiLeakCaught} invariants=${z3Invariants.verdict} fenced=${backfill.staleFenceRejected}`,
+      : `data [${wordFor(passed, "PASS", "FAIL")}]: schema=${schema.compatible} piiIfc=${z3SafeIfc.verdict} leakCaught=${report.piiLeakCaught} invariants=${z3Invariants.verdict} fenced=${backfill.staleFenceRejected}`,
   );
   return passed ? 0 : 2;
 }

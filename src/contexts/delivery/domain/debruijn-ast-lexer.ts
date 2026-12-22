@@ -182,7 +182,7 @@ function readWordNumOrOp(
     while (j < src.length && /[a-zA-Z0-9_$]/.test(src[j] ?? "")) j += 1;
     return { tok: { kind: "id", val: src.slice(i, j), line }, next: j };
   }
-  if (/[0-9]/.test(ch)) {
+  if (/\d/.test(ch)) {
     let j = i + 1;
     while (j < src.length && /[0-9._]/.test(src[j] ?? "")) j += 1;
     const raw = src.slice(i, j).replaceAll("_", "");

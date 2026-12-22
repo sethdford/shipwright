@@ -73,18 +73,21 @@ export interface DegradationAlert {
   readonly successPct: number;
 }
 
+/** Where Elite, High and Medium end. The worst mean time to recovery is still Medium. */
+const GRADE_LIMITS: Readonly<Record<DoraMetric, readonly [number, number, number]>> = {
+  deploy_freq: [7, 1, 0.25],
+  cycle_time: [3600, 86_400, 604_800],
+  cfr: [5, 10, 15],
+  mttr: [3600, 86_400, Number.POSITIVE_INFINITY],
+};
+
 /** Pure DORA metric grading, matching `sw-daemon.sh` `dora_grade`. */
 export function doraGrade(metric: DoraMetric, value: number): DoraGrade {
-  switch (metric) {
-    case "deploy_freq":
-      return value >= 7 ? "Elite" : value >= 1 ? "High" : value >= 0.25 ? "Medium" : "Low";
-    case "cycle_time":
-      return value < 3600 ? "Elite" : value < 86400 ? "High" : value < 604800 ? "Medium" : "Low";
-    case "cfr":
-      return value < 5 ? "Elite" : value < 10 ? "High" : value < 15 ? "Medium" : "Low";
-    case "mttr":
-      return value < 3600 ? "Elite" : value < 86400 ? "High" : "Medium";
-  }
+  const [elite, high, medium] = GRADE_LIMITS[metric];
+  const reaches = (limit: number) => (metric === "deploy_freq" ? value >= limit : value < limit);
+  if (reaches(elite)) return "Elite";
+  if (reaches(high)) return "High";
+  return metric === "mttr" || reaches(medium) ? "Medium" : "Low";
 }
 
 export function formatDuration(secs: number): string {

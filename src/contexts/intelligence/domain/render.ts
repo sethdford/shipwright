@@ -50,7 +50,8 @@ function locatedBlock(f: LocalizedFile, input: BriefInput): string[] {
   const why = f.why.length > 0 ? ` (${f.why.join("; ")})` : "";
   const lines = [`- ${f.path}${why}`];
   for (const s of f.symbols.slice(0, 4)) {
-    lines.push(`    ${s.line}: ${s.container ? `${s.container}.` : ""}${s.name} — ${s.signature}`);
+    const container = s.container ? `${s.container}.` : "";
+    lines.push(`    ${s.line}: ${container}${s.name} — ${s.signature}`);
   }
   const tests = input.tests.get(f.path) ?? [];
   if (tests.length > 0)

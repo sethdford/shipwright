@@ -1,3 +1,5 @@
+import { byCodeUnit } from "../../../shared/kernel/order";
+
 /**
  * Wave E5: Speculative Semantic Merge Train & Merkle Transcript Provenance.
  * Pure domain logic (F1) — detects file and semantic contract conflicts across
@@ -235,7 +237,7 @@ export function buildTranscriptMerkleTree(
   leaves: readonly TranscriptLeaf[],
 ): TranscriptMerkleSummary {
   const leafHashes = leaves.map(hashTranscriptLeaf);
-  const modelFamilies = [...new Set(leaves.map((l) => l.modelFamily))].sort();
+  const modelFamilies = [...new Set(leaves.map((l) => l.modelFamily))].sort(byCodeUnit);
   if (leafHashes.length === 0) {
     return { root: domainDigest256("empty"), leafCount: 0, leafHashes: [], modelFamilies };
   }

@@ -85,13 +85,15 @@ function pctDiff(base: number, curr: number): number {
   return Math.round(((curr - base) / base) * 1000) / 10;
 }
 
+type Change = "regression" | "improvement" | "same";
+
 function compareDirectional(
   name: string,
   base: number,
   curr: number,
   direction: "decrease" | "increase",
   thresholdPct: number,
-): { status: "regression" | "improvement" | "same"; line?: string } {
+): { status: Change; line?: string } {
   const pct = pctDiff(base, curr);
   if (direction === "decrease") {
     if (curr < base)

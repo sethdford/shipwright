@@ -16,12 +16,14 @@ function extractPccFailures(raw?: Record<string, unknown>): readonly CegarPccFai
   return out;
 }
 
+function itemsFor(raw: Record<string, unknown> | undefined) {
+  if (Array.isArray(raw?.theorems)) return raw.theorems;
+  if (Array.isArray(raw?.results)) return raw.results;
+  return [];
+}
+
 function extractZ3Counterexamples(raw?: Record<string, unknown>): readonly string[] {
-  const items = Array.isArray(raw?.theorems)
-    ? raw.theorems
-    : Array.isArray(raw?.results)
-      ? raw.results
-      : [];
+  const items = itemsFor(raw);
   const out: string[] = [];
   for (const t of items) {
     if (!t || typeof t !== "object") continue;

@@ -180,5 +180,5 @@ export function searchWeightedMemory(
     if (!`${d.type} ${d.summary}`.toLowerCase().includes(q)) continue;
     hits.push(scoreHit("decisions", `${d.type}: ${d.summary}`, 70, d.timestamp, nowEpochSec));
   }
-  return hits.sort((a, b) => b.combined_score - a.combined_score).slice(0, maxResults);
+  return hits.toSorted((a, b) => b.combined_score - a.combined_score).slice(0, maxResults);
 }
