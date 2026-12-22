@@ -54,7 +54,7 @@ Intent / GitHub Issue / OTLP Alert / Data Pipeline / IaC / Migration / Release
 [4. F10 Fenced Ops]  OpsWriter · DataWriter · MigrationWriter · GithubWriter (FenceToken + IdempotencyKey via SideEffects)
    │
    ▼
-[5. PQ & Enclave]    RFC 6962 Consistency + SEV-SNP/TDX Quotes · WOTS-SHA256-w16 Autopilot Receipts · GET /api/frontier/v18
+[5. PQ & Enclave]    RFC 6962 Consistency + SEV-SNP/TDX Quote Integrity · Sealed Autopilot Receipts · GET /api/frontier/v18
 ```
 
 > **Try it in 10 seconds (zero API keys):** run `shipwright demo` for all **43 live non-mocked stages** (including all v16/v17/v18 engines), or run `shipwright protocol --inductive --json`, `shipwright zk --circuit --json`, `shipwright enclave|compose|chaos|autopilot demo --json`.
@@ -130,10 +130,10 @@ v15 connects the machine-level verifiers that v14 introduced ([ADR-0040](docs/ad
 - **`prove dual-kernel --lean4-bridge`** exports compiled Lean 4 proofs and rechecks them with an independent checker written in Rust.
 - **`prove binary --require-cet`** also checks ELF64 files for Intel CET, a hardware defense against hijacked control flow.
 - **`guard sandbox --hermetic`** adds process limits and tries to isolate the network before the `seccomp-bpf` filter goes on.
-- **`prove attest`** runs these checks and writes one tamper-evident receipt.
+- **`prove attest`** runs these checks and writes one receipt, sealed with your machine's key.
 - **`pcc verify --machine-tcb`** adds the native check as an optional ninth gate.
 
-These are commands you run yourself, not pipeline stages. They need Rust, Lean 4 and Linux, and since v15.0.1 they work from any folder. Two limits to know: `prove attest --verify` shows that a receipt was not altered but not who made it, and the Lean theorems are about models of the core rules, not the TypeScript itself.
+These are commands you run yourself, not pipeline stages. They need Rust, Lean 4 and Linux, and since v15.0.1 they work from any folder. `prove attest --verify` accepts only receipts sealed by a key you trust ([ADR-0044](docs/adr/0044-trusted-receipt-seals.md)). One limit to know: the Lean theorems are about models of the core rules, not the TypeScript itself.
 
 **Also new since v9:**
 

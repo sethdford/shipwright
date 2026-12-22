@@ -4,15 +4,9 @@
  *
  * Binds all 5 live closed-loop stages (SQLite shadow-DB replay, Rust runtime-guard-rs drift,
  * Z3 rollback quorum + F10 fenced rollback, RFC 6962 transparency consistency proof, and
- * Rust zk-prover-rs 255-bit Pedersen conservation) into a hybrid PQ WOTS-SHA256-w16 receipt.
+ * Rust zk-prover-rs 255-bit Pedersen conservation) into one receipt digest, sealed by a trusted key (ADR-0044).
  */
-import {
-  generatePqWotsKeypair,
-  type HybridPqEnvelope,
-  sha256Hex,
-  signHybridReceipt,
-  verifyHybridReceipt,
-} from "./pq-attestation";
+import type { ReceiptSeal } from "../../../shared/kernel/receipt-seal";
 
 export interface AutopilotStages {
   readonly shadowDbReplayProved: boolean;
@@ -32,7 +26,7 @@ export interface AutopilotReceipt {
   readonly logNewRoot: string;
   readonly stages: AutopilotStages;
   readonly receiptDigest: string;
-  readonly pqEnvelope: HybridPqEnvelope;
+  readonly seal?: ReceiptSeal;
 }
 
 export interface AutopilotVerifyResult {
@@ -40,8 +34,12 @@ export interface AutopilotVerifyResult {
   readonly violations: readonly string[];
 }
 
+/** The hash comes from the caller, so this file stays free of I/O and of other contexts. */
+type Sha256Hex = (text: string) => string;
+
 export function computeAutopilotReceiptDigest(
-  receipt: Omit<AutopilotReceipt, "receiptDigest" | "pqEnvelope">,
+  receipt: Omit<AutopilotReceipt, "receiptDigest" | "seal">,
+  sha256Hex: Sha256Hex,
 ): string {
   return sha256Hex(
     JSON.stringify({
@@ -56,22 +54,18 @@ export function computeAutopilotReceiptDigest(
 }
 
 export function createAutopilotReceipt(
-  input: Omit<AutopilotReceipt, "schema" | "receiptDigest" | "pqEnvelope"> & {
-    readonly seed: string;
-  },
+  input: Omit<AutopilotReceipt, "schema" | "receiptDigest" | "seal">,
+  sha256Hex: Sha256Hex,
 ): AutopilotReceipt {
-  const { seed, ...rest } = input;
-  const payload = { schema: "autopilot-loop-receipt-v1" as const, ...rest };
-  const receiptDigest = computeAutopilotReceiptDigest(payload);
-  const kp = generatePqWotsKeypair(`autopilot:${seed}`);
-  const pqEnvelope = signHybridReceipt(receiptDigest, kp, {
-    publicKeyHex: sha256Hex(`pk:${seed}`),
-    signatureHex: `${sha256Hex(`sig:${seed}:${receiptDigest}`)}${sha256Hex(`sig2:${receiptDigest}`)}`,
-  });
-  return { ...payload, receiptDigest, pqEnvelope };
+  const payload = { schema: "autopilot-loop-receipt-v1" as const, ...input };
+  return { ...payload, receiptDigest: computeAutopilotReceiptDigest(payload, sha256Hex) };
 }
 
-export function verifyAutopilotReceipt(receipt: AutopilotReceipt): AutopilotVerifyResult {
+/** Checks integrity and stages only; the caller must also check the seal (ADR-0044). */
+export function verifyAutopilotReceipt(
+  receipt: AutopilotReceipt,
+  sha256Hex: Sha256Hex,
+): AutopilotVerifyResult {
   const violations: string[] = [];
   if (receipt?.schema !== "autopilot-loop-receipt-v1") {
     return { verified: false, violations: ["Invalid autopilot receipt schema."] };
@@ -88,9 +82,7 @@ export function verifyAutopilotReceipt(receipt: AutopilotReceipt): AutopilotVeri
   if (!s.zkCircuitConservationProved) {
     violations.push("Stage 5 failed: zkCircuitConservationProved !== true.");
   }
-  const recomputed = computeAutopilotReceiptDigest(receipt);
+  const recomputed = computeAutopilotReceiptDigest(receipt, sha256Hex);
   if (recomputed !== receipt.receiptDigest) violations.push("receiptDigest mismatch (tampered).");
-  const pqCheck = verifyHybridReceipt(recomputed, receipt.pqEnvelope);
-  if (!pqCheck.valid) violations.push(pqCheck.reason);
   return { verified: violations.length === 0, violations };
 }

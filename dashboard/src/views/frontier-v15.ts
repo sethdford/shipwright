@@ -148,12 +148,12 @@ function formatV16Telemetry(t: Record<string, unknown>): string {
 
 function formatV15Telemetry(t: Record<string, unknown>): string {
   const digest = typeof t.lastReceiptDigest === "string" ? `${t.lastReceiptDigest.slice(0, 12)}…` : "none";
-  const disk = t.lastReceiptVerifiedOnDisk === true ? "verified on disk" : "not yet signed";
+  const disk = t.lastReceiptVerifiedOnDisk === true ? "file on disk" : "not yet signed";
   return [
     `Lean4→CIC Bridges: ${String(t.lean4CicBridgesVerified ?? 0)} (${String(t.lean4CicTheoremsRechecked ?? 0)} thms)`,
     `CET Audits: ${String(t.cetBinariesAudited ?? 0)}`,
     `Hermetic Sandboxes: ${String(t.hermeticSandboxesVerified ?? 0)}`,
-    `PQ Receipts: ${String(t.machineReceiptsSigned ?? 0)} (${disk}, sha=${digest})`,
+    `Receipts: ${String(t.machineReceiptsSigned ?? 0)} (${disk}, sha=${digest})`,
   ].join(" · ");
 }
 

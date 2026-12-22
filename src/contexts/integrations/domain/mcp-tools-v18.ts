@@ -15,11 +15,11 @@ export const MCP_TOOLS_V18 = [
   {
     name: "shipwright_enclave_verify",
     description:
-      "Verify RFC 6962 transparency log inclusion/consistency proofs and hardware enclave quotes (SEV-SNP/TDX/Nitro/TPM2).",
-    inputSchema: obj({
-      platform: { type: "string", enum: ["amd-sev-snp", "intel-tdx", "aws-nitro", "tpm2-pcr"] },
-      debugDisabled: { type: "boolean" },
-    }),
+      "Check that an enclave quote is intact and has the measurement you expect. The hardware signature is not checked.",
+    inputSchema: obj({ quote: { type: "object" }, measurement: { type: "string" } }, [
+      "quote",
+      "measurement",
+    ]),
   },
   {
     name: "shipwright_compose_verify",
@@ -48,7 +48,7 @@ export const MCP_TOOLS_V18 = [
   {
     name: "shipwright_autopilot_verify",
     description:
-      "Verify a closed-loop Proof-Carrying Autopilot receipt binding shadow-DB, runtime drift, F10 rollback, RFC 6962, and ZK conservation.",
-    inputSchema: obj({ service: { type: "string" } }),
+      "Check that an autopilot receipt is intact and that all its stages passed. It does not check who made it.",
+    inputSchema: obj({ receipt: { type: "object" } }, ["receipt"]),
   },
 ];

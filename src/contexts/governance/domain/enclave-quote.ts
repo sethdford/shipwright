@@ -3,6 +3,7 @@
  * supporting AMD SEV-SNP, Intel TDX, AWS Nitro Enclaves, and TPM 2.0 PCR quotes
  * bound cryptographically to WOTS-SHA256-w16 receipts and RFC 6962 log entries.
  */
+import type { ReceiptSeal } from "../../../shared/kernel/receipt-seal";
 import {
   complianceSha256Hex,
   signDigestWots,
@@ -22,6 +23,7 @@ export interface HardwareAttestationQuote {
   readonly boundReceiptDigest: string;
   readonly quoteDigest: string;
   readonly wotsBinding: WotsSignatureBundle;
+  readonly seal?: ReceiptSeal;
 }
 
 export interface EnclaveQuotePolicy {
@@ -63,7 +65,7 @@ export function computeQuoteDigest(q: {
   );
 }
 
-/** Creates a signed hardware attestation quote binding a TEE measurement to a receipt digest. */
+/** Records a TEE measurement next to a receipt digest. This is not the hardware vendor's own signed report. */
 export function createBoundEnclaveQuote(input: {
   readonly platform: EnclavePlatform;
   readonly measurementSha256: string;
@@ -140,7 +142,7 @@ function checkQuotePolicy(quote: HardwareAttestationQuote, policy: EnclaveQuoteP
   return violations;
 }
 
-/** Fail-closed offline verifier for HardwareAttestationQuote against policy. */
+/** Checks integrity and policy only; the caller must also check the seal (ADR-0044). */
 export function verifyBoundEnclaveQuote(
   quote: HardwareAttestationQuote,
   policy: EnclaveQuotePolicy,

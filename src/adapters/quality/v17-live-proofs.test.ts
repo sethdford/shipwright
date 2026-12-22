@@ -1,6 +1,7 @@
 import { describe, expect, test } from "bun:test";
 import { readFileSync, writeFileSync } from "node:fs";
 import { join, resolve } from "node:path";
+import { rustupEnv } from "../../testing/rustup-env";
 import { createTestEnv } from "../../testing/test-env";
 import { BunProcessRunner } from "../process/bun-process-runner";
 
@@ -12,15 +13,11 @@ async function runCliJson(
   stateDir: string,
   args: readonly string[],
 ): Promise<{ readonly exitCode: number; readonly data: Record<string, unknown> }> {
-  // rustup finds its toolchain through HOME, which is replaced here. Without this, cargo can't run.
-  const rustup = await runner
-    .run({ argv: ["rustup", "show", "home"], timeoutMs: 5_000 })
-    .catch(() => null);
   const res = await runner.run({
     argv: [
       "env",
       `HOME=${home}`,
-      ...(rustup?.exitCode === 0 ? [`RUSTUP_HOME=${rustup.stdout.trim()}`] : []),
+      ...(await rustupEnv(runner)),
       `SHIPWRIGHT_STATE_DIR=${stateDir}`,
       "bun",
       join(REPO_ROOT, "src/cli.ts"),
@@ -85,9 +82,20 @@ async function verifyV17RealFilesAndConnectors(
 ): Promise<void> {
   // Pillar 2 real offline ZK proof + tamper rejection
   const zkPath = join(env.root, "zk-proof.json");
+  const claimsPath = join(env.root, "claims.json");
+  writeFileSync(claimsPath, JSON.stringify({ claims: { reachable_high_cves: 0, soc2: true } }));
   expect(
-    (await runCliJson(runner, env.home, env.stateDir, ["zk", "prove", "--out", zkPath, "--json"]))
-      .exitCode,
+    (
+      await runCliJson(runner, env.home, env.stateDir, [
+        "zk",
+        "prove",
+        "--bundle",
+        claimsPath,
+        "--out",
+        zkPath,
+        "--json",
+      ])
+    ).exitCode,
   ).toBe(0);
   expect(
     (
@@ -261,13 +269,15 @@ async function verifyV17RealFilesAndConnectors(
     (
       await runCliJson(runner, env.home, env.stateDir, [
         "mesh",
-        "handoff",
+        "demo",
         "--out",
         handoffPath,
         "--json",
       ])
     ).exitCode,
   ).toBe(0);
+  const seal = ["mesh", "seal", "--file", handoffPath, "--json"];
+  expect((await runCliJson(runner, env.home, env.stateDir, seal)).exitCode).toBe(0);
   expect(
     (
       await runCliJson(runner, env.home, env.stateDir, [

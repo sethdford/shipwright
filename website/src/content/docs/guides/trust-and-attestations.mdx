@@ -32,6 +32,17 @@ shipwright trust verify --attestation receipt.att.json
 shipwright trust gate --attestation receipt.att.json --files src/cli/commands/hello.ts --json
 ```
 
+## Keyless Sigstore bundles
+
+`trust sign --sigstore` gets a short-lived certificate from Fulcio. When you verify, Shipwright checks that the certificate was issued by the public Sigstore authority and reads the signer from the certificate. Name the signer you expect, because any GitHub workflow can get a certificate:
+
+```bash
+shipwright trust verify bundle.json \
+  --expected-subject '^https://github\.com/acme/widgets/\.github/workflows/release\.yml@'
+```
+
+Shipwright does not check that the bundle is in the public Rekor log, and the result says so. For a private Fulcio, set `SHIPWRIGHT_FULCIO_CHAIN` to its CA chain.
+
 ## Dashboard Visibility
 
 Open **Safety → Frontier Control Plane** in the [Dashboard](/shipwright/guides/dashboard/) to view live Ed25519 attestation readiness, verified receipt counts, and the 3-tier policy matrix.

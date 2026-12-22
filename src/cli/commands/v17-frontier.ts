@@ -22,8 +22,7 @@ export const protocolCommand: Command = {
 export const zkCommand: Command = {
   name: "zk",
   aliases: [],
-  summary:
-    "Zero-Knowledge Selective-Disclosure Audit Proofs — salted Merkle + Fiat-Shamir + WOTS-w16",
+  summary: "Selective-Disclosure Audit Proofs — salted Merkle commitments, sealed by a trusted key",
   usage:
     "shipwright zk <prove [--bundle file.json] [--disclose k1,k2] [--out proof.json] | verify --proof file.json | demo> [--json]",
   run(args, ctx) {
@@ -57,10 +56,9 @@ export const contractCommand: Command = {
 export const meshCommand: Command = {
   name: "mesh",
   aliases: [],
-  summary:
-    "Federated Multi-Repo Proof-Carrying Mesh — Merkle Fleet Registry & WOTS-signed A2A handoffs",
+  summary: "Federated Multi-Repo Proof-Carrying Mesh — Merkle Fleet Registry & sealed A2A handoffs",
   usage:
-    "shipwright mesh <verify-handoff --file handoff.json | handoff [--out file.json] | demo> [--json]",
+    "shipwright mesh <verify-handoff --file handoff.json | seal --file handoff.json | demo [--out file.json]> [--json]",
   run(args, ctx) {
     return runMeshCommand(args, ctx.workspace(), ctx.io);
   },

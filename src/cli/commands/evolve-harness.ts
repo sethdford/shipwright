@@ -1,7 +1,7 @@
 /** Thin CLI command for `shipwright evolve-harness`. */
-import { sha256Hex } from "../../contexts/delivery";
+
 import { runEvolveHarness, runOuroborosCli } from "../../contexts/learning";
-import { auditTestSuiteSource } from "../../contexts/quality";
+import { auditTestSuiteSource, machineSha256Hex as sha256Hex } from "../../contexts/quality";
 import type { Command } from "../command";
 
 export const evolveHarnessCommand: Command = {

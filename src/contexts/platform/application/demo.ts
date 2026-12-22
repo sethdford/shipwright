@@ -21,7 +21,7 @@ import {
   stageV8ReleaseCampaign,
   stageV8SelectiveVerifier,
   stageV8SgvrClarity,
-  stageV8SocraticAndPq,
+  stageV8SocraticAndSeal,
   stageV8SpecFaithfulness,
 } from "./demo-v8-stages";
 import {
@@ -267,7 +267,7 @@ export async function runDemo(
     await stageV8SelectiveVerifier(),
     await stageV8SgvrClarity(ws, resolveCliArgv),
     await stageV8ReleaseCampaign(ws, resolveCliArgv),
-    await stageV8SocraticAndPq(),
+    await stageV8SocraticAndSeal(ws),
     await stageV9SweFuzz(ws, resolveCliArgv),
     await stageV9HarnessTax(ws, resolveCliArgv),
     await stageV9ExpGraph(),

@@ -305,10 +305,10 @@ shipwright cleanup [--force]
 
 ## `comply`
 
-AI/ML Model Ops Release Gate & WOTS-signed SOC 2 / ISO 27001 / HIPAA Compliance Bundle
+Seal SOC 2 / ISO 27001 / HIPAA evidence files, an ML release gate and a ledger check into one bundle
 
 ```text
-shipwright comply <verify --bundle file.json | bundle [--out file.json] | ml-gate | audit | demo> [--json]
+shipwright comply <verify --bundle file.json | bundle --evidence evidence.json [--out file.json] | demo> [--json]
 ```
 
 ## `compose`
@@ -532,7 +532,7 @@ METRICS REFERENCE
 RFC 6962 Transparency Log & Hardware Attestation Quote Verifier (SEV-SNP / TDX / Nitro / TPM2)
 
 ```text
-shipwright enclave <verify-quote --file quote.json | demo [--out quote.json]> [--json]
+shipwright enclave <verify-quote --file quote.json --expected-measurement sha256 | demo [--out quote.json]> [--json]
 ```
 
 ## `env`
@@ -1043,10 +1043,10 @@ shipwright merge-train <plan|verify-merkle|crdt> [--input PATH] [--leaf N] [--de
 
 ## `mesh`
 
-Federated Multi-Repo Proof-Carrying Mesh — Merkle Fleet Registry & WOTS-signed A2A handoffs
+Federated Multi-Repo Proof-Carrying Mesh — Merkle Fleet Registry & sealed A2A handoffs
 
 ```text
-shipwright mesh <verify-handoff --file handoff.json | handoff [--out file.json] | demo> [--json]
+shipwright mesh <verify-handoff --file handoff.json | seal --file handoff.json | demo [--out file.json]> [--json]
 ```
 
 ## `migrate`
@@ -1678,7 +1678,7 @@ shipwright stream <start|stop|list|watch|replay|config|help> [args]
 
 ## `supply-chain`
 
-Zero-Trust Supply-Chain — SBOM/lockfile, ELF64 audit, hermetic sandbox & WOTS attestation
+Zero-Trust Supply-Chain — SBOM/lockfile, ELF64 audit, hermetic sandbox & sealed receipt
 
 ```text
 shipwright supply-chain <verify --receipt file.json | attest [--out file.json] | demo> [--json]
@@ -1922,7 +1922,7 @@ EXAMPLES
 
 ## `zk`
 
-Zero-Knowledge Selective-Disclosure Audit Proofs — salted Merkle + Fiat-Shamir + WOTS-w16
+Selective-Disclosure Audit Proofs — salted Merkle commitments, sealed by a trusted key
 
 ```text
 shipwright zk <prove [--bundle file.json] [--disclose k1,k2] [--out proof.json] | verify --proof file.json | demo> [--json]

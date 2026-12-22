@@ -212,6 +212,7 @@ flowchart LR
   adapters_quality --> quality
   adapters_state --> adapters
   adapters_state --> adapters_agent
+  adapters_state --> adapters_delivery
   adapters_state --> adapters_durability
   adapters_state --> adapters_git
   adapters_state --> adapters_github
@@ -268,12 +269,14 @@ flowchart LR
   governance_application --> governance_domain
   governance_application --> kernel
   governance_application --> learning
+  governance_domain --> kernel
   integrations --> integrations_application
   integrations --> integrations_domain
   integrations --> kernel
   integrations_application --> integrations
   integrations_application --> integrations_domain
   integrations_application --> kernel
+  integrations_domain --> kernel
   intelligence --> intelligence_application
   intelligence --> intelligence_domain
   intelligence --> kernel
@@ -341,6 +344,7 @@ flowchart LR
   quality_application --> kernel
   quality_application --> quality
   quality_application --> quality_domain
+  quality_domain --> kernel
   teams --> teams_application
   teams --> teams_domain
   teams_application --> kernel

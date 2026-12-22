@@ -7,6 +7,7 @@
  * financial conservation-of-value proofs, and signs offline-verifiable WOTS-SHA256-w16
  * compliance evidence bundles mapped to SOC 2 / ISO 27001 / HIPAA controls.
  */
+import type { ReceiptSeal } from "../../../shared/kernel/receipt-seal";
 import {
   complianceSha256Hex,
   signDigestWots,
@@ -62,6 +63,7 @@ export interface SignedComplianceBundle extends WotsSignatureBundle {
   readonly issuedAt: string;
   readonly claims: ComplianceBundleClaims;
   readonly canonicalDigest: string;
+  readonly seal?: ReceiptSeal;
 }
 
 export interface Z3ComplianceVerdict {
@@ -166,6 +168,7 @@ export function signComplianceBundle(
   };
 }
 
+/** Integrity and content only; the caller must also check the seal (ADR-0044). */
 export function verifyComplianceBundle(bundle: SignedComplianceBundle): {
   readonly verified: boolean;
   readonly violations: readonly string[];

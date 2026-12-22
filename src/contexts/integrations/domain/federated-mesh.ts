@@ -3,6 +3,7 @@
  * Proof-Carrying Mesh (Merkle-Chained Fleet Proof Registry + Transitive Dependency
  * Verifier + Signed Proof-Carrying A2A v1.0 Handoffs).
  */
+import type { ReceiptSeal } from "../../../shared/kernel/receipt-seal";
 import { meshSha256Hex, signMeshWots, verifyMeshWots } from "./mesh-crypto";
 
 export { meshSha256Hex };
@@ -38,6 +39,7 @@ export interface ProofCarryingA2AHandoff {
   readonly wotsPublicKeyHex: string;
   readonly wotsPublicKeyChains: readonly string[];
   readonly wotsSignatureChains: readonly string[];
+  readonly seal?: ReceiptSeal;
 }
 
 export interface MeshVerificationReport {
@@ -167,7 +169,7 @@ export function createProofCarryingA2AHandoff(input: {
   };
 }
 
-/** Offline fail-closed verifier for Proof-Carrying A2A v1.0 handoff envelopes. */
+/** Integrity only; the caller must also check the seal (ADR-0044). */
 export function verifyProofCarryingA2AHandoff(
   handoff: ProofCarryingA2AHandoff,
   expectedMerkleRoot?: string,

@@ -3,14 +3,11 @@
  * Executes real CLI commands via `WorkspaceStore` + live F1 crypto/selective engines.
  */
 import type { WorkspaceStore } from "../../../shared/kernel/ports";
+import { checkReceiptSeal } from "../../../shared/kernel/receipt-seal";
 import {
   computeSelectiveEconomics,
   decideSelectiveVerification,
-  generatePqWotsKeypair,
   rankCandidateActionsTwoStage,
-  sha256Hex,
-  signHybridReceipt,
-  verifyHybridReceipt,
 } from "../../delivery";
 import { compileTracesToBehavioralRules } from "../../learning";
 import type { DemoStageResult } from "../domain/demo";
@@ -235,35 +232,27 @@ export async function stageV8ReleaseCampaign(
   });
 }
 
-export async function stageV8SocraticAndPq(): Promise<DemoStageResult> {
-  return timed(
-    "v8-socratic-pq",
-    "v8 Socratic Trace Rules + Hybrid Post-Quantum Receipt",
-    async () => {
-      const compiled = compileTracesToBehavioralRules([
-        {
-          traceId: "demo-1",
-          source: "cegar",
-          category: "spec-weakening",
-          summary: "Relaxed quota ceiling",
-          offendingPattern: "limit > 100",
-          targetPath: "src/quota.ts",
-          severity: "critical",
-        },
-      ]);
-      const kp = generatePqWotsKeypair("shipwright-v8-demo-seed");
-      const digest = sha256Hex("demo-pcc-receipt:ALLOW_ZERO_HUMAN_MERGE");
-      const env = signHybridReceipt(digest, kp, {
-        publicKeyHex: "a".repeat(64),
-        signatureHex: "b".repeat(128),
-      });
-      const ok = verifyHybridReceipt(digest, env);
-      const tampered = verifyHybridReceipt((digest[0] === "0" ? "1" : "0") + digest.slice(1), env);
-      const passed = compiled.uniqueRules === 1 && ok.valid && !tampered.valid;
-      return {
-        passed,
-        detail: `socraticRules=${compiled.uniqueRules} | hybrid_pq_v1=${ok.chainsChecked} WOTS-SHA256 chains verified & tamper-rejected`,
-      };
-    },
-  );
+export async function stageV8SocraticAndSeal(ws: WorkspaceStore): Promise<DemoStageResult> {
+  return timed("v8-socratic-seal", "v8 Socratic Trace Rules + Sealed Receipt", async () => {
+    const compiled = compileTracesToBehavioralRules([
+      {
+        traceId: "demo-1",
+        source: "cegar",
+        category: "spec-weakening",
+        summary: "Relaxed quota ceiling",
+        offendingPattern: "limit > 100",
+        targetPath: "src/quota.ts",
+        severity: "critical",
+      },
+    ]);
+    const digest = "a".repeat(64);
+    const seal = await ws.receiptKeys?.seal("pipeline-receipt", digest);
+    const good = await checkReceiptSeal(ws.receiptKeys, "pipeline-receipt", digest, seal);
+    const other = "b".repeat(64);
+    const tampered = await checkReceiptSeal(ws.receiptKeys, "pipeline-receipt", other, seal);
+    return {
+      passed: compiled.uniqueRules === 1 && good.trusted && !tampered.trusted,
+      detail: `socraticRules=${compiled.uniqueRules} | ${good.reason} Changed receipt rejected=${!tampered.trusted}`,
+    };
+  });
 }

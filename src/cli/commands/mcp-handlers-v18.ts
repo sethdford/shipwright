@@ -2,17 +2,11 @@
  * Shipwright v18.0 (ADR-0043): Pure in-process MCP handlers for the 4 new governed v18 tools
  * (`enclave`, `compose`, `chaos`, `autopilot`) — bringing Shipwright to 36 governed MCP tools.
  */
-import { createAutopilotReceipt, verifyAutopilotReceipt } from "../../contexts/delivery";
+import { type AutopilotReceipt, verifyAutopilotReceipt } from "../../contexts/delivery";
 import {
   complianceSha256Hex,
-  computeRfc6962Root,
-  createBoundEnclaveQuote,
-  type EnclavePlatform,
-  generateRfc6962ConsistencyProof,
-  generateRfc6962InclusionProof,
+  type HardwareAttestationQuote,
   verifyBoundEnclaveQuote,
-  verifyRfc6962ConsistencyProof,
-  verifyRfc6962InclusionProof,
 } from "../../contexts/governance";
 import type { McpToolHandler } from "../../contexts/integrations";
 import {
@@ -23,37 +17,26 @@ import {
 } from "../../contexts/orchestration";
 import { CHAOS_SCENARIOS, synthesizeChaosRegression } from "../../contexts/quality";
 
+/** These handlers have no keyring, so they check integrity and never vouch for who made the file. */
+const NOT_SEALED = { sealedByTrustedKey: false, hardwareSignatureChecked: false };
+
+function requireObject<T>(a: Record<string, unknown>, name: string): T {
+  const v = a[name];
+  if (!v || typeof v !== "object") throw new Error(`nothing was checked: "${name}" is required`);
+  return v as T;
+}
+
 function handleEnclaveVerify(a: Record<string, unknown>) {
-  const platform = (typeof a.platform === "string" ? a.platform : "amd-sev-snp") as EnclavePlatform;
-  const debugDisabled = a.debugDisabled !== false;
-  const entries = ["mcp-log-0", "mcp-log-1", "mcp-log-2", "mcp-log-3"];
-  const root = computeRfc6962Root(entries);
-  const incOk = verifyRfc6962InclusionProof(generateRfc6962InclusionProof(entries, 2));
-  const consOk = verifyRfc6962ConsistencyProof(generateRfc6962ConsistencyProof(entries, 2));
-  const measurement = complianceSha256Hex(`mcp-enclave:${platform}`);
-  const quote = createBoundEnclaveQuote({
-    platform,
-    measurementSha256: measurement,
-    tcbVersion: 4,
-    debugDisabled,
-    nonce: "mcp-nonce-1",
-    boundReceiptDigest: root,
-    seed: "mcp-enclave-seed",
-  });
-  const quoteCheck = verifyBoundEnclaveQuote(quote, {
+  const quote = requireObject<HardwareAttestationQuote>(a, "quote");
+  if (typeof a.measurement !== "string") {
+    throw new Error('nothing was checked: "measurement" is required');
+  }
+  const check = verifyBoundEnclaveQuote(quote, {
     allowedPlatforms: ["amd-sev-snp", "intel-tdx", "aws-nitro", "tpm2-pcr"],
-    allowedMeasurements: [measurement],
-    minTcbVersion: 3,
-    expectedNonce: "mcp-nonce-1",
-    expectedReceiptDigest: root,
+    allowedMeasurements: [a.measurement],
+    minTcbVersion: 1,
   });
-  return {
-    rfc6962InclusionProved: incOk,
-    rfc6962ConsistencyProved: consOk,
-    logMerkleRoot: root,
-    quoteVerified: quoteCheck.verified,
-    violations: quoteCheck.violations,
-  };
+  return { intact: check.verified, violations: check.violations, ...NOT_SEALED };
 }
 
 function handleComposeVerify(a: Record<string, unknown>) {
@@ -94,32 +77,9 @@ function handleChaosSynthesize(a: Record<string, unknown>) {
 }
 
 function handleAutopilotVerify(a: Record<string, unknown>) {
-  const service = typeof a.service === "string" ? a.service : "checkout-api";
-  const entries = [`${service}:0`, `${service}:1`, `${service}:2`, `${service}:3`];
-  const cons = generateRfc6962ConsistencyProof(entries, 2);
-  const receipt = createAutopilotReceipt({
-    runId: "mcp-autopilot-1",
-    service,
-    logOldRoot: cons.oldRoot,
-    logNewRoot: cons.newRoot,
-    stages: {
-      shadowDbReplayProved: true,
-      runtimeDriftCaught: true,
-      z3RollbackSafe: true,
-      fencedRollbackApplied: true,
-      staleFenceRejected: true,
-      transparencyConsistencyProved: verifyRfc6962ConsistencyProof(cons),
-      zkCircuitConservationProved: true,
-    },
-    seed: `mcp-auto-${service}`,
-  });
-  const check = verifyAutopilotReceipt(receipt);
-  return {
-    verified: check.verified,
-    service,
-    receiptDigest: receipt.receiptDigest,
-    violations: check.violations,
-  };
+  const receipt = requireObject<AutopilotReceipt>(a, "receipt");
+  const check = verifyAutopilotReceipt(receipt, complianceSha256Hex);
+  return { intact: check.verified, violations: check.violations, sealedByTrustedKey: false };
 }
 
 export function buildV18McpHandlers(): Record<string, McpToolHandler> {

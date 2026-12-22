@@ -72,7 +72,7 @@ const V18_ENGINES: readonly V18FrontierEngine[] = [
     command: "shipwright enclave demo --json",
     status: "active",
     detail:
-      "Exact RFC 6962 §2.1 inclusion & consistency proofs (oldRoot ⊑ newRoot) paired with WOTS-bound AMD SEV-SNP / Intel TDX / AWS Nitro / TPM 2.0 quote verification.",
+      "Exact RFC 6962 §2.1 inclusion & consistency proofs (oldRoot ⊑ newRoot) and an integrity and measurement check for AMD SEV-SNP / Intel TDX / AWS Nitro / TPM 2.0 quotes (the vendor signature is not checked).",
   },
   {
     id: "V18_4_ASSUME_GUARANTEE",
@@ -99,7 +99,7 @@ const V18_ENGINES: readonly V18FrontierEngine[] = [
     command: "shipwright autopilot demo --json",
     status: "active",
     detail:
-      "Unifies shadow-DB Z3 migrations, Rust runtime-guard-rs drift, Z3+F10 fenced rollback, RFC 6962 consistency, and Rust zk-prover-rs conservation into a PQ-signed receipt.",
+      "Unifies shadow-DB Z3 migrations, Rust runtime-guard-rs drift, Z3+F10 fenced rollback, RFC 6962 consistency, and Rust zk-prover-rs conservation into one receipt, sealed only for real runs.",
   },
 ];
 

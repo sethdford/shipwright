@@ -10,7 +10,7 @@ export interface CycloneDxComponent {
   readonly name: string;
   readonly version: string;
   readonly purl: string;
-  readonly hashes: readonly { readonly alg: "SHA-256"; readonly content: string }[];
+  readonly hashes: readonly { readonly alg: "SHA-256" | "SHA-512"; readonly content: string }[];
 }
 
 export interface CycloneDx16Bom {
@@ -27,32 +27,64 @@ export interface ParsedLockfileResult {
   readonly cycloneDx: CycloneDx16Bom;
 }
 
-function parseCargoLock(raw: string): readonly SbomPackage[] {
-  const pkgs: SbomPackage[] = [];
+/** License data is not in a lockfile. */
+const NO_LICENSE = "NOASSERTION";
+
+type LockedPackage = SbomPackage & Pick<CycloneDxComponent, "hashes">;
+
+/**
+ * `sha256` identifies the pinned artifact: the registry's checksum, or the SHA-256 of its integrity
+ * string. It is empty when the lockfile pins nothing, which the SBOM audit reports as a violation.
+ */
+function fromIntegrity(name: string, version: string, integrity: string): LockedPackage {
+  const sha512 = /^sha512-([A-Za-z0-9+/]{86}==)$/.exec(integrity)?.[1];
+  return {
+    name,
+    version,
+    sha256: integrity ? machineSha256Hex(integrity) : "",
+    license: NO_LICENSE,
+    hashes: sha512 ? [{ alg: "SHA-512", content: base64ToHex(sha512) }] : [],
+  };
+}
+
+function base64ToHex(b64: string): string {
+  return Array.from(atob(b64), (c) => c.charCodeAt(0).toString(16).padStart(2, "0")).join("");
+}
+
+function parseCargoLock(raw: string): readonly LockedPackage[] {
+  const pkgs: LockedPackage[] = [];
   const blocks = raw.split(/^\[\[package\]\]/m).slice(1);
   for (const blk of blocks) {
     const name = /^name\s*=\s*"([^"]+)"/m.exec(blk)?.[1];
-    const ver = /^version\s*=\s*"([^"]+)"/m.exec(blk)?.[1];
-    const csum = /^checksum\s*=\s*"([0-9a-f]{64})"/m.exec(blk)?.[1];
-    if (!name || !ver) continue;
-    const sha = csum ?? machineSha256Hex(`cargo:${name}@${ver}`);
-    pkgs.push({ name, version: ver, sha256: sha, license: "MIT" });
+    const version = /^version\s*=\s*"([^"]+)"/m.exec(blk)?.[1];
+    const sha256 = /^checksum\s*=\s*"([0-9a-f]{64})"/m.exec(blk)?.[1] ?? "";
+    const local = !sha256 && !/^source\s*=/m.test(blk);
+    if (!name || !version || local) continue;
+    pkgs.push({
+      name,
+      version,
+      sha256,
+      license: NO_LICENSE,
+      hashes: sha256 ? [{ alg: "SHA-256", content: sha256 }] : [],
+    });
   }
   return pkgs;
 }
 
-function parsePackageLockJson(raw: string): readonly SbomPackage[] {
+function parsePackageLockJson(raw: string): readonly LockedPackage[] {
   try {
     const doc = JSON.parse(raw) as {
-      packages?: Record<string, { version?: string; integrity?: string; license?: string }>;
+      packages?: Record<
+        string,
+        { version?: string; integrity?: string; license?: string; link?: boolean }
+      >;
     };
-    const pkgs: SbomPackage[] = [];
+    const pkgs: LockedPackage[] = [];
     for (const [k, meta] of Object.entries(doc.packages ?? {})) {
-      if (!k || !meta.version) continue;
       const name = k.replace(/^.*node_modules\//, "");
-      if (!name) continue;
-      const sha = machineSha256Hex(`npm:${name}@${meta.version}:${meta.integrity ?? ""}`);
-      pkgs.push({ name, version: meta.version, sha256: sha, license: meta.license ?? "MIT" });
+      if (!name || !k.includes("node_modules/") || !meta.version || meta.link) continue;
+      const locked = fromIntegrity(name, meta.version, meta.integrity ?? "");
+      pkgs.push(meta.license ? { ...locked, license: meta.license } : locked);
     }
     return pkgs;
   } catch {
@@ -60,29 +92,23 @@ function parsePackageLockJson(raw: string): readonly SbomPackage[] {
   }
 }
 
-function parseBunLock(raw: string): readonly SbomPackage[] {
-  const pkgs: SbomPackage[] = [];
-  const entryRe = /"([^"@]+@[^"]+)"\s*:\s*\["([^"]+)"/g;
-  for (const m of raw.matchAll(entryRe)) {
-    const spec = m[2] ?? "";
+/** One line per package: `"key": ["name@version", "registry", {...}, "sha512-..."],`. */
+function parseBunLock(raw: string): readonly LockedPackage[] {
+  const pkgs: LockedPackage[] = [];
+  for (const m of raw.matchAll(/^\s*"[^"]+":\s*\["([^"]+)"(.*)\],?\s*$/gm)) {
+    const spec = m[1] ?? "";
     const at = spec.lastIndexOf("@");
-    if (at <= 0) continue;
-    const name = spec.slice(0, at);
-    const ver = spec.slice(at + 1);
-    if (!name || !ver) continue;
-    pkgs.push({
-      name,
-      version: ver,
-      sha256: machineSha256Hex(`bun:${name}@${ver}`),
-      license: "MIT",
-    });
+    const version = spec.slice(at + 1);
+    if (at <= 0 || !version || version.startsWith("workspace:")) continue;
+    const integrity = /"(sha\d+-[A-Za-z0-9+/=]+)"$/.exec(m[2] ?? "")?.[1] ?? "";
+    pkgs.push(fromIntegrity(spec.slice(0, at), version, integrity));
   }
   return pkgs;
 }
 
-function dedupePackages(pkgs: readonly SbomPackage[]): readonly SbomPackage[] {
+function dedupePackages(pkgs: readonly LockedPackage[]): readonly LockedPackage[] {
   const seen = new Set<string>();
-  const out: SbomPackage[] = [];
+  const out: LockedPackage[] = [];
   for (const p of pkgs) {
     const key = `${p.name}@${p.version}`;
     if (seen.has(key)) continue;
@@ -117,7 +143,7 @@ export function parseLockfileToCycloneDx(filePath: string, raw: string): ParsedL
       name: p.name,
       version: p.version,
       purl: `${purlPrefix}/${p.name}@${p.version}`,
-      hashes: [{ alg: "SHA-256", content: p.sha256 }],
+      hashes: p.hashes,
     });
   }
   return {

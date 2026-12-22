@@ -1,5 +1,6 @@
 import type { Durability, FenceToken, IdempotencyKey } from "../../shared/kernel/durability";
 import type { AdapterError, AgentRunner } from "../../shared/kernel/ports";
+import type { ReceiptKeyring } from "../../shared/kernel/receipt-seal";
 import type { Result } from "../../shared/kernel/result";
 import type { PipelineAcceptancePort } from "./acceptance-ports";
 import type { PipelineTemplate } from "./domain/pipeline-types";
@@ -245,11 +246,9 @@ export interface PipelineCostEntry {
 export interface PipelineCostRecorder {
   record(entry: PipelineCostEntry): Promise<void>;
 }
-
 export interface PipelinePreflightPort {
   check(projectRoot: string): Promise<Result<void, AdapterError>>;
 }
-
 export interface PipelineDeployRequest {
   readonly repoRoot: string;
   readonly branch: string;
@@ -286,9 +285,10 @@ export interface PipelinePorts {
   readonly preflight: PipelinePreflightPort;
   readonly intelligence?: PipelineIntelligencePort;
   readonly proof?: PipelineProofPort;
+  readonly receiptKeys?: ReceiptKeyring;
   /** PR steward reads and writes (ADR-0017); without them `steward` and `merge` fail closed. */
   readonly steward?: StewardPorts;
-  /** Optional post-merge deployment hook (`SHIPWRIGHT_DEPLOY_CMD`); without it `deploy` fails closed. */
+  /** `SHIPWRIGHT_DEPLOY_CMD`; without it `deploy` fails closed. */
   readonly deploy?: PipelineDeployPort;
   readonly sleep?: (ms: number) => Promise<void>;
   /** Daily budget; agent stages do not start once it is spent. */

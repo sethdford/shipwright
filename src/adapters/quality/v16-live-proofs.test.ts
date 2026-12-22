@@ -220,6 +220,48 @@ async function verifyIacAndMigrateRealFiles(
   ).toBe(2);
 }
 
+function writeComplianceEvidence(root: string): string {
+  const control = (framework: string, controlId: string) => {
+    const evidence = join(root, `${controlId}.txt`);
+    writeFileSync(evidence, `evidence for ${controlId}`);
+    return { framework, controlId, title: controlId, evidence };
+  };
+  const path = join(root, "evidence.json");
+  const arms = ["swe-holdout"];
+  writeFileSync(
+    path,
+    JSON.stringify({
+      organization: "acme",
+      releaseTag: "v1.0.0",
+      mlRelease: {
+        modelId: "router",
+        baselineArms: arms,
+        candidateArms: arms,
+        holdoutContaminationRate: 0,
+        pairedWins: 8,
+        pairedLosses: 0,
+        p99LatencyMs: 700,
+        maxP99LatencyMs: 1200,
+        costPer1kCents: 16,
+        maxCostPer1kCents: 25,
+      },
+      ledger: {
+        entries: [
+          { account: "cash", debitCents: 100, creditCents: 0 },
+          { account: "payable", debitCents: 0, creditCents: 100 },
+        ],
+        minAccountBalanceCents: 0,
+      },
+      controls: [
+        control("SOC2", "CC6.1"),
+        control("ISO27001", "A.8.25"),
+        control("HIPAA", "164.312b"),
+      ],
+    }),
+  );
+  return path;
+}
+
 async function verifySignedReceiptsOffline(
   runner: BunProcessRunner,
   env: ReturnType<typeof createTestEnv>,
@@ -261,11 +303,19 @@ async function verifySignedReceiptsOffline(
   const cmpBundle = await runCliJson(runner, env.home, env.stateDir, [
     "comply",
     "bundle",
+    "--evidence",
+    writeComplianceEvidence(env.root),
     "--out",
     bundlePath,
     "--json",
   ]);
   expect(cmpBundle.exitCode).toBe(0);
+  const withoutEvidence = await runCliJson(runner, env.home, env.stateDir, [
+    "comply",
+    "bundle",
+    "--json",
+  ]);
+  expect(withoutEvidence.exitCode).toBe(2);
   const cmpVerify = await runCliJson(runner, env.home, env.stateDir, [
     "comply",
     "verify",
@@ -372,7 +422,8 @@ describe("v16.0/v16.1 Universal Control Plane — non-mocked live E2E proofs (al
       expect(telemetry.iacPlansProved).toBe(1);
       expect(telemetry.supplyChainReleasesProved).toBe(1);
       expect(telemetry.migrationsProved).toBe(1);
-      expect(telemetry.complianceBundlesSigned).toBe(1);
+      // The demo runs on sample data, so it seals no bundle.
+      expect(telemetry.complianceBundlesSigned).toBeUndefined();
     } finally {
       testEnv.cleanup();
     }

@@ -43,7 +43,7 @@ export const supplyChainCommand: Command = {
   name: "supply-chain",
   aliases: [],
   summary:
-    "Zero-Trust Supply-Chain — SBOM/lockfile, ELF64 audit, hermetic sandbox & WOTS attestation",
+    "Zero-Trust Supply-Chain — SBOM/lockfile, ELF64 audit, hermetic sandbox & sealed receipt",
   usage:
     "shipwright supply-chain <verify --receipt file.json | attest [--out file.json] | demo> [--json]",
   run(args, ctx) {
@@ -66,9 +66,10 @@ export const migrateCommand: Command = {
 export const complyCommand: Command = {
   name: "comply",
   aliases: [],
-  summary: "AI/ML Model Ops Release Gate & WOTS-signed SOC 2 / ISO 27001 / HIPAA Compliance Bundle",
+  summary:
+    "Seal SOC 2 / ISO 27001 / HIPAA evidence files, an ML release gate and a ledger check into one bundle",
   usage:
-    "shipwright comply <verify --bundle file.json | bundle [--out file.json] | ml-gate | audit | demo> [--json]",
+    "shipwright comply <verify --bundle file.json | bundle --evidence evidence.json [--out file.json] | demo> [--json]",
   run(args, ctx) {
     return runComplyCommand(args, ctx.workspace(), ctx.io);
   },

@@ -6,6 +6,7 @@
  * handoffs offline, and rejects tampered or unverified upstreams fail-closed.
  */
 import type { WorkspaceStore } from "../../../shared/kernel/ports";
+import { checkReceiptSeal, withSealCheck } from "../../../shared/kernel/receipt-seal";
 import {
   buildFleetProofRegistry,
   createProofCarryingA2AHandoff,
@@ -51,6 +52,33 @@ function emitMeshFail(io: MeshCliIO, json: boolean, msg: string): number {
   return 2;
 }
 
+/** Seals a handoff file with this machine's receipt key, after checking that it is intact. */
+async function runSealHandoffFile(
+  filePath: string,
+  ws: WorkspaceStore,
+  json: boolean,
+  io: MeshCliIO,
+): Promise<number> {
+  const raw = await ws.readText(filePath).catch(() => null);
+  if (!raw || !ws.receiptKeys) {
+    return emitMeshFail(io, json, `mesh seal [FAIL]: cannot read or seal ${filePath}`);
+  }
+  try {
+    const { seal: _, ...handoff } = JSON.parse(raw) as ProofCarryingA2AHandoff;
+    const integrity = verifyProofCarryingA2AHandoff(handoff);
+    if (!integrity.verified) {
+      return emitMeshFail(io, json, `mesh seal [FAIL]: ${integrity.violations.join("; ")}`);
+    }
+    const seal = await ws.receiptKeys.seal("a2a-handoff", handoff.canonicalDigest);
+    await ws.writeText(filePath, `${JSON.stringify({ ...handoff, seal }, null, 2)}\n`);
+    const out = { schema: "a2a-handoff-seal-1", filePath, sealed: true, keyId: seal.keyId };
+    io.out(json ? JSON.stringify(out, null, 2) : `mesh seal [PASS]: ${filePath}`);
+    return 0;
+  } catch {
+    return emitMeshFail(io, json, "mesh seal [FAIL]: invalid JSON");
+  }
+}
+
 async function runVerifyHandoffFile(
   filePath: string,
   ws: WorkspaceStore,
@@ -61,12 +89,17 @@ async function runVerifyHandoffFile(
   if (!raw) return emitMeshFail(io, json, `mesh verify-handoff [FAIL]: cannot read ${filePath}`);
   try {
     const parsed = JSON.parse(raw) as ProofCarryingA2AHandoff;
-    const res = verifyProofCarryingA2AHandoff(parsed);
+    const integrity = verifyProofCarryingA2AHandoff(parsed);
+    const digest = integrity.verified ? parsed.canonicalDigest : "";
+    const res = withSealCheck(
+      integrity,
+      await checkReceiptSeal(ws.receiptKeys, "a2a-handoff", digest, parsed?.seal),
+    );
     if (res.verified) await bumpV17MeshTelemetry(ws);
     io.out(
       json
         ? JSON.stringify({ schema: "a2a-handoff-verify-1", filePath, ...res }, null, 2)
-        : `mesh verify-handoff [${res.verified ? "PASS" : "FAIL"}]: violations=${res.violations.length}`,
+        : `mesh verify-handoff [${res.verified ? "PASS" : "FAIL"}]: ${res.reason}`,
     );
     return res.verified ? 0 : 2;
   } catch {
@@ -147,6 +180,7 @@ async function runMeshDemo(
   const report = {
     schema: "federated-mesh-report-1",
     passed,
+    sampleData: true,
     verifiedRepos: cleanMesh.verifiedRepos,
     transitiveDependenciesChecked: cleanMesh.transitiveDependenciesChecked,
     unverifiedUpstreamBlocked: unverifiedCaught,
@@ -171,11 +205,12 @@ export async function runMeshCommand(
   const json = args.includes("--json");
   if (args.includes("--help") || args.includes("-h")) {
     io.out(
-      "Usage: shipwright mesh <verify-handoff --file handoff.json | handoff [--out file.json] | demo> [--json]",
+      "Usage: shipwright mesh <verify-handoff --file handoff.json | seal --file handoff.json | demo [--out file.json]> [--json]",
     );
     return 0;
   }
   const verifyFile = flagVal(args, "--file");
+  if (verifyFile && args[0] === "seal") return runSealHandoffFile(verifyFile, ws, json, io);
   if (verifyFile) return runVerifyHandoffFile(verifyFile, ws, json, io);
   return runMeshDemo(args, ws, json, io);
 }

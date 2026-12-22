@@ -12,13 +12,13 @@ Shipwright **v16.0 (`ADR-0041`)** turns Shipwright's machine-verified verificati
 | **1. Autonomous Ops & AIOps** | `shipwright ops demo --json` | `shipwright_ops_plan` | Z3 `QF_LIA` blast-radius, quorum, traffic-shift & hourly cost bounds + automatic inverse rollback | `OpsWriter` / `FencedOpsWriter` |
 | **2. Verified Data Pipelines** | `shipwright data demo --json` | `shipwright_data_verify` | Schema widening + Z3 `QF_LIA` column-level `PUBLIC < INTERNAL < PII < PCI` IFC + Shadow-Twin row/revenue drift | `DataWriter` / `FencedDataWriter` |
 | **3. IaC Policy & Cloud FinOps** | `shipwright iac demo --json` | `shipwright_iac_audit` | Z3 `QF_LIA` Terraform/K8s hardening (0 wildcard IAM, 0 public S3, 0 open DB ports, 0 privileged pods) + p99 FinOps right-sizing | Read-only prover |
-| **4. Zero-Trust Supply-Chain** | `shipwright supply-chain demo --json` | `shipwright_supply_chain_verify` | CycloneDX SBOM & lockfile pinning + live `binary-verifier-rs --audit` + `sandbox-rs --hermetic` + `WOTS-SHA256-w16` receipt | Offline PQ verifier |
+| **4. Zero-Trust Supply-Chain** | `shipwright supply-chain demo --json` | `shipwright_supply_chain_verify` | CycloneDX SBOM & lockfile pinning + live `binary-verifier-rs --audit` + `sandbox-rs --hermetic` + sealed receipt | Receipt verifier |
 | **5. Zero-Downtime DB Migrations** | `shipwright migrate demo --json` | `shipwright_migrate_verify` | Z3 `QF_LIA` expand-contract lock-safety & reversibility + live dual-version (N-1 / N+1) SQLite query verification | `MigrationWriter` / `FencedMigrationWriter` |
-| **6. MLOps & Regulated Compliance** | `shipwright comply demo --json` | `shipwright_comply_gate` | Honesty Lock ML gate (0 silent arm drops + exact sign-test) + Z3 double-entry conservation + `WOTS-SHA256-w16` SOC 2 / ISO 27001 / HIPAA bundle | Offline PQ verifier |
+| **6. MLOps & Regulated Compliance** | `shipwright comply demo --json` | `shipwright_comply_gate` | Honesty Lock ML gate (0 silent arm drops + exact sign-test) + Z3 double-entry conservation + sealed SOC 2 / ISO 27001 / HIPAA evidence bundle | Receipt verifier |
 
-## Production Real-File & Offline WOTS Verification (`v16.1`)
+## Production Real-File & Offline Receipt Verification (`v16.1`)
 
-Every Enterprise Pack operates directly on real manifests, SQL files, JSON specs, CLI flags, and offline post-quantum artifacts (exiting `0` on proof, `2` fail-closed on violation or tamper):
+Every Enterprise Pack operates directly on real manifests, SQL files, JSON specs, CLI flags, and sealed receipts (exiting `0` on proof, `2` fail-closed on violation or tamper):
 
 ```bash
 # Pack 1 — Verify a real alert or scaling target with Z3 + F10 fencing
@@ -32,16 +32,51 @@ shipwright data verify --file pipeline.json --json
 shipwright iac verify --file infra/main.tf --json
 shipwright iac verify --file k8s/deployment.yaml --json
 
-# Pack 4 — Sign a WOTS-SHA256-w16 release receipt & verify offline
-shipwright supply-chain attest --out release-receipt.json --json
+# Pack 4 — Seal a release receipt & verify offline. Without --advisories it says the CVE scan was not run
+shipwright supply-chain attest --lockfile bun.lock --release v1.2.0 --out release-receipt.json --json
 shipwright supply-chain verify --receipt release-receipt.json --json
 
 # Pack 5 — Verify a real SQL migration (-- DOWN split + Z3 expand-contract)
 shipwright migrate verify --file migrations/001_expand.sql --phase expand --json
 
-# Pack 6 — Sign a WOTS-SHA256-w16 SOC 2 / ISO 27001 / HIPAA bundle & verify offline
-shipwright comply bundle --out compliance-bundle.json --json
+# Pack 6 — Seal a bundle over your own SOC 2 / ISO 27001 / HIPAA evidence files & verify offline
+shipwright comply bundle --evidence evidence.json --out compliance-bundle.json --json
 shipwright comply verify --bundle compliance-bundle.json --json
+```
+
+`verify` accepts a receipt only if a key you trust sealed it: this machine's own, or a public key you put in `~/.shipwright/trusted-keys/` ([ADR-0044](https://github.com/sethdford/shipwright/blob/main/docs/adr/0044-trusted-receipt-seals.md)).
+
+The compliance evidence file names your evidence. Shipwright runs the ML gate and the ledger check, hashes each text file and seals the result. It does not judge whether a file satisfies its control.
+
+```json
+{
+  "organization": "acme",
+  "releaseTag": "v1.2.0",
+  "mlRelease": {
+    "modelId": "router-v2",
+    "baselineArms": ["swe-holdout"],
+    "candidateArms": ["swe-holdout"],
+    "holdoutContaminationRate": 0,
+    "pairedWins": 8,
+    "pairedLosses": 0,
+    "p99LatencyMs": 740,
+    "maxP99LatencyMs": 1200,
+    "costPer1kCents": 16,
+    "maxCostPer1kCents": 25
+  },
+  "ledger": {
+    "entries": [
+      { "account": "cash", "debitCents": 100, "creditCents": 0 },
+      { "account": "payable", "debitCents": 0, "creditCents": 100 }
+    ],
+    "minAccountBalanceCents": 0
+  },
+  "controls": [
+    { "framework": "SOC2", "controlId": "CC6.1", "title": "Access control", "evidence": "evidence/access-review.md" },
+    { "framework": "ISO27001", "controlId": "A.8.25", "title": "Secure development", "evidence": "evidence/sdlc.md" },
+    { "framework": "HIPAA", "controlId": "164.312(b)", "title": "Audit controls", "evidence": "evidence/audit-log.csv" }
+  ]
+}
 ```
 
 ## Try All 6 Packs Live (Zero API Keys)

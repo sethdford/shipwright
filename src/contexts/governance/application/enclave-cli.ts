@@ -6,6 +6,7 @@
  * (AMD SEV-SNP / Intel TDX / AWS Nitro / TPM 2.0) bound to WOTS-SHA256-w16 receipts.
  */
 import type { WorkspaceStore } from "../../../shared/kernel/ports";
+import { checkReceiptSeal, withSealCheck } from "../../../shared/kernel/receipt-seal";
 import { complianceSha256Hex } from "../domain/compliance-wots";
 import {
   createBoundEnclaveQuote,
@@ -113,6 +114,7 @@ const VALID_PLATFORMS: readonly EnclavePlatform[] = [
 ];
 const SHA_RE = /^(?!0{64}$)[0-9a-f]{64}$/;
 
+/** What to expect must come from the operator: a quote cannot vouch for itself. */
 function parseVerifyPolicy(
   args: readonly string[],
 ):
@@ -172,12 +174,15 @@ async function runVerifyQuoteFile(
   if (!raw) return emitVerifyError(io, json, `enclave verify-quote [FAIL]: cannot read ${file}`);
   try {
     const quote = JSON.parse(raw) as HardwareAttestationQuote;
-    const res = verifyBoundEnclaveQuote(quote, parsedPolicy.policy);
+    const integrity = verifyBoundEnclaveQuote(quote, parsedPolicy.policy);
+    const digest = integrity.verified ? quote.quoteDigest : "";
+    const seal = await checkReceiptSeal(ws.receiptKeys, "enclave-quote", digest, quote?.seal);
+    const res = { ...withSealCheck(integrity, seal), hardwareSignatureChecked: false };
     if (res.verified) await bumpV18EnclaveTelemetry(ws);
     io.out(
       json
         ? JSON.stringify({ schema: "enclave-verify-1", file, ...res }, null, 2)
-        : `enclave verify-quote [${res.verified ? "PASS" : "FAIL"}]: platform=${res.platform} violations=${res.violations.length}`,
+        : `enclave verify-quote [${res.verified ? "PASS" : "FAIL"}]: platform=${res.platform} ${res.reason} The hardware vendor signature is not checked.`,
     );
     return res.verified ? 0 : 2;
   } catch {

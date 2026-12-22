@@ -7,6 +7,7 @@
  * auditors WITHOUT disclosing confidential leaves (proprietary SBOM lists, raw
  * customer revenue figures, source diffs, or internal schemas).
  */
+import type { ReceiptSeal } from "../../../shared/kernel/receipt-seal";
 import { complianceSha256Hex, signDigestWots, type WotsSignatureBundle } from "./compliance-wots";
 
 export interface ZkClaimEntry {
@@ -40,6 +41,7 @@ export interface ZkDisclosureProof {
   readonly fiatShamirChallenge: string;
   readonly disclosures: readonly ZkDisclosedClaim[];
   readonly wotsSignature: WotsSignatureBundle;
+  readonly seal?: ReceiptSeal;
 }
 
 export const ZK_HASH_RE = /^(?!0{64}$)[0-9a-f]{64}$/;
@@ -117,6 +119,18 @@ export function computeRootSigningDigest(
   challenge: string,
 ): string {
   return complianceSha256Hex(JSON.stringify(["zk-root-v1", statementId, merkleRoot, challenge]));
+}
+
+/** What the seal signs: the signed root (statement, Merkle root, disclosures) plus the issue time. */
+export function disclosureSealDigest(p: ZkDisclosureProof): string {
+  const challenge = computeFiatShamirChallenge(
+    p.statementId,
+    p.merkleRoot,
+    p.totalLeaves,
+    p.disclosures,
+  );
+  const root = computeRootSigningDigest(p.statementId, p.merkleRoot, challenge);
+  return complianceSha256Hex(JSON.stringify(["zk-seal-v1", root, p.issuedAt]));
 }
 
 function selectDisclosures(

@@ -10,6 +10,7 @@
 import { describe, expect, test } from "bun:test";
 import { existsSync, readFileSync, writeFileSync } from "node:fs";
 import { join, resolve } from "node:path";
+import { rustupEnv } from "../../testing/rustup-env";
 import { createTestEnv } from "../../testing/test-env";
 import { BunProcessRunner } from "../process/bun-process-runner";
 
@@ -23,7 +24,15 @@ async function runCliJson(
   args: readonly string[],
 ): Promise<{ readonly exitCode: number; readonly data: Record<string, unknown> }> {
   const res = await runner.run({
-    argv: ["env", `HOME=${home}`, `SHIPWRIGHT_STATE_DIR=${stateDir}`, "bun", CLI_PATH, ...args],
+    argv: [
+      "env",
+      `HOME=${home}`,
+      ...(await rustupEnv(runner)),
+      `SHIPWRIGHT_STATE_DIR=${stateDir}`,
+      "bun",
+      CLI_PATH,
+      ...args,
+    ],
     cwd: REPO_ROOT,
     timeoutMs: 45_000,
   });
@@ -111,23 +120,14 @@ describe("Shipwright v18.0 Deep-Frontier Live E2E Proofs (Zero Mocks)", () => {
       expect(enc.data.rfc6962ConsistencyProved).toBe(true);
       expect(enc.data.splitViewHistoryRewriteRejected).toBe(true);
       expect(enc.data.debugEnclaveRejected).toBe(true);
-      // Fail-closed: verify-quote without --expected-measurement MUST fail
-      expect((await run(["enclave", "verify-quote", "--file", quotePath, "--json"])).exitCode).toBe(
-        2,
-      );
-      expect(
-        (
-          await run([
-            "enclave",
-            "verify-quote",
-            "--file",
-            quotePath,
-            "--expected-measurement",
-            String(enc.data.measurementSha256),
-            "--json",
-          ])
-        ).exitCode,
-      ).toBe(0);
+      const quote = JSON.parse(readFileSync(quotePath, "utf8")) as { measurementSha256: string };
+      const verifyQuote = ["enclave", "verify-quote", "--file", quotePath, "--json"];
+      expect((await run(verifyQuote)).exitCode).toBe(2);
+      verifyQuote.push("--expected-measurement", quote.measurementSha256);
+      // Even with the right measurement, an unsealed quote is intact but not trusted.
+      const quoteCheck = await run(verifyQuote);
+      expect(quoteCheck.exitCode).toBe(2);
+      expect(quoteCheck.data).toMatchObject({ intact: true, sealedByTrustedKey: false });
 
       // Pillar 4: Assume-Guarantee Compositional Multi-Service Verifier
       const comp = await run(["compose", "demo", "--json"]);
@@ -145,7 +145,10 @@ describe("Shipwright v18.0 Deep-Frontier Live E2E Proofs (Zero Mocks)", () => {
       const autoPath = join(testEnv.home, "autopilot-receipt.json");
       const auto = await run(["autopilot", "demo", "--out", autoPath, "--json"]);
       expect(auto.exitCode).toBe(0);
-      expect((await run(["autopilot", "verify", "--file", autoPath, "--json"])).exitCode).toBe(0);
+      // The demo runs on sample data, so its receipt is intact but not sealed.
+      const autoVerify = await run(["autopilot", "verify", "--file", autoPath, "--json"]);
+      expect(autoVerify.exitCode).toBe(2);
+      expect(autoVerify.data).toMatchObject({ intact: true, sealedByTrustedKey: false });
 
       // Telemetry persisted cleanly across all 6 counters
       const tel = JSON.parse(
@@ -153,7 +156,7 @@ describe("Shipwright v18.0 Deep-Frontier Live E2E Proofs (Zero Mocks)", () => {
       ) as Record<string, number>;
       expect(tel.inductiveProofsPassed).toBeGreaterThanOrEqual(1);
       expect(tel.zkCircuitsProved).toBeGreaterThanOrEqual(3);
-      expect(tel.enclaveLogsVerified).toBeGreaterThanOrEqual(2);
+      expect(tel.enclaveLogsVerified).toBeGreaterThanOrEqual(1);
       expect(tel.compositionsProved).toBeGreaterThanOrEqual(1);
       expect(tel.chaosInvariantsSynthesized).toBeGreaterThanOrEqual(4);
       expect(tel.autopilotLoopsProved).toBeGreaterThanOrEqual(1);

@@ -50,7 +50,7 @@ export {
   type ScoredCandidate,
   type TournamentReport,
 } from "./application/tournament";
-export { runTrust, type TrustIO } from "./application/trust";
+export { runTrust } from "./application/trust";
 export { runTwin, type TwinIO } from "./application/twin";
 export {
   runWorktreeAction,
@@ -165,7 +165,6 @@ export type {
   StageId,
   StageStatus,
 } from "./domain/pipeline-types";
-export * from "./domain/pq-attestation";
 export * from "./domain/probe-critic";
 export * from "./domain/progress";
 export * from "./domain/progressive-canary";

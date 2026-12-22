@@ -24,7 +24,7 @@ export const MCP_TOOLS_V17 = [
   {
     name: "shipwright_zk_prove",
     description:
-      "Generate and verify a Zero-Knowledge selective-disclosure Merkle + Fiat-Shamir + WOTS-SHA256-w16 audit proof.",
+      "Generate and verify a selective-disclosure Merkle audit proof over sample claims.",
     inputSchema: obj({ statementId: { type: "string" } }),
   },
   {

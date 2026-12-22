@@ -1,5 +1,6 @@
 import { describe, expect, it } from "bun:test";
 import type { WorkspaceStore } from "../../../shared/kernel/ports";
+import { memoryKeyring } from "../../../testing/memory-keyring";
 import { runDemo } from "./demo";
 
 function createDemoMockWorkspace(): WorkspaceStore {
@@ -9,6 +10,7 @@ function createDemoMockWorkspace(): WorkspaceStore {
     cwd: "/tmp/demo-cwd",
     packageRoot: "/pkg",
     env: {},
+    receiptKeys: memoryKeyring(),
     async readText(p) {
       return files.get(p) ?? null;
     },
