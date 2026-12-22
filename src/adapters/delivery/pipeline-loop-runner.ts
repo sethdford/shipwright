@@ -19,6 +19,39 @@ export function resolveLoopTimeoutMs(env: Readonly<Record<string, string | undef
   return Number.isFinite(raw) && raw >= 5_000 ? raw : DEFAULT_LOOP_TIMEOUT_MS;
 }
 
+/** Lines `sw loop` prints once it has decided how it ends; nothing after them needs the agent. */
+const LOOP_RESULT =
+  /✓ LOOP_COMPLETE accepted|✓ ALREADY_DONE accepted|✗ Circuit breaker tripped|Max iterations \(\d+\) reached|LOOP BUDGET_EXHAUSTED/;
+const LOOP_SUCCESS = /✓ LOOP_COMPLETE accepted|✓ ALREADY_DONE accepted/;
+
+/**
+ * Streams the loop's lines to stderr as they come (buffered, a long build showed nothing in the
+ * job log until it ended), and stops the loop if it is still alive `graceMs` after printing its
+ * result: in #4566 runs 4 and 5 it printed its result, then hung until the CI watchdog cancelled.
+ */
+export function watchForResult(graceMs: number) {
+  const controller = new AbortController();
+  let tail = "";
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  let stopped = false;
+  const onOutput = (chunk: string) => {
+    process.stderr.write(chunk);
+    if (timer) return;
+    tail = (tail + chunk).slice(-4000);
+    if (!LOOP_RESULT.test(tail)) return;
+    timer = setTimeout(() => {
+      stopped = true;
+      controller.abort();
+    }, graceMs);
+  };
+  return {
+    onOutput,
+    abort: controller.signal,
+    stopped: () => stopped,
+    dispose: () => clearTimeout(timer),
+  };
+}
+
 /** Invokes `sw loop` with `--repo <scratchDir>` and F9-scrubbed env for the pipeline build stage. */
 export class SubprocessPipelineLoopRunner implements PipelineLoopRunner {
   private readonly env: Readonly<Record<string, string>>;
@@ -28,6 +61,7 @@ export class SubprocessPipelineLoopRunner implements PipelineLoopRunner {
     private readonly runner: ProcessRunner,
     env: Readonly<Record<string, string | undefined>>,
     private readonly scriptDir?: string,
+    private readonly exitGraceMs = 120_000,
   ) {
     const clean = testEnv(env);
     if (scriptDir) {
@@ -84,11 +118,23 @@ export class SubprocessPipelineLoopRunner implements PipelineLoopRunner {
       req.maxMinutes && req.maxMinutes > 0
         ? Math.min(this.timeoutMs, req.maxMinutes * 60_000)
         : this.timeoutMs;
-    // Stream the loop's lines to stderr as they come: buffered, a long build showed nothing in
-    // the job log until it ended, and a watchdog cancel left no trace of what it did (#4566).
-    const onOutput = (chunk: string) => void process.stderr.write(chunk);
     const env = { ...this.env, SW_TG_LOCKED_TESTS: (req.lockedTests ?? []).join("\n") };
-    const r = await runOrFail(this.runner, { argv, cwd: req.repoDir, env, timeoutMs, onOutput });
+    const watch = watchForResult(this.exitGraceMs);
+    const r = await runOrFail(this.runner, {
+      argv,
+      cwd: req.repoDir,
+      env,
+      timeoutMs,
+      onOutput: watch.onOutput,
+      abort: watch.abort,
+    });
+    watch.dispose();
+    if (watch.stopped()) {
+      process.stderr.write(
+        `  ⚠ sw loop printed its result but had not exited ${Math.round(this.exitGraceMs / 1000)}s later; stopped it (#4566)\n`,
+      );
+      if (LOOP_SUCCESS.test(r.stdout)) return ok({ output: `${r.stdout}\n${r.stderr}`.trim() });
+    }
     if (r.exitCode !== 0 || r.timedOut) {
       const reason = r.timedOut
         ? `sw loop timed out after ${Math.round(timeoutMs / 1000)}s`
