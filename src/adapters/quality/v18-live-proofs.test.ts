@@ -10,6 +10,7 @@
 import { describe, expect, test } from "bun:test";
 import { existsSync, readFileSync, writeFileSync } from "node:fs";
 import { join, resolve } from "node:path";
+import { rustupEnv } from "../../testing/rustup-env";
 import { createTestEnv } from "../../testing/test-env";
 import { BunProcessRunner } from "../process/bun-process-runner";
 
@@ -23,7 +24,15 @@ async function runCliJson(
   args: readonly string[],
 ): Promise<{ readonly exitCode: number; readonly data: Record<string, unknown> }> {
   const res = await runner.run({
-    argv: ["env", `HOME=${home}`, `SHIPWRIGHT_STATE_DIR=${stateDir}`, "bun", CLI_PATH, ...args],
+    argv: [
+      "env",
+      `HOME=${home}`,
+      ...(await rustupEnv(runner)),
+      `SHIPWRIGHT_STATE_DIR=${stateDir}`,
+      "bun",
+      CLI_PATH,
+      ...args,
+    ],
     cwd: REPO_ROOT,
     timeoutMs: 45_000,
   });
