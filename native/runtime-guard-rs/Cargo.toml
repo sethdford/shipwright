@@ -1,0 +1,12 @@
+[package]
+name = "runtime-guard-rs"
+version = "0.1.0"
+edition = "2021"
+description = "Zero-crate Rust runtime binary & config attestation watchdog for Shipwright v17.0 (ADR-0042)"
+
+[dependencies]
+
+[profile.release]
+opt-level = 3
+lto = true
+strip = false
