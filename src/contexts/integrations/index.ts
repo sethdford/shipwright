@@ -43,7 +43,6 @@ export {
 export {
   analyzeWorkflowYaml,
   type CiSubcommand,
-  generatePipelineWorkflowYaml,
   injectCacheSteps,
   parseCiArgs,
   parseRemoteOwnerRepo,

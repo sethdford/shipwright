@@ -4,7 +4,6 @@ import type {
   DaemonCompletionRecord,
   DaemonJobRecord,
   HeartbeatRecord,
-  StatusEventRecord,
   TaskListRecord,
   TeamConfigRecord,
   TrackerConfigRecord,
@@ -96,33 +95,6 @@ export function readRemoteMachinesFile(
   const parsed = readJsonSafe(join(homeDir, ".shipwright", "machines.json"));
   if (!isRecord(parsed) || !Array.isArray(parsed.machines)) return [];
   return parsed.machines.filter(isRecord);
-}
-
-const RELEVANT_EVENTS = new Set([
-  "daemon.spawn",
-  "daemon.reap",
-  "stage.started",
-  "stage.completed",
-  "daemon.poll",
-]);
-
-export function readRecentEventsFile(homeDir: string): readonly StatusEventRecord[] {
-  const file = join(homeDir, ".shipwright", "events.jsonl");
-  if (!existsSync(file)) return [];
-  const lines = readFileSync(file, "utf8").split("\n").slice(-200);
-  const events: StatusEventRecord[] = [];
-  for (const line of lines) {
-    if (!line.trim()) continue;
-    try {
-      const obj = JSON.parse(line);
-      if (isRecord(obj) && typeof obj.type === "string" && RELEVANT_EVENTS.has(obj.type)) {
-        events.push(obj as unknown as StatusEventRecord);
-      }
-    } catch {
-      // Skip malformed line.
-    }
-  }
-  return events.slice(-8);
 }
 
 export function parseDaemonStatePayload(

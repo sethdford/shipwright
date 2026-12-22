@@ -1,4 +1,5 @@
 import { byCodeUnit } from "../../../shared/kernel/order";
+import type { RunEvent } from "../../../shared/kernel/run-history";
 
 /** Pure fleet DORA metrics computation for `shipwright fleet metrics`. */
 
@@ -21,45 +22,21 @@ export interface FleetMetricsReport {
   };
 }
 
-interface RawFleetEvent {
-  readonly repo?: string;
-  readonly type?: string;
-  readonly result?: string;
-  readonly ts_epoch?: number;
-}
-
-function parseEventsInPeriod(eventsJsonl: string, cutoffEpoch: number): RawFleetEvent[] {
-  const out: RawFleetEvent[] = [];
-  for (const line of eventsJsonl.split("\n")) {
-    const t = line.trim();
-    if (!t) continue;
-    try {
-      const ev = JSON.parse(t) as RawFleetEvent;
-      if (typeof ev.ts_epoch === "number" && ev.ts_epoch >= cutoffEpoch) out.push(ev);
-    } catch {
-      // skip malformed line
-    }
-  }
-  return out;
-}
-
 export function computeFleetMetrics(
-  eventsJsonl: string,
+  events: readonly RunEvent[],
   periodDays: number,
   nowEpoch: number,
 ): FleetMetricsReport | null {
-  const inPeriod = parseEventsInPeriod(eventsJsonl, nowEpoch - periodDays * 86_400);
+  const inPeriod = events.filter((ev) => ev.ts_epoch >= nowEpoch - periodDays * 86_400);
   if (inPeriod.length === 0) return null;
 
   const grouped = new Map<string, { completed: number; successes: number; failures: number }>();
-  for (const ev of inPeriod) {
-    const key = ev.repo?.trim() || "default";
+  for (const ev of inPeriod.filter((event) => event.type === "pipeline.completed")) {
+    const key = (typeof ev.repo === "string" && ev.repo.trim()) || "default";
     const cur = grouped.get(key) ?? { completed: 0, successes: 0, failures: 0 };
-    if (ev.type === "pipeline.completed") {
-      cur.completed++;
-      if (ev.result === "success") cur.successes++;
-      if (ev.result === "failure") cur.failures++;
-    }
+    cur.completed++;
+    if (ev.result === "success") cur.successes++;
+    if (ev.result === "failure") cur.failures++;
     grouped.set(key, cur);
   }
 

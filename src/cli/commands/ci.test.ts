@@ -8,7 +8,7 @@ function makeMockCiPort(): { port: CiWorkflowPort; files: Map<string, string>; e
   const files = new Map<string, string>([
     [
       ".claude/pipeline-artifacts/composed-pipeline.json",
-      JSON.stringify({ stages: [{ id: "build", enabled: true }] }),
+      JSON.stringify({ name: "composed", stages: [{ id: "build", enabled: true }] }),
     ],
     [
       ".github/workflows/test.yml",

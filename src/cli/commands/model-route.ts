@@ -11,6 +11,7 @@ import {
   selectCrossFamilyReviewer,
   selectModelForStage,
 } from "../../contexts/intelligence";
+import { asksForHelp } from "../asks-for-help";
 import type { Command, CommandContext } from "../command";
 
 const STAGES = new Set<PipelineStage>(["triage", "plan", "build", "test", "review", "redteam"]);
@@ -132,6 +133,10 @@ export const modelRouteCommand: Command = {
   ],
   subcommands: ["plan", "catalog", "cascade", "evolve"],
   async run(args, ctx) {
+    if (asksForHelp(args)) {
+      ctx.io.out(`Usage: ${this.usage}`);
+      return 0;
+    }
     const json = args.includes("--json");
     const sub = args.find((a) => !a.startsWith("-")) ?? "plan";
     if (sub === "catalog") return renderCatalog(ctx, json);

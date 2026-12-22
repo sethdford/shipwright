@@ -1,7 +1,6 @@
 import type { CiWorkflowPort } from "../ci-ports";
 import {
   analyzeWorkflowYaml,
-  generatePipelineWorkflowYaml,
   injectCacheSteps,
   parseCiArgs,
   parseRemoteOwnerRepo,
@@ -12,6 +11,7 @@ import {
   scanWorkflowSecrets,
   validateWorkflowYaml,
 } from "../domain/ci";
+import { generatePipelineWorkflowYaml } from "../domain/ci-workflow";
 
 export interface CiRunOutcome {
   readonly exitCode: number;
@@ -32,17 +32,25 @@ async function handleGenerate(
   port: CiWorkflowPort,
   configPath: string,
   workflowName: string,
+  version: string,
 ): Promise<CiRunOutcome> {
   const cfg = await port.readFile(configPath);
   if (!cfg.ok) return failOut(`Pipeline config not found: ${configPath}`);
   const outPath = `.github/workflows/${workflowName}.yml`;
-  const { yaml, stageCount } = generatePipelineWorkflowYaml(cfg.value, workflowName);
+  const tpl = await port.readTemplate("ci/pipeline.yml");
+  if (!tpl.ok) return failOut("Workflow template not found: templates/ci/pipeline.yml");
+  const workflow = { workflowName, version, template: tpl.value };
+  const made = generatePipelineWorkflowYaml(cfg.value, workflow);
+  if (!made) return failOut(`${configPath} is not a pipeline template with a name and stages`);
+  const { yaml, stageCount } = made;
   const w = await port.writeFile(outPath, yaml);
   if (!w.ok) return failOut(w.error.message);
   await port.recordEvent("ci_workflow_generated", { workflow: workflowName, stages: stageCount });
   return okOut([
     "▸ Generating GitHub Actions workflow from pipeline config",
     `✓ Generated workflow: ${outPath}`,
+    "  Add CLAUDE_CODE_OAUTH_TOKEN or ANTHROPIC_API_KEY to the repository's secrets, commit the file,",
+    "  and label an issue `shipwright`.",
   ]);
 }
 
@@ -194,7 +202,8 @@ export async function runCi(
   const cmd = parseCiArgs(args);
   if (cmd.kind === "help") return okOut([renderCiHelp()]);
   if (cmd.kind === "version") return okOut([`shipwright ci v${version}`]);
-  if (cmd.kind === "generate") return handleGenerate(port, cmd.configPath, cmd.workflowName);
+  if (cmd.kind === "generate")
+    return handleGenerate(port, cmd.configPath, cmd.workflowName, version);
   if (cmd.kind === "matrix") return handleMatrix(port, cmd.outputPath);
   if (cmd.kind === "cache") return handleCache(port, cmd.workflowPath);
   if (cmd.kind === "analyze") return handleAnalyze(port, cmd.workflowPath);

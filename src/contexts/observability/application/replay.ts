@@ -1,22 +1,17 @@
 import type { WorkspaceStore } from "../../../shared/kernel/ports";
+import type { RunEvent } from "../../../shared/kernel/run-history";
+import { type RunSummary, summarizeRuns } from "../../../shared/kernel/run-summary";
+import {
+  renderComparison,
+  renderNarrative,
+  renderRunExport,
+  renderRunList,
+  renderRunShow,
+} from "../domain/replay-render";
 
 export interface ReplayIO {
   out(line: string): void;
   err(line: string): void;
-}
-
-interface ReplayEvent {
-  type?: string;
-  ts?: string;
-  issue?: number | string;
-  pipeline?: string;
-  model?: string;
-  goal?: string;
-  stage?: string;
-  duration_s?: number;
-  result?: string;
-  input_tokens?: number;
-  output_tokens?: number;
 }
 
 const HELP_TEXT = [
@@ -34,93 +29,63 @@ const HELP_TEXT = [
   "  help                     Show this help message",
 ].join("\n");
 
-async function readEvents(ws: WorkspaceStore): Promise<ReplayEvent[]> {
-  const raw = await ws.readText(`${ws.home}/.shipwright/events.jsonl`);
-  if (!raw?.trim()) return [];
-  const out: ReplayEvent[] = [];
-  for (const line of raw.trim().split("\n")) {
-    try {
-      out.push(JSON.parse(line) as ReplayEvent);
-    } catch {
-      /* ignore malformed line */
-    }
-  }
-  return out;
+/** The newest run of an issue, with its events. */
+interface IssueRun {
+  readonly run: RunSummary;
+  readonly events: readonly RunEvent[];
 }
 
-function eventsForIssue(events: readonly ReplayEvent[], issue: string): ReplayEvent[] {
-  return events.filter((e) => String(e.issue ?? "") === issue);
-}
-
-function renderShow(issue: string, list: readonly ReplayEvent[], io: ReplayIO): number {
-  const started = list.find((e) => e.type === "pipeline.started");
-  const stages = list.filter((e) => e.type === "stage.completed");
-  const done = list.find((e) => e.type === "pipeline.completed");
-  io.out(`Pipeline Replay — Issue #${issue}`);
-  io.out(
-    `Pipeline Type: ${started?.pipeline ?? "standard"}  Model: ${started?.model ?? "default"}`,
+function newestRun(events: readonly RunEvent[], issue: string): IssueRun | null {
+  const run = summarizeRuns(events).findLast((candidate) => candidate.issue === issue);
+  if (!run) return null;
+  const own = events.filter((e) =>
+    e.run_id ? e.run_id === run.id : String(e.issue ?? "") === issue && e.ts >= run.startedAt,
   );
-  if (started?.goal) io.out(`Goal: ${started.goal}`);
-  io.out("Stages:");
-  for (const s of stages) {
-    io.out(`  - ${s.stage ?? "stage"}: ${s.result ?? "ok"} (${s.duration_s ?? 0}s)`);
+  return { run, events: own };
+}
+
+async function showDiff(issue: string, ws: WorkspaceStore, io: ReplayIO): Promise<number> {
+  const res = await ws.run(["git", "log", `--grep=#${issue}\\b`, "-E", "-p", "--stat"]);
+  if (res.exitCode !== 0 || !res.stdout.trim()) {
+    io.err(`No commit in this repository names issue #${issue}`);
+    return 1;
   }
-  if (done) io.out(`Result: ${done.result ?? "unknown"} (${done.duration_s ?? 0}s)`);
+  io.out(res.stdout.trimEnd());
   return 0;
 }
 
-function renderExport(issue: string, list: readonly ReplayEvent[], io: ReplayIO): number {
-  const stages = list.filter((e) => e.type === "stage.completed");
-  io.out(`# Pipeline Report — Issue #${issue}`);
-  io.out("");
-  io.out("| Stage | Result | Duration (s) |");
-  io.out("|---|---|---|");
-  for (const s of stages) {
-    io.out(`| ${s.stage ?? "stage"} | ${s.result ?? "ok"} | ${s.duration_s ?? 0} |`);
-  }
-  io.out("");
-  io.out("## Events");
-  io.out("```json");
-  io.out(JSON.stringify(list, null, 2));
-  io.out("```");
-  return 0;
-}
+const RENDERERS: Readonly<Record<string, (found: IssueRun) => string>> = {
+  show: ({ run, events }) => renderRunShow(run, events),
+  export: ({ run, events }) => renderRunExport(run, events),
+  narrative: ({ run }) => renderNarrative(run),
+};
 
-function handleIssueSubcmd(
+async function handleIssueCommand(
   cmd: string,
   args: readonly string[],
-  events: readonly ReplayEvent[],
+  ws: WorkspaceStore,
   io: ReplayIO,
-): number {
-  const issue = args[1];
-  if (!issue) {
+): Promise<number> {
+  const count = cmd === "compare" ? 2 : 1;
+  const issues = args.slice(1, 1 + count).map((arg) => arg.replace(/^#/, ""));
+  if (issues.length < count) {
     io.err(`Usage: shipwright replay ${cmd} <issue>${cmd === "compare" ? " <issue2>" : ""}`);
     return 1;
   }
-  if (cmd === "compare") {
-    if (!args[2]) {
-      io.err("Usage: shipwright replay compare <issue1> <issue2>");
+  const events = await ws.runEvents();
+  const found: IssueRun[] = [];
+  for (const issue of issues) {
+    const run = newestRun(events, issue);
+    if (!run) {
+      io.err(`No pipeline run found for issue #${issue}`);
       return 1;
     }
-    io.out(`Comparing #${issue} vs #${args[2]}`);
-    return 0;
+    found.push(run);
   }
-  const list = eventsForIssue(events, issue);
-  if (list.length === 0) {
-    io.err(`No pipeline run found for issue #${issue}`);
-    return 1;
-  }
-  if (cmd === "show") return renderShow(issue, list, io);
-  if (cmd === "export") return renderExport(issue, list, io);
-  if (cmd === "narrative") {
-    const stages = list.filter((e) => e.type === "stage.completed");
-    const done = list.find((e) => e.type === "pipeline.completed");
-    io.out(
-      `Pipeline processed issue #${issue} across ${stages.length} stages with result ${done?.result ?? "in-progress"}.`,
-    );
-    return 0;
-  }
-  io.out(`Diff summary for issue #${issue} (${list.length} events)`);
+  const [first, second] = found;
+  if (cmd === "diff") return showDiff(issues[0] ?? "", ws, io);
+  if (first && second) io.out(renderComparison(first.run, second.run));
+  else if (first) io.out(RENDERERS[cmd]?.(first) ?? "");
   return 0;
 }
 
@@ -134,28 +99,13 @@ export async function runReplay(
     io.out(HELP_TEXT);
     return 0;
   }
-  const events = await readEvents(ws);
   if (cmd === "list") {
-    const runs = events.filter((e) => e.type === "pipeline.started");
-    if (runs.length === 0) {
-      io.out("No pipeline runs recorded.");
-      return 0;
-    }
-    io.out("Pipeline runs:");
-    for (const r of runs) {
-      io.out(`  #${r.issue ?? "?"}  ${r.pipeline ?? "standard"}  ${r.ts ?? ""}  ${r.goal ?? ""}`);
-    }
+    io.out(renderRunList(summarizeRuns(await ws.runEvents())));
     return 0;
   }
-  if (
-    cmd === "show" ||
-    cmd === "narrative" ||
-    cmd === "diff" ||
-    cmd === "export" ||
-    cmd === "compare"
-  ) {
-    return handleIssueSubcmd(cmd, args, events, io);
+  if (cmd in RENDERERS || cmd === "diff" || cmd === "compare") {
+    return handleIssueCommand(cmd, args, ws, io);
   }
-  io.err(`Unknown subcommand: ${cmd}`);
+  io.err(`Unknown command: ${cmd}`);
   return 1;
 }

@@ -65,61 +65,6 @@ export interface WorkflowAnalysis {
   readonly hasTimeouts: boolean;
 }
 
-function extractEnabledStageIds(pipelineConfigJson: string): string[] {
-  try {
-    const parsed = JSON.parse(pipelineConfigJson) as {
-      stages?: readonly { readonly id?: string; readonly enabled?: boolean }[];
-    };
-    const ids: string[] = [];
-    for (const s of parsed.stages ?? []) {
-      if (s.enabled === true && typeof s.id === "string" && s.id.trim().length > 0) {
-        ids.push(s.id.trim());
-      }
-    }
-    return ids;
-  } catch {
-    return [];
-  }
-}
-
-export function generatePipelineWorkflowYaml(
-  pipelineConfigJson: string,
-  workflowName: string,
-): { readonly yaml: string; readonly stageCount: number } {
-  const first = workflowName.charAt(0);
-  const title = first ? `${first.toUpperCase()}${workflowName.slice(1)}` : "Shipwright";
-  const stages = extractEnabledStageIds(pipelineConfigJson);
-  const header = [
-    `name: ${title}`,
-    "",
-    "on:",
-    "  push:",
-    "    branches: [main]",
-    "  pull_request:",
-    "    branches: [main]",
-    "",
-    "env:",
-    `  SHIPWRIGHT_PIPELINE: ${workflowName}`,
-    "",
-    "jobs:",
-  ];
-  const jobs = stages.flatMap((stageId) => [
-    `  ${stageId}:`,
-    "    runs-on: ubuntu-latest",
-    "    needs: []",
-    "    if: success()",
-    "    steps:",
-    "      - uses: actions/checkout@v4",
-    "      - name: Install dependencies",
-    "        run: |",
-    "          sudo apt-get update",
-    "          sudo apt-get install -y jq tmux",
-    `      - name: Run ${stageId} stage`,
-    `        run: shipwright pipeline run --stage ${stageId}`,
-  ]);
-  return { yaml: `${[...header, ...jobs].join("\n")}\n`, stageCount: stages.length };
-}
-
 export function injectCacheSteps(workflowYaml: string, cacheStepsYaml: string): string {
   let inserted = false;
   const out: string[] = [];

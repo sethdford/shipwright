@@ -2,19 +2,10 @@
  * End-to-end traceability domain (`shipwright trace`: Issue -> Commit -> PR -> Deploy).
  * Pure domain (F1): no I/O or Node/Bun built-ins.
  */
+import { endsRun, type RunEvent } from "../../../shared/kernel/run-history";
+import { type RunSummary, summarizeRuns } from "../../../shared/kernel/run-summary";
 
-export interface TraceEventRecord {
-  readonly ts?: string;
-  readonly type?: string;
-  readonly issue?: number | string;
-  readonly job_id?: string;
-  readonly stage?: string;
-  readonly status?: string;
-  readonly duration_seconds?: number;
-  readonly duration_secs?: number;
-  readonly commit?: string;
-  readonly pr?: number | string;
-}
+export type TraceEventRecord = RunEvent;
 
 export interface TraceIssueMeta {
   readonly number: string;
@@ -40,14 +31,7 @@ export interface TraceBundle {
   readonly deployments: readonly TraceEventRecord[];
 }
 
-export interface TraceRunSummary {
-  readonly issue: string;
-  readonly jobId: string;
-  readonly status: string;
-  readonly lastStage: string;
-  readonly durationSecs: number;
-  readonly lastTs: string;
-}
+export type TraceRunSummary = RunSummary;
 
 export function renderTraceHelp(): string {
   return [
@@ -65,33 +49,33 @@ export function renderTraceHelp(): string {
   ].join("\n");
 }
 
-function nextStatus(ev: TraceEventRecord, prev: TraceRunSummary | undefined) {
-  if (ev.type === "pipeline_complete" || ev.type === "pipeline.completed") return "completed";
-  if (ev.type === "pipeline_failed") return "failed";
-  return prev?.status ?? "running";
-}
-
+/** Every run that belongs to an issue, newest first. */
 export function summarizeTraceRuns(
   events: readonly TraceEventRecord[],
 ): readonly TraceRunSummary[] {
-  const byKey = new Map<string, TraceRunSummary>();
-  for (const ev of events) {
-    if (ev.issue === undefined || ev.issue === null) continue;
-    const issue = String(ev.issue);
-    const jobId = ev.job_id ?? `issue-${issue}`;
-    const prev = byKey.get(jobId);
-    const dur = ev.duration_secs ?? ev.duration_seconds ?? prev?.durationSecs ?? 0;
-    const status = ev.status ?? nextStatus(ev, prev);
-    byKey.set(jobId, {
-      issue,
-      jobId,
-      status,
-      lastStage: ev.stage ?? prev?.lastStage ?? "intake",
-      durationSecs: dur,
-      lastTs: ev.ts ?? prev?.lastTs ?? "",
-    });
-  }
-  return [...byKey.values()].sort((a, b) => b.lastTs.localeCompare(a.lastTs));
+  return summarizeRuns(events)
+    .filter((run) => run.issue !== undefined)
+    .reverse();
+}
+
+/** The pull requests that GitHub knows, and those that only the run history names. */
+export function linkedPullRequests(
+  fromGithub: readonly TracePrMeta[],
+  events: readonly TraceEventRecord[],
+): readonly TracePrMeta[] {
+  const known = new Set(fromGithub.map((pr) => pr.url));
+  const merged = new Set(
+    summarizeRuns(events)
+      .filter((run) => run.merged)
+      .map((run) => run.prUrl),
+  );
+  const urls = new Set(events.map((e) => e.pr_url).filter((url) => url && !known.has(url)));
+  const fromRuns = [...urls].map((url) => ({
+    number: Number(url?.split("/").at(-1)),
+    url,
+    state: merged.has(url) ? "MERGED" : "OPEN",
+  }));
+  return [...fromGithub, ...fromRuns];
 }
 
 export function filterEventsForIssue(
@@ -100,6 +84,13 @@ export function filterEventsForIssue(
 ): readonly TraceEventRecord[] {
   const clean = issueNumber.replace(/^#/, "");
   return events.filter((e) => String(e.issue ?? "").replace(/^#/, "") === clean);
+}
+
+function renderTraceEvent(ev: TraceEventRecord): string {
+  const dur = ev.duration_s ?? ev.duration_seconds ?? ev.duration_secs;
+  const took = dur === undefined ? "" : ` (${dur}s)`;
+  const result = endsRun(ev) && ev.result ? ` result=${ev.result}` : "";
+  return `  - ${ev.ts} ${ev.type} stage=${ev.stage ?? "-"}${result}${took}`;
 }
 
 export function renderTraceShow(bundle: TraceBundle): string {
@@ -117,9 +108,7 @@ export function renderTraceShow(bundle: TraceBundle): string {
     lines.push("  No pipeline events recorded.");
   } else {
     for (const ev of bundle.events) {
-      const dur = ev.duration_seconds ?? ev.duration_secs;
-      const took = dur !== undefined ? ` (${dur}s)` : "";
-      lines.push(`  - ${ev.ts ?? ""} ${ev.type ?? "event"} stage=${ev.stage ?? "-"}${took}`);
+      lines.push(renderTraceEvent(ev));
     }
   }
   lines.push("", "PULL REQUEST");
@@ -149,7 +138,7 @@ export function renderTraceList(runs: readonly TraceRunSummary[]): string {
   }
   for (const r of runs) {
     lines.push(
-      `  #${r.issue.padEnd(6)} ${r.jobId.padEnd(14)} ${r.status.padEnd(10)} stage=${r.lastStage} (${r.durationSecs}s)`,
+      `  #${(r.issue ?? "").padEnd(6)} ${r.id.padEnd(22)} ${r.status.padEnd(8)} stage=${r.lastStage ?? "-"} (${r.durationS}s)`,
     );
   }
   return lines.join("\n");

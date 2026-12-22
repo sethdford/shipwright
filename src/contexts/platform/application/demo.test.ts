@@ -11,6 +11,7 @@ function createDemoMockWorkspace(): WorkspaceStore {
     packageRoot: "/pkg",
     env: {},
     receiptKeys: memoryKeyring(),
+    runEvents: async () => [],
     async readText(p) {
       return files.get(p) ?? null;
     },

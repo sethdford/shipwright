@@ -17,7 +17,11 @@ export const missionControlCommand: Command = {
     retry: "Use `shipwright pipeline resume`, which continues from the last finished stage.",
   },
   run(args, ctx) {
-    return runMissionControl(args, ctx.workspace(), {
+    const sources = {
+      runEvents: () => ctx.workspace().runEvents(),
+      readDaemonState: () => ctx.observability().status.readDaemonState(),
+    };
+    return runMissionControl(args, sources, {
       out: (line) => ctx.io.out(`${line}\n`),
       err: (line) => ctx.io.err(`${line}\n`),
     });
