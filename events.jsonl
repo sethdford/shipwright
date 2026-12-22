@@ -7267,3 +7267,5 @@
 {"ts":"2026-12-22T21:36:54Z","ts_epoch":1797975414,"type":"acceptance.locked","issue":9205,"attempt":1}
 {"ts":"2026-12-22T21:53:59Z","ts_epoch":1797976439,"type":"acceptance.passed","issue":9205}
 {"ts":"2026-12-22T22:00:39Z","ts_epoch":1797976839,"type":"acceptance.passed","issue":9205}
+{"ts":"2026-12-22T22:09:17Z","ts_epoch":1797977357,"type":"acceptance.locked","issue":9205,"attempt":2}
+{"ts":"2026-12-22T22:20:20Z","ts_epoch":1797978020,"type":"acceptance.passed","issue":9205}
