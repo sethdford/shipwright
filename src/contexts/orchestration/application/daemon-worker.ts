@@ -1,4 +1,4 @@
-import { type FenceToken, idempotencyKey } from "../../../shared/kernel/durability";
+import type { FenceToken } from "../../../shared/kernel/durability";
 import type { Attempt } from "../../learning";
 import type { DaemonPorts, SpawnedJob } from "../daemon-ports";
 import type { DaemonConfig } from "../domain/daemon-config";
@@ -18,10 +18,16 @@ import {
   sortByPriority,
   type TemplateWeight,
 } from "../domain/daemon-triage";
+import { fixLoopAllows } from "../domain/flow";
+import { dispatchKey, escalateFailure } from "./daemon-escalate";
 import { appendDaemonEvent, DAEMON_ISSUE_POOL } from "./daemon-journal";
 import { checkDispatchGates } from "./gates";
 
-export const WORKER_LEASE_MS = 120_000;
+const MIN_LEASE_MS = 120_000;
+
+/** Heartbeats come once per poll, so the lease must outlive several polls or it is lost mid-run. */
+export const workerLeaseMs = (config: DaemonConfig): number =>
+  Math.max(MIN_LEASE_MS, config.pollInterval * 3000);
 
 export interface ActiveWorker {
   readonly fence: FenceToken;
@@ -171,14 +177,15 @@ async function spawnAndTrack(
   if (!noGithub) {
     await ports.githubWriter.updateIssueLabels(
       fence,
-      idempotencyKey("daemon-start", String(item.issue), String(item.retryAttempt)),
+      dispatchKey("daemon-start", { fence, ...item }),
       item.issue,
       { add: ["in-progress"] },
     );
   }
   const spawned = await ports.workers.spawnPipeline(buildSpawnSpec(item, config));
   if (!spawned.ok) {
-    await ports.durability.queue.complete(fence, "failed");
+    const why = `could not start the pipeline: ${spawned.error.message}`;
+    await escalateFailure(ports, config, { fence, ...item }, "spawn", why, noGithub);
     return false;
   }
   const nowIso = new Date(ports.now()).toISOString();
@@ -192,6 +199,25 @@ async function spawnAndTrack(
   await appendDaemonEvent(ports.durability, "daemon.spawn", nowIso, data);
   state.active.set(item.issue, { fence, job: spawned.value, ...item });
   return true;
+}
+
+/**
+ * Whether the pipeline an earlier daemon started for this issue is still alive. A daemon that died
+ * leaves its lease to expire, and a second pipeline would work in the same worktree. Only trusted
+ * up to `health.hardLimitS`, because the system reuses process ids.
+ */
+async function hasLiveOrphan(
+  ports: DaemonPorts,
+  config: DaemonConfig,
+  issue: number,
+): Promise<boolean> {
+  const journal = await ports.durability.journal.read(`issue-${issue}`);
+  const last = journal.ok
+    ? journal.value.filter((e) => e.type === "daemon.spawn" || e.type === "daemon.reap").at(-1)
+    : undefined;
+  if (last?.type !== "daemon.spawn" || typeof last.data.pid !== "number") return false;
+  const ageMs = ports.now() - Date.parse(last.at);
+  return ageMs < config.health.hardLimitS * 1000 && ports.runtime.isPidAlive(last.data.pid);
 }
 
 /** Enforces global dispatch gates before claiming from `WorkQueue`, labels fenced, and spawns pipeline. */
@@ -209,7 +235,7 @@ export async function claimAndDispatchOne(
   const claimed = await ports.durability.queue.claim(
     DAEMON_ISSUE_POOL,
     opts.workerId,
-    WORKER_LEASE_MS,
+    workerLeaseMs(config),
     { maxActive: state.effectiveParallel },
   );
   if (!claimed.ok || !claimed.value) return false;
@@ -219,15 +245,13 @@ export async function claimAndDispatchOne(
     await ports.durability.queue.complete(fence, "failed");
     return false;
   }
-  if (item.retryAttempt > 0) {
-    const retryGates = await checkDispatchGates(ports.safety, {
-      github: !opts.noGithub,
-      retry: item.retryAttempt,
-    });
-    if (!retryGates.allowed) {
-      await ports.durability.queue.complete(fence, "failed");
-      return false;
-    }
+  // The gates above ran for retry 0; only the retry cap depends on the item. Past it is final.
+  if (!fixLoopAllows(item.retryAttempt)) {
+    const why = `retry ${item.retryAttempt} is over the retry cap`;
+    await escalateFailure(ports, config, { fence, ...item }, "retry_cap", why, opts.noGithub);
+    return false;
   }
+  // The lease stays held, so the issue is looked at again when it expires.
+  if (await hasLiveOrphan(ports, config, item.issue)) return false;
   return spawnAndTrack(ports, config, state, fence, item, opts.noGithub);
 }
