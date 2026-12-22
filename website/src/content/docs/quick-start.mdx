@@ -1,6 +1,6 @@
 ---
 title: Quick Start
-description: Install Shipwright v16.1.0, run the live checks with no API key, and start your first pipeline.
+description: Install Shipwright v17.0.0, run the live checks with no API key, and start your first pipeline.
 ---
 
 import { Tabs, TabItem, Steps } from "@astrojs/starlight/components";
@@ -21,7 +21,7 @@ import { Tabs, TabItem, Steps } from "@astrojs/starlight/components";
 <Tabs>
   <TabItem label="From source">
     ```bash
-    git clone --branch v16.1.0 https://github.com/sethdford/shipwright.git
+    git clone --branch v17.0.0 https://github.com/sethdford/shipwright.git
     cd shipwright
     bun install && bun run dashboard:build && bun link
     ```
@@ -29,7 +29,7 @@ import { Tabs, TabItem, Steps } from "@astrojs/starlight/components";
   <TabItem label="Bun (CLI only)">
     ```bash
     # No dashboard UI in this install
-    bun add -g github:sethdford/shipwright#v16.1.0
+    bun add -g github:sethdford/shipwright#v17.0.0
     ```
   </TabItem>
 </Tabs>
@@ -38,7 +38,7 @@ Install from GitHub for now. The npm package `shipwright-cli` is still 3.3.0 and
 
 ## See It Work Without an API Key
 
-The demo runs 34 checks with no API key. Most of them need only Bun and Z3. Six test the v14 machine-level tools and also need Rust and Lean 4, on Linux. A missing tool shows as a failed check, and the demo then ends with "VERIFICATION FAILED":
+The demo runs 39 checks with no API key. Most of them need only Bun and Z3. A few test machine-level tools and also need Rust and Lean 4, on Linux. A missing tool shows as a failed check, and the demo then ends with "VERIFICATION FAILED":
 
 ```bash
 shipwright demo

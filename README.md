@@ -12,16 +12,17 @@
 <p align="center">
   <a href="https://github.com/sethdford/shipwright/actions/workflows/ts-check.yml"><img src="https://github.com/sethdford/shipwright/actions/workflows/ts-check.yml/badge.svg" alt="TypeScript Check"></a>
   <a href="https://github.com/sethdford/shipwright/actions/workflows/m3-postgres-e2e.yml"><img src="https://github.com/sethdford/shipwright/actions/workflows/m3-postgres-e2e.yml/badge.svg" alt="M3 Postgres E2E"></a>
-  <img src="https://img.shields.io/badge/version-16.1.0-00d4ff?style=flat-square" alt="v16.1.0">
+  <img src="https://img.shields.io/badge/version-17.0.0-00d4ff?style=flat-square" alt="v17.0.0">
   <img src="https://img.shields.io/badge/runtime-100%25_Zero--Bash_TypeScript-00d4ff?style=flat-square" alt="100% Zero-Bash TypeScript">
-  <img src="https://img.shields.io/badge/enterprise_packs-6_Verified_Domains-4ade80?style=flat-square" alt="6 Verified Enterprise Domains">
-  <img src="https://img.shields.io/badge/TCB-Lean_4.37.1_%E2%86%94_4_Zero--Crate_Rust_Binaries-4ade80?style=flat-square" alt="Lean 4 <-> 4 Zero-Crate Rust Binaries">
-  <img src="https://img.shields.io/badge/interop-27_MCP_Tools_%2B_A2A_v1.0-8b5cf6?style=flat-square" alt="27 MCP Tools + A2A v1.0">
+  <img src="https://img.shields.io/badge/enterprise_packs-6_Verified_Domains_%2B_v17_Mesh-4ade80?style=flat-square" alt="6 Verified Enterprise Domains + v17 Mesh">
+  <img src="https://img.shields.io/badge/TCB-Lean_4.37.1_%E2%86%94_5_Zero--Crate_Rust_Binaries-4ade80?style=flat-square" alt="Lean 4 <-> 5 Zero-Crate Rust Binaries">
+  <img src="https://img.shields.io/badge/interop-32_MCP_Tools_%2B_A2A_v1.0-8b5cf6?style=flat-square" alt="32 MCP Tools + A2A v1.0">
   <img src="https://img.shields.io/badge/license-MIT-green?style=flat-square" alt="MIT License">
 </p>
 
 <p align="center">
   <a href="https://sethdford.github.io/shipwright/">Documentation</a> ·
+  <a href="https://sethdford.github.io/shipwright/guides/v17-distributed-zk-runtime-mesh/">v17.0 Distributed BMC, ZK &amp; Mesh</a> ·
   <a href="https://sethdford.github.io/shipwright/guides/v16-universal-control-plane/">v16.0 Universal Control Plane (6 Packs)</a> ·
   <a href="https://sethdford.github.io/shipwright/guides/v14-v15-machine-verified-tcb/">v14/v15 Machine-Verified TCB</a> ·
   <a href="https://sethdford.github.io/shipwright/guides/v7-zero-human-review/">v7.0 Zero-Human-Review</a> ·

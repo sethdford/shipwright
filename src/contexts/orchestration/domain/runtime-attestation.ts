@@ -86,19 +86,18 @@ export function compileDriftRollbackSmt(
   const affected = Math.max(0, Math.trunc(affectedReplicas));
   const minQ = Math.max(1, Math.trunc(baseline.minQuorumReplicas));
   const maxPct = Math.max(1, Math.trunc(baseline.maxBlastRadiusPct));
+  const maxAffectedScaled = total * maxPct;
   return [
     "(set-logic QF_LIA)",
     "(declare-const total Int)",
     "(declare-const affected Int)",
     "(declare-const remaining Int)",
     "(declare-const min_quorum Int)",
-    "(declare-const max_blast_pct Int)",
     `(assert (= total ${total}))`,
     `(assert (= affected ${affected}))`,
     "(assert (= remaining (- total affected)))",
     `(assert (= min_quorum ${minQ}))`,
-    `(assert (= max_blast_pct ${maxPct}))`,
-    "(assert (not (and (>= remaining min_quorum) (<= (* affected 100) (* total max_blast_pct)))))",
+    `(assert (not (and (>= remaining min_quorum) (<= (* affected 100) ${maxAffectedScaled}))))`,
     "(check-sat)",
     "",
   ].join("\n");

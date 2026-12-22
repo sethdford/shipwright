@@ -121,6 +121,7 @@ import { trustCommand } from "./trust";
 import { twinCommand } from "./twin";
 import { upgradeCommand } from "./upgrade";
 import { v16EnterpriseCommands } from "./v16-enterprise";
+import { v17FrontierCommands } from "./v17-frontier";
 import { verifyCommand } from "./verify";
 import { vitalsCommand } from "./vitals";
 import { webhookCommand } from "./webhook";
@@ -255,6 +256,7 @@ export const commands: readonly Command[] = [
   ledgerCommand,
   rulesCommand,
   ...v16EnterpriseCommands,
+  ...v17FrontierCommands,
 ];
 
 export function findCommand(

@@ -5,7 +5,7 @@
 # ╚═══════════════════════════════════════════════════════════════════════════╝
 set -euo pipefail
 
-VERSION="16.1.0"
+VERSION="17.0.0"
 
 # Resolve symlinks (required for npm global install where bin/ symlinks to node_modules/)
 SOURCE="${BASH_SOURCE[0]}"
@@ -467,8 +467,8 @@ main() {
         harness) run_ts harness "$@" ;;
         capabilities|caps) run_ts capabilities "$@" ;;
         progress) run_ts progress "$@" ;; ledger) run_ts ledger "$@" ;; rules) run_ts rules "$@" ;;
-        ops) run_ts ops "$@" ;; data) run_ts data "$@" ;; iac) run_ts iac "$@" ;;
-        supply-chain) run_ts supply-chain "$@" ;; migrate) run_ts migrate "$@" ;; comply) run_ts comply "$@" ;;
+        ops) run_ts ops "$@" ;; data) run_ts data "$@" ;; iac) run_ts iac "$@" ;; supply-chain) run_ts supply-chain "$@" ;; migrate) run_ts migrate "$@" ;; comply) run_ts comply "$@" ;;
+        protocol) run_ts protocol "$@" ;; zk) run_ts zk "$@" ;; runtime) run_ts runtime "$@" ;; contract) run_ts contract "$@" ;; mesh) run_ts mesh "$@" ;;
         *) error "Unknown command: ${cmd}"; echo ""; show_help; exit 1 ;;
     esac
 }

@@ -359,13 +359,80 @@ function createDemoMockWorkspace(): WorkspaceStore {
           timedOut: false,
         };
       }
+      if (cmd === "protocol") {
+        return {
+          exitCode: 0,
+          stdout: JSON.stringify({
+            passed: true,
+            horizonSteps: 6,
+            fencedLeaseProved: true,
+            splitBrainCounterexampleCaught: true,
+            distributedSagaProved: true,
+          }),
+          stderr: "",
+          timedOut: false,
+        };
+      }
+      if (cmd === "zk") {
+        return {
+          exitCode: 0,
+          stdout: JSON.stringify({
+            passed: true,
+            disclosedCount: 6,
+            redactedLeafCount: 3,
+            zeroConfidentialLeak: true,
+            tamperRejected: true,
+          }),
+          stderr: "",
+          timedOut: false,
+        };
+      }
+      if (cmd === "runtime") {
+        return {
+          exitCode: 0,
+          stdout: JSON.stringify({
+            passed: true,
+            rustGuardProved: true,
+            driftDetectedCount: 3,
+            z3RollbackQuorumProved: true,
+          }),
+          stderr: "",
+          timedOut: false,
+        };
+      }
+      if (cmd === "contract") {
+        return {
+          exitCode: 0,
+          stdout: JSON.stringify({
+            passed: true,
+            safeEvolutionProved: true,
+            breakingChangeCaught: true,
+          }),
+          stderr: "",
+          timedOut: false,
+        };
+      }
+      if (cmd === "mesh") {
+        return {
+          exitCode: 0,
+          stdout: JSON.stringify({
+            passed: true,
+            verifiedRepos: 3,
+            transitiveDependenciesChecked: 3,
+            a2aHandoffVerified: true,
+            tamperRejected: true,
+          }),
+          stderr: "",
+          timedOut: false,
+        };
+      }
       return { exitCode: 1, stdout: "", stderr: "unexpected", timedOut: false };
     },
   };
 }
 
 describe("runDemo", () => {
-  it("runs all 34 v16.0 verification stages and emits valid JSON report", async () => {
+  it("runs all 39 v17.0 verification stages and emits valid JSON report", async () => {
     const out: string[] = [];
     const code = await runDemo(["--json"], createDemoMockWorkspace(), {
       out: (t) => out.push(t),
@@ -378,7 +445,7 @@ describe("runDemo", () => {
       totalCount: number;
     };
     expect(parsed.passed).toBe(true);
-    expect(parsed.passedCount).toBe(34);
-    expect(parsed.totalCount).toBe(34);
+    expect(parsed.passedCount).toBe(39);
+    expect(parsed.totalCount).toBe(39);
   });
 });

@@ -7,6 +7,21 @@ Versioning follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ---
 
+## [17.0.0] — 2026-12-22
+
+Shipwright **17.0.0 (`ADR-0042`)** expands Shipwright into **multi-step distributed protocol verification, zero-knowledge compliance proofs, continuous post-deploy runtime attestation, real enterprise format connectors, formal API/Protobuf Liskov subtyping, and federated multi-repo proof meshes**:
+
+### Six v17.0 Frontier Pillars (`ADR-0042`)
+- **Pillar 1 — Bounded Temporal & Distributed Protocol Prover (`shipwright protocol`, [#9157](https://github.com/sethdford/shipwright/pull/9157)):** pure F1 `k`-step Z3 `QF_LIA` Bounded Model Checker (`protocol-bmc.ts`) proving Shipwright's own F10 lease split-brain impossibility and distributed saga invariants with concrete step-by-step counterexample traces.
+- **Pillar 2 — Zero-Knowledge Selective-Disclosure Audit Proofs (`shipwright zk`, [#9157](https://github.com/sethdford/shipwright/pull/9157)):** salted SHA-256 Merkle commitment tree + Fiat-Shamir challenge + 67-chain `WOTS-SHA256-w16` root signature proving compliance claims offline with zero confidential secret leakage.
+- **Pillar 3 — Continuous Runtime Attestation & Drift-to-Rollback (`shipwright runtime`, [#9157](https://github.com/sethdford/shipwright/pull/9157)):** zero-crate Rust TCB binary #5 (`native/runtime-guard-rs`) verifying live binary/config SHA-256 & Linux posture, paired with Z3 `QF_LIA` rollback quorum proofs and F10-fenced quarantine.
+- **Pillar 4 — Real Live Enterprise Connectors ([#9158](https://github.com/sethdford/shipwright/pull/9158)):** native `terraform show -json` & `kubectl get -o json` snapshot parsing in `shipwright iac`, `Cargo.lock`/`package-lock.json`/`bun.lock` → CycloneDX 1.6 SBOMs (`--lockfile` / `--sbom-out`) in `shipwright supply-chain`, and Prometheus Alertmanager / PagerDuty v3 webhook ingestion in `shipwright ops`.
+- **Pillar 5 — Formal API / Wire-Protocol & Liskov Compatibility Prover (`shipwright contract`, [#9158](https://github.com/sethdford/shipwright/pull/9158)):** OpenAPI, JSON Schema & Protobuf (`.proto`) parser + Z3 `QF_LIA` precondition-weakening / postcondition-strengthening subtyping prover blocking breaking wire changes before merge.
+- **Pillar 6 — Federated Multi-Repo Proof Mesh & Proof-Carrying A2A (`shipwright mesh`, [#9158](https://github.com/sethdford/shipwright/pull/9158)):** Merkle-chained Fleet Proof Registry with transitive cross-repo verification and WOTS-signed Proof-Carrying A2A v1.0 task handoffs.
+- **Unified Control Plane Integration:** **32 governed MCP tools** under TAP Reference Monitor, **39-stage** zero-API-key `shipwright demo`, Control Plane Studio `GET /api/frontier/v17` + UI card, non-mocked `v17-live-proofs.test.ts`, `ADR-0042`, Starlight guide, and clean-room `pack:verify`.
+
+---
+
 ## [16.1.0] — 2026-12-22
 
 Shipwright **16.1.0** upgrades all **6 Enterprise Domain Packs (`ADR-0041`)** from demo-only verification to **production real-file & real-flag CLI execution** plus **offline post-quantum WOTS receipt/bundle verification**, and resolves the two Ubuntu/CI packaging regressions caught on `v16.0.0`:
