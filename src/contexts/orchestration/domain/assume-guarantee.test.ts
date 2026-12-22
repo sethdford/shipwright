@@ -1,10 +1,10 @@
 import { describe, expect, test } from "bun:test";
+import { analyzeCompositionTopology } from "./assume-guarantee";
 import {
   AUTH_DOWNGRADE_TOPOLOGY,
-  analyzeCompositionTopology,
   RETRY_STORM_TOPOLOGY,
   SAFE_PAYMENT_TOPOLOGY,
-} from "./assume-guarantee";
+} from "./sample-topologies";
 
 describe("assume-guarantee (v18.0 Pillar 4 — Compositional Multi-Service Verifier)", () => {
   test("proves safe payment mesh DAG satisfies SLO, auth, capacity, and retry cap", () => {
@@ -26,5 +26,19 @@ describe("assume-guarantee (v18.0 Pillar 4 — Compositional Multi-Service Verif
     const auth = analyzeCompositionTopology(AUTH_DOWNGRADE_TOPOLOGY);
     expect(auth.edgeViolations.length).toBe(1);
     expect(auth.edgeViolations[0]).toContain("Auth downgrade");
+  });
+
+  test("an empty topology, or one with a missing number, does not satisfy the contract", () => {
+    const empty = { ...SAFE_PAYMENT_TOPOLOGY, services: [], edges: [] };
+    expect(analyzeCompositionTopology(empty).edgeViolations).toContain("Topology has no services.");
+    const [first, ...rest] = SAFE_PAYMENT_TOPOLOGY.services;
+    if (!first) throw new Error("fixture has no services");
+    const { authLevel: _, ...guarantees } = first.guarantees;
+    const broken = { ...first, guarantees: guarantees as typeof first.guarantees };
+    const res = analyzeCompositionTopology({
+      ...SAFE_PAYMENT_TOPOLOGY,
+      services: [broken, ...rest],
+    });
+    expect(res.edgeViolations.join()).toContain("is missing a number");
   });
 });

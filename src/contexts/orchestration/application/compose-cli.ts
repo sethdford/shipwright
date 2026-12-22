@@ -6,13 +6,12 @@
  */
 import type { WorkspaceStore } from "../../../shared/kernel/ports";
 import { refuseWithoutInput } from "../../../shared/kernel/sample-data";
+import { analyzeCompositionTopology, type CompositionTopology } from "../domain/assume-guarantee";
 import {
   AUTH_DOWNGRADE_TOPOLOGY,
-  analyzeCompositionTopology,
-  type CompositionTopology,
   RETRY_STORM_TOPOLOGY,
   SAFE_PAYMENT_TOPOLOGY,
-} from "../domain/assume-guarantee";
+} from "../domain/sample-topologies";
 
 export interface ComposeCliIO {
   out(line: string): void;

@@ -104,6 +104,14 @@ Manage GitHub OAuth & multi-user authentication credentials
 shipwright auth <login|logout|status|users|switch|token|user|help> [args]
 ```
 
+## `autopilot`
+
+Closed-Loop Proof-Carrying Autopilot — shadow DB + runtime-guard-rs + Z3 F10 rollback + RFC 6962 + zk-prover-rs
+
+```text
+shipwright autopilot <run [--out receipt.json] | verify --file receipt.json | demo> [--json]
+```
+
 ## `bench`
 
 Head-to-head benchmark: Shipwright vs bare Claude Code and other agents, graded by hidden tests
@@ -255,6 +263,14 @@ Generate release notes and recommend semantic version bumps
 shipwright changelog <generate|preview|version|migrate|formats|help>
 ```
 
+## `chaos`
+
+Adversarial Chaos-to-Invariant Synthesizer — ddmin trace shrinking & Z3 regression guard proofs
+
+```text
+shipwright chaos <run [--scenario id] | demo> [--json]
+```
+
 ## `checkpoint`
 
 Save and restore mid-stage pipeline checkpoints & Claude resume context
@@ -293,6 +309,14 @@ Seal SOC 2 / ISO 27001 / HIPAA evidence files, an ML release gate and a ledger c
 
 ```text
 shipwright comply <verify --bundle file.json | bundle --evidence evidence.json [--out file.json] | demo> [--json]
+```
+
+## `compose`
+
+Assume-Guarantee Compositional Multi-Service Verifier — Z3 QF_LIA SLO, auth & retry-storm proofs
+
+```text
+shipwright compose <verify --file topology.json | demo> [--json]
 ```
 
 ## `connect`
@@ -501,6 +525,14 @@ METRICS REFERENCE
   Change Failure Rate — % of deployments requiring hotfix (lower is better)
   MTTR                — Hours to restore after failure (lower is better)
   Rework Rate         — % of runs requiring self-heal rework (lower is better)
+```
+
+## `enclave`
+
+RFC 6962 Transparency Log & Hardware Attestation Quote Verifier (SEV-SNP / TDX / Nitro / TPM2)
+
+```text
+shipwright enclave <verify-quote --file quote.json --measurement sha256 | demo [--out quote.json]> [--json]
 ```
 
 ## `env`
@@ -962,7 +994,7 @@ shipwright loop <goal> [--max-iterations N] [--test-cmd CMD] [--resume]
 
 ## `mcp-server`
 
-Expose 32 governed Shipwright DDD verification, planning, enterprise, and frontier tools over MCP
+Expose 36 governed Shipwright DDD verification, planning, enterprise, and frontier tools over MCP
 
 ```text
 shipwright mcp-server [--list] [--describe] [--once '<json-rpc>']

@@ -49,6 +49,7 @@ import {
   stageV16SupplyChain,
 } from "./demo-v16-stages";
 import { collectV17Stages } from "./demo-v17-stages";
+import { collectV18Stages } from "./demo-v18-stages";
 
 export interface DemoIO {
   out(text: string): void;
@@ -236,6 +237,7 @@ async function collectV14AndV16Stages(ws: WorkspaceStore): Promise<readonly Demo
     await stageV16Migrate(ws, resolveCliArgv),
     await stageV16Comply(ws, resolveCliArgv),
     ...(await collectV17Stages(ws, resolveCliArgv)),
+    ...(await collectV18Stages(ws, resolveCliArgv)),
   ];
 }
 

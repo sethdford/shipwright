@@ -76,6 +76,28 @@ function detectCycleAndTopo(
   return { acyclic: order.length === names.length, order };
 }
 
+/** A topology with nothing in it, or with missing numbers, must not satisfy its own contract. */
+function checkShape(topology: CompositionTopology): string[] {
+  const violations: string[] = [];
+  if (topology.services.length === 0) violations.push("Topology has no services.");
+  const names = new Set(topology.services.map((s) => sanitizeSym(s.name)));
+  if (names.size !== topology.services.length) violations.push("Service names are not unique.");
+  const ok = (n: unknown) => typeof n === "number" && Number.isFinite(n) && n >= 0;
+  if (![topology.endToEndSloMs, topology.maxRetryStormProduct].every(ok)) {
+    violations.push("endToEndSloMs and maxRetryStormProduct must be numbers.");
+  }
+  for (const s of topology.services) {
+    const { maxInboundRps, minAuthLevel } = s.assumes;
+    const { maxLatencyMs, retryMultiplier, maxOutboundRps, authLevel } = s.guarantees;
+    const all = [maxInboundRps, minAuthLevel, maxLatencyMs, retryMultiplier, maxOutboundRps];
+    if (![...all, authLevel].every(ok)) violations.push(`Service ${s.name} is missing a number.`);
+  }
+  for (const e of topology.edges) {
+    if (!ok(e.callAmplification)) violations.push(`Edge ${e.from}->${e.to} is missing a number.`);
+  }
+  return violations;
+}
+
 function checkEdges(
   byName: ReadonlyMap<string, ServiceContract>,
   edges: readonly ServiceEdge[],
@@ -134,6 +156,7 @@ function emitEdgeConstraints(
   acyclic: boolean,
 ): string[] {
   const edgeChecks: string[] = [acyclic ? "true" : "false"];
+  const preds = new Map<string, string[]>();
   for (const e of topology.edges) {
     const src = byName.get(e.from);
     const dst = byName.get(e.to);
@@ -141,10 +164,17 @@ function emitEdgeConstraints(
       edgeChecks.push("false");
       continue;
     }
-    lines.push(`(assert (>= arr_${sanitizeSym(e.to)} fin_${sanitizeSym(e.from)}))`);
+    const u = sanitizeSym(e.from);
+    const v = sanitizeSym(e.to);
+    lines.push(`(assert (>= arr_${v} fin_${u}))`);
+    preds.set(v, [...(preds.get(v) ?? []), u]);
     const offered = src.guarantees.maxOutboundRps * e.callAmplification;
     edgeChecks.push(`(>= ${src.guarantees.authLevel} ${dst.assumes.minAuthLevel})`);
     edgeChecks.push(`(<= ${offered} ${dst.assumes.maxInboundRps})`);
+  }
+  for (const [v, us] of preds) {
+    const eqs = us.map((u) => `(= arr_${v} fin_${u})`).join(" ");
+    lines.push(us.length === 1 ? `(assert ${eqs})` : `(assert (or ${eqs}))`);
   }
   return edgeChecks;
 }
@@ -161,7 +191,7 @@ export function compileAssumeGuaranteeSmt2(
   const byName = new Map(topology.services.map((s) => [s.name, s]));
   const lines: string[] = [
     `(set-logic QF_LIA)`,
-    `; Shipwright v18.0 Assume-Guarantee Topology: ${topology.name}`,
+    `; Shipwright v18.0 Assume-Guarantee Topology: ${sanitizeSym(topology.name)}`,
   ];
   const incoming = new Set(topology.edges.map((e) => e.to));
   for (const s of topology.services) {
@@ -197,7 +227,7 @@ export function analyzeCompositionTopology(topology: CompositionTopology): Compo
     topology.services.map((s) => s.name),
     adj,
   );
-  const edgeViolations = checkEdges(byName, topology.edges);
+  const edgeViolations = [...checkShape(topology), ...checkEdges(byName, topology.edges)];
   const { worstCaseLatencyMs, maxRetryProduct } = acyclic
     ? computePathBounds(order, byName, adj)
     : { worstCaseLatencyMs: Number.MAX_SAFE_INTEGER, maxRetryProduct: Number.MAX_SAFE_INTEGER };
@@ -213,82 +243,3 @@ export function analyzeCompositionTopology(topology: CompositionTopology): Compo
     smt2,
   };
 }
-
-export const SAFE_PAYMENT_TOPOLOGY: CompositionTopology = {
-  name: "safe-payment-mesh",
-  endToEndSloMs: 250,
-  maxRetryStormProduct: 8,
-  services: [
-    {
-      name: "api_gateway",
-      assumes: { maxInboundRps: 2000, minAuthLevel: 1 },
-      guarantees: { maxLatencyMs: 30, retryMultiplier: 2, maxOutboundRps: 500, authLevel: 3 },
-    },
-    {
-      name: "auth_service",
-      assumes: { maxInboundRps: 1000, minAuthLevel: 2 },
-      guarantees: { maxLatencyMs: 40, retryMultiplier: 2, maxOutboundRps: 500, authLevel: 3 },
-    },
-    {
-      name: "ledger_service",
-      assumes: { maxInboundRps: 1200, minAuthLevel: 3 },
-      guarantees: { maxLatencyMs: 80, retryMultiplier: 2, maxOutboundRps: 400, authLevel: 3 },
-    },
-    {
-      name: "settlement_worker",
-      assumes: { maxInboundRps: 800, minAuthLevel: 3 },
-      guarantees: { maxLatencyMs: 60, retryMultiplier: 1, maxOutboundRps: 200, authLevel: 3 },
-    },
-  ],
-  edges: [
-    { from: "api_gateway", to: "auth_service", callAmplification: 1 },
-    { from: "auth_service", to: "ledger_service", callAmplification: 2 },
-    { from: "ledger_service", to: "settlement_worker", callAmplification: 1 },
-  ],
-};
-
-export const RETRY_STORM_TOPOLOGY: CompositionTopology = {
-  name: "retry-storm-mesh",
-  endToEndSloMs: 250,
-  maxRetryStormProduct: 8,
-  services: [
-    {
-      name: "edge_proxy",
-      assumes: { maxInboundRps: 1000, minAuthLevel: 1 },
-      guarantees: { maxLatencyMs: 20, retryMultiplier: 3, maxOutboundRps: 300, authLevel: 3 },
-    },
-    {
-      name: "order_orchestrator",
-      assumes: { maxInboundRps: 1000, minAuthLevel: 2 },
-      guarantees: { maxLatencyMs: 40, retryMultiplier: 3, maxOutboundRps: 300, authLevel: 3 },
-    },
-    {
-      name: "billing_ledger",
-      assumes: { maxInboundRps: 1000, minAuthLevel: 3 },
-      guarantees: { maxLatencyMs: 50, retryMultiplier: 3, maxOutboundRps: 300, authLevel: 3 },
-    },
-  ],
-  edges: [
-    { from: "edge_proxy", to: "order_orchestrator", callAmplification: 1 },
-    { from: "order_orchestrator", to: "billing_ledger", callAmplification: 1 },
-  ],
-};
-
-export const AUTH_DOWNGRADE_TOPOLOGY: CompositionTopology = {
-  name: "auth-downgrade-mesh",
-  endToEndSloMs: 200,
-  maxRetryStormProduct: 4,
-  services: [
-    {
-      name: "public_webhook",
-      assumes: { maxInboundRps: 500, minAuthLevel: 0 },
-      guarantees: { maxLatencyMs: 20, retryMultiplier: 1, maxOutboundRps: 100, authLevel: 1 },
-    },
-    {
-      name: "secret_vault",
-      assumes: { maxInboundRps: 500, minAuthLevel: 3 },
-      guarantees: { maxLatencyMs: 25, retryMultiplier: 1, maxOutboundRps: 50, authLevel: 3 },
-    },
-  ],
-  edges: [{ from: "public_webhook", to: "secret_vault", callAmplification: 1 }],
-};

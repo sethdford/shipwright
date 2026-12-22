@@ -5,6 +5,7 @@
 
 import { MCP_TOOLS_V16 } from "./mcp-tools-v16";
 import { MCP_TOOLS_V17 } from "./mcp-tools-v17";
+import { MCP_TOOLS_V18 } from "./mcp-tools-v18";
 
 export interface McpToolSpec {
   readonly name: string;
@@ -230,4 +231,5 @@ export const SHIPWRIGHT_MCP_TOOLS: readonly McpToolSpec[] = [
   },
   ...MCP_TOOLS_V16,
   ...MCP_TOOLS_V17,
+  ...MCP_TOOLS_V18,
 ];

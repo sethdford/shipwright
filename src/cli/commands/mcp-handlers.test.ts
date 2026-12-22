@@ -1,9 +1,12 @@
 import { describe, expect, test } from "bun:test";
+import { type AutopilotReceipt, createAutopilotReceipt } from "../../contexts/delivery";
+import { complianceSha256Hex, createBoundEnclaveQuote } from "../../contexts/governance";
 import {
   buildFleetProofRegistry,
   handleShipwrightMcpRequest,
   SHIPWRIGHT_MCP_TOOLS,
 } from "../../contexts/integrations";
+import { SAFE_PAYMENT_TOPOLOGY } from "../../contexts/orchestration";
 import { listCapabilities } from "../../contexts/platform";
 import { createReferencePccBundle } from "../../contexts/quality";
 import { buildShipwrightMcpHandlers } from "./mcp-handlers";
@@ -25,7 +28,37 @@ const RUNS_WITHOUT_INPUT = new Set([
   "shipwright_fuzz_selftest",
   "shipwright_guard_synthesize",
   "shipwright_campaign_plan",
+  // Runs built-in scenarios only, and says so.
+  "shipwright_chaos_synthesize",
 ]);
+
+const QUOTE = createBoundEnclaveQuote({
+  platform: "amd-sev-snp",
+  measurementSha256: "a".repeat(64),
+  tcbVersion: 4,
+  debugDisabled: true,
+  nonce: "n",
+  boundReceiptDigest: "b".repeat(64),
+  seed: "test",
+});
+const AUTOPILOT_RECEIPT: AutopilotReceipt = createAutopilotReceipt(
+  {
+    runId: "r1",
+    service: "checkout-api",
+    logOldRoot: "a".repeat(64),
+    logNewRoot: "b".repeat(64),
+    stages: {
+      shadowDbReplayProved: true,
+      runtimeDriftCaught: true,
+      z3RollbackSafe: true,
+      fencedRollbackApplied: true,
+      staleFenceRejected: true,
+      transparencyConsistencyProved: true,
+      zkCircuitConservationProved: true,
+    },
+  },
+  complianceSha256Hex,
+);
 
 const ARGS_BY_TOOL: Record<string, Record<string, unknown>> = {
   shipwright_capabilities_list: { domain: "quality" },
@@ -154,6 +187,9 @@ const ARGS_BY_TOOL: Record<string, Record<string, unknown>> = {
     dependencies: { "a/b": [] },
     targetRepo: "a/b",
   },
+  shipwright_enclave_verify: { quote: QUOTE, measurement: "a".repeat(64) },
+  shipwright_compose_verify: { topology: SAFE_PAYMENT_TOPOLOGY },
+  shipwright_autopilot_verify: { receipt: AUTOPILOT_RECEIPT },
 };
 
 async function callTool(name: string, args: Record<string, unknown>) {
@@ -167,10 +203,10 @@ async function callTool(name: string, args: Record<string, unknown>) {
   return res.result as { isError: boolean; structuredContent: unknown };
 }
 
-describe("32-tool Shipwright DDD, Enterprise & v17 Frontier MCP server", () => {
-  test("exposes 32 tools, 1-to-1 with capability catalog and handler registry", () => {
+describe("36-tool Shipwright DDD, Enterprise & v18 Frontier MCP server", () => {
+  test("exposes 36 tools, 1-to-1 with capability catalog and handler registry", () => {
     const handlers = buildShipwrightMcpHandlers();
-    expect(SHIPWRIGHT_MCP_TOOLS).toHaveLength(32);
+    expect(SHIPWRIGHT_MCP_TOOLS).toHaveLength(36);
     const catalogMcp = new Set(listCapabilities({ mcpOnly: true }).map((c) => c.mcpTool));
     for (const tool of SHIPWRIGHT_MCP_TOOLS) {
       expect(typeof handlers[tool.name]).toBe("function");
@@ -208,5 +244,18 @@ describe("32-tool Shipwright DDD, Enterprise & v17 Frontier MCP server", () => {
     const claims = [{ key: "revenue", value: "48920000", confidential: true }];
     const args = { statementId: "s", claims, discloseKeys: ["revenue"] };
     expect((await callTool("shipwright_zk_prove", args)).isError).toBe(true);
+  });
+
+  test("an edited quote, receipt or topology fails and is never called trusted", async () => {
+    const wrongMeasurement = { quote: QUOTE, measurement: "c".repeat(64) };
+    const edited = { receipt: { ...AUTOPILOT_RECEIPT, service: "other" } };
+    const untrusted = { intact: false, sealedByTrustedKey: false };
+    const enclave = await callTool("shipwright_enclave_verify", wrongMeasurement);
+    expect(enclave.structuredContent).toMatchObject(untrusted);
+    const autopilot = await callTool("shipwright_autopilot_verify", edited);
+    expect(autopilot.structuredContent).toMatchObject(untrusted);
+    const slow = { topology: { ...SAFE_PAYMENT_TOPOLOGY, endToEndSloMs: 1 } };
+    const compose = await callTool("shipwright_compose_verify", slow);
+    expect(compose.structuredContent).toMatchObject({ passed: false, sloSatisfied: false });
   });
 });

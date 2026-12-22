@@ -1,0 +1,51 @@
+---
+title: v18.0 Unbounded k-Induction, Rust ZK Circuits, Enclave & Autopilot
+description: Shipwright v18.0 (ADR-0043) — unbounded Z3 k-induction + Lean 4 export, zero-crate Rust 255-bit Pedersen/CDS ZK prover, RFC 6962 transparency logs, Assume-Guarantee multi-service verification, ddmin chaos synthesis, and closed-loop Proof-Carrying Autopilot.
+---
+
+Shipwright **v18.0 (`ADR-0043`)** pushes formal verification and autonomous operations past bounded checks into **unbounded inductive proofs**, **true arithmetic zero-knowledge circuits in zero-crate Rust**, **hardware-bound RFC 6962 transparency logs**, **multi-service assume-guarantee composition**, **automatic chaos-to-invariant synthesis**, and a **live closed-loop Proof-Carrying Autopilot**.
+
+## The 6 Deep-Frontier Pillars
+
+| Pillar | Command | Verification Engine |
+| :--- | :--- | :--- |
+| **1. Unbounded k-Induction + Lean 4** | `shipwright protocol --inductive --json` | Z3 `QF_LIA` base + inductive step for all `t ∈ ℕ` + zero-`sorry` Lean 4 theorem `unbounded_no_split_brain` |
+| **2. Rust 255-bit Arithmetic ZK (`zk-prover-rs`)** | `shipwright zk --circuit --json` | Zero-crate Rust TCB binary #6 (Full RELRO + PIE): 255-bit Pedersen homomorphic conservation + Fiat-Shamir Schnorr + 16-bit CDS 1-out-of-2 OR SLO range proofs |
+| **3. RFC 6962 Transparency & Enclave Quotes** | `shipwright enclave demo --json` | Exact RFC 6962 §2.1 inclusion & consistency proofs (`oldRoot ⊑ newRoot`) + an integrity and measurement check for AMD SEV-SNP / Intel TDX / AWS Nitro / TPM 2.0 quotes. The hardware vendor's signature is not checked |
+| **4. Assume-Guarantee Multi-Service Compose** | `shipwright compose demo --json` | Microservice DAG acyclicity, auth-level monotonicity, RPS amplification, worst-case latency SLO, and retry-storm cap proofs in Z3 `QF_LIA` |
+| **5. Adversarial Chaos-to-Invariant Synthesizer** | `shipwright chaos demo --json` | Deterministic fault injector + Delta Debugging (`ddmin`) trace shrinker + Z3 `QF_LIA` regression guard synthesis (`sat` unguarded → `unsat` guarded) |
+| **6. Closed-Loop Proof-Carrying Autopilot** | `shipwright autopilot demo --json` | Live SQLite expand-contract Z3 migration + `runtime-guard-rs` + Z3/F10 fenced rollback + RFC 6962 consistency + `zk-prover-rs` conservation → a receipt. The demo uses sample data, so its receipt is not sealed |
+
+## Quick Verification Commands
+
+```bash
+# 1. Prove F10 Lease & Saga safety for ALL unbounded traces (Z3 k-induction + Lean 4)
+shipwright protocol --inductive --json
+
+# 2. Prove hidden debits == hidden credits in zero knowledge (zero-crate Rust zk-prover-rs)
+shipwright zk --circuit --debits 400,600 --credits 750,250 --out bal-proof.json --json
+shipwright zk --verify-circuit bal-proof.json --json
+
+# 3. Verify RFC 6962 append-only log consistency & AMD SEV-SNP enclave quote
+shipwright enclave demo --out enclave-quote.json --json
+# Exits 2: the demo quote is intact, but nothing trusted vouches for it
+shipwright enclave verify-quote --file enclave-quote.json --measurement <sha256> --json
+
+# 4. Check your own service topology, or see it catch a 27x retry storm on sample data
+shipwright compose verify --file topology.json --json
+shipwright compose demo --json
+
+# 5. Shrink four built-in fault models with ddmin and check a guard for each (does not read your code)
+shipwright chaos demo --json
+
+# 6. Run the closed-loop autopilot on sample data (verify exits 2: a demo receipt is never sealed)
+shipwright autopilot demo --out autopilot-receipt.json --json
+shipwright autopilot verify --file autopilot-receipt.json --json
+```
+
+## Control Plane Integration
+
+- **36 Governed MCP Tools:** Adds `shipwright_enclave_verify`, `shipwright_compose_verify`, `shipwright_chaos_synthesize`, and `shipwright_autopilot_verify` behind the TAP Reference Monitor.
+- **43-Stage Zero-API-Key Demo:** `shipwright demo --json` runs all 43 verification stages live, including all 6 v18 pillars.
+- **Dashboard Studio Telemetry:** `GET /api/frontier/v18` exposes live counters from `~/.shipwright/v18-telemetry.json` and renders the v18 card in Control Plane Studio.
+- **6 Zero-Crate Rust TCB Binaries:** `.github/workflows/release.yml` builds, ELF64-audits (PIE + NX + Full RELRO), and self-tests `dual-kernel-rs`, `binary-verifier-rs`, `sandbox-rs`, `tcb-kernel-rs`, `runtime-guard-rs`, and `zk-prover-rs`.
