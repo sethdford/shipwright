@@ -3213,6 +3213,25 @@ in the trusted pipeline. Tournament builders get a subset of the policy's tools.
 the read-only repository model (`mcp__repomodel`), and it is attached only when the Shipwright CLI
 lives outside the agent's working tree, because MCP servers run outside the sandbox.
 
+The sandbox gives the agent's shell commands no network at all. On Linux it needs `bubblewrap` and
+`socat` (`sudo apt-get install -y bubblewrap socat`). Without them the agent refuses to start, and
+`shipwright doctor` tells you what is missing. Steps that download packages belong in your setup, not
+in the agent's work.
+
+### Isolate the whole agent process
+
+By default only the agent's shell commands are sandboxed. To put the whole Claude process in a sandbox
+too, install Anthropic's sandbox runtime (it needs Node.js 22.12 or later) and turn it on:
+
+```bash
+npm install -g @anthropic-ai/sandbox-runtime
+export SHIPWRIGHT_SANDBOX_BACKEND=srt
+```
+
+The process can then reach only the model API, write only to its workspace, a scratch folder and
+Claude's own state folder, and not read your SSH, cloud or GitHub credentials. On macOS sandboxes do
+not nest, so there this one replaces the shell sandbox, and shell commands can reach the model API too.
+
 ## Untrusted issue text
 
 A maintainer who labels an issue sees the rendered issue, not the raw text, so instructions hidden
@@ -3275,8 +3294,8 @@ credentials, and its winner comes back through the same export, judge and apply 
 **Not covered yet:**
 
 - **Test commands** still run agent-written code in the trusted checkout. Credentials are stripped.
-- **Host isolation.** The agent runs as the same OS user, so isolating it from the host is the
-  sandbox backend's job.
+- **Host isolation.** The agent runs as the same OS user. Its shell commands are sandboxed, and the
+  whole process only with `SHIPWRIGHT_SANDBOX_BACKEND=srt`.
 - **Base sha, goal and branch** should come only from the out-of-repo record (#8671).
 
 ## Locked acceptance tests
@@ -3460,7 +3479,7 @@ Shipwright **v14.0 (`ADR-0039`)** and **v15.0 (`ADR-0040`)** drop formal verific
 | **Lean 4 Machine-Checked TCB** | `ADR-0039` (v14) | `shipwright prove lean` | Proves `25/25` zero-`sorry`, zero-custom-axiom theorems across `FenceToken`, `IfcLattice`, `DroTailCvar`, and `LratSoundness` under `lean --trust=0` with `#eval`/`unsafe`/`extern` input guards. |
 | **Bit-Exact `QF_BV` & 28-Step LRAT** | `ADR-0039` (v14) | `shipwright prove bitvec` | Live Z3 `QF_BV` proofs for `u32`/`i32`/`u64` overflow, underflow, truncation, and shift-width UB paired with an independently checked 27-bit (56-clause, 28-step) bit-blasted RUP LRAT certificate. |
 | **ELF64 & Hardware Intel CET** | `ADR-0039`/`0040` | `shipwright prove binary --require-cet` | Program-Header-authoritative ELF64 parser (`native/binary-verifier-rs`) enforcing PIE, Full RELRO, NX stack, strict W^X, zero `RPATH`/`RUNPATH`, 19 forbidden imports, trap opcode scan, hardware Intel CET (`PT_GNU_PROPERTY` `IBT`/`SHSTK`, `endbr64` count, ROP density), and deterministic SHA-256 Merkle root. |
-| **Hermetic `seccomp-bpf` Sandbox** | `ADR-0039`/`0040` | `shipwright guard sandbox --hermetic` · `SHIPWRIGHT_SANDBOX_BACKEND=seccomp` | Applies POSIX `setrlimit` (`RLIMIT_CORE=0`, `NOFILE<=1024`, `FSIZE<=256MiB`) + unprivileged `unshare(CLONE_NEWUSER\|CLONE_NEWNET)` before locking `PR_SET_NO_NEW_PRIVS` + 46-instruction `seccomp-bpf` proved leak-free across 2^96 inputs by Z3 `QF_BV`. |
+| **Hermetic `seccomp-bpf` Sandbox** | `ADR-0039`/`0040` | `shipwright guard sandbox --hermetic` | Applies POSIX `setrlimit` (`RLIMIT_CORE=0`, `NOFILE<=1024`, `FSIZE<=256MiB`) + unprivileged `unshare(CLONE_NEWUSER\|CLONE_NEWNET)` before locking `PR_SET_NO_NEW_PRIVS` + 46-instruction `seccomp-bpf` proved leak-free across 2^96 inputs by Z3 `QF_BV`. |
 | **Zero-JS Native Rust TCB (`G9_MACHINE_TCB`)** | `ADR-0039`/`0040` | `shipwright prove tcb` · `shipwright pcc verify --machine-tcb` | Mirrors all 4 Lean 4 modules outside Bun/JS (`12/12`), pre-exec ELF64 audited (`--forbid-raw-syscalls`), executed strictly inside `sandbox-rs`, cross-attested bit-for-bit, and wired into the `<250`-LOC PCC kernel as Gate 9. |
 | **Signed `WOTS-SHA256-w16` Machine ProofReceipts** | `ADR-0040` (v15) | `shipwright prove attest [--out <file>] [--verify <file>]` | Executes all live v15 engines and binds commit SHA, Lean 4 theorem count, Lean 4 → Rust CIC export SHA-256, `QF_BV` + LRAT, ELF64 Merkle root, hermetic `rlimit` + `seccomp-bpf`, and native TCB SHA-256 into an offline-verifiable 67-chain post-quantum receipt. |
 | **v13.0 AI-Research Verified Autonomy** | `ADR-0038` (v13) | `shipwright guard lock` · `shipwright eval mutate-gates` · `shipwright spec probe` · `shipwright canary dro` | Pre-execution Honesty Spec Lock (`L1/L5/L6`), 10-fault Gate Mutator (`100%` kill / `0%` FPR), live Z3 `#probe` + `B1–B8` Claim Gate, De Bruijn AST canonicalizer, AutoSpec-Fix CEGAR, and Wasserstein-1 DRO TailCVaR with Z3 `QF_LRA` continuous drift proofs. |
@@ -3490,13 +3509,12 @@ shipwright prove attest --verify ~/.shipwright/v15-machine-receipt.json --json
 
 ## Live Runtime Sandboxing
 
-This setting wraps agent calls in the `seccomp-bpf` sandbox. In v15.0.1 it does not affect `shipwright pipeline` or `shipwright loop`, which start agents without the wrapper. For unattended runs, use a container or virtual machine.
+`sandbox-rs` runs commands that need no network. It blocks every internet socket, so it cannot run a live agent, which has to reach the model API. `loop` and `pipeline` refuse `SHIPWRIGHT_SANDBOX_BACKEND=seccomp` for that reason. To isolate live agents, use `srt`: see [Isolate the whole agent process](/shipwright/guides/trust-boundary/#isolate-the-whole-agent-process).
 
 ```bash
-export SHIPWRIGHT_SANDBOX_BACKEND=seccomp
+sandbox-rs --self-test                    # prove the filter works on this kernel
+sandbox-rs --hermetic --exec -- bun test  # run a command under it
 ```
-
-Shipwright runs a live `sandbox-rs --self-test` preflight probe before wrapping agent argv in `sandbox-rs --exec -- env -i ...` (stripping credentials and enforcing `NO_NEW_PRIVS` + 46-insn cBPF at the Linux kernel boundary).
 
 ## Live Control Plane APIs (`v13` / `v14` / `v15`)
 
@@ -6004,7 +6022,7 @@ The TypeScript pipeline uses `SHIPWRIGHT_ROUTE_MODE` (`shadow` or `apply`) in pl
 | `SHIPWRIGHT_STATE_DIR`           | `~/.shipwright`                                                  | absolute path                |                                   | State directory (`durability.db`, `events.jsonl`, `mgm-archive.json`, audit logs)              |
 | `SHIPWRIGHT_MODE`                | `m1`                                                             | `m1`, `m2`, `m3`             |                                   | Deployment mode: local SQLite (`m1`), server+dashboard (`m2`), shared PostgreSQL (`m3`)        |
 | `SHIPWRIGHT_DATABASE_URL`        | unset                                                            | `postgres://...`             |                                   | PostgreSQL URL for M3 multi-machine durability (`FOR UPDATE SKIP LOCKED` + `FenceToken`)       |
-| `SHIPWRIGHT_SANDBOX_BACKEND`     | unset                                                            | `docker`, `podman`, `bwrap`  |                                   | Fail-closed ADR-0006 agent sandbox (`--read-only`, `--network=none`, `--cap-drop=ALL`). Not used by `shipwright pipeline` or `shipwright loop` in v15.0.1 |
+| `SHIPWRIGHT_SANDBOX_BACKEND`     | unset                                                            | `srt`                        |                                   | Runs the whole agent process in a sandbox that reaches the model API only. `loop` and `pipeline` refuse the no-network backends (`docker`, `podman`, `bwrap`, `gvisor`, `kata`, `firecracker`, `seccomp`). See [Trust boundary](/shipwright/guides/trust-boundary/#isolate-the-whole-agent-process) |
 | `SHIPWRIGHT_SANDBOX_IMAGE`       | unset                                                            | OCI image ref                |                                   | Pre-warmed container image for `docker` or `podman` sandboxes                                  |
 | `SHIPWRIGHT_SANDBOX_RO_WORKSPACE`| unset                                                            | `0`, `1`                     |                                   | Mount workspace read-only inside the sandbox for verifiers and judges                          |
 | `SHIPWRIGHT_HOLDOUT_DIR`         | `<repo>/.claude/holdouts`                                        | path                         |                                   | Hidden holdout test directory verified outside agent visibility                                |

@@ -15,7 +15,7 @@ Close the end-to-end machine-verification loop across CI, live runtime, and thre
 
 1. **CI & Live Runtime Integration (`#9137`, `#9138`):**
    - `.github/workflows/ts-check.yml` and `.github/workflows/release.yml` install Lean 4.37.1 (tarball, zero `curl | sh`) and compile + ELF64-audit + checksum all four zero-crate Rust TCB binaries (`dual-kernel-rs`, `binary-verifier-rs`, `sandbox-rs`, `tcb-kernel-rs`).
-   - `SHIPWRIGHT_SANDBOX_BACKEND=seccomp` wraps live agent execution inside `sandbox-rs --exec -- env -i ...` with live `--self-test` preflight verification (`src/adapters/agent/sandbox-policy.ts`, `build-agent-runner.ts`).
+   - `SHIPWRIGHT_SANDBOX_BACKEND=seccomp` wraps live agent execution inside `sandbox-rs --exec -- env -i ...` with live `--self-test` preflight verification (`src/adapters/agent/sandbox-policy.ts`, `build-agent-runner.ts`). *Corrected 2026-12-22: this never reached `loop` or `pipeline`, and it blocks the model API. See the amendment to ADR-0006.*
    - `shipwright pcc verify --machine-tcb` appends a 9th gate (`G9_MACHINE_TCB`, keeping `pcc-kernel.ts` strictly `< 250` LOC) backed by live `runProveTcb`, and `shipwright demo` expands to **28 live non-mocked stages**.
 2. **Pillar 1 — Closed-Loop Lean 4.37.1 → `ExportCic.lean` → Zero-Crate Rust CIC Bridge (`#9140`):**
    - `lean/ShipwrightKernel/CicExportable.lean` defines 9 pure-CIC declarations (8 constructive TCB theorems + 1 universe-polymorphic `#DEF` exercising `Sort u/v/w`, ζ `let`, and δ-reduction) compiled under `lean --trust=0`.
