@@ -9,6 +9,7 @@ import type {
 } from "../../contexts/orchestration";
 import type { AdapterError, ProcessRunner } from "../../shared/kernel/ports";
 import { err, ok, type Result } from "../../shared/kernel/result";
+import { fetchBase, newestBase } from "../git/base-branch";
 import { runOrFail } from "../process/run-or-fail";
 
 interface RunningHandle {
@@ -60,6 +61,14 @@ export class ProcessDaemonWorker implements DaemonWorkerPort {
     private readonly env: Readonly<Record<string, string | undefined>>,
   ) {}
 
+  /** Nobody pulls on a daemon's machine: without this fetch every issue starts from old code. */
+  private async upToDateBase(baseBranch: string): Promise<string> {
+    const git = (args: readonly string[]) =>
+      runOrFail(this.runner, { argv: ["git", ...args], cwd: this.cwd, timeoutMs: 60_000 });
+    await fetchBase(git, baseBranch);
+    return (await newestBase(git, baseBranch)) ?? baseBranch;
+  }
+
   private async ensureWorktree(
     spec: SpawnPipelineSpec,
   ): Promise<Result<{ readonly worktree: string; readonly branch: string }, AdapterError>> {
@@ -70,8 +79,9 @@ export class ProcessDaemonWorker implements DaemonWorkerPort {
     // Queued again instead of approved: start over, not on top of the run that was waiting.
     if (waitingStage(worktree)) await this.cleanupWorktree(worktree, branch);
     if (!existsSync(worktree)) {
+      const from = await this.upToDateBase(spec.baseBranch);
       const wt = await runOrFail(this.runner, {
-        argv: ["git", "worktree", "add", "-B", branch, worktree, spec.baseBranch],
+        argv: ["git", "worktree", "add", "--no-track", "-B", branch, worktree, from],
         cwd: this.cwd,
         timeoutMs: 30_000,
       });

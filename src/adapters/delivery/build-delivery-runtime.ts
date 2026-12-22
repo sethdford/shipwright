@@ -18,6 +18,7 @@ import {
 } from "./budget-and-cost";
 import { FsPipelineTemplateLoader } from "./fs-template-loader";
 import { GhPipelineReader } from "./gh-pipeline-reader";
+import { GitBaseMerge } from "./git-base-merge";
 import { definedEnv, GitLoopOps } from "./git-loop-ops";
 import { ScriptPatchHandoff } from "./git-patch-handoff";
 import { GitPipelineOps } from "./git-pipeline-ops";
@@ -127,6 +128,20 @@ const progressMarkerOf = (env: Parameters<typeof buildProgressMarker>[0]) => {
   return progressMarker ? { progressMarker } : {};
 };
 
+/** The run's checkout: git questions, merging the base in, and taking over an agent's patch. */
+function gitPorts(
+  runner: BunProcessRunner,
+  env: Readonly<Record<string, string | undefined>>,
+  scriptDir: string,
+  shipwrightRoot: string,
+): Pick<PipelinePorts, "git" | "baseMerge" | "handoff"> {
+  return {
+    git: new GitPipelineOps(runner, env),
+    baseMerge: new GitBaseMerge(runner, env),
+    handoff: new ScriptPatchHandoff(runner, env, scriptDir, join(shipwrightRoot, "scripts")),
+  };
+}
+
 export function buildPipelinePorts(
   env: Readonly<Record<string, string | undefined>>,
   durability: Durability,
@@ -142,8 +157,7 @@ export function buildPipelinePorts(
     durability,
     agent: buildCliAgent(env, runner),
     commands,
-    git: new GitPipelineOps(runner, env),
-    handoff: new ScriptPatchHandoff(runner, env, scriptDir, join(shipwrightRoot, "scripts")),
+    ...gitPorts(runner, env, scriptDir, shipwrightRoot),
     acceptance: new ScriptAcceptance(runner, env, join(shipwrightRoot, "scripts", "lib")),
     githubReader: new GhPipelineReader(runner, env),
     githubWriter: new GhGithubWriter(runner, durability.sideEffects, env),

@@ -102,6 +102,8 @@ export interface PullSnapshot {
   readonly headRef: string;
   /** The head branch lives in another repository (a fork): the steward never acts on it. */
   readonly crossRepository: boolean;
+  /** GitHub cannot merge the PR because it conflicts with its base. Absent: no, or not known yet. */
+  readonly conflicts?: boolean;
 }
 
 /** Read-only GitHub access for the steward. */

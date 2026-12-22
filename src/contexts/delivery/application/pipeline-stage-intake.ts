@@ -14,6 +14,7 @@ import type { StageFailure, StageUsage } from "../domain/stage-usage";
 import { planTeam, renderTeamPlanMarkdown } from "../domain/team-planner";
 import type { PipelinePorts, PipelineRouteAdvice } from "../pipeline-ports";
 import { explorePlanHint } from "./explorer";
+import { openBranch } from "./pipeline-branch";
 import { recallLessons } from "./pipeline-lessons";
 
 export interface StageContext {
@@ -232,7 +233,7 @@ export async function runIntake(
   const branch = state.branch || slugifyBranch(goal, state.issueNumber);
   const current = await ctx.ports.git.currentBranch(ctx.repoRoot);
   if (current.ok && current.value !== branch) {
-    const checked = await ctx.ports.git.checkoutNewBranch(ctx.repoRoot, branch);
+    const checked = await openBranch(ctx, branch, state.baseBranch);
     if (!checked.ok) return checked;
   }
   const { advice, route, team } = await sizeAndPlanTeam(goal, body, labels, state, ctx);

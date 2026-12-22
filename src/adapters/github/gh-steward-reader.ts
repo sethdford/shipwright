@@ -64,6 +64,7 @@ export async function markedBy(
 
 const Pull = z.object({
   fork: z.boolean(),
+  conflicts: z.boolean().default(false),
   state: z.string(),
   merged: z.boolean(),
   head: z.string(),
@@ -124,7 +125,8 @@ export class GhStewardReader implements StewardReader {
   async pull(pr: number): Promise<Result<PullSnapshot, AdapterError>> {
     const jq =
       "{state, merged: (.merged // false), head: .head.sha, base: .base.sha, ref: .head.ref, " +
-      'fork: ((.head.repo.full_name // "") != .base.repo.full_name)}';
+      'fork: ((.head.repo.full_name // "") != .base.repo.full_name), ' +
+      'conflicts: (.mergeable_state == "dirty")}';
     const r = await ghGet(this.runner, `${REPO}/pulls/${pr}`, jq);
     if (!r.ok) return r;
     const p = parseLines(r.value, Pull);
@@ -139,6 +141,7 @@ export class GhStewardReader implements StewardReader {
       baseSha: v.base,
       headRef: v.ref,
       crossRepository: v.fork,
+      conflicts: v.conflicts,
     });
   }
 

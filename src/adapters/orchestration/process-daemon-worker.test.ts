@@ -55,3 +55,26 @@ test("an issue queued again starts over instead of on top of the run that waited
   expect((await worker.spawnPipeline(spec)).ok).toBe(true);
   expect(existsSync(join(worktree, "left-over"))).toBe(false);
 });
+
+test("a new issue starts from origin's base, not from the copy that nobody pulled", async () => {
+  const { worker, spec, worktree } = await start("complete");
+  const runner = new BunProcessRunner();
+  const root = env?.root ?? "";
+  const git = async (cwd: string, ...args: string[]) => {
+    const id = ["-c", "user.name=t", "-c", "user.email=t@t"];
+    const r = await runner.run({ argv: ["git", ...id, ...args], cwd, env: PROC_ENV });
+    if (r.exitCode !== 0) throw new Error(`git ${args.join(" ")} failed`);
+  };
+  const [repo, other] = [join(root, "repo"), join(root, "other")];
+  await git(root, "clone", "-q", "--bare", repo, join(root, "origin.git"));
+  await git(repo, "remote", "add", "origin", join(root, "origin.git"));
+  await git(root, "clone", "-q", "-b", "main", join(root, "origin.git"), other);
+  writeFileSync(join(other, "merged.ts"), "");
+  await git(other, "add", "-A");
+  await git(other, "commit", "-qm", "merged on GitHub");
+  await git(other, "push", "-q", "origin", "main");
+
+  await worker.cleanupWorktree(worktree, "daemon/issue-7");
+  const next = await worker.spawnPipeline(spec);
+  expect(next.ok && existsSync(join(next.value.worktree, "merged.ts"))).toBe(true);
+});

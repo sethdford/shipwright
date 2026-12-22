@@ -62,6 +62,7 @@ what agents are told, so do it in its own reviewed PR.
 | [0046](0046-proofs-about-the-shipped-code.md) | Proofs are about the code that runs: Lean and Z3 definitions generated from the safety rules that production calls | accepted | Verification |
 | [0047](0047-merge-follows-the-proved-rule.md) | The pipeline merges only what the proved rule allows: evidence for the exact commit, a measured mutation score, otherwise it waits for a person | accepted | Verification |
 | [0048](0048-lessons-from-repaired-failures.md) | A lesson is a repair that made a failed check pass; lessons are found by similarity and measured against runs that get none | accepted | Learning |
+| [0049](0049-the-steward-resolves-base-conflicts.md) | The steward resolves a conflict with the base branch through the patch handoff; runs start from the current base | accepted | Delivery |
 
 ## How the records fit together
 
@@ -144,6 +145,9 @@ proofs are generated from it (0046). The pipeline's `merge` stage follows the pr
 
 **Learning from runs (0048).** A lesson is kept only when an edit made a failed check pass, and one run in
 five goes without lessons so that their effect can be measured.
+
+**Changes that meet each other (0049).** When the base moves and a pull request conflicts with it, the steward
+(0017) resolves the conflict through the patch handoff (0011), and a person merges the result (0047).
 
 ## Format
 

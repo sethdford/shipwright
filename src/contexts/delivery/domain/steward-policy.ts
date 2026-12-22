@@ -4,6 +4,7 @@
  *
  *   fix    a check failed because of the change, or a trusted reviewer asked for something:
  *          run one fix round (through the patch handoff), push, reply
+ *   merge-base  the PR conflicts with its base: merge the base in and resolve it (ADR-0049)
  *   rerun  only infrastructure failures: re-run those jobs once
  *   wait   checks still running and nothing to fix yet
  *   done   checks green (failures that also fail on the base do not count) and nothing to answer
@@ -14,7 +15,7 @@
 import type { CheckFailure, ChecksSummary } from "./steward-ci";
 import type { ActionableComment } from "./steward-reviews";
 
-export type StewardAction = "fix" | "rerun" | "wait" | "done" | "stop";
+export type StewardAction = "fix" | "merge-base" | "rerun" | "wait" | "done" | "stop";
 
 export interface StewardHistory {
   /** Fix rounds already run on this PR. */
@@ -58,6 +59,10 @@ export interface StewardObservation {
   readonly fork?: boolean;
   /** The caller has waited its grace period: no checks now means the PR has no CI, not "not yet". */
   readonly noChecksOk?: boolean;
+  /** The PR conflicts with its base branch. */
+  readonly conflicts?: boolean | undefined;
+  /** The caller can resolve a conflict; the others leave it to a person. */
+  readonly canMergeBase?: boolean | undefined;
   readonly checks: ChecksSummary;
   readonly failures: readonly CheckFailure[];
   readonly comments: readonly ActionableComment[];
@@ -119,6 +124,32 @@ export function decideNext(
   if (obs.prState === "closed") return decision("stop", "the PR was closed");
   if (obs.fork === true)
     return decision("stop", "the PR's branch is in a fork, not this repository");
+  if (obs.conflicts === true) return decideConflict(obs, history, limits);
+  return decideOpen(obs, history, limits);
+}
+
+const CONFLICT = "the PR conflicts with its base branch";
+
+/** First of all: GitHub starts no pull request checks, and allows no merge, while there is a conflict. */
+function decideConflict(
+  obs: StewardObservation,
+  history: StewardHistory,
+  limits: StewardLimits,
+): StewardDecision {
+  if (obs.canMergeBase === true) {
+    return history.rounds >= limits.maxRounds
+      ? decision("stop", `${CONFLICT}, and the fix round limit (${limits.maxRounds}) is reached`)
+      : decision("merge-base", CONFLICT);
+  }
+  const next = decideOpen(obs, history, limits);
+  return next.action === "fix" || next.action === "rerun" ? next : decision("stop", CONFLICT);
+}
+
+function decideOpen(
+  obs: StewardObservation,
+  history: StewardHistory,
+  limits: StewardLimits,
+): StewardDecision {
   const { fixable, stuck } = splitCodeFailures(obs, history, limits);
   const comments = openComments(obs, history, limits);
   if (stuck.length > 0 && fixable.length === 0 && comments.length === 0) {

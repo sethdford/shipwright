@@ -47,6 +47,8 @@ export interface InspectRequest {
   readonly bots: ReadonlySet<string>;
   /** The caller waited long enough that a commit with no checks has no CI. */
   readonly noChecksOk?: boolean;
+  /** The caller can merge the base into the branch and resolve a conflict. */
+  readonly canMergeBase?: boolean;
 }
 
 export interface StewardReport {
@@ -74,16 +76,19 @@ export async function inspectPull(
   if (!self.ok) return self;
   const pull = await ports.reader.pull(req.pr);
   if (!pull.ok) return pull;
-  const runs = await ports.reader.checkRuns(pull.value.headSha);
+  const { state, headSha, baseSha, headRef, conflicts } = pull.value;
+  const runs = await ports.reader.checkRuns(headSha);
   if (!runs.ok) return runs;
-  const failures = await classify(ports.reader, latestRuns(runs.value), pull.value.baseSha);
+  const failures = await classify(ports.reader, latestRuns(runs.value), baseSha);
   const comments = await trustedComments(ports.reader, req, self.value);
   if (!comments.ok) return comments;
   const checks = summarizeChecks(runs.value);
   const decision = decideNext(
     {
-      prState: pull.value.state,
+      prState: state,
       fork: pull.value.crossRepository,
+      conflicts,
+      canMergeBase: req.canMergeBase,
       noChecksOk: req.noChecksOk === true,
       checks,
       failures,
@@ -94,10 +99,7 @@ export async function inspectPull(
   );
   return ok({
     pr: req.pr,
-    state: pull.value.state,
-    headSha: pull.value.headSha,
-    baseSha: pull.value.baseSha,
-    headRef: pull.value.headRef,
+    ...{ state, headSha, baseSha, headRef },
     checks,
     failures,
     comments: comments.value,
