@@ -59,3 +59,20 @@ sandbox was off for them.
   where tools live, and no folder that holds a credential.
 - `tools/ci/agent-sandbox-live.ts` runs the real CLI under the policy on macOS and Linux in CI, with a
   scripted stand-in for the model.
+
+## Amendment (2026-12-22): the sandbox holds Bash, not a list of spellings
+
+In CI run 5 of #4566 the build agent could not run tests or commit. The policy allowed Bash by command
+prefix, and Claude Code refuses anything it cannot match: `bash x-test.sh; echo $?`, `cd scripts`, a
+commit message built with `$(...)`. The refusal tells the agent to
+stop. The refused commands of that run were not recorded, so this cause is inferred from a
+reproduction with the same CLI version.
+
+- The builder and the probing critic list plain `Bash`. For them, and only for them, the runners set
+  `autoAllowBashIfSandboxed` (`sandboxFor`). A read-only call keeps it off.
+- This does not give the agent more reach. It could already write a test script and run any program
+  through it. What holds it is unchanged: no network, writes only to the workspace, protected paths
+  read-only, and `failIfUnavailable`, so without a sandbox nothing runs. The deny list still applies.
+- The sandbox hides `~/.gitconfig`, so the runner passes the git name and email in the environment.
+- `loop` prints every call that the policy refused.
+- Not changed: the bash path (`scripts/lib/agent-exec.sh`) still uses the prefix list.

@@ -22,6 +22,7 @@ import {
 } from "./loop-frontier";
 import {
   agentLine,
+  deniedLines,
   executeLoopIteration,
   type IterationResult,
   runLoopTestGate,
@@ -151,7 +152,7 @@ async function finishIteration(
   ctx: LoopContext,
 ): Promise<LoopRunState> {
   ctx.recentLogs.push(iter.outputText);
-  ctx.emit(agentLine(iter));
+  for (const line of [agentLine(iter), ...deniedLines(iter.denied)]) ctx.emit(line);
   const { insertions, diffHash, fileHashes } = await readIterationGitSnapshot(
     prev.loopStartCommit || undefined,
     ctx,

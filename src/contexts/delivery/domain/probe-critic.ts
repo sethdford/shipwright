@@ -40,7 +40,7 @@ export interface ProbeDecision {
 
 /**
  * Sandboxed read/write/execute tools allowed in the disposable probe fork.
- * Strictly a subset of `config/agent-permissions.json` (no network, no git push, no GitHub tokens).
+ * The sandbox and the deny list of `config/agent-permissions.json` hold Bash (no network, no git push).
  */
 export const CRITIC_PROBE_TOOLS: readonly string[] = [
   "Read",
@@ -48,27 +48,7 @@ export const CRITIC_PROBE_TOOLS: readonly string[] = [
   "Grep",
   "Edit",
   "Write",
-  "Bash(git status)",
-  "Bash(git status *)",
-  "Bash(git diff)",
-  "Bash(git diff *)",
-  "Bash(git log *)",
-  "Bash(git show *)",
-  "Bash(bun test)",
-  "Bash(bun test *)",
-  "Bash(bun run *)",
-  "Bash(npm test)",
-  "Bash(npm test *)",
-  "Bash(npm run *)",
-  "Bash(pytest)",
-  "Bash(pytest *)",
-  "Bash(go test *)",
-  "Bash(cargo test)",
-  "Bash(cargo test *)",
-  "Bash(make test)",
-  "Bash(make test *)",
-  "Bash(bash scripts/*-test.sh)",
-  "Bash(bash scripts/*-test.sh *)",
+  "Bash",
 ];
 
 const VERDICT_MARKER = "PROBE_VERDICT_JSON:";

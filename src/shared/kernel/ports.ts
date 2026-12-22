@@ -166,6 +166,8 @@ export interface TaskOutcome {
   readonly usage: AgentUsage;
   readonly turns: number;
   readonly sessionId: string;
+  /** Tool calls the permission policy refused, one line each. */
+  readonly denied?: readonly string[];
 }
 
 export interface AgentRunner {

@@ -5,38 +5,11 @@ import { z } from "zod";
  * issue output, so they always travel as data (AgentRunner wraps them as inert input), never here.
  */
 
-/** Tools a builder may use: a subset of config/agent-permissions.json (checked by a test). */
-export const BUILDER_TOOLS: readonly string[] = [
-  "Read",
-  "Glob",
-  "Grep",
-  "Edit",
-  "Write",
-  "Bash(git status)",
-  "Bash(git status *)",
-  "Bash(git diff)",
-  "Bash(git diff *)",
-  "Bash(git log *)",
-  "Bash(git show *)",
-  "Bash(git add *)",
-  "Bash(git commit *)",
-  "Bash(mkdir *)",
-  "Bash(bun test)",
-  "Bash(bun test *)",
-  "Bash(bun run *)",
-  "Bash(npm test)",
-  "Bash(npm test *)",
-  "Bash(npm run *)",
-  "Bash(pytest)",
-  "Bash(pytest *)",
-  "Bash(go test *)",
-  "Bash(cargo test)",
-  "Bash(cargo test *)",
-  "Bash(make test)",
-  "Bash(make test *)",
-  "Bash(bash scripts/*-test.sh)",
-  "Bash(bash scripts/*-test.sh *)",
-];
+/**
+ * Tools a builder may use. Plain `Bash`: the sandbox and the deny list hold its commands, not a list of
+ * allowed spellings (`sandboxFor` in src/adapters/agent/agent-permissions.ts).
+ */
+export const BUILDER_TOOLS: readonly string[] = ["Read", "Glob", "Grep", "Edit", "Write", "Bash"];
 
 export function builderPrompt(strategy: string, testCommand: string): string {
   return [
