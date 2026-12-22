@@ -6,8 +6,10 @@
  * proves zero leakage of confidential leaves, and verifies proofs offline fail-closed.
  */
 import type { WorkspaceStore } from "../../../shared/kernel/ports";
+import { checkReceiptSeal, withSealCheck } from "../../../shared/kernel/receipt-seal";
 import {
   createZkDisclosureProof,
+  disclosureSealDigest,
   verifyZkDisclosureProof,
   type ZkClaimEntry,
   type ZkDisclosureProof,
@@ -74,6 +76,13 @@ function extractClaimsFromBundle(parsed: Record<string, unknown>): readonly ZkCl
   return entries.length > 0 ? entries : DEMO_CLAIMS;
 }
 
+async function checkProof(proof: ZkDisclosureProof, ws: WorkspaceStore) {
+  const integrity = verifyZkDisclosureProof(proof);
+  const digest = integrity.verified ? disclosureSealDigest(proof) : "";
+  const seal = await checkReceiptSeal(ws.receiptKeys, "disclosure", digest, proof?.seal);
+  return withSealCheck(integrity, seal);
+}
+
 async function runZkVerifyFile(
   proofPath: string,
   ws: WorkspaceStore,
@@ -84,13 +93,13 @@ async function runZkVerifyFile(
   if (!raw) return emitZkFail(io, json, `zk verify [FAIL]: cannot read ${proofPath}`);
   try {
     const proof = JSON.parse(raw) as ZkDisclosureProof;
-    const res = verifyZkDisclosureProof(proof);
+    const res = await checkProof(proof, ws);
     if (res.verified) await bumpV17ZkTelemetry(ws);
     const out = { schema: "zk-verify-report-1", proofPath, ...res };
     io.out(
       json
         ? JSON.stringify(out, null, 2)
-        : `zk verify [${res.verified ? "PASS" : "FAIL"}]: disclosed=${res.disclosedCount} redacted=${res.redactedLeafCount} violations=${res.violations.length}`,
+        : `zk verify [${res.verified ? "PASS" : "FAIL"}]: disclosed=${res.disclosedCount} redacted=${res.redactedLeafCount} ${res.reason}`,
     );
     return res.verified ? 0 : 2;
   } catch {
@@ -122,6 +131,7 @@ function buildAndAuditZkProof(
   statementId: string,
   claims: readonly ZkClaimEntry[],
   discloseArg: string | undefined,
+  witnessSeed: string,
 ) {
   const discloseKeys = discloseArg
     ? discloseArg
@@ -133,7 +143,7 @@ function buildAndAuditZkProof(
     statementId,
     claims,
     discloseKeys,
-    witnessSeed: `sw-zk-${Date.now()}`,
+    witnessSeed,
   });
   const verified = verifyZkDisclosureProof(proof);
   const tamperRejected = !verifyZkDisclosureProof({
@@ -141,11 +151,25 @@ function buildAndAuditZkProof(
     disclosures: proof.disclosures.map((d, i) => (i === 0 ? { ...d, value: "FORGED" } : d)),
   }).verified;
   const rawProof = JSON.stringify(proof);
-  const zeroConfidentialLeak =
-    !rawProof.includes("48920000_CONFIDENTIAL") &&
-    !rawProof.includes("secret-proprietary-sdk") &&
-    !rawProof.includes("users_ssn_vault_private");
+  const disclosed = new Set(proof.disclosures.map((d) => d.key));
+  // A short value such as "true" can appear by chance, so only longer ones are searched for.
+  const zeroConfidentialLeak = claims
+    .filter((c) => c.confidential)
+    .every((c) => !disclosed.has(c.key) && (c.value.length < 8 || !rawProof.includes(c.value)));
   return { proof, verified, tamperRejected, zeroConfidentialLeak };
+}
+
+/** Sample claims are never sealed, so a demo file cannot pass as a real disclosure. */
+async function writeProof(
+  path: string,
+  proof: ZkDisclosureProof,
+  sealIt: boolean,
+  ws: WorkspaceStore,
+): Promise<void> {
+  const seal = sealIt
+    ? await ws.receiptKeys?.seal("disclosure", disclosureSealDigest(proof))
+    : undefined;
+  await ws.writeText(path, `${JSON.stringify(seal ? { ...proof, seal } : proof, null, 2)}\n`);
 }
 
 async function runZkProveOrDemo(
@@ -157,21 +181,22 @@ async function runZkProveOrDemo(
   const bundlePath = flagVal(args, "--bundle") ?? flagVal(args, "--receipt");
   const loaded = await loadZkClaims(bundlePath, ws);
   if (!loaded.ok) return emitZkFail(io, json, loaded.err);
+  if (!ws.receiptKeys) return emitZkFail(io, json, "zk prove [FAIL]: no receipt keyring");
   const { proof, verified, tamperRejected, zeroConfidentialLeak } = buildAndAuditZkProof(
     bundlePath ? `bundle:${bundlePath}` : "shipwright-v17-zk-audit",
     loaded.claims,
     flagVal(args, "--disclose"),
+    ws.receiptKeys.randomHex(32),
   );
   const passed = verified.verified && tamperRejected && zeroConfidentialLeak;
   const outPath =
     flagVal(args, "--out") ?? (ws.home ? `${ws.home}/.shipwright/v17-zk-proof.json` : undefined);
-  if (passed && outPath) {
-    await ws.writeText(outPath, `${JSON.stringify(proof, null, 2)}\n`).catch(() => {});
-  }
+  if (passed && outPath) await writeProof(outPath, proof, bundlePath !== undefined, ws);
   if (passed) await bumpV17ZkTelemetry(ws);
   const report = {
     schema: "zk-disclosure-report-1",
     passed,
+    sampleData: !bundlePath,
     disclosedCount: verified.disclosedCount,
     redactedLeafCount: verified.redactedLeafCount,
     zeroConfidentialLeak,

@@ -289,10 +289,10 @@ shipwright cleanup [--force]
 
 ## `comply`
 
-AI/ML Model Ops Release Gate & WOTS-signed SOC 2 / ISO 27001 / HIPAA Compliance Bundle
+Seal SOC 2 / ISO 27001 / HIPAA evidence files, an ML release gate and a ledger check into one bundle
 
 ```text
-shipwright comply <verify --bundle file.json | bundle [--out file.json] | ml-gate | audit | demo> [--json]
+shipwright comply <verify --bundle file.json | bundle --evidence evidence.json [--out file.json] | demo> [--json]
 ```
 
 ## `connect`
@@ -1614,7 +1614,7 @@ shipwright stream <start|stop|list|watch|replay|config|help> [args]
 
 ## `supply-chain`
 
-Zero-Trust Supply-Chain — SBOM/lockfile, ELF64 audit, hermetic sandbox & WOTS attestation
+Zero-Trust Supply-Chain — SBOM/lockfile, ELF64 audit, hermetic sandbox & sealed receipt
 
 ```text
 shipwright supply-chain <verify --receipt file.json | attest [--out file.json] | demo> [--json]

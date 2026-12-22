@@ -7,6 +7,7 @@
  * binary hardening (`binary-verifier-rs`) + hermetic seccomp-bpf build isolation
  * (`sandbox-rs`) into an offline-verifiable post-quantum release receipt.
  */
+import type { ReceiptSeal } from "../../../shared/kernel/receipt-seal";
 import { machineSha256Hex } from "./machine-receipt";
 
 export interface SbomPackage {
@@ -36,7 +37,8 @@ export interface SupplyChainReleaseClaims {
   readonly sbomSha256: string;
   readonly lockfileSha256: string;
   readonly packageCount: number;
-  readonly reachableCriticalOrHighCves: number;
+  /** `null`: no advisory list was given, so nothing is claimed about CVEs. */
+  readonly reachableCriticalOrHighCves: number | null;
   readonly elfBinarySha256: string;
   readonly elfMerkleRoot: string;
   readonly elfHardened: boolean;
@@ -52,6 +54,7 @@ export interface SignedSupplyChainReceipt {
   readonly wotsPublicKeyHex: string;
   readonly wotsPublicKeyChains: readonly string[];
   readonly wotsSignatureChains: readonly string[];
+  readonly seal?: ReceiptSeal;
 }
 
 export interface SupplyChainVerifyResult {
@@ -159,7 +162,8 @@ export function validateSupplyChainClaims(c: SupplyChainReleaseClaims): readonly
   if (!NONZERO_SHA.test(c.sbomSha256)) errs.push("Invalid sbomSha256.");
   if (!NONZERO_SHA.test(c.lockfileSha256)) errs.push("Invalid lockfileSha256.");
   if (c.packageCount < 1) errs.push("packageCount must be >= 1.");
-  if (c.reachableCriticalOrHighCves !== 0) errs.push("Reachable HIGH/CRITICAL CVEs must be 0.");
+  if (c.reachableCriticalOrHighCves !== 0 && c.reachableCriticalOrHighCves !== null)
+    errs.push("Reachable HIGH/CRITICAL CVEs must be 0.");
   if (!NONZERO_SHA.test(c.elfBinarySha256)) errs.push("Invalid elfBinarySha256.");
   if (!NONZERO_SHA.test(c.elfMerkleRoot)) errs.push("Invalid elfMerkleRoot.");
   if (c.elfHardened !== true) errs.push("ELF64 binary hardening (PIE/RELRO/NX/W^X) not proved.");
@@ -215,7 +219,7 @@ function verifySupplyWots(receipt: SignedSupplyChainReceipt, digest: string): re
   return errs;
 }
 
-/** Fail-closed offline verifier for SignedSupplyChainReceipt. */
+/** Integrity only; the caller must also check the seal (ADR-0043). */
 export function verifySupplyChainReceipt(
   receipt: SignedSupplyChainReceipt,
 ): SupplyChainVerifyResult {
@@ -243,7 +247,7 @@ export function verifySupplyChainReceipt(
     canonicalDigest: recomputed,
     violations,
     reason: verified
-      ? `WOTS-SHA256-w16 supply-chain receipt verified (${recomputed.slice(0, 12)}).`
+      ? `Supply-chain receipt is intact (${recomputed.slice(0, 12)}).`
       : (violations[0] ?? "Supply-chain verification failed."),
   };
 }

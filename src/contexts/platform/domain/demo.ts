@@ -46,7 +46,7 @@ export const DEMO_HELP_TEXT = [
   " 13. v8 Selective Verifier    Micro-branch <5% high-leverage step (~1.08x vs 4.19x BoN)",
   " 14. v8 SGVR & Clarity Gate   Halt vague issue with questions & compile plan milestones",
   " 15. v8 Release Campaign      Plan disjoint-path multi-PR waves & verify ABI contracts",
-  " 16. v8 Socratic + Hybrid PQ  Compile trace rules & verify 67-chain WOTS-SHA256 PQ receipt",
+  " 16. v8 Socratic + Seal       Compile trace rules & check that a changed receipt is refused",
   " 17. v9 SWE-Fuzz              Catch & delta-minimize adversarial crash input",
   " 18. v9 HarnessTax Pruner     Profile token/retry bloat & emit ranked prune plan",
   " 19. v9 Anti-Inflation Graph  SHA-256 code-invalidate stale rules & demote inflated lessons",

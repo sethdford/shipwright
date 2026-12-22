@@ -7,6 +7,7 @@
  * auditors WITHOUT disclosing confidential leaves (proprietary SBOM lists, raw
  * customer revenue figures, source diffs, or internal schemas).
  */
+import type { ReceiptSeal } from "../../../shared/kernel/receipt-seal";
 import {
   complianceSha256Hex,
   signDigestWots,
@@ -45,6 +46,7 @@ export interface ZkDisclosureProof {
   readonly fiatShamirChallenge: string;
   readonly disclosures: readonly ZkDisclosedClaim[];
   readonly wotsSignature: WotsSignatureBundle;
+  readonly seal?: ReceiptSeal;
 }
 
 export interface ZkVerifyResult {
@@ -127,6 +129,18 @@ function computeRootSigningDigest(
   challenge: string,
 ): string {
   return complianceSha256Hex(`zk-root-v1|${statementId}|${merkleRoot}|${challenge}`);
+}
+
+/** What the seal signs: the signed root (statement, Merkle root, disclosures) plus the issue time. */
+export function disclosureSealDigest(p: ZkDisclosureProof): string {
+  const challenge = computeFiatShamirChallenge(
+    p.statementId,
+    p.merkleRoot,
+    p.totalLeaves,
+    p.disclosures,
+  );
+  const root = computeRootSigningDigest(p.statementId, p.merkleRoot, challenge);
+  return complianceSha256Hex(`${root}|${p.issuedAt}`);
 }
 
 function selectDisclosures(
@@ -243,7 +257,7 @@ function checkProofEnvelope(proof: ZkDisclosureProof, violations: string[]): voi
   }
 }
 
-/** Fail-closed offline verifier for ZkDisclosureProof (Merkle paths + Fiat-Shamir + WOTS). */
+/** Integrity only (Merkle paths, transcript, WOTS); the caller must also check the seal (ADR-0043). */
 export function verifyZkDisclosureProof(proof: ZkDisclosureProof): ZkVerifyResult {
   if (!proof || typeof proof !== "object") {
     return {

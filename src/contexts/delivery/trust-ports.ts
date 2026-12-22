@@ -20,6 +20,13 @@ export interface SigstoreVerifyResult {
   readonly payloadBase64: string;
   readonly oidcIssuer: string;
   readonly oidcSubject: string;
+  /** The log index is the signer's claim; inclusion in the public log is not checked. */
+  readonly transparencyLogChecked: false;
+}
+
+export interface TrustIO {
+  out(line: string): void;
+  err(line: string): void;
 }
 
 export interface TrustPort {

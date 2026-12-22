@@ -2,11 +2,8 @@
 import { auditMigrationPlan } from "../../contexts/delivery";
 import {
   auditIacManifest,
-  complianceSha256Hex,
   evaluateFinOpsSizing,
   evaluateMlReleaseGate,
-  signComplianceBundle,
-  verifyComplianceBundle,
 } from "../../contexts/governance";
 import type { McpToolHandler } from "../../contexts/integrations";
 import { planRemediationFromAlert } from "../../contexts/orchestration";
@@ -101,30 +98,6 @@ function handleMigrateVerify(a: Record<string, unknown>) {
   });
 }
 
-const MCP_COMPLY_CONTROLS = [
-  {
-    framework: "SOC2" as const,
-    controlId: "CC6.1",
-    title: "F10 Fencing",
-    passed: true,
-    evidenceDigest: complianceSha256Hex("cc6.1"),
-  },
-  {
-    framework: "ISO27001" as const,
-    controlId: "A.8.25",
-    title: "Formal Gates",
-    passed: true,
-    evidenceDigest: complianceSha256Hex("a8.25"),
-  },
-  {
-    framework: "HIPAA" as const,
-    controlId: "164.312(b)",
-    title: "WOTS Audit",
-    passed: true,
-    evidenceDigest: complianceSha256Hex("hipaa"),
-  },
-];
-
 function handleComplyGate(a: Record<string, unknown>) {
   const ml = evaluateMlReleaseGate({
     modelId: typeof a.modelId === "string" ? a.modelId : "candidate-v16",
@@ -138,20 +111,9 @@ function handleComplyGate(a: Record<string, unknown>) {
     costPer1kCents: 16,
     maxCostPer1kCents: 25,
   });
-  const bundle = signComplianceBundle(
-    {
-      organization: "shipwright-mcp",
-      releaseTag: "v16.0.0",
-      mlGatePassed: ml.approved,
-      financialConservationProved: true,
-      controls: MCP_COMPLY_CONTROLS,
-    },
-    "mcp-comply-seed",
-  );
   return {
     mlApproved: ml.approved,
     violations: ml.violations,
-    bundleVerified: verifyComplianceBundle(bundle).verified,
   };
 }
 

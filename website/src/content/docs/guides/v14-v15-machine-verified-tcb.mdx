@@ -1,6 +1,6 @@
 ---
 title: "v14 & v15 Machine-Verified TCB"
-description: "Closed-loop Lean 4.37.1 to zero-crate Rust CIC verification, ELF64 Intel CET (IBT/SHSTK), hermetic Linux rlimit/namespace seccomp-bpf sandboxing, native Rust TCB, and 67-chain WOTS-SHA256-w16 Machine ProofReceipts."
+description: "Closed-loop Lean 4.37.1 to zero-crate Rust CIC verification, ELF64 Intel CET (IBT/SHSTK), hermetic Linux rlimit/namespace seccomp-bpf sandboxing, native Rust TCB, and sealed Machine ProofReceipts."
 ---
 
 import { Aside } from "@astrojs/starlight/components";
@@ -11,7 +11,7 @@ Shipwright **v14.0 (`ADR-0039`)** and **v15.0 (`ADR-0040`)** drop formal verific
 - These are commands you run yourself. The pipeline does not run them on your change.
 - They need Rust, Lean 4 and Z3, on Linux. If one is missing, the check fails. Since v15.0.1 they work from any folder.
 - The Lean theorems are about models of the core rules. Nothing yet links them to the TypeScript that runs.
-- `prove attest --verify` shows that a receipt was not altered. It does not show who made it, because the public key travels inside the receipt.
+- `prove attest --verify` accepts a receipt only if a key you trust sealed it: this machine's own, or a public key you put in `~/.shipwright/trusted-keys/`. Receipts made before v17 have no seal and no longer verify.
 - With Rust 1.97, `prove tcb` can fail its binary audit, and `prove attest` and `shipwright demo` then fail too.
 </Aside>
 
@@ -25,7 +25,7 @@ Shipwright **v14.0 (`ADR-0039`)** and **v15.0 (`ADR-0040`)** drop formal verific
 | **ELF64 & Hardware Intel CET** | `ADR-0039`/`0040` | `shipwright prove binary --require-cet` | Program-Header-authoritative ELF64 parser (`native/binary-verifier-rs`) enforcing PIE, Full RELRO, NX stack, strict W^X, zero `RPATH`/`RUNPATH`, 19 forbidden imports, trap opcode scan, hardware Intel CET (`PT_GNU_PROPERTY` `IBT`/`SHSTK`, `endbr64` count, ROP density), and deterministic SHA-256 Merkle root. |
 | **Hermetic `seccomp-bpf` Sandbox** | `ADR-0039`/`0040` | `shipwright guard sandbox --hermetic` | Applies POSIX `setrlimit` (`RLIMIT_CORE=0`, `NOFILE<=1024`, `FSIZE<=256MiB`) + unprivileged `unshare(CLONE_NEWUSER\|CLONE_NEWNET)` before locking `PR_SET_NO_NEW_PRIVS` + 46-instruction `seccomp-bpf` proved leak-free across 2^96 inputs by Z3 `QF_BV`. |
 | **Zero-JS Native Rust TCB (`G9_MACHINE_TCB`)** | `ADR-0039`/`0040` | `shipwright prove tcb` · `shipwright pcc verify --machine-tcb` | Mirrors all 4 Lean 4 modules outside Bun/JS (`12/12`), pre-exec ELF64 audited (`--forbid-raw-syscalls`), executed strictly inside `sandbox-rs`, cross-attested bit-for-bit, and wired into the `<250`-LOC PCC kernel as Gate 9. |
-| **Signed `WOTS-SHA256-w16` Machine ProofReceipts** | `ADR-0040` (v15) | `shipwright prove attest [--out <file>] [--verify <file>]` | Executes all live v15 engines and binds commit SHA, Lean 4 theorem count, Lean 4 → Rust CIC export SHA-256, `QF_BV` + LRAT, ELF64 Merkle root, hermetic `rlimit` + `seccomp-bpf`, and native TCB SHA-256 into an offline-verifiable 67-chain post-quantum receipt. |
+| **Sealed Machine ProofReceipts** | `ADR-0040` (v15) | `shipwright prove attest [--out <file>] [--verify <file>]` | Executes all live v15 engines and binds commit SHA, Lean 4 theorem count, Lean 4 → Rust CIC export SHA-256, `QF_BV` + LRAT, ELF64 Merkle root, hermetic `rlimit` + `seccomp-bpf`, and native TCB SHA-256 into one receipt, sealed with this machine's key: Ed25519, plus ML-DSA-65 when Bun supports it ([ADR-0043](https://github.com/sethdford/shipwright/blob/main/docs/adr/0043-trusted-receipt-seals.md)). |
 | **v13.0 AI-Research Verified Autonomy** | `ADR-0038` (v13) | `shipwright guard lock` · `shipwright eval mutate-gates` · `shipwright spec probe` · `shipwright canary dro` | Pre-execution Honesty Spec Lock (`L1/L5/L6`), 10-fault Gate Mutator (`100%` kill / `0%` FPR), live Z3 `#probe` + `B1–B8` Claim Gate, De Bruijn AST canonicalizer, AutoSpec-Fix CEGAR, and Wasserstein-1 DRO TailCVaR with Z3 `QF_LRA` continuous drift proofs. |
 
 ## End-to-End CLI Walkthrough
@@ -46,7 +46,7 @@ shipwright guard sandbox --hermetic --json
 # 5. Enforce Gate 9 (G9_MACHINE_TCB) in the <250-LOC PCC merge kernel
 shipwright pcc verify --machine-tcb --json
 
-# 6. Sign & offline-verify a 67-chain WOTS-SHA256-w16 Machine ProofReceipt
+# 6. Seal a machine receipt, then verify it offline
 shipwright prove attest --json
 shipwright prove attest --verify ~/.shipwright/v15-machine-receipt.json --json
 ```

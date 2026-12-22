@@ -7,7 +7,7 @@ import {
   verify as nodeVerify,
   timingSafeEqual,
 } from "node:crypto";
-import { existsSync, mkdirSync, readFileSync } from "node:fs";
+import { chmodSync, existsSync, mkdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import type {
   AttestationSignature,
@@ -22,11 +22,8 @@ import { err, ok, type Result } from "../../shared/kernel/result";
 import { resolvePaths } from "../paths";
 import { NodeArtifactStore } from "../state/node-artifact-store";
 import { appendStateEntry } from "../state/state-lease";
-import {
-  type SigstoreBundle,
-  signKeylessSigstoreBundle,
-  verifySigstoreBundle,
-} from "./sigstore-bundle";
+import { type SigstoreBundle, signKeylessSigstoreBundle } from "./sigstore-bundle";
+import { verifySigstoreBundle } from "./sigstore-verify";
 
 const TRUST_STREAM = "delivery:trust";
 
@@ -67,16 +64,17 @@ export class CryptoTrustPort implements TrustPort {
     const privPath = join(this.keyDir(), `${safeId}.ed25519.priv.pem`);
     const pubPath = join(this.keyDir(), `${safeId}.ed25519.pub.pem`);
     if (existsSync(privPath) && existsSync(pubPath)) {
+      chmodSync(privPath, 0o600); // keys made before v17 were readable by other users
       return {
         privPem: readFileSync(privPath, "utf8"),
         pubPem: readFileSync(pubPath, "utf8"),
       };
     }
-    mkdirSync(this.keyDir(), { recursive: true });
+    mkdirSync(this.keyDir(), { recursive: true, mode: 0o700 });
     const { privateKey, publicKey } = generateKeyPairSync("ed25519");
     const privPem = privateKey.export({ type: "pkcs8", format: "pem" }).toString();
     const pubPem = publicKey.export({ type: "spki", format: "pem" }).toString();
-    await this.artifacts.write(privPath, privPem);
+    await this.artifacts.write(privPath, privPem, 0o600);
     await this.artifacts.write(pubPath, pubPem);
     return { privPem, pubPem };
   }
@@ -159,18 +157,29 @@ export class CryptoTrustPort implements TrustPort {
     } catch {
       return err("Invalid Sigstore bundle JSON");
     }
+    const chainPem = this.privateFulcioChain();
+    if (!chainPem.ok) return chainPem;
     const res = verifySigstoreBundle(bundle, {
       expectedIssuer,
       expectedSubjectPattern: new RegExp(expectedSubjectPattern),
+      ...(chainPem.value ? { chainPem: chainPem.value } : {}),
     });
     if (!res.ok) return res;
-    return ok({
-      verified: true,
-      logIndex: res.value.logIndex,
-      payloadBase64: bundle.dsseEnvelope.payload,
-      oidcIssuer: bundle.verificationMaterial.oidcIssuer,
-      oidcSubject: bundle.verificationMaterial.oidcSubject,
-    });
+    return ok({ ...res.value, payloadBase64: bundle.dsseEnvelope.payload });
+  }
+
+  /** A private Fulcio needs its own CA file; without one the public Sigstore chain is used. */
+  private privateFulcioChain(): Result<readonly string[] | undefined, string> {
+    const path = this.env.SHIPWRIGHT_FULCIO_CHAIN;
+    if (!path) return ok(undefined);
+    try {
+      const certs = readFileSync(path, "utf8").match(
+        /-----BEGIN CERTIFICATE-----[^-]+-----END CERTIFICATE-----/g,
+      );
+      return certs ? ok(certs) : err(`SHIPWRIGHT_FULCIO_CHAIN has no certificates: ${path}`);
+    } catch {
+      return err(`SHIPWRIGHT_FULCIO_CHAIN cannot be read: ${path}`);
+    }
   }
 
   async readText(path: string): Promise<string | null> {

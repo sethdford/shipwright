@@ -10,6 +10,7 @@ import {
 } from "node:fs";
 import { dirname, resolve } from "node:path";
 import type { ProcessResult, ProcessRunner, WorkspaceStore } from "../../shared/kernel/ports";
+import { FileReceiptKeyring } from "../delivery/receipt-keyring";
 import { resolvePaths } from "../paths";
 import { NodeArtifactStore } from "./node-artifact-store";
 
@@ -21,6 +22,7 @@ export class FsWorkspaceStore implements WorkspaceStore {
   readonly home: string;
   readonly cwd: string;
   readonly packageRoot: string;
+  readonly receiptKeys: FileReceiptKeyring;
 
   constructor(
     private readonly runner: ProcessRunner,
@@ -28,6 +30,7 @@ export class FsWorkspaceStore implements WorkspaceStore {
     cwd: string,
   ) {
     this.home = resolvePaths(env).home;
+    this.receiptKeys = new FileReceiptKeyring(this.home);
     this.cwd = cwd;
     this.packageRoot = resolve(import.meta.dir, "../../..");
   }

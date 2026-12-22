@@ -59,12 +59,12 @@ const V15_ENGINES: readonly V15ClosedLoopEngine[] = [
   },
   {
     id: "V15_3_PQ_MACHINE_PROOF_RECEIPTS",
-    name: "Post-Quantum WOTS-SHA256-w16 67-Chain Signed Machine ProofReceipts",
+    name: "Sealed Machine ProofReceipts",
     layer: "pq-machine-receipt",
     command: "shipwright prove attest --json",
     status: "active",
     detail:
-      "Binds live Lean 4 theorems, Lean 4 -> Rust CIC export SHA-256, Z3 QF_BV + 28-step LRAT, ELF64 Merkle root, hermetic rlimit+seccomp-bpf proof, and native Rust TCB SHA-256 into an offline-verifiable 67-chain WOTS-SHA256-w16 receipt.",
+      "Binds live Lean 4 theorems, Lean 4 -> Rust CIC export SHA-256, Z3 QF_BV + 28-step LRAT, ELF64 Merkle root, hermetic rlimit+seccomp-bpf proof, and native Rust TCB SHA-256 into one receipt sealed with this machine's key (ADR-0043).",
   },
 ];
 

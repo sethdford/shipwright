@@ -146,7 +146,7 @@ describe("v15.0 live closed-loop proofs (ADR-0040)", () => {
     }
   });
 
-  test("Pillar 3: shipwright prove attest signs live 67-chain WOTS-SHA256-w16 receipt, --verify accepts it, and --verify rejects 1-byte tamper", async () => {
+  test("Pillar 3: shipwright prove attest seals a live machine receipt, --verify accepts it, and rejects a 1-byte tamper, the wrong commit and another machine", async () => {
     const env = createTestEnv();
     try {
       const runner = new BunProcessRunner();
@@ -209,6 +209,25 @@ describe("v15.0 live closed-loop proofs (ADR-0040)", () => {
       });
       expect(okVerify.exitCode).toBe(0);
       expect((JSON.parse(okVerify.stdout.trim()) as { verified: boolean }).verified).toBe(true);
+
+      const verifyAs = (home: string, ...extra: string[]) =>
+        runner.run({
+          argv: [
+            "env",
+            `HOME=${home}`,
+            "bun",
+            join(REPO_ROOT, "src/cli.ts"),
+            "prove",
+            "attest",
+            "--verify",
+            receiptOut,
+            ...extra,
+          ],
+          cwd: REPO_ROOT,
+          timeoutMs: 15_000,
+        });
+      expect((await verifyAs(env.home, "--commit", "0".repeat(40))).exitCode).toBe(2);
+      expect((await verifyAs(join(env.root, "stranger"))).exitCode).toBe(2);
 
       // Tamper 1 claim in saved receipt -> offline --verify MUST exit 2 (fail-closed)
       const parsed = JSON.parse(readFileSync(receiptOut, "utf8")) as {

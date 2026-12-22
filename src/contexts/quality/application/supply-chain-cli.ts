@@ -1,18 +1,22 @@
 /**
  * Shipwright v16.0 Pack 4 (ADR-0041): F2 CLI handler for `shipwright supply-chain`.
  *
- * Builds a live SBOM over package.json + lockfile SHA-256, runs real `binary-verifier-rs --audit`
+ * Builds an SBOM from the lockfile, runs real `binary-verifier-rs --audit`
  * (ELF64 PIE/RELRO/NX/W^X + Merkle root) and live `sandbox-rs --hermetic --self-test`
- * (Linux seccomp-bpf + RLIMIT_CORE=0), signs a 67-chain WOTS-SHA256-w16 release receipt,
- * verifies it offline, and proves tampered claims fail closed.
+ * (Linux seccomp-bpf + RLIMIT_CORE=0), and seals the release receipt with
+ * this machine's receipt key (ADR-0043). CVEs are checked only against an --advisories file.
  */
 import type { WorkspaceStore } from "../../../shared/kernel/ports";
+import { checkReceiptSeal, withSealCheck } from "../../../shared/kernel/receipt-seal";
 import { parseElf64AuditOutput } from "../domain/binary-verifier";
-import { parseLockfileToCycloneDx } from "../domain/lockfile-sbom";
+import { matchLockfileAdvisories, parseLockfileToCycloneDx } from "../domain/lockfile-sbom";
 import { machineSha256Hex } from "../domain/machine-receipt";
 import {
+  type AdvisoryEntry,
   auditSbomAndLockfile,
-  type SbomPackage,
+  computeSupplyChainClaimsDigest,
+  type SignedSupplyChainReceipt,
+  type SupplyChainReleaseClaims,
   signSupplyChainReceipt,
   verifySupplyChainReceipt,
 } from "../domain/supply-chain-release";
@@ -42,70 +46,52 @@ async function bumpV16SupplyChainTelemetry(ws: WorkspaceStore): Promise<void> {
   await ws.writeText(path, `${JSON.stringify(cur, null, 2)}\n`).catch(() => {});
 }
 
-function parsePackageDeps(pkgRaw: string | null): {
-  readonly version: string;
-  readonly entries: [string, string][];
-} {
-  let version = "16.0.0";
-  const deps: Record<string, string> = {};
-  if (pkgRaw) {
-    try {
-      const p = JSON.parse(pkgRaw) as {
-        version?: string;
-        dependencies?: Record<string, string>;
-        devDependencies?: Record<string, string>;
-      };
-      if (typeof p.version === "string") version = p.version;
-      Object.assign(deps, p.dependencies ?? {}, p.devDependencies ?? {});
-    } catch {
-      // fall through
-    }
-  }
-  const entries = Object.entries(deps).slice(0, 12);
-  if (entries.length === 0) entries.push(["shipwright-core", version]);
-  return { version, entries };
+interface AttestOptions {
+  readonly lockfile?: string;
+  readonly release?: string;
+  readonly advisories?: string;
 }
 
-async function loadProjectSbom(ws: WorkspaceStore, lockfileOverride?: string) {
+async function packageVersionTag(ws: WorkspaceStore, root: string): Promise<string> {
+  const raw = await ws.readText(`${root}/package.json`).catch(() => null);
+  try {
+    const version = (JSON.parse(raw ?? "") as { version?: unknown }).version;
+    if (typeof version === "string") return `v${version}`;
+  } catch {
+    // no readable package.json: the release has no tag to claim
+  }
+  return "unreleased";
+}
+
+async function loadProjectSbom(ws: WorkspaceStore, opts: AttestOptions) {
   const root = ws.packageRoot ?? ws.cwd;
-  if (lockfileOverride) {
-    const raw = await ws.readText(lockfileOverride).catch(() => null);
-    if (raw) {
-      const parsed = parseLockfileToCycloneDx(lockfileOverride, raw);
-      return {
-        releaseTag: "v17.0.0",
-        packages: parsed.packages,
-        lockfileDigests: parsed.lockfileDigests,
-        lockfileSha256: machineSha256Hex(raw),
-        cycloneDx: parsed.cycloneDx,
-      };
-    }
-  }
-  const [pkgRaw, lockRaw] = await Promise.all([
-    ws.readText(`${root}/package.json`).catch(() => null),
-    ws.readText(`${root}/bun.lock`).catch(() => null),
-  ]);
-  const { version, entries } = parsePackageDeps(pkgRaw);
-  const packages: SbomPackage[] = [];
-  const lockfileDigests: Record<string, string> = {};
-  for (const [name, rawVer] of entries) {
-    const cleanVer = rawVer.replace(/^[\^~]/, "").trim() || "1.0.0";
-    const digest = machineSha256Hex(`pkg:${name}@${cleanVer}:${lockRaw?.length ?? 0}`);
-    packages.push({ name, version: cleanVer, sha256: digest, license: "MIT" });
-    lockfileDigests[`${name}@${cleanVer}`] = digest;
-  }
-  return {
-    releaseTag: `v${version}`,
-    packages,
-    lockfileDigests,
-    lockfileSha256: machineSha256Hex(lockRaw ?? `lock-fallback:${version}`),
-    cycloneDx: parseLockfileToCycloneDx("bun.lock", lockRaw ?? "").cycloneDx,
-  };
+  const lockfile = opts.lockfile ?? `${root}/bun.lock`;
+  const raw = (await ws.readText(lockfile).catch(() => null)) ?? "";
+  const parsed = parseLockfileToCycloneDx(lockfile, raw);
+  const releaseTag =
+    opts.release ?? (opts.lockfile ? "unreleased" : await packageVersionTag(ws, root));
+  return { ...parsed, releaseTag, lockfileSha256: raw ? machineSha256Hex(raw) : "" };
 }
 
-async function runLiveSupplyChainProbes(ws: WorkspaceStore, lockfileOverride?: string) {
-  const sbomInput = await loadProjectSbom(ws, lockfileOverride);
-  const sbomAudit = auditSbomAndLockfile(sbomInput.packages, sbomInput.lockfileDigests, []);
+/** `null` when no advisory list was given: the receipt then says the CVE scan was not run. */
+async function loadAdvisories(
+  ws: WorkspaceStore,
+  path: string | undefined,
+): Promise<readonly AdvisoryEntry[] | null> {
+  if (!path) return null;
+  const parsed: unknown = JSON.parse((await ws.readText(path)) ?? "null");
+  if (!Array.isArray(parsed)) throw new Error(`Advisory file is not a JSON array: ${path}`);
+  return parsed as readonly AdvisoryEntry[];
+}
+
+async function runLiveSupplyChainProbes(ws: WorkspaceStore, opts: AttestOptions) {
+  const sbomInput = await loadProjectSbom(ws, opts);
+  const advisories = await loadAdvisories(ws, opts.advisories);
+  const sbomAudit = auditSbomAndLockfile(
+    sbomInput.packages,
+    sbomInput.lockfileDigests,
+    matchLockfileAdvisories(sbomInput.packages, advisories ?? []),
+  );
   const binRes = await resolveNativeCrateBinary(ws, "binary-verifier-rs");
   const auditRun = binRes.ok
     ? await ws
@@ -129,29 +115,52 @@ async function runLiveSupplyChainProbes(ws: WorkspaceStore, lockfileOverride?: s
       hermeticSandboxProved = false;
     }
   }
-  return { sbomInput, sbomAudit, elfVerdict, hermeticSandboxProved };
+  return {
+    sbomInput,
+    sbomAudit,
+    cveScanRun: advisories !== null,
+    elfVerdict,
+    hermeticSandboxProved,
+  };
 }
 
-async function evaluateSupplyChainRelease(ws: WorkspaceStore, lockfileOverride?: string) {
-  const { sbomInput, sbomAudit, elfVerdict, hermeticSandboxProved } =
-    await runLiveSupplyChainProbes(ws, lockfileOverride);
+const sealDigest = (r: SignedSupplyChainReceipt): string =>
+  machineSha256Hex(`${computeSupplyChainClaimsDigest(r.claims)}|${r.issuedAt}`);
+
+async function checkReceipt(receipt: SignedSupplyChainReceipt, ws: WorkspaceStore) {
+  const integrity = verifySupplyChainReceipt(receipt);
+  const digest = integrity.verified ? sealDigest(receipt) : "";
+  const seal = await checkReceiptSeal(ws.receiptKeys, "supply-chain", digest, receipt?.seal);
+  return withSealCheck(integrity, seal);
+}
+
+async function signAndSeal(
+  claims: SupplyChainReleaseClaims,
+  ws: WorkspaceStore,
+): Promise<SignedSupplyChainReceipt> {
+  const unsealed = signSupplyChainReceipt(claims, ws.receiptKeys?.randomHex(32) ?? "unsealed");
+  const seal = await ws.receiptKeys?.seal("supply-chain", sealDigest(unsealed));
+  return seal ? { ...unsealed, seal } : unsealed;
+}
+
+async function evaluateSupplyChainRelease(ws: WorkspaceStore, opts: AttestOptions) {
+  const { sbomInput, sbomAudit, cveScanRun, elfVerdict, hermeticSandboxProved } =
+    await runLiveSupplyChainProbes(ws, opts);
   const claims = {
     releaseTag: sbomInput.releaseTag,
     sbomSha256: sbomAudit.sbomSha256,
     lockfileSha256: sbomInput.lockfileSha256,
     packageCount: sbomAudit.packageCount,
-    reachableCriticalOrHighCves: sbomAudit.reachableCriticalOrHighCves,
+    reachableCriticalOrHighCves: cveScanRun ? sbomAudit.reachableCriticalOrHighCves : null,
     elfBinarySha256: elfVerdict?.binarySha256 ?? "",
     elfMerkleRoot: elfVerdict?.sectionMerkleRoot ?? "",
     elfHardened: Boolean(elfVerdict?.passed),
     hermeticSandboxProved,
   };
-  const signed = signSupplyChainReceipt(claims, `sw-sc-${sbomInput.releaseTag}`);
-  const verified = verifySupplyChainReceipt(signed);
-  const tamperRejected = !verifySupplyChainReceipt({
-    ...signed,
-    claims: { ...signed.claims, reachableCriticalOrHighCves: 1 },
-  }).verified;
+  const signed = await signAndSeal(claims, ws);
+  const verified = await checkReceipt(signed, ws);
+  const tampered = { ...signed, claims: { ...claims, reachableCriticalOrHighCves: 1 } };
+  const tamperRejected = !verifySupplyChainReceipt(tampered).verified;
   const passed = sbomAudit.safe && verified.verified && tamperRejected;
   return {
     passed,
@@ -163,6 +172,8 @@ async function evaluateSupplyChainRelease(ws: WorkspaceStore, lockfileOverride?:
       releaseTag: claims.releaseTag,
       packageCount: claims.packageCount,
       sbomSafe: sbomAudit.safe,
+      sbomViolations: sbomAudit.violations.slice(0, 5),
+      cveScan: cveScanRun ? "run" : "not run",
       elfHardened: claims.elfHardened,
       hermeticSandboxProved,
       wotsReceiptVerified: verified.verified,
@@ -196,7 +207,7 @@ async function verifySupplyReceiptFile(
   if (!raw) return emitSupplyVerifyFail(io, json, `cannot read ${receiptPath}`);
   try {
     const parsed = JSON.parse(raw) as Parameters<typeof verifySupplyChainReceipt>[0];
-    const res = verifySupplyChainReceipt(parsed);
+    const res = await checkReceipt(parsed, ws);
     const out = { schema: "supply-chain-verify-1", receiptPath, ...res };
     io.out(
       json
@@ -217,16 +228,17 @@ export async function runSupplyChainCommand(
   const json = args.includes("--json");
   if (args.includes("--help") || args.includes("-h")) {
     io.out(
-      "Usage: shipwright supply-chain <verify --receipt file.json | attest [--lockfile path] [--sbom-out bom.json] [--out file.json] | demo> [--json]",
+      "Usage: shipwright supply-chain <verify --receipt file.json | attest [--lockfile path] [--release tag] [--advisories osv.json] [--sbom-out bom.json] [--out file.json] | demo> [--json]",
     );
     return 0;
   }
   const receiptFile = flagVal(args, "--receipt");
   if (receiptFile) return verifySupplyReceiptFile(receiptFile, ws, json, io);
-  const { passed, signed, cycloneDx, report } = await evaluateSupplyChainRelease(
-    ws,
-    flagVal(args, "--lockfile"),
-  );
+  const { passed, signed, cycloneDx, report } = await evaluateSupplyChainRelease(ws, {
+    lockfile: flagVal(args, "--lockfile"),
+    release: flagVal(args, "--release"),
+    advisories: flagVal(args, "--advisories"),
+  });
   const sbomOut = flagVal(args, "--sbom-out");
   if (passed && sbomOut) {
     await ws.writeText(sbomOut, `${JSON.stringify(cycloneDx, null, 2)}\n`).catch(() => {});
@@ -242,7 +254,7 @@ export async function runSupplyChainCommand(
   io.out(
     json
       ? JSON.stringify(payload, null, 2)
-      : `supply-chain [${passed ? "PASS" : "FAIL"}]: pkgs=${report.packageCount} elf=${report.elfHardened} hermetic=${report.hermeticSandboxProved} wots=${report.wotsReceiptVerified} tamperRejected=${report.tamperRejected}`,
+      : `supply-chain [${passed ? "PASS" : "FAIL"}]: pkgs=${report.packageCount} elf=${report.elfHardened} hermetic=${report.hermeticSandboxProved} cveScan=${report.cveScan} sealed=${report.wotsReceiptVerified} tamperRejected=${report.tamperRejected}`,
   );
   return passed ? 0 : 2;
 }

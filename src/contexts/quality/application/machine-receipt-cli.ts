@@ -2,12 +2,15 @@
  * Shipwright v15.0 Pillar 3 (ADR-0040): F2 CLI handler for `shipwright prove attest`.
  *
  * Executes all live Lean 4 + Rust CIC bridge + Z3 QF_BV + 28-step LRAT + ELF64 +
- * hermetic Linux seccomp-bpf + native Rust TCB engines, signs a 67-chain WOTS-SHA256-w16
- * `SignedMachineProofReceipt`, verifies it offline, and supports `--verify <receipt.json>`.
+ * hermetic Linux seccomp-bpf + native Rust TCB engines and seals the result with this machine's
+ * receipt key. `--verify <receipt.json>` accepts only receipts sealed by a trusted key (ADR-0043).
  */
 import type { WorkspaceStore } from "../../../shared/kernel/ports";
+import { checkReceiptSeal, withSealCheck } from "../../../shared/kernel/receipt-seal";
 import {
+  computeMachineClaimsDigest,
   type MachineAttestationClaims,
+  machineSha256Hex,
   type SignedMachineProofReceipt,
   signMachineProofReceipt,
   verifyMachineProofReceipt,
@@ -87,16 +90,48 @@ function extractClaims(
   };
 }
 
+/** The engines run from the Shipwright checkout, so that is the commit the receipt is about. */
+async function toolchainCommit(ws: WorkspaceStore): Promise<string | null> {
+  const git = (args: readonly string[]) =>
+    ws
+      .run(["git", ...args], { cwd: ws.packageRoot ?? ws.cwd, timeoutMs: 5_000 })
+      .catch(() => ({ exitCode: 1, stdout: "", stderr: "", timedOut: false }));
+  const head = await git(["rev-parse", "HEAD"]);
+  const status = await git(["status", "--porcelain"]);
+  const sha = head.stdout.trim();
+  if (head.exitCode !== 0 || !sha || status.exitCode !== 0) return null;
+  return status.stdout.trim() ? `${sha}-dirty` : sha;
+}
+
+/** `issuedAt` is outside the claims digest, so the seal covers it too. */
+const sealDigest = (r: SignedMachineProofReceipt): string =>
+  machineSha256Hex(`${computeMachineClaimsDigest(r.claims)}|${r.issuedAt}`);
+
+async function checkReceipt(receipt: SignedMachineProofReceipt, ws: WorkspaceStore) {
+  const integrity = verifyMachineProofReceipt(receipt);
+  const digest = integrity.verified ? sealDigest(receipt) : "";
+  const seal = await checkReceiptSeal(ws.receiptKeys, "machine-proof", digest, receipt?.seal);
+  return withSealCheck(integrity, seal);
+}
+
+async function sealReceipt(
+  unsealed: SignedMachineProofReceipt,
+  ws: WorkspaceStore,
+): Promise<SignedMachineProofReceipt> {
+  if (!ws.receiptKeys) return unsealed;
+  return { ...unsealed, seal: await ws.receiptKeys.seal("machine-proof", sealDigest(unsealed)) };
+}
+
 async function collectLiveClaims(
   ws: WorkspaceStore,
 ): Promise<
   | { readonly ok: true; readonly claims: MachineAttestationClaims }
   | { readonly ok: false; readonly err: string }
 > {
-  const head = await ws
-    .run(["git", "rev-parse", "--short", "HEAD"], { timeoutMs: 5_000 })
-    .catch(() => ({ exitCode: 1, stdout: "", stderr: "", timedOut: false }));
-  const commitSha = head.exitCode === 0 && head.stdout.trim() ? head.stdout.trim() : "HEAD";
+  const commitSha = await toolchainCommit(ws);
+  if (!commitSha) {
+    return { ok: false, err: "Cannot attest: the Shipwright install is not a git checkout." };
+  }
   const lean = await runCliJson(ws, ["prove", "lean"]);
   const bridge = await runCliJson(ws, ["prove", "dual-kernel", "--lean4-bridge"]);
   const bitvec = await runCliJson(ws, ["prove", "bitvec"]);
@@ -116,6 +151,7 @@ async function collectLiveClaims(
 
 async function handleVerifyReceipt(
   filePath: string,
+  expectedCommit: string | undefined,
   json: boolean,
   ws: WorkspaceStore,
   io: MachineReceiptIO,
@@ -132,7 +168,19 @@ async function handleVerifyReceipt(
     io.err(`✗ Invalid JSON in machine receipt: ${filePath}`);
     return 2;
   }
-  const result = verifyMachineProofReceipt(receipt);
+  const checked = await checkReceipt(receipt, ws);
+  const wrongCommit =
+    expectedCommit !== undefined && receipt?.claims?.commitSha !== expectedCommit
+      ? `Receipt is for commit ${String(receipt?.claims?.commitSha)}, not ${expectedCommit}.`
+      : null;
+  const result = wrongCommit
+    ? {
+        ...checked,
+        verified: false,
+        violations: [...checked.violations, wrongCommit],
+        reason: wrongCommit,
+      }
+    : checked;
   io.out(
     json
       ? JSON.stringify(result, null, 2)
@@ -148,7 +196,7 @@ export async function runProveAttest(
 ): Promise<number> {
   const json = args.includes("--json");
   const verifyPath = flagVal(args, "--verify");
-  if (verifyPath) return handleVerifyReceipt(verifyPath, json, ws, io);
+  if (verifyPath) return handleVerifyReceipt(verifyPath, flagVal(args, "--commit"), json, ws, io);
 
   const collected = await collectLiveClaims(ws);
   if (!collected.ok) {
@@ -156,9 +204,9 @@ export async function runProveAttest(
     io.out(json ? JSON.stringify(fail, null, 2) : `prove attest [FAIL]: ${collected.err}`);
     return 2;
   }
-  const seed = `${collected.claims.commitSha}:${collected.claims.tcbBinarySha256}:${Date.now()}`;
-  const receipt = signMachineProofReceipt(collected.claims, seed);
-  const verification = verifyMachineProofReceipt(receipt);
+  const seed = ws.receiptKeys?.randomHex(32) ?? "unsealed";
+  const receipt = await sealReceipt(signMachineProofReceipt(collected.claims, seed), ws);
+  const verification = await checkReceipt(receipt, ws);
   const outPath =
     flagVal(args, "--out") ?? (ws.home ? `${ws.home}/.shipwright/v15-machine-receipt.json` : null);
   if (outPath && verification.verified) {

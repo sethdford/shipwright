@@ -15,11 +15,11 @@ export class NodeArtifactStore implements ArtifactStore {
     }
   }
 
-  async write(path: string, text: string): Promise<Result<void, AdapterError>> {
+  async write(path: string, text: string, mode?: number): Promise<Result<void, AdapterError>> {
     const tmp = `${path}.tmp.${process.pid}`;
     try {
       await mkdir(dirname(path), { recursive: true });
-      await writeFile(tmp, text);
+      await writeFile(tmp, text, mode === undefined ? undefined : { mode });
       await rename(tmp, path);
       return ok(undefined);
     } catch (cause) {

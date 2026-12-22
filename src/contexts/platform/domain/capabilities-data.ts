@@ -57,7 +57,7 @@ export const CAPABILITY_ROWS: readonly CapabilityRow[] = [
   ["quality", "eval", "eval", "read-only", "Evaluate factory promotion gates & regressions"],
   ["quality", "bench", "bench", "local-write", "Run SWE-bench & private holdout benchmark arms"],
   ["quality", "data", "data", "external-fenced", "Verify data schema evolution, Z3 PII IFC & F10 backfill", undefined, "shipwright_data_verify"],
-  ["quality", "supply-chain", "supply-chain", "read-only", "Verify SBOM/lockfile, ELF64, hermetic sandbox & WOTS attestation", undefined, "shipwright_supply_chain_verify"],
+  ["quality", "supply-chain", "supply-chain", "read-only", "Verify SBOM/lockfile, ELF64, hermetic sandbox & sealed receipt", undefined, "shipwright_supply_chain_verify"],
   // planning
   ["planning", "spec-check", "spec-check", "read-only", "Check specification completeness & criteria", undefined, "shipwright_spec_check"],
   ["planning", "spec-clarity", "spec", "read-only", "Score issue ambiguity entropy & clarifying Qs", "clarity", "shipwright_spec_clarity"],
@@ -72,7 +72,7 @@ export const CAPABILITY_ROWS: readonly CapabilityRow[] = [
   ["governance", "exception", "exception", "read-only", "Triage changed paths for zero-human vs review", undefined, "shipwright_exception_triage"],
   ["governance", "immune", "immune", "local-write", "Generate deterministic regressions from incidents"],
   ["governance", "iac", "iac", "read-only", "Verify Terraform/K8s security policies & FinOps sizing in Z3", undefined, "shipwright_iac_audit"],
-  ["governance", "comply", "comply", "read-only", "Enforce ML release gate & sign SOC2/ISO/HIPAA WOTS bundle", undefined, "shipwright_comply_gate"],
+  ["governance", "comply", "comply", "read-only", "Enforce ML release gate & seal SOC2/ISO/HIPAA evidence", undefined, "shipwright_comply_gate"],
   // intelligence
   ["intelligence", "route", "model-route", "read-only", "Select highest-ROI model for stage & complexity", undefined, "shipwright_model_route"],
   ["intelligence", "cross-review", "model-route", "read-only", "Select independent cross-family reviewer model", undefined, "shipwright_cross_family_review_plan"],

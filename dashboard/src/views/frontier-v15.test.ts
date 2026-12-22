@@ -61,7 +61,7 @@ describe("Dashboard Frontier Studio v13–v15 cards", () => {
     hydrateV13ToV15Cards(root);
     await new Promise((r) => setTimeout(r, 20));
     expect(root.querySelector("#v15-verdict-badge")?.textContent).toBe("v15.0.0 · 3/3 Active");
-    expect(root.querySelector("#v15-telemetry-bar")?.textContent).toContain("verified on disk");
+    expect(root.querySelector("#v15-telemetry-bar")?.textContent).toContain("file on disk");
     expect(root.querySelector("#v15-engines-grid")?.textContent).toContain("Closed-Loop Lean 4");
     expect(root.querySelector("#v14-verdict-badge")?.textContent).toBe("v15.0.0 · 6/6 Active");
     expect(root.querySelector("#v13-verdict-badge")?.textContent).toBe("v15.0.0 · 6/6 Active");
