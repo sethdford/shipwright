@@ -8,6 +8,7 @@
  */
 import type { WorkspaceStore } from "../../../shared/kernel/ports";
 import { parseElf64AuditOutput } from "../domain/binary-verifier";
+import { parseLockfileToCycloneDx } from "../domain/lockfile-sbom";
 import { machineSha256Hex } from "../domain/machine-receipt";
 import {
   auditSbomAndLockfile,
@@ -65,8 +66,21 @@ function parsePackageDeps(pkgRaw: string | null): {
   return { version, entries };
 }
 
-async function loadProjectSbom(ws: WorkspaceStore) {
+async function loadProjectSbom(ws: WorkspaceStore, lockfileOverride?: string) {
   const root = ws.packageRoot ?? ws.cwd;
+  if (lockfileOverride) {
+    const raw = await ws.readText(lockfileOverride).catch(() => null);
+    if (raw) {
+      const parsed = parseLockfileToCycloneDx(lockfileOverride, raw);
+      return {
+        releaseTag: "v17.0.0",
+        packages: parsed.packages,
+        lockfileDigests: parsed.lockfileDigests,
+        lockfileSha256: machineSha256Hex(raw),
+        cycloneDx: parsed.cycloneDx,
+      };
+    }
+  }
   const [pkgRaw, lockRaw] = await Promise.all([
     ws.readText(`${root}/package.json`).catch(() => null),
     ws.readText(`${root}/bun.lock`).catch(() => null),
@@ -85,11 +99,12 @@ async function loadProjectSbom(ws: WorkspaceStore) {
     packages,
     lockfileDigests,
     lockfileSha256: machineSha256Hex(lockRaw ?? `lock-fallback:${version}`),
+    cycloneDx: parseLockfileToCycloneDx("bun.lock", lockRaw ?? "").cycloneDx,
   };
 }
 
-async function runLiveSupplyChainProbes(ws: WorkspaceStore) {
-  const sbomInput = await loadProjectSbom(ws);
+async function runLiveSupplyChainProbes(ws: WorkspaceStore, lockfileOverride?: string) {
+  const sbomInput = await loadProjectSbom(ws, lockfileOverride);
   const sbomAudit = auditSbomAndLockfile(sbomInput.packages, sbomInput.lockfileDigests, []);
   const binRes = await resolveNativeCrateBinary(ws, "binary-verifier-rs");
   const auditRun = binRes.ok
@@ -117,9 +132,9 @@ async function runLiveSupplyChainProbes(ws: WorkspaceStore) {
   return { sbomInput, sbomAudit, elfVerdict, hermeticSandboxProved };
 }
 
-async function evaluateSupplyChainRelease(ws: WorkspaceStore) {
+async function evaluateSupplyChainRelease(ws: WorkspaceStore, lockfileOverride?: string) {
   const { sbomInput, sbomAudit, elfVerdict, hermeticSandboxProved } =
-    await runLiveSupplyChainProbes(ws);
+    await runLiveSupplyChainProbes(ws, lockfileOverride);
   const claims = {
     releaseTag: sbomInput.releaseTag,
     sbomSha256: sbomAudit.sbomSha256,
@@ -141,6 +156,7 @@ async function evaluateSupplyChainRelease(ws: WorkspaceStore) {
   return {
     passed,
     signed,
+    cycloneDx: sbomInput.cycloneDx,
     report: {
       schema: "supply-chain-report-1",
       passed,
@@ -201,18 +217,26 @@ export async function runSupplyChainCommand(
   const json = args.includes("--json");
   if (args.includes("--help") || args.includes("-h")) {
     io.out(
-      "Usage: shipwright supply-chain <verify --receipt file.json | attest [--out file.json] | demo> [--json]",
+      "Usage: shipwright supply-chain <verify --receipt file.json | attest [--lockfile path] [--sbom-out bom.json] [--out file.json] | demo> [--json]",
     );
     return 0;
   }
   const receiptFile = flagVal(args, "--receipt");
   if (receiptFile) return verifySupplyReceiptFile(receiptFile, ws, json, io);
-  const { passed, signed, report } = await evaluateSupplyChainRelease(ws);
+  const { passed, signed, cycloneDx, report } = await evaluateSupplyChainRelease(
+    ws,
+    flagVal(args, "--lockfile"),
+  );
+  const sbomOut = flagVal(args, "--sbom-out");
+  if (passed && sbomOut) {
+    await ws.writeText(sbomOut, `${JSON.stringify(cycloneDx, null, 2)}\n`).catch(() => {});
+  }
   const outPath =
     flagVal(args, "--out") ??
     (ws.home ? `${ws.home}/.shipwright/v16-supply-chain-receipt.json` : undefined);
-  if (passed && outPath)
+  if (passed && outPath) {
     await ws.writeText(outPath, `${JSON.stringify(signed, null, 2)}\n`).catch(() => {});
+  }
   if (passed) await bumpV16SupplyChainTelemetry(ws);
   const payload = { ...report, ...(outPath ? { receiptPath: outPath } : {}) };
   io.out(

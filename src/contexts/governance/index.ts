@@ -40,6 +40,7 @@ export {
 export { globMatch } from "./domain/glob";
 export * from "./domain/guard-synthesizer";
 export * from "./domain/iac-parsers";
+export * from "./domain/iac-plan-json";
 export * from "./domain/iac-policy-verifier";
 export * from "./domain/immune-system";
 export {

@@ -2,6 +2,7 @@
  * Shipwright v16.1 (ADR-0041): Pure F1 Terraform HCL (.tf), Kubernetes YAML (.yaml/.yml),
  * and JSON IaC manifest parser feeding `auditIacManifest`.
  */
+import { parseLiveIacJsonSnapshot } from "./iac-plan-json";
 import type { IacResource } from "./iac-policy-verifier";
 
 function parseTerraformHcl(content: string): readonly IacResource[] {
@@ -78,6 +79,8 @@ export function parseIacManifestText(filePath: string, content: string): readonl
       ) {
         return (parsed as { resources: IacResource[] }).resources;
       }
+      const snapshot = parseLiveIacJsonSnapshot(parsed);
+      if (snapshot.length > 0) return snapshot;
     } catch {
       return [];
     }

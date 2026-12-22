@@ -12,6 +12,7 @@ export {
   runBrowserProof,
 } from "./application/browser-proof";
 export { CANDIDATE_TITLE, candidateVerifier } from "./application/candidate-verifier";
+export * from "./application/contract-cli";
 export {
   CRITIC_CHECKS,
   CRITIC_INSTRUCTIONS,
@@ -108,6 +109,7 @@ export {
   type SurvivalInput,
   type SurvivalSample,
 } from "./domain/code-survival";
+export * from "./domain/contract-prover";
 export * from "./domain/data-pipeline-verifier";
 export { headerPath } from "./domain/diff-paths";
 export * from "./domain/diff-verify";
