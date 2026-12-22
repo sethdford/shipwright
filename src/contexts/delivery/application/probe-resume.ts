@@ -12,8 +12,10 @@ import {
 } from "../domain/probe-critic";
 import type { LoopPorts } from "../loop-ports";
 
-const PROBE_TIMEOUT_MS = 300_000;
-const PROBE_MAX_TURNS = 10;
+// The critic reads the change, runs the tests and probes edge cases. Ten turns ran out before a
+// verdict in two rounds of a real run (#9205), and a missing verdict fails closed.
+const PROBE_TIMEOUT_MS = 600_000;
+const PROBE_MAX_TURNS = 30;
 const PROBE_MAX_BUDGET_USD = 1.5;
 const ZERO_USAGE: AgentUsage = { costUsd: 0, inputTokens: 0, outputTokens: 0, durationMs: 0 };
 
