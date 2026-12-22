@@ -47,6 +47,7 @@ const WORKING: Readonly<Record<string, readonly string[]>> = {
   build: ["model", "max_iterations", "max_minutes", "audit_agent"],
   test: ["coverage_min"],
   review: ["model"],
+  compound_quality: ["adversarial", "max_cycles", "model"],
   steward: ["model", "max_rounds", "max_iterations", "wait_timeout_s", "poll_interval_s"],
   validate: ["smoke_cmd", "health_url"],
   monitor: [

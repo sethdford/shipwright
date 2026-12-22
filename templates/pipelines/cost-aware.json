@@ -49,7 +49,7 @@
       "id": "compound_quality",
       "enabled": true,
       "gate": "auto",
-      "config": { "adversarial": true, "max_cycles": 2 }
+      "config": { "model": "sonnet", "adversarial": true, "max_cycles": 2 }
     },
     {
       "id": "audit",

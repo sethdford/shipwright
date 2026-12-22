@@ -12,11 +12,7 @@ afterEach(() => {
 });
 
 /** Promised by the templates and not built yet: a run warns about each. Only ever remove from here. */
-const NOT_BUILT = [
-  "compound_quality.adversarial",
-  "compound_quality.max_cycles",
-  "merge.auto_merge",
-];
+const NOT_BUILT = ["merge.auto_merge"];
 
 test("the shipped templates set only what the pipeline uses", async () => {
   env = createTestEnv();
