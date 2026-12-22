@@ -33,10 +33,10 @@ import { printStartupBanner, registerGracefulShutdown } from "./services/server-
 import { createMachinesStore } from "./services/server-machines-store.js";
 import { createNotificationService } from "./services/server-notifications.js";
 import { createSessionStore } from "./services/server-sessions.js";
-import { serveSharedPage } from "./services/shared-page.js";
 import { serveStaticFile } from "./services/server-static.js";
 import { createTeamStore } from "./services/server-team-store.js";
 import { createWsHub } from "./services/server-ws.js";
+import { serveSharedPage } from "./services/shared-page.js";
 import {
   checkRemoteDaemonHealth, fetchGithubIssueSummary, readWorktreeChangedFiles, readWorktreeDiff,
   scaleRemoteDaemon, signalPid, startLocalDaemon, stopLocalDaemon, triggerDaemonPatrol, validateMachineFields,

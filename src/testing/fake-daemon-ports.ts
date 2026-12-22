@@ -148,8 +148,7 @@ function makeFakeRuntime(c: FakeDaemonControls): DaemonRuntimePort {
     checkAuth: async () => ({ ghOk: true, claudeOk: true }),
     launchDetachedTmux: async (_s, args) => {
       c.detachedArgs.push(args);
-      c.pid = 9001;
-      c.pidAlive = true;
+      Object.assign(c, { pid: 9001, pidAlive: true });
       return ok(undefined);
     },
     killTmuxSession: async (s) => {

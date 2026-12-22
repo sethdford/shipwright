@@ -210,9 +210,11 @@ flowchart LR
   adapters_proof --> quality
   adapters_quality --> adapters
   adapters_quality --> adapters_github
+  adapters_quality --> adapters_platform
   adapters_quality --> adapters_process
   adapters_quality --> adapters_state
   adapters_quality --> kernel
+  adapters_quality --> platform
   adapters_quality --> quality
   adapters_state --> adapters
   adapters_state --> adapters_agent
