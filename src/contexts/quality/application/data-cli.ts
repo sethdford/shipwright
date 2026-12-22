@@ -9,6 +9,7 @@
 import type { Durability, FenceToken, IdempotencyKey } from "../../../shared/kernel/durability";
 import { idempotencyKey } from "../../../shared/kernel/durability";
 import type { WorkspaceStore } from "../../../shared/kernel/ports";
+import { refuseWithoutInput } from "../../../shared/kernel/sample-data";
 import {
   auditColumnIfcFlow,
   checkSchemaEvolution,
@@ -140,6 +141,15 @@ async function parseDataSpec(file: string, ws: WorkspaceStore): Promise<DataPipe
   }
 }
 
+/** Names the parts the file really has. The report must not claim the others were proved. */
+function checkedParts(spec: DataPipelineSpec): readonly string[] {
+  return [
+    ...(spec.baselineSchema?.length ? ["schema"] : []),
+    ...(spec.lineage?.length ? ["lineage"] : []),
+    ...(spec.metrics ? ["metrics"] : []),
+  ];
+}
+
 function emitDataFail(io: DataCliIO, json: boolean, msg: string): number {
   io.out(
     json
@@ -156,7 +166,10 @@ async function runCustomDataFileCheck(
   io: DataCliIO,
 ): Promise<number> {
   const spec = await parseDataSpec(file, ws);
-  if (!spec) return emitDataFail(io, json, `invalid or unreadable ${file}`);
+  const checked = spec ? checkedParts(spec) : [];
+  if (!spec || checked.length === 0) {
+    return emitDataFail(io, json, `${file}: no readable baselineSchema, lineage or metrics`);
+  }
   const schema = checkSchemaEvolution(spec.baselineSchema ?? [], spec.nextSchema ?? []);
   const ifc = auditColumnIfcFlow(spec.lineage ?? []);
   const [z3Ifc, z3Inv] = await Promise.all([
@@ -172,16 +185,17 @@ async function runCustomDataFileCheck(
     mode: "file",
     file,
     passed,
-    schemaCompatible: schema.compatible,
+    checked,
+    schemaCompatible: checked.includes("schema") ? schema.compatible : null,
     schemaViolations: schema.violations,
-    piiIfcProved: z3Ifc.proved,
+    piiIfcProved: checked.includes("lineage") ? z3Ifc.proved : null,
     ifcViolations: ifc.violations,
-    invariantsProved: z3Inv.proved,
+    invariantsProved: spec.metrics ? z3Inv.proved : null,
   };
   io.out(
     json
       ? JSON.stringify(report, null, 2)
-      : `data verify [${passed ? "PASS" : "FAIL"}]: file=${file} schema=${schema.compatible} piiIfc=${z3Ifc.verdict} invariants=${z3Inv.verdict}`,
+      : `data verify [${passed ? "PASS" : "FAIL"}]: file=${file} checked=${checked.join(",")} violations=${schema.violations.length + ifc.violations.length}`,
   );
   return passed ? 0 : 2;
 }
@@ -204,7 +218,6 @@ async function runDataDemo(
     backfill.loaded &&
     backfill.idempotentReplay &&
     backfill.staleFenceRejected;
-  if (passed) await bumpV16DataTelemetry(ws);
   const report = {
     schema: "data-pipeline-report-1",
     passed,
@@ -237,5 +250,7 @@ export async function runDataCommand(
   }
   const file = flagVal(args, "--file");
   if (file) return runCustomDataFileCheck(file, ws, json, io);
+  const refused = refuseWithoutInput(args, "data", "--file pipeline.json", io);
+  if (refused !== null) return refused;
   return runDataDemo(ws, durability, json, io);
 }

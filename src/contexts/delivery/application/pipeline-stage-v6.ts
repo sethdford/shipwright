@@ -8,7 +8,6 @@ import { assessAutonomyDecision } from "../../intelligence";
 import { headerPath } from "../../quality";
 import { buildPipelineClaimDag, evaluateClaimDag } from "../domain/claim-dag";
 import { auditDecisionDisclosure } from "../domain/decision-diff";
-import { planKillFirstLadder } from "../domain/kill-first-boed";
 import type { ProofReceipt, ProofV6Governance } from "../domain/proof-receipt";
 
 interface FormalProofShape {
@@ -88,14 +87,13 @@ function evaluateV6ClaimDag(
   refineActClean: boolean,
   disclosureClean: boolean,
 ) {
-  const formalOk = input.formalProof?.verdict === "proved";
   return evaluateClaimDag(
     buildPipelineClaimDag({
-      diffAuditPassed: input.diffAuditPassed ?? true,
+      diffAuditPassed: input.diffAuditPassed ?? false,
       refineActClean,
       decisionDisclosureClean: disclosureClean,
-      testsPassed: input.testsPassed ?? true,
-      formalProofPassed: input.formalProof ? formalOk : true,
+      testsPassed: input.testsPassed ?? false,
+      ...(input.formalProof ? { formalProofPassed: input.formalProof.verdict === "proved" } : {}),
       appProofPassed: input.appProofPassed,
     }),
   );
@@ -125,7 +123,6 @@ export function evaluatePipelineV6Governance(input: PipelineV6EvalInput): ProofV
     signedReceipt: input.hasDigests,
   });
   const dag = evaluateV6ClaimDag(input, seq.clean, disclosure.clean);
-  const boed = planKillFirstLadder();
   return {
     refineActClean: seq.clean,
     refineActViolations: violations,
@@ -135,7 +132,5 @@ export function evaluatePipelineV6Governance(input: PipelineV6EvalInput): ProofV
     undisclosedDecisions: disclosure.undisclosedSummaries,
     claimDagTrustPct: dag.trustScorePct,
     taintedClaims: dag.taintedClaims,
-    boedSavingsPct: boed.expectedSavingsPct,
-    boedOrder: boed.steps.map((s) => s.id),
   };
 }

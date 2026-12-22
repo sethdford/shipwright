@@ -3,6 +3,7 @@
  * Exposes 21 normalized, single-purpose DDD tools spanning all Shipwright bounded contexts.
  */
 
+import { MCP_TOOLS_V16 } from "./mcp-tools-v16";
 import { MCP_TOOLS_V17 } from "./mcp-tools-v17";
 import { MCP_TOOLS_V18 } from "./mcp-tools-v18";
 
@@ -70,11 +71,15 @@ export const SHIPWRIGHT_MCP_TOOLS: readonly McpToolSpec[] = [
     name: "shipwright_algo_evolve",
     description:
       "Run AlphaEvolve behavioral-equivalence selection across candidate algorithm variants.",
-    inputSchema: obj({
-      baselineMs: { type: "number" },
-      candidateMs: { type: "number" },
-      mismatchCount: { type: "number" },
-    }),
+    inputSchema: obj(
+      {
+        baselineMs: { type: "number" },
+        candidateMs: { type: "number" },
+        mismatchCount: { type: "number" },
+        checkedCases: { type: "number" },
+      },
+      ["baselineMs", "candidateMs", "mismatchCount", "checkedCases"],
+    ),
   },
   // Planning
   {
@@ -131,7 +136,7 @@ export const SHIPWRIGHT_MCP_TOOLS: readonly McpToolSpec[] = [
     name: "shipwright_pcc_verify",
     description:
       "Verify an 8-gate Proof-Carrying Change bundle for fail-closed ALLOW_ZERO_HUMAN_MERGE authorization.",
-    inputSchema: obj({ demo: { type: "boolean" } }),
+    inputSchema: obj({ bundle: { type: "object" } }, ["bundle"]),
   },
   // Governance
   {
@@ -190,76 +195,41 @@ export const SHIPWRIGHT_MCP_TOOLS: readonly McpToolSpec[] = [
     name: "shipwright_canary_evaluate",
     description:
       "Evaluate progressive canary rollout telemetry (error rate, p99 latency, samples) for advance/hold/rollback.",
-    inputSchema: obj({
-      stage: { type: "number" },
-      errorRatePct: { type: "number" },
-      p99LatencyMs: { type: "number" },
-      sampleCount: { type: "number" },
-    }),
+    inputSchema: obj(
+      {
+        stage: { type: "number" },
+        errorRatePct: { type: "number" },
+        p99LatencyMs: { type: "number" },
+        sampleCount: { type: "number" },
+      },
+      ["stage", "errorRatePct", "p99LatencyMs", "sampleCount"],
+    ),
   },
   // Observability & Learning
   {
     name: "shipwright_counterfactual_blame",
     description:
       "Compute counterfactual multi-agent root-cause responsibility scores over causal execution spans.",
-    inputSchema: obj({
-      incidentId: { type: "string" },
-      spans: { type: "array", items: { type: "object" } },
-    }),
+    inputSchema: obj(
+      { incidentId: { type: "string" }, spans: { type: "array", items: { type: "object" } } },
+      ["spans"],
+    ),
   },
   {
     name: "shipwright_exp_graph_query",
     description:
       "Query the anti-inflation SHA-256 code-invalidated ExpGraph for active positive-lift portable lessons.",
-    inputSchema: obj({
-      changedFiles: { type: "object" },
-      symbols: { type: "array", items: { type: "string" } },
-    }),
+    inputSchema: obj(
+      {
+        nodes: { type: "array", items: { type: "object" } },
+        targetFile: { type: "string" },
+        changedFiles: { type: "object" },
+        symbols: { type: "array", items: { type: "string" } },
+      },
+      ["nodes", "targetFile"],
+    ),
   },
-  // v16.0 Universal Control Plane Enterprise Packs (ADR-0041)
-  {
-    name: "shipwright_ops_plan",
-    description:
-      "Plan a blast-radius-bounded AIOps remediation with inverse rollback and Z3 QF_LIA proof obligation.",
-    inputSchema: obj({
-      target: { type: "string" },
-      namespace: { type: "string" },
-      currentReplicas: { type: "number" },
-      proposedReplicas: { type: "number" },
-    }),
-  },
-  {
-    name: "shipwright_data_verify",
-    description:
-      "Verify data pipeline schema evolution and column-level PII/PCI IFC non-interference.",
-    inputSchema: obj({ declassifier: { type: "string", enum: ["none", "hash_sha256"] } }),
-  },
-  {
-    name: "shipwright_iac_audit",
-    description:
-      "Audit Terraform/Kubernetes IaC security policies and Cloud FinOps p99 right-sizing bounds.",
-    inputSchema: obj({ workload: { type: "string" }, privileged: { type: "boolean" } }),
-  },
-  {
-    name: "shipwright_supply_chain_verify",
-    description: "Audit CycloneDX SBOM + lockfile SHA-256 pinning and reachable CVE policy.",
-    inputSchema: obj({ packageName: { type: "string" }, version: { type: "string" } }),
-  },
-  {
-    name: "shipwright_migrate_verify",
-    description:
-      "Audit online database DDL migrations for expand-contract lock safety and rollback reversibility.",
-    inputSchema: obj({
-      id: { type: "string" },
-      upSql: { type: "string" },
-      downSql: { type: "string" },
-    }),
-  },
-  {
-    name: "shipwright_comply_gate",
-    description: "Evaluate the ML/LLM Honesty Lock release gate for a candidate model.",
-    inputSchema: obj({ modelId: { type: "string" }, dropArm: { type: "boolean" } }),
-  },
+  ...MCP_TOOLS_V16,
   ...MCP_TOOLS_V17,
   ...MCP_TOOLS_V18,
 ];

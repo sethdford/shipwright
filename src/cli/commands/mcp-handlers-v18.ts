@@ -9,60 +9,36 @@ import {
   verifyBoundEnclaveQuote,
 } from "../../contexts/governance";
 import type { McpToolHandler } from "../../contexts/integrations";
-import {
-  AUTH_DOWNGRADE_TOPOLOGY,
-  analyzeCompositionTopology,
-  RETRY_STORM_TOPOLOGY,
-  SAFE_PAYMENT_TOPOLOGY,
-} from "../../contexts/orchestration";
+import { analyzeCompositionTopology, type CompositionTopology } from "../../contexts/orchestration";
 import { CHAOS_SCENARIOS, synthesizeChaosRegression } from "../../contexts/quality";
+import { type McpArgs, needObject, needText } from "./mcp-args";
 
 /** These handlers have no keyring, so they check integrity and never vouch for who made the file. */
 const NOT_SEALED = { sealedByTrustedKey: false, hardwareSignatureChecked: false };
 
-function requireObject<T>(a: Record<string, unknown>, name: string): T {
-  const v = a[name];
-  if (!v || typeof v !== "object") throw new Error(`nothing was checked: "${name}" is required`);
-  return v as T;
-}
-
-function handleEnclaveVerify(a: Record<string, unknown>) {
-  const quote = requireObject<HardwareAttestationQuote>(a, "quote");
-  if (typeof a.measurement !== "string") {
-    throw new Error('nothing was checked: "measurement" is required');
-  }
+function handleEnclaveVerify(a: McpArgs) {
+  const quote = needObject<HardwareAttestationQuote>(a, "quote");
   const check = verifyBoundEnclaveQuote(quote, {
     allowedPlatforms: ["amd-sev-snp", "intel-tdx", "aws-nitro", "tpm2-pcr"],
-    allowedMeasurements: [a.measurement],
+    allowedMeasurements: [needText(a, "measurement")],
     minTcbVersion: 1,
   });
   return { intact: check.verified, violations: check.violations, ...NOT_SEALED };
 }
 
-function handleComposeVerify(a: Record<string, unknown>) {
-  const mode = typeof a.topology === "string" ? a.topology : "safe";
-  const topo =
-    mode === "retry_storm"
-      ? RETRY_STORM_TOPOLOGY
-      : mode === "auth_downgrade"
-        ? AUTH_DOWNGRADE_TOPOLOGY
-        : SAFE_PAYMENT_TOPOLOGY;
-  const res = analyzeCompositionTopology(topo);
-  return {
-    topologyName: res.topologyName,
-    acyclic: res.acyclic,
-    worstCaseLatencyMs: res.worstCaseLatencyMs,
-    maxRetryProduct: res.maxRetryProduct,
-    sloSatisfied: res.sloSatisfied,
-    retryStormSafe: res.retryStormSafe,
-    edgeViolations: res.edgeViolations,
-    smtLines: res.smt2.split("\n").length,
-  };
+function handleComposeVerify(a: McpArgs) {
+  const topology = needObject<CompositionTopology>(a, "topology");
+  const { smt2, ...res } = analyzeCompositionTopology(topology);
+  const passed =
+    res.acyclic && res.edgeViolations.length === 0 && res.sloSatisfied && res.retryStormSafe;
+  return { passed, ...res, method: "computed over every path, not solved with Z3 here", smt2 };
 }
 
-function handleChaosSynthesize(a: Record<string, unknown>) {
+function handleChaosSynthesize(a: McpArgs) {
   const wanted = typeof a.scenarioId === "string" ? a.scenarioId : undefined;
+  // These four faults are models of known races. They do not read the caller's code.
   const list = wanted ? CHAOS_SCENARIOS.filter((s) => s.id === wanted) : CHAOS_SCENARIOS;
+  if (list.length === 0) throw new Error(`unknown scenario "${wanted}"`);
   const synthesized = list.map((s) => {
     const r = synthesizeChaosRegression(s);
     return {
@@ -73,11 +49,11 @@ function handleChaosSynthesize(a: Record<string, unknown>) {
       guardTsExpression: r.guardTsExpression,
     };
   });
-  return { count: synthesized.length, synthesized };
+  return { sampleData: true, count: synthesized.length, synthesized };
 }
 
-function handleAutopilotVerify(a: Record<string, unknown>) {
-  const receipt = requireObject<AutopilotReceipt>(a, "receipt");
+function handleAutopilotVerify(a: McpArgs) {
+  const receipt = needObject<AutopilotReceipt>(a, "receipt");
   const check = verifyAutopilotReceipt(receipt, complianceSha256Hex);
   return { intact: check.verified, violations: check.violations, sealedByTrustedKey: false };
 }

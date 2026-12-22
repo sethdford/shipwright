@@ -5,6 +5,7 @@
  * across real OpenAPI JSON, JSON Schema, or Protobuf (.proto) contracts.
  */
 import type { WorkspaceStore } from "../../../shared/kernel/ports";
+import { refuseWithoutInput } from "../../../shared/kernel/sample-data";
 import {
   auditContractEvolution,
   parseServiceContractText,
@@ -122,6 +123,9 @@ function safeAuditContract(base: ServiceContract, head: ServiceContract) {
   }
 }
 
+const countFields = (c: ServiceContract): number =>
+  c.operations.reduce((n, o) => n + o.requestFields.length + o.responseFields.length, 0);
+
 async function runContractFiles(
   baseFile: string,
   headFile: string,
@@ -136,7 +140,9 @@ async function runContractFiles(
   if (!rawBase || !rawHead) return emitContractFail(io, json, "cannot read --base or --head file");
   const base = parseServiceContractText(baseFile, rawBase);
   const head = parseServiceContractText(headFile, rawHead);
-  if (!base || !head) return emitContractFail(io, json, "invalid or empty contract syntax");
+  if (!base || !head || countFields(base) === 0) {
+    return emitContractFail(io, json, "invalid syntax or no fields, so nothing was compared");
+  }
   const audited = safeAuditContract(base, head);
   if (!audited.ok) return emitContractFail(io, json, audited.err);
   const { audit } = audited;
@@ -175,7 +181,6 @@ async function runContractDemo(
   const breakingCaught =
     !breakAudit.structurallyCompatible && z3Break.verdict === "COUNTEREXAMPLE_SAT";
   const passed = safeAudit.structurallyCompatible && z3Safe.proved && breakingCaught;
-  if (passed) await bumpV17ContractTelemetry(ws);
   const report = {
     schema: "contract-prover-report-1",
     passed,
@@ -213,5 +218,7 @@ export async function runContractCommand(
   if (sub && sub !== "demo") {
     return emitContractFail(io, json, `unknown subcommand '${sub}'`);
   }
+  const refused = refuseWithoutInput(args, "contract", "--base and --head", io);
+  if (refused !== null) return refused;
   return runContractDemo(ws, json, io);
 }

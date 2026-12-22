@@ -29,6 +29,7 @@ export {
   renderChecklist,
 } from "./domain/brief";
 export * from "./domain/compliance-wots";
+export * from "./domain/destructive-command";
 export {
   DOC_ROOTS,
   type DocKind,

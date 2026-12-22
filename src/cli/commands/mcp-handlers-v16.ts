@@ -1,9 +1,9 @@
-/** Pure in-process MCP handlers for the 6 Shipwright v16.0 Enterprise Domain Packs (ADR-0041). */
+/** In-process MCP handlers for the 6 v16.0 Enterprise Domain Packs (ADR-0041, ADR-0045). */
 import { auditMigrationPlan } from "../../contexts/delivery";
 import {
   auditIacManifest,
-  evaluateFinOpsSizing,
   evaluateMlReleaseGate,
+  parseIacManifestText,
 } from "../../contexts/governance";
 import type { McpToolHandler } from "../../contexts/integrations";
 import { planRemediationFromAlert } from "../../contexts/orchestration";
@@ -11,110 +11,88 @@ import {
   auditColumnIfcFlow,
   auditSbomAndLockfile,
   checkSchemaEvolution,
-  machineSha256Hex,
 } from "../../contexts/quality";
+import { type McpArgs, needList, needNumber, needObject, needText } from "./mcp-args";
 
-function handleOpsPlan(a: Record<string, unknown>) {
+const ALERT_METRICS = ["error_rate_pct", "p99_latency_ms", "oom_kills", "saturation_pct"] as const;
+const MIGRATION_PHASES = ["expand", "backfill", "contract"] as const;
+
+function handleOpsPlan(a: McpArgs) {
+  const metric = ALERT_METRICS.find((m) => m === a.metric);
+  if (!metric) throw new Error(`"metric" must be one of ${ALERT_METRICS.join(", ")}`);
   return planRemediationFromAlert({
-    service: typeof a.target === "string" ? a.target : "checkout-api",
-    namespace: typeof a.namespace === "string" ? a.namespace : "production",
-    metric: "p99_latency_ms",
-    observed: typeof a.observed === "number" ? a.observed : 920,
-    threshold: 500,
-    currentReplicas: typeof a.currentReplicas === "number" ? a.currentReplicas : 4,
+    service: needText(a, "target"),
+    namespace: needText(a, "namespace"),
+    metric,
+    observed: needNumber(a, "observed"),
+    threshold: needNumber(a, "threshold"),
+    currentReplicas: needNumber(a, "currentReplicas"),
   });
 }
 
-function handleDataVerify(a: Record<string, unknown>) {
-  const declassifier = a.declassifier === "hash_sha256" ? "hash_sha256" : "none";
-  const ifc = auditColumnIfcFlow([
-    {
-      sourceTable: "raw_orders",
-      sourceColumn: "customer_email",
-      sourceClass: "PII",
-      sinkTable: "public_mart",
-      sinkMaxClass: "PUBLIC",
-      declassifier,
-    },
-  ]);
-  const schema = checkSchemaEvolution(
-    [{ name: "id", type: "int", nullable: false, classification: "INTERNAL" }],
-    [{ name: "id", type: "bigint", nullable: false, classification: "INTERNAL" }],
+function handleDataVerify(a: McpArgs) {
+  const hasSchema = a.baselineSchema !== undefined || a.nextSchema !== undefined;
+  const hasLineage = a.lineage !== undefined;
+  if (!hasSchema && !hasLineage) {
+    throw new Error("nothing was checked: pass baselineSchema and nextSchema, or lineage");
+  }
+  const schema = hasSchema
+    ? checkSchemaEvolution(needList(a, "baselineSchema"), needList(a, "nextSchema"))
+    : null;
+  const ifc = hasLineage ? auditColumnIfcFlow(needList(a, "lineage")) : null;
+  return {
+    schemaCompatible: schema ? schema.compatible : "not checked",
+    ifcSafe: ifc ? ifc.passed : "not checked",
+    violations: [...(schema?.violations ?? []), ...(ifc?.violations ?? [])],
+  };
+}
+
+function handleIacAudit(a: McpArgs) {
+  const resources = parseIacManifestText(needText(a, "path"), needText(a, "text"));
+  if (resources.length === 0) {
+    throw new Error("nothing was checked: no Terraform or Kubernetes resources found in the text");
+  }
+  const audit = auditIacManifest(resources);
+  return { iacSafe: audit.safe, resourceCount: resources.length, violations: audit.violations };
+}
+
+function handleSupplyChainVerify(a: McpArgs) {
+  const advisories = Array.isArray(a.advisories) ? a.advisories : null;
+  const audit = auditSbomAndLockfile(
+    needList(a, "packages"),
+    needObject<Record<string, string>>(a, "lockfileDigests"),
+    advisories ?? [],
   );
-  return { schemaCompatible: schema.compatible, ifcSafe: ifc.passed, violations: ifc.violations };
+  return { ...audit, cveScan: advisories ? "checked against the advisories given" : "not run" };
 }
 
-function handleIacAudit(a: Record<string, unknown>) {
-  const privileged = a.privileged === true;
-  const audit = auditIacManifest([
-    {
-      id: typeof a.workload === "string" ? a.workload : "api-deploy",
-      kind: "k8s_workload",
-      privileged,
-      runAsNonRoot: !privileged,
-      readOnlyRootFilesystem: !privileged,
-      seccompRuntimeDefault: !privileged,
-    },
-  ]);
-  const finops = evaluateFinOpsSizing({
-    service: "api",
-    p99CpuMilli: 600,
-    p99MemMb: 512,
-    currentCpuMilli: 2000,
-    currentMemMb: 2048,
-    proposedCpuMilli: 900,
-    proposedMemMb: 768,
-    currentMonthlyCostCents: 180_000,
-    proposedMonthlyCostCents: 92_000,
-    minHeadroomPct: 30,
-    minReplicas: 3,
-    proposedReplicas: 4,
-  });
-  return { iacSafe: audit.safe, violations: audit.violations, finopsApproved: finops.approved };
-}
-
-function handleSupplyChainVerify(a: Record<string, unknown>) {
-  const pkg = typeof a.packageName === "string" ? a.packageName : "zod";
-  const ver = typeof a.version === "string" ? a.version : "3.24.2";
-  const sha = machineSha256Hex(`${pkg}@${ver}`);
-  return auditSbomAndLockfile(
-    [{ name: pkg, version: ver, sha256: sha, license: "MIT" }],
-    { [`${pkg}@${ver}`]: sha },
-    [],
-  );
-}
-
-function handleMigrateVerify(a: Record<string, unknown>) {
-  return auditMigrationPlan({
+function handleMigrateVerify(a: McpArgs) {
+  const phase = MIGRATION_PHASES.find((p) => p === (a.phase ?? "expand"));
+  if (!phase) throw new Error(`"phase" must be one of ${MIGRATION_PHASES.join(", ")}`);
+  const audit = auditMigrationPlan({
     id: typeof a.id === "string" ? a.id : "mcp_migration",
-    phase: "expand",
-    upSql:
-      typeof a.upSql === "string"
-        ? a.upSql
-        : "ALTER TABLE orders ADD COLUMN tier TEXT NOT NULL DEFAULT 'std';",
-    downSql:
-      typeof a.downSql === "string" ? a.downSql : "ALTER TABLE orders DROP COLUMN IF EXISTS tier;",
+    phase,
+    upSql: needText(a, "upSql"),
+    downSql: typeof a.downSql === "string" ? a.downSql : "",
     dualVersionCompatible: true,
   });
+  return { ...audit, dualVersionCheck: "not run" };
 }
 
-function handleComplyGate(a: Record<string, unknown>) {
+function handleComplyGate(a: McpArgs) {
   const ml = evaluateMlReleaseGate({
-    modelId: typeof a.modelId === "string" ? a.modelId : "candidate-v16",
-    baselineArms: ["swe-holdout", "security-redteam"],
-    candidateArms: a.dropArm === true ? ["swe-holdout"] : ["swe-holdout", "security-redteam"],
-    holdoutContaminationRate: 0,
-    pairedWins: 8,
-    pairedLosses: 0,
-    p99LatencyMs: 740,
-    maxP99LatencyMs: 1200,
-    costPer1kCents: 16,
-    maxCostPer1kCents: 25,
+    modelId: needText(a, "modelId"),
+    baselineArms: needList(a, "baselineArms"),
+    candidateArms: needList(a, "candidateArms"),
+    holdoutContaminationRate: needNumber(a, "holdoutContaminationRate"),
+    pairedWins: needNumber(a, "pairedWins"),
+    pairedLosses: needNumber(a, "pairedLosses"),
+    p99LatencyMs: needNumber(a, "p99LatencyMs"),
+    maxP99LatencyMs: needNumber(a, "maxP99LatencyMs"),
+    costPer1kCents: needNumber(a, "costPer1kCents"),
+    maxCostPer1kCents: needNumber(a, "maxCostPer1kCents"),
   });
-  return {
-    mlApproved: ml.approved,
-    violations: ml.violations,
-  };
+  return { mlApproved: ml.approved, violations: ml.violations };
 }
 
 export function buildV16McpHandlers(): Record<string, McpToolHandler> {

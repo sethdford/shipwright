@@ -24,15 +24,22 @@ export const MCP_TOOLS_V18 = [
   {
     name: "shipwright_compose_verify",
     description:
-      "Verify multi-service Assume-Guarantee DAG contracts (SLO latency, auth monotonicity, retry-storm cap) & compile Z3 QF_LIA.",
-    inputSchema: obj({
-      topology: { type: "string", enum: ["safe", "retry_storm", "auth_downgrade"] },
-    }),
+      "Check the service topology you pass (latency SLO, auth levels, capacity, retry storms) and return the Z3 obligation for it.",
+    inputSchema: obj(
+      {
+        topology: {
+          type: "object",
+          description:
+            "{name, endToEndSloMs, maxRetryStormProduct, services: [{name, assumes: {maxInboundRps, minAuthLevel}, guarantees: {maxLatencyMs, retryMultiplier, maxOutboundRps, authLevel}}], edges: [{from, to, callAmplification}]}",
+        },
+      },
+      ["topology"],
+    ),
   },
   {
     name: "shipwright_chaos_synthesize",
     description:
-      "Inject deterministic chaos faults, shrink failing traces via ddmin, and synthesize Z3 QF_LIA regression guards.",
+      "Shrink the traces of four built-in fault models (ddmin) and return the guard that stops each. It does not read or test your code.",
     inputSchema: obj({
       scenarioId: {
         type: "string",

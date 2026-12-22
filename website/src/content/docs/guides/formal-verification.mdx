@@ -56,6 +56,7 @@ Regex and unit-test checks often accept **shallow bypass patches** (for example,
 
 - Distinguishes `vulnerable`, `shallow_bypass`, and `proved_safe`.
 - Verifies **benign-input preservation** so over-restrictive patches are caught as `regression_blocked`.
+- Says `NOT CHECKED`, and exits with 2, when none of the 10 patterns occurs in the file. Other kinds of vulnerability, such as SQL injection, are not covered.
 - Persists live results to `~/.shipwright/patchguard-audit.json` for the Control Plane Studio (`GET /api/frontier/v6`).
 
 ```bash

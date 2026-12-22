@@ -7,6 +7,7 @@
  * over the operator's own evidence files; `demo` uses sample data and never writes a bundle.
  */
 import type { WorkspaceStore } from "../../../shared/kernel/ports";
+import { refuseWithoutInput } from "../../../shared/kernel/sample-data";
 import { complianceSha256Hex } from "../domain/compliance-wots";
 import {
   compileLedgerConservationSmt,
@@ -259,6 +260,8 @@ export async function runComplyCommand(
   const bundleFile = flagVal(args, "--bundle");
   if (bundleFile) return verifyComplianceBundleFile(bundleFile, ws, json, io);
   if (args[0] === "bundle") return writeEvidenceBundle(args, ws, json, io);
+  const refused = refuseWithoutInput(args, "comply", "--bundle file.json", io);
+  if (refused !== null) return refused;
   const { passed, z3Balanced, report } = await evaluateCompliance(ws);
   io.out(
     json

@@ -83,7 +83,10 @@ export async function runPatchGuardProof(
     schema: 1,
     sourcePath: targetPath,
     passed:
-      exploitsFound === 0 && shallowBypassesFound === 0 && verdicts.every((v) => v.benignPreserved),
+      verdicts.length > 0 &&
+      exploitsFound === 0 &&
+      shallowBypassesFound === 0 &&
+      verdicts.every((v) => v.benignPreserved),
     cvesChecked: verdicts.length,
     exploitsFound,
     shallowBypassesFound,
@@ -107,10 +110,14 @@ export async function handleCveProveMode(
   }
   if (json) {
     io.out(JSON.stringify(res.report, null, 2));
+  } else if (res.report.cvesChecked === 0) {
+    io.out(
+      `shipwright prove --cve ${targetPath}: NOT CHECKED (none of the 10 known patterns occurs in this file; other kinds of vulnerability are not covered)`,
+    );
   } else {
     const r = res.report;
     io.out(
-      `shipwright prove --cve ${r.sourcePath}: ${r.passed ? "PROVED" : "VULNERABLE"} (${r.provedSafe}/${r.cvesChecked} proved, ${r.exploitsFound} exploit, ${r.shallowBypassesFound} shallow bypass)`,
+      `shipwright prove --cve ${r.sourcePath}: ${r.passed ? "10-PATTERN CHECK PASSED" : "VULNERABLE"} (${r.provedSafe}/${r.cvesChecked} proved, ${r.exploitsFound} exploit, ${r.shallowBypassesFound} shallow bypass)`,
     );
   }
   return res.report.passed ? 0 : 2;

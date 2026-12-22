@@ -24,8 +24,8 @@ import {
 import { detectSpecSatisficing, type SatisficingChallengeReport } from "../../planning";
 import { headerPath } from "../../quality";
 import type { ProofReceipt } from "../domain/proof-receipt";
+import { type DiffDestructiveFinding, scanDiffForDestructiveCommands } from "./destructive-diff";
 import { writeV8PipelineArtifacts } from "./pipeline-stage-v8";
-import { writeV9PipelineArtifacts } from "./pipeline-stage-v9";
 
 export interface PipelineV12GateInput {
   readonly runId: string;
@@ -45,6 +45,7 @@ export interface PipelineV12GateResult {
   readonly satisficing: SatisficingChallengeReport;
   readonly envelope: AssuranceEnvelope;
   readonly ifc: IfcFlowDecision;
+  readonly destructiveCommands: readonly DiffDestructiveFinding[];
 }
 
 function unquoteGitToken(raw: string): string {
@@ -140,9 +141,14 @@ function resolveV12BlockReason(
   ifc: IfcFlowDecision,
   hasChanges: boolean,
   gitError: boolean,
+  destructive: readonly DiffDestructiveFinding[],
 ): string | undefined {
   if (gitError) {
     return "Assurance Envelope DENIED: failed to inspect authoritative git changed-files list.";
+  }
+  if (destructive.length > 0) {
+    const list = destructive.map((f) => `${f.path}: \`${f.command}\` ${f.reason}`).join("; ");
+    return `Destructive command BLOCKED: ${list}`;
   }
   if (envelope.ceiling === "DENY") {
     return `Assurance Envelope DENIED: ${envelope.reasons.join("; ")}`;
@@ -182,7 +188,15 @@ export function evaluateV12PrePrGate(input: PipelineV12GateInput): PipelineV12Ga
       ? endorseDatum(baseDatum, `pcc:${input.receipt.digests?.receiptSha256 ?? input.runId}`)
       : baseDatum;
   const ifc = evaluateIfcFlow(DEFAULT_PURPOSE_POLICY, [pushDatum], "git_push");
-  const blockReason = resolveV12BlockReason(envelope, satisficing, ifc, hasChanges, gitError);
+  const destructiveCommands = scanDiffForDestructiveCommands(input.diff);
+  const blockReason = resolveV12BlockReason(
+    envelope,
+    satisficing,
+    ifc,
+    hasChanges,
+    gitError,
+    destructiveCommands,
+  );
   return {
     schema: "v12-gate-1",
     allowed: !blockReason,
@@ -190,6 +204,7 @@ export function evaluateV12PrePrGate(input: PipelineV12GateInput): PipelineV12Ga
     satisficing,
     envelope,
     ifc,
+    destructiveCommands,
   };
 }
 
@@ -202,7 +217,7 @@ export async function writeV12PipelineArtifacts(
   const result = evaluateV12PrePrGate(input);
   await write(`${artDir}/v12-singularity.json`, JSON.stringify(result, null, 2));
   emit(
-    `  v12 Gate: ${result.allowed ? "PASS" : "BLOCKED"} (satisficing=${result.satisficing.verdict}, envelope=${result.envelope.ceiling}, ifc=${result.ifc.ruleId})`,
+    `  v12 Gate: ${result.allowed ? "PASS" : "BLOCKED"} (satisficing=${result.satisficing.verdict}, envelope=${result.envelope.ceiling}, ifc=${result.ifc.ruleId}, destructive=${result.destructiveCommands.length})`,
   );
   return result;
 }
@@ -222,7 +237,7 @@ export interface FrontierArtifactsInput {
   readonly pccReport: Parameters<typeof writeV8PipelineArtifacts>[1]["pccReport"];
 }
 
-/** Writes v8, v9, and v12 pre-PR artifacts and returns the v12 fail-closed gate verdict. */
+/** Writes the v8 and v12 pre-PR artifacts and returns the v12 fail-closed gate verdict. */
 export async function writeFrontierStageArtifacts(
   input: FrontierArtifactsInput,
   write: (path: string, content: string) => Promise<unknown>,
@@ -231,12 +246,11 @@ export async function writeFrontierStageArtifacts(
   const { artDir, runId, commitSha, goal, planMd, diff, receipt, pccReport } = input;
   await writeV8PipelineArtifacts(
     artDir,
-    { runId, commitSha, goal, planMd, diff, receipt, pccReport },
+    { runId, commitSha, goal, planMd, receipt, pccReport },
     write,
     emit,
     input.receiptKeys,
   );
-  await writeV9PipelineArtifacts(artDir, { runId, commitSha, diff, receipt }, write, emit);
   const specText = [goal, input.issueBody, planMd].filter(Boolean).join("\n");
   return writeV12PipelineArtifacts(
     artDir,

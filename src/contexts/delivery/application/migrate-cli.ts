@@ -9,6 +9,7 @@
 import type { Durability, FenceToken, IdempotencyKey } from "../../../shared/kernel/durability";
 import { idempotencyKey } from "../../../shared/kernel/durability";
 import type { WorkspaceStore } from "../../../shared/kernel/ports";
+import { refuseWithoutInput } from "../../../shared/kernel/sample-data";
 import { auditMigrationPlan, parseZ3MigrationVerdict } from "../domain/migration-verifier";
 
 export interface MigrateCliIO {
@@ -207,7 +208,6 @@ async function runMigrateDemo(
     fenced.applied &&
     fenced.idempotentReplay &&
     fenced.staleFenceRejected;
-  if (passed) await bumpV16MigrationTelemetry(ws);
   const report = {
     schema: "migration-verify-report-1",
     passed,
@@ -243,5 +243,7 @@ export async function runMigrateCommand(
     const phase = rawPhase === "backfill" || rawPhase === "contract" ? rawPhase : "expand";
     return runSqlFileMigrationCheck(file, phase, ws, json, io);
   }
+  const refused = refuseWithoutInput(args, "migrate", "--file migration.sql", io);
+  if (refused !== null) return refused;
   return runMigrateDemo(ws, durability, json, io);
 }

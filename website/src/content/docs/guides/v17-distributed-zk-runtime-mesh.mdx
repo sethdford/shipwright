@@ -38,10 +38,12 @@ shipwright supply-chain attest --lockfile Cargo.lock --sbom-out sbom.cdx.json --
 # Pillar 5 — Prove OpenAPI / Protobuf backward compatibility via Z3 Liskov subtyping
 shipwright contract verify --base api-v1.proto --head api-v2.proto --json
 
-# Pillar 6 — Sign & verify a Proof-Carrying A2A v1.0 handoff across repositories
-shipwright mesh handoff --out handoff.json --json
+# Pillar 6 — Seal & verify a Proof-Carrying A2A v1.0 handoff across repositories
+shipwright mesh seal --file handoff.json --json
 shipwright mesh verify-handoff --file handoff.json --json
 ```
+
+Without a file, these commands check nothing, say so, and exit with 2. Only `demo` uses the built-in sample data, and demo runs are not counted as proofs (ADR-0045). The MCP tools work the same way: they check the data you send, and return an error when it is missing.
 
 ## Live Control Plane Studio & Discovery
 

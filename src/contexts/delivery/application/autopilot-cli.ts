@@ -12,6 +12,7 @@ import type { Durability, FenceToken, IdempotencyKey } from "../../../shared/ker
 import { idempotencyKey } from "../../../shared/kernel/durability";
 import type { WorkspaceStore } from "../../../shared/kernel/ports";
 import { checkReceiptSeal, withSealCheck } from "../../../shared/kernel/receipt-seal";
+import { refuseWithoutInput } from "../../../shared/kernel/sample-data";
 import {
   complianceSha256Hex,
   generateRfc6962ConsistencyProof,
@@ -30,25 +31,6 @@ import { auditMigrationPlan } from "../domain/migration-verifier";
 export interface AutopilotCliIO {
   out(line: string): void;
   err(line: string): void;
-}
-
-async function bumpV18AutopilotTelemetry(ws: WorkspaceStore): Promise<void> {
-  if (!ws.home) return;
-  const path = `${ws.home}/.shipwright/v18-telemetry.json`;
-  const raw = await ws.readText(path).catch(() => null);
-  let cur: Record<string, unknown> = {};
-  if (raw) {
-    try {
-      const p = JSON.parse(raw) as unknown;
-      if (p && typeof p === "object" && !Array.isArray(p)) cur = p as Record<string, unknown>;
-    } catch {
-      cur = {};
-    }
-  }
-  cur.autopilotLoopsProved =
-    (typeof cur.autopilotLoopsProved === "number" ? cur.autopilotLoopsProved : 0) + 1;
-  cur.lastUpdatedAt = new Date().toISOString();
-  await ws.writeText(path, `${JSON.stringify(cur, null, 2)}\n`).catch(() => {});
 }
 
 async function runZ3Unsat(ws: WorkspaceStore, smt2: string): Promise<boolean> {
@@ -246,12 +228,29 @@ export async function runAutopilotCommand(
   const json = args.includes("--json");
   if (args.includes("--help") || args.includes("-h")) {
     io.out(
-      "Usage: shipwright autopilot <run [--out receipt.json] | verify --file receipt.json | demo> [--json]",
+      "Usage: shipwright autopilot <verify --file receipt.json | demo [--out receipt.json]> [--json]",
     );
     return 0;
   }
   const file = flagVal(args, "--file");
   if (file) return verifyReceiptFile(file, ws, json, io);
+  const refused = refuseWithoutInput(
+    args,
+    "autopilot",
+    "--file receipt.json to verify one (running it on your own service is not built yet)",
+    io,
+  );
+  if (refused !== null) return refused;
+  return runAutopilotDemo(args, ws, durability, io);
+}
+
+async function runAutopilotDemo(
+  args: readonly string[],
+  ws: WorkspaceStore,
+  durability: Durability,
+  io: AutopilotCliIO,
+): Promise<number> {
+  const json = args.includes("--json");
   const receipt = await executeAutopilotLoop(ws, durability);
   const verified = verifyAutopilotReceipt(receipt, complianceSha256Hex);
   const passed = verified.verified;
@@ -260,7 +259,6 @@ export async function runAutopilotCommand(
   if (passed && outPath) {
     await ws.writeText(outPath, `${JSON.stringify(receipt, null, 2)}\n`).catch(() => {});
   }
-  if (passed) await bumpV18AutopilotTelemetry(ws);
   const report = {
     schema: "autopilot-report-1",
     passed,

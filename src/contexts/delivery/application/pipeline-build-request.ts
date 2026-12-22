@@ -1,9 +1,9 @@
 import { compactGoal } from "../domain/pipeline-machine";
 import type { PipelineState } from "../domain/pipeline-types";
 import type { PipelineBuildLoopRequest } from "../pipeline-ports";
+import { loadCegarRepairDirective } from "./pipeline-cegar-directive";
 import type { PreparedAcceptance } from "./pipeline-stage-acceptance";
 import { loadGroundingContext, resolveTeamPlan, type StageContext } from "./pipeline-stage-intake";
-import { loadCegarRepairDirective } from "./pipeline-stage-pcc";
 
 async function composeBuildGoal(
   state: PipelineState,

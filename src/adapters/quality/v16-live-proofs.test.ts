@@ -28,6 +28,11 @@ async function runCliJson(
   return { exitCode: res.exitCode, data };
 }
 
+function readV16Telemetry(home: string): Record<string, unknown> {
+  const path = join(home, ".shipwright", "v16-telemetry.json");
+  return JSON.parse(readFileSync(path, "utf8")) as Record<string, unknown>;
+}
+
 async function verifyOpsAndDataRealFiles(
   runner: BunProcessRunner,
   env: ReturnType<typeof createTestEnv>,
@@ -414,16 +419,11 @@ describe("v16.0/v16.1 Universal Control Plane — non-mocked live E2E proofs (al
       expect(cmp.data.wotsBundleVerified).toBe(true);
       expect(cmp.data.tamperRejected).toBe(true);
 
-      const telemetry = JSON.parse(
-        readFileSync(join(testEnv.home, ".shipwright", "v16-telemetry.json"), "utf8"),
-      ) as Record<string, unknown>;
-      expect(telemetry.opsRemediationsProved).toBe(1);
-      expect(telemetry.dataPipelinesProved).toBe(1);
-      expect(telemetry.iacPlansProved).toBe(1);
-      expect(telemetry.supplyChainReleasesProved).toBe(1);
-      expect(telemetry.migrationsProved).toBe(1);
-      // The demo runs on sample data, so it seals no bundle.
-      expect(telemetry.complianceBundlesSigned).toBeUndefined();
+      // A demo runs on sample data, so it must not count as a proof on the dashboard.
+      const demoCounts = readV16Telemetry(testEnv.home);
+      expect(demoCounts.dataPipelinesProved).toBeUndefined();
+      expect(demoCounts.opsRemediationsProved).toBeUndefined();
+      expect(demoCounts.complianceBundlesSigned).toBeUndefined();
     } finally {
       testEnv.cleanup();
     }
@@ -436,6 +436,9 @@ describe("v16.0/v16.1 Universal Control Plane — non-mocked live E2E proofs (al
       await verifyOpsAndDataRealFiles(runner, testEnv);
       await verifyIacAndMigrateRealFiles(runner, testEnv);
       await verifySignedReceiptsOffline(runner, testEnv);
+      const counts = readV16Telemetry(testEnv.home);
+      expect(counts.opsRemediationsProved).toBe(1);
+      expect(counts.dataPipelinesProved).toBe(1);
     } finally {
       testEnv.cleanup();
     }

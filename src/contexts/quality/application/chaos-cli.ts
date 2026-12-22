@@ -25,26 +25,6 @@ async function runZ3Verdict(ws: WorkspaceStore, smt2: string): Promise<"sat" | "
   return "other";
 }
 
-async function bumpV18ChaosTelemetry(ws: WorkspaceStore, count: number): Promise<void> {
-  if (!ws.home) return;
-  const path = `${ws.home}/.shipwright/v18-telemetry.json`;
-  const raw = await ws.readText(path).catch(() => null);
-  let cur: Record<string, unknown> = {};
-  if (raw) {
-    try {
-      const p = JSON.parse(raw) as unknown;
-      if (p && typeof p === "object" && !Array.isArray(p)) cur = p as Record<string, unknown>;
-    } catch {
-      cur = {};
-    }
-  }
-  cur.chaosInvariantsSynthesized =
-    (typeof cur.chaosInvariantsSynthesized === "number" ? cur.chaosInvariantsSynthesized : 0) +
-    count;
-  cur.lastUpdatedAt = new Date().toISOString();
-  await ws.writeText(path, `${JSON.stringify(cur, null, 2)}\n`).catch(() => {});
-}
-
 function flagVal(args: readonly string[], flag: string): string | undefined {
   const idx = args.indexOf(flag);
   const val = idx >= 0 ? args[idx + 1] : undefined;
@@ -106,9 +86,9 @@ export async function runChaosCommand(
     return emitChaosError(io, json, `chaos [FAIL]: unknown scenario ${wanted}`);
   const results = await Promise.all(selected.map((s) => verifyScenario(ws, s)));
   const passed = results.every((r) => r.passed);
-  if (passed) await bumpV18ChaosTelemetry(ws, results.length);
   const report = {
     schema: "chaos-report-1",
+    sampleData: true,
     passed,
     scenariosVerified: results.length,
     invariantsSynthesized: results.filter((r) => r.passed).length,
@@ -117,7 +97,7 @@ export async function runChaosCommand(
   io.out(
     json
       ? JSON.stringify(report, null, 2)
-      : `chaos [${passed ? "PASS" : "FAIL"}]: verified=${results.length} synthesized=${report.invariantsSynthesized} (ddmin + Z3 sat->unsat)`,
+      : `chaos [${passed ? "PASS" : "FAIL"}]: verified=${results.length} synthesized=${report.invariantsSynthesized} (built-in fault models, not your code)`,
   );
   return passed ? 0 : 2;
 }

@@ -6,6 +6,7 @@
  * regressions sat) and Cloud FinOps right-sizing headroom & cost reduction guarantees.
  */
 import type { WorkspaceStore } from "../../../shared/kernel/ports";
+import { refuseWithoutInput } from "../../../shared/kernel/sample-data";
 import { parseIacManifestText } from "../domain/iac-parsers";
 import {
   auditIacManifest,
@@ -174,7 +175,6 @@ async function runIacDemo(ws: WorkspaceStore, json: boolean, io: IacCliIO): Prom
     r.finopsGood.approved &&
     r.z3FinopsGood.proved &&
     r.z3FinopsBad.verdict === "COUNTEREXAMPLE_SAT";
-  if (passed) await bumpV16IacTelemetry(ws);
   const report = {
     schema: "iac-policy-report-1",
     passed,
@@ -207,5 +207,7 @@ export async function runIacCommand(
   }
   const file = flagVal(args, "--file");
   if (file) return runIacFileVerify(file, ws, json, io);
+  const refused = refuseWithoutInput(args, "iac", "--file main.tf", io);
+  if (refused !== null) return refused;
   return runIacDemo(ws, json, io);
 }

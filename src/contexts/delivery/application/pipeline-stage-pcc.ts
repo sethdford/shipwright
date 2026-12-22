@@ -11,7 +11,7 @@ import {
   scanSatisficingSignals,
   verifyProofCarryingChange,
 } from "../../quality";
-import { buildCegarRepairDirective, type CegarPccFailure } from "../domain/cegar-feedback";
+import { assessPccEvidence, describePccEvidence, type PccEvidence } from "../domain/pcc-evidence";
 import type { ProofReceipt } from "../domain/proof-receipt";
 
 export interface PipelinePccArtifacts {
@@ -56,7 +56,7 @@ export interface PipelinePccInput {
   readonly artifacts?: PipelinePccArtifacts;
 }
 
-function tryJsonObject(raw?: string): Record<string, unknown> | undefined {
+export function tryJsonObject(raw?: string): Record<string, unknown> | undefined {
   if (!raw) return undefined;
   try {
     const parsed: unknown = JSON.parse(raw);
@@ -86,8 +86,18 @@ export function parsePipelinePccArtifacts(raw: {
   };
 }
 
+/**
+ * Reports stay in the artifact folder between runs, so a report counts only if it names the commit
+ * under review in `commitSha`. Anything else is evidence about another change.
+ */
+export function reportForCommit(raw: string | undefined, commitSha: string): string | undefined {
+  const named = tryJsonObject(raw)?.commitSha;
+  return commitSha !== "" && named === commitSha ? raw : undefined;
+}
+
 export async function loadPccArtifacts(
   artDir: string,
+  commitSha: string,
   read: (path: string) => Promise<{ readonly ok: boolean; readonly value?: string }>,
 ): Promise<PipelinePccArtifacts> {
   const [spec, satisfix, patchGuard, shadow, mutation, sig] = await Promise.all([
@@ -98,13 +108,15 @@ export async function loadPccArtifacts(
     read(`${artDir}/mutation-report.json`),
     read(`${artDir}/receipt-signature.json`),
   ]);
+  const bound = (r: { readonly ok: boolean; readonly value?: string }) =>
+    r.ok ? reportForCommit(r.value, commitSha) : undefined;
   return parsePipelinePccArtifacts({
-    specReport: spec.ok ? spec.value : undefined,
-    satisfixReport: satisfix.ok ? satisfix.value : undefined,
-    patchGuardAudit: patchGuard.ok ? patchGuard.value : undefined,
-    shadowReport: shadow.ok ? shadow.value : undefined,
-    mutationReport: mutation.ok ? mutation.value : undefined,
-    attestationSignature: sig.ok ? sig.value : undefined,
+    specReport: bound(spec),
+    satisfixReport: bound(satisfix),
+    patchGuardAudit: bound(patchGuard),
+    shadowReport: bound(shadow),
+    mutationReport: bound(mutation),
+    attestationSignature: bound(sig),
   });
 }
 
@@ -193,6 +205,8 @@ function buildRuntimePccFields(input: PipelinePccInput, changedFiles: readonly s
 export function evaluatePipelinePcc(input: PipelinePccInput): {
   readonly bundle: PccBundle;
   readonly report: PccReport;
+  readonly evidence: PccEvidence;
+  readonly summary: string;
   readonly blueprintMarkdown?: string;
 } {
   const changedFiles = extractChangedPaths(input.diff);
@@ -210,80 +224,18 @@ export function evaluatePipelinePcc(input: PipelinePccInput): {
           exc.exceptionFiles.map((f) => ({ path: f.path, category: f.plane, reason: f.reason })),
         ).markdown
       : undefined;
+  const report = verifyProofCarryingChange(bundle);
+  const evidence = assessPccEvidence(input.artifacts ?? {}, input.receipt.formalProof);
+  const summary = describePccEvidence(evidence, {
+    passedCount: report.passedCount,
+    totalGates: report.totalGates,
+    allow: report.allowZeroHumanMerge,
+  });
   return {
     bundle,
-    report: verifyProofCarryingChange(bundle),
+    report,
+    evidence,
+    summary,
     ...(blueprintMarkdown ? { blueprintMarkdown } : {}),
   };
-}
-
-function extractPccFailures(raw?: Record<string, unknown>): readonly CegarPccFailure[] {
-  const gates = Array.isArray(raw?.gates) ? raw.gates : [];
-  const out: CegarPccFailure[] = [];
-  for (const g of gates) {
-    if (!g || typeof g !== "object") continue;
-    const rec = g as Record<string, unknown>;
-    if (rec.passed === false && typeof rec.id === "string") {
-      out.push({ id: rec.id, detail: typeof rec.detail === "string" ? rec.detail : "gate failed" });
-    }
-  }
-  return out;
-}
-
-function extractZ3Counterexamples(raw?: Record<string, unknown>): readonly string[] {
-  const items = Array.isArray(raw?.theorems)
-    ? raw.theorems
-    : Array.isArray(raw?.results)
-      ? raw.results
-      : [];
-  const out: string[] = [];
-  for (const t of items) {
-    if (!t || typeof t !== "object") continue;
-    const rec = t as Record<string, unknown>;
-    if (rec.status === "counterexample" || rec.verdict === "counterexample") {
-      const id = typeof rec.id === "string" ? rec.id : "theorem";
-      const detail = typeof rec.counterexample === "string" ? rec.counterexample : "counterexample";
-      out.push(`${id}: ${detail}`);
-    }
-  }
-  return out;
-}
-
-function extractShadowDrifts(raw?: Record<string, unknown>): readonly string[] {
-  if (Array.isArray(raw?.drifts)) {
-    return raw.drifts.map((d) => (typeof d === "string" ? d : JSON.stringify(d)));
-  }
-  const unexpected = typeof raw?.unexpectedDrifts === "number" ? raw.unexpectedDrifts : 0;
-  return unexpected > 0
-    ? [`${unexpected} unexpected Shadow Twin behavioral drift(s) detected during replay`]
-    : [];
-}
-
-/** Loads prior mechanical proof artifacts + live SatisFix diff scan into a CEGAR repair prompt. */
-export async function loadCegarRepairDirective(
-  artDir: string,
-  diff: string,
-  read: (path: string) => Promise<{ readonly ok: boolean; readonly value?: string }>,
-): Promise<string> {
-  const [pccRes, proofRes, specRes, shadowRes] = await Promise.all([
-    read(`${artDir}/pcc-report.json`),
-    read(`${artDir}/formal-proof.json`),
-    read(`${artDir}/spec-report.json`),
-    read(`${artDir}/shadow-report.json`),
-  ]);
-  const pccJson = tryJsonObject(pccRes.ok ? pccRes.value : undefined);
-  const proofJson = tryJsonObject(proofRes.ok ? proofRes.value : undefined);
-  const specJson = tryJsonObject(specRes.ok ? specRes.value : undefined);
-  const shadowJson = tryJsonObject(shadowRes.ok ? shadowRes.value : undefined);
-  const specContradictions =
-    specJson?.satisfiable === false && Array.isArray(specJson.contradictingReqIds)
-      ? specJson.contradictingReqIds.filter((x): x is string => typeof x === "string")
-      : [];
-  return buildCegarRepairDirective({
-    pccFailedGates: extractPccFailures(pccJson),
-    z3Counterexamples: extractZ3Counterexamples(proofJson),
-    specContradictions,
-    satisficingFindings: diff.trim() ? scanSatisficingSignals(diff) : [],
-    shadowDrifts: extractShadowDrifts(shadowJson),
-  });
 }

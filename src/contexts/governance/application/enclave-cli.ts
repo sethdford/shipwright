@@ -7,6 +7,7 @@
  */
 import type { WorkspaceStore } from "../../../shared/kernel/ports";
 import { checkReceiptSeal, withSealCheck } from "../../../shared/kernel/receipt-seal";
+import { refuseWithoutInput } from "../../../shared/kernel/sample-data";
 import { complianceSha256Hex } from "../domain/compliance-wots";
 import {
   createBoundEnclaveQuote,
@@ -207,7 +208,6 @@ async function runEnclaveDemo(
       return emitVerifyError(io, json, `enclave demo [FAIL]: cannot write ${outPath}`);
     }
   }
-  if (passed) await bumpV18EnclaveTelemetry(ws);
   const report = {
     schema: "enclave-transparency-report-1",
     passed,
@@ -247,5 +247,7 @@ export async function runEnclaveCommand(
   if (sub && sub !== "demo") {
     return emitVerifyError(io, json, `enclave [FAIL]: unknown subcommand '${sub}'`);
   }
+  const refused = refuseWithoutInput(args, "enclave", "--file quote.json", io);
+  if (refused !== null) return refused;
   return runEnclaveDemo(args, ws, json, io);
 }

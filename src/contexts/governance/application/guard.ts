@@ -1,7 +1,7 @@
 /** Application use case for `shipwright guard` — RefineAct Runtime Action Verifier (F2). */
 import type { FileReader, WorkspaceStore } from "../../../shared/kernel/ports";
 import {
-  type AgentActionKind,
+  AGENT_ACTION_KINDS,
   type AgentToolAction,
   DEFAULT_ACTION_POLICY,
   PROTECTED_PATH_PREFIXES,
@@ -69,10 +69,15 @@ async function handleCheck(
   io: GuardIO,
   ws?: WorkspaceStore,
 ): Promise<number> {
-  const kind = (flagVal(args, "--kind") ?? "write") as AgentActionKind;
+  const rawKind = flagVal(args, "--kind") ?? "write";
+  const kind = AGENT_ACTION_KINDS.find((k) => k === rawKind);
   const target = flagVal(args, "--target") ?? "";
   if (!target) {
     io.err("✗ guard check requires --target <path>");
+    return 1;
+  }
+  if (!kind) {
+    io.err(`✗ guard check: unknown --kind "${rawKind}" (use ${AGENT_ACTION_KINDS.join(", ")})`);
     return 1;
   }
   const lines = Number(flagVal(args, "--lines") ?? "0");

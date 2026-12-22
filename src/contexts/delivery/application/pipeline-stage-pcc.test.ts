@@ -1,8 +1,8 @@
 import { describe, expect, test } from "bun:test";
 import type { ProofReceipt } from "../domain/proof-receipt";
+import { loadCegarRepairDirective } from "./pipeline-cegar-directive";
 import {
   evaluatePipelinePcc,
-  loadCegarRepairDirective,
   type PipelinePccArtifacts,
   parsePipelinePccArtifacts,
 } from "./pipeline-stage-pcc";

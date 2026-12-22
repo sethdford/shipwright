@@ -16,6 +16,8 @@ Shipwright v8.0 closes the six structural bottlenecks separating proof-carrying 
 | **5. Multi-PR Release Evolution Campaign Engine** | SWE-EVO (`arXiv:2512.18470`) / SWE Refactor Bench | `shipwright campaign plan\|verify\|rollback --file <campaign.json>` | Schedules conflict-free topological waves with disjoint `ownedPaths` packing, verifies inter-PR ABI contracts fail-closed, and computes stacked rollback/rebase plans. |
 | **6. Socratic Trace Compiler + Sealed Receipts** | Socratic-SWE (`arXiv:2606.07412`) + Dec 2026 Joint PQC Roadmap | `learning/socratic-trace-compiler` + `delivery/receipt-keyring` | Mines recurring CEGAR/PCC/review failures into ranked micro-regression rules (`SOC-NNN`) and seals the proof receipt with this machine's key: `Ed25519`, plus `ML-DSA-65` when Bun supports it. |
 
+In a pipeline run, the PR stage uses engine 4 on the real goal and plan, and engine 6 on the gates that failed. The boundary, selective-verifier and campaign engines run only when you call them (ADR-0045).
+
 ## End-to-End CLI Walkthrough
 
 ```bash

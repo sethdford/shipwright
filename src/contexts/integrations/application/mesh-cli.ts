@@ -7,6 +7,7 @@
  */
 import type { WorkspaceStore } from "../../../shared/kernel/ports";
 import { checkReceiptSeal, withSealCheck } from "../../../shared/kernel/receipt-seal";
+import { refuseWithoutInput } from "../../../shared/kernel/sample-data";
 import {
   buildFleetProofRegistry,
   createProofCarryingA2AHandoff,
@@ -176,7 +177,6 @@ async function runMeshDemo(
   if (passed && outPath) {
     await ws.writeText(outPath, `${JSON.stringify(handoff, null, 2)}\n`).catch(() => {});
   }
-  if (passed) await bumpV17MeshTelemetry(ws);
   const report = {
     schema: "federated-mesh-report-1",
     passed,
@@ -212,5 +212,7 @@ export async function runMeshCommand(
   const verifyFile = flagVal(args, "--file");
   if (verifyFile && args[0] === "seal") return runSealHandoffFile(verifyFile, ws, json, io);
   if (verifyFile) return runVerifyHandoffFile(verifyFile, ws, json, io);
+  const refused = refuseWithoutInput(args, "mesh", "--file handoff.json", io);
+  if (refused !== null) return refused;
   return runMeshDemo(args, ws, json, io);
 }

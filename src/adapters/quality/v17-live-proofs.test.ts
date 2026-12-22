@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test";
-import { readFileSync, writeFileSync } from "node:fs";
+import { existsSync, readFileSync, writeFileSync } from "node:fs";
 import { join, resolve } from "node:path";
 import { rustupEnv } from "../../testing/rustup-env";
 import { createTestEnv } from "../../testing/test-env";
@@ -66,14 +66,8 @@ async function verifyV17DemoEngines(
   expect(mesh.data.a2aHandoffVerified).toBe(true);
   expect(mesh.data.tamperRejected).toBe(true);
 
-  const telemetry = JSON.parse(
-    readFileSync(join(env.home, ".shipwright", "v17-telemetry.json"), "utf8"),
-  ) as Record<string, unknown>;
-  expect(telemetry.protocolProofsPassed).toBe(1);
-  expect(telemetry.zkProofsVerified).toBe(1);
-  expect(telemetry.runtimeAttestationsPassed).toBe(1);
-  expect(telemetry.contractsProved).toBe(1);
-  expect(telemetry.meshHandoffsVerified).toBe(1);
+  // Demos run on sample data, so they must not count as proofs on the dashboard.
+  expect(existsSync(join(env.home, ".shipwright", "v17-telemetry.json"))).toBe(false);
 }
 
 async function verifyV17RealFilesAndConnectors(

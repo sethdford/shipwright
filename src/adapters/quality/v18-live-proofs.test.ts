@@ -150,16 +150,15 @@ describe("Shipwright v18.0 Deep-Frontier Live E2E Proofs (Zero Mocks)", () => {
       expect(autoVerify.exitCode).toBe(2);
       expect(autoVerify.data).toMatchObject({ intact: true, sealedByTrustedKey: false });
 
-      // Telemetry persisted cleanly across all 6 counters
+      // Counters move for checks on real input. The demos above run on sample data and count nothing.
       const tel = JSON.parse(
         readFileSync(join(testEnv.home, ".shipwright/v18-telemetry.json"), "utf8"),
       ) as Record<string, number>;
       expect(tel.inductiveProofsPassed).toBeGreaterThanOrEqual(1);
       expect(tel.zkCircuitsProved).toBeGreaterThanOrEqual(3);
-      expect(tel.enclaveLogsVerified).toBeGreaterThanOrEqual(1);
-      expect(tel.compositionsProved).toBeGreaterThanOrEqual(1);
-      expect(tel.chaosInvariantsSynthesized).toBeGreaterThanOrEqual(4);
-      expect(tel.autopilotLoopsProved).toBeGreaterThanOrEqual(1);
+      expect(tel.compositionsProved ?? 0).toBe(0);
+      expect(tel.chaosInvariantsSynthesized ?? 0).toBe(0);
+      expect(tel.autopilotLoopsProved ?? 0).toBe(0);
     } finally {
       testEnv.cleanup();
     }

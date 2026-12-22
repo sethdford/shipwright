@@ -94,6 +94,8 @@ shipwright migrate demo --json
 shipwright comply demo --json
 ```
 
+The demos check built-in sample data. Without `demo` and without a file, a command checks nothing, says so, and exits with 2 (ADR-0045).
+
 ## Live Control Plane Studio & Discovery
 
 - **Dashboard API:** `GET /api/frontier/v16` reports all 6 active domain engines and live run counters (`~/.shipwright/v16-telemetry.json`) surfaced in **Safety → Proof & Quality** (`v5.0–v16.1`).

@@ -8,6 +8,7 @@
 import type { Durability, FenceToken, IdempotencyKey } from "../../../shared/kernel/durability";
 import { idempotencyKey } from "../../../shared/kernel/durability";
 import type { WorkspaceStore } from "../../../shared/kernel/ports";
+import { refuseWithoutInput } from "../../../shared/kernel/sample-data";
 import { parseIncomingAlertWebhook } from "../domain/alert-webhooks";
 import {
   compileOpsBlastRadiusSmt,
@@ -184,7 +185,6 @@ async function runOpsDemo(
     fenced.applied &&
     fenced.idempotentReplay &&
     fenced.staleFenceRejected;
-  if (passed) await bumpV16OpsTelemetry(ws);
   const report = {
     schema: "ops-remediation-report-1",
     passed,
@@ -231,5 +231,7 @@ export async function runOpsCommand(
     }
     return runCustomOpsCheck(alert, ws, durability, json, io);
   }
+  const refused = refuseWithoutInput(args, "ops", "--file alert.json or --target", io);
+  if (refused !== null) return refused;
   return runOpsDemo(ws, durability, json, io);
 }

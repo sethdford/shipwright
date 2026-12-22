@@ -290,6 +290,26 @@ describe("runPipelineCommand (durable)", () => {
     expect(env.prCreated).toHaveLength(0);
   });
 
+  test("a proof report stops the PR only when it is about this commit", async () => {
+    const report = (commitSha: string) =>
+      JSON.stringify({ solver: "z3", verdict: "counterexample", counterexamples: 1, commitSha });
+    const runWith = async (commitSha: string) => {
+      const env = makePipelinePorts();
+      const path = "/repo/.claude/pipeline-artifacts/formal-proof.json";
+      env.artifacts.set(path, report(commitSha));
+      const out: string[] = [];
+      const res = await runPipelineCommand(mustParse(start), env.ports, (l) => out.push(l));
+      return { status: res.ok && res.value.status, prs: env.prCreated.length, out: out.join("\n") };
+    };
+    const current = await runWith("1".repeat(40));
+    expect(current).toMatchObject({ status: "failed", prs: 0 });
+    expect(current.out).toContain("the formal proof has 1 counterexample(s)");
+
+    const stale = await runWith("9".repeat(40));
+    expect(stale).toMatchObject({ status: "complete", prs: 1 });
+    expect(stale.out).toContain("This change is not proven, so a person must review it.");
+  });
+
   test("locked acceptance tests on the branch do not make an empty build look like work", async () => {
     const env = makePipelinePorts({ patches: [false] });
     const tests = ["tests/widget.acceptance.test.ts"];

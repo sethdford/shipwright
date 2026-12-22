@@ -15,34 +15,54 @@ export const MCP_TOOLS_V17 = [
   {
     name: "shipwright_protocol_verify",
     description:
-      "Compile and verify bounded k-step distributed protocol / lease / saga temporal safety via Z3 QF_LIA BMC.",
-    inputSchema: obj({
-      protocol: { type: "string", enum: ["lease", "saga"] },
-      steps: { type: "number" },
-    }),
+      "Compile the bounded safety check of the lease or saga model to SMT-LIB2. Returns the obligation; it is not solved here.",
+    inputSchema: obj(
+      { protocol: { type: "string", enum: ["lease", "saga"] }, steps: { type: "number" } },
+      ["protocol"],
+    ),
   },
   {
     name: "shipwright_zk_prove",
     description:
-      "Generate and verify a selective-disclosure Merkle audit proof over sample claims.",
-    inputSchema: obj({ statementId: { type: "string" } }),
+      "Commit to your claims in a salted Merkle tree and disclose only the keys you name. The result is not sealed by a trusted key.",
+    inputSchema: obj(
+      {
+        statementId: { type: "string" },
+        claims: { type: "array", items: { type: "object" } },
+        discloseKeys: { type: "array", items: { type: "string" } },
+      },
+      ["statementId", "claims", "discloseKeys"],
+    ),
   },
   {
     name: "shipwright_runtime_attest",
     description:
-      "Evaluate continuous runtime binary/config/egress/SLO drift and compile a Z3 QF_LIA rollback quorum proof.",
-    inputSchema: obj({ service: { type: "string" }, simulateDrift: { type: "boolean" } }),
+      "Compare a snapshot of a running service (binary, config, schema, egress ports, latency) with its baseline.",
+    inputSchema: obj({ baseline: { type: "object" }, snapshot: { type: "object" } }, [
+      "baseline",
+      "snapshot",
+    ]),
   },
   {
     name: "shipwright_contract_verify",
     description:
-      "Verify OpenAPI/JSON Schema/Protobuf wire & Liskov behavioral compatibility via Z3 QF_LIA subtyping.",
-    inputSchema: obj({ breaking: { type: "boolean" } }),
+      "Compare two versions of an OpenAPI, JSON Schema or Protobuf contract. The path decides the format.",
+    inputSchema: obj(
+      { path: { type: "string" }, baseText: { type: "string" }, headText: { type: "string" } },
+      ["path", "baseText", "headText"],
+    ),
   },
   {
     name: "shipwright_mesh_verify",
     description:
-      "Verify Merkle-chained multi-repo Fleet Proof Registry, transitive dependencies, and Proof-Carrying A2A handoffs.",
-    inputSchema: obj({ targetRepo: { type: "string" } }),
+      "Check that a fleet proof registry is intact and covers every dependency of a repository. It does not check who made it.",
+    inputSchema: obj(
+      {
+        registry: { type: "object" },
+        dependencies: { type: "object" },
+        targetRepo: { type: "string" },
+      },
+      ["registry", "dependencies", "targetRepo"],
+    ),
   },
 ];

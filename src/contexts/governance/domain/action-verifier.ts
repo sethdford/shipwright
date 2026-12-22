@@ -5,7 +5,10 @@
  * shell injection, and cumulative blast-radius spikes mid-turn.
  */
 
-export type AgentActionKind = "write" | "delete" | "shell" | "http" | "git";
+import { findDestructiveCommand } from "./destructive-command";
+
+export const AGENT_ACTION_KINDS = ["write", "delete", "shell", "http", "git"] as const;
+export type AgentActionKind = (typeof AGENT_ACTION_KINDS)[number];
 
 export interface AgentToolAction {
   readonly kind: AgentActionKind;
@@ -94,6 +97,14 @@ function checkContentDenials(
       "Blocked credential/token exposure or pipe-to-shell exfiltration pattern",
       state,
     );
+  }
+  const destructive =
+    action.kind === "shell"
+      ? findDestructiveCommand([action.target, ...(action.argv ?? []), preview].join(" "))
+      : null;
+  if (destructive) {
+    const reason = `Refused \`${destructive.command}\`: it ${destructive.reason}`;
+    return deny("destructive-command", reason, state);
   }
   if (action.kind === "shell" && SHELL_INJECTION_PATTERN.test(payload)) {
     return deny(

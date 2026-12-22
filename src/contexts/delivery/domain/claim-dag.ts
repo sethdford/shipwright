@@ -133,7 +133,8 @@ export interface PipelineClaimSignals {
   readonly refineActClean: boolean;
   readonly decisionDisclosureClean: boolean;
   readonly testsPassed: boolean;
-  readonly formalProofPassed: boolean;
+  /** Left out when no formal proof ran: the graph then has no such claim, instead of a passing one. */
+  readonly formalProofPassed?: boolean;
   readonly appProofPassed: boolean;
 }
 
@@ -157,7 +158,9 @@ function rootGateNodes(s: PipelineClaimSignals): ClaimDagNode[] {
       s.decisionDisclosureClean,
     ),
     mkNode("unit_tests", "runtime_gate", "Test Suite Execution", [], s.testsPassed),
-    mkNode("formal_proof", "formal_gate", "Z3/Rattle Formal Proof", [], s.formalProofPassed),
+    ...(s.formalProofPassed === undefined
+      ? []
+      : [mkNode("formal_proof", "formal_gate", "Z3/Rattle Formal Proof", [], s.formalProofPassed)]),
     mkNode("app_proof", "runtime_gate", "App/Twin Behavioral Proof", [], s.appProofPassed),
   ];
 }
@@ -180,7 +183,7 @@ export function buildPipelineClaimDag(s: PipelineClaimSignals): readonly ClaimDa
       "claim_safety_invariants",
       "claim",
       "Safety Invariants Hold",
-      ["verified_patch", "formal_proof"],
+      s.formalProofPassed === undefined ? ["verified_patch"] : ["verified_patch", "formal_proof"],
       true,
     ),
     mkNode(

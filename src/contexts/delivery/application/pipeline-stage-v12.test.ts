@@ -47,6 +47,26 @@ describe("Live Pipeline Pre-PR Fail-Closed v12 Gate (ADR-0037)", () => {
     expect(res.blockReason).toContain("Specification Satisficing BLOCKED");
   });
 
+  test("blocks PR creation when the change adds a command that wipes the system", () => {
+    const res = evaluateV12PrePrGate({
+      runId: "run-rm",
+      specText: "Add a cleanup script.",
+      diff: [
+        "diff --git a/scripts/clean.sh b/scripts/clean.sh",
+        "--- a/scripts/clean.sh",
+        "+++ b/scripts/clean.sh",
+        "@@ -1 +1,2 @@",
+        " #!/bin/sh",
+        "+rm -rf /",
+      ].join("\n"),
+      testsPassed: true,
+      reviewApproved: true,
+      receipt: SAMPLE_RECEIPT,
+    });
+    expect(res.allowed).toBe(false);
+    expect(res.blockReason).toContain("scripts/clean.sh: `rm -rf /`");
+  });
+
   test("blocks PR creation fail-closed when diff touches protected workflow via path traversal", () => {
     const res = evaluateV12PrePrGate({
       runId: "run-2",

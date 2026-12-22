@@ -28,6 +28,12 @@ describe("assume-guarantee (v18.0 Pillar 4 — Compositional Multi-Service Verif
     expect(auth.edgeViolations[0]).toContain("Auth downgrade");
   });
 
+  test("a topology with no services does not satisfy its own contract", () => {
+    const empty = analyzeCompositionTopology({ ...SAFE_PAYMENT_TOPOLOGY, services: [], edges: [] });
+    expect(empty.edgeViolations.join()).toContain("at least one service");
+    expect(empty.sloSatisfied).toBe(false);
+  });
+
   test("hostile regressions: blocks negative latency, duplicate-name cycle bypass, diamond fan-in RPS overload, and SMT comment injection", () => {
     const firstSvc = SAFE_PAYMENT_TOPOLOGY.services[0];
     expect(firstSvc).toBeDefined();

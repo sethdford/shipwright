@@ -7,6 +7,7 @@
  */
 import type { WorkspaceStore } from "../../../shared/kernel/ports";
 import { checkReceiptSeal, withSealCheck } from "../../../shared/kernel/receipt-seal";
+import { refuseWithoutInput } from "../../../shared/kernel/sample-data";
 import {
   createZkDisclosureProof,
   disclosureSealDigest,
@@ -201,7 +202,7 @@ async function runZkProveOrDemo(
     ? await persistZkProof(ws, res.proof, bundlePath !== undefined, flagVal(args, "--out"))
     : { ok: true as const };
   if (!saved.ok) return emitZkFail(io, json, saved.err);
-  if (passed) await bumpV17ZkTelemetry(ws);
+  if (passed && bundlePath) await bumpV17ZkTelemetry(ws);
   const report = {
     schema: "zk-disclosure-report-1",
     passed,
@@ -225,7 +226,7 @@ export async function runZkCommand(
   const json = args.includes("--json");
   if (args.includes("--help") || args.includes("-h")) {
     io.out(
-      "Usage: shipwright zk <prove [--bundle file.json] [--disclose k1,k2] [--out proof.json] | verify --proof file.json [--expected-root hex] [--trusted-pubkey hex] | --circuit [--debits a,b --credits c,d | --prove-slo --observed X --limit L] [--verify-circuit file.json | --verify-slo file.json] | demo> [--json]",
+      "Usage: shipwright zk <prove --bundle file.json [--disclose k1,k2] [--out proof.json] | verify --proof file.json [--expected-root hex] [--trusted-pubkey hex] | --circuit [--debits a,b --credits c,d | --prove-slo --observed X --limit L] [--verify-circuit file.json | --verify-slo file.json] | demo> [--json]",
     );
     return 0;
   }
@@ -243,6 +244,10 @@ export async function runZkCommand(
   }
   if (sub && sub !== "prove" && sub !== "demo") {
     return emitZkFail(io, json, `zk [FAIL]: unknown subcommand '${sub}'`);
+  }
+  if (!flagVal(args, "--bundle") && !flagVal(args, "--receipt")) {
+    const refused = refuseWithoutInput(args, "zk", "--bundle or --proof", io);
+    if (refused !== null) return refused;
   }
   return runZkProveOrDemo(args, ws, json, io);
 }

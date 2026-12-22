@@ -51,8 +51,6 @@ export interface ProofV6Governance {
   readonly undisclosedDecisions?: readonly string[];
   readonly claimDagTrustPct?: number;
   readonly taintedClaims?: readonly string[];
-  readonly boedSavingsPct?: number;
-  readonly boedOrder?: readonly string[];
 }
 
 export interface ProofReceipt {
@@ -200,13 +198,13 @@ export interface PrBodyProofInput {
   readonly appProofSection: string;
 }
 
+function formalProofLine(fp: ProofReceipt["formalProof"]): string {
+  if (!fp) return "- **Formal Verification:** not run for this change";
+  return `- **Formal Verification (${fp.solver}):** \`${fp.verdict.toUpperCase()}\` (${fp.proved} proved · ${fp.counterexamples} counterexamples)`;
+}
+
 function appendV5ProofLines(receipt: ProofReceipt, lines: string[]): void {
-  if (receipt.formalProof) {
-    const fp = receipt.formalProof;
-    lines.push(
-      `- **Formal Verification (${fp.solver}):** \`${fp.verdict.toUpperCase()}\` (${fp.proved} proved · ${fp.counterexamples} counterexamples)`,
-    );
-  }
+  lines.push(formalProofLine(receipt.formalProof));
   if (receipt.transcriptMerkle) {
     const tm = receipt.transcriptMerkle;
     lines.push(
@@ -228,10 +226,9 @@ function appendV5ProofLines(receipt: ProofReceipt, lines: string[]): void {
       g.claimDagTrustPct !== undefined
         ? ` · ClaimDAG trust=${g.claimDagTrustPct}%${g.taintedClaims?.length ? ` (tainted: ${g.taintedClaims.join(",")})` : ""}`
         : "";
-    const boed = g.boedSavingsPct !== undefined ? ` · BOED savings=${g.boedSavingsPct}%` : "";
     lines.push(
       `- **RefineAct Action Guard:** ${g.refineActClean ? "CLEAN" : `BLOCKED (${g.refineActViolations.join("; ")})`}${disc}`,
-      `- **Dim-Factory Autonomy Tier:** \`${g.autonomyTier.toUpperCase()}\` (risk=${g.autonomyRiskScore}/100${brief}${dag}${boed})`,
+      `- **Dim-Factory Autonomy Tier:** \`${g.autonomyTier.toUpperCase()}\` (risk=${g.autonomyRiskScore}/100${brief}${dag})`,
     );
   }
   if (receipt.dora) {
