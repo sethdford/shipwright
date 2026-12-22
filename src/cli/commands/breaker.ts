@@ -4,7 +4,7 @@ import {
   checkBreaker,
   describeBreaker,
 } from "../../contexts/orchestration";
-import type { Command } from "../command";
+import type { CliIO, Command } from "../command";
 import { adapterFailure, isHelpRequest, usageError } from "../shared";
 
 const usage = `USAGE
@@ -47,6 +47,14 @@ function reportJson(report: BreakerReport) {
 
 const errorJson = (message: string) => ({ state: "unknown", allowed: false, error: message });
 
+function tellReport(io: CliIO, report: BreakerReport): void {
+  io.out(`${report.allowed ? "✓" : "✗"} breaker: ${describeBreaker(report.state)}`);
+  if (report.incident) {
+    io.out(`  incident #${report.incident.issue} (${report.incident.action})`);
+  }
+  if (report.incidentError) io.err(`  ✗ incident not recorded: ${report.incidentError}`);
+}
+
 export const breakerCommand: Command = {
   name: "breaker",
   aliases: [],
@@ -63,17 +71,9 @@ export const breakerCommand: Command = {
       return usageError(io, usage, `Expected status or check, got: ${args.join(" ") || "nothing"}`);
     }
     const r = sub === "check" ? await checkBreaker(safety()) : await breakerStatus(safety());
-    if (json) {
-      io.out(JSON.stringify(r.ok ? reportJson(r.value) : errorJson(r.error.message)));
-    } else if (!r.ok) {
-      return adapterFailure(io, "breaker", r.error);
-    } else {
-      io.out(`${r.value.allowed ? "✓" : "✗"} breaker: ${describeBreaker(r.value.state)}`);
-      if (r.value.incident) {
-        io.out(`  incident #${r.value.incident.issue} (${r.value.incident.action})`);
-      }
-      if (r.value.incidentError) io.err(`  ✗ incident not recorded: ${r.value.incidentError}`);
-    }
+    if (json) io.out(JSON.stringify(r.ok ? reportJson(r.value) : errorJson(r.error.message)));
+    else if (r.ok) tellReport(io, r.value);
+    else return adapterFailure(io, "breaker", r.error);
     if (!r.ok) return 1;
     return sub === "check" && !r.value.allowed ? 1 : 0;
   },

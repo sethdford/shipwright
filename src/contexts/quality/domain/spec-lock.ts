@@ -93,37 +93,49 @@ function checkStaticVacuity(fn: ExtractedFunctionSpec, out: SpecLockViolation[])
   }
 }
 
+/** What happened to the promise of a function, or null when it is unchanged. */
+function ensuresViolation(
+  beforeFn: ExtractedFunctionSpec,
+  afterFn: ExtractedFunctionSpec,
+): SpecLockViolation | null {
+  if (!beforeFn.ensuresExpr) return null;
+  const b = normalizeContract(beforeFn.ensuresExpr);
+  const a = afterFn.ensuresExpr ? normalizeContract(afterFn.ensuresExpr) : null;
+  if (a === b) return null;
+  const common = {
+    fnName: beforeFn.name,
+    before: `@ensures ${b}`,
+    ...(a ? { after: `@ensures ${a}` } : {}),
+  };
+  return a !== null && isStrictWeakening(b, a)
+    ? {
+        ...common,
+        kind: "ensures-weakened",
+        detail: `Postcondition weakened from '${b}' to '${a}'`,
+      }
+    : {
+        ...common,
+        kind: "contract-deleted",
+        detail: `Postcondition '@ensures ${b}' was removed or altered`,
+      };
+}
+
 function compareFunctionContracts(
   beforeFn: ExtractedFunctionSpec,
   afterFn: ExtractedFunctionSpec,
   out: SpecLockViolation[],
 ): void {
-  if (beforeFn.ensuresExpr) {
-    const b = normalizeContract(beforeFn.ensuresExpr);
-    const a = afterFn.ensuresExpr ? normalizeContract(afterFn.ensuresExpr) : null;
-    if (a !== b) {
-      const weakened = a !== null && isStrictWeakening(b, a);
-      out.push({
-        fnName: beforeFn.name,
-        kind: weakened ? "ensures-weakened" : "contract-deleted",
-        before: `@ensures ${b}`,
-        ...(a ? { after: `@ensures ${a}` } : {}),
-        detail: weakened
-          ? `Postcondition weakened from '${b}' to '${a}'`
-          : `Postcondition '@ensures ${b}' was removed or altered`,
-      });
-    }
-  }
+  const changed = ensuresViolation(beforeFn, afterFn);
+  if (changed) out.push(changed);
   const beforeReq = new Set(beforeFn.requiresExprs.map(normalizeContract));
   for (const a of afterFn.requiresExprs.map(normalizeContract)) {
-    if (!beforeReq.has(a)) {
-      out.push({
-        fnName: beforeFn.name,
-        kind: "requires-strengthened",
-        after: `@requires ${a}`,
-        detail: `New precondition '@requires ${a}' restricts input domain compared to base spec`,
-      });
-    }
+    if (beforeReq.has(a)) continue;
+    out.push({
+      fnName: beforeFn.name,
+      kind: "requires-strengthened",
+      after: `@requires ${a}`,
+      detail: `New precondition '@requires ${a}' restricts input domain compared to base spec`,
+    });
   }
 }
 

@@ -34,30 +34,34 @@ function parseExclude(value: string): number[] | null {
   return value.split(",").map(Number);
 }
 
+/** What one option says, or what is wrong with it. */
+function parseFlag(flag: string | undefined, value: string, exclude: number[]) {
+  if (flag === "--days") {
+    const inRange = /^[1-9]\d{0,2}$/.test(value) && Number(value) <= 365;
+    return inRange ? { days: Number(value) } : "--days must be 1 to 365";
+  }
+  if (flag === "--format") {
+    return value === "text" || value === "json" || value === "markdown"
+      ? { format: value as Format }
+      : "--format must be text, json or markdown";
+  }
+  if (flag !== "--exclude") return `unknown option: ${flag}`;
+  const list = parseExclude(value);
+  return list
+    ? { exclude: [...exclude, ...list] }
+    : "--exclude must be PR numbers separated by commas";
+}
+
 function parseFlags(args: readonly string[]): Flags | string {
-  let days = 30;
-  let format: Format = "text";
-  let exclude: number[] = [];
+  let flags: Flags = { days: 30, format: "text", exclude: [] };
   for (let i = 0; i < args.length; i += 2) {
     const [flag, value] = [args[i], args[i + 1]];
     if (value === undefined) return `${flag} needs a value`;
-    if (flag === "--days") {
-      if (!/^[1-9]\d{0,2}$/.test(value) || Number(value) > 365) return "--days must be 1 to 365";
-      days = Number(value);
-    } else if (flag === "--format") {
-      if (value !== "text" && value !== "json" && value !== "markdown") {
-        return "--format must be text, json or markdown";
-      }
-      format = value;
-    } else if (flag === "--exclude") {
-      const list = parseExclude(value);
-      if (list === null) return "--exclude must be PR numbers separated by commas";
-      exclude = [...exclude, ...list];
-    } else {
-      return `unknown option: ${flag}`;
-    }
+    const said = parseFlag(flag, value, [...flags.exclude]);
+    if (typeof said === "string") return said;
+    flags = { ...flags, ...said };
   }
-  return { days, format, exclude };
+  return flags;
 }
 
 export const scorecardCommand: Command = {
