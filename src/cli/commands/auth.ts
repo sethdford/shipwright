@@ -5,7 +5,7 @@ import type { Command } from "../command";
 export const authCommand: Command = {
   name: "auth",
   aliases: [],
-  summary: "Manage GitHub OAuth & multi-user authentication credentials",
+  summary: "Manage the GitHub accounts that Shipwright knows",
   usage: "shipwright auth <login|logout|status|users|switch|token|user|help> [args]",
   run(args, ctx) {
     return runAuth(args, ctx.workspace(), {

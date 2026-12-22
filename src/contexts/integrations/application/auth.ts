@@ -18,12 +18,12 @@ interface AuthStoreData {
 }
 
 const HELP_TEXT = [
-  "shipwright auth — GitHub OAuth & multi-user authentication",
+  "shipwright auth — GitHub accounts and multi-user authentication",
   "",
   "Usage: shipwright auth <command> [args]",
   "",
   "Commands:",
-  "  login              Authenticate via GitHub OAuth or PAT",
+  "  login              Add the account that the GitHub CLI (gh) is signed in to",
   "  logout [user]      Remove stored credentials for a user",
   "  status             Show current authentication status",
   "  users              List all authenticated users",
@@ -119,6 +119,46 @@ async function handleMutation(
   return 0;
 }
 
+/** The profile that `gh api user` printed, or null when it is not one. */
+function parseProfile(raw: string): (NonNullable<StoredUser["user"]> & { login: string }) | null {
+  try {
+    const told = JSON.parse(raw) as Record<string, unknown> | null;
+    if (typeof told?.login !== "string" || !told.login) return null;
+    const text = (key: string) => {
+      const value = told[key];
+      return typeof value === "string" ? { [key]: value } : {};
+    };
+    return { login: told.login, ...text("name"), ...text("email"), ...text("avatar_url") };
+  } catch {
+    return null;
+  }
+}
+
+async function handleLogin(store: AuthStoreData, ws: WorkspaceStore, io: AuthIO): Promise<number> {
+  const token = await ws.run(["gh", "auth", "token"], { timeoutMs: 10_000 });
+  if (token.exitCode !== 0 || !token.stdout.trim()) {
+    io.err("The GitHub CLI is not signed in. Run 'gh auth login', then 'shipwright auth login'.");
+    return 1;
+  }
+  const answer = await ws.run(["gh", "api", "user"], { timeoutMs: 30_000 });
+  const user = answer.exitCode === 0 ? parseProfile(answer.stdout) : null;
+  if (!user) {
+    io.err("GitHub did not say whose token this is, so nobody was signed in.");
+    return 1;
+  }
+  const added: StoredUser = {
+    login: user.login,
+    token: token.stdout.trim(),
+    user,
+    stored_at: new Date().toISOString(),
+  };
+  store.users = [...store.users.filter((u) => u.login !== user.login), added];
+  store.active_user = user.login;
+  await saveAuthStore(ws, store);
+  io.out(`Logged in as ${user.login}`);
+  return 0;
+}
+
 export async function runAuth(
   args: readonly string[],
   ws: WorkspaceStore,
@@ -142,8 +182,7 @@ export async function runAuth(
     return 0;
   }
   if (cmd === "login") {
-    io.out("Run interactive OAuth or provide a token via ~/.shipwright/auth.json.");
-    return 0;
+    return handleLogin(store, ws, io);
   }
   io.err(`Unknown command: ${cmd}`);
   return 1;

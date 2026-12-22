@@ -100,7 +100,7 @@ Also accepts: `--save`, `--json`, `--markdown`, `--md`
 
 ## `auth`
 
-Manage GitHub OAuth & multi-user authentication credentials
+Manage the GitHub accounts that Shipwright knows
 
 ```text
 shipwright auth <login|logout|status|users|switch|token|user|help> [args]

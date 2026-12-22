@@ -228,8 +228,9 @@ function extractJsDocContracts(
   ensuresExpr?: string;
   requiresExprs: string[];
 } {
-  const prefix = src.slice(Math.max(0, fnStart - 400), fnStart);
-  const block = /\/\*\*[\s\S]*?\*\/\s*$/.exec(prefix)?.[0] ?? "";
+  const before = src.slice(0, fnStart).trimEnd();
+  // Only the comment that ends right before the function: an earlier one belongs to other code.
+  const block = before.endsWith("*/") ? before.slice(before.lastIndexOf("/**")) : "";
   let ensuresExpr: string | undefined;
   const requiresExprs: string[] = [];
   for (const m of block.matchAll(/@ensures\s+([^\n*]+)/g)) {

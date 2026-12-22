@@ -370,7 +370,7 @@ Use a DoD file with `shipwright loop` to prevent premature completion:
 shipwright loop "Add RBAC" --quality-gates --definition-of-done dod.md
 ```
 
-Template at `docs/definition-of-done.example.md` (or `~/.shipwright/templates/` after `shipwright upgrade`).
+Template at `docs/definition-of-done.example.md`.
 
 ### Run all test suites
 

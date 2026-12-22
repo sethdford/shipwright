@@ -92,6 +92,7 @@ const ROUTES: readonly (readonly [RegExp, (call: ApiCall) => ProcessResult | nul
   [new RegExp(`${REPO}(?:code-scanning|dependabot)/alerts$`), none],
   [new RegExp(`${REPO}deployments$`), none],
   [new RegExp(`${REPO}actions/workflows/ci.yml/runs$`), () => json({ workflow_runs: [] })],
+  [/^user$/, () => json({ login: "tour", name: "Tour" })],
   [/^search\/issues$/, searchIssues],
   [/^graphql$/, graphql],
 ];
@@ -104,7 +105,7 @@ export function answerApi(
 ): ProcessResult | null {
   const method = flagValue(argv, "-X") ?? flagValue(argv, "--method") ?? "GET";
   if (method !== "GET") return null;
-  const target = argv.find((a) => /^(repos\/|search\/|graphql$)/.test(a)) ?? "";
+  const target = argv.find((a) => /^(repos\/|search\/|graphql$|user$)/.test(a)) ?? "";
   const [path = "", query = ""] = target.split("?");
   for (const [pattern, answer] of ROUTES) {
     const match = pattern.exec(path);

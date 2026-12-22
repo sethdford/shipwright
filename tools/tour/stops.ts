@@ -94,7 +94,7 @@ const PROJECT: readonly Stop[] = [
   { argv: "pr status", code: 1, says: /GitHub did not list the pull requests/ },
   { argv: "ci generate", code: 1, says: /Pipeline config not found/ },
   { argv: "immune entropy", code: 1, says: /no TypeScript files/ },
-  { argv: "upgrade", says: /SUMMARY: 0 UP TO DATE/ },
+  { argv: "upgrade", code: 1, says: /Not a Shipwright checkout/ },
 ];
 
 const MACHINE: readonly Stop[] = [

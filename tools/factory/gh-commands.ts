@@ -185,6 +185,7 @@ export function answerGh(
   git: FakeGitRemote,
   argv: readonly string[],
 ): ProcessResult | null {
+  if (argv[1] === "auth" && argv[2] === "token") return okProc("fake-token\n");
   if (argv[1] === "auth") return okProc("Logged in to github.com\n");
   if (argv[1] === "repo") {
     return answerRows(argv, [{ nameWithOwner: twin.store.repo, url: REPO_URL }], true);

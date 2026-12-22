@@ -17,6 +17,7 @@ function makePort(policyJson: string): { port: EvidencePort; files: Map<string, 
       files.set(rel, text);
     },
     readRepoFile: async () => 'if [[ "$x" -gt 0 ]]; then exit 0; fi',
+    writeRepoFile: async () => {},
     runShellCommand: async () => ({
       exitCode: 0,
       output: '{"status":"ok","version":"1.0"}',

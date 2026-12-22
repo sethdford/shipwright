@@ -43,6 +43,9 @@ export const MORE_GITHUB: readonly Stop[] = [
   { argv: "checks list", says: /No check runs found/ },
   { argv: "checks available", says: /Checks API answers/ },
   { argv: "deploy list", says: /^\[\]$/ },
+  { argv: "deploy plan-rollback", says: /no older deployment to production/ },
+  { argv: "auth login", says: /Logged in as/ },
+  { argv: "auth users", says: /^\* / },
   { argv: "scorecard", says: /Agent PRs closed +0/ },
 ];
 

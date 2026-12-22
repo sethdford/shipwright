@@ -1,5 +1,8 @@
 /** Commands that keep records, on this computer or in the project: what they write they can read. */
+import { resolve } from "node:path";
 import type { Stop } from "./stop";
+
+const CHECKOUT = resolve(import.meta.dir, "../..");
 
 const LOOP = {
   SW_LOOP_GOAL: "Add sub",
@@ -115,7 +118,10 @@ export const MORE_PROJECT: readonly Stop[] = [
   { argv: "evidence pre-pr", says: /pre-PR evidence check/, code: 1 },
   { argv: "evidence status", says: /evidence/i },
   { argv: "evidence quality-score", says: /\/100/ },
-  { argv: "upgrade --repo-path .", says: /0 UP TO DATE/ },
+  { argv: "upgrade --repo-path .", code: 1, says: /Not a Shipwright checkout/ },
+  { argv: ["upgrade", "--repo-path", CHECKOUT], says: /MISSING +~\/\.local\/bin\/shipwright/ },
+  { argv: ["upgrade", "--repo-path", CHECKOUT, "--apply"], says: /installed +~\/\.local/ },
+  { argv: ["upgrade", "--repo-path", CHECKOUT], says: /UP TO DATE +~\/\.local\/bin/ },
   { argv: "cleanup --force", says: /No Claude team windows found/ },
   { argv: "release changelog", says: /Changelog|### Features/ },
   { argv: "release prepare", says: /Add reaches \(#1\)/ },
@@ -170,6 +176,7 @@ export const MORE_TEAM: readonly Stop[] = [
   { argv: "decide run --dry-run --once", says: /DRY RUN/ },
   { argv: "decide run --once", says: /0 candidates processed/ },
   { argv: "decide log --days 7", says: /no entries/ },
+  { argv: "decide log --days 0", code: 1, says: /--days needs a whole number/ },
   { argv: "decide halt", says: /halted/ },
   { argv: "decide status", says: /Status: halted/ },
   { argv: "decide run --once", code: 1, says: /engine is halted/i },
@@ -227,8 +234,9 @@ export const MORE_TEAM: readonly Stop[] = [
   { argv: "auth token", code: 1, says: /No user logged in/ },
   { argv: "auth switch nobody", code: 1, says: /User not found: nobody/ },
   { argv: "auth logout", code: 1, says: /User not found/ },
-  { argv: "auth login", says: /auth\.json/ },
+  { argv: "auth login", code: 1, says: /GitHub CLI is not signed in/ },
   { argv: "github-app manifest calc https://example.com/hook", says: /"hook_attributes"/ },
   { argv: "github-app events", says: /No webhook events/ },
   { argv: "github-app token", code: 1, says: /not configured/ },
+  { argv: "github-app verify README.md sha256=00", code: 1, says: /secret not configured/ },
 ];

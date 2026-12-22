@@ -20,7 +20,7 @@ export { runTracker, type TrackerIO } from "./application/tracker";
 export { runWebhook, type WebhookIO } from "./application/webhook";
 export type { ChecksPort } from "./checks-ports";
 export type { CiWorkflowPort } from "./ci-ports";
-export type { ConnectIO, ConnectPaths, ConnectPort } from "./connect-ports";
+export type { ConnectIO, ConnectPaths, ConnectPort, ConnectWork } from "./connect-ports";
 export type * from "./data-writer-port";
 export {
   batchAnnotations,
@@ -64,7 +64,6 @@ export {
   type InviteVerifyResponse,
   nextBackoffSeconds,
   parseConnectArgs,
-  parseDaemonState,
   parseInviteVerifyResponse,
   parseTeamConfig,
   resolveDashboardUrl,
@@ -83,7 +82,7 @@ export {
   formatDeploymentTable,
   isValidDeployState,
   parseDeploymentList,
-  selectRollbackTarget,
+  rollbackCandidates,
 } from "./domain/deploy";
 export * from "./domain/federated-mesh";
 export {
@@ -154,6 +153,7 @@ export type {
   DaemonGithubWriter,
   DaemonWriteOutcome,
   GithubAppAuth,
+  GithubAppPort,
   GithubWriter,
   IncidentAction,
   IncidentOutcome,
