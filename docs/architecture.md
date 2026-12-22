@@ -261,6 +261,7 @@ sealed sandbox. Tooling: [`tools/port/`](../tools/port).
 - [0041 Shipwright v16.0 Universal Formally Verified Autonomous Control Plane: 6 Enterprise Domain Packs (Ops, Data, IaC/FinOps, Supply-Chain, DB Migrations, Compliance) & F10 Fenced Writers](adr/0041-v16-universal-control-plane-enterprise-packs.md)
 - [0042 Shipwright v17.0 Distributed Temporal Protocol BMC, Zero-Knowledge Compliance, Rust runtime-guard-rs, Enterprise Connectors, Z3 Liskov Contract Prover & Federated Proof Mesh](adr/0042-v17-distributed-temporal-zk-runtime-mesh.md)
 - [0044 Receipts are verified against a trusted key](adr/0044-trusted-receipt-seals.md)
+- [0045 A check that checked nothing does not pass](adr/0045-no-pass-without-evidence.md)
 
 Generated reference: [`docs/reference/cli.md`](reference/cli.md) and
 [`docs/reference/dependency-graph.md`](reference/dependency-graph.md) (`bun run docs:gen`).

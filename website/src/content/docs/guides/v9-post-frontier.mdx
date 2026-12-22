@@ -16,6 +16,8 @@ Shipwright v9.0 introduces six **Post-Late-2026-Frontier** autonomous engineerin
 | **5. Counterfactual Credit & ToM-SWE** | Counterfactual Credit (`arXiv:2612.22657`) + `SWE-Journey` / `ToM-SWE` | `observability/domain/counterfactual-blame` | Walks causal ancestor spans to pinpoint true root causes (responsibility sums to `1.0`) and scores candidate PRs (`0..100`) against learned maintainer taste. |
 | **6. Equivalence-Proved Algorithmic Evolution** | AlphaEvolve / FrontierOR (`arXiv:2611.26171`) | `intelligence/domain/algo-evolve` | Hard-vetoes any performance rewrite that fails differential value + error parity and promotes Pareto-optimal equivalent speedups. |
 
+These engines run when you call them. They are not part of a pipeline run, because the pipeline does not measure the inputs they need (ADR-0045).
+
 ## End-to-End CLI Walkthrough
 
 ```bash

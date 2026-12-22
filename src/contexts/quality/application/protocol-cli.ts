@@ -6,6 +6,7 @@
  * user `--file protocol.json` specs) with concrete counterexample trace extraction.
  */
 import type { WorkspaceStore } from "../../../shared/kernel/ports";
+import { refuseWithoutInput } from "../../../shared/kernel/sample-data";
 import {
   BROKEN_UNFENCED_LEASE_PROTOCOL,
   type CounterexampleStep,
@@ -165,7 +166,6 @@ async function runProtocolDemo(
   const splitBrainCaught =
     brokenLease.verdict === "COUNTEREXAMPLE_SAT" && brokenLease.counterexample.length > 0;
   const passed = fencedLease.proved && splitBrainCaught && saga.proved;
-  if (passed) await bumpV17ProtocolTelemetry(ws);
   const report = {
     schema: "protocol-bmc-report-1",
     passed,
@@ -201,5 +201,7 @@ export async function runProtocolCommand(
   const stepsOverride = rawSteps ? Number.parseInt(rawSteps, 10) : undefined;
   const file = flagVal(args, "--file");
   if (file) return runProtocolFileVerify(file, stepsOverride, ws, json, io);
+  const refused = refuseWithoutInput(args, "protocol", "--file protocol.json", io);
+  if (refused !== null) return refused;
   return runProtocolDemo(stepsOverride, ws, json, io);
 }

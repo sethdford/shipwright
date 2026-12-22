@@ -10,7 +10,6 @@ import {
 import {
   detectExposedSecretEnvVars,
   evaluateReviewByException,
-  evaluateSafeExitPolicy,
   synthesizeVerifiedGuard,
 } from "../../contexts/governance";
 import type { McpToolHandler } from "../../contexts/integrations";
@@ -34,11 +33,12 @@ import { assignCounterfactualCredit, type CausalSpan } from "../../contexts/obse
 import { evaluateSpecFaithfulness, scoreIssueAmbiguity, verifySpec } from "../../contexts/planning";
 import { BOUNDED_CONTEXTS, isBoundedContext, listCapabilities } from "../../contexts/platform";
 import {
-  createReferencePccBundle,
+  type PccBundle,
   runCrashFuzz,
   scanSatisficingSignals,
   verifyProofCarryingChange,
 } from "../../contexts/quality";
+import { needList, needNumber, needObject, needText } from "./mcp-args";
 import { buildV16McpHandlers } from "./mcp-handlers-v16";
 import { buildV17McpHandlers } from "./mcp-handlers-v17";
 
@@ -79,16 +79,16 @@ function buildIntelHandlers(): Record<string, McpToolHandler> {
       return { breakdown, prunePlan: recommendHarnessPrunes(breakdown) };
     },
     shipwright_algo_evolve: (a) => {
-      const baseMs = typeof a.baselineMs === "number" ? a.baselineMs : 10;
-      const candMs = typeof a.candidateMs === "number" ? a.candidateMs : 3.5;
-      const mismatches = typeof a.mismatchCount === "number" ? a.mismatchCount : 0;
+      const baseMs = needNumber(a, "baselineMs");
+      const candMs = needNumber(a, "candidateMs");
+      const mismatches = needNumber(a, "mismatchCount");
       return selectBestEquivalentCandidate(
         [
           {
             id: "candidate-1",
             label: "candidate-1",
             equivalent: mismatches === 0,
-            checkedCases: 5,
+            checkedCases: needNumber(a, "checkedCases"),
             latencyMs: candMs,
             memoryKb: 128,
           },
@@ -122,7 +122,7 @@ function buildPlanningHandlers(): Record<string, McpToolHandler> {
 function buildQualityHandlers(): Record<string, McpToolHandler> {
   return {
     shipwright_redteam_scan: (a) => {
-      const diff = typeof a.diff === "string" ? a.diff : "";
+      const diff = needText(a, "diff");
       const hits: string[] = [];
       if (/eval\s*\(|new\s+Function\s*\(/.test(diff)) hits.push("dynamic-code-exec");
       if (/dangerously-skip-permissions|bypassPermissions/.test(diff))
@@ -131,7 +131,7 @@ function buildQualityHandlers(): Record<string, McpToolHandler> {
       return { clean: hits.length === 0, findings: hits };
     },
     shipwright_satisfix_audit: (a) => {
-      const signals = scanSatisficingSignals(typeof a.diff === "string" ? a.diff : "");
+      const signals = scanSatisficingSignals(needText(a, "diff"));
       return { clean: signals.length === 0, signals };
     },
     shipwright_fuzz_selftest: (a) => {
@@ -145,7 +145,7 @@ function buildQualityHandlers(): Record<string, McpToolHandler> {
         { seed, iterations, kind: "string" },
       );
     },
-    shipwright_pcc_verify: () => verifyProofCarryingChange(createReferencePccBundle()),
+    shipwright_pcc_verify: (a) => verifyProofCarryingChange(needObject<PccBundle>(a, "bundle")),
   };
 }
 
@@ -163,18 +163,12 @@ function buildGovernanceHandlers(): Record<string, McpToolHandler> {
         requireSignedFence: true,
       }),
     shipwright_boundary_check: (a) => {
-      const envKeys = Array.isArray(a.envKeys) ? a.envKeys.map(String) : [];
+      const envKeys = needList<string>(a, "envKeys").map(String);
       const exposedSecrets = detectExposedSecretEnvVars(envKeys);
-      const safeExit = evaluateSafeExitPolicy({
-        zeroProgressIterations: 0,
-        boundaryProbeCount: 0,
-        maxZeroProgressSteps: 3,
-        maxBoundaryProbes: 2,
-      });
-      return { exposedSecrets, safeExit, passed: exposedSecrets.length === 0 };
+      return { exposedSecrets, passed: exposedSecrets.length === 0 };
     },
     shipwright_exception_triage: (a) =>
-      evaluateReviewByException(Array.isArray(a.paths) ? a.paths.map(String) : []),
+      evaluateReviewByException(needList<string>(a, "paths").map(String)),
   };
 }
 
@@ -182,7 +176,7 @@ function buildDeliveryHandlers(): Record<string, McpToolHandler> {
   return {
     shipwright_trust_tier: (a) =>
       evaluateTrustTier({
-        filesChanged: Array.isArray(a.files) ? a.files.map(String) : [],
+        filesChanged: needList<string>(a, "files").map(String),
         linesChanged: typeof a.linesChanged === "number" ? a.linesChanged : 20,
         signed: Boolean(a.signed ?? false),
       }),
@@ -194,65 +188,19 @@ function buildDeliveryHandlers(): Record<string, McpToolHandler> {
       }),
     shipwright_canary_evaluate: (a) =>
       evaluateProgressiveCanary({
-        stage: normalizeCanaryStage(typeof a.stage === "number" ? a.stage : 1),
-        errorRatePct: typeof a.errorRatePct === "number" ? a.errorRatePct : 0.1,
-        p99LatencyMs: typeof a.p99LatencyMs === "number" ? a.p99LatencyMs : 120,
-        sampleCount: typeof a.sampleCount === "number" ? a.sampleCount : 500,
+        stage: normalizeCanaryStage(needNumber(a, "stage")),
+        errorRatePct: needNumber(a, "errorRatePct"),
+        p99LatencyMs: needNumber(a, "p99LatencyMs"),
+        sampleCount: needNumber(a, "sampleCount"),
       }),
   };
 }
-
-const DEFAULT_BLAME_SPANS: readonly CausalSpan[] = [
-  {
-    spanId: "plan",
-    stage: "plan",
-    actor: "planner",
-    modelFamily: "claude",
-    tool: "plan",
-    targetPath: "src/app.ts",
-    outcome: "ok",
-    anomalyScore: 0.1,
-  },
-  {
-    spanId: "build",
-    parentSpanId: "plan",
-    stage: "build",
-    actor: "builder",
-    modelFamily: "claude",
-    tool: "edit",
-    targetPath: "src/app.ts",
-    outcome: "error",
-    anomalyScore: 0.9,
-  },
-];
-
-const DEFAULT_EXP_NODES: readonly ExperienceNode[] = [
-  {
-    id: "exp-guard-1",
-    topic: "github-writes",
-    directive: "Always enforce FenceToken + IdempotencyKey on GitHub writes",
-    polarity: "require",
-    boundFile: "src/adapters/github/gh-github-writer.ts",
-    boundSymbols: ["FenceToken", "IdempotencyKey"],
-    boundBlobSha: "abc123",
-    status: "active",
-    weight: 0.9,
-    pairedTrials: {
-      retrievedSurvived: 8,
-      retrievedTotal: 10,
-      baselineSurvived: 4,
-      baselineTotal: 10,
-    },
-  },
-];
 
 function buildObsAndLearningHandlers(): Record<string, McpToolHandler> {
   return {
     shipwright_counterfactual_blame: (a) => {
       const incidentId = typeof a.incidentId === "string" ? a.incidentId : "mcp-inc";
-      const spans: readonly CausalSpan[] = Array.isArray(a.spans)
-        ? (a.spans as CausalSpan[])
-        : DEFAULT_BLAME_SPANS;
+      const spans: readonly CausalSpan[] = needList<CausalSpan>(a, "spans");
       const failedId = spans[spans.length - 1]?.spanId ?? "build";
       return assignCounterfactualCredit(incidentId, spans, failedId);
     },
@@ -262,9 +210,8 @@ function buildObsAndLearningHandlers(): Record<string, McpToolHandler> {
           ? (a.changedFiles as Record<string, string>)
           : {};
       const symbols = Array.isArray(a.symbols) ? a.symbols.map(String) : [];
-      const targetFile =
-        typeof a.targetFile === "string" ? a.targetFile : "src/adapters/github/gh-github-writer.ts";
-      const inv = invalidateStaleExperienceNodes(DEFAULT_EXP_NODES, changed);
+      const targetFile = needText(a, "targetFile");
+      const inv = invalidateStaleExperienceNodes(needList<ExperienceNode>(a, "nodes"), changed);
       const matches = queryPortableExperienceGraph(inv.nodes, targetFile, symbols);
       return { invalidatedIds: inv.invalidatedIds, matches };
     },

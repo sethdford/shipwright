@@ -57,6 +57,7 @@ what agents are told, so do it in its own reviewed PR.
 | [0041](0041-v16-universal-control-plane-enterprise-packs.md) | Shipwright v16.0 Universal Formally Verified Autonomous Control Plane: 6 Enterprise Domain Packs (`ops`, `data`, `iac`, `supply-chain`, `migrate`, `comply`), F10 Fenced Writers, 27 MCP Tools & 34-Stage Demo | accepted | Platform |
 | [0042](0042-v17-distributed-temporal-zk-runtime-mesh.md) | Shipwright v17.0 Distributed Temporal Protocol BMC, Zero-Knowledge Selective-Disclosure Proofs, Rust `runtime-guard-rs`, Enterprise Connectors, Z3 Liskov Contract Prover & Federated Proof Mesh (32 MCP Tools, 39-Stage Demo) | accepted | Platform |
 | [0044](0044-trusted-receipt-seals.md) | Receipts are verified against a trusted key: Ed25519 + ML-DSA-65 seals, Sigstore identity from the certificate, only real evidence is sealed | accepted | Security |
+| [0045](0045-no-pass-without-evidence.md) | A check that checked nothing does not pass: sample data only under `demo`, destructive commands stop the PR, missing proof is reported | accepted | Verification |
 
 ## How the records fit together
 
@@ -133,7 +134,8 @@ before work starts, and faults are injected into live gates to prove that they f
 invariants are proved in Lean 4 and checked again by small Rust programs, down to compiled binaries
 and a `seccomp-bpf` sandbox (0039). v15 feeds compiled Lean proofs to the Rust checker and binds the
 results into one receipt (0040). These run as commands, not as pipeline stages. Every receipt is
-sealed with a key that the verifier already trusts (0044).
+sealed with a key that the verifier already trusts (0044). A check that was given nothing to check says
+so and does not pass (0045).
 
 ## Format
 

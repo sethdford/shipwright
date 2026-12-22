@@ -8,6 +8,7 @@
 import type { Durability, FenceToken, IdempotencyKey } from "../../../shared/kernel/durability";
 import { idempotencyKey } from "../../../shared/kernel/durability";
 import type { WorkspaceStore } from "../../../shared/kernel/ports";
+import { refuseWithoutInput } from "../../../shared/kernel/sample-data";
 import { evaluateRuntimeDrift, type RuntimeBaseline } from "../domain/runtime-attestation";
 
 export interface RuntimeCliIO {
@@ -236,7 +237,6 @@ async function runRuntimeDemo(
     fenced.applied &&
     fenced.idempotentReplay &&
     fenced.staleFenceRejected;
-  if (passed) await bumpV17RuntimeTelemetry(ws);
   const report = {
     schema: "runtime-attest-report-1",
     passed,
@@ -267,6 +267,11 @@ export async function runRuntimeCommand(
     );
     return 0;
   }
+  if (args[0] === "watch" && !flagVal(args, "--expected-sha256")) {
+    return refuseWithoutInput(args, "runtime", "--file and --expected-sha256", io) ?? 2;
+  }
   if (flagVal(args, "--file")) return runRuntimeFileWatch(args, ws, json, io);
+  const refused = refuseWithoutInput(args, "runtime", "--file target", io);
+  if (refused !== null) return refused;
   return runRuntimeDemo(ws, durability, json, io);
 }

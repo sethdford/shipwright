@@ -1514,6 +1514,7 @@ Regex and unit-test checks often accept **shallow bypass patches** (for example,
 
 - Distinguishes `vulnerable`, `shallow_bypass`, and `proved_safe`.
 - Verifies **benign-input preservation** so over-restrictive patches are caught as `regression_blocked`.
+- Says `NOT CHECKED`, and exits with 2, when none of the 10 patterns occurs in the file. Other kinds of vulnerability, such as SQL injection, are not covered.
 - Persists live results to `~/.shipwright/patchguard-audit.json` for the Control Plane Studio (`GET /api/frontier/v6`).
 
 ```bash
@@ -3638,6 +3639,8 @@ shipwright migrate demo --json
 shipwright comply demo --json
 ```
 
+The demos check built-in sample data. Without `demo` and without a file, a command checks nothing, says so, and exits with 2 (ADR-0045).
+
 ## Live Control Plane Studio & Discovery
 
 - **Dashboard API:** `GET /api/frontier/v16` reports all 6 active domain engines and live run counters (`~/.shipwright/v16-telemetry.json`) surfaced in **Safety → Proof & Quality** (`v5.0–v16.1`).
@@ -3682,10 +3685,12 @@ shipwright supply-chain attest --lockfile Cargo.lock --sbom-out sbom.cdx.json --
 # Pillar 5 — Prove OpenAPI / Protobuf backward compatibility via Z3 Liskov subtyping
 shipwright contract verify --base api-v1.proto --head api-v2.proto --json
 
-# Pillar 6 — Sign & verify a Proof-Carrying A2A v1.0 handoff across repositories
-shipwright mesh handoff --out handoff.json --json
+# Pillar 6 — Seal & verify a Proof-Carrying A2A v1.0 handoff across repositories
+shipwright mesh seal --file handoff.json --json
 shipwright mesh verify-handoff --file handoff.json --json
 ```
+
+Without a file, these commands check nothing, say so, and exit with 2. Only `demo` uses the built-in sample data, and demo runs are not counted as proofs (ADR-0045). The MCP tools work the same way: they check the data you send, and return an error when it is missing.
 
 ## Live Control Plane Studio & Discovery
 
@@ -3834,6 +3839,8 @@ Shipwright v8.0 closes the six structural bottlenecks separating proof-carrying 
 | **5. Multi-PR Release Evolution Campaign Engine** | SWE-EVO (`arXiv:2512.18470`) / SWE Refactor Bench | `shipwright campaign plan\|verify\|rollback --file <campaign.json>` | Schedules conflict-free topological waves with disjoint `ownedPaths` packing, verifies inter-PR ABI contracts fail-closed, and computes stacked rollback/rebase plans. |
 | **6. Socratic Trace Compiler + Sealed Receipts** | Socratic-SWE (`arXiv:2606.07412`) + Dec 2026 Joint PQC Roadmap | `learning/socratic-trace-compiler` + `delivery/receipt-keyring` | Mines recurring CEGAR/PCC/review failures into ranked micro-regression rules (`SOC-NNN`) and seals the proof receipt with this machine's key: `Ed25519`, plus `ML-DSA-65` when Bun supports it. |
 
+In a pipeline run, the PR stage uses engine 4 on the real goal and plan, and engine 6 on the gates that failed. The boundary, selective-verifier and campaign engines run only when you call them (ADR-0045).
+
 ## End-to-End CLI Walkthrough
 
 ```bash
@@ -3888,6 +3895,8 @@ Shipwright v9.0 introduces six **Post-Late-2026-Frontier** autonomous engineerin
 | **4. Z3 Synthesized Runtime Guards** | Vero / Verified Guards (`arXiv:2612.19882` / `arXiv:2608.13522v2`) | `shipwright guard synthesize --contract <policy.json> --json` | Compiles locked contracts into standalone TypeScript runtime guards accompanied by live Z3 QF_LIA `PROVED_BYPASS_FREE` proofs. |
 | **5. Counterfactual Credit & ToM-SWE** | Counterfactual Credit (`arXiv:2612.22657`) + `SWE-Journey` / `ToM-SWE` | `observability/domain/counterfactual-blame` | Walks causal ancestor spans to pinpoint true root causes (responsibility sums to `1.0`) and scores candidate PRs (`0..100`) against learned maintainer taste. |
 | **6. Equivalence-Proved Algorithmic Evolution** | AlphaEvolve / FrontierOR (`arXiv:2611.26171`) | `intelligence/domain/algo-evolve` | Hard-vetoes any performance rewrite that fails differential value + error parity and promotes Pareto-optimal equivalent speedups. |
+
+These engines run when you call them. They are not part of a pipeline run, because the pipeline does not measure the inputs they need (ADR-0045).
 
 ## End-to-End CLI Walkthrough
 
@@ -3971,7 +3980,7 @@ See the dedicated [Formal Verification (Z3, SpecGuard & PatchGuard)](/shipwright
 
 ## 6. Runtime Safeguards: RefineAct, BFT-SpecGuard, Kill-First BOED & Claim DAG
 
-During live execution, Shipwright pairs pre-tool **RefineAct** and **BFT-SpecGuard** Byzantine quorum checks (`shipwright guard`), **Kill-First BOED** early stopping for tournaments, **DecisionDiff** semantic divergence scoring, and **JADE-1 Claim DAG** proof-lineage checks so no unverifiable assumption reaches merge.
+During live execution, Shipwright pairs pre-tool **RefineAct** and **BFT-SpecGuard** Byzantine quorum checks (`shipwright guard`), **Kill-First BOED** early stopping for tournaments, **DecisionDiff** semantic divergence scoring, and **JADE-1 Claim DAG** proof-lineage checks. A change that adds a command that wipes a disk, the root or the home folder stops before the pull request opens. Checks that did not run are listed in the pull request as not proven (ADR-0045).
 
 See [v6.0 Runtime Safeguards](/shipwright/guides/v6-safeguards/) for CLI commands and architecture details.
 

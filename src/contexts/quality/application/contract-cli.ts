@@ -5,6 +5,7 @@
  * across real OpenAPI JSON, JSON Schema, or Protobuf (.proto) contracts.
  */
 import type { WorkspaceStore } from "../../../shared/kernel/ports";
+import { refuseWithoutInput } from "../../../shared/kernel/sample-data";
 import {
   auditContractEvolution,
   parseServiceContractText,
@@ -128,6 +129,9 @@ async function runContractFiles(
   const base = parseServiceContractText(baseFile, rawBase);
   const head = parseServiceContractText(headFile, rawHead);
   if (!base || !head) return emitContractFail(io, json, "invalid contract syntax");
+  if (!base.operations.some((o) => o.requestFields.length + o.responseFields.length > 0)) {
+    return emitContractFail(io, json, `no fields found in ${baseFile}, so nothing was compared`);
+  }
   const audit = auditContractEvolution(base, head);
   const z3 = await runZ3Verdict(ws, audit.smt2);
   const passed = audit.structurallyCompatible && z3.proved;
@@ -164,7 +168,6 @@ async function runContractDemo(
   const breakingCaught =
     !breakAudit.structurallyCompatible && z3Break.verdict === "COUNTEREXAMPLE_SAT";
   const passed = safeAudit.structurallyCompatible && z3Safe.proved && breakingCaught;
-  if (passed) await bumpV17ContractTelemetry(ws);
   const report = {
     schema: "contract-prover-report-1",
     passed,
@@ -193,5 +196,7 @@ export async function runContractCommand(
   const baseFile = flagVal(args, "--base");
   const headFile = flagVal(args, "--head");
   if (baseFile && headFile) return runContractFiles(baseFile, headFile, ws, json, io);
+  const refused = refuseWithoutInput(args, "contract", "--base and --head", io);
+  if (refused !== null) return refused;
   return runContractDemo(ws, json, io);
 }

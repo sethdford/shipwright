@@ -230,6 +230,10 @@ async function dispatchProveSpecialMode(
   const synthTarget = flagValue(args, "--synthesize");
   if (synthTarget) return handleSynthesizeMode(synthTarget, args, ws, io);
   const cveTarget = flagValue(args, "--cve");
+  if (args.includes("--cve") && (!cveTarget || cveTarget.startsWith("--"))) {
+    io.err("✗ prove --cve needs the file to check: shipwright prove --cve <file.ts>");
+    return 1;
+  }
   if (cveTarget) return handleCveProveMode(cveTarget, args.includes("--json"), ws, io);
   const polyTarget = flagValue(args, "--polyglot");
   if (polyTarget) {

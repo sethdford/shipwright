@@ -5,6 +5,7 @@
  * catching cascading retry storms, auth downgrades, and worst-case SLO breaches.
  */
 import type { WorkspaceStore } from "../../../shared/kernel/ports";
+import { refuseWithoutInput } from "../../../shared/kernel/sample-data";
 import {
   AUTH_DOWNGRADE_TOPOLOGY,
   analyzeCompositionTopology,
@@ -105,6 +106,8 @@ export async function runComposeCommand(
   }
   const file = flagVal(args, "--file");
   if (file) return verifyTopologyFile(file, ws, json, io);
+  const refused = refuseWithoutInput(args, "compose", "--file topology.json", io);
+  if (refused !== null) return refused;
   const safe = analyzeCompositionTopology(SAFE_PAYMENT_TOPOLOGY);
   const storm = analyzeCompositionTopology(RETRY_STORM_TOPOLOGY);
   const auth = analyzeCompositionTopology(AUTH_DOWNGRADE_TOPOLOGY);
@@ -114,7 +117,6 @@ export async function runComposeCommand(
     isZ3Unsat(ws, auth.smt2),
   ]);
   const passed = safeUnsat && !stormUnsat && !authUnsat && safe.edgeViolations.length === 0;
-  if (passed) await bumpV18ComposeTelemetry(ws);
   const report = {
     schema: "compose-report-1",
     passed,

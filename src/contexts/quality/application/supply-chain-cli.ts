@@ -8,6 +8,7 @@
  */
 import type { WorkspaceStore } from "../../../shared/kernel/ports";
 import { checkReceiptSeal, withSealCheck } from "../../../shared/kernel/receipt-seal";
+import { refuseWithoutInput } from "../../../shared/kernel/sample-data";
 import { parseElf64AuditOutput } from "../domain/binary-verifier";
 import { matchLockfileAdvisories, parseLockfileToCycloneDx } from "../domain/lockfile-sbom";
 import { machineSha256Hex } from "../domain/machine-receipt";
@@ -234,6 +235,19 @@ export async function runSupplyChainCommand(
   }
   const receiptFile = flagVal(args, "--receipt");
   if (receiptFile) return verifySupplyReceiptFile(receiptFile, ws, json, io);
+  if (args[0] === "verify") {
+    const refused = refuseWithoutInput(args, "supply-chain", "--receipt file.json", io);
+    if (refused !== null) return refused;
+  }
+  return attestSupplyChain(args, ws, io);
+}
+
+async function attestSupplyChain(
+  args: readonly string[],
+  ws: WorkspaceStore,
+  io: SupplyChainCliIO,
+): Promise<number> {
+  const json = args.includes("--json");
   const { passed, signed, cycloneDx, report } = await evaluateSupplyChainRelease(ws, {
     lockfile: flagVal(args, "--lockfile"),
     release: flagVal(args, "--release"),

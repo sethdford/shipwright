@@ -56,7 +56,7 @@ See the dedicated [Formal Verification (Z3, SpecGuard & PatchGuard)](/shipwright
 
 ## 6. Runtime Safeguards: RefineAct, BFT-SpecGuard, Kill-First BOED & Claim DAG
 
-During live execution, Shipwright pairs pre-tool **RefineAct** and **BFT-SpecGuard** Byzantine quorum checks (`shipwright guard`), **Kill-First BOED** early stopping for tournaments, **DecisionDiff** semantic divergence scoring, and **JADE-1 Claim DAG** proof-lineage checks so no unverifiable assumption reaches merge.
+During live execution, Shipwright pairs pre-tool **RefineAct** and **BFT-SpecGuard** Byzantine quorum checks (`shipwright guard`), **Kill-First BOED** early stopping for tournaments, **DecisionDiff** semantic divergence scoring, and **JADE-1 Claim DAG** proof-lineage checks. A change that adds a command that wipes a disk, the root or the home folder stops before the pull request opens. Checks that did not run are listed in the pull request as not proven (ADR-0045).
 
 See [v6.0 Runtime Safeguards](/shipwright/guides/v6-safeguards/) for CLI commands and architecture details.
 

@@ -42,8 +42,8 @@ const CLEAN_PCC: PccReport = {
   bundleDigest: "d".repeat(64),
 };
 
-describe("Live Pipeline v8.0 Assurance Integration", () => {
-  test("evaluates PASAC, selective verifier, SGVR milestones, and seals the proof receipt", async () => {
+describe("PR stage: goal, plan, rules and receipt seal", () => {
+  test("reads the goal and plan, and seals the proof receipt", async () => {
     const written = new Map<string, string>();
     const logs: string[] = [];
     const keys = memoryKeyring("a");
@@ -55,7 +55,6 @@ describe("Live Pipeline v8.0 Assurance Integration", () => {
         goal: "REQ-001: Must enforce rate limit <= 100 req/min and return HTTP 429 error on breach for authenticated users.",
         planMd:
           "# Plan\n- [ ] Compile Z3 spec invariants\n- [ ] Add TypeScript schema\n- [ ] Run unit tests\n",
-        diff: "+++ b/src/contexts/delivery/domain/rate.ts\n+export const LIMIT = 100;\n",
         receipt: SAMPLE_RECEIPT,
         pccReport: CLEAN_PCC,
       },
@@ -66,12 +65,11 @@ describe("Live Pipeline v8.0 Assurance Integration", () => {
       keys,
     );
 
-    expect(res.pasac.verdict).toBe("ALLOW");
     expect(res.milestones.length).toBe(3);
     expect(res.clarity.verdict).toBe("PROCEED");
     expect(written.has("/art/v8-assurance.json")).toBe(true);
     expect(written.has("/art/receipt-seal.json")).toBe(true);
-    expect(logs[0]).toContain("Receipt=sealed by");
+    expect(logs[0]).toContain("Receipt: sealed by");
 
     const sealed = JSON.parse(written.get("/art/receipt-seal.json") ?? "");
     const { receiptSha256, seal } = sealed;
@@ -104,7 +102,6 @@ describe("Live Pipeline v8.0 Assurance Integration", () => {
       commitSha: SAMPLE_RECEIPT.commitSha,
       goal: "Fix auth",
       planMd: "",
-      diff: "+++ b/src/auth.ts\n+return true;\n",
       receipt: SAMPLE_RECEIPT,
       pccReport: failedPcc,
     });

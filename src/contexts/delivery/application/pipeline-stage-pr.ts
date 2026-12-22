@@ -1,19 +1,17 @@
 import { idempotencyKey } from "../../../shared/kernel/durability";
 import type { AdapterError } from "../../../shared/kernel/ports";
 import { err, ok, type Result } from "../../../shared/kernel/result";
-import { buildTranscriptMerkleTree, type TranscriptLeaf } from "../domain/merge-train";
 import type { PipelineState } from "../domain/pipeline-types";
 import {
   auditDiffIntegrity,
-  type ProofMergeRisk,
   type ProofReceipt,
   parseReviewVerdict,
   renderPrBodyWithProof,
 } from "../domain/proof-receipt";
-import type { planTeam } from "../domain/team-planner";
+import { makeProofReceipt } from "./pipeline-proof-receipt";
 import { resolveTeamPlan, type StageContext, type StageOutcome } from "./pipeline-stage-intake";
-import { evaluatePipelinePcc, loadPccArtifacts } from "./pipeline-stage-pcc";
-import { evaluatePipelineV6Governance, parseFormalProofArtifact } from "./pipeline-stage-v6";
+import { evaluatePipelinePcc, loadPccArtifacts, reportForCommit } from "./pipeline-stage-pcc";
+import { parseFormalProofArtifact } from "./pipeline-stage-v6";
 import { parseMergeRiskJson, writeFrontierStageArtifacts } from "./pipeline-stage-v12";
 
 const splitCsv = (raw: string): string[] =>
@@ -46,113 +44,16 @@ export async function runProofStage(
   return ok({ updates: { appProofStatus: res.value.status } });
 }
 
-function buildPipelineMerkle(
-  state: PipelineState,
-  team: ReturnType<typeof planTeam>,
-  commitSha: string,
-  nowIso: string,
-): ProofReceipt["transcriptMerkle"] {
-  const entries = Object.entries(state.stages);
-  const models = team.roles.map((r) => r.model).filter(Boolean);
-  const primaryModel = models[0] ?? "claude";
-  const leaves: TranscriptLeaf[] = (entries.length > 0 ? entries : [["pr", "complete"]]).map(
-    ([stage, status], idx) => ({
-      seq: idx + 1,
-      actor: team.roles[idx % Math.max(1, team.roles.length)]?.role ?? "builder",
-      modelFamily: models[idx % Math.max(1, models.length)] ?? primaryModel,
-      tool: `stage:${stage}`,
-      target: state.issueNumber ? `issue-${state.issueNumber}` : state.runId,
-      digest: `${status}:${commitSha.slice(0, 12) || "head"}`,
-      timestamp: nowIso,
-    }),
-  );
-  const tree = buildTranscriptMerkleTree(leaves);
-  return { root: tree.root, leafCount: tree.leafCount, modelFamilies: tree.modelFamilies };
-}
-
-function attachDigests(
-  base: ProofReceipt,
-  diff: string,
-  testLog: string,
-  sha?: (text: string) => string,
-): ProofReceipt {
-  if (!sha) return base;
-  const patchSha256 = sha(diff);
-  const testOutputSha256 = sha(testLog);
-  const receiptSha256 = sha(JSON.stringify({ ...base, patchSha256, testOutputSha256 }));
-  return { ...base, digests: { patchSha256, testOutputSha256, receiptSha256 } };
-}
-
-interface ReceiptInputs {
-  readonly state: PipelineState;
-  readonly branch: string;
-  readonly commitSha: string;
-  readonly diff: string;
-  readonly testLog: string;
-  readonly team: ReturnType<typeof planTeam>;
-  readonly integrity: ReturnType<typeof auditDiffIntegrity>;
-  readonly reviewApproved: boolean;
-  readonly mergeRisk?: ProofMergeRisk;
-  readonly formalProof?: ProofReceipt["formalProof"];
-  readonly ctx: StageContext;
-}
-
-function buildReceiptV6(input: ReceiptInputs) {
-  return evaluatePipelineV6Governance({
-    diff: input.diff,
-    goal: input.state.goal,
-    formalProof: input.formalProof,
-    hasDigests: Boolean(input.ctx.ports.intelligence?.sha256),
-    appProofPassed: input.state.appProofStatus === "pass",
-    testsPassed: input.state.testsPassed,
-    diffAuditPassed: input.integrity.passed,
-  });
-}
-
-function makeProofReceipt(input: ReceiptInputs): ProofReceipt {
-  const { state, team, integrity, ctx } = input;
-  const generatedAt = new Date(ctx.ports.now()).toISOString();
-  const v6Governance = buildReceiptV6(input);
-  const base: ProofReceipt = {
-    schema: 1,
-    runId: state.runId,
-    issueNumber: state.issueNumber,
-    branch: input.branch,
-    baseBranch: state.baseBranch,
-    commitSha: input.commitSha,
-    generatedAt,
-    sizing: {
-      tier: team.tier,
-      topology: state.teamTopology || team.topology,
-      roles: team.roles.map((r) => r.role),
-      attempts: team.attempts,
-    },
-    verification: {
-      testCommand: state.lastTestCommand || ctx.opts.testCmd,
-      testsPassed: state.testsPassed,
-      diffAuditPassed: integrity.passed && v6Governance.refineActClean,
-      diffBlocking: [...integrity.blocking, ...v6Governance.refineActViolations],
-      reviewApproved: input.reviewApproved,
-      appProofStatus: state.appProofStatus,
-    },
-    ...(input.mergeRisk ? { mergeRisk: input.mergeRisk } : {}),
-    ...(input.formalProof ? { formalProof: input.formalProof } : {}),
-    transcriptMerkle: buildPipelineMerkle(state, team, input.commitSha, generatedAt),
-    v6Governance,
-    dora: { selfHealCycles: state.selfHealCount, costUsd: state.costUsd },
-  };
-  return attachDigests(base, input.diff, input.testLog, ctx.ports.intelligence?.sha256);
-}
-
 async function loadPrContext(state: PipelineState, ctx: StageContext) {
   const artDir = `${ctx.repoRoot}/.claude/pipeline-artifacts`;
   const read = (p: string) => ctx.ports.artifacts.read(p);
   const { git } = ctx.ports;
-  const [headRes, diff, changedFiles, pccArtifacts] = await Promise.all([
-    git.headSha(ctx.repoRoot),
+  const headRes = await git.headSha(ctx.repoRoot);
+  const commitSha = headRes.ok ? headRes.value : "";
+  const [diff, changedFiles, pccArtifacts] = await Promise.all([
     git.diffText ? git.diffText(ctx.repoRoot, state.baseBranch) : "",
     git.changedFiles ? git.changedFiles(ctx.repoRoot, state.baseBranch) : undefined,
-    loadPccArtifacts(artDir, read),
+    loadPccArtifacts(artDir, commitSha, read),
   ]);
   const [planRes, reviewRes, proofRes, testRes, riskRes, formalRes] = await Promise.all([
     read(`${artDir}/plan.md`),
@@ -164,7 +65,7 @@ async function loadPrContext(state: PipelineState, ctx: StageContext) {
   ]);
   return {
     artDir,
-    headRes,
+    commitSha,
     diff,
     changedFiles,
     planRes,
@@ -177,22 +78,42 @@ async function loadPrContext(state: PipelineState, ctx: StageContext) {
   };
 }
 
+interface ReceiptArtifacts {
+  readonly blueprintMd: string;
+  readonly pccSummary: string;
+  readonly blockReason?: string;
+}
+
+async function writePccArtifacts(
+  l: Awaited<ReturnType<typeof loadPrContext>>,
+  commitSha: string,
+  receipt: ProofReceipt,
+  ctx: StageContext,
+) {
+  const write = (p: string, c: string) => ctx.ports.artifacts.write(p, c);
+  const pcc = evaluatePipelinePcc({ commitSha, diff: l.diff, receipt, artifacts: l.pccArtifacts });
+  await write(`${l.artDir}/pcc-bundle.json`, JSON.stringify(pcc.bundle, null, 2));
+  await write(
+    `${l.artDir}/pcc-report.json`,
+    JSON.stringify({ ...pcc.report, evidence: pcc.evidence }, null, 2),
+  );
+  ctx.emit(`  PCC: ${pcc.summary}`);
+  if (pcc.blueprintMarkdown) {
+    await write(`${l.artDir}/review-blueprint.md`, `${pcc.blueprintMarkdown}\n`);
+  }
+  return pcc;
+}
+
 async function writeReceiptArtifacts(
   l: Awaited<ReturnType<typeof loadPrContext>>,
   state: PipelineState,
   commitSha: string,
   receipt: ProofReceipt,
   ctx: StageContext,
-): Promise<{ readonly blueprintMd: string; readonly blockReason?: string }> {
+): Promise<ReceiptArtifacts> {
   const write = (p: string, c: string) => ctx.ports.artifacts.write(p, c);
   await write(`${l.artDir}/proof-receipt.json`, JSON.stringify(receipt, null, 2));
-  const pcc = evaluatePipelinePcc({ commitSha, diff: l.diff, receipt, artifacts: l.pccArtifacts });
-  await write(`${l.artDir}/pcc-bundle.json`, JSON.stringify(pcc.bundle, null, 2));
-  await write(`${l.artDir}/pcc-report.json`, JSON.stringify(pcc.report, null, 2));
-  ctx.emit(`  PCC: ${pcc.report.verdict} (${pcc.report.passedCount}/${pcc.report.totalGates})`);
-  if (pcc.blueprintMarkdown) {
-    await write(`${l.artDir}/review-blueprint.md`, `${pcc.blueprintMarkdown}\n`);
-  }
+  const pcc = await writePccArtifacts(l, commitSha, receipt, ctx);
   const v12 = await writeFrontierStageArtifacts(
     {
       artDir: l.artDir,
@@ -211,9 +132,13 @@ async function writeReceiptArtifacts(
     write,
     ctx.emit,
   );
+  const rejected = pcc.evidence.contradicted.length > 0;
+  const blockReason =
+    v12.blockReason ?? (rejected ? `Proof-carrying change BLOCKED: ${pcc.summary}` : undefined);
   return {
     blueprintMd: pcc.blueprintMarkdown ?? "",
-    ...(v12.blockReason ? { blockReason: v12.blockReason } : {}),
+    pccSummary: pcc.summary,
+    ...(blockReason ? { blockReason } : {}),
   };
 }
 
@@ -225,7 +150,8 @@ async function buildReceiptAndPrBody(
   const l = await loadPrContext(state, ctx);
   const team = resolveTeamPlan(state, ctx);
   const verdict = l.reviewRes.ok ? parseReviewVerdict(l.reviewRes.value) : null;
-  const commitSha = l.headRes.ok ? l.headRes.value : "";
+  const { commitSha } = l;
+  const formalRaw = l.formalRes.ok ? reportForCommit(l.formalRes.value, commitSha) : undefined;
   const receipt = makeProofReceipt({
     state,
     branch,
@@ -236,7 +162,7 @@ async function buildReceiptAndPrBody(
     integrity: auditDiffIntegrity(l.diff),
     reviewApproved: state.reviewApproved || verdict?.approved === true,
     mergeRisk: l.riskRes.ok ? parseMergeRiskJson(l.riskRes.value) : undefined,
-    formalProof: l.formalRes.ok ? parseFormalProofArtifact(l.formalRes.value) : undefined,
+    formalProof: formalRaw ? parseFormalProofArtifact(formalRaw) : undefined,
     ctx,
   });
   const art = await writeReceiptArtifacts(l, state, commitSha, receipt, ctx);
@@ -250,7 +176,8 @@ async function buildReceiptAndPrBody(
     reviewSummary: verdict?.summary ?? "Review completed.",
     appProofSection: l.proofRes.ok ? l.proofRes.value : "",
   });
-  const fullBody = art.blueprintMd ? `${body}\n\n${art.blueprintMd}\n` : body;
+  const withPcc = `${body}\n\n**Proof-carrying change:** ${art.pccSummary}`;
+  const fullBody = art.blueprintMd ? `${withPcc}\n\n${art.blueprintMd}\n` : withPcc;
   return art.blockReason ? { body: fullBody, blockReason: art.blockReason } : { body: fullBody };
 }
 

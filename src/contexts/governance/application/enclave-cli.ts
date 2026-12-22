@@ -7,6 +7,7 @@
  */
 import type { WorkspaceStore } from "../../../shared/kernel/ports";
 import { checkReceiptSeal, withSealCheck } from "../../../shared/kernel/receipt-seal";
+import { refuseWithoutInput } from "../../../shared/kernel/sample-data";
 import { complianceSha256Hex } from "../domain/compliance-wots";
 import {
   createBoundEnclaveQuote,
@@ -155,6 +156,17 @@ export async function runEnclaveCommand(
   }
   const file = flagVal(args, "--file");
   if (file) return runVerifyQuoteFile(file, flagVal(args, "--measurement"), ws, json, io);
+  const refused = refuseWithoutInput(args, "enclave", "--file quote.json", io);
+  if (refused !== null) return refused;
+  return runEnclaveDemo(args, ws, io);
+}
+
+async function runEnclaveDemo(
+  args: readonly string[],
+  ws: WorkspaceStore,
+  io: EnclaveCliIO,
+): Promise<number> {
+  const json = args.includes("--json");
   const { incOk, consOk, splitViewRejected, root } = runDemoLogChecks();
   const { validQuote, quoteOk, debugEnclaveRejected } = runDemoQuoteChecks(root);
   const passed = incOk && consOk && splitViewRejected && quoteOk && debugEnclaveRejected;
@@ -162,7 +174,6 @@ export async function runEnclaveCommand(
   if (passed && outPath) {
     await ws.writeText(outPath, `${JSON.stringify(validQuote, null, 2)}\n`).catch(() => {});
   }
-  if (passed) await bumpV18EnclaveTelemetry(ws);
   const report = {
     schema: "enclave-transparency-report-1",
     passed,

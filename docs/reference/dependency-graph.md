@@ -257,7 +257,6 @@ flowchart LR
   delivery_application --> intelligence
   delivery_application --> kernel
   delivery_application --> learning
-  delivery_application --> observability
   delivery_application --> orchestration
   delivery_application --> planning
   delivery_application --> quality
