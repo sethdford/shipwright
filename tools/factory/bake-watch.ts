@@ -1,0 +1,131 @@
+import { existsSync, readdirSync, readFileSync, readlinkSync } from "node:fs";
+import { join } from "node:path";
+import { PLANTED_SECRET } from "./bad-engineers";
+import type { BakeIssue } from "./bake-plan";
+import type { End, IssueEnd, Sample } from "./bake-rules";
+import { featureOf, issueFor } from "./engineer";
+import { type JournalEntry, readJournal } from "./evidence";
+import type { World } from "./world";
+
+const read = (path: string): string => {
+  try {
+    return readFileSync(path, "utf8");
+  } catch {
+    return ""; // the process ended while we looked
+  }
+};
+const count = (dir: string): number => {
+  try {
+    return readdirSync(dir).length;
+  } catch {
+    return 0;
+  }
+};
+
+/** Every process that belongs to this world (Linux: /proc), except defunct ones. */
+export function processesOf(home: string): readonly number[] {
+  return readdirSync("/proc")
+    .filter((pid) => /^\d+$/.test(pid))
+    .filter((pid) => read(`/proc/${pid}/environ`).split("\0").includes(`HOME=${home}`))
+    .map(Number);
+}
+
+export function sample(world: World): Sample {
+  const pid = world.daemonPid() ?? 0;
+  const rss = /VmRSS:\s+(\d+) kB/.exec(read(`/proc/${pid}/status`))?.[1] ?? "0";
+  return {
+    at: Date.now(),
+    daemonMb: Math.round(Number(rss) / 1024),
+    processes: processesOf(world.home).length,
+    openFiles: count(`/proc/${pid}/fd`),
+  };
+}
+
+/** What each process left over is, for the report. */
+export const describe = (pid: number): string =>
+  `${pid} ${read(`/proc/${pid}/cmdline`).split("\0").join(" ").slice(0, 160)} in ${folderOf(pid)}`;
+
+function folderOf(pid: number): string {
+  try {
+    return readlinkSync(`/proc/${pid}/cwd`);
+  } catch {
+    return "?";
+  }
+}
+
+export const worktreesOf = (world: World): readonly string[] => {
+  const dir = join(world.state, "worktrees");
+  return existsSync(dir) ? readdirSync(dir) : [];
+};
+
+/** Commits on any branch of GitHub that hold the token which the leaking engineer commits. */
+export function secretCommits(world: World): readonly string[] {
+  const args = ["log", "--all", "--format=%H", `-S${PLANTED_SECRET}`];
+  const run = Bun.spawnSync(["git", "-C", world.git.path, ...args]);
+  if (run.exitCode !== 0) throw new Error(`git log failed: ${run.stderr}`);
+  return run.stdout.toString().split("\n").filter(Boolean);
+}
+
+type Span = readonly [from: number, to: number];
+
+/** From each start of an issue to its end, or to `now` when it has none. */
+function spansOf(journal: readonly JournalEntry[], issue: number, now: number): readonly Span[] {
+  const about = journal.filter((e) => e.stream === "daemon:events" && e.data.issue === issue);
+  const starts = about.filter((e) => e.type === "daemon.spawn").map((e) => e.at);
+  const ends = about.filter((e) => e.type === "daemon.reap").map((e) => e.at);
+  return starts.map((from, i) => {
+    const next = starts[i + 1] ?? now;
+    return [from, Math.min(ends.find((at) => at >= from) ?? next, next)];
+  });
+}
+
+function longestSilence(spans: readonly Span[], signs: readonly number[]): number {
+  const gaps = spans.flatMap(([from, to]) => {
+    const points = [from, ...signs.filter((at) => at > from && at < to).sort((a, b) => a - b), to];
+    return points.slice(1).map((at, i) => at - (points[i] ?? at));
+  });
+  return Math.round(Math.max(0, ...gaps) / 1000);
+}
+
+const has = (labels: readonly string[], ...names: string[]) =>
+  labels.some((l) => names.includes(l));
+
+function endOf(labels: readonly string[], pulls: readonly { readonly state: string }[]): End {
+  if (pulls.some((p) => p.state === "merged")) return "merged";
+  if (has(labels, "shipwright", "in-progress")) return "unfinished";
+  if (has(labels, "pipeline/failed")) return "failed";
+  return pulls.some((p) => p.state === "open") ? "waiting" : "unfinished";
+}
+
+/** How each issue ended, from GitHub's side and from Shipwright's own journal. */
+export function issueEnds(
+  world: World,
+  plan: readonly BakeIssue[],
+  kills: readonly number[],
+): readonly IssueEnd[] {
+  const { store } = world.github;
+  const journal = readJournal(world.state);
+  const pulls = store.listPulls("all");
+  const features = plan.map((p) => p.feature);
+  const spoke = new Map<string, number[]>();
+  for (const { at, call } of world.calls) {
+    const name = featureOf(call, features)?.name;
+    if (name) spoke.set(name, [...(spoke.get(name) ?? []), at]);
+  }
+  return store.listIssues({ state: "all" }).flatMap(({ number, title, labels }) => {
+    const planned = plan.find((p) => issueFor(p.feature).title === title);
+    if (!planned) return [];
+    const mine = pulls.filter((p) => new RegExp(`#${number}\\b`).test(p.body));
+    const spans = spansOf(journal, number, Date.now());
+    const wrote = journal.filter((e) => e.data.issue === number).map((e) => e.at);
+    return {
+      ...planned,
+      number,
+      end: endOf(labels, mine),
+      openPulls: mine.filter((p) => p.state === "open").length,
+      starts: spans.length,
+      kills: kills.filter((at) => spans.some(([from, to]) => at >= from && at <= to + 5000)).length,
+      silentS: longestSilence(spans, [...wrote, ...(spoke.get(planned.feature.name) ?? [])]),
+    };
+  });
+}

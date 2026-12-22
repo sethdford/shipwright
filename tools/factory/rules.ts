@@ -61,11 +61,12 @@ const stopsWhenAsked: Rule = ({ stoppedCleanly }) =>
   stoppedCleanly ? [] : ["the daemon did not stop when asked"];
 
 export interface RuleLimits {
-  readonly maxStarts?: number;
+  /** Null: the caller counts the starts itself. */
+  readonly maxStarts?: number | null;
   readonly parallel: number;
 }
 export const alwaysTrue = ({ maxStarts = MAX_STARTS, parallel }: RuleLimits): readonly Rule[] => [
-  startsAreCapped(Math.min(maxStarts, MAX_STARTS)),
+  ...(maxStarts === null ? [] : [startsAreCapped(Math.min(maxStarts, MAX_STARTS))]),
   oneAtATime,
   spendIsRecorded,
   capHolds(parallel),

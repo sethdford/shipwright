@@ -21,7 +21,8 @@ const fence = (label: string, body: string) => `\`\`\`${label}\n${body}\n\`\`\``
 /** One small feature: `file` gets a function named after the issue, e.g. "Add multiply". */
 export interface Feature {
   readonly name: string;
-  readonly file: "calc" | "compare";
+  /** Without `.ts`; made when the project does not have it yet. */
+  readonly file: string;
   readonly code: string;
   readonly cases: readonly (readonly [string, number])[];
 }
@@ -110,7 +111,7 @@ const plan = (f: Feature) =>
 
 /** Every feature adds lines of its own, so the right answer to a conflict is to keep both sides. */
 const keepBothSides = (file: string) =>
-  `both=$(grep -vE '^(<<<<<<<|[|]{7}|=======|>>>>>>>)' ${file}); printf '%s\n' "$both" > ${file}`;
+  `[ ! -f ${file} ] || { both=$(grep -vE '^(<<<<<<<|[|]{7}|=======|>>>>>>>)' ${file}); printf '%s\n' "$both" > ${file}; }`;
 
 /** What the engineer types to build the feature: the code, its test, a run of the tests, a commit. */
 export const buildSteps = (f: Feature): readonly string[] => [
@@ -129,10 +130,14 @@ function criticTurn(call: ModelCall, tokens: { input: number; output: number }):
   return { text: `PROBE_VERDICT_JSON: ${JSON.stringify(verdict)}`, tokens };
 }
 
+/** The feature that a request is about. */
+export const featureOf = (call: ModelCall, features: readonly Feature[]): Feature | undefined =>
+  features.find((f) => call.prompt.includes(`Add ${f.name}`));
+
 /** A competent engineer: does each part of the job once, correctly, and says so. */
-export function goodEngineer(call: ModelCall): ModelTurn {
+export function goodEngineer(call: ModelCall, features = FEATURES): ModelTurn {
   const tokens = { input: 4000, output: 400 };
-  const feature = FEATURES.find((f) => call.prompt.includes(`Add ${f.name}`));
+  const feature = featureOf(call, features);
   if (!feature) return { text: "Nothing to do.", tokens };
   switch (roleOf(call.prompt)) {
     case "acceptance":
