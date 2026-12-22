@@ -103,6 +103,23 @@ describe("SubprocessPipelineLoopRunner", () => {
     expect(await failureOf(`  Agent: ok — ${LOOP_ACCOUNT_REFUSED}\n`)).toBeUndefined();
   });
 
+  test("names the loop's own reason, not the stall report on stderr (#9205)", async () => {
+    env = await createTestEnv();
+    const repoDir = join(env.root, "agent", "repo");
+    mkdirSync(repoDir, { recursive: true });
+    const stderr =
+      "… still running after 10 min; waiting on 1 child process(es) or agent call(s):\n";
+    const stdout =
+      "▸ Iteration 2/20\n✗ Circuit breaker tripped (probe critic rejected after 2 rounds).\n";
+    const run = async () => ({ exitCode: 1, stdout, stderr, timedOut: false });
+    const runner = new SubprocessPipelineLoopRunner({ run }, { PATH: "/usr/bin" });
+    const request = { repoDir, goal: "g", testCmd: "", maxIterations: 3, model: "sonnet" };
+    const res = await runner.runBuildLoop({ ...request, local: true });
+    expect(res.ok ? "" : res.error.message).toBe(
+      "Circuit breaker tripped (probe critic rejected after 2 rounds).",
+    );
+  });
+
   test("reports what the loop spent, whether it succeeded, failed or was killed", async () => {
     env = await createTestEnv();
     const repoDir = join(env.root, "agent", "repo");
