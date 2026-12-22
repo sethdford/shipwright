@@ -1,7 +1,8 @@
 import { afterEach, describe, expect, test } from "bun:test";
-import { mkdirSync, readFileSync } from "node:fs";
+import { chmodSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { createTestEnv, type TestEnv } from "../../testing/test-env";
+import { BunProcessRunner } from "../process/bun-process-runner";
 import { resolveLoopTimeoutMs, SubprocessPipelineLoopRunner } from "./pipeline-loop-runner";
 
 let env: TestEnv | undefined;
@@ -50,5 +51,36 @@ describe("SubprocessPipelineLoopRunner", () => {
     expect(readFileSync(goalFile, "utf8")).toContain("fix bug in the parser");
     expect(res.ok).toBe(false);
     if (!res.ok) expect(res.error.message).toContain("timed out after 15s");
+  });
+
+  test("stops a loop that printed LOOP_COMPLETE but never exits, and keeps its success (#4566)", async () => {
+    env = await createTestEnv();
+    const repoDir = join(env.root, "agent", "repo");
+    const binDir = join(env.root, "bin");
+    mkdirSync(repoDir, { recursive: true });
+    mkdirSync(binDir, { recursive: true });
+    const sw = join(binDir, "sw");
+    writeFileSync(
+      sw,
+      "#!/usr/bin/env bash\necho '✓ LOOP_COMPLETE accepted on iteration 1/3'\nsleep 30\n",
+    );
+    chmodSync(sw, 0o755);
+    const runner = new SubprocessPipelineLoopRunner(
+      new BunProcessRunner({ killGraceMs: 200, drainMs: 200 }),
+      { PATH: "/usr/local/bin:/usr/bin:/bin" },
+      binDir,
+      300,
+    );
+    const started = Date.now();
+    const res = await runner.runBuildLoop({
+      repoDir,
+      goal: "g",
+      testCmd: "",
+      maxIterations: 3,
+      model: "sonnet",
+      local: true,
+    });
+    expect(Date.now() - started).toBeLessThan(10_000);
+    expect(res.ok).toBe(true);
   });
 });

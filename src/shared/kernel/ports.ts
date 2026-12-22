@@ -20,6 +20,8 @@ export interface ProcessRequest {
   readonly timeoutMs?: number;
   /** Called with each stdout/stderr chunk as it arrives, for live logs. The result still holds all output. */
   readonly onOutput?: (chunk: string) => void;
+  /** Aborting it stops the child's process group (SIGTERM, then SIGKILL) like a timeout does. */
+  readonly abort?: AbortSignal;
 }
 /** Check `timedOut` before `exitCode`: a timed-out child may still report 0. */
 export interface ProcessResult {
