@@ -1,14 +1,26 @@
-/**
- * Port of `scripts/sw-session.sh` (F2 — uses WorkspaceStore port only).
- */
+/** `shipwright session`: a tmux window in which Claude leads a team of agents. */
 import type { WorkspaceStore } from "../../../shared/kernel/ports";
+import {
+  isSessionWord,
+  leadPrompt,
+  parseTemplate,
+  type SessionPlan,
+  suggestTemplate,
+  type TeamTemplate,
+} from "../domain/session-plan";
 import type { TeamsIO } from "./recruit";
 
 const HELP_TEXT = [
-  "Shipwright Session — Launch & manage tmux Claude Code agent team sessions",
+  "shipwright session — Start Claude as the lead of an agent team, in a new tmux window",
   "",
-  "Usage:",
+  "USAGE",
   "  shipwright session [name] [--template <name>] [--goal <text>] [--no-launch] [--dry-run]",
+  "",
+  "OPTIONS",
+  "  -t, --template <name>  The team (tmux/templates, or your own in ~/.shipwright/templates)",
+  "  -g, --goal <text>      What the team should do. Without a template, one that fits is chosen",
+  "  --no-launch            Only open the window; you start Claude yourself",
+  "  --dry-run              Show the instructions for the lead, and change nothing",
 ].join("\n");
 
 interface SessionArgs {
@@ -18,18 +30,13 @@ interface SessionArgs {
   noLaunch: boolean;
   dryRun: boolean;
   help: boolean;
-  unknown: string | null;
+  problem: string | null;
 }
 
 function parseSessionArgs(args: readonly string[]): SessionArgs {
   const out: SessionArgs = {
-    name: "",
-    template: "",
-    goal: "",
-    noLaunch: false,
-    dryRun: false,
-    help: false,
-    unknown: null,
+    ...{ name: "", template: "", goal: "", problem: null },
+    ...{ noLaunch: false, dryRun: false, help: false },
   };
   for (let i = 0; i < args.length; i++) {
     const a = args[i] ?? "";
@@ -38,95 +45,140 @@ function parseSessionArgs(args: readonly string[]): SessionArgs {
     else if (a === "--dry-run") out.dryRun = true;
     else if ((a === "--template" || a === "-t") && args[i + 1]) out.template = args[++i] ?? "";
     else if ((a === "--goal" || a === "-g") && args[i + 1]) out.goal = args[++i] ?? "";
-    else if (a.startsWith("-")) out.unknown = a;
-    else if (!out.name) out.name = a;
+    else if (a.startsWith("-")) out.problem ??= `Unknown option: ${a}`;
+    else if (out.name) out.problem ??= `Unexpected argument: ${a}`;
+    else out.name = a;
+  }
+  out.template = out.template.replace(/\.json$/, "");
+  for (const word of [out.name, out.template]) {
+    if (word && !isSessionWord(word)) {
+      out.problem ??= `'${word}' is not a name: use letters, digits, - and _`;
+    }
   }
   return out;
 }
 
-function suggestTemplateFromGoal(goal: string): string | null {
-  const g = goal.toLowerCase();
-  if (g.includes("bug") || g.includes("fix")) return "bug-fix";
-  if (g.includes("security") || g.includes("audit")) return "security-audit";
-  if (g.includes("refactor")) return "refactor";
-  return null;
+const templateDirs = (ws: WorkspaceStore): readonly string[] => [
+  `${ws.home}/.shipwright/templates`,
+  `${ws.cwd}/tmux/templates`,
+  ...(ws.packageRoot ? [`${ws.packageRoot}/tmux/templates`] : []),
+];
+
+async function readTemplate(
+  ws: WorkspaceStore,
+  dir: string,
+  name: string,
+): Promise<TeamTemplate | null> {
+  const raw = await ws.readText(`${dir}/${name}.json`);
+  return raw === null ? null : parseTemplate(name, raw);
 }
 
-async function loadTemplateAgents(ws: WorkspaceStore, name: string): Promise<string[] | null> {
-  const candidates = [
-    `${ws.home}/.shipwright/templates/${name}.json`,
-    `${ws.cwd}/tmux/templates/${name}.json`,
-  ];
-  for (const path of candidates) {
-    const raw = await ws.readText(path);
-    if (!raw) continue;
-    try {
-      type AgentSpec = { name?: string; title?: string; role?: string };
-      const parsed = JSON.parse(raw) as { agents?: AgentSpec[]; panes?: AgentSpec[] };
-      const list = parsed.agents ?? parsed.panes ?? [];
-      return list.map((a, idx) => a.name ?? a.title ?? a.role ?? `agent-${idx + 1}`);
-    } catch {
-      return [];
+/** Every template by name; one of the person's own replaces one that comes with Shipwright. */
+async function allTemplates(ws: WorkspaceStore): Promise<readonly TeamTemplate[]> {
+  const found = new Map<string, TeamTemplate>();
+  for (const dir of templateDirs(ws)) {
+    for (const file of await ws.listDir(dir)) {
+      const name = file.replace(/\.json$/, "");
+      if (name === file || found.has(name)) continue;
+      const template = await readTemplate(ws, dir, name);
+      if (template) found.set(name, template);
     }
   }
+  return [...found.values()];
+}
+
+async function readLessons(ws: WorkspaceStore): Promise<string> {
+  if (!ws.packageRoot) return "";
+  const sw = `${ws.packageRoot}/scripts/sw`;
+  const r = await ws.run([sw, "memory", "inject", "build"], { cwd: ws.cwd, timeoutMs: 10_000 });
+  return r.exitCode === 0 ? r.stdout.trim() : "";
+}
+
+/** The program and arguments of the window. No shell reads them, so a goal stays one argument. */
+function windowProgram(ws: WorkspaceStore, prompt: string): readonly string[] {
+  // agent-exec.sh takes GitHub credentials away and applies the permission policy (F9).
+  const launcher = `${ws.packageRoot ?? ws.cwd}/scripts/lib/agent-exec.sh`;
+  return [launcher, "claude", ...(prompt ? [prompt] : [])];
+}
+
+const tmux = (ws: WorkspaceStore, ...args: string[]) =>
+  ws.run(["tmux", ...args], { timeoutMs: 5_000 });
+
+async function openWindow(
+  ws: WorkspaceStore,
+  name: string,
+  dir: string,
+  program: readonly string[],
+): Promise<string | null> {
+  const path = ws.env.PATH ? ["-e", `PATH=${ws.env.PATH}`] : [];
+  const where = ["-P", "-F", "#{window_id}", "-n", name, "-c", dir];
+  const made = await tmux(ws, "new-window", ...where, ...path, ...program);
+  if (made.exitCode !== 0) return made.stderr.trim() || "tmux made no window";
+  const id = made.stdout.trim();
+  // When Claude ends, its last words stay readable.
+  if (program.length > 0) await tmux(ws, "set-option", "-w", "-t", id, "remain-on-exit", "on");
+  await tmux(ws, "select-pane", "-t", id, "-P", "bg=#1a1a2e,fg=#e4e4e7");
   return null;
 }
 
-async function createTmuxWindow(
+function printTeam(io: TeamsIO, { team, goal, template }: SessionPlan): void {
+  io.out(`Team: ${team}`);
+  if (template) {
+    io.out(`Template: ${template.name} | Agents: ${template.agents.length}`);
+    io.out(`Members: ${template.agents.map((a) => a.name).join(", ")}`);
+  }
+  if (goal) io.out(`Goal: ${goal}`);
+}
+
+async function launch(
   ws: WorkspaceStore,
-  windowName: string,
   io: TeamsIO,
+  plan: SessionPlan,
+  noLaunch: boolean,
 ): Promise<number> {
-  const existing = await ws.run(["tmux", "list-windows", "-F", "#W"], { timeoutMs: 2_000 });
-  if (existing.exitCode === 0 && existing.stdout.split("\n").includes(windowName)) {
-    io.err(`Window '${windowName}' already exists`);
+  const window = `claude-${plan.team}`;
+  const open = await tmux(ws, "list-windows", "-F", "#W");
+  if (open.exitCode !== 0) {
+    io.err(`tmux did not answer: ${open.stderr.trim() || "is a session running?"}`);
     return 1;
   }
-  const created = await ws.run(["tmux", "new-window", "-n", windowName], { timeoutMs: 3_000 });
-  if (created.exitCode === 0) {
-    await ws.run(["tmux", "select-pane", "-t", windowName, "-P", "bg=#1a1a2e"], {
-      timeoutMs: 2_000,
-    });
+  if (open.stdout.split("\n").includes(window)) {
+    io.err(`Window '${window}' already exists`);
+    return 1;
   }
+  const program = noLaunch ? [] : windowProgram(ws, leadPrompt(plan));
+  const problem = await openWindow(ws, window, plan.dir, program);
+  if (problem) {
+    io.err(`No window for the team: ${problem}`);
+    return 1;
+  }
+  printTeam(io, plan);
+  io.out(
+    noLaunch
+      ? `Window '${window}' is open. Start Claude in it yourself.`
+      : `Claude is starting in window '${window}'.`,
+  );
   return 0;
 }
 
-async function readMemoryInjection(ws: WorkspaceStore): Promise<string> {
-  const swCandidates = [
-    ...(ws.env.TMPDIR ? [`${ws.env.TMPDIR}/scripts/sw`] : []),
-    `${ws.cwd}/scripts/sw`,
-    `${ws.cwd}/../scripts/sw`,
-  ];
-  for (const swBin of swCandidates) {
-    if (await ws.exists(swBin)) {
-      const r = await ws.run([swBin, "memory", "inject", "build"], { timeoutMs: 3_000 });
-      if (r.exitCode === 0 && r.stdout.trim()) return r.stdout.trim();
-    }
-  }
-  return "";
-}
-
-async function printSessionSummary(
+async function chooseTemplate(
   ws: WorkspaceStore,
   io: TeamsIO,
-  teamName: string,
-  template: string,
-  agents: readonly string[],
   opts: SessionArgs,
-): Promise<void> {
-  io.out(`Team: ${teamName} (team setup)`);
-  if (template) io.out(`Template: ${template} | Agents: ${agents.length}`);
-  if (agents.length > 0) io.out(`Members: ${agents.join(", ")}`);
-  if (opts.goal) io.out(`Goal: ${opts.goal}`);
-  const memory = await readMemoryInjection(ws);
-  io.out(
-    memory
-      ? `Historical context:\n${memory}\nRead CLAUDE.md before editing.`
-      : "Historical context: memory injection enabled; read CLAUDE.md before editing.",
-  );
-  if (opts.noLaunch || (!template && !opts.goal)) {
-    io.out("Launch Claude manually inside the tmux window.");
+): Promise<TeamTemplate | null | undefined> {
+  if (!opts.template && !opts.goal) return null;
+  const templates = await allTemplates(ws);
+  if (!opts.template) {
+    const fits = suggestTemplate(opts.goal, templates);
+    if (fits) io.out(`Auto-suggesting template: ${fits.name}`);
+    return fits;
   }
+  const named = templates.find((t) => t.name === opts.template);
+  if (!named) {
+    io.err(`Template '${opts.template}' not found`);
+    io.err(`There are: ${templates.map((t) => t.name).join(", ") || "none"}`);
+  }
+  return named;
 }
 
 export async function runSession(
@@ -139,28 +191,17 @@ export async function runSession(
     io.out(HELP_TEXT);
     return 0;
   }
-  if (opts.unknown) {
-    io.err(`Unknown option: ${opts.unknown}`);
+  if (opts.problem) {
+    io.err(opts.problem);
     return 1;
   }
-  const teamName = opts.name || `team-${Math.floor(Date.now() / 1000)}`;
-  let template = opts.template;
-  if (!template && opts.goal) {
-    const suggested = suggestTemplateFromGoal(opts.goal);
-    if (suggested) {
-      io.out(`Auto-suggesting template: ${suggested}`);
-      template = suggested;
-    }
-  }
-  const agents = template ? await loadTemplateAgents(ws, template) : [];
-  if (template && agents === null) {
-    io.err(`Template '${template}' not found`);
-    return 1;
-  }
-  if (!opts.dryRun) {
-    const rc = await createTmuxWindow(ws, `claude-${teamName}`, io);
-    if (rc !== 0) return rc;
-  }
-  await printSessionSummary(ws, io, teamName, template, agents ?? [], opts);
+  const template = await chooseTemplate(ws, io, opts);
+  if (template === undefined) return 1;
+  const team = opts.name || `team-${Math.floor(Date.now() / 1000)}`;
+  const memory = template || opts.goal ? await readLessons(ws) : "";
+  const plan: SessionPlan = { team, goal: opts.goal, template, dir: ws.cwd, memory };
+  if (!opts.dryRun) return launch(ws, io, plan, opts.noLaunch);
+  printTeam(io, plan);
+  io.out(`\n${leadPrompt(plan) || "Claude would start without instructions."}`);
   return 0;
 }

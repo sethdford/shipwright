@@ -1,3 +1,5 @@
+import { INPUTS } from "./sample-inputs";
+
 /** The files that commands need as input: small, valid, and with an answer that is known. */
 const json = (value: unknown): string => `${JSON.stringify(value, null, 2)}\n`;
 const SHA = "a".repeat(40);
@@ -45,6 +47,7 @@ const TRACE = {
 };
 
 export const SAMPLES: Readonly<Record<string, string>> = {
+  ...INPUTS,
   "samples/spec.md": `# Orders
 
 ## Requirements

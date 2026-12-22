@@ -21,6 +21,14 @@ export interface PrIO {
   readonly err: (line: string) => void;
 }
 
+/** The open pull requests, or null after saying that GitHub did not answer. */
+async function openPrs(port: PrLifecyclePort, io: PrIO): Promise<readonly PrInfo[] | null> {
+  const res = await port.listOpenAuthoredPrs();
+  if (res.ok) return res.value;
+  io.err(`✗ GitHub did not list the pull requests: ${res.error.message}`);
+  return null;
+}
+
 async function handleReview(prNumber: string, port: PrLifecyclePort, io: PrIO): Promise<number> {
   if (!prNumber) {
     io.err("✗ PR number required");
@@ -30,14 +38,14 @@ async function handleReview(prNumber: string, port: PrLifecyclePort, io: PrIO): 
   io.out(`▸ Running review pass on PR #${prNumber}...`);
   const infoRes = await port.getPrInfo(prNumber);
   if (!infoRes.ok) {
-    io.err(`✗ Failed to fetch PR #${prNumber}`);
+    io.err(`✗ Failed to fetch PR #${prNumber}: ${infoRes.error.message}`);
     return 1;
   }
   const pr = infoRes.value;
   io.out(`▸ PR: ${pr.title} (branch: ${pr.headRefName})`);
   const diffRes = await port.getPrDiff(prNumber);
   if (!diffRes.ok) {
-    io.err("✗ Failed to get PR diff");
+    io.err(`✗ Failed to get PR diff: ${diffRes.error.message}`);
     return 1;
   }
   if (!diffRes.value.trim()) {
@@ -142,7 +150,7 @@ async function handleMerge(prNumber: string, port: PrLifecyclePort, io: PrIO): P
   }
   const infoRes = await port.getPrInfo(prNumber);
   if (!infoRes.ok) {
-    io.err(`✗ Failed to fetch PR #${prNumber}`);
+    io.err(`✗ Failed to fetch PR #${prNumber}: ${infoRes.error.message}`);
     return 1;
   }
   const pr = infoRes.value;
@@ -173,7 +181,8 @@ async function handleCleanup(port: PrLifecyclePort, io: PrIO): Promise<number> {
   io.out("▸ Cleaning up stale pull requests...");
   const staleMs = port.readConfig().staleDays * 86_400_000;
   const now = port.nowMs();
-  const prs = await port.listOpenAuthoredPrs();
+  const prs = await openPrs(port, io);
+  if (prs === null) return 1;
   let closedCount = 0;
   for (const pr of prs) {
     if (!isShipwrightPrTitle(pr.title)) continue;
@@ -197,7 +206,8 @@ async function handleCleanup(port: PrLifecyclePort, io: PrIO): Promise<number> {
 async function handleStatus(port: PrLifecyclePort, io: PrIO): Promise<number> {
   io.out("▸ Shipwright Pull Requests Status");
   io.out("");
-  const prs = await port.listOpenAuthoredPrs();
+  const prs = await openPrs(port, io);
+  if (prs === null) return 1;
   io.out(renderPrStatusTable(prs, port.nowMs()));
   return 0;
 }
@@ -205,15 +215,17 @@ async function handleStatus(port: PrLifecyclePort, io: PrIO): Promise<number> {
 async function handlePatrol(port: PrLifecyclePort, io: PrIO): Promise<number> {
   io.out("▸ Running PR lifecycle patrol...");
   io.out("▸ Phase 1: Reviewing open PRs...");
-  for (const pr of await port.listOpenAuthoredPrs()) {
+  const open = await openPrs(port, io);
+  if (open === null) return 1;
+  for (const pr of open) {
     await handleReview(String(pr.number), port, io);
   }
   io.out("▸ Phase 2: Attempting auto-merges...");
-  for (const pr of await port.listOpenAuthoredPrs()) {
+  for (const pr of open) {
     await handleMerge(String(pr.number), port, io);
   }
   io.out("▸ Phase 3: Cleaning up stale PRs...");
-  await handleCleanup(port, io);
+  if ((await handleCleanup(port, io)) !== 0) return 1;
   io.out("✓ PR lifecycle patrol complete");
   await port.emitEvent("pr_patrol.complete", {});
   return 0;

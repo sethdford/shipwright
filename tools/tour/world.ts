@@ -19,7 +19,9 @@ import type { JournalRow } from "../../src/shared/kernel/run-history";
 import { FOUR_RUNS, storyRows } from "../../src/testing/run-story";
 import { rustupEnv } from "../../src/testing/rustup-env";
 import { createTestEnv } from "../../src/testing/test-env";
+import { connectGithub, connectTmux } from "./connect";
 import { SAMPLES } from "./samples";
+import type { Setting } from "./stop";
 
 /** Without an answer from GitHub, tmux, Claude or a network: a command must say so, not hang. */
 const ABSENT = ["gh", "tmux", "claude", "curl", "launchctl", "systemctl", "ssh"];
@@ -153,7 +155,13 @@ async function typedWithCoverage(
   return answer;
 }
 
-export async function createTourWorld(runs = FOUR_RUNS, onCoverage?: OnCoverage) {
+export interface TourWorldOptions extends Setting {
+  readonly runs?: typeof FOUR_RUNS;
+  readonly onCoverage?: OnCoverage;
+}
+
+export async function createTourWorld(options: TourWorldOptions = {}) {
+  const { runs = FOUR_RUNS, onCoverage } = options;
   const test = createTestEnv();
   const cwd = join(test.home, "code", "calc");
   const bin = join(test.home, "bin");
@@ -175,10 +183,20 @@ export async function createTourWorld(runs = FOUR_RUNS, onCoverage?: OnCoverage)
   const anHourAgo = Date.now() - 3_600_000;
   await seedJournal(env, join(test.stateDir, "durability.db"), storyRows(runs, anHourAgo));
 
-  const run = (...argv: string[]): Promise<Answer> =>
+  const connected = [
+    ...(options.github ? [connectGithub(cwd, test.home, env)] : []),
+    ...(options.tmux ? [connectTmux(cwd, test.home, env)] : []),
+  ];
+
+  const runWith = (more: Readonly<Record<string, string>>, ...argv: string[]): Promise<Answer> =>
     onCoverage
-      ? typedWithCoverage(argv, cwd, env, onCoverage)
-      : typed(["bash", SW, ...argv], cwd, env);
-  return { cwd, home: test.home, env, run, close: test.cleanup };
+      ? typedWithCoverage(argv, cwd, { ...env, ...more }, onCoverage)
+      : typed(["bash", SW, ...argv], cwd, { ...env, ...more });
+  const run = (...argv: string[]) => runWith({}, ...argv);
+  const close = () => {
+    for (const disconnect of connected) disconnect();
+    test.cleanup();
+  };
+  return { cwd, home: test.home, env, run, runWith, close };
 }
 export type TourWorld = Awaited<ReturnType<typeof createTourWorld>>;

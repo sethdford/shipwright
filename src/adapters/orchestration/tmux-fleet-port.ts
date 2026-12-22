@@ -69,6 +69,7 @@ export class TmuxFleetPort implements FleetPort {
     private readonly env: Readonly<Record<string, string | undefined>>,
     private readonly getCwd: () => string,
     private readonly repoRoot: string,
+    private readonly settleMs = 2_000,
   ) {
     this.home = resolvePaths(env).home;
     this.shipwrightDir = join(this.home, ".shipwright");
@@ -172,11 +173,15 @@ export class TmuxFleetPort implements FleetPort {
         "-d",
         "-s",
         sessionName,
-        `cd '${repoPath}' && '${swBin}' daemon start --config '${daemonConfigPath}'`,
+        ...["-c", repoPath, swBin, "daemon", "start", "--config", daemonConfigPath],
       ],
       env: this.childEnv,
       timeoutMs: 10_000,
     });
+  }
+
+  async settle(): Promise<void> {
+    await Bun.sleep(this.settleMs);
   }
 
   async tmuxStopSession(sessionName: string): Promise<void> {

@@ -1,9 +1,12 @@
 import type { ProcessResult } from "../../src/shared/kernel/ports";
 import type { GithubTwin, TwinIssue, TwinPull } from "../../src/testing/github-twin";
 import { failProc, flagValue, okProc } from "../../src/testing/github-twin/gh-runner-api";
+import { answerApi } from "./gh-api";
 import type { FakeGitRemote } from "./git-remote";
 
 /** The `gh` commands a whole pipeline run needs that the in-process twin does not answer. */
+
+const REPO_URL = "https://github.com/acme/calc";
 
 const flagValues = (argv: readonly string[], name: string): string[] =>
   argv.flatMap((arg, i) => (arg === name && argv[i + 1] !== undefined ? [argv[i + 1] ?? ""] : []));
@@ -15,7 +18,7 @@ function pick(row: Readonly<Record<string, unknown>>, fields: readonly string[])
   return Object.fromEntries(fields.map((f) => [f, row[f]]));
 }
 
-function applyJq(value: unknown, jq: string | undefined): ProcessResult {
+export function applyJq(value: unknown, jq: string | undefined): ProcessResult {
   if (!jq) return okProc(JSON.stringify(value));
   const run = Bun.spawnSync(["jq", "-r", jq], { stdin: Buffer.from(JSON.stringify(value)) });
   return run.exitCode === 0 ? okProc(run.stdout.toString()) : failProc(run.stderr.toString());
@@ -35,7 +38,7 @@ const issueRow = (i: TwinIssue) => ({
   comments: i.comments.map((c) => ({ body: c.body, author: { login: c.author } })),
 });
 
-const pullRow = (p: TwinPull) => ({
+const pullRow = (twin: GithubTwin, p: TwinPull) => ({
   number: p.number,
   title: p.title,
   body: p.body,
@@ -49,6 +52,14 @@ const pullRow = (p: TwinPull) => ({
   labels: p.labels.map((name) => ({ name })),
   reviewDecision: null,
   createdAt: p.createdAt,
+  updatedAt: p.createdAt,
+  mergeStateStatus: "CLEAN",
+  reviews: p.reviews.map((r) => ({ state: r.state, submittedAt: r.submittedAt })),
+  statusCheckRollup: twin.store.listCheckRuns(p.headSha).map((r) => ({
+    name: r.name,
+    status: r.status.toUpperCase(),
+    conclusion: r.conclusion?.toUpperCase() ?? "",
+  })),
   mergedAt: p.mergedAt,
   closedAt: p.closedAt,
   mergeCommit: p.mergeSha ? { oid: p.mergeSha } : null,
@@ -148,11 +159,22 @@ function pullCommand(
       .listPulls(stateOf(argv))
       .filter((p) => (!head || p.headRef === head) && (!argv.includes("--draft") || p.draft))
       .slice(0, limitOf(argv));
-    return answerRows(argv, rows.map(pullRow), false);
+    return answerRows(
+      argv,
+      rows.map((p) => pullRow(twin, p)),
+      false,
+    );
+  }
+  if (sub === "diff") {
+    const pull = twin.store.getPull(Number(argv[3]));
+    if (!pull) return failProc(`PR #${argv[3]} not found`);
+    return okProc(git.diff(pull.baseSha, pull.headSha, argv.includes("--name-only")));
   }
   if (sub === "view") {
     const pull = twin.store.getPull(Number(argv[3]));
-    return pull ? answerRows(argv, [pullRow(pull)], true) : failProc(`PR #${argv[3]} not found`);
+    return pull
+      ? answerRows(argv, [pullRow(twin, pull)], true)
+      : failProc(`PR #${argv[3]} not found`);
   }
   return null;
 }
@@ -164,6 +186,10 @@ export function answerGh(
   argv: readonly string[],
 ): ProcessResult | null {
   if (argv[1] === "auth") return okProc("Logged in to github.com\n");
+  if (argv[1] === "repo") {
+    return answerRows(argv, [{ nameWithOwner: twin.store.repo, url: REPO_URL }], true);
+  }
+  if (argv[1] === "api") return answerApi(twin, git, argv);
   if (argv[1] === "issue") return issueCommand(twin, argv);
   if (argv[1] === "pr") return pullCommand(twin, git, argv);
   return null;
