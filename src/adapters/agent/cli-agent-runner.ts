@@ -1,3 +1,4 @@
+import type { SDKResultMessage } from "@anthropic-ai/claude-agent-sdk";
 import { z } from "zod";
 import { extractClaudeOutput } from "../../contexts/delivery";
 import type {
@@ -12,7 +13,7 @@ import type {
 } from "../../shared/kernel/ports";
 import { err, ok, type Result } from "../../shared/kernel/result";
 import { runOrFail } from "../process/run-or-fail";
-import { classifyText, ZERO_USAGE } from "./agent-failure";
+import { classifyText, failure, ZERO_USAGE } from "./agent-failure";
 import { gitIdentityEnv } from "./agent-git-identity";
 import {
   AGENT_DENIED_TOOLS,
@@ -20,7 +21,7 @@ import {
   sandboxFor,
   scopeAllowedTools,
 } from "./agent-permissions";
-import { type AgentEnv, agentEnv } from "./agent-sdk-runner";
+import { type AgentEnv, agentEnv, isCleanSuccess, tokensOf } from "./agent-sdk-runner";
 import { wrapInSrt } from "./srt-sandbox";
 import { wrapUntrusted } from "./untrusted";
 
@@ -45,9 +46,6 @@ export interface CliAgentOptions {
   readonly srt?: boolean;
   readonly platform?: NodeJS.Platform;
 }
-
-/** Out of turns or budget: `claude` exits with 1, but the work it did until then is there. */
-const STOPPED_AT_A_LIMIT = /"subtype":\s*"error_max_(?:turns|budget_usd)"/;
 
 const SAFE_SESSION_ID_RE = /^[A-Za-z0-9][A-Za-z0-9._:-]{0,127}$/;
 
@@ -185,14 +183,23 @@ export class CliAgentRunner implements AgentRunner {
       return err({ kind: "timeout", message: "claude CLI timed out", usage: ZERO_USAGE });
     }
     const extracted = extractClaudeOutput(out.stdout);
+    // `--output-format=json` prints the message that the SDK would have returned.
+    const record = extracted.record as SDKResultMessage | undefined;
+    // A call that was stopped at a limit has zeros in `usage`; `modelUsage` still has its tokens.
+    const { input, output } = record?.modelUsage
+      ? tokensOf(record)
+      : { input: extracted.inputTokens, output: extracted.outputTokens };
     const usage = {
-      inputTokens: extracted.inputTokens,
-      outputTokens: extracted.outputTokens,
+      inputTokens: input,
+      outputTokens: output,
       costUsd: extracted.costUsd,
       durationMs: 0,
     };
     const sessionId = extracted.sessionId ?? "";
-    if (out.exitCode !== 0 && !STOPPED_AT_A_LIMIT.test(out.stdout)) {
+    if (record?.subtype && !isCleanSuccess(record)) {
+      return err(failure({ result: record }, usage, false, false));
+    }
+    if (out.exitCode !== 0) {
       const said = out.stdout.trim() ? extracted.text : out.stderr.trim();
       const message = said || `claude exited with ${out.exitCode}`;
       return err({
