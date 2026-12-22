@@ -33,4 +33,6 @@ export interface BaseMergePort {
     conflict: BaseConflict,
     message: string,
   ): Promise<Result<string, AdapterError>>;
+  /** Whether the branch holds a sealed merge that its base does not have. True when that is unknown. */
+  holdsResolvedConflict(cwd: string, baseBranch: string): Promise<boolean>;
 }
