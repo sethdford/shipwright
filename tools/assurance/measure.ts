@@ -1,4 +1,4 @@
-/** Runs the test suites with coverage and Sonar's rules over `src/`, and reads their reports. */
+/** Runs the test suites and the tour with coverage and Sonar's rules over `src/`, and reads their reports. */
 import { existsSync, mkdtempSync, readFileSync, renameSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, relative, resolve } from "node:path";
@@ -26,11 +26,16 @@ const LIMIT_MS = 12 * 60_000;
 const MEASURED_WITH = "1.4.5";
 
 /** Runs one part and says when it starts and ends, so a log shows which part is slow or stuck. */
-async function run(name: string, argv: readonly string[]): Promise<void> {
+async function run(
+  name: string,
+  argv: readonly string[],
+  env: Readonly<Record<string, string>> = {},
+): Promise<void> {
   const started = performance.now();
   console.error(`▸ ${name}`);
   const child = Bun.spawn([...argv], {
     cwd: ROOT,
+    env: { ...process.env, ...env },
     stdin: "ignore",
     stdout: "ignore",
     stderr: "ignore",
@@ -52,6 +57,18 @@ async function coverSuite(name: string, paths: readonly string[], dir: string): 
     const written = join(out, "lcov.info");
     if (!existsSync(written)) throw new Error(`The ${name} tests wrote no coverage report`);
     renameSync(written, report);
+  }
+  return readFileSync(report, "utf8");
+}
+
+/** Every command typed for real (`bun run tour`), which judges the answers in a job of its own. */
+async function coverTour(dir: string): Promise<string> {
+  const report = join(dir, "tour.info");
+  if (!existsSync(report)) {
+    await run("every command, typed", [process.execPath, "tools/tour/run.ts"], {
+      TOUR_LINES: report,
+    });
+    if (!existsSync(report)) throw new Error("The tour wrote no coverage report");
   }
   return readFileSync(report, "utf8");
 }
@@ -94,6 +111,7 @@ export async function measure(keep?: string): Promise<Measured> {
     const [findings, ...reports] = await Promise.all([
       sonarFindings(dir),
       ...Object.entries(SUITES).map(([name, paths]) => coverSuite(name, paths, dir)),
+      coverTour(dir),
     ]);
     const hits = new Map<string, Map<number, boolean>>();
     for (const report of reports) addReport(hits, report);

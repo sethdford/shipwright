@@ -2,8 +2,13 @@
 /**
  * The tour: every command, run for real through `scripts/sw` on a computer where four runs already
  * happened. Usage: bun run tour [command ...]
+ *
+ * With TOUR_LINES=<file> it judges no answer. It writes there, as lcov, the lines of `src/` that the
+ * commands reached, for the scorecard.
  */
+import { relative, resolve } from "node:path";
 import { commands } from "../../src/cli/commands";
+import { addReport, toReport } from "../assurance/coverage";
 import { GROUPS, type Stop, words } from "./stops";
 import { contradictions } from "./story";
 import { type Answer, createTourWorld, STOPPED, type TourWorld } from "./world";
@@ -15,6 +20,13 @@ interface Job {
 }
 
 const WORKERS = 4;
+const ROOT = resolve(import.meta.dir, "../..");
+const linesFile = process.env.TOUR_LINES;
+const reached = new Map<string, Map<number, boolean>>();
+const onCoverage = linesFile
+  ? (lcov: string, from: string) =>
+      addReport(reached, lcov, (file) => relative(ROOT, resolve(from, file)))
+  : undefined;
 const shown = (a: Answer): string => `${a.out}\n${a.err}`.trim().slice(0, 600);
 
 /** On CI a missing program is a problem; on a person's computer that stop is left out, aloud. */
@@ -93,7 +105,7 @@ function jobsFor(only: readonly string[]): Job[] {
 }
 
 async function runJob(job: Job): Promise<Problems> {
-  const world = await createTourWorld();
+  const world = await createTourWorld(undefined, onCoverage);
   const problems: Problems = [];
   const started = Date.now();
   try {
@@ -113,6 +125,10 @@ await Promise.all(
     for (let job = queue.shift(); job; job = queue.shift()) problems.push(...(await runJob(job)));
   }),
 );
+if (linesFile) {
+  await Bun.write(linesFile, toReport(reached));
+  process.exit(0);
+}
 for (const problem of problems) console.error(`\n✗ ${problem}`);
 console.log(problems.length === 0 ? "\nEvery command holds." : `\n${problems.length} problem(s).`);
 process.exit(problems.length === 0 ? 0 : 1);

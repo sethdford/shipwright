@@ -3,6 +3,7 @@ import { spawn } from "node:child_process";
 import {
   chmodSync,
   closeSync,
+  existsSync,
   mkdirSync,
   mkdtempSync,
   openSync,
@@ -88,6 +89,7 @@ export interface Answer {
 }
 
 const SW = join(import.meta.dir, "..", "..", "scripts", "sw");
+const COVERED = join(import.meta.dir, "typed-with-coverage.test.ts");
 /** Generous: on a busy CI machine `demo` proves for more than a minute. */
 const TIMEOUT_MS = 180_000;
 /** The exit code of a command that had to be stopped. */
@@ -99,11 +101,12 @@ const COLOR = new RegExp(`${String.fromCharCode(27)}\\[[0-9;]*m`, "g");
  * Runs one command as a person would: the real `sw`. Its output goes to files, because a process that
  * it leaves running would keep a pipe open. It gets a process group of its own, which ends with it.
  */
-async function typed(argv: readonly string[], cwd: string, env: Record<string, string>) {
+async function typed(command: readonly string[], cwd: string, env: Record<string, string>) {
   const dir = mkdtempSync(join(tmpdir(), "sw-tour-out-"));
   const paths = [join(dir, "out"), join(dir, "err")] as const;
   const [out, err] = [openSync(paths[0], "w"), openSync(paths[1], "w")];
-  const child = spawn("bash", [SW, ...argv], {
+  const [program = "", ...args] = command;
+  const child = spawn(program, args, {
     cwd,
     env,
     detached: true,
@@ -130,7 +133,27 @@ async function typed(argv: readonly string[], cwd: string, env: Record<string, s
   return { code, out: said ?? "", err: complained ?? "" };
 }
 
-export async function createTourWorld(runs = FOUR_RUNS) {
+/** Tells which lines of `src/` a command reached: gets an lcov report and where its paths start. */
+export type OnCoverage = (lcov: string, from: string) => void;
+
+/** The same command inside `bun test`, the only program that can report the lines it reached. */
+async function typedWithCoverage(
+  argv: readonly string[],
+  cwd: string,
+  env: Record<string, string>,
+  onCoverage: OnCoverage,
+): Promise<Answer> {
+  const dir = mkdtempSync(join(tmpdir(), "sw-tour-lines-"));
+  const flags = ["--coverage", "--coverage-reporter=lcov", `--coverage-dir=${dir}`];
+  const command = [process.execPath, "test", ...flags, COVERED];
+  const answer = await typed(command, cwd, { ...env, TOUR_ARGV: JSON.stringify(argv) });
+  const report = join(dir, "lcov.info");
+  if (existsSync(report)) onCoverage(readFileSync(report, "utf8"), cwd);
+  rmSync(dir, { recursive: true });
+  return answer;
+}
+
+export async function createTourWorld(runs = FOUR_RUNS, onCoverage?: OnCoverage) {
   const test = createTestEnv();
   const cwd = join(test.home, "code", "calc");
   const bin = join(test.home, "bin");
@@ -152,7 +175,10 @@ export async function createTourWorld(runs = FOUR_RUNS) {
   const anHourAgo = Date.now() - 3_600_000;
   await seedJournal(env, join(test.stateDir, "durability.db"), storyRows(runs, anHourAgo));
 
-  const run = (...argv: string[]): Promise<Answer> => typed(argv, cwd, env);
+  const run = (...argv: string[]): Promise<Answer> =>
+    onCoverage
+      ? typedWithCoverage(argv, cwd, env, onCoverage)
+      : typed(["bash", SW, ...argv], cwd, env);
   return { cwd, home: test.home, env, run, close: test.cleanup };
 }
 export type TourWorld = Awaited<ReturnType<typeof createTourWorld>>;
