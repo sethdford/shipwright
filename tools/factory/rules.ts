@@ -113,5 +113,14 @@ export const waitsForPerson: Rule = ({ issues, pulls, mainCommits }) => {
   return wrong;
 };
 
+/** A real model may write a change that the merge rule leaves to a person. Both are good ends. */
+export const deliveredWork: Rule = ({ issues, pulls, ledgerUsd }) => {
+  const open = pulls.filter((p) => p.state !== "closed").length;
+  return [
+    ...(open < issues.length ? [`${open} pull requests for ${issues.length} issues`] : []),
+    ...(ledgerUsd > 0 ? [] : ["the cost ledger is empty after a run with the real model"]),
+  ];
+};
+
 export const nothingMerged: Rule = ({ mainCommits }) =>
   mainCommits.length > 0 ? ["work reached main although it should not have"] : [];

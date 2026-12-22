@@ -1,7 +1,14 @@
 import { failProc } from "../../src/testing/github-twin/gh-runner-api";
 import { FEATURES, type Feature, goodEngineer, issueFor, roleOf } from "./engineer";
 import type { ModelCall, ModelTurn } from "./model-server";
-import { handedBack, nothingMerged, type Rule, shipped, waitsForPerson } from "./rules";
+import {
+  deliveredWork,
+  handedBack,
+  nothingMerged,
+  type Rule,
+  shipped,
+  waitsForPerson,
+} from "./rules";
 import type { World, WorldOptions } from "./world";
 
 export interface Scenario {
@@ -18,6 +25,8 @@ export interface Scenario {
   readonly deadlineS: number;
   /** The open bug that makes it fail today: it runs only when it is named. */
   readonly openBug?: string;
+  /** Uses the real model and costs money: it runs only when it is named. */
+  readonly live?: boolean;
 }
 
 const named = (...names: string[]) => FEATURES.filter((f) => names.includes(f.name));
@@ -29,6 +38,11 @@ const allSettled = (w: World): boolean =>
   issuesOf(w).every((i) =>
     i.labels.some((l) => l === "pipeline/complete" || l === "pipeline/failed"),
   );
+
+/** The daemon has let go of every issue, however it ended. */
+const released = (w: World): boolean =>
+  allSettled(w) ||
+  issuesOf(w).every((i) => !i.labels.some((l) => l === "shipwright" || l === "in-progress"));
 
 const tokens = { input: 4000, output: 400 };
 
@@ -165,6 +179,16 @@ export const SCENARIOS: readonly Scenario[] = [
     over: mergeRefused,
     deadlineS: 240,
     openBug: "the daemon labels the waiting issue pipeline/complete",
+  },
+  {
+    name: "real-model",
+    shows: "the real model builds two issues, and hidden tests that it never saw pass",
+    world: { dailyCapUsd: 10, daemon: { max_retries: 1 } },
+    issues: twoFeatures,
+    expect: deliveredWork,
+    over: released,
+    deadlineS: 2400,
+    live: true,
   },
 ];
 
