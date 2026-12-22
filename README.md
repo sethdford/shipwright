@@ -12,7 +12,7 @@
 <p align="center">
   <a href="https://github.com/sethdford/shipwright/actions/workflows/ts-check.yml"><img src="https://github.com/sethdford/shipwright/actions/workflows/ts-check.yml/badge.svg" alt="TypeScript Check"></a>
   <a href="https://github.com/sethdford/shipwright/actions/workflows/m3-postgres-e2e.yml"><img src="https://github.com/sethdford/shipwright/actions/workflows/m3-postgres-e2e.yml/badge.svg" alt="M3 Postgres E2E"></a>
-  <img src="https://img.shields.io/badge/version-15.0.0-00d4ff?style=flat-square" alt="v15.0.0">
+  <img src="https://img.shields.io/badge/version-15.0.1-00d4ff?style=flat-square" alt="v15.0.1">
   <img src="https://img.shields.io/badge/commands-127_in_TypeScript-00d4ff?style=flat-square" alt="127 TypeScript commands">
   <img src="https://img.shields.io/badge/architecture-11_DDD_contexts-4ade80?style=flat-square" alt="11 DDD contexts">
   <img src="https://img.shields.io/badge/Z3_theorems-6%2F6_proved-4ade80?style=flat-square" alt="Z3 6/6 Proved">
@@ -71,13 +71,13 @@ Nine [pipeline templates](templates/pipelines) choose which stages run, from `fa
 ### Install
 
 ```bash
-# From source: everything, including the dashboard and native verifiers
-git clone --branch v15.0.0 https://github.com/sethdford/shipwright.git
+# From source, with the dashboard
+git clone --branch v15.0.1 https://github.com/sethdford/shipwright.git
 cd shipwright
 bun install && bun run dashboard:build && bun link
 
 # Or the CLI only (no dashboard bundle)
-bun add -g github:sethdford/shipwright#v15.0.0
+bun add -g github:sethdford/shipwright#v15.0.1
 ```
 
 > The npm package `shipwright-cli` is still 3.3.0 and the Homebrew tap is on 2.2.1, so neither gives you this release. The `curl` installer does not complete either.
@@ -120,7 +120,7 @@ Run `shipwright --help` for the short list, `shipwright capabilities` for a cata
 
 ---
 
-## What's New in v15.0.0
+## What's New in v15
 
 v15 connects the machine-level verifiers that v14 introduced ([ADR-0040](docs/adr/0040-v15-closed-loop-lean4-cic-cet-hermetic-receipts.md)):
 
@@ -130,7 +130,7 @@ v15 connects the machine-level verifiers that v14 introduced ([ADR-0040](docs/ad
 - **`prove attest`** runs these checks and writes one tamper-evident receipt.
 - **`pcc verify --machine-tcb`** adds the native check as an optional ninth gate.
 
-These are commands you run yourself, not pipeline stages. They need a source checkout, run from its root, with Rust, Lean 4 and Linux. Two limits to know: `prove attest --verify` shows that a receipt was not altered but not who made it, and the Lean theorems are about models of the core rules, not the TypeScript itself.
+These are commands you run yourself, not pipeline stages. They need Rust, Lean 4 and Linux, and since v15.0.1 they work from any folder. Two limits to know: `prove attest --verify` shows that a receipt was not altered but not who made it, and the Lean theorems are about models of the core rules, not the TypeScript itself.
 
 **Also new since v9:**
 

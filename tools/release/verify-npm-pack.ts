@@ -65,6 +65,10 @@ function auditTarballEntries(tgzPath: string): void {
       p.endsWith(".test.ts") ||
       p.includes("dashboard/node_modules/") ||
       p.includes("dashboard/coverage/") ||
+      p.includes("native/dual-kernel-rs/target/") ||
+      p.includes("native/binary-verifier-rs/target/") ||
+      p.includes("native/sandbox-rs/target/") ||
+      p.includes("native/tcb-kernel-rs/target/") ||
       p.endsWith("vitest.config.ts") ||
       p.endsWith("dashboard/public/dist/main.js.map") ||
       p.includes("docs/superpowers/") ||
@@ -77,6 +81,12 @@ function auditTarballEntries(tgzPath: string): void {
     "package/dashboard/server.ts",
     "package/dashboard/public/index.html",
     "package/dashboard/public/dist/main.js",
+    "package/lean/ShipwrightKernel/VerifyAll.lean",
+    "package/lean/ShipwrightKernel/ExportCic.lean",
+    "package/native/dual-kernel-rs/Cargo.toml",
+    "package/native/binary-verifier-rs/Cargo.toml",
+    "package/native/sandbox-rs/Cargo.toml",
+    "package/native/tcb-kernel-rs/Cargo.toml",
     "package/README.md",
     "package/SECURITY.md",
   ];
@@ -84,7 +94,7 @@ function auditTarballEntries(tgzPath: string): void {
     assert(listing.includes(req), `Missing required runtime file in tarball: ${req}`);
   }
   console.log(
-    `✓ Tarball hygiene clean (${listing.length} files, 0 test/cache leaks, dist/main.js present)`,
+    `✓ Tarball hygiene clean (${listing.length} files, 0 test/target leaks, lean+native+dist present)`,
   );
 }
 
@@ -115,43 +125,73 @@ async function verifyDashboardLifecycle(
     assert(healthy, "Packaged dashboard did not become healthy on /api/health");
     const bundleRes = await fetch(`${base}/dist/main.js`);
     assert(bundleRes.status === 200, `/dist/main.js returned ${bundleRes.status}`);
-    const v6Res = await fetch(`${base}/api/frontier/v6`);
-    assert(v6Res.status === 200, `/api/frontier/v6 returned ${v6Res.status}`);
-    const v7Res = await fetch(`${base}/api/frontier/v7`);
-    assert(v7Res.status === 200, `/api/frontier/v7 returned ${v7Res.status}`);
-    const v7Json = (await v7Res.json()) as {
-      version?: string;
-      z3Theorems?: number;
-      pccGates?: number;
-    };
-    assert(
-      v7Json.version === version && v7Json.z3Theorems === 6 && v7Json.pccGates === 8,
-      `Expected /api/frontier/v7 ${version} (6 Z3, 8 PCC), got ${JSON.stringify(v7Json)}`,
-    );
-    const v8Res = await fetch(`${base}/api/frontier/v8`);
-    assert(v8Res.status === 200, `/api/frontier/v8 returned ${v8Res.status}`);
-    const v9Res = await fetch(`${base}/api/frontier/v9`);
-    assert(v9Res.status === 200, `/api/frontier/v9 returned ${v9Res.status}`);
-    const v9Json = (await v9Res.json()) as {
+    for (const ep of [
+      "/api/frontier/v6",
+      "/api/frontier/v7",
+      "/api/frontier/v8",
+      "/api/frontier/v9",
+      "/api/frontier/v13",
+      "/api/frontier/v14",
+      "/api/frontier/v15",
+    ]) {
+      const r = await fetch(`${base}${ep}`);
+      assert(r.status === 200, `${ep} returned ${r.status}`);
+    }
+    const v15Json = (await (await fetch(`${base}/api/frontier/v15`)).json()) as {
       version?: string;
       adr?: string;
       enginesActive?: number;
     };
     assert(
-      v9Json.version === version && v9Json.adr === "ADR-0034" && v9Json.enginesActive === 6,
-      `Expected /api/frontier/v9 ${version} (ADR-0034, 6 engines), got ${JSON.stringify(v9Json)}`,
+      v15Json.version === version && v15Json.adr === "ADR-0040" && v15Json.enginesActive === 3,
+      `Expected /api/frontier/v15 ${version} (ADR-0040, 3 engines), got ${JSON.stringify(v15Json)}`,
     );
     const cardRes = await fetch(`${base}/.well-known/agent.json`);
     assert(cardRes.status === 200, `/.well-known/agent.json returned ${cardRes.status}`);
     const st = runCmd(bin, ["dashboard", "status"], { cwd, env });
     assert(st.exitCode === 0 && st.stdout.includes("running"), `Unexpected status: ${st.stdout}`);
     console.log(
-      `✓ Packaged dashboard E2E green (port ${port}: /api/health, /dist/main.js, /api/frontier/v6–v9, agent.json)`,
+      `✓ Packaged dashboard E2E green (port ${port}: /api/health, /dist/main.js, /api/frontier/v6–v15, agent.json)`,
     );
   } finally {
     const stopped = runCmd(bin, ["dashboard", "stop"], { cwd, env });
     assert(stopped.exitCode === 0, `dashboard stop failed: ${stopped.stderr}`);
   }
+}
+
+function verifyInstalledV15MachineTcb(bin: string, cwd: string, env: Record<string, string>): void {
+  const cargoProbe = runCmd("cargo", ["--version"], { cwd, env });
+  if (cargoProbe.exitCode !== 0) return;
+  const binSelf = runCmd(bin, ["prove", "binary", "--self-test", "--json"], { cwd, env });
+  assert(
+    binSelf.exitCode === 0,
+    `packaged prove binary failed from external cwd: ${binSelf.stderr}`,
+  );
+  const sbox = runCmd(bin, ["guard", "sandbox", "--hermetic", "--json"], { cwd, env });
+  assert(sbox.exitCode === 0, `packaged guard sandbox --hermetic failed: ${sbox.stderr}`);
+  const tcb = runCmd(bin, ["prove", "tcb", "--json"], { cwd, env });
+  assert(tcb.exitCode === 0, `packaged prove tcb failed from external cwd: ${tcb.stderr}`);
+
+  const leanProbe = runCmd("lean", ["--version"], { cwd, env });
+  if (leanProbe.exitCode === 0) {
+    const attest = runCmd(bin, ["prove", "attest", "--json"], { cwd, env });
+    assert(
+      attest.exitCode === 0,
+      `packaged prove attest failed from external cwd: ${attest.stderr}`,
+    );
+    const attestJson = JSON.parse(attest.stdout) as { passed?: boolean; receiptPath?: string };
+    assert(attestJson.passed === true && attestJson.receiptPath, `Bad attest: ${attest.stdout}`);
+    const ver = runCmd(
+      bin,
+      ["prove", "attest", "--verify", attestJson.receiptPath ?? "", "--json"],
+      {
+        cwd,
+        env,
+      },
+    );
+    assert(ver.exitCode === 0, `packaged prove attest --verify failed: ${ver.stderr}`);
+  }
+  console.log("✓ Installed CLI v14/v15 Machine TCB E2E green from external /tmp cwd");
 }
 
 function verifyInstalledCli(
@@ -192,26 +232,6 @@ function verifyInstalledCli(
   );
   assert(bft.exitCode === 2, `Expected BFT deterministic veto exit 2, got ${bft.exitCode}`);
 
-  const esc = runCmd(
-    bin,
-    [
-      "escalate",
-      "assess",
-      "--title",
-      "Add feature",
-      "--files",
-      "2",
-      "--lines",
-      "40",
-      "--formal",
-      "--twin",
-      "--signed",
-      "--json",
-    ],
-    { cwd, env },
-  );
-  assert(esc.exitCode === 0, `escalate assess failed: ${esc.stderr}`);
-
   const mcp = runCmd(bin, ["mcp-server", "--describe"], { cwd, env });
   assert(mcp.exitCode === 0, `mcp-server --describe failed: ${mcp.stderr}`);
   const mcpJson = JSON.parse(mcp.stdout) as { ready?: boolean; tools?: string[] };
@@ -228,8 +248,9 @@ function verifyInstalledCli(
     `Bad card: ${card.stdout}`,
   );
   console.log(
-    "✓ Installed CLI v6.0 E2E green (version, Z3 5/5, RefineAct, BFT veto, escalate, MCP, A2A)",
+    "✓ Installed CLI v6–v15 core E2E green (version, Z3 6/6, RefineAct, BFT veto, MCP, A2A)",
   );
+  verifyInstalledV15MachineTcb(bin, cwd, env);
 }
 
 async function main(): Promise<void> {

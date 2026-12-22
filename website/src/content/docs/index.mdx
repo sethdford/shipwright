@@ -4,7 +4,7 @@ description: A self-hosted software factory that takes a GitHub issue to a teste
 template: splash
 hero:
   title: The Self-Verifying Autonomous Software Factory
-  tagline: "Label a GitHub issue. Shipwright plans, builds, tests and reviews the change with coding agents in isolated clones, then opens a pull request with a record of what was checked. Version 15.0.0, self-hosted, TypeScript on Bun."
+  tagline: "Label a GitHub issue. Shipwright plans, builds, tests and reviews the change with coding agents in isolated clones, then opens a pull request with a record of what was checked. Version 15.0.1, self-hosted, TypeScript on Bun."
   actions:
     - text: 60-Second Quick Start
       link: /shipwright/quick-start/
@@ -65,7 +65,7 @@ import { Card, CardGrid, Tabs, TabItem } from "@astrojs/starlight/components";
 
 ---
 
-## By the Numbers (v15.0.0)
+## By the Numbers (v15.0.1)
 
 <div class="stats-grid">
   <div class="stat">
@@ -343,7 +343,7 @@ Shipwright implements the complete **Code Factory** pattern — the control-plan
 <Tabs>
   <TabItem label="From source">
     ```bash
-    git clone --branch v15.0.0 https://github.com/sethdford/shipwright.git
+    git clone --branch v15.0.1 https://github.com/sethdford/shipwright.git
     cd shipwright
     bun install && bun run dashboard:build && bun link
     ```
@@ -351,7 +351,7 @@ Shipwright implements the complete **Code Factory** pattern — the control-plan
   <TabItem label="Bun (CLI only)">
     ```bash
     # No dashboard UI in this install
-    bun add -g github:sethdford/shipwright#v15.0.0
+    bun add -g github:sethdford/shipwright#v15.0.1
     ```
   </TabItem>
 </Tabs>

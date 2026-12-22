@@ -8,7 +8,7 @@ the `sw` launcher and the bash helpers that have not been retired. An algebraic 
 Two directories sit outside the TypeScript runtime (ADR-0038, ADR-0039): `native/` holds four Rust
 programs with no external crates (`dual-kernel-rs`, `binary-verifier-rs`, `sandbox-rs`,
 `tcb-kernel-rs`), and `lean/ShipwrightKernel/` holds the Lean 4 proofs of the core invariants. The
-`prove` and `guard sandbox` commands build and run them from a source checkout; no pipeline stage
+`prove` and `guard sandbox` commands build and run them from any folder; no pipeline stage
 depends on them. Full migration design:
 [the migration spec](superpowers/specs/2026-10-13-shipwright-ts-migration-design.md). Agent
 instructions: [AGENTS.md](../AGENTS.md).

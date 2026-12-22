@@ -7,7 +7,7 @@ description: Frequently asked questions about Shipwright.
 
 ### What is Shipwright?
 
-Shipwright is a self-hosted software factory built in TypeScript on Bun. The current version is v15.0.0, with 127 CLI commands. It takes a GitHub issue through planning, building, testing and review with coding agents, then opens a pull request with a record of what was checked. It also ships verification tools you can run on their own, from Z3 proofs of specs to audits of compiled binaries. See [What v10 to v15 Added](/shipwright/guides/v10-v15-verified-autonomy/).
+Shipwright is a self-hosted software factory built in TypeScript on Bun. The current version is v15.0.1, with 127 CLI commands. It takes a GitHub issue through planning, building, testing and review with coding agents, then opens a pull request with a record of what was checked. It also ships verification tools you can run on their own, from Z3 proofs of specs to audits of compiled binaries. See [What v10 to v15 Added](/shipwright/guides/v10-v15-verified-autonomy/).
 
 ### What does Shipwright do that bare coding agents don't?
 
@@ -23,7 +23,7 @@ Shipwright wraps coding agents in deterministic, fail-closed factory infrastruct
 
 ### Can I prove Shipwright works locally without an API key?
 
-Yes. `shipwright demo` runs 28 checks with no API key. With Bun and Z3 installed, 22 of them should pass anywhere. The other six test the v14 machine-level tools and also need a source checkout with Rust and Lean 4, on Linux. A missing tool shows as a failed check, and the demo then ends with "VERIFICATION FAILED".
+Yes. `shipwright demo` runs 28 checks with no API key. With Bun and Z3 installed, 22 of them should pass anywhere. The other six test the v14 machine-level tools and also need Rust and Lean 4, on Linux. A missing tool shows as a failed check, and the demo then ends with "VERIFICATION FAILED".
 
 ### Is Shipwright free?
 

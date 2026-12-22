@@ -40,6 +40,39 @@ async function bumpV14SandboxTelemetry(ws: WorkspaceStore, bpfProved: boolean): 
   await ws.writeText(path, `${JSON.stringify(cur, null, 2)}\n`).catch(() => {});
 }
 
+async function isExec(ws: WorkspaceStore, p: string): Promise<boolean> {
+  const r = await ws
+    .run(["test", "-x", p], { timeoutMs: 5_000 })
+    .catch(() => ({ exitCode: 1, stdout: "", stderr: "", timedOut: false }));
+  return r.exitCode === 0;
+}
+
+async function resolveSandboxBinary(
+  ws: WorkspaceStore,
+): Promise<
+  | { readonly ok: true; readonly binaryPath: string }
+  | { readonly ok: false; readonly binaryPath: string; readonly stderr: string }
+> {
+  const root = ws.packageRoot ?? ws.cwd;
+  const prebuilt = `${root}/native/sandbox-rs/target/release/sandbox-rs`;
+  if (await isExec(ws, prebuilt)) return { ok: true, binaryPath: prebuilt };
+  const targetDir = ws.home
+    ? `${ws.home}/.shipwright/native-target/sandbox-rs`
+    : `${root}/native/sandbox-rs/target`;
+  const cached = `${targetDir}/release/sandbox-rs`;
+  if (ws.home && (await isExec(ws, cached))) return { ok: true, binaryPath: cached };
+  const manifest = `${root}/native/sandbox-rs/Cargo.toml`;
+  const build = await ws
+    .run(["cargo", "build", "--release", "--manifest-path", manifest, "--target-dir", targetDir], {
+      timeoutMs: 90_000,
+    })
+    .catch(() => ({ exitCode: 127, stdout: "", stderr: "cargo unavailable", timedOut: false }));
+  if (build.exitCode !== 0) {
+    return { ok: false, binaryPath: cached, stderr: build.stderr.trim() || "cargo build failed" };
+  }
+  return { ok: true, binaryPath: cached };
+}
+
 async function execSandboxBinary(
   ws: WorkspaceStore,
   cliArgs: readonly string[],
@@ -49,28 +82,19 @@ async function execSandboxBinary(
   readonly stdout: string;
   readonly stderr: string;
 }> {
-  const binaryPath = `${ws.cwd}/native/sandbox-rs/target/release/sandbox-rs`;
-  const manifestPath = `${ws.cwd}/native/sandbox-rs/Cargo.toml`;
-  let run = await ws
-    .run([binaryPath, ...cliArgs], { timeoutMs: 15_000 })
-    .catch(() => ({ exitCode: 127, stdout: "", stderr: "not built", timedOut: false }));
-  if (run.exitCode === 127) {
-    const build = await ws
-      .run(["cargo", "build", "--release", "--manifest-path", manifestPath], { timeoutMs: 60_000 })
-      .catch(() => ({ exitCode: 127, stdout: "", stderr: "cargo unavailable", timedOut: false }));
-    if (build.exitCode !== 0) {
-      return {
-        binaryPath,
-        exitCode: 127,
-        stdout: "",
-        stderr: build.stderr.trim() || "cargo build failed",
-      };
-    }
-    run = await ws
-      .run([binaryPath, ...cliArgs], { timeoutMs: 15_000 })
-      .catch(() => ({ exitCode: 127, stdout: "", stderr: "exec failed", timedOut: false }));
+  const resolved = await resolveSandboxBinary(ws);
+  if (!resolved.ok) {
+    return { binaryPath: resolved.binaryPath, exitCode: 127, stdout: "", stderr: resolved.stderr };
   }
-  return { binaryPath, exitCode: run.exitCode, stdout: run.stdout, stderr: run.stderr };
+  const run = await ws
+    .run([resolved.binaryPath, ...cliArgs], { timeoutMs: 15_000 })
+    .catch(() => ({ exitCode: 127, stdout: "", stderr: "exec failed", timedOut: false }));
+  return {
+    binaryPath: resolved.binaryPath,
+    exitCode: run.exitCode,
+    stdout: run.stdout,
+    stderr: run.stderr,
+  };
 }
 
 function parseZ3BpfResult(

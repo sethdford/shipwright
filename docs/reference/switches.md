@@ -16,7 +16,7 @@ then the default.** The pipeline config is the template JSON the run uses (`PIPE
 ## What the TypeScript pipeline reads
 
 `shipwright pipeline` has run in TypeScript since v7.0. Some switches below were written for the
-bash pipeline and have not been carried over. As of v15.0.0:
+bash pipeline and have not been carried over. As of v15.0.1:
 
 | You want to | Set this | Note |
 | --- | --- | --- |
@@ -100,7 +100,7 @@ pipeline does not run locked acceptance tests; `shipwright acceptance` still wor
 | `SHIPWRIGHT_STATE_DIR`         | `~/.shipwright`     | State directory (absolute path). Holds `durability.db`, `costs.json`, `events.jsonl`, `routing/`, `verifier/`, `repo-model/`, `tournaments/` and more.                                                                | `src/adapters/paths.ts`                        |
 | `SHIPWRIGHT_MODE`              | `m1`                | Deployment mode: `m1` (local embedded SQLite), `m2` (long-running server + dashboard on SQLite), or `m3` (multi-machine stateless pull workers on shared PostgreSQL; requires `SHIPWRIGHT_DATABASE_URL`).             | `src/adapters/durability/open-durability.ts`   |
 | `SHIPWRIGHT_DATABASE_URL`      | unset               | PostgreSQL connection URL (`postgres://` or `postgresql://`) for M3 multi-machine durability (`PostgresDurability` with `FOR UPDATE SKIP LOCKED` lease claims and monotonic `FenceToken` enforcement).                 | `src/adapters/durability/open-durability.ts`   |
-| `SHIPWRIGHT_SANDBOX_BACKEND`   | unset               | ADR-0006/ADR-0039 agent sandbox backend: `docker`, `podman`, `bwrap`, `gvisor`, `kata`, `firecracker`, or `seccomp` (`native/sandbox-rs` Linux kernel `seccomp-bpf` + Landlock). Wraps agent calls in `SandboxAgentRunner` (fails closed). In v15.0.0 this does not affect `shipwright pipeline` or `shipwright loop`, which start agents without the wrapper. | `src/adapters/agent/build-agent-runner.ts`     |
+| `SHIPWRIGHT_SANDBOX_BACKEND`   | unset               | ADR-0006/ADR-0039 agent sandbox backend: `docker`, `podman`, `bwrap`, `gvisor`, `kata`, `firecracker`, or `seccomp` (`native/sandbox-rs` Linux kernel `seccomp-bpf` + Landlock). Wraps agent calls in `SandboxAgentRunner` (fails closed). In v15.0.1 this does not affect `shipwright pipeline` or `shipwright loop`, which start agents without the wrapper. | `src/adapters/agent/build-agent-runner.ts`     |
 | `SHIPWRIGHT_SANDBOX_IMAGE`     | unset               | Pre-warmed OCI container image reference (required when `SHIPWRIGHT_SANDBOX_BACKEND` is `docker` or `podman`).                                                                                                        | `src/adapters/agent/build-agent-runner.ts`     |
 | `SHIPWRIGHT_SANDBOX_UID`, `SHIPWRIGHT_SANDBOX_GID` | `1000` | Non-root numeric UID/GID inside the sandbox (must be `>= 1`; root `0` is refused fail-closed).                                                                                                                        | `src/adapters/agent/build-agent-runner.ts`     |
 | `SHIPWRIGHT_SANDBOX_MEMORY`, `SHIPWRIGHT_SANDBOX_PIDS` | `2g`, `256` | Container memory ceiling and max PID count for `docker`/`podman` sandboxes.                                                                                                                                           | `src/adapters/agent/build-agent-runner.ts`     |

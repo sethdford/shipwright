@@ -45,7 +45,7 @@ Design: [ADR-0039](https://github.com/sethdford/shipwright/blob/main/docs/adr/00
 
 <Aside type="note">
 `prove lean`, `binary`, `tcb`, `dual-kernel` and `guard sandbox` build code from `native/` and
-`lean/`, so run them from the root of a Shipwright source checkout. `prove tcb` is sensitive to the
+`lean/`. Since v15.0.1 they work from any folder. `prove tcb` is sensitive to the
 compiler: with Rust 1.97 the binary audit can flag one byte pattern as a raw system call and refuse
 to run.
 </Aside>

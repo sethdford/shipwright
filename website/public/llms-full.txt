@@ -4,7 +4,7 @@
 # Compare
 URL: https://sethdford.github.io/shipwright/compare/
 
-Shipwright is self-hosted, verification-first, and fails closed. Vendor-hosted agent services run on vendor infrastructure. This page compares the two categories with repository file sources for every Shipwright capability, checked against `main` on 2026-12-19 (v7.0.0). The machine-level verification row was added for v15.0.0 on 2026-12-21. Where a vendor-hosted service is stronger, the vendor cell says so.
+Shipwright is self-hosted, verification-first, and fails closed. Vendor-hosted agent services run on vendor infrastructure. This page compares the two categories with repository file sources for every Shipwright capability, checked against `main` on 2026-12-19 (v7.0.0). The machine-level verification row was added for v15.0.1 on 2026-12-21. Where a vendor-hosted service is stronger, the vendor cell says so.
 
 <div className="compare-table">
 
@@ -43,7 +43,7 @@ URL: https://sethdford.github.io/shipwright/faq/
 
 ### What is Shipwright?
 
-Shipwright is a self-hosted software factory built in TypeScript on Bun. The current version is v15.0.0, with 127 CLI commands. It takes a GitHub issue through planning, building, testing and review with coding agents, then opens a pull request with a record of what was checked. It also ships verification tools you can run on their own, from Z3 proofs of specs to audits of compiled binaries. See [What v10 to v15 Added](/shipwright/guides/v10-v15-verified-autonomy/).
+Shipwright is a self-hosted software factory built in TypeScript on Bun. The current version is v15.0.1, with 127 CLI commands. It takes a GitHub issue through planning, building, testing and review with coding agents, then opens a pull request with a record of what was checked. It also ships verification tools you can run on their own, from Z3 proofs of specs to audits of compiled binaries. See [What v10 to v15 Added](/shipwright/guides/v10-v15-verified-autonomy/).
 
 ### What does Shipwright do that bare coding agents don't?
 
@@ -59,7 +59,7 @@ Shipwright wraps coding agents in deterministic, fail-closed factory infrastruct
 
 ### Can I prove Shipwright works locally without an API key?
 
-Yes. `shipwright demo` runs 28 checks with no API key. With Bun and Z3 installed, 22 of them should pass anywhere. The other six test the v14 machine-level tools and also need a source checkout with Rust and Lean 4, on Linux. A missing tool shows as a failed check, and the demo then ends with "VERIFICATION FAILED".
+Yes. `shipwright demo` runs 28 checks with no API key. With Bun and Z3 installed, 22 of them should pass anywhere. The other six test the v14 machine-level tools and also need Rust and Lean 4, on Linux. A missing tool shows as a failed check, and the demo then ends with "VERIFICATION FAILED".
 
 ### Is Shipwright free?
 
@@ -2592,7 +2592,7 @@ intake gate ─► router ─► … plan (+ repo model) … ─► build (+ gov
 | **merge**             | Squash-merge the PR, with an optional CI wait                                                                                                                                                                  |
 | **deploy**            | Deploy to staging or production (if configured)                                                                                                                                                                |
 | **validate**          | Post-deploy smoke tests and health URL checks                                                                                                                                                                  |
-| **monitor**           | Check canary telemetry when you provide it. With no telemetry file, v15.0.0 reports a healthy rollout without measuring one |
+| **monitor**           | Check canary telemetry when you provide it. With no telemetry file, v15.0.1 reports a healthy rollout without measuring one |
 
 ## Quick Start
 
@@ -3094,7 +3094,7 @@ Shipwright runs on **GitHub Issues**. Label an issue and the [daemon](/shipwrigh
 
 <Aside type="caution">
 The Linear and Jira sync was part of the bash scripts and was retired with them. The
-`shipwright linear` and `shipwright jira` commands no longer exist, and nothing in v15.0.0 calls
+`shipwright linear` and `shipwright jira` commands no longer exist, and nothing in v15.0.1 calls
 either service.
 </Aside>
 
@@ -3337,7 +3337,7 @@ Design: [ADR-0039](https://github.com/sethdford/shipwright/blob/main/docs/adr/00
 
 <Aside type="note">
 `prove lean`, `binary`, `tcb`, `dual-kernel` and `guard sandbox` build code from `native/` and
-`lean/`, so run them from the root of a Shipwright source checkout. `prove tcb` is sensitive to the
+`lean/`. Since v15.0.1 they work from any folder. `prove tcb` is sensitive to the
 compiler: with Rust 1.97 the binary audit can flag one byte pattern as a raw system call and refuse
 to run.
 </Aside>
@@ -3413,7 +3413,7 @@ Shipwright **v14.0 (`ADR-0039`)** and **v15.0 (`ADR-0040`)** drop formal verific
 
 <Aside type="caution" title="Before you rely on this">
 - These are commands you run yourself. The pipeline does not run them on your change.
-- Run them from the root of a source checkout, with Rust, Lean 4 and Z3, on Linux. If one is missing, the check fails.
+- They need Rust, Lean 4 and Z3, on Linux. If one is missing, the check fails. Since v15.0.1 they work from any folder.
 - The Lean theorems are about models of the core rules. Nothing yet links them to the TypeScript that runs.
 - `prove attest --verify` shows that a receipt was not altered. It does not show who made it, because the public key travels inside the receipt.
 - With Rust 1.97, `prove tcb` can fail its binary audit, and `prove attest` and `shipwright demo` then fail too.
@@ -3457,7 +3457,7 @@ shipwright prove attest --verify ~/.shipwright/v15-machine-receipt.json --json
 
 ## Live Runtime Sandboxing
 
-This setting wraps agent calls in the `seccomp-bpf` sandbox. In v15.0.0 it does not affect `shipwright pipeline` or `shipwright loop`, which start agents without the wrapper. For unattended runs, use a container or virtual machine.
+This setting wraps agent calls in the `seccomp-bpf` sandbox. In v15.0.1 it does not affect `shipwright pipeline` or `shipwright loop`, which start agents without the wrapper. For unattended runs, use a container or virtual machine.
 
 ```bash
 export SHIPWRIGHT_SANDBOX_BACKEND=seccomp
@@ -3769,7 +3769,7 @@ URL: https://sethdford.github.io/shipwright/guides/verification/
 
 import { Aside, Steps } from "@astrojs/starlight/components";
 
-<Aside type="caution" title="What the pipeline does with this in v15.0.0">
+<Aside type="caution" title="What the pipeline does with this in v15.0.1">
 This guide describes the design. Since the pipeline moved to TypeScript in v7.0:
 
 - It does not write, lock or run acceptance tests. `shipwright acceptance` works on its own.
@@ -3982,7 +3982,7 @@ import { Card, CardGrid, Tabs, TabItem } from "@astrojs/starlight/components";
 
 ---
 
-## By the Numbers (v15.0.0)
+## By the Numbers (v15.0.1)
 
 <div class="stats-grid">
   <div class="stat">
@@ -4260,7 +4260,7 @@ Shipwright implements the complete **Code Factory** pattern — the control-plan
 <Tabs>
   <TabItem label="From source">
     ```bash
-    git clone --branch v15.0.0 https://github.com/sethdford/shipwright.git
+    git clone --branch v15.0.1 https://github.com/sethdford/shipwright.git
     cd shipwright
     bun install && bun run dashboard:build && bun link
     ```
@@ -4268,7 +4268,7 @@ Shipwright implements the complete **Code Factory** pattern — the control-plan
   <TabItem label="Bun (CLI only)">
     ```bash
     # No dashboard UI in this install
-    bun add -g github:sethdford/shipwright#v15.0.0
+    bun add -g github:sethdford/shipwright#v15.0.1
     ```
   </TabItem>
 </Tabs>
@@ -4299,7 +4299,7 @@ import { Tabs, TabItem, Steps } from "@astrojs/starlight/components";
 <Tabs>
   <TabItem label="From source">
     ```bash
-    git clone --branch v15.0.0 https://github.com/sethdford/shipwright.git
+    git clone --branch v15.0.1 https://github.com/sethdford/shipwright.git
     cd shipwright
     bun install && bun run dashboard:build && bun link
     ```
@@ -4307,7 +4307,7 @@ import { Tabs, TabItem, Steps } from "@astrojs/starlight/components";
   <TabItem label="Bun (CLI only)">
     ```bash
     # No dashboard UI in this install
-    bun add -g github:sethdford/shipwright#v15.0.0
+    bun add -g github:sethdford/shipwright#v15.0.1
     ```
   </TabItem>
 </Tabs>
@@ -4316,7 +4316,7 @@ Install from GitHub for now. The npm package `shipwright-cli` is still 3.3.0 and
 
 ## See It Work Without an API Key
 
-The demo runs 28 checks with no API key. With Bun and Z3 installed, 22 of them should pass anywhere. The other six test the v14 machine-level tools and also need a source checkout with Rust and Lean 4, on Linux. A missing tool shows as a failed check, and the demo then ends with "VERIFICATION FAILED".:
+The demo runs 28 checks with no API key. With Bun and Z3 installed, 22 of them should pass anywhere. The other six test the v14 machine-level tools and also need Rust and Lean 4, on Linux. A missing tool shows as a failed check, and the demo then ends with "VERIFICATION FAILED".:
 
 ```bash
 shipwright demo
@@ -4366,7 +4366,7 @@ shipwright demo
 - **[v6.0 Safeguards, Twins & BOED](/shipwright/guides/v6-safeguards/)** — RefineAct, BFT-SpecGuard, DecisionDiff, Claim DAG & chaos twins
 - **[Delivery Pipeline](/shipwright/guides/pipeline/)** — Customize stages and templates
 - **[CLI Reference](/shipwright/reference/cli/)** — Browse the CLI (127 commands)
-- **[Upgrading](/shipwright/upgrading/)** — Upgrade from an earlier version to v15.0.0
+- **[Upgrading](/shipwright/upgrading/)** — Upgrade from an earlier version to v15.0.1
 
 ---
 # Advanced Features
@@ -5407,7 +5407,7 @@ All **127 CLI commands** are written in TypeScript (`src/cli/commands/`). For th
 | `shipwright agent-card [--url ORIGIN]` | Emits the Linux Foundation A2A `1.0.0` Agent Card with `rpcEndpoint` and capabilities | [A2A v1.0 & Model ROI](/shipwright/guides/a2a-protocol/) |
 | `shipwright model-route [--stage S] [--builder-family F] [--json]` | Multi-provider ROI stage router (Anthropic, OpenAI, Google Gemini, local vLLM/Ollama) and decorrelated cross-family reviewer selector | [A2A v1.0 & Model ROI](/shipwright/guides/a2a-protocol/) |
 | `shipwright capabilities [--domain <ctx>] [--mcp] [--json]` | Machine-readable 11-context DDD capability catalog (66 normalized `<domain> <verb>` entries & side-effect classes) | [A2A v1.0 & Model ROI](/shipwright/guides/a2a-protocol/) |
-| `shipwright mcp-server [--describe]` | Native JSON-RPC 2.0 MCP server (`2025-03-26`, v15.0.0) exposing **21 single-purpose DDD tools** bound 1-to-1 to `shipwright capabilities` | [A2A v1.0 & Model ROI](/shipwright/guides/a2a-protocol/) |
+| `shipwright mcp-server [--describe]` | Native JSON-RPC 2.0 MCP server (`2025-03-26`, v15.0.1) exposing **21 single-purpose DDD tools** bound 1-to-1 to `shipwright capabilities` | [A2A v1.0 & Model ROI](/shipwright/guides/a2a-protocol/) |
 | `shipwright gates check \| status` / `shipwright breaker status` | Fail-closed autonomy safety gates and failure-window circuit breaker (ADR-0007) | [Trust Boundary](/shipwright/guides/trust-boundary/) |
 | `shipwright steward` / `shipwright proof` / `shipwright env` | PR CI steward, run-the-app proof engine (ADR-0019), and isolated environment manager | [Proof Engine](/shipwright/guides/proof/) |
 
@@ -5970,7 +5970,7 @@ The TypeScript pipeline uses `SHIPWRIGHT_ROUTE_MODE` (`shadow` or `apply`) in pl
 | `SHIPWRIGHT_STATE_DIR`           | `~/.shipwright`                                                  | absolute path                |                                   | State directory (`durability.db`, `events.jsonl`, `mgm-archive.json`, audit logs)              |
 | `SHIPWRIGHT_MODE`                | `m1`                                                             | `m1`, `m2`, `m3`             |                                   | Deployment mode: local SQLite (`m1`), server+dashboard (`m2`), shared PostgreSQL (`m3`)        |
 | `SHIPWRIGHT_DATABASE_URL`        | unset                                                            | `postgres://...`             |                                   | PostgreSQL URL for M3 multi-machine durability (`FOR UPDATE SKIP LOCKED` + `FenceToken`)       |
-| `SHIPWRIGHT_SANDBOX_BACKEND`     | unset                                                            | `docker`, `podman`, `bwrap`  |                                   | Fail-closed ADR-0006 agent sandbox (`--read-only`, `--network=none`, `--cap-drop=ALL`). Not used by `shipwright pipeline` or `shipwright loop` in v15.0.0 |
+| `SHIPWRIGHT_SANDBOX_BACKEND`     | unset                                                            | `docker`, `podman`, `bwrap`  |                                   | Fail-closed ADR-0006 agent sandbox (`--read-only`, `--network=none`, `--cap-drop=ALL`). Not used by `shipwright pipeline` or `shipwright loop` in v15.0.1 |
 | `SHIPWRIGHT_SANDBOX_IMAGE`       | unset                                                            | OCI image ref                |                                   | Pre-warmed container image for `docker` or `podman` sandboxes                                  |
 | `SHIPWRIGHT_SANDBOX_RO_WORKSPACE`| unset                                                            | `0`, `1`                     |                                   | Mount workspace read-only inside the sandbox for verifiers and judges                          |
 | `SHIPWRIGHT_HOLDOUT_DIR`         | `<repo>/.claude/holdouts`                                        | path                         |                                   | Hidden holdout test directory verified outside agent visibility                                |
@@ -6662,14 +6662,14 @@ v11.1 deleted the last of the legacy command scripts, such as `scripts/sw-pipeli
 | Commands | Needs |
 | --- | --- |
 | `prove bitvec`, `spec probe`, `canary dro` | `z3` |
-| `prove dual-kernel` | Rust, run from the root of a source checkout |
-| `prove binary`, `prove tcb`, `guard sandbox` | Rust and Linux, run from the root of a source checkout |
-| `prove lean` | Lean 4, run from the root of a source checkout |
-| `prove attest`, `prove dual-kernel --lean4-bridge` | Rust, Lean 4 and Linux, run from the root of a source checkout |
+| `prove dual-kernel` | Rust |
+| `prove binary`, `prove tcb`, `guard sandbox` | Rust and Linux |
+| `prove lean` | Lean 4 |
+| `prove attest`, `prove dual-kernel --lean4-bridge` | Rust, Lean 4 and Linux |
 
-`shipwright demo` runs 28 checks with no API key. With Bun and Z3 installed, 22 of them should pass anywhere. The other six test the v14 machine-level tools and also need a source checkout with Rust and Lean 4, on Linux. A missing tool shows as a failed check, and the demo then ends with "VERIFICATION FAILED".
+`shipwright demo` runs 28 checks with no API key. With Bun and Z3 installed, 22 of them should pass anywhere. The other six test the v14 machine-level tools and also need Rust and Lean 4, on Linux. A missing tool shows as a failed check, and the demo then ends with "VERIFICATION FAILED".
 
-If you built the Rust tools in an older checkout, delete `native/*/target` after upgrading. Shipwright reuses an existing binary, so an old one makes new options such as `guard sandbox --hermetic` fail.
+After each upgrade, delete `~/.shipwright/native-target`, and `native/*/target` in a source checkout. Shipwright reuses Rust tools it has already built, so old ones can make new options such as `guard sandbox --hermetic` fail.
 
 See the [v10 to v15 guide](/shipwright/guides/v10-v15-verified-autonomy/) for what each release added.
 
@@ -6726,11 +6726,11 @@ Shipwright 6.0 completed the **100/100 TypeScript-on-Bun DDD architecture** (`0`
 
 ```bash
 # Source checkout: everything, including the dashboard
-git fetch --tags && git checkout v15.0.0
+git fetch --tags && git checkout v15.0.1
 bun install && bun run dashboard:build && bun link
 
 # Or the CLI only (no dashboard bundle)
-bun add -g github:sethdford/shipwright#v15.0.0
+bun add -g github:sethdford/shipwright#v15.0.1
 
 # Verify
 shipwright --version

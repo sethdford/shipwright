@@ -9,7 +9,7 @@ Shipwright **v14.0 (`ADR-0039`)** and **v15.0 (`ADR-0040`)** drop formal verific
 
 <Aside type="caution" title="Before you rely on this">
 - These are commands you run yourself. The pipeline does not run them on your change.
-- Run them from the root of a source checkout, with Rust, Lean 4 and Z3, on Linux. If one is missing, the check fails.
+- They need Rust, Lean 4 and Z3, on Linux. If one is missing, the check fails. Since v15.0.1 they work from any folder.
 - The Lean theorems are about models of the core rules. Nothing yet links them to the TypeScript that runs.
 - `prove attest --verify` shows that a receipt was not altered. It does not show who made it, because the public key travels inside the receipt.
 - With Rust 1.97, `prove tcb` can fail its binary audit, and `prove attest` and `shipwright demo` then fail too.
@@ -53,7 +53,7 @@ shipwright prove attest --verify ~/.shipwright/v15-machine-receipt.json --json
 
 ## Live Runtime Sandboxing
 
-This setting wraps agent calls in the `seccomp-bpf` sandbox. In v15.0.0 it does not affect `shipwright pipeline` or `shipwright loop`, which start agents without the wrapper. For unattended runs, use a container or virtual machine.
+This setting wraps agent calls in the `seccomp-bpf` sandbox. In v15.0.1 it does not affect `shipwright pipeline` or `shipwright loop`, which start agents without the wrapper. For unattended runs, use a container or virtual machine.
 
 ```bash
 export SHIPWRIGHT_SANDBOX_BACKEND=seccomp
