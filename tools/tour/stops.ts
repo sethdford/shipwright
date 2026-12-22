@@ -125,7 +125,7 @@ const MACHINE: readonly Stop[] = [
   { argv: "session tour --dry-run --no-launch", code: 1, says: /Not inside a tmux session/ },
   { argv: "webhook status", says: /NOT running/ },
   { argv: "tracker status", says: /Provider: none/ },
-  { argv: "a2a discover http://127.0.0.1:1 --allow-loopback", code: 1, says: /ECONNREFUSED/ },
+  { argv: "a2a discover http://127.0.0.1:1 --allow-loopback", code: 1, says: /Unable to connect/ },
   { argv: "capabilities", says: /\[delivery\]/ },
 ];
 

@@ -24,9 +24,21 @@ function canRun(stop: Stop): boolean {
   return false;
 }
 
+const SLOW_MS = 15_000;
+
+/** A command that takes long is named as it happens: a stopped CI job shows where it was. */
+async function type(world: TourWorld, argv: readonly string[]): Promise<Answer> {
+  const slow = setTimeout(() => console.log(`… ${argv.join(" ")} takes long`), SLOW_MS);
+  try {
+    return await world.run(...argv);
+  } finally {
+    clearTimeout(slow);
+  }
+}
+
 async function visit(stop: Stop, world: TourWorld, problems: Problems): Promise<void> {
   const typed = words(stop).join(" ");
-  const answer = await world.run(...words(stop));
+  const answer = await type(world, words(stop));
   const code = stop.code ?? 0;
   if (answer.code !== code) {
     problems.push(`${typed}: exit code ${answer.code}, expected ${code}\n${shown(answer)}`);
@@ -40,11 +52,11 @@ const FAILS_CLOSED = new Set(["paused"]);
 
 /** Every command explains itself, and refuses an option that it does not have. */
 async function manners(name: string, world: TourWorld, problems: Problems): Promise<void> {
-  const help = await world.run(name, "--help");
+  const help = await type(world, [name, "--help"]);
   if (help.code !== 0 || !shown(help).includes(name)) {
     problems.push(`${name} --help: exit code ${help.code}\n${shown(help)}`);
   }
-  const bad = await world.run(name, "--no-such-option");
+  const bad = await type(world, [name, "--no-such-option"]);
   const refused = bad.code !== 0 || FAILS_CLOSED.has(name);
   if (!refused || bad.code === STOPPED || !shown(bad)) {
     problems.push(`${name} --no-such-option: not refused, exit code ${bad.code}\n${shown(bad)}`);
