@@ -10,7 +10,13 @@ import {
 import { renderLoopStateMarkdown } from "../domain/loop-state";
 import { renderLoopUsage } from "../domain/stage-usage";
 import type { LoopPorts } from "../loop-ports";
-import { acceptAlreadyDone, commitCompletedWork, refuseDoneWithoutChange } from "./loop-completion";
+import {
+  acceptAlreadyDone,
+  commitCompletedWork,
+  endOnAccountRefusal,
+  explainGateRefusal,
+  refuseDoneWithoutChange,
+} from "./loop-completion";
 import {
   buildIterationInput,
   checkLoopSignals,
@@ -126,14 +132,6 @@ function advanceMetrics(
   };
 }
 
-/** Says why a LOOP_COMPLETE with green tests was refused, in the log and in the next prompt. */
-function explainGateRefusal(state: LoopRunState, iter: IterationResult, ctx: LoopContext): void {
-  if (state.qualityGatePassed) return;
-  const why = iter.secretLeaks.join("; ");
-  ctx.emit(`  ✗ LOOP_COMPLETE refused by the quality gate: ${why}`);
-  ctx.stucknessHint = `Your LOOP_COMPLETE was refused: the diff since the loop started trips the quality gate (${why}). Remove what it flags, keep the tests green, then emit LOOP_COMPLETE again.`;
-}
-
 /** Decides on a LOOP_COMPLETE whose tests pass: refused, sent back by the critic, or committed. */
 async function judgeCompletion(
   state: LoopRunState,
@@ -223,7 +221,9 @@ async function runIterationCycle(state: LoopRunState, ctx: LoopContext): Promise
     iterInput,
     ctx.ports,
   );
-  return iterRes.ok ? finishIteration(state, iterRes.value, ctx) : { ...state, status: "failed" };
+  if (!iterRes.ok) return { ...state, status: "failed" };
+  const refused = endOnAccountRefusal(state, iterRes.value, ctx);
+  return refused ?? finishIteration(state, iterRes.value, ctx);
 }
 
 async function driveLoop(initial: LoopRunState, ctx: LoopContext): Promise<LoopRunState> {

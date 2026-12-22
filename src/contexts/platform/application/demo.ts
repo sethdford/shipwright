@@ -98,7 +98,7 @@ function parseJsonSafe(raw: string): Record<string, unknown> {
 
 async function stageZ3Prove(ws: WorkspaceStore): Promise<DemoStageResult> {
   return timedStage("z3", "Live Z3 SMT Formal Prover (6/6 incl. PCC-001)", async () => {
-    const argv = await resolveCliArgv(ws, ["prove", "--all", "--json"]);
+    const argv = await resolveCliArgv(ws, ["prove", "--json"]);
     const res = await ws.run(argv, { timeoutMs: 25_000 });
     const data = parseJsonSafe(res.stdout);
     const proved = Number(data.proved ?? 0);

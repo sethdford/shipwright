@@ -13,7 +13,7 @@ import type {
 } from "../../shared/kernel/ports";
 import { err, ok, type Result } from "../../shared/kernel/result";
 import { runOrFail } from "../process/run-or-fail";
-import { failure, ZERO_USAGE } from "./agent-failure";
+import { classifyText, failure, ZERO_USAGE } from "./agent-failure";
 import { gitIdentityEnv } from "./agent-git-identity";
 import {
   AGENT_DENIED_TOOLS,
@@ -196,16 +196,18 @@ export class CliAgentRunner implements AgentRunner {
       durationMs: 0,
     };
     const sessionId = extracted.sessionId ?? "";
-    if (out.exitCode !== 0 && !out.stdout.trim()) {
+    if (record?.subtype && !isCleanSuccess(record)) {
+      return err(failure({ result: record }, usage, false, false));
+    }
+    if (out.exitCode !== 0) {
+      const said = out.stdout.trim() ? extracted.text : out.stderr.trim();
+      const message = said || `claude exited with ${out.exitCode}`;
       return err({
-        kind: "execution",
-        message: (out.stderr || `claude exited with ${out.exitCode}`).trim(),
+        kind: classifyText(message),
+        message,
         usage,
         ...(sessionId ? { sessionId } : {}),
       });
-    }
-    if (record?.subtype && !isCleanSuccess(record)) {
-      return err(failure({ result: record }, usage, false, false));
     }
     const { denied } = extracted;
     const more = denied?.length ? { denied } : {};

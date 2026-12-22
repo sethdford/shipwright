@@ -1,6 +1,7 @@
 import type { ObservabilityPorts } from "../../contexts/observability";
 import { resolvePaths } from "../paths";
 import { BunProcessRunner } from "../process/bun-process-runner";
+import { RunHistoryReader } from "../state/run-history-reader";
 import { FsActivityStore } from "./fs-activity-store";
 import { FsDoraStore } from "./fs-dora-store";
 import { FsLogsStore } from "./fs-logs-store";
@@ -17,14 +18,15 @@ export function buildObservabilityPorts(
 ): ObservabilityPorts {
   const { home, stateDir } = resolvePaths(env);
   const runner = new BunProcessRunner();
+  const history = new RunHistoryReader(home, stateDir, env.EVENTS_FILE);
   return {
     activity: new FsActivityStore(home, stateDir),
     dora: new FsDoraStore(home, stateDir),
     logs: new FsLogsStore(runner, home),
     ps: new TmuxPsStore(runner),
-    status: new FsStatusReader(runner, home),
-    vitals: new FsVitalsStore(runner, home, repoDir, env.PIPELINE_STATE),
-    trace: new FsTraceStore(runner, home, env),
-    otel: new FsOtelStore(runner, home, env),
+    status: new FsStatusReader(runner, home, history),
+    vitals: new FsVitalsStore(runner, home, repoDir, env.PIPELINE_STATE, undefined, history),
+    trace: new FsTraceStore(runner, history, env),
+    otel: new FsOtelStore(runner, history, env),
   };
 }

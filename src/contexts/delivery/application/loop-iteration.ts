@@ -1,5 +1,5 @@
 import type { FenceToken } from "../../../shared/kernel/durability";
-import type { AdapterError, AgentUsage } from "../../../shared/kernel/ports";
+import type { AdapterError, AgentFailureKind, AgentUsage } from "../../../shared/kernel/ports";
 import { ok, type Result } from "../../../shared/kernel/result";
 import type { LoopOptions } from "../domain/loop-args";
 import { hasCompletionSignal, type LoopRunState } from "../domain/loop-convergence";
@@ -10,6 +10,7 @@ import {
   evaluateTestGateDiff,
   type TestGateDiffVerdict,
 } from "../domain/loop-state";
+import { stoppedAtLimit } from "../domain/stage-usage";
 import type { LoopPorts } from "../loop-ports";
 import { BUILDER_TOOLS } from "./prompts";
 
@@ -127,6 +128,7 @@ export interface IterationResult {
   readonly secretLeaks: readonly string[];
   readonly sessionId?: string;
   readonly denied?: readonly string[];
+  readonly agentFailure?: AgentFailureKind;
 }
 
 async function journalIteration(
@@ -208,13 +210,7 @@ async function invokeLoopAgent(
   prompt: string,
   input: LoopIterationInput,
   ports: LoopPorts,
-): Promise<{
-  readonly outputText: string;
-  readonly usage: AgentUsage;
-  readonly exitCode: number;
-  readonly sessionId?: string;
-  readonly denied?: readonly string[];
-}> {
+): Promise<Omit<IterationResult, "completedSignal" | "secretLeaks">> {
   const task = await ports.agent.runTask({
     prompt,
     data: state.goal,
@@ -231,7 +227,8 @@ async function invokeLoopAgent(
   return {
     outputText: task.ok ? task.value.summary : task.error.message,
     usage: task.ok ? task.value.usage : task.error.usage,
-    exitCode: task.ok ? 0 : 1,
+    exitCode: task.ok || stoppedAtLimit(task.error.kind) ? 0 : 1,
+    ...(task.ok ? {} : { agentFailure: task.error.kind }),
     ...(sessionId ? { sessionId } : {}),
     ...(task.ok && task.value.denied ? { denied: task.value.denied } : {}),
   };

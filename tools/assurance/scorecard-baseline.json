@@ -105,7 +105,7 @@
   },
   "daemon": {
     "coveragePct": 94.7,
-    "findings": 4
+    "findings": 3
   },
   "dashboard": {
     "coveragePct": 83,
@@ -281,11 +281,11 @@
   },
   "loop": {
     "coveragePct": 94.3,
-    "findings": 1
+    "findings": 0
   },
   "mcp-server": {
     "coveragePct": 95.1,
-    "findings": 7
+    "findings": 4
   },
   "memory": {
     "coveragePct": 86.9,
@@ -481,7 +481,7 @@
   },
   "spec": {
     "coveragePct": 77.3,
-    "findings": 5
+    "findings": 2
   },
   "spec-check": {
     "coveragePct": 95.1,
@@ -537,7 +537,7 @@
   },
   "src/adapters/observability": {
     "coveragePct": 67.2,
-    "findings": 1
+    "findings": 0
   },
   "src/adapters/orchestration": {
     "coveragePct": 33.5,
@@ -653,7 +653,7 @@
   },
   "status": {
     "coveragePct": 81.9,
-    "findings": 1
+    "findings": 0
   },
   "steward": {
     "coveragePct": 99,
@@ -681,7 +681,7 @@
   },
   "trace": {
     "coveragePct": 67.4,
-    "findings": 1
+    "findings": 0
   },
   "tracker": {
     "coveragePct": 56.9,

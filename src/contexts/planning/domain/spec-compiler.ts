@@ -6,30 +6,28 @@
  */
 
 import { byCodeUnit } from "../../../shared/kernel/order";
-import { trimChars } from "../../../shared/kernel/text";
 import {
   detectSymbolicContradictions,
   extractSymbolicConstraint,
   type SymbolicConstraint,
 } from "./spec-compiler-relational";
+import {
+  type CompareOp,
+  type NumericConstraint,
+  numbersOf,
+  type RequirementNumbers,
+} from "./spec-numbers";
+
+export { extractNumericConstraint } from "./spec-numbers";
 
 export type RequirementCategory =
   "numeric_bound" | "security_invariant" | "slo_budget" | "state_transition" | "behavioral";
 
-export type CompareOp = ">=" | "<=" | ">" | "<" | "=" | "!=";
-
-export interface NumericConstraint {
-  readonly variable: string;
-  readonly op: CompareOp;
-  readonly value: number;
-}
-
-export interface RequirementAtom {
+export interface RequirementAtom extends RequirementNumbers {
   readonly id: string;
   readonly line: number;
   readonly text: string;
   readonly category: RequirementCategory;
-  readonly constraint?: NumericConstraint;
   readonly symbolic?: SymbolicConstraint;
 }
 
@@ -66,65 +64,6 @@ function fnv1aHex(input: string): string {
   return h.toString(16).padStart(8, "0");
 }
 
-function normalizeVarName(raw: string): string {
-  const clean = trimChars(raw.toLowerCase().replace(/[^a-z0-9_]+/g, "_"), "_");
-  return /^[a-z]/.test(clean) ? clean : `v_${clean || "x"}`;
-}
-
-const COPULA = "(?:(?:must|should|shall|may|will)\\s+)?(?:be\\s+|is\\s+)?";
-
-const PHRASE_PATTERNS: ReadonlyArray<{ readonly re: RegExp; readonly op: CompareOp }> = [
-  {
-    re: new RegExp(
-      `\\b([a-z][a-z0-9_-]{1,30})\\s+${COPULA}(?:>=|at least|minimum(?: of)?|no less than)\\s*(-?\\d+)`,
-      "i",
-    ),
-    op: ">=",
-  },
-  {
-    re: new RegExp(
-      `\\b([a-z][a-z0-9_-]{1,30})\\s+${COPULA}(?:<=|at most|maximum(?: of)?|no more than|under or equal)\\s*(-?\\d+)`,
-      "i",
-    ),
-    op: "<=",
-  },
-  {
-    re: new RegExp(
-      `\\b([a-z][a-z0-9_-]{1,30})\\s+${COPULA}(?:>|greater than|more than|exceeds|above)\\s*(-?\\d+)`,
-      "i",
-    ),
-    op: ">",
-  },
-  {
-    re: new RegExp(
-      `\\b([a-z][a-z0-9_-]{1,30})\\s+${COPULA}(?:<|less than|below|under)\\s*(-?\\d+)`,
-      "i",
-    ),
-    op: "<",
-  },
-  {
-    re: /\b([a-z][a-z0-9_-]{1,30})\s*(?:===?|equals?|must be|is)\s*(-?\d+)/i,
-    op: "=",
-  },
-  {
-    re: /\b([a-z][a-z0-9_-]{1,30})\s*(?:!==?|must not be|cannot be)\s*(-?\d+)/i,
-    op: "!=",
-  },
-];
-
-export function extractNumericConstraint(line: string): NumericConstraint | undefined {
-  for (const { re, op } of PHRASE_PATTERNS) {
-    const m = re.exec(line);
-    if (m?.[1] && m[2]) {
-      const value = Number.parseInt(m[2], 10);
-      if (Number.isFinite(value)) {
-        return { variable: normalizeVarName(m[1]), op, value };
-      }
-    }
-  }
-  return undefined;
-}
-
 function classifyRequirement(text: string, hasConstraint: boolean): RequirementCategory {
   if (
     /\b(?:auth|token|secret|hmac|cve|encrypt|permission|rbac|sanitiz|inject|csrf|xss)\b/i.test(text)
@@ -153,6 +92,7 @@ function buildSmt2Program(reqs: readonly RequirementAtom[], vars: readonly strin
   ];
   for (const v of vars) lines.push(`(declare-const ${v} Int)`);
   for (const req of reqs) {
+    if (req.conditional) continue;
     const expr = req.constraint ? toSmtExpr(req.constraint) : req.symbolic?.smtExpr;
     if (!expr) continue;
     lines.push(`(assert (! ${expr} :named ${req.id}))`);
@@ -168,7 +108,9 @@ function findMissingBoundaries(
 ): string[] {
   const questions: string[] = [];
   for (const v of vars) {
-    const ops = reqs.filter((r) => r.constraint?.variable === v).map((r) => r.constraint?.op);
+    const ops = reqs
+      .filter((r) => !r.conditional && r.constraint?.variable === v)
+      .map((r) => r.constraint?.op);
     const hasLower = ops.some((o) => o === ">=" || o === ">" || o === "=");
     const hasUpper = ops.some((o) => o === "<=" || o === "<" || o === "=");
     if (hasUpper && !hasLower) {
@@ -190,34 +132,34 @@ function findMissingBoundaries(
   return questions;
 }
 
+const MODAL = /\b(?:must|shall|never|always|cannot|at least|at most|require)\b/i;
+const BULLET = /^(?:[-*+]|\d+\.)\s+/;
+
+/** The text of a line that states a requirement: a list item, or a sentence with "must" or alike. */
+function requirementText(line: string): string | undefined {
+  const trimmed = line.trim();
+  if (trimmed.startsWith("#") || trimmed.startsWith("```")) return undefined;
+  if (!BULLET.test(trimmed) && !MODAL.test(trimmed)) return undefined;
+  const text = trimmed.replace(BULLET, "").trim();
+  return text.length < 4 ? undefined : text;
+}
+
+function requirementAtom(text: string, line: number, index: number): RequirementAtom {
+  const numbers = numbersOf(text);
+  const symbolic = numbers.constraint ? undefined : extractSymbolicConstraint(text);
+  const category =
+    symbolic?.kind === "state_transition"
+      ? "state_transition"
+      : classifyRequirement(text, Boolean(numbers.constraint || symbolic));
+  const id = `REQ-${String(index).padStart(3, "0")}`;
+  return { id, line, text, category, ...numbers, ...(symbolic ? { symbolic } : {}) };
+}
+
 function parseRequirementAtoms(markdown: string): RequirementAtom[] {
-  const rawLines = markdown.split(/\r?\n/);
   const reqs: RequirementAtom[] = [];
-  let idx = 0;
-  for (let i = 0; i < rawLines.length; i++) {
-    const trimmed = (rawLines[i] ?? "").trim();
-    if (!trimmed || trimmed.startsWith("#") || trimmed.startsWith("```")) continue;
-    const isBullet = /^[-*+]\s+/.test(trimmed) || /^\d+\.\s+/.test(trimmed);
-    const hasModal = /\b(?:must|shall|never|always|cannot|at least|at most|require)\b/i.test(
-      trimmed,
-    );
-    if (!isBullet && !hasModal) continue;
-    const text = trimmed.replace(/^(?:[-*+]|\d+\.)\s+/, "").trim();
-    if (text.length < 4) continue;
-    const constraint = extractNumericConstraint(text);
-    const symbolic = constraint ? undefined : extractSymbolicConstraint(text);
-    const cat =
-      symbolic?.kind === "state_transition"
-        ? "state_transition"
-        : classifyRequirement(text, Boolean(constraint || symbolic));
-    reqs.push({
-      id: `REQ-${String(++idx).padStart(3, "0")}`,
-      line: i + 1,
-      text,
-      category: cat,
-      ...(constraint ? { constraint } : {}),
-      ...(symbolic ? { symbolic } : {}),
-    });
+  for (const [i, line] of markdown.split(/\r?\n/).entries()) {
+    const text = requirementText(line);
+    if (text) reqs.push(requirementAtom(text, i + 1, reqs.length + 1));
   }
   return reqs;
 }
@@ -260,32 +202,29 @@ export function parseZ3SpecOutput(stdout: string): {
   return { satisfiable: false, contradictingReqIds: [...new Set(matches)] };
 }
 
+/** The smallest and the largest whole number that one comparison allows. */
+function rangeOf({ op, value }: NumericConstraint): readonly [number, number] {
+  const ranges: Readonly<Record<CompareOp, readonly [number, number]>> = {
+    ">=": [value, Number.POSITIVE_INFINITY],
+    ">": [value + 1, Number.POSITIVE_INFINITY],
+    "<=": [Number.NEGATIVE_INFINITY, value],
+    "<": [Number.NEGATIVE_INFINITY, value - 1],
+    "=": [value, value],
+    "!=": [Number.NEGATIVE_INFINITY, Number.POSITIVE_INFINITY],
+  };
+  return ranges[op];
+}
+
 /** Pure static contradiction fallback when Z3 binary is unavailable. */
 export function detectStaticContradictions(reqs: readonly RequirementAtom[]): readonly string[] {
   const bad: string[] = [...detectSymbolicContradictions(reqs)];
-  const byVar = new Map<string, RequirementAtom[]>();
-  for (const r of reqs) {
-    if (!r.constraint) continue;
-    const list = byVar.get(r.constraint.variable) ?? [];
-    list.push(r);
-    byVar.set(r.constraint.variable, list);
-  }
-  for (const list of byVar.values()) {
-    let minVal = Number.NEGATIVE_INFINITY;
-    let maxVal = Number.POSITIVE_INFINITY;
-    for (const r of list) {
-      const c = r.constraint;
-      if (!c) continue;
-      if (c.op === ">=") minVal = Math.max(minVal, c.value);
-      if (c.op === ">") minVal = Math.max(minVal, c.value + 1);
-      if (c.op === "<=") maxVal = Math.min(maxVal, c.value);
-      if (c.op === "<") maxVal = Math.min(maxVal, c.value - 1);
-      if (c.op === "=") {
-        minVal = Math.max(minVal, c.value);
-        maxVal = Math.min(maxVal, c.value);
-      }
-    }
-    if (minVal > maxVal) bad.push(...list.map((r) => r.id));
+  const always = reqs.filter((r) => !r.conditional && r.constraint);
+  for (const variable of new Set(always.map((r) => r.constraint?.variable))) {
+    const about = always.filter((r) => r.constraint?.variable === variable);
+    const ranges = about.flatMap((r) => (r.constraint ? [rangeOf(r.constraint)] : []));
+    const min = Math.max(...ranges.map(([low]) => low));
+    const max = Math.min(...ranges.map(([, high]) => high));
+    if (min > max) bad.push(...about.map((r) => r.id));
   }
   return [...new Set(bad)];
 }

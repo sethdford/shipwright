@@ -81,7 +81,7 @@ export const issueFor = (feature: Feature) => ({
 });
 export { FEATURES };
 
-function testFile(f: Feature, folder: string, title = f.name): string {
+export function testFile(f: Feature, folder: string, title = f.name): string {
   const checks = f.cases.map(([args, want]) => `  expect(it.${f.name}(${args})).toBe(${want});`);
   return [
     'import { expect, test } from "bun:test";',

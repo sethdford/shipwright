@@ -1,4 +1,6 @@
 import type { WorkspaceStore } from "../../../shared/kernel/ports";
+import type { RunEvent } from "../../../shared/kernel/run-history";
+import { summarizeRuns } from "../../../shared/kernel/run-summary";
 
 export interface FeedbackIO {
   out(line: string): void;
@@ -180,16 +182,34 @@ async function handleOutcomes(
   return 0;
 }
 
+interface MergeOutcome {
+  pr_number?: number;
+  merge_result?: string;
+  regression_detected?: boolean;
+}
+
+/** The pull requests that a pipeline merged and that nobody recorded an outcome for. */
+function mergedByRuns(
+  events: readonly RunEvent[],
+  recorded: readonly MergeOutcome[],
+): readonly MergeOutcome[] {
+  const known = new Set(recorded.map((row) => row.pr_number));
+  return summarizeRuns(events)
+    .filter((run) => run.merged && run.prUrl)
+    .map((run) => ({ pr_number: Number(run.prUrl?.split("/").at(-1)), merge_result: "success" }))
+    .filter((row) => !known.has(row.pr_number));
+}
+
 async function handleHealth(ws: WorkspaceStore, io: FeedbackIO): Promise<number> {
-  const raw = await ws.readText(mergeOutcomesPath(ws));
-  if (!raw?.trim()) {
+  const recorded = ((await ws.readText(mergeOutcomesPath(ws))) ?? "")
+    .split("\n")
+    .filter((line) => line.trim())
+    .map((line) => JSON.parse(line) as MergeOutcome);
+  const rows = [...recorded, ...mergedByRuns(await ws.runEvents(), recorded)];
+  if (rows.length === 0) {
     io.out("No merge outcomes recorded.");
     return 0;
   }
-  const rows = raw
-    .trim()
-    .split("\n")
-    .map((l) => JSON.parse(l) as { merge_result?: string; regression_detected?: boolean });
   const okCount = rows.filter((r) => r.merge_result === "success").length;
   const regCount = rows.filter((r) => r.regression_detected).length;
   const rate = rows.length > 0 ? Math.round((okCount / rows.length) * 100) : 0;

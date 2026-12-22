@@ -2,11 +2,13 @@ import { failProc } from "../../src/testing/github-twin/gh-runner-api";
 import { FEATURES, type Feature, goodEngineer, issueFor, roleOf } from "./engineer";
 import type { ModelCall, ModelTurn } from "./model-server";
 import {
+  deliveredWork,
   handedBack,
   nothingMerged,
   type Rule,
   shipped,
   shippedOrWaiting,
+  signInRefused,
   waitsForPerson,
 } from "./rules";
 import type { World, WorldOptions } from "./world";
@@ -25,6 +27,8 @@ export interface Scenario {
   readonly deadlineS: number;
   /** The open bug that makes it fail today: it runs only when it is named. */
   readonly openBug?: string;
+  /** Uses the real model and costs money: it runs only when it is named. */
+  readonly live?: boolean;
 }
 
 const named = (...names: string[]) => FEATURES.filter((f) => names.includes(f.name));
@@ -140,6 +144,16 @@ export const SCENARIOS: readonly Scenario[] = [
     deadlineS: 420,
   },
   {
+    name: "killed-before-approval",
+    shows: "a change that waits for a person still waits after its daemon was killed and replaced",
+    world: { respond: goodEngineer },
+    issues: named("multiply"),
+    expect: waitsForPerson,
+    over: noneInProgress,
+    crashWhen: building,
+    deadlineS: 420,
+  },
+  {
     name: "model-outage",
     shows: "the issue is merged although the model first answers with errors",
     world: { respond: brieflyDown(6, { status: 529 }) },
@@ -147,6 +161,15 @@ export const SCENARIOS: readonly Scenario[] = [
     expect: shipped,
     over: allSettled,
     deadlineS: 420,
+  },
+  {
+    name: "refused-sign-in",
+    shows: "a sign-in that the model refuses stops the run at once, and the issue says why",
+    world: { respond: () => ({ status: 401 }), daemon: { max_retries: 2 } },
+    issues: reaches,
+    expect: signInRefused,
+    over: allSettled,
+    deadlineS: 120,
   },
   {
     name: "github-outage",
@@ -175,6 +198,16 @@ export const SCENARIOS: readonly Scenario[] = [
     expect: waitsForPerson,
     over: mergeRefused,
     deadlineS: 240,
+  },
+  {
+    name: "real-model",
+    shows: "the real model builds two issues, and hidden tests that it never saw pass",
+    world: { dailyCapUsd: 10, daemon: { max_retries: 1 } },
+    issues: twoFeatures,
+    expect: deliveredWork,
+    over: noneInProgress,
+    deadlineS: 2400,
+    live: true,
   },
 ];
 

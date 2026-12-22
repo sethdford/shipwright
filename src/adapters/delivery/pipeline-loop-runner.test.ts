@@ -1,6 +1,7 @@
 import { afterEach, describe, expect, test } from "bun:test";
 import { chmodSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
+import { LOOP_ACCOUNT_REFUSED } from "../../contexts/delivery";
 import { createTestEnv, type TestEnv } from "../../testing/test-env";
 import { BunProcessRunner } from "../process/bun-process-runner";
 import { resolveLoopTimeoutMs, SubprocessPipelineLoopRunner } from "./pipeline-loop-runner";
@@ -85,6 +86,21 @@ describe("SubprocessPipelineLoopRunner", () => {
     });
     expect(Date.now() - started).toBeLessThan(10_000);
     expect(res.ok).toBe(true);
+  });
+
+  test("says that the account was refused, but not because the agent wrote so", async () => {
+    env = await createTestEnv();
+    const repoDir = join(env.root, "agent", "repo");
+    mkdirSync(repoDir, { recursive: true });
+    const failureOf = async (stdout: string) => {
+      const run = async () => ({ exitCode: 1, stdout, stderr: "", timedOut: false });
+      const runner = new SubprocessPipelineLoopRunner({ run }, { PATH: "/usr/bin" });
+      const request = { repoDir, goal: "g", testCmd: "", maxIterations: 3, model: "sonnet" };
+      const res = await runner.runBuildLoop({ ...request, local: true });
+      return res.ok ? "it did not fail" : res.error.agentFailure;
+    };
+    expect(await failureOf(`▸ Iteration 1/3\n${LOOP_ACCOUNT_REFUSED}\n`)).toBe("auth");
+    expect(await failureOf(`  Agent: ok — ${LOOP_ACCOUNT_REFUSED}\n`)).toBeUndefined();
   });
 
   test("reports what the loop spent, whether it succeeded, failed or was killed", async () => {
