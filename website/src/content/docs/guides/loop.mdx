@@ -72,6 +72,14 @@ shipwright loop "Build payment integration" \
   --definition-of-done dod.md
 ```
 
+## When the Loop Finishes
+
+A `LOOP_COMPLETE` from the agent is only a claim. The loop ends as complete when the tests pass, something in the repository has changed since the loop started, and the work is committed.
+
+- **Nothing changed:** the claim is refused and the agent is told to make the change. If the goal was already met, the agent ends the loop with `ALREADY_DONE: <evidence>`.
+- **The commit failed:** the loop ends as failed with exit code 1, and the work stays in the working tree.
+- **The lease was lost:** the loop renews its lease on the run every minute, however long an iteration takes. If the lease is lost anyway, for example after the machine slept, the loop ends as failed instead of complete.
+
 ## Definition of Done
 
 A DoD file is a markdown checklist that the agent must verify before declaring completion. This is the most effective way to prevent premature completion.

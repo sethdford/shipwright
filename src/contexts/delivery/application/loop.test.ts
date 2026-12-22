@@ -307,3 +307,114 @@ describe("runLoop (durable)", () => {
     expect(recorded.at(-1)).toBe("stalled");
   });
 });
+
+describe("what counts as complete", () => {
+  const args = ["Add widget", "--test-cmd", "bun test"];
+
+  /** A clock that moves only when something waits, and an agent whose turn takes `turnMs`. */
+  function slowAgentPorts(turnMs: number, canRenew: boolean) {
+    let clock = 1_700_000_000_000;
+    const sleep = async (ms: number): Promise<void> => {
+      clock += ms;
+      await Promise.resolve();
+    };
+    const real = createInMemoryDurability(() => clock);
+    let beats = 0;
+    const heartbeat: typeof real.queue.heartbeat = (fence, ms) =>
+      canRenew || beats++ === 0 ? real.queue.heartbeat(fence, ms) : real.queue.heartbeat(fence, 0);
+    const durability: Durability = {
+      ...real,
+      queue: {
+        enqueue: (...a) => real.queue.enqueue(...a),
+        claim: (...a) => real.queue.claim(...a),
+        complete: (...a) => real.queue.complete(...a),
+        outcome: (id) => real.queue.outcome(id),
+        heartbeat,
+      },
+    };
+    const base = makePorts({ responses: ["LOOP_COMPLETE"], durability });
+    const agent: AgentRunner = {
+      decide: base.ports.agent.decide,
+      runTask: async (task) => {
+        const end = clock + turnMs;
+        while (clock < end) await sleep(1000);
+        return base.ports.agent.runTask(task);
+      },
+    };
+    return { ...base, ports: { ...base.ports, agent, sleep, now: () => clock } };
+  }
+
+  test("an agent turn longer than the lease keeps it, commits and journals", async () => {
+    const { ports, commits, durability } = slowAgentPorts(20 * 60_000, true);
+    const res = await runLoop(mustParse(args), ports, () => {});
+    expect(res.ok && res.value.status).toBe("complete");
+    expect(commits).toHaveLength(1);
+    const events = await durability.journal.read(res.ok ? res.value.runId : "");
+    expect(events.ok && events.value.map((e) => e.type)).toContain("loop.completed");
+  });
+
+  test("a lost lease ends as failed, never as complete without a commit", async () => {
+    const { ports, commits } = slowAgentPorts(20 * 60_000, false);
+    const out: string[] = [];
+    const res = await runLoop(mustParse(args), ports, (l) => out.push(l));
+    expect(res.ok && res.value.status === "failed" && res.value.exitCode === 1).toBe(true);
+    expect(commits).toHaveLength(0);
+    expect(out.join("\n")).toContain("not committed (this run lost its lease");
+  });
+
+  test("a failed commit ends as failed", async () => {
+    const { ports } = makePorts({ responses: ["LOOP_COMPLETE"] });
+    const autoCommit = async () => err({ kind: "failed" as const, message: "no identity" });
+    const out: string[] = [];
+    const res = await runLoop(
+      mustParse(args),
+      { ...ports, git: { ...ports.git, autoCommit } },
+      (l) => out.push(l),
+    );
+    expect(res.ok && res.value.status).toBe("failed");
+    expect(out.join("\n")).toContain("not committed (no identity)");
+  });
+
+  test("LOOP_COMPLETE with nothing changed is refused until the breaker trips", async () => {
+    const { ports, commits } = makePorts({
+      responses: ["LOOP_COMPLETE"],
+      insertions: 0,
+      diffText: "",
+    });
+    const statusShort = async () => "?? .claude/loop-state.md";
+    const goals: string[] = [];
+    const agent: AgentRunner = {
+      decide: ports.agent.decide,
+      runTask: (task) => {
+        goals.push(JSON.stringify(task));
+        return ports.agent.runTask(task);
+      },
+    };
+    const res = await runLoop(
+      mustParse(args),
+      { ...ports, agent, git: { ...ports.git, statusShort } },
+      () => {},
+    );
+    expect(res.ok && res.value.status).toBe("circuit_breaker");
+    expect(res.ok && res.value.iterations).toBeLessThan(6);
+    expect(goals[1]).toContain("nothing in the repository has changed");
+    expect(commits).toHaveLength(0);
+  });
+
+  test("a new untracked file or a binary change counts as work", async () => {
+    for (const [diffText, status] of [
+      ["", "?? src/new.ts"],
+      ["Binary files a/x.png and b/x.png differ", "M x.png"],
+    ] as const) {
+      const { ports, commits } = makePorts({
+        responses: ["LOOP_COMPLETE"],
+        insertions: 0,
+        diffText,
+      });
+      const git = { ...ports.git, statusShort: async () => status };
+      const res = await runLoop(mustParse(args), { ...ports, git }, () => {});
+      expect(res.ok && res.value.status).toBe("complete");
+      expect(commits).toHaveLength(1);
+    }
+  });
+});
