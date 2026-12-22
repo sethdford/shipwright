@@ -69,9 +69,8 @@ export {
   buildHygieneReport,
   buildPlatformHygieneReport,
   countHardcodedFallbacks,
-  type HygieneReportPayload,
-  type HygieneScanCounts,
-  type PlatformHygienePayload,
+  type HygieneFindings,
+  inspect,
   renderHygieneHelp,
 } from "./domain/hygiene";
 export {
@@ -80,12 +79,13 @@ export {
   formatVersion,
   getCommitType,
   type ParsedCommit,
-  parseGitLogLines,
+  parseGitLog,
   parseVersion,
   recommendBump,
   renderChangelogMarkdown,
   type SemVer,
 } from "./domain/release-semver";
+export { type RepoFile, type SourceSurvey, surveySources } from "./domain/source-survey";
 export type {
   CacheEntry,
   EnvCache,

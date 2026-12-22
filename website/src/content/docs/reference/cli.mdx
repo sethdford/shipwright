@@ -34,12 +34,14 @@ Checks: tmux version, jq availability, overlay hooks, color configuration, orpha
 
 ### `shipwright upgrade`
 
-Check for and apply updates.
+Point the installed `shipwright` command at a checkout. Update the checkout itself with `git pull`.
 
 ```bash
-shipwright upgrade            # Check for updates
-shipwright upgrade --apply    # Pull latest and apply
+shipwright upgrade --repo-path ~/shipwright            # Compare, change nothing
+shipwright upgrade --repo-path ~/shipwright --apply    # Link the command to the checkout
 ```
+
+A `~/.tmux/tmux.conf` that you already have is never overwritten.
 
 ## Team Sessions
 

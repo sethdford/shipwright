@@ -14,6 +14,7 @@ import { createFakeDaemonPorts } from "../../testing/fake-daemon-ports";
 import { FakeProcessRunner } from "../../testing/fake-process-runner";
 import { createTestEnv } from "../../testing/test-env";
 import { SqliteDurability } from "../durability/sqlite";
+import { BunProcessRunner } from "../process/bun-process-runner";
 import { FsDaemonConfigStore } from "./fs-daemon-config";
 import { FsDaemonObservabilityReader } from "./fs-daemon-obs";
 import { GhDaemonIssueSource } from "./gh-daemon-issues";
@@ -37,6 +38,24 @@ describe("daemon adapters and SqliteDurability integration", () => {
       const read = await store.readConfig();
       expect(read.ok && (read.value as Record<string, unknown>).watch_label).toBe("sw");
     } finally {
+      env.cleanup();
+    }
+  });
+
+  test("a process that ended is not alive while its parent has not asked after it", async () => {
+    const env = createTestEnv();
+    const runner = new BunProcessRunner();
+    const rt = new NodeDaemonRuntime(runner, env.stateDir, env.root, env.root, env.tmuxSocketName);
+    // `sleep` never asks after the child of the shell it replaced, so that child stays a zombie.
+    const parent = Bun.spawn(["sh", "-c", "true & echo $!; exec sleep 20"], { stdout: "pipe" });
+    try {
+      const { value } = await parent.stdout.getReader().read();
+      const ended = Number(new TextDecoder().decode(value));
+      for (let i = 0; i < 40 && (await rt.isPidAlive(ended)); i++) await Bun.sleep(50);
+      expect(await rt.isPidAlive(ended)).toBe(false);
+      expect(await rt.isPidAlive(parent.pid)).toBe(true);
+    } finally {
+      parent.kill();
       env.cleanup();
     }
   });

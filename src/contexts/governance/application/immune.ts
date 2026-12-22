@@ -4,6 +4,7 @@
  * executable ast-grep rules + test YAML, and emits diff-verify refactor plans.
  */
 
+import { readFlags } from "../../../shared/kernel/flags";
 import type { WorkspaceStore } from "../../../shared/kernel/ports";
 import {
   computeArchitecturalEntropy,
@@ -57,31 +58,24 @@ function subFor(first: string | undefined): ImmuneSubcommand {
 }
 
 export function parseImmuneArgs(argv: readonly string[]): ImmuneArgs {
-  const first = argv[0];
-  const sub: ImmuneSubcommand = subFor(first);
-  const rest = first === sub ? argv.slice(1) : argv;
-  let file = "AGENTS.md";
-  let id: string | undefined;
-  let pattern: string | undefined;
-  let message: string | undefined;
-  let valid: string | undefined;
-  let invalid: string | undefined;
-  let outRule: string | undefined;
-  let outTest: string | undefined;
-  let json = false;
-  for (let i = 0; i < rest.length; i++) {
-    const a = rest[i];
-    if (a === "--json") json = true;
-    else if (a === "--file" && rest[i + 1]) file = rest[++i] ?? file;
-    else if (a === "--id" && rest[i + 1]) id = rest[++i];
-    else if (a === "--pattern" && rest[i + 1]) pattern = rest[++i];
-    else if (a === "--message" && rest[i + 1]) message = rest[++i];
-    else if (a === "--valid" && rest[i + 1]) valid = rest[++i];
-    else if (a === "--invalid" && rest[i + 1]) invalid = rest[++i];
-    else if (a === "--out-rule" && rest[i + 1]) outRule = rest[++i];
-    else if (a === "--out-test" && rest[i + 1]) outTest = rest[++i];
-  }
-  return { sub, file, id, pattern, message, valid, invalid, outRule, outTest, json };
+  const sub: ImmuneSubcommand = subFor(argv[0]);
+  const valued = ["file", "id", "pattern", "message", "valid", "invalid", "out-rule", "out-test"];
+  const flags = readFlags(
+    argv[0] === sub ? argv.slice(1) : argv,
+    valued.map((name) => `--${name}`),
+  );
+  return {
+    sub,
+    file: flags.value("--file") ?? "AGENTS.md",
+    id: flags.value("--id"),
+    pattern: flags.value("--pattern"),
+    message: flags.value("--message"),
+    valid: flags.value("--valid"),
+    invalid: flags.value("--invalid"),
+    outRule: flags.value("--out-rule"),
+    outTest: flags.value("--out-test"),
+    json: flags.has("--json"),
+  };
 }
 
 async function sampleRepoFileSizes(ws: WorkspaceStore): Promise<FileSizeSample[]> {

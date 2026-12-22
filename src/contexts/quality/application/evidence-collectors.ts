@@ -105,6 +105,27 @@ async function runCommandCollector(
   });
 }
 
+/** Puts each mutant of a file in its place, runs the tests, and puts the file back. */
+async function countCaughtMutants(
+  file: string,
+  testCommand: string,
+  port: EvidencePort,
+): Promise<{ readonly total: number; readonly caught: number }> {
+  const content = await port.readRepoFile(file);
+  const mutants = content === null ? [] : generateFileMutations(content);
+  let caught = 0;
+  try {
+    for (const mutant of mutants) {
+      await port.writeRepoFile(file, mutant);
+      const r = await port.runShellCommand(testCommand, 30);
+      if (r.exitCode !== 0) caught++;
+    }
+  } finally {
+    if (content !== null && mutants.length > 0) await port.writeRepoFile(file, content);
+  }
+  return { total: mutants.length, caught };
+}
+
 async function runMutationCollector(
   spec: EvidenceCollectorSpec,
   port: EvidencePort,
@@ -118,19 +139,22 @@ async function runMutationCollector(
   }
   const threshold = spec.mutationThreshold ?? 60;
   io.out(`▸ [mutation] ${spec.name}: testing mutation coverage (threshold: ${threshold}%)`);
+  // Tests that fail on the real code would "catch" every mutant.
+  const unchanged = await port.runShellCommand(spec.testCommand, 30);
+  if (unchanged.exitCode !== 0) {
+    io.err(`✗ [mutation] ${spec.name}: the tests fail before any change`);
+    return writeRecord(port, io, spec.name, "mutation", false, {
+      error: "the tests fail before any change",
+      output: unchanged.output.slice(0, 2000),
+    });
+  }
   let totalMutants = 0;
   let killedMutants = 0;
-  for (const file of spec.targetFiles
-    .split("\n")
-    .map((s) => s.trim())
-    .filter(Boolean)) {
-    const content = await port.readRepoFile(file);
-    if (content === null) continue;
-    for (const _mutant of generateFileMutations(content)) {
-      totalMutants++;
-      const r = await port.runShellCommand(spec.testCommand, 30);
-      if (r.exitCode !== 0) killedMutants++;
-    }
+  const files = spec.targetFiles.split("\n").map((s) => s.trim());
+  for (const file of files.filter(Boolean)) {
+    const found = await countCaughtMutants(file, spec.testCommand, port);
+    totalMutants += found.total;
+    killedMutants += found.caught;
   }
   const mutationScore = totalMutants > 0 ? Math.floor((killedMutants * 100) / totalMutants) : 0;
   const passed = totalMutants > 0 && mutationScore >= threshold;

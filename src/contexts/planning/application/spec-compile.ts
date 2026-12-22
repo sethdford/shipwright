@@ -238,6 +238,16 @@ async function buildSpecReport(
   };
 }
 
+/** The subcommands that read their own options. */
+const OWN_ARGS: ReadonlyMap<string, typeof runSpecClarity> = new Map([
+  ["clarity", runSpecClarity],
+  ["milestones", runSpecMilestones],
+  ["vir", runSpecVir],
+  ["challenge", runSpecChallenge],
+  ["probe", runSpecProbe],
+  ["repair", runSpecRepair],
+]);
+
 export async function runSpecCompile(
   args: readonly string[],
   ws: WorkspaceStore,
@@ -252,12 +262,8 @@ export async function runSpecCompile(
   if (opts.sub === "faithfulness") {
     return runSpecFaithfulness(opts.file, opts.casesFile, opts.outPath, opts.json, ws, io);
   }
-  if (opts.sub === "clarity") return runSpecClarity(args, ws, io);
-  if (opts.sub === "milestones") return runSpecMilestones(args, ws, io);
-  if (opts.sub === "vir") return runSpecVir(args, ws, io);
-  if (opts.sub === "challenge") return runSpecChallenge(args, ws, io);
-  if (opts.sub === "probe") return runSpecProbe(args, ws, io);
-  if (opts.sub === "repair") return runSpecRepair(args, ws, io);
+  const own = OWN_ARGS.get(opts.sub);
+  if (own) return own(args, ws, io);
   if ((opts.sub !== "compile" && opts.sub !== "check") || !opts.file) {
     io.err(
       "Usage: shipwright spec <compile|check|diff> --file <path.md> [--out <spec.json>] [--json]\n",

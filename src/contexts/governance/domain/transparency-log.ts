@@ -223,6 +223,13 @@ function isValidConsistencyShape(proof: Rfc6962ConsistencyProof): boolean {
   return Array.isArray(proof.proofHashes) && proof.proofHashes.every(isHex64);
 }
 
+/** Shifts both numbers right for as long as the lowest bit of the first one is `bit`. */
+function dropLowBits(fn: bigint, sn: bigint, bit: 0n | 1n): [bigint, bigint] {
+  let shift = 0n;
+  while (fn >> shift !== 0n && ((fn >> shift) & 1n) === bit) shift += 1n;
+  return [fn >> shift, sn >> shift];
+}
+
 /** Verifies an RFC 6962 §2.1.2 Merkle consistency proof offline fail-closed. */
 export function verifyRfc6962ConsistencyProof(proof: Rfc6962ConsistencyProof): boolean {
   if (!isValidConsistencyShape(proof)) return false;
@@ -232,24 +239,14 @@ export function verifyRfc6962ConsistencyProof(proof: Rfc6962ConsistencyProof): b
     ? [oldRoot, ...proof.proofHashes]
     : [...proof.proofHashes];
   if (hashes.length === 0) return false;
-  let fn = BigInt(oldSize - 1);
-  let sn = BigInt(newSize - 1);
-  while ((fn & 1n) === 1n) {
-    fn >>= 1n;
-    sn >>= 1n;
-  }
-  let fr = hashes[0] ?? "";
-  let sr = hashes[0] ?? "";
-  for (let i = 1; i < hashes.length; i++) {
-    const c = hashes[i] ?? "";
+  let [fn, sn] = dropLowBits(BigInt(oldSize - 1), BigInt(newSize - 1), 1n);
+  let [fr = "", sr = fr] = [hashes[0]];
+  for (const c of hashes.slice(1)) {
     if (sn === 0n) return false;
     if ((fn & 1n) === 1n || fn === sn) {
       fr = rfc6962NodeHash(c, fr);
       sr = rfc6962NodeHash(c, sr);
-      while (fn !== 0n && (fn & 1n) === 0n) {
-        fn >>= 1n;
-        sn >>= 1n;
-      }
+      [fn, sn] = dropLowBits(fn, sn, 0n);
     } else {
       sr = rfc6962NodeHash(sr, c);
     }

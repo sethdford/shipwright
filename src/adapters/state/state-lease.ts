@@ -20,6 +20,24 @@ export function toAdapterError(error: DurabilityError): AdapterError {
   return { kind: "failed", message: `${error.kind}: ${error.message}` };
 }
 
+/** One try: the lease, null when somebody else holds it, or why it did not work. */
+async function tryLease(
+  durability: Durability,
+  streamId: string,
+  workerId: string,
+  leaseMs: number,
+): Promise<Result<FenceToken | null, DurabilityError>> {
+  const enq = await durability.queue.enqueue({
+    pool: streamId,
+    runId: streamId,
+    dedupeKey: `${streamId}:${randomUUID()}`,
+    payload: {},
+  });
+  if (!enq.ok && enq.error.kind !== "duplicate") return enq;
+  const claimed = await durability.queue.claim(streamId, workerId, leaseMs);
+  return claimed.ok ? ok(claimed.value?.fence ?? null) : claimed;
+}
+
 async function acquireLease(
   durability: Durability,
   streamId: string,
@@ -30,30 +48,14 @@ async function acquireLease(
   const retryDelayMs = options.retryDelayMs ?? DEFAULT_RETRY_DELAY_MS;
   const workerId = `state:${process.pid}:${randomUUID().slice(0, 8)}`;
 
-  for (let attempt = 0; attempt < maxAttempts; attempt++) {
-    const enq = await durability.queue.enqueue({
-      pool: streamId,
-      runId: streamId,
-      dedupeKey: `${streamId}:${randomUUID()}`,
-      payload: {},
-    });
-    if (!enq.ok && enq.error.kind !== "duplicate") {
-      if (enq.error.kind === "transient" && attempt + 1 < maxAttempts) {
-        await Bun.sleep(retryDelayMs);
-        continue;
-      }
-      return err(toAdapterError(enq.error));
+  for (let attempt = 1; attempt <= maxAttempts; attempt++) {
+    const lease = await tryLease(durability, streamId, workerId, leaseMs);
+    if (lease.ok && lease.value) return ok(lease.value);
+    const isLast = attempt === maxAttempts;
+    if (!lease.ok && (isLast || lease.error.kind !== "transient")) {
+      return err(toAdapterError(lease.error));
     }
-    const claimed = await durability.queue.claim(streamId, workerId, leaseMs);
-    if (!claimed.ok) {
-      if (claimed.error.kind === "transient" && attempt + 1 < maxAttempts) {
-        await Bun.sleep(retryDelayMs);
-        continue;
-      }
-      return err(toAdapterError(claimed.error));
-    }
-    if (claimed.value) return ok(claimed.value.fence);
-    if (attempt + 1 < maxAttempts) await Bun.sleep(retryDelayMs);
+    if (!isLast) await Bun.sleep(retryDelayMs);
   }
   return err({ kind: "transient", message: `could not acquire durability lease for ${streamId}` });
 }

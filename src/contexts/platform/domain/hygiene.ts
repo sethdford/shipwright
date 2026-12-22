@@ -3,31 +3,38 @@
  * Pure domain (F1): no I/O or Node/Bun built-ins.
  */
 
-export interface HygieneScanCounts {
-  readonly scripts: number;
+import {
+  missingParts,
+  neverMentioned,
+  oddNames,
+  type RepoFile,
+  surveySources,
+  unusedPackages,
+} from "./source-survey";
+
+export interface HygieneFindings {
+  readonly sources: number;
   readonly tests: number;
-  readonly namingIssues: number;
-  readonly deadCandidates: number;
-  readonly dependencies: number;
+  readonly missing: readonly string[];
+  readonly oddNames: readonly string[];
+  readonly neverMentioned: readonly string[];
+  readonly packages: { readonly declared: number; readonly unused: readonly string[] };
+  readonly scripts: number;
   readonly hardcodedFallbacks: number;
 }
 
-export interface HygieneReportPayload {
-  readonly timestamp: string;
-  readonly repoRoot: string;
-  readonly sections: {
-    readonly structure: { readonly scripts: number; readonly tests: number; readonly ok: boolean };
-    readonly naming: { readonly issues: number; readonly ok: boolean };
-    readonly dead_code: { readonly candidates: number };
-    readonly dependencies: { readonly count: number };
-  };
-}
-
-export interface PlatformHygienePayload {
-  readonly timestamp: string;
-  readonly counts: {
-    readonly hardcoded_fallbacks: number;
-    readonly scripts_scanned: number;
+export function inspect(files: readonly RepoFile[]): HygieneFindings {
+  const { sources, tests } = surveySources(files);
+  const scripts = files.filter((f) => f.path.endsWith(".sh"));
+  return {
+    sources: sources.length,
+    tests: tests.length,
+    missing: missingParts(files),
+    oddNames: oddNames(files),
+    neverMentioned: neverMentioned(files),
+    packages: unusedPackages(files),
+    scripts: scripts.length,
+    hardcodedFallbacks: countHardcodedFallbacks(scripts.map((f) => f.text)),
   };
 }
 
@@ -40,42 +47,37 @@ export function renderHygieneHelp(): string {
     "",
     "SUBCOMMANDS:",
     "  report              Generate full JSON hygiene report (.claude/hygiene-report.json)",
-    "  structure           Validate repository directory layout",
-    "  naming              Check script and module naming conventions",
-    "  dead-code           Scan for unreferenced helper functions",
-    "  dependencies        Audit package.json dependencies",
+    "  structure           Source files, tests, and what is missing",
+    "  naming              File names in another style than the rest",
+    "  dead-code           Functions that nothing else mentions",
+    "  dependencies        Packages in package.json that nothing mentions",
     "  platform-refactor   Scan scripts for hardcoded fallbacks (.claude/platform-hygiene.json)",
     "  help                Show this help message",
   ].join("\n");
 }
 
-export function buildHygieneReport(
-  repoRoot: string,
-  counts: HygieneScanCounts,
-  nowIso: string,
-): HygieneReportPayload {
+export function buildHygieneReport(repoRoot: string, found: HygieneFindings, nowIso: string) {
   return {
     timestamp: nowIso,
     repoRoot,
     sections: {
-      structure: { scripts: counts.scripts, tests: counts.tests, ok: counts.scripts >= 0 },
-      naming: { issues: counts.namingIssues, ok: counts.namingIssues === 0 },
-      dead_code: { candidates: counts.deadCandidates },
-      dependencies: { count: counts.dependencies },
+      structure: {
+        sources: found.sources,
+        tests: found.tests,
+        missing: found.missing,
+        ok: found.missing.length === 0,
+      },
+      naming: { issues: found.oddNames, ok: found.oddNames.length === 0 },
+      dead_code: { candidates: found.neverMentioned },
+      dependencies: { count: found.packages.declared, unused: found.packages.unused },
     },
   };
 }
 
-export function buildPlatformHygieneReport(
-  counts: HygieneScanCounts,
-  nowIso: string,
-): PlatformHygienePayload {
+export function buildPlatformHygieneReport(found: HygieneFindings, nowIso: string) {
   return {
     timestamp: nowIso,
-    counts: {
-      hardcoded_fallbacks: counts.hardcodedFallbacks,
-      scripts_scanned: counts.scripts,
-    },
+    counts: { hardcoded_fallbacks: found.hardcodedFallbacks, scripts_scanned: found.scripts },
   };
 }
 

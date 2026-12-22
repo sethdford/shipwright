@@ -70,18 +70,22 @@ const read = (path: string): string => {
 
 /** The issues of the pipelines alive now in the world whose home is `home` (Linux: /proc). */
 export function livePipelines(home: string): readonly number[] {
-  return readdirSync("/proc").flatMap((pid) => {
+  const found = readdirSync("/proc").flatMap((pid) => {
     if (!/^\d+$/.test(pid)) return [];
     const argv = read(`/proc/${pid}/cmdline`).split("\0");
     const start = argv.indexOf("pipeline");
     // The router (`bash sw pipeline …`) and the program it starts are one pipeline.
-    if (start < 0 || argv[start + 1] !== "start" || !argv.some((a) => a.endsWith("main.ts"))) {
+    if (start < 0 || argv[start + 1] !== "start" || !argv.some((a) => a.endsWith("/src/cli.ts"))) {
       return [];
     }
     if (!read(`/proc/${pid}/environ`).split("\0").includes(`HOME=${home}`)) return [];
     const issue = Number(argv[argv.indexOf("--issue") + 1]);
-    return Number.isInteger(issue) ? [issue] : [];
+    const parent = /^PPid:\s+(\d+)/m.exec(read(`/proc/${pid}/status`))?.[1];
+    return Number.isInteger(issue) ? [{ pid, parent, issue }] : [];
   });
+  // While a pipeline starts a program, its child looks like the pipeline for a moment.
+  const pids = new Set(found.map((p) => p.pid));
+  return found.filter((p) => !pids.has(p.parent ?? "")).map((p) => p.issue);
 }
 
 /** Watches the processes until stopped, and keeps the highest count per issue. */

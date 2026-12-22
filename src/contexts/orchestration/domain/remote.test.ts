@@ -89,17 +89,17 @@ describe("remote domain", () => {
   });
 
   test("parses health probe output and renders health table", () => {
-    expect(parseHealthOutput("1234|5|2", false)).toEqual({
+    expect(parseHealthOutput("1234|5|2")).toEqual({
       status: "online",
       activeWorkers: 2,
       heartbeats: 5,
     });
-    expect(parseHealthOutput("none|0|0", true)).toEqual({
+    expect(parseHealthOutput("none|0|0")).toEqual({
       status: "no-daemon",
       activeWorkers: 0,
       heartbeats: 0,
     });
-    expect(parseHealthOutput("none|0|0", false)).toEqual({
+    expect(parseHealthOutput("error|0|0")).toEqual({
       status: "offline",
       activeWorkers: 0,
       heartbeats: 0,

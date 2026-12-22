@@ -47,34 +47,36 @@ const SATISFICING_RULES: ReadonlyArray<{ readonly rule: string; readonly re: Reg
 import { analyzeProofGlassTaint } from "./proofglass-taint";
 
 /** Scans added diff lines (`+...`) or raw code for direct & multi-hop ProofGlass shortcuts. */
+/** The lines that count, with their numbers: of a diff only the added ones. */
+function linesToScan(diffOrSource: string): readonly { line: number; text: string }[] {
+  const lines = diffOrSource.split(/\r?\n/).map((text, index) => ({ line: index + 1, text }));
+  const isDiff = lines.some(({ text }) => text.startsWith("+++ ") || text.startsWith("@@ "));
+  if (!isDiff) return lines;
+  return lines
+    .filter(({ text }) => text.startsWith("+") && !text.startsWith("+++"))
+    .map(({ line, text }) => ({ line, text: text.slice(1) }));
+}
+
 export function scanSatisficingSignals(diffOrSource: string): readonly SatisficingSignal[] {
-  const lines = diffOrSource.split(/\r?\n/);
-  const isUnifiedDiff = lines.some((l) => l.startsWith("+++ ") || l.startsWith("@@ "));
-  const signals: SatisficingSignal[] = [];
-  const seen = new Set<string>();
-  for (let i = 0; i < lines.length; i++) {
-    const raw = lines[i] ?? "";
-    if (isUnifiedDiff && (!raw.startsWith("+") || raw.startsWith("+++"))) continue;
-    const text = isUnifiedDiff ? raw.slice(1) : raw;
-    for (const { rule, re } of SATISFICING_RULES) {
-      if (re.test(text)) {
-        const key = `${i + 1}:${rule}`;
-        if (!seen.has(key)) {
-          seen.add(key);
-          signals.push({ rule, line: i + 1, snippet: text.trim().slice(0, 100) });
-        }
-      }
-    }
+  const found = linesToScan(diffOrSource).flatMap(({ line, text }) =>
+    SATISFICING_RULES.filter(({ re }) => re.test(text)).map(({ rule }) => ({
+      rule,
+      line,
+      snippet: text.trim().slice(0, 100),
+    })),
+  );
+  const tainted = analyzeProofGlassTaint(diffOrSource).chains.map(({ rule, line, snippet }) => ({
+    rule,
+    line,
+    snippet,
+  }));
+  // The first signal of a rule on a line counts.
+  const signals = new Map<string, SatisficingSignal>();
+  for (const signal of [...found, ...tainted]) {
+    const key = `${signal.line}:${signal.rule}`;
+    if (!signals.has(key)) signals.set(key, signal);
   }
-  const taint = analyzeProofGlassTaint(diffOrSource);
-  for (const chain of taint.chains) {
-    const key = `${chain.line}:${chain.rule}`;
-    if (!seen.has(key)) {
-      seen.add(key);
-      signals.push({ rule: chain.rule, line: chain.line, snippet: chain.snippet });
-    }
-  }
-  return signals;
+  return [...signals.values()];
 }
 
 function tallyRequirementBindings(

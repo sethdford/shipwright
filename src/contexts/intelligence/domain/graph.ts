@@ -75,10 +75,9 @@ function indexRefs(files: readonly FileEntry[], defs: ReadonlyMap<string, readon
   for (const f of files) {
     const edges = new Map<string, number>();
     for (const name of f.refs) {
-      const all = defs.get(name);
-      if (!all || all.length > MAX_DEFINERS) continue;
+      const all = defs.get(name) ?? [];
       const targets = all.filter((t) => langOf.get(t.path) === family(f.lang));
-      if (targets.length === 0) continue;
+      if (targets.length === 0 || all.length > MAX_DEFINERS) continue;
       push(referrers, name, f.path);
       const definers = new Set(targets.map((t) => t.path));
       const w = nameWeight(name, definers.size) / definers.size;

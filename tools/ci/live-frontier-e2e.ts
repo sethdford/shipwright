@@ -620,11 +620,19 @@ async function proveLiveV6BeyondFrontier(tmpDir: string, env: Record<string, str
   );
 
   // Pillar 2: Automated Neuro-Symbolic Spec Synthesis — real TS AST + live Z3 proofs AND real bug catching
-  const synthSound = await runSw(
-    ["prove", "--synthesize", "src/contexts/learning/domain/mgm-evolve.ts", "--json"],
-    env,
+  const soundFile = join(tmpDir, "sound-math.ts");
+  writeFileSync(
+    soundFile,
+    [
+      "/** @requires b > 0",
+      " * @ensures result >= 0 */",
+      "export function share(a: number, b: number): number { return (a * a) / b; }",
+      "/** @ensures result >= 0 */",
+      "export function square(a: number): number { return a * a; }",
+    ].join("\n"),
   );
-  assert(synthSound.code === 0, `prove --synthesize sound failed: ${synthSound.err}`);
+  const synthSound = await runSw(["prove", "--synthesize", soundFile, "--json"], env);
+  assert(synthSound.code === 0, `prove --synthesize sound failed: ${synthSound.out}`);
   const buggyFile = join(tmpDir, "buggy-math.ts");
   writeFileSync(
     buggyFile,

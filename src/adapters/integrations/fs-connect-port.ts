@@ -1,4 +1,5 @@
 /** OS/FS adapter for `shipwright connect` (PID management, team config, detached heartbeat). */
+import { spawn } from "node:child_process";
 import {
   appendFileSync,
   chmodSync,
@@ -13,13 +14,16 @@ import { join } from "node:path";
 import {
   type ConnectPaths,
   type ConnectPort,
+  type ConnectWork,
   parseTeamConfig,
   type TeamConfig,
 } from "../../contexts/integrations";
 import type { Durability } from "../../shared/kernel/durability";
 import type { ProcessRunner } from "../../shared/kernel/ports";
 import { err, ok } from "../../shared/kernel/result";
+import { daemonHistory, summarizeRuns } from "../../shared/kernel/run-summary";
 import { resolvePaths } from "../paths";
+import { RunHistoryReader } from "../state/run-history-reader";
 import { withStateLease } from "../state/state-lease";
 import {
   curlSendDisconnect,
@@ -31,13 +35,12 @@ import {
 
 const CONNECT_EVENTS_RUN_ID = "connect-events";
 const TEAM_CONFIG_NAME = "team-config" + ".json";
-const DAEMON_STATE_NAME = "daemon-state" + ".json";
-const EVENTS_FILE_NAME = "events" + ".jsonl";
 
 export class FsConnectPort implements ConnectPort {
   private readonly home: string;
   private readonly shipwrightDir: string;
   private readonly childEnv: Readonly<Record<string, string>>;
+  private readonly history: RunHistoryReader;
 
   constructor(
     private readonly runner: ProcessRunner,
@@ -48,6 +51,7 @@ export class FsConnectPort implements ConnectPort {
     this.home = resolvePaths(env).home;
     this.shipwrightDir = join(this.home, ".shipwright");
     this.childEnv = toStringEnv(env);
+    this.history = RunHistoryReader.fromEnv(env);
   }
 
   paths(): ConnectPaths {
@@ -57,8 +61,6 @@ export class FsConnectPort implements ConnectPort {
       teamConfigFile: join(this.shipwrightDir, TEAM_CONFIG_NAME),
       connectLog: join(this.shipwrightDir, "connect.log"),
       daemonPidFile: join(this.shipwrightDir, "daemon.pid"),
-      daemonStateFile: join(this.shipwrightDir, DAEMON_STATE_NAME),
-      eventsFile: join(this.shipwrightDir, EVENTS_FILE_NAME),
     };
   }
 
@@ -132,12 +134,15 @@ export class FsConnectPort implements ConnectPort {
     renameSync(tmp, this.paths().teamConfigFile);
   }
 
-  readDaemonStateRaw(): string | null {
-    return readOptionalFile(this.paths().daemonStateFile);
-  }
-
-  readEventsRaw(): string | null {
-    return readOptionalFile(this.paths().eventsFile);
+  readWork(): ConnectWork {
+    const events = this.history.events();
+    const stages = new Map(summarizeRuns(events).map((run) => [run.issue, run.lastStage]));
+    const activeJobs = daemonHistory(events).active.map(({ issue, title }) => ({
+      issue,
+      title,
+      stage: stages.get(String(issue)) ?? "",
+    }));
+    return { activeJobs, queued: this.history.queuedIssues(), events };
   }
 
   readDefaultDashboardPort(): number {
@@ -226,9 +231,10 @@ export class FsConnectPort implements ConnectPort {
     const cliEntry = join(this.repoRoot, "src", "cli.ts");
     const logFd = openSync(this.paths().connectLog, "a");
     try {
-      const child = Bun.spawn(
+      // In a session of its own: closing the terminal must not end it.
+      const child = spawn(
+        process.execPath,
         [
-          process.execPath,
           cliEntry,
           "connect",
           "_heartbeat",
@@ -239,9 +245,10 @@ export class FsConnectPort implements ConnectPort {
           "--machine",
           machineName,
         ],
-        { env: this.childEnv, stdin: "ignore", stdout: logFd, stderr: logFd },
+        { env: this.childEnv, detached: true, stdio: ["ignore", logFd, logFd] },
       );
       child.unref();
+      if (child.pid === undefined) throw new Error("the heartbeat could not be started");
       return child.pid;
     } finally {
       closeSync(logFd);

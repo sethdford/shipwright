@@ -6,6 +6,7 @@ import type { AdapterError, ProcessRunner } from "../../shared/kernel/ports";
 import { err, ok, type Result } from "../../shared/kernel/result";
 import { runOrFail } from "../process/run-or-fail";
 import { definedEnv } from "./git-loop-ops";
+import { EXPORT_AND_JUDGE, refusePatch } from "./patch-judge";
 
 const HANDOFF_TIMEOUT_MS = 120_000;
 
@@ -69,30 +70,41 @@ export class ScriptPatchHandoff implements PatchHandoffPort {
     agentDir: string,
     commitMessage: string,
   ): Promise<Result<{ readonly applied: boolean; readonly sha?: string }, AdapterError>> {
-    const lib = this.libPath();
-    const script = [
-      "set -euo pipefail",
-      'source "$1"',
-      'patch_file="$(mktemp)"',
-      "trap 'rm -f \"$patch_file\"' EXIT",
-      'handoff_export "$2" "$3" "$4" "$patch_file"',
-      'if [[ ! -s "$patch_file" ]]; then echo "EMPTY"; exit 0; fi',
-      'handoff_apply "$4" "$3" "$patch_file" "$5"',
-    ].join("; ");
+    const dir = mkdtempSync(join(tmpdir(), "sw-patch-"));
+    try {
+      const patch = join(dir, "agent.patch");
+      const facts = await this.bash(EXPORT_AND_JUDGE, [agentDir, baseSha, trustedRepo, patch]);
+      if (!facts.ok) return facts;
+      if (facts.value === "EMPTY") return ok({ applied: false });
+      const refusal = refusePatch(facts.value, baseSha);
+      if (refusal) return err({ kind: "failed", message: refusal });
+      const landed = await this.bash('handoff_apply "$1" "$2" "$3" "$4"', [
+        trustedRepo,
+        baseSha,
+        patch,
+        commitMessage,
+      ]);
+      if (!landed.ok) return landed;
+      return ok({ applied: true, sha: landed.value.split("\n").pop()?.trim() ?? "" });
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
+  }
+
+  /** Runs a script with patch-handoff.sh loaded. `args` are data: "$1", "$2" and so on. */
+  private async bash(
+    script: string,
+    args: readonly string[],
+  ): Promise<Result<string, AdapterError>> {
+    const load = 'set -euo pipefail; source "$1"; shift; ';
     const r = await runOrFail(this.runner, {
-      argv: ["bash", "-c", script, "_", lib, agentDir, baseSha, trustedRepo, commitMessage],
+      argv: ["bash", "-c", load + script, "_", this.libPath(), ...args],
       env: this.env,
       timeoutMs: HANDOFF_TIMEOUT_MS,
     });
-    if (r.exitCode !== 0) {
-      return err({
-        kind: "failed",
-        message: r.stderr.trim() || r.stdout.trim() || "patch handoff failed",
-      });
-    }
-    const last = r.stdout.trim().split("\n").pop()?.trim() ?? "";
-    if (last === "EMPTY") return ok({ applied: false });
-    return ok({ applied: true, sha: last });
+    if (r.exitCode === 0) return ok(r.stdout.trim());
+    const message = r.stderr.trim() || r.stdout.trim() || "patch handoff failed";
+    return err({ kind: "failed", message });
   }
 
   async cleanup(agentDir: string): Promise<void> {

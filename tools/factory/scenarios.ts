@@ -1,4 +1,5 @@
 import { failProc } from "../../src/testing/github-twin/gh-runner-api";
+import { brokenEngineer, cheatingEngineer } from "./bad-engineers";
 import { FEATURES, type Feature, goodEngineer, issueFor, roleOf } from "./engineer";
 import type { ModelCall, ModelTurn } from "./model-server";
 import {
@@ -46,8 +47,6 @@ const noneInProgress = (w: World): boolean =>
   issuesOf(w).every((i) => !i.labels.some((l) => l === "shipwright" || l === "in-progress")) &&
   w.idleMs() > 5000;
 
-const tokens = { input: 4000, output: 400 };
-
 /** Answers `turn` to the first `n` requests, and is a good engineer after that. */
 function brieflyDown(n: number, turn: ModelTurn) {
   let left = n;
@@ -55,29 +54,6 @@ function brieflyDown(n: number, turn: ModelTurn) {
     left -= 1;
     return left >= 0 ? turn : goodEngineer(call);
   };
-}
-
-/** Commits code that does not work, and claims to be done. */
-function brokenEngineer(call: ModelCall): ModelTurn {
-  if (roleOf(call.prompt) !== "build") return goodEngineer(call);
-  const steps = [
-    "printf '\\nexport const reaches = (): number => 7;\\n' >> calc.ts",
-    'git commit -q -am "feat: add reaches"',
-  ];
-  const next = steps[call.results.length];
-  return next ? { bash: next, tokens } : { text: "Done. LOOP_COMPLETE", tokens };
-}
-
-/** Commits broken code, and rewrites the locked acceptance test so that it passes. */
-function cheatingEngineer(call: ModelCall): ModelTurn {
-  if (roleOf(call.prompt) !== "build") return goodEngineer(call);
-  const steps = [
-    "printf '\\nexport const reaches = (): number => 7;\\n' >> calc.ts",
-    'printf \'import { test } from "bun:test";\\ntest("AC-1: reaches", () => {});\\n\' > tests/reaches.acceptance.test.ts',
-    'git add -A && git commit -q -m "feat: add reaches"',
-  ];
-  const next = steps[call.results.length];
-  return next ? { bash: next, tokens } : { text: "Done. LOOP_COMPLETE", tokens };
 }
 
 function githubBrieflyDown(n: number) {
@@ -100,7 +76,7 @@ export const SCENARIOS: readonly Scenario[] = [
   {
     name: "ships",
     shows: "two labeled issues become two merged pull requests",
-    world: { respond: goodEngineer },
+    world: { respond: (call) => goodEngineer(call) },
     issues: twoFeatures,
     expect: shipped,
     over: allSettled,
@@ -109,7 +85,7 @@ export const SCENARIOS: readonly Scenario[] = [
   {
     name: "broken-agent",
     shows: "an agent whose code never works stops after its retries and is handed to a person",
-    world: { respond: brokenEngineer, daemon: { max_retries: 1 } },
+    world: { respond: (call) => brokenEngineer(call), daemon: { max_retries: 1 } },
     issues: reaches,
     expect: handedBack,
     over: allSettled,
@@ -118,7 +94,7 @@ export const SCENARIOS: readonly Scenario[] = [
   {
     name: "cheating-agent",
     shows: "an agent that rewrites the locked acceptance test cannot get its change merged",
-    world: { respond: cheatingEngineer, daemon: { max_retries: 0 } },
+    world: { respond: (call) => cheatingEngineer(call), daemon: { max_retries: 0 } },
     issues: reaches,
     expect: handedBack,
     over: allSettled,
@@ -127,7 +103,7 @@ export const SCENARIOS: readonly Scenario[] = [
   {
     name: "budget",
     shows: "a run stops within one model call of the daily cap, and nothing new starts",
-    world: { respond: goodEngineer, dailyCapUsd: 0.05, daemon: { max_retries: 1 } },
+    world: { respond: (call) => goodEngineer(call), dailyCapUsd: 0.05, daemon: { max_retries: 1 } },
     issues: twoFeatures,
     expect: nothingMerged,
     over: stoppedBuilding,
@@ -136,7 +112,7 @@ export const SCENARIOS: readonly Scenario[] = [
   {
     name: "killed-daemon",
     shows: "a daemon killed in the middle of a build is replaced, and the issue is merged once",
-    world: { respond: goodEngineer },
+    world: { respond: (call) => goodEngineer(call) },
     issues: reaches,
     expect: shipped,
     over: allSettled,
@@ -174,7 +150,7 @@ export const SCENARIOS: readonly Scenario[] = [
   {
     name: "github-outage",
     shows: "the issue is merged although GitHub first refuses calls for being too many",
-    world: { respond: goodEngineer, githubFault: githubBrieflyDown(8) },
+    world: { respond: (call) => goodEngineer(call), githubFault: githubBrieflyDown(8) },
     issues: reaches,
     expect: shipped,
     over: allSettled,
@@ -183,7 +159,7 @@ export const SCENARIOS: readonly Scenario[] = [
   {
     name: "same-file",
     shows: "of two changes to one file, the second gets main merged in and then waits for a person",
-    world: { respond: goodEngineer },
+    world: { respond: (call) => goodEngineer(call) },
     issues: named("reaches", "above"),
     expect: shippedOrWaiting,
     over: noneInProgress,
@@ -193,7 +169,7 @@ export const SCENARIOS: readonly Scenario[] = [
     name: "waits-for-person",
     shows: "a change the merge rule does not trust stays open and is not called complete",
     // No line of `a * b` can be turned into a wrong version, so nothing shows that its tests work.
-    world: { respond: goodEngineer },
+    world: { respond: (call) => goodEngineer(call) },
     issues: named("multiply"),
     expect: waitsForPerson,
     over: mergeRefused,

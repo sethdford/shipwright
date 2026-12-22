@@ -1,14 +1,15 @@
 #!/usr/bin/env bun
+import { randomUUID } from "node:crypto";
+import { mkdirSync } from "node:fs";
+import { join } from "node:path";
+import { idempotencyKey } from "../../shared/kernel/durability";
 /**
  * F10 fenced GitHub & git-push CLI bridge for bash scripts during the strangler migration.
  *
  * Every call acquires a live SQLite durability lease (FenceToken) and records its IdempotencyKey
  * in SideEffects via GhGithubWriter before invoking `gh` or `git push`.
  */
-import { randomUUID } from "node:crypto";
-import { mkdirSync } from "node:fs";
-import { join } from "node:path";
-import { idempotencyKey } from "../../shared/kernel/durability";
+import { readFlags } from "../../shared/kernel/flags";
 import type { ProcessRunner } from "../../shared/kernel/ports";
 import { SqliteDurability } from "../durability/sqlite";
 import { resolvePaths } from "../paths";
@@ -26,38 +27,33 @@ interface ParsedCli {
   readonly cmdArgs: readonly string[];
 }
 
+const BRIDGE_OPTIONS = ["--key", "--dir", "--timeout"];
+
 export function parseBridgeArgs(argv: readonly string[], cwd: string): ParsedCli | string {
   const [mode, ...rest] = argv;
   if (mode !== "gh-write" && mode !== "git-push") return `unknown mode: ${mode ?? "(missing)"}`;
-  let key: string | undefined;
-  let dir = cwd;
-  let timeoutMs: number | undefined;
-  let readStdin = false;
+  // The own options come first. From the first other word on, everything belongs to the command.
   let i = 0;
   while (i < rest.length) {
-    const arg = rest[i];
-    if (arg === "--") {
-      i++;
-      break;
-    }
-    if (arg === "--key" && i + 1 < rest.length) {
-      key = rest[++i];
-    } else if (arg === "--dir" && i + 1 < rest.length) {
-      dir = rest[++i] ?? cwd;
-    } else if (arg === "--timeout" && i + 1 < rest.length) {
-      const secs = Number(rest[++i]);
-      if (!Number.isFinite(secs) || secs <= 0) return "invalid --timeout";
-      timeoutMs = Math.round(secs * 1000);
-    } else if (arg === "--stdin") {
-      readStdin = true;
-    } else {
-      break;
-    }
-    i++;
+    const arg = rest[i] ?? "";
+    if (arg === "--stdin") i += 1;
+    else if (BRIDGE_OPTIONS.includes(arg) && i + 1 < rest.length) i += 2;
+    else break;
   }
-  const cmdArgs = rest.slice(i);
+  const flags = readFlags(rest.slice(0, i), BRIDGE_OPTIONS);
+  const cmdArgs = rest.slice(rest[i] === "--" ? i + 1 : i);
+  const timeout = flags.value("--timeout");
+  const secs = Number(timeout);
+  if (timeout !== undefined && !(secs > 0 && Number.isFinite(secs))) return "invalid --timeout";
   if (mode === "gh-write" && cmdArgs.length === 0) return "missing gh arguments";
-  return { mode, key, dir, timeoutMs, readStdin, cmdArgs };
+  return {
+    mode,
+    key: flags.value("--key"),
+    dir: flags.value("--dir") ?? cwd,
+    timeoutMs: timeout === undefined ? undefined : Math.round(secs * 1000),
+    readStdin: flags.has("--stdin"),
+    cmdArgs,
+  };
 }
 
 function wantsStdin(args: readonly string[], explicit: boolean): boolean {

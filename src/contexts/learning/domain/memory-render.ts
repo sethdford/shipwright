@@ -28,83 +28,74 @@ export type MemoryCommandRequest =
   | { readonly kind: "decay"; readonly days: number }
   | { readonly kind: "ab-report" };
 
-function parseWriteSubcommand(
-  sub: string,
-  rest: readonly string[],
-): Result<MemoryCommandRequest, string> | null {
-  if (sub === "capture") {
-    return ok({
-      kind: "capture",
-      stateFile: rest[0] ?? ".claude/pipeline-state.md",
-      artifactsDir: rest[1] ?? ".claude/pipeline-artifacts",
-    });
-  }
-  if (sub === "inject") return ok({ kind: "inject", stage: rest[0] ?? "build" });
-  if (sub === "pattern")
-    return ok({ kind: "pattern", subType: rest[0] ?? "project", data: rest[1] });
-  if (sub === "get") return ok({ kind: "get", name: rest[0] ?? "" });
-  if (sub === "metric") {
-    return rest[0] && rest[1]
-      ? ok({ kind: "metric", name: rest[0], value: rest[1] })
-      : err("Usage: shipwright memory metric <name> <value>");
-  }
-  if (sub === "decision") {
-    return rest[0] && rest[1]
-      ? ok({ kind: "decision", type: rest[0], summary: rest.slice(1).join(" ") })
-      : err("Usage: shipwright memory decision <type> <summary>");
-  }
-  if (sub === "analyze-failure") {
-    return ok({ kind: "analyze-failure", logFile: rest[0] ?? "", stage: rest[1] ?? "build" });
-  }
-  if (sub === "fix-outcome") {
-    return rest[0]
-      ? ok({
-          kind: "fix-outcome",
-          pattern: rest[0],
-          applied: rest[1] !== "false",
-          resolved: rest[2] === "true",
-        })
-      : err("Usage: shipwright memory fix-outcome <pattern> <applied> <resolved>");
-  }
-  return null;
+type ParseSubcommand = (rest: readonly string[]) => Result<MemoryCommandRequest, string>;
+
+function positiveOr(otherwise: number, raw: string | undefined): number {
+  const n = Number.parseInt(raw ?? "", 10);
+  return n > 0 ? n : otherwise;
 }
 
-export function parseMemoryArgs(argv: readonly string[]): Result<MemoryCommandRequest, string> {
-  const sub = argv[0] ?? "help";
-  const rest = argv.slice(1);
-  if (sub === "help" || sub === "--help" || sub === "-h") return ok({ kind: "help" });
-  if (sub === "show") return ok({ kind: "show", global: rest.includes("--global") });
-  if (sub === "search") {
+const WRITE_SUBCOMMANDS: Readonly<Record<string, ParseSubcommand>> = {
+  capture: ([
+    stateFile = ".claude/pipeline-state.md",
+    artifactsDir = ".claude/pipeline-artifacts",
+  ]) => ok({ kind: "capture", stateFile, artifactsDir }),
+  inject: ([stage = "build"]) => ok({ kind: "inject", stage }),
+  pattern: ([subType = "project", data]) => ok({ kind: "pattern", subType, data }),
+  get: ([name = ""]) => ok({ kind: "get", name }),
+  metric: ([name, value]) =>
+    name && value
+      ? ok({ kind: "metric", name, value })
+      : err("Usage: shipwright memory metric <name> <value>"),
+  decision: ([type, ...summary]) =>
+    type && summary[0]
+      ? ok({ kind: "decision", type, summary: summary.join(" ") })
+      : err("Usage: shipwright memory decision <type> <summary>"),
+  "analyze-failure": ([logFile = "", stage = "build"]) =>
+    ok({ kind: "analyze-failure", logFile, stage }),
+  "fix-outcome": ([pattern, applied, resolved]) =>
+    pattern
+      ? ok({
+          kind: "fix-outcome",
+          pattern,
+          applied: applied !== "false",
+          resolved: resolved === "true",
+        })
+      : err("Usage: shipwright memory fix-outcome <pattern> <applied> <resolved>"),
+};
+
+const READ_SUBCOMMANDS: Readonly<Record<string, ParseSubcommand>> = {
+  show: (rest) => ok({ kind: "show", global: rest.includes("--global") }),
+  search: (rest) => {
     const semantic = rest[0] === "--semantic";
     const query = (semantic ? rest.slice(1) : rest).join(" ").trim();
     return query
       ? ok({ kind: "search", query, semantic })
       : err("Usage: shipwright memory search <keyword>");
-  }
-  if (sub === "forget") return ok({ kind: "forget", all: rest.includes("--all") });
-  if (sub === "export") return ok({ kind: "export" });
-  if (sub === "import") {
-    return rest[0]
-      ? ok({ kind: "import", file: rest[0] })
-      : err("Usage: shipwright memory import <file>");
-  }
-  if (sub === "stats") return ok({ kind: "stats" });
-  if (sub === "search-weighted") {
-    const maxN = Number.parseInt(rest[2] ?? rest[1] ?? "5", 10);
-    return ok({
+  },
+  forget: (rest) => ok({ kind: "forget", all: rest.includes("--all") }),
+  export: () => ok({ kind: "export" }),
+  import: ([file]) =>
+    file ? ok({ kind: "import", file }) : err("Usage: shipwright memory import <file>"),
+  stats: () => ok({ kind: "stats" }),
+  "search-weighted": (rest) =>
+    ok({
       kind: "search-weighted",
       query: rest[0] ?? "",
-      maxResults: Number.isFinite(maxN) && maxN > 0 ? maxN : 5,
-    });
-  }
-  if (sub === "decay") {
-    const days = Number.parseInt(rest[0] ?? "30", 10);
-    return ok({ kind: "decay", days: Number.isFinite(days) && days > 0 ? days : 30 });
-  }
-  if (sub === "ab-report") return ok({ kind: "ab-report" });
-  const writeCmd = parseWriteSubcommand(sub, rest);
-  if (writeCmd) return writeCmd;
-  return err(`Unknown command: ${sub}`);
+      maxResults: positiveOr(5, rest[2] ?? rest[1]),
+    }),
+  decay: ([days]) => ok({ kind: "decay", days: positiveOr(30, days) }),
+  "ab-report": () => ok({ kind: "ab-report" }),
+};
+
+export function parseMemoryArgs(argv: readonly string[]): Result<MemoryCommandRequest, string> {
+  const [sub = "help", ...rest] = argv;
+  if (sub === "help" || sub === "--help" || sub === "-h") return ok({ kind: "help" });
+  const known = new Map([
+    ...Object.entries(READ_SUBCOMMANDS),
+    ...Object.entries(WRITE_SUBCOMMANDS),
+  ]);
+  return known.get(sub)?.(rest) ?? err(`Unknown command: ${sub}`);
 }
 
 export function renderMemoryHelp(version: string): string {

@@ -161,7 +161,7 @@ Shipwright orchestrates autonomous Claude Code agent teams with delivery pipelin
 | `shipwright setup`                    | Guided setup — prerequisites, init, doctor |
 | `shipwright prep`                     | Analyze repo and generate .claude/ configs |
 | `shipwright doctor`                   | Validate setup and diagnose issues         |
-| `shipwright upgrade --apply`          | Pull latest and apply updates              |
+| `shipwright upgrade --apply`          | Point the installed command at a checkout  |
 | `shipwright cleanup --force`          | Kill orphaned sessions                     |
 | `shipwright reaper --watch`           | Automatic pane cleanup when agents exit    |
 | `shipwright worktree create <branch>` | Git worktree for agent isolation           |

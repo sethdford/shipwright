@@ -74,6 +74,10 @@ async function handleWait(
   port: ReviewRerunPort,
   io: ReviewRerunIO,
 ): Promise<number> {
+  if (!headSha) {
+    io.err("✗ Usage: shipwright review-rerun wait <pr_number> <head_sha> [timeout_minutes]");
+    return 1;
+  }
   const timeoutMinutes = await port.readPolicyTimeoutMinutes(timeoutArg);
   const shortSha = headSha.slice(0, 7);
   const deadline = port.nowEpochSec() + timeoutMinutes * 60;

@@ -158,31 +158,36 @@ function extractAddedPayload(text: string): string {
     .join("\n");
 }
 
+/** The position after the string that starts at `start`. */
+function endOfString(code: string, start: number): number {
+  let i = start + 1;
+  while (i < code.length && code[i] !== code[start]) i += code[i] === "\\" ? 2 : 1;
+  return i + 1;
+}
+
+/** The position after the comment that starts at `start`, or `start` when none does. */
+function endOfComment(code: string, start: number): number {
+  const until = (mark: string, extra: number) => {
+    const at = code.indexOf(mark, start + extra);
+    return at === -1 ? code.length : at + extra;
+  };
+  if (code[start] === "#" || code.startsWith("//", start)) return until("\n", 0);
+  return code.startsWith("/*", start) ? until("*/", 2) : start;
+}
+
 function stripCommentsStringAware(code: string): string {
   let out = "";
   let i = 0;
   while (i < code.length) {
     const ch = code[i] ?? "";
-    const next = code[i + 1] ?? "";
+    const afterComment = endOfComment(code, i);
     if (ch === "'" || ch === '"' || ch === "`") {
-      let j = i + 1;
-      while (j < code.length) {
-        if (code[j] === "\\") j += 2;
-        else if (code[j] === ch) {
-          j += 1;
-          break;
-        } else j += 1;
-      }
+      const j = endOfString(code, i);
       out += code.slice(i, j);
       i = j;
-    } else if (ch === "#" || (ch === "/" && next === "/")) {
-      while (i < code.length && code[i] !== "\n") i += 1;
+    } else if (afterComment > i) {
       out += " ";
-    } else if (ch === "/" && next === "*") {
-      i += 2;
-      while (i < code.length && !(code[i] === "*" && code[i + 1] === "/")) i += 1;
-      i = Math.min(code.length, i + 2);
-      out += " ";
+      i = afterComment;
     } else {
       out += ch;
       i += 1;

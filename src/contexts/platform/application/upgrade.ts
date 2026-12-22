@@ -1,13 +1,13 @@
-/**
- * Port of `scripts/sw-upgrade.sh` (F2 — uses WorkspaceStore port only).
- */
+/** Use case for `shipwright upgrade`: points the installed command at a checkout. */
 import type { WorkspaceStore } from "../../../shared/kernel/ports";
 import type { PlatformIO } from "./changelog";
 
-const MANAGED_FILES: ReadonlyArray<{ src: string; destRel: string; protected?: boolean }> = [
-  { src: "scripts/sw", destRel: ".local/bin/shipwright" },
-  { src: "tmux/tmux.conf", destRel: ".tmux/tmux.conf", protected: true },
-];
+type State = "current" | "missing" | "modified";
+
+/** The command itself is a link into the checkout: a copy could not find the code beside it. */
+const LAUNCHER = { src: "scripts/sw", destRel: ".local/bin/shipwright" };
+/** Yours once it is there: a new version is only pointed out, never written over it. */
+const TMUX_CONF = { src: "tmux/tmux.conf", destRel: ".tmux/tmux.conf" };
 
 const HELP_TEXT = [
   "Shipwright Upgrade — Detect and apply updates from a Shipwright checkout",
@@ -32,57 +32,50 @@ function parseUpgradeArgs(
   return { repoPath, apply, help };
 }
 
-function simpleHash(text: string): string {
-  let h = 2166136261;
-  for (let i = 0; i < text.length; i++) {
-    h ^= text.charCodeAt(i);
-    h = Math.imul(h, 16777619);
-  }
-  return (h >>> 0).toString(16).padStart(8, "0");
+/** The checkout, as an absolute path; null when the folder is not a Shipwright checkout. */
+async function resolveRepoPath(ws: WorkspaceStore, explicit: string): Promise<string | null> {
+  const from = explicit || ws.cwd;
+  const r = await ws.run(["git", "-C", from, "rev-parse", "--show-toplevel"], { timeoutMs: 3_000 });
+  const root = r.exitCode === 0 && r.stdout.trim() ? r.stdout.trim() : from;
+  return (await ws.exists(`${root}/${LAUNCHER.src}`)) ? root : null;
 }
 
-async function resolveRepoPath(ws: WorkspaceStore, explicit: string): Promise<string> {
-  if (explicit) return explicit;
-  const r = await ws.run(["git", "rev-parse", "--show-toplevel"], { timeoutMs: 3_000 });
-  return r.exitCode === 0 && r.stdout.trim() ? r.stdout.trim() : ws.cwd;
+async function syncLauncher(ws: WorkspaceStore, repo: string, apply: boolean): Promise<State> {
+  const target = `${repo}/${LAUNCHER.src}`;
+  const dest = `${ws.home}/${LAUNCHER.destRel}`;
+  const link = await ws.run(["readlink", dest]);
+  if (link.exitCode === 0 && link.stdout.trim() === target) return "current";
+  const state = link.exitCode === 0 || (await ws.exists(dest)) ? "modified" : "missing";
+  if (!apply) return state;
+  await ws.run(["mkdir", "-p", dest.slice(0, dest.lastIndexOf("/"))]);
+  if (link.exitCode !== 0 && state === "modified") {
+    await ws.run(["cp", "-p", dest, `${dest}.pre-upgrade.bak`]);
+  }
+  const made = await ws.run(["ln", "-sfn", target, dest]);
+  if (made.exitCode !== 0) throw new Error(`could not link ${dest}: ${made.stderr.trim()}`);
+  return state;
 }
 
-async function syncManagedFiles(
-  ws: WorkspaceStore,
-  repoPath: string,
-  apply: boolean,
-): Promise<{
-  upToDate: number;
-  missing: number;
-  modified: number;
-  entries: Record<string, string>;
-}> {
-  let upToDate = 0;
-  let missing = 0;
-  let modified = 0;
-  const entries: Record<string, string> = {};
-  for (const item of MANAGED_FILES) {
-    const srcText = await ws.readText(`${repoPath}/${item.src}`);
-    if (srcText === null) continue;
-    const srcHash = simpleHash(srcText);
-    entries[item.src] = srcHash;
-    const destPath = `${ws.home}/${item.destRel}`;
-    const destText = await ws.readText(destPath);
-    if (destText === null) {
-      missing++;
-      if (apply) await ws.writeText(destPath, srcText);
-    } else if (simpleHash(destText) === srcHash) {
-      upToDate++;
-    } else {
-      modified++;
-      if (apply) {
-        await ws.writeText(`${destPath}.pre-upgrade.bak`, destText);
-        await ws.writeText(destPath, srcText);
-      }
-    }
-  }
-  return { upToDate, missing, modified, entries };
+async function syncTmuxConf(ws: WorkspaceStore, repo: string, apply: boolean): Promise<State> {
+  const theirs = await ws.readText(`${repo}/${TMUX_CONF.src}`);
+  const dest = `${ws.home}/${TMUX_CONF.destRel}`;
+  const yours = await ws.readText(dest);
+  if (theirs === null || yours === theirs) return "current";
+  if (yours !== null) return "modified";
+  if (apply) await ws.writeText(dest, theirs);
+  return "missing";
 }
+
+const APPLIED: Readonly<Record<State, string>> = {
+  current: "UP TO DATE",
+  missing: "installed",
+  modified: "updated",
+};
+const FOUND: Readonly<Record<State, string>> = {
+  current: "UP TO DATE",
+  missing: "MISSING",
+  modified: "modified",
+};
 
 export async function runUpgrade(
   args: readonly string[],
@@ -94,20 +87,25 @@ export async function runUpgrade(
     io.out(HELP_TEXT);
     return 0;
   }
-  const repoPath = await resolveRepoPath(ws, opts.repoPath);
-  io.out(`Comparing installed Shipwright files against ${repoPath}`);
-  const { upToDate, missing, modified, entries } = await syncManagedFiles(ws, repoPath, opts.apply);
-  const manifest = { schema: 1, repo_path: repoPath, files: entries };
-  await ws.writeText(
-    `${ws.home}/.shipwright/manifest.json`,
-    `${JSON.stringify(manifest, null, 2)}\n`,
-  );
-  if (opts.apply) {
-    io.out(`Applying updates from ${repoPath}...`);
-    io.out(`Manifest updated (${upToDate} UP TO DATE, ${modified} updated, ${missing} installed).`);
-    return 0;
+  const repo = await resolveRepoPath(ws, opts.repoPath);
+  if (!repo) {
+    io.err(`Not a Shipwright checkout: ${opts.repoPath || ws.cwd}. Name one with --repo-path.`);
+    return 1;
   }
-  io.out(`SUMMARY: ${upToDate} UP TO DATE, ${modified} modified, ${missing} MISSING`);
-  if (modified > 0 || missing > 0) io.out("Run with --apply to install or update changed files.");
+  io.out(`Comparing the installed Shipwright with ${repo}`);
+  let launcher: State;
+  try {
+    launcher = await syncLauncher(ws, repo, opts.apply);
+  } catch (cause) {
+    io.err(`Upgrade failed: ${cause instanceof Error ? cause.message : String(cause)}`);
+    return 1;
+  }
+  const tmux = await syncTmuxConf(ws, repo, opts.apply);
+  const words = opts.apply ? APPLIED : FOUND;
+  io.out(`  ${words[launcher]}  ~/${LAUNCHER.destRel}`);
+  io.out(`  ${tmux === "modified" ? "yours, kept" : words[tmux]}  ~/${TMUX_CONF.destRel}`);
+  if (!opts.apply && (launcher !== "current" || tmux === "missing")) {
+    io.out("Run with --apply to install or update.");
+  }
   return 0;
 }

@@ -142,6 +142,12 @@ export async function findOpenPrUrl(
   return /^https?:\/\//.test(url) ? url : null;
 }
 
+export async function isMerged(runner: ProcessRunner, pr: number): Promise<boolean> {
+  const argv = ["gh", "pr", "view", String(pr), "--json", "state", "--jq", ".state"];
+  const r = await runOrFail(runner, { argv, timeoutMs: 20_000 });
+  return r.exitCode === 0 && r.stdout.trim() === "MERGED";
+}
+
 export const patrolIssueFlags = (input: NewPatrolIssue): string[] => [
   `--title=${input.title.slice(0, MAX_TITLE_CHARS)}`,
   "--body-file",

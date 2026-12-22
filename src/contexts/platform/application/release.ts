@@ -2,14 +2,9 @@
  * Port of `scripts/sw-release.sh` (F2 — uses WorkspaceStore port only).
  */
 import type { WorkspaceStore } from "../../../shared/kernel/ports";
-import {
-  bumpVersion,
-  parseGitLogLines,
-  parseVersion,
-  recommendBump,
-  renderChangelogMarkdown,
-} from "../domain/release-semver";
+import { parseVersion } from "../domain/release-semver";
 import type { PlatformIO } from "./changelog";
+import { lastTag, nextRelease } from "./release-notes";
 
 const HELP_TEXT = [
   "Shipwright Release — Release train automation",
@@ -25,19 +20,15 @@ const HELP_TEXT = [
   "  help        Show this help message",
 ].join("\n");
 
-async function readCurrentTag(ws: WorkspaceStore): Promise<string> {
-  const r = await ws.run(["git", "describe", "--tags", "--abbrev=0"], { timeoutMs: 5_000 });
-  return r.exitCode === 0 && r.stdout.trim() ? r.stdout.trim() : "v0.0.0";
-}
-
 async function handleStatus(ws: WorkspaceStore, io: PlatformIO): Promise<number> {
-  const tag = await readCurrentTag(ws);
-  const rev = await ws.run(["git", "rev-list", "--count", `${tag}..HEAD`], { timeoutMs: 5_000 });
+  const tag = await lastTag(ws);
+  const range = tag ? `${tag}..HEAD` : "HEAD";
+  const rev = await ws.run(["git", "rev-list", "--count", range], { timeoutMs: 5_000 });
   const branch = await ws.run(["git", "rev-parse", "--abbrev-ref", "HEAD"], { timeoutMs: 5_000 });
   io.out(
     [
       "Release Status",
-      `  Current version: ${tag}`,
+      `  Current version: ${tag ?? "none"}`,
       `  Branch:          ${branch.stdout.trim() || "main"}`,
       `  Commits ahead:   ${rev.stdout.trim() || "0"}`,
     ].join("\n"),
@@ -71,13 +62,8 @@ async function handleTag(
 }
 
 async function handleChangelog(ws: WorkspaceStore, io: PlatformIO): Promise<number> {
-  const tag = await readCurrentTag(ws);
-  const log = await ws.run(["git", "log", "--pretty=format:%h|%s|%b"], { timeoutMs: 10_000 });
-  const commits = parseGitLogLines(log.stdout);
-  const next = bumpVersion(tag, recommendBump(commits)) ?? "v0.1.0";
-  io.out(
-    `Changelog generated from ${tag} to ${next}:\n${renderChangelogMarkdown(tag, next, commits)}`,
-  );
+  const { from, version, notes } = await nextRelease(ws);
+  io.out(`Changelog generated from ${from} to ${version}:\n${notes}`);
   return 0;
 }
 

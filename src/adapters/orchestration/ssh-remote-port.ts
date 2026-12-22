@@ -18,11 +18,11 @@ import type { Durability } from "../../shared/kernel/durability";
 import type { ProcessRunner } from "../../shared/kernel/ports";
 import { err, ok } from "../../shared/kernel/result";
 import { resolvePaths } from "../paths";
+import { RunHistoryReader } from "../state/run-history-reader";
 import { withStateLease } from "../state/state-lease";
 
 const REMOTE_EVENTS_RUN_ID = "remote-events";
 const MACHINES_FILE_NAME = "machines" + ".json";
-const DAEMON_STATE_NAME = "daemon-state" + ".json";
 const SSH_OPTS = [
   "-o",
   "ConnectTimeout=5",
@@ -33,12 +33,22 @@ const SSH_OPTS = [
 ];
 
 const REMOTE_HEALTH_SCRIPT = [
-  'daemon_pid=""; hb_count=0; active=0',
+  'daemon_pid=""; hb_count=0',
   'if [ -f "$HOME/.shipwright/daemon.pid" ]; then p=$(cat "$HOME/.shipwright/daemon.pid" 2>/dev/null || true); if [ -n "$p" ] && kill -0 "$p" 2>/dev/null; then daemon_pid="$p"; fi; fi',
   'if [ -d "$HOME/.shipwright/heartbeats" ]; then hb_count=$(ls -1 "$HOME/.shipwright/heartbeats/" 2>/dev/null | wc -l | tr -d " "); fi',
-  "if [ -f \"$HOME/.shipwright/daemon-state.json\" ]; then active=$(python3 -c \"import json; d=json.load(open('$HOME/.shipwright/daemon-state.json')); print(len(d.get('active_jobs',{})))\" 2>/dev/null || echo 0); fi",
-  `echo "\${daemon_pid:-none}|\${hb_count}|\${active}"`,
+  `echo "\${daemon_pid:-none}|\${hb_count}"`,
 ].join("\n");
+
+/** The number of running jobs in what the machine's own `shipwright status --json` printed. */
+function runningJobs(status: string): number {
+  try {
+    const told = JSON.parse(status) as { daemon?: { active_jobs?: unknown } | null };
+    const jobs = told.daemon?.active_jobs;
+    return Array.isArray(jobs) ? jobs.length : 0;
+  } catch {
+    return 0; // An older or missing shipwright there: the machine is still reachable.
+  }
+}
 
 function shellQuote(value: string): string {
   return `'${value.replace(/'/g, "'\\''")}'`;
@@ -60,6 +70,7 @@ export class SshRemotePort implements RemotePort {
   private readonly home: string;
   private readonly shipwrightDir: string;
   private readonly childEnv: Readonly<Record<string, string>>;
+  private readonly history: RunHistoryReader;
 
   constructor(
     private readonly runner: ProcessRunner,
@@ -70,6 +81,7 @@ export class SshRemotePort implements RemotePort {
     this.home = resolvePaths(env).home;
     this.shipwrightDir = join(this.home, ".shipwright");
     this.childEnv = toStringEnv(env);
+    this.history = RunHistoryReader.fromEnv(env);
   }
 
   machinesFilePath(): string {
@@ -160,30 +172,26 @@ export class SshRemotePort implements RemotePort {
     }
     const hbDir = join(this.shipwrightDir, "heartbeats");
     const hbCount = existsSync(hbDir) ? readdirSync(hbDir).length : 0;
-    let active = 0;
-    const stateFile = join(this.shipwrightDir, DAEMON_STATE_NAME);
-    if (existsSync(stateFile)) {
-      try {
-        const parsed = JSON.parse(readFileSync(stateFile, "utf8")) as { active_jobs?: unknown };
-        if (Array.isArray(parsed.active_jobs)) active = parsed.active_jobs.length;
-        else if (parsed.active_jobs && typeof parsed.active_jobs === "object") {
-          active = Object.keys(parsed.active_jobs).length;
-        }
-      } catch {
-        // ignore invalid state
-      }
-    }
+    const active = this.history.daemon().active.length;
     return `${daemonPid}|${hbCount}|${active}`;
   }
 
   async probeMachineHealth(machine: MachineEntry): Promise<string> {
     if (isLocalhost(machine.host)) return this.probeLocalHealth();
+    const sw = shellQuote(`${machine.shipwright_path}/scripts/sw`);
     const res = await this.runner.run({
-      argv: ["ssh", ...SSH_OPTS, sshTarget(machine.host, machine.ssh_user), REMOTE_HEALTH_SCRIPT],
+      argv: [
+        "ssh",
+        ...SSH_OPTS,
+        sshTarget(machine.host, machine.ssh_user),
+        `${REMOTE_HEALTH_SCRIPT}\n${sw} status --json 2>/dev/null || true`,
+      ],
       env: this.childEnv,
       timeoutMs: 10_000,
     });
-    return res.exitCode === 0 && res.stdout.trim() ? res.stdout.trim() : "error|0|0";
+    const [health = "", ...status] = res.stdout.trim().split("\n");
+    if (res.exitCode !== 0 || !health) return "error|0|0";
+    return `${health}|${runningJobs(status.join("\n"))}`;
   }
 
   private sshExec(target: string, remoteCmd: string, timeoutMs = 15_000) {
