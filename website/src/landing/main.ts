@@ -1,5 +1,6 @@
 import { ATTACKS } from "./attacks";
 import { type Rigging, Voyage } from "./voyage";
+import { wheel } from "./wheel";
 
 const words = (s?: string): string[] => (s ?? "").split(",").filter(Boolean);
 
@@ -84,7 +85,7 @@ function dragging(voyage: Voyage): void {
   }
 }
 
-/** The five attacks: each tab fires at the ship, and the answer prints once it lands. */
+/** The four attacks: each tab fires at the ship, and the answer prints once it lands. */
 function attacks(voyage?: Voyage): void {
   const section = document.querySelector<HTMLElement>("#sink");
   const tabs = [...document.querySelectorAll<HTMLButtonElement>("[role=tab]")];
@@ -195,5 +196,6 @@ function launch(): Voyage | undefined {
 const voyage = launch();
 if (voyage) dragging(voyage);
 attacks(voyage);
+wheel();
 copyButtons();
 hail();

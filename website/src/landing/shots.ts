@@ -29,7 +29,7 @@ interface Shot {
   hit: boolean;
 }
 
-const FLIGHT: Record<Attack, number> = { ball: 0.85, torpedo: 1.1, lightning: 0.35, waves: 1.25, breaker: 1.25 };
+const FLIGHT: Record<Attack, number> = { ball: 0.85, torpedo: 1.1, lightning: 0.35, breaker: 1.25 };
 const spread = (n: number): number => (Math.random() - 0.5) * 2 * n;
 
 export class Battle {
@@ -100,8 +100,7 @@ export class Battle {
       this.spin += 0.35;
     } else {
       this.splash(ship.x - ship.size * 0.8, ship.y, 1.1);
-      if (shot.kind === "waves") this.splash(ship.x + ship.size * 0.9, ship.y, 1.1);
-      this.spin += shot.kind === "waves" ? 0.4 : 0.85;
+      this.spin += 0.85;
     }
   }
 
@@ -133,12 +132,11 @@ export class Battle {
     const at = (shot: Shot, from: number): Surge => {
       const k = shot.age / FLIGHT[shot.kind];
       const rise = Math.min(1, k * 2) * Math.max(0, 1 - Math.max(0, k - 0.9) / 0.9);
-      const tall = shot.kind === "breaker" ? 0.62 : 0.36;
-      return [ship.x + from * ship.size * 2.8 * (1 - k), ship.size * tall * rise, ship.size * 0.62];
+      return [ship.x + from * ship.size * 2.8 * (1 - k), ship.size * 0.62 * rise, ship.size * 0.62];
     };
-    const wave = this.shots.filter((s) => s.kind === "waves" || s.kind === "breaker").at(-1);
+    const wave = this.shots.filter((s) => s.kind === "breaker").at(-1);
     if (!wave) return [flat, flat];
-    return [at(wave, -1), wave.kind === "waves" ? at(wave, 1) : flat];
+    return [at(wave, -1), flat];
   }
 
   step(dt: number, ship: Ship, sea: Pick<Frame, "mood" | "surges" | "time">): void {

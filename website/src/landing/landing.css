@@ -111,7 +111,8 @@ main > section:not([data-mood]) {
 }
 .boundary,
 .start,
-.limits {
+.limits,
+.helm {
   background: #fff;
 }
 .still #sea,
@@ -268,7 +269,9 @@ nav a:hover {
 h1 {
   font-size: clamp(2.9rem, 7.4vw, 7.5rem);
   line-height: 0.92;
-  max-width: 8.6em;
+}
+h1 span {
+  display: block;
 }
 .pitch > p {
   font-size: clamp(1.1rem, 1.45vw, 1.35rem);
@@ -313,6 +316,182 @@ h1 {
 }
 .pitch .command {
   margin-top: 30px;
+}
+
+/* Helm */
+.helm {
+  overflow: clip;
+}
+.helm .wrap {
+  --size: min(50vw, 860px, max(88svh, 560px));
+  --reach: calc(var(--size) * 0.54);
+  display: grid;
+  grid-template: "wheel words" auto "wheel desk" 1fr / minmax(0, 0.82fr) minmax(0, 1fr);
+  gap: 32px 3vw;
+  min-height: 100svh;
+  padding-block: clamp(56px, 6vw, 96px);
+}
+.words {
+  grid-area: words;
+}
+.words h2 {
+  font-size: clamp(2.1rem, 3.5vw, 3.9rem);
+}
+.words p {
+  margin-top: 18px;
+  font-size: 1.125rem;
+  max-width: 58ch;
+}
+.wheel {
+  grid-area: wheel;
+  position: relative;
+  border: 0;
+  min-height: calc(var(--size) * 1.04);
+}
+.rim {
+  position: absolute;
+  top: 50%;
+  left: calc(var(--gutter) * -1);
+  width: var(--size);
+  height: var(--size);
+  translate: -50% -50%;
+  cursor: grab;
+  touch-action: none;
+  fill: var(--ink);
+}
+.held .rim {
+  cursor: grabbing;
+}
+.turns {
+  rotate: calc(var(--turn, 0deg) + var(--base, 0deg));
+  transition: rotate 0.7s cubic-bezier(0.3, 1.5, 0.5, 1);
+}
+.held .turns {
+  transition: none;
+}
+.king {
+  fill: var(--lead);
+}
+.rope {
+  stroke: var(--ink);
+  stroke-width: 9;
+  stroke-linecap: round;
+}
+.ring {
+  fill: none;
+  stroke: var(--ink);
+  stroke-width: 66;
+}
+.inlay {
+  fill: none;
+  stroke: #ffffff2e;
+  stroke-width: 3;
+}
+.peg {
+  fill: #ffffff59;
+}
+.hub {
+  fill: var(--lead);
+}
+.wheel label {
+  position: absolute;
+  top: 50%;
+  left: calc(var(--gutter) * -1);
+  cursor: pointer;
+  transform: translate(calc(cos(var(--a)) * var(--reach)), calc(sin(var(--a)) * var(--reach) - 50%));
+}
+.wheel label span {
+  display: block;
+  padding: 8px 12px;
+  border-radius: 6px;
+  font-weight: 800;
+  font-stretch: 125%;
+  font-size: clamp(1.05rem, 1.6vw, 1.7rem);
+  line-height: 1.1;
+  letter-spacing: -0.03em;
+  white-space: nowrap;
+  transform-origin: left;
+  transition: scale 0.35s, background-color 0.2s;
+}
+.wheel label:hover span {
+  background: var(--mist);
+}
+.wheel input:checked + span {
+  scale: 1.12;
+  background: var(--lead);
+}
+.wheel input:focus-visible + span {
+  outline: 3px solid var(--ink);
+  outline-offset: 3px;
+}
+.desk {
+  grid-area: desk;
+  /* As tall as the longest check, so the wheel stays put while you turn it. */
+  min-height: 40rem;
+  background: var(--deep);
+  color: var(--foam);
+  border-radius: 6px;
+  padding: clamp(20px, 2.2vw, 34px);
+}
+.desk .top {
+  display: flex;
+  justify-content: space-between;
+  align-items: start;
+  gap: 16px;
+}
+.desk button {
+  flex: none;
+  border: 0;
+  border-radius: 6px;
+  padding: 10px 16px;
+  background: #fff;
+  color: var(--ink);
+  font-weight: 700;
+}
+.desk button:hover {
+  background: var(--lead);
+}
+.desk pre {
+  min-height: 0;
+  margin-top: 18px;
+}
+.file {
+  background: #0b2d28;
+  border-radius: 6px;
+  padding: 14px 18px;
+}
+.file b {
+  display: block;
+  margin-bottom: 6px;
+  color: #8fc9b8;
+  font-weight: 500;
+}
+.file mark {
+  margin-inline: -18px;
+  padding: 2px 18px;
+  display: block;
+  background: var(--lead);
+  color: var(--deep);
+  font-weight: 700;
+}
+[data-trial="good"] mark {
+  background: var(--mist);
+}
+[data-trial="good"] .verdict {
+  color: #fff;
+}
+.desk .answer {
+  align-items: center;
+  margin-top: 0;
+}
+.desk [data-trial] > * {
+  animation: print 0.35s both;
+}
+.desk .file {
+  animation-delay: 0.1s;
+}
+.desk .said {
+  animation-delay: 0.2s;
 }
 
 /* Stages */
@@ -391,7 +570,7 @@ h1 {
 #picker h2 {
   font-size: clamp(2rem, 3.6vw, 3.4rem);
 }
-fieldset {
+#picker fieldset {
   border: 0;
   display: flex;
   flex-wrap: wrap;
@@ -406,22 +585,22 @@ input[type="radio"] {
   height: 1px;
   overflow: hidden;
 }
-fieldset label {
+#picker label {
   position: relative;
   cursor: pointer;
 }
-fieldset span {
+#picker label span {
   display: block;
   padding: 10px 16px;
   border-radius: 6px;
   background: #11403a;
   font-weight: 700;
 }
-fieldset label:hover span {
+#picker label:hover span {
   background: #1b5a50;
 }
-input:checked + span,
-fieldset label:hover input:checked + span {
+#picker input:checked + span,
+#picker label:hover input:checked + span {
   background: #fff;
   color: var(--ink);
 }
@@ -762,20 +941,36 @@ pre {
 .limits h2 {
   font-size: clamp(2.1rem, 4.6vw, 4.25rem);
 }
+.ledger {
+  display: grid;
+  grid-template-columns: 1fr 2fr;
+  gap: 48px 5vw;
+  margin-top: clamp(40px, 5vw, 72px);
+}
+.ledger h3 {
+  padding-bottom: 16px;
+  border-bottom: 3px solid var(--foam);
+}
+.ledger > div + div h3 {
+  border-color: var(--lead);
+  color: var(--lead);
+}
 dl {
   display: grid;
-  grid-template-columns: repeat(3, 1fr);
-  gap: 40px 5vw;
-  margin-top: clamp(40px, 5vw, 72px);
-  font-size: 1.15rem;
+  gap: 32px 5vw;
+  margin-top: 28px;
+  font-size: 1.1rem;
+}
+.ledger > div + div dl {
+  grid-template-columns: 1fr 1fr;
 }
 dt {
   font-weight: 700;
   font-stretch: 112%;
-  font-size: clamp(1.35rem, 2vw, 1.8rem);
+  font-size: 1.3rem;
   line-height: 1.15;
   letter-spacing: -0.015em;
-  margin-bottom: 12px;
+  margin-bottom: 10px;
 }
 
 /* Close */
@@ -822,11 +1017,56 @@ dt {
   .head,
   .start li,
   .fleet a,
-  dl {
+  .ledger,
+  .ledger > div + div dl {
     grid-template-columns: minmax(0, 1fr);
   }
-  header nav a:nth-child(-n + 2) {
+  /* The wheel rises from under its labels, and the king spoke points up at them. */
+  .helm .wrap {
+    --size: 116vw;
+    --base: -90deg;
+    display: block;
+  }
+  .wheel {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+    min-height: 0;
+    margin: 28px calc(var(--gutter) * -1) 0;
+    padding: 0 var(--gutter) 50vw;
+    overflow: clip;
+  }
+  .rim {
+    top: auto;
+    bottom: 0;
+    left: 50%;
+    translate: -50% 58%;
+    touch-action: pan-y;
+  }
+  .wheel label {
+    position: relative;
+    inset: auto;
+    transform: none;
+  }
+  .wheel label span {
+    font-size: 1rem;
+    background: var(--mist);
+  }
+  .wheel input:checked + span {
+    scale: 1;
+  }
+  .desk {
+    min-height: 0;
+    position: relative;
+    margin-inline: calc(var(--gutter) * -1);
+    border-radius: 0;
+    padding-inline: var(--gutter);
+  }
+  header nav a:nth-child(-n + 3) {
     display: none;
+  }
+  h1 {
+    font-size: clamp(1.7rem, 8.5vw, 5.4rem);
   }
   .pitch {
     padding-top: 20px;
