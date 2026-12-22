@@ -22,9 +22,8 @@ A change is done when `bun run check` passes. Failure messages name the rule and
 - `src/cli` — thin commands; `src/main.ts` wires adapters into use cases.
 
 Target contexts: delivery, orchestration, planning, quality, learning, governance, intelligence,
-integrations, observability, teams, platform. In code so far: orchestration, learning, governance,
-integrations, intelligence, planning, quality, delivery, platform. `docs/architecture.md` maps each
-to its commands.
+integrations, observability, teams, platform. All eleven are in code; `docs/architecture.md` maps
+each to its commands.
 
 ## Fitness rules (spec §3.3, ADR-0008)
 

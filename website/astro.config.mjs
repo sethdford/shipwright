@@ -84,8 +84,9 @@ export default defineConfig({
           ],
         },
         {
-          label: "v15.0 Machine-Verified TCB & Frontier",
+          label: "Verified Autonomy (v5 to v15)",
           items: [
+            { label: "What v10 to v15 Added", link: "/guides/v10-v15-verified-autonomy/" },
             { label: "v14 & v15 Machine-Verified TCB", link: "/guides/v14-v15-machine-verified-tcb/" },
             { label: "v9.0 Post-Late-2026-Frontier", link: "/guides/v9-post-frontier/" },
             { label: "v8.0 Beyond-Frontier & Hybrid PQ", link: "/guides/v8-beyond-frontier/" },

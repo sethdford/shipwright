@@ -147,6 +147,7 @@ export {
   parseWebhookEvent,
   type WebhookEventSummary,
 } from "./domain/webhook";
+export type * from "./migration-writer-port";
 export type * from "./ops-writer-port";
 export type {
   DaemonGithubWriter,
