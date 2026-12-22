@@ -64,7 +64,7 @@ export async function markedBy(
 
 const Pull = z.object({
   fork: z.boolean(),
-  conflicts: z.boolean().default(false),
+  conflicts: z.boolean().nullable().default(false),
   state: z.string(),
   merged: z.boolean(),
   head: z.string(),
@@ -118,11 +118,15 @@ function stateFor(v: {
   return "closed";
 }
 
+const MERGEABLE_TRIES = 6;
+const MERGEABLE_PAUSE_MS = 3000;
+
 export class GhStewardReader implements StewardReader {
   /** inActions: running in GitHub Actions (GITHUB_ACTIONS=true), where gh may hold the built-in token. */
   constructor(
     private readonly runner: ProcessRunner,
     private readonly inActions = false,
+    private readonly pause: () => Promise<void> = () => Bun.sleep(MERGEABLE_PAUSE_MS),
   ) {}
 
   async self(): Promise<Result<string, AdapterError>> {
@@ -135,11 +139,27 @@ export class GhStewardReader implements StewardReader {
     return login ? ok(login) : err({ kind: "failed", message: "gh api user returned no login" });
   }
 
+  /** GitHub works out whether a PR can merge after it is asked, so an open "unknown" is asked again. */
   async pull(pr: number): Promise<Result<PullSnapshot, AdapterError>> {
+    for (let asked = 1; ; asked++) {
+      const read = await this.readPull(pr);
+      if (!read.ok) return read;
+      const { conflicts, ...pull } = read.value;
+      const known = conflicts !== null || pull.state !== "open";
+      if (known || asked === MERGEABLE_TRIES) return ok({ ...pull, conflicts: conflicts === true });
+      await this.pause();
+    }
+  }
+
+  private async readPull(
+    pr: number,
+  ): Promise<
+    Result<Omit<PullSnapshot, "conflicts"> & { conflicts: boolean | null }, AdapterError>
+  > {
     const jq =
       "{state, merged: (.merged // false), head: .head.sha, base: .base.sha, ref: .head.ref, " +
       'fork: ((.head.repo.full_name // "") != .base.repo.full_name), ' +
-      'conflicts: (.mergeable_state == "dirty")}';
+      'conflicts: (if .mergeable_state == "dirty" then true elif .mergeable_state == "unknown" then null else false end)}';
     const r = await ghGet(this.runner, `${REPO}/pulls/${pr}`, jq);
     if (!r.ok) return r;
     const p = parseLines(r.value, Pull);

@@ -37,5 +37,5 @@ async function catchUp(port: BaseMergePort, repoRoot: string, baseBranch: string
       : null;
   return moved?.ok
     ? `brought up to date with ${baseBranch}`
-    : `could not be brought up to date with ${baseBranch}; continuing as it is`;
+    : `does not take ${baseBranch} as it is; the build stage resolves that first`;
 }
