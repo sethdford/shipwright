@@ -1,3 +1,4 @@
+import { endMark } from "../../../shared/kernel/run-summary";
 import { formatElapsed, formatEventTime, formatTimestampHuman } from "./status";
 import type {
   DaemonStateSnapshot,
@@ -160,8 +161,7 @@ function renderDaemonLists(
   if (daemon.recent_completions.length > 0) {
     lines.push("", "  Recent Completions");
     for (const c of daemon.recent_completions.slice(0, 5)) {
-      const icon = c.result === "success" ? "✓" : "✗";
-      lines.push(`    ${icon} #${c.issue}  ${c.result}  (${c.duration ?? "—"})`);
+      lines.push(`    ${endMark(c.result)} #${c.issue}  ${c.result}  (${c.duration ?? "—"})`);
     }
   }
   const eventLines = events.map(renderDaemonEvent).filter((l): l is string => l !== null);

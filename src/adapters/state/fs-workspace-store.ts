@@ -10,9 +10,11 @@ import {
 } from "node:fs";
 import { dirname, resolve } from "node:path";
 import type { ProcessResult, ProcessRunner, WorkspaceStore } from "../../shared/kernel/ports";
+import type { RunEvent } from "../../shared/kernel/run-history";
 import { FileReceiptKeyring } from "../delivery/receipt-keyring";
 import { resolvePaths } from "../paths";
 import { NodeArtifactStore } from "./node-artifact-store";
+import { RunHistoryReader } from "./run-history-reader";
 
 /**
  * F5-compliant `WorkspaceStore` implementation backed by `NodeArtifactStore` and `ProcessRunner`.
@@ -46,6 +48,10 @@ export class FsWorkspaceStore implements WorkspaceStore {
       }
     }
     return out;
+  }
+
+  async runEvents(): Promise<readonly RunEvent[]> {
+    return RunHistoryReader.fromEnv(this.env).events();
   }
 
   async readText(path: string): Promise<string | null> {

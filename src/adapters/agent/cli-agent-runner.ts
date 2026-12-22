@@ -12,7 +12,7 @@ import type {
 } from "../../shared/kernel/ports";
 import { err, ok, type Result } from "../../shared/kernel/result";
 import { runOrFail } from "../process/run-or-fail";
-import { ZERO_USAGE } from "./agent-failure";
+import { classifyText, ZERO_USAGE } from "./agent-failure";
 import { gitIdentityEnv } from "./agent-git-identity";
 import {
   AGENT_DENIED_TOOLS,
@@ -45,6 +45,9 @@ export interface CliAgentOptions {
   readonly srt?: boolean;
   readonly platform?: NodeJS.Platform;
 }
+
+/** Out of turns or budget: `claude` exits with 1, but the work it did until then is there. */
+const STOPPED_AT_A_LIMIT = /"subtype":\s*"error_max_(?:turns|budget_usd)"/;
 
 const SAFE_SESSION_ID_RE = /^[A-Za-z0-9][A-Za-z0-9._:-]{0,127}$/;
 
@@ -189,10 +192,12 @@ export class CliAgentRunner implements AgentRunner {
       durationMs: 0,
     };
     const sessionId = extracted.sessionId ?? "";
-    if (out.exitCode !== 0 && !out.stdout.trim()) {
+    if (out.exitCode !== 0 && !STOPPED_AT_A_LIMIT.test(out.stdout)) {
+      const said = out.stdout.trim() ? extracted.text : out.stderr.trim();
+      const message = said || `claude exited with ${out.exitCode}`;
       return err({
-        kind: "execution",
-        message: (out.stderr || `claude exited with ${out.exitCode}`).trim(),
+        kind: classifyText(message),
+        message,
         usage,
         ...(sessionId ? { sessionId } : {}),
       });

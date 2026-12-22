@@ -214,13 +214,13 @@ async function cmdFleetStatus(
 }
 
 function cmdFleetMetrics(port: FleetPort, io: FleetIO, periodDays: number, json: boolean): number {
-  const raw = port.readTextFile(port.eventsFilePath());
-  if (raw === null) {
-    io.err(`✗ No events file found at ${port.eventsFilePath()}`);
+  const events = port.runEvents();
+  if (events.length === 0) {
+    io.err("✗ No runs are recorded on this machine yet");
     io.out("▸ Events are generated when running shipwright daemon or shipwright pipeline");
     return 1;
   }
-  const report = computeFleetMetrics(raw, periodDays, port.nowEpoch());
+  const report = computeFleetMetrics(events, periodDays, port.nowEpoch());
   if (!report) {
     io.out(`⚠ No events in the last ${periodDays} day(s)`);
     return 0;

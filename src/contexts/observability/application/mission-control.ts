@@ -1,15 +1,15 @@
-import type { WorkspaceStore } from "../../../shared/kernel/ports";
+import type { RunEvent } from "../../../shared/kernel/run-history";
+import { countRuns, type RunSummary, summarizeRuns } from "../../../shared/kernel/run-summary";
+import type { DaemonJobRecord, DaemonStateSnapshot } from "../domain/status-types";
+
+export interface MissionControlSources {
+  runEvents(): Promise<readonly RunEvent[]>;
+  readDaemonState(): Promise<DaemonStateSnapshot | null>;
+}
 
 export interface MissionControlIO {
   out(line: string): void;
   err(line: string): void;
-}
-
-interface DaemonStateLite {
-  active_jobs?: Array<{ issue?: number; title?: string; pid?: number; started_at?: string }>;
-  completed?: unknown[];
-  failed?: unknown[];
-  queued?: unknown[];
 }
 
 const HELP_TEXT = [
@@ -22,39 +22,43 @@ const HELP_TEXT = [
   "  help                    Show this help message",
 ].join("\n");
 
-async function readDaemonState(ws: WorkspaceStore): Promise<DaemonStateLite> {
-  const raw = await ws.readText(`${ws.home}/.shipwright/daemon-state.json`);
-  if (!raw) return {};
-  try {
-    return JSON.parse(raw) as DaemonStateLite;
-  } catch {
-    return {};
-  }
+function describeRun(run: RunSummary, jobs: readonly DaemonJobRecord[]): string {
+  const job = jobs.find((candidate) => String(candidate.issue) === run.issue);
+  const what = run.issue ? `#${run.issue} ${job?.title ?? run.goal ?? ""}` : (run.goal ?? run.id);
+  const pid = job?.pid ? ` (pid ${job.pid})` : "";
+  return `  ${what.split("\n")[0]?.trim()} stage=${run.lastStage ?? "intake"}${pid}`;
 }
 
-async function handleShow(ws: WorkspaceStore, io: MissionControlIO): Promise<number> {
-  const state = await readDaemonState(ws);
-  const active = state.active_jobs ?? [];
-  const completed = state.completed?.length ?? 0;
-  const failed = state.failed?.length ?? 0;
-  const queued = state.queued?.length ?? 0;
+const section = (title: string, lines: readonly string[]): string[] => [
+  title,
+  ...(lines.length === 0 ? ["  (none)"] : lines),
+];
+
+async function handleShow(sources: MissionControlSources, io: MissionControlIO): Promise<number> {
+  const [events, daemon] = await Promise.all([sources.runEvents(), sources.readDaemonState()]);
+  const runs = summarizeRuns(events);
+  const count = countRuns(runs);
+  const jobs = daemon?.active_jobs ?? [];
+  const lines = (status: RunSummary["status"]) =>
+    runs.filter((run) => run.status === status).map((run) => describeRun(run, jobs));
+  const numbers = [
+    `Active: ${count.active}`,
+    `Queued: ${daemon?.queued.length ?? 0}`,
+    `Waiting for you: ${count.waiting}`,
+    `Completed: ${count.succeeded}`,
+    `Failed: ${count.failed}`,
+  ];
   io.out("═══ MISSION CONTROL ═══");
   io.out("Summary Statistics");
-  io.out(
-    `  Active: ${active.length}  Queued: ${queued}  Completed: ${completed}  Failed: ${failed}`,
-  );
-  io.out("Active Pipelines");
-  if (active.length === 0) {
-    io.out("  (none)");
-  } else {
-    for (const j of active) io.out(`  #${j.issue ?? "?"} ${j.title ?? ""} (pid ${j.pid ?? 0})`);
-  }
+  io.out(`  ${numbers.join("  ")}`);
+  for (const line of section("Active Pipelines", lines("running"))) io.out(line);
+  for (const line of section("Waiting for your approval", lines("waiting"))) io.out(line);
   return 0;
 }
 
 export async function runMissionControl(
   args: readonly string[],
-  ws: WorkspaceStore,
+  sources: MissionControlSources,
   io: MissionControlIO,
 ): Promise<number> {
   const cmd = args[0] ?? "show";
@@ -62,7 +66,7 @@ export async function runMissionControl(
     io.out(HELP_TEXT);
     return 0;
   }
-  if (cmd === "show") return handleShow(ws, io);
+  if (cmd === "show") return handleShow(sources, io);
   io.err(`Unknown command: ${cmd}`);
   return 1;
 }

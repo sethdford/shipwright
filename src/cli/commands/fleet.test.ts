@@ -15,7 +15,7 @@ function makeFakeFleet(): {
   const port: FleetPort = {
     cwd: () => "/work/main",
     fleetStatePath: () => "/home/u/.shipwright/fleet-state.json",
-    eventsFilePath: () => "/home/u/.shipwright/events.jsonl",
+    runEvents: () => [],
     hasTmux: async () => true,
     fileExists: (p) => files.has(p),
     dirExists: (p) => p.startsWith("/repos/"),

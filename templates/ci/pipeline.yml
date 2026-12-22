@@ -1,0 +1,55 @@
+name: __TITLE__
+
+# Runs when somebody with write access adds the `shipwright` label to an issue.
+on:
+  issues:
+    types: [labeled]
+  workflow_dispatch:
+    inputs:
+      issue_number:
+        description: Issue to build
+        required: true
+        type: number
+
+permissions:
+  contents: write
+  issues: write
+  pull-requests: write
+
+concurrency:
+  group: shipwright-issue-${{ github.event.issue.number || inputs.issue_number }}
+  cancel-in-progress: false
+
+jobs:
+  # One job runs the whole pipeline: its stages share a branch, a journal and a budget.
+  pipeline:
+    if: github.event_name == 'workflow_dispatch' || github.event.label.name == 'shipwright'
+    runs-on: ubuntu-latest
+    timeout-minutes: 180
+    env:
+      ISSUE_NUMBER: ${{ github.event.issue.number || inputs.issue_number }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: oven-sh/setup-bun@v2
+      - name: Install Shipwright, Claude Code and the agent sandbox
+        run: |
+          git clone --depth 1 --branch v__VERSION__ https://github.com/sethdford/shipwright "$RUNNER_TEMP/shipwright"
+          (cd "$RUNNER_TEMP/shipwright" && bun install --frozen-lockfile)
+          npm install -g @anthropic-ai/claude-code
+          "$RUNNER_TEMP/shipwright/scripts/ci/agent-sandbox-setup.sh"
+      - name: Set the author of the commits
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+      # Stages: __STAGES__
+      - name: Run the pipeline
+        env:
+          # Shipwright itself talks to GitHub; it never hands this token to an agent.
+          GH_TOKEN: ${{ github.token }}
+          # Set one of the two as a repository secret.
+          CLAUDE_CODE_OAUTH_TOKEN: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
+          ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
+        run: |
+          "$RUNNER_TEMP/shipwright/scripts/sw" pipeline start --issue "$ISSUE_NUMBER" --pipeline __PIPELINE__

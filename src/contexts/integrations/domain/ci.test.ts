@@ -1,7 +1,6 @@
 import { describe, expect, test } from "bun:test";
 import {
   analyzeWorkflowYaml,
-  generatePipelineWorkflowYaml,
   injectCacheSteps,
   parseCiArgs,
   parseRemoteOwnerRepo,
@@ -23,22 +22,11 @@ describe("ci domain", () => {
     expect(parseCiArgs(["bogus"])).toEqual({ kind: "unknown", name: "bogus" });
   });
 
-  test("generates workflow YAML from enabled stages, injects cache, analyzes, and validates", () => {
-    const cfg = JSON.stringify({
-      stages: [
-        { id: "build", enabled: true },
-        { id: "test", enabled: true },
-        { id: "deploy", enabled: false },
-      ],
-    });
-    const gen = generatePipelineWorkflowYaml(cfg, "shipwright-ci");
-    expect(gen.stageCount).toBe(2);
-    expect(gen.yaml).toContain("name: Shipwright-ci");
-    expect(gen.yaml).toContain("  build:");
-    expect(gen.yaml).toContain("  test:");
-    expect(gen.yaml).not.toContain("  deploy:");
-
-    const withCache = injectCacheSteps(gen.yaml, "      - uses: actions/cache@v4");
+  test("injects cache steps, analyzes, and validates a workflow", () => {
+    const step =
+      "    steps:\n      - uses: actions/checkout@v4\n      - name: Work\n        run: make\n";
+    const yaml = `name: Work\non: push\njobs:\n  build:\n${step}  test:\n${step}`;
+    const withCache = injectCacheSteps(yaml, "      - uses: actions/cache@v4");
     const analysis = analyzeWorkflowYaml("ci.yml", withCache);
     expect(analysis.jobCount).toBe(2);
     expect(analysis.cacheSteps).toBe(1);
