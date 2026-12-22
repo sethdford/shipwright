@@ -1,4 +1,5 @@
-import { checkBudget, describeBudget } from "../../contexts/orchestration";
+import { type BudgetVerdict, checkBudget, describeBudget } from "../../contexts/orchestration";
+import type { Ok } from "../../shared/kernel/result";
 import type { Command } from "../command";
 import { adapterFailure, isHelpRequest, usageError } from "../shared";
 
@@ -31,7 +32,13 @@ function parseEstimate(rest: readonly string[]): number | null {
   if (rest.length === 0) return 0;
   if (rest.length !== 2 || rest[0] !== "--estimate") return null;
   const value = rest[1] ?? "";
-  return /^(0|[1-9][0-9]*)(\.[0-9]+)?$/.test(value) ? Number(value) : null;
+  return /^(0|[1-9]\d*)(\.\d+)?$/.test(value) ? Number(value) : null;
+}
+
+function markFor(r: Ok<BudgetVerdict>) {
+  if (r.value.noData) return "⚠";
+  if (r.value.allowed) return "✓";
+  return "✗";
 }
 
 export const budgetCommand: Command = {
@@ -55,7 +62,7 @@ export const budgetCommand: Command = {
     }
     const r = await checkBudget(safety(), estimate);
     if (!r.ok) return adapterFailure(io, "budget", r.error);
-    const mark = r.value.noData ? "⚠" : r.value.allowed ? "✓" : "✗";
+    const mark = markFor(r);
     io.out(`${mark} budget: ${describeBudget(r.value)}`);
     return sub === "check" && !r.value.allowed ? 1 : 0;
   },

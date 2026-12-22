@@ -2,6 +2,7 @@
  * Port of `scripts/sw-heartbeat.sh` (F2 — uses WorkspaceStore port only).
  * Supports write, check, list, clear, and help with full parity against sw-heartbeat-test.sh.
  */
+import { byCodeUnit } from "../../../shared/kernel/order";
 import type { WorkspaceStore } from "../../../shared/kernel/ports";
 
 export interface HeartbeatIO {
@@ -142,7 +143,7 @@ async function handleCheck(
 
 async function handleList(ws: WorkspaceStore, io: HeartbeatIO): Promise<number> {
   const dir = hbDir(ws);
-  const files = (await ws.listDir(dir)).filter((f) => f.endsWith(".json")).sort();
+  const files = (await ws.listDir(dir)).filter((f) => f.endsWith(".json")).sort(byCodeUnit);
   const rows: Record<string, unknown>[] = [];
   for (const f of files) {
     const raw = await ws.readText(`${dir}/${f}`);

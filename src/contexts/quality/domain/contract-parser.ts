@@ -44,9 +44,9 @@ function stripNestedBraces(body: string): string {
 }
 
 const PROTO_MAP_RE =
-  /^map\s*<\s*([a-zA-Z0-9_.]+)\s*,\s*([a-zA-Z0-9_.]+)\s*>\s+([a-zA-Z0-9_]+)\s*=\s*(\d+)\s*(?:\[[^\]]*\])?$/;
+  /^map\s*<\s*([a-zA-Z0-9_.]+)\s*,\s*([a-zA-Z0-9_.]+)\s*>\s+(\w+)\s*=\s*(\d+)\s*(?:\[[^\]]*\])?$/;
 const PROTO_FIELD_RE =
-  /^(?:(optional|repeated|required)\s+)?([a-zA-Z0-9_.]+)\s+([a-zA-Z0-9_]+)\s*=\s*(\d+)\s*(?:\[[^\]]*\])?$/;
+  /^(?:(optional|repeated|required)\s+)?([a-zA-Z0-9_.]+)\s+(\w+)\s*=\s*(\d+)\s*(?:\[[^\]]*\])?$/;
 
 function parseProtoFields(body: string): readonly ContractField[] {
   const fields: ContractField[] = [];
@@ -79,7 +79,7 @@ function parseProtoFields(body: string): readonly ContractField[] {
 }
 
 function collectProtoMessages(raw: string, prefix: string, out: ContractOperation[]): void {
-  const re = /\bmessage\s+([A-Za-z_][A-Za-z0-9_]*)\s*\{/g;
+  const re = /\bmessage\s+([A-Za-z_]\w*)\s*\{/g;
   let match = re.exec(raw);
   while (match) {
     const msgName = prefix ? `${prefix}.${match[1]}` : (match[1] ?? "Message");

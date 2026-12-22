@@ -5,6 +5,7 @@
  */
 
 import type { WorkspaceStore } from "../../../shared/kernel/ports";
+import { wordFor } from "../../../shared/kernel/text";
 import {
   approveSpecDag,
   detectSpecDrift,
@@ -45,18 +46,17 @@ const HELP_TEXT = [
   "  --json               Emit machine-readable JSON output",
 ].join("\n");
 
+function subcommandOf(first: string | undefined, invokedAsSpecSync: boolean) {
+  if (first === "--help" || first === "-h" || first === "help") return "help";
+  if (invokedAsSpecSync) return "drift";
+  if (first) return "plan";
+  return "help";
+}
+
 export function parseLeadArgs(argv: readonly string[], invokedAsSpecSync = false): LeadArgs {
   const first = argv[0];
   const explicitSub = first === "plan" || first === "approve" || first === "drift" ? first : null;
-  const sub: LeadSubcommand =
-    explicitSub ??
-    (first === "--help" || first === "-h" || first === "help"
-      ? "help"
-      : invokedAsSpecSync
-        ? "drift"
-        : first
-          ? "plan"
-          : "help");
+  const sub: LeadSubcommand = explicitSub ?? subcommandOf(first, invokedAsSpecSync);
   const rest = explicitSub ? argv.slice(1) : argv;
   let goal: string | undefined;
   let specPath: string | undefined;
@@ -167,7 +167,7 @@ async function handleDrift(args: LeadArgs, ws: WorkspaceStore, io: LeadIO): Prom
   io.out(
     args.json
       ? `${JSON.stringify(report, null, 2)}\n`
-      : `Spec Sync [${report.inSync ? "IN_SYNC" : "DRIFT_DETECTED"}] ${report.specFingerprint} (${report.findings.length} finding(s))\n`,
+      : `Spec Sync [${wordFor(report.inSync, "IN_SYNC", "DRIFT_DETECTED")}] ${report.specFingerprint} (${report.findings.length} finding(s))\n`,
   );
   return report.inSync ? 0 : 2;
 }

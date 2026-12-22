@@ -63,7 +63,7 @@ function mentions(graph: RepoGraph, text: string, ev: Map<string, Evidence>): vo
       evidenceFor(ev, f.path).named = true;
     }
   }
-  const words = new Set(text.match(/[A-Za-z_][A-Za-z0-9_]{3,}/g) ?? []);
+  const words = new Set(text.match(/[A-Za-z_]\w{3,}/g) ?? []);
   for (const w of words) {
     const defs = graph.defs.get(w);
     if (!defs || defs.length > 6 || !/[a-z][A-Z]|_|^[A-Z][a-z]+[A-Z]/.test(w)) continue;
@@ -157,5 +157,5 @@ export function localize(
     const symbols = e ? [...e.symbols.values()] : f.symbols.filter((s) => s.exported).slice(0, 3);
     out.push({ path: f.path, score, why: whyOf(e, g), symbols: symbols.slice(0, 6), test: f.test });
   }
-  return out.sort((a, b) => b.score - a.score || a.path.localeCompare(b.path)).slice(0, limit);
+  return out.toSorted((a, b) => b.score - a.score || a.path.localeCompare(b.path)).slice(0, limit);
 }

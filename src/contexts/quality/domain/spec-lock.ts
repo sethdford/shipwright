@@ -61,13 +61,13 @@ function isStrictWeakening(before: string, after: string): boolean {
   const b = normalizeContract(before);
   const a = normalizeContract(after);
   if (b === a) return false;
-  if (b.replace(/\s*<\s*/g, " <= ") === a || b.replace(/\s*>\s*/g, " >= ") === a) return true;
-  if (b.replace(/\s*===\s*/g, " >= ") === a || b.replace(/\s*===\s*/g, " <= ") === a) return true;
-  const bGe = b.match(/^(\w+)\s*>=\s*(-?\d+)$/);
-  const aGe = a.match(/^(\w+)\s*>=\s*(-?\d+)$/);
+  if (b.replace(/ ?< ?/g, " <= ") === a || b.replace(/ ?> ?/g, " >= ") === a) return true;
+  if (b.replace(/ ?=== ?/g, " >= ") === a || b.replace(/ ?=== ?/g, " <= ") === a) return true;
+  const bGe = /^(\w+)\s*>=\s*(-?\d+)$/.exec(b);
+  const aGe = /^(\w+)\s*>=\s*(-?\d+)$/.exec(a);
   if (bGe && aGe && bGe[1] === aGe[1] && Number(aGe[2]) < Number(bGe[2])) return true;
-  const bLe = b.match(/^(\w+)\s*<=\s*(-?\d+)$/);
-  const aLe = a.match(/^(\w+)\s*<=\s*(-?\d+)$/);
+  const bLe = /^(\w+)\s*<=\s*(-?\d+)$/.exec(b);
+  const aLe = /^(\w+)\s*<=\s*(-?\d+)$/.exec(a);
   if (bLe && aLe && bLe[1] === aLe[1] && Number(aLe[2]) > Number(bLe[2])) return true;
   return false;
 }

@@ -41,7 +41,7 @@ export class DaemonLock {
   }
 
   private async isAlive({ pid, startedAt }: Holder): Promise<boolean> {
-    if (!(pid > 0)) return false;
+    if (!Number.isSafeInteger(pid) || pid <= 0) return false;
     try {
       process.kill(pid, 0);
     } catch {

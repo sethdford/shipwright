@@ -64,20 +64,20 @@ export interface VirLoweringBundle {
 
 const COMP_PATTERNS: ReadonlyArray<{ readonly re: RegExp; readonly op: VirComparator }> = [
   {
-    re: /\b([a-zA-Z_][a-zA-Z0-9_]*)\s*(?:>=|at least|no less than|minimum(?:\s+of)?)\s*(-?\d+)\b/i,
+    re: /\b([a-z_]\w*)\s*(?:>=|at least|no less than|minimum(?:\s+of)?)\s*(-?\d+)\b/i,
     op: ">=",
   },
   {
-    re: /\b([a-zA-Z_][a-zA-Z0-9_]*)\s*(?:<=|at most|no more than|maximum(?:\s+of)?|must not exceed)\s*(-?\d+)\b/i,
+    re: /\b([a-z_]\w*)\s*(?:<=|at most|no more than|maximum(?:\s+of)?|must not exceed)\s*(-?\d+)\b/i,
     op: "<=",
   },
   {
-    re: /\b([a-zA-Z_][a-zA-Z0-9_]*)\s*(?:>|greater than|strictly above|more than)\s*(-?\d+)\b/i,
+    re: /\b([a-z_]\w*)\s*(?:>|greater than|strictly above|more than)\s*(-?\d+)\b/i,
     op: ">",
   },
-  { re: /\b([a-zA-Z_][a-zA-Z0-9_]*)\s*(?:<|less than|strictly below|under)\s*(-?\d+)\b/i, op: "<" },
-  { re: /\b([a-zA-Z_][a-zA-Z0-9_]*)\s*(?:==|=|equals|must be)\s*(-?\d+)\b/i, op: "=" },
-  { re: /\b([a-zA-Z_][a-zA-Z0-9_]*)\s*(?:!=|must not equal|never)\s*(-?\d+)\b/i, op: "!=" },
+  { re: /\b([a-z_]\w*)\s*(?:<|less than|strictly below|under)\s*(-?\d+)\b/i, op: "<" },
+  { re: /\b([a-z_]\w*)\s*(?:==|=|equals|must be)\s*(-?\d+)\b/i, op: "=" },
+  { re: /\b([a-z_]\w*)\s*(?:!=|must not equal|never)\s*(-?\d+)\b/i, op: "!=" },
 ];
 
 function classifyKind(line: string): VirConstraint["kind"] {
@@ -88,7 +88,7 @@ function classifyKind(line: string): VirConstraint["kind"] {
 }
 
 function sanitizeIdent(raw: string): string {
-  const cleaned = raw.replace(/[^a-zA-Z0-9_]/g, "_");
+  const cleaned = raw.replace(/\W/g, "_");
   return /^[a-zA-Z_]/.test(cleaned) ? cleaned : `v_${cleaned}`;
 }
 
@@ -100,7 +100,7 @@ function extractConstraintsFromLine(
   const constraints: VirConstraint[] = [];
   const vars: VirStateVar[] = [];
   for (const { re, op } of COMP_PATTERNS) {
-    const match = line.match(re);
+    const match = re.exec(line);
     if (!match?.[1] || match[2] === undefined) continue;
     const variable = sanitizeIdent(match[1]);
     const bound = Number.parseInt(match[2], 10);
@@ -226,10 +226,10 @@ export function lowerVirToLean4(vir: VirDocument): string {
   return lines.join("\n");
 }
 
-function tsCheckExpr(c: VirConstraint): string {
-  const op = c.op === "=" ? "===" : c.op === "!=" ? "!==" : c.op;
-  return `state.${c.variable} ${op} ${c.bound}`;
-}
+const TS_OPS: Partial<Record<VirComparator, string>> = { "=": "===", "!=": "!==" };
+
+const tsCheckExpr = (c: VirConstraint): string =>
+  `state.${c.variable} ${TS_OPS[c.op] ?? c.op} ${c.bound}`;
 
 /** Lowers the exact same `VirDocument` into executable TypeScript runtime assertion guards. */
 export function lowerVirToTsGuards(vir: VirDocument): string {

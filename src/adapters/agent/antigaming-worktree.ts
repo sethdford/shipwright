@@ -31,7 +31,7 @@ function resolveGitDir(worktreeDir: string): string | null {
   const st = statSync(dotGit);
   if (st.isDirectory()) return dotGit;
   const raw = readFileSync(dotGit, "utf8");
-  const m = /^gitdir:\s*(.+)$/m.exec(raw);
+  const m = /^gitdir:\s*(\S.*)$/m.exec(raw);
   if (!m?.[1]) return null;
   return resolve(worktreeDir, m[1].trim());
 }

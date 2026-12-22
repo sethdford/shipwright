@@ -1,5 +1,6 @@
 import { describe, expect, test } from "bun:test";
-import { classifyFailure, failureFingerprint, lastErrorLine, RULE_PATTERNS } from "./failure";
+import { classifyFailure, failureFingerprint, RULE_PATTERNS } from "./failure";
+import { lastErrorLine } from "./failure-lines";
 
 describe("classifyFailure", () => {
   test("a typed kind wins over text", () => {

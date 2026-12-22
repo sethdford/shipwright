@@ -5,9 +5,11 @@
  * transitive dependency attestations, signs & verifies Proof-Carrying A2A v1.0
  * handoffs offline, and rejects tampered or unverified upstreams fail-closed.
  */
+
 import type { WorkspaceStore } from "../../../shared/kernel/ports";
 import { checkReceiptSeal, withSealCheck } from "../../../shared/kernel/receipt-seal";
 import { refuseWithoutInput } from "../../../shared/kernel/sample-data";
+import { wordFor } from "../../../shared/kernel/text";
 import {
   buildFleetProofRegistry,
   createProofCarryingA2AHandoff,
@@ -100,7 +102,7 @@ async function runVerifyHandoffFile(
     io.out(
       json
         ? JSON.stringify({ schema: "a2a-handoff-verify-1", filePath, ...res }, null, 2)
-        : `mesh verify-handoff [${res.verified ? "PASS" : "FAIL"}]: ${res.reason}`,
+        : `mesh verify-handoff [${wordFor(res.verified, "PASS", "FAIL")}]: ${res.reason}`,
     );
     return res.verified ? 0 : 2;
   } catch {
@@ -192,7 +194,7 @@ async function runMeshDemo(
   io.out(
     json
       ? JSON.stringify(report, null, 2)
-      : `mesh [${passed ? "PASS" : "FAIL"}]: repos=${cleanMesh.verifiedRepos} transitive=${cleanMesh.transitiveDependenciesChecked} unverifiedBlocked=${unverifiedCaught} a2a=${handoffOk} tamperRejected=${tamperRejected}`,
+      : `mesh [${wordFor(passed, "PASS", "FAIL")}]: repos=${cleanMesh.verifiedRepos} transitive=${cleanMesh.transitiveDependenciesChecked} unverifiedBlocked=${unverifiedCaught} a2a=${handoffOk} tamperRejected=${tamperRejected}`,
   );
   return passed ? 0 : 2;
 }

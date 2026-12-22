@@ -80,7 +80,7 @@ function extractTargets(source: string): string[] {
 function matchClause(
   line: string,
 ): { kind: "requires" | "ensures"; label?: string; expr: string } | null {
-  const m = /^\s*(requires|ensures)(?:\s+([a-zA-Z_][a-zA-Z0-9_]*))?\s*\{([^}]+)\}/.exec(line);
+  const m = /^\s*(requires|ensures)(?:\s+([a-zA-Z_]\w*))?\s*\{([^}]+)\}/.exec(line);
   if (!m?.[1] || !m[3]) return null;
   return {
     kind: m[1] as "requires" | "ensures",
@@ -102,7 +102,7 @@ export function parseRattleContracts(source: string, filename = "lib.rt"): Parse
       pendingTotal = true;
       continue;
     }
-    const fnMatch = /^\s*(?:pub\s+)?fn\s+([a-zA-Z_][a-zA-Z0-9_]*)\s*[<(]/.exec(line);
+    const fnMatch = /^\s*(?:pub\s+)?fn\s+([a-zA-Z_]\w*)\s*[<(]/.exec(line);
     if (fnMatch?.[1]) {
       currentFn = fnMatch[1];
       currentTotal = pendingTotal;
@@ -128,7 +128,7 @@ export function parseRattleOutput(
   const openGoals: RattleOpenGoal[] = [];
   const errors: string[] = [];
   for (const raw of combined.split("\n")) {
-    const goalMatch = /^\s{2,}goal\s+([^\s:]+)(?::?\s*(.*))?$/i.exec(raw);
+    const goalMatch = /^\s{2,}goal\s+([^\s:]+)(?:[\s:](.*))?$/i.exec(raw);
     if (goalMatch?.[1]) {
       openGoals.push({ goalName: goalMatch[1], detail: (goalMatch[2] ?? "").trim() });
       continue;
@@ -172,7 +172,7 @@ function checkAddedDiffLine(text: string, lineNum: number): RattleCheatingFindin
       message: "Disallowed unreviewed `axiom`/`axioms` escape hatch in Rattle/AnTT proof.",
     };
   }
-  if (/^\s*requires(?:\s+[a-zA-Z_][a-zA-Z0-9_]*)?\s*\{/.test(text)) {
+  if (/^\s*requires(?:\s+[a-zA-Z_]\w*)?\s*\{/.test(text)) {
     return {
       rule: "requires_added",
       line: lineNum,
@@ -193,7 +193,7 @@ export function auditRattleDiffIntegrity(diffText: string): RattleCheatingFindin
       if (f) findings.push(f);
     } else if (line.startsWith("-") && !line.startsWith("---")) {
       const removed = line.slice(1);
-      if (/^\s*ensures(?:\s+[a-zA-Z_][a-zA-Z0-9_]*)?\s*\{/.test(removed)) {
+      if (/^\s*ensures(?:\s+[a-zA-Z_]\w*)?\s*\{/.test(removed)) {
         findings.push({
           rule: "ensures_removed",
           line: i + 1,
@@ -221,7 +221,8 @@ export function formatRattleFeedbackForAgent(
   if (verdict.status === "open_goals") {
     notes.push(`Close ${verdict.openGoals.length} open AnTT goal(s) in ${parsed.filename}:`);
     for (const g of verdict.openGoals.slice(0, 8)) {
-      notes.push(`  - goal ${g.goalName}${g.detail ? `: ${g.detail}` : ""}`);
+      const detail = g.detail ? `: ${g.detail}` : "";
+      notes.push(`  - goal ${g.goalName}${detail}`);
     }
     notes.push(
       "Copy exact goal names from .dev output; strengthen loop invariants or add AnTT lemmas (never weaken ensures).",

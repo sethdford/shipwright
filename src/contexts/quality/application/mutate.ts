@@ -1,4 +1,5 @@
 /** Application use case for `shipwright mutate` (F2: ports only). */
+
 import {
   applyMutantToContent,
   generateMutantsForFile,
@@ -11,7 +12,7 @@ import {
   renderMutationReport,
   summarizeMutationRun,
 } from "../domain/mutation";
-import type { MutationIO, MutationPort } from "../mutation-ports";
+import type { MutationIO, MutationPort, MutationTestResult } from "../mutation-ports";
 
 function collectExplicitFiles(
   files: readonly string[],
@@ -57,6 +58,12 @@ async function collectMutants(
   return mutants;
 }
 
+function statusFor(res: MutationTestResult) {
+  if (res.timedOut) return "timeout";
+  if (res.passed) return "survived";
+  return "killed";
+}
+
 async function evaluateOneMutant(
   mutant: MutantSpec,
   testCmd: readonly string[],
@@ -68,7 +75,7 @@ async function evaluateOneMutant(
   try {
     port.writeTextFile(mutant.file, applyMutantToContent(original, mutant));
     const res = await port.runTest(testCmd, timeoutMs);
-    const status = res.timedOut ? "timeout" : res.passed ? "survived" : "killed";
+    const status = statusFor(res);
     return { mutant, status, durationMs: res.durationMs };
   } finally {
     port.writeTextFile(mutant.file, original);

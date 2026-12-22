@@ -11,8 +11,9 @@
  * - `swarm-governance-audit/lean/SwarmBFT.lean`:
  *   - Negative-EV slashing penalizes spec-gaming genomes below promotion viability.
  */
-import { exactPairedSignTest, type HarnessRunSample } from "./harness-evolve";
+import type { HarnessRunSample } from "./harness-evolve";
 import type { ScaffoldGenome } from "./mgm-evolve";
+import { exactPairedSignTest } from "./sign-test";
 
 export interface FdrCandidate {
   readonly id: string;

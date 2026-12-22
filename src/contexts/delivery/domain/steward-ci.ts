@@ -167,6 +167,17 @@ function isBaselineFailure(run: CheckRun, log: string, base: BaseFailures): bool
   return true;
 }
 
+function kindFor(run: CheckRun, log: string, baseFailures: BaseFailures): FailureKind {
+  if (isBaselineFailure(run, log, baseFailures)) return "baseline";
+  if (
+    run.conclusion === "timed_out" ||
+    run.conclusion === "startup_failure" ||
+    isInfraLog(failureExcerpt(log))
+  )
+    return "infra";
+  return "code";
+}
+
 /**
  * Classifies each failed check. `baseFailures` maps `(app, check name)` on the base commit to its
  * failure signatures: a head failure is only excused as baseline when every failure signature in
@@ -177,13 +188,7 @@ export function triageFailures(
   baseFailures: BaseFailures,
 ): CheckFailure[] {
   return failed.map(({ run, log }) => {
-    const kind: FailureKind = isBaselineFailure(run, log, baseFailures)
-      ? "baseline"
-      : run.conclusion === "timed_out" ||
-          run.conclusion === "startup_failure" ||
-          isInfraLog(failureExcerpt(log))
-        ? "infra"
-        : "code";
+    const kind: FailureKind = kindFor(run, log, baseFailures);
     return {
       name: run.name,
       kind,

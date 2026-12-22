@@ -5,8 +5,10 @@
  * hermetic Linux seccomp-bpf + native Rust TCB engines and seals the result with this machine's
  * receipt key. `--verify <receipt.json>` accepts only receipts sealed by a trusted key (ADR-0044).
  */
+
 import type { WorkspaceStore } from "../../../shared/kernel/ports";
 import { checkReceiptSeal, withSealCheck } from "../../../shared/kernel/receipt-seal";
+import { wordFor } from "../../../shared/kernel/text";
 import {
   computeMachineClaimsDigest,
   type MachineAttestationClaims,
@@ -184,7 +186,7 @@ async function handleVerifyReceipt(
   io.out(
     json
       ? JSON.stringify(result, null, 2)
-      : `prove attest --verify [${result.verified ? "PASS" : "FAIL"}]: ${result.reason}`,
+      : `prove attest --verify [${wordFor(result.verified, "PASS", "FAIL")}]: ${result.reason}`,
   );
   return result.verified ? 0 : 2;
 }
@@ -223,7 +225,7 @@ export async function runProveAttest(
   io.out(
     json
       ? JSON.stringify(report, null, 2)
-      : `prove attest [${verification.verified ? "PASS" : "FAIL"}]: ${verification.reason}`,
+      : `prove attest [${wordFor(verification.verified, "PASS", "FAIL")}]: ${verification.reason}`,
   );
   return verification.verified ? 0 : 2;
 }

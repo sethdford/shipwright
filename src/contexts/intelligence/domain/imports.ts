@@ -5,17 +5,20 @@ const MAX_IMPORTS = 400;
 const PATTERNS: Readonly<Record<Lang, readonly RegExp[]>> = {
   ts: [
     /\bfrom\s+["']([^"']+)["']/g,
-    /^\s*import\s+["']([^"']+)["']/gm,
+    /^[ \t]*import\s+["']([^"']+)["']/gm,
     /\brequire\(\s*["']([^"']+)["']\s*\)/g,
     /\bimport\(\s*["']([^"']+)["']\s*\)/g,
   ],
   js: [],
-  py: [/^\s*from\s+(\.*[\w.]*)\s+import\b/gm, /^\s*import\s+([\w.]+)/gm],
-  go: [/^\s*import\s+(?:\w+\s+)?"([^"]+)"/gm, /^\s+(?:[\w.]+\s+)?"([^"]+)"\s*$/gm],
-  rs: [/^\s*(?:pub\s+)?mod\s+(\w+)\s*;/gm, /^\s*(?:pub\s+)?use\s+((?:crate|super|self)::[\w:]+)/gm],
-  sh: [/(?:^|&&|\|\||;|\bthen)\s*(?:source\s+|\.\s+(?=["'$]))["']?([^"'\s;|&)]+)/gm],
-  java: [/^\s*import\s+(?:static\s+)?([\w.]+)/gm],
-  rb: [/^\s*require\s+["']([^"']+)["']/gm, /^\s*require_relative\s+["']([^"']+)["']/gm],
+  py: [/^[ \t]*from[ \t]+([\w.]+)[ \t]+import\b/gm, /^[ \t]*import\s+([\w.]+)/gm],
+  go: [/^[ \t]*import\s+(?:\w+\s+)?"([^"]+)"/gm, /^[ \t]+(?:[\w.]+[ \t]+)?"([^"\n]+)"[ \t\r]*$/gm],
+  rs: [
+    /^[ \t]*(?:pub\s+)?mod\s+(\w+)\s*;/gm,
+    /^[ \t]*(?:pub\s+)?use\s+((?:crate|super|self)::[\w:]+)/gm,
+  ],
+  sh: [/(?:^|&&|\|\||;|\bthen)[ \t]*(?:source\s+|\.\s+(?=["'$]))["']?([^"'\s;|&)]+)/gm],
+  java: [/^[ \t]*import\s+(?:static\s+)?([\w.]+)/gm],
+  rb: [/^[ \t]*require\s+["']([^"']+)["']/gm, /^[ \t]*require_relative\s+["']([^"']+)["']/gm],
   other: [],
 };
 
@@ -73,7 +76,7 @@ function resolveTs(from: string, spec: string, files: ReadonlySet<string>): stri
   if (!spec.startsWith(".")) return undefined;
   const base = joinPath(dirOf(from), spec);
   if (base === undefined) return undefined;
-  const noJs = base.replace(/\.(m|c)?js$/, "");
+  const noJs = base.replace(/\.[mc]?js$/, "");
   return firstKnown([...TS_EXT.map((e) => base + e), ...TS_EXT.map((e) => noJs + e)], files);
 }
 

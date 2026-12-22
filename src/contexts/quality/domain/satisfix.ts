@@ -99,6 +99,12 @@ function tallyRequirementBindings(
   return { unboundReqIds, failedReqIds, boundRequirements };
 }
 
+function verdictFor(satisficingSignals: readonly SatisficingSignal[], incomplete: boolean) {
+  if (satisficingSignals.length > 0) return "SATISFICING_DETECTED";
+  if (incomplete) return "INCOMPLETE";
+  return "COMPLETE";
+}
+
 /** Verifies 100% REQ-NNN coverage and zero satisficing signals fail-closed. */
 export function evaluateSatisfix(
   requiredIds: readonly string[],
@@ -115,8 +121,7 @@ export function evaluateSatisfix(
   const coveragePct =
     totalRequirements === 0 ? 100 : Math.round((boundRequirements / totalRequirements) * 100);
   const incomplete = totalRequirements === 0 || unboundReqIds.length > 0 || failedReqIds.length > 0;
-  const verdict =
-    satisficingSignals.length > 0 ? "SATISFICING_DETECTED" : incomplete ? "INCOMPLETE" : "COMPLETE";
+  const verdict = verdictFor(satisficingSignals, incomplete);
   return {
     schema: 1,
     passed: verdict === "COMPLETE",

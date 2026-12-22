@@ -3,10 +3,12 @@
  * Persists outcomes in Durability journal and writes formatted artifacts atomically
  * via NodeArtifactStore (100% F5-compliant: no ad-hoc JSON writes).
  */
+
 import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import type { OptimizeStore, OutcomeRecord, RetroEvent, RetroStore } from "../../contexts/learning";
 import type { Durability } from "../../shared/kernel/durability";
+import { byCodeUnit } from "../../shared/kernel/order";
 import { resolvePaths } from "../paths";
 import { NodeArtifactStore } from "../state/node-artifact-store";
 import { appendStateEntry } from "../state/state-lease";
@@ -65,7 +67,7 @@ export class DurabilityLearningOpsStore implements RetroStore, OptimizeStore {
     if (!existsSync(dir)) return [];
     return readdirSync(dir)
       .filter((f) => f.endsWith(".md"))
-      .sort()
+      .sort(byCodeUnit)
       .reverse();
   }
 

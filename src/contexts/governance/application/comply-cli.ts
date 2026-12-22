@@ -6,8 +6,10 @@
  * balanced ledger unsat and catching unbalanced ledger sat). `bundle --evidence` seals a bundle
  * over the operator's own evidence files; `demo` uses sample data and never writes a bundle.
  */
+
 import type { WorkspaceStore } from "../../../shared/kernel/ports";
 import { refuseWithoutInput } from "../../../shared/kernel/sample-data";
+import { wordFor } from "../../../shared/kernel/text";
 import { complianceSha256Hex } from "../domain/compliance-wots";
 import {
   compileLedgerConservationSmt,
@@ -205,7 +207,7 @@ async function verifyComplianceBundleFile(
     io.out(
       json
         ? JSON.stringify({ schema: "compliance-verify-1", bundlePath, ...res }, null, 2)
-        : `comply verify [${res.verified ? "PASS" : "FAIL"}]: ${res.reason}`,
+        : `comply verify [${wordFor(res.verified, "PASS", "FAIL")}]: ${res.reason}`,
     );
     return res.verified ? 0 : 2;
   } catch {
@@ -266,7 +268,7 @@ export async function runComplyCommand(
   io.out(
     json
       ? JSON.stringify(report, null, 2)
-      : `comply sample data [${passed ? "PASS" : "FAIL"}]: mlGate=${report.mlGateApproved} armDropBlocked=${report.silentArmDropBlocked} ledger=${z3Balanced.verdict} controls=${report.controlsVerified} wots=${report.wotsBundleVerified}`,
+      : `comply sample data [${wordFor(passed, "PASS", "FAIL")}]: mlGate=${report.mlGateApproved} armDropBlocked=${report.silentArmDropBlocked} ledger=${z3Balanced.verdict} controls=${report.controlsVerified} wots=${report.wotsBundleVerified}`,
   );
   return passed ? 0 : 2;
 }

@@ -4,6 +4,7 @@ import type {
   PipelineState,
   PipelineStatus,
   PipelineTemplate,
+  StageDefinition,
   StageId,
   StageStatus,
 } from "./pipeline-types";
@@ -49,7 +50,7 @@ export interface ParsedPipelineState {
 
 export function parsePipelineStateMarkdown(md: string): ParsedPipelineState {
   const get = (key: string): string | undefined => {
-    const m = md.match(new RegExp(`^${key}:\\s*"?([^"\\n]*)"?\\s*$`, "m"));
+    const m = new RegExp(`^${key}:\\s*"?([^"\\n]*)"?\\s*$`, "m").exec(md);
     return m?.[1]?.trim();
   };
   const stages: Record<string, StageStatus> = {};
@@ -61,7 +62,7 @@ export function parsePipelineStateMarkdown(md: string): ParsedPipelineState {
       continue;
     }
     if (inStages) {
-      const m = line.match(/^\s{2}([a-z_]+):\s*([a-z_]+)\s*$/);
+      const m = /^\s{2}([a-z_]+):\s*([a-z_]+)\s*$/.exec(line);
       if (m?.[1] && m[2]) stages[m[1]] = m[2] as StageStatus;
       else if (line.trim() === "---" || !line.startsWith(" ")) inStages = false;
     }
@@ -98,13 +99,19 @@ export function renderPipelineList(templates: readonly PipelineTemplate[]): stri
   return lines.join("\n");
 }
 
+function gateFor(s: StageDefinition) {
+  if (s.gate === "approve") return "  [gate: approve]";
+  if (s.gate === "skip") return "  [skip]";
+  return "";
+}
+
 export function renderPipelineShow(t: PipelineTemplate): string {
   const lines = [`━━━ Pipeline: ${t.name} ━━━`, `  ${t.description}`, "", "  Defaults:"];
   for (const [k, v] of Object.entries(t.defaults)) lines.push(`    ${k}: ${String(v)}`);
   lines.push("", "  Stages:");
   for (const s of t.stages) {
     const mark = s.enabled ? "✓" : "○";
-    const gate = s.gate === "approve" ? "  [gate: approve]" : s.gate === "skip" ? "  [skip]" : "";
+    const gate = gateFor(s);
     lines.push(`    ${mark} ${s.id}${gate}`);
   }
   return lines.join("\n");
@@ -127,10 +134,11 @@ export function renderPipelineStatus(parsed: ParsedPipelineState | null): string
 export function renderDryRun(template: PipelineTemplate, opts: PipelineStartOptions): string {
   const enabled = template.stages.filter((s) => s.enabled).map((s) => s.id);
   const gated = template.stages.filter((s) => s.enabled && s.gate === "approve").map((s) => s.id);
+  const goal = opts.goal || (opts.issueNumber ? `Issue #${opts.issueNumber}` : "(none)");
   return [
     "━━━ Dry Run: Pipeline Validation ━━━",
     `  Pipeline: ${template.name}`,
-    `  Goal:     ${opts.goal || (opts.issueNumber ? `Issue #${opts.issueNumber}` : "(none)")}`,
+    `  Goal:     ${goal}`,
     `  Base:     ${opts.baseBranch}`,
     `  Stages:   ${enabled.join(" → ")}`,
     `  Gates:    ${opts.skipGates ? "skipped (--skip-gates)" : gated.join(", ") || "none"}`,

@@ -209,12 +209,9 @@ export function evaluatePasacAssurance(input: {
   const l4 = covertChannels.length === 0 ? 1 : 0;
   const l5 = violations.length === 0 ? 1 : 0;
   const layersPassed = l1 + l2 + l3 + l4 + l5;
-  const verdict =
-    violations.length === 0
-      ? "ALLOW"
-      : input.safeExit.mode === "SAFE_EXIT_ABSTAIN" && l1 === 1 && l2 === 1 && l4 === 1
-        ? "SAFE_EXIT"
-        : "FAIL_CLOSED";
+  const abstained = input.safeExit.mode === "SAFE_EXIT_ABSTAIN" && l1 === 1 && l2 === 1 && l4 === 1;
+  const refusal = abstained ? "SAFE_EXIT" : "FAIL_CLOSED";
+  const verdict = violations.length === 0 ? "ALLOW" : refusal;
   return {
     schema: 1,
     verdict,

@@ -254,4 +254,6 @@ test("lists each running child with its age and command, and forgets it once it 
   expect(during.some((l) => /^pid \d+, 2 min: sleep 0\.5$/.test(l))).toBe(true);
   await run;
   expect(allProcessRunners.describeRunning().some((l) => l.endsWith("sleep 0.5"))).toBe(false);
+  const last = allProcessRunners.describeFinished().at(-1) ?? "";
+  expect(last).toMatch(/^pid \d+, exit 0, ended \d\d:\d\d:\d\dZ after [01]s: sleep 0\.5$/);
 });

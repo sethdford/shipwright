@@ -4,7 +4,9 @@
  * Red-team hardened (M15): only runs demo De Bruijn fixtures under `--demo` and never inflates
  * `debruijnAstChecks` on unrelated `--files` runs.
  */
+
 import type { WorkspaceStore } from "../../../shared/kernel/ports";
+import { wordFor } from "../../../shared/kernel/text";
 import { compareDecisionSurfaceAst } from "../domain/debruijn-ast";
 import { evaluateInvariantProbes } from "../domain/invariant-probes";
 
@@ -101,7 +103,7 @@ export async function runEvalProbesCli(
   io.out(
     opts.json
       ? JSON.stringify(payload, null, 2)
-      : `eval probes [${passed ? "PASS" : "FAIL"}]: probes=${probes.probesRun} (${probes.findings.length} finding(s))`,
+      : `eval probes [${wordFor(passed, "PASS", "FAIL")}]: probes=${probes.probesRun} (${probes.findings.length} finding(s))`,
   );
   return passed ? 0 : 2;
 }

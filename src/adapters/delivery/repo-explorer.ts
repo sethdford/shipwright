@@ -23,7 +23,7 @@ export class RepoModelLoopExplorer implements LoopExplorerPort {
       if (!brief.ok) return { candidateFiles: [], relatedTests: [], briefText: "" };
       const testLines = brief.value.text
         .split("\n")
-        .flatMap((line) => line.match(/[A-Za-z0-9_./-]+\.test\.[tj]sx?/g) ?? []);
+        .flatMap((line) => line.match(/(?<![\w./-])[\w./-]+\.test\.[tj]sx?/g) ?? []);
       return {
         candidateFiles: brief.value.files,
         relatedTests: [...new Set(testLines)].slice(0, 8),

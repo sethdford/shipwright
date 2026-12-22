@@ -1,4 +1,5 @@
 /** Pure renderers for `shipwright evidence` CLI output. */
+import { byCodeUnit } from "../../../shared/kernel/order";
 import type { EvidenceManifest } from "./evidence";
 
 export function renderEvidenceStatus(manifest: EvidenceManifest, manifestPath: string): string {
@@ -10,7 +11,7 @@ export function renderEvidenceStatus(manifest: EvidenceManifest, manifestPath: s
     `Collectors:  ${manifest.collector_count} (${manifest.passed} passed, ${manifest.failed} failed)`,
     "",
   ];
-  const types = [...new Set(manifest.collectors.map((c) => c.type))].sort();
+  const types = [...new Set(manifest.collectors.map((c) => c.type))].sort(byCodeUnit);
   for (const type of types) {
     lines.push(`  ${type}:`);
     for (const c of manifest.collectors.filter((x) => x.type === type)) {

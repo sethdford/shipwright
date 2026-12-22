@@ -29,7 +29,8 @@ function listItem(text: string): string {
 
 function list(items: readonly string[]): string {
   const clean = items.map(listItem).filter((i) => i.length > 0);
-  return clean.length === 0 ? "[]" : `[${clean.map((i) => `"${i}"`).join(", ")}]`;
+  const quoted = clean.map((i) => `"${i}"`).join(", ");
+  return clean.length === 0 ? "[]" : `[${quoted}]`;
 }
 
 function optional(key: string, value: string | undefined): string[] {

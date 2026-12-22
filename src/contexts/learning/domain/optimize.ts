@@ -58,7 +58,7 @@ export function renderOptimizeHelp(): string {
 
 export function parsePipelineStateOutcome(text: string, nowIso: string): OutcomeRecord {
   const get = (key: string, fallback: string) =>
-    text.match(new RegExp(`^${key}:\\s*(.+)$`, "m"))?.[1]?.trim() ?? fallback;
+    new RegExp(`^${key}:\\s*(.+)$`, "m").exec(text)?.[1]?.trim() ?? fallback;
   const issue = get("issue", "unknown").replace(/^#/, "");
   const template = get("template", "standard");
   const rawStatus = get("status", "success").toLowerCase();
@@ -124,6 +124,20 @@ export function computeIterationModel(
   return out as IterationModelPayload;
 }
 
+function recommendationFor(status: "high_utilization" | "high_trim" | "healthy") {
+  if (status === "high_utilization")
+    return "High context budget utilization — tighten file selection or increase budget.";
+  if (status === "high_trim")
+    return "High context trim ratio — prioritize diff-touched symbols earlier in packer.";
+  return "Context budget utilization and trim ratio are healthy.";
+}
+
+function statusFor(avgUtilizationPct: number, avgTrimRatioPct: number) {
+  if (avgUtilizationPct >= 85) return "high_utilization";
+  if (avgTrimRatioPct >= 30) return "high_trim";
+  return "healthy";
+}
+
 export function analyzeContextEfficiency(
   events: readonly Readonly<Record<string, unknown>>[],
 ): ContextEfficiencyReport {
@@ -150,14 +164,8 @@ export function analyzeContextEfficiency(
     Math.round(
       (ctxEvs.reduce((s, e) => s + (Number(e.trim_ratio ?? 0) || 0), 0) / ctxEvs.length) * 10,
     ) / 10;
-  const status =
-    avgUtilizationPct >= 85 ? "high_utilization" : avgTrimRatioPct >= 30 ? "high_trim" : "healthy";
-  const recommendation =
-    status === "high_utilization"
-      ? "High context budget utilization — tighten file selection or increase budget."
-      : status === "high_trim"
-        ? "High context trim ratio — prioritize diff-touched symbols earlier in packer."
-        : "Context budget utilization and trim ratio are healthy.";
+  const status = statusFor(avgUtilizationPct, avgTrimRatioPct);
+  const recommendation = recommendationFor(status);
   return { status, avgUtilizationPct, avgTrimRatioPct, samples: ctxEvs.length, recommendation };
 }
 

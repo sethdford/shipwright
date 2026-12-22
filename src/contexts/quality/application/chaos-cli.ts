@@ -4,7 +4,9 @@
  * Runs deterministic adversarial fault injection, shrinks noisy traces with ddmin,
  * and proves each synthesized Z3 QF_LIA guard eliminates the fault class (`sat` -> `unsat`).
  */
+
 import type { WorkspaceStore } from "../../../shared/kernel/ports";
+import { wordFor } from "../../../shared/kernel/text";
 import {
   CHAOS_SCENARIOS,
   type ChaosScenario,
@@ -97,7 +99,7 @@ export async function runChaosCommand(
   io.out(
     json
       ? JSON.stringify(report, null, 2)
-      : `chaos [${passed ? "PASS" : "FAIL"}]: verified=${results.length} synthesized=${report.invariantsSynthesized} (built-in fault models, not your code)`,
+      : `chaos [${wordFor(passed, "PASS", "FAIL")}]: verified=${results.length} synthesized=${report.invariantsSynthesized} (built-in fault models, not your code)`,
   );
   return passed ? 0 : 2;
 }

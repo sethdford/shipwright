@@ -98,12 +98,12 @@ export function parseChangedLinesByFile(
   let currentFile: string | null = null;
   let newLine = 0;
   for (const line of diffText.split("\n")) {
-    const fileMatch = line.match(/^\+\+\+\s+b\/(.+)$/);
+    const fileMatch = /^\+\+\+\s+b\/(.+)$/.exec(line);
     if (fileMatch?.[1]) {
       currentFile = isMutableSourceFile(fileMatch[1]) ? fileMatch[1] : null;
       continue;
     }
-    const hunk = line.match(/^@@ -\d+(?:,\d+)? \+(\d+)(?:,\d+)? @@/);
+    const hunk = /^@@ -\d+(?:,\d+)? \+(\d+)(?:,\d+)? @@/.exec(line);
     if (hunk?.[1]) {
       newLine = Number.parseInt(hunk[1], 10);
       continue;
@@ -172,7 +172,7 @@ export function generateMutantsForFile(
     const line = lines[idx] ?? "";
     if (!isSafeMutationLine(line)) continue;
     // Strip single-line comments and quoted strings for operator eligibility check
-    const codeOnly = line.replace(/(["'`])(?:\\.|(?!\1).)*\1/g, '""').replace(/\/\/.*$/, "");
+    const [codeOnly = ""] = line.replace(/(["'`])(?:\\.|(?!\1).)*\1/g, '""').split("//", 1);
     for (const rule of MUTATION_RULES) {
       if (mutants.length >= maxCount) break;
       if (!rule.pattern.test(codeOnly)) continue;
@@ -201,6 +201,20 @@ export function applyMutantToContent(content: string, mutant: MutantSpec): strin
   return lines.join("\n");
 }
 
+function verdictFor(
+  scorePct: number | null,
+  meta: {
+    readonly generatedAt: string;
+    readonly baseRef: string;
+    readonly testCommand: readonly string[];
+    readonly minScorePct: number;
+  },
+) {
+  if (scorePct === null) return "warn";
+  if (scorePct >= meta.minScorePct) return "pass";
+  return "fail";
+}
+
 export function summarizeMutationRun(
   outcomes: readonly MutantOutcome[],
   meta: {
@@ -216,7 +230,7 @@ export function summarizeMutationRun(
   const survivors = outcomes.filter((o) => o.status === "survived").map((o) => o.mutant);
   const survived = survivors.length;
   const scorePct = total === 0 ? null : Math.round(((killed + timedOut) / total) * 1000) / 10;
-  const verdict = scorePct === null ? "warn" : scorePct >= meta.minScorePct ? "pass" : "fail";
+  const verdict = verdictFor(scorePct, meta);
   return {
     schema: 1,
     generatedAt: meta.generatedAt,
@@ -233,8 +247,14 @@ export function summarizeMutationRun(
   };
 }
 
+function iconFor(report: MutationReport) {
+  if (report.verdict === "pass") return "✓";
+  if (report.verdict === "warn") return "⚠";
+  return "✗";
+}
+
 export function renderMutationReport(report: MutationReport): string {
-  const icon = report.verdict === "pass" ? "✓" : report.verdict === "warn" ? "⚠" : "✗";
+  const icon = iconFor(report);
   const score =
     report.scorePct === null
       ? "nothing to mutate, so no test was checked"

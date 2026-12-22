@@ -1,3 +1,5 @@
+import { byCodeUnit } from "../../../shared/kernel/order";
+
 /** Pure fleet DORA metrics computation for `shipwright fleet metrics`. */
 
 export interface FleetMetricsRepo {
@@ -65,7 +67,7 @@ export function computeFleetMetrics(
   let totalCompleted = 0;
   let totalSuccesses = 0;
   let totalFailures = 0;
-  for (const key of [...grouped.keys()].sort()) {
+  for (const key of [...grouped.keys()].sort(byCodeUnit)) {
     const c = grouped.get(key) ?? { completed: 0, successes: 0, failures: 0 };
     totalCompleted += c.completed;
     totalSuccesses += c.successes;

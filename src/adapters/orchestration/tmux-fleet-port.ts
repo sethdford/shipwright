@@ -1,4 +1,5 @@
 /** Tmux/FS adapter for `shipwright fleet` (multi-repo daemon orchestration). */
+
 import {
   accessSync,
   appendFileSync,
@@ -19,6 +20,7 @@ import type {
   FleetPort,
 } from "../../contexts/orchestration";
 import type { Durability } from "../../shared/kernel/durability";
+import { byCodeUnit } from "../../shared/kernel/order";
 import type { ProcessRunner } from "../../shared/kernel/ports";
 import { err, ok } from "../../shared/kernel/result";
 import { resolvePaths } from "../paths";
@@ -137,7 +139,7 @@ export class TmuxFleetPort implements FleetPort {
     const parent = dirname(cwdPath);
     if (!existsSync(parent)) return [];
     const found: string[] = [];
-    for (const entry of readdirSync(parent).sort()) {
+    for (const entry of readdirSync(parent).sort(byCodeUnit)) {
       if (entry.startsWith(".")) continue;
       const full = join(parent, entry);
       if (this.dirExists(full) && this.isGitRepo(full)) found.push(full);
@@ -200,8 +202,11 @@ export class TmuxFleetPort implements FleetPort {
     if (!raw) return { active: "-", queued: "-", done: "-", lastPoll: "-" };
     try {
       const obj = JSON.parse(raw) as Record<string, unknown>;
-      const fmtCount = (v: unknown) =>
-        Array.isArray(v) ? String(v.length) : v !== undefined && v !== null ? String(v) : "0";
+      const fmtCount = (v: unknown) => {
+        if (Array.isArray(v)) return String(v.length);
+        if (v !== undefined && v !== null) return String(v);
+        return "0";
+      };
       const lp =
         typeof obj.last_poll === "string" && obj.last_poll.length >= 19
           ? obj.last_poll.slice(11, 19)

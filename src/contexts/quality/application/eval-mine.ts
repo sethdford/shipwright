@@ -49,7 +49,8 @@ export async function mineRepoHoldout(
   if (opts.since) argv.push(`--since=${opts.since}`);
   const log = await ws.run(argv, { cwd: ws.cwd });
   if (log.exitCode !== 0) {
-    return err(`git log failed: ${log.stderr.trim() || `exit ${log.exitCode}`}`);
+    const reason = log.stderr.trim() || `exit ${log.exitCode}`;
+    return err(`git log failed: ${reason}`);
   }
   const commits = parseGitNumstatLog(log.stdout);
   const report = mineHoldoutManifest(

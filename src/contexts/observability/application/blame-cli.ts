@@ -3,12 +3,8 @@
  * F2 application handler for `shipwright trace blame (--demo | --file <spans.json>) [--json]`.
  */
 import type { WorkspaceStore } from "../../../shared/kernel/ports";
-import {
-  assignCounterfactualCredit,
-  buildMaintainerProfile,
-  type CausalSpan,
-  scorePrTasteAlignment,
-} from "../domain/counterfactual-blame";
+import { assignCounterfactualCredit, type CausalSpan } from "../domain/counterfactual-blame";
+import { buildMaintainerProfile, scorePrTasteAlignment } from "../domain/maintainer-taste";
 
 export interface BlameCliIO {
   out(text: string): void;

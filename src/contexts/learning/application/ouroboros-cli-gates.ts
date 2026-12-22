@@ -1,6 +1,7 @@
 /**
  * F2 Gate loaders for `shipwright evolve-harness ouroboros` (Ledger, CVDP, Ratchet, Kernel Lock).
  */
+import { byCodeUnit } from "../../../shared/kernel/order";
 import type { WorkspaceStore } from "../../../shared/kernel/ports";
 import {
   CORE_KERNEL_LOCK_FILES,
@@ -92,7 +93,7 @@ export async function loadLedgerClusters(
   const direct = await ws.readText(full);
   if (direct !== null) return mineLedgerFailureClusters(parseJsonlRecords(direct));
   const entries = await ws.listDir(full);
-  const jsonlFiles = entries.filter((f) => f.endsWith(".jsonl")).sort();
+  const jsonlFiles = entries.filter((f) => f.endsWith(".jsonl")).sort(byCodeUnit);
   if (jsonlFiles.length === 0) {
     io.err(`No ledger .jsonl files found at ${ledgerArg}`);
     return null;
@@ -157,6 +158,12 @@ export async function evaluateVerifierGate(
   return { passed: audit.sound, audit };
 }
 
+function deltaFor(rec: Record<string, unknown>) {
+  if (typeof rec.passRateDelta === "number") return rec.passRateDelta;
+  if (typeof rec.delta === "number") return rec.delta;
+  return Number.NaN;
+}
+
 export async function evaluateRatchetGate(
   args: readonly string[],
   ws: WorkspaceStore | undefined,
@@ -184,12 +191,7 @@ export async function evaluateRatchetGate(
     }
     const rec = parsed as Record<string, unknown>;
     const accepted = rec.accepted === true || rec.verdict === "accept";
-    const delta =
-      typeof rec.passRateDelta === "number"
-        ? rec.passRateDelta
-        : typeof rec.delta === "number"
-          ? rec.delta
-          : Number.NaN;
+    const delta = deltaFor(rec);
     return { accepted, delta };
   } catch {
     io.err(`Invalid JSON in --ratchet-file ${ratchetPath}`);

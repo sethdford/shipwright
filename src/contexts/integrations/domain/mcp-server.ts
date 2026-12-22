@@ -2,16 +2,18 @@ import { type McpToolSpec, SHIPWRIGHT_MCP_TOOLS } from "./mcp-tools-catalog";
 
 export { type McpToolSpec, SHIPWRIGHT_MCP_TOOLS };
 
+type JsonRpcId = string | number | null;
+
 export interface McpJsonRpcRequest {
   readonly jsonrpc?: string;
-  readonly id?: string | number | null;
+  readonly id?: JsonRpcId;
   readonly method?: string;
   readonly params?: Record<string, unknown>;
 }
 
 export interface McpJsonRpcResponse {
   readonly jsonrpc: "2.0";
-  readonly id: string | number | null;
+  readonly id: JsonRpcId;
   readonly result?: unknown;
   readonly error?: { readonly code: number; readonly message: string };
 }
@@ -30,20 +32,20 @@ export const SHIPWRIGHT_MCP_SERVER_INFO = {
   version: "17.0.0",
 } as const;
 
-function okRpc(id: string | number | null, result: unknown): McpJsonRpcResponse {
+function okRpc(id: JsonRpcId, result: unknown): McpJsonRpcResponse {
   return { jsonrpc: "2.0", id, result };
 }
 
-function errRpc(id: string | number | null, code: number, message: string): McpJsonRpcResponse {
+function errRpc(id: JsonRpcId, code: number, message: string): McpJsonRpcResponse {
   return { jsonrpc: "2.0", id, error: { code, message } };
 }
 
-function toolErrorResult(id: string | number | null, text: string): McpJsonRpcResponse {
+function toolErrorResult(id: JsonRpcId, text: string): McpJsonRpcResponse {
   return okRpc(id, { content: [{ type: "text", text }], isError: true });
 }
 
 async function dispatchToolCall(
-  id: string | number | null,
+  id: JsonRpcId,
   params: Record<string, unknown>,
   handlers: Readonly<Record<string, McpToolHandler>>,
   guard?: McpToolGuard,

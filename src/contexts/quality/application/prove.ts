@@ -183,6 +183,12 @@ async function runObligation(
   };
 }
 
+function iconFor(ob: FormalProofVerdict) {
+  if (ob.status === "proved") return "✓";
+  if (ob.status === "counterexample") return "✗";
+  return "?";
+}
+
 function renderSummary(cert: FormalProofCertificate, json: boolean, io: ProveIO): void {
   if (json) {
     io.out(JSON.stringify(cert, null, 2));
@@ -192,7 +198,7 @@ function renderSummary(cert: FormalProofCertificate, json: boolean, io: ProveIO)
     `shipwright prove (${cert.solver} ${cert.solverVersion}): ${cert.verdict.toUpperCase()} — ${cert.proved} proved, ${cert.counterexamples} counterexamples, ${cert.unknown} unknown`,
   );
   for (const ob of cert.obligations) {
-    const icon = ob.status === "proved" ? "✓" : ob.status === "counterexample" ? "✗" : "?";
+    const icon = iconFor(ob);
     const witness = ob.counterexample ? ` witness=${JSON.stringify(ob.counterexample)}` : "";
     io.out(`  ${icon} [${ob.id}] ${ob.name}: ${ob.status}${witness}`);
   }

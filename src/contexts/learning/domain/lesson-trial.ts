@@ -73,8 +73,13 @@ export function evaluateLessonTrial(records: readonly LessonRecord[]): LessonTri
   const low = gain - Math.hypot(rate(shown) - s.low, c.high - rate(control));
   const high = gain + Math.hypot(s.high - rate(shown), rate(control) - c.low);
   const enough = Math.min(shown.runs, control.runs) >= MIN_RUNS_PER_GROUP;
-  const clear = low > 0 ? "helps" : high < 0 ? "hurts" : "no clear difference";
-  return { shown, control, gain, low, high, verdict: enough ? clear : "too few runs" };
+  const verdict = enough ? verdictOf(low, high) : "too few runs";
+  return { shown, control, gain, low, high, verdict };
+}
+
+function verdictOf(low: number, high: number) {
+  if (low > 0) return "helps";
+  return high < 0 ? "hurts" : "no clear difference";
 }
 
 const percent = (x: number): string => `${Math.round(x * 100)}%`;

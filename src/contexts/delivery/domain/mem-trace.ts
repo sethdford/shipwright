@@ -134,10 +134,8 @@ export function renderMemTraceSection(graph: MemTraceGraph): string {
     `### Provenance Memory (MemTrace: ${valid.length} valid, ${graph.totalInvalidated} stale evicted)`,
   ];
   for (const n of valid) {
-    const scope =
-      n.anchors.length > 0
-        ? ` [${n.anchors.map((a) => `${a.path}@${a.hash.slice(0, 7)}`).join(", ")}]`
-        : "";
+    const anchors = n.anchors.map((a) => `${a.path}@${a.hash.slice(0, 7)}`).join(", ");
+    const scope = n.anchors.length > 0 ? ` [${anchors}]` : "";
     lines.push(`- [iter ${n.iteration} · ${n.kind}]${scope} ${n.summary}`);
   }
   if (stale.length > 0) {

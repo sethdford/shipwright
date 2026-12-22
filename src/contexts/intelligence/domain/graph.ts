@@ -1,3 +1,4 @@
+import { byCodeUnit } from "../../../shared/kernel/order";
 import { resolveImport } from "./imports";
 import type { FileEntry, RepoModel, SymbolDef } from "./model";
 
@@ -46,7 +47,7 @@ function indexImports(files: readonly FileEntry[], paths: ReadonlySet<string>) {
       const to = resolveImport(f.lang, f.path, spec, paths);
       if (to !== undefined && to !== f.path) targets.add(to);
     }
-    const list = [...targets].sort();
+    const list = [...targets].sort(byCodeUnit);
     imports.set(f.path, list);
     for (const to of list) push(importers, to, f.path);
   }

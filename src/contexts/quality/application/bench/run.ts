@@ -45,6 +45,20 @@ async function grade(task: BenchTask, patch: string, out: ArmOutcome, ports: Ben
   }
 }
 
+/** Grades what was captured. A patch that could not be captured has no result, not a failed one. */
+async function gradeCaptured(
+  task: BenchTask,
+  diff: Result<string, AdapterError>,
+  out: ArmOutcome,
+  ports: BenchPorts,
+) {
+  if (!diff.ok) return { resolved: null, note: `patch capture failed: ${diff.error.message}` };
+  const empty = diff.value.trim() === "" && out.status === "ok";
+  return empty
+    ? { resolved: false, note: "empty patch" }
+    : await grade(task, diff.value, out, ports);
+}
+
 type RowBase = Pick<BenchRow, "taskId" | "armId" | "trial" | "at">;
 
 /** Integrity flags for a finished run: what the agent ran, and what its patch touches. */
@@ -67,11 +81,7 @@ async function finishRun(
   if (out.trajectory) await ports.store.saveTrajectory(arm.id, task.id, base.trial, out.trajectory);
   const flags = audit(task, out, patch, ports);
   const voided = isVoid(flags);
-  const g = !diff.ok
-    ? { resolved: null, note: `patch capture failed: ${diff.error.message}` }
-    : patch.trim() === "" && out.status === "ok"
-      ? { resolved: false, note: "empty patch" }
-      : await grade(task, patch, out, ports);
+  const g = await gradeCaptured(task, diff, out, ports);
   const row: BenchRow = {
     ...base,
     status: diff.ok ? out.status : "error",

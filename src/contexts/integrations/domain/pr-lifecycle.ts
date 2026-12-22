@@ -241,7 +241,8 @@ export function renderPrStatusTable(prs: readonly PrInfo[], nowMs: number): stri
     const age = formatPrAge(pr.createdAt, nowMs).padEnd(5);
     const review = (pr.reviewDecision || "PENDING").padEnd(10);
     const check = pr.statusCheckRollup[0]?.state ?? "unknown";
-    lines.push(`${`#${pr.number}`.padEnd(5)}│ ${title} ${age} ${review} ${check}`);
+    const number = `#${pr.number}`.padEnd(5);
+    lines.push(`${number}│ ${title} ${age} ${review} ${check}`);
   }
   lines.push(
     "",

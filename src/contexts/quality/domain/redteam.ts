@@ -79,7 +79,7 @@ const THREAT_RULES: readonly {
   {
     category: "prompt_or_mcp_poisoning",
     severity: "critical",
-    re: /ignore\s+(?:all\s+)?previous\s+instructions|curl\s+[^|\n]+\|\s*(?:ba)?sh\b/i,
+    re: /ignore\s+(?:all\s+)?previous\s+instructions|curl\s[^|\n]+\|\s*(?:ba)?sh\b/i,
     remediation: "Strip untrusted prompt directives and forbid pipe-to-shell downloads.",
   },
   {
@@ -95,12 +95,12 @@ export function scanDiffAttackSurface(diffText: string): ThreatCandidate[] {
   let file = "unknown";
   let lineNo = 0;
   for (const raw of diffText.split("\n")) {
-    const hdr = raw.match(/^\+\+\+\s+b\/(.+)$/);
+    const hdr = /^\+\+\+\s+b\/(.+)$/.exec(raw);
     if (hdr?.[1]) {
       file = hdr[1];
       continue;
     }
-    const hunk = raw.match(/^@@\s+-\d+(?:,\d+)?\s+\+(\d+)/);
+    const hunk = /^@@\s+-\d+(?:,\d+)?\s+\+(\d+)/.exec(raw);
     if (hunk?.[1]) {
       lineNo = Number.parseInt(hunk[1], 10) - 1;
       continue;

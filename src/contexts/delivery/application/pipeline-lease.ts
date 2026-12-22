@@ -1,4 +1,6 @@
 import type { FenceToken } from "../../../shared/kernel/durability";
+import type { AdapterError } from "../../../shared/kernel/ports";
+import { err, ok, type Result } from "../../../shared/kernel/result";
 import type { PipelinePorts } from "../pipeline-ports";
 
 /** The pipeline's lease on its work item; renewed while a stage runs. */
@@ -39,4 +41,26 @@ export async function withLeaseKeepAlive<T>(
     done = true;
     await beat;
   }
+}
+
+/** Claims the run's lease; its fence token guards every write the run makes. */
+export async function acquirePipelineLease(
+  ports: PipelinePorts,
+  runId: string,
+): Promise<Result<FenceToken, AdapterError>> {
+  const pool = `pipeline:${runId}`;
+  const enq = await ports.durability.queue.enqueue({
+    pool,
+    runId,
+    dedupeKey: `${pool}:attempt:${ports.now()}`,
+    payload: { kind: "pipeline", runId },
+  });
+  if (!enq.ok && enq.error.kind !== "duplicate") {
+    return err({ kind: "failed", message: enq.error.message });
+  }
+  const claimed = await ports.durability.queue.claim(pool, `pipeline:${runId}`, PIPELINE_LEASE_MS);
+  if (!claimed.ok) return err({ kind: "failed", message: claimed.error.message });
+  if (!claimed.value)
+    return err({ kind: "transient", message: `pipeline lease held for ${runId}` });
+  return ok(claimed.value.fence);
 }

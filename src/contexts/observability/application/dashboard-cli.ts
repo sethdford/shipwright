@@ -121,13 +121,19 @@ async function handleStart(
   return 0;
 }
 
+function cmdFor(first: string | undefined) {
+  if (!first) return "status";
+  if (first.startsWith("--")) return "start";
+  return first;
+}
+
 export async function runDashboardCli(
   args: readonly string[],
   ws: WorkspaceStore,
   io: DashboardCliIO,
 ): Promise<number> {
   const first = args[0];
-  const cmd = !first ? "status" : first.startsWith("--") ? "start" : first;
+  const cmd = cmdFor(first);
   if (cmd === "help" || first === "--help" || first === "-h") {
     io.out(HELP_TEXT);
     return 0;

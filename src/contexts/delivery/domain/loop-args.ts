@@ -217,8 +217,9 @@ export function parseLoopArgs(
   env: Readonly<Record<string, string | undefined>> = {},
 ): Result<LoopParseResult, string> {
   const opts = defaultOpts(env);
-  for (let i = 0; i < args.length; i++) {
-    const raw = args[i] ?? "";
+  let next = 0;
+  for (const [i, raw] of args.entries()) {
+    if (i < next) continue;
     if (raw === "--help" || raw === "-h") return ok({ kind: "help" });
     if (raw.startsWith("-")) {
       const { flag, inline } = splitFlag(raw);
@@ -227,7 +228,7 @@ export function parseLoopArgs(
         return err(`Unknown option: ${flag}`);
       const val = takeValue(args, i, flag, inline);
       if (!val.ok) return err(val.error);
-      i = val.value.next;
+      next = val.value.next + 1;
       const applied = NUMERIC_FLAGS.has(flag)
         ? applyNumericFlag(flag, val.value.value, opts)
         : applyStringFlag(flag, val.value.value, opts);

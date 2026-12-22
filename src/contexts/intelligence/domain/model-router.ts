@@ -136,13 +136,19 @@ function desiredTierFor(stage: PipelineStage, complexity: ComplexityTier): Catal
   return complexity === "S" ? "balanced" : "frontier";
 }
 
+function tierWeightFor(m: CatalogModel) {
+  if (m.tier === "frontier") return 90;
+  if (m.tier === "balanced") return 78;
+  return 65;
+}
+
 function roiScore(m: CatalogModel, roiByModel: ReadonlyMap<string, ModelRoiMetric>): number {
   const roi = roiByModel.get(m.id);
   if (roi && roi.sampleCount >= 3) {
     const quality = roi.passRatePct * 0.6 + roi.avgMutationKillPct * 0.4;
     return quality / Math.max(0.25, roi.costPerMergedPrUsd);
   }
-  const tierWeight = m.tier === "frontier" ? 90 : m.tier === "balanced" ? 78 : 65;
+  const tierWeight = tierWeightFor(m);
   return tierWeight / Math.max(0.5, m.outputUsdPerM);
 }
 

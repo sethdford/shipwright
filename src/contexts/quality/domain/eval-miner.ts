@@ -1,3 +1,4 @@
+import { anyOf } from "../../../shared/kernel/text";
 import {
   type HoldoutCase,
   type HoldoutDifficulty,
@@ -44,13 +45,17 @@ export const GIT_LOG_FIELD_SEP = "\u001f";
 
 const SHA40_RE = /^[0-9a-f]{40}$/;
 const ISSUE_RE = /#(\d{1,7})\b/;
-const TEST_FILE_RE =
-  /(?:^|\/)(?:[^/]+\.(?:test|spec)\.[a-z]+|[^/]+_test\.go|test_[^/]+\.py|sw-[^/]+-test\.sh)$/;
+const TEST_FILE_RE = anyOf([
+  /[^/]\.(?:test|spec)\.[a-z]+$/,
+  /[^/]_test\.go$/,
+  /(?:^|\/)test_[^/]+\.py$/,
+  /(?:^|\/)sw-[^/]+-test\.sh$/,
+]);
 const DOC_OR_LOCK_RE = /(?:^docs\/|\.md$|\.lock$|package-lock\.json$|bun\.lock$)/i;
 
 /** Infers `owner/repo` from an HTTPS or SSH git remote URL, falling back to `local/repo`. */
 export function inferRepoSlug(remoteUrl: string): string {
-  const m = remoteUrl.trim().match(/[:/]([A-Za-z0-9._-]+\/[A-Za-z0-9._-]+?)(?:\.git)?$/);
+  const m = /[:/]([A-Za-z0-9._-]+\/[A-Za-z0-9._-]+?)(?:\.git)?$/.exec(remoteUrl.trim());
   return m?.[1] ?? "local/repo";
 }
 
@@ -80,7 +85,7 @@ export function parseGitNumstatLog(raw: string): readonly GitHistoryCommit[] {
     let additions = 0;
     let deletions = 0;
     for (const line of numstat.split("\n")) {
-      const m = line.match(/^(\d+|-)\t(\d+|-)\t(.+)$/);
+      const m = /^(\d+|-)\t(\d+|-)\t(.+)$/.exec(line);
       if (!m?.[3]) continue;
       if (m[1] !== "-") additions += Number(m[1]);
       if (m[2] !== "-") deletions += Number(m[2]);
@@ -123,7 +128,7 @@ function buildOracleCommands(testFiles: readonly string[]): readonly (readonly s
 }
 
 function toHoldoutCase(c: GitHistoryCommit, split: HoldoutSplit): HoldoutCase {
-  const issueMatch = `${c.subject}\n${c.body}`.match(ISSUE_RE);
+  const issueMatch = ISSUE_RE.exec(`${c.subject}\n${c.body}`);
   const issue = issueMatch?.[1] ? Number(issueMatch[1]) : null;
   const testFiles = c.files.filter(isTestFile);
   const problem = c.body ? `${c.subject}\n\n${c.body.slice(0, 600)}` : c.subject;
@@ -145,6 +150,14 @@ function toHoldoutCase(c: GitHistoryCommit, split: HoldoutSplit): HoldoutCase {
   };
 }
 
+function splitFor(opts: MineManifestOptions, idx: number): HoldoutSplit {
+  if (opts.split === "auto") {
+    if (idx % 5 === 0) return "dev";
+    return "holdout";
+  }
+  return opts.split;
+}
+
 /** Mines eligible git history commits into a validated W2-23 `HoldoutManifest`. */
 export function mineHoldoutManifest(
   opts: MineManifestOptions,
@@ -160,8 +173,7 @@ export function mineHoldoutManifest(
   };
   const bySplit: Record<HoldoutSplit, number> = { dev: 0, holdout: 0 };
   const cases: HoldoutCase[] = eligible.map((c, idx) => {
-    const split: HoldoutSplit =
-      opts.split === "auto" ? (idx % 5 === 0 ? "dev" : "holdout") : opts.split;
+    const split: HoldoutSplit = splitFor(opts, idx);
     const item = toHoldoutCase(c, split);
     byTier[item.tier] += 1;
     bySplit[item.split] += 1;

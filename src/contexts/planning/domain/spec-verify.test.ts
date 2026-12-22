@@ -1,5 +1,6 @@
 import { describe, expect, test } from "bun:test";
-import { parseSpecCheckArgs, renderSpecReport, verifySpec } from "./spec-verify";
+import { parseSpecCheckArgs, verifySpec } from "./spec-verify";
+import { renderSpecReport } from "./spec-verify-render";
 
 describe("spec-verify domain", () => {
   test("parses CLI arguments", () => {
