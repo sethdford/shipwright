@@ -116,6 +116,8 @@ test("a change that holds costs one agent call and one run of the suite", async 
   expect([r.exitCode, r.goals.length, r.suites()]).toEqual([0, 1, 1]);
   expect(r.asked).toEqual(["attack"]);
   expect(r.log).toContain("The change holds: 2 test(s)");
+  const none = await run({ attacker: [answer()] });
+  expect([none.suites(), none.log.includes("found nothing to test")]).toEqual([0, true]);
 });
 
 test("a failing test that is not fair does not block", async () => {

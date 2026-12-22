@@ -136,7 +136,10 @@ async function attackOnce(
   const { fair, usage } = await confirm(state, diff, proven, ctx);
   const spent = addUsage(found.usage, usage);
   if (fair.length === 0) {
-    ctx.emit(`  \u2713 The change holds: ${found.attacks.length} test(s) tried against it`);
+    const tried = found.attacks.length;
+    const how =
+      tried === 0 ? "the agent found nothing to test" : `${tried} test(s) tried against it`;
+    ctx.emit(`    \u2713 The change holds: ${how}`);
     return ok(spent);
   }
   await writeRounds({ ...before, rounds: round, tests: [...before.tests, ...fair] }, ctx);
