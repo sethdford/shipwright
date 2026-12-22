@@ -1,6 +1,7 @@
 import type { FenceToken } from "../../../shared/kernel/durability";
 import type { AdapterError } from "../../../shared/kernel/ports";
 import { err, ok, type Result } from "../../../shared/kernel/result";
+import { PIPELINE_FACTS_EVENT } from "../../../shared/kernel/run-signals";
 import type { ParsedPipelineState } from "../domain/pipeline-render";
 import {
   parseResumeFacts,
@@ -16,8 +17,6 @@ import type {
 import type { PipelinePorts } from "../pipeline-ports";
 import { buildInitialState } from "./pipeline-stage-intake";
 
-const FACTS_EVENT = "pipeline.facts";
-
 /** Journals what the finished stages learned, so a resumed run does not start without it. */
 export async function recordResumeFacts(
   state: PipelineState,
@@ -25,7 +24,7 @@ export async function recordResumeFacts(
   ports: PipelinePorts,
 ): Promise<void> {
   await ports.durability.journal.append(fence, {
-    type: FACTS_EVENT,
+    type: PIPELINE_FACTS_EVENT,
     at: new Date(ports.now()).toISOString(),
     data: pickResumeFacts(state),
   });
@@ -34,7 +33,7 @@ export async function recordResumeFacts(
 async function loadResumeFacts(runId: string, ports: PipelinePorts): Promise<ResumeFacts> {
   const entries = await ports.durability.journal.read(runId);
   if (!entries.ok) return {};
-  const last = entries.value.filter((e) => e.type === FACTS_EVENT).at(-1);
+  const last = entries.value.filter((e) => e.type === PIPELINE_FACTS_EVENT).at(-1);
   return last ? parseResumeFacts(last.data) : {};
 }
 

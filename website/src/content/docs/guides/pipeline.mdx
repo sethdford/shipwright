@@ -200,6 +200,8 @@ shipwright pipeline approve merge
 shipwright pipeline resume
 ```
 
+When the daemon started the run and is still running, leave out the second command: it goes on by itself after the approval. It also does so when you merge the pull request on GitHub, and then finishes the issue.
+
 `--skip-gates` does not skip this. These changes always wait: shell scripts and other files without mutation support, projects whose tests don't run in a fresh clone, and pull requests that the steward had to fix. See [ADR-0047](https://github.com/sethdford/shipwright/blob/main/docs/adr/0047-merge-follows-the-proved-rule.md).
 
 ## When tests were already broken

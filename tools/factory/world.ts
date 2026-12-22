@@ -144,14 +144,17 @@ export function createWorld(opts: WorldOptions) {
   const github = startFakeGithub(join(home, "bin"), git, opts.githubFault);
   const env = worldEnv(root, respond ? model.url : null, opts.env);
   const state = join(home, ".shipwright");
-  const run = (...args: string[]) =>
-    Bun.spawn([join(SHIPWRIGHT, "scripts", "sw"), ...args], {
-      cwd: work,
+  const command = ([program = "", ...args]: readonly string[], cwd: string) => {
+    const known = { shipwright: join(SHIPWRIGHT, "scripts", "sw"), gh: join(home, "bin", "gh") };
+    return Bun.spawn([known[program as keyof typeof known] ?? program, ...args], {
+      cwd,
       env,
       stdout: "pipe",
       stderr: "pipe",
       stdin: "ignore",
     });
+  };
+  const run = (...args: string[]) => command(["shipwright", ...args], work);
   const dailyCapUsd = opts.dailyCapUsd ?? null;
   return {
     root,
@@ -165,6 +168,8 @@ export function createWorld(opts: WorldOptions) {
     calls,
     /** Runs `shipwright <args>` in the project, as a person would. */
     shipwright: run,
+    /** Runs `shipwright` or `gh` in `cwd`, as a person would. */
+    command,
     logs(): string {
       const dir = join(state, "logs");
       if (!existsSync(dir)) return "";

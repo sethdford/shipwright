@@ -22,6 +22,7 @@ import { fixLoopAllows } from "../domain/flow";
 import { dispatchKey, escalateFailure } from "./daemon-escalate";
 import { settleOrphan } from "./daemon-finish";
 import { appendDaemonEvent, DAEMON_ISSUE_POOL } from "./daemon-journal";
+import { goesOnElsewhere } from "./daemon-waiting";
 import { checkDispatchGates } from "./gates";
 
 const MIN_LEASE_MS = 120_000;
@@ -38,6 +39,7 @@ export interface ActiveWorker {
   readonly template: string;
   readonly retryAttempt: number;
   readonly attempts: readonly Attempt[];
+  readonly resume: boolean;
 }
 
 export interface WorkerLoopState {
@@ -62,6 +64,7 @@ interface QueuedIssuePayload {
   readonly template: string;
   readonly retryAttempt: number;
   readonly attempts: readonly Attempt[];
+  readonly resume: boolean;
 }
 
 async function isBlockedByDeps(ports: DaemonPorts, issue: DaemonIssue): Promise<boolean> {
@@ -150,6 +153,7 @@ function parseQueuedPayload(raw: unknown): QueuedIssuePayload | null {
     template: typeof r.template === "string" ? r.template : "autonomous",
     retryAttempt: typeof r.retryAttempt === "number" ? r.retryAttempt : 0,
     attempts: Array.isArray(r.attempts) ? (r.attempts as Attempt[]) : [],
+    resume: r.resume === true,
   };
 }
 
@@ -164,6 +168,7 @@ function buildSpawnSpec(item: QueuedIssuePayload, config: DaemonConfig) {
     fallbackModel: config.fallbackModel,
     skipGates: config.skipGates,
     retryAttempt: item.retryAttempt,
+    resume: item.resume,
   };
 }
 
@@ -234,5 +239,9 @@ export async function claimAndDispatchOne(
     return false;
   }
   if (await settleOrphan(ports, config, { fence, ...item }, opts.noGithub)) return false;
+  if (item.resume && (await goesOnElsewhere(ports, item.issue))) {
+    await ports.durability.queue.complete(fence, "succeeded");
+    return false;
+  }
   return spawnAndTrack(ports, config, state, fence, item, opts.noGithub);
 }
