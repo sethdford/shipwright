@@ -12,6 +12,7 @@ export {
   runBrowserProof,
 } from "./application/browser-proof";
 export { CANDIDATE_TITLE, candidateVerifier } from "./application/candidate-verifier";
+export * from "./application/chaos-cli";
 export * from "./application/contract-cli";
 export {
   CRITIC_CHECKS,
@@ -89,6 +90,7 @@ export * from "./domain/bitvec-prover";
 export * from "./domain/browser-proof";
 export type { Calibration } from "./domain/calibration";
 export * from "./domain/change-features";
+export * from "./domain/chaos-synthesizer";
 export {
   type BudgetCaps,
   type BudgetReservation,
