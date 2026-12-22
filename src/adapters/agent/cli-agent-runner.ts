@@ -1,3 +1,4 @@
+import type { SDKResultMessage } from "@anthropic-ai/claude-agent-sdk";
 import { z } from "zod";
 import { extractClaudeOutput } from "../../contexts/delivery";
 import type {
@@ -12,7 +13,7 @@ import type {
 } from "../../shared/kernel/ports";
 import { err, ok, type Result } from "../../shared/kernel/result";
 import { runOrFail } from "../process/run-or-fail";
-import { ZERO_USAGE } from "./agent-failure";
+import { failure, ZERO_USAGE } from "./agent-failure";
 import { gitIdentityEnv } from "./agent-git-identity";
 import {
   AGENT_DENIED_TOOLS,
@@ -20,7 +21,7 @@ import {
   sandboxFor,
   scopeAllowedTools,
 } from "./agent-permissions";
-import { type AgentEnv, agentEnv } from "./agent-sdk-runner";
+import { type AgentEnv, agentEnv, isCleanSuccess, tokensOf } from "./agent-sdk-runner";
 import { wrapInSrt } from "./srt-sandbox";
 import { wrapUntrusted } from "./untrusted";
 
@@ -182,9 +183,15 @@ export class CliAgentRunner implements AgentRunner {
       return err({ kind: "timeout", message: "claude CLI timed out", usage: ZERO_USAGE });
     }
     const extracted = extractClaudeOutput(out.stdout);
+    // `--output-format=json` prints the message that the SDK would have returned.
+    const record = extracted.record as SDKResultMessage | undefined;
+    // A call that was stopped at a limit has zeros in `usage`; `modelUsage` still has its tokens.
+    const { input, output } = record?.modelUsage
+      ? tokensOf(record)
+      : { input: extracted.inputTokens, output: extracted.outputTokens };
     const usage = {
-      inputTokens: extracted.inputTokens,
-      outputTokens: extracted.outputTokens,
+      inputTokens: input,
+      outputTokens: output,
       costUsd: extracted.costUsd,
       durationMs: 0,
     };
@@ -196,6 +203,9 @@ export class CliAgentRunner implements AgentRunner {
         usage,
         ...(sessionId ? { sessionId } : {}),
       });
+    }
+    if (record?.subtype && !isCleanSuccess(record)) {
+      return err(failure({ result: record }, usage, false, false));
     }
     const { denied } = extracted;
     const more = denied?.length ? { denied } : {};

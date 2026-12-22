@@ -1,3 +1,4 @@
+import type { AgentFailure, AgentFailureKind, TaskOutcome } from "../../../shared/kernel/ports";
 import { err, ok, type Result } from "../../../shared/kernel/result";
 import { extractChecklistFromPlan, extractDodFromPlan } from "../domain/pipeline-machine";
 import type { PipelineState, StageId } from "../domain/pipeline-types";
@@ -39,6 +40,16 @@ function buildDataEnvelope(state: PipelineState, extras: readonly string[]): str
   return sections.join("\n\n");
 }
 
+const LIMITS: ReadonlySet<AgentFailureKind> = new Set(["max_turns", "budget", "truncated"]);
+
+/** What a planning agent wrote. One that ran into its limit wrote nothing usable: the run goes on without. */
+function planned(task: Result<TaskOutcome, AgentFailure>, what: string, ctx: StageContext) {
+  if (task.ok) return ok({ text: task.value.summary.trim(), usage: task.value.usage });
+  if (!LIMITS.has(task.error.kind)) return agentFailed(task.error);
+  ctx.emit(`  ⚠ No ${what}: ${task.error.message}. Going on with the goal alone.`);
+  return ok({ text: "", usage: task.error.usage });
+}
+
 async function runPlan(state: PipelineState, ctx: StageContext): Promise<StageResult> {
   const role = resolveTeamPlan(state, ctx).roles.find((r) => r.role === "planner");
   const grounding = await loadPlanGrounding(state, ctx);
@@ -53,10 +64,10 @@ async function runPlan(state: PipelineState, ctx: StageContext): Promise<StageRe
     maxBudgetUsd: 2,
     timeoutMs: AGENT_TIMEOUT_MS,
   });
-  if (!task.ok) return alsoSpent(agentFailed(task.error), grounding.usage);
+  const plan = planned(task, "plan", ctx);
+  if (!plan.ok) return alsoSpent(plan, grounding.usage);
   const planMd =
-    task.value.summary.trim() ||
-    `# Implementation Plan\n\n## Task Checklist\n- [ ] ${state.goal}\n`;
+    plan.value.text || `# Implementation Plan\n\n## Task Checklist\n- [ ] ${state.goal}\n`;
   const artDir = `${ctx.repoRoot}/.claude/pipeline-artifacts`;
   const checklist = extractChecklistFromPlan(planMd);
   await Promise.all([
@@ -65,7 +76,7 @@ async function runPlan(state: PipelineState, ctx: StageContext): Promise<StageRe
     ctx.ports.artifacts.write(`${ctx.repoRoot}/.claude/pipeline-tasks.md`, checklist),
     ctx.ports.artifacts.write(`${ctx.repoRoot}/.claude/tasks.md`, checklist),
   ]);
-  return ok(addUsage(task.value.usage, grounding.usage));
+  return ok(addUsage(plan.value.usage, grounding.usage));
 }
 
 async function runDesign(state: PipelineState, ctx: StageContext): Promise<StageResult> {
@@ -86,10 +97,11 @@ async function runDesign(state: PipelineState, ctx: StageContext): Promise<Stage
     maxBudgetUsd: 2,
     timeoutMs: AGENT_TIMEOUT_MS,
   });
-  if (!task.ok) return agentFailed(task.error);
-  const design = task.value.summary.trim() || `# Architecture Design\n\n${state.goal}`;
+  const written = planned(task, "design", ctx);
+  if (!written.ok) return written;
+  const design = written.value.text || `# Architecture Design\n\n${state.goal}`;
   await ctx.ports.artifacts.write(`${artDir}/design.md`, `${design}\n`);
-  return ok(addUsage(task.value.usage, {}));
+  return ok(addUsage(written.value.usage, {}));
 }
 
 interface CandidateAttempt {
