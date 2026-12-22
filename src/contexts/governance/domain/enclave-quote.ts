@@ -30,6 +30,7 @@ export interface EnclaveQuotePolicy {
   readonly minTcbVersion: number;
   readonly expectedNonce?: string;
   readonly expectedReceiptDigest?: string;
+  readonly trustedPublicKeyHex?: string;
 }
 
 export interface EnclaveVerifyResult {
@@ -50,7 +51,15 @@ export function computeQuoteDigest(q: {
   readonly boundReceiptDigest: string;
 }): string {
   return complianceSha256Hex(
-    `enclave-quote-v1|${q.platform}|${q.measurementSha256}|${q.tcbVersion}|${q.debugDisabled}|${q.nonce}|${q.boundReceiptDigest}`,
+    JSON.stringify([
+      "enclave-quote-v1",
+      q.platform,
+      q.measurementSha256,
+      q.tcbVersion,
+      q.debugDisabled,
+      q.nonce,
+      q.boundReceiptDigest,
+    ]),
   );
 }
 
@@ -73,29 +82,60 @@ export function createBoundEnclaveQuote(input: {
   };
 }
 
+function checkQuoteFields(quote: HardwareAttestationQuote, violations: string[]): void {
+  if (typeof quote.measurementSha256 !== "string" || !SHA_RE.test(quote.measurementSha256)) {
+    violations.push("Invalid enclave measurementSha256.");
+  }
+  if (quote.debugDisabled !== true) {
+    violations.push("Enclave debug mode MUST be disabled (debugDisabled !== true).");
+  }
+  if (typeof quote.tcbVersion !== "number" || !Number.isInteger(quote.tcbVersion)) {
+    violations.push("Invalid TCB version (must be an integer).");
+  }
+  if (typeof quote.nonce !== "string" || quote.nonce.length === 0) {
+    violations.push("Invalid enclave freshness nonce (must be a non-empty string).");
+  }
+  if (typeof quote.boundReceiptDigest !== "string" || !SHA_RE.test(quote.boundReceiptDigest)) {
+    violations.push("Invalid boundReceiptDigest (must be a non-zero 64-char SHA-256 hex).");
+  }
+}
+
 function checkQuotePolicy(quote: HardwareAttestationQuote, policy: EnclaveQuotePolicy): string[] {
   const violations: string[] = [];
+  checkQuoteFields(quote, violations);
   if (!policy.allowedPlatforms.includes(quote.platform)) {
-    violations.push(`Platform '${quote.platform}' is not allowlisted.`);
+    violations.push(`Platform '${String(quote.platform)}' is not allowlisted.`);
   }
-  if (!SHA_RE.test(quote.measurementSha256)) {
-    violations.push("Invalid enclave measurementSha256.");
-  } else if (!policy.allowedMeasurements.includes(quote.measurementSha256)) {
+  if (
+    typeof quote.measurementSha256 === "string" &&
+    SHA_RE.test(quote.measurementSha256) &&
+    !policy.allowedMeasurements.includes(quote.measurementSha256)
+  ) {
     violations.push(
       `Enclave measurement '${quote.measurementSha256.slice(0, 12)}' not in allowlist.`,
     );
   }
-  if (!quote.debugDisabled) {
-    violations.push("Enclave debug mode MUST be disabled (debugDisabled !== true).");
-  }
-  if (quote.tcbVersion < policy.minTcbVersion) {
+  if (
+    typeof quote.tcbVersion === "number" &&
+    Number.isInteger(quote.tcbVersion) &&
+    quote.tcbVersion < policy.minTcbVersion
+  ) {
     violations.push(`TCB version ${quote.tcbVersion} below minimum floor ${policy.minTcbVersion}.`);
   }
-  if (policy.expectedNonce && quote.nonce !== policy.expectedNonce) {
+  if (policy.expectedNonce !== undefined && quote.nonce !== policy.expectedNonce) {
     violations.push("Freshness nonce mismatch (possible replay attack).");
   }
-  if (policy.expectedReceiptDigest && quote.boundReceiptDigest !== policy.expectedReceiptDigest) {
+  if (
+    policy.expectedReceiptDigest !== undefined &&
+    quote.boundReceiptDigest !== policy.expectedReceiptDigest
+  ) {
     violations.push("Bound receipt digest mismatch.");
+  }
+  if (
+    policy.trustedPublicKeyHex !== undefined &&
+    quote.wotsBinding?.wotsPublicKeyHex !== policy.trustedPublicKeyHex
+  ) {
+    violations.push("Quote WOTS public key does not match trustedPublicKeyHex pin.");
   }
   return violations;
 }
@@ -105,7 +145,7 @@ export function verifyBoundEnclaveQuote(
   quote: HardwareAttestationQuote,
   policy: EnclaveQuotePolicy,
 ): EnclaveVerifyResult {
-  if (quote?.schema !== "hardware-enclave-quote-v1") {
+  if (!quote || typeof quote !== "object" || quote.schema !== "hardware-enclave-quote-v1") {
     return {
       verified: false,
       platform: "unknown",
@@ -119,8 +159,8 @@ export function verifyBoundEnclaveQuote(
   violations.push(...verifyDigestWots(quote.wotsBinding, recomputed));
   return {
     verified: violations.length === 0,
-    platform: quote.platform,
-    measurementSha256: quote.measurementSha256,
+    platform: String(quote.platform ?? "unknown"),
+    measurementSha256: typeof quote.measurementSha256 === "string" ? quote.measurementSha256 : "",
     violations,
   };
 }

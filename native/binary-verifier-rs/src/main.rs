@@ -32,6 +32,13 @@ const FORBIDDEN_IMPORTS: &[&str] = &[
     "posix_spawn",
     "posix_spawnp",
     "memfd_create",
+    "dlvsym",
+    "fork",
+    "vfork",
+    "clone3",
+    "prctl",
+    "unshare",
+    "setns",
 ];
 
 // ============================================================================
@@ -159,22 +166,21 @@ struct ElfAudit {
 
 fn compute_merkle_root(leaves: &[String]) -> String {
     if leaves.is_empty() {
-        return sha256_hex(b"empty-elf-merkle");
+        return sha256_hex(b"\x00empty-elf-merkle");
     }
-    let mut level: Vec<String> = leaves.to_vec();
-    while level.len() > 1 {
-        let mut next = Vec::with_capacity((level.len() + 1) / 2);
-        let mut i = 0;
-        while i < level.len() {
-            let left = &level[i];
-            let right = if i + 1 < level.len() { &level[i + 1] } else { left };
-            let combined = format!("{}:{}", left, right);
-            next.push(sha256_hex(combined.as_bytes()));
-            i += 2;
+    fn mth(nodes: &[String]) -> String {
+        if nodes.len() == 1 {
+            return sha256_hex(format!("\x00{}", nodes[0]).as_bytes());
         }
-        level = next;
+        let mut k = 1usize;
+        while k * 2 < nodes.len() {
+            k *= 2;
+        }
+        let l = mth(&nodes[..k]);
+        let r = mth(&nodes[k..]);
+        sha256_hex(format!("\x01{}:{}", l, r).as_bytes())
     }
-    level.into_iter().next().unwrap_or_default()
+    mth(leaves)
 }
 
 fn checked_slice<'a>(bytes: &'a [u8], off: usize, len: usize, label: &str) -> Result<&'a [u8], String> {
@@ -182,27 +188,41 @@ fn checked_slice<'a>(bytes: &'a [u8], off: usize, len: usize, label: &str) -> Re
     bytes.get(off..end).ok_or_else(|| format!("{} out of bounds", label))
 }
 
-fn scan_dynamic_table(
-    data: &[u8],
-    entsize: usize,
-    bind_now: &mut bool,
-    has_rpath: &mut bool,
-) -> Result<(), String> {
+#[derive(Default)]
+struct DynMeta {
+    bind_now: bool,
+    has_rpath: bool,
+    has_audit: bool,
+    symtab_va: Option<u64>,
+    strtab_va: Option<u64>,
+    strsz: usize,
+    hash_va: Option<u64>,
+    syment: usize,
+}
+
+fn scan_dynamic_table(data: &[u8], entsize: usize) -> Result<DynMeta, String> {
+    let mut meta = DynMeta { syment: 24, ..DynMeta::default() };
     let mut pos = 0usize;
     while pos.checked_add(16).map_or(false, |end| end <= data.len()) {
         let d_tag = read_u64(data, pos)? as i64;
         let d_val = read_u64(data, pos + 8)?;
         match d_tag {
             0 => break,
-            24 => *bind_now = true,                         // DT_BIND_NOW
-            30 if (d_val & 0x8) != 0 => *bind_now = true,   // DT_FLAGS: DF_BIND_NOW
-            0x6ffffffb if (d_val & 0x1) != 0 => *bind_now = true, // DT_FLAGS_1: DF_1_NOW
-            15 | 29 => *has_rpath = true,                   // DT_RPATH / DT_RUNPATH
+            4 => meta.hash_va = Some(d_val),                        // DT_HASH
+            5 => meta.strtab_va = Some(d_val),                      // DT_STRTAB
+            6 => meta.symtab_va = Some(d_val),                      // DT_SYMTAB
+            10 => meta.strsz = d_val as usize,                      // DT_STRSZ
+            11 => meta.syment = d_val as usize,                     // DT_SYMENT
+            24 => meta.bind_now = true,                             // DT_BIND_NOW
+            30 if (d_val & 0x8) != 0 => meta.bind_now = true,       // DT_FLAGS: DF_BIND_NOW
+            0x6ffffffb if (d_val & 0x1) != 0 => meta.bind_now = true, // DT_FLAGS_1: DF_1_NOW
+            15 | 29 => meta.has_rpath = true,                       // DT_RPATH / DT_RUNPATH
+            0x6ffffefc | 0x6ffffefb => meta.has_audit = true,       // DT_AUDIT / DT_DEPAUDIT
             _ => {}
         }
         pos = pos.checked_add(entsize).ok_or("dynamic table offset overflow")?;
     }
-    Ok(())
+    Ok(meta)
 }
 
 struct OpcodeScan {
@@ -247,7 +267,8 @@ fn scan_exec_opcodes(e_machine: u16, data: &[u8], out: &mut OpcodeScan) {
         }
     } else if e_machine == 183 && data.len() >= 4 {
         for ins in data.chunks_exact(4) {
-            if ins == [0x01, 0x00, 0x00, 0xd4] {
+            let word = u32::from_le_bytes([ins[0], ins[1], ins[2], ins[3]]);
+            if (word & 0xffe0_001f) == 0xd400_0001 {
                 out.raw_syscall += 1;
             }
         }
@@ -359,6 +380,13 @@ fn audit_elf64(bytes: &[u8], forbid_raw_syscalls: bool, require_cet: bool) -> Re
     let mut scanned_exec_pt_load = false;
     let mut merkle_leaves = Vec::new();
 
+    let mut load_segs: Vec<(u64, u64, usize, usize, u32)> = Vec::new();
+    let mut pt_dyn_meta: Option<DynMeta> = None;
+    let mut pt_dyn_range: Option<(u64, u64)> = None;
+    let mut relro_range: Option<(u64, u64)> = None;
+    let mut has_audit = false;
+    let mut decoy_sht_dynamic = false;
+
     for i in 0..e_phnum {
         let off = e_phoff
             .checked_add(i.checked_mul(e_phentsize).ok_or("phoff overflow")?)
@@ -369,6 +397,7 @@ fn audit_elf64(bytes: &[u8], forbid_raw_syscalls: bool, require_cet: bool) -> Re
         let p_type = read_u32(bytes, off)?;
         let p_flags = read_u32(bytes, off + 4)?;
         let p_offset = read_u64(bytes, off + 8)? as usize;
+        let p_vaddr = read_u64(bytes, off + 16)?;
         let p_filesz = read_u64(bytes, off + 32)? as usize;
         let p_memsz = read_u64(bytes, off + 40)?;
         match p_type {
@@ -378,6 +407,16 @@ fn audit_elf64(bytes: &[u8], forbid_raw_syscalls: bool, require_cet: bool) -> Re
                     wx_clean = false;
                 }
                 let seg = checked_slice(bytes, p_offset, p_filesz, "PT_LOAD segment")?;
+                let end_va = p_vaddr.saturating_add(p_memsz);
+                for &(other_s, other_e, _, _, other_f) in &load_segs {
+                    if p_vaddr < other_e && other_s < end_va {
+                        let combined_flags = p_flags | other_f;
+                        if (combined_flags & 2) != 0 && (combined_flags & 1) != 0 {
+                            wx_clean = false;
+                        }
+                    }
+                }
+                load_segs.push((p_vaddr, end_va, p_offset, p_filesz, p_flags));
                 merkle_leaves.push(sha256_hex(
                     format!("phdr|1|{}|{}|{}", p_flags, p_filesz, sha256_hex(seg)).as_bytes(),
                 ));
@@ -387,10 +426,21 @@ fn audit_elf64(bytes: &[u8], forbid_raw_syscalls: bool, require_cet: bool) -> Re
                 }
             }
             2 => {
-                // PT_DYNAMIC: parse directly from Program Header so stripped/decoy sections cannot hide DT_*
+                // PT_DYNAMIC: authoritative source for BIND_NOW, RPATH, AUDIT & stripped imports
                 has_dynamic_phdr = true;
+                pt_dyn_range = Some((p_vaddr, p_vaddr.saturating_add(p_memsz)));
                 let dyn_seg = checked_slice(bytes, p_offset, p_filesz, "PT_DYNAMIC segment")?;
-                scan_dynamic_table(dyn_seg, 16, &mut bind_now, &mut has_rpath)?;
+                let meta = scan_dynamic_table(dyn_seg, 16)?;
+                if meta.bind_now {
+                    bind_now = true;
+                }
+                if meta.has_rpath {
+                    has_rpath = true;
+                }
+                if meta.has_audit {
+                    has_audit = true;
+                }
+                pt_dyn_meta = Some(meta);
             }
             0x6474e551 => {
                 // PT_GNU_STACK
@@ -400,8 +450,9 @@ fn audit_elf64(bytes: &[u8], forbid_raw_syscalls: bool, require_cet: bool) -> Re
                 }
             }
             0x6474e552 => {
-                // PT_GNU_RELRO must cover a non-empty memory range
+                // PT_GNU_RELRO must cover a real memory range
                 if p_memsz > 0 {
+                    relro_range = Some((p_vaddr, p_vaddr.saturating_add(p_memsz)));
                     has_relro = true;
                 }
             }
@@ -415,6 +466,12 @@ fn audit_elf64(bytes: &[u8], forbid_raw_syscalls: bool, require_cet: bool) -> Re
     }
     if !saw_gnu_stack {
         nx_stack = false;
+    }
+    // Verify PT_GNU_RELRO covers PT_DYNAMIC when both are present (blocks 1-byte dummy RELRO)
+    if let (Some((rs, re)), Some((ds, de))) = (relro_range, pt_dyn_range) {
+        if ds > 0 && de > ds && (rs > ds || re < de) {
+            has_relro = false;
+        }
     }
 
     // Section Headers (verified with strict checked bounds when present)
@@ -461,6 +518,53 @@ fn audit_elf64(bytes: &[u8], forbid_raw_syscalls: bool, require_cet: bool) -> Re
 
     let mut forbidden_imports = Vec::new();
 
+    // Scan dynamic symbols directly from PT_DYNAMIC via PT_LOAD vaddr translation (beats e_shnum=0 strip)
+    let va_to_off = |va: u64| -> Option<(usize, usize)> {
+        for &(s_va, _, s_off, s_filesz, _) in &load_segs {
+            if va >= s_va && va < s_va.saturating_add(s_filesz as u64) {
+                let delta = (va - s_va) as usize;
+                return Some((s_off + delta, s_filesz - delta));
+            }
+        }
+        None
+    };
+    if let Some(ref meta) = pt_dyn_meta {
+        if let (Some(sym_va), Some(str_va)) = (meta.symtab_va, meta.strtab_va) {
+            if let (Some((sym_off, sym_avail)), Some((str_off, str_avail))) =
+                (va_to_off(sym_va), va_to_off(str_va))
+            {
+                let str_len = meta.strsz.min(str_avail);
+                let dynstr = &bytes[str_off..str_off + str_len];
+                let entsz = if meta.syment >= 24 { meta.syment } else { 24 };
+                let max_syms = meta
+                    .hash_va
+                    .and_then(|hva| va_to_off(hva))
+                    .and_then(|(hoff, havail)| {
+                        if havail >= 8 { read_u32(bytes, hoff + 4).ok().map(|n| n as usize) } else { None }
+                    })
+                    .unwrap_or_else(|| (sym_avail / entsz).min(4096));
+                let mut pos = 0usize;
+                for _ in 0..max_syms {
+                    if pos + 24 > sym_avail || sym_off + pos + 24 > bytes.len() {
+                        break;
+                    }
+                    let st_name = read_u32(bytes, sym_off + pos)? as usize;
+                    let st_shndx = read_u16(bytes, sym_off + pos + 6)?;
+                    if st_shndx == 0 && st_name > 0 && st_name < dynstr.len() {
+                        let sym = cstr_at(dynstr, st_name);
+                        let base = sym.split('@').next().unwrap_or(&sym);
+                        if FORBIDDEN_IMPORTS.contains(&base)
+                            && !forbidden_imports.contains(&base.to_string())
+                        {
+                            forbidden_imports.push(base.to_string());
+                        }
+                    }
+                    pos += entsz;
+                }
+            }
+        }
+    }
+
     for sh in &shdrs {
         let sname = cstr_at(shstrtab, sh.name_off as usize);
         let data = if sh.sh_type == 8 {
@@ -473,12 +577,21 @@ fn audit_elf64(bytes: &[u8], forbid_raw_syscalls: bool, require_cet: bool) -> Re
         );
         merkle_leaves.push(leaf_hash);
 
-        // SHT_DYNAMIC (6)
+        // SHT_DYNAMIC (6): NEVER let SHT_DYNAMIC upgrade bind_now; only flag mismatches & rpath/audit
         if sh.sh_type == 6 {
             if sh.sh_entsize != 16 {
                 return Err(format!("invalid SHT_DYNAMIC sh_entsize {} (expected 16)", sh.sh_entsize));
             }
-            scan_dynamic_table(data, 16, &mut bind_now, &mut has_rpath)?;
+            let sh_meta = scan_dynamic_table(data, 16)?;
+            if sh_meta.bind_now && !bind_now {
+                decoy_sht_dynamic = true;
+            }
+            if sh_meta.has_rpath {
+                has_rpath = true;
+            }
+            if sh_meta.has_audit {
+                has_audit = true;
+            }
         }
 
         // SHT_DYNSYM (11)
@@ -530,10 +643,16 @@ fn audit_elf64(bytes: &[u8], forbid_raw_syscalls: bool, require_cet: bool) -> Re
         violations.push("PT_LOAD segment is both writable and executable (W^X violation).".into());
     }
     if !full_relro {
-        violations.push("Missing Full RELRO (requires PT_GNU_RELRO + BIND_NOW).".into());
+        violations.push("Missing Full RELRO (requires PT_GNU_RELRO covering PT_DYNAMIC + BIND_NOW).".into());
+    }
+    if decoy_sht_dynamic {
+        violations.push("Decoy SHT_DYNAMIC sets BIND_NOW missing from authoritative PT_DYNAMIC.".into());
     }
     if has_rpath {
         violations.push("DT_RPATH or DT_RUNPATH present (shared-library hijack risk).".into());
+    }
+    if has_audit {
+        violations.push("DT_AUDIT or DT_DEPAUDIT linker audit library hijack present.".into());
     }
     if !forbidden_imports.is_empty() {
         violations.push(format!("Forbidden dynamic imports: {}", forbidden_imports.join(", ")));
@@ -546,10 +665,10 @@ fn audit_elf64(bytes: &[u8], forbid_raw_syscalls: bool, require_cet: bool) -> Re
             opcodes.raw_syscall, opcodes.raw_int80, opcodes.raw_sysenter
         ));
     }
-    if require_cet && !(cet_ibt && cet_shstk) {
+    if require_cet && (e_machine != 62 || !(cet_ibt && cet_shstk) || opcodes.endbr64_count == 0) {
         violations.push(format!(
-            "Missing Intel CET hardware CFI protection (cetIbt={}, cetShstk={}).",
-            cet_ibt, cet_shstk
+            "Missing Intel CET hardware CFI protection (arch={}, cetIbt={}, cetShstk={}, endbr64={}).",
+            arch, cet_ibt, cet_shstk, opcodes.endbr64_count
         ));
     }
 

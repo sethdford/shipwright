@@ -80,4 +80,5 @@ export * from "./domain/seccomp-bpf";
 export * from "./domain/spec-lock-honesty";
 export * from "./domain/transparency-log";
 export * from "./domain/zk-disclosure";
+export * from "./domain/zk-disclosure-verify";
 export type { DocSource, RepoDocs } from "./ports";
