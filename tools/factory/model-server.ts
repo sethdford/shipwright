@@ -87,7 +87,8 @@ function callOf(req: MessagesRequest): ModelCall {
 const apiError = (status: number): Response =>
   Response.json(
     { type: "error", error: { type: "api_error", message: `scripted HTTP ${status}` } },
-    { status },
+    // Real refusals (a bad key, no credit) tell the client not to try again.
+    { status, headers: status < 429 ? { "x-should-retry": "false" } : {} },
   );
 
 /** Starts the server. `respond` sees every agent request; side calls (titles) never reach it. */

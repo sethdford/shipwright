@@ -72,7 +72,7 @@ describe("activity domain", () => {
     expect(stats.totalEvents).toBe(4);
     expect(stats.commits).toBe(1);
     expect(stats.tests).toBe(1);
-    expect(stats.pipelines).toBe(2);
+    expect(stats.pipelines).toBe(1);
     expect(stats.uniqueAgents).toBe(2);
     expect(latestEventPerAgent(events, false).map((e) => `${e.agent}:${e.type}`)).toEqual([
       "tester1:test.passed",

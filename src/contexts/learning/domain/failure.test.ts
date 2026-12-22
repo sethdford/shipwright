@@ -13,6 +13,15 @@ describe("classifyFailure", () => {
     expect(classifyFailure({ text })).toBe("auth");
   });
 
+  test("a pipeline whose account the model refused is an auth failure", () => {
+    const text = [
+      "  ✗ Stage plan failed: Credit balance is too low",
+      "  ✗ The model refused this account, so a retry cannot help.",
+    ].join("\n");
+    expect(classifyFailure({ text })).toBe("auth");
+    expect(classifyFailure({ text: "The model refused this account" })).toBe("unknown");
+  });
+
   test("auth outranks transient when a log has both", () => {
     expect(classifyFailure({ text: "429 rate limit\nAPI Error: 401 unauthorized" })).toBe("auth");
   });

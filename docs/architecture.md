@@ -199,6 +199,8 @@ one that rewrites the locked tests, a spent budget, a daemon killed in the middl
 or a GitHub that is down. After each one the rules in `tools/factory/rules.ts` must hold: at most four
 starts per issue, one pipeline per issue at a time, every billed token in the cost ledger, spend
 within one call of the daily cap, and no commit on main without a merged pull request.
+`bun run factory real-model` uses the real model instead, costs money, and judges the result with
+tests that no agent has seen; `.github/workflows/e2e-integration.yml` runs it every week.
 `bun run factory <name> --keep` runs one and keeps its folder. `FACTORY_SHIPWRIGHT_ROOT` points it at
 another checkout, to see whether a rule catches an old bug. It needs Linux, for `/proc`.
 

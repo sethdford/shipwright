@@ -1,24 +1,15 @@
-/** Filesystem + git/gh read-only adapter for `shipwright trace`. */
-import { existsSync, readFileSync } from "node:fs";
-import { join } from "node:path";
-import type {
-  TraceEventRecord,
-  TraceIssueMeta,
-  TracePrMeta,
-  TraceStore,
-} from "../../contexts/observability";
+/** Run history + git/gh read-only adapter for `shipwright trace`. */
+import type { TraceIssueMeta, TracePrMeta, TraceStore } from "../../contexts/observability";
 import type { ProcessRunner } from "../../shared/kernel/ports";
+import type { RunEvent } from "../../shared/kernel/run-history";
+import type { RunHistoryReader } from "../state/run-history-reader";
 
 export class FsTraceStore implements TraceStore {
   constructor(
     private readonly runner: ProcessRunner,
-    private readonly home: string,
+    private readonly history: RunHistoryReader,
     private readonly env?: Readonly<Record<string, string | undefined>>,
   ) {}
-
-  private eventsPath(): string {
-    return join(this.home, ".shipwright", "events.jsonl");
-  }
 
   private procEnv(): Record<string, string> | undefined {
     if (!this.env) return undefined;
@@ -30,23 +21,11 @@ export class FsTraceStore implements TraceStore {
   }
 
   async hasEventsFile(): Promise<boolean> {
-    return existsSync(this.eventsPath());
+    return this.history.exists();
   }
 
-  async readEvents(): Promise<readonly TraceEventRecord[]> {
-    const path = this.eventsPath();
-    if (!existsSync(path)) return [];
-    const out: TraceEventRecord[] = [];
-    for (const line of readFileSync(path, "utf8").split("\n")) {
-      const s = line.trim();
-      if (!s) continue;
-      try {
-        out.push(JSON.parse(s) as TraceEventRecord);
-      } catch {
-        // skip malformed line
-      }
-    }
-    return out;
+  async readEvents(): Promise<readonly RunEvent[]> {
+    return this.history.events();
   }
 
   async fetchIssue(issueNumber: string): Promise<TraceIssueMeta> {
@@ -75,7 +54,10 @@ export class FsTraceStore implements TraceStore {
   async fetchPullRequests(issueNumber: string): Promise<readonly TracePrMeta[]> {
     try {
       const res = await this.runner.run({
-        argv: ["gh", "pr", "list", "--search", issueNumber, "--json", "number,title,state,url"],
+        argv: [
+          ...["gh", "pr", "list", "--state", "all", "--search", issueNumber],
+          ...["--json", "number,title,state,url"],
+        ],
         env: this.procEnv(),
       });
       if (res.exitCode === 0 && res.stdout.trim()) {

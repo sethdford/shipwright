@@ -35,6 +35,9 @@ export function alsoSpent<T extends StageUsage>(
   return err({ ...res.error, usage: addUsage(res.error.usage ?? {}, spent) });
 }
 
+/** The line `sw loop` ends with when the model refused the account, so its caller knows why. */
+export const LOOP_ACCOUNT_REFUSED = "✗ Loop stopped: the model refused this account.";
+
 /** The line `sw loop` prints after each iteration, so its caller knows the cost of a killed loop too. */
 export function renderLoopUsage(u: Required<StageUsage>): string {
   return `LOOP_USAGE input=${u.inputTokens} output=${u.outputTokens} cost_usd=${u.costUsd.toFixed(6)}`;

@@ -40,6 +40,12 @@ export function extractFunctionNames(source: string): readonly string[] {
   for (const m of source.matchAll(/^(?:export\s+)?(?:async\s+)?function\s+([A-Za-z_]\w*)\s*\(/gm)) {
     if (m[1]) names.add(m[1]);
   }
+  for (const m of source.matchAll(
+    /^(?:export )?const ([A-Za-z_]\w*)[^=\n]{0,200}= ?(.{0,400})/gm,
+  )) {
+    if (m[1] && /^(?:async )?(?:\(|\w+ =>)/.test(m[2] ?? "") && m[2]?.includes("=>"))
+      names.add(m[1]);
+  }
   for (const m of source.matchAll(/^([A-Za-z_]\w*)\s*\(\)\s*\{/gm)) {
     if (m[1]) names.add(m[1]);
   }

@@ -1,8 +1,9 @@
+import { err, ok, type Result } from "../shared/kernel/result";
 import type { CliIO, Command, CommandContext } from "./command";
 
 const FLAG = /^--[a-z][a-z0-9-]*$/i;
-/** What can follow a flag as its value: `<path>`, `N` or `[N`, a quote, `...`, or a sample value. */
-const VALUE = String.raw`(?:<[^>]+>|\[?[a-z]\w*\b|"|\.\.\.|[a-z][\w./-]*)`;
+/** What can follow a flag as its value: `<path>`, `N` or `[N`, `1..10`, a quote, `...`, a sample. */
+const VALUE = String.raw`(?:<[^>]+>|\[?[a-z]\w*\b|"|\.\.\.|[a-z][\w./-]*|\d[\w.]*)`;
 const DOCUMENTED = new RegExp(`(--[a-z][a-z0-9-]*)((?:[ =]${VALUE})?)`, "gi");
 /** `--files N`, `--error-pct <n>`, `--chaos-rate <0..1>`, but not a list (`--samples N,N,...`). */
 const NUMBER = /(--[a-z][a-z0-9-]*)[ =](?:<n>|<?\d+\.\.\d+>?|MS?|N|PCT)(?![^\s\])|])/g;
@@ -17,23 +18,39 @@ function documentedFlags(text: string): Map<string, boolean> {
 }
 
 interface ParsedArgs {
+  /** The same arguments with each `--flag=value` as two, which is the form every command reads. */
+  readonly args: readonly string[];
   /** Each flag before `--`, with its value when it is documented with one. */
   readonly flags: ReadonlyMap<string, string | undefined>;
   readonly words: readonly string[];
 }
 
 function parseArgs(args: readonly string[], known: ReadonlyMap<string, boolean>): ParsedArgs {
+  const end = args.indexOf("--");
+  const [before, after] = end < 0 ? [args, []] : [args.slice(0, end), args.slice(end)];
   const flags = new Map<string, string | undefined>();
   const words: string[] = [];
-  for (let i = 0; i < args.length; i++) {
-    const arg = args[i] ?? "";
-    if (arg === "--") return { flags, words: [...words, ...args.slice(i + 1)] };
+  const read: string[] = [];
+  let awaiting = "";
+  for (const arg of before) {
     const [name = ""] = arg.split("=", 1);
-    if (!FLAG.test(name)) words.push(arg);
-    else if (arg.includes("=")) flags.set(name, arg.slice(name.length + 1));
-    else flags.set(name, known.get(name) ? args[++i] : undefined);
+    if (awaiting) {
+      flags.set(awaiting, arg);
+      read.push(arg);
+      awaiting = "";
+      continue;
+    }
+    if (!FLAG.test(name)) {
+      words.push(arg);
+      read.push(arg);
+      continue;
+    }
+    const takesOne = known.get(name) === true;
+    if (takesOne && arg === name) awaiting = name;
+    flags.set(name, arg === name ? undefined : arg.slice(name.length + 1));
+    read.push(...(takesOne && arg !== name ? [name, arg.slice(name.length + 1)] : [arg]));
   }
-  return { flags, words };
+  return { flags, words: [...words, ...after.slice(1)], args: [...read, ...after] };
 }
 
 async function helpText(command: Command, ctx: CommandContext): Promise<string> {
@@ -76,28 +93,39 @@ function refuseSubcommand(command: Command, first: string): string | null {
   return `unknown argument ${first}`;
 }
 
+/** A switch takes no value; the few with an optional one document it as `--worktree [=name]`. */
+function needlessValue(text: string, known: ReadonlyMap<string, boolean>, parsed: ParsedArgs) {
+  return [...parsed.flags].find(
+    ([name, value]) => value !== undefined && !known.get(name) && !text.includes(`${name} [=`),
+  )?.[0];
+}
+
 /**
- * Why the command must not run with `args`, or null. What a command documents (its usage,
- * `moreFlags` and `--help`) is what it accepts: a mistyped `--dry-rnu` must stop the command, not
- * run it for real, and a missing or non-numeric measurement must not be replaced by a default.
+ * The arguments for `command`, or why it must not run with them. What a command documents (its
+ * usage, `moreFlags` and `--help`) is what it accepts: a mistyped `--dry-rnu` must stop the
+ * command, not run it for real, and a missing or non-numeric measurement must not be replaced by
+ * a default.
  */
-export async function refuseArgs(
+export async function checkArgs(
   command: Command,
   args: readonly string[],
   ctx: CommandContext,
-): Promise<string | null> {
-  if (command.refusesOwnArgs || args.includes("--help") || args.includes("-h")) return null;
+): Promise<Result<readonly string[], string>> {
+  if (command.refusesOwnArgs || args.includes("--help") || args.includes("-h")) return ok(args);
   const [first = "-"] = args;
   const refused = refuseSubcommand(command, first);
-  if (refused) return refused;
+  if (refused) return err(refused);
   const needs = command.needs?.[first] ?? [];
-  if (needs.length === 0 && !args.some((arg) => arg.startsWith("--"))) return null;
+  if (needs.length === 0 && !args.some((arg) => arg.startsWith("--"))) return ok(args);
   const text = [command.usage, ...(command.moreFlags ?? []), await helpText(command, ctx)].join(
     "\n",
   );
   const known = documentedFlags(`${text}\n--help`);
   const parsed = parseArgs(args, known);
   const unknown = [...parsed.flags.keys()].find((name) => !known.has(name));
-  if (unknown) return `unknown option ${unknown}`;
-  return notANumber(text, parsed) ?? missingInput(first, needs, parsed);
+  if (unknown) return err(`unknown option ${unknown}`);
+  const needless = needlessValue(text, known, parsed);
+  if (needless) return err(`${needless} takes no value`);
+  const problem = notANumber(text, parsed) ?? missingInput(first, needs, parsed);
+  return problem ? err(problem) : ok(parsed.args);
 }

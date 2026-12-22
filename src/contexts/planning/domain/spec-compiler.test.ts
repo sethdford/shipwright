@@ -2,6 +2,21 @@ import { describe, expect, it } from "bun:test";
 import { compileFormalSpec, detectStaticContradictions, parseZ3SpecOutput } from "./spec-compiler";
 
 describe("compileFormalSpec (v7.0 Pillar 1)", () => {
+  it("does not take the condition of a requirement for something that always holds", () => {
+    const spec = compileFormalSpec(
+      [
+        "- The API must return 200 when quantity is at most 10.",
+        "- The API must reject an order if quantity is greater than 10, always.",
+        "- latency must be less than 100 when load is above 5",
+      ].join("\n"),
+    );
+    expect(spec.requirements.map((r) => r.conditional ?? false)).toEqual([true, true, false]);
+    expect(spec.requirements[2]?.constraint).toEqual({ variable: "latency", op: "<", value: 100 });
+    expect(spec.smt2).toContain("(assert (! (< latency 100) :named REQ-003))");
+    expect(spec.smt2).not.toMatch(/named REQ-00[12]/);
+    expect(spec.missingBoundaryQuestions.join()).not.toContain("quantity");
+  });
+
   it("compiles requirements into atomic REQ-NNN atoms, SMT-LIB2, and boundary questions", () => {
     const md = [
       "# Rate Limiter Spec",

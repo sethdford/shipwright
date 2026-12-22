@@ -101,12 +101,20 @@ export type JobPollResult =
       readonly waitingAt?: string;
     };
 
+/** A pipeline that stopped for a person, with the worktree that is needed to go on. */
+export interface WaitingRun {
+  readonly stage: string;
+  readonly worktree: string;
+}
+
 export interface DaemonWorkerPort {
   spawnPipeline(spec: SpawnPipelineSpec): Promise<Result<SpawnedJob, AdapterError>>;
   pollJob(job: SpawnedJob): Promise<JobPollResult>;
   /** Asks the job to stop; a second call for the same job forces it. */
   killJob(job: SpawnedJob): Promise<void>;
   cleanupWorktree(worktree: string, branch: string): Promise<void>;
+  /** The run of this issue that waits for a person, also one that an earlier daemon started. */
+  waitingRun(issue: number): Promise<WaitingRun | null>;
 }
 
 export interface LegacyDaemonState {

@@ -9,14 +9,6 @@ export interface StrategicIO {
   err(line: string): void;
 }
 
-interface StrategicEvent {
-  readonly result?: string;
-  readonly type?: string;
-  readonly ts?: string;
-  readonly ts_epoch?: number;
-  readonly issues_created?: number;
-}
-
 const HELP_TEXT = [
   "shipwright strategic — Autonomous strategic roadmap planner",
   "",
@@ -32,33 +24,14 @@ const HELP_TEXT = [
   "  help        Show this help message",
 ].join("\n");
 
-function eventsPath(ws: WorkspaceStore): string {
-  return ws.env.EVENTS_FILE ?? `${ws.home}/.shipwright/events.jsonl`;
-}
-
-async function readEvents(ws: WorkspaceStore): Promise<StrategicEvent[]> {
-  const raw = await ws.readText(eventsPath(ws));
-  if (!raw) return [];
-  const out: StrategicEvent[] = [];
-  for (const line of raw.split("\n")) {
-    if (!line.trim()) continue;
-    try {
-      out.push(JSON.parse(line) as StrategicEvent);
-    } catch {
-      /* ignore */
-    }
-  }
-  return out;
-}
-
 async function lastCycleEpoch(ws: WorkspaceStore): Promise<number | null> {
-  const cycles = (await readEvents(ws)).filter((e) => e.type === "strategic.cycle_complete");
+  const cycles = (await ws.runEvents()).filter((e) => e.type === "strategic.cycle_complete");
   const last = cycles.at(-1);
   return typeof last?.ts_epoch === "number" ? last.ts_epoch : null;
 }
 
 async function handleStatus(ws: WorkspaceStore, io: StrategicIO): Promise<number> {
-  const evs = await readEvents(ws);
+  const evs = await ws.runEvents();
   const cycles = evs.filter((e) => e.type === "strategic.cycle_complete");
   const created = evs.filter((e) => e.type === "strategic.issue_created");
   const last = cycles.at(-1);
@@ -106,7 +79,7 @@ async function handleContextAndPrompt(
   const scripts = await ws.listDir(`${ws.cwd}/scripts`);
   const shFiles = scripts.filter((f) => f.endsWith(".sh") && !f.endsWith("-test.sh"));
   const testFiles = scripts.filter((f) => f.endsWith("-test.sh"));
-  const runs = (await readEvents(ws)).filter((e) => e.type === "pipeline.completed");
+  const runs = (await ws.runEvents()).filter((e) => e.type === "pipeline.completed");
   const succeeded = runs.filter((e) => e.result === "success").length;
   const rate =
     runs.length === 0 ? "unknown (no runs)" : `${Math.round((succeeded / runs.length) * 100)}%`;

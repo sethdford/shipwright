@@ -70,6 +70,19 @@ describe("daemon-metrics", () => {
     expect(json.period).toBe("7d");
   });
 
+  test("a run that only started has no grades, and still counts as an issue", () => {
+    const now = 1_760_000_000;
+    const report = computeDaemonMetrics([{ type: "daemon.spawn", tsEpoch: now, issue: 4 }], 7, now);
+    const dora = report?.dora;
+    expect(report?.throughput.issues_processed).toBe(1);
+    expect([
+      dora?.deploy_frequency,
+      dora?.cycle_time,
+      dora?.change_failure_rate,
+      dora?.mttr,
+    ]).toEqual(Array.from({ length: 4 }, () => expect.objectContaining({ grade: "No data" })));
+  });
+
   test("computeDaemonMetrics returns null when no events fall in period", () => {
     const report = computeDaemonMetrics([{ type: "daemon.poll", tsEpoch: 1000 }], 7, 1_760_000_000);
     expect(report).toBeNull();

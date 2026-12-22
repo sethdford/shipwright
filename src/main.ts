@@ -24,7 +24,7 @@ import { FilePauseFlag } from "./adapters/state/file-pause-flag";
 import { LedgerSpend } from "./adapters/state/ledger-spend";
 import type { CliIO, Command, CommandContext } from "./cli/command";
 import { commands, findCommand } from "./cli/commands";
-import { refuseArgs } from "./cli/refuse-args";
+import { checkArgs } from "./cli/refuse-args";
 import type { DeliveryPorts } from "./contexts/delivery";
 import type { SafetyPorts } from "./contexts/orchestration";
 import {
@@ -129,12 +129,12 @@ async function runCommand(
   ctx: CommandContext,
 ): Promise<number> {
   try {
-    const refused = await refuseArgs(command, args, ctx);
-    if (refused) {
-      ctx.io.err(`✗ ${command.name}: ${refused}. See: shipwright ${command.name} --help`);
+    const checked = await checkArgs(command, args, ctx);
+    if (!checked.ok) {
+      ctx.io.err(`✗ ${command.name}: ${checked.error}. See: shipwright ${command.name} --help`);
       return 2;
     }
-    return await command.run(args, ctx);
+    return await command.run(checked.value, ctx);
   } catch (error) {
     ctx.io.err(`✗ ${error instanceof Error ? error.message : String(error)}`);
     return 1;

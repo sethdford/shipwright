@@ -1,6 +1,7 @@
 import { existsSync, readFileSync, statSync } from "node:fs";
 import { join } from "node:path";
 import {
+  type DaemonJobRecord,
   type DaemonStateSnapshot,
   type DatabaseStatusRecord,
   type DevelopersStatusRecord,
@@ -15,12 +16,13 @@ import {
   type WorktreePipelineMeta,
 } from "../../contexts/observability";
 import type { ProcessRunner } from "../../shared/kernel/ports";
+import { RunHistoryReader } from "../state/run-history-reader";
+import { daemonSnapshot, recentDaemonEvents } from "./daemon-snapshot";
 import {
   isRecord,
   parseDaemonStatePayload,
   readHeartbeatsDir,
   readJsonSafe,
-  readRecentEventsFile,
   readRemoteMachinesFile,
   readTaskLists,
   readTeamConfigs,
@@ -32,6 +34,7 @@ export class FsStatusReader implements StatusReader {
   constructor(
     private readonly runner: ProcessRunner,
     private readonly homeDir: string,
+    private readonly history: RunHistoryReader = new RunHistoryReader(homeDir),
     private readonly clock: () => Date = () => new Date(),
   ) {}
 
@@ -84,20 +87,23 @@ export class FsStatusReader implements StatusReader {
   }
 
   async readDaemonState(): Promise<DaemonStateSnapshot | null> {
-    const statePath = join(this.homeDir, ".shipwright", "daemon-state.json");
-    const parsed = readJsonSafe(statePath);
-    if (!isRecord(parsed)) return null;
+    const pid = await this.daemonPid();
+    const told = daemonSnapshot(this.history.daemon(), this.history.queuedIssues(), pid);
+    if (told) return { ...told, active_jobs: told.active_jobs.map((job) => this.withFolder(job)) };
+    const parsed = readJsonSafe(join(this.homeDir, ".shipwright", "daemon-state.json"));
+    return isRecord(parsed) ? parseDaemonStatePayload(parsed, pid !== null, pid) : null;
+  }
+
+  private withFolder(job: DaemonJobRecord): DaemonJobRecord {
+    const folder = `daemon-issue-${job.issue}`;
+    return { ...job, worktree: join(this.homeDir, ".shipwright", "worktrees", folder) };
+  }
+
+  private async daemonPid(): Promise<number | null> {
     const pidPath = join(this.homeDir, ".shipwright", "daemon.pid");
-    let running = false;
-    let pid: number | null = null;
-    if (existsSync(pidPath)) {
-      const rawPid = Number.parseInt(readFileSync(pidPath, "utf8").trim(), 10);
-      if (Number.isFinite(rawPid) && rawPid > 0 && (await this.isPidAlive(rawPid))) {
-        running = true;
-        pid = rawPid;
-      }
-    }
-    return parseDaemonStatePayload(parsed, running, pid);
+    if (!existsSync(pidPath)) return null;
+    const pid = Number.parseInt(readFileSync(pidPath, "utf8").trim(), 10);
+    return pid > 0 && (await this.isPidAlive(pid)) ? pid : null;
   }
 
   async readWorktreePipelineState(worktreePath: string): Promise<WorktreePipelineMeta | null> {
@@ -111,7 +117,7 @@ export class FsStatusReader implements StatusReader {
   }
 
   async readRecentEvents(): Promise<readonly StatusEventRecord[]> {
-    return readRecentEventsFile(this.homeDir);
+    return recentDaemonEvents(this.history.events());
   }
 
   async readTrackerConfig(): Promise<TrackerConfigRecord | null> {

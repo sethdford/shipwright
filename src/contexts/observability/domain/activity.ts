@@ -196,7 +196,7 @@ export function computeActivityStats(events: readonly ActivityEvent[]): Activity
     if (ev.type === "commit") commits++;
     else if (ev.type.startsWith("test.")) tests++;
     else if (ev.type.startsWith("stage.")) stages++;
-    else if (ev.type.startsWith("pipeline.")) pipelines++;
+    else if (ev.type === "pipeline.started") pipelines++;
   }
   return {
     totalEvents: events.length,

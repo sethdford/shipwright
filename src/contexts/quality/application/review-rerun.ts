@@ -48,7 +48,7 @@ async function handleCheck(
   io: ReviewRerunIO,
 ): Promise<number> {
   if (!prNumber) {
-    io.err("✗ Could not get head SHA for PR #");
+    io.err("✗ Usage: shipwright review-rerun check <pr_number>");
     return 1;
   }
   const headSha = await port.getPrHeadSha(prNumber);

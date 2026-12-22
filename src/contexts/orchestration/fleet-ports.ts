@@ -1,4 +1,5 @@
 /** Port definitions for `shipwright fleet`. */
+import type { RunEvent } from "../../shared/kernel/run-history";
 
 export interface FleetIO {
   out(text: string): void;
@@ -21,7 +22,8 @@ export interface FleetMachineSummary {
 export interface FleetPort {
   cwd(): string;
   fleetStatePath(): string;
-  eventsFilePath(): string;
+  /** What happened in the runs on this machine, oldest first. */
+  runEvents(): readonly RunEvent[];
   hasTmux(): Promise<boolean>;
   fileExists(path: string): boolean;
   dirExists(path: string): boolean;

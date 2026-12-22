@@ -1,11 +1,12 @@
 import { closeSync, existsSync, mkdirSync, openSync, readFileSync, writeSync } from "node:fs";
-import { join } from "node:path";
+import { dirname, join } from "node:path";
 import { parsePipelineStateMarkdown } from "../../contexts/delivery";
 import type {
   DaemonWorkerPort,
   JobPollResult,
   SpawnedJob,
   SpawnPipelineSpec,
+  WaitingRun,
 } from "../../contexts/orchestration";
 import type { AdapterError, ProcessRunner } from "../../shared/kernel/ports";
 import { err, ok, type Result } from "../../shared/kernel/result";
@@ -69,6 +70,16 @@ export class ProcessDaemonWorker implements DaemonWorkerPort {
     private readonly env: Readonly<Record<string, string | undefined>>,
   ) {}
 
+  private worktreeOf(issue: number): string {
+    return join(this.stateDir, "worktrees", `daemon-issue-${issue}`);
+  }
+
+  async waitingRun(issue: number): Promise<WaitingRun | null> {
+    const worktree = this.worktreeOf(issue);
+    const stage = waitingStage(worktree);
+    return stage ? { stage, worktree } : null;
+  }
+
   /** Nobody pulls on a daemon's machine: without this fetch every issue starts from old code. */
   private async upToDateBase(baseBranch: string): Promise<string> {
     const git = (args: readonly string[]) =>
@@ -80,10 +91,9 @@ export class ProcessDaemonWorker implements DaemonWorkerPort {
   private async ensureWorktree(
     spec: SpawnPipelineSpec,
   ): Promise<Result<{ readonly worktree: string; readonly branch: string }, AdapterError>> {
-    const worktreeRoot = join(this.stateDir, "worktrees");
-    const worktree = join(worktreeRoot, `daemon-issue-${spec.issue}`);
+    const worktree = this.worktreeOf(spec.issue);
     const branch = `daemon/issue-${spec.issue}`;
-    mkdirSync(worktreeRoot, { recursive: true });
+    mkdirSync(dirname(worktree), { recursive: true });
     // Queued again instead of approved: start over, not on top of the run that was waiting.
     if (waitingStage(worktree)) await this.cleanupWorktree(worktree, branch);
     if (!existsSync(worktree)) {
