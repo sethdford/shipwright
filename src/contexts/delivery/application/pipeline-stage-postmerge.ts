@@ -7,7 +7,7 @@ import {
   normalizeCanaryStage,
 } from "../domain/progressive-canary";
 import type { StageContext, StageOutcome } from "./pipeline-stage-intake";
-import { resolvePipelineTestCmd } from "./pipeline-stages";
+import { resolvePipelineTestCmd } from "./pipeline-test-cmd";
 
 type Out = Result<StageOutcome, AdapterError>;
 
