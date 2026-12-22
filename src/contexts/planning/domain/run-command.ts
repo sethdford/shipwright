@@ -193,6 +193,6 @@ export function chooseTemplate(input: {
   return {
     ok: false,
     problem:
-      "no way to run one test file: set acceptance.command (argv with {file}) or a test command shipwright recognizes",
+      'no way to run one test file: give "run" in acceptance.json (an argv with {file}, such as ["bun","test","{file}"]), or set acceptance.command',
   };
 }
