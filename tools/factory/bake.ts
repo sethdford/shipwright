@@ -4,6 +4,8 @@
  *   bun run bake [--issues 200] [--minutes 110] [--seed N] [--keep]
  * The same seed gives the same issues and faults; the order in which they meet can still differ.
  */
+import { existsSync } from "node:fs";
+import { join } from "node:path";
 import { parseArgs } from "node:util";
 import { bakeIssues, bakeModel, flakyGithub, randomFrom } from "./bake-plan";
 import { brokenPromises, type IssueEnd, leaks, leftBehind, type Sample } from "./bake-rules";
@@ -51,6 +53,9 @@ function start(world: World) {
   return daemon;
 }
 
+/** The daemon stops taking issues after five failures in a row, until a person looks. */
+const pauseFlag = (world: World) => join(world.state, "daemon-pause.flag");
+
 const active = (world: World): number =>
   world.github.store
     .listIssues({ state: "open" })
@@ -70,6 +75,7 @@ async function bake(world: World) {
   const problems: string[] = [];
   let daemon = start(world);
   let fed = 0;
+  let pauses = 0;
   let sampled = Date.now();
   while (Date.now() < deadline && (fed < plan.length || active(world) > 0)) {
     const next = plan[fed];
@@ -89,6 +95,11 @@ async function bake(world: World) {
       problems.push(`the daemon ended by itself with exit code ${daemon.exitCode}`);
       daemon = start(world);
     }
+    if (existsSync(pauseFlag(world))) {
+      say("the daemon paused itself after failures in a row; a person resumes it");
+      pauses += 1;
+      await world.shipwright("resume").exited;
+    }
     if (Date.now() - sampled >= SAMPLE_MS) {
       samples.push(sample(world));
       sampled = Date.now();
@@ -102,7 +113,7 @@ async function bake(world: World) {
   const stopped = await until(() => daemon.exitCode !== null, Date.now() + STOP_MS);
   if (!stopped) daemon.kill("SIGKILL");
   await until(() => processesOf(world.home).length === 0, Date.now() + STOP_MS);
-  return { plan, kills, samples, problems, stopped };
+  return { plan, kills, pauses, samples, problems, stopped };
 }
 
 /** A table of what each kind of issue came to. */

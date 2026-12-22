@@ -130,9 +130,16 @@ function criticTurn(call: ModelCall, tokens: { input: number; output: number }):
   return { text: `PROBE_VERDICT_JSON: ${JSON.stringify(verdict)}`, tokens };
 }
 
-/** The feature that a request is about. */
-export const featureOf = (call: ModelCall, features: readonly Feature[]): Feature | undefined =>
-  features.find((f) => call.prompt.includes(`Add ${f.name}`));
+/**
+ * The feature that a request is about. A prompt can also name earlier issues, as lessons or as
+ * recent commits, so the words of the issue itself count before a mere title.
+ */
+export function featureOf(call: ModelCall, features: readonly Feature[]): Feature | undefined {
+  const asked = features.find((f) => call.prompt.includes(`an exported function ${f.name}(a, b)`));
+  const titled = features.filter((f) => call.prompt.includes(`Add ${f.name}`));
+  if (!asked && titled.length > 1 && process.env.DBG) require("node:fs").appendFileSync(process.env.DBG, `=== ${roleOf(call.prompt)} ${titled.map((t) => t.name)}\n${call.prompt}\n`);
+  return asked ?? titled.at(-1);
+}
 
 /** A competent engineer: does each part of the job once, correctly, and says so. */
 export function goodEngineer(call: ModelCall, features = FEATURES): ModelTurn {
