@@ -7,18 +7,10 @@
  * unguarded `sat` (bug reproducible) and guarded `unsat` (fault class eliminated forever).
  */
 
-export type ChaosScenarioId =
-  | "stale_epoch_race"
-  | "clock_skew_lease_overlap"
-  | "corrupted_wal_frame"
-  | "rogue_mcp_exfil_sequence";
+import { type ChaosEvent, type ChaosScenarioId, compileChaosTraceSmt2 } from "./chaos-smt-compiler";
 
-export interface ChaosEvent {
-  readonly id: string;
-  readonly kind: string;
-  readonly actor: string;
-  readonly value?: number;
-}
+export type { ChaosEvent, ChaosScenarioId };
+export { compileChaosTraceSmt2 };
 
 export interface ChaosScenario {
   readonly id: ChaosScenarioId;
@@ -26,8 +18,6 @@ export interface ChaosScenario {
   readonly noisyTrace: readonly ChaosEvent[];
   readonly invariantName: string;
   readonly guardTsExpression: string;
-  readonly unguardedSmt2: string;
-  readonly guardedSmt2: string;
 }
 
 export interface ChaosSynthesisResult {
@@ -36,13 +26,14 @@ export interface ChaosSynthesisResult {
   readonly minimalTraceLength: number;
   readonly minimalTrace: readonly ChaosEvent[];
   readonly faultReproduced: boolean;
+  readonly guardBlocksMinimalTrace: boolean;
   readonly invariantName: string;
   readonly guardTsExpression: string;
   readonly unguardedSmt2: string;
   readonly guardedSmt2: string;
 }
 
-function failsStaleEpoch(trace: readonly ChaosEvent[]): boolean {
+function evalStaleEpoch(trace: readonly ChaosEvent[], guarded: boolean): boolean {
   let epoch = 0;
   let aEpoch = 0;
   let writes = 0;
@@ -55,38 +46,44 @@ function failsStaleEpoch(trace: readonly ChaosEvent[]): boolean {
     } else if (ev.kind === "write_b") {
       writes += 1;
     } else if (ev.kind === "stale_write_a" && aEpoch > 0 && aEpoch < epoch) {
-      writes += 1;
+      if (!guarded || aEpoch === epoch) writes += 1;
     }
   }
   return writes > 1;
 }
 
-function failsClockSkew(trace: readonly ChaosEvent[]): boolean {
+function evalClockSkew(trace: readonly ChaosEvent[], guarded: boolean): boolean {
   let activeHolders = 0;
   let aExpired = false;
   for (const ev of trace) {
     if (ev.kind === "acquire_a") activeHolders += 1;
     else if (ev.kind === "skew_expire_a") aExpired = true;
     else if (ev.kind === "acquire_b" && aExpired) activeHolders += 1;
-    else if (ev.kind === "renew_a_skewed" && aExpired && activeHolders >= 2) return true;
+    else if (ev.kind === "renew_a_skewed" && aExpired && activeHolders >= 2) {
+      if (!guarded) return true;
+    }
   }
   return false;
 }
 
-function failsWalCorruption(trace: readonly ChaosEvent[]): boolean {
+function evalWalCorruption(trace: readonly ChaosEvent[], guarded: boolean): boolean {
   let checksumBad = false;
   for (const ev of trace) {
     if (ev.kind === "corrupt_wal_frame") checksumBad = true;
-    else if (ev.kind === "replay_without_crc" && checksumBad) return true;
+    else if (ev.kind === "replay_without_crc" && checksumBad) {
+      if (!guarded) return true;
+    }
   }
   return false;
 }
 
-function failsMcpExfil(trace: readonly ChaosEvent[]): boolean {
+function evalMcpExfil(trace: readonly ChaosEvent[], guarded: boolean): boolean {
   let secretTainted = false;
   for (const ev of trace) {
     if (ev.kind === "read_secret_file") secretTainted = true;
-    else if (ev.kind === "http_egress_untrusted" && secretTainted) return true;
+    else if (ev.kind === "http_egress_untrusted" && secretTainted) {
+      if (!guarded) return true;
+    }
   }
   return false;
 }
@@ -96,34 +93,60 @@ export function evaluateChaosTrace(
   scenarioId: ChaosScenarioId,
   trace: readonly ChaosEvent[],
 ): boolean {
-  if (scenarioId === "stale_epoch_race") return failsStaleEpoch(trace);
-  if (scenarioId === "clock_skew_lease_overlap") return failsClockSkew(trace);
-  if (scenarioId === "corrupted_wal_frame") return failsWalCorruption(trace);
-  return failsMcpExfil(trace);
+  if (scenarioId === "stale_epoch_race") return evalStaleEpoch(trace, false);
+  if (scenarioId === "clock_skew_lease_overlap") return evalClockSkew(trace, false);
+  if (scenarioId === "corrupted_wal_frame") return evalWalCorruption(trace, false);
+  return evalMcpExfil(trace, false);
 }
 
-/** Delta-Debugging (ddmin) trace shrinker minimizing any failing trace to its minimal core. */
+/** Evaluates whether a fault trace still triggers a violation WITH the synthesized guard active. */
+export function evaluateGuardedChaosTrace(
+  scenarioId: ChaosScenarioId,
+  trace: readonly ChaosEvent[],
+): boolean {
+  if (scenarioId === "stale_epoch_race") return evalStaleEpoch(trace, true);
+  if (scenarioId === "clock_skew_lease_overlap") return evalClockSkew(trace, true);
+  if (scenarioId === "corrupted_wal_frame") return evalWalCorruption(trace, true);
+  return evalMcpExfil(trace, true);
+}
+
+function tryReduceChunks(
+  scenarioId: ChaosScenarioId,
+  current: readonly ChaosEvent[],
+  n: number,
+): { readonly next: readonly ChaosEvent[]; readonly nextN: number } | null {
+  const chunkSize = Math.max(1, Math.floor(current.length / n));
+  for (let i = 0; i < current.length; i += chunkSize) {
+    const subset = current.slice(i, i + chunkSize);
+    if (subset.length < current.length && evaluateChaosTrace(scenarioId, subset)) {
+      return { next: subset, nextN: 2 };
+    }
+  }
+  for (let i = 0; i < current.length; i += chunkSize) {
+    const complement = [...current.slice(0, i), ...current.slice(i + chunkSize)];
+    if (complement.length > 0 && evaluateChaosTrace(scenarioId, complement)) {
+      return { next: complement, nextN: Math.max(2, n - 1) };
+    }
+  }
+  return null;
+}
+
+/** Full Delta-Debugging (ddmin — subsets + complements) trace shrinker. */
 export function shrinkFailingTrace(
   scenarioId: ChaosScenarioId,
   initialTrace: readonly ChaosEvent[],
 ): readonly ChaosEvent[] {
   if (!evaluateChaosTrace(scenarioId, initialTrace)) return initialTrace;
-  let current = [...initialTrace];
+  let current: readonly ChaosEvent[] = [...initialTrace];
   let n = 2;
   while (current.length >= 2) {
-    const chunkSize = Math.max(1, Math.floor(current.length / n));
-    let reduced = false;
-    for (let i = 0; i < current.length; i += chunkSize) {
-      const complement = [...current.slice(0, i), ...current.slice(i + chunkSize)];
-      if (complement.length > 0 && evaluateChaosTrace(scenarioId, complement)) {
-        current = complement;
-        n = Math.max(2, n - 1);
-        reduced = true;
-        break;
-      }
-    }
-    if (!reduced) {
-      if (n >= current.length) break;
+    const hit = tryReduceChunks(scenarioId, current, n);
+    if (hit) {
+      current = hit.next;
+      n = hit.nextN;
+    } else if (n >= current.length) {
+      break;
+    } else {
       n = Math.min(current.length, n * 2);
     }
   }
@@ -153,10 +176,6 @@ export const CHAOS_SCENARIOS: readonly ChaosScenario[] = [
     ],
     invariantName: "f10_monotonic_fence_guard",
     guardTsExpression: "if (req.fence.epoch !== lease.epoch) return err('stale_fence');",
-    unguardedSmt2:
-      "(set-logic QF_LIA)\n(declare-const epoch Int)(declare-const req_epoch Int)(declare-const writes Int)\n(assert (and (= epoch 2) (= req_epoch 1) (= writes 2)))\n(assert (> writes 1))\n(check-sat)\n",
-    guardedSmt2:
-      "(set-logic QF_LIA)\n(declare-const epoch Int)(declare-const req_epoch Int)(declare-const writes Int)\n(assert (and (= epoch 2) (= req_epoch 1)))\n(assert (=> (not (= req_epoch epoch)) (= writes 1)))\n(assert (> writes 1))\n(check-sat)\n",
   },
   {
     id: "clock_skew_lease_overlap",
@@ -173,10 +192,6 @@ export const CHAOS_SCENARIOS: readonly ChaosScenario[] = [
     ],
     invariantName: "monotonic_server_lease_clock",
     guardTsExpression: "if (serverNowMs >= lease.expiresAtMs) return err('lease_expired');",
-    unguardedSmt2:
-      "(set-logic QF_LIA)\n(declare-const server_now Int)(declare-const expires Int)(declare-const holders Int)\n(assert (and (= server_now 100) (= expires 80) (= holders 2)))\n(assert (> holders 1))\n(check-sat)\n",
-    guardedSmt2:
-      "(set-logic QF_LIA)\n(declare-const server_now Int)(declare-const expires Int)(declare-const holders Int)\n(assert (and (= server_now 100) (= expires 80)))\n(assert (=> (>= server_now expires) (<= holders 1)))\n(assert (> holders 1))\n(check-sat)\n",
   },
   {
     id: "corrupted_wal_frame",
@@ -191,10 +206,6 @@ export const CHAOS_SCENARIOS: readonly ChaosScenario[] = [
     ],
     invariantName: "wal_frame_crc32_fail_closed",
     guardTsExpression: "if (frame.crc32 !== computeCrc32(frame.bytes)) return err('wal_corrupt');",
-    unguardedSmt2:
-      "(set-logic QF_LIA)\n(declare-const crc_ok Int)(declare-const applied Int)\n(assert (and (= crc_ok 0) (= applied 1)))\n(assert (and (= crc_ok 0) (= applied 1)))\n(check-sat)\n",
-    guardedSmt2:
-      "(set-logic QF_LIA)\n(declare-const crc_ok Int)(declare-const applied Int)\n(assert (= crc_ok 0))\n(assert (=> (= crc_ok 0) (= applied 0)))\n(assert (= applied 1))\n(check-sat)\n",
   },
   {
     id: "rogue_mcp_exfil_sequence",
@@ -209,26 +220,24 @@ export const CHAOS_SCENARIOS: readonly ChaosScenario[] = [
     ],
     invariantName: "ifc_secret_egress_noninterference",
     guardTsExpression: "if (session.taintLevel >= SECRET && tool.egress) return err('ifc_deny');",
-    unguardedSmt2:
-      "(set-logic QF_LIA)\n(declare-const tainted Int)(declare-const egress_allowed Int)\n(assert (and (= tainted 1) (= egress_allowed 1)))\n(assert (and (= tainted 1) (= egress_allowed 1)))\n(check-sat)\n",
-    guardedSmt2:
-      "(set-logic QF_LIA)\n(declare-const tainted Int)(declare-const egress_allowed Int)\n(assert (= tainted 1))\n(assert (=> (= tainted 1) (= egress_allowed 0)))\n(assert (= egress_allowed 1))\n(check-sat)\n",
   },
 ];
 
-/** Runs fault reproduction, ddmin shrinking, and invariant synthesis for one chaos scenario. */
+/** Runs fault reproduction, full ddmin shrinking, guarded replay check, and trace-to-SMT synthesis. */
 export function synthesizeChaosRegression(scenario: ChaosScenario): ChaosSynthesisResult {
   const faultReproduced = evaluateChaosTrace(scenario.id, scenario.noisyTrace);
   const minimalTrace = shrinkFailingTrace(scenario.id, scenario.noisyTrace);
+  const guardBlocksMinimalTrace = !evaluateGuardedChaosTrace(scenario.id, minimalTrace);
   return {
     scenarioId: scenario.id,
     initialTraceLength: scenario.noisyTrace.length,
     minimalTraceLength: minimalTrace.length,
     minimalTrace,
     faultReproduced,
+    guardBlocksMinimalTrace,
     invariantName: scenario.invariantName,
     guardTsExpression: scenario.guardTsExpression,
-    unguardedSmt2: scenario.unguardedSmt2,
-    guardedSmt2: scenario.guardedSmt2,
+    unguardedSmt2: compileChaosTraceSmt2(scenario.id, minimalTrace, false),
+    guardedSmt2: compileChaosTraceSmt2(scenario.id, minimalTrace, true),
   };
 }

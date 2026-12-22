@@ -101,7 +101,8 @@ async function runZ3Verdict(ws: WorkspaceStore, smt2: string) {
 
 function flagVal(args: readonly string[], flag: string): string | undefined {
   const idx = args.indexOf(flag);
-  return idx >= 0 && args[idx + 1] ? args[idx + 1] : undefined;
+  const val = idx >= 0 ? args[idx + 1] : undefined;
+  return val && !val.startsWith("--") ? val : undefined;
 }
 
 function emitContractFail(io: ContractCliIO, json: boolean, msg: string): number {
@@ -111,6 +112,14 @@ function emitContractFail(io: ContractCliIO, json: boolean, msg: string): number
       : `contract [FAIL]: ${msg}`,
   );
   return 2;
+}
+
+function safeAuditContract(base: ServiceContract, head: ServiceContract) {
+  try {
+    return { ok: true as const, audit: auditContractEvolution(base, head) };
+  } catch (e) {
+    return { ok: false as const, err: `contract audit error: ${String(e)}` };
+  }
 }
 
 async function runContractFiles(
@@ -127,8 +136,10 @@ async function runContractFiles(
   if (!rawBase || !rawHead) return emitContractFail(io, json, "cannot read --base or --head file");
   const base = parseServiceContractText(baseFile, rawBase);
   const head = parseServiceContractText(headFile, rawHead);
-  if (!base || !head) return emitContractFail(io, json, "invalid contract syntax");
-  const audit = auditContractEvolution(base, head);
+  if (!base || !head) return emitContractFail(io, json, "invalid or empty contract syntax");
+  const audited = safeAuditContract(base, head);
+  if (!audited.ok) return emitContractFail(io, json, audited.err);
+  const { audit } = audited;
   const z3 = await runZ3Verdict(ws, audit.smt2);
   const passed = audit.structurallyCompatible && z3.proved;
   if (passed) await bumpV17ContractTelemetry(ws);
@@ -190,8 +201,17 @@ export async function runContractCommand(
     io.out("Usage: shipwright contract <verify --base old --head new | demo> [--json]");
     return 0;
   }
-  const baseFile = flagVal(args, "--base");
-  const headFile = flagVal(args, "--head");
-  if (baseFile && headFile) return runContractFiles(baseFile, headFile, ws, json, io);
+  const sub = args.find((a) => !a.startsWith("-"));
+  if (sub === "verify" || args.includes("--base") || args.includes("--head")) {
+    const baseFile = flagVal(args, "--base");
+    const headFile = flagVal(args, "--head");
+    if (!baseFile || !headFile) {
+      return emitContractFail(io, json, "verify requires both --base <old> and --head <new>");
+    }
+    return runContractFiles(baseFile, headFile, ws, json, io);
+  }
+  if (sub && sub !== "demo") {
+    return emitContractFail(io, json, `unknown subcommand '${sub}'`);
+  }
   return runContractDemo(ws, json, io);
 }

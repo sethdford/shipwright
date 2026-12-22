@@ -8,24 +8,16 @@
  *  - On SAT, emits concrete per-step counterexample traces from Z3's model.
  */
 
-export interface ProtocolVariable {
-  readonly name: string;
-  readonly initial: number;
-}
+import {
+  type ProtocolSpec,
+  type ProtocolTransition,
+  type ProtocolVariable,
+  validateProtocolSpec,
+  validateSmtExpr,
+} from "./protocol-validate";
 
-export interface ProtocolTransition {
-  readonly name: string;
-  readonly guardSmt: string;
-  readonly updates: Readonly<Record<string, string>>;
-}
-
-export interface ProtocolSpec {
-  readonly name: string;
-  readonly steps: number;
-  readonly variables: readonly ProtocolVariable[];
-  readonly transitions: readonly ProtocolTransition[];
-  readonly safetyInvariantSmt: string;
-}
+export type { ProtocolSpec, ProtocolTransition, ProtocolVariable };
+export { validateProtocolSpec, validateSmtExpr };
 
 export interface CounterexampleStep {
   readonly step: number;
@@ -41,8 +33,6 @@ export interface ProtocolCompilationResult {
   readonly transitionCount: number;
 }
 
-const IDENT_RE = /^[a-zA-Z][a-zA-Z0-9_]*$/;
-
 function substStep(expr: string, varNames: readonly string[], step: number): string {
   let out = expr;
   for (const name of varNames) {
@@ -51,27 +41,9 @@ function substStep(expr: string, varNames: readonly string[], step: number): str
   return out;
 }
 
-export function validateProtocolSpec(spec: ProtocolSpec): readonly string[] {
-  const errors: string[] = [];
-  if (!spec.name?.trim()) errors.push("Protocol name must be non-empty.");
-  if (!Number.isInteger(spec.steps) || spec.steps < 1 || spec.steps > 20) {
-    errors.push("steps must be an integer between 1 and 20.");
-  }
-  if (!Array.isArray(spec.variables) || spec.variables.length === 0) {
-    errors.push("Protocol must declare at least one state variable.");
-  }
-  const seen = new Set<string>();
-  for (const v of spec.variables ?? []) {
-    if (!IDENT_RE.test(v.name)) errors.push(`Invalid variable identifier '${v.name}'.`);
-    if (seen.has(v.name)) errors.push(`Duplicate variable '${v.name}'.`);
-    seen.add(v.name);
-    if (!Number.isInteger(v.initial)) errors.push(`Variable '${v.name}' initial must be integer.`);
-  }
-  if (!Array.isArray(spec.transitions) || spec.transitions.length === 0) {
-    errors.push("Protocol must declare at least one transition.");
-  }
-  if (!spec.safetyInvariantSmt?.trim()) errors.push("safetyInvariantSmt must be non-empty.");
-  return errors;
+function conj(parts: readonly string[]): string {
+  if (parts.length === 0) return "true";
+  return parts.length === 1 ? (parts[0] ?? "true") : `(and ${parts.join(" ")})`;
 }
 
 function compileTransitionAtStep(
@@ -88,7 +60,7 @@ function compileTransitionAtStep(
       parts.push(`(= ${v}_${step + 1} ${v}_${step})`);
     }
   }
-  return `(and ${parts.join(" ")})`;
+  return conj(parts);
 }
 
 function buildBmcLines(spec: ProtocolSpec, includeModel: boolean): readonly string[] {
@@ -103,14 +75,14 @@ function buildBmcLines(spec: ProtocolSpec, includeModel: boolean): readonly stri
   }
   for (let t = 0; t < spec.steps; t++) {
     const stepDisj = spec.transitions.map((tr) => compileTransitionAtStep(tr, varNames, t));
-    const stutter = `(and ${varNames.map((v) => `(= ${v}_${t + 1} ${v}_${t})`).join(" ")})`;
+    const stutter = conj(varNames.map((v) => `(= ${v}_${t + 1} ${v}_${t})`));
     lines.push(`(assert (or ${stepDisj.join(" ")} ${stutter}))`);
   }
   const invAll: string[] = [];
   for (let t = 0; t <= spec.steps; t++) {
     invAll.push(substStep(spec.safetyInvariantSmt, varNames, t));
   }
-  lines.push(`(assert (not (and ${invAll.join(" ")})))`);
+  lines.push(`(assert (not ${conj(invAll)}))`);
   lines.push("(check-sat)");
   if (includeModel) lines.push("(get-model)");
   return lines;
@@ -127,9 +99,9 @@ export function compileProtocolSafetyBmc(
       valid: false,
       errors,
       smt2: "",
-      steps: spec.steps ?? 0,
-      variableCount: spec.variables?.length ?? 0,
-      transitionCount: spec.transitions?.length ?? 0,
+      steps: spec?.steps ?? 0,
+      variableCount: spec?.variables?.length ?? 0,
+      transitionCount: spec?.transitions?.length ?? 0,
     };
   }
   const lines = buildBmcLines(spec, includeModel);
@@ -169,7 +141,7 @@ export function parseProtocolCounterexample(
   return trace;
 }
 
-/** Shipwright's own F10 Lease + FenceToken + IdempotencyKey split-brain safety model. */
+/** Shipwright's own F10 Lease + FenceToken + IdempotencyKey split-brain & stale-write safety model. */
 export const SHIPWRIGHT_FENCED_LEASE_PROTOCOL: ProtocolSpec = {
   name: "shipwright-f10-fenced-lease",
   steps: 6,
@@ -180,6 +152,7 @@ export const SHIPWRIGHT_FENCED_LEASE_PROTOCOL: ProtocolSpec = {
     { name: "effect_done", initial: 0 },
     { name: "writes_a", initial: 0 },
     { name: "writes_b", initial: 0 },
+    { name: "stale_writes", initial: 0 },
   ],
   transitions: [
     {
@@ -195,15 +168,25 @@ export const SHIPWRIGHT_FENCED_LEASE_PROTOCOL: ProtocolSpec = {
     {
       name: "worker_a_fenced_side_effect",
       guardSmt: "(and (> {{a_epoch}} 0) (= {{a_epoch}} {{lease_epoch}}) (= {{effect_done}} 0))",
-      updates: { effect_done: "1", writes_a: "(+ {{writes_a}} 1)" },
+      updates: {
+        effect_done: "1",
+        writes_a: "(+ {{writes_a}} 1)",
+        stale_writes:
+          "(ite (= {{a_epoch}} {{lease_epoch}}) {{stale_writes}} (+ {{stale_writes}} 1))",
+      },
     },
     {
       name: "worker_b_fenced_side_effect",
       guardSmt: "(and (> {{b_epoch}} 0) (= {{b_epoch}} {{lease_epoch}}) (= {{effect_done}} 0))",
-      updates: { effect_done: "1", writes_b: "(+ {{writes_b}} 1)" },
+      updates: {
+        effect_done: "1",
+        writes_b: "(+ {{writes_b}} 1)",
+        stale_writes:
+          "(ite (= {{b_epoch}} {{lease_epoch}}) {{stale_writes}} (+ {{stale_writes}} 1))",
+      },
     },
   ],
-  safetyInvariantSmt: "(<= (+ {{writes_a}} {{writes_b}}) 1)",
+  safetyInvariantSmt: "(and (<= (+ {{writes_a}} {{writes_b}}) 1) (= {{stale_writes}} 0))",
 };
 
 /** Adversarial mutant missing the idempotency & epoch fence check — MUST fail with counterexample. */
@@ -215,12 +198,20 @@ export const BROKEN_UNFENCED_LEASE_PROTOCOL: ProtocolSpec = {
     {
       name: "worker_a_unfenced_write",
       guardSmt: "(> {{a_epoch}} 0)",
-      updates: { writes_a: "(+ {{writes_a}} 1)" },
+      updates: {
+        writes_a: "(+ {{writes_a}} 1)",
+        stale_writes:
+          "(ite (= {{a_epoch}} {{lease_epoch}}) {{stale_writes}} (+ {{stale_writes}} 1))",
+      },
     },
     {
       name: "worker_b_unfenced_write",
       guardSmt: "(> {{b_epoch}} 0)",
-      updates: { writes_b: "(+ {{writes_b}} 1)" },
+      updates: {
+        writes_b: "(+ {{writes_b}} 1)",
+        stale_writes:
+          "(ite (= {{b_epoch}} {{lease_epoch}}) {{stale_writes}} (+ {{stale_writes}} 1))",
+      },
     },
   ],
 };

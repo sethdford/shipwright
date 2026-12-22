@@ -30,7 +30,27 @@ describe("protocol-induction (v18.0 Pillar 1 — Unbounded k-Induction & Lean 4 
   test("emits zero-sorry Lean 4 unbounded safety theorem", () => {
     const leanSrc = emitLean4LeaseInductiveTheorem();
     expect(leanSrc).toContain("theorem unbounded_no_split_brain");
+    expect(leanSrc).toContain("theorem stale_write_a_blocked");
+    expect(leanSrc).toContain("theorem stale_write_b_blocked");
     expect(leanSrc).not.toContain("sorry");
     expect(leanSrc).not.toContain("axiom ");
+  });
+
+  test("hostile regressions: emits nonVacuitySmt2 and rejects SMT injection in auxInvariantSmt", () => {
+    const valid = compileKInductionQueries(
+      SHIPWRIGHT_FENCED_LEASE_PROTOCOL,
+      SHIPWRIGHT_LEASE_AUX_INVARIANT,
+      1,
+    );
+    expect(valid.valid).toBe(true);
+    expect(valid.nonVacuitySmt2).toContain("(check-sat)");
+
+    const injected = compileKInductionQueries(
+      SHIPWRIGHT_FENCED_LEASE_PROTOCOL,
+      "(and true) (assert false) (check-sat)",
+      1,
+    );
+    expect(injected.valid).toBe(false);
+    expect(injected.errors.some((e) => e.includes("forbidden SMT-LIB2"))).toBe(true);
   });
 });

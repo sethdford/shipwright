@@ -59,4 +59,34 @@ describe("protocol-bmc (v17.0 Pillar 1 — Distributed Temporal BMC)", () => {
     expect(trace[1]?.state.writes_a).toBe(1);
     expect(trace[1]?.state.writes_b).toBe(1);
   });
+
+  test("hostile regressions: blocks SMT-LIB2 command injection, newlines, and unknown update keys", () => {
+    const injected = compileProtocolSafetyBmc({
+      name: "evil",
+      steps: 2,
+      variables: [{ name: "x", initial: 0 }],
+      transitions: [
+        {
+          name: "t1",
+          guardSmt: "true\n(assert false)(check-sat)(exit)",
+          updates: { x: "1", ghost: "9" },
+        },
+      ],
+      safetyInvariantSmt: "(>= {{x}} 0)",
+    });
+    expect(injected.valid).toBe(false);
+    expect(injected.errors.some((e) => e.includes("forbidden"))).toBe(true);
+    expect(injected.errors.some((e) => e.includes("unknown variable 'ghost'"))).toBe(true);
+
+    // Single-variable protocol compiles cleanly without invalid 1-arg (and ...)
+    const single = compileProtocolSafetyBmc({
+      name: "single-var",
+      steps: 1,
+      variables: [{ name: "x", initial: 0 }],
+      transitions: [{ name: "inc", guardSmt: "(>= {{x}} 0)", updates: { x: "(+ {{x}} 1)" } }],
+      safetyInvariantSmt: "(>= {{x}} 0)",
+    });
+    expect(single.valid).toBe(true);
+    expect(single.smt2).not.toContain("(and (= x_1 x_0))");
+  });
 });
