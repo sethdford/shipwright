@@ -320,12 +320,16 @@ describe("Real Headless Chromium Playwright E2E (Dashboard + Website)", () => {
       expect(await page.locator("h1").first().textContent()).toContain("Machine-Verified TCB");
       await page.goto(`${siteUrl}guides/v16-universal-control-plane/`, { waitUntil: "networkidle" });
       expect(await page.locator("h1").first().textContent()).toContain("Universal Control Plane");
+      await page.goto(`${siteUrl}guides/v17-distributed-zk-runtime-mesh/`, { waitUntil: "networkidle" });
+      expect(await page.locator("h1").first().textContent()).toContain("Distributed BMC");
       const llmsRes = await fetch(`${siteUrl}llms.txt`);
       expect(llmsRes.status).toBe(200);
       const llmsText = await llmsRes.text();
+      expect(llmsText).toContain("v17.0 Distributed BMC");
+      expect(llmsText).toContain("/guides/v17-distributed-zk-runtime-mesh/");
       expect(llmsText).toContain("v16.0 Universal Control Plane");
       expect(llmsText).toContain("/guides/v16-universal-control-plane/");
-      expect(llmsText).toContain("v15.0 Machine-Verified TCB");
+      expect(llmsText).toContain("v14 & v15 Machine-Verified TCB");
       expect(llmsText).toContain("/guides/v14-v15-machine-verified-tcb/");
       expect(llmsText).toContain("/guides/v7-zero-human-review/");
       expect(llmsText).toContain("/guides/formal-verification/");

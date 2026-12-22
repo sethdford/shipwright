@@ -86,6 +86,7 @@ export default defineConfig({
         {
           label: "v16.0 Universal Control Plane & Frontier",
           items: [
+            { label: "v17.0 Distributed BMC, ZK, Runtime & Mesh", link: "/guides/v17-distributed-zk-runtime-mesh/" },
             { label: "v16.0 Universal Control Plane (6 Packs)", link: "/guides/v16-universal-control-plane/" },
             { label: "v14 & v15 Machine-Verified TCB", link: "/guides/v14-v15-machine-verified-tcb/" },
             { label: "v9.0 Post-Late-2026-Frontier", link: "/guides/v9-post-frontier/" },
