@@ -1,6 +1,6 @@
 import { describe, expect, test } from "bun:test";
 import type { PrInfo, PrLifecyclePort } from "../../contexts/integrations";
-import { ok } from "../../shared/kernel/result";
+import { err, ok } from "../../shared/kernel/result";
 import { captureIO, commandContext } from "../../testing/cli-harness";
 import { prCommand } from "./pr";
 
@@ -30,7 +30,7 @@ function makePort(overrides: Partial<PrLifecyclePort> = {}): PrLifecyclePort {
     getPrDiff: async () => ok("diff --git a/x.ts b/x.ts\n+// TODO clean up\n+console.log(1);\n"),
     getPrChangedFiles: async () => ["src/x.ts"],
     getCommitCheckRuns: async () => [{ status: "completed", conclusion: "success" }],
-    listOpenAuthoredPrs: async () => [SAMPLE_PR],
+    listOpenAuthoredPrs: async () => ok([SAMPLE_PR]),
     commentOnPr: async () => ok(undefined),
     mergePrSquash: async () => ok(undefined),
     closePr: async () => ok(undefined),
@@ -139,5 +139,18 @@ describe("pr CLI command", () => {
       ),
     ).toBe(0);
     expect(ioStatus.outLines.join("\n")).toContain("#42");
+  });
+
+  test("says that GitHub did not answer instead of that there is no pull request", async () => {
+    const down = err({ kind: "failed" as const, message: "HTTP 502" });
+    const pr = makePort({ listOpenAuthoredPrs: async () => down, getPrInfo: async () => down });
+    for (const args of [["status"], ["cleanup"], ["patrol"], ["review", "42"]]) {
+      const io = captureIO();
+      expect(await prCommand.run(args, commandContext(io, undefined, {}, undefined, { pr }))).toBe(
+        1,
+      );
+      expect(io.errLines.join("\n")).toContain("HTTP 502");
+      expect(io.outLines.join("\n")).not.toContain("No open pull requests");
+    }
   });
 });

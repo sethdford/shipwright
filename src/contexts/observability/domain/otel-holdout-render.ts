@@ -2,6 +2,7 @@
  * Argument parsing and rendering for `shipwright otel-compile`.
  * Pure domain (F1).
  */
+import { readFlags } from "../../../shared/kernel/flags";
 import type { OtelCompileArgs, OtelCompileReport } from "./otel-holdout";
 
 export function renderCompiledTests(report: OtelCompileReport): string {
@@ -24,27 +25,17 @@ export function renderCompiledTests(report: OtelCompileReport): string {
 }
 
 export function parseOtelCompileArgs(args: readonly string[]): OtelCompileArgs {
-  let help = false;
-  let json = false;
-  let inputPath: string | undefined;
-  let sloErrorPct = 5;
-  let emitTests = false;
-  let failOnRollback = false;
-  let suiteId = "otel-prod-holdouts";
-  for (let i = 0; i < args.length; i++) {
-    const a = args[i];
-    if (a === "--help" || a === "-h") help = true;
-    else if (a === "--json") json = true;
-    else if (a === "--emit-tests") emitTests = true;
-    else if (a === "--fail-on-rollback") failOnRollback = true;
-    else if (a === "--input" && args[i + 1]) inputPath = args[++i];
-    else if (a === "--suite-id" && args[i + 1]) suiteId = args[++i] ?? suiteId;
-    else if (a === "--slo-error-pct" && args[i + 1]) {
-      const v = Number(args[++i]);
-      if (Number.isFinite(v) && v >= 0 && v <= 100) sloErrorPct = v;
-    }
-  }
-  return { help, json, inputPath, sloErrorPct, emitTests, failOnRollback, suiteId };
+  const flags = readFlags(args, ["--input", "--suite-id", "--slo-error-pct"]);
+  const allowed = flags.all("--slo-error-pct").map(Number);
+  return {
+    help: flags.has("--help", "-h"),
+    json: flags.has("--json"),
+    inputPath: flags.value("--input"),
+    sloErrorPct: allowed.findLast((pct) => pct >= 0 && pct <= 100) ?? 5,
+    emitTests: flags.has("--emit-tests"),
+    failOnRollback: flags.has("--fail-on-rollback"),
+    suiteId: flags.value("--suite-id") ?? "otel-prod-holdouts",
+  };
 }
 
 export function renderOtelCompileReport(report: OtelCompileReport): string {

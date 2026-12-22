@@ -1,7 +1,34 @@
 import { idempotencyKey } from "../../../shared/kernel/durability";
-import { alreadyDoneEvidence, type LoopRunState } from "../domain/loop-convergence";
+import {
+  alreadyDoneEvidence,
+  type LoopRunState,
+  type LoopStatus,
+} from "../domain/loop-convergence";
+import { LOOP_ACCOUNT_REFUSED } from "../domain/stage-usage";
 import type { LoopFrontierState } from "./loop-frontier";
-import type { IterationResult } from "./loop-iteration";
+import { agentLine, type IterationResult } from "./loop-iteration";
+
+export interface LoopResult {
+  readonly runId: string;
+  readonly status: LoopStatus;
+  readonly iterations: number;
+  readonly exitCode: number;
+  readonly inputTokens: number;
+  readonly outputTokens: number;
+  readonly costUsd: number;
+}
+
+export function toLoopResult(final: LoopRunState): LoopResult {
+  return {
+    runId: final.runId,
+    status: final.status,
+    iterations: final.iteration,
+    exitCode: final.status === "complete" || final.status === "already_done" ? 0 : 1,
+    inputTokens: final.inputTokens,
+    outputTokens: final.outputTokens,
+    costUsd: final.costUsd,
+  };
+}
 
 const NOTHING_CHANGED_HINT =
   "You said LOOP_COMPLETE, but nothing in the repository has changed since this loop started. " +
@@ -30,6 +57,47 @@ export async function commitCompletedWork(
   }
   ctx.emit(`✓ LOOP_COMPLETE accepted on iteration ${state.iteration}/${state.maxIterations}`);
   return { ...state, totalCommits, status: "complete" };
+}
+
+/**
+ * Ends the loop when the model refused the account (sign-in, credit, usage limit): the next iteration
+ * would be refused too, after another full test run. Null when the agent had its turn.
+ */
+export function endOnAccountRefusal(
+  state: LoopRunState,
+  iter: IterationResult,
+  ctx: LoopFrontierState,
+): LoopRunState | null {
+  if (iter.agentFailure !== "auth") return null;
+  ctx.emit(agentLine(iter));
+  ctx.emit(LOOP_ACCOUNT_REFUSED);
+  return {
+    ...state,
+    iteration: state.iteration + 1,
+    inputTokens: state.inputTokens + iter.usage.inputTokens,
+    outputTokens: state.outputTokens + iter.usage.outputTokens,
+    costUsd: state.costUsd + iter.usage.costUsd,
+    status: "failed",
+  };
+}
+
+/**
+ * Says why a LOOP_COMPLETE with green tests was refused, in the log and in the next prompt. An agent
+ * that leaves the same finding again and again won't remove it: that ends the loop.
+ */
+export function refuseAtGate(
+  state: LoopRunState,
+  iter: IterationResult,
+  ctx: LoopFrontierState,
+): LoopRunState {
+  const why = iter.secretLeaks.join("; ");
+  ctx.emit(`  ✗ LOOP_COMPLETE refused by the quality gate: ${why}`);
+  ctx.stucknessHint = `Your LOOP_COMPLETE was refused: the diff since the loop started trips the quality gate (${why}). Remove what it flags, keep the tests green, then emit LOOP_COMPLETE again.`;
+  const count = ctx.gateRefusal.why === why ? ctx.gateRefusal.count + 1 : 1;
+  ctx.gateRefusal = { why, count };
+  if (count < state.circuitBreakerThreshold) return state;
+  ctx.emit(`✗ Circuit breaker tripped: the quality gate refused ${count} times in a row (${why}).`);
+  return { ...state, status: "circuit_breaker" };
 }
 
 /** Nothing to change is an answer, not a stall: end here instead of tripping stuck detection. */

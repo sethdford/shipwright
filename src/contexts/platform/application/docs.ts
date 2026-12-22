@@ -33,7 +33,12 @@ const CANDIDATE_DOCS = [
   "README.md",
 ] as const;
 
-async function generateSectionBody(ws: WorkspaceStore, root: string, id: string): Promise<string> {
+/** The text that belongs in a section, or null when nothing generates a section of that name. */
+async function generateSectionBody(
+  ws: WorkspaceStore,
+  root: string,
+  id: string,
+): Promise<string | null> {
   const scripts = await ws.listDir(`${root}/scripts`);
   if (id === "core-scripts") {
     const entries: ScriptMeta[] = [];
@@ -54,36 +59,46 @@ async function generateSectionBody(ws: WorkspaceStore, root: string, id: string)
       (await ws.readText(`${root}/config/policy.json`));
     return renderFeatureFlagsTable(policy);
   }
-  return `<!-- generated:${id} -->`;
+  return null;
 }
 
-async function processDocs(
+interface DocsState {
+  checked: number;
+  stale: number;
+  readonly unknown: string[];
+}
+
+/** Counts the sections of one document into `state`, and answers with its text as it should be. */
+async function refreshDoc(
   ws: WorkspaceStore,
   root: string,
-  write: boolean,
-): Promise<{ checked: number; stale: number }> {
-  let checked = 0;
-  let stale = 0;
-  for (const rel of CANDIDATE_DOCS) {
-    const path = `${root}/${rel}`;
-    const raw = await ws.readText(path);
-    if (!raw) continue;
-    const sections = extractAutoSections(raw);
-    if (sections.length === 0) continue;
-    let updated = raw;
-    let fileStale = false;
-    for (const sec of sections) {
-      checked++;
-      const expected = (await generateSectionBody(ws, root, sec.id)).trim();
-      if (sec.current !== expected) {
-        stale++;
-        fileStale = true;
-        updated = replaceAutoSection(updated, sec.id, expected);
-      }
+  doc: { readonly name: string; readonly text: string },
+  state: DocsState,
+): Promise<string> {
+  let updated = doc.text;
+  for (const sec of extractAutoSections(doc.text)) {
+    const expected = (await generateSectionBody(ws, root, sec.id))?.trim();
+    if (expected === undefined) {
+      state.unknown.push(`${doc.name}: ${sec.id}`);
+      continue;
     }
-    if (write && fileStale) await ws.writeText(path, updated);
+    state.checked++;
+    if (sec.current === expected) continue;
+    state.stale++;
+    updated = replaceAutoSection(updated, sec.id, expected);
   }
-  return { checked, stale };
+  return updated;
+}
+
+async function processDocs(ws: WorkspaceStore, root: string, write: boolean): Promise<DocsState> {
+  const state: DocsState = { checked: 0, stale: 0, unknown: [] };
+  for (const name of CANDIDATE_DOCS) {
+    const text = await ws.readText(`${root}/${name}`);
+    if (!text) continue;
+    const updated = await refreshDoc(ws, root, { name, text }, state);
+    if (write && updated !== text) await ws.writeText(`${root}/${name}`, updated);
+  }
+  return state;
 }
 
 export async function runDocs(
@@ -98,6 +113,9 @@ export async function runDocs(
   }
   if (sub === "check" || sub === "sync" || sub === "report") {
     const res = await processDocs(ws, ws.cwd, sub === "sync");
+    for (const section of res.unknown) {
+      io.err(`Nothing generates the section ${section}, so it was left as it is.`);
+    }
     if (sub === "sync") {
       io.out(
         res.stale === 0

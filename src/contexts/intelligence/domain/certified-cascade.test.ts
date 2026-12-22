@@ -90,11 +90,14 @@ describe("CertifiedCascade Router (ai-research Track 48)", () => {
   });
 
   test("plans certified small-to-frontier cascade from catalog", () => {
-    const plan = planCertifiedCascade("build", "M", ["anthropic"]);
+    const plan = planCertifiedCascade("build", "M", ["anthropic"], { calSamples: 300 });
     expect(plan.fastCandidate.id).toBe("haiku");
     expect(plan.frontierFallback.id).toBe("opus");
     expect(plan.certifiedRiskBounded).toBe(true);
     expect(plan.economics.strictlyCheaper).toBe(true);
-    expect(plan.economics.costSavingsFactor).toBeGreaterThan(3);
+    expect(plan.economics.costSavingsFactor).toBeGreaterThan(2);
+    const unmeasured = planCertifiedCascade("build", "M", ["anthropic"]);
+    expect(unmeasured.certifiedRiskBounded).toBe(false);
+    expect(unmeasured.conformalUcb).toBe(1);
   });
 });

@@ -6,11 +6,19 @@
 
 import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
-import type { OptimizeStore, OutcomeRecord, RetroEvent, RetroStore } from "../../contexts/learning";
+import {
+  type OptimizeStore,
+  type OutcomeRecord,
+  outcomesOfRuns,
+  type RetroEvent,
+  type RetroStore,
+} from "../../contexts/learning";
 import type { Durability } from "../../shared/kernel/durability";
 import { byCodeUnit } from "../../shared/kernel/order";
+import { summarizeRuns } from "../../shared/kernel/run-summary";
 import { resolvePaths } from "../paths";
 import { NodeArtifactStore } from "../state/node-artifact-store";
+import { RunHistoryReader } from "../state/run-history-reader";
 import { appendStateEntry } from "../state/state-lease";
 
 const OUTCOMES_STREAM = "learning:optimize-outcomes";
@@ -41,10 +49,6 @@ export class DurabilityLearningOpsStore implements RetroStore, OptimizeStore {
     this.home = resolvePaths(env).home;
   }
 
-  private eventsPath(): string {
-    return this.env.EVENTS_FILE || join(this.home, ".shipwright", "events.jsonl");
-  }
-
   private optDir(): string {
     return this.env.OPTIMIZATION_DIR || join(this.home, ".shipwright", "optimization");
   }
@@ -59,7 +63,7 @@ export class DurabilityLearningOpsStore implements RetroStore, OptimizeStore {
   }
 
   async readEvents(): Promise<readonly (RetroEvent & Readonly<Record<string, unknown>>)[]> {
-    return readJsonlLines<RetroEvent & Record<string, unknown>>(this.eventsPath());
+    return RunHistoryReader.fromEnv(this.env).events();
   }
 
   async listRetroFiles(): Promise<readonly string[]> {
@@ -83,7 +87,9 @@ export class DurabilityLearningOpsStore implements RetroStore, OptimizeStore {
       : [];
     const legacyPath = this.env.OUTCOMES_FILE || join(this.optDir(), "outcomes.jsonl");
     const fromFile = readJsonlLines<OutcomeRecord>(legacyPath);
-    return [...fromFile, ...fromDb];
+    const recorded = [...fromFile, ...fromDb];
+    const runs = summarizeRuns(RunHistoryReader.fromEnv(this.env).events());
+    return [...recorded, ...outcomesOfRuns(runs, recorded)];
   }
 
   async appendOutcome(record: OutcomeRecord): Promise<void> {

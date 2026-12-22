@@ -10,6 +10,17 @@ import {
 import { analyzeFileCoverage, extractFunctionNames, scoreTestQuality } from "./testgen";
 
 describe("testgen domain", () => {
+  test("sees arrow functions, but no other constants", () => {
+    const source = [
+      "export const add = (a: number, b: number): number => a + b;",
+      "const load = async (id: string) => id;",
+      "export const twice = n => n * 2;",
+      "export const LIMIT = 5;",
+      "const names = list.map((x) => x.name);",
+    ].join("\n");
+    expect(extractFunctionNames(source)).toEqual(["add", "load", "twice"]);
+  });
+
   test("extracts bash/ts functions, calculates coverage gaps, and scores test quality", () => {
     const src = "alpha_func() {\n  echo a\n}\nbeta_func() {\n  echo b\n}\n";
     expect(extractFunctionNames(src)).toEqual(["alpha_func", "beta_func"]);

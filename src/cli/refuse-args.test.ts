@@ -1,6 +1,6 @@
 import { describe, expect, test } from "bun:test";
 import type { Command, CommandContext } from "./command";
-import { refuseArgs } from "./refuse-args";
+import { checkArgs } from "./refuse-args";
 
 const command = (over: Partial<Command> = {}): Command => ({
   name: "publish",
@@ -14,9 +14,13 @@ const command = (over: Partial<Command> = {}): Command => ({
   ...over,
 });
 const ctx = { io: { out() {}, err() {} } } as unknown as CommandContext;
-const refuse = (args: string[], over?: Partial<Command>) => refuseArgs(command(over), args, ctx);
+const check = (args: string[], over?: Partial<Command>) => checkArgs(command(over), args, ctx);
+const refuse = async (args: string[], over?: Partial<Command>) => {
+  const checked = await check(args, over);
+  return checked.ok ? null : checked.error;
+};
 
-describe("refuseArgs", () => {
+describe("checkArgs", () => {
   test("refuses a mistyped flag instead of running without it", async () => {
     expect(await refuse(["--dry-rnu"])).toBe("unknown option --dry-rnu");
     expect(await refuse(["v1", "--dry-rnu=yes"])).toBe("unknown option --dry-rnu");
@@ -54,6 +58,26 @@ describe("refuseArgs", () => {
     expect(await refuse(["--rate=x"], over)).toBe('--rate needs a number, not "x"');
     expect(await refuse(["--lines", "3", "--rate", "0.5"], over)).toBeNull();
     expect(await refuse(["--samples", "1,2"], over)).toBeNull();
+  });
+
+  test("knows a value that is documented as a range or a sample number", async () => {
+    const over = { usage: "shipwright publish [--rate 0..100] [--rounds 3]" };
+    expect(await refuse(["--rate", "90", "--rounds", "2"], over)).toBeNull();
+    expect(await refuse(["--rate", "x"], over)).toBe('--rate needs a number, not "x"');
+  });
+
+  test("hands --flag=value to the command as two arguments, up to --", async () => {
+    const args = ["v1", "--title=a=b", "--dry-run", "--note", "--base=x", "--", "--title=c"];
+    expect(await check(args)).toEqual({
+      ok: true,
+      value: ["v1", "--title", "a=b", "--dry-run", "--note", "--base=x", "--", "--title=c"],
+    });
+  });
+
+  test("refuses a value for a switch, unless the switch documents an optional one", async () => {
+    expect(await refuse(["--dry-run=no"])).toBe("--dry-run takes no value");
+    const over = { usage: "shipwright publish --worktree [=name]" };
+    expect(await check(["--worktree=a"], over)).toEqual({ ok: true, value: ["--worktree=a"] });
   });
 
   test("refuses a subcommand without the input it answers from", async () => {

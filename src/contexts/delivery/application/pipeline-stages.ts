@@ -23,23 +23,14 @@ import {
   type StageOutcome,
   type StageResult,
 } from "./pipeline-stage-intake";
+import { resolveBaseConflict } from "./pipeline-steward-rounds";
+import { resolvePipelineTestCmd } from "./pipeline-test-cmd";
 import { BUILDER_TOOLS } from "./prompts";
 
 export type { StageContext, StageOutcome };
 
 const AGENT_TIMEOUT_MS = 600_000;
 const CANDIDATE_TEST_TIMEOUT_MS = 1_800_000;
-
-export async function resolvePipelineTestCmd(
-  state: PipelineState,
-  ctx: StageContext,
-): Promise<string> {
-  if (ctx.opts.testCmd) return ctx.opts.testCmd;
-  const fromTpl = state.templateDefaults.test_cmd;
-  const detected = await ctx.ports.git.detectTestCmd(ctx.repoRoot);
-  if (detected) return detected;
-  return typeof fromTpl === "string" ? fromTpl : "";
-}
 
 function buildDataEnvelope(state: PipelineState, extras: readonly string[]): string {
   const sections = [`Goal: ${state.goal}`];
@@ -159,6 +150,7 @@ async function runTournamentCandidates(
     if (!cand.ok) {
       lastErr = cand.error;
       usage = addUsage(usage, cand.error.usage ?? {});
+      if (cand.error.agentFailure === "auth") break; // the next candidate would be refused too
       continue;
     }
     clones.push(cand.value.dir);
@@ -196,11 +188,12 @@ async function applyWinner(
 
 /** Locks the acceptance tests (ADR-0015), then builds on the commit that holds them. */
 async function runBuild(state: PipelineState, ctx: StageContext): Promise<StageResult> {
+  const caughtUp = await resolveBaseConflict(state, ctx);
   const testCmd = await resolvePipelineTestCmd(state, ctx);
   const locked = await prepareAcceptance(state, ctx, testCmd);
   if (!locked.ok) return locked;
   const built = await buildOnLock(state, ctx, testCmd, locked.value);
-  return alsoSpent(built, locked.value.usage);
+  return alsoSpent(built, addUsage(locked.value.usage, caughtUp));
 }
 
 /** Runs build in parallel DAG waves (when decomposed) or disposable tournament clone(s) via ADR-0011. */

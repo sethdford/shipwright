@@ -1,5 +1,6 @@
-export type DoraMetric = "deploy_freq" | "cycle_time" | "cfr" | "mttr";
-export type DoraGrade = "Elite" | "High" | "Medium" | "Low";
+import { type DoraGrade, gradeOf } from "./dora-grade";
+
+export { type DoraGrade, type DoraMetric, doraGrade } from "./dora-grade";
 
 export interface DaemonEvent {
   readonly type: string;
@@ -71,23 +72,6 @@ export interface DegradationAlert {
   readonly alerts: string;
   readonly cfrPct: number;
   readonly successPct: number;
-}
-
-/** Where Elite, High and Medium end. The worst mean time to recovery is still Medium. */
-const GRADE_LIMITS: Readonly<Record<DoraMetric, readonly [number, number, number]>> = {
-  deploy_freq: [7, 1, 0.25],
-  cycle_time: [3600, 86_400, 604_800],
-  cfr: [5, 10, 15],
-  mttr: [3600, 86_400, Number.POSITIVE_INFINITY],
-};
-
-/** Pure DORA metric grading, matching `sw-daemon.sh` `dora_grade`. */
-export function doraGrade(metric: DoraMetric, value: number): DoraGrade {
-  const [elite, high, medium] = GRADE_LIMITS[metric];
-  const reaches = (limit: number) => (metric === "deploy_freq" ? value >= limit : value < limit);
-  if (reaches(elite)) return "Elite";
-  if (reaches(high)) return "High";
-  return metric === "mttr" || reaches(medium) ? "Medium" : "Low";
 }
 
 export function formatDuration(secs: number): string {
@@ -199,11 +183,15 @@ function computeDoraKeys(completed: readonly DaemonEvent[], periodDays: number) 
       deploy_frequency: {
         value: deployFreq,
         unit: "PRs/week" as const,
-        grade: doraGrade("deploy_freq", deployFreq),
+        grade: gradeOf("deploy_freq", deployFreq, completed.length),
       },
-      cycle_time: { median_s: medianS, p95_s: p95S, grade: doraGrade("cycle_time", medianS) },
-      change_failure_rate: { pct: cfrPct, grade: doraGrade("cfr", cfrPct) },
-      mttr: { avg_s: mttrS, grade: doraGrade("mttr", mttrS) },
+      cycle_time: {
+        median_s: medianS,
+        p95_s: p95S,
+        grade: gradeOf("cycle_time", medianS, successes.length),
+      },
+      change_failure_rate: { pct: cfrPct, grade: gradeOf("cfr", cfrPct, completed.length) },
+      mttr: { avg_s: mttrS, grade: gradeOf("mttr", mttrS, mttrS) },
     },
   };
 }
@@ -239,7 +227,8 @@ export function computeDaemonMetrics(
   const compound = computeCompoundStats(inPeriod);
   const issuesProcessed = new Set(
     inPeriod
-      .filter((e) => e.type === "pipeline.started" && e.issue !== undefined)
+      .filter((e) => /^(?:pipeline\.(?:started|completed)|daemon\.spawn)$/.test(e.type))
+      .filter((e) => e.issue !== undefined)
       .map((e) => String(e.issue)),
   ).size;
   return {

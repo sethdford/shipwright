@@ -68,32 +68,34 @@ function isProdFile(path: string): boolean {
 }
 
 /** Parses `git log --no-merges --numstat --format=%x1e%H%x1f%P%x1f%aI%x1f%s%x1f%b%x1f` output. */
+/** The files of a commit, and how many lines it added and deleted. A binary file has no lines. */
+function parseNumstat(
+  numstat: string,
+): Pick<GitHistoryCommit, "files" | "additions" | "deletions"> {
+  const rows = numstat.split("\n").flatMap((line) => {
+    const [, added = "", deleted = "", file] = /^(\d+|-)\t(\d+|-)\t(.+)$/.exec(line) ?? [];
+    return file
+      ? [{ file: file.trim(), added: Number(added) || 0, deleted: Number(deleted) || 0 }]
+      : [];
+  });
+  return {
+    files: rows.map((row) => row.file),
+    additions: rows.reduce((sum, row) => sum + row.added, 0),
+    deletions: rows.reduce((sum, row) => sum + row.deleted, 0),
+  };
+}
+
 export function parseGitNumstatLog(raw: string): readonly GitHistoryCommit[] {
   const out: GitHistoryCommit[] = [];
   for (const chunk of raw.split(GIT_LOG_RECORD_SEP)) {
-    const trimmed = chunk.trim();
-    if (!trimmed) continue;
-    const parts = trimmed.split(GIT_LOG_FIELD_SEP);
+    const parts = chunk.trim().split(GIT_LOG_FIELD_SEP);
     if (parts.length < 6) continue;
-    const sha = (parts[0] ?? "").trim();
-    const parentSha = (parts[1] ?? "").trim().split(/\s+/)[0] ?? "";
-    const committedAtIso = (parts[2] ?? "").trim();
-    const subject = (parts[3] ?? "").trim();
-    const body = (parts[4] ?? "").trim();
-    const numstat = parts[5] ?? "";
-    const files: string[] = [];
-    let additions = 0;
-    let deletions = 0;
-    for (const line of numstat.split("\n")) {
-      const m = /^(\d+|-)\t(\d+|-)\t(.+)$/.exec(line);
-      if (!m?.[3]) continue;
-      if (m[1] !== "-") additions += Number(m[1]);
-      if (m[2] !== "-") deletions += Number(m[2]);
-      files.push(m[3].trim());
-    }
-    if (SHA40_RE.test(sha)) {
-      out.push({ sha, parentSha, subject, body, committedAtIso, files, additions, deletions });
-    }
+    const [sha = "", parents = "", committedAtIso = "", subject = "", body = ""] = parts.map((p) =>
+      p.trim(),
+    );
+    if (!SHA40_RE.test(sha)) continue;
+    const [parentSha = ""] = parents.split(/\s+/);
+    out.push({ sha, parentSha, subject, body, committedAtIso, ...parseNumstat(parts[5] ?? "") });
   }
   return out;
 }

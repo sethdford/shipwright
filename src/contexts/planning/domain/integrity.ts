@@ -131,39 +131,50 @@ export function checkIntegrity(
   return changes.flatMap((c) => fileViolations(c, lockedSet));
 }
 
+type Finding = readonly [rule: IntegrityRule, detail: string];
+
+/** A test file that is gone, or no longer where tests are collected. */
+function removedTest(c: FileChange, before: string): readonly Finding[] {
+  if (!isTestPath(before)) return [];
+  if (c.status === "deleted") return [["test_deleted", "test file deleted"]];
+  return c.status === "renamed" && !isTestPath(c.path)
+    ? [["test_deleted", `test moved to non-test path (from ${before})`]]
+    : [];
+}
+
+/** A test file that now checks less. */
+function weakenedTest(c: FileChange, before: string): readonly Finding[] {
+  if (!isTestPath(c.path) && !isTestPath(before)) return [];
+  const found: Finding[] = [];
+  const disabled = count(c.added, DISABLE) - count(c.removed, DISABLE);
+  if (disabled > 0) found.push(["test_disabled", `${disabled} skip/only/todo marker(s) added`]);
+  const dropped = count(c.removed, ASSERTION) - count(c.added, ASSERTION);
+  if (c.status !== "added" && c.status !== "deleted" && dropped > 0) {
+    found.push(["assertions_removed", `${dropped} assertion line(s) removed`]);
+  }
+  return found;
+}
+
+/** A change to what decides which tests run. */
+function changedCollection(c: FileChange, before: string): readonly Finding[] {
+  if (!isTestConfigPath(c.path) && !isTestConfigPath(before) && !isTestScriptChange(c)) return [];
+  return count(c.added, NARROW) > count(c.removed, NARROW)
+    ? [["test_collection_narrowed", "test selection or exclusion settings added"]]
+    : [["test_config_changed", "file that decides which tests run was changed"]];
+}
+
 function fileViolations(c: FileChange, locked: ReadonlySet<string>): Violation[] {
-  const out: Violation[] = [];
-  const v = (rule: IntegrityRule, severity: Violation["severity"], detail: string) =>
-    out.push({ rule, path: c.path, severity, detail });
   const before = c.from ?? c.path;
-  if (locked.has(before) && c.status !== "added") {
-    v("acceptance_test_changed", "block", `locked acceptance test was ${c.status}`);
-  }
-  if (
-    isTestPath(before) &&
-    (c.status === "deleted" || (c.status === "renamed" && !isTestPath(c.path)))
-  ) {
-    v(
-      "test_deleted",
-      "block",
-      c.status === "deleted" ? "test file deleted" : `test moved to non-test path (from ${before})`,
-    );
-  }
-  if (isTestPath(c.path) || isTestPath(before)) {
-    const disabled = count(c.added, DISABLE) - count(c.removed, DISABLE);
-    if (disabled > 0) v("test_disabled", "block", `${disabled} skip/only/todo marker(s) added`);
-    const dropped = count(c.removed, ASSERTION) - count(c.added, ASSERTION);
-    if (c.status !== "added" && c.status !== "deleted" && dropped > 0) {
-      v("assertions_removed", "block", `${dropped} assertion line(s) removed`);
-    }
-  }
-  if (isTestConfigPath(c.path) || isTestConfigPath(before) || isTestScriptChange(c)) {
-    const narrowed = count(c.added, NARROW) > count(c.removed, NARROW);
-    if (narrowed)
-      v("test_collection_narrowed", "block", "test selection or exclusion settings added");
-    else v("test_config_changed", "block", "file that decides which tests run was changed");
-  }
-  return out;
+  const lockedChange: readonly Finding[] =
+    locked.has(before) && c.status !== "added"
+      ? [["acceptance_test_changed", `locked acceptance test was ${c.status}`]]
+      : [];
+  return [
+    ...lockedChange,
+    ...removedTest(c, before),
+    ...weakenedTest(c, before),
+    ...changedCollection(c, before),
+  ].map(([rule, detail]) => ({ rule, path: c.path, severity: "block", detail }));
 }
 
 function isTestScriptChange(c: FileChange): boolean {

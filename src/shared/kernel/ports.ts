@@ -1,6 +1,7 @@
 import type { ZodType } from "zod";
 import type { ReceiptKeyring } from "./receipt-seal";
 import type { Result } from "./result";
+import type { RunEvent } from "./run-history";
 
 // ── Errors from external systems ─────────────────────────────────────────────
 // Classified so callers decide retry/backoff on `kind`, never by matching message text.
@@ -186,6 +187,8 @@ export interface WorkspaceStore {
   readonly env: Readonly<Record<string, string | undefined>>;
   /** Seals receipts and checks who sealed them. Without it, no receipt verifies (ADR-0044). */
   readonly receiptKeys?: ReceiptKeyring;
+  /** What happened in Shipwright's runs, oldest first. */
+  runEvents(): Promise<readonly RunEvent[]>;
   readText(path: string): Promise<string | null>;
   writeText(path: string, content: string, mode?: number): Promise<void>;
   exists(path: string): Promise<boolean>;

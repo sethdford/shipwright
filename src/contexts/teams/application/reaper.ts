@@ -6,6 +6,7 @@ import {
   type ReaperParseResult,
   renderReaperHelp,
   shouldReapPane,
+  type TmuxPaneRow,
 } from "../domain/reaper";
 import type { ReaperPort } from "../reaper-ports";
 
@@ -18,6 +19,33 @@ interface ScanCounts {
   readonly reaped: number;
   readonly skipped: number;
   readonly scanned: number;
+  readonly failed: number;
+}
+
+function note(opts: ReaperOptions, port: ReaperPort, message: string): void {
+  if (opts.logFile) port.appendLog(opts.logFile, message);
+}
+
+/** Ends one pane, or says that it would. */
+async function reapPane(
+  pane: TmuxPaneRow,
+  reason: string,
+  opts: ReaperOptions,
+  port: ReaperPort,
+  io: ReaperIO,
+): Promise<"reaped" | "failed"> {
+  const label = pane.paneTitle || "<untitled>";
+  if (opts.dryRun) {
+    io.out(`  ○ Would reap: ${label} (${pane.paneId}) — ${reason}`);
+    return "reaped";
+  }
+  if (!(await port.killPane(pane.paneId))) {
+    io.err(`⚠   Could not kill pane: ${pane.paneId}`);
+    return "failed";
+  }
+  io.out(`  ✗ Reaped: ${label} (${pane.paneId}) — ${reason}`);
+  note(opts, port, `REAP pane=${pane.paneId} title=${pane.paneTitle} reason=${reason}`);
+  return "reaped";
 }
 
 async function scanAndReap(
@@ -25,38 +53,22 @@ async function scanAndReap(
   port: ReaperPort,
   io: ReaperIO,
 ): Promise<ScanCounts> {
-  let reaped = 0;
-  let skipped = 0;
-  let scanned = 0;
+  const counts = { reaped: 0, skipped: 0, scanned: 0, failed: 0 };
   const panes = await port.listPanes();
-  for (const pane of panes) {
-    if (!isClaudeWindow(pane.windowName)) continue;
-    scanned++;
-    const label = pane.paneTitle || "<untitled>";
+  for (const pane of panes.filter((p) => isClaudeWindow(p.windowName))) {
+    counts.scanned++;
     const decision = shouldReapPane(pane, opts.gracePeriod);
     if (decision.reap) {
-      if (opts.dryRun) {
-        io.out(`  ○ Would reap: ${label} (${pane.paneId}) — ${decision.reason}`);
-      } else if (await port.killPane(pane.paneId)) {
-        io.out(`  ✗ Reaped: ${label} (${pane.paneId}) — ${decision.reason}`);
-        if (opts.logFile) {
-          port.appendLog(
-            opts.logFile,
-            `REAP pane=${pane.paneId} title=${pane.paneTitle} reason=${decision.reason}`,
-          );
-        }
-      } else {
-        io.err(`⚠   Could not kill pane: ${pane.paneId}`);
-      }
-      reaped++;
-    } else {
-      if (opts.verbose) {
-        io.out(`    skip: ${label} (${pane.paneId}) — ${decision.reason}`);
-      }
-      skipped++;
+      counts[await reapPane(pane, decision.reason, opts, port, io)]++;
+      continue;
+    }
+    counts.skipped++;
+    if (opts.verbose) {
+      const label = pane.paneTitle || "<untitled>";
+      io.out(`    skip: ${label} (${pane.paneId}) — ${decision.reason}`);
     }
   }
-  return { reaped, skipped, scanned };
+  return counts;
 }
 
 async function cleanupEmptyWindows(
@@ -81,6 +93,20 @@ async function cleanupEmptyWindows(
   return killed;
 }
 
+/** True when the folder of the team is gone. */
+function removeTeam(team: string, opts: ReaperOptions, port: ReaperPort, io: ReaperIO): boolean {
+  const removed = port.removeTeamDir(team);
+  if (removed) {
+    io.out(`  ✗ Removed team dir: ${team}/`);
+    note(opts, port, `CLEAN_TEAM team=${team}`);
+  }
+  if (port.hasTaskDir(team) && port.removeTaskDir(team)) {
+    io.out(`  ✗ Removed task dir: ${team}/`);
+    note(opts, port, `CLEAN_TASKS team=${team}`);
+  }
+  return removed;
+}
+
 async function cleanupTeamDirs(
   opts: ReaperOptions,
   port: ReaperPort,
@@ -98,16 +124,8 @@ async function cleanupTeamDirs(
     if (opts.dryRun) {
       io.out(`  ○ Would remove team dir: ${team}/`);
       if (port.hasTaskDir(team)) io.out(`  ○ Would remove task dir: ${team}/`);
-      continue;
-    }
-    if (port.removeTeamDir(team)) {
-      io.out(`  ✗ Removed team dir: ${team}/`);
-      if (opts.logFile) port.appendLog(opts.logFile, `CLEAN_TEAM team=${team}`);
+    } else if (removeTeam(team, opts, port, io)) {
       cleaned++;
-    }
-    if (port.hasTaskDir(team) && port.removeTaskDir(team)) {
-      io.out(`  ✗ Removed task dir: ${team}/`);
-      if (opts.logFile) port.appendLog(opts.logFile, `CLEAN_TASKS team=${team}`);
     }
   }
   return cleaned;
@@ -122,6 +140,8 @@ function printOneshotSummary(opts: ReaperOptions, counts: ScanCounts, io: Reaper
         ? `⚠ Would reap ${counts.reaped} pane(s). Run without --dry-run to execute.`
         : `✓ All ${counts.scanned} pane(s) are healthy. Nothing to reap.`,
     );
+  } else if (counts.failed > 0) {
+    io.err(`✗ Reaped ${counts.reaped} pane(s); ${counts.failed} could not be ended.`);
   } else {
     io.out(
       counts.reaped > 0
@@ -156,7 +176,7 @@ async function runOneshot(opts: ReaperOptions, port: ReaperPort, io: ReaperIO): 
   if (dirsCleaned === 0 && !opts.dryRun) io.out("  None to clean.");
   printOneshotSummary(opts, counts, io);
   await port.emitEvent("reaper.scan", { ...counts, dry_run: opts.dryRun });
-  return 0;
+  return counts.failed > 0 ? 1 : 0;
 }
 
 async function runWatchTick(opts: ReaperOptions, port: ReaperPort, io: ReaperIO): Promise<void> {

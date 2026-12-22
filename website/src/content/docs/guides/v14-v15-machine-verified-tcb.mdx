@@ -10,7 +10,7 @@ Shipwright **v14.0 (`ADR-0039`)** and **v15.0 (`ADR-0040`)** drop formal verific
 <Aside type="caution" title="Before you rely on this">
 - These are commands you run yourself. The pipeline does not run them on your change.
 - They need Rust, Lean 4 and Z3, on Linux. If one is missing, the check fails. Since v15.0.1 they work from any folder.
-- 34 of the 59 Lean theorems are about the safety rules that production calls. They cover those rules only, not the rest of the TypeScript. The other 25 are about models written by hand.
+- 48 of the 73 Lean theorems are about the safety rules that production calls. They cover those rules only, not the rest of the TypeScript. The other 25 are about models written by hand.
 - `prove attest --verify` accepts a receipt only if a key you trust sealed it: this machine's own, or a public key you put in `~/.shipwright/trusted-keys/`. Receipts made before v17 have no seal and no longer verify.
 - With Rust 1.97, `prove tcb` can fail its binary audit, and `prove attest` and `shipwright demo` then fail too.
 </Aside>
@@ -20,7 +20,7 @@ Shipwright **v14.0 (`ADR-0039`)** and **v15.0 (`ADR-0040`)** drop formal verific
 | Layer | ADR / Release | Command / Surface | What It Proves & Enforces |
 | --- | --- | --- | --- |
 | **Lean 4.37.1 → Rust CIC Bridge** | `ADR-0040` (v15) | `shipwright prove dual-kernel --lean4-bridge` | Compiles `lean/ShipwrightKernel/CicExportable.lean` under real `lean --trust=0`, exports its compiled `Lean.Environment` AST via `ExportCic.lean` (`lean4export` v3.0), and independently re-checks all 9 declarations. They are test terms for the checker, not safety properties. Runs in zero-crate `native/dual-kernel-rs --cic-check`. |
-| **Lean 4 Machine-Checked TCB** | `ADR-0039` (v14) | `shipwright prove lean` | Proves 59 theorems with no `sorry` and no custom axioms: 34 about the shipped rules in `src/shared/kernel/verified-core.ts` (`CoreTheorems`, ADR-0046), and 25 about the models `FenceToken`, `IfcLattice`, `DroTailCvar`, and `LratSoundness` under `lean --trust=0` with `#eval`/`unsafe`/`extern` input guards. |
+| **Lean 4 Machine-Checked TCB** | `ADR-0039` (v14) | `shipwright prove lean` | Proves 73 theorems with no `sorry` and no custom axioms: 48 about the shipped rules in `src/shared/kernel/verified-core.ts` (`CoreTheorems`, ADR-0046), and 25 about the models `FenceToken`, `IfcLattice`, `DroTailCvar`, and `LratSoundness` under `lean --trust=0` with `#eval`/`unsafe`/`extern` input guards. |
 | **Bit-Exact `QF_BV` & 28-Step LRAT** | `ADR-0039` (v14) | `shipwright prove bitvec` | Live Z3 `QF_BV` proofs for `u32`/`i32`/`u64` overflow, underflow, truncation, and shift-width UB paired with an independently checked 27-bit (56-clause, 28-step) bit-blasted RUP LRAT certificate. |
 | **ELF64 & Hardware Intel CET** | `ADR-0039`/`0040` | `shipwright prove binary --require-cet` | Program-Header-authoritative ELF64 parser (`native/binary-verifier-rs`) enforcing PIE, Full RELRO, NX stack, strict W^X, zero `RPATH`/`RUNPATH`, 19 forbidden imports, trap opcode scan, hardware Intel CET (`PT_GNU_PROPERTY` `IBT`/`SHSTK`, `endbr64` count, ROP density), and deterministic SHA-256 Merkle root. |
 | **Hermetic `seccomp-bpf` Sandbox** | `ADR-0039`/`0040` | `shipwright guard sandbox --hermetic` | Applies POSIX `setrlimit` (`RLIMIT_CORE=0`, `NOFILE<=1024`, `FSIZE<=256MiB`) + unprivileged `unshare(CLONE_NEWUSER\|CLONE_NEWNET)` before locking `PR_SET_NO_NEW_PRIVS` + 46-instruction `seccomp-bpf` proved leak-free across 2^96 inputs by Z3 `QF_BV`. |

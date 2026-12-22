@@ -1,6 +1,7 @@
 import { existsSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import {
+  LOOP_ACCOUNT_REFUSED,
   type PipelineBuildLoopOutput,
   type PipelineBuildLoopRequest,
   type PipelineLoopRunner,
@@ -55,12 +56,26 @@ export function watchForResult(graceMs: number) {
   };
 }
 
-const loopEnv = ({ lockedTests, lessonRun }: PipelineBuildLoopRequest) => ({
+const loopEnv = ({ lockedTests, lessonRun, issueNumber }: PipelineBuildLoopRequest) => ({
   SW_TG_LOCKED_TESTS: (lockedTests ?? []).join("\n"),
+  SW_COST_ISSUE: issueNumber ?? "",
   ...(lessonRun
     ? { [LESSON_RUN_ENV]: lessonRun.runId, [LESSON_REPO_ENV]: lessonRun.repoRoot }
     : {}),
 });
+
+type LoopRun = Awaited<ReturnType<typeof runOrFail>>;
+
+function loopFailure(r: LoopRun, timeoutMs: number): StageFailure {
+  if (r.timedOut) {
+    const message = `sw loop timed out after ${Math.round(timeoutMs / 1000)}s`;
+    return { kind: "transient", message };
+  }
+  const message = (r.stderr || r.stdout || `sw loop exited with ${r.exitCode}`).trim();
+  // Only a line of the loop's own counts: what the agent printed is indented behind "Agent:".
+  const refused = `${r.stdout}\n${r.stderr}`.split("\n").includes(LOOP_ACCOUNT_REFUSED);
+  return { kind: "failed", message, ...(refused ? { agentFailure: "auth" } : {}) };
+}
 
 /** Invokes `sw loop` with `--repo <scratchDir>` and F9-scrubbed env for the pipeline build stage. */
 export class SubprocessPipelineLoopRunner implements PipelineLoopRunner {
@@ -147,12 +162,7 @@ export class SubprocessPipelineLoopRunner implements PipelineLoopRunner {
       );
       if (LOOP_SUCCESS.test(r.stdout)) return ok({ output, ...usage });
     }
-    if (r.exitCode !== 0 || r.timedOut) {
-      const reason = r.timedOut
-        ? `sw loop timed out after ${Math.round(timeoutMs / 1000)}s`
-        : (r.stderr || r.stdout || `sw loop exited with ${r.exitCode}`).trim();
-      return err({ kind: r.timedOut ? "transient" : "failed", message: reason, usage });
-    }
+    if (r.exitCode !== 0 || r.timedOut) return err({ ...loopFailure(r, timeoutMs), usage });
     return ok({ output, ...usage });
   }
 }

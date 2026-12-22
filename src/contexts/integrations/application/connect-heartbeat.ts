@@ -4,7 +4,6 @@ import {
   buildDisconnectPayloadJson,
   buildHeartbeatPayloadJson,
   nextBackoffSeconds,
-  parseDaemonState,
   selectNewEvents,
 } from "../domain/connect";
 
@@ -23,16 +22,16 @@ export async function runHeartbeatTick(
   const paths = port.paths();
   const dPid = port.readPidFile(paths.daemonPidFile);
   const daemonPid = dPid !== null && port.isProcessAlive(dPid) ? dPid : null;
-  const { activeJobs, queued } = parseDaemonState(port.readDaemonStateRaw());
-  const { events, latestTs } = selectNewEvents(port.readEventsRaw(), params.lastEventTs);
+  const work = port.readWork();
+  const { events, latestTs } = selectNewEvents(work.events, params.lastEventTs);
   const payload = buildHeartbeatPayloadJson({
     developerId: params.developerId,
     machineName: params.machineName,
     hostname: params.fullHostname,
     platform: params.platform,
     daemonPid,
-    activeJobs,
-    queued,
+    activeJobs: work.activeJobs,
+    queued: work.queued,
     events,
     ts: port.nowIso(),
     inviteToken: params.inviteToken,

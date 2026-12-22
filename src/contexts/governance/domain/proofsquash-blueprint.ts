@@ -130,45 +130,53 @@ function contractSingleUseHelpers(
   return { skeleton, chains };
 }
 
+function predecessorsOf(skeleton: readonly ProofDagNode[]): ReadonlyMap<string, string[]> {
+  const preds = new Map<string, string[]>(skeleton.map((n) => [n.id, []]));
+  for (const n of skeleton) {
+    for (const d of n.deps) preds.get(d)?.push(n.id);
+  }
+  return preds;
+}
+
+/** What every one of the sets holds. */
+function inAll(sets: readonly ReadonlySet<string>[]): Set<string> {
+  const [first, ...others] = sets;
+  return new Set([...(first ?? [])].filter((x) => others.every((set) => set.has(x))));
+}
+
+/** The dominators of each node: the nodes that every path from a root to it goes through. */
+function dominators(
+  skeleton: readonly ProofDagNode[],
+  rootSet: ReadonlySet<string>,
+): ReadonlyMap<string, ReadonlySet<string>> {
+  const allIds = skeleton.map((n) => n.id);
+  const preds = predecessorsOf(skeleton);
+  const dom = new Map<string, Set<string>>();
+  for (const id of allIds) dom.set(id, rootSet.has(id) ? new Set([id]) : new Set(allIds));
+  const inner = allIds.filter((id) => !rootSet.has(id) && preds.get(id)?.length);
+  let changed = true;
+  for (let guard = 0; changed && guard < allIds.length + 2; guard++) {
+    changed = false;
+    for (const id of inner) {
+      const next = inAll((preds.get(id) ?? []).map((p) => dom.get(p) ?? new Set<string>()));
+      next.add(id);
+      if (dom.get(id)?.size === next.size) continue;
+      dom.set(id, next);
+      changed = true;
+    }
+  }
+  return dom;
+}
+
+const mustStay = (n: ProofDagNode): boolean =>
+  n.critical || n.kind === "invariant" || n.kind === "root_target" || n.deps.length === 0;
+
 function computeDominatorCutset(
   skeleton: readonly ProofDagNode[],
   rootSet: ReadonlySet<string>,
 ): readonly string[] {
-  const allIds = skeleton.map((n) => n.id);
-  const preds = new Map<string, string[]>();
-  for (const id of allIds) preds.set(id, []);
-  for (const n of skeleton) {
-    for (const d of n.deps) preds.get(d)?.push(n.id);
-  }
-  const dom = new Map<string, Set<string>>();
-  for (const id of allIds) dom.set(id, rootSet.has(id) ? new Set([id]) : new Set(allIds));
-  let changed = true;
-  for (let guard = 0; changed && guard < allIds.length + 2; guard++) {
-    changed = false;
-    for (const id of allIds) {
-      if (rootSet.has(id)) continue;
-      const ps = preds.get(id) ?? [];
-      if (ps.length === 0) continue;
-      const inter = new Set<string>(dom.get(ps[0] ?? "") ?? []);
-      for (let i = 1; i < ps.length; i++) {
-        const pd = dom.get(ps[i] ?? "") ?? new Set<string>();
-        for (const x of [...inter]) if (!pd.has(x)) inter.delete(x);
-      }
-      inter.add(id);
-      const prev = dom.get(id);
-      if (!prev || prev.size !== inter.size) {
-        dom.set(id, inter);
-        changed = true;
-      }
-    }
-  }
-  const cutset = new Set<string>();
-  for (const n of skeleton) {
-    if (n.critical || n.kind === "invariant" || n.kind === "root_target" || n.deps.length === 0) {
-      for (const d of dom.get(n.id) ?? []) cutset.add(d);
-    }
-  }
-  return [...cutset];
+  const dom = dominators(skeleton, rootSet);
+  return [...new Set(skeleton.filter(mustStay).flatMap((n) => [...(dom.get(n.id) ?? [])]))];
 }
 
 function renderBlueprintMarkdown(

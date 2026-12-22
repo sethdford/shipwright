@@ -124,19 +124,26 @@ export function parseScoreFlags(
 const numbers = (v: string, flag: string): number[] | string =>
   NUMBERS.test(v) ? v.split(",").map(Number) : `${flag} must be PR numbers separated by commas`;
 
+/** The options that say which pull requests count, and how much. Null: it was one of them. */
+function labelOption(flag: string, v: string, f: TrainFlags): string | null {
+  if (flag === "--human-weight") {
+    const humanWeight = unit(v);
+    if (humanWeight === null) return "--human-weight must be between 0 and 1";
+    f.labels = { ...f.labels, humanWeight };
+    return null;
+  }
+  const list = numbers(v, flag);
+  if (typeof list === "string") return list;
+  const key = flag === "--agent" ? "agentNumbers" : "excludeNumbers";
+  f.labels = { ...f.labels, [key]: [...(f.labels[key] ?? []), ...list] };
+  return null;
+}
+
 function trainOption(flag: string, v: string, f: TrainFlags): string | null {
+  if (["--human-weight", "--agent", "--exclude"].includes(flag)) return labelOption(flag, v, f);
   if (flag === "--days") {
     if (!/^[1-9]\d{0,3}$/.test(v) || Number(v) > 3650) return "--days must be 1 to 3650";
     f.days = Number(v);
-  } else if (flag === "--human-weight") {
-    const w = unit(v);
-    if (w === null) return "--human-weight must be between 0 and 1";
-    f.labels = { ...f.labels, humanWeight: w };
-  } else if (flag === "--agent" || flag === "--exclude") {
-    const list = numbers(v, flag);
-    if (typeof list === "string") return list;
-    const key = flag === "--agent" ? "agentNumbers" : "excludeNumbers";
-    f.labels = { ...f.labels, [key]: [...(f.labels[key] ?? []), ...list] };
   } else if (flag === "--format") {
     const out = format(v);
     if (out !== "text" && out !== "json") return out;

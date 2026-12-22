@@ -23,12 +23,13 @@ import type { Durability } from "../../shared/kernel/durability";
 import { byCodeUnit } from "../../shared/kernel/order";
 import type { ProcessRunner } from "../../shared/kernel/ports";
 import { err, ok } from "../../shared/kernel/result";
+import type { RunEvent } from "../../shared/kernel/run-history";
 import { resolvePaths } from "../paths";
+import { RunHistoryReader } from "../state/run-history-reader";
 import { withStateLease } from "../state/state-lease";
 
 const FLEET_EVENTS_RUN_ID = "fleet-events";
 const FLEET_STATE_NAME = "fleet-state" + ".json";
-const DAEMON_STATE_NAME = "daemon-state" + ".json";
 const MACHINES_NAME = "machines" + ".json";
 const HEALTH_NAME = "machine-health" + ".json";
 const EVENTS_NAME = "events" + ".jsonl";
@@ -59,6 +60,7 @@ export class TmuxFleetPort implements FleetPort {
   private readonly home: string;
   private readonly shipwrightDir: string;
   private readonly eventsFile: string;
+  private readonly history: RunHistoryReader;
   private readonly childEnv: Readonly<Record<string, string>>;
 
   constructor(
@@ -67,11 +69,13 @@ export class TmuxFleetPort implements FleetPort {
     private readonly env: Readonly<Record<string, string | undefined>>,
     private readonly getCwd: () => string,
     private readonly repoRoot: string,
+    private readonly settleMs = 2_000,
   ) {
     this.home = resolvePaths(env).home;
     this.shipwrightDir = join(this.home, ".shipwright");
     this.eventsFile = env.EVENTS_FILE?.trim() || join(this.shipwrightDir, EVENTS_NAME);
     this.childEnv = toStringEnv(env);
+    this.history = RunHistoryReader.fromEnv(env);
   }
 
   private resolve(filePath: string): string {
@@ -86,8 +90,8 @@ export class TmuxFleetPort implements FleetPort {
     return join(this.shipwrightDir, FLEET_STATE_NAME);
   }
 
-  eventsFilePath(): string {
-    return this.eventsFile;
+  runEvents(): readonly RunEvent[] {
+    return this.history.events();
   }
 
   async hasTmux(): Promise<boolean> {
@@ -169,11 +173,15 @@ export class TmuxFleetPort implements FleetPort {
         "-d",
         "-s",
         sessionName,
-        `cd '${repoPath}' && '${swBin}' daemon start --config '${daemonConfigPath}'`,
+        ...["-c", repoPath, swBin, "daemon", "start", "--config", daemonConfigPath],
       ],
       env: this.childEnv,
       timeoutMs: 10_000,
     });
+  }
+
+  async settle(): Promise<void> {
+    await Bun.sleep(this.settleMs);
   }
 
   async tmuxStopSession(sessionName: string): Promise<void> {
@@ -198,28 +206,14 @@ export class TmuxFleetPort implements FleetPort {
   }
 
   readDaemonSnapshot(): FleetDaemonSnapshot {
-    const raw = this.readTextFile(join(this.shipwrightDir, DAEMON_STATE_NAME));
-    if (!raw) return { active: "-", queued: "-", done: "-", lastPoll: "-" };
-    try {
-      const obj = JSON.parse(raw) as Record<string, unknown>;
-      const fmtCount = (v: unknown) => {
-        if (Array.isArray(v)) return String(v.length);
-        if (v !== undefined && v !== null) return String(v);
-        return "0";
-      };
-      const lp =
-        typeof obj.last_poll === "string" && obj.last_poll.length >= 19
-          ? obj.last_poll.slice(11, 19)
-          : "-";
-      return {
-        active: fmtCount(obj.active_jobs),
-        queued: fmtCount(obj.queued),
-        done: fmtCount(obj.completed),
-        lastPoll: lp,
-      };
-    } catch {
-      return { active: "-", queued: "-", done: "-", lastPoll: "-" };
-    }
+    const { startedAt, lastPoll, active, ended } = this.history.daemon();
+    if (startedAt === null) return { active: "-", queued: "-", done: "-", lastPoll: "-" };
+    return {
+      active: String(active.length),
+      queued: String(this.history.queuedIssues().length),
+      done: String(ended.filter(({ event }) => event.result === "success").length),
+      lastPoll: lastPoll?.slice(11, 19) ?? "-",
+    };
   }
 
   readMachineSummary(): FleetMachineSummary | null {

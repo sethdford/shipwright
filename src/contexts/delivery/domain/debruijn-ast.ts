@@ -30,35 +30,33 @@ const TYPE_KEYWORDS = new Set(
   "number string boolean void unknown any never object symbol bigint".split(" "),
 );
 
+/** `: number` after a name in a declaration, or after the `)` of a function. */
+function isTypeAnnotation(prev: TsTok | undefined, toks: readonly TsTok[], i: number): boolean {
+  const [colon, type, after] = toks.slice(i, i + 3);
+  if (colon?.val !== ":" || type?.kind !== "id" || !TYPE_KEYWORDS.has(type.val)) return false;
+  return prev?.val === ")" || (prev?.kind === "id" && [",", ")", "="].includes(after?.val ?? ""));
+}
+
+/** How many tokens from `i` on say something about types only. */
+function typeTokensAt(prev: TsTok | undefined, toks: readonly TsTok[], i: number): number {
+  const t = toks[i];
+  if (t?.val === "export" || t?.val === ";") return 1;
+  if (t?.val === "as" && toks[i + 1]?.kind === "id") return 2;
+  if (!isTypeAnnotation(prev, toks, i)) return 0;
+  let end = i + 2;
+  while (toks[end]?.val === "[" && toks[end + 1]?.val === "]") end += 2;
+  return end - i;
+}
+
 function stripTypeAnnotations(toks: readonly TsTok[]): readonly TsTok[] {
   const out: TsTok[] = [];
   let i = 0;
   while (i < toks.length) {
     const t = toks[i];
     if (!t) break;
-    if (t.val === "export" || t.val === ";") {
-      i += 1;
-      continue;
-    }
-    if (t.val === "as" && toks[i + 1]?.kind === "id") {
-      i += 2;
-      continue;
-    }
-    if (t.val === ":" && toks[i + 1]?.kind === "id" && TYPE_KEYWORDS.has(toks[i + 1]?.val ?? "")) {
-      const prev = out[out.length - 1];
-      const nextAfter = toks[i + 2];
-      const isDeclOrReturn =
-        prev?.val === ")" ||
-        (prev?.kind === "id" &&
-          (nextAfter?.val === "," || nextAfter?.val === ")" || nextAfter?.val === "="));
-      if (isDeclOrReturn) {
-        i += 2;
-        while (toks[i]?.val === "[" && toks[i + 1]?.val === "]") i += 2;
-        continue;
-      }
-    }
-    out.push(t);
-    i += 1;
+    const skip = typeTokensAt(out.at(-1), toks, i);
+    if (skip === 0) out.push(t);
+    i += skip || 1;
   }
   return out;
 }
@@ -108,42 +106,47 @@ function unwrapRedundantParens(toks: readonly TsTok[]): readonly TsTok[] {
   return out;
 }
 
+const DECLARES = new Set(["const", "let", "var"]);
+const TAGS: Readonly<Record<string, string>> = { num: "NUM", str: "STR" };
+
+/** Gives each name the number of its first appearance. */
+class Scope {
+  private readonly names = new Map<string, string>();
+
+  bind(name: string): string {
+    const known = this.names.get(name) ?? `$${this.names.size}`;
+    this.names.set(name, known);
+    return known;
+  }
+
+  read(t: TsTok): string {
+    if (t.kind !== "id") return `${TAGS[t.kind] ?? "OP"}:${t.val}`;
+    return AST_KEYWORDS.has(t.val) ? `KW:${t.val}` : (this.names.get(t.val) ?? `ID:${t.val}`);
+  }
+}
+
 function alphaNormalize(toks: readonly TsTok[]): readonly string[] {
-  const scope = new Map<string, string>();
+  const scope = new Scope();
   const out: string[] = [];
-  const bind = (name: string): string => {
-    const prev = scope.get(name);
-    if (prev) return prev;
-    const idx = `$${scope.size}`;
-    scope.set(name, idx);
-    return idx;
-  };
   let i = 0;
   while (i < toks.length) {
     const t = toks[i];
     if (!t) break;
     const next = toks[i + 1];
     if (t.val === "function" && next?.kind === "id") {
-      out.push("FN");
+      const brace = toks.findIndex((x, at) => at >= i + 2 && x.val === "{");
+      const end = brace === -1 ? toks.length : brace;
+      const params = toks.slice(i + 2, end);
+      const names = params.filter((p) => p.kind === "id" && !AST_KEYWORDS.has(p.val));
+      out.push("FN", ...names.map((p) => scope.bind(p.val)));
+      i = Math.max(end, i + 2);
+    } else if (DECLARES.has(t.val) && next?.kind === "id") {
+      out.push("VAR", scope.bind(next.val));
       i += 2;
-      while (i < toks.length && toks[i]?.val !== "{") {
-        const pt = toks[i];
-        if (pt && pt.kind === "id" && !AST_KEYWORDS.has(pt.val)) out.push(bind(pt.val));
-        i += 1;
-      }
-      continue;
+    } else {
+      out.push(scope.read(t));
+      i += 1;
     }
-    if ((t.val === "const" || t.val === "let" || t.val === "var") && next?.kind === "id") {
-      out.push("VAR", bind(next.val));
-      i += 2;
-      continue;
-    }
-    if (t.kind === "id") {
-      out.push(AST_KEYWORDS.has(t.val) ? `KW:${t.val}` : (scope.get(t.val) ?? `ID:${t.val}`));
-    } else if (t.kind === "num") out.push(`NUM:${t.val}`);
-    else if (t.kind === "str") out.push(`STR:${t.val}`);
-    else out.push(`OP:${t.val}`);
-    i += 1;
   }
   return out;
 }

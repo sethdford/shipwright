@@ -3,6 +3,7 @@ import { err, ok, type Result } from "../../../shared/kernel/result";
 import type { AcceptanceGateResult } from "../acceptance-ports";
 import type { PipelineState } from "../domain/pipeline-types";
 import type { StageFailure, StageUsage } from "../domain/stage-usage";
+import { recordUsage } from "./metered-agent";
 import type { StageContext } from "./pipeline-stage-intake";
 
 /** What the build needs to know about the locked acceptance tests (ADR-0015). */
@@ -57,6 +58,8 @@ export async function prepareAcceptance(
   if (!res.ok) return notLocked(ctx, `acceptance tests could not run: ${res.error.message}`, {});
   const { status, detail, brief, tests, log, ...usage } = res.value;
   emitLog(ctx, log);
+  // The test writer is a separate program, so its cost does not pass through `meteredAgent`.
+  await recordUsage(ctx.ports.costs, ctx.opts.model, state.issueNumber, usage);
   if (status === "locked") return ok({ brief, tests, usage });
   if (status === "not_testable") return ok({ ...NOTHING_LOCKED, usage });
   const why = `no acceptance test could be proven red for the right reason\n${detail}`.trim();

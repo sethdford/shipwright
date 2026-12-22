@@ -1,3 +1,4 @@
+import { lookUp } from "../../../shared/kernel/flags";
 import { trimChars } from "../../../shared/kernel/text";
 
 /** Pure domain logic for `shipwright fix` (bulk fix across multiple repos). */
@@ -95,6 +96,12 @@ const defaultFixStrings = (): Record<FixFlagKey, string> => ({
   branchPrefix: "fix/",
 });
 
+/** How many repositories at a time. Anything but a positive number means three. */
+function parallelOf(raw: string | undefined): number {
+  const n = Math.floor(Number(raw ?? 3));
+  return Number.isFinite(n) && n > 0 ? n : 3;
+}
+
 export function parseFixArgs(args: readonly string[]): FixCommand {
   const str = defaultFixStrings();
   let goal = "";
@@ -104,15 +111,14 @@ export function parseFixArgs(args: readonly string[]): FixCommand {
 
   for (let i = 0; i < args.length; i++) {
     const a = args[i] ?? "";
+    const key = lookUp(VALUE_FLAGS, a);
     if (a === "--status") return { kind: "status" };
-    if (a === "help" || a === "--help" || a === "-h") return { kind: "help" };
+    if (["help", "--help", "-h"].includes(a)) return { kind: "help" };
     if (a === "--repos") repos.push(...(args[++i] ?? "").split(",").filter(Boolean));
-    else if (a === "--max-parallel") {
-      const n = Number(args[++i] ?? "3");
-      maxParallel = Number.isFinite(n) && n > 0 ? Math.floor(n) : 3;
-    } else if (a === "--dry-run") dryRun = true;
-    else if (VALUE_FLAGS[a]) str[VALUE_FLAGS[a]] = args[++i] ?? "";
-    else if (!goal && !a.startsWith("--")) goal = a;
+    else if (a === "--max-parallel") maxParallel = parallelOf(args[++i]);
+    else if (a === "--dry-run") dryRun = true;
+    else if (key) str[key] = args[++i] ?? "";
+    else if (!a.startsWith("--")) goal ||= a;
   }
   return {
     kind: "run",

@@ -12,7 +12,7 @@ description: Known issues and solutions for common Shipwright problems.
 | Agents fall back to in-process mode | tmux not detected | Run inside a real tmux session (`echo $TMUX` should show a path) |
 | Context window overflow | Too many tasks per agent | Keep tasks focused (5-6 per agent) |
 | Panes don't show agent names | Pane titles not set | Use `shipwright session` which sets titles automatically |
-| White/bright pane backgrounds | New panes not inheriting theme | Run `shipwright init` or `shipwright upgrade --apply` |
+| White/bright pane backgrounds | New panes not inheriting theme | Run `shipwright init` |
 
 ## tmux `send-keys` Race Condition
 

@@ -11,6 +11,7 @@ import {
   selectCrossFamilyReviewer,
   selectModelForStage,
 } from "../../contexts/intelligence";
+import { asksForHelp } from "../asks-for-help";
 import type { Command, CommandContext } from "../command";
 
 const STAGES = new Set<PipelineStage>(["triage", "plan", "build", "test", "review", "redteam"]);
@@ -54,6 +55,7 @@ function renderCascadeOutput(
   plan: ReturnType<typeof planCertifiedCascade>,
   decision: ReturnType<typeof decideCascadeStep> | undefined,
   json: boolean,
+  { samples, escalationRate }: { readonly samples: number; readonly escalationRate: number },
 ): void {
   if (json) {
     ctx.io.out(`${JSON.stringify(decision ? { plan, decision } : { plan }, null, 2)}\n`);
@@ -62,11 +64,17 @@ function renderCascadeOutput(
   ctx.io.out(
     `CertifiedCascade (${plan.stage}/${plan.tier}): ${plan.fastCandidate.id} -> ${plan.frontierFallback.id}\n`,
   );
+  if (samples === 0) {
+    ctx.io.out(
+      "  Risk: not certified, no measured answers (give --cal-samples and --cal-failures)\n",
+    );
+  } else {
+    ctx.io.out(
+      `  Clopper-Pearson UCB: ${(plan.conformalUcb * 100).toFixed(2)}% (alpha=${(plan.alpha * 100).toFixed(1)}%, certified=${plan.certifiedRiskBounded})\n`,
+    );
+  }
   ctx.io.out(
-    `  Clopper-Pearson UCB: ${(plan.conformalUcb * 100).toFixed(2)}% (alpha=${(plan.alpha * 100).toFixed(1)}%, certified=${plan.certifiedRiskBounded})\n`,
-  );
-  ctx.io.out(
-    `  Economics: ${plan.economics.costSavingsFactor}x cost cut, ${plan.economics.latencySpeedupFactor}x latency speedup\n`,
+    `  Economics: ${plan.economics.costSavingsFactor}x cost cut, ${plan.economics.latencySpeedupFactor}x latency speedup, if ${(escalationRate * 100).toFixed(1)}% of the answers go on to ${plan.frontierFallback.id}\n`,
   );
   if (decision) ctx.io.out(`  Decision: ${decision.action} -> ${decision.selectedModel}\n`);
 }
@@ -78,20 +86,15 @@ function runCascadeSubcommand(
   tier: ComplexityTier,
   providers: readonly ModelProvider[],
 ): number {
-  const calFailures = numFlag(args, "--cal-failures", 0);
-  const calSamples = numFlag(args, "--cal-samples", 300);
-  const alpha = numFlag(args, "--alpha", 0.05);
-  const delta = numFlag(args, "--delta", 0.01);
+  const risk = {
+    calFailures: numFlag(args, "--cal-failures", 0),
+    calSamples: numFlag(args, "--cal-samples", 0),
+    alpha: numFlag(args, "--alpha", 0.05),
+    delta: numFlag(args, "--delta", 0.01),
+  };
   const escalationRate = numFlag(args, "--escalation-rate", 0.2233);
-  const plan = planCertifiedCascade(stage, tier, providers, {
-    calFailures,
-    calSamples,
-    alpha,
-    delta,
-    escalationRate,
-  });
+  const plan = planCertifiedCascade(stage, tier, providers, { ...risk, escalationRate });
   const verifierRaw = flagVal(args, "--verifier-passed");
-  const verifierKind = (flagVal(args, "--verifier") ?? "z3") as CascadeVerifierKind;
   const decision =
     verifierRaw !== undefined
       ? decideCascadeStep({
@@ -100,14 +103,14 @@ function runCascadeSubcommand(
           fastModel: plan.fastCandidate.id,
           frontierModel: plan.frontierFallback.id,
           verifierPassed: verifierRaw === "true" || verifierRaw === "1",
-          verifierKind,
-          calFailures,
-          calSamples,
-          alpha,
-          delta,
+          verifierKind: (flagVal(args, "--verifier") ?? "z3") as CascadeVerifierKind,
+          ...risk,
         })
       : undefined;
-  renderCascadeOutput(ctx, plan, decision, args.includes("--json"));
+  renderCascadeOutput(ctx, plan, decision, args.includes("--json"), {
+    samples: risk.calSamples,
+    escalationRate,
+  });
   return 0;
 }
 
@@ -132,6 +135,10 @@ export const modelRouteCommand: Command = {
   ],
   subcommands: ["plan", "catalog", "cascade", "evolve"],
   async run(args, ctx) {
+    if (asksForHelp(args)) {
+      ctx.io.out(`Usage: ${this.usage}`);
+      return 0;
+    }
     const json = args.includes("--json");
     const sub = args.find((a) => !a.startsWith("-")) ?? "plan";
     if (sub === "catalog") return renderCatalog(ctx, json);

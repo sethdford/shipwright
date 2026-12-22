@@ -1,16 +1,25 @@
-import { existsSync, mkdirSync, readFileSync } from "node:fs";
-import { join } from "node:path";
+import { closeSync, existsSync, mkdirSync, openSync, readFileSync, writeSync } from "node:fs";
+import { dirname, join } from "node:path";
 import { parsePipelineStateMarkdown } from "../../contexts/delivery";
 import type {
   DaemonWorkerPort,
   JobPollResult,
   SpawnedJob,
   SpawnPipelineSpec,
+  WaitingRun,
 } from "../../contexts/orchestration";
 import type { AdapterError, ProcessRunner } from "../../shared/kernel/ports";
 import { err, ok, type Result } from "../../shared/kernel/result";
 import { fetchBase, newestBase } from "../git/base-branch";
 import { runOrFail } from "../process/run-or-fail";
+
+const ATTEMPT_MARK = "\n══ Shipwright daemon, attempt ";
+
+/** The part of an issue's log that its latest attempt wrote. */
+const lastAttempt = (log: string): string => {
+  const at = log.lastIndexOf(ATTEMPT_MARK);
+  return at < 0 ? log : log.slice(log.indexOf("\n", at + 1) + 1);
+};
 
 interface RunningHandle {
   readonly proc: ReturnType<typeof Bun.spawn>;
@@ -61,6 +70,12 @@ export class ProcessDaemonWorker implements DaemonWorkerPort {
     private readonly env: Readonly<Record<string, string | undefined>>,
   ) {}
 
+  async waitingRun(issue: number): Promise<WaitingRun | null> {
+    const { worktree } = this.placeOf(issue);
+    const stage = waitingStage(worktree);
+    return stage ? { stage, worktree } : null;
+  }
+
   /** Nobody pulls on a daemon's machine: without this fetch every issue starts from old code. */
   private async upToDateBase(baseBranch: string): Promise<string> {
     const git = (args: readonly string[]) =>
@@ -69,13 +84,16 @@ export class ProcessDaemonWorker implements DaemonWorkerPort {
     return (await newestBase(git, baseBranch)) ?? baseBranch;
   }
 
+  private placeOf(issue: number) {
+    const worktree = join(this.stateDir, "worktrees", `daemon-issue-${issue}`);
+    return { worktree, branch: `daemon/issue-${issue}` };
+  }
+
   private async ensureWorktree(
     spec: SpawnPipelineSpec,
   ): Promise<Result<{ readonly worktree: string; readonly branch: string }, AdapterError>> {
-    const worktreeRoot = join(this.stateDir, "worktrees");
-    const worktree = join(worktreeRoot, `daemon-issue-${spec.issue}`);
-    const branch = `daemon/issue-${spec.issue}`;
-    mkdirSync(worktreeRoot, { recursive: true });
+    const { worktree, branch } = this.placeOf(spec.issue);
+    mkdirSync(dirname(worktree), { recursive: true });
     // Queued again instead of approved: start over, not on top of the run that was waiting.
     if (waitingStage(worktree)) await this.cleanupWorktree(worktree, branch);
     if (!existsSync(worktree)) {
@@ -98,13 +116,17 @@ export class ProcessDaemonWorker implements DaemonWorkerPort {
     const logDir = join(this.stateDir, "logs");
     mkdirSync(logDir, { recursive: true });
     const logPath = join(logDir, `issue-${spec.issue}.log`);
-    const logFile = Bun.file(logPath);
+    // Appended, so a retry keeps the log of the attempt it repeats. One handle for both streams:
+    // opened twice, stdout and stderr write over each other.
+    const log = openSync(logPath, "a");
+    writeSync(log, `${ATTEMPT_MARK}${spec.retryAttempt + 1}, ${new Date().toISOString()}\n`);
     const proc = Bun.spawn(buildPipelineArgv(this.scriptDir, spec), {
       cwd: wt.value.worktree,
       env: { ...this.env, SHIPWRIGHT_STATE_DIR: this.stateDir },
-      stdout: logFile,
-      stderr: logFile,
+      stdout: log,
+      stderr: log,
     });
+    closeSync(log);
     const handle: RunningHandle = { proc, logPath, exited: false, exitCode: 0, stopping: false };
     void proc.exited.then((code) => {
       handle.exited = true;
@@ -129,7 +151,7 @@ export class ProcessDaemonWorker implements DaemonWorkerPort {
     if (!handle.exited) return { state: "running" };
     this.handles.delete(job.issue);
     const tail = existsSync(handle.logPath)
-      ? readFileSync(handle.logPath, "utf8").split("\n").slice(-50).join("\n")
+      ? lastAttempt(readFileSync(handle.logPath, "utf8")).split("\n").slice(-50).join("\n")
       : "";
     const waitingAt = waitingStage(job.worktree);
     return {
@@ -144,6 +166,11 @@ export class ProcessDaemonWorker implements DaemonWorkerPort {
     // The first signal lets the pipeline stop its own children; a second call means it hangs.
     handle.proc.kill(handle.stopping ? "SIGKILL" : "SIGTERM");
     handle.stopping = true;
+  }
+
+  async cleanupIssue(issue: number): Promise<void> {
+    const { worktree, branch } = this.placeOf(issue);
+    if (existsSync(worktree)) await this.cleanupWorktree(worktree, branch);
   }
 
   async cleanupWorktree(worktree: string, branch: string): Promise<void> {

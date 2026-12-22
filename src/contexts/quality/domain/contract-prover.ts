@@ -73,6 +73,9 @@ function rangeExpr(sym: string, min: number | undefined, max: number | undefined
   return parts.length === 1 ? (parts[0] ?? "true") : `(and ${parts.join(" ")})`;
 }
 
+const missingFrom = (some: readonly string[], all: readonly string[]): readonly string[] =>
+  some.filter((value) => !all.includes(value));
+
 function checkEnums(
   opName: string,
   dir: "request" | "response",
@@ -80,27 +83,20 @@ function checkEnums(
   hf: ContractField,
   violations: string[],
 ): void {
-  if (dir === "request") {
-    if (bf.enumValues && hf.enumValues) {
-      const hSet = new Set(hf.enumValues);
-      for (const val of bf.enumValues) {
-        if (!hSet.has(val))
-          violations.push(`${opName} request.${bf.name}: enum value '${val}' removed.`);
-      }
-    } else if (!bf.enumValues && hf.enumValues) {
-      violations.push(`${opName} request.${bf.name}: tightened unbounded domain to enum.`);
-    }
-    return;
-  }
-  if (bf.enumValues && hf.enumValues) {
-    const bSet = new Set(bf.enumValues);
-    for (const val of hf.enumValues) {
-      if (!bSet.has(val)) {
-        violations.push(`${opName} response.${bf.name}: new enum value '${val}' breaks callers.`);
-      }
-    }
-  } else if (bf.enumValues && !hf.enumValues) {
-    violations.push(`${opName} response.${bf.name}: widened enum response to unbounded domain.`);
+  const field = `${opName} ${dir}.${bf.name}`;
+  const [before, after] = [bf.enumValues, hf.enumValues];
+  if (before && after) {
+    const gone = (value: string) => `${field}: enum value '${value}' removed.`;
+    const added = (value: string) => `${field}: new enum value '${value}' breaks callers.`;
+    violations.push(
+      ...(dir === "request"
+        ? missingFrom(before, after).map(gone)
+        : missingFrom(after, before).map(added)),
+    );
+  } else if (dir === "request" && after) {
+    violations.push(`${field}: tightened unbounded domain to enum.`);
+  } else if (dir === "response" && before) {
+    violations.push(`${field}: widened enum response to unbounded domain.`);
   }
 }
 

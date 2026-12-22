@@ -110,30 +110,26 @@ function summarizeVariants(
   );
 }
 
+/** Passing counts most, then the caught mutants; what a run cost is taken off. */
+const runScore = (s: HarnessRunSample): number =>
+  (s.passed ? 100 : 0) + (s.mutationKillPct ?? 0) - (s.costUsd ?? 0);
+
 function evaluatePairedPromotion(
   samples: readonly HarnessRunSample[],
   baseline: string,
   candidate: string,
   alpha: number,
 ): SignTestVerdict {
-  const baseByRun = new Map<string, HarnessRunSample>();
-  const candByRun = new Map<string, HarnessRunSample>();
-  for (const s of samples) {
-    if (s.variant === baseline) baseByRun.set(s.runId, s);
-    if (s.variant === candidate) candByRun.set(s.runId, s);
-  }
-  let wins = 0;
-  let losses = 0;
-  let ties = 0;
-  for (const [runId, base] of baseByRun) {
-    const cand = candByRun.get(runId);
-    if (!cand) continue;
-    const bScore = (base.passed ? 100 : 0) + (base.mutationKillPct ?? 0) - (base.costUsd ?? 0);
-    const cScore = (cand.passed ? 100 : 0) + (cand.mutationKillPct ?? 0) - (cand.costUsd ?? 0);
-    if (cScore > bScore + 0.01) wins += 1;
-    else if (bScore > cScore + 0.01) losses += 1;
-    else ties += 1;
-  }
+  const scoresOf = (variant: string) =>
+    new Map(samples.filter((s) => s.variant === variant).map((s) => [s.runId, runScore(s)]));
+  const candidateScores = scoresOf(candidate);
+  const gains = [...scoresOf(baseline)].flatMap(([runId, score]) => {
+    const other = candidateScores.get(runId);
+    return other === undefined ? [] : [other - score];
+  });
+  const wins = gains.filter((gain) => gain > 0.01).length;
+  const losses = gains.filter((gain) => gain < -0.01).length;
+  const ties = gains.length - wins - losses;
   return exactPairedSignTest(wins, losses, ties, candidate, baseline, alpha);
 }
 

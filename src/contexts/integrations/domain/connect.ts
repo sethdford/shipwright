@@ -239,52 +239,15 @@ export function parseInviteVerifyResponse(raw: string): InviteVerifyResponse | n
   }
 }
 
-export function parseDaemonState(raw: string | null): {
-  readonly activeJobs: readonly ActiveJobSummary[];
-  readonly queued: readonly unknown[];
-} {
-  if (!raw?.trim()) return { activeJobs: [], queued: [] };
-  try {
-    const obj = JSON.parse(raw) as { active_jobs?: unknown[]; queued?: unknown[] };
-    const jobs = Array.isArray(obj.active_jobs)
-      ? obj.active_jobs.map((j) => {
-          const rec = (j && typeof j === "object" ? j : {}) as Record<string, unknown>;
-          return {
-            issue: rec.issue ?? null,
-            title: typeof rec.title === "string" ? rec.title : "",
-            stage: typeof rec.stage === "string" ? rec.stage : "",
-          };
-        })
-      : [];
-    const queued = Array.isArray(obj.queued) ? obj.queued : [];
-    return { activeJobs: jobs, queued };
-  } catch {
-    return { activeJobs: [], queued: [] };
-  }
-}
-
+/** The events after `lastTs`; the first time only the last ones, not the whole history. */
 export function selectNewEvents(
-  jsonlContent: string | null,
+  history: readonly ConnectEvent[],
   lastTs: string | null,
 ): { readonly events: readonly ConnectEvent[]; readonly latestTs: string | null } {
-  if (!jsonlContent?.trim()) return { events: [], latestTs: lastTs };
-  const parsed: ConnectEvent[] = [];
-  for (const line of jsonlContent.split("\n")) {
-    const trimmed = line.trim();
-    if (!trimmed) continue;
-    try {
-      const obj = JSON.parse(trimmed) as ConnectEvent;
-      if (obj && typeof obj === "object") parsed.push(obj);
-    } catch {
-      // skip malformed line
-    }
-  }
-  const selected = !lastTs
-    ? parsed.slice(-20)
-    : parsed.filter((ev) => typeof ev.ts === "string" && ev.ts > lastTs);
-  const last = selected.at(-1);
-  const latestTs = typeof last?.ts === "string" && last.ts ? last.ts : lastTs;
-  return { events: selected, latestTs };
+  const events = lastTs
+    ? history.filter((ev) => ev.ts !== undefined && ev.ts > lastTs)
+    : history.slice(-20);
+  return { events, latestTs: events.at(-1)?.ts || lastTs };
 }
 
 export function nextBackoffSeconds(current: number, max = 30): number {

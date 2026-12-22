@@ -21,6 +21,8 @@ import { err, ok } from "../../shared/kernel/result";
 import { resolvePaths } from "../paths";
 import { withStateLease } from "../state/state-lease";
 
+/** A whole pipeline, with its builds and reviews: the same limit as for one that the daemon starts. */
+const PIPELINE_LIMIT_MS = 6 * 60 * 60_000;
 const FIX_EVENTS_RUN_ID = "fix-events";
 const EVENTS_FILE_NAME = "events" + ".jsonl";
 
@@ -124,7 +126,8 @@ export class FsFixPort implements FixPort {
     return [bin, "pipeline"];
   }
 
-  private async prepareFixBranch(repoPath: string, branchName: string): Promise<void> {
+  /** Puts the repository on a new branch. Returns why that did not work, or null. */
+  private async prepareFixBranch(repoPath: string, branchName: string): Promise<string | null> {
     const refRes = await this.runner.run({
       argv: ["git", "symbolic-ref", "refs/remotes/origin/HEAD"],
       cwd: repoPath,
@@ -135,20 +138,18 @@ export class FsFixPort implements FixPort {
       refRes.exitCode === 0 && refRes.stdout.trim()
         ? refRes.stdout.trim().replace(/^refs\/remotes\/origin\//, "")
         : "main";
-    const co1 = await this.runner.run({
-      argv: ["git", "checkout", "-b", branchName, `origin/${base}`],
-      cwd: repoPath,
-      env: this.childEnv,
-      timeoutMs: 10_000,
-    });
-    if (co1.exitCode !== 0) {
-      await this.runner.run({
-        argv: ["git", "checkout", "-b", branchName, base],
+    let why = "";
+    for (const from of [`origin/${base}`, base]) {
+      const made = await this.runner.run({
+        argv: ["git", "checkout", "-b", branchName, from],
         cwd: repoPath,
         env: this.childEnv,
         timeoutMs: 10_000,
       });
+      if (made.exitCode === 0) return null;
+      why = made.stderr.trim();
     }
+    return `Cannot create the branch ${branchName}: ${why}`;
   }
 
   async runRepoPipeline(
@@ -157,7 +158,9 @@ export class FsFixPort implements FixPort {
     opts: FixRunOptions,
   ): Promise<RepoPipelineOutcome> {
     const started = Date.now();
-    await this.prepareFixBranch(repoPath, branchName);
+    // Without a branch of its own the work would land on whatever is checked out.
+    const problem = await this.prepareFixBranch(repoPath, branchName);
+    if (problem) return { ok: false, logOutput: problem, durationSecs: 0 };
     const argv = [
       ...this.resolvePipelineArgv(),
       "start",
@@ -175,7 +178,7 @@ export class FsFixPort implements FixPort {
       argv,
       cwd: repoPath,
       env: this.childEnv,
-      timeoutMs: 600_000,
+      timeoutMs: PIPELINE_LIMIT_MS,
     });
     const logOutput = [pipeRes.stdout, pipeRes.stderr].filter(Boolean).join("\n");
     const durationSecs = Math.max(0, Math.floor((Date.now() - started) / 1000));

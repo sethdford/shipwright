@@ -99,6 +99,10 @@ async function handleSign(
   }
   const receipt = await loadJson<ProofReceipt>(action.receiptPath, "receipt", port, io);
   if (!receipt) return 1;
+  if (!receipt.commitSha || typeof receipt.verification?.testsPassed !== "boolean") {
+    io.err(`✗ Not a ProofReceipt, so nothing was signed: ${action.receiptPath}`);
+    return 1;
+  }
   const payload = encodePayloadBase64(buildStatement(receipt, port));
   if (action.sigstore) return handleSigstoreSign(action, payload, receipt.commitSha, port, io);
   const sig = await port.signPayload(payload, action.keyId);

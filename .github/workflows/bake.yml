@@ -1,0 +1,53 @@
+name: Night bake
+
+# The factory run for two hours: 200 issues, a scripted model, a stand-in for GitHub on the runner,
+# and trouble on purpose (agents that break, cheat or leak a token, outages, killed daemons). No
+# secret and no cost. A red run prints its seed, and `bun run bake --seed N` runs the same again.
+on:
+  schedule:
+    - cron: "0 3 * * *"
+  workflow_dispatch:
+    inputs:
+      issues:
+        description: "How many issues"
+        default: "200"
+      minutes:
+        description: "At most this many minutes (the job ends after 350)"
+        default: "110"
+      seed:
+        description: "The seed of a run to repeat (empty: a new one each day)"
+        default: ""
+
+concurrency:
+  group: bake
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  bake:
+    runs-on: ubuntu-latest
+    timeout-minutes: 350
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+
+      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
+        with:
+          bun-version: 1.2.19
+
+      - name: Install packages
+        run: bun install --frozen-lockfile --ignore-scripts
+
+      - name: Install Claude Code CLI
+        run: npm install -g @anthropic-ai/claude-code@2.1.301
+
+      - name: Install agent sandbox
+        run: scripts/ci/agent-sandbox-setup.sh
+
+      - name: Bake
+        env:
+          ISSUES: ${{ inputs.issues || '200' }}
+          MINUTES: ${{ inputs.minutes || '110' }}
+          SEED: ${{ inputs.seed }}
+        run: bun run bake --issues "$ISSUES" --minutes "$MINUTES" ${SEED:+--seed "$SEED"}

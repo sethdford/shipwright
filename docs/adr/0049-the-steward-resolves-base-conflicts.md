@@ -31,6 +31,10 @@ pulls, each issue started from older code than the last, which makes such confli
 6. **Runs start from the current base.** The daemon fetches first. A local base that is behind `origin` is
    replaced by `origin`'s copy, also where a change is compared with its base. A local base with commits of
    its own is kept. A branch left by an earlier run gets the new commits of the base when they merge cleanly.
+   When they conflict, the build stage resolves that before it builds, the same way as the steward.
+7. **"Not known yet" is asked again.** After the base moved, GitHub needs a moment to work out whether a PR
+   can merge, and says `unknown` until then. The reader asks up to 6 times, 3 seconds apart, and then
+   answers "no conflict".
 
 `shipwright steward inspect` has no way to merge, so it answers `stop` for a conflicting PR that has nothing
 else to fix. Before, it answered `done`.
@@ -39,5 +43,6 @@ else to fix. Before, it answered `done`.
 
 - Two issues that change the same lines both end in a PR that can be merged.
 - A PR with a resolved conflict always waits for a person, like every PR that the steward changed.
+  The merge commit says that an agent resolved it, so a later run of the same branch waits too.
 - The daemon needs network access to `origin` for an up-to-date start. Without it, it uses what it has.
 - Two changes that merge cleanly but break each other are not found here: CI on the merged result does that.

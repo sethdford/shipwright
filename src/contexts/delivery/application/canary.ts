@@ -1,6 +1,7 @@
 /**
  * Shipwright v7.0 Pillar 6 — Progressive Canary Rollout Controller Use Case (F2).
  */
+import { readFlags } from "../../../shared/kernel/flags";
 import type { WorkspaceStore } from "../../../shared/kernel/ports";
 import {
   type CanaryDecision,
@@ -33,30 +34,32 @@ interface CanaryArgs {
   readonly json: boolean;
 }
 
+const NUMBERS = [
+  "--stage",
+  "--error-pct",
+  "--p99-ms",
+  "--samples",
+  "--max-error-pct",
+  "--max-p99-ms",
+  "--min-samples",
+];
+
 function parseCanaryArgs(args: readonly string[]): CanaryArgs {
-  const sub = args[0] ?? "help";
-  let stage = 1;
-  let errorPct = Number.NaN;
-  let p99Ms = Number.NaN;
-  let samples = 0;
-  let maxErrorPct = 1.0;
-  let maxP99Ms = 250;
-  let minSamples = 100;
-  let service = "api";
-  let json = false;
-  for (let i = 1; i < args.length; i++) {
-    const a = args[i] ?? "";
-    if (a === "--stage" && args[i + 1]) stage = Number(args[++i] ?? "1");
-    else if (a === "--error-pct" && args[i + 1]) errorPct = Number(args[++i]);
-    else if (a === "--p99-ms" && args[i + 1]) p99Ms = Number(args[++i]);
-    else if (a === "--samples" && args[i + 1]) samples = Number(args[++i]);
-    else if (a === "--max-error-pct" && args[i + 1]) maxErrorPct = Number(args[++i] ?? "1");
-    else if (a === "--max-p99-ms" && args[i + 1]) maxP99Ms = Number(args[++i] ?? "250");
-    else if (a === "--min-samples" && args[i + 1]) minSamples = Number(args[++i] ?? "100");
-    else if (a === "--service" && args[i + 1]) service = args[++i] ?? "api";
-    else if (a === "--json") json = true;
-  }
-  return { sub, stage, errorPct, p99Ms, samples, maxErrorPct, maxP99Ms, minSamples, service, json };
+  const [sub = "help", ...rest] = args;
+  const flags = readFlags(rest, [...NUMBERS, "--service"]);
+  const numberOf = (name: string, otherwise: number) => Number(flags.value(name) ?? otherwise);
+  return {
+    sub,
+    stage: numberOf("--stage", 1),
+    errorPct: numberOf("--error-pct", Number.NaN),
+    p99Ms: numberOf("--p99-ms", Number.NaN),
+    samples: numberOf("--samples", 0),
+    maxErrorPct: numberOf("--max-error-pct", 1),
+    maxP99Ms: numberOf("--max-p99-ms", 250),
+    minSamples: numberOf("--min-samples", 100),
+    service: flags.value("--service") ?? "api",
+    json: flags.has("--json"),
+  };
 }
 
 function renderCanary(d: CanaryDecision): string {

@@ -25,7 +25,7 @@ describe("runPipelineCommand (durable)", () => {
     expect(res.ok && res.value.status === "complete" && res.value.exitCode === 0).toBe(true);
     expect(env.getHandoffApplied()).toBe(1);
     expect(env.prCreated).toHaveLength(1);
-    expect(env.recordedCosts).toHaveLength(1);
+    expect(env.recordedCosts).toHaveLength(env.getAgentCalls());
     expect(env.artifacts.get("/repo/.claude/pipeline-state.md")).toContain("status: idle");
   });
 
@@ -196,7 +196,7 @@ describe("runPipelineCommand (durable)", () => {
       () => {},
     );
     expect(r2.ok && r2.value.status === "failed" && r2.value.exitCode === 1).toBe(true);
-    expect(failed.recordedCosts).toHaveLength(1);
+    expect(failed.recordedCosts).toHaveLength(failed.getAgentCalls());
   });
 
   test("review fails closed on an empty report or one without a VERDICT line", async () => {

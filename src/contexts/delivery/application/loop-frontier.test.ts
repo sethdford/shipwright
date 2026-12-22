@@ -77,6 +77,7 @@ function makeFrontierHarness(opts: {
       list: async () => ok([]),
     },
     files: { readText: async () => ok("") },
+    costs: { record: async () => {} },
     budget: {
       checkDailyBudget: async () => ok({ exhausted: false, spentUsd: 1.0, limitUsd: 25.0 }),
     },

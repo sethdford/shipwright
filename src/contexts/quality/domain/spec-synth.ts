@@ -165,16 +165,6 @@ export function synthesizeSpecsForSource(
     const retOb = buildReturnContractObligation(fn);
     if (retOb) obligations.push(retOb);
   }
-  if (obligations.length === 0) {
-    obligations.push({
-      id: "synth-module-ast-valid",
-      name: `${sourcePath} parsed cleanly with 0 unguarded arithmetic obligations`,
-      category: "spec",
-      description:
-        "TypeScript AST parsed with zero unguarded division or numeric contract violations",
-      smtLib2: "(declare-const ok Bool)\n(assert (and ok (not ok)))\n(check-sat)",
-    });
-  }
   return { sourcePath, functions, obligations, rattleStub: buildRattleStub(functions, sourcePath) };
 }
 

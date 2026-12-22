@@ -11,7 +11,7 @@ Shipwright is self-hosted, verification-first, and fails closed. Vendor-hosted a
 | Area | Shipwright | Vendor-hosted agents (category) |
 | --- | --- | --- |
 | **v7.0 Zero-Human-Code-Review & `<250`-LOC PCC Kernel (ADR-0031)** | End-to-end Proof-Carrying Change pipeline: Markdown-to-Z3 `unsat`-core spec compiler (`shipwright spec`), 100% `REQ-NNN` SatisFix traceability & anti-satisficing diff scanner (`shipwright satisfix`), spec-first Review-by-Exception (`shipwright exception`), differential Shadow-Twin replay (`shipwright shadow`), `246`-LOC zero-dependency 8-gate PCC merge kernel proved bypass-free by Z3 `PCC-001` (`shipwright pcc`), and progressive canary SLO rollback compiling breaches into permanent `@smt-invariant`s (`shipwright canary`). Source: `src/contexts/planning/domain/spec-compiler.ts`, `src/contexts/quality/domain/satisfix.ts`, `src/contexts/governance/domain/review-by-exception.ts`, `src/contexts/delivery/domain/shadow-replay.ts`, `src/contexts/quality/domain/pcc-kernel.ts`, `src/contexts/delivery/domain/progressive-canary.ts`. | Still rely on human line-by-line PR review; no Z3 spec contradiction prover, SatisFix traceability gate, `<250`-LOC PCC kernel, or shadow-twin replay. |
-| **Machine-Level Verification (v13 to v15, ADR-0038 to ADR-0040)** | Standalone commands: independent Rust proof checking (`shipwright prove dual-kernel`), 59 Lean 4 theorems, 34 of them about the shipped safety rules (`prove lean`), bit-exact overflow proofs (`prove bitvec`), ELF64 binary audits (`prove binary`) and a `seccomp-bpf` sandbox for Linux (`guard sandbox`). They are not pipeline stages. Source: `native/`, `lean/`. | The vendor runs and secures its own sandbox, so you have less to set up. |
+| **Machine-Level Verification (v13 to v15, ADR-0038 to ADR-0040)** | Standalone commands: independent Rust proof checking (`shipwright prove dual-kernel`), 73 Lean 4 theorems, 48 of them about the shipped safety rules (`prove lean`), bit-exact overflow proofs (`prove bitvec`), ELF64 binary audits (`prove binary`) and a `seccomp-bpf` sandbox for Linux (`guard sandbox`). They are not pipeline stages. Source: `native/`, `lean/`. | The vendor runs and secures its own sandbox, so you have less to set up. |
 | **Hosting & Durability** | You run it. Embedded SQLite (`M1/M2`) or shared Postgres 16 (`M3`, with live Postgres dashboard reader & CI smoke job) with fenced `WorkQueue`, `RunJournal`, `Signals`, and `SideEffects` verified by a 100-seed / 4,200-op deterministic chaos simulator. Source: `src/adapters/durability/sqlite/`, `src/adapters/durability/postgres/`, `dashboard/services/postgres-durability-reader.ts`. | The vendor runs the agents on its infrastructure. **Stronger for vendor-hosted:** zero infrastructure setup. |
 | **v6.0 Formal Safeguards (ADR-0029 & ADR-0030)** | Pure TS AST + live Z3 spec synthesis with SpecGuard anti-vacuity & Spec-Lock, PatchGuard 10-CVE symbolic verifier, DecisionDiff silent-decision auditor, JADE-1 Claim DAG receipts, BFT-SpecGuard asymmetric deterministic veto, Kill-First BOED verification ladder, BH-FDR + automatic spec-gaming slashing, PatchGuard `μ > λ` queue stability, loopback HTTP chaos twins, Dim-Factory 30s briefs, and grounded 4-agent SAGE self-play. Source: `src/contexts/quality/domain/patch-guard.ts`, `src/contexts/delivery/domain/decision-diff.ts`, `src/contexts/governance/domain/bft-specguard.ts`, `src/contexts/learning/domain/fdr-calibration.ts`. | No live Z3 anti-vacuity/10-CVE symbolic verification, BFT deterministic veto, Claim DAG blast radius, or BH-FDR evolution gating. |
 | **Cryptographic Attestations & MicroVMs** | Every PR can carry a SLSA/in-toto v1 `ProofReceipt` signed with Ed25519 or keyless Sigstore/Fulcio OIDC + Rekor DSSE bundles, evaluated by a 3-tier auto-merge policy (`shipwright trust`) and runnable inside Firecracker, gVisor, or Kata MicroVM sandboxes. Source: `src/contexts/delivery/domain/proof-attestation.ts`, `src/adapters/delivery/sigstore-bundle.ts`, `src/adapters/agent/microvm-sandbox.ts`. | Rarely exposed as verifiable cryptographic build provenance. |
@@ -727,12 +727,14 @@ The daemon (`shipwright daemon`) runs in the background, polling GitHub for new 
 2. Each issue is scored by **intelligent triage** — with the intelligence layer enabled, Claude semantically analyzes each issue for complexity, risk, and optimal approach; without it, scoring uses 6 heuristic dimensions (priority, age, complexity, dependencies, type, memory)
 3. Issues are processed in triage-score order; **priority lane** issues bypass the queue
 4. The daemon **auto-selects a pipeline template** based on issue labels and triage score (when `auto_template` is enabled)
-5. A git worktree is created and a pipeline is spawned (`shipwright pipeline start --issue <id>`)
+5. The base branch is fetched from `origin`, a git worktree is created from it, and a pipeline is spawned (`shipwright pipeline start --issue <id>`)
 6. On failure, the daemon **auto-retries with escalation** (model/template upgrade)
-7. On success, labels are updated and the issue is commented with results
-8. The **self-optimization loop** periodically tunes parameters based on DORA metrics
-9. During quiet periods, **proactive patrol** scans the codebase for issues
-10. **Degradation detection** alerts when pipeline success rates decline
+7. A pipeline that runs longer than `health.hard_limit_s` (21600 seconds by default; `0` means no limit) is stopped and handled as a failure
+8. On success, labels are updated and the issue is commented with results
+9. When a stage needs your approval, the issue gets a comment with the two commands that go on, and the worktree is kept until then
+10. The **self-optimization loop** periodically tunes parameters based on DORA metrics
+11. During quiet periods, **proactive patrol** scans the codebase for issues
+12. **Degradation detection** alerts when pipeline success rates decline
 
 ## Quick Start
 
@@ -2457,6 +2459,8 @@ When a check fails, an agent edits the code and the same check then passes, Ship
 
 Later runs in the same repository get at most three lessons: short ones that match the task at the start, and detailed ones that match the error when a check fails. A lesson whose failure keeps coming back is no longer offered.
 
+A new run on an issue is also told how the last run on that issue failed: the stage, the end of its output and the last change that did not help.
+
 One run in five that a lesson matches goes without, so you can see whether lessons help:
 
 ```bash
@@ -2603,7 +2607,7 @@ intake gate ─► router ─► … plan (+ repo model) … ─► build (+ gov
 | **compound_quality**  | Diff-integrity audit, merge-risk score, and an optional factory evaluation gate                                                                                                                                              |
 | **audit**             | Additional checks such as secret scanning, file permissions, and coverage delta                                                                                                                                |
 | **pr**                | Prove the app runs (when it can be started), write the receipt, apply the v12 assurance gate, then open a GitHub PR with labels and reviewers                                                                         |
-| **steward**           | Watch the PR, fix failing CI checks, and answer review comments (see [PR steward](https://github.com/sethdford/shipwright/blob/main/docs/adr/0017-pr-steward.md)) |
+| **steward**           | Watch the PR, fix failing CI checks, answer review comments, and [resolve conflicts with the base branch](#when-the-base-branch-moves) (see [PR steward](https://github.com/sethdford/shipwright/blob/main/docs/adr/0017-pr-steward.md)) |
 | **merge**             | Squash-merge the green PR when the proved auto-merge rule allows it. Otherwise [wait for you](#when-a-merge-waits-for-you) |
 | **deploy**            | Deploy to staging or production (if configured)                                                                                                                                                                |
 | **validate**          | Runs `--test-cmd`, or the command the test stage used or detects. Fails when there is no command to run                                                                                                        |
@@ -2747,6 +2751,12 @@ shipwright pipeline abort
 `resume` switches to the pipeline's branch, keeps the stages that finished, and runs the first failed or interrupted stage again along with everything after it. If a deploy was interrupted, the deploy command runs again, so make it safe to repeat.
 
 A build that changes nothing fails when the branch has no changes against the base. It never opens an empty pull request.
+
+## When the base branch moves
+
+If another change is merged first and yours conflicts with it, the steward stage merges the base branch into yours. An agent resolves the files that both sides changed, and your tests run on the result. The pull request then waits for you to merge it.
+
+A binary file, or a file that one side deleted, is left to you: the stage fails with the file's name, and the branch stays as it was. A new run on the same branch first takes over the new commits of the base when they fit. See [ADR-0049](https://github.com/sethdford/shipwright/blob/main/docs/adr/0049-the-steward-resolves-base-conflicts.md).
 
 ## When a merge waits for you
 
@@ -3399,7 +3409,7 @@ Design: [ADR-0039](https://github.com/sethdford/shipwright/blob/main/docs/adr/00
 
 | Command | What it checks | Needs |
 | --- | --- | --- |
-| `shipwright prove lean` | 59 Lean 4 theorems, 34 of them about the safety rules that production calls, with no `sorry` and no custom axioms | Lean 4 |
+| `shipwright prove lean` | 73 Lean 4 theorems, 48 of them about the safety rules that production calls, with no `sorry` and no custom axioms | Lean 4 |
 | `shipwright prove bitvec` | Overflow, truncation and shift bugs in 32- and 64-bit arithmetic | Z3 |
 | `shipwright prove binary` | A compiled ELF64 binary: PIE, RELRO, no executable stack, no forbidden imports or raw system calls | Rust |
 | `shipwright prove tcb` | The Rust kernel, after a binary audit and inside the sandbox | Rust, Linux x86-64 |
@@ -3484,7 +3494,7 @@ Shipwright **v14.0 (`ADR-0039`)** and **v15.0 (`ADR-0040`)** drop formal verific
 <Aside type="caution" title="Before you rely on this">
 - These are commands you run yourself. The pipeline does not run them on your change.
 - They need Rust, Lean 4 and Z3, on Linux. If one is missing, the check fails. Since v15.0.1 they work from any folder.
-- 34 of the 59 Lean theorems are about the safety rules that production calls. They cover those rules only, not the rest of the TypeScript. The other 25 are about models written by hand.
+- 48 of the 73 Lean theorems are about the safety rules that production calls. They cover those rules only, not the rest of the TypeScript. The other 25 are about models written by hand.
 - `prove attest --verify` accepts a receipt only if a key you trust sealed it: this machine's own, or a public key you put in `~/.shipwright/trusted-keys/`. Receipts made before v17 have no seal and no longer verify.
 - With Rust 1.97, `prove tcb` can fail its binary audit, and `prove attest` and `shipwright demo` then fail too.
 </Aside>
@@ -3494,7 +3504,7 @@ Shipwright **v14.0 (`ADR-0039`)** and **v15.0 (`ADR-0040`)** drop formal verific
 | Layer | ADR / Release | Command / Surface | What It Proves & Enforces |
 | --- | --- | --- | --- |
 | **Lean 4.37.1 → Rust CIC Bridge** | `ADR-0040` (v15) | `shipwright prove dual-kernel --lean4-bridge` | Compiles `lean/ShipwrightKernel/CicExportable.lean` under real `lean --trust=0`, exports its compiled `Lean.Environment` AST via `ExportCic.lean` (`lean4export` v3.0), and independently re-checks all 9 declarations. They are test terms for the checker, not safety properties. Runs in zero-crate `native/dual-kernel-rs --cic-check`. |
-| **Lean 4 Machine-Checked TCB** | `ADR-0039` (v14) | `shipwright prove lean` | Proves 59 theorems with no `sorry` and no custom axioms: 34 about the shipped rules in `src/shared/kernel/verified-core.ts` (`CoreTheorems`, ADR-0046), and 25 about the models `FenceToken`, `IfcLattice`, `DroTailCvar`, and `LratSoundness` under `lean --trust=0` with `#eval`/`unsafe`/`extern` input guards. |
+| **Lean 4 Machine-Checked TCB** | `ADR-0039` (v14) | `shipwright prove lean` | Proves 73 theorems with no `sorry` and no custom axioms: 48 about the shipped rules in `src/shared/kernel/verified-core.ts` (`CoreTheorems`, ADR-0046), and 25 about the models `FenceToken`, `IfcLattice`, `DroTailCvar`, and `LratSoundness` under `lean --trust=0` with `#eval`/`unsafe`/`extern` input guards. |
 | **Bit-Exact `QF_BV` & 28-Step LRAT** | `ADR-0039` (v14) | `shipwright prove bitvec` | Live Z3 `QF_BV` proofs for `u32`/`i32`/`u64` overflow, underflow, truncation, and shift-width UB paired with an independently checked 27-bit (56-clause, 28-step) bit-blasted RUP LRAT certificate. |
 | **ELF64 & Hardware Intel CET** | `ADR-0039`/`0040` | `shipwright prove binary --require-cet` | Program-Header-authoritative ELF64 parser (`native/binary-verifier-rs`) enforcing PIE, Full RELRO, NX stack, strict W^X, zero `RPATH`/`RUNPATH`, 19 forbidden imports, trap opcode scan, hardware Intel CET (`PT_GNU_PROPERTY` `IBT`/`SHSTK`, `endbr64` count, ROP density), and deterministic SHA-256 Merkle root. |
 | **Hermetic `seccomp-bpf` Sandbox** | `ADR-0039`/`0040` | `shipwright guard sandbox --hermetic` | Applies POSIX `setrlimit` (`RLIMIT_CORE=0`, `NOFILE<=1024`, `FSIZE<=256MiB`) + unprivileged `unshare(CLONE_NEWUSER\|CLONE_NEWNET)` before locking `PR_SET_NO_NEW_PRIVS` + 46-instruction `seccomp-bpf` proved leak-free across 2^96 inputs by Z3 `QF_BV`. |
@@ -3793,8 +3803,10 @@ Boots a real loopback HTTP twin reproducing SaaS/webhook behavior, injects confi
 
 ```bash
 shipwright twin verify --demo --json
-shipwright twin chaos --demo --chaos-rate 1.0 --json
+shipwright twin chaos --demo --chaos-rate 0.25 --json
 ```
+
+`--chaos-rate` is the share of the requests to a route that get its fault. The replay repeats often enough for that share: at `0.25` it runs four times, and one of the four webhook calls is slow.
 
 ## 5. Dim-Factory Escalation & Structural Trust Hardening
 
@@ -4893,12 +4905,14 @@ Checks: tmux version, jq availability, overlay hooks, color configuration, orpha
 
 ### `shipwright upgrade`
 
-Check for and apply updates.
+Point the installed `shipwright` command at a checkout. Update the checkout itself with `git pull`.
 
 ```bash
-shipwright upgrade            # Check for updates
-shipwright upgrade --apply    # Pull latest and apply
+shipwright upgrade --repo-path ~/shipwright            # Compare, change nothing
+shipwright upgrade --repo-path ~/shipwright --apply    # Link the command to the checkout
 ```
+
+A `~/.tmux/tmux.conf` that you already have is never overwritten.
 
 ## Team Sessions
 
@@ -6739,6 +6753,17 @@ The full set of 16 stages, in order: intake, spec_generation, plan, design, buil
 | `enterprise` | 15             | all except spec_generation, spec_verification, steward |
 | `cost-aware` | 11             | plan, review, pr (deploy and validate disabled) |
 
+A stage's `config` can set these, and a flag on the command line wins:
+
+| Setting | Stages | Effect |
+| --- | --- | --- |
+| `model` | plan, design, build, review, steward | The model for that stage, unless an applied route chose one |
+| `max_iterations` | build, steward | Iterations of the build loop, or of each fix of an open PR |
+| `max_minutes` | build | Time limit of the build loop |
+| `max_rounds`, `wait_timeout_s`, `poll_interval_s` | steward | How often an open PR is fixed, how long it is watched, and how often it is checked |
+
+Other settings in the shipped templates, such as `coverage_min`, have no effect in the TypeScript pipeline yet.
+
 ### Fast (`fast`)
 
 Quick changes. Stages: intake, spec_generation, build, test, compound_quality, pr, steward. Plan, review, deploy, and validate are disabled. All enabled stages are auto.
@@ -6811,7 +6836,7 @@ URL: https://sethdford.github.io/shipwright/troubleshooting/
 | Agents fall back to in-process mode | tmux not detected | Run inside a real tmux session (`echo $TMUX` should show a path) |
 | Context window overflow | Too many tasks per agent | Keep tasks focused (5-6 per agent) |
 | Panes don't show agent names | Pane titles not set | Use `shipwright session` which sets titles automatically |
-| White/bright pane backgrounds | New panes not inheriting theme | Run `shipwright init` or `shipwright upgrade --apply` |
+| White/bright pane backgrounds | New panes not inheriting theme | Run `shipwright init` |
 
 ## tmux `send-keys` Race Condition
 
@@ -7114,7 +7139,7 @@ Also accepts: `--save`, `--json`, `--markdown`, `--md`
 
 ## `auth`
 
-Manage GitHub OAuth & multi-user authentication credentials
+Manage the GitHub accounts that Shipwright knows
 
 ```text
 shipwright auth <login|logout|status|users|switch|token|user|help> [args]
@@ -7278,7 +7303,7 @@ shipwright capabilities [--domain <context>] [--mcp] [--side-effects <class>] [-
 Generate release notes and recommend semantic version bumps
 
 ```text
-shipwright changelog <generate|preview|version|migrate|formats|help>
+shipwright changelog <generate|preview|version|migrate|formats|help> [--format markdown|json|github]
 ```
 
 ## `chaos`
@@ -7780,7 +7805,7 @@ Read-only GitHub repository context, CODEOWNERS and TTL cache
 Aliases: `gh-context`
 
 ```text
-shipwright github <detect-repo|context|contributors|codeowners|protection|security|dependabot|history|blame|actions|cache|help>
+shipwright github <detect-repo|context|contributors|codeowners|protection|security|dependabot|history|blame|actions|frequency|similar|cache|help> [<owner> <repo>] [<argument>]
 ```
 
 ## `github-app`
@@ -8346,7 +8371,7 @@ Export shareable static status dashboards, embeds, and revocable share links
 Aliases: `share`
 
 ```text
-shipwright public-dashboard <export|embed|list|revoke|cleanup|config|help> [args]
+shipwright public-dashboard <export|share|embed|list|revoke|cleanup|config|help> [args]
 ```
 
 ## `reaper`
@@ -8741,7 +8766,7 @@ shipwright strategic <status|outcomes|context|prompt|cooldown|parse|help>
 Stream, list, configure, and replay live agent terminal output
 
 ```text
-shipwright stream <start|stop|list|watch|replay|config|help> [args]
+shipwright stream <start|collect|stop|list|watch|replay|config|help> [args]
 ```
 
 ## `supply-chain`

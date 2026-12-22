@@ -48,7 +48,7 @@ async function handleCheck(
   io: ReviewRerunIO,
 ): Promise<number> {
   if (!prNumber) {
-    io.err("✗ Could not get head SHA for PR #");
+    io.err("✗ Usage: shipwright review-rerun check <pr_number>");
     return 1;
   }
   const headSha = await port.getPrHeadSha(prNumber);
@@ -74,6 +74,10 @@ async function handleWait(
   port: ReviewRerunPort,
   io: ReviewRerunIO,
 ): Promise<number> {
+  if (!headSha) {
+    io.err("✗ Usage: shipwright review-rerun wait <pr_number> <head_sha> [timeout_minutes]");
+    return 1;
+  }
   const timeoutMinutes = await port.readPolicyTimeoutMinutes(timeoutArg);
   const shortSha = headSha.slice(0, 7);
   const deadline = port.nowEpochSec() + timeoutMinutes * 60;

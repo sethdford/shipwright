@@ -64,6 +64,22 @@ function validateLiterals(lits: readonly number[]): string | null {
   return null;
 }
 
+/** The literals of a clause that are still open, or null when one of them is already true. */
+function openLiterals(
+  clause: readonly number[],
+  assignedTrue: ReadonlySet<number>,
+): ReadonlySet<number> | null {
+  if (clause.some((lit) => assignedTrue.has(lit))) return null;
+  return new Set(clause.filter((lit) => !assignedTrue.has(-lit)));
+}
+
+/** Assumes that the candidate is false. Null when that is impossible: it is a tautology. */
+function assumeFalse(literals: readonly number[]): Set<number> | null {
+  const assignedTrue = new Set<number>();
+  for (const lit of literals) assignedTrue.add(-lit);
+  return literals.some((lit) => assignedTrue.has(lit)) ? null : assignedTrue;
+}
+
 function checkRupStep(
   clauseDb: Map<number, readonly number[]>,
   candidateLiterals: readonly number[],
@@ -71,34 +87,19 @@ function checkRupStep(
 ): string | null {
   const litErr = validateLiterals(candidateLiterals);
   if (litErr) return litErr;
-  const assignedTrue = new Set<number>();
-  let tautology = false;
-  for (const lit of candidateLiterals) {
-    if (assignedTrue.has(lit)) tautology = true;
-    assignedTrue.add(-lit);
-  }
-  if (tautology) return null;
+  const assignedTrue = assumeFalse(candidateLiterals);
+  if (!assignedTrue) return null;
   for (const hintId of hints) {
     if (!Number.isSafeInteger(hintId) || hintId <= 0) return `Invalid hint clause id #${hintId}.`;
     const hintClause = clauseDb.get(hintId);
     if (!hintClause) return `Hint clause #${hintId} does not exist or was deleted.`;
-    let satisfied = false;
-    const unassigned = new Set<number>();
-    for (const lit of hintClause) {
-      if (assignedTrue.has(lit)) {
-        satisfied = true;
-        break;
-      }
-      if (!assignedTrue.has(-lit)) unassigned.add(lit);
+    const open = openLiterals(hintClause, assignedTrue);
+    if (!open) continue;
+    if (open.size === 0) return null;
+    if (open.size > 1) {
+      return `Hint clause #${hintId} is not unit (${open.size} unassigned literals).`;
     }
-    if (satisfied) continue;
-    if (unassigned.size === 0) return null;
-    if (unassigned.size === 1) {
-      const [sole] = unassigned;
-      if (sole !== undefined) assignedTrue.add(sole);
-      continue;
-    }
-    return `Hint clause #${hintId} is not unit (${unassigned.size} unassigned literals).`;
+    for (const sole of open) assignedTrue.add(sole);
   }
   return "Hint chain ended without deriving a conflict (not RUP).";
 }

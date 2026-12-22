@@ -102,6 +102,7 @@ export function buildLoopPorts(
     artifacts: new FsTextArtifactStore(),
     files: new NodeFileReader(),
     budget: new LedgerBudgetChecker(env, durability),
+    costs: new DurabilityCostRecorder(durability, env, () => new Date(), "loop"),
     ...buildOptionalLoopPorts(env, durability, runner),
     now: () => Date.now(),
     sleep,

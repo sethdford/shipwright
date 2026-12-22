@@ -1,13 +1,13 @@
-/** Filesystem + webhook adapter for `shipwright otel`. */
-import { existsSync, readFileSync } from "node:fs";
-import { join } from "node:path";
-import type { OtelEventRow, OtelStore } from "../../contexts/observability";
+/** Run history + webhook adapter for `shipwright otel`. */
+import type { OtelStore } from "../../contexts/observability";
 import type { ProcessRunner } from "../../shared/kernel/ports";
+import type { RunEvent } from "../../shared/kernel/run-history";
+import type { RunHistoryReader } from "../state/run-history-reader";
 
 export class FsOtelStore implements OtelStore {
   constructor(
     private readonly runner: ProcessRunner,
-    private readonly home: string,
+    private readonly history: RunHistoryReader,
     private readonly env?: Readonly<Record<string, string | undefined>>,
   ) {}
 
@@ -20,31 +20,12 @@ export class FsOtelStore implements OtelStore {
     return out;
   }
 
-  async readEvents(): Promise<readonly OtelEventRow[]> {
-    const path = join(this.home, ".shipwright", "events.jsonl");
-    if (!existsSync(path)) return [];
-    const out: OtelEventRow[] = [];
-    for (const line of readFileSync(path, "utf8").split("\n")) {
-      const s = line.trim();
-      if (!s) continue;
-      try {
-        out.push(JSON.parse(s) as OtelEventRow);
-      } catch {
-        // skip malformed line
-      }
-    }
-    return out;
+  async readEvents(): Promise<readonly RunEvent[]> {
+    return this.history.events();
   }
 
   async readQueueDepth(): Promise<number> {
-    const statePath = join(this.home, ".shipwright", "daemon-state.json");
-    if (!existsSync(statePath)) return 0;
-    try {
-      const parsed = JSON.parse(readFileSync(statePath, "utf8")) as { queued?: unknown[] };
-      return Array.isArray(parsed.queued) ? parsed.queued.length : 0;
-    } catch {
-      return 0;
-    }
+    return this.history.queuedIssues().length;
   }
 
   async postJson(

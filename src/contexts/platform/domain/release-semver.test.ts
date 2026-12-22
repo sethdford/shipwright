@@ -3,7 +3,7 @@ import {
   bumpVersion,
   compareVersions,
   getCommitType,
-  parseGitLogLines,
+  parseGitLog,
   parseVersion,
   recommendBump,
   renderChangelogMarkdown,
@@ -24,15 +24,23 @@ describe("release-semver domain", () => {
   test("classifies conventional commits, recommends bumps, and renders markdown", () => {
     expect(getCommitType("feat(auth): add login")).toBe("feat");
     expect(getCommitType("fix: handle null")).toBe("fix");
-    const commits = parseGitLogLines(
+    const row = (...fields: string[]) => `${fields.join("\u001f")}\u001e`;
+    const commits = parseGitLog(
       [
-        "abc1234|Author|a@b|2026-01-15|feat: add auth|",
-        "def5678|Author|a@b|2026-01-14|fix: bug|",
+        row("abc1234", "Ann", "2026-01-15", "feat: add auth", "A | table\nin the | body"),
+        row("def5678", "Bob", "2026-01-14", "fix: a|b", ""),
       ].join("\n"),
     );
+    expect(commits.map((c) => c.subject)).toEqual(["feat: add auth", "fix: a|b"]);
     expect(recommendBump(commits)).toBe("minor");
     const md = renderChangelogMarkdown("v1.0.0", "v1.1.0", commits);
     expect(md).toContain("### Features");
     expect(md).toContain("### Bug Fixes");
+    const breaking = [
+      row("a", "", "", "feat(api)!: drop v1", ""),
+      row("b", "", "", "fix: x", "BREAKING CHANGE: y"),
+    ];
+    for (const commit of breaking) expect(recommendBump(parseGitLog(commit))).toBe("major");
+    expect(parseGitLog("")).toEqual([]);
   });
 });

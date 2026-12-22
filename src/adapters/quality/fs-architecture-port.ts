@@ -14,19 +14,15 @@ const SOURCE_EXTS = new Set([".ts", ".js", ".py", ".go", ".rs", ".sh"]);
 const MANIFESTS = ["package.json", "Cargo.toml", "go.mod", "pyproject.toml"] as const;
 
 function collectSourceFiles(root: string, dir: string, depth: number, out: string[]): void {
-  if (depth > 3 || out.length >= 50 || !existsSync(dir)) return;
+  if (depth > 3 || !existsSync(dir)) return;
   try {
     for (const ent of readdirSync(dir, { withFileTypes: true })) {
+      if (out.length >= 50) return;
       if (ent.name === ".git" || ent.name === "node_modules") continue;
       const full = join(dir, ent.name);
-      if (ent.isDirectory()) {
-        collectSourceFiles(root, full, depth + 1, out);
-      } else if (ent.isFile()) {
-        const dot = ent.name.lastIndexOf(".");
-        if (dot >= 0 && SOURCE_EXTS.has(ent.name.slice(dot))) {
-          out.push(relative(root, full));
-          if (out.length >= 50) return;
-        }
+      if (ent.isDirectory()) collectSourceFiles(root, full, depth + 1, out);
+      else if (ent.isFile() && SOURCE_EXTS.has(/\.[^.]*$/.exec(ent.name)?.[0] ?? "")) {
+        out.push(relative(root, full));
       }
     }
   } catch {

@@ -156,6 +156,15 @@ export class GithubTwinStore {
     return updated;
   }
 
+  removeIssueLabel(num: number, label: string): TwinIssue | undefined {
+    const cur = this.issues.get(num);
+    if (!cur) return undefined;
+    const updated: TwinIssue = { ...cur, labels: cur.labels.filter((l) => l !== label) };
+    this.issues.set(num, updated);
+    this.record("issue.unlabel", { number: num, label });
+    return updated;
+  }
+
   commentOnIssue(num: number, input: AddCommentInput): TwinComment | undefined {
     const comment = buildComment(this.nextId++, input, this.login, this.nowIso());
     const issue = this.issues.get(num);
@@ -179,6 +188,13 @@ export class GithubTwinStore {
     this.branches.set(input.headRef, input.headSha);
     this.record("pull.create", { number: num, headRef: input.headRef, headSha: input.headSha });
     return pull;
+  }
+
+  setPullHead(num: number, headSha: string): void {
+    const cur = this.pulls.get(num);
+    if (!cur) return;
+    this.pulls.set(num, { ...cur, headSha });
+    this.setBranchHead(cur.headRef, headSha);
   }
 
   getPull(num: number): TwinPull | undefined {

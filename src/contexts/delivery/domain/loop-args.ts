@@ -46,6 +46,7 @@ function defaultOpts(env: Readonly<Record<string, string | undefined>>): Mutable
     minProgressLines: 5,
     sleepBetweenIterationsMs: Number.isFinite(sleepSec) && sleepSec >= 0 ? sleepSec * 1000 : 2000,
     lockedTests: (env.SW_TG_LOCKED_TESTS ?? "").split("\n").filter(Boolean),
+    costIssue: env.SW_COST_ISSUE?.trim() ?? "",
   };
 }
 
@@ -210,6 +211,38 @@ const NUMERIC_FLAGS = new Set([
   "--max-restarts",
 ]);
 
+/** Applies the flag at `i`; the answer is the index of the argument after it. */
+function applyFlag(
+  args: readonly string[],
+  i: number,
+  opts: MutableLoopOpts,
+): Result<number, string> {
+  const { flag, inline } = splitFlag(args[i] ?? "");
+  if (applyBooleanFlag(flag, opts)) return ok(i + 1);
+  const numeric = NUMERIC_FLAGS.has(flag);
+  if (!numeric && !STRING_FLAGS.has(flag)) return err(`Unknown option: ${flag}`);
+  const taken = takeValue(args, i, flag, inline);
+  if (!taken.ok) return taken;
+  const apply = numeric ? applyNumericFlag : applyStringFlag;
+  const applied = apply(flag, taken.value.value, opts);
+  return applied.ok ? ok(taken.value.next + 1) : applied;
+}
+
+function applyWord(args: readonly string[], i: number, opts: MutableLoopOpts) {
+  if (opts.goal || opts.goalFile) return err(`Unexpected argument: ${args[i]}`);
+  opts.goal = args[i] ?? "";
+  return ok(i + 1);
+}
+
+function finish(opts: MutableLoopOpts): Result<LoopParseResult, string> {
+  if (opts.maxIterationsExplicit && !opts.autoExtendExplicit) opts.autoExtend = false;
+  if (opts.agents > 1) opts.useWorktree = true;
+  if (!opts.resume && !opts.goal && !opts.goalFile) {
+    return err('Missing goal. Usage: shipwright loop "<goal>" [options]');
+  }
+  return ok({ kind: "run", options: opts });
+}
+
 /** Pure parser for `shipwright loop` CLI arguments. */
 export function parseLoopArgs(
   args: readonly string[],
@@ -220,30 +253,12 @@ export function parseLoopArgs(
   for (const [i, raw] of args.entries()) {
     if (i < next) continue;
     if (raw === "--help" || raw === "-h") return ok({ kind: "help" });
-    if (raw.startsWith("-")) {
-      const { flag, inline } = splitFlag(raw);
-      if (applyBooleanFlag(flag, opts)) continue;
-      if (!STRING_FLAGS.has(flag) && !NUMERIC_FLAGS.has(flag))
-        return err(`Unknown option: ${flag}`);
-      const val = takeValue(args, i, flag, inline);
-      if (!val.ok) return err(val.error);
-      next = val.value.next + 1;
-      const applied = NUMERIC_FLAGS.has(flag)
-        ? applyNumericFlag(flag, val.value.value, opts)
-        : applyStringFlag(flag, val.value.value, opts);
-      if (!applied.ok) return err(applied.error);
-    } else if (!opts.goal && !opts.goalFile) {
-      opts.goal = raw;
-    } else {
-      return err(`Unexpected argument: ${raw}`);
-    }
+    const apply = raw.startsWith("-") ? applyFlag : applyWord;
+    const applied = apply(args, i, opts);
+    if (!applied.ok) return applied;
+    next = applied.value;
   }
-  if (opts.maxIterationsExplicit && !opts.autoExtendExplicit) opts.autoExtend = false;
-  if (opts.agents > 1) opts.useWorktree = true;
-  if (!opts.resume && !opts.goal && !opts.goalFile) {
-    return err('Missing goal. Usage: shipwright loop "<goal>" [options]');
-  }
-  return ok({ kind: "run", options: opts });
+  return finish(opts);
 }
 
 export { renderLoopHelp } from "./loop-help";

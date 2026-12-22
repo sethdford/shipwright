@@ -1,12 +1,4 @@
-import {
-  closeSync,
-  existsSync,
-  mkdirSync,
-  openSync,
-  readFileSync,
-  unlinkSync,
-  writeFileSync,
-} from "node:fs";
+import { existsSync, mkdirSync, readFileSync, unlinkSync, writeFileSync } from "node:fs";
 import { cpus, freemem, loadavg } from "node:os";
 import { join } from "node:path";
 import type {
@@ -17,6 +9,7 @@ import type {
 import type { AdapterError, ProcessRunner } from "../../shared/kernel/ports";
 import { err, ok, type Result } from "../../shared/kernel/result";
 import { runOrFail } from "../process/run-or-fail";
+import { DaemonLock } from "./daemon-lock";
 
 const REQUIRED_TOOLS = ["git", "jq", "gh", "claude"] as const;
 const OPTIONAL_TOOLS = ["tmux"] as const;
@@ -29,7 +22,7 @@ async function hasTool(runner: ProcessRunner, tool: string): Promise<boolean> {
 /** Local process, PID/lock, tmux, and preflight runtime adapter for `shipwright daemon`. */
 export class NodeDaemonRuntime implements DaemonRuntimePort {
   private readonly pidFile: string;
-  private readonly lockFile: string;
+  private readonly lock: DaemonLock;
   private readonly shutdownFlag: string;
 
   constructor(
@@ -40,7 +33,7 @@ export class NodeDaemonRuntime implements DaemonRuntimePort {
     private readonly tmuxSocketName?: string,
   ) {
     this.pidFile = join(stateDir, "daemon.pid");
-    this.lockFile = join(stateDir, "daemon.lock");
+    this.lock = new DaemonLock(runner, stateDir);
     this.shutdownFlag = join(stateDir, "daemon.shutdown");
   }
 
@@ -49,7 +42,8 @@ export class NodeDaemonRuntime implements DaemonRuntimePort {
   }
 
   async readPid(): Promise<number | null> {
-    if (!existsSync(this.pidFile)) return null;
+    // After a crash the file is still there, and its id may belong to another program by now.
+    if (!existsSync(this.pidFile) || (await this.lock.isStale())) return null;
     const raw = readFileSync(this.pidFile, "utf8").trim();
     const pid = Number.parseInt(raw, 10);
     return Number.isSafeInteger(pid) && pid > 0 ? pid : null;
@@ -76,28 +70,21 @@ export class NodeDaemonRuntime implements DaemonRuntimePort {
   async isPidAlive(pid: number): Promise<boolean> {
     try {
       process.kill(pid, 0);
-      return true;
     } catch {
       return false;
     }
+    // A process that ended keeps its number until its parent asks: a busy tmux can take long.
+    const ps = await runOrFail(this.runner, {
+      argv: ["ps", "-o", "stat=", "-p", String(pid)],
+      timeoutMs: 5_000,
+    });
+    return !ps.stdout.trim().startsWith("Z");
   }
 
   async acquireStartLock(): Promise<Result<() => void, AdapterError>> {
-    try {
-      mkdirSync(this.stateDir, { recursive: true });
-      const fd = openSync(this.lockFile, "wx");
-      writeFileSync(fd, `${process.pid}\n`, "utf8");
-      closeSync(fd);
-      return ok(() => {
-        try {
-          if (existsSync(this.lockFile)) unlinkSync(this.lockFile);
-        } catch {
-          // ignore
-        }
-      });
-    } catch {
-      return err({ kind: "failed", message: "Another daemon start is already in progress" });
-    }
+    const release = await this.lock.acquire();
+    if (release) return ok(release);
+    return err({ kind: "failed", message: "Another daemon start is already in progress" });
   }
 
   async hasShutdownFlag(): Promise<boolean> {
@@ -202,7 +189,6 @@ export class NodeDaemonRuntime implements DaemonRuntimePort {
       cpuCores: Math.max(1, cpus().length),
       loadAvg1m: loadavg()[0] ?? 0,
       availMemGb: Math.max(1, Math.floor(freemem() / 1024 ** 3)),
-      freeDiskKb: 10_000_000,
     };
   }
 }

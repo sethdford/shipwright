@@ -197,28 +197,40 @@ function extractOpenApiResponseSchema(
   return extractMediaSchema(target);
 }
 
+function asObject(value: unknown): Record<string, unknown> | null {
+  return value && typeof value === "object" && !Array.isArray(value)
+    ? (value as Record<string, unknown>)
+    : null;
+}
+
+function openApiOperations(
+  doc: Record<string, unknown>,
+  paths: Record<string, unknown>,
+): ContractOperation[] {
+  const ops: ContractOperation[] = [];
+  for (const [pathKey, methods] of Object.entries(paths)) {
+    for (const [method, spec] of Object.entries(asObject(methods) ?? {})) {
+      const operation = asObject(spec);
+      if (!operation || !HTTP_METHODS.has(method.toLowerCase())) continue;
+      ops.push({
+        name: `${method.toUpperCase()} ${pathKey}`,
+        requestFields: parseSchemaProps(doc, extractOpenApiRequestSchema(operation)),
+        responseFields: parseSchemaProps(doc, extractOpenApiResponseSchema(operation)),
+      });
+    }
+  }
+  return ops;
+}
+
 export function parseJsonContract(filePath: string, raw: string): ServiceContract | null {
-  const parsed = JSON.parse(raw) as unknown;
-  if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) return null;
-  const doc = parsed as Record<string, unknown>;
+  const doc = asObject(JSON.parse(raw));
+  if (!doc) return null;
   if (Array.isArray(doc.operations)) {
     return doc.operations.length > 0 ? (doc as unknown as ServiceContract) : null;
   }
-  if (doc.paths && typeof doc.paths === "object" && !Array.isArray(doc.paths)) {
-    const ops: ContractOperation[] = [];
-    for (const [pathKey, methods] of Object.entries(doc.paths as Record<string, unknown>)) {
-      if (!methods || typeof methods !== "object" || Array.isArray(methods)) continue;
-      for (const [method, spec] of Object.entries(methods as Record<string, unknown>)) {
-        if (!HTTP_METHODS.has(method.toLowerCase())) continue;
-        if (!spec || typeof spec !== "object" || Array.isArray(spec)) continue;
-        const opObj = spec as Record<string, unknown>;
-        ops.push({
-          name: `${method.toUpperCase()} ${pathKey}`,
-          requestFields: parseSchemaProps(doc, extractOpenApiRequestSchema(opObj)),
-          responseFields: parseSchemaProps(doc, extractOpenApiResponseSchema(opObj)),
-        });
-      }
-    }
+  const paths = asObject(doc.paths);
+  if (paths) {
+    const ops = openApiOperations(doc, paths);
     return ops.length > 0 ? { name: filePath, format: "openapi", operations: ops } : null;
   }
   const fields = parseSchemaProps(doc, doc);

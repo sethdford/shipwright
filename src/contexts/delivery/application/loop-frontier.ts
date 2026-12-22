@@ -27,6 +27,8 @@ import type { IterationResult, LoopIterationInput } from "./loop-iteration";
 import { runProbeAndResumeCheck } from "./probe-resume";
 
 const MAX_PROBE_ROUNDS = 2;
+/** Enough to see which test failed and why; the agent gets the whole output. */
+const SHOWN_TEST_LINES = 8;
 
 export interface LoopFrontierState {
   readonly opts: LoopOptions;
@@ -44,6 +46,8 @@ export interface LoopFrontierState {
   memTrace: MemTraceGraph;
   testFeedback: string;
   stucknessHint: string;
+  /** What the quality gate said last, and how often in a row. */
+  gateRefusal: { readonly why: string; readonly count: number };
   explorerPacket: string;
   builderSessionId: string;
   probeRounds: number;
@@ -135,6 +139,11 @@ export async function readIterationGitSnapshot(
   return { insertions, diffHash, fileHashes };
 }
 
+function testFailure(output: string): string {
+  const lines = output.trim().split("\n").slice(-SHOWN_TEST_LINES);
+  return ["  ✗ Tests failed:", ...lines.map((l) => `    ${l}`)].join("\n");
+}
+
 /** Records test feedback, folded trajectory memory, MemTrace provenance graph, stuckness sample, and zero-diff diagnostic. */
 export function recordIterationSignals(
   state: LoopRunState,
@@ -146,6 +155,7 @@ export function recordIterationSignals(
   liveFileHashes: Readonly<Record<string, string>> = {},
 ): void {
   ctx.testFeedback = gate.passed ? "" : gate.output;
+  if (!gate.passed) ctx.emit(testFailure(gate.output));
   if (iter.sessionId) ctx.builderSessionId = iter.sessionId;
   ctx.probeResumePending = false;
   ctx.foldedMemory = foldIterationMemory(ctx.foldedMemory, {
@@ -254,6 +264,7 @@ export function createLoopFrontierState(
     memTrace: emptyMemTrace(),
     testFeedback: "",
     stucknessHint: "",
+    gateRefusal: { why: "", count: 0 },
     explorerPacket: "",
     builderSessionId: "",
     probeRounds: 0,

@@ -1,11 +1,11 @@
 import { existsSync } from "node:fs";
 import { join } from "node:path";
 import type {
+  AgentCost,
+  AgentCostRecorder,
   BudgetChecker,
   CommandRunner,
   DailyBudgetStatus,
-  PipelineCostEntry,
-  PipelineCostRecorder,
   PipelineDeployPort,
   PipelineDeployRequest,
   PipelineDeployResult,
@@ -43,7 +43,7 @@ export class LedgerBudgetChecker implements BudgetChecker {
 }
 
 /** Records pipeline cost rows via `sw-cost.sh` when present (keeps JSON writes out of TS adapters). */
-export class ScriptCostRecorder implements PipelineCostRecorder {
+export class ScriptCostRecorder implements AgentCostRecorder {
   private readonly env: Readonly<Record<string, string>>;
 
   constructor(
@@ -54,7 +54,7 @@ export class ScriptCostRecorder implements PipelineCostRecorder {
     this.env = definedEnv(env);
   }
 
-  async record(entry: PipelineCostEntry): Promise<void> {
+  async record(entry: AgentCost): Promise<void> {
     const script = join(this.scriptDir, "sw-cost.sh");
     if (!existsSync(script)) return;
     const argv = [
@@ -75,18 +75,19 @@ export class ScriptCostRecorder implements PipelineCostRecorder {
  * F5-compliant pipeline cost recorder: writes cost rows directly to `DurabilityCostStore`
  * (SQLite M1/M2 or Postgres M3) with pure-TS pricing fallback — zero legacy `sw-cost.sh` writes.
  */
-export class DurabilityCostRecorder implements PipelineCostRecorder {
+export class DurabilityCostRecorder implements AgentCostRecorder {
   private readonly store: DurabilityCostStore;
 
   constructor(
     durability: Durability,
     env: Readonly<Record<string, string | undefined>>,
     private readonly clock: () => Date = () => new Date(),
+    private readonly stage = "pipeline",
   ) {
     this.store = new DurabilityCostStore(durability, resolvePaths(env).home, clock);
   }
 
-  async record(entry: PipelineCostEntry): Promise<void> {
+  async record(entry: AgentCost): Promise<void> {
     const now = this.clock();
     const model = entry.model || "opus";
     const costUsd =
@@ -97,7 +98,7 @@ export class DurabilityCostRecorder implements PipelineCostRecorder {
       inputTokens: entry.inputTokens,
       outputTokens: entry.outputTokens,
       model,
-      stage: "pipeline",
+      stage: this.stage,
       issue: entry.issueNumber ? entry.issueNumber.replace(/^#/, "") : "",
       costUsd,
       costSource: entry.costUsd > 0 ? "reported" : "estimated",

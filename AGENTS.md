@@ -46,9 +46,16 @@ Sonar's rules find nothing. CI (`command-scorecard.yml`) fails when a command ge
 command must meet the bar. After improving one, run `bun install` in `tools/assurance/sonar` once and
 then `bun run scorecard --write`. Never loosen `tools/assurance/scorecard-baseline.json`.
 
+## Tour
+
+`bun run tour` types every command for real on a computer where four runs already happened (about a
+minute; `bun run tour cost dora` for some). It checks the answer, `--help`, a bad option, and that all
+views agree. A new command needs a stop in `tools/tour/stops.ts`; a new view of runs reads
+`RunHistoryReader` and gets a line in `tools/tour/story.ts`.
+
 ## Verified core
 
-Safety decisions (lease, budget, merge, monitor, data flow) live in `src/shared/kernel/verified-core.ts`
+Safety decisions (lease, budget, retries, stage order, agent patches, merge, monitor, data flow) live in `src/shared/kernel/verified-core.ts`
 (ADR-0046). After changing it run `bun run proofs:gen`, then `bun run proofs:mutants` (needs `lean`). Fix the
 code or prove the new promise in `lean/ShipwrightKernel/CoreTheorems.lean`; never edit the generated files.
 The pipeline's `merge` stage follows the auto-merge rule or waits for a person (ADR-0047); `--skip-gates` never

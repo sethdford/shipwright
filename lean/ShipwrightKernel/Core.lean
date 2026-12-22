@@ -38,4 +38,19 @@ def countAfter (happened : Bool) (count : Int) : Int :=
 def flowAllowed (sinkInPurpose : Bool) (inputRank : Int) (requiredRank : Int) : Bool :=
   (sinkInPurpose && (decide (requiredRank <= inputRank)))
 
+def attemptAllowed (attempt : Int) (cap : Int) : Bool :=
+  ((decide (0 <= attempt)) && (decide (attempt <= cap)))
+
+def retryAllowed (attempt : Int) (maxRetries : Int) (cap : Int) : Bool :=
+  ((decide (attempt < maxRetries)) && (decide (attempt < cap)))
+
+def stageSettled (enabled : Bool) (complete : Bool) (skipped : Bool) : Bool :=
+  (((!enabled) || complete) || skipped)
+
+def countsAfterRepair (isCheck : Bool) (settled : Bool) : Bool :=
+  (settled && (!isCheck))
+
+def patchMayLand (onExpectedCommit : Bool) (checkoutClean : Bool) (violations : Int) (files : Int) (maxFiles : Int) (added : Int) (maxAdded : Int) (deleted : Int) (maxDeleted : Int) : Bool :=
+  (((((onExpectedCommit && checkoutClean) && (violations == 0)) && (decide (files <= maxFiles))) && (decide (added <= maxAdded))) && (decide (deleted <= maxDeleted)))
+
 end ShipwrightKernel.Core

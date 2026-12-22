@@ -109,7 +109,9 @@ function validateCreateArgs(args: readonly string[]):
   if (lockCommit !== undefined && !GIT_SHA_RE.test(lockCommit)) {
     return `Invalid --commit SHA '${lockCommit}' (expected 7..40 hex chars)`;
   }
-  const outRel = normalizeRepoRelPath(flagVal(args, "--out") ?? `${specPath}.lock.json`);
+  const outRel = normalizeRepoRelPath(
+    flagVal(args, "--out") ?? flagVal(args, "--lock") ?? `${specPath}.lock.json`,
+  );
   if (!outRel) return "Invalid --out path (must be repo-relative without traversal)";
   return { specPath, governsPath, outRel, ...(lockCommit ? { lockCommit } : {}) };
 }

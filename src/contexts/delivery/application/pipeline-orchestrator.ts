@@ -12,6 +12,7 @@ import type {
 } from "../domain/pipeline-types";
 import { addUsage, type StageFailure } from "../domain/stage-usage";
 import type { PipelinePorts } from "../pipeline-ports";
+import { withMeteredAgent } from "./metered-agent";
 import { runPostCompletionCleanup } from "./pipeline-cleanup";
 import { acquirePipelineLease, PIPELINE_LEASE_MS, withLeaseKeepAlive } from "./pipeline-lease";
 import { noteGateFailure, noteGatePassed, noteRunFinished } from "./pipeline-lessons";
@@ -28,6 +29,10 @@ export interface PipelineRunResult {
   readonly runId?: string;
   readonly status?: string;
 }
+
+/** `classifyFailure` knows this line, so the daemon does not start the run again. */
+const ACCOUNT_REFUSED =
+  "  ✗ The model refused this account, so a retry cannot help. Check its sign-in, its credit and its usage limit.";
 
 interface OrchestratorEnv {
   readonly repoRoot: string;
@@ -83,6 +88,7 @@ async function recordStageFailure(
   const msg = error.message;
   const shown = msg.length > 4000 ? `…${msg.slice(-4000)}` : msg;
   env.emit(`  ✗ Stage ${stage} failed: ${shown}`);
+  if (error.agentFailure === "auth") env.emit(ACCOUNT_REFUSED);
   env.logs.push(`### ${stage}: failed (${error.message})`);
   await env.ports.durability.journal.append(env.fence, {
     type: "stage.failed",
@@ -226,9 +232,10 @@ export async function runOrchestrator(
   template: PipelineTemplate,
   opts: PipelineStartOptions,
   initial: PipelineState,
-  ports: PipelinePorts,
+  unmetered: PipelinePorts,
   emit: (line: string) => void,
 ): Promise<Result<PipelineRunResult, AdapterError>> {
+  const ports = withMeteredAgent(unmetered, initial.issueNumber);
   const fenceRes = await acquirePipelineLease(ports, initial.runId);
   if (!fenceRes.ok) return fenceRes;
   const startedAt = new Date(ports.now()).toISOString();

@@ -147,20 +147,20 @@ export class GhPrLifecyclePort implements PrLifecyclePort {
     }
   }
 
-  async listOpenAuthoredPrs(): Promise<readonly PrInfo[]> {
+  async listOpenAuthoredPrs(): Promise<Result<readonly PrInfo[], AdapterError>> {
     const fields = "number,title,state,createdAt,reviewDecision,statusCheckRollup";
     const res = await this.runner.run({
       argv: ["gh", "pr", "list", "--state", "open", "--search", "author:@me", "--json", fields],
       timeoutMs: 15_000,
     });
-    if (res.exitCode !== 0 || !res.stdout.trim()) return [];
+    if (res.exitCode !== 0) {
+      return err({ kind: "failed", message: res.stderr.trim() || "gh pr list failed" });
+    }
     try {
-      const parsed = JSON.parse(res.stdout);
-      return Array.isArray(parsed)
-        ? parsed.map((item) => parsePrInfoObject(item as Record<string, unknown>))
-        : [];
+      const rows = JSON.parse(res.stdout) as readonly Record<string, unknown>[];
+      return ok(rows.map(parsePrInfoObject));
     } catch {
-      return [];
+      return err({ kind: "failed", message: "gh pr list gave no valid JSON" });
     }
   }
 

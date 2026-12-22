@@ -1,11 +1,13 @@
-/**
- * Port of `scripts/sw-github-graphql.sh` (F2/F10 — read-only GitHub REST/GraphQL context + TTL cache).
- */
+/** Read-only questions about a GitHub repository. No answer from GitHub is an error, never "none". */
 import type { WorkspaceStore } from "../../../shared/kernel/ports";
+import { err, ok, type Result } from "../../../shared/kernel/result";
 import {
   aggregateBlameAuthors,
+  decodeContents,
   parseCodeowners,
+  parseCount,
   parseGitRemoteSlug,
+  parseSearch,
   summarizeActionRuns,
   summarizeCommitHistory,
   truncateSearchText,
@@ -17,229 +19,175 @@ export interface GithubQueryIO {
 }
 
 const HELP_TEXT = [
-  "shipwright github — Read-only GitHub repository context, CODEOWNERS & TTL cache",
+  "shipwright github — Read-only GitHub repository context, CODEOWNERS & cache",
   "",
   "USAGE",
-  "  shipwright github <detect-repo|context|contributors|codeowners|protection|security|dependabot|history|blame|actions|frequency|similar|cache|help>",
+  "  shipwright github <command> [<owner> <repo>] [<argument>]",
+  "",
+  "  Without <owner> <repo> the origin remote says which repository.",
+  "",
+  "COMMANDS",
+  "  detect-repo          Which repository the origin remote names",
+  "  context              Contributors, open alerts and branch protection in one answer",
+  "  contributors         Who contributed (kept for an hour)",
+  "  codeowners           The rules in CODEOWNERS",
+  "  protection [branch]  The protection of a branch (default main)",
+  "  security             Open code scanning alerts",
+  "  dependabot           Open Dependabot alerts",
+  "  history <path>       The last commits that changed a file",
+  "  blame <path>         Who changed a file, and how often, in its last commits",
+  "  frequency <path>     How many commits changed a file",
+  "  actions [workflow]   The last runs of a workflow (default ci.yml)",
+  "  similar <text>       Issues that say something similar",
+  "  cache [clear]        How much is kept, or forget it",
 ].join("\n");
 
-function isNoGithub(ws: WorkspaceStore): boolean {
-  return ws.env.NO_GITHUB === "true" || ws.env.NO_GITHUB === "1";
+const CONTRIBUTORS_TTL_MS = 3_600_000;
+const NOT_PROTECTED = '{"protected":false}';
+
+interface Question {
+  readonly ws: WorkspaceStore;
+  readonly owner: string;
+  readonly repo: string;
+  readonly argument: string;
+}
+type Answer = Result<string, string>;
+type Ask = (q: Question) => Promise<Answer>;
+
+async function gh(ws: WorkspaceStore, args: readonly string[]): Promise<Answer> {
+  if (/^(1|true)$/.test(ws.env.NO_GITHUB ?? "")) {
+    return err("NO_GITHUB is set, so GitHub was not asked");
+  }
+  const r = await ws.run(["gh", "api", ...args]);
+  if (r.exitCode === 0) return ok(r.stdout.trim());
+  const why = r.stderr.trim() || `gh exited ${r.exitCode}`;
+  return err(`GitHub did not answer: ${why}`);
 }
 
-function cacheDir(ws: WorkspaceStore): string {
-  return `${ws.home}/.shipwright/github-cache`;
+const rest = ({ ws, owner, repo }: Question, path: string): Promise<Answer> =>
+  gh(ws, [`repos/${owner}/${repo}/${path}`]);
+
+async function then(answer: Promise<Answer>, read: (raw: string) => unknown): Promise<Answer> {
+  const raw = await answer;
+  return raw.ok ? ok(JSON.stringify(read(raw.value))) : raw;
 }
 
-async function emitEvent(ws: WorkspaceStore, type: string, key: string): Promise<void> {
-  const file = ws.env.EVENTS_FILE ?? `${ws.home}/.shipwright/events.jsonl`;
-  const prev = (await ws.readText(file)) ?? "";
-  await ws.writeText(
-    file,
-    `${prev}${JSON.stringify({ type, key, ts: new Date().toISOString() })}\n`,
-  );
-}
+const cacheDir = (ws: WorkspaceStore): string => `${ws.home}/.shipwright/github-cache`;
 
-async function cachedRead(
-  ws: WorkspaceStore,
-  key: string,
-  ttlSeconds: number,
-  fetcher: () => Promise<string>,
-): Promise<string> {
+/** Only answers are kept: a refusal is asked again. */
+async function kept(ws: WorkspaceStore, key: string, ask: () => Promise<Answer>): Promise<Answer> {
   const path = `${cacheDir(ws)}/${key}.json`;
-  const raw = await ws.readText(path);
-  if (raw) {
-    try {
-      const env = JSON.parse(raw) as { savedAt?: number; value?: string };
-      if (typeof env.savedAt === "number" && Date.now() - env.savedAt <= ttlSeconds * 1000) {
-        await emitEvent(ws, "github.cache_hit", key);
-        return env.value ?? raw;
-      }
-    } catch {
-      /* ignore corrupt cache entry */
-    }
+  try {
+    const entry = JSON.parse((await ws.readText(path)) ?? "{}");
+    const age = Date.now() - Number(entry.savedAt);
+    if (age <= CONTRIBUTORS_TTL_MS && typeof entry.value === "string") return ok(entry.value);
+  } catch {
+    // An unreadable entry is replaced below.
   }
-  await emitEvent(ws, "github.cache_miss", key);
-  const value = await fetcher();
-  await ws.writeText(path, JSON.stringify({ savedAt: Date.now(), value }));
-  return value;
-}
-
-async function ghGet(ws: WorkspaceStore, path: string, fallback: string): Promise<string> {
-  if (isNoGithub(ws)) return fallback;
-  const r = await ws.run(["gh", "api", path]);
-  return r.exitCode === 0 && r.stdout.trim() ? r.stdout.trim() : fallback;
-}
-
-async function handleCache(
-  args: readonly string[],
-  ws: WorkspaceStore,
-  io: GithubQueryIO,
-): Promise<number> {
-  const sub = args[1] ?? "status";
-  const dir = cacheDir(ws);
-  if (sub === "clear") {
-    const files = await ws.listDir(dir);
-    for (const f of files) {
-      if (f.endsWith(".json")) await ws.remove(`${dir}/${f}`);
-    }
-    io.out(`Cleared ${files.length} cache entries.`);
-    return 0;
+  const answer = await ask();
+  if (answer.ok) {
+    await ws.writeText(path, JSON.stringify({ savedAt: Date.now(), value: answer.value }));
   }
-  const files = await ws.listDir(dir);
-  io.out(`GitHub cache: ${files.length} entries in ${dir}`);
-  return 0;
+  return answer;
 }
 
-async function handleRepoContext(
-  owner: string,
-  repo: string,
-  ws: WorkspaceStore,
-  io: GithubQueryIO,
-): Promise<number> {
-  const contributors = JSON.parse(
-    await ghGet(ws, `repos/${owner}/${repo}/contributors`, "[]"),
-  ) as unknown[];
-  const sec = JSON.parse(
-    await ghGet(ws, `repos/${owner}/${repo}/code-scanning/alerts`, "[]"),
-  ) as unknown[];
-  const dep = JSON.parse(
-    await ghGet(ws, `repos/${owner}/${repo}/dependabot/alerts`, "[]"),
-  ) as unknown[];
-  const protRaw = await ghGet(
-    ws,
-    `repos/${owner}/${repo}/branches/main/protection`,
-    '{"protected":false}',
-  );
-  const prot = JSON.parse(protRaw) as Record<string, unknown>;
-  io.out(
+const contributors: Ask = (q) =>
+  kept(q.ws, `contributors_${q.owner}_${q.repo}`, () => rest(q, "contributors?per_page=100"));
+
+/** GitHub says "not found" for a branch without protection. */
+const protection: Ask = async (q) => {
+  const branch = encodeURIComponent(q.argument || "main");
+  const answer = await rest(q, `branches/${branch}/protection`);
+  return !answer.ok && /branch not protected/i.test(answer.error) ? ok(NOT_PROTECTED) : answer;
+};
+
+const security: Ask = (q) => rest(q, "code-scanning/alerts?state=open&per_page=100");
+const dependabot: Ask = (q) => rest(q, "dependabot/alerts?state=open&per_page=100");
+const commits: Ask = (q) => rest(q, `commits?path=${encodeURIComponent(q.argument)}&per_page=100`);
+
+/** The places where GitHub itself looks, in its order. */
+const codeowners: Ask = async (q) => {
+  for (const place of [".github/CODEOWNERS", "CODEOWNERS", "docs/CODEOWNERS"]) {
+    const answer = await rest(q, `contents/${place}`);
+    if (answer.ok) return ok(JSON.stringify(parseCodeowners(decodeContents(answer.value))));
+    if (!/HTTP 404/.test(answer.error)) return answer;
+  }
+  return ok("[]");
+};
+
+const COUNT_QUERY =
+  "query($owner:String!,$repo:String!,$path:String!){repository(owner:$owner,name:$repo){defaultBranchRef{target{... on Commit{history(path:$path){totalCount}}}}}}";
+
+const frequency: Ask = ({ ws, owner, repo, argument }) => {
+  const values = [`owner=${owner}`, `repo=${repo}`, `path=${argument}`].flatMap((v) => ["-f", v]);
+  return then(gh(ws, ["graphql", "-f", `query=${COUNT_QUERY}`, ...values]), parseCount);
+};
+
+const similar: Ask = ({ ws, owner, repo, argument }) => {
+  const words = `${truncateSearchText(argument)} repo:${owner}/${repo} is:issue`;
+  const query = ["-X", "GET", "search/issues", "-f", `q=${words}`, "-F", "per_page=10"];
+  return then(gh(ws, query), parseSearch);
+};
+
+/** `null` stands for what GitHub did not tell; `unanswered` says why. */
+const context: Ask = async (q) => {
+  const ask = { contributors, security, dependabot, protection };
+  const names = Object.keys(ask) as (keyof typeof ask)[];
+  const main = { ...q, argument: "" };
+  const answers = await Promise.all(names.map((name) => ask[name](main)));
+  const refused = names.flatMap((name, i) => {
+    const answer = answers[i];
+    return answer && !answer.ok ? [[name, answer.error] as const] : [];
+  });
+  if (refused.length === names.length) return err(refused[0]?.[1] ?? "GitHub did not answer");
+  const [people, alerts, updates, rules] = answers.map((a) => (a.ok ? JSON.parse(a.value) : null));
+  return ok(
     JSON.stringify({
-      owner,
-      repo,
-      contributor_count: Array.isArray(contributors) ? contributors.length : 0,
-      security_alert_count: Array.isArray(sec) ? sec.length : 0,
-      dependabot_alert_count: Array.isArray(dep) ? dep.length : 0,
-      branch_protection: prot,
+      owner: q.owner,
+      repo: q.repo,
+      contributor_count: people?.length ?? null,
+      security_alert_count: alerts?.length ?? null,
+      dependabot_alert_count: updates?.length ?? null,
+      branch_protection: rules,
+      ...(refused.length > 0 ? { unanswered: Object.fromEntries(refused) } : {}),
     }),
   );
+};
+
+const QUESTIONS: Readonly<Record<string, { readonly ask: Ask; readonly about?: string }>> = {
+  context: { ask: context },
+  contributors: { ask: contributors },
+  codeowners: { ask: codeowners },
+  protection: { ask: protection },
+  security: { ask: security },
+  dependabot: { ask: dependabot },
+  history: { ask: (q) => then(commits(q), summarizeCommitHistory), about: "<path>" },
+  blame: { ask: (q) => then(commits(q), aggregateBlameAuthors), about: "<path>" },
+  actions: {
+    ask: (q) => {
+      const workflow = encodeURIComponent(q.argument || "ci.yml");
+      return then(rest(q, `actions/workflows/${workflow}/runs`), summarizeActionRuns);
+    },
+  },
+  frequency: { ask: frequency, about: "<path>" },
+  similar: { ask: similar, about: "<text>" },
+};
+
+async function originSlug(ws: WorkspaceStore): Promise<{ owner: string; repo: string } | null> {
+  const r = await ws.run(["git", "remote", "get-url", "origin"], { cwd: ws.cwd });
+  return r.exitCode === 0 ? parseGitRemoteSlug(r.stdout) : null;
+}
+
+async function runCache(clear: boolean, ws: WorkspaceStore, io: GithubQueryIO): Promise<number> {
+  const dir = cacheDir(ws);
+  const files = (await ws.listDir(dir)).filter((f) => f.endsWith(".json"));
+  if (clear) for (const f of files) await ws.remove(`${dir}/${f}`);
+  io.out(
+    clear
+      ? `Cleared ${files.length} cache entries.`
+      : `GitHub cache: ${files.length} entries in ${dir}`,
+  );
   return 0;
-}
-
-async function handleEndpointQuery(
-  sub: string,
-  owner: string,
-  repo: string,
-  args: readonly string[],
-  ws: WorkspaceStore,
-  io: GithubQueryIO,
-): Promise<number> {
-  if (sub === "contributors") {
-    const data = await cachedRead(ws, `contributors_${owner}_${repo}`, 3600, () =>
-      ghGet(ws, `repos/${owner}/${repo}/contributors`, "[]"),
-    );
-    io.out(data);
-    return 0;
-  }
-  if (sub === "codeowners") {
-    const raw = await ghGet(ws, `repos/${owner}/${repo}/contents/.github/CODEOWNERS`, "");
-    const decoded = raw && !raw.startsWith("{") ? atob(raw.replace(/\s+/g, "")) : "";
-    io.out(JSON.stringify(parseCodeowners(decoded)));
-    return 0;
-  }
-  const restMap: Record<string, [string, string]> = {
-    protection: [
-      `repos/${owner}/${repo}/branches/${args[3] ?? "main"}/protection`,
-      '{"protected":false}',
-    ],
-    security: [`repos/${owner}/${repo}/code-scanning/alerts`, "[]"],
-    dependabot: [`repos/${owner}/${repo}/dependabot/alerts`, "[]"],
-  };
-  const rest = restMap[sub];
-  if (rest) {
-    io.out(await ghGet(ws, rest[0], rest[1]));
-    return 0;
-  }
-  return handleHistoryAndActions(sub, owner, repo, args, ws, io);
-}
-
-async function handleGraphqlSub(
-  sub: string,
-  target: string,
-  ws: WorkspaceStore,
-  io: GithubQueryIO,
-): Promise<number> {
-  if (sub === "frequency") {
-    if (isNoGithub(ws)) {
-      io.out("0");
-      return 0;
-    }
-    const r = await ws.run(["gh", "api", "graphql"]);
-    try {
-      const parsed = JSON.parse(r.stdout) as {
-        data?: {
-          repository?: { defaultBranchRef?: { target?: { history?: { totalCount?: number } } } };
-        };
-      };
-      io.out(String(parsed.data?.repository?.defaultBranchRef?.target?.history?.totalCount ?? 0));
-    } catch {
-      io.out("0");
-    }
-    return 0;
-  }
-  if (isNoGithub(ws)) {
-    io.out("[]");
-    return 0;
-  }
-  const _q = truncateSearchText(target);
-  const r = await ws.run(["gh", "api", "graphql"]);
-  try {
-    const parsed = JSON.parse(r.stdout) as { data?: { search?: { nodes?: unknown[] } } };
-    io.out(JSON.stringify(parsed.data?.search?.nodes ?? []));
-  } catch {
-    io.out("[]");
-  }
-  return 0;
-}
-
-async function handleHistoryAndActions(
-  sub: string,
-  owner: string,
-  repo: string,
-  args: readonly string[],
-  ws: WorkspaceStore,
-  io: GithubQueryIO,
-): Promise<number> {
-  const target = args[3] ?? "";
-  if (sub === "history") {
-    const raw = await ghGet(
-      ws,
-      `repos/${owner}/${repo}/commits?path=${encodeURIComponent(target)}`,
-      "[]",
-    );
-    io.out(JSON.stringify(summarizeCommitHistory(raw)));
-    return 0;
-  }
-  if (sub === "blame") {
-    const raw = await ghGet(
-      ws,
-      `repos/${owner}/${repo}/commits?path=${encodeURIComponent(target)}`,
-      "[]",
-    );
-    io.out(JSON.stringify(aggregateBlameAuthors(raw)));
-    return 0;
-  }
-  if (sub === "actions") {
-    const raw = await ghGet(
-      ws,
-      `repos/${owner}/${repo}/actions/workflows/${target || "ci.yml"}/runs`,
-      '{"workflow_runs":[]}',
-    );
-    io.out(JSON.stringify(summarizeActionRuns(raw)));
-    return 0;
-  }
-  if (sub === "frequency" || sub === "similar") return handleGraphqlSub(sub, target, ws, io);
-  io.err(`Unknown command: ${sub}`);
-  return 1;
 }
 
 export async function runGithubQuery(
@@ -247,24 +195,30 @@ export async function runGithubQuery(
   ws: WorkspaceStore,
   io: GithubQueryIO,
 ): Promise<number> {
-  const sub = args[0] ?? "help";
-  if (sub === "help" || sub === "--help" || sub === "-h") {
+  const [sub = "help", ...given] = args;
+  if (["help", "--help", "-h"].includes(sub)) {
     io.out(HELP_TEXT);
     return 0;
   }
-  if (sub === "cache") return handleCache(args, ws, io);
+  if (sub === "cache") return runCache(given[0] === "clear", ws, io);
+  const named = given.length >= 2;
+  const slug = named ? { owner: given[0] ?? "", repo: given[1] ?? "" } : await originSlug(ws);
+  if (!slug) {
+    io.err("Could not detect GitHub repository from git origin");
+    return 1;
+  }
   if (sub === "detect-repo") {
-    const r = await ws.run(["git", "remote", "get-url", "origin"], { cwd: ws.cwd });
-    const slug = r.exitCode === 0 ? parseGitRemoteSlug(r.stdout) : null;
-    if (!slug) {
-      io.err("Could not detect GitHub repository from git origin");
-      return 1;
-    }
     io.out(`${slug.owner}/${slug.repo}`);
     return 0;
   }
-  const owner = args[1] ?? "";
-  const repo = args[2] ?? "";
-  if (sub === "context") return handleRepoContext(owner, repo, ws, io);
-  return handleEndpointQuery(sub, owner, repo, args, ws, io);
+  const question = QUESTIONS[sub];
+  const argument = (named ? given[2] : given[0]) ?? "";
+  if (!question || (question.about && !argument)) {
+    io.err(question ? `github ${sub} needs ${question.about}` : `Unknown command: ${sub}`);
+    return 1;
+  }
+  const answer = await question.ask({ ws, ...slug, argument });
+  if (answer.ok) io.out(answer.value);
+  else io.err(`github ${sub} (${slug.owner}/${slug.repo}): ${answer.error}`);
+  return answer.ok ? 0 : 1;
 }

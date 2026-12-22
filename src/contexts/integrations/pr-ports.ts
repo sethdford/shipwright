@@ -16,7 +16,7 @@ export interface PrLifecyclePort {
   readonly getPrDiff: (prNumber: string) => Promise<Result<string, AdapterError>>;
   readonly getPrChangedFiles: (prNumber: string) => Promise<readonly string[]>;
   readonly getCommitCheckRuns: (headSha: string) => Promise<readonly PrCheckRun[] | null>;
-  readonly listOpenAuthoredPrs: () => Promise<readonly PrInfo[]>;
+  readonly listOpenAuthoredPrs: () => Promise<Result<readonly PrInfo[], AdapterError>>;
   readonly commentOnPr: (prNumber: number, body: string) => Promise<Result<void, AdapterError>>;
   readonly mergePrSquash: (prNumber: number) => Promise<Result<void, AdapterError>>;
   readonly closePr: (prNumber: number) => Promise<Result<void, AdapterError>>;

@@ -7,6 +7,8 @@ import type {
   VitalsStore,
 } from "../../contexts/observability";
 import type { ProcessRunner } from "../../shared/kernel/ports";
+import { totalSpend } from "../../shared/kernel/run-history";
+import { RunHistoryReader } from "../state/run-history-reader";
 import { isRecord, readJsonSafe } from "./fs-status-files";
 
 /** Filesystem + git adapter for `shipwright vitals`. */
@@ -20,6 +22,7 @@ export class FsVitalsStore implements VitalsStore {
     private readonly repoDir: string,
     pipelineStateEnv?: string,
     private readonly clock: () => Date = () => new Date(),
+    private readonly history: RunHistoryReader = new RunHistoryReader(homeDir),
   ) {
     this.defaultStateFile = pipelineStateEnv || join(repoDir, ".claude", "pipeline-state.md");
     this.defaultArtifactsDir = join(repoDir, ".claude", "pipeline-artifacts");
@@ -84,6 +87,11 @@ export class FsVitalsStore implements VitalsStore {
   }
 
   async readBudgetConfig(): Promise<BudgetConfigRecord | null> {
+    const set = this.history.events().findLast((event) => event.type === "cost.budget_set");
+    if (set) {
+      const daily = typeof set.daily_budget_usd === "number" ? set.daily_budget_usd : 0;
+      return { enabled: set.enabled === true, dailyBudgetUsd: daily };
+    }
     const parsed = readJsonSafe(join(this.homeDir, ".shipwright", "budget.json"));
     if (!isRecord(parsed)) return null;
     return {
@@ -93,6 +101,11 @@ export class FsVitalsStore implements VitalsStore {
   }
 
   async readTodaySpendUsd(todayEpochSec: number): Promise<number> {
+    const today = this.history.events().filter((event) => event.ts_epoch >= todayEpochSec);
+    return totalSpend(today) + this.legacySpendUsd(todayEpochSec);
+  }
+
+  private legacySpendUsd(todayEpochSec: number): number {
     const parsed = readJsonSafe(join(this.homeDir, ".shipwright", "costs.json"));
     if (!isRecord(parsed) || !Array.isArray(parsed.entries)) return 0;
     let total = 0;
@@ -106,23 +119,12 @@ export class FsVitalsStore implements VitalsStore {
   }
 
   async readAverageStageCostUsd(): Promise<number> {
-    const file = join(this.homeDir, ".shipwright", "events.jsonl");
-    if (!existsSync(file)) return 0.5;
-    let sum = 0;
-    let count = 0;
-    for (const line of readFileSync(file, "utf8").split("\n")) {
-      if (!line.includes('"cost.record"')) continue;
-      try {
-        const obj = JSON.parse(line);
-        if (isRecord(obj) && obj.type === "cost.record" && typeof obj.cost_usd === "number") {
-          sum += obj.cost_usd;
-          count++;
-        }
-      } catch {
-        // Ignore malformed event.
-      }
-    }
-    return count > 0 && sum > 0 ? sum / count : 0.5;
+    const costs = this.history
+      .events()
+      .filter((event) => event.type === "cost.record")
+      .map((event) => event.cost_usd ?? 0);
+    const sum = costs.reduce((total, cost) => total + cost, 0);
+    return sum > 0 ? sum / costs.length : 0.5;
   }
 
   async readGitDiffInsertions(): Promise<number> {

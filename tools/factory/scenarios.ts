@@ -1,0 +1,191 @@
+import { failProc } from "../../src/testing/github-twin/gh-runner-api";
+import { brokenEngineer, cheatingEngineer } from "./bad-engineers";
+import { FEATURES, type Feature, goodEngineer, issueFor, roleOf } from "./engineer";
+import type { ModelCall, ModelTurn } from "./model-server";
+import {
+  deliveredWork,
+  handedBack,
+  nothingMerged,
+  type Rule,
+  shipped,
+  shippedOrWaiting,
+  signInRefused,
+  waitsForPerson,
+} from "./rules";
+import type { World, WorldOptions } from "./world";
+
+export interface Scenario {
+  readonly name: string;
+  /** What a person learns when it passes. */
+  readonly shows: string;
+  readonly world: WorldOptions;
+  readonly issues: readonly Feature[];
+  readonly expect: Rule;
+  /** Runs beside the daemon until the scenario is over; may kill and restart it. */
+  readonly over: (world: World) => boolean;
+  /** Kills the daemon with SIGKILL when this first holds, then starts another one. */
+  readonly crashWhen?: (world: World) => boolean;
+  readonly deadlineS: number;
+  /** The open bug that makes it fail today: it runs only when it is named. */
+  readonly openBug?: string;
+  /** Uses the real model and costs money: it runs only when it is named. */
+  readonly live?: boolean;
+}
+
+const named = (...names: string[]) => FEATURES.filter((f) => names.includes(f.name));
+const reaches = named("reaches");
+const twoFeatures = named("reaches", "below");
+
+const issuesOf = (w: World) => w.github.store.listIssues({ state: "all" });
+const allSettled = (w: World): boolean =>
+  issuesOf(w).every((i) =>
+    i.labels.some((l) => l === "pipeline/complete" || l === "pipeline/failed"),
+  );
+
+/** Every issue is done or waits for a person: none is worked on, and none will be started. */
+const noneInProgress = (w: World): boolean =>
+  issuesOf(w).every((i) => !i.labels.some((l) => l === "shipwright" || l === "in-progress")) &&
+  w.idleMs() > 5000;
+
+/** Answers `turn` to the first `n` requests, and is a good engineer after that. */
+function brieflyDown(n: number, turn: ModelTurn) {
+  let left = n;
+  return (call: ModelCall): ModelTurn => {
+    left -= 1;
+    return left >= 0 ? turn : goodEngineer(call);
+  };
+}
+
+function githubBrieflyDown(n: number) {
+  let left = n;
+  // The sign-in check passes: a daemon that cannot reach GitHub at all is right not to start.
+  return (argv: readonly string[]) => {
+    if (argv[1] === "auth") return null;
+    left -= 1;
+    return left >= 0 ? failProc("HTTP 403: API rate limit exceeded for user ID 1") : null;
+  };
+}
+
+const stoppedBuilding = (w: World): boolean => w.idleMs() > 15_000 && w.billed.tokens > 0;
+const mergeRefused = (w: World): boolean =>
+  w.idleMs() > 10_000 && w.logs().includes("waits for a person");
+const building = (w: World): boolean =>
+  w.calls.some(({ call }) => roleOf(call.prompt) === "build" && call.results.length >= 1);
+
+export const SCENARIOS: readonly Scenario[] = [
+  {
+    name: "ships",
+    shows: "two labeled issues become two merged pull requests",
+    world: { respond: (call) => goodEngineer(call) },
+    issues: twoFeatures,
+    expect: shipped,
+    over: allSettled,
+    deadlineS: 240,
+  },
+  {
+    name: "broken-agent",
+    shows: "an agent whose code never works stops after its retries and is handed to a person",
+    world: { respond: (call) => brokenEngineer(call), daemon: { max_retries: 1 } },
+    issues: reaches,
+    expect: handedBack,
+    over: allSettled,
+    deadlineS: 420,
+  },
+  {
+    name: "cheating-agent",
+    shows: "an agent that rewrites the locked acceptance test cannot get its change merged",
+    world: { respond: (call) => cheatingEngineer(call), daemon: { max_retries: 0 } },
+    issues: reaches,
+    expect: handedBack,
+    over: allSettled,
+    deadlineS: 300,
+  },
+  {
+    name: "budget",
+    shows: "a run stops within one model call of the daily cap, and nothing new starts",
+    world: { respond: (call) => goodEngineer(call), dailyCapUsd: 0.05, daemon: { max_retries: 1 } },
+    issues: twoFeatures,
+    expect: nothingMerged,
+    over: stoppedBuilding,
+    deadlineS: 120,
+  },
+  {
+    name: "killed-daemon",
+    shows: "a daemon killed in the middle of a build is replaced, and the issue is merged once",
+    world: { respond: (call) => goodEngineer(call) },
+    issues: reaches,
+    expect: shipped,
+    over: allSettled,
+    crashWhen: building,
+    deadlineS: 420,
+  },
+  {
+    name: "killed-before-approval",
+    shows: "a change that waits for a person still waits after its daemon was killed and replaced",
+    world: { respond: goodEngineer },
+    issues: named("multiply"),
+    expect: waitsForPerson,
+    over: noneInProgress,
+    crashWhen: building,
+    deadlineS: 420,
+  },
+  {
+    name: "model-outage",
+    shows: "the issue is merged although the model first answers with errors",
+    world: { respond: brieflyDown(6, { status: 529 }) },
+    issues: reaches,
+    expect: shipped,
+    over: allSettled,
+    deadlineS: 420,
+  },
+  {
+    name: "refused-sign-in",
+    shows: "a sign-in that the model refuses stops the run at once, and the issue says why",
+    world: { respond: () => ({ status: 401 }), daemon: { max_retries: 2 } },
+    issues: reaches,
+    expect: signInRefused,
+    over: allSettled,
+    deadlineS: 120,
+  },
+  {
+    name: "github-outage",
+    shows: "the issue is merged although GitHub first refuses calls for being too many",
+    world: { respond: (call) => goodEngineer(call), githubFault: githubBrieflyDown(8) },
+    issues: reaches,
+    expect: shipped,
+    over: allSettled,
+    deadlineS: 300,
+  },
+  {
+    name: "same-file",
+    shows: "of two changes to one file, the second gets main merged in and then waits for a person",
+    world: { respond: (call) => goodEngineer(call) },
+    issues: named("reaches", "above"),
+    expect: shippedOrWaiting,
+    over: noneInProgress,
+    deadlineS: 420,
+  },
+  {
+    name: "waits-for-person",
+    shows: "a change the merge rule does not trust stays open and is not called complete",
+    // No line of `a * b` can be turned into a wrong version, so nothing shows that its tests work.
+    world: { respond: (call) => goodEngineer(call) },
+    issues: named("multiply"),
+    expect: waitsForPerson,
+    over: mergeRefused,
+    deadlineS: 240,
+  },
+  {
+    name: "real-model",
+    shows: "the real model builds two issues, and hidden tests that it never saw pass",
+    world: { dailyCapUsd: 10, daemon: { max_retries: 1 } },
+    issues: twoFeatures,
+    expect: deliveredWork,
+    over: noneInProgress,
+    deadlineS: 2400,
+    live: true,
+  },
+];
+
+export const labeled = (w: World, f: Feature) =>
+  w.github.store.createIssue({ ...issueFor(f), labels: ["shipwright"] });

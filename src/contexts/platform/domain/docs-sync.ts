@@ -15,20 +15,20 @@ export interface ScriptMeta {
   readonly purpose: string;
 }
 
+const AUTO_SECTION = /<!--\s*AUTO:([a-zA-Z0-9_-]+)\s*-->\n?([\s\S]*?)<!--\s*\/AUTO:\1\s*-->/g;
+
 export function extractAutoSections(markdown: string): AutoSection[] {
   const sections: AutoSection[] = [];
-  const re = /<!--\s*AUTO:([a-zA-Z0-9_-]+)\s*-->\n?([\s\S]*?)<!--\s*\/AUTO:\1\s*-->/g;
-  for (const m of markdown.matchAll(re)) {
+  for (const m of markdown.matchAll(AUTO_SECTION)) {
     sections.push({ id: m[1] ?? "", current: (m[2] ?? "").trim() });
   }
   return sections;
 }
 
 export function replaceAutoSection(markdown: string, id: string, body: string): string {
-  const start = `<!-- AUTO:${id} -->`;
-  const end = `<!-- /AUTO:${id} -->`;
-  const re = new RegExp(`${start}[\\s\\S]*?${end}`, "g");
-  return markdown.replace(re, `${start}\n${body.trim()}\n${end}`);
+  return markdown.replace(AUTO_SECTION, (whole, found: string) =>
+    found === id ? `<!-- AUTO:${id} -->\n${body.trim()}\n<!-- /AUTO:${id} -->` : whole,
+  );
 }
 
 export function extractScriptPurpose(name: string, content: string): string {
@@ -38,14 +38,12 @@ export function extractScriptPurpose(name: string, content: string): string {
       .replace(/^#\s*/, "")
       .replace(/[║╔╗╚╝═]/g, "")
       .trim();
-    const dash = clean.search(/[—-]/);
-    const purpose =
-      dash < 0
-        ? ""
-        : clean
-            .slice(dash)
-            .replace(/^(?:—|--|-)/, "")
-            .trim();
+    // "sw-cost.sh — Counts tokens": the dash between spaces, not the one in the name.
+    const purpose = clean
+      .split(/\s(?:—|--|-)\s/)
+      .slice(1)
+      .join(" - ")
+      .trim();
     if (purpose) return purpose;
   }
   return "Shipwright CLI module";

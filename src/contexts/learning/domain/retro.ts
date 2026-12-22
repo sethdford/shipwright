@@ -36,41 +36,36 @@ export function formatRetroDuration(seconds: number): string {
   return `${rem}s`;
 }
 
-export function analyzeSprintEvents(events: readonly RetroEvent[]): SprintAnalysis {
-  let succeeded = 0;
-  let failed = 0;
-  let durSum = 0;
-  let retries = 0;
-  const stageDurs = new Map<string, number>();
-  const agents = new Set<string>();
-  for (const e of events) {
-    if (e.agent) agents.add(e.agent);
-    if (e.type === "pipeline.self_heal" || e.type === "pipeline.retry") retries += 1;
-    if (e.stage && typeof e.duration_s === "number") {
-      stageDurs.set(e.stage, Math.max(stageDurs.get(e.stage) ?? 0, e.duration_s));
-    }
-    if (
-      e.type === "pipeline.completed" ||
-      e.type === "pipeline_complete" ||
-      e.type === "pipeline_failed"
-    ) {
-      if (e.result === "failure" || e.result === "failed" || e.type === "pipeline_failed")
-        failed += 1;
-      else succeeded += 1;
-      durSum += e.duration_s ?? 0;
-    }
+const FINISHED = ["pipeline.completed", "pipeline_complete", "pipeline_failed"];
+const RETRIED = ["pipeline.self_heal", "pipeline.retry"];
+
+const hasFailed = (e: RetroEvent): boolean =>
+  e.type === "pipeline_failed" || e.result === "failure" || e.result === "failed";
+
+function slowestStage(events: readonly RetroEvent[]): string | null {
+  let slowest: { readonly stage: string; readonly seconds: number } | null = null;
+  for (const { stage, duration_s: seconds } of events) {
+    if (!stage || typeof seconds !== "number") continue;
+    if (!slowest || seconds > slowest.seconds) slowest = { stage, seconds };
   }
-  const total = succeeded + failed;
-  const slowest_stage = [...stageDurs.entries()].sort((a, b) => b[1] - a[1])[0]?.[0] ?? null;
+  return slowest?.stage ?? null;
+}
+
+export function analyzeSprintEvents(events: readonly RetroEvent[]): SprintAnalysis {
+  const finished = events.filter((e) => FINISHED.includes(e.type ?? ""));
+  const total = finished.length;
+  const failed = finished.filter(hasFailed).length;
+  const succeeded = total - failed;
+  const seconds = finished.reduce((sum, e) => sum + (e.duration_s ?? 0), 0);
   return {
     total,
     succeeded,
     failed,
     quality_score: total > 0 ? Math.round((succeeded / total) * 100) : null,
-    retries,
-    avg_duration_s: total > 0 ? Math.round(durSum / total) : 0,
-    slowest_stage,
-    agents: [...agents],
+    retries: events.filter((e) => RETRIED.includes(e.type ?? "")).length,
+    avg_duration_s: total > 0 ? Math.round(seconds / total) : 0,
+    slowest_stage: slowestStage(events),
+    agents: [...new Set(events.flatMap((e) => (e.agent ? [e.agent] : [])))],
   };
 }
 

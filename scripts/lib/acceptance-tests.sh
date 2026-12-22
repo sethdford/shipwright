@@ -314,7 +314,7 @@ acceptance_generate() {
         fi
         out=$(_acceptance_sw materialize --answer "$answer" --manifest "$manifest" --root "$PROJECT_ROOT" 2>&1) || rc=$?
         if [[ "$rc" -ne 0 ]]; then
-            warn "Acceptance tests: materialize failed (attempt ${attempt}): $(printf '%s' "$out" | head -1)"
+            warn "Acceptance tests: materialize failed (attempt ${attempt}): $(printf '%s' "$out" | head -4 | tr '\n' ' ')"
             _acceptance_discard "$manifest"
             if [[ "$out" == *"requires Bun"* ]]; then
                 error "Acceptance tests: cannot run without Bun"
