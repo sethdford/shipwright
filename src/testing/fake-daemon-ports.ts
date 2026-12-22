@@ -176,6 +176,9 @@ function makeFakeWorkers(c: FakeDaemonControls): DaemonWorkerPort {
     cleanupWorktree: async (wt) => {
       c.cleanedWorktrees.push(wt);
     },
+    cleanupIssue: async (issue) => {
+      c.cleanedWorktrees.push(`/tmp/wt-${issue}`);
+    },
   };
 }
 
