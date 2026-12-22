@@ -9,6 +9,7 @@ import type { WorkspaceStore } from "../../../shared/kernel/ports";
 import { complianceSha256Hex } from "../domain/compliance-wots";
 import {
   createBoundEnclaveQuote,
+  type EnclavePlatform,
   type EnclaveQuotePolicy,
   type HardwareAttestationQuote,
   verifyBoundEnclaveQuote,
@@ -104,22 +105,74 @@ function emitVerifyError(io: EnclaveCliIO, json: boolean, msg: string): number {
   return 2;
 }
 
+const VALID_PLATFORMS: readonly EnclavePlatform[] = [
+  "amd-sev-snp",
+  "intel-tdx",
+  "aws-nitro",
+  "tpm2-pcr",
+];
+const SHA_RE = /^(?!0{64}$)[0-9a-f]{64}$/;
+
+function parseVerifyPolicy(
+  args: readonly string[],
+):
+  | { readonly ok: true; readonly policy: EnclaveQuotePolicy }
+  | { readonly ok: false; readonly err: string } {
+  const mRaw = flagVal(args, "--expected-measurement");
+  if (!mRaw) {
+    return {
+      ok: false,
+      err: "enclave verify-quote [FAIL]: --expected-measurement <sha256> is required",
+    };
+  }
+  const measurements = mRaw
+    .split(",")
+    .map((s) => s.trim())
+    .filter(Boolean);
+  if (measurements.length === 0 || !measurements.every((m) => SHA_RE.test(m))) {
+    return { ok: false, err: "enclave verify-quote [FAIL]: invalid --expected-measurement hex" };
+  }
+  const tcbRaw = flagVal(args, "--min-tcb");
+  const minTcbVersion = tcbRaw !== undefined ? Number(tcbRaw) : 1;
+  if (!Number.isInteger(minTcbVersion) || minTcbVersion < 1) {
+    return { ok: false, err: "enclave verify-quote [FAIL]: --min-tcb must be a positive integer" };
+  }
+  const expectedNonce = flagVal(args, "--expected-nonce");
+  const expectedReceiptDigest = flagVal(args, "--expected-receipt");
+  const trustedPublicKeyHex = flagVal(args, "--trusted-pubkey");
+  return {
+    ok: true,
+    policy: {
+      allowedPlatforms: VALID_PLATFORMS,
+      allowedMeasurements: measurements,
+      minTcbVersion,
+      ...(expectedNonce !== undefined ? { expectedNonce } : {}),
+      ...(expectedReceiptDigest !== undefined ? { expectedReceiptDigest } : {}),
+      ...(trustedPublicKeyHex !== undefined ? { trustedPublicKeyHex } : {}),
+    },
+  };
+}
+
 async function runVerifyQuoteFile(
-  file: string,
+  args: readonly string[],
   ws: WorkspaceStore,
   json: boolean,
   io: EnclaveCliIO,
 ): Promise<number> {
+  const file = flagVal(args, "--file");
+  if (!file)
+    return emitVerifyError(
+      io,
+      json,
+      "enclave verify-quote [FAIL]: --file <quote.json> is required",
+    );
+  const parsedPolicy = parseVerifyPolicy(args);
+  if (!parsedPolicy.ok) return emitVerifyError(io, json, parsedPolicy.err);
   const raw = await ws.readText(file).catch(() => null);
   if (!raw) return emitVerifyError(io, json, `enclave verify-quote [FAIL]: cannot read ${file}`);
   try {
     const quote = JSON.parse(raw) as HardwareAttestationQuote;
-    const policy: EnclaveQuotePolicy = {
-      allowedPlatforms: ["amd-sev-snp", "intel-tdx", "aws-nitro", "tpm2-pcr"],
-      allowedMeasurements: [quote.measurementSha256],
-      minTcbVersion: 1,
-    };
-    const res = verifyBoundEnclaveQuote(quote, policy);
+    const res = verifyBoundEnclaveQuote(quote, parsedPolicy.policy);
     if (res.verified) await bumpV18EnclaveTelemetry(ws);
     io.out(
       json
@@ -132,26 +185,22 @@ async function runVerifyQuoteFile(
   }
 }
 
-export async function runEnclaveCommand(
+async function runEnclaveDemo(
   args: readonly string[],
   ws: WorkspaceStore,
+  json: boolean,
   io: EnclaveCliIO,
 ): Promise<number> {
-  const json = args.includes("--json");
-  if (args.includes("--help") || args.includes("-h")) {
-    io.out(
-      "Usage: shipwright enclave <verify-quote --file quote.json | demo [--out quote.json]> [--json]",
-    );
-    return 0;
-  }
-  const file = flagVal(args, "--file");
-  if (file) return runVerifyQuoteFile(file, ws, json, io);
   const { incOk, consOk, splitViewRejected, root } = runDemoLogChecks();
   const { validQuote, quoteOk, debugEnclaveRejected } = runDemoQuoteChecks(root);
   const passed = incOk && consOk && splitViewRejected && quoteOk && debugEnclaveRejected;
   const outPath = flagVal(args, "--out");
   if (passed && outPath) {
-    await ws.writeText(outPath, `${JSON.stringify(validQuote, null, 2)}\n`).catch(() => {});
+    try {
+      await ws.writeText(outPath, `${JSON.stringify(validQuote, null, 2)}\n`);
+    } catch {
+      return emitVerifyError(io, json, `enclave demo [FAIL]: cannot write ${outPath}`);
+    }
   }
   if (passed) await bumpV18EnclaveTelemetry(ws);
   const report = {
@@ -163,6 +212,7 @@ export async function runEnclaveCommand(
     hardwareQuoteVerified: quoteOk,
     debugEnclaveRejected,
     logMerkleRoot: root,
+    measurementSha256: validQuote.measurementSha256,
     ...(outPath ? { quotePath: outPath } : {}),
   };
   io.out(
@@ -171,4 +221,26 @@ export async function runEnclaveCommand(
       : `enclave [${passed ? "PASS" : "FAIL"}]: rfc6962Inc=${incOk} cons=${consOk} splitViewBlocked=${splitViewRejected} quote=${quoteOk} dbgBlocked=${debugEnclaveRejected}`,
   );
   return passed ? 0 : 2;
+}
+
+export async function runEnclaveCommand(
+  args: readonly string[],
+  ws: WorkspaceStore,
+  io: EnclaveCliIO,
+): Promise<number> {
+  const json = args.includes("--json");
+  if (args.includes("--help") || args.includes("-h")) {
+    io.out(
+      "Usage: shipwright enclave <verify-quote --file quote.json --expected-measurement sha256 [--min-tcb N] [--expected-nonce str] [--expected-receipt sha256] [--trusted-pubkey hex] | demo [--out quote.json]> [--json]",
+    );
+    return 0;
+  }
+  const sub = args.find((a) => !a.startsWith("-"));
+  if (sub === "verify-quote" || args.includes("--file")) {
+    return runVerifyQuoteFile(args, ws, json, io);
+  }
+  if (sub && sub !== "demo") {
+    return emitVerifyError(io, json, `enclave [FAIL]: unknown subcommand '${sub}'`);
+  }
+  return runEnclaveDemo(args, ws, json, io);
 }

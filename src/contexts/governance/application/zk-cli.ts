@@ -8,10 +8,10 @@
 import type { WorkspaceStore } from "../../../shared/kernel/ports";
 import {
   createZkDisclosureProof,
-  verifyZkDisclosureProof,
   type ZkClaimEntry,
   type ZkDisclosureProof,
 } from "../domain/zk-disclosure";
+import { verifyZkDisclosureProof } from "../domain/zk-disclosure-verify";
 import { runZkCircuitMode } from "./zk-circuit-runner";
 
 export interface ZkCliIO {
@@ -61,31 +61,56 @@ function emitZkFail(io: ZkCliIO, json: boolean, msg: string): number {
   return 2;
 }
 
-function extractClaimsFromBundle(parsed: Record<string, unknown>): readonly ZkClaimEntry[] {
+const SENSITIVE_KEY_RE =
+  /secret|private|digest|hash|sha256|merkle|controls|revenue|ssn|pii|password|token|api[_-]?key|email|sbom|credential|salary|vault|ddl|key/i;
+
+function randomWitnessSeed(): string {
+  const bytes = new Uint8Array(32);
+  crypto.getRandomValues(bytes);
+  return Array.from(bytes, (b) => b.toString(16).padStart(2, "0")).join("");
+}
+
+function extractClaimsFromBundle(
+  parsed: unknown,
+  discloseSet: ReadonlySet<string> | null,
+): readonly ZkClaimEntry[] {
+  if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) return [];
+  const obj = parsed as Record<string, unknown>;
   const claimsObj =
-    parsed.claims && typeof parsed.claims === "object" && !Array.isArray(parsed.claims)
-      ? (parsed.claims as Record<string, unknown>)
-      : parsed;
+    obj.claims && typeof obj.claims === "object" && !Array.isArray(obj.claims)
+      ? (obj.claims as Record<string, unknown>)
+      : obj;
   const entries: ZkClaimEntry[] = [];
   for (const [k, v] of Object.entries(claimsObj)) {
-    const val = typeof v === "object" ? JSON.stringify(v) : String(v);
-    const confidential = /secret|private|digest|hash|sha256|merkle|controls/i.test(k);
+    const val = typeof v === "object" && v !== null ? JSON.stringify(v) : String(v);
+    const confidential = discloseSet ? !discloseSet.has(k) : SENSITIVE_KEY_RE.test(k);
     entries.push({ key: k, value: val, confidential });
   }
-  return entries.length > 0 ? entries : DEMO_CLAIMS;
+  return entries;
 }
 
 async function runZkVerifyFile(
-  proofPath: string,
+  args: readonly string[],
   ws: WorkspaceStore,
   json: boolean,
   io: ZkCliIO,
 ): Promise<number> {
+  const proofPath = flagVal(args, "--proof");
+  if (!proofPath) return emitZkFail(io, json, "zk verify [FAIL]: --proof <file.json> is required");
   const raw = await ws.readText(proofPath).catch(() => null);
   if (!raw) return emitZkFail(io, json, `zk verify [FAIL]: cannot read ${proofPath}`);
   try {
     const proof = JSON.parse(raw) as ZkDisclosureProof;
-    const res = verifyZkDisclosureProof(proof);
+    const expectedMerkleRoot = flagVal(args, "--expected-root");
+    const trustedPublicKeyHex = flagVal(args, "--trusted-pubkey");
+    const policy =
+      expectedMerkleRoot !== undefined || trustedPublicKeyHex !== undefined
+        ? {
+            ...(expectedMerkleRoot !== undefined ? { expectedMerkleRoot } : {}),
+            ...(trustedPublicKeyHex !== undefined ? { trustedPublicKeyHex } : {}),
+          }
+        : undefined;
+    const res = verifyZkDisclosureProof(proof, policy);
     if (res.verified) await bumpV17ZkTelemetry(ws);
     const out = { schema: "zk-verify-report-1", proofPath, ...res };
     io.out(
@@ -101,6 +126,7 @@ async function runZkVerifyFile(
 
 async function loadZkClaims(
   bundlePath: string | undefined,
+  discloseSet: ReadonlySet<string> | null,
   ws: WorkspaceStore,
 ): Promise<
   | { readonly ok: true; readonly claims: readonly ZkClaimEntry[] }
@@ -110,43 +136,81 @@ async function loadZkClaims(
   const raw = await ws.readText(bundlePath).catch(() => null);
   if (!raw) return { ok: false, err: `zk prove [FAIL]: cannot read ${bundlePath}` };
   try {
-    return {
-      ok: true,
-      claims: extractClaimsFromBundle(JSON.parse(raw) as Record<string, unknown>),
-    };
+    const claims = extractClaimsFromBundle(JSON.parse(raw), discloseSet);
+    if (claims.length === 0) {
+      return { ok: false, err: `zk prove [FAIL]: bundle ${bundlePath} contains no claims` };
+    }
+    return { ok: true, claims };
   } catch {
     return { ok: false, err: `zk prove [FAIL]: invalid JSON in ${bundlePath}` };
   }
 }
 
+function checkNoConfidentialLeak(
+  rawProof: string,
+  claims: readonly ZkClaimEntry[],
+  disclosedKeys: ReadonlySet<string>,
+): boolean {
+  for (const c of claims) {
+    if (disclosedKeys.has(c.key) && !c.confidential) continue;
+    if (c.value.length >= 4 && rawProof.includes(c.value)) return false;
+  }
+  return true;
+}
+
 function buildAndAuditZkProof(
   statementId: string,
   claims: readonly ZkClaimEntry[],
-  discloseArg: string | undefined,
+  discloseKeys: readonly string[],
 ) {
-  const discloseKeys = discloseArg
-    ? discloseArg
-        .split(",")
-        .map((s) => s.trim())
-        .filter(Boolean)
-    : claims.filter((c) => !c.confidential).map((c) => c.key);
   const proof = createZkDisclosureProof({
     statementId,
     claims,
     discloseKeys,
-    witnessSeed: `sw-zk-${Date.now()}`,
+    witnessSeed: randomWitnessSeed(),
   });
   const verified = verifyZkDisclosureProof(proof);
-  const tamperRejected = !verifyZkDisclosureProof({
-    ...proof,
-    disclosures: proof.disclosures.map((d, i) => (i === 0 ? { ...d, value: "FORGED" } : d)),
-  }).verified;
-  const rawProof = JSON.stringify(proof);
-  const zeroConfidentialLeak =
-    !rawProof.includes("48920000_CONFIDENTIAL") &&
-    !rawProof.includes("secret-proprietary-sdk") &&
-    !rawProof.includes("users_ssn_vault_private");
+  const tamperRejected =
+    proof.disclosures.length > 0 &&
+    !verifyZkDisclosureProof({
+      ...proof,
+      disclosures: proof.disclosures.map((d, i) => (i === 0 ? { ...d, value: "FORGED" } : d)),
+    }).verified;
+  const zeroConfidentialLeak = checkNoConfidentialLeak(
+    JSON.stringify(proof),
+    claims,
+    new Set(proof.disclosures.map((d) => d.key)),
+  );
   return { proof, verified, tamperRejected, zeroConfidentialLeak };
+}
+
+async function persistZkProof(
+  ws: WorkspaceStore,
+  proof: ZkDisclosureProof,
+  explicitOut: string | undefined,
+): Promise<
+  { readonly ok: true; readonly outPath?: string } | { readonly ok: false; readonly err: string }
+> {
+  const outPath = explicitOut ?? (ws.home ? `${ws.home}/.shipwright/v17-zk-proof.json` : undefined);
+  if (!outPath) return { ok: true };
+  try {
+    await ws.writeText(outPath, `${JSON.stringify(proof, null, 2)}\n`);
+    return { ok: true, outPath };
+  } catch {
+    return explicitOut
+      ? { ok: false, err: `zk prove [FAIL]: cannot write ${explicitOut}` }
+      : { ok: true };
+  }
+}
+
+function parseDiscloseList(args: readonly string[]): readonly string[] | null {
+  const raw = flagVal(args, "--disclose");
+  return raw
+    ? raw
+        .split(",")
+        .map((s) => s.trim())
+        .filter(Boolean)
+    : null;
 }
 
 async function runZkProveOrDemo(
@@ -156,34 +220,36 @@ async function runZkProveOrDemo(
   io: ZkCliIO,
 ): Promise<number> {
   const bundlePath = flagVal(args, "--bundle") ?? flagVal(args, "--receipt");
-  const loaded = await loadZkClaims(bundlePath, ws);
+  const explicit = parseDiscloseList(args);
+  const loaded = await loadZkClaims(bundlePath, explicit ? new Set(explicit) : null, ws);
   if (!loaded.ok) return emitZkFail(io, json, loaded.err);
-  const { proof, verified, tamperRejected, zeroConfidentialLeak } = buildAndAuditZkProof(
+  const keys = explicit ?? loaded.claims.filter((c) => !c.confidential).map((c) => c.key);
+  const res = buildAndAuditZkProof(
     bundlePath ? `bundle:${bundlePath}` : "shipwright-v17-zk-audit",
     loaded.claims,
-    flagVal(args, "--disclose"),
+    keys,
   );
-  const passed = verified.verified && tamperRejected && zeroConfidentialLeak;
-  const outPath =
-    flagVal(args, "--out") ?? (ws.home ? `${ws.home}/.shipwright/v17-zk-proof.json` : undefined);
-  if (passed && outPath) {
-    await ws.writeText(outPath, `${JSON.stringify(proof, null, 2)}\n`).catch(() => {});
-  }
+  const passed = res.verified.verified && res.tamperRejected && res.zeroConfidentialLeak;
+  const saved = passed
+    ? await persistZkProof(ws, res.proof, flagVal(args, "--out"))
+    : { ok: true as const };
+  if (!saved.ok) return emitZkFail(io, json, saved.err);
   if (passed) await bumpV17ZkTelemetry(ws);
   const report = {
     schema: "zk-disclosure-report-1",
     passed,
-    disclosedCount: verified.disclosedCount,
-    redactedLeafCount: verified.redactedLeafCount,
-    zeroConfidentialLeak,
-    tamperRejected,
-    merkleRoot: proof.merkleRoot,
-    ...(outPath ? { proofPath: outPath } : {}),
+    disclosedCount: res.verified.disclosedCount,
+    redactedLeafCount: res.verified.redactedLeafCount,
+    zeroConfidentialLeak: res.zeroConfidentialLeak,
+    tamperRejected: res.tamperRejected,
+    merkleRoot: res.proof.merkleRoot,
+    wotsPublicKeyHex: res.proof.wotsSignature.wotsPublicKeyHex,
+    ...(saved.outPath ? { proofPath: saved.outPath } : {}),
   };
   io.out(
     json
       ? JSON.stringify(report, null, 2)
-      : `zk [${passed ? "PASS" : "FAIL"}]: disclosed=${report.disclosedCount} redacted=${report.redactedLeafCount} zeroLeak=${zeroConfidentialLeak} tamperRejected=${tamperRejected}`,
+      : `zk [${passed ? "PASS" : "FAIL"}]: disclosed=${report.disclosedCount} redacted=${report.redactedLeafCount} zeroLeak=${res.zeroConfidentialLeak} tamperRejected=${res.tamperRejected}`,
   );
   return passed ? 0 : 2;
 }
@@ -196,14 +262,24 @@ export async function runZkCommand(
   const json = args.includes("--json");
   if (args.includes("--help") || args.includes("-h")) {
     io.out(
-      "Usage: shipwright zk <prove [--bundle file.json] [--disclose k1,k2] [--out proof.json] | verify --proof file.json | --circuit [--debits a,b --credits c,d] [--verify-circuit file.json] | demo> [--json]",
+      "Usage: shipwright zk <prove [--bundle file.json] [--disclose k1,k2] [--out proof.json] | verify --proof file.json [--expected-root hex] [--trusted-pubkey hex] | --circuit [--debits a,b --credits c,d | --prove-slo --observed X --limit L] [--verify-circuit file.json | --verify-slo file.json] | demo> [--json]",
     );
     return 0;
   }
-  if (args.includes("--circuit") || args.includes("--verify-circuit")) {
+  if (
+    args.includes("--circuit") ||
+    args.includes("--verify-circuit") ||
+    args.includes("--prove-slo") ||
+    args.includes("--verify-slo")
+  ) {
     return runZkCircuitMode(args, ws, json, io);
   }
-  const proofFile = flagVal(args, "--proof");
-  if (proofFile) return runZkVerifyFile(proofFile, ws, json, io);
+  const sub = args.find((a) => !a.startsWith("-"));
+  if (sub === "verify" || args.includes("--proof")) {
+    return runZkVerifyFile(args, ws, json, io);
+  }
+  if (sub && sub !== "prove" && sub !== "demo") {
+    return emitZkFail(io, json, `zk [FAIL]: unknown subcommand '${sub}'`);
+  }
   return runZkProveOrDemo(args, ws, json, io);
 }

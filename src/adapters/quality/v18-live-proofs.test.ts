@@ -52,10 +52,11 @@ describe("Shipwright v18.0 Deep-Frontier Live E2E Proofs (Zero Mocks)", () => {
       expect(ind.data.sagaUnboundedProved).toBe(true);
       expect(ind.data.unfencedRejectedInductively).toBe(true);
 
-      // Pillar 2: Zero-crate Rust 255-bit Pedersen + CDS ZK Circuit + offline tamper rejection
+      // Pillar 2: Zero-crate Rust secp256k1 Pedersen + 24-bit CDS ZK Circuit + offline tamper rejection
       const zkSelf = await run(["zk", "--circuit", "--json"]);
       expect(zkSelf.exitCode).toBe(0);
       expect(zkSelf.data.passed).toBe(true);
+      expect(zkSelf.data.curve).toBe("secp256k1");
 
       const balPath = join(testEnv.home, "bal-proof.json");
       const bal = await run([
@@ -80,6 +81,28 @@ describe("Shipwright v18.0 Deep-Frontier Live E2E Proofs (Zero Mocks)", () => {
       writeFileSync(tamperedBalPath, JSON.stringify(proofObj));
       expect((await run(["zk", "--verify-circuit", tamperedBalPath, "--json"])).exitCode).toBe(2);
 
+      // Unpaired --debits without --credits must fail closed
+      expect((await run(["zk", "--circuit", "--debits", "100", "--json"])).exitCode).toBe(2);
+
+      // Standalone 24-bit CDS SLO proof roundtrip
+      const sloPath = join(testEnv.home, "slo-proof.json");
+      expect(
+        (
+          await run([
+            "zk",
+            "--prove-slo",
+            "--observed",
+            "120",
+            "--limit",
+            "250",
+            "--out",
+            sloPath,
+            "--json",
+          ])
+        ).exitCode,
+      ).toBe(0);
+      expect((await run(["zk", "--verify-slo", sloPath, "--json"])).exitCode).toBe(0);
+
       // Pillar 3: RFC 6962 Transparency Log + Hardware Enclave Quote
       const quotePath = join(testEnv.home, "enclave-quote.json");
       const enc = await run(["enclave", "demo", "--out", quotePath, "--json"]);
@@ -88,9 +111,23 @@ describe("Shipwright v18.0 Deep-Frontier Live E2E Proofs (Zero Mocks)", () => {
       expect(enc.data.rfc6962ConsistencyProved).toBe(true);
       expect(enc.data.splitViewHistoryRewriteRejected).toBe(true);
       expect(enc.data.debugEnclaveRejected).toBe(true);
+      // Fail-closed: verify-quote without --expected-measurement MUST fail
       expect((await run(["enclave", "verify-quote", "--file", quotePath, "--json"])).exitCode).toBe(
-        0,
+        2,
       );
+      expect(
+        (
+          await run([
+            "enclave",
+            "verify-quote",
+            "--file",
+            quotePath,
+            "--expected-measurement",
+            String(enc.data.measurementSha256),
+            "--json",
+          ])
+        ).exitCode,
+      ).toBe(0);
 
       // Pillar 4: Assume-Guarantee Compositional Multi-Service Verifier
       const comp = await run(["compose", "demo", "--json"]);
