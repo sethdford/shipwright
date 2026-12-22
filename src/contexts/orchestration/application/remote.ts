@@ -193,7 +193,7 @@ async function cmdStatus(port: RemotePort, io: RemoteIO): Promise<number> {
   const rows: MachineHealthRow[] = [];
   for (const machine of reg.machines) {
     const raw = await port.probeMachineHealth(machine);
-    const parsed = parseHealthOutput(raw, isLocalhost(machine.host));
+    const parsed = parseHealthOutput(raw);
     rows.push({ machine, ...parsed });
   }
   io.out(renderMachineHealthTable(rows, port.nowDisplay()));

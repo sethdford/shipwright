@@ -14,6 +14,7 @@ import type {
   ChecksPort,
   CiWorkflowPort,
   ConnectPort,
+  GithubAppPort,
   PrLifecyclePort,
 } from "../contexts/integrations";
 import type {
@@ -153,6 +154,8 @@ export interface CommandContext {
   readonly architecture: () => ArchitecturePort;
   /** Signed ProofReceipt attestation and 3-tier trust policy ports for `shipwright trust`. */
   readonly trust: () => TrustPort;
+  /** GitHub App sign-in and webhook signatures for `shipwright github-app`. */
+  readonly githubApp: () => GithubAppPort;
   /** Exploit-gated security verification and MCP/skill pinning ports for `shipwright redteam`. */
   readonly redteam: () => RedteamPort;
   /** Sprint retrospective engine store for `shipwright retro`. */

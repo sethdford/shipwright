@@ -33,7 +33,7 @@ async function liveWriter(runner: FakeProcessRunner) {
   const lease = await durability.queue.claim("p", "w1", 5_000);
   if (!lease.ok || !lease.value) throw new Error("expected lease");
   return {
-    writer: new GhGithubWriter(runner, durability.sideEffects),
+    writer: new GhGithubWriter(runner, durability.sideEffects, undefined, async () => {}),
     fence: lease.value.fence,
     durability,
     advance: (ms: number) => {

@@ -296,6 +296,21 @@ describe("runLoop (durable)", () => {
     expect(out.some((l) => l.includes("LOOP_COMPLETE refused by the quality gate"))).toBe(true);
   });
 
+  test("an agent that leaves the same token in its diff ends the loop", async () => {
+    const out: string[] = [];
+    const res = await runLoop(
+      mustParse(["Leak", "--max-iterations", "20", "--test-cmd", "bun test"]),
+      makePorts({
+        responses: ["LOOP_COMPLETE"],
+        diffText: (n) => `+ ${n}: const t = 'ghp_123456789012345678901234567890123456';`,
+      }).ports,
+      (l) => out.push(l),
+    );
+    expect(res.ok && res.value.status).toBe("circuit_breaker");
+    expect(res.ok && res.value.iterations).toBeLessThan(6);
+    expect(out.join("\n")).toContain("the quality gate refused");
+  });
+
   test("a large removal finishes only when the goal asks for one (#8950)", async () => {
     const diffText = Array.from({ length: 500 }, (_, i) => `-const old${i} = ${i};`).join("\n");
     const run = (goal: string) =>

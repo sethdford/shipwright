@@ -55,7 +55,7 @@ export * from "./application/pcc";
 export { type ProofReport, type ProofRequest, runProof } from "./application/proof";
 export * from "./application/protocol-cli";
 export * from "./application/protocol-inductive-runner";
-export { type ProveIO, runProve } from "./application/prove";
+export { runProve } from "./application/prove";
 export { type RedteamIO, runRedteam } from "./application/redteam";
 export { type RegressionIO, runRegression } from "./application/regression";
 export { type ReviewRerunIO, runReviewRerun } from "./application/review-rerun";

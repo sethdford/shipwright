@@ -43,28 +43,23 @@ function findMatching(
   return toks.length - 1;
 }
 
+const LOOP_EXITS = ["break", "return", "throw"];
+
+/** Where the function that starts at `start` ends: after its braces, or at its semicolon. */
+function endOfFunction(body: readonly TsTok[], start: number): number {
+  const brace = body.findIndex((t, at) => at > start && t.val === "{");
+  if (brace >= 0) return findMatching(body, brace, "{", "}") + 1;
+  const semicolon = body.findIndex((t, at) => at > start && t.val === ";");
+  return semicolon < 0 ? body.length : semicolon + 1;
+}
+
+/** Whether the loop can leave by itself. What a function inside it does is not counted. */
 function hasDirectLoopExit(body: readonly TsTok[]): boolean {
-  let fnDepth = 0;
   let skipTo = 0;
   for (const [i, t] of body.entries()) {
     if (i < skipTo) continue;
-    if (t.val === "function" || t.val === "=>") {
-      const brace = body.findIndex((b, idx) => idx > i && b.val === "{");
-      if (brace >= 0) {
-        skipTo = findMatching(body, brace, "{", "}") + 1;
-        continue;
-      }
-      fnDepth += 1;
-      continue;
-    }
-    if (fnDepth > 0 && t.val === ";") {
-      fnDepth = 0;
-      continue;
-    }
-    if (fnDepth > 0 || body[i - 1]?.val === ".") continue;
-    if (t.kind === "id" && (t.val === "break" || t.val === "return" || t.val === "throw")) {
-      return true;
-    }
+    if (t.val === "function" || t.val === "=>") skipTo = endOfFunction(body, i);
+    else if (t.kind === "id" && LOOP_EXITS.includes(t.val) && body[i - 1]?.val !== ".") return true;
   }
   return false;
 }

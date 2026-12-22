@@ -8,7 +8,7 @@ export const githubAppCommand: Command = {
   summary: "Configure GitHub App manifests, webhooks, and installation tokens",
   usage: "shipwright github-app <status|manifest|events|token|verify|help> [args]",
   run(args, ctx) {
-    return runGithubApp(args, ctx.workspace(), {
+    return runGithubApp(args, ctx.workspace(), ctx.githubApp(), {
       out: (line) => ctx.io.out(`${line}\n`),
       err: (line) => ctx.io.err(`${line}\n`),
     });

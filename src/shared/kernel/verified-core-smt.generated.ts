@@ -23,4 +23,14 @@ export const VERIFIED_CORE_SMT = {
     "(define-fun countAfter ((happened Bool) (count Int)) Int (ite happened (+ count 1) count))",
   flowAllowed:
     "(define-fun flowAllowed ((sinkInPurpose Bool) (inputRank Int) (requiredRank Int)) Bool (and sinkInPurpose (<= requiredRank inputRank)))",
+  attemptAllowed:
+    "(define-fun attemptAllowed ((attempt Int) (cap Int)) Bool (and (<= 0 attempt) (<= attempt cap)))",
+  retryAllowed:
+    "(define-fun retryAllowed ((attempt Int) (maxRetries Int) (cap Int)) Bool (and (< attempt maxRetries) (< attempt cap)))",
+  stageSettled:
+    "(define-fun stageSettled ((enabled Bool) (complete Bool) (skipped Bool)) Bool (or (or (not enabled) complete) skipped))",
+  countsAfterRepair:
+    "(define-fun countsAfterRepair ((isCheck Bool) (settled Bool)) Bool (and settled (not isCheck)))",
+  patchMayLand:
+    "(define-fun patchMayLand ((onExpectedCommit Bool) (checkoutClean Bool) (violations Int) (files Int) (maxFiles Int) (added Int) (maxAdded Int) (deleted Int) (maxDeleted Int)) Bool (and (and (and (and (and onExpectedCommit checkoutClean) (= violations 0)) (<= files maxFiles)) (<= added maxAdded)) (<= deleted maxDeleted)))",
 } as const;

@@ -1,3 +1,5 @@
+import { DEFAULT_MODEL_PRICING } from "./model-pricing";
+
 export type ModelProvider = "anthropic" | "openai" | "google" | "local";
 export type PipelineStage = "triage" | "plan" | "build" | "test" | "review" | "redteam";
 export type ComplexityTier = "S" | "M" | "L" | "XL";
@@ -41,8 +43,8 @@ export const FRONTIER_MODEL_CATALOG: readonly CatalogModel[] = [
     id: "haiku",
     provider: "anthropic",
     tier: "fast",
-    inputUsdPerM: 0.8,
-    outputUsdPerM: 4.0,
+    inputUsdPerM: DEFAULT_MODEL_PRICING.haiku.inputPerM,
+    outputUsdPerM: DEFAULT_MODEL_PRICING.haiku.outputPerM,
     contextTokens: 200_000,
     strengths: ["triage", "test"],
   },
@@ -50,8 +52,8 @@ export const FRONTIER_MODEL_CATALOG: readonly CatalogModel[] = [
     id: "sonnet",
     provider: "anthropic",
     tier: "balanced",
-    inputUsdPerM: 3.0,
-    outputUsdPerM: 15.0,
+    inputUsdPerM: DEFAULT_MODEL_PRICING.sonnet.inputPerM,
+    outputUsdPerM: DEFAULT_MODEL_PRICING.sonnet.outputPerM,
     contextTokens: 200_000,
     strengths: ["plan", "build", "test", "review"],
   },
@@ -59,8 +61,8 @@ export const FRONTIER_MODEL_CATALOG: readonly CatalogModel[] = [
     id: "opus",
     provider: "anthropic",
     tier: "frontier",
-    inputUsdPerM: 15.0,
-    outputUsdPerM: 75.0,
+    inputUsdPerM: DEFAULT_MODEL_PRICING.opus.inputPerM,
+    outputUsdPerM: DEFAULT_MODEL_PRICING.opus.outputPerM,
     contextTokens: 200_000,
     strengths: ["plan", "build", "review", "redteam"],
   },

@@ -1,3 +1,5 @@
+import { INPUTS } from "./sample-inputs";
+
 /** The files that commands need as input: small, valid, and with an answer that is known. */
 const json = (value: unknown): string => `${JSON.stringify(value, null, 2)}\n`;
 const SHA = "a".repeat(40);
@@ -45,6 +47,7 @@ const TRACE = {
 };
 
 export const SAMPLES: Readonly<Record<string, string>> = {
+  ...INPUTS,
   "samples/spec.md": `# Orders
 
 ## Requirements
@@ -67,6 +70,11 @@ export const SAMPLES: Readonly<Record<string, string>> = {
   }),
   "samples/half-evidence.json": json({
     bindings: [{ reqId: "REQ-001", artifact: "orders.test.ts", kind: "unit_test", passed: true }],
+  }),
+  "samples/project/config/policy.json": json({
+    evidence: {
+      collectors: [{ name: "adds-up", type: "cli", command: "expr 2 + 3", expectedExitCode: 0 }],
+    },
   }),
   "samples/campaign.json": json(CAMPAIGN),
   "samples/tasks.json": json({ name: "tour", tasks: [TASK] }),

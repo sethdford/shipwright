@@ -22,10 +22,13 @@ const startsAreCapped =
         : [];
     });
 
-const oneAtATime: Rule = ({ liveAtOnce }) =>
-  [...liveAtOnce].flatMap(([issue, n]) =>
+const oneAtATime: Rule = ({ liveAtOnce, spawns }) => {
+  // The watcher finds pipelines by their command line: when that changes, it must not go blind.
+  if (spawns.length > 0 && liveAtOnce.size === 0) return ["no running pipeline was ever seen"];
+  return [...liveAtOnce].flatMap(([issue, n]) =>
     n > 1 ? [`${n} pipelines for issue #${issue} were alive at the same time`] : [],
   );
+};
 
 const spendIsRecorded: Rule = ({ billedTokens, ledgerTokens }) =>
   ledgerTokens < billedTokens * LEDGER_SHARE
@@ -61,11 +64,12 @@ const stopsWhenAsked: Rule = ({ stoppedCleanly }) =>
   stoppedCleanly ? [] : ["the daemon did not stop when asked"];
 
 export interface RuleLimits {
-  readonly maxStarts?: number;
+  /** Null: the caller counts the starts itself. */
+  readonly maxStarts?: number | null;
   readonly parallel: number;
 }
 export const alwaysTrue = ({ maxStarts = MAX_STARTS, parallel }: RuleLimits): readonly Rule[] => [
-  startsAreCapped(Math.min(maxStarts, MAX_STARTS)),
+  ...(maxStarts === null ? [] : [startsAreCapped(Math.min(maxStarts, MAX_STARTS))]),
   oneAtATime,
   spendIsRecorded,
   capHolds(parallel),

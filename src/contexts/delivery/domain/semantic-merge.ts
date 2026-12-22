@@ -172,34 +172,46 @@ function consumerUsesChange(
  * Detects cross-worker semantic merge conflicts across disjoint unified diffs before merge.
  * Returns concrete producer->consumer conflicts whenever one worker breaks a contract another adds calls to.
  */
+interface WorkerChanges {
+  readonly nodeId: string;
+  readonly changes: ReturnType<typeof extractContractChanges>;
+  readonly added: ReturnType<typeof splitDiffLines>["added"];
+}
+
+/** Where one worker still uses what another one changed. */
+function conflictsBetween(
+  producer: WorkerChanges,
+  consumer: WorkerChanges,
+): readonly SemanticMergeConflict[] {
+  return producer.changes.flatMap((change) => {
+    const line = consumerUsesChange(consumer.added, change);
+    if (!line) return [];
+    return {
+      producerWorker: producer.nodeId,
+      consumerWorker: consumer.nodeId,
+      symbol: change.symbol,
+      kind: change.kind,
+      evidence: `${producer.nodeId} ${change.detail}, while ${consumer.nodeId} adds "${line}"`,
+    };
+  });
+}
+
 export function detectSemanticMergeConflicts(
   patches: readonly DiffCarrier[],
 ): readonly SemanticMergeConflict[] {
-  const changesByWorker = patches.map((p) => ({
+  const workers = patches.map((p) => ({
     nodeId: p.nodeId,
     changes: extractContractChanges(p.nodeId, p.diff),
     added: splitDiffLines(p.diff).added,
   }));
-  const conflicts: SemanticMergeConflict[] = [];
-  const seen = new Set<string>();
-  for (const producer of changesByWorker) {
-    for (const change of producer.changes) {
-      for (const consumer of changesByWorker) {
-        if (consumer.nodeId === producer.nodeId) continue;
-        const line = consumerUsesChange(consumer.added, change);
-        if (!line) continue;
-        const key = `${producer.nodeId}|${consumer.nodeId}|${change.symbol}|${change.kind}`;
-        if (seen.has(key)) continue;
-        seen.add(key);
-        conflicts.push({
-          producerWorker: producer.nodeId,
-          consumerWorker: consumer.nodeId,
-          symbol: change.symbol,
-          kind: change.kind,
-          evidence: `${producer.nodeId} ${change.detail}, while ${consumer.nodeId} adds "${line}"`,
-        });
+  const found = new Map<string, SemanticMergeConflict>();
+  for (const producer of workers) {
+    for (const consumer of workers.filter((w) => w.nodeId !== producer.nodeId)) {
+      for (const c of conflictsBetween(producer, consumer)) {
+        const key = `${c.producerWorker}|${c.consumerWorker}|${c.symbol}|${c.kind}`;
+        if (!found.has(key)) found.set(key, c);
       }
     }
   }
-  return conflicts;
+  return [...found.values()];
 }

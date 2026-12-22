@@ -161,15 +161,35 @@ export function validateTwinManifest(manifest: TwinManifest): {
   return { ok: errors.length === 0, errors };
 }
 
-export function applyChaosPreset(manifest: TwinManifest, rate = 0.25): TwinManifest {
+const SLOW_WEBHOOK: Omit<ChaosFaultRule, "rate"> = {
+  targetPath: "/webhooks/ci",
+  fault: "latency",
+  latencyMs: 25,
+};
+
+/**
+ * Adds faults to a manifest. `rate` is the share of the requests to a route that get its fault, so
+ * the replay runs often enough for that share: at 0.25 four times, with one fault on each route.
+ */
+export function applyChaosPreset(
+  manifest: TwinManifest,
+  rate = 0.25,
+  faults: readonly Omit<ChaosFaultRule, "rate">[] = [SLOW_WEBHOOK],
+): TwinManifest {
   const clamped = Math.min(1, Math.max(0, rate));
-  const chaosFault: ChaosFaultRule = {
-    targetPath: "/webhooks/ci",
-    fault: "latency",
-    rate: clamped,
-    latencyMs: 25,
-  };
-  return { ...manifest, faults: [...manifest.faults, chaosFault] };
+  const rounds = clamped === 0 ? 1 : Math.min(20, Math.ceil(1 / clamped));
+  const replay = Array.from({ length: rounds }, (_, round) =>
+    manifest.replay.map((step) =>
+      round === 0 ? step : { ...step, id: `${step.id}.${round + 1}` },
+    ),
+  ).flat();
+  const added = faults.map((fault) => ({ ...fault, rate: clamped }));
+  return { ...manifest, faults: [...manifest.faults, ...added], replay };
+}
+
+/** Whether the nth request to a route gets a fault. The first one does, then as often as `rate`. */
+export function isFaulty(rate: number, nth: number): boolean {
+  return Math.ceil(nth * rate) > Math.ceil((nth - 1) * rate);
 }
 
 export function evaluateReplayOutcomes(

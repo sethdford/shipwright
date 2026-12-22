@@ -1,5 +1,5 @@
 /** Port definitions for `shipwright connect`. */
-import type { TeamConfig } from "./domain/connect";
+import type { ActiveJobSummary, ConnectEvent, TeamConfig } from "./domain/connect";
 
 export interface ConnectIO {
   out(text: string): void;
@@ -12,8 +12,12 @@ export interface ConnectPaths {
   readonly teamConfigFile: string;
   readonly connectLog: string;
   readonly daemonPidFile: string;
-  readonly daemonStateFile: string;
-  readonly eventsFile: string;
+}
+
+export interface ConnectWork {
+  readonly activeJobs: readonly ActiveJobSummary[];
+  readonly queued: readonly number[];
+  readonly events: readonly ConnectEvent[];
 }
 
 export interface ConnectPort {
@@ -27,8 +31,8 @@ export interface ConnectPort {
   processStartTime(pid: number): Promise<string | null>;
   readTeamConfig(): TeamConfig | null;
   saveTeamConfig(serializedJson: string): void;
-  readDaemonStateRaw(): string | null;
-  readEventsRaw(): string | null;
+  /** The daemon's jobs, the issues that wait, and all events of the run history, oldest first. */
+  readWork(): ConnectWork;
   readDefaultDashboardPort(): number;
   resolveGitUserName(): Promise<string | null>;
   resolveShortHostname(): Promise<string>;

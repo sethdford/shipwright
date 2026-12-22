@@ -5,10 +5,11 @@
 import type { WorkspaceStore } from "../../../shared/kernel/ports";
 import {
   type DeploymentRecord,
+  everSucceeded,
   formatDeploymentTable,
   isValidDeployState,
   parseDeploymentList,
-  selectRollbackTarget,
+  rollbackCandidates,
 } from "../domain/deploy";
 import { parseGitRemoteSlug } from "../domain/github-query";
 
@@ -73,6 +74,28 @@ async function handleRecord(
   return 0;
 }
 
+/** Goes back to the newest older deployment that worked: one that failed is no way back. */
+async function planRollback(
+  slug: { readonly owner: string; readonly repo: string },
+  list: readonly DeploymentRecord[],
+  environment: string,
+  ws: WorkspaceStore,
+  io: DeployIO,
+): Promise<number> {
+  const { current, older } = rollbackCandidates(list, environment);
+  for (const target of older.slice(0, 10)) {
+    const path = `repos/${slug.owner}/${slug.repo}/deployments/${target.id}/statuses`;
+    const r = await ws.run(["gh", "api", path]);
+    if (r.exitCode === 0 && everSucceeded(r.stdout)) {
+      io.out(JSON.stringify({ action: "rollback", current, target }));
+      return 0;
+    }
+  }
+  io.out("{}");
+  io.err(`deploy plan-rollback: no older deployment to ${environment} is known to have worked`);
+  return 0;
+}
+
 async function handleQuerySub(
   sub: string,
   args: readonly string[],
@@ -102,11 +125,7 @@ async function handleQuerySub(
     io.out(JSON.stringify(list[0] ?? {}));
     return 0;
   }
-  const rb = selectRollbackTarget(list, envFilter || "production");
-  io.out(
-    rb ? JSON.stringify({ action: "rollback", current: rb.current, target: rb.target }) : "{}",
-  );
-  return 0;
+  return planRollback(slug, list, envFilter || "production", ws, io);
 }
 
 export async function runDeploy(

@@ -11,9 +11,9 @@ import {
   parseVitalsPipelineState,
   recommendedActionFor,
   type VitalsReport,
-  type VitalsRequest,
   type VitalsWeights,
 } from "../domain/vitals";
+import type { VitalsRequest } from "../domain/vitals-args";
 import { renderVitalsDashboard } from "../domain/vitals-render";
 import type { VitalsStore } from "../ports";
 

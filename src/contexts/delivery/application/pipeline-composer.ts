@@ -43,8 +43,9 @@ function parseJson(raw: string | undefined): Record<string, unknown> | null {
 function handleInsertOrDowngrade(sub: string, args: readonly string[], io: ComposerIO): number {
   const parsed = parseJson(args[1]) as ComposedPipeline | null;
   const target = args[2] ?? "";
-  if (!parsed) {
-    io.err("Invalid pipeline JSON");
+  const valid = validatePipeline(parsed);
+  if (!parsed || !valid.ok) {
+    io.err(valid.error ?? "Invalid pipeline JSON");
     return 1;
   }
   if (sub === "insert") {
@@ -78,6 +79,10 @@ export async function runPipelineComposer(
   if (sub === "help" || sub === "--help" || sub === "-h") {
     io.out(HELP_TEXT);
     return 0;
+  }
+  if (args[1] && (sub === "create" || sub === "estimate") && !parseJson(args[1])) {
+    io.err(`Not a JSON analysis: ${args[1]}`);
+    return 1;
   }
   if (sub === "create") {
     const analysis = parseJson(args[1]) ?? {};

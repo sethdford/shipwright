@@ -19,6 +19,7 @@ import { GhChecksPort } from "./github/gh-checks-port";
 import { GhGithubWriter } from "./github/gh-github-writer";
 import { buildPrLifecyclePort } from "./github/gh-pr-lifecycle-port";
 import { GhTriagePort } from "./github/gh-triage-port";
+import { NodeGithubApp } from "./github/node-github-app";
 import { FsCiWorkflowPort } from "./integrations/fs-ci-workflow-port";
 import { buildConnectPort } from "./integrations/fs-connect-port";
 import { DurabilityLearningOpsStore } from "./learning/durability-learning-ops";
@@ -156,12 +157,13 @@ function buildWaveCPorts(
     trust: once(
       () => new CryptoTrustPort(new BunProcessRunner(), durability(), env, () => process.cwd()),
     ),
+    githubApp: once(() => new NodeGithubApp()),
     redteam: once(
       () => new FsRedteamPort(new BunProcessRunner(), durability(), env, () => process.cwd()),
     ),
     retro: once(() => new DurabilityLearningOpsStore(durability(), env)),
     optimize: once(() => new DurabilityLearningOpsStore(durability(), env)),
-    hygiene: once(() => new FsHygienePort(() => process.cwd())),
+    hygiene: once(() => new FsHygienePort(new BunProcessRunner(), () => process.cwd())),
     testgen: once(() => new DurabilityQualityOpsPort(durability(), env)),
     oversight: once(() => new DurabilityQualityOpsPort(durability(), env)),
     a2a: once(() => new HttpA2APort()),

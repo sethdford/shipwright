@@ -1,13 +1,8 @@
-/** One real run, at least, of every command: what is typed, how it ends, and what it must say. */
-export interface Stop {
-  /** One element per argument; a string is split at its spaces. */
-  readonly argv: string | readonly string[];
-  readonly says: RegExp;
-  /** The exit code; 0 when left out. */
-  readonly code?: number;
-  /** A program this stop can't do without. CI has them all. */
-  readonly needs?: "z3" | "cargo" | "lean";
-}
+/** One real run, at least, of every command. `more-*.ts` hold the other things that each can do. */
+import { MORE_GITHUB, MORE_TERMINAL } from "./more-connected";
+import { MORE_PROOFS, MORE_SPECS, MORE_VERIFIED } from "./more-proofs";
+import { MORE_PROJECT, MORE_RECORDS, MORE_TEAM } from "./more-records";
+import type { Setting, Stop } from "./stop";
 
 const NO_GITHUB = /cannot verify \(failed\): gh exited 1/;
 const PASS = (name: string): RegExp => new RegExp(`${name}.* \\[PASS\\]`);
@@ -89,17 +84,17 @@ const PROJECT: readonly Stop[] = [
   { argv: "hygiene report", says: /Saved hygiene report/ },
   { argv: "prep --check", says: /Repository Prep Audit/ },
   { argv: "changelog preview", says: /Add reaches \(#1\)/ },
-  { argv: "release status", says: /Current version: v0\.0\.0/ },
+  { argv: "release status", says: /Current version: none/ },
   { argv: "deploy list", code: 1, says: /GitHub did not answer for acme\/calc/ },
-  { argv: "github codeowners", says: /^\[\]$/ },
+  { argv: "github codeowners", code: 1, says: /GitHub did not answer/ },
   { argv: "docs check", says: /Documentation Status/ },
   { argv: "checkpoint list", says: /No checkpoints found/ },
   { argv: "review-rerun check", code: 1, says: /Usage: shipwright review-rerun check/ },
   { argv: "checks available", code: 1, says: /Checks API can't be used/ },
-  { argv: "pr status", says: /Pull Requests Status/ },
+  { argv: "pr status", code: 1, says: /GitHub did not list the pull requests/ },
   { argv: "ci generate", code: 1, says: /Pipeline config not found/ },
   { argv: "immune entropy", code: 1, says: /no TypeScript files/ },
-  { argv: "upgrade", says: /SUMMARY: 0 UP TO DATE/ },
+  { argv: "upgrade", code: 1, says: /Not a Shipwright checkout/ },
 ];
 
 const MACHINE: readonly Stop[] = [
@@ -114,7 +109,7 @@ const MACHINE: readonly Stop[] = [
   { argv: "mcp-server --list", says: /shipwright_capabilities_list/ },
   { argv: "auth status", says: /Not logged in/ },
   { argv: "github-app status", says: /not configured/ },
-  { argv: "stream list", says: /No active streams/ },
+  { argv: "stream list", says: /No streams recorded/ },
   { argv: "public-dashboard list", says: /\(none\)/ },
   { argv: "dashboard status", says: /not running/ },
   { argv: "stall-detector status", says: /not running/ },
@@ -138,6 +133,10 @@ const PLANNING: readonly Stop[] = [
   { argv: "lead plan --goal Add", says: /Spec DAG goal-\w+/ },
   { argv: "merge-train plan --demo", says: /2\/2 queued/ },
   { argv: "twin plan --demo --chaos-rate 0.5", says: /2 services, 5 replay steps/ },
+  { argv: "twin verify --demo", says: /PASSED \(5\/5 passed.*faults=0/ },
+  { argv: "twin chaos --demo --chaos-rate 0.25", says: /PASSED \(20\/20 passed.*faults=1\)/ },
+  { argv: "self-play run --domain delivery --rounds 2", says: /2\/2 passed/ },
+  { argv: "self-play run --domain quality --rounds 3", says: /3\/3 passed/, needs: "z3" },
   { argv: "self-play curriculum --pass-rate=90", says: /too_easy.*\(90% pass\)/ },
   { argv: "pipeline-composer create", says: /"id":"build"/ },
   { argv: "recruit roles", says: /security-auditor/ },
@@ -202,7 +201,17 @@ export const GROUPS: Readonly<Record<string, readonly Stop[]>> = {
   planning: PLANNING,
   proofs: PROOFS,
   demos: DEMOS,
+  records: MORE_RECORDS,
+  "project tools": MORE_PROJECT,
+  team: MORE_TEAM,
+  specs: MORE_SPECS,
+  "more proofs": MORE_PROOFS,
+  verified: MORE_VERIFIED,
+  github: MORE_GITHUB,
+  terminal: MORE_TERMINAL,
 };
 
-export const words = ({ argv }: Stop): readonly string[] =>
-  typeof argv === "string" ? argv.split(" ") : argv;
+export const SETTINGS: Readonly<Record<string, Setting>> = {
+  github: { github: true },
+  terminal: { tmux: true },
+};

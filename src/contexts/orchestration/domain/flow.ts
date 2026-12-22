@@ -1,5 +1,7 @@
 // Flow control (spec §6.2, research decision 11): a review-WIP limit and a fix-loop cap.
 
+import { attemptAllowed } from "../../../shared/kernel/verified-core";
+
 export interface PullSummary {
   readonly number: number;
   /**
@@ -86,8 +88,6 @@ export function fixLoopAllows(
   retry: number | null | undefined,
   policy: FlowPolicy = DEFAULT_FLOW_POLICY,
 ): boolean {
-  if (retry === null || retry === undefined || !Number.isSafeInteger(retry) || retry < 0) {
-    return false;
-  }
-  return retry <= policy.fixLoopCap;
+  if (retry === null || retry === undefined || !Number.isSafeInteger(retry)) return false;
+  return attemptAllowed(retry, policy.fixLoopCap);
 }

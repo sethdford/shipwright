@@ -3,7 +3,7 @@ import {
   formatDeploymentTable,
   isValidDeployState,
   parseDeploymentList,
-  selectRollbackTarget,
+  rollbackCandidates,
 } from "./deploy";
 
 describe("integrations deploy domain", () => {
@@ -11,11 +11,12 @@ describe("integrations deploy domain", () => {
     const list = parseDeploymentList(
       '[{"id":300,"ref":"v3.0","environment":"production"},{"id":299,"ref":"v2.9","environment":"production"}]',
     );
-    expect(list).toHaveLength(2);
-    const rb = selectRollbackTarget(list, "production");
-    expect(rb?.current.id).toBe(300);
-    expect(rb?.target.ref).toBe("v2.9");
-    expect(formatDeploymentTable(list)).toContain("v3.0");
+    const rb = rollbackCandidates(list ?? [], "production");
+    expect(rb.current?.id).toBe(300);
+    expect(rb.older.map((d) => d.ref)).toEqual(["v2.9"]);
+    expect(formatDeploymentTable(list ?? [])).toContain("v3.0");
+    expect(rollbackCandidates([], "production")).toEqual({ older: [] });
+    expect(parseDeploymentList("<html>")).toBeNull();
   });
 
   test("validates deployment states", () => {

@@ -152,6 +152,12 @@ async function runCustomOpsCheck(
   json: boolean,
   io: OpsCliIO,
 ): Promise<number> {
+  if (alert.observed <= alert.threshold) {
+    const reason = `${alert.metric}=${alert.observed} is within its threshold of ${alert.threshold}`;
+    const report = { schema: "ops-remediation-report-1", mode: "verify", passed: true, reason };
+    io.out(json ? JSON.stringify(report, null, 2) : `ops verify [NOTHING TO DO]: ${reason}`);
+    return 0;
+  }
   const plan = planRemediationFromAlert(alert, DEFAULT_OPS_POLICY);
   const safeProof = await runZ3Check(ws, plan.smt2);
   const fenced =

@@ -1,0 +1,101 @@
+import { afterEach, beforeEach, describe, expect, test } from "bun:test";
+import { mkdirSync, readdirSync, readFileSync, symlinkSync, writeFileSync } from "node:fs";
+import { join, resolve } from "node:path";
+import { createTestEnv, type TestEnv } from "../../testing/test-env";
+import { BunProcessRunner } from "../process/bun-process-runner";
+import { ScriptPatchHandoff } from "./git-patch-handoff";
+import { refusePatch } from "./patch-judge";
+
+const SCRIPTS = resolve(import.meta.dir, "../../../scripts");
+
+describe("an agent's patch", () => {
+  let env: TestEnv;
+  let repo: string;
+  let base: string;
+  const git = (...args: string[]): string => {
+    const id = ["-c", "user.name=t", "-c", "user.email=t@example.com"];
+    const run = Bun.spawnSync(["git", ...id, ...args], { cwd: repo });
+    if (run.exitCode !== 0) throw new Error(`git ${args[0]}: ${run.stderr}`);
+    return run.stdout.toString().trim();
+  };
+  beforeEach(() => {
+    env = createTestEnv();
+    repo = join(env.root, "repo");
+    mkdirSync(repo, { recursive: true });
+    git("init", "-q", "-b", "main");
+    writeFileSync(join(repo, "a.txt"), "one\n");
+    git("add", ".");
+    git("commit", "-q", "-m", "first");
+    base = git("rev-parse", "HEAD");
+  });
+  afterEach(() => env.cleanup());
+
+  /** Lets an agent change a clone, then brings its work back. */
+  async function handOver(change: (dir: string) => void, budgets: Record<string, string> = {}) {
+    const vars = {
+      PATH: "/usr/local/bin:/usr/bin:/bin",
+      HOME: env.home,
+      TMPDIR: env.root,
+      ...budgets,
+    };
+    const handoff = new ScriptPatchHandoff(new BunProcessRunner(), vars, SCRIPTS);
+    const clone = await handoff.prepare(repo, base);
+    if (!clone.ok) throw new Error(clone.error.message);
+    change(clone.value);
+    const done = await handoff.exportAndApply(repo, base, clone.value, "build: $(date) it's done");
+    await handoff.cleanup(clone.value);
+    return done.ok ? done.value : done.error.message;
+  }
+  const andThen = (happens: () => void) => (dir: string) => {
+    add(dir);
+    happens();
+  };
+  const add = (dir: string) => writeFileSync(join(dir, "b.txt"), "two\n");
+
+  test("lands as one commit of the pipeline", async () => {
+    const done = await handOver(add);
+    expect(done).toEqual({ applied: true, sha: git("rev-parse", "HEAD") });
+    expect(git("log", "-1", "--format=%an %s")).toBe(
+      "shipwright-pipeline build: $(date) it's done",
+    );
+    expect(readFileSync(join(repo, "b.txt"), "utf8")).toBe("two\n");
+  });
+
+  test("without a change makes no commit", async () => {
+    expect(await handOver(() => {})).toEqual({ applied: false });
+    expect(git("rev-parse", "HEAD")).toBe(base);
+  });
+
+  test("is refused with its reason, and leaves no trace", async () => {
+    const link = (dir: string) => symlinkSync("/etc/passwd", join(dir, "link"));
+    expect(await handOver(link)).toContain("patch refused: symlink or submodule entry in patch");
+    const two = (dir: string) => {
+      add(dir);
+      writeFileSync(join(dir, "c.txt"), "three\nfour\n");
+    };
+    expect(await handOver(two, { HANDOFF_MAX_FILES: "1" })).toContain("files 2 > budget 1");
+    expect(await handOver(two, { HANDOFF_MAX_ADDED: "2" })).toContain("added lines 3 > budget 2");
+    expect(git("rev-parse", "HEAD")).toBe(base);
+    expect(git("status", "--porcelain")).toBe("");
+    expect(readdirSync(env.root).filter((f) => f.startsWith("sw-"))).toEqual([]);
+  });
+
+  test("never lands on other code than it was made for", async () => {
+    const commit = () => void git("commit", "-q", "--allow-empty", "-m", "meanwhile");
+    expect(await handOver(andThen(commit))).toContain("trusted checkout is at");
+    git("reset", "-q", "--hard", base);
+    const edit = () => writeFileSync(join(repo, "a.txt"), "edited\n");
+    expect(await handOver(andThen(edit))).toContain("has uncommitted changes:  M a.txt");
+  });
+});
+
+test("facts that can't be read refuse the patch", () => {
+  const facts = (budgets: string, stat = "1\t0\ta.txt") => `abc\n\n\n${budgets}\n${stat}`;
+  expect(refusePatch(facts("60 3000 800"), "abc")).toBeNull();
+  for (const budgets of ["", "60", "60 3000 many"]) {
+    expect(refusePatch(facts(budgets), "abc")).toContain("patch refused");
+  }
+  expect(refusePatch("", "abc")).toContain("trusted checkout is at");
+  // The budgets hold here too, whatever the judge said.
+  expect(refusePatch(facts("60 3000 800", "1\t801\ta.txt"), "abc")).toContain("budgets");
+});

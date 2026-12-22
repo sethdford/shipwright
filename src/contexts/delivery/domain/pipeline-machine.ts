@@ -1,5 +1,6 @@
 import { err, ok, type Result } from "../../../shared/kernel/result";
 import { trimChars } from "../../../shared/kernel/text";
+import { countsAfterRepair, stageSettled } from "../../../shared/kernel/verified-core";
 import type {
   PipelineEffect,
   PipelineEvent,
@@ -46,12 +47,13 @@ export function shouldSkipStage(
   return null;
 }
 
+function isSettled(state: PipelineState, id: StageId, enabled = true): boolean {
+  const status = state.stageStatuses[id];
+  return stageSettled(enabled, status === "complete", status === "skipped");
+}
+
 function findNextStage(state: PipelineState): StageDefinition | undefined {
-  return state.stages.find((s) => {
-    if (!s.enabled) return false;
-    const status = state.stageStatuses[s.id] ?? "pending";
-    return status === "pending" || status === "waiting_approval";
-  });
+  return state.stages.find((s) => !isSettled(state, s.id, s.enabled));
 }
 
 function waitForPerson(
@@ -114,8 +116,11 @@ function handleStageFailed(state: PipelineState, stage: StageId, error: string):
   const buildEnabled = state.stages.some((s) => s.id === "build" && s.enabled);
   if (HEALABLE_STAGES.has(stage) && buildEnabled && state.selfHealCount < state.maxSelfHeal) {
     const cycle = state.selfHealCount + 1;
-    const reset: Record<string, StageStatus> = { ...state.stageStatuses, build: "running" };
-    for (const s of HEALABLE_STAGES) if (reset[s] !== undefined) reset[s] = "pending";
+    const reset: Record<string, StageStatus> = { ...state.stageStatuses };
+    for (const id of Object.keys(reset) as StageId[]) {
+      if (!countsAfterRepair(HEALABLE_STAGES.has(id), isSettled(state, id))) reset[id] = "pending";
+    }
+    reset.build = "running";
     const healing: PipelineState = {
       ...state,
       status: "running",

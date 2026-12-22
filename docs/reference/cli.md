@@ -100,7 +100,7 @@ Also accepts: `--save`, `--json`, `--markdown`, `--md`
 
 ## `auth`
 
-Manage GitHub OAuth & multi-user authentication credentials
+Manage the GitHub accounts that Shipwright knows
 
 ```text
 shipwright auth <login|logout|status|users|switch|token|user|help> [args]
@@ -264,7 +264,7 @@ shipwright capabilities [--domain <context>] [--mcp] [--side-effects <class>] [-
 Generate release notes and recommend semantic version bumps
 
 ```text
-shipwright changelog <generate|preview|version|migrate|formats|help>
+shipwright changelog <generate|preview|version|migrate|formats|help> [--format markdown|json|github]
 ```
 
 ## `chaos`
@@ -766,7 +766,7 @@ Read-only GitHub repository context, CODEOWNERS and TTL cache
 Aliases: `gh-context`
 
 ```text
-shipwright github <detect-repo|context|contributors|codeowners|protection|security|dependabot|history|blame|actions|cache|help>
+shipwright github <detect-repo|context|contributors|codeowners|protection|security|dependabot|history|blame|actions|frequency|similar|cache|help> [<owner> <repo>] [<argument>]
 ```
 
 ## `github-app`
@@ -1332,7 +1332,7 @@ Export shareable static status dashboards, embeds, and revocable share links
 Aliases: `share`
 
 ```text
-shipwright public-dashboard <export|embed|list|revoke|cleanup|config|help> [args]
+shipwright public-dashboard <export|share|embed|list|revoke|cleanup|config|help> [args]
 ```
 
 ## `reaper`
@@ -1727,7 +1727,7 @@ shipwright strategic <status|outcomes|context|prompt|cooldown|parse|help>
 Stream, list, configure, and replay live agent terminal output
 
 ```text
-shipwright stream <start|stop|list|watch|replay|config|help> [args]
+shipwright stream <start|collect|stop|list|watch|replay|config|help> [args]
 ```
 
 ## `supply-chain`
