@@ -66,6 +66,7 @@ what agents are told, so do it in its own reviewed PR.
 | [0050](0050-a-run-waits-when-its-budget-is-spent.md) | A run waits for a person when it has spent its planned budget; each approval adds the planned amount once | accepted | Delivery |
 | [0051](0051-words-ask-a-person-they-do-not-stop-a-change.md) | A finding that only compares words opens the pull request and asks a person; the check reads the request, not the plan | accepted | Delivery |
 | [0052](0052-a-broken-deploy-is-rolled-back.md) | `monitor` watches a deploy, and rolls a broken one back when the template says so | accepted | Delivery |
+| [0053](0053-adversarial-rounds-block-only-with-a-failing-test.md) | An agent attacks each change with tests; only a failing test that a second look finds fair sends it back | accepted | Delivery |
 
 ## How the records fit together
 

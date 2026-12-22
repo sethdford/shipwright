@@ -2,9 +2,20 @@ import type { ModelCall, ModelTurn } from "./model-server";
 
 /** Which part of the pipeline is asking, told apart by the instructions it sends. */
 export type Role =
-  "acceptance" | "plan" | "design" | "review" | "critic" | "explore" | "build" | "unknown";
+  | "acceptance"
+  | "plan"
+  | "design"
+  | "review"
+  | "critic"
+  | "explore"
+  | "build"
+  | "attack"
+  | "confirm"
+  | "unknown";
 
 const ROLES: readonly (readonly [Role, RegExp])[] = [
+  ["attack", /You are an adversarial tester/],
+  ["confirm", /TEST: VALID/],
   ["acceptance", /one fenced block labelled acceptance\.json/],
   ["plan", /Create a concise implementation plan/],
   ["design", /Create a concise architecture design/],
@@ -171,6 +182,10 @@ export function goodEngineer(call: ModelCall, features = FEATURES): ModelTurn {
         text: `Primary files: ${feature.file}.ts. Related tests: ${feature.file}.test.ts.`,
         tokens,
       };
+    case "attack":
+      return { text: fence("json", JSON.stringify({ tests: [] })), tokens };
+    case "confirm":
+      return { text: "The requirements call for it.\nTEST: VALID", tokens };
     case "critic":
       return criticTurn(call, tokens);
     case "build": {

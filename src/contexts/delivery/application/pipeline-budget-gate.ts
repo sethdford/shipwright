@@ -14,6 +14,12 @@ export const AGENT_STAGES: ReadonlySet<StageId> = new Set([
   "steward",
 ]);
 
+/** True when the daily budget is used up. */
+export async function spentToday(ctx: StageContext): Promise<boolean> {
+  const b = await ctx.ports.budget?.checkDailyBudget();
+  return b?.ok === true && b.value.exhausted;
+}
+
 /** Why `stage` may not start (budget spent), or null when it may. */
 export async function budgetBlock(stage: StageId, ctx: StageContext): Promise<string | null> {
   if (!AGENT_STAGES.has(stage) || !ctx.ports.budget) return null;

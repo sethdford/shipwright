@@ -188,6 +188,7 @@ const state = (over: Partial<PipelineState> = {}) =>
     baseBranch: "main",
     templateDefaults: {},
     stewardDone: true,
+    stages: [],
     ...over,
   }) as PipelineState;
 
@@ -212,6 +213,22 @@ describe("pipeline merge stage follows the proved merge rule", () => {
     expect(seen.runs).toBeGreaterThan(1);
     expect(seen.cleaned).toBe(1);
     expect(store.get("/clone/src/a.ts")).toBe(SOURCE);
+  });
+
+  test("a template with auto_merge off leaves every merge to a person", async () => {
+    const merge = (auto_merge: unknown) =>
+      [{ id: "merge", enabled: true, gate: "auto", config: { auto_merge } }] as const;
+    const off = world();
+    const waits = await runMergeStage(state({ stages: merge(false) }), off.ctx);
+    expect(waits.ok && waits.value.needsApproval).toBe(true);
+    expect([off.seen.merged, off.seen.runs]).toEqual([[], 0]);
+    expect(off.seen.comments[0]).toContain("merge.auto_merge to false");
+    const approved = state({ stages: merge(false), approvedStage: "merge" });
+    await runMergeStage(approved, off.ctx);
+    expect(off.seen.merged).toHaveLength(1);
+    const on = world();
+    await runMergeStage(state({ stages: merge(true) }), on.ctx);
+    expect(on.seen.merged).toHaveLength(1);
   });
 
   test("docs and tests need no mutation score", async () => {

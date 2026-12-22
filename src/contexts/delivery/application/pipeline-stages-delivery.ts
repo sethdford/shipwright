@@ -5,6 +5,7 @@ import type { PipelineState, StageId } from "../domain/pipeline-types";
 import { auditDiffIntegrity, parseReviewVerdict } from "../domain/proof-receipt";
 import { stageModel } from "../domain/stage-settings";
 import { addUsage, agentFailed, alsoSpent, type StageUsage } from "../domain/stage-usage";
+import { runAdversarialRound } from "./pipeline-adversarial";
 import { budgetBlock } from "./pipeline-budget-gate";
 import { readWholeDiff } from "./pipeline-empty-build";
 import { runMonitorStage } from "./pipeline-stage-canary";
@@ -169,6 +170,7 @@ async function writeAuditArtifacts(
 }
 
 async function runDiffAuditAndQuality(
+  stage: "compound_quality" | "audit",
   state: PipelineState,
   ctx: StageContext,
 ): Promise<StageResult> {
@@ -204,7 +206,7 @@ async function runDiffAuditAndQuality(
   if (evalGate?.blocking) {
     return err({ kind: "failed", message: `Factory eval gate blocked: ${evalGate.summary}` });
   }
-  return ok({});
+  return stage === "audit" ? ok({}) : runAdversarialRound(state, diff.value, ctx);
 }
 
 async function runSpecStage(
@@ -244,7 +246,9 @@ export async function executePipelineStage(
   }
   if (stage === "test") return runTest(state, ctx);
   if (stage === "review") return runReview(state, ctx);
-  if (stage === "compound_quality" || stage === "audit") return runDiffAuditAndQuality(state, ctx);
+  if (stage === "compound_quality" || stage === "audit") {
+    return runDiffAuditAndQuality(stage, state, ctx);
+  }
   if (stage === "proof") return runProofStage(state, ctx);
   if (stage === "pr") return runPr(state, ctx);
   if (stage === "steward") return runStewardStage(state, ctx);

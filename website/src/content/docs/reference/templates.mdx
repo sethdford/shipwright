@@ -294,11 +294,13 @@ A stage's `config` can set these, and a flag on the command line wins:
 
 | Setting | Stages | Effect |
 | --- | --- | --- |
-| `model` | plan, design, build, review, steward | The model for that stage, unless an applied route chose one |
+| `model` | plan, design, build, review, compound_quality, steward | The model for that stage, unless an applied route chose one |
 | `max_iterations` | build, steward | Iterations of the build loop, or of each fix of an open PR |
 | `max_minutes` | build | Time limit of the build loop |
 | `max_rounds`, `wait_timeout_s`, `poll_interval_s` | steward | How often an open PR is fixed, how long it is watched, and how often it is checked |
 | `coverage_min` | test | The run and the PR show coverage against this limit. It never stops a run, and it needs a test command that prints a total |
+| `adversarial`, `max_cycles` | compound_quality | An agent tries to break the change with new tests. A test that fails, and that a second look finds fair, sends the change back to build. `max_cycles` is the most rounds in one run (default 1). A round may spend half of what is left of the run's budget, and at most $2, plus up to $0.50 to check each failing test |
+| `auto_merge` | merge | `false` leaves every merge to a person, also with `--skip-gates`. `true` or not set: a change merges by itself only when the [merge policy](/shipwright/guides/trust-and-attestations/) allows it |
 | `smoke_cmd`, `health_url` | validate | The command to run after the merge, in place of the test command, and the address that must then answer with a 2xx. It is asked up to five times over 75 seconds |
 | `health_url`, `log_cmd`, `log_pattern` | monitor | What to watch after a deploy, every 30 seconds: an address that must answer with a 2xx, and a command that prints the logs. A log line that is new since the first check and matches `log_pattern` (default `ERROR\|FATAL\|PANIC`) is an error, and so is a `log_cmd` that fails |
 | `duration_minutes`, `error_threshold` | monitor | How long to watch (default 5), and the number of errors that fails the stage (default 5). It also fails when the last health check failed |

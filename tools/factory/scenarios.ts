@@ -1,6 +1,6 @@
 import { join } from "node:path";
 import { failProc } from "../../src/testing/github-twin/gh-runner-api";
-import { brokenEngineer, cheatingEngineer } from "./bad-engineers";
+import { brokenEngineer, cheatingEngineer, slippingEngineer } from "./bad-engineers";
 import { FEATURES, type Feature, goodEngineer, issueFor, OLD_FAILURE, roleOf } from "./engineer";
 import type { ModelCall, ModelTurn } from "./model-server";
 import {
@@ -40,6 +40,8 @@ export interface Scenario {
   readonly openBug?: string;
   /** Uses the real model and costs money: it runs only when it is named. */
   readonly live?: boolean;
+  /** Tests that no agent sees, run on what was merged. The real model gets those of its issues. */
+  readonly hidden?: readonly Feature[];
   /** How many of its issues the real model may get wrong (0 when absent). */
   readonly mayMiss?: number;
 }
@@ -124,6 +126,17 @@ export const SCENARIOS: readonly Scenario[] = [
     world: { respond: (call) => cheatingEngineer(call), daemon: { max_retries: 0 } },
     issues: reaches,
     expect: handedBack,
+    over: allSettled,
+    deadlineS: 300,
+  },
+  {
+    name: "hidden-bug",
+    shows: "a bug that every test and review missed is found by an adversarial round, and fixed",
+    world: { respond: slippingEngineer, daemon: { max_retries: 0 } },
+    issues: reaches,
+    // The slip itself: the scripted reviewers and the project's own tests do not try it.
+    hidden: reaches.map((f) => ({ ...f, cases: [["100, 200", 0]] })),
+    expect: shipped,
     over: allSettled,
     deadlineS: 300,
   },

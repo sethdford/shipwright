@@ -80,7 +80,7 @@ export async function runScenario(s: Scenario, keep: boolean): Promise<ScenarioR
     const evidence = collect(world, watch.most, run.stopped);
     const maxStarts = 1 + Number(s.world.daemon?.max_retries ?? 2) + (s.crashWhen ? 1 : 0);
     const rules = [...alwaysTrue({ maxStarts, parallel: s.issues.length }), s.expect];
-    const missed = s.live ? hiddenFailures(world, s.issues) : [];
+    const missed = hiddenFailures(world, s.hidden ?? (s.live ? s.issues : []));
     const problems = [
       ...run.problems,
       ...(gone ? [] : ["a pipeline outlived the daemon that was stopped"]),

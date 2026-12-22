@@ -10,7 +10,8 @@ import { resolveTeamPlan, type StageContext } from "./pipeline-stage-intake";
 
 const usd = (n: number): string => `$${n.toFixed(2)}`;
 
-function budgetOf(state: PipelineState, ctx: StageContext) {
+/** What the run was planned to spend, has spent, and may spend. */
+export function budgetOf(state: PipelineState, ctx: StageContext) {
   const planned = resolveTeamPlan(state, ctx).budgetUsd;
   const spent = (state.earlierCostUsd ?? 0) + state.costUsd;
   return { planned, spent, limit: state.approvedBudgetUsd ?? planned };
