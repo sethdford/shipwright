@@ -7,7 +7,6 @@ import type {
   PipelineIntelligencePort,
 } from "../../contexts/delivery";
 import { selectAffectedTests } from "../../contexts/intelligence";
-import { renderLessonsPromptSection } from "../../contexts/learning";
 import {
   type FactoryEvalCaseRun,
   gateFactoryEval,
@@ -18,7 +17,6 @@ import type { Durability } from "../../shared/kernel/durability";
 import type { ProcessRunner } from "../../shared/kernel/ports";
 import { BashCommandRunner, testEnv } from "../process/bash-command-runner";
 import { runOrFail } from "../process/run-or-fail";
-import { DurabilityMemoryStore } from "../state/durability-memory-store";
 
 async function listGitLines(runner: ProcessRunner, cwd: string, argv: string[]): Promise<string[]> {
   const res = await runOrFail(runner, { argv, cwd, timeoutMs: 15_000 });
@@ -168,39 +166,16 @@ function evaluateFactoryGateImpl(
   }
 }
 
-/** Frontier adapter hooks: durable memory recall/writeback, semantic fast tests, TaskDag, holdouts, and eval gate. */
+/** Frontier adapter hooks: semantic fast tests, TaskDag, holdouts, and eval gate. */
 export function buildFrontierIntelligenceHooks(
   env: Readonly<Record<string, string | undefined>>,
   durability: Durability,
   runner: ProcessRunner,
 ): Pick<
   PipelineIntelligencePort,
-  | "recallMemoryLessons"
-  | "recordPipelineLesson"
-  | "selectFastTestCmd"
-  | "loadDecomposedDag"
-  | "verifyHiddenHoldouts"
-  | "evaluateFactoryGate"
+  "selectFastTestCmd" | "loadDecomposedDag" | "verifyHiddenHoldouts" | "evaluateFactoryGate"
 > {
-  const memStore = new DurabilityMemoryStore(durability);
   return {
-    recallMemoryLessons: async ({ changedPaths, labels }) => {
-      const lessons = await memStore.recallForIssue(changedPaths, labels, 5);
-      return lessons.length > 0 ? renderLessonsPromptSection(lessons) : "";
-    },
-    recordPipelineLesson: async (input) => {
-      await memStore.recordFeedback({
-        id: `pipeline:${input.runId}`,
-        kind: input.outcome === "failure" ? "production_incident" : "review_rework",
-        areaPrefix: "src/",
-        symptom: input.lastError || `Pipeline rework on ${input.goal}`,
-        preventiveRule: input.lastError
-          ? `Avoid regression seen in ${input.runId}: ${input.lastError.slice(0, 160)}`
-          : `Verify acceptance tests before handoff on: ${input.goal.slice(0, 120)}`,
-        labels: input.labels,
-        occurredAt: new Date().toISOString(),
-      });
-    },
     selectFastTestCmd: (repoRoot, baseBranch) =>
       selectFastTestCmdImpl(runner, repoRoot, baseBranch),
     loadDecomposedDag: (repoRoot, issueNumber) =>

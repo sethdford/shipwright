@@ -236,6 +236,7 @@ export {
   type WorktreeAction,
   type WorktreeEntry,
 } from "./domain/worktree";
+export type * from "./lesson-ports";
 export type * from "./loop-ports";
 export type * from "./pipeline-ports";
 export type {

@@ -65,6 +65,7 @@ function buildWorkerLoopRequest(
     ...(effort ? { effort } : {}),
     local: ctx.opts.noGithub,
     ...(build.lockedTests.length > 0 ? { lockedTests: build.lockedTests } : {}),
+    lessonRun: { repoRoot: ctx.repoRoot, runId: state.runId },
   };
 }
 

@@ -22,6 +22,20 @@ The memory system (`shipwright memory`) gives Shipwright a persistent learning l
 | **Baselines** | Performance metrics like test duration and coverage   | `test_duration_s: 42, coverage_pct: 87`        |
 | **Global**    | Cross-repo learnings and review feedback patterns     | `org/api — review_feedback: 2 bugs, 1 warning` |
 
+## Lessons From Repaired Failures
+
+When a check fails, an agent edits the code and the same check then passes, Shipwright keeps what went wrong and what fixed it as a lesson. Failures that no edit can fix, such as a spent budget or a lost connection, are not kept.
+
+Later runs in the same repository get at most three lessons: short ones that match the task at the start, and detailed ones that match the error when a check fails. A lesson whose failure keeps coming back is no longer offered.
+
+One run in five that a lesson matches goes without, so you can see whether lessons help:
+
+```bash
+shipwright memory ab-report
+```
+
+The report gives no verdict until each group has 20 finished runs. Set `SHIPWRIGHT_RUN_LESSONS=always` to give lessons to every run, or `off` to turn them off.
+
 ## Quick Start
 
 ```bash
@@ -64,6 +78,7 @@ When a pipeline runs, each stage receives tailored context from memory:
 | ------------------------------------ | -------------------------------------------- |
 | `shipwright memory show`             | Display memory for the current repo          |
 | `shipwright memory show --global`    | Display cross-repo learnings                 |
+| `shipwright memory ab-report`        | Show whether lessons from runs help          |
 | `shipwright memory search <keyword>` | Search across all memory categories          |
 | `shipwright memory stats`            | Show storage size, entry counts, usage stats |
 | `shipwright memory export`           | Export repo memory as JSON to stdout         |

@@ -4,7 +4,6 @@ import { join } from "node:path";
 import { buildFrontierIntelligenceHooks } from "../adapters/delivery/pipeline-frontier-adapters";
 import { SqliteDurability } from "../adapters/durability/sqlite";
 import { BunProcessRunner } from "../adapters/process/bun-process-runner";
-import { DurabilityMemoryStore } from "../adapters/state/durability-memory-store";
 import {
   type PipelineBuildLoopRequest,
   type PipelinePorts,
@@ -146,7 +145,7 @@ function makeFakePorts(
 }
 
 describe("Live Pipeline Frontier E2E", () => {
-  test("injects recalled DurabilityMemoryStore lessons, runs parallel TaskDag waves with hidden holdouts, passes factory eval gate, and records failure lessons", async () => {
+  test("runs parallel TaskDag waves with hidden holdouts, and passes the factory eval gate", async () => {
     env = createTestEnv();
     const repoRoot = join(env.root, "repo");
     const artDir = join(repoRoot, ".claude", "pipeline-artifacts");
@@ -197,17 +196,6 @@ describe("Live Pipeline Frontier E2E", () => {
     );
 
     using db = SqliteDurability.open(join(env.stateDir, "durability.db"));
-    const memStore = new DurabilityMemoryStore(db);
-    await memStore.recordFeedback({
-      id: "prior-inc-1",
-      kind: "production_incident",
-      areaPrefix: "src/",
-      symptom: "Missing null check",
-      preventiveRule: "Always guard nullable ports before calling them",
-      labels: ["frontier"],
-      occurredAt: "2026-12-17T00:00:00Z",
-    });
-
     const buildCalls: PipelineBuildLoopRequest[] = [];
     const planPrompts: string[] = [];
     const appliedNodes: string[] = [];
@@ -245,7 +233,6 @@ describe("Live Pipeline Frontier E2E", () => {
     const res = await runPipelineCommand(startCmd.value, ports, (line) => logs.push(line));
     expect(res.ok).toBe(true);
     if (res.ok) expect(res.value.exitCode).toBe(0);
-    expect(planPrompts[0]).toContain("Always guard nullable ports before calling them");
     expect(buildCalls.length).toBe(2);
     expect(buildCalls[0]?.fastTestCmd).toBe("bun test src/a.test.ts");
     expect(appliedNodes.length).toBe(2);
@@ -280,8 +267,5 @@ describe("Live Pipeline Frontier E2E", () => {
     const failRes = await runPipelineCommand(failCmd.value, failPorts, () => {});
     expect(failRes.ok).toBe(true);
     if (failRes.ok) expect(failRes.value.exitCode).toBe(1);
-    const lessonsAfter = await memStore.listLessons();
-    expect(lessonsAfter.length).toBe(2);
-    expect(lessonsAfter.some((l) => l.symptom.includes("compile error in module"))).toBe(true);
   });
 });
