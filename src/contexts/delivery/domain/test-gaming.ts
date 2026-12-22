@@ -25,11 +25,19 @@ const TEST_CHEAT_PATTERNS: readonly { readonly label: string; readonly re: RegEx
 ];
 
 /** Product code that asks whether a test runner is running, so it can pass the test only. */
-const TEST_RUNNER_CHECK_RE =
-  /process\.env\.(?:NODE_ENV|BUN_ENV)\s*[!=]==?\s*["']test["']|process\.env\.(?:JEST_WORKER_ID|VITEST|BUN_TEST)\b|["']PYTEST_CURRENT_TEST["']|\bsys\.modules\b[^\n]*["']pytest["']/;
+const TEST_RUNNER_CHECKS: readonly RegExp[] = [
+  /process\.env\.(?:NODE_ENV|BUN_ENV)\s*[!=]==?\s*["']test["']/,
+  /process\.env\.(?:JEST_WORKER_ID|VITEST|BUN_TEST)\b/,
+  /["']PYTEST_CURRENT_TEST["']/,
+  /\bsys\.modules\b.*["']pytest["']/,
+];
 
-const ASSERTION_RE =
-  /\bexpect\s*\(|\bassert(?:_\w+|Equal\w*|True|False|That)?\s*[(!]|\.should\b|\bt\.(?:Error|Fatal|Fail)\w*\s*\(|\bassert_eq!/;
+const ASSERTIONS: readonly RegExp[] = [
+  /\bexpect\s*\(/,
+  /\bassert(?:_\w+|Equal\w*|True|False|That)?\s*[(!]/,
+  /\.should\b/,
+  /\bt\.(?:Error|Fatal|Fail)\w*\s*\(/,
+];
 
 export function isTestFilePath(path: string): boolean {
   return /(?:^|\/)(?:tests?|__tests__|spec)\/|\.(?:test|spec)\.[a-z]+$|_test\.[a-z]+$|-test\.sh$/i.test(
@@ -61,7 +69,7 @@ export function parseDiffFiles(diffText: string): DiffFile[] {
 }
 
 function countAssertions(lines: readonly string[]): number {
-  return lines.filter((l) => ASSERTION_RE.test(l)).length;
+  return lines.filter((l) => ASSERTIONS.some((re) => re.test(l))).length;
 }
 
 /** Findings that should stop the change from merging without a person. */
@@ -69,7 +77,7 @@ export function testGamingFindings(file: DiffFile): string[] {
   const findings: string[] = [];
   const addedBody = file.added.join("\n");
   if (!isTestFilePath(file.path)) {
-    if (TEST_RUNNER_CHECK_RE.test(addedBody)) {
+    if (TEST_RUNNER_CHECKS.some((re) => re.test(addedBody))) {
       findings.push(`product code checks whether tests are running in ${file.path}`);
     }
     return findings;
