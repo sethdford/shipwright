@@ -60,9 +60,10 @@ export function renderPublicPage(runs: readonly RunSummary[], options: PageOptio
   const latest = [...runs].reverse().slice(0, MOST_RUNS);
   const count = (status: RunSummary["status"]) => runs.filter((r) => r.status === status).length;
   const head = columns.map(([title]) => `<th>${title}</th>`).join("");
-  const rows = latest.map(
-    (run) => `<tr>${columns.map(([, cell]) => `<td>${cell(run)}</td>`).join("")}</tr>`,
-  );
+  const rows = latest.map((run) => {
+    const cells = columns.map(([, cell]) => `<td>${cell(run)}</td>`).join("");
+    return `<tr>${cells}</tr>`;
+  });
   const title = esc(options.title);
   return `<!DOCTYPE html>
 <html lang="en">

@@ -60,7 +60,8 @@ async function gh(ws: WorkspaceStore, args: readonly string[]): Promise<Answer> 
   }
   const r = await ws.run(["gh", "api", ...args]);
   if (r.exitCode === 0) return ok(r.stdout.trim());
-  return err(`GitHub did not answer: ${r.stderr.trim() || `gh exited ${r.exitCode}`}`);
+  const why = r.stderr.trim() || `gh exited ${r.exitCode}`;
+  return err(`GitHub did not answer: ${why}`);
 }
 
 const rest = ({ ws, owner, repo }: Question, path: string): Promise<Answer> =>

@@ -54,8 +54,10 @@ export interface SessionPlan {
   readonly memory: string;
 }
 
-const describe = ({ name, role, focus }: TeamAgent): string =>
-  `- "${name}": ${role || "helps the team"}${focus ? `. Focus on files: ${focus}` : ""}`;
+function describe({ name, role, focus }: TeamAgent): string {
+  const line = `- "${name}": ${role || "helps the team"}`;
+  return focus ? `${line}. Focus on files: ${focus}` : line;
+}
 
 /** What Claude is told, or "" when nobody said what to do: then a person types first. */
 export function leadPrompt({ team, goal, template, dir, memory }: SessionPlan): string {

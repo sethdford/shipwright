@@ -213,7 +213,7 @@ const config: Run = async ([key = "", value = ""], streams, io) => {
   }
   if (!(key in DEFAULT_STREAM_CONFIG)) return fail(io, `Unknown config key: ${key}`);
   const number = Number(value);
-  if (!(number > 0)) return fail(io, `${key} needs a number above 0`);
+  if (Number.isNaN(number) || number <= 0) return fail(io, `${key} needs a number above 0`);
   await streams.saveConfig({ ...now, [key]: number });
   io.out(`Config updated: ${key} = ${value}`);
   return 0;

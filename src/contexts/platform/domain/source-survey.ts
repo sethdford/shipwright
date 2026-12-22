@@ -11,22 +11,22 @@ export interface SourceSurvey {
   readonly functions: number;
 }
 
-/** How each language starts a function, with the name as the first group. */
+/** How each language starts a function, with the name as the first group, on a line whose spaces are single. */
 const SCRIPT = [
-  /^\s*(?:export\s+)?(?:default\s+)?(?:async\s+)?function\*?\s+(\w+)/gm,
-  /^(?:export\s+)?const\s+(\w+)[^=\n]*=\s*(?:async\s*)?(?:\([^)]*\)|\w+)[^=\n]*=>/gm,
+  /^(?:export )?(?:default )?(?:async )?function\*? ?(\w+)/,
+  /^(?:export )?const (\w+)\b[^=]*= (?:async )?(?:\w+|\([^()]*\)[^=()]*) ?=>/,
 ];
 const FUNCTIONS: Readonly<Record<string, readonly RegExp[]>> = {
-  sh: [/^\s*(?:function\s+)?(\w+)\s*\(\)\s*\{/gm],
+  sh: [/^(?:function )?(\w+) ?\( ?\) ?\{/],
   ts: SCRIPT,
   tsx: SCRIPT,
   js: SCRIPT,
   jsx: SCRIPT,
   mjs: SCRIPT,
-  py: [/^\s*(?:async\s+)?def\s+(\w+)/gm],
-  go: [/^func\s+(?:\([^)]*\)\s*)?(\w+)/gm],
-  rs: [/^\s*(?:pub(?:\([^)]*\))?\s+)?(?:async\s+)?fn\s+(\w+)/gm],
-  rb: [/^\s*def\s+(?:self\.)?(\w+)/gm],
+  py: [/^(?:async )?def (\w+)/],
+  go: [/^func (?:\([^)]*\) ?)?(\w+)/],
+  rs: [/^(?:pub(?:\([^)]*\))? )?(?:async )?fn (\w+)/],
+  rb: [/^def (?:self\.)?(\w+)/],
 };
 const TEST = /(^|\/)(tests?|__tests__|spec)\/|[._-](test|spec)\.\w+$|(^|\/)test_\w+\.py$/;
 
@@ -36,11 +36,19 @@ export const isSource = (path: string): boolean => extension(path) in FUNCTIONS;
 
 function functionsOf({ path, text }: RepoFile): readonly string[] {
   const starts = FUNCTIONS[extension(path)] ?? [];
-  return starts.flatMap((re) => [...text.matchAll(re)].map((m) => m[1] ?? ""));
+  return text.split("\n").flatMap((raw) => {
+    // An arrow function inside another function has no name that the file offers.
+    const inside = /^\s+const /.test(raw);
+    const line = raw.trim().split(/\s+/).join(" ");
+    const name = inside ? undefined : starts.map((re) => re.exec(line)?.[1]).find(Boolean);
+    return name ? [name] : [];
+  });
 }
 
-const lineCount = (text: string): number =>
-  text === "" ? 0 : text.split("\n").length - (text.endsWith("\n") ? 1 : 0);
+const lineCount = (text: string): number => {
+  const lines = text.split("\n");
+  return lines.at(-1) === "" ? lines.length - 1 : lines.length;
+};
 
 export function surveySources(files: readonly RepoFile[]): SourceSurvey {
   const code = files.filter((f) => isSource(f.path));
@@ -67,6 +75,9 @@ export function neverMentioned(files: readonly RepoFile[]): readonly string[] {
   );
 }
 
+const isPackageList = (name: string): boolean =>
+  name === "package.json" || name === "bun.lock" || name.includes("-lock.");
+
 /** Declared packages that no other file names, neither in an import nor in a script. */
 export function unusedPackages(files: readonly RepoFile[]): {
   readonly declared: number;
@@ -76,7 +87,7 @@ export function unusedPackages(files: readonly RepoFile[]): {
   if (!manifest) return { declared: 0, unused: [] };
   const { dependencies, devDependencies, scripts } = JSON.parse(manifest.text);
   const names = Object.keys({ ...dependencies, ...devDependencies });
-  const others = files.filter((f) => !/(^|\/)(package\.json|bun\.lock|.*-lock\..*)$/.test(f.path));
+  const others = files.filter((f) => !isPackageList(baseName(f.path)));
   const texts = [JSON.stringify(scripts ?? {}), ...others.map((f) => f.text)];
   // Type packages are used by the compiler, without being named.
   const unused = names.filter(
@@ -88,7 +99,7 @@ export function unusedPackages(files: readonly RepoFile[]): {
 const STYLES = {
   kebab: /^[a-z0-9]+(-[a-z0-9]+)+$/,
   snake: /^_*[a-z0-9]+(_[a-z0-9]+)+$/,
-  camel: /^[a-z]+[a-z0-9]*([A-Z][a-zA-Z0-9]*)+$/,
+  camel: /^[a-z][a-z0-9]*[A-Z][a-zA-Z0-9]*$/,
   pascal: /^[A-Z][a-zA-Z0-9]*$/,
 };
 const styleOf = (path: string): string | undefined => {

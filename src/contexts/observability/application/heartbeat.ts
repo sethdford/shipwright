@@ -125,7 +125,7 @@ async function handleCheck(
   for (let i = 1; i < args.length; i++) {
     if (args[i] === "--timeout" && args[i + 1]) timeout = Number(args[++i]);
   }
-  if (!(timeout >= 0)) {
+  if (Number.isNaN(timeout) || timeout < 0) {
     io.err("--timeout needs a number of seconds");
     return 1;
   }

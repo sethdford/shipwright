@@ -104,10 +104,10 @@ async function handleQueryOrInject(
     io.out("No relevant discoveries found.");
     return 0;
   }
-  const lines = matches.map(
-    (m) =>
-      `[${m.priority}] ${m.category} (${m.file_pattern}): ${m.summary}${sub === "query" ? `  id: ${m.id}` : ""}`,
-  );
+  const lines = matches.map((m) => {
+    const line = `[${m.priority}] ${m.category} (${m.file_pattern}): ${m.summary}`;
+    return sub === "query" ? `${line}  id: ${m.id}` : line;
+  });
   const bullets = lines.map((l) => `- ${l}`).join("\n");
   io.out(sub === "inject" ? `## Relevant Discoveries\n${bullets}` : lines.join("\n"));
   return 0;

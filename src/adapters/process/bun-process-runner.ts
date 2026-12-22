@@ -192,7 +192,8 @@ export class BunProcessRunner implements ProcessRunner {
       }
       const collected = this.collect(exited, outStream, errStream, timers, request.onOutput);
       const [stdout, stderr, exitCode] = await collected;
-      outcome = timedOut ? "timed out" : aborted ? "stopped" : `exit ${exitCode}`;
+      outcome = aborted ? "stopped" : `exit ${exitCode}`;
+      if (timedOut) outcome = "timed out";
       return { exitCode, stdout, stderr, timedOut };
     } finally {
       request.abort?.removeEventListener("abort", onAbort);

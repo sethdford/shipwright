@@ -33,28 +33,32 @@ interface SessionArgs {
   problem: string | null;
 }
 
+const SWITCHES: Readonly<Record<string, "help" | "noLaunch" | "dryRun">> = {
+  ...{ "--help": "help", "-h": "help", help: "help" },
+  ...{ "--no-launch": "noLaunch", "--dry-run": "dryRun" },
+};
+const VALUES: Readonly<Record<string, "template" | "goal">> = {
+  ...{ "--template": "template", "-t": "template", "--goal": "goal", "-g": "goal" },
+};
+
 function parseSessionArgs(args: readonly string[]): SessionArgs {
   const out: SessionArgs = {
     ...{ name: "", template: "", goal: "", problem: null },
     ...{ noLaunch: false, dryRun: false, help: false },
   };
-  for (let i = 0; i < args.length; i++) {
-    const a = args[i] ?? "";
-    if (a === "--help" || a === "-h" || a === "help") out.help = true;
-    else if (a === "--no-launch") out.noLaunch = true;
-    else if (a === "--dry-run") out.dryRun = true;
-    else if ((a === "--template" || a === "-t") && args[i + 1]) out.template = args[++i] ?? "";
-    else if ((a === "--goal" || a === "-g") && args[i + 1]) out.goal = args[++i] ?? "";
+  const rest = [...args];
+  for (let a = rest.shift(); a !== undefined; a = rest.shift()) {
+    const flag = SWITCHES[a];
+    const option = VALUES[a];
+    if (flag) out[flag] = true;
+    else if (option && rest[0]) out[option] = rest.shift() ?? "";
     else if (a.startsWith("-")) out.problem ??= `Unknown option: ${a}`;
     else if (out.name) out.problem ??= `Unexpected argument: ${a}`;
     else out.name = a;
   }
   out.template = out.template.replace(/\.json$/, "");
-  for (const word of [out.name, out.template]) {
-    if (word && !isSessionWord(word)) {
-      out.problem ??= `'${word}' is not a name: use letters, digits, - and _`;
-    }
-  }
+  const odd = [out.name, out.template].find((word) => word && !isSessionWord(word));
+  if (odd) out.problem ??= `'${odd}' is not a name: use letters, digits, - and _`;
   return out;
 }
 
