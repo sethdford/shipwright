@@ -6,6 +6,7 @@
 import { idempotencyKey } from "../../../shared/kernel/durability";
 import { checkReceiptSeal } from "../../../shared/kernel/receipt-seal";
 import { err, ok } from "../../../shared/kernel/result";
+import { detectSpecSatisficing, openObligations } from "../../planning";
 import type { PipelineState } from "../domain/pipeline-types";
 import {
   evaluateTrustTier,
@@ -95,6 +96,10 @@ export async function judgeMerge(
   }
   const diff = (await ctx.ports.git.diffText?.(ctx.repoRoot, state.baseBranch)) ?? "";
   if (!diff || diff.length >= MAX_DIFF_CHARS) return refuse("the change was not checked in full");
+  const request = [state.goal, state.issueBody].filter(Boolean).join("\n");
+  const open = openObligations(detectSpecSatisficing(request, diff));
+  if (open.length > 0)
+    return refuse(...open.map((f) => `${f.message} ${f.counterfactualChallenge}`));
   const loaded = await loadReceipt(headSha, ctx);
   if (typeof loaded === "string") return refuse(loaded);
   const { mutation: _claimed, ...receipt } = loaded.receipt;

@@ -1,4 +1,4 @@
-/** Takes a broken deploy back, when the template's `monitor.auto_rollback` is on (ADR-0051). */
+/** Takes a broken deploy back, when the template's `monitor.auto_rollback` is on (ADR-0052). */
 import type { PipelineState } from "../domain/pipeline-types";
 import { stageFlag } from "../domain/stage-settings";
 import type { StageContext } from "./pipeline-stage-intake";

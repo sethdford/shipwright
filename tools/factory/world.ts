@@ -137,6 +137,7 @@ export function createWorld(opts: WorldOptions) {
   mkdirSync(bunDir, { recursive: true });
   copyFileSync(process.execPath, join(bunDir, "bun"));
   chmodSync(join(bunDir, "bun"), 0o755);
+  const born = Date.now();
   const calls: { readonly at: number; readonly call: ModelCall }[] = [];
   const { respond } = opts;
   const model = startModel((call) => {
@@ -180,8 +181,8 @@ export function createWorld(opts: WorldOptions) {
       const files = readdirSync(dir).map((f) => `── ${f}\n${readFileSync(join(dir, f), "utf8")}`);
       return files.join("\n");
     },
-    /** Milliseconds since the model was last asked anything. */
-    idleMs: (): number => Date.now() - (calls.at(-1)?.at ?? Date.now()),
+    /** Milliseconds since the scripted model was last asked anything; the real one is not seen here. */
+    idleMs: (): number => Date.now() - (calls.at(-1)?.at ?? born),
     /** The running daemon's process id, from its own pid file. */
     daemonPid(): number | null {
       const file = join(state, "daemon.pid");

@@ -1,4 +1,4 @@
-# 0051. A broken deploy is rolled back when the template says so
+# 0052. A broken deploy is rolled back when the template says so
 
 Status: accepted
 Date: 2026-12-22
