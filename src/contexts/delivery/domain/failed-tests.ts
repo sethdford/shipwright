@@ -44,7 +44,7 @@ const FORMATS: readonly RunnerFormat[] = [
     // Vitest
     names: (lines) => matches(lines, /^\s*FAIL\s+(\S.*? > .+)$/),
     count: /^\s*Tests\s+(\d+) failed\b/,
-    broken: /^\s*Errors\s+\d+ error|\bFailed Suites \d/,
+    broken: /(?:^\s*Errors\s+\d+ error)|(?:\bFailed Suites \d)/,
   },
   {
     // Jest
@@ -62,7 +62,7 @@ const FORMATS: readonly RunnerFormat[] = [
   {
     // Go prints no totals, but a package that failed without a failed test did not build or crashed.
     names: goNames,
-    broken: /\[(?:build|setup) failed\]|^panic: /,
+    broken: /(?:\[(?:build|setup) failed\])|(?:^panic: )/,
   },
 ];
 

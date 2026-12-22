@@ -12,19 +12,28 @@ export const REAL_TIMERS: GuardTimers = {
   clearTimeout: (handle) => clearTimeout(handle as ReturnType<typeof setTimeout>),
 };
 
-const activeControllers = new Set<AbortController>();
+/** Every in-flight agent SDK call: when it started and its time limit. */
+const activeControllers = new Map<AbortController, { startedAt: number; timeoutMs: number }>();
 
 /** Aborts every in-flight agent SDK call when the CLI shuts down. */
 export const allAgentGuards = {
   killAll(): void {
-    for (const controller of activeControllers) controller.abort();
+    for (const controller of activeControllers.keys()) controller.abort();
+  },
+  /** One line per in-flight agent call, for the stall report. */
+  describeRunning(now = Date.now()): string[] {
+    return [...activeControllers.entries()].map(([controller, c]) => {
+      const mins = Math.floor((now - c.startedAt) / 60_000);
+      const stopped = controller.signal.aborted ? "; told to stop but has not returned" : "";
+      return `agent call, ${mins} min (limit ${Math.round(c.timeoutMs / 60_000)} min)${stopped}`;
+    });
   },
 };
 
 /** Aborts the controller on timeout or when the caller's signal fires; `dispose` undoes both. */
 export function armGuard(timeoutMs: number, signal: AbortSignal | undefined, timers: GuardTimers) {
   const controller = new AbortController();
-  activeControllers.add(controller);
+  activeControllers.set(controller, { startedAt: Date.now(), timeoutMs });
   const onAbort = () => controller.abort();
   const timer = timers.setTimeout(() => {
     guard.timedOut = true;

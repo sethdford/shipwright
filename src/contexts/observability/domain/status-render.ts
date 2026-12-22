@@ -153,7 +153,8 @@ function renderDaemonLists(
     lines.push("", `  Queued (${daemon.queued.length})`);
     for (const q of daemon.queued) {
       const title = daemon.titles?.[String(q)];
-      lines.push(`    #${q}${title ? `  ${title}` : ""}`);
+      const suffix = title ? `  ${title}` : "";
+      lines.push(`    #${q}${suffix}`);
     }
   }
   if (daemon.recent_completions.length > 0) {

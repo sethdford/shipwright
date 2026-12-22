@@ -22,7 +22,7 @@ export interface AcceptanceLock {
     readonly blob: string;
     readonly criteria: readonly string[];
   }[];
-  readonly helpers?: readonly LockedHelper[] | undefined;
+  readonly helpers?: readonly LockedHelper[];
   readonly template: RunTemplate;
   readonly templateSource: TemplateSource;
 }

@@ -51,7 +51,7 @@ function parseKubernetesYaml(content: string): readonly IacResource[] {
   for (const doc of docs) {
     const kindMatch = /^kind:\s*(Deployment|StatefulSet|DaemonSet|Pod|Job|CronJob)\b/m.exec(doc);
     if (!kindMatch) continue;
-    const nameMatch = /^\s*name:\s*([A-Za-z0-9._-]+)/m.exec(doc);
+    const nameMatch = /^[ \t]*name:\s*([A-Za-z0-9._-]+)/m.exec(doc);
     const id = `${kindMatch[1]?.toLowerCase() ?? "workload"}/${nameMatch?.[1] ?? "unnamed"}`;
     resources.push({
       id,

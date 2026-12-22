@@ -114,20 +114,20 @@ export function analyzeEffort(complexity: TriageComplexity, risk: TriageRisk): T
   return "m";
 }
 
+function priorityFor(risk: TriageRisk) {
+  if (risk === "critical") return "urgent";
+  if (risk === "high") return "high";
+  if (risk === "medium") return "medium";
+  return "low";
+}
+
 export function suggestLabels(
   type: TriageType,
   complexity: TriageComplexity,
   risk: TriageRisk,
   effort: TriageEffort,
 ): string[] {
-  const priority =
-    risk === "critical"
-      ? "urgent"
-      : risk === "high"
-        ? "high"
-        : risk === "medium"
-          ? "medium"
-          : "low";
+  const priority = priorityFor(risk);
   return [
     `type:${type}`,
     `complexity:${complexity}`,

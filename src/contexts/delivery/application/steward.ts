@@ -87,8 +87,8 @@ export async function inspectPull(
     {
       prState: state,
       fork: pull.value.crossRepository,
-      conflicts,
-      canMergeBase: req.canMergeBase,
+      conflicts: conflicts === true,
+      canMergeBase: req.canMergeBase === true,
       noChecksOk: req.noChecksOk === true,
       checks,
       failures,

@@ -5,7 +5,9 @@
  * to verify PIE, Full RELRO, NX stack, W^X, zero RPATH/RUNPATH, forbidden dynamic imports,
  * raw x86-64 syscall opcode scans, and deterministic section-level ELF SHA-256 Merkle roots.
  */
+
 import type { WorkspaceStore } from "../../../shared/kernel/ports";
+import { wordFor } from "../../../shared/kernel/text";
 import {
   type Elf64AuditVerdict,
   parseBinarySelfTestOutput,
@@ -116,7 +118,7 @@ export async function runProveBinary(
     io.out(
       json
         ? JSON.stringify(res, null, 2)
-        : `prove binary [${passed ? "PASS" : "FAIL"}]: ${fileArg} (merkle=${res.audit?.sectionMerkleRoot.slice(0, 12) ?? "none"})`,
+        : `prove binary [${wordFor(passed, "PASS", "FAIL")}]: ${fileArg} (merkle=${res.audit?.sectionMerkleRoot.slice(0, 12) ?? "none"})`,
     );
     return passed ? 0 : 2;
   }
@@ -135,7 +137,7 @@ export async function runProveBinary(
   io.out(
     json
       ? JSON.stringify(report, null, 2)
-      : `prove binary [${passed ? "PASS" : "FAIL"}]: selfTest=${selfTest?.total ?? 0}/${selfTest?.total ?? 0}, selfElf=${selfBinaryAudit.audit?.arch ?? "none"} merkle=${selfBinaryAudit.audit?.sectionMerkleRoot.slice(0, 12) ?? "none"}`,
+      : `prove binary [${wordFor(passed, "PASS", "FAIL")}]: selfTest=${selfTest?.total ?? 0}/${selfTest?.total ?? 0}, selfElf=${selfBinaryAudit.audit?.arch ?? "none"} merkle=${selfBinaryAudit.audit?.sectionMerkleRoot.slice(0, 12) ?? "none"}`,
   );
   return passed ? 0 : 2;
 }

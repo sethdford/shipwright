@@ -75,11 +75,10 @@ export function createSpecLockRecord(input: {
   readonly otsAnchored?: boolean;
   readonly supersedes?: string;
 }): SpecLockRecord {
+  const unanchored = input.lockCommit ? "L5_GIT_TIMESTAMP" : "L1_HASH";
   const anchorLevel: SpecLockRecord["anchorLevel"] = input.otsAnchored
     ? "L6_OTS_ANCHORED"
-    : input.lockCommit
-      ? "L5_GIT_TIMESTAMP"
-      : "L1_HASH";
+    : unanchored;
   return {
     schema: "spec-lock-1",
     lockId: `lock-${input.specSha256.slice(0, 12)}`,
@@ -260,7 +259,7 @@ export function auditPreregArms(preregMarkdown: string, resultsMarkdown: string)
 }
 
 const REQUIRED_CORRECTION_FIELDS = ["claim", "was", "now", "why", "where-fixed"] as const;
-const WHERE_FIXED_REF_RE = /(?:[\w.-]+\/[\w.-]+|#\d+|§\s*\d+)/;
+const WHERE_FIXED_REF_RE = /(?:[\w.-]\/[\w.-]|#\d|§\s*\d)/;
 
 /** Validates that every ## section in a CORRECTIONS ledger answers all 5 honesty questions. */
 export function validateCorrectionsLedger(markdown: string): CorrectionEntryAudit {

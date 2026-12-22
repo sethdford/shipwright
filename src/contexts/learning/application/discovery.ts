@@ -106,11 +106,8 @@ async function handleQueryOrInject(
   const lines = matches.map(
     (m) => `[${m.priority}] ${m.category} (${m.file_pattern}): ${m.summary}`,
   );
-  io.out(
-    sub === "inject"
-      ? `## Relevant Discoveries\n${lines.map((l) => `- ${l}`).join("\n")}`
-      : lines.join("\n"),
-  );
+  const bullets = lines.map((l) => `- ${l}`).join("\n");
+  io.out(sub === "inject" ? `## Relevant Discoveries\n${bullets}` : lines.join("\n"));
   return 0;
 }
 

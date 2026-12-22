@@ -50,10 +50,11 @@ async function handleChangelogAction(
   const { fromTag, commits } = await readTagAndCommits(ws);
   if (sub === "migrate") {
     const breaking = commits.filter((c) => c.breaking);
+    const changes = breaking.map((b) => `- ${b.subject}`).join("\n");
     io.out(
       breaking.length === 0
         ? "Migration guide: No breaking changes detected."
-        : `Migration guide (${breaking.length} breaking changes):\n${breaking.map((b) => `- ${b.subject}`).join("\n")}`,
+        : `Migration guide (${breaking.length} breaking changes):\n${changes}`,
     );
     return 0;
   }

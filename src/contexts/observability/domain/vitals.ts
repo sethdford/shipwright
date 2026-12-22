@@ -85,7 +85,9 @@ export interface VitalsReport {
 
 function takeOpt(args: readonly string[], idx: number, flag: string): string | null {
   const value = args[idx + 1];
-  return value === undefined ? null : value === "" && flag === "" ? null : value;
+  if (value === undefined) return null;
+  if (value === "" && flag === "") return null;
+  return value;
 }
 
 export function parseVitalsArgs(args: readonly string[]): ParseVitalsResult {
@@ -233,18 +235,18 @@ export function computeHealthScore(
   return clampScore(Math.floor(weighted / 100));
 }
 
+function trajectoryFor(prevScore: number | null, currentScore: number) {
+  if (prevScore === null) return "stable";
+  if (currentScore > prevScore) return "improving";
+  if (currentScore < prevScore) return "declining";
+  return "stable";
+}
+
 export function computeHealthVerdict(
   currentScore: number,
   prevScore: number | null,
 ): VitalsVerdict {
-  const trajectory =
-    prevScore === null
-      ? "stable"
-      : currentScore > prevScore
-        ? "improving"
-        : currentScore < prevScore
-          ? "declining"
-          : "stable";
+  const trajectory = trajectoryFor(prevScore, currentScore);
   if (currentScore >= 70) return "continue";
   if (currentScore >= 50) return trajectory === "improving" ? "continue" : "warn";
   if (currentScore >= 30) return trajectory === "improving" ? "warn" : "intervene";

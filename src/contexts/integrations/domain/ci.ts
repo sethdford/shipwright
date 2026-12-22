@@ -1,3 +1,5 @@
+import { byCodeUnit } from "../../../shared/kernel/order";
+
 /** Pure F1 domain logic for `shipwright ci` — workflow generation, analysis, secrets audit, badges, and validation. */
 
 export type CiSubcommand =
@@ -190,14 +192,14 @@ export function scanWorkflowSecrets(files: readonly string[]): readonly string[]
       if (m[1]) found.add(m[1]);
     }
   }
-  return [...found].sort();
+  return [...found].sort(byCodeUnit);
 }
 
 export function parseRemoteOwnerRepo(
   remoteUrl: string,
 ): { readonly owner: string; readonly repo: string } | null {
   const trimmed = remoteUrl.trim();
-  const match = trimmed.match(/[:/]([^/:]+)\/([^/.]+?)(?:\.git)?$/);
+  const match = /[:/]([^/:]+)\/([^/.]+?)(?:\.git)?$/.exec(trimmed);
   if (!match?.[1] || !match[2]) return null;
   return { owner: match[1], repo: match[2] };
 }

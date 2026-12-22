@@ -5,10 +5,12 @@
  * verifies Z3 QF_LIA rollback quorum safety on drift, and exercises F10 fenced
  * quarantine/rollback via Durability (`FenceToken` + `IdempotencyKey`).
  */
+
 import type { Durability, FenceToken, IdempotencyKey } from "../../../shared/kernel/durability";
 import { idempotencyKey } from "../../../shared/kernel/durability";
 import type { WorkspaceStore } from "../../../shared/kernel/ports";
 import { refuseWithoutInput } from "../../../shared/kernel/sample-data";
+import { wordFor } from "../../../shared/kernel/text";
 import { evaluateRuntimeDrift, type RuntimeBaseline } from "../domain/runtime-attestation";
 
 export interface RuntimeCliIO {
@@ -85,7 +87,7 @@ async function runZ3Check(ws: WorkspaceStore, smt2: string): Promise<boolean> {
 }
 
 async function verifyFencedQuarantine(durability: Durability, service: string) {
-  const runId = `runtime-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
+  const runId = `runtime-${Date.now()}-${crypto.randomUUID().slice(0, 8)}`;
   const enq = await durability.queue.enqueue({
     pool: "runtime-drift",
     runId,
@@ -160,7 +162,7 @@ async function runRuntimeFileWatch(
   io.out(
     json
       ? JSON.stringify({ schema: "runtime-attest-report-1", passed, ...parsed }, null, 2)
-      : `runtime [${passed ? "PASS" : "FAIL"}]: ${file}`,
+      : `runtime [${wordFor(passed, "PASS", "FAIL")}]: ${file}`,
   );
   return passed ? 0 : 2;
 }
@@ -249,7 +251,7 @@ async function runRuntimeDemo(
   io.out(
     json
       ? JSON.stringify(report, null, 2)
-      : `runtime [${passed ? "PASS" : "FAIL"}]: rustGuard=${rustGuardOk} driftsCaught=${driftCheck.drifts.length} z3Rollback=${z3RollbackSafe} fenced=${fenced.staleFenceRejected}`,
+      : `runtime [${wordFor(passed, "PASS", "FAIL")}]: rustGuard=${rustGuardOk} driftsCaught=${driftCheck.drifts.length} z3Rollback=${z3RollbackSafe} fenced=${fenced.staleFenceRejected}`,
   );
   return passed ? 0 : 2;
 }

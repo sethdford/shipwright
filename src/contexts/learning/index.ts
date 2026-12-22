@@ -52,14 +52,12 @@ export * from "./domain/fdr-calibration";
 export {
   computeParetoFrontier,
   evolveHarness,
-  exactPairedSignTest,
   type HarnessEvolveReport,
   type HarnessMutationCategory,
   type HarnessMutationProposal,
   type HarnessObjectiveVector,
   type HarnessRunSample,
   proposeHarnessMutations,
-  type SignTestVerdict,
 } from "./domain/harness-evolve";
 export {
   type EvolveHarnessArgs,
@@ -154,6 +152,7 @@ export {
 export * from "./domain/rule-evolve";
 export * from "./domain/run-lessons";
 export * from "./domain/self-play";
+export { exactPairedSignTest, type SignTestVerdict } from "./domain/sign-test";
 export * from "./domain/skill-rot";
 export * from "./domain/socratic-trace-compiler";
 export * from "./domain/workflow-crystallizer";

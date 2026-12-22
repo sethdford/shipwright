@@ -1,3 +1,5 @@
+import { byCodeUnit } from "../../../shared/kernel/order";
+
 /**
  * Pure F1 Cross-Attempt Shared Blackboard for Parallel & Adaptive Agent Teams
  * (arXiv:2611.09798, Nov 6, 2026 + Persistent Cross-Attempt State Optimization, arXiv:2604.03632).
@@ -46,7 +48,7 @@ export function extractPatchFilePaths(patch: string): readonly string[] {
     const m = DIFF_HEADER_RE.exec(line);
     if (m?.[1]) seen.add(m[1].trim());
   }
-  return [...seen].sort().slice(0, 12);
+  return [...seen].sort(byCodeUnit).slice(0, 12);
 }
 
 function cleanLine(raw: string): string {

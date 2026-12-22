@@ -12,29 +12,23 @@ export const ROUTING_RUN_ID = "state:routing";
 // decision is kept as written. An entry we cannot interpret fails the read: a history we cannot
 // trust must not silently become "no history" (the same rule as the cost ledger).
 const Tier = z.enum(TIERS);
-const Decision = z
-  .object({
-    kind: z.literal("decision"),
-    schema: z.literal(1),
-    id: z.string().min(1),
-    mode: z.enum(["shadow", "apply"]),
-    inputs: z
-      .object({ features: z.object({ kind: z.enum(ISSUE_KINDS) }).passthrough() })
-      .passthrough(),
-    difficulty: z.object({ prior: Tier, tier: Tier }).passthrough(),
-  })
-  .passthrough();
-const Outcome = z
-  .object({
-    kind: z.literal("outcome"),
-    schema: z.literal(1),
-    decisionId: z.string().min(1),
-    result: z.enum(OUTCOME_RESULTS),
-    failureClass: z.string().optional(),
-    costUsd: z.number().nonnegative().optional(),
-    pr: z.number().int().positive().optional(),
-  })
-  .passthrough();
+const Decision = z.looseObject({
+  kind: z.literal("decision"),
+  schema: z.literal(1),
+  id: z.string().min(1),
+  mode: z.enum(["shadow", "apply"]),
+  inputs: z.looseObject({ features: z.looseObject({ kind: z.enum(ISSUE_KINDS) }) }),
+  difficulty: z.looseObject({ prior: Tier, tier: Tier }),
+});
+const Outcome = z.looseObject({
+  kind: z.literal("outcome"),
+  schema: z.literal(1),
+  decisionId: z.string().min(1),
+  result: z.enum(OUTCOME_RESULTS),
+  failureClass: z.string().optional(),
+  costUsd: z.number().nonnegative().optional(),
+  pr: z.number().int().positive().optional(),
+});
 const RoutingEntry = z.discriminatedUnion("kind", [Decision, Outcome]);
 
 /** Append-only routing log backed by the durability `RunJournal` (ADR-0005, ADR-0014). */

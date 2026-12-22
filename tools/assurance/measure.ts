@@ -1,0 +1,106 @@
+/** Runs the test suites with coverage and Sonar's rules over `src/`, and reads their reports. */
+import { existsSync, mkdtempSync, readFileSync, renameSync, rmSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join, relative, resolve } from "node:path";
+import { Glob } from "bun";
+import { addReport, type Lines, lineTotals } from "./coverage";
+import type { Measured } from "./score";
+
+const ROOT = resolve(import.meta.dir, "../..");
+const SONAR = join(ROOT, "tools/assurance/sonar");
+/** The same parts as `test:ts`: each runs in a process of its own. */
+const SUITES = {
+  contexts: ["./src/contexts", "./src/cli", "./src/shared"],
+  adapters: ["./src/adapters"],
+  tools: ["./src/main.test.ts", "./src/shutdown.test.ts", "./src/testing", "./tools"],
+} as const;
+
+export function sourceFiles(): readonly string[] {
+  return [...new Glob("src/**/*.ts").scanSync(ROOT)]
+    .filter((f) => !/\.test\.ts$|\.d\.ts$|^src\/testing\//.test(f))
+    .sort((a, b) => a.localeCompare(b));
+}
+
+const LIMIT_MS = 12 * 60_000;
+/** Bun versions count lines differently, by several points per command, so one version measures. */
+const MEASURED_WITH = "1.4.5";
+
+/** Runs one part and says when it starts and ends, so a log shows which part is slow or stuck. */
+async function run(name: string, argv: readonly string[]): Promise<void> {
+  const started = performance.now();
+  console.error(`▸ ${name}`);
+  const child = Bun.spawn([...argv], {
+    cwd: ROOT,
+    stdin: "ignore",
+    stdout: "ignore",
+    stderr: "ignore",
+    timeout: LIMIT_MS,
+    killSignal: "SIGKILL",
+  });
+  await child.exited;
+  if (child.signalCode) throw new Error(`${name} did not finish within ${LIMIT_MS / 60_000} min`);
+  console.error(`✓ ${name}: ${Math.round((performance.now() - started) / 1000)} s`);
+}
+
+/** The tests themselves are judged by `test:ts`; here only what they reach counts. */
+async function coverSuite(name: string, paths: readonly string[], dir: string): Promise<string> {
+  const report = join(dir, `${name}.info`);
+  if (!existsSync(report)) {
+    const out = join(dir, name);
+    const flags = ["--coverage", "--coverage-reporter=lcov", `--coverage-dir=${out}`];
+    await run(`${name} tests`, [process.execPath, "test", ...flags, ...paths]);
+    const written = join(out, "lcov.info");
+    if (!existsSync(written)) throw new Error(`The ${name} tests wrote no coverage report`);
+    renameSync(written, report);
+  }
+  return readFileSync(report, "utf8");
+}
+
+interface LintedFile {
+  readonly filePath: string;
+  readonly messages: readonly { readonly fatal?: boolean; readonly message: string }[];
+}
+
+async function sonarFindings(dir: string): Promise<ReadonlyMap<string, number>> {
+  const report = join(dir, "sonar.json");
+  const eslint = join(SONAR, "node_modules/.bin/eslint");
+  if (!existsSync(eslint)) throw new Error("Run `bun install` in tools/assurance/sonar first");
+  if (!existsSync(report)) {
+    const config = join(SONAR, "eslint.config.mjs");
+    await run("Sonar's rules", [eslint, "-c", config, "src", "-f", "json", "-o", report]);
+  }
+  const files: LintedFile[] = JSON.parse(readFileSync(report, "utf8"));
+  const broken = files.find((f) => f.messages.some((m) => m.fatal));
+  if (broken) throw new Error(`Sonar's rules could not read ${broken.filePath}`);
+  if (files.length < sourceFiles().length) throw new Error("Sonar's rules skipped files");
+  return new Map(files.map((f) => [relative(ROOT, f.filePath), f.messages.length]));
+}
+
+/** A file that no test loads is missing from every report. Its code counts as not covered. */
+function neverLoaded(file: string): Lines {
+  const js = new Bun.Transpiler({ loader: "ts" }).transformSync(
+    readFileSync(join(ROOT, file), "utf8"),
+  );
+  return { covered: 0, total: js.split("\n").filter((line) => line.trim() !== "").length };
+}
+
+/** Measures `src/`. With `keep`, reports go to that directory and existing ones are reused. */
+export async function measure(keep?: string): Promise<Measured> {
+  if (Bun.version !== MEASURED_WITH) {
+    throw new Error(`Run this with Bun ${MEASURED_WITH}: bunx bun@${MEASURED_WITH} run scorecard`);
+  }
+  const dir = keep ? resolve(keep) : mkdtempSync(join(tmpdir(), "scorecard-"));
+  try {
+    const [findings, ...reports] = await Promise.all([
+      sonarFindings(dir),
+      ...Object.entries(SUITES).map(([name, paths]) => coverSuite(name, paths, dir)),
+    ]);
+    const hits = new Map<string, Map<number, boolean>>();
+    for (const report of reports) addReport(hits, report);
+    const reached = lineTotals(hits);
+    const lines = sourceFiles().map((f) => [f, reached.get(f) ?? neverLoaded(f)] as const);
+    return { findings, lines: new Map(lines) };
+  } finally {
+    if (!keep) rmSync(dir, { recursive: true, force: true });
+  }
+}

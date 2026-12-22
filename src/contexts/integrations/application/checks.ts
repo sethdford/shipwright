@@ -225,9 +225,8 @@ async function handleComplete(
   port: ChecksPort,
   io: ChecksIO,
 ): Promise<number> {
-  if (!cmd.runId) return 0;
   const summary = cmd.summary || `Stage completed with ${cmd.conclusion}`;
-  await handleUpdate(
+  const code = await handleUpdate(
     {
       kind: "update",
       runId: cmd.runId,
@@ -240,8 +239,10 @@ async function handleComplete(
     port,
     io,
   );
-  await port.emitEvent("checks.complete", { run_id: cmd.runId, conclusion: cmd.conclusion });
-  return 0;
+  if (cmd.runId && code === 0) {
+    await port.emitEvent("checks.complete", { run_id: cmd.runId, conclusion: cmd.conclusion });
+  }
+  return code;
 }
 
 export async function runChecks(

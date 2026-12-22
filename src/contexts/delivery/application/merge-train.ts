@@ -5,6 +5,7 @@
  */
 
 import type { WorkspaceStore } from "../../../shared/kernel/ports";
+import { wordFor } from "../../../shared/kernel/text";
 import {
   buildTranscriptMerkleTree,
   type MergeCandidate,
@@ -41,14 +42,15 @@ const HELP_TEXT = [
   "  --json           Emit machine-readable JSON output",
 ].join("\n");
 
+function subFor(first: string | undefined): MergeTrainSub {
+  if (first === "plan" || first === "verify-merkle") return first;
+  if (first === "--help" || first === "-h" || first === "help" || !first) return "help";
+  return "plan";
+}
+
 export function parseMergeTrainArgs(argv: readonly string[]): MergeTrainArgs {
   const first = argv[0];
-  const sub: MergeTrainSub =
-    first === "plan" || first === "verify-merkle"
-      ? first
-      : first === "--help" || first === "-h" || first === "help" || !first
-        ? "help"
-        : "plan";
+  const sub: MergeTrainSub = subFor(first);
   const rest = first === sub ? argv.slice(1) : argv;
   let inputPath: string | undefined;
   let leafIndex = 0;
@@ -148,7 +150,7 @@ async function handleVerifyMerkle(
   io.out(
     args.json
       ? `${JSON.stringify({ schema: 1, root: tree.root, leafCount: tree.leafCount, modelFamilies: tree.modelFamilies, proof, valid }, null, 2)}\n`
-      : `Merkle Transcript [${valid ? "VERIFIED" : "INVALID"}] root=${tree.root.slice(0, 16)}... (${tree.leafCount} leaves)\n`,
+      : `Merkle Transcript [${wordFor(valid, "VERIFIED", "INVALID")}] root=${tree.root.slice(0, 16)}... (${tree.leafCount} leaves)\n`,
   );
   return valid ? 0 : 2;
 }

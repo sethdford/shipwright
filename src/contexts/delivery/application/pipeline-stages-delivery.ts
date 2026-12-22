@@ -241,7 +241,8 @@ async function runSpecStage(
 ): Promise<StageResult> {
   const artDir = `${ctx.repoRoot}/.claude/pipeline-artifacts`;
   if (stage === "spec_generation") {
-    const spec = `# Acceptance Specification\n\n## Goal\n${state.goal}\n\n${state.issueBody ? `## Requirements\n${state.issueBody}\n` : ""}`;
+    const requirements = state.issueBody ? `## Requirements\n${state.issueBody}\n` : "";
+    const spec = `# Acceptance Specification\n\n## Goal\n${state.goal}\n\n${requirements}`;
     await ctx.ports.artifacts.write(`${artDir}/spec.md`, spec);
     return ok({});
   }

@@ -161,7 +161,7 @@ function lexExecutableViews(code: string): {
       noComments += code.slice(i, end);
       noStrings += `${ch}${ch}`;
       i = end;
-    } else if (ch === "/" && next === "/") {
+    } else if (ch === "#" || (ch === "/" && next === "/")) {
       while (i < code.length && code[i] !== "\n") i += 1;
       noComments += " ";
       noStrings += " ";
@@ -169,10 +169,6 @@ function lexExecutableViews(code: string): {
       i += 2;
       while (i < code.length && !(code[i] === "*" && code[i + 1] === "/")) i += 1;
       i = Math.min(code.length, i + 2);
-      noComments += " ";
-      noStrings += " ";
-    } else if (ch === "#") {
-      while (i < code.length && code[i] !== "\n") i += 1;
       noComments += " ";
       noStrings += " ";
     } else {
@@ -231,6 +227,12 @@ function detectExampleOverfitting(
   };
 }
 
+function verdictFor(blockers: number, warns: number) {
+  if (blockers > 0) return "SATISFICING_BLOCKED";
+  if (warns > 0) return "SATISFICING_RISK";
+  return "SOUND_CONTRACT";
+}
+
 /**
  * Evaluates a specification and candidate diff for specification satisficing (arXiv:2611.16289).
  * Strips comments and string contents for obligation scanning so comment- and string-spoofing
@@ -264,8 +266,7 @@ export function detectSpecSatisficing(
   const blockers = findings.filter((f) => f.severity === "block").length;
   const warns = findings.filter((f) => f.severity === "warn").length;
   const score = Math.max(0, 100 - blockers * 30 - warns * 10);
-  const verdict =
-    blockers > 0 ? "SATISFICING_BLOCKED" : warns > 0 ? "SATISFICING_RISK" : "SOUND_CONTRACT";
+  const verdict = verdictFor(blockers, warns);
 
   return { schema: "satisficing-1", verdict, score, obligationsChecked: checked, findings };
 }

@@ -340,6 +340,7 @@ flowchart LR
   platform_application --> observability
   platform_application --> platform
   platform_application --> platform_domain
+  platform_domain --> kernel
   quality --> kernel
   quality --> quality_application
   quality --> quality_domain

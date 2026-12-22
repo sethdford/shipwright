@@ -103,21 +103,24 @@ export function parseDoraArgs(args: readonly string[]): ParseDoraResult {
   }
 }
 
+/** The worst value that still earns Elite, High and Medium. Anything worse is Low. */
+const DORA_LIMITS: Readonly<Record<string, readonly [number, number, number]>> = {
+  lead_time: [1, 7, 30],
+  deploy_frequency: [7, 1, 0.3],
+  cfr: [15, 30, 45],
+  mttr: [1, 24, 168],
+  rework_rate: [5, 15, 30],
+};
+
 export function classifyDoraBand(metric: DoraMetricKey | string, value: number): DoraBand {
-  switch (metric) {
-    case "lead_time":
-      return value <= 1 ? "Elite" : value <= 7 ? "High" : value <= 30 ? "Medium" : "Low";
-    case "deploy_frequency":
-      return value >= 7 ? "Elite" : value >= 1 ? "High" : value >= 0.3 ? "Medium" : "Low";
-    case "cfr":
-      return value <= 15 ? "Elite" : value <= 30 ? "High" : value <= 45 ? "Medium" : "Low";
-    case "mttr":
-      return value <= 1 ? "Elite" : value <= 24 ? "High" : value <= 168 ? "Medium" : "Low";
-    case "rework_rate":
-      return value <= 5 ? "Elite" : value <= 15 ? "High" : value <= 30 ? "Medium" : "Low";
-    default:
-      return "Unknown";
-  }
+  const limits = Object.hasOwn(DORA_LIMITS, metric) ? DORA_LIMITS[metric] : undefined;
+  if (!limits) return "Unknown";
+  const [elite, high, medium] = limits;
+  const reaches = (limit: number) =>
+    metric === "deploy_frequency" ? value >= limit : value <= limit;
+  if (reaches(elite)) return "Elite";
+  if (reaches(high)) return "High";
+  return reaches(medium) ? "Medium" : "Low";
 }
 
 export function doraTrendArrow(

@@ -65,6 +65,12 @@ export function renderTraceHelp(): string {
   ].join("\n");
 }
 
+function nextStatus(ev: TraceEventRecord, prev: TraceRunSummary | undefined) {
+  if (ev.type === "pipeline_complete" || ev.type === "pipeline.completed") return "completed";
+  if (ev.type === "pipeline_failed") return "failed";
+  return prev?.status ?? "running";
+}
+
 export function summarizeTraceRuns(
   events: readonly TraceEventRecord[],
 ): readonly TraceRunSummary[] {
@@ -75,13 +81,7 @@ export function summarizeTraceRuns(
     const jobId = ev.job_id ?? `issue-${issue}`;
     const prev = byKey.get(jobId);
     const dur = ev.duration_secs ?? ev.duration_seconds ?? prev?.durationSecs ?? 0;
-    const status =
-      ev.status ??
-      (ev.type === "pipeline_complete" || ev.type === "pipeline.completed"
-        ? "completed"
-        : ev.type === "pipeline_failed"
-          ? "failed"
-          : (prev?.status ?? "running"));
+    const status = ev.status ?? nextStatus(ev, prev);
     byKey.set(jobId, {
       issue,
       jobId,
@@ -118,9 +118,8 @@ export function renderTraceShow(bundle: TraceBundle): string {
   } else {
     for (const ev of bundle.events) {
       const dur = ev.duration_seconds ?? ev.duration_secs;
-      lines.push(
-        `  - ${ev.ts ?? ""} ${ev.type ?? "event"} stage=${ev.stage ?? "-"}${dur !== undefined ? ` (${dur}s)` : ""}`,
-      );
+      const took = dur !== undefined ? ` (${dur}s)` : "";
+      lines.push(`  - ${ev.ts ?? ""} ${ev.type ?? "event"} stage=${ev.stage ?? "-"}${took}`);
     }
   }
   lines.push("", "PULL REQUEST");

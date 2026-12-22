@@ -7,7 +7,9 @@
  *    + `--` to `git show` so untrusted lockfiles can NEVER inject `--output=` or `--pretty=`.
  *  - Passes `--` to `sha256sum` and strips GNU leading `\` on escaped filenames.
  */
+
 import type { WorkspaceStore } from "../../../shared/kernel/ports";
+import { wordFor } from "../../../shared/kernel/text";
 import {
   auditPreregArms,
   createSpecLockRecord,
@@ -197,7 +199,7 @@ async function handleLockVerify(
   io.out(
     args.includes("--json")
       ? JSON.stringify(verdict, null, 2)
-      : `guard lock [${verdict.valid ? "PASS" : "FAIL"}] (${verdict.status}): ${verdict.reasons.join("; ")}`,
+      : `guard lock [${wordFor(verdict.valid, "PASS", "FAIL")}] (${verdict.status}): ${verdict.reasons.join("; ")}`,
   );
   return verdict.valid ? 0 : 2;
 }
@@ -233,7 +235,7 @@ async function handleLockArms(
   io.out(
     args.includes("--json")
       ? JSON.stringify(audit, null, 2)
-      : `guard lock arms [${audit.passed ? "PASS" : "FAIL"}]: ${audit.answeredCount}/${audit.declaredCount} arms accounted (alive=${audit.counts.alive}, dead=${audit.counts.dead}, void=${audit.counts.void}, inconclusive=${audit.counts.inconclusive})`,
+      : `guard lock arms [${wordFor(audit.passed, "PASS", "FAIL")}]: ${audit.answeredCount}/${audit.declaredCount} arms accounted (alive=${audit.counts.alive}, dead=${audit.counts.dead}, void=${audit.counts.void}, inconclusive=${audit.counts.inconclusive})`,
   );
   return audit.passed ? 0 : 2;
 }

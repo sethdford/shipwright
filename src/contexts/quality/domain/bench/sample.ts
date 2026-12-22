@@ -1,3 +1,5 @@
+import { byCodeUnit } from "../../../../shared/kernel/order";
+
 /** mulberry32: a small seeded PRNG, so a sample is the same on every machine. */
 function rng(seed: number): () => number {
   let a = seed >>> 0;
@@ -20,7 +22,7 @@ export function seededSample<T>(
   seed: number,
   key: (t: T) => string,
 ): T[] {
-  const sorted = [...items].sort((x, y) => (key(x) < key(y) ? -1 : key(x) > key(y) ? 1 : 0));
+  const sorted = [...items].sort((x, y) => byCodeUnit(key(x), key(y)));
   const next = rng(seed);
   for (let i = sorted.length - 1; i > 0; i--) {
     const j = Math.floor(next() * (i + 1));

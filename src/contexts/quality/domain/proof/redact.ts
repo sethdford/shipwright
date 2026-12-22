@@ -6,7 +6,7 @@
 
 const PATTERNS: readonly RegExp[] = [
   /\bgh[pousr]_[A-Za-z0-9]{20,}\b/g,
-  /\bgithub_pat_[A-Za-z0-9_]{20,}\b/g,
+  /\bgithub_pat_\w{20,}\b/g,
   /\bsk-ant-[A-Za-z0-9_-]{20,}\b/g,
   /\bsk-[A-Za-z0-9]{32,}\b/g,
   /\bAKIA[0-9A-Z]{16}\b/g,
@@ -16,8 +16,11 @@ const PATTERNS: readonly RegExp[] = [
   /\b([A-Za-z]+:\/\/)[^\s:@/]+:[^\s@/]+@/g,
 ];
 
-const ASSIGNMENT =
-  /\b([A-Z0-9_]*(?:TOKEN|SECRET|PASSWORD|PASSWD|API_KEY|APIKEY|PRIVATE_KEY|CREDENTIALS?)[A-Z0-9_]*)(\s*[=:]\s*)("[^"]*"|'[^']*'|\S+)/gi;
+const SECRET_WORDS = "TOKEN|SECRET|PASSWORD|PASSWD|API_KEY|APIKEY|PRIVATE_KEY|CREDENTIAL";
+const ASSIGNMENT = new RegExp(
+  String.raw`\b(\w*(?:${SECRET_WORDS})\w*)(\s*[=:]\s*)("[^"]*"|'[^']*'|\S+)`,
+  "gi",
+);
 
 export const REDACTED = "[redacted]";
 

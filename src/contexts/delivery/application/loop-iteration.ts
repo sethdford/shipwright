@@ -69,12 +69,15 @@ async function runSingleTestCmd(
   return { cmd, output, outcome };
 }
 
+function tagFor(verdict: TestGateDiffVerdict) {
+  if (verdict.preexisting) return "[PRE-EXISTING]";
+  if (verdict.verdict === "new-failures")
+    return `[NEW FAILURES: ${verdict.newFailures.join(", ")}]`;
+  return "";
+}
+
 function formatGateLine(verdict: TestGateDiffVerdict, output: string): string {
-  const tag = verdict.preexisting
-    ? "[PRE-EXISTING]"
-    : verdict.verdict === "new-failures"
-      ? `[NEW FAILURES: ${verdict.newFailures.join(", ")}]`
-      : "";
+  const tag = tagFor(verdict);
   return `${tag} ${output}`.trim();
 }
 

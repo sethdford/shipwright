@@ -26,7 +26,7 @@ const SWITCHES: Readonly<Record<string, readonly string[]>> = {
 };
 
 function positiveInt(v: string): boolean {
-  return /^[1-9][0-9]{0,5}$/.test(v);
+  return /^[1-9]\d{0,5}$/.test(v);
 }
 
 function parseFlags(sub: string, args: readonly string[]) {

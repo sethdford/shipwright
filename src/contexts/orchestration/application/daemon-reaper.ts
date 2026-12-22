@@ -5,7 +5,7 @@ import {
   decideRetry,
   failureFingerprint,
 } from "../../learning";
-import type { DaemonPorts } from "../daemon-ports";
+import type { DaemonPorts, JobPollResult } from "../daemon-ports";
 import type { DaemonConfig } from "../domain/daemon-config";
 import { trackConsecutiveFailure } from "../domain/daemon-health";
 import { formatDuration } from "../domain/daemon-metrics";
@@ -179,6 +179,27 @@ function waitingComment(worker: ActiveWorker, stage: string, watchLabel: string)
   ].join("\n");
 }
 
+async function reapExited(
+  ports: DaemonPorts,
+  config: DaemonConfig,
+  state: WorkerLoopState,
+  worker: ActiveWorker,
+  polled: Extract<JobPollResult, { state: "exited" }>,
+  run: { readonly durSec: number; readonly overLimit: boolean; readonly noGithub: boolean },
+): Promise<void> {
+  const { durSec, overLimit, noGithub } = run;
+  if (polled.exitCode === 0 && polled.waitingAt) {
+    return handleWaitingExit(ports, config, worker, polled.waitingAt, durSec, noGithub);
+  }
+  await ports.workers.cleanupWorktree(worker.job.worktree, worker.job.branch);
+  if (polled.exitCode === 0) {
+    return handleSuccessExit(ports, config, state, worker, durSec, noGithub);
+  }
+  const why = `Stopped after ${config.health.hardLimitS} s (health.hard_limit_s)`;
+  const log = overLimit ? why : polled.logTail;
+  return handleFailureExit(ports, config, state, worker, durSec, log, overLimit, noGithub);
+}
+
 /** Heartbeats running jobs and reaps finished ones with fenced GitHub updates and retries. */
 export async function reapAndHeartbeatActive(
   ports: DaemonPorts,
@@ -199,18 +220,7 @@ export async function reapAndHeartbeatActive(
     }
     state.active.delete(issue);
     reaped += 1;
-    if (polled.exitCode === 0 && polled.waitingAt) {
-      await handleWaitingExit(ports, config, worker, polled.waitingAt, durSec, opts.noGithub);
-      continue;
-    }
-    await ports.workers.cleanupWorktree(worker.job.worktree, worker.job.branch);
-    if (polled.exitCode === 0) {
-      await handleSuccessExit(ports, config, state, worker, durSec, opts.noGithub);
-    } else {
-      const why = `Stopped after ${config.health.hardLimitS} s (health.hard_limit_s)`;
-      const log = overLimit ? why : polled.logTail;
-      await handleFailureExit(ports, config, state, worker, durSec, log, overLimit, opts.noGithub);
-    }
+    await reapExited(ports, config, state, worker, polled, { durSec, overLimit, ...opts });
   }
   return reaped;
 }

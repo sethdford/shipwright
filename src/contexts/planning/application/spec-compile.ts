@@ -123,10 +123,13 @@ async function runZ3Implication(
 }
 
 function renderHumanReport(report: SpecVerificationReport): string {
+  const satisfiable = report.satisfiable
+    ? "YES (consistent)"
+    : `NO — contradiction in ${report.contradictingReqIds.join(", ")}`;
   const lines = [
     `spec: ${report.source} (digest ${report.specDigest}, solver=${report.solver})`,
     `  requirements: ${report.requirementCount} (${report.constraintCount} formal constraints)`,
-    `  satisfiable:  ${report.satisfiable ? "YES (consistent)" : `NO — contradiction in ${report.contradictingReqIds.join(", ")}`}`,
+    `  satisfiable:  ${satisfiable}`,
   ];
   for (const q of report.missingBoundaryQuestions) lines.push(`  ? ${q}`);
   return `${lines.join("\n")}\n`;

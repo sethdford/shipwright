@@ -82,7 +82,7 @@ export function auditLeanExportStream(wireText: string): LeanExportAuditResult {
     }
     if (/^(?:\d+\s+)?#AX\b/i.test(line))
       inspectAxLine(line, names, forbidden, nonStandard, violations);
-    const ecMatch = line.match(/^\d+\s+#EC\s+(\d+)\b/i);
+    const ecMatch = /^\d+\s+#EC\s+(\d+)\b/i.exec(line);
     if (ecMatch?.[1]) {
       const cname = names.get(ecMatch[1]);
       if (cname) classifyAxiomName(cname, forbidden, nonStandard, violations, false);

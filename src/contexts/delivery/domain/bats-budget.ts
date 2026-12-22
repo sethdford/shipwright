@@ -50,6 +50,12 @@ function computeUrgency(
   return "ample";
 }
 
+function maxTurnsFor(urgency: BatsUrgency, baseTurns: number) {
+  if (urgency === "critical") return clamp(Math.round(baseTurns * 0.6), 10, 25);
+  if (urgency === "tight") return clamp(Math.round(baseTurns * 0.8), 15, 30);
+  return clamp(baseTurns, 15, 40);
+}
+
 /** Computes dynamic BATS turn, dollar, and effort budgets for the upcoming iteration. */
 export function computeBatsAllocation(snap: BatsBudgetSnapshot): BatsAllocation {
   const remainingIterations = Math.max(1, snap.maxIterations - snap.iteration);
@@ -67,12 +73,7 @@ export function computeBatsAllocation(snap: BatsBudgetSnapshot): BatsAllocation 
     snap.maxWallClockMs,
   );
   const baseTurns = snap.defaultMaxTurns ?? 30;
-  const maxTurns =
-    urgency === "critical"
-      ? clamp(Math.round(baseTurns * 0.6), 10, 25)
-      : urgency === "tight"
-        ? clamp(Math.round(baseTurns * 0.8), 15, 30)
-        : clamp(baseTurns, 15, 40);
+  const maxTurns = maxTurnsFor(urgency, baseTurns);
   const perIterUsd =
     remainingUsd !== null ? clamp(remainingUsd / Math.min(remainingIterations, 3), 0.5, 5) : 5;
   const maxBudgetUsd = Math.round(perIterUsd * 100) / 100;
@@ -86,6 +87,14 @@ export function computeBatsAllocation(snap: BatsBudgetSnapshot): BatsAllocation 
     remainingUsd,
     remainingMinutes,
   };
+}
+
+function guidanceFor(alloc: BatsAllocation) {
+  if (alloc.urgency === "critical")
+    return "Budget is critical: finish minimal high-confidence edits, run targeted tests immediately, and emit LOOP_COMPLETE.";
+  if (alloc.urgency === "tight")
+    return "Budget is tightening: avoid broad exploration, focus on failing checks, and converge cleanly.";
+  return "Budget is ample: verify assumptions carefully with targeted tests before emitting LOOP_COMPLETE.";
 }
 
 /** Renders a concise real-time budget status block injected into the builder prompt. */
@@ -104,11 +113,6 @@ export function renderBatsBudgetBlock(snap: BatsBudgetSnapshot, alloc: BatsAlloc
   if (alloc.remainingMinutes !== null) {
     parts.push(`wall_clock_left=${alloc.remainingMinutes}m`);
   }
-  const guidance =
-    alloc.urgency === "critical"
-      ? "Budget is critical: finish minimal high-confidence edits, run targeted tests immediately, and emit LOOP_COMPLETE."
-      : alloc.urgency === "tight"
-        ? "Budget is tightening: avoid broad exploration, focus on failing checks, and converge cleanly."
-        : "Budget is ample: verify assumptions carefully with targeted tests before emitting LOOP_COMPLETE.";
+  const guidance = guidanceFor(alloc);
   return [`Status: ${parts.join(" | ")}`, guidance].join("\n");
 }

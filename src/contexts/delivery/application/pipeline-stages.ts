@@ -96,10 +96,8 @@ async function runDesign(state: PipelineState, ctx: StageContext): Promise<Stage
     timeoutMs: AGENT_TIMEOUT_MS,
   });
   if (!task.ok) return agentFailed(task.error);
-  await ctx.ports.artifacts.write(
-    `${artDir}/design.md`,
-    `${task.value.summary.trim() || `# Architecture Design\n\n${state.goal}`}\n`,
-  );
+  const design = task.value.summary.trim() || `# Architecture Design\n\n${state.goal}`;
+  await ctx.ports.artifacts.write(`${artDir}/design.md`, `${design}\n`);
   return ok(addUsage(task.value.usage, {}));
 }
 

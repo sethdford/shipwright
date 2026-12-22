@@ -1,26 +1,37 @@
+import { byCodeUnit } from "../../../shared/kernel/order";
 import { parseFailedTests } from "./failed-tests";
 import type { LoopOptions } from "./loop-args";
 import type { LoopRunState } from "./loop-convergence";
 import { quoteField, readField } from "./state-field";
 
+/** A literal value: long, with a digit and a letter, and nothing after it that makes it code. */
+function assignsLiteralKey(afterName: string): boolean {
+  const value = /^["']?\s*[:=](.*)$/.exec(afterName)?.[1]?.trim() ?? "";
+  const literal = /^["']?([\w-]{16,})["']?\s*[;,]?$/.exec(value)?.[1] ?? "";
+  return /\d/.test(literal) && /[a-z]/i.test(literal);
+}
+
+const assignsApiKey = (line: string): boolean =>
+  line
+    .split(/api[_-]?key/i)
+    .slice(1)
+    .some(assignsLiteralKey);
+
 const SECRET_PATTERNS: readonly { readonly label: string; readonly re: RegExp }[] = [
-  // A literal value: long, with a digit and a letter, and nothing after it that makes it code.
-  {
-    label: "api key leak",
-    re: /api[_-]?key["']?\s*[:=]\s*["']?(?=[\w-]*\d)(?=[\w-]*[A-Za-z])[\w-]{16,}["']?\s*[;,]?\s*$/i,
-  },
-  { label: "anthropic or openai key", re: /\bsk-(ant-|proj-)?[A-Za-z0-9_-]{24,}/ },
+  { label: "anthropic or openai key", re: /\bsk-(ant-|proj-)?[\w-]{24,}/ },
   { label: "private key", re: /-----BEGIN (RSA |EC |OPENSSH )?PRIVATE KEY-----/ },
   { label: "aws access key", re: /\bAKIA[0-9A-Z]{16}\b/ },
   { label: "github token", re: /\bgh[pousr]_[A-Za-z0-9]{20,}\b/ },
-  { label: "github token", re: /\bgithub_pat_[A-Za-z0-9_]{20,}/ },
+  { label: "github token", re: /\bgithub_pat_\w{20,}/ },
 ];
 
 /** Secrets in the lines a diff adds. Removed and unchanged lines are not this change's leak. */
 export function detectSecretLeak(diffText: string): readonly string[] {
   const added = diffText.split("\n").filter((l) => l.startsWith("+") && !l.startsWith("+++ "));
   const hits = SECRET_PATTERNS.filter((p) => added.some((line) => p.re.test(line)));
-  return [...new Set(hits.map((p) => p.label))];
+  const labels = hits.map((p) => p.label);
+  if (added.some(assignsApiKey)) labels.unshift("api key leak");
+  return [...new Set(labels)];
 }
 
 export interface DeletionBlastRadiusVerdict {
@@ -73,7 +84,7 @@ function isLockedSuite(test: string, lockedTests: readonly string[]): boolean {
     // Go names the package and the test, never the file.
     if (path.endsWith("_test.go")) return true;
     const base = path.slice(path.lastIndexOf("/") + 1);
-    return suite === path || suite === base || suite === base.replace(/\..*$/, "");
+    return suite === path || suite === base || suite === base.split(".", 1)[0];
   });
 }
 
@@ -99,7 +110,9 @@ export function evaluateTestGateDiff(
   if (!complete) {
     return { passed: false, preexisting: false, newFailures: [], verdict: "fail-closed" };
   }
-  const added = [...current].filter((s) => !base.has(s) || isLockedSuite(s, lockedTests)).sort();
+  const added = [...current]
+    .filter((s) => !base.has(s) || isLockedSuite(s, lockedTests))
+    .sort(byCodeUnit);
   if (added.length === 0) {
     return { passed: true, preexisting: true, newFailures: [], verdict: "preexisting" };
   }

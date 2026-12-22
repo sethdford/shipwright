@@ -2,14 +2,22 @@ import { mkdir, mkdtemp, rm } from "node:fs/promises";
 import { createServer, type Server } from "node:http";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { anyOf } from "../../shared/kernel/text";
 
 /** Tokens an agent must never see (rule F9): it cannot push, comment or merge from a benchmark run. */
 const WITHHELD =
   /^(GH_TOKEN|GITHUB_TOKEN|GH_ENTERPRISE_TOKEN|GITHUB_ENTERPRISE_TOKEN|SHIPWRIGHT_GITHUB_TOKEN)$/;
 
 /** Operator credential, config and proxy vars that must never reach a benchmark arm. */
-const ARM_STRIPPED =
-  /^(GH_CONFIG_DIR|GH_HOST|XDG_(CONFIG|DATA|CACHE|STATE)_HOME|GIT_CONFIG_(GLOBAL|SYSTEM|PARAMETERS|COUNT)|GIT_CONFIG_(KEY|VALUE)_[0-9]+|GIT_ASKPASS|SSH_ASKPASS|SSH_AUTH_SOCK|GIT_SSH|GIT_SSH_COMMAND|NETRC|(HTTP|HTTPS|ALL|NO)_PROXY|(http|https|all|no)_proxy)$/;
+const ARM_STRIPPED = anyOf([
+  /^GH_(CONFIG_DIR|HOST)$/,
+  /^XDG_(CONFIG|DATA|CACHE|STATE)_HOME$/,
+  /^GIT_CONFIG_(GLOBAL|SYSTEM|PARAMETERS|COUNT)$/,
+  /^GIT_CONFIG_(KEY|VALUE)_\d+$/,
+  /^(GIT_ASKPASS|SSH_ASKPASS|SSH_AUTH_SOCK|GIT_SSH|GIT_SSH_COMMAND|NETRC)$/,
+  /^(HTTP|HTTPS|ALL|NO)_PROXY$/,
+  /^(http|https|all|no)_proxy$/,
+]);
 
 const FALLBACK_PROXY = "http://127.0.0.1:9";
 const MAX_BLOCKED_LOG = 200;

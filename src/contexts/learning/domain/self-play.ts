@@ -150,6 +150,18 @@ export function synthesizeChallenge(
   };
 }
 
+function statusFor(delta: 0 | 1 | -1): CurriculumGuardState["status"] {
+  if (delta > 0) return "too_easy";
+  if (delta < 0) return "too_hard";
+  return "healthy";
+}
+
+function deltaFor(recentPassRatePct: number) {
+  if (recentPassRatePct > 75) return 1;
+  if (recentPassRatePct < 35) return -1;
+  return 0;
+}
+
 /**
  * Curriculum Drift Guard: keeps self-play in the 35%..75% goldilocks learning
  * band and clamps step delta to ±1 per cycle so difficulty never collapses.
@@ -170,9 +182,8 @@ export function guardCurriculumDrift(
   }
   const passCount = recentOutcomes.filter(Boolean).length;
   const recentPassRatePct = Math.round((passCount / recentOutcomes.length) * 100);
-  const delta = recentPassRatePct > 75 ? 1 : recentPassRatePct < 35 ? -1 : 0;
-  const status: CurriculumGuardState["status"] =
-    delta > 0 ? "too_easy" : delta < 0 ? "too_hard" : "healthy";
+  const delta = deltaFor(recentPassRatePct);
+  const status: CurriculumGuardState["status"] = statusFor(delta);
   const recommendedNextDifficulty = clampDifficulty(difficulty + delta);
   return {
     difficulty,

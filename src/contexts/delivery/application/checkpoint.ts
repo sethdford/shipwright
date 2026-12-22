@@ -2,6 +2,7 @@
  * Port of `scripts/sw-checkpoint.sh` (F2 — uses WorkspaceStore port only).
  * Supports save, restore, list, clear, expire, save-context, restore-context, help.
  */
+import { byCodeUnit } from "../../../shared/kernel/order";
 import type { WorkspaceStore } from "../../../shared/kernel/ports";
 
 export interface CheckpointIO {
@@ -112,7 +113,9 @@ async function handleRestore(
 
 async function handleList(ws: WorkspaceStore, io: CheckpointIO): Promise<number> {
   const dir = `${ws.cwd}/${CHECKPOINT_DIR}`;
-  const files = (await ws.listDir(dir)).filter((f) => f.endsWith("-checkpoint.json")).sort();
+  const files = (await ws.listDir(dir))
+    .filter((f) => f.endsWith("-checkpoint.json"))
+    .sort(byCodeUnit);
   io.out("  Checkpoints\n");
   if (files.length === 0) {
     io.out("  No checkpoints found.");

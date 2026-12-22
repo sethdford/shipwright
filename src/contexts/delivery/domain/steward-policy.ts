@@ -60,9 +60,9 @@ export interface StewardObservation {
   /** The caller has waited its grace period: no checks now means the PR has no CI, not "not yet". */
   readonly noChecksOk?: boolean;
   /** The PR conflicts with its base branch. */
-  readonly conflicts?: boolean | undefined;
+  readonly conflicts?: boolean;
   /** The caller can resolve a conflict; the others leave it to a person. */
-  readonly canMergeBase?: boolean | undefined;
+  readonly canMergeBase?: boolean;
   readonly checks: ChecksSummary;
   readonly failures: readonly CheckFailure[];
   readonly comments: readonly ActionableComment[];

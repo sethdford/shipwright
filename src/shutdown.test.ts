@@ -53,7 +53,7 @@ test("a long run says every interval what it waits on, and stops when asked (#41
   const lines: string[] = [];
   let running = ["pid 7, 12 min: bash acceptance-exec.sh prepare --root"];
   const stop = reportWhileRunning(
-    () => running,
+    () => describeWait(running),
     (l) => lines.push(l),
     20,
   );
@@ -64,10 +64,22 @@ test("a long run says every interval what it waits on, and stops when asked (#41
   const count = lines.length;
   await Bun.sleep(30);
   expect(lines.length).toBe(count);
-  expect(lines[0]).toContain("still running after 0 min; waiting on 1 child process(es):");
+  expect(lines[0]).toContain(
+    "still running after 0 min; waiting on 1 child process(es) or agent call(s):",
+  );
   expect(lines[0]).toContain("    pid 7, 12 min: bash acceptance-exec.sh prepare --root");
-  expect(lines[1]).toContain("no child process is running (waiting inside shipwright itself)");
-  expect(describeWait([])).toBe("no child process is running (waiting inside shipwright itself)");
+  expect(lines[1]).toContain("no child process or agent call is running");
+});
+
+test("the wait report lists the last children to finish under the running ones", () => {
+  const text = describeWait(
+    [],
+    ["pid 3, exit 0, ended 12:11:30Z after 120s: bash acceptance-exec.sh"],
+  );
+  expect(text).toBe(
+    "no child process or agent call is running (waiting inside shipwright itself)\n" +
+      "  last to finish:\n    pid 3, exit 0, ended 12:11:30Z after 120s: bash acceptance-exec.sh",
+  );
 });
 
 test("SIGINT exits 130, and a second signal does not repeat the shutdown", async () => {

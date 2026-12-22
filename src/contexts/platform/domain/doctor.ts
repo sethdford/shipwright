@@ -43,10 +43,10 @@ export function parseDoctorArgs(args: readonly string[]): DoctorArgs {
 }
 
 export function evaluateTmuxVersion(raw: string): CheckVerdict {
-  const ver = raw.match(/([0-9]+\.[0-9a-z]+)/)?.[1] ?? "0.0";
+  const ver = /(?<!\d)(\d+\.[0-9a-z]+)/.exec(raw)?.[1] ?? "0.0";
   const parts = ver.split(".");
   const major = Number.parseInt(parts[0] ?? "0", 10) || 0;
-  const minor = Number.parseInt((parts[1] ?? "0").replace(/[^0-9]/g, ""), 10) || 0;
+  const minor = Number.parseInt((parts[1] ?? "0").replace(/\D/g, ""), 10) || 0;
   if (major >= 4 || (major >= 3 && minor >= 3)) {
     return {
       status: "pass",
@@ -135,7 +135,7 @@ export function evaluateTerminalProgram(termProgram: string, parentTerm?: string
 }
 
 export function parseGitHubOwnerRepo(remoteUrl: string): { owner: string; repo: string } | null {
-  const m = remoteUrl.trim().match(/[:/]([^/:]+)\/([^/]+?)(?:\.git)?$/);
+  const m = /[:/]([^/:]+)\/([^/]+?)(?:\.git)?$/.exec(remoteUrl.trim());
   if (!m?.[1] || !m[2]) return null;
   return { owner: m[1], repo: m[2] };
 }

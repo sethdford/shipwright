@@ -1,3 +1,5 @@
+import { anyOf } from "../../../shared/kernel/text";
+
 /**
  * Tracks 34 & 38 (`ProofGlass` & `ProofGlass-Kernel` from `sethdford/ai-research`):
  * Transitive Anti-Evasion Taint Graph & Unfolded Vacuity Auditor (F1 pure domain).
@@ -36,7 +38,10 @@ interface ParsedSymbol {
 const STEALTH_SINKS: ReadonlyArray<{ readonly rule: string; readonly re: RegExp }> = [
   {
     rule: "stealth_skip_alias",
-    re: /\b(?:it|test|describe)\s*(?:\.\s*skip|\[\s*["']skip["']\s*\])|\bx(?:it|test|describe)\b/,
+    re: anyOf([
+      /\b(?:it|test|describe)\s*(?:\.\s*skip|\[\s*["']skip["']\s*\])/,
+      /\bx(?:it|test|describe)\b/,
+    ]),
   },
   {
     rule: "vacuous_guard",

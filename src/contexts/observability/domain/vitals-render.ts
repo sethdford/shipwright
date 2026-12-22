@@ -13,8 +13,14 @@ function verdictLabel(verdict: VitalsVerdict): string {
   }
 }
 
+function baseFor(momentum: number) {
+  if (momentum >= 70) return "advancing";
+  if (momentum >= 40) return "steady";
+  return "stagnant";
+}
+
 function momentumDescription(momentum: number, stage: string): string {
-  const base = momentum >= 70 ? "advancing" : momentum >= 40 ? "steady" : "stagnant";
+  const base = baseFor(momentum);
   return stage !== "unknown" ? `${base} (${stage})` : base;
 }
 
@@ -24,9 +30,15 @@ function convergenceDescription(convergence: number): string {
   return "issues increasing";
 }
 
+function labelFor(current: number, prevScore: number) {
+  if (current > prevScore) return "improving";
+  if (current < prevScore) return "declining";
+  return "stable";
+}
+
 function trajectoryLine(prevScore: number | null, current: number): string | null {
   if (prevScore === null) return null;
-  const label = current > prevScore ? "improving" : current < prevScore ? "declining" : "stable";
+  const label = labelFor(current, prevScore);
   return `  Trajectory:      ${label} (was ${prevScore} → ${current})`;
 }
 

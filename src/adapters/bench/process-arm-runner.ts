@@ -12,7 +12,7 @@ import {
 } from "../../contexts/quality";
 import type { ProcessResult, ProcessRunner } from "../../shared/kernel/ports";
 import { startArmSandbox } from "./agent-env";
-import { parseClaudeStream } from "./claude-stream";
+import { type ClaudeRun, parseClaudeStream } from "./claude-stream";
 import { startCommandLog } from "./command-log";
 
 export interface ArmRunnerConfig {
@@ -37,6 +37,12 @@ type Env = Record<string, string>;
 const unlogged = (active: boolean) => (active ? [] : [UNLOGGED]);
 
 const tail = (r: ProcessResult) => (r.stderr.trim() || r.stdout.trim()).slice(-300);
+
+function statusFor(r: ProcessResult, parsed: ClaudeRun) {
+  if (r.timedOut) return "timeout";
+  if (parsed.isError || r.exitCode !== 0) return "error";
+  return "ok";
+}
 
 /**
  * Runs each arm kind with the same model, permission policy and time limit, and never with a
@@ -94,7 +100,7 @@ export class ProcessArmRunner implements ArmRunner {
     const timeoutMs = arm.timeoutMin * 60_000;
     const r = await this.runner.run({ argv, cwd: dir, stdin, env, timeoutMs });
     const parsed = parseClaudeStream(r.stdout);
-    const status = r.timedOut ? "timeout" : parsed.isError || r.exitCode !== 0 ? "error" : "ok";
+    const status = statusFor(r, parsed);
     const note = status === "ok" ? "" : tail(r);
     return {
       status,

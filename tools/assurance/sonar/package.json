@@ -1,0 +1,12 @@
+{
+  "name": "shipwright-sonar-rules",
+  "private": true,
+  "description": "Sonar's own rules for TypeScript, kept apart because their parser needs TypeScript 6",
+  "dependencies": {
+    "@typescript-eslint/parser": "8.77.0",
+    "eslint": "10.17.0",
+    "eslint-plugin-sonarjs": "4.2.3",
+    "jscpd": "5.4.4",
+    "typescript": "6.0.3"
+  }
+}

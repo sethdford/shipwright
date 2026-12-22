@@ -1,3 +1,4 @@
+import { byCodeUnit } from "../../../shared/kernel/order";
 import type { AdapterError } from "../../../shared/kernel/ports";
 import { err, ok, type Result } from "../../../shared/kernel/result";
 import { extractFacts } from "../domain/extract";
@@ -106,7 +107,7 @@ async function collect(
       if (o.touched) touched += 1;
     }
   }
-  files.sort((a, b) => (a.path < b.path ? -1 : a.path > b.path ? 1 : 0));
+  files.sort((a, b) => byCodeUnit(a.path, b.path));
   const kept = new Set(files.map((f) => f.path));
   const removed = [...before.keys()].filter((p) => !kept.has(p)).length;
   return { files, extracted, touched, removed, skipped: stats.length - wanted.length };

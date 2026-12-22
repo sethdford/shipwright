@@ -134,7 +134,7 @@ export function calculateTokenCost(
 
 export function parseBudgetNumber(raw: unknown): number | null {
   if (typeof raw === "number") return Number.isFinite(raw) && raw >= 0 ? raw : null;
-  if (typeof raw === "string" && /^[0-9]+\.?[0-9]*$/.test(raw.trim())) {
+  if (typeof raw === "string" && /^\d+(?:\.\d*)?$/.test(raw.trim())) {
     const n = Number(raw.trim());
     return Number.isFinite(n) && n >= 0 ? n : null;
   }
@@ -173,13 +173,13 @@ export function evaluateDailyBudget(
 }
 
 function parseNonNegNumber(raw: string | undefined, fallback = 0): number {
-  if (!raw || !/^[0-9]*\.?[0-9]+$/.test(raw.trim())) return fallback;
+  if (!raw || !/^(?:\d+(?:\.\d+)?|\.\d+)$/.test(raw.trim())) return fallback;
   const n = Number(raw.trim());
   return Number.isFinite(n) && n >= 0 ? n : fallback;
 }
 
 function parseNonNegInt(raw: string | undefined, fallback = 0): number {
-  if (!raw || !/^[0-9]+$/.test(raw.trim())) return fallback;
+  if (!raw || !/^\d+$/.test(raw.trim())) return fallback;
   return Number.parseInt(raw.trim(), 10);
 }
 
@@ -208,7 +208,7 @@ function parseBudgetArgs(rest: readonly string[]): Result<CostCommandRequest, st
   if (sub === "set") {
     const raw = rest[1] ?? "";
     if (!raw) return err("Usage: shipwright cost budget set <amount_usd>");
-    if (!/^[0-9]+\.?[0-9]*$/.test(raw)) {
+    if (!/^\d+(?:\.\d*)?$/.test(raw)) {
       return err(`Invalid amount: ${raw} (must be a positive number)`);
     }
     return ok({ kind: "budget-set", amountUsd: Number(raw) });
@@ -227,8 +227,8 @@ function parseUpdatePricingArgs(rest: readonly string[]): Result<CostCommandRequ
   if (!inRaw || !outRaw) {
     return err("Usage: shipwright cost update-pricing <model> <input_per_m> <output_per_m>");
   }
-  if (!/^[0-9]+\.?[0-9]*$/.test(inRaw)) return err(`Invalid input price: ${inRaw}`);
-  if (!/^[0-9]+\.?[0-9]*$/.test(outRaw)) return err(`Invalid output price: ${outRaw}`);
+  if (!/^\d+(?:\.\d*)?$/.test(inRaw)) return err(`Invalid input price: ${inRaw}`);
+  if (!/^\d+(?:\.\d*)?$/.test(outRaw)) return err(`Invalid output price: ${outRaw}`);
   return ok({
     kind: "update-pricing",
     model,
@@ -239,10 +239,10 @@ function parseUpdatePricingArgs(rest: readonly string[]): Result<CostCommandRequ
 
 function parseRecordArgs(rest: readonly string[]): CostCommandRequest {
   const reported =
-    rest[5] && /^[0-9]*\.?[0-9]+$/.test(rest[5]) && Number(rest[5]) > 0
+    rest[5] && /^(?:\d+(?:\.\d+)?|\.\d+)$/.test(rest[5]) && Number(rest[5]) > 0
       ? Number(rest[5])
       : undefined;
-  const pr = rest[6] && /^[0-9]+$/.test(rest[6]) ? Number.parseInt(rest[6], 10) : undefined;
+  const pr = rest[6] && /^\d+$/.test(rest[6]) ? Number.parseInt(rest[6], 10) : undefined;
   return {
     kind: "record",
     inputTokens: parseNonNegInt(rest[0], 0),

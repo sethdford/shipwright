@@ -53,6 +53,27 @@ function computeMultiplier(lambda: number, mu: number, stable: boolean, rho: num
   return Math.max(2, Math.ceil(lambda / (0.8 * mu)));
 }
 
+function reasonFor(
+  regime: QueueStabilityRegime,
+  lambda: number,
+  mu: number,
+  multiplier: number,
+  utilization: number,
+  expectedSteadyStateBacklog: number | null,
+) {
+  if (regime === "diverging")
+    return `Backlog diverging: arrival lambda=${lambda} >= verified throughput mu=${mu}; scale concurrency ${multiplier}x`;
+  if (regime === "saturated")
+    return `Queue near saturation (rho=${utilization}); recommend ${multiplier}x worker headroom`;
+  return `Queue stable (mu=${mu} > lambda=${lambda}, rho=${utilization}, E[L]=${expectedSteadyStateBacklog ?? 0})`;
+}
+
+function utilizationFor(lambda: number, mu: number) {
+  if (lambda === 0) return 0;
+  if (mu === 0) return Number.POSITIVE_INFINITY;
+  return round4(lambda / mu);
+}
+
 /** Assesses whether verified remediation throughput outpaces incoming arrivals (mu > lambda). */
 export function assessQueueStability(input: QueueStabilityInput): QueueStabilityReport {
   const lambda = Math.max(
@@ -66,19 +87,14 @@ export function assessQueueStability(input: QueueStabilityInput): QueueStability
   const windowHours = Math.max(1, input.windowHours ?? 24);
   const backlog = Math.max(0, input.currentBacklog ?? 0);
   const stable = lambda === 0 || mu > lambda;
-  const utilization = lambda === 0 ? 0 : mu === 0 ? Number.POSITIVE_INFINITY : round4(lambda / mu);
+  const utilization = utilizationFor(lambda, mu);
   const regime = classifyRegime(stable, utilization);
   const expectedSteadyStateBacklog =
     stable && utilization < 1 ? round4(utilization / (1 - utilization)) : null;
   const delta = round4(lambda - mu);
   const projectedBacklogAfter5Windows = round4(Math.max(0, backlog + 5 * delta));
   const multiplier = computeMultiplier(lambda, mu, stable, utilization);
-  const reason =
-    regime === "diverging"
-      ? `Backlog diverging: arrival lambda=${lambda} >= verified throughput mu=${mu}; scale concurrency ${multiplier}x`
-      : regime === "saturated"
-        ? `Queue near saturation (rho=${utilization}); recommend ${multiplier}x worker headroom`
-        : `Queue stable (mu=${mu} > lambda=${lambda}, rho=${utilization}, E[L]=${expectedSteadyStateBacklog ?? 0})`;
+  const reason = reasonFor(regime, lambda, mu, multiplier, utilization, expectedSteadyStateBacklog);
   return {
     arrivalRatePerWindow: lambda,
     verifiedThroughputPerWindow: mu,

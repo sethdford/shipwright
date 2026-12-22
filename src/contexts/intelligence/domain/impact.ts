@@ -1,3 +1,4 @@
+import { byCodeUnit } from "../../../shared/kernel/order";
 import type { ChangedFile } from "./diff";
 import { enclosingSymbol, type RepoGraph } from "./graph";
 import { resolveImport } from "./imports";
@@ -54,7 +55,7 @@ function touchedSymbols(graph: RepoGraph, change: ChangedFile): SymbolDef[] {
 function fileImpact(graph: RepoGraph, change: ChangedFile, inChange: ReadonlySet<string>) {
   const touched = touchedSymbols(graph, change);
   const outside = (paths: readonly string[]) =>
-    [...new Set(paths)].filter((p) => !inChange.has(p) && p !== change.path).sort();
+    [...new Set(paths)].filter((p) => !inChange.has(p) && p !== change.path).sort(byCodeUnit);
   const callers = touched
     .filter((s) => s.exported)
     .slice(0, MAX_LIST)
@@ -88,7 +89,7 @@ function orphansOf(graph: RepoGraph, deleted: readonly string[], inChange: Reado
   }
   return [...hits.entries()].map(([path, importers]) => ({
     path,
-    importers: listed([...new Set(importers)].sort()),
+    importers: listed([...new Set(importers)].sort(byCodeUnit)),
   }));
 }
 
@@ -106,9 +107,11 @@ export function changeImpact(graph: RepoGraph, changes: readonly ChangedFile[]):
   const untested = files
     .filter((f) => f.touched.length > 0 && !f.tests.some((t) => t.inChange))
     .map((f) => f.path);
-  const deleted = changes.flatMap((c) =>
-    c.deleted ? [c.path] : c.oldPath !== "" && c.oldPath !== c.path ? [c.oldPath] : [],
-  );
+  const deleted = changes.flatMap((c) => {
+    if (c.deleted) return [c.path];
+    if (c.oldPath !== "" && c.oldPath !== c.path) return [c.oldPath];
+    return [];
+  });
   const unindexed = changes.filter((c) => !c.deleted && !live.includes(c)).map((c) => c.path);
   return { files, untested, orphaned: orphansOf(graph, deleted, inChange), unindexed };
 }

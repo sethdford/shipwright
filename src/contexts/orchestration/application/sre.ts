@@ -46,14 +46,16 @@ const HELP_TEXT = [
   "  --json                Emit machine-readable JSON remediation plan",
 ].join("\n");
 
+function subFor(first: string | undefined): SreSubcommand {
+  if (first === "triage" || first === "mitigate" || first === "heal" || first === "status")
+    return first;
+  if (first === "--help" || first === "-h" || first === "help" || !first) return "help";
+  return "triage";
+}
+
 export function parseSreArgs(argv: readonly string[]): SreArgs {
   const first = argv[0];
-  const sub: SreSubcommand =
-    first === "triage" || first === "mitigate" || first === "heal" || first === "status"
-      ? first
-      : first === "--help" || first === "-h" || first === "help" || !first
-        ? "help"
-        : "triage";
+  const sub: SreSubcommand = subFor(first);
   const rest = first === sub ? argv.slice(1) : argv;
   let inputFile: string | undefined;
   let service: string | undefined;

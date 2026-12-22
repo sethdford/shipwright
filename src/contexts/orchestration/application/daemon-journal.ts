@@ -19,7 +19,7 @@ export async function withDaemonLease<T>(
   const enq = await durability.queue.enqueue({
     pool: streamId,
     runId: streamId,
-    dedupeKey: `${streamId}:${workerId}:${Math.random().toString(36).slice(2)}`,
+    dedupeKey: `${streamId}:${workerId}:${crypto.randomUUID()}`,
     payload: {},
   });
   if (!enq.ok && enq.error.kind !== "duplicate") {
@@ -54,16 +54,17 @@ export async function appendDaemonEvent(
   });
 }
 
+function tsEpochFor(d: Readonly<Record<string, unknown>>, parsedMs: number) {
+  if (typeof d.ts_epoch === "number") return d.ts_epoch;
+  if (Number.isFinite(parsedMs)) return Math.floor(parsedMs / 1000);
+  return undefined;
+}
+
 /** Converts a `RunJournal` entry into a `DaemonEvent` for DORA metrics and patrol checks. */
 export function journalEntryToEvent(entry: JournalEntry): DaemonEvent {
   const d = entry.data;
   const parsedMs = Date.parse(entry.at);
-  const tsEpoch =
-    typeof d.ts_epoch === "number"
-      ? d.ts_epoch
-      : Number.isFinite(parsedMs)
-        ? Math.floor(parsedMs / 1000)
-        : undefined;
+  const tsEpoch = tsEpochFor(d, parsedMs);
   return {
     type: entry.type,
     ts: entry.at,
