@@ -120,7 +120,11 @@ export class SubprocessPipelineLoopRunner implements PipelineLoopRunner {
       req.maxMinutes && req.maxMinutes > 0
         ? Math.min(this.timeoutMs, req.maxMinutes * 60_000)
         : this.timeoutMs;
-    const env = { ...this.env, SW_TG_LOCKED_TESTS: (req.lockedTests ?? []).join("\n") };
+    const env = {
+      ...this.env,
+      SW_TG_LOCKED_TESTS: (req.lockedTests ?? []).join("\n"),
+      SW_COST_ISSUE: req.issueNumber ?? "",
+    };
     const watch = watchForResult(this.exitGraceMs);
     const r = await runOrFail(this.runner, {
       argv,

@@ -1,7 +1,8 @@
 import type { ModelCall, ModelTurn } from "./model-server";
 
 /** Which part of the pipeline is asking, told apart by the instructions it sends. */
-export type Role = "acceptance" | "plan" | "design" | "review" | "critic" | "explore" | "build" | "unknown";
+export type Role =
+  "acceptance" | "plan" | "design" | "review" | "critic" | "explore" | "build" | "unknown";
 
 const ROLES: readonly (readonly [Role, RegExp])[] = [
   ["acceptance", /one fenced block labelled acceptance\.json/],
@@ -24,9 +25,31 @@ export interface Feature {
   readonly cases: readonly (readonly [string, number])[];
 }
 const FEATURES: readonly Feature[] = [
-  { name: "multiply", code: "a * b", cases: [["2, 3", 6], ["4, 5", 20]] },
-  { name: "subtract", code: "a - b", cases: [["7, 3", 4], ["1, 5", -4]] },
-  { name: "reaches", code: "a >= b ? 1 : 0", cases: [["7, 3", 1], ["3, 3", 1], ["1, 5", 0]] },
+  {
+    name: "multiply",
+    code: "a * b",
+    cases: [
+      ["2, 3", 6],
+      ["4, 5", 20],
+    ],
+  },
+  {
+    name: "subtract",
+    code: "a - b",
+    cases: [
+      ["7, 3", 4],
+      ["1, 5", -4],
+    ],
+  },
+  {
+    name: "reaches",
+    code: "a >= b ? 1 : 0",
+    cases: [
+      ["7, 3", 1],
+      ["3, 3", 1],
+      ["1, 5", 0],
+    ],
+  },
 ];
 export const issueFor = (feature: Feature) => ({
   title: `Add ${feature.name}`,

@@ -1,5 +1,17 @@
-import type { AgentRunner, AgentUsage } from "../../../shared/kernel/ports";
+import type { AgentRunner } from "../../../shared/kernel/ports";
+import type { StageUsage } from "../domain/stage-usage";
 import type { AgentCostRecorder } from "../loop-ports";
+
+/** Writes what one agent call cost to the ledger; a call that never reached the model cost nothing. */
+export async function recordUsage(
+  costs: AgentCostRecorder,
+  model: string,
+  issueNumber: string,
+  { inputTokens = 0, outputTokens = 0, costUsd = 0 }: StageUsage,
+): Promise<void> {
+  if (inputTokens + outputTokens + costUsd === 0) return;
+  await costs.record({ inputTokens, outputTokens, costUsd, model, issueNumber });
+}
 
 /**
  * Puts what each agent call cost into the ledger as soon as the call returns, failed calls too.
@@ -11,20 +23,20 @@ export function meteredAgent(
   costs: AgentCostRecorder,
   issueNumber = "",
 ): AgentRunner {
-  const record = async (model: string, usage: AgentUsage): Promise<void> => {
-    const { inputTokens, outputTokens, costUsd } = usage;
-    if (inputTokens + outputTokens + costUsd === 0) return;
-    await costs.record({ inputTokens, outputTokens, costUsd, model, issueNumber });
-  };
   return {
     async decide(request) {
       const res = await agent.decide(request);
-      await record(request.model, res.ok ? res.value.usage : res.error.usage);
+      await recordUsage(
+        costs,
+        request.model,
+        issueNumber,
+        res.ok ? res.value.usage : res.error.usage,
+      );
       return res;
     },
     async runTask(spec) {
       const res = await agent.runTask(spec);
-      await record(spec.model, res.ok ? res.value.usage : res.error.usage);
+      await recordUsage(costs, spec.model, issueNumber, res.ok ? res.value.usage : res.error.usage);
       return res;
     },
   };

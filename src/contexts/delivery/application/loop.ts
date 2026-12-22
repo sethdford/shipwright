@@ -30,6 +30,7 @@ import {
 } from "./loop-iteration";
 import { journalTestGateAndProgress } from "./loop-progress";
 import { acquireLoopLease, LOOP_LEASE_MS, prepareLoopRun } from "./loop-session";
+import { meteredAgent } from "./metered-agent";
 import { withLeaseKeepAlive } from "./pipeline-lease";
 
 export interface LoopResult {
@@ -272,9 +273,11 @@ function toLoopResult(final: LoopRunState): LoopResult {
 /** Runs the durable continuous agent loop backed by `Durability` (`WorkQueue`, `RunJournal`, `Signals`, `SideEffects`). */
 export async function runLoop(
   opts: LoopOptions,
-  ports: LoopPorts,
+  unmetered: LoopPorts,
   emit: (line: string) => void,
 ): Promise<Result<LoopResult, AdapterError>> {
+  const agent = meteredAgent(unmetered.agent, unmetered.costs, opts.costIssue);
+  const ports = { ...unmetered, agent };
   const prepared = await prepareLoopRun(opts, ports);
   if (!prepared.ok) return prepared;
   const { repoRoot, initial, dod } = prepared.value;

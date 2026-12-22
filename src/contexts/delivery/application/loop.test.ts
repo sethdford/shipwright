@@ -121,6 +121,7 @@ function makePorts(opts: {
           ? ok(opts.fileContents[p] ?? "")
           : err({ kind: "not_found", message: p }),
     },
+    costs: { record: async () => {} },
     budget: {
       checkDailyBudget: async () =>
         ok({

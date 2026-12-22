@@ -46,6 +46,7 @@ function defaultOpts(env: Readonly<Record<string, string | undefined>>): Mutable
     minProgressLines: 5,
     sleepBetweenIterationsMs: Number.isFinite(sleepSec) && sleepSec >= 0 ? sleepSec * 1000 : 2000,
     lockedTests: (env.SW_TG_LOCKED_TESTS ?? "").split("\n").filter(Boolean),
+    costIssue: env.SW_COST_ISSUE?.trim() ?? "",
   };
 }
 

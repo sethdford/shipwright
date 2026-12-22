@@ -40,6 +40,19 @@ export interface BudgetChecker {
   checkDailyBudget(): Promise<Result<DailyBudgetStatus, AdapterError>>;
 }
 
+/** What one agent call cost, as it goes into the ledger. */
+export interface AgentCost {
+  readonly inputTokens: number;
+  readonly outputTokens: number;
+  readonly model: string;
+  readonly issueNumber: string;
+  readonly costUsd: number;
+}
+
+export interface AgentCostRecorder {
+  record(entry: AgentCost): Promise<void>;
+}
+
 export interface LoopProgressMarkerPort {
   record(verdict: ProgressKind, recordedAtIso: string): Promise<void>;
 }
@@ -77,6 +90,7 @@ export interface LoopPorts {
   readonly artifacts: TextArtifactStore;
   readonly files: FileReader;
   readonly budget: BudgetChecker;
+  readonly costs: AgentCostRecorder;
   readonly progressMarker?: LoopProgressMarkerPort;
   readonly probeFork?: ProbeForkPort;
   readonly explorer?: LoopExplorerPort;

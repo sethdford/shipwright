@@ -13,7 +13,7 @@ import {
 } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
-import { startFakeGithub, type GhFault } from "./fake-github";
+import { type GhFault, startFakeGithub } from "./fake-github";
 import { FakeGitRemote } from "./git-remote";
 import { type ModelCall, type ModelTurn, startModel } from "./model-server";
 

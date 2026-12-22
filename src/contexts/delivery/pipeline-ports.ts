@@ -7,7 +7,7 @@ import type { PipelineDeployPort } from "./deploy-ports";
 import type { PipelineTemplate } from "./domain/pipeline-types";
 import type { StageFailure, StageUsage } from "./domain/stage-usage";
 import type { WorkTier } from "./domain/team-planner";
-import type { BudgetChecker, TextArtifactStore } from "./loop-ports";
+import type { AgentCostRecorder, BudgetChecker, TextArtifactStore } from "./loop-ports";
 import type { CommandRunner, StewardPorts, WriteOutcome } from "./ports";
 
 export type * from "./deploy-ports";
@@ -136,6 +136,8 @@ export interface PipelineBuildLoopRequest {
   readonly local: boolean;
   readonly auditAgent?: boolean;
   readonly lockedTests?: readonly string[];
+  /** The issue the loop writes its agents' cost to. */
+  readonly issueNumber?: string;
 }
 
 export interface PipelineBuildLoopOutput extends StageUsage {
@@ -253,17 +255,6 @@ export interface PipelineProofPort {
   ): Promise<Result<PipelineProofSummary, AdapterError>>;
 }
 
-export interface PipelineCostEntry {
-  readonly inputTokens: number;
-  readonly outputTokens: number;
-  readonly model: string;
-  readonly issueNumber: string;
-  readonly costUsd: number;
-}
-
-export interface PipelineCostRecorder {
-  record(entry: PipelineCostEntry): Promise<void>;
-}
 export interface PipelinePreflightPort {
   check(projectRoot: string): Promise<Result<void, AdapterError>>;
 }
@@ -279,7 +270,7 @@ export interface PipelinePorts {
   readonly artifacts: TextArtifactStore;
   readonly templates: PipelineTemplateLoader;
   readonly loopRunner: PipelineLoopRunner;
-  readonly costs: PipelineCostRecorder;
+  readonly costs: AgentCostRecorder;
   readonly preflight: PipelinePreflightPort;
   readonly intelligence?: PipelineIntelligencePort;
   readonly proof?: PipelineProofPort;

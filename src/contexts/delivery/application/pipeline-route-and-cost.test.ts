@@ -16,6 +16,10 @@ async function run(args: readonly string[], ports: PipelinePorts) {
   return res.ok ? res.value.status : res.error.message;
 }
 
+/** What the cost ledger got from this process; a real build loop writes its own part. */
+const spent = (env: ReturnType<typeof makePipelinePorts>): number =>
+  env.recordedCosts.reduce((sum, c) => sum + c.costUsd, 0);
+
 /** A router that says "large, 3 attempts", and a log of the outcomes it is told. */
 function withRouter(applies: boolean, opts: Parameters<typeof makePipelinePorts>[0] = {}) {
   const env = makePipelinePorts(opts);
@@ -114,15 +118,15 @@ describe("what the router learns from a run", () => {
     const env = withRouter(true, { template: { ...TEMPLATE, stages } });
     await run(["start", "--goal", "Rework the parser"], env.ports);
     expect(env.outcomes).toEqual([]);
-    const beforePause = env.recordedCosts[0]?.costUsd ?? 0;
+    const beforePause = spent(env);
     expect(beforePause).toBeGreaterThan(0);
 
     await run(["approve", "review"], env.ports);
     await run(["resume"], env.ports);
-    const afterPause = env.recordedCosts[1]?.costUsd ?? 0;
     expect(env.outcomes).toHaveLength(1);
     expect(env.outcomes[0]?.result).toBe("success");
-    expect(env.outcomes[0]?.costUsd).toBeCloseTo(beforePause + afterPause);
+    expect(spent(env)).toBeGreaterThan(beforePause);
+    expect(env.outcomes[0]?.costUsd).toBeCloseTo(spent(env));
   });
 
   test("why the agent failed, so a retry can get more room", async () => {
@@ -143,17 +147,18 @@ describe("what a failed stage cost", () => {
     expect(env.recordedCosts).toMatchObject([{ costUsd: 0.3, inputTokens: 10, outputTokens: 5 }]);
   });
 
-  test("is recorded for a build loop that failed", async () => {
-    const env = makePipelinePorts();
+  test("counts a failed build loop in the run, which wrote its own calls to the ledger", async () => {
+    const env = withRouter(false);
     const runBuildLoop: PipelinePorts["loopRunner"]["runBuildLoop"] = async () =>
       err({ kind: "failed", message: "stuck", usage: { costUsd: 4 } });
     expect(await run(START, { ...env.ports, loopRunner: { runBuildLoop } })).toBe("failed");
-    expect(env.recordedCosts[0]?.costUsd).toBeCloseTo(4.1);
+    expect(env.outcomes[0]?.costUsd).toBeCloseTo(4.1);
+    expect(spent(env)).toBeCloseTo(0.1);
   });
 
   test("is recorded for a review that asked for changes", async () => {
     const env = makePipelinePorts({ reviewSummary: "[Blocking] wrong\nVERDICT: REQUEST_CHANGES" });
     expect(await run(START, env.ports)).toBe("failed");
-    expect(env.recordedCosts[0]?.costUsd).toBeCloseTo(0.2);
+    expect(spent(env)).toBeCloseTo(0.2);
   });
 });

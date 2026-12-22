@@ -112,6 +112,7 @@ async function runFixRound(
       maxIterations: FIX_MAX_ITERATIONS,
       model: ctx.opts.model || "opus",
       local: true,
+      issueNumber: state.issueNumber,
     });
     if (!built.ok) return built;
     const usage = addUsage(built.value, {});

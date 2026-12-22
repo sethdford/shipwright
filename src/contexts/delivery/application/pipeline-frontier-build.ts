@@ -64,6 +64,7 @@ function buildWorkerLoopRequest(
     model: ctx.opts.model || role?.model || "opus",
     ...(effort ? { effort } : {}),
     local: ctx.opts.noGithub,
+    issueNumber: rt.state.issueNumber,
     ...(build.lockedTests.length > 0 ? { lockedTests: build.lockedTests } : {}),
   };
 }

@@ -35,6 +35,8 @@ export interface LoopOptions {
   readonly sleepBetweenIterationsMs: number;
   /** Locked acceptance tests (`SW_TG_LOCKED_TESTS`): red on the base by design. */
   readonly lockedTests: readonly string[];
+  /** The issue this loop builds, for the cost ledger; empty when a person started it. */
+  readonly costIssue: string;
 }
 
 export type LoopParseResult =
