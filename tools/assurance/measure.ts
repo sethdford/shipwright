@@ -21,14 +21,25 @@ export function sourceFiles(): readonly string[] {
     .sort((a, b) => a.localeCompare(b));
 }
 
-async function run(argv: readonly string[], env: Record<string, string> = {}): Promise<number> {
+const LIMIT_MS = 12 * 60_000;
+/** Bun versions count lines differently, by several points per command, so one version measures. */
+const MEASURED_WITH = "1.4.5";
+
+/** Runs one part and says when it starts and ends, so a log shows which part is slow or stuck. */
+async function run(name: string, argv: readonly string[]): Promise<void> {
+  const started = performance.now();
+  console.error(`▸ ${name}`);
   const child = Bun.spawn([...argv], {
     cwd: ROOT,
-    env: { ...process.env, ...env },
+    stdin: "ignore",
     stdout: "ignore",
     stderr: "ignore",
+    timeout: LIMIT_MS,
+    killSignal: "SIGKILL",
   });
-  return child.exited;
+  await child.exited;
+  if (child.signalCode) throw new Error(`${name} did not finish within ${LIMIT_MS / 60_000} min`);
+  console.error(`✓ ${name}: ${Math.round((performance.now() - started) / 1000)} s`);
 }
 
 /** The tests themselves are judged by `test:ts`; here only what they reach counts. */
@@ -37,7 +48,7 @@ async function coverSuite(name: string, paths: readonly string[], dir: string): 
   if (!existsSync(report)) {
     const out = join(dir, name);
     const flags = ["--coverage", "--coverage-reporter=lcov", `--coverage-dir=${out}`];
-    await run(["bun", "test", ...flags, ...paths]);
+    await run(`${name} tests`, [process.execPath, "test", ...flags, ...paths]);
     const written = join(out, "lcov.info");
     if (!existsSync(written)) throw new Error(`The ${name} tests wrote no coverage report`);
     renameSync(written, report);
@@ -55,7 +66,8 @@ async function sonarFindings(dir: string): Promise<ReadonlyMap<string, number>> 
   const eslint = join(SONAR, "node_modules/.bin/eslint");
   if (!existsSync(eslint)) throw new Error("Run `bun install` in tools/assurance/sonar first");
   if (!existsSync(report)) {
-    await run([eslint, "-c", join(SONAR, "eslint.config.mjs"), "src", "-f", "json", "-o", report]);
+    const config = join(SONAR, "eslint.config.mjs");
+    await run("Sonar's rules", [eslint, "-c", config, "src", "-f", "json", "-o", report]);
   }
   const files: LintedFile[] = JSON.parse(readFileSync(report, "utf8"));
   const broken = files.find((f) => f.messages.some((m) => m.fatal));
@@ -74,6 +86,9 @@ function neverLoaded(file: string): Lines {
 
 /** Measures `src/`. With `keep`, reports go to that directory and existing ones are reused. */
 export async function measure(keep?: string): Promise<Measured> {
+  if (Bun.version !== MEASURED_WITH) {
+    throw new Error(`Run this with Bun ${MEASURED_WITH}: bunx bun@${MEASURED_WITH} run scorecard`);
+  }
   const dir = keep ? resolve(keep) : mkdtempSync(join(tmpdir(), "scorecard-"));
   try {
     const [findings, ...reports] = await Promise.all([
