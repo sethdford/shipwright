@@ -1,7 +1,13 @@
 import { expect, test } from "bun:test";
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
-import { exitWhenDone, installShutdown, ShutdownRegistry } from "./shutdown";
+import {
+  describeWait,
+  exitWhenDone,
+  installShutdown,
+  reportWhileRunning,
+  ShutdownRegistry,
+} from "./shutdown";
 import { createTestEnv } from "./testing/test-env";
 
 function fakes() {
@@ -33,6 +39,35 @@ test("a finished command that is still alive after the grace kills its children 
   await Bun.sleep(1100);
   expect(f.signals).toEqual(["SIGTERM", "SIGKILL"]);
   expect(f.exits).toEqual([1]);
+});
+
+test("a signal first says what the command was waiting on", () => {
+  const f = fakes();
+  const said: string[] = [];
+  installShutdown(f.runner, f.proc, 10, () => said.push(`said before ${f.signals.length} kills`));
+  f.handlers.get("SIGTERM")?.();
+  expect(said).toEqual(["said before 0 kills"]);
+});
+
+test("a long run says every interval what it waits on, and stops when asked (#4121)", async () => {
+  const lines: string[] = [];
+  let running = ["pid 7, 12 min: bash acceptance-exec.sh prepare --root"];
+  const stop = reportWhileRunning(
+    () => running,
+    (l) => lines.push(l),
+    20,
+  );
+  await Bun.sleep(30);
+  running = [];
+  await Bun.sleep(25);
+  stop();
+  const count = lines.length;
+  await Bun.sleep(30);
+  expect(lines.length).toBe(count);
+  expect(lines[0]).toContain("still running after 0 min; waiting on 1 child process(es):");
+  expect(lines[0]).toContain("    pid 7, 12 min: bash acceptance-exec.sh prepare --root");
+  expect(lines[1]).toContain("no child process is running (waiting inside shipwright itself)");
+  expect(describeWait([])).toBe("no child process is running (waiting inside shipwright itself)");
 });
 
 test("SIGINT exits 130, and a second signal does not repeat the shutdown", async () => {

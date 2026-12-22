@@ -28,12 +28,24 @@ function killGroup(pid: number, signal: Signal): void {
   }
 }
 
-const allActivePids = new Set<number>();
+/** Every in-flight child across all runners: its command and when it started. */
+const allActive = new Map<
+  number,
+  { readonly argv: readonly string[]; readonly startedAt: number }
+>();
 
 /** Shutdown handle covering every in-flight child process group across all BunProcessRunner instances. */
 export const allProcessRunners = {
   killAll(signal: Signal = "SIGTERM"): void {
-    for (const pid of allActivePids) killGroup(pid, signal);
+    for (const pid of allActive.keys()) killGroup(pid, signal);
+  },
+  /** One line per running child, oldest first: what a stalled run is waiting on. */
+  describeRunning(now = Date.now()): string[] {
+    return [...allActive.entries()].map(([pid, c]) => {
+      const mins = Math.floor((now - c.startedAt) / 60_000);
+      const cmd = c.argv.slice(0, 4).join(" ");
+      return `pid ${pid}, ${mins} min: ${cmd.length > 160 ? `${cmd.slice(0, 160)}…` : cmd}`;
+    });
   },
 };
 
@@ -129,7 +141,7 @@ export class BunProcessRunner implements ProcessRunner {
     const { proc, exited, hasExited } = spawned;
     const { pid, stdout: outStream, stderr: errStream } = proc;
     this.active.add(pid);
-    allActivePids.add(pid);
+    allActive.set(pid, { argv: request.argv, startedAt: Date.now() });
     const timers: ReturnType<typeof setTimeout>[] = [];
     let timedOut = false;
     let aborted = false;
@@ -155,7 +167,7 @@ export class BunProcessRunner implements ProcessRunner {
       if (timedOut || aborted || this.reapGroup) killGroup(pid, "SIGKILL");
       for (const timer of timers) clearTimeout(timer);
       this.active.delete(pid);
-      allActivePids.delete(pid);
+      allActive.delete(pid);
     }
   }
 

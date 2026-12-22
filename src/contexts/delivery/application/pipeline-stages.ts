@@ -126,6 +126,7 @@ async function runSingleCandidate(
   const cloneRes = await ctx.ports.handoff.prepare(ctx.repoRoot, b.baseSha);
   if (!cloneRes.ok) return cloneRes;
   const req = await buildLoopRequest(state, ctx, cloneRes.value, b);
+  ctx.emit("  Starting the build loop in a fresh clone");
   const built = await ctx.ports.loopRunner.runBuildLoop(req);
   ctx.emit(`  Build loop ${built.ok ? "finished" : "failed"}; judging its patch`);
   if (!built.ok) {

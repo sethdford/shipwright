@@ -30,11 +30,13 @@ export function installShutdown(
   runner: ShutdownRunner,
   proc: ShutdownProcess,
   graceMs = 2000,
+  onSignal?: () => void,
 ): void {
   let shuttingDown = false;
   const handle = (code: number) => () => {
     if (shuttingDown) return;
     shuttingDown = true;
+    onSignal?.();
     runner.killAll("SIGTERM");
     setTimeout(() => {
       runner.killAll("SIGKILL");
@@ -64,4 +66,31 @@ export function exitWhenDone(
     }, 1000);
   }, graceMs);
   (timer as { unref?: () => void }).unref?.();
+}
+
+/** What a long-running command is waiting on: its running children, oldest first. */
+export function describeWait(running: readonly string[]): string {
+  return running.length > 0
+    ? `waiting on ${running.length} child process(es):\n${running.map((r) => `    ${r}`).join("\n")}`
+    : "no child process is running (waiting inside shipwright itself)";
+}
+
+/**
+ * Says every `intervalMs` what the command is waiting on. A CI run on #4121 printed nothing for
+ * 55 min until the watchdog cancelled it, so its log could not say where it was stuck.
+ * The timer is unref'd: it never keeps the process alive. Returns a stop function.
+ */
+export function reportWhileRunning(
+  describe: () => readonly string[],
+  write: (line: string) => void,
+  intervalMs = 600_000,
+  now: () => number = Date.now,
+): () => void {
+  const started = now();
+  const timer = setInterval(() => {
+    const mins = Math.round((now() - started) / 60_000);
+    write(`… still running after ${mins} min; ${describeWait(describe())}\n`);
+  }, intervalMs);
+  (timer as { unref?: () => void }).unref?.();
+  return () => clearInterval(timer);
 }
