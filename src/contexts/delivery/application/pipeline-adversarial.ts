@@ -139,7 +139,7 @@ async function attackOnce(
     const tried = found.attacks.length;
     const how =
       tried === 0 ? "the agent found nothing to test" : `${tried} test(s) tried against it`;
-    ctx.emit(`    \u2713 The change holds: ${how}`);
+    ctx.emit(`  \u2713 The change holds: ${how}`);
     return ok(spent);
   }
   await writeRounds({ ...before, rounds: round, tests: [...before.tests, ...fair] }, ctx);

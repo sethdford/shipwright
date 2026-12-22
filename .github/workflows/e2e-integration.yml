@@ -3,14 +3,15 @@ name: Real model run
 # The factory run with the real model: the daemon builds two issues of a small project, and hidden
 # tests that no agent has seen judge the result. GitHub is a stand-in on the runner, so nothing is
 # filed or pushed here. The scenario sets a daily cap: $10, or $25 for the
-# one with five issues, which runs only when it is chosen by hand.
+# one with five issues, which runs only when it is chosen by hand. `planted-bugs` counts how many
+# planted bugs the adversarial round finds in ten small changes, and its false alarms; it stops at $10.
 on:
   workflow_dispatch:
     inputs:
       scenario:
         description: "Which run"
         type: choice
-        options: [real-model, real-model-five]
+        options: [real-model, real-model-five, planted-bugs]
         default: real-model
   schedule:
     - cron: "0 2 * * 0" # Weekly Sunday 2am UTC
@@ -46,4 +47,9 @@ jobs:
         env:
           CLAUDE_CODE_OAUTH_TOKEN: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
           SCENARIO: ${{ inputs.scenario || 'real-model' }}
-        run: bun run factory "$SCENARIO"
+        run: |
+          if [[ "$SCENARIO" == "planted-bugs" ]]; then
+            bun run planted
+          else
+            bun run factory "$SCENARIO"
+          fi

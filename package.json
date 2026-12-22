@@ -87,6 +87,7 @@
     "test:ts": "bun test ./src/contexts ./src/cli ./src/shared ./src/main.test.ts ./src/shutdown.test.ts && bun test ./src/adapters && bun test ./src/testing ./tools",
     "factory": "bun tools/factory/run.ts",
     "bake": "bun tools/factory/bake.ts",
+    "planted": "bun tools/factory/planted.ts",
     "tour": "bun tools/tour/run.ts",
     "scorecard": "bun tools/assurance/scorecard.ts",
     "docs:gen": "bun tools/docs/gen-cli-reference.ts && bun tools/docs/gen-dependency-graph.ts && bun tools/assurance/scorecard.ts --page",
