@@ -41,6 +41,7 @@ export {
   type CapabilityFilter,
   isBoundedContext,
   listCapabilities,
+  renderCapabilitiesMarkdown,
   renderCapabilitiesText,
   resolveDomainVerb,
   type SideEffectClass,

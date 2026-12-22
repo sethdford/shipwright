@@ -3,6 +3,7 @@ import {
   BOUNDED_CONTEXTS,
   isBoundedContext,
   listCapabilities,
+  renderCapabilitiesMarkdown,
   renderCapabilitiesText,
   resolveDomainVerb,
   type SideEffectClass,
@@ -13,6 +14,7 @@ const VALID_EFFECTS: readonly SideEffectClass[] = ["read-only", "local-write", "
 
 function parseFlags(args: readonly string[]): {
   json: boolean;
+  markdown: boolean;
   mcpOnly: boolean;
   domain?: string;
   sideEffects?: string;
@@ -20,6 +22,7 @@ function parseFlags(args: readonly string[]): {
   positionals: string[];
 } {
   let json = false;
+  let markdown = false;
   let mcpOnly = false;
   let help = false;
   let domain: string | undefined;
@@ -28,18 +31,20 @@ function parseFlags(args: readonly string[]): {
   for (let i = 0; i < args.length; i++) {
     const a = args[i] ?? "";
     if (a === "--json") json = true;
+    else if (a === "--markdown") markdown = true;
     else if (a === "--mcp") mcpOnly = true;
     else if (a === "--help" || a === "-h" || a === "help") help = true;
     else if (a === "--domain" && args[i + 1]) domain = args[++i];
     else if (a === "--side-effects" && args[i + 1]) sideEffects = args[++i];
     else positionals.push(a);
   }
-  return { json, mcpOnly, domain, sideEffects, help, positionals };
+  return { json, markdown, mcpOnly, domain, sideEffects, help, positionals };
 }
 
 function resolveCapability(
   pos: readonly string[],
   json: boolean,
+  markdown: boolean,
   io: { out(s: string): void; err(s: string): void },
 ): number {
   const dom = pos[1] ?? "";
@@ -49,7 +54,12 @@ function resolveCapability(
     io.err(`Unknown capability: ${dom}.${verb}\n`);
     return 1;
   }
-  io.out(json ? `${JSON.stringify(entry, null, 2)}\n` : `${renderCapabilitiesText([entry])}\n`);
+  const out = json
+    ? JSON.stringify(entry, null, 2)
+    : markdown
+      ? renderCapabilitiesMarkdown([entry])
+      : renderCapabilitiesText([entry]);
+  io.out(`${out}\n`);
   return 0;
 }
 
@@ -58,7 +68,7 @@ export const capabilitiesCommand: Command = {
   aliases: ["caps"],
   summary: "List normalized DDD capabilities, side-effect classes, and MCP tools",
   usage:
-    "shipwright capabilities [--domain <context>] [--mcp] [--side-effects <class>] [--json]\n  shipwright capabilities resolve <domain> <verb> [--json]",
+    "shipwright capabilities [--domain <context>] [--mcp] [--side-effects <class>] [--json|--markdown]\n  shipwright capabilities resolve <domain> <verb> [--json|--markdown]",
   subcommands: ["resolve"],
   async run(args, ctx) {
     const f = parseFlags(args);
@@ -66,7 +76,9 @@ export const capabilitiesCommand: Command = {
       ctx.io.out(`${this.usage}\n\nDomains: ${BOUNDED_CONTEXTS.join(", ")}\n`);
       return 0;
     }
-    if (f.positionals[0] === "resolve") return resolveCapability(f.positionals, f.json, ctx.io);
+    if (f.positionals[0] === "resolve") {
+      return resolveCapability(f.positionals, f.json, f.markdown, ctx.io);
+    }
     let domain: (typeof BOUNDED_CONTEXTS)[number] | undefined;
     if (f.domain) {
       if (!isBoundedContext(f.domain)) {
@@ -90,7 +102,9 @@ export const capabilitiesCommand: Command = {
           null,
           2,
         )
-      : renderCapabilitiesText(entries);
+      : f.markdown
+        ? renderCapabilitiesMarkdown(entries)
+        : renderCapabilitiesText(entries);
     ctx.io.out(`${out}\n`);
     return 0;
   },
