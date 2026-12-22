@@ -5,7 +5,7 @@ import {
   decideRetry,
   failureFingerprint,
 } from "../../learning";
-import type { DaemonPorts } from "../daemon-ports";
+import type { DaemonPorts, JobPollResult } from "../daemon-ports";
 import type { DaemonConfig } from "../domain/daemon-config";
 import { trackConsecutiveFailure } from "../domain/daemon-health";
 import { formatDuration } from "../domain/daemon-metrics";
@@ -91,20 +91,19 @@ async function handleFailureExit(
   worker: ActiveWorker,
   durSec: number,
   logTail: string,
+  overLimit: boolean,
   noGithub: boolean,
 ): Promise<void> {
-  const cls = classifyFailure({ text: logTail });
-  const fp = failureFingerprint(cls, logTail);
-  const history: Attempt[] = [...worker.attempts, { cls, fingerprint: fp }];
+  const cls = classifyFailure(overLimit ? { kind: "timeout" } : { text: logTail });
+  const attempt: Attempt = { cls, fingerprint: failureFingerprint(cls, logTail) };
+  const history = [...worker.attempts, attempt];
   const policy = { ...DEFAULT_RETRY_POLICY, maxAttempts: Math.max(1, config.maxRetries + 1) };
   const decision = decideRetry(history, policy);
   const nowMs = ports.now();
   const nowIso = new Date(nowMs).toISOString();
   const data = {
-    issue: worker.issue,
-    result: "failure",
-    duration_s: durSec,
-    duration: formatDuration(durSec),
+    ...{ issue: worker.issue, result: "failure" },
+    ...{ duration_s: durSec, duration: formatDuration(durSec) },
     failure_class: cls,
     decision: decision.action,
   };
@@ -125,6 +124,83 @@ async function handleFailureExit(
   }
 }
 
+/**
+ * The pipeline stopped for a person. That is neither a success nor a failure: the issue leaves the
+ * queue without `pipeline/complete`, and the worktree stays, because `pipeline resume` needs it.
+ */
+async function handleWaitingExit(
+  ports: DaemonPorts,
+  config: DaemonConfig,
+  worker: ActiveWorker,
+  stage: string,
+  durSec: number,
+  noGithub: boolean,
+): Promise<void> {
+  if (!noGithub) {
+    await ports.githubWriter.updateIssueLabels(
+      worker.fence,
+      dispatchKey("daemon-waiting-labels", worker),
+      worker.issue,
+      { remove: ["in-progress", config.watchLabel], add: [] },
+    );
+    await ports.githubWriter.commentOnIssue(
+      worker.fence,
+      dispatchKey("daemon-waiting-comment", worker),
+      worker.issue,
+      waitingComment(worker, stage, config.watchLabel),
+    );
+  }
+  const at = new Date(ports.now()).toISOString();
+  const data = {
+    issue: worker.issue,
+    result: "waiting",
+    stage,
+    duration_s: durSec,
+    duration: formatDuration(durSec),
+  };
+  await ports.durability.journal.append(worker.fence, { type: "daemon.reap", at, data });
+  await appendDaemonEvent(ports.durability, "daemon.reap", at, data);
+  await ports.durability.queue.complete(worker.fence, "succeeded");
+}
+
+function waitingComment(worker: ActiveWorker, stage: string, watchLabel: string): string {
+  const folder = worker.job.worktree.split("/").at(-1);
+  return [
+    `The pipeline for issue #${worker.issue} is waiting for a person to approve its \`${stage}\` stage.`,
+    ...(stage === "merge" ? ["A comment on the pull request says why."] : []),
+    "",
+    `To go on, run this on the machine of the daemon, in the \`${folder}\` folder of its worktrees:`,
+    "",
+    "```",
+    `shipwright pipeline approve ${stage}`,
+    "shipwright pipeline resume",
+    "```",
+    "",
+    `To start over instead, add the \`${watchLabel}\` label.`,
+  ].join("\n");
+}
+
+async function reapExited(
+  ports: DaemonPorts,
+  config: DaemonConfig,
+  state: WorkerLoopState,
+  worker: ActiveWorker,
+  polled: Extract<JobPollResult, { state: "exited" }>,
+  run: { readonly durSec: number; readonly overLimit: boolean; readonly noGithub: boolean },
+): Promise<void> {
+  const { durSec, overLimit, noGithub } = run;
+  if (polled.exitCode === 0 && polled.waitingAt) {
+    return handleWaitingExit(ports, config, worker, polled.waitingAt, durSec, noGithub);
+  }
+  await ports.workers.cleanupWorktree(worker.job.worktree, worker.job.branch);
+  if (polled.exitCode === 0) {
+    return handleSuccessExit(ports, config, state, worker, durSec, noGithub);
+  }
+  const why = `Stopped after ${config.health.hardLimitS} s (health.hard_limit_s)`;
+  const log = overLimit ? why : polled.logTail;
+  return handleFailureExit(ports, config, state, worker, durSec, log, overLimit, noGithub);
+}
+
 /** Heartbeats running jobs and reaps finished ones with fenced GitHub updates and retries. */
 export async function reapAndHeartbeatActive(
   ports: DaemonPorts,
@@ -135,19 +211,17 @@ export async function reapAndHeartbeatActive(
   let reaped = 0;
   for (const [issue, worker] of [...state.active.entries()]) {
     const polled = await ports.workers.pollJob(worker.job);
+    const durSec = Math.max(0, Math.floor(ports.now() / 1000) - worker.job.startedEpochSec);
+    const overLimit = config.health.hardLimitS > 0 && durSec > config.health.hardLimitS;
     if (polled.state === "running") {
       await ports.durability.queue.heartbeat(worker.fence, workerLeaseMs(config));
+      // Reaped as a failure once it has stopped, so that nothing still writes in its worktree.
+      if (overLimit) await ports.workers.killJob(worker.job);
       continue;
     }
     state.active.delete(issue);
     reaped += 1;
-    await ports.workers.cleanupWorktree(worker.job.worktree, worker.job.branch);
-    const durSec = Math.max(0, Math.floor(ports.now() / 1000) - worker.job.startedEpochSec);
-    if (polled.exitCode === 0) {
-      await handleSuccessExit(ports, config, state, worker, durSec, opts.noGithub);
-    } else {
-      await handleFailureExit(ports, config, state, worker, durSec, polled.logTail, opts.noGithub);
-    }
+    await reapExited(ports, config, state, worker, polled, { durSec, overLimit, ...opts });
   }
   return reaped;
 }

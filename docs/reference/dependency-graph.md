@@ -183,9 +183,11 @@ flowchart LR
   adapters_observability --> kernel
   adapters_observability --> observability
   adapters_orchestration --> adapters
+  adapters_orchestration --> adapters_git
   adapters_orchestration --> adapters_github
   adapters_orchestration --> adapters_process
   adapters_orchestration --> adapters_state
+  adapters_orchestration --> delivery
   adapters_orchestration --> kernel
   adapters_orchestration --> orchestration
   adapters_platform --> adapters

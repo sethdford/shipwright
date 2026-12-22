@@ -1,5 +1,6 @@
 import { existsSync, mkdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
+import { parsePipelineStateMarkdown } from "../../contexts/delivery";
 import type {
   DaemonWorkerPort,
   JobPollResult,
@@ -8,6 +9,7 @@ import type {
 } from "../../contexts/orchestration";
 import type { AdapterError, ProcessRunner } from "../../shared/kernel/ports";
 import { err, ok, type Result } from "../../shared/kernel/result";
+import { fetchBase, newestBase } from "../git/base-branch";
 import { runOrFail } from "../process/run-or-fail";
 
 interface RunningHandle {
@@ -15,6 +17,7 @@ interface RunningHandle {
   readonly logPath: string;
   exited: boolean;
   exitCode: number;
+  stopping: boolean;
 }
 
 function buildPipelineArgv(scriptDir: string, spec: SpawnPipelineSpec): string[] {
@@ -37,6 +40,15 @@ function buildPipelineArgv(scriptDir: string, spec: SpawnPipelineSpec): string[]
   ];
 }
 
+/** The stage at which the pipeline in `worktree` waits for a person, from its own state file. */
+function waitingStage(worktree: string): string | null {
+  const file = join(worktree, ".claude", "pipeline-state.md");
+  if (!existsSync(file)) return null;
+  const state = parsePipelineStateMarkdown(readFileSync(file, "utf8"));
+  const stage = state.currentStage ?? "";
+  return state.status === "waiting_approval" && /^[a-z_]+$/.test(stage) ? stage : null;
+}
+
 /** Spawns isolated git worktrees and `shipwright pipeline` child workers for `shipwright daemon`. */
 export class ProcessDaemonWorker implements DaemonWorkerPort {
   private readonly handles = new Map<number, RunningHandle>();
@@ -49,6 +61,14 @@ export class ProcessDaemonWorker implements DaemonWorkerPort {
     private readonly env: Readonly<Record<string, string | undefined>>,
   ) {}
 
+  /** Nobody pulls on a daemon's machine: without this fetch every issue starts from old code. */
+  private async upToDateBase(baseBranch: string): Promise<string> {
+    const git = (args: readonly string[]) =>
+      runOrFail(this.runner, { argv: ["git", ...args], cwd: this.cwd, timeoutMs: 60_000 });
+    await fetchBase(git, baseBranch);
+    return (await newestBase(git, baseBranch)) ?? baseBranch;
+  }
+
   private async ensureWorktree(
     spec: SpawnPipelineSpec,
   ): Promise<Result<{ readonly worktree: string; readonly branch: string }, AdapterError>> {
@@ -56,9 +76,12 @@ export class ProcessDaemonWorker implements DaemonWorkerPort {
     const worktree = join(worktreeRoot, `daemon-issue-${spec.issue}`);
     const branch = `daemon/issue-${spec.issue}`;
     mkdirSync(worktreeRoot, { recursive: true });
+    // Queued again instead of approved: start over, not on top of the run that was waiting.
+    if (waitingStage(worktree)) await this.cleanupWorktree(worktree, branch);
     if (!existsSync(worktree)) {
+      const from = await this.upToDateBase(spec.baseBranch);
       const wt = await runOrFail(this.runner, {
-        argv: ["git", "worktree", "add", "-B", branch, worktree, spec.baseBranch],
+        argv: ["git", "worktree", "add", "--no-track", "-B", branch, worktree, from],
         cwd: this.cwd,
         timeoutMs: 30_000,
       });
@@ -82,7 +105,7 @@ export class ProcessDaemonWorker implements DaemonWorkerPort {
       stdout: logFile,
       stderr: logFile,
     });
-    const handle: RunningHandle = { proc, logPath, exited: false, exitCode: 0 };
+    const handle: RunningHandle = { proc, logPath, exited: false, exitCode: 0, stopping: false };
     void proc.exited.then((code) => {
       handle.exited = true;
       handle.exitCode = code;
@@ -108,13 +131,19 @@ export class ProcessDaemonWorker implements DaemonWorkerPort {
     const tail = existsSync(handle.logPath)
       ? readFileSync(handle.logPath, "utf8").split("\n").slice(-50).join("\n")
       : "";
-    return { state: "exited", exitCode: handle.exitCode, logTail: tail };
+    const waitingAt = waitingStage(job.worktree);
+    return {
+      ...{ state: "exited", exitCode: handle.exitCode, logTail: tail },
+      ...(waitingAt ? { waitingAt } : {}),
+    };
   }
 
   async killJob(job: SpawnedJob): Promise<void> {
     const handle = this.handles.get(job.issue);
-    if (handle && !handle.exited) handle.proc.kill("SIGTERM");
-    this.handles.delete(job.issue);
+    if (!handle || handle.exited) return;
+    // The first signal lets the pipeline stop its own children; a second call means it hangs.
+    handle.proc.kill(handle.stopping ? "SIGKILL" : "SIGTERM");
+    handle.stopping = true;
   }
 
   async cleanupWorktree(worktree: string, branch: string): Promise<void> {

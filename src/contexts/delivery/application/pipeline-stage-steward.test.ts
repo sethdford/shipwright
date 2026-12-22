@@ -6,7 +6,8 @@ import type { CheckRun } from "../domain/steward-ci";
 import type { PipelinePorts } from "../pipeline-ports";
 import type { StewardPorts } from "../ports";
 import type { StageContext } from "./pipeline-stage-intake";
-import { prNumberFromUrl, runStewardStage, stewardFixGoal } from "./pipeline-stage-steward";
+import { prNumberFromUrl, runStewardStage } from "./pipeline-stage-steward";
+import { stewardFixGoal } from "./pipeline-steward-rounds";
 
 const SHA = "a".repeat(40);
 
@@ -66,6 +67,7 @@ function makeCtx(steward: StewardPorts | undefined, opts: { ciMode?: boolean } =
 const state = (over: Partial<PipelineState> = {}) =>
   ({
     runId: "run-1",
+    stages: [],
     prUrl: "https://github.com/o/r/pull/42",
     branch: "shipwright/issue-1",
     ...over,

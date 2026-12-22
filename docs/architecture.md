@@ -266,6 +266,7 @@ sealed sandbox. Tooling: [`tools/port/`](../tools/port).
 - [0046 Proofs are about the code that runs](adr/0046-proofs-about-the-shipped-code.md)
 - [0047 The pipeline merges only what the proved rule allows](adr/0047-merge-follows-the-proved-rule.md)
 - [0048 A lesson is a repair that made a failed check pass](adr/0048-lessons-from-repaired-failures.md)
+- [0049 The steward resolves a conflict with the base branch](adr/0049-the-steward-resolves-base-conflicts.md)
 
 Generated reference: [`docs/reference/cli.md`](reference/cli.md) and
 [`docs/reference/dependency-graph.md`](reference/dependency-graph.md) (`bun run docs:gen`).

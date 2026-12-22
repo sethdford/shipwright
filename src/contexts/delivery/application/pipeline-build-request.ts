@@ -1,5 +1,6 @@
 import { compactGoal } from "../domain/pipeline-machine";
 import type { PipelineState } from "../domain/pipeline-types";
+import { stageCount, stageModel } from "../domain/stage-settings";
 import type { PipelineBuildLoopRequest } from "../pipeline-ports";
 import { loadCegarRepairDirective } from "./pipeline-cegar-directive";
 import type { PreparedAcceptance } from "./pipeline-stage-acceptance";
@@ -79,9 +80,9 @@ export async function buildLoopRequest(
     goal: b.goal,
     testCmd: b.testCmd,
     ...(fastTestCmd ? { fastTestCmd } : {}),
-    maxIterations: ctx.opts.maxIterations ?? 20,
+    maxIterations: ctx.opts.maxIterations ?? stageCount(state, "build", "max_iterations", 20),
     ...(maxMinutes ? { maxMinutes } : {}),
-    model: ctx.opts.model || role?.model || "opus",
+    model: stageModel(state, "build", ctx.opts.model, role?.model),
     ...(effort ? { effort } : {}),
     ...(hasDod ? { dodPath } : {}),
     local: ctx.opts.noGithub,

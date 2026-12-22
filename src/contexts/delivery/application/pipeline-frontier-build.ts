@@ -1,6 +1,7 @@
 import { err } from "../../../shared/kernel/result";
 import type { WorkerPatch } from "../domain/patch-integrator";
 import type { PipelineState } from "../domain/pipeline-types";
+import { stageCount, stageModel } from "../domain/stage-settings";
 import { alsoSpent } from "../domain/stage-usage";
 import { type DagTaskNode, scheduleTaskDag } from "../domain/task-dag";
 import type { DecomposedTaskSpec, PipelineBuildLoopRequest } from "../pipeline-ports";
@@ -60,8 +61,8 @@ function buildWorkerLoopRequest(
     goal,
     testCmd: build.testCmd,
     ...(build.fastCmd ? { fastTestCmd: build.fastCmd } : {}),
-    maxIterations: ctx.opts.maxIterations ?? 20,
-    model: ctx.opts.model || role?.model || "opus",
+    maxIterations: ctx.opts.maxIterations ?? stageCount(state, "build", "max_iterations", 20),
+    model: stageModel(state, "build", ctx.opts.model, role?.model),
     ...(effort ? { effort } : {}),
     local: ctx.opts.noGithub,
     ...(build.lockedTests.length > 0 ? { lockedTests: build.lockedTests } : {}),
@@ -192,7 +193,8 @@ export async function tryRunFrontierDagBuild(
   const tasks = await loader(ctx.repoRoot, state.issueNumber || state.runId);
   if (tasks.length < 2) return null;
   const team = resolveTeamPlan(state, ctx);
-  const model = ctx.opts.model || team.roles.find((r) => r.role === "builder")?.model || "opus";
+  const builder = team.roles.find((r) => r.role === "builder");
+  const model = stageModel(state, "build", ctx.opts.model, builder?.model);
   const scheduled = scheduleTaskDag(state.issueNumber || state.runId, toDagNodes(tasks, model));
   if (!scheduled.ok) return err({ kind: "failed", message: scheduled.error });
   ctx.emit(
