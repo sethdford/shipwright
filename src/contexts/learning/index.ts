@@ -40,6 +40,7 @@ export {
   type FailureEvidence,
   failureFingerprint,
 } from "./domain/failure";
+export { normalizeErrorLine } from "./domain/fingerprint";
 export {
   buildFailureGraph,
   type FailureGraphEvent,

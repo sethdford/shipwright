@@ -1,5 +1,6 @@
 import { existsSync, readFileSync, renameSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
+import { normalizeErrorLine } from "../../contexts/learning";
 import type {
   BudgetConfigRecord,
   ProgressRecord,
@@ -10,6 +11,26 @@ import type { ProcessRunner } from "../../shared/kernel/ports";
 import { totalSpend } from "../../shared/kernel/run-history";
 import { RunHistoryReader } from "../state/run-history-reader";
 import { isRecord, readJsonSafe } from "./fs-status-files";
+
+/**
+ * One error-log line's identity: its own `signature` if it has one, otherwise
+ * `type` plus the normalized `error` (the shape `post-tool-use.sh` writes), so
+ * repeats that differ only in numbers, paths or hex ids count once.
+ */
+function errorSignature(line: string): string {
+  let obj: unknown;
+  try {
+    obj = JSON.parse(line);
+  } catch {
+    return "unknown";
+  }
+  if (!isRecord(obj)) return "unknown";
+  if (typeof obj.signature === "string") return obj.signature;
+  const type = typeof obj.type === "string" ? obj.type : undefined;
+  const error = typeof obj.error === "string" ? obj.error : undefined;
+  if (type === undefined && error === undefined) return "unknown";
+  return `err:${type ?? ""}:${normalizeErrorLine(error ?? "")}`;
+}
 
 /** Filesystem + git adapter for `shipwright vitals`. */
 export class FsVitalsStore implements VitalsStore {
@@ -72,17 +93,9 @@ export class FsVitalsStore implements VitalsStore {
     if (!existsSync(errorLogPath)) return { total: 0, unique: 0 };
     const lines = readFileSync(errorLogPath, "utf8")
       .split("\n")
-      .filter((line) => line.length > 0);
+      .filter((line) => line.trim().length > 0);
     if (lines.length === 0) return { total: 0, unique: 0 };
-    const sigs = new Set<string>();
-    for (const line of lines) {
-      try {
-        const obj = JSON.parse(line);
-        sigs.add(isRecord(obj) && typeof obj.signature === "string" ? obj.signature : "unknown");
-      } catch {
-        sigs.add("unknown");
-      }
-    }
+    const sigs = new Set(lines.map(errorSignature));
     return { total: lines.length, unique: sigs.size };
   }
 
