@@ -15,6 +15,7 @@ import {
   parseProtocolCounterexample,
   SHIPWRIGHT_FENCED_LEASE_PROTOCOL,
 } from "../domain/protocol-bmc";
+import { runProtocolInductiveMode } from "./protocol-inductive-runner";
 
 export interface ProtocolCliIO {
   out(line: string): void;
@@ -190,9 +191,12 @@ export async function runProtocolCommand(
 ): Promise<number> {
   const json = args.includes("--json");
   if (args.includes("--help") || args.includes("-h")) {
-    io.out("Usage: shipwright protocol <verify --file protocol.json | demo> [--steps K] [--json]");
+    io.out(
+      "Usage: shipwright protocol <verify --file protocol.json | --inductive | demo> [--steps K] [--json]",
+    );
     return 0;
   }
+  if (args.includes("--inductive")) return runProtocolInductiveMode(ws, json, io);
   const rawSteps = flagVal(args, "--steps");
   const stepsOverride = rawSteps ? Number.parseInt(rawSteps, 10) : undefined;
   const file = flagVal(args, "--file");

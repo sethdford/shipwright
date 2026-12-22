@@ -3,6 +3,8 @@
  * Exposes 21 normalized, single-purpose DDD tools spanning all Shipwright bounded contexts.
  */
 
+import { MCP_TOOLS_V17 } from "./mcp-tools-v17";
+
 export interface McpToolSpec {
   readonly name: string;
   readonly description: string;
@@ -257,4 +259,5 @@ export const SHIPWRIGHT_MCP_TOOLS: readonly McpToolSpec[] = [
     description: "Evaluate the ML/LLM Honesty Lock release gate for a candidate model.",
     inputSchema: obj({ modelId: { type: "string" }, dropArm: { type: "boolean" } }),
   },
+  ...MCP_TOOLS_V17,
 ];

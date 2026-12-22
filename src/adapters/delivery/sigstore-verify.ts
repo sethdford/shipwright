@@ -1,5 +1,5 @@
 /**
- * Verifies a keyless Sigstore bundle against a pinned certificate authority (ADR-0043).
+ * Verifies a keyless Sigstore bundle against a pinned certificate authority (ADR-0044).
  *
  * The signer's identity is read from the certificate, never from the bundle's own text fields.
  * Transparency-log inclusion is not checked, so the result says so.

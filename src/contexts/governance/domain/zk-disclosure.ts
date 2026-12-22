@@ -257,7 +257,7 @@ function checkProofEnvelope(proof: ZkDisclosureProof, violations: string[]): voi
   }
 }
 
-/** Integrity only (Merkle paths, transcript, WOTS); the caller must also check the seal (ADR-0043). */
+/** Integrity only (Merkle paths, transcript, WOTS); the caller must also check the seal (ADR-0044). */
 export function verifyZkDisclosureProof(proof: ZkDisclosureProof): ZkVerifyResult {
   if (!proof || typeof proof !== "object") {
     return {

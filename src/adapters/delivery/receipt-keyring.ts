@@ -1,5 +1,5 @@
 /**
- * Receipt seals (ADR-0043). The private key is ~/.shipwright/keys/receipts.priv.pem; public keys of
+ * Receipt seals (ADR-0044). The private key is ~/.shipwright/keys/receipts.priv.pem; public keys of
  * other trusted signers are the .pem files in ~/.shipwright/trusted-keys. A key file holds an Ed25519
  * key, plus an ML-DSA-65 key when the runtime that created it supports one.
  */

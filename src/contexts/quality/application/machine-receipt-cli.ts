@@ -3,7 +3,7 @@
  *
  * Executes all live Lean 4 + Rust CIC bridge + Z3 QF_BV + 28-step LRAT + ELF64 +
  * hermetic Linux seccomp-bpf + native Rust TCB engines and seals the result with this machine's
- * receipt key. `--verify <receipt.json>` accepts only receipts sealed by a trusted key (ADR-0043).
+ * receipt key. `--verify <receipt.json>` accepts only receipts sealed by a trusted key (ADR-0044).
  */
 import type { WorkspaceStore } from "../../../shared/kernel/ports";
 import { checkReceiptSeal, withSealCheck } from "../../../shared/kernel/receipt-seal";

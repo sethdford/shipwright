@@ -1,5 +1,5 @@
 /**
- * Builds a compliance bundle from evidence files the operator names (ADR-0043). Shipwright hashes each
+ * Builds a compliance bundle from evidence files the operator names (ADR-0044). Shipwright hashes each
  * file and seals the result. It does not judge whether a file satisfies its control: the operator does.
  */
 import { z } from "zod";

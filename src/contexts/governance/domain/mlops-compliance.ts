@@ -168,7 +168,7 @@ export function signComplianceBundle(
   };
 }
 
-/** Integrity and content only; the caller must also check the seal (ADR-0043). */
+/** Integrity and content only; the caller must also check the seal (ADR-0044). */
 export function verifyComplianceBundle(bundle: SignedComplianceBundle): {
   readonly verified: boolean;
   readonly violations: readonly string[];

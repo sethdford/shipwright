@@ -22,7 +22,7 @@ export interface V8FrontierScorecard {
   readonly generation: "beyond-late-2026-frontier";
   readonly enginesActive: number;
   readonly totalEngines: number;
-  readonly pqSignatureScheme: "Ed25519 + ML-DSA-65 seal (ADR-0043)";
+  readonly pqSignatureScheme: "Ed25519 + ML-DSA-65 seal (ADR-0044)";
   readonly engines: readonly V8FrontierEngine[];
 }
 
@@ -99,7 +99,7 @@ export function loadV8FrontierScorecard(versionOverride?: string): V8FrontierSco
     generation: "beyond-late-2026-frontier",
     enginesActive: V8_ENGINES.length,
     totalEngines: V8_ENGINES.length,
-    pqSignatureScheme: "Ed25519 + ML-DSA-65 seal (ADR-0043)",
+    pqSignatureScheme: "Ed25519 + ML-DSA-65 seal (ADR-0044)",
     engines: V8_ENGINES,
   };
 }

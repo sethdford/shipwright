@@ -44,7 +44,7 @@ shipwright comply bundle --evidence evidence.json --out compliance-bundle.json -
 shipwright comply verify --bundle compliance-bundle.json --json
 ```
 
-`verify` accepts a receipt only if a key you trust sealed it: this machine's own, or a public key you put in `~/.shipwright/trusted-keys/` ([ADR-0043](https://github.com/sethdford/shipwright/blob/main/docs/adr/0043-trusted-receipt-seals.md)).
+`verify` accepts a receipt only if a key you trust sealed it: this machine's own, or a public key you put in `~/.shipwright/trusted-keys/` ([ADR-0044](https://github.com/sethdford/shipwright/blob/main/docs/adr/0044-trusted-receipt-seals.md)).
 
 The compliance evidence file names your evidence. Shipwright runs the ML gate and the ledger check, hashes each text file and seals the result. It does not judge whether a file satisfies its control.
 

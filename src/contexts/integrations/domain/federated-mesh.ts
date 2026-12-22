@@ -169,7 +169,7 @@ export function createProofCarryingA2AHandoff(input: {
   };
 }
 
-/** Integrity only; the caller must also check the seal (ADR-0043). */
+/** Integrity only; the caller must also check the seal (ADR-0044). */
 export function verifyProofCarryingA2AHandoff(
   handoff: ProofCarryingA2AHandoff,
   expectedMerkleRoot?: string,

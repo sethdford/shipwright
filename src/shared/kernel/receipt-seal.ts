@@ -1,5 +1,5 @@
 /**
- * Trusted seal for every receipt Shipwright writes (ADR-0043).
+ * Trusted seal for every receipt Shipwright writes (ADR-0044).
  *
  * A receipt is self-describing: anyone can recompute its digest and its one-time WOTS chains, so
  * those prove only that the file is intact. The seal says who made it. It is signed with Ed25519,
@@ -13,6 +13,7 @@ export type ReceiptKind =
   | "compliance"
   | "disclosure"
   | "a2a-handoff"
+  | "enclave-quote"
   | "pipeline-receipt";
 
 export interface ReceiptSeal {

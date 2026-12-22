@@ -180,7 +180,7 @@ export interface WorkspaceStore {
   /** Root directory of the installed Shipwright package (resolved by the adapter). */
   readonly packageRoot?: string;
   readonly env: Readonly<Record<string, string | undefined>>;
-  /** Seals receipts and checks who sealed them. Without it, no receipt verifies (ADR-0043). */
+  /** Seals receipts and checks who sealed them. Without it, no receipt verifies (ADR-0044). */
   readonly receiptKeys?: ReceiptKeyring;
   readText(path: string): Promise<string | null>;
   writeText(path: string, content: string, mode?: number): Promise<void>;

@@ -1,0 +1,50 @@
+---
+title: "v17.0 Distributed BMC, Zero-Knowledge, Runtime Guard & Proof Mesh"
+description: "Shipwright v17.0 (ADR-0042): Multi-step Z3 distributed protocol BMC, Zero-Knowledge selective-disclosure compliance proofs, Rust runtime-guard-rs drift-to-rollback, real enterprise connectors, formal API/Protobuf Liskov contract proofs, and federated multi-repo A2A proof mesh."
+---
+
+Shipwright **v17.0 (`ADR-0042`)** extends Shipwright beyond single-repo, pre-deploy checks into **multi-step distributed protocol verification, zero-knowledge external auditing, live post-deploy runtime attestation, real enterprise format connectors, formal wire-contract subtyping, and cross-repo federated proof meshes**.
+
+## The 6 v17.0 Frontier Pillars
+
+| Pillar | CLI Command | MCP Tool | Formal / Cryptographic Guarantee |
+| --- | --- | --- | --- |
+| **1. Distributed Protocol BMC** | `shipwright protocol demo --json` | `shipwright_protocol_verify` | Multi-step Z3 `QF_LIA` Bounded Model Checking proving F10 lease split-brain impossibility & saga atomicity with concrete counterexample traces |
+| **2. Zero-Knowledge Compliance** | `shipwright zk demo --json` | `shipwright_zk_prove` | Salted SHA-256 Merkle commitment tree + Fiat-Shamir challenge + 67-chain `WOTS-SHA256-w16` root signature with zero confidential secret leakage |
+| **3. Continuous Runtime Guard** | `shipwright runtime demo --json` | `shipwright_runtime_attest` | Zero-crate Rust `runtime-guard-rs` binary #5 live SHA-256/posture watchdog + Z3 `QF_LIA` rollback quorum proof + F10-fenced quarantine |
+| **4. Real Enterprise Connectors** | `shipwright iac` / `ops` / `supply-chain` | Existing Pack tools | Native `terraform show -json`, `kubectl get -o json`, `Cargo.lock`/`package-lock.json`/`bun.lock` → CycloneDX 1.6 SBOMs, and Alertmanager/PagerDuty v3 webhooks |
+| **5. API / Wire Contract Prover** | `shipwright contract demo --json` | `shipwright_contract_verify` | OpenAPI, JSON Schema & Protobuf (`.proto`) parser + Z3 `QF_LIA` Liskov subtyping (`req_old ⇒ req_new`, `resp_new ⇒ resp_old`, wire-tag immutability) |
+| **6. Federated Proof Mesh** | `shipwright mesh demo --json` | `shipwright_mesh_verify` | Merkle-chained Fleet Proof Registry + transitive cross-repo verification + WOTS-signed Proof-Carrying A2A v1.0 task handoffs |
+
+## Production Real-File & Offline Commands
+
+```bash
+# Pillar 1 — Multi-step Z3 BMC on a distributed protocol spec
+shipwright protocol verify --file protocol.json --steps 8 --json
+
+# Pillar 2 — Generate & verify a Zero-Knowledge selective-disclosure audit proof offline
+shipwright zk prove --bundle compliance-bundle.json --disclose soc2_controls_passed,ledger_balanced --out zk-proof.json --json
+shipwright zk verify --proof zk-proof.json --json
+
+# Pillar 3 — Attest a live binary/config & fail-closed on 1-byte tamper drift
+shipwright runtime attest --file ./service-bin --json
+shipwright runtime watch --file ./service-bin --expected-sha256 <sha256> --json
+
+# Pillar 4 — Verify real Terraform JSON plans, Alertmanager webhooks & CycloneDX 1.6 lockfiles
+shipwright iac verify --file tfplan.json --json
+shipwright ops verify --file alertmanager-webhook.json --json
+shipwright supply-chain attest --lockfile Cargo.lock --sbom-out sbom.cdx.json --json
+
+# Pillar 5 — Prove OpenAPI / Protobuf backward compatibility via Z3 Liskov subtyping
+shipwright contract verify --base api-v1.proto --head api-v2.proto --json
+
+# Pillar 6 — Sign & verify a Proof-Carrying A2A v1.0 handoff across repositories
+shipwright mesh handoff --out handoff.json --json
+shipwright mesh verify-handoff --file handoff.json --json
+```
+
+## Live Control Plane Studio & Discovery
+
+- **Dashboard API:** `GET /api/frontier/v17` surfaces all 6 active engines and live `~/.shipwright/v17-telemetry.json` counters in **Control Plane Studio**.
+- **39-Stage Live Demo:** `shipwright demo` executes all 39 non-mocked proofs (`v5.0–v17.0`) with zero API keys.
+- **32 Governed MCP Tools:** `shipwright mcp-server --describe` exposes all 32 TAP-governed tools.

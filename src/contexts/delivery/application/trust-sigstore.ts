@@ -1,4 +1,4 @@
-/** Keyless Sigstore signing and verifying for `shipwright trust` (F2, ADR-0026, ADR-0043). */
+/** Keyless Sigstore signing and verifying for `shipwright trust` (F2, ADR-0026, ADR-0044). */
 import {
   canonicalJson,
   decodePayloadBase64,

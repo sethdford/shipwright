@@ -4,7 +4,7 @@
  * Builds an SBOM from the lockfile, runs real `binary-verifier-rs --audit`
  * (ELF64 PIE/RELRO/NX/W^X + Merkle root) and live `sandbox-rs --hermetic --self-test`
  * (Linux seccomp-bpf + RLIMIT_CORE=0), and seals the release receipt with
- * this machine's receipt key (ADR-0043). CVEs are checked only against an --advisories file.
+ * this machine's receipt key (ADR-0044). CVEs are checked only against an --advisories file.
  */
 import type { WorkspaceStore } from "../../../shared/kernel/ports";
 import { checkReceiptSeal, withSealCheck } from "../../../shared/kernel/receipt-seal";

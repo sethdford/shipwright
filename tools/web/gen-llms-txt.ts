@@ -34,7 +34,7 @@ function walkMdx(dir: string): string[] {
   for (const name of readdirSync(dir).sort()) {
     const full = join(dir, name);
     if (statSync(full).isDirectory()) out.push(...walkMdx(full));
-    else if (name.endsWith(".mdx") || name.endsWith(".md")) out.push(full);
+    else if (name !== "404.md" && (name.endsWith(".mdx") || name.endsWith(".md"))) out.push(full);
   }
   return out;
 }

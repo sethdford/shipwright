@@ -219,7 +219,7 @@ function verifySupplyWots(receipt: SignedSupplyChainReceipt, digest: string): re
   return errs;
 }
 
-/** Integrity only; the caller must also check the seal (ADR-0043). */
+/** Integrity only; the caller must also check the seal (ADR-0044). */
 export function verifySupplyChainReceipt(
   receipt: SignedSupplyChainReceipt,
 ): SupplyChainVerifyResult {

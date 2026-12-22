@@ -1449,5 +1449,50 @@
     "notes": "v16.0 Pack 6 (ADR-0041): AI/ML Model Ops Release Gate & WOTS-signed SOC 2 / ISO 27001 / HIPAA Compliance Evidence Bundle.",
     "script": "ts-native",
     "parity": null
+  },
+  {
+    "command": "protocol",
+    "aliases": [],
+    "context": "quality",
+    "status": "ts-native",
+    "notes": "v17.0 Pillar 1 (ADR-0042): Bounded Temporal & Distributed Protocol Prover (Z3 QF_LIA BMC + counterexample traces).",
+    "script": "ts-native",
+    "parity": null
+  },
+  {
+    "command": "zk",
+    "aliases": [],
+    "context": "governance",
+    "status": "ts-native",
+    "notes": "v17.0 Pillar 2 (ADR-0042): Zero-Knowledge Selective-Disclosure Audit Proofs (salted Merkle + Fiat-Shamir + WOTS-SHA256-w16).",
+    "script": "ts-native",
+    "parity": null
+  },
+  {
+    "command": "runtime",
+    "aliases": [],
+    "context": "orchestration",
+    "status": "ts-native",
+    "notes": "v17.0 Pillar 3 (ADR-0042): Continuous Runtime Attestation & Drift-to-Rollback Loop (Rust runtime-guard-rs + Z3 quorum + F10).",
+    "script": "ts-native",
+    "parity": null
+  },
+  {
+    "command": "contract",
+    "aliases": [],
+    "context": "quality",
+    "status": "ts-native",
+    "notes": "v17.0 Pillar 5 (ADR-0042): Formal API / Wire-Protocol & Liskov Behavioral Compatibility Prover (OpenAPI/JSON Schema/Protobuf -> Z3).",
+    "script": "ts-native",
+    "parity": null
+  },
+  {
+    "command": "mesh",
+    "aliases": [],
+    "context": "integrations",
+    "status": "ts-native",
+    "notes": "v17.0 Pillar 6 (ADR-0042): Federated Multi-Repo Proof Mesh & Proof-Carrying A2A v1.0 Handoffs.",
+    "script": "ts-native",
+    "parity": null
   }
 ]

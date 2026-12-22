@@ -1,7 +1,7 @@
 /**
  * Live Shipwright v8.0 Beyond-Frontier Pipeline Assurance & Artifact Writer (F2).
  * Wires PASAC 5-layer BAS, SWE-Verifier selective step leverage, SGVR clarity/milestones,
- * Socratic trace-derived rules, and the sealed proof receipt (ADR-0043) into the live PR / proof stage.
+ * Socratic trace-derived rules, and the sealed proof receipt (ADR-0044) into the live PR / proof stage.
  */
 import type { ReceiptKeyring } from "../../../shared/kernel/receipt-seal";
 import {

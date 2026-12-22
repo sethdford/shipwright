@@ -64,7 +64,7 @@ const V15_ENGINES: readonly V15ClosedLoopEngine[] = [
     command: "shipwright prove attest --json",
     status: "active",
     detail:
-      "Binds live Lean 4 theorems, Lean 4 -> Rust CIC export SHA-256, Z3 QF_BV + 28-step LRAT, ELF64 Merkle root, hermetic rlimit+seccomp-bpf proof, and native Rust TCB SHA-256 into one receipt sealed with this machine's key (ADR-0043).",
+      "Binds live Lean 4 theorems, Lean 4 -> Rust CIC export SHA-256, Z3 QF_BV + 28-step LRAT, ELF64 Merkle root, hermetic rlimit+seccomp-bpf proof, and native Rust TCB SHA-256 into one receipt sealed with this machine's key (ADR-0044).",
   },
 ];
 

@@ -1,7 +1,7 @@
 /**
  * Shipwright v15.0 Pillar 3 (ADR-0040): Pure F1 Machine-Level ProofReceipt builder and integrity
  * check. The WOTS-SHA256-w16 key is made for one receipt and travels inside it, so these functions
- * prove only that a receipt is intact. Who made it is the seal's job (ADR-0043).
+ * prove only that a receipt is intact. Who made it is the seal's job (ADR-0044).
  *
  * Cryptographically binds live Lean 4.37.1 proofs, live Lean 4 -> Rust CIC export digest,
  * Z3 QF_BV + 28-step LRAT proof, ELF64 Merkle root, hermetic Linux seccomp-bpf + rlimit

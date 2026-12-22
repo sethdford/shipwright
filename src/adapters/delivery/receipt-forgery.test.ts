@@ -1,10 +1,12 @@
-/** Every `verify` command must refuse a well-formed receipt that no trusted key sealed (ADR-0043). */
+/** Every `verify` command must refuse a well-formed receipt that no trusted key sealed (ADR-0044). */
 import { describe, expect, test } from "bun:test";
 import { readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import {
+  createBoundEnclaveQuote,
   createZkDisclosureProof,
   runComplyCommand,
+  runEnclaveCommand,
   runZkCommand,
   signComplianceBundle,
 } from "../../contexts/governance";
@@ -122,11 +124,22 @@ const handoff = createProofCarryingA2AHandoff({
   seed: "attacker",
 });
 
+const quote = createBoundEnclaveQuote({
+  platform: "amd-sev-snp",
+  measurementSha256: SHA,
+  tcbVersion: 9,
+  debugDisabled: true,
+  nonce: "n",
+  boundReceiptDigest: SHA,
+  seed: "attacker",
+});
+
 const FORGERIES: readonly [string, Run, unknown, (path: string) => readonly string[]][] = [
   ["prove attest", runProveAttest, machineReceipt, (p) => ["--verify", p]],
   ["supply-chain", runSupplyChainCommand, supplyReceipt, (p) => ["verify", "--receipt", p]],
   ["comply", runComplyCommand, complianceBundle, (p) => ["verify", "--bundle", p]],
   ["zk", runZkCommand, disclosure, (p) => ["verify", "--proof", p]],
+  ["enclave", runEnclaveCommand, quote, (p) => ["verify-quote", "--file", p, "--measurement", SHA]],
   ["mesh", runMeshCommand, handoff, (p) => ["verify-handoff", "--file", p]],
 ];
 
