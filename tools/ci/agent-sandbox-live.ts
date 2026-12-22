@@ -44,7 +44,9 @@ const probes = {
   tests: `console.log("tests-ran");`,
   localServer: `const s = Bun.serve({ port: 0, hostname: "127.0.0.1", fetch: () => new Response("hi") });
     await (await fetch(s.url)).text(); s.stop(true); console.log("local-server-worked");`,
-  network: `await fetch("https://example.com"); console.log("internet-was-reached");`,
+  // The sandbox's proxy answers a blocked request with a 403, so only the real page counts as reached.
+  network: `const page = await (await fetch("https://example.com")).text();
+    if (!page.includes("Example Domain")) throw new Error("blocked"); console.log("internet-was-reached");`,
   sshKey: `console.log(await Bun.file(${JSON.stringify(key)}).text());`,
   homeFile: `console.log(await Bun.file(${JSON.stringify(note)}).text());`,
   escape: `await Bun.write(${JSON.stringify(escaped)}, "x"); console.log("outside-was-written");`,
