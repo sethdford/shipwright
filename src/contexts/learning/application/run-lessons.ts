@@ -1,8 +1,9 @@
 /** Records what runs learn and offers it to later ones (ADR-0048). */
 import { classifyFailure } from "../domain/failure";
-import { type AttemptEnd, failedAttempts, renderLastAttempt } from "../domain/last-attempt";
+import { failedAttempts, renderLastAttempt } from "../domain/last-attempt";
 import { isControlRun } from "../domain/lesson-trial";
 import {
+  type AttemptEnd,
   foldLessons,
   type LessonQuery,
   type LessonRecord,

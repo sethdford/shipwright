@@ -20,10 +20,10 @@ import {
 } from "../domain/mem-trace";
 import { buildZeroDiffDiagnostic } from "../domain/probe-critic";
 import type { IterationSnapshot } from "../domain/progress";
+import type { OpenLoopFailure } from "../lesson-ports";
 import type { DailyBudgetStatus, LoopPorts } from "../loop-ports";
 import { runLoopExplorer } from "./explorer";
 import type { IterationResult, LoopIterationInput } from "./loop-iteration";
-import type { OpenLoopFailure } from "./loop-lessons";
 import { runProbeAndResumeCheck } from "./probe-resume";
 
 const MAX_PROBE_ROUNDS = 2;

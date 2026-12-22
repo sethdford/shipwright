@@ -2,17 +2,7 @@
  * What the last run on an issue ended with (ADR-0048). A new run starts from a clean checkout, so
  * without this it repeats the attempt that just failed.
  */
-import type { LessonRecord } from "./run-lessons";
-
-export interface AttemptEnd {
-  readonly issue: string;
-  readonly stage: string;
-  /** The end of the output that failed the run. */
-  readonly error: string;
-  /** What the last build said it changed to repair it, when there was one. */
-  readonly tried?: string;
-  readonly files?: readonly string[];
-}
+import type { AttemptEnd, LessonRecord } from "./run-lessons";
 
 /** The failures of the runs on `issue` since the last one that succeeded, oldest first. */
 export function failedAttempts(

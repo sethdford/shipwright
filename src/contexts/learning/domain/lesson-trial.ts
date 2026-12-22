@@ -3,7 +3,7 @@
  * the run is compared with the others (ADR-0048). The group depends only on the run's id, and a
  * run counts from the moment a lesson first matched, so both groups are alike until then.
  */
-import { fnv1a } from "./failure";
+import { fnv1a } from "./fingerprint";
 import type { LessonRecord } from "./run-lessons";
 
 export const CONTROL_ONE_IN = 5;
