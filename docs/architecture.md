@@ -7,7 +7,7 @@ the `sw` launcher and the bash helpers that have not been retired. An algebraic 
 
 Two directories sit outside the TypeScript runtime (ADR-0038, ADR-0039): `native/` holds four Rust
 programs with no external crates (`dual-kernel-rs`, `binary-verifier-rs`, `sandbox-rs`,
-`tcb-kernel-rs`), and `lean/ShipwrightKernel/` holds the Lean 4 proofs of the core invariants. The
+`tcb-kernel-rs`), and `lean/ShipwrightKernel/` holds the Lean 4 proofs of the safety rules in `src/shared/kernel/verified-core.ts`. The
 `prove` and `guard sandbox` commands build and run them from any folder; no pipeline stage
 depends on them. Full migration design:
 [the migration spec](superpowers/specs/2026-10-13-shipwright-ts-migration-design.md). Agent
@@ -263,6 +263,7 @@ sealed sandbox. Tooling: [`tools/port/`](../tools/port).
 - [0043 Shipwright v18.0 Unbounded k-Induction + Lean 4, Rust 255-bit Arithmetic ZK (zk-prover-rs), RFC 6962 + Hardware Enclave Quotes, Assume-Guarantee Compose, ddmin Chaos Synthesizer & Proof-Carrying Autopilot](adr/0043-v18-inductive-zk-enclave-autopilot.md)
 - [0044 Receipts are verified against a trusted key](adr/0044-trusted-receipt-seals.md)
 - [0045 A check that checked nothing does not pass](adr/0045-no-pass-without-evidence.md)
+- [0046 Proofs are about the code that runs](adr/0046-proofs-about-the-shipped-code.md)
 
 Generated reference: [`docs/reference/cli.md`](reference/cli.md) and
 [`docs/reference/dependency-graph.md`](reference/dependency-graph.md) (`bun run docs:gen`).

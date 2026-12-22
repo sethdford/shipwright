@@ -11,7 +11,7 @@ Shipwright is self-hosted, verification-first, and fails closed. Vendor-hosted a
 | Area | Shipwright | Vendor-hosted agents (category) |
 | --- | --- | --- |
 | **v7.0 Zero-Human-Code-Review & `<250`-LOC PCC Kernel (ADR-0031)** | End-to-end Proof-Carrying Change pipeline: Markdown-to-Z3 `unsat`-core spec compiler (`shipwright spec`), 100% `REQ-NNN` SatisFix traceability & anti-satisficing diff scanner (`shipwright satisfix`), spec-first Review-by-Exception (`shipwright exception`), differential Shadow-Twin replay (`shipwright shadow`), `246`-LOC zero-dependency 8-gate PCC merge kernel proved bypass-free by Z3 `PCC-001` (`shipwright pcc`), and progressive canary SLO rollback compiling breaches into permanent `@smt-invariant`s (`shipwright canary`). Source: `src/contexts/planning/domain/spec-compiler.ts`, `src/contexts/quality/domain/satisfix.ts`, `src/contexts/governance/domain/review-by-exception.ts`, `src/contexts/delivery/domain/shadow-replay.ts`, `src/contexts/quality/domain/pcc-kernel.ts`, `src/contexts/delivery/domain/progressive-canary.ts`. | Still rely on human line-by-line PR review; no Z3 spec contradiction prover, SatisFix traceability gate, `<250`-LOC PCC kernel, or shadow-twin replay. |
-| **Machine-Level Verification (v13 to v15, ADR-0038 to ADR-0040)** | Standalone commands: independent Rust proof checking (`shipwright prove dual-kernel`), 25 Lean 4 theorems (`prove lean`), bit-exact overflow proofs (`prove bitvec`), ELF64 binary audits (`prove binary`) and a `seccomp-bpf` sandbox for Linux (`guard sandbox`). They are not pipeline stages. Source: `native/`, `lean/`. | The vendor runs and secures its own sandbox, so you have less to set up. |
+| **Machine-Level Verification (v13 to v15, ADR-0038 to ADR-0040)** | Standalone commands: independent Rust proof checking (`shipwright prove dual-kernel`), 59 Lean 4 theorems, 34 of them about the shipped safety rules (`prove lean`), bit-exact overflow proofs (`prove bitvec`), ELF64 binary audits (`prove binary`) and a `seccomp-bpf` sandbox for Linux (`guard sandbox`). They are not pipeline stages. Source: `native/`, `lean/`. | The vendor runs and secures its own sandbox, so you have less to set up. |
 | **Hosting & Durability** | You run it. Embedded SQLite (`M1/M2`) or shared Postgres 16 (`M3`, with live Postgres dashboard reader & CI smoke job) with fenced `WorkQueue`, `RunJournal`, `Signals`, and `SideEffects` verified by a 100-seed / 4,200-op deterministic chaos simulator. Source: `src/adapters/durability/sqlite/`, `src/adapters/durability/postgres/`, `dashboard/services/postgres-durability-reader.ts`. | The vendor runs the agents on its infrastructure. **Stronger for vendor-hosted:** zero infrastructure setup. |
 | **v6.0 Formal Safeguards (ADR-0029 & ADR-0030)** | Pure TS AST + live Z3 spec synthesis with SpecGuard anti-vacuity & Spec-Lock, PatchGuard 10-CVE symbolic verifier, DecisionDiff silent-decision auditor, JADE-1 Claim DAG receipts, BFT-SpecGuard asymmetric deterministic veto, Kill-First BOED verification ladder, BH-FDR + automatic spec-gaming slashing, PatchGuard `μ > λ` queue stability, loopback HTTP chaos twins, Dim-Factory 30s briefs, and grounded 4-agent SAGE self-play. Source: `src/contexts/quality/domain/patch-guard.ts`, `src/contexts/delivery/domain/decision-diff.ts`, `src/contexts/governance/domain/bft-specguard.ts`, `src/contexts/learning/domain/fdr-calibration.ts`. | No live Z3 anti-vacuity/10-CVE symbolic verification, BFT deterministic veto, Claim DAG blast radius, or BH-FDR evolution gating. |
 | **Cryptographic Attestations & MicroVMs** | Every PR can carry a SLSA/in-toto v1 `ProofReceipt` signed with Ed25519 or keyless Sigstore/Fulcio OIDC + Rekor DSSE bundles, evaluated by a 3-tier auto-merge policy (`shipwright trust`) and runnable inside Firecracker, gVisor, or Kata MicroVM sandboxes. Source: `src/contexts/delivery/domain/proof-attestation.ts`, `src/adapters/delivery/sigstore-bundle.ts`, `src/adapters/agent/microvm-sandbox.ts`. | Rarely exposed as verifiable cryptographic build provenance. |
@@ -1463,18 +1463,39 @@ URL: https://sethdford.github.io/shipwright/guides/formal-verification/
 
 Shipwright verifies critical code, merge gates, and security fixes mathematically — not just with example-based unit tests. Every check runs live against **Z3** (`z3 -smt2 -in`) and optionally **Anthropic Rattle/AnTT**, returning exit `0` only on `unsat` proof and exit `2` with concrete counterexample witnesses on failure.
 
+## What is proved about Shipwright itself
+
+The rules that decide whether something may happen live in one small file, `src/shared/kernel/verified-core.ts`, and production calls them from there. Lean 4 and Z3 get their definitions by translating that file, so a bug in a rule breaks its proof.
+
+| Rule | What is proved, for every input and any order of events |
+| --- | --- |
+| **Job leases** | Once another worker has claimed a job, the previous one can never write to it again, whatever the clocks say. A live lease can't be taken. Finished work stays finished. |
+| **Daily budget** | Runs that cost no more than their estimate never take spend past the cap. A spent budget, or an incomplete ledger, admits nothing. |
+| **Merging without a person** | Needs all 8 gates. One counterexample, a missing proof or a known vulnerability stops it. |
+| **Auto-merge** | Needs passing tests, an approved review, a clean audit, a receipt, no high-risk file, and at most 150 lines in 6 files. |
+| **Agent monitor** | After an edit, "complete" is refused until tests pass. After reading untrusted text, an unfenced external write is refused for good. |
+| **Data flow** | Data that is trusted less than a destination requires never gets there. |
+
+CI also makes 167 small wrong versions of these rules and checks that every one breaks a theorem.
+
+**Not proved:** the code around the rules, the databases, whether your tests are any good, and what the model writes. Those are tested, sandboxed or reviewed. See [ADR-0046](https://github.com/sethdford/shipwright/blob/main/docs/adr/0046-proofs-about-the-shipped-code.md).
+
+```bash
+shipwright prove lean --json     # needs Lean 4
+```
+
 ## 1. Built-In Factory Invariants (`shipwright prove --preset all`)
 
-Six core safety invariants ship as executable SMT-LIB2 theorems proved live with Z3:
+Z3 answers six questions about the same shipped rules:
 
-| ID | Preset | What Z3 Proves (`unsat` across all inputs) |
+| ID | Preset | What Z3 proves (`unsat` for all inputs) |
 | --- | --- | --- |
-| `FENCE-001` | `durability-fencing` | No stale worker epoch (`< active_epoch`) can pass the fence check while a newer lease is live. |
-| `BUDGET-001` | `budget-cap` | Fail-closed budget admission guarantees post-run spend never exceeds the daily cap. |
-| `TRUST-001` | `trust-tier` | Any PR with high-risk paths, failed tests, mutation `< 80%`, or `> 150` lines can never auto-merge. |
-| `BREAKER-001` | `breaker-monotonicity` | Once daily spend trips the circuit breaker, non-negative spend can never silently untrip it. |
-| `F10-001` | `f10-idempotency` | Fenced `SideEffects` guarded by idempotency-key dedup execute at most once (`recorded + executed <= 1`). |
-| `PCC-001` | `pcc-kernel` | The `< 250`-LOC Proof-Carrying Change merge kernel can never emit `ALLOW_ZERO_HUMAN_MERGE` if any of its 8 proof gates fails. |
+| `FENCE-001` | `durability-fencing` | A worker with an older epoch never passes the lease check. |
+| `BUDGET-001` | `budget-cap` | An admitted run that costs at most its estimate stays within the cap. |
+| `TRUST-001` | `trust-tier` | A change with high-risk files, failed or missing evidence, or more than 150 lines never auto-merges. |
+| `BREAKER-001` | `breaker-monotonicity` | Once the budget is spent, more spending never reopens it that day. |
+| `F10-001` | `f10-idempotency` | After a takeover, the previous holder can't start or finish a side effect. |
+| `PCC-001` | `pcc-kernel` | The merge kernel never allows a merge without a person when a gate fails or a counterexample exists. |
 
 ```bash
 shipwright prove --preset all --json
@@ -3399,7 +3420,7 @@ Design: [ADR-0039](https://github.com/sethdford/shipwright/blob/main/docs/adr/00
 
 | Command | What it checks | Needs |
 | --- | --- | --- |
-| `shipwright prove lean` | 25 Lean 4 theorems about the trusted kernel, with no `sorry` and no custom axioms | Lean 4 |
+| `shipwright prove lean` | 59 Lean 4 theorems, 34 of them about the safety rules that production calls, with no `sorry` and no custom axioms | Lean 4 |
 | `shipwright prove bitvec` | Overflow, truncation and shift bugs in 32- and 64-bit arithmetic | Z3 |
 | `shipwright prove binary` | A compiled ELF64 binary: PIE, RELRO, no executable stack, no forbidden imports or raw system calls | Rust |
 | `shipwright prove tcb` | The Rust kernel, after a binary audit and inside the sandbox | Rust, Linux x86-64 |
@@ -3484,7 +3505,7 @@ Shipwright **v14.0 (`ADR-0039`)** and **v15.0 (`ADR-0040`)** drop formal verific
 <Aside type="caution" title="Before you rely on this">
 - These are commands you run yourself. The pipeline does not run them on your change.
 - They need Rust, Lean 4 and Z3, on Linux. If one is missing, the check fails. Since v15.0.1 they work from any folder.
-- The Lean theorems are about models of the core rules. Nothing yet links them to the TypeScript that runs.
+- 34 of the 59 Lean theorems are about the safety rules that production calls. They cover those rules only, not the rest of the TypeScript. The other 25 are about models written by hand.
 - `prove attest --verify` accepts a receipt only if a key you trust sealed it: this machine's own, or a public key you put in `~/.shipwright/trusted-keys/`. Receipts made before v17 have no seal and no longer verify.
 - With Rust 1.97, `prove tcb` can fail its binary audit, and `prove attest` and `shipwright demo` then fail too.
 </Aside>
@@ -3493,8 +3514,8 @@ Shipwright **v14.0 (`ADR-0039`)** and **v15.0 (`ADR-0040`)** drop formal verific
 
 | Layer | ADR / Release | Command / Surface | What It Proves & Enforces |
 | --- | --- | --- | --- |
-| **Lean 4.37.1 → Rust CIC Bridge** | `ADR-0040` (v15) | `shipwright prove dual-kernel --lean4-bridge` | Compiles `lean/ShipwrightKernel/CicExportable.lean` under real `lean --trust=0`, exports its compiled `Lean.Environment` AST via `ExportCic.lean` (`lean4export` v3.0), and independently re-typechecks all 9 decls / 8 theorems in zero-crate `native/dual-kernel-rs --cic-check`. |
-| **Lean 4 Machine-Checked TCB** | `ADR-0039` (v14) | `shipwright prove lean` | Proves `25/25` zero-`sorry`, zero-custom-axiom theorems across `FenceToken`, `IfcLattice`, `DroTailCvar`, and `LratSoundness` under `lean --trust=0` with `#eval`/`unsafe`/`extern` input guards. |
+| **Lean 4.37.1 → Rust CIC Bridge** | `ADR-0040` (v15) | `shipwright prove dual-kernel --lean4-bridge` | Compiles `lean/ShipwrightKernel/CicExportable.lean` under real `lean --trust=0`, exports its compiled `Lean.Environment` AST via `ExportCic.lean` (`lean4export` v3.0), and independently re-checks all 9 declarations. They are test terms for the checker, not safety properties. Runs in zero-crate `native/dual-kernel-rs --cic-check`. |
+| **Lean 4 Machine-Checked TCB** | `ADR-0039` (v14) | `shipwright prove lean` | Proves 59 theorems with no `sorry` and no custom axioms: 34 about the shipped rules in `src/shared/kernel/verified-core.ts` (`CoreTheorems`, ADR-0046), and 25 about the models `FenceToken`, `IfcLattice`, `DroTailCvar`, and `LratSoundness` under `lean --trust=0` with `#eval`/`unsafe`/`extern` input guards. |
 | **Bit-Exact `QF_BV` & 28-Step LRAT** | `ADR-0039` (v14) | `shipwright prove bitvec` | Live Z3 `QF_BV` proofs for `u32`/`i32`/`u64` overflow, underflow, truncation, and shift-width UB paired with an independently checked 27-bit (56-clause, 28-step) bit-blasted RUP LRAT certificate. |
 | **ELF64 & Hardware Intel CET** | `ADR-0039`/`0040` | `shipwright prove binary --require-cet` | Program-Header-authoritative ELF64 parser (`native/binary-verifier-rs`) enforcing PIE, Full RELRO, NX stack, strict W^X, zero `RPATH`/`RUNPATH`, 19 forbidden imports, trap opcode scan, hardware Intel CET (`PT_GNU_PROPERTY` `IBT`/`SHSTK`, `endbr64` count, ROP density), and deterministic SHA-256 Merkle root. |
 | **Hermetic `seccomp-bpf` Sandbox** | `ADR-0039`/`0040` | `shipwright guard sandbox --hermetic` | Applies POSIX `setrlimit` (`RLIMIT_CORE=0`, `NOFILE<=1024`, `FSIZE<=256MiB`) + unprivileged `unshare(CLONE_NEWUSER\|CLONE_NEWNET)` before locking `PR_SET_NO_NEW_PRIVS` + 46-instruction `seccomp-bpf` proved leak-free across 2^96 inputs by Z3 `QF_BV`. |

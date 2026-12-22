@@ -64,7 +64,11 @@ export function emitLeanCore(source: string): string {
 }
 
 export function emitSmtCore(source: string): string {
-  const entries = parseVerifiedCore(source).map((fn) => `  ${fn.name}:\n    "${smtDef(fn)}",`);
+  // Same line breaks as Biome, so that formatting never makes the file look stale.
+  const entries = parseVerifiedCore(source).map((fn) => {
+    const [key, value] = [`  ${fn.name}:`, `"${smtDef(fn)}",`];
+    return key.length + 1 + value.length <= 100 ? `${key} ${value}` : `${key}\n    ${value}`;
+  });
   return [
     `/** ${NOTICE} */`,
     "export const VERIFIED_CORE_SMT = {",

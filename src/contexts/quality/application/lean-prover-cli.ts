@@ -94,21 +94,20 @@ async function staleCore(ws: WorkspaceStore, root: string): Promise<string | nul
   }
 }
 
-async function compileAndVerifyKernel(
+interface KernelResult {
+  readonly audit: LeanAuditReport;
+  readonly failedModule?: string;
+}
+
+async function compileModules(
   leanBin: string,
   ws: WorkspaceStore,
-): Promise<{ readonly audit: LeanAuditReport; readonly failedModule?: string }> {
-  const oleanBase = await resolveOleanDir(ws);
-  if (!oleanBase)
-    return { audit: auditLeanAxiomOutput("", 1, "Failed to allocate private olean dir") };
-  const root = ws.packageRoot ?? ws.cwd;
-  const stale = await staleCore(ws, root);
-  if (stale) return { audit: auditLeanAxiomOutput("", 1, stale) };
-  const modDir = `${oleanBase}/ShipwrightKernel`;
-  await ws.run(["mkdir", "-p", modDir], { timeoutMs: 5_000 });
+  root: string,
+  oleanBase: string,
+): Promise<KernelResult | null> {
   for (const mod of KERNEL_MODULES) {
     const src = `${root}/lean/ShipwrightKernel/${mod}.lean`;
-    const out = `${modDir}/${mod}.olean`;
+    const out = `${oleanBase}/ShipwrightKernel/${mod}.olean`;
     const compile = await ws.run(["env", `LEAN_PATH=${oleanBase}`, leanBin, "-o", out, src], {
       cwd: root,
       timeoutMs: 45_000,
@@ -127,6 +126,20 @@ async function compileAndVerifyKernel(
       };
     }
   }
+  return null;
+}
+
+async function compileAndVerifyKernel(leanBin: string, ws: WorkspaceStore): Promise<KernelResult> {
+  const oleanBase = await resolveOleanDir(ws);
+  if (!oleanBase)
+    return { audit: auditLeanAxiomOutput("", 1, "Failed to allocate private olean dir") };
+  const root = ws.packageRoot ?? ws.cwd;
+  const stale = await staleCore(ws, root);
+  if (stale) return { audit: auditLeanAxiomOutput("", 1, stale) };
+  const modDir = `${oleanBase}/ShipwrightKernel`;
+  await ws.run(["mkdir", "-p", modDir], { timeoutMs: 5_000 });
+  const failed = await compileModules(leanBin, ws, root, oleanBase);
+  if (failed) return failed;
   const verify = await ws.run(
     [
       "env",

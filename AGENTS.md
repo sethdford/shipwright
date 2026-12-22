@@ -39,6 +39,12 @@ Bash and `dashboard/server.ts` debt is ratcheted (`tools/arch/findings-baseline.
 finding; after removing some, run `bun tools/arch/ast-scan.ts --write-baseline`. Never suppress a rule
 in place.
 
+## Verified core
+
+Safety decisions (lease, budget, merge, monitor, data flow) live in `src/shared/kernel/verified-core.ts`
+(ADR-0046). After changing it run `bun run proofs:gen`, then `bun run proofs:mutants` (needs `lean`). Fix the
+code or prove the new promise in `lean/ShipwrightKernel/CoreTheorems.lean`; never edit the generated files.
+
 ## Deployment modes and state
 
 One codebase, three modes; the mode is configuration: M1 local (embedded SQLite), M2 server
