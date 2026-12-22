@@ -125,4 +125,4 @@ echo -e "${GREEN}✓${RESET} ${BOLD}All prerequisites met${RESET}"
 echo ""
 
 # ─── Delegate to shipwright init ─────────────────────────────────────────────
-exec "$SCRIPT_DIR/scripts/sw-init.sh" "$@"
+exec "$SCRIPT_DIR/scripts/sw" init "$@"

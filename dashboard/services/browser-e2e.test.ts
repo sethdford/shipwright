@@ -283,7 +283,7 @@ describe("Real Headless Chromium Playwright E2E (Dashboard + Website)", () => {
     await ctx.close();
   }, 30000);
 
-  it("renders the Website landing page, 15-stage pipeline SVG, and Docs with zero CDN requests and zero errors", async () => {
+  it("renders the Website landing page, 16-stage pipeline SVG, and Docs with zero CDN requests and zero errors", async () => {
     if (!browser) return;
     const ctx = await browser.newContext({ viewport: { width: 1440, height: 900 } });
     const page = await ctx.newPage();
@@ -309,7 +309,7 @@ describe("Real Headless Chromium Playwright E2E (Dashboard + Website)", () => {
     await page.goto(siteUrl, { waitUntil: "networkidle" });
     expect(await page.locator("h1").first().textContent()).toBeTruthy();
     const stageCircles = await page.locator("circle.pipeline-node-circle").count();
-    expect(stageCircles).toBeGreaterThanOrEqual(15);
+    expect(stageCircles).toBeGreaterThanOrEqual(16);
 
     if (hasBuiltDist) {
       await page.goto(`${siteUrl}quick-start/`, { waitUntil: "networkidle" });
@@ -321,7 +321,8 @@ describe("Real Headless Chromium Playwright E2E (Dashboard + Website)", () => {
       const llmsRes = await fetch(`${siteUrl}llms.txt`);
       expect(llmsRes.status).toBe(200);
       const llmsText = await llmsRes.text();
-      expect(llmsText).toContain("v15.0 Machine-Verified TCB");
+      expect(llmsText).toContain("Verified Autonomy (v5 to v15)");
+      expect(llmsText).toContain("/guides/v10-v15-verified-autonomy/");
       expect(llmsText).toContain("/guides/v14-v15-machine-verified-tcb/");
       expect(llmsText).toContain("/guides/v7-zero-human-review/");
       expect(llmsText).toContain("/guides/formal-verification/");

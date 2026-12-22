@@ -157,27 +157,11 @@ The `shipwright doctor` command includes a "REMOTE MACHINES" health check sectio
 
 Shipwright includes frontier AI capabilities that run as optional plugins. Intelligence defaults to **auto** (enabled when Claude CLI is available); configure via the `intelligence` section in `.claude/daemon-config.json`.
 
-### Adversarial Code Review
+### Independent Review
 
-After the primary agent writes code, a second adversarial agent attempts to find bugs, security vulnerabilities, race conditions, and edge cases. The agents iterate — the primary agent fixes findings, the adversary re-reviews — converging until no critical issues remain or the maximum round count (default: 3) is reached.
+The pipeline's `review` stage uses a reviewer that did not write the code, with an optional security pass on sensitive changes. A review with no clear verdict fails the stage. `compound_quality` then audits the diff for integrity problems such as weakened tests. See [How a Change Earns Its PR](/shipwright/guides/verification/).
 
-Adversarial review integrates as an optional pipeline stage after `review`, before `compound_quality`. Enable with `intelligence.adversarial_enabled` in daemon-config.json.
-
-```bash
-# Manual adversarial review
-shipwright adversarial review "$(git diff HEAD~1)" "context about the change"
-```
-
-### Developer Simulation
-
-Before PR submission, Shipwright simulates an internal code review with multiple reviewer personas — security, performance, and maintainability reviewers each raise objections specific to their domain. The implementation agent addresses objections before the PR is created, reducing real PR review cycles.
-
-Enable with `intelligence.simulation_enabled` in daemon-config.json.
-
-```bash
-# Manual developer simulation
-shipwright simulation review "$(git diff main)"
-```
+The older adversarial review and developer simulation modules were retired with the bash pipeline. Their `adversarial_enabled` and `simulation_enabled` flags no longer do anything.
 
 ### Architecture Enforcer
 

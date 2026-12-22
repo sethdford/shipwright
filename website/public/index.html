@@ -16,7 +16,7 @@
     />
     <meta
       property="og:description"
-      content="Orchestrate fully autonomous Claude Code agent teams. From GitHub issue to deployed PR — zero human intervention."
+      content="Orchestrate fully autonomous Claude Code agent teams. From a GitHub issue to a tested, reviewed pull request."
     />
     <meta property="og:type" content="website" />
     <meta property="og:url" content="https://sethdford.github.io/shipwright/" />
@@ -1825,7 +1825,7 @@
 
       <div class="hero-badge">
         <span class="dot"></span>
-        Shipwright v15.0 · Lean 4 ↔ Rust CIC · Intel CET &amp; Hermetic seccomp-bpf · WOTS-PQ Receipts
+        Shipwright v15.0.1 · 127 commands · Z3, Rust and Lean 4 verification
       </div>
 
       <h1 class="hero-title">
@@ -1834,9 +1834,9 @@
       </h1>
 
       <p class="hero-sub">
-        The closed-loop machine-verified autonomous software factory — 100% Zero-Bash TypeScript
-        paired with Lean 4.37.1 proofs, 4 zero-crate Rust TCB binaries, Intel CET/ELF64 auditing,
-        hermetic <code>seccomp-bpf</code> sandboxing, and offline-verifiable WOTS-SHA256-w16 receipts.
+        Label a GitHub issue. Shipwright plans, builds, tests and reviews the change with
+        coding agents in isolated clones, then opens a pull request with a record of
+        what was checked.
       </p>
 
       <div class="hero-actions">
@@ -1850,9 +1850,9 @@
           <svg class="icon icon-sm"><use href="icons.svg#icon-arrow-up-right" /></svg>
           Read Docs
         </a>
-        <a href="guides/v14-v15-machine-verified-tcb/" class="btn-secondary">
+        <a href="guides/v10-v15-verified-autonomy/" class="btn-secondary">
           <svg class="icon icon-sm"><use href="icons.svg#icon-play" /></svg>
-          v15.0 Machine-Verified TCB
+          What's New in v15
         </a>
       </div>
 
@@ -1860,12 +1860,12 @@
         <div
           class="install-cmd"
           onclick="
-            navigator.clipboard.writeText('bun add -g shipwright-cli');
+            navigator.clipboard.writeText('bun add -g github:sethdford/shipwright#v15.0.1');
             this.querySelector('.copy-label').textContent = 'Copied!';
           "
         >
           <span class="prompt">$</span>
-          <span class="cmd">bun add -g shipwright-cli</span>
+          <span class="cmd">bun add -g github:sethdford/shipwright#v15.0.1</span>
           <span class="copy-label">Copy</span>
         </div>
       </div>
@@ -1888,12 +1888,12 @@
           <div class="stat-label">Team Templates</div>
         </div>
         <div class="stat-item">
-          <div class="stat-value" data-stat="15">0</div>
+          <div class="stat-value" data-stat="16">0</div>
           <div class="stat-label">Pipeline Stages</div>
         </div>
         <div class="stat-item">
-          <div class="stat-value" data-stat="7">0</div>
-          <div class="stat-label">Intelligence Modules</div>
+          <div class="stat-value" data-stat="28">0</div>
+          <div class="stat-label">Live Demo Checks</div>
         </div>
         <div class="stat-item">
           <div class="stat-value stat-inf">&#8734;</div>
@@ -1940,7 +1940,7 @@
               <span class="layer-role">Orchestration &amp; Delivery</span>
             </div>
             <div class="layer-chips">
-              <span class="layer-chip">15-stage pipelines</span>
+              <span class="layer-chip">16-stage pipelines</span>
               <span class="layer-chip">Autonomous daemon</span>
               <span class="layer-chip">Fleet operations</span>
               <span class="layer-chip">Persistent memory</span>
@@ -1975,7 +1975,7 @@
         <div class="gs-reveal">
           <div class="section-label">The Voyage</div>
           <h2 class="section-title">
-            From issue to production.<br />Fully autonomous.
+            From issue to pull request.<br />Checked at every step.
           </h2>
           <p class="section-desc">
             Every deployment follows a charted course. Shipwright orchestrates
@@ -1990,11 +1990,10 @@
               <svg class="icon"><use href="icons.svg#icon-chart-course" /></svg>
             </div>
             <div class="nautical">Chart the Course</div>
-            <h3>Formal Spec &amp; Z3 Proving</h3>
+            <h3>Plan the Work</h3>
             <p>
-              Compiles intent or GitHub issues into atomic <code>REQ-NNN</code>
-              specs and proves zero numeric contradictions via live Z3
-              <code>unsat</code>-core checking before spending a single build token.
+              Reads the issue, blocks prompt injection, and writes
+              a plan and a design before any code.
             </p>
           </div>
           <div class="voyage-step gs-reveal">
@@ -2005,11 +2004,10 @@
               </svg>
             </div>
             <div class="nautical">Assemble the Crew</div>
-            <h3>Isolated Agent Teams</h3>
+            <h3>Isolated Agents</h3>
             <p>
-              Specialized agents build inside disposable clones with zero GitHub
-              tokens (F9), RefineAct runtime action guards, and hard
-              model-family decorrelation.
+              Agents build in disposable clones with no GitHub token. Only a judged
+              patch gets back into your checkout.
             </p>
           </div>
           <div class="voyage-step gs-reveal">
@@ -2018,11 +2016,10 @@
               <svg class="icon"><use href="icons.svg#icon-set-sail" /></svg>
             </div>
             <div class="nautical">Set Sail</div>
-            <h3>Build &amp; SatisFix 100%</h3>
+            <h3>Build and Test</h3>
             <p>
-              Compound quality loops run lint, typecheck, diff-scoped mutation,
-              and SatisFix traceability — blocking any silently dropped
-              requirement or skipped test.
+              Runs a build and test loop. When a check fails, the agent gets the
+              output and tries again, up to the limit you set.
             </p>
           </div>
           <div class="voyage-step gs-reveal">
@@ -2031,11 +2028,10 @@
               <svg class="icon"><use href="icons.svg#icon-navigate" /></svg>
             </div>
             <div class="nautical">Navigate the Waters</div>
-            <h3>Z3 6/6, 10-CVE &amp; Shadow Twin</h3>
+            <h3>Independent Review</h3>
             <p>
-              Proves 6/6 built-in safety theorems (incl. <code>PCC-001</code>),
-              blocks PatchGuard 10-CVE exploits, and replays production-like
-              shadow traffic to prove 100% behavioral equivalence.
+              A reviewer that did not write the code checks the diff, and an audit
+              looks for weakened tests. No clear verdict means the stage fails.
             </p>
           </div>
           <div class="voyage-step gs-reveal">
@@ -2044,11 +2040,10 @@
               <svg class="icon"><use href="icons.svg#icon-make-port" /></svg>
             </div>
             <div class="nautical">Make Port</div>
-            <h3>&lt;250-LOC PCC Merge</h3>
+            <h3>Pull Request with Proof</h3>
             <p>
-              A zero-dependency 246-LOC PCC kernel verifies all 8 independent
-              proof gates and Review-by-Exception policy — auto-merging pure
-              implementation PRs with signed SLSA receipts.
+              Writes a receipt of what was checked. An assurance gate can
+              still block the PR, and <code>--skip-gates</code> does not bypass it.
             </p>
           </div>
           <div class="voyage-step gs-reveal">
@@ -2059,11 +2054,10 @@
               </svg>
             </div>
             <div class="nautical">Watch the Horizon</div>
-            <h3>Progressive Canary &amp; Auto-Invariant</h3>
+            <h3>Follow Through</h3>
             <p>
-              Advances verified changes 1% → 10% → 50% → 100%. Any SLO breach
-              triggers instant rollback and compiles a permanent
-              <code>@smt-invariant</code> + regression holdout.
+              Fixes failing CI and answers review comments. Merge, deploy and
+              monitoring are optional stages you turn on.
             </p>
           </div>
         </div>
@@ -2265,9 +2259,9 @@
             </div>
             <h3>Intelligence Layer</h3>
             <p>
-              7 AI modules that make the pipeline smarter over time: semantic
-              triage, predictive risk scoring, adversarial review, adaptive
-              thresholds, convergence detection, and model routing.
+              AI modules that help the pipeline improve over time: semantic
+              triage, predictive risk scoring, architecture checks and model
+              routing.
             </p>
             <span class="feature-tag">shipwright intelligence</span>
           </div>
@@ -2306,11 +2300,11 @@
     <section id="demo" class="terminal-section">
       <div class="container">
         <div class="gs-reveal">
-          <div class="section-label">See It In Action</div>
-          <h2 class="section-title">One command.<br />Full autonomy.</h2>
+          <div class="section-label">Try It Yourself</div>
+          <h2 class="section-title">One command.<br />No API key.</h2>
           <p class="section-desc">
-            Watch a pipeline come to life — from issue intake to PR creation,
-            with agent teams building in parallel.
+            A summary of what <code>shipwright demo</code> checks. It runs on your
+            own machine: 22 checks need only Z3, and six more need Rust, Lean 4 and Linux.
           </p>
         </div>
 
@@ -2319,7 +2313,7 @@
             <div class="terminal-dot red"></div>
             <div class="terminal-dot yellow"></div>
             <div class="terminal-dot green"></div>
-            <span class="terminal-title">shipwright — pipeline</span>
+            <span class="terminal-title">shipwright — demo</span>
           </div>
           <div class="terminal-body" id="terminal">
             <!-- Lines injected by GSAP timeline -->
@@ -2344,17 +2338,17 @@
 
         <div class="scale-grid gs-reveal">
           <div class="scale-card">
-            <div class="scale-number" data-count="15">0</div>
+            <div class="scale-number" data-count="16">0</div>
             <div class="scale-unit">Pipeline Stages</div>
             <div class="scale-detail">
               Intake to monitoring, every step automated
             </div>
           </div>
           <div class="scale-card">
-            <div class="scale-number" data-count="119">0</div>
+            <div class="scale-number" data-count="127">0</div>
             <div class="scale-unit">TypeScript CLI Commands</div>
             <div class="scale-detail">
-              100% strict TypeScript on Bun across 11 Clean DDD bounded contexts
+              Every command runs in strict TypeScript on Bun
             </div>
           </div>
           <div class="scale-card">
@@ -2569,9 +2563,8 @@
             </div>
             <h3>25 Templates, 9 Pipelines</h3>
             <p>
-              Pre-configured agent teams for every phase of the SDLC. 7
-              intelligence modules, GitHub API integration, cost intelligence
-              built in.
+              Pre-configured agent teams for every phase of the SDLC, with
+              GitHub integration and cost tracking built in.
             </p>
             <a href="quick-start/" class="os-link">
               Read the docs
@@ -2610,20 +2603,11 @@
             <div
               class="install-option"
               onclick="
-                navigator.clipboard.writeText('bun add -g @sethdford/shipwright-cli')
+                navigator.clipboard.writeText('bun add -g github:sethdford/shipwright#v15.0.1')
               "
             >
               <span class="install-method">bun</span>
-              <span class="install-code">bun add -g @sethdford/shipwright-cli</span>
-            </div>
-            <div
-              class="install-option"
-              onclick="
-                navigator.clipboard.writeText('brew install sethdford/shipwright/shipwright')
-              "
-            >
-              <span class="install-method">brew</span>
-              <span class="install-code">brew install sethdford/shipwright/shipwright</span>
+              <span class="install-code">bun add -g github:sethdford/shipwright#v15.0.1</span>
             </div>
             <div
               class="install-option"
@@ -2650,7 +2634,7 @@
             <a href="quick-start/">Documentation</a>
           </li>
           <li>
-            <a href="guides/v14-v15-machine-verified-tcb/">v15.0 Machine-Verified TCB</a>
+            <a href="guides/v10-v15-verified-autonomy/">What's New in v15</a>
           </li>
           <li>
             <a href="guides/dashboard/">Dashboard</a>
@@ -2879,6 +2863,7 @@
           { name: "compound_quality", icon: "#icon-compound-quality", status: "active" },
           { name: "audit", icon: "#icon-security-audit", status: "pending" },
           { name: "pr", icon: "#icon-pr", status: "pending" },
+          { name: "steward", icon: "#icon-navigate", status: "pending" },
           { name: "merge", icon: "#icon-merge", status: "pending" },
           { name: "deploy", icon: "#icon-deploy", status: "pending" },
           { name: "validate", icon: "#icon-validate", status: "pending" },
@@ -2952,21 +2937,18 @@
         const terminal = document.getElementById("terminal");
         if (!terminal) return;
         const lines = [
-          { html: '<span class="t-prompt">$</span> <span class="t-cmd">shipwright pipeline start</span> <span class="t-flag">--issue 42</span> <span class="t-flag">--pipeline</span> <span class="t-string">autonomous</span>' },
+          { html: '<span class="t-prompt">$</span> <span class="t-cmd">shipwright demo</span>' },
           { html: "" },
-          { html: '<span class="t-box">\u256d\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u256e</span>' },
-          { html: '<span class="t-box">│</span>  <span class="t-info">Shipwright Agent Factory (v15.0)</span>        <span class="t-box">│</span>' },
-          { html: '<span class="t-box">\u2570\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u256f</span>' },
+          { html: '<span class="t-dim">[z3]</span>          <span class="t-success">\u2713</span> Z3 formal prover \u2022 <span class="t-info">proved 6/6</span>' },
+          { html: '<span class="t-dim">[cve]</span>         <span class="t-success">\u2713</span> CVE-2007-4559 path traversal \u2022 <span class="t-info">blocked</span>' },
+          { html: '<span class="t-dim">[guard]</span>       <span class="t-success">\u2713</span> Delete a CI workflow \u2022 <span class="t-info">denied</span>' },
+          { html: '<span class="t-dim">[spec-z3]</span>     <span class="t-success">\u2713</span> Contradictory spec \u2022 <span class="t-info">REQ-001 conflicts with REQ-002</span>' },
+          { html: '<span class="t-dim">[satisfix]</span>    <span class="t-success">\u2713</span> Requirement traceability \u2022 <span class="t-info">100%</span>' },
+          { html: '<span class="t-dim">[pcc]</span>         <span class="t-success">\u2713</span> Merge kernel \u2022 <span class="t-info">8/8 gates</span>' },
+          { html: '<span class="t-dim">[canary]</span>      <span class="t-success">\u2713</span> SLO breach \u2022 <span class="t-info">rolled back</span>' },
+          { html: '<span class="t-dim">[v9-fuzz]</span>     <span class="t-success">\u2713</span> Fuzzer \u2022 <span class="t-info">crash found and minimized</span>' },
           { html: "" },
-          { html: '<span class="t-dim">[spec]</span>     <span class="t-success">\u2713</span> 5 REQ-NNN atoms compiled \u2022 Z3 satisfiable (0 contradictions)' },
-          { html: '<span class="t-dim">[build]</span>    <span class="t-success">\u2713</span> RefineAct guard: CLEAN \u2022 Review-by-Exception: <span class="t-info">zero_human_review</span>' },
-          { html: '<span class="t-dim">[prove]</span>    <span class="t-success">\u2713</span> Z3 6/6 (incl. PCC-001) + PatchGuard 10-CVE: <span class="t-success">unsat (0 bypasses)</span>' },
-          { html: '<span class="t-dim">[satisfix]</span> <span class="t-success">\u2713</span> 5/5 REQ-NNN bound (100%) \u2022 0 satisficing shortcuts' },
-          { html: '<span class="t-dim">[shadow]</span>   <span class="t-success">\u2713</span> Shadow-Twin replay: 100% equivalence (0 unexpected drifts)' },
-          { html: '<span class="t-dim">[pcc]</span>      <span class="t-success">\u2713</span> &lt;250-LOC PCC Kernel: 8/8 gates \u2192 <span class="t-success">[ALLOW_ZERO_HUMAN_MERGE]</span>' },
-          { html: '<span class="t-dim">[canary]</span>   <span class="t-success">\u2713</span> Progressive rollout: 1% \u2192 10% \u2192 50% \u2192 100% (SLOs green)' },
-          { html: "" },
-          { html: '<span class="t-success">&#9875; Proof-Carrying PR merged in 3m 42s</span> <span class="t-dim">\u2022 Human code review: 0 min \u2022 Yield: 100%</span>' },
+          { html: '<span class="t-dim">\u2026 28 checks in total</span>' },
         ];
 
         lines.forEach((l) => {
