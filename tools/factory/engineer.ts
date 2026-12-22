@@ -109,14 +109,17 @@ function acceptance(f: Feature): string {
 const plan = (f: Feature) =>
   `# Plan\n\n## Task Checklist\n- [ ] Add ${f.name} to ${f.file}.ts\n\n## Definition of Done\n- [ ] ${f.name} is exported and tested\n`;
 
-/** Every feature adds lines of its own, so the right answer to a conflict is to keep both sides. */
-const keepBothSides = (file: string) =>
-  `[ ! -f ${file} ] || { both=$(grep -vE '^(<<<<<<<|[|]{7}|=======|>>>>>>>)' ${file}); printf '%s\n' "$both" > ${file}; }`;
+/**
+ * Every feature adds lines of its own, so the right answer to a conflict is to keep both sides. An
+ * earlier try can have left a wrong version of this feature, which goes.
+ */
+const cleanUp = ({ name }: Feature, file: string) =>
+  `[ ! -f ${file} ] || { rest=$(grep -vE '^(<<<<<<<|[|]{7}|=======|>>>>>>>)|const ${name} ' ${file}); printf '%s\n' "$rest" > ${file}; }`;
 
 /** What the engineer types to build the feature: the code, its test, a run of the tests, a commit. */
 export const buildSteps = (f: Feature): readonly string[] => [
-  keepBothSides(`${f.file}.ts`),
-  `grep -q 'const ${f.name} ' ${f.file}.ts || printf '\\nexport const ${f.name} = (a: number, b: number): number => ${f.code};\\n' >> ${f.file}.ts`,
+  cleanUp(f, `${f.file}.ts`),
+  `printf '\\nexport const ${f.name} = (a: number, b: number): number => ${f.code};\\n' >> ${f.file}.ts`,
   `cat > ${f.name}.test.ts <<'TEST'\n${testFile(f, "./")}\nTEST`,
   "bun test 2>&1 | tail -5",
   `git add ${f.file}.ts ${f.name}.test.ts && git commit -q -m "feat: add ${f.name}"`,
@@ -137,7 +140,6 @@ function criticTurn(call: ModelCall, tokens: { input: number; output: number }):
 export function featureOf(call: ModelCall, features: readonly Feature[]): Feature | undefined {
   const asked = features.find((f) => call.prompt.includes(`an exported function ${f.name}(a, b)`));
   const titled = features.filter((f) => call.prompt.includes(`Add ${f.name}`));
-  if (!asked && titled.length > 1 && process.env.DBG) require("node:fs").appendFileSync(process.env.DBG, `=== ${roleOf(call.prompt)} ${titled.map((t) => t.name)}\n${call.prompt}\n`);
   return asked ?? titled.at(-1);
 }
 
@@ -162,6 +164,9 @@ export function goodEngineer(call: ModelCall, features = FEATURES): ModelTurn {
     case "critic":
       return criticTurn(call, tokens);
     case "build": {
+      // A retry starts on the branch of the first try, where the work can already be done.
+      if (call.prompt.includes("nothing in the repository has changed"))
+        return { text: `ALREADY_DONE: ${feature.file}.ts exports ${feature.name}`, tokens };
       const next = buildSteps(feature)[call.results.length];
       return next ? { bash: next, tokens } : { text: "Done. LOOP_COMPLETE", tokens };
     }

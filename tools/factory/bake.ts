@@ -61,15 +61,18 @@ const active = (world: World): number =>
     .listIssues({ state: "open" })
     .filter((i) => i.labels.some((l) => l === "shipwright" || l === "in-progress")).length;
 
+/** A merge closes the issue a moment before its pipeline ends. */
+const busy = (world: World): boolean => active(world) > 0 || livePipelines(world.home).length > 0;
+
 /** Feeds the daemon until every issue ended or the time is up. Kills it now and then. */
 async function bake(world: World) {
   const plan = bakeIssues(count, seed);
   const deadline = Date.now() + minutes * 60_000;
   const random = randomFrom(seed + 1);
   // Two to four kills, all in the first half: the second half shows whether one daemon stays level.
-  const killAt = new Set(
-    Array.from({ length: 2 + Math.floor(random() * 3) }, () => Math.ceil((random() * count) / 2)),
-  );
+  const killAt = Array.from({ length: 2 + Math.floor(random() * 3) }, () =>
+    Math.ceil((random() * count) / 2),
+  ).sort((x, y) => x - y);
   const kills: number[] = [];
   const samples: Sample[] = [];
   const problems: string[] = [];
@@ -77,14 +80,15 @@ async function bake(world: World) {
   let fed = 0;
   let pauses = 0;
   let sampled = Date.now();
-  while (Date.now() < deadline && (fed < plan.length || active(world) > 0)) {
+  while (Date.now() < deadline && (fed < plan.length || busy(world))) {
     const next = plan[fed];
     if (next && active(world) < QUEUE) {
       world.github.store.createIssue({ ...issueFor(next.feature), labels: ["shipwright"] });
       fed += 1;
       if (fed % 10 === 0) say(`${fed} of ${count} issues labeled`);
     }
-    if (killAt.delete(fed) && livePipelines(world.home).length > 0) {
+    if (fed >= (killAt[0] ?? Number.POSITIVE_INFINITY) && livePipelines(world.home).length > 0) {
+      killAt.shift();
       say("the daemon is killed");
       kills.push(Date.now());
       process.kill(world.daemonPid() ?? daemon.pid, "SIGKILL");
@@ -106,7 +110,7 @@ async function bake(world: World) {
     }
     await Bun.sleep(TICK_MS);
   }
-  if (fed < plan.length || active(world) > 0) {
+  if (fed < plan.length || busy(world)) {
     problems.push(`not finished after ${minutes} minutes: ${fed} of ${count} issues were started`);
   }
   await world.shipwright("daemon", "stop").exited;
@@ -116,8 +120,10 @@ async function bake(world: World) {
   return { plan, kills, pauses, samples, problems, stopped };
 }
 
+type BakeRun = Awaited<ReturnType<typeof bake>>;
+
 /** A table of what each kind of issue came to. */
-function report(ends: readonly IssueEnd[], samples: readonly Sample[], kills: number): void {
+function report(ends: readonly IssueEnd[], { samples, kills, pauses }: BakeRun): void {
   const rows = new Map<string, number>();
   for (const { fate, end } of ends) {
     rows.set(`${fate}: ${end}`, (rows.get(`${fate}: ${end}`) ?? 0) + 1);
@@ -126,7 +132,7 @@ function report(ends: readonly IssueEnd[], samples: readonly Sample[], kills: nu
   const top = (key: "daemonMb" | "processes" | "openFiles") =>
     Math.max(0, ...samples.map((s) => s[key]));
   console.log(
-    `  daemon killed ${kills} times; at most ${top("daemonMb")} MB, ${top("processes")} processes, ${top("openFiles")} open files`,
+    `  daemon killed ${kills.length} times, paused itself ${pauses} times; at most ${top("daemonMb")} MB, ${top("processes")} processes, ${top("openFiles")} open files`,
   );
 }
 
@@ -158,7 +164,7 @@ const problems = [
     secretCommits: secretCommits(world),
   }),
 ];
-report(ends, run.samples, run.kills.length);
+report(ends, run);
 if (!grown) console.log("  too short to tell whether anything grows");
 for (const pid of left) console.log(`  left: ${describe(pid)}`);
 for (const problem of problems) console.log(`✗ ${problem}`);
