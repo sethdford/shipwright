@@ -1,13 +1,23 @@
 import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
-import type { PipelineGitPort } from "../../contexts/delivery";
+import { MAX_DIFF_CHARS, type PipelineGitPort } from "../../contexts/delivery";
 import type { AdapterError, ProcessResult, ProcessRunner } from "../../shared/kernel/ports";
 import { err, ok, type Result } from "../../shared/kernel/result";
 import { testEnv } from "../process/bash-command-runner";
 import { runOrFail } from "../process/run-or-fail";
 
 const GIT_TIMEOUT_MS = 60_000;
-const MAX_DIFF_CHARS = 32_000;
+
+/** Added plus removed lines. A binary file has no line count, so the total is unknown. */
+export function sumNumstat(numstat: string): number | null {
+  let total = 0;
+  for (const line of numstat.split("\n").filter(Boolean)) {
+    const [added, removed] = line.split("\t").map(Number);
+    if (!Number.isInteger(added) || !Number.isInteger(removed)) return null;
+    total += (added ?? 0) + (removed ?? 0);
+  }
+  return total;
+}
 
 function detectJsRunner(cwd: string): string {
   if (existsSync(join(cwd, "bun.lock")) || existsSync(join(cwd, "bun.lockb"))) return "bun";
@@ -74,6 +84,11 @@ export class GitPipelineOps implements PipelineGitPort {
   async diffText(cwd: string, baseBranch: string): Promise<string> {
     const r = await this.git(cwd, ["diff", "--no-color", `${baseBranch}...HEAD`]);
     return r.exitCode === 0 ? r.stdout.slice(0, MAX_DIFF_CHARS) : "";
+  }
+
+  async changedLines(cwd: string, baseBranch: string): Promise<number | null> {
+    const r = await this.git(cwd, ["diff", "--numstat", `${baseBranch}...HEAD`]);
+    return r.exitCode === 0 ? sumNumstat(r.stdout) : null;
   }
 
   async changedFiles(cwd: string, baseBranch: string): Promise<readonly string[] | null> {

@@ -6,12 +6,7 @@ import type { CheckRun } from "../domain/steward-ci";
 import type { PipelinePorts } from "../pipeline-ports";
 import type { StewardPorts } from "../ports";
 import type { StageContext } from "./pipeline-stage-intake";
-import {
-  prNumberFromUrl,
-  runMergeStage,
-  runStewardStage,
-  stewardFixGoal,
-} from "./pipeline-stage-steward";
+import { prNumberFromUrl, runStewardStage, stewardFixGoal } from "./pipeline-stage-steward";
 
 const SHA = "a".repeat(40);
 
@@ -50,19 +45,12 @@ function fakeSteward(checksByPoll: readonly (readonly CheckRun[])[]) {
 
 function makeCtx(steward: StewardPorts | undefined, opts: { ciMode?: boolean } = {}) {
   let clock = 1_700_000_000_000;
-  const merged: number[] = [];
   const emitted: string[] = [];
   const ports = {
     steward,
     now: () => clock,
     sleep: async (ms: number) => {
       clock += ms;
-    },
-    githubWriter: {
-      mergePullRequestSquash: async (_f: unknown, _k: unknown, pr: number) => {
-        merged.push(pr);
-        return ok("done" as const);
-      },
     },
   } as unknown as PipelinePorts;
   const ctx = {
@@ -72,7 +60,7 @@ function makeCtx(steward: StewardPorts | undefined, opts: { ciMode?: boolean } =
     ports,
     emit: (l: string) => emitted.push(l),
   } as unknown as StageContext;
-  return { ctx, merged, emitted };
+  return { ctx, emitted };
 }
 
 const state = (over: Partial<PipelineState> = {}) =>
@@ -86,21 +74,18 @@ const state = (over: Partial<PipelineState> = {}) =>
 const pass: CheckRun = { name: "test", status: "completed", conclusion: "success", jobId: 1 };
 const pending: CheckRun = { name: "test", status: "in_progress", conclusion: null, jobId: 1 };
 
-describe("pipeline steward and merge stages", () => {
+describe("pipeline steward stage", () => {
   test("prNumberFromUrl reads the PR number and rejects other URLs", () => {
     expect(prNumberFromUrl("https://github.com/o/r/pull/9060")).toBe(9060);
     expect(prNumberFromUrl("https://github.com/o/r/issues/9060")).toBeNull();
     expect(prNumberFromUrl("")).toBeNull();
   });
 
-  test("steward waits for pending checks, then reports done; merge squash-merges", async () => {
+  test("steward waits for pending checks, then reports done", async () => {
     const s = fakeSteward([[pending], [pending], [pass]]);
-    const { ctx, merged } = makeCtx(s.ports);
+    const { ctx } = makeCtx(s.ports);
     const st = await runStewardStage(state(), ctx);
     expect(st.ok && st.value.updates?.stewardDone).toBe(true);
-    const m = await runMergeStage(state({ stewardDone: true }), ctx);
-    expect(m.ok).toBe(true);
-    expect(merged).toEqual([42]);
   });
 
   test("steward fails closed with no ports, no PR URL, or checks that never go green", async () => {
@@ -116,16 +101,6 @@ describe("pipeline steward and merge stages", () => {
     const none = fakeSteward([[]]);
     const r = await runStewardStage(state(), makeCtx(none.ports, { ciMode: true }).ctx);
     expect(r.ok).toBe(false);
-  });
-
-  test("merge refuses a PR the steward did not see green, and a PR that went red", async () => {
-    const s = fakeSteward([[pass]]);
-    const a = makeCtx(s.ports);
-    expect((await runMergeStage(state(), a.ctx)).ok).toBe(false);
-    const red = fakeSteward([[{ ...pass, conclusion: "failure" }]]);
-    const b = makeCtx(red.ports);
-    expect((await runMergeStage(state({ stewardDone: true }), b.ctx)).ok).toBe(false);
-    expect(a.merged.length + b.merged.length).toBe(0);
   });
 
   test("fix goal keeps CI and comment text inside untrusted blocks", () => {

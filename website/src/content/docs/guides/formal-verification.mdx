@@ -14,11 +14,11 @@ The rules that decide whether something may happen live in one small file, `src/
 | **Job leases** | Every queue write, on SQLite and Postgres | Once another worker has claimed a job, the previous one can never write to it again, whatever the clocks say. A live lease can't be taken. Finished work stays finished. |
 | **Daily budget** | Before work is dispatched | Runs that cost no more than their estimate never take spend past the cap. A spent budget, or an incomplete ledger, admits nothing. |
 | **Proof-carrying change verdict** | `pcc verify`, and the PR stage, which reports it | Needs all 8 gates. One counterexample, a missing proof or a known vulnerability stops it. |
-| **Auto-merge verdict** | `shipwright trust` | Needs passing tests, an approved review, a clean audit, a receipt, no high-risk file, and at most 150 lines in 6 files. |
+| **Auto-merge verdict** | The pipeline's `merge` stage, and `shipwright trust` | Needs passing tests, an approved review, a clean audit, a sealed receipt, tests that catch at least 80% of small wrong versions of the change, no high-risk file, and at most 150 lines in 6 files. |
 | **Agent monitor** | Tool calls to the MCP server | After an edit, "complete" is refused until tests pass. After reading untrusted text, an unfenced external write is refused for good. |
 | **Data flow** | `guard`, and the gate before a PR | Data that is trusted less than a destination requires never gets there. |
 
-The pipeline's own `merge` stage does not use the auto-merge verdict. It merges when the pull request's checks are green and its review comments are handled.
+The pipeline's `merge` stage follows the auto-merge verdict once the pull request's checks are green and its review comments are handled. When the verdict is no, the pull request stays open and [waits for you](/shipwright/guides/pipeline/#when-a-merge-waits-for-you).
 
 CI also makes 167 small wrong versions of these rules and checks that every one breaks a theorem.
 

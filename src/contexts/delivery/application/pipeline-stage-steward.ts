@@ -1,9 +1,9 @@
 /**
- * The TypeScript pipeline's `steward` and `merge` stages (ADR-0017). Until these existed the stages
+ * The TypeScript pipeline's `steward` stage (ADR-0017); `merge` is in pipeline-stage-merge.ts. Until these existed the stages
  * printed "completed" and did nothing, so a CI pipeline run ended "complete" with its PR still open
  * and unchecked. `steward` watches the PR until its checks are green: it re-runs an infra failure
  * once and runs a fix round (build loop in a disposable clone, judged patch, push) for code failures
- * and review comments. `merge` merges only a PR the steward has just seen as done. Both fail closed.
+ * and review comments. It fails closed.
  */
 import { idempotencyKey } from "../../../shared/kernel/durability";
 import type { AdapterError } from "../../../shared/kernel/ports";
@@ -45,7 +45,7 @@ export function stewardFixGoal(brief: FixBrief): string {
   return parts.join("\n\n").slice(0, MAX_BRIEF_CHARS);
 }
 
-function stewardPorts(ctx: StageContext): StewardPorts | null {
+export function stewardPorts(ctx: StageContext): StewardPorts | null {
   return ctx.ports.steward ?? null;
 }
 
@@ -53,7 +53,7 @@ function sleep(ctx: StageContext, ms: number): Promise<void> {
   return ctx.ports.sleep ? ctx.ports.sleep(ms) : Promise.resolve();
 }
 
-async function inspect(
+export async function inspect(
   ports: StewardPorts,
   pr: number,
   history: StewardHistory,
@@ -199,26 +199,4 @@ export async function runStewardStage(state: PipelineState, ctx: StageContext): 
     await sleep(ctx, POLL_MS);
   }
   return fail(`steward: PR #${pr} not green after ${WAIT_TIMEOUT_MS / 60_000} min; left open`);
-}
-
-/** `merge`: squash-merges the PR only when the steward saw it done and a fresh inspect agrees. */
-export async function runMergeStage(state: PipelineState, ctx: StageContext): Promise<Out> {
-  if (ctx.opts.noGithub) return ok({});
-  const ports = stewardPorts(ctx);
-  const merge = ctx.ports.githubWriter.mergePullRequestSquash;
-  if (!ports || !merge) return fail("merge: GitHub merge ports unavailable");
-  if (!state.stewardDone) return fail("merge: the steward has not seen this PR green");
-  const pr = prNumberFromUrl(state.prUrl);
-  if (pr === null) return fail(`merge: no PR number in "${state.prUrl}"`);
-  const report = await inspect(ports, pr, EMPTY_HISTORY, !ctx.opts.ciMode);
-  if (!report.ok) return report;
-  if (report.value.state === "merged") return ok({});
-  if (report.value.decision.action !== "done") {
-    return fail(`merge: PR #${pr} is not green (${report.value.decision.reason})`);
-  }
-  const key = idempotencyKey("pipeline", state.runId, "merge", String(pr));
-  const merged = await merge.call(ctx.ports.githubWriter, ctx.fence, key, pr);
-  if (!merged.ok) return merged;
-  ctx.emit(`  ✓ Merged PR #${pr}`);
-  return ok({});
 }

@@ -1,4 +1,4 @@
-import { existsSync, mkdtempSync, rmSync } from "node:fs";
+import { existsSync, mkdtempSync, rmSync, symlinkSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import type { PatchHandoffPort } from "../../contexts/delivery";
@@ -55,6 +55,12 @@ export class ScriptPatchHandoff implements PatchHandoffPort {
       });
     }
     return ok(agentDir);
+  }
+
+  async linkDependencies(trustedRepo: string, agentDir: string): Promise<void> {
+    const from = join(trustedRepo, "node_modules");
+    const to = join(agentDir, "node_modules");
+    if (existsSync(from) && !existsSync(to)) symlinkSync(from, to);
   }
 
   async exportAndApply(
