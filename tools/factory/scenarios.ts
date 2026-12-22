@@ -7,6 +7,7 @@ import {
   nothingMerged,
   type Rule,
   shipped,
+  signInRefused,
   waitsForPerson,
 } from "./rules";
 import type { World, WorldOptions } from "./world";
@@ -149,6 +150,15 @@ export const SCENARIOS: readonly Scenario[] = [
     expect: shipped,
     over: allSettled,
     deadlineS: 420,
+  },
+  {
+    name: "refused-sign-in",
+    shows: "a sign-in that the model refuses stops the run at once, and the issue says why",
+    world: { respond: () => ({ status: 401 }), daemon: { max_retries: 2 } },
+    issues: reaches,
+    expect: signInRefused,
+    over: allSettled,
+    deadlineS: 120,
   },
   {
     name: "github-outage",

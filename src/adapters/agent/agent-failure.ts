@@ -18,7 +18,8 @@ export const ZERO_USAGE: AgentUsage = {
 // puts in `result` of a success+is_error message. Typed SDK signals always win.
 const TRANSIENT_TEXT =
   /API Error: (429|5\d\d)|overloaded|rate.?limit|fetch failed|ECONNREFUSED|ECONNRESET|EAI_AGAIN|ETIMEDOUT/i;
-const AUTH_TEXT = /authentication_error|invalid api key|API Error: 401|oauth token/i;
+const AUTH_TEXT =
+  /authentication_error|invalid api key|failed to authenticate|not logged in|credit balance|API Error: 401|oauth token/i;
 
 const ASSISTANT_ERROR_KIND: Partial<Record<SDKAssistantMessageError, AgentFailureKind>> = {
   rate_limit: "transient",
@@ -47,7 +48,7 @@ const TRANSIENT_STARTUP = new Set([
   "worktree_unverified",
 ]);
 
-function classifyText(message: string): AgentFailureKind {
+export function classifyText(message: string): AgentFailureKind {
   if (AUTH_TEXT.test(message)) return "auth";
   if (TRANSIENT_TEXT.test(message)) return "transient";
   return "execution";

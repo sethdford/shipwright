@@ -83,5 +83,6 @@ _acceptance_run_writer() {
         cp "$raw" "$out"
     fi
     parse_claude_usage "$raw" || true
+    [[ "$rc" -eq 0 ]] || warn "Acceptance tests: the writer said: $(head -c 300 "$out" | tr '\n' ' ')"
     return "$rc"
 }
