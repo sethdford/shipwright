@@ -29,24 +29,36 @@ export interface Lean4CicBridgeReport {
 
 async function bumpV15BridgeTelemetry(ws: WorkspaceStore, theorems: number): Promise<void> {
   if (!ws.home || theorems <= 0) return;
+  const now = new Date().toISOString();
   const path = `${ws.home}/.shipwright/v15-telemetry.json`;
-  const raw = await ws.readText(path).catch(() => null);
-  let cur: Record<string, unknown> = {};
-  if (raw) {
-    try {
-      const p = JSON.parse(raw) as unknown;
-      if (p && typeof p === "object" && !Array.isArray(p)) cur = p as Record<string, unknown>;
-    } catch {
-      cur = {};
-    }
-  }
+  const cur = await readTelemetryObj(ws, path);
   const prevB = typeof cur.lean4CicBridgesVerified === "number" ? cur.lean4CicBridgesVerified : 0;
   const prevT =
     typeof cur.lean4CicTheoremsRechecked === "number" ? cur.lean4CicTheoremsRechecked : 0;
   cur.lean4CicBridgesVerified = prevB + 1;
   cur.lean4CicTheoremsRechecked = prevT + theorems;
-  cur.lastUpdatedAt = new Date().toISOString();
+  cur.lastUpdatedAt = now;
   await ws.writeText(path, `${JSON.stringify(cur, null, 2)}\n`).catch(() => {});
+
+  const v14Path = `${ws.home}/.shipwright/v14-telemetry.json`;
+  const v14 = await readTelemetryObj(ws, v14Path);
+  v14.cicProofsChecked = (typeof v14.cicProofsChecked === "number" ? v14.cicProofsChecked : 0) + 1;
+  v14.lastUpdatedAt = now;
+  await ws.writeText(v14Path, `${JSON.stringify(v14, null, 2)}\n`).catch(() => {});
+}
+
+async function readTelemetryObj(
+  ws: WorkspaceStore,
+  path: string,
+): Promise<Record<string, unknown>> {
+  const raw = await ws.readText(path).catch(() => null);
+  if (!raw) return {};
+  try {
+    const p = JSON.parse(raw) as unknown;
+    return p && typeof p === "object" && !Array.isArray(p) ? (p as Record<string, unknown>) : {};
+  } catch {
+    return {};
+  }
 }
 
 async function resolveScratchDir(ws: WorkspaceStore): Promise<{ dir: string; cleanup: boolean }> {
@@ -99,14 +111,21 @@ async function compileAndExportLean(
 ): Promise<
   { readonly ok: true; readonly wire: string } | { readonly ok: false; readonly err: string }
 > {
+  const root = ws.packageRoot ?? ws.cwd;
   const olean = `${dir}/ShipwrightKernel/CicExportable.olean`;
-  const src = `${ws.cwd}/lean/ShipwrightKernel/CicExportable.lean`;
-  const exporter = `${ws.cwd}/lean/ShipwrightKernel/ExportCic.lean`;
-  const comp = await ws.run(["lean", "--trust=0", "-o", olean, src], { timeoutMs: 45_000 });
+  const src = `${root}/lean/ShipwrightKernel/CicExportable.lean`;
+  const exporter = `${root}/lean/ShipwrightKernel/ExportCic.lean`;
+  const comp = await ws.run(["lean", "--trust=0", "-o", olean, src], {
+    cwd: root,
+    timeoutMs: 45_000,
+  });
   if (comp.exitCode !== 0) {
     return { ok: false, err: `Lean 4 compile failed: ${comp.stderr.trim().slice(0, 200)}` };
   }
-  const exp = await ws.run(["env", `LEAN_PATH=${dir}`, "lean", exporter], { timeoutMs: 45_000 });
+  const exp = await ws.run(["env", `LEAN_PATH=${dir}`, "lean", exporter], {
+    cwd: root,
+    timeoutMs: 45_000,
+  });
   if (exp.exitCode !== 0 || !exp.stdout.trim().startsWith("3.0.0")) {
     return { ok: false, err: `Lean 4 AST export failed: ${exp.stderr.trim().slice(0, 200)}` };
   }

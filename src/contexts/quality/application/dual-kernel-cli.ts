@@ -16,6 +16,7 @@ import {
 } from "../domain/dual-kernel-lrat";
 
 import { runLean4CicBridge } from "./lean4-cic-bridge-cli";
+import { resolveNativeCrateBinary } from "./native-crate";
 
 export interface DualKernelIO {
   out(line: string): void;
@@ -99,28 +100,19 @@ async function execDualKernelBinary(
   readonly stdout: string;
   readonly stderr: string;
 }> {
-  const binaryPath = `${ws.cwd}/native/dual-kernel-rs/target/release/dual-kernel-rs`;
-  const manifestPath = `${ws.cwd}/native/dual-kernel-rs/Cargo.toml`;
-  let run = await ws
-    .run([binaryPath, ...cliArgs], { timeoutMs: 15_000 })
-    .catch(() => ({ exitCode: 127, stdout: "", stderr: "not built", timedOut: false }));
-  if (run.exitCode === 127) {
-    const build = await ws
-      .run(["cargo", "build", "--release", "--manifest-path", manifestPath], { timeoutMs: 60_000 })
-      .catch(() => ({ exitCode: 127, stdout: "", stderr: "cargo unavailable", timedOut: false }));
-    if (build.exitCode !== 0) {
-      return {
-        binaryPath,
-        exitCode: 127,
-        stdout: "",
-        stderr: `dual-kernel-rs build failed: ${build.stderr.trim() || "cargo unavailable"}`,
-      };
-    }
-    run = await ws
-      .run([binaryPath, ...cliArgs], { timeoutMs: 15_000 })
-      .catch(() => ({ exitCode: 127, stdout: "", stderr: "exec failed", timedOut: false }));
+  const resolved = await resolveNativeCrateBinary(ws, "dual-kernel-rs");
+  if (!resolved.ok) {
+    return { binaryPath: resolved.binaryPath, exitCode: 127, stdout: "", stderr: resolved.error };
   }
-  return { binaryPath, exitCode: run.exitCode, stdout: run.stdout, stderr: run.stderr };
+  const run = await ws
+    .run([resolved.binaryPath, ...cliArgs], { timeoutMs: 15_000 })
+    .catch(() => ({ exitCode: 127, stdout: "", stderr: "exec failed", timedOut: false }));
+  return {
+    binaryPath: resolved.binaryPath,
+    exitCode: run.exitCode,
+    stdout: run.stdout,
+    stderr: run.stderr,
+  };
 }
 
 async function runRustSelfTest(ws: WorkspaceStore): Promise<{

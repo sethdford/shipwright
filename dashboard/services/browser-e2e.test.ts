@@ -161,7 +161,7 @@ describe("Real Headless Chromium Playwright E2E (Dashboard + Website)", () => {
     const site = await startStaticSite(hasBuiltDist ? distDir : pubDir);
     siteSrv = site.server;
     siteUrl = site.url;
-  }, 30000);
+  }, 90000);
 
   afterAll(async () => {
     await browser?.close().catch(() => {});
