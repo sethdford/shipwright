@@ -7258,3 +7258,4 @@
 {"ts":"2026-12-22T02:05:40Z","ts_epoch":1797905140,"type":"acceptance.locked","issue":4566,"attempt":2}
 {"ts":"2026-12-22T03:11:12Z","ts_epoch":1797909072,"type":"acceptance.locked","issue":4566,"attempt":2}
 {"ts":"2026-12-22T04:40:50Z","ts_epoch":1797914450,"type":"acceptance.locked","issue":4566,"attempt":1}
+{"ts":"2026-12-22T05:53:44Z","ts_epoch":1797918824,"type":"acceptance.locked","issue":4566,"attempt":3}
