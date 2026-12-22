@@ -6,6 +6,7 @@ import { createInMemoryDurability } from "../../../testing/in-memory-durability"
 import { parseLoopArgs } from "../domain/loop-args";
 import { extractClaudeOutput } from "../domain/loop-convergence";
 import { parseLoopUsage } from "../domain/stage-usage";
+import type { RunLessonsPort, RunRepair } from "../lesson-ports";
 import type { LoopGitPort, LoopPorts, TextArtifactStore } from "../loop-ports";
 import { runLoop } from "./loop";
 import { agentLine, deniedLines } from "./loop-iteration";
@@ -464,5 +465,68 @@ describe("what counts as complete", () => {
       expect(res.ok && res.value.status).toBe("complete");
       expect(commits).toHaveLength(1);
     }
+  });
+});
+
+describe("runLoop learns from failed checks (ADR-0048)", () => {
+  type Hashes = Readonly<Record<string, string>>;
+
+  async function learn(testResults: readonly boolean[], hashes: readonly Hashes[], extra = {}) {
+    const { ports } = makePorts({
+      responses: ["Tried one way.", "Read exp from the payload. LOOP_COMPLETE"],
+      testResults,
+    });
+    const repairs: RunRepair[] = [];
+    const results: unknown[] = [];
+    const prompts: string[] = [];
+    let snapshot = 0;
+    const lessons: RunLessonsPort = {
+      recall: async (_run, q) => (q.error ? "LESSON FOR ERROR" : `LESSON FOR ${q.task}`),
+      checkFailed: async () => {},
+      repaired: async (_run, r) => void repairs.push(r),
+      finished: async (_run, r) => void results.push(r),
+    };
+    const agent: AgentRunner = {
+      ...ports.agent,
+      runTask: (req) => {
+        prompts.push(JSON.stringify(req));
+        return ports.agent.runTask(req);
+      },
+    };
+    const changedFileHashes = async () => hashes[Math.min(snapshot++, hashes.length - 1)] ?? {};
+    const git = { ...ports.git, changedFileHashes };
+    const opts = { ...mustParse(["Add JWT", "--test-cmd", "bun test"]), ...extra };
+    const res = await runLoop(opts, { ...ports, agent, git, lessons }, () => {});
+    return { repairs, results, prompts, status: res.ok && res.value.status };
+  }
+
+  test("keeps the edit that made the tests pass, and only the files it changed", async () => {
+    const before = { "src/a.ts": "1", "src/jwt.ts": "1" };
+    const r = await learn([false, true], [before, { ...before, "src/jwt.ts": "2" }]);
+    expect(r.status).toBe("complete");
+    expect(r.repairs).toEqual([
+      {
+        stage: "build",
+        error: expect.stringContaining("expected 1"),
+        fix: "Read exp from the payload.",
+        files: ["src/jwt.ts"],
+      },
+    ]);
+    expect(r.results).toMatchObject([{ success: true, repairs: 1 }]);
+  });
+
+  test("puts lessons for the task in the first prompt and for the failure in the next", async () => {
+    const { prompts } = await learn([false, true], [{ a: "1" }, { a: "2" }]);
+    expect(prompts[0]).toContain("LESSON FOR Add JWT");
+    expect(prompts[1]).toContain("LESSON FOR ERROR");
+  });
+
+  test("learns nothing when the tests pass again without an edit", async () => {
+    expect((await learn([false, true], [{ a: "1" }])).repairs).toEqual([]);
+  });
+
+  test("learns nothing from an acceptance test that waits for the feature", async () => {
+    const locked = { lockedTests: ["FAIL"] };
+    expect((await learn([false, true], [{ a: "1" }, { a: "2" }], locked)).repairs).toEqual([]);
   });
 });

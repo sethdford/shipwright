@@ -112,6 +112,7 @@ async function runFixRound(
       maxIterations: FIX_MAX_ITERATIONS,
       model: ctx.opts.model || "opus",
       local: true,
+      lessonRun: { repoRoot: ctx.repoRoot, runId: state.runId },
     });
     if (!built.ok) return built;
     const usage = addUsage(built.value, {});

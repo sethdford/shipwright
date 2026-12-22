@@ -40,6 +40,7 @@ function fakeMemoryPort(): MemoryCliPort {
     }),
     readTextFile: async () => ok(JSON.stringify({ metrics: { lead_time: "120" } })),
     listFactoryLessons: async () => [],
+    runLessonRecords: async () => [],
     now: () => new Date("2026-03-01T12:00:00Z"),
   };
 }

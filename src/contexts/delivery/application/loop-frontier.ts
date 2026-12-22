@@ -23,6 +23,7 @@ import type { IterationSnapshot } from "../domain/progress";
 import type { DailyBudgetStatus, LoopPorts } from "../loop-ports";
 import { runLoopExplorer } from "./explorer";
 import type { IterationResult, LoopIterationInput } from "./loop-iteration";
+import type { OpenLoopFailure } from "./loop-lessons";
 import { runProbeAndResumeCheck } from "./probe-resume";
 
 const MAX_PROBE_ROUNDS = 2;
@@ -47,6 +48,7 @@ export interface LoopFrontierState {
   builderSessionId: string;
   probeRounds: number;
   probeResumePending: boolean;
+  openFailure?: OpenLoopFailure;
 }
 
 /** Runs Cheap AST Explorer once at loop start (Layer-1 AST always; Layer-2 haiku when auditAgent is on). */

@@ -87,5 +87,6 @@ export async function buildLoopRequest(
     local: ctx.opts.noGithub,
     ...(auditAgent ? { auditAgent: true } : {}),
     ...(b.lockedTests.length > 0 ? { lockedTests: b.lockedTests } : {}),
+    lessonRun: { repoRoot: ctx.repoRoot, runId: state.runId },
   };
 }

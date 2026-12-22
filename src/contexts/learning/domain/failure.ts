@@ -284,9 +284,9 @@ export function fnv1a(input: string): string {
   return (hash >>> 0).toString(16).padStart(8, "0");
 }
 
-/** Groups identical failures: the normalised last error line, not the whole tail. */
-export function failureFingerprint(cls: FailureClass, text: string): string {
-  const normalised = lastErrorLine(text)
+/** A line without what differs between two sightings of one failure: paths, times, hashes, numbers. */
+export function normalizeErrorLine(line: string): string {
+  return line
     .toLowerCase()
     .replace(/\/[^\s'":]+/g, "<path>")
     .replace(/\d{4}-\d{2}-\d{2}t?[\d:.z+-]*/g, "<time>")
@@ -295,5 +295,9 @@ export function failureFingerprint(cls: FailureClass, text: string): string {
     .replace(/\s+/g, " ")
     .trim()
     .slice(0, 200);
-  return `${cls}:${fnv1a(normalised)}`;
+}
+
+/** Groups identical failures: the normalised last error line, not the whole tail. */
+export function failureFingerprint(cls: FailureClass, text: string): string {
+  return `${cls}:${fnv1a(normalizeErrorLine(lastErrorLine(text)))}`;
 }

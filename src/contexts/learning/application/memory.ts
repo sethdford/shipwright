@@ -1,5 +1,6 @@
 /** Pure F2 application use case for `shipwright memory`. */
 import { classifyFailure } from "../domain/failure";
+import { evaluateLessonTrial, renderLessonTrial } from "../domain/lesson-trial";
 import {
   decayMemoryEntries,
   type GlobalMemorySnapshot,
@@ -19,6 +20,7 @@ import {
   renderMemoryStats,
 } from "../domain/memory-render";
 import type { FactoryLesson } from "../domain/postmortem-memory";
+import { foldLessons, renderLessonList } from "../domain/run-lessons";
 import type { MemoryCliPort } from "../ports";
 
 export interface MemoryRunOutcome {
@@ -94,8 +96,9 @@ async function handleReadOnly(req: ReadOnlyReq, port: MemoryCliPort): Promise<Me
   ]);
   const { iso, epoch } = isoAndEpoch(port.now());
   if (req.kind === "show") {
-    const out = req.global ? renderGlobalMemoryShow(globalMem) : renderMemoryShow(snap, lessons);
-    return { exitCode: 0, stdout: out, stderr: "" };
+    if (req.global) return { exitCode: 0, stdout: renderGlobalMemoryShow(globalMem), stderr: "" };
+    const learned = renderLessonList(foldLessons(await port.runLessonRecords()));
+    return { exitCode: 0, stdout: renderMemoryShow(snap, lessons) + learned, stderr: "" };
   }
   if (req.kind === "inject") {
     return { exitCode: 0, stdout: renderMemoryInject(req.stage, snap, lessons), stderr: "" };
@@ -107,11 +110,8 @@ async function handleReadOnly(req: ReadOnlyReq, port: MemoryCliPort): Promise<Me
     return { exitCode: 0, stdout: `${snap.metrics[req.name] ?? ""}\n`, stderr: "" };
   }
   if (req.kind === "ab-report") {
-    return {
-      exitCode: 0,
-      stdout: "  A/B Memory Report: no active A/B experiments recorded\n",
-      stderr: "",
-    };
+    const trial = evaluateLessonTrial(await port.runLessonRecords());
+    return { exitCode: 0, stdout: renderLessonTrial(trial), stderr: "" };
   }
   return handleExportOrSearch(req, snap, globalMem, lessons, iso, epoch);
 }

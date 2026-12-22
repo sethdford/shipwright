@@ -31,6 +31,7 @@ import { SubprocessPipelineLoopRunner } from "./pipeline-loop-runner";
 import { FileProgressMarkerWriter } from "./progress-marker";
 import { FileReceiptKeyring } from "./receipt-keyring";
 import { RepoModelLoopExplorer } from "./repo-explorer";
+import { DurabilityRunLessons } from "./run-lessons";
 import { ScriptAcceptance } from "./script-acceptance";
 import { FsTextArtifactStore } from "./text-artifact-store";
 
@@ -77,6 +78,7 @@ function buildOptionalLoopPorts(
     probeFork: new GitProbeForkAdapter(runner, env),
     explorer: new RepoModelLoopExplorer(env, durability),
     criticRubric: new LedgerCriticRubricAdapter(env),
+    lessons: new DurabilityRunLessons(env, durability, runner),
   };
 }
 
@@ -145,6 +147,7 @@ export function buildPipelinePorts(
     costs: new DurabilityCostRecorder(durability, env),
     preflight: new ShellPipelinePreflight(runner, env, scriptDir),
     intelligence: buildPipelineIntelligenceAdapter(env, durability, runner),
+    lessons: new DurabilityRunLessons(env, durability, runner),
     receiptKeys: new FileReceiptKeyring(resolvePaths(env).home),
     proof: buildPipelineProofAdapter(env, shipwrightRoot, durability),
     steward: buildStewardPorts(cwd(), env, durability),

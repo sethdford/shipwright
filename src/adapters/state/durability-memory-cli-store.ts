@@ -16,6 +16,7 @@ import {
 import type { Durability } from "../../shared/kernel/durability";
 import type { AdapterError, ProcessRunner } from "../../shared/kernel/ports";
 import { err, ok, type Result } from "../../shared/kernel/result";
+import { lessonRepo, readRunLessons } from "../delivery/run-lessons";
 import { DurabilityMemoryStore } from "./durability-memory-store";
 import { withStateLease } from "./state-lease";
 
@@ -208,7 +209,13 @@ export class DurabilityMemoryCliStore implements MemoryCliPort {
     }
   }
 
-  listFactoryLessons() {
-    return this.lessonsStore.listLessons();
+  async listFactoryLessons() {
+    // Until ADR-0048 the pipeline stored the raw text of every failed run here as a lesson.
+    const isRunNoise = (id: string) => id.startsWith("pipeline:");
+    return (await this.lessonsStore.listLessons()).filter((l) => !isRunNoise(l.id));
+  }
+
+  async runLessonRecords() {
+    return readRunLessons(this.durability, await lessonRepo(this.runner, this.cwd()));
   }
 }

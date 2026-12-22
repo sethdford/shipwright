@@ -61,6 +61,7 @@ what agents are told, so do it in its own reviewed PR.
 | [0045](0045-no-pass-without-evidence.md) | A check that checked nothing does not pass: sample data only under `demo`, destructive commands stop the PR, missing proof is reported | accepted | Verification |
 | [0046](0046-proofs-about-the-shipped-code.md) | Proofs are about the code that runs: Lean and Z3 definitions generated from the safety rules that production calls | accepted | Verification |
 | [0047](0047-merge-follows-the-proved-rule.md) | The pipeline merges only what the proved rule allows: evidence for the exact commit, a measured mutation score, otherwise it waits for a person | accepted | Verification |
+| [0048](0048-lessons-from-repaired-failures.md) | A lesson is a repair that made a failed check pass; lessons are found by similarity and measured against runs that get none | accepted | Learning |
 
 ## How the records fit together
 
@@ -140,6 +141,9 @@ results into one receipt (0040). These run as commands, not as pipeline stages. 
 sealed with a key that the verifier already trusts (0044). A check that was given nothing to check says
 so and does not pass (0045). The safety rules that production calls live in one file, and the Lean and Z3
 proofs are generated from it (0046). The pipeline's `merge` stage follows the proved auto-merge rule (0047).
+
+**Learning from runs (0048).** A lesson is kept only when an edit made a failed check pass, and one run in
+five goes without lessons so that their effect can be measured.
 
 ## Format
 

@@ -1,0 +1,27 @@
+/** What a run learns from its own failed checks, and what earlier runs can tell it (ADR-0048). */
+export interface LessonRunRef {
+  readonly repoRoot: string;
+  readonly runId: string;
+}
+
+export interface RunLessonsPort {
+  /** Lessons for a check that just failed, or else for the task. Empty when there are none. */
+  recall(
+    run: LessonRunRef,
+    query: { readonly task?: string; readonly error?: string },
+  ): Promise<string>;
+  checkFailed(run: LessonRunRef, error: string): Promise<void>;
+  /** The check that ended with `error` passed after an edit to `files`. */
+  repaired(run: LessonRunRef, repair: RunRepair): Promise<void>;
+  finished(
+    run: LessonRunRef,
+    result: { readonly success: boolean; readonly repairs: number; readonly costUsd: number },
+  ): Promise<void>;
+}
+
+export interface RunRepair {
+  readonly stage: string;
+  readonly error: string;
+  readonly fix: string;
+  readonly files: readonly string[];
+}
