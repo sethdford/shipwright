@@ -148,15 +148,22 @@ describe("daemon durable worker loop and start lifecycle", () => {
     const onceRes = await runDaemonStart(ports, { detach: false, noGithub: true, once: true });
     expect(onceRes.ok && onceRes.value.cycles).toBe(1);
 
-    // --once with a ready issue spawns a worker and must NOT kill it on return.
+    // --once with a ready issue spawns a worker, never kills it, and returns when it has finished.
     const { ports: oncePorts, controls: onceControls } = createFakeDaemonPorts();
     onceControls.openIssues = [
       { number: 91, title: "One-shot fix", body: "", labels: ["shipwright"] },
     ];
+    const polls = [{ state: "running" as const }, { state: "running" as const }];
+    oncePorts.workers.pollJob = async () =>
+      polls.shift() ?? { state: "exited", exitCode: 0, logTail: "done" };
+    let killed = 0;
+    oncePorts.workers.killJob = async () => void killed++;
     const shot = await runDaemonStart(oncePorts, { detach: false, noGithub: false, once: true });
     expect(shot.ok && shot.value.cycles === 1).toBe(true);
     expect(onceControls.spawned).toHaveLength(1);
-    expect(onceControls.cleanedWorktrees).toHaveLength(0);
+    expect(polls).toHaveLength(0);
+    expect(killed).toBe(0);
+    expect(shot.ok && shot.value.reaped).toBe(1);
     expect(onceControls.killedTmux).toHaveLength(0);
 
     // Pre-sent shutdown signal exits before running any cycle

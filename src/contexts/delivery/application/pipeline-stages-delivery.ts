@@ -4,6 +4,7 @@ import { classifyQualityFindings } from "../domain/pipeline-machine";
 import type { PipelineState, StageId } from "../domain/pipeline-types";
 import { auditDiffIntegrity, parseReviewVerdict } from "../domain/proof-receipt";
 import { budgetBlock } from "./pipeline-budget-gate";
+import { readWholeDiff } from "./pipeline-empty-build";
 import { runAcceptanceGate } from "./pipeline-stage-acceptance";
 import { resolveTeamPlan } from "./pipeline-stage-intake";
 import { runMergeStage } from "./pipeline-stage-merge";
@@ -214,15 +215,16 @@ async function runDiffAuditAndQuality(
   ctx: StageContext,
 ): Promise<Result<StageOutcome, AdapterError>> {
   const artDir = `${ctx.repoRoot}/.claude/pipeline-artifacts`;
-  const [diff, adv, sec, neg, risk, evalGate] = await Promise.all([
-    ctx.ports.git.diffText ? ctx.ports.git.diffText(ctx.repoRoot, state.baseBranch) : "",
+  const diff = await readWholeDiff(state, ctx);
+  if (!diff.ok) return diff;
+  const [adv, sec, neg, risk, evalGate] = await Promise.all([
     ctx.ports.artifacts.read(`${artDir}/adversarial-review.md`),
     ctx.ports.artifacts.read(`${artDir}/security-audit.log`),
     ctx.ports.artifacts.read(`${artDir}/negative-review.md`),
     scoreRiskIfEnabled(state, ctx),
     ctx.ports.intelligence?.evaluateFactoryGate?.(ctx.repoRoot) ?? Promise.resolve(null),
   ]);
-  const integrity = auditDiffIntegrity(diff);
+  const integrity = auditDiffIntegrity(diff.value);
   const classified = classifyQualityFindings({
     adversarial: adv.ok ? adv.value : undefined,
     securityAudit: sec.ok ? sec.value : undefined,

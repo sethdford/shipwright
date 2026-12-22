@@ -12,44 +12,33 @@ import type {
   PipelinePreflightPort,
 } from "../../contexts/delivery";
 import { calculateTokenCost } from "../../contexts/intelligence";
+import { evaluateBudget } from "../../contexts/orchestration";
 import type { Durability } from "../../shared/kernel/durability";
 import type { AdapterError, ProcessRunner } from "../../shared/kernel/ports";
 import { err, ok, type Result } from "../../shared/kernel/result";
 import { resolvePaths } from "../paths";
 import { runOrFail } from "../process/run-or-fail";
+import { DurabilityCostLedger } from "../state/durability-cost-ledger";
 import { DurabilityCostStore } from "../state/durability-cost-store";
-import { JsonCostLedger } from "../state/json-cost-ledger";
 import { definedEnv } from "./git-loop-ops";
 
-/** Checks daily budget against `JsonCostLedger` (`$SHIPWRIGHT_STATE_DIR` or legacy `~/.shipwright`). */
+/** Applies the dispatch gate's daily-cap rule (ADR-0007) before each stage and loop iteration. */
 export class LedgerBudgetChecker implements BudgetChecker {
-  private readonly primary: JsonCostLedger;
-  private readonly fallback: JsonCostLedger | null;
+  private readonly ledger: DurabilityCostLedger;
 
   constructor(
     env: Readonly<Record<string, string | undefined>>,
+    durability: Durability,
     private readonly nowMs: () => number = () => Date.now(),
   ) {
-    const paths = resolvePaths(env);
-    const legacyDir = join(paths.home, ".shipwright");
-    this.primary = new JsonCostLedger(paths.stateDir);
-    this.fallback = legacyDir === paths.stateDir ? null : new JsonCostLedger(legacyDir);
+    this.ledger = new DurabilityCostLedger(durability, resolvePaths(env).home);
   }
 
   async checkDailyBudget(): Promise<Result<DailyBudgetStatus, AdapterError>> {
-    let read = await this.primary.read();
-    if (read.ok && !read.value.budget && this.fallback) {
-      const alt = await this.fallback.read();
-      if (alt.ok && alt.value.budget) read = alt;
-    }
+    const read = await this.ledger.read();
     if (!read.ok) return read;
-    const { budget, entries } = read.value;
-    if (!budget) return ok({ exhausted: false, spentUsd: 0, limitUsd: null });
-    const dayStartSec = Math.floor(this.nowMs() / 1000) - 86_400;
-    const spentUsd = entries
-      .filter((e) => e.atEpochS >= dayStartSec)
-      .reduce((sum, e) => sum + e.costUsd, 0);
-    return ok({ exhausted: spentUsd >= budget.limitUsd, spentUsd, limitUsd: budget.limitUsd });
+    const v = evaluateBudget(read.value.budget, read.value.entries, this.nowMs());
+    return ok({ exhausted: !v.allowed, spentUsd: v.spentTodayUsd, limitUsd: v.limitUsd });
   }
 }
 
