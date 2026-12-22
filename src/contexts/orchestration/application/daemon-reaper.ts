@@ -1,14 +1,17 @@
+import { retryAllowed } from "../../../shared/kernel/verified-core";
 import {
   type Attempt,
   classifyFailure,
   DEFAULT_RETRY_POLICY,
   decideRetry,
   failureFingerprint,
+  type RetryDecision,
 } from "../../learning";
 import type { DaemonPorts, JobPollResult } from "../daemon-ports";
 import type { DaemonConfig } from "../domain/daemon-config";
 import { trackConsecutiveFailure } from "../domain/daemon-health";
 import { formatDuration } from "../domain/daemon-metrics";
+import { DEFAULT_FLOW_POLICY } from "../domain/flow";
 import { dispatchKey, escalateFailure } from "./daemon-escalate";
 import { finishIssue } from "./daemon-finish";
 import { appendDaemonEvent, DAEMON_ISSUE_POOL } from "./daemon-journal";
@@ -38,6 +41,19 @@ async function scheduleRetry(
   });
 }
 
+/** The failure says whether a retry can help; the proved rule says whether one is left (ADR-0046). */
+function decideNextStart(
+  { retryAttempt }: ActiveWorker,
+  history: readonly Attempt[],
+  { maxRetries }: DaemonConfig,
+): RetryDecision {
+  const policy = { ...DEFAULT_RETRY_POLICY, maxAttempts: Math.max(1, maxRetries + 1) };
+  const decision = decideRetry(history, policy);
+  if (decision.action === "escalate") return decision;
+  if (retryAllowed(retryAttempt, maxRetries, DEFAULT_FLOW_POLICY.fixLoopCap)) return decision;
+  return { action: "escalate", reason: `retry ${retryAttempt + 1} is over the retry cap` };
+}
+
 async function handleFailureExit(
   ports: DaemonPorts,
   config: DaemonConfig,
@@ -51,8 +67,7 @@ async function handleFailureExit(
   const cls = classifyFailure(overLimit ? { kind: "timeout" } : { text: logTail });
   const attempt: Attempt = { cls, fingerprint: failureFingerprint(cls, logTail) };
   const history = [...worker.attempts, attempt];
-  const policy = { ...DEFAULT_RETRY_POLICY, maxAttempts: Math.max(1, config.maxRetries + 1) };
-  const decision = decideRetry(history, policy);
+  const decision = decideNextStart(worker, history, config);
   const nowMs = ports.now();
   const nowIso = new Date(nowMs).toISOString();
   const data = {
@@ -63,7 +78,7 @@ async function handleFailureExit(
   };
   await ports.durability.journal.append(worker.fence, { type: "daemon.reap", at: nowIso, data });
   await appendDaemonEvent(ports.durability, "daemon.reap", nowIso, data);
-  if (decision.action === "retry" && worker.retryAttempt < config.maxRetries) {
+  if (decision.action === "retry") {
     await scheduleRetry(ports, worker, history, decision.delayMs, nowMs);
   } else {
     await escalateFailure(ports, config, worker, cls, decision.reason, noGithub);

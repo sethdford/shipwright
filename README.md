@@ -133,7 +133,7 @@ v15 connects the machine-level verifiers that v14 introduced ([ADR-0040](docs/ad
 - **`prove attest`** runs these checks and writes one receipt, sealed with your machine's key.
 - **`pcc verify --machine-tcb`** adds the native check as an optional ninth gate.
 
-These are commands you run yourself, not pipeline stages. They need Rust, Lean 4 and Linux, and since v15.0.1 they work from any folder. `prove attest --verify` accepts only receipts sealed by a key you trust ([ADR-0044](docs/adr/0044-trusted-receipt-seals.md)). `prove lean` proves 34 theorems about the safety rules that production calls (job leases, daily budget, merge and auto-merge, the agent monitor, data flow) and 25 about models. The rest of the TypeScript is tested, not proved ([ADR-0046](docs/adr/0046-proofs-about-the-shipped-code.md)).
+These are commands you run yourself, not pipeline stages. They need Rust, Lean 4 and Linux, and since v15.0.1 they work from any folder. `prove attest --verify` accepts only receipts sealed by a key you trust ([ADR-0044](docs/adr/0044-trusted-receipt-seals.md)). `prove lean` proves 48 theorems about the safety rules that production calls (job leases, daily budget, retries, stage order, agent patches, merge and auto-merge, the agent monitor, data flow) and 25 about models. The rest of the TypeScript is tested, not proved ([ADR-0046](docs/adr/0046-proofs-about-the-shipped-code.md)).
 
 **Also new since v9:**
 

@@ -102,6 +102,25 @@ describe("daemon dispatch safety", () => {
     expect([...s.labels]).toEqual(["pipeline/failed"]);
   });
 
+  test("no setting retries an issue more than three times", async () => {
+    const s = setup();
+    const generous = { ...CONFIG, maxRetries: 50 };
+    await s.ports.durability.queue.enqueue({
+      pool: DAEMON_ISSUE_POOL,
+      runId: "issue-7",
+      dedupeKey: "issue:7:attempt:3",
+      payload: { issue: 7, title: "Task", template: "fast", retryAttempt: 3, attempts: [] },
+    });
+    s.labels.delete(CONFIG.watchLabel);
+    const state = await cycle(s);
+    expect(s.controls.spawned).toHaveLength(1);
+    s.controls.pollResults.set(7, { state: "exited", exitCode: 1, logTail: "HTTP 503" });
+    await reapAndHeartbeatActive(s.ports, generous, state, GH);
+    expect([...s.labels]).toContain("pipeline/failed");
+    const comment = s.controls.githubWriter.writes.find((w) => w.op === "comment");
+    expect(String(comment?.detail)).toContain("retry 4 is over the retry cap");
+  });
+
   test("stopping the daemon gives its running issues back", async () => {
     const s = setup();
     s.ports.runtime.sleep = async () => {
