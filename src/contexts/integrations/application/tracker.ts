@@ -60,6 +60,24 @@ async function handleNotify(
   return 0;
 }
 
+async function handleInit(
+  args: readonly string[],
+  ws: WorkspaceStore,
+  io: TrackerIO,
+): Promise<number> {
+  const provider = args[1] ?? "";
+  if (!["none", "github", "linear", "jira"].includes(provider)) {
+    io.err("Usage: shipwright tracker init <none|github|linear|jira>");
+    return 1;
+  }
+  await ws.writeText(
+    `${ws.home}/.shipwright/tracker-config.json`,
+    `${JSON.stringify({ provider }, null, 2)}\n`,
+  );
+  io.out(`Initialized tracker config (provider: ${provider})`);
+  return 0;
+}
+
 export async function runTracker(
   args: readonly string[],
   ws: WorkspaceStore,
@@ -85,19 +103,7 @@ export async function runTracker(
     return 0;
   }
   if (sub === "notify") return handleNotify(args, ws, io);
-  if (sub === "init") {
-    const provider = args[1] ?? "";
-    if (!["none", "github", "linear", "jira"].includes(provider)) {
-      io.err("Usage: shipwright tracker init <none|github|linear|jira>");
-      return 1;
-    }
-    await ws.writeText(
-      `${ws.home}/.shipwright/tracker-config.json`,
-      `${JSON.stringify({ provider }, null, 2)}\n`,
-    );
-    io.out(`Initialized tracker config (provider: ${provider})`);
-    return 0;
-  }
+  if (sub === "init") return handleInit(args, ws, io);
   io.err(`Unknown command: ${sub}`);
   return 1;
 }
