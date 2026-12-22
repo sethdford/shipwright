@@ -115,6 +115,16 @@ export function watchPipelines(home: string) {
   return { most, stop: () => clearInterval(timer) };
 }
 
+/** What each stage of each run cost, failed ones too: one line for each time that a stage ran. */
+export function stageCosts(journal: readonly JournalEntry[]): readonly string[] {
+  return journal.flatMap(({ stream, type, data }) => {
+    if (type !== "stage.completed" && type !== "stage.failed") return [];
+    if (num(data.costUsd) === 0) return [];
+    const ended = type === "stage.failed" ? ", failed" : "";
+    return [`${stream} ${data.stage}: $${num(data.costUsd).toFixed(2)}${ended}`];
+  });
+}
+
 const num = (x: unknown): number => (typeof x === "number" ? x : 0);
 
 function readLedger(journal: readonly JournalEntry[]) {
