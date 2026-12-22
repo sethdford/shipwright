@@ -16,6 +16,7 @@ interface RunningHandle {
   readonly logPath: string;
   exited: boolean;
   exitCode: number;
+  stopping: boolean;
 }
 
 function buildPipelineArgv(scriptDir: string, spec: SpawnPipelineSpec): string[] {
@@ -94,7 +95,7 @@ export class ProcessDaemonWorker implements DaemonWorkerPort {
       stdout: logFile,
       stderr: logFile,
     });
-    const handle: RunningHandle = { proc, logPath, exited: false, exitCode: 0 };
+    const handle: RunningHandle = { proc, logPath, exited: false, exitCode: 0, stopping: false };
     void proc.exited.then((code) => {
       handle.exited = true;
       handle.exitCode = code;
@@ -129,8 +130,10 @@ export class ProcessDaemonWorker implements DaemonWorkerPort {
 
   async killJob(job: SpawnedJob): Promise<void> {
     const handle = this.handles.get(job.issue);
-    if (handle && !handle.exited) handle.proc.kill("SIGTERM");
-    this.handles.delete(job.issue);
+    if (!handle || handle.exited) return;
+    // The first signal lets the pipeline stop its own children; a second call means it hangs.
+    handle.proc.kill(handle.stopping ? "SIGKILL" : "SIGTERM");
+    handle.stopping = true;
   }
 
   async cleanupWorktree(worktree: string, branch: string): Promise<void> {

@@ -1,4 +1,5 @@
 import { err, ok } from "../../../shared/kernel/result";
+import { cutDiffNote } from "../domain/cut-diff";
 import { classifyQualityFindings } from "../domain/pipeline-machine";
 import type { PipelineState, StageId } from "../domain/pipeline-types";
 import { auditDiffIntegrity, parseReviewVerdict } from "../domain/proof-receipt";
@@ -46,9 +47,10 @@ async function runTest(state: PipelineState, ctx: StageContext): Promise<StageRe
 
 async function buildReviewData(state: PipelineState, ctx: StageContext): Promise<string> {
   const artDir = `${ctx.repoRoot}/.claude/pipeline-artifacts`;
-  const [stat, diff, plan, dod] = await Promise.all([
+  const [stat, diff, files, plan, dod] = await Promise.all([
     ctx.ports.git.diffStat(ctx.repoRoot, state.baseBranch),
     ctx.ports.git.diffText ? ctx.ports.git.diffText(ctx.repoRoot, state.baseBranch) : "",
+    ctx.ports.git.changedFiles?.(ctx.repoRoot, state.baseBranch) ?? null,
     ctx.ports.artifacts.read(`${artDir}/plan.md`),
     ctx.ports.artifacts.read(`${artDir}/dod.md`),
   ]);
@@ -59,6 +61,7 @@ async function buildReviewData(state: PipelineState, ctx: StageContext): Promise
     dod.ok ? `Definition of Done:\n${dod.value}` : "",
     `Diff stat:\n${stat}`,
     diff ? `Diff:\n${diff}` : "",
+    cutDiffNote(diff ?? "", files ?? []),
   ]
     .filter(Boolean)
     .join("\n\n");

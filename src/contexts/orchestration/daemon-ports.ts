@@ -104,6 +104,7 @@ export type JobPollResult =
 export interface DaemonWorkerPort {
   spawnPipeline(spec: SpawnPipelineSpec): Promise<Result<SpawnedJob, AdapterError>>;
   pollJob(job: SpawnedJob): Promise<JobPollResult>;
+  /** Asks the job to stop; a second call for the same job forces it. */
   killJob(job: SpawnedJob): Promise<void>;
   cleanupWorktree(worktree: string, branch: string): Promise<void>;
 }
