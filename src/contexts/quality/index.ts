@@ -51,6 +51,7 @@ export {
 } from "./application/patch-guard";
 export * from "./application/pcc";
 export { type ProofReport, type ProofRequest, runProof } from "./application/proof";
+export * from "./application/protocol-cli";
 export { type ProveIO, runProve } from "./application/prove";
 export { type RedteamIO, runRedteam } from "./application/redteam";
 export { type RegressionIO, runRegression } from "./application/regression";
@@ -181,6 +182,7 @@ export type {
   WebResult,
 } from "./domain/proof/result";
 export * from "./domain/proofglass-taint";
+export * from "./domain/protocol-bmc";
 export {
   type CaseScore,
   decideRatchet,

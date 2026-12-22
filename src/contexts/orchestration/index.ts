@@ -56,6 +56,7 @@ export { type LaunchdIO, runLaunchd } from "./application/launchd";
 export * from "./application/ops-cli";
 export { type PauseOptions, pause, readPause, resume } from "./application/pause";
 export { runRemote } from "./application/remote";
+export * from "./application/runtime-cli";
 export { runSre } from "./application/sre";
 export * from "./application/topology-cli";
 export type * from "./daemon-ports";
@@ -236,6 +237,7 @@ export {
   renderMachineListTable,
   renderRemoteHelp,
 } from "./domain/remote-render";
+export * from "./domain/runtime-attestation";
 export * from "./domain/sre-incident";
 export * from "./domain/topology-selector";
 export type { FixIO, FixPort, RepoPipelineOutcome } from "./fix-ports";
