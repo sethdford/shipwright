@@ -125,6 +125,61 @@ async function handleFailureExit(
   }
 }
 
+/**
+ * The pipeline stopped for a person. That is neither a success nor a failure: the issue leaves the
+ * queue without `pipeline/complete`, and the worktree stays, because `pipeline resume` needs it.
+ */
+async function handleWaitingExit(
+  ports: DaemonPorts,
+  config: DaemonConfig,
+  worker: ActiveWorker,
+  stage: string,
+  durSec: number,
+  noGithub: boolean,
+): Promise<void> {
+  if (!noGithub) {
+    await ports.githubWriter.updateIssueLabels(
+      worker.fence,
+      dispatchKey("daemon-waiting-labels", worker),
+      worker.issue,
+      { remove: ["in-progress", config.watchLabel], add: [] },
+    );
+    await ports.githubWriter.commentOnIssue(
+      worker.fence,
+      dispatchKey("daemon-waiting-comment", worker),
+      worker.issue,
+      waitingComment(worker, stage, config.watchLabel),
+    );
+  }
+  const at = new Date(ports.now()).toISOString();
+  const data = {
+    issue: worker.issue,
+    result: "waiting",
+    stage,
+    duration_s: durSec,
+    duration: formatDuration(durSec),
+  };
+  await ports.durability.journal.append(worker.fence, { type: "daemon.reap", at, data });
+  await appendDaemonEvent(ports.durability, "daemon.reap", at, data);
+  await ports.durability.queue.complete(worker.fence, "succeeded");
+}
+
+function waitingComment(worker: ActiveWorker, stage: string, watchLabel: string): string {
+  const folder = worker.job.worktree.split("/").at(-1);
+  return [
+    `The pipeline for issue #${worker.issue} is waiting for a person to approve its \`${stage}\` stage.`,
+    "",
+    `To go on, run this on the machine of the daemon, in the \`${folder}\` folder of its worktrees:`,
+    "",
+    "```",
+    `shipwright pipeline approve ${stage}`,
+    "shipwright pipeline resume",
+    "```",
+    "",
+    `To start over instead, add the \`${watchLabel}\` label.`,
+  ].join("\n");
+}
+
 /** Heartbeats running jobs and reaps finished ones with fenced GitHub updates and retries. */
 export async function reapAndHeartbeatActive(
   ports: DaemonPorts,
@@ -141,8 +196,12 @@ export async function reapAndHeartbeatActive(
     }
     state.active.delete(issue);
     reaped += 1;
-    await ports.workers.cleanupWorktree(worker.job.worktree, worker.job.branch);
     const durSec = Math.max(0, Math.floor(ports.now() / 1000) - worker.job.startedEpochSec);
+    if (polled.exitCode === 0 && polled.waitingAt) {
+      await handleWaitingExit(ports, config, worker, polled.waitingAt, durSec, opts.noGithub);
+      continue;
+    }
+    await ports.workers.cleanupWorktree(worker.job.worktree, worker.job.branch);
     if (polled.exitCode === 0) {
       await handleSuccessExit(ports, config, state, worker, durSec, opts.noGithub);
     } else {

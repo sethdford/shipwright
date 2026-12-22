@@ -121,7 +121,8 @@ function renderDaemonEvent(evt: StatusEventRecord): string | null {
       return `    ${time}  ↳ Spawned pipeline for #${evt.issue ?? ""}`;
     case "daemon.reap": {
       const dur = evt.duration_s && evt.duration_s > 0 ? ` (${formatElapsed(evt.duration_s)})` : "";
-      const outcome = evt.result === "success" ? "completed" : "failed";
+      const ended = evt.result === "success" ? "completed" : "failed";
+      const outcome = evt.result === "waiting" ? "waits for approval" : ended;
       return `    ${time}  ● #${evt.issue ?? ""} ${outcome}${dur}`;
     }
     case "stage.started":

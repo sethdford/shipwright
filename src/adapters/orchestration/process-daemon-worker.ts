@@ -1,5 +1,6 @@
 import { existsSync, mkdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
+import { parsePipelineStateMarkdown } from "../../contexts/delivery";
 import type {
   DaemonWorkerPort,
   JobPollResult,
@@ -37,6 +38,15 @@ function buildPipelineArgv(scriptDir: string, spec: SpawnPipelineSpec): string[]
   ];
 }
 
+/** The stage at which the pipeline in `worktree` waits for a person, from its own state file. */
+function waitingStage(worktree: string): string | null {
+  const file = join(worktree, ".claude", "pipeline-state.md");
+  if (!existsSync(file)) return null;
+  const state = parsePipelineStateMarkdown(readFileSync(file, "utf8"));
+  const stage = state.currentStage ?? "";
+  return state.status === "waiting_approval" && /^[a-z_]+$/.test(stage) ? stage : null;
+}
+
 /** Spawns isolated git worktrees and `shipwright pipeline` child workers for `shipwright daemon`. */
 export class ProcessDaemonWorker implements DaemonWorkerPort {
   private readonly handles = new Map<number, RunningHandle>();
@@ -56,6 +66,8 @@ export class ProcessDaemonWorker implements DaemonWorkerPort {
     const worktree = join(worktreeRoot, `daemon-issue-${spec.issue}`);
     const branch = `daemon/issue-${spec.issue}`;
     mkdirSync(worktreeRoot, { recursive: true });
+    // Queued again instead of approved: start over, not on top of the run that was waiting.
+    if (waitingStage(worktree)) await this.cleanupWorktree(worktree, branch);
     if (!existsSync(worktree)) {
       const wt = await runOrFail(this.runner, {
         argv: ["git", "worktree", "add", "-B", branch, worktree, spec.baseBranch],
@@ -108,7 +120,11 @@ export class ProcessDaemonWorker implements DaemonWorkerPort {
     const tail = existsSync(handle.logPath)
       ? readFileSync(handle.logPath, "utf8").split("\n").slice(-50).join("\n")
       : "";
-    return { state: "exited", exitCode: handle.exitCode, logTail: tail };
+    const waitingAt = waitingStage(job.worktree);
+    return {
+      ...{ state: "exited", exitCode: handle.exitCode, logTail: tail },
+      ...(waitingAt ? { waitingAt } : {}),
+    };
   }
 
   async killJob(job: SpawnedJob): Promise<void> {

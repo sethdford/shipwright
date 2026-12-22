@@ -93,7 +93,13 @@ export type JobPollResult =
       readonly filesChanged?: number;
       readonly lastError?: string;
     }
-  | { readonly state: "exited"; readonly exitCode: number; readonly logTail: string };
+  | {
+      readonly state: "exited";
+      readonly exitCode: number;
+      readonly logTail: string;
+      /** The stage at which the pipeline stopped for a person; its worktree is needed to go on. */
+      readonly waitingAt?: string;
+    };
 
 export interface DaemonWorkerPort {
   spawnPipeline(spec: SpawnPipelineSpec): Promise<Result<SpawnedJob, AdapterError>>;
