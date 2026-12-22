@@ -7,6 +7,7 @@ import {
   nothingMerged,
   type Rule,
   shipped,
+  shippedOrWaiting,
   signInRefused,
   waitsForPerson,
 } from "./rules";
@@ -40,10 +41,10 @@ const allSettled = (w: World): boolean =>
     i.labels.some((l) => l === "pipeline/complete" || l === "pipeline/failed"),
   );
 
-/** The daemon has let go of every issue, however it ended. */
-const released = (w: World): boolean =>
-  allSettled(w) ||
-  issuesOf(w).every((i) => !i.labels.some((l) => l === "shipwright" || l === "in-progress"));
+/** Every issue is done or waits for a person: none is worked on, and none will be started. */
+const noneInProgress = (w: World): boolean =>
+  issuesOf(w).every((i) => !i.labels.some((l) => l === "shipwright" || l === "in-progress")) &&
+  w.idleMs() > 5000;
 
 const tokens = { input: 4000, output: 400 };
 
@@ -171,13 +172,12 @@ export const SCENARIOS: readonly Scenario[] = [
   },
   {
     name: "same-file",
-    shows: "two issues that change the same file at the same time are both merged",
+    shows: "of two changes to one file, the second gets main merged in and then waits for a person",
     world: { respond: goodEngineer },
     issues: named("reaches", "above"),
-    expect: shipped,
-    over: allSettled,
+    expect: shippedOrWaiting,
+    over: noneInProgress,
     deadlineS: 420,
-    openBug: "the second pull request conflicts with main, and every retry builds on the old base",
   },
   {
     name: "waits-for-person",
@@ -188,7 +188,6 @@ export const SCENARIOS: readonly Scenario[] = [
     expect: waitsForPerson,
     over: mergeRefused,
     deadlineS: 240,
-    openBug: "the daemon labels the waiting issue pipeline/complete",
   },
   {
     name: "real-model",
@@ -196,7 +195,7 @@ export const SCENARIOS: readonly Scenario[] = [
     world: { dailyCapUsd: 10, daemon: { max_retries: 1 } },
     issues: twoFeatures,
     expect: deliveredWork,
-    over: released,
+    over: noneInProgress,
     deadlineS: 2400,
     live: true,
   },

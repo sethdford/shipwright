@@ -290,6 +290,17 @@ The full set of 16 stages, in order: intake, spec_generation, plan, design, buil
 | `enterprise` | 15             | all except spec_generation, spec_verification, steward |
 | `cost-aware` | 11             | plan, review, pr (deploy and validate disabled) |
 
+A stage's `config` can set these, and a flag on the command line wins:
+
+| Setting | Stages | Effect |
+| --- | --- | --- |
+| `model` | plan, design, build, review, steward | The model for that stage, unless an applied route chose one |
+| `max_iterations` | build, steward | Iterations of the build loop, or of each fix of an open PR |
+| `max_minutes` | build | Time limit of the build loop |
+| `max_rounds`, `wait_timeout_s`, `poll_interval_s` | steward | How often an open PR is fixed, how long it is watched, and how often it is checked |
+
+Other settings in the shipped templates, such as `coverage_min`, have no effect in the TypeScript pipeline yet.
+
 ### Fast (`fast`)
 
 Quick changes. Stages: intake, spec_generation, build, test, compound_quality, pr, steward. Plan, review, deploy, and validate are disabled. All enabled stages are auto.

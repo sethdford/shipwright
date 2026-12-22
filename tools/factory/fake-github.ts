@@ -49,7 +49,8 @@ export function startFakeGithub(binDir: string, git: FakeGitRemote, fault: GhFau
   const withConflicts = (argv: readonly string[], res: ProcessResult): ProcessResult => {
     const path = argv.find((a) => /^repos\/[^/]+\/[^/]+\/pulls\/\d+$/.test(a));
     const pull = path && twin.store.getPull(Number(path.split("/").pop()));
-    if (!pull || argv.includes("-X") || !res.stdout.startsWith("{")) return res;
+    const writes = argv.includes("-X") && argv[argv.indexOf("-X") + 1] !== "GET";
+    if (!pull || writes || !res.stdout.startsWith("{")) return res;
     const conflicts = pull.state === "open" && git.conflicts("main", pull.headRef);
     return { ...res, stdout: `${JSON.stringify({ ...JSON.parse(res.stdout), conflicts })}\n` };
   };

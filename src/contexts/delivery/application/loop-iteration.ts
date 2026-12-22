@@ -57,7 +57,15 @@ async function runSingleTestCmd(
   const hasBase = Boolean(baseSha);
   const baseOutput =
     hasBase && ports.git.runBaseTests ? await ports.git.runBaseTests(repoRoot, baseSha, cmd) : null;
-  const outcome = evaluateTestGateDiff(false, output, baseOutput, hasBase, lockedTests);
+  const timedOut = !res.ok || res.value.timedOut;
+  const all = res.ok ? (res.value.output ?? output) : output;
+  const outcome = evaluateTestGateDiff(
+    false,
+    timedOut ? "" : all,
+    baseOutput,
+    hasBase,
+    lockedTests,
+  );
   return { cmd, output, outcome };
 }
 

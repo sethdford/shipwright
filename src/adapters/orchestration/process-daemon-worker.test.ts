@@ -1,55 +1,80 @@
-import { expect, test } from "bun:test";
-import { chmodSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { afterEach, expect, test } from "bun:test";
+import { existsSync, mkdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
-import { createTestEnv } from "../../testing/test-env";
+import { createTestEnv, type TestEnv } from "../../testing/test-env";
+import { BunProcessRunner } from "../process/bun-process-runner";
 import { ProcessDaemonWorker } from "./process-daemon-worker";
 
-const SPEC = {
-  issue: 7,
-  title: "Add a widget",
-  template: "autonomous",
-  baseBranch: "main",
-  model: "",
-  effortLevel: "",
-  fallbackModel: "",
-  skipGates: false,
-};
-/** Stands in for `sw`: writes to both streams in turn and fails. */
-const SW = `#!/bin/sh
-for i in 1 2 3; do echo "out $i $ATTEMPT_TEXT"; echo "err $i" >&2; done
-exit 3
-`;
+const PROC_ENV = { PATH: "/usr/local/bin:/usr/bin:/bin", GIT_CONFIG_GLOBAL: "/dev/null" };
+let env: TestEnv | undefined;
+afterEach(() => env?.cleanup());
 
-test("a job's log has both streams in order and keeps earlier attempts", async () => {
-  const env = createTestEnv();
-  try {
-    writeFileSync(join(env.root, "sw"), SW);
-    chmodSync(join(env.root, "sw"), 0o755);
-    // The worktree is already there, as it is for a retry, so git is not needed.
-    mkdirSync(join(env.stateDir, "worktrees", "daemon-issue-7"), { recursive: true });
-    const runner = { run: () => Promise.reject(new Error("no command expected")) };
-    const attempt = async (retryAttempt: number) => {
-      const childEnv = { ATTEMPT_TEXT: retryAttempt === 0 ? "first" : "second" };
-      const worker = new ProcessDaemonWorker(runner, env.root, env.root, env.stateDir, childEnv);
-      const job = await worker.spawnPipeline({ ...SPEC, retryAttempt });
-      if (!job.ok) throw new Error(job.error.message);
-      for (;;) {
-        const poll = await worker.pollJob(job.value);
-        if (poll.state === "exited") return poll;
-        await Bun.sleep(10);
-      }
-    };
-    await attempt(0);
-    const second = await attempt(1);
-    expect(second.exitCode).toBe(3);
-    expect(second.logTail.trim().split("\n")).toEqual(
-      [1, 2, 3].flatMap((i) => [`out ${i} second`, `err ${i}`]),
-    );
-    const log = readFileSync(join(env.stateDir, "logs", "issue-7.log"), "utf8");
-    expect(log).toContain("attempt 1, ");
-    expect(log).toContain("out 3 first");
-    expect(log).toContain("attempt 2, ");
-  } finally {
-    env.cleanup();
+/** A `sw` that leaves the state file of a pipeline with this status, and a file of its own. */
+async function start(status: string) {
+  env = createTestEnv();
+  const repo = join(env.root, "repo");
+  const scripts = join(env.root, "scripts");
+  for (const dir of [repo, scripts]) mkdirSync(dir);
+  const state = `---\nstatus: ${status}\ncurrent_stage: merge\n---`;
+  const script = `#!/bin/sh\nmkdir -p .claude\nprintf '%s' '${state}' > .claude/pipeline-state.md\ntouch work\n`;
+  writeFileSync(join(scripts, "sw"), script, { mode: 0o755 });
+  const runner = new BunProcessRunner();
+  for (const args of [
+    ["init", "-q", "-b", "main"],
+    ["-c", "user.name=t", "-c", "user.email=t@t", "commit", "-q", "--allow-empty", "-m", "init"],
+  ]) {
+    await runner.run({ argv: ["git", ...args], cwd: repo, env: PROC_ENV, timeoutMs: 20_000 });
   }
+  const worker = new ProcessDaemonWorker(runner, repo, scripts, env.stateDir, PROC_ENV);
+  const spec = {
+    ...{ issue: 7, title: "t", template: "standard", baseBranch: "main", skipGates: false },
+    ...{ model: "", effortLevel: "", fallbackModel: "", retryAttempt: 0 },
+  };
+  const spawned = await worker.spawnPipeline(spec);
+  if (!spawned.ok) throw new Error(spawned.error.message);
+  let polled = await worker.pollJob(spawned.value);
+  while (polled.state === "running") {
+    await Bun.sleep(10);
+    polled = await worker.pollJob(spawned.value);
+  }
+  return { worker, spec, worktree: spawned.value.worktree, polled };
+}
+
+test("says at which stage a pipeline stopped for a person", async () => {
+  const { polled } = await start("waiting_approval");
+  expect(polled).toMatchObject({ state: "exited", exitCode: 0, waitingAt: "merge" });
+});
+
+test("a finished pipeline waits for nobody", async () => {
+  expect((await start("complete")).polled).not.toHaveProperty("waitingAt");
+});
+
+test("an issue queued again starts over instead of on top of the run that waited", async () => {
+  const { worker, spec, worktree } = await start("waiting_approval");
+  writeFileSync(join(worktree, "left-over"), "");
+  expect((await worker.spawnPipeline(spec)).ok).toBe(true);
+  expect(existsSync(join(worktree, "left-over"))).toBe(false);
+});
+
+test("a new issue starts from origin's base, not from the copy that nobody pulled", async () => {
+  const { worker, spec, worktree } = await start("complete");
+  const runner = new BunProcessRunner();
+  const root = env?.root ?? "";
+  const git = async (cwd: string, ...args: string[]) => {
+    const id = ["-c", "user.name=t", "-c", "user.email=t@t"];
+    const r = await runner.run({ argv: ["git", ...id, ...args], cwd, env: PROC_ENV });
+    if (r.exitCode !== 0) throw new Error(`git ${args.join(" ")} failed`);
+  };
+  const [repo, other] = [join(root, "repo"), join(root, "other")];
+  await git(root, "clone", "-q", "--bare", repo, join(root, "origin.git"));
+  await git(repo, "remote", "add", "origin", join(root, "origin.git"));
+  await git(root, "clone", "-q", "-b", "main", join(root, "origin.git"), other);
+  writeFileSync(join(other, "merged.ts"), "");
+  await git(other, "add", "-A");
+  await git(other, "commit", "-qm", "merged on GitHub");
+  await git(other, "push", "-q", "origin", "main");
+
+  await worker.cleanupWorktree(worktree, "daemon/issue-7");
+  const next = await worker.spawnPipeline(spec);
+  expect(next.ok && existsSync(join(next.value.worktree, "merged.ts"))).toBe(true);
 });

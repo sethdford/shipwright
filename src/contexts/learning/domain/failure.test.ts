@@ -13,13 +13,13 @@ describe("classifyFailure", () => {
     expect(classifyFailure({ text })).toBe("auth");
   });
 
-  test("a pipeline whose sign-in the model refused is an auth failure", () => {
+  test("a pipeline whose account the model refused is an auth failure", () => {
     const text = [
       "  ✗ Stage plan failed: Credit balance is too low",
-      "  ✗ The model refused Shipwright's sign-in, so a retry cannot help.",
+      "  ✗ The model refused this account, so a retry cannot help.",
     ].join("\n");
     expect(classifyFailure({ text })).toBe("auth");
-    expect(classifyFailure({ text: "The model refused Shipwright's sign-in" })).toBe("unknown");
+    expect(classifyFailure({ text: "The model refused this account" })).toBe("unknown");
   });
 
   test("auth outranks transient when a log has both", () => {
@@ -234,4 +234,10 @@ describe("hardened failure classification (#8674)", () => {
       classifyFailure({ text: "spinning...\rAPI Error: 503 Service Unavailable", normalize: true }),
     ).toBe("transient");
   });
+});
+
+test("the pipeline's own budget stop is a budget failure, not an unknown one", () => {
+  const text =
+    "Stage plan failed: Daily budget exhausted ($2.14 of $1.00 spent); not starting plan";
+  expect(classifyFailure({ text })).toBe("budget");
 });

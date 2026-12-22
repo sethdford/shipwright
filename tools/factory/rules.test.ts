@@ -1,11 +1,18 @@
 import { describe, expect, test } from "bun:test";
 import type { Evidence } from "./evidence";
-import { alwaysTrue, handedBack, nothingMerged, shipped, waitsForPerson } from "./rules";
+import {
+  alwaysTrue,
+  handedBack,
+  nothingMerged,
+  shipped,
+  shippedOrWaiting,
+  waitsForPerson,
+} from "./rules";
 
 const SHA = "a".repeat(40);
 const merged: Evidence = {
   issues: [{ number: 1, state: "closed", labels: ["pipeline/complete"], comments: [] }],
-  pulls: [{ state: "merged", body: "Closes #1" }],
+  pulls: [{ state: "merged", body: "Closes #1", conflicts: false }],
   mainCommits: [SHA],
   mergeCommits: [SHA],
   billedTokens: 1000,
@@ -65,7 +72,7 @@ describe("how an issue may end", () => {
     issues: [{ number: 1, state, labels, comments }],
     mainCommits: [],
     mergeCommits: [],
-    pulls: [{ state: "open", body: "Closes #1" }],
+    pulls: [{ state: "open", body: "Closes #1", conflicts: false }],
   });
 
   test("shipped: merged, closed and labeled", () => {
@@ -81,6 +88,21 @@ describe("how an issue may end", () => {
     const watched = issue(["pipeline/failed", "shipwright"], [comment]);
     expect(handedBack({ ...merged, ...watched })).toHaveLength(1);
     expect(handedBack({ ...merged, ...watched, mainCommits: [SHA] })).toHaveLength(2);
+  });
+
+  test("two changes to one file: merged, or open without a conflict", () => {
+    const [closed, open] = [
+      { number: 1, state: "closed", labels: [], comments: [] },
+      { number: 2, state: "open", labels: [], comments: [] },
+    ];
+    const pull = (state: string, conflicts = false) => ({ state, body: "", conflicts });
+    const end = (...pulls: ReturnType<typeof pull>[]) =>
+      shippedOrWaiting({ ...merged, issues: [closed, open], pulls });
+    expect(end(pull("merged"), pull("open"))).toEqual([]);
+    expect(end(pull("merged"), pull("open", true))).toHaveLength(1);
+    expect(end(pull("merged"))).toHaveLength(1);
+    expect(end(pull("merged"), pull("merged"))).toHaveLength(1);
+    expect(end(pull("open"), pull("open"))).toHaveLength(2);
   });
 
   test("waiting for a person: open, and not called complete", () => {

@@ -19,7 +19,7 @@ export const ZERO_USAGE: AgentUsage = {
 const TRANSIENT_TEXT =
   /API Error: (429|5\d\d)|overloaded|rate.?limit|fetch failed|ECONNREFUSED|ECONNRESET|EAI_AGAIN|ETIMEDOUT/i;
 const AUTH_TEXT =
-  /authentication_error|invalid api key|failed to authenticate|not logged in|credit balance|API Error: 401|oauth token/i;
+  /authentication_error|invalid api key|failed to authenticate|not logged in|credit balance|hit your [\w -]{0,30}limit|usage limit reached|API Error: 401|oauth token/i;
 
 const ASSISTANT_ERROR_KIND: Partial<Record<SDKAssistantMessageError, AgentFailureKind>> = {
   rate_limit: "transient",

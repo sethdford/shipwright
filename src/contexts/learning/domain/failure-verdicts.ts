@@ -7,11 +7,12 @@ const NOTHING_TO_DO = {
   scope: "any",
 } as const;
 
-// The line the pipeline prints below a stage that failed because the model refused the sign-in.
-const SIGN_IN_REFUSED = {
-  pattern: /^ {2}✗ The model refused Shipwright's sign-in/m,
+// The line the pipeline prints below a stage that failed because the model refused the account:
+// a bad sign-in, no credit left, or a plan limit that was reached.
+const ACCOUNT_REFUSED = {
+  pattern: /^ {2}✗ The model refused this account/m,
   cls: "auth",
   scope: "any",
 } as const;
 
-export const PIPELINE_VERDICT_RULES = [SIGN_IN_REFUSED, NOTHING_TO_DO] as const;
+export const PIPELINE_VERDICT_RULES = [ACCOUNT_REFUSED, NOTHING_TO_DO] as const;

@@ -19,7 +19,12 @@ export interface Evidence {
     readonly labels: readonly string[];
     readonly comments: readonly string[];
   }[];
-  readonly pulls: readonly { readonly state: string; readonly body: string }[];
+  readonly pulls: readonly {
+    readonly state: string;
+    readonly body: string;
+    /** Open, and main cannot be merged into it without a person. */
+    readonly conflicts: boolean;
+  }[];
   /** Commits on main after the first one. */
   readonly mainCommits: readonly string[];
   readonly mergeCommits: readonly string[];
@@ -119,7 +124,11 @@ export function collect(
       labels: i.labels,
       comments: i.comments.map((c) => c.body),
     })),
-    pulls: pulls.map((p) => ({ state: p.state, body: p.body })),
+    pulls: pulls.map((p) => ({
+      state: p.state,
+      body: p.body,
+      conflicts: p.state === "open" && world.git.conflicts("main", p.headRef),
+    })),
     mainCommits: world.git.newOnMain(),
     mergeCommits: pulls.flatMap((p) => (p.mergeSha ? [p.mergeSha] : [])),
     billedTokens: world.billed.tokens,

@@ -1,7 +1,9 @@
 /** Records what runs learn and offers it to later ones (ADR-0048). */
 import { classifyFailure } from "../domain/failure";
+import { failedAttempts, renderLastAttempt } from "../domain/last-attempt";
 import { isControlRun } from "../domain/lesson-trial";
 import {
+  type AttemptEnd,
   foldLessons,
   type LessonQuery,
   type LessonRecord,
@@ -37,8 +39,11 @@ const MAX_FILES = 8;
 /** Failures of the surroundings: no edit to the code fixes them, so they teach nothing. */
 const NOT_ABOUT_CODE: ReadonlySet<string> = new Set(["auth", "transient", "budget", "environment"]);
 
+const isAboutCode = (error: string): boolean =>
+  namesFailedTest(error) || !NOT_ABOUT_CODE.has(classifyFailure({ text: error }));
+
 function codeSymptom(ports: RunLessonPorts, error: string): string | null {
-  if (!namesFailedTest(error) && NOT_ABOUT_CODE.has(classifyFailure({ text: error }))) return null;
+  if (!isAboutCode(error)) return null;
   const symptom = symptomOf(error);
   return symptom && ports.screen(symptom);
 }
@@ -111,4 +116,38 @@ export async function recordRunResult(
   result: { readonly success: boolean; readonly repairs: number; readonly costUsd: number },
 ): Promise<void> {
   await ports.log.append({ ...base(ports, run), kind: "result", ...result });
+}
+
+const MAX_ATTEMPT_ERROR = 1200;
+
+/**
+ * Remembers how a run on an issue ended. A failure of the surroundings (budget, sign-in, network)
+ * says nothing about the change, so the end before it stays the one to know.
+ */
+export async function recordAttempt(
+  ports: RunLessonPorts,
+  run: LessonRun,
+  issue: string,
+  failure: Omit<AttemptEnd, "issue"> | null,
+): Promise<void> {
+  const entry = { ...base(ports, run), kind: "attempt", issue } as const;
+  if (!failure) return ports.log.append(entry);
+  if (!isAboutCode(failure.error)) return;
+  const error = ports.screen(failure.error.trim().slice(-MAX_ATTEMPT_ERROR));
+  if (!error) return;
+  const tried = failure.tried && ports.screen(failure.tried.slice(0, MAX_FIX));
+  const files = failure.files?.slice(0, MAX_FILES) ?? [];
+  await ports.log.append({
+    ...entry,
+    failure: { stage: failure.stage, error, ...(tried ? { tried, files } : {}) },
+  });
+}
+
+/** For the plan and build of a new run on `issue`; empty when the last one succeeded. */
+export async function recallLastAttempt(
+  ports: RunLessonPorts,
+  run: LessonRun,
+  issue: string,
+): Promise<string> {
+  return renderLastAttempt(failedAttempts(await ports.log.read(run.repo), issue, run.runId));
 }

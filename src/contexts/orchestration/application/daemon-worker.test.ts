@@ -90,6 +90,61 @@ describe("daemon durable worker loop and start lifecycle", () => {
     }
   });
 
+  test("a pipeline that waits for approval is not finished: its worktree stays (ADR-0047)", async () => {
+    const { ports, controls } = createFakeDaemonPorts();
+    controls.openIssues = [{ number: 7, title: "Ship feature", body: "", labels: ["shipwright"] }];
+    const state = createWorkerLoopState(2);
+    await pollAndEnqueueIssues(ports, DEFAULT_DAEMON_CONFIG, state, { noGithub: false });
+    const opts = { noGithub: false, workerId: "w-1" };
+    await claimAndDispatchOne(ports, DEFAULT_DAEMON_CONFIG, state, opts);
+    const exited = { state: "exited", exitCode: 0, logTail: "" } as const;
+    controls.pollResults.set(7, { ...exited, waitingAt: "merge" });
+    await reapAndHeartbeatActive(ports, DEFAULT_DAEMON_CONFIG, state, { noGithub: false });
+
+    expect(state.active.size).toBe(0);
+    expect(controls.cleanedWorktrees).toEqual([]);
+    const [labels, comment] = controls.githubWriter.writes.slice(-2);
+    // Without the watch label the next poll does not start the issue again.
+    expect(labels?.detail).toEqual({ remove: ["in-progress", "shipwright"], add: [] });
+    expect(comment?.detail).toContain("shipwright pipeline approve merge");
+    expect(comment?.detail).toContain("A comment on the pull request says why.");
+    const events = await ports.durability.journal.read("issue-7");
+    expect(events.ok && events.value.at(-1)?.data.result).toBe("waiting");
+  });
+
+  test("a pipeline over the hard time limit is stopped, then handled as a failure", async () => {
+    const { ports, controls } = createFakeDaemonPorts();
+    controls.openIssues = [{ number: 7, title: "Hangs", body: "", labels: ["shipwright"] }];
+    const state = createWorkerLoopState(2);
+    await pollAndEnqueueIssues(ports, DEFAULT_DAEMON_CONFIG, state, { noGithub: false });
+    const opts = { noGithub: false, workerId: "w-1" };
+    await claimAndDispatchOne(ports, DEFAULT_DAEMON_CONFIG, state, opts);
+    let killed = 0;
+    ports.workers.killJob = async () => void killed++;
+    const reapWith = (hardLimitS: number) => {
+      const health = { ...DEFAULT_DAEMON_CONFIG.health, hardLimitS };
+      const later = { ...ports, now: () => ports.now() + 7200_000 };
+      const config = { ...DEFAULT_DAEMON_CONFIG, health };
+      return reapAndHeartbeatActive(later, config, state, { noGithub: false });
+    };
+    controls.pollResults.set(7, { state: "running" });
+    for (const [limit, kills] of [
+      [0, 0],
+      [7300, 0],
+      [3600, 1],
+    ] as const) {
+      expect(await reapWith(limit)).toBe(0);
+      expect(killed).toBe(kills);
+    }
+    expect(controls.cleanedWorktrees).toEqual([]);
+
+    controls.pollResults.set(7, { state: "exited", exitCode: 143, logTail: "Stage: build" });
+    expect(await reapWith(3600)).toBe(1);
+    const events = await ports.durability.journal.read("issue-7");
+    const last = events.ok ? events.value.at(-1)?.data : undefined;
+    expect(last).toMatchObject({ result: "failure", failure_class: "timeout" });
+  });
+
   test("transient failure schedules durable retry with notBefore; auth failure escalates immediately", async () => {
     const { ports, controls } = createFakeDaemonPorts();
     controls.openIssues = [

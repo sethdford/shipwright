@@ -210,3 +210,22 @@ test("after the caller's grace period, no checks means no CI: done", () => {
   expect(d.action).toBe("done");
   expect(d.reason).toContain("no CI");
 });
+
+test("a conflict with the base goes first, because GitHub runs no checks until it is gone", () => {
+  const open = { conflicts: true, canMergeBase: true, comments: [ask(1)] };
+  const none = checks({ total: 0, passed: 0 });
+  expect(decideNext(obs({ ...open, checks: none }), EMPTY_HISTORY).action).toBe("merge-base");
+  const d = decideNext(obs(open), hist({ rounds: DEFAULT_LIMITS.maxRounds }));
+  expect(d.action).toBe("stop");
+  expect(d.reason).toContain("conflicts with its base branch");
+  expect(decideNext(obs({ ...open, prState: "merged" }), EMPTY_HISTORY).action).toBe("done");
+  expect(decideNext(obs({ ...open, fork: true }), EMPTY_HISTORY).action).toBe("stop");
+});
+
+test("a caller that cannot resolve a conflict still fixes, but never calls the PR done", () => {
+  const conflicts = { conflicts: true };
+  expect(decideNext(obs(conflicts), EMPTY_HISTORY).action).toBe("stop");
+  const running = obs({ ...conflicts, checks: checks({ pending: 1 }) });
+  expect(decideNext(running, EMPTY_HISTORY).action).toBe("stop");
+  expect(decideNext(obs({ ...conflicts, comments: [ask(1)] }), EMPTY_HISTORY).action).toBe("fix");
+});

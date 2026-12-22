@@ -108,8 +108,13 @@ function acceptance(f: Feature): string {
 const plan = (f: Feature) =>
   `# Plan\n\n## Task Checklist\n- [ ] Add ${f.name} to ${f.file}.ts\n\n## Definition of Done\n- [ ] ${f.name} is exported and tested\n`;
 
+/** Every feature adds lines of its own, so the right answer to a conflict is to keep both sides. */
+const keepBothSides = (file: string) =>
+  `both=$(grep -vE '^(<<<<<<<|[|]{7}|=======|>>>>>>>)' ${file}); printf '%s\n' "$both" > ${file}`;
+
 /** What the engineer types to build the feature: the code, its test, a run of the tests, a commit. */
 export const buildSteps = (f: Feature): readonly string[] => [
+  keepBothSides(`${f.file}.ts`),
   `grep -q 'const ${f.name} ' ${f.file}.ts || printf '\\nexport const ${f.name} = (a: number, b: number): number => ${f.code};\\n' >> ${f.file}.ts`,
   `cat > ${f.name}.test.ts <<'TEST'\n${testFile(f, "./")}\nTEST`,
   "bun test 2>&1 | tail -5",

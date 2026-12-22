@@ -10,6 +10,10 @@ export interface RunLessonsPort {
     run: LessonRunRef,
     query: { readonly task?: string; readonly error?: string },
   ): Promise<string>;
+  /** How the last run on `issue` failed; empty when it did not. */
+  lastAttempt(run: LessonRunRef, issue: string): Promise<string>;
+  /** The run on `issue` ended: `failure` is null when it succeeded. */
+  attemptEnded(run: LessonRunRef, issue: string, failure: AttemptFailure | null): Promise<void>;
   checkFailed(run: LessonRunRef, error: string): Promise<void>;
   /** The check that ended with `error` passed after an edit to `files`. */
   repaired(run: LessonRunRef, repair: RunRepair): Promise<void>;
@@ -17,6 +21,13 @@ export interface RunLessonsPort {
     run: LessonRunRef,
     result: { readonly success: boolean; readonly repairs: number; readonly costUsd: number },
   ): Promise<void>;
+}
+
+export interface AttemptFailure {
+  readonly stage: string;
+  readonly error: string;
+  readonly tried?: string;
+  readonly files?: readonly string[];
 }
 
 export interface RunRepair {

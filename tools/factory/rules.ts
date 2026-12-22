@@ -134,5 +134,22 @@ export const deliveredWork: Rule = ({ issues, pulls, ledgerUsd }) => {
   ];
 };
 
+/**
+ * At least one issue was merged; each other one has an open pull request that merges cleanly.
+ * A change that Shipwright had to combine with another one is for a person to merge.
+ */
+export const shippedOrWaiting: Rule = ({ issues, pulls }) => {
+  const states = pulls.map((p) => p.state);
+  const merged = states.filter((s) => s === "merged").length;
+  const clean = pulls.filter((p) => p.state === "open" && !p.conflicts).length;
+  const closed = issues.filter((i) => i.state === "closed").length;
+  const all = `pull requests: ${states.join(", ") || "none"}`;
+  return [
+    ...(merged > 0 ? [] : [`nothing was merged; ${all}`]),
+    ...(merged + clean === issues.length ? [] : [`not every issue has a clean ending; ${all}`]),
+    ...(closed === merged ? [] : [`${merged} were merged, but ${closed} issues are closed`]),
+  ];
+};
+
 export const nothingMerged: Rule = ({ mainCommits }) =>
   mainCommits.length > 0 ? ["work reached main although it should not have"] : [];

@@ -14,11 +14,15 @@ const runOf = (state: PipelineState, src: LessonSource) => ({
   runId: state.runId,
 });
 
-/** Lessons for the failure being repaired, or for the task when nothing has failed. */
+/** Lessons for the failure being repaired; at the start, how the last run failed and what fits the task. */
 export async function recallLessons(state: PipelineState, ctx: LessonSource): Promise<string> {
-  const task = `${state.goal}\n${state.issueBody}`;
-  const query = state.lastError ? { error: state.lastError } : { task };
-  return (await ctx.ports.lessons?.recall(runOf(state, ctx), query)) ?? "";
+  const { lessons } = ctx.ports;
+  if (!lessons) return "";
+  const run = runOf(state, ctx);
+  if (state.lastError) return lessons.recall(run, { error: state.lastError });
+  const last = state.issueNumber ? await lessons.lastAttempt(run, state.issueNumber) : "";
+  const known = await lessons.recall(run, { task: `${state.goal}\n${state.issueBody}` });
+  return [last, known].filter(Boolean).join("\n\n");
 }
 
 /** After `stage` failed. `next` is running when a build will now try to repair it. */
@@ -62,10 +66,23 @@ export async function noteGatePassed(
   return undefined;
 }
 
+function attemptFailure(final: PipelineState) {
+  const { fix, files } = final.openFailure ?? {};
+  const tried = fix ? { tried: fix, ...(files ? { files } : {}) } : {};
+  return { stage: final.currentStage || "start", error: final.lastError, ...tried };
+}
+
 export async function noteRunFinished(final: PipelineState, src: LessonSource): Promise<void> {
   if (final.status !== "complete" && final.status !== "failed") return;
-  await src.ports.lessons?.finished(runOf(final, src), {
-    success: final.status === "complete",
+  const { lessons } = src.ports;
+  if (!lessons) return;
+  const success = final.status === "complete";
+  if (final.issueNumber) {
+    const failure = success ? null : attemptFailure(final);
+    await lessons.attemptEnded(runOf(final, src), final.issueNumber, failure);
+  }
+  await lessons.finished(runOf(final, src), {
+    success,
     repairs: final.selfHealCount,
     costUsd: (final.earlierCostUsd ?? 0) + final.costUsd,
   });
