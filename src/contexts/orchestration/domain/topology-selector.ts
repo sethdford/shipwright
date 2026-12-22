@@ -175,16 +175,13 @@ function stripCommentsStringAware(code: string): string {
       }
       out += code.slice(i, j);
       i = j;
-    } else if (ch === "/" && next === "/") {
+    } else if (ch === "#" || (ch === "/" && next === "/")) {
       while (i < code.length && code[i] !== "\n") i += 1;
       out += " ";
     } else if (ch === "/" && next === "*") {
       i += 2;
       while (i < code.length && !(code[i] === "*" && code[i + 1] === "/")) i += 1;
       i = Math.min(code.length, i + 2);
-      out += " ";
-    } else if (ch === "#") {
-      while (i < code.length && code[i] !== "\n") i += 1;
       out += " ";
     } else {
       out += ch;

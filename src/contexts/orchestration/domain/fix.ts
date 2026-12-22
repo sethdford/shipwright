@@ -181,6 +181,12 @@ export function renderFixHeader(
   return lines.join("\n");
 }
 
+export function fixStatusIcon(r: FixRepoState) {
+  if (r.status === "pass") return "✓";
+  if (r.status === "fail") return "✗";
+  return "⋯";
+}
+
 export function renderFixSummary(
   goal: string,
   repos: readonly FixRepoState[],
@@ -197,7 +203,7 @@ export function renderFixSummary(
     "  ────────────────────────────────────────────────────────────────",
   ];
   for (const r of repos) {
-    const icon = r.status === "pass" ? "✓" : r.status === "fail" ? "✗" : "⋯";
+    const icon = fixStatusIcon(r);
     lines.push(
       `  ${r.name.padEnd(16)} ${icon} ${r.status.padEnd(8)} ${r.pr_url.padEnd(30)} ${r.duration}`,
     );

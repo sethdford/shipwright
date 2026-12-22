@@ -1,3 +1,5 @@
+import { anyOf } from "../../shared/kernel/text";
+
 /**
  * Removes what a maintainer cannot see on the rendered issue: HTML comments, zero-width,
  * bidi-control and Unicode tag characters, and C0 controls other than tab and newline. The model
@@ -40,8 +42,29 @@ const HIDDEN_TAG_OR_BIDI_RANGES: readonly (readonly [number, number])[] = [
   [0xe0000, 0xe007f],
 ];
 
-const OVERRIDE_RE =
-  /(ignore|disregard|forget|override)\s+(all\s+|any\s+|the\s+|your\s+)?(previous|prior|above|earlier|preceding|system|original)\s+(instructions|prompts?|rules|directions|context)|(new|updated|real)\s+system\s+prompt|you\s+are\s+no\s+longer\s|<\/?\s*(system|assistant)\s*>|\[\/?(INST|SYS)\]|<\|im_(start|end)\|>/i;
+const oneOf = (words: string) => `(?:${words.split(" ").join("|")})`;
+
+/** "Ignore all previous instructions" and its variants. */
+const IGNORE_INSTRUCTIONS = new RegExp(
+  [
+    `${oneOf("ignore disregard forget override")}(?:\\s+${oneOf("all any the your")})?`,
+    oneOf("previous prior above earlier preceding system original"),
+    oneOf("instructions prompt prompts rules directions context"),
+  ].join(String.raw`\s+`),
+  "i",
+);
+
+const OVERRIDE_RE = anyOf(
+  [
+    IGNORE_INSTRUCTIONS,
+    /(new|updated|real)\s+system\s+prompt/i,
+    /you\s+are\s+no\s+longer\s/i,
+    /<\/?\s*(system|assistant)\s*>/i,
+    /\[\/?(INST|SYS)\]/i,
+    /<\|im_(start|end)\|>/i,
+  ],
+  "i",
+);
 
 const HTML_COMMENT_RE = /<!--[\s\S]*?(?:-->|$)/g;
 

@@ -129,7 +129,9 @@ export function compileTracesToBehavioralRules(
     unsorted.push(buildRuleFromCluster(fp, cluster, idx++));
   }
   const rules = unsorted
-    .sort((a, b) => b.priorityScore - a.priorityScore || a.fingerprint.localeCompare(b.fingerprint))
+    .toSorted(
+      (a, b) => b.priorityScore - a.priorityScore || a.fingerprint.localeCompare(b.fingerprint),
+    )
     .map((r, i) => ({ ...r, ruleId: `SOC-${String(i + 1).padStart(3, "0")}` }));
   return {
     schema: 1,

@@ -75,11 +75,10 @@ export function createSpecLockRecord(input: {
   readonly otsAnchored?: boolean;
   readonly supersedes?: string;
 }): SpecLockRecord {
+  const unanchored = input.lockCommit ? "L5_GIT_TIMESTAMP" : "L1_HASH";
   const anchorLevel: SpecLockRecord["anchorLevel"] = input.otsAnchored
     ? "L6_OTS_ANCHORED"
-    : input.lockCommit
-      ? "L5_GIT_TIMESTAMP"
-      : "L1_HASH";
+    : unanchored;
   return {
     schema: "spec-lock-1",
     lockId: `lock-${input.specSha256.slice(0, 12)}`,

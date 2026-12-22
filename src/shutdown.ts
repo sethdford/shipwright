@@ -70,8 +70,9 @@ export function exitWhenDone(
 
 /** What a long-running command is waiting on: its running children, oldest first. */
 export function describeWait(running: readonly string[]): string {
+  const children = running.map((r) => `    ${r}`).join("\n");
   return running.length > 0
-    ? `waiting on ${running.length} child process(es):\n${running.map((r) => `    ${r}`).join("\n")}`
+    ? `waiting on ${running.length} child process(es):\n${children}`
     : "no child process is running (waiting inside shipwright itself)";
 }
 

@@ -131,6 +131,14 @@ export interface WatchdogEvaluation {
   readonly elapsedMins: number;
 }
 
+function statusFor(elapsedMins: number, silentMins: number): WatchdogStatus {
+  if (elapsedMins < 30) return "young";
+  if (silentMins < 20) return "healthy";
+  if (silentMins < 45) return "stale";
+  if (silentMins < 120) return "stuck";
+  return "abandoned";
+}
+
 /**
  * Computes the watchdog's liveness status from progress signals only (W2-06, #8570):
  * newest of run-scoped `SHIPWRIGHT-PROGRESS: <runId> <ISO>`, `SHIPWRIGHT-STAGE`,
@@ -158,15 +166,6 @@ export function evaluateWatchdogLiveness(input: {
   const isoCandidates = candidates.filter((d) => /^\d{4}-\d{2}-\d{2}T/.test(d)).sort(byCodeUnit);
   const lastProgressIso = isoCandidates.at(-1) ?? input.runCreatedAt;
   const silentMins = Math.floor((input.nowEpochMs - Date.parse(lastProgressIso)) / 60_000);
-  const status: WatchdogStatus =
-    elapsedMins < 30
-      ? "young"
-      : silentMins < 20
-        ? "healthy"
-        : silentMins < 45
-          ? "stale"
-          : silentMins < 120
-            ? "stuck"
-            : "abandoned";
+  const status: WatchdogStatus = statusFor(elapsedMins, silentMins);
   return { status, lastProgressIso, silentMins, elapsedMins };
 }

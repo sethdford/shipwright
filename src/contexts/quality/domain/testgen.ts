@@ -64,11 +64,18 @@ export function analyzeFileCoverage(
   };
 }
 
+function gradeFor(score: number) {
+  if (score >= 85) return "A";
+  if (score >= 70) return "B";
+  if (score >= 55) return "C";
+  return "D";
+}
+
 export function scoreTestQuality(file: string, content: string): TestQualityScore {
   const assertions = (content.match(/\b(expect|assert_[a-z_]+)\b/g) ?? []).length;
   const testCases = (content.match(/\b(test|it)\s*\(|assert_/g) ?? []).length;
   const score = Math.min(100, 40 + Math.min(40, assertions * 5) + Math.min(20, testCases * 4));
-  const grade = score >= 85 ? "A" : score >= 70 ? "B" : score >= 55 ? "C" : "D";
+  const grade = gradeFor(score);
   return { file, assertions, testCases, score, grade };
 }
 

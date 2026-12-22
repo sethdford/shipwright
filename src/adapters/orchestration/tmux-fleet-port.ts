@@ -202,8 +202,11 @@ export class TmuxFleetPort implements FleetPort {
     if (!raw) return { active: "-", queued: "-", done: "-", lastPoll: "-" };
     try {
       const obj = JSON.parse(raw) as Record<string, unknown>;
-      const fmtCount = (v: unknown) =>
-        Array.isArray(v) ? String(v.length) : v !== undefined && v !== null ? String(v) : "0";
+      const fmtCount = (v: unknown) => {
+        if (Array.isArray(v)) return String(v.length);
+        if (v !== undefined && v !== null) return String(v);
+        return "0";
+      };
       const lp =
         typeof obj.last_poll === "string" && obj.last_poll.length >= 19
           ? obj.last_poll.slice(11, 19)

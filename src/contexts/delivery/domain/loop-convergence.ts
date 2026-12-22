@@ -71,13 +71,14 @@ function deniedCalls(raw: unknown): readonly string[] {
   });
 }
 
+function textFor(rec: RawClaudeRecord) {
+  if (typeof rec.result === "string") return rec.result;
+  if (typeof rec.content === "string") return rec.content;
+  return "";
+}
+
 function extractRecord(rec: RawClaudeRecord): ExtractedClaudeOutput {
-  const text =
-    typeof rec.result === "string"
-      ? rec.result
-      : typeof rec.content === "string"
-        ? rec.content
-        : "";
+  const text = textFor(rec);
   const u = rec.usage;
   const inputTokens =
     toNum(u?.input_tokens) +
@@ -144,6 +145,12 @@ export interface MaxIterationDecision {
   readonly reason?: string;
 }
 
+function deltaFor(avg: number, state: LoopRunState) {
+  if (avg > 20) return state.extensionSize + 3;
+  if (avg < 5) return Math.max(1, state.extensionSize - 2);
+  return state.extensionSize;
+}
+
 function tryAutoExtend(state: LoopRunState, lastOutput: string): MaxIterationDecision {
   const canExtend =
     (state.consecutiveFailures < 2 && !hasCompletionSignal(lastOutput)) ||
@@ -159,12 +166,7 @@ function tryAutoExtend(state: LoopRunState, lastOutput: string): MaxIterationDec
     };
   }
   const avg = computeVelocityAvg(state.velocityHistory);
-  const delta =
-    avg > 20
-      ? state.extensionSize + 3
-      : avg < 5
-        ? Math.max(1, state.extensionSize - 2)
-        : state.extensionSize;
+  const delta = deltaFor(avg, state);
   return {
     stop: false,
     extendedBy: delta,

@@ -221,7 +221,8 @@ export function formatRattleFeedbackForAgent(
   if (verdict.status === "open_goals") {
     notes.push(`Close ${verdict.openGoals.length} open AnTT goal(s) in ${parsed.filename}:`);
     for (const g of verdict.openGoals.slice(0, 8)) {
-      notes.push(`  - goal ${g.goalName}${g.detail ? `: ${g.detail}` : ""}`);
+      const detail = g.detail ? `: ${g.detail}` : "";
+      notes.push(`  - goal ${g.goalName}${detail}`);
     }
     notes.push(
       "Copy exact goal names from .dev output; strengthen loop invariants or add AnTT lemmas (never weaken ensures).",

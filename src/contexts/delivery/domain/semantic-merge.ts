@@ -150,17 +150,18 @@ function escapeRegExp(s: string): string {
   return s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 }
 
+function patternFor(change: ExportedContractChange, sym: string) {
+  if (change.kind === "field_removed") return new RegExp(`\\.${sym}\\b|\\{\\s*[^}]*\\b${sym}\\b`);
+  if (change.kind === "arity_change") return new RegExp(`\\b${sym}\\s*\\(`);
+  return new RegExp(`\\b${sym}\\b`);
+}
+
 function consumerUsesChange(
   addedLines: readonly string[],
   change: ExportedContractChange,
 ): string | null {
   const sym = escapeRegExp(change.symbol);
-  const pattern =
-    change.kind === "field_removed"
-      ? new RegExp(`\\.${sym}\\b|\\{\\s*[^}]*\\b${sym}\\b`)
-      : change.kind === "arity_change"
-        ? new RegExp(`\\b${sym}\\s*\\(`)
-        : new RegExp(`\\b${sym}\\b`);
+  const pattern = patternFor(change, sym);
   for (const line of addedLines) {
     if (pattern.test(line)) return line.trim().slice(0, 120);
   }

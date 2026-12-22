@@ -3,7 +3,9 @@ import type {
   LabelSummary,
   ScoreReport,
   StoredVerifier,
+  TrainedExample,
   TrainingReport,
+  Verdict,
 } from "../../contexts/quality";
 
 const pct = (p: number | null) =>
@@ -21,9 +23,15 @@ function modelLine(r: ScoreReport): string {
     : "  model: hand-set prior (run `shipwright verify train` to learn from history)";
 }
 
+function iconFor(v: Verdict) {
+  if (v === "block") return "✗";
+  if (v === "warn") return "⚠";
+  return "✓";
+}
+
 export function renderScore(r: ScoreReport): string {
   const v = r.decision.verdict;
-  const icon = v === "block" ? "✗" : v === "warn" ? "⚠" : "✓";
+  const icon = iconFor(v);
   const lines = [
     `${icon} verifier: ${v}, predicted merge chance ${pct(r.probability)}`,
     modelLine(r),
@@ -64,6 +72,14 @@ function labelLines(l: LabelSummary): string[] {
   return out;
 }
 
+function outcomeFor(x: TrainedExample) {
+  if (x.merged) {
+    if (x.basis === "survival") return "kept  ";
+    return "merged";
+  }
+  return rejected(x);
+}
+
 export function renderTraining(r: TrainingReport): string {
   const e = r.evidence;
   const lines = [
@@ -82,7 +98,7 @@ export function renderTraining(r: TrainingReport): string {
   const agent = r.examples.filter((x) => x.agent);
   if (agent.length > 0) lines.push("", "Factory PRs: outcome, leave-one-out chance, prior chance");
   for (const x of agent) {
-    const outcome = x.merged ? (x.basis === "survival" ? "kept  " : "merged") : rejected(x);
+    const outcome = outcomeFor(x);
     lines.push(
       `  #${String(x.number).padEnd(6)} ${outcome}  ${pct(x.looP).padStart(4)}  ${pct(x.priorP).padStart(4)}  ${x.title.slice(0, 56)}`,
     );

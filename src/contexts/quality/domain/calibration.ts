@@ -27,6 +27,12 @@ const totalWeight = (s: readonly Scored[]) => s.reduce((a, e) => a + e.weight, 0
 const wmean = (s: readonly Scored[], f: (e: Scored) => number) =>
   s.reduce((a, e) => a + e.weight * f(e), 0) / totalWeight(s);
 
+function winShare(a: Scored, b: Scored) {
+  if (a.p > b.p) return 1;
+  if (a.p === b.p) return 0.5;
+  return 0;
+}
+
 /** Area under the ROC curve (Mann-Whitney, weighted, ties count half). Null without both classes. */
 export function auc(s: readonly Scored[]): number | null {
   const pos = s.filter((e) => e.y === 1);
@@ -37,7 +43,7 @@ export function auc(s: readonly Scored[]): number | null {
   for (const a of pos)
     for (const b of neg) {
       const w = a.weight * b.weight;
-      num += w * (a.p > b.p ? 1 : a.p === b.p ? 0.5 : 0);
+      num += w * winShare(a, b);
       den += w;
     }
   return den > 0 ? num / den : null;

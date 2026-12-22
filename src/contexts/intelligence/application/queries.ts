@@ -34,7 +34,10 @@ export function definitionText(snap: Snapshot, name: string): string {
   const defs = findDefs(snap.graph, name);
   if (defs.length === 0) return `No definition of ${name} in the index. Try search.`;
   return defs
-    .map((d) => `${d.path}:${sym(d.symbol)}${d.symbol.doc ? `\n    ${d.symbol.doc}` : ""}`)
+    .map((d) => {
+      const doc = d.symbol.doc ? `\n    ${d.symbol.doc}` : "";
+      return `${d.path}:${sym(d.symbol)}${doc}`;
+    })
     .join("\n");
 }
 
@@ -45,6 +48,12 @@ function lineHits(text: string, name: string): number[] {
     if (re.test(l)) out.push(i + 1);
   });
   return out;
+}
+
+function placeOf(isDef: boolean, inside: SymbolDef | undefined) {
+  if (isDef) return " [definition]";
+  if (inside) return ` in ${inside.name}`;
+  return "";
 }
 
 /** Uses of a name, each with the definition it sits in: a caller list when the name is a function. */
@@ -68,9 +77,7 @@ export async function referencesText(
       const inside = enclosingSymbol(file, line);
       const isDef = inside?.line === line && inside.name === bare;
       const code = (text.value.split("\n")[line - 1] ?? "").trim().slice(0, 140);
-      out.push(
-        `${path}:${line}${isDef ? " [definition]" : inside ? ` in ${inside.name}` : ""}: ${code}`,
-      );
+      out.push(`${path}:${line}${placeOf(isDef, inside)}: ${code}`);
       if (out.length >= MAX_REF_LINES) return `${out.join("\n")}\n… more uses not shown`;
     }
   }

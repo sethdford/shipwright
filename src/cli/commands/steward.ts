@@ -68,7 +68,9 @@ const SUBCOMMANDS = Object.keys(ALLOWED);
 async function readOptional(ctx: CommandContext, path: string | undefined): Promise<string | null> {
   if (path === undefined) return "";
   const r = await ctx.files().readText(path);
-  return r.ok ? r.value : r.error.kind === "not_found" ? "" : null;
+  if (r.ok) return r.value;
+  if (r.error.kind === "not_found") return "";
+  return null;
 }
 
 async function inspect(args: readonly string[], ctx: CommandContext): Promise<number> {
@@ -183,7 +185,9 @@ async function scan(args: readonly string[], ctx: CommandContext): Promise<numbe
   const r = await scanChange(ctx.steward().change, f.values["--base"] ?? "origin/main");
   if (!r.ok) return adapterFailure(ctx.io, "steward", r.error);
   ctx.io.out(f.json ? JSON.stringify(r.value, null, 2) : renderScan(r.value));
-  return r.value.verdict === "block" ? 3 : r.value.verdict === "fix" ? 4 : 0;
+  if (r.value.verdict === "block") return 3;
+  if (r.value.verdict === "fix") return 4;
+  return 0;
 }
 
 const RUNNERS: Readonly<

@@ -10,7 +10,7 @@ const PATTERNS: Readonly<Record<Lang, readonly RegExp[]>> = {
     /\bimport\(\s*["']([^"']+)["']\s*\)/g,
   ],
   js: [],
-  py: [/^[ \t]*from\s+([\w.]*)\s+import\b/gm, /^[ \t]*import\s+([\w.]+)/gm],
+  py: [/^[ \t]*from[ \t]+([\w.]+)[ \t]+import\b/gm, /^[ \t]*import\s+([\w.]+)/gm],
   go: [/^[ \t]*import\s+(?:\w+\s+)?"([^"]+)"/gm, /^[ \t]+(?:[\w.]+[ \t]+)?"([^"\n]+)"[ \t\r]*$/gm],
   rs: [
     /^[ \t]*(?:pub\s+)?mod\s+(\w+)\s*;/gm,
@@ -76,7 +76,7 @@ function resolveTs(from: string, spec: string, files: ReadonlySet<string>): stri
   if (!spec.startsWith(".")) return undefined;
   const base = joinPath(dirOf(from), spec);
   if (base === undefined) return undefined;
-  const noJs = base.replace(/\.(m|c)?js$/, "");
+  const noJs = base.replace(/\.[mc]?js$/, "");
   return firstKnown([...TS_EXT.map((e) => base + e), ...TS_EXT.map((e) => noJs + e)], files);
 }
 

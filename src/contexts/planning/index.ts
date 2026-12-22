@@ -77,8 +77,6 @@ export * from "./domain/spec-properties";
 export * from "./domain/spec-satisficing";
 export {
   parseSpecCheckArgs,
-  renderSpecCheckHelp,
-  renderSpecReport,
   type SpecCheckArgs,
   type SpecFinding,
   type SpecFindingKind,
@@ -86,6 +84,7 @@ export {
   type SpecVerificationReport,
   verifySpec,
 } from "./domain/spec-verify";
+export { renderSpecCheckHelp, renderSpecReport } from "./domain/spec-verify-render";
 export * from "./domain/statement-probe";
 export { isTestPath, testPathProblem } from "./domain/test-path";
 export {

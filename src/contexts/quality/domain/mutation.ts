@@ -201,6 +201,20 @@ export function applyMutantToContent(content: string, mutant: MutantSpec): strin
   return lines.join("\n");
 }
 
+function verdictFor(
+  scorePct: number | null,
+  meta: {
+    readonly generatedAt: string;
+    readonly baseRef: string;
+    readonly testCommand: readonly string[];
+    readonly minScorePct: number;
+  },
+) {
+  if (scorePct === null) return "warn";
+  if (scorePct >= meta.minScorePct) return "pass";
+  return "fail";
+}
+
 export function summarizeMutationRun(
   outcomes: readonly MutantOutcome[],
   meta: {
@@ -216,7 +230,7 @@ export function summarizeMutationRun(
   const survivors = outcomes.filter((o) => o.status === "survived").map((o) => o.mutant);
   const survived = survivors.length;
   const scorePct = total === 0 ? null : Math.round(((killed + timedOut) / total) * 1000) / 10;
-  const verdict = scorePct === null ? "warn" : scorePct >= meta.minScorePct ? "pass" : "fail";
+  const verdict = verdictFor(scorePct, meta);
   return {
     schema: 1,
     generatedAt: meta.generatedAt,
@@ -233,8 +247,14 @@ export function summarizeMutationRun(
   };
 }
 
+function iconFor(report: MutationReport) {
+  if (report.verdict === "pass") return "✓";
+  if (report.verdict === "warn") return "⚠";
+  return "✗";
+}
+
 export function renderMutationReport(report: MutationReport): string {
-  const icon = report.verdict === "pass" ? "✓" : report.verdict === "warn" ? "⚠" : "✗";
+  const icon = iconFor(report);
   const score =
     report.scorePct === null
       ? "nothing to mutate, so no test was checked"

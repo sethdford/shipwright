@@ -36,6 +36,12 @@ function safeJsonParse<T>(raw: string): T | null {
   }
 }
 
+function lineCount(text: string): number {
+  if (text === "") return 0;
+  const parts = text.split("\n").length;
+  return text.endsWith("\n") ? parts - 1 : parts;
+}
+
 export class FsRegressionPort implements RegressionPort {
   private readonly artifacts = new NodeArtifactStore();
   private readonly home: string;
@@ -112,7 +118,7 @@ export class FsRegressionPort implements RegressionPort {
     let syntaxErrors = 0;
     for (const f of files) {
       const text = readFileSync(f, "utf8");
-      lines += text === "" ? 0 : text.split("\n").length - (text.endsWith("\n") ? 1 : 0);
+      lines += lineCount(text);
       functions += text.match(FUNC_RE)?.length ?? 0;
       try {
         const r = await this.runner.run({ argv: ["bash", "-n", f], timeoutMs: 5_000 });

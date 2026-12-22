@@ -3,7 +3,7 @@ import type { LoopOptions } from "./loop-args";
 import type { LoopRunState } from "./loop-convergence";
 
 const SECRET_PATTERNS: readonly { readonly label: string; readonly re: RegExp }[] = [
-  { label: "api key leak", re: /\bapi[_ -]?key\s*(leaked|[:=]\s*["']?[A-Za-z0-9_-]{8,})/i },
+  { label: "api key leak", re: /\bapi[_ -]?key\s*(leaked|[:=]\s*["']?[\w-]{8,})/i },
   { label: "private key", re: /-----BEGIN (RSA |EC |OPENSSH )?PRIVATE KEY-----/ },
   { label: "aws access key", re: /\bAKIA[0-9A-Z]{16}\b/ },
   { label: "github token", re: /\bgh[pousr]_[A-Za-z0-9]{20,}\b/ },

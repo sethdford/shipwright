@@ -12,7 +12,7 @@ import type {
 } from "../domain/pipeline-types";
 import type { PipelinePorts } from "../pipeline-ports";
 import { recordPostRunLesson, runPostCompletionCleanup } from "./pipeline-cleanup";
-import { PIPELINE_LEASE_MS, withLeaseKeepAlive } from "./pipeline-lease";
+import { acquirePipelineLease, PIPELINE_LEASE_MS, withLeaseKeepAlive } from "./pipeline-lease";
 import { recordResumeFacts } from "./pipeline-resume";
 import { buildInitialState } from "./pipeline-stage-intake";
 import { recordRunCostEvents } from "./pipeline-stage-postmerge";
@@ -34,27 +34,6 @@ interface OrchestratorEnv {
   readonly emit: (line: string) => void;
   readonly startedAt: string;
   readonly logs: string[];
-}
-
-async function acquirePipelineLease(
-  ports: PipelinePorts,
-  runId: string,
-): Promise<Result<FenceToken, AdapterError>> {
-  const pool = `pipeline:${runId}`;
-  const enq = await ports.durability.queue.enqueue({
-    pool,
-    runId,
-    dedupeKey: `${pool}:attempt:${ports.now()}`,
-    payload: { kind: "pipeline", runId },
-  });
-  if (!enq.ok && enq.error.kind !== "duplicate") {
-    return err({ kind: "failed", message: enq.error.message });
-  }
-  const claimed = await ports.durability.queue.claim(pool, `pipeline:${runId}`, PIPELINE_LEASE_MS);
-  if (!claimed.ok) return err({ kind: "failed", message: claimed.error.message });
-  if (!claimed.value)
-    return err({ kind: "transient", message: `pipeline lease held for ${runId}` });
-  return ok(claimed.value.fence);
 }
 
 async function persistState(state: PipelineState, env: OrchestratorEnv): Promise<void> {
@@ -89,6 +68,25 @@ async function handleApprovalEffect(
   return state;
 }
 
+async function recordStageFailure(
+  state: PipelineState,
+  stage: StageId,
+  error: string,
+  env: OrchestratorEnv,
+): Promise<PipelineState> {
+  // Print why: the job log and the failure comment show only stdout, and without this line a
+  // failed stage left no reason anywhere a person could read it (#9060's first CI run).
+  // The tail: a long build log ends with the reason it stopped.
+  const shown = error.length > 4000 ? `…${error.slice(-4000)}` : error;
+  env.emit(`  ✗ Stage ${stage} failed: ${shown}`);
+  env.logs.push(`### ${stage}: failed (${error})`);
+  const at = new Date(env.ports.now()).toISOString();
+  const data = { stage, error };
+  await env.ports.durability.journal.append(env.fence, { type: "stage.failed", at, data });
+  const next = decide(state, { type: "stage_failed", stage, error });
+  return applyEffects(next.state, next.effects, env);
+}
+
 async function recordStageResult(
   state: PipelineState,
   stage: StageId,
@@ -96,21 +94,7 @@ async function recordStageResult(
   env: OrchestratorEnv,
 ): Promise<PipelineState> {
   const nowIso = new Date(env.ports.now()).toISOString();
-  if (!res.ok) {
-    // Print why: the job log and the failure comment show only stdout, and without this line a
-    // failed stage left no reason anywhere a person could read it (#9060's first CI run).
-    // The tail: a long build log ends with the reason it stopped.
-    const msg = res.error.message;
-    env.emit(`  ✗ Stage ${stage} failed: ${msg.length > 4000 ? `…${msg.slice(-4000)}` : msg}`);
-    env.logs.push(`### ${stage}: failed (${res.error.message})`);
-    await env.ports.durability.journal.append(env.fence, {
-      type: "stage.failed",
-      at: nowIso,
-      data: { stage, error: res.error.message },
-    });
-    const next = decide(state, { type: "stage_failed", stage, error: res.error.message });
-    return applyEffects(next.state, next.effects, env);
-  }
+  if (!res.ok) return recordStageFailure(state, stage, res.error.message, env);
   const out = res.value;
   env.logs.push(`### ${stage}: complete`);
   await env.ports.durability.journal.append(env.fence, {

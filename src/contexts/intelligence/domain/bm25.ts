@@ -83,5 +83,5 @@ export function searchBm25<T>(index: Bm25Index<T>, query: string, limit: number)
     }
     if (score > 0) scored.push({ item: doc.item, score });
   });
-  return scored.sort((a, b) => b.score - a.score).slice(0, limit);
+  return scored.toSorted((a, b) => b.score - a.score).slice(0, limit);
 }

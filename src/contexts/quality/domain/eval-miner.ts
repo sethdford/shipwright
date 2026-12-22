@@ -1,3 +1,4 @@
+import { anyOf } from "../../../shared/kernel/text";
 import {
   type HoldoutCase,
   type HoldoutDifficulty,
@@ -44,8 +45,12 @@ export const GIT_LOG_FIELD_SEP = "\u001f";
 
 const SHA40_RE = /^[0-9a-f]{40}$/;
 const ISSUE_RE = /#(\d{1,7})\b/;
-const TEST_FILE_RE =
-  /(?:^|\/)(?:[^/]+\.(?:test|spec)\.[a-z]+|[^/]+_test\.go|test_[^/]+\.py|sw-[^/]+-test\.sh)$/;
+const TEST_FILE_RE = anyOf([
+  /[^/]\.(?:test|spec)\.[a-z]+$/,
+  /[^/]_test\.go$/,
+  /(?:^|\/)test_[^/]+\.py$/,
+  /(?:^|\/)sw-[^/]+-test\.sh$/,
+]);
 const DOC_OR_LOCK_RE = /(?:^docs\/|\.md$|\.lock$|package-lock\.json$|bun\.lock$)/i;
 
 /** Infers `owner/repo` from an HTTPS or SSH git remote URL, falling back to `local/repo`. */
@@ -145,6 +150,14 @@ function toHoldoutCase(c: GitHistoryCommit, split: HoldoutSplit): HoldoutCase {
   };
 }
 
+function splitFor(opts: MineManifestOptions, idx: number): HoldoutSplit {
+  if (opts.split === "auto") {
+    if (idx % 5 === 0) return "dev";
+    return "holdout";
+  }
+  return opts.split;
+}
+
 /** Mines eligible git history commits into a validated W2-23 `HoldoutManifest`. */
 export function mineHoldoutManifest(
   opts: MineManifestOptions,
@@ -160,8 +173,7 @@ export function mineHoldoutManifest(
   };
   const bySplit: Record<HoldoutSplit, number> = { dev: 0, holdout: 0 };
   const cases: HoldoutCase[] = eligible.map((c, idx) => {
-    const split: HoldoutSplit =
-      opts.split === "auto" ? (idx % 5 === 0 ? "dev" : "holdout") : opts.split;
+    const split: HoldoutSplit = splitFor(opts, idx);
     const item = toHoldoutCase(c, split);
     byTier[item.tier] += 1;
     bySplit[item.split] += 1;

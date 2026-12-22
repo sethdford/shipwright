@@ -31,14 +31,20 @@ export interface DecisionDiffReport {
   readonly undisclosedSummaries: readonly string[];
 }
 
-const SENSITIVE_PARAM_RE =
-  /\b((?:[a-zA-Z_]\w*)?(?:timeout|retry|retries|limit|cap|threshold|budget|weight|alpha|beta|seed|max|min|slo|quota|delay|grace|window|rate|ttl)\w*)\s*(?:=|:)\s*(-?\d+(?:\.\d+)?)\b/i;
+const SENSITIVE_WORDS =
+  "timeout|retry|retries|limit|cap|threshold|budget|weight|alpha|beta|seed|max|min|slo|quota|delay|grace|window|rate|ttl";
+/** `maxRetries = 3` and `timeout: 0.5`: the name, then the number. */
+const SENSITIVE_PARAM_RE = new RegExp(
+  String.raw`\b((?:[a-z_]\w*)?(?:${SENSITIVE_WORDS})\w*)\s*[=:]\s*(-?\d+(?:\.\d+)?)\b`,
+  "i",
+);
 
 const GUARD_LINE_RE = /^\s*if\s*\([^)]+\)\s*(?:return|throw)\b/;
 const SWALLOW_ERROR_RE = /catch\s*(?:\([^)]*\)\s*)?\{\s*\}|\|\|\s*true\b/;
 const LOG_OR_COMMENT_RE = /^\s*(?:\/\/|\/\*|\*|console\.(?:log|debug|info|warn)\b)/;
-const DISCLOSURE_VERB_RE =
-  /\b(?:chang\w*|updat\w*|rais\w*|lower\w*|relax\w*|remov\w*|drop\w*|adjust\w*|tun\w*|set|increas\w*|decreas\w*|modif\w*|replac\w*|disabl\w*|overrid\w*)\b/i;
+const DISCLOSURE_STEMS =
+  "chang|updat|rais|lower|relax|remov|drop|adjust|tun|increas|decreas|modif|replac|disabl|overrid";
+const DISCLOSURE_VERB_RE = new RegExp(String.raw`\b(?:set\b|(?:${DISCLOSURE_STEMS}))`, "i");
 
 interface DiffHunkFile {
   readonly file: string;

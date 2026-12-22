@@ -93,15 +93,26 @@ function typeScore(labels: readonly string[]): number {
   return 0;
 }
 
+function memoryFor(signals: TriageSignals) {
+  if (signals.priorMemoryResult === "success") return 10;
+  if (signals.priorMemoryResult === "failure") return -5;
+  return 0;
+}
+
+function dependencyFor(signals: TriageSignals) {
+  if (signals.blocksOthers) return 15;
+  if (signals.isBlocked) return -15;
+  return 0;
+}
+
 /** Scores an issue 0-100 across priority, age, complexity, dependencies, type, and memory. */
 export function scoreIssue(issue: DaemonIssue, signals: TriageSignals): TriageBreakdown {
   const priority = priorityScore(issue.labels);
   const age = ageScore(issue.createdAt, signals.nowEpochSec);
   const complexity = complexityScore(issue.body);
-  const dependency = signals.blocksOthers ? 15 : signals.isBlocked ? -15 : 0;
+  const dependency = dependencyFor(signals);
   const type = typeScore(issue.labels);
-  const memory =
-    signals.priorMemoryResult === "success" ? 10 : signals.priorMemoryResult === "failure" ? -5 : 0;
+  const memory = memoryFor(signals);
   const raw = priority + age + complexity + dependency + type + memory;
   const score = Math.max(0, Math.min(100, raw));
   return { score, priority, age, complexity, dependency, type, memory };

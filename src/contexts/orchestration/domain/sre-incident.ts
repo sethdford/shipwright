@@ -128,7 +128,8 @@ export function normalizeTriggerPayload(raw: unknown, nowIso: string): Normalize
   const severity = inferSeverity(source, obj);
   const errorRatePct = typeof obj.errorRatePct === "number" ? obj.errorRatePct : undefined;
   const sloThresholdPct = typeof obj.sloThresholdPct === "number" ? obj.sloThresholdPct : undefined;
-  const fingerprint = `inc-${stableHash(`${source}:${service}:${title}:${affectedPaths.join(",")}`)}`;
+  const identity = stableHash(`${source}:${service}:${title}:${affectedPaths.join(",")}`);
+  const fingerprint = `inc-${identity}`;
   return {
     id: asString(obj.id, `${fingerprint}-${nowIso.slice(0, 10)}`),
     source,
@@ -228,13 +229,14 @@ export function synthesizeReproTest(
   const slug = incident.fingerprint.replace(/[^a-z0-9-]/gi, "");
   const path = `.shipwright/holdouts/sre-${slug}.test.ts`;
   const target = topCandidate?.path ?? incident.service;
+  const testName = JSON.stringify(`prevents recurrence of: ${incident.title}`);
   const code = [
     'import { describe, expect, test } from "bun:test";',
     "",
     `// Auto-synthesized Wave E2 SRE holdout reproduction for ${incident.id}`,
     `// Source: ${incident.source} | Severity: ${incident.severity} | Target: ${target}`,
     `describe("SRE regression guard (${incident.fingerprint})", () => {`,
-    `  test(${JSON.stringify(`prevents recurrence of: ${incident.title}`)}, () => {`,
+    `  test(${testName}, () => {`,
     `    const incident = ${JSON.stringify({ id: incident.id, service: incident.service, source: incident.source, target })};`,
     "    expect(incident.service.length).toBeGreaterThan(0);",
     "    // Replace assertion with failing behavioral reproducer verified before patch merge",

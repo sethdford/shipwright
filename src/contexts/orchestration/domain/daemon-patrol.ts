@@ -52,6 +52,11 @@ export function evaluateRecurringFailures(
     }));
 }
 
+function epochOf(e: DaemonEvent): number {
+  if (typeof e.tsEpoch === "number") return e.tsEpoch;
+  return e.ts ? Math.floor(Date.parse(e.ts) / 1000) : 0;
+}
+
 /** Detects DORA change-failure-rate degradation comparing previous vs current 7-day windows. */
 export function evaluateDoraDegradation(
   events: readonly DaemonEvent[],
@@ -61,8 +66,6 @@ export function evaluateDoraDegradation(
   const completed = events.filter((e) => e.type === "pipeline.completed");
   const curStart = nowEpochSec - 7 * 86400;
   const prevStart = nowEpochSec - 14 * 86400;
-  const epochOf = (e: DaemonEvent): number =>
-    typeof e.tsEpoch === "number" ? e.tsEpoch : e.ts ? Math.floor(Date.parse(e.ts) / 1000) : 0;
   const cur = completed.filter((e) => epochOf(e) >= curStart);
   const prev = completed.filter((e) => {
     const t = epochOf(e);
@@ -93,10 +96,11 @@ export function evaluateUntestedScripts(
     .filter((name) => !all.has(name.replace(/\.sh$/, "-test.sh")))
     .sort(byCodeUnit);
   if (untested.length === 0) return null;
+  const scripts = untested.map((s) => `- \`scripts/${s}\``).join("\n");
   return {
     check: "untested-scripts",
     title: `[Patrol] ${untested.length} script(s) without test suites`,
-    body: `Scripts missing \`*-test.sh\` suites:\n${untested.map((s) => `- \`scripts/${s}\``).join("\n")}`,
+    body: `Scripts missing \`*-test.sh\` suites:\n${scripts}`,
     labels,
   };
 }
@@ -111,9 +115,7 @@ export function evaluateRetryExhaustion(
   const cutoff = nowEpochSec - 7 * 86400;
   const exhausted = events.filter((e) => {
     if (e.type !== "daemon.retry_exhausted") return false;
-    const t =
-      typeof e.tsEpoch === "number" ? e.tsEpoch : e.ts ? Math.floor(Date.parse(e.ts) / 1000) : 0;
-    return t >= cutoff;
+    return epochOf(e) >= cutoff;
   });
   if (exhausted.length < threshold) return null;
   const issues = [...new Set(exhausted.map((e) => `#${e.issue ?? "?"}`))].join(", ");

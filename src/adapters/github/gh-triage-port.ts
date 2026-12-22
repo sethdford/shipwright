@@ -4,10 +4,14 @@ import { existsSync } from "node:fs";
 import { join } from "node:path";
 import type { DaemonGithubWriter } from "../../contexts/integrations";
 import type { TriageIssue, TriagePort, TriageTeamRecommendation } from "../../contexts/planning";
-import { type Durability, idempotencyKey } from "../../shared/kernel/durability";
+import {
+  type Durability,
+  type DurabilityError,
+  idempotencyKey,
+} from "../../shared/kernel/durability";
 import { byCodeUnit } from "../../shared/kernel/order";
 import type { AdapterError, ProcessRunner } from "../../shared/kernel/ports";
-import { err, ok, type Result } from "../../shared/kernel/result";
+import { type Err, err, ok, type Result } from "../../shared/kernel/result";
 import { withStateLease } from "../state/state-lease";
 
 const TRIAGE_EVENTS_RUN = "planning:triage:events";
@@ -74,6 +78,17 @@ function parseRecruitJson(raw: string): TriageTeamRecommendation | null {
 function hasBinary(name: string, pathEnv: string | undefined): boolean {
   const dirs = (pathEnv ?? "").split(":").filter(Boolean);
   return dirs.some((d) => existsSync(join(d, name)));
+}
+
+function kindFor(appended: Err<DurabilityError>) {
+  if (appended.error.kind === "transient") return "transient";
+  return "failed";
+}
+
+function argvFor(legacyPath: string, issueTitle: string, swPath: string) {
+  if (existsSync(legacyPath)) return ["bash", legacyPath, "team", "--json", issueTitle];
+  if (existsSync(swPath)) return ["bash", swPath, "recruit", "team", "--json", issueTitle];
+  return null;
 }
 
 export class GhTriagePort implements TriagePort {
@@ -157,11 +172,7 @@ export class GhTriagePort implements TriagePort {
     if (!scriptDir) return null;
     const legacyPath = join(scriptDir, "sw-recruit.sh");
     const swPath = join(scriptDir, "sw");
-    const argv = existsSync(legacyPath)
-      ? ["bash", legacyPath, "team", "--json", issueTitle]
-      : existsSync(swPath)
-        ? ["bash", swPath, "recruit", "team", "--json", issueTitle]
-        : null;
+    const argv = argvFor(legacyPath, issueTitle, swPath);
     if (!argv) return null;
     const res = await this.runner.run({ argv, timeoutMs: 10_000 });
     if (res.exitCode !== 0 || !res.stdout.trim()) return null;
@@ -178,7 +189,7 @@ export class GhTriagePort implements TriagePort {
       return appended.ok
         ? ok(undefined)
         : err({
-            kind: appended.error.kind === "transient" ? "transient" : "failed",
+            kind: kindFor(appended),
             message: appended.error.message,
           });
     }).catch(() => {});

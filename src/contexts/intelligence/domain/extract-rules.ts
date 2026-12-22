@@ -87,18 +87,22 @@ const GO: readonly DefRule[] = [
   { re: /^(?:const|var)\s+([A-Z]\w*)/, kind: "const", group: 1 },
 ];
 
+const GENERICS = "(?:<[^>]*>)?";
+const FN_QUALIFIERS = String.raw`(?:const\s+)?(?:async\s+)?(?:unsafe\s+)?(?:extern\s+"\w+"\s+)?`;
+const KOTLIN_MODIFIERS = "public|private|protected|internal|override|suspend|open";
+
 const RS: readonly DefRule[] = [
   {
-    re: /^\s*impl(?:<[^>]*>)?\s+(?:[\w:]+(?:<[^>]*>)?\s+for\s+)?(\w+)/,
+    re: new RegExp(String.raw`^\s*impl${GENERICS}\s+(?:[\w:]+${GENERICS}\s+for\s+)?(\w+)`),
     kind: "module",
     group: 1,
     container: true,
     receiver: 1,
   },
   {
-    re: /^\s*(pub(\([^)]*\))?\s+)?(const\s+)?(async\s+)?(unsafe\s+)?(extern\s+"\w+"\s+)?fn\s+(\w+)/,
+    re: new RegExp(String.raw`^\s*(?:pub(?:\([^)]*\))?\s+)?${FN_QUALIFIERS}fn\s+(\w+)`),
     kind: "function",
-    group: 7,
+    group: 1,
   },
   { re: /^\s*(pub(\([^)]*\))?\s+)?struct\s+(\w+)/, kind: "struct", group: 3 },
   { re: /^\s*(pub(\([^)]*\))?\s+)?enum\s+(\w+)/, kind: "enum", group: 3 },
@@ -121,12 +125,14 @@ const JAVA: readonly DefRule[] = [
     container: true,
   },
   {
-    re: /^\s*(?:(?:public|private|protected|internal|override|suspend|open)\s+)*fun\s+(?:<[^>]*>\s*)?(?:\w+\.)?(\w+)/,
+    re: new RegExp(
+      String.raw`^\s*(?:(?:${KOTLIN_MODIFIERS})\s+)*fun\s+(?:<[^>]*>\s*)?(?:\w+\.)?(\w+)`,
+    ),
     kind: "function",
     group: 1,
   },
   {
-    re: /^\s+(?:(?:public|private|protected|static|final|abstract|synchronized|native|default)\s+)+[\w<>[\],.?\s]+\s(\w+)\s*\(/,
+    re: /^\s+(?:(?:public|private|protected|static|final|abstract|synchronized|native|default)\s+)+[\w<>[\],.?][\w<>[\],.? \t]*[ \t](\w+)\s*\(/,
     kind: "method",
     group: 1,
     inside: true,

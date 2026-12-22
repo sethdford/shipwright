@@ -188,6 +188,14 @@ export interface QualityClassification {
 const countMatches = (text: string, re: RegExp): number =>
   text.split("\n").filter((line) => re.test(line)).length;
 
+function routeFor(security: number, performance: number, architecture: number, testing: number) {
+  if (security > 0) return "security";
+  if (performance > 0) return "performance";
+  if (architecture > 0) return "architecture";
+  if (testing > 0) return "testing";
+  return "correctness";
+}
+
 /** Classifies findings across 6 categories and chooses routing target. */
 export function classifyQualityFindings(input: {
   readonly adversarial?: string;
@@ -213,16 +221,7 @@ export function classifyQualityFindings(input: {
   const correctness =
     countMatches(adv, /bug|logic|error|broken|fail/i) + countMatches(neg, /\[Critical\]/i);
   const style = countMatches(adv, /style|convention|naming|format|whitespace|comment/i);
-  const route =
-    security > 0
-      ? "security"
-      : performance > 0
-        ? "performance"
-        : architecture > 0
-          ? "architecture"
-          : testing > 0
-            ? "testing"
-            : "correctness";
+  const route = routeFor(security, performance, architecture, testing);
   return { security, performance, architecture, testing, correctness, style, route };
 }
 

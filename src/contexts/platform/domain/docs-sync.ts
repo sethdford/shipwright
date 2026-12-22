@@ -38,8 +38,15 @@ export function extractScriptPurpose(name: string, content: string): string {
       .replace(/^#\s*/, "")
       .replace(/[║╔╗╚╝═]/g, "")
       .trim();
-    const dash = /(?:—|--|-)(.+)$/.exec(clean);
-    if (dash?.[1]) return dash[1].trim();
+    const dash = clean.search(/[—-]/);
+    const purpose =
+      dash < 0
+        ? ""
+        : clean
+            .slice(dash)
+            .replace(/^(?:—|--|-)/, "")
+            .trim();
+    if (purpose) return purpose;
   }
   return "Shipwright CLI module";
 }
@@ -54,7 +61,11 @@ export function renderScriptsTable(entries: readonly ScriptMeta[]): string {
           !e.name.endsWith("-test.sh") &&
           !e.name.startsWith("sw-github-")),
     )
-    .sort((a, b) => (a.name === "sw" ? -1 : b.name === "sw" ? 1 : a.name.localeCompare(b.name)))
+    .sort((a, b) => {
+      if (a.name === "sw") return -1;
+      if (b.name === "sw") return 1;
+      return a.name.localeCompare(b.name);
+    })
     .map((e) => `| \`scripts/${e.name}\` | ${e.lines} | ${e.purpose} |`);
   return ["| File | Lines | Purpose |", "| --- | ---: | --- |", ...rows].join("\n");
 }

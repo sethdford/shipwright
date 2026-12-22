@@ -30,6 +30,18 @@ export function toLean(e: CoreExpr): string {
   return `(${[e.name, ...e.args.map(toLean)].join(" ")})`;
 }
 
+function opFor(e: {
+  readonly k: "bin";
+  readonly op: BinOp;
+  readonly a: CoreExpr;
+  readonly b: CoreExpr;
+}) {
+  if (e.op === "===") return "=";
+  if (e.op === "&&") return "and";
+  if (e.op === "||") return "or";
+  return e.op;
+}
+
 function toSmt(e: CoreExpr): string {
   if (e.k === "int" || e.k === "bool") return String(e.value);
   if (e.k === "ref") return e.name;
@@ -38,7 +50,7 @@ function toSmt(e: CoreExpr): string {
   if (e.k === "call") return `(${[e.name, ...e.args.map(toSmt)].join(" ")})`;
   const [a, b] = [toSmt(e.a), toSmt(e.b)];
   if (e.op === "!==") return `(not (= ${a} ${b}))`;
-  const op = e.op === "===" ? "=" : e.op === "&&" ? "and" : e.op === "||" ? "or" : e.op;
+  const op = opFor(e);
   return `(${op} ${a} ${b})`;
 }
 

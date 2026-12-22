@@ -50,14 +50,15 @@ const HELP_TEXT = [
   "  --json             Emit machine-readable JSON output",
 ].join("\n");
 
+function subFor(first: string | undefined): ImmuneSubcommand {
+  if (first === "entropy" || first === "scan" || first === "synthesize-rule") return first;
+  if (first === "--help" || first === "-h" || first === "help" || !first) return "help";
+  return "entropy";
+}
+
 export function parseImmuneArgs(argv: readonly string[]): ImmuneArgs {
   const first = argv[0];
-  const sub: ImmuneSubcommand =
-    first === "entropy" || first === "scan" || first === "synthesize-rule"
-      ? first
-      : first === "--help" || first === "-h" || first === "help" || !first
-        ? "help"
-        : "entropy";
+  const sub: ImmuneSubcommand = subFor(first);
   const rest = first === sub ? argv.slice(1) : argv;
   let file = "AGENTS.md";
   let id: string | undefined;

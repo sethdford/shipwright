@@ -133,19 +133,21 @@ function buildReturnContractObligation(spec: ExtractedFunctionSpec): FormalOblig
   };
 }
 
+function postFor(s: ExtractedFunctionSpec) {
+  if (s.ensuresExpr) return `ensures ${s.ensuresExpr}`;
+  if (s.hasUpperBoundGuard && s.lowerBoundValue !== undefined)
+    return `ensures result >= ${Math.round(s.lowerBoundValue)} && result <= ${Math.round(s.upperBoundValue)}`;
+  if (s.hasNonNegGuard) return "ensures result >= 0";
+  return "ensures true";
+}
+
 function buildRattleStub(specs: readonly ExtractedFunctionSpec[], sourcePath: string): string {
   const lines = [`// AST-synthesized Anthropic Rattle/AnTT contracts for ${sourcePath}`];
   for (const s of specs.slice(0, 10)) {
     const params = s.params.map((p) => `${p.name}: Int`).join(", ");
     const reqs = [...s.requiresExprs, ...s.divisions.map((d) => `${d.denominator} != 0`)];
     const reqClause = reqs.length > 0 ? ` requires ${[...new Set(reqs)].join(" && ")}` : "";
-    const post = s.ensuresExpr
-      ? `ensures ${s.ensuresExpr}`
-      : s.hasUpperBoundGuard && s.lowerBoundValue !== undefined
-        ? `ensures result >= ${Math.round(s.lowerBoundValue)} && result <= ${Math.round(s.upperBoundValue)}`
-        : s.hasNonNegGuard
-          ? "ensures result >= 0"
-          : "ensures true";
+    const post = postFor(s);
     lines.push("#[total]", `fn ${s.name}(${params}) -> Int${reqClause} ${post} { 0 }`);
   }
   return lines.join("\n");
@@ -176,6 +178,18 @@ export function synthesizeSpecsForSource(
   return { sourcePath, functions, obligations, rattleStub: buildRattleStub(functions, sourcePath) };
 }
 
+function suggestedTsGuardFor(isZero: boolean, safeSym: string, isNeg: boolean, val: string) {
+  if (isZero) return `if (${safeSym} === 0) throw new RangeError("${safeSym} must be non-zero");`;
+  if (isNeg) return `if (${safeSym} < 0) return 0;`;
+  return `if (${safeSym} === ${val}) throw new RangeError("${safeSym} out of contract bounds");`;
+}
+
+function assumptionFor(isZero: boolean, safeSym: string, isNeg: boolean, val: string) {
+  if (isZero) return `(assert (not (= ${safeSym} 0)))`;
+  if (isNeg) return `(assert (>= ${safeSym} 0))`;
+  return `(assert (not (= ${safeSym} ${val})))`;
+}
+
 /**
  * Bounded proof-search refinement: converts a real Z3 counterexample witness into
  * a strengthened SMT precondition AND a concrete TypeScript guard suggestion.
@@ -197,16 +211,8 @@ export function refineObligationFromCounterexample(
   if (!safeSym) return null;
   const isZero = val.trim() === "0";
   const isNeg = val.includes("-");
-  const assumption = isZero
-    ? `(assert (not (= ${safeSym} 0)))`
-    : isNeg
-      ? `(assert (>= ${safeSym} 0))`
-      : `(assert (not (= ${safeSym} ${val})))`;
-  const suggestedTsGuard = isZero
-    ? `if (${safeSym} === 0) throw new RangeError("${safeSym} must be non-zero");`
-    : isNeg
-      ? `if (${safeSym} < 0) return 0;`
-      : `if (${safeSym} === ${val}) throw new RangeError("${safeSym} out of contract bounds");`;
+  const assumption = assumptionFor(isZero, safeSym, isNeg, val);
+  const suggestedTsGuard = suggestedTsGuardFor(isZero, safeSym, isNeg, val);
   const refinedSmt = ob.smtLib2.replace("(check-sat)", `${assumption}\n(check-sat)`);
   return { assumption, suggestedTsGuard, obligation: { ...ob, smtLib2: refinedSmt } };
 }

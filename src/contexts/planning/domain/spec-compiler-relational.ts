@@ -57,30 +57,28 @@ function isValidVar(raw: string): boolean {
   return /^[a-z][a-z0-9_]{1,30}$/.test(lower) && !STOP_WORDS.has(lower);
 }
 
-function normOp(raw: string): ">=" | "<=" | ">" | "<" | "=" | "!=" {
+type SmtOp = ">=" | "<=" | ">" | "<" | "=" | "!=";
+
+function normOp(raw: string): SmtOp {
   if (raw === "==" || raw === "===") return "=";
   if (raw === "!==" || raw === "!=") return "!=";
   if (raw === ">=" || raw === "<=" || raw === ">" || raw === "<" || raw === "=") return raw;
   return "=";
 }
 
-function formatSmtComparison(
-  op: ">=" | "<=" | ">" | "<" | "=" | "!=",
-  lhs: string,
-  rhs: string,
-): string {
+function formatSmtComparison(op: SmtOp, lhs: string, rhs: string): string {
   return op === "!=" ? `(not (= ${lhs} ${rhs}))` : `(${op} ${lhs} ${rhs})`;
 }
 
-const THREE_VAR_RE =
-  /\b([a-z][a-z0-9_]{1,30})\s*(?:(?:must|should|shall)\s+(?:be\s+)?)?(<=|>=|!==?|===?|<|>)\s*([a-z][a-z0-9_]{1,30})\s*([+-])\s*([a-z][a-z0-9_]{1,30}|-?\d+)\b/i;
-
-const TWO_VAR_MATH_RE =
-  /\b([a-z][a-z0-9_]{1,30})\s*(?:(?:must|should|shall)\s+(?:be\s+)?)?(<=|>=|!==?|===?|<|>)\s*([a-z][a-z0-9_]{1,30})\b/i;
+const NAME = "[a-z][a-z0-9_]{1,30}";
+const COMPARISON = String.raw`\b(${NAME})\s*(?:(?:must|should|shall)\s+(?:be\s+)?)?(<=|>=|!==?|===?|<|>)\s*(${NAME})`;
+/** `a <= b - c` and `a must be <= b + 1`. */
+const THREE_VAR_RE = new RegExp(String.raw`${COMPARISON}\s*([+-])\s*(${NAME}|-?\d+)\b`, "i");
+const TWO_VAR_MATH_RE = new RegExp(String.raw`${COMPARISON}\b`, "i");
 
 const TWO_VAR_PHRASES: ReadonlyArray<{
   readonly re: RegExp;
-  readonly op: ">=" | "<=" | ">" | "<" | "=" | "!=";
+  readonly op: SmtOp;
 }> = [
   {
     re: /\b([a-z][a-z0-9_]{1,30})\s+(?:must not|cannot|shall not|never)\s+exceed\s+([a-z][a-z0-9_]{1,30})\b/i,
@@ -150,13 +148,18 @@ export function extractRelationalConstraint(line: string): SymbolicConstraint | 
   return undefined;
 }
 
+const STATE = "[a-z][a-z0-9_-]{1,24}";
+const FROM_TO = String.raw`(${STATE})\s*(?:to|->|→)\s*(${STATE})\b`;
+const FORBID = String.raw`(?:cannot|must not|never|may not|forbid(?:den)?)\s+(?:transition|move)\s+(?:from\s+)?`;
+const ALLOW = String.raw`(?:must\s+)?(?:allow|permit|enable)\s+(?:transition\s+(?:from\s+)?)?`;
+
 const FSM_FORBIDDEN_RES = [
-  /\b(?:cannot|must not|never|may not|forbid(?:den)?)\s+(?:transition|move)\s+(?:from\s+)?([a-z][a-z0-9_-]{1,24})\s*(?:to|->|→)\s*([a-z][a-z0-9_-]{1,24})\b/i,
+  new RegExp(String.raw`\b${FORBID}${FROM_TO}`, "i"),
   /\b([a-z][a-z0-9_-]{1,24})\s*(?:->|→)\s*([a-z][a-z0-9_-]{1,24})\s+(?:is\s+)?(?:forbidden|disallowed|prohibited|invalid|blocked)\b/i,
 ];
 
 const FSM_ALLOWED_RES = [
-  /\b(?:must\s+)?(?:allow|permit|enable)\s+(?:transition\s+(?:from\s+)?)?([a-z][a-z0-9_-]{1,24})\s*(?:to|->|→)\s*([a-z][a-z0-9_-]{1,24})\b/i,
+  new RegExp(String.raw`\b${ALLOW}${FROM_TO}`, "i"),
   /\b([a-z][a-z0-9_-]{1,24})\s*(?:->|→)\s*([a-z][a-z0-9_-]{1,24})\s+(?:is\s+)?(?:allowed|permitted|valid|required)\b/i,
 ];
 

@@ -1,5 +1,7 @@
 /** Reads the claims to commit to: from a bundle file, or the built-in sample for `zk demo`. */
+
 import type { WorkspaceStore } from "../../../shared/kernel/ports";
+import { anyOf } from "../../../shared/kernel/text";
 import type { ZkClaimEntry } from "../domain/zk-disclosure";
 
 const DEMO_CLAIMS: readonly ZkClaimEntry[] = [
@@ -14,8 +16,31 @@ const DEMO_CLAIMS: readonly ZkClaimEntry[] = [
   { key: "customer_pii_table_ddl", value: "users_ssn_vault_private", confidential: true },
 ];
 
-const SENSITIVE_KEY_RE =
-  /secret|private|digest|hash|sha256|merkle|controls|revenue|ssn|pii|password|token|api[_-]?key|email|sbom|credential|salary|vault|ddl|key/i;
+const SENSITIVE_KEY_RE = anyOf(
+  [
+    /secret/i,
+    /private/i,
+    /digest/i,
+    /hash/i,
+    /sha256/i,
+    /merkle/i,
+    /controls/i,
+    /revenue/i,
+    /ssn/i,
+    /pii/i,
+    /password/i,
+    /token/i,
+    /api[_-]?key/i,
+    /email/i,
+    /sbom/i,
+    /credential/i,
+    /salary/i,
+    /vault/i,
+    /ddl/i,
+    /key/i,
+  ],
+  "i",
+);
 
 function extractClaimsFromBundle(
   parsed: unknown,

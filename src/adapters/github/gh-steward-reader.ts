@@ -104,6 +104,19 @@ const STATUS_MAP: Record<string, Pick<CheckRun, "status" | "conclusion">> = {
 /** The login GitHub shows for comments made with a workflow's built-in GITHUB_TOKEN. */
 export const ACTIONS_BOT_LOGIN = "github-actions[bot]";
 
+function stateFor(v: {
+  fork: boolean;
+  state: string;
+  merged: boolean;
+  head: string;
+  base: string;
+  ref: string;
+}) {
+  if (v.merged) return "merged";
+  if (v.state === "open") return "open";
+  return "closed";
+}
+
 export class GhStewardReader implements StewardReader {
   /** inActions: running in GitHub Actions (GITHUB_ACTIONS=true), where gh may hold the built-in token. */
   constructor(
@@ -131,7 +144,7 @@ export class GhStewardReader implements StewardReader {
     if (!p.ok) return p;
     const [v] = p.value;
     if (!v) return err({ kind: "failed", message: `no data for PR ${pr}` });
-    const state = v.merged ? "merged" : v.state === "open" ? "open" : "closed";
+    const state = stateFor(v);
     return ok({
       number: pr,
       state,
@@ -223,7 +236,7 @@ export class GhStewardReader implements StewardReader {
       if (!rows.ok) return rows;
       out.push(...rows.value.map((c) => toComment(part.kind, c)));
     }
-    return ok(out.sort((a, b) => a.createdAt.localeCompare(b.createdAt)));
+    return ok(out.toSorted((a, b) => a.createdAt.localeCompare(b.createdAt)));
   }
 }
 

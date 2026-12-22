@@ -5,7 +5,9 @@
  * on Shipwright's F10 Lease & Distributed Saga protocols, rejects the unfenced mutant
  * inductively, and compiles/verifies the emitted Lean 4 theorem with `lean` when present.
  */
+
 import type { WorkspaceStore } from "../../../shared/kernel/ports";
+import { wordFor } from "../../../shared/kernel/text";
 import {
   BROKEN_UNFENCED_LEASE_PROTOCOL,
   DISTRIBUTED_SAGA_PROTOCOL,
@@ -146,7 +148,7 @@ async function runInductiveFile(
   io.out(
     json
       ? JSON.stringify(report, null, 2)
-      : `protocol --inductive [${passed ? "PASS" : "FAIL"}]: ${loaded.spec.name} k=${q.k} nonVac=${nonVac} base=${base} step=${step}`,
+      : `protocol --inductive [${wordFor(passed, "PASS", "FAIL")}]: ${loaded.spec.name} k=${q.k} nonVac=${nonVac} base=${base} step=${step}`,
   );
   return passed ? 0 : 2;
 }
@@ -214,7 +216,7 @@ export async function runProtocolInductiveMode(
   io.out(
     json
       ? JSON.stringify(report, null, 2)
-      : `protocol --inductive [${passed ? "PASS" : "FAIL"}]: lease(∀t)=${leaseUnboundedProved} saga(∀t)=${sagaUnboundedProved} unfencedBlocked=${unfencedRejectedInductively} lean4=${leanRes.proved}`,
+      : `protocol --inductive [${wordFor(passed, "PASS", "FAIL")}]: lease(∀t)=${leaseUnboundedProved} saga(∀t)=${sagaUnboundedProved} unfencedBlocked=${unfencedRejectedInductively} lean4=${leanRes.proved}`,
   );
   return passed ? 0 : 2;
 }

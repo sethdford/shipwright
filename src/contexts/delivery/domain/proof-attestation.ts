@@ -90,7 +90,8 @@ export function canonicalJson(value: unknown): string {
   const keys = Object.keys(obj)
     .filter((k) => obj[k] !== undefined)
     .sort(byCodeUnit);
-  return `{${keys.map((k) => `${JSON.stringify(k)}:${canonicalJson(obj[k])}`).join(",")}}`;
+  const fields = keys.map((k) => `${JSON.stringify(k)}:${canonicalJson(obj[k])}`).join(",");
+  return `{${fields}}`;
 }
 
 export function encodePayloadBase64(statement: ProofAttestationStatement): string {

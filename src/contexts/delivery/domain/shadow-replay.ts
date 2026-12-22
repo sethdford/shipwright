@@ -276,9 +276,8 @@ export function evaluateShadowReplay(
   const unexpectedDrifts = allDrifts.filter((d) => !d.allowed).length;
   const allowedDrifts = allDrifts.filter((d) => d.allowed).length;
   const passed = totalReplayed > 0 && unexpectedDrifts === 0 && equivalencePct >= minEq;
-  const digest = fnv1aHex(
-    `${totalReplayed}:${equivalentCount}:${unexpectedDrifts}:${allDrifts.map((d) => `${d.traceId}:${d.kind}`).join("|")}`,
-  );
+  const driftKeys = allDrifts.map((d) => `${d.traceId}:${d.kind}`).join("|");
+  const digest = fnv1aHex(`${totalReplayed}:${equivalentCount}:${unexpectedDrifts}:${driftKeys}`);
   return {
     schema: 1,
     passed,

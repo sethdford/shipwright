@@ -174,19 +174,23 @@ export function gateFactoryEval(
   return { verdict, candidate, baseline, regressions, improvements };
 }
 
+const percent = (rate: number): string => `${(rate * 100).toFixed(1)}%`;
+
 export function renderFactoryEvalMarkdown(report: FactoryEvalGateReport): string {
-  const c = report.candidate;
+  const { candidate, baseline } = report;
+  const row = (label: string, show: (m: typeof candidate) => string) =>
+    `| ${label} | ${show(candidate)} | ${baseline ? show(baseline) : "—"} |`;
   const lines = [
     `## Factory Eval Gate: ${report.verdict.toUpperCase()}`,
     "",
     "| Metric | Candidate | Baseline |",
     "| --- | ---: | ---: |",
-    `| Pass@1 | ${(c.passAt1Rate * 100).toFixed(1)}% | ${report.baseline ? `${(report.baseline.passAt1Rate * 100).toFixed(1)}%` : "—"} |`,
-    `| Overall Pass | ${(c.overallPassRate * 100).toFixed(1)}% | ${report.baseline ? `${(report.baseline.overallPassRate * 100).toFixed(1)}%` : "—"} |`,
-    `| Rework Rate | ${(c.reworkRate * 100).toFixed(1)}% | ${report.baseline ? `${(report.baseline.reworkRate * 100).toFixed(1)}%` : "—"} |`,
-    `| Holdout Pass | ${(c.holdoutPassRate * 100).toFixed(1)}% | ${report.baseline ? `${(report.baseline.holdoutPassRate * 100).toFixed(1)}%` : "—"} |`,
-    `| Cost / Pass | $${c.avgCostPerPassUsd.toFixed(2)} | ${report.baseline ? `$${report.baseline.avgCostPerPassUsd.toFixed(2)}` : "—"} |`,
-    `| P95 Lead Time | ${Math.round(c.p95LeadTimeMs / 1000)}s | ${report.baseline ? `${Math.round(report.baseline.p95LeadTimeMs / 1000)}s` : "—"} |`,
+    row("Pass@1", (m) => percent(m.passAt1Rate)),
+    row("Overall Pass", (m) => percent(m.overallPassRate)),
+    row("Rework Rate", (m) => percent(m.reworkRate)),
+    row("Holdout Pass", (m) => percent(m.holdoutPassRate)),
+    row("Cost / Pass", (m) => `$${m.avgCostPerPassUsd.toFixed(2)}`),
+    row("P95 Lead Time", (m) => `${Math.round(m.p95LeadTimeMs / 1000)}s`),
   ];
   if (report.regressions.length > 0) {
     lines.push("", "### Regressions", ...report.regressions.map((r) => `- ${r}`));

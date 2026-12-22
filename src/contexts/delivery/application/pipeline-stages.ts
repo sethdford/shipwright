@@ -96,10 +96,8 @@ async function runDesign(
     timeoutMs: AGENT_TIMEOUT_MS,
   });
   if (!task.ok) return err({ kind: "failed", message: task.error.message });
-  await ctx.ports.artifacts.write(
-    `${artDir}/design.md`,
-    `${task.value.summary.trim() || `# Architecture Design\n\n${state.goal}`}\n`,
-  );
+  const design = task.value.summary.trim() || `# Architecture Design\n\n${state.goal}`;
+  await ctx.ports.artifacts.write(`${artDir}/design.md`, `${design}\n`);
   return ok({
     inputTokens: task.value.usage.inputTokens,
     outputTokens: task.value.usage.outputTokens,

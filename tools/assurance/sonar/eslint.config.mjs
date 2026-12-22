@@ -14,6 +14,33 @@ function isForTypeScript(name) {
 
 const { rules, ...recommended } = sonarjs.configs.recommended;
 
+/**
+ * Security hotspots. Sonar asks a person to look at each one; these were looked at and are safe.
+ * One entry per file and rule, with the reason. Never add one to silence a bug or a code smell.
+ */
+const REVIEWED_HOTSPOTS = [
+  {
+    file: "src/adapters/a2a/http-a2a-client.ts",
+    rule: "sonarjs/no-hardcoded-ip",
+    reason: "the cloud metadata address is on the list of hosts that are refused",
+  },
+  {
+    file: "src/contexts/quality/domain/browser-proof.ts",
+    rule: "sonarjs/no-hardcoded-ip",
+    reason: "the cloud metadata address is refused here",
+  },
+  {
+    file: "src/contexts/governance/application/iac-cli.ts",
+    rule: "sonarjs/no-hardcoded-ip",
+    reason: "a private range in the example that `iac demo` checks",
+  },
+  {
+    file: "src/adapters/agent/sandbox-policy.ts",
+    rule: "sonarjs/publicly-writable-directories",
+    reason: "a private tmpfs inside the container, not the host's /tmp",
+  },
+];
+
 export default [
   { ignores: ["**/*.test.ts", "src/testing/**"] },
   {
@@ -26,4 +53,5 @@ export default [
       parserOptions: { project: "./tsconfig.json", tsconfigRootDir: import.meta.dirname },
     },
   },
+  ...REVIEWED_HOTSPOTS.map(({ file, rule }) => ({ files: [file], rules: { [rule]: "off" } })),
 ];

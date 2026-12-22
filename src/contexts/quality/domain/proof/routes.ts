@@ -50,7 +50,7 @@ const ROUTERS: Partial<Record<WebFramework, readonly Router[]>> = {
 
 const DYNAMIC = /\[|\]|(^|\/)[:$]/;
 /** Private (_x) and parallel (@x) folders and error pages are not pages to visit. */
-const NOT_A_PAGE = /(^|\/)[_@]|(^|\/)(404|500)$/;
+const NOT_A_PAGE = /(?:^|\/)(?:[_@]|(?:404|500)$)/;
 
 function routeOf(framework: WebFramework, file: string): string | null {
   for (const router of ROUTERS[framework] ?? []) {

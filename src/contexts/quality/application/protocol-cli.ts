@@ -5,8 +5,10 @@
  * machines (Shipwright's own F10 lease/fence protocol, distributed sagas, or real
  * user `--file protocol.json` specs) with concrete counterexample trace extraction.
  */
+
 import type { WorkspaceStore } from "../../../shared/kernel/ports";
 import { refuseWithoutInput } from "../../../shared/kernel/sample-data";
+import { wordFor } from "../../../shared/kernel/text";
 import {
   BROKEN_UNFENCED_LEASE_PROTOCOL,
   type CounterexampleStep,
@@ -146,7 +148,7 @@ async function runProtocolFileVerify(
   io.out(
     json
       ? JSON.stringify(report, null, 2)
-      : `protocol verify [${res.proved ? "PASS" : "FAIL"}]: ${spec.name} k=${spec.steps} verdict=${res.verdict}`,
+      : `protocol verify [${wordFor(res.proved, "PASS", "FAIL")}]: ${spec.name} k=${spec.steps} verdict=${res.verdict}`,
   );
   return res.proved ? 0 : 2;
 }
@@ -179,7 +181,7 @@ async function runProtocolDemo(
   io.out(
     json
       ? JSON.stringify(report, null, 2)
-      : `protocol [${passed ? "PASS" : "FAIL"}]: k=${k} lease=${fencedLease.verdict} splitBrainCaught=${splitBrainCaught} saga=${saga.verdict}`,
+      : `protocol [${wordFor(passed, "PASS", "FAIL")}]: k=${k} lease=${fencedLease.verdict} splitBrainCaught=${splitBrainCaught} saga=${saga.verdict}`,
   );
   return passed ? 0 : 2;
 }

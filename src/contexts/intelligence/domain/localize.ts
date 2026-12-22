@@ -157,5 +157,5 @@ export function localize(
     const symbols = e ? [...e.symbols.values()] : f.symbols.filter((s) => s.exported).slice(0, 3);
     out.push({ path: f.path, score, why: whyOf(e, g), symbols: symbols.slice(0, 6), test: f.test });
   }
-  return out.sort((a, b) => b.score - a.score || a.path.localeCompare(b.path)).slice(0, limit);
+  return out.toSorted((a, b) => b.score - a.score || a.path.localeCompare(b.path)).slice(0, limit);
 }

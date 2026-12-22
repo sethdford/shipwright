@@ -1,6 +1,6 @@
 import { describe, expect, test } from "bun:test";
 import { byCodeUnit } from "./order";
-import { trimChars, trimEndChars } from "./text";
+import { anyOf, trimChars, trimEndChars, wordFor } from "./text";
 
 describe("text", () => {
   test("trims only the given characters, and only at the ends", () => {
@@ -8,6 +8,19 @@ describe("text", () => {
     expect(trimChars("-.a-b.-", "-.")).toBe("a-b");
     expect(trimChars("---", "-")).toBe("");
     expect(trimChars("", "-")).toBe("");
+  });
+
+  test("anyOf matches what any of its parts matches, and nothing else", () => {
+    const either = anyOf([/^a+$/, /b(c|d)/], "i");
+    expect(["aaa", "xBDx", "bc"].every((s) => either.test(s))).toBe(true);
+    expect(["ab", "b", ""].some((s) => either.test(s))).toBe(false);
+  });
+
+  test("wordFor picks the word for yes or no", () => {
+    expect([wordFor(true, "PASS", "FAIL"), wordFor(false, "PASS", "FAIL")]).toEqual([
+      "PASS",
+      "FAIL",
+    ]);
   });
 
   test("stays fast on input that makes a regex quadratic", () => {

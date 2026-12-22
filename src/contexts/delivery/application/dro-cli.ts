@@ -7,7 +7,9 @@
  *    AND BATS budget approval (`bats.decision !== "DENY_TAIL_RISK"`).
  *  - Rejects non-zero Z3 exit codes or `(error ...)` lines in `runZ3DriftCert`.
  */
+
 import type { WorkspaceStore } from "../../../shared/kernel/ports";
+import { wordFor } from "../../../shared/kernel/text";
 import {
   compileDroDriftSmt2,
   evaluateDroBatsBudget,
@@ -96,6 +98,14 @@ async function bumpV13DroTelemetry(
   await ws.writeText(path, `${JSON.stringify(cur, null, 2)}\n`).catch(() => {});
 }
 
+function costsFor(rawCosts: string | undefined, demo: boolean, rawSamples: string | undefined) {
+  if (rawCosts === undefined) {
+    if (demo && rawSamples === undefined) return DEMO_COSTS_USD;
+    return null;
+  }
+  return parseStrictNumList(rawCosts, "--costs");
+}
+
 function parseDroCliParams(args: readonly string[]) {
   const demo = args.includes("--demo");
   const rawSamples = flagVal(args, "--samples");
@@ -104,12 +114,7 @@ function parseDroCliParams(args: readonly string[]) {
   const latencies =
     rawSamples === undefined ? DEMO_LATENCIES_MS : parseStrictNumList(rawSamples, "--samples");
   if (typeof latencies === "string") return latencies;
-  const costs =
-    rawCosts === undefined
-      ? demo && rawSamples === undefined
-        ? DEMO_COSTS_USD
-        : null
-      : parseStrictNumList(rawCosts, "--costs");
+  const costs = costsFor(rawCosts, demo, rawSamples);
   if (typeof costs === "string") return costs;
   const limitMs = parseStrictNum(flagVal(args, "--limit"), 250, "--limit");
   if (typeof limitMs === "string") return limitMs;
@@ -160,7 +165,7 @@ export async function runCanaryDro(
   io.out(
     args.includes("--json")
       ? JSON.stringify(payload, null, 2)
-      : `canary dro [${passed ? "CERTIFIED" : "ROLLBACK"}]: DRO-CVaR=${canary.droTailLatencyMs.toFixed(2)}ms <= ${params.limitMs}ms (z3=${z3Drift.status}), BATS=${bats.decision}`,
+      : `canary dro [${wordFor(passed, "CERTIFIED", "ROLLBACK")}]: DRO-CVaR=${canary.droTailLatencyMs.toFixed(2)}ms <= ${params.limitMs}ms (z3=${z3Drift.status}), BATS=${bats.decision}`,
   );
   return passed ? 0 : 2;
 }

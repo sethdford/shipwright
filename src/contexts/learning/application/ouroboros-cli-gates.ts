@@ -158,6 +158,12 @@ export async function evaluateVerifierGate(
   return { passed: audit.sound, audit };
 }
 
+function deltaFor(rec: Record<string, unknown>) {
+  if (typeof rec.passRateDelta === "number") return rec.passRateDelta;
+  if (typeof rec.delta === "number") return rec.delta;
+  return Number.NaN;
+}
+
 export async function evaluateRatchetGate(
   args: readonly string[],
   ws: WorkspaceStore | undefined,
@@ -185,12 +191,7 @@ export async function evaluateRatchetGate(
     }
     const rec = parsed as Record<string, unknown>;
     const accepted = rec.accepted === true || rec.verdict === "accept";
-    const delta =
-      typeof rec.passRateDelta === "number"
-        ? rec.passRateDelta
-        : typeof rec.delta === "number"
-          ? rec.delta
-          : Number.NaN;
+    const delta = deltaFor(rec);
     return { accepted, delta };
   } catch {
     io.err(`Invalid JSON in --ratchet-file ${ratchetPath}`);

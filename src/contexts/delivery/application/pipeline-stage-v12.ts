@@ -11,6 +11,7 @@
  *  - Tracks diff header vs hunk state, parses C-quoted `diff --git` headers, `Binary files`,
  *    `rename`/`copy` headers, and never double-strips `a/`/`b/` prefixes.
  */
+
 import type { ReceiptKeyring } from "../../../shared/kernel/receipt-seal";
 import {
   type AssuranceEnvelope,
@@ -23,7 +24,7 @@ import {
 } from "../../governance";
 import { detectSpecSatisficing, type SatisficingChallengeReport } from "../../planning";
 import { headerPath } from "../../quality";
-import type { ProofReceipt } from "../domain/proof-receipt";
+import type { ProofMergeRisk, ProofReceipt } from "../domain/proof-receipt";
 import { type DiffDestructiveFinding, scanDiffForDestructiveCommands } from "./destructive-diff";
 import { writeV8PipelineArtifacts } from "./pipeline-stage-v8";
 
@@ -268,6 +269,12 @@ export async function writeFrontierStageArtifacts(
   );
 }
 
+function verdictFor(p: Partial<ProofMergeRisk>) {
+  if (p.verdict === "block") return "block";
+  if (p.verdict === "warn") return "warn";
+  return "pass";
+}
+
 /** Parses optional merge-risk.json artifact without throwing on corrupt JSON. */
 export function parseMergeRiskJson(raw: string): ProofReceipt["mergeRisk"] {
   try {
@@ -275,7 +282,7 @@ export function parseMergeRiskJson(raw: string): ProofReceipt["mergeRisk"] {
     if (typeof p.probability === "number" && typeof p.verdict === "string") {
       return {
         probability: p.probability,
-        verdict: p.verdict === "block" ? "block" : p.verdict === "warn" ? "warn" : "pass",
+        verdict: verdictFor(p),
         model: typeof p.model === "string" ? p.model : "prior",
         drivers: Array.isArray(p.drivers) ? p.drivers.map(String) : [],
       };

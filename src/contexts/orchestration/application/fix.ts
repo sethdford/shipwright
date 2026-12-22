@@ -6,6 +6,7 @@ import {
   type FixRepoState,
   type FixRunOptions,
   type FixSessionState,
+  fixStatusIcon,
   formatFixDuration,
   formatFixEventJsonl,
   parseFixArgs,
@@ -51,7 +52,7 @@ function cmdFixStatus(port: FixPort, io: FixIO): number {
       `    Status: ${state.status}  |  Repos: ${state.repos.length}  |  Started: ${state.started}`,
     );
     for (const r of state.repos) {
-      const icon = r.status === "pass" ? "✓" : r.status === "fail" ? "✗" : "⋯";
+      const icon = fixStatusIcon(r);
       io.out(`      ${icon} ${r.name}  ${r.status}  ${r.pr_url || "-"}`);
     }
     io.out("");
@@ -130,6 +131,12 @@ async function runOneRepo(rc: FixRunCtx, entry: FixRepoState): Promise<boolean> 
   return res.ok;
 }
 
+function finalStatusFor(successCount: number, failCount: number) {
+  if (successCount === 0) return "failed";
+  if (failCount > 0) return "partial";
+  return "completed";
+}
+
 async function finalizeFixSession(
   rc: FixRunCtx,
   successCount: number,
@@ -137,7 +144,7 @@ async function finalizeFixSession(
 ): Promise<number> {
   const { port, io, opts, initial, repoStates, stateFile, logDir, startEpoch } = rc;
   const totalDur = Math.max(0, port.nowEpoch() - startEpoch);
-  const finalStatus = successCount === 0 ? "failed" : failCount > 0 ? "partial" : "completed";
+  const finalStatus = finalStatusFor(successCount, failCount);
   port.writeStateFile(
     stateFile,
     serializeFixState({

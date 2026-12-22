@@ -4,6 +4,7 @@ import type {
   PipelineState,
   PipelineStatus,
   PipelineTemplate,
+  StageDefinition,
   StageId,
   StageStatus,
 } from "./pipeline-types";
@@ -98,13 +99,19 @@ export function renderPipelineList(templates: readonly PipelineTemplate[]): stri
   return lines.join("\n");
 }
 
+function gateFor(s: StageDefinition) {
+  if (s.gate === "approve") return "  [gate: approve]";
+  if (s.gate === "skip") return "  [skip]";
+  return "";
+}
+
 export function renderPipelineShow(t: PipelineTemplate): string {
   const lines = [`━━━ Pipeline: ${t.name} ━━━`, `  ${t.description}`, "", "  Defaults:"];
   for (const [k, v] of Object.entries(t.defaults)) lines.push(`    ${k}: ${String(v)}`);
   lines.push("", "  Stages:");
   for (const s of t.stages) {
     const mark = s.enabled ? "✓" : "○";
-    const gate = s.gate === "approve" ? "  [gate: approve]" : s.gate === "skip" ? "  [skip]" : "";
+    const gate = gateFor(s);
     lines.push(`    ${mark} ${s.id}${gate}`);
   }
   return lines.join("\n");
@@ -127,10 +134,11 @@ export function renderPipelineStatus(parsed: ParsedPipelineState | null): string
 export function renderDryRun(template: PipelineTemplate, opts: PipelineStartOptions): string {
   const enabled = template.stages.filter((s) => s.enabled).map((s) => s.id);
   const gated = template.stages.filter((s) => s.enabled && s.gate === "approve").map((s) => s.id);
+  const goal = opts.goal || (opts.issueNumber ? `Issue #${opts.issueNumber}` : "(none)");
   return [
     "━━━ Dry Run: Pipeline Validation ━━━",
     `  Pipeline: ${template.name}`,
-    `  Goal:     ${opts.goal || (opts.issueNumber ? `Issue #${opts.issueNumber}` : "(none)")}`,
+    `  Goal:     ${goal}`,
     `  Base:     ${opts.baseBranch}`,
     `  Stages:   ${enabled.join(" → ")}`,
     `  Gates:    ${opts.skipGates ? "skipped (--skip-gates)" : gated.join(", ") || "none"}`,

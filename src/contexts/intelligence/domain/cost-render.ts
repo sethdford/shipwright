@@ -209,7 +209,11 @@ export function renderCostDashboard(
 ): string {
   if (options.json) return renderCostJson(summary, ctxEff);
   if (summary.entries.length === 0) {
-    return `${[`⚠ No cost entries in the last ${summary.periodDays} day(s).`, ...renderContextEfficiencyLines(ctxEff)].join("\n")}\n`;
+    const body = [
+      `⚠ No cost entries in the last ${summary.periodDays} day(s).`,
+      ...renderContextEfficiencyLines(ctxEff),
+    ].join("\n");
+    return `${body}\n`;
   }
   const lines = [
     "",

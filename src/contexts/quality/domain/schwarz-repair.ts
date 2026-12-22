@@ -21,17 +21,20 @@ export interface WitnessPredicate {
   readonly rhs: string;
 }
 
+type WitnessValue = number | boolean | null;
+type SolverStatus = "counterexample" | "unknown" | "timeout";
+
 export interface IndependentWitnessCheck {
   readonly verifiedCounterexample: boolean;
   readonly predicateHeld: boolean;
-  readonly lhsValue: number | boolean | null;
-  readonly rhsValue: number | boolean | null;
+  readonly lhsValue: WitnessValue;
+  readonly rhsValue: WitnessValue;
   readonly reason: string;
 }
 
 export interface SchwarzRepairInput {
   readonly obligationId: string;
-  readonly status: "counterexample" | "unknown" | "timeout";
+  readonly status: SolverStatus;
   readonly currentTheory: SmtTheory;
   readonly checkedFacts: readonly string[];
   readonly failingObligation: string;
@@ -41,7 +44,7 @@ export interface SchwarzRepairInput {
 
 export interface SchwarzRepairPacket {
   readonly obligationId: string;
-  readonly status: "counterexample" | "unknown" | "timeout";
+  readonly status: SolverStatus;
   readonly currentTheory: SmtTheory;
   readonly recommendedTheory: SmtTheory;
   readonly checkedFacts: readonly string[];
@@ -215,9 +218,8 @@ export function renderSchwarzRepairDirective(packet: SchwarzRepairPacket): strin
     lines.push(`- Checked facts: ${packet.checkedFacts.join("; ")}`);
   }
   if (packet.bindings.length > 0) {
-    lines.push(
-      `- Counterexample witness: ${packet.bindings.map((b) => `${b.name}=${String(b.value)}`).join(", ")}`,
-    );
+    const witness = packet.bindings.map((b) => `${b.name}=${String(b.value)}`).join(", ");
+    lines.push(`- Counterexample witness: ${witness}`);
   }
   if (packet.witnessCheck) {
     lines.push(

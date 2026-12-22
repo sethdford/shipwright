@@ -1,3 +1,5 @@
+import { anyOf } from "../../../shared/kernel/text";
+
 /**
  * Reads one test run. Before implementation an acceptance test must fail for the right
  * reason: an assertion, or the feature it tests not existing yet (a missing module, export,
@@ -30,13 +32,35 @@ export interface RunVerdict {
 
 type Rule = readonly [RegExp, NotRedReason | RedReason];
 
-const NO_TESTS =
-  /no tests? (were )?(found|ran|collected)|collected 0 items|No test files found|no test files|Ran 0 tests|\b0 tests?\b[^\n]*\b0 (passed|failures)|^[ \t]*0 pass[ \t\r]*\n\s*0 fail/im;
+const NO_TESTS = anyOf(
+  [
+    /no tests? (were )?(found|ran|collected)/im,
+    /collected 0 items/im,
+    /No test files found/im,
+    /no test files/im,
+    /Ran 0 tests/im,
+    /\b0 tests?\b[^\n]*\b0 (passed|failures)/im,
+    /^[ \t]*0 pass[ \t\r]*\n\s*0 fail/im,
+  ],
+  "im",
+);
 
 /** Checked in order; the first match decides. */
 const FAILURE_RULES: readonly Rule[] = [
   [
-    /command not found|ENOENT[^\n]*spawn|No module named '?(pytest|unittest)\b|Cannot find (module|package) ['"](vitest|jest|@jest\/globals|mocha|chai|bun:test|@testing-library\/[\w-]+)['"]|ECONNREFUSED|EADDRINUSE|JavaScript heap out of memory|Killed\s*$/im,
+    anyOf(
+      [
+        /command not found/im,
+        /ENOENT[^\n]*spawn/im,
+        /No module named '?(pytest|unittest)\b/im,
+        /Cannot find (module|package) ['"](vitest|jest|@jest\/globals|mocha|chai|bun:test|@testing-library\/[\w-]+)['"]/im,
+        /ECONNREFUSED/im,
+        /EADDRINUSE/im,
+        /JavaScript heap out of memory/im,
+        /Killed\s*$/im,
+      ],
+      "im",
+    ),
     "environment",
   ],
   [
@@ -48,11 +72,49 @@ const FAILURE_RULES: readonly Rule[] = [
     "test_broken",
   ],
   [
-    /Cannot find (module|package) ['"]\.{0,2}\/|Module not found|ImportError: cannot import name|ModuleNotFoundError: No module named|has no attribute|NameError: name|is not (a function|a constructor|defined)|undefined: \w+|cannot find (function|value|struct|type|module|crate|symbol)|unresolved import|no (function|method) named|NoMethodError|uninitialized constant|NotImplementedError|not implemented/i,
+    anyOf(
+      [
+        /Cannot find (module|package) ['"]\.{0,2}\//i,
+        /Module not found/i,
+        /ImportError: cannot import name/i,
+        /ModuleNotFoundError: No module named/i,
+        /has no attribute/i,
+        /NameError: name/i,
+        /is not (a function|a constructor|defined)/i,
+        /undefined: \w+/i,
+        /cannot find (function|value|struct|type|module|crate|symbol)/i,
+        /unresolved import/i,
+        /no (function|method) named/i,
+        /NoMethodError/i,
+        /uninitialized constant/i,
+        /NotImplementedError/i,
+        /not implemented/i,
+      ],
+      "i",
+    ),
     "missing_feature",
   ],
   [
-    /AssertionError|assert(ion)? ?(failed|error)|\bexpect(ed)?\b[^\n]*\b(to|but|received|got)\b|Expected:|Received:|--- FAIL|\bFAILED\b|panicked at|assert_eq!|AssertionFailedError|Failure:|\(fail\)|✗|✕|\d fail(ed|ing|ures?)?\b/i,
+    anyOf(
+      [
+        /AssertionError/i,
+        /assert(ion)? ?(failed|error)/i,
+        /\bexpect(ed)?\b[^\n]*\b(to|but|received|got)\b/i,
+        /Expected:/i,
+        /Received:/i,
+        /--- FAIL/i,
+        /\bFAILED\b/i,
+        /panicked at/i,
+        /assert_eq!/i,
+        /AssertionFailedError/i,
+        /Failure:/i,
+        /\(fail\)/i,
+        /✗/i,
+        /✕/i,
+        /\d fail(ed|ing|ures?)?\b/i,
+      ],
+      "i",
+    ),
     "assertion",
   ],
 ];
@@ -61,11 +123,8 @@ function matchLine(re: RegExp, output: string): string | undefined {
   const m = re.exec(output);
   if (!m) return undefined;
   const start = output.lastIndexOf("\n", m.index) + 1;
-  const end = output.indexOf("\n", m.index);
-  return output
-    .slice(start, end < 0 ? undefined : end)
-    .trim()
-    .slice(0, 300);
+  const [line = ""] = output.slice(start).split("\n", 1);
+  return line.trim().slice(0, 300);
 }
 
 /** True when the run names this test: its file name or one of its criterion ids. */

@@ -12,3 +12,13 @@ export function trimChars(text: string, chars: string): string {
   while (start < head.length && chars.includes(head.charAt(start))) start++;
   return head.slice(start);
 }
+
+/** One pattern that matches any of `parts`. Each part stays readable on a line of its own. */
+export function anyOf(parts: readonly RegExp[], flags = ""): RegExp {
+  return new RegExp(parts.map((part) => part.source).join("|"), flags);
+}
+
+/** The word for a yes or no: `wordFor(passed, "PASS", "FAIL")`. */
+export function wordFor(yes: boolean, whenYes: string, whenNo: string): string {
+  return yes ? whenYes : whenNo;
+}

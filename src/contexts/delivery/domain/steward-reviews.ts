@@ -1,3 +1,5 @@
+import { anyOf } from "../../../shared/kernel/text";
+
 /**
  * Review triage for the PR steward (ADR-0017): which comments on a PR the steward should act on.
  * Comments are untrusted text. Only people with write access to the repository (OWNER, MEMBER,
@@ -102,8 +104,14 @@ export function repliedIds(comments: readonly PrComment[], self: string): Set<nu
 }
 
 /** Text that asks for nothing: approvals, thanks, a clean bot review, pipeline markers. */
-const NO_ASK =
-  /^\s*(lgtm|looks good|approved?|thanks?|thank you|ship it|nice|great|👍|🚀|✅)[\s.!]*$|no issues found|^\s*$/i;
+const NO_ASK = anyOf(
+  [
+    /^\s*(lgtm|looks good|approved?|thanks?|thank you|ship it|nice|great|👍|🚀|✅)[\s.!]*$/i,
+    /no issues found/i,
+    /^\s*$/i,
+  ],
+  "i",
+);
 const PIPELINE_MARKER = /SHIPWRIGHT-[A-Z-]+:|<!-- shipwright/i;
 
 export function asksForSomething(body: string): boolean {

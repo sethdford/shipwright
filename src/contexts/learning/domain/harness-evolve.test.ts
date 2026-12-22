@@ -1,6 +1,7 @@
 import { describe, expect, test } from "bun:test";
-import { computeParetoFrontier, evolveHarness, exactPairedSignTest } from "./harness-evolve";
+import { computeParetoFrontier, evolveHarness } from "./harness-evolve";
 import { parseEvolveHarnessArgs, renderHarnessEvolveReport } from "./harness-evolve-render";
+import { exactPairedSignTest } from "./sign-test";
 
 describe("computeParetoFrontier", () => {
   test("marks strictly dominated variants as non-optimal", () => {

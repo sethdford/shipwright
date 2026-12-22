@@ -107,9 +107,11 @@ export function changeImpact(graph: RepoGraph, changes: readonly ChangedFile[]):
   const untested = files
     .filter((f) => f.touched.length > 0 && !f.tests.some((t) => t.inChange))
     .map((f) => f.path);
-  const deleted = changes.flatMap((c) =>
-    c.deleted ? [c.path] : c.oldPath !== "" && c.oldPath !== c.path ? [c.oldPath] : [],
-  );
+  const deleted = changes.flatMap((c) => {
+    if (c.deleted) return [c.path];
+    if (c.oldPath !== "" && c.oldPath !== c.path) return [c.oldPath];
+    return [];
+  });
   const unindexed = changes.filter((c) => !c.deleted && !live.includes(c)).map((c) => c.path);
   return { files, untested, orphaned: orphansOf(graph, deleted, inChange), unindexed };
 }

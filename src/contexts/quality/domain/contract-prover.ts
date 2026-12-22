@@ -202,6 +202,12 @@ function checkResponseFields(
   }
 }
 
+function disjFor(smt: SmtCollector) {
+  if (smt.badPreds.length === 0) return "false";
+  if (smt.badPreds.length === 1) return smt.badPreds[0];
+  return `(or ${smt.badPreds.join(" ")})`;
+}
+
 /** Audits structural & Liskov behavioral compatibility and compiles disjoined Z3 QF_LIA SMT-LIB2. */
 export function auditContractEvolution(
   base: ServiceContract,
@@ -225,12 +231,7 @@ export function auditContractEvolution(
     checkRequestFields(baseOp, headOp, violations, smt);
     checkResponseFields(baseOp, headOp, violations, smt);
   }
-  const disj =
-    smt.badPreds.length === 0
-      ? "false"
-      : smt.badPreds.length === 1
-        ? smt.badPreds[0]
-        : `(or ${smt.badPreds.join(" ")})`;
+  const disj = disjFor(smt);
   const smt2 = ["(set-logic QF_LIA)", ...smt.decls, `(assert ${disj})`, "(check-sat)", ""].join(
     "\n",
   );

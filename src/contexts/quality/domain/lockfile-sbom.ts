@@ -20,8 +20,10 @@ export interface CycloneDx16Bom {
   readonly components: readonly CycloneDxComponent[];
 }
 
+type Ecosystem = "cargo" | "npm" | "bun";
+
 export interface ParsedLockfileResult {
-  readonly ecosystem: "cargo" | "npm" | "bun";
+  readonly ecosystem: Ecosystem;
   readonly packages: readonly SbomPackage[];
   readonly lockfileDigests: Readonly<Record<string, string>>;
   readonly cycloneDx: CycloneDx16Bom;
@@ -120,20 +122,23 @@ function dedupePackages(pkgs: readonly LockedPackage[]): readonly LockedPackage[
   return out;
 }
 
+function parsedFor(ecosystem: Ecosystem, raw: string) {
+  if (ecosystem === "cargo") return parseCargoLock(raw);
+  if (ecosystem === "npm") return parsePackageLockJson(raw);
+  return parseBunLock(raw);
+}
+
+function ecosystemFor(lower: string): Ecosystem {
+  if (lower.endsWith("cargo.lock")) return "cargo";
+  if (lower.endsWith("package-lock.json")) return "npm";
+  return "bun";
+}
+
 /** Parses real Cargo.lock, package-lock.json, or bun.lock into CycloneDX 1.6 SBOM + digests. */
 export function parseLockfileToCycloneDx(filePath: string, raw: string): ParsedLockfileResult {
   const lower = filePath.toLowerCase();
-  const ecosystem: "cargo" | "npm" | "bun" = lower.endsWith("cargo.lock")
-    ? "cargo"
-    : lower.endsWith("package-lock.json")
-      ? "npm"
-      : "bun";
-  const parsed =
-    ecosystem === "cargo"
-      ? parseCargoLock(raw)
-      : ecosystem === "npm"
-        ? parsePackageLockJson(raw)
-        : parseBunLock(raw);
+  const ecosystem: Ecosystem = ecosystemFor(lower);
+  const parsed = parsedFor(ecosystem, raw);
   const packages = dedupePackages(parsed);
   const lockfileDigests: Record<string, string> = {};
   const purlPrefix = ecosystem === "cargo" ? "pkg:cargo" : "pkg:npm";

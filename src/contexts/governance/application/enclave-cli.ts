@@ -5,9 +5,11 @@
  * (proving zero split-view history rewrites) and Hardware Attestation Quotes
  * (AMD SEV-SNP / Intel TDX / AWS Nitro / TPM 2.0) bound to WOTS-SHA256-w16 receipts.
  */
+
 import type { WorkspaceStore } from "../../../shared/kernel/ports";
 import { checkReceiptSeal, withSealCheck } from "../../../shared/kernel/receipt-seal";
 import { refuseWithoutInput } from "../../../shared/kernel/sample-data";
+import { wordFor } from "../../../shared/kernel/text";
 import { complianceSha256Hex } from "../domain/compliance-wots";
 import {
   createBoundEnclaveQuote,
@@ -183,7 +185,7 @@ async function runVerifyQuoteFile(
     io.out(
       json
         ? JSON.stringify({ schema: "enclave-verify-1", file, ...res }, null, 2)
-        : `enclave verify-quote [${res.verified ? "PASS" : "FAIL"}]: platform=${res.platform} ${res.reason} The hardware vendor signature is not checked.`,
+        : `enclave verify-quote [${wordFor(res.verified, "PASS", "FAIL")}]: platform=${res.platform} ${res.reason} The hardware vendor signature is not checked.`,
     );
     return res.verified ? 0 : 2;
   } catch {
@@ -223,7 +225,7 @@ async function runEnclaveDemo(
   io.out(
     json
       ? JSON.stringify(report, null, 2)
-      : `enclave [${passed ? "PASS" : "FAIL"}]: rfc6962Inc=${incOk} cons=${consOk} splitViewBlocked=${splitViewRejected} quote=${quoteOk} dbgBlocked=${debugEnclaveRejected}`,
+      : `enclave [${wordFor(passed, "PASS", "FAIL")}]: rfc6962Inc=${incOk} cons=${consOk} splitViewBlocked=${splitViewRejected} quote=${quoteOk} dbgBlocked=${debugEnclaveRejected}`,
   );
   return passed ? 0 : 2;
 }

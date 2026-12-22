@@ -206,6 +206,11 @@ function formalProofLine(fp: ProofReceipt["formalProof"]): string {
   return `- **Formal Verification (${fp.solver}):** \`${fp.verdict.toUpperCase()}\` (${fp.proved} proved · ${fp.counterexamples} counterexamples)`;
 }
 
+function taintNote(g: ProofV6Governance) {
+  if (g.taintedClaims?.length) return ` (tainted: ${g.taintedClaims.join(",")})`;
+  return "";
+}
+
 function appendV5ProofLines(receipt: ProofReceipt, lines: string[]): void {
   lines.push(formalProofLine(receipt.formalProof));
   if (receipt.transcriptMerkle) {
@@ -227,10 +232,13 @@ function appendV5ProofLines(receipt: ProofReceipt, lines: string[]): void {
       : "";
     const dag =
       g.claimDagTrustPct !== undefined
-        ? ` · ClaimDAG trust=${g.claimDagTrustPct}%${g.taintedClaims?.length ? ` (tainted: ${g.taintedClaims.join(",")})` : ""}`
+        ? ` · ClaimDAG trust=${g.claimDagTrustPct}%${taintNote(g)}`
         : "";
+    const actionGuard = g.refineActClean
+      ? "CLEAN"
+      : `BLOCKED (${g.refineActViolations.join("; ")})`;
     lines.push(
-      `- **RefineAct Action Guard:** ${g.refineActClean ? "CLEAN" : `BLOCKED (${g.refineActViolations.join("; ")})`}${disc}`,
+      `- **RefineAct Action Guard:** ${actionGuard}${disc}`,
       `- **Dim-Factory Autonomy Tier:** \`${g.autonomyTier.toUpperCase()}\` (risk=${g.autonomyRiskScore}/100${brief}${dag})`,
     );
   }
@@ -243,11 +251,12 @@ function appendV5ProofLines(receipt: ProofReceipt, lines: string[]): void {
 
 function renderVerificationLines(input: PrBodyProofInput): string[] {
   const v = input.receipt.verification;
+  const diffAudit = v.diffAuditPassed ? "PASS" : `FAIL (${v.diffBlocking.join("; ")})`;
   const lines = [
     "## Verification & Proof Receipt",
     `- **Commit:** \`${input.receipt.commitSha || "pending"}\``,
     `- **Tests (\`${v.testCommand || "none"}\`):** ${v.testsPassed ? "PASS" : "FAIL"}`,
-    `- **Diff Integrity & Anti-Cheat Audit:** ${v.diffAuditPassed ? "PASS" : `FAIL (${v.diffBlocking.join("; ")})`}`,
+    `- **Diff Integrity & Anti-Cheat Audit:** ${diffAudit}`,
     `- **Independent Review:** ${v.reviewApproved ? "APPROVE" : "REQUEST_CHANGES"} — ${input.reviewSummary}`,
     `- **Run-the-App Proof:** \`${v.appProofStatus}\``,
   ];
@@ -274,10 +283,11 @@ export function renderPrBodyWithProof(input: PrBodyProofInput): string {
   if (input.issueNumber) lines.push(`Closes #${input.issueNumber}`, "");
   lines.push("## Summary", input.goal, "");
   if (input.teamPlan) {
+    const roles = input.teamPlan.roles.map((r) => `${r.role} (${r.model})`).join(", ");
     lines.push(
       "## Scope & Team Plan",
       `- **Tier:** \`${input.teamPlan.tier}\` · **Topology:** \`${input.teamPlan.topology}\` · **Attempts:** ${input.teamPlan.attempts}`,
-      `- **Roles:** ${input.teamPlan.roles.map((r) => `${r.role} (${r.model})`).join(", ")}`,
+      `- **Roles:** ${roles}`,
       "",
     );
   }

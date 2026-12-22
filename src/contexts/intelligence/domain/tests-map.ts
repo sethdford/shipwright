@@ -14,7 +14,7 @@ function stemOf(path: string): string {
   const base = path.slice(path.lastIndexOf("/") + 1);
   return base
     .replace(/\.[^.]+$/, "")
-    .replace(/(\.|_|-)(test|spec)$/i, "")
+    .replace(/[._-](test|spec)$/i, "")
     .replace(/^test_/, "")
     .replace(/Test$/, "")
     .toLowerCase();

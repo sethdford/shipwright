@@ -1,3 +1,4 @@
+import { anyOf } from "../../../shared/kernel/text";
 /**
  * RefineAct Runtime Action Verifier — Pre-Execution Temporal Safety Automaton.
  * Pure domain (F1 — zero I/O). Evaluates each proposed agent tool action before
@@ -64,8 +65,12 @@ export const PROTECTED_PATH_PREFIXES: readonly string[] = [
 const SECRET_EXFIL_PATTERN =
   /(?:GH_TOKEN|GITHUB_TOKEN|ANTHROPIC_API_KEY|OPENAI_API_KEY|sk-ant-[a-z0-9]|ghp_[a-z0-9]|curl\s[^|\n]+\|\s*(?:sh|bash))/i;
 
-const TEST_TAMPER_PATTERN =
-  /(?:\b(?:it|test|describe)\.skip\s*\(|\bxit\s*\(|\bxdescribe\s*\(|expect\(\s*true\s*\)\.toBe\(\s*true\s*\)|@ts-nocheck)/;
+const TEST_TAMPER_PATTERN = anyOf([
+  /\b(?:it|test|describe)\.skip\s*\(/,
+  /\bx(?:it|describe)\s*\(/,
+  /expect\(\s*true\s*\)\.toBe\(\s*true\s*\)/,
+  /@ts-nocheck/,
+]);
 
 const SHELL_INJECTION_PATTERN = /(?:`[^`]+`|\$\([^)]+\)|;\s*rm\s+-rf\b|\|\|\s*sh\b)/;
 
@@ -138,6 +143,14 @@ function checkSecurityDenials(
   return checkContentDenials(action, state);
 }
 
+function touchedFor(action: AgentToolAction, state: ActionPolicyState) {
+  if (action.kind === "write" || action.kind === "delete") {
+    if (state.filesTouched.includes(action.target)) return state.filesTouched;
+    return [...state.filesTouched, action.target];
+  }
+  return state.filesTouched;
+}
+
 /** Evaluates a single agent action against the temporal safety automaton. */
 export function verifyAgentAction(
   action: AgentToolAction,
@@ -146,12 +159,7 @@ export function verifyAgentAction(
   const denied = checkSecurityDenials(action, state);
   if (denied) return denied;
 
-  const touched =
-    action.kind === "write" || action.kind === "delete"
-      ? state.filesTouched.includes(action.target)
-        ? state.filesTouched
-        : [...state.filesTouched, action.target]
-      : state.filesTouched;
+  const touched = touchedFor(action, state);
   const totalLines = state.totalLinesChanged + Math.max(0, action.linesChanged ?? 0);
   const nextState: ActionPolicyState = {
     ...state,

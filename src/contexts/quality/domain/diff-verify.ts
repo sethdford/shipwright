@@ -162,12 +162,10 @@ export function compareProbeRuns(
   },
 ): DiffVerifyReport {
   const d = computeDifferences(base, head, meta.options);
-  const verdict =
-    (base.exitCode === 0 && head.exitCode !== 0) || head.timedOut || d.latencyRegressed
-      ? "regression"
-      : d.differences.length > 0
-        ? "behavioral_change"
-        : "equivalent";
+  const regressed =
+    (base.exitCode === 0 && head.exitCode !== 0) || head.timedOut || d.latencyRegressed;
+  const otherwise = d.differences.length > 0 ? "behavioral_change" : "equivalent";
+  const verdict = regressed ? "regression" : otherwise;
   return {
     schema: 1,
     generatedAt: meta.generatedAt,
@@ -180,9 +178,14 @@ export function compareProbeRuns(
   };
 }
 
+function iconFor(report: DiffVerifyReport) {
+  if (report.verdict === "equivalent") return "✓";
+  if (report.verdict === "behavioral_change") return "⚠";
+  return "✗";
+}
+
 export function renderDiffVerifyReport(report: DiffVerifyReport): string {
-  const icon =
-    report.verdict === "equivalent" ? "✓" : report.verdict === "behavioral_change" ? "⚠" : "✗";
+  const icon = iconFor(report);
   const lines = [
     "",
     "━━━ Shipwright Differential Behavior Prover ━━━",

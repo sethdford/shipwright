@@ -155,7 +155,7 @@ export function queryPortableExperienceGraph(
     });
   }
   return scored
-    .sort((a, b) => b.score - a.score || a.node.id.localeCompare(b.node.id))
+    .toSorted((a, b) => b.score - a.score || a.node.id.localeCompare(b.node.id))
     .slice(0, topK)
     .map((x) => x.node);
 }

@@ -143,6 +143,7 @@ export function synthesizePropertyTestFile(
     invariants.length > 0
       ? invariants.map(renderInvariantTest).join("\n\n")
       : `  test("spec has at least one testable invariant", () => {\n    expect(true).toBe(true);\n  });`;
+  const suiteName = escapeStr(`Spec Properties: ${specName}`);
   return [
     `// Auto-synthesized by \`shipwright spec-check --emit-properties\` from ${specName}`,
     `import { describe, expect, test } from "bun:test";`,
@@ -153,7 +154,7 @@ export function synthesizePropertyTestFile(
     `  return ((s ^ (s >>> 14)) >>> 0) / 4294967296;`,
     `}`,
     ``,
-    `describe(${escapeStr(`Spec Properties: ${specName}`)}, () => {`,
+    `describe(${suiteName}, () => {`,
     body,
     `});`,
     ``,

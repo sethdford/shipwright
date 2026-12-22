@@ -54,6 +54,12 @@ function matchRule(rules: readonly DefRule[], line: string, inside: boolean) {
   return undefined;
 }
 
+function kindFor(rule: DefRule, isMethod: boolean) {
+  if (rule.container && rule.kind === "module") return "module";
+  if (isMethod) return "method";
+  return rule.kind;
+}
+
 function toSymbol(
   lang: Lang,
   lines: readonly string[],
@@ -75,7 +81,7 @@ function toSymbol(
   const doc = docAbove(lines, i);
   const sym: SymbolDef = {
     name,
-    kind: rule.container && rule.kind === "module" ? "module" : isMethod ? "method" : rule.kind,
+    kind: kindFor(rule, isMethod),
     line: i + 1,
     signature: line.trim().slice(0, MAX_SIGNATURE),
     exported: exportedBy(lang, name, line),

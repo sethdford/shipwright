@@ -45,14 +45,12 @@ const SCORE: Record<string, (v: string) => Patch<ScoreFlags>> = {
   "--title": (v) => ({ title: v }),
   "--body-file": (v) => ({ bodyFile: v }),
   "--impact-file": (v) => ({ impactFile: v }),
-  "--tests": (v) =>
-    v === "pass"
-      ? { tests: true }
-      : v === "fail"
-        ? { tests: false }
-        : v === "unknown"
-          ? { tests: null }
-          : "--tests must be pass, fail or unknown",
+  "--tests": (v) => {
+    if (v === "pass") return { tests: true };
+    if (v === "fail") return { tests: false };
+    if (v === "unknown") return { tests: null };
+    return "--tests must be pass, fail or unknown";
+  },
   "--cross": (v) => (unit(v) === null ? "--cross must be between 0 and 1" : { cross: unit(v) }),
   "--rubric": (v) => (unit(v) === null ? "--rubric must be between 0 and 1" : { rubric: unit(v) }),
   "--mode": (v) => {

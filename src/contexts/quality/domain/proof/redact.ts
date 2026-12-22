@@ -16,8 +16,11 @@ const PATTERNS: readonly RegExp[] = [
   /\b([A-Za-z]+:\/\/)[^\s:@/]+:[^\s@/]+@/g,
 ];
 
-const ASSIGNMENT =
-  /\b([A-Z0-9_]*(?:TOKEN|SECRET|PASSWORD|PASSWD|API_KEY|APIKEY|PRIVATE_KEY|CREDENTIALS?)[A-Z0-9_]*)(\s*[=:]\s*)("[^"]*"|'[^']*'|\S+)/gi;
+const SECRET_WORDS = "TOKEN|SECRET|PASSWORD|PASSWD|API_KEY|APIKEY|PRIVATE_KEY|CREDENTIAL";
+const ASSIGNMENT = new RegExp(
+  String.raw`\b(\w*(?:${SECRET_WORDS})\w*)(\s*[=:]\s*)("[^"]*"|'[^']*'|\S+)`,
+  "gi",
+);
 
 export const REDACTED = "[redacted]";
 

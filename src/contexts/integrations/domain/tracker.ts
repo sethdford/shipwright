@@ -101,7 +101,7 @@ export function extractExternalIssueRef(body: string): {
   readonly linearId?: string;
   readonly jiraKey?: string;
 } {
-  const linearMatch = /\*\*Linear ID:\*\*\s*([^\s\n]+)/i.exec(body);
+  const linearMatch = /\*\*Linear ID:\*\*\s*(\S+)/i.exec(body);
   const jiraMatch = /\*\*Jira:\*\*\s*([A-Z][A-Z0-9]+-\d+)/i.exec(body);
   return {
     ...(linearMatch?.[1] ? { linearId: linearMatch[1] } : {}),
