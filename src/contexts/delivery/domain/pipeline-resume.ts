@@ -9,6 +9,7 @@ const FACT_KEYS = [
   "teamTopology",
   "route",
   "earlierCostUsd",
+  "approvedBudgetUsd",
   "prUrl",
   "lastError",
   "lastTestCommand",
@@ -43,7 +44,7 @@ function isFact(key: string, value: unknown): boolean {
     return Array.isArray(value) && value.every((v) => typeof v === "string");
   }
   if (key === "route") return isRouteChoice(value);
-  if (key === "earlierCostUsd") return isAmount(value);
+  if (key === "earlierCostUsd" || key === "approvedBudgetUsd") return isAmount(value);
   if (key === "testsPassed" || key === "reviewApproved" || key === "stewardDone") {
     return typeof value === "boolean";
   }

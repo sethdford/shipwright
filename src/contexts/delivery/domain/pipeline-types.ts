@@ -157,6 +157,8 @@ export interface PipelineState {
   readonly costUsd: number;
   /** What earlier attempts of this run cost; `costUsd` counts only this attempt. */
   readonly earlierCostUsd?: number;
+  /** What a person let the run spend in all, after it had spent its planned budget. */
+  readonly approvedBudgetUsd?: number;
   /** Why the last failed stage's agent call failed, when that is what failed it. */
   readonly agentFailure?: AgentFailureKind;
   readonly openFailure?: OpenFailure;

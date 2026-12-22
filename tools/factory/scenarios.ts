@@ -3,6 +3,7 @@ import { failProc } from "../../src/testing/github-twin/gh-runner-api";
 import { FEATURES, type Feature, goodEngineer, issueFor, roleOf } from "./engineer";
 import type { ModelCall, ModelTurn } from "./model-server";
 import {
+  askedForMoreBudget,
   handedBack,
   nothingMerged,
   type Rule,
@@ -18,6 +19,8 @@ export interface Scenario {
   readonly shows: string;
   readonly world: WorldOptions;
   readonly issues: readonly Feature[];
+  /** Labels of every issue, besides the one the daemon watches. */
+  readonly labels?: readonly string[];
   readonly expect: Rule;
   /** Runs beside the daemon until the scenario is over; may kill and restart it. */
   readonly over: (world: World) => boolean;
@@ -93,6 +96,19 @@ function githubBrieflyDown(n: number) {
     return left >= 0 ? failProc("HTTP 403: API rate limit exceeded for user ID 1") : null;
   };
 }
+
+/** Its plan and design together cost more than a run may spend; everything after them is cheap. */
+function dearPlanner(call: ModelCall): ModelTurn {
+  const turn = goodEngineer(call);
+  const dear = ["plan", "design"].includes(roleOf(call.prompt)) && "text" in turn;
+  return dear ? { ...turn, tokens: { input: 300_000, output: 30_000 } } : turn;
+}
+
+/** The stage that the comments on the issue ask a person to approve. */
+const askedToApprove = (w: World): string =>
+  issuesOf(w)
+    .flatMap((i) => i.comments.map((c) => /pipeline approve (\w+)/.exec(c.body)?.[1] ?? ""))
+    .findLast((stage) => stage !== "") ?? "none";
 
 const stoppedBuilding = (w: World): boolean => w.idleMs() > 15_000 && w.billed.tokens > 0;
 const mergeRefused = (w: World): boolean =>
@@ -172,6 +188,25 @@ export const SCENARIOS: readonly Scenario[] = [
     deadlineS: 300,
   },
   {
+    name: "run-budget",
+    shows: "a run that has spent its own budget waits, and goes on once a person approves more",
+    world: { respond: dearPlanner, daemon: { model: "opus" } },
+    issues: reaches,
+    // The smallest budget: $2.
+    labels: ["trivial"],
+    person: {
+      when: noneInProgress,
+      does: (w) =>
+        w.command(
+          ["shipwright", "pipeline", "approve", askedToApprove(w)],
+          join(w.state, WAITING_WORKTREE),
+        ),
+    },
+    expect: (e) => [...askedForMoreBudget(e), ...shipped(e)],
+    over: allSettled,
+    deadlineS: 300,
+  },
+  {
     name: "person-merges",
     shows: "a change that waits for a person is finished once the person merges it on GitHub",
     world: { respond: goodEngineer },
@@ -226,5 +261,5 @@ export const SCENARIOS: readonly Scenario[] = [
   },
 ];
 
-export const labeled = (w: World, f: Feature) =>
-  w.github.store.createIssue({ ...issueFor(f), labels: ["shipwright"] });
+export const labeled = (w: World, f: Feature, labels: readonly string[] = []) =>
+  w.github.store.createIssue({ ...issueFor(f), labels: ["shipwright", ...labels] });

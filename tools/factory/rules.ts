@@ -88,6 +88,13 @@ export const shipped: Rule = ({ issues, pulls }) => {
   return [...missing, ...wrong];
 };
 
+/** The run said on the issue that it had spent its own budget, exactly once. */
+export const askedForMoreBudget: Rule = ({ issues }) =>
+  issues.flatMap(({ number, comments }) => {
+    const asked = comments.filter((c) => /This run has spent \$[\d.]+ of the \$/.test(c)).length;
+    return asked === 1 ? [] : [`issue #${number} was asked for more budget ${asked} times`];
+  });
+
 /** The issue was handed back to a person: marked, explained, and not picked up again. */
 export const handedBack: Rule = ({ issues, mainCommits }) => {
   const wrong = issues.flatMap(({ number, labels, comments }) => {
