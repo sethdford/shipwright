@@ -89,7 +89,7 @@ export interface Answer {
 }
 
 const SW = join(import.meta.dir, "..", "..", "scripts", "sw");
-const COVERED = join(import.meta.dir, "typed-with-coverage.test.ts");
+const COVERED = join(import.meta.dir, "typed-with-coverage.ts");
 /** Generous: on a busy CI machine `demo` proves for more than a minute. */
 const TIMEOUT_MS = 180_000;
 /** The exit code of a command that had to be stopped. */

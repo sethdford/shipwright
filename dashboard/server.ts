@@ -33,6 +33,7 @@ import { printStartupBanner, registerGracefulShutdown } from "./services/server-
 import { createMachinesStore } from "./services/server-machines-store.js";
 import { createNotificationService } from "./services/server-notifications.js";
 import { createSessionStore } from "./services/server-sessions.js";
+import { serveSharedPage } from "./services/shared-page.js";
 import { serveStaticFile } from "./services/server-static.js";
 import { createTeamStore } from "./services/server-team-store.js";
 import { createWsHub } from "./services/server-ws.js";
@@ -77,6 +78,8 @@ const json = (body: unknown, status = 200) =>
   new Response(JSON.stringify(body), { status, headers: { "Content-Type": "application/json", ...CORS_HEADERS } });
 
 async function handlePublicRoutes(req: Request, pathname: string, url: URL): Promise<Response | null> {
+  const shared = serveSharedPage(HOME, req.method, pathname);
+  if (shared) return shared;
   if (pathname === "/api/health") {
     const health: HealthResponse = { status: "ok", uptime_s: Math.floor((Date.now() - startTime) / 1000), connections: wsHub.wsClients.size };
     return json(health);

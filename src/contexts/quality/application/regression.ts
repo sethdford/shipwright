@@ -3,6 +3,7 @@ import {
   baselineFileName,
   compareRegressionMetrics,
   DEFAULT_THRESHOLDS,
+  isMeasured,
   parseRegressionArgs,
   renderRegressionHelp,
   renderRegressionReport,
@@ -16,6 +17,11 @@ export interface RegressionIO {
   err(line: string): void;
 }
 
+function nothingMeasured(io: RegressionIO): number {
+  io.err("✗ Nothing to measure: git tracks no source files here, and there are no test results.");
+  return 1;
+}
+
 async function handleBaseline(
   save: boolean,
   port: RegressionPort,
@@ -24,6 +30,7 @@ async function handleBaseline(
   await port.ensureThresholds(serializeJsonPretty(DEFAULT_THRESHOLDS));
   io.out("▸ Collecting current metrics...");
   const metrics = await port.collectMetrics();
+  if (!isMeasured(metrics)) return nothingMeasured(io);
   const fileName = baselineFileName(metrics.timestamp);
   const savedPath = await port.saveBaseline(fileName, serializeJsonPretty(metrics));
   const fields = {
@@ -45,7 +52,7 @@ async function handleBaseline(
   io.out("Metrics");
   io.out(`  Test Count: ${metrics.test_count}`);
   io.out(`  Pass Rate:  ${metrics.pass_rate}%`);
-  io.out(`  Scripts:    ${metrics.script_count}`);
+  io.out(`  Sources:    ${metrics.script_count}`);
   io.out(`  Lines:      ${metrics.total_lines}`);
   io.out(`  Functions:  ${metrics.function_count}`);
   io.out(`  Syntax Err: ${metrics.syntax_errors}`);
@@ -61,6 +68,7 @@ async function handleCheck(port: RegressionPort, io: RegressionIO): Promise<numb
   }
   io.out("▸ Comparing current metrics against baseline...");
   const current = await port.collectMetrics();
+  if (!isMeasured(baseline) && !isMeasured(current)) return nothingMeasured(io);
   const thresholds = await port.readThresholds();
   const res = compareRegressionMetrics(baseline, current, thresholds);
   io.out("");

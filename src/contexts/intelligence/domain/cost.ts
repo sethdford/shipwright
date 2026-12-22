@@ -1,20 +1,14 @@
 /** Pure F1 domain logic for `shipwright cost` (pricing, budgets, summaries, arg parsing). */
 import { err, ok, type Result } from "../../../shared/kernel/result";
 
-export type ModelTier = "opus" | "sonnet" | "haiku";
+import { DEFAULT_MODEL_PRICING, type ModelPricingTable, type ModelTier } from "./model-pricing";
 
-export interface ModelRate {
-  readonly inputPerM: number;
-  readonly outputPerM: number;
-}
-
-export type ModelPricingTable = Readonly<Record<ModelTier, ModelRate>>;
-
-export const DEFAULT_MODEL_PRICING: ModelPricingTable = {
-  opus: { inputPerM: 5.0, outputPerM: 25.0 },
-  sonnet: { inputPerM: 3.0, outputPerM: 15.0 },
-  haiku: { inputPerM: 1.0, outputPerM: 5.0 },
-};
+export {
+  DEFAULT_MODEL_PRICING,
+  type ModelPricingTable,
+  type ModelRate,
+  type ModelTier,
+} from "./model-pricing";
 
 export interface CostRecord {
   readonly inputTokens: number;

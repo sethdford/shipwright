@@ -23,7 +23,7 @@ const HELP_TEXT = [
   "  clear <job-id>    Remove heartbeat file for a job",
   "",
   "WRITE OPTIONS",
-  "  --pid <pid>          Process ID (default: current PID)",
+  "  --pid <pid>          Process ID to measure memory and CPU of",
   "  --issue <num>        Issue number",
   "  --stage <stage>      Pipeline stage name",
   "  --iteration <n>      Build iteration number",
@@ -100,6 +100,16 @@ async function handleWrite(
   return 0;
 }
 
+/** When the job was last heard from, or NaN when the file does not say. */
+function lastBeat(raw: string): number {
+  try {
+    const { updated_at } = JSON.parse(raw) as { updated_at?: unknown };
+    return typeof updated_at === "string" ? Date.parse(updated_at) : Number.NaN;
+  } catch {
+    return Number.NaN;
+  }
+}
+
 async function handleCheck(
   args: readonly string[],
   ws: WorkspaceStore,
@@ -113,21 +123,18 @@ async function handleCheck(
   }
   let timeout = 120;
   for (let i = 1; i < args.length; i++) {
-    if (args[i] === "--timeout" && args[i + 1]) timeout = Number(args[++i]) || 120;
+    if (args[i] === "--timeout" && args[i + 1]) timeout = Number(args[++i]);
+  }
+  if (!(timeout >= 0)) {
+    io.err("--timeout needs a number of seconds");
+    return 1;
   }
   const raw = await ws.readText(`${hbDir(ws)}/${jobId}.json`);
   if (!raw) {
     io.err(`No heartbeat found for job: ${jobId}`);
     return 1;
   }
-  let updatedAt = "";
-  try {
-    const parsed = JSON.parse(raw) as { updated_at?: unknown };
-    updatedAt = typeof parsed.updated_at === "string" ? parsed.updated_at : "";
-  } catch {
-    updatedAt = "";
-  }
-  const hbMs = updatedAt ? Date.parse(updatedAt) : Number.NaN;
+  const hbMs = lastBeat(raw);
   if (!Number.isFinite(hbMs)) {
     io.err(`Invalid heartbeat file for job: ${jobId}`);
     return 1;

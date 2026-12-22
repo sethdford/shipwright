@@ -161,7 +161,7 @@ function buildWaveCPorts(
     ),
     retro: once(() => new DurabilityLearningOpsStore(durability(), env)),
     optimize: once(() => new DurabilityLearningOpsStore(durability(), env)),
-    hygiene: once(() => new FsHygienePort(() => process.cwd())),
+    hygiene: once(() => new FsHygienePort(new BunProcessRunner(), () => process.cwd())),
     testgen: once(() => new DurabilityQualityOpsPort(durability(), env)),
     oversight: once(() => new DurabilityQualityOpsPort(durability(), env)),
     a2a: once(() => new HttpA2APort()),

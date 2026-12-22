@@ -89,7 +89,7 @@ const PROJECT: readonly Stop[] = [
   { argv: "hygiene report", says: /Saved hygiene report/ },
   { argv: "prep --check", says: /Repository Prep Audit/ },
   { argv: "changelog preview", says: /Add reaches \(#1\)/ },
-  { argv: "release status", says: /Current version: v0\.0\.0/ },
+  { argv: "release status", says: /Current version: none/ },
   { argv: "deploy list", code: 1, says: /GitHub did not answer for acme\/calc/ },
   { argv: "github codeowners", says: /^\[\]$/ },
   { argv: "docs check", says: /Documentation Status/ },

@@ -26,5 +26,8 @@ export async function dispatchProveSubcommand(
   if (args[0] === "binary") return runProveBinary(args.slice(1), ws, io);
   if (args[0] === "tcb") return runProveTcb(args.slice(1), ws, io);
   if (args[0] === "attest") return runProveAttest(args.slice(1), ws, io);
-  return null;
+  const word = args[0];
+  if (!word || word.startsWith("-")) return null;
+  io.err(`✗ Nothing was proved: "${word}" is not a proof. See: shipwright prove --help`);
+  return 1;
 }
