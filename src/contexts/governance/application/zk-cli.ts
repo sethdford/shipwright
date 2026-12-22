@@ -12,6 +12,7 @@ import {
   type ZkClaimEntry,
   type ZkDisclosureProof,
 } from "../domain/zk-disclosure";
+import { runZkCircuitMode } from "./zk-circuit-runner";
 
 export interface ZkCliIO {
   out(line: string): void;
@@ -195,9 +196,12 @@ export async function runZkCommand(
   const json = args.includes("--json");
   if (args.includes("--help") || args.includes("-h")) {
     io.out(
-      "Usage: shipwright zk <prove [--bundle file.json] [--disclose k1,k2] [--out proof.json] | verify --proof file.json | demo> [--json]",
+      "Usage: shipwright zk <prove [--bundle file.json] [--disclose k1,k2] [--out proof.json] | verify --proof file.json | --circuit [--debits a,b --credits c,d] [--verify-circuit file.json] | demo> [--json]",
     );
     return 0;
+  }
+  if (args.includes("--circuit") || args.includes("--verify-circuit")) {
+    return runZkCircuitMode(args, ws, json, io);
   }
   const proofFile = flagVal(args, "--proof");
   if (proofFile) return runZkVerifyFile(proofFile, ws, json, io);
