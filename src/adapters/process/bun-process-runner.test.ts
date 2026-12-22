@@ -1,7 +1,7 @@
 import { expect, test } from "bun:test";
 import { readFileSync, realpathSync } from "node:fs";
 import { createTestEnv } from "../../testing/test-env";
-import { BunProcessRunner, isTransientSpawnEbadf } from "./bun-process-runner";
+import { allProcessRunners, BunProcessRunner, isTransientSpawnEbadf } from "./bun-process-runner";
 
 const runner = new BunProcessRunner();
 const fast = new BunProcessRunner({ killGraceMs: 300, drainMs: 300 });
@@ -244,4 +244,14 @@ test("falls back to node:child_process when Bun.spawn repeatedly throws transien
   } finally {
     (Bun as { spawn: typeof Bun.spawn }).spawn = originalSpawn;
   }
+});
+
+test("lists each running child with its age and command, and forgets it once it exits", async () => {
+  const runner = new BunProcessRunner();
+  const run = runner.run({ argv: ["sleep", "0.5"], timeoutMs: 5_000 });
+  await Bun.sleep(100);
+  const during = allProcessRunners.describeRunning(Date.now() + 120_000);
+  expect(during.some((l) => /^pid \d+, 2 min: sleep 0\.5$/.test(l))).toBe(true);
+  await run;
+  expect(allProcessRunners.describeRunning().some((l) => l.endsWith("sleep 0.5"))).toBe(false);
 });
