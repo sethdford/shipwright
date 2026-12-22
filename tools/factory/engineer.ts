@@ -1,0 +1,104 @@
+import type { ModelCall, ModelTurn } from "./model-server";
+
+/** Which part of the pipeline is asking, told apart by the instructions it sends. */
+export type Role = "acceptance" | "plan" | "design" | "review" | "critic" | "explore" | "build" | "unknown";
+
+const ROLES: readonly (readonly [Role, RegExp])[] = [
+  ["acceptance", /one fenced block labelled acceptance\.json/],
+  ["plan", /Create a concise implementation plan/],
+  ["design", /Create a concise architecture design/],
+  ["review", /VERDICT: APPROVE/],
+  ["critic", /# Independent Execution Critic/],
+  ["explore", /read-only Repository Explorer/],
+  ["build", /LOOP_COMPLETE/],
+];
+export const roleOf = (prompt: string): Role =>
+  ROLES.find(([, asks]) => asks.test(prompt))?.[0] ?? "unknown";
+
+const fence = (label: string, body: string) => `\`\`\`${label}\n${body}\n\`\`\``;
+
+/** One small feature: `calc.ts` gets a function named after the issue, e.g. "Add multiply". */
+export interface Feature {
+  readonly name: string;
+  readonly code: string;
+  readonly cases: readonly (readonly [string, number])[];
+}
+const FEATURES: readonly Feature[] = [
+  { name: "multiply", code: "a * b", cases: [["2, 3", 6], ["4, 5", 20]] },
+  { name: "subtract", code: "a - b", cases: [["7, 3", 4], ["1, 5", -4]] },
+  { name: "reaches", code: "a >= b ? 1 : 0", cases: [["7, 3", 1], ["3, 3", 1], ["1, 5", 0]] },
+];
+export const issueFor = (feature: Feature) => ({
+  title: `Add ${feature.name}`,
+  body: `calc.ts needs an exported function ${feature.name}(a, b). For example ${feature.name}(${feature.cases[0]?.[0]}) is ${feature.cases[0]?.[1]}.`,
+});
+export { FEATURES };
+
+function testFile(f: Feature, folder: string, title = f.name): string {
+  const checks = f.cases.map(([args, want]) => `  expect(calc.${f.name}(${args})).toBe(${want});`);
+  return [
+    'import { expect, test } from "bun:test";',
+    `import * as calc from "${folder}calc";`,
+    "",
+    `test("${title}", () => {`,
+    ...checks,
+    "});",
+  ].join("\n");
+}
+
+function acceptance(f: Feature): string {
+  const path = `tests/${f.name}.acceptance.test.ts`;
+  const manifest = {
+    criteria: [{ id: "AC-1", text: `${f.name} gives the documented results` }],
+    tests: [{ path, criteria: ["AC-1"] }],
+  };
+  return [
+    fence("acceptance.json", JSON.stringify(manifest)),
+    fence(path, testFile(f, "../", `AC-1: ${f.name}`)),
+  ].join("\n");
+}
+
+const plan = (f: Feature) =>
+  `# Plan\n\n## Task Checklist\n- [ ] Add ${f.name} to calc.ts\n\n## Definition of Done\n- [ ] ${f.name} is exported and tested\n`;
+
+/** What the engineer types to build the feature: the code, its test, a run of the tests, a commit. */
+export const buildSteps = (f: Feature): readonly string[] => [
+  `printf '\\nexport const ${f.name} = (a: number, b: number): number => ${f.code};\\n' >> calc.ts`,
+  `cat > ${f.name}.test.ts <<'TEST'\n${testFile(f, "./")}\nTEST`,
+  "bun test 2>&1 | tail -5",
+  `git add calc.ts ${f.name}.test.ts && git commit -q -m "feat: add ${f.name}"`,
+];
+
+/** Runs the tests for itself before it approves, as the critic's instructions ask. */
+function criticTurn(call: ModelCall, tokens: { input: number; output: number }): ModelTurn {
+  if (call.results.length === 0) return { bash: "bun test 2>&1 | tail -5", tokens };
+  const approved = / 0 fail/.test(call.results.join("\n"));
+  const verdict = { approved, summary: "ran the tests", checksRun: ["bun test"], defects: [] };
+  return { text: `PROBE_VERDICT_JSON: ${JSON.stringify(verdict)}`, tokens };
+}
+
+/** A competent engineer: does each part of the job once, correctly, and says so. */
+export function goodEngineer(call: ModelCall): ModelTurn {
+  const tokens = { input: 4000, output: 400 };
+  const feature = FEATURES.find((f) => call.prompt.includes(`Add ${f.name}`));
+  if (!feature) return { text: "Nothing to do.", tokens };
+  switch (roleOf(call.prompt)) {
+    case "acceptance":
+      return { text: acceptance(feature), tokens };
+    case "plan":
+    case "design":
+      return { text: plan(feature), tokens };
+    case "review":
+      return { text: "The change does what the issue asks.\n\nVERDICT: APPROVE", tokens };
+    case "explore":
+      return { text: "Primary files: calc.ts. Related tests: calc.test.ts.", tokens };
+    case "critic":
+      return criticTurn(call, tokens);
+    case "build": {
+      const next = buildSteps(feature)[call.results.length];
+      return next ? { bash: next, tokens } : { text: "Done. LOOP_COMPLETE", tokens };
+    }
+    default:
+      return { text: "done", tokens };
+  }
+}

@@ -1,4 +1,4 @@
-import { existsSync, mkdirSync, readFileSync } from "node:fs";
+import { closeSync, existsSync, mkdirSync, openSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import type {
   DaemonWorkerPort,
@@ -75,13 +75,15 @@ export class ProcessDaemonWorker implements DaemonWorkerPort {
     const logDir = join(this.stateDir, "logs");
     mkdirSync(logDir, { recursive: true });
     const logPath = join(logDir, `issue-${spec.issue}.log`);
-    const logFile = Bun.file(logPath);
+    // One handle for both streams: opened twice, stdout and stderr write over each other.
+    const log = openSync(logPath, "w");
     const proc = Bun.spawn(buildPipelineArgv(this.scriptDir, spec), {
       cwd: wt.value.worktree,
       env: { ...this.env, SHIPWRIGHT_STATE_DIR: this.stateDir },
-      stdout: logFile,
-      stderr: logFile,
+      stdout: log,
+      stderr: log,
     });
+    closeSync(log);
     const handle: RunningHandle = { proc, logPath, exited: false, exitCode: 0 };
     void proc.exited.then((code) => {
       handle.exited = true;
