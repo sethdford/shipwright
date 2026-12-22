@@ -56,8 +56,9 @@ function notANumber(text: string, { flags }: ParsedArgs): string | null {
 function missingInput(sub: string, needs: readonly string[], parsed: ParsedArgs): string | null {
   let word = 0;
   const missing = needs.filter((need) => {
-    if (need.startsWith("<")) return !parsed.words[++word]?.trim();
-    return !need.split("|").some((flag) => parsed.flags.has(flag));
+    return !need
+      .split("|")
+      .some((n) => (n.startsWith("<") ? parsed.words[++word]?.trim() : parsed.flags.has(n)));
   });
   if (missing.length === 0) return null;
   const list = missing.map((need) => need.replaceAll("|", " or ")).join(", ");
@@ -66,7 +67,8 @@ function missingInput(sub: string, needs: readonly string[], parsed: ParsedArgs)
 
 function refuseSubcommand(command: Command, first: string): string | null {
   const instead = command.notBuilt?.[first];
-  if (instead) return `${first} is not built yet, so nothing was done. ${instead}`;
+  if (instead)
+    return `${first} is not built yet, so nothing was done. ${instead.replace(/\.$/, "")}`;
   if (!command.subcommands || first.startsWith("-") || command.subcommands.includes(first)) {
     return null;
   }

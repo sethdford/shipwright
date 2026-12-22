@@ -69,7 +69,7 @@ describe("refuseArgs", () => {
   test("says that a subcommand is not built instead of pretending it ran", async () => {
     const notBuilt = { sync: "Use git." };
     expect(await refuse(["sync"], { notBuilt })).toBe(
-      "sync is not built yet, so nothing was done. Use git.",
+      "sync is not built yet, so nothing was done. Use git",
     );
   });
 

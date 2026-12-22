@@ -22,8 +22,9 @@ const NOT_A_COMMAND = [
   "scripts/lib/pipeline-commands.sh", // the old bash pipeline, with subcommands of its own
   "scripts/update-version.sh", // a pattern that rewrites old README text
 ];
+/** `shipwright x`, `"$SCRIPT_DIR/sw" x` and `bun src/cli.ts x`. */
 const CALL =
-  /(?:shipwright|\bsw) ([a-z][a-z0-9-]+)((?: (?:"[^"]*"|<[^>]+>|\$\([^)]*\)|[^\s`|;&)#<>"$]+))*)/g;
+  /(?:shipwright|\bsw"?|src\/cli\.ts"?) ([a-z][a-z0-9-]+)((?: (?:"[^"]*"|<[^>]+>|\$\([^)]*\)|[^\s`|;&)#<>"$]+))*)/g;
 
 async function documented(name: string): Promise<string> {
   const { text } = await runCli([name, "--help"]);

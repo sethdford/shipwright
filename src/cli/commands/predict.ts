@@ -7,7 +7,7 @@ export const predictCommand: Command = {
   summary: "Predictive risk scoring, anomaly detection and EMA baselines",
   usage: "shipwright predict <risk|anomaly|baseline|prevent|help>",
   needs: {
-    risk: ["<text>"],
+    risk: ["<text>|--issue"],
     anomaly: ["<metric>", "<seconds>"],
     baseline: ["<metric>", "<seconds>"],
     prevent: ["<stage>"],

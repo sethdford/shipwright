@@ -267,22 +267,16 @@ stage_monitor() {
                 "total_errors=$total_errors" \
                 "threshold=$error_threshold"
 
-            # Feedback loop: collect deploy logs and optionally create issue
+            # Feedback loop: collect deploy logs
             if [[ -f "$deploy_log_file" ]] && [[ -s "$deploy_log_file" ]] && [[ -x "$SCRIPT_DIR/sw" ]]; then
                 (cd "$PROJECT_ROOT" && ARTIFACTS_DIR="$ARTIFACTS_DIR" bash "$SCRIPT_DIR/sw" feedback collect "$deploy_log_file" 2>/dev/null) || true
-                (cd "$PROJECT_ROOT" && ARTIFACTS_DIR="$ARTIFACTS_DIR" bash "$SCRIPT_DIR/sw" feedback create-issue 2>/dev/null) || true
             fi
 
-            # Auto-rollback: feedback rollback (GitHub Deployments API) and/or config rollback_cmd
+            # Auto-rollback: config rollback_cmd
             if [[ "$auto_rollback" == "true" ]]; then
                 warn "Auto-rolling back..."
                 echo "" >> "$report_file"
                 echo "## Rollback" >> "$report_file"
-
-                # Trigger feedback rollback (calls sw-github-deploy.sh rollback)
-                if [[ -x "$SCRIPT_DIR/sw" ]]; then
-                    (cd "$PROJECT_ROOT" && ARTIFACTS_DIR="$ARTIFACTS_DIR" bash "$SCRIPT_DIR/sw" feedback rollback production "Monitor threshold exceeded (${total_errors} errors)" >> "$report_file" 2>&1) || true
-                fi
 
                 if [[ -n "$rollback_cmd" ]] && sw_run_configured_cmd "$rollback_cmd" >> "$report_file" 2>&1; then
                     success "Rollback executed"

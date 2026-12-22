@@ -7083,7 +7083,7 @@ EXAMPLES
 Print Shipwright's Linux Foundation A2A Agent Card JSON for multi-agent discovery
 
 ```text
-shipwright agent-card [--url URL]
+shipwright agent-card [--url URL] [--json]
 ```
 
 ## `architecture`
@@ -8150,7 +8150,7 @@ shipwright otel-compile --input <path> [--slo-error-pct N] [--emit-tests] [--fai
 Multi-persona quality oversight board for PR reviews, quorum config, and history
 
 ```text
-shipwright oversight <members|config|review|stats|history|help> [args]
+shipwright oversight <members|config|review|gate|stats|history|help> [args]
 ```
 
 Also accepts: `--reject-if <reason>`

@@ -1510,7 +1510,7 @@ Auto-detected by \`shipwright daemon patrol\` on $(now_iso)." \
     pre_check_findings=$total_findings
     if [[ -x "$SCRIPT_DIR/sw" ]] && [[ -n "${TMUX:-}" ]]; then
         local reaper_output
-        reaper_output=$("$SCRIPT_DIR/sw" reaper --once 2>/dev/null) || true
+        reaper_output=$("$SCRIPT_DIR/sw" reaper 2>/dev/null) || true
         local reaped_count=0
         reaped_count=$(echo "$reaper_output" | grep -c "Reaped" 2>/dev/null || true)
         if [[ "${reaped_count:-0}" -gt 0 ]]; then

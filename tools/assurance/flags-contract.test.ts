@@ -12,7 +12,22 @@ const sources = commandSources();
 const READS = [
   /(?:===|!==|case|includes\(|indexOf\(|startsWith\()\s*"(--[a-z][a-z0-9-]*)=?"/g,
   /\w*(?:flag|Flag|val|Val|num|Num)\w*\(\s*(?:args|argv|rest),\s*"(--[a-z][a-z0-9-]*)"/g,
+  /\w*(?:flag|Flag|opt|Opt|val|Val|num|Num|get|arg)\w*\(\s*"(--[a-z][a-z0-9-]*)"/g,
   /^\s+"(--[a-z][a-z0-9-]*)":/gm,
+];
+
+/** Read by `trust sign` and `trust verify`, whose code the pipeline and the MCP server reuse. */
+const TRUST = [
+  "--oidc-issuer",
+  "--oidc-subject",
+  "--fulcio-url",
+  "--rekor-url",
+  "--receipt",
+  "--out",
+  "--key-id",
+  "--expected-issuer",
+  "--expected-subject",
+  "--envelope",
 ];
 
 /**
@@ -25,6 +40,7 @@ const NOT_OWN: Readonly<Record<string, readonly string[]>> = {
   eval: ["--recursive"],
   guard: ["--recursive"],
   pipeline: [
+    ...TRUST,
     "--sigstore",
     "--json",
     "--recursive",
@@ -33,7 +49,16 @@ const NOT_OWN: Readonly<Record<string, readonly string[]>> = {
     "--min-score",
     "--timeout-ms",
   ],
-  "mcp-server": ["--sigstore", "--json", "--strict", "--file", "--text", "--min-score"],
+  "mcp-server": [
+    ...TRUST,
+    "--base",
+    "--sigstore",
+    "--json",
+    "--strict",
+    "--file",
+    "--text",
+    "--min-score",
+  ],
   autopilot: [
     "--prove-slo",
     "--observed",

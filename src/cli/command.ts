@@ -196,7 +196,7 @@ export interface Command {
   /** The only words accepted as the first argument, for a command that cannot refuse others itself. */
   readonly subcommands?: readonly string[];
   /**
-   * What each subcommand cannot answer without: `"--files"`, either of `"--input|--demo"`, or a
+   * What each subcommand cannot answer without: `"--files"`, either of `"--input|--demo"` or `"<text>|--issue"`, or a
    * positional `"<task>"`. Without it the command would report on numbers that nobody gave it.
    */
   readonly needs?: Readonly<Record<string, readonly string[]>>;

@@ -23,7 +23,7 @@ const HELP_TEXT = [
   "  analyze <issue>             Analyze issue complexity, scope & risk",
   "  team <issue>                Recommend agent team composition",
   "  orchestrate <issue>         Generate ordered pipeline stages",
-  "  recommend <issue>           Combined team + stages recommendation",
+  "  recommend <issue> [--json]  Combined team + stages recommendation (always JSON)",
   "  history [--json|--pattern]  Show PM decision history",
   "  learn <issue> <outcome>     Record outcome (success|failure|partial)",
   "  help                        Show this help message",
@@ -126,7 +126,15 @@ export async function runPm(
   }
   if (sub === "analyze" || sub === "team" || sub === "orchestrate" || sub === "recommend") {
     await loadHistory(ws);
-    return handlePlanSub(sub, args.slice(1).join(" "), ws, io);
+    return handlePlanSub(
+      sub,
+      args
+        .slice(1)
+        .filter((a) => a !== "--json")
+        .join(" "),
+      ws,
+      io,
+    );
   }
   if (sub === "history") {
     const hist = await loadHistory(ws);

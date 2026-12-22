@@ -12,16 +12,18 @@ let cwd: string;
 beforeEach(() => {
   env = createTestEnv();
   cwd = join(env.home, "repo");
+  ghStub = "exit 1";
   mkdirSync(join(env.home, ".shipwright"), { recursive: true });
   mkdirSync(cwd);
 });
 afterEach(() => env.cleanup());
 
-/** The real CLI in an empty directory, with no GitHub answer (`gh` exits 1). */
+let ghStub: string;
+/** The real CLI in an empty directory; `gh` runs `ghStub`, by default no GitHub answer. */
 function sw(...args: string[]) {
   const bin = join(env.home, "bin");
   mkdirSync(bin, { recursive: true });
-  writeFileSync(join(bin, "gh"), "#!/bin/sh\nexit 1\n", { mode: 0o755 });
+  writeFileSync(join(bin, "gh"), `#!/bin/sh\n${ghStub}\n`, { mode: 0o755 });
   const vars = [`HOME=${env.home}`, `SHIPWRIGHT_STATE_DIR=${env.stateDir}`];
   const stubFirst = 'PATH="$0:$PATH" exec "$@"';
   const r = Bun.spawnSync(["sh", "-c", stubFirst, bin, "env", ...vars, "bun", CLI, ...args], {
@@ -35,6 +37,15 @@ const file = (name: string, text: string) => {
 };
 
 describe("verdicts come from the input", () => {
+  test("a risk score for an issue comes from the issue's text, not from its number", () => {
+    const risk = ["predict", "risk", "--issue", "7", "--json"];
+    expect(sw(...risk)).toMatchObject({ code: 1, out: "" });
+    ghStub = `echo '{"title":"Rewrite auth token storage","body":"database migration"}'`;
+    expect(JSON.parse(sw(...risk).out)).toMatchObject({ level: "critical" });
+    expect(sw("predict", "risk", "--issue", "x").code).toBe(2);
+    expect(JSON.parse(sw("pm", "recommend", "7", "--json").out).analysis.issue).toBe("7");
+  });
+
   test("an unreadable merge queue, incident or manifest is an error, not sample data", () => {
     const broken = file("broken.json", "{");
     for (const path of [broken, join(cwd, "missing.json")]) {
