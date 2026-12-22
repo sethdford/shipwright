@@ -5,9 +5,13 @@
  *  - arXiv:2609.13890 (Nov 2026) — "Learning How Much to Collaborate: Difficulty-Aware Topology Selection"
  *  - arXiv:2610.09824 (Oct 2026) — "Homogenization in Multi-Agent Systems"
  *
- * Pure F1: selects the minimum-cost effective execution topology (`single` -> `builder_critic` ->
- * `divergent_tournament` -> `blackboard_swarm` -> `wave_campaign`) and detects homogeneous parallel
- * attempts via pairwise token-shingle Jaccard similarity, issuing orthogonal re-seed directives.
+ * Red-team hardened pure F1:
+ *  - Compares added (`+`) lines on unified diffs so shared context lines don't inflate similarity.
+ *  - String-aware comment stripper preserves URLs (`https://`) while stripping `//`, `/* *\/`, `#`.
+ *  - Retains comparison/boolean operators (`===`, `!==`, `<=`, `>=`, `<`, `>`, `&&`, `||`) and
+ *    alpha-normalizes non-keyword identifiers so inverted logic (`<` vs `>`) stays distinct while
+ *    variable-renamed clones (`retries` -> `attempts`) are STILL caught.
+ *  - Deduplicates re-seed directives per attempt and avoids reassigning an attempt's own strategy.
  */
 
 export type ExecutionTopology =
@@ -15,9 +19,9 @@ export type ExecutionTopology =
 
 export interface TopologySignals {
   readonly estimatedFiles: number;
-  readonly astCouplingDegree: number; // 0..20 cross-module import fanout
-  readonly ambiguityScore: number; // 0..1 (higher = more ambiguous)
-  readonly ledgerPriorPassRate: number; // 0..1 historical pass rate on similar tasks
+  readonly astCouplingDegree: number;
+  readonly ambiguityScore: number;
+  readonly ledgerPriorPassRate: number;
   readonly budgetUsd: number;
 }
 
@@ -25,7 +29,7 @@ export interface TopologyDecision {
   readonly schema: "topology-1";
   readonly topology: ExecutionTopology;
   readonly workers: number;
-  readonly difficultyScore: number; // 0..100
+  readonly difficultyScore: number;
   readonly reason: string;
   readonly strategySeeds: readonly string[];
 }
@@ -56,6 +60,12 @@ const STRATEGY_SEEDS: readonly string[] = [
   "state-machine-guard",
   "inverse-fault-isolation",
 ];
+
+const RESERVED_KEYWORDS = new Set(
+  "if else for while return throw new const let var function async await export import switch case try catch finally true false null undefined Math Number String Array Object Error RangeError TypeError".split(
+    " ",
+  ),
+);
 
 function clamp(v: number, lo: number, hi: number, fallback = lo): number {
   if (!Number.isFinite(v)) return fallback;
@@ -138,24 +148,65 @@ export function selectExecutionTopology(signals: TopologySignals): TopologyDecis
   };
 }
 
-function stripCommentsAndDiffHeaders(text: string): string {
-  const body = text
-    .split(/\r?\n/)
-    .filter(
-      (line) => !/^(?:diff --git |index [0-9a-f]+\.\.[0-9a-f]+|--- |\+\+\+ |@@ .* @@)/.test(line),
-    )
-    .map((line) => line.replace(/^[+-]/, ""))
+function extractAddedPayload(text: string): string {
+  const lines = text.split(/\r?\n/);
+  const isUnified = lines.some((l) => l.startsWith("+++ ") || l.startsWith("@@ "));
+  if (!isUnified) return text;
+  return lines
+    .filter((l) => l.startsWith("+") && !l.startsWith("+++"))
+    .map((l) => l.slice(1))
     .join("\n");
-  return body
-    .replace(/\/\*[\s\S]*?\*\//g, " ")
-    .replace(/\/\/[^\n]*/g, " ")
-    .replace(/(^|\s)#[^\n]*/g, "$1 ");
+}
+
+function stripCommentsStringAware(code: string): string {
+  let out = "";
+  let i = 0;
+  while (i < code.length) {
+    const ch = code[i] ?? "";
+    const next = code[i + 1] ?? "";
+    if (ch === "'" || ch === '"' || ch === "`") {
+      let j = i + 1;
+      while (j < code.length) {
+        if (code[j] === "\\") j += 2;
+        else if (code[j] === ch) {
+          j += 1;
+          break;
+        } else j += 1;
+      }
+      out += code.slice(i, j);
+      i = j;
+    } else if (ch === "/" && next === "/") {
+      while (i < code.length && code[i] !== "\n") i += 1;
+      out += " ";
+    } else if (ch === "/" && next === "*") {
+      i += 2;
+      while (i < code.length && !(code[i] === "*" && code[i + 1] === "/")) i += 1;
+      i = Math.min(code.length, i + 2);
+      out += " ";
+    } else if (ch === "#") {
+      while (i < code.length && code[i] !== "\n") i += 1;
+      out += " ";
+    } else {
+      out += ch;
+      i += 1;
+    }
+  }
+  return out;
 }
 
 function tokenShingles(text: string): Set<string> {
-  const tokens = stripCommentsAndDiffHeaders(text)
-    .split(/[^a-zA-Z0-9_]+/)
-    .filter((t) => t.length >= 2);
+  const cleaned = stripCommentsStringAware(extractAddedPayload(text));
+  const rawTokens =
+    cleaned.match(/(?:===|!==|<=|>=|&&|\|\||[<>!=]=?|[a-zA-Z_][a-zA-Z0-9_]*|\d+)/g) ?? [];
+  const varMap = new Map<string, string>();
+  const tokens = rawTokens.map((tok) => {
+    if (!/^[a-zA-Z_]/.test(tok) || RESERVED_KEYWORDS.has(tok)) return tok;
+    const prev = varMap.get(tok);
+    if (prev) return prev;
+    const alias = `$v${varMap.size}`;
+    varMap.set(tok, alias);
+    return alias;
+  });
   const out = new Set<string>();
   for (let i = 0; i < tokens.length; i++) {
     out.add(tokens[i] ?? "");
@@ -165,16 +216,38 @@ function tokenShingles(text: string): Set<string> {
 }
 
 function jaccard(a: Set<string>, b: Set<string>): number {
-  if (a.size === 0 && b.size === 0) return 1;
+  if (a.size === 0 || b.size === 0) return 0;
   let inter = 0;
   for (const x of a) if (b.has(x)) inter += 1;
   const union = a.size + b.size - inter;
   return union === 0 ? 0 : Math.round((inter / union) * 1000) / 1000;
 }
 
+function buildUniqueReseedDirectives(
+  redundantPairs: readonly HomogenizationPair[],
+  attempts: readonly AttemptArtifact[],
+): readonly string[] {
+  const strategyById = new Map(attempts.map((a) => [a.attemptId, a.strategy]));
+  const seenTargets = new Set<string>();
+  const directives: string[] = [];
+  for (const p of redundantPairs) {
+    if (seenTargets.has(p.b)) continue;
+    seenTargets.add(p.b);
+    const used = new Set([strategyById.get(p.a) ?? "", strategyById.get(p.b) ?? ""]);
+    const seed =
+      STRATEGY_SEEDS.find((s) => !used.has(s)) ??
+      STRATEGY_SEEDS[directives.length % STRATEGY_SEEDS.length] ??
+      "state-machine-guard";
+    directives.push(
+      `Abort/re-seed ${p.b} (Jaccard ${p.jaccardSimilarity} vs ${p.a}) with orthogonal strategy '${seed}'.`,
+    );
+  }
+  return directives;
+}
+
 /**
  * Measures pairwise homogenization across parallel attempts (`threshold` default `0.85`).
- * Emits orthogonal re-seed directives for redundant clone attempts.
+ * Emits deduplicated orthogonal re-seed directives for redundant clone attempts.
  */
 export function measureAttemptHomogenization(
   attempts: readonly AttemptArtifact[],
@@ -184,7 +257,6 @@ export function measureAttemptHomogenization(
   const shingles = attempts.map((a) => tokenShingles(a.diffText));
   const redundantPairs: HomogenizationPair[] = [];
   let maxSimilarity = 0;
-
   for (let i = 0; i < attempts.length; i++) {
     for (let j = i + 1; j < attempts.length; j++) {
       const a = attempts[i];
@@ -199,17 +271,11 @@ export function measureAttemptHomogenization(
       }
     }
   }
-
-  const reseedDirectives = redundantPairs.map(
-    (p, idx) =>
-      `Abort/re-seed ${p.b} (Jaccard ${p.jaccardSimilarity} vs ${p.a}) with orthogonal strategy '${STRATEGY_SEEDS[(idx + 1) % STRATEGY_SEEDS.length]}'.`,
-  );
-
   return {
     schema: "homogenization-1",
     homogenized: redundantPairs.length > 0,
     maxSimilarity,
     redundantPairs,
-    reseedDirectives,
+    reseedDirectives: buildUniqueReseedDirectives(redundantPairs, attempts),
   };
 }

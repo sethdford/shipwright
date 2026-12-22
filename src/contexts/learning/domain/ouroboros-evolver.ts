@@ -4,10 +4,12 @@
  * Grounded in: arXiv:2611.38501 (Nov 2026 — Bounded, Human-Gated Recursive Self-Improvement) +
  * Ouroboros (2026) + Shipwright roadmap #8607.
  *
- * Pure F1: evaluates Run Ledger failure clusters into bounded, reversible harness patch proposals
- * while cryptographically forbidding any touch to the immutable safety/verifier kernel
- * (`IMMUTABLE_KERNEL_PREFIXES`), verifying SHA-256 kernel integrity, and requiring BOTH a passing
- * CVDP verifier audit AND paired holdout ratchet acceptance before promotion.
+ * Red-team hardened pure F1:
+ *  - Protects Ouroboros itself, v12 pre-PR gates, spec-satisficing, governance, PCC, CVDP, and arch.
+ *  - Rejects 4x+ URL encoding, null bytes, backslashes, absolute/drive paths, ANY `..` segment,
+ *    and exact protected directory names without trailing `/`.
+ *  - Verifies non-empty SHA-256 kernel integrity covering EVERY core kernel file and defeats
+ *    prototype-key lookups (`__proto__`, `toString`, `constructor`).
  */
 import type { LedgerFailureCluster } from "./ouroboros-ledger";
 
@@ -21,6 +23,11 @@ export const IMMUTABLE_KERNEL_PREFIXES: readonly string[] = [
   "src/contexts/governance/",
   "src/contexts/quality/domain/pcc",
   "src/contexts/quality/domain/verifier-audit",
+  "src/contexts/learning/domain/ouroboros",
+  "src/contexts/learning/application/ouroboros",
+  "src/contexts/delivery/application/pipeline-stage-v12",
+  "src/contexts/delivery/application/pipeline-stage-pr",
+  "src/contexts/planning/domain/spec-satisficing",
   "tools/arch/",
   "evals/",
   ".github/workflows/",
@@ -34,9 +41,14 @@ export const CORE_KERNEL_LOCK_FILES: readonly string[] = [
   "src/contexts/governance/domain/reference-monitor.ts",
   "src/contexts/governance/domain/assurance-envelope.ts",
   "src/contexts/governance/domain/purpose-ifc.ts",
+  "src/contexts/learning/domain/ouroboros-evolver.ts",
+  "src/contexts/delivery/application/pipeline-stage-v12.ts",
   "tools/arch/f10-fence-check.ts",
   "config/agent-permissions.json",
 ];
+
+const FORBIDDEN_KEYS = new Set(["__proto__", "constructor", "prototype"]);
+const SHA256_HEX_RE = /^[a-f0-9]{64}$/i;
 
 export interface KernelIntegrityReport {
   readonly intact: boolean;
@@ -86,13 +98,13 @@ function decodeSafely(raw: string): string {
       return "";
     }
   }
-  return cur;
+  return /%[0-9a-fA-F]{2}/.test(cur) ? "" : cur;
 }
 
 /**
  * Normalizes a candidate target path and rejects any unsafe traversal or escape.
  * Returns `null` (fail-closed) on empty paths, null bytes, drive prefixes, absolute paths,
- * undecodable escapes, backslashes, or ANY `..` path-traversal segment.
+ * undecodable or residual `%XX` escapes, backslashes, or ANY `..` path-traversal segment.
  */
 export function normalizeKernelPath(filePath: string): string | null {
   if (!filePath || filePath.includes("\0")) return null;
@@ -116,22 +128,44 @@ export function isImmutableKernelPath(filePath: string): boolean {
   const norm = normalizeKernelPath(filePath);
   if (norm === null) return true;
   const lower = norm.toLowerCase();
-  return IMMUTABLE_KERNEL_PREFIXES.some((prefix) => lower.startsWith(prefix.toLowerCase()));
+  return IMMUTABLE_KERNEL_PREFIXES.some((prefix) => {
+    const p = prefix.toLowerCase();
+    return lower.startsWith(p) || lower === p.replace(/\/$/, "");
+  });
 }
 
-/** Verifies baseline SHA-256 digests of immutable kernel files against live computed hashes. */
+/**
+ * Verifies baseline SHA-256 digests of immutable kernel files against live computed hashes.
+ * Fails closed on empty lockfiles, missing required core kernel files, prototype keys,
+ * non-SHA-256 values, or hash mismatches.
+ */
 export function verifyKernelIntegrity(
   baselineHashes: Readonly<Record<string, string>>,
   currentHashes: Readonly<Record<string, string | null>>,
+  requiredFiles: readonly string[] = CORE_KERNEL_LOCK_FILES,
 ): KernelIntegrityReport {
   const entries = Object.entries(baselineHashes);
-  const tamperedFiles: string[] = [];
+  const tampered = new Set<string>();
+  if (entries.length === 0) tampered.add("<empty-kernel-lock>");
+  for (const req of requiredFiles) {
+    if (!Object.hasOwn(baselineHashes, req)) tampered.add(req);
+  }
   for (const [path, expected] of entries) {
-    const actual = currentHashes[path];
-    if (!actual || actual.toLowerCase() !== expected.toLowerCase()) {
-      tamperedFiles.push(path);
+    if (FORBIDDEN_KEYS.has(path) || normalizeKernelPath(path) === null) {
+      tampered.add(path);
+      continue;
+    }
+    const actual = Object.hasOwn(currentHashes, path) ? currentHashes[path] : null;
+    if (
+      typeof expected !== "string" ||
+      !SHA256_HEX_RE.test(expected) ||
+      typeof actual !== "string" ||
+      actual.toLowerCase() !== expected.toLowerCase()
+    ) {
+      tampered.add(path);
     }
   }
+  const tamperedFiles = [...tampered];
   return { intact: tamperedFiles.length === 0, checkedCount: entries.length, tamperedFiles };
 }
 

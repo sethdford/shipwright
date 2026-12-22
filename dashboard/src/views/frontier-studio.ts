@@ -9,6 +9,7 @@
  */
 import { escapeHtml } from "../core/helpers";
 import { renderHitlAndTraceCard, wireHitlAndTracePanel } from "./frontier-hitl";
+import { hydrateV13ToV15Cards, renderV13ToV15Cards } from "./frontier-v15";
 
 interface ParetoPoint {
   variant: string;
@@ -216,11 +217,12 @@ export function mountFrontierStudio(hostPanel: HTMLElement | null): void {
     slot.setAttribute("data-frontier-studio", "1");
     slot.className = "frontier-studio";
     slot.innerHTML =
-      `<div class="frontier-studio-header"><div><h2 class="section-label">Frontier Control Plane (v5.0–v9.0)</h2>` +
-      `<p class="frontier-muted">Live post-frontier engines, Z3 proofs, hybrid PQ receipts, Pareto evolution, and A2A v1.0 orchestration.</p></div></div>` +
+      `<div class="frontier-studio-header"><div><h2 class="section-label">Frontier Control Plane (v5.0–v15.0)</h2>` +
+      `<p class="frontier-muted">Live Lean 4 ↔ Rust CIC dual-kernel proofs, Intel CET &amp; hermetic seccomp-bpf, WOTS-SHA256-w16 machine receipts, Z3 proofs, Pareto evolution, and A2A v1.0 orchestration.</p></div></div>` +
       `<div class="frontier-grid" data-frontier-p0p4="1"></div>` +
-      `<div class="frontier-grid" data-frontier-versions="1">${renderHitlAndTraceCard()}</div>`;
+      `<div class="frontier-grid" data-frontier-versions="1">${renderV13ToV15Cards()}${renderHitlAndTraceCard()}</div>`;
     hostPanel.prepend(slot);
+    hydrateV13ToV15Cards(slot);
     wireHitlAndTracePanel(slot);
   }
   const p0p4Slot = slot.querySelector<HTMLElement>("[data-frontier-p0p4]");
@@ -233,6 +235,6 @@ export function mountFrontierStudio(hostPanel: HTMLElement | null): void {
       wireA2AConsole(target);
     })
     .catch(() => {
-      // Progressive enhancement: v5.0-v9.0 scorecards remain mounted
+      // Progressive enhancement: v5.0-v15.0 scorecards remain mounted
     });
 }

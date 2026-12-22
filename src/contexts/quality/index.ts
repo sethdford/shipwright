@@ -3,6 +3,8 @@ export { type MineRequest, type MineResult, mineHoldout } from "./application/be
 export { type BenchReport, buildBenchReport, type TaskLine } from "./application/bench/report";
 export { type RunRequest, type RunSummary, runBenchmark } from "./application/bench/run";
 export { type OracleCheck, oracleOk, validateTask } from "./application/bench/validate";
+export * from "./application/binary-verifier-cli";
+export * from "./application/bitvec-cli";
 export {
   type BrowserHttpProbePort,
   type BrowserHttpProbeResult,
@@ -17,6 +19,7 @@ export {
   runCritic,
 } from "./application/critic";
 export { runDiffVerify } from "./application/diff-verify";
+export * from "./application/dual-kernel-cli";
 export {
   compareEval,
   type EvalSummary,
@@ -36,6 +39,8 @@ export {
   runHoldoutEval,
   runPairedHoldoutRatchet,
 } from "./application/holdout-harness";
+export * from "./application/lean-prover-cli";
+export * from "./application/machine-receipt-cli";
 export { runMutate } from "./application/mutate";
 export { type OversightIO, type OversightPort, runOversight } from "./application/oversight";
 export {
@@ -52,6 +57,7 @@ export { type ReviewRerunIO, runReviewRerun } from "./application/review-rerun";
 export * from "./application/satisfix";
 export { buildScorecard, type ScorecardReport } from "./application/scorecard";
 export { runSynthesizedProof } from "./application/spec-synth";
+export * from "./application/tcb-kernel-cli";
 export { runTestgen, type TestgenIO, type TestgenPort } from "./application/testgen";
 export * from "./application/verifier-audit";
 export type { LabelSummary } from "./application/verifier-labels";
@@ -73,6 +79,8 @@ export type { ArchitecturePort } from "./architecture-ports";
 export type { DiffVerifyIO, DiffVerifyPort } from "./diff-verify-ports";
 export type { ArchitectureModel, ArchitectureViolation, RepoSnapshot } from "./domain/architecture";
 export * from "./domain/bench";
+export * from "./domain/binary-verifier";
+export * from "./domain/bitvec-prover";
 export * from "./domain/browser-proof";
 export type { Calibration } from "./domain/calibration";
 export * from "./domain/change-features";
@@ -99,6 +107,7 @@ export {
 } from "./domain/code-survival";
 export { headerPath } from "./domain/diff-paths";
 export * from "./domain/diff-verify";
+export * from "./domain/dual-kernel-lrat";
 export * from "./domain/eval-miner";
 export { type EvalResults, type EvalRun, parseEvalResults, scoreRuns } from "./domain/eval-results";
 export * from "./domain/eval-runner";
@@ -128,45 +137,18 @@ export {
   parseZ3Output,
   summarizeCertificate,
 } from "./domain/formal-prover";
-export {
-  checkHoldoutIsolation,
-  checkPolicyEvaluable,
-  HOLDOUT_SPLITS,
-  HOLDOUT_TIERS,
-  type HoldoutCase,
-  type HoldoutDifficulty,
-  type HoldoutManifest,
-  type HoldoutScenario,
-  type HoldoutSplit,
-  type IsolationCheck,
-  type PolicyEvaluability,
-  PROTECTED_PATHS,
-  parseHoldoutManifest,
-  type ScenarioOutcome,
-  scoreSatisfaction,
-  stratifiedSample,
-  touchesProtectedPath,
-} from "./domain/holdout-corpus";
+export * from "./domain/holdout-corpus";
 export {
   decorrelatedJudgeModel,
   isDecorrelated,
   type SwappedPair,
   swappedPositions,
 } from "./domain/judge-decorrelation";
+export * from "./domain/lean-prover";
+export * from "./domain/machine-receipt";
 export * from "./domain/mutation";
 export { DEFAULT_LABELS, type LabelConfig } from "./domain/outcome-labels";
-export {
-  DEFAULT_OVERSIGHT_CONFIG,
-  DEFAULT_OVERSIGHT_MEMBERS,
-  type OversightConfig,
-  type OversightMember,
-  type OversightReviewRecord,
-  parseReviewSubmission,
-  renderOversightHelp,
-  renderOversightHistory,
-  renderOversightMembers,
-  renderOversightStats,
-} from "./domain/oversight";
+export * from "./domain/oversight";
 export { choose, passHatK } from "./domain/pass-k";
 export * from "./domain/patch-guard";
 export * from "./domain/pcc-kernel";
@@ -243,6 +225,7 @@ export {
 export * from "./domain/supply-chain";
 export * from "./domain/swe-fuzz";
 export * from "./domain/symbolic-explorer";
+export * from "./domain/tcb-kernel";
 export {
   analyzeFileCoverage,
   type CoverageReport,

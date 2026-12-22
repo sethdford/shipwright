@@ -1,7 +1,7 @@
 {
   "name": "shipwright-cli",
-  "version": "12.0.0",
-  "description": "The self-verifying autonomous software factory — 121 TypeScript CLI commands with SWE-Fuzz, HarnessTax, Z3 synthesized guards, 6/6 Z3 + PatchGuard 10-CVE proofs, 8-gate PCC merge kernel, and hybrid post-quantum ProofReceipts.",
+  "version": "15.0.0",
+  "description": "The self-verifying autonomous software factory — 100% Zero-Bash TypeScript + Closed-Loop Lean 4 ↔ Rust CIC Bridge, Intel CET/ELF64 Verifier, Hermetic Z3-Proved seccomp-bpf Sandbox, Native Rust TCB & WOTS-SHA256-w16 Machine ProofReceipts.",
   "bin": {
     "shipwright": "scripts/sw",
     "sw": "scripts/sw",

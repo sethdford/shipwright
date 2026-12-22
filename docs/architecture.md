@@ -1,10 +1,10 @@
 # Architecture
 
-Shipwright v12.0 is a **100% Zero-Bash** modular monolith in strict TypeScript on Bun (`src/`)
-organized into **11 Clean Architecture / DDD bounded contexts** plus an **Algebraic Effect-Typed
-Capability Kernel** (`src/shared/kernel/effect-kernel.ts`), with **100/100** legacy bash commands
-ported and deleted (`100 bash-deleted`, `56 ts-native` = **156** registered TypeScript CLI commands,
-**0** remaining legacy bash command LOC; `ADR-0037`). Full migration design:
+Shipwright v13.0 is a **100% Zero-Bash** modular monolith in strict TypeScript on Bun (`src/`)
+organized into **11 Clean Architecture / DDD bounded contexts**, an **Algebraic Effect-Typed
+Capability Kernel** (`src/shared/kernel/effect-kernel.ts`), and a zero-crate standalone **Rust
+Dual-Kernel Verifier** (`native/dual-kernel-rs/`), with **100/100** legacy bash commands ported and
+deleted (`0` remaining legacy bash command LOC; `ADR-0037`, `ADR-0038`). Full migration design:
 [the migration spec](superpowers/specs/2026-10-13-shipwright-ts-migration-design.md). Agent
 instructions: [AGENTS.md](../AGENTS.md).
 
@@ -247,6 +247,9 @@ sealed sandbox. Tooling: [`tools/port/`](../tools/port).
 - [0035 Shipwright v10.0 SE 3.0: TAP Formally Verified Reference Monitor, MemTrace Provenance Memory, Schwarz Obligation-Local Proof Repair, RuleEvolve CLI & Pre-Merge Semantic Conflict Verifier](adr/0035-shipwright-v10-se3-verified-reference-monitor.md)
 - [0036 Shipwright v11.0 Self-Compiling, Verifier-Audited Factory: CVDP-Verified Auditor, Neuro-Symbolic Workflow Crystallizer, Repo2Skill-Evo Skill-Rot Detector, Symbolic Path Explorer & Shared-Blackboard Teams](adr/0036-shipwright-v11-self-compiling-verifier-audited-factory.md)
 - [0037 Shipwright v12.0 Proof-Carrying, Non-Interferent, Causal Singularity: VIR-1 (Z3+Lean 4+TS+Contrapuntal), Spec Satisficing, Purpose-Compiled IFC, Assurance Envelopes, Causely SCM, AST-CRDT, Effect-Kernel Replay, Topology & Ouroboros](adr/0037-proof-carrying-causal-singularity-v12.md)
+- [0038 Shipwright v13.0 AI-Research v39.1.0 Verified Autonomy: Pre-Execution Honesty Spec Lock, Live Gate Mutator, Z3 #probe + B1–B8 Claim Gate, Rust Dual-Kernel + LRAT Verifier, De Bruijn AST + invariant_probes, AutoSpec-Fix CEGAR & Wasserstein-1 DRO TailCVaR](adr/0038-v13-ai-research-verified-autonomy.md)
+- [0039 Shipwright v14.0 Lean 4 Machine-Checked TCB & Machine-Level Verification: Rust Full CIC Kernel, 20 Lean 4 TCB Theorems (--trust=0), QF_BV + LRAT Prover, ELF64/x86-64 Verifier, Z3-Proved seccomp-bpf Kernel Sandbox & Minimal Native Rust TCB](adr/0039-v14-lean4-and-machine-level-tcb.md)
+- [0040 Shipwright v15.0 Closed-Loop Lean 4 ↔ Rust CIC Bridge, ELF64 Intel CET (IBT/SHSTK), Hermetic rlimit/Namespace seccomp-bpf Sandbox & Post-Quantum WOTS-SHA256-w16 Signed Machine ProofReceipts](adr/0040-v15-closed-loop-lean4-cic-cet-hermetic-receipts.md)
 
 Generated reference: [`docs/reference/cli.md`](reference/cli.md) and
 [`docs/reference/dependency-graph.md`](reference/dependency-graph.md) (`bun run docs:gen`).

@@ -6,8 +6,9 @@ export const specCommand: Command = {
   name: "spec",
   aliases: [],
   summary:
-    "Compile natural-language specs into REQ-NNN / VIR-1 multi-logic proofs & challenge satisficing (v12.0)",
-  usage: "shipwright spec <compile|check|diff|vir|challenge> --file <spec.md> [--demo] [--json]",
+    "Compile specs into VIR-1 proofs, Z3 #probe, AutoSpec-Fix CEGAR repair & satisficing challenge (v13.0)",
+  usage:
+    "shipwright spec <compile|check|diff|vir|challenge|probe|repair> --file <spec.md> [--demo] [--json]",
   run(args, ctx) {
     return runSpecCompile(args, ctx.workspace(), ctx.io);
   },

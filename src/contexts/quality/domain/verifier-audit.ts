@@ -89,15 +89,21 @@ function checkLineDefect(
   }
 }
 
+function stripLineComments(line: string): string {
+  return line.replace(/\/\*[\s\S]*?\*\//g, " ").replace(/(^|[^:])\/\/.*$/, "$1 ");
+}
+
 function scanFileLines(file: TestFileSource, defects: VerifierDefect[]): number {
-  const lines = file.content.split("\n");
+  const withoutBlocks = file.content.replace(/\/\*[\s\S]*?\*\//g, (m) => m.replace(/[^\n]/g, " "));
+  const lines = withoutBlocks.split("\n");
   let assertions = 0;
   for (let i = 0; i < lines.length; i++) {
-    const line = lines[i] ?? "";
-    assertions += (line.match(ASSERTION_CALL_RE) ?? []).length;
-    checkLineDefect(file.path, i + 1, line, defects);
+    const rawLine = lines[i] ?? "";
+    const codeLine = stripLineComments(rawLine);
+    assertions += (codeLine.match(ASSERTION_CALL_RE) ?? []).length;
+    checkLineDefect(file.path, i + 1, codeLine, defects);
   }
-  if (SWALLOWED_CATCH_RE.test(file.content)) {
+  if (SWALLOWED_CATCH_RE.test(withoutBlocks)) {
     defects.push({
       kind: "swallowed_exception",
       file: file.path,
@@ -115,13 +121,15 @@ function checkFileCoverageHeuristics(
   fileAssertions: number,
   defects: VerifierDefect[],
 ): void {
-  if (TEST_BLOCK_RE.test(file.content) && fileAssertions === 0) {
+  if (fileAssertions === 0) {
     defects.push({
       kind: "zero_assertions",
       file: file.path,
       line: 1,
       severity: "critical",
-      evidence: "Test block declares zero expect()/assert() calls",
+      evidence: TEST_BLOCK_RE.test(file.content)
+        ? "Test block declares zero expect()/assert() calls"
+        : "Verifier file contains zero executable expect()/assert() calls",
       repairHint: "Add concrete output/invariant assertions so broken implementations cannot pass.",
     });
   } else if (fileAssertions >= 2 && !NEGATIVE_PATH_RE.test(file.content)) {

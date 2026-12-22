@@ -96,4 +96,49 @@ describe("Difficulty-Aware Topology Selector & Anti-Homogenization (arXiv:2609.1
     expect(res.difficultyScore).toBeGreaterThanOrEqual(45);
     expect(res.topology).toBe("single"); // NaN budget fails safely to 0 (< 1.5)
   });
+
+  test("RED-TEAM M1: preserves https:// URLs, distinguishes inverted operators (< vs >), and catches variable-renamed clones", () => {
+    const urls = measureAttemptHomogenization([
+      {
+        attemptId: "a1",
+        strategy: "s1",
+        diffText: 'const u = "https://example.com/a"; if (x < 0) return alpha(u);',
+      },
+      {
+        attemptId: "a2",
+        strategy: "s2",
+        diffText: 'const u = "https://other.org/b"; throw new RangeError("bad");',
+      },
+    ]);
+    expect(urls.homogenized).toBe(false);
+
+    const inverted = measureAttemptHomogenization([
+      { attemptId: "a1", strategy: "s1", diffText: "if (a < b) return a;" },
+      { attemptId: "a2", strategy: "s2", diffText: "if (a > b) return a;" },
+    ]);
+    expect(inverted.homogenized).toBe(false);
+
+    const renamed = measureAttemptHomogenization([
+      {
+        attemptId: "a1",
+        strategy: "minimal-local-fix",
+        diffText: "const retries = Math.max(0, limit); return retries;",
+      },
+      {
+        attemptId: "a2",
+        strategy: "minimal-local-fix",
+        diffText: "const attempts = Math.max(0, cap); return attempts;",
+      },
+      {
+        attemptId: "a3",
+        strategy: "minimal-local-fix",
+        diffText: "const count = Math.max(0, maxVal); return count;",
+      },
+    ]);
+    expect(renamed.homogenized).toBe(true);
+    expect(renamed.maxSimilarity).toBe(1);
+    // Deduplicated per target attemptId (a2 once, a3 once — NOT duplicated!)
+    expect(renamed.reseedDirectives).toHaveLength(2);
+    expect(renamed.reseedDirectives.every((d) => !d.includes("'minimal-local-fix'"))).toBe(true);
+  });
 });

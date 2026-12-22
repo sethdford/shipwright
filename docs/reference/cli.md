@@ -230,10 +230,10 @@ shipwright campaign <plan|verify|rollback> --file <campaign.json> [--failed <pr-
 
 ## `canary`
 
-Progressive 1%->10%->50%->100% canary controller with SLO rollback & invariant compiler (v7.0)
+Progressive 1%->100% canary controller & Wasserstein-1 DRO TailCVaR Z3 drift gate (v13.0)
 
 ```text
-shipwright canary evaluate --stage <1|10|50|100> --error-pct <n> --p99-ms <n> [--json]
+shipwright canary <evaluate|dro> [--stage 1|10|50|100 --error-pct N --p99-ms N] [--demo] [--json]
 ```
 
 ## `capabilities`
@@ -544,7 +544,7 @@ shipwright escalate <assess|brief|help> [--title STR] [--files N] [--lines N] [-
 
 ## `eval`
 
-Score eval runs (pass^k), ratchet policies, mine/run holdout cases, or audit verifier soundness
+Score eval runs (pass^k), ratchet policies, mine/run holdouts, audit verifiers, mutate gates, or run AST probes
 
 ```text
 USAGE
@@ -553,11 +553,14 @@ USAGE
   shipwright eval mine [--repo OWNER/NAME] [--limit N] [--since DATE] [--split auto|dev|holdout] [--out FILE] [--json]
   shipwright eval run --manifest FILE --policy NAME [--split all|dev|holdout] [--limit N] [--k N] [--mode base|head] [--out FILE] [--json]
   shipwright eval audit (--files FILE1,FILE2 | --demo) [--json]
+  shipwright eval mutate-gates [--json]
+  shipwright eval probes (--files FILE1,FILE2 | --demo) [--json]
 
 DESCRIPTION
   Scores eval runs, applies the paired ratchet rule (W2-13), mines historical bug-fix commits into
   a validated HoldoutManifest (W2-23, #8639), executes manifests in isolated git worktrees (W2-22),
-  or audits test/eval verifier soundness before trusting them to gate agents (CVDP-Verified, v11.0).
+  audits verifier soundness (CVDP-Verified, v11.0), injects live red-team faults into production
+  gates (Honesty Kit, v13.0), or runs De Bruijn AST & dynamic semantic invariant probes (v13.0).
 
 OPTIONS
   --k N           Runs that must all pass, 1 to 10 (default 3 for score/ratchet, 1 for run)
@@ -754,10 +757,10 @@ EXIT CODES
 
 ## `guard`
 
-RefineAct action verifier, Purpose-Compiled IFC non-interference & pre-flight Assurance Envelopes (v12.0)
+RefineAct action verifier, Purpose-IFC, Assurance Envelopes & Pre-Execution Honesty Spec Lock (v13.0)
 
 ```text
-shipwright guard <check|simulate|bft|synthesize|ifc|envelope|policy|help> [--demo] [--json]
+shipwright guard <check|simulate|bft|synthesize|ifc|envelope|lock|policy|help> [--demo] [--json]
 ```
 
 ## `harness`
@@ -1167,10 +1170,10 @@ DESCRIPTION
 
 ## `prove`
 
-Multi-backend formal verification station (Z3 SMT-LIB2 + Anthropic Rattle/AnTT contracts)
+Multi-backend formal verification station (Z3 SMT-LIB2, Rattle/AnTT, Rust Dual-Kernel & LRAT)
 
 ```text
-shipwright prove [--backend auto|z3|rattle] [--preset all|durability-fencing|budget-cap|trust-tier] [--file PATH] [--synthesize FILE] [--audit-diff PATCH] [--contracts-only] [--out PATH] [--json]
+shipwright prove [dual-kernel [--self-test|--lrat-demo|--export FILE]] [--backend auto|z3|rattle] [--preset all|durability-fencing|budget-cap|trust-tier] [--file PATH] [--synthesize FILE] [--audit-diff PATCH] [--contracts-only] [--out PATH] [--json]
 ```
 
 ## `ps`
@@ -1461,10 +1464,10 @@ shipwright shadow <mine|replay|compare> [options]
 
 ## `spec`
 
-Compile natural-language specs into REQ-NNN / VIR-1 multi-logic proofs & challenge satisficing (v12.0)
+Compile specs into VIR-1 proofs, Z3 #probe, AutoSpec-Fix CEGAR repair & satisficing challenge (v13.0)
 
 ```text
-shipwright spec <compile|check|diff|vir|challenge> --file <spec.md> [--demo] [--json]
+shipwright spec <compile|check|diff|vir|challenge|probe|repair> --file <spec.md> [--demo] [--json]
 ```
 
 ## `spec-check`

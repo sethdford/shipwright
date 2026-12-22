@@ -1,0 +1,7 @@
+[package]
+name = "binary-verifier-rs"
+version = "0.1.0"
+edition = "2021"
+description = "Zero-crate Rust ELF64 & x86-64 machine-code security and Merkle attestation verifier (Shipwright v14.0 Pillar 4)"
+
+[dependencies]

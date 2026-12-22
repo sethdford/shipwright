@@ -24,6 +24,7 @@ describe("buildCegarRepairDirective (CEGAR pure domain)", () => {
         { rule: "skipped_test", line: 42, snippet: "test.skip('bypass', () => {})" },
       ],
       shadowDrifts: ["POST /refunds: status 500 != baseline 200"],
+      autoSpecWitnesses: ["[W-PROBE-VACUOUS] retries >= 10 && retries <= 2 -> relax bounds"],
     });
     expect(directive).toContain("## CEGAR Repair Directives (Mechanical Proof Feedback)");
     expect(directive).toContain("### Failing PCC Gates");
@@ -37,5 +38,7 @@ describe("buildCegarRepairDirective (CEGAR pure domain)", () => {
     expect(directive).toContain("Line 42 (`skipped_test`)");
     expect(directive).toContain("### Shadow Twin Behavioral Drifts");
     expect(directive).toContain("POST /refunds: status 500 != baseline 200");
+    expect(directive).toContain("### AutoSpec-Fix Counterexample Witnesses");
+    expect(directive).toContain("[W-PROBE-VACUOUS]");
   });
 });
