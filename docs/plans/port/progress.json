@@ -1395,5 +1395,59 @@
     "notes": "v10.0 Pillar 4 RuleEvolve eval-ratcheted self-evolving coding rules (arXiv:2610.00650).",
     "script": "ts-native",
     "parity": null
+  },
+  {
+    "command": "ops",
+    "aliases": [],
+    "context": "orchestration",
+    "status": "ts-native",
+    "notes": "v16.0 Pack 1 (ADR-0041): Autonomous Operations & AIOps — Z3 blast-radius proofs and F10-fenced OpsWriter.",
+    "script": "ts-native",
+    "parity": null
+  },
+  {
+    "command": "data",
+    "aliases": [],
+    "context": "quality",
+    "status": "ts-native",
+    "notes": "v16.0 Pack 2 (ADR-0041): Verified Data Pipelines — schema evolution, Z3 column-level PII IFC, and F10-fenced DataWriter.",
+    "script": "ts-native",
+    "parity": null
+  },
+  {
+    "command": "iac",
+    "aliases": [],
+    "context": "governance",
+    "status": "ts-native",
+    "notes": "v16.0 Pack 3 (ADR-0041): Infrastructure-as-Code Policy Verifier (Terraform/K8s Z3) & Cloud FinOps right-sizing.",
+    "script": "ts-native",
+    "parity": null
+  },
+  {
+    "command": "supply-chain",
+    "aliases": [],
+    "context": "quality",
+    "status": "ts-native",
+    "notes": "v16.0 Pack 4 (ADR-0041): Zero-Trust Supply-Chain & Binary Release Engineering (SBOM + ELF64 + hermetic sandbox + WOTS-SHA256-w16).",
+    "script": "ts-native",
+    "parity": null
+  },
+  {
+    "command": "migrate",
+    "aliases": [],
+    "context": "delivery",
+    "status": "ts-native",
+    "notes": "v16.0 Pack 5 (ADR-0041): Zero-Downtime Database & Schema Migrations (Z3 expand-contract + dual-version SQLite + F10 MigrationWriter).",
+    "script": "ts-native",
+    "parity": null
+  },
+  {
+    "command": "comply",
+    "aliases": [],
+    "context": "governance",
+    "status": "ts-native",
+    "notes": "v16.0 Pack 6 (ADR-0041): AI/ML Model Ops Release Gate & WOTS-signed SOC 2 / ISO 27001 / HIPAA Compliance Evidence Bundle.",
+    "script": "ts-native",
+    "parity": null
   }
 ]

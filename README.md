@@ -5,23 +5,26 @@
 <h1 align="center">Shipwright</h1>
 
 <p align="center">
-  <strong>The Self-Verifying Autonomous Software Factory</strong><br>
-  From a GitHub issue or production alert to a planned, built, tested and reviewed pull request.
+  <strong>The Universal Formally Verified Autonomous Control Plane</strong><br>
+  From code &amp; PRs to Ops/AIOps, Data Pipelines, IaC/FinOps, Supply-Chain, DB Migrations &amp; Regulated Compliance — formally proved, F10-fenced, and post-quantum signed.
 </p>
 
 <p align="center">
   <a href="https://github.com/sethdford/shipwright/actions/workflows/ts-check.yml"><img src="https://github.com/sethdford/shipwright/actions/workflows/ts-check.yml/badge.svg" alt="TypeScript Check"></a>
   <a href="https://github.com/sethdford/shipwright/actions/workflows/m3-postgres-e2e.yml"><img src="https://github.com/sethdford/shipwright/actions/workflows/m3-postgres-e2e.yml/badge.svg" alt="M3 Postgres E2E"></a>
-  <img src="https://img.shields.io/badge/version-15.0.1-00d4ff?style=flat-square" alt="v15.0.1">
-  <img src="https://img.shields.io/badge/commands-127_in_TypeScript-00d4ff?style=flat-square" alt="127 TypeScript commands">
-  <img src="https://img.shields.io/badge/architecture-11_DDD_contexts-4ade80?style=flat-square" alt="11 DDD contexts">
-  <img src="https://img.shields.io/badge/Z3_theorems-6%2F6_proved-4ade80?style=flat-square" alt="Z3 6/6 Proved">
-  <img src="https://img.shields.io/badge/interop-MCP_%2B_A2A_v1.0-8b5cf6?style=flat-square" alt="MCP + A2A v1.0">
+  <img src="https://img.shields.io/badge/version-16.0.0-00d4ff?style=flat-square" alt="v16.0.0">
+  <img src="https://img.shields.io/badge/runtime-100%25_Zero--Bash_TypeScript-00d4ff?style=flat-square" alt="100% Zero-Bash TypeScript">
+  <img src="https://img.shields.io/badge/enterprise_packs-6_Verified_Domains-4ade80?style=flat-square" alt="6 Verified Enterprise Domains">
+  <img src="https://img.shields.io/badge/TCB-Lean_4.37.1_%E2%86%94_4_Zero--Crate_Rust_Binaries-4ade80?style=flat-square" alt="Lean 4 <-> 4 Zero-Crate Rust Binaries">
+  <img src="https://img.shields.io/badge/interop-27_MCP_Tools_%2B_A2A_v1.0-8b5cf6?style=flat-square" alt="27 MCP Tools + A2A v1.0">
   <img src="https://img.shields.io/badge/license-MIT-green?style=flat-square" alt="MIT License">
 </p>
 
 <p align="center">
   <a href="https://sethdford.github.io/shipwright/">Documentation</a> ·
+  <a href="https://sethdford.github.io/shipwright/guides/v16-universal-control-plane/">v16.0 Universal Control Plane (6 Packs)</a> ·
+  <a href="https://sethdford.github.io/shipwright/guides/v14-v15-machine-verified-tcb/">v14/v15 Machine-Verified TCB</a> ·
+  <a href="https://sethdford.github.io/shipwright/guides/v7-zero-human-review/">v7.0 Zero-Human-Review</a> ·
   <a href="https://sethdford.github.io/shipwright/quick-start/">Quick Start</a> ·
   <a href="https://sethdford.github.io/shipwright/guides/v10-v15-verified-autonomy/">What v10 to v15 added</a> ·
   <a href="docs/reference/cli.md">CLI reference</a> ·
@@ -33,30 +36,28 @@
 
 ## Why Shipwright?
 
-Most AI coding tools stop at a diff and hand it to a human reviewer. Shipwright runs the whole delivery: it takes a goal, a GitHub issue or a production alert, plans the work, runs Claude Code agents in isolated clones, tests and reviews the result, and opens a pull request that carries a record of what was checked.
-
-It is self-hosted and open source. Three rules shape it:
-
-- **Agents are not trusted.** They never hold GitHub credentials, and their work reaches your checkout only as a patch that is judged first ([ADR-0011](docs/adr/0011-patch-handoff-trust-boundary.md)).
-- **Gates fail closed.** A circuit breaker, retry limit and intake check guard automatic dispatch. A check that cannot run counts as a failure ([ADR-0007](docs/adr/0007-safety-controls.md)).
-- **Claims are checked by something other than a model** wherever possible: tests, Z3 proofs, Lean 4 theorems and small Rust verifiers.
+Most AI coding tools stop at generating a diff and dumping it on a human reviewer. **Shipwright v16.0** is a **100% Zero-Bash, Universal Formally Verified Autonomous Control Plane (`ADR-0001–ADR-0041`)** — uniting **11 Clean Architecture / DDD TypeScript contexts** (`100/100` legacy bash commands retired), **real Lean 4.37.1 (`--trust=0`) machine-checked TCB proofs**, a **closed-loop Lean 4 → `ExportCic.lean` → zero-crate Rust CIC verifier** (`native/dual-kernel-rs`), **bit-exact Z3 `QF_BV` + 28-step LRAT proofs**, an **ELF64 / x86-64 Intel CET (`IBT`/`SHSTK`) verifier** (`native/binary-verifier-rs`), a **Z3-proved hermetic Linux `rlimit`/namespace `seccomp-bpf` sandbox** (`native/sandbox-rs`), a **zero-JS native Rust TCB kernel** (`native/tcb-kernel-rs`), **offline-verifiable 67-chain `WOTS-SHA256-w16` Receipts**, and **6 Enterprise Domain Packs** (`shipwright ops`, `data`, `iac`, `supply-chain`, `migrate`, `comply`) backed by statically enforced F10 `(FenceToken, IdempotencyKey)` writers.
 
 ```text
-GitHub issue / goal / OTLP alert
+Intent / GitHub Issue / OTLP Alert / Data Pipeline / IaC / Migration / Release
    │
    ▼
-[1. Specify]  intake → spec_generation → plan → design
+[1. Spec & Formal]   VIR-1 (Z3+Lean 4+TS) · spec probe (B1–B8) · guard lock (Honesty) · 6 Enterprise Z3 Provers
+   │
    ▼
 [2. Build]    build → test, in an isolated clone, with self-healing retries or up to three attempts
    ▼
 [3. Verify]   review → spec_verification → compound_quality → audit
    ▼
-[4. Deliver]  pr (app proof, receipt, assurance gate) → steward (fix CI, answer reviews) → merge
+[4. F10 Fenced Ops]  OpsWriter · DataWriter · MigrationWriter · GithubWriter (FenceToken + IdempotencyKey via SideEffects)
+   │
    ▼
-[5. Operate]  deploy → validate → monitor
+[5. PQ Attest]       WOTS-SHA256-w16 Machine, Supply-Chain & SOC2/ISO27001/HIPAA Compliance Bundles · GET /api/frontier/v16
 ```
 
-Nine [pipeline templates](templates/pipelines) choose which stages run, from `fast` to `full`.
+> **Try it in 10 seconds (zero API keys):** run `shipwright demo` for all **34 live non-mocked stages** (including all 6 Enterprise Domain Packs), or run `shipwright ops|data|iac|supply-chain|migrate|comply demo --json` and `shipwright prove attest --json`.
+> **Live Control Plane:** inspect `GET /api/frontier/v16`, `/v15`, `/v14`, `/v13`, and `/v12`–`/v7` on the Control Plane Studio dashboard (`ADR-0038–ADR-0041`).
+> **Dogfooded in production:** Shipwright builds itself on this repository. Label an issue `shipwright` and watch the [live autonomous pipeline](https://github.com/sethdford/shipwright/actions/workflows/shipwright-pipeline.yml) execute end-to-end.
 
 ---
 

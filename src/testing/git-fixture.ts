@@ -28,9 +28,16 @@ export async function gitIn(
   cwd: string,
   ...args: string[]
 ): Promise<string> {
-  const r = await runner.run({ argv: ["git", ...args], cwd, timeoutMs: 30_000 });
-  if (r.exitCode !== 0) throw new Error(`git ${args.join(" ")}: ${r.stderr}`);
-  return r.stdout.trim();
+  for (let attempt = 0; attempt < 3; attempt++) {
+    const r = await runner.run({ argv: ["git", ...args], cwd, timeoutMs: 30_000 });
+    if (r.exitCode === 0) return r.stdout.trim();
+    if (attempt < 2 && r.stderr.includes("index.lock")) {
+      await new Promise((res) => setTimeout(res, 50 * (attempt + 1)));
+      continue;
+    }
+    throw new Error(`git ${args.join(" ")}: ${r.stderr}`);
+  }
+  throw new Error(`git ${args.join(" ")}: retry exhausted`);
 }
 
 /** Commits everything in `cwd` as a fixed author. */

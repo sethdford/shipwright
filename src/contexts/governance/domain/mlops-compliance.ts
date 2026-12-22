@@ -130,7 +130,6 @@ export function compileLedgerConservationSmt(
     `(assert (= min_balance ${Math.trunc(minAccountBalanceCents)}))`,
     "(assert (not (and (> entry_count 0) (= sum_debits sum_credits) (>= sum_debits 0) (>= min_balance 0))))",
     "(check-sat)",
-    "(get-model)",
   ].join("\n");
 }
 

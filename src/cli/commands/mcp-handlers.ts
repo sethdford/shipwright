@@ -39,6 +39,7 @@ import {
   scanSatisficingSignals,
   verifyProofCarryingChange,
 } from "../../contexts/quality";
+import { buildV16McpHandlers } from "./mcp-handlers-v16";
 
 function buildDiscoveryHandlers(): Record<string, McpToolHandler> {
   return {
@@ -278,5 +279,6 @@ export function buildShipwrightMcpHandlers(): Record<string, McpToolHandler> {
     ...buildGovernanceHandlers(),
     ...buildDeliveryHandlers(),
     ...buildObsAndLearningHandlers(),
+    ...buildV16McpHandlers(),
   };
 }

@@ -37,8 +37,22 @@ function renderEngineTile(e: Record<string, unknown>): string {
   );
 }
 
+function renderV16Card(): string {
+  return renderCardShell(
+    "data-autonomy-v16",
+    "v16.0 Universal Formally Verified Control Plane — 6 Enterprise Domain Packs",
+    "v16-verdict-badge",
+    "v16.0 Loading…",
+    "v16-telemetry-bar",
+    "Reading live ADR-0041 telemetry: Ops/AIOps, Data PII IFC, IaC/FinOps, Zero-Trust Supply-Chain, Zero-Downtime Migrations &amp; Regulated Compliance…",
+    "v16-engines-grid",
+    "Loading v16.0 Universal Control Plane Enterprise Packs…",
+  );
+}
+
 export function renderV13ToV15Cards(): string {
   return [
+    renderV16Card(),
     renderCardShell(
       "data-autonomy-v15",
       "v15.0 Closed-Loop Lean 4 ↔ Rust CIC, Intel CET/Hermetic &amp; WOTS-SHA256-w16 Receipts",
@@ -70,6 +84,17 @@ export function renderV13ToV15Cards(): string {
       "Loading v13.0 AI-Research engines…",
     ),
   ].join("");
+}
+
+function formatV16Telemetry(t: Record<string, unknown>): string {
+  return [
+    `Ops/AIOps: ${String(t.opsRemediationsProved ?? 0)}`,
+    `Data IFC: ${String(t.dataPipelinesProved ?? 0)}`,
+    `IaC/FinOps: ${String(t.iacPlansProved ?? 0)}`,
+    `Supply-Chain: ${String(t.supplyChainReleasesProved ?? 0)}`,
+    `DB Migrations: ${String(t.migrationsProved ?? 0)}`,
+    `Compliance Bundles: ${String(t.complianceBundlesSigned ?? 0)}`,
+  ].join(" · ");
 }
 
 function formatV15Telemetry(t: Record<string, unknown>): string {
@@ -132,6 +157,13 @@ function hydrateCard(
 }
 
 export function hydrateV13ToV15Cards(root: HTMLElement): void {
+  hydrateCard(
+    root,
+    "/api/frontier/v16",
+    { badge: "v16-verdict-badge", bar: "v16-telemetry-bar", grid: "v16-engines-grid" },
+    "16.0.0",
+    formatV16Telemetry,
+  );
   hydrateCard(
     root,
     "/api/frontier/v15",

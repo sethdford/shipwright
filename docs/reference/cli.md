@@ -287,6 +287,14 @@ Clean up orphaned sessions, artifacts, and branches
 shipwright cleanup [--force]
 ```
 
+## `comply`
+
+AI/ML Model Ops Release Gate & WOTS-signed SOC 2 / ISO 27001 / HIPAA Compliance Bundle
+
+```text
+shipwright comply <ml-gate|audit|bundle|demo> [--json]
+```
+
 ## `connect`
 
 Sync local developer/daemon state to a Shipwright dashboard
@@ -353,6 +361,14 @@ Aliases: `dash`
 
 ```text
 shipwright dashboard <start|stop|status|build|help>
+```
+
+## `data`
+
+Verified Data Pipelines — schema evolution, Z3 PII IFC proofs, and F10 backfill
+
+```text
+shipwright data <verify|ifc|shadow|backfill|demo> [--json]
 ```
 
 ## `db`
@@ -807,6 +823,14 @@ Repository organization, naming, dead-code, dependency, and platform-refactor au
 shipwright hygiene <report|structure|naming|dead-code|dependencies|platform-refactor|help>
 ```
 
+## `iac`
+
+Infrastructure-as-Code Policy Verifier (Terraform/K8s Z3) & Cloud FinOps right-sizing
+
+```text
+shipwright iac <verify|finops|demo> [--json]
+```
+
 ## `immune`
 
 Anti-Entropy Architectural Immune System — mine prose rules to ast-grep & score repo entropy
@@ -930,7 +954,7 @@ shipwright loop <goal> [--max-iterations N] [--test-cmd CMD] [--resume]
 
 ## `mcp-server`
 
-Expose 21 governed Shipwright DDD verification, planning, and routing tools over MCP
+Expose 27 governed Shipwright DDD verification, planning, enterprise, and routing tools over MCP
 
 ```text
 shipwright mcp-server [--list] [--describe] [--once '<json-rpc>']
@@ -977,6 +1001,14 @@ Speculative semantic merge queue, AST-CRDT workspace conflict oracle & Merkle pr
 shipwright merge-train <plan|verify-merkle|crdt> [--input PATH] [--leaf N] [--demo] [--json]
 ```
 
+## `migrate`
+
+Zero-Downtime Database Migrations — Z3 expand-contract proofs, dual-version SQLite & F10 apply
+
+```text
+shipwright migrate <verify|shadow|apply|demo> [--json]
+```
+
 ## `mission-control`
 
 Unified mission-control overview, alerts, and pipeline pause/resume/skip/retry
@@ -1001,6 +1033,14 @@ Run diff-scoped mutation testing to verify test suites catch injected bugs
 
 ```text
 shipwright mutate [--base REF] [--file PATH] [--min-score PCT] [--dry-run] [--json] [-- <test-cmd>]
+```
+
+## `ops`
+
+Autonomous Operations & AIOps — Z3 blast-radius proofs and F10-fenced remediation
+
+```text
+shipwright ops <plan|verify|apply|rollback|demo> [--json]
 ```
 
 ## `optimize`
@@ -1570,6 +1610,14 @@ Stream, list, configure, and replay live agent terminal output
 
 ```text
 shipwright stream <start|stop|list|watch|replay|config|help> [args]
+```
+
+## `supply-chain`
+
+Zero-Trust Supply-Chain — SBOM/lockfile, ELF64 audit, hermetic sandbox & WOTS attestation
+
+```text
+shipwright supply-chain <verify|attest|demo> [--json]
 ```
 
 ## `testgen`

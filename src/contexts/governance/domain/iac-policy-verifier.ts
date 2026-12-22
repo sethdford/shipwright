@@ -144,7 +144,6 @@ export function compileIacPolicySmt(m: IacPolicyMetrics): string {
     `(assert (= seccomp_err ${Math.trunc(m.missingSeccompViolations)}))`,
     "(assert (not (and (= iam_wildcards 0) (= public_buckets 0) (= open_ports 0) (= priv_pods 0) (= non_root_err 0) (= ro_rootfs_err 0) (= seccomp_err 0))))",
     "(check-sat)",
-    "(get-model)",
   ].join("\n");
 }
 
@@ -202,7 +201,6 @@ export function compileFinOpsSmt(input: FinOpsSizingInput): string {
     `(assert (= prop_rep ${Math.trunc(input.proposedReplicas)}))`,
     `(assert (not (and (>= (* prop_cpu 100) (* p99_cpu ${minMult})) (>= (* prop_mem 100) (* p99_mem ${minMult})) (<= prop_cost cur_cost) (>= prop_rep min_rep) (> p99_cpu 0) (> p99_mem 0))))`,
     "(check-sat)",
-    "(get-model)",
   ].join("\n");
 }
 

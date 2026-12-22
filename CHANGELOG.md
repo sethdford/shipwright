@@ -7,6 +7,21 @@ Versioning follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ---
 
+## [16.0.0] — 2026-12-22
+
+Shipwright **16.0.0** expands Shipwright into a **Universal Formally Verified Autonomous Control Plane (`ADR-0041`)**, shipping **6 Enterprise Domain Packs** with live Z3 proofs, statically enforced F10 `(FenceToken, IdempotencyKey)` writers, live Rust ELF64/seccomp verification, and 67-chain `WOTS-SHA256-w16` post-quantum receipts:
+
+### Six Enterprise Domain Packs (`ADR-0041`)
+- **Pack 1 — Autonomous Operations & AIOps (`shipwright ops`, [#9147](https://github.com/sethdford/shipwright/pull/9147)):** pure F1 remediation planner with automatic inverse rollbacks, live Z3 `QF_LIA` blast-radius/quorum/traffic/cost proofs, and F10-fenced `OpsWriter` / `FencedOpsWriter`.
+- **Pack 2 — Verified Data & Analytics Pipelines (`shipwright data`, [#9147](https://github.com/sethdford/shipwright/pull/9147)):** schema-evolution widening checks, Z3 `QF_LIA` column-level `PUBLIC < INTERNAL < PII < PCI` IFC non-interference with SHA-256 declassifiers, Shadow-Twin drift bounds, and cost-capped F10 `DataWriter` / `FencedDataWriter`.
+- **Pack 3 — Infrastructure-as-Code Policy Verifier & Cloud FinOps (`shipwright iac`, [#9151](https://github.com/sethdford/shipwright/pull/9151)):** Z3 `QF_LIA` Terraform + Kubernetes security proofs (0 wildcard IAM, 0 public buckets, 0 open DB ports, 0 privileged pods) and p99-headroom FinOps right-sizing verification.
+- **Pack 4 — Zero-Trust Supply-Chain & Binary Release (`shipwright supply-chain`, [#9151](https://github.com/sethdford/shipwright/pull/9151)):** CycloneDX SBOM + lockfile integrity, live `binary-verifier-rs --audit`, live `sandbox-rs --hermetic --self-test`, and 67-chain `WOTS-SHA256-w16` release attestation with tamper rejection.
+- **Pack 5 — Zero-Downtime Database & Schema Migrations (`shipwright migrate`, [#9151](https://github.com/sethdford/shipwright/pull/9151)):** Z3 `QF_LIA` expand-contract lock-safety & reversibility proofs, live dual-version (N-1 / N+1) SQLite query verification, and F10-fenced `MigrationWriter` / `FencedMigrationWriter`.
+- **Pack 6 — AI/ML Model Ops Release Gate & Regulated Compliance (`shipwright comply`, [#9151](https://github.com/sethdford/shipwright/pull/9151)):** Honesty Lock ML release gate (zero silent arm drops + exact paired sign-test), Z3 double-entry financial conservation-of-value proofs, and offline-verifiable `WOTS-SHA256-w16` SOC 2 (`CC6.1`/`CC8.1`), ISO 27001 (`A.8.25`), and HIPAA (`§164.312(b)`) Compliance Evidence Bundles.
+- **Unified Control Plane Integration:** 27 governed MCP tools under TAP Reference Monitor, **34-stage** live zero-API-key `shipwright demo`, Control Plane Studio `GET /api/frontier/v16` + UI card, non-mocked `v16-live-proofs.test.ts`, and hardened clean-room `pack:verify`.
+
+---
+
 ## [15.0.1] — 2026-12-21
 
 Shipwright **15.0.1** resolves **all 6 real-world GA packaging, cross-repo execution, telemetry, landing-page, and CI reliability gaps** surfaced by live adversarial testing:

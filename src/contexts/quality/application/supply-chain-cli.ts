@@ -104,7 +104,16 @@ async function runLiveSupplyChainProbes(ws: WorkspaceStore) {
         .run([sbRes.binaryPath, "--hermetic", "--self-test"], { timeoutMs: 15_000 })
         .catch(() => ({ exitCode: 127, stdout: "", stderr: "exec failed", timedOut: false }))
     : { exitCode: 127, stdout: "", stderr: sbRes.error, timedOut: false };
-  const hermeticSandboxProved = sbRun.exitCode === 0 && sbRun.stdout.includes("RLIMIT_CORE");
+  let hermeticSandboxProved = false;
+  if (sbRun.exitCode === 0) {
+    try {
+      const p = JSON.parse(sbRun.stdout.trim()) as Record<string, unknown>;
+      hermeticSandboxProved =
+        p.PASS === true && p.rlimitsEnforced === true && p.seccompActive === true;
+    } catch {
+      hermeticSandboxProved = false;
+    }
+  }
   return { sbomInput, sbomAudit, elfVerdict, hermeticSandboxProved };
 }
 

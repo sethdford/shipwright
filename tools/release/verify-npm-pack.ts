@@ -133,25 +133,26 @@ async function verifyDashboardLifecycle(
       "/api/frontier/v13",
       "/api/frontier/v14",
       "/api/frontier/v15",
+      "/api/frontier/v16",
     ]) {
       const r = await fetch(`${base}${ep}`);
       assert(r.status === 200, `${ep} returned ${r.status}`);
     }
-    const v15Json = (await (await fetch(`${base}/api/frontier/v15`)).json()) as {
+    const v16Json = (await (await fetch(`${base}/api/frontier/v16`)).json()) as {
       version?: string;
       adr?: string;
       enginesActive?: number;
     };
     assert(
-      v15Json.version === version && v15Json.adr === "ADR-0040" && v15Json.enginesActive === 3,
-      `Expected /api/frontier/v15 ${version} (ADR-0040, 3 engines), got ${JSON.stringify(v15Json)}`,
+      v16Json.version === version && v16Json.adr === "ADR-0041" && v16Json.enginesActive === 6,
+      `Expected /api/frontier/v16 ${version} (ADR-0041, 6 engines), got ${JSON.stringify(v16Json)}`,
     );
     const cardRes = await fetch(`${base}/.well-known/agent.json`);
     assert(cardRes.status === 200, `/.well-known/agent.json returned ${cardRes.status}`);
     const st = runCmd(bin, ["dashboard", "status"], { cwd, env });
     assert(st.exitCode === 0 && st.stdout.includes("running"), `Unexpected status: ${st.stdout}`);
     console.log(
-      `✓ Packaged dashboard E2E green (port ${port}: /api/health, /dist/main.js, /api/frontier/v6–v15, agent.json)`,
+      `✓ Packaged dashboard E2E green (port ${port}: /api/health, /dist/main.js, /api/frontier/v6–v16, agent.json)`,
     );
   } finally {
     const stopped = runCmd(bin, ["dashboard", "stop"], { cwd, env });
@@ -248,8 +249,15 @@ function verifyInstalledCli(
     `Bad card: ${card.stdout}`,
   );
   console.log(
-    "✓ Installed CLI v6–v15 core E2E green (version, Z3 6/6, RefineAct, BFT veto, MCP, A2A)",
+    "✓ Installed CLI v6–v16 core E2E green (version, Z3 6/6, RefineAct, BFT veto, MCP, A2A)",
   );
+  for (const pack of ["ops", "data", "iac", "supply-chain", "migrate", "comply"] as const) {
+    const res = runCmd(bin, [pack, "demo", "--json"], { cwd, env });
+    assert(res.exitCode === 0, `packaged '${pack} demo --json' failed: ${res.stderr}`);
+    const parsed = JSON.parse(res.stdout) as { passed?: boolean };
+    assert(parsed.passed === true, `packaged '${pack} demo --json' passed!=true: ${res.stdout}`);
+  }
+  console.log("✓ Installed CLI v16.0 all 6 Enterprise Packs E2E green from external /tmp cwd");
   verifyInstalledV15MachineTcb(bin, cwd, env);
 }
 

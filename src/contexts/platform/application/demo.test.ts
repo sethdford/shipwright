@@ -285,13 +285,87 @@ function createDemoMockWorkspace(): WorkspaceStore {
           timedOut: false,
         };
       }
+      if (cmd === "ops") {
+        return {
+          exitCode: 0,
+          stdout: JSON.stringify({ passed: true, safeProof: { proved: true }, breachCaught: true }),
+          stderr: "",
+          timedOut: false,
+        };
+      }
+      if (cmd === "data") {
+        return {
+          exitCode: 0,
+          stdout: JSON.stringify({
+            passed: true,
+            piiIfcProved: true,
+            piiLeakCaught: true,
+            invariantsProved: true,
+          }),
+          stderr: "",
+          timedOut: false,
+        };
+      }
+      if (cmd === "iac") {
+        return {
+          exitCode: 0,
+          stdout: JSON.stringify({
+            passed: true,
+            iacPolicyProved: true,
+            hostileIacCaught: true,
+            finopsRightSizingProved: true,
+          }),
+          stderr: "",
+          timedOut: false,
+        };
+      }
+      if (cmd === "supply-chain") {
+        return {
+          exitCode: 0,
+          stdout: JSON.stringify({
+            passed: true,
+            elfHardened: true,
+            hermeticSandboxProved: true,
+            wotsReceiptVerified: true,
+          }),
+          stderr: "",
+          timedOut: false,
+        };
+      }
+      if (cmd === "migrate") {
+        return {
+          exitCode: 0,
+          stdout: JSON.stringify({
+            passed: true,
+            dualVersionSqliteOk: true,
+            expandContractProved: true,
+            unsafeLockCaught: true,
+          }),
+          stderr: "",
+          timedOut: false,
+        };
+      }
+      if (cmd === "comply") {
+        return {
+          exitCode: 0,
+          stdout: JSON.stringify({
+            passed: true,
+            mlGateApproved: true,
+            ledgerConservationProved: true,
+            controlsVerified: 4,
+            wotsBundleVerified: true,
+          }),
+          stderr: "",
+          timedOut: false,
+        };
+      }
       return { exitCode: 1, stdout: "", stderr: "unexpected", timedOut: false };
     },
   };
 }
 
 describe("runDemo", () => {
-  it("runs all 28 v14.0 verification stages and emits valid JSON report", async () => {
+  it("runs all 34 v16.0 verification stages and emits valid JSON report", async () => {
     const out: string[] = [];
     const code = await runDemo(["--json"], createDemoMockWorkspace(), {
       out: (t) => out.push(t),
@@ -304,7 +378,7 @@ describe("runDemo", () => {
       totalCount: number;
     };
     expect(parsed.passed).toBe(true);
-    expect(parsed.passedCount).toBe(28);
-    expect(parsed.totalCount).toBe(28);
+    expect(parsed.passedCount).toBe(34);
+    expect(parsed.totalCount).toBe(34);
   });
 });
