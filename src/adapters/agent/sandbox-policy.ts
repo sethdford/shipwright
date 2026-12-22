@@ -6,7 +6,8 @@
 import { err, ok, type Result } from "../../shared/kernel/result";
 import { agentEnv } from "./agent-sdk-runner";
 
-export type SandboxBackend = "docker" | "podman" | "bwrap" | "gvisor" | "kata" | "firecracker";
+export type SandboxBackend =
+  "docker" | "podman" | "bwrap" | "gvisor" | "kata" | "firecracker" | "seccomp";
 
 export const SANDBOX_BACKENDS: ReadonlySet<string> = new Set([
   "docker",
@@ -15,6 +16,7 @@ export const SANDBOX_BACKENDS: ReadonlySet<string> = new Set([
   "gvisor",
   "kata",
   "firecracker",
+  "seccomp",
 ]);
 
 export interface SandboxConfig {
@@ -85,7 +87,7 @@ export function validateSandboxConfig(cfg: SandboxConfig): Result<SandboxConfig,
   if (cfg.network !== "none") {
     return err(`ADR-0006: sandbox network must be "none" (got ${String(cfg.network)})`);
   }
-  if (cfg.backend !== "bwrap") {
+  if (cfg.backend !== "bwrap" && cfg.backend !== "seccomp") {
     if (!cfg.image || !IMAGE_RE.test(cfg.image)) {
       return err("ADR-0006: container sandbox requires a valid OCI image reference");
     }
@@ -198,6 +200,16 @@ function buildBwrapArgv(
   return argv;
 }
 
+function buildSeccompArgv(
+  cfg: SandboxConfig,
+  innerArgv: readonly string[],
+  env: Readonly<Record<string, string>>,
+): string[] {
+  const bin = cfg.runtimeBin ?? "native/sandbox-rs/target/release/sandbox-rs";
+  const envPairs = Object.entries(env).map(([k, v]) => `${k}=${v}`);
+  return [bin, "--exec", "--", "env", "-i", ...envPairs, ...innerArgv];
+}
+
 /** Validates config and workspace path, then returns the full sandboxed argv array. */
 export function buildSandboxArgv(
   cfg: SandboxConfig,
@@ -212,6 +224,7 @@ export function buildSandboxArgv(
     const ws = validateWorkspacePath(workspace.cwd);
     if (!ws.ok) return ws;
   }
+  if (cfg.backend === "seccomp") return ok(buildSeccompArgv(cfg, innerArgv, env));
   if (cfg.backend === "bwrap") return ok(buildBwrapArgv(cfg, innerArgv, env, workspace));
   return ok(buildContainerArgv(cfg, innerArgv, env, workspace));
 }

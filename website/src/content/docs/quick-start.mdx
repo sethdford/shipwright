@@ -1,6 +1,6 @@
 ---
 title: Quick Start
-description: Install Shipwright v14.0.0, run 22 live checks with no API key, and start your first pipeline.
+description: Install Shipwright v15.0.0, run the live checks with no API key, and start your first pipeline.
 ---
 
 import { Tabs, TabItem, Steps } from "@astrojs/starlight/components";
@@ -21,7 +21,7 @@ import { Tabs, TabItem, Steps } from "@astrojs/starlight/components";
 <Tabs>
   <TabItem label="From source">
     ```bash
-    git clone --branch v14.0.0 https://github.com/sethdford/shipwright.git
+    git clone --branch v15.0.0 https://github.com/sethdford/shipwright.git
     cd shipwright
     bun install && bun run dashboard:build && bun link
     ```
@@ -29,16 +29,16 @@ import { Tabs, TabItem, Steps } from "@astrojs/starlight/components";
   <TabItem label="Bun (CLI only)">
     ```bash
     # No dashboard UI in this install
-    bun add -g github:sethdford/shipwright#v14.0.0
+    bun add -g github:sethdford/shipwright#v15.0.0
     ```
   </TabItem>
 </Tabs>
 
-Install from GitHub for now. The npm package `shipwright-cli` is still 3.3.0, the Homebrew tap is older still, and the v10 to v14 releases have no download files, so the `curl` installer does not work. Check the result with `shipwright --version`.
+Install from GitHub for now. The npm package `shipwright-cli` is still 3.3.0 and the Homebrew tap is on 2.2.1, so neither gives you this release. The `curl` installer does not complete either. Check the result with `shipwright --version`.
 
 ## See It Work Without an API Key
 
-The demo runs 22 live checks on your machine, including the six built-in Z3 theorems, a contradictory spec, a blocked path-traversal CVE, the merge kernel and a canary rollback. Install Z3 first for the proof checks:
+The demo runs 28 checks with no API key. With Bun and Z3 installed, 22 of them should pass anywhere. The other six test the v14 machine-level tools and also need a source checkout with Rust and Lean 4, on Linux. A missing tool shows as a failed check, and the demo then ends with "VERIFICATION FAILED".:
 
 ```bash
 shipwright demo
@@ -61,7 +61,7 @@ shipwright demo
    shipwright pipeline start --issue 42
    ```
 
-   Shipwright turns the issue into acceptance criteria and a plan, builds in an isolated clone with no GitHub credentials, tests and reviews the change, and opens a PR with a signed proof receipt. See [Delivery Pipeline](/shipwright/guides/pipeline/).
+   Shipwright turns the issue into a plan, builds in an isolated clone with no GitHub credentials, tests and reviews the change, and opens a PR with a proof receipt. See [Delivery Pipeline](/shipwright/guides/pipeline/).
 
 3. **Open the Control Plane Studio**
 
@@ -82,10 +82,10 @@ shipwright demo
 
 ## What's Next?
 
-- **[What v10 to v14 Added](/shipwright/guides/v10-v14-verified-autonomy/)** — Machine-level verification, spec checks, the assurance gate, and where each one runs
+- **[What v10 to v15 Added](/shipwright/guides/v10-v15-verified-autonomy/)** — Machine-level verification, spec checks, the assurance gate, and where each one runs
 - **[v7.0 Zero-Human-Review & PCC Kernel](/shipwright/guides/v7-zero-human-review/)** — Spec Z3 compiler, SatisFix, Review-by-Exception, Shadow Twin, `<250`-LOC PCC kernel & Progressive Canary
 - **[Formal Verification & PatchGuard 10-CVE](/shipwright/guides/formal-verification/)** — Run live Z3 `6/6` proofs and 10-CVE checks
 - **[v6.0 Safeguards, Twins & BOED](/shipwright/guides/v6-safeguards/)** — RefineAct, BFT-SpecGuard, DecisionDiff, Claim DAG & chaos twins
 - **[Delivery Pipeline](/shipwright/guides/pipeline/)** — Customize stages and templates
 - **[CLI Reference](/shipwright/reference/cli/)** — Browse the CLI (127 commands)
-- **[Upgrading](/shipwright/upgrading/)** — Upgrade from an earlier version to v14.0.0
+- **[Upgrading](/shipwright/upgrading/)** — Upgrade from an earlier version to v15.0.0

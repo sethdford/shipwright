@@ -4,15 +4,16 @@ import { join } from "node:path";
 import { parseDualKernelSelfTestOutput } from "../../contexts/quality";
 import { createTestEnv } from "../../testing/test-env";
 import { BunProcessRunner } from "../process/bun-process-runner";
+import { ensureNativeCrateBinary } from "./v14-native-helper";
 
 const REPO_ROOT = join(import.meta.dir, "..", "..", "..");
 
 describe("v14.0 live proofs — Pillar 1 Rust CIC dependent-type kernel", () => {
-  test("compiled dual-kernel-rs passes 27/27 fidelity + 12/12 CIC self-test and rejects forged proofs", async () => {
+  test("compiled dual-kernel-rs passes 27/27 fidelity + 15/15 CIC self-test and rejects forged proofs", async () => {
     const env = createTestEnv();
     try {
       const runner = new BunProcessRunner();
-      const bin = join(REPO_ROOT, "native/dual-kernel-rs/target/release/dual-kernel-rs");
+      const bin = await ensureNativeCrateBinary("dual-kernel-rs");
       const full = await runner.run({ argv: [bin, "--self-test"], timeoutMs: 15_000 });
       expect(full.exitCode).toBe(0);
       const verdict = parseDualKernelSelfTestOutput(full.stdout);
@@ -123,7 +124,7 @@ describe("v14.0 live proofs — Pillar 1 Rust CIC dependent-type kernel", () => 
     } finally {
       env.cleanup();
     }
-  });
+  }, 60_000);
 
   test("live Z3 QF_BV proves all 5 guarded machine-word invariants unsat and catches all 5 unguarded wraps", async () => {
     const env = createTestEnv();
@@ -168,7 +169,7 @@ describe("v14.0 live proofs — Pillar 1 Rust CIC dependent-type kernel", () => 
       const { parseBinarySelfTestOutput, parseElf64AuditOutput } = await import(
         "../../contexts/quality"
       );
-      const bin = join(REPO_ROOT, "native/binary-verifier-rs/target/release/binary-verifier-rs");
+      const bin = await ensureNativeCrateBinary("binary-verifier-rs");
       const selfRes = await runner.run({ argv: [bin, "--self-test"], timeoutMs: 15_000 });
       expect(selfRes.exitCode).toBe(0);
       expect(parseBinarySelfTestOutput(selfRes.stdout)?.passed).toBe(true);
@@ -221,7 +222,7 @@ describe("v14.0 live proofs — Pillar 1 Rust CIC dependent-type kernel", () => 
       const { compileBpfToZ3Smt2, parseBpfDump, parseSandboxSelfTestOutput } = await import(
         "../../contexts/governance"
       );
-      const bin = join(REPO_ROOT, "native/sandbox-rs/target/release/sandbox-rs");
+      const bin = await ensureNativeCrateBinary("sandbox-rs");
       const selfRes = await runner.run({ argv: [bin, "--self-test"], timeoutMs: 15_000 });
       expect(selfRes.exitCode).toBe(0);
       const kernel = parseSandboxSelfTestOutput(selfRes.stdout);
@@ -270,9 +271,9 @@ describe("v14.0 live proofs — Pillar 1 Rust CIC dependent-type kernel", () => 
       const runner = new BunProcessRunner();
       const { parseElf64AuditOutput, parseNativeTcbOutput, verifyTcbBinaryAttestation } =
         await import("../../contexts/quality");
-      const sandboxBin = join(REPO_ROOT, "native/sandbox-rs/target/release/sandbox-rs");
-      const tcbBin = join(REPO_ROOT, "native/tcb-kernel-rs/target/release/tcb-kernel-rs");
-      const elfBin = join(REPO_ROOT, "native/binary-verifier-rs/target/release/binary-verifier-rs");
+      const sandboxBin = await ensureNativeCrateBinary("sandbox-rs");
+      const tcbBin = await ensureNativeCrateBinary("tcb-kernel-rs");
+      const elfBin = await ensureNativeCrateBinary("binary-verifier-rs");
 
       const elfRun = await runner.run({
         argv: [elfBin, "--audit", tcbBin, "--forbid-raw-syscalls"],

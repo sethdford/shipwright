@@ -11,7 +11,7 @@ Navigation hub for all Shipwright docs. Start here or jump to a section.
 | [../README.md](../README.md)                 | Project overview, quick start, features             |
 | [../STRATEGY.md](../STRATEGY.md)             | Vision, priorities, technical principles            |
 | [../CHANGELOG.md](../CHANGELOG.md)           | Version history                                     |
-| [UPGRADING.md](UPGRADING.md)                 | Upgrading guide (3.x through 14.0)                  |
+| [UPGRADING.md](UPGRADING.md)                 | Upgrading guide (3.x through 15.0)                  |
 | [../SECURITY.md](../SECURITY.md)             | Vulnerability disclosure & enforced trust boundaries|
 | [reference/legacy-guide.md](reference/legacy-guide.md) | Legacy bash command reference                       |
 
@@ -35,11 +35,12 @@ Navigation hub for all Shipwright docs. Start here or jump to a section.
 
 | Feature | Command | Decision | User guide |
 | --- | --- | --- | --- |
-| Lean 4, Rust, bit-vector and ELF64 verifiers, `seccomp-bpf` sandbox (v14) | `prove lean\|dual-kernel\|bitvec\|binary\|tcb`, `guard sandbox` | [ADR-0039](adr/0039-v14-lean4-and-machine-level-tcb.md) | [v10 to v14](https://sethdford.github.io/shipwright/guides/v10-v14-verified-autonomy/) |
-| Spec probe and repair, spec lock, gate mutation, tail-risk bounds (v13) | `spec probe\|repair`, `guard lock`, `eval mutate-gates\|probes`, `canary dro` | [ADR-0038](adr/0038-v13-ai-research-verified-autonomy.md) | [v10 to v14](https://sethdford.github.io/shipwright/guides/v10-v14-verified-autonomy/) |
-| Pre-PR assurance gate, information flow, causal analysis, offline replay (v12) | `spec vir\|challenge`, `guard ifc\|envelope`, `sre causal`, `merge-train crdt`, `route topology`, `replay effect` | [ADR-0037](adr/0037-proof-carrying-causal-singularity-v12.md) | [v10 to v14](https://sethdford.github.io/shipwright/guides/v10-v14-verified-autonomy/) |
-| Verifier audit, workflow crystallizer, skill audit (v11) | `eval audit`, `optimize crystallize`, `rules audit-skills` | [ADR-0036](adr/0036-shipwright-v11-self-compiling-verifier-audited-factory.md) | [v10 to v14](https://sethdford.github.io/shipwright/guides/v10-v14-verified-autonomy/) |
-| Tool-call monitor, rule evolution, semantic merge check (v10) | `mcp-server`, `rules evolve` | [ADR-0035](adr/0035-shipwright-v10-se3-verified-reference-monitor.md) | [v10 to v14](https://sethdford.github.io/shipwright/guides/v10-v14-verified-autonomy/) |
+| Lean-to-Rust proof bridge, CET audit, hermetic sandbox, machine receipts (v15) | `prove dual-kernel --lean4-bridge`, `prove attest`, `guard sandbox --hermetic`, `pcc verify --machine-tcb` | [ADR-0040](adr/0040-v15-closed-loop-lean4-cic-cet-hermetic-receipts.md) | [v14 and v15](https://sethdford.github.io/shipwright/guides/v14-v15-machine-verified-tcb/) |
+| Lean 4, Rust, bit-vector and ELF64 verifiers, `seccomp-bpf` sandbox (v14) | `prove lean\|dual-kernel\|bitvec\|binary\|tcb`, `guard sandbox` | [ADR-0039](adr/0039-v14-lean4-and-machine-level-tcb.md) | [v10 to v15](https://sethdford.github.io/shipwright/guides/v10-v15-verified-autonomy/) |
+| Spec probe and repair, spec lock, gate mutation, tail-risk bounds (v13) | `spec probe\|repair`, `guard lock`, `eval mutate-gates\|probes`, `canary dro` | [ADR-0038](adr/0038-v13-ai-research-verified-autonomy.md) | [v10 to v15](https://sethdford.github.io/shipwright/guides/v10-v15-verified-autonomy/) |
+| Pre-PR assurance gate, information flow, causal analysis, offline replay (v12) | `spec vir\|challenge`, `guard ifc\|envelope`, `sre causal`, `merge-train crdt`, `route topology`, `replay effect` | [ADR-0037](adr/0037-proof-carrying-causal-singularity-v12.md) | [v10 to v15](https://sethdford.github.io/shipwright/guides/v10-v15-verified-autonomy/) |
+| Verifier audit, workflow crystallizer, skill audit (v11) | `eval audit`, `optimize crystallize`, `rules audit-skills` | [ADR-0036](adr/0036-shipwright-v11-self-compiling-verifier-audited-factory.md) | [v10 to v15](https://sethdford.github.io/shipwright/guides/v10-v15-verified-autonomy/) |
+| Tool-call monitor, rule evolution, semantic merge check (v10) | `mcp-server`, `rules evolve` | [ADR-0035](adr/0035-shipwright-v10-se3-verified-reference-monitor.md) | [v10 to v15](https://sethdford.github.io/shipwright/guides/v10-v15-verified-autonomy/) |
 | Fuzzing, harness overhead, guard synthesis (v9) | `fuzz`, `harness`, `guard synthesize` | [ADR-0034](adr/0034-shipwright-v9-post-frontier-2027.md) | [v9.0 Post-Frontier](https://sethdford.github.io/shipwright/guides/v9-post-frontier/) |
 | Spec faithfulness, boundary checks, release campaigns (v8) | `spec faithfulness\|clarity\|milestones`, `boundary`, `campaign` | [ADR-0033](adr/0033-shipwright-v8-beyond-2026-frontier.md) | [v8.0 Beyond-Frontier](https://sethdford.github.io/shipwright/guides/v8-beyond-frontier/) |
 | v7.0 Zero-Human-Review & `<250`-LOC PCC Kernel | `spec`, `satisfix`, `exception`, `shadow`, `pcc`, `canary`, `demo` | [ADR-0031](adr/0031-v7-zero-human-code-review-pcc.md) | [v7.0 Zero-Human-Review](https://sethdford.github.io/shipwright/guides/v7-zero-human-review/) |

@@ -7,14 +7,14 @@ description: Frequently asked questions about Shipwright.
 
 ### What is Shipwright?
 
-Shipwright is a self-hosted software factory built in TypeScript on Bun. The current version is v14.0.0, with 127 CLI commands. It takes a GitHub issue through planning, building, testing and review with coding agents, then opens a pull request with a signed record of what was checked. It also ships verification tools you can run on their own, from Z3 proofs of specs to audits of compiled binaries. See [What v10 to v14 Added](/shipwright/guides/v10-v14-verified-autonomy/).
+Shipwright is a self-hosted software factory built in TypeScript on Bun. The current version is v15.0.0, with 127 CLI commands. It takes a GitHub issue through planning, building, testing and review with coding agents, then opens a pull request with a record of what was checked. It also ships verification tools you can run on their own, from Z3 proofs of specs to audits of compiled binaries. See [What v10 to v15 Added](/shipwright/guides/v10-v15-verified-autonomy/).
 
 ### What does Shipwright do that bare coding agents don't?
 
 Shipwright wraps coding agents in deterministic, fail-closed factory infrastructure:
 
 - **Zero-Human-Code-Review & `<250`-LOC PCC Kernel (v7.0)** — Intent-to-Formal-Spec Z3 `unsat`-core compiler, SatisFix 100% `REQ-NNN` traceability & anti-satisficing scanner, spec-first Review-by-Exception (`shipwright exception`), differential Shadow-Twin replay, `246`-LOC 8-gate PCC merge kernel, and progressive canary auto-invariant rollback
-- **Machine-level verification (v13 and v14)** — independent Rust and Lean 4 proof checking, bit-exact overflow proofs, ELF64 binary audits, and a `seccomp-bpf` sandbox. These are commands you run, not pipeline stages
+- **Machine-level verification (v13 to v15)** — independent Rust and Lean 4 proof checking, bit-exact overflow proofs, ELF64 binary audits, and a `seccomp-bpf` sandbox. These are commands you run, not pipeline stages
 - **Trust-boundary isolation** — agents never hold `GH_TOKEN` (F9) and cross into your checkout only as judged patches (ADR-0011)
 - **Formal verification & security** — live Z3 SMT proofs (`6/6` built-in theorems incl. `PCC-001`), pure TS AST bug-finding, SpecGuard anti-vacuity/Spec-Lock, and PatchGuard 10-CVE symbolic verification
 - **Runtime & governance safeguards** — RefineAct action automaton, BFT-SpecGuard asymmetric deterministic veto, DecisionDiff silent-decision auditor, JADE-1 Claim DAG, Kill-First BOED, and structural `<UNTRUSTED_DATA>` isolation
@@ -23,7 +23,7 @@ Shipwright wraps coding agents in deterministic, fail-closed factory infrastruct
 
 ### Can I prove Shipwright works locally without an API key?
 
-Yes. `shipwright demo` runs 22 live checks on your machine with no API key, including the six built-in Z3 theorems, a contradictory spec, a blocked path-traversal CVE, the merge kernel and a canary rollback. Install Z3 for the proof checks.
+Yes. `shipwright demo` runs 28 checks with no API key. With Bun and Z3 installed, 22 of them should pass anywhere. The other six test the v14 machine-level tools and also need a source checkout with Rust and Lean 4, on Linux. A missing tool shows as a failed check, and the demo then ends with "VERIFICATION FAILED".
 
 ### Is Shipwright free?
 

@@ -30,6 +30,8 @@ export interface SandboxSelfTestVerdict {
   readonly zeroExternalCrates: boolean;
   readonly seccompActive: boolean;
   readonly noNewPrivs: boolean;
+  readonly rlimitsEnforced?: boolean;
+  readonly netNamespaceIsolated?: boolean;
   readonly landlockAbi: number;
   readonly blockedAfInet: boolean;
   readonly blockedAfInet6: boolean;
@@ -182,6 +184,10 @@ export function parseSandboxSelfTestOutput(stdout: string): SandboxSelfTestVerdi
     return {
       verifier: typeof raw.verifier === "string" ? raw.verifier : "unknown",
       ...flags,
+      ...(typeof raw.rlimitsEnforced === "boolean" ? { rlimitsEnforced: raw.rlimitsEnforced } : {}),
+      ...(typeof raw.netNamespaceIsolated === "boolean"
+        ? { netNamespaceIsolated: raw.netNamespaceIsolated }
+        : {}),
       landlockAbi,
       bpfInstructions,
       passed,

@@ -3,7 +3,7 @@ title: Verification Frontier (DST, Mutation & Spec Proving)
 description: Deterministic Simulation Testing for Durability, pre-code spec verification with property synthesis, diff-scoped mutation testing, and differential behavior proving.
 ---
 
-Passing unit tests written by the same agent that wrote the implementation is a weak signal. Shipwright offers **seven independent verification layers**. For the machine-level layers added since, see [What v10 to v14 Added](/shipwright/guides/v10-v14-verified-autonomy/).
+Passing unit tests written by the same agent that wrote the implementation is a weak signal. Shipwright offers **seven independent verification layers**. For the machine-level layers added since, see [What v10 to v15 Added](/shipwright/guides/v10-v15-verified-autonomy/).
 
 ## 1. Deterministic Simulation Testing (DST) for Durability
 
@@ -64,4 +64,4 @@ See [v6.0 Runtime Safeguards](/shipwright/guides/v6-safeguards/) for CLI command
 
 Shipwright v7.0 stacks **Intent-to-Formal-Spec Z3 compilation** (`shipwright spec`), **SatisFix 100% `REQ-NNN` traceability** (`shipwright satisfix`), **Review-by-Exception** (`shipwright exception`), **Differential Shadow-Twin replay** (`shipwright shadow`), a **`< 250`-LOC zero-dependency PCC merge kernel** (`shipwright pcc`, proved bypass-free by `PCC-001`), and **Progressive Canary rollback** (`shipwright canary`).
 
-See [v7.0 Zero-Human-Review & PCC Kernel](/shipwright/guides/v7-zero-human-review/) or run `shipwright demo` to run the 22 live checks locally.
+See [v7.0 Zero-Human-Review & PCC Kernel](/shipwright/guides/v7-zero-human-review/) or run `shipwright demo` to run the live checks locally.

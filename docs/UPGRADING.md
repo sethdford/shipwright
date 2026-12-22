@@ -1,8 +1,8 @@
 # Upgrading Shipwright
 
-## 7.x to 14.0
+## 7.x to 15.0
 
-v8 to v14 add commands and one new gate. They don't remove any command that 7.0 supported in TypeScript.
+v8 to v15 add commands and one new gate. They don't remove any command that 7.0 supported in TypeScript.
 
 ### 1. Check how you installed
 
@@ -24,8 +24,11 @@ v11.1 deleted the last of the legacy command scripts, such as `scripts/sw-pipeli
 | `prove dual-kernel` | Rust, run from the root of a source checkout |
 | `prove binary`, `prove tcb`, `guard sandbox` | Rust and Linux, run from the root of a source checkout |
 | `prove lean` | Lean 4, run from the root of a source checkout |
+| `prove attest`, `prove dual-kernel --lean4-bridge` | Rust, Lean 4 and Linux, run from the root of a source checkout |
 
-Run `shipwright demo` to check your install. It runs 22 live checks and needs `z3` but no API key.
+`shipwright demo` runs 28 checks with no API key. With Bun and Z3 installed, 22 of them should pass anywhere. The other six test the v14 machine-level tools and also need a source checkout with Rust and Lean 4, on Linux. A missing tool shows as a failed check, and the demo then ends with "VERIFICATION FAILED".
+
+If you built the Rust tools in an older checkout, delete `native/*/target` after upgrading. Shipwright reuses an existing binary, so an old one makes new options such as `guard sandbox --hermetic` fail.
 
 ---
 
@@ -119,11 +122,11 @@ shipwright prove --preset all
 
 ```bash
 # Source checkout: everything, including the dashboard
-git fetch --tags && git checkout v14.0.0
+git fetch --tags && git checkout v15.0.0
 bun install && bun run dashboard:build && bun link
 
 # Or the CLI only (no dashboard bundle)
-bun add -g github:sethdford/shipwright#v14.0.0
+bun add -g github:sethdford/shipwright#v15.0.0
 
 # Verify
 shipwright --version

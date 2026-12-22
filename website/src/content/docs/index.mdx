@@ -1,17 +1,17 @@
 ---
 title: Shipwright
-description: A self-hosted software factory that takes a GitHub issue to a tested, reviewed pull request with signed evidence.
+description: A self-hosted software factory that takes a GitHub issue to a tested, reviewed pull request with evidence.
 template: splash
 hero:
   title: The Self-Verifying Autonomous Software Factory
-  tagline: "Label a GitHub issue. Shipwright plans, builds, tests and reviews the change with coding agents in isolated clones, then opens a pull request with a signed record of what was checked. Version 14.0.0, self-hosted, TypeScript on Bun."
+  tagline: "Label a GitHub issue. Shipwright plans, builds, tests and reviews the change with coding agents in isolated clones, then opens a pull request with a record of what was checked. Version 15.0.0, self-hosted, TypeScript on Bun."
   actions:
     - text: 60-Second Quick Start
       link: /shipwright/quick-start/
       icon: right-arrow
       variant: primary
-    - text: What's New in v14
-      link: /shipwright/guides/v10-v14-verified-autonomy/
+    - text: What's New in v15
+      link: /shipwright/guides/v10-v15-verified-autonomy/
       variant: secondary
     - text: View on GitHub
       link: https://github.com/sethdford/shipwright
@@ -33,7 +33,7 @@ import { Card, CardGrid, Tabs, TabItem } from "@astrojs/starlight/components";
   <div class="flow-step">
     <div class="flow-number">2</div>
     <div class="flow-label">Plan</div>
-    <div class="flow-desc">Acceptance criteria, plan and design</div>
+    <div class="flow-desc">Spec, plan and design</div>
   </div>
   <div class="flow-arrow">&rarr;</div>
   <div class="flow-step">
@@ -51,7 +51,7 @@ import { Card, CardGrid, Tabs, TabItem } from "@astrojs/starlight/components";
   <div class="flow-step">
     <div class="flow-number">5</div>
     <div class="flow-label">Prove</div>
-    <div class="flow-desc">Signed receipt and an assurance gate that can block the PR</div>
+    <div class="flow-desc">A receipt and an assurance gate that can block the PR</div>
   </div>
   <div class="flow-arrow">&rarr;</div>
   <div class="flow-step">
@@ -65,7 +65,7 @@ import { Card, CardGrid, Tabs, TabItem } from "@astrojs/starlight/components";
 
 ---
 
-## By the Numbers (v14.0.0)
+## By the Numbers (v15.0.0)
 
 <div class="stats-grid">
   <div class="stat">
@@ -77,7 +77,7 @@ import { Card, CardGrid, Tabs, TabItem } from "@astrojs/starlight/components";
     <div class="stat-label">Pipeline stages, each one optional</div>
   </div>
   <div class="stat">
-    <div class="stat-number">22</div>
+    <div class="stat-number">28</div>
     <div class="stat-label">Live demo checks, no API key needed</div>
   </div>
   <div class="stat">
@@ -96,11 +96,11 @@ import { Card, CardGrid, Tabs, TabItem } from "@astrojs/starlight/components";
 
 ---
 
-## What v14 Can Do
+## What v15 Can Do
 
 <CardGrid>
   <Card title="Machine-level verification" icon="approve-check">
-    Check proofs with independent Rust and Lean 4 kernels, prove 32- and 64-bit overflow safety, audit compiled Linux binaries, and run code in a `seccomp` sandbox. [Read guide &rarr;](/shipwright/guides/v10-v14-verified-autonomy/)
+    Check proofs with independent Rust and Lean 4 kernels, prove 32- and 64-bit overflow safety, audit compiled Linux binaries, and run code in a `seccomp` sandbox. [Read guide &rarr;](/shipwright/guides/v10-v15-verified-autonomy/)
   </Card>
   <Card title="Specs that can fail" icon="document">
     Compile requirements to Z3, find contradictions, and catch specs that are trivial or impossible before anyone builds them. [Read guide &rarr;](/shipwright/guides/v7-zero-human-review/)
@@ -112,7 +112,7 @@ import { Card, CardGrid, Tabs, TabItem } from "@astrojs/starlight/components";
     Actions, data flow and autonomy are checked before an agent acts, and risky silent decisions are escalated. [Read guide &rarr;](/shipwright/guides/v6-safeguards/)
   </Card>
   <Card title="Signed receipts" icon="rocket">
-    Receipts signed with Ed25519 or Sigstore, checked against a three-tier merge policy. [Read guide &rarr;](/shipwright/guides/trust-and-attestations/)
+    Sign receipts with Ed25519 or Sigstore, and check them against a three-tier merge policy. [Read guide &rarr;](/shipwright/guides/trust-and-attestations/)
   </Card>
   <Card title="Measured self-improvement" icon="setting">
     A changed prompt, rule or policy is kept only if it wins a paired evaluation. [Read guide &rarr;](/shipwright/guides/self-evolving-factory/)
@@ -328,7 +328,7 @@ Shipwright implements the complete **Code Factory** pattern — the control-plan
       <li>Autonomous pipeline from issue to PR</li>
       <li>Persistent memory across every run</li>
       <li>Fleet operations across all your repos</li>
-      <li>Independent review, diff audit, signed receipts</li>
+      <li>Independent review, diff audit, proof receipts</li>
       <li>Full SDLC automation with DORA metrics</li>
       <li>Self-improving intelligence that learns</li>
     </ul>
@@ -343,7 +343,7 @@ Shipwright implements the complete **Code Factory** pattern — the control-plan
 <Tabs>
   <TabItem label="From source">
     ```bash
-    git clone --branch v14.0.0 https://github.com/sethdford/shipwright.git
+    git clone --branch v15.0.0 https://github.com/sethdford/shipwright.git
     cd shipwright
     bun install && bun run dashboard:build && bun link
     ```
@@ -351,11 +351,11 @@ Shipwright implements the complete **Code Factory** pattern — the control-plan
   <TabItem label="Bun (CLI only)">
     ```bash
     # No dashboard UI in this install
-    bun add -g github:sethdford/shipwright#v14.0.0
+    bun add -g github:sethdford/shipwright#v15.0.0
     ```
   </TabItem>
 </Tabs>
 
-Install from GitHub for now. The npm package `shipwright-cli` is still 3.3.0, the Homebrew tap is older still, and the v10 to v14 releases have no download files, so the `curl` installer does not work.
+Install from GitHub for now. The npm package `shipwright-cli` is still 3.3.0 and the Homebrew tap is on 2.2.1, so neither gives you this release. The `curl` installer does not complete either.
 
 Open source under the MIT license. Requires Claude Code, tmux, and Bun 1.2.19+ (for the dashboard and TypeScript commands). See the [Quick Start](/shipwright/quick-start/) for the full prerequisites.

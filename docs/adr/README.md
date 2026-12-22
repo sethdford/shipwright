@@ -53,6 +53,7 @@ what agents are told, so do it in its own reviewed PR.
 | [0037](0037-proof-carrying-causal-singularity-v12.md) | Shipwright v12.0 Proof-Carrying, Non-Interferent, Causal Singularity: VIR-1 (Z3+Lean 4+TS+Contrapuntal), Spec Satisficing, Purpose-Compiled IFC, Assurance Envelopes, Causely SCM, AST-CRDT, Effect-Kernel Replay, Topology & Ouroboros | accepted | Frontier |
 | [0038](0038-v13-ai-research-verified-autonomy.md) | Shipwright v13.0 AI-Research v39.1.0 Verified Autonomy: Pre-Execution Honesty Spec Lock, Live Gate Mutator, Z3 `#probe` + B1–B8 Claim Gate, Rust Dual-Kernel + LRAT Verifier, De Bruijn AST + `invariant_probes`, AutoSpec-Fix CEGAR & Wasserstein-1 DRO TailCVaR | accepted | Frontier |
 | [0039](0039-v14-lean4-and-machine-level-tcb.md) | Shipwright v14.0 Lean 4 Machine-Checked TCB & Machine-Level Verification: Rust Full CIC Kernel, 25 Lean 4 TCB Theorems (`--trust=0`), `QF_BV` Bit-Vector + LRAT Prover, ELF64/x86-64 Binary Verifier, Z3-Proved `seccomp-bpf` Kernel Sandbox & Minimal Native Rust TCB | accepted | Frontier |
+| [0040](0040-v15-closed-loop-lean4-cic-cet-hermetic-receipts.md) | Shipwright v15.0 Closed-Loop Lean 4 ↔ Rust CIC Bridge, ELF64 Intel CET (`IBT`/`SHSTK`), Hermetic `rlimit`/Namespace `seccomp-bpf` Sandbox & Post-Quantum `WOTS-SHA256-w16` Signed Machine ProofReceipts | accepted | Frontier |
 
 ## How the records fit together
 
@@ -124,10 +125,11 @@ MCP server and a semantic check catches worker patches that merge cleanly but br
 A fail-closed gate before every PR checks for spec satisficing, information-flow violations and
 autonomy limits (0037).
 
-**v13 and v14: verifying the verifiers (0038, 0039).** Specs are probed for vacuity and locked
+**v13 to v15: verifying the verifiers (0038 to 0040).** Specs are probed for vacuity and locked
 before work starts, and faults are injected into live gates to prove that they fire (0038). Core
 invariants are proved in Lean 4 and checked again by small Rust programs, down to compiled binaries
-and a `seccomp-bpf` sandbox (0039). These run as commands, not as pipeline stages.
+and a `seccomp-bpf` sandbox (0039). v15 feeds compiled Lean proofs to the Rust checker and binds the
+results into one receipt (0040). These run as commands, not as pipeline stages.
 
 ## Format
 

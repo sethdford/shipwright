@@ -7,6 +7,20 @@ Versioning follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ---
 
+## [15.0.0] — 2026-12-21
+
+Shipwright **15.0.0** closes the full end-to-end verification loop from **real Lean 4.37.1 (`--trust=0`) compiled kernel ASTs → independent zero-crate Rust CIC verification → hardware Intel CET & hermetic Linux `rlimit`/namespace `seccomp-bpf` enforcement → 67-chain post-quantum `WOTS-SHA256-w16` signed Machine ProofReceipts (`ADR-0040`)**:
+
+### Closed-Loop v15.0 Machine-Verified Autonomy Pillars (`ADR-0040`)
+- **CI & Release Supply-Chain Hardening** ([#9137](https://github.com/sethdford/shipwright/pull/9137)): `.github/workflows/ts-check.yml` and `.github/workflows/release.yml` install Lean 4.37.1 (tarball, zero `curl | sh`) and compile, ELF64-audit (`--forbid-raw-syscalls` on `tcb-kernel-rs`), checksum, and attach all four zero-crate Rust TCB binaries (`dual-kernel-rs`, `binary-verifier-rs`, `sandbox-rs`, `tcb-kernel-rs`).
+- **Live Runtime Enforcement & 28-Stage Showcase** ([#9138](https://github.com/sethdford/shipwright/pull/9138)): first-class `SHIPWRIGHT_SANDBOX_BACKEND=seccomp` wrapping live agent execution inside `sandbox-rs --exec -- env -i ...` with live `--self-test` preflight; `shipwright pcc verify --machine-tcb` adding the 9th gate (`G9_MACHINE_TCB`, keeping `pcc-kernel.ts` strictly `< 250` LOC); and upgraded **28-stage** zero-API-key `shipwright demo`.
+- **Pillar 1 — Closed-Loop Lean 4.37.1 → `ExportCic.lean` → Zero-Crate Rust CIC Bridge** ([#9140](https://github.com/sethdford/shipwright/pull/9140)): compiles `lean/ShipwrightKernel/CicExportable.lean` (`9` decls / `8` constructive TCB theorems + universe-polymorphic `#DEF`) under real `lean --trust=0`, exports its compiled `Lean.Environment` AST via `lean/ShipwrightKernel/ExportCic.lean` (`lean4export` v3.0), and independently re-typechecks every declaration in `native/dual-kernel-rs --cic-check` (`shipwright prove dual-kernel --lean4-bridge`).
+- **Pillar 2 — ELF64 Hardware Intel CET (`IBT`/`SHSTK`) & Hermetic Linux `rlimit`/Namespace `seccomp-bpf` Sandbox** ([#9141](https://github.com/sethdford/shipwright/pull/9141)): `native/binary-verifier-rs` parses ELF64 `PT_GNU_PROPERTY` (`GNU_PROPERTY_X86_FEATURE_1_AND`) for hardware Intel CET `IBT`/`SHSTK`, counts `endbr64` landing pads & ROP gadget density, and enforces `--require-cet`; `native/sandbox-rs --hermetic` (`shipwright guard sandbox --hermetic`) enforces POSIX `setrlimit` (`RLIMIT_CORE=0`, `NOFILE<=1024`, `FSIZE<=256MiB`) and unprivileged `unshare(CLONE_NEWUSER|CLONE_NEWNET)` prior to `seccomp-bpf`.
+- **Pillar 3 — Post-Quantum `WOTS-SHA256-w16` 67-Chain Signed Machine ProofReceipts & `/api/frontier/v15`** ([#9142](https://github.com/sethdford/shipwright/pull/9142)): pure F1 `machine-receipt.ts` + `shipwright prove attest [--out <file>] [--verify <file>] [--json]` cryptographically bind all live v15 machine-level claims into an offline-verifiable, tamper-evident 67-chain `WOTS-SHA256-w16` receipt surfaced at `GET /api/frontier/v15`.
+- **Dashboard Studio UI, README & Starlight Website Refresh**: added live `v13.0–v15.0` Control Plane Studio cards (`dashboard/src/views/frontier-v15.ts`), refreshed `README.md`, `website/src/content/docs/index.mdx`, `llms.txt`, and published the `v14 & v15 Machine-Verified TCB` Starlight guide (`ADR-0040`).
+
+---
+
 ## [14.0.0] — 2026-12-21
 
 Shipwright **14.0.0** drops formal verification all the way from **machine-checked Lean 4 dependent-type proofs** down to **compiled ELF64 / x86-64 machine code, Linux kernel `seccomp-bpf` bytecode, and a zero-JS-runtime native Rust TCB (`ADR-0039`)**:

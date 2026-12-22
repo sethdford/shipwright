@@ -24,21 +24,21 @@ intake gate ─► router ─► … plan (+ repo model) … ─► build (+ gov
 | Stage                 | What Happens                                                                                                                                                                                                   |
 | --------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | **intake**            | Fetch issue metadata from GitHub, or parse the goal description. Issue text is sanitized, and clear injection attempts stop here. If the branch cannot be checked out, intake fails (`intake.checkout_failed`) |
-| **spec_generation**   | Turn the issue or goal into acceptance criteria and edge cases                                                                                                                                                 |
+| **spec_generation**   | Save the goal and issue text as the spec that later stages read |
 | **plan**              | Claude generates an implementation plan, with a repository-model brief of the likely files                                                                                                                     |
 | **design**            | Design interfaces, data models, and API contracts                                                                                                                                                              |
-| **build**             | Runs `shipwright loop` in a disposable clone and applies its work as a judged patch, or runs up to 3 candidates and keeps the best                                                                                   |
+| **build**             | Runs `shipwright loop` in a disposable clone and applies its work as a judged patch, or runs up to 3 attempts and keeps the first that passes                                                                                   |
 | **test**              | Run the full test suite                                                                                                                                               |
 | **review**            | An independent reviewer checks the changes against each governance document that applies, with an optional security pass. No clear verdict fails the stage                                                                                                                                     |
-| **spec_verification** | Check the implementation against the acceptance criteria                                                                                                                                                       |
+| **spec_verification** | Check that a spec exists or that tests passed. It does not compare the code with the spec |
 | **compound_quality**  | Diff-integrity audit, merge-risk score, and an optional factory evaluation gate                                                                                                                                              |
 | **audit**             | Additional checks such as secret scanning, file permissions, and coverage delta                                                                                                                                |
-| **pr**                | Prove the app runs (when it can be started), write the signed receipt, apply the v12 assurance gate, then open a GitHub PR with labels and reviewers                                                                         |
+| **pr**                | Prove the app runs (when it can be started), write the receipt, apply the v12 assurance gate, then open a GitHub PR with labels and reviewers                                                                         |
 | **steward**           | Watch the PR, fix failing CI checks, and answer review comments (see [PR steward](https://github.com/sethdford/shipwright/blob/main/docs/adr/0017-pr-steward.md)) |
 | **merge**             | Squash-merge the PR, with an optional CI wait                                                                                                                                                                  |
 | **deploy**            | Deploy to staging or production (if configured)                                                                                                                                                                |
 | **validate**          | Post-deploy smoke tests and health URL checks                                                                                                                                                                  |
-| **monitor**           | Watch for errors post-deploy, with auto-rollback where configured                                                                                                                                              |
+| **monitor**           | Check canary telemetry when you provide it. With no telemetry file, v15.0.0 reports a healthy rollout without measuring one |
 
 ## Quick Start
 
@@ -110,7 +110,7 @@ These run in every template. Details: [How a Change Earns Its PR](/shipwright/gu
 | **Governance brief** | build prompt | Accepted ADRs, policies and up to 5 active lessons, from the base commit | `SHIPWRIGHT_GOVERNANCE` (on) |
 | **Repository model** | plan and build | A brief of likely files, plus the `repomodel` MCP tools | `SHIPWRIGHT_REPO_MODEL` (on) |
 | **Patch handoff** | build | The loop runs in a disposable clone; its work is judged and applied as a patch | always on |
-| **Candidates** | build | Up to 3 attempts, set by the router and team plan; the best one is kept | `--agents` |
+| **Candidates** | build | Up to 3 attempts, one after another, set by the router and team plan; the first that passes is kept | `--agents` |
 | **Review checklist** | review | Each document whose `applies_to` matches a changed path | `SHIPWRIGHT_GOVERNANCE` (on) |
 | **Merge verifier** | compound_quality, audit | Hard stops and a calibrated merge prediction | `SHIPWRIGHT_VERIFY` (`advisory`) |
 | **Assurance gate** | pr | Spec satisficing, autonomy envelope and information-flow checks. `--skip-gates` does not bypass it | always on |
@@ -176,4 +176,4 @@ shipwright pipeline abort
 
 Pipeline progress is tracked in `.claude/pipeline-state.md` and artifacts are stored in `.claude/pipeline-artifacts/`. This allows pipelines to be resumed after interruption.
 
-The artifacts include the plan, the review, the test log, the signed proof receipt and `pr-url.txt`.
+The artifacts include the plan, the review, the test log, the proof receipt and `pr-url.txt`.

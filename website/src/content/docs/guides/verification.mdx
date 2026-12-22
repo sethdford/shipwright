@@ -5,11 +5,11 @@ description: Spec-first acceptance tests, tournament builds and the merge verifi
 
 import { Aside, Steps } from "@astrojs/starlight/components";
 
-<Aside type="caution" title="What the pipeline does with this in v14.0.0">
+<Aside type="caution" title="What the pipeline does with this in v15.0.0">
 This guide describes the design. Since the pipeline moved to TypeScript in v7.0:
 
 - It does not write, lock or run acceptance tests. `shipwright acceptance` works on its own.
-- `PIPELINE_ATTEMPTS` is not read. The router and team plan choose up to 3 candidates. The cross-test
+- `PIPELINE_ATTEMPTS` is not read. The router and team plan choose up to 3 attempts, and the first that passes is kept. The cross-test
   tournament runs through `shipwright tournament`.
 - The merge verifier runs in `compound_quality` and `audit`, and reads `SHIPWRIGHT_VERIFY`, not
   `SHIPWRIGHT_VERIFIER`.

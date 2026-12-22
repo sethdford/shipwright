@@ -68,10 +68,11 @@ function runtimeBinFor(cfg: SandboxConfig): string {
   if (cfg.runtimeBin) return cfg.runtimeBin;
   if (cfg.backend === "gvisor" || cfg.backend === "kata") return "docker";
   if (cfg.backend === "firecracker") return "firecracker-run";
+  if (cfg.backend === "seccomp") return "native/sandbox-rs/target/release/sandbox-rs";
   return cfg.backend;
 }
 
-/** Preflight check verifying the container/bwrap/MicroVM runtime and pre-warmed image are ready. */
+/** Preflight check verifying the container/bwrap/MicroVM/seccomp-bpf runtime is ready. */
 export async function probeSandboxRuntime(
   cfg: SandboxConfig,
   runner: ProcessRunner,
@@ -79,6 +80,15 @@ export async function probeSandboxRuntime(
   const valid = validateSandboxConfig(cfg);
   if (!valid.ok) return valid;
   const bin = runtimeBinFor(cfg);
+  if (cfg.backend === "seccomp") {
+    const selfTest = await runner.run({ argv: [bin, "--self-test"], timeoutMs: 10_000 });
+    if (selfTest.exitCode !== 0 || !selfTest.stdout.includes('"PASS":true')) {
+      return err(
+        `seccomp-bpf sandbox "${bin}" self-test failed: ${selfTest.stderr.trim() || `exit ${selfTest.exitCode}`}`,
+      );
+    }
+    return ok({ backend: "seccomp", runtimeVersion: "sandbox-rs-seccomp-bpf", imageReady: true });
+  }
   const ver = await runner.run({ argv: [bin, "--version"], timeoutMs: 5_000 });
   if (ver.exitCode !== 0) {
     return err(

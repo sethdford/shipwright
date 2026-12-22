@@ -12,17 +12,14 @@ import {
 } from "../../contexts/quality";
 import { createTestEnv } from "../../testing/test-env";
 import { BunProcessRunner } from "../process/bun-process-runner";
-
-const REPO_ROOT = join(import.meta.dir, "..", "..", "..");
-const DUAL_BIN = join(REPO_ROOT, "native/dual-kernel-rs/target/release/dual-kernel-rs");
-const ELF_BIN = join(REPO_ROOT, "native/binary-verifier-rs/target/release/binary-verifier-rs");
-const SANDBOX_BIN = join(REPO_ROOT, "native/sandbox-rs/target/release/sandbox-rs");
+import { ensureNativeCrateBinary } from "./v14-native-helper";
 
 describe("v14.0 hostile red-team regressions (all 17 findings)", () => {
   test("#1-#4: dual-kernel-rs blocks self-ref #THM, #IND backdoor, forged propext, and duplicate decls", async () => {
     const env = createTestEnv();
     try {
       const runner = new BunProcessRunner();
+      const dualBin = await ensureNativeCrateBinary("dual-kernel-rs");
       const attacks = [
         {
           name: "self_ref_thm",
@@ -48,7 +45,7 @@ describe("v14.0 hostile red-team regressions (all 17 findings)", () => {
       for (const atk of attacks) {
         const p = join(env.root, `${atk.name}.export`);
         writeFileSync(p, atk.body);
-        const res = await runner.run({ argv: [DUAL_BIN, "--cic-check", p], timeoutMs: 10_000 });
+        const res = await runner.run({ argv: [dualBin, "--cic-check", p], timeoutMs: 10_000 });
         expect(res.exitCode).toBe(1);
         expect(res.stdout).toContain('"PASS":false');
       }
@@ -108,7 +105,8 @@ describe("v14.0 hostile red-team regressions (all 17 findings)", () => {
     const env = createTestEnv();
     try {
       const runner = new BunProcessRunner();
-      const res = await runner.run({ argv: [ELF_BIN, "--self-test"], timeoutMs: 15_000 });
+      const elfBin = await ensureNativeCrateBinary("binary-verifier-rs");
+      const res = await runner.run({ argv: [elfBin, "--self-test"], timeoutMs: 15_000 });
       expect(res.exitCode).toBe(0);
       const parsed = JSON.parse(res.stdout.trim()) as { total: number; tp: number; PASS: boolean };
       expect(parsed.PASS).toBe(true);
@@ -127,7 +125,7 @@ describe("v14.0 hostile red-team regressions (all 17 findings)", () => {
       hdr.writeUInt16LE(56, 54);
       hdr.writeUInt16LE(1, 56);
       writeFileSync(bogus, hdr);
-      const bad = await runner.run({ argv: [ELF_BIN, "--audit", bogus], timeoutMs: 10_000 });
+      const bad = await runner.run({ argv: [elfBin, "--audit", bogus], timeoutMs: 10_000 });
       expect(bad.exitCode).toBe(1);
     } finally {
       env.cleanup();
@@ -138,7 +136,8 @@ describe("v14.0 hostile red-team regressions (all 17 findings)", () => {
     const env = createTestEnv();
     try {
       const runner = new BunProcessRunner();
-      const dumpRes = await runner.run({ argv: [SANDBOX_BIN, "--dump-bpf"], timeoutMs: 10_000 });
+      const sandboxBin = await ensureNativeCrateBinary("sandbox-rs");
+      const dumpRes = await runner.run({ argv: [sandboxBin, "--dump-bpf"], timeoutMs: 10_000 });
       expect(dumpRes.exitCode).toBe(0);
       const dump = parseBpfDump(dumpRes.stdout);
       expect(dump).not.toBeNull();

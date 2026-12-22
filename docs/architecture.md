@@ -1,6 +1,6 @@
 # Architecture
 
-Shipwright v14.0 is a modular monolith in strict TypeScript on Bun (`src/`), organized into
+Shipwright v15.0 is a modular monolith in strict TypeScript on Bun (`src/`), organized into
 **11 Clean Architecture / DDD bounded contexts**. Every CLI command is TypeScript; `scripts/` keeps
 the `sw` launcher and the bash helpers that have not been retired. An algebraic effect kernel
 (`src/shared/kernel/effect-kernel.ts`) types what each effect may do and makes traces replayable.
@@ -28,7 +28,7 @@ Eleven bounded contexts. The authoritative command → context mapping is
 | governance    | Spec-first Review-by-Exception policy (`exception`, ADR-0031), ADRs, approved lessons & promotion loop (ADR-0010), RefineAct action guard, BFT-SpecGuard arbiter, and Architectural Immune System                   |
 | intelligence  | Cost, adaptive compute router (default: `apply`, ADR-0014), multi-model ROI router with hard reviewer decorrelation, structural `<UNTRUSTED_DATA>` turn isolation, Dim-Factory escalation, and repository world model |
 | integrations  | GitHub (fenced `GhGithubWriter`, F10), tracker intake, CI, webhooks, deploy, PR lifecycle, native MCP JSON-RPC 2.0 server, and bidirectional A2A v1.0 SSE                                                           |
-| observability | Status, DORA, vitals, logs, traces, OTLP holdout compiler, per-model ROI attribution, and Control Plane Studio dashboard (`/api/frontier/v6` to `/v9` and `/v12` to `/v14`)                                                                       |
+| observability | Status, DORA, vitals, logs, traces, OTLP holdout compiler, per-model ROI attribution, and Control Plane Studio dashboard (`/api/frontier/v6` to `/v9` and `/v12` to `/v15`)                                                                       |
 | teams         | tmux sessions (a viewer only), team templates, agent recruiting, reaper                                                                                                                                             |
 | platform      | 22-stage zero-setup live `demo`, doctor, setup, init, prep, upgrade, release, auth, A2A agent card, and cached run environments (`shipwright env`, ADR-0020)                                                        |
 
@@ -257,6 +257,7 @@ sealed sandbox. Tooling: [`tools/port/`](../tools/port).
 - [0037 Shipwright v12.0 Proof-Carrying, Non-Interferent, Causal Singularity: VIR-1 (Z3+Lean 4+TS+Contrapuntal), Spec Satisficing, Purpose-Compiled IFC, Assurance Envelopes, Causely SCM, AST-CRDT, Effect-Kernel Replay, Topology & Ouroboros](adr/0037-proof-carrying-causal-singularity-v12.md)
 - [0038 Shipwright v13.0 AI-Research v39.1.0 Verified Autonomy: Pre-Execution Honesty Spec Lock, Live Gate Mutator, Z3 #probe + B1–B8 Claim Gate, Rust Dual-Kernel + LRAT Verifier, De Bruijn AST + invariant_probes, AutoSpec-Fix CEGAR & Wasserstein-1 DRO TailCVaR](adr/0038-v13-ai-research-verified-autonomy.md)
 - [0039 Shipwright v14.0 Lean 4 Machine-Checked TCB & Machine-Level Verification: Rust Full CIC Kernel, 25 Lean 4 TCB Theorems (--trust=0), QF_BV + LRAT Prover, ELF64/x86-64 Verifier, Z3-Proved seccomp-bpf Kernel Sandbox & Minimal Native Rust TCB](adr/0039-v14-lean4-and-machine-level-tcb.md)
+- [0040 Shipwright v15.0 Closed-Loop Lean 4 ↔ Rust CIC Bridge, ELF64 Intel CET (IBT/SHSTK), Hermetic rlimit/Namespace seccomp-bpf Sandbox & Post-Quantum WOTS-SHA256-w16 Signed Machine ProofReceipts](adr/0040-v15-closed-loop-lean4-cic-cet-hermetic-receipts.md)
 
 Generated reference: [`docs/reference/cli.md`](reference/cli.md) and
 [`docs/reference/dependency-graph.md`](reference/dependency-graph.md) (`bun run docs:gen`).

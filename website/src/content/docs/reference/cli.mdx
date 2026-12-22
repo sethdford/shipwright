@@ -787,13 +787,13 @@ All read from the base commit with `--ref`; nothing here writes a lesson file or
 
 ---
 
-## Verification, Autonomy and Interop Commands (v5 to v14)
+## Verification, Autonomy and Interop Commands (v5 to v15)
 
 All **127 CLI commands** are written in TypeScript (`src/cli/commands/`). For the complete auto-generated flag matrix across all 11 bounded contexts, see [docs/reference/cli.md](https://github.com/sethdford/shipwright/blob/main/docs/reference/cli.md).
 
 | Command | Summary | Guide |
 | --- | --- | --- |
-| `shipwright demo [--json]` | 22 live checks with no API key, covering v5 to v9 features (Z3 theorems, PatchGuard, RefineAct, PCC kernel, canary, fuzzing and more) | [v7.0 Zero-Human-Review](/shipwright/guides/v7-zero-human-review/) |
+| `shipwright demo [--json]` | 28 checks with no API key. 22 cover v5 to v9 and need Z3; six cover v14 and also need Rust, Lean 4 and Linux | [v7.0 Zero-Human-Review](/shipwright/guides/v7-zero-human-review/) |
 | `shipwright spec compile \| check --file <spec.md> [--out <spec.json>] [--json]` | Compiles Markdown specs into atomic `REQ-NNN` invariants and proves satisfiability or minimal contradicting `REQ-NNN` cores via live Z3 | [v7.0 Zero-Human-Review](/shipwright/guides/v7-zero-human-review/) |
 | `shipwright satisfix verify --spec <spec.json> --evidence <ev.json> [--diff <patch>]` | Enforces 100% `REQ-NNN` requirement-to-proof binding and scans diffs for satisficing shortcuts | [v7.0 Zero-Human-Review](/shipwright/guides/v7-zero-human-review/) |
 | `shipwright exception check [--base REF \| --files a,b] [--json]` | Classifies diffs for `zero_human_review` vs. `human_exception_required` (specs, verification kernel, irreversible boundaries) | [v7.0 Zero-Human-Review](/shipwright/guides/v7-zero-human-review/) |
@@ -801,13 +801,13 @@ All **127 CLI commands** are written in TypeScript (`src/cli/commands/`). For th
 | `shipwright pcc init \| verify --bundle <bundle.json> [--json]` | `< 250`-LOC zero-dependency Proof-Carrying Change merge kernel verifying all 8 proof gates (`ALLOW_ZERO_HUMAN_MERGE`) | [v7.0 Zero-Human-Review](/shipwright/guides/v7-zero-human-review/) |
 | `shipwright canary evaluate --stage <1\|10\|50\|100> --error-pct <n> --p99-ms <n>` | Progressive canary rollout controller with automatic SLO breach rollback and permanent `@smt-invariant` compilation | [v7.0 Zero-Human-Review](/shipwright/guides/v7-zero-human-review/) |
 | `shipwright prove [--preset all \| --synthesize F \| --spec-lock A B \| --cve F \| --polyglot F] [--backend auto\|z3\|rattle]` | Live Z3 theorem prover (6 built-in theorems), spec synthesis with anti-vacuity lock, PatchGuard 10-CVE scanner, and optional Rattle/AnTT backend | [Formal Verification](/shipwright/guides/formal-verification/) |
-| `shipwright prove lean \| dual-kernel \| bitvec \| binary \| tcb` | Lean 4 proofs, Rust proof checking, 32- and 64-bit arithmetic proofs, ELF64 audits, and the native core checks | [v10 to v14](/shipwright/guides/v10-v14-verified-autonomy/) |
-| `shipwright spec vir \| challenge \| probe \| repair` | Lower one spec to several logics, catch spec gaming, find vacuous specs, and suggest repairs | [v10 to v14](/shipwright/guides/v10-v14-verified-autonomy/) |
-| `shipwright eval audit \| mutate-gates \| probes` | Audit test suites for weak checks, inject faults into the live gates, and run AST probes | [v10 to v14](/shipwright/guides/v10-v14-verified-autonomy/) |
-| `shipwright rules evolve \| audit-skills` | Evolve coding rules behind an eval ratchet, and find skills that reference missing files or commands | [v10 to v14](/shipwright/guides/v10-v14-verified-autonomy/) |
-| `shipwright canary dro` / `shipwright route topology` / `shipwright replay effect` / `shipwright optimize crystallize` | Worst-case risk bounds, collaboration topology, offline trace replay, and compiled playbooks | [v10 to v14](/shipwright/guides/v10-v14-verified-autonomy/) |
+| `shipwright prove lean \| dual-kernel \| bitvec \| binary \| tcb \| attest` | Lean 4 proofs, Rust proof checking, 32- and 64-bit arithmetic proofs, ELF64 audits, and the native core checks | [v10 to v15](/shipwright/guides/v10-v15-verified-autonomy/) |
+| `shipwright spec vir \| challenge \| probe \| repair` | Lower one spec to several logics, catch spec gaming, find vacuous specs, and suggest repairs | [v10 to v15](/shipwright/guides/v10-v15-verified-autonomy/) |
+| `shipwright eval audit \| mutate-gates \| probes` | Audit test suites for weak checks, inject faults into the live gates, and run AST probes | [v10 to v15](/shipwright/guides/v10-v15-verified-autonomy/) |
+| `shipwright rules evolve \| audit-skills` | Evolve coding rules behind an eval ratchet, and find skills that reference missing files or commands | [v10 to v15](/shipwright/guides/v10-v15-verified-autonomy/) |
+| `shipwright canary dro` / `shipwright route topology` / `shipwright replay effect` / `shipwright optimize crystallize` | Worst-case risk bounds, collaboration topology, offline trace replay, and compiled playbooks | [v10 to v15](/shipwright/guides/v10-v15-verified-autonomy/) |
 | `shipwright guard check \| simulate \| bft \| synthesize` | Action checks before a tool runs, BFT-SpecGuard vetoes, and Z3-proved runtime guards | [v6.0 Runtime Safeguards](/shipwright/guides/v6-safeguards/) |
-| `shipwright guard ifc \| envelope \| lock \| sandbox` | Information-flow policy, autonomy limits, pre-execution spec lock, and the Linux `seccomp-bpf` sandbox | [v10 to v14](/shipwright/guides/v10-v14-verified-autonomy/) |
+| `shipwright guard ifc \| envelope \| lock \| sandbox` | Information-flow policy, autonomy limits, pre-execution spec lock, and the Linux `seccomp-bpf` sandbox | [v10 to v15](/shipwright/guides/v10-v15-verified-autonomy/) |
 | `shipwright twin plan \| verify \| chaos` | Ephemeral loopback HTTP production twins with traffic replay and fault injection | [v6.0 Runtime Safeguards](/shipwright/guides/v6-safeguards/) |
 | `shipwright escalate assess \| brief` | Risk-scored autonomy tier and a 30-second human decision brief | [v6.0 Runtime Safeguards](/shipwright/guides/v6-safeguards/) |
 | `shipwright self-play run \| curriculum` | Grounded 4-agent SAGE self-play (Challenger, Planner, Solver, Critic) and curriculum drift guard | [Self-Evolving Factory](/shipwright/guides/self-evolving-factory/) |
@@ -827,6 +827,6 @@ All **127 CLI commands** are written in TypeScript (`src/cli/commands/`). For th
 | `shipwright agent-card [--url ORIGIN]` | Emits the Linux Foundation A2A `1.0.0` Agent Card with `rpcEndpoint` and capabilities | [A2A v1.0 & Model ROI](/shipwright/guides/a2a-protocol/) |
 | `shipwright model-route [--stage S] [--builder-family F] [--json]` | Multi-provider ROI stage router (Anthropic, OpenAI, Google Gemini, local vLLM/Ollama) and decorrelated cross-family reviewer selector | [A2A v1.0 & Model ROI](/shipwright/guides/a2a-protocol/) |
 | `shipwright capabilities [--domain <ctx>] [--mcp] [--json]` | Machine-readable 11-context DDD capability catalog (66 normalized `<domain> <verb>` entries & side-effect classes) | [A2A v1.0 & Model ROI](/shipwright/guides/a2a-protocol/) |
-| `shipwright mcp-server [--describe]` | Native JSON-RPC 2.0 MCP server (`2025-03-26`, v14.0.0) exposing **21 single-purpose DDD tools** bound 1-to-1 to `shipwright capabilities` | [A2A v1.0 & Model ROI](/shipwright/guides/a2a-protocol/) |
+| `shipwright mcp-server [--describe]` | Native JSON-RPC 2.0 MCP server (`2025-03-26`, v15.0.0) exposing **21 single-purpose DDD tools** bound 1-to-1 to `shipwright capabilities` | [A2A v1.0 & Model ROI](/shipwright/guides/a2a-protocol/) |
 | `shipwright gates check \| status` / `shipwright breaker status` | Fail-closed autonomy safety gates and failure-window circuit breaker (ADR-0007) | [Trust Boundary](/shipwright/guides/trust-boundary/) |
 | `shipwright steward` / `shipwright proof` / `shipwright env` | PR CI steward, run-the-app proof engine (ADR-0019), and isolated environment manager | [Proof Engine](/shipwright/guides/proof/) |

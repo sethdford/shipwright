@@ -14,7 +14,7 @@ const VERSION = (
   JSON.parse(readFileSync(join(REPO_ROOT, "package.json"), "utf8")) as { version: string }
 ).version;
 const CLI_REFERENCE = join(REPO_ROOT, "docs", "reference", "cli.md");
-const FRONTIER_GROUP = "Verified Autonomy (v5 to v14)";
+const FRONTIER_GROUP = "Verified Autonomy (v5 to v15)";
 
 /** Commands in the generated CLI reference, so the count cannot drift from the registry. */
 function commandCount(): number {
@@ -75,7 +75,8 @@ function renderIndex(entries: readonly DocEntry[]): string {
     "Getting Started & Overview": [],
   };
   const frontierSlugs = new Set([
-    "guides/v10-v14-verified-autonomy",
+    "guides/v10-v15-verified-autonomy",
+    "guides/v14-v15-machine-verified-tcb",
     "guides/v9-post-frontier",
     "guides/v8-beyond-frontier",
     "guides/v7-zero-human-review",
@@ -96,7 +97,7 @@ function renderIndex(entries: readonly DocEntry[]): string {
   const lines = [
     `# Shipwright v${VERSION}: self-hosted autonomous software factory`,
     "",
-    `> Shipwright takes a GitHub issue to a tested, reviewed pull request with a signed record of what was checked. TypeScript on Bun, ${commandCount()} CLI commands. It also ships standalone verification commands: Z3 proofs of specs and safety rules, CVE checks, independent Rust and Lean 4 proof checking, compiled-binary audits, and a seccomp sandbox. It speaks MCP and A2A v1.0.`,
+    `> Shipwright takes a GitHub issue to a tested, reviewed pull request with a record of what was checked. TypeScript on Bun, ${commandCount()} CLI commands. It also ships standalone verification commands: Z3 proofs of specs and safety rules, CVE checks, independent Rust and Lean 4 proof checking, compiled-binary audits, and a seccomp sandbox. It speaks MCP and A2A v1.0.`,
     "",
     `- Full documentation corpus: ${SITE_BASE}/llms-full.txt`,
     `- A2A v1.0 Agent Card: /.well-known/agent.json (JSON-RPC endpoint: POST /a2a)`,

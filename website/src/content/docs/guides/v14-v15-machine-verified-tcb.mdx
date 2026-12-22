@@ -1,0 +1,72 @@
+---
+title: "v14 & v15 Machine-Verified TCB"
+description: "Closed-loop Lean 4.37.1 to zero-crate Rust CIC verification, ELF64 Intel CET (IBT/SHSTK), hermetic Linux rlimit/namespace seccomp-bpf sandboxing, native Rust TCB, and 67-chain WOTS-SHA256-w16 Machine ProofReceipts."
+---
+
+import { Aside } from "@astrojs/starlight/components";
+
+Shipwright **v14.0 (`ADR-0039`)** and **v15.0 (`ADR-0040`)** drop formal verification all the way from **machine-checked Lean 4.37.1 dependent-type proofs** down to **compiled ELF64 / x86-64 Intel CET binaries, Linux kernel `seccomp-bpf` bytecode, a zero-JS native Rust TCB, and post-quantum `WOTS-SHA256-w16` signed Machine ProofReceipts** — building on **v13.0 (`ADR-0038`)** AI-Research verified autonomy.
+
+<Aside type="caution" title="Before you rely on this">
+- These are commands you run yourself. The pipeline does not run them on your change.
+- Run them from the root of a source checkout, with Rust, Lean 4 and Z3, on Linux. If one is missing, the check fails.
+- The Lean theorems are about models of the core rules. Nothing yet links them to the TypeScript that runs.
+- `prove attest --verify` shows that a receipt was not altered. It does not show who made it, because the public key travels inside the receipt.
+- With Rust 1.97, `prove tcb` can fail its binary audit, and `prove attest` and `shipwright demo` then fail too.
+</Aside>
+
+## Closed-Loop Architecture (v13.0 – v15.0)
+
+| Layer | ADR / Release | Command / Surface | What It Proves & Enforces |
+| --- | --- | --- | --- |
+| **Lean 4.37.1 → Rust CIC Bridge** | `ADR-0040` (v15) | `shipwright prove dual-kernel --lean4-bridge` | Compiles `lean/ShipwrightKernel/CicExportable.lean` under real `lean --trust=0`, exports its compiled `Lean.Environment` AST via `ExportCic.lean` (`lean4export` v3.0), and independently re-typechecks all 9 decls / 8 theorems in zero-crate `native/dual-kernel-rs --cic-check`. |
+| **Lean 4 Machine-Checked TCB** | `ADR-0039` (v14) | `shipwright prove lean` | Proves `25/25` zero-`sorry`, zero-custom-axiom theorems across `FenceToken`, `IfcLattice`, `DroTailCvar`, and `LratSoundness` under `lean --trust=0` with `#eval`/`unsafe`/`extern` input guards. |
+| **Bit-Exact `QF_BV` & 28-Step LRAT** | `ADR-0039` (v14) | `shipwright prove bitvec` | Live Z3 `QF_BV` proofs for `u32`/`i32`/`u64` overflow, underflow, truncation, and shift-width UB paired with an independently checked 27-bit (56-clause, 28-step) bit-blasted RUP LRAT certificate. |
+| **ELF64 & Hardware Intel CET** | `ADR-0039`/`0040` | `shipwright prove binary --require-cet` | Program-Header-authoritative ELF64 parser (`native/binary-verifier-rs`) enforcing PIE, Full RELRO, NX stack, strict W^X, zero `RPATH`/`RUNPATH`, 19 forbidden imports, trap opcode scan, hardware Intel CET (`PT_GNU_PROPERTY` `IBT`/`SHSTK`, `endbr64` count, ROP density), and deterministic SHA-256 Merkle root. |
+| **Hermetic `seccomp-bpf` Sandbox** | `ADR-0039`/`0040` | `shipwright guard sandbox --hermetic` · `SHIPWRIGHT_SANDBOX_BACKEND=seccomp` | Applies POSIX `setrlimit` (`RLIMIT_CORE=0`, `NOFILE<=1024`, `FSIZE<=256MiB`) + unprivileged `unshare(CLONE_NEWUSER\|CLONE_NEWNET)` before locking `PR_SET_NO_NEW_PRIVS` + 46-instruction `seccomp-bpf` proved leak-free across 2^96 inputs by Z3 `QF_BV`. |
+| **Zero-JS Native Rust TCB (`G9_MACHINE_TCB`)** | `ADR-0039`/`0040` | `shipwright prove tcb` · `shipwright pcc verify --machine-tcb` | Mirrors all 4 Lean 4 modules outside Bun/JS (`12/12`), pre-exec ELF64 audited (`--forbid-raw-syscalls`), executed strictly inside `sandbox-rs`, cross-attested bit-for-bit, and wired into the `<250`-LOC PCC kernel as Gate 9. |
+| **Signed `WOTS-SHA256-w16` Machine ProofReceipts** | `ADR-0040` (v15) | `shipwright prove attest [--out <file>] [--verify <file>]` | Executes all live v15 engines and binds commit SHA, Lean 4 theorem count, Lean 4 → Rust CIC export SHA-256, `QF_BV` + LRAT, ELF64 Merkle root, hermetic `rlimit` + `seccomp-bpf`, and native TCB SHA-256 into an offline-verifiable 67-chain post-quantum receipt. |
+| **v13.0 AI-Research Verified Autonomy** | `ADR-0038` (v13) | `shipwright guard lock` · `shipwright eval mutate-gates` · `shipwright spec probe` · `shipwright canary dro` | Pre-execution Honesty Spec Lock (`L1/L5/L6`), 10-fault Gate Mutator (`100%` kill / `0%` FPR), live Z3 `#probe` + `B1–B8` Claim Gate, De Bruijn AST canonicalizer, AutoSpec-Fix CEGAR, and Wasserstein-1 DRO TailCVaR with Z3 `QF_LRA` continuous drift proofs. |
+
+## End-to-End CLI Walkthrough
+
+```bash
+# 1. Run all 28 checks (no API key)
+shipwright demo
+
+# 2. Run the closed-loop Lean 4.37.1 -> ExportCic -> zero-crate Rust CIC bridge
+shipwright prove dual-kernel --lean4-bridge --json
+
+# 3. Verify ELF64 hardening + hardware Intel CET (IBT/SHSTK)
+shipwright prove binary --self-test --json
+
+# 4. Run hermetic POSIX rlimit + user/net namespace + Z3-proved seccomp-bpf self-test
+shipwright guard sandbox --hermetic --json
+
+# 5. Enforce Gate 9 (G9_MACHINE_TCB) in the <250-LOC PCC merge kernel
+shipwright pcc verify --machine-tcb --json
+
+# 6. Sign & offline-verify a 67-chain WOTS-SHA256-w16 Machine ProofReceipt
+shipwright prove attest --json
+shipwright prove attest --verify ~/.shipwright/v15-machine-receipt.json --json
+```
+
+## Live Runtime Sandboxing
+
+This setting wraps agent calls in the `seccomp-bpf` sandbox. In v15.0.0 it does not affect `shipwright pipeline` or `shipwright loop`, which start agents without the wrapper. For unattended runs, use a container or virtual machine.
+
+```bash
+export SHIPWRIGHT_SANDBOX_BACKEND=seccomp
+```
+
+Shipwright runs a live `sandbox-rs --self-test` preflight probe before wrapping agent argv in `sandbox-rs --exec -- env -i ...` (stripping credentials and enforcing `NO_NEW_PRIVS` + 46-insn cBPF at the Linux kernel boundary).
+
+## Live Control Plane APIs (`v13` / `v14` / `v15`)
+
+```bash
+curl -s http://127.0.0.1:8767/api/frontier/v15 | jq .
+curl -s http://127.0.0.1:8767/api/frontier/v14 | jq .
+curl -s http://127.0.0.1:8767/api/frontier/v13 | jq .
+```
+
+The Control Plane Studio Dashboard (`shipwright dashboard start`) automatically hydrates live `v15.0`, `v14.0`, and `v13.0` telemetry and receipt status cards above the `v9.0`–`v5.0` panels.

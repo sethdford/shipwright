@@ -134,16 +134,18 @@ async function verifyBpfWithZ3(ws: WorkspaceStore) {
 async function handleSandboxExec(
   args: readonly string[],
   execIdx: number,
+  hermetic: boolean,
   ws: WorkspaceStore,
   io: SandboxIO,
 ): Promise<number> {
   const rest = args.slice(execIdx + 1);
   const cmd = rest[0] === "--" ? rest.slice(1) : rest;
   if (cmd.length === 0) {
-    io.err("Usage: shipwright guard sandbox --exec -- <cmd> [args...]");
+    io.err("Usage: shipwright guard sandbox [--hermetic] --exec -- <cmd> [args...]");
     return 1;
   }
-  const res = await execSandboxBinary(ws, ["--exec", "--", ...cmd]);
+  const prefix = hermetic ? ["--hermetic", "--exec", "--"] : ["--exec", "--"];
+  const res = await execSandboxBinary(ws, [...prefix, ...cmd]);
   if (res.stdout) io.out(res.stdout.trimEnd());
   if (res.stderr) io.err(res.stderr.trimEnd());
   return res.exitCode;
@@ -158,10 +160,12 @@ export async function runGuardSandbox(
     io.err("✗ guard sandbox requires a workspace store");
     return 1;
   }
+  const hermetic = args.includes("--hermetic");
   const execIdx = args.indexOf("--exec");
-  if (execIdx >= 0) return handleSandboxExec(args, execIdx, ws, io);
+  if (execIdx >= 0) return handleSandboxExec(args, execIdx, hermetic, ws, io);
   const json = args.includes("--json");
-  const selfRun = await execSandboxBinary(ws, ["--self-test"]);
+  const selfArgs = hermetic ? ["--hermetic", "--self-test"] : ["--self-test"];
+  const selfRun = await execSandboxBinary(ws, selfArgs);
   const kernel = selfRun.exitCode === 0 ? parseSandboxSelfTestOutput(selfRun.stdout) : null;
   const z3Bpf = await verifyBpfWithZ3(ws);
   const passed = Boolean(kernel?.passed && z3Bpf.proved);
@@ -169,6 +173,7 @@ export async function runGuardSandbox(
   const report = {
     schema: "seccomp-sandbox-report-1",
     passed,
+    hermetic,
     kernelSelfTest: kernel,
     z3BpfProof: z3Bpf,
   };

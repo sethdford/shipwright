@@ -1,18 +1,19 @@
-# Shipwright v14.0.0: self-hosted autonomous software factory
+# Shipwright v15.0.0: self-hosted autonomous software factory
 
-> Shipwright takes a GitHub issue to a tested, reviewed pull request with a signed record of what was checked. TypeScript on Bun, 127 CLI commands. It also ships standalone verification commands: Z3 proofs of specs and safety rules, CVE checks, independent Rust and Lean 4 proof checking, compiled-binary audits, and a seccomp sandbox. It speaks MCP and A2A v1.0.
+> Shipwright takes a GitHub issue to a tested, reviewed pull request with a record of what was checked. TypeScript on Bun, 127 CLI commands. It also ships standalone verification commands: Z3 proofs of specs and safety rules, CVE checks, independent Rust and Lean 4 proof checking, compiled-binary audits, and a seccomp sandbox. It speaks MCP and A2A v1.0.
 
 - Full documentation corpus: https://sethdford.github.io/shipwright/llms-full.txt
 - A2A v1.0 Agent Card: /.well-known/agent.json (JSON-RPC endpoint: POST /a2a)
 
-## Verified Autonomy (v5 to v14)
+## Verified Autonomy (v5 to v15)
 
 - [A2A v1.0 Protocol & Per-Model ROI](https://sethdford.github.io/shipwright/guides/a2a-protocol/): Linux Foundation A2A v1.0 signed Agent Card discovery, JSON-RPC 2.0 task lifecycle server, and per-model cost-to-merged-PR ROI attribution.
 - [Exploit-Gated Redteam & MCP Supply-Chain Pinning](https://sethdford.github.io/shipwright/guides/adversarial-redteam/): Zero-false-positive exploit-verified security gating and SHA-256 lockfile pinning for skills, hooks, and MCP tool definitions.
 - [Formal Verification, SpecGuard & PatchGuard 10-CVE](https://sethdford.github.io/shipwright/guides/formal-verification/): Live Z3 SMT-LIB2 proofs, pure TypeScript AST bug-finding, SpecGuard anti-vacuity & Spec-Lock, PatchGuard 10-CVE symbolic verification, and optional Anthropic Rattle/AnTT.
 - [Self-Evolving Factory & OTel Holdout Compiler](https://sethdford.github.io/shipwright/guides/self-evolving-factory/): GEPA-style Reflective Pareto harness evolution, exact paired sign-test promotion, Temporal Code-Failure Graph, and closed-loop OTel production telemetry to permanent holdouts.
 - [Trust & Cryptographic Attestations](https://sethdford.github.io/shipwright/guides/trust-and-attestations/): SLSA / in-toto v1 Ed25519 ProofReceipt signing, tamper detection, and 3-tier risk-gated auto-merge policies.
-- [What v10 to v14 Added](https://sethdford.github.io/shipwright/guides/v10-v14-verified-autonomy/): Spec checks, limits on agents, machine-level verification and the pre-PR assurance gate, with which parts run in the pipeline and which are commands you run yourself.
+- [What v10 to v15 Added](https://sethdford.github.io/shipwright/guides/v10-v15-verified-autonomy/): Spec checks, limits on agents, machine-level verification and the pre-PR assurance gate, with which parts run in the pipeline and which are commands you run yourself.
+- [v14 & v15 Machine-Verified TCB](https://sethdford.github.io/shipwright/guides/v14-v15-machine-verified-tcb/): Closed-loop Lean 4.37.1 to zero-crate Rust CIC verification, ELF64 Intel CET (IBT/SHSTK), hermetic Linux rlimit/namespace seccomp-bpf sandboxing, native Rust TCB, and 67-chain WOTS-SHA256-w16 Machine ProofReceipts.
 - [v6.0 Safeguards, Production Twins & BOED](https://sethdford.github.io/shipwright/guides/v6-safeguards/): RefineAct runtime action guards, BFT-SpecGuard asymmetric deterministic veto, DecisionDiff, JADE-1 Claim DAG, Kill-First BOED, ephemeral HTTP chaos twins, and Dim-Factory escalation.
 - [v7.0 Zero-Human-Code-Review & PCC Kernel](https://sethdford.github.io/shipwright/guides/v7-zero-human-review/): Proof-Carrying autonomous software delivery with Z3 spec compilation, SatisFix 100% traceability, Review-by-Exception, Shadow Twin replay, <250-LOC PCC merge kernel, and progressive canary auto-invariants.
 - [v8.0 Beyond-Late-2026-Frontier & Hybrid PQ](https://sethdford.github.io/shipwright/guides/v8-beyond-frontier/): Six beyond-frontier autonomous engineering engines: 4-Bucket Spec Faithfulness, PASAC 5-Layer Boundary Assurance, SWE-Verifier Selective Step Gate, SGVR Clarity, SWE-EVO Multi-PR Campaigns, Socratic Rules & Hybrid Post-Quantum Receipts.
@@ -50,7 +51,7 @@
 
 - [Compare](https://sethdford.github.io/shipwright/compare/): How Shipwright differs from vendor-hosted agent services across cryptographic attestations, DST verification, security, A2A interop, and cost.
 - [FAQ](https://sethdford.github.io/shipwright/faq/): Frequently asked questions about Shipwright.
-- [Shipwright](https://sethdford.github.io/shipwright/): A self-hosted software factory that takes a GitHub issue to a tested, reviewed pull request with signed evidence.
-- [Quick Start](https://sethdford.github.io/shipwright/quick-start/): Install Shipwright v14.0.0, run 22 live checks with no API key, and start your first pipeline.
+- [Shipwright](https://sethdford.github.io/shipwright/): A self-hosted software factory that takes a GitHub issue to a tested, reviewed pull request with evidence.
+- [Quick Start](https://sethdford.github.io/shipwright/quick-start/): Install Shipwright v15.0.0, run the live checks with no API key, and start your first pipeline.
 - [Troubleshooting](https://sethdford.github.io/shipwright/troubleshooting/): Known issues and solutions for common Shipwright problems.
-- [Upgrading Shipwright](https://sethdford.github.io/shipwright/upgrading/): Migration checklists for upgrading Shipwright from any version since 3.x to Shipwright v14.0.0.
+- [Upgrading Shipwright](https://sethdford.github.io/shipwright/upgrading/): Migration checklists for upgrading Shipwright from any version since 3.x to Shipwright v15.0.0.

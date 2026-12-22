@@ -1,11 +1,11 @@
 ---
-title: "What v10 to v14 Added"
+title: "What v10 to v15 Added"
 description: Spec checks, limits on agents, machine-level verification and the pre-PR assurance gate, with which parts run in the pipeline and which are commands you run yourself.
 ---
 
 import { Aside } from "@astrojs/starlight/components";
 
-Versions 10 to 14 extend Shipwright's checks in two directions: earlier, to whether a specification means anything, and lower, to compiled code and the Linux kernel. Some of this runs in every pipeline. Most of it is a set of commands you run yourself.
+Versions 10 to 15 extend Shipwright's checks in two directions: earlier, to whether a specification means anything, and lower, to compiled code and the Linux kernel. Some of this runs in every pipeline. Most of it is a set of commands you run yourself.
 
 ## What runs automatically
 
@@ -15,9 +15,21 @@ Versions 10 to 14 extend Shipwright's checks in two directions: earlier, to whet
 | **Build loop** | Notes from earlier iterations are tied to file hashes and dropped when the file changes. | v10 |
 | **Parallel workers** | Patches that merge cleanly but break each other, such as a removed export another worker calls, are refused. | v10 |
 | **MCP server** | A monitor checks each tool call against fixed rules, such as no credentials and no protected paths. | v10 |
-| **Tournaments** | Attempts share dead ends and useful findings, and near-identical attempts are detected. | v11, v12 |
+| **`shipwright tournament`** | Attempts share dead ends and useful findings, and near-identical attempts are detected. | v11, v12 |
 
 Everything below is a command. The pipeline does not call it for you.
+
+## v15: connecting the machine-level checks
+
+Design: [ADR-0040](https://github.com/sethdford/shipwright/blob/main/docs/adr/0040-v15-closed-loop-lean4-cic-cet-hermetic-receipts.md). Details and limits: [v14 & v15 Machine-Verified TCB](/shipwright/guides/v14-v15-machine-verified-tcb/).
+
+| Command | What it does |
+| --- | --- |
+| `shipwright prove dual-kernel --lean4-bridge` | Exports compiled Lean 4 proofs and rechecks them in Rust |
+| `shipwright prove binary --require-cet` | Also checks a binary for Intel CET |
+| `shipwright guard sandbox --hermetic` | Adds process limits and tries to isolate the network |
+| `shipwright prove attest` | Runs the machine-level checks and writes one tamper-evident receipt |
+| `shipwright pcc verify --machine-tcb` | Adds the native check as an optional ninth gate |
 
 ## v14: down to the machine
 
@@ -91,6 +103,7 @@ Design: [ADR-0035](https://github.com/sethdford/shipwright/blob/main/docs/adr/00
 With the dashboard running, each of these returns JSON:
 
 ```bash
+curl -s http://127.0.0.1:8767/api/frontier/v15
 curl -s http://127.0.0.1:8767/api/frontier/v14
 curl -s http://127.0.0.1:8767/api/frontier/v13
 curl -s http://127.0.0.1:8767/api/frontier/v12
