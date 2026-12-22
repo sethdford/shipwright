@@ -1,4 +1,5 @@
 export { type BoundaryIO, runBoundaryCommand } from "./application/boundary";
+export * from "./application/comply-cli";
 export { type GuardIO, runGuard } from "./application/guard";
 export * from "./application/guard-v12";
 export {
@@ -8,6 +9,7 @@ export {
   loadGuidance,
 } from "./application/guidance";
 export * from "./application/honesty-lock-cli";
+export * from "./application/iac-cli";
 export { type ImmuneIO, runImmune } from "./application/immune";
 export { classifyRuns, type MinedDraft, mineDrafts, type RunLog } from "./application/learn";
 export * from "./application/review-by-exception";
@@ -23,6 +25,7 @@ export {
   renderBrief,
   renderChecklist,
 } from "./domain/brief";
+export * from "./domain/compliance-wots";
 export {
   DOC_ROOTS,
   type DocKind,
@@ -35,6 +38,7 @@ export {
 } from "./domain/doc";
 export { globMatch } from "./domain/glob";
 export * from "./domain/guard-synthesizer";
+export * from "./domain/iac-policy-verifier";
 export * from "./domain/immune-system";
 export {
   type Lesson,
@@ -46,6 +50,7 @@ export {
   selectLessons,
 } from "./domain/lesson";
 export { DEFAULT_MINE, LEARNABLE_CLASSES, type MineOptions } from "./domain/mine";
+export * from "./domain/mlops-compliance";
 export {
   decidePromotion,
   MIN_TRIAL_CASES,
