@@ -12,7 +12,7 @@
 <p align="center">
   <a href="https://github.com/sethdford/shipwright/actions/workflows/ts-check.yml"><img src="https://github.com/sethdford/shipwright/actions/workflows/ts-check.yml/badge.svg" alt="TypeScript Check"></a>
   <a href="https://github.com/sethdford/shipwright/actions/workflows/m3-postgres-e2e.yml"><img src="https://github.com/sethdford/shipwright/actions/workflows/m3-postgres-e2e.yml/badge.svg" alt="M3 Postgres E2E"></a>
-  <img src="https://img.shields.io/badge/version-15.0.0-00d4ff?style=flat-square" alt="v15.0.0">
+  <img src="https://img.shields.io/badge/version-15.0.1-00d4ff?style=flat-square" alt="v15.0.1">
   <img src="https://img.shields.io/badge/runtime-100%25_Zero--Bash_TypeScript-00d4ff?style=flat-square" alt="100% Zero-Bash TypeScript">
   <img src="https://img.shields.io/badge/TCB-Lean_4.37.1_%E2%86%94_4_Zero--Crate_Rust_Binaries-4ade80?style=flat-square" alt="Lean 4 <-> 4 Zero-Crate Rust Binaries">
   <img src="https://img.shields.io/badge/proofs-25_Lean_4_%2B_Z3_QF__BV_%2B_LRAT_%2B_WOTS--PQ-4ade80?style=flat-square" alt="Lean 4 + Z3 QF_BV + LRAT + WOTS-PQ">
@@ -144,7 +144,7 @@ dashboard/                  # Control Plane Studio UI (v5.0–v15.0) + modular r
 
 ---
 
-## What's New in v15.0.0
+## What's New in v15.0.1
 
 - **Closed-Loop Lean 4.37.1 → Rust CIC Verification (`#9140`)** — `shipwright prove dual-kernel --lean4-bridge` compiles `CicExportable.lean` (`--trust=0`), extracts its real `Lean.Environment` kernel AST via `ExportCic.lean`, and independently re-typechecks all 9 declarations / 8 theorems in `dual-kernel-rs --cic-check` (tampering any proof term fails closed).
 - **Hardware Intel CET (`IBT`/`SHSTK`) & Hermetic Linux `rlimit`/Namespace `seccomp-bpf` (`#9141`, `#9138`)** — `binary-verifier-rs --require-cet` audits ELF64 `PT_GNU_PROPERTY` `IBT`/`SHSTK` + `endbr64`/ROP density; `sandbox-rs --hermetic` enforces `RLIMIT_CORE=0`/`NOFILE`/`FSIZE` + `unshare(CLONE_NEWUSER|CLONE_NEWNET)` prior to `seccomp-bpf`; `SHIPWRIGHT_SANDBOX_BACKEND=seccomp` wires kernel sandboxing directly into live agent runs.
