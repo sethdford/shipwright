@@ -177,3 +177,8 @@ export function daemonHistory(events: readonly RunEvent[]): DaemonHistory {
   }
   return { startedAt, lastPoll, active: [...active.values()], ended };
 }
+
+const END_MARKS: Readonly<Record<string, string>> = { success: "✓", waiting: "⏸" };
+
+/** The sign in front of a run that ended. One that waits for a person has not failed. */
+export const endMark = (result: string): string => END_MARKS[result] ?? "✗";

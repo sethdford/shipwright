@@ -78,7 +78,7 @@ export function buildDemoReport(stages: readonly DemoStageResult[]): DemoReport 
 export function renderDemoReport(report: DemoReport): string {
   const lines: string[] = [
     "",
-    "  Shipwright v9.0 — Live Zero-Setup Post-Frontier Proof Demo",
+    "  Shipwright — Live Zero-Setup Post-Frontier Proof Demo",
     "  ══════════════════════════════════════════════════════════",
   ];
   for (const s of report.stages) {

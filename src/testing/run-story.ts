@@ -2,7 +2,7 @@
 import type { JournalRow } from "../shared/kernel/run-history";
 
 const T0 = Date.parse("2026-12-22T14:16:10.000Z");
-export const at = (second: number): string => new Date(T0 + second * 1000).toISOString();
+type Clock = (second: number) => string;
 
 type End = "success" | "failure" | "waiting" | "killed";
 
@@ -17,7 +17,7 @@ const STAGES = ["intake", "plan", "build", "test", "pr", "merge"];
 export const STAGE_USD = 0.05;
 export const PR_URL = "https://github.com/acme/calc/pull/";
 
-function stageRows(run: StoryRun, stream: string): JournalRow[] {
+function stageRows(run: StoryRun, stream: string, at: Clock): JournalRow[] {
   const cut = { success: 6, waiting: 5, failure: 3, killed: 2 }[run.end];
   const rows: JournalRow[] = STAGES.slice(0, cut).map((stage, i) => ({
     run_id: stream,
@@ -30,14 +30,14 @@ function stageRows(run: StoryRun, stream: string): JournalRow[] {
   return [...rows, { run_id: stream, type: "stage.gate_waiting", at: at(run.start + 12), data }];
 }
 
-const twice = (issue: number, type: string, second: number, data: JournalRow["data"]) =>
-  ["daemon:events", `issue-${issue}`].map((run_id) => ({ run_id, type, at: at(second), data }));
+const twice = (issue: number, type: string, at: string, data: JournalRow["data"]) =>
+  ["daemon:events", `issue-${issue}`].map((run_id) => ({ run_id, type, at, data }));
 
 /** What the run's end adds: its own total, the event that views count, and the daemon's note. */
-function endRows(run: StoryRun, stream: string): JournalRow[] {
+function endRows(run: StoryRun, stream: string, at: Clock): JournalRow[] {
   const { issue, end } = run;
   const last = run.start + 13;
-  const reap = twice(issue, "daemon.reap", last + 1, { issue, result: end, duration_s: 14 });
+  const reap = twice(issue, "daemon.reap", at(last + 1), { issue, result: end, duration_s: 14 });
   if (end === "killed") return [];
   if (end === "waiting") return reap;
   const total = { costUsd: STAGE_USD, model: "sonnet", issueNumber: String(issue) };
@@ -59,7 +59,9 @@ function endRows(run: StoryRun, stream: string): JournalRow[] {
   ];
 }
 
-export function storyRows(runs: readonly StoryRun[]): readonly JournalRow[] {
+/** The rows of `runs`, whose seconds count from `from`. */
+export function storyRows(runs: readonly StoryRun[], from = T0): readonly JournalRow[] {
+  const at: Clock = (second) => new Date(from + second * 1000).toISOString();
   const rows = runs.flatMap((run): JournalRow[] => {
     const { issue, title, start } = run;
     const stream = `pipeline-${issue}-${start}`;
@@ -69,7 +71,7 @@ export function storyRows(runs: readonly StoryRun[]): readonly JournalRow[] {
       ...{ issue: String(issue), costUsd: STAGE_USD, tsEpoch: Date.parse(at(start + 5)) / 1000 },
     };
     return [
-      ...twice(issue, "daemon.spawn", start, spawned),
+      ...twice(issue, "daemon.spawn", at(start), spawned),
       {
         ...{ run_id: stream, type: "pipeline.started", at: at(start) },
         data: { template: "autonomous", goal: title, issue: String(issue) },
@@ -77,9 +79,9 @@ export function storyRows(runs: readonly StoryRun[]): readonly JournalRow[] {
       ...(run.end === "killed"
         ? []
         : [{ run_id: "intelligence:costs", type: "cost.record", at: at(start + 5), data: cost }]),
-      ...stageRows(run, stream),
+      ...stageRows(run, stream, at),
       { run_id: stream, type: "pipeline.facts", at: at(start + 3), data: { prUrl: "" } },
-      ...endRows(run, stream),
+      ...endRows(run, stream, at),
     ];
   });
   const started = { pid: 4000, watch_label: "shipwright", max_parallel: 2 };

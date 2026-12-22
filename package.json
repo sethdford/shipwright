@@ -86,6 +86,7 @@
     "arch": "depcruise src --config .dependency-cruiser.cjs && depcruise dashboard --config .dependency-cruiser.dashboard.cjs && bun tools/arch/ast-scan.ts && ast-grep test --skip-snapshot-tests --include-off && bun tools/arch/size-ratchet.ts && bun tools/arch/f10-fence-check.ts && bun tools/arch/workflow-injection.ts && bun tools/arch/workflow-fail-closed.ts && bun tools/arch/test-isolation.ts && bun tools/arch/test-completion.ts && bun tools/arch/runtime-state.ts && bun tools/arch/bash-feature-ratchet.ts && bun tools/arch/e2e-gate.ts",
     "test:ts": "bun test ./src/contexts ./src/cli ./src/shared ./src/main.test.ts ./src/shutdown.test.ts && bun test ./src/adapters && bun test ./src/testing ./tools",
     "factory": "bun tools/factory/run.ts",
+    "tour": "bun tools/tour/run.ts",
     "scorecard": "bun tools/assurance/scorecard.ts",
     "docs:gen": "bun tools/docs/gen-cli-reference.ts && bun tools/docs/gen-dependency-graph.ts && bun tools/assurance/scorecard.ts --page",
     "proofs:gen": "bun tools/proofs/verified-core.ts",

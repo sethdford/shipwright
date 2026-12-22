@@ -29,7 +29,7 @@ function createDemoMockWorkspace(): WorkspaceStore {
     },
     async run(argv) {
       const cmd = argv[2] ?? "";
-      if (cmd === "prove" && argv.includes("--all")) {
+      if (cmd === "prove" && argv[3] === "--json") {
         return {
           exitCode: 0,
           stdout: JSON.stringify({ solver: "z3", verdict: "proved", proved: 6 }),

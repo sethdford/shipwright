@@ -54,7 +54,8 @@ export function renderRunExport(run: RunSummary, events: readonly RunEvent[]): s
 
 export function renderNarrative(run: RunSummary): string {
   const repairs = run.selfHealCycles > 0 ? ` after ${run.selfHealCycles} repair round(s)` : "";
-  const pr = run.prUrl ? ` ${run.merged ? "It merged" : "It opened"} ${run.prUrl}.` : "";
+  const did = run.merged ? "It merged" : "It opened";
+  const pr = run.prUrl ? ` ${did} ${run.prUrl}.` : "";
   const last = run.lastStage ? ` Its last stage was ${run.lastStage}.` : "";
   return `The pipeline for issue #${run.issue} ${STATUS_WORDS[run.status]}${repairs}, with ${run.stages.length} stages completed in ${run.durationS}s for ${money(run.costUsd)}.${pr}${last}`;
 }

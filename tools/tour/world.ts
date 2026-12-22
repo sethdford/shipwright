@@ -1,0 +1,119 @@
+/** One computer on which four runs already happened, and a way to run any command there. */
+import { execFile, execFileSync } from "node:child_process";
+import { chmodSync, mkdirSync, writeFileSync } from "node:fs";
+import { dirname, join } from "node:path";
+import { BunProcessRunner } from "../../src/adapters/process/bun-process-runner";
+import { durabilitySession } from "../../src/adapters/state/build-durable-ports";
+import type { JournalRow } from "../../src/shared/kernel/run-history";
+import { FOUR_RUNS, storyRows } from "../../src/testing/run-story";
+import { rustupEnv } from "../../src/testing/rustup-env";
+import { createTestEnv } from "../../src/testing/test-env";
+import { SAMPLES } from "./samples";
+
+/** Without an answer from GitHub, tmux, Claude or a network: a command must say so, not hang. */
+const ABSENT = ["gh", "tmux", "claude", "curl", "launchctl", "systemctl", "ssh"];
+
+const PROJECT: Readonly<Record<string, string>> = {
+  "calc.ts": "export const add = (a: number, b: number): number => a + b;\n",
+  "calc.test.ts":
+    'import { expect, test } from "bun:test";\nimport { add } from "./calc";\n\ntest("add", () => {\n  expect(add(2, 3)).toBe(5);\n});\n',
+  "package.json": '{ "name": "calc", "private": true, "scripts": { "test": "bun test" } }\n',
+  "README.md": "# calc\n",
+  "docs/adr/0001-use-bun.md": "# Use Bun\n\nStatus: accepted\n\nTests run with bun test.\n",
+  ".gitignore": ".claude/\nsamples/\n",
+  ...SAMPLES,
+};
+
+function makeRepo(cwd: string, env: Record<string, string>): void {
+  const git = (...args: string[]) => execFileSync("git", args, { cwd, env, stdio: "pipe" });
+  const write = (name: string, text: string) => {
+    mkdirSync(dirname(join(cwd, name)), { recursive: true });
+    writeFileSync(join(cwd, name), text);
+  };
+  for (const [name, text] of Object.entries(PROJECT)) write(name, text);
+  git("init", "-q", "-b", "main");
+  git("config", "user.name", "tour");
+  git("config", "user.email", "tour@example.com");
+  git("remote", "add", "origin", "https://github.com/acme/calc.git");
+  git("add", ".");
+  git("commit", "-q", "-m", "feat: a calculator");
+  write(
+    "calc.ts",
+    `${PROJECT["calc.ts"]}export const reaches = (a: number, b: number) => a >= b;\n`,
+  );
+  git("commit", "-q", "-am", "feat: Add reaches (#1)");
+}
+
+/** Writes rows as they stand: the ports would stamp them with today's leases and times. */
+async function seedJournal(
+  env: Readonly<Record<string, string>>,
+  file: string,
+  rows: readonly JournalRow[],
+): Promise<void> {
+  const session = durabilitySession(env);
+  await session.get().journal.read("daemon:events");
+  session.close();
+  const { Database } = await import("bun:sqlite");
+  const db = new Database(file);
+  const seqs = new Map<string, number>();
+  const insert = db.query(
+    "INSERT INTO journal_entries (run_id, seq, type, at, data) VALUES (?, ?, ?, ?, ?)",
+  );
+  for (const row of rows) {
+    const seq = (seqs.get(row.run_id) ?? 0) + 1;
+    seqs.set(row.run_id, seq);
+    insert.run(row.run_id, seq, row.type, row.at, JSON.stringify(row.data));
+  }
+  db.close();
+}
+
+export interface Answer {
+  readonly code: number;
+  readonly out: string;
+  readonly err: string;
+}
+
+const SW = join(import.meta.dir, "..", "..", "scripts", "sw");
+const TIMEOUT_MS = 60_000;
+/** The exit code of a command that had to be stopped. */
+export const STOPPED = -1;
+
+const COLOR = new RegExp(`${String.fromCharCode(27)}\\[[0-9;]*m`, "g");
+
+export async function createTourWorld(runs = FOUR_RUNS) {
+  const test = createTestEnv();
+  const cwd = join(test.home, "code", "calc");
+  const bin = join(test.home, "bin");
+  mkdirSync(cwd, { recursive: true });
+  mkdirSync(bin);
+  for (const tool of ABSENT) {
+    writeFileSync(join(bin, tool), "#!/bin/sh\nexit 1\n");
+    chmodSync(join(bin, tool), 0o755);
+  }
+  const env: Record<string, string> = {
+    ...Object.fromEntries((await rustupEnv(new BunProcessRunner())).map((v) => v.split("="))),
+    ...(process.env.RUSTUP_TOOLCHAIN ? { RUSTUP_TOOLCHAIN: process.env.RUSTUP_TOOLCHAIN } : {}),
+    HOME: test.home,
+    PATH: `${bin}:${process.env.PATH}`,
+    LANG: process.env.LANG ?? "en_US.UTF-8",
+    SHIPWRIGHT_STATE_DIR: test.stateDir,
+  };
+  makeRepo(cwd, env);
+  const anHourAgo = Date.now() - 3_600_000;
+  await seedJournal(env, join(test.stateDir, "durability.db"), storyRows(runs, anHourAgo));
+
+  /** Runs one command as a person would: the real `sw`, in this world's folder. */
+  function run(...argv: string[]): Promise<Answer> {
+    return new Promise((done) => {
+      const limits = { cwd, env, timeout: TIMEOUT_MS, maxBuffer: 16 * 1024 * 1024 };
+      const child = execFile("bash", [SW, ...argv], limits, (error, out, err) => {
+        const plain = (text: string) => text.replace(COLOR, "");
+        const code = child.exitCode ?? (error ? STOPPED : 0);
+        done({ code, out: plain(out), err: plain(err) });
+      });
+      child.stdin?.end();
+    });
+  }
+  return { cwd, home: test.home, env, run, close: test.cleanup };
+}
+export type TourWorld = Awaited<ReturnType<typeof createTourWorld>>;

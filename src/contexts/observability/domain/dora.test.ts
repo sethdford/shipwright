@@ -105,6 +105,10 @@ describe("dora domain", () => {
     expect(dx.avgIterations).toBe(3);
     expect(dx.costPerIssue).toBe(1.66);
 
+    const first = (result: string, issueId = "9") =>
+      computeDxMetrics([{ type: "pipeline.completed", tsEpoch: now, issueId, result }]).ftpRate;
+    expect([first("success"), first("failure")]).toEqual([100, 0]);
+
     const ai = computeAiMetrics(events);
     expect(ai.cacheHitRate).toBe(50);
     expect(ai.predictionAccuracy).toBe(100);
