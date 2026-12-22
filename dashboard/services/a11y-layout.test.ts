@@ -141,7 +141,7 @@ describe("Web T7: WCAG 2.1 AA Accessibility, Reflow & Performance Gate (#8704)",
 
     const distDir = join(repoRoot, "website", "dist");
     hasBuiltDist = existsSync(join(distDir, "index.html"));
-    const siteRoot = hasBuiltDist ? distDir : join(repoRoot, "website", "public");
+    const siteRoot = distDir;
     const sitePort = await freePort();
     siteUrl = `http://127.0.0.1:${sitePort}/shipwright/`;
     siteServer = createHttpServer((req, res) => {
@@ -195,13 +195,13 @@ describe("Web T7: WCAG 2.1 AA Accessibility, Reflow & Performance Gate (#8704)",
     await ctx.close();
   }, 25000);
 
-  it("enforces WCAG accessibility, mobile nav visibility, reflow, and performance on Website & v6 guides", async () => {
+  it("enforces WCAG accessibility, mobile nav visibility, reflow, and performance on Website & v6 guides", async (t) => {
+    // Astro builds the landing page, so this needs website/dist. website-check.yml builds it.
+    if (!hasBuiltDist) return t.skip();
     if (!browser) return;
     const ctx = await browser.newContext({ viewport: { width: 1440, height: 900 } });
     const page = await ctx.newPage();
-    const urls = hasBuiltDist
-      ? [siteUrl, `${siteUrl}guides/formal-verification/`, `${siteUrl}guides/v6-safeguards/`]
-      : [siteUrl];
+    const urls = [siteUrl, `${siteUrl}guides/formal-verification/`, `${siteUrl}guides/v6-safeguards/`];
     for (const target of urls) {
       await page.goto(target, { waitUntil: "networkidle" });
       const report = await runPageA11yAudit(page);

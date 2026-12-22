@@ -51,7 +51,7 @@ jobs:
       - name: Open the built site in a real browser
         run: |
           bun install --frozen-lockfile
-          bun run dashboard:test browser-e2e -t "Website landing page"
+          bun run dashboard:test browser-e2e a11y-layout -t "Website landing page|on Website"
 
       - name: Enforce zero external CDN origins and JS/CSS gzip budgets
         run: |
