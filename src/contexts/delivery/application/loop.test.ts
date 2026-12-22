@@ -230,6 +230,7 @@ describe("runLoop (durable)", () => {
   });
 
   test("recovers from test failure on iteration 1 and succeeds on iteration 2", async () => {
+    const out: string[] = [];
     const { ports } = makePorts({
       responses: ["First try LOOP_COMPLETE", "Fixed test!\nLOOP_COMPLETE"],
       testResults: [false, true],
@@ -237,9 +238,12 @@ describe("runLoop (durable)", () => {
     const res = await runLoop(
       mustParse(["Fix tests", "--test-cmd", "bun test", "--max-iterations", "3"]),
       ports,
-      () => {},
+      (l) => out.push(l),
     );
     expect(res.ok && res.value.status === "complete" && res.value.iterations === 2).toBe(true);
+    const failures = out.filter((l) => l.includes("Tests failed"));
+    expect(failures).toHaveLength(1);
+    expect(failures[0]).toContain("    FAIL: expected 1");
   });
 
   test("stops on max iterations, circuit breaker, budget exhaustion, and secret leak", async () => {

@@ -114,6 +114,8 @@ function createPull(twin: GithubTwin, git: FakeGitRemote, argv: readonly string[
   return okProc(`https://github.com/acme/calc/pull/${pull.number}\n`);
 }
 
+const CLOSES = /\b(?:close[sd]?|fix(?:e[sd])?|resolve[sd]?) #(\d+)/gi;
+
 function mergePull(twin: GithubTwin, git: FakeGitRemote, argv: readonly string[]): ProcessResult {
   const pull = twin.store.getPull(Number(argv[3]));
   if (pull?.state !== "open") return failProc(`PR #${argv[3]} is not open`);
@@ -123,6 +125,7 @@ function mergePull(twin: GithubTwin, git: FakeGitRemote, argv: readonly string[]
   if (!merged) return failProc(`PR #${pull.number} is not mergeable`);
   if (argv.includes("--delete-branch")) git.deleteBranch(pull.headRef);
   twin.store.mergePull(pull.number, merged);
+  for (const [, issue] of pull.body.matchAll(CLOSES)) twin.store.closeIssue(Number(issue));
   return okProc("");
 }
 

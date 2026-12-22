@@ -1,0 +1,140 @@
+import { Database } from "bun:sqlite";
+import { existsSync, readdirSync, readFileSync } from "node:fs";
+import { join } from "node:path";
+import { roleOf } from "./engineer";
+import type { World } from "./world";
+
+export interface JournalEntry {
+  readonly stream: string;
+  readonly type: string;
+  readonly at: number;
+  readonly data: Readonly<Record<string, unknown>>;
+}
+
+/** Everything the rules look at: what the outside world saw, and what Shipwright wrote down. */
+export interface Evidence {
+  readonly issues: readonly {
+    readonly number: number;
+    readonly state: string;
+    readonly labels: readonly string[];
+    readonly comments: readonly string[];
+  }[];
+  readonly pulls: readonly { readonly state: string; readonly body: string }[];
+  /** Commits on main after the first one. */
+  readonly mainCommits: readonly string[];
+  readonly mergeCommits: readonly string[];
+  /** Tokens the model billed, and tokens in Shipwright's cost ledger. */
+  readonly billedTokens: number;
+  readonly ledgerTokens: number;
+  readonly ledgerUsd: number;
+  readonly dearestCallUsd: number;
+  readonly dailyCapUsd: number | null;
+  readonly spawns: readonly { readonly issue: number; readonly at: number }[];
+  /** The most pipelines seen alive at one moment, per issue. */
+  readonly liveAtOnce: ReadonlyMap<number, number>;
+  readonly unknownPrompts: readonly string[];
+  readonly refusedGhCalls: readonly string[];
+  /** Whether the daemon ended by itself when asked to stop. */
+  readonly stoppedCleanly: boolean;
+}
+
+export function readJournal(state: string): readonly JournalEntry[] {
+  const file = join(state, "durability.db");
+  if (!existsSync(file)) return [];
+  const db = new Database(file, { readonly: true });
+  try {
+    const rows = db.query("SELECT run_id, type, at, data FROM journal_entries ORDER BY at").all();
+    return (rows as { run_id: string; type: string; at: string; data: string }[]).map((r) => ({
+      stream: r.run_id,
+      type: r.type,
+      at: Date.parse(r.at),
+      data: JSON.parse(r.data),
+    }));
+  } finally {
+    db.close();
+  }
+}
+
+const read = (path: string): string => {
+  try {
+    return readFileSync(path, "utf8");
+  } catch {
+    return ""; // the process ended while we looked
+  }
+};
+
+/** The issues of the pipelines alive now in the world whose home is `home` (Linux: /proc). */
+export function livePipelines(home: string): readonly number[] {
+  return readdirSync("/proc").flatMap((pid) => {
+    if (!/^\d+$/.test(pid)) return [];
+    const argv = read(`/proc/${pid}/cmdline`).split("\0");
+    const start = argv.indexOf("pipeline");
+    // The router (`bash sw pipeline …`) and the program it starts are one pipeline.
+    if (start < 0 || argv[start + 1] !== "start" || !argv.some((a) => a.endsWith("main.ts"))) {
+      return [];
+    }
+    if (!read(`/proc/${pid}/environ`).split("\0").includes(`HOME=${home}`)) return [];
+    const issue = Number(argv[argv.indexOf("--issue") + 1]);
+    return Number.isInteger(issue) ? [issue] : [];
+  });
+}
+
+/** Watches the processes until stopped, and keeps the highest count per issue. */
+export function watchPipelines(home: string) {
+  const most = new Map<number, number>();
+  const timer = setInterval(() => {
+    const now = new Map<number, number>();
+    for (const issue of livePipelines(home)) now.set(issue, (now.get(issue) ?? 0) + 1);
+    for (const [issue, n] of now) most.set(issue, Math.max(most.get(issue) ?? 0, n));
+  }, 200);
+  return { most, stop: () => clearInterval(timer) };
+}
+
+const num = (x: unknown): number => (typeof x === "number" ? x : 0);
+
+function readLedger(journal: readonly JournalEntry[]) {
+  const costs = journal.filter((e) => e.stream === "intelligence:costs").map((e) => e.data);
+  const tokens = (d: Readonly<Record<string, unknown>>) =>
+    num(d.inputTokens ?? d.input_tokens) + num(d.outputTokens ?? d.output_tokens);
+  const usd = costs.map((d) => num(d.costUsd ?? d.cost_usd));
+  return {
+    ledgerTokens: costs.reduce((sum, d) => sum + tokens(d), 0),
+    ledgerUsd: usd.reduce((a, b) => a + b, 0),
+    dearestCallUsd: Math.max(0, ...usd),
+  };
+}
+
+export function collect(
+  world: World,
+  liveAtOnce: ReadonlyMap<number, number>,
+  stoppedCleanly: boolean,
+): Evidence {
+  const journal = readJournal(world.state);
+  const { store } = world.github;
+  const pulls = store.listPulls("all");
+  return {
+    issues: store.listIssues({ state: "all" }).map((i) => ({
+      number: i.number,
+      state: i.state,
+      labels: i.labels,
+      comments: i.comments.map((c) => c.body),
+    })),
+    pulls: pulls.map((p) => ({ state: p.state, body: p.body })),
+    mainCommits: world.git.newOnMain(),
+    mergeCommits: pulls.flatMap((p) => (p.mergeSha ? [p.mergeSha] : [])),
+    billedTokens: world.billed.tokens,
+    ...readLedger(journal),
+    dailyCapUsd: world.dailyCapUsd,
+    spawns: journal
+      .filter((e) => e.stream === "daemon:events" && e.type === "daemon.spawn")
+      .map((e) => ({ issue: num(e.data.issue), at: e.at })),
+    liveAtOnce,
+    unknownPrompts: world.calls
+      .filter(({ call }) => roleOf(call.prompt) === "unknown")
+      .map(({ call }) => call.prompt.slice(0, 200)),
+    refusedGhCalls: world.github.calls
+      .filter((c) => /unsupported|unhandled|Unknown JSON field/i.test(c.stderr))
+      .map((c) => `${c.argv.join(" ").slice(0, 160)}: ${c.stderr.trim().slice(0, 160)}`),
+    stoppedCleanly,
+  };
+}

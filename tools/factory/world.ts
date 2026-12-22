@@ -17,12 +17,16 @@ import { type GhFault, startFakeGithub } from "./fake-github";
 import { FakeGitRemote } from "./git-remote";
 import { type ModelCall, type ModelTurn, startModel } from "./model-server";
 
-const SHIPWRIGHT = resolve(import.meta.dir, "../..");
+/** The Shipwright under test: this checkout, or another one, to see whether a rule catches an old bug. */
+const SHIPWRIGHT = resolve(process.env.FACTORY_SHIPWRIGHT_ROOT ?? join(import.meta.dir, "../.."));
 
 const PROJECT: Readonly<Record<string, string>> = {
   "calc.ts": "export const add = (a: number, b: number): number => a + b;\n",
   "calc.test.ts":
     'import { expect, test } from "bun:test";\nimport { add } from "./calc";\n\ntest("add", () => {\n  expect(add(2, 3)).toBe(5);\n});\n',
+  "compare.ts": "export const same = (a: number, b: number): boolean => a === b;\n",
+  "compare.test.ts":
+    'import { expect, test } from "bun:test";\nimport { same } from "./compare";\n\ntest("same", () => {\n  expect(same(2, 2)).toBe(true);\n  expect(same(2, 3)).toBe(false);\n});\n',
   "package.json": '{ "name": "calc", "private": true, "scripts": { "test": "bun test" } }\n',
   ".gitignore": ".claude/\nnode_modules/\n",
 };
@@ -43,6 +47,8 @@ export interface WorldOptions {
   readonly githubFault?: GhFault;
   readonly daemon?: Readonly<Record<string, unknown>>;
   readonly env?: Readonly<Record<string, string>>;
+  /** Sets `shipwright cost budget` before anything runs. */
+  readonly dailyCapUsd?: number;
 }
 
 function makeProject(root: string, daemon: object): { work: string; git: FakeGitRemote } {
@@ -115,28 +121,45 @@ export function createWorld(opts: WorldOptions) {
   const github = startFakeGithub(join(home, "bin"), git, opts.githubFault);
   const env = worldEnv(root, model.url, opts.env);
   const state = join(home, ".shipwright");
+  const run = (...args: string[]) =>
+    Bun.spawn([join(SHIPWRIGHT, "scripts", "sw"), ...args], {
+      cwd: work,
+      env,
+      stdout: "pipe",
+      stderr: "pipe",
+      stdin: "ignore",
+    });
+  const dailyCapUsd = opts.dailyCapUsd ?? null;
   return {
     root,
+    home,
+    dailyCapUsd,
+    billed: model.billed,
     work,
     state,
     git,
     github,
     calls,
     /** Runs `shipwright <args>` in the project, as a person would. */
-    shipwright(...args: string[]) {
-      const argv = [join(SHIPWRIGHT, "scripts", "sw"), ...args];
-      return Bun.spawn(argv, { cwd: work, env, stdout: "pipe", stderr: "pipe", stdin: "ignore" });
-    },
+    shipwright: run,
     logs(): string {
       const dir = join(state, "logs");
       if (!existsSync(dir)) return "";
       const files = readdirSync(dir).map((f) => `── ${f}\n${readFileSync(join(dir, f), "utf8")}`);
       return files.join("\n");
     },
-    close() {
+    /** Milliseconds since the model was last asked anything. */
+    idleMs: (): number => Date.now() - (calls.at(-1)?.at ?? Date.now()),
+    /** The running daemon's process id, from its own pid file. */
+    daemonPid(): number | null {
+      const file = join(state, "daemon.pid");
+      const pid = existsSync(file) ? Number.parseInt(readFileSync(file, "utf8"), 10) : 0;
+      return pid > 0 ? pid : null;
+    },
+    close(keep = false) {
       model.stop();
       github.stop();
-      rmSync(root, { recursive: true, force: true });
+      if (!keep) rmSync(root, { recursive: true, force: true });
     },
   };
 }

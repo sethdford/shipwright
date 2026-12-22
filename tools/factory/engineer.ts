@@ -18,15 +18,17 @@ export const roleOf = (prompt: string): Role =>
 
 const fence = (label: string, body: string) => `\`\`\`${label}\n${body}\n\`\`\``;
 
-/** One small feature: `calc.ts` gets a function named after the issue, e.g. "Add multiply". */
+/** One small feature: `file` gets a function named after the issue, e.g. "Add multiply". */
 export interface Feature {
   readonly name: string;
+  readonly file: "calc" | "compare";
   readonly code: string;
   readonly cases: readonly (readonly [string, number])[];
 }
 const FEATURES: readonly Feature[] = [
   {
     name: "multiply",
+    file: "calc",
     code: "a * b",
     cases: [
       ["2, 3", 6],
@@ -35,6 +37,7 @@ const FEATURES: readonly Feature[] = [
   },
   {
     name: "subtract",
+    file: "calc",
     code: "a - b",
     cases: [
       ["7, 3", 4],
@@ -43,6 +46,7 @@ const FEATURES: readonly Feature[] = [
   },
   {
     name: "reaches",
+    file: "calc",
     code: "a >= b ? 1 : 0",
     cases: [
       ["7, 3", 1],
@@ -50,18 +54,38 @@ const FEATURES: readonly Feature[] = [
       ["1, 5", 0],
     ],
   },
+  {
+    name: "below",
+    file: "compare",
+    code: "a < b ? 1 : 0",
+    cases: [
+      ["7, 3", 0],
+      ["3, 3", 0],
+      ["1, 5", 1],
+    ],
+  },
+  {
+    name: "above",
+    file: "calc",
+    code: "a > b ? 1 : 0",
+    cases: [
+      ["7, 3", 1],
+      ["3, 3", 0],
+      ["1, 5", 0],
+    ],
+  },
 ];
 export const issueFor = (feature: Feature) => ({
   title: `Add ${feature.name}`,
-  body: `calc.ts needs an exported function ${feature.name}(a, b). For example ${feature.name}(${feature.cases[0]?.[0]}) is ${feature.cases[0]?.[1]}.`,
+  body: `${feature.file}.ts needs an exported function ${feature.name}(a, b). For example ${feature.name}(${feature.cases[0]?.[0]}) is ${feature.cases[0]?.[1]}.`,
 });
 export { FEATURES };
 
 function testFile(f: Feature, folder: string, title = f.name): string {
-  const checks = f.cases.map(([args, want]) => `  expect(calc.${f.name}(${args})).toBe(${want});`);
+  const checks = f.cases.map(([args, want]) => `  expect(it.${f.name}(${args})).toBe(${want});`);
   return [
     'import { expect, test } from "bun:test";',
-    `import * as calc from "${folder}calc";`,
+    `import * as it from "${folder}${f.file}";`,
     "",
     `test("${title}", () => {`,
     ...checks,
@@ -82,14 +106,14 @@ function acceptance(f: Feature): string {
 }
 
 const plan = (f: Feature) =>
-  `# Plan\n\n## Task Checklist\n- [ ] Add ${f.name} to calc.ts\n\n## Definition of Done\n- [ ] ${f.name} is exported and tested\n`;
+  `# Plan\n\n## Task Checklist\n- [ ] Add ${f.name} to ${f.file}.ts\n\n## Definition of Done\n- [ ] ${f.name} is exported and tested\n`;
 
 /** What the engineer types to build the feature: the code, its test, a run of the tests, a commit. */
 export const buildSteps = (f: Feature): readonly string[] => [
-  `printf '\\nexport const ${f.name} = (a: number, b: number): number => ${f.code};\\n' >> calc.ts`,
+  `grep -q 'const ${f.name} ' ${f.file}.ts || printf '\\nexport const ${f.name} = (a: number, b: number): number => ${f.code};\\n' >> ${f.file}.ts`,
   `cat > ${f.name}.test.ts <<'TEST'\n${testFile(f, "./")}\nTEST`,
   "bun test 2>&1 | tail -5",
-  `git add calc.ts ${f.name}.test.ts && git commit -q -m "feat: add ${f.name}"`,
+  `git add ${f.file}.ts ${f.name}.test.ts && git commit -q -m "feat: add ${f.name}"`,
 ];
 
 /** Runs the tests for itself before it approves, as the critic's instructions ask. */
@@ -114,7 +138,10 @@ export function goodEngineer(call: ModelCall): ModelTurn {
     case "review":
       return { text: "The change does what the issue asks.\n\nVERDICT: APPROVE", tokens };
     case "explore":
-      return { text: "Primary files: calc.ts. Related tests: calc.test.ts.", tokens };
+      return {
+        text: `Primary files: ${feature.file}.ts. Related tests: ${feature.file}.test.ts.`,
+        tokens,
+      };
     case "critic":
       return criticTurn(call, tokens);
     case "build": {

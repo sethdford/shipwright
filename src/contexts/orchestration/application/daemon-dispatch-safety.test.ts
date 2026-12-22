@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test";
-import { err } from "../../../shared/kernel/result";
+import { err, ok } from "../../../shared/kernel/result";
 import { createFakeDaemonPorts } from "../../../testing/fake-daemon-ports";
 import { createInMemoryDurability } from "../../../testing/in-memory-durability";
 import { DEFAULT_DAEMON_CONFIG } from "../domain/daemon-config";
@@ -127,6 +127,18 @@ describe("daemon dispatch safety", () => {
     s.advance(workerLeaseMs(CONFIG) + 1);
     await cycle(s);
     expect(s.controls.spawned).toHaveLength(2);
+  });
+
+  test("a pipeline that merged its work after the daemon died is finished, not run again", async () => {
+    const s = setup();
+    await cycle(s);
+    s.ports.runtime.isPidAlive = async () => false;
+    s.ports.issues.isIssueClosed = async () => ok(true);
+    s.advance(workerLeaseMs(CONFIG) + 1);
+    await cycle(s);
+    expect(s.controls.spawned).toHaveLength(1);
+    expect([...s.labels]).toContain("pipeline/complete");
+    expect([...s.labels]).not.toContain("in-progress");
   });
 
   test("the lease outlives a long poll interval", () => {

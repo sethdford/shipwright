@@ -189,6 +189,19 @@ diff through RefineAct, DecisionDiff silent-decision disclosure, JADE-1 Claim DA
 propagation, Kill-First BOED verification planning, and Dim-Factory risk calibration before
 rendering a signed `ProofReceipt`.
 
+### Factory run
+
+`bun run factory` (`tools/factory`, in CI as the `factory` job of `test.yml`, so a release waits for
+it) runs the product as a user has it: the real daemon, pipeline, loop, Claude CLI, git, database and
+agent sandbox. Only the model and GitHub are stand-ins on the same machine. Each scenario starts with
+labeled issues in an empty home folder and makes something go wrong: an agent whose code never works,
+one that rewrites the locked tests, a spent budget, a daemon killed in the middle of a build, a model
+or a GitHub that is down. After each one the rules in `tools/factory/rules.ts` must hold: at most four
+starts per issue, one pipeline per issue at a time, every billed token in the cost ledger, spend
+within one call of the daily cap, and no commit on main without a merged pull request.
+`bun run factory <name> --keep` runs one and keeps its folder. `FACTORY_SHIPWRIGHT_ROOT` points it at
+another checkout, to see whether a rule catches an old bug. It needs Linux, for `/proc`.
+
 ## Safety controls
 
 Spec §6.2, ADR-0007. Pure policies in `orchestration/domain` (`breaker`, `pause`, `budget`, `flow`,

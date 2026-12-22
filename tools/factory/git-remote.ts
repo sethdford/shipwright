@@ -41,8 +41,19 @@ export class FakeGitRemote {
     return this.git("update-ref", `refs/heads/${base}`, commit, onto) === null ? null : commit;
   }
 
+  conflicts(base: string, branch: string): boolean {
+    const [onto, from] = [this.head(base), this.head(branch)];
+    return onto !== null && from !== null && !this.git("merge-tree", "--write-tree", onto, from);
+  }
+
   deleteBranch(branch: string): void {
     this.git("update-ref", "-d", `refs/heads/${branch}`);
+  }
+
+  /** Commits that reached main after the project's first one, oldest first. */
+  newOnMain(): readonly string[] {
+    const shas = this.git("rev-list", "--reverse", "refs/heads/main") ?? "";
+    return shas.split("\n").slice(1);
   }
 
   read(branch: string, file: string): string | null {

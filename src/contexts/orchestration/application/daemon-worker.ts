@@ -20,6 +20,7 @@ import {
 } from "../domain/daemon-triage";
 import { fixLoopAllows } from "../domain/flow";
 import { dispatchKey, escalateFailure } from "./daemon-escalate";
+import { settleOrphan } from "./daemon-finish";
 import { appendDaemonEvent, DAEMON_ISSUE_POOL } from "./daemon-journal";
 import { checkDispatchGates } from "./gates";
 
@@ -201,25 +202,6 @@ async function spawnAndTrack(
   return true;
 }
 
-/**
- * Whether the pipeline an earlier daemon started for this issue is still alive. A daemon that died
- * leaves its lease to expire, and a second pipeline would work in the same worktree. Only trusted
- * up to `health.hardLimitS`, because the system reuses process ids.
- */
-async function hasLiveOrphan(
-  ports: DaemonPorts,
-  config: DaemonConfig,
-  issue: number,
-): Promise<boolean> {
-  const journal = await ports.durability.journal.read(`issue-${issue}`);
-  const last = journal.ok
-    ? journal.value.filter((e) => e.type === "daemon.spawn" || e.type === "daemon.reap").at(-1)
-    : undefined;
-  if (last?.type !== "daemon.spawn" || typeof last.data.pid !== "number") return false;
-  const ageMs = ports.now() - Date.parse(last.at);
-  return ageMs < config.health.hardLimitS * 1000 && ports.runtime.isPidAlive(last.data.pid);
-}
-
 /** Enforces global dispatch gates before claiming from `WorkQueue`, labels fenced, and spawns pipeline. */
 export async function claimAndDispatchOne(
   ports: DaemonPorts,
@@ -251,7 +233,6 @@ export async function claimAndDispatchOne(
     await escalateFailure(ports, config, { fence, ...item }, "retry_cap", why, opts.noGithub);
     return false;
   }
-  // The lease stays held, so the issue is looked at again when it expires.
-  if (await hasLiveOrphan(ports, config, item.issue)) return false;
+  if (await settleOrphan(ports, config, { fence, ...item }, opts.noGithub)) return false;
   return spawnAndTrack(ports, config, state, fence, item, opts.noGithub);
 }

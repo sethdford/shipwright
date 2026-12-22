@@ -41,3 +41,11 @@ export function meteredAgent(
     },
   };
 }
+
+/** The same ports, with every call of their agent written to their ledger. */
+export const withMeteredAgent = <
+  P extends { readonly agent: AgentRunner; readonly costs: AgentCostRecorder },
+>(
+  ports: P,
+  issueNumber: string,
+): P => ({ ...ports, agent: meteredAgent(ports.agent, ports.costs, issueNumber) });

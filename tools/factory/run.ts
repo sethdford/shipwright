@@ -1,0 +1,118 @@
+import { collect, livePipelines, watchPipelines } from "./evidence";
+import { alwaysTrue } from "./rules";
+import { labeled, SCENARIOS, type Scenario } from "./scenarios";
+import { createWorld, type World } from "./world";
+
+/** After the last issue is settled the daemon runs on: a rule may only break then. */
+const SETTLE_MS = 6000;
+const STOP_MS = 30_000;
+
+type Daemon = ReturnType<World["shipwright"]>;
+
+async function until(holds: () => boolean, deadline: number): Promise<boolean> {
+  while (Date.now() < deadline) {
+    if (holds()) return true;
+    await Bun.sleep(200);
+  }
+  return holds();
+}
+
+function startDaemon(world: World, output: string[]): Daemon {
+  const daemon = world.shipwright("daemon", "start");
+  for (const stream of [daemon.stdout, daemon.stderr]) {
+    void new Response(stream).text().then((text) => output.push(text));
+  }
+  return daemon;
+}
+
+/** Runs the daemon to the end of the scenario; returns why that went wrong, if it did. */
+async function drive(s: Scenario, world: World, output: string[]) {
+  const deadline = Date.now() + s.deadlineS * 1000;
+  let daemon = startDaemon(world, output);
+  if (s.crashWhen) {
+    const { crashWhen } = s;
+    if (!(await until(() => crashWhen(world), deadline))) output.push("the crash never came");
+    process.kill(world.daemonPid() ?? daemon.pid, "SIGKILL");
+    await daemon.exited;
+    daemon = startDaemon(world, output);
+  }
+  const finished = await until(() => s.over(world), deadline);
+  await Bun.sleep(SETTLE_MS);
+  const crashed = daemon.exitCode;
+  const stop = world.shipwright("daemon", "stop");
+  await stop.exited;
+  const stopped = await until(() => daemon.exitCode !== null, Date.now() + STOP_MS);
+  if (!stopped) daemon.kill("SIGKILL");
+  const problems = [
+    ...(finished ? [] : [`not finished after ${s.deadlineS} s`]),
+    ...(crashed === null ? [] : [`the daemon ended by itself with exit code ${crashed}`]),
+  ];
+  return { problems, stopped };
+}
+
+export interface ScenarioResult {
+  readonly name: string;
+  readonly problems: readonly string[];
+  readonly seconds: number;
+  readonly root: string;
+}
+
+export async function runScenario(s: Scenario, keep: boolean): Promise<ScenarioResult> {
+  const started = Date.now();
+  const world = createWorld(s.world);
+  const output: string[] = [];
+  const watch = watchPipelines(world.home);
+  try {
+    if (world.dailyCapUsd !== null) {
+      await world.shipwright("cost", "budget", "set", String(world.dailyCapUsd)).exited;
+    }
+    for (const feature of s.issues) labeled(world, feature);
+    const run = await drive(s, world, output);
+    const gone = await until(() => livePipelines(world.home).length === 0, Date.now() + STOP_MS);
+    watch.stop();
+    const evidence = collect(world, watch.most, run.stopped);
+    const maxStarts = 1 + Number(s.world.daemon?.max_retries ?? 2) + (s.crashWhen ? 1 : 0);
+    const rules = [...alwaysTrue({ maxStarts, parallel: s.issues.length }), s.expect];
+    const problems = [
+      ...run.problems,
+      ...(gone ? [] : ["a pipeline outlived the daemon that was stopped"]),
+      ...rules.flatMap((rule) => rule(evidence)),
+    ];
+    if (problems.length > 0) {
+      console.log(output.join("\n").slice(-4000));
+      console.log(world.logs().slice(-12_000));
+    }
+    const seconds = Math.round((Date.now() - started) / 1000);
+    return { name: s.name, problems, seconds, root: world.root };
+  } finally {
+    watch.stop();
+    world.close(keep);
+  }
+}
+
+if (import.meta.main) {
+  const keep = process.argv.includes("--keep");
+  const names = process.argv.slice(2).filter((a) => a !== "--keep");
+  const unknown = names.find((n) => !SCENARIOS.some((s) => s.name === n));
+  if (unknown) {
+    console.error(`Unknown scenario ${unknown}. Known: ${SCENARIOS.map((s) => s.name).join(", ")}`);
+    process.exit(2);
+  }
+  const chosen = SCENARIOS.filter((s) =>
+    names.length === 0 ? !s.openBug : names.includes(s.name),
+  );
+  if (names.length === 0) {
+    for (const s of SCENARIOS) if (s.openBug) console.log(`○ ${s.name}: not run, ${s.openBug}`);
+  }
+  let failed = 0;
+  for (const s of chosen) {
+    console.log(`▸ ${s.name}: ${s.shows}`);
+    const r = await runScenario(s, keep);
+    if (r.problems.length > 0) failed += 1;
+    console.log(`${r.problems.length > 0 ? "✗" : "✓"} ${r.name} (${r.seconds} s)`);
+    for (const p of r.problems) console.log(`    ${p}`);
+    if (keep) console.log(`    kept in ${r.root}`);
+  }
+  console.log(`${chosen.length - failed} of ${chosen.length} scenarios hold`);
+  process.exit(failed > 0 ? 1 : 0);
+}

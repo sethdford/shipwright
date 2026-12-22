@@ -62,8 +62,7 @@ HANDOFF_PROTECTED="${HANDOFF_PROTECTED:-$HANDOFF_PROTECTED_DEFAULT}"
 
 # Never part of the agent's output: .claude/ holds loop and pipeline runtime state (logs, state
 # files, artifacts) and agent configuration. Runtime state is not code, and the configuration is
-# for humans to change. Changes there are dropped, not delivered.
-# Spelled as patterns: with the plain name, `git add` fails in a repository that ignores .claude/.
+# for humans to change. Dropped, not delivered. (A plain name fails `git add` where it is ignored.)
 HANDOFF_EXCLUDE_PATHSPEC=(':(exclude,top).claud[e]' ':(exclude,top).claud[e]/*')
 
 _handoff_err() { printf 'patch-handoff: %s\n' "$*" >&2; }

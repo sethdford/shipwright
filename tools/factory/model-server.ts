@@ -29,6 +29,8 @@ export type ModelTurn =
   | { readonly status: number }
   | { readonly hang: true };
 
+const ONE_EACH = { input: 1, output: 1 };
+
 const textOf = (content: unknown): string => {
   if (typeof content === "string") return content;
   if (!Array.isArray(content)) return "";
@@ -43,7 +45,7 @@ const sse = (events: readonly { readonly type: string }[]): Response =>
 function answer(req: MessagesRequest, turn: ModelTurn & Turn, index: number): Response {
   const command = "bash" in turn ? turn.bash : undefined;
   const text = "text" in turn ? turn.text : "";
-  const tokens = turn.tokens ?? { input: 1, output: 1 };
+  const tokens = turn.tokens ?? ONE_EACH;
   const usage = { input_tokens: tokens.input, output_tokens: tokens.output };
   const input = { command, description: "scripted step" };
   const tool = { type: "tool_use", id: `toolu_step_${index}`, name: "Bash" };
@@ -90,6 +92,13 @@ const apiError = (status: number): Response =>
 
 /** Starts the server. `respond` sees every agent request; side calls (titles) never reach it. */
 export function startModel(respond: (call: ModelCall) => ModelTurn) {
+  /** What the account would be charged for: every answered request, side calls too. */
+  const billed = { tokens: 0 };
+  const bill = (req: MessagesRequest, turn: ModelTurn & Turn, index: number) => {
+    const { input, output } = turn.tokens ?? ONE_EACH;
+    billed.tokens += input + output;
+    return answer(req, turn, index);
+  };
   const server = Bun.serve({
     port: 0,
     hostname: "127.0.0.1",
@@ -100,13 +109,13 @@ export function startModel(respond: (call: ModelCall) => ModelTurn) {
       if (!pathname.endsWith("/v1/messages")) return new Response("{}", { status: 404 });
       const req = (await request.json()) as MessagesRequest;
       // Side calls (titles, summaries) carry no tools and are not a step of the script.
-      if (!req.tools?.length) return answer(req, { text: "done" }, 0);
+      if (!req.tools?.length) return bill(req, { text: "done" }, 0);
       const call = callOf(req);
       const turn = respond(call);
       if ("hang" in turn) return new Promise<Response>(() => {});
       if ("status" in turn) return apiError(turn.status);
-      return answer(req, turn, call.results.length);
+      return bill(req, turn, call.results.length);
     },
   });
-  return { url: `http://127.0.0.1:${server.port}`, stop: () => server.stop(true) };
+  return { url: `http://127.0.0.1:${server.port}`, billed, stop: () => server.stop(true) };
 }
