@@ -115,7 +115,7 @@ export class Sea {
   private readonly chores: (() => void)[];
   private readonly dots: Shape;
   private readonly blank: WebGLVertexArrayObject;
-  private readonly shadow: WebGLFramebuffer;
+  private readonly shadow: { target: WebGLFramebuffer; texture: WebGLTexture };
   /** No graphics card: each frame is slow, so the caller should draw only when something changes. */
   readonly software: boolean;
   private lastSet = "";
@@ -195,7 +195,7 @@ export class Sea {
     return { vao, buffer, count: mesh.index.length };
   }
 
-  private shadowMap(): WebGLFramebuffer {
+  private shadowMap(): { target: WebGLFramebuffer; texture: WebGLTexture } {
     const { gl } = this;
     const texture = gl.createTexture();
     gl.bindTexture(gl.TEXTURE_2D, texture);
@@ -210,7 +210,7 @@ export class Sea {
     gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.DEPTH_ATTACHMENT, gl.TEXTURE_2D, texture, 0);
     gl.drawBuffers([gl.NONE]);
     gl.bindFramebuffer(gl.FRAMEBUFFER, null);
-    return target;
+    return { target, texture };
   }
 
   private draw(shape: Shape): void {
@@ -246,11 +246,14 @@ export class Sea {
     gl.disable(gl.BLEND);
     programs.ship.use({ ...turn, uCasting: true });
     if (lead) {
-      gl.bindFramebuffer(gl.FRAMEBUFFER, this.shadow);
+      // A texture can't be read while it is drawn to, even by a shader that never gets that far.
+      gl.bindTexture(gl.TEXTURE_2D, null);
+      gl.bindFramebuffer(gl.FRAMEBUFFER, this.shadow.target);
       gl.viewport(0, 0, SHADOW, SHADOW);
       gl.clear(gl.DEPTH_BUFFER_BIT);
       this.draw(sails);
       gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+      gl.bindTexture(gl.TEXTURE_2D, this.shadow.texture);
       gl.viewport(0, 0, this.canvas.width, this.canvas.height);
     }
     gl.clear(gl.DEPTH_BUFFER_BIT);

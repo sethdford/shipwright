@@ -14,6 +14,7 @@ export { runHeartbeatTick } from "./application/connect-heartbeat";
 export { type DeployIO, runDeploy } from "./application/deploy";
 export { type GithubQueryIO, runGithubQuery } from "./application/github";
 export { type GithubAppIO, runGithubApp } from "./application/github-app";
+export * from "./application/mesh-cli";
 export { type PrIO, runPrLifecycle } from "./application/pr-lifecycle";
 export { runTracker, type TrackerIO } from "./application/tracker";
 export { runWebhook, type WebhookIO } from "./application/webhook";
@@ -85,6 +86,7 @@ export {
   parseDeploymentList,
   selectRollbackTarget,
 } from "./domain/deploy";
+export * from "./domain/federated-mesh";
 export {
   type ActionRunSummary,
   type AuthorBlameSummary,

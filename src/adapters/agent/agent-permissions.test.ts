@@ -93,6 +93,26 @@ describe("agent permission policy", () => {
     expect(policy.sandbox.network.allowedDomains).toEqual([]);
   });
 
+  test("tool folders under home are readable, and none of them holds a credential", () => {
+    const readable = AGENT_SANDBOX.filesystem?.allowRead ?? [];
+    expect(readable).toContain("~/.bun/bin");
+    expect(readable).toContain("~/.nvm");
+    const secrets = [
+      ...(AGENT_SANDBOX.filesystem?.denyRead ?? []),
+      "~/.cargo/credentials.toml",
+      "~/.config",
+      "~/.docker",
+      "~/.kube",
+      "~/.local/share/keyrings",
+      "~/.npmrc",
+      "~/.shipwright",
+    ];
+    for (const dir of readable) {
+      expect(dir.startsWith("~/")).toBe(true);
+      for (const secret of secrets) expect(`${secret}/`.startsWith(`${dir}/`)).toBe(false);
+    }
+  });
+
   test("the deny list holds the network, remote-git, privilege and config-write entries", () => {
     for (const entry of [
       "Bash(curl *)",

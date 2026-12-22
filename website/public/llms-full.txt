@@ -1,12 +1,6 @@
 # Shipwright — Complete Documentation Corpus (llms-full.txt)
 
 ---
-# This page isn’t on the chart
-URL: https://sethdford.github.io/shipwright/404/
-
-
-
----
 # Compare
 URL: https://sethdford.github.io/shipwright/compare/
 
@@ -3221,8 +3215,14 @@ lives outside the agent's working tree, because MCP servers run outside the sand
 
 The sandbox gives the agent's shell commands no network at all. On Linux it needs `bubblewrap` and
 `socat` (`sudo apt-get install -y bubblewrap socat`). Without them the agent refuses to start, and
-`shipwright doctor` tells you what is missing. Steps that download packages belong in your setup, not
-in the agent's work.
+`shipwright doctor` tells you what is missing. macOS has its sandbox built in, so there is nothing to
+install. Steps that download packages belong in your setup, not in the agent's work.
+
+Shell commands also cannot read your home folder, apart from the project and the folders where tools
+live, such as `~/.bun/bin`, `~/.nvm` and `~/.pyenv`. If the agent reports `command not found` for a tool
+you have, its folder is probably missing from `sandbox.filesystem.allowRead` in
+`config/agent-permissions.json`. On macOS a command cannot open a port either, so a test that starts a
+local server fails when the agent runs it. Shipwright's own test run is outside the sandbox.
 
 ### Isolate the whole agent process
 

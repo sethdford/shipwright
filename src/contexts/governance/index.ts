@@ -14,6 +14,7 @@ export { type ImmuneIO, runImmune } from "./application/immune";
 export { classifyRuns, type MinedDraft, mineDrafts, type RunLog } from "./application/learn";
 export * from "./application/review-by-exception";
 export * from "./application/sandbox-cli";
+export * from "./application/zk-cli";
 export * from "./domain/action-verifier";
 export * from "./domain/assurance-envelope";
 export * from "./domain/bft-specguard";
@@ -39,6 +40,7 @@ export {
 export { globMatch } from "./domain/glob";
 export * from "./domain/guard-synthesizer";
 export * from "./domain/iac-parsers";
+export * from "./domain/iac-plan-json";
 export * from "./domain/iac-policy-verifier";
 export * from "./domain/immune-system";
 export {
@@ -73,4 +75,5 @@ export {
 export * from "./domain/review-by-exception";
 export * from "./domain/seccomp-bpf";
 export * from "./domain/spec-lock-honesty";
+export * from "./domain/zk-disclosure";
 export type { DocSource, RepoDocs } from "./ports";

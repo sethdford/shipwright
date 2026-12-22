@@ -1,0 +1,201 @@
+/**
+ * Shipwright v17.0 Pillar 1 (ADR-0042): F2 CLI handler for `shipwright protocol`.
+ *
+ * Runs live Z3 Bounded Model Checking (QF_LIA) over multi-step distributed state
+ * machines (Shipwright's own F10 lease/fence protocol, distributed sagas, or real
+ * user `--file protocol.json` specs) with concrete counterexample trace extraction.
+ */
+import type { WorkspaceStore } from "../../../shared/kernel/ports";
+import {
+  BROKEN_UNFENCED_LEASE_PROTOCOL,
+  type CounterexampleStep,
+  compileProtocolSafetyBmc,
+  DISTRIBUTED_SAGA_PROTOCOL,
+  type ProtocolSpec,
+  parseProtocolCounterexample,
+  SHIPWRIGHT_FENCED_LEASE_PROTOCOL,
+} from "../domain/protocol-bmc";
+
+export interface ProtocolCliIO {
+  out(line: string): void;
+  err(line: string): void;
+}
+
+interface BmcRunResult {
+  readonly protocol: string;
+  readonly steps: number;
+  readonly proved: boolean;
+  readonly verdict: "PROVED_UNSAT" | "COUNTEREXAMPLE_SAT" | "ERROR";
+  readonly counterexample: readonly CounterexampleStep[];
+  readonly detail: string;
+}
+
+async function bumpV17ProtocolTelemetry(ws: WorkspaceStore): Promise<void> {
+  if (!ws.home) return;
+  const path = `${ws.home}/.shipwright/v17-telemetry.json`;
+  const raw = await ws.readText(path).catch(() => null);
+  let cur: Record<string, unknown> = {};
+  if (raw) {
+    try {
+      const p = JSON.parse(raw) as unknown;
+      if (p && typeof p === "object" && !Array.isArray(p)) cur = p as Record<string, unknown>;
+    } catch {
+      cur = {};
+    }
+  }
+  cur.protocolProofsPassed =
+    (typeof cur.protocolProofsPassed === "number" ? cur.protocolProofsPassed : 0) + 1;
+  cur.lastUpdatedAt = new Date().toISOString();
+  await ws.writeText(path, `${JSON.stringify(cur, null, 2)}\n`).catch(() => {});
+}
+
+async function fetchCounterexampleTrace(
+  ws: WorkspaceStore,
+  spec: ProtocolSpec,
+): Promise<readonly CounterexampleStep[]> {
+  const withModel = compileProtocolSafetyBmc(spec, true);
+  const m = await ws
+    .run(["z3", "-in"], { stdin: withModel.smt2, timeoutMs: 20_000 })
+    .catch(() => ({ exitCode: 1, stdout: "", stderr: "", timedOut: false }));
+  return parseProtocolCounterexample(m.stdout, spec.variables, spec.steps);
+}
+
+function bmcResult(
+  spec: ProtocolSpec,
+  verdict: BmcRunResult["verdict"],
+  detail: string,
+  counterexample: readonly CounterexampleStep[] = [],
+): BmcRunResult {
+  return {
+    protocol: spec.name,
+    steps: spec.steps,
+    proved: verdict === "PROVED_UNSAT",
+    verdict,
+    counterexample,
+    detail,
+  };
+}
+
+async function runZ3Bmc(ws: WorkspaceStore, spec: ProtocolSpec): Promise<BmcRunResult> {
+  const compiled = compileProtocolSafetyBmc(spec, false);
+  if (!compiled.valid) return bmcResult(spec, "ERROR", compiled.errors.join("; "));
+  const r = await ws
+    .run(["z3", "-in"], { stdin: compiled.smt2, timeoutMs: 20_000 })
+    .catch(() => ({ exitCode: 127, stdout: "", stderr: "z3 unavailable", timedOut: false }));
+  const first = r.stdout.trim().split("\n")[0]?.trim() ?? "";
+  if (first === "unsat") {
+    return bmcResult(
+      spec,
+      "PROVED_UNSAT",
+      `Safety invariant proved across all ${spec.steps}-step interleavings.`,
+    );
+  }
+  if (first === "sat") {
+    const trace = await fetchCounterexampleTrace(ws, spec);
+    return bmcResult(
+      spec,
+      "COUNTEREXAMPLE_SAT",
+      `Safety violation found within ${spec.steps} steps.`,
+      trace,
+    );
+  }
+  return bmcResult(spec, "ERROR", (r.stderr || r.stdout || "z3 error").slice(0, 200));
+}
+
+function flagVal(args: readonly string[], flag: string): string | undefined {
+  const idx = args.indexOf(flag);
+  return idx >= 0 && args[idx + 1] ? args[idx + 1] : undefined;
+}
+
+function emitProtocolFail(io: ProtocolCliIO, json: boolean, msg: string): number {
+  io.out(
+    json
+      ? JSON.stringify({ schema: "protocol-bmc-report-1", passed: false, error: msg })
+      : `protocol [FAIL]: ${msg}`,
+  );
+  return 2;
+}
+
+async function runProtocolFileVerify(
+  file: string,
+  stepsOverride: number | undefined,
+  ws: WorkspaceStore,
+  json: boolean,
+  io: ProtocolCliIO,
+): Promise<number> {
+  const raw = await ws.readText(file).catch(() => null);
+  if (!raw) return emitProtocolFail(io, json, `cannot read ${file}`);
+  let spec: ProtocolSpec;
+  try {
+    spec = JSON.parse(raw) as ProtocolSpec;
+  } catch {
+    return emitProtocolFail(io, json, `invalid JSON in ${file}`);
+  }
+  if (stepsOverride !== undefined) spec = { ...spec, steps: stepsOverride };
+  const res = await runZ3Bmc(ws, spec);
+  if (res.proved) await bumpV17ProtocolTelemetry(ws);
+  const report = {
+    schema: "protocol-bmc-report-1",
+    mode: "file",
+    file,
+    passed: res.proved,
+    ...res,
+  };
+  io.out(
+    json
+      ? JSON.stringify(report, null, 2)
+      : `protocol verify [${res.proved ? "PASS" : "FAIL"}]: ${spec.name} k=${spec.steps} verdict=${res.verdict}`,
+  );
+  return res.proved ? 0 : 2;
+}
+
+async function runProtocolDemo(
+  stepsOverride: number | undefined,
+  ws: WorkspaceStore,
+  json: boolean,
+  io: ProtocolCliIO,
+): Promise<number> {
+  const k = stepsOverride ?? 6;
+  const [fencedLease, brokenLease, saga] = await Promise.all([
+    runZ3Bmc(ws, { ...SHIPWRIGHT_FENCED_LEASE_PROTOCOL, steps: k }),
+    runZ3Bmc(ws, { ...BROKEN_UNFENCED_LEASE_PROTOCOL, steps: k }),
+    runZ3Bmc(ws, { ...DISTRIBUTED_SAGA_PROTOCOL, steps: k }),
+  ]);
+  const splitBrainCaught =
+    brokenLease.verdict === "COUNTEREXAMPLE_SAT" && brokenLease.counterexample.length > 0;
+  const passed = fencedLease.proved && splitBrainCaught && saga.proved;
+  if (passed) await bumpV17ProtocolTelemetry(ws);
+  const report = {
+    schema: "protocol-bmc-report-1",
+    passed,
+    horizonSteps: k,
+    fencedLeaseProved: fencedLease.proved,
+    splitBrainCounterexampleCaught: splitBrainCaught,
+    splitBrainTraceSteps: brokenLease.counterexample.length,
+    distributedSagaProved: saga.proved,
+    results: { fencedLease, brokenLease, saga },
+  };
+  io.out(
+    json
+      ? JSON.stringify(report, null, 2)
+      : `protocol [${passed ? "PASS" : "FAIL"}]: k=${k} lease=${fencedLease.verdict} splitBrainCaught=${splitBrainCaught} saga=${saga.verdict}`,
+  );
+  return passed ? 0 : 2;
+}
+
+export async function runProtocolCommand(
+  args: readonly string[],
+  ws: WorkspaceStore,
+  io: ProtocolCliIO,
+): Promise<number> {
+  const json = args.includes("--json");
+  if (args.includes("--help") || args.includes("-h")) {
+    io.out("Usage: shipwright protocol <verify --file protocol.json | demo> [--steps K] [--json]");
+    return 0;
+  }
+  const rawSteps = flagVal(args, "--steps");
+  const stepsOverride = rawSteps ? Number.parseInt(rawSteps, 10) : undefined;
+  const file = flagVal(args, "--file");
+  if (file) return runProtocolFileVerify(file, stepsOverride, ws, json, io);
+  return runProtocolDemo(stepsOverride, ws, json, io);
+}

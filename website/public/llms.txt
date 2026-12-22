@@ -50,7 +50,6 @@
 
 ## Getting Started & Overview
 
-- [This page isn’t on the chart](https://sethdford.github.io/shipwright/404/): The page you asked for doesn’t exist.
 - [Compare](https://sethdford.github.io/shipwright/compare/): How Shipwright differs from vendor-hosted agent services across cryptographic attestations, DST verification, security, A2A interop, and cost.
 - [FAQ](https://sethdford.github.io/shipwright/faq/): Frequently asked questions about Shipwright.
 - [Shipwright](https://sethdford.github.io/shipwright/): Universal Formally Verified Autonomous Control Plane — from code & PRs to Ops/AIOps, Data Pipelines, IaC/FinOps, Supply-Chain, DB Migrations & Regulated Compliance.

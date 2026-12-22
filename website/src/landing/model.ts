@@ -108,7 +108,7 @@ export const SAIL_COUNT = SAILS.length;
 
 
 /** The middle of each sail, for the labels that name it. */
-export const SAIL_CENTRES: Vec[] = SAILS.map((grid) => grid(0.5, 0.55));
+export const SAIL_CENTRES: Vec[] = SAILS.map((grid) => grid(0.33, 0.55));
 
 type Surface = (u: number, v: number) => Vec;
 

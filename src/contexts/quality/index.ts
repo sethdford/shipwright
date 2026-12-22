@@ -12,6 +12,7 @@ export {
   runBrowserProof,
 } from "./application/browser-proof";
 export { CANDIDATE_TITLE, candidateVerifier } from "./application/candidate-verifier";
+export * from "./application/contract-cli";
 export {
   CRITIC_CHECKS,
   CRITIC_INSTRUCTIONS,
@@ -51,6 +52,7 @@ export {
 } from "./application/patch-guard";
 export * from "./application/pcc";
 export { type ProofReport, type ProofRequest, runProof } from "./application/proof";
+export * from "./application/protocol-cli";
 export { type ProveIO, runProve } from "./application/prove";
 export { type RedteamIO, runRedteam } from "./application/redteam";
 export { type RegressionIO, runRegression } from "./application/regression";
@@ -107,6 +109,7 @@ export {
   type SurvivalInput,
   type SurvivalSample,
 } from "./domain/code-survival";
+export * from "./domain/contract-prover";
 export * from "./domain/data-pipeline-verifier";
 export { headerPath } from "./domain/diff-paths";
 export * from "./domain/diff-verify";
@@ -181,6 +184,7 @@ export type {
   WebResult,
 } from "./domain/proof/result";
 export * from "./domain/proofglass-taint";
+export * from "./domain/protocol-bmc";
 export {
   type CaseScore,
   decideRatchet,
