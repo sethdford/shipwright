@@ -16,6 +16,13 @@ async function isExecutable(ws: WorkspaceStore, path: string): Promise<boolean> 
   return probe.exitCode === 0;
 }
 
+async function isLinuxHost(ws: WorkspaceStore): Promise<boolean> {
+  const r = await ws
+    .run(["uname", "-s"], { timeoutMs: 5_000 })
+    .catch(() => ({ exitCode: 1, stdout: "", stderr: "", timedOut: false }));
+  return r.exitCode === 0 && r.stdout.trim() === "Linux";
+}
+
 export async function resolveNativeCrateBinary(
   ws: WorkspaceStore,
   crateName: string,
@@ -31,10 +38,20 @@ export async function resolveNativeCrateBinary(
   if (ws.home && (await isExecutable(ws, cached))) return { ok: true, binaryPath: cached };
 
   const manifest = `${root}/native/${crateName}/Cargo.toml`;
+  const baseArgs = [
+    "cargo",
+    "build",
+    "--release",
+    "--manifest-path",
+    manifest,
+    "--target-dir",
+    targetDir,
+  ];
+  const argv = (await isLinuxHost(ws))
+    ? ["env", "RUSTFLAGS=-C relocation-model=pic -C link-arg=-Wl,-z,relro,-z,now", ...baseArgs]
+    : baseArgs;
   const build = await ws
-    .run(["cargo", "build", "--release", "--manifest-path", manifest, "--target-dir", targetDir], {
-      timeoutMs: 90_000,
-    })
+    .run(argv, { timeoutMs: 90_000 })
     .catch(() => ({ exitCode: 127, stdout: "", stderr: "cargo unavailable", timedOut: false }));
   if (build.exitCode !== 0) {
     return {

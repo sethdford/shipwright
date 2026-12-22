@@ -38,12 +38,16 @@ describe("seccomp-bpf (v14.0 Pillar 5)", () => {
 
   test("enforces all kernel enforcement flags in parseSandboxSelfTestOutput", () => {
     const ok = parseSandboxSelfTestOutput(
-      '{"verifier":"sandbox-rs","zero_external_crates":true,"seccompActive":true,"noNewPrivs":true,"landlockAbi":0,"blockedAfInet":true,"blockedAfInet6":true,"blockedPtrace":true,"allowedSafeSyscalls":true,"bpfInstructions":23,"PASS":true}',
+      '{"verifier":"sandbox-rs","zero_external_crates":true,"seccompActive":true,"noNewPrivs":true,"landlockAbi":0,"blockedAfInet":true,"blockedAfInet6":true,"blockedPtrace":true,"allowedSafeSyscalls":true,"allowedFileWork":true,"bpfInstructions":23,"PASS":true}',
     );
     expect(ok?.passed).toBe(true);
     const leaked = parseSandboxSelfTestOutput(
-      '{"verifier":"sandbox-rs","zero_external_crates":true,"seccompActive":true,"noNewPrivs":true,"landlockAbi":0,"blockedAfInet":false,"blockedAfInet6":true,"blockedPtrace":true,"allowedSafeSyscalls":true,"bpfInstructions":23,"PASS":true}',
+      '{"verifier":"sandbox-rs","zero_external_crates":true,"seccompActive":true,"noNewPrivs":true,"landlockAbi":0,"blockedAfInet":false,"blockedAfInet6":true,"blockedPtrace":true,"allowedSafeSyscalls":true,"allowedFileWork":true,"bpfInstructions":23,"PASS":true}',
     );
     expect(leaked?.passed).toBe(false);
+    const useless = parseSandboxSelfTestOutput(
+      '{"verifier":"sandbox-rs","zero_external_crates":true,"seccompActive":true,"noNewPrivs":true,"landlockAbi":7,"blockedAfInet":true,"blockedAfInet6":true,"blockedPtrace":true,"allowedSafeSyscalls":true,"allowedFileWork":false,"bpfInstructions":23,"PASS":true}',
+    );
+    expect(useless?.passed).toBe(false);
   });
 });

@@ -30,6 +30,7 @@ LABEL org.opencontainers.image.licenses="MIT"
 # Install runtime dependencies
 RUN apt-get update && apt-get install -y --no-install-recommends \
     bash \
+    bubblewrap \
     curl \
     git \
     jq \
@@ -37,6 +38,7 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
     tmux \
     ca-certificates \
     procps \
+    socat \
     && rm -rf /var/lib/apt/lists/*
 
 # Install Node.js 20 (for Claude CLI and npm postinstall)

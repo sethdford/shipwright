@@ -2,7 +2,7 @@ import { existsSync } from "node:fs";
 import { dirname, join } from "node:path";
 import type { LoopPorts, PipelinePorts } from "../../contexts/delivery";
 import type { Durability } from "../../shared/kernel/durability";
-import { CliAgentRunner } from "../agent/cli-agent-runner";
+import { buildCliAgent } from "../agent/build-cli-agent";
 import { buildStewardPorts } from "../github/build-steward-ports";
 import { GhGithubWriter } from "../github/gh-github-writer";
 import { BashCommandRunner, testEnv } from "../process/bash-command-runner";
@@ -91,7 +91,7 @@ export function buildLoopPorts(
   const cleanEnv = definedEnv(env);
   return {
     durability,
-    agent: new CliAgentRunner(runner, env),
+    agent: buildCliAgent(env, runner),
     commands: new BashCommandRunner(runner, testEnv(env), gateScript),
     git: new GitLoopOps(runner, env, gateScript),
     artifacts: new FsTextArtifactStore(),
@@ -128,7 +128,7 @@ export function buildPipelinePorts(
   const progressMarker = buildProgressMarker(env);
   return {
     durability,
-    agent: new CliAgentRunner(runner, env),
+    agent: buildCliAgent(env, runner),
     commands,
     git: new GitPipelineOps(runner, env),
     handoff: new ScriptPatchHandoff(runner, env, scriptDir, join(shipwrightRoot, "scripts")),

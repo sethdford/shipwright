@@ -1,9 +1,7 @@
-import { idempotencyKey } from "../../../shared/kernel/durability";
 import type { AdapterError } from "../../../shared/kernel/ports";
 import { err, ok, type Result } from "../../../shared/kernel/result";
 import type { LoopOptions } from "../domain/loop-args";
 import {
-  alreadyDoneEvidence,
   detectStuckness,
   evaluateMaxIterations,
   type LoopRunState,
@@ -11,6 +9,7 @@ import {
 } from "../domain/loop-convergence";
 import { renderLoopStateMarkdown } from "../domain/loop-state";
 import type { LoopPorts } from "../loop-ports";
+import { acceptAlreadyDone, commitCompletedWork, refuseDoneWithoutChange } from "./loop-completion";
 import {
   buildIterationInput,
   checkLoopSignals,
@@ -29,6 +28,7 @@ import {
 } from "./loop-iteration";
 import { journalTestGateAndProgress } from "./loop-progress";
 import { acquireLoopLease, LOOP_LEASE_MS, prepareLoopRun } from "./loop-session";
+import { withLeaseKeepAlive } from "./pipeline-lease";
 
 export interface LoopResult {
   readonly runId: string;
@@ -41,19 +41,6 @@ export interface LoopResult {
 }
 
 type LoopContext = LoopFrontierState;
-
-async function commitCompletedWork(state: LoopRunState, ctx: LoopContext): Promise<LoopRunState> {
-  const key = idempotencyKey("loop", state.runId, "commit", String(state.iteration));
-  const begun = await ctx.ports.durability.sideEffects.begin(ctx.fence, key);
-  let totalCommits = state.totalCommits;
-  if (begun.ok && begun.value.state === "pending") {
-    const res = await ctx.ports.git.autoCommit(ctx.repoRoot, `feat: ${state.goal.slice(0, 72)}`);
-    if (res.ok && res.value) totalCommits++;
-    await ctx.ports.durability.sideEffects.finish(ctx.fence, key, { committed: res.ok });
-  }
-  ctx.emit(`✓ LOOP_COMPLETE accepted on iteration ${state.iteration}/${state.maxIterations}`);
-  return { ...state, totalCommits, status: "complete" };
-}
 
 async function checkStuckness(
   state: LoopRunState,
@@ -132,18 +119,20 @@ function advanceMetrics(
   };
 }
 
-/** Nothing to change is an answer, not a stall: end here instead of tripping stuck detection. */
-function acceptAlreadyDone(
+/** Decides on a LOOP_COMPLETE whose tests pass: refused, sent back by the critic, or committed. */
+async function judgeCompletion(
   state: LoopRunState,
   iter: IterationResult,
   insertions: number,
-  testsPassed: boolean,
   ctx: LoopContext,
-): LoopRunState | null {
-  const evidence = alreadyDoneEvidence(iter.outputText);
-  if (!evidence || insertions !== 0 || !testsPassed) return null;
-  ctx.emit(`✓ ALREADY_DONE accepted on iteration ${state.iteration}: ${evidence}`);
-  return { ...state, status: "already_done" };
+): Promise<LoopRunState> {
+  const refused = await refuseDoneWithoutChange(state, insertions, ctx);
+  const probed = refused
+    ? { accepted: false, state: refused }
+    : await verifyCandidateWithProbeCritic(state, ctx);
+  if (probed.accepted) return commitCompletedWork(probed.state, ctx);
+  if (probed.state.status !== "running") return probed.state;
+  return evaluateStopConditions(probed.state, iter.outputText, insertions, ctx);
 }
 
 async function finishIteration(
@@ -172,10 +161,7 @@ async function finishIteration(
   const done = acceptAlreadyDone(state, iter, insertions, gate.passed, ctx);
   if (done) return done;
   if (iter.completedSignal && gate.passed && state.qualityGatePassed) {
-    const probed = await verifyCandidateWithProbeCritic(state, ctx);
-    if (probed.accepted) return commitCompletedWork(probed.state, ctx);
-    if (probed.state.status !== "running") return probed.state;
-    return evaluateStopConditions(probed.state, iter.outputText, insertions, ctx);
+    return judgeCompletion(state, iter, insertions, ctx);
   }
   if (stalledReason) {
     ctx.emit(`✗ Circuit breaker tripped (progress stalled): ${stalledReason}`);
@@ -205,7 +191,11 @@ async function runIterationCycle(state: LoopRunState, ctx: LoopContext): Promise
     });
     return { ...state, status: "budget_exhausted" };
   }
-  await ctx.ports.durability.queue.heartbeat(ctx.fence, LOOP_LEASE_MS);
+  const lease = await ctx.ports.durability.queue.heartbeat(ctx.fence, LOOP_LEASE_MS);
+  if (!lease.ok) {
+    ctx.emit(`✗ Loop stopped: this run lost its lease (${lease.error.message}).`);
+    return { ...state, status: "failed" };
+  }
   ctx.emit(`▸ Iteration ${state.iteration + 1}/${state.maxIterations}`);
   const iterInput = buildIterationInput(state, budget.ok ? budget.value : null, ctx);
   const iterRes = await executeLoopIteration(
@@ -229,9 +219,12 @@ async function driveLoop(initial: LoopRunState, ctx: LoopContext): Promise<LoopR
       loopStartCommit: initial.loopStartCommit,
     },
   });
-  let state = await initializeLoopExplorer(initial, ctx);
+  // An agent turn or a test run can outlast the lease, so it is renewed all through the work.
+  const held = <T>(fn: () => Promise<T>) => withLeaseKeepAlive(ctx.ports, ctx.fence, fn);
+  let state = await held(() => initializeLoopExplorer(initial, ctx));
   while (state.status === "running") {
-    state = await runIterationCycle(state, ctx);
+    const before = state;
+    state = await held(() => runIterationCycle(before, ctx));
     const md = renderLoopStateMarkdown(
       state,
       new Date(ctx.ports.now()).toISOString(),

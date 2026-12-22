@@ -312,7 +312,7 @@ All 16 stages enabled. Plan, design, review, pr, merge, and deploy require appro
 
 ### Autonomous (`autonomous`)
 
-Runs without human gates. 14 stages are enabled: all except deploy and validate, which are disabled. The `audit` stage runs here, and `merge` and `monitor` are enabled.
+Runs without human gates. 14 stages are enabled: all except deploy and validate, which are disabled. The `audit` stage runs here, and `merge` and `monitor` are enabled. With no deploy to measure, `monitor` reports "not measured" and passes.
 
 ### Deployed (`deployed`)
 

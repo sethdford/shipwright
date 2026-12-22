@@ -16,13 +16,41 @@ Shipwright **v16.0 (`ADR-0041`)** turns Shipwright's machine-verified verificati
 | **5. Zero-Downtime DB Migrations** | `shipwright migrate demo --json` | `shipwright_migrate_verify` | Z3 `QF_LIA` expand-contract lock-safety & reversibility + live dual-version (N-1 / N+1) SQLite query verification | `MigrationWriter` / `FencedMigrationWriter` |
 | **6. MLOps & Regulated Compliance** | `shipwright comply demo --json` | `shipwright_comply_gate` | Honesty Lock ML gate (0 silent arm drops + exact sign-test) + Z3 double-entry conservation + `WOTS-SHA256-w16` SOC 2 / ISO 27001 / HIPAA bundle | Offline PQ verifier |
 
+## Production Real-File & Offline WOTS Verification (`v16.1`)
+
+Every Enterprise Pack operates directly on real manifests, SQL files, JSON specs, CLI flags, and offline post-quantum artifacts (exiting `0` on proof, `2` fail-closed on violation or tamper):
+
+```bash
+# Pack 1 — Verify a real alert or scaling target with Z3 + F10 fencing
+shipwright ops verify --target checkout-api --namespace production --replicas 4 --json
+shipwright ops verify --file alert.json --json
+
+# Pack 2 — Verify real schema evolution + Z3 column PII IFC + invariants
+shipwright data verify --file pipeline.json --json
+
+# Pack 3 — Verify real Terraform (.tf) or Kubernetes (.yaml) manifests with Z3
+shipwright iac verify --file infra/main.tf --json
+shipwright iac verify --file k8s/deployment.yaml --json
+
+# Pack 4 — Sign a WOTS-SHA256-w16 release receipt & verify offline
+shipwright supply-chain attest --out release-receipt.json --json
+shipwright supply-chain verify --receipt release-receipt.json --json
+
+# Pack 5 — Verify a real SQL migration (-- DOWN split + Z3 expand-contract)
+shipwright migrate verify --file migrations/001_expand.sql --phase expand --json
+
+# Pack 6 — Sign a WOTS-SHA256-w16 SOC 2 / ISO 27001 / HIPAA bundle & verify offline
+shipwright comply bundle --out compliance-bundle.json --json
+shipwright comply verify --bundle compliance-bundle.json --json
+```
+
 ## Try All 6 Packs Live (Zero API Keys)
 
 ```bash
 # Run all 34 live non-mocked stages (v5–v16) in one command
 shipwright demo
 
-# Or verify any Enterprise Pack directly with structured JSON output
+# Or run any Enterprise Pack built-in self-proof directly
 shipwright ops demo --json
 shipwright data demo --json
 shipwright iac demo --json
@@ -33,5 +61,5 @@ shipwright comply demo --json
 
 ## Live Control Plane Studio & Discovery
 
-- **Dashboard API:** `GET /api/frontier/v16` reports all 6 active domain engines and live run counters (`~/.shipwright/v16-telemetry.json`) surfaced in **Safety → Proof & Quality** (`v5.0–v16.0`).
+- **Dashboard API:** `GET /api/frontier/v16` reports all 6 active domain engines and live run counters (`~/.shipwright/v16-telemetry.json`) surfaced in **Safety → Proof & Quality** (`v5.0–v16.1`).
 - **Agent Discovery:** run `shipwright capabilities --json` or `shipwright mcp-server --describe` to inspect all **27 governed MCP tools** mediated by the TAP Reference Monitor.

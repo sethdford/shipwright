@@ -292,7 +292,7 @@ shipwright cleanup [--force]
 AI/ML Model Ops Release Gate & WOTS-signed SOC 2 / ISO 27001 / HIPAA Compliance Bundle
 
 ```text
-shipwright comply <ml-gate|audit|bundle|demo> [--json]
+shipwright comply <verify --bundle file.json | bundle [--out file.json] | ml-gate | audit | demo> [--json]
 ```
 
 ## `connect`
@@ -368,7 +368,7 @@ shipwright dashboard <start|stop|status|build|help>
 Verified Data Pipelines — schema evolution, Z3 PII IFC proofs, and F10 backfill
 
 ```text
-shipwright data <verify|ifc|shadow|backfill|demo> [--json]
+shipwright data <verify [--file pipeline.json]|ifc|shadow|backfill|demo> [--json]
 ```
 
 ## `db`
@@ -828,7 +828,7 @@ shipwright hygiene <report|structure|naming|dead-code|dependencies|platform-refa
 Infrastructure-as-Code Policy Verifier (Terraform/K8s Z3) & Cloud FinOps right-sizing
 
 ```text
-shipwright iac <verify|finops|demo> [--json]
+shipwright iac <verify [--file main.tf|deploy.yaml|plan.json]|finops|demo> [--json]
 ```
 
 ## `immune`
@@ -1006,7 +1006,7 @@ shipwright merge-train <plan|verify-merkle|crdt> [--input PATH] [--leaf N] [--de
 Zero-Downtime Database Migrations — Z3 expand-contract proofs, dual-version SQLite & F10 apply
 
 ```text
-shipwright migrate <verify|shadow|apply|demo> [--json]
+shipwright migrate <verify [--file mig.sql --phase expand|backfill|contract]|shadow|apply|demo> [--json]
 ```
 
 ## `mission-control`
@@ -1040,7 +1040,7 @@ shipwright mutate [--base REF] [--file PATH] [--min-score PCT] [--dry-run] [--js
 Autonomous Operations & AIOps — Z3 blast-radius proofs and F10-fenced remediation
 
 ```text
-shipwright ops <plan|verify|apply|rollback|demo> [--json]
+shipwright ops <verify [--file alert.json | --target svc --namespace ns --replicas N]|plan|apply|rollback|demo> [--json]
 ```
 
 ## `optimize`
@@ -1617,7 +1617,7 @@ shipwright stream <start|stop|list|watch|replay|config|help> [args]
 Zero-Trust Supply-Chain — SBOM/lockfile, ELF64 audit, hermetic sandbox & WOTS attestation
 
 ```text
-shipwright supply-chain <verify|attest|demo> [--json]
+shipwright supply-chain <verify --receipt file.json | attest [--out file.json] | demo> [--json]
 ```
 
 ## `testgen`

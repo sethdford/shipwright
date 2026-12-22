@@ -253,6 +253,14 @@ async function buildReceiptAndPrBody(
   return art.blockReason ? { body: fullBody, blockReason: art.blockReason } : { body: fullBody };
 }
 
+/** Keyed by commit: a resumed run whose branch moved on since the first push has to push again. */
+async function pushRunBranch(runId: string, branch: string, ctx: StageContext) {
+  const head = await ctx.ports.git.headSha(ctx.repoRoot);
+  if (!head.ok) return head;
+  const key = idempotencyKey("pipeline", runId, "push", branch, head.value);
+  return ctx.ports.githubWriter.pushBranch(ctx.fence, key, ctx.repoRoot, branch);
+}
+
 export async function runPr(
   state: PipelineState,
   ctx: StageContext,
@@ -266,15 +274,12 @@ export async function runPr(
   const cur = await ctx.ports.git.currentBranch(ctx.repoRoot);
   const branch = curr.branch || (cur.ok ? cur.value : "main");
   const { body, blockReason } = await buildReceiptAndPrBody(curr, branch, ctx);
-  if (blockReason) {
-    return err({ kind: "failed", message: blockReason });
-  }
+  if (blockReason) return err({ kind: "failed", message: blockReason });
   if (ctx.opts.noGithub) {
     ctx.emit("  GitHub disabled (--no-github) — proof receipt written, skipping PR creation");
     return ok({ updates: { appProofStatus: curr.appProofStatus } });
   }
-  const pushKey = idempotencyKey("pipeline", curr.runId, "push", branch);
-  const pushed = await ctx.ports.githubWriter.pushBranch(ctx.fence, pushKey, ctx.repoRoot, branch);
+  const pushed = await pushRunBranch(curr.runId, branch, ctx);
   if (!pushed.ok) return pushed;
   const prKey = idempotencyKey("pipeline", curr.runId, "pr", branch);
   const created = await ctx.ports.githubWriter.createPullRequest(ctx.fence, prKey, {

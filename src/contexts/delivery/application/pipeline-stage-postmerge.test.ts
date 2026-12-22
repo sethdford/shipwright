@@ -9,6 +9,7 @@ function makeFixture(overrides?: {
   deploy?: PipelineDeployPort;
   commandExitCode?: number;
   files?: Record<string, string>;
+  deploys?: boolean;
 }) {
   const files = new Map<string, string>(Object.entries(overrides?.files ?? {}));
   const journal: Array<{ type: string; data: Record<string, unknown> }> = [];
@@ -17,7 +18,9 @@ function makeFixture(overrides?: {
     branch: "feat/test",
     prUrl: "https://github.com/org/repo/pull/42",
     issueNumber: "42",
-    testCmd: "bun test",
+    lastTestCommand: "bun test",
+    templateDefaults: {},
+    stages: [{ id: "deploy", enabled: overrides?.deploys ?? true, gate: "auto", config: {} }],
   } as unknown as PipelineState;
   const ctx = {
     repoRoot: "/repo",
@@ -27,7 +30,7 @@ function makeFixture(overrides?: {
     ports: {
       deploy: overrides?.deploy,
       now: () => 1_760_000_000_000,
-      git: { headSha: async () => ok("abcdef1234567890") },
+      git: { detectTestCmd: async () => "" },
       commands: {
         run: async () =>
           ok({
@@ -86,7 +89,7 @@ describe("post-merge pipeline stages (deploy, validate, monitor)", () => {
     expect(configured.journal.some((j) => j.type === "pipeline.deploy")).toBe(true);
   });
 
-  test("validate runs smoke command, falls back to git HEAD, and fails closed on non-zero exit", async () => {
+  test("validate runs the test command, and fails closed on non-zero exit or with no command", async () => {
     const pass = makeFixture({ commandExitCode: 0 });
     expect((await runValidateStage(pass.state, pass.ctx)).ok).toBe(true);
     expect(pass.files.get("/repo/.claude/pipeline-artifacts/validate-report.json")).toContain(
@@ -98,16 +101,50 @@ describe("post-merge pipeline stages (deploy, validate, monitor)", () => {
     expect(failed.ok).toBe(false);
 
     const noCmd = makeFixture();
-    const emptyCmdState = { ...noCmd.state, testCmd: "" } as PipelineState;
-    const emptyCmdCtx = { ...noCmd.ctx, opts: { ...noCmd.ctx.opts, testCmd: "" } } as StageContext;
-    expect((await runValidateStage(emptyCmdState, emptyCmdCtx)).ok).toBe(true);
+    const state = { ...noCmd.state, lastTestCommand: "" } as PipelineState;
+    const ctx = { ...noCmd.ctx, opts: { ...noCmd.ctx.opts, testCmd: "" } } as StageContext;
+    const unchecked = await runValidateStage(state, ctx);
+    expect(!unchecked.ok && unchecked.error.message).toContain("nothing was checked");
     expect(noCmd.files.get("/repo/.claude/pipeline-artifacts/validate-report.json")).toContain(
-      "git-head-sanity",
+      '"passed": false',
     );
   });
 
+  test("monitor never reports a rollout nobody measured", async () => {
+    const path = "/repo/.claude/pipeline-artifacts/canary-telemetry.json";
+    const few = { stage: 100, errorRatePct: 0, p99LatencyMs: 50, sampleCount: 3 };
+    const cases: Record<string, string>[] = [
+      {},
+      { [path]: "{}" },
+      { [path]: "not json" },
+      { [path]: JSON.stringify(few) },
+    ];
+    for (const files of cases) {
+      const deployed = makeFixture({ files });
+      const failed = await runMonitorStage(deployed.state, deployed.ctx);
+      expect(!failed.ok && failed.error.message).toContain("not measured");
+
+      const merged = makeFixture({ files, deploys: false });
+      expect((await runMonitorStage(merged.state, merged.ctx)).ok).toBe(true);
+      expect(merged.emitted.join()).toContain("not measured");
+      expect(merged.emitted.join()).not.toContain("✓");
+      expect(merged.files.get("/repo/.claude/pipeline-artifacts/monitor-report.json")).toContain(
+        '"action": "not_measured"',
+      );
+    }
+  });
+
   test("monitor passes healthy canary telemetry and fails closed on SLO breach", async () => {
-    const healthy = makeFixture();
+    const healthy = makeFixture({
+      files: {
+        "/repo/.claude/pipeline-artifacts/canary-telemetry.json": JSON.stringify({
+          stage: 100,
+          errorRatePct: 0.1,
+          p99LatencyMs: 80,
+          sampleCount: 500,
+        }),
+      },
+    });
     expect((await runMonitorStage(healthy.state, healthy.ctx)).ok).toBe(true);
     expect(healthy.files.get("/repo/.claude/pipeline-artifacts/monitor-report.json")).toContain(
       '"action": "complete"',

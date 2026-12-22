@@ -3,6 +3,7 @@ import type { AgentRunner, ProcessRunner } from "../../shared/kernel/ports";
 import { err, ok, type Result } from "../../shared/kernel/result";
 import { BunProcessRunner } from "../process/bun-process-runner";
 import { AgentSdkRunner, agentEnv } from "./agent-sdk-runner";
+import { buildCliAgent, sandboxBackendOf } from "./build-cli-agent";
 import { OpenAiCompatibleAgentRunner } from "./http-provider-runner";
 import { MultiModelRouterRunner } from "./multi-model-runner";
 import { SandboxAgentRunner } from "./sandbox-agent-runner";
@@ -151,13 +152,15 @@ function wrapMultiModel(
 
 /**
  * Builds the production `AgentRunner`: uses `SandboxAgentRunner` (including MicroVM backends
- * `gvisor`/`kata`/`firecracker`) when `SHIPWRIGHT_SANDBOX_BACKEND` is set, otherwise `AgentSdkRunner`
+ * `gvisor`/`kata`/`firecracker`) when `SHIPWRIGHT_SANDBOX_BACKEND` is set (`srt` wraps the Claude CLI
+ * instead and is the only one that can reach the model API), otherwise `AgentSdkRunner`
  * with F9 env scrub; wraps in `MultiModelRouterRunner` when `SHIPWRIGHT_MULTI_MODEL=1`.
  */
 export function buildAgentRunner(
   env: Readonly<Record<string, string | undefined>>,
   proc: ProcessRunner = new BunProcessRunner(),
 ): AgentRunner {
+  if (sandboxBackendOf(env) === "srt") return wrapMultiModel(buildCliAgent(env, proc), env);
   const sandbox = resolveSandboxConfig(env);
   if (!sandbox.ok) throw new Error(sandbox.error);
   const primary: AgentRunner = sandbox.value

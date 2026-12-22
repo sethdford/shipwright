@@ -105,17 +105,76 @@ async function runDemoOpsVerification(ws: WorkspaceStore, durability: Durability
   return { plan, safeProof, breachProof, fenced };
 }
 
-export async function runOpsCommand(
+function flagVal(args: readonly string[], flag: string): string | undefined {
+  const idx = args.indexOf(flag);
+  return idx >= 0 && args[idx + 1] ? args[idx + 1] : undefined;
+}
+
+async function loadCustomAlert(
   args: readonly string[],
   ws: WorkspaceStore,
+): Promise<OpsAlertSignal | null> {
+  const file = flagVal(args, "--file");
+  if (file) {
+    const raw = await ws.readText(file).catch(() => null);
+    if (!raw) return null;
+    try {
+      return JSON.parse(raw) as OpsAlertSignal;
+    } catch {
+      return null;
+    }
+  }
+  const target = flagVal(args, "--target");
+  if (!target) return null;
+  return {
+    service: target,
+    namespace: flagVal(args, "--namespace") ?? "production",
+    metric: (flagVal(args, "--metric") as OpsAlertSignal["metric"]) ?? "p99_latency_ms",
+    observed: Number(flagVal(args, "--observed") ?? 950),
+    threshold: Number(flagVal(args, "--threshold") ?? 500),
+    currentReplicas: Number(flagVal(args, "--replicas") ?? 4),
+  };
+}
+
+async function runCustomOpsCheck(
+  alert: OpsAlertSignal,
+  ws: WorkspaceStore,
   durability: Durability,
+  json: boolean,
   io: OpsCliIO,
 ): Promise<number> {
-  const json = args.includes("--json");
-  if (args.includes("--help") || args.includes("-h")) {
-    io.out("Usage: shipwright ops <verify|remediate|demo> [--json]");
-    return 0;
-  }
+  const plan = planRemediationFromAlert(alert, DEFAULT_OPS_POLICY);
+  const safeProof = await runZ3Check(ws, plan.smt2);
+  const fenced =
+    plan.allowed && safeProof.proved
+      ? await verifyFencedSideEffects(durability, alert.service)
+      : { applied: false, idempotentReplay: false, staleFenceRejected: false };
+  const passed = plan.allowed && safeProof.proved && fenced.applied && fenced.staleFenceRejected;
+  if (passed) await bumpV16OpsTelemetry(ws);
+  const report = {
+    schema: "ops-remediation-report-1",
+    mode: "verify",
+    passed,
+    action: plan.action,
+    rollback: plan.rollback,
+    policyViolations: plan.policyViolations,
+    safeProof,
+    fencedExecution: fenced,
+  };
+  io.out(
+    json
+      ? JSON.stringify(report, null, 2)
+      : `ops verify [${passed ? "PASS" : "FAIL"}]: ${plan.action.namespace}/${plan.action.target} Z3=${safeProof.verdict} violations=${plan.policyViolations.length}`,
+  );
+  return passed ? 0 : 2;
+}
+
+async function runOpsDemo(
+  ws: WorkspaceStore,
+  durability: Durability,
+  json: boolean,
+  io: OpsCliIO,
+): Promise<number> {
   const { plan, safeProof, breachProof, fenced } = await runDemoOpsVerification(ws, durability);
   const passed =
     plan.allowed &&
@@ -140,4 +199,36 @@ export async function runOpsCommand(
       : `ops [${passed ? "PASS" : "FAIL"}]: ${plan.action.kind} ${plan.action.namespace}/${plan.action.target} (Z3=${safeProof.verdict}, breachCaught=${report.breachCaught}, fenced=${fenced.staleFenceRejected})`,
   );
   return passed ? 0 : 2;
+}
+
+export async function runOpsCommand(
+  args: readonly string[],
+  ws: WorkspaceStore,
+  durability: Durability,
+  io: OpsCliIO,
+): Promise<number> {
+  const json = args.includes("--json");
+  if (args.includes("--help") || args.includes("-h")) {
+    io.out(
+      "Usage: shipwright ops <verify [--file alert.json | --target svc --namespace ns --replicas N]|demo> [--json]",
+    );
+    return 0;
+  }
+  if (flagVal(args, "--file") || flagVal(args, "--target")) {
+    const alert = await loadCustomAlert(args, ws);
+    if (!alert) {
+      io.out(
+        json
+          ? JSON.stringify({
+              schema: "ops-remediation-report-1",
+              passed: false,
+              error: "Invalid or unreadable alert input",
+            })
+          : "ops verify [FAIL]: invalid alert input",
+      );
+      return 2;
+    }
+    return runCustomOpsCheck(alert, ws, durability, json, io);
+  }
+  return runOpsDemo(ws, durability, json, io);
 }

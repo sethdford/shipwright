@@ -158,6 +158,7 @@ async function evaluateCompliance(ws: WorkspaceStore) {
     tamperRejected;
   return {
     passed,
+    bundle,
     z3Balanced,
     report: {
       schema: "compliance-bundle-report-1",
@@ -174,6 +175,42 @@ async function evaluateCompliance(ws: WorkspaceStore) {
   };
 }
 
+function flagVal(args: readonly string[], flag: string): string | undefined {
+  const idx = args.indexOf(flag);
+  return idx >= 0 && args[idx + 1] ? args[idx + 1] : undefined;
+}
+
+function emitComplyVerifyFail(io: ComplyCliIO, json: boolean, msg: string): number {
+  io.out(
+    json
+      ? JSON.stringify({ schema: "compliance-verify-1", verified: false, violations: [msg] })
+      : `comply verify [FAIL]: ${msg}`,
+  );
+  return 2;
+}
+
+async function verifyComplianceBundleFile(
+  bundlePath: string,
+  ws: WorkspaceStore,
+  json: boolean,
+  io: ComplyCliIO,
+): Promise<number> {
+  const raw = await ws.readText(bundlePath).catch(() => null);
+  if (!raw) return emitComplyVerifyFail(io, json, `cannot read ${bundlePath}`);
+  try {
+    const parsed = JSON.parse(raw) as Parameters<typeof verifyComplianceBundle>[0];
+    const res = verifyComplianceBundle(parsed);
+    io.out(
+      json
+        ? JSON.stringify({ schema: "compliance-verify-1", bundlePath, ...res }, null, 2)
+        : `comply verify [${res.verified ? "PASS" : "FAIL"}]: violations=${res.violations.length}`,
+    );
+    return res.verified ? 0 : 2;
+  } catch {
+    return emitComplyVerifyFail(io, json, "Invalid JSON");
+  }
+}
+
 export async function runComplyCommand(
   args: readonly string[],
   ws: WorkspaceStore,
@@ -181,14 +218,24 @@ export async function runComplyCommand(
 ): Promise<number> {
   const json = args.includes("--json");
   if (args.includes("--help") || args.includes("-h")) {
-    io.out("Usage: shipwright comply <ml-gate|audit|bundle|demo> [--json]");
+    io.out(
+      "Usage: shipwright comply <verify --bundle file.json | bundle [--out file.json] | ml-gate | audit | demo> [--json]",
+    );
     return 0;
   }
-  const { passed, z3Balanced, report } = await evaluateCompliance(ws);
+  const bundleFile = flagVal(args, "--bundle");
+  if (bundleFile) return verifyComplianceBundleFile(bundleFile, ws, json, io);
+  const { passed, bundle, z3Balanced, report } = await evaluateCompliance(ws);
+  const outPath =
+    flagVal(args, "--out") ??
+    (ws.home ? `${ws.home}/.shipwright/v16-compliance-bundle.json` : undefined);
+  if (passed && outPath)
+    await ws.writeText(outPath, `${JSON.stringify(bundle, null, 2)}\n`).catch(() => {});
   if (passed) await bumpV16ComplianceTelemetry(ws);
+  const payload = { ...report, ...(outPath ? { bundlePath: outPath } : {}) };
   io.out(
     json
-      ? JSON.stringify(report, null, 2)
+      ? JSON.stringify(payload, null, 2)
       : `comply [${passed ? "PASS" : "FAIL"}]: mlGate=${report.mlGateApproved} armDropBlocked=${report.silentArmDropBlocked} ledger=${z3Balanced.verdict} controls=${report.controlsVerified} wots=${report.wotsBundleVerified}`,
   );
   return passed ? 0 : 2;

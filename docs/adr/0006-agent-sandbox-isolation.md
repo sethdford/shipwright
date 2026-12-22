@@ -37,3 +37,20 @@ services, and unmonitored egress. Reviewers and judges also default to the build
 - Adopting `SandboxAgentRunner` as the default CI/local runner requires an OCI image or Linux
   user-namespace support and a model API egress proxy where network isolation is enforced; this ADR
   remains `proposed` until live container integration tests validate those paths.
+
+## Amendment (2026-12-22): `srt` is the backend for live agents
+
+An audit found that no backend above can run a live agent. All of them cut the network, and the model
+API with it. The `loop` and `pipeline` agents also ignored `SHIPWRIGHT_SANDBOX_BACKEND`, and since the
+TypeScript port they had not sent `config/agent-permissions.json` to the CLI, so Claude's own Bash
+sandbox was off for them.
+
+- `CliAgentRunner` sends the policy with `--settings` on every call. A missing sandbox stops the agent.
+- `srt`, Anthropic's sandbox runtime, supplies the egress proxy this ADR asked for. It wraps the whole
+  CLI process, lets only the model API through, and is installed by the operator, not bundled. On Linux
+  Claude's no-network Bash sandbox still runs inside it. On macOS sandboxes do not nest, so it replaces
+  that one.
+- `loop` and `pipeline` refuse every other backend. Running without a sandbox the operator asked for is
+  worse than not running.
+- Rejected: opening the network of the container backends. Without a filtering proxy that allows all
+  egress.

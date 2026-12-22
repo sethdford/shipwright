@@ -123,17 +123,78 @@ async function runMigrationDemoChecks(ws: WorkspaceStore, durability: Durability
   return { dualVersionOk, safePlan, z3Safe, z3Unsafe, fenced };
 }
 
-export async function runMigrateCommand(
-  args: readonly string[],
+function flagVal(args: readonly string[], flag: string): string | undefined {
+  const idx = args.indexOf(flag);
+  return idx >= 0 && args[idx + 1] ? args[idx + 1] : undefined;
+}
+
+function splitUpDownSql(raw: string): { readonly upSql: string; readonly downSql: string } {
+  const idx = raw.search(/^--\s*(?:\+migrate\s+)?down\b/im);
+  if (idx < 0) return { upSql: raw, downSql: "" };
+  return {
+    upSql: raw.slice(0, idx).trim(),
+    downSql: raw
+      .slice(idx)
+      .replace(/^[^\n]*\n?/, "")
+      .trim(),
+  };
+}
+
+function emitMigrateFail(io: MigrateCliIO, json: boolean, msg: string): number {
+  io.out(
+    json
+      ? JSON.stringify({ schema: "migration-verify-report-1", passed: false, error: msg })
+      : `migrate verify [FAIL]: ${msg}`,
+  );
+  return 2;
+}
+
+async function runSqlFileMigrationCheck(
+  file: string,
+  phase: "expand" | "backfill" | "contract",
   ws: WorkspaceStore,
-  durability: Durability,
+  json: boolean,
   io: MigrateCliIO,
 ): Promise<number> {
-  const json = args.includes("--json");
-  if (args.includes("--help") || args.includes("-h")) {
-    io.out("Usage: shipwright migrate <verify|shadow|apply|demo> [--json]");
-    return 0;
-  }
+  const raw = await ws.readText(file).catch(() => null);
+  if (!raw) return emitMigrateFail(io, json, `cannot read ${file}`);
+  const { upSql, downSql } = splitUpDownSql(raw);
+  const audit = auditMigrationPlan({
+    id: file,
+    phase,
+    upSql,
+    downSql,
+    dualVersionCompatible: true,
+  });
+  const z3 = await runZ3(ws, audit.smt2);
+  const passed = audit.safe && z3.proved;
+  if (passed) await bumpV16MigrationTelemetry(ws);
+  const report = {
+    schema: "migration-verify-report-1",
+    mode: "file",
+    file,
+    phase,
+    passed,
+    reversible: audit.reversible,
+    exclusiveLockHazards: audit.exclusiveLockHazards,
+    backwardBreakingHazards: audit.backwardBreakingHazards,
+    violations: audit.violations,
+    expandContractProved: z3.proved,
+  };
+  io.out(
+    json
+      ? JSON.stringify(report, null, 2)
+      : `migrate verify [${passed ? "PASS" : "FAIL"}]: file=${file} phase=${phase} z3=${z3.verdict} violations=${audit.violations.length}`,
+  );
+  return passed ? 0 : 2;
+}
+
+async function runMigrateDemo(
+  ws: WorkspaceStore,
+  durability: Durability,
+  json: boolean,
+  io: MigrateCliIO,
+): Promise<number> {
   const { dualVersionOk, safePlan, z3Safe, z3Unsafe, fenced } = await runMigrationDemoChecks(
     ws,
     durability,
@@ -161,4 +222,26 @@ export async function runMigrateCommand(
       : `migrate [${passed ? "PASS" : "FAIL"}]: dualSqlite=${dualVersionOk} expand=${z3Safe.verdict} unsafeCaught=${report.unsafeLockCaught} fenced=${fenced.staleFenceRejected}`,
   );
   return passed ? 0 : 2;
+}
+
+export async function runMigrateCommand(
+  args: readonly string[],
+  ws: WorkspaceStore,
+  durability: Durability,
+  io: MigrateCliIO,
+): Promise<number> {
+  const json = args.includes("--json");
+  if (args.includes("--help") || args.includes("-h")) {
+    io.out(
+      "Usage: shipwright migrate <verify [--file mig.sql --phase expand|backfill|contract]|shadow|apply|demo> [--json]",
+    );
+    return 0;
+  }
+  const file = flagVal(args, "--file");
+  if (file) {
+    const rawPhase = flagVal(args, "--phase");
+    const phase = rawPhase === "backfill" || rawPhase === "contract" ? rawPhase : "expand";
+    return runSqlFileMigrationCheck(file, phase, ws, json, io);
+  }
+  return runMigrateDemo(ws, durability, json, io);
 }

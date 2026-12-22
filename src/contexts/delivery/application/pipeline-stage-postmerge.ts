@@ -7,34 +7,49 @@ import {
   normalizeCanaryStage,
 } from "../domain/progressive-canary";
 import type { StageContext, StageOutcome } from "./pipeline-stage-intake";
+import { resolvePipelineTestCmd } from "./pipeline-stages";
 
 type Out = Result<StageOutcome, AdapterError>;
+
+// The same 30 min as the `test` stage: it may run the same suite.
+const VALIDATE_TIMEOUT_MS = 1_800_000;
 
 function artifactsDir(repoRoot: string): string {
   return `${repoRoot}/.claude/pipeline-artifacts`;
 }
 
+const finite = (v: unknown): number | null =>
+  typeof v === "number" && Number.isFinite(v) ? v : null;
+
+/** Reads telemetry; null unless every measured value is there. A missing number is not a healthy one. */
 function parseCanaryTelemetry(raw: string, fallbackService: string): CanaryTelemetry | null {
+  let parsed: Record<string, unknown>;
   try {
-    const parsed = JSON.parse(raw) as Record<string, unknown>;
-    if (!parsed || typeof parsed !== "object") return null;
-    return {
-      stage: normalizeCanaryStage(Number(parsed.stage ?? 100)),
-      errorRatePct: Number(parsed.errorRatePct ?? parsed.error_rate_pct ?? 0),
-      p99LatencyMs: Number(parsed.p99LatencyMs ?? parsed.p99_latency_ms ?? 50),
-      sampleCount: Number(parsed.sampleCount ?? parsed.sample_count ?? 100),
-      ...(typeof parsed.maxErrorRatePct === "number"
-        ? { maxErrorRatePct: parsed.maxErrorRatePct }
-        : {}),
-      ...(typeof parsed.maxP99LatencyMs === "number"
-        ? { maxP99LatencyMs: parsed.maxP99LatencyMs }
-        : {}),
-      ...(typeof parsed.minSamples === "number" ? { minSamples: parsed.minSamples } : {}),
-      service: typeof parsed.service === "string" ? parsed.service : fallbackService,
-    };
+    parsed = JSON.parse(raw) as Record<string, unknown>;
   } catch {
     return null;
   }
+  if (!parsed || typeof parsed !== "object") return null;
+  const stage = finite(parsed.stage);
+  const errorRatePct = finite(parsed.errorRatePct ?? parsed.error_rate_pct);
+  const p99LatencyMs = finite(parsed.p99LatencyMs ?? parsed.p99_latency_ms);
+  const sampleCount = finite(parsed.sampleCount ?? parsed.sample_count);
+  if (stage === null || errorRatePct === null || p99LatencyMs === null || sampleCount === null) {
+    return null;
+  }
+  const maxErrorRatePct = finite(parsed.maxErrorRatePct);
+  const maxP99LatencyMs = finite(parsed.maxP99LatencyMs);
+  const minSamples = finite(parsed.minSamples);
+  return {
+    stage: normalizeCanaryStage(stage),
+    errorRatePct,
+    p99LatencyMs,
+    sampleCount,
+    ...(maxErrorRatePct !== null ? { maxErrorRatePct } : {}),
+    ...(maxP99LatencyMs !== null ? { maxP99LatencyMs } : {}),
+    ...(minSamples !== null ? { minSamples } : {}),
+    service: typeof parsed.service === "string" ? parsed.service : fallbackService,
+  };
 }
 
 /**
@@ -83,23 +98,23 @@ export async function runDeployStage(state: PipelineState, ctx: StageContext): P
 }
 
 /**
- * Post-merge `validate` stage: runs smoke validation (`testCmd`) or git HEAD sanity verification,
- * writes `validate-report.json`, and fails closed on non-zero exit.
+ * Post-merge `validate` stage: runs the test command (`--test-cmd`, else the one the `test` stage used
+ * or detects), writes `validate-report.json`, and fails closed on non-zero exit or with no command.
  */
-export async function runValidateStage(_state: PipelineState, ctx: StageContext): Promise<Out> {
+export async function runValidateStage(state: PipelineState, ctx: StageContext): Promise<Out> {
   const checkedAt = new Date(ctx.ports.now()).toISOString();
-  const cmd = (ctx.opts.testCmd || "").trim();
+  const cmd = (state.lastTestCommand || (await resolvePipelineTestCmd(state, ctx))).trim();
   const reportPath = `${artifactsDir(ctx.repoRoot)}/validate-report.json`;
   if (!cmd) {
-    const sha = await ctx.ports.git.headSha(ctx.repoRoot);
-    if (!sha.ok) return sha;
-    const report = { schema: 1, passed: true, mode: "git-head-sanity", sha: sha.value, checkedAt };
+    const report = { schema: 1, passed: false, mode: "not-measured", checkedAt };
     await ctx.ports.artifacts.write(reportPath, `${JSON.stringify(report, null, 2)}\n`);
-    ctx.emit(`  ✓ Validate: repository HEAD ${sha.value.slice(0, 12)} verified`);
-    return ok({});
+    return err({
+      kind: "failed",
+      message: "validate: nothing was checked, no test command is set or detected (use --test-cmd)",
+    });
   }
   const started = ctx.ports.now();
-  const res = await ctx.ports.commands.run(cmd, ctx.repoRoot, 180_000);
+  const res = await ctx.ports.commands.run(cmd, ctx.repoRoot, VALIDATE_TIMEOUT_MS);
   if (!res.ok) return res;
   const report = {
     schema: 1,
@@ -124,16 +139,41 @@ async function loadCanaryTelemetry(
   artDir: string,
   service: string,
   ctx: StageContext,
-): Promise<CanaryTelemetry> {
-  const telemetryPath = `${artDir}/canary-telemetry.json`;
-  if (await ctx.ports.artifacts.exists(telemetryPath)) {
-    const raw = await ctx.ports.artifacts.read(telemetryPath);
-    if (raw.ok) {
-      const parsed = parseCanaryTelemetry(raw.value, service);
-      if (parsed) return parsed;
-    }
+): Promise<{ readonly telemetry: CanaryTelemetry } | { readonly missing: string }> {
+  const path = `${artDir}/canary-telemetry.json`;
+  if (!(await ctx.ports.artifacts.exists(path))) return { missing: "no canary-telemetry.json" };
+  const raw = await ctx.ports.artifacts.read(path);
+  const telemetry = raw.ok ? parseCanaryTelemetry(raw.value, service) : null;
+  return telemetry
+    ? { telemetry }
+    : { missing: "canary-telemetry.json is not valid telemetry (stage, error rate, p99, samples)" };
+}
+
+const deploys = (state: PipelineState): boolean =>
+  state.stages.some((s) => s.id === "deploy" && s.enabled && s.gate !== "skip");
+
+/** No verdict is possible: that fails a run that deployed, and is only a note in one that did not. */
+async function reportNotMeasured(
+  why: string,
+  state: PipelineState,
+  ctx: StageContext,
+): Promise<Out> {
+  const recordedAt = new Date(ctx.ports.now()).toISOString();
+  const report = { schema: 1, action: "not_measured", rollback: false, reason: why, recordedAt };
+  await ctx.ports.artifacts.write(
+    `${artifactsDir(ctx.repoRoot)}/monitor-report.json`,
+    `${JSON.stringify(report, null, 2)}\n`,
+  );
+  await ctx.ports.durability.journal.append(ctx.fence, {
+    type: "pipeline.monitor",
+    at: recordedAt,
+    data: { action: "not_measured", rollback: false, reason: why },
+  });
+  if (deploys(state)) {
+    return err({ kind: "failed", message: `monitor: the deploy was not measured (${why})` });
   }
-  return { stage: 100, errorRatePct: 0, p99LatencyMs: 50, sampleCount: 100, service };
+  ctx.emit(`  ○ Monitor: not measured (${why}; this pipeline does not deploy)`);
+  return ok({});
 }
 
 /**
@@ -143,8 +183,10 @@ async function loadCanaryTelemetry(
 export async function runMonitorStage(state: PipelineState, ctx: StageContext): Promise<Out> {
   const artDir = artifactsDir(ctx.repoRoot);
   const service = state.issueNumber ? `issue-${state.issueNumber}` : "pipeline";
-  const telemetry = await loadCanaryTelemetry(artDir, service, ctx);
-  const decision = evaluateProgressiveCanary(telemetry);
+  const loaded = await loadCanaryTelemetry(artDir, service, ctx);
+  if ("missing" in loaded) return reportNotMeasured(loaded.missing, state, ctx);
+  const decision = evaluateProgressiveCanary(loaded.telemetry);
+  if (decision.action === "hold") return reportNotMeasured(decision.summary, state, ctx);
   const recordedAt = new Date(ctx.ports.now()).toISOString();
   await ctx.ports.artifacts.write(
     `${artDir}/monitor-report.json`,

@@ -1,5 +1,5 @@
 import type { AdapterError } from "../../../shared/kernel/ports";
-import { err, ok, type Result } from "../../../shared/kernel/result";
+import { err, type Result } from "../../../shared/kernel/result";
 import type { WorkerPatch } from "../domain/patch-integrator";
 import type { PipelineState } from "../domain/pipeline-types";
 import { type DagTaskNode, scheduleTaskDag } from "../domain/task-dag";
@@ -10,6 +10,7 @@ import {
   type WorkerExecutionOutcome,
 } from "./dag-executor";
 import type { BuildContext } from "./pipeline-build-request";
+import { finishBuild } from "./pipeline-empty-build";
 import { resolveTeamPlan, type StageContext, type StageOutcome } from "./pipeline-stage-intake";
 
 function toDagNodes(tasks: readonly DecomposedTaskSpec[], model: string): readonly DagTaskNode[] {
@@ -72,6 +73,8 @@ interface DagBuildRuntime {
   readonly ctx: StageContext;
   readonly build: BuildContext;
   readonly clones: Map<string, string>;
+  /** Tasks whose patch changed something. */
+  readonly applied: Set<string>;
 }
 
 function workerFailure(
@@ -140,6 +143,7 @@ async function applyVerifiedDagPatches(
       `build(${patch.nodeId}): ${rt.state.goal}`,
     );
     if (!applied.ok) return { ok: false, error: applied.error.message };
+    if (applied.value.applied) rt.applied.add(patch.nodeId);
   }
   return { ok: true };
 }
@@ -192,7 +196,8 @@ export async function tryRunFrontierDagBuild(
     `  Frontier DAG build: ${tasks.length} tasks across ${scheduled.value.waves.length} waves`,
   );
   const clones = new Map<string, string>();
-  const rt: DagBuildRuntime = { state, ctx, build, clones };
+  const applied = new Set<string>();
+  const rt: DagBuildRuntime = { state, ctx, build, clones, applied };
   try {
     const report = await executeTaskDag(scheduled.value, makeDagExecutionPorts(rt), {
       maxConcurrency: Math.max(1, Math.min(4, resolveTeamPlan(state, ctx).attempts + 1)),
@@ -202,7 +207,13 @@ export async function tryRunFrontierDagBuild(
     if (!report.ok) {
       return err({ kind: "failed", message: report.failureReason ?? "parallel DAG build failed" });
     }
-    return ok({ costUsd: report.totalCostUsd });
+    return finishBuild(
+      rt.applied.size > 0,
+      { costUsd: report.totalCostUsd },
+      state,
+      ctx,
+      build.lockedTests,
+    );
   } finally {
     await Promise.all([...clones.values()].map((d) => ctx.ports.handoff.cleanup(d)));
   }

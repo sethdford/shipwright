@@ -7,6 +7,24 @@ Versioning follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ---
 
+## [16.1.0] — 2026-12-22
+
+Shipwright **16.1.0** upgrades all **6 Enterprise Domain Packs (`ADR-0041`)** from demo-only verification to **production real-file & real-flag CLI execution** plus **offline post-quantum WOTS receipt/bundle verification**, and resolves the two Ubuntu/CI packaging regressions caught on `v16.0.0`:
+
+### Production Real-File & Offline Verification Across All 6 Packs
+- **Pack 1 (`shipwright ops verify`):** accepts real `--file <alert.json>` or `--target <svc> --namespace <ns> --replicas <N>` flags, runs live Z3 `QF_LIA` blast-radius proofs + F10 fenced execution, and exits `2` fail-closed on policy or Z3 violation.
+- **Pack 2 (`shipwright data verify --file <pipeline.json>`):** validates real `baselineSchema` → `nextSchema` evolution, Z3 column-level PII IFC `lineage`, and Z3 row/revenue/null invariants.
+- **Pack 3 (`shipwright iac verify --file <main.tf|deploy.yaml|plan.json>`):** adds pure F1 Terraform HCL (`.tf`) and Kubernetes YAML (`.yaml`/`.yml`) parsers (`src/contexts/governance/domain/iac-parsers.ts`) feeding live Z3 `QF_LIA` policy verification.
+- **Pack 4 (`shipwright supply-chain attest --out <file> | verify --receipt <file>`):** writes real 67-chain `WOTS-SHA256-w16` `SignedSupplyChainReceipt` JSON to disk and provides offline fail-closed tamper verification.
+- **Pack 5 (`shipwright migrate verify --file <mig.sql> [--phase expand|backfill|contract]`):** splits `-- DOWN` / `-- +migrate Down` sections and proves expand-contract lock safety and reversibility with live Z3.
+- **Pack 6 (`shipwright comply bundle --out <file> | verify --bundle <file>`):** writes real `WOTS-SHA256-w16` SOC 2 / ISO 27001 / HIPAA `SignedComplianceBundle` JSON to disk and provides offline fail-closed tamper verification.
+
+### Release CI & Full RELRO Hardening
+- **Linux Full RELRO + PIE Native Rust Builds (`native-crate.ts`, `sandbox-cli.ts`):** passes `RUSTFLAGS="-C relocation-model=pic -C link-arg=-Wl,-z,relro,-z,now"` on Linux hosts so `binary-verifier-rs` and `sandbox-rs` compiled on Ubuntu 24.04 GitHub runners always satisfy Full RELRO (`PT_GNU_RELRO` + `BIND_NOW`).
+- **Pack Verification & Version Consistency:** hardened `tools/release/verify-npm-pack.ts` (`hasCargo` guard + stderr/stdout diagnostics) and synchronized all shell helper `VERSION` constants via `scripts/update-version.sh 16.1.0`.
+
+---
+
 ## [16.0.0] — 2026-12-22
 
 Shipwright **16.0.0** expands Shipwright into a **Universal Formally Verified Autonomous Control Plane (`ADR-0041`)**, shipping **6 Enterprise Domain Packs** with live Z3 proofs, statically enforced F10 `(FenceToken, IdempotencyKey)` writers, live Rust ELF64/seccomp verification, and 67-chain `WOTS-SHA256-w16` post-quantum receipts:

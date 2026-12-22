@@ -37,6 +37,8 @@ export interface SandboxSelfTestVerdict {
   readonly blockedAfInet6: boolean;
   readonly blockedPtrace: boolean;
   readonly allowedSafeSyscalls: boolean;
+  /** Creating, moving and deleting regular files works inside the sandbox. */
+  readonly allowedFileWork: boolean;
   readonly bpfInstructions: number;
   readonly passed: boolean;
 }
@@ -176,6 +178,7 @@ export function parseSandboxSelfTestOutput(stdout: string): SandboxSelfTestVerdi
       blockedAfInet6: raw.blockedAfInet6 === true,
       blockedPtrace: raw.blockedPtrace === true,
       allowedSafeSyscalls: raw.allowedSafeSyscalls === true,
+      allowedFileWork: raw.allowedFileWork === true,
     };
     const bpfInstructions = safeInt(raw.bpfInstructions);
     const landlockAbi = safeInt(raw.landlockAbi);
