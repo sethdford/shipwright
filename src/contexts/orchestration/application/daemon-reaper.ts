@@ -167,6 +167,7 @@ function waitingComment(worker: ActiveWorker, stage: string, watchLabel: string)
   const folder = worker.job.worktree.split("/").at(-1);
   return [
     `The pipeline for issue #${worker.issue} is waiting for a person to approve its \`${stage}\` stage.`,
+    ...(stage === "merge" ? ["A comment on the pull request says why."] : []),
     "",
     `To go on, run this on the machine of the daemon, in the \`${folder}\` folder of its worktrees:`,
     "",

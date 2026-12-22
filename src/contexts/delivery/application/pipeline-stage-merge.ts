@@ -33,18 +33,21 @@ export interface MergeVerdict {
 const fail = (message: string): Out => err({ kind: "failed", message });
 const refuse = (...reasons: string[]): MergeVerdict => ({ allowed: false, reasons });
 
-/** The run's receipt for this commit, and whether a trusted key sealed exactly this content. */
+/** The receipt for this commit and whether a trusted key sealed exactly this content, or why there is none. */
 async function loadReceipt(
   headSha: string,
   ctx: StageContext,
-): Promise<{ readonly receipt: ProofReceipt; readonly signed: boolean } | null> {
+): Promise<{ readonly receipt: ProofReceipt; readonly signed: boolean } | string> {
   const dir = `${ctx.repoRoot}/.claude/pipeline-artifacts`;
   const [raw, sealRaw] = await Promise.all([
     ctx.ports.artifacts.read(`${dir}/proof-receipt.json`),
     ctx.ports.artifacts.read(`${dir}/receipt-seal.json`),
   ]);
   const receipt = tryJsonObject(raw.ok ? raw.value : undefined) as ProofReceipt | undefined;
-  if (!receipt?.verification || receipt.commitSha !== headSha) return null;
+  if (!receipt?.verification) return "there is no proof receipt for the PR's current commit";
+  if (receipt.commitSha !== headSha) {
+    return "the proof receipt is for an earlier commit: the PR changed after it was reviewed, by a fix round or by merging the base branch in";
+  }
   const { digests, ...body } = receipt;
   const content = JSON.stringify({
     ...body,
@@ -87,7 +90,7 @@ export async function judgeMerge(
   const diff = (await ctx.ports.git.diffText?.(ctx.repoRoot, state.baseBranch)) ?? "";
   if (!diff || diff.length >= MAX_DIFF_CHARS) return refuse("the change was not checked in full");
   const loaded = await loadReceipt(headSha, ctx);
-  if (!loaded) return refuse("there is no proof receipt for the PR's current commit");
+  if (typeof loaded === "string") return refuse(loaded);
   const { mutation: _claimed, ...receipt } = loaded.receipt;
   const input: TrustEvaluationInput = { ...scope, receipt, signed: loaded.signed };
   const first = evaluateTrustTier(input);

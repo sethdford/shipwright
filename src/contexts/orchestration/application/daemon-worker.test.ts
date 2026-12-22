@@ -107,6 +107,7 @@ describe("daemon durable worker loop and start lifecycle", () => {
     // Without the watch label the next poll does not start the issue again.
     expect(labels?.detail).toEqual({ remove: ["in-progress", "shipwright"], add: [] });
     expect(comment?.detail).toContain("shipwright pipeline approve merge");
+    expect(comment?.detail).toContain("A comment on the pull request says why.");
     const events = await ports.durability.journal.read("issue-7");
     expect(events.ok && events.value.at(-1)?.data.result).toBe("waiting");
   });

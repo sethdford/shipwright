@@ -228,10 +228,13 @@ describe("a PR that conflicts with its base", () => {
 describe("the base moves right before the merge", () => {
   test("the steward resolves it, and an approval of the old commit no longer counts", async () => {
     mergeElsewhere("limits.ts", "export const LIMIT = 20;\nexport const NAME = 'b';\n");
-    const { ctx, seen } = world(resolve);
+    const receipt = JSON.stringify({ commitSha: remoteHead(), verification: {} });
+    const artifacts = { read: async () => ok(receipt) };
+    const { ctx, seen, emitted } = world(resolve, { artifacts });
     const r = await runMergeStage(state({ stewardDone: true, approvedStage: "merge" }), ctx);
     expect(r).toMatchObject({ ok: true, value: { needsApproval: true, costUsd: 0.5 } });
     expect(seen).toMatchObject({ merges: 0, comments: 1 });
+    expect(emitted.join()).toContain("the PR changed after it was reviewed");
     expect(conflictsOnGithub()).toBe(false);
   });
 
