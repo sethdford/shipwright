@@ -103,8 +103,10 @@ function reader() {
 function world(agent: (clone: string) => void, over: Record<string, unknown> = {}) {
   let clock = 1_700_000_000_000;
   const seen = { goals: [] as string[], keys: [] as string[], merges: 0, comments: 0 };
+  const journal = { append: async () => ok(1) };
   const runner = new BunProcessRunner();
   const ports = {
+    durability: { journal },
     git: new GitPipelineOps(runner, vars()),
     baseMerge: new GitBaseMerge(runner, vars()),
     handoff: new ScriptPatchHandoff(runner, vars(), SCRIPTS),
