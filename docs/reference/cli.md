@@ -96,6 +96,8 @@ Build, validate, and evolve the repository architecture model
 shipwright architecture <build|validate|evolve> [args]
 ```
 
+Also accepts: `--save`, `--json`, `--markdown`, `--md`
+
 ## `auth`
 
 Manage GitHub OAuth & multi-user authentication credentials
@@ -297,6 +299,8 @@ GitHub Actions CI/CD workflow generation, analysis, caching, secrets, and valida
 shipwright ci <generate|analyze|matrix|cache|secrets|reusable|badges|runners|validate|help|version> [args]
 ```
 
+Also accepts: `--version`
+
 ## `cleanup`
 
 Clean up orphaned sessions, artifacts, and branches
@@ -328,6 +332,8 @@ Sync local developer/daemon state to a Shipwright dashboard
 ```text
 shipwright connect <start|stop|status|join|help> [options]
 ```
+
+Also accepts: `--developer <name>`, `--machine <name>`
 
 ## `context`
 
@@ -440,6 +446,8 @@ COMMANDS
   visualize <file> [fmt]     Render DAG (text or mermaid format)
 ```
 
+Also accepts: `--version`
+
 ## `demo`
 
 Zero-setup live E2E proof of Shipwright v8.0 (16 live proofs: Z3, PCC, PASAC, SGVR, SWE-EVO, Hybrid PQ)
@@ -458,6 +466,8 @@ Aliases: `deploys`, `deployments`
 shipwright deploy <list|latest|status|plan-rollback|record|help>
 ```
 
+Also accepts: `--table`
+
 ## `diff-verify`
 
 Differential behavior prover comparing probe output between base ref and head
@@ -465,6 +475,8 @@ Differential behavior prover comparing probe output between base ref and head
 ```text
 shipwright diff-verify [--base REF] [--ignore-whitespace] [--json] -- <probe-cmd...>
 ```
+
+Also accepts: `--max-slowdown-pct <n>`, `--timeout-ms <n>`
 
 ## `discovery`
 
@@ -1143,6 +1155,8 @@ Multi-persona quality oversight board for PR reviews, quorum config, and history
 shipwright oversight <members|config|review|stats|history|help> [args]
 ```
 
+Also accepts: `--reject-if <reason>`
+
 ## `pause`
 
 Kill switch: pause dispatch on this machine
@@ -1353,6 +1367,8 @@ Capture baselines and detect test/metric regressions
 shipwright regression <baseline|check|report|history> [options]
 ```
 
+Also accepts: `--markdown`
+
 ## `release`
 
 Release train automation — status, changelog, tag, publish
@@ -1369,6 +1385,8 @@ Register, monitor, and deploy Shipwright across remote machines
 shipwright remote <add|remove|list|status|deploy|help> [options]
 ```
 
+Also accepts: `--json`
+
 ## `replay`
 
 Replay recorded pipeline runs, algebraic effect-kernel time-travel traces, diffs, and reports (v12.0)
@@ -1377,7 +1395,7 @@ Replay recorded pipeline runs, algebraic effect-kernel time-travel traces, diffs
 shipwright replay <list|show|narrative|diff|export|compare|effect|help> [args]
 ```
 
-Also accepts: `--json`
+Also accepts: `--json`, `--demo`
 
 ## `repomodel`
 
@@ -1452,6 +1470,8 @@ Autonomous sprint retrospective analysis, history, and improvement actions
 shipwright retro <summary|actions|history|generate|help> [options]
 ```
 
+Also accepts: `--version`
+
 ## `review-rerun`
 
 SHA-deduped canonical PR review rerun writer
@@ -1469,6 +1489,8 @@ Compute per-model cost per merged PR, rework rate, mutation kill score, and rout
 ```text
 shipwright roi [--days N] [--json]
 ```
+
+Also accepts: `--period <days>`
 
 ## `route`
 
@@ -1724,6 +1746,8 @@ Function test coverage analysis, gap detection, threshold policy, and test quali
 shipwright testgen <coverage|gaps|quality|threshold|help> [args]
 ```
 
+Also accepts: `--version`
+
 ## `tournament`
 
 Build stage tournament: parallel attempts, cross-tests, rubric and a blind judge
@@ -1961,3 +1985,5 @@ Selective-Disclosure Audit Proofs — salted Merkle commitments, sealed by a tru
 ```text
 shipwright zk <prove [--bundle file.json] [--disclose k1,k2] [--out proof.json] | verify --proof file.json | demo> [--json]
 ```
+
+Also accepts: `--receipt <file>`
