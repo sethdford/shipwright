@@ -308,6 +308,7 @@ sealed sandbox. Tooling: [`tools/port/`](../tools/port).
 - [0048 A lesson is a repair that made a failed check pass](adr/0048-lessons-from-repaired-failures.md)
 - [0049 The steward resolves a conflict with the base branch](adr/0049-the-steward-resolves-base-conflicts.md)
 - [0050 A run waits when its budget is spent](adr/0050-a-run-waits-when-its-budget-is-spent.md)
+- [0051 Words ask a person, they do not stop a change](adr/0051-words-ask-a-person-they-do-not-stop-a-change.md)
 
 Generated reference: [`docs/reference/cli.md`](reference/cli.md) and
 [`docs/reference/dependency-graph.md`](reference/dependency-graph.md) (`bun run docs:gen`).

@@ -113,7 +113,7 @@ These run in every template. Details: [How a Change Earns Its PR](/shipwright/gu
 | **Candidates** | build | Up to 3 attempts, one after another, set by the router and team plan; the first that passes is kept | `--agents` |
 | **Review checklist** | review | Each document whose `applies_to` matches a changed path | `SHIPWRIGHT_GOVERNANCE` (on) |
 | **Merge verifier** | compound_quality, audit | Hard stops and a calibrated merge prediction | `SHIPWRIGHT_VERIFY` (`advisory`) |
-| **Assurance gate** | pr | Spec satisficing, autonomy envelope and information-flow checks. `--skip-gates` does not bypass it | always on |
+| **Assurance gate** | pr | Examples hardcoded from the issue, autonomy envelope and information-flow checks. `--skip-gates` does not bypass it | always on |
 | **Cost record** | end of run | One ledger row per run with its PR number | always on |
 
 ```bash

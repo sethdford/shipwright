@@ -118,6 +118,15 @@ const OBLIGATION_RULES: readonly ObligationRule[] = [
   },
 ];
 
+/**
+ * What a person has to look at before the change is merged. These findings compare words of the
+ * request with words of the code, so they can be wrong: they ask a question, they prove nothing.
+ */
+export const openObligations = (
+  report: SatisficingChallengeReport,
+): readonly SatisficingFinding[] =>
+  report.findings.filter((f) => f.severity === "block" && f.kind !== "example_overfitting");
+
 function extractAddedLines(diffText: string): string {
   const lines = diffText.split(/\r?\n/);
   const hasDiffMarkers = lines.some((l) => l.startsWith("+++") || l.startsWith("@@"));

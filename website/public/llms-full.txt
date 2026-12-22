@@ -2686,7 +2686,7 @@ These run in every template. Details: [How a Change Earns Its PR](/shipwright/gu
 | **Candidates** | build | Up to 3 attempts, one after another, set by the router and team plan; the first that passes is kept | `--agents` |
 | **Review checklist** | review | Each document whose `applies_to` matches a changed path | `SHIPWRIGHT_GOVERNANCE` (on) |
 | **Merge verifier** | compound_quality, audit | Hard stops and a calibrated merge prediction | `SHIPWRIGHT_VERIFY` (`advisory`) |
-| **Assurance gate** | pr | Spec satisficing, autonomy envelope and information-flow checks. `--skip-gates` does not bypass it | always on |
+| **Assurance gate** | pr | Examples hardcoded from the issue, autonomy envelope and information-flow checks. `--skip-gates` does not bypass it | always on |
 | **Cost record** | end of run | One ledger row per run with its PR number | always on |
 
 ```bash
@@ -2763,7 +2763,7 @@ A binary file, or a file that one side deleted, is left to you: the stage fails 
 `merge` first needs a green pull request with its review comments handled. Then it asks the [formally verified auto-merge rule](/shipwright/guides/formal-verification/), which allows a merge without a person only when:
 
 - the change has at most 150 lines in 6 files, and touches no high-risk path such as auth, workflows or migrations
-- the tests, the diff audit and the review passed, with a sealed receipt for exactly this commit
+- the tests passed without an old failure, the diff audit and the review passed, with a sealed receipt for exactly this commit
 - the tests catch at least 80% of up to 20 small wrong versions of the change (not needed for docs and tests)
 
 Otherwise the pull request stays open with a comment that says why. Merge it on GitHub, or approve it from the checkout where the run started:
@@ -2773,7 +2773,26 @@ shipwright pipeline approve merge
 shipwright pipeline resume
 ```
 
+When the daemon started the run and is still running, leave out the second command: it goes on by itself after the approval. It also does so when you merge the pull request on GitHub, and then finishes the issue.
+
 `--skip-gates` does not skip this. These changes always wait: shell scripts and other files without mutation support, projects whose tests don't run in a fresh clone, and pull requests that the steward had to fix. See [ADR-0047](https://github.com/sethdford/shipwright/blob/main/docs/adr/0047-merge-follows-the-proved-rule.md).
+
+## When a run has spent its budget
+
+The plan gives each run a budget by the size of its task: $2, $5, $12, $25 or $50. A run that has spent it waits before its next agent stage and says so on the issue. One approval adds the same amount again:
+
+```bash
+shipwright pipeline approve build
+shipwright pipeline resume
+```
+
+Name the stage where the run waits. `--skip-gates` does not skip this, and the daily budget still applies. See [ADR-0050](https://github.com/sethdford/shipwright/blob/main/docs/adr/0050-a-run-waits-when-its-budget-is-spent.md).
+
+## When tests were already broken
+
+When the test command fails, the `test` stage runs it again on the commit your branch started from. Failures that are there too do not stop the run: the pull request lists them and waits for a person to merge it. A new failure stops the stage as before. So does a failure that the output does not name, or a run that times out.
+
+This works with the output of Bun, Jest, Vitest, pytest and Go.
 
 ## Monitoring a deploy
 
@@ -6761,8 +6780,9 @@ A stage's `config` can set these, and a flag on the command line wins:
 | `max_iterations` | build, steward | Iterations of the build loop, or of each fix of an open PR |
 | `max_minutes` | build | Time limit of the build loop |
 | `max_rounds`, `wait_timeout_s`, `poll_interval_s` | steward | How often an open PR is fixed, how long it is watched, and how often it is checked |
+| `coverage_min` | test | The run and the PR show coverage against this limit. It never stops a run, and it needs a test command that prints a total |
 
-Other settings in the shipped templates, such as `coverage_min`, have no effect in the TypeScript pipeline yet.
+Other settings in the shipped templates have no effect in the TypeScript pipeline yet.
 
 ### Fast (`fast`)
 
