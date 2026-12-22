@@ -17,7 +17,10 @@ const list = (ids: string[]) =>
   ids.length < 2 ? ids.join("") : `${ids.slice(0, -1).join(", ")} and ${ids.at(-1)}`;
 const summary = (t: (typeof TEMPLATES)[number]) =>
   `${t.use} Runs ${t.runs.length} of ${STAGES.length} stages and ${
-    t.waits.length ? `waits for you at ${list(t.waits.map(human))}.` : "never waits for approval."
+    t.waits.length ? `waits for you at ${list(t.waits.map(human))}.`
+      : t.runs.includes("merge")
+        ? "has no fixed stops. A merge still waits for you if the safety rule says no."
+        : "never waits for approval."
   }`;
 
 const steps = [
@@ -44,7 +47,7 @@ const steps = [
   {
     stages: ["steward", "merge", "deploy", "validate", "monitor"],
     title: "And it stays on watch",
-    text: "It fixes failing CI and answers review comments. Merging, deploying and monitoring depend on the template you pick next.",
+    text: "It fixes failing CI and answers review comments. It merges by itself only when a formally verified rule says yes. Otherwise the pull request waits for you.",
   },
 ];
 
