@@ -44,6 +44,8 @@ in place.
 Safety decisions (lease, budget, merge, monitor, data flow) live in `src/shared/kernel/verified-core.ts`
 (ADR-0046). After changing it run `bun run proofs:gen`, then `bun run proofs:mutants` (needs `lean`). Fix the
 code or prove the new promise in `lean/ShipwrightKernel/CoreTheorems.lean`; never edit the generated files.
+The pipeline's `merge` stage follows the auto-merge rule or waits for a person (ADR-0047); `--skip-gates` never
+answers for one.
 
 ## Deployment modes and state
 

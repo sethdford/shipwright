@@ -264,6 +264,7 @@ sealed sandbox. Tooling: [`tools/port/`](../tools/port).
 - [0044 Receipts are verified against a trusted key](adr/0044-trusted-receipt-seals.md)
 - [0045 A check that checked nothing does not pass](adr/0045-no-pass-without-evidence.md)
 - [0046 Proofs are about the code that runs](adr/0046-proofs-about-the-shipped-code.md)
+- [0047 The pipeline merges only what the proved rule allows](adr/0047-merge-follows-the-proved-rule.md)
 
 Generated reference: [`docs/reference/cli.md`](reference/cli.md) and
 [`docs/reference/dependency-graph.md`](reference/dependency-graph.md) (`bun run docs:gen`).

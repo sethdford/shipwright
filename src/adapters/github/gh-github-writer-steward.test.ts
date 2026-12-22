@@ -299,3 +299,11 @@ test("SQLite crash recovery: pending side effect reconciles under takeover fence
   });
   expect(runner.calls.length).toBe(callsBefore);
 });
+
+test("mergePullRequestSquash merges only the commit it was given", async () => {
+  const runner = new FakeProcessRunner([{ prefix: ["gh", "pr"], result: ok() }]);
+  const { writer, fence } = await liveWriter(runner);
+  const r = await writer.mergePullRequestSquash(fence, key, 7, SHA);
+  expect(r.ok).toBe(true);
+  expect(runner.calls.at(-1)?.argv.slice(-2)).toEqual(["--match-head-commit", SHA]);
+});

@@ -152,8 +152,9 @@ function collectTier1Reasons(input: TrustEvaluationInput): string[] {
   return reasons;
 }
 
-const isDocOrTestOnly = (files: readonly string[]) =>
-  files.length > 0 && files.every((p) => DOC_OR_TEST_RE.test(p));
+export const isDocOrTest = (path: string): boolean => DOC_OR_TEST_RE.test(path);
+
+const isDocOrTestOnly = (files: readonly string[]) => files.length > 0 && files.every(isDocOrTest);
 
 /** The proved rule decides (ADR-0046); the reason lists only explain a "no". */
 function mayAutoMerge(input: TrustEvaluationInput, highRiskFiles: number): boolean {

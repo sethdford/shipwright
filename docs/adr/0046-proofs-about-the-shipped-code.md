@@ -39,8 +39,9 @@ A bug in any safety rule would have left every proof green.
 
 The lease rule guards every durable write. The budget rule runs before dispatch. The monitor guards the MCP
 server, not the tools that a pipeline agent uses inside its sandbox. The data-flow rule runs in `guard` and
-in the gate before a PR. The merge verdicts are what `pcc verify` and `trust` report: the pipeline's `merge`
-stage waits for green checks and does not consult them.
+in the gate before a PR. The merge verdicts are what `pcc verify` and `trust` report. Since
+[ADR-0047](0047-merge-follows-the-proved-rule.md) the pipeline's `merge` stage also follows the auto-merge
+verdict, after its checks are green.
 
 ## What is not proved
 

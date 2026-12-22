@@ -143,8 +143,14 @@ async function runStageEffect(
   await env.ports.durability.queue.heartbeat(env.fence, PIPELINE_LEASE_MS);
   env.emit(`▸ Stage: ${stage}`);
   await persistState(state, env);
+  // An approval that is already there counts before the merge rule runs its slow checks again.
+  const early =
+    stage === "merge"
+      ? await env.ports.durability.signals.take(state.runId, "approve:merge")
+      : null;
+  const input = early?.ok && early.value ? { ...state, approvedStage: stage } : state;
   const res = await withLeaseKeepAlive(env.ports, env.fence, () =>
-    executePipelineStage(stage, state, {
+    executePipelineStage(stage, input, {
       repoRoot: env.repoRoot,
       opts: env.opts,
       fence: env.fence,
@@ -152,6 +158,10 @@ async function runStageEffect(
       emit: env.emit,
     }),
   );
+  if (res.ok && res.value.needsApproval) {
+    const held = decide(state, { type: "stage_needs_approval", stage });
+    return applyEffects(held.state, held.effects, env);
+  }
   return recordStageResult(state, stage, res, env);
 }
 

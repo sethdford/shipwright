@@ -3,9 +3,12 @@ import type { AdapterError, AgentRunner } from "../../shared/kernel/ports";
 import type { ReceiptKeyring } from "../../shared/kernel/receipt-seal";
 import type { Result } from "../../shared/kernel/result";
 import type { PipelineAcceptancePort } from "./acceptance-ports";
+import type { PipelineDeployPort } from "./deploy-ports";
 import type { PipelineTemplate } from "./domain/pipeline-types";
 import type { BudgetChecker, TextArtifactStore } from "./loop-ports";
 import type { CommandRunner, StewardPorts, WriteOutcome } from "./ports";
+
+export type * from "./deploy-ports";
 
 export interface PipelineIssue {
   readonly number: number;
@@ -65,11 +68,15 @@ export interface DeliveryGithubWriter {
     repoDir: string,
     branch: string,
   ): Promise<Result<WriteOutcome, AdapterError>>;
-  /** Squash-merges a PR (the `merge` stage). Optional: without it the merge stage fails closed. */
+  /**
+   * Squash-merges a PR (the `merge` stage). Optional: without it the merge stage fails closed. With
+   * `headSha`, GitHub refuses when the PR has moved on from that commit.
+   */
   mergePullRequestSquash?(
     fence: FenceToken,
     key: IdempotencyKey,
     pr: number,
+    headSha?: string,
   ): Promise<Result<WriteOutcome, AdapterError>>;
 }
 
@@ -85,6 +92,8 @@ export interface PipelineGitPort {
   diffText?(cwd: string, baseBranch: string): Promise<string>;
   /** Untruncated list of all paths touched between baseBranch and HEAD (null on git error). */
   changedFiles?(cwd: string, baseBranch: string): Promise<readonly string[] | null>;
+  /** Lines added plus removed between baseBranch and HEAD; null when unknown (binary, git error). */
+  changedLines?(cwd: string, baseBranch: string): Promise<number | null>;
 }
 
 /** ADR-0011 judged patch handoff: build loop runs in a disposable clone and crosses only as a judged patch. */
@@ -96,6 +105,8 @@ export interface PatchHandoffPort {
     agentDir: string,
     commitMessage: string,
   ): Promise<Result<{ readonly applied: boolean; readonly sha?: string }, AdapterError>>;
+  /** Lets tests run in the clone: links the trusted repo's installed packages into it, if any. */
+  linkDependencies?(trustedRepo: string, agentDir: string): Promise<void>;
   cleanup(agentDir: string): Promise<void>;
 }
 
@@ -249,26 +260,6 @@ export interface PipelineCostRecorder {
 export interface PipelinePreflightPort {
   check(projectRoot: string): Promise<Result<void, AdapterError>>;
 }
-export interface PipelineDeployRequest {
-  readonly repoRoot: string;
-  readonly branch: string;
-  readonly baseBranch: string;
-  readonly prUrl: string;
-  readonly issueNumber: string;
-  readonly environment: string;
-}
-
-export interface PipelineDeployResult {
-  readonly deployed: boolean;
-  readonly environment: string;
-  readonly deploymentUrl?: string;
-  readonly summary: string;
-}
-
-export interface PipelineDeployPort {
-  deploy(req: PipelineDeployRequest): Promise<Result<PipelineDeployResult, AdapterError>>;
-}
-
 export interface PipelinePorts {
   readonly durability: Durability;
   readonly agent: AgentRunner;
