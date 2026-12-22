@@ -1,4 +1,3 @@
-import { idempotencyKey } from "../../../shared/kernel/durability";
 import {
   type Attempt,
   classifyFailure,
@@ -10,8 +9,9 @@ import type { DaemonPorts } from "../daemon-ports";
 import type { DaemonConfig } from "../domain/daemon-config";
 import { trackConsecutiveFailure } from "../domain/daemon-health";
 import { formatDuration } from "../domain/daemon-metrics";
+import { dispatchKey, escalateFailure } from "./daemon-escalate";
 import { appendDaemonEvent, DAEMON_ISSUE_POOL } from "./daemon-journal";
-import { type ActiveWorker, WORKER_LEASE_MS, type WorkerLoopState } from "./daemon-worker";
+import { type ActiveWorker, type WorkerLoopState, workerLeaseMs } from "./daemon-worker";
 import { pause } from "./pause";
 
 async function notifySuccessGithub(
@@ -26,14 +26,14 @@ async function notifySuccessGithub(
   const add = config.onSuccess.addLabel ? [config.onSuccess.addLabel] : [];
   await ports.githubWriter.updateIssueLabels(
     worker.fence,
-    idempotencyKey("daemon-success-labels", String(worker.issue), String(worker.retryAttempt)),
+    dispatchKey("daemon-success-labels", worker),
     worker.issue,
     { remove, add },
   );
   if (config.onSuccess.closeIssue) {
     await ports.githubWriter.closeIssue(
       worker.fence,
-      idempotencyKey("daemon-success-close", String(worker.issue), String(worker.retryAttempt)),
+      dispatchKey("daemon-success-close", worker),
       worker.issue,
     );
   }
@@ -82,31 +82,6 @@ async function scheduleRetry(
       attempts: history,
     },
   });
-}
-
-async function escalateFailure(
-  ports: DaemonPorts,
-  config: DaemonConfig,
-  worker: ActiveWorker,
-  cls: string,
-  reason: string,
-  noGithub: boolean,
-): Promise<void> {
-  if (!noGithub) {
-    await ports.githubWriter.updateIssueLabels(
-      worker.fence,
-      idempotencyKey("daemon-fail-labels", String(worker.issue), String(worker.retryAttempt)),
-      worker.issue,
-      { remove: ["in-progress"], add: [config.onFailure.addLabel] },
-    );
-    await ports.githubWriter.commentOnIssue(
-      worker.fence,
-      idempotencyKey("daemon-fail-comment", String(worker.issue), String(worker.retryAttempt)),
-      worker.issue,
-      `Shipwright daemon failed on issue #${worker.issue} (${cls}): ${reason}`,
-    );
-  }
-  await ports.durability.queue.complete(worker.fence, "failed");
 }
 
 async function handleFailureExit(
@@ -161,7 +136,7 @@ export async function reapAndHeartbeatActive(
   for (const [issue, worker] of [...state.active.entries()]) {
     const polled = await ports.workers.pollJob(worker.job);
     if (polled.state === "running") {
-      await ports.durability.queue.heartbeat(worker.fence, WORKER_LEASE_MS);
+      await ports.durability.queue.heartbeat(worker.fence, workerLeaseMs(config));
       continue;
     }
     state.active.delete(issue);

@@ -4,6 +4,7 @@ import type { DaemonPorts } from "../daemon-ports";
 import type { DaemonConfig } from "../domain/daemon-config";
 import { computeAutoScale } from "../domain/daemon-health";
 import { loadDaemonConfig } from "./daemon-control";
+import { releaseIssue } from "./daemon-escalate";
 import { appendDaemonEvent, DAEMON_CONTROL_STREAM } from "./daemon-journal";
 import { reapAndHeartbeatActive } from "./daemon-reaper";
 import {
@@ -86,13 +87,35 @@ async function runSingleCycle(
   return reaped;
 }
 
-async function cleanupWorkers(ports: DaemonPorts, state: WorkerLoopState): Promise<void> {
+async function cleanupWorkers(
+  ports: DaemonPorts,
+  state: WorkerLoopState,
+  noGithub: boolean,
+): Promise<void> {
   for (const worker of state.active.values()) {
     await ports.workers.killJob(worker.job);
     await ports.workers.cleanupWorktree(worker.job.worktree, worker.job.branch);
-    await ports.durability.queue.complete(worker.fence, "failed");
+    const data = { issue: worker.issue, result: "stopped" };
+    const at = new Date(ports.now()).toISOString();
+    await ports.durability.journal.append(worker.fence, { type: "daemon.reap", at, data });
+    await releaseIssue(ports, worker, noGithub);
   }
   state.active.clear();
+}
+
+/** `--once` starts no more work but sees its own jobs through: nothing else can reap them. */
+async function drainWorkers(
+  ports: DaemonPorts,
+  config: DaemonConfig,
+  state: WorkerLoopState,
+  noGithub: boolean,
+): Promise<number> {
+  let reaped = 0;
+  while (state.active.size > 0 && !(await shouldStop(ports))) {
+    reaped += await reapAndHeartbeatActive(ports, config, state, { noGithub });
+    if (state.active.size > 0) await ports.runtime.sleep(config.pollInterval * 1000);
+  }
+  return reaped;
 }
 
 async function runLoop(
@@ -112,11 +135,14 @@ async function runLoop(
         workerId,
       });
       cycles += 1;
-      if (opts.once) break;
+      if (opts.once) {
+        totalReaped += await drainWorkers(ports, config, state, opts.noGithub);
+        break;
+      }
       await ports.runtime.sleep(config.pollInterval * 1000);
     }
   } finally {
-    if (!opts.once) await cleanupWorkers(ports, state);
+    await cleanupWorkers(ports, state, opts.noGithub);
     await ports.runtime.removePid();
     await ports.runtime.removeShutdownFlag();
   }

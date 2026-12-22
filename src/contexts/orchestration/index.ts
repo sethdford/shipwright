@@ -36,8 +36,8 @@ export {
   claimAndDispatchOne,
   createWorkerLoopState,
   pollAndEnqueueIssues,
-  WORKER_LEASE_MS,
   type WorkerLoopState,
+  workerLeaseMs,
 } from "./application/daemon-worker";
 export * from "./application/enqueue-github-event";
 export { runFix } from "./application/fix";

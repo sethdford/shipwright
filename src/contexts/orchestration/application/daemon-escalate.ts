@@ -1,0 +1,67 @@
+import { type FenceToken, idempotencyKey } from "../../../shared/kernel/durability";
+import type { DaemonPorts } from "../daemon-ports";
+import type { DaemonConfig } from "../domain/daemon-config";
+
+/** The dispatch a GitHub write belongs to. */
+export interface DispatchRef {
+  readonly fence: FenceToken;
+  readonly issue: number;
+  readonly retryAttempt: number;
+}
+
+/**
+ * Key of one GitHub write of one dispatch. It carries the work item's id, because an issue can be
+ * dispatched again later: keyed by issue and attempt alone, every write of that second dispatch
+ * would count as already done and be skipped.
+ */
+export const dispatchKey = (step: string, d: DispatchRef) =>
+  idempotencyKey(step, String(d.issue), String(d.retryAttempt), d.fence.workId);
+
+/**
+ * Final failure (docs/safety-runbook.md): the issue loses the watch label, so the next poll does
+ * not queue it again with a fresh retry count, and a person relabels it to run it again.
+ */
+export async function escalateFailure(
+  ports: DaemonPorts,
+  config: DaemonConfig,
+  dispatch: DispatchRef,
+  cls: string,
+  reason: string,
+  noGithub: boolean,
+): Promise<void> {
+  if (!noGithub) {
+    await ports.githubWriter.updateIssueLabels(
+      dispatch.fence,
+      dispatchKey("daemon-fail-labels", dispatch),
+      dispatch.issue,
+      {
+        remove: ["in-progress", config.watchLabel],
+        add: config.onFailure.addLabel ? [config.onFailure.addLabel] : [],
+      },
+    );
+    await ports.githubWriter.commentOnIssue(
+      dispatch.fence,
+      dispatchKey("daemon-fail-comment", dispatch),
+      dispatch.issue,
+      `Shipwright daemon failed on issue #${dispatch.issue} (${cls}): ${reason}\n\nTo run it again, add the \`${config.watchLabel}\` label.`,
+    );
+  }
+  await ports.durability.queue.complete(dispatch.fence, "failed");
+}
+
+/** Gives a stopped job's issue back: without `in-progress`, the next daemon picks it up again. */
+export async function releaseIssue(
+  ports: DaemonPorts,
+  dispatch: DispatchRef,
+  noGithub: boolean,
+): Promise<void> {
+  if (!noGithub) {
+    await ports.githubWriter.updateIssueLabels(
+      dispatch.fence,
+      dispatchKey("daemon-release", dispatch),
+      dispatch.issue,
+      { remove: ["in-progress"] },
+    );
+  }
+  await ports.durability.queue.complete(dispatch.fence, "failed");
+}
