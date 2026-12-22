@@ -1,4 +1,5 @@
 import { describe, expect, test } from "bun:test";
+import { parse } from "yaml";
 import { parsePipelineArgs } from "../../delivery";
 import { generatePipelineWorkflowYaml } from "./ci-workflow";
 
@@ -27,7 +28,7 @@ describe("the generated workflow", () => {
     version: "18.0.0",
     template: shipped,
   });
-  const workflow = Bun.YAML.parse(made?.yaml ?? "") as Workflow;
+  const workflow = parse(made?.yaml ?? "") as Workflow;
   const { steps } = workflow.jobs.pipeline;
 
   test("starts one pipeline, with arguments that `shipwright pipeline` accepts", () => {
