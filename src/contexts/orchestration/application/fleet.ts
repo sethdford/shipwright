@@ -77,7 +77,7 @@ async function startOneRepo(
   const cfgFlag = port.fileExists(userPath) ? userPath : managedPath;
   await port.tmuxStartDaemonSession(session, repoPath, cfgFlag);
   const name = repoBasename(repoPath);
-  io.out(`✓ Started ${name} → tmux session ${session}`);
+  io.out(`▸ Starting ${name} → tmux session ${session}`);
   return {
     path: repoPath,
     session,
@@ -85,6 +85,28 @@ async function startOneRepo(
     max_parallel: repo.max_parallel ?? config.defaults.max_parallel,
     started_at: port.nowIso(),
   };
+}
+
+/** A daemon that can't work ends at once, so only the ones still there after a moment have started. */
+async function keepRunning(
+  port: FleetPort,
+  io: FleetIO,
+  launched: readonly FleetRepoState[],
+): Promise<readonly FleetRepoState[]> {
+  if (launched.length > 0) await port.settle();
+  const running: FleetRepoState[] = [];
+  for (const repo of launched) {
+    const name = repoBasename(repo.path);
+    if (await port.tmuxHasSession(repo.session)) {
+      io.out(`✓ Started ${name}`);
+      running.push(repo);
+    } else {
+      io.err(
+        `✗ The daemon of ${name} ended at once. To see why, run there: shipwright daemon start`,
+      );
+    }
+  }
+  return running;
 }
 
 async function cmdFleetStart(
@@ -101,16 +123,15 @@ async function cmdFleetStart(
   const config = loadValidConfig(port, io, configPath);
   if (!config) return 1;
 
-  const reposState: Record<string, FleetRepoState> = {};
-  let started = 0;
-  let skipped = 0;
+  const launched: FleetRepoState[] = [];
   for (const repo of config.repos) {
     const entry = await startOneRepo(port, io, repo, config);
-    if (entry) {
-      reposState[repoBasename(repo.path)] = entry;
-      started++;
-    } else skipped++;
+    if (entry) launched.push(entry);
   }
+  const running = await keepRunning(port, io, launched);
+  const reposState = Object.fromEntries(running.map((r) => [repoBasename(r.path), r]));
+  const [started, skipped] = [running.length, config.repos.length - launched.length];
+  const failed = launched.length - started;
   port.writeTextAtomic(
     port.fleetStatePath(),
     serializeFleetState({ started_at: port.nowIso(), repos: reposState }),
@@ -118,11 +139,12 @@ async function cmdFleetStart(
   io.out("\n━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━");
   io.out(`  Fleet: ${started} started`);
   if (skipped > 0) io.out(`         ${skipped} skipped`);
+  if (failed > 0) io.out(`         ${failed} failed`);
   io.out("\n  View dashboard:  shipwright fleet status");
   io.out("  View metrics:    shipwright fleet metrics");
   io.out("  Stop all:        shipwright fleet stop\n");
-  await emit(port, "fleet.started", { repos: started, skipped });
-  return 0;
+  await emit(port, "fleet.started", { repos: started, skipped, failed });
+  return failed > 0 ? 1 : 0;
 }
 
 async function cmdFleetStop(port: FleetPort, io: FleetIO, version: string): Promise<number> {

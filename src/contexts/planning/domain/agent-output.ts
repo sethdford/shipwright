@@ -70,31 +70,29 @@ export function parseAnswer(text: string): ParsedAnswer {
   return { ok: true, manifest: parsed.manifest, manifestJson, files };
 }
 
+function blockProblems(f: FileBlock, listed: ReadonlySet<string>): string[] {
+  const problems: string[] = [];
+  if (!listed.has(f.path)) problems.push(`${f.path}: file is not listed in acceptance.json tests`);
+  if (f.content.length > MANIFEST_LIMITS.fileBytes) problems.push(`${f.path}: file is too large`);
+  return problems;
+}
+
 function fileProblems(manifest: AcceptanceManifest, files: readonly FileBlock[]): string[] {
   if (manifest.kind === "not_testable") {
     return files.length > 0 ? ["not_testable answers must not include test files"] : [];
   }
-  const problems: string[] = [];
-  const byPath = new Map<string, FileBlock>();
-  for (const f of files) {
-    if (byPath.has(f.path)) problems.push(`${f.path}: given twice`);
-    byPath.set(f.path, f);
-  }
+  const twice = files.filter((f, at) => files.findIndex((g) => g.path === f.path) < at);
+  const byPath = new Map(files.map((f) => [f.path, f]));
   const listed = new Set(manifest.tests.map((t) => t.path));
-  for (const f of files) {
-    if (!listed.has(f.path))
-      problems.push(`${f.path}: file is not listed in acceptance.json tests`);
-    if (f.content.length > MANIFEST_LIMITS.fileBytes) problems.push(`${f.path}: file is too large`);
-  }
-  for (const t of manifest.tests) {
-    const file = byPath.get(t.path);
-    if (!file) {
-      problems.push(`${t.path}: listed in acceptance.json but no file block was given`);
-      continue;
-    }
-    for (const c of untracedCriteria(t, file.content)) {
-      problems.push(`${t.path}: claims ${c} but never mentions it (put the id in the test title)`);
-    }
-  }
-  return problems;
+  return [
+    ...twice.map((f) => `${f.path}: given twice`),
+    ...files.flatMap((f) => blockProblems(f, listed)),
+    ...manifest.tests.flatMap((t) => {
+      const file = byPath.get(t.path);
+      if (!file) return [`${t.path}: listed in acceptance.json but no file block was given`];
+      return untracedCriteria(t, file.content).map(
+        (c) => `${t.path}: claims ${c} but never mentions it (put the id in the test title)`,
+      );
+    }),
+  ];
 }

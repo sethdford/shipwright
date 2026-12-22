@@ -43,8 +43,21 @@ function validatePreflight(
 
 async function shouldStop(ports: DaemonPorts): Promise<boolean> {
   if (await ports.runtime.hasShutdownFlag()) return true;
-  const sig = await ports.durability.signals.take(DAEMON_CONTROL_STREAM, "shutdown");
-  return sig.ok && sig.value !== null;
+  for (;;) {
+    const sig = await ports.durability.signals.take(DAEMON_CONTROL_STREAM, "shutdown");
+    if (!sig.ok || sig.value === null) return false;
+    // `daemon stop` names the process it means: one that an earlier daemon never read is dropped.
+    const pid = (sig.value.payload as { readonly pid?: unknown } | null)?.pid;
+    if (pid === undefined || pid === ports.runtime.currentPid()) return true;
+  }
+}
+
+/** Waits for the next poll, and notices `daemon stop` within a second. */
+async function untilNextPoll(ports: DaemonPorts, config: DaemonConfig): Promise<void> {
+  for (let left = config.pollInterval * 1000; left > 0; left -= 1000) {
+    await ports.runtime.sleep(Math.min(left, 1000));
+    if (await ports.runtime.hasShutdownFlag()) return;
+  }
 }
 
 async function runSingleCycle(
@@ -113,7 +126,7 @@ async function drainWorkers(
   let reaped = 0;
   while (state.active.size > 0 && !(await shouldStop(ports))) {
     reaped += await reapAndHeartbeatActive(ports, config, state, { noGithub });
-    if (state.active.size > 0) await ports.runtime.sleep(config.pollInterval * 1000);
+    if (state.active.size > 0) await untilNextPoll(ports, config);
   }
   return reaped;
 }
@@ -139,7 +152,7 @@ async function runLoop(
         totalReaped += await drainWorkers(ports, config, state, opts.noGithub);
         break;
       }
-      await ports.runtime.sleep(config.pollInterval * 1000);
+      await untilNextPoll(ports, config);
     }
   } finally {
     await cleanupWorkers(ports, state, opts.noGithub);
@@ -177,6 +190,19 @@ async function startForeground(
   }
 }
 
+/** A detached daemon says nothing here, so its PID file tells whether it came up. */
+async function untilItRuns(ports: DaemonPorts): Promise<Result<DaemonStartResult, AdapterError>> {
+  for (let i = 0; i < 40; i++) {
+    const pid = await ports.runtime.readPid();
+    if (pid !== null && (await ports.runtime.isPidAlive(pid))) {
+      return ok({ mode: "detached", cycles: 0, reaped: 0 });
+    }
+    await ports.runtime.sleep(250);
+  }
+  const message = "The daemon did not come up. To see why, start it without --detach";
+  return err({ kind: "failed", message });
+}
+
 /** `shipwright daemon start`: preflight, single-instance lock, detach or durable worker loop. */
 export async function runDaemonStart(
   ports: DaemonPorts,
@@ -204,7 +230,7 @@ export async function runDaemonStart(
     const args = ["daemon", "start", ...(opts.noGithub ? ["--no-github"] : [])];
     if (opts.configPath) args.push("--config", opts.configPath);
     const launched = await ports.runtime.launchDetachedTmux("sw-daemon", args);
-    return launched.ok ? ok({ mode: "detached", cycles: 0, reaped: 0 }) : launched;
+    return launched.ok ? untilItRuns(ports) : launched;
   }
   return startForeground(ports, config, opts);
 }

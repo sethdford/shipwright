@@ -54,30 +54,28 @@ interface JournalSnapshot {
 
 async function readJournalStatus(ports: DaemonPorts): Promise<JournalSnapshot> {
   const entries = await ports.durability.journal.read(DAEMON_EVENTS_STREAM);
+  const rows = entries.ok ? entries.value : [];
   const activeMap = new Map<number, DaemonActiveJobView>();
   const completed: DaemonCompletedJobView[] = [];
-  let startedAt = "unknown";
-  let lastPoll = "never";
-  if (!entries.ok || entries.value.length === 0) {
-    return { hasState: false, startedAt, lastPoll, activeJobs: [], queued: [], completed };
-  }
-  for (const e of entries.value) {
-    if (e.type === "daemon.started") startedAt = e.at;
-    else if (e.type === "daemon.poll") lastPoll = e.at;
-    else if (e.type === "daemon.spawn" && typeof e.data.issue === "number") {
-      const title = typeof e.data.title === "string" ? e.data.title : "—";
-      activeMap.set(e.data.issue, { issue: e.data.issue, title, startedAt: e.at });
-    } else if (e.type === "daemon.reap" && typeof e.data.issue === "number") {
-      activeMap.delete(e.data.issue);
-      const result = typeof e.data.result === "string" ? e.data.result : "unknown";
-      const dur = typeof e.data.duration === "string" ? e.data.duration : "—";
-      completed.push({ issue: e.data.issue, result, duration: dur });
+  for (const { type, at, data } of rows) {
+    const { issue } = data;
+    if (typeof issue !== "number") continue;
+    const text = (key: string, otherwise: string): string => {
+      const value = data[key];
+      return typeof value === "string" ? value : otherwise;
+    };
+    if (type === "daemon.spawn") {
+      activeMap.set(issue, { issue, title: text("title", "—"), startedAt: at });
+    } else if (type === "daemon.reap") {
+      activeMap.delete(issue);
+      completed.push({ issue, result: text("result", "unknown"), duration: text("duration", "—") });
     }
   }
+  const lastAt = (type: string) => rows.findLast((row) => row.type === type)?.at;
   return {
-    hasState: true,
-    startedAt,
-    lastPoll,
+    hasState: rows.length > 0,
+    startedAt: lastAt("daemon.started") ?? "unknown",
+    lastPoll: lastAt("daemon.poll") ?? "never",
     activeJobs: [...activeMap.values()],
     queued: [],
     completed,

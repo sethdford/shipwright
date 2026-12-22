@@ -3,6 +3,7 @@
  * reversible mitigation planning, root-cause localization, and holdout repro synthesis.
  */
 
+import { readFlags } from "../../../shared/kernel/flags";
 import type { WorkspaceStore } from "../../../shared/kernel/ports";
 import {
   buildSreRemediationPlan,
@@ -54,38 +55,26 @@ function subFor(first: string | undefined): SreSubcommand {
 }
 
 export function parseSreArgs(argv: readonly string[]): SreArgs {
-  const first = argv[0];
-  const sub: SreSubcommand = subFor(first);
-  const rest = first === sub ? argv.slice(1) : argv;
-  let inputFile: string | undefined;
-  let service: string | undefined;
-  let title: string | undefined;
-  let source: string | undefined;
-  let errorRatePct: number | undefined;
-  let sloThresholdPct: number | undefined;
-  let writeRepro: string | undefined;
-  let json = false;
-  for (let i = 0; i < rest.length; i++) {
-    const a = rest[i];
-    if (a === "--json") json = true;
-    else if (a === "--input" && rest[i + 1]) inputFile = rest[++i];
-    else if (a === "--service" && rest[i + 1]) service = rest[++i];
-    else if (a === "--title" && rest[i + 1]) title = rest[++i];
-    else if (a === "--source" && rest[i + 1]) source = rest[++i];
-    else if (a === "--error-pct" && rest[i + 1]) errorRatePct = Number(rest[++i]);
-    else if (a === "--slo-pct" && rest[i + 1]) sloThresholdPct = Number(rest[++i]);
-    else if (a === "--write-repro" && rest[i + 1]) writeRepro = rest[++i];
-  }
+  const sub: SreSubcommand = subFor(argv[0]);
+  const valued = ["input", "service", "title", "source", "error-pct", "slo-pct", "write-repro"];
+  const flags = readFlags(
+    argv[0] === sub ? argv.slice(1) : argv,
+    valued.map((name) => `--${name}`),
+  );
+  const numberOf = (name: string) => {
+    const raw = flags.value(name);
+    return raw === undefined ? undefined : Number(raw);
+  };
   return {
     sub,
-    inputFile,
-    service,
-    title,
-    source,
-    errorRatePct,
-    sloThresholdPct,
-    writeRepro,
-    json,
+    inputFile: flags.value("--input"),
+    service: flags.value("--service"),
+    title: flags.value("--title"),
+    source: flags.value("--source"),
+    errorRatePct: numberOf("--error-pct"),
+    sloThresholdPct: numberOf("--slo-pct"),
+    writeRepro: flags.value("--write-repro"),
+    json: flags.has("--json"),
   };
 }
 

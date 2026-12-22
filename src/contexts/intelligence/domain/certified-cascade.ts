@@ -205,7 +205,10 @@ function selectCascadePair(
   return { fastCandidate, frontierFallback };
 }
 
-/** Plans a certified small->frontier cascade for a pipeline stage using catalog pricing and CP UCB. */
+/**
+ * Plans a small->frontier cascade from catalog pricing. Its risk is certified only by measured answers
+ * (`calSamples`, `calFailures`); without them the bound is 100%.
+ */
 export function planCertifiedCascade(
   stage: PipelineStage,
   tier: ComplexityTier,
@@ -221,7 +224,7 @@ export function planCertifiedCascade(
   const { fastCandidate, frontierFallback } = selectCascadePair(stage, providers);
   const alpha = opts.alpha ?? 0.05;
   const delta = opts.delta ?? 0.01;
-  const ucb = clopperPearsonUcb(opts.calFailures ?? 0, opts.calSamples ?? 300, delta);
+  const ucb = clopperPearsonUcb(opts.calFailures ?? 0, opts.calSamples ?? 0, delta);
   const economics = evaluateCascadeEconomics({
     smallCostPerReq: (fastCandidate.inputUsdPerM + fastCandidate.outputUsdPerM) / 2_000,
     verifierCostPerReq: 0.00001,

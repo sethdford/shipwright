@@ -11,6 +11,7 @@ import {
   unlinkSync,
 } from "node:fs";
 import { basename, join } from "node:path";
+import { surveySources } from "../../contexts/platform";
 import {
   type BaselineHistoryEntry,
   DEFAULT_THRESHOLDS,
@@ -22,11 +23,11 @@ import type { Durability } from "../../shared/kernel/durability";
 import { byCodeUnit } from "../../shared/kernel/order";
 import type { ProcessRunner } from "../../shared/kernel/ports";
 import { resolvePaths } from "../paths";
+import { trackedFiles } from "../platform/tracked-files";
 import { NodeArtifactStore } from "../state/node-artifact-store";
 import { appendStateEntry } from "../state/state-lease";
 
 const REGRESSION_STREAM = "quality:regression";
-const FUNC_RE = /^[a-z_][a-z0-9_]*\(\) \{/gm;
 
 function safeJsonParse<T>(raw: string): T | null {
   try {
@@ -34,12 +35,6 @@ function safeJsonParse<T>(raw: string): T | null {
   } catch {
     return null;
   }
-}
-
-function lineCount(text: string): number {
-  if (text === "") return 0;
-  const parts = text.split("\n").length;
-  return text.endsWith("\n") ? parts - 1 : parts;
 }
 
 export class FsRegressionPort implements RegressionPort {
@@ -102,32 +97,17 @@ export class FsRegressionPort implements RegressionPort {
     return { passed: 0, failed: 0 };
   }
 
-  private async collectScriptCounts(): Promise<{
-    scripts: number;
-    lines: number;
-    functions: number;
-    syntaxErrors: number;
-  }> {
-    const scriptsDir = join(this.repoDir(), "scripts");
-    if (!existsSync(scriptsDir)) return { scripts: 0, lines: 0, functions: 0, syntaxErrors: 0 };
-    const files = readdirSync(scriptsDir)
-      .filter((f) => f.endsWith(".sh"))
-      .map((f) => join(scriptsDir, f));
-    let lines = 0;
-    let functions = 0;
-    let syntaxErrors = 0;
-    for (const f of files) {
-      const text = readFileSync(f, "utf8");
-      lines += lineCount(text);
-      functions += text.match(FUNC_RE)?.length ?? 0;
-      try {
-        const r = await this.runner.run({ argv: ["bash", "-n", f], timeoutMs: 5_000 });
-        if (r.exitCode !== 0) syntaxErrors++;
-      } catch {
-        syntaxErrors++;
-      }
-    }
-    return { scripts: files.length, lines, functions, syntaxErrors };
+  private async collectSourceCounts() {
+    const root = this.repoDir();
+    const files = await trackedFiles(this.runner, root);
+    if (!files.ok) throw new Error(`Nothing was measured: ${files.error.message}`);
+    const { sources, lines, functions } = surveySources(files.value);
+    const scripts = sources.filter((f) => f.path.endsWith(".sh"));
+    const checks = scripts.map(({ path }) =>
+      this.runner.run({ argv: ["bash", "-n", join(root, path)], timeoutMs: 5_000 }),
+    );
+    const syntaxErrors = (await Promise.all(checks)).filter((r) => r.exitCode !== 0).length;
+    return { sources: sources.length, lines, functions, syntaxErrors };
   }
 
   async collectMetrics(): Promise<RegressionMetrics> {
@@ -135,7 +115,7 @@ export class FsRegressionPort implements RegressionPort {
     const { passed, failed } = await this.collectTestCounts();
     const testCount = passed + failed;
     const passRate = testCount > 0 ? Math.round((passed / testCount) * 1000) / 10 : 0;
-    const sc = await this.collectScriptCounts();
+    const sc = await this.collectSourceCounts();
     return {
       timestamp: now.toISOString().replace(/\.\d{3}Z$/, "Z"),
       epoch: Math.floor(now.getTime() / 1000),
@@ -143,7 +123,7 @@ export class FsRegressionPort implements RegressionPort {
       pass_count: passed,
       fail_count: failed,
       pass_rate: passRate,
-      script_count: sc.scripts,
+      script_count: sc.sources,
       total_lines: sc.lines,
       function_count: sc.functions,
       syntax_errors: sc.syntaxErrors,

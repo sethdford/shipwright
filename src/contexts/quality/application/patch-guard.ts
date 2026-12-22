@@ -138,10 +138,12 @@ export async function handleSpecLockMode(
   const report = auditSpecLock(before, after);
   if (json) {
     io.out(JSON.stringify(report, null, 2));
+  } else if (report.contractsChecked === 0) {
+    io.out("shipwright prove --spec-lock: NOT CHECKED (the first file states no contract)");
   } else {
     io.out(
       `shipwright prove --spec-lock: ${report.locked ? "LOCKED" : "DRIFT_DETECTED"} (${report.contractsChecked} contract(s), ${report.violations.length} violation(s))`,
     );
   }
-  return report.locked ? 0 : 2;
+  return report.locked && report.contractsChecked > 0 ? 0 : 2;
 }

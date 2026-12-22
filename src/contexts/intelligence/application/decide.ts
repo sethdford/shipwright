@@ -64,6 +64,39 @@ async function handleTiers(ws: WorkspaceStore, io: DecideIO): Promise<number> {
   return 0;
 }
 
+const DAY_MS = 86_400_000;
+const LOG_DIR = "/.shipwright/decisions";
+
+interface LoggedDecision {
+  readonly id?: string;
+  readonly tier?: string;
+  readonly title?: string;
+  readonly action?: string;
+}
+
+/** The decisions of one day. A line that is not JSON is shown as it is. */
+async function readDay(ws: WorkspaceStore, day: string): Promise<LoggedDecision[]> {
+  const raw = (await ws.readText(`${ws.home}${LOG_DIR}/daily-log-${day}.jsonl`)) ?? "";
+  return raw
+    .split("\n")
+    .filter((line) => line.trim())
+    .map((line) => {
+      try {
+        return JSON.parse(line) as LoggedDecision;
+      } catch {
+        return { title: line };
+      }
+    });
+}
+
+/** What was decided on any day: a candidate stays pending, but is decided only once. */
+async function decidedIds(ws: WorkspaceStore): Promise<ReadonlySet<string>> {
+  const names = await ws.listDir(`${ws.home}${LOG_DIR}`);
+  const days = names.flatMap((name) => /^daily-log-(.+)\.jsonl$/.exec(name)?.[1] ?? []);
+  const logs = await Promise.all(days.map((day) => readDay(ws, day)));
+  return new Set(logs.flat().flatMap((entry) => entry.id ?? []));
+}
+
 async function appendDailyLog(
   ws: WorkspaceStore,
   scored: ReturnType<typeof scoreCandidate>[],
@@ -98,6 +131,8 @@ async function handleRun(
     return 1;
   }
   const scored = (await readPending(ws)).map(scoreCandidate);
+  const decided = await decidedIds(ws);
+  const fresh = scored.filter((s) => !decided.has(s.candidate.id));
   const lines = [
     dryRun ? "Decision Engine — DRY RUN" : "Decision Engine — Cycle Start",
     `Evaluating ${scored.length} candidate(s):`,
@@ -106,31 +141,43 @@ async function handleRun(
         `  [${s.tier.toUpperCase()}] (${s.valueScore}) ${s.candidate.signal}/${s.candidate.category}: ${s.candidate.title}`,
     ),
     `Cycle Complete (${scored.length} candidates processed).`,
+    ...(scored.length > fresh.length
+      ? [`${scored.length - fresh.length} of them had been decided before.`]
+      : []),
   ];
-  if (!dryRun && scored.length > 0) await appendDailyLog(ws, scored);
+  if (!dryRun && fresh.length > 0) {
+    await appendDailyLog(ws, fresh);
+    lines.push("Decisions are in the log. No issue was created on GitHub.");
+  }
   io.out(lines.join("\n"));
   return 0;
 }
 
-async function handleLog(ws: WorkspaceStore, io: DecideIO): Promise<number> {
-  const today = new Date().toISOString().slice(0, 10);
-  const raw = await ws.readText(`${ws.home}/.shipwright/decisions/daily-log-${today}.jsonl`);
-  if (!raw?.trim()) {
-    io.out(`Decision Log (${today}): no entries.`);
-    return 0;
+async function handleLog(
+  args: readonly string[],
+  ws: WorkspaceStore,
+  io: DecideIO,
+): Promise<number> {
+  const at = args.indexOf("--days");
+  const days = at < 0 ? 1 : Number(args[at + 1]);
+  if (!Number.isInteger(days) || days < 1 || days > 366) {
+    io.err("decide log: --days needs a whole number from 1 to 366");
+    return 1;
   }
-  const lines = raw
-    .trim()
-    .split("\n")
-    .map((l) => {
-      try {
-        const e = JSON.parse(l) as { tier?: string; title?: string; action?: string };
-        return `  [${(e.tier ?? "propose").toUpperCase()}] ${e.title ?? "untitled"} (${e.action ?? "-"})`;
-      } catch {
-        return `  ${l}`;
-      }
-    });
-  io.out([`Decision Log — ${today}`, ...lines].join("\n"));
+  const now = Date.now();
+  let entries = 0;
+  for (let back = days - 1; back >= 0; back--) {
+    const day = new Date(now - back * DAY_MS).toISOString().slice(0, 10);
+    const decisions = await readDay(ws, day);
+    if (decisions.length === 0) continue;
+    entries += decisions.length;
+    io.out(`Decision Log — ${day}`);
+    for (const e of decisions) {
+      const tier = (e.tier ?? "propose").toUpperCase();
+      io.out(`  [${tier}] ${e.title ?? "untitled"} (${e.action ?? "-"})`);
+    }
+  }
+  if (entries === 0) io.out(`Decision Log (last ${days} day(s)): no entries.`);
   return 0;
 }
 
@@ -180,7 +227,7 @@ export async function runDecide(
   }
   if (sub === "tiers") return handleTiers(ws, io);
   if (sub === "run") return handleRun(args, ws, io);
-  if (sub === "log") return handleLog(ws, io);
+  if (sub === "log") return handleLog(args, ws, io);
   if (sub === "halt" || sub === "resume" || sub === "status") {
     return handleHaltResumeStatus(sub, ws, io);
   }

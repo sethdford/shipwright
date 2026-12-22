@@ -1,4 +1,5 @@
 /** Pure F1 issue complexity analysis & DAG scheduling domain for `shipwright decompose`. */
+import { lookUp } from "../../../shared/kernel/flags";
 import { err, ok, type Result } from "../../../shared/kernel/result";
 
 export interface DecomposeSubtask {
@@ -211,38 +212,39 @@ export function visualizeDecomposeDag(
   return `${lines.join("\n")}\n`;
 }
 
+type ParseDecompose = (arg: string, more?: string) => DecomposeCommandRequest | string;
+
+/** What a subcommand needs after its first word, and what it then asks for. */
+const DECOMPOSE: Readonly<Record<string, readonly [string, ParseDecompose]>> = {
+  analyze: ["<issue-number>", (issue) => ({ kind: "analyze", issue })],
+  decompose: ["<issue-number>", (issue) => ({ kind: "decompose", issue })],
+  auto: ["<issue-number>", (issue) => ({ kind: "auto", issue })],
+  schedule: [
+    "<analysis-json-file> [issue-number]",
+    (file, issue) => ({ kind: "schedule", file, ...(issue ? { issue } : {}) }),
+  ],
+  "critical-path": ["<analysis-json-file>", (file) => ({ kind: "critical-path", file })],
+  visualize: [
+    "<analysis-json-file> [text|mermaid]",
+    (file, format = "text") =>
+      format === "text" || format === "mermaid"
+        ? { kind: "visualize", file, format }
+        : `Unknown format: ${format} (use 'text' or 'mermaid')`,
+  ],
+};
+
 export function parseDecomposeArgs(
   argv: readonly string[],
 ): Result<DecomposeCommandRequest, string> {
-  const cmd = argv[0] ?? "help";
-  const arg1 = argv[1] ?? "";
-  const arg2 = argv[2];
+  const [cmd = "help", arg, more] = argv;
   if (cmd === "help" || cmd === "--help" || cmd === "-h") return ok({ kind: "help" });
   if (cmd === "--version" || cmd === "-v") return ok({ kind: "version" });
-  if (cmd === "analyze" || cmd === "decompose" || cmd === "auto") {
-    return arg1
-      ? ok({ kind: cmd, issue: arg1 })
-      : err(`Usage: sw-decompose.sh ${cmd} <issue-number>`);
-  }
-  if (cmd === "schedule") {
-    return arg1
-      ? ok({ kind: "schedule", file: arg1, ...(arg2 ? { issue: arg2 } : {}) })
-      : err("Usage: sw-decompose.sh schedule <analysis-json-file> [issue-number]");
-  }
-  if (cmd === "critical-path") {
-    return arg1
-      ? ok({ kind: "critical-path", file: arg1 })
-      : err("Usage: sw-decompose.sh critical-path <analysis-json-file>");
-  }
-  if (cmd === "visualize") {
-    if (!arg1) return err("Usage: sw-decompose.sh visualize <analysis-json-file> [text|mermaid]");
-    const fmt = arg2 ?? "text";
-    if (fmt !== "text" && fmt !== "mermaid") {
-      return err(`Unknown format: ${fmt} (use 'text' or 'mermaid')`);
-    }
-    return ok({ kind: "visualize", file: arg1, format: fmt });
-  }
-  return err(`Unknown command: ${cmd}`);
+  const known = lookUp(DECOMPOSE, cmd);
+  if (!known) return err(`Unknown command: ${cmd}`);
+  const [needs, parse] = known;
+  if (!arg) return err(`Usage: shipwright decompose ${cmd} ${needs}`);
+  const request = parse(arg, more);
+  return typeof request === "string" ? err(request) : ok(request);
 }
 
 export function renderDecomposeHelp(): string {

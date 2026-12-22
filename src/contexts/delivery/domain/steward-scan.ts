@@ -134,35 +134,42 @@ export interface AddedLine {
  * Hunk bodies are consumed by the counts in their `@@` header, so an added line that reads
  * `++ x` (`+++ x` in the diff) is content, never a new file header.
  */
+/** Counts through one hunk: how many old and new lines it still has, and the next new line. */
+interface HunkPosition {
+  next: number;
+  oldLeft: number;
+  newLeft: number;
+}
+
+function hunkStart(raw: string): HunkPosition | null {
+  const hunk = /^@@ -\d+(?:,(\d+))? \+(\d+)(?:,(\d+))? @@/.exec(raw);
+  if (!hunk) return null;
+  return { next: Number(hunk[2]), oldLeft: Number(hunk[1] ?? 1), newLeft: Number(hunk[3] ?? 1) };
+}
+
+/** Moves past one line of a hunk. */
+function advance(at: HunkPosition, raw: string): void {
+  const isContext = raw.startsWith(" ") || raw === "";
+  if (raw.startsWith("+") || isContext) {
+    at.next++;
+    at.newLeft--;
+  }
+  if (raw.startsWith("-") || isContext) at.oldLeft--;
+}
+
 export function addedLines(diff: string): AddedLine[] {
   const out: AddedLine[] = [];
   let path = "";
-  let next = 0;
-  let oldLeft = 0;
-  let newLeft = 0;
+  let at: HunkPosition = { next: 0, oldLeft: 0, newLeft: 0 };
   for (const raw of diff.split("\n")) {
-    if (oldLeft > 0 || newLeft > 0) {
-      if (raw.startsWith("+")) {
-        if (path) out.push({ path, line: next, text: raw.slice(1) });
-        next++;
-        newLeft--;
-      } else if (raw.startsWith("-")) oldLeft--;
-      else if (raw.startsWith(" ") || raw === "") {
-        next++;
-        oldLeft--;
-        newLeft--;
-      }
-      continue;
-    }
-    if (raw.startsWith("+++ ")) {
+    if (at.oldLeft > 0 || at.newLeft > 0) {
+      if (path && raw.startsWith("+")) out.push({ path, line: at.next, text: raw.slice(1) });
+      advance(at, raw);
+    } else if (raw.startsWith("+++ ")) {
       path = raw === "+++ /dev/null" ? "" : raw.slice(4).replace(/^b\//, "");
-      continue;
+    } else {
+      at = hunkStart(raw) ?? at;
     }
-    const hunk = /^@@ -\d+(?:,(\d+))? \+(\d+)(?:,(\d+))? @@/.exec(raw);
-    if (!hunk) continue;
-    oldLeft = Number(hunk[1] ?? 1);
-    next = Number(hunk[2]);
-    newLeft = Number(hunk[3] ?? 1);
   }
   return out;
 }

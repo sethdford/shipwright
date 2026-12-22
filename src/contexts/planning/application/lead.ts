@@ -4,6 +4,7 @@
  * and enforces bidirectional spec-code drift detection in CI (exit 2 on drift).
  */
 
+import { readFlags } from "../../../shared/kernel/flags";
 import type { WorkspaceStore } from "../../../shared/kernel/ports";
 import { wordFor } from "../../../shared/kernel/text";
 import {
@@ -58,29 +59,19 @@ export function parseLeadArgs(argv: readonly string[], invokedAsSpecSync = false
   const explicitSub = first === "plan" || first === "approve" || first === "drift" ? first : null;
   const sub: LeadSubcommand = explicitSub ?? subcommandOf(first, invokedAsSpecSync);
   const rest = explicitSub ? argv.slice(1) : argv;
-  let goal: string | undefined;
-  let specPath: string | undefined;
-  let outPath: string | undefined;
-  let actor: string | undefined;
-  let baseRef: string | undefined;
-  let paths: string[] | undefined;
-  let json = false;
-  for (let i = 0; i < rest.length; i++) {
-    const a = rest[i];
-    if (a === "--json") json = true;
-    else if (a === "--goal" && rest[i + 1]) goal = rest[++i];
-    else if (a === "--spec" && rest[i + 1]) specPath = rest[++i];
-    else if (a === "--out" && rest[i + 1]) outPath = rest[++i];
-    else if (a === "--actor" && rest[i + 1]) actor = rest[++i];
-    else if (a === "--base" && rest[i + 1]) baseRef = rest[++i];
-    else if (a === "--paths" && rest[i + 1]) {
-      paths = (rest[++i] ?? "")
-        .split(",")
-        .map((s) => s.trim())
-        .filter(Boolean);
-    }
-  }
-  return { sub, goal, specPath, outPath, actor, baseRef, paths, json };
+  const valued = ["--goal", "--spec", "--out", "--actor", "--base", "--paths"];
+  const flags = readFlags(rest, valued);
+  const paths = flags.value("--paths")?.split(",");
+  return {
+    sub,
+    goal: flags.value("--goal"),
+    specPath: flags.value("--spec"),
+    outPath: flags.value("--out"),
+    actor: flags.value("--actor"),
+    baseRef: flags.value("--base"),
+    paths: paths?.map((path) => path.trim()).filter(Boolean),
+    json: flags.has("--json"),
+  };
 }
 
 async function listRepoFiles(ws: WorkspaceStore): Promise<string[]> {

@@ -33,39 +33,19 @@ export interface ExtractedFunctionSpec {
 
 type Tok = { readonly kind: "num" | "id" | "op"; readonly val: string };
 
+const MIN_MAX: ReadonlyMap<string, string> = new Map([
+  ["Math.max", ">="],
+  ["Math.min", "<="],
+]);
+
+/** One token of an expression: a number, a name, or an operator of one or two characters. */
+const TOKEN = /(?<num>\d[\d.]*)|(?<id>[A-Za-z_$][\w$.]*)|(?<op>[><=!]=|\S)/g;
+
 function tokenizeExpr(src: string): Tok[] {
-  const out: Tok[] = [];
-  let i = 0;
-  while (i < src.length) {
-    const ch = src[i] ?? "";
-    if (/\s/.test(ch)) {
-      i++;
-      continue;
-    }
-    if (/\d/.test(ch)) {
-      let j = i;
-      while (j < src.length && /[\d.]/.test(src[j] ?? "")) j++;
-      out.push({ kind: "num", val: src.slice(i, j) });
-      i = j;
-      continue;
-    }
-    if (/[A-Za-z_$]/.test(ch)) {
-      let j = i;
-      while (j < src.length && /[A-Za-z0-9_$.]/.test(src[j] ?? "")) j++;
-      out.push({ kind: "id", val: src.slice(i, j) });
-      i = j;
-      continue;
-    }
-    const two = src.slice(i, i + 2);
-    if (two === ">=" || two === "<=" || two === "==" || two === "!=") {
-      out.push({ kind: "op", val: two });
-      i += 2;
-      continue;
-    }
-    out.push({ kind: "op", val: ch });
-    i++;
-  }
-  return out;
+  return [...src.matchAll(TOKEN)].map(({ groups = {}, 0: val }): Tok => {
+    if (groups.num) return { kind: "num", val };
+    return { kind: groups.id ? "id" : "op", val };
+  });
 }
 
 class ExprSmtParser {
@@ -119,31 +99,25 @@ class ExprSmtParser {
 
   private parsePrimary(): string | null {
     const t = this.next();
-    if (!t) return null;
-    if (t.kind === "num") {
-      const n = Number(t.val);
-      return Number.isInteger(n) ? String(n) : null;
-    }
-    if (t.val === "(") {
+    if (t?.kind === "num") return Number.isInteger(Number(t.val)) ? String(Number(t.val)) : null;
+    if (t?.val === "(") {
       const inner = this.parseExpr();
       return this.next()?.val === ")" ? inner : null;
     }
-    if (
-      t.kind === "id" &&
-      (t.val === "Math.max" || t.val === "Math.min") &&
-      this.peek()?.val === "("
-    ) {
-      this.next();
-      const a = this.parseExpr();
-      if (this.next()?.val !== ",") return null;
-      const b = this.parseExpr();
-      if (this.next()?.val !== ")" || !a || !b) return null;
-      return t.val === "Math.max"
-        ? `(ite (>= ${a} ${b}) ${a} ${b})`
-        : `(ite (<= ${a} ${b}) ${a} ${b})`;
-    }
-    if (t.kind === "id" && this.params.has(t.val)) return t.val;
-    return null;
+    if (t?.kind !== "id") return null;
+    const compare = MIN_MAX.get(t.val);
+    if (compare && this.peek()?.val === "(") return this.parseMinMax(compare);
+    return this.params.has(t.val) ? t.val : null;
+  }
+
+  /** The two arguments of `Math.max` or `Math.min`, with their parentheses. */
+  private parseMinMax(compare: string): string | null {
+    this.next();
+    const a = this.parseExpr();
+    if (this.next()?.val !== ",") return null;
+    const b = this.parseExpr();
+    if (this.next()?.val !== ")" || !a || !b) return null;
+    return `(ite (${compare} ${a} ${b}) ${a} ${b})`;
   }
 }
 
@@ -228,8 +202,9 @@ function extractJsDocContracts(
   ensuresExpr?: string;
   requiresExprs: string[];
 } {
-  const prefix = src.slice(Math.max(0, fnStart - 400), fnStart);
-  const block = /\/\*\*[\s\S]*?\*\/\s*$/.exec(prefix)?.[0] ?? "";
+  const before = src.slice(0, fnStart).trimEnd();
+  // Only the comment that ends right before the function: an earlier one belongs to other code.
+  const block = before.endsWith("*/") ? before.slice(before.lastIndexOf("/**")) : "";
   let ensuresExpr: string | undefined;
   const requiresExprs: string[] = [];
   for (const m of block.matchAll(/@ensures\s+([^\n*]+)/g)) {

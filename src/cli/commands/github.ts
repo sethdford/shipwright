@@ -6,7 +6,7 @@ export const githubCommand: Command = {
   aliases: ["gh-context"],
   summary: "Read-only GitHub repository context, CODEOWNERS and TTL cache",
   usage:
-    "shipwright github <detect-repo|context|contributors|codeowners|protection|security|dependabot|history|blame|actions|cache|help>",
+    "shipwright github <detect-repo|context|contributors|codeowners|protection|security|dependabot|history|blame|actions|frequency|similar|cache|help> [<owner> <repo>] [<argument>]",
   run(args, ctx) {
     return runGithubQuery(args, ctx.workspace(), ctx.io);
   },

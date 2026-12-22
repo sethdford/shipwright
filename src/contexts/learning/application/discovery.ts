@@ -29,7 +29,7 @@ const HELP_TEXT = [
   "  clean [hours]                                  Delete discoveries older than this (default 24)",
   "  prioritize <category> [severity]               Compute priority tier (P0-P3)",
   "  score <evidence> <freshness> <corroboration>   Compute confidence score (0-100)",
-  "  acknowledge <id> [helpful]                     Record discovery consumption",
+  "  acknowledge <id> [helpful|unhelpful]           Record that a discovery was used",
   "  overlap <patA> <patB>                          Check if two patterns overlap",
   "  stats <id>                                     Show consumption stats for a discovery",
   "  help                                           Show this help message",
@@ -70,7 +70,7 @@ async function handleBroadcast(
   const now = Date.now();
   const epoch = Math.floor(now / 1000);
   const entry: DiscoveryEntry = {
-    id: `${epoch}`,
+    id: `${epoch}-${crypto.randomUUID().slice(0, 8)}`,
     ts: new Date(now).toISOString(),
     ts_epoch: epoch,
     category,
@@ -82,6 +82,7 @@ async function handleBroadcast(
   const prev = (await ws.readText(discFile(ws))) ?? "";
   await ws.writeText(discFile(ws), `${prev}${JSON.stringify(entry)}\n`);
   io.out(`Broadcast discovery [${entry.priority}] ${category} (${pattern}): ${summary}`);
+  io.out(`id: ${entry.id}`);
   return 0;
 }
 
@@ -103,12 +104,38 @@ async function handleQueryOrInject(
     io.out("No relevant discoveries found.");
     return 0;
   }
-  const lines = matches.map(
-    (m) => `[${m.priority}] ${m.category} (${m.file_pattern}): ${m.summary}`,
-  );
+  const lines = matches.map((m) => {
+    const line = `[${m.priority}] ${m.category} (${m.file_pattern}): ${m.summary}`;
+    return sub === "query" ? `${line}  id: ${m.id}` : line;
+  });
   const bullets = lines.map((l) => `- ${l}`).join("\n");
   io.out(sub === "inject" ? `## Relevant Discoveries\n${bullets}` : lines.join("\n"));
   return 0;
+}
+
+const VERDICTS: Readonly<Record<string, boolean>> = {
+  helpful: true,
+  unhelpful: false,
+  true: true,
+  false: false,
+};
+
+function withUse(
+  id: string,
+  raw: string | null,
+  pipeline: string,
+  helpful: boolean,
+): ConsumptionRecord {
+  const prev: ConsumptionRecord = raw
+    ? (JSON.parse(raw) as ConsumptionRecord)
+    : { discovery_id: id, consumed_by: [], consumption_count: 0, helpful_count: 0 };
+  const use = { pipeline_id: pipeline, ts: new Date().toISOString(), helpful };
+  return {
+    discovery_id: id,
+    consumed_by: [...prev.consumed_by, use],
+    consumption_count: prev.consumption_count + 1,
+    helpful_count: prev.helpful_count + (helpful ? 1 : 0),
+  };
 }
 
 async function handleAckAndStats(
@@ -122,6 +149,10 @@ async function handleAckAndStats(
     io.err(`Usage: shipwright discovery ${sub} <id>`);
     return 1;
   }
+  if (!(await readDiscoveries(ws)).some((d) => d.id === id)) {
+    io.err(`No discovery: ${id}`);
+    return 1;
+  }
   const path = `${ws.home}/.shipwright/discoveries/consumption-${id}.json`;
   const raw = await ws.readText(path);
   if (sub === "stats") {
@@ -132,19 +163,13 @@ async function handleAckAndStats(
     );
     return 0;
   }
-  const helpful = (args[2] ?? "true") === "true";
-  const prev: ConsumptionRecord = raw
-    ? (JSON.parse(raw) as ConsumptionRecord)
-    : { discovery_id: id, consumed_by: [], consumption_count: 0, helpful_count: 0 };
-  const updated: ConsumptionRecord = {
-    discovery_id: id,
-    consumed_by: [
-      ...prev.consumed_by,
-      { pipeline_id: ws.env.PIPELINE_ID ?? "local", ts: new Date().toISOString(), helpful },
-    ],
-    consumption_count: prev.consumption_count + 1,
-    helpful_count: prev.helpful_count + (helpful ? 1 : 0),
-  };
+  const verdict = args[2] ?? "helpful";
+  if (!Object.hasOwn(VERDICTS, verdict)) {
+    io.err(`Say one of: ${Object.keys(VERDICTS).join(", ")}`);
+    return 1;
+  }
+  const helpful = VERDICTS[verdict] === true;
+  const updated = withUse(id, raw, ws.env.PIPELINE_ID ?? "local", helpful);
   await ws.writeText(path, `${JSON.stringify(updated, null, 2)}\n`);
   io.out(`Acknowledged discovery ${id} (count: ${updated.consumption_count})`);
   return 0;

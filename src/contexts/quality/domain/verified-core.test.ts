@@ -56,6 +56,10 @@ describe("verified core translation (ADR-0046)", () => {
       "src/contexts/delivery/domain/proof-attestation.ts",
       "src/contexts/governance/domain/reference-monitor.ts",
       "src/contexts/governance/domain/purpose-ifc.ts",
+      "src/contexts/orchestration/domain/flow.ts",
+      "src/contexts/orchestration/application/daemon-reaper.ts",
+      "src/contexts/delivery/domain/pipeline-machine.ts",
+      "src/adapters/delivery/patch-judge.ts",
     ].map(read);
     for (const { name } of parseVerifiedCore(read(VERIFIED_CORE_PATH))) {
       expect(theorems).toMatch(new RegExp(`\\b${name}\\b`));

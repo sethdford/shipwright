@@ -1,6 +1,6 @@
 /** F5-compliant adapter for `shipwright evidence` using NodeArtifactStore and Durability RunJournal. */
 import { createHash } from "node:crypto";
-import { copyFileSync, existsSync, mkdirSync, readFileSync } from "node:fs";
+import { copyFileSync, existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { isAbsolute, join } from "node:path";
 import type {
   CapturedArtifactInfo,
@@ -93,10 +93,16 @@ export class FsEvidencePort implements EvidencePort {
     return existsSync(full) ? readFileSync(full, "utf8") : null;
   }
 
+  /** Writes in place, so that the file keeps its mode (a mutated script stays executable). */
+  async writeRepoFile(relPath: string, text: string): Promise<void> {
+    writeFileSync(isAbsolute(relPath) ? relPath : join(this.repoDir(), relPath), text);
+  }
+
+  /** The command is a line from the project's own policy, such as `bun test`. */
   async runShellCommand(command: string, timeoutSec: number): Promise<EvidenceShellResult> {
     const startMs = Date.now();
     const argv = existsSync(TEST_GATE_SCRIPT)
-      ? ["bash", TEST_GATE_SCRIPT, command]
+      ? ["bash", TEST_GATE_SCRIPT, "bash", "-c", command]
       : ["bash", "-c", command];
     const res = await this.runner.run({
       argv,

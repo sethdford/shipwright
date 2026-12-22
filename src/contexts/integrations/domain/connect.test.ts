@@ -4,7 +4,6 @@ import {
   buildHeartbeatPayloadJson,
   nextBackoffSeconds,
   parseConnectArgs,
-  parseDaemonState,
   parseInviteVerifyResponse,
   resolveDashboardUrl,
   resolveDeveloperId,
@@ -80,14 +79,12 @@ describe("connect domain", () => {
       machine_name: "mac",
     });
 
-    const ds = parseDaemonState(
-      '{"active_jobs":[{"issue":7,"title":"A","stage":"plan"}],"queued":[8]}',
-    );
-    expect(ds.activeJobs).toHaveLength(1);
-    expect(ds.queued).toEqual([8]);
-
-    const jsonl = '{"ts":"2026-01-01T00:00:01Z"}\n{"ts":"2026-01-01T00:00:02Z"}\n';
-    expect(selectNewEvents(jsonl, "2026-01-01T00:00:01Z").events).toHaveLength(1);
+    const history = [{ ts: "2026-01-01T00:00:01Z" }, { ts: "2026-01-01T00:00:02Z" }];
+    expect(selectNewEvents(history, "2026-01-01T00:00:01Z")).toEqual({
+      events: [{ ts: "2026-01-01T00:00:02Z" }],
+      latestTs: "2026-01-01T00:00:02Z",
+    });
+    expect(selectNewEvents([], "before")).toEqual({ events: [], latestTs: "before" });
     expect(nextBackoffSeconds(5)).toBe(10);
     expect(nextBackoffSeconds(20)).toBe(30);
 

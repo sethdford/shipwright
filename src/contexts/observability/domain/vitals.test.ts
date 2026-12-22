@@ -7,11 +7,11 @@ import {
   computeHealthScore,
   computeHealthVerdict,
   computeMomentum,
-  parseVitalsArgs,
   parseVitalsPipelineState,
   recommendedActionFor,
   resolveVitalsWeights,
 } from "./vitals";
+import { parseVitalsArgs } from "./vitals-args";
 import { renderVitalsDashboard } from "./vitals-render";
 
 describe("vitals domain", () => {

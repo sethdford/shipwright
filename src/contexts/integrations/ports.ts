@@ -66,6 +66,17 @@ export interface GithubAppAuth {
   mintInstallationToken(jwt: string, installationId: string): Promise<Result<string, AdapterError>>;
 }
 
+/** Signs in as the GitHub App, and checks who sent a webhook. */
+export interface GithubAppPort {
+  installationToken(app: {
+    readonly appId: string;
+    readonly installationId: string;
+    readonly privateKey: string;
+  }): Promise<Result<string, AdapterError>>;
+  /** `signature` is GitHub's `X-Hub-Signature-256` header. */
+  signatureMatches(body: string, signature: string, secret: string): boolean;
+}
+
 export type DaemonWriteOutcome = "done" | "unchanged";
 
 export interface IssueLabelUpdate {

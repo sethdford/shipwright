@@ -58,4 +58,17 @@ describe("Real TypeScript Compiler AST & Z3 Spec Synthesis", () => {
     expect(refined?.assumption).toBe("(assert (not (= b 0)))");
     expect(refined?.suggestedTsGuard).toContain("if (b === 0)");
   });
+
+  test("a contract belongs only to the function right below it", () => {
+    const source = [
+      "/** @requires b > 0 */",
+      "export function first(a: number, b: number): number { return a / b; }",
+      "/** @ensures result >= 0 */",
+      "export function second(a: number, b: number): number { return a / b; }",
+      "export function third(a: number, b: number): number { return a / b; }",
+    ].join("\n");
+    const { functions } = synthesizeSpecsForSource(source, "x.ts");
+    expect(functions.map((f) => f.requiresExprs)).toEqual([["b > 0"], [], []]);
+    expect(functions.map((f) => f.ensuresExpr)).toEqual([undefined, "result >= 0", undefined]);
+  });
 });

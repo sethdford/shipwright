@@ -109,6 +109,7 @@ export interface HarnessPorts {
   readonly regression?: RegressionPort;
   readonly architecture?: ArchitecturePort;
   readonly trust?: TrustPort;
+  readonly githubApp?: import("../contexts/integrations").GithubAppPort;
   readonly redteam?: RedteamPort;
   readonly retro?: import("../contexts/learning").RetroStore;
   readonly optimize?: import("../contexts/learning").OptimizeStore;
@@ -131,6 +132,7 @@ export interface HarnessPorts {
 function frontierPorts(ports: HarnessPorts) {
   return {
     trust: given(ports.trust, "trust ports"),
+    githubApp: given(ports.githubApp, "GitHub App port"),
     redteam: given(ports.redteam, "redteam ports"),
     retro: given(ports.retro, "retro ports"),
     optimize: given(ports.optimize, "optimize ports"),

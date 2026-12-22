@@ -70,12 +70,8 @@ export class ProcessDaemonWorker implements DaemonWorkerPort {
     private readonly env: Readonly<Record<string, string | undefined>>,
   ) {}
 
-  private worktreeOf(issue: number): string {
-    return join(this.stateDir, "worktrees", `daemon-issue-${issue}`);
-  }
-
   async waitingRun(issue: number): Promise<WaitingRun | null> {
-    const worktree = this.worktreeOf(issue);
+    const { worktree } = this.placeOf(issue);
     const stage = waitingStage(worktree);
     return stage ? { stage, worktree } : null;
   }
@@ -88,11 +84,15 @@ export class ProcessDaemonWorker implements DaemonWorkerPort {
     return (await newestBase(git, baseBranch)) ?? baseBranch;
   }
 
+  private placeOf(issue: number) {
+    const worktree = join(this.stateDir, "worktrees", `daemon-issue-${issue}`);
+    return { worktree, branch: `daemon/issue-${issue}` };
+  }
+
   private async ensureWorktree(
     spec: SpawnPipelineSpec,
   ): Promise<Result<{ readonly worktree: string; readonly branch: string }, AdapterError>> {
-    const worktree = this.worktreeOf(spec.issue);
-    const branch = `daemon/issue-${spec.issue}`;
+    const { worktree, branch } = this.placeOf(spec.issue);
     mkdirSync(dirname(worktree), { recursive: true });
     // Queued again instead of approved: start over, not on top of the run that was waiting.
     if (waitingStage(worktree)) await this.cleanupWorktree(worktree, branch);
@@ -166,6 +166,11 @@ export class ProcessDaemonWorker implements DaemonWorkerPort {
     // The first signal lets the pipeline stop its own children; a second call means it hangs.
     handle.proc.kill(handle.stopping ? "SIGKILL" : "SIGTERM");
     handle.stopping = true;
+  }
+
+  async cleanupIssue(issue: number): Promise<void> {
+    const { worktree, branch } = this.placeOf(issue);
+    if (existsSync(worktree)) await this.cleanupWorktree(worktree, branch);
   }
 
   async cleanupWorktree(worktree: string, branch: string): Promise<void> {
