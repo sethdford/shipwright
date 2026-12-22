@@ -154,13 +154,9 @@ function resolveV12BlockReason(
   if (envelope.ceiling === "DENY") {
     return `Assurance Envelope DENIED: ${envelope.reasons.join("; ")}`;
   }
-  if (satisficing.verdict === "SATISFICING_BLOCKED") {
-    const details = satisficing.findings
-      .filter((f) => f.severity === "block")
-      .map((f) => `${f.kind}: ${f.message}`)
-      .join("; ");
-    return `Specification Satisficing BLOCKED: ${details}`;
-  }
+  // The other findings only compare words; the merge stage leaves those to a person (ADR-0051).
+  const overfit = satisficing.findings.find((f) => f.kind === "example_overfitting");
+  if (overfit) return `Specification Satisficing BLOCKED: ${overfit.kind}: ${overfit.message}`;
   if (hasChanges && !ifc.allowed) {
     return `Purpose-IFC DENIED (${ifc.ruleId}): ${ifc.reason}`;
   }
@@ -252,7 +248,8 @@ export async function writeFrontierStageArtifacts(
     emit,
     input.receiptKeys,
   );
-  const specText = [goal, input.issueBody, planMd].filter(Boolean).join("\n");
+  // Not the plan: an agent wrote it, and its "commit" and "write tests" are not about the product.
+  const specText = [goal, input.issueBody].filter(Boolean).join("\n");
   return writeV12PipelineArtifacts(
     artDir,
     {

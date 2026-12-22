@@ -261,6 +261,17 @@ describe("pipeline merge stage follows the proved merge rule", () => {
     await expectWait({ diff: "no hunks" }, "no line of the change");
   });
 
+  test("waits when the request asks for a guard that the change does not show", async () => {
+    const { ctx, seen } = world();
+    const asked = state({ goal: "Charge the card", issueBody: "In a batch." });
+    const r = await runMergeStage(asked, ctx);
+    expect(r.ok && r.value.needsApproval).toBe(true);
+    expect(seen.merged).toEqual([]);
+    expect(seen.comments[0]).toContain("Replay the exact same request twice");
+    expect(seen.comments[0]).toContain("Inject a failure after step 1");
+    expect(seen.runs).toBe(0);
+  });
+
   test("a person's approval merges a green PR the rule refuses, never a red one", async () => {
     const approved = state({ approvedStage: "merge" });
     const a = world({ lines: 5000 });

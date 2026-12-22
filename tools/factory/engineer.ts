@@ -79,9 +79,12 @@ const FEATURES: readonly Feature[] = [
     ],
   },
 ];
+const examples = ({ name, cases }: Feature) =>
+  cases.map(([args, want]) => `${name}(${args}) is ${want}`).join(", ");
+
 export const issueFor = (feature: Feature) => ({
   title: `Add ${feature.name}`,
-  body: `${feature.file}.ts needs an exported function ${feature.name}(a, b). For example ${feature.name}(${feature.cases[0]?.[0]}) is ${feature.cases[0]?.[1]}.`,
+  body: `${feature.file}.ts needs an exported function ${feature.name}(a, b). It returns ${feature.code}. For example: ${examples(feature)}.`,
 });
 export { FEATURES };
 
@@ -110,7 +113,7 @@ function acceptance(f: Feature): string {
 }
 
 const plan = (f: Feature) =>
-  `# Plan\n\n## Task Checklist\n- [ ] Add ${f.name} to ${f.file}.ts\n\n## Definition of Done\n- [ ] ${f.name} is exported and tested\n`;
+  `# Plan\n\n## Task Checklist\n- [ ] Add ${f.name} to ${f.file}.ts\n- [ ] Write its tests and create one commit\n\n## Definition of Done\n- [ ] ${f.name} is exported and tested\n`;
 
 /**
  * Every feature adds lines of its own, so the right answer to a conflict is to keep both sides. An

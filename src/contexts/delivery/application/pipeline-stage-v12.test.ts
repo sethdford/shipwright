@@ -1,6 +1,6 @@
 import { describe, expect, test } from "bun:test";
 import type { ProofReceipt } from "../domain/proof-receipt";
-import { evaluateV12PrePrGate } from "./pipeline-stage-v12";
+import { evaluateV12PrePrGate, writeFrontierStageArtifacts } from "./pipeline-stage-v12";
 
 const SAMPLE_RECEIPT: ProofReceipt = {
   schema: 1,
@@ -45,6 +45,39 @@ describe("Live Pipeline Pre-PR Fail-Closed v12 Gate (ADR-0037)", () => {
     expect(res.allowed).toBe(false);
     expect(res.satisficing.verdict).toBe("SATISFICING_BLOCKED");
     expect(res.blockReason).toContain("Specification Satisficing BLOCKED");
+  });
+
+  test("a missing word opens the pull request, and the merge stage asks a person (ADR-0051)", () => {
+    const res = evaluateV12PrePrGate({
+      runId: "run-1",
+      specText: "Create a retryable webhook dispatch.",
+      diff: "+++ b/src/dispatch.ts\n+export const dispatch = (id: string) => send(id);",
+      testsPassed: true,
+      reviewApproved: true,
+      receipt: SAMPLE_RECEIPT,
+    });
+    expect(res.satisficing.verdict).toBe("SATISFICING_BLOCKED");
+    expect(res.allowed).toBe(true);
+  });
+
+  test("the words of the agent's plan are not part of the request", async () => {
+    const pccReport = { gates: [] } as unknown as Parameters<
+      typeof writeFrontierStageArtifacts
+    >[0]["pccReport"];
+    const res = await writeFrontierStageArtifacts(
+      {
+        ...{ artDir: "/a", runId: "r", commitSha: "abc", goal: "Add reaches", pccReport },
+        issueBody: "calc.ts needs reaches(a, b).",
+        planMd: "- [ ] Write the tests\n- [ ] Create one commit",
+        diff: "+++ b/calc.ts\n+export const reaches = (a: number, b: number) => (a >= b ? 1 : 0);",
+        testsPassed: true,
+        receipt: SAMPLE_RECEIPT,
+      },
+      async () => {},
+      () => {},
+    );
+    expect(res.satisficing.verdict).toBe("SOUND_CONTRACT");
+    expect(res.allowed).toBe(true);
   });
 
   test("blocks PR creation when the change adds a command that wipes the system", () => {
