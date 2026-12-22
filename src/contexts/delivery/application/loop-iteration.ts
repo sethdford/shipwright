@@ -10,6 +10,7 @@ import {
   evaluateTestGateDiff,
   type TestGateDiffVerdict,
 } from "../domain/loop-state";
+import { stoppedAtLimit } from "../domain/stage-usage";
 import type { LoopPorts } from "../loop-ports";
 import { BUILDER_TOOLS } from "./prompts";
 
@@ -21,6 +22,7 @@ const PASS_VERDICT: TestGateDiffVerdict = {
   passed: true,
   preexisting: false,
   newFailures: [],
+  oldFailures: [],
   verdict: "pass",
 };
 
@@ -226,7 +228,7 @@ async function invokeLoopAgent(
   return {
     outputText: task.ok ? task.value.summary : task.error.message,
     usage: task.ok ? task.value.usage : task.error.usage,
-    exitCode: task.ok ? 0 : 1,
+    exitCode: task.ok || stoppedAtLimit(task.error.kind) ? 0 : 1,
     ...(task.ok ? {} : { agentFailure: task.error.kind }),
     ...(sessionId ? { sessionId } : {}),
     ...(task.ok && task.value.denied ? { denied: task.value.denied } : {}),

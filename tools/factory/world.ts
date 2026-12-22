@@ -47,17 +47,24 @@ export interface WorldOptions {
   /** Answers for the model; without it the agents talk to the real one, with the host's sign-in. */
   readonly respond?: (call: ModelCall) => ModelTurn;
   readonly githubFault?: GhFault;
+  /** Files the project has beside the usual ones. */
+  readonly files?: Readonly<Record<string, string>>;
   readonly daemon?: Readonly<Record<string, unknown>>;
   readonly env?: Readonly<Record<string, string>>;
   /** Sets `shipwright cost budget` before anything runs. */
   readonly dailyCapUsd?: number;
 }
 
-function makeProject(root: string, daemon: object): { work: string; git: FakeGitRemote } {
+function makeProject(
+  root: string,
+  daemon: object,
+  files: Readonly<Record<string, string>> = {},
+): { work: string; git: FakeGitRemote } {
   const work = join(root, "home", "code", "calc");
   const bare = join(root, "github", "calc.git");
   mkdirSync(join(work, ".claude"), { recursive: true });
-  for (const [name, text] of Object.entries(PROJECT)) writeFileSync(join(work, name), text);
+  for (const [name, text] of Object.entries({ ...PROJECT, ...files }))
+    writeFileSync(join(work, name), text);
   writeFileSync(join(work, ".claude", "daemon-config.json"), JSON.stringify(daemon));
   const git = (...args: string[]) => execFileSync("git", args, { cwd: work, stdio: "pipe" });
   git("init", "-q", "-b", "main");
@@ -124,7 +131,7 @@ function worldEnv(
 export function createWorld(opts: WorldOptions) {
   const root = realpathSync(mkdtempSync(join(tmpdir(), "sw-factory-")));
   const home = join(root, "home");
-  const { work, git } = makeProject(root, { ...DAEMON, ...opts.daemon });
+  const { work, git } = makeProject(root, { ...DAEMON, ...opts.daemon }, opts.files);
   const stages = quickTemplate(home);
   const bunDir = join(home, ".bun", "bin");
   mkdirSync(bunDir, { recursive: true });
@@ -139,14 +146,17 @@ export function createWorld(opts: WorldOptions) {
   const github = startFakeGithub(join(home, "bin"), git, opts.githubFault);
   const env = worldEnv(root, respond ? model.url : null, opts.env);
   const state = join(home, ".shipwright");
-  const run = (...args: string[]) =>
-    Bun.spawn([join(SHIPWRIGHT, "scripts", "sw"), ...args], {
-      cwd: work,
+  const command = ([program = "", ...args]: readonly string[], cwd: string) => {
+    const known = { shipwright: join(SHIPWRIGHT, "scripts", "sw"), gh: join(home, "bin", "gh") };
+    return Bun.spawn([known[program as keyof typeof known] ?? program, ...args], {
+      cwd,
       env,
       stdout: "pipe",
       stderr: "pipe",
       stdin: "ignore",
     });
+  };
+  const run = (...args: string[]) => command(["shipwright", ...args], work);
   const dailyCapUsd = opts.dailyCapUsd ?? null;
   return {
     root,
@@ -162,6 +172,8 @@ export function createWorld(opts: WorldOptions) {
     calls,
     /** Runs `shipwright <args>` in the project, as a person would. */
     shipwright: run,
+    /** Runs `shipwright` or `gh` in `cwd`, as a person would. */
+    command,
     logs(): string {
       const dir = join(state, "logs");
       if (!existsSync(dir)) return "";

@@ -24,6 +24,7 @@ code. Asking the rule without measuring one would have stopped every code change
 3. **Exactly the checked commit is merged.** The merge passes `--match-head-commit`.
 4. **A no is not a failure.** The PR stays open with a comment that says why, and the run waits. A person
    merges the PR, or runs `shipwright pipeline approve merge` and then `shipwright pipeline resume`.
+   A running daemon does the second step for the runs it started, also after a person merged the PR.
    `--skip-gates` does not answer for a person. An approved PR still has to be green.
 
 ## Consequences
@@ -35,3 +36,5 @@ code. Asking the rule without measuring one would have stopped every code change
 - An approval covers the PR as it is when the run resumes, not the commit named in the comment.
 - The clone shares the installed `node_modules`. Tests already run with those packages in the checkout.
 - The rule is proved. The code that collects its evidence is tested, not proved.
+- A change can pass the test stage while tests that already failed on the base branch still fail. For the merge
+  rule that is not a green test run: the receipt names those tests, and the PR waits for a person.

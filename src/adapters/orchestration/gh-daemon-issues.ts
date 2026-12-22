@@ -68,6 +68,12 @@ export class GhDaemonIssueSource implements DaemonIssueSource {
     return ok(res.value.state.toUpperCase() === "CLOSED");
   }
 
+  async isPrMerged(pr: number): Promise<Result<boolean, AdapterError>> {
+    const argv = ["gh", "pr", "view", String(pr), "--json", "state"];
+    const res = await runGhJson(this.runner, argv, IssueStateSchema);
+    return res.ok ? ok(res.value.state.toUpperCase() === "MERGED") : res;
+  }
+
   async findDraftPrForIssue(issueNum: number): Promise<Result<number | null, AdapterError>> {
     const res = await runGhJson(
       this.runner,

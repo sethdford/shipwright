@@ -1,3 +1,4 @@
+import type { AgentFailure, TaskOutcome } from "../../../shared/kernel/ports";
 import { err, ok, type Result } from "../../../shared/kernel/result";
 import { extractChecklistFromPlan, extractDodFromPlan } from "../domain/pipeline-machine";
 import type { PipelineState, StageId } from "../domain/pipeline-types";
@@ -8,6 +9,7 @@ import {
   alsoSpent,
   type StageFailure,
   type StageUsage,
+  stoppedAtLimit,
 } from "../domain/stage-usage";
 import { type BuildContext, buildLoopRequest, createBuildContext } from "./pipeline-build-request";
 import { branchHasChanges, finishBuild } from "./pipeline-empty-build";
@@ -23,6 +25,7 @@ import {
   type StageOutcome,
   type StageResult,
 } from "./pipeline-stage-intake";
+import { compareWithBase } from "./pipeline-stage-test";
 import { resolveBaseConflict } from "./pipeline-steward-rounds";
 import { resolvePipelineTestCmd } from "./pipeline-test-cmd";
 import { BUILDER_TOOLS } from "./prompts";
@@ -39,6 +42,15 @@ function buildDataEnvelope(state: PipelineState, extras: readonly string[]): str
   return sections.join("\n\n");
 }
 
+/** What a planning agent wrote. One that ran into its limit wrote nothing usable: the run goes on without. */
+function planned(task: Result<TaskOutcome, AgentFailure>, what: string, ctx: StageContext) {
+  if (task.ok) return ok({ text: task.value.summary.trim(), usage: task.value.usage });
+  if (!stoppedAtLimit(task.error.kind) && task.error.kind !== "truncated")
+    return agentFailed(task.error);
+  ctx.emit(`  ⚠ No ${what}: ${task.error.message}. Going on with the goal alone.`);
+  return ok({ text: "", usage: task.error.usage });
+}
+
 async function runPlan(state: PipelineState, ctx: StageContext): Promise<StageResult> {
   const role = resolveTeamPlan(state, ctx).roles.find((r) => r.role === "planner");
   const grounding = await loadPlanGrounding(state, ctx);
@@ -53,10 +65,10 @@ async function runPlan(state: PipelineState, ctx: StageContext): Promise<StageRe
     maxBudgetUsd: 2,
     timeoutMs: AGENT_TIMEOUT_MS,
   });
-  if (!task.ok) return alsoSpent(agentFailed(task.error), grounding.usage);
+  const plan = planned(task, "plan", ctx);
+  if (!plan.ok) return alsoSpent(plan, grounding.usage);
   const planMd =
-    task.value.summary.trim() ||
-    `# Implementation Plan\n\n## Task Checklist\n- [ ] ${state.goal}\n`;
+    plan.value.text || `# Implementation Plan\n\n## Task Checklist\n- [ ] ${state.goal}\n`;
   const artDir = `${ctx.repoRoot}/.claude/pipeline-artifacts`;
   const checklist = extractChecklistFromPlan(planMd);
   await Promise.all([
@@ -65,7 +77,7 @@ async function runPlan(state: PipelineState, ctx: StageContext): Promise<StageRe
     ctx.ports.artifacts.write(`${ctx.repoRoot}/.claude/pipeline-tasks.md`, checklist),
     ctx.ports.artifacts.write(`${ctx.repoRoot}/.claude/tasks.md`, checklist),
   ]);
-  return ok(addUsage(task.value.usage, grounding.usage));
+  return ok(addUsage(plan.value.usage, grounding.usage));
 }
 
 async function runDesign(state: PipelineState, ctx: StageContext): Promise<StageResult> {
@@ -86,10 +98,11 @@ async function runDesign(state: PipelineState, ctx: StageContext): Promise<Stage
     maxBudgetUsd: 2,
     timeoutMs: AGENT_TIMEOUT_MS,
   });
-  if (!task.ok) return agentFailed(task.error);
-  const design = task.value.summary.trim() || `# Architecture Design\n\n${state.goal}`;
+  const written = planned(task, "design", ctx);
+  if (!written.ok) return written;
+  const design = written.value.text || `# Architecture Design\n\n${state.goal}`;
   await ctx.ports.artifacts.write(`${artDir}/design.md`, `${design}\n`);
-  return ok(addUsage(task.value.usage, {}));
+  return ok(addUsage(written.value.usage, {}));
 }
 
 interface CandidateAttempt {
@@ -120,7 +133,9 @@ async function runSingleCandidate(
   let passed = true;
   if (verifyInsideClone && b.testCmd.trim()) {
     const t = await ctx.ports.commands.run(b.testCmd, cloneRes.value, CANDIDATE_TEST_TIMEOUT_MS);
-    passed = t.ok && t.value.passed;
+    passed =
+      t.ok &&
+      (t.value.passed || (await compareWithBase(state, ctx, b.testCmd, t.value)).old.length > 0);
   }
   const done = /✓ ALREADY_DONE accepted on iteration \d+: ([^\n]+)/.exec(built.value.output);
   return ok({

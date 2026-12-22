@@ -82,6 +82,7 @@ export interface FakeDaemonControls {
   shutdownFlag: boolean;
   openIssues: DaemonIssue[];
   closedIssues: Set<number>;
+  mergedPrs: Set<number>;
   pollResults: Map<number, JobPollResult>;
   waitingRuns: Map<number, WaitingRun>;
   legacyEvents: DaemonEvent[] | null;
@@ -177,6 +178,7 @@ function makeFakeWorkers(c: FakeDaemonControls): DaemonWorkerPort {
     pollJob: async (job) => c.pollResults.get(job.issue) ?? { state: "running" },
     killJob: async () => {},
     waitingRun: async (issue) => c.waitingRuns.get(issue) ?? null,
+    waitingRuns: async () => [...c.waitingRuns.values()],
     cleanupWorktree: async (wt) => {
       c.cleanedWorktrees.push(wt);
     },
@@ -215,6 +217,7 @@ function makeInitialControls(
     shutdownFlag: false,
     openIssues: [],
     closedIssues: new Set(),
+    mergedPrs: new Set(),
     pollResults: new Map(),
     waitingRuns: new Map(),
     legacyEvents: null,
@@ -240,6 +243,7 @@ export function createFakeDaemonPorts(
   const issues: DaemonIssueSource = {
     listOpenIssues: async () => ok(controls.openIssues),
     isIssueClosed: async (n) => ok(controls.closedIssues.has(n)),
+    isPrMerged: async (n) => ok(controls.mergedPrs.has(n)),
     findDraftPrForIssue: async () => ok(null),
   };
   const ports: DaemonPorts = {

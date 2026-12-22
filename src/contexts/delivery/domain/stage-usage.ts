@@ -26,6 +26,10 @@ export function addUsage(a: StageUsage, b: StageUsage): Required<StageUsage> {
 export const agentFailed = (e: AgentFailure): Result<never, StageFailure> =>
   err({ kind: "failed", message: e.message, usage: e.usage, agentFailure: e.kind });
 
+/** Out of turns or budget: the agent gave no answer, but what it did until then is there. */
+export const stoppedAtLimit = (kind: AgentFailureKind): boolean =>
+  kind === "max_turns" || kind === "budget";
+
 /** Adds what earlier steps of a stage spent to its result, whether it succeeded or failed. */
 export function alsoSpent<T extends StageUsage>(
   res: Result<T, StageFailure>,

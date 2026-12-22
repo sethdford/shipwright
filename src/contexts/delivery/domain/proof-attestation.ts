@@ -143,6 +143,8 @@ function collectTier1Reasons(input: TrustEvaluationInput): string[] {
     reasons.push("no ProofReceipt supplied");
     return reasons;
   }
+  const old = r.verification.oldFailures?.length ?? 0;
+  if (old > 0) reasons.push(`${old} test(s) that already failed on the base branch still fail`);
   if (!r.verification.reviewApproved) reasons.push("independent review not yet approved");
   if (!isDocOrTestOnly(input.filesChanged)) {
     if (!r.mutation) reasons.push("diff-scoped mutation score missing for code change");
@@ -169,7 +171,7 @@ export function mergeFacts(input: TrustEvaluationInput) {
     filesChanged: filesChanged.length,
     redteamFailed: input.redteamPassed === false,
     hasReceipt: Boolean(r),
-    testsPassed: r?.verification.testsPassed === true,
+    testsPassed: r?.verification.testsPassed === true && !r.verification.oldFailures?.length,
     auditPassed: r?.verification.diffAuditPassed === true,
     appProofFailed: r?.verification.appProofStatus === "fail",
     mergeRiskBlocked: r?.mergeRisk?.verdict === "block",

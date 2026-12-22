@@ -44,13 +44,13 @@ describe("a claude call that the model API refused", () => {
     });
   });
 
-  test("a call that ran out of turns keeps its work, its session and its cost", async () => {
+  test("a call that ran out of turns says so, and keeps its session and its cost", async () => {
     const usage = { input_tokens: 5, output_tokens: 7 };
     const stopped = { subtype: "error_max_turns", is_error: true, session_id: "s1", usage };
     const res = await answering(1, record(stopped));
     expect(res).toMatchObject({
-      ok: true,
-      value: { sessionId: "s1", usage: { inputTokens: 5, outputTokens: 7 } },
+      ok: false,
+      error: { kind: "max_turns", sessionId: "s1", usage: { inputTokens: 5, outputTokens: 7 } },
     });
   });
 });

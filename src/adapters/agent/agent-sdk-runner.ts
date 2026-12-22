@@ -114,7 +114,7 @@ async function collect(stream: AsyncIterable<SDKMessage>): Promise<Collected> {
   return { result, assistantError };
 }
 
-function tokensOf(r: SDKResultMessage): { input: number; output: number } {
+export function tokensOf(r: SDKResultMessage): { input: number; output: number } {
   const models: ModelUsage[] = Object.values(r.modelUsage ?? {});
   if (models.length > 0) {
     return models.reduce(
@@ -151,7 +151,7 @@ function usageOf(r: SDKResultMessage | undefined, startedAt: number): AgentUsage
   };
 }
 
-function isCleanSuccess(r: SDKResultMessage | undefined): r is Success {
+export function isCleanSuccess(r: SDKResultMessage | undefined): r is Success {
   return (
     r?.subtype === "success" &&
     !r.is_error &&

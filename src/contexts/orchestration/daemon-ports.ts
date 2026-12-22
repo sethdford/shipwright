@@ -58,6 +58,7 @@ export interface DaemonIssueSource {
     limit: number,
   ): Promise<Result<readonly DaemonIssue[], AdapterError>>;
   isIssueClosed(issueNum: number): Promise<Result<boolean, AdapterError>>;
+  isPrMerged(pr: number): Promise<Result<boolean, AdapterError>>;
   findDraftPrForIssue(issueNum: number): Promise<Result<number | null, AdapterError>>;
 }
 
@@ -71,6 +72,8 @@ export interface SpawnPipelineSpec {
   readonly fallbackModel: string;
   readonly skipGates: boolean;
   readonly retryAttempt: number;
+  /** Goes on with the run that waited in the issue's worktree, instead of starting a new one. */
+  readonly resume?: boolean;
 }
 
 export interface SpawnedJob {
@@ -102,6 +105,8 @@ export type JobPollResult =
 
 /** A pipeline that stopped for a person, with the worktree that is needed to go on. */
 export interface WaitingRun {
+  readonly issue: number;
+  readonly runId: string;
   readonly stage: string;
   readonly worktree: string;
 }
@@ -116,6 +121,8 @@ export interface DaemonWorkerPort {
   cleanupIssue(issue: number): Promise<void>;
   /** The run of this issue that waits for a person, also one that an earlier daemon started. */
   waitingRun(issue: number): Promise<WaitingRun | null>;
+  /** Every run of this repository that waits for a person. */
+  waitingRuns(): Promise<readonly WaitingRun[]>;
 }
 
 export interface LegacyDaemonState {
