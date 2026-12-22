@@ -359,6 +359,20 @@ function createDemoMockWorkspace(): WorkspaceStore {
           timedOut: false,
         };
       }
+      if (cmd === "protocol" && argv.includes("--inductive")) {
+        return {
+          exitCode: 0,
+          stdout: JSON.stringify({
+            passed: true,
+            leaseUnboundedProved: true,
+            sagaUnboundedProved: true,
+            unfencedRejectedInductively: true,
+            lean4Verified: true,
+          }),
+          stderr: "",
+          timedOut: false,
+        };
+      }
       if (cmd === "protocol") {
         return {
           exitCode: 0,
@@ -368,6 +382,18 @@ function createDemoMockWorkspace(): WorkspaceStore {
             fencedLeaseProved: true,
             splitBrainCounterexampleCaught: true,
             distributedSagaProved: true,
+          }),
+          stderr: "",
+          timedOut: false,
+        };
+      }
+      if (cmd === "zk" && argv.includes("--circuit")) {
+        return {
+          exitCode: 0,
+          stdout: JSON.stringify({
+            passed: true,
+            pedersenBalanceProved: true,
+            cdsBitRangeSloProved: true,
           }),
           stderr: "",
           timedOut: false,
@@ -426,13 +452,62 @@ function createDemoMockWorkspace(): WorkspaceStore {
           timedOut: false,
         };
       }
+      if (cmd === "enclave") {
+        return {
+          exitCode: 0,
+          stdout: JSON.stringify({
+            passed: true,
+            rfc6962InclusionProved: true,
+            rfc6962ConsistencyProved: true,
+            splitViewHistoryRewriteRejected: true,
+            hardwareQuoteVerified: true,
+          }),
+          stderr: "",
+          timedOut: false,
+        };
+      }
+      if (cmd === "compose") {
+        return {
+          exitCode: 0,
+          stdout: JSON.stringify({
+            passed: true,
+            safeMeshProved: true,
+            retryStormRejected: true,
+          }),
+          stderr: "",
+          timedOut: false,
+        };
+      }
+      if (cmd === "chaos") {
+        return {
+          exitCode: 0,
+          stdout: JSON.stringify({
+            passed: true,
+            invariantsSynthesized: 4,
+          }),
+          stderr: "",
+          timedOut: false,
+        };
+      }
+      if (cmd === "autopilot") {
+        return {
+          exitCode: 0,
+          stdout: JSON.stringify({
+            passed: true,
+            runId: "auto-demo-1",
+            receiptDigest: "a".repeat(64),
+          }),
+          stderr: "",
+          timedOut: false,
+        };
+      }
       return { exitCode: 1, stdout: "", stderr: "unexpected", timedOut: false };
     },
   };
 }
 
 describe("runDemo", () => {
-  it("runs all 39 v17.0 verification stages and emits valid JSON report", async () => {
+  it("runs all 43 v18.0 verification stages and emits valid JSON report", async () => {
     const out: string[] = [];
     const code = await runDemo(["--json"], createDemoMockWorkspace(), {
       out: (t) => out.push(t),
@@ -445,7 +520,7 @@ describe("runDemo", () => {
       totalCount: number;
     };
     expect(parsed.passed).toBe(true);
-    expect(parsed.passedCount).toBe(39);
-    expect(parsed.totalCount).toBe(39);
+    expect(parsed.passedCount).toBe(43);
+    expect(parsed.totalCount).toBe(43);
   });
 });

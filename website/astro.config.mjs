@@ -83,8 +83,9 @@ export default defineConfig({
           ],
         },
         {
-          label: "v16.0 Universal Control Plane & Frontier",
+          label: "v18.0 Deep-Frontier & Universal Control Plane",
           items: [
+            { label: "v18.0 k-Induction, ZK Circuits, Enclave & Autopilot", link: "/guides/v18-inductive-zk-enclave-autopilot/" },
             { label: "v17.0 Distributed BMC, ZK, Runtime & Mesh", link: "/guides/v17-distributed-zk-runtime-mesh/" },
             { label: "v16.0 Universal Control Plane (6 Packs)", link: "/guides/v16-universal-control-plane/" },
             { label: "v14 & v15 Machine-Verified TCB", link: "/guides/v14-v15-machine-verified-tcb/" },

@@ -3,10 +3,10 @@ import { handleShipwrightMcpRequest, SHIPWRIGHT_MCP_TOOLS } from "../../contexts
 import { listCapabilities } from "../../contexts/platform";
 import { buildShipwrightMcpHandlers } from "./mcp-handlers";
 
-describe("32-tool Shipwright DDD, Enterprise & v17 Frontier MCP server", () => {
-  test("exposes 32 tools, 1-to-1 with capability catalog and handler registry", () => {
+describe("36-tool Shipwright DDD, Enterprise & v18 Frontier MCP server", () => {
+  test("exposes 36 tools, 1-to-1 with capability catalog and handler registry", () => {
     const handlers = buildShipwrightMcpHandlers();
-    expect(SHIPWRIGHT_MCP_TOOLS).toHaveLength(32);
+    expect(SHIPWRIGHT_MCP_TOOLS).toHaveLength(36);
     const catalogMcp = new Set(listCapabilities({ mcpOnly: true }).map((c) => c.mcpTool));
     for (const tool of SHIPWRIGHT_MCP_TOOLS) {
       expect(typeof handlers[tool.name]).toBe("function");
@@ -14,7 +14,7 @@ describe("32-tool Shipwright DDD, Enterprise & v17 Frontier MCP server", () => {
     }
   });
 
-  test("executes all 27 MCP tools cleanly via JSON-RPC 2.0", async () => {
+  test("executes all 36 MCP tools cleanly via JSON-RPC 2.0", async () => {
     const handlers = buildShipwrightMcpHandlers();
     const argsByTool: Record<string, Record<string, unknown>> = {
       shipwright_capabilities_list: { domain: "quality" },
@@ -72,6 +72,10 @@ describe("32-tool Shipwright DDD, Enterprise & v17 Frontier MCP server", () => {
       shipwright_runtime_attest: { service: "checkout-api", simulateDrift: false },
       shipwright_contract_verify: { breaking: false },
       shipwright_mesh_verify: { targetRepo: "acme/checkout-web" },
+      shipwright_enclave_verify: { platform: "amd-sev-snp", debugDisabled: true },
+      shipwright_compose_verify: { topology: "safe" },
+      shipwright_chaos_synthesize: { scenarioId: "stale_epoch_race" },
+      shipwright_autopilot_verify: { service: "checkout-api" },
     };
 
     for (const tool of SHIPWRIGHT_MCP_TOOLS) {

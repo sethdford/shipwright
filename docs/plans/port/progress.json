@@ -1494,5 +1494,41 @@
     "notes": "v17.0 Pillar 6 (ADR-0042): Federated Multi-Repo Proof Mesh & Proof-Carrying A2A v1.0 Handoffs.",
     "script": "ts-native",
     "parity": null
+  },
+  {
+    "command": "enclave",
+    "aliases": [],
+    "context": "governance",
+    "status": "ts-native",
+    "notes": "v18.0 Pillar 3 (ADR-0043): RFC 6962 Append-Only Transparency Log & Hardware Enclave Quote Verifier (SEV-SNP/TDX/Nitro/TPM2).",
+    "script": "ts-native",
+    "parity": null
+  },
+  {
+    "command": "compose",
+    "aliases": [],
+    "context": "orchestration",
+    "status": "ts-native",
+    "notes": "v18.0 Pillar 4 (ADR-0043): Assume-Guarantee Compositional Multi-Service Verifier (Z3 QF_LIA SLO, auth & retry-storm proofs).",
+    "script": "ts-native",
+    "parity": null
+  },
+  {
+    "command": "chaos",
+    "aliases": [],
+    "context": "quality",
+    "status": "ts-native",
+    "notes": "v18.0 Pillar 5 (ADR-0043): Adversarial Chaos-to-Invariant Synthesizer (ddmin trace shrinking & Z3 regression guard proofs).",
+    "script": "ts-native",
+    "parity": null
+  },
+  {
+    "command": "autopilot",
+    "aliases": [],
+    "context": "delivery",
+    "status": "ts-native",
+    "notes": "v18.0 Pillar 6 (ADR-0043): Live Closed-Loop Proof-Carrying Autopilot (shadow DB + runtime-guard-rs + Z3 F10 rollback + RFC 6962 + zk-prover-rs).",
+    "script": "ts-native",
+    "parity": null
   }
 ]
