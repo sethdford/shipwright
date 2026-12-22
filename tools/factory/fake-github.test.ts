@@ -73,6 +73,8 @@ test("a pull request that conflicts with main says so and cannot be merged", asy
   expect(await conflicts()).toBe(false);
   await gh("pr", "merge", "1", "--squash");
   expect(await conflicts()).toBe(true);
+  const asRead = await gh("api", "-X", "GET", "repos/acme/calc/pulls/2");
+  expect(JSON.parse(asRead.out).conflicts).toBe(true);
   const refused = await gh("pr", "merge", "2", "--squash");
   expect(refused.error).toContain("not mergeable");
   expect(git.newOnMain()).toHaveLength(1);
