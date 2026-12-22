@@ -179,10 +179,11 @@ function renderBlueprintMarkdown(
   cutset: readonly string[],
   compressionPct: number,
 ): string {
+  const spine = cutset.map((c) => `\`${c}\``).join(" → ") || "none";
   const lines = [
     "## ProofSquash Minimal Review Blueprint",
     `- **DAG Compression:** ${origCount} -> ${skeleton.length} load-bearing nodes (${compressionPct}% reduction · ${dead.length} dead sliced · ${chains.length} helper chain(s) contracted)`,
-    `- **Dominator Cutset (Must-Review Spine):** ${cutset.map((c) => `\`${c}\``).join(" → ") || "none"}`,
+    `- **Dominator Cutset (Must-Review Spine):** ${spine}`,
   ];
   if (chains.length > 0) {
     const summary = chains
@@ -191,7 +192,8 @@ function renderBlueprintMarkdown(
     lines.push(`- **Contracted Helpers:** ${summary}`);
   }
   for (const n of skeleton.slice(0, 12)) {
-    const depStr = n.deps.length > 0 ? ` → ${n.deps.map((d) => `\`${d}\``).join(", ")}` : "";
+    const deps = n.deps.map((d) => `\`${d}\``).join(", ");
+    const depStr = n.deps.length > 0 ? ` → ${deps}` : "";
     lines.push(`  - [${n.kind}] \`${n.id}\`: ${n.label}${depStr}`);
   }
   return lines.join("\n");

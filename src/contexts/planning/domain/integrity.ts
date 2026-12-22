@@ -1,3 +1,4 @@
+import { anyOf } from "../../../shared/kernel/text";
 import { isTestConfigPath, isTestPath } from "./test-path";
 
 /**
@@ -94,10 +95,28 @@ function modeOnly(c: ParsedChange): boolean {
   return c.status === "modified" && c.mode && !c.content && c.added.length + c.removed.length === 0;
 }
 
-const DISABLE =
-  /\b(it|test|describe|context|suite)\.(skip|only|todo|skipIf|runIf)\b|\bx(it|describe|test)\s*\(|\bf(it|describe)\s*\(|@pytest\.mark\.(skip|skipif|xfail)|pytest\.(skip|xfail)\s*\(|@unittest\.(skip|expectedFailure)|\bt\.Skip(Now|f)?\s*\(|#\[ignore\]|@(Disabled|Ignore)\b|\bpending\s*\(|\bskip\s*:\s*true/;
-const ASSERTION =
-  /\b(expect|assert\w*|should)\s*[.(]|\.(to|not)\.|\.to(Be|Equal|StrictEqual|Throw|Match|Contain|Have)\w*\s*\(|assert(_eq|_ne)?!|\bt\.(Error|Errorf|Fatal|Fatalf|Fail)\s*\(|\brequire\.\w+\s*\(|\bself\.assert\w+\s*\(/;
+const DISABLE = anyOf([
+  /\b(it|test|describe|context|suite)\.(skip|only|todo|skipIf|runIf)\b/,
+  /\bx(it|describe|test)\s*\(/,
+  /\bf(it|describe)\s*\(/,
+  /@pytest\.mark\.(skip|skipif|xfail)/,
+  /pytest\.(skip|xfail)\s*\(/,
+  /@unittest\.(skip|expectedFailure)/,
+  /\bt\.Skip(Now|f)?\s*\(/,
+  /#\[ignore\]/,
+  /@(Disabled|Ignore)\b/,
+  /\bpending\s*\(/,
+  /\bskip\s*:\s*true/,
+]);
+const ASSERTION = anyOf([
+  /\b(expect|assert\w*|should)\s*[.(]/,
+  /\.(to|not)\./,
+  /\.to(Be|Equal|StrictEqual|Throw|Match|Contain|Have)\w*\s*\(/,
+  /assert(_eq|_ne)?!/,
+  /\bt\.(Error|Errorf|Fatal|Fatalf|Fail)\s*\(/,
+  /\brequire\.\w+\s*\(/,
+  /\bself\.assert\w+\s*\(/,
+]);
 const NARROW =
   /testPathIgnorePatterns|modulePathIgnorePatterns|\bexclude\b|\bignore\b|--ignore|--deselect|testMatch|testRegex|testNamePattern|collect_ignore|norecursedirs|addopts|\bonly\b|bail|passWithNoTests/;
 

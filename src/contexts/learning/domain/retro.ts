@@ -113,8 +113,9 @@ export function renderRetroHelp(): string {
 }
 
 export function renderRetroSummary(analysis: SprintAnalysis): string {
+  const quality = analysis.quality_score === null ? "no data" : `${analysis.quality_score}%`;
   return [
-    `▸ Sprint Summary (${analysis.total} runs, quality=${analysis.quality_score === null ? "no data" : `${analysis.quality_score}%`}, avg=${formatRetroDuration(analysis.avg_duration_s)})`,
+    `▸ Sprint Summary (${analysis.total} runs, quality=${quality}, avg=${formatRetroDuration(analysis.avg_duration_s)})`,
     JSON.stringify(analysis),
   ].join("\n");
 }

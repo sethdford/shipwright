@@ -1,8 +1,9 @@
 import type { GithubAppAuth } from "../../contexts/integrations";
 import type { AdapterError } from "../../shared/kernel/ports";
 import { err, ok, type Result } from "../../shared/kernel/result";
+import { trimEndChars } from "../../shared/kernel/text";
 
-const INSTALLATION_ID_RE = /^[1-9][0-9]{0,19}$/;
+const INSTALLATION_ID_RE = /^[1-9]\d{0,19}$/;
 const DEFAULT_API_BASE = "https://api.github.com";
 const TIMEOUT_MS = 30_000;
 
@@ -23,7 +24,7 @@ export class FetchGithubAppAuth implements GithubAppAuth {
     if (!INSTALLATION_ID_RE.test(installationId)) {
       return err({ kind: "failed", message: `invalid installation id: ${installationId}` });
     }
-    const base = this.apiBase.replace(/\/+$/, "");
+    const base = trimEndChars(this.apiBase, "/");
     const url = `${base}/app/installations/${installationId}/access_tokens`;
     let res: Response;
     try {

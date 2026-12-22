@@ -6,7 +6,7 @@ export interface Parsed {
   readonly body: string;
 }
 
-const KEY_LINE = /^([A-Za-z_][A-Za-z0-9_-]*):\s*(.*)$/;
+const KEY_LINE = /^([A-Za-z_][A-Za-z0-9_-]*):(.*)$/;
 
 function unquote(text: string): string {
   const t = text.trim();
@@ -43,16 +43,19 @@ function parseBlock(lines: readonly string[]): Record<string, MetaValue> {
   const meta: Record<string, MetaValue> = {};
   let listKey: string | null = null;
   for (const line of lines) {
-    const item = /^\s+-\s+(.*)$/.exec(line);
+    const item = /^\s+-\s(.*)$/.exec(line);
     if (item && listKey !== null) {
       const prev = meta[listKey];
-      meta[listKey] = [...(Array.isArray(prev) ? prev : []), unquote(stripComment(item[1] ?? ""))];
+      meta[listKey] = [
+        ...(Array.isArray(prev) ? prev : []),
+        unquote(stripComment((item[1] ?? "").trimStart())),
+      ];
       continue;
     }
     const kv = KEY_LINE.exec(line);
     if (!kv) continue;
     const key = (kv[1] ?? "").toLowerCase();
-    const raw = stripComment(kv[2] ?? "").trim();
+    const raw = stripComment((kv[2] ?? "").trimStart()).trim();
     listKey = raw === "" ? key : null;
     meta[key] = raw === "" ? [] : (inlineList(raw) ?? unquote(raw));
   }

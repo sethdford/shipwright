@@ -1,9 +1,16 @@
-import { renderMatrix, type TournamentReport } from "../../contexts/delivery";
+import { type AttemptResult, renderMatrix, type TournamentReport } from "../../contexts/delivery";
+import { wordFor } from "../../shared/kernel/text";
 
 const pct = (v: number | null): string => (v === null ? "—" : `${Math.round(v * 100)}%`);
 
+function testsFor(a: Omit<AttemptResult, "workspace">) {
+  if (a.ownTests === null) return "not run";
+  if (a.ownTests.passed) return "pass";
+  return "fail";
+}
+
 function attemptLine(a: TournamentReport["attempts"][number]): string {
-  const tests = a.ownTests === null ? "not run" : a.ownTests.passed ? "pass" : "fail";
+  const tests = testsFor(a);
   const files = a.snapshot?.files.length ?? 0;
   const note = a.note ? `; ${a.note}` : "";
   return `${a.id}: ${files} file(s), tests ${tests}, $${a.costUsd.toFixed(2)}${note}`;
@@ -24,7 +31,7 @@ type EarlyStop = NonNullable<TournamentReport["earlyStop"]>;
 function stopVerdict(e: EarlyStop): string {
   const p = e.probes.find((x) => x.id === e.triggeredBy)?.p;
   const at = p == null ? "" : ` at p=${p.toFixed(2)}`;
-  const same = e.sameWinner === null ? "" : `; same winner: ${e.sameWinner ? "yes" : "no"}`;
+  const same = e.sameWinner === null ? "" : `; same winner: ${wordFor(e.sameWinner, "yes", "no")}`;
   const bar = `p>=${e.threshold.toFixed(2)}`;
   if (e.mode === "off") return "not evaluated";
   if (e.mode === "enforce") {
@@ -48,7 +55,7 @@ function earlyStopLines(r: TournamentReport, clean: (t: string) => string = (t) 
 export function renderTournamentText(r: TournamentReport): string {
   const s = r.selection;
   const head = s.winner
-    ? `Winner: ${s.winner} (${s.confidence} confidence; ${s.reason})${r.adopted ? ", applied to the current branch" : ""}`
+    ? `Winner: ${s.winner} (${s.confidence} confidence; ${s.reason})${wordFor(r.adopted, ", applied to the current branch", "")}`
     : `No winner: ${s.reason}`;
   return [
     head,
@@ -69,15 +76,19 @@ const inert = (text: string): string =>
   text
     .replace(/[<>]/g, "")
     .replace(/@/g, "@\u200b")
-    .replace(/\s*\n\s*/g, " ")
+    .split("\n")
+    .map((line) => line.trim())
+    .filter(Boolean)
+    .join(" ")
     .trim();
 
 function judgeSection(r: TournamentReport): string[] {
   const j = r.judge?.judgement;
   if (!j) return [];
-  const risks = j.consensus.map(
-    (c) => `- ${c.defect ? "⚠" : "✓"} ${inert(c.claim)}${c.note ? `: ${inert(c.note)}` : ""}`,
-  );
+  const risks = j.consensus.map((c) => {
+    const note = c.note ? `: ${inert(c.note)}` : "";
+    return `- ${c.defect ? "⚠" : "✓"} ${inert(c.claim)}${note}`;
+  });
   return [
     "",
     "**Judge (blind, group-wise):**",

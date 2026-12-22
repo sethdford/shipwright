@@ -101,6 +101,15 @@ function renderVirHuman(
   return `${lines.join("\n")}\n`;
 }
 
+async function specTextFor(
+  ws: WorkspaceStore,
+  file: string | undefined,
+  demo: string | null,
+): Promise<string | null> {
+  if (demo !== null) return demo;
+  return file ? await ws.readText(file) : null;
+}
+
 export async function runSpecVir(
   args: readonly string[],
   ws: WorkspaceStore,
@@ -110,7 +119,7 @@ export async function runSpecVir(
   const target = flagValue(args, "--target") || "all";
   const demo = args.includes("--demo");
   const json = args.includes("--json");
-  const text = demo ? DEMO_VIR_SPEC : file ? await ws.readText(file) : null;
+  const text = await specTextFor(ws, file, demo ? DEMO_VIR_SPEC : null);
   if (text === null) {
     io.err(
       "Usage: shipwright spec vir --file <spec.md> [--target all|smt2|lean4|ts] [--demo] [--json]\n",
@@ -162,7 +171,7 @@ export async function runSpecChallenge(
   const diffFile = flagValue(args, "--diff");
   const demo = args.includes("--demo");
   const json = args.includes("--json");
-  const specText = demo ? DEMO_CHALLENGE_SPEC : specFile ? await ws.readText(specFile) : null;
+  const specText = await specTextFor(ws, specFile, demo ? DEMO_CHALLENGE_SPEC : null);
   if (specText === null) {
     io.err(
       "Usage: shipwright spec challenge --spec <spec.md> [--diff <patch.diff>] [--demo] [--json]\n",

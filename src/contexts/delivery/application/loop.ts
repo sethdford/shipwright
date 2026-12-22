@@ -87,7 +87,8 @@ async function evaluateStopConditions(
     };
   }
   if (maxCheck.stop) {
-    ctx.emit(`⚠ ${maxCheck.reason ?? `Max iterations (${next.maxIterations}) reached.`}`);
+    const reason = maxCheck.reason ?? `Max iterations (${next.maxIterations}) reached.`;
+    ctx.emit(`⚠ ${reason}`);
     return { ...next, status: "max_iterations" };
   }
   if (next.consecutiveFailures >= next.circuitBreakerThreshold && !next.testPassed) {

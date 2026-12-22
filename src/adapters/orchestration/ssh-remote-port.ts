@@ -112,7 +112,8 @@ export class SshRemotePort implements RemotePort {
     sshUser: string | null,
     swPath: string,
   ): Promise<"found" | "missing" | "error"> {
-    const cmd = `test -f ${shellQuote(`${swPath}/scripts/sw`)} && echo found || echo missing`;
+    const script = shellQuote(`${swPath}/scripts/sw`);
+    const cmd = `test -f ${script} && echo found || echo missing`;
     const res = await this.runner.run({
       argv: ["ssh", ...SSH_OPTS, sshTarget(host, sshUser), cmd],
       env: this.childEnv,

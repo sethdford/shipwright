@@ -1,3 +1,5 @@
+import { anyOf } from "../../../shared/kernel/text";
+
 /**
  * Features of a candidate change for the merge verifier. The same features are read from a PR in
  * the repository's history (to learn from) and from a change that is not a PR yet (to score), so a
@@ -62,7 +64,7 @@ export type Feature = (typeof FEATURES)[number];
 export type FeatureVector = Readonly<Record<Feature, number>>;
 
 const RUN_ARTIFACT =
-  /(^|\/)(\.claude\/(loop-|pipeline-|intelligence-|daemon-|cache|.*\.log$)|loop-state|.*\.jsonl$)/;
+  /(^|\/)(\.claude\/(loop-|pipeline-|intelligence-|daemon-|cache)|loop-state)|(^|\/)\.claude\/.*\.log$|\.jsonl$/;
 const PLAN_ONLY = /^docs\/plans\/.*\.md$|^\.claude\/[^/]*PLAN[^/]*\.md$/i;
 const HARNESS =
   /^(\.github\/workflows\/|tools\/arch\/findings-baseline\.json$|biome\.jsonc?$|tsconfig[^/]*\.json$|bunfig\.toml$|vitest\.config|\.eslintrc|lefthook)/;
@@ -70,8 +72,17 @@ const TEST_FILE = /(^|\/)(tests?|__tests__)\/|[._-]test\.[a-z]+$|\.spec\.[a-z]+$
 const CONVENTIONAL =
   /^(feat|fix|docs|chore|refactor|test|ci|perf|build|style|release|revert)(\([^)]{1,40}\))?!?: \S/;
 /** Model text that ended up as a PR title or summary instead of a description of the change. */
-const CHATTER =
-  /already (fully )?(implemented|complete|on main|exists)|invalid api key|here'?s (my|what)|i (have|will|can't)|the implementation is|no changes? (were|are) needed/i;
+const CHATTER = anyOf(
+  [
+    /already (fully )?(implemented|complete|on main|exists)/i,
+    /invalid api key/i,
+    /here'?s (my|what)/i,
+    /i (have|will|can't)/i,
+    /the implementation is/i,
+    /no changes? (were|are) needed/i,
+  ],
+  "i",
+);
 
 export const isRunArtifact = (path: string): boolean => RUN_ARTIFACT.test(path);
 export const isTestFile = (path: string): boolean => TEST_FILE.test(path);

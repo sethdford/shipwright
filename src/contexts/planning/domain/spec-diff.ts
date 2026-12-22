@@ -7,6 +7,7 @@
  *   - Tightening check: `base ∧ ¬head` is SAT iff `head` forbids behaviors permitted by `base`.
  * Also flags binder-negation weakening, unsigned subtraction underflow, and division-by-zero traps.
  */
+import { byCodeUnit } from "../../../shared/kernel/order";
 import { type CompiledSpec, compileFormalSpec, type RequirementAtom } from "./spec-compiler";
 
 export type SpecDiffVerdict = "EQUIVALENT" | "TIGHTENED" | "WEAKENED";
@@ -89,7 +90,7 @@ function detectSpecHazards(baseMd: string, headMd: string): readonly SpecSemanti
         "Universal requirement weakened toward existential negation (¬∀x.P(x) strictly weaker than ∀x.¬P(x))",
     });
   }
-  if (/[a-z][a-z0-9_]*\s*-\s*[a-z][a-z0-9_]*\s*<=/i.test(headMd) && !/>=/.test(headMd)) {
+  if (/(?<!\w)[a-z_]\w*\s*-\s*[a-z]\w*\s*<=/i.test(headMd) && !/>=/.test(headMd)) {
     hazards.push({
       kind: "unsigned_sub_underflow",
       detail:
@@ -123,7 +124,7 @@ export function compileSpecDiff(
 ): CompiledSpecDiff {
   const base = compileFormalSpec(baseMd, baseSource);
   const head = compileFormalSpec(headMd, headSource);
-  const variables = [...new Set([...base.variables, ...head.variables])].sort();
+  const variables = [...new Set([...base.variables, ...head.variables])].sort(byCodeUnit);
   const baseExprs = base.requirements.map(atomToSmtExpr).filter((e): e is string => Boolean(e));
   const headExprs = head.requirements.map(atomToSmtExpr).filter((e): e is string => Boolean(e));
   return {
@@ -152,7 +153,7 @@ export function parseZ3ImplicationOutput(stdout: string): {
   if (!status) return { ran: false, sat: false };
   if (status === "unsat") return { ran: true, sat: false };
   const assigns: string[] = [];
-  const re = /\(define-fun\s+([a-zA-Z0-9_]+)\s+\(\)\s+Int\s+([^)]+)\)/g;
+  const re = /\(define-fun\s+(\w+)\s+\(\)\s+Int\s([^)]+)\)/g;
   for (const m of stdout.matchAll(re)) {
     if (m[1] && m[2]) assigns.push(`${m[1]}=${m[2].replace(/\s+/g, " ").trim()}`);
   }

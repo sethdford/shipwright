@@ -20,7 +20,7 @@ export interface ParsedCommit {
 const SEMVER_RE = /^v?(\d+)\.(\d+)\.(\d+)$/;
 
 export function parseVersion(raw: string): SemVer | null {
-  const m = raw.trim().match(SEMVER_RE);
+  const m = SEMVER_RE.exec(raw.trim());
   if (!m) return null;
   return { major: Number(m[1]), minor: Number(m[2]), patch: Number(m[3]) };
 }
@@ -50,7 +50,7 @@ export function compareVersions(aRaw: string, bRaw: string): -1 | 0 | 1 | null {
 }
 
 export function getCommitType(subject: string): string {
-  const m = subject.trim().match(/^([a-zA-Z]+)(?:\([^)]*\))?!?\s*:/);
+  const m = /^([a-zA-Z]+)(?:\([^)]*\))?!?\s*:/.exec(subject.trim());
   return m?.[1]?.toLowerCase() ?? "other";
 }
 

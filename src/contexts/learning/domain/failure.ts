@@ -1,4 +1,6 @@
 import type { AgentFailureKind } from "../../../shared/kernel/ports";
+import { anyOf } from "../../../shared/kernel/text";
+import { errorLines, lastErrorLine, normalizeFailureText } from "./failure-lines";
 import { PIPELINE_VERDICT_RULE } from "./failure-verdicts";
 
 // Failure classes (spec §6.2 error fingerprinting). Pure: F1 allows importing shared/kernel types.
@@ -45,11 +47,6 @@ const KIND_CLASS: Readonly<Record<AgentFailureKind, FailureClass>> = {
   execution: "execution",
   aborted: "execution",
 };
-
-// Error-like lines. Rules scoped to "error" search only these lines. Deliberately wider than
-// "error|fail" so that a bare API message such as "invalid x-api-key" is still error-like.
-const ERROR_LINE =
-  /gh auth login|error|fail|fatal|exception|::error::|enoent|eacces|not found|lockfile|invalid|unauthori[sz]ed|forbidden|denied|overloaded|rate[ _-]?limit|timed? ?out|(?:^|[^0-9])[45]\d\d(?:[^0-9]|$)|econn|etimedout|socket hang up|unavailable|authentication|not logged in|refus|contaminat|expired|revoked|could not resolve|does not exist|claude_code_oauth_token|bad credentials|gh_token|not accessible/i;
 
 interface Rule {
   readonly pattern: RegExp;
@@ -165,8 +162,17 @@ const RULES: readonly Rule[] = [
     scope: "any",
   },
   {
-    pattern:
-      /command not found|enoent[^\n]{0,200}(node_modules|\.bin|tsconfig|package\.json)|eacces[^\n]{0,200}(node_modules|\.bin|\.cache)|error: lockfile|lockfile is frozen|could not (install|resolve) (dependencies|packages)/i,
+    pattern: anyOf(
+      [
+        /command not found/i,
+        /enoent[^\n]{0,200}(node_modules|\.bin|tsconfig|package\.json)/i,
+        /eacces[^\n]{0,200}(node_modules|\.bin|\.cache)/i,
+        /error: lockfile/i,
+        /lockfile is frozen/i,
+        /could not (install|resolve) (dependencies|packages)/i,
+      ],
+      "i",
+    ),
     cls: "environment",
     scope: "error",
   },
@@ -181,8 +187,19 @@ const RULES: readonly Rule[] = [
     scope: "any",
   },
   {
-    pattern:
-      /\bHTTP(?:\/\d(?:\.\d)?)?\s+(?:429|5\d\d)\b|\bstatus"?\s*:\s*"?(?:429|5\d\d)\b|\b503 Service Unavailable\b|\b502 Bad Gateway\b|\bapi error: (?:429|5\d\d)\b|\b(?:rate_limit_error|overloaded_error|api_error)\b|\b(?:ECONNRESET|ETIMEDOUT|EAI_AGAIN)\b|\bretry-after\s*:/i,
+    pattern: anyOf(
+      [
+        /\bHTTP(?:\/\d(?:\.\d)?)?\s+(?:429|5\d\d)\b/i,
+        /\bstatus"?\s*:\s*"?(?:429|5\d\d)\b/i,
+        /\b503 Service Unavailable\b/i,
+        /\b502 Bad Gateway\b/i,
+        /\bapi error: (?:429|5\d\d)\b/i,
+        /\b(?:rate_limit_error|overloaded_error|api_error)\b/i,
+        /\b(?:ECONNRESET|ETIMEDOUT|EAI_AGAIN)\b/i,
+        /\bretry-after\s*:/i,
+      ],
+      "i",
+    ),
     cls: "transient",
     scope: "any",
   },
@@ -190,43 +207,6 @@ const RULES: readonly Rule[] = [
 
 /** The rule patterns, exported so tests can check them (boundedness guard, parity corpus). */
 export const RULE_PATTERNS: readonly RegExp[] = RULES.map((rule) => rule.pattern);
-
-export function errorLines(text: string): string {
-  return text
-    .split("\n")
-    .filter((line) => ERROR_LINE.test(line))
-    .join("\n");
-}
-
-/** The last line that looks like an error; the last non-empty line when there is none. */
-export function lastErrorLine(text: string): string {
-  const lines = text
-    .split("\n")
-    .map((line) => line.trim())
-    .filter((line) => line !== "");
-  const errors = lines.filter((line) => ERROR_LINE.test(line));
-  return errors.at(-1) ?? lines.at(-1) ?? "";
-}
-
-/** Normalizes OSC 8 hyperlinks, ANSI escapes, mid-line CR spinners, timestamps, and zero-width chars (#8674). */
-export function normalizeFailureText(raw: string): string {
-  // biome-ignore lint/suspicious/noControlCharactersInRegex: intentional terminal escape normalization (#8674)
-  const osc8 = /\x1b\]8;;[^\x07\x1b]{0,512}(?:\x07|\x1b\\)/g;
-  // biome-ignore lint/suspicious/noControlCharactersInRegex: intentional ANSI CSI normalization (#8674)
-  const ansi = /\x1b\[[0-9;?]{0,32}[ -/]{0,4}[@-~]/g;
-  const cleaned = raw
-    .replace(osc8, "")
-    .replace(ansi, "")
-    .replace(/[\u200B-\u200D\uFEFF\u2060]+/g, "");
-  return cleaned
-    .split("\n")
-    .map((line) => {
-      const segments = line.split("\r").filter((s) => s.length > 0);
-      const latest = segments.length > 0 ? (segments[segments.length - 1] ?? "") : "";
-      return latest.replace(/^\[\d{4}-\d\d-\d\d[ T]\d\d:\d\d:\d\d\]\s+/, "");
-    })
-    .join("\n");
-}
 
 function stripQuotedProse(text: string): string {
   return text.replace(/"([^"\n]{1,160})"(\s*:)?|'([^'\n]{1,160})'(\s*:)?/g, (m, d, c1, s, c2) => {

@@ -109,6 +109,12 @@ function accumulateTurnWaste(turns: readonly HarnessTurnSample[]) {
   return s;
 }
 
+function gradeFor(multiplier: number) {
+  if (multiplier <= 1.25) return "LEAN";
+  if (multiplier <= 2.0) return "MODERATE_TAX";
+  return "HIGH_TAX";
+}
+
 /** Computes per-run HarnessTax breakdown across prompt cache, duplicate reads, retries, and tool bloat. */
 export function auditHarnessTax(
   runId: string,
@@ -121,7 +127,7 @@ export function auditHarnessTax(
   const totalTaxUsd = Math.min(a.totalCostUsd * 0.85, rawTax);
   const netProductiveUsd = Math.max(0.0001, a.totalCostUsd - totalTaxUsd);
   const multiplier = a.totalCostUsd > 0 ? round2(a.totalCostUsd / netProductiveUsd) : 1;
-  const grade = multiplier <= 1.25 ? "LEAN" : multiplier <= 2.0 ? "MODERATE_TAX" : "HIGH_TAX";
+  const grade = gradeFor(multiplier);
   return {
     schema: 1,
     runId,

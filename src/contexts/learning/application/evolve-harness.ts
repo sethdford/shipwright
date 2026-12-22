@@ -52,6 +52,24 @@ function parseRecords(raw: string): readonly Record<string, unknown>[] {
   return out;
 }
 
+function failureClassFor(rec: Record<string, unknown>) {
+  if (typeof rec.failureClass === "string") return rec.failureClass;
+  if (typeof rec.failure_class === "string") return rec.failure_class;
+  return undefined;
+}
+
+function costUsdFor(rec: Record<string, unknown>) {
+  if (typeof rec.costUsd === "number") return rec.costUsd;
+  if (typeof rec.cost_usd === "number") return rec.cost_usd;
+  return undefined;
+}
+
+function passedFor(rec: Record<string, unknown>, status: string | undefined) {
+  if (typeof rec.passed === "boolean") return rec.passed;
+  if (status) return status === "success" || status === "completed" || status === "merged";
+  return rec.type === "pipeline_completed";
+}
+
 function toObservedRun(rec: Record<string, unknown>, idx: number): ObservedRun {
   const runId = String(rec.runId ?? rec.run_id ?? rec.issue ?? `run-${idx}`);
   const variant = String(rec.variant ?? rec.harness_variant ?? rec.model ?? "default");
@@ -59,12 +77,7 @@ function toObservedRun(rec: Record<string, unknown>, idx: number): ObservedRun {
     rec.model ?? rec.backbone_model ?? rec.backboneModel ?? rec.variant ?? "default",
   );
   const status = typeof rec.status === "string" ? rec.status : undefined;
-  const passed =
-    typeof rec.passed === "boolean"
-      ? rec.passed
-      : status
-        ? status === "success" || status === "completed" || status === "merged"
-        : rec.type === "pipeline_completed";
+  const passed = passedFor(rec, status);
   return {
     backboneModel,
     sample: {
@@ -72,18 +85,8 @@ function toObservedRun(rec: Record<string, unknown>, idx: number): ObservedRun {
       variant,
       passed,
       mutationKillPct: typeof rec.mutationKillPct === "number" ? rec.mutationKillPct : undefined,
-      costUsd:
-        typeof rec.costUsd === "number"
-          ? rec.costUsd
-          : typeof rec.cost_usd === "number"
-            ? rec.cost_usd
-            : undefined,
-      failureClass:
-        typeof rec.failureClass === "string"
-          ? rec.failureClass
-          : typeof rec.failure_class === "string"
-            ? rec.failure_class
-            : undefined,
+      costUsd: costUsdFor(rec),
+      failureClass: failureClassFor(rec),
       file: typeof rec.file === "string" ? rec.file : undefined,
       symbol: typeof rec.symbol === "string" ? rec.symbol : undefined,
       reworkCycles: typeof rec.reworkCycles === "number" ? rec.reworkCycles : undefined,

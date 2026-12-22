@@ -1,3 +1,5 @@
+import { trimChars } from "../../../shared/kernel/text";
+
 /**
  * Shipwright v8.0 Pillar 6a (`Socratic-SWE`, arXiv:2606.07412 / arXiv:2607.13091):
  * Socratic Execution-Trace Behavioral Rule & Micro-Regression Compiler (F1 pure domain).
@@ -48,12 +50,13 @@ const SEVERITY_RANK: Record<TraceSeverity, number> = {
 };
 
 function normalizeToken(raw: string): string {
-  return raw
-    .trim()
-    .toLowerCase()
-    .replace(/[^a-z0-9]+/g, "_")
-    .replace(/^_+|_+$/g, "")
-    .slice(0, 64);
+  return trimChars(
+    raw
+      .trim()
+      .toLowerCase()
+      .replace(/[^a-z0-9]+/g, "_"),
+    "_",
+  ).slice(0, 64);
 }
 
 function traceFingerprint(trace: ExecutionFailureTrace): string {
@@ -126,7 +129,9 @@ export function compileTracesToBehavioralRules(
     unsorted.push(buildRuleFromCluster(fp, cluster, idx++));
   }
   const rules = unsorted
-    .sort((a, b) => b.priorityScore - a.priorityScore || a.fingerprint.localeCompare(b.fingerprint))
+    .toSorted(
+      (a, b) => b.priorityScore - a.priorityScore || a.fingerprint.localeCompare(b.fingerprint),
+    )
     .map((r, i) => ({ ...r, ruleId: `SOC-${String(i + 1).padStart(3, "0")}` }));
   return {
     schema: 1,

@@ -5,7 +5,9 @@
  * or a user-provided `.lean` file, audits `#print axioms` output (zero `sorryAx`, zero custom
  * axioms), and fails closed if `lean` is unavailable or any theorem fails verification.
  */
+
 import type { WorkspaceStore } from "../../../shared/kernel/ports";
+import { wordFor } from "../../../shared/kernel/text";
 import { emitLeanCore, LEAN_CORE_PATH, VERIFIED_CORE_PATH } from "../domain/core-emit";
 import {
   auditLeanAxiomOutput,
@@ -171,7 +173,7 @@ function emitLeanReport(
   io.out(
     json
       ? JSON.stringify(report, null, 2)
-      : `prove lean [${audit.passed ? "PASS" : "FAIL"}]: ${audit.theoremsAudited} theorem(s) verified (${audit.constructiveTheorems} constructive, 0 sorryAx) via ${leanVersion}`,
+      : `prove lean [${wordFor(audit.passed, "PASS", "FAIL")}]: ${audit.theoremsAudited} theorem(s) verified (${audit.constructiveTheorems} constructive, 0 sorryAx) via ${leanVersion}`,
   );
   return audit.passed ? 0 : 2;
 }

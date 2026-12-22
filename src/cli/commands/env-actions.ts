@@ -118,6 +118,14 @@ export async function servicesAction(
   return bad ? 1 : 0;
 }
 
+function verbFor(prune: boolean, f: EnvFlags) {
+  if (prune) {
+    if (f.switches.has("--dry-run")) return "would remove ";
+    return "removed ";
+  }
+  return "";
+}
+
 export async function listAction(
   io: CliIO,
   ports: EnvPorts,
@@ -146,7 +154,7 @@ export async function listAction(
   }
   if (f.switches.has("--json")) json(io, entries.value);
   else {
-    const verb = prune ? (f.switches.has("--dry-run") ? "would remove " : "removed ") : "";
+    const verb = verbFor(prune, f);
     for (const e of entries.value)
       io.out(`${verb}${e.key}  ${(e.bytes / 1e6).toFixed(1)} MB  used ${e.usedAt}`);
     if (entries.value.length === 0)

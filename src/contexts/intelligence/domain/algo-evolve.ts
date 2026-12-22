@@ -61,7 +61,8 @@ function stableEncode(value: unknown): string {
   const entries = Object.entries(value as Record<string, unknown>).sort(([a], [b]) =>
     a.localeCompare(b),
   );
-  return `{${entries.map(([k, v]) => `${JSON.stringify(k)}:${stableEncode(v)}`).join(",")}}`;
+  const fields = entries.map(([k, v]) => `${JSON.stringify(k)}:${stableEncode(v)}`).join(",");
+  return `{${fields}}`;
 }
 
 function captureOutcome<TInput, TOutput>(

@@ -125,17 +125,18 @@ async function handleSecrets(
   return failOut(`Unknown secrets action: ${action}`);
 }
 
+function relFor(templateName: string) {
+  if (templateName === "base-test") return "ci/reusable-base-test.yml";
+  if (templateName === "deploy") return "ci/reusable-deploy.yml";
+  return null;
+}
+
 async function handleReusable(
   port: CiWorkflowPort,
   templateName: string,
   outputDir: string,
 ): Promise<CiRunOutcome> {
-  const rel =
-    templateName === "base-test"
-      ? "ci/reusable-base-test.yml"
-      : templateName === "deploy"
-        ? "ci/reusable-deploy.yml"
-        : null;
+  const rel = relFor(templateName);
   if (!rel) return failOut(`Unknown template: ${templateName}`);
   const tpl = await port.readTemplate(rel);
   if (!tpl.ok) return failOut(`Reusable workflow template not found: templates/${rel}`);

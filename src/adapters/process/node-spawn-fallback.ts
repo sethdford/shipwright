@@ -1,5 +1,11 @@
 import type { ProcessRequest, ProcessResult } from "../../shared/kernel/ports";
 
+function exitCodeFor(proc: Bun.SyncSubprocess<"pipe", "pipe">) {
+  if (typeof proc.exitCode === "number") return proc.exitCode;
+  if (proc.signalCode) return 128;
+  return 1;
+}
+
 /**
  * Synchronous fallback used ONLY when Bun's async `Bun.spawn` repeatedly fails with a
  * transient `epoll_ctl EBADF` error under heavy concurrency. `Bun.spawnSync` avoids the
@@ -15,7 +21,7 @@ export function runViaSpawnSyncFallback(request: ProcessRequest): ProcessResult 
     timeout: request.timeoutMs,
   });
   const timedOut = proc.signalCode === "SIGTERM" && request.timeoutMs !== undefined;
-  const exitCode = typeof proc.exitCode === "number" ? proc.exitCode : proc.signalCode ? 128 : 1;
+  const exitCode = exitCodeFor(proc);
   return {
     exitCode,
     stdout: new TextDecoder().decode(proc.stdout),

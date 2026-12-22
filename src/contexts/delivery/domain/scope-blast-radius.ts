@@ -4,6 +4,7 @@
  * Fails closed when a patch modifies paths outside a task's declared scope globs,
  * touches protected trust-boundary paths, or exceeds declared file or changed-line budgets.
  */
+import { byCodeUnit } from "../../../shared/kernel/order";
 import { err, ok, type Result } from "../../../shared/kernel/result";
 
 export interface TaskScopeBudget {
@@ -52,7 +53,7 @@ function parseDiffStats(diffText: string): { files: string[]; changedLines: numb
   const files = new Set<string>();
   let changedLines = 0;
   for (const line of diffText.split("\n")) {
-    const hdr = line.match(/^(?:\+\+\+\s+b\/|diff --git a\/.+ b\/)(.+)$/);
+    const hdr = /^(?:\+\+\+\s+b\/|diff --git a\/.+ b\/)(.+)$/.exec(line);
     if (hdr?.[1] && hdr[1] !== "/dev/null") {
       files.add(hdr[1]);
       continue;
@@ -64,7 +65,7 @@ function parseDiffStats(diffText: string): { files: string[]; changedLines: numb
       changedLines += 1;
     }
   }
-  return { files: [...files].sort(), changedLines };
+  return { files: [...files].sort(byCodeUnit), changedLines };
 }
 
 /** Evaluates a unified diff against a task's declared path globs and file/line budgets. */

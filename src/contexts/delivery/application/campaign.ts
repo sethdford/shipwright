@@ -2,7 +2,9 @@
  * Shipwright v8.0 Pillar 5 (`SWE-EVO`):
  * F2 application use case for `shipwright campaign <plan|verify|rollback>`.
  */
+
 import type { WorkspaceStore } from "../../../shared/kernel/ports";
+import { wordFor } from "../../../shared/kernel/text";
 import {
   type CampaignManifest,
   planReleaseCampaign,
@@ -118,7 +120,7 @@ export async function runCampaignCommand(
     io.out(
       flags.json
         ? `${JSON.stringify(plan, null, 2)}\n`
-        : `Campaign ${plan.campaignId}: ${plan.valid ? "VALID" : "INVALID"} (${plan.waves.length} waves)\n`,
+        : `Campaign ${plan.campaignId}: ${wordFor(plan.valid, "VALID", "INVALID")} (${plan.waves.length} waves)\n`,
     );
     return plan.valid ? 0 : 2;
   }

@@ -84,7 +84,7 @@ async function checkRuntimeTools(port: DoctorPort, rep: DoctorReporter): Promise
   }
   if (port.commandExists("git")) {
     const res = await port.runCommand("git", ["--version"]);
-    const ver = res.stdout.match(/([0-9]+\.[0-9]+\.[0-9]+)/)?.[1] ?? "installed";
+    const ver = /(?<!\d)(\d+\.\d+\.\d+)/.exec(res.stdout)?.[1] ?? "installed";
     rep.pass(`git ${ver}`);
   } else {
     rep.fail("git not found");

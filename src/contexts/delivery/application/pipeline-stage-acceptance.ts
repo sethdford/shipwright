@@ -1,5 +1,6 @@
 import type { AdapterError } from "../../../shared/kernel/ports";
 import { err, ok, type Result } from "../../../shared/kernel/result";
+import type { AcceptanceGateResult } from "../acceptance-ports";
 import type { PipelineState } from "../domain/pipeline-types";
 import type { StageContext, StageOutcome } from "./pipeline-stage-intake";
 
@@ -70,6 +71,15 @@ export async function prepareAcceptance(
   return notLocked(ctx, why, usage);
 }
 
+function failureFor(res: Result<AcceptanceGateResult, AdapterError>) {
+  if (res.ok) {
+    if (res.value.status === "failed")
+      return res.value.detail || "the locked acceptance tests failed";
+    return null;
+  }
+  return `the acceptance gate could not run: ${res.error.message}`;
+}
+
 /** The first part of the test stage: the locked tests, restored byte for byte, must pass. */
 export async function runAcceptanceGate(
   state: PipelineState,
@@ -80,11 +90,7 @@ export async function runAcceptanceGate(
   const { repoRoot } = ctx;
   const res = await ctx.ports.acceptance.gate({ repoRoot, mode, issueNumber: state.issueNumber });
   if (res.ok) emitLog(ctx, res.value.log);
-  const failure = res.ok
-    ? res.value.status === "failed"
-      ? res.value.detail || "the locked acceptance tests failed"
-      : null
-    : `the acceptance gate could not run: ${res.error.message}`;
+  const failure = failureFor(res);
   if (res.ok && res.value.status === "none") ctx.emit("  ○ No locked acceptance tests to run");
   if (failure === null) return ok(undefined);
   if (mode === "enforce") return err({ kind: "failed", message: failure });

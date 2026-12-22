@@ -203,10 +203,9 @@ export function visualizeDecomposeDag(
   ];
   analysis.subtasks.forEach((t, i) => {
     lines.push(`[${i}] ${t.title}`);
+    const dependencies = t.depends_on.map((d) => `[${d}]`).join(", ");
     lines.push(
-      t.depends_on.length > 0
-        ? `    depends on: ${t.depends_on.map((d) => `[${d}]`).join(", ")}`
-        : "    (no dependencies)",
+      t.depends_on.length > 0 ? `    depends on: ${dependencies}` : "    (no dependencies)",
     );
   });
   return `${lines.join("\n")}\n`;

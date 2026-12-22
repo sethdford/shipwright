@@ -1,4 +1,5 @@
 /** F5-compliant adapter for `shipwright regression` using NodeArtifactStore and Durability RunJournal. */
+
 import {
   existsSync,
   lstatSync,
@@ -18,6 +19,7 @@ import {
   type RegressionThresholds,
 } from "../../contexts/quality";
 import type { Durability } from "../../shared/kernel/durability";
+import { byCodeUnit } from "../../shared/kernel/order";
 import type { ProcessRunner } from "../../shared/kernel/ports";
 import { resolvePaths } from "../paths";
 import { NodeArtifactStore } from "../state/node-artifact-store";
@@ -32,6 +34,12 @@ function safeJsonParse<T>(raw: string): T | null {
   } catch {
     return null;
   }
+}
+
+function lineCount(text: string): number {
+  if (text === "") return 0;
+  const parts = text.split("\n").length;
+  return text.endsWith("\n") ? parts - 1 : parts;
 }
 
 export class FsRegressionPort implements RegressionPort {
@@ -110,7 +118,7 @@ export class FsRegressionPort implements RegressionPort {
     let syntaxErrors = 0;
     for (const f of files) {
       const text = readFileSync(f, "utf8");
-      lines += text === "" ? 0 : text.split("\n").length - (text.endsWith("\n") ? 1 : 0);
+      lines += lineCount(text);
       functions += text.match(FUNC_RE)?.length ?? 0;
       try {
         const r = await this.runner.run({ argv: ["bash", "-n", f], timeoutMs: 5_000 });
@@ -182,7 +190,7 @@ export class FsRegressionPort implements RegressionPort {
     }
     const files = readdirSync(dir)
       .filter((f) => f.startsWith("baseline-") && f.endsWith(".json"))
-      .sort()
+      .sort(byCodeUnit)
       .reverse()
       .slice(0, limit);
     const out: BaselineHistoryEntry[] = [];

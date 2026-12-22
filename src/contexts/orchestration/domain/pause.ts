@@ -39,7 +39,8 @@ export function pauseStatus(
     reasons.push(`local pause flag: ${sanitizeReason(flag.reason)}${since}`);
   }
   if (labelled && labelled.length > 0) {
-    reasons.push(`label ${PAUSE_LABEL} on ${labelled.map((n) => `#${n}`).join(", ")}`);
+    const issues = labelled.map((n) => `#${n}`).join(", ");
+    reasons.push(`label ${PAUSE_LABEL} on ${issues}`);
   }
   return { paused: reasons.length > 0, reasons };
 }

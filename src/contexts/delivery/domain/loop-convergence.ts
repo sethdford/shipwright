@@ -1,3 +1,5 @@
+import { trimEndChars } from "../../../shared/kernel/text";
+
 export type LoopStatus =
   | "running"
   | "complete"
@@ -69,13 +71,14 @@ function deniedCalls(raw: unknown): readonly string[] {
   });
 }
 
+function textFor(rec: RawClaudeRecord) {
+  if (typeof rec.result === "string") return rec.result;
+  if (typeof rec.content === "string") return rec.content;
+  return "";
+}
+
 function extractRecord(rec: RawClaudeRecord): ExtractedClaudeOutput {
-  const text =
-    typeof rec.result === "string"
-      ? rec.result
-      : typeof rec.content === "string"
-        ? rec.content
-        : "";
+  const text = textFor(rec);
   const u = rec.usage;
   const inputTokens =
     toNum(u?.input_tokens) +
@@ -125,7 +128,7 @@ export const hasCompletionSignal = (text: string): boolean => text.includes("LOO
 /** The evidence after an `ALREADY_DONE:` line start (goal met before any change), or null. */
 export function alreadyDoneEvidence(text: string): string | null {
   const m = /^[ \t>*`]{0,4}ALREADY_DONE:[ \t]{0,4}([^\n]{1,300})/m.exec(text);
-  const evidence = m?.[1]?.replace(/`+$/, "").trim();
+  const evidence = trimEndChars(m?.[1] ?? "", "`").trim();
   return evidence ? evidence : null;
 }
 
@@ -140,6 +143,12 @@ export interface MaxIterationDecision {
   readonly nextMaxIterations: number;
   readonly nextExtensionCount: number;
   readonly reason?: string;
+}
+
+function deltaFor(avg: number, state: LoopRunState) {
+  if (avg > 20) return state.extensionSize + 3;
+  if (avg < 5) return Math.max(1, state.extensionSize - 2);
+  return state.extensionSize;
 }
 
 function tryAutoExtend(state: LoopRunState, lastOutput: string): MaxIterationDecision {
@@ -157,12 +166,7 @@ function tryAutoExtend(state: LoopRunState, lastOutput: string): MaxIterationDec
     };
   }
   const avg = computeVelocityAvg(state.velocityHistory);
-  const delta =
-    avg > 20
-      ? state.extensionSize + 3
-      : avg < 5
-        ? Math.max(1, state.extensionSize - 2)
-        : state.extensionSize;
+  const delta = deltaFor(avg, state);
   return {
     stop: false,
     extendedBy: delta,

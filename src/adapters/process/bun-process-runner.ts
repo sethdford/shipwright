@@ -44,14 +44,17 @@ export const allProcessRunners = {
     return [...allActive.entries()].map(([pid, c]) => {
       const mins = Math.floor((now - c.startedAt) / 60_000);
       const cmd = c.argv.slice(0, 4).join(" ");
-      return `pid ${pid}, ${mins} min: ${cmd.length > 160 ? `${cmd.slice(0, 160)}…` : cmd}`;
+      const shown = cmd.length > 160 ? `${cmd.slice(0, 160)}…` : cmd;
+      return `pid ${pid}, ${mins} min: ${shown}`;
     });
   },
 };
 
+type ProcessOutput = ReadableStream<Uint8Array> | number | null | undefined;
+
 /** Reads a stream to the end, or until `deadline` (a promise) settles, whichever is first. */
 async function readAll(
-  stream: ReadableStream<Uint8Array> | number | null | undefined,
+  stream: ProcessOutput,
   deadline: Promise<void>,
   onOutput?: (chunk: string) => void,
 ): Promise<string> {

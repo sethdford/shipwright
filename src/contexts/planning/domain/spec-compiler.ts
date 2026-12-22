@@ -5,6 +5,8 @@
  * obligations, and surfaces missing boundary-condition questions before code is written.
  */
 
+import { byCodeUnit } from "../../../shared/kernel/order";
+import { trimChars } from "../../../shared/kernel/text";
 import {
   detectSymbolicContradictions,
   extractSymbolicConstraint,
@@ -65,10 +67,7 @@ function fnv1aHex(input: string): string {
 }
 
 function normalizeVarName(raw: string): string {
-  const clean = raw
-    .toLowerCase()
-    .replace(/[^a-z0-9_]+/g, "_")
-    .replace(/^_+|_+$/g, "");
+  const clean = trimChars(raw.toLowerCase().replace(/[^a-z0-9_]+/g, "_"), "_");
   return /^[a-z]/.test(clean) ? clean : `v_${clean || "x"}`;
 }
 
@@ -231,7 +230,7 @@ export function compileFormalSpec(markdown: string, source = "spec.md"): Compile
     if (r.constraint) allVars.push(r.constraint.variable);
     if (r.symbolic) allVars.push(...r.symbolic.variables);
   }
-  const vars = [...new Set(allVars)].sort();
+  const vars = [...new Set(allVars)].sort(byCodeUnit);
   const smt2 = buildSmt2Program(reqs, vars);
   const specDigest = fnv1aHex(
     JSON.stringify(reqs.map((r) => [r.id, r.text, r.constraint ?? r.symbolic ?? null])),

@@ -31,9 +31,9 @@ export interface DiffCarrier {
   readonly diff: string;
 }
 
-const EXPORT_FN_RE = /^\s*export\s+(?:async\s+)?function\s+([A-Za-z_][A-Za-z0-9_]*)\s*\(([^)]*)\)/;
-const EXPORT_SYM_RE = /^\s*export\s+(?:const|type|interface|class)\s+([A-Za-z_][A-Za-z0-9_]*)\b/;
-const FIELD_DECL_RE = /^\s+(?:readonly\s+)?([a-z][A-Za-z0-9_]{2,})\??\s*:\s*[^;={]+;/;
+const EXPORT_FN_RE = /^\s*export\s+(?:async\s+)?function\s+([A-Za-z_]\w*)\s*\(([^)]*)\)/;
+const EXPORT_SYM_RE = /^\s*export\s+(?:const|type|interface|class)\s+([A-Za-z_]\w*)\b/;
+const FIELD_DECL_RE = /^\s+(?:readonly\s+)?([a-z]\w{2,})\??\s*:[^;={]+;/;
 const NOISE_FIELDS = new Set(["return", "const", "case", "default", "export", "import"]);
 
 function splitDiffLines(diff: string): { readonly removed: string[]; readonly added: string[] } {
@@ -150,17 +150,18 @@ function escapeRegExp(s: string): string {
   return s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 }
 
+function patternFor(change: ExportedContractChange, sym: string) {
+  if (change.kind === "field_removed") return new RegExp(`\\.${sym}\\b|\\{\\s*[^}]*\\b${sym}\\b`);
+  if (change.kind === "arity_change") return new RegExp(`\\b${sym}\\s*\\(`);
+  return new RegExp(`\\b${sym}\\b`);
+}
+
 function consumerUsesChange(
   addedLines: readonly string[],
   change: ExportedContractChange,
 ): string | null {
   const sym = escapeRegExp(change.symbol);
-  const pattern =
-    change.kind === "field_removed"
-      ? new RegExp(`\\.${sym}\\b|\\{\\s*[^}]*\\b${sym}\\b`)
-      : change.kind === "arity_change"
-        ? new RegExp(`\\b${sym}\\s*\\(`)
-        : new RegExp(`\\b${sym}\\b`);
+  const pattern = patternFor(change, sym);
   for (const line of addedLines) {
     if (pattern.test(line)) return line.trim().slice(0, 120);
   }

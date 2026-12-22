@@ -4,7 +4,9 @@
  * Compiles & invokes zero-crate Rust `zk-prover-rs` (255-bit Pedersen homomorphic
  * conservation proofs + CDS 1-out-of-2 OR bit-range SLO proofs) with Linux Full RELRO + PIE.
  */
+
 import type { WorkspaceStore } from "../../../shared/kernel/ports";
+import { wordFor } from "../../../shared/kernel/text";
 
 export interface ZkCircuitIO {
   out(line: string): void;
@@ -165,7 +167,7 @@ export async function runZkCircuitMode(
   io.out(
     json
       ? JSON.stringify({ schema: "zk-circuit-report-1", passed, ...parsed }, null, 2)
-      : `zk --circuit [${passed ? "PASS" : "FAIL"}]: curve=secp256k1 groupBits=256 rangeBits=24 ok=${String(parsed.pedersenBalanceProved ?? parsed.verified ?? false)}`,
+      : `zk --circuit [${wordFor(passed, "PASS", "FAIL")}]: curve=secp256k1 groupBits=256 rangeBits=24 ok=${String(parsed.pedersenBalanceProved ?? parsed.verified ?? false)}`,
   );
   return passed ? 0 : 2;
 }

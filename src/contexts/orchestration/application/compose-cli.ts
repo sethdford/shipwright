@@ -4,8 +4,10 @@
  * Verifies multi-service Assume-Guarantee topologies with live Z3 QF_LIA proofs,
  * catching cascading retry storms, auth downgrades, and worst-case SLO breaches.
  */
+
 import type { WorkspaceStore } from "../../../shared/kernel/ports";
 import { refuseWithoutInput } from "../../../shared/kernel/sample-data";
+import { wordFor } from "../../../shared/kernel/text";
 import {
   AUTH_DOWNGRADE_TOPOLOGY,
   analyzeCompositionTopology,
@@ -91,7 +93,7 @@ async function verifyTopologyFile(
     io.out(
       json
         ? JSON.stringify(report, null, 2)
-        : `compose verify [${passed ? "PASS" : "FAIL"}]: latency=${analysis.worstCaseLatencyMs}ms retryProd=${analysis.maxRetryProduct}x z3=${z3Status}`,
+        : `compose verify [${wordFor(passed, "PASS", "FAIL")}]: latency=${analysis.worstCaseLatencyMs}ms retryProd=${analysis.maxRetryProduct}x z3=${z3Status}`,
     );
     return passed ? 0 : 2;
   } catch {
@@ -126,7 +128,7 @@ async function runComposeDemo(
   io.out(
     json
       ? JSON.stringify(report, null, 2)
-      : `compose [${passed ? "PASS" : "FAIL"}]: safeMesh=${safeZ3} (${safe.worstCaseLatencyMs}ms) stormBlocked=${stormZ3 === "sat"} (${storm.maxRetryProduct}x) authDowngradeBlocked=${authZ3 === "sat"}`,
+      : `compose [${wordFor(passed, "PASS", "FAIL")}]: safeMesh=${safeZ3} (${safe.worstCaseLatencyMs}ms) stormBlocked=${stormZ3 === "sat"} (${storm.maxRetryProduct}x) authDowngradeBlocked=${authZ3 === "sat"}`,
   );
   return passed ? 0 : 2;
 }

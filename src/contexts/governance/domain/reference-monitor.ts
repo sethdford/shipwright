@@ -201,14 +201,15 @@ export function evaluateMonitorCall(state: MonitorState, call: MonitorToolCall):
   };
 }
 
+function targetPathFor(args: Record<string, unknown>) {
+  if (typeof args.path === "string") return args.path;
+  if (typeof args.file === "string") return args.file;
+  return undefined;
+}
+
 /** Classifies a raw MCP tool call `(name, args)` into a `MonitorToolCall` for mediation. */
 export function classifyMcpToolCall(name: string, args: Record<string, unknown>): MonitorToolCall {
-  const targetPath =
-    typeof args.path === "string"
-      ? args.path
-      : typeof args.file === "string"
-        ? args.file
-        : undefined;
+  const targetPath = targetPathFor(args);
   const payload = JSON.stringify(args);
   const lower = name.toLowerCase();
   let kind: MonitorActionKind = "read";

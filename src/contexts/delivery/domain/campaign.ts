@@ -1,3 +1,5 @@
+import { trimEndChars } from "../../../shared/kernel/text";
+
 /**
  * Shipwright v8.0 Pillar 5 (`SWE-EVO`, arXiv:2512.18470 / `SWE Refactor Bench`, arXiv:2608.23564):
  * Third-Generation Multi-PR Release Evolution Campaign Engine (F1 pure domain).
@@ -70,8 +72,8 @@ export interface RollbackRebasePlan {
 }
 
 function pathsOverlap(a: string, b: string): boolean {
-  const na = a.replace(/\/+$/, "");
-  const nb = b.replace(/\/+$/, "");
+  const na = trimEndChars(a, "/");
+  const nb = trimEndChars(b, "/");
   return na === nb || na.startsWith(`${nb}/`) || nb.startsWith(`${na}/`);
 }
 

@@ -96,7 +96,10 @@ async function handleSchedule(
   const saved = await port.saveSchedule(issueId, sorted.value);
   if (!saved.ok) return { exitCode: 1, stdout: "", stderr: `✗ ${saved.error.message}\n` };
   const wavesText = sorted.value.waves
-    .map((w) => `  Wave ${w.wave}: Tasks ${w.tasks.map((t) => `[${t}]`).join(", ")}`)
+    .map((w) => {
+      const tasks = w.tasks.map((t) => `[${t}]`).join(", ");
+      return `  Wave ${w.wave}: Tasks ${tasks}`;
+    })
     .join("\n");
   await port.recordEvent("decompose.scheduled", {
     issue: issueId,

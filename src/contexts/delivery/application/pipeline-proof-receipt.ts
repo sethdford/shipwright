@@ -53,7 +53,7 @@ interface ReceiptInputs {
   readonly integrity: ReturnType<typeof auditDiffIntegrity>;
   readonly reviewApproved: boolean;
   readonly mergeRisk?: ProofMergeRisk;
-  readonly formalProof?: ProofReceipt["formalProof"];
+  readonly formalProof?: NonNullable<ProofReceipt["formalProof"]>;
   readonly ctx: StageContext;
 }
 

@@ -2,6 +2,7 @@ import { createHash } from "node:crypto";
 import { readdir, stat } from "node:fs/promises";
 import { isAbsolute, join } from "node:path";
 import type { Snapshot, Workspace, Workspaces } from "../../contexts/delivery";
+import { byCodeUnit } from "../../shared/kernel/order";
 import type { AdapterError, ProcessRunner } from "../../shared/kernel/ports";
 import { err, ok, type Result } from "../../shared/kernel/result";
 import { scrubWorktreeHistory } from "../agent/antigaming-worktree";
@@ -144,7 +145,7 @@ export class GitWorkspaces implements Workspaces {
     const hash = createHash("sha256").update(config.value);
     const hooks = join(common, "hooks");
     const names = await readdir(hooks).catch(() => [] as string[]);
-    for (const name of names.sort()) {
+    for (const name of names.sort(byCodeUnit)) {
       const s = await stat(join(hooks, name)).catch(() => null);
       hash.update(`\0${name}:${s?.size ?? -1}:${s?.mtimeMs ?? -1}`);
     }

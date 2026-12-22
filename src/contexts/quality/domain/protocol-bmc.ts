@@ -122,7 +122,7 @@ export function parseProtocolCounterexample(
   steps: number,
 ): readonly CounterexampleStep[] {
   const values = new Map<string, number>();
-  const defRe = /\(define-fun\s+([a-zA-Z0-9_]+)\s+\(\)\s+Int\s+(?:\(-\s*(\d+)\)|(\d+))\)/g;
+  const defRe = /\(define-fun\s+(\w+)\s+\(\)\s+Int\s+(?:\(-\s*(\d+)\)|(\d+))\)/g;
   for (const m of z3Stdout.matchAll(defRe)) {
     const key = m[1] ?? "";
     const val = m[2] !== undefined ? -Number(m[2]) : Number(m[3] ?? 0);

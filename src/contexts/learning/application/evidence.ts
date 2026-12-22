@@ -1,3 +1,5 @@
+import { anyOf } from "../../../shared/kernel/text";
+
 // Bounds, normalizes and cleans the text a classifier sees. This is the only place input is
 // prepared, so the domain rules can assume short, plain-text, bounded lines.
 
@@ -15,8 +17,13 @@ const GH_PREFIX = /^([^\t\n]*\t[^\t\n]*)\t\uFEFF?\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\
 const LOOP_COMMIT = /^\[[^\]\n]+\][ \t]*loop:/;
 // Model-written analysis and pipeline progress markers. Their prose is not evidence of what failed.
 // Written the same way as the awk in bash (_DAEMON_DROP_PROSE): any first token, no counted or Unicode classes.
-const MODEL_PROSE =
-  /^[ \t]*(?:[^ \t]+[ \t]+)?(?:failure analyzed|failure diagnosis|analyzing failure)(?:[^a-z0-9_]|$)|^[ \t]*[^ \t]*[ \t]*▸/i;
+const MODEL_PROSE = anyOf(
+  [
+    /^[ \t]*(?:[^ \t]+[ \t]+)?(?:failure analyzed|failure diagnosis|analyzing failure)(?:[^a-z0-9_]|$)/i,
+    /^[ \t]*(?:[^ \t]+[ \t]*)?▸/i,
+  ],
+  "i",
+);
 
 // Test-runner output (#8696, #8722). A test's title and its console output are written by whoever wrote the test,
 // so "✕ API Error: 401 when token missing" or "(fail) not logged in" says nothing about why the run failed.
@@ -31,7 +38,7 @@ const MODEL_PROSE =
 // - cargo `thread '...' panicked at`, vitest ` FAIL  file > test` / `⎯⎯ Unhandled`, pytest `----- Captured ...`.
 // Literal glyphs, never a character class, so both locales agree.
 const BUN_RESULT = /^[ \t]*\((?:fail|pass|skip|todo)\) /;
-const TEST_TITLE = /^[ \t]*(?:✕|✓|√|✔|✖) |^[ \t]+× /;
+const TEST_TITLE = /^[ \t]*[✕✓√✔✖] |^[ \t]+× /;
 const JEST_FAIL = /^[ \t]+● /;
 const MOCHA_TITLE = /^[ \t]+\d+\) /;
 const MOCHA_BREAK = /^[ \t]+(?:X |- The token in )/;
@@ -46,7 +53,7 @@ const PYTEST_END =
 const BLANK = /^[ \t]*$/;
 const FENCE_OPEN = /^[ \t]*```/;
 const FENCE_CLOSE = /^[ \t]*```[ \t]*$/;
-const XTRACE_HEREDOC = /^\+ [^\n]*<<-?['"]?([A-Za-z_][A-Za-z0-9_]*)['"]?[ \t]*$/;
+const XTRACE_HEREDOC = /^\+ [^\n]*<<-?['"]?([A-Za-z_]\w*)['"]?[ \t]*$/;
 
 /** Drops closed markdown code fences and closed shell xtrace heredocs; unclosed ones are preserved. */
 function dropClosedFences(lines: readonly string[]): string[] {
@@ -133,7 +140,7 @@ export function dropTestTitles(text: string): string {
 // A byte-order mark at the start of a line, and the line breaks JavaScript's `m` flag honours but grep does
 // not: a lone CR (progress bars), U+2028 and U+2029. They become real line breaks, as in bash.
 const BOM = /^\uFEFF/;
-const INNER_BREAK = /\r|\u2028|\u2029/g;
+const INNER_BREAK = /[\r\u2028\u2029]/g;
 
 /** Plain text of one line: colour codes, the gh prefix, a BOM and a trailing CR removed. */
 export function normalizeLine(line: string): string {
