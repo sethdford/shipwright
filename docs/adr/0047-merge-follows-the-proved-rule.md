@@ -35,3 +35,5 @@ code. Asking the rule without measuring one would have stopped every code change
 - An approval covers the PR as it is when the run resumes, not the commit named in the comment.
 - The clone shares the installed `node_modules`. Tests already run with those packages in the checkout.
 - The rule is proved. The code that collects its evidence is tested, not proved.
+- A change can pass the test stage while tests that already failed on the base branch still fail. For the merge
+  rule that is not a green test run: the receipt names those tests, and the PR waits for a person.

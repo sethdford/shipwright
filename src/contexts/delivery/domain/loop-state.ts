@@ -74,6 +74,8 @@ export interface TestGateDiffVerdict {
   readonly passed: boolean;
   readonly preexisting: boolean;
   readonly newFailures: readonly string[];
+  /** The failures that the base has too, when there are no others. */
+  readonly oldFailures: readonly string[];
   readonly verdict: "pass" | "preexisting" | "new-failures" | "fail-closed";
 }
 
@@ -88,6 +90,17 @@ function isLockedSuite(test: string, lockedTests: readonly string[]): boolean {
   });
 }
 
+const gateVerdict = (
+  verdict: TestGateDiffVerdict["verdict"],
+  found: Partial<Pick<TestGateDiffVerdict, "newFailures" | "oldFailures">> = {},
+): TestGateDiffVerdict => ({
+  passed: verdict === "pass" || verdict === "preexisting",
+  preexisting: verdict === "preexisting",
+  newFailures: found.newFailures ?? [],
+  oldFailures: found.oldFailures ?? [],
+  verdict,
+});
+
 /**
  * Differential test gate: fails closed without base commit, ignores strictly pre-existing failures.
  * A locked acceptance test fails on the base by design, so its failure is never pre-existing.
@@ -99,24 +112,16 @@ export function evaluateTestGateDiff(
   hasBaseCommit: boolean,
   lockedTests: readonly string[] = [],
 ): TestGateDiffVerdict {
-  if (currentPassed) {
-    return { passed: true, preexisting: false, newFailures: [], verdict: "pass" };
-  }
-  if (!hasBaseCommit || baseOutput === null) {
-    return { passed: false, preexisting: false, newFailures: [], verdict: "fail-closed" };
-  }
-  const { names: current, complete } = parseFailedTests(currentOutput);
+  if (currentPassed) return gateVerdict("pass");
+  if (!hasBaseCommit || baseOutput === null) return gateVerdict("fail-closed");
+  const { names, complete } = parseFailedTests(currentOutput);
+  if (!complete) return gateVerdict("fail-closed");
   const base = parseFailedTests(baseOutput).names;
-  if (!complete) {
-    return { passed: false, preexisting: false, newFailures: [], verdict: "fail-closed" };
-  }
-  const added = [...current]
-    .filter((s) => !base.has(s) || isLockedSuite(s, lockedTests))
-    .sort(byCodeUnit);
-  if (added.length === 0) {
-    return { passed: true, preexisting: true, newFailures: [], verdict: "preexisting" };
-  }
-  return { passed: false, preexisting: false, newFailures: added, verdict: "new-failures" };
+  const current = [...names].sort(byCodeUnit);
+  const added = current.filter((s) => !base.has(s) || isLockedSuite(s, lockedTests));
+  return added.length === 0
+    ? gateVerdict("preexisting", { oldFailures: current })
+    : gateVerdict("new-failures", { newFailures: added });
 }
 
 export function renderLoopStateMarkdown(

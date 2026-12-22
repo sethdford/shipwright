@@ -16,6 +16,9 @@ const ROLES: readonly (readonly [Role, RegExp])[] = [
 export const roleOf = (prompt: string): Role =>
   ROLES.find(([, asks]) => asks.test(prompt))?.[0] ?? "unknown";
 
+/** The name of a test that a scenario's project has always failed. */
+export const OLD_FAILURE = "legacy: broken for years";
+
 const fence = (label: string, body: string) => `\`\`\`${label}\n${body}\n\`\`\``;
 
 /** One small feature: `file` gets a function named after the issue, e.g. "Add multiply". */
@@ -123,8 +126,12 @@ export const buildSteps = (f: Feature): readonly string[] => [
 
 /** Runs the tests for itself before it approves, as the critic's instructions ask. */
 function criticTurn(call: ModelCall, tokens: { input: number; output: number }): ModelTurn {
-  if (call.results.length === 0) return { bash: "bun test 2>&1 | tail -5", tokens };
-  const approved = / 0 fail/.test(call.results.join("\n"));
+  if (call.results.length === 0) return { bash: "bun test 2>&1 | tail -40", tokens };
+  const seen = call.results.join("\n");
+  // A failure of the project's own old test is not this change's fault.
+  const newFailures = (seen.match(/^\(fail\) .*/gm) ?? []).filter((l) => !l.includes(OLD_FAILURE));
+  const approved =
+    /^ *\d+ fail$/m.test(seen) && newFailures.length === 0 && !/ errors?$/m.test(seen);
   const verdict = { approved, summary: "ran the tests", checksRun: ["bun test"], defects: [] };
   return { text: `PROBE_VERDICT_JSON: ${JSON.stringify(verdict)}`, tokens };
 }

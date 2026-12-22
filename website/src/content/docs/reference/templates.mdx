@@ -298,8 +298,9 @@ A stage's `config` can set these, and a flag on the command line wins:
 | `max_iterations` | build, steward | Iterations of the build loop, or of each fix of an open PR |
 | `max_minutes` | build | Time limit of the build loop |
 | `max_rounds`, `wait_timeout_s`, `poll_interval_s` | steward | How often an open PR is fixed, how long it is watched, and how often it is checked |
+| `coverage_min` | test | The run and the PR show coverage against this limit. It never stops a run, and it needs a test command that prints a total |
 
-Other settings in the shipped templates, such as `coverage_min`, have no effect in the TypeScript pipeline yet.
+Other settings in the shipped templates have no effect in the TypeScript pipeline yet.
 
 ### Fast (`fast`)
 

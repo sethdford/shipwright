@@ -21,6 +21,7 @@ const PASS_VERDICT: TestGateDiffVerdict = {
   passed: true,
   preexisting: false,
   newFailures: [],
+  oldFailures: [],
   verdict: "pass",
 };
 

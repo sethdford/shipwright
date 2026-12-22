@@ -23,6 +23,7 @@ import {
   type StageOutcome,
   type StageResult,
 } from "./pipeline-stage-intake";
+import { compareWithBase } from "./pipeline-stage-test";
 import { resolveBaseConflict } from "./pipeline-steward-rounds";
 import { resolvePipelineTestCmd } from "./pipeline-test-cmd";
 import { BUILDER_TOOLS } from "./prompts";
@@ -120,7 +121,9 @@ async function runSingleCandidate(
   let passed = true;
   if (verifyInsideClone && b.testCmd.trim()) {
     const t = await ctx.ports.commands.run(b.testCmd, cloneRes.value, CANDIDATE_TEST_TIMEOUT_MS);
-    passed = t.ok && t.value.passed;
+    passed =
+      t.ok &&
+      (t.value.passed || (await compareWithBase(state, ctx, b.testCmd, t.value)).old.length > 0);
   }
   const done = /✓ ALREADY_DONE accepted on iteration \d+: ([^\n]+)/.exec(built.value.output);
   return ok({

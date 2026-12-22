@@ -45,17 +45,24 @@ const DAEMON = {
 export interface WorldOptions {
   readonly respond: (call: ModelCall) => ModelTurn;
   readonly githubFault?: GhFault;
+  /** Files the project has beside the usual ones. */
+  readonly files?: Readonly<Record<string, string>>;
   readonly daemon?: Readonly<Record<string, unknown>>;
   readonly env?: Readonly<Record<string, string>>;
   /** Sets `shipwright cost budget` before anything runs. */
   readonly dailyCapUsd?: number;
 }
 
-function makeProject(root: string, daemon: object): { work: string; git: FakeGitRemote } {
+function makeProject(
+  root: string,
+  daemon: object,
+  files: Readonly<Record<string, string>> = {},
+): { work: string; git: FakeGitRemote } {
   const work = join(root, "home", "code", "calc");
   const bare = join(root, "github", "calc.git");
   mkdirSync(join(work, ".claude"), { recursive: true });
-  for (const [name, text] of Object.entries(PROJECT)) writeFileSync(join(work, name), text);
+  for (const [name, text] of Object.entries({ ...PROJECT, ...files }))
+    writeFileSync(join(work, name), text);
   writeFileSync(join(work, ".claude", "daemon-config.json"), JSON.stringify(daemon));
   const git = (...args: string[]) => execFileSync("git", args, { cwd: work, stdio: "pipe" });
   git("init", "-q", "-b", "main");
@@ -107,7 +114,7 @@ function worldEnv(root: string, modelUrl: string, extra: Readonly<Record<string,
 export function createWorld(opts: WorldOptions) {
   const root = realpathSync(mkdtempSync(join(tmpdir(), "sw-factory-")));
   const home = join(root, "home");
-  const { work, git } = makeProject(root, { ...DAEMON, ...opts.daemon });
+  const { work, git } = makeProject(root, { ...DAEMON, ...opts.daemon }, opts.files);
   quickTemplate(home);
   const bunDir = join(home, ".bun", "bin");
   mkdirSync(bunDir, { recursive: true });

@@ -97,6 +97,8 @@ export interface PipelineGitPort {
   diffStat(cwd: string, baseBranch: string): Promise<string>;
   /** What the base branch resolves to here; null when it does not exist, so nothing can be compared. */
   resolveBase?(cwd: string, baseBranch: string): Promise<string | null>;
+  /** The commit where the branch left its base; null when unknown. */
+  forkPoint?(cwd: string, baseBranch: string): Promise<string | null>;
   /** The change against the base, cut at `maxChars` (default `MAX_DIFF_CHARS`, for prompts). */
   diffText?(cwd: string, baseBranch: string, maxChars?: number): Promise<string>;
   /** Untruncated list of all paths touched between baseBranch and HEAD (null on git error). */

@@ -1,8 +1,9 @@
 import { failProc } from "../../src/testing/github-twin/gh-runner-api";
-import { FEATURES, type Feature, goodEngineer, issueFor, roleOf } from "./engineer";
+import { FEATURES, type Feature, goodEngineer, issueFor, OLD_FAILURE, roleOf } from "./engineer";
 import type { ModelCall, ModelTurn } from "./model-server";
 import {
   handedBack,
+  namesInPull,
   nothingMerged,
   type Rule,
   shipped,
@@ -138,6 +139,20 @@ export const SCENARIOS: readonly Scenario[] = [
     over: allSettled,
     crashWhen: building,
     deadlineS: 420,
+  },
+  {
+    name: "old-failure",
+    shows: "a test that was already broken stops no run: the pull request names it, and waits",
+    world: {
+      respond: goodEngineer,
+      files: {
+        "legacy.test.ts": `import { expect, test } from "bun:test";\n\ntest("${OLD_FAILURE}", () => {\n  expect(1).toBe(2);\n});\n`,
+      },
+    },
+    issues: reaches,
+    expect: (e) => [...waitsForPerson(e), ...namesInPull(OLD_FAILURE)(e)],
+    over: noneInProgress,
+    deadlineS: 300,
   },
   {
     name: "model-outage",
