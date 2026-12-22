@@ -40,6 +40,14 @@ import {
   stageV14NativeTcb,
   stageV14SeccompSandbox,
 } from "./demo-v14-stages";
+import {
+  stageV16Comply,
+  stageV16Data,
+  stageV16Iac,
+  stageV16Migrate,
+  stageV16Ops,
+  stageV16SupplyChain,
+} from "./demo-v16-stages";
 
 export interface DemoIO {
   out(text: string): void;
@@ -212,7 +220,7 @@ async function stageInterop(ws: WorkspaceStore): Promise<DemoStageResult> {
   });
 }
 
-async function collectV14Stages(ws: WorkspaceStore): Promise<readonly DemoStageResult[]> {
+async function collectV14AndV16Stages(ws: WorkspaceStore): Promise<readonly DemoStageResult[]> {
   return [
     await stageV14CicKernel(ws, resolveCliArgv),
     await stageV14LeanKernel(ws, resolveCliArgv),
@@ -220,6 +228,12 @@ async function collectV14Stages(ws: WorkspaceStore): Promise<readonly DemoStageR
     await stageV14ElfBinary(ws, resolveCliArgv),
     await stageV14SeccompSandbox(ws, resolveCliArgv),
     await stageV14NativeTcb(ws, resolveCliArgv),
+    await stageV16Ops(ws, resolveCliArgv),
+    await stageV16Data(ws, resolveCliArgv),
+    await stageV16Iac(ws, resolveCliArgv),
+    await stageV16SupplyChain(ws, resolveCliArgv),
+    await stageV16Migrate(ws, resolveCliArgv),
+    await stageV16Comply(ws, resolveCliArgv),
   ];
 }
 
@@ -256,7 +270,7 @@ export async function runDemo(
     await stageV9GuardSynthesize(ws, resolveCliArgv),
     await stageV9BlameAndTom(),
     await stageV9AlphaEvolve(),
-    ...(await collectV14Stages(ws)),
+    ...(await collectV14AndV16Stages(ws)),
   ];
   const report = buildDemoReport(stages);
   io.out(opts.json ? `${JSON.stringify(report, null, 2)}\n` : `${renderDemoReport(report)}\n`);

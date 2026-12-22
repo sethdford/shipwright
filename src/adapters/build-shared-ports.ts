@@ -222,6 +222,7 @@ export function buildSharedPorts(
     ci: once(() => new FsCiWorkflowPort(durability(), new BunProcessRunner(), REPO_ROOT)),
     ...buildWaveBPorts(env, durability),
     ...waveC,
+    durability,
     workspace,
     selfPlayEvaluator: once(() => buildGroundedSelfPlayEvaluator({ workspace, twin })),
   };

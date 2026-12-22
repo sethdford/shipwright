@@ -108,11 +108,16 @@ export class BunProcessRunner implements ProcessRunner {
 
   async run(request: ProcessRequest): Promise<ProcessResult> {
     if (request.argv.length === 0) throw new Error("argv must not be empty");
+    let spawned: ReturnType<BunProcessRunner["spawn"]> | undefined;
     try {
-      const spawned = await this.spawnWithRetry(request);
+      spawned = await this.spawnWithRetry(request);
       return await this.awaitSpawned(spawned, request.timeoutMs, request.onOutput);
     } catch (error) {
       if (!isTransientSpawnEbadf(error)) throw error;
+      if (spawned && !spawned.hasExited()) {
+        killGroup(spawned.proc.pid, "SIGKILL");
+        await Bun.sleep(25);
+      }
       return runViaSpawnSyncFallback(request);
     }
   }

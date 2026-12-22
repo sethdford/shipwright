@@ -52,7 +52,8 @@ async function serveStdio(
 export const mcpServerCommand: Command = {
   name: "mcp-server",
   aliases: [],
-  summary: "Expose 21 governed Shipwright DDD verification, planning, and routing tools over MCP",
+  summary:
+    "Expose 27 governed Shipwright DDD verification, planning, enterprise, and routing tools over MCP",
   usage: "shipwright mcp-server [--list] [--describe] [--once '<json-rpc>']",
   async run(args, ctx) {
     if (args.includes("--list")) {

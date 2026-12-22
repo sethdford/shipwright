@@ -213,4 +213,49 @@ export const SHIPWRIGHT_MCP_TOOLS: readonly McpToolSpec[] = [
       symbols: { type: "array", items: { type: "string" } },
     }),
   },
+  // v16.0 Universal Control Plane Enterprise Packs (ADR-0041)
+  {
+    name: "shipwright_ops_plan",
+    description:
+      "Plan a blast-radius-bounded AIOps remediation with inverse rollback and Z3 QF_LIA proof obligation.",
+    inputSchema: obj({
+      target: { type: "string" },
+      namespace: { type: "string" },
+      currentReplicas: { type: "number" },
+      proposedReplicas: { type: "number" },
+    }),
+  },
+  {
+    name: "shipwright_data_verify",
+    description:
+      "Verify data pipeline schema evolution and column-level PII/PCI IFC non-interference.",
+    inputSchema: obj({ declassifier: { type: "string", enum: ["none", "hash_sha256"] } }),
+  },
+  {
+    name: "shipwright_iac_audit",
+    description:
+      "Audit Terraform/Kubernetes IaC security policies and Cloud FinOps p99 right-sizing bounds.",
+    inputSchema: obj({ workload: { type: "string" }, privileged: { type: "boolean" } }),
+  },
+  {
+    name: "shipwright_supply_chain_verify",
+    description: "Audit CycloneDX SBOM + lockfile SHA-256 pinning and reachable CVE policy.",
+    inputSchema: obj({ packageName: { type: "string" }, version: { type: "string" } }),
+  },
+  {
+    name: "shipwright_migrate_verify",
+    description:
+      "Audit online database DDL migrations for expand-contract lock safety and rollback reversibility.",
+    inputSchema: obj({
+      id: { type: "string" },
+      upSql: { type: "string" },
+      downSql: { type: "string" },
+    }),
+  },
+  {
+    name: "shipwright_comply_gate",
+    description:
+      "Evaluate ML/LLM Honesty Lock release gate and verify WOTS-SHA256-w16 SOC2/ISO27001/HIPAA evidence.",
+    inputSchema: obj({ modelId: { type: "string" }, dropArm: { type: "boolean" } }),
+  },
 ];

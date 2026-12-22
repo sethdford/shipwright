@@ -44,6 +44,7 @@ export const CAPABILITY_ROWS: readonly CapabilityRow[] = [
   ["delivery", "shadow", "shadow", "read-only", "Replay shadow traffic & detect schema/latency drift"],
   ["delivery", "merge-train", "merge-train", "read-only", "Batch non-overlapping PRs into merge waves"],
   ["delivery", "worktree", "worktree", "local-write", "Manage isolated git worktrees for parallel runs"],
+  ["delivery", "migrate", "migrate", "external-fenced", "Verify zero-downtime DDL expand-contract & F10 apply", undefined, "shipwright_migrate_verify"],
   // quality
   ["quality", "pcc", "pcc", "read-only", "Verify 8-gate Proof-Carrying Change merge bundle", undefined, "shipwright_pcc_verify"],
   ["quality", "prove", "prove", "read-only", "Run live Z3 SMT-LIB2 & Rattle formal theorems"],
@@ -55,6 +56,8 @@ export const CAPABILITY_ROWS: readonly CapabilityRow[] = [
   ["quality", "proof", "proof", "local-write", "Run app & browser visual verification proofs"],
   ["quality", "eval", "eval", "read-only", "Evaluate factory promotion gates & regressions"],
   ["quality", "bench", "bench", "local-write", "Run SWE-bench & private holdout benchmark arms"],
+  ["quality", "data", "data", "external-fenced", "Verify data schema evolution, Z3 PII IFC & F10 backfill", undefined, "shipwright_data_verify"],
+  ["quality", "supply-chain", "supply-chain", "read-only", "Verify SBOM/lockfile, ELF64, hermetic sandbox & WOTS attestation", undefined, "shipwright_supply_chain_verify"],
   // planning
   ["planning", "spec-check", "spec-check", "read-only", "Check specification completeness & criteria", undefined, "shipwright_spec_check"],
   ["planning", "spec-clarity", "spec", "read-only", "Score issue ambiguity entropy & clarifying Qs", "clarity", "shipwright_spec_clarity"],
@@ -68,6 +71,8 @@ export const CAPABILITY_ROWS: readonly CapabilityRow[] = [
   ["governance", "boundary", "boundary", "read-only", "Verify 5-layer PASAC sandbox containment & scope", "verify", "shipwright_boundary_check"],
   ["governance", "exception", "exception", "read-only", "Triage changed paths for zero-human vs review", undefined, "shipwright_exception_triage"],
   ["governance", "immune", "immune", "local-write", "Generate deterministic regressions from incidents"],
+  ["governance", "iac", "iac", "read-only", "Verify Terraform/K8s security policies & FinOps sizing in Z3", undefined, "shipwright_iac_audit"],
+  ["governance", "comply", "comply", "read-only", "Enforce ML release gate & sign SOC2/ISO/HIPAA WOTS bundle", undefined, "shipwright_comply_gate"],
   // intelligence
   ["intelligence", "route", "model-route", "read-only", "Select highest-ROI model for stage & complexity", undefined, "shipwright_model_route"],
   ["intelligence", "cross-review", "model-route", "read-only", "Select independent cross-family reviewer model", undefined, "shipwright_cross_family_review_plan"],
@@ -94,8 +99,9 @@ export const CAPABILITY_ROWS: readonly CapabilityRow[] = [
   ["orchestration", "breaker", "breaker", "read-only", "Inspect or control circuit breaker & pause state"],
   ["orchestration", "fleet", "fleet", "external-fenced", "Coordinate multi-repository worker fleets"],
   ["orchestration", "sre", "sre", "local-write", "Convert production OTLP alerts into repair runs"],
+  ["orchestration", "ops", "ops", "external-fenced", "Verify Z3 blast-radius bounds & F10-fenced AIOps remediation", undefined, "shipwright_ops_plan"],
   // integrations
-  ["integrations", "mcp", "mcp-server", "read-only", "Serve 21 governed DDD tools over MCP JSON-RPC", undefined, "shipwright_capabilities_list"],
+  ["integrations", "mcp", "mcp-server", "read-only", "Serve 27 governed DDD tools over MCP JSON-RPC", undefined, "shipwright_capabilities_list"],
   ["integrations", "a2a", "a2a", "read-only", "Serve Agent-to-Agent (A2A v1.0) endpoints"],
   ["integrations", "pr", "pr", "external-fenced", "Inspect, verify, and manage GitHub pull requests"],
   ["integrations", "ci", "ci", "local-write", "Generate & validate hardened GitHub workflows"],
@@ -104,7 +110,7 @@ export const CAPABILITY_ROWS: readonly CapabilityRow[] = [
   ["teams", "session", "session", "local-write", "Launch interactive tmux agent team session"],
   // platform
   ["platform", "capabilities", "capabilities", "read-only", "List normalized DDD capabilities & MCP manifest"],
-  ["platform", "demo", "demo", "read-only", "Run 22-stage live zero-API-key proof showcase"],
+  ["platform", "demo", "demo", "read-only", "Run 34-stage live zero-API-key proof showcase"],
   ["platform", "doctor", "doctor", "read-only", "Validate local runtime, git, bun, Z3 & gh"],
   ["platform", "env", "env", "local-write", "Hydrate deterministic cached repo environments"],
   ["platform", "init", "init", "local-write", "Initialize Shipwright config in a repository"],

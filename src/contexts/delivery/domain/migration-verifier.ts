@@ -90,7 +90,6 @@ export function compileMigrationSmt(
     `(assert (= dual_ver ${dualVersionOk ? 1 : 0}))`,
     "(assert (not (and (= excl_locks 0) (= breaking 0) (= reversible 1) (= dual_ver 1))))",
     "(check-sat)",
-    "(get-model)",
   ].join("\n");
 }
 

@@ -1,0 +1,37 @@
+---
+title: "v16.0 Universal Control Plane (6 Enterprise Packs)"
+description: "Extend Shipwright's formally verified, F10-fenced, post-quantum attested autonomy beyond PRs to Operations/AIOps, Data Pipelines, IaC & FinOps, Supply-Chain Releases, Zero-Downtime DB Migrations, and MLOps & Regulated Compliance (ADR-0041)."
+---
+
+Shipwright **v16.0 (`ADR-0041`)** turns Shipwright's machine-verified verification engine (Lean 4.37.1, Z3 SMT, 4 zero-crate Rust TCB binaries, F10 `(FenceToken, IdempotencyKey)` durability fencing, and 67-chain `WOTS-SHA256-w16` post-quantum receipts) into a **Universal Formally Verified Autonomous Control Plane** spanning **six Enterprise Domain Packs**.
+
+## The 6 Enterprise Domain Packs
+
+| Pack | CLI Command | MCP Tool | Formal Proof / Cryptographic Guarantee | F10 Fenced Writer |
+| --- | --- | --- | --- | --- |
+| **1. Autonomous Ops & AIOps** | `shipwright ops demo --json` | `shipwright_ops_plan` | Z3 `QF_LIA` blast-radius, quorum, traffic-shift & hourly cost bounds + automatic inverse rollback | `OpsWriter` / `FencedOpsWriter` |
+| **2. Verified Data Pipelines** | `shipwright data demo --json` | `shipwright_data_verify` | Schema widening + Z3 `QF_LIA` column-level `PUBLIC < INTERNAL < PII < PCI` IFC + Shadow-Twin row/revenue drift | `DataWriter` / `FencedDataWriter` |
+| **3. IaC Policy & Cloud FinOps** | `shipwright iac demo --json` | `shipwright_iac_audit` | Z3 `QF_LIA` Terraform/K8s hardening (0 wildcard IAM, 0 public S3, 0 open DB ports, 0 privileged pods) + p99 FinOps right-sizing | Read-only prover |
+| **4. Zero-Trust Supply-Chain** | `shipwright supply-chain demo --json` | `shipwright_supply_chain_verify` | CycloneDX SBOM & lockfile pinning + live `binary-verifier-rs --audit` + `sandbox-rs --hermetic` + `WOTS-SHA256-w16` receipt | Offline PQ verifier |
+| **5. Zero-Downtime DB Migrations** | `shipwright migrate demo --json` | `shipwright_migrate_verify` | Z3 `QF_LIA` expand-contract lock-safety & reversibility + live dual-version (N-1 / N+1) SQLite query verification | `MigrationWriter` / `FencedMigrationWriter` |
+| **6. MLOps & Regulated Compliance** | `shipwright comply demo --json` | `shipwright_comply_gate` | Honesty Lock ML gate (0 silent arm drops + exact sign-test) + Z3 double-entry conservation + `WOTS-SHA256-w16` SOC 2 / ISO 27001 / HIPAA bundle | Offline PQ verifier |
+
+## Try All 6 Packs Live (Zero API Keys)
+
+```bash
+# Run all 34 live non-mocked stages (v5–v16) in one command
+shipwright demo
+
+# Or verify any Enterprise Pack directly with structured JSON output
+shipwright ops demo --json
+shipwright data demo --json
+shipwright iac demo --json
+shipwright supply-chain demo --json
+shipwright migrate demo --json
+shipwright comply demo --json
+```
+
+## Live Control Plane Studio & Discovery
+
+- **Dashboard API:** `GET /api/frontier/v16` reports all 6 active domain engines and live run counters (`~/.shipwright/v16-telemetry.json`) surfaced in **Safety → Proof & Quality** (`v5.0–v16.0`).
+- **Agent Discovery:** run `shipwright capabilities --json` or `shipwright mcp-server --describe` to inspect all **27 governed MCP tools** mediated by the TAP Reference Monitor.

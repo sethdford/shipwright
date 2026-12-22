@@ -54,6 +54,7 @@ what agents are told, so do it in its own reviewed PR.
 | [0038](0038-v13-ai-research-verified-autonomy.md) | Shipwright v13.0 AI-Research v39.1.0 Verified Autonomy: Pre-Execution Honesty Spec Lock, Live Gate Mutator, Z3 `#probe` + B1–B8 Claim Gate, Rust Dual-Kernel + LRAT Verifier, De Bruijn AST + `invariant_probes`, AutoSpec-Fix CEGAR & Wasserstein-1 DRO TailCVaR | accepted | Frontier |
 | [0039](0039-v14-lean4-and-machine-level-tcb.md) | Shipwright v14.0 Lean 4 Machine-Checked TCB & Machine-Level Verification: Rust Full CIC Kernel, 25 Lean 4 TCB Theorems (`--trust=0`), `QF_BV` Bit-Vector + LRAT Prover, ELF64/x86-64 Binary Verifier, Z3-Proved `seccomp-bpf` Kernel Sandbox & Minimal Native Rust TCB | accepted | Frontier |
 | [0040](0040-v15-closed-loop-lean4-cic-cet-hermetic-receipts.md) | Shipwright v15.0 Closed-Loop Lean 4 ↔ Rust CIC Bridge, ELF64 Intel CET (`IBT`/`SHSTK`), Hermetic `rlimit`/Namespace `seccomp-bpf` Sandbox & Post-Quantum `WOTS-SHA256-w16` Signed Machine ProofReceipts | accepted | Frontier |
+| [0041](0041-v16-universal-control-plane-enterprise-packs.md) | Shipwright v16.0 Universal Formally Verified Autonomous Control Plane: 6 Enterprise Domain Packs (`ops`, `data`, `iac`, `supply-chain`, `migrate`, `comply`), F10 Fenced Writers, 27 MCP Tools & 34-Stage Demo | accepted | Platform |
 
 ## How the records fit together
 
