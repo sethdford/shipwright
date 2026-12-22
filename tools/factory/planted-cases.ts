@@ -84,7 +84,7 @@ export function mergeBusy(times: readonly Busy[]): Busy[] {
 
   get(key: string): V | undefined {
     const value = this.entries.get(key);
-    if (value !== undefined) this.touch(key, value);
+    if (this.entries.has(key)) this.touch(key, value as V);
     return value;
   }
 
@@ -100,7 +100,7 @@ export function mergeBusy(times: readonly Busy[]): Busy[] {
   }
 }
 `,
-    bug: ["    if (value !== undefined) this.touch(key, value);\n", ""],
+    bug: ["    if (this.entries.has(key)) this.touch(key, value as V);\n", ""],
     imports: 'import { Cache } from "./cache";',
     tests: `const c = new Cache<number>(2);
   c.set("a", 1);
