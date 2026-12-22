@@ -35,7 +35,7 @@ the file was intact. It could not say who made it, so anyone could write a recei
 4. **Sigstore identity comes from the certificate**, which must chain to the pinned Fulcio authority
    (`SHIPWRIGHT_FULCIO_CHAIN` for a private one). `--expected-subject` is required. Log inclusion is not
    checked, and the result says so.
-5. **Enclave quotes need `--measurement`** from the operator and a trusted seal. The hardware vendor's
+5. **Enclave quotes need `--expected-measurement`** from the operator and a trusted seal. The hardware vendor's
    signature is not checked, and the result says so.
 
 ## Consequences

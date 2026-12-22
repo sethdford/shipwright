@@ -59,9 +59,10 @@ function sha256Block(h: Uint32Array, view: DataView, off: number): void {
   for (let i = 0; i < 8; i++) h[i] = ((h[i] ?? 0) + (vals[i] ?? 0)) >>> 0;
 }
 
-/** Pure F1 FIPS 180-4 SHA-256 hex digest for governance compliance bundles. */
-export function complianceSha256Hex(input: string): string {
-  const bytes = new TextEncoder().encode(input);
+const HEX64_RE = /^[0-9a-f]{64}$/;
+
+/** Pure F1 FIPS 180-4 SHA-256 hex digest over raw bytes (RFC 6962 & WOTS). */
+export function complianceSha256BytesHex(bytes: Uint8Array): string {
   const bitLen = bytes.length * 8;
   const totalLen = Math.ceil((bytes.length + 9) / 64) * 64;
   const padded = new Uint8Array(totalLen);
@@ -73,6 +74,11 @@ export function complianceSha256Hex(input: string): string {
   const h = new Uint32Array(SHA256_H0);
   for (let off = 0; off < totalLen; off += 64) sha256Block(h, view, off);
   return Array.from(h, (v) => v.toString(16).padStart(8, "0")).join("");
+}
+
+/** Pure F1 FIPS 180-4 SHA-256 hex digest for governance compliance bundles. */
+export function complianceSha256Hex(input: string): string {
+  return complianceSha256BytesHex(new TextEncoder().encode(input));
 }
 
 function wotsChain(start: string, steps: number, idx: number): string {
@@ -99,6 +105,9 @@ export interface WotsSignatureBundle {
 }
 
 export function signDigestWots(canonicalDigest: string, seed: string): WotsSignatureBundle {
+  if (!HEX64_RE.test(canonicalDigest)) {
+    throw new Error("signDigestWots requires a 64-char lowercase hex canonicalDigest.");
+  }
   const digits = digestDigits(canonicalDigest);
   const pub: string[] = [];
   const sig: string[] = [];
@@ -118,9 +127,28 @@ export function verifyDigestWots(
   bundle: WotsSignatureBundle,
   canonicalDigest: string,
 ): readonly string[] {
+  if (!bundle || typeof bundle !== "object") {
+    return ["Missing or malformed WOTS-SHA256-w16 signature bundle."];
+  }
+  if (typeof canonicalDigest !== "string" || !HEX64_RE.test(canonicalDigest)) {
+    return ["Invalid canonicalDigest (must be 64 lowercase hex chars)."];
+  }
   const { wotsPublicKeyChains: pub, wotsSignatureChains: sig, wotsPublicKeyHex } = bundle;
   if (!Array.isArray(pub) || !Array.isArray(sig) || pub.length !== 67 || sig.length !== 67) {
     return ["WOTS-SHA256-w16 requires 67 public and signature chains."];
+  }
+  if (typeof wotsPublicKeyHex !== "string" || !HEX64_RE.test(wotsPublicKeyHex)) {
+    return ["Invalid wotsPublicKeyHex (must be 64 lowercase hex chars)."];
+  }
+  for (let i = 0; i < 67; i++) {
+    if (
+      typeof pub[i] !== "string" ||
+      !HEX64_RE.test(pub[i] ?? "") ||
+      typeof sig[i] !== "string" ||
+      !HEX64_RE.test(sig[i] ?? "")
+    ) {
+      return [`WOTS-SHA256-w16 chain #${i} contains non-hex material.`];
+    }
   }
   const errs: string[] = [];
   if (complianceSha256Hex(pub.join(":")) !== wotsPublicKeyHex) {

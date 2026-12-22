@@ -532,7 +532,7 @@ METRICS REFERENCE
 RFC 6962 Transparency Log & Hardware Attestation Quote Verifier (SEV-SNP / TDX / Nitro / TPM2)
 
 ```text
-shipwright enclave <verify-quote --file quote.json --measurement sha256 | demo [--out quote.json]> [--json]
+shipwright enclave <verify-quote --file quote.json --expected-measurement sha256 | demo [--out quote.json]> [--json]
 ```
 
 ## `env`

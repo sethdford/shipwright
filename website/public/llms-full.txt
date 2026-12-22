@@ -3728,7 +3728,7 @@ shipwright zk --verify-circuit bal-proof.json --json
 # 3. Verify RFC 6962 append-only log consistency & AMD SEV-SNP enclave quote
 shipwright enclave demo --out enclave-quote.json --json
 # Exits 2: the demo quote is intact, but nothing trusted vouches for it
-shipwright enclave verify-quote --file enclave-quote.json --measurement <sha256> --json
+shipwright enclave verify-quote --file enclave-quote.json --expected-measurement <sha256> --json
 
 # 4. Check your own service topology, or see it catch a 27x retry storm on sample data
 shipwright compose verify --file topology.json --json
@@ -7554,7 +7554,7 @@ METRICS REFERENCE
 RFC 6962 Transparency Log & Hardware Attestation Quote Verifier (SEV-SNP / TDX / Nitro / TPM2)
 
 ```text
-shipwright enclave <verify-quote --file quote.json --measurement sha256 | demo [--out quote.json]> [--json]
+shipwright enclave <verify-quote --file quote.json --expected-measurement sha256 | demo [--out quote.json]> [--json]
 ```
 
 ## `env`

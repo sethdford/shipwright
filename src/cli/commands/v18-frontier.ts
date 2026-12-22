@@ -15,7 +15,7 @@ export const enclaveCommand: Command = {
   summary:
     "RFC 6962 Transparency Log & Hardware Attestation Quote Verifier (SEV-SNP / TDX / Nitro / TPM2)",
   usage:
-    "shipwright enclave <verify-quote --file quote.json --measurement sha256 | demo [--out quote.json]> [--json]",
+    "shipwright enclave <verify-quote --file quote.json --expected-measurement sha256 | demo [--out quote.json]> [--json]",
   run(args, ctx) {
     return runEnclaveCommand(args, ctx.workspace(), ctx.io);
   },

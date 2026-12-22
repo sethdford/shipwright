@@ -8,7 +8,7 @@
  *  2. Consistency: tree `oldSize` (`oldRoot`) is a strict append-only prefix of
  *     `newSize` (`newRoot`) — making silent history rewrites or split-views impossible.
  */
-import { complianceSha256Hex } from "./compliance-wots";
+import { complianceSha256BytesHex, complianceSha256Hex } from "./compliance-wots";
 
 export interface Rfc6962InclusionProof {
   readonly schema: "rfc6962-inclusion-v1";
@@ -28,12 +28,37 @@ export interface Rfc6962ConsistencyProof {
   readonly proofHashes: readonly string[];
 }
 
-export function rfc6962LeafHash(entry: string): string {
-  return complianceSha256Hex(`\x00${entry}`);
+const HEX64_RE = /^[0-9a-f]{64}$/;
+
+function isHex64(v: unknown): v is string {
+  return typeof v === "string" && HEX64_RE.test(v);
 }
 
+function hexTo32Bytes(hex: string): Uint8Array {
+  if (!HEX64_RE.test(hex)) throw new Error("RFC 6962 node hash requires 64 lowercase hex chars.");
+  const out = new Uint8Array(32);
+  for (let i = 0; i < 32; i++) {
+    out[i] = Number.parseInt(hex.slice(i * 2, i * 2 + 2), 16);
+  }
+  return out;
+}
+
+/** Exact RFC 6962 §2.1 leaf hash: SHA-256(0x00 || utf8(entry)). */
+export function rfc6962LeafHash(entry: string): string {
+  const payload = new TextEncoder().encode(entry);
+  const buf = new Uint8Array(1 + payload.length);
+  buf[0] = 0x00;
+  buf.set(payload, 1);
+  return complianceSha256BytesHex(buf);
+}
+
+/** Exact RFC 6962 §2.1 interior hash: SHA-256(0x01 || left(32 bytes) || right(32 bytes)). */
 export function rfc6962NodeHash(left: string, right: string): string {
-  return complianceSha256Hex(`\x01${left}${right}`);
+  const buf = new Uint8Array(65);
+  buf[0] = 0x01;
+  buf.set(hexTo32Bytes(left), 1);
+  buf.set(hexTo32Bytes(right), 33);
+  return complianceSha256BytesHex(buf);
 }
 
 function largestPow2LessThan(n: number): number {
@@ -92,7 +117,9 @@ export function generateRfc6962InclusionProof(
   const treeSize = hashes.length;
   const rootHash = computeRfc6962SubtreeHash(hashes);
   const auditPath =
-    leafIndex >= 0 && leafIndex < treeSize ? buildAuditPath(hashes, leafIndex, 0, treeSize) : [];
+    Number.isSafeInteger(leafIndex) && leafIndex >= 0 && leafIndex < treeSize
+      ? buildAuditPath(hashes, leafIndex, 0, treeSize)
+      : [];
   return {
     schema: "rfc6962-inclusion-v1",
     leafIndex,
@@ -103,27 +130,37 @@ export function generateRfc6962InclusionProof(
   };
 }
 
+function isValidInclusionShape(proof: Rfc6962InclusionProof): boolean {
+  if (!proof || typeof proof !== "object") return false;
+  if (proof.schema !== "rfc6962-inclusion-v1") return false;
+  if (!Number.isSafeInteger(proof.treeSize) || proof.treeSize <= 0) return false;
+  if (!Number.isSafeInteger(proof.leafIndex)) return false;
+  if (proof.leafIndex < 0 || proof.leafIndex >= proof.treeSize) return false;
+  if (!isHex64(proof.leafHash) || !isHex64(proof.rootHash)) return false;
+  return Array.isArray(proof.auditPath) && proof.auditPath.every(isHex64);
+}
+
 /** Verifies an RFC 6962 §2.1.1 Merkle inclusion proof offline fail-closed. */
 export function verifyRfc6962InclusionProof(proof: Rfc6962InclusionProof): boolean {
-  if (proof.treeSize <= 0 || proof.leafIndex < 0 || proof.leafIndex >= proof.treeSize) return false;
-  let fn = proof.leafIndex;
-  let sn = proof.treeSize - 1;
+  if (!isValidInclusionShape(proof)) return false;
+  let fn = BigInt(proof.leafIndex);
+  let sn = BigInt(proof.treeSize - 1);
   let r = proof.leafHash;
   for (const p of proof.auditPath) {
-    if (sn === 0) return false;
-    if ((fn & 1) === 1 || fn === sn) {
+    if (sn === 0n) return false;
+    if ((fn & 1n) === 1n || fn === sn) {
       r = rfc6962NodeHash(p, r);
-      while (fn !== 0 && (fn & 1) === 0) {
-        fn >>= 1;
-        sn >>= 1;
+      while (fn !== 0n && (fn & 1n) === 0n) {
+        fn >>= 1n;
+        sn >>= 1n;
       }
     } else {
       r = rfc6962NodeHash(r, p);
     }
-    fn >>= 1;
-    sn >>= 1;
+    fn >>= 1n;
+    sn >>= 1n;
   }
-  return sn === 0 && r === proof.rootHash;
+  return sn === 0n && r === proof.rootHash;
 }
 
 function subproof(
@@ -160,7 +197,9 @@ export function generateRfc6962ConsistencyProof(
   const oldRoot = computeRfc6962SubtreeHash(hashes, 0, oldSize);
   const newRoot = computeRfc6962SubtreeHash(hashes, 0, newSize);
   const proofHashes =
-    oldSize > 0 && oldSize < newSize ? subproof(hashes, oldSize, 0, newSize, true) : [];
+    Number.isSafeInteger(oldSize) && oldSize > 0 && oldSize < newSize
+      ? subproof(hashes, oldSize, 0, newSize, true)
+      : [];
   return {
     schema: "rfc6962-consistency-v1",
     oldSize,
@@ -171,40 +210,51 @@ export function generateRfc6962ConsistencyProof(
   };
 }
 
-function isPow2(n: number): boolean {
-  return n > 0 && (n & (n - 1)) === 0;
+function isPow2Big(n: bigint): boolean {
+  return n > 0n && (n & (n - 1n)) === 0n;
+}
+
+function isValidConsistencyShape(proof: Rfc6962ConsistencyProof): boolean {
+  if (!proof || typeof proof !== "object") return false;
+  if (proof.schema !== "rfc6962-consistency-v1") return false;
+  if (!Number.isSafeInteger(proof.oldSize) || !Number.isSafeInteger(proof.newSize)) return false;
+  if (proof.oldSize <= 0 || proof.newSize < proof.oldSize) return false;
+  if (!isHex64(proof.oldRoot) || !isHex64(proof.newRoot)) return false;
+  return Array.isArray(proof.proofHashes) && proof.proofHashes.every(isHex64);
 }
 
 /** Verifies an RFC 6962 §2.1.2 Merkle consistency proof offline fail-closed. */
 export function verifyRfc6962ConsistencyProof(proof: Rfc6962ConsistencyProof): boolean {
+  if (!isValidConsistencyShape(proof)) return false;
   const { oldSize, newSize, oldRoot, newRoot } = proof;
-  if (oldSize <= 0 || newSize < oldSize) return false;
   if (oldSize === newSize) return proof.proofHashes.length === 0 && oldRoot === newRoot;
-  const hashes = isPow2(oldSize) ? [oldRoot, ...proof.proofHashes] : [...proof.proofHashes];
+  const hashes = isPow2Big(BigInt(oldSize))
+    ? [oldRoot, ...proof.proofHashes]
+    : [...proof.proofHashes];
   if (hashes.length === 0) return false;
-  let fn = oldSize - 1;
-  let sn = newSize - 1;
-  while ((fn & 1) === 1) {
-    fn >>= 1;
-    sn >>= 1;
+  let fn = BigInt(oldSize - 1);
+  let sn = BigInt(newSize - 1);
+  while ((fn & 1n) === 1n) {
+    fn >>= 1n;
+    sn >>= 1n;
   }
   let fr = hashes[0] ?? "";
   let sr = hashes[0] ?? "";
   for (let i = 1; i < hashes.length; i++) {
     const c = hashes[i] ?? "";
-    if (sn === 0) return false;
-    if ((fn & 1) === 1 || fn === sn) {
+    if (sn === 0n) return false;
+    if ((fn & 1n) === 1n || fn === sn) {
       fr = rfc6962NodeHash(c, fr);
       sr = rfc6962NodeHash(c, sr);
-      while (fn !== 0 && (fn & 1) === 0) {
-        fn >>= 1;
-        sn >>= 1;
+      while (fn !== 0n && (fn & 1n) === 0n) {
+        fn >>= 1n;
+        sn >>= 1n;
       }
     } else {
       sr = rfc6962NodeHash(sr, c);
     }
-    fn >>= 1;
-    sn >>= 1;
+    fn >>= 1n;
+    sn >>= 1n;
   }
-  return sn === 0 && fr === oldRoot && sr === newRoot;
+  return sn === 0n && fr === oldRoot && sr === newRoot;
 }
