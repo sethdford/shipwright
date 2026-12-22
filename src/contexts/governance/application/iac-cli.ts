@@ -6,6 +6,7 @@
  * regressions sat) and Cloud FinOps right-sizing headroom & cost reduction guarantees.
  */
 import type { WorkspaceStore } from "../../../shared/kernel/ports";
+import { parseIacManifestText } from "../domain/iac-parsers";
 import {
   auditIacManifest,
   evaluateFinOpsSizing,
@@ -116,16 +117,54 @@ async function runIacAndFinOpsProofs(ws: WorkspaceStore) {
   return { safeAudit, hostileAudit, finopsGood, z3Safe, z3Hostile, z3FinopsGood, z3FinopsBad };
 }
 
-export async function runIacCommand(
-  args: readonly string[],
+function flagVal(args: readonly string[], flag: string): string | undefined {
+  const idx = args.indexOf(flag);
+  return idx >= 0 && args[idx + 1] ? args[idx + 1] : undefined;
+}
+
+function emitIacFail(io: IacCliIO, json: boolean, msg: string): number {
+  io.out(
+    json
+      ? JSON.stringify({ schema: "iac-policy-report-1", passed: false, error: msg })
+      : `iac verify [FAIL]: ${msg}`,
+  );
+  return 2;
+}
+
+async function runIacFileVerify(
+  file: string,
   ws: WorkspaceStore,
+  json: boolean,
   io: IacCliIO,
 ): Promise<number> {
-  const json = args.includes("--json");
-  if (args.includes("--help") || args.includes("-h")) {
-    io.out("Usage: shipwright iac <verify|finops|demo> [--json]");
-    return 0;
-  }
+  const raw = await ws.readText(file).catch(() => null);
+  if (!raw) return emitIacFail(io, json, `cannot read ${file}`);
+  const resources = parseIacManifestText(file, raw);
+  const audit = auditIacManifest(resources);
+  const z3 =
+    resources.length > 0
+      ? await runZ3(ws, audit.smt2)
+      : { proved: false, verdict: "ERROR" as const, detail: "No IaC resources found" };
+  const passed = resources.length > 0 && audit.safe && z3.proved;
+  if (passed) await bumpV16IacTelemetry(ws);
+  const report = {
+    schema: "iac-policy-report-1",
+    mode: "file",
+    file,
+    passed,
+    resourceCount: resources.length,
+    iacPolicyProved: z3.proved,
+    violations: audit.violations,
+  };
+  io.out(
+    json
+      ? JSON.stringify(report, null, 2)
+      : `iac verify [${passed ? "PASS" : "FAIL"}]: file=${file} resources=${resources.length} z3=${z3.verdict} violations=${audit.violations.length}`,
+  );
+  return passed ? 0 : 2;
+}
+
+async function runIacDemo(ws: WorkspaceStore, json: boolean, io: IacCliIO): Promise<number> {
   const r = await runIacAndFinOpsProofs(ws);
   const passed =
     r.safeAudit.safe &&
@@ -152,4 +191,21 @@ export async function runIacCommand(
       : `iac [${passed ? "PASS" : "FAIL"}]: policy=${r.z3Safe.verdict} hostileCaught=${report.hostileIacCaught} finops=${r.z3FinopsGood.verdict} savings=$${report.monthlySavingsUsd}/mo`,
   );
   return passed ? 0 : 2;
+}
+
+export async function runIacCommand(
+  args: readonly string[],
+  ws: WorkspaceStore,
+  io: IacCliIO,
+): Promise<number> {
+  const json = args.includes("--json");
+  if (args.includes("--help") || args.includes("-h")) {
+    io.out(
+      "Usage: shipwright iac <verify [--file main.tf|deploy.yaml|plan.json]|finops|demo> [--json]",
+    );
+    return 0;
+  }
+  const file = flagVal(args, "--file");
+  if (file) return runIacFileVerify(file, ws, json, io);
+  return runIacDemo(ws, json, io);
 }

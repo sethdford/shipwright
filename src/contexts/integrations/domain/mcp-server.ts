@@ -27,7 +27,7 @@ export type McpToolGuard = (
 export const SHIPWRIGHT_MCP_PROTOCOL_VERSION = "2025-03-26";
 export const SHIPWRIGHT_MCP_SERVER_INFO = {
   name: "shipwright-mcp",
-  version: "16.0.0",
+  version: "16.1.0",
 } as const;
 
 function okRpc(id: string | number | null, result: unknown): McpJsonRpcResponse {

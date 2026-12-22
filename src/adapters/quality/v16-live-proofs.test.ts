@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test";
-import { readFileSync } from "node:fs";
+import { readFileSync, writeFileSync } from "node:fs";
 import { join, resolve } from "node:path";
 import { createTestEnv } from "../../testing/test-env";
 import { BunProcessRunner } from "../process/bun-process-runner";
@@ -28,7 +28,270 @@ async function runCliJson(
   return { exitCode: res.exitCode, data };
 }
 
-describe("v16.0 Universal Control Plane — non-mocked live E2E proofs (all 6 Enterprise Packs)", () => {
+async function verifyOpsAndDataRealFiles(
+  runner: BunProcessRunner,
+  env: ReturnType<typeof createTestEnv>,
+): Promise<void> {
+  const opsSafe = await runCliJson(runner, env.home, env.stateDir, [
+    "ops",
+    "verify",
+    "--target",
+    "checkout-api",
+    "--namespace",
+    "production",
+    "--replicas",
+    "4",
+    "--json",
+  ]);
+  expect(opsSafe.exitCode).toBe(0);
+  expect(opsSafe.data.passed).toBe(true);
+
+  const opsBad = await runCliJson(runner, env.home, env.stateDir, [
+    "ops",
+    "verify",
+    "--target",
+    "kube-apiserver",
+    "--namespace",
+    "kube-system",
+    "--replicas",
+    "4",
+    "--json",
+  ]);
+  expect(opsBad.exitCode).toBe(2);
+  expect(opsBad.data.passed).toBe(false);
+
+  const baseCols = [
+    { name: "order_id", type: "int", nullable: false, classification: "INTERNAL" },
+    { name: "email", type: "text", nullable: false, classification: "PII" },
+  ];
+  const nextCols = [
+    { name: "order_id", type: "bigint", nullable: false, classification: "INTERNAL" },
+    { name: "email", type: "text", nullable: false, classification: "PII" },
+  ];
+  const edge = {
+    sourceTable: "raw",
+    sourceColumn: "email",
+    sourceClass: "PII",
+    sinkTable: "pub",
+    sinkMaxClass: "PUBLIC",
+  };
+  const safeDataPath = join(env.root, "safe-pipeline.json");
+  const leakyDataPath = join(env.root, "leaky-pipeline.json");
+  writeFileSync(
+    safeDataPath,
+    JSON.stringify({
+      baselineSchema: baseCols,
+      nextSchema: nextCols,
+      lineage: [{ ...edge, declassifier: "hash_sha256" }],
+      metrics: {
+        baselineRows: 1000,
+        candidateRows: 1002,
+        revenueCents: 5000,
+        creditsCents: 5000,
+        debitsCents: 5000,
+        nullCount: 0,
+        maxNullRateBps: 50,
+        maxRowDriftBps: 100,
+      },
+    }),
+  );
+  writeFileSync(
+    leakyDataPath,
+    JSON.stringify({
+      baselineSchema: baseCols,
+      nextSchema: nextCols,
+      lineage: [{ ...edge, declassifier: "none" }],
+    }),
+  );
+  const dSafe = await runCliJson(runner, env.home, env.stateDir, [
+    "data",
+    "verify",
+    "--file",
+    safeDataPath,
+    "--json",
+  ]);
+  expect(dSafe.exitCode).toBe(0);
+  expect(dSafe.data.passed).toBe(true);
+  const dLeak = await runCliJson(runner, env.home, env.stateDir, [
+    "data",
+    "verify",
+    "--file",
+    leakyDataPath,
+    "--json",
+  ]);
+  expect(dLeak.exitCode).toBe(2);
+  expect(dLeak.data.passed).toBe(false);
+}
+
+async function verifyIacAndMigrateRealFiles(
+  runner: BunProcessRunner,
+  env: ReturnType<typeof createTestEnv>,
+): Promise<void> {
+  const safeTf = join(env.root, "main.tf");
+  const badTf = join(env.root, "bad.tf");
+  const safeYaml = join(env.root, "deploy.yaml");
+  const badYaml = join(env.root, "bad.yaml");
+  writeFileSync(
+    safeTf,
+    `resource "aws_s3_bucket" "data" {\n  acl = "private"\n  kms_key_id = "kms-1"\n}\n`,
+  );
+  writeFileSync(
+    badTf,
+    `resource "aws_security_group" "db" {\n  cidr_blocks = ["0.0.0.0/0"]\n  from_port = 5432\n}\n`,
+  );
+  writeFileSync(
+    safeYaml,
+    `kind: Deployment\nmetadata:\n  name: api\nspec:\n  containers:\n    - name: api\n      securityContext:\n        privileged: false\n        runAsNonRoot: true\n        readOnlyRootFilesystem: true\n        seccompProfile:\n          type: RuntimeDefault\n`,
+  );
+  writeFileSync(
+    badYaml,
+    `kind: Deployment\nmetadata:\n  name: rootpod\nspec:\n  containers:\n    - name: rootpod\n      securityContext:\n        privileged: true\n        runAsNonRoot: false\n`,
+  );
+  expect(
+    (
+      await runCliJson(runner, env.home, env.stateDir, [
+        "iac",
+        "verify",
+        "--file",
+        safeTf,
+        "--json",
+      ])
+    ).exitCode,
+  ).toBe(0);
+  expect(
+    (await runCliJson(runner, env.home, env.stateDir, ["iac", "verify", "--file", badTf, "--json"]))
+      .exitCode,
+  ).toBe(2);
+  expect(
+    (
+      await runCliJson(runner, env.home, env.stateDir, [
+        "iac",
+        "verify",
+        "--file",
+        safeYaml,
+        "--json",
+      ])
+    ).exitCode,
+  ).toBe(0);
+  expect(
+    (
+      await runCliJson(runner, env.home, env.stateDir, [
+        "iac",
+        "verify",
+        "--file",
+        badYaml,
+        "--json",
+      ])
+    ).exitCode,
+  ).toBe(2);
+
+  const safeSql = join(env.root, "001_expand.sql");
+  const badSql = join(env.root, "002_lock.sql");
+  writeFileSync(
+    safeSql,
+    `ALTER TABLE orders ADD COLUMN note TEXT DEFAULT '';\nCREATE INDEX CONCURRENTLY idx_orders_note ON orders(note);\n-- DOWN\nDROP INDEX CONCURRENTLY idx_orders_note;\n`,
+  );
+  writeFileSync(badSql, `ALTER TABLE orders ADD COLUMN broken TEXT NOT NULL;\n`);
+  expect(
+    (
+      await runCliJson(runner, env.home, env.stateDir, [
+        "migrate",
+        "verify",
+        "--file",
+        safeSql,
+        "--phase",
+        "expand",
+        "--json",
+      ])
+    ).exitCode,
+  ).toBe(0);
+  expect(
+    (
+      await runCliJson(runner, env.home, env.stateDir, [
+        "migrate",
+        "verify",
+        "--file",
+        badSql,
+        "--phase",
+        "expand",
+        "--json",
+      ])
+    ).exitCode,
+  ).toBe(2);
+}
+
+async function verifySignedReceiptsOffline(
+  runner: BunProcessRunner,
+  env: ReturnType<typeof createTestEnv>,
+): Promise<void> {
+  const receiptPath = join(env.root, "receipt.json");
+  const scAttest = await runCliJson(runner, env.home, env.stateDir, [
+    "supply-chain",
+    "attest",
+    "--out",
+    receiptPath,
+    "--json",
+  ]);
+  expect(scAttest.exitCode).toBe(0);
+  const scVerify = await runCliJson(runner, env.home, env.stateDir, [
+    "supply-chain",
+    "verify",
+    "--receipt",
+    receiptPath,
+    "--json",
+  ]);
+  expect(scVerify.exitCode).toBe(0);
+  expect(scVerify.data.verified).toBe(true);
+  const tamperedReceipt = JSON.parse(readFileSync(receiptPath, "utf8")) as {
+    claims: { reachableCriticalOrHighCves: number };
+  };
+  tamperedReceipt.claims.reachableCriticalOrHighCves = 3;
+  writeFileSync(receiptPath, JSON.stringify(tamperedReceipt, null, 2));
+  const scTamper = await runCliJson(runner, env.home, env.stateDir, [
+    "supply-chain",
+    "verify",
+    "--receipt",
+    receiptPath,
+    "--json",
+  ]);
+  expect(scTamper.exitCode).toBe(2);
+  expect(scTamper.data.verified).toBe(false);
+
+  const bundlePath = join(env.root, "bundle.json");
+  const cmpBundle = await runCliJson(runner, env.home, env.stateDir, [
+    "comply",
+    "bundle",
+    "--out",
+    bundlePath,
+    "--json",
+  ]);
+  expect(cmpBundle.exitCode).toBe(0);
+  const cmpVerify = await runCliJson(runner, env.home, env.stateDir, [
+    "comply",
+    "verify",
+    "--bundle",
+    bundlePath,
+    "--json",
+  ]);
+  expect(cmpVerify.exitCode).toBe(0);
+  expect(cmpVerify.data.verified).toBe(true);
+  const tamperedBundle = JSON.parse(readFileSync(bundlePath, "utf8")) as {
+    claims: { financialConservationProved: boolean };
+  };
+  tamperedBundle.claims.financialConservationProved = false;
+  writeFileSync(bundlePath, JSON.stringify(tamperedBundle, null, 2));
+  const cmpTamper = await runCliJson(runner, env.home, env.stateDir, [
+    "comply",
+    "verify",
+    "--bundle",
+    bundlePath,
+    "--json",
+  ]);
+  expect(cmpTamper.exitCode).toBe(2);
+  expect(cmpTamper.data.verified).toBe(false);
+}
+
+describe("v16.0/v16.1 Universal Control Plane — non-mocked live E2E proofs (all 6 Enterprise Packs)", () => {
   test("executes ops, data, iac, supply-chain, migrate, and comply live with Z3, SQLite F10 fencing, ELF64, seccomp & WOTS", async () => {
     const testEnv = createTestEnv();
     const runner = new BunProcessRunner();
@@ -110,6 +373,18 @@ describe("v16.0 Universal Control Plane — non-mocked live E2E proofs (all 6 En
       expect(telemetry.supplyChainReleasesProved).toBe(1);
       expect(telemetry.migrationsProved).toBe(1);
       expect(telemetry.complianceBundlesSigned).toBe(1);
+    } finally {
+      testEnv.cleanup();
+    }
+  }, 60_000);
+
+  test("verifies real files (.tf, .yaml, .sql, pipeline.json, flags) and offline WOTS tamper rejection across all 6 packs", async () => {
+    const testEnv = createTestEnv();
+    const runner = new BunProcessRunner();
+    try {
+      await verifyOpsAndDataRealFiles(runner, testEnv);
+      await verifyIacAndMigrateRealFiles(runner, testEnv);
+      await verifySignedReceiptsOffline(runner, testEnv);
     } finally {
       testEnv.cleanup();
     }

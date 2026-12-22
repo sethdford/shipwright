@@ -12,7 +12,7 @@
 <p align="center">
   <a href="https://github.com/sethdford/shipwright/actions/workflows/ts-check.yml"><img src="https://github.com/sethdford/shipwright/actions/workflows/ts-check.yml/badge.svg" alt="TypeScript Check"></a>
   <a href="https://github.com/sethdford/shipwright/actions/workflows/m3-postgres-e2e.yml"><img src="https://github.com/sethdford/shipwright/actions/workflows/m3-postgres-e2e.yml/badge.svg" alt="M3 Postgres E2E"></a>
-  <img src="https://img.shields.io/badge/version-16.0.0-00d4ff?style=flat-square" alt="v16.0.0">
+  <img src="https://img.shields.io/badge/version-16.1.0-00d4ff?style=flat-square" alt="v16.1.0">
   <img src="https://img.shields.io/badge/runtime-100%25_Zero--Bash_TypeScript-00d4ff?style=flat-square" alt="100% Zero-Bash TypeScript">
   <img src="https://img.shields.io/badge/enterprise_packs-6_Verified_Domains-4ade80?style=flat-square" alt="6 Verified Enterprise Domains">
   <img src="https://img.shields.io/badge/TCB-Lean_4.37.1_%E2%86%94_4_Zero--Crate_Rust_Binaries-4ade80?style=flat-square" alt="Lean 4 <-> 4 Zero-Crate Rust Binaries">
