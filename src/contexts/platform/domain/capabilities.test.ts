@@ -4,6 +4,7 @@ import {
   CAPABILITY_CATALOG,
   isBoundedContext,
   listCapabilities,
+  renderCapabilitiesMarkdown,
   renderCapabilitiesText,
   resolveDomainVerb,
 } from "./capabilities";
@@ -49,5 +50,27 @@ describe("DDD Capability Catalog", () => {
     const text = renderCapabilitiesText(listCapabilities({ domain: "governance" }));
     expect(text).toContain("[governance]");
     expect(text).toContain("mcp:shipwright_guard_synthesize");
+  });
+
+  test("renders Markdown table with expected header, row count, MCP tool column, and empty state", () => {
+    const entries = listCapabilities({ domain: "governance" });
+    const md = renderCapabilitiesMarkdown(entries);
+    const lines = md.split("\n");
+    expect(lines[0]).toBe("| Domain | Verb | CLI Command | MCP Tool | Side Effects | Summary |");
+    expect(lines[1]).toBe("| --- | --- | --- | --- | --- | --- |");
+    expect(lines).toHaveLength(entries.length + 2);
+    expect(md).toContain(
+      "| governance | guard | `sw guard synthesize` | `shipwright_guard_synthesize` |",
+    );
+    expect(md).toContain("| governance | immune | `sw immune` | — | local-write |");
+
+    const fullMd = renderCapabilitiesMarkdown(CAPABILITY_CATALOG);
+    expect(fullMd.split("\n")).toHaveLength(CAPABILITY_CATALOG.length + 2);
+
+    const emptyMd = renderCapabilitiesMarkdown([]);
+    expect(emptyMd.split("\n")).toEqual([
+      "| Domain | Verb | CLI Command | MCP Tool | Side Effects | Summary |",
+      "| --- | --- | --- | --- | --- | --- |",
+    ]);
   });
 });
