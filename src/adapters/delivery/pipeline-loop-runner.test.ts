@@ -41,8 +41,10 @@ describe("SubprocessPipelineLoopRunner", () => {
       maxIterations: 3,
       model: "sonnet",
       local: true,
+      lockedTests: ["a.test.ts", "b.test.ts"],
     });
     expect(seenEnv?.GITHUB_TOKEN).toBeUndefined();
+    expect(seenEnv?.SW_TG_LOCKED_TESTS).toBe("a.test.ts\nb.test.ts");
     expect(seenArgv).not.toContain("fix bug in the parser");
     const goalFile = seenArgv[seenArgv.indexOf("--goal-file") + 1] ?? "";
     expect(readFileSync(goalFile, "utf8")).toContain("fix bug in the parser");

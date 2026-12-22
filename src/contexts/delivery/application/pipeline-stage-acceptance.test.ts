@@ -1,0 +1,135 @@
+import { describe, expect, test } from "bun:test";
+import { fakeAcceptance } from "../../../testing/fake-acceptance";
+import { parseAcceptanceMode, resolveAcceptance } from "../domain/acceptance-mode";
+import { parsePipelineArgs } from "../domain/pipeline-args";
+import { parseTemplateJson } from "../domain/pipeline-template";
+import type { PipelineStartOptions, PipelineState } from "../domain/pipeline-types";
+import { prepareAcceptance, runAcceptanceGate, withUsage } from "./pipeline-stage-acceptance";
+import type { StageContext } from "./pipeline-stage-intake";
+
+const STATE = { goal: "Add slugify", issueBody: "Dashes", issueNumber: "7" } as PipelineState;
+const LOCKED = {
+  status: "locked" as const,
+  brief: "ACCEPTANCE TESTS",
+  tests: ["t.test.ts"],
+  costUsd: 0.2,
+};
+
+function ctxWith(
+  acceptance: ReturnType<typeof fakeAcceptance>,
+  acceptanceMode?: PipelineStartOptions["acceptanceMode"],
+) {
+  const lines: string[] = [];
+  const ctx = {
+    repoRoot: "/repo",
+    opts: { model: "opus", acceptanceMode },
+    ports: { acceptance },
+    emit: (l: string) => lines.push(l),
+  } as unknown as StageContext;
+  return { ctx, lines };
+}
+
+function startOptions(
+  args: readonly string[],
+  env: Record<string, string> = {},
+): PipelineStartOptions {
+  const r = parsePipelineArgs(["start", "--goal", "x", ...args], env);
+  if (!r.ok || r.value.kind !== "start") throw new Error("not a start command");
+  return r.value.options;
+}
+
+function template(extra: object) {
+  const r = parseTemplateJson(JSON.stringify({ name: "t", stages: [], ...extra }));
+  if (!r.ok) throw new Error(r.error);
+  return r.value;
+}
+
+describe("acceptance mode", () => {
+  test("is enforce by default; flag beats env, env beats the template", () => {
+    const warn = template({ acceptance: { mode: "warn", command: ["bun", "test", "{file}"] } });
+    const mode = (o: PipelineStartOptions, t = warn) => resolveAcceptance(o, t).acceptanceMode;
+    expect(mode(startOptions([]), template({}))).toBe("enforce");
+    expect(mode(startOptions([]))).toBe("warn");
+    expect(mode(startOptions([], { SW_ACCEPTANCE: "off" }))).toBe("off");
+    expect(mode(startOptions(["--acceptance", "enforce"], { SW_ACCEPTANCE: "off" }))).toBe(
+      "enforce",
+    );
+    expect(mode(startOptions(["--tdd"]))).toBe("enforce");
+    expect(resolveAcceptance(startOptions([]), warn).acceptanceCommand).toEqual([
+      "bun",
+      "test",
+      "{file}",
+    ]);
+  });
+
+  test("accepts the documented aliases and fails safe on a typo", () => {
+    expect(["0", "false", "off"].map(parseAcceptanceMode)).toEqual(["off", "off", "off"]);
+    expect(parseAcceptanceMode("advisory")).toBe("warn");
+    expect(parseAcceptanceMode("enfroce")).toBe("enforce");
+    expect(parseAcceptanceMode("")).toBeUndefined();
+  });
+});
+
+describe("prepareAcceptance", () => {
+  test("hands the builder the locked tests and counts the writer's cost", async () => {
+    const acc = fakeAcceptance({ prepared: LOCKED });
+    const r = await prepareAcceptance(STATE, ctxWith(acc).ctx, "bun test");
+    expect(acc.prepares[0]).toMatchObject({ mode: "enforce", issueNumber: "7", goal: STATE.goal });
+    expect(r.ok && r.value.tests).toEqual(["t.test.ts"]);
+    expect(r.ok && withUsage({ costUsd: 1 }, r.value.usage).costUsd).toBeCloseTo(1.2);
+  });
+
+  test("enforce stops the run when nothing was proven red, or when it could not run", async () => {
+    for (const prepared of [
+      { status: "failed" as const, detail: "already passes" },
+      { kind: "failed" as const, message: "already passes" },
+    ]) {
+      const r = await prepareAcceptance(
+        STATE,
+        ctxWith(fakeAcceptance({ prepared })).ctx,
+        "bun test",
+      );
+      expect(!r.ok && r.error.message).toContain("already passes");
+      const { ctx, lines } = ctxWith(fakeAcceptance({ prepared }), "warn");
+      const warned = await prepareAcceptance(STATE, ctx, "bun test");
+      expect(warned.ok && warned.value.tests).toEqual([]);
+      expect(lines.join("\n")).toContain("already passes");
+    }
+  });
+
+  test("off, and a project with no test command, never call the writer", async () => {
+    const acc = fakeAcceptance({ prepared: LOCKED });
+    expect((await prepareAcceptance(STATE, ctxWith(acc, "off").ctx, "bun test")).ok).toBe(true);
+    const { ctx, lines } = ctxWith(acc);
+    expect((await prepareAcceptance(STATE, ctx, " ")).ok).toBe(true);
+    expect(lines.join("\n")).toContain("no test command");
+    expect(acc.prepares).toHaveLength(0);
+  });
+});
+
+describe("runAcceptanceGate", () => {
+  test("a failure or a gate that cannot run blocks in enforce and only reports in warn", async () => {
+    for (const gate of [
+      { status: "failed" as const, detail: "AC-1 red" },
+      { kind: "failed" as const, message: "AC-1 red" },
+    ]) {
+      const blocked = await runAcceptanceGate(
+        STATE,
+        ctxWith(fakeAcceptance({ gates: [gate] })).ctx,
+      );
+      expect(!blocked.ok && blocked.error.message).toContain("AC-1 red");
+      const { ctx, lines } = ctxWith(fakeAcceptance({ gates: [gate] }), "warn");
+      expect((await runAcceptanceGate(STATE, ctx)).ok).toBe(true);
+      expect(lines.join("\n")).toContain("AC-1 red");
+    }
+  });
+
+  test("says when there was nothing to run, and off runs nothing", async () => {
+    const { ctx, lines } = ctxWith(fakeAcceptance());
+    expect((await runAcceptanceGate(STATE, ctx)).ok).toBe(true);
+    expect(lines.join("\n")).toContain("No locked acceptance tests");
+    const acc = fakeAcceptance({ gates: [{ status: "failed" }] });
+    expect((await runAcceptanceGate(STATE, ctxWith(acc, "off").ctx)).ok).toBe(true);
+    expect(acc.gateCalls).toHaveLength(0);
+  });
+});

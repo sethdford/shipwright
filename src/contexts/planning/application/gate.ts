@@ -88,7 +88,7 @@ async function committedHelpers(
   const helpers: LockedHelper[] = [];
   const problems: string[] = [];
   for (const path of candidates) {
-    if (!(await ports.ws.exists(path))) continue;
+    if (!(await ports.ws.isFile(path))) continue;
     const committed = await ports.ws.blobAt(commit, path);
     const current = await ports.ws.worktreeBlob(path);
     if (!committed.ok) problems.push(`${path}: ${committed.error.message}`);

@@ -11,6 +11,9 @@ describe("deriveTemplate", () => {
   test.each([
     ["bun test", ["bun", "test", "{file}"]],
     ["bun test ./src ./tools", ["bun", "test", "{file}"]],
+    ["bun test src", ["bun", "test", "{file}"]],
+    ["pytest -q tests", ["pytest", "-q", "tests", "{file}"]],
+    ["pytest tests", ["pytest", "{file}"]],
     ["bun test --timeout 5000 ./src", ["bun", "test", "--timeout", "5000", "{file}"]],
     ["npx vitest run", ["npx", "vitest", "run", "{file}"]],
     ["pytest -q", ["pytest", "-q", "{file}"]],

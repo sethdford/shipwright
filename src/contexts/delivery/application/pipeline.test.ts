@@ -2,6 +2,7 @@ import { describe, expect, test } from "bun:test";
 import type { Durability } from "../../../shared/kernel/durability";
 import type { AgentRunner } from "../../../shared/kernel/ports";
 import { err, ok } from "../../../shared/kernel/result";
+import { fakeAcceptance } from "../../../testing/fake-acceptance";
 import { createInMemoryDurability } from "../../../testing/in-memory-durability";
 import { parsePipelineArgs } from "../domain/pipeline-args";
 import type { PipelineTemplate } from "../domain/pipeline-types";
@@ -132,6 +133,7 @@ function makePipelinePorts(
       find: async () => ok({ path: `/templates/${tpl.name}.json`, template: tpl }),
       list: async () => ok([tpl]),
     },
+    acceptance: fakeAcceptance(),
     loopRunner: { runBuildLoop: async () => ok({ output: "LOOP_COMPLETE" }) },
     costs: {
       record: async (entry) => {

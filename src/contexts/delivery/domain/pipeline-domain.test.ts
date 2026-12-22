@@ -7,7 +7,6 @@ import {
   decide,
   extractChecklistFromPlan,
   extractDodFromPlan,
-  parseTemplateJson,
   shouldSkipStage,
   slugifyBranch,
   TEMPLATE_VERSION,
@@ -18,6 +17,7 @@ import {
   renderDryRun,
   renderPipelineStateMarkdown,
 } from "./pipeline-render";
+import { parseTemplateJson } from "./pipeline-template";
 import type { PipelineState, PipelineTemplate } from "./pipeline-types";
 
 const TEMPLATE: PipelineTemplate = {

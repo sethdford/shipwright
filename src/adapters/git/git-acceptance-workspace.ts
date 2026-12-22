@@ -62,6 +62,13 @@ export class GitAcceptanceWorkspace implements AcceptanceWorkspace {
     return abs.ok && existsSync(abs.value);
   }
 
+  async isFile(path: string): Promise<boolean> {
+    const abs = this.inside(path);
+    if (!abs.ok) return false;
+    const st = await stat(abs.value).catch(() => null);
+    return st?.isFile() === true;
+  }
+
   async headCommit(): Promise<Result<string, AdapterError>> {
     const r = await this.git(["rev-parse", "--verify", "HEAD^{commit}"]);
     return r.ok ? ok(r.value.trim()) : r;

@@ -44,6 +44,7 @@ async function runSingleTestCmd(
   repoRoot: string,
   cmd: string,
   baseSha: string,
+  lockedTests: readonly string[],
 ): Promise<{
   readonly outcome: TestGateDiffVerdict;
   readonly output: string;
@@ -56,7 +57,8 @@ async function runSingleTestCmd(
   const hasBase = Boolean(baseSha);
   const baseOutput =
     hasBase && ports.git.runBaseTests ? await ports.git.runBaseTests(repoRoot, baseSha, cmd) : null;
-  return { cmd, output, outcome: evaluateTestGateDiff(false, output, baseOutput, hasBase) };
+  const outcome = evaluateTestGateDiff(false, output, baseOutput, hasBase, lockedTests);
+  return { cmd, output, outcome };
 }
 
 function formatGateLine(verdict: TestGateDiffVerdict, output: string): string {
@@ -86,7 +88,7 @@ export async function runLoopTestGate(
   let allPassed = true;
   let lastVerdict: TestGateDiffVerdict = PASS_VERDICT;
   for (const cmd of cmds) {
-    const r = await runSingleTestCmd(ports, repoRoot, cmd, state.loopStartCommit);
+    const r = await runSingleTestCmd(ports, repoRoot, cmd, state.loopStartCommit, opts.lockedTests);
     lastVerdict = r.outcome;
     if (!r.outcome.passed) allPassed = false;
     outputs.push(formatGateLine(r.outcome, r.output));
