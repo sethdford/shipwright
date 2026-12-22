@@ -9,27 +9,15 @@
  *   - Postcondition strengthening: head_resp_range(y) => base_resp_range(y)
  */
 
-export interface ContractField {
-  readonly name: string;
-  readonly type: string;
-  readonly required: boolean;
-  readonly wireTag?: number;
-  readonly enumValues?: readonly string[];
-  readonly min?: number;
-  readonly max?: number;
-}
+import {
+  type ContractField,
+  type ContractOperation,
+  parseJsonContract,
+  parseProtoContract,
+  type ServiceContract,
+} from "./contract-parser";
 
-export interface ContractOperation {
-  readonly name: string;
-  readonly requestFields: readonly ContractField[];
-  readonly responseFields: readonly ContractField[];
-}
-
-export interface ServiceContract {
-  readonly name: string;
-  readonly format: "openapi" | "json-schema" | "proto" | "ir";
-  readonly operations: readonly ContractOperation[];
-}
+export type { ContractField, ContractOperation, ServiceContract };
 
 export interface ContractAuditResult {
   readonly structurallyCompatible: boolean;
@@ -38,79 +26,81 @@ export interface ContractAuditResult {
   readonly checkedOperations: number;
 }
 
-function parseProtoMessages(name: string, raw: string): ServiceContract {
-  const ops: ContractOperation[] = [];
-  const msgRe = /message\s+([A-Za-z0-9_]+)\s*\{([\s\S]*?)\}/g;
-  for (const m of raw.matchAll(msgRe)) {
-    const msgName = m[1] ?? "Message";
-    const body = m[2] ?? "";
-    const fields: ContractField[] = [];
-    const fieldRe =
-      /^\s*(?:(optional|repeated|required)\s+)?([a-zA-Z0-9_.]+)\s+([a-zA-Z0-9_]+)\s*=\s*(\d+)\s*;/gm;
-    for (const fm of body.matchAll(fieldRe)) {
-      fields.push({
-        name: fm[3] ?? "",
-        type: fm[2] ?? "string",
-        required: fm[1] === "required",
-        wireTag: Number(fm[4] ?? 0),
-      });
-    }
-    ops.push({ name: msgName, requestFields: fields, responseFields: fields });
-  }
-  return { name, format: "proto", operations: ops };
-}
+const SCALE = 10_000;
 
-function parseSchemaProps(schema: Record<string, unknown> | undefined): readonly ContractField[] {
-  if (!schema || typeof schema !== "object") return [];
-  const reqSet = new Set(Array.isArray(schema.required) ? (schema.required as string[]) : []);
-  const props = (schema.properties ?? {}) as Record<string, Record<string, unknown>>;
-  return Object.entries(props).map(([name, def]) => ({
-    name,
-    type: typeof def.type === "string" ? def.type : "any",
-    required: reqSet.has(name),
-    enumValues: Array.isArray(def.enum) ? (def.enum as string[]).map(String) : undefined,
-    min: typeof def.minimum === "number" ? Math.trunc(def.minimum) : undefined,
-    max: typeof def.maximum === "number" ? Math.trunc(def.maximum) : undefined,
-  }));
-}
-
-function parseJsonContract(filePath: string, raw: string): ServiceContract {
-  const doc = JSON.parse(raw) as Record<string, unknown>;
-  if (Array.isArray(doc.operations)) return doc as unknown as ServiceContract;
-  if (doc.paths && typeof doc.paths === "object") {
-    const ops: ContractOperation[] = [];
-    for (const [pathKey, methods] of Object.entries(
-      doc.paths as Record<string, Record<string, unknown>>,
-    )) {
-      for (const [method, spec] of Object.entries(methods ?? {})) {
-        const op = spec as {
-          requestSchema?: Record<string, unknown>;
-          responseSchema?: Record<string, unknown>;
-        };
-        ops.push({
-          name: `${method.toUpperCase()} ${pathKey}`,
-          requestFields: parseSchemaProps(op.requestSchema),
-          responseFields: parseSchemaProps(op.responseSchema),
-        });
-      }
-    }
-    return { name: filePath, format: "openapi", operations: ops };
-  }
-  const fields = parseSchemaProps(doc);
-  return {
-    name: filePath,
-    format: "json-schema",
-    operations: [{ name: "root", requestFields: fields, responseFields: fields }],
-  };
-}
-
-/** Parses OpenAPI JSON, JSON Schema, Protobuf (.proto), or ServiceContract IR. */
+/** Parses OpenAPI JSON, JSON Schema, Protobuf (.proto), or ServiceContract IR (fail-closed on empty). */
 export function parseServiceContractText(filePath: string, raw: string): ServiceContract | null {
   try {
-    if (filePath.toLowerCase().endsWith(".proto")) return parseProtoMessages(filePath, raw);
+    if (filePath.toLowerCase().endsWith(".proto")) return parseProtoContract(filePath, raw);
     return parseJsonContract(filePath, raw);
   } catch {
     return null;
+  }
+}
+
+function smtInt(n: number): string {
+  const scaled = Math.round(n * SCALE);
+  return scaled < 0 ? `(- ${Math.abs(scaled)})` : String(scaled);
+}
+
+function sanitizeSym(prefix: string, opName: string, fieldName: string, idx: number): string {
+  const opClean = opName.replace(/[^a-zA-Z0-9_]/g, "_").slice(0, 32);
+  const fClean = fieldName.replace(/[^a-zA-Z0-9_]/g, "_").slice(0, 32);
+  return `${prefix}_${opClean}_${fClean}_${idx}`;
+}
+
+function checkBoundsValidity(label: string, f: ContractField, violations: string[]): boolean {
+  if (f.min !== undefined && !Number.isFinite(f.min)) {
+    violations.push(`${label}: non-finite min bound.`);
+    return false;
+  }
+  if (f.max !== undefined && !Number.isFinite(f.max)) {
+    violations.push(`${label}: non-finite max bound.`);
+    return false;
+  }
+  if (f.min !== undefined && f.max !== undefined && f.min > f.max) {
+    violations.push(`${label}: inverted range min (${f.min}) > max (${f.max}).`);
+    return false;
+  }
+  return true;
+}
+
+function rangeExpr(sym: string, min: number | undefined, max: number | undefined): string {
+  const parts: string[] = [];
+  if (min !== undefined) parts.push(`(>= ${sym} ${smtInt(min)})`);
+  if (max !== undefined) parts.push(`(<= ${sym} ${smtInt(max)})`);
+  if (parts.length === 0) return "true";
+  return parts.length === 1 ? (parts[0] ?? "true") : `(and ${parts.join(" ")})`;
+}
+
+function checkEnums(
+  opName: string,
+  dir: "request" | "response",
+  bf: ContractField,
+  hf: ContractField,
+  violations: string[],
+): void {
+  if (dir === "request") {
+    if (bf.enumValues && hf.enumValues) {
+      const hSet = new Set(hf.enumValues);
+      for (const val of bf.enumValues) {
+        if (!hSet.has(val))
+          violations.push(`${opName} request.${bf.name}: enum value '${val}' removed.`);
+      }
+    } else if (!bf.enumValues && hf.enumValues) {
+      violations.push(`${opName} request.${bf.name}: tightened unbounded domain to enum.`);
+    }
+    return;
+  }
+  if (bf.enumValues && hf.enumValues) {
+    const bSet = new Set(bf.enumValues);
+    for (const val of hf.enumValues) {
+      if (!bSet.has(val)) {
+        violations.push(`${opName} response.${bf.name}: new enum value '${val}' breaks callers.`);
+      }
+    }
+  } else if (bf.enumValues && !hf.enumValues) {
+    violations.push(`${opName} response.${bf.name}: widened enum response to unbounded domain.`);
   }
 }
 
@@ -124,25 +114,50 @@ function checkFieldPair(
   if (bf.type !== hf.type) {
     violations.push(`${opName} ${dir}.${bf.name}: type changed ${bf.type} -> ${hf.type}.`);
   }
+  if (Boolean(bf.repeated) !== Boolean(hf.repeated)) {
+    violations.push(`${opName} ${dir}.${bf.name}: repeated cardinality changed (wire break).`);
+  }
   if (bf.wireTag !== undefined && hf.wireTag !== bf.wireTag) {
     violations.push(
       `${opName} ${dir}.${bf.name}: wire tag changed ${bf.wireTag} -> ${hf.wireTag}.`,
     );
   }
-  if (bf.enumValues && hf.enumValues) {
-    const hSet = new Set(hf.enumValues);
-    for (const val of bf.enumValues) {
-      if (!hSet.has(val))
-        violations.push(`${opName} ${dir}.${bf.name}: enum value '${val}' removed.`);
-    }
-  }
+  checkEnums(opName, dir, bf, hf, violations);
+}
+
+interface SmtCollector {
+  readonly decls: string[];
+  readonly badPreds: string[];
+  counter: number;
+}
+
+function emitRangeObligation(
+  dir: "request" | "response",
+  opName: string,
+  bf: ContractField,
+  hf: ContractField,
+  violations: string[],
+  smt: SmtCollector,
+): void {
+  const hasAny =
+    bf.min !== undefined || bf.max !== undefined || hf.min !== undefined || hf.max !== undefined;
+  if (!hasAny) return;
+  const okBase = checkBoundsValidity(`${opName} base.${dir}.${bf.name}`, bf, violations);
+  const okHead = checkBoundsValidity(`${opName} head.${dir}.${hf.name}`, hf, violations);
+  if (!okBase || !okHead) return;
+  const sym = sanitizeSym(dir === "request" ? "req" : "resp", opName, bf.name, smt.counter++);
+  smt.decls.push(`(declare-const ${sym} Int)`);
+  const baseR = rangeExpr(sym, bf.min, bf.max);
+  const headR = rangeExpr(sym, hf.min, hf.max);
+  const bad = dir === "request" ? `(and ${baseR} (not ${headR}))` : `(and ${headR} (not ${baseR}))`;
+  smt.badPreds.push(bad);
 }
 
 function checkRequestFields(
   baseOp: ContractOperation,
   headOp: ContractOperation,
   violations: string[],
-  smtNegations: string[],
+  smt: SmtCollector,
 ): void {
   const headReq = new Map(headOp.requestFields.map((f) => [f.name, f]));
   const baseReq = new Map(baseOp.requestFields.map((f) => [f.name, f]));
@@ -162,17 +177,7 @@ function checkRequestFields(
       continue;
     }
     checkFieldPair(baseOp.name, "request", bf, hf, violations);
-    if (
-      bf.min !== undefined &&
-      bf.max !== undefined &&
-      hf.min !== undefined &&
-      hf.max !== undefined
-    ) {
-      const sym = `req_${baseOp.name.replace(/[^a-zA-Z0-9]/g, "_")}_${bf.name}`;
-      smtNegations.push(
-        `(declare-const ${sym} Int)\n(assert (and (>= ${sym} ${bf.min}) (<= ${sym} ${bf.max}) (not (and (>= ${sym} ${hf.min}) (<= ${sym} ${hf.max})))))`,
-      );
-    }
+    emitRangeObligation("request", baseOp.name, bf, hf, violations, smt);
   }
 }
 
@@ -180,7 +185,7 @@ function checkResponseFields(
   baseOp: ContractOperation,
   headOp: ContractOperation,
   violations: string[],
-  smtNegations: string[],
+  smt: SmtCollector,
 ): void {
   const headResp = new Map(headOp.responseFields.map((f) => [f.name, f]));
   for (const bf of baseOp.responseFields) {
@@ -193,54 +198,46 @@ function checkResponseFields(
       violations.push(`${baseOp.name}: required response field '${bf.name}' became optional.`);
     }
     checkFieldPair(baseOp.name, "response", bf, hf, violations);
-    if (
-      bf.min !== undefined &&
-      bf.max !== undefined &&
-      hf.min !== undefined &&
-      hf.max !== undefined
-    ) {
-      const sym = `resp_${baseOp.name.replace(/[^a-zA-Z0-9]/g, "_")}_${bf.name}`;
-      smtNegations.push(
-        `(declare-const ${sym} Int)\n(assert (and (>= ${sym} ${hf.min}) (<= ${sym} ${hf.max}) (not (and (>= ${sym} ${bf.min}) (<= ${sym} ${bf.max})))))`,
-      );
-    }
+    emitRangeObligation("response", baseOp.name, bf, hf, violations, smt);
   }
 }
 
-function checkOperationFields(
-  baseOp: ContractOperation,
-  headOp: ContractOperation,
-  violations: string[],
-  smtNegations: string[],
-): void {
-  checkRequestFields(baseOp, headOp, violations, smtNegations);
-  checkResponseFields(baseOp, headOp, violations, smtNegations);
-}
-
-/** Audits structural & Liskov behavioral compatibility and compiles Z3 QF_LIA SMT-LIB2. */
+/** Audits structural & Liskov behavioral compatibility and compiles disjoined Z3 QF_LIA SMT-LIB2. */
 export function auditContractEvolution(
   base: ServiceContract,
   head: ServiceContract,
 ): ContractAuditResult {
   const violations: string[] = [];
-  const smtChecks: string[] = [];
-  const headOps = new Map(head.operations.map((o) => [o.name, o]));
-  for (const baseOp of base.operations) {
+  const smt: SmtCollector = { decls: [], badPreds: [], counter: 0 };
+  if (!Array.isArray(base.operations) || base.operations.length === 0) {
+    violations.push("Base contract declares zero operations.");
+  }
+  if (!Array.isArray(head.operations) || head.operations.length === 0) {
+    violations.push("Head contract declares zero operations.");
+  }
+  const headOps = new Map((head.operations ?? []).map((o) => [o.name, o]));
+  for (const baseOp of base.operations ?? []) {
     const headOp = headOps.get(baseOp.name);
     if (!headOp) {
       violations.push(`Operation '${baseOp.name}' was removed.`);
       continue;
     }
-    checkOperationFields(baseOp, headOp, violations, smtChecks);
+    checkRequestFields(baseOp, headOp, violations, smt);
+    checkResponseFields(baseOp, headOp, violations, smt);
   }
-  const smt2 =
-    smtChecks.length > 0
-      ? ["(set-logic QF_LIA)", ...smtChecks, "(check-sat)", ""].join("\n")
-      : "(set-logic QF_LIA)\n(assert false)\n(check-sat)\n";
+  const disj =
+    smt.badPreds.length === 0
+      ? "false"
+      : smt.badPreds.length === 1
+        ? smt.badPreds[0]
+        : `(or ${smt.badPreds.join(" ")})`;
+  const smt2 = ["(set-logic QF_LIA)", ...smt.decls, `(assert ${disj})`, "(check-sat)", ""].join(
+    "\n",
+  );
   return {
     structurallyCompatible: violations.length === 0,
     violations,
     smt2,
-    checkedOperations: base.operations.length,
+    checkedOperations: base.operations?.length ?? 0,
   };
 }
