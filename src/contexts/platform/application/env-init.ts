@@ -71,8 +71,10 @@ async function collect(
   return { recipe: parsed.recipe, files };
 }
 
-const describe = (f: SetupFailure) =>
-  `command ${JSON.stringify(f.command)} ${f.timedOut ? "timed out" : `exited ${f.exitCode}`}. Last output:\n${f.tail}`;
+const describe = (f: SetupFailure) => {
+  const outcome = f.timedOut ? "timed out" : `exited ${f.exitCode}`;
+  return `command ${JSON.stringify(f.command)} ${outcome}. Last output:\n${f.tail}`;
+};
 
 const fail = (result: InitAttempt["result"], detail: string, feedback: string): Proof => ({
   ok: false,

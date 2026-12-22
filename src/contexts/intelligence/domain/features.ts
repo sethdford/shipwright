@@ -106,7 +106,7 @@ const RISKY_PATH =
 const PATH_TOKEN =
   /(?:^|[\s`'"(])((?:[\w.-]+\/)+[\w.-]+\.[a-z0-9]{1,6})(?=$|[\s`'"),:;]|\.(?:\s|$))/gim;
 const TRACE_LINE =
-  /^\s*(at \S+ \(|File "[^"]+", line \d+|Traceback \(most recent call last\)|panic: )/m;
+  /^[ \t]*(at \S+ \(|File "[^"]+", line \d+|Traceback \(most recent call last\)|panic: )/m;
 
 function kindOf(issue: IssueText): IssueKind {
   for (const label of issue.labels.map((l) => l.toLowerCase().trim())) {
@@ -144,7 +144,7 @@ export function extractFeatures(issue: IssueText): IssueFeatures {
     kind: kindOf(issue),
     words: text.split(/\s+/).filter((w) => w.length > 0).length,
     paths: paths.length,
-    criteria: (issue.body.match(/^\s*[-*] \[[ xX]\]/gm) ?? []).length,
+    criteria: (issue.body.match(/^[ \t]*[-*] \[[ xX]\]/gm) ?? []).length,
     stackTrace: TRACE_LINE.test(issue.body),
     ...(size === undefined ? {} : { sizeLabel: size }),
     easySignals: signalsIn(text, EASY_SIGNALS),

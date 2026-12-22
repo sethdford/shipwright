@@ -42,13 +42,14 @@ export interface GuardProofVerdict {
 }
 
 function safeIdent(raw: string): string {
-  return raw.replace(/[^a-zA-Z0-9_]/g, "_").replace(/^(\d)/, "_$1");
+  return raw.replace(/\W/g, "_").replace(/^(\d)/, "_$1");
 }
 
 function buildRoleSmtExpr(allowedRoleIds: readonly number[]): string {
   if (allowedRoleIds.length === 0) return "false";
   if (allowedRoleIds.length === 1) return `(= role_id ${Math.trunc(allowedRoleIds[0] ?? 0)})`;
-  return `(or ${allowedRoleIds.map((r) => `(= role_id ${Math.trunc(r)})`).join(" ")})`;
+  const roles = allowedRoleIds.map((r) => `(= role_id ${Math.trunc(r)})`).join(" ");
+  return `(or ${roles})`;
 }
 
 function buildSmtSoundnessProof(contract: LockedGuardContract): string {
@@ -128,17 +129,18 @@ export function evaluateLockedContractRuntime(
   return { allowed: true, reason: "contract_satisfied" };
 }
 
+function verdictFor(firstLine: "unsat" | "sat" | "unknown" | undefined) {
+  if (firstLine === "unsat") return "PROVED_BYPASS_FREE";
+  if (firstLine === "sat") return "COUNTEREXAMPLE_FOUND";
+  return "INCOMPLETE";
+}
+
 /** Parses live `z3 -in` output for the synthesized guard soundness query. */
 export function parseGuardProofResult(contractId: string, z3Stdout: string): GuardProofVerdict {
   const firstLine = z3Stdout
     .split(/\r?\n/)
     .map((l) => l.trim())
     .find((l) => l === "unsat" || l === "sat" || l === "unknown");
-  const verdict =
-    firstLine === "unsat"
-      ? "PROVED_BYPASS_FREE"
-      : firstLine === "sat"
-        ? "COUNTEREXAMPLE_FOUND"
-        : "INCOMPLETE";
+  const verdict = verdictFor(firstLine);
   return { schema: 1, contractId, solver: "z3", verdict, rawOutput: z3Stdout.trim() };
 }

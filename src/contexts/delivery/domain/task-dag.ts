@@ -4,7 +4,10 @@
  * - acyclic topological ordering (Kahn's algorithm; fails closed on cycles),
  * - disjoint file/prefix ownership inside each parallel wave so workers never collide.
  */
+
+import { byCodeUnit } from "../../../shared/kernel/order";
 import { err, ok, type Result } from "../../../shared/kernel/result";
+import { trimEndChars } from "../../../shared/kernel/text";
 import type { AgentRoleName, TeamPlan } from "./team-planner";
 
 export interface DagTaskNode {
@@ -27,7 +30,7 @@ export interface ScheduledTaskDag {
 }
 
 function normalizePrefix(p: string): string {
-  return p.replace(/^\/+/, "").replace(/\/+$/, "");
+  return trimEndChars(p.replace(/^\/+/, ""), "/");
 }
 
 /** True if two path prefixes overlap (identical or one is a parent directory of the other). */
@@ -98,7 +101,7 @@ export function scheduleTaskDag(
       .sort((a, b) => a.id.localeCompare(b.id));
     if (ready.length === 0) {
       return err(
-        `cycle detected in task DAG involving: ${[...remaining.keys()].sort().join(", ")}`,
+        `cycle detected in task DAG involving: ${[...remaining.keys()].sort(byCodeUnit).join(", ")}`,
       );
     }
     const waveIds = partitionDisjointBatch(ready).chosen.map((n) => n.id);
@@ -120,7 +123,7 @@ function groupSubtrees(paths: readonly string[]): readonly string[] {
     const prefix = parts.length >= 2 ? `${parts[0]}/${parts[1]}` : (parts[0] as string);
     roots.add(prefix);
   }
-  return [...roots].sort();
+  return [...roots].sort(byCodeUnit);
 }
 
 function buildBuilderNodes(

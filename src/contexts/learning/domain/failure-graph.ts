@@ -1,3 +1,5 @@
+import { trimChars } from "../../../shared/kernel/text";
+
 /**
  * Temporal Code-Failure Graph (Frontier 2027 P4).
  * Links files and symbols to recurring failure classes, surviving mutants,
@@ -53,11 +55,7 @@ interface MutableNode {
 }
 
 function slugify(value: string): string {
-  return value
-    .toLowerCase()
-    .replace(/[^a-z0-9]+/g, "-")
-    .replace(/^-+|-+$/g, "")
-    .slice(0, 32);
+  return trimChars(value.toLowerCase().replace(/[^a-z0-9]+/g, "-"), "-").slice(0, 32);
 }
 
 function dominantClass(counts: Readonly<Record<string, number>>): string {

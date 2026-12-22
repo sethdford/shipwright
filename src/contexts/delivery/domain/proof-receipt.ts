@@ -115,7 +115,7 @@ const TEST_CHEAT_PATTERNS: readonly { readonly label: string; readonly re: RegEx
     label: "ignored test annotation added",
     re: /@(?:Ignore|Disabled)\b|pytest\.mark\.skip\b|t\.Skip\s*\(/,
   },
-  { label: "empty catch swallowing error in test", re: /catch\s*(?:\([^)]*\))?\s*\{\s*\}/ },
+  { label: "empty catch swallowing error in test", re: /catch\s*(?:\([^)]*\)\s*)?\{\s*\}/ },
 ];
 
 const LINT_SUPPRESSION_RE = new RegExp(
@@ -132,7 +132,7 @@ function parseDiffFiles(diffText: string): { path: string; added: string[] }[] {
   const files: { path: string; added: string[] }[] = [];
   let current: { path: string; added: string[] } | null = null;
   for (const line of diffText.split("\n")) {
-    const header = line.match(/^\+\+\+\s+b\/(.+)$/);
+    const header = /^\+\+\+\s+b\/(.+)$/.exec(line);
     if (header?.[1]) {
       current = { path: header[1], added: [] };
       files.push(current);
@@ -174,8 +174,8 @@ export function auditDiffIntegrity(diffText: string): DiffIntegrityReport {
 
 /** Parses independent evaluator review output for explicit verdict or blocking findings. */
 export function parseReviewVerdict(reviewText: string): ReviewVerdict {
-  const explicitReject = /^\s*VERDICT:\s*REQUEST_CHANGES\b/im.test(reviewText);
-  const explicitApprove = /^\s*VERDICT:\s*APPROVE\b/im.test(reviewText);
+  const explicitReject = /^[ \t]*VERDICT:\s*REQUEST_CHANGES\b/im.test(reviewText);
+  const explicitApprove = /^[ \t]*VERDICT:\s*APPROVE\b/im.test(reviewText);
   const blockingFindings = reviewText
     .split("\n")
     .filter((l) => /\[(Critical|Blocking)\]/i.test(l))
@@ -206,6 +206,11 @@ function formalProofLine(fp: ProofReceipt["formalProof"]): string {
   return `- **Formal Verification (${fp.solver}):** \`${fp.verdict.toUpperCase()}\` (${fp.proved} proved · ${fp.counterexamples} counterexamples)`;
 }
 
+function taintNote(g: ProofV6Governance) {
+  if (g.taintedClaims?.length) return ` (tainted: ${g.taintedClaims.join(",")})`;
+  return "";
+}
+
 function appendV5ProofLines(receipt: ProofReceipt, lines: string[]): void {
   lines.push(formalProofLine(receipt.formalProof));
   if (receipt.transcriptMerkle) {
@@ -227,10 +232,13 @@ function appendV5ProofLines(receipt: ProofReceipt, lines: string[]): void {
       : "";
     const dag =
       g.claimDagTrustPct !== undefined
-        ? ` · ClaimDAG trust=${g.claimDagTrustPct}%${g.taintedClaims?.length ? ` (tainted: ${g.taintedClaims.join(",")})` : ""}`
+        ? ` · ClaimDAG trust=${g.claimDagTrustPct}%${taintNote(g)}`
         : "";
+    const actionGuard = g.refineActClean
+      ? "CLEAN"
+      : `BLOCKED (${g.refineActViolations.join("; ")})`;
     lines.push(
-      `- **RefineAct Action Guard:** ${g.refineActClean ? "CLEAN" : `BLOCKED (${g.refineActViolations.join("; ")})`}${disc}`,
+      `- **RefineAct Action Guard:** ${actionGuard}${disc}`,
       `- **Dim-Factory Autonomy Tier:** \`${g.autonomyTier.toUpperCase()}\` (risk=${g.autonomyRiskScore}/100${brief}${dag})`,
     );
   }
@@ -243,11 +251,12 @@ function appendV5ProofLines(receipt: ProofReceipt, lines: string[]): void {
 
 function renderVerificationLines(input: PrBodyProofInput): string[] {
   const v = input.receipt.verification;
+  const diffAudit = v.diffAuditPassed ? "PASS" : `FAIL (${v.diffBlocking.join("; ")})`;
   const lines = [
     "## Verification & Proof Receipt",
     `- **Commit:** \`${input.receipt.commitSha || "pending"}\``,
     `- **Tests (\`${v.testCommand || "none"}\`):** ${v.testsPassed ? "PASS" : "FAIL"}`,
-    `- **Diff Integrity & Anti-Cheat Audit:** ${v.diffAuditPassed ? "PASS" : `FAIL (${v.diffBlocking.join("; ")})`}`,
+    `- **Diff Integrity & Anti-Cheat Audit:** ${diffAudit}`,
     `- **Independent Review:** ${v.reviewApproved ? "APPROVE" : "REQUEST_CHANGES"} — ${input.reviewSummary}`,
     `- **Run-the-App Proof:** \`${v.appProofStatus}\``,
   ];
@@ -274,10 +283,11 @@ export function renderPrBodyWithProof(input: PrBodyProofInput): string {
   if (input.issueNumber) lines.push(`Closes #${input.issueNumber}`, "");
   lines.push("## Summary", input.goal, "");
   if (input.teamPlan) {
+    const roles = input.teamPlan.roles.map((r) => `${r.role} (${r.model})`).join(", ");
     lines.push(
       "## Scope & Team Plan",
       `- **Tier:** \`${input.teamPlan.tier}\` · **Topology:** \`${input.teamPlan.topology}\` · **Attempts:** ${input.teamPlan.attempts}`,
-      `- **Roles:** ${input.teamPlan.roles.map((r) => `${r.role} (${r.model})`).join(", ")}`,
+      `- **Roles:** ${roles}`,
       "",
     );
   }

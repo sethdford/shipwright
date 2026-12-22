@@ -56,8 +56,8 @@ export async function materialize(
 
 export interface RunOptions {
   readonly manifestPath: string;
-  readonly configured?: RunTemplate | undefined;
-  readonly testCmd?: string | undefined;
+  readonly configured?: RunTemplate;
+  readonly testCmd?: string;
   readonly timeoutMs: number;
 }
 

@@ -2,6 +2,7 @@ import { randomBytes } from "node:crypto";
 import { lstat, mkdir, readdir, readFile, realpath, rename, rm, writeFile } from "node:fs/promises";
 import { dirname, join } from "node:path";
 import { type CacheEntry, type EnvCache, relPathProblem } from "../../contexts/platform";
+import { byCodeUnit } from "../../shared/kernel/order";
 import type { AdapterError, ProcessRunner } from "../../shared/kernel/ports";
 import { err, ok, type Result } from "../../shared/kernel/result";
 import { cowCopy, treeBytes } from "./cow-copy";
@@ -116,7 +117,7 @@ export class FsEnvCache implements EnvCache {
       return err({ kind: "failed", message: String(cause) });
     }
     const entries: CacheEntry[] = [];
-    for (const name of names.filter((n) => KEY.test(n)).sort()) {
+    for (const name of names.filter((n) => KEY.test(n)).sort(byCodeUnit)) {
       const entry = await readManifest(this.dirFor(repoId, name), repoId, name);
       if (entry !== null) entries.push(entry);
     }

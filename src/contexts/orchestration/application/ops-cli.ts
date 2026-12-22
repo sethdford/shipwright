@@ -5,10 +5,12 @@
  * -> live Z3 QF_LIA blast-radius proof (valid unsat + breach sat) -> F10-fenced SideEffects
  * execution (proving live apply, idempotent replay, and stale-fence fail-closed rejection).
  */
+
 import type { Durability, FenceToken, IdempotencyKey } from "../../../shared/kernel/durability";
 import { idempotencyKey } from "../../../shared/kernel/durability";
 import type { WorkspaceStore } from "../../../shared/kernel/ports";
 import { refuseWithoutInput } from "../../../shared/kernel/sample-data";
+import { wordFor } from "../../../shared/kernel/text";
 import { parseIncomingAlertWebhook } from "../domain/alert-webhooks";
 import {
   compileOpsBlastRadiusSmt,
@@ -58,7 +60,7 @@ async function verifyFencedSideEffects(
   readonly idempotentReplay: boolean;
   readonly staleFenceRejected: boolean;
 }> {
-  const runId = `ops-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
+  const runId = `ops-${Date.now()}-${crypto.randomUUID().slice(0, 8)}`;
   const enq = await durability.queue.enqueue({
     pool: "ops-remediation",
     runId,
@@ -171,7 +173,7 @@ async function runCustomOpsCheck(
   io.out(
     json
       ? JSON.stringify(report, null, 2)
-      : `ops verify [${passed ? "PASS" : "FAIL"}]: ${plan.action.namespace}/${plan.action.target} Z3=${safeProof.verdict} violations=${plan.policyViolations.length}`,
+      : `ops verify [${wordFor(passed, "PASS", "FAIL")}]: ${plan.action.namespace}/${plan.action.target} Z3=${safeProof.verdict} violations=${plan.policyViolations.length}`,
   );
   return passed ? 0 : 2;
 }
@@ -202,7 +204,7 @@ async function runOpsDemo(
   io.out(
     json
       ? JSON.stringify(report, null, 2)
-      : `ops [${passed ? "PASS" : "FAIL"}]: ${plan.action.kind} ${plan.action.namespace}/${plan.action.target} (Z3=${safeProof.verdict}, breachCaught=${report.breachCaught}, fenced=${fenced.staleFenceRejected})`,
+      : `ops [${wordFor(passed, "PASS", "FAIL")}]: ${plan.action.kind} ${plan.action.namespace}/${plan.action.target} (Z3=${safeProof.verdict}, breachCaught=${report.breachCaught}, fenced=${fenced.staleFenceRejected})`,
   );
   return passed ? 0 : 2;
 }

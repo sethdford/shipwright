@@ -3,6 +3,7 @@
  * Proof-Carrying Mesh (Merkle-Chained Fleet Proof Registry + Transitive Dependency
  * Verifier + Signed Proof-Carrying A2A v1.0 Handoffs).
  */
+import { byCodeUnit } from "../../../shared/kernel/order";
 import type { ReceiptSeal } from "../../../shared/kernel/receipt-seal";
 import { meshSha256Hex, signMeshWots, verifyMeshWots } from "./mesh-crypto";
 
@@ -136,7 +137,7 @@ export function verifyFederatedMesh(
     verified: violations.length === 0,
     verifiedRepos: validRepos.size,
     transitiveDependenciesChecked: visited.size,
-    blastRadiusRepos: [...visited].sort(),
+    blastRadiusRepos: [...visited].sort(byCodeUnit),
     merkleRoot: root,
     violations,
   };

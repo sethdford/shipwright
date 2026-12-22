@@ -1,4 +1,5 @@
 /** Filesystem and process adapter implementing `DoctorPort`. */
+
 import {
   accessSync,
   appendFileSync,
@@ -17,6 +18,7 @@ import {
 import { dirname, join, resolve } from "node:path";
 import type { DoctorCmdResult, DoctorPort } from "../../contexts/platform";
 import type { Durability } from "../../shared/kernel/durability";
+import { byCodeUnit } from "../../shared/kernel/order";
 import { err, ok } from "../../shared/kernel/result";
 import { agentEnv } from "../agent/agent-sdk-runner";
 import { BunProcessRunner } from "../process/bun-process-runner";
@@ -152,7 +154,7 @@ export class FsDoctorPort implements DoctorPort {
       return readdirSync(dir, { withFileTypes: true })
         .filter((d) => d.isFile() && (!suffix || d.name.endsWith(suffix)))
         .map((d) => d.name)
-        .sort();
+        .sort(byCodeUnit);
     } catch {
       return [];
     }
@@ -163,7 +165,7 @@ export class FsDoctorPort implements DoctorPort {
       return readdirSync(dir, { withFileTypes: true })
         .filter((d) => d.isDirectory())
         .map((d) => d.name)
-        .sort();
+        .sort(byCodeUnit);
     } catch {
       return [];
     }

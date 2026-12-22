@@ -1,3 +1,4 @@
+import { byCodeUnit } from "../../../shared/kernel/order";
 import type { AdapterError } from "../../../shared/kernel/ports";
 import { err, ok, type Result } from "../../../shared/kernel/result";
 import { DOC_KINDS, DOC_ROOTS, docKindOf, type GovernanceDoc, parseDoc } from "../domain/doc";
@@ -24,7 +25,7 @@ export async function loadGuidance(
   if (!listed.ok) return listed;
   const paths = [...listed.value]
     .filter((p) => docKindOf(p) !== null)
-    .sort()
+    .sort(byCodeUnit)
     .slice(0, MAX_FILES);
   const docs: GovernanceDoc[] = [];
   const lessons: Lesson[] = [];

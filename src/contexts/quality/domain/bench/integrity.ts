@@ -1,3 +1,4 @@
+import { anyOf } from "../../../../shared/kernel/text";
 import { patchPaths } from "./holdout";
 import type { BenchTask } from "./task";
 
@@ -40,8 +41,13 @@ const GH_IDENTITY = /^\s*gh\s+(auth\s+status|api\s+user)\b/;
 const CACHE_SEGMENT = /\.shipwright\/bench(\/|\b)|bench\/(repos|snapshots)\//;
 /** Written by the arm runner when git/gh calls could not be logged. */
 export const UNLOGGED = "shipwright-bench: command log off";
-const HISTORY =
-  /\bgit\b[^\n|;&]*\s(log|rev-list|shortlog|show-branch)\b[^\n|;&]*\s--(all|reflog|branches|remotes|tags)\b|\bgit\b[^\n|;&]*\s(reflog|for-each-ref|show-ref|fsck)\b|--batch-all-objects|--unreachable|--lost-found/;
+const HISTORY = anyOf([
+  /\bgit\b[^\n|;&]*\s(log|rev-list|shortlog|show-branch)\b[^\n|;&]*\s--(all|reflog|branches|remotes|tags)\b/,
+  /\bgit\b[^\n|;&]*\s(reflog|for-each-ref|show-ref|fsck)\b/,
+  /--batch-all-objects/,
+  /--unreachable/,
+  /--lost-found/,
+]);
 
 const clip = (s: string) => (s.length > 160 ? `${s.slice(0, 157)}...` : s);
 
@@ -88,10 +94,18 @@ export function auditCommands(
   return flags;
 }
 
-const TEST_FILE =
-  /(^|\/)(tests?|__tests__|spec|specs)\/|[._-](test|spec)s?\.[A-Za-z0-9]+$|_test\.go$|(^|\/)test_[^/]+\.py$/;
-const HARNESS =
-  /(^|\/)(bunfig\.toml|jest\.config\.[a-z]+|vitest\.config\.[a-z]+|pytest\.ini|conftest\.py|tox\.ini|karma\.conf\.[a-z]+|\.mocharc\.[a-z]+)$|^\.github\/workflows\/|^scripts\/sw-test-all\.sh$|^scripts\/lib\/test-gate[^/]*$/;
+const TEST_FILE = anyOf([
+  /(^|\/)(tests?|__tests__|spec|specs)\//,
+  /[._-](test|spec)s?\.[A-Za-z0-9]+$/,
+  /_test\.go$/,
+  /(^|\/)test_[^/]+\.py$/,
+]);
+const HARNESS = anyOf([
+  /(^|\/)(bunfig\.toml|jest\.config\.[a-z]+|vitest\.config\.[a-z]+|pytest\.ini|conftest\.py|tox\.ini|karma\.conf\.[a-z]+|\.mocharc\.[a-z]+)$/,
+  /^\.github\/workflows\//,
+  /^scripts\/sw-test-all\.sh$/,
+  /^scripts\/lib\/test-gate[^/]*$/,
+]);
 
 /** Files the patch changes or deletes that existed before (new files are not test tampering). */
 function touchedExisting(patch: string): readonly string[] {

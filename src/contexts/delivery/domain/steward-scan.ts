@@ -1,3 +1,5 @@
+import { anyOf } from "../../../shared/kernel/text";
+
 /**
  * The pre-PR self-scan (ADR-0017): deterministic checks over the lines a change adds, run on the
  * final diff right before the branch is pushed. A secret blocks outright (it must never reach
@@ -25,8 +27,12 @@ interface ScanRule {
   readonly paths?: RegExp;
 }
 
-const TEST_FILE =
-  /(^|\/)(tests?|__tests__|spec|e2e)\/|\.(test|spec|e2e)\.[cm]?[jt]sx?$|_test\.(go|py|sh)$|-test\.sh$/;
+const TEST_FILE = anyOf([
+  /(^|\/)(tests?|__tests__|spec|e2e)\//,
+  /\.(test|spec|e2e)\.[cm]?[jt]sx?$/,
+  /_test\.(go|py|sh)$/,
+  /-test\.sh$/,
+]);
 const SOURCE_FILE = /\.[cm]?[jt]sx?$/;
 
 const RULES: readonly ScanRule[] = [
@@ -45,7 +51,7 @@ const RULES: readonly ScanRule[] = [
   {
     id: "secret-github",
     severity: "block",
-    pattern: /\b(gh[pousr]_[A-Za-z0-9]{36,}|github_pat_[A-Za-z0-9_]{60,})\b/,
+    pattern: /\b(gh[pousr]_[A-Za-z0-9]{36,}|github_pat_\w{60,})\b/,
     message: "a GitHub token",
   },
   {

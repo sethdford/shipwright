@@ -5,6 +5,7 @@
  * (negating earlier guards so Z3 solves for concrete witness inputs that reach deep nested or
  * compound branches) and synthesizes minimal `bun:test` regression tests from Z3 models.
  */
+import { byCodeUnit } from "../../../shared/kernel/order";
 import type { CounterexampleBinding } from "./schwarz-repair";
 
 export interface ExtractedBranchGuard {
@@ -32,8 +33,7 @@ export interface SymbolicTestCase {
 }
 
 const IF_COND_RE = /\bif\s*\(([^()]+)\)/;
-const ATOM_CMP_RE =
-  /^\s*([A-Za-z_][A-Za-z0-9_]*)\s*(>=|<=|===|!==|>|<)\s*(-?\d+|[A-Za-z_][A-Za-z0-9_]*)\s*$/;
+const ATOM_CMP_RE = /^\s*([A-Za-z_]\w*)\s*(>=|<=|===|!==|>|<)\s*(-?\d+|[A-Za-z_]\w*)\s*$/;
 
 function toSmtAtom(token: string, vars: Set<string>): string {
   const t = token.trim();
@@ -61,15 +61,15 @@ function compileBooleanCondition(
   if (raw.includes("||")) {
     const parts = raw.split("||").map((p) => compileComparison(p, vars));
     if (parts.some((p) => p === null)) return null;
-    return { smt: `(or ${parts.join(" ")})`, vars: [...vars].sort() };
+    return { smt: `(or ${parts.join(" ")})`, vars: [...vars].sort(byCodeUnit) };
   }
   if (raw.includes("&&")) {
     const parts = raw.split("&&").map((p) => compileComparison(p, vars));
     if (parts.some((p) => p === null)) return null;
-    return { smt: `(and ${parts.join(" ")})`, vars: [...vars].sort() };
+    return { smt: `(and ${parts.join(" ")})`, vars: [...vars].sort(byCodeUnit) };
   }
   const single = compileComparison(raw, vars);
-  return single ? { smt: single, vars: [...vars].sort() } : null;
+  return single ? { smt: single, vars: [...vars].sort(byCodeUnit) } : null;
 }
 
 /** Extracts linear arithmetic/comparison `if (...)` guards from TypeScript source into SMT-LIB2 predicates. */
@@ -112,7 +112,7 @@ export function compilePathConstraints(
   guards: readonly ExtractedBranchGuard[],
 ): readonly SymbolicPathGoal[] {
   if (guards.length === 0) return [];
-  const allVars = [...new Set(guards.flatMap((g) => g.variables))].sort();
+  const allVars = [...new Set(guards.flatMap((g) => g.variables))].sort(byCodeUnit);
   const goals: SymbolicPathGoal[] = [];
   for (let i = 0; i < guards.length; i++) {
     const target = guards[i];

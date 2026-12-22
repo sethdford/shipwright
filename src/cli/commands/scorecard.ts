@@ -30,7 +30,7 @@ type Format = "text" | "json" | "markdown";
 type Flags = { days: number; format: Format; exclude: number[] };
 
 function parseExclude(value: string): number[] | null {
-  if (!/^[1-9][0-9]{0,6}(,[1-9][0-9]{0,6})*$/.test(value)) return null;
+  if (!/^[1-9]\d{0,6}(,[1-9]\d{0,6})*$/.test(value)) return null;
   return value.split(",").map(Number);
 }
 
@@ -42,7 +42,7 @@ function parseFlags(args: readonly string[]): Flags | string {
     const [flag, value] = [args[i], args[i + 1]];
     if (value === undefined) return `${flag} needs a value`;
     if (flag === "--days") {
-      if (!/^[1-9][0-9]{0,2}$/.test(value) || Number(value) > 365) return "--days must be 1 to 365";
+      if (!/^[1-9]\d{0,2}$/.test(value) || Number(value) > 365) return "--days must be 1 to 365";
       days = Number(value);
     } else if (flag === "--format") {
       if (value !== "text" && value !== "json" && value !== "markdown") {

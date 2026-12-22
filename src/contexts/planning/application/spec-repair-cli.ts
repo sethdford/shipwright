@@ -5,7 +5,9 @@
  *  - Fails closed (exit 1) if `--diff` is specified but unreadable (never silently skips satisficing).
  *  - Fails closed (exit 2) when Z3 probe returns `NOT_RUN` (B6) or `invalidBounds`.
  */
+
 import type { WorkspaceStore } from "../../../shared/kernel/ports";
+import { wordFor } from "../../../shared/kernel/text";
 import { synthesizeAutoSpecRepair } from "../domain/autospec-fix";
 import { detectSpecSatisficing } from "../domain/spec-satisficing";
 import {
@@ -128,7 +130,7 @@ export async function runSpecRepair(
   io.out(
     args.includes("--json")
       ? `${JSON.stringify({ probe, plan }, null, 2)}\n`
-      : `spec repair [${plan.needsRepair ? "REPAIRS_SYNTHESIZED" : "CLEAN"}]: ${plan.witnesses.length} witness(es), ${plan.repairs.length} repair patch(es)\n`,
+      : `spec repair [${wordFor(plan.needsRepair, "REPAIRS_SYNTHESIZED", "CLEAN")}]: ${plan.witnesses.length} witness(es), ${plan.repairs.length} repair patch(es)\n`,
   );
   return probe.verdict === "NOT_RUN" ? 2 : 0;
 }

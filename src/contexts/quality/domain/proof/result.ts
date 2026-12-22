@@ -64,7 +64,10 @@ export interface ProofVerdict {
 export function flowFailures(flow: FlowResult): string[] {
   const out: string[] = [];
   const bad = flow.steps.find((s) => !s.ok);
-  if (bad) out.push(`${flow.name}: step "${bad.step}" failed${bad.error ? `: ${bad.error}` : ""}`);
+  if (bad) {
+    const reason = bad.error ? `: ${bad.error}` : "";
+    out.push(`${flow.name}: step "${bad.step}" failed${reason}`);
+  }
   if (flow.pageErrors.length > 0)
     out.push(`${flow.name}: ${flow.pageErrors.length} uncaught page error(s)`);
   if (flow.httpErrors.length > 0)
@@ -83,6 +86,12 @@ function webFindings(web: WebResult | null): { failures: string[]; warnings: str
   const consoleCount = web.flows.reduce((n, f) => n + f.consoleErrors.length, 0);
   const warnings = consoleCount > 0 ? [`${consoleCount} console error(s) logged`] : [];
   return { failures, warnings };
+}
+
+function statusFor(failures: string[], ran: boolean): ProofStatus {
+  if (failures.length > 0) return "fail";
+  if (ran) return "pass";
+  return "skipped";
 }
 
 /** pass: something ran and nothing failed. skipped: nothing could run. fail: anything failed. */
@@ -104,7 +113,7 @@ export function judgeProof(
       ),
   ];
   const ran = web?.status === "ran" || web?.status === "start_failed" || cli.length > 0;
-  const status: ProofStatus = failures.length > 0 ? "fail" : ran ? "pass" : "skipped";
+  const status: ProofStatus = statusFor(failures, ran);
   return { status, failures, warnings: w.warnings };
 }
 

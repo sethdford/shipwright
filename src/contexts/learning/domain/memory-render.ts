@@ -206,9 +206,10 @@ export function renderMemoryInject(
     "",
     "### Failure Patterns",
     ...(snap.failures.length > 0
-      ? snap.failures
-          .slice(0, 8)
-          .map((f) => `- [${f.stage}] ${f.pattern}${f.fix ? ` → Fix: ${f.fix}` : ""}`)
+      ? snap.failures.slice(0, 8).map((f) => {
+          const fix = f.fix ? ` → Fix: ${f.fix}` : "";
+          return `- [${f.stage}] ${f.pattern}${fix}`;
+        })
       : ["- No failure patterns recorded yet."]),
     "",
     "### Test Failures",

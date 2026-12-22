@@ -1,3 +1,4 @@
+import { trimChars } from "../../../../shared/kernel/text";
 import type { Flow } from "./config";
 import type { WebFramework } from "./detect";
 
@@ -16,7 +17,7 @@ interface Router {
 }
 
 const indexless = (p: string): string => p.replace(/(^|\/)index$/, "").replace(/\/$/, "");
-const groups = (p: string): string => p.replace(/\([^/)]*\)\/?/g, "");
+const groups = (p: string): string => p.replace(/\([^/()]*\)\/?/g, "");
 
 const ROUTERS: Partial<Record<WebFramework, readonly Router[]>> = {
   next: [
@@ -49,7 +50,7 @@ const ROUTERS: Partial<Record<WebFramework, readonly Router[]>> = {
 
 const DYNAMIC = /\[|\]|(^|\/)[:$]/;
 /** Private (_x) and parallel (@x) folders and error pages are not pages to visit. */
-const NOT_A_PAGE = /(^|\/)[_@]|(^|\/)(404|500)$/;
+const NOT_A_PAGE = /(?:^|\/)(?:[_@]|(?:404|500)$)/;
 
 function routeOf(framework: WebFramework, file: string): string | null {
   for (const router of ROUTERS[framework] ?? []) {
@@ -85,8 +86,7 @@ export function changedRoutes(framework: WebFramework, changed: readonly string[
 
 /** A screenshot name for a route: "/" is "home", "/settings/profile" is "settings-profile". */
 export function slugOf(route: string): string {
-  const slug = route
-    .replace(/^\/+|\/+$/g, "")
+  const slug = trimChars(route, "/")
     .replace(/[^A-Za-z0-9]+/g, "-")
     .slice(0, 50);
   return slug === "" ? "home" : slug;

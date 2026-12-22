@@ -23,6 +23,12 @@ export interface DurabilityHandle {
 
 const PG_URL_RE = /^postgres(?:ql)?:\/\/.+/i;
 
+function modeFor(rawMode: string, dbUrl: string): DeploymentMode {
+  if (rawMode === "m1" || rawMode === "m2" || rawMode === "m3") return rawMode;
+  if (dbUrl && PG_URL_RE.test(dbUrl)) return "m3";
+  return "m1";
+}
+
 /**
  * Resolves deployment mode (M1 local SQLite, M2 server SQLite, M3 multi-machine Postgres) from env.
  * Fails closed if M3 is requested without a valid `postgres://` or `postgresql://` URL.
@@ -37,12 +43,7 @@ export function resolveDurabilityConfig(
     return err(`Invalid SHIPWRIGHT_MODE "${rawMode}": expected m1, m2, or m3`);
   }
 
-  const mode: DeploymentMode =
-    rawMode === "m1" || rawMode === "m2" || rawMode === "m3"
-      ? rawMode
-      : dbUrl && PG_URL_RE.test(dbUrl)
-        ? "m3"
-        : "m1";
+  const mode: DeploymentMode = modeFor(rawMode, dbUrl);
 
   if (mode === "m3" || (dbUrl && PG_URL_RE.test(dbUrl))) {
     if (!PG_URL_RE.test(dbUrl)) {

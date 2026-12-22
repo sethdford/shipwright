@@ -114,6 +114,12 @@ function attrMap(raw: unknown): Record<string, unknown> {
   return out;
 }
 
+function httpRouteFor(attrs: Record<string, unknown>) {
+  if (typeof attrs["http.route"] === "string") return attrs["http.route"];
+  if (typeof attrs["url.path"] === "string") return attrs["url.path"];
+  return undefined;
+}
+
 function fromOtlpSpan(service: string, raw: Record<string, unknown>): OtelSpanInput {
   const attrs = attrMap(raw.attributes);
   const st = raw.status as { code?: number | string; message?: string } | undefined;
@@ -129,12 +135,7 @@ function fromOtlpSpan(service: string, raw: Record<string, unknown>): OtelSpanIn
     errorMessage:
       st?.message ??
       (typeof attrs["exception.message"] === "string" ? attrs["exception.message"] : undefined),
-    httpRoute:
-      typeof attrs["http.route"] === "string"
-        ? attrs["http.route"]
-        : typeof attrs["url.path"] === "string"
-          ? attrs["url.path"]
-          : undefined,
+    httpRoute: httpRouteFor(attrs),
     httpMethod:
       typeof attrs["http.request.method"] === "string" ? attrs["http.request.method"] : undefined,
     attributes: attrs,

@@ -94,7 +94,7 @@ export class GhHoldoutSource implements HoldoutSource {
         if (full.ok) out.push(full.value);
       }
     }
-    return ok(out.sort((a, b) => b.mergedAtMs - a.mergedAtMs));
+    return ok(out.toSorted((a, b) => b.mergedAtMs - a.mergedAtMs));
   }
 
   private async withFiles(

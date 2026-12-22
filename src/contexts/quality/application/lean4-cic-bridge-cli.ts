@@ -7,7 +7,9 @@
  * audits the stream with our pure-TS auditor, and independently re-typechecks every
  * exported `#DEF`/`#THM` in `dual-kernel-rs --cic-check` (zero hand-crafted fixtures).
  */
+
 import type { WorkspaceStore } from "../../../shared/kernel/ports";
+import { wordFor } from "../../../shared/kernel/text";
 import { auditLeanExportStream } from "../domain/dual-kernel-lean-export";
 
 export interface Lean4CicBridgeIO {
@@ -201,7 +203,7 @@ export async function runLean4CicBridge(
     io.out(
       json
         ? JSON.stringify(report, null, 2)
-        : `lean4-cic-bridge [${report.passed ? "PASS" : "FAIL"}]: ${report.theoremsVerified} Lean 4 theorems (${report.exportedLines} wire lines, sha256=${report.exportSha256.slice(0, 12)}) re-verified by Rust CIC`,
+        : `lean4-cic-bridge [${wordFor(report.passed, "PASS", "FAIL")}]: ${report.theoremsVerified} Lean 4 theorems (${report.exportedLines} wire lines, sha256=${report.exportSha256.slice(0, 12)}) re-verified by Rust CIC`,
     );
     return report.passed ? 0 : 2;
   } finally {

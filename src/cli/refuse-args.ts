@@ -1,10 +1,11 @@
 import type { CliIO, Command, CommandContext } from "./command";
 
 const FLAG = /^--[a-z][a-z0-9-]*$/i;
-const DOCUMENTED =
-  /(--[a-z][a-z0-9-]*)((?:[ =](?:<[^>]+>|\[?[A-Z][A-Z0-9_]*\b|"|\.\.\.|[a-z][\w./-]*))?)/gi;
+/** What can follow a flag as its value: `<path>`, `N` or `[N`, a quote, `...`, or a sample value. */
+const VALUE = String.raw`(?:<[^>]+>|\[?[a-z]\w*\b|"|\.\.\.|[a-z][\w./-]*)`;
+const DOCUMENTED = new RegExp(`(--[a-z][a-z0-9-]*)((?:[ =]${VALUE})?)`, "gi");
 /** `--files N`, `--error-pct <n>`, `--chaos-rate <0..1>`, but not a list (`--samples N,N,...`). */
-const NUMBER = /(--[a-z][a-z0-9-]*)[ =](?:<n>|<\d+\.\.\d+>|\d+\.\.\d+|N|M|MS|PCT)(?=[\s\])|]|$)/g;
+const NUMBER = /(--[a-z][a-z0-9-]*)[ =](?:<n>|<?\d+\.\.\d+>?|MS?|N|PCT)(?![^\s\])|])/g;
 
 /** The flags a text documents, and whether each one is followed by a value (`--input <path>`). */
 function documentedFlags(text: string): Map<string, boolean> {

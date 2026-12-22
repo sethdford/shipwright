@@ -1,7 +1,8 @@
 import type { ChangeImpact, FileImpact, Listed } from "./impact";
 
 function names(l: Listed): string {
-  return `${l.shown.join(", ")}${l.more > 0 ? ` and ${l.more} more` : ""}`;
+  const more = l.more > 0 ? ` and ${l.more} more` : "";
+  return `${l.shown.join(", ")}${more}`;
 }
 
 function fileBlock(f: FileImpact): string[] {

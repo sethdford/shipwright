@@ -98,15 +98,16 @@ async function detectNodeStack(
   };
 }
 
+function frameworkFor(lower: string) {
+  if (lower.includes("fastapi")) return "fastapi";
+  if (lower.includes("django")) return "django";
+  if (lower.includes("flask")) return "flask";
+  return "python";
+}
+
 function detectPythonStack(pyRaw: string): DetectedStack {
   const lower = pyRaw.toLowerCase();
-  const framework = lower.includes("fastapi")
-    ? "fastapi"
-    : lower.includes("django")
-      ? "django"
-      : lower.includes("flask")
-        ? "flask"
-        : "python";
+  const framework = frameworkFor(lower);
   return {
     language: "python",
     packageManager: "pip",
@@ -198,6 +199,13 @@ async function writeIfAllowed(
   io.out(`Generated: ${path}`);
 }
 
+function gradeFor(score: number) {
+  if (score >= 90) return "A";
+  if (score >= 75) return "B";
+  if (score >= 50) return "C";
+  return "D";
+}
+
 async function runCheck(root: string, ws: WorkspaceStore, io: PrepIO): Promise<number> {
   const checks = [
     `${root}/.claude/CLAUDE.md`,
@@ -210,7 +218,7 @@ async function runCheck(root: string, ws: WorkspaceStore, io: PrepIO): Promise<n
     if (await ws.exists(p)) present++;
   }
   const score = Math.round((present / checks.length) * 100);
-  const grade = score >= 90 ? "A" : score >= 75 ? "B" : score >= 50 ? "C" : "D";
+  const grade = gradeFor(score);
   io.out(`Repository Prep Audit — Score: ${score}/100 (Grade ${grade})`);
   return 0;
 }

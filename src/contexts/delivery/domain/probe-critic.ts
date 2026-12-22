@@ -113,6 +113,12 @@ function failClosedVerdict(reason: string): ProbeCriticVerdict {
   };
 }
 
+function summaryFor(obj: Record<string, unknown>, approved: boolean) {
+  if (typeof obj.summary === "string" && obj.summary.trim()) return obj.summary.trim();
+  if (approved) return "Execution probes passed.";
+  return "Execution probes found blocking defects.";
+}
+
 /** Parses the critic's `PROBE_VERDICT_JSON:` line. Fails closed on missing or invalid JSON. */
 export function parseProbeCriticVerdict(rawOutput: string): ProbeCriticVerdict {
   const idx = rawOutput.lastIndexOf(VERDICT_MARKER);
@@ -138,12 +144,7 @@ export function parseProbeCriticVerdict(rawOutput: string): ProbeCriticVerdict {
     : [];
   const hasBlocking = defects.some((d) => d.severity === "blocker" || d.severity === "major");
   const approved = obj.approved === true && !hasBlocking;
-  const summary =
-    typeof obj.summary === "string" && obj.summary.trim()
-      ? obj.summary.trim()
-      : approved
-        ? "Execution probes passed."
-        : "Execution probes found blocking defects.";
+  const summary = summaryFor(obj, approved);
   return {
     approved,
     summary,

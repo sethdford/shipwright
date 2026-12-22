@@ -3,11 +3,13 @@
  * GEPA-style Reflective Pareto Evolution across (passRate, mutationKill, costPerPR)
  * gated by an exact binomial paired sign-test. Pure domain (F1).
  */
+
 import {
   buildFailureGraph,
   type FailureGraphEvent,
   type FailureGraphReport,
 } from "./failure-graph";
+import { exactPairedSignTest, type SignTestVerdict } from "./sign-test";
 
 export interface HarnessRunSample {
   readonly runId: string;
@@ -46,18 +48,6 @@ export interface HarnessMutationProposal {
   readonly evidenceCount: number;
 }
 
-export interface SignTestVerdict {
-  readonly candidate: string;
-  readonly baseline: string;
-  readonly wins: number;
-  readonly losses: number;
-  readonly ties: number;
-  readonly pValue: number;
-  readonly alpha: number;
-  readonly promoted: boolean;
-  readonly reason: string;
-}
-
 export interface HarnessEvolveReport {
   readonly totalSamples: number;
   readonly variants: readonly HarnessObjectiveVector[];
@@ -90,37 +80,6 @@ export function computeParetoFrontier(
     ...v,
     paretoOptimal: !full.some((other) => other.variant !== v.variant && dominates(other, v)),
   }));
-}
-
-function binomialCdfTail(k: number, n: number): number {
-  if (n <= 0) return 1;
-  let sum = 0;
-  let coeff = 1;
-  for (let i = 0; i <= n; i++) {
-    if (i > 0) coeff = (coeff * (n - i + 1)) / i;
-    if (i >= k) sum += coeff;
-  }
-  return Math.min(1, sum * 0.5 ** n);
-}
-
-/** Exact one-sided binomial paired sign-test with zero-regression guard. */
-export function exactPairedSignTest(
-  wins: number,
-  losses: number,
-  ties: number,
-  candidate: string,
-  baseline: string,
-  alpha = 0.05,
-): SignTestVerdict {
-  const n = wins + losses;
-  const pValue = n === 0 ? 1 : Number(binomialCdfTail(wins, n).toFixed(4));
-  const promoted = n > 0 && wins > losses && losses === 0 && pValue <= alpha;
-  const reason = promoted
-    ? `Promoted '${candidate}' over '${baseline}': ${wins} wins, 0 regressions (p=${pValue} <= ${alpha}).`
-    : losses > 0
-      ? `Rejected '${candidate}': ${losses} regression(s) vs '${baseline}' (wins=${wins}, p=${pValue}).`
-      : `Hold '${candidate}': insufficient evidence (wins=${wins}, n=${n}, p=${pValue} > ${alpha}).`;
-  return { candidate, baseline, wins, losses, ties, pValue, alpha, promoted, reason };
 }
 
 function summarizeVariants(

@@ -2,8 +2,10 @@ import { createHash } from "node:crypto";
 import { readdir, readFile, realpath } from "node:fs/promises";
 import { basename, dirname, isAbsolute, join, relative } from "node:path";
 import { type EnvSource, relPathProblem } from "../../contexts/platform";
+import { byCodeUnit } from "../../shared/kernel/order";
 import type { AdapterError, ProcessRunner } from "../../shared/kernel/ports";
 import { err, ok, type Result } from "../../shared/kernel/result";
+import { trimChars, trimEndChars } from "../../shared/kernel/text";
 import { runOrFail } from "../process/run-or-fail";
 
 const TIMEOUT_MS = 30_000;
@@ -65,7 +67,7 @@ export class GitEnvSource implements EnvSource {
 
   async rootEntries(root: string): Promise<Result<readonly string[], AdapterError>> {
     try {
-      return ok((await readdir(root)).sort());
+      return ok((await readdir(root)).sort(byCodeUnit));
     } catch (cause) {
       return err({ kind: isMissing(cause) ? "not_found" : "failed", message: String(cause) });
     }
@@ -122,22 +124,21 @@ export function normalizeRemote(url: string): string {
   let host = slash === -1 ? s : s.slice(0, slash);
   const path = slash === -1 ? "" : s.slice(slash);
   host = host.slice(host.lastIndexOf("@") + 1).replace(/:\d*$/, "");
-  return `${host}${path}`
-    .toLowerCase()
-    .replace(/\/+$/, "")
-    .replace(/\.git$/, "")
-    .replace(/\/+$/, "");
+  return trimEndChars(trimEndChars(`${host}${path}`.toLowerCase(), "/").replace(/\.git$/, ""), "/");
 }
 
 function makeId(name: string, identity: string): string {
   const slug =
-    name
-      .toLowerCase()
-      .replace(/\.git$/, "")
-      .replace(/[^a-z0-9]+/g, "-")
-      .replace(/^-+|-+$/g, "")
-      .slice(0, 40)
-      .replace(/-+$/, "") || "repo";
+    trimEndChars(
+      trimChars(
+        name
+          .toLowerCase()
+          .replace(/\.git$/, "")
+          .replace(/[^a-z0-9]+/g, "-"),
+        "-",
+      ).slice(0, 40),
+      "-",
+    ) || "repo";
   return `${slug}-${createHash("sha256").update(identity).digest("hex").slice(0, 16)}`;
 }
 

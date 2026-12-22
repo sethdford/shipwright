@@ -1,3 +1,5 @@
+import { byCodeUnit } from "../../../shared/kernel/order";
+
 /**
  * Shipwright v7.0 Pillar 4 — Differential Production-Traffic Shadow Twin & Runtime Invariant Miner.
  * Pure domain logic (F1: zero I/O). Mines behavioral invariants from recorded traffic traces
@@ -95,7 +97,7 @@ export function extractJsonShape(raw: string): readonly string[] {
         }
       }
     }
-    return keys.sort();
+    return keys.sort(byCodeUnit);
   } catch {
     return [];
   }
@@ -130,7 +132,7 @@ function buildGroupInvariant(
   }
   const commonKeys =
     keySets.length > 0
-      ? [...(keySets[0] ?? [])].filter((k) => keySets.every((s) => s.has(k))).sort()
+      ? [...(keySets[0] ?? [])].filter((k) => keySets.every((s) => s.has(k))).sort(byCodeUnit)
       : [];
   const errorRatePct = Math.round((errors / Math.max(1, items.length)) * 10000) / 100;
   return {
@@ -274,9 +276,8 @@ export function evaluateShadowReplay(
   const unexpectedDrifts = allDrifts.filter((d) => !d.allowed).length;
   const allowedDrifts = allDrifts.filter((d) => d.allowed).length;
   const passed = totalReplayed > 0 && unexpectedDrifts === 0 && equivalencePct >= minEq;
-  const digest = fnv1aHex(
-    `${totalReplayed}:${equivalentCount}:${unexpectedDrifts}:${allDrifts.map((d) => `${d.traceId}:${d.kind}`).join("|")}`,
-  );
+  const driftKeys = allDrifts.map((d) => `${d.traceId}:${d.kind}`).join("|");
+  const digest = fnv1aHex(`${totalReplayed}:${equivalentCount}:${unexpectedDrifts}:${driftKeys}`);
   return {
     schema: 1,
     passed,

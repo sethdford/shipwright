@@ -1,5 +1,7 @@
 /** Application use case for `shipwright guard` — RefineAct Runtime Action Verifier (F2). */
+
 import type { FileReader, WorkspaceStore } from "../../../shared/kernel/ports";
+import { wordFor } from "../../../shared/kernel/text";
 import {
   AGENT_ACTION_KINDS,
   type AgentToolAction,
@@ -134,7 +136,7 @@ async function handleSimulate(
   io.out(
     json
       ? JSON.stringify(report, null, 2)
-      : `guard simulate: ${report.clean ? "CLEAN" : "BLOCKED"} (${report.allowed} allow, ${report.denied} deny, ${report.escalated} escalate)`,
+      : `guard simulate: ${wordFor(report.clean, "CLEAN", "BLOCKED")} (${report.allowed} allow, ${report.denied} deny, ${report.escalated} escalate)`,
   );
   return report.clean ? 0 : 2;
 }

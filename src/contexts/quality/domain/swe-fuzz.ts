@@ -98,6 +98,13 @@ function mutateString(base: string, rand: () => number): string {
   return base.split("").reverse().join("");
 }
 
+function seedsFor(kind: FuzzInputKind) {
+  if (kind === "number") return ADVERSARIAL_NUMBERS.map(String);
+  if (kind === "json")
+    return ADVERSARIAL_STRINGS.map((s) => (s.startsWith("{") ? s : JSON.stringify({ input: s })));
+  return [...ADVERSARIAL_STRINGS];
+}
+
 /** Synthesizes a deterministic corpus mixing curated boundary seeds and mutated payloads. */
 export function generateFuzzCorpus(
   kind: FuzzInputKind,
@@ -105,12 +112,7 @@ export function generateFuzzCorpus(
   seed = 42,
 ): readonly string[] {
   const rand = createPrng(seed);
-  const seeds =
-    kind === "number"
-      ? ADVERSARIAL_NUMBERS.map(String)
-      : kind === "json"
-        ? ADVERSARIAL_STRINGS.map((s) => (s.startsWith("{") ? s : JSON.stringify({ input: s })))
-        : [...ADVERSARIAL_STRINGS];
+  const seeds = seedsFor(kind);
   const corpus: string[] = [];
   for (let i = 0; i < iterations; i++) {
     if (i < seeds.length) {

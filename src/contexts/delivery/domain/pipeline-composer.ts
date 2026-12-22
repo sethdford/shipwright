@@ -2,9 +2,11 @@
  * Pure dynamic pipeline composition & validation domain logic (F1).
  */
 
+type ModelTier = "opus" | "sonnet" | "haiku";
+
 export interface ComposedStage {
   readonly id: string;
-  readonly model: "opus" | "sonnet" | "haiku";
+  readonly model: ModelTier;
   readonly enabled: boolean;
 }
 
@@ -19,16 +21,20 @@ export function estimateIterations(complexity: string): number {
   return 12;
 }
 
+function baseModelFor(
+  budgetUsd: number | undefined,
+  analysis: { readonly risk?: string; readonly security?: boolean; readonly complexity?: string },
+): ModelTier {
+  if (budgetUsd !== undefined && budgetUsd < 3) return "haiku";
+  if (analysis.complexity === "high") return "opus";
+  return "sonnet";
+}
+
 export function composePipeline(
   analysis: { readonly risk?: string; readonly security?: boolean; readonly complexity?: string },
   budgetUsd?: number,
 ): ComposedPipeline {
-  const baseModel: "opus" | "sonnet" | "haiku" =
-    budgetUsd !== undefined && budgetUsd < 3
-      ? "haiku"
-      : analysis.complexity === "high"
-        ? "opus"
-        : "sonnet";
+  const baseModel = baseModelFor(budgetUsd, analysis);
   const stages: ComposedStage[] = [
     { id: "intake", model: "haiku", enabled: true },
     { id: "plan", model: baseModel, enabled: true },

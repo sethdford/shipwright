@@ -92,7 +92,7 @@ export function validateLeanFileInput(filePath: string, sourceText: string): rea
   if (!filePath.endsWith(".lean")) {
     errs.push(`Lean target must have .lean extension: '${filePath}'`);
   }
-  const match = sourceText.match(FORBIDDEN_LEAN_SOURCE_RE);
+  const match = FORBIDDEN_LEAN_SOURCE_RE.exec(sourceText);
   if (match) {
     errs.push(
       `Forbidden directive '${match[1]}' in Lean proof file (stdout spoofing / unsafe escape blocked).`,

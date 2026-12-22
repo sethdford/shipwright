@@ -1,3 +1,5 @@
+import { byCodeUnit } from "../../../shared/kernel/order";
+
 /**
  * Pure F1 Semantic Affected-Test Selector.
  * Uses the reverse import dependency graph + co-located sibling matching to select the minimal
@@ -121,7 +123,7 @@ function finalizeTestSelection(
   allTests: readonly string[],
   maxRatio: number,
 ): AffectedTestSelection {
-  const selected = [...new Set([...direct, ...transitive])].sort();
+  const selected = [...new Set([...direct, ...transitive])].sort(byCodeUnit);
   if (selected.length === 0) {
     return fullSuiteSelection(
       allTests,
@@ -169,14 +171,14 @@ export function selectAffectedTests(
   allFiles: readonly string[],
   options: TestSelectionOptions = {},
 ): AffectedTestSelection {
-  const allTests = allFiles.filter(isTestFilePath).sort();
+  const allTests = allFiles.filter(isTestFilePath).sort(byCodeUnit);
   if (changedFiles.length === 0) return emptySelection(allTests.length);
   const triggers = options.globalTriggerPatterns ?? DEFAULT_GLOBAL_TRIGGERS;
   const globalHit = changedFiles.find((f) => triggers.some((re) => re.test(f)));
   if (globalHit) {
     return fullSuiteSelection(
       allTests,
-      [...changedFiles].sort(),
+      [...changedFiles].sort(byCodeUnit),
       `global trigger touched: ${globalHit}`,
     );
   }
@@ -186,11 +188,13 @@ export function selectAffectedTests(
     buildReverseAdj(edges),
     options.maxDepth ?? 4,
   );
-  const transitive = [...closure].filter((f) => isTestFilePath(f) && !direct.has(f)).sort();
+  const transitive = [...closure]
+    .filter((f) => isTestFilePath(f) && !direct.has(f))
+    .sort(byCodeUnit);
   return finalizeTestSelection(
-    [...direct].sort(),
+    [...direct].sort(byCodeUnit),
     transitive,
-    [...closure].sort(),
+    [...closure].sort(byCodeUnit),
     allTests,
     options.maxBlastRatio ?? 0.35,
   );

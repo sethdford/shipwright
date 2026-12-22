@@ -2,6 +2,7 @@
  * Shipwright v8.0 Pillar 2 (`PASAC` & `BAS`, arXiv:2610.12463):
  * F2 application use case for `shipwright boundary`.
  */
+import { wordFor } from "../../../shared/kernel/text";
 import {
   detectExposedSecretEnvVars,
   evaluatePasacAssurance,
@@ -173,7 +174,7 @@ function runScopeCheck(flags: BoundaryFlags, io: BoundaryIO): number {
   io.out(
     flags.json
       ? JSON.stringify(decision, null, 2)
-      : `${decision.allowed ? "ALLOW" : "DENY"}: ${decision.reason}`,
+      : `${wordFor(decision.allowed, "ALLOW", "DENY")}: ${decision.reason}`,
   );
   return decision.allowed ? 0 : 2;
 }

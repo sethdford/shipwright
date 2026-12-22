@@ -39,6 +39,13 @@ Bash and `dashboard/server.ts` debt is ratcheted (`tools/arch/findings-baseline.
 finding; after removing some, run `bun tools/arch/ast-scan.ts --write-baseline`. Never suppress a rule
 in place.
 
+## Scorecard
+
+`docs/reference/command-scorecard.md` scores every command: tests run at least 80% of its lines, and
+Sonar's rules find nothing. CI (`command-scorecard.yml`) fails when a command gets worse, and a new
+command must meet the bar. After improving one, run `bun install` in `tools/assurance/sonar` once and
+then `bun run scorecard --write`. Never loosen `tools/assurance/scorecard-baseline.json`.
+
 ## Verified core
 
 Safety decisions (lease, budget, merge, monitor, data flow) live in `src/shared/kernel/verified-core.ts`

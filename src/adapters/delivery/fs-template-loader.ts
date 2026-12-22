@@ -5,6 +5,7 @@ import {
   type PipelineTemplateLoader,
   parseTemplateJson,
 } from "../../contexts/delivery";
+import { byCodeUnit } from "../../shared/kernel/order";
 import type { AdapterError } from "../../shared/kernel/ports";
 import { err, ok, type Result } from "../../shared/kernel/result";
 
@@ -43,7 +44,7 @@ export class FsPipelineTemplateLoader implements PipelineTemplateLoader {
       if (!existsSync(dir)) continue;
       for (const file of readdirSync(dir)
         .filter((f) => f.endsWith(".json"))
-        .sort()) {
+        .sort(byCodeUnit)) {
         const name = basename(file, ".json");
         if (seen.has(name)) continue;
         const loaded = this.loadFile(join(dir, file));

@@ -190,6 +190,12 @@ function evaluateRuntimeGates(b: PccBundle, p: PccPolicy): readonly PccGateResul
   ];
 }
 
+function verdictFor(allowed: boolean, onlyExceptionFailed: boolean): PccVerdict {
+  if (allowed) return "ALLOW_ZERO_HUMAN_MERGE";
+  if (onlyExceptionFailed) return "REQUIRE_HUMAN_EXCEPTION";
+  return "REJECT_PROOF_FAILED";
+}
+
 /** Mechanically verifies all 8 proof gates; zero bypasses, fail-closed. */
 export function verifyProofCarryingChange(
   bundle: PccBundle,
@@ -210,13 +216,10 @@ export function verifyProofCarryingChange(
     passed("G7_REVIEW_EXCEPTION"),
     passed("G8_SIGNED_RECEIPT"),
   );
-  const verdict: PccVerdict = allowed
-    ? "ALLOW_ZERO_HUMAN_MERGE"
-    : onlyExceptionFailed
-      ? "REQUIRE_HUMAN_EXCEPTION"
-      : "REJECT_PROOF_FAILED";
+  const verdict: PccVerdict = verdictFor(allowed, onlyExceptionFailed);
+  const gateBits = gates.map((g) => `${g.id}=${g.passed ? 1 : 0}`).join(",");
   const bundleDigest = fnv1aHex(
-    `${bundle.commitSha}:${bundle.spec.digest}:${bundle.attestation.receiptSha256}:${gates.map((g) => `${g.id}=${g.passed ? 1 : 0}`).join(",")}`,
+    `${bundle.commitSha}:${bundle.spec.digest}:${bundle.attestation.receiptSha256}:${gateBits}`,
   );
   return {
     schema: 1,

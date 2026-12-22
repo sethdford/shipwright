@@ -49,7 +49,7 @@ const FALLBACK_PIPELINE_TEMPLATES = [
 ] as const;
 
 function stripJsoncComments(raw: string): string {
-  return raw.replace(/^\s*\/\/.*$/gm, "").trim();
+  return raw.replace(/^[ \t]*\/\/.*$/gm, "").trim();
 }
 
 /** Null when merged, else why the user's settings file was left alone. */

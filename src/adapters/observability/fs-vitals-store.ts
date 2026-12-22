@@ -131,7 +131,7 @@ export class FsVitalsStore implements VitalsStore {
       if (res.exitCode !== 0) return 0;
       const lines = res.stdout.trim().split("\n");
       const tail = lines[lines.length - 1] ?? "";
-      const match = /(\d+) insertion/.exec(tail);
+      const match = /(?<!\d)(\d+) insertion/.exec(tail);
       return match?.[1] ? Number.parseInt(match[1], 10) : 0;
     } catch {
       return 0;

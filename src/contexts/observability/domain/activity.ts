@@ -166,12 +166,19 @@ export function matchesActivityFilter(ev: ActivityEvent, filter: ActivityFilter)
   return true;
 }
 
+function multFor(rel: RegExpExecArray) {
+  if (rel[2] === "s") return 1;
+  if (rel[2] === "m") return 60;
+  if (rel[2] === "h") return 3600;
+  return 86_400;
+}
+
 export function parseHistoryCutoffEpoch(range: string, nowEpochSec: number): number {
   if (range === "all") return 0;
   const rel = /^(\d+)([smhd])$/.exec(range);
   if (rel) {
     const num = Number.parseInt(rel[1] ?? "0", 10);
-    const mult = rel[2] === "s" ? 1 : rel[2] === "m" ? 60 : rel[2] === "h" ? 3600 : 86_400;
+    const mult = multFor(rel);
     return nowEpochSec - num * mult;
   }
   const ms = Date.parse(range);

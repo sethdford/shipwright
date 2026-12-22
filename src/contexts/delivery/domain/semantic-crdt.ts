@@ -65,8 +65,11 @@ export function happensBefore(a: VectorClock, b: VectorClock): boolean {
   return strictlyLess;
 }
 
+const happensAfter = (later: VectorClock, earlier: VectorClock) => happensBefore(earlier, later);
+
 export function areConcurrent(a: VectorClock, b: VectorClock): boolean {
-  return !happensBefore(a, b) && !happensBefore(b, a) && JSON.stringify(a) !== JSON.stringify(b);
+  const ordered = happensBefore(a, b) || happensAfter(a, b);
+  return !ordered && JSON.stringify(a) !== JSON.stringify(b);
 }
 
 export function mergeVectorClocks(clocks: readonly VectorClock[]): VectorClock {
@@ -152,13 +155,11 @@ function applyOrderedOps(
 ): Readonly<Record<string, { readonly signature?: string; readonly body?: string }>> {
   const liveSymbols: Record<string, { signature?: string; body?: string }> = {};
   const deleted = new Set<string>();
-  const ordered = [...ops].sort((a, b) =>
-    happensBefore(a.clock, b.clock)
-      ? -1
-      : happensBefore(b.clock, a.clock)
-        ? 1
-        : a.opId.localeCompare(b.opId),
-  );
+  const ordered = [...ops].sort((a, b) => {
+    if (happensBefore(a.clock, b.clock)) return -1;
+    if (happensBefore(b.clock, a.clock)) return 1;
+    return a.opId.localeCompare(b.opId);
+  });
   for (const op of ordered) {
     if (op.kind === "delete") {
       deleted.add(op.symbolId);

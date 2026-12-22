@@ -14,10 +14,12 @@ export type TeamTopology =
 export type AgentRoleName =
   "planner" | "architect" | "builder" | "security-specialist" | "test-specialist" | "evaluator";
 
+type RoleEffort = "low" | "medium" | "high";
+
 export interface TeamRoleSpec {
   readonly role: AgentRoleName;
   readonly model: string;
-  readonly effort: "low" | "medium" | "high";
+  readonly effort: RoleEffort;
   readonly maxTurns: number;
   readonly allowedTools: readonly string[];
   readonly responsibility: string;
@@ -67,7 +69,7 @@ function selectTopology(tier: WorkTier, requestedAgents: number, attempts: numbe
   return "solo";
 }
 
-function normalizeEffort(raw: string | undefined, fallback: "low" | "medium" | "high") {
+function normalizeEffort(raw: string | undefined, fallback: RoleEffort) {
   if (raw === "low" || raw === "medium" || raw === "high") return raw;
   return fallback;
 }
@@ -75,7 +77,7 @@ function normalizeEffort(raw: string | undefined, fallback: "low" | "medium" | "
 function planningRoles(
   topology: TeamTopology,
   highModel: string,
-  effort: "low" | "medium" | "high",
+  effort: RoleEffort,
 ): TeamRoleSpec[] {
   const out: TeamRoleSpec[] = [];
   if (topology !== "solo" && topology !== "builder-evaluator") {

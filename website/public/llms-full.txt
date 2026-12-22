@@ -2451,6 +2451,20 @@ The memory system (`shipwright memory`) gives Shipwright a persistent learning l
 | **Baselines** | Performance metrics like test duration and coverage   | `test_duration_s: 42, coverage_pct: 87`        |
 | **Global**    | Cross-repo learnings and review feedback patterns     | `org/api — review_feedback: 2 bugs, 1 warning` |
 
+## Lessons From Repaired Failures
+
+When a check fails, an agent edits the code and the same check then passes, Shipwright keeps what went wrong and what fixed it as a lesson. Failures that no edit can fix, such as a spent budget or a lost connection, are not kept.
+
+Later runs in the same repository get at most three lessons: short ones that match the task at the start, and detailed ones that match the error when a check fails. A lesson whose failure keeps coming back is no longer offered.
+
+One run in five that a lesson matches goes without, so you can see whether lessons help:
+
+```bash
+shipwright memory ab-report
+```
+
+The report gives no verdict until each group has 20 finished runs. Set `SHIPWRIGHT_RUN_LESSONS=always` to give lessons to every run, or `off` to turn them off.
+
 ## Quick Start
 
 ```bash
@@ -2493,6 +2507,7 @@ When a pipeline runs, each stage receives tailored context from memory:
 | ------------------------------------ | -------------------------------------------- |
 | `shipwright memory show`             | Display memory for the current repo          |
 | `shipwright memory show --global`    | Display cross-repo learnings                 |
+| `shipwright memory ab-report`        | Show whether lessons from runs help          |
 | `shipwright memory search <keyword>` | Search across all memory categories          |
 | `shipwright memory stats`            | Show storage size, entry counts, usage stats |
 | `shipwright memory export`           | Export repo memory as JSON to stdout         |
@@ -2660,7 +2675,7 @@ These run in every template. Details: [How a Change Earns Its PR](/shipwright/gu
 | Step | When | What it does | Switch (default) |
 | --- | --- | --- | --- |
 | **Intake gate** | intake | Sanitizes issue text, frames it as data, refuses clear injection attempts until a maintainer adds `shipwright:input-reviewed` | always on |
-| **Compute router** | intake | Scores difficulty and logs a route for template, model, effort, attempts and cost cap | `SHIPWRIGHT_ROUTE_MODE` (`shadow`; `apply` uses the route) |
+| **Compute router** | intake | Scores difficulty and logs a route for template, model, effort, attempts and cost cap | `SHIPWRIGHT_ROUTE_MODE` (`shadow`; `apply` uses its tier and attempts in every stage) |
 | **Governance brief** | build prompt | Accepted ADRs, policies and up to 5 active lessons, from the base commit | `SHIPWRIGHT_GOVERNANCE` (on) |
 | **Repository model** | plan and build | A brief of likely files, plus the `repomodel` MCP tools | `SHIPWRIGHT_REPO_MODEL` (on) |
 | **Patch handoff** | build | The loop runs in a disposable clone; its work is judged and applied as a patch | always on |
@@ -6215,6 +6230,7 @@ The TypeScript pipeline uses `SHIPWRIGHT_ROUTE_MODE` (`shadow` or `apply`) in pl
 | `SHIPWRIGHT_GOVERNANCE`          | `on`                                                             | `on`, `off`                  | `--no-governance`                 | ADRs, policies and standards in prompts                                                        |
 | `SHIPWRIGHT_LESSONS`             | `on`                                                             | `on`, `off`                  | `--no-lessons`                    | Active lessons in the build brief                                                              |
 | `SHIPWRIGHT_LESSONS_TRIAL`       | unset                                                            | `L-0007,L-0008`              | `--trial`                         | Treat proposed lessons as active for this run                                                  |
+| `SHIPWRIGHT_RUN_LESSONS`         | `trial`                                                          | `trial`, `always`, `off`     |                                   | Lessons from repaired failures; `trial` withholds them from one run in five to measure them    |
 | `SW_GOVERNANCE_REF`              | base branch                                                      | git ref                      | `--ref`                           | Commit governance documents are read from                                                      |
 | `SW_PATCH_HANDOFF`               | `true`                                                           | `true`, `false`              |                                   | Build in a disposable clone and apply a judged patch                                           |
 | `SHIPWRIGHT_PUSH_TOKEN`          | unset (from the `SHIPWRIGHT_GH_TOKEN` secret in the CI pipeline) | token                        |                                   | Pushes, opens and merges the pipeline PR so CI runs on it; comments keep the built-in token    |
@@ -8050,7 +8066,7 @@ PIPELINE INTEGRATION
   fix-outcome <pat> <a> <r>   Record fix effectiveness
   search-weighted <query>     Weighted recency+relevance search (JSON)
   decay [days]                Decay old failure/decision weights
-  ab-report                   Compare control vs treatment in A/B tests
+  ab-report                   Show whether lessons from earlier runs help: with them and without
 ```
 
 Also accepts: `--demo`, `--file <path>`, `--json`

@@ -4,8 +4,10 @@
  * Runs live Z3 QF_LIA Liskov subtyping and structural wire-compatibility proofs
  * across real OpenAPI JSON, JSON Schema, or Protobuf (.proto) contracts.
  */
+
 import type { WorkspaceStore } from "../../../shared/kernel/ports";
 import { refuseWithoutInput } from "../../../shared/kernel/sample-data";
+import { wordFor } from "../../../shared/kernel/text";
 import {
   auditContractEvolution,
   parseServiceContractText,
@@ -162,7 +164,7 @@ async function runContractFiles(
   io.out(
     json
       ? JSON.stringify(report, null, 2)
-      : `contract verify [${passed ? "PASS" : "FAIL"}]: structural=${audit.structurallyCompatible} liskov=${z3.verdict} violations=${audit.violations.length}`,
+      : `contract verify [${wordFor(passed, "PASS", "FAIL")}]: structural=${audit.structurallyCompatible} liskov=${z3.verdict} violations=${audit.violations.length}`,
   );
   return passed ? 0 : 2;
 }
@@ -191,7 +193,7 @@ async function runContractDemo(
   io.out(
     json
       ? JSON.stringify(report, null, 2)
-      : `contract [${passed ? "PASS" : "FAIL"}]: safe=${z3Safe.verdict} breakingCaught=${breakingCaught}`,
+      : `contract [${wordFor(passed, "PASS", "FAIL")}]: safe=${z3Safe.verdict} breakingCaught=${breakingCaught}`,
   );
   return passed ? 0 : 2;
 }

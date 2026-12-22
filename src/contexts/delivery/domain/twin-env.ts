@@ -1,3 +1,4 @@
+import { wordFor } from "../../../shared/kernel/text";
 /**
  * Ephemeral Production-Twin Sandboxes & Chaos Replay Evaluator.
  * Pure domain (F1 — zero I/O). Models declarative multi-service twins
@@ -207,7 +208,7 @@ export function renderTwinReport(report: TwinVerificationReport): string {
   const verdict = report.sloPassed ? "PASSED" : "FAILED";
   const pg =
     report.postgresReachable !== undefined
-      ? `, postgres=${report.postgresReachable ? "up" : "down"}`
+      ? `, postgres=${wordFor(report.postgresReachable, "up", "down")}`
       : "";
   const lines = [
     `shipwright twin [${report.manifestName}]: ${verdict} (${report.passedRequests}/${report.totalRequests} passed, err=${report.errorRatePct}%, p95=${report.p95LatencyMs}ms, faults=${report.chaosFaultsInjected}${pg})`,

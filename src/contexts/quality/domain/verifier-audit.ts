@@ -52,10 +52,14 @@ export interface VerifierAuditReport {
   readonly repairDirectives: readonly string[];
 }
 
-const VACUOUS_ASSERT_RE =
-  /expect\(\s*(true|false|\d+|"[^"]*"|'[^']*')\s*\)\.to(?:Be|Equal)\(\s*\1\s*\)|expect\(\s*([A-Za-z_$][\w$]*)\s*\)\.to(?:Be|Equal)\(\s*\2\s*\)|assert\(\s*true\s*\)/;
+/** `expect(x).toBe(x)`, for a literal or a name, and `assert(true)`. */
+const VACUOUS_ASSERTS = [
+  /expect\(\s*(true|false|\d+|"[^"]*"|'[^']*')\s*\)\.to(?:Be|Equal)\(\s*\1\s*\)/,
+  /expect\(\s*([A-Za-z_$][\w$]*)\s*\)\.to(?:Be|Equal)\(\s*\1\s*\)/,
+  /assert\(\s*true\s*\)/,
+];
 const SKIP_TEST_RE = /\b(?:test|it|describe)\.(?:skip|todo)\s*\(/;
-const SWALLOWED_CATCH_RE = /\bcatch\s*(?:\([^)]*\))?\s*\{\s*(?:\/\/[^\n]*)?\s*\}/;
+const SWALLOWED_CATCH_RE = /\bcatch\s*(?:\([^)]*\)\s*)?\{\s*(?:\/\/[^\n]*\n\s*)?\}/;
 const ASSERTION_CALL_RE = /\b(?:expect|assert|assertEquals)\s*\(/g;
 const TEST_BLOCK_RE = /\b(?:test|it)\s*\(/;
 const NEGATIVE_PATH_RE =
@@ -67,7 +71,7 @@ function checkLineDefect(
   line: string,
   defects: VerifierDefect[],
 ): void {
-  if (VACUOUS_ASSERT_RE.test(line)) {
+  if (VACUOUS_ASSERTS.some((re) => re.test(line))) {
     defects.push({
       kind: "vacuous_assertion",
       file: filePath,
@@ -90,7 +94,9 @@ function checkLineDefect(
 }
 
 function stripLineComments(line: string): string {
-  return line.replace(/\/\*[\s\S]*?\*\//g, " ").replace(/(^|[^:])\/\/.*$/, "$1 ");
+  const code = line.replace(/\/\*[\s\S]*?\*\//g, " ");
+  const comment = code.search(/(?<!:)\/\//);
+  return comment < 0 ? code : `${code.slice(0, comment)} `;
 }
 
 function scanFileLines(file: TestFileSource, defects: VerifierDefect[]): number {
@@ -183,7 +189,7 @@ export function generateSyntheticMutants(source: string): readonly SyntheticMuta
       mutatedSource: source.replace(">=", "<"),
     });
   }
-  const retMatch = /\breturn\s+([^;\n]+);/.exec(source);
+  const retMatch = /\breturn\s([^;\n]+);/.exec(source);
   if (retMatch?.[0]) {
     out.push({
       id: "mut-return-null",
