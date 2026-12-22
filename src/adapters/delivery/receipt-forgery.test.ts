@@ -2,7 +2,9 @@
 import { describe, expect, test } from "bun:test";
 import { readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
+import { createAutopilotReceipt, runAutopilotCommand } from "../../contexts/delivery";
 import {
+  complianceSha256Hex,
   createBoundEnclaveQuote,
   createZkDisclosureProof,
   runComplyCommand,
@@ -21,6 +23,7 @@ import {
   signMachineProofReceipt,
   signSupplyChainReceipt,
 } from "../../contexts/quality";
+import type { Durability } from "../../shared/kernel/durability";
 import type { WorkspaceStore } from "../../shared/kernel/ports";
 import { createTestEnv } from "../../testing/test-env";
 import { BunProcessRunner } from "../process/bun-process-runner";
@@ -134,12 +137,35 @@ const quote = createBoundEnclaveQuote({
   seed: "attacker",
 });
 
+const autopilot = createAutopilotReceipt(
+  {
+    runId: "auto-1",
+    service: "checkout-api",
+    logOldRoot: SHA,
+    logNewRoot: SHA,
+    stages: {
+      shadowDbReplayProved: true,
+      runtimeDriftCaught: true,
+      z3RollbackSafe: true,
+      fencedRollbackApplied: true,
+      staleFenceRejected: true,
+      transparencyConsistencyProved: true,
+      zkCircuitConservationProved: true,
+    },
+  },
+  complianceSha256Hex,
+);
+
+/** Verifying a file never touches the queue. */
+const runAutopilot: Run = (args, ws, io) => runAutopilotCommand(args, ws, {} as Durability, io);
+
 const FORGERIES: readonly [string, Run, unknown, (path: string) => readonly string[]][] = [
   ["prove attest", runProveAttest, machineReceipt, (p) => ["--verify", p]],
   ["supply-chain", runSupplyChainCommand, supplyReceipt, (p) => ["verify", "--receipt", p]],
   ["comply", runComplyCommand, complianceBundle, (p) => ["verify", "--bundle", p]],
   ["zk", runZkCommand, disclosure, (p) => ["verify", "--proof", p]],
   ["enclave", runEnclaveCommand, quote, (p) => ["verify-quote", "--file", p, "--measurement", SHA]],
+  ["autopilot", runAutopilot, autopilot, (p) => ["verify", "--file", p]],
   ["mesh", runMeshCommand, handoff, (p) => ["verify-handoff", "--file", p]],
 ];
 

@@ -6,7 +6,7 @@ Extends: [ADR-0021](0021-signed-proof-attestations-and-trust-gate.md), [ADR-0026
 
 ## Context
 
-Machine, supply-chain, compliance, disclosure, A2A handoff and enclave-quote receipts carried a WOTS signature made
+Machine, supply-chain, compliance, disclosure, A2A handoff, enclave-quote and autopilot receipts carried a WOTS signature made
 with a one-time key that was generated for that receipt and stored inside it. Verifying proved that
 the file was intact. It could not say who made it, so anyone could write a receipt with any claims and
 `verify` passed it. Other receipts had related faults:

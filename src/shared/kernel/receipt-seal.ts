@@ -14,6 +14,7 @@ export type ReceiptKind =
   | "disclosure"
   | "a2a-handoff"
   | "enclave-quote"
+  | "autopilot"
   | "pipeline-receipt";
 
 export interface ReceiptSeal {

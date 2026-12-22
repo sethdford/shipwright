@@ -11,7 +11,9 @@
 import type { Durability, FenceToken, IdempotencyKey } from "../../../shared/kernel/durability";
 import { idempotencyKey } from "../../../shared/kernel/durability";
 import type { WorkspaceStore } from "../../../shared/kernel/ports";
+import { checkReceiptSeal, withSealCheck } from "../../../shared/kernel/receipt-seal";
 import {
+  complianceSha256Hex,
   generateRfc6962ConsistencyProof,
   resolveZkProverBinary,
   verifyRfc6962ConsistencyProof,
@@ -19,6 +21,7 @@ import {
 import { evaluateRuntimeDrift, resolveRuntimeGuardBinary } from "../../orchestration";
 import {
   type AutopilotReceipt,
+  type AutopilotStages,
   createAutopilotReceipt,
   verifyAutopilotReceipt,
 } from "../domain/autopilot";
@@ -157,11 +160,15 @@ async function verifyReceiptFile(
     return 2;
   }
   try {
-    const res = verifyAutopilotReceipt(JSON.parse(raw) as AutopilotReceipt);
+    const receipt = JSON.parse(raw) as AutopilotReceipt;
+    const integrity = verifyAutopilotReceipt(receipt, complianceSha256Hex);
+    const digest = integrity.verified ? receipt.receiptDigest : "";
+    const seal = await checkReceiptSeal(ws.receiptKeys, "autopilot", digest, receipt?.seal);
+    const res = withSealCheck(integrity, seal);
     io.out(
       json
         ? JSON.stringify({ schema: "autopilot-verify-1", file, ...res }, null, 2)
-        : `autopilot verify [${res.verified ? "PASS" : "FAIL"}]: violations=${res.violations.length}`,
+        : `autopilot verify [${res.verified ? "PASS" : "FAIL"}]: ${res.reason}`,
     );
     return res.verified ? 0 : 2;
   } catch {
@@ -208,7 +215,7 @@ async function executeAutopilotLoop(ws: WorkspaceStore, durability: Durability) 
   ];
   const consProof = generateRfc6962ConsistencyProof(logEntries, 2);
   const transparencyConsistencyProved = verifyRfc6962ConsistencyProof(consProof);
-  return createAutopilotReceipt({
+  const receipt = {
     runId,
     service: "checkout-api",
     logOldRoot: consProof.oldRoot,
@@ -222,8 +229,12 @@ async function executeAutopilotLoop(ws: WorkspaceStore, durability: Durability) 
       transparencyConsistencyProved,
       zkCircuitConservationProved: nativeRes.zkCircuitConservationProved,
     },
-    seed: runId,
-  });
+  };
+  return createAutopilotReceipt(receipt, complianceSha256Hex);
+}
+
+function describeLoop(passed: boolean, s: AutopilotStages): string {
+  return `autopilot sample data [${passed ? "PASS" : "FAIL"}]: shadowDb=${s.shadowDbReplayProved} drift=${s.runtimeDriftCaught} z3Rollback=${s.z3RollbackSafe} fenced=${s.staleFenceRejected} rfc6962=${s.transparencyConsistencyProved} zkCircuit=${s.zkCircuitConservationProved}`;
 }
 
 export async function runAutopilotCommand(
@@ -242,9 +253,10 @@ export async function runAutopilotCommand(
   const file = flagVal(args, "--file");
   if (file) return verifyReceiptFile(file, ws, json, io);
   const receipt = await executeAutopilotLoop(ws, durability);
-  const verified = verifyAutopilotReceipt(receipt);
+  const verified = verifyAutopilotReceipt(receipt, complianceSha256Hex);
   const passed = verified.verified;
   const outPath = flagVal(args, "--out");
+  // The loop runs on a built-in sample service, so its receipt is never sealed.
   if (passed && outPath) {
     await ws.writeText(outPath, `${JSON.stringify(receipt, null, 2)}\n`).catch(() => {});
   }
@@ -252,6 +264,7 @@ export async function runAutopilotCommand(
   const report = {
     schema: "autopilot-report-1",
     passed,
+    sampleData: true,
     runId: receipt.runId,
     stages: receipt.stages,
     logOldRoot: receipt.logOldRoot,
@@ -259,10 +272,6 @@ export async function runAutopilotCommand(
     receiptDigest: receipt.receiptDigest,
     ...(outPath ? { receiptPath: outPath } : {}),
   };
-  io.out(
-    json
-      ? JSON.stringify(report, null, 2)
-      : `autopilot [${passed ? "PASS" : "FAIL"}]: shadowDb=${receipt.stages.shadowDbReplayProved} drift=${receipt.stages.runtimeDriftCaught} z3Rollback=${receipt.stages.z3RollbackSafe} fenced=${receipt.stages.staleFenceRejected} rfc6962=${receipt.stages.transparencyConsistencyProved} zkCircuit=${receipt.stages.zkCircuitConservationProved}`,
-  );
+  io.out(json ? JSON.stringify(report, null, 2) : describeLoop(passed, receipt.stages));
   return passed ? 0 : 2;
 }
