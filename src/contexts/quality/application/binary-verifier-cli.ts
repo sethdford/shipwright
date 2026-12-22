@@ -11,6 +11,7 @@ import {
   parseBinarySelfTestOutput,
   parseElf64AuditOutput,
 } from "../domain/binary-verifier";
+import { resolveNativeCrateBinary } from "./native-crate";
 
 export interface BinaryVerifierIO {
   out(line: string): void;
@@ -52,28 +53,19 @@ async function execBinaryVerifier(
   readonly stdout: string;
   readonly stderr: string;
 }> {
-  const binaryPath = `${ws.cwd}/native/binary-verifier-rs/target/release/binary-verifier-rs`;
-  const manifestPath = `${ws.cwd}/native/binary-verifier-rs/Cargo.toml`;
-  let run = await ws
-    .run([binaryPath, ...cliArgs], { timeoutMs: 15_000 })
-    .catch(() => ({ exitCode: 127, stdout: "", stderr: "not built", timedOut: false }));
-  if (run.exitCode === 127) {
-    const build = await ws
-      .run(["cargo", "build", "--release", "--manifest-path", manifestPath], { timeoutMs: 60_000 })
-      .catch(() => ({ exitCode: 127, stdout: "", stderr: "cargo unavailable", timedOut: false }));
-    if (build.exitCode !== 0) {
-      return {
-        binaryPath,
-        exitCode: 127,
-        stdout: "",
-        stderr: build.stderr.trim() || "cargo build failed",
-      };
-    }
-    run = await ws
-      .run([binaryPath, ...cliArgs], { timeoutMs: 15_000 })
-      .catch(() => ({ exitCode: 127, stdout: "", stderr: "exec failed", timedOut: false }));
+  const resolved = await resolveNativeCrateBinary(ws, "binary-verifier-rs");
+  if (!resolved.ok) {
+    return { binaryPath: resolved.binaryPath, exitCode: 127, stdout: "", stderr: resolved.error };
   }
-  return { binaryPath, exitCode: run.exitCode, stdout: run.stdout, stderr: run.stderr };
+  const run = await ws
+    .run([resolved.binaryPath, ...cliArgs], { timeoutMs: 15_000 })
+    .catch(() => ({ exitCode: 127, stdout: "", stderr: "exec failed", timedOut: false }));
+  return {
+    binaryPath: resolved.binaryPath,
+    exitCode: run.exitCode,
+    stdout: run.stdout,
+    stderr: run.stderr,
+  };
 }
 
 async function auditTargetFile(
