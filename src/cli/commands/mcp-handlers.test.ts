@@ -1,12 +1,42 @@
 import { describe, expect, test } from "bun:test";
+import { type AutopilotReceipt, createAutopilotReceipt } from "../../contexts/delivery";
+import { complianceSha256Hex, createBoundEnclaveQuote } from "../../contexts/governance";
 import { handleShipwrightMcpRequest, SHIPWRIGHT_MCP_TOOLS } from "../../contexts/integrations";
 import { listCapabilities } from "../../contexts/platform";
 import { buildShipwrightMcpHandlers } from "./mcp-handlers";
 
-describe("27-tool Shipwright DDD & Enterprise Pack MCP server", () => {
-  test("exposes 27 tools, 1-to-1 with capability catalog and handler registry", () => {
+const QUOTE = createBoundEnclaveQuote({
+  platform: "amd-sev-snp",
+  measurementSha256: "a".repeat(64),
+  tcbVersion: 4,
+  debugDisabled: true,
+  nonce: "n",
+  boundReceiptDigest: "b".repeat(64),
+  seed: "test",
+});
+const AUTOPILOT_RECEIPT: AutopilotReceipt = createAutopilotReceipt(
+  {
+    runId: "r1",
+    service: "checkout-api",
+    logOldRoot: "a".repeat(64),
+    logNewRoot: "b".repeat(64),
+    stages: {
+      shadowDbReplayProved: true,
+      runtimeDriftCaught: true,
+      z3RollbackSafe: true,
+      fencedRollbackApplied: true,
+      staleFenceRejected: true,
+      transparencyConsistencyProved: true,
+      zkCircuitConservationProved: true,
+    },
+  },
+  complianceSha256Hex,
+);
+
+describe("36-tool Shipwright DDD, Enterprise & v18 Frontier MCP server", () => {
+  test("exposes 36 tools, 1-to-1 with capability catalog and handler registry", () => {
     const handlers = buildShipwrightMcpHandlers();
-    expect(SHIPWRIGHT_MCP_TOOLS).toHaveLength(27);
+    expect(SHIPWRIGHT_MCP_TOOLS).toHaveLength(36);
     const catalogMcp = new Set(listCapabilities({ mcpOnly: true }).map((c) => c.mcpTool));
     for (const tool of SHIPWRIGHT_MCP_TOOLS) {
       expect(typeof handlers[tool.name]).toBe("function");
@@ -14,7 +44,7 @@ describe("27-tool Shipwright DDD & Enterprise Pack MCP server", () => {
     }
   });
 
-  test("executes all 27 MCP tools cleanly via JSON-RPC 2.0", async () => {
+  test("executes all 36 MCP tools cleanly via JSON-RPC 2.0", async () => {
     const handlers = buildShipwrightMcpHandlers();
     const argsByTool: Record<string, Record<string, unknown>> = {
       shipwright_capabilities_list: { domain: "quality" },
@@ -67,6 +97,15 @@ describe("27-tool Shipwright DDD & Enterprise Pack MCP server", () => {
       shipwright_supply_chain_verify: { packageName: "zod", version: "3.24.2" },
       shipwright_migrate_verify: { id: "20261222_loyalty" },
       shipwright_comply_gate: { modelId: "router-v16", dropArm: false },
+      shipwright_protocol_verify: { protocol: "lease", steps: 4 },
+      shipwright_zk_prove: { statementId: "test-zk-1" },
+      shipwright_runtime_attest: { service: "checkout-api", simulateDrift: false },
+      shipwright_contract_verify: { breaking: false },
+      shipwright_mesh_verify: { targetRepo: "acme/checkout-web" },
+      shipwright_enclave_verify: { quote: QUOTE, measurement: "a".repeat(64) },
+      shipwright_compose_verify: { topology: "safe" },
+      shipwright_chaos_synthesize: { scenarioId: "stale_epoch_race" },
+      shipwright_autopilot_verify: { receipt: AUTOPILOT_RECEIPT },
     };
 
     for (const tool of SHIPWRIGHT_MCP_TOOLS) {
@@ -84,5 +123,22 @@ describe("27-tool Shipwright DDD & Enterprise Pack MCP server", () => {
       expect(result.isError).toBe(false);
       expect(result.structuredContent).toBeDefined();
     }
+  });
+
+  test("enclave and autopilot tools judge the caller's file and never call it trusted", async () => {
+    const h = buildShipwrightMcpHandlers();
+    const enclave = h.shipwright_enclave_verify;
+    const autopilot = h.shipwright_autopilot_verify;
+    if (!enclave || !autopilot) throw new Error("handlers missing");
+    const call = async (fn: typeof enclave, a: Record<string, unknown>) => fn(a);
+    expect(call(enclave, {})).rejects.toThrow("nothing was checked");
+    expect(call(autopilot, {})).rejects.toThrow("nothing was checked");
+    expect(await call(enclave, { quote: QUOTE, measurement: "c".repeat(64) })).toMatchObject({
+      intact: false,
+      sealedByTrustedKey: false,
+    });
+    expect(
+      await call(autopilot, { receipt: { ...AUTOPILOT_RECEIPT, service: "other" } }),
+    ).toMatchObject({ intact: false, sealedByTrustedKey: false });
   });
 });

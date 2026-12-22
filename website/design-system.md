@@ -2,6 +2,29 @@
 
 Version 3.0 — March 2026
 
+> **Landing page and docs headings (December 2026).** The landing page (`src/pages/index.astro`,
+> `src/landing/`) has its own direction, and the docs borrow its accent and heading face:
+>
+> - **Idea.** A pull request is the part above the waterline. The pipeline is a ship whose 16 sails
+>   are the 16 stages. One ship sails the whole page in WebGL 2, from dawn through night and storm to
+>   morning: `model.ts` is its shape, `shaders.ts` and `sea.ts` draw it, `moods.ts` holds the light
+>   for each section, `voyage.ts` ties it to the scroll and `shots.ts` runs the attacks. A section
+>   joins in with `data-mood`; its waterline is the bottom of its `data-waterline` element.
+> - **The helm.** The ship's wheel (`wheel.ts`) is how visitors pick one of six checks. Each check in
+>   `checks.ts` has a file that fails, the same file fixed, and the output of both.
+> - **Claims.** Say "control plane" and "machine-checked models of its core safety rules". Don't say
+>   Shipwright or its code is formally verified until the proofs are tied to the TypeScript.
+> - **Fallbacks.** Reduced motion and machines without a graphics card get still frames that change
+>   on scroll. Without WebGL 2 the section colours and `public/still.webp` stand in.
+> - **Facts.** Stage and template facts come from
+>   `templates/pipelines/*.json`, and the install command from the root `package.json`.
+> - **Colour.** Red lead `#ff5a2b`, deep sea `#06231f`, ink `#0d211d`, mist `#cfe4da`, white. Orange
+>   means "now" or "waits for you". No cyan and purple gradients.
+> - **Type.** Archivo at 125% width for headings, Archivo for text, JetBrains Mono for commands.
+> - **Copy.** Plain words. Any output shown is real output from the version on the page.
+>
+> The sections below still describe the dashboard.
+
 ---
 
 ## 1. Brand Strategy

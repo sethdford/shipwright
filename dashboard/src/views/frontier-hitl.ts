@@ -29,7 +29,7 @@ export function renderHitlAndTraceCard(): string {
     }),
     renderScorecardSection("data-autonomy-v8", "v8.0 Beyond-Late-2026-Frontier &amp; Hybrid Post-Quantum Control Plane", "v8-verdict-badge", "v8.0 Loading…", "v8-engines-grid", "Loading v8.0 Beyond-Frontier engines…", {
       id: "v8-telemetry-bar",
-      fallback: "Reading live ADR-0033 engines, PASAC 5-layer BAS, SGVR clarity &amp; WOTS-SHA256 PQ attestations…",
+      fallback: "Reading live ADR-0033 engines, PASAC 5-layer BAS, SGVR clarity &amp; sealed receipts…",
     }),
     renderScorecardSection("data-autonomy-v7", "v7.0 Zero-Human-Review &amp; &lt;250-LOC PCC Kernel", "v7-verdict-badge", "v7.0 Loading…", "v7-pillars-grid", "Loading v7.0 Zero-Human-Review pillars…", {
       id: "v7-telemetry-bar",
@@ -234,7 +234,7 @@ function hydrateAllScorecards(root: HTMLElement): void {
     gridId: "#v8-engines-grid",
     fallbackVer: "8.0.0",
     formatBar: (d) =>
-      `${String(d.adr ?? "ADR-0033")} · ${String(d.generation ?? "beyond-late-2026-frontier")} · PQ: ${String(d.pqSignatureScheme ?? "hybrid_pq_v1")}`,
+      `${String(d.adr ?? "ADR-0033")} · ${String(d.generation ?? "beyond-late-2026-frontier")} · Seal: ${String(d.pqSignatureScheme ?? "Ed25519")}`,
   });
   hydrateAutonomyV7(root);
   hydrateAutonomyV6(root);

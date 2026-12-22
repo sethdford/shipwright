@@ -3175,6 +3175,17 @@ shipwright trust verify --attestation receipt.att.json
 shipwright trust gate --attestation receipt.att.json --files src/cli/commands/hello.ts --json
 ```
 
+## Keyless Sigstore bundles
+
+`trust sign --sigstore` gets a short-lived certificate from Fulcio. When you verify, Shipwright checks that the certificate was issued by the public Sigstore authority and reads the signer from the certificate. Name the signer you expect, because any GitHub workflow can get a certificate:
+
+```bash
+shipwright trust verify bundle.json \
+  --expected-subject '^https://github\.com/acme/widgets/\.github/workflows/release\.yml@'
+```
+
+Shipwright does not check that the bundle is in the public Rekor log, and the result says so. For a private Fulcio, set `SHIPWRIGHT_FULCIO_CHAIN` to its CA chain.
+
 ## Dashboard Visibility
 
 Open **Safety → Frontier Control Plane** in the [Dashboard](/shipwright/guides/dashboard/) to view live Ed25519 attestation readiness, verified receipt counts, and the 3-tier policy matrix.
@@ -3473,7 +3484,7 @@ Shipwright **v14.0 (`ADR-0039`)** and **v15.0 (`ADR-0040`)** drop formal verific
 - These are commands you run yourself. The pipeline does not run them on your change.
 - They need Rust, Lean 4 and Z3, on Linux. If one is missing, the check fails. Since v15.0.1 they work from any folder.
 - The Lean theorems are about models of the core rules. Nothing yet links them to the TypeScript that runs.
-- `prove attest --verify` shows that a receipt was not altered. It does not show who made it, because the public key travels inside the receipt.
+- `prove attest --verify` accepts a receipt only if a key you trust sealed it: this machine's own, or a public key you put in `~/.shipwright/trusted-keys/`. Receipts made before v17 have no seal and no longer verify.
 - With Rust 1.97, `prove tcb` can fail its binary audit, and `prove attest` and `shipwright demo` then fail too.
 </Aside>
 
@@ -3487,7 +3498,7 @@ Shipwright **v14.0 (`ADR-0039`)** and **v15.0 (`ADR-0040`)** drop formal verific
 | **ELF64 & Hardware Intel CET** | `ADR-0039`/`0040` | `shipwright prove binary --require-cet` | Program-Header-authoritative ELF64 parser (`native/binary-verifier-rs`) enforcing PIE, Full RELRO, NX stack, strict W^X, zero `RPATH`/`RUNPATH`, 19 forbidden imports, trap opcode scan, hardware Intel CET (`PT_GNU_PROPERTY` `IBT`/`SHSTK`, `endbr64` count, ROP density), and deterministic SHA-256 Merkle root. |
 | **Hermetic `seccomp-bpf` Sandbox** | `ADR-0039`/`0040` | `shipwright guard sandbox --hermetic` | Applies POSIX `setrlimit` (`RLIMIT_CORE=0`, `NOFILE<=1024`, `FSIZE<=256MiB`) + unprivileged `unshare(CLONE_NEWUSER\|CLONE_NEWNET)` before locking `PR_SET_NO_NEW_PRIVS` + 46-instruction `seccomp-bpf` proved leak-free across 2^96 inputs by Z3 `QF_BV`. |
 | **Zero-JS Native Rust TCB (`G9_MACHINE_TCB`)** | `ADR-0039`/`0040` | `shipwright prove tcb` · `shipwright pcc verify --machine-tcb` | Mirrors all 4 Lean 4 modules outside Bun/JS (`12/12`), pre-exec ELF64 audited (`--forbid-raw-syscalls`), executed strictly inside `sandbox-rs`, cross-attested bit-for-bit, and wired into the `<250`-LOC PCC kernel as Gate 9. |
-| **Signed `WOTS-SHA256-w16` Machine ProofReceipts** | `ADR-0040` (v15) | `shipwright prove attest [--out <file>] [--verify <file>]` | Executes all live v15 engines and binds commit SHA, Lean 4 theorem count, Lean 4 → Rust CIC export SHA-256, `QF_BV` + LRAT, ELF64 Merkle root, hermetic `rlimit` + `seccomp-bpf`, and native TCB SHA-256 into an offline-verifiable 67-chain post-quantum receipt. |
+| **Sealed Machine ProofReceipts** | `ADR-0040` (v15) | `shipwright prove attest [--out <file>] [--verify <file>]` | Executes all live v15 engines and binds commit SHA, Lean 4 theorem count, Lean 4 → Rust CIC export SHA-256, `QF_BV` + LRAT, ELF64 Merkle root, hermetic `rlimit` + `seccomp-bpf`, and native TCB SHA-256 into one receipt, sealed with this machine's key: Ed25519, plus ML-DSA-65 when Bun supports it ([ADR-0044](https://github.com/sethdford/shipwright/blob/main/docs/adr/0044-trusted-receipt-seals.md)). |
 | **v13.0 AI-Research Verified Autonomy** | `ADR-0038` (v13) | `shipwright guard lock` · `shipwright eval mutate-gates` · `shipwright spec probe` · `shipwright canary dro` | Pre-execution Honesty Spec Lock (`L1/L5/L6`), 10-fault Gate Mutator (`100%` kill / `0%` FPR), live Z3 `#probe` + `B1–B8` Claim Gate, De Bruijn AST canonicalizer, AutoSpec-Fix CEGAR, and Wasserstein-1 DRO TailCVaR with Z3 `QF_LRA` continuous drift proofs. |
 
 ## End-to-End CLI Walkthrough
@@ -3508,7 +3519,7 @@ shipwright guard sandbox --hermetic --json
 # 5. Enforce Gate 9 (G9_MACHINE_TCB) in the <250-LOC PCC merge kernel
 shipwright pcc verify --machine-tcb --json
 
-# 6. Sign & offline-verify a 67-chain WOTS-SHA256-w16 Machine ProofReceipt
+# 6. Seal a machine receipt, then verify it offline
 shipwright prove attest --json
 shipwright prove attest --verify ~/.shipwright/v15-machine-receipt.json --json
 ```
@@ -3545,13 +3556,13 @@ Shipwright **v16.0 (`ADR-0041`)** turns Shipwright's machine-verified verificati
 | **1. Autonomous Ops & AIOps** | `shipwright ops demo --json` | `shipwright_ops_plan` | Z3 `QF_LIA` blast-radius, quorum, traffic-shift & hourly cost bounds + automatic inverse rollback | `OpsWriter` / `FencedOpsWriter` |
 | **2. Verified Data Pipelines** | `shipwright data demo --json` | `shipwright_data_verify` | Schema widening + Z3 `QF_LIA` column-level `PUBLIC < INTERNAL < PII < PCI` IFC + Shadow-Twin row/revenue drift | `DataWriter` / `FencedDataWriter` |
 | **3. IaC Policy & Cloud FinOps** | `shipwright iac demo --json` | `shipwright_iac_audit` | Z3 `QF_LIA` Terraform/K8s hardening (0 wildcard IAM, 0 public S3, 0 open DB ports, 0 privileged pods) + p99 FinOps right-sizing | Read-only prover |
-| **4. Zero-Trust Supply-Chain** | `shipwright supply-chain demo --json` | `shipwright_supply_chain_verify` | CycloneDX SBOM & lockfile pinning + live `binary-verifier-rs --audit` + `sandbox-rs --hermetic` + `WOTS-SHA256-w16` receipt | Offline PQ verifier |
+| **4. Zero-Trust Supply-Chain** | `shipwright supply-chain demo --json` | `shipwright_supply_chain_verify` | CycloneDX SBOM & lockfile pinning + live `binary-verifier-rs --audit` + `sandbox-rs --hermetic` + sealed receipt | Receipt verifier |
 | **5. Zero-Downtime DB Migrations** | `shipwright migrate demo --json` | `shipwright_migrate_verify` | Z3 `QF_LIA` expand-contract lock-safety & reversibility + live dual-version (N-1 / N+1) SQLite query verification | `MigrationWriter` / `FencedMigrationWriter` |
-| **6. MLOps & Regulated Compliance** | `shipwright comply demo --json` | `shipwright_comply_gate` | Honesty Lock ML gate (0 silent arm drops + exact sign-test) + Z3 double-entry conservation + `WOTS-SHA256-w16` SOC 2 / ISO 27001 / HIPAA bundle | Offline PQ verifier |
+| **6. MLOps & Regulated Compliance** | `shipwright comply demo --json` | `shipwright_comply_gate` | Honesty Lock ML gate (0 silent arm drops + exact sign-test) + Z3 double-entry conservation + sealed SOC 2 / ISO 27001 / HIPAA evidence bundle | Receipt verifier |
 
-## Production Real-File & Offline WOTS Verification (`v16.1`)
+## Production Real-File & Offline Receipt Verification (`v16.1`)
 
-Every Enterprise Pack operates directly on real manifests, SQL files, JSON specs, CLI flags, and offline post-quantum artifacts (exiting `0` on proof, `2` fail-closed on violation or tamper):
+Every Enterprise Pack operates directly on real manifests, SQL files, JSON specs, CLI flags, and sealed receipts (exiting `0` on proof, `2` fail-closed on violation or tamper):
 
 ```bash
 # Pack 1 — Verify a real alert or scaling target with Z3 + F10 fencing
@@ -3565,16 +3576,51 @@ shipwright data verify --file pipeline.json --json
 shipwright iac verify --file infra/main.tf --json
 shipwright iac verify --file k8s/deployment.yaml --json
 
-# Pack 4 — Sign a WOTS-SHA256-w16 release receipt & verify offline
-shipwright supply-chain attest --out release-receipt.json --json
+# Pack 4 — Seal a release receipt & verify offline. Without --advisories it says the CVE scan was not run
+shipwright supply-chain attest --lockfile bun.lock --release v1.2.0 --out release-receipt.json --json
 shipwright supply-chain verify --receipt release-receipt.json --json
 
 # Pack 5 — Verify a real SQL migration (-- DOWN split + Z3 expand-contract)
 shipwright migrate verify --file migrations/001_expand.sql --phase expand --json
 
-# Pack 6 — Sign a WOTS-SHA256-w16 SOC 2 / ISO 27001 / HIPAA bundle & verify offline
-shipwright comply bundle --out compliance-bundle.json --json
+# Pack 6 — Seal a bundle over your own SOC 2 / ISO 27001 / HIPAA evidence files & verify offline
+shipwright comply bundle --evidence evidence.json --out compliance-bundle.json --json
 shipwright comply verify --bundle compliance-bundle.json --json
+```
+
+`verify` accepts a receipt only if a key you trust sealed it: this machine's own, or a public key you put in `~/.shipwright/trusted-keys/` ([ADR-0044](https://github.com/sethdford/shipwright/blob/main/docs/adr/0044-trusted-receipt-seals.md)).
+
+The compliance evidence file names your evidence. Shipwright runs the ML gate and the ledger check, hashes each text file and seals the result. It does not judge whether a file satisfies its control.
+
+```json
+{
+  "organization": "acme",
+  "releaseTag": "v1.2.0",
+  "mlRelease": {
+    "modelId": "router-v2",
+    "baselineArms": ["swe-holdout"],
+    "candidateArms": ["swe-holdout"],
+    "holdoutContaminationRate": 0,
+    "pairedWins": 8,
+    "pairedLosses": 0,
+    "p99LatencyMs": 740,
+    "maxP99LatencyMs": 1200,
+    "costPer1kCents": 16,
+    "maxCostPer1kCents": 25
+  },
+  "ledger": {
+    "entries": [
+      { "account": "cash", "debitCents": 100, "creditCents": 0 },
+      { "account": "payable", "debitCents": 0, "creditCents": 100 }
+    ],
+    "minAccountBalanceCents": 0
+  },
+  "controls": [
+    { "framework": "SOC2", "controlId": "CC6.1", "title": "Access control", "evidence": "evidence/access-review.md" },
+    { "framework": "ISO27001", "controlId": "A.8.25", "title": "Secure development", "evidence": "evidence/sdlc.md" },
+    { "framework": "HIPAA", "controlId": "164.312(b)", "title": "Audit controls", "evidence": "evidence/audit-log.csv" }
+  ]
+}
 ```
 
 ## Try All 6 Packs Live (Zero API Keys)
@@ -3596,6 +3642,106 @@ shipwright comply demo --json
 
 - **Dashboard API:** `GET /api/frontier/v16` reports all 6 active domain engines and live run counters (`~/.shipwright/v16-telemetry.json`) surfaced in **Safety → Proof & Quality** (`v5.0–v16.1`).
 - **Agent Discovery:** run `shipwright capabilities --json` or `shipwright mcp-server --describe` to inspect all **27 governed MCP tools** mediated by the TAP Reference Monitor.
+
+---
+# v17.0 Distributed BMC, Zero-Knowledge, Runtime Guard & Proof Mesh
+URL: https://sethdford.github.io/shipwright/guides/v17-distributed-zk-runtime-mesh/
+
+Shipwright **v17.0 (`ADR-0042`)** extends Shipwright beyond single-repo, pre-deploy checks into **multi-step distributed protocol verification, zero-knowledge external auditing, live post-deploy runtime attestation, real enterprise format connectors, formal wire-contract subtyping, and cross-repo federated proof meshes**.
+
+## The 6 v17.0 Frontier Pillars
+
+| Pillar | CLI Command | MCP Tool | Formal / Cryptographic Guarantee |
+| --- | --- | --- | --- |
+| **1. Distributed Protocol BMC** | `shipwright protocol demo --json` | `shipwright_protocol_verify` | Multi-step Z3 `QF_LIA` Bounded Model Checking proving F10 lease split-brain impossibility & saga atomicity with concrete counterexample traces |
+| **2. Zero-Knowledge Compliance** | `shipwright zk demo --json` | `shipwright_zk_prove` | Salted SHA-256 Merkle commitment tree + Fiat-Shamir challenge + 67-chain `WOTS-SHA256-w16` root signature with zero confidential secret leakage |
+| **3. Continuous Runtime Guard** | `shipwright runtime demo --json` | `shipwright_runtime_attest` | Zero-crate Rust `runtime-guard-rs` binary #5 live SHA-256/posture watchdog + Z3 `QF_LIA` rollback quorum proof + F10-fenced quarantine |
+| **4. Real Enterprise Connectors** | `shipwright iac` / `ops` / `supply-chain` | Existing Pack tools | Native `terraform show -json`, `kubectl get -o json`, `Cargo.lock`/`package-lock.json`/`bun.lock` → CycloneDX 1.6 SBOMs, and Alertmanager/PagerDuty v3 webhooks |
+| **5. API / Wire Contract Prover** | `shipwright contract demo --json` | `shipwright_contract_verify` | OpenAPI, JSON Schema & Protobuf (`.proto`) parser + Z3 `QF_LIA` Liskov subtyping (`req_old ⇒ req_new`, `resp_new ⇒ resp_old`, wire-tag immutability) |
+| **6. Federated Proof Mesh** | `shipwright mesh demo --json` | `shipwright_mesh_verify` | Merkle-chained Fleet Proof Registry + transitive cross-repo verification + WOTS-signed Proof-Carrying A2A v1.0 task handoffs |
+
+## Production Real-File & Offline Commands
+
+```bash
+# Pillar 1 — Multi-step Z3 BMC on a distributed protocol spec
+shipwright protocol verify --file protocol.json --steps 8 --json
+
+# Pillar 2 — Generate & verify a Zero-Knowledge selective-disclosure audit proof offline
+shipwright zk prove --bundle compliance-bundle.json --disclose soc2_controls_passed,ledger_balanced --out zk-proof.json --json
+shipwright zk verify --proof zk-proof.json --json
+
+# Pillar 3 — Attest a live binary/config & fail-closed on 1-byte tamper drift
+shipwright runtime attest --file ./service-bin --json
+shipwright runtime watch --file ./service-bin --expected-sha256 <sha256> --json
+
+# Pillar 4 — Verify real Terraform JSON plans, Alertmanager webhooks & CycloneDX 1.6 lockfiles
+shipwright iac verify --file tfplan.json --json
+shipwright ops verify --file alertmanager-webhook.json --json
+shipwright supply-chain attest --lockfile Cargo.lock --sbom-out sbom.cdx.json --json
+
+# Pillar 5 — Prove OpenAPI / Protobuf backward compatibility via Z3 Liskov subtyping
+shipwright contract verify --base api-v1.proto --head api-v2.proto --json
+
+# Pillar 6 — Sign & verify a Proof-Carrying A2A v1.0 handoff across repositories
+shipwright mesh handoff --out handoff.json --json
+shipwright mesh verify-handoff --file handoff.json --json
+```
+
+## Live Control Plane Studio & Discovery
+
+- **Dashboard API:** `GET /api/frontier/v17` surfaces all 6 active engines and live `~/.shipwright/v17-telemetry.json` counters in **Control Plane Studio**.
+- **39-Stage Live Demo:** `shipwright demo` executes all 39 non-mocked proofs (`v5.0–v17.0`) with zero API keys.
+- **32 Governed MCP Tools:** `shipwright mcp-server --describe` exposes all 32 TAP-governed tools.
+
+---
+# v18.0 Unbounded k-Induction, Rust ZK Circuits, Enclave & Autopilot
+URL: https://sethdford.github.io/shipwright/guides/v18-inductive-zk-enclave-autopilot/
+
+Shipwright **v18.0 (`ADR-0043`)** pushes formal verification and autonomous operations past bounded checks into **unbounded inductive proofs**, **true arithmetic zero-knowledge circuits in zero-crate Rust**, **hardware-bound RFC 6962 transparency logs**, **multi-service assume-guarantee composition**, **automatic chaos-to-invariant synthesis**, and a **live closed-loop Proof-Carrying Autopilot**.
+
+## The 6 Deep-Frontier Pillars
+
+| Pillar | Command | Verification Engine |
+| :--- | :--- | :--- |
+| **1. Unbounded k-Induction + Lean 4** | `shipwright protocol --inductive --json` | Z3 `QF_LIA` base + inductive step for all `t ∈ ℕ` + zero-`sorry` Lean 4 theorem `unbounded_no_split_brain` |
+| **2. Rust 255-bit Arithmetic ZK (`zk-prover-rs`)** | `shipwright zk --circuit --json` | Zero-crate Rust TCB binary #6 (Full RELRO + PIE): 255-bit Pedersen homomorphic conservation + Fiat-Shamir Schnorr + 16-bit CDS 1-out-of-2 OR SLO range proofs |
+| **3. RFC 6962 Transparency & Enclave Quotes** | `shipwright enclave demo --json` | Exact RFC 6962 §2.1 inclusion & consistency proofs (`oldRoot ⊑ newRoot`) + an integrity and measurement check for AMD SEV-SNP / Intel TDX / AWS Nitro / TPM 2.0 quotes. The hardware vendor's signature is not checked |
+| **4. Assume-Guarantee Multi-Service Compose** | `shipwright compose demo --json` | Microservice DAG acyclicity, auth-level monotonicity, RPS amplification, worst-case latency SLO, and retry-storm cap proofs in Z3 `QF_LIA` |
+| **5. Adversarial Chaos-to-Invariant Synthesizer** | `shipwright chaos demo --json` | Deterministic fault injector + Delta Debugging (`ddmin`) trace shrinker + Z3 `QF_LIA` regression guard synthesis (`sat` unguarded → `unsat` guarded) |
+| **6. Closed-Loop Proof-Carrying Autopilot** | `shipwright autopilot demo --json` | Live SQLite expand-contract Z3 migration + `runtime-guard-rs` + Z3/F10 fenced rollback + RFC 6962 consistency + `zk-prover-rs` conservation → a receipt. The demo uses sample data, so its receipt is not sealed |
+
+## Quick Verification Commands
+
+```bash
+# 1. Prove F10 Lease & Saga safety for ALL unbounded traces (Z3 k-induction + Lean 4)
+shipwright protocol --inductive --json
+
+# 2. Prove hidden debits == hidden credits in zero knowledge (zero-crate Rust zk-prover-rs)
+shipwright zk --circuit --debits 400,600 --credits 750,250 --out bal-proof.json --json
+shipwright zk --verify-circuit bal-proof.json --json
+
+# 3. Verify RFC 6962 append-only log consistency & AMD SEV-SNP enclave quote
+shipwright enclave demo --out enclave-quote.json --json
+# Exits 2: the demo quote is intact, but nothing trusted vouches for it
+shipwright enclave verify-quote --file enclave-quote.json --expected-measurement <sha256> --json
+
+# 4. Prove microservice DAG SLO safety and catch cascading 27x retry storms
+shipwright compose demo --json
+
+# 5. Shrink chaos traces with ddmin and synthesize Z3-verified regression guards
+shipwright chaos demo --json
+
+# 6. Run the closed-loop autopilot on sample data (verify exits 2: a demo receipt is never sealed)
+shipwright autopilot demo --out autopilot-receipt.json --json
+shipwright autopilot verify --file autopilot-receipt.json --json
+```
+
+## Control Plane Integration
+
+- **36 Governed MCP Tools:** Adds `shipwright_enclave_verify`, `shipwright_compose_verify`, `shipwright_chaos_synthesize`, and `shipwright_autopilot_verify` behind the TAP Reference Monitor.
+- **43-Stage Zero-API-Key Demo:** `shipwright demo --json` runs all 43 verification stages live, including all 6 v18 pillars.
+- **Dashboard Studio Telemetry:** `GET /api/frontier/v18` exposes live counters from `~/.shipwright/v18-telemetry.json` and renders the v18 card in Control Plane Studio.
+- **6 Zero-Crate Rust TCB Binaries:** `.github/workflows/release.yml` builds, ELF64-audits (PIE + NX + Full RELRO), and self-tests `dual-kernel-rs`, `binary-verifier-rs`, `sandbox-rs`, `tcb-kernel-rs`, `runtime-guard-rs`, and `zk-prover-rs`.
 
 ---
 # v6.0 Safeguards, Production Twins & BOED
@@ -3736,7 +3882,7 @@ Shipwright v8.0 closes the six structural bottlenecks separating proof-carrying 
 | **3. Selective Step-Level Action Verifier** | SWE-Verifier (`arXiv:2610.30284`) | `delivery/domain/selective-verifier` | Micro-branches only `< 5%` high-leverage steps (`~1.08×` vs `4.19×` Best-of-N, `> 70%` savings) with a two-stage rubric selector and hard safety/test vetoes. |
 | **4. SGVR Milestones & Ambiguity Entropy Gate** | SGVR & Active Clarification (`arXiv:2612.26814`) | `shipwright spec clarity\|milestones --file <doc.md>` | Halts high-entropy vague issues with `1–3` highest-information-gain questions before coding starts and binds `plan.md` to executable drift-catching milestones. |
 | **5. Multi-PR Release Evolution Campaign Engine** | SWE-EVO (`arXiv:2512.18470`) / SWE Refactor Bench | `shipwright campaign plan\|verify\|rollback --file <campaign.json>` | Schedules conflict-free topological waves with disjoint `ownedPaths` packing, verifies inter-PR ABI contracts fail-closed, and computes stacked rollback/rebase plans. |
-| **6. Socratic Trace Compiler + Hybrid PQ Receipts** | Socratic-SWE (`arXiv:2606.07412`) + Dec 2026 Joint PQC Roadmap | `learning/socratic-trace-compiler` + `delivery/pq-attestation` | Mines recurring CEGAR/PCC/review failures into ranked micro-regression rules (`SOC-NNN`) and signs receipts with `hybrid_pq_v1` (`Ed25519` + 67-chain FIPS 180-4 `WOTS-SHA256-w16`). |
+| **6. Socratic Trace Compiler + Sealed Receipts** | Socratic-SWE (`arXiv:2606.07412`) + Dec 2026 Joint PQC Roadmap | `learning/socratic-trace-compiler` + `delivery/receipt-keyring` | Mines recurring CEGAR/PCC/review failures into ranked micro-regression rules (`SOC-NNN`) and seals the proof receipt with this machine's key: `Ed25519`, plus `ML-DSA-65` when Bun supports it. |
 
 ## End-to-End CLI Walkthrough
 
@@ -3774,7 +3920,7 @@ Query live Shipwright v8.0 telemetry from the dashboard (`shipwright dashboard s
 curl -s http://127.0.0.1:8767/api/frontier/v8 | jq .
 ```
 
-The live pipeline PR stage also writes `v8-assurance.json`, `pq-attestation.json` (`hybrid_pq_v1`), and `socratic-rules.md` into `.claude/pipeline-artifacts/` on every autonomous run.
+The live pipeline PR stage also writes `v8-assurance.json`, `receipt-seal.json`, and `socratic-rules.md` into `.claude/pipeline-artifacts/` on every autonomous run.
 
 ---
 # v9.0 Post-Late-2026-Frontier
@@ -4422,7 +4568,7 @@ import { Tabs, TabItem, Steps } from "@astrojs/starlight/components";
 <Tabs>
   <TabItem label="From source">
     ```bash
-    git clone --branch v15.0.1 https://github.com/sethdford/shipwright.git
+    git clone --branch v17.0.0 https://github.com/sethdford/shipwright.git
     cd shipwright
     bun install && bun run dashboard:build && bun link
     ```
@@ -4430,7 +4576,7 @@ import { Tabs, TabItem, Steps } from "@astrojs/starlight/components";
   <TabItem label="Bun (CLI only)">
     ```bash
     # No dashboard UI in this install
-    bun add -g github:sethdford/shipwright#v15.0.1
+    bun add -g github:sethdford/shipwright#v17.0.0
     ```
   </TabItem>
 </Tabs>
@@ -4439,7 +4585,7 @@ Install from GitHub for now. The npm package `shipwright-cli` is still 3.3.0 and
 
 ## See It Work Without an API Key
 
-The demo runs 28 checks with no API key. With Bun and Z3 installed, 22 of them should pass anywhere. The other six test the v14 machine-level tools and also need Rust and Lean 4, on Linux. A missing tool shows as a failed check, and the demo then ends with "VERIFICATION FAILED".:
+The demo runs 39 checks with no API key. Most of them need only Bun and Z3. A few test machine-level tools and also need Rust and Lean 4, on Linux. A missing tool shows as a failed check, and the demo then ends with "VERIFICATION FAILED":
 
 ```bash
 shipwright demo
@@ -6103,6 +6249,7 @@ The TypeScript pipeline uses `SHIPWRIGHT_ROUTE_MODE` (`shadow` or `apply`) in pl
 | `SHIPWRIGHT_ALLOW_CORRELATED_REVIEW` | `0`                                                          | `0`, `1`                     |                                   | Explicit override allowing same-family review/judge stages (always logged in audit events)     |
 | `SHIPWRIGHT_ATTESTATION_KEY`     | unset                                                            | path or PEM                  |                                   | Ed25519 key for signing SLSA/in-toto `ProofReceipt` attestations (ADR-0021)                    |
 | `SHIPWRIGHT_OIDC_TOKEN`          | unset                                                            | OIDC JWT                     |                                   | Keyless Sigstore OIDC token for `shipwright trust sign --sigstore` (ADR-0026)                  |
+| `SHIPWRIGHT_FULCIO_CHAIN` | unset | PEM file path | | CA chain of a private Fulcio, issuing CA first, for `shipwright trust verify`. Unset: the public Sigstore chain (ADR-0044) |
 | `SHIPWRIGHT_PROOF`               | `auto`                                                           | `auto`, `on`, `off`          |                                   | Run-the-app proof engine control (ADR-0019)                                                    |
 | `SHIPWRIGHT_ANTIGAMING_SCRUB`    | `1`                                                              | `0`, `1`                     |                                   | Scrubs git history in disposable agent worktrees to prevent holdout leakage (ADR-0027)         |
 | `SHIPWRIGHT_CANARY_SLO_ERROR_PCT`| `5`                                                              | percent                      |                                   | Canary error-rate threshold (%) for `POST /api/otlp/v1/traces` auto-rollback                   |
@@ -6969,6 +7116,14 @@ Manage GitHub OAuth & multi-user authentication credentials
 shipwright auth <login|logout|status|users|switch|token|user|help> [args]
 ```
 
+## `autopilot`
+
+Closed-Loop Proof-Carrying Autopilot — shadow DB + runtime-guard-rs + Z3 F10 rollback + RFC 6962 + zk-prover-rs
+
+```text
+shipwright autopilot <run [--out receipt.json] | verify --file receipt.json | demo> [--json]
+```
+
 ## `bench`
 
 Head-to-head benchmark: Shipwright vs bare Claude Code and other agents, graded by hidden tests
@@ -7120,6 +7275,14 @@ Generate release notes and recommend semantic version bumps
 shipwright changelog <generate|preview|version|migrate|formats|help>
 ```
 
+## `chaos`
+
+Adversarial Chaos-to-Invariant Synthesizer — ddmin trace shrinking & Z3 regression guard proofs
+
+```text
+shipwright chaos <run [--scenario id] | demo> [--json]
+```
+
 ## `checkpoint`
 
 Save and restore mid-stage pipeline checkpoints & Claude resume context
@@ -7154,10 +7317,18 @@ shipwright cleanup [--force]
 
 ## `comply`
 
-AI/ML Model Ops Release Gate & WOTS-signed SOC 2 / ISO 27001 / HIPAA Compliance Bundle
+Seal SOC 2 / ISO 27001 / HIPAA evidence files, an ML release gate and a ledger check into one bundle
 
 ```text
-shipwright comply <verify --bundle file.json | bundle [--out file.json] | ml-gate | audit | demo> [--json]
+shipwright comply <verify --bundle file.json | bundle --evidence evidence.json [--out file.json] | demo> [--json]
+```
+
+## `compose`
+
+Assume-Guarantee Compositional Multi-Service Verifier — Z3 QF_LIA SLO, auth & retry-storm proofs
+
+```text
+shipwright compose <verify --file topology.json | demo> [--json]
 ```
 
 ## `connect`
@@ -7174,6 +7345,14 @@ Context gathering engine for pipeline stages
 
 ```text
 shipwright context <gather|show|clear|help> [options]
+```
+
+## `contract`
+
+Formal API / Wire-Protocol & Liskov Compatibility Prover — OpenAPI, JSON Schema, Protobuf -> Z3
+
+```text
+shipwright contract <verify --base old --head new | demo> [--json]
 ```
 
 ## `cost`
@@ -7358,6 +7537,14 @@ METRICS REFERENCE
   Change Failure Rate — % of deployments requiring hotfix (lower is better)
   MTTR                — Hours to restore after failure (lower is better)
   Rework Rate         — % of runs requiring self-heal rework (lower is better)
+```
+
+## `enclave`
+
+RFC 6962 Transparency Log & Hardware Attestation Quote Verifier (SEV-SNP / TDX / Nitro / TPM2)
+
+```text
+shipwright enclave <verify-quote --file quote.json --expected-measurement sha256 | demo [--out quote.json]> [--json]
 ```
 
 ## `env`
@@ -7819,7 +8006,7 @@ shipwright loop <goal> [--max-iterations N] [--test-cmd CMD] [--resume]
 
 ## `mcp-server`
 
-Expose 27 governed Shipwright DDD verification, planning, enterprise, and routing tools over MCP
+Expose 36 governed Shipwright DDD verification, planning, enterprise, and frontier tools over MCP
 
 ```text
 shipwright mcp-server [--list] [--describe] [--once '<json-rpc>']
@@ -7864,6 +8051,14 @@ Speculative semantic merge queue, AST-CRDT workspace conflict oracle & Merkle pr
 
 ```text
 shipwright merge-train <plan|verify-merkle|crdt> [--input PATH] [--leaf N] [--demo] [--json]
+```
+
+## `mesh`
+
+Federated Multi-Repo Proof-Carrying Mesh — Merkle Fleet Registry & sealed A2A handoffs
+
+```text
+shipwright mesh <verify-handoff --file handoff.json | seal --file handoff.json | demo [--out file.json]> [--json]
 ```
 
 ## `migrate`
@@ -8071,6 +8266,14 @@ DESCRIPTION
   Run-the-app proof (ADR-0019) & Computer-Use Behavioral Proof (v6.0 Pillar 4): starts the app
   the current branch changed, drives changed flows, or verifies a live HTTP/DOM endpoint with
   SHA-256 evidence digests bindable into ProofReceipt attestations.
+```
+
+## `protocol`
+
+Bounded Temporal & Distributed Protocol Prover — multi-step Z3 BMC with counterexample traces
+
+```text
+shipwright protocol <verify --file protocol.json | demo> [--steps K] [--json]
 ```
 
 ## `prove`
@@ -8298,6 +8501,14 @@ Eval-ratcheted self-evolving coding rules (RuleEvolve) & silent skill-rot audito
 shipwright rules <evolve|audit-skills> [--demo | --pool FILE | --dir .claude/skills] [--ratchet-accept] [--json]
 ```
 
+## `runtime`
+
+Continuous Runtime Attestation & Drift-to-Rollback — Rust runtime-guard-rs + Z3 quorum + F10
+
+```text
+shipwright runtime <attest --file target | watch --file target --expected-sha256 hex | demo> [--json]
+```
+
 ## `satisfix`
 
 Verify 100% REQ-NNN requirement traceability and block satisficing shortcuts (v7.0)
@@ -8479,7 +8690,7 @@ shipwright stream <start|stop|list|watch|replay|config|help> [args]
 
 ## `supply-chain`
 
-Zero-Trust Supply-Chain — SBOM/lockfile, ELF64 audit, hermetic sandbox & WOTS attestation
+Zero-Trust Supply-Chain — SBOM/lockfile, ELF64 audit, hermetic sandbox & sealed receipt
 
 ```text
 shipwright supply-chain <verify --receipt file.json | attest [--out file.json] | demo> [--json]
@@ -8719,4 +8930,12 @@ EXAMPLES
   shipwright worktree create agent-1 --branch feat    Custom branch name
   shipwright worktree merge-all                       Merge all agent work back to main
   shipwright worktree cleanup                         Remove all worktrees when done
+```
+
+## `zk`
+
+Selective-Disclosure Audit Proofs — salted Merkle commitments, sealed by a trusted key
+
+```text
+shipwright zk <prove [--bundle file.json] [--disclose k1,k2] [--out proof.json] | verify --proof file.json | demo> [--json]
 ```

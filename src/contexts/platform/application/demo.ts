@@ -21,7 +21,7 @@ import {
   stageV8ReleaseCampaign,
   stageV8SelectiveVerifier,
   stageV8SgvrClarity,
-  stageV8SocraticAndPq,
+  stageV8SocraticAndSeal,
   stageV8SpecFaithfulness,
 } from "./demo-v8-stages";
 import {
@@ -48,6 +48,8 @@ import {
   stageV16Ops,
   stageV16SupplyChain,
 } from "./demo-v16-stages";
+import { collectV17Stages } from "./demo-v17-stages";
+import { collectV18Stages } from "./demo-v18-stages";
 
 export interface DemoIO {
   out(text: string): void;
@@ -234,6 +236,8 @@ async function collectV14AndV16Stages(ws: WorkspaceStore): Promise<readonly Demo
     await stageV16SupplyChain(ws, resolveCliArgv),
     await stageV16Migrate(ws, resolveCliArgv),
     await stageV16Comply(ws, resolveCliArgv),
+    ...(await collectV17Stages(ws, resolveCliArgv)),
+    ...(await collectV18Stages(ws, resolveCliArgv)),
   ];
 }
 
@@ -263,7 +267,7 @@ export async function runDemo(
     await stageV8SelectiveVerifier(),
     await stageV8SgvrClarity(ws, resolveCliArgv),
     await stageV8ReleaseCampaign(ws, resolveCliArgv),
-    await stageV8SocraticAndPq(),
+    await stageV8SocraticAndSeal(ws),
     await stageV9SweFuzz(ws, resolveCliArgv),
     await stageV9HarnessTax(ws, resolveCliArgv),
     await stageV9ExpGraph(),

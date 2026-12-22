@@ -57,7 +57,7 @@ export const CAPABILITY_ROWS: readonly CapabilityRow[] = [
   ["quality", "eval", "eval", "read-only", "Evaluate factory promotion gates & regressions"],
   ["quality", "bench", "bench", "local-write", "Run SWE-bench & private holdout benchmark arms"],
   ["quality", "data", "data", "external-fenced", "Verify data schema evolution, Z3 PII IFC & F10 backfill", undefined, "shipwright_data_verify"],
-  ["quality", "supply-chain", "supply-chain", "read-only", "Verify SBOM/lockfile, ELF64, hermetic sandbox & WOTS attestation", undefined, "shipwright_supply_chain_verify"],
+  ["quality", "supply-chain", "supply-chain", "read-only", "Verify SBOM/lockfile, ELF64, hermetic sandbox & sealed receipt", undefined, "shipwright_supply_chain_verify"],
   // planning
   ["planning", "spec-check", "spec-check", "read-only", "Check specification completeness & criteria", undefined, "shipwright_spec_check"],
   ["planning", "spec-clarity", "spec", "read-only", "Score issue ambiguity entropy & clarifying Qs", "clarity", "shipwright_spec_clarity"],
@@ -72,7 +72,7 @@ export const CAPABILITY_ROWS: readonly CapabilityRow[] = [
   ["governance", "exception", "exception", "read-only", "Triage changed paths for zero-human vs review", undefined, "shipwright_exception_triage"],
   ["governance", "immune", "immune", "local-write", "Generate deterministic regressions from incidents"],
   ["governance", "iac", "iac", "read-only", "Verify Terraform/K8s security policies & FinOps sizing in Z3", undefined, "shipwright_iac_audit"],
-  ["governance", "comply", "comply", "read-only", "Enforce ML release gate & sign SOC2/ISO/HIPAA WOTS bundle", undefined, "shipwright_comply_gate"],
+  ["governance", "comply", "comply", "read-only", "Enforce ML release gate & seal SOC2/ISO/HIPAA evidence", undefined, "shipwright_comply_gate"],
   // intelligence
   ["intelligence", "route", "model-route", "read-only", "Select highest-ROI model for stage & complexity", undefined, "shipwright_model_route"],
   ["intelligence", "cross-review", "model-route", "read-only", "Select independent cross-family reviewer model", undefined, "shipwright_cross_family_review_plan"],
@@ -100,9 +100,12 @@ export const CAPABILITY_ROWS: readonly CapabilityRow[] = [
   ["orchestration", "fleet", "fleet", "external-fenced", "Coordinate multi-repository worker fleets"],
   ["orchestration", "sre", "sre", "local-write", "Convert production OTLP alerts into repair runs"],
   ["orchestration", "ops", "ops", "external-fenced", "Verify Z3 blast-radius bounds & F10-fenced AIOps remediation", undefined, "shipwright_ops_plan"],
+  ["orchestration", "runtime", "runtime", "external-fenced", "Run Rust runtime-guard-rs attestation, drift detection & Z3 F10 rollback", undefined, "shipwright_runtime_attest"],
+  ["orchestration", "compose", "compose", "read-only", "Prove multi-service Assume-Guarantee SLO, auth & retry-storm bounds via Z3", undefined, "shipwright_compose_verify"],
   // integrations
-  ["integrations", "mcp", "mcp-server", "read-only", "Serve 27 governed DDD tools over MCP JSON-RPC", undefined, "shipwright_capabilities_list"],
+  ["integrations", "mcp", "mcp-server", "read-only", "Serve 36 governed DDD tools over MCP JSON-RPC", undefined, "shipwright_capabilities_list"],
   ["integrations", "a2a", "a2a", "read-only", "Serve Agent-to-Agent (A2A v1.0) endpoints"],
+  ["integrations", "mesh", "mesh", "read-only", "Verify Merkle multi-repo Fleet Proof Registry & Proof-Carrying A2A handoffs", undefined, "shipwright_mesh_verify"],
   ["integrations", "pr", "pr", "external-fenced", "Inspect, verify, and manage GitHub pull requests"],
   ["integrations", "ci", "ci", "local-write", "Generate & validate hardened GitHub workflows"],
   // teams
@@ -110,7 +113,13 @@ export const CAPABILITY_ROWS: readonly CapabilityRow[] = [
   ["teams", "session", "session", "local-write", "Launch interactive tmux agent team session"],
   // platform
   ["platform", "capabilities", "capabilities", "read-only", "List normalized DDD capabilities & MCP manifest"],
-  ["platform", "demo", "demo", "read-only", "Run 34-stage live zero-API-key proof showcase"],
+  ["platform", "demo", "demo", "read-only", "Run 43-stage live zero-API-key proof showcase"],
+  ["platform", "protocol", "protocol", "read-only", "Run k-step Z3 BMC, unbounded k-induction & Lean 4 protocol verifier", undefined, "shipwright_protocol_verify"],
+  ["platform", "zk", "zk", "read-only", "Generate & verify ZK selective-disclosure & Rust 255-bit Pedersen/CDS circuit proofs", undefined, "shipwright_zk_prove"],
+  ["platform", "enclave", "enclave", "read-only", "Verify RFC 6962 transparency logs & hardware enclave quotes (SEV-SNP/TDX/Nitro/TPM2)", undefined, "shipwright_enclave_verify"],
+  ["platform", "chaos", "chaos", "read-only", "Run ddmin chaos fault injection & synthesize Z3 QF_LIA regression guards", undefined, "shipwright_chaos_synthesize"],
+  ["platform", "autopilot", "autopilot", "external-fenced", "Execute closed-loop Proof-Carrying Autopilot with signed PQ receipt", undefined, "shipwright_autopilot_verify"],
+  ["platform", "contract", "contract", "read-only", "Prove OpenAPI/JSON Schema/Protobuf Liskov wire compatibility via Z3", undefined, "shipwright_contract_verify"],
   ["platform", "doctor", "doctor", "read-only", "Validate local runtime, git, bun, Z3 & gh"],
   ["platform", "env", "env", "local-write", "Hydrate deterministic cached repo environments"],
   ["platform", "init", "init", "local-write", "Initialize Shipwright config in a repository"],

@@ -7,6 +7,36 @@ Versioning follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ---
 
+## [18.0.0] — 2026-12-22
+
+Shipwright **18.0.0 (`ADR-0043`)** pushes formal verification and autonomous operations past bounded checks into **unbounded inductive proofs with Lean 4 export, true 255-bit arithmetic zero-knowledge proofs in zero-crate Rust, RFC 6962 transparency logs + hardware enclave quote verification, multi-service assume-guarantee composition, ddmin chaos-to-invariant synthesis, and a live closed-loop Proof-Carrying Autopilot**:
+
+### Six v18.0 Deep-Frontier Pillars (`ADR-0043`)
+- **Pillar 1 — Unbounded $k$-Induction + Lean 4 Proof Export (`shipwright protocol --inductive`, [#9162](https://github.com/sethdford/shipwright/pull/9162)):** pure F1 `compileKInductionQueries` proves F10 Lease and Distributed Saga invariants for all $t \in \mathbb{N}$ in Z3 `QF_LIA`, paired with zero-`sorry`, zero-axiom Lean 4 structural induction proof `unbounded_no_split_brain` verified live by `lean`.
+- **Pillar 2 — True Arithmetic ZK Proofs in Zero-Crate Rust (`native/zk-prover-rs`, `shipwright zk --circuit`, [#9162](https://github.com/sethdford/shipwright/pull/9162)):** Rust TCB binary #6 (Linux Full RELRO + PIE, ELF64-audited) implementing 255-bit Pedersen homomorphic balance proofs, Fiat-Shamir Schnorr PoK, and 16-bit CDS 1-out-of-2 OR bit-range SLO proofs.
+- **Pillar 3 — RFC 6962 Transparency Log & Hardware Enclave Verifier (`shipwright enclave`, [#9162](https://github.com/sethdford/shipwright/pull/9162)):** exact RFC 6962 §2.1 inclusion & consistency proofs (`oldRoot ⊑ newRoot`) paired with WOTS-bound AMD SEV-SNP / Intel TDX / AWS Nitro / TPM 2.0 quote verification rejecting split-view rewrites and debug enclaves.
+- **Pillar 4 — Assume-Guarantee Compositional Multi-Service Verifier (`shipwright compose`, [#9164](https://github.com/sethdford/shipwright/pull/9164)):** verifies microservice DAG acyclicity, auth-level monotonicity, RPS amplification, end-to-end latency SLOs, and retry-storm multiplicative caps via Z3 `QF_LIA`.
+- **Pillar 5 — Adversarial Chaos-to-Invariant Synthesizer (`shipwright chaos`, [#9164](https://github.com/sethdford/shipwright/pull/9164)):** injects stale-epoch, clock-skew, WAL corruption, and rogue MCP exfil faults, minimizes failing traces with Delta Debugging (`ddmin`), and proves synthesized Z3 guards eliminate the fault class (`sat` → `unsat`).
+- **Pillar 6 — Live Closed-Loop Proof-Carrying Autopilot (`shipwright autopilot`, [#9164](https://github.com/sethdford/shipwright/pull/9164)):** unifies SQLite expand-contract Z3 migrations, live `runtime-guard-rs`, Z3 rollback quorum + F10 `(FenceToken, IdempotencyKey)` rollback, RFC 6962 consistency proofs, and `zk-prover-rs` conservation proofs into a hybrid PQ `WOTS-SHA256-w16` signed receipt.
+- **Unified Control Plane Integration:** **36 governed MCP tools** under TAP Reference Monitor, **43-stage** zero-API-key `shipwright demo`, Control Plane Studio `GET /api/frontier/v18` + UI card, 6 ELF64-audited zero-crate Rust TCB binaries (13 release assets), non-mocked `v18-live-proofs.test.ts`, `ADR-0043`, Starlight guide, and clean-room `pack:verify`.
+
+---
+
+## [17.0.0] — 2026-12-22
+
+Shipwright **17.0.0 (`ADR-0042`)** expands Shipwright into **multi-step distributed protocol verification, zero-knowledge compliance proofs, continuous post-deploy runtime attestation, real enterprise format connectors, formal API/Protobuf Liskov subtyping, and federated multi-repo proof meshes**:
+
+### Six v17.0 Frontier Pillars (`ADR-0042`)
+- **Pillar 1 — Bounded Temporal & Distributed Protocol Prover (`shipwright protocol`, [#9157](https://github.com/sethdford/shipwright/pull/9157)):** pure F1 `k`-step Z3 `QF_LIA` Bounded Model Checker (`protocol-bmc.ts`) proving Shipwright's own F10 lease split-brain impossibility and distributed saga invariants with concrete step-by-step counterexample traces.
+- **Pillar 2 — Zero-Knowledge Selective-Disclosure Audit Proofs (`shipwright zk`, [#9157](https://github.com/sethdford/shipwright/pull/9157)):** salted SHA-256 Merkle commitment tree + Fiat-Shamir challenge + 67-chain `WOTS-SHA256-w16` root signature proving compliance claims offline with zero confidential secret leakage.
+- **Pillar 3 — Continuous Runtime Attestation & Drift-to-Rollback (`shipwright runtime`, [#9157](https://github.com/sethdford/shipwright/pull/9157)):** zero-crate Rust TCB binary #5 (`native/runtime-guard-rs`) verifying live binary/config SHA-256 & Linux posture, paired with Z3 `QF_LIA` rollback quorum proofs and F10-fenced quarantine.
+- **Pillar 4 — Real Live Enterprise Connectors ([#9158](https://github.com/sethdford/shipwright/pull/9158)):** native `terraform show -json` & `kubectl get -o json` snapshot parsing in `shipwright iac`, `Cargo.lock`/`package-lock.json`/`bun.lock` → CycloneDX 1.6 SBOMs (`--lockfile` / `--sbom-out`) in `shipwright supply-chain`, and Prometheus Alertmanager / PagerDuty v3 webhook ingestion in `shipwright ops`.
+- **Pillar 5 — Formal API / Wire-Protocol & Liskov Compatibility Prover (`shipwright contract`, [#9158](https://github.com/sethdford/shipwright/pull/9158)):** OpenAPI, JSON Schema & Protobuf (`.proto`) parser + Z3 `QF_LIA` precondition-weakening / postcondition-strengthening subtyping prover blocking breaking wire changes before merge.
+- **Pillar 6 — Federated Multi-Repo Proof Mesh & Proof-Carrying A2A (`shipwright mesh`, [#9158](https://github.com/sethdford/shipwright/pull/9158)):** Merkle-chained Fleet Proof Registry with transitive cross-repo verification and WOTS-signed Proof-Carrying A2A v1.0 task handoffs.
+- **Unified Control Plane Integration:** **32 governed MCP tools** under TAP Reference Monitor, **39-stage** zero-API-key `shipwright demo`, Control Plane Studio `GET /api/frontier/v17` + UI card, non-mocked `v17-live-proofs.test.ts`, `ADR-0042`, Starlight guide, and clean-room `pack:verify`.
+
+---
+
 ## [16.1.0] — 2026-12-22
 
 Shipwright **16.1.0** upgrades all **6 Enterprise Domain Packs (`ADR-0041`)** from demo-only verification to **production real-file & real-flag CLI execution** plus **offline post-quantum WOTS receipt/bundle verification**, and resolves the two Ubuntu/CI packaging regressions caught on `v16.0.0`:

@@ -2,6 +2,7 @@ export type * from "./acceptance-ports";
 export type { EarlyStopReport } from "./application/adaptive";
 export { type AssessResult, assessHistoryFile } from "./application/assess";
 export type { AttemptResult, TournamentRequest } from "./application/attempts";
+export * from "./application/autopilot-cli";
 export * from "./application/campaign";
 export * from "./application/canary";
 export { type CheckpointIO, runCheckpoint } from "./application/checkpoint";
@@ -49,13 +50,14 @@ export {
   type ScoredCandidate,
   type TournamentReport,
 } from "./application/tournament";
-export { runTrust, type TrustIO } from "./application/trust";
+export { runTrust } from "./application/trust";
 export { runTwin, type TwinIO } from "./application/twin";
 export {
   runWorktreeAction,
   type WorktreeOutput,
 } from "./application/worktree";
 export type { ContextEnginePort } from "./context-ports";
+export * from "./domain/autopilot";
 export * from "./domain/bats-budget";
 export { planBudget, TOURNAMENT_LIMITS } from "./domain/budget";
 export * from "./domain/campaign";
@@ -163,7 +165,6 @@ export type {
   StageId,
   StageStatus,
 } from "./domain/pipeline-types";
-export * from "./domain/pq-attestation";
 export * from "./domain/probe-critic";
 export * from "./domain/progress";
 export * from "./domain/progressive-canary";

@@ -1,13 +1,17 @@
 /**
- * Shipwright v15.0 Pillar 3 (ADR-0040): Pure F1 Post-Quantum (WOTS-SHA256-w16)
- * Machine-Level Dual-Kernel ProofReceipt Signer & Fail-Closed Offline Verifier.
+ * Shipwright v15.0 Pillar 3 (ADR-0040): Pure F1 Machine-Level ProofReceipt builder and integrity
+ * check. The WOTS-SHA256-w16 key is made for one receipt and travels inside it, so these functions
+ * prove only that a receipt is intact. Who made it is the seal's job (ADR-0044).
  *
  * Cryptographically binds live Lean 4.37.1 proofs, live Lean 4 -> Rust CIC export digest,
  * Z3 QF_BV + 28-step LRAT proof, ELF64 Merkle root, hermetic Linux seccomp-bpf + rlimit
  * verification, and bit-exact native Rust TCB self-attestation into a tamper-evident receipt.
  */
 
+import type { ReceiptSeal } from "../../../shared/kernel/receipt-seal";
+
 export interface MachineAttestationClaims {
+  /** Full commit of the Shipwright checkout the engines ran from; `-dirty` when it had local edits. */
   readonly commitSha: string;
   readonly leanTheoremsAudited: number;
   readonly lean4CicExportSha256: string;
@@ -29,6 +33,7 @@ export interface SignedMachineProofReceipt {
   readonly wotsPublicKeyHex: string;
   readonly wotsPublicKeyChains: readonly string[];
   readonly wotsSignatureChains: readonly string[];
+  readonly seal?: ReceiptSeal;
 }
 
 export interface MachineReceiptVerifyResult {
@@ -236,7 +241,7 @@ function verifyWotsChains(
   return errs;
 }
 
-/** Fail-closed offline verification of a SignedMachineProofReceipt (claims + digest + 67 WOTS chains). */
+/** Integrity only (claims, digest, 67 WOTS chains). Anyone can build a receipt that passes this. */
 export function verifyMachineProofReceipt(
   receipt: SignedMachineProofReceipt,
 ): MachineReceiptVerifyResult {
@@ -267,7 +272,7 @@ export function verifyMachineProofReceipt(
     canonicalDigest: recomputed,
     violations,
     reason: verified
-      ? `WOTS-SHA256-w16 67-chain machine receipt verified (digest=${recomputed.slice(0, 12)}).`
+      ? `Machine receipt is intact (digest=${recomputed.slice(0, 12)}).`
       : (violations[0] ?? "Machine receipt verification failed."),
   };
 }

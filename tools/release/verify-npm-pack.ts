@@ -69,6 +69,8 @@ function auditTarballEntries(tgzPath: string): void {
       p.includes("native/binary-verifier-rs/target/") ||
       p.includes("native/sandbox-rs/target/") ||
       p.includes("native/tcb-kernel-rs/target/") ||
+      p.includes("native/runtime-guard-rs/target/") ||
+      p.includes("native/zk-prover-rs/target/") ||
       p.endsWith("vitest.config.ts") ||
       p.endsWith("dashboard/public/dist/main.js.map") ||
       p.includes("docs/superpowers/") ||
@@ -87,6 +89,8 @@ function auditTarballEntries(tgzPath: string): void {
     "package/native/binary-verifier-rs/Cargo.toml",
     "package/native/sandbox-rs/Cargo.toml",
     "package/native/tcb-kernel-rs/Cargo.toml",
+    "package/native/runtime-guard-rs/Cargo.toml",
+    "package/native/zk-prover-rs/Cargo.toml",
     "package/README.md",
     "package/SECURITY.md",
   ];
@@ -94,7 +98,7 @@ function auditTarballEntries(tgzPath: string): void {
     assert(listing.includes(req), `Missing required runtime file in tarball: ${req}`);
   }
   console.log(
-    `✓ Tarball hygiene clean (${listing.length} files, 0 test/target leaks, lean+native+dist present)`,
+    `✓ Tarball hygiene clean (${listing.length} files, 0 test/target leaks, lean+6 native crates+dist present)`,
   );
 }
 
@@ -134,25 +138,31 @@ async function verifyDashboardLifecycle(
       "/api/frontier/v14",
       "/api/frontier/v15",
       "/api/frontier/v16",
+      "/api/frontier/v17",
+      "/api/frontier/v18",
     ]) {
       const r = await fetch(`${base}${ep}`);
       assert(r.status === 200, `${ep} returned ${r.status}`);
     }
-    const v16Json = (await (await fetch(`${base}/api/frontier/v16`)).json()) as {
+    const v18Json = (await (await fetch(`${base}/api/frontier/v18`)).json()) as {
       version?: string;
       adr?: string;
       enginesActive?: number;
+      rustTcbBinaries?: number;
     };
     assert(
-      v16Json.version === version && v16Json.adr === "ADR-0041" && v16Json.enginesActive === 6,
-      `Expected /api/frontier/v16 ${version} (ADR-0041, 6 engines), got ${JSON.stringify(v16Json)}`,
+      v18Json.version === version &&
+        v18Json.adr === "ADR-0043" &&
+        v18Json.enginesActive === 6 &&
+        v18Json.rustTcbBinaries === 6,
+      `Expected /api/frontier/v18 ${version} (ADR-0043, 6 engines, 6 Rust TCB), got ${JSON.stringify(v18Json)}`,
     );
     const cardRes = await fetch(`${base}/.well-known/agent.json`);
     assert(cardRes.status === 200, `/.well-known/agent.json returned ${cardRes.status}`);
     const st = runCmd(bin, ["dashboard", "status"], { cwd, env });
     assert(st.exitCode === 0 && st.stdout.includes("running"), `Unexpected status: ${st.stdout}`);
     console.log(
-      `✓ Packaged dashboard E2E green (port ${port}: /api/health, /dist/main.js, /api/frontier/v6–v16, agent.json)`,
+      `✓ Packaged dashboard E2E green (port ${port}: /api/health, /dist/main.js, /api/frontier/v6–v18, agent.json)`,
     );
   } finally {
     const stopped = runCmd(bin, ["dashboard", "stop"], { cwd, env });
@@ -266,6 +276,48 @@ function verifyInstalledCli(
   }
   console.log(
     `✓ Installed CLI v16.1 Enterprise Packs (${packs.length}/6) E2E green from external /tmp cwd`,
+  );
+  const v17Cmds = hasCargo
+    ? (["protocol", "zk", "runtime", "contract", "mesh"] as const)
+    : (["protocol", "zk", "contract", "mesh"] as const);
+  for (const cmd of v17Cmds) {
+    const res = runCmd(bin, [cmd, "demo", "--json"], { cwd, env });
+    assert(
+      res.exitCode === 0,
+      `packaged '${cmd} demo --json' failed (exit=${res.exitCode}): ${(res.stderr || res.stdout).trim().slice(0, 400)}`,
+    );
+    const parsed = JSON.parse(res.stdout) as { passed?: boolean };
+    assert(parsed.passed === true, `packaged '${cmd} demo --json' passed!=true: ${res.stdout}`);
+  }
+  console.log(
+    `✓ Installed CLI v17.0 Frontier Pillars (${v17Cmds.length}/5) E2E green from external /tmp cwd`,
+  );
+  const v18Invocations: ReadonlyArray<readonly string[]> = hasCargo
+    ? [
+        ["protocol", "--inductive", "--json"],
+        ["zk", "--circuit", "--json"],
+        ["enclave", "demo", "--json"],
+        ["compose", "demo", "--json"],
+        ["chaos", "demo", "--json"],
+        ["autopilot", "demo", "--json"],
+      ]
+    : [
+        ["protocol", "--inductive", "--json"],
+        ["enclave", "demo", "--json"],
+        ["compose", "demo", "--json"],
+        ["chaos", "demo", "--json"],
+      ];
+  for (const argv of v18Invocations) {
+    const res = runCmd(bin, argv, { cwd, env });
+    assert(
+      res.exitCode === 0,
+      `packaged '${argv.join(" ")}' failed (exit=${res.exitCode}): ${(res.stderr || res.stdout).trim().slice(0, 400)}`,
+    );
+    const parsed = JSON.parse(res.stdout) as { passed?: boolean };
+    assert(parsed.passed === true, `packaged '${argv.join(" ")}' passed!=true: ${res.stdout}`);
+  }
+  console.log(
+    `✓ Installed CLI v18.0 Deep-Frontier Pillars (${v18Invocations.length}/6) E2E green from external /tmp cwd`,
   );
   verifyInstalledV15MachineTcb(bin, cwd, env);
 }

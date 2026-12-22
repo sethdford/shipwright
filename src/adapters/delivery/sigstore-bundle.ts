@@ -1,9 +1,4 @@
-import {
-  createHash,
-  generateKeyPairSync,
-  sign as nodeSign,
-  verify as nodeVerify,
-} from "node:crypto";
+import { createHash, generateKeyPairSync, sign as nodeSign } from "node:crypto";
 import { err, ok, type Result } from "../../shared/kernel/result";
 
 export const SIGSTORE_BUNDLE_MEDIA_TYPE = "application/vnd.dev.sigstore.bundle+json;version=0.3";
@@ -180,37 +175,4 @@ export async function signKeylessSigstoreBundle(
       signatures: [{ keyid: sha256Hex(pubPem).slice(0, 16), sig }],
     },
   });
-}
-
-/** Verifies a Sigstore keyless DSSE bundle against expected OIDC issuer, subject, and Rekor digest. */
-export function verifySigstoreBundle(
-  bundle: SigstoreBundle,
-  policy: { readonly expectedIssuer: string; readonly expectedSubjectPattern: RegExp },
-): Result<{ readonly verified: true; readonly logIndex: number }, string> {
-  if (bundle.mediaType !== SIGSTORE_BUNDLE_MEDIA_TYPE) {
-    return err(`Unsupported Sigstore bundle mediaType: ${String(bundle.mediaType)}`);
-  }
-  const mat = bundle.verificationMaterial;
-  if (mat.oidcIssuer !== policy.expectedIssuer) {
-    return err(`OIDC issuer mismatch: expected ${policy.expectedIssuer}, got ${mat.oidcIssuer}`);
-  }
-  if (!policy.expectedSubjectPattern.test(mat.oidcSubject)) {
-    return err(`OIDC subject denied by policy: ${mat.oidcSubject}`);
-  }
-  const sig = bundle.dsseEnvelope.signatures[0]?.sig;
-  if (!sig) return err("Sigstore DSSE envelope has no signatures");
-  const entry = mat.tlogEntries[0];
-  if (!entry) return err("Sigstore bundle has no Rekor transparency log entry");
-  const expectedDigest = sha256Hex(`${bundle.dsseEnvelope.payload}:${sig}`);
-  if (entry.bodyDigestSha256 !== expectedDigest) {
-    return err("Rekor transparency log digest mismatch");
-  }
-  const okSig = nodeVerify(
-    null,
-    Buffer.from(bundle.dsseEnvelope.payload, "utf8"),
-    mat.publicKeyPem,
-    Buffer.from(sig, "base64"),
-  );
-  if (!okSig) return err("Cryptographic Ed25519 signature verification failed");
-  return ok({ verified: true, logIndex: entry.logIndex });
 }

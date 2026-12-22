@@ -1,4 +1,6 @@
 import { describe, expect, test } from "bun:test";
+import { checkReceiptSeal } from "../../../shared/kernel/receipt-seal";
+import { memoryKeyring } from "../../../testing/memory-keyring";
 import type { PccReport } from "../../quality";
 import type { ProofReceipt } from "../domain/proof-receipt";
 import { evaluatePipelineV8Assurance, writeV8PipelineArtifacts } from "./pipeline-stage-v8";
@@ -41,9 +43,10 @@ const CLEAN_PCC: PccReport = {
 };
 
 describe("Live Pipeline v8.0 Assurance Integration", () => {
-  test("evaluates PASAC, selective verifier, SGVR milestones, and verified 67-chain hybrid_pq_v1 receipt", async () => {
+  test("evaluates PASAC, selective verifier, SGVR milestones, and seals the proof receipt", async () => {
     const written = new Map<string, string>();
     const logs: string[] = [];
+    const keys = memoryKeyring("a");
     const res = await writeV8PipelineArtifacts(
       "/art",
       {
@@ -60,16 +63,28 @@ describe("Live Pipeline v8.0 Assurance Integration", () => {
         written.set(p, c);
       },
       (m) => logs.push(m),
+      keys,
     );
 
     expect(res.pasac.verdict).toBe("ALLOW");
     expect(res.milestones.length).toBe(3);
     expect(res.clarity.verdict).toBe("PROCEED");
-    expect(res.pqVerification.valid).toBe(true);
-    expect(res.pqVerification.chainsChecked).toBe(67);
     expect(written.has("/art/v8-assurance.json")).toBe(true);
-    expect(written.has("/art/pq-attestation.json")).toBe(true);
-    expect(logs[0]).toContain("PQ=verified");
+    expect(written.has("/art/receipt-seal.json")).toBe(true);
+    expect(logs[0]).toContain("Receipt=sealed by");
+
+    const sealed = JSON.parse(written.get("/art/receipt-seal.json") ?? "");
+    const { receiptSha256, seal } = sealed;
+    expect(receiptSha256).toBe(SAMPLE_RECEIPT.digests?.receiptSha256);
+    const good = await checkReceiptSeal(keys, "pipeline-receipt", receiptSha256, seal);
+    expect(good.trusted).toBe(true);
+    const stranger = await checkReceiptSeal(
+      memoryKeyring("b"),
+      "pipeline-receipt",
+      receiptSha256,
+      seal,
+    );
+    expect(stranger.trusted).toBe(false);
   });
 
   test("mines Socratic behavioral rules automatically when PCC gates fail", () => {

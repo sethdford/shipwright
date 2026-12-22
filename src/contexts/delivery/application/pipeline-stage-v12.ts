@@ -11,6 +11,7 @@
  *  - Tracks diff header vs hunk state, parses C-quoted `diff --git` headers, `Binary files`,
  *    `rename`/`copy` headers, and never double-strips `a/`/`b/` prefixes.
  */
+import type { ReceiptKeyring } from "../../../shared/kernel/receipt-seal";
 import {
   type AssuranceEnvelope,
   computeAssuranceEnvelope,
@@ -217,6 +218,7 @@ export interface FrontierArtifactsInput {
   readonly authoritativePaths?: readonly string[] | null;
   readonly testsPassed: boolean;
   readonly receipt: ProofReceipt;
+  readonly receiptKeys?: ReceiptKeyring;
   readonly pccReport: Parameters<typeof writeV8PipelineArtifacts>[1]["pccReport"];
 }
 
@@ -232,6 +234,7 @@ export async function writeFrontierStageArtifacts(
     { runId, commitSha, goal, planMd, diff, receipt, pccReport },
     write,
     emit,
+    input.receiptKeys,
   );
   await writeV9PipelineArtifacts(artDir, { runId, commitSha, diff, receipt }, write, emit);
   const specText = [goal, input.issueBody, planMd].filter(Boolean).join("\n");

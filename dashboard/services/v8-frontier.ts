@@ -22,7 +22,7 @@ export interface V8FrontierScorecard {
   readonly generation: "beyond-late-2026-frontier";
   readonly enginesActive: number;
   readonly totalEngines: number;
-  readonly pqSignatureScheme: "hybrid_pq_v1 (Ed25519 + WOTS-SHA256-w16)";
+  readonly pqSignatureScheme: "Ed25519 + ML-DSA-65 seal (ADR-0044)";
   readonly engines: readonly V8FrontierEngine[];
 }
 
@@ -82,11 +82,11 @@ const V8_ENGINES: readonly V8FrontierEngine[] = [
   },
   {
     id: "V8_6_SOCRATIC_PQ",
-    name: "Socratic Trace Rule Compiler + Hybrid Post-Quantum Receipts",
+    name: "Socratic Trace Rule Compiler + Sealed Receipts",
     paperRef: "Socratic-SWE (arXiv:2606.07412) + Dec 2026 Joint PQC Roadmap",
-    command: "learning/socratic-trace-compiler + delivery/pq-attestation (hybrid_pq_v1)",
+    command: "learning/socratic-trace-compiler + delivery/receipt-keyring",
     status: "active",
-    detail: "Mines CEGAR/PCC/review traces into micro-regressions & signs receipts with Ed25519 + 67-chain WOTS-SHA256",
+    detail: "Mines CEGAR/PCC/review traces into micro-regressions & seals the proof receipt with this machine's key",
   },
 ];
 
@@ -99,7 +99,7 @@ export function loadV8FrontierScorecard(versionOverride?: string): V8FrontierSco
     generation: "beyond-late-2026-frontier",
     enginesActive: V8_ENGINES.length,
     totalEngines: V8_ENGINES.length,
-    pqSignatureScheme: "hybrid_pq_v1 (Ed25519 + WOTS-SHA256-w16)",
+    pqSignatureScheme: "Ed25519 + ML-DSA-65 seal (ADR-0044)",
     engines: V8_ENGINES,
   };
 }

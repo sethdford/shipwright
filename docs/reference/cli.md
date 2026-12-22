@@ -104,6 +104,14 @@ Manage GitHub OAuth & multi-user authentication credentials
 shipwright auth <login|logout|status|users|switch|token|user|help> [args]
 ```
 
+## `autopilot`
+
+Closed-Loop Proof-Carrying Autopilot — shadow DB + runtime-guard-rs + Z3 F10 rollback + RFC 6962 + zk-prover-rs
+
+```text
+shipwright autopilot <run [--out receipt.json] | verify --file receipt.json | demo> [--json]
+```
+
 ## `bench`
 
 Head-to-head benchmark: Shipwright vs bare Claude Code and other agents, graded by hidden tests
@@ -255,6 +263,14 @@ Generate release notes and recommend semantic version bumps
 shipwright changelog <generate|preview|version|migrate|formats|help>
 ```
 
+## `chaos`
+
+Adversarial Chaos-to-Invariant Synthesizer — ddmin trace shrinking & Z3 regression guard proofs
+
+```text
+shipwright chaos <run [--scenario id] | demo> [--json]
+```
+
 ## `checkpoint`
 
 Save and restore mid-stage pipeline checkpoints & Claude resume context
@@ -289,10 +305,18 @@ shipwright cleanup [--force]
 
 ## `comply`
 
-AI/ML Model Ops Release Gate & WOTS-signed SOC 2 / ISO 27001 / HIPAA Compliance Bundle
+Seal SOC 2 / ISO 27001 / HIPAA evidence files, an ML release gate and a ledger check into one bundle
 
 ```text
-shipwright comply <verify --bundle file.json | bundle [--out file.json] | ml-gate | audit | demo> [--json]
+shipwright comply <verify --bundle file.json | bundle --evidence evidence.json [--out file.json] | demo> [--json]
+```
+
+## `compose`
+
+Assume-Guarantee Compositional Multi-Service Verifier — Z3 QF_LIA SLO, auth & retry-storm proofs
+
+```text
+shipwright compose <verify --file topology.json | demo> [--json]
 ```
 
 ## `connect`
@@ -309,6 +333,14 @@ Context gathering engine for pipeline stages
 
 ```text
 shipwright context <gather|show|clear|help> [options]
+```
+
+## `contract`
+
+Formal API / Wire-Protocol & Liskov Compatibility Prover — OpenAPI, JSON Schema, Protobuf -> Z3
+
+```text
+shipwright contract <verify --base old --head new | demo> [--json]
 ```
 
 ## `cost`
@@ -493,6 +525,14 @@ METRICS REFERENCE
   Change Failure Rate — % of deployments requiring hotfix (lower is better)
   MTTR                — Hours to restore after failure (lower is better)
   Rework Rate         — % of runs requiring self-heal rework (lower is better)
+```
+
+## `enclave`
+
+RFC 6962 Transparency Log & Hardware Attestation Quote Verifier (SEV-SNP / TDX / Nitro / TPM2)
+
+```text
+shipwright enclave <verify-quote --file quote.json --expected-measurement sha256 | demo [--out quote.json]> [--json]
 ```
 
 ## `env`
@@ -954,7 +994,7 @@ shipwright loop <goal> [--max-iterations N] [--test-cmd CMD] [--resume]
 
 ## `mcp-server`
 
-Expose 27 governed Shipwright DDD verification, planning, enterprise, and routing tools over MCP
+Expose 36 governed Shipwright DDD verification, planning, enterprise, and frontier tools over MCP
 
 ```text
 shipwright mcp-server [--list] [--describe] [--once '<json-rpc>']
@@ -999,6 +1039,14 @@ Speculative semantic merge queue, AST-CRDT workspace conflict oracle & Merkle pr
 
 ```text
 shipwright merge-train <plan|verify-merkle|crdt> [--input PATH] [--leaf N] [--demo] [--json]
+```
+
+## `mesh`
+
+Federated Multi-Repo Proof-Carrying Mesh — Merkle Fleet Registry & sealed A2A handoffs
+
+```text
+shipwright mesh <verify-handoff --file handoff.json | seal --file handoff.json | demo [--out file.json]> [--json]
 ```
 
 ## `migrate`
@@ -1206,6 +1254,14 @@ DESCRIPTION
   Run-the-app proof (ADR-0019) & Computer-Use Behavioral Proof (v6.0 Pillar 4): starts the app
   the current branch changed, drives changed flows, or verifies a live HTTP/DOM endpoint with
   SHA-256 evidence digests bindable into ProofReceipt attestations.
+```
+
+## `protocol`
+
+Bounded Temporal & Distributed Protocol Prover — multi-step Z3 BMC with counterexample traces
+
+```text
+shipwright protocol <verify --file protocol.json | demo> [--steps K] [--json]
 ```
 
 ## `prove`
@@ -1433,6 +1489,14 @@ Eval-ratcheted self-evolving coding rules (RuleEvolve) & silent skill-rot audito
 shipwright rules <evolve|audit-skills> [--demo | --pool FILE | --dir .claude/skills] [--ratchet-accept] [--json]
 ```
 
+## `runtime`
+
+Continuous Runtime Attestation & Drift-to-Rollback — Rust runtime-guard-rs + Z3 quorum + F10
+
+```text
+shipwright runtime <attest --file target | watch --file target --expected-sha256 hex | demo> [--json]
+```
+
 ## `satisfix`
 
 Verify 100% REQ-NNN requirement traceability and block satisficing shortcuts (v7.0)
@@ -1614,7 +1678,7 @@ shipwright stream <start|stop|list|watch|replay|config|help> [args]
 
 ## `supply-chain`
 
-Zero-Trust Supply-Chain — SBOM/lockfile, ELF64 audit, hermetic sandbox & WOTS attestation
+Zero-Trust Supply-Chain — SBOM/lockfile, ELF64 audit, hermetic sandbox & sealed receipt
 
 ```text
 shipwright supply-chain <verify --receipt file.json | attest [--out file.json] | demo> [--json]
@@ -1854,4 +1918,12 @@ EXAMPLES
   shipwright worktree create agent-1 --branch feat    Custom branch name
   shipwright worktree merge-all                       Merge all agent work back to main
   shipwright worktree cleanup                         Remove all worktrees when done
+```
+
+## `zk`
+
+Selective-Disclosure Audit Proofs — salted Merkle commitments, sealed by a trusted key
+
+```text
+shipwright zk <prove [--bundle file.json] [--disclose k1,k2] [--out proof.json] | verify --proof file.json | demo> [--json]
 ```

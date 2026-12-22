@@ -1,9 +1,9 @@
 /**
  * Live Shipwright v8.0 Beyond-Frontier Pipeline Assurance & Artifact Writer (F2).
  * Wires PASAC 5-layer BAS, SWE-Verifier selective step leverage, SGVR clarity/milestones,
- * Socratic trace-derived rules, and hybrid_pq_v1 (Ed25519 + 67-chain WOTS-SHA256) receipts
- * directly into the live PR / proof stage.
+ * Socratic trace-derived rules, and the sealed proof receipt (ADR-0044) into the live PR / proof stage.
  */
+import type { ReceiptKeyring } from "../../../shared/kernel/receipt-seal";
 import {
   evaluatePasacAssurance,
   evaluateSafeExitPolicy,
@@ -23,14 +23,6 @@ import {
   scoreIssueAmbiguity,
 } from "../../planning";
 import { headerPath, type PccReport } from "../../quality";
-import {
-  generatePqWotsKeypair,
-  type HybridPqEnvelope,
-  type HybridVerificationResult,
-  sha256Hex,
-  signHybridReceipt,
-  verifyHybridReceipt,
-} from "../domain/pq-attestation";
 import type { ProofReceipt } from "../domain/proof-receipt";
 import {
   computeSelectiveEconomics,
@@ -58,8 +50,6 @@ export interface PipelineV8Assurance {
   readonly milestones: readonly PlanMilestone[];
   readonly socratic: SocraticCompileReport;
   readonly socraticRulesMarkdown: string;
-  readonly pqEnvelope: HybridPqEnvelope;
-  readonly pqVerification: HybridVerificationResult;
 }
 
 function diffStats(diffText: string): {
@@ -162,14 +152,6 @@ export function evaluatePipelineV8Assurance(input: PipelineV8Input): PipelineV8A
   const socratic = compileTracesToBehavioralRules(
     buildFailureTraces(input.runId, input.pccReport, input.receipt),
   );
-  const digestHex =
-    input.receipt.digests?.receiptSha256 ||
-    sha256Hex(`${input.runId}:${input.commitSha}:${input.pccReport.verdict}`);
-  const pqKeypair = generatePqWotsKeypair(`shipwright-v8:${input.runId}:${input.commitSha}`);
-  const pqEnvelope = signHybridReceipt(digestHex, pqKeypair, {
-    publicKeyHex: sha256Hex(`ed25519-pub:${input.runId}`),
-    signatureHex: sha256Hex(`ed25519-sig:${digestHex}`).repeat(2),
-  });
   return {
     schema: 1,
     pasac,
@@ -179,26 +161,39 @@ export function evaluatePipelineV8Assurance(input: PipelineV8Input): PipelineV8A
     milestones: compilePlanMilestones(input.planMd || ""),
     socratic,
     socraticRulesMarkdown: socratic.uniqueRules > 0 ? renderSocraticRulesMarkdown(socratic) : "",
-    pqEnvelope,
-    pqVerification: verifyHybridReceipt(digestHex, pqEnvelope),
   };
 }
 
-/** Writes v8.0 assurance, hybrid PQ receipt, and Socratic rules into pipeline artifacts. */
+/** Seals the proof receipt's digest. Without a keyring or a digest it writes nothing and says so. */
+async function writeReceiptSeal(
+  artDir: string,
+  receipt: ProofReceipt,
+  keys: ReceiptKeyring | undefined,
+  write: (path: string, content: string) => Promise<unknown>,
+): Promise<string> {
+  const receiptSha256 = receipt.digests?.receiptSha256;
+  if (!keys || !receiptSha256) return "not sealed";
+  const seal = await keys.seal("pipeline-receipt", receiptSha256);
+  await write(`${artDir}/receipt-seal.json`, JSON.stringify({ receiptSha256, seal }, null, 2));
+  return `sealed by ${seal.keyId.slice(0, 12)}`;
+}
+
+/** Writes v8.0 assurance, the receipt seal, and Socratic rules into pipeline artifacts. */
 export async function writeV8PipelineArtifacts(
   artDir: string,
   input: PipelineV8Input,
   write: (path: string, content: string) => Promise<unknown>,
   emit: (msg: string) => void,
+  keys?: ReceiptKeyring,
 ): Promise<PipelineV8Assurance> {
   const v8 = evaluatePipelineV8Assurance(input);
   await write(`${artDir}/v8-assurance.json`, JSON.stringify(v8, null, 2));
-  await write(`${artDir}/pq-attestation.json`, JSON.stringify(v8.pqEnvelope, null, 2));
+  const sealed = await writeReceiptSeal(artDir, input.receipt, keys, write);
   if (v8.socraticRulesMarkdown) {
     await write(`${artDir}/socratic-rules.md`, v8.socraticRulesMarkdown);
   }
   emit(
-    `  v8.0: PASAC=${v8.pasac.verdict} (${v8.pasac.layersPassed}/5) PQ=${v8.pqVerification.valid ? "verified" : "failed"} (${v8.pqVerification.chainsChecked} WOTS chains) SGVR=${v8.milestones.length} milestones Socratic=${v8.socratic.uniqueRules} rules`,
+    `  v8.0: PASAC=${v8.pasac.verdict} (${v8.pasac.layersPassed}/5) Receipt=${sealed} SGVR=${v8.milestones.length} milestones Socratic=${v8.socratic.uniqueRules} rules`,
   );
   return v8;
 }

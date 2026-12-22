@@ -5,6 +5,7 @@ import type { Durability } from "../../shared/kernel/durability";
 import { buildCliAgent } from "../agent/build-cli-agent";
 import { buildStewardPorts } from "../github/build-steward-ports";
 import { GhGithubWriter } from "../github/gh-github-writer";
+import { resolvePaths } from "../paths";
 import { BashCommandRunner, testEnv } from "../process/bash-command-runner";
 import { BunProcessRunner } from "../process/bun-process-runner";
 import { runOrFail } from "../process/run-or-fail";
@@ -28,6 +29,7 @@ import {
 } from "./pipeline-intelligence";
 import { SubprocessPipelineLoopRunner } from "./pipeline-loop-runner";
 import { FileProgressMarkerWriter } from "./progress-marker";
+import { FileReceiptKeyring } from "./receipt-keyring";
 import { RepoModelLoopExplorer } from "./repo-explorer";
 import { ScriptAcceptance } from "./script-acceptance";
 import { FsTextArtifactStore } from "./text-artifact-store";
@@ -112,6 +114,9 @@ export function buildLoopPorts(
   };
 }
 
+const deployEnv = (env: Readonly<Record<string, string | undefined>>): string =>
+  env.SHIPWRIGHT_DEPLOY_ENV?.trim() || "production";
+
 /** Builds production `PipelinePorts` backed by SQLite `Durability`, F9-scrubbed test execution, F10 `GhGithubWriter`, and ADR-0010/0011/0014/0019 adapters. */
 export function buildPipelinePorts(
   env: Readonly<Record<string, string | undefined>>,
@@ -124,7 +129,6 @@ export function buildPipelinePorts(
   const gateScript = resolveTestGateScript(scriptDir, shipwrightRoot);
   const commands = new BashCommandRunner(runner, testEnv(env), gateScript);
   const deployCmd = env.SHIPWRIGHT_DEPLOY_CMD?.trim();
-  const deployEnv = env.SHIPWRIGHT_DEPLOY_ENV?.trim() || "production";
   const progressMarker = buildProgressMarker(env);
   return {
     durability,
@@ -141,10 +145,11 @@ export function buildPipelinePorts(
     costs: new DurabilityCostRecorder(durability, env),
     preflight: new ShellPipelinePreflight(runner, env, scriptDir),
     intelligence: buildPipelineIntelligenceAdapter(env, durability, runner),
+    receiptKeys: new FileReceiptKeyring(resolvePaths(env).home),
     proof: buildPipelineProofAdapter(env, shipwrightRoot, durability),
     steward: buildStewardPorts(cwd(), env, durability),
     ...(deployCmd
-      ? { deploy: new CommandPipelineDeployAdapter(commands, deployCmd, deployEnv) }
+      ? { deploy: new CommandPipelineDeployAdapter(commands, deployCmd, deployEnv(env)) }
       : {}),
     ...(progressMarker ? { progressMarker } : {}),
     sleep: (ms: number) => new Promise((r) => setTimeout(r, ms)),

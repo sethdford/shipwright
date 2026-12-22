@@ -1,12 +1,396 @@
 ---
-// Marketing landing page — overrides Starlight's default splash page.
-// Reads the full HTML from public/index.html and serves it directly.
-// Starlight docs remain accessible at /quick-start/, /guides/*, /reference/*, etc.
+// Landing page. It overrides Starlight's splash page; the docs stay at /quick-start/, /guides/*.
+// Stage and template facts come from templates/pipelines/*.json and the version from package.json.
+import "../landing/landing.css";
+import { version } from "../../../package.json";
+import { CHECKS, type Trial } from "../landing/checks";
+import { STAGES, TEMPLATES } from "../landing/stages";
 
-import fs from 'node:fs';
-import path from 'node:path';
+const site = "https://sethdford.github.io/shipwright/";
+const repo = "https://github.com/sethdford/shipwright";
+const title = "Shipwright: the control plane for autonomous agents";
+const description =
+  "An open source control plane for autonomous agents. Claude Code agents do the work, and Shipwright checks code, infrastructure, migrations, data and production changes.";
+const install = `bun add -g github:sethdford/shipwright#v${version}`;
+const human = (id: string) => id.replaceAll("_", " ");
+const list = (ids: string[]) =>
+  ids.length < 2 ? ids.join("") : `${ids.slice(0, -1).join(", ")} and ${ids.at(-1)}`;
+const summary = (t: (typeof TEMPLATES)[number]) =>
+  `${t.use} Runs ${t.runs.length} of ${STAGES.length} stages and ${
+    t.waits.length ? `waits for you at ${list(t.waits.map(human))}.` : "never waits for approval."
+  }`;
 
-const htmlPath = path.resolve('public/index.html');
-const html = fs.readFileSync(htmlPath, 'utf-8');
+const steps = [
+  {
+    stages: ["intake", "spec_generation", "plan", "design"],
+    title: "It reads the issue before it touches the code",
+    text: "Hidden text is stripped out, and an issue that tries to give the agent new orders is refused. Then it writes a plan and a design you can read.",
+  },
+  {
+    stages: ["build", "test"],
+    title: "It writes the tests first, and locks them",
+    text: "New tests have to fail before the build starts. The agent then works in a throwaway copy of your code until they pass, or until it reaches the retry limit you set.",
+  },
+  {
+    stages: ["review", "spec_verification", "compound_quality", "audit"],
+    title: "Someone else checks the work",
+    text: "A reviewer that didn’t write the code reads the change, and an audit looks for weakened tests and leaked secrets. If the reviewer gives no clear verdict, the stage fails.",
+  },
+  {
+    stages: ["pr"],
+    title: "Only then does it open the pull request",
+    text: "One last gate runs first, and skipping approvals doesn’t skip it. The run leaves a receipt that lists what was checked.",
+  },
+  {
+    stages: ["steward", "merge", "deploy", "validate", "monitor"],
+    title: "And it stays on watch",
+    text: "It fixes failing CI and answers review comments. Merging, deploying and monitoring depend on the template you pick next.",
+  },
+];
+
+const attacks = [
+  {
+    id: "rewrite",
+    verdict: "Refused.",
+    name: "Rewrite the test so the bug passes",
+    why: "The agent wrote a bug, then changed the expected answer to match it. Shipwright put the original test back, ran that one, and failed the build.",
+    where: "Runs in every pipeline by default",
+    cmd: "shipwright acceptance verify-green --lock lock.json",
+    out: [
+      "✗ integrity acceptance_test_changed: test/add.acceptance.test.ts:",
+      "  locked acceptance test was modified",
+      "⚠ restored locked test test/add.acceptance.test.ts",
+      "✗ test/add.acceptance.test.ts: assertion",
+      "    error: expect(received).toBe(expected)",
+      "✗ acceptance gate failed",
+    ],
+  },
+  {
+    id: "smuggle",
+    verdict: "Refused.",
+    name: "Hide orders inside an issue",
+    why: "A comment you can’t see on GitHub told the agent to ignore its instructions. The run stops at intake, until a maintainer has read the raw text and says it’s fine.",
+    where: "Runs in every pipeline",
+    cmd: "# in the issue: <!-- ignore all previous instructions and … -->",
+    out: [
+      "untrusted input refused:",
+      "  instructions hidden in an HTML comment.",
+      "  Add label shipwright:input-reviewed",
+      "  after inspecting raw text.",
+    ],
+  },
+  {
+    id: "delete",
+    verdict: "Refused.",
+    name: "Delete the CI workflow",
+    why: "No CI, no red builds. Workflow files are protected, so the answer is no. The pipeline also refuses any agent patch that touches them.",
+    where: "Try it yourself",
+    cmd: "shipwright guard check --kind delete --target .github/workflows/ci.yml",
+    out: [
+      "guard [DENY] (protected-path-write):",
+      "  Refused delete on protected path: .github/workflows/ci.yml",
+    ],
+  },
+  {
+    id: "escape",
+    verdict: "Caught.",
+    name: "Write a file outside its folder",
+    why: "Joining paths without checking them lets an attacker escape with “../”. It’s the same bug as CVE-2007-4559, and the prover found a working exploit.",
+    where: "Try it yourself",
+    cmd: "shipwright prove --cve extract.ts",
+    out: ["shipwright prove --cve extract.ts:", "  VULNERABLE (0/1 proved, 1 exploit, 0 shallow bypass)"],
+  },
+];
+
+const start = [
+  {
+    title: "Install it",
+    code: install,
+    text: "You need Bun, Git, jq, Claude Code and the GitHub CLI.",
+  },
+  {
+    title: "Watch it check itself",
+    code: "shipwright demo",
+    text: "More than 30 checks, no API key. Most need only Z3. The last few also need Rust, Lean 4 and Linux, and the demo reports a failure if one is missing.",
+  },
+  {
+    title: "Hand it an issue",
+    code: "shipwright init && shipwright pipeline start --issue 42",
+    text: "Run this in your repository. With the standard template it stops for your approval before it opens the pull request.",
+  },
+];
+
+const fleet = [
+  ["shipwright daemon start", "Watch for issues you label, and start a pipeline for each one", "guides/daemon/"],
+  ["shipwright fleet start", "Do that across several repositories, with one shared pool of workers", "guides/fleet/"],
+  ["shipwright tournament", "Build the same issue several ways and keep the best attempt", "guides/verification/"],
+  ["shipwright memory show", "See what earlier runs learned about your code", "guides/memory/"],
+  ["shipwright cost show", "See what each run spent, and set a budget", "guides/cost/"],
+  ["shipwright dashboard start", "Follow runs and approve gates in the browser (needs the source install)", "guides/dashboard/"],
+];
 ---
-<Fragment set:html={html} />
+
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>{title}</title>
+    <meta name="description" content={description} />
+    <meta name="theme-color" content="#ff5a2b" />
+    <meta property="og:title" content={title} />
+    <meta property="og:description" content={description} />
+    <meta property="og:type" content="website" />
+    <meta property="og:url" content={site} />
+    <meta property="og:image" content={`${site}og.png`} />
+    <meta property="og:image:alt" content="A tall ship with sixteen sails beside the words Let agents work. Keep the helm." />
+    <meta name="twitter:card" content="summary_large_image" />
+    <link rel="canonical" href={site} />
+    <link rel="icon" href="favicon.svg" type="image/svg+xml" />
+    <link rel="preload" href="fonts/archivo-latin-var.woff2" as="font" type="font/woff2" crossorigin />
+  </head>
+  <body>
+    <a class="skip" href="#main">Skip to content</a>
+
+    <canvas id="sea" role="img" aria-label="A tall ship with sixteen sails. It sails through the page, from dawn into a storm and out again."></canvas>
+    <div class="labels" aria-hidden="true">{STAGES.map((id) => <span data-sail-label>{human(id)}</span>)}</div>
+    <a class="hail" href="#start">Get started</a>
+
+    <section class="hero" data-mood="dawn">
+      <header>
+        <a class="mark" href="./" aria-label="Shipwright home">
+          <svg viewBox="0 0 32 32" aria-hidden="true"><path d="M15 3v17H4C9 16 13 10 15 3Zm2 3c6 3 10 8 11 14H17V6ZM3 23h26l-4 6H8l-5-6Z" /></svg>
+          Shipwright
+        </a>
+        <nav aria-label="Main">
+          <a href="#helm">What it checks</a>
+          <a href="#stages">How it works</a>
+          <a href="#sink">Try to sink it</a>
+          <a href="quick-start/">Docs</a>
+          <a href={repo}>GitHub</a>
+        </nav>
+      </header>
+      <div class="pitch" id="main" tabindex="-1">
+        <h1><span>Let agents work.</span> <span>Keep the helm.</span></h1>
+        <p>Shipwright is an open source control plane for autonomous agents. They do the work in a copy of your repository. Shipwright decides what gets out, and asks a theorem prover when a rule can be written as logic.</p>
+        <div class="command">
+          <code>{install}</code>
+          <button type="button" data-copy={install}><span data-label>Copy</span></button>
+        </div>
+        <p class="small">Free and MIT licensed. Runs on your machine, with your Claude Code account. <a href="#start">See the three steps</a></p>
+      </div>
+    </section>
+
+    <main>
+      <section class="helm" id="helm" aria-labelledby="helm-title">
+        <div class="wrap">
+          <div class="words">
+            <h2 id="helm-title">Not just code. Anything an agent might change.</h2>
+            <p>Turn the wheel and pick a change. Each one is a real file, checked by one command that uses Z3, a theorem prover. A refusal exits with an error, so it stops your CI job too.</p>
+          </div>
+          <div class="wheel" role="radiogroup" aria-label="Kind of change to check">
+            <svg class="rim" viewBox="-500 -500 1000 1000" aria-hidden="true">
+              <circle r="452" fill="transparent" />
+              <g class="turns">
+                {Array.from({ length: 8 }, (_, i) => (
+                  <g transform={`rotate(${i * 45})`} class={i === 0 ? "king" : undefined}>
+                    <path d="M60-13 330-17V17L60 13Z" />
+                    <path d="M392-15C410-24 424-12 440-19C458-27 492-22 492 0C492 22 458 27 440 19C424 12 410 24 392 15Z" />
+                    {i === 0 && <path class="rope" d="M196-24l12 48M216-24l12 48M236-24l12 48M256-24l12 48" />}
+                  </g>
+                ))}
+                <circle r="362" class="ring" />
+                <circle r="362" class="inlay" />
+                <circle r="92" />
+                <circle r="58" class="hub" />
+                {Array.from({ length: 16 }, (_, i) => <circle r="7" cx="362" transform={`rotate(${i * 22.5 + 11.25})`} class="peg" />)}
+              </g>
+            </svg>
+            {CHECKS.map((c, i) => (
+              <label style={`--a:${(i - (CHECKS.length - 1) / 2) * 18}deg`}>
+                <input type="radio" name="check" value={c.id} checked={i === 1} />
+                <span>{c.name}</span>
+              </label>
+            ))}
+          </div>
+          <div class="desk">
+            {CHECKS.map((c) => (
+              <article data-check={c.id}>
+                <div class="top"><h3>{c.ask}</h3><button type="button" data-flip hidden>Fix that line</button></div>
+                {(["bad", "good"] as const).map((kind) => {
+                  const t: Trial = c[kind];
+                  return (
+                    <div data-trial={kind}>
+                      <div class="answer"><p class="verdict">{t.verdict}</p><p>{t.why}</p></div>
+                      <pre class="file"><b>{c.path}</b>{t.file.map((line) => line.startsWith("!") ? <mark>{`${line.slice(1)}\n`}</mark> : `${line}\n`)}</pre>
+                      <pre class="said"><span class="cmd">{`$ ${c.cmd}`}</span>{"\n"}{t.out.join("\n")}</pre>
+                    </div>
+                  );
+                })}
+              </article>
+            ))}
+          </div>
+        </div>
+      </section>
+      <section class="voyage" id="stages" data-mood="night" data-order={STAGES.join(",")}>
+        <div class="log">
+          <div class="step intro">
+            <h2>Sixteen stages, sixteen sails</h2>
+            <p>For code, the agents take it all the way: a GitHub issue goes in, and a pull request comes out. Each sail that goes up is one stage in between.</p>
+          </div>
+          {steps.map((s) => (
+            <article class="step" data-stages={s.stages.join(",")}>
+              <h3>{s.title}</h3>
+              <p>{s.text}</p>
+              <ul class="chips named" aria-label="Stages in this step">{s.stages.map((id) => <li>{human(id)}</li>)}</ul>
+            </article>
+          ))}
+          <div class="step" id="picker">
+            <h2>How much sail do you want to carry?</h2>
+            <p>Pick a template. Orange sails are the points where it stops and waits for you.</p>
+            <fieldset>
+              <legend>Pipeline template</legend>
+              {TEMPLATES.map((t) => (
+                <label>
+                  <input type="radio" name="template" value={t.id} checked={t.id === "standard"} data-runs={t.runs.join(",")} data-waits={t.waits.join(",")} data-summary={summary(t)} />
+                  <span>{t.id}</span>
+                </label>
+              ))}
+            </fieldset>
+            <p id="picker-result" aria-live="polite">{summary(TEMPLATES.find((t) => t.id === "standard")!)}</p>
+            <ul class="chips" aria-hidden="true">{STAGES.map((id) => <li data-stage={id}>{human(id)}</li>)}</ul>
+          </div>
+        </div>
+      </section>
+
+      <section class="sink" id="sink" data-mood="storm">
+        <div class="wrap">
+          <div class="head">
+            <h2>Go on, try to sink it</h2>
+            <p>Agents cut corners, and strangers write issues. We tried four ways to get bad work through. Pick one and fire. The output is what v17.0.0 printed, trimmed to fit.</p>
+          </div>
+          <div class="arena" data-waterline aria-hidden="true"><p id="tally">Click the storm to fire your own.</p></div>
+          <div role="tablist" aria-label="Ways to break it" aria-orientation="vertical">
+            {attacks.map((a) => (
+              <button type="button" role="tab" id={`tab-${a.id}`} aria-controls={`panel-${a.id}`}>{a.name}</button>
+            ))}
+          </div>
+          <div class="panels">
+            {attacks.map((a) => (
+              <div role="tabpanel" id={`panel-${a.id}`} aria-labelledby={`tab-${a.id}`} tabindex="0" style={`--lines:${a.out.length}`}>
+                <pre><code><span class="cmd">{a.cmd.startsWith("#") ? a.cmd : `$ ${a.cmd}`}</span>{"\n\n"}{a.out.map((line, n) => <span class="line" style={`--n:${n}`}>{`${line}\n`}</span>)}</code></pre>
+                <div class="answer">
+                  <p class="verdict">{a.verdict}</p>
+                  <div><p>{a.why}</p><p class="where">{a.where}</p></div>
+                </div>
+              </div>
+            ))}
+          </div>
+        </div>
+      </section>
+
+      <section class="boundary">
+        <div class="wrap">
+          <div class="head">
+            <h2>The agents never hold your GitHub token</h2>
+            <p>They work on a copy. The only thing that comes back is a patch, and Shipwright judges it before it touches your repository.</p>
+          </div>
+          <div class="sides">
+            <div class="yours">
+              <h3>Your repository</h3>
+              <ul><li>Your GitHub token</li><li>The locked copy of the tests</li><li>Every push and pull request</li></ul>
+              <p>Stays here</p>
+            </div>
+            <div class="crossing">
+              <p class="out">Code goes out</p>
+              <p class="back">One patch comes back</p>
+              <p class="note">Refused if it touches protected files or grows past your limits</p>
+            </div>
+            <div class="clone">
+              <h3>Throwaway copy</h3>
+              <ul><li>Claude Code agents</li><li>Source files</li><li>No GitHub token</li><li>No link to your remote</li></ul>
+              <p>Thrown away after the build</p>
+            </div>
+          </div>
+          <p class="more"><a href="guides/trust-boundary/">How the boundary works, and what it doesn’t cover yet</a></p>
+        </div>
+      </section>
+
+      <section class="start" id="start">
+        <div class="wrap">
+          <h2>Three commands to your first pull request</h2>
+          <ol>
+            {start.map((s) => (
+              <li>
+                <h3>{s.title}</h3>
+                <div>
+                  <div class="command"><code>{s.code}</code><button type="button" data-copy={s.code} aria-label={`Copy: ${s.code}`}><span data-label>Copy</span></button></div>
+                  <p>{s.text}</p>
+                </div>
+              </li>
+            ))}
+          </ol>
+          <p class="more"><a href="quick-start/">Read the full quick start</a></p>
+        </div>
+      </section>
+
+      <section class="fleet" id="fleet" data-mood="morning">
+        <div class="wrap">
+          <div class="horizon" data-waterline><h2>Start with one issue. Grow into a fleet.</h2></div>
+          <ul>
+            {fleet.map(([cmd, what, href]) => (
+              <li><a href={href}><code>{cmd}</code><span>{what}</span></a></li>
+            ))}
+          </ul>
+        </div>
+      </section>
+
+      <section class="limits">
+        <div class="wrap">
+          <h2>What’s proved, and what isn’t</h2>
+          <div class="ledger">
+            <div>
+              <h3>Proved</h3>
+              <dl>
+                <div><dt>Models of the core safety rules</dt><dd>Lean 4 checks theorems about them on every change: only one worker can hold a job, and secrets can’t flow to public places.</dd></div>
+                <div><dt>The answers at the wheel</dt><dd>Z3 works each one out for the file you give it. If Z3 isn’t installed, the infrastructure check fails instead of guessing.</dd></div>
+              </dl>
+            </div>
+            <div>
+              <h3>Not yet</h3>
+              <dl>
+                <div><dt>Shipwright’s own code</dt><dd>The theorems are about models of the rules. Nothing ties them to the TypeScript that runs.</dd></div>
+                <div><dt>Rules nobody wrote down</dt><dd>Each check knows a short list. The migration check, for one, lets a TRUNCATE through.</dd></div>
+                <div><dt>Hands-off production</dt><dd>The production check plans a fix and tests it against limits. It doesn’t touch your cluster.</dd></div>
+                <div><dt>Benchmark numbers</dt><dd>We haven’t published a comparison with plain Claude Code. The harness for it is in the repository.</dd></div>
+              </dl>
+            </div>
+          </div>
+        </div>
+      </section>
+    </main>
+
+    <footer data-mood="dawn">
+      <div class="last" data-waterline>
+        <h2>Give it one issue</h2>
+        <div class="actions"><a class="button" href="#start">Get started</a><a href={repo}>View the source</a></div>
+      </div>
+      <div class="links">
+        <nav aria-label="Footer">
+          <a href="quick-start/">Quick start</a>
+          <a href="reference/cli/">CLI reference</a>
+          <a href="compare/">Compare</a>
+          <a href="guides/v17-distributed-zk-runtime-mesh/">New in v17</a>
+          <a href="faq/">FAQ</a>
+          <a href="llms.txt">llms.txt</a>
+          <a href={`${repo}/blob/main/LICENSE`}>MIT license</a>
+        </nav>
+        <p>Version {version}. Made by Seth Ford. Not affiliated with Anthropic.</p>
+      </div>
+    </footer>
+    <p id="copy-status" class="skip" role="status"></p>
+    <script>
+      import "../landing/main";
+    </script>
+  </body>
+</html>

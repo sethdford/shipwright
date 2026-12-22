@@ -206,6 +206,7 @@ async function writeReceiptArtifacts(
       testsPassed: state.testsPassed,
       receipt,
       pccReport: pcc.report,
+      receiptKeys: ctx.ports.receiptKeys,
     },
     write,
     ctx.emit,

@@ -3,6 +3,9 @@
  * Exposes 21 normalized, single-purpose DDD tools spanning all Shipwright bounded contexts.
  */
 
+import { MCP_TOOLS_V17 } from "./mcp-tools-v17";
+import { MCP_TOOLS_V18 } from "./mcp-tools-v18";
+
 export interface McpToolSpec {
   readonly name: string;
   readonly description: string;
@@ -254,8 +257,9 @@ export const SHIPWRIGHT_MCP_TOOLS: readonly McpToolSpec[] = [
   },
   {
     name: "shipwright_comply_gate",
-    description:
-      "Evaluate ML/LLM Honesty Lock release gate and verify WOTS-SHA256-w16 SOC2/ISO27001/HIPAA evidence.",
+    description: "Evaluate the ML/LLM Honesty Lock release gate for a candidate model.",
     inputSchema: obj({ modelId: { type: "string" }, dropArm: { type: "boolean" } }),
   },
+  ...MCP_TOOLS_V17,
+  ...MCP_TOOLS_V18,
 ];

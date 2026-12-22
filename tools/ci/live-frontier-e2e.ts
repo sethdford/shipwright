@@ -385,19 +385,14 @@ async function proveLiveTrustAndSigstore(tmp: string, env: Record<string, string
       ssEnv,
     );
     assert(ssSign.code === 0, `trust sign --sigstore failed: ${ssSign.err}`);
-    const ssVer = await runSw(["trust", "verify", sigstorePath, "--json"], ssEnv);
-    assert(ssVer.code === 0, `trust verify sigstore failed: ${ssVer.err} ${ssVer.out}`);
-    const parsed = JSON.parse(ssVer.out) as {
-      valid?: boolean;
-      sigstore?: boolean;
-      logIndex?: number;
-    };
-    assert(
-      parsed.valid === true && parsed.sigstore === true && parsed.logIndex === 777123,
-      `unexpected sigstore verify: ${ssVer.out}`,
-    );
+    // This local server is not Fulcio, so its certificate must be refused, whatever the log says.
+    const subject = ["--expected-subject", "^https://github\\.com/"];
+    const ssVer = await runSw(["trust", "verify", sigstorePath, ...subject, "--json"], ssEnv);
+    assert(ssVer.code !== 0, `trust verify accepted a made-up certificate: ${ssVer.out}`);
+    const parsed = JSON.parse(ssVer.out) as { valid?: boolean };
+    assert(parsed.valid === false, `unexpected sigstore verify: ${ssVer.out}`);
     console.log(
-      "✓ Live Trust Ed25519 + Gate + Keyless Sigstore Fulcio/Rekor HTTP roundtrip passed",
+      "✓ Live Trust Ed25519 + Gate, and a Sigstore bundle with an unknown certificate is refused",
     );
   } finally {
     srv.stop(true);

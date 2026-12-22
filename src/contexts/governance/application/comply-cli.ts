@@ -3,8 +3,8 @@
  *
  * Proves ML/LLM release governance (Honesty Lock zero silent arm drops + paired sign-test
  * superiority), runs live Z3 financial double-entry conservation-of-value proofs (proving
- * balanced ledger unsat and catching unbalanced ledger sat), and signs/verifies a
- * 67-chain WOTS-SHA256-w16 SOC 2 / ISO 27001 / HIPAA Compliance Evidence Bundle.
+ * balanced ledger unsat and catching unbalanced ledger sat). `bundle --evidence` seals a bundle
+ * over the operator's own evidence files; `demo` uses sample data and never writes a bundle.
  */
 import type { WorkspaceStore } from "../../../shared/kernel/ports";
 import { complianceSha256Hex } from "../domain/compliance-wots";
@@ -15,6 +15,7 @@ import {
   signComplianceBundle,
   verifyComplianceBundle,
 } from "../domain/mlops-compliance";
+import { buildEvidenceBundle, checkSealedBundle } from "./comply-evidence";
 
 export interface ComplyCliIO {
   out(line: string): void;
@@ -158,11 +159,11 @@ async function evaluateCompliance(ws: WorkspaceStore) {
     tamperRejected;
   return {
     passed,
-    bundle,
     z3Balanced,
     report: {
       schema: "compliance-bundle-report-1",
       passed,
+      sampleData: true,
       mlGateApproved: mlClean.approved,
       silentArmDropBlocked: !mlDropArm.approved,
       ledgerConservationProved: z3Balanced.proved,
@@ -199,16 +200,48 @@ async function verifyComplianceBundleFile(
   if (!raw) return emitComplyVerifyFail(io, json, `cannot read ${bundlePath}`);
   try {
     const parsed = JSON.parse(raw) as Parameters<typeof verifyComplianceBundle>[0];
-    const res = verifyComplianceBundle(parsed);
+    const res = await checkSealedBundle(parsed, ws);
     io.out(
       json
         ? JSON.stringify({ schema: "compliance-verify-1", bundlePath, ...res }, null, 2)
-        : `comply verify [${res.verified ? "PASS" : "FAIL"}]: violations=${res.violations.length}`,
+        : `comply verify [${res.verified ? "PASS" : "FAIL"}]: ${res.reason}`,
     );
     return res.verified ? 0 : 2;
   } catch {
     return emitComplyVerifyFail(io, json, "Invalid JSON");
   }
+}
+
+async function writeEvidenceBundle(
+  args: readonly string[],
+  ws: WorkspaceStore,
+  json: boolean,
+  io: ComplyCliIO,
+): Promise<number> {
+  const evidence = flagVal(args, "--evidence");
+  const built = evidence
+    ? await buildEvidenceBundle(evidence, ws, (smt2) => runZ3(ws, smt2))
+    : {
+        ok: false as const,
+        violations: ["--evidence <file.json> is required: a bundle needs your own evidence."],
+      };
+  if (!built.ok) {
+    const { violations } = built;
+    const out = { schema: "compliance-bundle-1", passed: false, violations };
+    io.out(json ? JSON.stringify(out, null, 2) : `comply bundle [FAIL]: ${violations.join("; ")}`);
+    return 2;
+  }
+  const bundlePath = flagVal(args, "--out") ?? `${ws.home}/.shipwright/v16-compliance-bundle.json`;
+  await ws.writeText(bundlePath, `${JSON.stringify(built.bundle, null, 2)}\n`);
+  await bumpV16ComplianceTelemetry(ws);
+  const { claims, canonicalDigest } = built.bundle;
+  const out = { schema: "compliance-bundle-1", passed: true, bundlePath, canonicalDigest };
+  io.out(
+    json
+      ? JSON.stringify({ ...out, controls: claims.controls.length }, null, 2)
+      : `comply bundle [PASS]: ${claims.controls.length} control(s) sealed in ${bundlePath}`,
+  );
+  return 0;
 }
 
 export async function runComplyCommand(
@@ -219,24 +252,18 @@ export async function runComplyCommand(
   const json = args.includes("--json");
   if (args.includes("--help") || args.includes("-h")) {
     io.out(
-      "Usage: shipwright comply <verify --bundle file.json | bundle [--out file.json] | ml-gate | audit | demo> [--json]",
+      "Usage: shipwright comply <verify --bundle file.json | bundle --evidence evidence.json [--out file.json] | demo> [--json]",
     );
     return 0;
   }
   const bundleFile = flagVal(args, "--bundle");
   if (bundleFile) return verifyComplianceBundleFile(bundleFile, ws, json, io);
-  const { passed, bundle, z3Balanced, report } = await evaluateCompliance(ws);
-  const outPath =
-    flagVal(args, "--out") ??
-    (ws.home ? `${ws.home}/.shipwright/v16-compliance-bundle.json` : undefined);
-  if (passed && outPath)
-    await ws.writeText(outPath, `${JSON.stringify(bundle, null, 2)}\n`).catch(() => {});
-  if (passed) await bumpV16ComplianceTelemetry(ws);
-  const payload = { ...report, ...(outPath ? { bundlePath: outPath } : {}) };
+  if (args[0] === "bundle") return writeEvidenceBundle(args, ws, json, io);
+  const { passed, z3Balanced, report } = await evaluateCompliance(ws);
   io.out(
     json
-      ? JSON.stringify(payload, null, 2)
-      : `comply [${passed ? "PASS" : "FAIL"}]: mlGate=${report.mlGateApproved} armDropBlocked=${report.silentArmDropBlocked} ledger=${z3Balanced.verdict} controls=${report.controlsVerified} wots=${report.wotsBundleVerified}`,
+      ? JSON.stringify(report, null, 2)
+      : `comply sample data [${passed ? "PASS" : "FAIL"}]: mlGate=${report.mlGateApproved} armDropBlocked=${report.silentArmDropBlocked} ledger=${z3Balanced.verdict} controls=${report.controlsVerified} wots=${report.wotsBundleVerified}`,
   );
   return passed ? 0 : 2;
 }
