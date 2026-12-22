@@ -46,13 +46,15 @@ jobs:
 
       - name: Build and ELF64-audit zero-crate Rust TCB binaries
         run: |
-          for crate in dual-kernel-rs binary-verifier-rs sandbox-rs tcb-kernel-rs; do
-            cargo build --release --manifest-path "native/${crate}/Cargo.toml"
+          for crate in dual-kernel-rs binary-verifier-rs sandbox-rs tcb-kernel-rs runtime-guard-rs; do
+            RUSTFLAGS="-C relocation-model=pic -C link-arg=-Wl,-z,relro,-z,now" cargo build --release --manifest-path "native/${crate}/Cargo.toml"
             cp "native/${crate}/target/release/${crate}" "dist/shipwright-${crate}-linux-x64"
           done
           native/binary-verifier-rs/target/release/binary-verifier-rs --self-test
           native/binary-verifier-rs/target/release/binary-verifier-rs --audit dist/shipwright-tcb-kernel-rs-linux-x64 --forbid-raw-syscalls
           native/binary-verifier-rs/target/release/binary-verifier-rs --audit dist/shipwright-dual-kernel-rs-linux-x64
+          native/binary-verifier-rs/target/release/binary-verifier-rs --audit dist/shipwright-runtime-guard-rs-linux-x64
+          native/runtime-guard-rs/target/release/runtime-guard-rs --self-test
 
       - name: Cross-compile standalone native CLI binaries
         run: |

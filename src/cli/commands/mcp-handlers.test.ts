@@ -3,10 +3,10 @@ import { handleShipwrightMcpRequest, SHIPWRIGHT_MCP_TOOLS } from "../../contexts
 import { listCapabilities } from "../../contexts/platform";
 import { buildShipwrightMcpHandlers } from "./mcp-handlers";
 
-describe("27-tool Shipwright DDD & Enterprise Pack MCP server", () => {
-  test("exposes 27 tools, 1-to-1 with capability catalog and handler registry", () => {
+describe("32-tool Shipwright DDD, Enterprise & v17 Frontier MCP server", () => {
+  test("exposes 32 tools, 1-to-1 with capability catalog and handler registry", () => {
     const handlers = buildShipwrightMcpHandlers();
-    expect(SHIPWRIGHT_MCP_TOOLS).toHaveLength(27);
+    expect(SHIPWRIGHT_MCP_TOOLS).toHaveLength(32);
     const catalogMcp = new Set(listCapabilities({ mcpOnly: true }).map((c) => c.mcpTool));
     for (const tool of SHIPWRIGHT_MCP_TOOLS) {
       expect(typeof handlers[tool.name]).toBe("function");
@@ -67,6 +67,11 @@ describe("27-tool Shipwright DDD & Enterprise Pack MCP server", () => {
       shipwright_supply_chain_verify: { packageName: "zod", version: "3.24.2" },
       shipwright_migrate_verify: { id: "20261222_loyalty" },
       shipwright_comply_gate: { modelId: "router-v16", dropArm: false },
+      shipwright_protocol_verify: { protocol: "lease", steps: 4 },
+      shipwright_zk_prove: { statementId: "test-zk-1" },
+      shipwright_runtime_attest: { service: "checkout-api", simulateDrift: false },
+      shipwright_contract_verify: { breaking: false },
+      shipwright_mesh_verify: { targetRepo: "acme/checkout-web" },
     };
 
     for (const tool of SHIPWRIGHT_MCP_TOOLS) {

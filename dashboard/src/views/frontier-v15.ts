@@ -37,6 +37,19 @@ function renderEngineTile(e: Record<string, unknown>): string {
   );
 }
 
+function renderV17Card(): string {
+  return renderCardShell(
+    "data-autonomy-v17",
+    "v17.0 Distributed Protocol BMC, Zero-Knowledge Compliance, Runtime Guard &amp; Proof Mesh",
+    "v17-verdict-badge",
+    "v17.0 Loading…",
+    "v17-telemetry-bar",
+    "Reading live ADR-0042 telemetry: Distributed Protocol BMC, ZK Selective Disclosure, Rust runtime-guard-rs, Enterprise Connectors, Liskov Contract Prover &amp; Federated Mesh…",
+    "v17-engines-grid",
+    "Loading v17.0 Distributed &amp; Federated Frontier engines…",
+  );
+}
+
 function renderV16Card(): string {
   return renderCardShell(
     "data-autonomy-v16",
@@ -52,6 +65,7 @@ function renderV16Card(): string {
 
 export function renderV13ToV15Cards(): string {
   return [
+    renderV17Card(),
     renderV16Card(),
     renderCardShell(
       "data-autonomy-v15",
@@ -84,6 +98,16 @@ export function renderV13ToV15Cards(): string {
       "Loading v13.0 AI-Research engines…",
     ),
   ].join("");
+}
+
+function formatV17Telemetry(t: Record<string, unknown>): string {
+  return [
+    `Protocol BMC: ${String(t.protocolProofsPassed ?? 0)}`,
+    `ZK Proofs: ${String(t.zkProofsVerified ?? 0)}`,
+    `Runtime Guard: ${String(t.runtimeAttestationsPassed ?? 0)}`,
+    `Contracts Proved: ${String(t.contractsProved ?? 0)}`,
+    `Mesh Handoffs: ${String(t.meshHandoffsVerified ?? 0)}`,
+  ].join(" · ");
 }
 
 function formatV16Telemetry(t: Record<string, unknown>): string {
@@ -159,9 +183,16 @@ function hydrateCard(
 export function hydrateV13ToV15Cards(root: HTMLElement): void {
   hydrateCard(
     root,
+    "/api/frontier/v17",
+    { badge: "v17-verdict-badge", bar: "v17-telemetry-bar", grid: "v17-engines-grid" },
+    "17.0.0",
+    formatV17Telemetry,
+  );
+  hydrateCard(
+    root,
     "/api/frontier/v16",
     { badge: "v16-verdict-badge", bar: "v16-telemetry-bar", grid: "v16-engines-grid" },
-    "16.0.0",
+    "17.0.0",
     formatV16Telemetry,
   );
   hydrateCard(

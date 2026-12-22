@@ -311,6 +311,14 @@ Context gathering engine for pipeline stages
 shipwright context <gather|show|clear|help> [options]
 ```
 
+## `contract`
+
+Formal API / Wire-Protocol & Liskov Compatibility Prover — OpenAPI, JSON Schema, Protobuf -> Z3
+
+```text
+shipwright contract <verify --base old --head new | demo> [--json]
+```
+
 ## `cost`
 
 Token usage, daily budget enforcement, cost efficiency, and model pricing
@@ -954,7 +962,7 @@ shipwright loop <goal> [--max-iterations N] [--test-cmd CMD] [--resume]
 
 ## `mcp-server`
 
-Expose 27 governed Shipwright DDD verification, planning, enterprise, and routing tools over MCP
+Expose 32 governed Shipwright DDD verification, planning, enterprise, and frontier tools over MCP
 
 ```text
 shipwright mcp-server [--list] [--describe] [--once '<json-rpc>']
@@ -999,6 +1007,14 @@ Speculative semantic merge queue, AST-CRDT workspace conflict oracle & Merkle pr
 
 ```text
 shipwright merge-train <plan|verify-merkle|crdt> [--input PATH] [--leaf N] [--demo] [--json]
+```
+
+## `mesh`
+
+Federated Multi-Repo Proof-Carrying Mesh — Merkle Fleet Registry & WOTS-signed A2A handoffs
+
+```text
+shipwright mesh <verify-handoff --file handoff.json | handoff [--out file.json] | demo> [--json]
 ```
 
 ## `migrate`
@@ -1206,6 +1222,14 @@ DESCRIPTION
   Run-the-app proof (ADR-0019) & Computer-Use Behavioral Proof (v6.0 Pillar 4): starts the app
   the current branch changed, drives changed flows, or verifies a live HTTP/DOM endpoint with
   SHA-256 evidence digests bindable into ProofReceipt attestations.
+```
+
+## `protocol`
+
+Bounded Temporal & Distributed Protocol Prover — multi-step Z3 BMC with counterexample traces
+
+```text
+shipwright protocol <verify --file protocol.json | demo> [--steps K] [--json]
 ```
 
 ## `prove`
@@ -1431,6 +1455,14 @@ Eval-ratcheted self-evolving coding rules (RuleEvolve) & silent skill-rot audito
 
 ```text
 shipwright rules <evolve|audit-skills> [--demo | --pool FILE | --dir .claude/skills] [--ratchet-accept] [--json]
+```
+
+## `runtime`
+
+Continuous Runtime Attestation & Drift-to-Rollback — Rust runtime-guard-rs + Z3 quorum + F10
+
+```text
+shipwright runtime <attest --file target | watch --file target --expected-sha256 hex | demo> [--json]
 ```
 
 ## `satisfix`
@@ -1854,4 +1886,12 @@ EXAMPLES
   shipwright worktree create agent-1 --branch feat    Custom branch name
   shipwright worktree merge-all                       Merge all agent work back to main
   shipwright worktree cleanup                         Remove all worktrees when done
+```
+
+## `zk`
+
+Zero-Knowledge Selective-Disclosure Audit Proofs — salted Merkle + Fiat-Shamir + WOTS-w16
+
+```text
+shipwright zk <prove [--bundle file.json] [--disclose k1,k2] [--out proof.json] | verify --proof file.json | demo> [--json]
 ```

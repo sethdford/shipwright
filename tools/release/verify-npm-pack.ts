@@ -134,25 +134,26 @@ async function verifyDashboardLifecycle(
       "/api/frontier/v14",
       "/api/frontier/v15",
       "/api/frontier/v16",
+      "/api/frontier/v17",
     ]) {
       const r = await fetch(`${base}${ep}`);
       assert(r.status === 200, `${ep} returned ${r.status}`);
     }
-    const v16Json = (await (await fetch(`${base}/api/frontier/v16`)).json()) as {
+    const v17Json = (await (await fetch(`${base}/api/frontier/v17`)).json()) as {
       version?: string;
       adr?: string;
       enginesActive?: number;
     };
     assert(
-      v16Json.version === version && v16Json.adr === "ADR-0041" && v16Json.enginesActive === 6,
-      `Expected /api/frontier/v16 ${version} (ADR-0041, 6 engines), got ${JSON.stringify(v16Json)}`,
+      v17Json.version === version && v17Json.adr === "ADR-0042" && v17Json.enginesActive === 6,
+      `Expected /api/frontier/v17 ${version} (ADR-0042, 6 engines), got ${JSON.stringify(v17Json)}`,
     );
     const cardRes = await fetch(`${base}/.well-known/agent.json`);
     assert(cardRes.status === 200, `/.well-known/agent.json returned ${cardRes.status}`);
     const st = runCmd(bin, ["dashboard", "status"], { cwd, env });
     assert(st.exitCode === 0 && st.stdout.includes("running"), `Unexpected status: ${st.stdout}`);
     console.log(
-      `✓ Packaged dashboard E2E green (port ${port}: /api/health, /dist/main.js, /api/frontier/v6–v16, agent.json)`,
+      `✓ Packaged dashboard E2E green (port ${port}: /api/health, /dist/main.js, /api/frontier/v6–v17, agent.json)`,
     );
   } finally {
     const stopped = runCmd(bin, ["dashboard", "stop"], { cwd, env });
@@ -266,6 +267,21 @@ function verifyInstalledCli(
   }
   console.log(
     `✓ Installed CLI v16.1 Enterprise Packs (${packs.length}/6) E2E green from external /tmp cwd`,
+  );
+  const v17Cmds = hasCargo
+    ? (["protocol", "zk", "runtime", "contract", "mesh"] as const)
+    : (["protocol", "zk", "contract", "mesh"] as const);
+  for (const cmd of v17Cmds) {
+    const res = runCmd(bin, [cmd, "demo", "--json"], { cwd, env });
+    assert(
+      res.exitCode === 0,
+      `packaged '${cmd} demo --json' failed (exit=${res.exitCode}): ${(res.stderr || res.stdout).trim().slice(0, 400)}`,
+    );
+    const parsed = JSON.parse(res.stdout) as { passed?: boolean };
+    assert(parsed.passed === true, `packaged '${cmd} demo --json' passed!=true: ${res.stdout}`);
+  }
+  console.log(
+    `✓ Installed CLI v17.0 Frontier Pillars (${v17Cmds.length}/5) E2E green from external /tmp cwd`,
   );
   verifyInstalledV15MachineTcb(bin, cwd, env);
 }

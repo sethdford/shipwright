@@ -1,6 +1,6 @@
-# Shipwright v16.1.0: self-hosted autonomous software factory
+# Shipwright v17.0.0: self-hosted autonomous software factory
 
-> Shipwright takes a GitHub issue to a tested, reviewed pull request with a record of what was checked. TypeScript on Bun, 133 CLI commands. It also ships standalone verification commands: Z3 proofs of specs and safety rules, CVE checks, independent Rust and Lean 4 proof checking, compiled-binary audits, and a seccomp sandbox. It speaks MCP and A2A v1.0.
+> Shipwright takes a GitHub issue to a tested, reviewed pull request with a record of what was checked. TypeScript on Bun, 138 CLI commands. It also ships standalone verification commands: Z3 proofs of specs and safety rules, CVE checks, independent Rust and Lean 4 proof checking, compiled-binary audits, and a seccomp sandbox. It speaks MCP and A2A v1.0.
 
 - Full documentation corpus: https://sethdford.github.io/shipwright/llms-full.txt
 - A2A v1.0 Agent Card: /.well-known/agent.json (JSON-RPC endpoint: POST /a2a)
@@ -38,6 +38,7 @@
 - [Issue Tracking](https://sethdford.github.io/shipwright/guides/tracking/): How Shipwright works with GitHub Issues, and what is left of the Linear and Jira integration.
 - [Trust Boundary](https://sethdford.github.io/shipwright/guides/trust-boundary/): How Shipwright keeps agent output, issue text and dashboard users from reaching what they should not, with patch handoff, untrusted-input defenses, locked tests, least-privilege agents and dashboard roles.
 - [v16.0 Universal Control Plane (6 Enterprise Packs)](https://sethdford.github.io/shipwright/guides/v16-universal-control-plane/): Extend Shipwright's formally verified, F10-fenced, post-quantum attested autonomy beyond PRs to Operations/AIOps, Data Pipelines, IaC & FinOps, Supply-Chain Releases, Zero-Downtime DB Migrations, and MLOps & Regulated Compliance (ADR-0041).
+- [v17.0 Distributed BMC, Zero-Knowledge, Runtime Guard & Proof Mesh](https://sethdford.github.io/shipwright/guides/v17-distributed-zk-runtime-mesh/): Shipwright v17.0 (ADR-0042): Multi-step Z3 distributed protocol BMC, Zero-Knowledge selective-disclosure compliance proofs, Rust runtime-guard-rs drift-to-rollback, real enterprise connectors, formal API/Protobuf Liskov contract proofs, and federated multi-repo A2A proof mesh.
 - [How a Change Earns Its PR](https://sethdford.github.io/shipwright/guides/verification/): Spec-first acceptance tests, tournament builds and the merge verifier, the three independent checks a pipeline change passes before a pull request exists.
 
 ## Reference

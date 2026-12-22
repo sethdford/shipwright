@@ -100,9 +100,11 @@ export const CAPABILITY_ROWS: readonly CapabilityRow[] = [
   ["orchestration", "fleet", "fleet", "external-fenced", "Coordinate multi-repository worker fleets"],
   ["orchestration", "sre", "sre", "local-write", "Convert production OTLP alerts into repair runs"],
   ["orchestration", "ops", "ops", "external-fenced", "Verify Z3 blast-radius bounds & F10-fenced AIOps remediation", undefined, "shipwright_ops_plan"],
+  ["orchestration", "runtime", "runtime", "external-fenced", "Run Rust runtime-guard-rs attestation, drift detection & Z3 F10 rollback", undefined, "shipwright_runtime_attest"],
   // integrations
-  ["integrations", "mcp", "mcp-server", "read-only", "Serve 27 governed DDD tools over MCP JSON-RPC", undefined, "shipwright_capabilities_list"],
+  ["integrations", "mcp", "mcp-server", "read-only", "Serve 32 governed DDD tools over MCP JSON-RPC", undefined, "shipwright_capabilities_list"],
   ["integrations", "a2a", "a2a", "read-only", "Serve Agent-to-Agent (A2A v1.0) endpoints"],
+  ["integrations", "mesh", "mesh", "read-only", "Verify Merkle multi-repo Fleet Proof Registry & Proof-Carrying A2A handoffs", undefined, "shipwright_mesh_verify"],
   ["integrations", "pr", "pr", "external-fenced", "Inspect, verify, and manage GitHub pull requests"],
   ["integrations", "ci", "ci", "local-write", "Generate & validate hardened GitHub workflows"],
   // teams
@@ -110,7 +112,10 @@ export const CAPABILITY_ROWS: readonly CapabilityRow[] = [
   ["teams", "session", "session", "local-write", "Launch interactive tmux agent team session"],
   // platform
   ["platform", "capabilities", "capabilities", "read-only", "List normalized DDD capabilities & MCP manifest"],
-  ["platform", "demo", "demo", "read-only", "Run 34-stage live zero-API-key proof showcase"],
+  ["platform", "demo", "demo", "read-only", "Run 39-stage live zero-API-key proof showcase"],
+  ["platform", "protocol", "protocol", "read-only", "Run k-step Z3 distributed protocol & lease BMC verifier", undefined, "shipwright_protocol_verify"],
+  ["platform", "zk", "zk", "read-only", "Generate & verify Zero-Knowledge selective-disclosure audit proofs", undefined, "shipwright_zk_prove"],
+  ["platform", "contract", "contract", "read-only", "Prove OpenAPI/JSON Schema/Protobuf Liskov wire compatibility via Z3", undefined, "shipwright_contract_verify"],
   ["platform", "doctor", "doctor", "read-only", "Validate local runtime, git, bun, Z3 & gh"],
   ["platform", "env", "env", "local-write", "Hydrate deterministic cached repo environments"],
   ["platform", "init", "init", "local-write", "Initialize Shipwright config in a repository"],
