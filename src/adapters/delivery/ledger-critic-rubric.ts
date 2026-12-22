@@ -23,25 +23,36 @@ function recordSignal(
   counts.set(kind, { count: 1, sample });
 }
 
+const GOOD_ENDS = new Set(["", "succeeded", "complete", "passed"]);
+
+/** What an entry of the ledger says went wrong: the signal and an example of it. */
+function signalOf(e: LedgerEntry): readonly [string, string] | null {
+  const text = (key: string, otherwise: string): string => {
+    const value = e.data[key];
+    return typeof value === "string" ? value : otherwise;
+  };
+  if (e.type === "fence_violation") {
+    const rule = text("rule", "fence");
+    return [`fence_violation:${rule}`, text("detail", rule)];
+  }
+  if (e.type === "outcome") {
+    const status = text("status", "");
+    return GOOD_ENDS.has(status) ? null : [`outcome:${status}`, text("reason", status)];
+  }
+  if (e.type === "iteration" && e.data.testsPassed === false) {
+    const verdict = text("verdict", "test_failure");
+    return [`iteration:${verdict}`, verdict];
+  }
+  return null;
+}
+
 function collectEntrySignals(
   entries: readonly LedgerEntry[],
   counts: Map<string, { count: number; sample: string }>,
 ): void {
   for (const e of entries) {
-    if (e.type === "fence_violation") {
-      const rule = typeof e.data.rule === "string" ? e.data.rule : "fence";
-      const detail = typeof e.data.detail === "string" ? e.data.detail : rule;
-      recordSignal(counts, `fence_violation:${rule}`, detail);
-    } else if (e.type === "outcome") {
-      const status = typeof e.data.status === "string" ? e.data.status : "";
-      if (status && status !== "succeeded" && status !== "complete" && status !== "passed") {
-        const reason = typeof e.data.reason === "string" ? e.data.reason : status;
-        recordSignal(counts, `outcome:${status}`, reason);
-      }
-    } else if (e.type === "iteration" && e.data.testsPassed === false) {
-      const verdict = typeof e.data.verdict === "string" ? e.data.verdict : "test_failure";
-      recordSignal(counts, `iteration:${verdict}`, verdict);
-    }
+    const signal = signalOf(e);
+    if (signal) recordSignal(counts, ...signal);
   }
 }
 

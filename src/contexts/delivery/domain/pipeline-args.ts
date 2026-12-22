@@ -210,6 +210,22 @@ function applyValueFlag(flag: string, value: string, o: MutableStart): Result<vo
   return applyNumericValueFlag(flag, value, o);
 }
 
+const WORKTREE = "--worktree=";
+
+function applyWorktree(arg: string, o: MutableStart): Result<void, string> {
+  const cleaned = arg.slice(WORKTREE.length).replace(/[^a-zA-Z0-9_-]/g, "");
+  if (!cleaned) return err("Invalid worktree name (alphanumeric, hyphens, underscores only)");
+  o.worktree = true;
+  o.worktreeName = cleaned;
+  return ok(undefined);
+}
+
+/** `--flag=value`, or `--flag` with its value in the next word. */
+function splitFlag(arg: string, next: string | undefined): readonly [string, string | undefined] {
+  const eq = arg.indexOf("=");
+  return eq === -1 ? [arg, next] : [arg.slice(0, eq), arg.slice(eq + 1)];
+}
+
 function parseFlags(
   rest: readonly string[],
   env: Readonly<Record<string, string | undefined>>,
@@ -219,23 +235,18 @@ function parseFlags(
     const arg = rest[i] ?? "";
     if (arg === "--help" || arg === "-h") return ok("help");
     if (applyBoolFlag(arg, o)) continue;
-    if (arg.startsWith("--worktree=")) {
-      const cleaned = arg.slice("--worktree=".length).replace(/[^a-zA-Z0-9_-]/g, "");
-      if (!cleaned) return err("Invalid worktree name (alphanumeric, hyphens, underscores only)");
-      o.worktree = true;
-      o.worktreeName = cleaned;
+    if (!arg.startsWith("-")) {
+      o.positional ||= arg;
       continue;
     }
-    if (arg.startsWith("-")) {
-      const eq = arg.indexOf("=");
-      const flag = eq === -1 ? arg : arg.slice(0, eq);
-      const val = eq === -1 ? rest[++i] : arg.slice(eq + 1);
-      if (val === undefined || val === "") return err(`Missing value for ${flag}`);
-      const r = applyValueFlag(flag, val, o);
-      if (!r.ok) return r;
-    } else if (!o.positional) {
-      o.positional = arg;
+    let r: Result<void, string>;
+    if (arg.startsWith(WORKTREE)) r = applyWorktree(arg, o);
+    else {
+      const [flag, val] = splitFlag(arg, rest[i + 1]);
+      if (!arg.includes("=")) i++;
+      r = val ? applyValueFlag(flag, val, o) : err(`Missing value for ${flag}`);
     }
+    if (!r.ok) return r;
   }
   return ok(o);
 }
