@@ -7,6 +7,7 @@ import { loadDaemonConfig } from "./daemon-control";
 import { releaseIssue } from "./daemon-escalate";
 import { appendDaemonEvent, DAEMON_CONTROL_STREAM } from "./daemon-journal";
 import { reapAndHeartbeatActive } from "./daemon-reaper";
+import { queueApprovedRuns } from "./daemon-waiting";
 import {
   claimAndDispatchOne,
   createWorkerLoopState,
@@ -75,6 +76,7 @@ async function runSingleCycle(
       targetParallelSuccessRatePct: 100,
     });
   }
+  await queueApprovedRuns(ports, opts.noGithub);
   await pollAndEnqueueIssues(ports, config, state, opts);
   await appendDaemonEvent(ports.durability, "daemon.poll", nowIso, {
     active: state.active.size,
@@ -94,6 +96,8 @@ async function cleanupWorkers(
 ): Promise<void> {
   for (const worker of state.active.values()) {
     await ports.workers.killJob(worker.job);
+    // Approved work is kept: its lease runs out, and the next daemon goes on with it.
+    if (worker.resume) continue;
     await ports.workers.cleanupWorktree(worker.job.worktree, worker.job.branch);
     const data = { issue: worker.issue, result: "stopped" };
     const at = new Date(ports.now()).toISOString();

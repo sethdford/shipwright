@@ -1,5 +1,5 @@
 import { afterEach, expect, test } from "bun:test";
-import { existsSync, mkdirSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { createTestEnv, type TestEnv } from "../../testing/test-env";
 import { BunProcessRunner } from "../process/bun-process-runner";
@@ -54,6 +54,24 @@ test("an issue queued again starts over instead of on top of the run that waited
   writeFileSync(join(worktree, "left-over"), "");
   expect((await worker.spawnPipeline(spec)).ok).toBe(true);
   expect(existsSync(join(worktree, "left-over"))).toBe(false);
+});
+
+test("an approved run goes on in the worktree where it waited", async () => {
+  const { worker, spec, worktree } = await start("waiting_approval");
+  const waiting = [{ issue: 7, runId: "", stage: "merge", worktree }];
+  expect(await worker.waitingRuns()).toEqual(waiting);
+  writeFileSync(join(worktree, "left-over"), "");
+  const script = '#!/bin/sh\nprintf "%s" "$2" > ran\n';
+  writeFileSync(join(env?.root ?? "", "scripts", "sw"), script, { mode: 0o755 });
+  const spawned = await worker.spawnPipeline({ ...spec, resume: true });
+  if (!spawned.ok) throw new Error(spawned.error.message);
+  while ((await worker.pollJob(spawned.value)).state === "running") await Bun.sleep(10);
+  expect(existsSync(join(worktree, "left-over"))).toBe(true);
+  expect(readFileSync(join(worktree, "ran"), "utf8")).toBe("resume");
+
+  await worker.cleanupWorktree(worktree, "daemon/issue-7");
+  expect(await worker.waitingRuns()).toEqual([]);
+  expect((await worker.spawnPipeline({ ...spec, resume: true })).ok).toBe(false);
 });
 
 test("a new issue starts from origin's base, not from the copy that nobody pulled", async () => {

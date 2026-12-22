@@ -24,6 +24,7 @@ code. Asking the rule without measuring one would have stopped every code change
 3. **Exactly the checked commit is merged.** The merge passes `--match-head-commit`.
 4. **A no is not a failure.** The PR stays open with a comment that says why, and the run waits. A person
    merges the PR, or runs `shipwright pipeline approve merge` and then `shipwright pipeline resume`.
+   A running daemon does the second step for the runs it started, also after a person merged the PR.
    `--skip-gates` does not answer for a person. An approved PR still has to be green.
 
 ## Consequences

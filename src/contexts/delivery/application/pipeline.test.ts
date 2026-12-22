@@ -1,5 +1,6 @@
 import { describe, expect, test } from "bun:test";
 import { err, ok } from "../../../shared/kernel/result";
+import { goOnSignal } from "../../../shared/kernel/run-signals";
 import { fakeAcceptance } from "../../../testing/fake-acceptance";
 import { makePipelinePorts } from "../../../testing/fake-pipeline-ports";
 import { createInMemoryDurability } from "../../../testing/in-memory-durability";
@@ -58,6 +59,20 @@ describe("runPipelineCommand (durable)", () => {
 
     const resumed = await runPipelineCommand(mustParse(["resume"]), env.ports, () => {});
     expect(resumed.ok && resumed.value.status === "complete").toBe(true);
+  });
+
+  test("an approval tells the daemon to go on, unless a person resumes the run first", async () => {
+    const durability = createInMemoryDurability(() => 1_700_000_000_000);
+    const { ports } = makePipelinePorts({ durability });
+    const run = (...args: string[]) => runPipelineCommand(mustParse(args), ports, () => {});
+    const paused = await run("start", "--goal", "Gated feature");
+    const runId = paused.ok ? (paused.value.runId ?? "") : "";
+    const goOn = () => durability.signals.take(runId, goOnSignal("plan"));
+    await run("approve", "plan");
+    expect(await goOn()).toMatchObject({ ok: true, value: { runId } });
+    await run("approve", "plan");
+    await run("resume");
+    expect(await goOn()).toMatchObject({ ok: true, value: null });
   });
 
   const start = ["start", "--goal", "Resume me", "--skip-gates", "--self-heal", "0"];

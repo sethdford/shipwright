@@ -128,7 +128,10 @@ describe("daemon durable worker loop and start lifecycle", () => {
     // Neither closed nor waiting: the pipeline died, and the issue is started again.
     expect(await settleOrphan(ports, DEFAULT_DAEMON_CONFIG, orphan, false)).toBe(false);
 
-    controls.waitingRuns.set(7, { stage: "merge", worktree: "/tmp/wt-7" });
+    controls.waitingRuns.set(7, {
+      ...{ issue: 7, runId: "pipeline-1" },
+      ...{ stage: "merge", worktree: "/tmp/wt-7" },
+    });
     expect(await settleOrphan(ports, DEFAULT_DAEMON_CONFIG, orphan, false)).toBe(true);
     const [labels, comment] = controls.githubWriter.writes.slice(-2);
     expect(labels?.detail).toEqual({ remove: ["in-progress", "shipwright"], add: [] });

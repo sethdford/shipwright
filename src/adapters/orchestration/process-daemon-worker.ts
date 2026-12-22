@@ -36,7 +36,7 @@ function buildPipelineArgv(scriptDir: string, spec: SpawnPipelineSpec): string[]
     : [process.execPath, join(scriptDir, "..", "src", "cli.ts"), "pipeline"];
   return [
     ...entry,
-    "start",
+    spec.resume ? "resume" : "start",
     "--issue",
     String(spec.issue),
     "--pipeline",
@@ -49,13 +49,14 @@ function buildPipelineArgv(scriptDir: string, spec: SpawnPipelineSpec): string[]
   ];
 }
 
-/** The stage at which the pipeline in `worktree` waits for a person, from its own state file. */
-function waitingStage(worktree: string): string | null {
+/** Where the pipeline in `worktree` waits for a person, from its own state file. */
+function waitingIn(worktree: string): { readonly stage: string; readonly runId: string } | null {
   const file = join(worktree, ".claude", "pipeline-state.md");
   if (!existsSync(file)) return null;
   const state = parsePipelineStateMarkdown(readFileSync(file, "utf8"));
   const stage = state.currentStage ?? "";
-  return state.status === "waiting_approval" && /^[a-z_]+$/.test(stage) ? stage : null;
+  const waits = state.status === "waiting_approval" && /^[a-z_]+$/.test(stage);
+  return waits ? { stage, runId: state.runId ?? "" } : null;
 }
 
 /** Spawns isolated git worktrees and `shipwright pipeline` child workers for `shipwright daemon`. */
@@ -76,8 +77,18 @@ export class ProcessDaemonWorker implements DaemonWorkerPort {
 
   async waitingRun(issue: number): Promise<WaitingRun | null> {
     const worktree = this.worktreeOf(issue);
-    const stage = waitingStage(worktree);
-    return stage ? { stage, worktree } : null;
+    const waiting = waitingIn(worktree);
+    return waiting ? { issue, worktree, ...waiting } : null;
+  }
+
+  /** Asks git, because daemons of other repositories keep their worktrees in the same folder. */
+  async waitingRuns(): Promise<readonly WaitingRun[]> {
+    const argv = ["git", "worktree", "list", "--porcelain"];
+    const listed = await runOrFail(this.runner, { argv, cwd: this.cwd, timeoutMs: 15_000 });
+    if (listed.exitCode !== 0) return [];
+    const issues = [...listed.stdout.matchAll(/^worktree .*\/daemon-issue-(\d+)$/gm)];
+    const runs = await Promise.all(issues.map((m) => this.waitingRun(Number(m[1]))));
+    return runs.filter((r) => r !== null);
   }
 
   /** Nobody pulls on a daemon's machine: without this fetch every issue starts from old code. */
@@ -93,9 +104,13 @@ export class ProcessDaemonWorker implements DaemonWorkerPort {
   ): Promise<Result<{ readonly worktree: string; readonly branch: string }, AdapterError>> {
     const worktree = this.worktreeOf(spec.issue);
     const branch = `daemon/issue-${spec.issue}`;
+    if (spec.resume) {
+      const gone = err<AdapterError>({ kind: "not_found", message: `${worktree} is gone` });
+      return existsSync(worktree) ? ok({ worktree, branch }) : gone;
+    }
     mkdirSync(dirname(worktree), { recursive: true });
     // Queued again instead of approved: start over, not on top of the run that was waiting.
-    if (waitingStage(worktree)) await this.cleanupWorktree(worktree, branch);
+    if (waitingIn(worktree)) await this.cleanupWorktree(worktree, branch);
     if (!existsSync(worktree)) {
       const from = await this.upToDateBase(spec.baseBranch);
       const wt = await runOrFail(this.runner, {
@@ -153,7 +168,7 @@ export class ProcessDaemonWorker implements DaemonWorkerPort {
     const tail = existsSync(handle.logPath)
       ? lastAttempt(readFileSync(handle.logPath, "utf8")).split("\n").slice(-50).join("\n")
       : "";
-    const waitingAt = waitingStage(job.worktree);
+    const waitingAt = waitingIn(job.worktree)?.stage;
     return {
       ...{ state: "exited", exitCode: handle.exitCode, logTail: tail },
       ...(waitingAt ? { waitingAt } : {}),

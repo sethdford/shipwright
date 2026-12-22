@@ -1,3 +1,4 @@
+import { join } from "node:path";
 import { failProc } from "../../src/testing/github-twin/gh-runner-api";
 import { FEATURES, type Feature, goodEngineer, issueFor, roleOf } from "./engineer";
 import type { ModelCall, ModelTurn } from "./model-server";
@@ -22,10 +23,17 @@ export interface Scenario {
   readonly over: (world: World) => boolean;
   /** Kills the daemon with SIGKILL when this first holds, then starts another one. */
   readonly crashWhen?: (world: World) => boolean;
+  /** What a person does, once, when it first holds. */
+  readonly person?: {
+    readonly when: (world: World) => boolean;
+    readonly does: (world: World) => Bun.Subprocess;
+  };
   readonly deadlineS: number;
   /** The open bug that makes it fail today: it runs only when it is named. */
   readonly openBug?: string;
 }
+
+const WAITING_WORKTREE = "worktrees/daemon-issue-1";
 
 const named = (...names: string[]) => FEATURES.filter((f) => names.includes(f.name));
 const reaches = named("reaches");
@@ -148,6 +156,36 @@ export const SCENARIOS: readonly Scenario[] = [
     over: noneInProgress,
     crashWhen: building,
     deadlineS: 420,
+  },
+  {
+    name: "person-approves",
+    shows: "a change that waits for a person is merged by itself once the person approves it",
+    world: { respond: goodEngineer },
+    issues: named("multiply"),
+    person: {
+      when: noneInProgress,
+      does: (w) =>
+        w.command(["shipwright", "pipeline", "approve", "merge"], join(w.state, WAITING_WORKTREE)),
+    },
+    expect: shipped,
+    over: allSettled,
+    deadlineS: 300,
+  },
+  {
+    name: "person-merges",
+    shows: "a change that waits for a person is finished once the person merges it on GitHub",
+    world: { respond: goodEngineer },
+    issues: named("multiply"),
+    person: {
+      when: noneInProgress,
+      does: (w) => {
+        const pr = w.github.store.listPulls("open")[0]?.number;
+        return w.command(["gh", "pr", "merge", String(pr), "--squash"], w.work);
+      },
+    },
+    expect: shipped,
+    over: allSettled,
+    deadlineS: 300,
   },
   {
     name: "model-outage",

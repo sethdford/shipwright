@@ -36,6 +36,12 @@ async function drive(s: Scenario, world: World, output: string[]) {
     await daemon.exited;
     daemon = startDaemon(world, output);
   }
+  if (s.person) {
+    const { when, does } = s.person;
+    if (!(await until(() => when(world), deadline))) output.push("nothing waited for the person");
+    const code = await does(world).exited;
+    if (code !== 0) output.push(`what the person did failed with exit code ${code}`);
+  }
   const finished = await until(() => s.over(world), deadline);
   await Bun.sleep(SETTLE_MS);
   const crashed = daemon.exitCode;

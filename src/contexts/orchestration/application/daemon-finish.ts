@@ -50,6 +50,8 @@ export async function finishIssue(
   await ports.durability.queue.complete(dispatch.fence, "succeeded");
 }
 
+type WaitingAt = Pick<WaitingRun, "stage" | "worktree">;
+
 /**
  * The pipeline stopped for a person. That is neither a success nor a failure: the issue leaves the
  * queue without `pipeline/complete`, and the worktree stays, because `pipeline resume` needs it.
@@ -58,7 +60,7 @@ export async function leaveWaiting(
   ports: DaemonPorts,
   config: DaemonConfig,
   dispatch: DispatchRef,
-  waiting: WaitingRun,
+  waiting: WaitingAt,
   durSec: number,
   noGithub: boolean,
 ): Promise<void> {
@@ -89,19 +91,20 @@ export async function leaveWaiting(
   await ports.durability.queue.complete(dispatch.fence, "succeeded");
 }
 
-function waitingComment(issue: number, waiting: WaitingRun, watchLabel: string): string {
+function waitingComment(issue: number, waiting: WaitingAt, watchLabel: string): string {
   const { stage, worktree } = waiting;
   const folder = worktree.split("/").at(-1);
   return [
     `The pipeline for issue #${issue} is waiting for a person to approve its \`${stage}\` stage.`,
     ...(stage === "merge" ? ["A comment on the pull request says why."] : []),
     "",
-    `To go on, run this on the machine of the daemon, in the \`${folder}\` folder of its worktrees:`,
+    `${stage === "merge" ? "To go on, merge the pull request. Or run" : "To go on, run"} this on the machine of the daemon, in the \`${folder}\` folder of its worktrees:`,
     "",
     "```",
     `shipwright pipeline approve ${stage}`,
-    "shipwright pipeline resume",
     "```",
+    "",
+    "The daemon then goes on by itself. When it is not running, also run `shipwright pipeline resume`.",
     "",
     `To start over instead, add the \`${watchLabel}\` label.`,
   ].join("\n");

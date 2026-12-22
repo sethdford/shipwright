@@ -1,5 +1,6 @@
 import type { AdapterError } from "../../../shared/kernel/ports";
 import { err, ok, type Result } from "../../../shared/kernel/result";
+import { goOnSignal } from "../../../shared/kernel/run-signals";
 import { resolveAcceptance } from "../domain/acceptance-mode";
 import {
   parsePipelineStateMarkdown,
@@ -72,6 +73,10 @@ async function handleResume(
   }
   if (!tplRes.ok) return tplRes;
   emit(`▸ Resuming pipeline (${tplName})`);
+  if (parsed.runId && parsed.currentStage) {
+    // This run goes on here, so a daemon must not start it as well.
+    await ports.durability.signals.take(parsed.runId, goOnSignal(parsed.currentStage));
+  }
   const mergedOpts: PipelineStartOptions = {
     ...resolveAcceptance(opts, tplRes.value.template),
     goal: opts.goal || parsed.goal || "",
@@ -116,11 +121,9 @@ async function handleApprove(
   const parsed = md.ok ? parsePipelineStateMarkdown(md.value) : null;
   const runId = explicitRunId ?? parsed?.runId;
   if (!runId) return err({ kind: "not_found", message: "No pipeline run found to approve." });
-  await ports.durability.signals.send({
-    runId,
-    name: `approve:${stage}`,
-    payload: { stage, at: new Date(ports.now()).toISOString() },
-  });
+  const payload = { stage, at: new Date(ports.now()).toISOString() };
+  await ports.durability.signals.send({ runId, name: `approve:${stage}`, payload });
+  await ports.durability.signals.send({ runId, name: goOnSignal(stage), payload });
   emit(`✓ Approval signal sent for stage ${stage} (run ${runId})`);
   return ok({ exitCode: 0, runId });
 }
