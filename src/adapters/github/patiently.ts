@@ -8,19 +8,19 @@ const WAITS_MS = [1_000, 4_000] as const;
 export type Sleep = (ms: number) => Promise<unknown>;
 
 /**
- * Tries `write` again when GitHub was out of reach. Only for a write that may happen twice, or that
- * looks first whether it already happened: the answer can get lost after the work is done. `write`
- * holds the whole fenced call, so a run that lost its lease in between stops.
+ * Tries `call` again when GitHub was out of reach. Only for a read, for a write that may happen
+ * twice, or for one that looks first whether it already happened: the answer can get lost after the
+ * work is done. A write holds the whole fenced call, so a run that lost its lease in between stops.
  */
 export async function patiently<T>(
   sleep: Sleep,
-  write: (attempt: number) => Promise<Result<T, AdapterError>>,
+  call: (attempt: number) => Promise<Result<T, AdapterError>>,
 ): Promise<Result<T, AdapterError>> {
-  let result = await write(0);
+  let result = await call(0);
   for (const [i, ms] of WAITS_MS.entries()) {
     if (result.ok || result.error.kind !== "transient") return result;
     await sleep(ms);
-    result = await write(i + 1);
+    result = await call(i + 1);
   }
   return result;
 }
