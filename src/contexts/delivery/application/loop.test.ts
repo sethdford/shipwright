@@ -290,6 +290,20 @@ describe("runLoop (durable)", () => {
     expect(out.some((l) => l.includes("LOOP_COMPLETE refused by the quality gate"))).toBe(true);
   });
 
+  test("a large removal finishes only when the goal asks for one (#8950)", async () => {
+    const diffText = Array.from({ length: 500 }, (_, i) => `-const old${i} = ${i};`).join("\n");
+    const run = (goal: string) =>
+      runLoop(
+        mustParse([goal, "--max-iterations", "1", "--no-auto-extend", "--test-cmd", "bun test"]),
+        makePorts({ responses: ["LOOP_COMPLETE"], diffText }).ports,
+        () => {},
+      );
+    const asked = await run("Remove the legacy parser");
+    expect(asked.ok && asked.value.status).toBe("complete");
+    const unasked = await run("Fix the parser");
+    expect(unasked.ok && unasked.value.status).toBe("max_iterations");
+  });
+
   test("honors --goal-file, --resume, and durable cancel signal", async () => {
     const durability = createInMemoryDurability(() => 1_700_000_000_000);
     await durability.signals.send({ runId: "loop-resumed", name: "cancel", payload: {} });

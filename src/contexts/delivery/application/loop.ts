@@ -107,7 +107,7 @@ function advanceMetrics(
   const madeProgress = insertions >= ctx.opts.minProgressLines;
   ctx.emit(`  Git: +${insertions} insertions (progress: ${madeProgress ? "yes" : "minimal"})`);
   if (iter.secretLeaks.length > 0) {
-    ctx.emit(`  ⚠ Potential secret leak detected: ${iter.secretLeaks.join(", ")}`);
+    ctx.emit(`  ⚠ Quality gate: ${iter.secretLeaks.join(", ")}`);
   }
   return {
     ...prev,

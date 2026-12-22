@@ -29,6 +29,20 @@ describe("runPipelineCommand (durable)", () => {
     expect(env.artifacts.get("/repo/.claude/pipeline-state.md")).toContain("status: idle");
   });
 
+  test("refuses to start against a base branch that does not exist", async () => {
+    const env = makePipelinePorts();
+    const git = { ...env.ports.git, resolveBase: async () => null };
+    const out: string[] = [];
+    const res = await runPipelineCommand(
+      mustParse(["start", "--goal", "Add JWT", "--skip-gates"]),
+      { ...env.ports, git },
+      (l) => out.push(l),
+    );
+    expect(res.ok && res.value.status).toBe("failed");
+    expect(env.getAgentCalls()).toBe(0);
+    expect(out.join("\n")).toContain('base branch "main" does not exist');
+  });
+
   test("pauses at approve gate, approves via durable Signal, and finishes on resume", async () => {
     const durability = createInMemoryDurability(() => 1_700_000_000_000);
     const env = makePipelinePorts({ durability });

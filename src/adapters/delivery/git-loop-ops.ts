@@ -1,5 +1,5 @@
 import { createHash } from "node:crypto";
-import { mkdtempSync, rmSync } from "node:fs";
+import { copyFileSync, existsSync, mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import type { LoopGitPort } from "../../contexts/delivery";
@@ -52,7 +52,7 @@ export class GitLoopOps implements LoopGitPort {
   }
 
   async diffStatInsertions(cwd: string, base = "HEAD"): Promise<number> {
-    const r = await this.git(cwd, ["diff", "--shortstat", base]);
+    const r = await this.diffWithNewFiles(cwd, ["--shortstat", base]);
     if (r.exitCode !== 0) return 0;
     const ins = Number(r.stdout.match(/(\d+)\s+insertion/)?.[1] ?? 0);
     const del = Number(r.stdout.match(/(\d+)\s+deletion/)?.[1] ?? 0);
@@ -60,7 +60,7 @@ export class GitLoopOps implements LoopGitPort {
   }
 
   async diffText(cwd: string, base = "HEAD"): Promise<string> {
-    const r = await this.git(cwd, ["diff", base]);
+    const r = await this.diffWithNewFiles(cwd, [base]);
     return r.exitCode === 0 ? r.stdout : "";
   }
 
@@ -134,7 +134,40 @@ export class GitLoopOps implements LoopGitPort {
     }
   }
 
-  private git(cwd: string, args: readonly string[]): Promise<ProcessResult> {
+  /**
+   * `git diff <base>` for the working tree, new files included: plain `git diff` leaves out what
+   * `autoCommit` is about to add. Stages into a throwaway copy of the index, so the real one is
+   * untouched. The loop's own files under `.claude/` are not the agent's work.
+   */
+  private async diffWithNewFiles(cwd: string, args: readonly string[]): Promise<ProcessResult> {
+    const where = await this.git(cwd, [
+      "rev-parse",
+      "--path-format=absolute",
+      "--git-path",
+      "index",
+    ]);
+    const dir = mkdtempSync(join(tmpdir(), "sw-loop-index-"));
+    try {
+      const index = join(dir, "index");
+      const real = where.stdout.trim();
+      if (where.exitCode === 0 && existsSync(real)) copyFileSync(real, index);
+      const env = { GIT_INDEX_FILE: index };
+      const top = await this.git(cwd, ["rev-parse", "--show-toplevel"]);
+      const root = top.exitCode === 0 ? top.stdout.trim() : cwd;
+      await this.git(root, ["add", "-u"], env);
+      // A file git cannot add (a sandbox placeholder) is skipped; the rest still count.
+      await this.git(root, ["add", "-A", "--ignore-errors", "--", ".", ":(exclude).claude"], env);
+      return await this.git(cwd, ["diff", "--cached", ...args], env);
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
+  }
+
+  private git(
+    cwd: string,
+    args: readonly string[],
+    extraEnv: Readonly<Record<string, string>> = {},
+  ): Promise<ProcessResult> {
     return runOrFail(this.runner, {
       argv: [
         "git",
@@ -146,7 +179,7 @@ export class GitLoopOps implements LoopGitPort {
         cwd,
         ...args,
       ],
-      env: this.env,
+      env: { ...this.env, ...extraEnv },
       timeoutMs: GIT_TIMEOUT_MS,
     });
   }

@@ -203,6 +203,19 @@ const closedIssueError = (issue: string): AdapterError => ({
   message: `issue #${issue} is closed; not starting a pipeline (reopen it to run)`,
 });
 
+/** Every later gate compares with the base branch, and against a missing one a change reads as empty. */
+async function requireBase(
+  state: PipelineState,
+  ctx: StageContext,
+): Promise<Result<void, AdapterError>> {
+  const { git } = ctx.ports;
+  if (!git.resolveBase || (await git.resolveBase(ctx.repoRoot, state.baseBranch))) {
+    return ok(undefined);
+  }
+  const message = `base branch "${state.baseBranch}" does not exist here or on origin; name yours with --base`;
+  return err({ kind: "failed", message });
+}
+
 export async function runIntake(
   state: PipelineState,
   ctx: StageContext,
@@ -213,6 +226,8 @@ export async function runIntake(
   if (gate && !gate.allowed) {
     return err({ kind: "failed", message: gate.reason ?? "untrusted input refused" });
   }
+  const base = await requireBase(state, ctx);
+  if (!base.ok) return base;
   const branch = state.branch || slugifyBranch(goal, state.issueNumber);
   const current = await ctx.ports.git.currentBranch(ctx.repoRoot);
   if (current.ok && current.value !== branch) {

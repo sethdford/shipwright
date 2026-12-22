@@ -76,18 +76,31 @@ export class GitPipelineOps implements PipelineGitPort {
     return r.exitCode === 0 ? ok(undefined) : err({ kind: "failed", message: r.stderr.trim() });
   }
 
+  /** The local base branch, else its copy on `origin` (a checkout of one branch), else null. */
+  async resolveBase(cwd: string, baseBranch: string): Promise<string | null> {
+    for (const ref of [baseBranch, `origin/${baseBranch}`]) {
+      const spec = ["rev-parse", "--verify", "--quiet", "--end-of-options", `${ref}^{commit}`];
+      if ((await this.git(cwd, spec)).exitCode === 0) return ref;
+    }
+    return null;
+  }
+
+  private async range(cwd: string, baseBranch: string): Promise<string> {
+    return `${(await this.resolveBase(cwd, baseBranch)) ?? baseBranch}...HEAD`;
+  }
+
   async diffStat(cwd: string, baseBranch: string): Promise<string> {
-    const r = await this.git(cwd, ["diff", "--stat", `${baseBranch}...HEAD`]);
+    const r = await this.git(cwd, ["diff", "--stat", await this.range(cwd, baseBranch)]);
     return r.exitCode === 0 ? r.stdout.trim() : "";
   }
 
-  async diffText(cwd: string, baseBranch: string): Promise<string> {
-    const r = await this.git(cwd, ["diff", "--no-color", `${baseBranch}...HEAD`]);
-    return r.exitCode === 0 ? r.stdout.slice(0, MAX_DIFF_CHARS) : "";
+  async diffText(cwd: string, baseBranch: string, maxChars = MAX_DIFF_CHARS): Promise<string> {
+    const r = await this.git(cwd, ["diff", "--no-color", await this.range(cwd, baseBranch)]);
+    return r.exitCode === 0 ? r.stdout.slice(0, maxChars) : "";
   }
 
   async changedLines(cwd: string, baseBranch: string): Promise<number | null> {
-    const r = await this.git(cwd, ["diff", "--numstat", `${baseBranch}...HEAD`]);
+    const r = await this.git(cwd, ["diff", "--numstat", await this.range(cwd, baseBranch)]);
     return r.exitCode === 0 ? sumNumstat(r.stdout) : null;
   }
 
@@ -98,7 +111,7 @@ export class GitPipelineOps implements PipelineGitPort {
       "diff",
       "--name-status",
       "-z",
-      `${baseBranch}...HEAD`,
+      await this.range(cwd, baseBranch),
     ]);
     if (r.exitCode !== 0) return null;
     const tokens = r.stdout.split("\0");

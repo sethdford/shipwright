@@ -91,7 +91,10 @@ export interface PipelineGitPort {
   checkoutBranch(cwd: string, branch: string): Promise<Result<void, AdapterError>>;
   detectTestCmd(cwd: string): Promise<string>;
   diffStat(cwd: string, baseBranch: string): Promise<string>;
-  diffText?(cwd: string, baseBranch: string): Promise<string>;
+  /** What the base branch resolves to here; null when it does not exist, so nothing can be compared. */
+  resolveBase?(cwd: string, baseBranch: string): Promise<string | null>;
+  /** The change against the base, cut at `maxChars` (default `MAX_DIFF_CHARS`, for prompts). */
+  diffText?(cwd: string, baseBranch: string, maxChars?: number): Promise<string>;
   /** Untruncated list of all paths touched between baseBranch and HEAD (null on git error). */
   changedFiles?(cwd: string, baseBranch: string): Promise<readonly string[] | null>;
   /** Lines added plus removed between baseBranch and HEAD; null when unknown (binary, git error). */

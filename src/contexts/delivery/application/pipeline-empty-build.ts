@@ -18,6 +18,19 @@ export async function branchHasChanges(
   return files.some((f) => !lockedTests.includes(f));
 }
 
+/** The whole change, for checks that must see all of it. An unreadable change fails, never passes. */
+export async function readWholeDiff(
+  state: PipelineState,
+  ctx: StageContext,
+): Promise<Result<string, AdapterError>> {
+  const { git } = ctx.ports;
+  if (!git.diffText) return ok("");
+  const diff = await git.diffText(ctx.repoRoot, state.baseBranch, Number.POSITIVE_INFINITY);
+  if (diff.trim()) return ok(diff);
+  const message = `Diff integrity audit blocked: no change to read against ${state.baseBranch}`;
+  return err({ kind: "failed", message });
+}
+
 /**
  * Ends a build, and fails it when neither it nor an earlier one changed anything: going on would end as
  * "complete" with an empty PR. A repair or a resumed build can rightly change nothing, because the
