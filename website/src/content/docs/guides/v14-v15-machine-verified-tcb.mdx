@@ -13,7 +13,7 @@ Shipwright **v14.0 (`ADR-0039`)** and **v15.0 (`ADR-0040`)** drop formal verific
 | **Lean 4 Machine-Checked TCB** | `ADR-0039` (v14) | `shipwright prove lean` | Proves `25/25` zero-`sorry`, zero-custom-axiom theorems across `FenceToken`, `IfcLattice`, `DroTailCvar`, and `LratSoundness` under `lean --trust=0` with `#eval`/`unsafe`/`extern` input guards. |
 | **Bit-Exact `QF_BV` & 28-Step LRAT** | `ADR-0039` (v14) | `shipwright prove bitvec` | Live Z3 `QF_BV` proofs for `u32`/`i32`/`u64` overflow, underflow, truncation, and shift-width UB paired with an independently checked 27-bit (56-clause, 28-step) bit-blasted RUP LRAT certificate. |
 | **ELF64 & Hardware Intel CET** | `ADR-0039`/`0040` | `shipwright prove binary --require-cet` | Program-Header-authoritative ELF64 parser (`native/binary-verifier-rs`) enforcing PIE, Full RELRO, NX stack, strict W^X, zero `RPATH`/`RUNPATH`, 19 forbidden imports, trap opcode scan, hardware Intel CET (`PT_GNU_PROPERTY` `IBT`/`SHSTK`, `endbr64` count, ROP density), and deterministic SHA-256 Merkle root. |
-| **Hermetic `seccomp-bpf` Sandbox** | `ADR-0039`/`0040` | `shipwright guard sandbox --hermetic` · `SHIPWRIGHT_SANDBOX_BACKEND=seccomp` | Applies POSIX `setrlimit` (`RLIMIT_CORE=0`, `NOFILE<=1024`, `FSIZE<=256MiB`) + unprivileged `unshare(CLONE_NEWUSER\|CLONE_NEWNET)` before locking `PR_SET_NO_NEW_PRIVS` + 46-instruction `seccomp-bpf` proved leak-free across 2^96 inputs by Z3 `QF_BV`. |
+| **Hermetic `seccomp-bpf` Sandbox** | `ADR-0039`/`0040` | `shipwright guard sandbox --hermetic` | Applies POSIX `setrlimit` (`RLIMIT_CORE=0`, `NOFILE<=1024`, `FSIZE<=256MiB`) + unprivileged `unshare(CLONE_NEWUSER\|CLONE_NEWNET)` before locking `PR_SET_NO_NEW_PRIVS` + 46-instruction `seccomp-bpf` proved leak-free across 2^96 inputs by Z3 `QF_BV`. |
 | **Zero-JS Native Rust TCB (`G9_MACHINE_TCB`)** | `ADR-0039`/`0040` | `shipwright prove tcb` · `shipwright pcc verify --machine-tcb` | Mirrors all 4 Lean 4 modules outside Bun/JS (`12/12`), pre-exec ELF64 audited (`--forbid-raw-syscalls`), executed strictly inside `sandbox-rs`, cross-attested bit-for-bit, and wired into the `<250`-LOC PCC kernel as Gate 9. |
 | **Signed `WOTS-SHA256-w16` Machine ProofReceipts** | `ADR-0040` (v15) | `shipwright prove attest [--out <file>] [--verify <file>]` | Executes all live v15 engines and binds commit SHA, Lean 4 theorem count, Lean 4 → Rust CIC export SHA-256, `QF_BV` + LRAT, ELF64 Merkle root, hermetic `rlimit` + `seccomp-bpf`, and native TCB SHA-256 into an offline-verifiable 67-chain post-quantum receipt. |
 | **v13.0 AI-Research Verified Autonomy** | `ADR-0038` (v13) | `shipwright guard lock` · `shipwright eval mutate-gates` · `shipwright spec probe` · `shipwright canary dro` | Pre-execution Honesty Spec Lock (`L1/L5/L6`), 10-fault Gate Mutator (`100%` kill / `0%` FPR), live Z3 `#probe` + `B1–B8` Claim Gate, De Bruijn AST canonicalizer, AutoSpec-Fix CEGAR, and Wasserstein-1 DRO TailCVaR with Z3 `QF_LRA` continuous drift proofs. |
@@ -43,13 +43,12 @@ shipwright prove attest --verify ~/.shipwright/v15-machine-receipt.json --json
 
 ## Live Runtime Sandboxing
 
-Enable kernel-level `seccomp-bpf` isolation for autonomous agent executions by setting:
+`sandbox-rs` runs commands that need no network. It blocks every internet socket, so it cannot run a live agent, which has to reach the model API. `loop` and `pipeline` refuse `SHIPWRIGHT_SANDBOX_BACKEND=seccomp` for that reason. To isolate live agents, use `srt`: see [Isolate the whole agent process](/shipwright/guides/trust-boundary/#isolate-the-whole-agent-process).
 
 ```bash
-export SHIPWRIGHT_SANDBOX_BACKEND=seccomp
+sandbox-rs --self-test                    # prove the filter works on this kernel
+sandbox-rs --hermetic --exec -- bun test  # run a command under it
 ```
-
-Shipwright runs a live `sandbox-rs --self-test` preflight probe before wrapping agent argv in `sandbox-rs --exec -- env -i ...` (stripping credentials and enforcing `NO_NEW_PRIVS` + 46-insn cBPF at the Linux kernel boundary).
 
 ## Live Control Plane APIs (`v13` / `v14` / `v15`)
 

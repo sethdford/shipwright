@@ -43,7 +43,7 @@ Intent / GitHub Issue / OTLP Alert
 [1. Spec & Formal]   VIR-1 (Z3+Lean 4+TS) · spec probe (Z3 non-triviality + B1–B8) · guard lock (Honesty) · sre causal
    │
    ▼
-[2. Hermetic Exec]   SHIPWRIGHT_SANDBOX_BACKEND=seccomp (unshare + setrlimit + Z3-proved 46-insn seccomp-bpf) · IFC
+[2. Hermetic Exec]   sandbox-rs --hermetic (unshare + setrlimit + Z3-proved 46-insn seccomp-bpf) · IFC
    │
    ▼
 [3. Dual-Kernel]     Lean 4.37.1 (--trust=0, 25 theorems) → ExportCic → zero-crate Rust CIC · QF_BV + 28-step LRAT
@@ -147,7 +147,7 @@ dashboard/                  # Control Plane Studio UI (v5.0–v15.0) + modular r
 ## What's New in v15.0.0
 
 - **Closed-Loop Lean 4.37.1 → Rust CIC Verification (`#9140`)** — `shipwright prove dual-kernel --lean4-bridge` compiles `CicExportable.lean` (`--trust=0`), extracts its real `Lean.Environment` kernel AST via `ExportCic.lean`, and independently re-typechecks all 9 declarations / 8 theorems in `dual-kernel-rs --cic-check` (tampering any proof term fails closed).
-- **Hardware Intel CET (`IBT`/`SHSTK`) & Hermetic Linux `rlimit`/Namespace `seccomp-bpf` (`#9141`, `#9138`)** — `binary-verifier-rs --require-cet` audits ELF64 `PT_GNU_PROPERTY` `IBT`/`SHSTK` + `endbr64`/ROP density; `sandbox-rs --hermetic` enforces `RLIMIT_CORE=0`/`NOFILE`/`FSIZE` + `unshare(CLONE_NEWUSER|CLONE_NEWNET)` prior to `seccomp-bpf`; `SHIPWRIGHT_SANDBOX_BACKEND=seccomp` wires kernel sandboxing directly into live agent runs.
+- **Hardware Intel CET (`IBT`/`SHSTK`) & Hermetic Linux `rlimit`/Namespace `seccomp-bpf` (`#9141`, `#9138`)** — `binary-verifier-rs --require-cet` audits ELF64 `PT_GNU_PROPERTY` `IBT`/`SHSTK` + `endbr64`/ROP density; `sandbox-rs --hermetic` enforces `RLIMIT_CORE=0`/`NOFILE`/`FSIZE` + `unshare(CLONE_NEWUSER|CLONE_NEWNET)` prior to `seccomp-bpf`; live agent runs are sandboxed with `SHIPWRIGHT_SANDBOX_BACKEND=srt`, because `sandbox-rs` blocks the model API too.
 - **Post-Quantum `WOTS-SHA256-w16` Signed Machine ProofReceipts (`#9142`)** — `shipwright prove attest [--verify <file>]` binds all live v15 verification digests into an offline-verifiable 67-chain receipt surfaced at `GET /api/frontier/v15` and the refreshed `v5.0–v15.0` Dashboard Control Plane Studio.
 - **Live PCC `G9_MACHINE_TCB` Gate, 28-Stage Demo & Hardened CI/Release (`#9137`, `#9138`)** — `shipwright pcc verify --machine-tcb` appends native TCB verification as Gate 9 (kernel stays `< 250` LOC), `shipwright demo` executes 28 live non-mocked stages, and GitHub CI/Releases compile, audit, and checksum all four Rust TCB binaries alongside Lean 4.37.1.
 

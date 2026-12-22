@@ -8,13 +8,16 @@
 //!  - Unconditionally blocks `ptrace` (101), `mount` (165), `umount2` (166), `init_module` (175),
 //!    `delete_module` (176), `kexec_load` (246), `process_vm_readv` (310), `process_vm_writev` (311),
 //!    `finit_module` (313), `bpf` (321), `userfaultfd` (323), `io_uring_setup` (425)
+//!  - Refuses device nodes, FIFOs and Unix sockets through Landlock, where the kernel has it
 //!  - Scrubs `GH_TOKEN` / `GITHUB_TOKEN` (F9) before child exec
 //!  - `--dump-bpf` exports the exact `struct sock_filter[]` bytecode for Z3 `QF_BV` formal proof
 
 use std::env;
 use std::ffi::CString;
 use std::fs;
+use std::os::fd::AsRawFd;
 use std::os::raw::{c_char, c_int, c_long, c_ulong, c_void};
+use std::path::Path;
 use std::process::{self, Command};
 
 // Linux x86-64 ABI & cBPF opcodes
@@ -46,8 +49,24 @@ const SECCOMP_SET_MODE_FILTER: c_ulong = 1;
 const SYS_LANDLOCK_CREATE_RULESET: c_long = 444;
 const SYS_LANDLOCK_RESTRICT_SELF: c_long = 446;
 const LANDLOCK_CREATE_RULESET_VERSION: u32 = 1;
-// Restrict creation of device nodes, FIFOs, and Unix domain sockets when Landlock ABI >= 1
-const LANDLOCK_RESTRICT_DANGEROUS_FS: u64 = (1 << 5) | (1 << 8) | (1 << 9) | (1 << 10);
+const SYS_LANDLOCK_ADD_RULE: c_long = 445;
+const LANDLOCK_RULE_PATH_BENEATH: c_int = 1;
+// Access bits from <linux/landlock.h>. Creating device nodes, sockets and FIFOs is refused everywhere;
+// regular files and directories stay ordinary work for the command.
+const LANDLOCK_ACCESS_FS_MAKE_CHAR: u64 = 1 << 6;
+const LANDLOCK_ACCESS_FS_MAKE_SOCK: u64 = 1 << 9;
+const LANDLOCK_ACCESS_FS_MAKE_FIFO: u64 = 1 << 10;
+const LANDLOCK_ACCESS_FS_MAKE_BLOCK: u64 = 1 << 11;
+const LANDLOCK_RESTRICT_DANGEROUS_FS: u64 = LANDLOCK_ACCESS_FS_MAKE_CHAR
+    | LANDLOCK_ACCESS_FS_MAKE_SOCK
+    | LANDLOCK_ACCESS_FS_MAKE_FIFO
+    | LANDLOCK_ACCESS_FS_MAKE_BLOCK;
+// Any ruleset forbids renames and links between directories unless a rule grants this (ABI >= 2).
+const LANDLOCK_ACCESS_FS_REFER: u64 = 1 << 13;
+
+const SYS_MKNOD: c_long = 133;
+const S_IFIFO_0600: c_int = 0o010600;
+const EACCES: i32 = 13;
 
 const SYS_SOCKET: u32 = 41;
 const AF_INET: u32 = 2;
@@ -137,6 +156,12 @@ struct SockFprog {
 #[repr(C)]
 struct LandlockRulesetAttr {
     handled_access_fs: u64,
+}
+
+#[repr(C, packed)]
+struct LandlockPathBeneathAttr {
+    allowed_access: u64,
+    parent_fd: c_int,
 }
 
 extern "C" {
@@ -235,12 +260,36 @@ fn probe_landlock_abi() -> i64 {
     if ver > 0 { ver as i64 } else { 0 }
 }
 
+/// Grants renames and links between directories below `/`; false when the kernel refuses the rule.
+fn allow_refer(ruleset: c_int) -> bool {
+    let root = match fs::File::open("/") {
+        Ok(f) => f,
+        Err(_) => return false,
+    };
+    let rule = LandlockPathBeneathAttr {
+        allowed_access: LANDLOCK_ACCESS_FS_REFER,
+        parent_fd: root.as_raw_fd(),
+    };
+    let added = unsafe {
+        syscall(
+            SYS_LANDLOCK_ADD_RULE,
+            ruleset,
+            LANDLOCK_RULE_PATH_BENEATH,
+            &rule as *const LandlockPathBeneathAttr,
+            0u32,
+        )
+    };
+    added == 0
+}
+
 fn install_landlock_if_available() -> bool {
-    if probe_landlock_abi() < 1 {
+    let abi = probe_landlock_abi();
+    if abi < 1 {
         return false;
     }
+    let refer = if abi >= 2 { LANDLOCK_ACCESS_FS_REFER } else { 0 };
     let attr = LandlockRulesetAttr {
-        handled_access_fs: LANDLOCK_RESTRICT_DANGEROUS_FS,
+        handled_access_fs: LANDLOCK_RESTRICT_DANGEROUS_FS | refer,
     };
     let fd = unsafe {
         syscall(
@@ -253,11 +302,33 @@ fn install_landlock_if_available() -> bool {
     if fd < 0 {
         return false;
     }
-    let restricted = unsafe { syscall(SYS_LANDLOCK_RESTRICT_SELF, fd as c_int, 0u32) } == 0;
+    let ready = refer == 0 || allow_refer(fd as c_int);
+    let restricted =
+        ready && unsafe { syscall(SYS_LANDLOCK_RESTRICT_SELF, fd as c_int, 0u32) } == 0;
     unsafe {
         close(fd as c_int);
     }
     restricted
+}
+
+/// Ordinary file work: create, move to another directory, delete. A sandbox that breaks it is useless.
+fn probe_file_work(dir: &Path) -> bool {
+    let (a, b) = (dir.join("a"), dir.join("b"));
+    fs::create_dir(&a).is_ok()
+        && fs::create_dir(&b).is_ok()
+        && fs::write(a.join("f"), b"x").is_ok()
+        && fs::rename(a.join("f"), b.join("f")).is_ok()
+        && fs::remove_file(b.join("f")).is_ok()
+}
+
+/// Making a FIFO needs no privilege, so only Landlock can refuse it with EACCES.
+fn probe_fifo_refused(dir: &Path) -> bool {
+    let path = match CString::new(dir.join("fifo").to_string_lossy().as_bytes()) {
+        Ok(p) => p,
+        Err(_) => return false,
+    };
+    let made = unsafe { syscall(SYS_MKNOD, path.as_ptr(), S_IFIFO_0600, 0 as c_long) };
+    made < 0 && last_errno() == EACCES
 }
 
 fn install_seccomp(prog: &[SockFilter]) -> Result<(), String> {
@@ -385,15 +456,31 @@ fn run_probe_inside_sandbox(hermetic: bool) -> Result<(), String> {
     let pid = unsafe { syscall(39) };
     let allowed_safe = pid > 0;
 
+    // Probe 5: ordinary file work MUST succeed. Probe 6: with Landlock on, a FIFO MUST be refused.
+    let dir = env::temp_dir().join(format!("sandbox-rs-probe-{}", process::id()));
+    fs::create_dir(&dir).map_err(|e| format!("probe directory {}: {}", dir.display(), e))?;
+    let allowed_file_work = probe_file_work(&dir);
+    let blocked_special_files = landlock_enforced && probe_fifo_refused(&dir);
+    // The probe leaves only these names; each is removed on its own.
+    for name in ["a/f", "b/f", "fifo"] {
+        let _ = fs::remove_file(dir.join(name));
+    }
+    for name in ["a", "b"] {
+        let _ = fs::remove_dir(dir.join(name));
+    }
+    let _ = fs::remove_dir(&dir);
+
     let pass = seccomp_active
         && nnp_active
         && rlimits_enforced
         && blocked_af_inet
         && blocked_af_inet6
         && blocked_ptrace
-        && allowed_safe;
+        && allowed_safe
+        && allowed_file_work
+        && (blocked_special_files || !landlock_enforced);
     println!(
-        "{{\"verifier\":\"sandbox-rs\",\"zero_external_crates\":true,\"seccompActive\":{},\"noNewPrivs\":{},\"rlimitsEnforced\":{},\"netNamespaceIsolated\":{},\"landlockAbi\":{},\"landlockEnforced\":{},\"blockedAfInet\":{},\"blockedAfInet6\":{},\"blockedPtrace\":{},\"allowedSafeSyscalls\":{},\"bpfInstructions\":{},\"PASS\":{}}}",
+        "{{\"verifier\":\"sandbox-rs\",\"zero_external_crates\":true,\"seccompActive\":{},\"noNewPrivs\":{},\"rlimitsEnforced\":{},\"netNamespaceIsolated\":{},\"landlockAbi\":{},\"landlockEnforced\":{},\"blockedAfInet\":{},\"blockedAfInet6\":{},\"blockedPtrace\":{},\"allowedSafeSyscalls\":{},\"allowedFileWork\":{},\"blockedSpecialFiles\":{},\"bpfInstructions\":{},\"PASS\":{}}}",
         seccomp_active,
         nnp_active,
         rlimits_enforced,
@@ -404,6 +491,8 @@ fn run_probe_inside_sandbox(hermetic: bool) -> Result<(), String> {
         blocked_af_inet6,
         blocked_ptrace,
         allowed_safe,
+        allowed_file_work,
+        blocked_special_files,
         prog.len(),
         pass
     );

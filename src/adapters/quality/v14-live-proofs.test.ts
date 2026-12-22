@@ -230,6 +230,7 @@ describe("v14.0 live proofs — Pillar 1 Rust CIC dependent-type kernel", () => 
       expect(kernel?.seccompActive).toBe(true);
       expect(kernel?.blockedAfInet).toBe(true);
       expect(kernel?.blockedPtrace).toBe(true);
+      expect(kernel?.allowedFileWork).toBe(true);
 
       const dumpRes = await runner.run({ argv: [bin, "--dump-bpf"], timeoutMs: 10_000 });
       expect(dumpRes.exitCode).toBe(0);
