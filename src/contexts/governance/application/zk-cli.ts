@@ -5,9 +5,11 @@
  * audit proofs from real compliance bundles / supply-chain receipts or built-in claims,
  * proves zero leakage of confidential leaves, and verifies proofs offline fail-closed.
  */
+
 import type { WorkspaceStore } from "../../../shared/kernel/ports";
 import { checkReceiptSeal, withSealCheck } from "../../../shared/kernel/receipt-seal";
 import { refuseWithoutInput } from "../../../shared/kernel/sample-data";
+import { wordFor } from "../../../shared/kernel/text";
 import {
   createZkDisclosureProof,
   disclosureSealDigest,
@@ -89,7 +91,7 @@ async function runZkVerifyFile(
     io.out(
       json
         ? JSON.stringify(out, null, 2)
-        : `zk verify [${res.verified ? "PASS" : "FAIL"}]: disclosed=${res.disclosedCount} redacted=${res.redactedLeafCount} ${res.reason}`,
+        : `zk verify [${wordFor(res.verified, "PASS", "FAIL")}]: disclosed=${res.disclosedCount} redacted=${res.redactedLeafCount} ${res.reason}`,
     );
     return res.verified ? 0 : 2;
   } catch {
@@ -213,7 +215,7 @@ async function runZkProveOrDemo(
   io.out(
     json
       ? JSON.stringify(report, null, 2)
-      : `zk [${passed ? "PASS" : "FAIL"}]: disclosed=${report.disclosedCount} redacted=${report.redactedLeafCount} zeroLeak=${res.zeroConfidentialLeak} tamperRejected=${res.tamperRejected}`,
+      : `zk [${wordFor(passed, "PASS", "FAIL")}]: disclosed=${report.disclosedCount} redacted=${report.redactedLeafCount} zeroLeak=${res.zeroConfidentialLeak} tamperRejected=${res.tamperRejected}`,
   );
   return passed ? 0 : 2;
 }

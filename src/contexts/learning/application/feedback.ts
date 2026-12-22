@@ -106,6 +106,28 @@ async function handleIncidents(
   return 0;
 }
 
+function resultFor(
+  deployFail: boolean,
+  data: { merge_sha?: string; errors_detected?: number; deployment_status?: string },
+  spike: boolean,
+) {
+  if (deployFail)
+    return {
+      merge_sha: data.merge_sha ?? "",
+      regression: true,
+      severity: "P0",
+      type: "deploy_failure",
+    };
+  if (spike)
+    return {
+      merge_sha: data.merge_sha ?? "",
+      regression: true,
+      severity: "P1",
+      type: "error_spike",
+    };
+  return { merge_sha: data.merge_sha ?? "", regression: false, severity: "none", type: "none" };
+}
+
 async function handleRegressions(
   file: string | undefined,
   ws: WorkspaceStore,
@@ -127,11 +149,7 @@ async function handleRegressions(
   }
   const deployFail = data.deployment_status === "failed";
   const spike = (data.errors_detected ?? 0) >= 5;
-  const result = deployFail
-    ? { merge_sha: data.merge_sha ?? "", regression: true, severity: "P0", type: "deploy_failure" }
-    : spike
-      ? { merge_sha: data.merge_sha ?? "", regression: true, severity: "P1", type: "error_spike" }
-      : { merge_sha: data.merge_sha ?? "", regression: false, severity: "none", type: "none" };
+  const result = resultFor(deployFail, data, spike);
   io.out(JSON.stringify(result, null, 2));
   return 0;
 }

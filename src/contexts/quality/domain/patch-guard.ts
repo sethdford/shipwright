@@ -58,18 +58,19 @@ interface CveRule {
   readonly buildSmt: (mode: PatchGuardFindingKind) => { exploit: string; benign: string };
 }
 
+function allowedExprFor(mode: PatchGuardFindingKind) {
+  if (mode === "proved_safe") return `(and (= is_attack 0) (= is_bypass 0))`;
+  if (mode === "shallow_bypass") return `(= is_attack 0)`;
+  return `true`;
+}
+
 function boolFlagSmt(
   varName: string,
   attackGuard: string,
   benignGuard: string,
   mode: PatchGuardFindingKind,
 ): { exploit: string; benign: string } {
-  const allowedExpr =
-    mode === "proved_safe"
-      ? `(and (= is_attack 0) (= is_bypass 0))`
-      : mode === "shallow_bypass"
-        ? `(= is_attack 0)`
-        : `true`;
+  const allowedExpr = allowedExprFor(mode);
   const exploit = [
     "(set-logic QF_LIA)",
     `(declare-const ${varName} Int)`,
@@ -96,13 +97,14 @@ function boolFlagSmt(
   return { exploit, benign };
 }
 
+function guardFor(mode: PatchGuardFindingKind) {
+  if (mode === "proved_safe") return "(and (> w 0) (> h 0) (> bpp 0) (<= (* 4 pixels) 100000000))";
+  if (mode === "shallow_bypass") return "(and (<= w 10000) (<= h 10000))";
+  return "true";
+}
+
 function allocOverflowSmt(mode: PatchGuardFindingKind): { exploit: string; benign: string } {
-  const guard =
-    mode === "proved_safe"
-      ? "(and (> w 0) (> h 0) (> bpp 0) (<= (* 4 pixels) 100000000))"
-      : mode === "shallow_bypass"
-        ? "(and (<= w 10000) (<= h 10000))"
-        : "true";
+  const guard = guardFor(mode);
   const exploit = [
     "(set-logic QF_LIA)",
     "(declare-const w Int)",
@@ -130,13 +132,14 @@ function allocOverflowSmt(mode: PatchGuardFindingKind): { exploit: string; benig
   return { exploit, benign };
 }
 
+function guardFor2(mode: PatchGuardFindingKind) {
+  if (mode === "proved_safe") return "(and (>= offset 0) (>= limit 0) (<= (+ offset limit) total))";
+  if (mode === "shallow_bypass") return "(<= offset total)";
+  return "true";
+}
+
 function negativeOffsetSmt(mode: PatchGuardFindingKind): { exploit: string; benign: string } {
-  const guard =
-    mode === "proved_safe"
-      ? "(and (>= offset 0) (>= limit 0) (<= (+ offset limit) total))"
-      : mode === "shallow_bypass"
-        ? "(<= offset total)"
-        : "true";
+  const guard = guardFor2(mode);
   const exploit = [
     "(set-logic QF_LIA)",
     "(declare-const offset Int)",
@@ -255,27 +258,31 @@ export const PATCHGUARD_CVE_RULES: readonly CveRule[] = [
   },
 ];
 
+function summaryFor(expectedKind: PatchGuardFindingKind, rule: CveRule) {
+  if (expectedKind === "proved_safe") return `Root-cause invariant present for ${rule.cveId}`;
+  if (expectedKind === "shallow_bypass")
+    return `Shallow guard detected for ${rule.cveId} — variant bypass remains satisfiable`;
+  return `Missing guard for ${rule.cveId} — direct exploit remains satisfiable`;
+}
+
+function expectedKindFor(rule: CveRule, source: string): PatchGuardFindingKind {
+  if (rule.rootCauseGuard.test(source)) return "proved_safe";
+  if (rule.shallowGuard.test(source)) return "shallow_bypass";
+  return "vulnerable";
+}
+
 /** Compiles PatchGuard-Lean CVE SMT-LIB2 obligations for every security pattern matched in source. */
 export function compilePatchGuardObligations(source: string): readonly PatchGuardObligation[] {
   const out: PatchGuardObligation[] = [];
   for (const rule of PATCHGUARD_CVE_RULES) {
     if (!rule.trigger.test(source)) continue;
-    const expectedKind: PatchGuardFindingKind = rule.rootCauseGuard.test(source)
-      ? "proved_safe"
-      : rule.shallowGuard.test(source)
-        ? "shallow_bypass"
-        : "vulnerable";
+    const expectedKind: PatchGuardFindingKind = expectedKindFor(rule, source);
     const smt = rule.buildSmt(expectedKind);
     out.push({
       cveId: rule.cveId,
       title: rule.title,
       expectedKind,
-      summary:
-        expectedKind === "proved_safe"
-          ? `Root-cause invariant present for ${rule.cveId}`
-          : expectedKind === "shallow_bypass"
-            ? `Shallow guard detected for ${rule.cveId} — variant bypass remains satisfiable`
-            : `Missing guard for ${rule.cveId} — direct exploit remains satisfiable`,
+      summary: summaryFor(expectedKind, rule),
       exploitSmt2: smt.exploit,
       benignSmt2: smt.benign,
     });

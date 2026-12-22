@@ -116,6 +116,7 @@ export {
   parseLogsArgs,
   sanitizeLogName,
 } from "./domain/logs";
+export * from "./domain/maintainer-taste";
 export {
   classifyModelRiskGrade,
   computeModelRoi,

@@ -57,10 +57,20 @@ const MAX_SYMPTOM = 300;
 /** The line on which Bun, Jest, Vitest, pytest or Go names a failed test. */
 const FAILED_TEST = /^(?:\(fail\)|●|✕|×|✗|FAILED|--- FAIL:|FAIL)\s+(?=\S)/;
 /** Lines that name what broke, unlike the summary lines that end every failing run. */
-const INFORMATIVE =
-  /\b\w*(?:error|exception|panic)\b|\b(?:expected|received|assert\w*|cannot|undefined|not found|not assignable|no such|blocking|critical|missing|failed to)\b|\bgot\b.*\bwant\b/i;
-const SUMMARY =
-  /\bexit(?:ed)?(?: with)?(?: (?:code|status))? \d|^(?:\d+ (?:pass|fail|error|test)|ran \d+|tests?:|test (?:files|suites):|error: script\b)/i;
+const INFORMATIVE = [
+  /\b\w*(?:error|exception|panic)\b/i,
+  /\b(?:expected|received|assert\w*|cannot|undefined|missing)\b/i,
+  /\b(?:not found|not assignable|no such|blocking|critical|failed to)\b/i,
+  /\bgot\b.*\bwant\b/i,
+];
+const SUMMARY = [
+  /\bexit(?:ed)?(?: with)?(?: (?:code|status))? \d/i,
+  /^\d+ (?:pass|fail|error|test)/i,
+  /^(?:ran \d+|tests?:|test (?:files|suites):|error: script\b)/i,
+];
+
+const matches = (patterns: readonly RegExp[], line: string): boolean =>
+  patterns.some((p) => p.test(line));
 
 export const namesFailedTest = (text: string): boolean =>
   text.split("\n").some((l) => FAILED_TEST.test(l.trim()));
@@ -78,9 +88,9 @@ export function symptomOf(text: string): string | null {
         .replace(/ [[(][\d.]+ ?m?s[\])]$/, "")
         .trim(),
     )
-    .filter((l) => !SUMMARY.test(l));
+    .filter((l) => !matches(SUMMARY, l));
   const tests = lines.filter((l) => FAILED_TEST.test(l)).map((l) => l.replace(FAILED_TEST, ""));
-  const causes = lines.filter((l) => !FAILED_TEST.test(l) && INFORMATIVE.test(l));
+  const causes = lines.filter((l) => !FAILED_TEST.test(l) && matches(INFORMATIVE, l));
   const parts = [...new Set(tests)].slice(0, 2).concat([...new Set(causes)].slice(0, 3));
   return parts.length > 0 ? parts.join(" | ").slice(0, MAX_SYMPTOM) : null;
 }

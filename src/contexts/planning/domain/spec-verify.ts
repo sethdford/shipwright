@@ -93,12 +93,18 @@ const CONTRADICTION_PAIRS: readonly ContradictionPair[] = [
   },
 ];
 
+const TIME_UNITS = ["ms", "m", "seconds", "sec", "s", "min"].join("|");
+const TIMEOUT_RE = new RegExp(
+  String.raw`\btimeout\s*(?:(?:of|[=:<>]=?)\s*)?(\d+)\s*(${TIME_UNITS})?\b`,
+  "gi",
+);
+
 function detectNumericConflicts(text: string): SpecFinding[] {
   const findings: SpecFinding[] = [];
   const metrics: readonly [string, RegExp][] = [
-    ["timeout", /\btimeout\s*(?:of|=|:|<=?|>=?)?\s*(\d+)\s*(ms|s|sec|seconds|m|min)?\b/gi],
-    ["port", /\bport\s*(?:=|:|#)?\s*(\d{2,5})\b/gi],
-    ["retry limit", /\b(?:max\s+)?retr(?:y|ies)\s*(?:of|=|:)?\s*(\d+)\b/gi],
+    ["timeout", TIMEOUT_RE],
+    ["port", /\bport\s*(?:[=:#]\s*)?(\d{2,5})\b/gi],
+    ["retry limit", /\b(?:max\s+)?retr(?:y|ies)\s*(?:(?:of|[=:])\s*)?(\d+)\b/gi],
   ];
   for (const [name, re] of metrics) {
     const seen = new Set<string>();
@@ -158,7 +164,7 @@ function detectAmbiguities(text: string): SpecFinding[] {
 }
 
 function countAcceptanceCriteria(text: string): number {
-  const checklist = (text.match(/^\s*[-*]\s+\[[ xX]\]/gm) ?? []).length;
+  const checklist = (text.match(/^[ \t]*[-*]\s+\[[ xX]\]/gm) ?? []).length;
   const gwt = (text.match(/\b(?:Given|When|Then)\b/g) ?? []).length >= 3 ? 1 : 0;
   const musts = (
     text.match(/\bmust\s+(?:return|emit|reject|fail|exit|create|reject|block|pass)\b/gi) ?? []
@@ -204,6 +210,16 @@ function checkCompleteness(text: string, findings: SpecFinding[], questions: str
   return criteriaCount;
 }
 
+function verdictFor(
+  contradictions: number,
+  readinessScore: number,
+  minScore: number,
+): SpecVerificationReport["verdict"] {
+  if (contradictions > 0) return "contradictory";
+  if (readinessScore >= minScore) return "ready";
+  return "needs_clarification";
+}
+
 function scoreSpec(wordCount: number, findings: readonly SpecFinding[], minScore: number) {
   const contradictions = findings.filter((f) => f.kind === "contradiction").length;
   const ambiguities = findings.filter((f) => f.kind === "ambiguity").length;
@@ -213,12 +229,11 @@ function scoreSpec(wordCount: number, findings: readonly SpecFinding[], minScore
   score -= ambiguities * 10;
   score -= findings.filter((f) => f.kind.startsWith("missing_")).length * 15;
   const readinessScore = Math.max(0, Math.min(100, score));
-  const verdict: SpecVerificationReport["verdict"] =
-    contradictions > 0
-      ? "contradictory"
-      : readinessScore >= minScore
-        ? "ready"
-        : "needs_clarification";
+  const verdict: SpecVerificationReport["verdict"] = verdictFor(
+    contradictions,
+    readinessScore,
+    minScore,
+  );
   return { readinessScore, verdict, contradictions, ambiguities };
 }
 
@@ -258,38 +273,4 @@ export function verifySpec(text: string, minScore = 70): SpecVerificationReport 
     clarifyingQuestions: questions,
     metrics: { wordCount, criteriaCount, contradictions, ambiguities },
   };
-}
-
-export function renderSpecReport(report: SpecVerificationReport): string {
-  const icon =
-    report.verdict === "ready" ? "✓" : report.verdict === "needs_clarification" ? "⚠" : "✗";
-  const lines = [
-    "",
-    "━━━ Shipwright Pre-Code Spec Verifier ━━━",
-    `  Verdict:     ${icon} ${report.verdict.toUpperCase()} (readiness ${report.readinessScore}/100, threshold ${report.minScore})`,
-    `  Metrics:     ${report.metrics.wordCount} words · ${report.metrics.criteriaCount} criteria · ${report.metrics.contradictions} contradictions · ${report.metrics.ambiguities} ambiguities`,
-  ];
-  if (report.findings.length > 0) {
-    lines.push("", "  FINDINGS:");
-    for (const f of report.findings) {
-      const sym = f.severity === "error" ? "✗" : "⚠";
-      lines.push(`    ${sym} [${f.kind}] ${f.message}`);
-    }
-  }
-  if (report.clarifyingQuestions.length > 0) {
-    lines.push("", "  CLARIFYING QUESTIONS (ask before coding):");
-    for (const q of report.clarifyingQuestions) lines.push(`    ? ${q}`);
-  }
-  lines.push("");
-  return lines.join("\n");
-}
-
-export function renderSpecCheckHelp(): string {
-  return [
-    "shipwright spec-check — Pre-code specification & contradiction verifier",
-    "",
-    "USAGE",
-    "  shipwright spec-check [--file PATH | --text TEXT] [--min-score N] [--strict] [--json]",
-    "",
-  ].join("\n");
 }

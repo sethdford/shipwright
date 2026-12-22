@@ -5,7 +5,9 @@
  * dumps the exact cBPF bytecode, formally proves it leak-free via live Z3 `QF_BV`
  * across all 2^96 `(arch, nr, arg0)` inputs, and supports `--exec -- <cmd>` execution.
  */
+
 import type { WorkspaceStore } from "../../../shared/kernel/ports";
+import { wordFor } from "../../../shared/kernel/text";
 import {
   compileBpfToZ3Smt2,
   parseBpfDump,
@@ -221,7 +223,7 @@ export async function runGuardSandbox(
   io.out(
     json
       ? JSON.stringify(report, null, 2)
-      : `guard sandbox [${passed ? "PASS" : "FAIL"}]: seccomp=${kernel?.seccompActive ? "ACTIVE" : "OFF"} bpf=${z3Bpf.verdict} (${z3Bpf.instructions} insns)`,
+      : `guard sandbox [${wordFor(passed, "PASS", "FAIL")}]: seccomp=${wordFor(Boolean(kernel?.seccompActive), "ACTIVE", "OFF")} bpf=${z3Bpf.verdict} (${z3Bpf.instructions} insns)`,
   );
   return passed ? 0 : 2;
 }

@@ -176,12 +176,10 @@ async function runCli(
   const texts: Record<string, string> = {};
   for (const [i, run] of plan.cli.entries()) {
     const r = await ports.cli.run(run.argv, CLI_TIMEOUT_MS);
-    const text = redact(
-      tail(
-        `$ ${run.argv.join(" ")}\n${r.stdout}${r.stderr ? `\n${r.stderr}` : ""}\n[exit ${r.exitCode}${r.timedOut ? ", timed out" : ""}]`,
-        LOG_MAX,
-      ),
-    );
+    const stderr = r.stderr ? `\n${r.stderr}` : "";
+    const timedOut = r.timedOut ? ", timed out" : "";
+    const log = `$ ${run.argv.join(" ")}\n${r.stdout}${stderr}\n[exit ${r.exitCode}${timedOut}]`;
+    const text = redact(tail(log, LOG_MAX));
     const transcript = `cli/${i + 1}.txt`;
     await ports.artifacts.write(transcript, text);
     texts[transcript] = text;

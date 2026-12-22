@@ -1,3 +1,6 @@
+import { byCodeUnit } from "../../../shared/kernel/order";
+import { trimEndChars } from "../../../shared/kernel/text";
+
 /**
  * Pure F1 Post-Merge Self-Learning Memory Brain.
  * Converts post-merge reverts, CI flakes, production incidents, and review rework into
@@ -37,7 +40,7 @@ const KIND_BASE_CONFIDENCE: Record<FeedbackKind, number> = {
 };
 
 function normalizeArea(prefix: string): string {
-  return prefix.trim().replace(/^\/+/, "").replace(/\/+$/, "");
+  return trimEndChars(prefix.trim().replace(/^\/+/, ""), "/");
 }
 
 function normalizeText(s: string): string {
@@ -58,7 +61,7 @@ export function extractLessonFromFeedback(feedback: PostMergeFeedback): FactoryL
   const rule = feedback.preventiveRule.trim();
   const labels = [
     ...new Set(feedback.labels.map((l) => l.trim().toLowerCase()).filter(Boolean)),
-  ].sort();
+  ].sort(byCodeUnit);
   return {
     id: feedback.id,
     fingerprint: lessonFingerprint(feedback.kind, area, rule),
@@ -90,7 +93,7 @@ export function mergeFactoryLessons(
     0.99,
     Number((prev.confidence + 0.05 * incoming.occurrences).toFixed(3)),
   );
-  const mergedLabels = [...new Set([...prev.labels, ...incoming.labels])].sort();
+  const mergedLabels = [...new Set([...prev.labels, ...incoming.labels])].sort(byCodeUnit);
   out[idx] = {
     ...prev,
     confidence: boosted,

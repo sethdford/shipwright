@@ -60,7 +60,7 @@ function evalCompare(op: string, a: number, b: number): boolean {
 }
 
 function evalSmtAtom(expr: string, values: Readonly<Record<string, number>>): boolean {
-  const notEq = /^\(not\s+\(=\s+([a-z0-9_]+)\s+(.+)\)\)$/.exec(expr.trim());
+  const notEq = /^\(not\s+\(=\s+([a-z0-9_]+)\s+(\S.*)\)\)$/.exec(expr.trim());
   if (notEq?.[1] && notEq[2]) return !evalSmtAtom(`(= ${notEq[1]} ${notEq[2]})`, values);
   const binArith =
     /^\((<=|>=|<|>|=)\s+([a-z0-9_]+)\s+\(([+-])\s+([a-z0-9_]+)\s+(-?[a-z0-9_]+)\)\)$/.exec(

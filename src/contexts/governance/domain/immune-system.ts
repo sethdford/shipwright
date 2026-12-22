@@ -187,6 +187,13 @@ function classifyHotspot(sample: FileSizeSample, maxLines: number): FileEntropyH
   };
 }
 
+function gradeFor(score: number): EntropyReport["grade"] {
+  if (score <= 15) return "A";
+  if (score <= 35) return "B";
+  if (score <= 60) return "C";
+  return "D";
+}
+
 export function computeArchitecturalEntropy(
   samples: readonly FileSizeSample[],
   maxLines = 300,
@@ -199,8 +206,7 @@ export function computeArchitecturalEntropy(
   const ratio = samples.length > 0 ? oversizedFiles / samples.length : 0;
   const tailWeight = hotspots.slice(0, 5).reduce((sum, h) => sum + h.entropyPoints, 0) / 5;
   const score = Math.min(100, Math.round(ratio * 60 + tailWeight * 0.4));
-  const grade: EntropyReport["grade"] =
-    score <= 15 ? "A" : score <= 35 ? "B" : score <= 60 ? "C" : "D";
+  const grade: EntropyReport["grade"] = gradeFor(score);
   return {
     schema: 1,
     score,

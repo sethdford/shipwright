@@ -84,17 +84,15 @@ export async function probeSandboxRuntime(
   if (cfg.backend === "seccomp") {
     const selfTest = await runner.run({ argv: [bin, "--self-test"], timeoutMs: 10_000 });
     if (selfTest.exitCode !== 0 || !selfTest.stdout.includes('"PASS":true')) {
-      return err(
-        `seccomp-bpf sandbox "${bin}" self-test failed: ${selfTest.stderr.trim() || `exit ${selfTest.exitCode}`}`,
-      );
+      const selfTestError = selfTest.stderr.trim() || `exit ${selfTest.exitCode}`;
+      return err(`seccomp-bpf sandbox "${bin}" self-test failed: ${selfTestError}`);
     }
     return ok({ backend: "seccomp", runtimeVersion: "sandbox-rs-seccomp-bpf", imageReady: true });
   }
   const ver = await runner.run({ argv: [bin, "--version"], timeoutMs: 5_000 });
   if (ver.exitCode !== 0) {
-    return err(
-      `sandbox runtime "${bin}" unavailable: ${ver.stderr.trim() || `exit ${ver.exitCode}`}`,
-    );
+    const versionError = ver.stderr.trim() || `exit ${ver.exitCode}`;
+    return err(`sandbox runtime "${bin}" unavailable: ${versionError}`);
   }
   if (cfg.backend === "bwrap" || cfg.backend === "firecracker") {
     return ok({ backend: cfg.backend, runtimeVersion: ver.stdout.trim(), imageReady: true });

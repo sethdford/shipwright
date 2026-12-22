@@ -1,8 +1,10 @@
+import type { AdapterError } from "../../../shared/kernel/ports";
+import type { Result } from "../../../shared/kernel/result";
 import type { Cell, TestMatrix } from "../domain/cross-tests";
 import { isTestPath } from "../domain/cross-tests";
 import { finalizeRubric, type Rubric, renderRubric, scoreRubric } from "../domain/rubric";
 import { blindLabels } from "../domain/selection";
-import type { DeliveryPorts, Snapshot, Workspace } from "../ports";
+import type { CommandOutcome, DeliveryPorts, Snapshot, Workspace } from "../ports";
 import type { AttemptResult, TournamentRequest } from "./attempts";
 import {
   clipPatch,
@@ -76,6 +78,14 @@ export async function gradeContender(
   return { value: scoreRubric(rubric, met), costUsd: r.value.usage.costUsd, note: null };
 }
 
+function testOutcome(run: Result<CommandOutcome, AdapterError>) {
+  if (run.ok) {
+    if (run.value.passed) return "pass";
+    return "fail";
+  }
+  return "skip";
+}
+
 async function crossCell(
   ports: DeliveryPorts,
   req: TournamentRequest,
@@ -88,7 +98,7 @@ async function crossCell(
   let cell: Cell = "skip";
   if (put.ok) {
     const run = await ports.commands.run(req.testCommand, patch.workspace.path, req.testTimeoutMs);
-    cell = run.ok ? (run.value.passed ? "pass" : "fail") : "skip";
+    cell = testOutcome(run);
   }
   const back = await ports.workspaces.reset(patch.workspace, patch.snapshot.sha);
   // A workspace that cannot be reset would contaminate the next cell: stop scoring this row.

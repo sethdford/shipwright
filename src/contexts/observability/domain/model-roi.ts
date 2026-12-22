@@ -203,10 +203,14 @@ export function computeModelRoi(
 }
 
 export function renderModelRoiTable(report: ModelRoiReport): string {
+  const blendedCost =
+    report.blendedCostPerMergedPrUsd !== null
+      ? `$${report.blendedCostPerMergedPrUsd.toFixed(2)}/merged PR`
+      : "n/a";
   const lines = [
     "",
     `━━━ Shipwright Model ROI & Risk Attribution (${report.windowDays}d) ━━━`,
-    `  Totals: ${report.totalRuns} runs · ${report.totalMerged} merged · $${report.totalCostUsd.toFixed(2)} spend · ${report.blendedCostPerMergedPrUsd !== null ? `$${report.blendedCostPerMergedPrUsd.toFixed(2)}/merged PR` : "n/a"}`,
+    `  Totals: ${report.totalRuns} runs · ${report.totalMerged} merged · $${report.totalCostUsd.toFixed(2)} spend · ${blendedCost}`,
     "",
     `  ${"MODEL".padEnd(16)} ${"RUNS".padStart(5)} ${"MERGE%".padStart(7)} ${"REWORK%".padStart(8)} ${"$/PR".padStart(8)} ${"MUT%".padStart(6)} GRADE`,
     "  ─────────────────────────────────────────────────────────────",
@@ -214,8 +218,10 @@ export function renderModelRoiTable(report: ModelRoiReport): string {
   for (const m of report.models) {
     const cpr = m.costPerMergedPrUsd !== null ? `$${m.costPerMergedPrUsd.toFixed(2)}` : "n/a";
     const mut = m.avgMutationKillPct !== null ? `${m.avgMutationKillPct}%` : "—";
+    const merged = `${m.firstPassMergeRatePct}%`.padStart(7);
+    const rework = `${m.reworkRatePct}%`.padStart(8);
     lines.push(
-      `  ${m.model.padEnd(16)} ${String(m.runs).padStart(5)} ${(`${String(m.firstPassMergeRatePct)}%`).padStart(7)} ${(`${String(m.reworkRatePct)}%`).padStart(8)} ${cpr.padStart(8)} ${mut.padStart(6)}   ${m.riskGrade}`,
+      `  ${m.model.padEnd(16)} ${String(m.runs).padStart(5)} ${merged} ${rework} ${cpr.padStart(8)} ${mut.padStart(6)}   ${m.riskGrade}`,
     );
   }
   if (report.recommendations.length > 0) {

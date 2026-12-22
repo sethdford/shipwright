@@ -120,6 +120,13 @@ function cpuWorkerCap(cpuCores: number, loadAvg1m: number, minWorkers: number): 
   return base;
 }
 
+function maxByBudgetFor(input: AutoScaleInput) {
+  if (input.remainingBudgetUsd === null) return input.maxWorkers;
+  if (input.remainingBudgetUsd > 0 && input.estCostPerJobUsd > 0)
+    return Math.max(0, Math.round(input.remainingBudgetUsd / input.estCostPerJobUsd));
+  return 0;
+}
+
 /** Pure auto-scale worker calculation combining CPU, memory, budget, queue depth, and vitals. */
 export function computeAutoScale(input: AutoScaleInput): number {
   const maxByCpu = cpuWorkerCap(input.cpuCores, input.loadAvg1m, input.minWorkers);
@@ -127,12 +134,7 @@ export function computeAutoScale(input: AutoScaleInput): number {
     1,
     Math.floor(Math.max(1, input.availMemGb) / Math.max(1, input.workerMemGb)),
   );
-  const maxByBudget =
-    input.remainingBudgetUsd === null
-      ? input.maxWorkers
-      : input.remainingBudgetUsd > 0 && input.estCostPerJobUsd > 0
-        ? Math.max(0, Math.round(input.remainingBudgetUsd / input.estCostPerJobUsd))
-        : 0;
+  const maxByBudget = maxByBudgetFor(input);
   const maxByQueue = Math.max(1, input.queueDepth + input.activeCount);
   const maxByVitals =
     input.avgVitalsHealth !== null && input.avgVitalsHealth < 50

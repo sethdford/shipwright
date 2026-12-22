@@ -6,10 +6,12 @@
  * SQLite schema compatibility check, and proves F10-fenced exactly-once migration
  * execution against real Durability.
  */
+
 import type { Durability, FenceToken, IdempotencyKey } from "../../../shared/kernel/durability";
 import { idempotencyKey } from "../../../shared/kernel/durability";
 import type { WorkspaceStore } from "../../../shared/kernel/ports";
 import { refuseWithoutInput } from "../../../shared/kernel/sample-data";
+import { wordFor } from "../../../shared/kernel/text";
 import { auditMigrationPlan, parseZ3MigrationVerdict } from "../domain/migration-verifier";
 
 export interface MigrateCliIO {
@@ -50,7 +52,7 @@ async function runLiveDualVersionSqliteCheck(ws: WorkspaceStore): Promise<boolea
 }
 
 async function verifyFencedMigration(durability: Durability) {
-  const runId = `mig-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
+  const runId = `mig-${Date.now()}-${crypto.randomUUID().slice(0, 8)}`;
   const enq = await durability.queue.enqueue({
     pool: "db-migrate",
     runId,
@@ -185,7 +187,7 @@ async function runSqlFileMigrationCheck(
   io.out(
     json
       ? JSON.stringify(report, null, 2)
-      : `migrate verify [${passed ? "PASS" : "FAIL"}]: file=${file} phase=${phase} z3=${z3.verdict} violations=${audit.violations.length}`,
+      : `migrate verify [${wordFor(passed, "PASS", "FAIL")}]: file=${file} phase=${phase} z3=${z3.verdict} violations=${audit.violations.length}`,
   );
   return passed ? 0 : 2;
 }
@@ -219,7 +221,7 @@ async function runMigrateDemo(
   io.out(
     json
       ? JSON.stringify(report, null, 2)
-      : `migrate [${passed ? "PASS" : "FAIL"}]: dualSqlite=${dualVersionOk} expand=${z3Safe.verdict} unsafeCaught=${report.unsafeLockCaught} fenced=${fenced.staleFenceRejected}`,
+      : `migrate [${wordFor(passed, "PASS", "FAIL")}]: dualSqlite=${dualVersionOk} expand=${z3Safe.verdict} unsafeCaught=${report.unsafeLockCaught} fenced=${fenced.staleFenceRejected}`,
   );
   return passed ? 0 : 2;
 }

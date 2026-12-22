@@ -5,7 +5,8 @@ export class FetchShadowHttpAdapter implements ShadowHttpPort {
   constructor(private readonly timeoutMs = 5_000) {}
 
   async send(baseUrl: string, req: ShadowTraceEntry): Promise<ShadowResponse> {
-    const url = `${baseUrl.replace(/\/$/, "")}${req.path.startsWith("/") ? req.path : `/${req.path}`}`;
+    const path = req.path.startsWith("/") ? req.path : `/${req.path}`;
+    const url = `${baseUrl.replace(/\/$/, "")}${path}`;
     const t0 = performance.now();
     try {
       const controller = new AbortController();

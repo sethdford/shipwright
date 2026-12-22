@@ -3,7 +3,9 @@
  * `shipwright guard envelope` with strict CLI validation, NUL-delimited live git diff inspection,
  * live Z3 proofs, and null-safe v12 telemetry persistence.
  */
+
 import type { WorkspaceStore } from "../../../shared/kernel/ports";
+import { wordFor } from "../../../shared/kernel/text";
 import {
   compileEnvelopeSoundnessSmt2,
   computeAssuranceEnvelope,
@@ -99,7 +101,7 @@ export async function runGuardIfc(
   io.out(
     json
       ? JSON.stringify(payload, null, 2)
-      : `guard ifc [${decision.allowed ? "ALLOW" : "DENY"}] (${decision.ruleId}): ${decision.reason} | Z3 non-interference=${proof.proved ? "PROVED_NON_INTERFERENT" : proof.solver}`,
+      : `guard ifc [${wordFor(decision.allowed, "ALLOW", "DENY")}] (${decision.ruleId}): ${decision.reason} | Z3 non-interference=${wordFor(proof.proved, "PROVED_NON_INTERFERENT", proof.solver)}`,
   );
   return decision.allowed ? 0 : 2;
 }
@@ -183,7 +185,7 @@ export async function runGuardEnvelope(
   io.out(
     json
       ? JSON.stringify(payload, null, 2)
-      : `guard envelope [${envelope.ceiling}] risk=${envelope.riskScore}/100 maxFiles=${envelope.maxFiles} maxLoc=${envelope.maxLocDelta} proofDepth=${envelope.requiredProofDepth} | Z3=${proof.proved ? "PROVED_ENVELOPE_SOUND" : proof.solver}`,
+      : `guard envelope [${envelope.ceiling}] risk=${envelope.riskScore}/100 maxFiles=${envelope.maxFiles} maxLoc=${envelope.maxLocDelta} proofDepth=${envelope.requiredProofDepth} | Z3=${wordFor(proof.proved, "PROVED_ENVELOPE_SOUND", proof.solver)}`,
   );
   return envelope.ceiling === "DENY" ? 2 : 0;
 }

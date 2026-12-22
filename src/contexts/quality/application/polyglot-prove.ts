@@ -37,9 +37,8 @@ function renderPolyglotOutput(
     io.out(JSON.stringify(report, null, 2));
     return;
   }
-  io.out(
-    `shipwright prove --polyglot ${target} (${lang}): ${report.totalFindings === 0 ? "CLEAN" : `${report.totalFindings} finding(s)`}`,
-  );
+  const verdict = report.totalFindings === 0 ? "CLEAN" : `${report.totalFindings} finding(s)`;
+  io.out(`shipwright prove --polyglot ${target} (${lang}): ${verdict}`);
   for (const f of report.findings) {
     const w = f.z3Witness ? ` [${f.z3Witness}]` : "";
     io.out(`  ! [${f.ruleId}/${f.severity}] line ${f.line}: ${f.message}${w}`);

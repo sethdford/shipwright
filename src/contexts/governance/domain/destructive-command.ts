@@ -1,3 +1,5 @@
+import { trimEndChars } from "../../../shared/kernel/text";
+
 /**
  * Finds commands that destroy a machine or a working tree (F1, pure). It is a deny list: a hit is
  * always refused, but the absence of a hit does not make a command safe.
@@ -30,7 +32,7 @@ const RECURSIVE_TOOL =
 function recursiveFinding(tool: string, rawArgs: string): DestructiveFinding | null {
   const words = rawArgs
     .split(/\s+/)
-    .map((w) => w.replace(/^["']+|["',]+$/g, ""))
+    .map((w) => trimEndChars(w, `"',`).replace(/^["']+/, ""))
     .filter(Boolean);
   const flags = words.filter((w) => w.startsWith("-"));
   const recursive = flags.some(

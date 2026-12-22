@@ -1,3 +1,5 @@
+import { trimEndChars } from "../../../shared/kernel/text";
+
 /** Pure domain logic for `shipwright fleet` (multi-repo daemon orchestration & metrics). */
 
 export interface FleetRepoConfig {
@@ -52,12 +54,12 @@ export type FleetCommand =
   | { readonly kind: "unknown"; readonly raw: string };
 
 export function sessionNameForRepo(repoPath: string): string {
-  const base = repoPath.replace(/\/+$/, "").split("/").at(-1) || repoPath;
+  const base = trimEndChars(repoPath, "/").split("/").at(-1) || repoPath;
   return `shipwright-fleet-${base}`;
 }
 
 export function repoBasename(repoPath: string): string {
-  return repoPath.replace(/\/+$/, "").split("/").at(-1) || repoPath;
+  return trimEndChars(repoPath, "/").split("/").at(-1) || repoPath;
 }
 
 export function parseFleetArgs(args: readonly string[]): FleetCommand {

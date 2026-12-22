@@ -74,6 +74,20 @@ export function classifyChangePath(rawPath: string): ClassifiedFile {
   return { path, plane: "implementation", reason: "synthesized implementation artifact" };
 }
 
+function summaryFor(
+  eligible: boolean,
+  implementationFiles: number,
+  classified: ClassifiedFile[],
+  exceptionFiles: ClassifiedFile[],
+  planes: ChangePlane[],
+) {
+  if (eligible)
+    return `Zero-human-review eligible: all ${implementationFiles} file(s) are pure implementation artifacts (auto-merge on green PCC kernel).`;
+  if (classified.length === 0)
+    return "No changed files supplied; refusing zero-human-review fail-closed.";
+  return `Human exception required (${exceptionFiles.length}/${classified.length} file(s) touch: ${planes.join(", ")}).`;
+}
+
 /** Evaluates a changed file list for zero-human-review eligibility vs human exception. */
 export function evaluateReviewByException(paths: readonly string[]): ReviewByExceptionDecision {
   const cleaned = [...new Set(paths.map((p) => p.trim()).filter(Boolean))];
@@ -82,11 +96,7 @@ export function evaluateReviewByException(paths: readonly string[]): ReviewByExc
   const implementationFiles = classified.length - exceptionFiles.length;
   const eligible = classified.length > 0 && exceptionFiles.length === 0;
   const planes = [...new Set(exceptionFiles.map((e) => e.plane))];
-  const summary = eligible
-    ? `Zero-human-review eligible: all ${implementationFiles} file(s) are pure implementation artifacts (auto-merge on green PCC kernel).`
-    : classified.length === 0
-      ? "No changed files supplied; refusing zero-human-review fail-closed."
-      : `Human exception required (${exceptionFiles.length}/${classified.length} file(s) touch: ${planes.join(", ")}).`;
+  const summary = summaryFor(eligible, implementationFiles, classified, exceptionFiles, planes);
   return {
     schema: 1,
     mode: eligible ? "zero_human_review" : "human_exception_required",

@@ -102,6 +102,14 @@ export function checkRemoteAndTeam(port: DoctorPort, rep: DoctorReporter): void 
   }
 }
 
+function dashPathFor(repoRoot: string | null, port: DoctorPort) {
+  if (repoRoot && port.fileExists(`${repoRoot}/dashboard/server.ts`))
+    return `${repoRoot}/dashboard`;
+  if (port.fileExists(`${port.home()}/.local/share/shipwright/dashboard/server.ts`))
+    return `${port.home()}/.local/share/shipwright/dashboard`;
+  return null;
+}
+
 export async function checkGithubAndDashboard(
   port: DoctorPort,
   rep: DoctorReporter,
@@ -123,12 +131,7 @@ export async function checkGithubAndDashboard(
     rep.warn("bun not found — required for shipwright dashboard");
   }
   const repoRoot = port.repoRoot();
-  const dashPath =
-    repoRoot && port.fileExists(`${repoRoot}/dashboard/server.ts`)
-      ? `${repoRoot}/dashboard`
-      : port.fileExists(`${port.home()}/.local/share/shipwright/dashboard/server.ts`)
-        ? `${port.home()}/.local/share/shipwright/dashboard`
-        : null;
+  const dashPath = dashPathFor(repoRoot, port);
   if (dashPath) {
     rep.pass(`Dashboard server found: ${dashPath}/server.ts`);
   } else {

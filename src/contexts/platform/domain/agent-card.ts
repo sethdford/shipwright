@@ -1,3 +1,5 @@
+import { trimEndChars } from "../../../shared/kernel/text";
+
 /** Pure Google / Linux Foundation A2A v1.0 Protocol Agent Card generator (`shipwright agent-card`, F1). */
 
 export interface A2ASkill {
@@ -115,7 +117,7 @@ export function buildAgentCard(opts: {
   readonly version: string;
   readonly url?: string;
 }): A2AAgentCard {
-  const baseUrl = (opts.url ?? "http://127.0.0.1:8767").replace(/\/+$/, "");
+  const baseUrl = trimEndChars(opts.url ?? "http://127.0.0.1:8767", "/");
   return {
     protocolVersion: "1.0.0",
     name: "Shipwright Autonomous Software Factory",

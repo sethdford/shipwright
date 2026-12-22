@@ -1,7 +1,9 @@
 /**
  * Port of `scripts/sw-recruit.sh` (F2 — uses WorkspaceStore port only).
  */
+
 import type { WorkspaceStore } from "../../../shared/kernel/ports";
+import { wordFor } from "../../../shared/kernel/text";
 import { BUILTIN_ROLES, composeTeam, matchRole, type RoleDefinition } from "../domain/recruit";
 
 export interface TeamsIO {
@@ -113,7 +115,7 @@ function handleEvalOrStats(
     const p = db.profiles[args[1] ?? ""];
     io.out(
       p
-        ? `${p.agent}: ${Math.round(p.successRate * 100)}% success (population threshold: 75%) -> ${p.successRate >= 0.75 ? "promote" : "retain"}`
+        ? `${p.agent}: ${Math.round(p.successRate * 100)}% success (population threshold: 75%) -> ${wordFor(p.successRate >= 0.75, "promote", "retain")}`
         : `No outcomes recorded for ${args[1] ?? "(no agent given)"}, so there is nothing to judge.`,
     );
     return p ? 0 : 1;

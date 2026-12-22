@@ -45,13 +45,13 @@ function findMatching(
 
 function hasDirectLoopExit(body: readonly TsTok[]): boolean {
   let fnDepth = 0;
-  for (let i = 0; i < body.length; i++) {
-    const t = body[i];
-    if (!t) break;
+  let skipTo = 0;
+  for (const [i, t] of body.entries()) {
+    if (i < skipTo) continue;
     if (t.val === "function" || t.val === "=>") {
       const brace = body.findIndex((b, idx) => idx > i && b.val === "{");
       if (brace >= 0) {
-        i = findMatching(body, brace, "{", "}");
+        skipTo = findMatching(body, brace, "{", "}") + 1;
         continue;
       }
       fnDepth += 1;

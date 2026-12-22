@@ -5,7 +5,9 @@
  * alongside the independent TypeScript LRAT UNSAT proof-certificate verifier and lean4export
  * stream auditor. Fails closed if the Rust verifier cannot compile or fails any check.
  */
+
 import type { WorkspaceStore } from "../../../shared/kernel/ports";
+import { wordFor } from "../../../shared/kernel/text";
 import {
   auditLeanExportStream,
   type CnfClause,
@@ -161,7 +163,7 @@ async function handleCicMode(
   io.out(
     json
       ? run.stdout.trim() || JSON.stringify({ PASS: false, error: run.stderr.trim() })
-      : `dual-kernel CIC [${passed ? "PASS" : "FAIL"}]: ${run.stdout.trim() || run.stderr.trim()}`,
+      : `dual-kernel CIC [${wordFor(passed, "PASS", "FAIL")}]: ${run.stdout.trim() || run.stderr.trim()}`,
   );
   return passed ? 0 : 2;
 }
@@ -182,7 +184,7 @@ async function handleExportAudit(
   io.out(
     json
       ? JSON.stringify(audit, null, 2)
-      : `dual-kernel lean4export [${audit.passed ? "PASS" : "FAIL"}]: ${audit.theoremCount} theorem(s), ${audit.violations.length} violation(s)`,
+      : `dual-kernel lean4export [${wordFor(audit.passed, "PASS", "FAIL")}]: ${audit.theoremCount} theorem(s), ${audit.violations.length} violation(s)`,
   );
   return audit.passed ? 0 : 2;
 }
@@ -205,7 +207,7 @@ async function handleLratDemo(
   io.out(
     json
       ? JSON.stringify(payload, null, 2)
-      : `LRAT verifier [${passed ? "PASS" : "FAIL"}]: ${validLrat.reason}`,
+      : `LRAT verifier [${wordFor(passed, "PASS", "FAIL")}]: ${validLrat.reason}`,
   );
   return passed ? 0 : 2;
 }
@@ -257,7 +259,7 @@ export async function runProveDualKernel(
   io.out(
     json
       ? JSON.stringify(report, null, 2)
-      : `dual-kernel [${passed ? "PASS" : "FAIL"}]: rust=${rustSummary}, lrat=${validLrat.verified ? "VERIFIED" : "FAIL"}`,
+      : `dual-kernel [${wordFor(passed, "PASS", "FAIL")}]: rust=${rustSummary}, lrat=${wordFor(validLrat.verified, "VERIFIED", "FAIL")}`,
   );
   return passed ? 0 : 2;
 }

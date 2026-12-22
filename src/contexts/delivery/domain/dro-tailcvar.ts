@@ -130,6 +130,20 @@ export function computeWassersteinDroCvar(
   };
 }
 
+function decisionFor(
+  cvar: DroCvarResult,
+  input: {
+    readonly historicalCostsUsd: readonly number[];
+    readonly remainingBudgetUsd: number;
+    readonly alpha: number;
+    readonly epsilon: number;
+  },
+) {
+  if (cvar.droTailCvar > input.remainingBudgetUsd) return "DENY_TAIL_RISK";
+  if (cvar.droTailCvar > input.remainingBudgetUsd * 0.8) return "THROTTLE";
+  return "ALLOW";
+}
+
 /** Evaluates a BATS iteration budget cap under Wasserstein-1 worst-case tail cost shift. */
 export function evaluateDroBatsBudget(input: {
   readonly historicalCostsUsd: readonly number[];
@@ -154,12 +168,7 @@ export function evaluateDroBatsBudget(input: {
     };
   }
   const headroomUsd = floor6(input.remainingBudgetUsd - cvar.droTailCvar);
-  const decision =
-    cvar.droTailCvar > input.remainingBudgetUsd
-      ? "DENY_TAIL_RISK"
-      : cvar.droTailCvar > input.remainingBudgetUsd * 0.8
-        ? "THROTTLE"
-        : "ALLOW";
+  const decision = decisionFor(cvar, input);
   return {
     schema: "dro-bats-1",
     decision,

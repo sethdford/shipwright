@@ -1,3 +1,5 @@
+import { byCodeUnit } from "../../../shared/kernel/order";
+
 /** Pure differential behavior verifier domain (`shipwright diff-verify`, F1). */
 
 export interface ProbeRunOutput {
@@ -86,7 +88,7 @@ function stripJsonKeys(value: unknown, drop: ReadonlySet<string>): unknown {
   if (Array.isArray(value)) return value.map((v) => stripJsonKeys(v, drop));
   if (value !== null && typeof value === "object") {
     const out: Record<string, unknown> = {};
-    for (const key of Object.keys(value as Record<string, unknown>).sort()) {
+    for (const key of Object.keys(value as Record<string, unknown>).sort(byCodeUnit)) {
       if (drop.has(key)) continue;
       out[key] = stripJsonKeys((value as Record<string, unknown>)[key], drop);
     }
@@ -160,12 +162,10 @@ export function compareProbeRuns(
   },
 ): DiffVerifyReport {
   const d = computeDifferences(base, head, meta.options);
-  const verdict =
-    (base.exitCode === 0 && head.exitCode !== 0) || head.timedOut || d.latencyRegressed
-      ? "regression"
-      : d.differences.length > 0
-        ? "behavioral_change"
-        : "equivalent";
+  const regressed =
+    (base.exitCode === 0 && head.exitCode !== 0) || head.timedOut || d.latencyRegressed;
+  const otherwise = d.differences.length > 0 ? "behavioral_change" : "equivalent";
+  const verdict = regressed ? "regression" : otherwise;
   return {
     schema: 1,
     generatedAt: meta.generatedAt,
@@ -178,9 +178,14 @@ export function compareProbeRuns(
   };
 }
 
+function iconFor(report: DiffVerifyReport) {
+  if (report.verdict === "equivalent") return "✓";
+  if (report.verdict === "behavioral_change") return "⚠";
+  return "✗";
+}
+
 export function renderDiffVerifyReport(report: DiffVerifyReport): string {
-  const icon =
-    report.verdict === "equivalent" ? "✓" : report.verdict === "behavioral_change" ? "⚠" : "✗";
+  const icon = iconFor(report);
   const lines = [
     "",
     "━━━ Shipwright Differential Behavior Prover ━━━",

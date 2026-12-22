@@ -42,7 +42,7 @@ function estimateUsage(
 
 function extractJsonText(raw: string): string {
   const trimmed = raw.trim();
-  const fenced = trimmed.match(/```(?:json)?\s*([\s\S]*?)```/i);
+  const fenced = /```(?:json)?([\s\S]*?)```/i.exec(trimmed);
   return fenced ? (fenced[1] ?? "").trim() : trimmed;
 }
 

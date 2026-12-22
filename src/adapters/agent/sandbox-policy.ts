@@ -54,7 +54,7 @@ export const ISOLATED_AGENT_HOME = "/tmp/sw-agent-home";
 export const CONTAINER_WORKSPACE = "/workspace";
 
 const IMAGE_RE = /^[a-zA-Z0-9][a-zA-Z0-9._:/@-]{0,200}$/;
-const MEM_RE = /^[1-9][0-9]{0,5}[kmgKMG]?$/;
+const MEM_RE = /^[1-9]\d{0,5}[kmgKMG]?$/;
 const BIN_RE = /^[a-zA-Z0-9._/-]{1,200}$/;
 
 const HOST_CREDENTIAL_DIRS = new Set(["XDG_CONFIG_HOME", "CLAUDE_CONFIG_DIR", "AWS_PROFILE"]);

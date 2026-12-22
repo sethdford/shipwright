@@ -170,8 +170,10 @@ export function planGoalDag(
   const highRisk = isHighRiskGoal(cleanGoal);
   const nodes = buildDagNodes(cleanGoal, matched, highRisk);
   const hitlCheckpoints = nodes.filter((n) => n.hitlRequired).map((n) => n.id);
-  const fpSource = `${cleanGoal}|${nodes.map((n) => `${n.id}:${n.targetPaths.join(",")}`).join(";")}`;
-  const specFingerprint = `spec-${fnv1a(fpSource)}-${fnv1a(`${fpSource}:v1`)}`;
+  const nodeKeys = nodes.map((n) => `${n.id}:${n.targetPaths.join(",")}`).join(";");
+  const fpSource = `${cleanGoal}|${nodeKeys}`;
+  const versionHash = fnv1a(`${fpSource}:v1`);
+  const specFingerprint = `spec-${fnv1a(fpSource)}-${versionHash}`;
   return {
     schema: 1,
     goalId: `goal-${fnv1a(cleanGoal)}`,

@@ -27,6 +27,13 @@ async function listGitLines(runner: ProcessRunner, cwd: string, argv: string[]):
     .filter(Boolean);
 }
 
+function depsFor(item: Record<string, unknown>) {
+  if (Array.isArray(item.dependsOn)) return item.dependsOn.map(String);
+  if (Array.isArray(item.depends_on))
+    return item.depends_on.map((d) => (typeof d === "number" ? `task-${d + 1}` : String(d)));
+  return [];
+}
+
 function parseTaskDagList(raw: unknown): DecomposedTaskSpec[] {
   if (!Array.isArray(raw)) return [];
   const out: DecomposedTaskSpec[] = [];
@@ -34,11 +41,7 @@ function parseTaskDagList(raw: unknown): DecomposedTaskSpec[] {
     const item = raw[i] as Record<string, unknown> | null;
     if (!item || typeof item !== "object" || typeof item.title !== "string") continue;
     const id = typeof item.id === "string" && item.id.trim() ? item.id.trim() : `task-${i + 1}`;
-    const deps = Array.isArray(item.dependsOn)
-      ? item.dependsOn.map(String)
-      : Array.isArray(item.depends_on)
-        ? item.depends_on.map((d) => (typeof d === "number" ? `task-${d + 1}` : String(d)))
-        : [];
+    const deps = depsFor(item);
     const owned = Array.isArray(item.ownedPaths) ? item.ownedPaths.map(String) : [];
     out.push({
       id,

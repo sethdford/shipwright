@@ -6,6 +6,7 @@ import type {
   LogTeamSummary,
   TmuxPaneInfo,
 } from "../../contexts/observability";
+import { byCodeUnit } from "../../shared/kernel/order";
 import type { ProcessRunner } from "../../shared/kernel/ports";
 
 function listLogFiles(dir: string): readonly LogFileInfo[] {
@@ -53,7 +54,7 @@ export class FsLogsStore implements LogsStore {
     const names = readdirSync(this.logsDir, { withFileTypes: true })
       .filter((d) => d.isDirectory())
       .map((d) => d.name)
-      .sort();
+      .sort(byCodeUnit);
     return names.map((name) => ({ name, files: listLogFiles(join(this.logsDir, name)) }));
   }
 

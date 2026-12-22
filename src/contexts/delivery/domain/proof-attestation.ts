@@ -1,4 +1,5 @@
 /** Pure SLSA/in-toto ProofAttestation & 3-tier Trust Auto-Merge Policy (F1 — no I/O). */
+import { byCodeUnit } from "../../../shared/kernel/order";
 import { autoMergeAllowed } from "../../../shared/kernel/verified-core";
 import type { ProofReceipt } from "./proof-receipt";
 
@@ -88,8 +89,9 @@ export function canonicalJson(value: unknown): string {
   const obj = value as Record<string, unknown>;
   const keys = Object.keys(obj)
     .filter((k) => obj[k] !== undefined)
-    .sort();
-  return `{${keys.map((k) => `${JSON.stringify(k)}:${canonicalJson(obj[k])}`).join(",")}}`;
+    .sort(byCodeUnit);
+  const fields = keys.map((k) => `${JSON.stringify(k)}:${canonicalJson(obj[k])}`).join(",");
+  return `{${fields}}`;
 }
 
 export function encodePayloadBase64(statement: ProofAttestationStatement): string {

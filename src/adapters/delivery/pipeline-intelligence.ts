@@ -9,7 +9,13 @@ import type {
 import { briefInputs, loadGuidance, renderBrief } from "../../contexts/governance";
 import { buildBrief, RepoSession, recordOutcome, routeIssue } from "../../contexts/intelligence";
 import { classifyFailure } from "../../contexts/learning";
-import { NO_SIGNALS, type ProofMode, runProof, scoreChange } from "../../contexts/quality";
+import {
+  NO_SIGNALS,
+  type ProofMode,
+  runProof,
+  type ScoreReport,
+  scoreChange,
+} from "../../contexts/quality";
 import type { Durability } from "../../shared/kernel/durability";
 import type { AdapterError, ProcessRunner } from "../../shared/kernel/ports";
 import { ok, type Result } from "../../shared/kernel/result";
@@ -102,6 +108,12 @@ async function loadRepoBriefImpl(
   return res.ok ? res.value.text : "";
 }
 
+function verdictFor(r: ScoreReport) {
+  if (r.decision.verdict === "block") return "block";
+  if (r.decision.verdict === "warn") return "warn";
+  return "pass";
+}
+
 async function scoreMergeRiskImpl(
   env: Readonly<Record<string, string | undefined>>,
   durability: Durability,
@@ -120,8 +132,7 @@ async function scoreMergeRiskImpl(
   });
   if (!res.ok) return null;
   const r = res.value;
-  const verdict =
-    r.decision.verdict === "block" ? "block" : r.decision.verdict === "warn" ? "warn" : "pass";
+  const verdict = verdictFor(r);
   return {
     probability: r.probability,
     verdict,

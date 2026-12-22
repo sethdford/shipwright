@@ -5,14 +5,12 @@ const Content = z.object({
   name: z.string().optional(),
   input: z.record(z.string(), z.unknown()).optional(),
 });
-const Event = z
-  .object({
-    type: z.string().optional(),
-    total_cost_usd: z.number().optional(),
-    is_error: z.boolean().optional(),
-    message: z.object({ content: z.array(z.unknown()).optional() }).optional(),
-  })
-  .passthrough();
+const Event = z.looseObject({
+  type: z.string().optional(),
+  total_cost_usd: z.number().optional(),
+  is_error: z.boolean().optional(),
+  message: z.object({ content: z.array(z.unknown()).optional() }).optional(),
+});
 
 export interface ClaudeRun {
   readonly costUsd: number | null;

@@ -8,11 +8,13 @@
  *   4. Live RFC 6962 Transparency Log append + consistency proof (`oldRoot ⊑ newRoot`)
  *   5. Live Rust `zk-prover-rs` 255-bit Pedersen conservation & CDS bit-range SLO proof
  */
+
 import type { Durability, FenceToken, IdempotencyKey } from "../../../shared/kernel/durability";
 import { idempotencyKey } from "../../../shared/kernel/durability";
 import type { WorkspaceStore } from "../../../shared/kernel/ports";
 import { checkReceiptSeal, withSealCheck } from "../../../shared/kernel/receipt-seal";
 import { refuseWithoutInput } from "../../../shared/kernel/sample-data";
+import { wordFor } from "../../../shared/kernel/text";
 import {
   complianceSha256Hex,
   generateRfc6962ConsistencyProof,
@@ -150,7 +152,7 @@ async function verifyReceiptFile(
     io.out(
       json
         ? JSON.stringify({ schema: "autopilot-verify-1", file, ...res }, null, 2)
-        : `autopilot verify [${res.verified ? "PASS" : "FAIL"}]: ${res.reason}`,
+        : `autopilot verify [${wordFor(res.verified, "PASS", "FAIL")}]: ${res.reason}`,
     );
     return res.verified ? 0 : 2;
   } catch {
@@ -182,7 +184,7 @@ const AUTOPILOT_DRIFT_OBSERVED = {
 };
 
 async function executeAutopilotLoop(ws: WorkspaceStore, durability: Durability) {
-  const runId = `auto-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`;
+  const runId = `auto-${Date.now()}-${crypto.randomUUID().slice(0, 8)}`;
   const drift = evaluateRuntimeDrift(AUTOPILOT_DRIFT_BASELINE, AUTOPILOT_DRIFT_OBSERVED);
   const [shadowFenced, nativeRes, z3RollbackSafe] = await Promise.all([
     runShadowAndFencedRollback(ws, durability, runId),

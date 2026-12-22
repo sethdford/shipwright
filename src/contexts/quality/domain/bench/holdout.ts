@@ -113,7 +113,7 @@ export const commitTaskId = (sha: string) => `c-${sha.slice(0, 10)}`;
 export function patchPaths(diff: string): readonly string[] {
   const paths = new Set<string>();
   for (const line of diff.split("\n")) {
-    const m = /^(?:---|\+\+\+) (?:a|b)\/(.+)$/.exec(line);
+    const m = /^(?:---|\+\+\+) [ab]\/(.+)$/.exec(line);
     if (m?.[1]) paths.add(m[1]);
   }
   return [...paths];

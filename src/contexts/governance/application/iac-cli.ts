@@ -5,8 +5,10 @@
  * (proving hardened manifests unsat and catching IAM wildcard/public bucket/privileged pod
  * regressions sat) and Cloud FinOps right-sizing headroom & cost reduction guarantees.
  */
+
 import type { WorkspaceStore } from "../../../shared/kernel/ports";
 import { refuseWithoutInput } from "../../../shared/kernel/sample-data";
+import { wordFor } from "../../../shared/kernel/text";
 import { parseIacManifestText } from "../domain/iac-parsers";
 import {
   auditIacManifest,
@@ -160,7 +162,7 @@ async function runIacFileVerify(
   io.out(
     json
       ? JSON.stringify(report, null, 2)
-      : `iac verify [${passed ? "PASS" : "FAIL"}]: file=${file} resources=${resources.length} z3=${z3.verdict} violations=${audit.violations.length}`,
+      : `iac verify [${wordFor(passed, "PASS", "FAIL")}]: file=${file} resources=${resources.length} z3=${z3.verdict} violations=${audit.violations.length}`,
   );
   return passed ? 0 : 2;
 }
@@ -188,7 +190,7 @@ async function runIacDemo(ws: WorkspaceStore, json: boolean, io: IacCliIO): Prom
   io.out(
     json
       ? JSON.stringify(report, null, 2)
-      : `iac [${passed ? "PASS" : "FAIL"}]: policy=${r.z3Safe.verdict} hostileCaught=${report.hostileIacCaught} finops=${r.z3FinopsGood.verdict} savings=$${report.monthlySavingsUsd}/mo`,
+      : `iac [${wordFor(passed, "PASS", "FAIL")}]: policy=${r.z3Safe.verdict} hostileCaught=${report.hostileIacCaught} finops=${r.z3FinopsGood.verdict} savings=$${report.monthlySavingsUsd}/mo`,
   );
   return passed ? 0 : 2;
 }

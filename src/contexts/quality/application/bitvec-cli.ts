@@ -5,7 +5,9 @@
  * (proving guarded = `unsat` AND unguarded = `sat` counterexample for every preset), paired
  * with an independently verified bit-blasted RUP LRAT UNSAT certificate.
  */
+
 import type { WorkspaceStore } from "../../../shared/kernel/ports";
+import { wordFor } from "../../../shared/kernel/text";
 import {
   ALL_BITVEC_PRESETS,
   type BitVecPresetId,
@@ -95,7 +97,7 @@ function emitBitVecReport(
   io.out(
     json
       ? JSON.stringify(report, null, 2)
-      : `prove bitvec [${passed ? "PASS" : "FAIL"}]: ${guardedResults.filter((r) => r.status === "PROVED_UNSAT").length}/${presetsCount} guarded unsat, ${unguardedResults.filter((r) => r.status === "COUNTEREXAMPLE_SAT").length}/${presetsCount} unguarded caught, LRAT=${lrat.verified ? "VERIFIED" : "FAIL"}`,
+      : `prove bitvec [${wordFor(passed, "PASS", "FAIL")}]: ${guardedResults.filter((r) => r.status === "PROVED_UNSAT").length}/${presetsCount} guarded unsat, ${unguardedResults.filter((r) => r.status === "COUNTEREXAMPLE_SAT").length}/${presetsCount} unguarded caught, LRAT=${wordFor(lrat.verified, "VERIFIED", "FAIL")}`,
   );
   return passed ? 0 : 2;
 }
