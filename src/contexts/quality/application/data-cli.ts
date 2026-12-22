@@ -117,17 +117,81 @@ async function runDemoDataChecks(ws: WorkspaceStore, durability: Durability) {
   return { schema, z3SafeIfc, z3LeakIfc, z3Invariants, backfill };
 }
 
-export async function runDataCommand(
-  args: readonly string[],
+function flagVal(args: readonly string[], flag: string): string | undefined {
+  const idx = args.indexOf(flag);
+  return idx >= 0 && args[idx + 1] ? args[idx + 1] : undefined;
+}
+
+interface DataPipelineSpec {
+  readonly baselineSchema?: readonly TableColumn[];
+  readonly nextSchema?: readonly TableColumn[];
+  readonly lineage?: Parameters<typeof auditColumnIfcFlow>[0];
+  readonly metrics?: Parameters<typeof compileDataInvariantSmt>[0];
+}
+
+async function parseDataSpec(file: string, ws: WorkspaceStore): Promise<DataPipelineSpec | null> {
+  const raw = await ws.readText(file).catch(() => null);
+  if (!raw) return null;
+  try {
+    const p = JSON.parse(raw) as unknown;
+    return p && typeof p === "object" && !Array.isArray(p) ? (p as DataPipelineSpec) : null;
+  } catch {
+    return null;
+  }
+}
+
+function emitDataFail(io: DataCliIO, json: boolean, msg: string): number {
+  io.out(
+    json
+      ? JSON.stringify({ schema: "data-pipeline-report-1", passed: false, error: msg })
+      : `data verify [FAIL]: ${msg}`,
+  );
+  return 2;
+}
+
+async function runCustomDataFileCheck(
+  file: string,
   ws: WorkspaceStore,
-  durability: Durability,
+  json: boolean,
   io: DataCliIO,
 ): Promise<number> {
-  const json = args.includes("--json");
-  if (args.includes("--help") || args.includes("-h")) {
-    io.out("Usage: shipwright data <verify|ifc|shadow|backfill|demo> [--json]");
-    return 0;
-  }
+  const spec = await parseDataSpec(file, ws);
+  if (!spec) return emitDataFail(io, json, `invalid or unreadable ${file}`);
+  const schema = checkSchemaEvolution(spec.baselineSchema ?? [], spec.nextSchema ?? []);
+  const ifc = auditColumnIfcFlow(spec.lineage ?? []);
+  const [z3Ifc, z3Inv] = await Promise.all([
+    runZ3(ws, ifc.smt2),
+    spec.metrics
+      ? runZ3(ws, compileDataInvariantSmt(spec.metrics))
+      : Promise.resolve({ proved: true, verdict: "PROVED_UNSAT" as const, detail: "no metrics" }),
+  ]);
+  const passed = schema.compatible && ifc.passed && z3Ifc.proved && z3Inv.proved;
+  if (passed) await bumpV16DataTelemetry(ws);
+  const report = {
+    schema: "data-pipeline-report-1",
+    mode: "file",
+    file,
+    passed,
+    schemaCompatible: schema.compatible,
+    schemaViolations: schema.violations,
+    piiIfcProved: z3Ifc.proved,
+    ifcViolations: ifc.violations,
+    invariantsProved: z3Inv.proved,
+  };
+  io.out(
+    json
+      ? JSON.stringify(report, null, 2)
+      : `data verify [${passed ? "PASS" : "FAIL"}]: file=${file} schema=${schema.compatible} piiIfc=${z3Ifc.verdict} invariants=${z3Inv.verdict}`,
+  );
+  return passed ? 0 : 2;
+}
+
+async function runDataDemo(
+  ws: WorkspaceStore,
+  durability: Durability,
+  json: boolean,
+  io: DataCliIO,
+): Promise<number> {
   const { schema, z3SafeIfc, z3LeakIfc, z3Invariants, backfill } = await runDemoDataChecks(
     ws,
     durability,
@@ -156,4 +220,22 @@ export async function runDataCommand(
       : `data [${passed ? "PASS" : "FAIL"}]: schema=${schema.compatible} piiIfc=${z3SafeIfc.verdict} leakCaught=${report.piiLeakCaught} invariants=${z3Invariants.verdict} fenced=${backfill.staleFenceRejected}`,
   );
   return passed ? 0 : 2;
+}
+
+export async function runDataCommand(
+  args: readonly string[],
+  ws: WorkspaceStore,
+  durability: Durability,
+  io: DataCliIO,
+): Promise<number> {
+  const json = args.includes("--json");
+  if (args.includes("--help") || args.includes("-h")) {
+    io.out(
+      "Usage: shipwright data <verify [--file pipeline.json]|ifc|shadow|backfill|demo> [--json]",
+    );
+    return 0;
+  }
+  const file = flagVal(args, "--file");
+  if (file) return runCustomDataFileCheck(file, ws, json, io);
+  return runDataDemo(ws, durability, json, io);
 }

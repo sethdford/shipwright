@@ -251,13 +251,22 @@ function verifyInstalledCli(
   console.log(
     "✓ Installed CLI v6–v16 core E2E green (version, Z3 6/6, RefineAct, BFT veto, MCP, A2A)",
   );
-  for (const pack of ["ops", "data", "iac", "supply-chain", "migrate", "comply"] as const) {
+  const hasCargo = runCmd("cargo", ["--version"], { cwd, env }).exitCode === 0;
+  const packs = hasCargo
+    ? (["ops", "data", "iac", "supply-chain", "migrate", "comply"] as const)
+    : (["ops", "data", "iac", "migrate", "comply"] as const);
+  for (const pack of packs) {
     const res = runCmd(bin, [pack, "demo", "--json"], { cwd, env });
-    assert(res.exitCode === 0, `packaged '${pack} demo --json' failed: ${res.stderr}`);
+    assert(
+      res.exitCode === 0,
+      `packaged '${pack} demo --json' failed (exit=${res.exitCode}): ${(res.stderr || res.stdout).trim().slice(0, 400)}`,
+    );
     const parsed = JSON.parse(res.stdout) as { passed?: boolean };
     assert(parsed.passed === true, `packaged '${pack} demo --json' passed!=true: ${res.stdout}`);
   }
-  console.log("✓ Installed CLI v16.0 all 6 Enterprise Packs E2E green from external /tmp cwd");
+  console.log(
+    `✓ Installed CLI v16.1 Enterprise Packs (${packs.length}/6) E2E green from external /tmp cwd`,
+  );
   verifyInstalledV15MachineTcb(bin, cwd, env);
 }
 

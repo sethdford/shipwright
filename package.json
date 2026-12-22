@@ -1,6 +1,6 @@
 {
   "name": "shipwright-cli",
-  "version": "16.0.0",
+  "version": "16.1.0",
   "description": "Universal Formally Verified Autonomous Control Plane — 100% Zero-Bash TypeScript + Closed-Loop Lean 4 ↔ Rust CIC Bridge, Intel CET/ELF64, Hermetic seccomp-bpf, WOTS-SHA256-w16 Receipts & 6 Enterprise Domain Packs (Ops, Data, IaC/FinOps, Supply-Chain, DB Migrations, Compliance).",
   "bin": {
     "shipwright": "scripts/sw",

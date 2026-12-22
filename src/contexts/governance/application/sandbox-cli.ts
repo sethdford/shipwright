@@ -47,6 +47,13 @@ async function isExec(ws: WorkspaceStore, p: string): Promise<boolean> {
   return r.exitCode === 0;
 }
 
+async function isLinuxHost(ws: WorkspaceStore): Promise<boolean> {
+  const r = await ws
+    .run(["uname", "-s"], { timeoutMs: 5_000 })
+    .catch(() => ({ exitCode: 1, stdout: "", stderr: "", timedOut: false }));
+  return r.exitCode === 0 && r.stdout.trim() === "Linux";
+}
+
 async function resolveSandboxBinary(
   ws: WorkspaceStore,
 ): Promise<
@@ -62,10 +69,20 @@ async function resolveSandboxBinary(
   const cached = `${targetDir}/release/sandbox-rs`;
   if (ws.home && (await isExec(ws, cached))) return { ok: true, binaryPath: cached };
   const manifest = `${root}/native/sandbox-rs/Cargo.toml`;
+  const baseArgs = [
+    "cargo",
+    "build",
+    "--release",
+    "--manifest-path",
+    manifest,
+    "--target-dir",
+    targetDir,
+  ];
+  const argv = (await isLinuxHost(ws))
+    ? ["env", "RUSTFLAGS=-C relocation-model=pic -C link-arg=-Wl,-z,relro,-z,now", ...baseArgs]
+    : baseArgs;
   const build = await ws
-    .run(["cargo", "build", "--release", "--manifest-path", manifest, "--target-dir", targetDir], {
-      timeoutMs: 90_000,
-    })
+    .run(argv, { timeoutMs: 90_000 })
     .catch(() => ({ exitCode: 127, stdout: "", stderr: "cargo unavailable", timedOut: false }));
   if (build.exitCode !== 0) {
     return { ok: false, binaryPath: cached, stderr: build.stderr.trim() || "cargo build failed" };

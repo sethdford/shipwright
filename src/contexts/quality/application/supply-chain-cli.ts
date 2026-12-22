@@ -140,6 +140,7 @@ async function evaluateSupplyChainRelease(ws: WorkspaceStore) {
   const passed = sbomAudit.safe && verified.verified && tamperRejected;
   return {
     passed,
+    signed,
     report: {
       schema: "supply-chain-report-1",
       passed,
@@ -155,6 +156,43 @@ async function evaluateSupplyChainRelease(ws: WorkspaceStore) {
   };
 }
 
+function flagVal(args: readonly string[], flag: string): string | undefined {
+  const idx = args.indexOf(flag);
+  return idx >= 0 && args[idx + 1] ? args[idx + 1] : undefined;
+}
+
+function emitSupplyVerifyFail(io: SupplyChainCliIO, json: boolean, reason: string): number {
+  io.out(
+    json
+      ? JSON.stringify({ schema: "supply-chain-verify-1", verified: false, reason })
+      : `supply-chain verify [FAIL]: ${reason}`,
+  );
+  return 2;
+}
+
+async function verifySupplyReceiptFile(
+  receiptPath: string,
+  ws: WorkspaceStore,
+  json: boolean,
+  io: SupplyChainCliIO,
+): Promise<number> {
+  const raw = await ws.readText(receiptPath).catch(() => null);
+  if (!raw) return emitSupplyVerifyFail(io, json, `cannot read ${receiptPath}`);
+  try {
+    const parsed = JSON.parse(raw) as Parameters<typeof verifySupplyChainReceipt>[0];
+    const res = verifySupplyChainReceipt(parsed);
+    const out = { schema: "supply-chain-verify-1", receiptPath, ...res };
+    io.out(
+      json
+        ? JSON.stringify(out, null, 2)
+        : `supply-chain verify [${res.verified ? "PASS" : "FAIL"}]: ${res.reason}`,
+    );
+    return res.verified ? 0 : 2;
+  } catch {
+    return emitSupplyVerifyFail(io, json, "Invalid JSON");
+  }
+}
+
 export async function runSupplyChainCommand(
   args: readonly string[],
   ws: WorkspaceStore,
@@ -162,14 +200,24 @@ export async function runSupplyChainCommand(
 ): Promise<number> {
   const json = args.includes("--json");
   if (args.includes("--help") || args.includes("-h")) {
-    io.out("Usage: shipwright supply-chain <verify|attest|demo> [--json]");
+    io.out(
+      "Usage: shipwright supply-chain <verify --receipt file.json | attest [--out file.json] | demo> [--json]",
+    );
     return 0;
   }
-  const { passed, report } = await evaluateSupplyChainRelease(ws);
+  const receiptFile = flagVal(args, "--receipt");
+  if (receiptFile) return verifySupplyReceiptFile(receiptFile, ws, json, io);
+  const { passed, signed, report } = await evaluateSupplyChainRelease(ws);
+  const outPath =
+    flagVal(args, "--out") ??
+    (ws.home ? `${ws.home}/.shipwright/v16-supply-chain-receipt.json` : undefined);
+  if (passed && outPath)
+    await ws.writeText(outPath, `${JSON.stringify(signed, null, 2)}\n`).catch(() => {});
   if (passed) await bumpV16SupplyChainTelemetry(ws);
+  const payload = { ...report, ...(outPath ? { receiptPath: outPath } : {}) };
   io.out(
     json
-      ? JSON.stringify(report, null, 2)
+      ? JSON.stringify(payload, null, 2)
       : `supply-chain [${passed ? "PASS" : "FAIL"}]: pkgs=${report.packageCount} elf=${report.elfHardened} hermetic=${report.hermeticSandboxProved} wots=${report.wotsReceiptVerified} tamperRejected=${report.tamperRejected}`,
   );
   return passed ? 0 : 2;
