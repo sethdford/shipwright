@@ -1467,14 +1467,16 @@ Shipwright verifies critical code, merge gates, and security fixes mathematicall
 
 The rules that decide whether something may happen live in one small file, `src/shared/kernel/verified-core.ts`, and production calls them from there. Lean 4 and Z3 get their definitions by translating that file, so a bug in a rule breaks its proof.
 
-| Rule | What is proved, for every input and any order of events |
-| --- | --- |
-| **Job leases** | Once another worker has claimed a job, the previous one can never write to it again, whatever the clocks say. A live lease can't be taken. Finished work stays finished. |
-| **Daily budget** | Runs that cost no more than their estimate never take spend past the cap. A spent budget, or an incomplete ledger, admits nothing. |
-| **Merging without a person** | Needs all 8 gates. One counterexample, a missing proof or a known vulnerability stops it. |
-| **Auto-merge** | Needs passing tests, an approved review, a clean audit, a receipt, no high-risk file, and at most 150 lines in 6 files. |
-| **Agent monitor** | After an edit, "complete" is refused until tests pass. After reading untrusted text, an unfenced external write is refused for good. |
-| **Data flow** | Data that is trusted less than a destination requires never gets there. |
+| Rule | Where it runs | What is proved, for every input |
+| --- | --- | --- |
+| **Job leases** | Every queue write, on SQLite and Postgres | Once another worker has claimed a job, the previous one can never write to it again, whatever the clocks say. A live lease can't be taken. Finished work stays finished. |
+| **Daily budget** | Before work is dispatched | Runs that cost no more than their estimate never take spend past the cap. A spent budget, or an incomplete ledger, admits nothing. |
+| **Proof-carrying change verdict** | `pcc verify`, and the PR stage, which reports it | Needs all 8 gates. One counterexample, a missing proof or a known vulnerability stops it. |
+| **Auto-merge verdict** | `shipwright trust` | Needs passing tests, an approved review, a clean audit, a receipt, no high-risk file, and at most 150 lines in 6 files. |
+| **Agent monitor** | Tool calls to the MCP server | After an edit, "complete" is refused until tests pass. After reading untrusted text, an unfenced external write is refused for good. |
+| **Data flow** | `guard`, and the gate before a PR | Data that is trusted less than a destination requires never gets there. |
+
+The pipeline's own `merge` stage does not use the auto-merge verdict. It merges when the pull request's checks are green and its review comments are handled.
 
 CI also makes 167 small wrong versions of these rules and checks that every one breaks a theorem.
 
