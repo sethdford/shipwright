@@ -4,9 +4,8 @@
  * exactly the commit that gets merged. Otherwise the PR stays open and the run waits for a person.
  */
 import { idempotencyKey } from "../../../shared/kernel/durability";
-import type { AdapterError } from "../../../shared/kernel/ports";
 import { checkReceiptSeal } from "../../../shared/kernel/receipt-seal";
-import { err, ok, type Result } from "../../../shared/kernel/result";
+import { err, ok } from "../../../shared/kernel/result";
 import type { PipelineState } from "../domain/pipeline-types";
 import {
   evaluateTrustTier,
@@ -14,15 +13,17 @@ import {
   type TrustEvaluationInput,
 } from "../domain/proof-attestation";
 import { MAX_DIFF_CHARS, type ProofReceipt } from "../domain/proof-receipt";
+import { alsoSpent } from "../domain/stage-usage";
 import { EMPTY_HISTORY } from "../domain/steward-policy";
 import { STEWARD_MARK } from "../domain/steward-reviews";
+import type { StewardPorts } from "../ports";
 import { measureMutationScore } from "./pipeline-merge-mutation";
-import type { StageContext, StageOutcome } from "./pipeline-stage-intake";
+import type { StageContext, StageResult } from "./pipeline-stage-intake";
 import { tryJsonObject } from "./pipeline-stage-pcc";
-import { inspect, prNumberFromUrl, stewardPorts } from "./pipeline-stage-steward";
+import { inspect, prNumberFromUrl, runStewardStage, stewardPorts } from "./pipeline-stage-steward";
 import { resolvePipelineTestCmd } from "./pipeline-stages";
 
-type Out = Result<StageOutcome, AdapterError>;
+type Out = StageResult;
 
 export interface MergeVerdict {
   readonly allowed: boolean;
@@ -32,18 +33,21 @@ export interface MergeVerdict {
 const fail = (message: string): Out => err({ kind: "failed", message });
 const refuse = (...reasons: string[]): MergeVerdict => ({ allowed: false, reasons });
 
-/** The run's receipt for this commit, and whether a trusted key sealed exactly this content. */
+/** The receipt for this commit and whether a trusted key sealed exactly this content, or why there is none. */
 async function loadReceipt(
   headSha: string,
   ctx: StageContext,
-): Promise<{ readonly receipt: ProofReceipt; readonly signed: boolean } | null> {
+): Promise<{ readonly receipt: ProofReceipt; readonly signed: boolean } | string> {
   const dir = `${ctx.repoRoot}/.claude/pipeline-artifacts`;
   const [raw, sealRaw] = await Promise.all([
     ctx.ports.artifacts.read(`${dir}/proof-receipt.json`),
     ctx.ports.artifacts.read(`${dir}/receipt-seal.json`),
   ]);
   const receipt = tryJsonObject(raw.ok ? raw.value : undefined) as ProofReceipt | undefined;
-  if (!receipt?.verification || receipt.commitSha !== headSha) return null;
+  if (!receipt?.verification) return "there is no proof receipt for the PR's current commit";
+  if (receipt.commitSha !== headSha) {
+    return "the proof receipt is for an earlier commit: the PR changed after it was reviewed, by a fix round or by merging the base branch in";
+  }
   const { digests, ...body } = receipt;
   const content = JSON.stringify({
     ...body,
@@ -86,7 +90,7 @@ export async function judgeMerge(
   const diff = (await ctx.ports.git.diffText?.(ctx.repoRoot, state.baseBranch)) ?? "";
   if (!diff || diff.length >= MAX_DIFF_CHARS) return refuse("the change was not checked in full");
   const loaded = await loadReceipt(headSha, ctx);
-  if (!loaded) return refuse("there is no proof receipt for the PR's current commit");
+  if (typeof loaded === "string") return refuse(loaded);
   const { mutation: _claimed, ...receipt } = loaded.receipt;
   const input: TrustEvaluationInput = { ...scope, receipt, signed: loaded.signed };
   const first = evaluateTrustTier(input);
@@ -134,7 +138,30 @@ async function waitForPerson(
   return ok({ needsApproval: true });
 }
 
+/** True when the base moved and the PR now conflicts with it, which this pipeline can resolve. */
+async function baseMoved(pr: number, ports: StewardPorts, ctx: StageContext): Promise<boolean> {
+  if (!ctx.ports.baseMerge) return false;
+  const pull = await ports.reader.pull(pr);
+  return pull.ok && pull.value.state === "open" && pull.value.conflicts === true;
+}
+
+/**
+ * Another PR can merge between the steward's last look and this merge. When that causes a conflict,
+ * the steward resolves it, once. An approval was for the commit before, so it no longer counts.
+ */
 export async function runMergeStage(state: PipelineState, ctx: StageContext): Promise<Out> {
+  const first = await mergeOnce(state, ctx);
+  const pr = prNumberFromUrl(state.prUrl);
+  const ports = stewardPorts(ctx);
+  if (first.ok || !state.stewardDone || pr === null || !ports) return first;
+  if (!(await baseMoved(pr, ports, ctx))) return first;
+  ctx.emit(`  ${state.baseBranch} moved and PR #${pr} conflicts with it: back to the steward`);
+  const fixed = await runStewardStage(state, ctx);
+  if (!fixed.ok) return fixed;
+  return alsoSpent(await mergeOnce({ ...state, approvedStage: undefined }, ctx), fixed.value);
+}
+
+async function mergeOnce(state: PipelineState, ctx: StageContext): Promise<Out> {
   if (ctx.opts.noGithub) return ok({});
   const ports = stewardPorts(ctx);
   const merge = ctx.ports.githubWriter.mergePullRequestSquash;

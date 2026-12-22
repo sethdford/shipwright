@@ -171,8 +171,8 @@ shipwright writes your answer (any change you make is undone and the answer reje
 ...
 \`\`\`
 
-"run" is optional: the argv that runs ONE test file ({file} is replaced by its path), used only
-when the project's test command cannot be narrowed to one file.
+Always give "run": the argv that runs ONE of your test files ({file} is its path), such as
+["bun","test","{file}"] or ["bash","{file}"]. It is used when the test command can't run one file.
 
 Only if the change has no behavior a test can observe (documentation, comments, CI or editor
 configuration), answer instead with just:

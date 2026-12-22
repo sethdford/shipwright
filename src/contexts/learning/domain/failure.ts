@@ -183,7 +183,7 @@ const RULES: readonly Rule[] = [
     scope: "any",
   },
   {
-    pattern: /\bLOOP BUDGET_EXHAUSTED\b|\bbudget_exhausted\b/i,
+    pattern: /\bbudget_exhausted\b|\bdaily budget exhausted \(/i,
     cls: "budget",
     scope: "any",
   },

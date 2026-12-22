@@ -38,7 +38,24 @@ export interface ResultRecord extends RecordBase {
   readonly repairs: number;
   readonly costUsd: number;
 }
-export type LessonRecord = RepairRecord | FailureRecord | OfferRecord | ResultRecord;
+export interface AttemptEnd {
+  readonly issue: string;
+  readonly stage: string;
+  /** The end of the output that failed the run. */
+  readonly error: string;
+  /** What the last build said it changed to repair it, when there was one. */
+  readonly tried?: string;
+  readonly files?: readonly string[];
+}
+
+/** How a run on an issue ended; no `failure` when it succeeded. */
+export interface AttemptRecord extends RecordBase {
+  readonly kind: "attempt";
+  readonly issue: string;
+  readonly failure?: Omit<AttemptEnd, "issue">;
+}
+export type LessonRecord =
+  RepairRecord | FailureRecord | OfferRecord | ResultRecord | AttemptRecord;
 
 export interface RunLesson {
   readonly signature: string;

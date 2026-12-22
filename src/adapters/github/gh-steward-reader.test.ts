@@ -55,12 +55,12 @@ test("self in Actions: the built-in token's 403 on GET /user means github-action
 });
 
 test("pull maps open, closed and merged", async () => {
-  const pull = (state: string, merged: boolean, fork = false) =>
+  const pull = (state: string, merged: boolean, fork = false, conflicts = false) =>
     new GhStewardReader(
       new FakeProcessRunner([
         get(
           `${R}/pulls/5`,
-          lines({ state, merged, head: SHA, base: "f".repeat(40), ref: "feat/x", fork }),
+          lines({ state, merged, head: SHA, base: "f".repeat(40), ref: "feat/x", fork, conflicts }),
         ),
       ]),
     ).pull(5);
@@ -73,8 +73,10 @@ test("pull maps open, closed and merged", async () => {
       baseSha: "f".repeat(40),
       headRef: "feat/x",
       crossRepository: false,
+      conflicts: false,
     },
   });
+  expect(await pull("open", false, false, true)).toMatchObject({ value: { conflicts: true } });
   expect(await pull("open", false, true)).toMatchObject({ value: { crossRepository: true } });
   expect(await pull("closed", false)).toMatchObject({ value: { state: "closed" } });
   expect(await pull("closed", true)).toMatchObject({ value: { state: "merged" } });

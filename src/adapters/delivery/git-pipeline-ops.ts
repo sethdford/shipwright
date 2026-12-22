@@ -3,6 +3,7 @@ import { join } from "node:path";
 import { MAX_DIFF_CHARS, type PipelineGitPort } from "../../contexts/delivery";
 import type { AdapterError, ProcessResult, ProcessRunner } from "../../shared/kernel/ports";
 import { err, ok, type Result } from "../../shared/kernel/result";
+import { isCommit, newestBase } from "../git/base-branch";
 import { testEnv } from "../process/bash-command-runner";
 import { runOrFail } from "../process/run-or-fail";
 
@@ -76,13 +77,12 @@ export class GitPipelineOps implements PipelineGitPort {
     return r.exitCode === 0 ? ok(undefined) : err({ kind: "failed", message: r.stderr.trim() });
   }
 
-  /** The local base branch, else its copy on `origin` (a checkout of one branch), else null. */
-  async resolveBase(cwd: string, baseBranch: string): Promise<string | null> {
-    for (const ref of [baseBranch, `origin/${baseBranch}`]) {
-      const spec = ["rev-parse", "--verify", "--quiet", "--end-of-options", `${ref}^{commit}`];
-      if ((await this.git(cwd, spec)).exitCode === 0) return ref;
-    }
-    return null;
+  async branchExists(cwd: string, branch: string): Promise<boolean> {
+    return isCommit((args) => this.git(cwd, args), `refs/heads/${branch}`);
+  }
+
+  resolveBase(cwd: string, baseBranch: string): Promise<string | null> {
+    return newestBase((args) => this.git(cwd, args), baseBranch);
   }
 
   private async range(cwd: string, baseBranch: string): Promise<string> {

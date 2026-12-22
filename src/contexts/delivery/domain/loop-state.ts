@@ -1,6 +1,8 @@
 import { byCodeUnit } from "../../../shared/kernel/order";
+import { parseFailedTests } from "./failed-tests";
 import type { LoopOptions } from "./loop-args";
 import type { LoopRunState } from "./loop-convergence";
+import { quoteField, readField } from "./state-field";
 
 /** A literal value: long, with a digit and a letter, and nothing after it that makes it code. */
 function assignsLiteralKey(afterName: string): boolean {
@@ -75,18 +77,12 @@ export interface TestGateDiffVerdict {
   readonly verdict: "pass" | "preexisting" | "new-failures" | "fail-closed";
 }
 
-function parseFailedSuites(output: string): Set<string> {
-  const suites = new Set<string>();
-  for (const line of output.split("\n")) {
-    const m = /^\s*✗\s+([A-Za-z0-9._/-]+)/.exec(line);
-    if (m?.[1]) suites.add(m[1]);
-  }
-  return suites;
-}
-
-/** Whether a failing suite is a locked acceptance test, by path or by file name. */
-function isLockedSuite(suite: string, lockedTests: readonly string[]): boolean {
+/** Whether a failing test is in a locked acceptance test, by path or by file name. */
+function isLockedSuite(test: string, lockedTests: readonly string[]): boolean {
+  const suite = /^(\S+?)(?:::| > )/.exec(test)?.[1] ?? test;
   return lockedTests.some((path) => {
+    // Go names the package and the test, never the file.
+    if (path.endsWith("_test.go")) return true;
     const base = path.slice(path.lastIndexOf("/") + 1);
     return suite === path || suite === base || suite === base.split(".", 1)[0];
   });
@@ -109,9 +105,9 @@ export function evaluateTestGateDiff(
   if (!hasBaseCommit || baseOutput === null) {
     return { passed: false, preexisting: false, newFailures: [], verdict: "fail-closed" };
   }
-  const current = parseFailedSuites(currentOutput);
-  const base = parseFailedSuites(baseOutput);
-  if (current.size === 0) {
+  const { names: current, complete } = parseFailedTests(currentOutput);
+  const base = parseFailedTests(baseOutput).names;
+  if (!complete) {
     return { passed: false, preexisting: false, newFailures: [], verdict: "fail-closed" };
   }
   const added = [...current]
@@ -131,7 +127,7 @@ export function renderLoopStateMarkdown(
   return [
     "---",
     `run_id: "${state.runId}"`,
-    `goal: "${state.goal.replaceAll('"', '\\"')}"`,
+    `goal: ${quoteField(state.goal)}`,
     `status: ${state.status}`,
     `iteration: ${state.iteration}`,
     `max_iterations: ${state.maxIterations}`,
@@ -159,10 +155,7 @@ export interface ParsedLoopState {
 }
 
 export function parseLoopStateMarkdown(md: string): ParsedLoopState {
-  const get = (key: string): string | undefined => {
-    const m = new RegExp(`^${key}:\\s*"?([^"\\n]+)"?\\s*$`, "m").exec(md);
-    return m?.[1]?.trim();
-  };
+  const get = (key: string): string | undefined => readField(md, key)?.trim() || undefined;
   const num = (key: string): number | undefined => {
     const v = get(key);
     return v !== undefined && /^\d+$/.test(v) ? Number(v) : undefined;

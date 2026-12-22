@@ -234,7 +234,10 @@ describe("pipeline merge stage follows the proved merge rule", () => {
     await expectWait({ files: null }, "size of the change");
     await expectWait({ lines: null }, "size of the change");
     await expectWait({ head: "d".repeat(40) }, "size of the change");
-    await expectWait({ receipt: { commitSha: "d".repeat(40) } }, "no proof receipt");
+    await expectWait(
+      { receipt: { commitSha: "d".repeat(40) } },
+      "receipt is for an earlier commit",
+    );
     await expectWait({ diff: "x".repeat(MAX_DIFF_CHARS) }, "not checked in full");
     expect((await expectWait({ sealed: false }, "")).runs).toBe(0);
     expect((await expectWait({ tamper: { branch: "other" } }, "")).runs).toBe(0);

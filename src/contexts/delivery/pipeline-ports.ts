@@ -3,6 +3,7 @@ import type { AdapterError, AgentFailureKind, AgentRunner } from "../../shared/k
 import type { ReceiptKeyring } from "../../shared/kernel/receipt-seal";
 import type { Result } from "../../shared/kernel/result";
 import type { PipelineAcceptancePort } from "./acceptance-ports";
+import type { BaseMergePort } from "./base-merge-port";
 import type { PipelineDeployPort } from "./deploy-ports";
 import type { PipelineTemplate } from "./domain/pipeline-types";
 import type { StageFailure, StageUsage } from "./domain/stage-usage";
@@ -89,6 +90,8 @@ export interface PipelineGitPort {
   currentBranch(cwd: string): Promise<Result<string, AdapterError>>;
   headSha(cwd: string): Promise<Result<string, AdapterError>>;
   checkoutNewBranch(cwd: string, branch: string): Promise<Result<void, AdapterError>>;
+  /** True when the branch is left over from an earlier run. */
+  branchExists?(cwd: string, branch: string): Promise<boolean>;
   checkoutBranch(cwd: string, branch: string): Promise<Result<void, AdapterError>>;
   detectTestCmd(cwd: string): Promise<string>;
   diffStat(cwd: string, baseBranch: string): Promise<string>;
@@ -255,6 +258,8 @@ export interface PipelinePorts {
   readonly commands: CommandRunner;
   readonly git: PipelineGitPort;
   readonly handoff: PatchHandoffPort;
+  /** Merges the base into the branch (ADR-0049); without it a conflict is left to a person. */
+  readonly baseMerge?: BaseMergePort;
   readonly acceptance: PipelineAcceptancePort;
   readonly githubReader: PipelineGithubReader;
   readonly githubWriter: DeliveryGithubWriter;

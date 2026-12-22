@@ -11,12 +11,14 @@ The daemon (`shipwright daemon`) runs in the background, polling GitHub for new 
 2. Each issue is scored by **intelligent triage** — with the intelligence layer enabled, Claude semantically analyzes each issue for complexity, risk, and optimal approach; without it, scoring uses 6 heuristic dimensions (priority, age, complexity, dependencies, type, memory)
 3. Issues are processed in triage-score order; **priority lane** issues bypass the queue
 4. The daemon **auto-selects a pipeline template** based on issue labels and triage score (when `auto_template` is enabled)
-5. A git worktree is created and a pipeline is spawned (`shipwright pipeline start --issue <id>`)
+5. The base branch is fetched from `origin`, a git worktree is created from it, and a pipeline is spawned (`shipwright pipeline start --issue <id>`)
 6. On failure, the daemon **auto-retries with escalation** (model/template upgrade)
-7. On success, labels are updated and the issue is commented with results
-8. The **self-optimization loop** periodically tunes parameters based on DORA metrics
-9. During quiet periods, **proactive patrol** scans the codebase for issues
-10. **Degradation detection** alerts when pipeline success rates decline
+7. A pipeline that runs longer than `health.hard_limit_s` (21600 seconds by default; `0` means no limit) is stopped and handled as a failure
+8. On success, labels are updated and the issue is commented with results
+9. When a stage needs your approval, the issue gets a comment with the two commands that go on, and the worktree is kept until then
+10. The **self-optimization loop** periodically tunes parameters based on DORA metrics
+11. During quiet periods, **proactive patrol** scans the codebase for issues
+12. **Degradation detection** alerts when pipeline success rates decline
 
 ## Quick Start
 

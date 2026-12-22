@@ -1,7 +1,9 @@
 import { err, ok } from "../../../shared/kernel/result";
+import { cutDiffNote } from "../domain/cut-diff";
 import { classifyQualityFindings } from "../domain/pipeline-machine";
 import type { PipelineState, StageId } from "../domain/pipeline-types";
 import { auditDiffIntegrity, parseReviewVerdict } from "../domain/proof-receipt";
+import { stageModel } from "../domain/stage-settings";
 import { addUsage, agentFailed, alsoSpent, type StageUsage } from "../domain/stage-usage";
 import { budgetBlock } from "./pipeline-budget-gate";
 import { readWholeDiff } from "./pipeline-empty-build";
@@ -45,9 +47,10 @@ async function runTest(state: PipelineState, ctx: StageContext): Promise<StageRe
 
 async function buildReviewData(state: PipelineState, ctx: StageContext): Promise<string> {
   const artDir = `${ctx.repoRoot}/.claude/pipeline-artifacts`;
-  const [stat, diff, plan, dod] = await Promise.all([
+  const [stat, diff, files, plan, dod] = await Promise.all([
     ctx.ports.git.diffStat(ctx.repoRoot, state.baseBranch),
     ctx.ports.git.diffText ? ctx.ports.git.diffText(ctx.repoRoot, state.baseBranch) : "",
+    ctx.ports.git.changedFiles?.(ctx.repoRoot, state.baseBranch) ?? null,
     ctx.ports.artifacts.read(`${artDir}/plan.md`),
     ctx.ports.artifacts.read(`${artDir}/dod.md`),
   ]);
@@ -58,6 +61,7 @@ async function buildReviewData(state: PipelineState, ctx: StageContext): Promise
     dod.ok ? `Definition of Done:\n${dod.value}` : "",
     `Diff stat:\n${stat}`,
     diff ? `Diff:\n${diff}` : "",
+    cutDiffNote(diff ?? "", files ?? []),
   ]
     .filter(Boolean)
     .join("\n\n");
@@ -116,6 +120,7 @@ const EVALUATOR_PROMPT =
 function makeReviewSpec(
   kind: "security" | "evaluator",
   data: string,
+  state: PipelineState,
   ctx: StageContext,
   role?: {
     readonly model: string;
@@ -130,7 +135,7 @@ function makeReviewSpec(
     data,
     artifactName: isSec ? "security-audit.md" : "review.md",
     failPrefix: isSec ? "Security specialist blocked" : "Independent review requested changes",
-    model: ctx.opts.model || role?.model || "opus",
+    model: stageModel(state, "review", ctx.opts.model, role?.model),
     effort: role?.effort ?? "high",
     allowedTools: role?.allowedTools ?? ["Read", "Glob", "Grep"],
     maxTurns: role?.maxTurns ?? 6,
@@ -144,11 +149,14 @@ async function runReview(state: PipelineState, ctx: StageContext): Promise<Stage
   const data = await buildReviewData(state, ctx);
   let spent: StageUsage = {};
   if (secRole) {
-    const sec = await runReviewerPass(ctx, makeReviewSpec("security", data, ctx, secRole));
+    const sec = await runReviewerPass(ctx, makeReviewSpec("security", data, state, ctx, secRole));
     if (!sec.ok) return sec;
     spent = sec.value;
   }
-  const evalRes = await runReviewerPass(ctx, makeReviewSpec("evaluator", data, ctx, evaluator));
+  const evalRes = await runReviewerPass(
+    ctx,
+    makeReviewSpec("evaluator", data, state, ctx, evaluator),
+  );
   const both = alsoSpent(evalRes, spent);
   return both.ok ? ok({ ...both.value, updates: { reviewApproved: true } }) : both;
 }

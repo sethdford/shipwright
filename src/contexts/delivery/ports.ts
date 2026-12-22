@@ -46,6 +46,8 @@ export interface CommandOutcome {
   readonly timedOut: boolean;
   /** The last lines of output, for the report. */
   readonly tail: string;
+  /** All of the output, for a caller that must see every failure. */
+  readonly output?: string;
 }
 
 /** Runs an operator-configured command (test or setup) in a workspace. Never model or issue text. */
@@ -100,6 +102,8 @@ export interface PullSnapshot {
   readonly headRef: string;
   /** The head branch lives in another repository (a fork): the steward never acts on it. */
   readonly crossRepository: boolean;
+  /** GitHub cannot merge the PR because it conflicts with its base. Absent: no, or not known yet. */
+  readonly conflicts?: boolean;
 }
 
 /** Read-only GitHub access for the steward. */

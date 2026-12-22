@@ -210,7 +210,8 @@ function computeDoraKeys(completed: readonly DaemonEvent[], periodDays: number) 
 
 function computeAutonomyStats(events: readonly DaemonEvent[]) {
   const spawns = events.filter((e) => e.type === "daemon.spawn").length;
-  const reaps = events.filter((e) => e.type === "daemon.reap");
+  // A pipeline that waits for a person has no result yet.
+  const reaps = events.filter((e) => e.type === "daemon.reap" && e.result !== "waiting");
   const reapOk = reaps.filter((e) => e.result === "success").length;
   const autonomyPct = reaps.length > 0 ? round1((reapOk / reaps.length) * 100) : 0;
   return {

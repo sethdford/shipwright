@@ -181,6 +181,7 @@ function readQueueStabilityTelemetry(swDir: string): {
     for (const line of readFileSync(file, "utf8").split("\n")) {
       if (!line.trim()) continue;
       const ev = JSON.parse(line) as { type?: string; result?: string };
+      if (ev.result === "waiting") continue;
       if (ev.type === "pipeline.completed" || ev.type === "daemon.reap") {
         arrivals += 1;
         if (ev.result === "success") verified += 1;

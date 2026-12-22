@@ -33,6 +33,9 @@ when the agent struggles, and reports 24.9% to 27.6% solved at 17% lower cost; p
 6. **Lesson text is untrusted.** It comes from agents and tests, so it is cleaned, and dropped when it holds
    a secret or tries to instruct its reader. Later prompts get it as notes to check, not as rules.
 7. **Learning never stops a run.** When its store fails, the run goes on and says so once.
+8. **A new run on an issue is told how the last one failed**: the stage, the end of its output, and the last
+   change that did not help. Every run gets this, also those without lessons. A success clears it, and a
+   failure of the surroundings, such as a spent budget, does not replace it.
 
 The log is an append-only journal stream for each repository, behind the durability ports (0005).
 

@@ -1,10 +1,12 @@
-import { basename, resolve } from "node:path";
+import { basename, dirname, resolve } from "node:path";
 import { detectSecretLeak, type LessonRunRef, type RunLessonsPort } from "../../contexts/delivery";
 import {
   type LessonMode,
   type LessonRecord,
   type RunLessonPorts,
+  recallLastAttempt,
   recallRunLessons,
+  recordAttempt,
   recordCheckFailure,
   recordRepair,
   recordRunResult,
@@ -24,12 +26,17 @@ export const LESSON_REPO_ENV = "SHIPWRIGHT_LESSON_REPO";
 
 /** `owner/name` of the origin remote (never its credentials), or the folder's name. */
 export async function lessonRepo(runner: ProcessRunner, repoRoot: string): Promise<string> {
-  const argv = ["git", "config", "--get", "remote.origin.url"];
-  const r = await runOrFail(runner, { argv, cwd: repoRoot, timeoutMs: 10_000 });
+  const git = async (...args: string[]) => {
+    const argv = ["git", ...args];
+    return (await runOrFail(runner, { argv, cwd: repoRoot, timeoutMs: 10_000 })).stdout.trim();
+  };
   const m = /^(?:https?:\/\/|ssh:\/\/|git@)\S*?[/:]([\w.-]+\/[\w.-]+?)(?:\.git)?\/?$/.exec(
-    r.stdout.trim(),
+    await git("config", "--get", "remote.origin.url"),
   );
-  return m?.[1]?.toLowerCase() ?? basename(resolve(repoRoot));
+  if (m?.[1]) return m[1].toLowerCase();
+  // The daemon gives each issue its own worktree; they all share the main checkout's lessons.
+  const common = await git("rev-parse", "--path-format=absolute", "--git-common-dir");
+  return basename(common.endsWith("/.git") ? dirname(common) : resolve(repoRoot));
 }
 
 /** Text from agents and tests that is safe to show to later agents, or null. */
@@ -93,6 +100,12 @@ export class DurabilityRunLessons implements RunLessonsPort {
     this.isPartOfRun() && !query.error
       ? Promise.resolve("")
       : this.attempt(ref, "", (run) => recallRunLessons(this.ports, run, query, this.mode));
+
+  lastAttempt: RunLessonsPort["lastAttempt"] = (ref, issue) =>
+    this.attempt(ref, "", (run) => recallLastAttempt(this.ports, run, issue));
+
+  attemptEnded: RunLessonsPort["attemptEnded"] = (ref, issue, failure) =>
+    this.attempt(ref, undefined, (run) => recordAttempt(this.ports, run, issue, failure));
 
   checkFailed: RunLessonsPort["checkFailed"] = (ref, error) =>
     this.attempt(ref, undefined, (run) => recordCheckFailure(this.ports, run, error));

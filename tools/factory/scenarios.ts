@@ -1,7 +1,14 @@
 import { failProc } from "../../src/testing/github-twin/gh-runner-api";
 import { FEATURES, type Feature, goodEngineer, issueFor, roleOf } from "./engineer";
 import type { ModelCall, ModelTurn } from "./model-server";
-import { handedBack, nothingMerged, type Rule, shipped, waitsForPerson } from "./rules";
+import {
+  handedBack,
+  nothingMerged,
+  type Rule,
+  shipped,
+  shippedOrWaiting,
+  waitsForPerson,
+} from "./rules";
 import type { World, WorldOptions } from "./world";
 
 export interface Scenario {
@@ -29,6 +36,11 @@ const allSettled = (w: World): boolean =>
   issuesOf(w).every((i) =>
     i.labels.some((l) => l === "pipeline/complete" || l === "pipeline/failed"),
   );
+
+/** Every issue is done or waits for a person: none is worked on, and none will be started. */
+const noneInProgress = (w: World): boolean =>
+  issuesOf(w).every((i) => !i.labels.some((l) => l === "shipwright" || l === "in-progress")) &&
+  w.idleMs() > 5000;
 
 const tokens = { input: 4000, output: 400 };
 
@@ -147,13 +159,14 @@ export const SCENARIOS: readonly Scenario[] = [
   },
   {
     name: "same-file",
-    shows: "two issues that change the same file at the same time are both merged",
+    shows: "of two changes to one file, the second gets main merged in and then waits for a person",
     world: { respond: goodEngineer },
     issues: named("reaches", "above"),
-    expect: shipped,
-    over: allSettled,
+    expect: shippedOrWaiting,
+    over: noneInProgress,
     deadlineS: 420,
-    openBug: "the second pull request conflicts with main, and every retry builds on the old base",
+    openBug:
+      "a pull request that main outran after its steward stage fails instead of taking main in",
   },
   {
     name: "waits-for-person",
@@ -164,7 +177,6 @@ export const SCENARIOS: readonly Scenario[] = [
     expect: waitsForPerson,
     over: mergeRefused,
     deadlineS: 240,
-    openBug: "the daemon labels the waiting issue pipeline/complete",
   },
 ];
 

@@ -56,6 +56,7 @@ export {
   runWorktreeAction,
   type WorktreeOutput,
 } from "./application/worktree";
+export type * from "./base-merge-port";
 export type { ContextEnginePort } from "./context-ports";
 export * from "./domain/autopilot";
 export * from "./domain/bats-budget";
