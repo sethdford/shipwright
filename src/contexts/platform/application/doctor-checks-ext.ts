@@ -70,36 +70,38 @@ export function checkTrackerAndHeartbeats(port: DoctorPort, rep: DoctorReporter)
   }
 }
 
-export function checkRemoteAndTeam(port: DoctorPort, rep: DoctorReporter): void {
-  const home = port.home();
+function checkMachines(raw: string | null, rep: DoctorReporter): void {
   rep.section("REMOTE MACHINES");
-  const machinesRaw = port.readTextFile(`${home}/.shipwright/machines.json`);
-  if (machinesRaw && isValidJson(machinesRaw)) {
-    const parsed = JSON.parse(machinesRaw) as { machines?: unknown[] };
-    const count = Array.isArray(parsed.machines) ? parsed.machines.length : 0;
-    if (count > 0) rep.pass(`Registered machines: ${count}`);
-    else rep.info("  No machines registered (add with: shipwright remote add)");
-  } else {
+  if (!raw || !isValidJson(raw)) {
     rep.info("  No remote machines (optional — run shipwright remote add)");
+    return;
   }
+  const parsed = JSON.parse(raw) as { machines?: unknown[] };
+  const count = Array.isArray(parsed.machines) ? parsed.machines.length : 0;
+  if (count > 0) rep.pass(`Registered machines: ${count}`);
+  else rep.info("  No machines registered (add with: shipwright remote add)");
+}
 
-  rep.section("TEAM CONNECTIVITY");
-  const pidRaw = port.readTextFile(`${home}/.shipwright/connect.pid`);
-  if (pidRaw) {
-    const pid = Number.parseInt(pidRaw.trim(), 10);
-    if (!Number.isNaN(pid) && port.pidAlive(pid)) {
-      rep.pass(`Connect process: running (PID ${pid})`);
-    } else rep.warn("Connect process: PID file exists but process not running");
-  } else {
+function checkConnect(pidRaw: string | null, port: DoctorPort, rep: DoctorReporter): void {
+  if (!pidRaw) {
     rep.info("  Team connect not configured (optional)");
+    return;
   }
-  const teamRaw = port.readTextFile(`${home}/.shipwright/team-config.json`);
-  if (teamRaw !== null) {
-    if (isValidJson(teamRaw)) rep.pass("Team config: valid JSON");
-    else rep.fail("Team config: invalid JSON");
-  } else {
-    rep.info("  Team config not found (optional — run shipwright init)");
-  }
+  const pid = Number.parseInt(pidRaw.trim(), 10);
+  if (!Number.isNaN(pid) && port.pidAlive(pid)) {
+    rep.pass(`Connect process: running (PID ${pid})`);
+  } else rep.warn("Connect process: PID file exists but process not running");
+}
+
+export function checkRemoteAndTeam(port: DoctorPort, rep: DoctorReporter): void {
+  const state = (name: string) => port.readTextFile(`${port.home()}/.shipwright/${name}`);
+  checkMachines(state("machines.json"), rep);
+  rep.section("TEAM CONNECTIVITY");
+  checkConnect(state("connect.pid"), port, rep);
+  const teamRaw = state("team-config.json");
+  if (teamRaw === null) rep.info("  Team config not found (optional — run shipwright init)");
+  else if (isValidJson(teamRaw)) rep.pass("Team config: valid JSON");
+  else rep.fail("Team config: invalid JSON");
 }
 
 function dashPathFor(repoRoot: string | null, port: DoctorPort) {
@@ -157,44 +159,48 @@ export async function checkDatabase(port: DoctorPort, rep: DoctorReporter): Prom
   rep.pass(`Database size: ${(bytes / 1048576).toFixed(1)} MB`);
 }
 
+async function checkClaudeCli(port: DoctorPort, rep: DoctorReporter): Promise<void> {
+  if (!port.commandExists("claude")) {
+    rep.fail("Claude CLI: not found");
+    return;
+  }
+  const res = await port.runCommand("claude", ["--version"]);
+  if (res.ok) rep.pass("Claude CLI: installed (sign-in is not checked here)");
+  else rep.warn("Claude CLI: installed but does not start");
+}
+
+function checkDaemonIntelligence(port: DoctorPort, rep: DoctorReporter): void {
+  const repoRoot = port.repoRoot();
+  const folders = [port.cwd(), ...(repoRoot ? [repoRoot] : []), port.home()];
+  const cfgPath = folders
+    .map((folder) => `${folder}/.claude/daemon-config.json`)
+    .find((path) => port.fileExists(path));
+  if (!cfgPath) {
+    rep.warn("daemon-config.json not found — intelligence defaults to auto");
+    return;
+  }
+  const { intel, composer } = parseDaemonIntelligence(port.readTextFile(cfgPath) ?? "");
+  const usable = port.commandExists("claude") ? ["true", "auto"] : ["true"];
+  const tell = (name: string, value: string) => {
+    if (usable.includes(value)) rep.pass(`${name}: ${value}`);
+    else rep.warn(`${name}: ${value}`);
+  };
+  tell("intelligence.enabled", intel);
+  tell("composer", composer);
+}
+
 export async function checkIntelligence(port: DoctorPort, rep: DoctorReporter): Promise<void> {
   rep.section("INTELLIGENCE FEATURES");
-  const hasClaude = port.commandExists("claude");
-  if (hasClaude) {
-    const res = await port.runCommand("claude", ["--version"]);
-    if (res.ok) rep.pass("Claude CLI: available and authenticated");
-    else rep.warn("Claude CLI: installed but may need authentication");
-  } else {
-    rep.fail("Claude CLI: not found");
-  }
-
-  const repoRoot = port.repoRoot();
-  const candidates = [
-    `${port.cwd()}/.claude/daemon-config.json`,
-    ...(repoRoot ? [`${repoRoot}/.claude/daemon-config.json`] : []),
-    `${port.home()}/.claude/daemon-config.json`,
-  ];
-  const cfgPath = candidates.find((p) => port.fileExists(p));
-  if (cfgPath) {
-    const { intel, composer } = parseDaemonIntelligence(port.readTextFile(cfgPath) ?? "");
-    if (intel === "true" || (intel === "auto" && hasClaude)) {
-      rep.pass(`intelligence.enabled: ${intel}`);
-    } else rep.warn(`intelligence.enabled: ${intel}`);
-    if (composer === "true" || (composer === "auto" && hasClaude)) {
-      rep.pass(`composer: ${composer}`);
-    } else rep.warn(`composer: ${composer}`);
-  } else {
-    rep.warn("daemon-config.json not found — intelligence defaults to auto");
-  }
-
+  await checkClaudeCli(port, rep);
+  checkDaemonIntelligence(port, rep);
   const modelRaw = port.readTextFile(`${port.home()}/.shipwright/adaptive-models.json`);
-  if (modelRaw !== null) {
-    const samples = parseAdaptiveSamples(modelRaw);
-    if (samples > 0) rep.pass(`Adaptive model: trained (${samples} samples)`);
-    else rep.warn("Adaptive model: exists but no training data");
-  } else {
+  if (modelRaw === null) {
     rep.warn("Adaptive model: not found");
+    return;
   }
+  const samples = parseAdaptiveSamples(modelRaw);
+  if (samples > 0) rep.pass(`Adaptive model: trained (${samples} samples)`);
+  else rep.warn("Adaptive model: exists but no training data");
 }
 
 export function checkPlatformHealth(

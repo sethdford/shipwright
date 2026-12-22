@@ -87,36 +87,38 @@ async function fixMissingConfigs(
   return "fixed";
 }
 
+async function fixOverlay(
+  port: DoctorPort,
+  io: DoctorIO,
+  dryRun: boolean,
+): Promise<"fixed" | "skipped"> {
+  const overlayDest = `${port.home()}/.tmux/shipwright-overlay.conf`;
+  if (port.fileExists(overlayDest)) return "fixed";
+  const repoRoot = port.repoRoot();
+  const src = `${repoRoot}/tmux/shipwright-overlay.conf`;
+  if (!repoRoot || !port.fileExists(src)) return "skipped";
+  if (dryRun) io.out(`▸   [DRY] Would copy tmux overlay to: ${overlayDest}`);
+  else {
+    port.copyFile(src, overlayDest);
+    await emitFix(port, { type: "copy_tmux", path: overlayDest });
+  }
+  return "fixed";
+}
+
 async function fixTmuxConfig(
   port: DoctorPort,
   io: DoctorIO,
   dryRun: boolean,
 ): Promise<"fixed" | "skipped"> {
-  const home = port.home();
-  const overlayDest = `${home}/.tmux/shipwright-overlay.conf`;
-  let result: "fixed" | "skipped" = "fixed";
-  if (!port.fileExists(overlayDest)) {
-    const repoRoot = port.repoRoot();
-    const src = repoRoot ? `${repoRoot}/tmux/shipwright-overlay.conf` : null;
-    if (src && port.fileExists(src)) {
-      if (dryRun) io.out(`▸   [DRY] Would copy tmux overlay to: ${overlayDest}`);
-      else {
-        port.copyFile(src, overlayDest);
-        await emitFix(port, { type: "copy_tmux", path: overlayDest });
-      }
-    } else {
-      result = "skipped";
-    }
-  }
-  const tmuxConf = `${home}/.tmux.conf`;
+  const result = await fixOverlay(port, io, dryRun);
+  const tmuxConf = `${port.home()}/.tmux.conf`;
   const existing = port.readTextFile(tmuxConf);
-  if (existing !== null && !existing.includes("shipwright-overlay")) {
-    if (dryRun) io.out("▸   [DRY] Would update .tmux.conf to source overlay");
-    else {
-      port.copyFile(tmuxConf, `${tmuxConf}.bak`);
-      port.appendText(tmuxConf, "source-file ~/.tmux/shipwright-overlay.conf\n");
-      await emitFix(port, { type: "update_tmux", path: tmuxConf });
-    }
+  if (existing === null || existing.includes("shipwright-overlay")) return result;
+  if (dryRun) io.out("▸   [DRY] Would update .tmux.conf to source overlay");
+  else {
+    port.copyFile(tmuxConf, `${tmuxConf}.bak`);
+    port.appendText(tmuxConf, "source-file ~/.tmux/shipwright-overlay.conf\n");
+    await emitFix(port, { type: "update_tmux", path: tmuxConf });
   }
   return result;
 }

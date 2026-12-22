@@ -1,3 +1,4 @@
+import { readFlags } from "../../../shared/kernel/flags";
 import { trimEndChars } from "../../../shared/kernel/text";
 
 /** Pure domain logic for `shipwright fleet` (multi-repo daemon orchestration & metrics). */
@@ -63,31 +64,22 @@ export function repoBasename(repoPath: string): string {
 }
 
 export function parseFleetArgs(args: readonly string[]): FleetCommand {
-  const sub = args[0] ?? "help";
-  const rest = args.slice(1);
+  const [sub = "help", ...rest] = args;
   if (sub === "discover") return { kind: "discover", passThrough: rest };
-
-  let configPath: string | null = null;
-  let periodDays = 7;
-  let json = false;
-  let helpRequested = false;
-
-  for (let i = 0; i < rest.length; i++) {
-    const a = rest[i] ?? "";
-    if (a === "--config") configPath = rest[++i] ?? "";
-    else if (a.startsWith("--config=")) configPath = a.slice("--config=".length);
-    else if (a === "--period") {
-      const n = Number(rest[++i] ?? "7");
-      periodDays = Number.isFinite(n) && n > 0 ? Math.floor(n) : 7;
-    } else if (a.startsWith("--period=")) {
-      const n = Number(a.slice("--period=".length));
-      periodDays = Number.isFinite(n) && n > 0 ? Math.floor(n) : 7;
-    } else if (a === "--json") json = true;
-    else if (a === "--help" || a === "-h") helpRequested = true;
-  }
-
-  if (helpRequested || sub === "help" || sub === "--help" || sub === "-h") return { kind: "help" };
+  // `--period=7` is the same as `--period 7`.
+  const words = rest.flatMap((word) => {
+    const [, name, value] = /^(--(?:config|period))=(.*)$/.exec(word) ?? [];
+    return name === undefined ? [word] : [name, value ?? ""];
+  });
+  const flags = readFlags(words, ["--config", "--period"]);
+  if (flags.has("--help", "-h")) return { kind: "help" };
+  const configPath = flags.value("--config") ?? null;
+  const period = Number(flags.value("--period"));
   switch (sub) {
+    case "help":
+    case "--help":
+    case "-h":
+      return { kind: "help" };
     case "start":
       return { kind: "start", configPath };
     case "stop":
@@ -95,7 +87,11 @@ export function parseFleetArgs(args: readonly string[]): FleetCommand {
     case "status":
       return { kind: "status", configPath };
     case "metrics":
-      return { kind: "metrics", periodDays, json };
+      return {
+        kind: "metrics",
+        periodDays: Number.isFinite(period) && period > 0 ? Math.floor(period) : 7,
+        json: flags.has("--json"),
+      };
     case "init":
       return { kind: "init" };
     default:

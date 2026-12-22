@@ -221,9 +221,22 @@ function applyWorktree(arg: string, o: MutableStart): Result<void, string> {
 }
 
 /** `--flag=value`, or `--flag` with its value in the next word. */
-function splitFlag(arg: string, next: string | undefined): readonly [string, string | undefined] {
+function applyFlag(
+  arg: string,
+  next: string | undefined,
+  o: MutableStart,
+): Result<"one word" | "two words", string> {
+  if (arg.startsWith(WORKTREE)) {
+    const named = applyWorktree(arg, o);
+    return named.ok ? ok("one word") : named;
+  }
   const eq = arg.indexOf("=");
-  return eq === -1 ? [arg, next] : [arg.slice(0, eq), arg.slice(eq + 1)];
+  const flag = eq === -1 ? arg : arg.slice(0, eq);
+  const val = eq === -1 ? next : arg.slice(eq + 1);
+  if (!val) return err(`Missing value for ${flag}`);
+  const applied = applyValueFlag(flag, val, o);
+  if (!applied.ok) return applied;
+  return ok(eq === -1 ? "two words" : "one word");
 }
 
 function parseFlags(
@@ -235,18 +248,13 @@ function parseFlags(
     const arg = rest[i] ?? "";
     if (arg === "--help" || arg === "-h") return ok("help");
     if (applyBoolFlag(arg, o)) continue;
-    if (!arg.startsWith("-")) {
+    if (arg.startsWith("-")) {
+      const applied = applyFlag(arg, rest[i + 1], o);
+      if (!applied.ok) return applied;
+      if (applied.value === "two words") i++;
+    } else {
       o.positional ||= arg;
-      continue;
     }
-    let r: Result<void, string>;
-    if (arg.startsWith(WORKTREE)) r = applyWorktree(arg, o);
-    else {
-      const [flag, val] = splitFlag(arg, rest[i + 1]);
-      if (!arg.includes("=")) i++;
-      r = val ? applyValueFlag(flag, val, o) : err(`Missing value for ${flag}`);
-    }
-    if (!r.ok) return r;
   }
   return ok(o);
 }

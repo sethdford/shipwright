@@ -1,4 +1,5 @@
 /** Pure F1 domain logic for `shipwright reaper` (automatic tmux pane cleanup). */
+import { lookUp } from "../../../shared/kernel/flags";
 
 export interface ReaperOptions {
   readonly watch: boolean;
@@ -49,37 +50,52 @@ function parsePositiveInt(raw: string | undefined, flag: string): number | strin
   return n;
 }
 
-export function parseReaperArgs(argv: readonly string[]): ReaperParseResult {
-  let watch = false;
-  let dryRun = false;
-  let verbose = false;
-  let interval = DEFAULT_REAPER_INTERVAL;
-  let gracePeriod = DEFAULT_REAPER_GRACE;
-  let logFile = "";
+type Draft = { -readonly [K in keyof ReaperOptions]: ReaperOptions[K] };
 
-  for (let i = 0; i < argv.length; i++) {
-    const arg = argv[i];
-    if (arg === "--help" || arg === "-h") return { kind: "help" };
-    if (arg === "--watch" || arg === "-w") watch = true;
-    else if (arg === "--dry-run" || arg === "-n") dryRun = true;
-    else if (arg === "--verbose" || arg === "-v") verbose = true;
-    else if (arg === "--interval") {
-      const parsed = parsePositiveInt(argv[++i], "--interval");
-      if (typeof parsed === "string") return { kind: "error", message: parsed };
-      interval = parsed;
-    } else if (arg === "--grace-period") {
-      const parsed = parsePositiveInt(argv[++i], "--grace-period");
-      if (typeof parsed === "string") return { kind: "error", message: parsed };
-      gracePeriod = parsed;
-    } else if (arg === "--log-file") {
-      const next = argv[++i];
-      if (!next) return { kind: "error", message: "--log-file requires a path" };
-      logFile = next;
-    } else if (arg !== undefined) {
-      return { kind: "error", message: `Unknown option: ${arg}` };
-    }
+const REAPER_SWITCHES: Readonly<Record<string, "watch" | "dryRun" | "verbose">> = {
+  "--watch": "watch",
+  "-w": "watch",
+  "--dry-run": "dryRun",
+  "-n": "dryRun",
+  "--verbose": "verbose",
+  "-v": "verbose",
+};
+
+/** Sets an option from the next word. Answers with what is wrong, or null. */
+function applyReaperOption(arg: string, value: string | undefined, o: Draft): string | null {
+  if (arg === "--log-file") {
+    if (!value) return "--log-file requires a path";
+    o.logFile = value;
+    return null;
   }
-  return { kind: "run", options: { watch, dryRun, verbose, interval, gracePeriod, logFile } };
+  if (arg !== "--interval" && arg !== "--grace-period") return `Unknown option: ${arg}`;
+  const parsed = parsePositiveInt(value, arg);
+  if (typeof parsed === "string") return parsed;
+  o[arg === "--interval" ? "interval" : "gracePeriod"] = parsed;
+  return null;
+}
+
+export function parseReaperArgs(argv: readonly string[]): ReaperParseResult {
+  const options: Draft = {
+    watch: false,
+    dryRun: false,
+    verbose: false,
+    interval: DEFAULT_REAPER_INTERVAL,
+    gracePeriod: DEFAULT_REAPER_GRACE,
+    logFile: "",
+  };
+  for (let i = 0; i < argv.length; i++) {
+    const arg = argv[i] ?? "";
+    if (arg === "--help" || arg === "-h") return { kind: "help" };
+    const toggle = lookUp(REAPER_SWITCHES, arg);
+    if (toggle) {
+      options[toggle] = true;
+      continue;
+    }
+    const message = applyReaperOption(arg, argv[++i], options);
+    if (message) return { kind: "error", message };
+  }
+  return { kind: "run", options };
 }
 
 export function isClaudeWindow(windowName: string): boolean {
