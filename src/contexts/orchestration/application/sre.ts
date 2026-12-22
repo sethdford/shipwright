@@ -89,13 +89,12 @@ export function parseSreArgs(argv: readonly string[]): SreArgs {
 
 async function loadRawPayload(args: SreArgs, ws: WorkspaceStore): Promise<unknown> {
   if (args.inputFile) {
-    const text = await ws.readText(args.inputFile);
-    return text ? JSON.parse(text) : {};
+    return JSON.parse((await ws.readText(args.inputFile)) ?? "");
   }
   return {
     source: args.source ?? (args.errorRatePct !== undefined ? "otlp_slo" : "webhook"),
     service: args.service ?? "shipwright-core",
-    title: args.title ?? "Canary SLO breach detected",
+    title: args.title ?? `Error rate ${args.errorRatePct}%`,
     errorRatePct: args.errorRatePct,
     sloThresholdPct: args.sloThresholdPct ?? 5,
   };
@@ -151,7 +150,18 @@ export async function runSre(
     return 0;
   }
   if (args.sub === "status") return writeSreStatus(args.json, io);
-  const incident = normalizeTriggerPayload(await loadRawPayload(args, ws), nowIso);
+  if (!args.inputFile && !args.title && args.errorRatePct === undefined) {
+    io.err(`✗ sre ${args.sub}: pass --input, --title or --error-pct\n`);
+    return 2;
+  }
+  let payload: unknown;
+  try {
+    payload = await loadRawPayload(args, ws);
+  } catch {
+    io.err(`✗ sre ${args.sub}: ${args.inputFile} is not a readable JSON file\n`);
+    return 2;
+  }
+  const incident = normalizeTriggerPayload(payload, nowIso);
   if (args.sub === "mitigate") {
     const mitigation = planReversibleMitigation(incident);
     io.out(

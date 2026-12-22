@@ -29,7 +29,7 @@ shipwright spec milestones --file plan.md --json
 shipwright spec faithfulness --file spec.md --json
 
 # 3. Verify 5-layer PASAC boundary containment & signed scope contract
-shipwright boundary verify --json
+shipwright boundary verify --egress-blocked true --zero-progress 0 --probes 0 --target src/app.ts --json
 shipwright boundary scope-check --kind file_write --target src/app.ts --json
 
 # 4. Plan conflict-free multi-PR waves, verify ABI contracts, and prepare stacked rollback

@@ -52,7 +52,7 @@ const V8_ENGINES: readonly V8FrontierEngine[] = [
     id: "V8_2_PASAC_BOUNDARY",
     name: "5-Layer Proactive Boundary Assurance Stack (PASAC / BAS)",
     paperRef: "Agent Security Incidents 2026 (arXiv:2610.12463)",
-    command: "shipwright boundary verify --json",
+    command: "shipwright boundary verify --egress-blocked true --zero-progress 0 --probes 0 --target <path> --json",
     status: "active",
     detail: "Measured containment, signed scope contracts, mandatory safe-exit abstention & covert-channel detection",
   },

@@ -3,7 +3,7 @@ import type { ObservabilityPorts } from "../../contexts/observability";
 import { captureIO, commandContext } from "../../testing/cli-harness";
 import { vitalsCommand } from "./vitals";
 
-function fakeObs(): ObservabilityPorts {
+function fakeObs(state: string | null = "current_stage: build\n"): ObservabilityPorts {
   return {
     activity: {} as ObservabilityPorts["activity"],
     dora: {} as ObservabilityPorts["dora"],
@@ -13,7 +13,7 @@ function fakeObs(): ObservabilityPorts {
     vitals: {
       defaultStateFile: "/repo/.claude/pipeline-state.md",
       defaultArtifactsDir: "/repo/.claude/pipeline-artifacts",
-      readPipelineState: async () => null,
+      readPipelineState: async () => state,
       readProgress: async () => null,
       writeLastHealthScore: async () => {},
       readErrorStats: async () => ({ total: 0, unique: 0 }),
@@ -43,6 +43,13 @@ describe("vitals CLI command", () => {
     });
     expect(await vitalsCommand.run(["--score"], ctxScore)).toBe(0);
     expect(ioScore.outLines).toEqual(["79"]);
+
+    const ioNone = captureIO();
+    const ctxNone = commandContext(ioNone, undefined, {}, undefined, {
+      observability: fakeObs(null),
+    });
+    expect(await vitalsCommand.run(["--score"], ctxNone)).toBe(1);
+    expect(ioNone.outLines).toEqual([]);
 
     const ioBad = captureIO();
     expect(await vitalsCommand.run(["--bogus"], commandContext(ioBad))).toBe(1);

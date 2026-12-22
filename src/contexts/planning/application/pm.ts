@@ -23,7 +23,7 @@ const HELP_TEXT = [
   "  analyze <issue>             Analyze issue complexity, scope & risk",
   "  team <issue>                Recommend agent team composition",
   "  orchestrate <issue>         Generate ordered pipeline stages",
-  "  recommend <issue>           Combined team + stages recommendation",
+  "  recommend <issue> [--json]  Combined team + stages recommendation (always JSON)",
   "  history [--json|--pattern]  Show PM decision history",
   "  learn <issue> <outcome>     Record outcome (success|failure|partial)",
   "  help                        Show this help message",
@@ -66,12 +66,32 @@ async function handleLearn(args: readonly string[], ws: WorkspaceStore, io: PmIO
   return 0;
 }
 
-function handlePlanSub(sub: string, issue: string, io: PmIO): number {
+/** The issue's title and body from GitHub, or null when they can't be read. */
+async function readIssueText(ws: WorkspaceStore, issue: string): Promise<string | null> {
+  if (!/^#?\d+$/.test(issue)) return issue;
+  const number = issue.replace("#", "");
+  const res = await ws.run(["gh", "issue", "view", number, "--json", "title,body"]);
+  if (res.exitCode !== 0) return null;
+  const { title = "", body = "" } = JSON.parse(res.stdout) as { title?: string; body?: string };
+  return `${title}\n${body}`.trim();
+}
+
+async function handlePlanSub(
+  sub: string,
+  issue: string,
+  ws: WorkspaceStore,
+  io: PmIO,
+): Promise<number> {
   if (!issue) {
     io.err(`Usage: shipwright pm ${sub} <issue>`);
     return 1;
   }
-  const analysis = buildPmAnalysis(issue);
+  const text = await readIssueText(ws, issue);
+  if (!text) {
+    io.err(`Cannot read issue ${issue} from GitHub. Pass its text instead of its number.`);
+    return 1;
+  }
+  const analysis = buildPmAnalysis(issue, text);
   if (sub === "analyze") {
     io.out(JSON.stringify(analysis, null, 2));
     return 0;
@@ -106,7 +126,15 @@ export async function runPm(
   }
   if (sub === "analyze" || sub === "team" || sub === "orchestrate" || sub === "recommend") {
     await loadHistory(ws);
-    return handlePlanSub(sub, args[1] ?? "", io);
+    return handlePlanSub(
+      sub,
+      args
+        .slice(1)
+        .filter((a) => a !== "--json")
+        .join(" "),
+      ws,
+      io,
+    );
   }
   if (sub === "history") {
     const hist = await loadHistory(ws);

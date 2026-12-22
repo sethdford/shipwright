@@ -10,6 +10,12 @@ export const sreCommand: Command = {
   usage:
     "shipwright sre <triage|mitigate|heal|status|causal> [--input PATH] [--service NAME] [--demo] [--json]",
   subcommands: ["triage", "mitigate", "heal", "status", "causal", "help"],
+  needs: {
+    triage: ["--input|--title|--error-pct"],
+    mitigate: ["--input|--title|--error-pct"],
+    heal: ["--input|--title|--error-pct"],
+    causal: ["--demo"],
+  },
   run(args, ctx) {
     if (args[0] === "causal") return Promise.resolve(runCausalCli(args.slice(1), ctx.io));
     return runSre(args, ctx.workspace(), ctx.io, new Date().toISOString());

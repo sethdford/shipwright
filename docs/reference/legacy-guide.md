@@ -842,7 +842,6 @@ Auto-sync documentation from source code using HTML comment markers (`AUTO:secti
 ```bash
 shipwright docs check      # Report which sections are stale (exit 1 if any)
 shipwright docs sync       # Regenerate all stale AUTO sections
-shipwright docs wiki       # Generate/update GitHub wiki pages
 shipwright docs report     # Show documentation freshness report
 ```
 

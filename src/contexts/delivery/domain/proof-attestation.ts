@@ -267,6 +267,8 @@ export function renderTrustHelp(): string {
     "USAGE",
     "  shipwright trust evaluate|gate [--base main] [--receipt <path>] [--json]",
     "  shipwright trust sign <receipt.json> [--out <attestation.json>] [--key-id <id>] [--sigstore]",
+    "    With --sigstore: [--oidc-issuer URL] [--oidc-subject ID] [--fulcio-url URL] [--rekor-url URL]",
+    "    The receipt can also be given as --receipt <path>, and below the attestation as --envelope <path>.",
     "  shipwright trust verify <attestation.json> [--expected-issuer URL] [--expected-subject RE] [--json]",
     "",
     "TIERS",

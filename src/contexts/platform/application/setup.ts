@@ -15,8 +15,8 @@ const HELP_TEXT = [
   "Phases:",
   "  Phase 1: Prerequisites check (tmux, bash, git, jq, gh, claude, bun)",
   "  Phase 2: Repo analysis (language, test framework, CI detection)",
-  "  Phase 3: Configuration generation (.claude/daemon-config.json, workflows)",
-  "  Phase 4: Validation (shipwright doctor health checks)",
+  "  Phase 3: Workspace (~/.shipwright)",
+  "  Phase 4: Result (run shipwright doctor for a full check)",
   "",
   "Options:",
   "  --skip-daemon-prompt   Skip interactive daemon start prompt",
@@ -40,6 +40,15 @@ async function detectLanguages(ws: WorkspaceStore, root: string): Promise<string
   return found.length > 0 ? found : ["Generic"];
 }
 
+async function findMissingTools(ws: WorkspaceStore): Promise<string[]> {
+  const missing: string[] = [];
+  for (const tool of REQUIRED_TOOLS) {
+    const r = await ws.run(["which", tool], { timeoutMs: 2_000 });
+    if (r.exitCode !== 0) missing.push(tool);
+  }
+  return missing;
+}
+
 export async function runSetup(
   args: readonly string[],
   ws: WorkspaceStore,
@@ -52,11 +61,7 @@ export async function runSetup(
   const skipDaemonPrompt = args.includes("--skip-daemon-prompt");
   const os = await detectOs(ws);
   io.out(`PHASE 1: PREREQUISITES (${os})`);
-  const missing: string[] = [];
-  for (const tool of REQUIRED_TOOLS) {
-    const r = await ws.run(["which", tool], { timeoutMs: 2_000 });
-    if (r.exitCode !== 0) missing.push(tool);
-  }
+  const missing = await findMissingTools(ws);
   io.out(
     missing.length === 0
       ? "  ✓ All required tools available"
@@ -69,11 +74,15 @@ export async function runSetup(
   const langs = await detectLanguages(ws, root);
   io.out(`  Repo: ${root} (${langs.join(", ")})`);
 
-  io.out("PHASE 3: CONFIGURATION GENERATION");
+  io.out("PHASE 3: WORKSPACE");
   await ws.run(["mkdir", "-p", `${ws.home}/.shipwright`], { timeoutMs: 2_000 });
   io.out(`  ✓ Workspace ready (${skipDaemonPrompt ? "daemon prompt skipped" : "ready"})`);
 
-  io.out("PHASE 4: VALIDATION");
+  io.out("PHASE 4: RESULT");
+  if (missing.length > 0) {
+    io.err(`  ✗ Setup is not complete: install ${missing.join(", ")} and run it again.`);
+    return 1;
+  }
   io.out("  ✓ Setup complete — run `shipwright doctor` to verify environment.");
   return 0;
 }

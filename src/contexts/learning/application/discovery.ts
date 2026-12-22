@@ -26,7 +26,7 @@ const HELP_TEXT = [
   "  query <pattern>                                Query matching discoveries",
   "  inject <pattern>                               Emit prompt-ready discovery context",
   "  status                                         Show discovery store status",
-  "  clean                                          Prune expired discoveries",
+  "  clean [hours]                                  Delete discoveries older than this (default 24)",
   "  prioritize <category> [severity]               Compute priority tier (P0-P3)",
   "  score <evidence> <freshness> <corroboration>   Compute confidence score (0-100)",
   "  acknowledge <id> [helpful]                     Record discovery consumption",
@@ -155,19 +155,16 @@ async function handleAckAndStats(
 
 function handlePureSub(sub: string, args: readonly string[], io: DiscoveryIO): number | null {
   if (sub === "prioritize") {
-    io.out(prioritizeDiscovery(args[1] ?? "info", args[2] ?? "medium"));
+    io.out(prioritizeDiscovery(args[1] ?? "", args[2] ?? "medium"));
     return 0;
   }
   if (sub === "score") {
-    io.out(
-      String(
-        computeDiscoveryConfidence(
-          Number(args[1] ?? 1),
-          Number(args[2] ?? 50),
-          Number(args[3] ?? 50),
-        ),
-      ),
-    );
+    const [evidence = NaN, freshness = NaN, corroboration = NaN] = args.slice(1).map(Number);
+    if (![evidence, freshness, corroboration].every(Number.isFinite)) {
+      io.err("Usage: shipwright discovery score <evidence> <freshness> <corroboration>");
+      return 1;
+    }
+    io.out(String(computeDiscoveryConfidence(evidence, freshness, corroboration)));
     return 0;
   }
   if (sub === "overlap") {
@@ -199,8 +196,20 @@ export async function runDiscovery(
     return 0;
   }
   if (sub === "clean") {
+    const hours = Number(args[1] ?? 24);
+    if (!Number.isFinite(hours) || hours <= 0) {
+      io.err("Usage: shipwright discovery clean [hours]");
+      return 1;
+    }
     const entries = await readDiscoveries(ws);
-    io.out(`Cleaned 0 expired discoveries (${entries.length} active).`);
+    const oldest = Math.floor(Date.now() / 1000) - hours * 3600;
+    const active = entries.filter((d) => d.ts_epoch >= oldest);
+    if (active.length < entries.length) {
+      await ws.writeText(discFile(ws), active.map((d) => `${JSON.stringify(d)}\n`).join(""));
+    }
+    io.out(
+      `Cleaned ${entries.length - active.length} expired discoveries (${active.length} active).`,
+    );
     return 0;
   }
   io.err(`Unknown command: ${sub}`);

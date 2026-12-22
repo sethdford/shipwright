@@ -108,7 +108,7 @@ Sweep workflow (`.github/workflows/shipwright-sweep.yml`) uses hardcoded values:
 ## How to Use This Plan
 
 1. **Run platform-refactor:** `shipwright hygiene platform-refactor` to refresh `.claude/platform-hygiene.json`.
-2. **Run strategic:** `shipwright strategic run` to get AI-suggested issues (including platform refactor).
+2. **Run strategic:** `shipwright strategic prompt`, give the text to Claude, then check the answer with `shipwright strategic parse`.
 3. **Execute phases in order:** Phase 1 → 2 → 3 → 4 → 5; mark tasks done in this doc or in issues.
 4. **Policy first:** Any new tunable goes in config/policy.json; scripts use policy_get or jq.
 

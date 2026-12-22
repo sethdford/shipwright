@@ -1894,40 +1894,22 @@ Returns structured analysis:
 }
 ```
 
-### Pipeline Composition
-
-Generates initial pipeline configuration from issue analysis:
-
-```bash
-shipwright intelligence compose <analysis_json> [repo_context] [budget_usd]
-```
-
 ### Cost Prediction
 
 Estimates cost and iterations before pipeline runs:
 
 ```bash
-shipwright intelligence predict <analysis_json> [historical_data]
+shipwright intelligence predict-cost "<issue text>"
 ```
 
 Returns:
 
 ```json
 {
-  "estimated_cost_usd": 12.5,
-  "estimated_iterations": 8,
-  "estimated_tokens": 750000,
-  "likely_failure_stage": "test",
-  "confidence": 75
+  "estimated_cost_usd": 2.25,
+  "complexity": 5,
+  "recommended_model": "sonnet"
 }
-```
-
-### Memory Search
-
-Ranks memory entries by relevance to current context:
-
-```bash
-shipwright intelligence search-memory "auth refactor" [memory_dir] [top_n]
 ```
 
 ### Model Recommendation
@@ -1935,7 +1917,7 @@ shipwright intelligence search-memory "auth refactor" [memory_dir] [top_n]
 Recommends the right model (opus/sonnet/haiku) for each stage based on complexity and budget:
 
 ```bash
-shipwright intelligence recommend-model design 8 50
+shipwright intelligence recommend-model "<issue text>"
 ```
 
 ## Pipeline Composer
@@ -2032,14 +2014,6 @@ Switches from Opus to Sonnet when Sonnet achieves 90%+ success rate with suffici
 The legacy bash model routing (`SW_LEGACY_MODEL_ROUTING`) has been retired (#8813); models resolve
 through `config/models.json` aliases and the [adaptive compute router](#adaptive-compute-router) is
 the sole model authority.
-
-### Memory Evolution
-
-Prunes stale failure patterns, strengthens confirmed ones, and promotes cross-repo patterns:
-
-```bash
-shipwright optimize evolve-memory
-```
 
 ### Context Efficiency Closed Loop
 
@@ -2168,13 +2142,8 @@ The system decides if changes represent intentional evolution and updates the mo
 
 ```bash
 shipwright intelligence analyze <issue_json>          # Semantic issue analysis
-shipwright intelligence compose <analysis> [ctx] [$$] # Dynamic pipeline composition
-shipwright intelligence predict <analysis> [history]  # Cost and effort prediction
-shipwright intelligence synthesize <findings_json>    # Unify findings into strategy
-shipwright intelligence search-memory <context> [dir] # Ranked memory search
-shipwright intelligence recommend-model <stage> [cplx]# Model recommendation
-shipwright intelligence cache-stats                   # Show cache statistics
-shipwright intelligence cache-clear                   # Clear intelligence cache
+shipwright intelligence predict-cost <issue text>     # Cost estimate
+shipwright intelligence recommend-model <issue text>  # Model recommendation
 ```
 
 ### Self-Optimize
@@ -2183,7 +2152,6 @@ shipwright intelligence cache-clear                   # Clear intelligence cache
 shipwright optimize analyze-outcome <state-file> # Record pipeline outcome
 shipwright optimize tune                        # Run full optimization
 shipwright optimize report                      # Show 7-day report
-shipwright optimize evolve-memory               # Evolve memory patterns
 ```
 
 ### Predict
@@ -2229,7 +2197,7 @@ Intelligence analysis results are cached to avoid repeated Claude calls. Cache T
 - **Memory search** — Cached by context+directory hash
 - **Risk assessment** — Cached per-issue
 
-Clear cache with `shipwright intelligence cache-clear`.
+To clear the cache, delete `.claude/intelligence-cache.json`.
 
 ### Feature Flag Interactions
 
@@ -2249,10 +2217,10 @@ With `composer_enabled: true`, `ab_test_ratio` controls how often composed pipel
 ### View Cache Statistics
 
 ```bash
-shipwright intelligence cache-stats
+cat .claude/intelligence-cache.json
 ```
 
-Shows cache hit rate and age of entries.
+Shows each cached analysis and when it was saved. `shipwright dora ai` shows the hit rate.
 
 ### Review Optimization Report
 
@@ -2292,7 +2260,7 @@ claude --version
 Clear cache if analysis is outdated:
 
 ```bash
-shipwright intelligence cache-clear
+rm .claude/intelligence-cache.json
 ```
 
 Monitor cache size — it grows as more unique issues are analyzed. Clear periodically if size exceeds 10MB.
@@ -3100,7 +3068,7 @@ Continuously hardens the factory against regressions using a 4-agent curriculum 
 
 ```bash
 shipwright self-play run --rounds 3 --json
-shipwright self-play status --json
+shipwright self-play curriculum --difficulty 5 --pass-rate 60 --json
 ```
 
 ## 3. Temporal Code-Failure Graph
@@ -3584,7 +3552,7 @@ Every Enterprise Pack operates directly on real manifests, SQL files, JSON specs
 
 ```bash
 # Pack 1 — Verify a real alert or scaling target with Z3 + F10 fencing
-shipwright ops verify --target checkout-api --namespace production --replicas 4 --json
+shipwright ops verify --target checkout-api --namespace production --observed 950 --threshold 500 --replicas 4 --json
 shipwright ops verify --file alert.json --json
 
 # Pack 2 — Verify real schema evolution + Z3 column PII IFC + invariants
@@ -3809,8 +3777,8 @@ Wired directly into `shipwright pipeline` (`pipeline-stage-v6.ts`) and rendered 
 Boots a real loopback HTTP twin reproducing SaaS/webhook behavior, injects configurable chaos faults (`--chaos-rate`), and asserts SLOs deterministically before merge:
 
 ```bash
-shipwright twin verify --json
-shipwright twin chaos --chaos-rate 1.0 --json
+shipwright twin verify --demo --json
+shipwright twin chaos --demo --chaos-rate 1.0 --json
 ```
 
 ## 5. Dim-Factory Escalation & Structural Trust Hardening
@@ -3841,7 +3809,7 @@ Shipwright v7.0 shifts human engineering effort from reviewing generated diffs t
 | **3. Review-by-Exception Policy** | `shipwright exception check --base main` | Classifies diffs into `implementation`, `specification`, `verification_kernel`, and `irreversible_side_effect`. Pure implementation changes qualify for `zero_human_review`. |
 | **4. Differential Shadow Twin** | `shipwright shadow replay --base-url <u1> --candidate-url <u2> --traces <f>` | Mines runtime HTTP status, JSON key schema, and p99 latency invariants and proves zero unintended behavioral drift against production-like traffic. |
 | **5. `< 250`-LOC PCC Merge Kernel** | `shipwright pcc verify --bundle <bundle.json>` | Zero-dependency, `246`-LOC Trusted Computing Base enforcing all 8 proof gates (`G1_FORMAL_SPEC`–`G8_SIGNED_RECEIPT`), self-verified by live Z3 theorem `PCC-001`. |
-| **6. Progressive Canary & Auto-Invariant** | `shipwright canary evaluate --stage 1 --error-pct 0.2 --p99-ms 85` | Advances verified changes `1% → 10% → 50% → 100%`. Any SLO breach rolls back immediately and compiles a permanent `@smt-invariant` + holdout directive. |
+| **6. Progressive Canary & Auto-Invariant** | `shipwright canary evaluate --stage 1 --error-pct 0.2 --p99-ms 85 --samples 300` | Advances verified changes `1% → 10% → 50% → 100%`. Any SLO breach rolls back immediately and compiles a permanent `@smt-invariant` + holdout directive. |
 
 ## End-to-End CLI Walkthrough
 
@@ -3920,7 +3888,7 @@ shipwright spec milestones --file plan.md --json
 shipwright spec faithfulness --file spec.md --json
 
 # 3. Verify 5-layer PASAC boundary containment & signed scope contract
-shipwright boundary verify --json
+shipwright boundary verify --egress-blocked true --zero-progress 0 --probes 0 --target src/app.ts --json
 shipwright boundary scope-check --kind file_write --target src/app.ts --json
 
 # 4. Plan conflict-free multi-PR waves, verify ABI contracts, and prepare stacked rollback
@@ -5443,26 +5411,20 @@ The intelligence layer provides AI-powered analysis and optimization. All intell
 
 ### `shipwright intelligence`
 
-Core intelligence engine for semantic analysis, pipeline composition, cost prediction, and decision synthesis.
+Core intelligence engine for issue analysis, cost prediction and model choice.
 
 | Subcommand                                | Description                              |
 | ----------------------------------------- | ---------------------------------------- |
 | `shipwright intelligence analyze`         | Semantic analysis of issues for triage   |
-| `shipwright intelligence compose`         | AI-driven pipeline composition           |
-| `shipwright intelligence predict`         | Cost and complexity prediction           |
-| `shipwright intelligence synthesize`      | Synthesize findings into recommendations |
-| `shipwright intelligence search-memory`   | Search cross-repo memory for patterns    |
+| `shipwright intelligence predict-cost`    | Cost and complexity prediction           |
 | `shipwright intelligence recommend-model` | Recommend Claude model for stage         |
-| `shipwright intelligence cache-stats`     | Show intelligence cache statistics       |
-| `shipwright intelligence cache-clear`     | Clear intelligence cache                 |
 
 **Examples:**
 
 ```bash
 shipwright intelligence analyze '{"title":"Add auth","labels":["feature"]}'
-shipwright intelligence compose <issue_json>
-shipwright intelligence predict '{"title":"Refactor API"}'
-shipwright intelligence recommend-model test
+shipwright intelligence predict-cost '{"title":"Refactor API"}'
+shipwright intelligence recommend-model "Refactor API"
 ```
 
 ### `shipwright optimize`
@@ -5474,7 +5436,6 @@ Self-optimization and learning system. Analyzes outcomes, tunes template weights
 | `shipwright optimize analyze-outcome` | Analyze completed pipeline outcome      |
 | `shipwright optimize tune`            | Full outcome analysis and model tuning  |
 | `shipwright optimize report`          | Show optimization learnings and metrics |
-| `shipwright optimize evolve-memory`   | Evolve memory from optimization data    |
 
 **Examples:**
 
@@ -5492,7 +5453,6 @@ Predictive analytics for risk assessment, anomaly detection, and proactive codeb
 | ----------------------------- | ------------------------------------------ |
 | `shipwright predict risk`     | Pre-pipeline risk assessment               |
 | `shipwright predict anomaly`  | Compare metrics against running baselines  |
-| `shipwright predict patrol`   | AI-driven code analysis for high-risk code |
 | `shipwright predict baseline` | Update running metric baselines (EMA)      |
 
 **Examples:**
@@ -5500,7 +5460,6 @@ Predictive analytics for risk assessment, anomaly detection, and proactive codeb
 ```bash
 shipwright predict risk '{"title":"Add payment","complexity":7}'
 shipwright predict anomaly build duration 45.3
-shipwright predict patrol "src/auth.ts src/db.ts" "$(git log --oneline -20)"
 ```
 
 ### `shipwright architecture`
@@ -7124,7 +7083,7 @@ EXAMPLES
 Print Shipwright's Linux Foundation A2A Agent Card JSON for multi-agent discovery
 
 ```text
-shipwright agent-card [--url URL]
+shipwright agent-card [--url URL] [--json]
 ```
 
 ## `architecture`
@@ -7455,7 +7414,7 @@ shipwright data <verify [--file pipeline.json]|ifc|shadow|backfill|demo> [--json
 SQLite persistence layer administration — init, migrate, status, query, backup
 
 ```text
-shipwright db <init|migrate|status|query|export|import|cleanup|health|sync|help>
+shipwright db <init|migrate|status|query|export|import|cleanup|health|help>
 ```
 
 ## `decide`
@@ -7530,7 +7489,7 @@ shipwright discovery <broadcast|query|inject|status|clean|prioritize|score|ackno
 Synchronize and check AUTO-generated markdown documentation sections
 
 ```text
-shipwright docs <sync|check|wiki|report|help>
+shipwright docs <sync|check|report|help>
 ```
 
 ## `doctor`
@@ -7732,10 +7691,10 @@ EXIT CODES
 
 ## `feedback`
 
-Production feedback loop: error collection, post-merge monitoring, regression detection, and merge health
+Production feedback loop: error collection, regression detection, and merge health
 
 ```text
-shipwright feedback <collect|analyze|learn|report|create-issue|post-merge|regressions|correlate|outcomes|health|help> [args]
+shipwright feedback <collect|analyze|learn|report|regressions|outcomes|health|help> [args]
 ```
 
 ## `fix`
@@ -7871,7 +7830,7 @@ EXIT CODES
 RefineAct action verifier, Purpose-IFC, Assurance Envelopes & Pre-Execution Honesty Spec Lock (v13.0)
 
 ```text
-shipwright guard <check|simulate|bft|synthesize|ifc|envelope|lock|policy|help> [--demo] [--json]
+shipwright guard <check|simulate|bft|synthesize|ifc|envelope|lock|sandbox|policy|help> [--demo] [--json]
 ```
 
 Also accepts: `--paths <list>`, `--files <n>`, `--loc <n>`, `--verifier-score <n>`, `--fail-rate <n>`, `--protected`, `--irreversible`, `--shrink-demo`, `--cheat-gain <n>`, `--detect-prob <n>`, `--slash <n>`, `--commit <sha>`, `--prereg <path>`, `--results <path>`, `--hermetic`, `--exec <cmd>`, `--self-test`
@@ -7978,10 +7937,10 @@ EXAMPLES
 
 ## `intelligence`
 
-Issue intelligence analysis, pipeline composition and model recommendation
+Issue intelligence analysis and model recommendation
 
 ```text
-shipwright intelligence <analyze|compose|recommend-model|predict-cost|search-memory|cache-init|help>
+shipwright intelligence <analyze|recommend-model|predict-cost|cache-init|help>
 ```
 
 ## `launchd`
@@ -8101,7 +8060,7 @@ Also accepts: `--demo`, `--file <path>`, `--json`
 Speculative semantic merge queue, AST-CRDT workspace conflict oracle & Merkle provenance verifier (v12.0)
 
 ```text
-shipwright merge-train <plan|verify-merkle|crdt> [--input PATH] [--leaf N] [--demo] [--json]
+shipwright merge-train <plan|verify-merkle|crdt> <--input PATH|--demo> [--leaf N] [--json]
 ```
 
 ## `mesh`
@@ -8122,12 +8081,12 @@ shipwright migrate <verify [--file mig.sql --phase expand|backfill|contract]|sha
 
 ## `mission-control`
 
-Unified mission-control overview, alerts, and pipeline pause/resume/skip/retry
+Overview of active, queued, completed and failed pipelines
 
 Aliases: `mc`
 
 ```text
-shipwright mission-control <show|agents|resources|alerts|pause|resume|skip|retry|help> [args]
+shipwright mission-control <show|help>
 ```
 
 ## `model-route`
@@ -8165,7 +8124,7 @@ Self-tuning optimization loop for template weights, iteration models, context ef
 Aliases: `self-optimize`
 
 ```text
-shipwright optimize <analyze-outcome|tune|report|quality-index|ingest-retro|evolve-memory|context-efficiency|crystallize|help>
+shipwright optimize <analyze-outcome|tune|report|quality-index|context-efficiency|crystallize|help>
 ```
 
 Also accepts: `--demo`, `--file <path>`, `--emit-ts`, `--json`
@@ -8191,7 +8150,7 @@ shipwright otel-compile --input <path> [--slo-error-pct N] [--emit-tests] [--fai
 Multi-persona quality oversight board for PR reviews, quorum config, and history
 
 ```text
-shipwright oversight <members|config|review|stats|history|help> [args]
+shipwright oversight <members|config|review|gate|stats|history|help> [args]
 ```
 
 Also accepts: `--reject-if <reason>`
@@ -8243,7 +8202,7 @@ EXAMPLES
 Verify an 8-gate Proof-Carrying Change bundle via the <250-LOC TCB kernel (v7.0)
 
 ```text
-shipwright pcc <verify|init> [--bundle <file.json>] [--json]
+shipwright pcc <verify|init> [--bundle <file.json>] [--demo] [--json]
 ```
 
 ## `pipeline`
@@ -8285,7 +8244,7 @@ shipwright pr <review|merge|cleanup|status|patrol|help> [pr-number]
 Predictive risk scoring, anomaly detection and EMA baselines
 
 ```text
-shipwright predict <risk|anomaly|baseline|prevent|patrol|help>
+shipwright predict <risk|anomaly|baseline|prevent|help>
 ```
 
 ## `prep`
@@ -8387,7 +8346,7 @@ shipwright reaper [--watch] [--dry-run] [--verbose] [--interval <sec>] [--grace-
 Agent role catalog, matching, team composition, and performance profiles
 
 ```text
-shipwright recruit <roles|match|team|profiles|stats|evaluate|promote|onboard|help>
+shipwright recruit <roles|match|team|profiles|stats|evaluate|promote|onboard|create-role|record-outcome|help> [args]
 ```
 
 ## `redteam`
@@ -8410,10 +8369,10 @@ Also accepts: `--markdown`
 
 ## `release`
 
-Release train automation — status, changelog, tag, publish
+Release train automation — status, changelog, tag
 
 ```text
-shipwright release <status|prepare|changelog|tag|publish|help> [options]
+shipwright release <status|prepare|changelog|tag|help> [options]
 ```
 
 ## `remote`
@@ -8662,7 +8621,7 @@ Also accepts: `--max-latency-ratio <n>`
 Compile specs into VIR-1 proofs, Z3 #probe, AutoSpec-Fix CEGAR repair & satisficing challenge (v13.0)
 
 ```text
-shipwright spec <compile|check|diff|vir|challenge|probe|repair> --file <spec.md> [--demo] [--json]
+shipwright spec <compile|check|diff|vir|challenge|probe|repair|faithfulness|clarity|milestones> --file <spec.md> [--demo] [--json]
 ```
 
 ## `spec-check`
@@ -8758,7 +8717,7 @@ Autonomous strategic roadmap planner and outcome tracker
 Aliases: `strategy`
 
 ```text
-shipwright strategic <run|status|outcomes|context|prompt|cooldown|help>
+shipwright strategic <status|outcomes|context|prompt|cooldown|parse|help>
 ```
 
 ## `stream`
@@ -8880,7 +8839,7 @@ SUBCOMMANDS
 Cryptographic ProofReceipt attestations and 3-tier auto-merge trust policy
 
 ```text
-shipwright trust <evaluate|sign|verify> [options]
+shipwright trust <evaluate|gate|sign|verify> [options]
 ```
 
 ## `twin`
@@ -8888,7 +8847,7 @@ shipwright trust <evaluate|sign|verify> [options]
 Ephemeral production-twin sandbox, traffic replay, and chaos fault verification
 
 ```text
-shipwright twin <plan|verify|chaos|help> [--manifest PATH] [--chaos-rate 0..1] [--json]
+shipwright twin <plan|verify|chaos|help> <--manifest PATH|--demo> [--chaos-rate 0..1] [--json]
 ```
 
 ## `upgrade`
@@ -8987,7 +8946,7 @@ SIGNALS
 GitHub Webhook Receiver and event dispatcher
 
 ```text
-shipwright webhook <status|secret|stop|logs|setup|test|process|help>
+shipwright webhook <status|secret|logs|process|help>
 ```
 
 ## `worktree`

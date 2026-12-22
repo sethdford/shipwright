@@ -8,6 +8,9 @@ export const selfPlayCommand: Command = {
     "SAGE 4-agent adversarial self-play (Challenger/Planner/Solver/Critic) & curriculum drift guard",
   usage:
     "shipwright self-play <run|curriculum|help> [--domain delivery|quality|governance|security] [--difficulty 1..10] [--rounds N] [--json]",
+  needs: {
+    curriculum: ["--pass-rate"],
+  },
   run(args, ctx) {
     return runSelfPlay(
       args,

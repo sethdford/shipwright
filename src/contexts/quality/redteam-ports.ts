@@ -3,7 +3,8 @@ import type { PocExecutionResult } from "./domain/redteam";
 import type { SupplyChainAsset } from "./domain/supply-chain";
 
 export interface RedteamPort {
-  gitDiff(baseRef: string): Promise<string>;
+  /** The change since `baseRef`, or null when git could not tell (not a repository, unknown ref). */
+  gitDiff(baseRef: string): Promise<string | null>;
   runSandboxedPoc(command: string): Promise<PocExecutionResult>;
   listSupplyChainAssets(): Promise<readonly SupplyChainAsset[]>;
   readText(path: string): Promise<string | null>;

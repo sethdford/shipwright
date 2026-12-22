@@ -7,7 +7,7 @@ export const guardCommand: Command = {
   summary:
     "RefineAct action verifier, Purpose-IFC, Assurance Envelopes & Pre-Execution Honesty Spec Lock (v13.0)",
   usage:
-    "shipwright guard <check|simulate|bft|synthesize|ifc|envelope|lock|policy|help> [--demo] [--json]",
+    "shipwright guard <check|simulate|bft|synthesize|ifc|envelope|lock|sandbox|policy|help> [--demo] [--json]",
   moreFlags: [
     "--paths <list>",
     "--files <n>",
@@ -27,6 +27,11 @@ export const guardCommand: Command = {
     "--exec <cmd>",
     "--self-test",
   ],
+  needs: {
+    bft: ["--llm-approve|--llm-reject|--det-pass|--det-fail"],
+    ifc: ["--sink|--demo", "--label|--demo"],
+    envelope: ["--verifier-score|--demo", "--fail-rate|--demo"],
+  },
   run(args, ctx) {
     return runGuard(args, ctx.files(), ctx.io, ctx.workspace());
   },

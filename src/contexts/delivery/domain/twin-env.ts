@@ -225,8 +225,8 @@ export function renderTwinHelp(): string {
     "shipwright twin — Ephemeral Production-Twin Sandbox & Chaos Replay",
     "",
     "USAGE",
-    "  shipwright twin plan [--manifest <file.json>] [--json]",
-    "  shipwright twin verify [--manifest <file.json>] [--json]",
-    "  shipwright twin chaos [--chaos-rate <0..1>] [--manifest <file.json>] [--json]",
+    "  shipwright twin plan <--manifest <file.json> | --demo> [--json]",
+    "  shipwright twin verify <--manifest <file.json> | --demo> [--json]",
+    "  shipwright twin chaos <--manifest <file.json> | --demo> [--chaos-rate <0..1>] [--json]",
   ].join("\n");
 }

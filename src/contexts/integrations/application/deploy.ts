@@ -44,11 +44,10 @@ async function fetchDeployments(
   repo: string,
   envFilter: string,
   ws: WorkspaceStore,
-): Promise<DeploymentRecord[]> {
-  if (isNoGithub(ws)) return [];
+): Promise<DeploymentRecord[] | null> {
   const query = envFilter ? `?environment=${encodeURIComponent(envFilter)}` : "";
   const r = await ws.run(["gh", "api", `repos/${owner}/${repo}/deployments${query}`]);
-  return r.exitCode === 0 ? parseDeploymentList(r.stdout) : [];
+  return r.exitCode === 0 ? parseDeploymentList(r.stdout) : null;
 }
 
 async function handleRecord(
@@ -56,13 +55,9 @@ async function handleRecord(
   ws: WorkspaceStore,
   io: DeployIO,
 ): Promise<number> {
-  if (isNoGithub(ws)) return 0;
-  const deployId = args[1] ?? "";
-  const envName = args[2] ?? "production";
-  const ref = args[3] ?? "main";
-  const state = args[4] ?? "in_progress";
-  if (!deployId || !isValidDeployState(state)) {
-    io.err("Usage: shipwright deploy record <deploy-id> [environment] [ref] [state]");
+  const [, deployId, envName, ref, state = ""] = args;
+  if (!deployId || !envName || !ref || !isValidDeployState(state)) {
+    io.err("Usage: shipwright deploy record <deploy-id> <environment> <ref> <state>");
     return 1;
   }
   const artifactDir = ws.env.ARTIFACTS_DIR ?? `${ws.cwd}/.claude/pipeline-artifacts`;
@@ -85,16 +80,20 @@ async function handleQuerySub(
   io: DeployIO,
 ): Promise<number> {
   if (isNoGithub(ws)) {
-    io.out(sub === "list" ? "[]" : "{}");
-    return 0;
+    io.err(`deploy ${sub}: NO_GITHUB is set, so GitHub was not asked`);
+    return 1;
   }
   const slug = await resolveOwnerRepo(args, ws);
   if (!slug) {
-    io.out(sub === "list" ? "[]" : "{}");
-    return 0;
+    io.err(`deploy ${sub}: no repository given and the origin remote is not on GitHub`);
+    return 1;
   }
   const envFilter = args[3] ?? "";
   const list = await fetchDeployments(slug.owner, slug.repo, envFilter, ws);
+  if (!list) {
+    io.err(`deploy ${sub}: GitHub did not answer for ${slug.owner}/${slug.repo}`);
+    return 1;
+  }
   if (sub === "list") {
     io.out(args.includes("--table") ? formatDeploymentTable(list) : JSON.stringify(list));
     return 0;

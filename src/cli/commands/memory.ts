@@ -8,6 +8,7 @@ export const memoryCommand: Command = {
   summary: "Persistent repo & cross-repo learning, patterns, ExpGraph (v9.0), and stage injection",
   usage: renderMemoryHelp("9.0.0").trimEnd(),
   moreFlags: ["--demo", "--file <path>", "--json"],
+  needs: { forget: ["--all"] },
   async run(args, ctx) {
     if (args[0] === "graph") return runExpGraphCommand(args.slice(1), ctx.workspace(), ctx.io);
     const outcome = await runMemory(args, ctx.memory(), ctx.version);

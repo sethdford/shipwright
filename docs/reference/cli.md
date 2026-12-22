@@ -85,7 +85,7 @@ EXAMPLES
 Print Shipwright's Linux Foundation A2A Agent Card JSON for multi-agent discovery
 
 ```text
-shipwright agent-card [--url URL]
+shipwright agent-card [--url URL] [--json]
 ```
 
 ## `architecture`
@@ -416,7 +416,7 @@ shipwright data <verify [--file pipeline.json]|ifc|shadow|backfill|demo> [--json
 SQLite persistence layer administration — init, migrate, status, query, backup
 
 ```text
-shipwright db <init|migrate|status|query|export|import|cleanup|health|sync|help>
+shipwright db <init|migrate|status|query|export|import|cleanup|health|help>
 ```
 
 ## `decide`
@@ -491,7 +491,7 @@ shipwright discovery <broadcast|query|inject|status|clean|prioritize|score|ackno
 Synchronize and check AUTO-generated markdown documentation sections
 
 ```text
-shipwright docs <sync|check|wiki|report|help>
+shipwright docs <sync|check|report|help>
 ```
 
 ## `doctor`
@@ -693,10 +693,10 @@ EXIT CODES
 
 ## `feedback`
 
-Production feedback loop: error collection, post-merge monitoring, regression detection, and merge health
+Production feedback loop: error collection, regression detection, and merge health
 
 ```text
-shipwright feedback <collect|analyze|learn|report|create-issue|post-merge|regressions|correlate|outcomes|health|help> [args]
+shipwright feedback <collect|analyze|learn|report|regressions|outcomes|health|help> [args]
 ```
 
 ## `fix`
@@ -832,7 +832,7 @@ EXIT CODES
 RefineAct action verifier, Purpose-IFC, Assurance Envelopes & Pre-Execution Honesty Spec Lock (v13.0)
 
 ```text
-shipwright guard <check|simulate|bft|synthesize|ifc|envelope|lock|policy|help> [--demo] [--json]
+shipwright guard <check|simulate|bft|synthesize|ifc|envelope|lock|sandbox|policy|help> [--demo] [--json]
 ```
 
 Also accepts: `--paths <list>`, `--files <n>`, `--loc <n>`, `--verifier-score <n>`, `--fail-rate <n>`, `--protected`, `--irreversible`, `--shrink-demo`, `--cheat-gain <n>`, `--detect-prob <n>`, `--slash <n>`, `--commit <sha>`, `--prereg <path>`, `--results <path>`, `--hermetic`, `--exec <cmd>`, `--self-test`
@@ -939,10 +939,10 @@ EXAMPLES
 
 ## `intelligence`
 
-Issue intelligence analysis, pipeline composition and model recommendation
+Issue intelligence analysis and model recommendation
 
 ```text
-shipwright intelligence <analyze|compose|recommend-model|predict-cost|search-memory|cache-init|help>
+shipwright intelligence <analyze|recommend-model|predict-cost|cache-init|help>
 ```
 
 ## `launchd`
@@ -1062,7 +1062,7 @@ Also accepts: `--demo`, `--file <path>`, `--json`
 Speculative semantic merge queue, AST-CRDT workspace conflict oracle & Merkle provenance verifier (v12.0)
 
 ```text
-shipwright merge-train <plan|verify-merkle|crdt> [--input PATH] [--leaf N] [--demo] [--json]
+shipwright merge-train <plan|verify-merkle|crdt> <--input PATH|--demo> [--leaf N] [--json]
 ```
 
 ## `mesh`
@@ -1083,12 +1083,12 @@ shipwright migrate <verify [--file mig.sql --phase expand|backfill|contract]|sha
 
 ## `mission-control`
 
-Unified mission-control overview, alerts, and pipeline pause/resume/skip/retry
+Overview of active, queued, completed and failed pipelines
 
 Aliases: `mc`
 
 ```text
-shipwright mission-control <show|agents|resources|alerts|pause|resume|skip|retry|help> [args]
+shipwright mission-control <show|help>
 ```
 
 ## `model-route`
@@ -1126,7 +1126,7 @@ Self-tuning optimization loop for template weights, iteration models, context ef
 Aliases: `self-optimize`
 
 ```text
-shipwright optimize <analyze-outcome|tune|report|quality-index|ingest-retro|evolve-memory|context-efficiency|crystallize|help>
+shipwright optimize <analyze-outcome|tune|report|quality-index|context-efficiency|crystallize|help>
 ```
 
 Also accepts: `--demo`, `--file <path>`, `--emit-ts`, `--json`
@@ -1152,7 +1152,7 @@ shipwright otel-compile --input <path> [--slo-error-pct N] [--emit-tests] [--fai
 Multi-persona quality oversight board for PR reviews, quorum config, and history
 
 ```text
-shipwright oversight <members|config|review|stats|history|help> [args]
+shipwright oversight <members|config|review|gate|stats|history|help> [args]
 ```
 
 Also accepts: `--reject-if <reason>`
@@ -1204,7 +1204,7 @@ EXAMPLES
 Verify an 8-gate Proof-Carrying Change bundle via the <250-LOC TCB kernel (v7.0)
 
 ```text
-shipwright pcc <verify|init> [--bundle <file.json>] [--json]
+shipwright pcc <verify|init> [--bundle <file.json>] [--demo] [--json]
 ```
 
 ## `pipeline`
@@ -1246,7 +1246,7 @@ shipwright pr <review|merge|cleanup|status|patrol|help> [pr-number]
 Predictive risk scoring, anomaly detection and EMA baselines
 
 ```text
-shipwright predict <risk|anomaly|baseline|prevent|patrol|help>
+shipwright predict <risk|anomaly|baseline|prevent|help>
 ```
 
 ## `prep`
@@ -1348,7 +1348,7 @@ shipwright reaper [--watch] [--dry-run] [--verbose] [--interval <sec>] [--grace-
 Agent role catalog, matching, team composition, and performance profiles
 
 ```text
-shipwright recruit <roles|match|team|profiles|stats|evaluate|promote|onboard|help>
+shipwright recruit <roles|match|team|profiles|stats|evaluate|promote|onboard|create-role|record-outcome|help> [args]
 ```
 
 ## `redteam`
@@ -1371,10 +1371,10 @@ Also accepts: `--markdown`
 
 ## `release`
 
-Release train automation — status, changelog, tag, publish
+Release train automation — status, changelog, tag
 
 ```text
-shipwright release <status|prepare|changelog|tag|publish|help> [options]
+shipwright release <status|prepare|changelog|tag|help> [options]
 ```
 
 ## `remote`
@@ -1623,7 +1623,7 @@ Also accepts: `--max-latency-ratio <n>`
 Compile specs into VIR-1 proofs, Z3 #probe, AutoSpec-Fix CEGAR repair & satisficing challenge (v13.0)
 
 ```text
-shipwright spec <compile|check|diff|vir|challenge|probe|repair> --file <spec.md> [--demo] [--json]
+shipwright spec <compile|check|diff|vir|challenge|probe|repair|faithfulness|clarity|milestones> --file <spec.md> [--demo] [--json]
 ```
 
 ## `spec-check`
@@ -1719,7 +1719,7 @@ Autonomous strategic roadmap planner and outcome tracker
 Aliases: `strategy`
 
 ```text
-shipwright strategic <run|status|outcomes|context|prompt|cooldown|help>
+shipwright strategic <status|outcomes|context|prompt|cooldown|parse|help>
 ```
 
 ## `stream`
@@ -1841,7 +1841,7 @@ SUBCOMMANDS
 Cryptographic ProofReceipt attestations and 3-tier auto-merge trust policy
 
 ```text
-shipwright trust <evaluate|sign|verify> [options]
+shipwright trust <evaluate|gate|sign|verify> [options]
 ```
 
 ## `twin`
@@ -1849,7 +1849,7 @@ shipwright trust <evaluate|sign|verify> [options]
 Ephemeral production-twin sandbox, traffic replay, and chaos fault verification
 
 ```text
-shipwright twin <plan|verify|chaos|help> [--manifest PATH] [--chaos-rate 0..1] [--json]
+shipwright twin <plan|verify|chaos|help> <--manifest PATH|--demo> [--chaos-rate 0..1] [--json]
 ```
 
 ## `upgrade`
@@ -1948,7 +1948,7 @@ SIGNALS
 GitHub Webhook Receiver and event dispatcher
 
 ```text
-shipwright webhook <status|secret|stop|logs|setup|test|process|help>
+shipwright webhook <status|secret|logs|process|help>
 ```
 
 ## `worktree`

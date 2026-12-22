@@ -9,6 +9,11 @@ export const boundaryCommand: Command = {
     "Verify 5-layer Proactive Boundary Assurance Stack (PASAC / BAS) & signed scope contracts (v8.0)",
   usage:
     "shipwright boundary <verify|safe-exit|scope-check> [--allow-paths src/] [--egress-blocked true|false] [--json]",
+  needs: {
+    verify: ["--egress-blocked", "--zero-progress", "--probes", "--target"],
+    "safe-exit": ["--zero-progress", "--probes"],
+    "scope-check": ["--kind", "--target"],
+  },
   run(args, ctx) {
     return runBoundaryCommand(args, ctx.env, ctx.io);
   },

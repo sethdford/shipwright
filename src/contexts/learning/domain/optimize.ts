@@ -51,8 +51,6 @@ export function renderOptimizeHelp(): string {
     "  tune                           Run full optimization analysis",
     "  report                         Show optimization report (last 7 days)",
     "  quality-index                  Show quality trend (last 10 snapshots)",
-    "  ingest-retro                   Ingest most recent retro into optimization loop",
-    "  evolve-memory                  Prune/strengthen/promote memory patterns",
     "  context-efficiency             Analyze context budget usage and recommend tuning",
     "  help                           Show this help",
   ].join("\n");

@@ -74,8 +74,8 @@ export async function runGuardIfc(
 ): Promise<number> {
   const json = args.includes("--json");
   const demo = args.includes("--demo");
-  const rawSink = flagVal(args, "--sink") ?? (demo ? "git_push" : "edit_worktree");
-  const rawLabel = flagVal(args, "--label") ?? (demo ? "untrusted" : "trusted");
+  const rawSink = flagVal(args, "--sink") ?? (demo ? "git_push" : "");
+  const rawLabel = flagVal(args, "--label") ?? (demo ? "untrusted" : "");
   if (!VALID_PRIVILEGED_SINKS.includes(rawSink as PrivilegedSink)) {
     io.err(`Invalid --sink '${rawSink}'. Allowed: ${VALID_PRIVILEGED_SINKS.join(", ")}`);
     return 2;
@@ -139,14 +139,10 @@ async function resolveEnvelopeInput(
     .filter(Boolean);
   const liveDiff = !demo && !explicitPaths ? await inspectLiveDiffStats(ws) : null;
   return {
-    estimatedFiles: Number(
-      flagVal(args, "--files") ?? (liveDiff ? String(liveDiff.files) : demo ? "4" : "2"),
-    ),
-    estimatedLocDelta: Number(
-      flagVal(args, "--loc") ?? (liveDiff ? String(liveDiff.loc) : demo ? "180" : "80"),
-    ),
-    verifierSoundnessScore: Number(flagVal(args, "--verifier-score") ?? (demo ? "92" : "95")),
-    historicalFailureRate: Number(flagVal(args, "--fail-rate") ?? (demo ? "0.08" : "0.05")),
+    estimatedFiles: Number(flagVal(args, "--files") ?? (demo ? "4" : liveDiff?.files)),
+    estimatedLocDelta: Number(flagVal(args, "--loc") ?? (demo ? "180" : liveDiff?.loc)),
+    verifierSoundnessScore: Number(flagVal(args, "--verifier-score") ?? (demo ? "92" : undefined)),
+    historicalFailureRate: Number(flagVal(args, "--fail-rate") ?? (demo ? "0.08" : undefined)),
     reversible: !args.includes("--irreversible"),
     touchesProtectedPaths: args.includes("--protected"),
     candidatePaths: explicitPaths ?? liveDiff?.paths,
@@ -159,7 +155,20 @@ export async function runGuardEnvelope(
   ws?: WorkspaceStore,
 ): Promise<number> {
   const json = args.includes("--json");
-  let envelope = computeAssuranceEnvelope(await resolveEnvelopeInput(args, ws));
+  const input = await resolveEnvelopeInput(args, ws);
+  const measured = [
+    input.estimatedFiles,
+    input.estimatedLocDelta,
+    input.verifierSoundnessScore,
+    input.historicalFailureRate,
+  ];
+  if (!measured.every(Number.isFinite)) {
+    io.err(
+      "✗ guard envelope needs --verifier-score, --fail-rate and a change to measure (uncommitted edits, or --files and --loc), or --demo",
+    );
+    return 2;
+  }
+  let envelope = computeAssuranceEnvelope(input);
   if (args.includes("--shrink-demo")) {
     envelope = shrinkEnvelopeMidRun(envelope, {
       unexpectedFilesTouched: 2,

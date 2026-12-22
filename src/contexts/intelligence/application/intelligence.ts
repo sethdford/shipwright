@@ -10,10 +10,10 @@ export interface IntelligenceIO {
 }
 
 const HELP_TEXT = [
-  "shipwright intelligence — Issue analysis, pipeline composition, cost & model recommendation",
+  "shipwright intelligence — Issue analysis, cost & model recommendation",
   "",
   "USAGE",
-  "  shipwright intelligence <analyze|compose|recommend-model|predict-cost|search-memory|cache-init|help> [args]",
+  "  shipwright intelligence <analyze|recommend-model|predict-cost|cache-init|help> [args]",
 ].join("\n");
 
 function cachePath(ws: WorkspaceStore): string {
@@ -45,12 +45,18 @@ async function readCache(
   }
 }
 
+function refuseText(sub: string, io: IntelligenceIO): number {
+  io.err(`Usage: shipwright intelligence ${sub} <issue text>`);
+  return 1;
+}
+
 async function handleAnalyze(
   args: readonly string[],
   ws: WorkspaceStore,
   io: IntelligenceIO,
 ): Promise<number> {
-  const text = args.slice(1).join(" ") || "Standard issue";
+  const text = args.slice(1).join(" ");
+  if (!text.trim()) return refuseText("analyze", io);
   const cache = await readCache(ws);
   const existing = cache[text];
   if (existing && Date.now() - existing.savedAt < 3600_000) {
@@ -73,6 +79,7 @@ async function handleModelAndCost(
   io: IntelligenceIO,
 ): Promise<number> {
   const text = args.slice(1).join(" ");
+  if (!text.trim()) return refuseText(sub, io);
   const analysis = analyzeIssueIntelligence(text);
   if (sub === "recommend-model") {
     await emitEvent(ws, "intelligence.model_recommended", { model: analysis.recommended_model });
@@ -108,24 +115,6 @@ export async function runIntelligence(
   if (sub === "analyze") return handleAnalyze(args, ws, io);
   if (sub === "recommend-model" || sub === "predict-cost") {
     return handleModelAndCost(sub, args, ws, io);
-  }
-  if (sub === "compose") {
-    io.out(
-      JSON.stringify({
-        stages: [
-          { id: "intake", enabled: true },
-          { id: "plan", enabled: true },
-          { id: "build", enabled: true },
-          { id: "test", enabled: true },
-          { id: "pr", enabled: true },
-        ],
-      }),
-    );
-    return 0;
-  }
-  if (sub === "search-memory") {
-    io.out(JSON.stringify({ query: args.slice(1).join(" "), results: [] }));
-    return 0;
   }
   if (sub === "cache-init") {
     if (!(await ws.exists(cachePath(ws)))) await ws.writeText(cachePath(ws), "{}\n");

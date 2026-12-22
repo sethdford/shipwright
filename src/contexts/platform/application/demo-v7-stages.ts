@@ -100,7 +100,9 @@ export async function stagePccKernel(
 ): Promise<DemoStageResult> {
   return timedStage("pcc", "v7 <250-LOC Proof-Carrying Merge Kernel (8/8 Gates)", async () => {
     const bp = `${ws.home}/.shipwright/demo-pcc.json`;
-    await ws.run(await resolveArgv(ws, ["pcc", "init", "--out", bp]), { timeoutMs: 15_000 });
+    await ws.run(await resolveArgv(ws, ["pcc", "init", "--demo", "--out", bp]), {
+      timeoutMs: 15_000,
+    });
     try {
       const res = await ws.run(await resolveArgv(ws, ["pcc", "verify", "--bundle", bp, "--json"]), {
         timeoutMs: 15_000,

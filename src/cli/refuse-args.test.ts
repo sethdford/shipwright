@@ -47,6 +47,32 @@ describe("refuseArgs", () => {
     expect(await refuse([], { subcommands: [] })).toBeNull();
   });
 
+  test("refuses a value that is not a number where the help says N", async () => {
+    const over = { usage: "shipwright publish [--lines N] [--rate <0..1>] [--samples N,N,...]" };
+    expect(await refuse(["--lines", "abc"], over)).toBe('--lines needs a number, not "abc"');
+    expect(await refuse(["--lines"], over)).toBe('--lines needs a number, not ""');
+    expect(await refuse(["--rate=x"], over)).toBe('--rate needs a number, not "x"');
+    expect(await refuse(["--lines", "3", "--rate", "0.5"], over)).toBeNull();
+    expect(await refuse(["--samples", "1,2"], over)).toBeNull();
+  });
+
+  test("refuses a subcommand without the input it answers from", async () => {
+    const needs = { plan: ["--base|--title"], note: ["<id>", "<text>"] };
+    expect(await refuse(["plan"], { needs })).toContain("plan needs --base or --title");
+    expect(await refuse(["plan", "--base", "main"], { needs })).toBeNull();
+    expect(await refuse(["note", "7"], { needs })).toContain("note needs <text>");
+    expect(await refuse(["note", "7", "--title", "x"], { needs })).toContain("<text>");
+    expect(await refuse(["note", "7", "done"], { needs })).toBeNull();
+    expect(await refuse(["plan", "--help"], { needs })).toBeNull();
+  });
+
+  test("says that a subcommand is not built instead of pretending it ran", async () => {
+    const notBuilt = { sync: "Use git." };
+    expect(await refuse(["sync"], { notBuilt })).toBe(
+      "sync is not built yet, so nothing was done. Use git",
+    );
+  });
+
   test("leaves help requests and commands that refuse their own arguments alone", async () => {
     expect(await refuse(["--bogus", "--help"])).toBeNull();
     expect(await refuse(["--bogus"], { refusesOwnArgs: true })).toBeNull();

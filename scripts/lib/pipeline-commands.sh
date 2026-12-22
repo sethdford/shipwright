@@ -1133,11 +1133,6 @@ pipeline_start() {
             update_pipeline_status "${SHIPWRIGHT_PIPELINE_ID}" "completed" "${PIPELINE_SLOWEST_STAGE:-}" "complete" "${total_dur_s:-0}" 2>/dev/null || true
         fi
 
-        # Auto-ingest pipeline outcome into recruit profiles
-        if [[ -x "$SCRIPT_DIR/sw" ]]; then
-            bash "$SCRIPT_DIR/sw" recruit ingest-pipeline 1 2>/dev/null || true
-        fi
-
         # Capture success patterns to memory (learn what works — parallel the failure path)
         if [[ -x "$SCRIPT_DIR/sw-memory.sh" ]]; then
             bash "$SCRIPT_DIR/sw-memory.sh" capture "$STATE_FILE" "$ARTIFACTS_DIR" 2>/dev/null || true
@@ -1209,11 +1204,6 @@ pipeline_start() {
         # Update pipeline run status in SQLite
         if type update_pipeline_status >/dev/null 2>&1; then
             update_pipeline_status "${SHIPWRIGHT_PIPELINE_ID}" "failed" "${CURRENT_STAGE_ID:-unknown}" "failed" "${total_dur_s:-0}" 2>/dev/null || true
-        fi
-
-        # Auto-ingest pipeline outcome into recruit profiles
-        if [[ -x "$SCRIPT_DIR/sw" ]]; then
-            bash "$SCRIPT_DIR/sw" recruit ingest-pipeline 1 2>/dev/null || true
         fi
 
         # Track memory effectiveness — close the feedback loop on injected memories (failure case)

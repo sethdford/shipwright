@@ -64,7 +64,12 @@ export async function stageV8PasacBoundary(
 ): Promise<DemoStageResult> {
   return timed("v8-pasac", "v8 5-Layer PASAC Boundary Assurance Stack", async () => {
     const okRes = await ws.run(
-      await resolveArgv(ws, ["boundary", "verify", "--env-keys", "PATH,HOME", "--json"]),
+      await resolveArgv(ws, [
+        "boundary",
+        "verify",
+        ...["--egress-blocked", "true", "--zero-progress", "0", "--probes", "0"],
+        ...["--target", "src/app.ts", "--env-keys", "PATH,HOME", "--json"],
+      ]),
       { timeoutMs: 15_000 },
     );
     const denyRes = await ws.run(

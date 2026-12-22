@@ -22,7 +22,7 @@ Every Enterprise Pack operates directly on real manifests, SQL files, JSON specs
 
 ```bash
 # Pack 1 — Verify a real alert or scaling target with Z3 + F10 fencing
-shipwright ops verify --target checkout-api --namespace production --replicas 4 --json
+shipwright ops verify --target checkout-api --namespace production --observed 950 --threshold 500 --replicas 4 --json
 shipwright ops verify --file alert.json --json
 
 # Pack 2 — Verify real schema evolution + Z3 column PII IFC + invariants

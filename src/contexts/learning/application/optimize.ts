@@ -92,12 +92,12 @@ export async function runOptimize(
     const outcomes = await store.readOutcomes();
     const last = outcomes.slice(-10);
     const ok = last.filter((o) => o.result === "success").length;
-    const score = last.length > 0 ? Math.round((ok / last.length) * 100) : 100;
+    if (last.length === 0) {
+      io.out("Quality Index: no data (no runs recorded)");
+      return 1;
+    }
+    const score = Math.round((ok / last.length) * 100);
     io.out(`Quality Index: ${score}% (last ${last.length} runs)`);
-    return 0;
-  }
-  if (sub === "ingest-retro" || sub === "evolve-memory") {
-    io.out(`Completed ${sub} (${(await store.readOutcomes()).length} outcome(s) tracked).`);
     return 0;
   }
   io.err(`Unknown command: ${sub}`);

@@ -8,7 +8,7 @@ export const specCommand: Command = {
   summary:
     "Compile specs into VIR-1 proofs, Z3 #probe, AutoSpec-Fix CEGAR repair & satisficing challenge (v13.0)",
   usage:
-    "shipwright spec <compile|check|diff|vir|challenge|probe|repair> --file <spec.md> [--demo] [--json]",
+    "shipwright spec <compile|check|diff|vir|challenge|probe|repair|faithfulness|clarity|milestones> --file <spec.md> [--demo] [--json]",
   run(args, ctx) {
     return runSpecCompile(args, ctx.workspace(), ctx.io);
   },

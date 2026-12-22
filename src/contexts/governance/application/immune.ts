@@ -128,7 +128,11 @@ async function handleSynthesize(
 }
 
 async function handleScan(args: ImmuneArgs, ws: WorkspaceStore, io: ImmuneIO): Promise<number> {
-  const text = (await ws.readText(args.file)) ?? "";
+  const text = await ws.readText(args.file);
+  if (text === null) {
+    io.err(`✗ immune scan: cannot read ${args.file}\n`);
+    return 1;
+  }
   const rules = mineProseRulesToAstGrep(text);
   io.out(
     args.json
@@ -150,7 +154,12 @@ export async function runImmune(
   }
   if (args.sub === "synthesize-rule") return handleSynthesize(args, ws, io);
   if (args.sub === "scan") return handleScan(args, ws, io);
-  const report = computeArchitecturalEntropy(await sampleRepoFileSizes(ws));
+  const samples = await sampleRepoFileSizes(ws);
+  if (samples.length === 0) {
+    io.err("✗ immune entropy: no TypeScript files under src/ or dashboard/ to measure\n");
+    return 1;
+  }
+  const report = computeArchitecturalEntropy(samples);
   io.out(
     args.json
       ? `${JSON.stringify(report, null, 2)}\n`

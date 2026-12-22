@@ -42,8 +42,8 @@ Wired directly into `shipwright pipeline` (`pipeline-stage-v6.ts`) and rendered 
 Boots a real loopback HTTP twin reproducing SaaS/webhook behavior, injects configurable chaos faults (`--chaos-rate`), and asserts SLOs deterministically before merge:
 
 ```bash
-shipwright twin verify --json
-shipwright twin chaos --chaos-rate 1.0 --json
+shipwright twin verify --demo --json
+shipwright twin chaos --demo --chaos-rate 1.0 --json
 ```
 
 ## 5. Dim-Factory Escalation & Structural Trust Hardening

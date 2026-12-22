@@ -10,6 +10,7 @@ export interface StrategicIO {
 }
 
 interface StrategicEvent {
+  readonly result?: string;
   readonly type?: string;
   readonly ts?: string;
   readonly ts_epoch?: number;
@@ -22,7 +23,6 @@ const HELP_TEXT = [
   "Usage: shipwright strategic <command>",
   "",
   "Commands:",
-  "  run         Run strategic analysis cycle (requires CLAUDE_CODE_OAUTH_TOKEN)",
   "  status      Show strategic agent status and cooldown",
   "  outcomes    Show tracked strategic issue outcomes",
   "  context     Gather codebase and pipeline metrics context",
@@ -106,31 +106,29 @@ async function handleContextAndPrompt(
   const scripts = await ws.listDir(`${ws.cwd}/scripts`);
   const shFiles = scripts.filter((f) => f.endsWith(".sh") && !f.endsWith("-test.sh"));
   const testFiles = scripts.filter((f) => f.endsWith("-test.sh"));
+  const runs = (await readEvents(ws)).filter((e) => e.type === "pipeline.completed");
+  const succeeded = runs.filter((e) => e.result === "success").length;
+  const rate =
+    runs.length === 0 ? "unknown (no runs)" : `${Math.round((succeeded / runs.length) * 100)}%`;
   const ctxText = [
     `TOTAL_SCRIPTS=${shFiles.length}`,
     `TOTAL_TESTS=${testFiles.length}`,
     `UNTESTED_COUNT=${Math.max(0, shFiles.length - testFiles.length)}`,
-    "SUCCESS_RATE=100%",
-    "PIPELINES_COMPLETED=0",
-    "COMMON_FAILURES=none",
+    `SUCCESS_RATE=${rate}`,
+    `PIPELINES_COMPLETED=${runs.length}`,
   ].join("\n");
   if (sub === "context") {
     io.out(ctxText);
     return 0;
   }
-  const strategy = (await ws.readText(`${ws.cwd}/STRATEGY.md`)) ?? "Strategy roadmap";
+  const strategy =
+    (await ws.readText(`${ws.cwd}/STRATEGY.md`)) ?? "(this repository has no STRATEGY.md)";
   io.out(
     [
       "# Strategy",
       strategy.slice(0, 400),
       "## Current Codebase",
       ctxText,
-      "## Recent Pipeline Performance",
-      "Healthy",
-      "## Platform Health",
-      "All gates passing",
-      "## Past Strategic",
-      "None",
       "## Rules",
       "Output blocks starting with ISSUE_TITLE: separated by ---",
     ].join("\n\n"),
@@ -162,14 +160,6 @@ export async function runStrategic(
   if (sub === "parse") {
     const parsed = parseStrategicProposals(args.slice(1).join(" "));
     io.out(`${parsed.length}:0`);
-    return 0;
-  }
-  if (sub === "run") {
-    if (!ws.env.CLAUDE_CODE_OAUTH_TOKEN) {
-      io.err("CLAUDE_CODE_OAUTH_TOKEN is required to run strategic analysis.");
-      return 1;
-    }
-    io.out("Strategic cycle ready.");
     return 0;
   }
   io.err(`Unknown command: ${sub}`);

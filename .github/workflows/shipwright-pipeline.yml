@@ -315,7 +315,7 @@ jobs:
 
           if [[ -f "./src/cli.ts" ]] && command -v bun >/dev/null 2>&1; then
             RISK_OUTPUT=$(bun ./src/cli.ts predict risk --issue "$ISSUE_NUMBER" --json 2>/dev/null || echo "{}")
-            RISK_LEVEL=$(echo "$RISK_OUTPUT" | jq -r '.risk_level // "unknown"' 2>/dev/null || echo "unknown")
+            RISK_LEVEL=$(echo "$RISK_OUTPUT" | jq -r '.level // "unknown"' 2>/dev/null || echo "unknown")
             RISK_SCORE=$(echo "$RISK_OUTPUT" | jq -r '.risk_score // "0"' 2>/dev/null || echo "0")
 
             echo "Risk assessment: level=$RISK_LEVEL score=$RISK_SCORE"

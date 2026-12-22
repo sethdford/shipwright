@@ -14,7 +14,7 @@ Shipwright v7.0 shifts human engineering effort from reviewing generated diffs t
 | **3. Review-by-Exception Policy** | `shipwright exception check --base main` | Classifies diffs into `implementation`, `specification`, `verification_kernel`, and `irreversible_side_effect`. Pure implementation changes qualify for `zero_human_review`. |
 | **4. Differential Shadow Twin** | `shipwright shadow replay --base-url <u1> --candidate-url <u2> --traces <f>` | Mines runtime HTTP status, JSON key schema, and p99 latency invariants and proves zero unintended behavioral drift against production-like traffic. |
 | **5. `< 250`-LOC PCC Merge Kernel** | `shipwright pcc verify --bundle <bundle.json>` | Zero-dependency, `246`-LOC Trusted Computing Base enforcing all 8 proof gates (`G1_FORMAL_SPEC`–`G8_SIGNED_RECEIPT`), self-verified by live Z3 theorem `PCC-001`. |
-| **6. Progressive Canary & Auto-Invariant** | `shipwright canary evaluate --stage 1 --error-pct 0.2 --p99-ms 85` | Advances verified changes `1% → 10% → 50% → 100%`. Any SLO breach rolls back immediately and compiles a permanent `@smt-invariant` + holdout directive. |
+| **6. Progressive Canary & Auto-Invariant** | `shipwright canary evaluate --stage 1 --error-pct 0.2 --p99-ms 85 --samples 300` | Advances verified changes `1% → 10% → 50% → 100%`. Any SLO breach rolls back immediately and compiles a permanent `@smt-invariant` + holdout directive. |
 
 ## End-to-End CLI Walkthrough
 

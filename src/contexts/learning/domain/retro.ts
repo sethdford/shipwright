@@ -18,10 +18,11 @@ export interface SprintAnalysis {
   readonly total: number;
   readonly succeeded: number;
   readonly failed: number;
-  readonly quality_score: number;
+  /** Null when no run finished: no data is not a perfect score. */
+  readonly quality_score: number | null;
   readonly retries: number;
   readonly avg_duration_s: number;
-  readonly slowest_stage: string;
+  readonly slowest_stage: string | null;
   readonly agents: readonly string[];
 }
 
@@ -60,12 +61,12 @@ export function analyzeSprintEvents(events: readonly RetroEvent[]): SprintAnalys
     }
   }
   const total = succeeded + failed;
-  const slowest_stage = [...stageDurs.entries()].sort((a, b) => b[1] - a[1])[0]?.[0] ?? "build";
+  const slowest_stage = [...stageDurs.entries()].sort((a, b) => b[1] - a[1])[0]?.[0] ?? null;
   return {
     total,
     succeeded,
     failed,
-    quality_score: total > 0 ? Math.round((succeeded / total) * 100) : 100,
+    quality_score: total > 0 ? Math.round((succeeded / total) * 100) : null,
     retries,
     avg_duration_s: total > 0 ? Math.round(durSum / total) : 0,
     slowest_stage,
@@ -75,6 +76,8 @@ export function analyzeSprintEvents(events: readonly RetroEvent[]): SprintAnalys
 
 export function generateImprovementActions(analysis: SprintAnalysis): readonly string[] {
   const actions: string[] = [];
+  if (analysis.quality_score === null)
+    return ["No finished runs in this period, so there is nothing to improve on."];
   if (analysis.quality_score < 70 || analysis.failed > 0) {
     actions.push(
       `Improve pipeline success rate (currently ${analysis.quality_score}%, ${analysis.failed} failed run(s)).`,
@@ -111,7 +114,7 @@ export function renderRetroHelp(): string {
 
 export function renderRetroSummary(analysis: SprintAnalysis): string {
   return [
-    `▸ Sprint Summary (${analysis.total} runs, quality=${analysis.quality_score}%, avg=${formatRetroDuration(analysis.avg_duration_s)})`,
+    `▸ Sprint Summary (${analysis.total} runs, quality=${analysis.quality_score === null ? "no data" : `${analysis.quality_score}%`}, avg=${formatRetroDuration(analysis.avg_duration_s)})`,
     JSON.stringify(analysis),
   ].join("\n");
 }
