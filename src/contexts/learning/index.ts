@@ -67,6 +67,7 @@ export {
   renderEvolveHarnessHelp,
   renderHarnessEvolveReport,
 } from "./domain/harness-evolve-render";
+export * from "./domain/last-attempt";
 export * from "./domain/lesson-trial";
 export {
   decayMemoryEntries,

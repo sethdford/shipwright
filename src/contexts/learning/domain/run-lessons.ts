@@ -4,6 +4,7 @@
  * failure nobody fixed is not a lesson. Pure: the log of records is read and written by an adapter.
  */
 import { fnv1a, normalizeErrorLine } from "./failure";
+import type { AttemptEnd } from "./last-attempt";
 
 interface RecordBase {
   /** The repository the run worked on; lessons are never shared between repositories. */
@@ -38,7 +39,14 @@ export interface ResultRecord extends RecordBase {
   readonly repairs: number;
   readonly costUsd: number;
 }
-export type LessonRecord = RepairRecord | FailureRecord | OfferRecord | ResultRecord;
+/** How a run on an issue ended; no `failure` when it succeeded. */
+export interface AttemptRecord extends RecordBase {
+  readonly kind: "attempt";
+  readonly issue: string;
+  readonly failure?: Omit<AttemptEnd, "issue">;
+}
+export type LessonRecord =
+  RepairRecord | FailureRecord | OfferRecord | ResultRecord | AttemptRecord;
 
 export interface RunLesson {
   readonly signature: string;
