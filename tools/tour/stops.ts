@@ -109,7 +109,7 @@ const MACHINE: readonly Stop[] = [
   { argv: "mcp-server --list", says: /shipwright_capabilities_list/ },
   { argv: "auth status", says: /Not logged in/ },
   { argv: "github-app status", says: /not configured/ },
-  { argv: "stream list", says: /No active streams/ },
+  { argv: "stream list", says: /No streams recorded/ },
   { argv: "public-dashboard list", says: /\(none\)/ },
   { argv: "dashboard status", says: /not running/ },
   { argv: "stall-detector status", says: /not running/ },
