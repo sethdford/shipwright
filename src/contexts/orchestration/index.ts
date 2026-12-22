@@ -60,6 +60,7 @@ export * from "./application/runtime-cli";
 export { runSre } from "./application/sre";
 export * from "./application/topology-cli";
 export type * from "./daemon-ports";
+export * from "./domain/alert-webhooks";
 export * from "./domain/breaker";
 export {
   type BudgetVerdict,

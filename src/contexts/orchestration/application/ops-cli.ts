@@ -8,6 +8,7 @@
 import type { Durability, FenceToken, IdempotencyKey } from "../../../shared/kernel/durability";
 import { idempotencyKey } from "../../../shared/kernel/durability";
 import type { WorkspaceStore } from "../../../shared/kernel/ports";
+import { parseIncomingAlertWebhook } from "../domain/alert-webhooks";
 import {
   compileOpsBlastRadiusSmt,
   DEFAULT_OPS_POLICY,
@@ -119,7 +120,7 @@ async function loadCustomAlert(
     const raw = await ws.readText(file).catch(() => null);
     if (!raw) return null;
     try {
-      return JSON.parse(raw) as OpsAlertSignal;
+      return parseIncomingAlertWebhook(JSON.parse(raw));
     } catch {
       return null;
     }
