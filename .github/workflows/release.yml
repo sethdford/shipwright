@@ -25,8 +25,27 @@ on:
 permissions:
   contents: write
 
+# Nothing is built or published before the full test suites pass on the tagged commit itself. They
+# run here rather than being looked up: `main` is not protected, and a tag can point anywhere.
 jobs:
+  test:
+    uses: ./.github/workflows/test.yml
+    permissions:
+      contents: read
+    secrets: inherit
+
+  ts-check:
+    uses: ./.github/workflows/ts-check.yml
+    permissions:
+      contents: read
+
+  e2e-smoke:
+    uses: ./.github/workflows/e2e-smoke.yml
+    permissions:
+      contents: read
+
   build:
+    needs: [test, ts-check, e2e-smoke]
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
