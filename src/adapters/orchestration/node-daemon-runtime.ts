@@ -189,7 +189,6 @@ export class NodeDaemonRuntime implements DaemonRuntimePort {
       cpuCores: Math.max(1, cpus().length),
       loadAvg1m: loadavg()[0] ?? 0,
       availMemGb: Math.max(1, Math.floor(freemem() / 1024 ** 3)),
-      freeDiskKb: 10_000_000,
     };
   }
 }

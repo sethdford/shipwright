@@ -3803,8 +3803,10 @@ Boots a real loopback HTTP twin reproducing SaaS/webhook behavior, injects confi
 
 ```bash
 shipwright twin verify --demo --json
-shipwright twin chaos --demo --chaos-rate 1.0 --json
+shipwright twin chaos --demo --chaos-rate 0.25 --json
 ```
+
+`--chaos-rate` is the share of the requests to a route that get its fault. The replay repeats often enough for that share: at `0.25` it runs four times, and one of the four webhook calls is slow.
 
 ## 5. Dim-Factory Escalation & Structural Trust Hardening
 

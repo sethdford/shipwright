@@ -28,7 +28,6 @@ export interface SystemResources {
   readonly cpuCores: number;
   readonly loadAvg1m: number;
   readonly availMemGb: number;
-  readonly freeDiskKb: number;
 }
 
 export interface DaemonRuntimePort {

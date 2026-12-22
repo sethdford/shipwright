@@ -71,6 +71,11 @@ export const SAMPLES: Readonly<Record<string, string>> = {
   "samples/half-evidence.json": json({
     bindings: [{ reqId: "REQ-001", artifact: "orders.test.ts", kind: "unit_test", passed: true }],
   }),
+  "samples/project/config/policy.json": json({
+    evidence: {
+      collectors: [{ name: "adds-up", type: "cli", command: "expr 2 + 3", expectedExitCode: 0 }],
+    },
+  }),
   "samples/campaign.json": json(CAMPAIGN),
   "samples/tasks.json": json({ name: "tour", tasks: [TASK] }),
   "samples/arms.json": json({

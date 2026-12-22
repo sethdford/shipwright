@@ -98,10 +98,11 @@ export class FsEvidencePort implements EvidencePort {
     writeFileSync(isAbsolute(relPath) ? relPath : join(this.repoDir(), relPath), text);
   }
 
+  /** The command is a line from the project's own policy, such as `bun test`. */
   async runShellCommand(command: string, timeoutSec: number): Promise<EvidenceShellResult> {
     const startMs = Date.now();
     const argv = existsSync(TEST_GATE_SCRIPT)
-      ? ["bash", TEST_GATE_SCRIPT, command]
+      ? ["bash", TEST_GATE_SCRIPT, "bash", "-c", command]
       : ["bash", "-c", command];
     const res = await this.runner.run({
       argv,

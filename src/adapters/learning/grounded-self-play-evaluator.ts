@@ -7,9 +7,9 @@
  */
 
 import {
+  applyChaosPreset,
   DEFAULT_TWIN_MANIFEST,
   evaluateReplayOutcomes,
-  type TwinManifest,
   type TwinRuntimePort,
 } from "../../contexts/delivery";
 import {
@@ -118,10 +118,11 @@ function criticReasonFor(
   total: number,
   suggestedGuards: readonly string[],
 ) {
+  const guard = suggestedGuards[0] ? ` and synthesized guard: ${suggestedGuards[0]}` : "";
   if (passed) {
     if (fixture.expectProved)
       return `Live Z3 proved sound function (${certificate.proved}/${total} unsat)`;
-    return `Live Z3 caught real bug and synthesized guard: ${suggestedGuards[0]}`;
+    return `Live Z3 caught real bug${guard}`;
   }
   return `Live Z3 outcome mismatch (verdict=${certificate.verdict}, guards=${suggestedGuards.length})`;
 }
@@ -148,7 +149,7 @@ async function evaluateQualityChallenge(
     const { certificate, suggestedGuards } = res.report;
     const total = certificate.obligations.length;
     const isProved = certificate.verdict === "proved" && total > 0;
-    const passed = fixture.expectProved ? isProved : !isProved && suggestedGuards.length > 0;
+    const passed = fixture.expectProved ? isProved : certificate.verdict === "counterexample";
     return {
       evidenceKind: "z3-spec-synth",
       solverSummary: `Z3 ${certificate.verdict} (${certificate.proved}/${total} unsat, guards=${suggestedGuards.length})`,
@@ -160,16 +161,19 @@ async function evaluateQualityChallenge(
   }
 }
 
+/** A webhook that is down, which the replay may recover from, and a slow health check. */
+const TWIN_FAULTS = [
+  { targetPath: "/webhooks/ci", fault: "http-503" },
+  { targetPath: "/api/v3/health", fault: "latency", latencyMs: 50 },
+] as const;
+
 async function evaluateDeliveryChallenge(
   ch: SelfPlayChallenge,
   deps: GroundedSelfPlayDeps,
 ): Promise<SelfPlayEvaluation> {
-  const chaosRate = Math.min(0.5, Math.round(ch.difficulty * 3) / 100);
-  const manifest: TwinManifest = {
-    ...DEFAULT_TWIN_MANIFEST,
-    name: `sage-twin-d${ch.difficulty}`,
-    faults: DEFAULT_TWIN_MANIFEST.faults.map((f) => ({ ...f, rate: chaosRate })),
-  };
+  const chaosRate = ch.difficulty / 10;
+  const twin = { ...DEFAULT_TWIN_MANIFEST, name: `sage-twin-d${ch.difficulty}` };
+  const manifest = applyChaosPreset(twin, chaosRate, TWIN_FAULTS);
   const exec = await deps.twin().executeReplay(manifest);
   const report = evaluateReplayOutcomes(manifest, exec.outcomes, exec.postgresReachable);
   return {

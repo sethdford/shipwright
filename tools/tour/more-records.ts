@@ -113,6 +113,11 @@ export const MORE_PROJECT: readonly Stop[] = [
   { argv: "testgen threshold show", says: /75%/ },
   { argv: "testgen threshold set 900", code: 1, says: /between 0 and 100/ },
   { argv: "evidence capture", says: /No evidence collectors defined/ },
+  {
+    argv: "evidence capture",
+    says: /adds-up: passed|✓.*adds-up/,
+    env: { REPO_DIR: "samples/project" },
+  },
   { argv: "evidence artifact readme README.md", says: /readme: captured/ },
   { argv: "evidence verify", says: /./, code: 1 },
   { argv: "evidence pre-pr", says: /pre-PR evidence check/, code: 1 },

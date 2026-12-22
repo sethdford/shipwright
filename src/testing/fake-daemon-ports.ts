@@ -115,7 +115,7 @@ const DEFAULT_PREFLIGHT: PreflightReport = {
   ghAuthenticated: true,
 };
 
-const DEFAULT_RESOURCES = { cpuCores: 4, loadAvg1m: 0.5, availMemGb: 8, freeDiskKb: 5_000_000 };
+const DEFAULT_RESOURCES = { cpuCores: 4, loadAvg1m: 0.5, availMemGb: 8 };
 
 function makeFakeRuntime(c: FakeDaemonControls): DaemonRuntimePort {
   return {
