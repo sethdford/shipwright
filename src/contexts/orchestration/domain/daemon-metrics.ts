@@ -1,18 +1,8 @@
+import { computeCompoundStats, type DaemonEvent } from "./daemon-rounds";
 import { type DoraGrade, gradeOf } from "./dora-grade";
 
+export type { DaemonEvent } from "./daemon-rounds";
 export { type DoraGrade, type DoraMetric, doraGrade } from "./dora-grade";
-
-export interface DaemonEvent {
-  readonly type: string;
-  readonly ts?: string;
-  readonly tsEpoch?: number;
-  readonly result?: string;
-  readonly durationS?: number;
-  readonly stage?: string;
-  readonly issue?: string | number;
-  readonly cycle?: number;
-  readonly passed?: boolean | string;
-}
 
 export interface StageTiming {
   readonly stage: string;
@@ -120,26 +110,6 @@ function computeStageTimings(events: readonly DaemonEvent[]): StageTiming[] {
       avg: Math.floor(durs.reduce((a, b) => a + b, 0) / durs.length),
     }))
     .sort((a, b) => b.avg - a.avg);
-}
-
-function computeCompoundStats(events: readonly DaemonEvent[]) {
-  const cycles = events.filter((e) => e.type === "compound.cycle");
-  const firstPass = cycles.filter((e) => e.cycle === 1);
-  const firstPassSuccess = firstPass.filter((e) => e.passed === true || e.passed === "true").length;
-  const firstPassPct =
-    firstPass.length > 0 ? Math.round((firstPassSuccess / firstPass.length) * 100) : 0;
-  const maxByIssue = new Map<string, number>();
-  for (const c of cycles) {
-    const key = String(c.issue ?? "");
-    const cur = c.cycle ?? 0;
-    if (cur > (maxByIssue.get(key) ?? 0)) maxByIssue.set(key, cur);
-  }
-  const avg =
-    maxByIssue.size > 0
-      ? Math.floor(([...maxByIssue.values()].reduce((a, b) => a + b, 0) / maxByIssue.size) * 10) /
-        10
-      : 0;
-  return { firstPassPct, avgCycles: avg, firstPassSuccess, firstPassTotal: firstPass.length };
 }
 
 function computePatrolStats(events: readonly DaemonEvent[]) {

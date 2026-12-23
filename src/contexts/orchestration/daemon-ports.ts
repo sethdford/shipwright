@@ -136,6 +136,8 @@ export interface LegacyDaemonState {
 export interface DaemonObservabilityReader {
   readLegacyEvents(): Promise<Result<readonly DaemonEvent[] | null, AdapterError>>;
   readLegacyState(): Promise<LegacyDaemonState | null>;
+  /** The issues that wait for a free worker. */
+  queuedIssues(): readonly number[];
   readLogTail(lines: number): Promise<readonly string[] | null>;
   followLog(onLine: (line: string) => void): Promise<void>;
   readQualityMemory(): Promise<QualityMemory | null>;

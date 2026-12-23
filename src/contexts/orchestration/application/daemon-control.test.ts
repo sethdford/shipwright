@@ -38,6 +38,7 @@ describe("daemon control, metrics, triage, and patrol use cases", () => {
       result: "success",
       duration: "15m 0s",
     });
+    controls.queued = [11, 12, 11];
     const status = await runDaemonStatus(ports);
     expect(status.ok).toBe(true);
     if (!status.ok) return;
@@ -45,6 +46,7 @@ describe("daemon control, metrics, triage, and patrol use cases", () => {
     expect(status.value.pid).toBe(1234);
     expect(status.value.activeJobs.map((j) => j.issue)).toEqual([10]);
     expect(status.value.completed.map((c) => c.issue)).toEqual([9]);
+    expect(status.value.queued).toEqual([11, 12]);
   });
 
   test("runDaemonStop sends durable shutdown signal, cleans PID, and kills tmux", async () => {

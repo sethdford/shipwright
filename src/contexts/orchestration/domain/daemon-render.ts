@@ -134,6 +134,10 @@ function renderMetricsTail(m: DaemonMetricsReport): string[] {
 }
 
 export function renderMetricsHuman(m: DaemonMetricsReport, nowIso: string): string {
+  const firstPass =
+    m.first_pass_total > 0
+      ? `${m.effectiveness.first_pass_pct}%  (${m.first_pass_success}/${m.first_pass_total})`
+      : "no finished run yet";
   return [
     "",
     "━━━ Autonomous Team Metrics ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━",
@@ -146,8 +150,8 @@ export function renderMetricsHuman(m: DaemonMetricsReport, nowIso: string): stri
     `    MTTR                ${formatDuration(m.dora.mttr.avg_s)}              ${m.dora.mttr.grade}`,
     "",
     "  EFFECTIVENESS",
-    `    First-pass quality  ${m.effectiveness.first_pass_pct}%  (${m.first_pass_success}/${m.first_pass_total})`,
-    `    Compound cycles avg ${m.effectiveness.avg_compound_cycles}`,
+    `    First-pass quality  ${firstPass}`,
+    `    Rounds per issue    ${m.effectiveness.avg_compound_cycles}`,
     "",
     "  THROUGHPUT",
     `    Issues processed    ${m.throughput.issues_processed}`,

@@ -44,7 +44,10 @@ const VIEWS: readonly Stop[] = [
   { argv: "replay list", says: /#2 +failure/ },
   { argv: "feedback health", says: /Success Rate: 100%/ },
   { argv: "daemon status", says: /⏸ #3 {2}waiting/ },
-  { argv: "daemon metrics", says: /Issues processed +4/ },
+  {
+    argv: "daemon metrics",
+    says: /First-pass quality +\d+% +\(\d+\/[1-9][\s\S]*Issues processed +4/,
+  },
   { argv: "pipeline status", says: /issue #2, failure/ },
   { argv: "fleet metrics", says: /TOTAL +2 +1 +1/ },
   { argv: "optimize report", says: /Outcomes analyzed: +2 \(1 succeeded, 50% pass rate\)/ },

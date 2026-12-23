@@ -28,6 +28,26 @@ describe("daemon-metrics", () => {
     expect(formatDuration(3720)).toBe("1h 2m 0s");
   });
 
+  test("an issue passes on the first try when its first run succeeds without a repair", () => {
+    const run = (issue: number, result: string, selfHealCycles: number) => ({
+      type: "pipeline.completed",
+      tsEpoch: 1000,
+      issue,
+      result,
+      selfHealCycles,
+    });
+    const runs = [
+      run(1, "success", 0),
+      run(2, "success", 1),
+      run(3, "failure", 0),
+      run(3, "success", 0),
+      run(4, "success", 0),
+    ];
+    const report = computeDaemonMetrics(runs, 7, 2000);
+    expect(report).toMatchObject({ first_pass_success: 2, first_pass_total: 4 });
+    expect(report?.effectiveness).toEqual({ first_pass_pct: 50, avg_compound_cycles: 1.5 });
+  });
+
   test("computeDaemonMetrics aggregates DORA, compound, autonomy, and patrol stats", () => {
     const now = 1_760_000_000;
     const events: DaemonEvent[] = [
