@@ -180,8 +180,9 @@ export async function createTourWorld(options: TourWorldOptions = {}) {
     SHIPWRIGHT_STATE_DIR: test.stateDir,
   };
   makeRepo(cwd, env);
-  const anHourAgo = Date.now() - 3_600_000;
-  await seedJournal(env, join(test.stateDir, "durability.db"), storyRows(runs, anHourAgo));
+  // An hour ago, but still today: what the views call "today" starts at midnight UTC.
+  const from = Math.max(Date.now() - 3_600_000, new Date().setUTCHours(0, 0, 1, 0));
+  await seedJournal(env, join(test.stateDir, "durability.db"), storyRows(runs, from));
 
   const connected = [
     ...(options.github ? [connectGithub(cwd, test.home, env)] : []),

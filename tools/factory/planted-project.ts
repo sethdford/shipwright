@@ -1,15 +1,15 @@
 import { execFileSync } from "node:child_process";
 import { mkdirSync, writeFileSync } from "node:fs";
-import { join } from "node:path";
+import { dirname, join } from "node:path";
 import { type PlantedCase, testText } from "./planted-cases";
 
 export type Version = "right" | "wrong";
 
-export const ownTest = (c: PlantedCase): string => c.file.replace(/\.ts$/, ".test.ts");
-
 function put(dir: string, files: Readonly<Record<string, string>>): void {
-  mkdirSync(dir, { recursive: true });
-  for (const [name, text] of Object.entries(files)) writeFileSync(join(dir, name), text);
+  for (const [name, text] of Object.entries(files)) {
+    mkdirSync(dirname(join(dir, name)), { recursive: true });
+    writeFileSync(join(dir, name), text);
+  }
 }
 
 const PROJECT = {
@@ -27,7 +27,7 @@ export function makeRepo(dir: string, c: PlantedCase, version: Version): void {
   git("add", ".");
   git("commit", "-q", "-m", "chore: start");
   git("checkout", "-q", "-b", "change");
-  put(dir, { [c.file]: c[version], [ownTest(c)]: testText(c, c.tests) });
+  put(dir, { ...c[version], [c.testPath]: testText(c, c.tests) });
   git("add", ".");
   git("commit", "-q", "-m", `feat: ${c.title}`);
 }
@@ -39,9 +39,7 @@ export function passesOn(
   version: Version,
   test: { readonly path: string; readonly content: string },
 ): boolean {
-  put(dir, { ...PROJECT, ...c.before, [c.file]: c[version] });
-  mkdirSync(join(dir, test.path, ".."), { recursive: true });
-  writeFileSync(join(dir, test.path), test.content);
+  put(dir, { ...PROJECT, ...c.before, ...c[version], [test.path]: test.content });
   const run = Bun.spawnSync([process.execPath, "test", `./${test.path}`], {
     cwd: dir,
     env: { PATH: process.env.PATH, HOME: dir },

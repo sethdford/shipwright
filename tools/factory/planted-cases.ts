@@ -8,29 +8,35 @@ export interface PlantedCase {
   readonly body: string;
   /** The project before the change. */
   readonly before: Readonly<Record<string, string>>;
-  /** The file that the change writes, and its two versions. */
-  readonly file: string;
-  readonly right: string;
-  readonly wrong: string;
+  /** The files that the change writes, in its two versions. */
+  readonly right: Readonly<Record<string, string>>;
+  readonly wrong: Readonly<Record<string, string>>;
+  /** Where the change's own test is. */
+  readonly testPath: string;
   /** What the change's own test checks, and what shows the bug. */
   readonly tests: string;
   readonly proof: string;
   readonly imports: string;
 }
 
-const swap = (text: string, from: string, to: string): string => {
+/** Replaces the one place where `from` is. */
+export const swap = (text: string, from: string, to: string): string => {
   if (text.split(from).length !== 2) throw new Error(`"${from}" is not there exactly once`);
   return text.replace(from, to);
 };
 
-type Draft = Omit<PlantedCase, "wrong" | "before"> & {
+interface Draft extends Omit<PlantedCase, "right" | "wrong" | "before" | "testPath"> {
+  readonly file: string;
+  readonly right: string;
   readonly bug: readonly [right: string, wrong: string];
   readonly before?: PlantedCase["before"];
-};
-const planted = ({ bug, before = {}, ...c }: Draft): PlantedCase => ({
+}
+const planted = ({ bug, before = {}, file, right, ...c }: Draft): PlantedCase => ({
   ...c,
   before,
-  wrong: swap(c.right, ...bug),
+  right: { [file]: right },
+  wrong: { [file]: swap(right, ...bug) },
+  testPath: file.replace(/\.ts$/, ".test.ts"),
 });
 
 export const CASES: readonly PlantedCase[] = [

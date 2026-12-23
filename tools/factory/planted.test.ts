@@ -3,17 +3,18 @@ import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { CASES, testText } from "./planted-cases";
-import { ownTest, passesOn, type Version } from "./planted-project";
+import { LARGE_CASES } from "./planted-large";
+import { passesOn, type Version } from "./planted-project";
 import { summary, verdictOn } from "./planted-verdict";
 
 const root = mkdtempSync(join(tmpdir(), "sw-planted-test-"));
 afterAll(() => rmSync(root, { recursive: true, force: true }));
 
-for (const c of CASES) {
+for (const c of [...CASES, ...LARGE_CASES]) {
   test(`${c.name}: its own test misses the bug, and the proof shows it`, () => {
     const passes = (version: "right" | "wrong", kind: "tests" | "proof") => {
       const dir = join(root, c.name, `${version}-${kind}`);
-      return passesOn(dir, c, version, { path: ownTest(c), content: testText(c, c[kind]) });
+      return passesOn(dir, c, version, { path: c.testPath, content: testText(c, c[kind]) });
     };
     expect([passes("right", "tests"), passes("wrong", "tests")]).toEqual([true, true]);
     expect([passes("right", "proof"), passes("wrong", "proof")]).toEqual([true, false]);
