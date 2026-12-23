@@ -2,6 +2,7 @@
 import {
   type CascadeVerifierKind,
   type ComplexityTier,
+  configuredProviders,
   decideCascadeStep,
   FRONTIER_MODEL_CATALOG,
   type ModelProvider,
@@ -29,8 +30,8 @@ function numFlag(args: readonly string[], name: string, fallback: number): numbe
   return Number.isFinite(parsed) ? parsed : fallback;
 }
 
-function parseProviders(raw: string | undefined): ModelProvider[] {
-  if (!raw) return ["anthropic", "openai", "google"];
+function parseProviders(raw: string | undefined, setUp: ModelProvider[]): ModelProvider[] {
+  if (!raw) return setUp;
   return raw
     .split(",")
     .map((s) => s.trim().toLowerCase() as ModelProvider)
@@ -114,6 +115,30 @@ function runCascadeSubcommand(
   return 0;
 }
 
+function renderPlan(
+  ctx: CommandContext,
+  tier: ComplexityTier,
+  plan: {
+    readonly decision: ReturnType<typeof selectModelForStage>;
+    readonly crossFamilyReview: ReturnType<typeof selectCrossFamilyReviewer>;
+    readonly notSetUp: readonly ModelProvider[];
+  },
+  json: boolean,
+): void {
+  if (json) {
+    ctx.io.out(`${JSON.stringify(plan, null, 2)}\n`);
+    return;
+  }
+  const { decision, crossFamilyReview: review, notSetUp } = plan;
+  ctx.io.out(`Stage: ${decision.stage} (${tier}) -> ${decision.provider}/${decision.model}\n`);
+  ctx.io.out(`Reason: ${decision.reason}\n`);
+  ctx.io.out(
+    `Cross-family reviewer: ${review.reviewerProvider}/${review.reviewerModel} (independent=${review.independentFamily})\n`,
+  );
+  if (!review.independentFamily) ctx.io.out(`${review.rationale}\n`);
+  if (notSetUp.length > 0) ctx.io.out(`Not set up here: ${notSetUp.join(", ")}\n`);
+}
+
 export const modelRouteCommand: Command = {
   name: "model-route",
   aliases: [],
@@ -145,7 +170,9 @@ export const modelRouteCommand: Command = {
     if (sub === "evolve") return runAlgoEvolveCommand(args.slice(1), ctx.workspace(), ctx.io);
     const stage = (flagVal(args, "--stage") ?? "build") as PipelineStage;
     const tier = (flagVal(args, "--tier") ?? "M").toUpperCase() as ComplexityTier;
-    const providers = parseProviders(flagVal(args, "--providers"));
+    const setUp = configuredProviders(ctx.env);
+    const providers = parseProviders(flagVal(args, "--providers"), setUp);
+    const notSetUp = providers.filter((p) => !setUp.includes(p));
     if (!STAGES.has(stage) || !TIERS.has(tier)) {
       ctx.io.err(`Invalid --stage (${stage}) or --tier (${tier})\n`);
       return 2;
@@ -157,15 +184,13 @@ export const modelRouteCommand: Command = {
       PROVIDERS.has(author) ? author : decision.provider,
       providers,
     );
-    const payload = { decision, crossFamilyReview: review, availableProviders: providers };
-    if (json) ctx.io.out(`${JSON.stringify(payload, null, 2)}\n`);
-    else {
-      ctx.io.out(`Stage: ${decision.stage} (${tier}) -> ${decision.provider}/${decision.model}\n`);
-      ctx.io.out(`Reason: ${decision.reason}\n`);
-      ctx.io.out(
-        `Cross-family reviewer: ${review.reviewerProvider}/${review.reviewerModel} (independent=${review.independentFamily})\n`,
-      );
-    }
+    const payload = {
+      decision,
+      crossFamilyReview: review,
+      availableProviders: providers,
+      notSetUp,
+    };
+    renderPlan(ctx, tier, payload, json);
     return 0;
   },
 };

@@ -111,6 +111,7 @@ export {
   type CatalogModel,
   type ComplexityTier,
   type CrossFamilyReviewPlan,
+  configuredProviders,
   FRONTIER_MODEL_CATALOG,
   inferProviderFromModel,
   type ModelProvider,

@@ -13,8 +13,9 @@ import type {
   RiskTierRules,
 } from "../../contexts/integrations";
 import { type Durability, idempotencyKey } from "../../shared/kernel/durability";
-import type { AdapterError, ProcessRunner } from "../../shared/kernel/ports";
+import type { AdapterError, AgentRunner, ProcessRunner } from "../../shared/kernel/ports";
 import { err, ok, type Result } from "../../shared/kernel/result";
+import { commandAgent } from "../delivery/command-agent";
 import { BunProcessRunner } from "../process/bun-process-runner";
 import { withStateLease } from "../state/state-lease";
 import { GhGithubWriter } from "./gh-github-writer";
@@ -61,6 +62,10 @@ export class GhPrLifecyclePort implements PrLifecyclePort {
     private readonly env: Readonly<Record<string, string | undefined>>,
     private readonly cwd: () => string,
   ) {}
+
+  get agent(): AgentRunner {
+    return commandAgent(this.env, this.runner, this.durability, "pr-review");
+  }
 
   nowMs(): number {
     return Date.now();
