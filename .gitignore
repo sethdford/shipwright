@@ -59,3 +59,7 @@ website/.astro/
 
 # Native Rust dual-kernel build artifacts
 native/*/target/
+# Tests build the crates, and cargo writes a Cargo.lock into crates that do not track one. A
+# steward commit picked them up (#9215). zk-prover-rs tracks its lock file.
+native/*/Cargo.lock
+!native/zk-prover-rs/Cargo.lock

@@ -11,7 +11,7 @@ import { stewardFixGoal } from "./pipeline-steward-rounds";
 
 const SHA = "a".repeat(40);
 
-function fakeSteward(checksByPoll: readonly (readonly CheckRun[])[]) {
+function fakeSteward(checksByPoll: readonly (readonly CheckRun[])[], jobLog = "") {
   let poll = 0;
   const reruns: number[] = [];
   const ports = {
@@ -29,7 +29,7 @@ function fakeSteward(checksByPoll: readonly (readonly CheckRun[])[]) {
       checkRuns: async (sha: string) =>
         ok(sha === SHA ? (checksByPoll[Math.min(poll++, checksByPoll.length - 1)] ?? []) : []),
       permission: async () => ok("read"),
-      jobLog: async () => ok(""),
+      jobLog: async () => ok(jobLog),
       comments: async () => ok([]),
     },
     writer: {
@@ -97,6 +97,16 @@ describe("pipeline steward stage", () => {
     const stuck = fakeSteward([[pending]]);
     const r = await runStewardStage(state(), makeCtx(stuck.ports).ctx);
     expect(!r.ok && r.error.message).toContain("not green");
+  });
+
+  test("a re-run restarts the wait, so CI that needs most of an hour again still counts (#9215)", async () => {
+    const failed: CheckRun = { ...pass, conclusion: "failure" };
+    const polls = [...Array(50).fill([pending]), [failed], ...Array(45).fill([pending]), [pass]];
+    const lost = "##[error]Lost communication with the server";
+    const s = fakeSteward(polls, lost);
+    const st = await runStewardStage(state(), makeCtx(s.ports).ctx);
+    expect(s.reruns).toEqual([1]);
+    expect(st.ok && st.value.updates?.stewardDone).toBe(true);
   });
 
   test("in CI a PR with no checks is never done (SW_REQUIRE_CI)", async () => {
