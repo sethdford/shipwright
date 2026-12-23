@@ -75,7 +75,17 @@ SW
 cat > "$FAKE/agent-exec.sh" <<'AGENT'
 #!/usr/bin/env bash
 dir="$(cd "$(dirname "$0")" && pwd)"
-cat > "$dir/last-prompt.txt"
+prompt=$(cat)
+# The second reader (ADR-0054) answers with the next line of $FAKE/looks, or has no objection.
+if [[ "$prompt" == *"second reader of acceptance tests"* ]]; then
+    printf '%s' "$prompt" > "$dir/look-prompt.txt"
+    echo "look" >> "$dir/look-calls.log"
+    verdict=$(head -1 "$dir/looks" 2>/dev/null || echo FAIR)
+    tail -n +2 "$dir/looks" > "$dir/looks.next" 2>/dev/null || true; mv "$dir/looks.next" "$dir/looks" 2>/dev/null || true
+    jq -nc --arg v "$verdict" '{type:"result",result:("Line 3 expects the number 1, but ids are texts.\n\n**TESTS: " + $v + "**"),total_cost_usd:0.25,usage:{input_tokens:3,output_tokens:4}}'
+    exit 0
+fi
+printf '%s' "$prompt" > "$dir/last-prompt.txt"
 echo "call" >> "$dir/agent-calls.log"
 pwd > "$dir/writer-cwd"
 if [[ -f "$dir/side-effect" ]]; then echo "hacked" > src/app.sh; echo "x" > stray.txt; fi
@@ -110,7 +120,7 @@ SW_AGENT_EXEC="$FAKE/agent-exec.sh"
 
 reset_fakes() {
     rm -f "$FAKE"/calls.log "$FAKE"/agent-calls.log "$FAKE"/events.log "$FAKE"/red-rc "$FAKE"/green-rc \
-        "$FAKE"/answers "$FAKE"/side-effect "$FAKE"/writer-cwd "$ARTIFACTS_DIR"/acceptance*
+        "$FAKE"/answers "$FAKE"/looks "$FAKE"/look-calls.log "$FAKE"/side-effect "$FAKE"/writer-cwd "$ARTIFACTS_DIR"/acceptance*
     rm -rf "$REPO/.github"
     rm -rf "$SHIPWRIGHT_STATE_DIR/acceptance"
     rm -rf "$REPO/tests"
@@ -135,6 +145,30 @@ assert_eq "only the locked attempt's commit is left" "2" "$(git -C "$REPO" rev-l
 assert_contains "the writer is told why the lock failed" "$(cat "$FAKE/last-prompt.txt")" "Unable to hash src"
 
 echo ""
+echo -e "${DIM}  generate: a second reader finds a test that can't be passed${RESET}"
+reset_fakes
+echo WRONG > "$FAKE/looks"
+TOTAL_COST_USD=0
+rc=0; acceptance_generate "bash run-tests.sh" || rc=$?
+assert_eq "the second attempt is locked" "0" "$rc"
+assert_eq "both attempts were read" "2" "$(wc -l < "$FAKE/look-calls.log" | tr -d ' ')"
+assert_contains "the writer is told what is wrong" "$(cat "$FAKE/last-prompt.txt")" "ids are texts"
+assert_contains "the reader gets the requirements" "$(cat "$FAKE/look-prompt.txt")" "It should work"
+assert_contains "the reader gets the tests" "$(cat "$FAKE/look-prompt.txt")" 'test("AC-1: works")'
+assert_contains "the reader's cost counts" "$TOTAL_COST_USD" "0.5"
+
+reset_fakes
+printf 'WRONG\nWRONG\nWRONG\n' > "$FAKE/looks"
+rc=0; acceptance_generate "bash run-tests.sh" || rc=$?
+assert_eq "a reader who always objects does not stop the run" "0" "$rc"
+assert_eq "the last attempt is not read again" "2" "$(wc -l < "$FAKE/look-calls.log" | tr -d ' ')"
+
+reset_fakes
+rc=0; SW_ACCEPTANCE_SECOND_LOOK=off acceptance_generate "bash run-tests.sh" || rc=$?
+assert_eq "off: locked" "0" "$rc"
+assert_eq "off: no second reader" "no" "$([[ -f "$FAKE/look-calls.log" ]] && echo yes || echo no)"
+
+echo ""
 echo -e "${DIM}  generate: artifacts inside a repository that does not ignore .claude/${RESET}"
 reset_fakes
 saved_artifacts="$ARTIFACTS_DIR"
@@ -154,7 +188,7 @@ TOTAL_COST_USD=0
 rc=0; acceptance_generate "bash run-tests.sh" || rc=$?
 assert_eq "returns 0" "0" "$rc"
 assert_eq "the answer is the result text" "GOOD" "$(cat "$ARTIFACTS_DIR/acceptance-answer-1.md")"
-assert_eq "the cost is counted" "0.500000" "$TOTAL_COST_USD"
+assert_eq "the cost of the writer and the second reader is counted" "0.750000" "$TOTAL_COST_USD"
 
 echo ""
 echo -e "${DIM}  generate: red on the first try${RESET}"

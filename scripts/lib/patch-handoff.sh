@@ -195,11 +195,10 @@ handoff_export() {
 _handoff_export_in() {
     local scratch="$1" dir="$2" base="$3" trusted="$4" out="$5"
     shift 5
-    local specs=(.) p
-    if [[ $# -gt 0 ]]; then
-        specs=()
-        for p in "$@"; do specs+=(":(literal,top)$p"); done
-    fi
+    local specs=(. "${HANDOFF_EXCLUDE_PATHSPEC[@]}") p
+    # One named file in a dot directory plus an exclusion adds nothing (git 2.43): the diff excludes too.
+    [[ $# -eq 0 ]] || specs=()
+    for p in "$@"; do specs+=(":(literal,top)$p"); done
     local gd="$scratch/git"
     _handoff_git init -q --bare "$gd" || return 1
     local objects
@@ -209,12 +208,12 @@ _handoff_export_in() {
     # The scratch index starts at the base tree; `add -A` records the agent's files as they are.
     GIT_DIR="$gd" GIT_INDEX_FILE="$scratch/index" _handoff_git read-tree "$base" || return 1
     GIT_DIR="$gd" GIT_WORK_TREE="$dir" GIT_INDEX_FILE="$scratch/index" \
-        _handoff_git add -A -- "${specs[@]}" "${HANDOFF_EXCLUDE_PATHSPEC[@]}" \
+        _handoff_git add -A -- "${specs[@]}" \
         || { _handoff_err "could not read the agent's files"; return 1; }
     local tmp="$out.tmp.$$"
     GIT_DIR="$gd" GIT_WORK_TREE="$dir" GIT_INDEX_FILE="$scratch/index" \
         _handoff_git diff --cached --binary --full-index --no-renames --no-ext-diff --no-textconv \
-        --no-color "$base" -- > "$tmp" || { rm -f "$tmp"; return 1; }
+        --no-color "$base" -- . ':(exclude,top).claude' > "$tmp" || { rm -f "$tmp"; return 1; }
     mv "$tmp" "$out"
 }
 

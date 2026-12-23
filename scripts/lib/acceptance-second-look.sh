@@ -1,0 +1,79 @@
+#!/usr/bin/env bash
+# acceptance-second-look.sh — before the acceptance tests are locked, a second reader looks for tests
+# that no correct change can pass (ADR-0054). Proven red says that a test fails now, not that it can
+# ever pass: one that expects the number 1 where the project's ids are texts fails for both reasons,
+# and the builder may not touch it. Sourced by acceptance-tests.sh.
+[[ -n "${_ACCEPTANCE_SECOND_LOOK_LOADED:-}" ]] && return 0
+_ACCEPTANCE_SECOND_LOOK_LOADED=1
+
+# _acceptance_look_prompt REQUIREMENTS MANIFEST RED_OUTPUT
+_acceptance_look_prompt() {
+    local requirements="$1" manifest="$2" red="$3" p
+    cat <<PROMPT
+You are the second reader of acceptance tests. They were written before the change exists, and they
+fail now, as they should. Next they are locked: the engineer who builds the change must make them
+pass and may not edit them. Find each test that a correct change could NOT make pass.
+
+Read the code that the tests use: helpers, types, existing routes and functions, test data. Then go
+through every test line by line and compare each expected value with what the project really gives.
+Look for:
+- a wrong type or shape of something that exists already, such as an id 1 where the project has "1";
+- test data that can't lead to the expected value, such as too little stock or a sum that is off;
+- an expected value that contradicts the requirements, or another behaviour that has to stay;
+- a helper, export or file that the project doesn't have and the requirements don't name.
+The output below can show it: what was received there comes from the code as it is now.
+
+A test that fails only because the change is missing is right. So is a strict one, and one that you
+would have written in another way. Do not report those.
+
+Requirements:
+${requirements}
+
+PROMPT
+    while IFS= read -r p; do
+        [[ -z "$p" || "$p" == /* || "$p" == *..* ]] && continue
+        printf 'Test file %s:\n%s\n\n' "$p" "$(head -c 20000 "$PROJECT_ROOT/$p" 2>/dev/null || true)"
+    done < <(jq -r '.tests[]?.path // empty' "$manifest" 2>/dev/null || true)
+    cat <<PROMPT
+Output of the tests now:
+$(printf '%s' "$red" | tail -c 8000)
+
+Do not write, edit or commit anything. For each test that can't pass, say in one or two sentences
+which line is wrong, what the project gives there, and where you saw that. Then end with exactly one
+line: TESTS: WRONG when there is at least one, or else TESTS: FAIR.
+PROMPT
+}
+
+# _acceptance_second_look MANIFEST REQUIREMENTS RED_OUTPUT — returns 1 and prints why when a test can't
+# be passed. It can only send tests back to their writer. No answer, or an unclear one, is no objection.
+_acceptance_second_look() {
+    local manifest="$1" requirements="$2" red="$3"
+    local answer="${ARTIFACTS_DIR}/acceptance-second-look.md" last
+    [[ "${SW_ACCEPTANCE_SECOND_LOOK:-on}" == "off" ]] && return 0
+    _acceptance_write_answer "$(_acceptance_look_prompt "$requirements" "$manifest" "$red")" "$answer" || return 0
+    last=$(grep -v '^[[:space:]]*$' "$answer" 2>/dev/null | tail -1 | tr -d '*`[:space:]' || true)
+    [[ "$last" == "TESTS:WRONG" ]] || return 0
+    echo "✗ a second reader says that no correct change can pass these tests:"
+    head -c 4000 "$answer" | sed 's/^/    /'
+    echo ""
+    return 1
+}
+
+# _acceptance_prove_and_lock MANIFEST TEST_CMD COMMAND_JSON [REQUIREMENTS] — prove the tests red, let a
+# second reader object when REQUIREMENTS are given, then lock them. Writes why not to acceptance-red.log
+# and returns non-zero when a step fails. Not for a subshell: the second reader's cost would be lost.
+_acceptance_prove_and_lock() {
+    local manifest="$1" test_cmd="$2" cmd_json="$3" requirements="${4:-}" out rc=0
+    local log="${ARTIFACTS_DIR}/acceptance-red.log"
+    local args=(verify-red --manifest "$manifest" --test-cmd "$test_cmd")
+    [[ -n "$cmd_json" ]] && args+=(--command "$cmd_json")
+    out=$(_acceptance_sandboxed "${args[@]}" 2>&1) || rc=$?
+    if [[ "$rc" -eq 0 && -n "$requirements" ]]; then
+        _acceptance_second_look "$manifest" "$requirements" "$out" > "$log" || return 1
+    fi
+    if [[ "$rc" -eq 0 ]]; then
+        out=$(_acceptance_commit_and_lock "$manifest" "$test_cmd" 2>&1) || rc=$?
+    fi
+    printf '%s\n' "$out" > "$log"
+    return "$rc"
+}

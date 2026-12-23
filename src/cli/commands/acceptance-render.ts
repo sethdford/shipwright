@@ -48,7 +48,8 @@ export function renderRed(io: CliIO, r: RedReport): void {
       ? "✓ every acceptance test fails for the right reason"
       : "✗ acceptance tests are not proven red",
   );
-  if (!r.ok) tails(io, r.runs);
+  // Also when all is well: the second reader (ADR-0054) sees what the tests received.
+  tails(io, r.runs);
 }
 
 export function renderGreen(io: CliIO, r: GreenReport): void {
