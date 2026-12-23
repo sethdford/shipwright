@@ -79,13 +79,18 @@ const ENGINEERS: Partial<Record<Fate, Engineer>> = {
 };
 /** Requests that the model refuses with "overloaded" before it answers again. */
 const OUTAGE_REQUESTS = 5;
+/**
+ * How often the engineer of a second try is wrong: once, so that the build loop puts it right, or
+ * until the loop gives up, so that the daemon has to start the issue again.
+ */
+const wrongTries = (name: string): number => (/[02468]$/.test(name) ? 3 : 1);
 
 /** One model for all issues. It keeps count per issue, as faults end after a while. */
 export function bakeModel(issues: readonly BakeIssue[]): (call: ModelCall) => ModelTurn {
   const features = issues.map((i) => i.feature);
   const fates = new Map(issues.map((i) => [i.feature.name, i.fate]));
   const refused = new Map<string, number>();
-  const failedOnce = new Set<string>();
+  const wrong = new Map<string, number>();
   return (call) => {
     const name = featureOf(call, features)?.name ?? "";
     const fate = fates.get(name) ?? "good";
@@ -94,9 +99,11 @@ export function bakeModel(issues: readonly BakeIssue[]): (call: ModelCall) => Mo
       refused.set(name, soFar + 1);
       return { status: 529 };
     }
-    if (fate === "second-try" && roleOf(call.prompt) === "build" && !failedOnce.has(name)) {
+    const wrongSoFar = wrong.get(name) ?? 0;
+    const slips = fate === "second-try" && roleOf(call.prompt) === "build";
+    if (slips && wrongSoFar < wrongTries(name)) {
       const turn = brokenEngineer(call, features);
-      if ("text" in turn) failedOnce.add(name);
+      if ("text" in turn) wrong.set(name, wrongSoFar + 1);
       return turn;
     }
     return (ENGINEERS[fate] ?? goodEngineer)(call, features);
