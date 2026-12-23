@@ -219,12 +219,12 @@ async function proveLiveDashboardAndA2AAndOtlp(env: Record<string, string | unde
     const v5Res = await fetch(`${baseUrl}/api/frontier/autonomy-v5`);
     assert(v5Res.ok, `autonomy-v5 HTTP ${v5Res.status}`);
     const v5 = (await v5Res.json()) as {
-      maturityLevel?: number;
+      activePillars?: number;
       sreIncidentsTotal?: number;
       pillars?: unknown[];
     };
     assert(
-      v5.maturityLevel === 5 && (v5.sreIncidentsTotal ?? 0) >= 1 && (v5.pillars?.length ?? 0) === 5,
+      v5.activePillars === 1 && (v5.sreIncidentsTotal ?? 0) >= 1 && (v5.pillars?.length ?? 0) === 5,
       `unexpected autonomy-v5: ${JSON.stringify(v5)}`,
     );
 

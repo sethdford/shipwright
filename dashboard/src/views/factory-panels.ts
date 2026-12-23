@@ -175,7 +175,7 @@ interface RoiRow {
   firstPassMergeRatePct: number;
   costPerMergedPrUsd: number | null;
   avgMutationKillPct: number | null;
-  riskGrade: string;
+  riskGrade: string | null;
 }
 
 let lastRoiFetchAt = 0;
@@ -189,7 +189,7 @@ function buildRoiPanelHtml(data: { models?: RoiRow[]; recommendations?: string[]
         `<tr><td>${escapeHtml(m.model)}</td><td>${m.runs}</td><td>${m.firstPassMergeRatePct}%</td>` +
         `<td>${m.costPerMergedPrUsd !== null ? `$${m.costPerMergedPrUsd.toFixed(2)}` : "n/a"}</td>` +
         `<td>${m.avgMutationKillPct !== null ? `${m.avgMutationKillPct}%` : "—"}</td>` +
-        `<td><span class="grade-badge">${escapeHtml(m.riskGrade)}</span></td></tr>`,
+        `<td><span class="grade-badge">${escapeHtml(m.riskGrade ?? "not graded")}</span></td></tr>`,
     )
     .join("");
   const recs = (data.recommendations ?? [])

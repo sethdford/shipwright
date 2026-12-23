@@ -12,7 +12,8 @@ export interface FrontierParetoPoint {
   readonly variant: string;
   readonly runs: number;
   readonly passRatePct: number;
-  readonly avgMutationKillPct: number;
+  /** Null when no mutation run was recorded for the model. */
+  readonly avgMutationKillPct: number | null;
   readonly costPerMergedPrUsd: number;
   readonly paretoOptimal: boolean;
 }
@@ -37,8 +38,6 @@ export interface FrontierControlSummary {
     readonly status: "clean" | "alert";
     readonly pinnedArtifacts: number;
     readonly driftCount: number;
-    readonly confirmedExploits: number;
-    readonly zeroFalsePositiveGate: boolean;
   };
   readonly evolution: {
     readonly variants: readonly FrontierParetoPoint[];
@@ -128,12 +127,13 @@ function countReceiptsAndPins(home: string): { receipts: number; pins: number; d
 }
 
 function computePareto(points: readonly Omit<FrontierParetoPoint, "paretoOptimal">[]): FrontierParetoPoint[] {
+  const kill = (p: Omit<FrontierParetoPoint, "paretoOptimal">) => p.avgMutationKillPct ?? 0;
   const dom = (a: Omit<FrontierParetoPoint, "paretoOptimal">, b: Omit<FrontierParetoPoint, "paretoOptimal">) =>
     a.passRatePct >= b.passRatePct &&
-    a.avgMutationKillPct >= b.avgMutationKillPct &&
+    kill(a) >= kill(b) &&
     a.costPerMergedPrUsd <= b.costPerMergedPrUsd &&
     (a.passRatePct > b.passRatePct ||
-      a.avgMutationKillPct > b.avgMutationKillPct ||
+      kill(a) > kill(b) ||
       a.costPerMergedPrUsd < b.costPerMergedPrUsd);
   return points.map((p) => ({
     ...p,
@@ -179,7 +179,7 @@ function buildOtelSummary(home: string): FrontierControlSummary["otel"] {
   const first = errors[0];
   const sampleTestSnippet = first
     ? `test("OTel regression: ${first.service ?? "service"}", () => {\n  expect(${JSON.stringify(first.errorMessage ?? "500 error")}).not.toBe("");\n});`
-    : 'test("OTel canary holdouts clean", () => {\n  expect(0).toBe(0); // Run `shipwright otel-compile --input spans.json`\n});';
+    : "No failed spans recorded. Run `shipwright otel-compile --input spans.json` to add some.";
   return {
     totalSpans: spans.length,
     errorSpans: errors.length,
@@ -197,28 +197,33 @@ const TRUST_TIERS = [
   { tier: "Tier 2", label: "Human gated", policy: "Auth, workflows, arch rules, security boundaries" },
 ] as const;
 
-const DEFAULT_PARETO_SEED = [
-  { variant: "sonnet-4.6", runs: 12, passRatePct: 91.7, avgMutationKillPct: 86, costPerMergedPrUsd: 1.4 },
-  { variant: "opus-4.6", runs: 5, passRatePct: 95.0, avgMutationKillPct: 92, costPerMergedPrUsd: 3.2 },
-  { variant: "haiku-4.5", runs: 8, passRatePct: 81.2, avgMutationKillPct: 74, costPerMergedPrUsd: 0.45 },
-] as const;
+/** Only models with a merged PR have a cost per merged PR; without one there is no point to plot. */
+function paretoPoints(roi: ReturnType<typeof loadModelRoiSummary>) {
+  return roi.models.flatMap((m) =>
+    m.costPerMergedPrUsd === null
+      ? []
+      : [
+          {
+            variant: m.model,
+            runs: m.runs,
+            passRatePct: m.firstPassMergeRatePct,
+            avgMutationKillPct: m.avgMutationKillPct,
+            costPerMergedPrUsd: m.costPerMergedPrUsd,
+          },
+        ],
+  );
+}
 
 function buildEvolution(home: string, roi: ReturnType<typeof loadModelRoiSummary>) {
-  const rawPts = roi.models.length
-    ? roi.models.map((m) => ({
-        variant: m.model,
-        runs: m.runs,
-        passRatePct: m.firstPassMergeRatePct,
-        avgMutationKillPct: m.avgMutationKillPct ?? 80,
-        costPerMergedPrUsd: m.costPerMergedPrUsd ?? m.totalCostUsd,
-      }))
-    : DEFAULT_PARETO_SEED;
-  const variants = computePareto(rawPts);
+  const variants = computePareto(paretoPoints(roi));
   const paretoFrontier = variants.filter((v) => v.paretoOptimal).map((v) => v.variant);
   return {
     variants,
     paretoFrontier,
-    signTestStatus: `Paired binomial sign-test active (alpha=0.05, 0-regression guard) · ${paretoFrontier.length} Pareto-optimal`,
+    signTestStatus:
+      variants.length === 0
+        ? "No merged pull request in the last 30 days, so there is nothing to compare."
+        : `${variants.length} model(s) with merged pull requests · ${paretoFrontier.length} Pareto-optimal`,
     hotNodes: buildFailureNodes(readEvents(home)),
   };
 }
@@ -240,8 +245,6 @@ export function loadFrontierControlSummary(
       status: drift > 0 ? "alert" : "clean",
       pinnedArtifacts: pins,
       driftCount: drift,
-      confirmedExploits: 0,
-      zeroFalsePositiveGate: true,
     },
     evolution: buildEvolution(home, roi),
     otel: buildOtelSummary(home),

@@ -16,9 +16,9 @@ export interface AutonomyPillar {
 export interface AutonomyV5Scorecard {
   readonly schema: 1;
   readonly version: "5.0";
-  readonly maturityLevel: 1 | 2 | 3 | 4 | 5;
-  readonly maturityLabel: string;
-  readonly scorePct: number;
+  readonly installedPillars: number;
+  /** Pillars that left a record on this machine. */
+  readonly activePillars: number;
   readonly durabilityBackend: string;
   readonly canarySloStatus: string;
   readonly sreIncidentsTotal: number;
@@ -117,11 +117,11 @@ function buildV5Pillars(
   canaryStatus: string,
 ): AutonomyPillar[] {
   return [
-    pillar("formal-proofs", "Neuro-Symbolic Z3 Proofs", "shipwright prove --preset all", "Durability fencing, budget-cap & trust-tier SMT-LIB2 theorems"),
-    pillar("autonomous-sre", "Autonomous SRE & OTLP", "shipwright sre heal", `${incidentCount} trigger(s), ${mitigatedCount} mitigated, canary=${canaryStatus}`),
-    pillar("ai-lead-spec-sync", "AI Lead & Spec-Sync", "shipwright lead / spec-sync", "Grounded ExecutableSpecDag + CI bidirectional drift gate"),
-    pillar("architectural-immune", "Architectural Immune System", "shipwright immune entropy", "Prose-to-ast-grep rule compiler + entropy refactor planner"),
-    pillar("merge-train-merkle", "Merge Train & Merkle Proofs", "shipwright merge-train", "Speculative conflict waves + anti-gaming sandbox + Merkle receipts"),
+    pillar("formal-proofs", "Neuro-Symbolic Z3 Proofs", "shipwright prove --preset all", "Durability fencing, budget-cap & trust-tier SMT-LIB2 theorems", "ready"),
+    pillar("autonomous-sre", "Autonomous SRE & OTLP", "shipwright sre heal", `${incidentCount} trigger(s), ${mitigatedCount} mitigated, canary=${canaryStatus}`, incidentCount > 0 ? "active" : "ready"),
+    pillar("ai-lead-spec-sync", "AI Lead & Spec-Sync", "shipwright lead / spec-sync", "Grounded ExecutableSpecDag + CI bidirectional drift gate", "ready"),
+    pillar("architectural-immune", "Architectural Immune System", "shipwright immune entropy", "Prose-to-ast-grep rule compiler + entropy refactor planner", "ready"),
+    pillar("merge-train-merkle", "Merge Train & Merkle Proofs", "shipwright merge-train", "Speculative conflict waves + anti-gaming sandbox + Merkle receipts", "ready"),
   ];
 }
 
@@ -132,14 +132,11 @@ export function loadAutonomyV5Scorecard(home: string): AutonomyV5Scorecard {
   const canary = evaluateCanarySlo(home, 5);
   const durability = describeDurabilityBackend(join(home, ".shipwright", "durability.db"));
   const pillars = buildV5Pillars(incidents.length, mitigated, canary.status);
-  const activeCount = pillars.filter((p) => p.status === "active").length;
-  const maturityLevel = Math.max(1, Math.min(5, activeCount)) as 1 | 2 | 3 | 4 | 5;
   return {
     schema: 1,
     version: "5.0",
-    maturityLevel,
-    maturityLabel: `Level ${maturityLevel} — AI-Led Autonomous Software Factory`,
-    scorePct: Math.round((activeCount / pillars.length) * 100),
+    installedPillars: pillars.length,
+    activePillars: pillars.filter((p) => p.status === "active").length,
     durabilityBackend: durability.mode,
     canarySloStatus: canary.status,
     sreIncidentsTotal: incidents.length,

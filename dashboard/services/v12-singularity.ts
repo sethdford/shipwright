@@ -12,7 +12,7 @@ export interface V12SingularityEngine {
   readonly domain: "PL/Formal" | "Security/IFC" | "Systems/Causal" | "Architecture/Evolution";
   readonly paperRef: string;
   readonly command: string;
-  readonly status: "active";
+  readonly status: "available";
   readonly detail: string;
 }
 
@@ -37,8 +37,6 @@ export interface V12SingularityScorecard {
   readonly version: string;
   readonly adr: "ADR-0037";
   readonly generation: "proof-carrying-causal-singularity";
-  readonly zeroBashCommands: "100/100";
-  readonly enginesActive: number;
   readonly totalEngines: number;
   readonly telemetry: V12LiveTelemetry;
   readonly engines: readonly V12SingularityEngine[];
@@ -51,7 +49,7 @@ const V12_ENGINES: readonly V12SingularityEngine[] = [
     domain: "PL/Formal",
     paperRef: "arXiv:2611.02285 · arXiv:2608.07625 · arXiv:2610.30059",
     command: "shipwright spec vir --demo",
-    status: "active",
+    status: "available",
     detail: "Compiles specs once to VIR-1 and lowers simultaneously to Z3 SMT-LIB2, Lean 4, TS guards, and Contrapuntal tables.",
   },
   {
@@ -60,7 +58,7 @@ const V12_ENGINES: readonly V12SingularityEngine[] = [
     domain: "PL/Formal",
     paperRef: "arXiv:2611.16289",
     command: "shipwright spec challenge --demo",
-    status: "active",
+    status: "available",
     detail: "Blocks overfitted patches missing idempotency, rollback, concurrency fencing, or boundary contracts.",
   },
   {
@@ -69,7 +67,7 @@ const V12_ENGINES: readonly V12SingularityEngine[] = [
     domain: "Security/IFC",
     paperRef: "arXiv:2610.16414 (ICSE 2026)",
     command: "shipwright guard ifc --demo",
-    status: "active",
+    status: "available",
     detail: "4-level integrity lattice + live Z3 PROVED_NON_INTERFERENT theorem blocking untrusted data at privileged sinks.",
   },
   {
@@ -78,7 +76,7 @@ const V12_ENGINES: readonly V12SingularityEngine[] = [
     domain: "Security/IFC",
     paperRef: "arXiv:2609.16302",
     command: "shipwright guard envelope --demo",
-    status: "active",
+    status: "available",
     detail: "Z3-proved autonomy ceiling (AUTO_MERGE -> DENY) with monotonic mid-run tightening on anomalies.",
   },
   {
@@ -87,7 +85,7 @@ const V12_ENGINES: readonly V12SingularityEngine[] = [
     domain: "Systems/Causal",
     paperRef: "arXiv:2605.18327",
     command: "shipwright sre causal --demo",
-    status: "active",
+    status: "available",
     detail: "Counterfactual do(node) root-cause isolation suppressing cascading symptoms and cutting investigation tokens.",
   },
   {
@@ -96,7 +94,7 @@ const V12_ENGINES: readonly V12SingularityEngine[] = [
     domain: "Systems/Causal",
     paperRef: "arXiv:2608.23740",
     command: "shipwright merge-train crdt --demo",
-    status: "active",
+    status: "available",
     detail: "Vector-clock AST symbol merge oracle broadcasting live ContractDelta updates and catching drift before merge.",
   },
   {
@@ -105,7 +103,7 @@ const V12_ENGINES: readonly V12SingularityEngine[] = [
     domain: "Architecture/Evolution",
     paperRef: "ADR-0037",
     command: "shipwright replay effect --demo",
-    status: "active",
+    status: "available",
     detail: "Compile-time capability declarations with 100% offline zero-LLM deterministic trace replay and divergence bisection.",
   },
   {
@@ -114,7 +112,7 @@ const V12_ENGINES: readonly V12SingularityEngine[] = [
     domain: "Architecture/Evolution",
     paperRef: "arXiv:2609.13890 · arXiv:2610.09824 · arXiv:2611.38501",
     command: "shipwright evolve-harness ouroboros --demo",
-    status: "active",
+    status: "available",
     detail: "Minimum-cost topology routing + Jaccard clone re-seeding + bounded self-evolution with immutable safety kernel lock.",
   },
 ];
@@ -191,8 +189,6 @@ export function loadV12SingularityScorecard(
     version: versionOverride ?? resolveVersion(),
     adr: "ADR-0037",
     generation: "proof-carrying-causal-singularity",
-    zeroBashCommands: "100/100",
-    enginesActive: V12_ENGINES.length,
     totalEngines: V12_ENGINES.length,
     telemetry: loadV12Telemetry(home),
     engines: V12_ENGINES,

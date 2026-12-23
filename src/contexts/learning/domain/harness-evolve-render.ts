@@ -37,12 +37,14 @@ export function parseEvolveHarnessArgs(args: readonly string[]): EvolveHarnessAr
 
 export function renderHarnessEvolveReport(report: HarnessEvolveReport): string {
   const lines = [
-    `Shipwright Harness Evolution (${report.totalSamples} samples, Pareto frontier: ${report.paretoFrontier.join(", ") || "none"})`,
+    `Shipwright Harness Evolution (${report.totalSamples} finished runs, Pareto frontier: ${report.paretoFrontier.join(", ") || "none"})`,
   ];
   for (const v of report.variants) {
     const tag = v.paretoOptimal ? "[PARETO]" : "        ";
+    const kill = v.avgMutationKillPct === null ? "not measured" : `${v.avgMutationKillPct}%`;
+    const cost = v.costPerPassUsd === null ? "not recorded" : `$${v.costPerPassUsd.toFixed(2)}`;
     lines.push(
-      `  ${tag} ${v.variant}: pass=${v.passRatePct}%  mutKill=${v.avgMutationKillPct}%  cost/PR=$${v.costPerMergedPrUsd.toFixed(2)}  (n=${v.runs})`,
+      `  ${tag} ${v.variant}: pass=${v.passRatePct}%  mutKill=${kill}  cost/pass=${cost}  (n=${v.runs})`,
     );
   }
   if (report.promotion) lines.push(`Promotion gate: ${report.promotion.reason}`);

@@ -8,6 +8,8 @@ export interface DoraEvent {
   readonly type: string;
   readonly tsEpoch: number;
   readonly result?: string;
+  /** How far the run came, e.g. `merged` or `pr_open` (ADR-0055). */
+  readonly outcome?: string;
   readonly durationS?: number;
   readonly issueId?: string;
   readonly iterationNum?: number;
