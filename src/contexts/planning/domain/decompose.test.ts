@@ -1,7 +1,7 @@
 import { describe, expect, test } from "bun:test";
+import { sampleDecomposeAnalysis } from "../../../testing/decompose-sample";
 import {
   analyzeCriticalPath,
-  mockDecomposeAnalysis,
   parseDecomposeAnalysis,
   parseDecomposeArgs,
   topoSortSubtasks,
@@ -11,7 +11,7 @@ import {
 
 describe("decompose domain", () => {
   test("validates acyclic DAGs, rejects cycles, and computes waves & critical path", () => {
-    const analysis = mockDecomposeAnalysis(42);
+    const analysis = sampleDecomposeAnalysis(42);
     expect(validateDecomposeDag(analysis)).toEqual({ valid: true });
     const sorted = topoSortSubtasks(analysis);
     expect(sorted.ok && sorted.value.max_wave).toBe(3);
@@ -33,7 +33,7 @@ describe("decompose domain", () => {
   });
 
   test("renders text and mermaid DAG visualizations and parses CLI args", () => {
-    const analysis = mockDecomposeAnalysis(42);
+    const analysis = sampleDecomposeAnalysis(42);
     expect(visualizeDecomposeDag(analysis, "text")).toContain("Dependencies DAG - Issue 42");
     expect(visualizeDecomposeDag(analysis, "mermaid")).toContain("task0 --> task1");
     expect(parseDecomposeAnalysis(JSON.stringify(analysis)).ok).toBe(true);

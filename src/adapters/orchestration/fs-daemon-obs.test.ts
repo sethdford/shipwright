@@ -111,10 +111,10 @@ test("quality: the average of the last ten runs that can be read", async () => {
 test("template weights, scripts and failures that came back", async () => {
   world.file(
     "state/optimization/template-weights.json",
-    '{"fast":{"sample_size":4,"success_rate":75},"odd":1,"empty":{}}',
+    '{"weights":{"tdd":{"weight":1.25,"runs":4,"success_rate":0.75},"odd":1,"empty":{}}}',
   );
   expect(await reader().readTemplateWeights()).toEqual({
-    fast: { sampleSize: 4, successRate: 75 },
+    tdd: { sampleSize: 4, successRate: 0.75 },
     empty: { sampleSize: 0, successRate: 0 },
   });
   world.file("state/optimization/template-weights.json", "1");

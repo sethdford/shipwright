@@ -20,7 +20,7 @@ bash pipeline and have not been carried over. As of v15.0.1:
 
 | You want to | Set this | Note |
 | --- | --- | --- |
-| Apply the compute router's choices | `SHIPWRIGHT_ROUTE_MODE=apply` | Default is `shadow`, which only logs. `apply` uses the tier (team and models) and the build attempts in every stage; the template, effort and cost cap are still only logged. The pipeline does not read `SHIPWRIGHT_ROUTER`; `shipwright route` does. |
+| How far to follow the compute router | `SHIPWRIGHT_ROUTE_MODE=shadow` or `apply` | Default is `size` (ADR-0060): an issue that no label sizes gets a smaller or stronger team, with the same $12 budget and one attempt; models that the template names stay. `shadow`, and any unknown value, only logs. `apply` uses the tier (team and models) and the build attempts in every stage; the template, effort and cost cap are still only logged. The pipeline does not read `SHIPWRIGHT_ROUTER`; `shipwright route` does. |
 | Block on, or skip, the merge verifier | `SHIPWRIGHT_VERIFY=enforce` or `off` | Default is `advisory`. The pipeline does not read `SHIPWRIGHT_VERIFIER`; `shipwright verify` does. |
 | Turn off the governance brief | `SHIPWRIGHT_GOVERNANCE=off` | Also drops lessons. `SHIPWRIGHT_LESSONS` applies to `shipwright governance` only. |
 | Give every run the lessons from earlier runs, or none | `SHIPWRIGHT_RUN_LESSONS=always` or `off` | Default is `trial`: one run in five that a lesson matches goes without, so that `shipwright memory ab-report` can tell whether lessons help (ADR-0048). `shipwright loop` reads it too. |

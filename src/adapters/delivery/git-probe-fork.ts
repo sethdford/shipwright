@@ -4,9 +4,12 @@ import { dirname, join } from "node:path";
 import type { ProbeForkPort } from "../../contexts/delivery";
 import type { AdapterError, ProcessRunner } from "../../shared/kernel/ports";
 import { err, ok, type Result } from "../../shared/kernel/result";
+import { cowCopy } from "../env/cow-copy";
 import { definedEnv } from "./git-loop-ops";
 
 const GIT_TIMEOUT_MS = 60_000;
+/** Installed packages, which git leaves out of a worktree. */
+const PACKAGE_DIRS = ["node_modules", ".venv", "venv"];
 
 /**
  * Creates a disposable detached git worktree fork of the candidate repository, mirrors
@@ -45,6 +48,7 @@ export class GitProbeForkAdapter implements ProbeForkPort {
       }
       addedWorktree = true;
       await this.mirrorWorkingTree(repoRoot, forkDir);
+      await this.copyPackages(repoRoot, forkDir);
       const result = await fn(forkDir);
       return ok(result);
     } catch (cause) {
@@ -60,6 +64,20 @@ export class GitProbeForkAdapter implements ProbeForkPort {
           .catch(() => {});
       }
       rmSync(tmpBase, { recursive: true, force: true });
+    }
+  }
+
+  /**
+   * Without the packages no test or check of the project runs in the fork, and critics used up their
+   * time on that (#9225, #9230, #9236). Copies, not links: a probe must not reach the candidate.
+   */
+  private async copyPackages(repoRoot: string, forkDir: string): Promise<void> {
+    for (const name of PACKAGE_DIRS) {
+      const src = join(repoRoot, name);
+      const dst = join(forkDir, name);
+      if (existsSync(src) && !existsSync(dst)) {
+        await cowCopy(this.runner, process.platform, src, dst);
+      }
     }
   }
 

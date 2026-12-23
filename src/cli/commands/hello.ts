@@ -12,7 +12,7 @@ OPTIONS
   --version, -v   Show version
 
 EXAMPLES
-  shipwright hello                 Print "hello world"
+  shipwright hello                 Print "hello world (shipwright <version>)"
   shipwright hello --help          Show this help text`;
 
 export const helloCommand: Command = {
@@ -23,7 +23,7 @@ export const helloCommand: Command = {
   async run(args, { io, version }) {
     const [arg] = args;
     if (arg === undefined) {
-      io.out(hello());
+      io.out(hello(version));
       return 0;
     }
     if (arg === "--help" || arg === "-h") {

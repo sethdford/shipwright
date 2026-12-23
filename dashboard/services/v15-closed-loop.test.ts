@@ -11,7 +11,7 @@ describe("dashboard v15 closed-loop machine-verified scorecard service (ADR-0040
       const card = loadV15ClosedLoopScorecard(home, "15.0.0");
       expect(card.version).toBe("15.0.0");
       expect(card.adr).toBe("ADR-0040");
-      expect(card.enginesActive).toBe(3);
+      expect(card.totalEngines).toBe(3);
       expect(card.totalEngines).toBe(3);
       expect(card.telemetry.lean4CicBridgesVerified).toBe(0);
       expect(card.telemetry.machineReceiptsSigned).toBe(0);

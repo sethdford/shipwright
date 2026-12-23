@@ -12,7 +12,7 @@ describe("computeParetoFrontier", () => {
         passedRuns: 7,
         passRatePct: 70,
         avgMutationKillPct: 75,
-        costPerMergedPrUsd: 2.0,
+        costPerPassUsd: 2.0,
       },
       {
         variant: "v2",
@@ -20,7 +20,7 @@ describe("computeParetoFrontier", () => {
         passedRuns: 9,
         passRatePct: 90,
         avgMutationKillPct: 88,
-        costPerMergedPrUsd: 1.5,
+        costPerPassUsd: 1.5,
       },
       {
         variant: "v3-cheap",
@@ -28,7 +28,7 @@ describe("computeParetoFrontier", () => {
         passedRuns: 8,
         passRatePct: 80,
         avgMutationKillPct: 80,
-        costPerMergedPrUsd: 0.6,
+        costPerPassUsd: 0.6,
       },
     ]);
     const byName = Object.fromEntries(out.map((v) => [v.variant, v.paretoOptimal]));

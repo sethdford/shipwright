@@ -27,7 +27,7 @@ export function resolveLoopTimeoutMs(env: Readonly<Record<string, string | undef
 
 /** Lines `sw loop` prints once it has decided how it ends; nothing after them needs the agent. */
 const LOOP_RESULT =
-  /✓ LOOP_COMPLETE accepted|✓ ALREADY_DONE accepted|✗ Circuit breaker tripped|✗ LOCKED_TEST_WRONG: |Max iterations \(\d+\) reached|LOOP BUDGET_EXHAUSTED/;
+  /✓ LOOP_COMPLETE accepted|✓ ALREADY_DONE accepted|✗ Circuit breaker tripped|✗ Loop stopped: |✗ LOCKED_TEST_WRONG: |Max iterations \(\d+\) reached|LOOP BUDGET_EXHAUSTED/;
 const LOOP_SUCCESS = /✓ LOOP_COMPLETE accepted|✓ ALREADY_DONE accepted/;
 
 /**

@@ -12,7 +12,7 @@ describe("GET /api/frontier/v13 AI-Research Verified Autonomy scorecard service"
       expect(cold.schema).toBe(1);
       expect(cold.version).toBe("13.0.0");
       expect(cold.adr).toBe("ADR-0038");
-      expect(cold.enginesActive).toBe(6);
+      expect(cold.totalEngines).toBe(6);
       expect(cold.telemetry.dualKernelChecks).toBe(0);
       expect(cold.telemetry.droBoundsCertified).toBe(0);
 

@@ -15,8 +15,10 @@ import { err, ok, type Result } from "../../shared/kernel/result";
 import { runOrFail } from "../process/run-or-fail";
 import { ZERO_USAGE } from "./agent-failure";
 import { AGENT_DENIED_TOOLS, scopeAllowedTools } from "./agent-permissions";
+import { jsonSchemaOf } from "./json-schema";
 import { buildExecutionArgv } from "./sandbox-argv";
 import { type SandboxConfig, sanitizeSandboxEnv, type WorkspaceMount } from "./sandbox-policy";
+import { spentInStream } from "./spend-meter";
 import { wrapUntrusted } from "./untrusted";
 
 const RawResult = z.object({
@@ -55,8 +57,7 @@ function parseOutput(stdout: string): ParsedOutput | null {
   return latest;
 }
 
-function toUsage(out: ParsedOutput | null, durationMs: number): AgentUsage {
-  if (!out) return { ...ZERO_USAGE, durationMs };
+function toUsage(out: ParsedOutput, durationMs: number): AgentUsage {
   const u = out.usage;
   return {
     costUsd: out.total_cost_usd ?? 0,
@@ -108,8 +109,8 @@ function buildDecideArgv<T>(claude: string, req: DecideRequest<T>, schemaJson: s
   return [
     claude,
     "-p",
-    "--output-format",
-    "json",
+    "--output-format=stream-json",
+    "--verbose",
     "--permission-mode",
     "dontAsk",
     "--model",
@@ -136,8 +137,8 @@ function buildTaskArgv(claude: string, spec: TaskSpec): string[] {
   return [
     claude,
     "-p",
-    "--output-format",
-    "json",
+    "--output-format=stream-json",
+    "--verbose",
     "--permission-mode",
     "dontAsk",
     "--model",
@@ -171,7 +172,7 @@ export class SandboxAgentRunner implements AgentRunner {
   async decide<T>(req: DecideRequest<T>): Promise<Result<Decision<T>, AgentFailure>> {
     let schemaJson: string;
     try {
-      schemaJson = JSON.stringify(z.toJSONSchema(req.schema));
+      schemaJson = JSON.stringify(jsonSchemaOf(req.schema));
     } catch (e) {
       return err({
         kind: "schema",
@@ -235,7 +236,8 @@ export class SandboxAgentRunner implements AgentRunner {
       timeoutMs,
     });
     const out = parseOutput(proc.stdout);
-    const usage = toUsage(out, Math.max(0, this.now() - startedAt));
+    const durationMs = Math.max(0, this.now() - startedAt);
+    const usage = out ? toUsage(out, durationMs) : { ...spentInStream(proc.stdout), durationMs };
     if (!isSuccess(out, proc)) return err(toFailure(out, proc, usage));
     return ok({ out, usage });
   }

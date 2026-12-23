@@ -17,6 +17,7 @@ import type { Durability } from "../../shared/kernel/durability";
 import type { ProcessRunner } from "../../shared/kernel/ports";
 import { BashCommandRunner, testEnv } from "../process/bash-command-runner";
 import { runOrFail } from "../process/run-or-fail";
+import { loadSubtaskPlan } from "../state/subtask-plan";
 
 async function listGitLines(runner: ProcessRunner, cwd: string, argv: string[]): Promise<string[]> {
   const res = await runOrFail(runner, { argv, cwd, timeoutMs: 15_000 });
@@ -54,11 +55,8 @@ function parseTaskDagList(raw: unknown): DecomposedTaskSpec[] {
   return out;
 }
 
-async function loadDecomposedDagImpl(
-  durability: Durability,
-  repoRoot: string,
-  issueNumber: string,
-): Promise<readonly DecomposedTaskSpec[]> {
+/** Subtasks for parallel workers: only a `task-dag.json` that a person put there. */
+async function loadDecomposedDagImpl(repoRoot: string): Promise<readonly DecomposedTaskSpec[]> {
   const artifactPath = join(repoRoot, ".claude", "pipeline-artifacts", "task-dag.json");
   if (existsSync(artifactPath)) {
     try {
@@ -69,17 +67,10 @@ async function loadDecomposedDagImpl(
       const list = parseTaskDagList(parsed.tasks ?? parsed.subtasks ?? parsed);
       if (list.length > 0) return list;
     } catch {
-      // Fall through to durability journal
+      // Not readable: build without it.
     }
   }
-  if (!issueNumber) return [];
-  const runId = `planning:decompose:plan:${issueNumber}`;
-  const entries = await durability.journal.read(runId);
-  if (!entries.ok || entries.value.length === 0) return [];
-  const latest = entries.value[entries.value.length - 1]?.data as
-    | { subtasks?: unknown; tasks?: unknown }
-    | undefined;
-  return parseTaskDagList(latest?.tasks ?? latest?.subtasks);
+  return [];
 }
 
 /** File names come from agent-written commits: only plain ones may enter a shell command (#8534). */
@@ -176,13 +167,17 @@ export function buildFrontierIntelligenceHooks(
   runner: ProcessRunner,
 ): Pick<
   PipelineIntelligencePort,
-  "selectFastTestCmd" | "loadDecomposedDag" | "verifyHiddenHoldouts" | "evaluateFactoryGate"
+  | "selectFastTestCmd"
+  | "loadDecomposedDag"
+  | "loadSubtaskPlan"
+  | "verifyHiddenHoldouts"
+  | "evaluateFactoryGate"
 > {
   return {
     selectFastTestCmd: (repoRoot, baseBranch) =>
       selectFastTestCmdImpl(runner, repoRoot, baseBranch),
-    loadDecomposedDag: (repoRoot, issueNumber) =>
-      loadDecomposedDagImpl(durability, repoRoot, issueNumber),
+    loadDecomposedDag: (repoRoot) => loadDecomposedDagImpl(repoRoot),
+    loadSubtaskPlan: (repoRoot, issue) => loadSubtaskPlan(durability, runner, repoRoot, issue),
     verifyHiddenHoldouts: (repoRoot) => verifyHiddenHoldoutsImpl(env, runner, repoRoot),
     evaluateFactoryGate: async (repoRoot) => evaluateFactoryGateImpl(env, repoRoot),
   };

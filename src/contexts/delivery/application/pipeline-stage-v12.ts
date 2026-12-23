@@ -231,7 +231,7 @@ export interface FrontierArtifactsInput {
   readonly testsPassed: boolean;
   readonly receipt: ProofReceipt;
   readonly receiptKeys?: ReceiptKeyring;
-  readonly pccReport: Parameters<typeof writeV8PipelineArtifacts>[1]["pccReport"];
+  readonly evidence: Parameters<typeof writeV8PipelineArtifacts>[1]["evidence"];
 }
 
 /** Writes the v8 and v12 pre-PR artifacts and returns the v12 fail-closed gate verdict. */
@@ -240,10 +240,10 @@ export async function writeFrontierStageArtifacts(
   write: (path: string, content: string) => Promise<unknown>,
   emit: (line: string) => void,
 ): Promise<PipelineV12GateResult> {
-  const { artDir, runId, commitSha, goal, planMd, diff, receipt, pccReport } = input;
+  const { artDir, runId, commitSha, goal, planMd, diff, receipt, evidence } = input;
   await writeV8PipelineArtifacts(
     artDir,
-    { runId, commitSha, goal, planMd, receipt, pccReport },
+    { runId, commitSha, goal, planMd, receipt, evidence },
     write,
     emit,
     input.receiptKeys,

@@ -26,7 +26,7 @@ export interface V7PillarStatus {
   readonly id: string;
   readonly name: string;
   readonly command: string;
-  readonly status: "ready" | "active";
+  readonly status: "available" | "active";
   readonly detail: string;
 }
 
@@ -37,12 +37,12 @@ export interface V7ZeroReviewScorecard {
   readonly z3Theorems: number;
   readonly pccKernelMaxLoc: number;
   readonly pccGates: number;
-  readonly zeroReviewReadinessPct: number;
   readonly recordedPccVerdicts: number;
-  readonly autoMergeRatePct: number;
-  readonly satisfixAvgCoveragePct: number;
-  readonly shadowEquivalencePct: number;
-  readonly canaryStagePct: number;
+  /** What was recorded on this machine; null when nothing was. */
+  readonly autoMergeRatePct: number | null;
+  readonly satisfixAvgCoveragePct: number | null;
+  readonly shadowEquivalencePct: number | null;
+  readonly canaryStagePct: number | null;
   readonly pillars: readonly V7PillarStatus[];
   readonly aiResearchEngines: readonly V7PillarStatus[];
 }
@@ -71,58 +71,67 @@ const AI_RESEARCH_V16_ENGINES: readonly V7PillarStatus[] = [
     id: "R1_CERTIFIED_CASCADE",
     name: "CertifiedCascade Router (Track 48)",
     command: "shipwright model-route cascade --stage build --tier M --json",
-    status: "active",
+    status: "available",
     detail: "Verifier-gated small->frontier cascade with exact Clopper-Pearson conformal UCB",
   },
   {
     id: "R2_AUTOSPEC_DIFF",
     name: "AutoSpec-Diff Semantic Weakening Prover (Track 39)",
     command: "shipwright spec diff --base <old.md> --head <new.md>",
-    status: "active",
+    status: "available",
     detail: "Z3 QF_LIA implication checks (head ∧ ¬base) detecting silent spec weakening & binder flips",
   },
   {
     id: "R3_PROOFGLASS",
     name: "ProofGlass Transitive Taint Graph (Tracks 34 & 38)",
     command: "shipwright satisfix verify --spec <spec.json> --evidence <ev.json> --diff <patch>",
-    status: "active",
+    status: "available",
     detail: "Multi-hop symbol call-graph taint propagation defeating stealth skip aliases & vacuous guards",
   },
   {
     id: "R4_PROOFSQUASH",
     name: "ProofSquash Review Blueprint Compiler (Track 40)",
     command: "shipwright exception blueprint --base main",
-    status: "active",
+    status: "available",
     detail: "Dead-node slicing, single-use helper contraction & dominator cutset blueprints for human PRs",
   },
   {
     id: "R5_SPECGUARD_PRO_SARIF",
     name: "SpecGuard Pro Polyglot + SARIF 2.1.0 (v15.0)",
     command: "shipwright prove --polyglot <file> --sarif <out.sarif>",
-    status: "active",
+    status: "available",
     detail: "Rust/C++/Solidity/Lean4/Rattle scanner + Z3 BitVec64 malloc wraparound + GitHub Code Scanning SARIF",
   },
 ];
 
+function recorded(...values: readonly unknown[]): number | null {
+  const found = values.find((value) => typeof value === "number" && Number.isFinite(value));
+  return typeof found === "number" ? found : null;
+}
+
+const told = (value: number | null, words: string): string =>
+  value === null ? "nothing recorded yet" : `${words} ${value}%`;
+
 function buildV7Pillars(
-  satisfixAvgCoveragePct: number,
-  shadowEquivalencePct: number,
-  canaryStagePct: number,
+  verdicts: number,
+  coverage: number | null,
+  equivalence: number | null,
+  canaryStage: number | null,
 ): readonly V7PillarStatus[] {
-  const details = [
-    "Relational & FSM REQ-NNN atoms + SMT-LIB2 with :produce-unsat-cores true",
-    `Average REQ-NNN proof binding coverage: ${satisfixAvgCoveragePct}% (ProofGlass multi-hop taint active)`,
-    "Pure implementation diffs auto-merge; humans review ProofSquash blueprints for specs/TCB/boundaries",
-    `Behavioral equivalence: ${shadowEquivalencePct}%`,
-    "8 mechanical proof gates + live Z3 PCC-001 no-bypass theorem (6/6 proved) + SARIF 2.1.0 export",
-    `1% -> 10% -> 50% -> 100% SLO-gated rollout (current stage: ${canaryStagePct}%)`,
+  const rows: ReadonlyArray<readonly [string, boolean]> = [
+    ["Relational & FSM REQ-NNN atoms + SMT-LIB2 with :produce-unsat-cores true", false],
+    [`Requirement coverage: ${told(coverage, "average")}`, coverage !== null],
+    ["Lists which changed files need a human reviewer", false],
+    [`Behavioral equivalence: ${told(equivalence, "last replay")}`, equivalence !== null],
+    [`8 merge gates, ${verdicts} verdict(s) recorded`, verdicts > 0],
+    [`Staged rollout: ${told(canaryStage, "current stage")}`, canaryStage !== null],
   ];
   return V7_PILLAR_DEFS.map(([id, name, command], i) => ({
     id,
     name,
     command,
-    status: "active",
-    detail: details[i] ?? "",
+    status: rows[i]?.[1] ? "active" : "available",
+    detail: rows[i]?.[0] ?? "",
   }));
 }
 
@@ -131,9 +140,10 @@ export function loadV7ZeroReviewScorecard(home: string, version?: string): V7Zer
   const pccState = readJsonIfExists(join(swDir, "pcc-latest.json"));
   const canaryState = readJsonIfExists(join(swDir, "canary-latest.json"));
   const shadowState = readJsonIfExists(join(swDir, "shadow-latest.json"));
-  const satisfixAvgCoveragePct = Number(pccState?.satisfixCoveragePct ?? 100);
-  const shadowEquivalencePct = Number(shadowState?.equivalencePct ?? 100);
-  const canaryStagePct = Number(canaryState?.nextStage ?? canaryState?.currentStage ?? 100);
+  const recordedPccVerdicts = recorded(pccState?.recordedVerdicts) ?? 0;
+  const satisfixAvgCoveragePct = recorded(pccState?.satisfixCoveragePct);
+  const shadowEquivalencePct = recorded(shadowState?.equivalencePct);
+  const canaryStagePct = recorded(canaryState?.nextStage, canaryState?.currentStage);
   return {
     schema: 1,
     version: version ?? resolvePackageVersion(),
@@ -141,13 +151,12 @@ export function loadV7ZeroReviewScorecard(home: string, version?: string): V7Zer
     z3Theorems: 6,
     pccKernelMaxLoc: 250,
     pccGates: 8,
-    zeroReviewReadinessPct: 100,
-    recordedPccVerdicts: Number(pccState?.recordedVerdicts ?? 0),
-    autoMergeRatePct: Number(pccState?.autoMergeRatePct ?? 100),
+    recordedPccVerdicts,
+    autoMergeRatePct: recorded(pccState?.autoMergeRatePct),
     satisfixAvgCoveragePct,
     shadowEquivalencePct,
     canaryStagePct,
-    pillars: buildV7Pillars(satisfixAvgCoveragePct, shadowEquivalencePct, canaryStagePct),
+    pillars: buildV7Pillars(recordedPccVerdicts, satisfixAvgCoveragePct, shadowEquivalencePct, canaryStagePct),
     aiResearchEngines: AI_RESEARCH_V16_ENGINES,
   };
 }

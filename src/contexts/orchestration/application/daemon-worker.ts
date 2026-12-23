@@ -13,7 +13,6 @@ import {
   extractIssueDependencies,
   isPriorityLaneIssue,
   type QualityMemory,
-  scoreIssue,
   selectPipelineTemplate,
   sortByPriority,
   type TemplateWeight,
@@ -92,20 +91,17 @@ async function enqueueIfEligible(
   issue: DaemonIssue,
   config: DaemonConfig,
   state: WorkerLoopState,
-  nowSec: number,
   quality: QualityMemory | null,
   weights: Readonly<Record<string, TemplateWeight>> | null,
 ): Promise<boolean> {
   if (state.active.has(issue.number) || issue.labels.includes("in-progress")) return false;
   if (await isBlockedByDeps(ports, issue)) return false;
-  const score = scoreIssue(issue, { nowEpochSec: nowSec, isBlocked: false }).score;
   const priorityLane =
     config.priorityLane && isPriorityLaneIssue(issue.labels, config.priorityLaneLabels);
   const template = selectPipelineTemplate({
     autoTemplate: config.autoTemplate,
     defaultTemplate: config.pipelineTemplate,
     labels: issue.labels,
-    score,
     templateMap: config.templateMap,
     quality,
     weights: weights ?? undefined,
@@ -147,7 +143,7 @@ export async function pollAndEnqueueIssues(
   ]);
   let enqueued = 0;
   for (const issue of sortByPriority(listed.value, config.priorityLabels)) {
-    if (await enqueueIfEligible(ports, issue, config, state, nowSec, quality, weights)) {
+    if (await enqueueIfEligible(ports, issue, config, state, quality, weights)) {
       enqueued += 1;
     }
   }

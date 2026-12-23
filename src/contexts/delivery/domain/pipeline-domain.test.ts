@@ -153,6 +153,15 @@ describe("decide() pure pipeline state machine", () => {
     expect(terminal.effects).toEqual([{ type: "finish", status: "failed" }]);
   });
 
+  test("a check that gave no answer fails the run instead of building again (ADR-0059)", () => {
+    const s = makeState({ selfHealCount: 0, maxSelfHeal: 3 });
+    const event = { type: "stage_failed", stage: "review", error: "no VERDICT" } as const;
+    expect(decide(s, event).effects[0]?.type).toBe("self_heal");
+    const stopped = decide(s, { ...event, nothingToRepair: true });
+    expect(stopped.state.status).toBe("failed");
+    expect(stopped.effects).toEqual([{ type: "finish", status: "failed" }]);
+  });
+
   test("a repair runs every check again, and keeps the other stages", () => {
     const stageStatuses = { intake: "complete", plan: "skipped", test: "complete" } as const;
     const s = makeState({ stageStatuses: { ...stageStatuses, review: "running" }, maxSelfHeal: 1 });

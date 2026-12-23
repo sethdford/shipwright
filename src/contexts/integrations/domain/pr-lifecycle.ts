@@ -18,6 +18,11 @@ export interface PrCommitEntry {
   readonly committedDate?: string;
 }
 
+export interface PrCommentEntry {
+  readonly body?: string;
+  readonly createdAt?: string;
+}
+
 export interface PrStatusCheckEntry {
   readonly state?: string;
   readonly conclusion?: string | null;
@@ -38,6 +43,7 @@ export interface PrInfo {
   readonly statusCheckRollup: readonly PrStatusCheckEntry[];
   readonly reviews: readonly PrReviewEntry[];
   readonly commits: readonly PrCommitEntry[];
+  readonly comments?: readonly PrCommentEntry[];
 }
 
 export interface PrCheckRun {
@@ -189,10 +195,6 @@ export function computePrRiskTier(
   return "low";
 }
 
-export function isShipwrightPrTitle(title: string): boolean {
-  return /(pipeline|issue|shipwright)/i.test(title);
-}
-
 export function formatPrAge(createdAtIso: string, nowMs: number): string {
   const createdMs = Date.parse(createdAtIso);
   if (!Number.isFinite(createdMs)) return "0h";
@@ -204,7 +206,7 @@ export function buildStaleCloseComment(prNumber: number, ageDays: number): strin
   return [
     "## Auto-Closed: Stale PR",
     "",
-    `This PR was automatically closed because it has been open for ${ageDays} days without activity.`,
+    `This PR was automatically closed because nobody has worked on it for ${ageDays} days.`,
     "",
     "If this PR is still needed:",
     `1. Reopen it with \`gh pr reopen ${prNumber}\``,

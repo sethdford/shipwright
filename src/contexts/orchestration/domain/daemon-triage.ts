@@ -38,7 +38,6 @@ export interface TemplateSelectionInput {
   readonly autoTemplate: boolean;
   readonly defaultTemplate: string;
   readonly labels: readonly string[];
-  readonly score: number;
   readonly templateMap: Readonly<Record<string, string>>;
   readonly quality?: QualityMemory | null;
   readonly recentCfrPct?: number | null;
@@ -155,44 +154,45 @@ function matchTemplateMap(
   return null;
 }
 
-function bestWeightedTemplate(
-  weights: Readonly<Record<string, TemplateWeight>> | undefined,
-): string | null {
+/** These build without a plan and without a review, so only a person's `template_map` chooses them. */
+const WITHOUT_REVIEW = new Set(["fast", "hotfix"]);
+const MIN_RUNS = 3;
+
+/** The template that did best in earlier runs, when it did better than the default one. */
+function learnedTemplate({ weights, defaultTemplate }: TemplateSelectionInput): string | null {
   if (!weights) return null;
-  const eligible = Object.entries(weights)
-    .filter(([, w]) => w.sampleSize >= 3)
+  const usual = weights[defaultTemplate];
+  const [best] = Object.entries(weights)
+    .filter(([name, w]) => w.sampleSize >= MIN_RUNS && !WITHOUT_REVIEW.has(name))
     .sort(([, a], [, b]) => b.successRate - a.successRate);
-  return eligible[0]?.[0] ?? null;
+  if (!best || !usual || usual.sampleSize < MIN_RUNS) return null;
+  return best[1].successRate > usual.successRate ? best[0] : null;
 }
 
-/** Selects the pipeline template using template_map, DORA/quality memory, learned weights, and score. */
-/** What the quality of recent work asks for, if it asks for anything. */
-function templateForQuality({ quality, score }: TemplateSelectionInput): string | null {
+/** More checks after bad recent work. Good recent work never takes checks away. */
+function templateForQuality({ quality }: TemplateSelectionInput): string | null {
   if (!quality) return null;
   if (quality.criticalFindings > 0) return "enterprise";
-  if (quality.avgScore < 60) return "full";
-  return quality.avgScore > 80 && score >= 60 ? "fast" : null;
+  return quality.avgScore < 60 ? "full" : null;
 }
 
-/** What the share of recent changes that failed asks for, if it asks for anything. */
-function templateForFailures({ recentCfrPct, score }: TemplateSelectionInput): string | null {
-  if (typeof recentCfrPct !== "number") return null;
-  if (recentCfrPct > 40) return "enterprise";
-  return recentCfrPct < 10 && score >= 70 ? "fast" : null;
+/** More checks when many recent changes failed. */
+function templateForFailures({ recentCfrPct }: TemplateSelectionInput): string | null {
+  return typeof recentCfrPct === "number" && recentCfrPct > 40 ? "enterprise" : null;
 }
 
-function templateForScore(score: number): string {
-  if (score >= 70) return "fast";
-  return score >= 40 ? "standard" : "full";
-}
-
+/**
+ * The template for an issue: the person's `template_map`, then what recent work asks for, then what
+ * did best before, then the default. The triage score says how pressing an issue is,
+ * not how carefully to build it, so it plays no part. The router sizes the team (ADR-0060).
+ */
 export function selectPipelineTemplate(input: TemplateSelectionInput): string {
   if (!input.autoTemplate) return input.defaultTemplate;
   return (
     matchTemplateMap(input.labels, input.templateMap) ||
     templateForQuality(input) ||
     templateForFailures(input) ||
-    bestWeightedTemplate(input.weights) ||
-    templateForScore(input.score)
+    learnedTemplate(input) ||
+    input.defaultTemplate
   );
 }

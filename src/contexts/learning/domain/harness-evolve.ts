@@ -31,8 +31,10 @@ export interface HarnessObjectiveVector {
   readonly runs: number;
   readonly passedRuns: number;
   readonly passRatePct: number;
-  readonly avgMutationKillPct: number;
-  readonly costPerMergedPrUsd: number;
+  /** Null when no run of the variant had a mutation score. */
+  readonly avgMutationKillPct: number | null;
+  /** Null when no run of the variant recorded what it cost. */
+  readonly costPerPassUsd: number | null;
   readonly paretoOptimal: boolean;
 }
 
@@ -61,14 +63,13 @@ export interface HarnessEvolveReport {
 const round2 = (n: number): number => Math.round(n * 100) / 100;
 
 function dominates(a: HarnessObjectiveVector, b: HarnessObjectiveVector): boolean {
+  // An unknown cost is no saving, and an unmeasured score is no strength.
+  const killOf = (v: HarnessObjectiveVector) => v.avgMutationKillPct ?? 0;
+  const costOf = (v: HarnessObjectiveVector) => v.costPerPassUsd ?? Number.POSITIVE_INFINITY;
   const noWorse =
-    a.passRatePct >= b.passRatePct &&
-    a.avgMutationKillPct >= b.avgMutationKillPct &&
-    a.costPerMergedPrUsd <= b.costPerMergedPrUsd;
+    a.passRatePct >= b.passRatePct && killOf(a) >= killOf(b) && costOf(a) <= costOf(b);
   const strictlyBetter =
-    a.passRatePct > b.passRatePct ||
-    a.avgMutationKillPct > b.avgMutationKillPct ||
-    a.costPerMergedPrUsd < b.costPerMergedPrUsd;
+    a.passRatePct > b.passRatePct || killOf(a) > killOf(b) || costOf(a) < costOf(b);
   return noWorse && strictlyBetter;
 }
 
@@ -94,15 +95,17 @@ function summarizeVariants(
   const raw = [...byVar.entries()].map(([variant, rows]) => {
     const passed = rows.filter((r) => r.passed).length;
     const kills = rows.map((r) => r.mutationKillPct).filter((n): n is number => n !== undefined);
-    const avgKill = kills.length > 0 ? kills.reduce((a, b) => a + b, 0) / kills.length : 0;
-    const totalCost = rows.reduce((a, r) => a + (r.costUsd ?? 0), 0);
+    const priced = rows.filter((r) => r.costUsd !== undefined);
+    const totalCost = priced.reduce((sum, r) => sum + (r.costUsd ?? 0), 0);
+    const pricedPasses = priced.filter((r) => r.passed).length;
     return {
       variant,
       runs: rows.length,
       passedRuns: passed,
       passRatePct: round2((passed / rows.length) * 100),
-      avgMutationKillPct: round2(avgKill),
-      costPerMergedPrUsd: round2(passed > 0 ? totalCost / passed : totalCost),
+      avgMutationKillPct:
+        kills.length > 0 ? round2(kills.reduce((a, b) => a + b, 0) / kills.length) : null,
+      costPerPassUsd: priced.length > 0 ? round2(totalCost / Math.max(1, pricedPasses)) : null,
     };
   });
   return [...computeParetoFrontier(raw)].sort(
@@ -146,7 +149,7 @@ const MUTATION_RULES: readonly (readonly [
     "prompt_tightening",
     "builder-system-prompt",
     "Inject acceptance spec checklist and mutation-kill reminder into builder prompt.",
-    "-30% rework cycles",
+    "fewer rework cycles",
     (s) => (s.reworkCycles ?? 0) >= 2,
   ],
   [
@@ -154,7 +157,7 @@ const MUTATION_RULES: readonly (readonly [
     "context_budget",
     "context-packer",
     "Tighten context packer token budget by 20% and prioritize diff-touched symbols.",
-    "-25% timeout/budget aborts",
+    "fewer timeouts and budget stops",
     (s) => s.failureClass === "timeout" || s.failureClass === "budget",
   ],
   [
@@ -162,7 +165,7 @@ const MUTATION_RULES: readonly (readonly [
     "model_routing",
     "tier-router",
     "Route trivial/small tasks to fast-tier model; reserve frontier model for high-risk diffs.",
-    "-35% cost per merged PR",
+    "lower cost per merged PR",
     (s) => (s.costUsd ?? 0) >= 2.5,
   ],
 ];

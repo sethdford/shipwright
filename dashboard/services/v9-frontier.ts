@@ -12,7 +12,7 @@ export interface V9FrontierEngine {
   readonly name: string;
   readonly paperRef: string;
   readonly command: string;
-  readonly status: "active";
+  readonly status: "available";
   readonly detail: string;
 }
 
@@ -32,7 +32,6 @@ export interface V9FrontierScorecard {
   readonly version: string;
   readonly adr: "ADR-0034";
   readonly generation: "post-late-2026-frontier";
-  readonly enginesActive: number;
   readonly totalEngines: number;
   readonly telemetry: V9LiveTelemetry;
   readonly engines: readonly V9FrontierEngine[];
@@ -110,7 +109,7 @@ const V9_ENGINES: readonly V9FrontierEngine[] = [
     name: "SWE-Fuzz Autonomous Differential & Coverage-Guided Fuzzer",
     paperRef: "SWE-Fuzz (arXiv:2612.11350)",
     command: "shipwright fuzz corpus|self-test --json",
-    status: "active",
+    status: "available",
     detail: "Deterministic PRNG boundary mutator, branch-coverage tracking & delta-minimized crash reproducers",
   },
   {
@@ -118,7 +117,7 @@ const V9_ENGINES: readonly V9FrontierEngine[] = [
     name: "HarnessTax Overhead Profiler & Auto-Pruner",
     paperRef: "UC Berkeley Harness Tax (Dec 2026)",
     command: "shipwright harness audit|prune --file <trace.json> --json",
-    status: "active",
+    status: "available",
     detail: "Measures per-gate token/latency overhead vs marginal defects caught and prunes negative-ROI bloat",
   },
   {
@@ -126,7 +125,7 @@ const V9_ENGINES: readonly V9FrontierEngine[] = [
     name: "Anti-Inflation Code-Invalidated Portable Experience Graph",
     paperRef: "ExpGraph (arXiv:2608.00017 / arXiv:2611.03219)",
     command: "learning/domain/exp-graph (SHA-256 invalidation + decay)",
-    status: "active",
+    status: "available",
     detail: "Pins learned lessons to file SHA-256 hashes, auto-invalidates on code drift & bounds memory inflation",
   },
   {
@@ -134,7 +133,7 @@ const V9_ENGINES: readonly V9FrontierEngine[] = [
     name: "Machine-Checked Synthesized Runtime Guards (Z3 QF_LIA)",
     paperRef: "Vero / Verified Runtime Guards (arXiv:2612.19882 / arXiv:2608.13522v2)",
     command: "shipwright guard synthesize --demo|--contract <policy.json> --json",
-    status: "active",
+    status: "available",
     detail: "Compiles locked contracts into standalone TypeScript guards with live Z3 PROVED_BYPASS_FREE certificates",
   },
   {
@@ -142,7 +141,7 @@ const V9_ENGINES: readonly V9FrontierEngine[] = [
     name: "Counterfactual Multi-Agent Credit Assignment & ToM-SWE",
     paperRef: "Counterfactual Credit (arXiv:2612.22657) + SWE-Journey / ToM-SWE",
     command: "observability/domain/counterfactual-blame",
-    status: "active",
+    status: "available",
     detail: "Normalized causal root-cause attribution across agent spans + silent maintainer taste alignment scoring",
   },
   {
@@ -150,7 +149,7 @@ const V9_ENGINES: readonly V9FrontierEngine[] = [
     name: "Equivalence-Proved Algorithmic Evolution",
     paperRef: "AlphaEvolve / FrontierOR (arXiv:2611.26171)",
     command: "intelligence/domain/algo-evolve",
-    status: "active",
+    status: "available",
     detail: "Hard-vetoes non-equivalent candidates (value + error parity) & promotes Pareto-optimal speedups",
   },
 ];
@@ -162,7 +161,6 @@ export function loadV9FrontierScorecard(home?: string, versionOverride?: string)
     version: versionOverride ?? resolveVersion(),
     adr: "ADR-0034",
     generation: "post-late-2026-frontier",
-    enginesActive: V9_ENGINES.length,
     totalEngines: V9_ENGINES.length,
     telemetry: loadV9Telemetry(home),
     engines: V9_ENGINES,

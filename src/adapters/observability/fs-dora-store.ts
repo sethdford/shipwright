@@ -11,6 +11,7 @@ function toDoraEvent(event: RunEvent): DoraEvent {
     type: event.type,
     tsEpoch: event.ts_epoch,
     result: event.result,
+    outcome: typeof event.outcome === "string" ? event.outcome : undefined,
     durationS: event.duration_s,
     issueId: event.issue === undefined ? undefined : String(event.issue),
     iterationNum: asNumber(event.iteration_num) ?? asNumber(event.iteration),

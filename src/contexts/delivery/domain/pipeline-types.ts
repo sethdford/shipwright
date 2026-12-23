@@ -1,5 +1,5 @@
 import type { AgentFailureKind } from "../../../shared/kernel/ports";
-import type { WorkTier } from "./team-planner";
+import type { RouteChoice } from "./team-planner";
 
 /** ADR-0015: `enforce` blocks, `warn` only reports, `off` writes and runs no acceptance tests. */
 export type AcceptanceMode = "enforce" | "warn" | "off";
@@ -108,13 +108,6 @@ export interface OpenFailure {
   readonly files?: readonly string[];
 }
 
-/** What the router chose for the whole run. */
-export interface RouteChoice {
-  readonly tier: WorkTier;
-  readonly attempts: number;
-  readonly budgetUsd: number;
-}
-
 export interface PipelineState {
   readonly runId: string;
   readonly templateName: string;
@@ -182,7 +175,13 @@ export type PipelineEvent =
       readonly stage: StageId;
       readonly updates?: Partial<PipelineState>;
     }
-  | { readonly type: "stage_failed"; readonly stage: StageId; readonly error: string }
+  | {
+      readonly type: "stage_failed";
+      readonly stage: StageId;
+      readonly error: string;
+      /** The stage found nothing wrong with the build, so another build is no repair. */
+      readonly nothingToRepair?: boolean;
+    }
   | { readonly type: "stage_needs_approval"; readonly stage: StageId }
   | { readonly type: "signal_approved"; readonly stage: StageId }
   | { readonly type: "signal_cancelled"; readonly reason?: string };
