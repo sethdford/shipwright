@@ -28,6 +28,8 @@ TypeScript (`shipwright steward`, delivery context); the bash stage only drives 
 2. **Triage CI.** A failed check is `code` (fix it), `infra` (runner, network, rate limit, missing
    secret, timeout: re-run the job once, never "fix" code for it) or `baseline` (it also fails on
    the PR's base commit: not this change's fault, and it does not hold up `done`).
+   When a fix round for `code` finds nothing to change, each failed job runs once more on the same
+   code, since a check can fail by chance (#357). If it passes, the merge stage waits for a person.
 3. **Triage comments.** Only authors with write access (association OWNER, MEMBER or COLLABORATOR,
    confirmed by the collaborator permission API as admin, maintain or write) and allowlisted review bots (`SHIPWRIGHT_STEWARD_BOTS`, default claude, Copilot, CodeRabbit, Cursor and Codex
    bots) can steer a fix round; anyone else is ignored. Outdated inline comments, approvals and

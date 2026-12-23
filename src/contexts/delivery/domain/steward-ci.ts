@@ -29,6 +29,8 @@ export interface CheckFailure {
   readonly signature: string;
   /** The log lines that explain the failure (empty when no log could be read). */
   readonly excerpt: string;
+  /** Why the job log could not be read; the excerpt is empty then. */
+  readonly unread?: string;
 }
 
 const FAILED = new Set(["failure", "timed_out", "startup_failure"]);
@@ -92,6 +94,9 @@ export function cleanLog(log: string): string[] {
 
 const ERROR_LINE =
   /##\[error\]|\berror\b|\bfail(ed|ure|ing)?\b|✗|✘|\bassert|exception|traceback|panic|not ok \d|expected .* (to|but)/i;
+/** A test that passed, whatever its name says: "(pass) an error is shown" explains no failure. */
+const PASSED_LINE = /^\s*(?:\(pass\)|✓|✔|ok \d|--- PASS|PASS\b)/;
+const isErrorLine = (line: string): boolean => ERROR_LINE.test(line) && !PASSED_LINE.test(line);
 const NOISE = /^(##\[(group|endgroup)\]|\s*$)/;
 /** The runner's closing line says nothing about which error it was. */
 const GENERIC = /process completed with exit code \d+/i;
@@ -104,7 +109,7 @@ export function failureExcerpt(log: string, maxLines = 80, maxChars = 6000): str
   const lines = cleanLog(log).filter((l) => !NOISE.test(l));
   const keep = new Set<number>();
   lines.forEach((l, i) => {
-    if (!ERROR_LINE.test(l)) return;
+    if (!isErrorLine(l)) return;
     for (let j = Math.max(0, i - 3); j <= Math.min(lines.length - 1, i + 3); j++) keep.add(j);
   });
   const picked = keep.size > 0 ? [...keep].sort((a, b) => a - b).map((i) => lines[i] ?? "") : lines;
@@ -130,7 +135,7 @@ export function checkKey(run: Pick<CheckRun, "app" | "name">): string {
 export function failureSignatures(log: string): Set<string> {
   const out = new Set<string>();
   for (const line of cleanLog(log)) {
-    if (!ERROR_LINE.test(line) || NOISE.test(line) || GENERIC.test(line)) continue;
+    if (!isErrorLine(line) || NOISE.test(line) || GENERIC.test(line)) continue;
     const norm = normalizeErrorLine(line);
     if (norm.length > 0) out.add(norm);
   }
@@ -142,9 +147,7 @@ export function failureSignatures(log: string): Set<string> {
  * early harmless "error" line would make every round look the same and stop the steward early.
  */
 export function failureSignature(name: string, log: string): string {
-  const errors = cleanLog(log).filter(
-    (l) => ERROR_LINE.test(l) && !NOISE.test(l) && !GENERIC.test(l),
-  );
+  const errors = cleanLog(log).filter((l) => isErrorLine(l) && !NOISE.test(l) && !GENERIC.test(l));
   const last = errors[errors.length - 1] ?? "";
   return `${name}: ${normalizeErrorLine(last)}`;
 }
@@ -153,6 +156,7 @@ export interface FailedCheckInput {
   readonly run: CheckRun;
   /** The job log, or "" when it could not be read. */
   readonly log: string;
+  readonly unread?: string;
 }
 
 /** Maps `checkKey(run)` on the base commit to the normalized failure signatures observed there. */
@@ -187,7 +191,7 @@ export function triageFailures(
   failed: readonly FailedCheckInput[],
   baseFailures: BaseFailures,
 ): CheckFailure[] {
-  return failed.map(({ run, log }) => {
+  return failed.map(({ run, log, unread }) => {
     const kind: FailureKind = kindFor(run, log, baseFailures);
     return {
       name: run.name,
@@ -195,6 +199,7 @@ export function triageFailures(
       jobId: run.jobId,
       signature: failureSignature(run.name, log),
       excerpt: failureExcerpt(log),
+      ...(unread ? { unread } : {}),
     };
   });
 }

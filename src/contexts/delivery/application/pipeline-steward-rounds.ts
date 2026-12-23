@@ -19,6 +19,13 @@ const MAX_BRIEF_CHARS = 60_000;
 
 type Out = StageResult;
 
+/** The agent looked and left the code as it is. */
+const NO_CHANGE = {
+  kind: "failed",
+  message: "steward: no change",
+  nothingToRepair: true,
+} as const;
+
 const fail = (message: string) => err<AdapterError>({ kind: "failed", message });
 
 function untrustedItem(label: string, text: string): string {
@@ -87,7 +94,7 @@ async function agentRound(
     const applied = await ctx.ports.handoff.exportAndApply(repo, base, clone.value, message);
     if (!applied.ok) return spent(applied.error);
     const { applied: changed, sha } = applied.value;
-    if (!changed || !sha) return spent({ kind: "failed", message: "steward: no change" });
+    if (!changed || !sha) return err({ ...NO_CHANGE, usage });
     return ok({ sha, usage });
   } finally {
     await ctx.ports.handoff.cleanup(clone.value);

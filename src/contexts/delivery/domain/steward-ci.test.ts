@@ -85,6 +85,23 @@ test("the excerpt keeps context around errors and drops noise", () => {
   expect(ex).toContain("not ok 2 subtracts");
 });
 
+test("passing tests explain no failure, even with fail or error in their name (#357)", () => {
+  const passing = [
+    "(pass) a failed login shows an error",
+    "  ✓ fails closed",
+    "ok 3 error path",
+    "--- PASS: TestFailure (0.00s)",
+    "PASS src/error.test.ts",
+  ];
+  const log = [...passing, ...Array(5).fill("quiet"), "(fail) the timer fires"].join("\n");
+  expect(failureExcerpt(log)).toBe(
+    ["quiet", "quiet", "quiet", "(fail) the timer fires"].join("\n"),
+  );
+  expect([...failureSignatures(log)]).toEqual(["(fail) the timer fires"]);
+  const lateNoise = `${log}\n${passing.join("\n")}`;
+  expect(failureSignature("unit", lateNoise)).toBe("unit: (fail) the timer fires");
+});
+
 test("the excerpt falls back to the tail and respects both caps", () => {
   const lines = Array.from({ length: 200 }, (_, i) => `line ${i}`);
   const ex = failureExcerpt(lines.join("\n"), 10);

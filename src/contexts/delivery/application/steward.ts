@@ -139,7 +139,7 @@ async function classify(
     failed.map(async (run, i) => {
       if (run.jobId === null || i >= MAX_LOGS) return { run, log: "" };
       const log = await reader.jobLog(run.jobId);
-      return { run, log: log.ok ? log.value : "" };
+      return log.ok ? { run, log: log.value } : { run, log: "", unread: log.error.message };
     }),
   );
   const headKeys = new Set(failed.map((r) => checkKey(r)));

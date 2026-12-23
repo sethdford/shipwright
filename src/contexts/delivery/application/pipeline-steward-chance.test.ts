@@ -1,0 +1,117 @@
+import { describe, expect, test } from "bun:test";
+import { err, ok } from "../../../shared/kernel/result";
+import { createInMemoryDurability } from "../../../testing/in-memory-durability";
+import type { PipelineState } from "../domain/pipeline-types";
+import type { CheckRun } from "../domain/steward-ci";
+import type { StageContext } from "./pipeline-stage-intake";
+import { judgeMerge } from "./pipeline-stage-merge";
+import { runStewardStage } from "./pipeline-stage-steward";
+
+const SHA = "a".repeat(40);
+const passed: CheckRun = { name: "test", status: "completed", conclusion: "success", jobId: 1 };
+const failed: CheckRun = { ...passed, conclusion: "failure" };
+
+interface Story {
+  /** What the check shows at each poll; the last one repeats. */
+  readonly checks: readonly CheckRun[];
+  /** Polls that find the job log not there yet. */
+  readonly logLate?: number;
+  /** Whether the fixer changes code in each round. */
+  readonly changes?: readonly boolean[];
+}
+
+/** A PR whose check behaves as told, and a fixer that costs $1 a round. */
+async function play({ checks, logLate = 0, changes = [] }: Story) {
+  const seen = { polls: 0, logs: 0, goals: [] as string[], reruns: [] as number[] };
+  const out: string[] = [];
+  let clock = 1_700_000_000_000;
+  const pull = { state: "open", headSha: SHA, baseSha: "b".repeat(40), headRef: "x" };
+  const reader = {
+    self: async () => ok("shipwright[bot]"),
+    pull: async (number: number) => ok({ number, ...pull, crossRepository: false }),
+    checkRuns: async (sha: string) =>
+      ok(sha === SHA ? [checks[Math.min(seen.polls++, checks.length - 1)]] : []),
+    permission: async () => ok("read"),
+    jobLog: async () =>
+      seen.logs++ < logLate
+        ? err({ kind: "failed", message: "gh: Not Found (HTTP 404)" })
+        : ok("(fail) a slow test\nerror: timed out"),
+    comments: async () => ok([]),
+  };
+  const writer = {
+    rerunJob: async (_f: unknown, _k: unknown, id: number) => ok(seen.reruns.push(id)),
+  };
+  const ports = {
+    steward: { reader, writer, change: {}, queue: createInMemoryDurability(() => 0).queue },
+    now: () => clock,
+    sleep: async (ms: number) => {
+      clock += ms;
+    },
+    git: { headSha: async () => ok(SHA), currentBranch: async () => ok("x") },
+    githubWriter: { pushBranch: async () => ok(true) },
+    handoff: {
+      prepare: async () => ok("/clone"),
+      exportAndApply: async () =>
+        ok({ applied: changes[seen.goals.length - 1] ?? false, sha: "c".repeat(40) }),
+      cleanup: async () => {},
+    },
+    loopRunner: {
+      runBuildLoop: async ({ goal }: { goal: string }) => {
+        seen.goals.push(goal);
+        return ok({ costUsd: 1 });
+      },
+    },
+  };
+  const opts = { noGithub: false, ciMode: true, model: "opus", testCmd: "bun test" };
+  const fence = { workId: "w", epoch: 1 };
+  const emit = (l: string) => out.push(l);
+  const ctx = { repoRoot: "/repo", opts, fence, ports, emit } as unknown as StageContext;
+  const prUrl = "https://github.com/o/r/pull/42";
+  const state = { runId: "r", stages: [], prUrl, branch: "x" } as unknown as PipelineState;
+  return { result: await runStewardStage(state, ctx), ...seen, out: out.join("\n"), state, ctx };
+}
+
+describe("a check that failed by chance (#357)", () => {
+  test("runs again when the agent finds nothing to change, and the merge then waits for a person", async () => {
+    const r = await play({ checks: [failed, passed] });
+    expect(r.reruns).toEqual([1]);
+    expect(r.result.ok && r.result.value.costUsd).toBe(1);
+    const updates = r.result.ok ? r.result.value.updates : {};
+    expect(updates).toMatchObject({ stewardDone: true, passedOnRerun: "test" });
+    const verdict = await judgeMerge({ ...r.state, ...updates }, SHA, r.ctx);
+    expect(verdict.allowed).toBe(false);
+    expect(verdict.reasons).toEqual(["these checks failed and then passed on the same code: test"]);
+  });
+
+  test("runs again only once: a check that stays red stops the stage", async () => {
+    const r = await play({ checks: [failed] });
+    expect(r.reruns).toEqual([1]);
+    expect(!r.result.ok && r.result.error.message).toBe("steward: no change");
+    expect(!r.result.ok && r.result.error.usage?.costUsd).toBe(2);
+  });
+
+  test("a later fix clears the doubt, because every check then runs on new code", async () => {
+    const r = await play({ checks: [failed, failed, passed], changes: [false, true] });
+    expect(r.result.ok && r.result.value.updates).toEqual({ stewardDone: true });
+  });
+});
+
+describe("the log of a failed check that is not there yet (#357)", () => {
+  test("is waited for, and the reason is shown, before an agent is asked to fix anything", async () => {
+    const r = await play({ checks: [failed, failed, failed, passed], logLate: 2, changes: [true] });
+    expect(r.goals).toHaveLength(1);
+    expect(r.goals[0]).toContain("error: timed out");
+    expect(r.out).toContain("cannot read the log of a failed check (test: gh: Not Found");
+  });
+
+  test("does not hold the stage for ever", async () => {
+    const r = await play({
+      checks: [...Array(6).fill(failed), passed],
+      logLate: 99,
+      changes: [true],
+    });
+    expect(r.goals).toHaveLength(1);
+    expect(r.goals[0]).toContain("could not be read");
+    expect(r.result.ok).toBe(true);
+  });
+});
