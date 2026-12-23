@@ -5,6 +5,7 @@ interface Block {
   readonly text?: string;
   readonly tool_use_id?: string;
   readonly content?: unknown;
+  readonly is_error?: boolean;
 }
 interface MessagesRequest {
   readonly model?: string;
@@ -13,11 +14,13 @@ interface MessagesRequest {
   readonly messages?: readonly { readonly role: string; readonly content: string | Block[] }[];
 }
 
-/** One request from an agent: what it was asked, and the output of each command it ran so far. */
+/** One request from an agent: what it was asked, and what its commands gave since it was last asked. */
 export interface ModelCall {
   readonly model: string;
   readonly prompt: string;
   readonly results: readonly string[];
+  /** The outputs of commands that failed or were refused. */
+  readonly errors: readonly string[];
 }
 interface Turn {
   readonly tokens?: { readonly input: number; readonly output: number };
@@ -71,16 +74,26 @@ function answer(req: MessagesRequest, turn: ModelTurn & Turn, index: number): Re
   return sse(events);
 }
 
-function callOf(req: MessagesRequest): ModelCall {
+type Messages = NonNullable<MessagesRequest["messages"]>;
+
+const resultsIn = (messages: Messages): readonly Block[] =>
+  messages
+    .flatMap((m) => (typeof m.content === "string" ? [] : m.content))
+    .filter((b) => b.type === "tool_result");
+
+/** A build loop goes on in the same session, so the script starts again at each new question. */
+export function callOf(req: MessagesRequest): ModelCall {
   const messages = req.messages ?? [];
-  const blocks = messages.flatMap((m) => (typeof m.content === "string" ? [] : m.content));
+  const asked = messages.findLastIndex((m) => m.role === "user" && resultsIn([m]).length === 0);
+  const results = resultsIn(messages.slice(asked + 1));
   return {
     model: req.model ?? "",
     prompt: messages
       .filter((m) => m.role === "user")
       .map((m) => textOf(m.content))
       .join("\n"),
-    results: blocks.filter((b) => b.type === "tool_result").map((b) => textOf(b.content)),
+    results: results.map((b) => textOf(b.content)),
+    errors: results.filter((b) => b.is_error).map((b) => textOf(b.content)),
   };
 }
 
@@ -115,7 +128,8 @@ export function startModel(respond: (call: ModelCall) => ModelTurn) {
       const turn = respond(call);
       if ("hang" in turn) return new Promise<Response>(() => {});
       if ("status" in turn) return apiError(turn.status);
-      return bill(req, turn, call.results.length);
+      // An id of its own for each step of the session, not only of this question.
+      return bill(req, turn, resultsIn(req.messages ?? []).length);
     },
   });
   return { url: `http://127.0.0.1:${server.port}`, billed, stop: () => server.stop(true) };

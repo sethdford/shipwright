@@ -12,6 +12,8 @@ export interface IssueEnd extends BakeIssue {
   readonly kills: number;
   /** Times a person let the issue start over: each allows a whole new round of starts. */
   readonly restarts: number;
+  /** Its pull request was merged by a person: the daemon starts its pipeline once more to finish. */
+  readonly mergedByPerson: boolean;
   /** The longest time without a model call or a journal entry while a pipeline ran. */
   readonly silentS: number;
 }
@@ -34,7 +36,7 @@ const MUST_DELIVER = ["good", "second-try", "outage"];
 export function brokenPromises(issue: IssueEnd, maxRetries: number): readonly string[] {
   const { fate, end } = issue;
   const round = Math.min(1 + maxRetries, MAX_STARTS);
-  const allowed = round * (1 + issue.restarts) + issue.kills;
+  const allowed = round * (1 + issue.restarts) + issue.kills + Number(issue.mergedByPerson);
   const say = (text: string) => `issue #${issue.number} (${fate}) ${text}`;
   return [
     ...(end === "unfinished" ? [say("was forgotten: not done, not failed, not waiting")] : []),

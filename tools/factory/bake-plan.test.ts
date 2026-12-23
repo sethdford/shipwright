@@ -74,6 +74,21 @@ describe("the scripted model", () => {
     expect(steps.join("\n")).toContain(issue.feature.code);
   });
 
+  test("stays wrong until the build loop gives up, for every other second try", () => {
+    const [issue] = bakeIssues(400, 1).filter(
+      (i) => i.fate === "second-try" && /[02468]$/.test(i.feature.name),
+    );
+    if (!issue) throw new Error("no such issue");
+    const { title, body } = issueFor(issue.feature);
+    const model = bakeModel([issue]);
+    const round = () => {
+      const first = text(model(call(`LOOP_COMPLETE\n${title}\n${body}`, [""])));
+      model(call(`LOOP_COMPLETE\n${title}\n${body}`, ["", ""]));
+      return first.includes("git commit") ? "wrong" : "right";
+    };
+    expect([round(), round(), round(), round()]).toEqual(["wrong", "wrong", "wrong", "right"]);
+  });
+
   test("commits the planted token only when it leaks", () => {
     const typed = (fate: Fate) => {
       const model = bakeModel(issues);

@@ -19,8 +19,10 @@ import {
   type Sample,
 } from "./bake-rules";
 import {
+  commandFailures,
   databaseKb,
   describe,
+  failedCommands,
   issueEnds,
   processesOf,
   replayDecisions,
@@ -122,14 +124,14 @@ async function bake(world: World) {
       fed += 1;
       if (fed % 10 === 0) say(`${fed} issues labeled`);
     }
-    if (
-      progress() >= (killAt[0] ?? Number.POSITIVE_INFINITY) &&
-      livePipelines(world.home).length > 0
-    ) {
+    // A daemon that was just started has not written its own process id yet.
+    const pid = world.daemonPid() ?? 0;
+    const due = progress() >= (killAt[0] ?? Number.POSITIVE_INFINITY);
+    if (due && processesOf(world.home).includes(pid) && livePipelines(world.home).length > 0) {
       killAt.shift();
       say("the daemon is killed");
       kills.push(Date.now());
-      process.kill(world.daemonPid() ?? daemon.pid, "SIGKILL");
+      process.kill(pid, "SIGKILL");
       await daemon.exited;
       daemon = start(world);
     }
@@ -202,12 +204,12 @@ const run = await bake(world);
 watch.stop();
 const left = processesOf(world.home);
 const evidence = collect(world, watch.most, run.stopped);
-const ends = issueEnds(world, run.plan, run.kills, run.restarted);
+const ends = issueEnds(world, run.plan, run);
 const grown = leaks(run.samples);
 // Starts are counted per issue below, where a kill allows one more.
 const rules = alwaysTrue({ maxStarts: null, parallel: PARALLEL });
 const kb = databaseKb(world);
-const broken = ends.filter((e) => brokenPromises(e, MAX_RETRIES).length > 0).map((e) => e.number);
+const broken = ends.filter((e) => brokenPromises(e, MAX_RETRIES).length > 0).slice(0, 5);
 const mergedFeatures = ends.filter((e) => e.end === "merged").map((e) => e.feature);
 const problems = [
   ...run.problems,
@@ -227,11 +229,13 @@ const problems = [
 ];
 report(ends, run, Math.round(kb / 1024));
 if (!grown) console.log("  too short to tell whether anything grows");
+for (const line of commandFailures(world.calls)) console.log(`  command failed ${line}`);
 for (const pid of left) console.log(`  left: ${describe(pid)}`);
 for (const problem of problems) console.log(`✗ ${problem}`);
 if (problems.length > 0) {
-  const logs = world.logs(broken.length > 0 ? broken.slice(0, 5) : undefined);
-  console.log(logs.slice(-LOG_CHARS * Math.max(1, Math.min(5, broken.length))));
+  const logs = world.logs(broken.length > 0 ? broken.map((e) => e.number) : undefined);
+  console.log(logs.slice(-LOG_CHARS * Math.max(1, broken.length)));
+  for (const issue of broken) console.log(failedCommands(world, run.plan, issue));
 }
 console.log(
   problems.length === 0

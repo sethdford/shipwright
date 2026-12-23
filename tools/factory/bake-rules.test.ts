@@ -20,6 +20,7 @@ const good: IssueEnd = {
   starts: 1,
   kills: 0,
   restarts: 0,
+  mergedByPerson: false,
   silentS: 20,
 };
 const broken = (change: Partial<IssueEnd>, retries = 1) =>
@@ -42,6 +43,11 @@ describe("the promises for one issue", () => {
   test("bad work may fail, and good work may wait for a person", () => {
     expect(broken({ fate: "cheat", end: "failed" })).toBe("");
     expect(broken({ end: "waiting", openPulls: 1 })).toBe("");
+  });
+
+  test("a person's merge allows the start that finishes the issue", () => {
+    expect(broken({ starts: 3, mergedByPerson: true })).toBe("");
+    expect(broken({ starts: 4, mergedByPerson: true })).toContain("not 3");
   });
 
   test("an issue that a person let start over gets its starts again", () => {

@@ -121,12 +121,45 @@ function endOf(labels: readonly string[], pulls: readonly { readonly state: stri
   return pulls.some((p) => p.state === "open") ? "waiting" : "unfinished";
 }
 
+/** What a person did to the run from outside. */
+export interface Interventions {
+  readonly kills: readonly number[];
+  /** Issues. */
+  readonly restarted: readonly number[];
+  /** Pull requests. */
+  readonly mergedByPerson: readonly number[];
+}
+
+/** How often the engineers' commands failed, by what they printed. Names and commits are left out. */
+export function commandFailures(calls: World["calls"], most = 8): readonly string[] {
+  const counts = new Map<string, number>();
+  for (const { call } of calls) {
+    // Every later request of a question repeats the earlier results, so only the newest counts.
+    const error = call.errors.at(-1);
+    if (!error || error !== call.results.at(-1)) continue;
+    const kind = error.replace(/rule\d+|\b[0-9a-f]{7,40}\b|sw-\w+-\w{6}/g, "…").slice(0, 200);
+    counts.set(kind, (counts.get(kind) ?? 0) + 1);
+  }
+  return [...counts]
+    .sort(([, a], [, b]) => b - a)
+    .slice(0, most)
+    .map(([kind, n]) => `${n} x ${kind.replaceAll("\n", " | ")}`);
+}
+
+/** The commands that failed or were refused while an issue was built, each distinct one once. */
+export function failedCommands(world: World, plan: readonly BakeIssue[], issue: IssueEnd): string {
+  const features = plan.map((p) => p.feature);
+  const about = world.calls.filter(({ call }) => call.errors.length > 0);
+  const own = about.filter(({ call }) => featureOf(call, features)?.name === issue.feature.name);
+  const texts = new Set(own.flatMap(({ call }) => call.errors.map((e) => e.slice(0, 400))));
+  return [`── issue #${issue.number}: commands that failed`, ...texts].join("\n");
+}
+
 /** How each issue ended, from GitHub's side and from Shipwright's own journal. */
 export function issueEnds(
   world: World,
   plan: readonly BakeIssue[],
-  kills: readonly number[],
-  restarted: readonly number[],
+  { kills, restarted, mergedByPerson }: Interventions,
 ): readonly IssueEnd[] {
   const { store } = world.github;
   const journal = readJournal(world.state);
@@ -150,6 +183,7 @@ export function issueEnds(
       openPulls: mine.filter((p) => p.state === "open").length,
       starts: spans.length,
       kills: kills.filter((at) => spans.some(([from, to]) => at >= from && at <= to + 5000)).length,
+      mergedByPerson: mine.some((p) => mergedByPerson.includes(p.number)),
       restarts: restarted.filter((n) => n === number).length,
       silentS: longestSilence(spans, [...wrote, ...(spoke.get(planned.feature.name) ?? [])]),
     };
