@@ -30,7 +30,7 @@ Please check the names when the class is defined, and raise a new \`attrs.except
 
 The messages, where the reason is one of "is not a valid Python identifier", "is a Python keyword" or "is reserved by Python" (for \`__debug__\`):
 
-- A bad field name: \`The field name 'first-name' in 'C' is not a valid Python identifier.\` A valid alias does not make a bad field name acceptable. A name that is not a string, such as \`42\`, is not a valid identifier.
+- A bad field name: \`The field name 'first-name' in 'C' is not a valid Python identifier.\` A valid alias does not make a bad field name acceptable. A name that is not a string, such as \`42\`, is not a valid identifier. The message shows the value as Python's repr does, so \`The field name 42 in 'C' ...\` has no quotes around 42. The same goes for an alias.
 - A bad alias: \`The alias 'for' for field 'x' in 'C' is a Python keyword.\`
 - When the bad alias is the default one, made by removing the leading underscores, the message goes on with how to repair it: \`The alias '1' for field '_1' in 'C' is not a valid Python identifier. Use field(alias='_1') to keep the leading underscores.\`
 
