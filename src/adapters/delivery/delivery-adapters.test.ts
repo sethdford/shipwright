@@ -62,7 +62,7 @@ describe("CliAgentRunner (F9)", () => {
     expect(req?.env?.ANTHROPIC_API_KEY).toBe("sk-ant-ok");
     expect(req?.argv).toContain("--permission-mode");
     expect(req?.argv).toContain("dontAsk");
-    expect(req?.argv).toContain("--output-format=json");
+    expect(req?.argv).toContain("--output-format=stream-json");
     expect(req?.argv.slice(-2)).toEqual(["--", "Do work"]);
   });
 });
