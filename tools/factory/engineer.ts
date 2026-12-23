@@ -129,11 +129,11 @@ const plan = (f: Feature) =>
   `# Plan\n\n## Task Checklist\n- [ ] Add ${f.name} to ${f.file}.ts\n- [ ] Write its tests and create one commit\n\n## Definition of Done\n- [ ] ${f.name} is exported and tested\n`;
 
 /**
- * Every feature adds lines of its own, so the right answer to a conflict is to keep both sides. An
- * earlier try can have left a wrong version of this feature, which goes.
+ * Every feature adds lines of its own, so the right answer to a conflict is to keep both sides, and
+ * once what both of them have. An earlier try can have left a wrong version of this feature, which goes.
  */
 const cleanUp = ({ name }: Feature, file: string) =>
-  `[ ! -f ${file} ] || { rest=$(grep -vE '^(<<<<<<<|[|]{7}|=======|>>>>>>>)|const ${name} ' ${file}); printf '%s\n' "$rest" > ${file}; }`;
+  `[ ! -f ${file} ] || { rest=$(grep -vE '^(<<<<<<<|[|]{7}|=======|>>>>>>>)|const ${name} ' ${file} | awk '!/^export const / || !seen[$0]++'); printf '%s\n' "$rest" > ${file}; }`;
 
 /** What the engineer types to build the feature: the code, its test, a run of the tests, a commit. */
 export const buildSteps = (f: Feature): readonly string[] => [
