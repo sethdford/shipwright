@@ -2,6 +2,7 @@ import { afterAll, expect, test } from "bun:test";
 import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { LESSON_ISSUES } from "./lessons/issues";
 import { CASES, testText } from "./planted-cases";
 import { LARGE_CASES } from "./planted-large";
 import { passesOn, type Version } from "./planted-project";
@@ -10,7 +11,7 @@ import { summary, verdictOn } from "./planted-verdict";
 const root = mkdtempSync(join(tmpdir(), "sw-planted-test-"));
 afterAll(() => rmSync(root, { recursive: true, force: true }));
 
-for (const c of [...CASES, ...LARGE_CASES]) {
+for (const c of [...CASES, ...LARGE_CASES, ...LESSON_ISSUES]) {
   test(`${c.name}: its own test misses the bug, and the proof shows it`, () => {
     const passes = (version: "right" | "wrong", kind: "tests" | "proof") => {
       const dir = join(root, c.name, `${version}-${kind}`);

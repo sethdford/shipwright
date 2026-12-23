@@ -12,7 +12,7 @@ import {
   writeFileSync,
 } from "node:fs";
 import { tmpdir } from "node:os";
-import { join, resolve } from "node:path";
+import { dirname, join, resolve } from "node:path";
 import { type GhFault, startFakeGithub } from "./fake-github";
 import { FakeGitRemote } from "./git-remote";
 import { type ModelCall, type ModelTurn, startModel } from "./model-server";
@@ -47,6 +47,8 @@ export interface WorldOptions {
   /** Answers for the model; without it the agents talk to the real one, with the host's sign-in. */
   readonly respond?: (call: ModelCall) => ModelTurn;
   readonly githubFault?: GhFault;
+  /** The files of another project than the usual small calculator. */
+  readonly project?: Readonly<Record<string, string>>;
   /** Files the project has beside the usual ones. */
   readonly files?: Readonly<Record<string, string>>;
   readonly daemon?: Readonly<Record<string, unknown>>;
@@ -58,13 +60,15 @@ export interface WorldOptions {
 function makeProject(
   root: string,
   daemon: object,
-  files: Readonly<Record<string, string>> = {},
+  files: Readonly<Record<string, string>>,
 ): { work: string; git: FakeGitRemote } {
   const work = join(root, "home", "code", "calc");
   const bare = join(root, "github", "calc.git");
   mkdirSync(join(work, ".claude"), { recursive: true });
-  for (const [name, text] of Object.entries({ ...PROJECT, ...files }))
+  for (const [name, text] of Object.entries(files)) {
+    mkdirSync(dirname(join(work, name)), { recursive: true });
     writeFileSync(join(work, name), text);
+  }
   writeFileSync(join(work, ".claude", "daemon-config.json"), JSON.stringify(daemon));
   const git = (...args: string[]) => execFileSync("git", args, { cwd: work, stdio: "pipe" });
   git("init", "-q", "-b", "main");
@@ -131,7 +135,11 @@ function worldEnv(
 export function createWorld(opts: WorldOptions) {
   const root = realpathSync(mkdtempSync(join(tmpdir(), "sw-factory-")));
   const home = join(root, "home");
-  const { work, git } = makeProject(root, { ...DAEMON, ...opts.daemon }, opts.files);
+  const { work, git } = makeProject(
+    root,
+    { ...DAEMON, ...opts.daemon },
+    { ...(opts.project ?? PROJECT), ...opts.files },
+  );
   const stages = quickTemplate(home);
   const bunDir = join(home, ".bun", "bin");
   mkdirSync(bunDir, { recursive: true });

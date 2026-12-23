@@ -16,6 +16,17 @@ function failuresIn(world: World, dir: string, tests: readonly Feature[]): strin
   return run.exitCode === 0 ? null : run.stderr.toString();
 }
 
+/** Puts the code that an issue ended with into `dir`; returns why it can't, if it can't. */
+export function checkoutResult(world: World, title: string, dir: string): string | null {
+  const { store } = world.github;
+  const issue = store.listIssues({ state: "all" }).find((i) => i.title === title);
+  const mentions = new RegExp(`#${issue?.number}\\b`);
+  const pull = store.listPulls("all").findLast((p) => mentions.test(p.body));
+  if (!pull) return `"${title}" has no pull request to test`;
+  const ref = pull.state === "merged" ? "main" : pull.headRef;
+  return world.git.checkout(ref, dir) ? null : `"${title}": cannot check out ${ref}`;
+}
+
 /**
  * Runs, against the code each issue ended with, tests that no agent has seen: on main once it is
  * merged, on the pull request's branch while it is open. Returns what they found.
@@ -23,14 +34,9 @@ function failuresIn(world: World, dir: string, tests: readonly Feature[]): strin
 export function hiddenFailures(world: World, features: readonly Feature[]): readonly string[] {
   return features.flatMap((feature) => {
     const { title } = issueFor(feature);
-    const { store } = world.github;
-    const issue = store.listIssues({ state: "all" }).find((i) => i.title === title);
-    const mentions = new RegExp(`#${issue?.number}\\b`);
-    const pull = store.listPulls("all").findLast((p) => mentions.test(p.body));
-    if (!pull) return [`"${title}" has no pull request to test`];
     const dir = join(world.root, "hidden", feature.name);
-    const ref = pull.state === "merged" ? "main" : pull.headRef;
-    if (!world.git.checkout(ref, dir)) return [`"${title}": cannot check out ${ref}`];
+    const missing = checkoutResult(world, title, dir);
+    if (missing) return [missing];
     const failed = failuresIn(world, dir, [feature]);
     return failed ? [`"${title}" fails the hidden tests:\n${failed.slice(-800)}`] : [];
   });
