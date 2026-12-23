@@ -7308,3 +7308,5 @@
 {"ts":"2026-12-23T12:41:53Z","ts_epoch":1798029713,"type":"acceptance.passed","issue":9242}
 {"ts":"2026-12-23T13:00:14Z","ts_epoch":1798030814,"type":"acceptance.passed","issue":9242}
 {"ts":"2026-12-23T13:23:30Z","type":"pipeline.completed","ts_epoch":1798032210,"run_id":"pipeline-1798028329681","result":"success","outcome":"merged","duration_s":3881,"issue":9242,"pr_url":"https://github.com/sethdford/shipwright/pull/9243","topology":"planner-builder-evaluator","self_heal_cycles":1,"cost_usd":2.6733348,"gh_run_id":"51330058061"}
+{"ts":"2026-12-23T16:10:07Z","ts_epoch":1798042207,"type":"acceptance.locked","issue":119,"attempt":1}
+{"ts":"2026-12-23T16:46:25Z","ts_epoch":1798044385,"type":"acceptance.passed","issue":119}
