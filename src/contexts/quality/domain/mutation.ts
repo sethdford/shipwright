@@ -163,9 +163,8 @@ function mutateLine(line: string): Omit<MutantSpec, "id" | "file" | "line"> | nu
   // Comments and quoted strings do not count: only an operator in the code makes a mutant.
   const [codeOnly = ""] = line.replace(/(["'`])(?:\\.|(?!\1).)*\1/g, '""').split("//", 1);
   for (const rule of MUTATION_RULES) {
-    const mutatedLine = rule.pattern.test(rule.raw ? line : codeOnly)
-      ? line.replace(rule.pattern, rule.replace)
-      : line;
+    const target = rule.raw ? line : codeOnly;
+    const mutatedLine = rule.pattern.test(target) ? line.replace(rule.pattern, rule.replace) : line;
     if (mutatedLine === line) continue;
     return {
       operator: rule.operator,
