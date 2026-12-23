@@ -77,12 +77,20 @@ function conflictsOnGithub(): boolean {
   return Bun.spawnSync(args, { cwd: origin, env: vars() }).exitCode === 1;
 }
 
+/** GitHub shows the PR merged once the merge call went through; the merge stage reads it back. */
+let mergedOnGithub = false;
+
 function reader() {
   return {
     self: async () => ok("shipwright[bot]"),
     pull: async (n: number) =>
       ok({
-        ...{ number: n, state: "open" as const, headSha: remoteHead(), headRef: BRANCH },
+        ...{
+          number: n,
+          state: mergedOnGithub ? ("merged" as const) : ("open" as const),
+          headSha: remoteHead(),
+          headRef: BRANCH,
+        },
         baseSha: git(origin, "rev-parse", "main"),
         crossRepository: false,
         conflicts: conflictsOnGithub(),
@@ -102,6 +110,7 @@ function reader() {
 
 function world(agent: (clone: string) => void, over: Record<string, unknown> = {}) {
   let clock = 1_700_000_000_000;
+  mergedOnGithub = false;
   const seen = { goals: [] as string[], keys: [] as string[], merges: 0, comments: 0 };
   const journal = { append: async () => ok(1) };
   const runner = new BunProcessRunner();
@@ -127,6 +136,7 @@ function world(agent: (clone: string) => void, over: Record<string, unknown> = {
       },
       mergePullRequestSquash: async () => {
         seen.merges++;
+        mergedOnGithub = true;
         return ok("done");
       },
       commentOnIssue: async () => {
