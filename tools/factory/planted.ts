@@ -1,6 +1,7 @@
 /**
  * How many planted bugs the adversarial round finds with the real model, and how often it stops a
- * right change: `bun run planted`. Each of the ten changes is tried in both versions. A planted bug
+ * right change: `bun run planted` for small changes, `bun run planted large` for changes that span
+ * several files. Each change is tried in both versions. A planted bug
  * counts as found only when a test of the round fails on it and passes on the right version.
  */
 import { mkdirSync, mkdtempSync, readFileSync } from "node:fs";
@@ -17,6 +18,7 @@ import type { Attack } from "../../src/contexts/delivery/domain/adversarial";
 import { parsePipelineArgs } from "../../src/contexts/delivery/domain/pipeline-args";
 import { createInMemoryDurability } from "../../src/testing/in-memory-durability";
 import { CASES, type PlantedCase } from "./planted-cases";
+import { LARGE_CASES } from "./planted-large";
 import { makeRepo, passesOn, type Version } from "./planted-project";
 import { summary, type Tried, verdictOn } from "./planted-verdict";
 import { hasModelSignIn } from "./world";
@@ -76,8 +78,8 @@ function print({ name, version, outcome, costUsd, notes }: Tried): void {
   for (const n of notes) console.log(`    ${n.replaceAll("\n", "\n    ")}`);
 }
 
-async function tryAll(root: string): Promise<readonly Tried[]> {
-  const queue = CASES.flatMap((c) => (["wrong", "right"] as const).map((v) => ({ c, v })));
+async function tryAll(root: string, cases: readonly PlantedCase[]): Promise<readonly Tried[]> {
+  const queue = cases.flatMap((c) => (["wrong", "right"] as const).map((v) => ({ c, v })));
   const done: Tried[] = [];
   const spent = () => done.reduce((sum, t) => sum + t.costUsd, 0);
   const worker = async () => {
@@ -97,10 +99,11 @@ if (import.meta.main) {
     console.error("This needs the real model: set CLAUDE_CODE_OAUTH_TOKEN or ANTHROPIC_API_KEY.");
     process.exit(2);
   }
+  const cases = process.argv[2] === "large" ? LARGE_CASES : CASES;
   const root = mkdtempSync(join(tmpdir(), "sw-round-"));
-  const done = await tryAll(root);
+  const done = await tryAll(root, cases);
   console.log(`\n${summary(done)}\nKept in ${root}`);
   // The numbers are the result. Only a run that did not measure enough fails.
   const silent = done.filter((t) => t.outcome === "no answer").length;
-  if (done.length < CASES.length * 2 || silent > 2) process.exit(1);
+  if (done.length < cases.length * 2 || silent > 2) process.exit(1);
 }

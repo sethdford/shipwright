@@ -5,13 +5,14 @@ name: Real model run
 # filed or pushed here. The scenario sets a daily cap: $10, or $25 for the
 # one with five issues, which runs only when it is chosen by hand. `planted-bugs` counts how many
 # planted bugs the adversarial round finds in ten small changes, and its false alarms; it stops at $10.
+# `planted-bugs-large` does the same with nine changes that span several files.
 on:
   workflow_dispatch:
     inputs:
       scenario:
         description: "Which run"
         type: choice
-        options: [real-model, real-model-five, planted-bugs]
+        options: [real-model, real-model-five, planted-bugs, planted-bugs-large]
         default: real-model
   schedule:
     - cron: "0 2 * * 0" # Weekly Sunday 2am UTC
@@ -50,6 +51,8 @@ jobs:
         run: |
           if [[ "$SCENARIO" == "planted-bugs" ]]; then
             bun run planted
+          elif [[ "$SCENARIO" == "planted-bugs-large" ]]; then
+            bun run planted large
           else
             bun run factory "$SCENARIO"
           fi
