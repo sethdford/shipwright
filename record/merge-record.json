@@ -2,7 +2,7 @@
   "schema": 1,
   "repo": "sethdford/shipwright",
   "since": "2026-11-26",
-  "generatedAt": "2026-12-23T21:50:05.855Z",
+  "generatedAt": "2026-12-23T22:47:31.600Z",
   "running": 0,
   "all": {
     "tried": 20,
@@ -51,9 +51,9 @@
     "mergedAlone": 0,
     "mergedAfterRestart": 0,
     "mergedByPerson": 0,
-    "prOpen": 0,
+    "prOpen": 1,
     "declined": 0,
-    "stopped": 1,
+    "stopped": 0,
     "ratePercent": 0,
     "intervalPercent": [
       0,
@@ -140,16 +140,17 @@
       "issue": 119,
       "title": "Daemon: Pause queue on Claude session/usage limit + auto-resume with fresh priority triage (configurable max resumes)",
       "group": "harder",
-      "outcome": "stopped",
-      "why": "The run spent its budget and waited for a person",
-      "pr": null,
+      "outcome": "pr_open",
+      "why": "The run stopped at the steward stage (getting the pull request's checks green)",
+      "pr": 9263,
       "firstRunAt": "2026-12-23T16:03:02Z",
       "runIds": [
         51376423408,
-        51435274946
+        51435274946,
+        51447307191
       ],
-      "handRestarts": 1,
-      "runMinutes": 105,
+      "handRestarts": 2,
+      "runMinutes": 157,
       "costUsd": null
     },
     {
