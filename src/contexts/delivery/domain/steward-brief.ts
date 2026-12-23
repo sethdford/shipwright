@@ -48,10 +48,10 @@ function label(text: string): string {
 }
 
 function failureItem(f: CheckFailure): BriefItem {
+  const why = f.unread ? `: ${label(f.unread)}` : "";
   return {
     label: label(`failing CI check "${f.name}"`),
-    text:
-      f.excerpt.length > 0 ? f.excerpt : "(the job log could not be read; reproduce it locally)",
+    text: f.excerpt || `(the job log could not be read${why}; reproduce it locally)`,
   };
 }
 

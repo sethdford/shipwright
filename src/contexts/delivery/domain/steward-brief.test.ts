@@ -7,7 +7,8 @@ import {
   replyBody,
   summaryBody,
 } from "./steward-brief";
-import { decideNext, EMPTY_HISTORY } from "./steward-policy";
+import { triageFailures } from "./steward-ci";
+import { decideNext, EMPTY_HISTORY, type StewardDecision } from "./steward-policy";
 import {
   type ActionableComment,
   actionableComments,
@@ -278,4 +279,14 @@ test("a posted reply closes exactly the comment it answers", () => {
   const mine = { ...root, id: 20, author: "me", body: replyBody([11], "fixed", "ok", SHA) };
   const policy = { self: "me", bots: new Set<string>(), handled: new Set<number>() };
   expect(actionableComments([root, mine], policy)).toEqual([]);
+});
+
+test("a check whose log could not be read says why", () => {
+  const run = { name: "lint", status: "completed", conclusion: "failure", jobId: 1, app: "x" };
+  const [failure] = triageFailures([{ run, log: "", unread: "HTTP 404" }], new Map());
+  if (!failure) throw new Error("no failure");
+  const brief = fixBrief({ fixFailures: [failure], fixComments: [] } as unknown as StewardDecision);
+  expect(brief.items[0]?.text).toBe(
+    "(the job log could not be read: HTTP 404; reproduce it locally)",
+  );
 });

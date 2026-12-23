@@ -4,7 +4,7 @@ import { tmpdir } from "node:os";
 import { join, relative, resolve } from "node:path";
 import { Glob } from "bun";
 import { addReport, type Lines, lineTotals } from "./coverage";
-import type { Measured } from "./score";
+import { describeFinding, type Measured } from "./score";
 
 const ROOT = resolve(import.meta.dir, "../..");
 const SONAR = join(ROOT, "tools/assurance/sonar");
@@ -75,10 +75,15 @@ async function coverTour(dir: string): Promise<string> {
 
 interface LintedFile {
   readonly filePath: string;
-  readonly messages: readonly { readonly fatal?: boolean; readonly message: string }[];
+  readonly messages: readonly {
+    readonly fatal?: boolean;
+    readonly line?: number;
+    readonly ruleId?: string | null;
+    readonly message: string;
+  }[];
 }
 
-async function sonarFindings(dir: string): Promise<ReadonlyMap<string, number>> {
+async function sonarFindings(dir: string): Promise<ReadonlyMap<string, readonly string[]>> {
   const report = join(dir, "sonar.json");
   const eslint = join(SONAR, "node_modules/.bin/eslint");
   if (!existsSync(eslint)) throw new Error("Run `bun install` in tools/assurance/sonar first");
@@ -90,7 +95,12 @@ async function sonarFindings(dir: string): Promise<ReadonlyMap<string, number>> 
   const broken = files.find((f) => f.messages.some((m) => m.fatal));
   if (broken) throw new Error(`Sonar's rules could not read ${broken.filePath}`);
   if (files.length < sourceFiles().length) throw new Error("Sonar's rules skipped files");
-  return new Map(files.map((f) => [relative(ROOT, f.filePath), f.messages.length]));
+  return new Map(
+    files.map((f) => {
+      const file = relative(ROOT, f.filePath);
+      return [file, f.messages.map((m) => describeFinding(file, m))] as const;
+    }),
+  );
 }
 
 /** A file that no test loads is missing from every report. Its code counts as not covered. */
@@ -102,13 +112,15 @@ function neverLoaded(file: string): Lines {
 }
 
 /** Measures `src/`. With `keep`, reports go to that directory and existing ones are reused. */
-export async function measure(keep?: string): Promise<Measured> {
+export async function measure(
+  keep?: string,
+): Promise<Measured & { readonly found: readonly string[] }> {
   if (Bun.version !== MEASURED_WITH) {
     throw new Error(`Run this with Bun ${MEASURED_WITH}: bunx bun@${MEASURED_WITH} run scorecard`);
   }
   const dir = keep ? resolve(keep) : mkdtempSync(join(tmpdir(), "scorecard-"));
   try {
-    const [findings, ...reports] = await Promise.all([
+    const [found, ...reports] = await Promise.all([
       sonarFindings(dir),
       ...Object.entries(SUITES).map(([name, paths]) => coverSuite(name, paths, dir)),
       coverTour(dir),
@@ -117,7 +129,8 @@ export async function measure(keep?: string): Promise<Measured> {
     for (const report of reports) addReport(hits, report);
     const reached = lineTotals(hits);
     const lines = sourceFiles().map((f) => [f, reached.get(f) ?? neverLoaded(f)] as const);
-    return { findings, lines: new Map(lines) };
+    const findings = new Map([...found].map(([file, all]) => [file, all.length] as const));
+    return { findings, lines: new Map(lines), found: [...found.values()].flat() };
   } finally {
     if (!keep) rmSync(dir, { recursive: true, force: true });
   }
