@@ -90,7 +90,7 @@ function dearPlanner(call: ModelCall): ModelTurn {
 }
 
 /** The stage that the comments on the issue ask a person to approve. */
-const askedToApprove = (w: World): string =>
+export const askedToApprove = (w: World): string =>
   issuesOf(w)
     .flatMap((i) => i.comments.map((c) => /pipeline approve (\w+)/.exec(c.body)?.[1] ?? ""))
     .findLast((stage) => stage !== "") ?? "none";

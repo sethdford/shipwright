@@ -39,6 +39,12 @@ on:
         default: ""
         type: string
 
+      approve_run:
+        description: "Approve the stage where an earlier run of this workflow waits, and go on with it (its run id)"
+        required: false
+        default: ""
+        type: string
+
 # Only one pipeline per issue at a time. Unrelated labels no longer reach this workflow (the label
 # filter lives in shipwright-label-dispatch.yml, which has no concurrency group), so this group
 # only ever sees dispatched runs (#8573).
@@ -114,7 +120,7 @@ jobs:
           sleep "$JITTER"
 
       - name: Skip triage (maintainer override)
-        if: github.event.inputs.skip_triage == 'true'
+        if: github.event.inputs.skip_triage == 'true' || github.event.inputs.approve_run != ''
         id: skip
         run: |
           echo "approved=true" >> "$GITHUB_OUTPUT"
@@ -453,6 +459,7 @@ jobs:
       TEMPLATE: ${{ needs.triage.outputs.template || github.event.inputs.template || 'autonomous' }}
       MAX_ITERATIONS: ${{ needs.triage.outputs.max_iterations || '20' }}
       COMPLETED_STAGES: ${{ github.event.inputs.completed_stages || '' }}
+      APPROVE_RUN: ${{ github.event.inputs.approve_run || '' }}
       # Orchestrator git network and commit ops (fetch, push, ls-remote, the state commit) authenticate per
       # command through the inline credential helper at KEY_2. credential.helper is a list that accumulates
       # across config scopes, so KEY_0 resets it, then KEY_1 resets the github.com-scoped list, and only
@@ -788,6 +795,15 @@ jobs:
             esac
           fi
 
+      # The person who starts this workflow with approve_run gives the approval that the run waits for.
+      - name: Take up the run that waits (ADR-0057)
+        if: steps.claim_check.outputs.skip != 'true' && github.event.inputs.approve_run != ''
+        id: waiting
+        run: |
+          scripts/ci/waiting-run.sh fetch "$APPROVE_RUN" "$ISSUE_NUMBER" "$RUNNER_TEMP/earlier-run"
+          STAGE=$(scripts/ci/waiting-run.sh restore "$RUNNER_TEMP/earlier-run")
+          shipwright pipeline approve "$STAGE"
+
       - name: Run Shipwright pipeline
         if: steps.claim_check.outputs.skip != 'true'
         id: pipeline
@@ -834,7 +850,9 @@ jobs:
           ) &
           HEARTBEAT_PID=$!
 
-          shipwright pipeline start "${PIPELINE_ARGS[@]}" 2>&1 | tee /tmp/pipeline.log
+          VERB=start
+          if [[ -n "$APPROVE_RUN" ]]; then VERB=resume; fi
+          shipwright pipeline "$VERB" "${PIPELINE_ARGS[@]}" 2>&1 | tee /tmp/pipeline.log
           PIPELINE_EXIT=${PIPESTATUS[0]}  # Get exit code of pipeline, not tee
 
           # Stop heartbeat
@@ -1018,6 +1036,19 @@ jobs:
           git push origin "HEAD:refs/heads/$BRANCH" --force 2>/dev/null || true
           echo "Partial work pushed to branch: $BRANCH"
 
+      - name: Keep a run that waits for a person (ADR-0057)
+        if: always() && steps.claim_check.outputs.skip != 'true'
+        run: scripts/ci/waiting-run.sh save "$RUNNER_TEMP/waiting-run"
+
+      - name: Upload the run that waits
+        if: always() && steps.claim_check.outputs.skip != 'true'
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        with:
+          name: waiting-run-${{ env.ISSUE_NUMBER }}
+          path: ${{ runner.temp }}/waiting-run
+          retention-days: 30
+          if-no-files-found: ignore
+
       - name: Upload pipeline artifacts
         if: always() && steps.claim_check.outputs.skip != 'true'
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
@@ -1039,6 +1070,7 @@ jobs:
           ATTEMPT="${GITHUB_RUN_ATTEMPT:-1}"
           STATUS="failed"
           if [[ "${EXIT_CODE:-1}" == "0" ]]; then STATUS="succeeded"; fi
+          if [[ "$STATUS" == "succeeded" ]] && grep -x "status: waiting_approval" .claude/pipeline-state.md >/dev/null 2>&1; then STATUS="waiting"; fi
           PR_JSON="null"
           if [[ "${PR_NUMBER:-}" =~ ^[1-9][0-9]*$ ]]; then PR_JSON="$PR_NUMBER"; fi
           PAYLOAD=$(jq -cn --arg status "$STATUS" --argjson pr "$PR_JSON" '{status: $status, prNumber: $pr}')

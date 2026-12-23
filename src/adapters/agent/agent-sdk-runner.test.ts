@@ -469,6 +469,20 @@ describe("abort and timeout", () => {
     expect(!r.ok && r.error.kind).toBe("aborted");
   });
 
+  test("a call stopped before its query starts never starts it", async () => {
+    const caller = new AbortController();
+    const timers = new ManualTimers();
+    const arm = timers.setTimeout.bind(timers);
+    timers.setTimeout = (fn) => {
+      queueMicrotask(() => caller.abort());
+      return arm(fn);
+    };
+    const { fn, captured } = fakeQuery([]);
+    const r = await manualRunner(fn, timers).runTask({ ...spec, signal: caller.signal });
+    expect(!r.ok && r.error.kind).toBe("aborted");
+    expect(captured).toHaveLength(0);
+  });
+
   test("timeout is timeout", async () => {
     const timers = new ManualTimers();
     const p = manualRunner(hangUntilAborted(), timers).runTask({ ...spec, timeoutMs: 20 });

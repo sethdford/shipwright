@@ -258,7 +258,9 @@ export class AgentSdkRunner implements AgentRunner {
       // The object query() receives is the one assertAgentOptions() checks (meta-tested in
       // tools/arch/meta.test.ts), so no option can reach the SDK unchecked.
       // A frozen, flat copy: nothing the runner sets after the check can change what query() receives.
-      const collected = await withOwnTempFolder((folder) => {
+      const collected = await withOwnTempFolder<Collected>(async (folder) => {
+        // The call can be stopped while the folder is made, and a query started then may never hear it.
+        if (guard.controller.signal.aborted) return {};
         const sdkOptions: Options = Object.freeze({
           ...options,
           env: Object.freeze({ ...this.env, CLAUDE_CODE_TMPDIR: folder }),
