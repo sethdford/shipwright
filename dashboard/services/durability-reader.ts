@@ -119,6 +119,25 @@ export function readDurabilityEvents(sinceEpoch = 0, limit = 1000): DaemonEvent[
   }
 }
 
+/** The newest `daemon:events` entry of one of `types`, however many other events came after it. */
+export function readLatestDurabilityEvent(types: readonly string[]): DaemonEvent | null {
+  const conn = openDurability();
+  if (!conn || types.length === 0) return null;
+  try {
+    const marks = types.map(() => "?").join(", ");
+    const row = conn
+      .query(
+        `SELECT type, at, data FROM journal_entries
+         WHERE run_id = 'daemon:events' AND type IN (${marks})
+         ORDER BY seq DESC LIMIT 1`,
+      )
+      .get(...types) as { type: string; at: string; data: string } | null;
+    return row ? rowToEvent(row) : null;
+  } catch {
+    return null;
+  }
+}
+
 /** Merges legacy and durability events chronologically, deduplicating by (ts, type, issue). */
 export function mergeChronologicalEvents(
   legacy: readonly DaemonEvent[],

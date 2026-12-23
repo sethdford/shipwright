@@ -19,6 +19,7 @@ import { pause, readPause } from "./pause";
 
 export interface UsageLimitState {
   usageLimit: UsageLimitView | null;
+  retriage?: boolean;
 }
 
 interface Say {
@@ -96,6 +97,7 @@ export async function usageLimitAllowsDispatch(
   if (view.state === "paused_usage_limit") {
     if (!resumeDue(view, ports.now())) return false;
     state.usageLimit = { ...USAGE_LIMIT_RUNNING, hitCount: view.hitCount, snippet: view.snippet };
+    state.retriage = true;
     await record(ports, USAGE_LIMIT_RESUMED, { hit_count: view.hitCount });
     const count = `${view.hitCount}/${config.usageLimitMaxResumes}`;
     await tell(ports, config, say, `Usage limit window over (${count}): taking new issues again`);
@@ -103,6 +105,7 @@ export async function usageLimitAllowsDispatch(
   }
   if (!(await operatorResumed(ports, say.noGithub))) return false;
   state.usageLimit = USAGE_LIMIT_RUNNING;
+  state.retriage = true;
   await record(ports, USAGE_LIMIT_CLEARED, { hit_count: view.hitCount });
   await tell(
     ports,

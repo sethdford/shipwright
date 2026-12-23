@@ -38,4 +38,15 @@ describe("evaluateUsageLimit", () => {
     const cleared = { ts: at, type: "daemon.usage_limit_cleared", hit_count: 21 };
     expect(evaluateUsageLimit([stopped, cleared])).toMatchObject({ state: "running", hit_count: 0 });
   });
+
+  it("still shows a pause once newer events have pushed it out of the window", () => {
+    const polls = Array.from({ length: 1000 }, () => ({ ts: at, type: "daemon.poll" }));
+    expect(evaluateUsageLimit(polls, paused)).toMatchObject({
+      state: "paused_usage_limit",
+      resume_at: "2026-12-23T20:00:00.000Z",
+      hit_count: 2,
+    });
+    const resumed = { ts: at, type: "daemon.usage_limit_resumed", hit_count: 2 };
+    expect(evaluateUsageLimit([...polls, resumed], paused)).toMatchObject({ state: "running" });
+  });
 });

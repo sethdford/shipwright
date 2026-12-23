@@ -21,6 +21,7 @@ import {
   isPidAlive,
   mergeChronologicalEvents,
   readDurabilityEvents,
+  readLatestDurabilityEvent,
   readProofArtifacts,
 } from "./durability-reader.js";
 import {
@@ -38,7 +39,7 @@ import type { MachinesStore } from "./server-machines-store.js";
 import type { TeamStore } from "./server-team-store.js";
 import { discoverGitRepoRoot } from "./subprocess-guards.js";
 import { computeActivityFeed, computeMetricsHistory, computeTimeline } from "./telemetry-views.js";
-import { evaluateUsageLimit } from "./usage-limit-snapshot.js";
+import { evaluateUsageLimit, USAGE_LIMIT_EVENT_TYPES } from "./usage-limit-snapshot.js";
 
 const CPU_CORES = (() => {
   try { return availableParallelism(); } catch { return cpus().length || 8; }
@@ -228,7 +229,7 @@ function assembleFleetState(
     cost: costInfo,
     dora: computeDoraGrades(events, 7),
     breaker,
-    usageLimit: evaluateUsageLimit(events),
+    usageLimit: evaluateUsageLimit(events, readLatestDurabilityEvent(USAGE_LIMIT_EVENT_TYPES)),
     economics,
   };
   if (teamStore.developerRegistry.size > 0) state.team = teamStore.getTeamState();

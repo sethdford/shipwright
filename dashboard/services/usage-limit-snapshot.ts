@@ -17,12 +17,21 @@ const STATE_OF: Readonly<Record<string, UsageLimitSnapshot["state"]>> = {
   "daemon.usage_limit_cleared": "running",
 };
 
+/** The journal types that change the pause; the dashboard looks the newest one up directly. */
+export const USAGE_LIMIT_EVENT_TYPES: readonly string[] = Object.keys(STATE_OF);
+
 const text = (v: unknown): string | null => (typeof v === "string" && v ? v : null);
 const num = (v: unknown): number | null => (typeof v === "number" ? v : null);
 
-/** Every usage-limit event carries the count, so the last one is enough. */
-export function evaluateUsageLimit(events: readonly DaemonEvent[]): UsageLimitSnapshot {
-  const last = [...events].reverse().find((e) => e.type in STATE_OF);
+/**
+ * Every usage-limit event carries the count, so the last one is enough. `latest` is that event read
+ * on its own, so a pause or stop still shows when the recent `events` window no longer holds it.
+ */
+export function evaluateUsageLimit(
+  events: readonly DaemonEvent[],
+  latest: DaemonEvent | null = null,
+): UsageLimitSnapshot {
+  const last = [...events].reverse().find((e) => e.type in STATE_OF) ?? latest ?? undefined;
   const state = last ? (STATE_OF[last.type] ?? "running") : "running";
   const cleared = !last || last.type === "daemon.usage_limit_cleared";
   const held = state !== "running";

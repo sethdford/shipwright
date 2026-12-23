@@ -91,6 +91,31 @@ describe("daemon usage-limit pause (#119)", () => {
     expect(s.notices[1]).toContain("taking new issues again");
   });
 
+  test("on resume a fresh priority triage, not queue age, picks the next issue", async () => {
+    const s = setup();
+    const state = await startTwo(s);
+    s.controls.pollResults.set(1, { state: "exited", exitCode: 1, logTail: LIMITED_LOG });
+    await reapAndHeartbeatActive(s.ports, CONFIG, state, OPTS);
+    const [paused] = await events(s.ports, "daemon.usage_limit_paused");
+    const resumeAt = Date.parse(String(paused?.data.resume_at));
+    s.controls.openIssues = [
+      ...s.controls.openIssues,
+      { number: 4, title: "Four", body: "", labels: ["shipwright", "urgent"] },
+    ];
+    await pollAndEnqueueIssues(s.ports, CONFIG, state, OPTS);
+    for (let t = NOW + 60_000; t < resumeAt; t += 60_000) {
+      s.at(t);
+      await reapAndHeartbeatActive(s.ports, CONFIG, state, OPTS);
+    }
+
+    s.at(resumeAt);
+    await reapAndHeartbeatActive(s.ports, CONFIG, state, OPTS);
+    expect(await claimAndDispatchOne(s.ports, CONFIG, state, OPTS)).toBe(true);
+    expect(s.controls.spawned.map((j) => j.issue)).toEqual([1, 2, 4]);
+    const [retriaged] = await events(s.ports, "daemon.usage_limit_retriaged");
+    expect(retriaged?.data.order).toEqual([4, 1, 3]);
+  });
+
   test("a second job stopped by the same window does not count again", async () => {
     const s = setup();
     const state = await startTwo(s);

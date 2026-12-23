@@ -24,6 +24,7 @@ import { dispatchKey, escalateFailure } from "./daemon-escalate";
 import { settleOrphan } from "./daemon-finish";
 import { type DispatchHold, noteHold } from "./daemon-hold";
 import { appendDaemonEvent, DAEMON_APPROVED_POOL, DAEMON_ISSUE_POOL } from "./daemon-journal";
+import { retriageAfterResume } from "./daemon-retriage";
 import { usageLimitAllowsDispatch } from "./daemon-usage-limit";
 import { goesOnElsewhere } from "./daemon-waiting";
 import { checkDispatchGates, type GatesReport } from "./gates";
@@ -53,6 +54,8 @@ export interface WorkerLoopState {
   hold: DispatchHold | null;
   /** The usage-limit pause, read from the journal on first use (#119). */
   usageLimit: UsageLimitView | null;
+  /** Set when a usage-limit pause ends: the next claim re-ranks the queue by fresh triage. */
+  retriage?: boolean;
 }
 
 export function createWorkerLoopState(maxParallel: number): WorkerLoopState {
@@ -255,6 +258,7 @@ export async function claimAndDispatchOne(
 ): Promise<boolean> {
   // Daemon-local, before the ADR-0007 gates: a usage limit stops every claim, whatever the gates say.
   if (!(await usageLimitAllowsDispatch(ports, config, state, opts))) return false;
+  await retriageAfterResume(ports, config, state, { ...opts, leaseMs: workerLeaseMs(config) });
   const preGates = await checkDispatchGates(ports.safety, {
     github: !opts.noGithub,
     retry: 0,
