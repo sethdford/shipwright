@@ -40,7 +40,6 @@ export {
   type FailureEvidence,
   failureFingerprint,
 } from "./domain/failure";
-export { normalizeErrorLine } from "./domain/fingerprint";
 export {
   buildFailureGraph,
   type FailureGraphEvent,
@@ -50,6 +49,7 @@ export {
   type SkillCompilationCandidate,
 } from "./domain/failure-graph";
 export * from "./domain/fdr-calibration";
+export { normalizeErrorLine } from "./domain/fingerprint";
 export {
   computeParetoFrontier,
   evolveHarness,
