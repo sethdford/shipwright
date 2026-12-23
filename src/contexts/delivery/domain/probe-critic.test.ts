@@ -15,7 +15,11 @@ describe("Probe-and-Resume Execution Critic domain (arXiv:2610.21088)", () => {
       round: 1,
       maxRounds: 2,
       diffStat: "src/foo.ts | 10 +++",
+      minutes: 10,
     });
+    expect(prompt).toContain("You are stopped after 10 minutes");
+    expect(prompt).toContain("has just passed on exactly this code");
+    expect(prompt).not.toContain("An earlier critic ended without a verdict");
     expect(prompt).toContain("git diff abc1234");
     expect(prompt).toContain("git show abc1234:<path>");
     expect(prompt).toContain("DISPOSABLE FORK");
@@ -48,6 +52,14 @@ describe("Probe-and-Resume Execution Critic domain (arXiv:2610.21088)", () => {
   test("parseProbeCriticVerdict fails closed on missing or corrupt JSON", () => {
     expect(parseProbeCriticVerdict("Looks great to me!").approved).toBe(false);
     expect(parseProbeCriticVerdict("PROBE_VERDICT_JSON: {bad json").approved).toBe(false);
+  });
+
+  test("no verdict is neither an approval nor something for the builder to fix (ADR-0059)", () => {
+    for (const said of ["", "Reached max turns (30)", "PROBE_VERDICT_JSON: {bad json"]) {
+      const v = parseProbeCriticVerdict(said);
+      expect(v.approved).toBe(false);
+      expect(decideProbeAction(v, 1, 2)).toEqual({ action: "no_verdict", feedback: "" });
+    }
   });
 
   test("decideProbeAction resumes builder while rounds remain and exhausts at maxRounds", () => {

@@ -24,6 +24,10 @@ describe("GitProbeForkAdapter (Probe-and-Resume disposable fork)", () => {
       // Candidate leaves an uncommitted edit + a new untracked file
       writeFileSync(join(repo, "app.ts"), "export const v = 2;\n");
       writeFileSync(join(repo, "new.ts"), "export const extra = true;\n");
+      // Installed packages, which git ignores
+      writeFileSync(join(repo, ".gitignore"), "node_modules\n");
+      mkdirSync(join(repo, "node_modules/dep"), { recursive: true });
+      writeFileSync(join(repo, "node_modules/dep/index.js"), "module.exports = 1;\n");
 
       const adapter = new GitProbeForkAdapter(runner, {
         HOME: env.home,
@@ -39,12 +43,17 @@ describe("GitProbeForkAdapter (Probe-and-Resume disposable fork)", () => {
         expect(s0.stdout).toContain("v = 1");
         // Destructive probe inside the fork must NOT affect candidate checkout
         writeFileSync(join(forkDir, "app.ts"), "CORRUPTED_BY_PROBE\n");
+        const dep = join(forkDir, "node_modules/dep/index.js");
+        expect(readFileSync(dep, "utf8")).toContain("module.exports = 1");
+        writeFileSync(dep, "CORRUPTED_BY_PROBE\n");
         return "probed";
       });
 
       expect(res).toEqual({ ok: true, value: "probed" });
       expect(existsSync(seenForkDir)).toBe(false);
       expect(readFileSync(join(repo, "app.ts"), "utf8")).toContain("v = 2");
+      const dep = join(repo, "node_modules/dep/index.js");
+      expect(readFileSync(dep, "utf8")).toContain("module.exports = 1");
     } finally {
       env.cleanup();
     }

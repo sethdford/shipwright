@@ -112,9 +112,13 @@ function advance(state: PipelineState): DecideOutcome {
 
 const HEALABLE_STAGES = new Set<StageId>(["test", "review", "compound_quality", "audit"]);
 
-function handleStageFailed(state: PipelineState, stage: StageId, error: string): DecideOutcome {
+type StageFailed = Extract<PipelineEvent, { type: "stage_failed" }>;
+
+function handleStageFailed(state: PipelineState, event: StageFailed): DecideOutcome {
+  const { stage, error, nothingToRepair } = event;
   const buildEnabled = state.stages.some((s) => s.id === "build" && s.enabled);
-  if (HEALABLE_STAGES.has(stage) && buildEnabled && state.selfHealCount < state.maxSelfHeal) {
+  const healable = HEALABLE_STAGES.has(stage) && !nothingToRepair;
+  if (healable && buildEnabled && state.selfHealCount < state.maxSelfHeal) {
     const cycle = state.selfHealCount + 1;
     const reset: Record<string, StageStatus> = { ...state.stageStatuses };
     for (const id of Object.keys(reset) as StageId[]) {
@@ -176,7 +180,7 @@ export function decide(state: PipelineState, event: PipelineEvent): DecideOutcom
         stageStatuses: { ...state.stageStatuses, [event.stage]: "complete" },
       });
     case "stage_failed":
-      return handleStageFailed(state, event.stage, event.error);
+      return handleStageFailed(state, event);
   }
 }
 
