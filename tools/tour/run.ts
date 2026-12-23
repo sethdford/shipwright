@@ -12,6 +12,7 @@ import { addReport, toReport } from "../assurance/coverage";
 import { fill, type Setting, type Stop, words } from "./stop";
 import { GROUPS, SETTINGS } from "./stops";
 import { contradictions } from "./story";
+import { dayOf } from "./today";
 import { type Answer, createTourWorld, STOPPED, type TourWorld } from "./world";
 
 type Problems = string[];
@@ -118,7 +119,14 @@ function jobsFor(only: readonly string[]): Job[] {
   return [...groups, ...polite, ...(only.length === 0 ? [story] : [])];
 }
 
+/** A job that saw midnight runs again: the costs of its story are not from today any more. */
 async function runJob(job: Job): Promise<Problems> {
+  const day = dayOf(Date.now());
+  const problems = await runOnce(job);
+  return problems.length > 0 && dayOf(Date.now()) !== day ? runOnce(job) : problems;
+}
+
+async function runOnce(job: Job): Promise<Problems> {
   const world = await createTourWorld({ ...job.setting, ...(onCoverage ? { onCoverage } : {}) });
   const problems: Problems = [];
   const started = Date.now();

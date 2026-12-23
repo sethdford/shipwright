@@ -22,6 +22,7 @@ import { createTestEnv } from "../../src/testing/test-env";
 import { connectGithub, connectTmux } from "./connect";
 import { SAMPLES } from "./samples";
 import type { Setting } from "./stop";
+import { storyStart } from "./today";
 
 /** Without an answer from GitHub, tmux, Claude or a network: a command must say so, not hang. */
 const ABSENT = ["gh", "tmux", "claude", "curl", "launchctl", "systemctl", "ssh"];
@@ -180,8 +181,9 @@ export async function createTourWorld(options: TourWorldOptions = {}) {
     SHIPWRIGHT_STATE_DIR: test.stateDir,
   };
   makeRepo(cwd, env);
-  const anHourAgo = Date.now() - 3_600_000;
-  await seedJournal(env, join(test.stateDir, "durability.db"), storyRows(runs, anHourAgo));
+  const { from, waitMs } = storyStart(Date.now());
+  if (waitMs > 0) await Bun.sleep(waitMs);
+  await seedJournal(env, join(test.stateDir, "durability.db"), storyRows(runs, from));
 
   const connected = [
     ...(options.github ? [connectGithub(cwd, test.home, env)] : []),
