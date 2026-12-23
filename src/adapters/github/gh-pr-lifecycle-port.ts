@@ -3,6 +3,7 @@ import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import type {
   PrCheckRun,
+  PrCommentEntry,
   PrCommitEntry,
   PrInfo,
   PrLifecycleConfig,
@@ -38,6 +39,7 @@ function parsePrInfoObject(obj: Record<string, unknown>): PrInfo {
       : [],
     reviews: Array.isArray(obj.reviews) ? (obj.reviews as PrReviewEntry[]) : [],
     commits: Array.isArray(obj.commits) ? (obj.commits as PrCommitEntry[]) : [],
+    comments: Array.isArray(obj.comments) ? (obj.comments as PrCommentEntry[]) : [],
   };
 }
 
@@ -86,7 +88,7 @@ export class GhPrLifecyclePort implements PrLifecyclePort {
 
   async getPrInfo(prNumber: string): Promise<Result<PrInfo, AdapterError>> {
     const fields =
-      "number,title,body,state,headRefName,baseRefName,statusCheckRollup,reviews,commits,createdAt,updatedAt,headRefOid,mergeStateStatus,reviewDecision";
+      "number,title,body,state,headRefName,baseRefName,statusCheckRollup,reviews,commits,comments,createdAt,updatedAt,headRefOid,mergeStateStatus,reviewDecision";
     const res = await this.runner.run({
       argv: ["gh", "pr", "view", prNumber, "--json", fields],
       timeoutMs: 15_000,

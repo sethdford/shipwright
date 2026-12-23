@@ -1,4 +1,5 @@
 import { describe, expect, test } from "bun:test";
+import { openedByShipwright } from "./pr-activity";
 import {
   analyzePrDiff,
   buildReviewCommentBody,
@@ -7,7 +8,6 @@ import {
   evaluateHeadChecks,
   extractOriginatingIssue,
   formatPrAge,
-  isShipwrightPrTitle,
   parsePrArgs,
   renderPrStatusTable,
 } from "./pr-lifecycle";
@@ -78,9 +78,10 @@ describe("pr-lifecycle domain", () => {
     expect(computePrRiskTier(["a.ts"], null)).toBe("medium");
   });
 
-  test("isShipwrightPrTitle, formatPrAge, and renderPrStatusTable", () => {
-    expect(isShipwrightPrTitle("Pipeline: Fix issue #42")).toBe(true);
-    expect(isShipwrightPrTitle("chore: bump deps")).toBe(false);
+  test("openedByShipwright, formatPrAge, and renderPrStatusTable", () => {
+    const mark = "<!-- shipwright-idempotency-key: pipeline:r1:pr:feat/x -->";
+    expect(openedByShipwright({ body: `Closes #42\n\n${mark}` })).toBe(true);
+    expect(openedByShipwright({ body: "Fixes an issue in the pipeline" })).toBe(false);
     expect(formatPrAge("2026-01-01T00:00:00Z", Date.parse("2026-01-03T00:00:00Z"))).toBe("2d");
     expect(renderPrStatusTable([], Date.now())).toBe("No open pull requests");
   });

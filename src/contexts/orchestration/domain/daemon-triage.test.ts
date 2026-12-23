@@ -58,40 +58,41 @@ describe("daemon-triage", () => {
     expect(isPriorityLaneIssue(["feature"], ["hotfix", "p0"])).toBe(false);
   });
 
-  test("selectPipelineTemplate applies templateMap, quality memory, CFR, weights, and score", () => {
-    const base = {
-      autoTemplate: true,
-      defaultTemplate: "autonomous",
-      templateMap: { "hotfix|incident": "hotfix", security: "enterprise" },
-    };
-    expect(
-      selectPipelineTemplate({ ...base, autoTemplate: false, labels: ["hotfix"], score: 90 }),
-    ).toBe("autonomous");
-    expect(selectPipelineTemplate({ ...base, labels: ["incident"], score: 10 })).toBe("hotfix");
-    expect(
-      selectPipelineTemplate({
-        ...base,
-        labels: ["feature"],
-        score: 80,
-        quality: { avgScore: 90, criticalFindings: 1 },
-      }),
-    ).toBe("enterprise");
-    expect(
-      selectPipelineTemplate({ ...base, labels: ["feature"], score: 80, recentCfrPct: 45 }),
-    ).toBe("enterprise");
-    expect(
-      selectPipelineTemplate({
-        ...base,
-        labels: ["feature"],
-        score: 50,
-        weights: {
-          fast: { sampleSize: 5, successRate: 0.9 },
-          full: { sampleSize: 5, successRate: 0.5 },
-        },
-      }),
-    ).toBe("fast");
-    expect(selectPipelineTemplate({ ...base, labels: [], score: 75 })).toBe("fast");
-    expect(selectPipelineTemplate({ ...base, labels: [], score: 45 })).toBe("standard");
-    expect(selectPipelineTemplate({ ...base, labels: [], score: 20 })).toBe("full");
+  const base = {
+    autoTemplate: true,
+    defaultTemplate: "autonomous",
+    labels: ["feature"],
+    templateMap: { "hotfix|incident": "hotfix", security: "enterprise" },
+  };
+  const did = (sampleSize: number, successRate: number) => ({ sampleSize, successRate });
+
+  test("a person's template_map comes first, and nothing is chosen while auto_template is off", () => {
+    const hotfix = { ...base, labels: ["incident"] };
+    expect(selectPipelineTemplate(hotfix)).toBe("hotfix");
+    expect(selectPipelineTemplate({ ...hotfix, autoTemplate: false })).toBe("autonomous");
+  });
+
+  test("bad recent work brings more checks, good recent work never fewer", () => {
+    const choose = (more: object) => selectPipelineTemplate({ ...base, ...more });
+    expect(choose({ quality: { avgScore: 90, criticalFindings: 1 } })).toBe("enterprise");
+    expect(choose({ quality: { avgScore: 50, criticalFindings: 0 } })).toBe("full");
+    expect(choose({ recentCfrPct: 45 })).toBe("enterprise");
+    expect(choose({ quality: { avgScore: 95, criticalFindings: 0 } })).toBe("autonomous");
+    expect(choose({ recentCfrPct: 2 })).toBe("autonomous");
+  });
+
+  test("an urgent security issue is not sent through a pipeline without a review", () => {
+    const labels = ["urgent", "security"];
+    expect(selectPipelineTemplate({ ...base, labels, templateMap: {} })).toBe("autonomous");
+  });
+
+  test("follows earlier runs only when a reviewed template clearly did better", () => {
+    const learned = (weights: Record<string, ReturnType<typeof did>>) =>
+      selectPipelineTemplate({ ...base, weights });
+    expect(learned({ autonomous: did(5, 0.4), tdd: did(5, 0.8) })).toBe("tdd");
+    expect(learned({ autonomous: did(5, 0.4), tdd: did(2, 1) })).toBe("autonomous");
+    expect(learned({ autonomous: did(5, 0.8), tdd: did(5, 0.8) })).toBe("autonomous");
+    expect(learned({ autonomous: did(5, 0.4), fast: did(9, 1) })).toBe("autonomous");
+    expect(learned({ tdd: did(5, 0.8) })).toBe("autonomous");
   });
 });

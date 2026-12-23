@@ -7,7 +7,7 @@ import { prCommand } from "./pr";
 const SAMPLE_PR: PrInfo = {
   number: 42,
   title: "Shipwright: Fix issue #10",
-  body: "Closes #10",
+  body: "Closes #10\n\n<!-- shipwright-idempotency-key: pipeline:r1:pr:feat/fix-10 -->",
   state: "OPEN",
   headRefName: "feat/fix-10",
   baseRefName: "main",
@@ -139,6 +139,28 @@ describe("pr CLI command", () => {
       ),
     ).toBe(0);
     expect(ioStatus.outLines.join("\n")).toContain("#42");
+  });
+
+  test("cleanup leaves pull requests alone that somebody works on, or that a person opened", async () => {
+    const closedWith = async (more: Partial<PrInfo>) => {
+      const closed: number[] = [];
+      const pr = makePort({
+        getPrInfo: async () => ok({ ...SAMPLE_PR, ...more }),
+        closePr: async (n) => {
+          closed.push(n);
+          return ok(undefined);
+        },
+      });
+      const io = captureIO();
+      await prCommand.run(["cleanup"], commandContext(io, undefined, {}, undefined, { pr }));
+      return closed;
+    };
+    const yesterday = "2026-01-19T00:00:00Z";
+    const ours = "Review\n<!-- shipwright-idempotency-key: pr-comment:42:1 -->";
+    expect(await closedWith({ comments: [{ body: ours, createdAt: yesterday }] })).toEqual([42]);
+    expect(await closedWith({ comments: [{ body: "Wait", createdAt: yesterday }] })).toEqual([]);
+    expect(await closedWith({ commits: [{ committedDate: yesterday }] })).toEqual([]);
+    expect(await closedWith({ body: "By hand: an issue in the pipeline" })).toEqual([]);
   });
 
   test("says that GitHub did not answer instead of that there is no pull request", async () => {
