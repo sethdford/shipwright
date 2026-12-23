@@ -15,7 +15,7 @@ export function stageCount(
   return typeof n === "number" && Number.isInteger(n) && n > 0 ? n : fallback;
 }
 
-/** The `--model` flag, an applied route (ADR-0014), the template's stage, then the team role. */
+/** The `--model` flag, a fully applied route (ADR-0014), the template's stage, then the team role. */
 export function stageModel(
   state: PipelineState,
   stage: StageId,
@@ -24,7 +24,8 @@ export function stageModel(
 ): string {
   const raw = configOf(state, stage).model;
   const fromTemplate = typeof raw === "string" ? raw.trim() : "";
-  const chosen = state.route ? roleModel || fromTemplate : fromTemplate || roleModel;
+  const routed = state.route !== undefined && !state.route.sizeOnly;
+  const chosen = routed ? roleModel || fromTemplate : fromTemplate || roleModel;
   return flag || chosen || "opus";
 }
 

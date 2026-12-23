@@ -1,5 +1,5 @@
-import type { PipelineState, RouteChoice, StageDefinition, StageStatus } from "./pipeline-types";
-import { WORK_TIERS } from "./team-planner";
+import type { PipelineState, StageDefinition, StageStatus } from "./pipeline-types";
+import { type RouteChoice, WORK_TIERS } from "./team-planner";
 
 /** What finished stages learned and later stages read. Each attempt records its own cost; only the sum of earlier ones is kept. */
 const FACT_KEYS = [
@@ -39,7 +39,8 @@ function isRouteChoice(value: unknown): value is RouteChoice {
     WORK_TIERS.some((t) => t === r.tier) &&
     Number.isInteger(r.attempts) &&
     isAmount(r.attempts) &&
-    isAmount(r.budgetUsd)
+    isAmount(r.budgetUsd) &&
+    (r.sizeOnly === undefined || typeof r.sizeOnly === "boolean")
   );
 }
 

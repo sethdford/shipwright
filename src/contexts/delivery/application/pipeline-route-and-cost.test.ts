@@ -3,7 +3,7 @@ import type { AgentFailureKind } from "../../../shared/kernel/ports";
 import { err, ok } from "../../../shared/kernel/result";
 import { makePipelinePorts, TEMPLATE } from "../../../testing/fake-pipeline-ports";
 import { parsePipelineArgs } from "../domain/pipeline-args";
-import type { PipelinePorts, PipelineRouteOutcome } from "../pipeline-ports";
+import type { PipelinePorts, PipelineRouteAdvice, PipelineRouteOutcome } from "../pipeline-ports";
 import { runPipelineCommand } from "./pipeline";
 
 const ARTIFACTS = "/repo/.claude/pipeline-artifacts";
@@ -21,7 +21,10 @@ const spent = (env: ReturnType<typeof makePipelinePorts>): number =>
   env.recordedCosts.reduce((sum, c) => sum + c.costUsd, 0);
 
 /** A router that says "large, 3 attempts", and a log of the outcomes it is told. */
-function withRouter(applies: boolean, opts: Parameters<typeof makePipelinePorts>[0] = {}) {
+function withRouter(
+  applies: PipelineRouteAdvice["applies"],
+  opts: Parameters<typeof makePipelinePorts>[0] = {},
+) {
   const env = makePipelinePorts(opts);
   const outcomes: PipelineRouteOutcome[] = [];
   const intelligence: NonNullable<PipelinePorts["intelligence"]> = {
@@ -79,7 +82,7 @@ const failingAgent = (kind: AgentFailureKind, costUsd: number): PipelinePorts["a
 
 describe("the router's choice", () => {
   test("in apply mode reaches the build stage, not only the intake report", async () => {
-    const env = withRouter(true);
+    const env = withRouter("all");
     const { seen, ports } = countCandidates(env.ports);
     expect(await run(START, ports)).toBe("complete");
     expect(seen.loops).toBe(3);
@@ -87,7 +90,7 @@ describe("the router's choice", () => {
   });
 
   test("survives a pause and a resume", async () => {
-    const env = withRouter(true);
+    const env = withRouter("all");
     const { seen, ports } = countCandidates(env.ports);
     expect(await run(["start", "--goal", "Rework the parser"], ports)).toBe("waiting_approval");
     await run(["approve", "plan"], ports);
@@ -98,7 +101,7 @@ describe("the router's choice", () => {
   test("in shadow mode is logged and changes nothing, also not the reported team", async () => {
     const plain = makePipelinePorts();
     await run(START, plain.ports);
-    const env = withRouter(false);
+    const env = withRouter("nothing");
     const { seen, ports } = countCandidates(env.ports);
     expect(await run(START, ports)).toBe("complete");
     expect(seen.loops).toBe(1);
@@ -109,13 +112,53 @@ describe("the router's choice", () => {
   });
 });
 
+describe("a router that only sizes the team", () => {
+  const plan = `${ARTIFACTS}/team-plan.md`;
+
+  test("brings the stronger team, without more attempts or a higher budget", async () => {
+    const env = withRouter("size");
+    const { seen, ports } = countCandidates(env.ports);
+    expect(await run(START, ports)).toBe("complete");
+    expect(seen.loops).toBe(1);
+    const team = env.artifacts.get(plan) ?? "";
+    expect(team).toContain("**Tier:** l");
+    expect(team).toContain("| architect |");
+    expect(team).toContain("**Budget Cap:** $12.00");
+    expect(env.artifacts.has(`${ARTIFACTS}/test-audit.md`)).toBe(true);
+  });
+
+  test("a test specialist that finds an unnoticed failure sends the change back", async () => {
+    const env = withRouter("size");
+    const agent: PipelinePorts["agent"] = {
+      ...env.ports.agent,
+      runTask: async (req) => {
+        const res = await env.ports.agent.runTask(req);
+        if (!res.ok || !req.prompt.includes("Test Specialist")) return res;
+        const summary = "[Blocking] no test for empty input\nVERDICT: REQUEST_CHANGES";
+        return ok({ ...res.value, summary });
+      },
+    };
+    expect(await run(START, { ...env.ports, agent })).toBe("failed");
+    expect(env.artifacts.has(`${ARTIFACTS}/review.md`)).toBe(false);
+  });
+
+  test("leaves an issue alone whose size a person's label already tells", async () => {
+    const env = withRouter("size");
+    await run([...START, "--labels", "docs"], env.ports);
+    expect(env.artifacts.get(plan)).toContain("**Tier:** xs");
+    expect(env.artifacts.get(plan)).toContain("**Budget Cap:** $2.00");
+    const intake = JSON.parse(env.artifacts.get(`${ARTIFACTS}/intake.json`) ?? "{}");
+    expect(intake.route_applied).toBe(false);
+  });
+});
+
 describe("what the router learns from a run", () => {
   test("nothing while the run waits for a person, then one success with the whole cost", async () => {
     const stages = TEMPLATE.stages.map((s) => ({
       ...s,
       gate: s.id === "review" ? ("approve" as const) : ("auto" as const),
     }));
-    const env = withRouter(true, { template: { ...TEMPLATE, stages } });
+    const env = withRouter("all", { template: { ...TEMPLATE, stages } });
     await run(["start", "--goal", "Rework the parser"], env.ports);
     expect(env.outcomes).toEqual([]);
     const beforePause = spent(env);
@@ -130,7 +173,7 @@ describe("what the router learns from a run", () => {
   });
 
   test("why the agent failed, so a retry can get more room", async () => {
-    const env = withRouter(true);
+    const env = withRouter("all");
     const agent = failingAgent("max_turns", 0.3);
     expect(await run(START, { ...env.ports, agent })).toBe("failed");
     expect(env.outcomes[0]).toMatchObject({ result: "failure", agentFailure: "max_turns" });
@@ -154,7 +197,7 @@ describe("what a failed stage cost", () => {
   });
 
   test("counts a failed build loop in the run, which wrote its own calls to the ledger", async () => {
-    const env = withRouter(false);
+    const env = withRouter("nothing");
     const runBuildLoop: PipelinePorts["loopRunner"]["runBuildLoop"] = async () =>
       err({ kind: "failed", message: "stuck", usage: { costUsd: 4 } });
     expect(await run(START, { ...env.ports, loopRunner: { runBuildLoop } })).toBe("failed");

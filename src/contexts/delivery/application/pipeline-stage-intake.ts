@@ -6,12 +6,16 @@ import type {
   PipelineStartOptions,
   PipelineState,
   PipelineTemplate,
-  RouteChoice,
   StageId,
   StageStatus,
 } from "../domain/pipeline-types";
 import type { StageFailure, StageUsage } from "../domain/stage-usage";
-import { planTeam, renderTeamPlanMarkdown } from "../domain/team-planner";
+import {
+  planTeam,
+  type RouteChoice,
+  renderTeamPlanMarkdown,
+  sizeOnlyRoute,
+} from "../domain/team-planner";
 import type { PipelinePorts, PipelineRouteAdvice } from "../pipeline-ports";
 import { explorePlanHint } from "./explorer";
 import { openBranch } from "./pipeline-branch";
@@ -111,6 +115,18 @@ export function resolveTeamPlan(
   });
 }
 
+function routeToTake(
+  advice: PipelineRouteAdvice,
+  labels: readonly string[],
+  { complexity }: PipelineState,
+  { opts }: StageContext,
+): RouteChoice | undefined {
+  const { applies, tier, attempts, budgetUsd } = advice;
+  if (applies === "all") return { tier, attempts, budgetUsd };
+  if (applies === "nothing") return undefined;
+  return sizeOnlyRoute(tier, { complexity, labels, requestedAgents: opts.agents });
+}
+
 async function sizeAndPlanTeam(
   goal: string,
   body: string,
@@ -132,9 +148,7 @@ async function sizeAndPlanTeam(
       })
     : null;
   const advice = routeRes?.ok ? routeRes.value : null;
-  const route = advice?.applies
-    ? { tier: advice.tier, attempts: advice.attempts, budgetUsd: advice.budgetUsd }
-    : undefined;
+  const route = advice ? routeToTake(advice, labels, state, ctx) : undefined;
   const team = resolveTeamPlan({ ...state, issueLabels: labels, route }, ctx);
   return { advice, route, team };
 }
@@ -146,6 +160,7 @@ async function writeIntakeArtifacts(
   labels: readonly string[],
   branch: string,
   advice: PipelineRouteAdvice | null,
+  route: RouteChoice | undefined,
   team: ReturnType<typeof planTeam>,
   ctx: StageContext,
 ): Promise<void> {
@@ -160,7 +175,8 @@ async function writeIntakeArtifacts(
       base_branch: state.baseBranch,
       complexity: state.complexity,
       route_decision_id: advice?.decisionId ?? null,
-      route_applied: advice?.applies ?? false,
+      route_applied: route !== undefined,
+      route_reasons: advice?.reasons ?? [],
       tier: team.tier,
       team_topology: team.topology,
       team_roles: team.roles.map((r) => ({ role: r.role, model: r.model, effort: r.effort })),
@@ -207,7 +223,7 @@ export async function runIntake(
     if (!checked.ok) return checked;
   }
   const { advice, route, team } = await sizeAndPlanTeam(goal, body, labels, state, ctx);
-  await writeIntakeArtifacts(state, goal, body, labels, branch, advice, team, ctx);
+  await writeIntakeArtifacts(state, goal, body, labels, branch, advice, route, team, ctx);
   if (state.issueNumber && !ctx.opts.noGithub && !ctx.opts.noGithubLabel) {
     const key = idempotencyKey("pipeline", state.runId, "intake-label", state.issueNumber);
     await ctx.ports.githubWriter.editIssueLabels(ctx.fence, key, Number(state.issueNumber), [

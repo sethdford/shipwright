@@ -1,5 +1,5 @@
 import type { AgentFailureKind } from "../../../shared/kernel/ports";
-import type { WorkTier } from "./team-planner";
+import type { RouteChoice } from "./team-planner";
 
 /** ADR-0015: `enforce` blocks, `warn` only reports, `off` writes and runs no acceptance tests. */
 export type AcceptanceMode = "enforce" | "warn" | "off";
@@ -106,13 +106,6 @@ export interface OpenFailure {
   readonly error: string;
   readonly fix?: string;
   readonly files?: readonly string[];
-}
-
-/** What the router chose for the whole run. */
-export interface RouteChoice {
-  readonly tier: WorkTier;
-  readonly attempts: number;
-  readonly budgetUsd: number;
 }
 
 export interface PipelineState {

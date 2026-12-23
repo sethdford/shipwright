@@ -25,6 +25,15 @@ export interface TeamRoleSpec {
   readonly responsibility: string;
 }
 
+/** What the router chose for the whole run. */
+export interface RouteChoice {
+  readonly tier: WorkTier;
+  readonly attempts: number;
+  readonly budgetUsd: number;
+  /** Only the team's size is the router's; a model that the template names still comes first. */
+  readonly sizeOnly?: boolean;
+}
+
 export interface TeamPlanInput {
   readonly tier?: WorkTier;
   readonly complexity: number;
@@ -71,8 +80,8 @@ export function inferTierFromComplexity(complexity: number, labels: readonly str
 }
 
 function selectTopology(tier: WorkTier, requestedAgents: number, attempts: number): TeamTopology {
-  if (attempts > 1 || tier === "xl") return "tournament";
-  if (tier === "l" || requestedAgents >= 3) return "specialist-squad";
+  if (attempts > 1) return "tournament";
+  if (tier === "l" || tier === "xl" || requestedAgents >= 3) return "specialist-squad";
   if (tier === "m" || requestedAgents === 2) return "planner-builder-evaluator";
   if (tier === "s") return "builder-evaluator";
   return "solo";
@@ -187,6 +196,17 @@ export function planTeam(input: TeamPlanInput): TeamPlan {
   const budgetUsd = input.budgetUsd ?? DEFAULT_BUDGET_BY_TIER[tier];
   const rationale = `tier=${tier} complexity=${input.complexity} -> ${topology} (${roles.length} roles, attempts=${attempts})`;
   return { tier, topology, attempts, budgetUsd, roles, rationale };
+}
+
+/**
+ * A route that changes only who works on an issue that nobody sized (ADR-0060). The budget and the
+ * number of attempts stay what they are without the router. `undefined` when a label, a complexity
+ * or `--agents` already decides, and when the router says medium, which is the default.
+ */
+export function sizeOnlyRoute(tier: WorkTier, input: TeamPlanInput): RouteChoice | undefined {
+  const usual = planTeam(input);
+  if (usual.tier !== "m" || input.requestedAgents > 1 || tier === "m") return undefined;
+  return { tier, attempts: usual.attempts, budgetUsd: usual.budgetUsd, sizeOnly: true };
 }
 
 export function renderTeamPlanMarkdown(plan: TeamPlan): string {
