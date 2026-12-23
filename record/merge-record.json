@@ -1,0 +1,472 @@
+{
+  "schema": 1,
+  "repo": "sethdford/shipwright",
+  "since": "2026-11-26",
+  "generatedAt": "2026-12-23T20:29:03.597Z",
+  "running": 0,
+  "all": {
+    "tried": 19,
+    "mergedAlone": 2,
+    "mergedAfterRestart": 0,
+    "mergedByPerson": 6,
+    "prOpen": 0,
+    "declined": 0,
+    "stopped": 11,
+    "ratePercent": 11,
+    "intervalPercent": [
+      3,
+      31
+    ]
+  },
+  "last30Days": {
+    "tried": 19,
+    "mergedAlone": 2,
+    "mergedAfterRestart": 0,
+    "mergedByPerson": 6,
+    "prOpen": 0,
+    "declined": 0,
+    "stopped": 11,
+    "ratePercent": 11,
+    "intervalPercent": [
+      3,
+      31
+    ]
+  },
+  "last7Days": {
+    "tried": 11,
+    "mergedAlone": 1,
+    "mergedAfterRestart": 0,
+    "mergedByPerson": 5,
+    "prOpen": 0,
+    "declined": 0,
+    "stopped": 5,
+    "ratePercent": 9,
+    "intervalPercent": [
+      2,
+      38
+    ]
+  },
+  "harder": {
+    "tried": 1,
+    "mergedAlone": 0,
+    "mergedAfterRestart": 0,
+    "mergedByPerson": 0,
+    "prOpen": 0,
+    "declined": 0,
+    "stopped": 1,
+    "ratePercent": 0,
+    "intervalPercent": [
+      0,
+      79
+    ]
+  },
+  "reasons": [
+    {
+      "why": "The run stopped at the build stage",
+      "issues": [
+        4566,
+        9074,
+        8948,
+        8626,
+        8711,
+        8759
+      ]
+    },
+    {
+      "why": "The run stopped at the intake stage (reading the issue, making the branch)",
+      "issues": [
+        8800,
+        8804,
+        8798
+      ]
+    },
+    {
+      "why": "The PR changed after its review (a fix round)",
+      "issues": [
+        9225,
+        9222
+      ]
+    },
+    {
+      "why": "The run stopped at the steward stage (getting the pull request's checks green)",
+      "issues": [
+        9205,
+        8807
+      ]
+    },
+    {
+      "why": "The merge rule had no mutation score to go by",
+      "issues": [
+        9230
+      ]
+    },
+    {
+      "why": "The mutation score was too low for the merge rule",
+      "issues": [
+        9236
+      ]
+    },
+    {
+      "why": "The run failed before an agent started",
+      "issues": [
+        4121
+      ]
+    },
+    {
+      "why": "The run stopped at the pr stage (opening the pull request)",
+      "issues": [
+        9060
+      ]
+    }
+  ],
+  "issues": [
+    {
+      "issue": 119,
+      "title": "Daemon: Pause queue on Claude session/usage limit + auto-resume with fresh priority triage (configurable max resumes)",
+      "group": "harder",
+      "outcome": "stopped",
+      "why": "The run spent its budget and waited for a person",
+      "pr": null,
+      "firstRunAt": "2026-12-23T16:03:02Z",
+      "runIds": [
+        51376423408
+      ],
+      "handRestarts": 0,
+      "runMinutes": 47,
+      "costUsd": null
+    },
+    {
+      "issue": 9242,
+      "title": "Detect Deno projects: deno test and deno fmt",
+      "group": "main",
+      "outcome": "merged_alone",
+      "why": "",
+      "pr": 9243,
+      "firstRunAt": "2026-12-23T12:16:53Z",
+      "runIds": [
+        51330058061
+      ],
+      "handRestarts": 0,
+      "runMinutes": 67,
+      "costUsd": 2.67
+    },
+    {
+      "issue": 9236,
+      "title": "Format Python candidates (ruff or black) before handoff",
+      "group": "main",
+      "outcome": "merged_by_person",
+      "why": "The mutation score was too low for the merge rule",
+      "pr": 9239,
+      "firstRunAt": "2026-12-23T09:05:00Z",
+      "runIds": [
+        51293535876,
+        51300512119,
+        51314017505
+      ],
+      "handRestarts": 1,
+      "runMinutes": 107,
+      "costUsd": null
+    },
+    {
+      "issue": 9230,
+      "title": "Format Rust and Go candidates before handoff",
+      "group": "main",
+      "outcome": "merged_by_person",
+      "why": "The merge rule had no mutation score to go by",
+      "pr": 9234,
+      "firstRunAt": "2026-12-23T05:19:05Z",
+      "runIds": [
+        51255038118,
+        51263991267,
+        51277892468
+      ],
+      "handRestarts": 1,
+      "runMinutes": 172,
+      "costUsd": null
+    },
+    {
+      "issue": 9225,
+      "title": "Stall report says \"waiting inside shipwright itself\" while the steward is waiting on CI",
+      "group": "main",
+      "outcome": "merged_by_person",
+      "why": "The PR changed after its review (a fix round)",
+      "pr": 9227,
+      "firstRunAt": "2026-12-23T02:45:28Z",
+      "runIds": [
+        51231109197,
+        51237699410,
+        51245122173
+      ],
+      "handRestarts": 1,
+      "runMinutes": 103,
+      "costUsd": null
+    },
+    {
+      "issue": 9222,
+      "title": "Plan and design agents run out of turns and their work is dropped",
+      "group": "main",
+      "outcome": "merged_by_person",
+      "why": "The PR changed after its review (a fix round)",
+      "pr": 9223,
+      "firstRunAt": "2026-12-23T01:36:41Z",
+      "runIds": [
+        51220012219
+      ],
+      "handRestarts": 0,
+      "runMinutes": 64,
+      "costUsd": null
+    },
+    {
+      "issue": 9205,
+      "title": "vitals (TypeScript): unique error count is always 1 because it reads a missing .signature field",
+      "group": "main",
+      "outcome": "merged_by_person",
+      "why": "The run stopped at the steward stage (getting the pull request's checks green)",
+      "pr": 9215,
+      "firstRunAt": "2026-12-22T21:33:05Z",
+      "runIds": [
+        51175443388,
+        51181983762,
+        51185717023,
+        51191101832,
+        51196397239,
+        51199929084
+      ],
+      "handRestarts": 3,
+      "runMinutes": 163,
+      "costUsd": null
+    },
+    {
+      "issue": 4121,
+      "title": "vitals: unique_errors reads a .signature field that error-log.jsonl never has",
+      "group": "main",
+      "outcome": "stopped",
+      "why": "The run failed before an agent started",
+      "pr": null,
+      "firstRunAt": "2026-12-22T10:01:53Z",
+      "runIds": [
+        51028906187,
+        51041538745,
+        51045612491,
+        51065069637,
+        51078390835,
+        51094391963
+      ],
+      "handRestarts": 2,
+      "runMinutes": 296,
+      "costUsd": null
+    },
+    {
+      "issue": 4566,
+      "title": "sw-tmux-status renders no stage for real pipelines; sw-test-all output can't be captured through a pipe",
+      "group": "main",
+      "outcome": "stopped",
+      "why": "The run stopped at the build stage",
+      "pr": null,
+      "firstRunAt": "2026-12-21T14:25:00Z",
+      "runIds": [
+        50821724746,
+        50927295210,
+        50933976002,
+        50950034762,
+        50960110405,
+        50973548585,
+        50984536986
+      ],
+      "handRestarts": 3,
+      "runMinutes": 488,
+      "costUsd": null
+    },
+    {
+      "issue": 9074,
+      "title": "feat(platform): add --markdown flag to shipwright capabilities for agent prompt injection",
+      "group": "main",
+      "outcome": "stopped",
+      "why": "The run stopped at the build stage",
+      "pr": null,
+      "firstRunAt": "2026-12-20T21:55:37Z",
+      "runIds": [
+        50685156852,
+        50816764338,
+        50866742798
+      ],
+      "handRestarts": 1,
+      "runMinutes": 617,
+      "costUsd": null
+    },
+    {
+      "issue": 9060,
+      "title": "fix(dashboard): pipeline rail is missing six TypeScript pipeline stages",
+      "group": "main",
+      "outcome": "stopped",
+      "why": "The run stopped at the pr stage (opening the pull request)",
+      "pr": null,
+      "firstRunAt": "2026-12-20T14:57:53Z",
+      "runIds": [
+        50640599679,
+        50651982670,
+        50652469141,
+        50681402920,
+        50695425635,
+        50728100329
+      ],
+      "handRestarts": 4,
+      "runMinutes": 113,
+      "costUsd": null
+    },
+    {
+      "issue": 8948,
+      "title": "fix(events): register strategic.issue_refused in config/event-schema.json",
+      "group": "main",
+      "outcome": "stopped",
+      "why": "The run stopped at the build stage",
+      "pr": null,
+      "firstRunAt": "2026-12-19T02:36:02Z",
+      "runIds": [
+        50432583577
+      ],
+      "handRestarts": 0,
+      "runMinutes": 63,
+      "costUsd": null
+    },
+    {
+      "issue": 8800,
+      "title": "fix(build): agent clones leak in /tmp on failure paths",
+      "group": "main",
+      "outcome": "stopped",
+      "why": "The run stopped at the intake stage (reading the issue, making the branch)",
+      "pr": null,
+      "firstRunAt": "2026-11-29T18:14:37Z",
+      "runIds": [
+        46294101427
+      ],
+      "handRestarts": 0,
+      "runMinutes": 3,
+      "costUsd": null
+    },
+    {
+      "issue": 8804,
+      "title": "fix(state): pipeline state is written non-atomically",
+      "group": "main",
+      "outcome": "stopped",
+      "why": "The run stopped at the intake stage (reading the issue, making the branch)",
+      "pr": null,
+      "firstRunAt": "2026-11-29T18:14:23Z",
+      "runIds": [
+        46294080502
+      ],
+      "handRestarts": 0,
+      "runMinutes": 3,
+      "costUsd": null
+    },
+    {
+      "issue": 8798,
+      "title": "fix(pipeline): plan retry treats any long plan.md as success",
+      "group": "main",
+      "outcome": "stopped",
+      "why": "The run stopped at the intake stage (reading the issue, making the branch)",
+      "pr": null,
+      "firstRunAt": "2026-11-29T17:54:50Z",
+      "runIds": [
+        46292234368
+      ],
+      "handRestarts": 0,
+      "runMinutes": 3,
+      "costUsd": null
+    },
+    {
+      "issue": 8803,
+      "title": "fix(intake): holdout seal edits .gitignore, which lands in every pipeline PR",
+      "group": "main",
+      "outcome": "merged_alone",
+      "why": "",
+      "pr": 8839,
+      "firstRunAt": "2026-11-29T15:50:22Z",
+      "runIds": [
+        46280640960
+      ],
+      "handRestarts": 0,
+      "runMinutes": 123,
+      "costUsd": null
+    },
+    {
+      "issue": 8807,
+      "title": "fix(intake): failed branch checkout is ignored",
+      "group": "main",
+      "outcome": "merged_by_person",
+      "why": "The run stopped at the steward stage (getting the pull request's checks green)",
+      "pr": 8837,
+      "firstRunAt": "2026-11-28T18:38:42Z",
+      "runIds": [
+        46176974847,
+        46186928709,
+        46194336725,
+        46207549590,
+        46224922101,
+        46271065410
+      ],
+      "handRestarts": 5,
+      "runMinutes": 598,
+      "costUsd": null
+    },
+    {
+      "issue": 8626,
+      "title": "Org mode: retry_counts keyed by bare issue number",
+      "group": "main",
+      "outcome": "stopped",
+      "why": "The run stopped at the build stage",
+      "pr": null,
+      "firstRunAt": "2026-11-28T08:40:40Z",
+      "runIds": [
+        46126927992,
+        46146505239,
+        46151477216,
+        46157944817
+      ],
+      "handRestarts": 3,
+      "runMinutes": 384,
+      "costUsd": null
+    },
+    {
+      "issue": 8711,
+      "title": "Flaky: bun-process-runner grandchild test uses machine-wide pgrep",
+      "group": "main",
+      "outcome": "stopped",
+      "why": "The run stopped at the build stage",
+      "pr": null,
+      "firstRunAt": "2026-11-27T20:48:57Z",
+      "runIds": [
+        46066172955,
+        46073992513,
+        46084001536,
+        46098782197,
+        46105916704
+      ],
+      "handRestarts": 4,
+      "runMinutes": 402,
+      "costUsd": null
+    },
+    {
+      "issue": 8759,
+      "title": "fix(cost): COST_MODEL_RATES default in pipeline-commands.sh is not valid JSON",
+      "group": "main",
+      "outcome": "stopped",
+      "why": "The run stopped at the build stage",
+      "pr": null,
+      "firstRunAt": "2026-11-26T21:02:43Z",
+      "runIds": [
+        45895342652,
+        45895564880,
+        45898355252,
+        45899992445,
+        46001104283,
+        46020958833,
+        46032563880,
+        46043634045
+      ],
+      "handRestarts": 7,
+      "runMinutes": 174,
+      "costUsd": null
+    }
+  ]
+}
