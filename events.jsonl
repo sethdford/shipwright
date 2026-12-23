@@ -7299,3 +7299,4 @@
 {"ts":"2026-12-23T09:25:49Z","ts_epoch":1798017949,"type":"acceptance.passed","issue":9236}
 {"ts":"2026-12-23T09:31:21Z","ts_epoch":1798018281,"type":"acceptance.passed","issue":9236}
 {"ts":"2026-12-23T09:36:46Z","ts_epoch":1798018606,"type":"acceptance.passed","issue":9236}
+{"ts":"2026-12-23T09:44:17Z","ts_epoch":1798019057,"type":"acceptance.locked","issue":9236,"attempt":1}
