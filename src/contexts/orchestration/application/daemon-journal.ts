@@ -6,6 +6,8 @@ import type { DaemonEvent } from "../domain/daemon-metrics";
 export const DAEMON_EVENTS_STREAM = "daemon:events";
 export const DAEMON_CONTROL_STREAM = "daemon:control";
 export const DAEMON_ISSUE_POOL = "daemon:issues";
+/** Runs that a person let go on: they finish work instead of adding to what waits for a review. */
+export const DAEMON_APPROVED_POOL = "daemon:approved";
 
 const SYSTEM_LEASE_MS = 10_000;
 

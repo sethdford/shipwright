@@ -1,6 +1,6 @@
 import { goOnSignal, PIPELINE_FACTS_EVENT } from "../../../shared/kernel/run-signals";
 import type { DaemonPorts, WaitingRun } from "../daemon-ports";
-import { DAEMON_ISSUE_POOL } from "./daemon-journal";
+import { DAEMON_APPROVED_POOL } from "./daemon-journal";
 
 async function lastDispatch(ports: DaemonPorts, issue: number) {
   const journal = await ports.durability.journal.read(`issue-${issue}`);
@@ -31,7 +31,7 @@ export async function queueApprovedRuns(ports: DaemonPorts, noGithub: boolean): 
     if (!go && (noGithub || !(await mergedByPerson(ports, run)))) continue;
     const { title, template } = spawn.data;
     await ports.durability.queue.enqueue({
-      pool: DAEMON_ISSUE_POOL,
+      pool: DAEMON_APPROVED_POOL,
       runId: `issue-${run.issue}`,
       dedupeKey: `issue:${run.issue}:resume`,
       payload: { issue: run.issue, title, template, retryAttempt: 0, attempts: [], resume: true },
