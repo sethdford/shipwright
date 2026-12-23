@@ -4,6 +4,7 @@ import {
   classifyFailure,
   DEFAULT_RETRY_POLICY,
   decideRetry,
+  type FailureClass,
   failureFingerprint,
   type RetryDecision,
 } from "../../learning";
@@ -12,9 +13,11 @@ import type { DaemonConfig } from "../domain/daemon-config";
 import { trackConsecutiveFailure } from "../domain/daemon-health";
 import { formatDuration } from "../domain/daemon-metrics";
 import { DEFAULT_FLOW_POLICY } from "../domain/flow";
+import { detectUsageLimit, type UsageLimitHit } from "../domain/usage-limit";
 import { escalateFailure } from "./daemon-escalate";
 import { finishIssue, leaveWaiting } from "./daemon-finish";
 import { appendDaemonEvent, DAEMON_ISSUE_POOL } from "./daemon-journal";
+import { enterUsageLimit } from "./daemon-usage-limit";
 import { type ActiveWorker, type WorkerLoopState, workerLeaseMs } from "./daemon-worker";
 import { pause } from "./pause";
 
@@ -41,17 +44,49 @@ async function scheduleRetry(
   });
 }
 
-/** The failure says whether a retry can help; the proved rule says whether one is left (ADR-0046). */
+const AFTER_THE_PAUSE: RetryDecision = {
+  action: "retry",
+  delayMs: 0,
+  reason: "Claude usage limit: retry once the pause ends",
+};
+
+/**
+ * The failure says whether a retry can help; the proved rule says whether one is left (ADR-0046).
+ * A usage limit says nothing about the issue: it costs a retry, and the daemon's pause is the wait.
+ */
 function decideNextStart(
   { retryAttempt }: ActiveWorker,
   history: readonly Attempt[],
   { maxRetries }: DaemonConfig,
+  usageLimited: boolean,
 ): RetryDecision {
   const policy = { ...DEFAULT_RETRY_POLICY, maxAttempts: Math.max(1, maxRetries + 1) };
-  const decision = decideRetry(history, policy);
+  const decision = usageLimited ? AFTER_THE_PAUSE : decideRetry(history, policy);
   if (decision.action === "escalate") return decision;
   if (retryAllowed(retryAttempt, maxRetries, DEFAULT_FLOW_POLICY.fixLoopCap)) return decision;
   return { action: "escalate", reason: `retry ${retryAttempt + 1} is over the retry cap` };
+}
+
+/** Claude's usage limit pauses dispatch until it resets; a run of like failures pauses it for good. */
+async function pauseIfNeeded(
+  ports: DaemonPorts,
+  config: DaemonConfig,
+  state: WorkerLoopState,
+  cls: FailureClass,
+  usageLimit: UsageLimitHit | null,
+): Promise<void> {
+  if (usageLimit) {
+    state.usageLimit = await enterUsageLimit(ports, config, state.usageLimit, usageLimit);
+    return;
+  }
+  const tracked = trackConsecutiveFailure(state.consecutiveFailures, cls);
+  state.consecutiveFailures = tracked.next;
+  if (tracked.shouldAutoPause) {
+    await pause(
+      ports.safety,
+      `daemon auto-paused after ${tracked.next.count} consecutive ${cls} failures`,
+    );
+  }
 }
 
 async function handleFailureExit(
@@ -64,17 +99,20 @@ async function handleFailureExit(
   overLimit: boolean,
   noGithub: boolean,
 ): Promise<void> {
+  const nowMs = ports.now();
+  const usageLimit = overLimit ? null : detectUsageLimit(logTail, nowMs);
   const cls = classifyFailure(overLimit ? { kind: "timeout" } : { text: logTail });
   const attempt: Attempt = { cls, fingerprint: failureFingerprint(cls, logTail) };
-  const history = [...worker.attempts, attempt];
-  const decision = decideNextStart(worker, history, config);
-  const nowMs = ports.now();
+  // The limit is not the issue's failure, so it is kept out of what judges the next one.
+  const history = usageLimit ? worker.attempts : [...worker.attempts, attempt];
+  const decision = decideNextStart(worker, history, config, usageLimit !== null);
   const nowIso = new Date(nowMs).toISOString();
   const data = {
     ...{ issue: worker.issue, result: "failure" },
     ...{ duration_s: durSec, duration: formatDuration(durSec) },
     failure_class: cls,
     decision: decision.action,
+    ...(usageLimit ? { usage_limit: true } : {}),
   };
   await ports.durability.journal.append(worker.fence, { type: "daemon.reap", at: nowIso, data });
   await appendDaemonEvent(ports.durability, "daemon.reap", nowIso, data);
@@ -83,14 +121,7 @@ async function handleFailureExit(
   } else {
     await escalateFailure(ports, config, worker, cls, decision.reason, noGithub);
   }
-  const tracked = trackConsecutiveFailure(state.consecutiveFailures, cls);
-  state.consecutiveFailures = tracked.next;
-  if (tracked.shouldAutoPause) {
-    await pause(
-      ports.safety,
-      `daemon auto-paused after ${tracked.next.count} consecutive ${cls} failures`,
-    );
-  }
+  await pauseIfNeeded(ports, config, state, cls, usageLimit);
 }
 
 async function reapExited(

@@ -19,10 +19,12 @@ import {
   type TemplateWeight,
 } from "../domain/daemon-triage";
 import { fixLoopAllows } from "../domain/flow";
+import { NO_USAGE_LIMIT, type UsageLimitState, usageLimitBlocks } from "../domain/usage-limit";
 import { dispatchKey, escalateFailure } from "./daemon-escalate";
 import { settleOrphan } from "./daemon-finish";
 import { type DispatchHold, noteHold } from "./daemon-hold";
 import { appendDaemonEvent, DAEMON_APPROVED_POOL, DAEMON_ISSUE_POOL } from "./daemon-journal";
+import { checkUsageLimit } from "./daemon-usage-limit";
 import { goesOnElsewhere } from "./daemon-waiting";
 import { checkDispatchGates, type GatesReport } from "./gates";
 
@@ -49,6 +51,7 @@ export interface WorkerLoopState {
   consecutiveFailures: ConsecutiveFailureState;
   effectiveParallel: number;
   hold: DispatchHold | null;
+  usageLimit: UsageLimitState;
 }
 
 export function createWorkerLoopState(maxParallel: number): WorkerLoopState {
@@ -58,6 +61,7 @@ export function createWorkerLoopState(maxParallel: number): WorkerLoopState {
     consecutiveFailures: { cls: null, count: 0 },
     effectiveParallel: maxParallel,
     hold: null,
+    usageLimit: NO_USAGE_LIMIT,
   };
 }
 
@@ -248,6 +252,9 @@ export async function claimAndDispatchOne(
   state: WorkerLoopState,
   opts: DispatchOptions,
 ): Promise<boolean> {
+  // Claude's usage limit stops every run, so nothing starts until it resets (no probe call).
+  state.usageLimit = await checkUsageLimit(ports, state.usageLimit, opts.onLog);
+  if (usageLimitBlocks(state.usageLimit)) return false;
   const preGates = await checkDispatchGates(ports.safety, {
     github: !opts.noGithub,
     retry: 0,

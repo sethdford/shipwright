@@ -7,6 +7,7 @@ import { loadDaemonConfig } from "./daemon-control";
 import { releaseIssue } from "./daemon-escalate";
 import { appendDaemonEvent, DAEMON_CONTROL_STREAM } from "./daemon-journal";
 import { reapAndHeartbeatActive } from "./daemon-reaper";
+import { restoreUsageLimit } from "./daemon-usage-limit";
 import { queueApprovedRuns } from "./daemon-waiting";
 import {
   claimAndDispatchOne,
@@ -142,6 +143,7 @@ async function runLoop(
   opts: DaemonStartOptions,
 ): Promise<{ readonly cycles: number; readonly reaped: number }> {
   const state = createWorkerLoopState(config.maxParallel);
+  state.usageLimit = await restoreUsageLimit(ports);
   const workerId = `daemon-${ports.runtime.currentPid()}`;
   let cycles = 0;
   let totalReaped = 0;

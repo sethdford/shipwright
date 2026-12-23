@@ -54,6 +54,8 @@ export interface DaemonConfig {
   readonly autoTemplate: boolean;
   readonly templateMap: Readonly<Record<string, string>>;
   readonly maxRetries: number;
+  /** Claude usage-limit pauses the daemon resumes from before it stops for good. */
+  readonly usageLimitMaxResumes: number;
   readonly retryEscalation: boolean;
   readonly selfOptimize: boolean;
   readonly optimizeInterval: number;
@@ -112,6 +114,7 @@ export const DEFAULT_DAEMON_CONFIG: DaemonConfig = {
   autoTemplate: false,
   templateMap: { "hotfix|incident": "hotfix", security: "enterprise" },
   maxRetries: 2,
+  usageLimitMaxResumes: 20,
   retryEscalation: true,
   selfOptimize: false,
   optimizeInterval: 10,
@@ -158,6 +161,7 @@ function mergeCoreConfig(raw: RawDaemonConfig, d: DaemonConfig): Partial<DaemonC
     selfOptimize: autoTemplate && !selfOptimize ? true : selfOptimize,
     templateMap: raw.template_map ?? d.templateMap,
     maxRetries: raw.max_retries ?? d.maxRetries,
+    usageLimitMaxResumes: raw.usage_limit_max_resumes ?? d.usageLimitMaxResumes,
     retryEscalation: raw.retry_escalation ?? d.retryEscalation,
     optimizeInterval: raw.optimize_interval ?? d.optimizeInterval,
   };

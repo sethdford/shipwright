@@ -10,6 +10,9 @@ const SHOWN_EVENTS = new Set([
   "stage.started",
   "stage.completed",
   "daemon.poll",
+  "daemon.usage_limit.paused",
+  "daemon.usage_limit.resumed",
+  "daemon.usage_limit.stopped",
 ]);
 
 const toJob = (job: DaemonJob) => ({

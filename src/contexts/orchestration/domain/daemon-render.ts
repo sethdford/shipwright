@@ -15,6 +15,16 @@ export interface DaemonCompletedJobView {
   readonly duration: string;
 }
 
+/** A daemon held by Claude's session/usage limit: paused until the reset, or stopped for good. */
+export interface DaemonUsageLimitView {
+  readonly state: "paused_usage_limit" | "stopped_usage_limit";
+  readonly hitCount: number;
+  readonly maxResumes: number;
+  readonly pausedSince: string;
+  readonly resumeAt: string | null;
+  readonly snippet: string;
+}
+
 export interface DaemonStatusView {
   readonly running: boolean;
   readonly pid: number | null;
@@ -25,6 +35,8 @@ export interface DaemonStatusView {
   readonly lastPoll: string;
   /** Why a running daemon takes no new issues; null when it does. */
   readonly hold: string | null;
+  /** Set while a running daemon is held by Claude's usage limit. */
+  readonly usageLimit?: DaemonUsageLimitView | null;
   readonly activeJobs: readonly DaemonActiveJobView[];
   readonly queued: readonly number[];
   readonly completed: readonly DaemonCompletedJobView[];
@@ -72,6 +84,18 @@ function daemonMark(s: DaemonStatusView): string {
   return s.stalePid ? "  ● Stopped (stale PID file)" : "  ● Stopped";
 }
 
+function usageLimitLines(u: DaemonUsageLimitView): readonly string[] {
+  const hits = `hit ${u.hitCount}/${u.maxResumes} (usage_limit_max_resumes)`;
+  const when =
+    u.state === "paused_usage_limit"
+      ? `resumes ${u.resumeAt ?? "after a backoff"}`
+      : "not taking new issues until the daemon restarts";
+  return [
+    `  ⏸ ${u.state} since ${u.pausedSince}: Claude usage limit ${hits}, ${when}`,
+    ...(u.snippet ? [`    Claude said: ${u.snippet}`] : []),
+  ];
+}
+
 const listOrNone = (rows: readonly string[]): readonly string[] =>
   (rows.length === 0 ? ["None"] : rows).map((row) => `    ${row}`);
 
@@ -88,6 +112,7 @@ export function renderDaemonStatus(s: DaemonStatusView): string {
     `  Started:   ${s.startedAt}`,
     `  Last poll: ${s.lastPoll}`,
     ...(s.hold ? [`  ⚠ ${s.hold}`] : []),
+    ...(s.usageLimit ? usageLimitLines(s.usageLimit) : []),
     "",
     `  Active Jobs (${s.activeJobs.length}/${s.maxParallel})`,
     ...listOrNone(jobs),
