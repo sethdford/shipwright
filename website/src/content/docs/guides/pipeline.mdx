@@ -213,6 +213,12 @@ shipwright pipeline approve build
 shipwright pipeline resume
 ```
 
+On GitHub Actions the machine is gone by then. The workflow keeps the run for 30 days, and the comment on the issue has the command that approves the stage and goes on with it:
+
+```bash
+gh workflow run shipwright-pipeline.yml -f issue_number=119 -f approve_run=<run id>
+```
+
 Name the stage where the run waits. `--skip-gates` does not skip this, and the daily budget still applies. See [ADR-0050](https://github.com/sethdford/shipwright/blob/main/docs/adr/0050-a-run-waits-when-its-budget-is-spent.md).
 
 ## When tests were already broken

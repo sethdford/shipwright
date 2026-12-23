@@ -94,3 +94,13 @@ test("the issue says what was spent and how to go on", async () => {
   await explainSpentBudget(state({ costUsd: 6.5 }), "review", local.ctx);
   expect(local.comments).toEqual([]);
 });
+
+test("on a CI machine, which is gone later, the issue names the workflow to start", async () => {
+  const { ctx, comments } = await world();
+  const ci = { ...ctx, ports: { ...ctx.ports, ciRunId: "51" } };
+  await explainSpentBudget(state({ costUsd: 6 }), "review", ci);
+  expect(comments.join()).toContain(
+    "`gh workflow run shipwright-pipeline.yml -f issue_number=7 -f approve_run=51`",
+  );
+  expect(comments.join()).not.toContain("where the run was started");
+});
