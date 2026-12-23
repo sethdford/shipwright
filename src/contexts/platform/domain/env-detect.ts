@@ -36,7 +36,8 @@ const node: Rule = (has) => {
   const hit = NODE_LOCKS.find((l) => has(l.lock));
   if (!hit) {
     return part({
-      setup: [["npm", "install"]],
+      // The project keeps no lockfile, so none may appear in the change.
+      setup: [["npm", "install", "--no-package-lock"]],
       cache: ["node_modules"],
       keyFiles: ["package.json"],
       fingerprint: [NODE],

@@ -204,6 +204,16 @@ tests that no agent has seen; `.github/workflows/e2e-integration.yml` runs it ev
 `bun run factory <name> --keep` runs one and keeps its folder. `FACTORY_SHIPWRIGHT_ROOT` points it at
 another checkout, to see whether a rule catches an old bug. It needs Linux, for `/proc`.
 
+### Unfamiliar projects
+
+`bun run foreign` (`tools/factory/foreign`) gives real, recently fixed issues of attrs, Express, fd and
+urfave/cli to the whole pipeline. Each project is a local copy from before the fix with a stand-in for
+GitHub, so nothing is posted upstream. The tests of the real fix, which no agent sees, judge the pull
+request, and every try prints one line of JSON. `bun run foreign check` proves that those tests fail
+before the fix and pass after it. `bun run foreign rehearse` uses a scripted engineer who knows the
+fix, costs nothing, and shows whether Shipwright can work in that project at all. The real model runs
+in `e2e-integration.yml` (scenario `foreign`, at most $10 for each project).
+
 ### Night bake
 
 `bun run bake` is the factory run for hours; `.github/workflows/bake.yml` runs it every night with 200

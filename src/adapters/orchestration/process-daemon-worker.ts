@@ -10,8 +10,10 @@ import type {
 } from "../../contexts/orchestration";
 import type { AdapterError, ProcessRunner } from "../../shared/kernel/ports";
 import { err, ok, type Result } from "../../shared/kernel/result";
+import { PREPARE_ENV } from "../env/prepare-checkout";
 import { fetchBase, newestBase } from "../git/base-branch";
 import { runOrFail } from "../process/run-or-fail";
+import { daemonWorktree } from "./daemon-worktree";
 
 const ATTEMPT_MARK = "\n══ Shipwright daemon, attempt ";
 
@@ -20,6 +22,11 @@ const lastAttempt = (log: string): string => {
   const at = log.lastIndexOf(ATTEMPT_MARK);
   return at < 0 ? log : log.slice(log.indexOf("\n", at + 1) + 1);
 };
+
+interface Place {
+  readonly worktree: string;
+  readonly branch: string;
+}
 
 interface RunningHandle {
   readonly proc: ReturnType<typeof Bun.spawn>;
@@ -96,22 +103,23 @@ export class ProcessDaemonWorker implements DaemonWorkerPort {
   }
 
   private placeOf(issue: number) {
-    const worktree = join(this.stateDir, "worktrees", `daemon-issue-${issue}`);
+    const worktree = daemonWorktree(this.stateDir, issue);
     return { worktree, branch: `daemon/issue-${issue}` };
   }
 
   private async ensureWorktree(
     spec: SpawnPipelineSpec,
-  ): Promise<Result<{ readonly worktree: string; readonly branch: string }, AdapterError>> {
+  ): Promise<Result<Place & { readonly fresh: boolean }, AdapterError>> {
     const { worktree, branch } = this.placeOf(spec.issue);
     if (spec.resume) {
       const gone = err<AdapterError>({ kind: "not_found", message: `${worktree} is gone` });
-      return existsSync(worktree) ? ok({ worktree, branch }) : gone;
+      return existsSync(worktree) ? ok({ worktree, branch, fresh: false }) : gone;
     }
     mkdirSync(dirname(worktree), { recursive: true });
     // Queued again instead of approved: start over, not on top of the run that was waiting.
     if (waitingIn(worktree)) await this.cleanupWorktree(worktree, branch);
-    if (!existsSync(worktree)) {
+    const fresh = !existsSync(worktree);
+    if (fresh) {
       const from = await this.upToDateBase(spec.baseBranch);
       const wt = await runOrFail(this.runner, {
         argv: ["git", "worktree", "add", "--no-track", "-B", branch, worktree, from],
@@ -122,7 +130,7 @@ export class ProcessDaemonWorker implements DaemonWorkerPort {
         return err({ kind: "failed", message: wt.stderr.trim() || "git worktree add failed" });
       }
     }
-    return ok({ worktree, branch });
+    return ok({ worktree, branch, fresh });
   }
 
   async spawnPipeline(spec: SpawnPipelineSpec): Promise<Result<SpawnedJob, AdapterError>> {
@@ -137,7 +145,11 @@ export class ProcessDaemonWorker implements DaemonWorkerPort {
     writeSync(log, `${ATTEMPT_MARK}${spec.retryAttempt + 1}, ${new Date().toISOString()}\n`);
     const proc = Bun.spawn(buildPipelineArgv(this.scriptDir, spec), {
       cwd: wt.value.worktree,
-      env: { ...this.env, SHIPWRIGHT_STATE_DIR: this.stateDir },
+      env: {
+        ...this.env,
+        SHIPWRIGHT_STATE_DIR: this.stateDir,
+        [PREPARE_ENV]: wt.value.fresh ? "full" : "restore",
+      },
       stdout: log,
       stderr: log,
     });

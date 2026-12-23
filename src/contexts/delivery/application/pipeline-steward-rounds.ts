@@ -69,6 +69,7 @@ async function agentRound(
   const clone = await ctx.ports.handoff.prepare(work.repo, work.base);
   if (!clone.ok) return clone;
   try {
+    await ctx.ports.handoff.linkDependencies?.(ctx.repoRoot, clone.value);
     const built = await ctx.ports.loopRunner.runBuildLoop({
       repoDir: clone.value,
       goal: stewardFixGoal(brief),

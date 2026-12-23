@@ -1,4 +1,5 @@
 import { anyOf } from "../../../shared/kernel/text";
+import { namesCriterion } from "./manifest";
 
 /**
  * Reads one test run. Before implementation an acceptance test must fail for the right
@@ -58,6 +59,7 @@ const FAILURE_RULES: readonly Rule[] = [
         /EADDRINUSE/im,
         /JavaScript heap out of memory/im,
         /Killed\s*$/im,
+        /failed to initialize build cache/im,
       ],
       "im",
     ),
@@ -132,7 +134,7 @@ export function mentionsTest(output: string, path: string, criteria: readonly st
   const base = path.slice(path.lastIndexOf("/") + 1);
   const stem = base.includes(".") ? base.slice(0, base.indexOf(".")) : base;
   if (output.includes(base) || (stem.length >= 4 && output.includes(stem))) return true;
-  return criteria.some((c) => new RegExp(`\\b${c}\\b`).test(output));
+  return criteria.some((c) => namesCriterion(output, c));
 }
 
 /** The verdict for a run before implementation (it must fail for the right reason). */

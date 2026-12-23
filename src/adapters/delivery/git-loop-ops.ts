@@ -120,9 +120,11 @@ export class GitLoopOps implements LoopGitPort {
       const add = await this.git(cwd, ["worktree", "add", "--detach", wt, baseSha]);
       if (add.exitCode !== 0) return null;
       // Without the installed packages every test fails there, so no failure would look old.
-      const packages = join(cwd, "node_modules");
-      if (existsSync(packages) && !existsSync(join(wt, "node_modules"))) {
-        symlinkSync(packages, join(wt, "node_modules"));
+      for (const name of ["node_modules", ".venv"]) {
+        const packages = join(cwd, name);
+        if (existsSync(packages) && !existsSync(join(wt, name))) {
+          symlinkSync(packages, join(wt, name));
+        }
       }
       const argv = [...(this.gateScript ? ["bash", this.gateScript] : []), "bash", "-c", command];
       const r = await runOrFail(this.runner, {

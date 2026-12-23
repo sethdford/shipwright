@@ -133,6 +133,10 @@ if [[ "$KIND" != "none" ]]; then
     expect_fail "jailed ($KIND): writing into the checkout fails" test -e "$T/trusted/escaped.txt"
     rc=0; (cd "$SB" && SW_TEST_JAIL="$SB" sw_test_gate_run 'echo x > inside.txt && echo y > "$TMPDIR/t.txt"') || rc=$?
     assert_eq "jailed ($KIND): writing in the sandbox and TMPDIR works" "0" "$rc"
+    # A fresh account: no ~/.cache yet, and Go stops when it cannot make its build cache there.
+    mkdir -p "$T/fresh-home"
+    rc=0; (cd "$SB" && export HOME="$T/fresh-home" && SW_TEST_JAIL="$SB" sw_test_gate_run 'case "$(uname -s)" in Darwin) exit 0 ;; esac; mkdir "$HOME/.cache/go-build"') || rc=$?
+    assert_eq "jailed ($KIND): a build cache can be made in a fresh home" "0" "$rc"
     # The executable form used by `shipwright acceptance` is jailed the same way.
     (cd "$SB" && SW_TEST_JAIL="$SB" bash "$SCRIPT_DIR/lib/test-gate-exec.sh" bash -c 'echo x > "$1"' _ "$T/trusted/escaped2.txt") 2>/dev/null || true
     expect_fail "jailed ($KIND): test-gate-exec.sh cannot write into the checkout" test -e "$T/trusted/escaped2.txt"

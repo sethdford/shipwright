@@ -131,6 +131,8 @@ async function runSingleCandidate(
 ): Promise<Result<CandidateAttempt, StageFailure>> {
   const cloneRes = await ctx.ports.handoff.prepare(ctx.repoRoot, b.baseSha);
   if (!cloneRes.ok) return cloneRes;
+  // The agent and its test gate run in this clone, and it has no packages of its own.
+  await ctx.ports.handoff.linkDependencies?.(ctx.repoRoot, cloneRes.value);
   const req = await buildLoopRequest(state, ctx, cloneRes.value, b);
   ctx.emit("  Starting the build loop in a fresh clone");
   const built = await ctx.ports.loopRunner.runBuildLoop(req);
@@ -165,8 +167,6 @@ async function runSingleCandidate(
 async function formatCandidate(ctx: StageContext, dir: string): Promise<void> {
   const cmd = (await ctx.ports.git.detectFormatCmd?.(dir)) ?? "";
   if (!cmd) return;
-  // The clone has no packages of its own: without them `biome` was "command not found" (#9225).
-  await ctx.ports.handoff.linkDependencies?.(ctx.repoRoot, dir);
   const r = await ctx.ports.commands.run(cmd, dir, FORMAT_TIMEOUT_MS);
   if (r.ok && r.value.passed) return ctx.emit(`  Formatted the change with \`${cmd}\``);
   ctx.emit(`  ⚠ \`${cmd}\` failed; the change goes on as it is`);

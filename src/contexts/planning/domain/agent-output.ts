@@ -91,7 +91,8 @@ function fileProblems(manifest: AcceptanceManifest, files: readonly FileBlock[])
       const file = byPath.get(t.path);
       if (!file) return [`${t.path}: listed in acceptance.json but no file block was given`];
       return untracedCriteria(t, file.content).map(
-        (c) => `${t.path}: claims ${c} but never mentions it (put the id in the test title)`,
+        (c) =>
+          `${t.path}: claims ${c} but never mentions it (put the id in the test title, or as AC_1 or AC1 in the name of a test function)`,
       );
     }),
   ];

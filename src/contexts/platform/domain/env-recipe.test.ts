@@ -130,6 +130,10 @@ describe("detectRecipe", () => {
 
   test("lockfile picks the package manager", () => {
     expect(detectRecipe(["package.json", "package-lock.json"])?.setup).toEqual([["npm", "ci"]]);
+    // A project without a lockfile must not get one in its pull request.
+    expect(detectRecipe(["package.json"])?.setup).toEqual([
+      ["npm", "install", "--no-package-lock"],
+    ]);
     expect(detectRecipe(["package.json", "pnpm-lock.yaml"])?.setup).toEqual([
       ["pnpm", "install", "--frozen-lockfile"],
     ]);

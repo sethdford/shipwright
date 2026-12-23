@@ -114,9 +114,18 @@ function contractProblems(
 }
 
 /**
+ * Whether a text names a criterion: `AC-2`, or as the name of a function, where no hyphen can stand:
+ * `TestAC2Suggest` in Go, `test_ac_2_suggest` in Rust and Python.
+ */
+export function namesCriterion(text: string, criterion: string): boolean {
+  const n = criterion.replace(/^AC-/, "");
+  return new RegExp(`(?<![A-Z])AC[-_]?${n}(?!\\d)|(?<![A-Za-z])ac[-_]?${n}(?!\\d)`).test(text);
+}
+
+/**
  * Traceability: each test file must mention every criterion it claims (for example in a test
  * title like "AC-2: rejects an expired token"). Returns the missing pairs.
  */
 export function untracedCriteria(test: AcceptanceTest, content: string): readonly string[] {
-  return test.criteria.filter((c) => !new RegExp(`\\b${c}\\b`).test(content));
+  return test.criteria.filter((c) => !namesCriterion(content, c));
 }

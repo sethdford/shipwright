@@ -16,6 +16,7 @@ import {
   type WorktreePipelineMeta,
 } from "../../contexts/observability";
 import type { ProcessRunner } from "../../shared/kernel/ports";
+import { daemonWorktree } from "../orchestration/daemon-worktree";
 import { RunHistoryReader } from "../state/run-history-reader";
 import { daemonSnapshot, recentDaemonEvents } from "./daemon-snapshot";
 import {
@@ -95,8 +96,7 @@ export class FsStatusReader implements StatusReader {
   }
 
   private withFolder(job: DaemonJobRecord): DaemonJobRecord {
-    const folder = `daemon-issue-${job.issue}`;
-    return { ...job, worktree: join(this.homeDir, ".shipwright", "worktrees", folder) };
+    return { ...job, worktree: daemonWorktree(join(this.homeDir, ".shipwright"), job.issue) };
   }
 
   private async daemonPid(): Promise<number | null> {
