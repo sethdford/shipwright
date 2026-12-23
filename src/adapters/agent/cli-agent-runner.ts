@@ -12,7 +12,7 @@ import type {
 } from "../../shared/kernel/ports";
 import { err, ok, type Result } from "../../shared/kernel/result";
 import { runOrFail } from "../process/run-or-fail";
-import { classifyText, failure, ZERO_USAGE } from "./agent-failure";
+import { classifyText, failure } from "./agent-failure";
 import { gitIdentityEnv } from "./agent-git-identity";
 import {
   AGENT_DENIED_TOOLS,
@@ -23,6 +23,7 @@ import {
 import { type AgentEnv, agentEnv, isCleanSuccess, tokensOf } from "./agent-sdk-runner";
 import { jsonSchemaOf } from "./json-schema";
 import { withOwnTempFolder } from "./own-temp-folder";
+import { isMessageStream, spentInStream } from "./spend-meter";
 import { wrapInSrt } from "./srt-sandbox";
 import { wrapUntrusted } from "./untrusted";
 
@@ -49,6 +50,14 @@ export interface CliAgentOptions {
 }
 
 const SAFE_SESSION_ID_RE = /^[A-Za-z0-9][A-Za-z0-9._:-]{0,127}$/;
+
+/** A call that ended without its last message: what it used is only in the messages before. */
+function unfinished(out: ProcessResult): AgentFailure {
+  const usage = spentInStream(out.stdout);
+  if (out.timedOut) return { kind: "timeout", message: "claude CLI timed out", usage };
+  const message = out.stderr.trim() || `claude ended without an answer (exit ${out.exitCode})`;
+  return { kind: classifyText(message), message, usage };
+}
 
 /**
  * Invokes the `claude` CLI via `ProcessRunner` with F9-filtered `agentEnv()`, `dontAsk`
@@ -136,7 +145,9 @@ export class CliAgentRunner implements AgentRunner {
     const argv = [
       "claude",
       "--print",
-      "--output-format=json",
+      // One line per message, so that a call that is stopped has already said what it used.
+      "--output-format=stream-json",
+      "--verbose",
       "--permission-mode",
       "dontAsk",
       "--setting-sources",
@@ -185,12 +196,10 @@ export class CliAgentRunner implements AgentRunner {
 
   private async invoke(req: CliInvokeReq): Promise<Result<TaskOutcome, AgentFailure>> {
     const out = await this.run(req);
-    if (out.timedOut) {
-      return err({ kind: "timeout", message: "claude CLI timed out", usage: ZERO_USAGE });
-    }
     const extracted = extractClaudeOutput(out.stdout);
-    // `--output-format=json` prints the message that the SDK would have returned.
+    // The last line is the message that the SDK would have returned.
     const record = extracted.record as SDKResultMessage | undefined;
+    if (out.timedOut || (!record && isMessageStream(out.stdout))) return err(unfinished(out));
     // A call that was stopped at a limit has zeros in `usage`; `modelUsage` still has its tokens.
     const { input, output } = record?.modelUsage
       ? tokensOf(record)

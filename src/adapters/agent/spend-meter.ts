@@ -1,0 +1,91 @@
+import { z } from "zod";
+import { calculateTokenCost } from "../../contexts/intelligence";
+import type { AgentUsage } from "../../shared/kernel/ports";
+import { ZERO_USAGE } from "./agent-failure";
+
+const tokens = z.number().nonnegative().catch(0);
+const AssistantMessage = z.object({
+  type: z.literal("assistant"),
+  message: z.object({
+    id: z.string(),
+    model: z.string().catch(""),
+    content: z.array(z.record(z.string(), z.unknown())).catch([]),
+    usage: z.object({
+      input_tokens: tokens,
+      output_tokens: tokens,
+      cache_creation_input_tokens: tokens,
+      cache_read_input_tokens: tokens,
+    }),
+  }),
+});
+type Message = z.infer<typeof AssistantMessage>["message"];
+
+/** What a cached token costs, next to one that was not cached. */
+const CACHE_WRITE = 1.25;
+const CACHE_READ = 0.1;
+const CHARS_PER_TOKEN = 4;
+
+interface Seen extends Omit<Message, "content"> {
+  readonly chars: number;
+}
+
+function charsOf(block: Record<string, unknown>): number {
+  if (typeof block.text === "string") return block.text.length;
+  if (typeof block.thinking === "string") return block.thinking.length;
+  return block.input === undefined ? 0 : JSON.stringify(block.input).length;
+}
+
+/**
+ * Adds up what a call has used while it runs. Only the last message of a call says what it cost,
+ * and a call that is stopped never sends it, although every answer until then is paid for.
+ *
+ * It is an estimate, from list prices. An answer that was still being written is not in it. Claude
+ * Code sends each content block with the count from the start of the answer, so output is measured
+ * by its length.
+ */
+export class SpendMeter {
+  private readonly seen = new Map<string, Seen>();
+
+  add(raw: unknown): void {
+    const parsed = AssistantMessage.safeParse(raw);
+    if (!parsed.success) return;
+    const { content, ...message } = parsed.data.message;
+    const before = this.seen.get(message.id)?.chars ?? 0;
+    const chars = before + content.reduce((sum, block) => sum + charsOf(block), 0);
+    this.seen.set(message.id, { ...message, chars });
+  }
+
+  spent(): AgentUsage {
+    let total = ZERO_USAGE;
+    for (const { model, usage, chars } of this.seen.values()) {
+      const { input_tokens: fresh } = usage;
+      const [written, read] = [usage.cache_creation_input_tokens, usage.cache_read_input_tokens];
+      const output = Math.max(usage.output_tokens, Math.ceil(chars / CHARS_PER_TOKEN));
+      const billed = fresh + written * CACHE_WRITE + read * CACHE_READ;
+      total = {
+        ...total,
+        costUsd: total.costUsd + calculateTokenCost(billed, output, model),
+        inputTokens: total.inputTokens + fresh + written + read,
+        outputTokens: total.outputTokens + output,
+      };
+    }
+    return total;
+  }
+}
+
+/** What a call used, from the messages that `--output-format=stream-json` printed, one per line. */
+export function spentInStream(stdout: string): AgentUsage {
+  const meter = new SpendMeter();
+  for (const line of stdout.split("\n")) {
+    if (!line.includes('"assistant"')) continue;
+    try {
+      meter.add(JSON.parse(line));
+    } catch {
+      // The last line of a call that was stopped can be cut off.
+    }
+  }
+  return meter.spent();
+}
+
+/** Whether claude printed its messages, and not a plain text error. */
+export const isMessageStream = (stdout: string): boolean => /^\{"type":"\w/m.test(stdout);

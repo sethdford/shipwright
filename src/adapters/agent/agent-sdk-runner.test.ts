@@ -479,12 +479,16 @@ describe("abort and timeout", () => {
 
   test("timeout is timeout", async () => {
     const timers = new ManualTimers();
-    const { fn, state } = fakeQuery([], { hang: true });
+    const usage = { input_tokens: 10_000, output_tokens: 1000 };
+    const said = { id: "m1", model: "claude-opus-5-5", content: [], usage };
+    const { fn, state } = fakeQuery([{ type: "assistant", message: said }], { hang: true });
     const p = manualRunner(fn, timers).runTask({ ...spec, timeoutMs: 20 });
     await untilHanging(state);
     timers.fireAll();
     const r = await p;
     expect(!r.ok && r.error.kind).toBe("timeout");
+    // What it used until then is paid for.
+    expect(!r.ok && r.error.usage).toMatchObject({ inputTokens: 10_000, costUsd: 0.075 });
   });
 });
 

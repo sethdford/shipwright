@@ -28,6 +28,7 @@ import { jsonSchemaOf } from "./json-schema";
 import { withOwnTempFolder } from "./own-temp-folder";
 import { assertAgentOptions } from "./privilege-guard";
 import { readProjectMemory } from "./project-memory";
+import { SpendMeter } from "./spend-meter";
 import { armGuard, type GuardTimers, REAL_TIMERS } from "./timeout-guard";
 import { wrapUntrusted } from "./untrusted";
 
@@ -100,8 +101,10 @@ export function agentEnv(source: Record<string, string | undefined>): AgentEnv {
 async function collect(stream: AsyncIterable<SDKMessage>): Promise<Collected> {
   let result: SDKResultMessage | undefined;
   let assistantError: SDKAssistantMessageError | undefined;
+  const meter = new SpendMeter();
   try {
     for await (const message of stream) {
+      meter.add(message);
       if (message.type === "result") result = message;
       else if (message.type === "assistant" && message.parent_tool_use_id === null) {
         // Only the final top-level turn counts: subagent errors and recovered errors are noise.
@@ -110,9 +113,9 @@ async function collect(stream: AsyncIterable<SDKMessage>): Promise<Collected> {
     }
   } catch (thrown) {
     // Single-shot query() throws after yielding an error result; keep both.
-    return { result, assistantError, thrown };
+    return { result, assistantError, thrown, spent: meter.spent() };
   }
-  return { result, assistantError };
+  return { result, assistantError, spent: meter.spent() };
 }
 
 export function tokensOf(r: SDKResultMessage): { input: number; output: number } {
@@ -140,9 +143,9 @@ export function tokensOf(r: SDKResultMessage): { input: number; output: number }
   };
 }
 
-function usageOf(r: SDKResultMessage | undefined, startedAt: number): AgentUsage {
+function usageOf({ result: r, spent }: Collected, startedAt: number): AgentUsage {
   const durationMs = Date.now() - startedAt;
-  if (!r) return { ...ZERO_USAGE, durationMs };
+  if (!r) return { ...(spent ?? ZERO_USAGE), durationMs };
   const t = tokensOf(r);
   return {
     costUsd: r.total_cost_usd ?? 0,
@@ -269,7 +272,7 @@ export class AgentSdkRunner implements AgentRunner {
         assertAgentOptions(sdkOptions);
         return collect(this.queryFn({ prompt, options: sdkOptions }));
       });
-      const usage = usageOf(collected.result, startedAt);
+      const usage = usageOf(collected, startedAt);
       if (isCleanSuccess(collected.result)) return ok({ result: collected.result, usage });
       const { timedOut } = guard;
       return err(failure(collected, usage, guard.controller.signal.aborted && !timedOut, timedOut));
