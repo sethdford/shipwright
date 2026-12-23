@@ -1,6 +1,8 @@
 import { expect, test } from "bun:test";
+import { ok } from "../../../shared/kernel/result";
 import { goOnSignal, PIPELINE_FACTS_EVENT } from "../../../shared/kernel/run-signals";
 import { createFakeDaemonPorts } from "../../../testing/fake-daemon-ports";
+import { fakeSafetyPorts } from "../../../testing/fake-safety-ports";
 import { DEFAULT_DAEMON_CONFIG } from "../domain/daemon-config";
 import { reapAndHeartbeatActive } from "./daemon-reaper";
 import { queueApprovedRuns } from "./daemon-waiting";
@@ -9,9 +11,17 @@ import { claimAndDispatchOne, createWorkerLoopState, pollAndEnqueueIssues } from
 const OPTS = { noGithub: false, workerId: "w-1" };
 const RUN = "pipeline-1";
 
+const waitingPull = (number: number) => ({
+  ...{ number, author: "someone", labels: ["shipwright"] },
+  ...{ draft: false, approved: false },
+});
+
 /** Issue 7 has run up to `stage`, where its pipeline stopped for a person. */
 async function waitingAt(stage: string) {
-  const { ports, controls } = createFakeDaemonPorts();
+  const github = { waiting: 0 };
+  const open = async () => ok(Array.from({ length: github.waiting }, (_, i) => waitingPull(i + 1)));
+  const safety = fakeSafetyPorts({ pulls: { open } });
+  const { ports, controls } = createFakeDaemonPorts({ safety });
   controls.openIssues = [{ number: 7, title: "Ship feature", body: "", labels: ["shipwright"] }];
   const state = createWorkerLoopState(2);
   await pollAndEnqueueIssues(ports, DEFAULT_DAEMON_CONFIG, state, OPTS);
@@ -31,7 +41,7 @@ async function waitingAt(stage: string) {
     return claimAndDispatchOne(ports, DEFAULT_DAEMON_CONFIG, state, OPTS);
   };
   const approve = (at: string) => signals.send({ runId: RUN, name: goOnSignal(at), payload: {} });
-  return { ports, controls, state, next, approve };
+  return { ports, controls, state, next, approve, github, safety };
 }
 
 test("a waiting run goes on once, when a person approves its stage", async () => {
@@ -69,4 +79,30 @@ test("a run that a person resumed while it was queued is not started twice", asy
   controls.waitingRuns.clear();
   expect(await claimAndDispatchOne(ports, DEFAULT_DAEMON_CONFIG, state, OPTS)).toBe(false);
   expect(controls.spawned).toHaveLength(1);
+});
+
+test("an approved run goes on although five pull requests wait, a new issue does not", async () => {
+  const { ports, controls, state, next, approve, github } = await waitingAt("merge");
+  github.waiting = 5;
+  controls.openIssues = [{ number: 8, title: "New", body: "", labels: ["shipwright"] }];
+  await pollAndEnqueueIssues(ports, DEFAULT_DAEMON_CONFIG, state, OPTS);
+  expect(await next()).toBe(false);
+  await approve("merge");
+  expect(await next()).toBe(true);
+  expect(controls.spawned.at(-1)).toMatchObject({ issue: 7, resume: true });
+  expect(await next()).toBe(false);
+
+  github.waiting = 4;
+  expect(await next()).toBe(true);
+  expect(controls.spawned.at(-1)?.issue).toBe(8);
+});
+
+test("a pause stops an approved run too", async () => {
+  const { controls, next, approve, safety } = await waitingAt("merge");
+  await safety.pauseFlag.write("stop", "");
+  await approve("merge");
+  expect(await next()).toBe(false);
+  await safety.pauseFlag.clear();
+  expect(await next()).toBe(true);
+  expect(controls.spawned.at(-1)?.resume).toBe(true);
 });

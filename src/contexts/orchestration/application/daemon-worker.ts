@@ -1,4 +1,4 @@
-import type { FenceToken } from "../../../shared/kernel/durability";
+import type { FenceToken, Lease } from "../../../shared/kernel/durability";
 import type { Attempt } from "../../learning";
 import type { DaemonPorts, SpawnedJob } from "../daemon-ports";
 import type { DaemonConfig } from "../domain/daemon-config";
@@ -22,9 +22,9 @@ import { fixLoopAllows } from "../domain/flow";
 import { dispatchKey, escalateFailure } from "./daemon-escalate";
 import { settleOrphan } from "./daemon-finish";
 import { type DispatchHold, noteHold } from "./daemon-hold";
-import { appendDaemonEvent, DAEMON_ISSUE_POOL } from "./daemon-journal";
+import { appendDaemonEvent, DAEMON_APPROVED_POOL, DAEMON_ISSUE_POOL } from "./daemon-journal";
 import { goesOnElsewhere } from "./daemon-waiting";
-import { checkDispatchGates } from "./gates";
+import { checkDispatchGates, type GatesReport } from "./gates";
 
 const MIN_LEASE_MS = 120_000;
 
@@ -216,6 +216,31 @@ export interface DispatchOptions {
   readonly onLog?: (line: string) => void;
 }
 
+/**
+ * What the gates let start, first choice first. The review limit is about new pull requests, so a
+ * run that a person approved goes on although it is reached; every other closed gate stops both.
+ */
+function openPools({ allowed, results }: GatesReport): readonly string[] {
+  if (allowed) return [DAEMON_APPROVED_POOL, DAEMON_ISSUE_POOL];
+  const last = results.at(-1);
+  const full = last?.gate === "review_wip" && last.verdict === "blocked";
+  return full ? [DAEMON_APPROVED_POOL] : [];
+}
+
+async function claimNext(
+  { durability }: DaemonPorts,
+  pools: readonly string[],
+  config: DaemonConfig,
+  { workerId, maxActive }: { readonly workerId: string; readonly maxActive: number },
+): Promise<Lease | null> {
+  for (const pool of pools) {
+    const leaseMs = workerLeaseMs(config);
+    const claimed = await durability.queue.claim(pool, workerId, leaseMs, { maxActive });
+    if (claimed.ok && claimed.value) return claimed.value;
+  }
+  return null;
+}
+
 /** Enforces global dispatch gates before claiming from `WorkQueue`, labels fenced, and spawns pipeline. */
 export async function claimAndDispatchOne(
   ports: DaemonPorts,
@@ -228,15 +253,12 @@ export async function claimAndDispatchOne(
     retry: 0,
   });
   state.hold = await noteHold(ports, state.hold, preGates, opts.onLog);
-  if (!preGates.allowed) return false;
-  const claimed = await ports.durability.queue.claim(
-    DAEMON_ISSUE_POOL,
-    opts.workerId,
-    workerLeaseMs(config),
-    { maxActive: state.effectiveParallel },
-  );
-  if (!claimed.ok || !claimed.value) return false;
-  const { fence, payload } = claimed.value;
+  const lease = await claimNext(ports, openPools(preGates), config, {
+    workerId: opts.workerId,
+    maxActive: state.effectiveParallel,
+  });
+  if (!lease) return false;
+  const { fence, payload } = lease;
   const item = parseQueuedPayload(payload);
   if (!item || state.active.has(item.issue)) {
     await ports.durability.queue.complete(fence, "failed");

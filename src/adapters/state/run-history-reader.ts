@@ -56,7 +56,7 @@ export class RunHistoryReader {
   /** The issues that wait for a free worker: nobody holds a lease on them. */
   queuedIssues(): readonly number[] {
     const rows = this.query<{ payload: string }>(
-      "SELECT payload FROM work_items WHERE pool = 'daemon:issues' AND outcome IS NULL AND expires_at <= ? ORDER BY seq",
+      "SELECT payload FROM work_items WHERE pool IN ('daemon:approved', 'daemon:issues') AND outcome IS NULL AND expires_at <= ? ORDER BY seq",
       Date.now(),
     );
     return rows.map((row) => Number(parseObject(row.payload)?.issue)).filter(Number.isFinite);
