@@ -1,4 +1,5 @@
 import { detectSecretLeak } from "./loop-state";
+import { taggedFindings } from "./review-tags";
 import type { TeamPlan } from "./team-planner";
 import { parseDiffFiles, testGamingFindings } from "./test-gaming";
 import { testLines } from "./test-report";
@@ -141,10 +142,9 @@ export function auditDiffIntegrity(diffText: string): DiffIntegrityReport {
 export function parseReviewVerdict(reviewText: string): ReviewVerdict {
   const explicitReject = /^[ \t]*VERDICT:\s*REQUEST_CHANGES\b/im.test(reviewText);
   const explicitApprove = /^[ \t]*VERDICT:\s*APPROVE\b/im.test(reviewText);
-  const blockingFindings = reviewText
-    .split("\n")
-    .filter((l) => /\[(Critical|Blocking)\]/i.test(l))
-    .map((l) => l.trim());
+  const blockingFindings = taggedFindings(reviewText, /\[(Critical|Blocking)\]/i).map((l) =>
+    l.trim(),
+  );
   const approved = explicitApprove
     ? blockingFindings.length === 0
     : !explicitReject && blockingFindings.length === 0;

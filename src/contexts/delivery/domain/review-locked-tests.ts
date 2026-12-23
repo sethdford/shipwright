@@ -3,6 +3,7 @@
  * locked before the build, and the builder cannot change them. On #9236 the reviewer asked three
  * times for a locked test to be shortened; each rebuild could change nothing, and the run failed.
  */
+import { taggedFindings } from "./review-tags";
 export function lockedTestsNote(lockJson: string | null): string {
   if (!lockJson) return "";
   let paths: string[] = [];
@@ -22,9 +23,7 @@ export function lockedTestsNote(lockJson: string | null): string {
 
 /** The reviewer's findings about a locked test (tagged `[Locked]`), first line of each, at most 3. */
 export function lockedTestConcerns(report: string): string[] {
-  return report
-    .split("\n")
-    .filter((line) => line.includes("[Locked]"))
+  return taggedFindings(report, /\[Locked\]/)
     .map((line) =>
       line
         .replace(/^[\s*>-]+/, "")
