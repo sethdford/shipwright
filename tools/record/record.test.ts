@@ -115,6 +115,11 @@ describe("one line of the record", () => {
     );
     expect(stopped([started(1, 2)], "cancelled")?.why).toContain("cancelled");
     expect(stopped([], "failure")?.why).toContain("before an agent started");
+    const spent = {
+      at: at(8),
+      body: "<!-- shipwright-idempotency-key: p:budget-wait:review:12 -->",
+    };
+    expect(stopped([started(1, 2), spent, result], "success")?.why).toContain("spent its budget");
     const blocked = events(["1", { outcome: "infra_blocked", failed_stage: "plan" }]);
     expect(stopped([started(1, 2)], "failure", blocked)?.why).toContain("model account");
   });

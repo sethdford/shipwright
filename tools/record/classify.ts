@@ -86,6 +86,7 @@ const STAGE_NOTES: Readonly<Record<string, string>> = {
 function stopReason(issue: RawIssue, run: RawRun, events: Events): string {
   const event = events.get(String(run.id));
   if (event?.outcome === "infra_blocked") return "The model account or the network stopped the run";
+  if (said(issue, run, ":budget-wait:")) return "The run spent its budget and waited for a person";
   const stage = event?.failed_stage || resultStage(issue, run);
   if (stage)
     return `The run stopped at the ${stage.replaceAll("_", " ")} stage${STAGE_NOTES[stage] ?? ""}`;
