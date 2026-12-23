@@ -48,6 +48,15 @@ export interface TeamPlan {
 const READ_ONLY_TOOLS = ["Read", "Glob", "Grep"] as const;
 const BUILD_TOOLS = ["Read", "Edit", "Write", "Glob", "Grep", "Bash"] as const;
 
+/** Turns for a plan or design agent: it reads a few files before it writes, and 6 turns was not enough. */
+export const PLANNING_MAX_TURNS = 15;
+
+/**
+ * Turns for a reviewer. It reads the diff and the files around it before it can give a verdict;
+ * with 6, the review of #9225 ran out three times in one run and the run failed with no PR.
+ */
+export const REVIEW_MAX_TURNS = 15;
+
 function hasAnyLabel(labels: readonly string[], re: RegExp): boolean {
   return labels.some((l) => re.test(l));
 }
@@ -85,7 +94,7 @@ function planningRoles(
       role: "planner",
       model: highModel,
       effort,
-      maxTurns: 6,
+      maxTurns: PLANNING_MAX_TURNS,
       allowedTools: READ_ONLY_TOOLS,
       responsibility: "Expand issue into scoped deliverables, checklist, and acceptance criteria",
     });
@@ -95,7 +104,7 @@ function planningRoles(
       role: "architect",
       model: highModel,
       effort,
-      maxTurns: 6,
+      maxTurns: PLANNING_MAX_TURNS,
       allowedTools: READ_ONLY_TOOLS,
       responsibility: "Define module boundaries, interfaces, invariants, and blast-radius limits",
     });
@@ -117,7 +126,7 @@ function qualityRoles(
       role: isSecurity ? "security-specialist" : "test-specialist",
       model: fastModel,
       effort: normalizeEffort(effortOverride, "medium"),
-      maxTurns: 8,
+      maxTurns: REVIEW_MAX_TURNS,
       allowedTools: READ_ONLY_TOOLS,
       responsibility: isSecurity
         ? "Audit trust boundaries, injection vectors, credential isolation, and auth invariants"
@@ -129,7 +138,7 @@ function qualityRoles(
       role: "evaluator",
       model: highModel,
       effort: normalizeEffort(effortOverride, "high"),
-      maxTurns: 6,
+      maxTurns: REVIEW_MAX_TURNS,
       allowedTools: READ_ONLY_TOOLS,
       responsibility:
         "Independently critique diff against spec and acceptance contract (no self-grade)",

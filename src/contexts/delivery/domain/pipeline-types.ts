@@ -157,6 +157,8 @@ export interface PipelineState {
   readonly stewardDone?: boolean;
   /** The merge stage merged the PR and GitHub then showed it merged. */
   readonly mergeConfirmed?: boolean;
+  /** A reviewer's finding that a locked acceptance test is wrong. The PR then waits for a person. */
+  readonly lockedTestConcern?: string;
   /** The stage a person approved with `pipeline approve`. `--skip-gates` never sets it. */
   readonly approvedStage?: StageId;
   readonly inputTokens: number;

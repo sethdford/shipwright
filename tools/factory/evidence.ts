@@ -69,7 +69,8 @@ export function readJournal(state: string): readonly JournalEntry[] {
 /** The daemon's own queue: one row for each start or retry of an issue. */
 export function readQueue(state: string): readonly QueuedStart[] {
   type Row = { payload: string; outcome: string | null; epoch: number };
-  const query = "SELECT payload, outcome, epoch FROM work_items WHERE run_id LIKE 'issue-%'";
+  const query =
+    "SELECT payload, outcome, epoch FROM work_items WHERE run_id LIKE 'issue-%' ORDER BY seq";
   return rowsOf<Row>(state, query).map(({ payload, outcome, epoch }) => {
     const { issue, retryAttempt } = JSON.parse(payload);
     return { issue, attempt: retryAttempt, outcome, claims: epoch };

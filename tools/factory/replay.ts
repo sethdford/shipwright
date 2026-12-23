@@ -66,7 +66,7 @@ export function replayStages(
   );
 }
 
-/** One row of the daemon's queue: attempt 0 is the first start. */
+/** One row of the daemon's queue, oldest first: attempt 0 is the first start. */
 export interface QueuedStart {
   readonly issue: number;
   readonly attempt: number;
@@ -81,12 +81,15 @@ export function replayStarts(
   journal: readonly JournalEntry[],
   maxRetries: number,
 ): readonly string[] {
-  const wrongRetries = queue.flatMap(({ issue, attempt }) => {
-    const before = queue.find((q) => q.issue === issue && q.attempt === attempt - 1);
+  const wrongRetries = queue.flatMap(({ issue, attempt }, i) => {
+    // The start right before it: an issue that a person let start over has a first start twice.
+    const before = queue.slice(0, i).findLast((q) => q.issue === issue);
     const allowed =
       attemptAllowed(attempt, RETRY_CAP) &&
       (attempt === 0 ||
-        (before?.outcome === "failed" && retryAllowed(attempt - 1, maxRetries, RETRY_CAP)));
+        (before?.attempt === attempt - 1 &&
+          before.outcome === "failed" &&
+          retryAllowed(attempt - 1, maxRetries, RETRY_CAP)));
     return allowed ? [] : [`retry ${attempt} of issue #${issue} was not allowed`];
   });
   const issues = [...new Set(queue.map((q) => q.issue))];
@@ -162,7 +165,7 @@ function replayMerge(pull: MergedPull, verdicts: readonly JournalEntry[]): reado
 
 /**
  * Every decision about a merge is the one that the proved rule makes of the same evidence, and what
- * was merged is what was decided about. Nobody approves anything during a bake.
+ * was merged is what was decided about. `merged` leaves out what a person merged.
  */
 export function replayMerges(
   journal: readonly JournalEntry[],

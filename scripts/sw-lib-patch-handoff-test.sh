@@ -88,6 +88,13 @@ if grep -q 'src/new.txt' "$T/p1c.patch"; then assert_pass "and still holds the w
 rm "$T/agent/.gitignore"
 
 # ═══════════════════════════════════════════════════════════════════════════════
+mkdir -p "$T/agent/.config" && echo x > "$T/agent/.config/named.txt"
+expect_ok "exports one named file" handoff_export "$T/agent" "$BASE" "$T/trusted" "$T/p1d.patch" .config/named.txt
+if grep -q "+++ b/.config/named.txt" "$T/p1d.patch"; then assert_pass "a named file in a dot directory is in the patch"; else assert_fail "a named file in a dot directory is in the patch"; fi
+rm -r "$T/agent/.config"
+expect_ok "a named .claude/ file is left out" handoff_export "$T/agent" "$BASE" "$T/trusted" "$T/p1e.patch" .claude/loop-logs/x.log
+if [[ -s "$T/p1e.patch" ]]; then assert_fail "so the patch is empty"; else assert_pass "so the patch is empty"; fi
+
 print_test_section "handoff_export ignores everything in the agent's .git"
 # ═══════════════════════════════════════════════════════════════════════════════
 

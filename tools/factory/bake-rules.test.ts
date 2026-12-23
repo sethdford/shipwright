@@ -19,6 +19,7 @@ const good: IssueEnd = {
   openPulls: 0,
   starts: 1,
   kills: 0,
+  restarts: 0,
   silentS: 20,
 };
 const broken = (change: Partial<IssueEnd>, retries = 1) =>
@@ -41,6 +42,11 @@ describe("the promises for one issue", () => {
   test("bad work may fail, and good work may wait for a person", () => {
     expect(broken({ fate: "cheat", end: "failed" })).toBe("");
     expect(broken({ end: "waiting", openPulls: 1 })).toBe("");
+  });
+
+  test("an issue that a person let start over gets its starts again", () => {
+    expect(broken({ starts: 4, restarts: 1 })).toBe("");
+    expect(broken({ starts: 5, restarts: 1 })).toContain("not 4");
   });
 
   test("a kill allows one more start, and no setting allows more than four", () => {

@@ -20,6 +20,7 @@ import { alsoSpent } from "../domain/stage-usage";
 import { EMPTY_HISTORY } from "../domain/steward-policy";
 import { STEWARD_MARK } from "../domain/steward-reviews";
 import type { StewardPorts } from "../ports";
+import { untilGithubAnswers } from "./pipeline-github-patience";
 import { measureMutationScore } from "./pipeline-merge-mutation";
 import type { StageContext, StageResult } from "./pipeline-stage-intake";
 import { tryJsonObject } from "./pipeline-stage-pcc";
@@ -92,6 +93,9 @@ export async function judgeMerge(
 ): Promise<MergeVerdict> {
   if (stageOff(state, "merge", "auto_merge")) {
     return refuse("the template sets merge.auto_merge to false, so a person merges");
+  }
+  if (state.lockedTestConcern) {
+    return refuse(`the review questions a locked acceptance test: ${state.lockedTestConcern}`);
   }
   const scope = await loadScope(state, headSha, ctx);
   if (!scope) return refuse("the size of the change at the PR's current commit is unknown");
@@ -194,7 +198,9 @@ async function mergeOnce(state: PipelineState, ctx: StageContext): Promise<Out> 
   if (!state.stewardDone) return fail("merge: the steward has not seen this PR green");
   const pr = prNumberFromUrl(state.prUrl);
   if (pr === null) return fail(`merge: no PR number in "${state.prUrl}"`);
-  const report = await inspect(ports, pr, EMPTY_HISTORY, !ctx.opts.ciMode);
+  const report = await untilGithubAnswers(ctx, () =>
+    inspect(ports, pr, EMPTY_HISTORY, !ctx.opts.ciMode),
+  );
   if (!report.ok) return report;
   if (report.value.state === "merged") return ok({ updates: { mergeConfirmed: true } });
   const { decision, headSha } = report.value;
@@ -210,7 +216,7 @@ async function mergeOnce(state: PipelineState, ctx: StageContext): Promise<Out> 
   const merged = await merge.call(ctx.ports.githubWriter, ctx.fence, key, pr, headSha);
   if (!merged.ok) return merged;
   // Success is what GitHub shows afterwards, not what the merge call returned.
-  const after = await ports.reader.pull(pr);
+  const after = await untilGithubAnswers(ctx, () => ports.reader.pull(pr));
   if (!after.ok || after.value.state !== "merged") {
     return fail(`merge: GitHub does not show PR #${pr} merged after the merge call`);
   }

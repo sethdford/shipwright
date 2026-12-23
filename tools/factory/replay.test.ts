@@ -70,6 +70,13 @@ describe("starts and retries", () => {
     expect(replayStarts(many, [], 9).join()).toContain("retry 4");
   });
 
+  test("an issue that a person let start over has its retries again", () => {
+    const again = [row(0, "succeeded"), row(0, "failed"), row(1, null)];
+    expect(replayStarts(again, [], 1)).toEqual([]);
+    const late = [row(0, "failed"), row(1, "succeeded"), row(1, null)];
+    expect(replayStarts(late, [], 1)).toHaveLength(1);
+  });
+
   test("a start without a claim of its own is reported", () => {
     expect(replayStarts([row(0, "complete")], [spawn, spawn], 1).join()).toContain("2 times on 1");
   });

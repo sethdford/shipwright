@@ -1,3 +1,4 @@
+import type { JournalEntry } from "../../../shared/kernel/durability";
 import type { AdapterError } from "../../../shared/kernel/ports";
 import { err, ok, type Result } from "../../../shared/kernel/result";
 import type { DaemonPorts } from "../daemon-ports";
@@ -13,6 +14,7 @@ import type {
   DaemonCompletedJobView,
   DaemonStatusView,
 } from "../domain/daemon-render";
+import { describeHold, FREED_EVENT, HELD_EVENT } from "./daemon-hold";
 import { DAEMON_CONTROL_STREAM, DAEMON_EVENTS_STREAM } from "./daemon-journal";
 
 /** Loads `.claude/daemon-config.json` (or custom path), falling back to defaults if absent. */
@@ -50,6 +52,16 @@ interface JournalSnapshot {
   readonly activeJobs: DaemonActiveJobView[];
   readonly queued: number[];
   readonly completed: DaemonCompletedJobView[];
+  readonly hold: string | null;
+}
+
+const HOLD_EVENTS = [HELD_EVENT, FREED_EVENT, "daemon.started"];
+
+/** Why the daemon takes no new issues, when that is the last thing it said about it. */
+function holdOf(rows: readonly JournalEntry[]): string | null {
+  const last = rows.findLast((row) => HOLD_EVENTS.includes(row.type));
+  if (last?.type !== HELD_EVENT) return null;
+  return describeHold({ gate: String(last.data.gate), detail: String(last.data.detail) });
 }
 
 async function readJournalStatus(ports: DaemonPorts): Promise<JournalSnapshot> {
@@ -79,6 +91,7 @@ async function readJournalStatus(ports: DaemonPorts): Promise<JournalSnapshot> {
     activeJobs: [...activeMap.values()],
     queued: [],
     completed,
+    hold: holdOf(rows),
   };
 }
 
@@ -112,6 +125,7 @@ export async function runDaemonStatus(
     hasState: journal.hasState || legacy !== null,
     startedAt: journal.hasState ? journal.startedAt : (legacy?.startedAt ?? "unknown"),
     lastPoll: journal.hasState ? journal.lastPoll : (legacy?.lastPoll ?? "never"),
+    hold: running ? journal.hold : null,
     activeJobs,
     queued: journal.hasState ? journal.queued : (legacy?.queued ?? []),
     completed: journal.hasState ? journal.completed : (legacy?.completed ?? []),

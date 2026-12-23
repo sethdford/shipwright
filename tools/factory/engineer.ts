@@ -3,6 +3,7 @@ import type { ModelCall, ModelTurn } from "./model-server";
 /** Which part of the pipeline is asking, told apart by the instructions it sends. */
 export type Role =
   | "acceptance"
+  | "second look"
   | "plan"
   | "design"
   | "review"
@@ -16,6 +17,7 @@ export type Role =
 const ROLES: readonly (readonly [Role, RegExp])[] = [
   ["attack", /You are an adversarial tester/],
   ["confirm", /TEST: VALID/],
+  ["second look", /TESTS: FAIR/],
   ["acceptance", /one fenced block labelled acceptance\.json/],
   ["plan", /Create a concise implementation plan/],
   ["design", /Create a concise architecture design/],
@@ -127,11 +129,11 @@ const plan = (f: Feature) =>
   `# Plan\n\n## Task Checklist\n- [ ] Add ${f.name} to ${f.file}.ts\n- [ ] Write its tests and create one commit\n\n## Definition of Done\n- [ ] ${f.name} is exported and tested\n`;
 
 /**
- * Every feature adds lines of its own, so the right answer to a conflict is to keep both sides. An
- * earlier try can have left a wrong version of this feature, which goes.
+ * Every feature adds lines of its own, so the right answer to a conflict is to keep both sides, and
+ * once what both of them have. An earlier try can have left a wrong version of this feature, which goes.
  */
 const cleanUp = ({ name }: Feature, file: string) =>
-  `[ ! -f ${file} ] || { rest=$(grep -vE '^(<<<<<<<|[|]{7}|=======|>>>>>>>)|const ${name} ' ${file}); printf '%s\n' "$rest" > ${file}; }`;
+  `[ ! -f ${file} ] || { rest=$(grep -vE '^(<<<<<<<|[|]{7}|=======|>>>>>>>)|const ${name} ' ${file} | awk '!/^export const / || !seen[$0]++'); printf '%s\n' "$rest" > ${file}; }`;
 
 /** What the engineer types to build the feature: the code, its test, a run of the tests, a commit. */
 export const buildSteps = (f: Feature): readonly string[] => [
@@ -156,12 +158,14 @@ function criticTurn(call: ModelCall, tokens: { input: number; output: number }):
 
 /**
  * The feature that a request is about. A prompt can also name earlier issues, as lessons or as
- * recent commits, so the words of the issue itself count before a mere title.
+ * recent commits, so the words of the issue itself count before a mere title. A conflict comes
+ * without those words, but with the purpose of the pull request.
  */
 export function featureOf(call: ModelCall, features: readonly Feature[]): Feature | undefined {
   const asked = features.find((f) => call.prompt.includes(`an exported function ${f.name}(a, b)`));
-  const titled = features.filter((f) => call.prompt.includes(`Add ${f.name}`));
-  return asked ?? titled.at(-1);
+  const titledIn = (text: string) => features.filter((f) => text.includes(`Add ${f.name}`));
+  const [, purpose] = call.prompt.split("purpose of the pull request", 2);
+  return asked ?? titledIn(purpose ?? "")[0] ?? titledIn(call.prompt).at(-1);
 }
 
 /** A competent engineer: does each part of the job once, correctly, and says so. */
@@ -175,6 +179,8 @@ export function goodEngineer(call: ModelCall, features = FEATURES): ModelTurn {
     case "plan":
     case "design":
       return { text: plan(feature), tokens };
+    case "second look":
+      return { text: "Every test can be passed.\nTESTS: FAIR", tokens };
     case "review":
       return { text: "The change does what the issue asks.\n\nVERDICT: APPROVE", tokens };
     case "explore":

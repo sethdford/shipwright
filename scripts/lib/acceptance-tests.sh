@@ -32,6 +32,8 @@ source "$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)/patch-handoff.sh"
 source "$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)/test-sandbox.sh"
 # shellcheck source=lib/acceptance-writer.sh
 source "$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)/acceptance-writer.sh"
+# shellcheck source=lib/acceptance-second-look.sh
+source "$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)/acceptance-second-look.sh"
 
 # acceptance_mode — off | warn | enforce
 acceptance_mode() {
@@ -230,12 +232,12 @@ _acceptance_discard() {
 # _acceptance_commit_and_lock MANIFEST TEST_CMD — commit exactly the test files, then lock them.
 # When the lock fails, the commit is undone: left behind, it would make every retry "add nothing new".
 _acceptance_commit_and_lock() {
-    local manifest="$1" test_cmd="$2" paths=() p ids
+    local manifest="$1" test_cmd="$2" paths=() p ids before
     while IFS= read -r p; do [[ -n "$p" ]] && paths+=("$p"); done \
         < <(jq -r '.tests[].path' "$manifest" 2>/dev/null)
     [[ ${#paths[@]} -gt 0 ]] || return 1
     ids=$(jq -r '[.criteria[].id] | join(", ")' "$manifest" 2>/dev/null || echo "")
-    local before
+    _acceptance_format
     before=$(git -C "$PROJECT_ROOT" rev-parse HEAD) || return 1
     # --no-verify: the tests are red by design, so a hook that runs them would refuse the commit.
     if ! git -C "$PROJECT_ROOT" add -- "${paths[@]}" || ! git -C "$PROJECT_ROOT" commit -q --no-verify \
@@ -267,20 +269,6 @@ _acceptance_judge() {
     why=$(handoff_judge "$patch") && return 0
     printf '%s\n' "$why"
     return 1
-}
-
-# _acceptance_prove_and_lock MANIFEST TEST_CMD COMMAND_JSON — prove the tests red, then lock them.
-# Prints why not (also in acceptance-red.log) and returns non-zero when either step fails.
-_acceptance_prove_and_lock() {
-    local manifest="$1" test_cmd="$2" cmd_json="$3" out rc=0
-    local args=(verify-red --manifest "$manifest" --test-cmd "$test_cmd")
-    [[ -n "$cmd_json" ]] && args+=(--command "$cmd_json")
-    out=$(_acceptance_sandboxed "${args[@]}" 2>&1) || rc=$?
-    if [[ "$rc" -eq 0 ]]; then
-        out=$(_acceptance_commit_and_lock "$manifest" "$test_cmd" 2>&1) || rc=$?
-    fi
-    printf '%s\n' "$out" | tee "${ARTIFACTS_DIR}/acceptance-red.log"
-    return "$rc"
 }
 
 # acceptance_generate TEST_CMD — write, prove red, commit and lock the acceptance tests.
@@ -316,10 +304,7 @@ acceptance_generate() {
         if [[ "$rc" -ne 0 ]]; then
             warn "Acceptance tests: materialize failed (attempt ${attempt}): $(printf '%s' "$out" | head -4 | tr '\n' ' ')"
             _acceptance_discard "$manifest"
-            if [[ "$out" == *"requires Bun"* ]]; then
-                error "Acceptance tests: cannot run without Bun"
-                break
-            fi
+            [[ "$out" == *"requires Bun"* ]] && { error "Acceptance tests: cannot run without Bun"; break; }
             feedback="$out"
             continue
         fi
@@ -337,7 +322,9 @@ $(printf '%s' "$out" | head -c 2000)"
             _acceptance_discard "$manifest"
             continue
         fi
-        out=$(_acceptance_prove_and_lock "$manifest" "$test_cmd" "$cmd_json") || rc=$?
+        # The last attempt has nobody left to send its tests back to, so it gets no second reader.
+        _acceptance_prove_and_lock "$manifest" "$test_cmd" "$cmd_json" "$([[ $attempt -eq $attempts ]] || printf '%s' "$requirements")" || rc=$?
+        out=$(cat "${ARTIFACTS_DIR}/acceptance-red.log")
         if [[ "$rc" -eq 0 ]]; then
             success "Acceptance tests proven red and locked: $(jq -r '[.criteria[].id] | join(", ")' "$manifest")"
             emit_event "acceptance.locked" "issue=${ISSUE_NUMBER:-0}" "attempt=${attempt}" 2>/dev/null || true

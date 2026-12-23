@@ -11,6 +11,7 @@ import {
   type StageUsage,
   stoppedAtLimit,
 } from "../domain/stage-usage";
+import { PLANNING_MAX_TURNS } from "../domain/team-planner";
 import { type BuildContext, buildLoopRequest, createBuildContext } from "./pipeline-build-request";
 import { branchHasChanges, finishBuild } from "./pipeline-empty-build";
 import { tryRunFrontierDagBuild } from "./pipeline-frontier-build";
@@ -34,12 +35,24 @@ export type { StageContext, StageOutcome };
 
 const AGENT_TIMEOUT_MS = 600_000;
 const CANDIDATE_TEST_TIMEOUT_MS = 1_800_000;
+const FORMAT_TIMEOUT_MS = 300_000;
+/** Lines of a failed formatter's output kept in the log, so a retro can see why it failed. */
+const FORMAT_TAIL_LINES = 12;
 
 function buildDataEnvelope(state: PipelineState, extras: readonly string[]): string {
   const sections = [`Goal: ${state.goal}`];
   if (state.issueBody.trim()) sections.push(`Issue Details:\n${state.issueBody.trim()}`);
   for (const x of extras) if (x.trim()) sections.push(x.trim());
   return sections.join("\n\n");
+}
+
+/** The caps for a plan or design agent. A role's own turn limit wins over the default. */
+export function planningLimits(role?: { readonly maxTurns?: number }) {
+  return {
+    maxTurns: role?.maxTurns ?? PLANNING_MAX_TURNS,
+    maxBudgetUsd: 2,
+    timeoutMs: AGENT_TIMEOUT_MS,
+  };
 }
 
 /** What a planning agent wrote. One that ran into its limit wrote nothing usable: the run goes on without. */
@@ -61,9 +74,7 @@ async function runPlan(state: PipelineState, ctx: StageContext): Promise<StageRe
     model: stageModel(state, "plan", ctx.opts.model, role?.model),
     effort: role?.effort ?? "high",
     allowedTools: [...(role?.allowedTools ?? ["Read", "Glob", "Grep"])],
-    maxTurns: role?.maxTurns ?? 6,
-    maxBudgetUsd: 2,
-    timeoutMs: AGENT_TIMEOUT_MS,
+    ...planningLimits(role),
   });
   const plan = planned(task, "plan", ctx);
   if (!plan.ok) return alsoSpent(plan, grounding.usage);
@@ -94,9 +105,7 @@ async function runDesign(state: PipelineState, ctx: StageContext): Promise<Stage
     model: stageModel(state, "design", ctx.opts.model, role?.model),
     effort: role?.effort ?? "high",
     allowedTools: [...(role?.allowedTools ?? ["Read", "Glob", "Grep"])],
-    maxTurns: role?.maxTurns ?? 6,
-    maxBudgetUsd: 2,
-    timeoutMs: AGENT_TIMEOUT_MS,
+    ...planningLimits(role),
   });
   const written = planned(task, "design", ctx);
   if (!written.ok) return written;
@@ -130,6 +139,7 @@ async function runSingleCandidate(
     await ctx.ports.handoff.cleanup(cloneRes.value);
     return built;
   }
+  await formatCandidate(ctx, cloneRes.value);
   let passed = true;
   if (verifyInsideClone && b.testCmd.trim()) {
     const t = await ctx.ports.commands.run(b.testCmd, cloneRes.value, CANDIDATE_TEST_TIMEOUT_MS);
@@ -145,6 +155,23 @@ async function runSingleCandidate(
     usage: addUsage(built.value, {}),
     output: built.value.output,
   });
+}
+
+/**
+ * Runs the repository's own formatter on the candidate before its patch is judged. Agents left
+ * unsorted imports twice in a row (#9205, #9222); CI's lint failed, the steward had to fix it, and a
+ * PR the steward fixed always waits for a person. A formatter that fails changes nothing here.
+ */
+async function formatCandidate(ctx: StageContext, dir: string): Promise<void> {
+  const cmd = (await ctx.ports.git.detectFormatCmd?.(dir)) ?? "";
+  if (!cmd) return;
+  // The clone has no packages of its own: without them `biome` was "command not found" (#9225).
+  await ctx.ports.handoff.linkDependencies?.(ctx.repoRoot, dir);
+  const r = await ctx.ports.commands.run(cmd, dir, FORMAT_TIMEOUT_MS);
+  if (r.ok && r.value.passed) return ctx.emit(`  Formatted the change with \`${cmd}\``);
+  ctx.emit(`  ⚠ \`${cmd}\` failed; the change goes on as it is`);
+  const why = r.ok ? r.value.tail : r.error.message;
+  for (const line of why.trim().split("\n").slice(-FORMAT_TAIL_LINES)) ctx.emit(`    ${line}`);
 }
 
 async function runTournamentCandidates(

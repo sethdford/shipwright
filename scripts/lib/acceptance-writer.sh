@@ -86,3 +86,20 @@ _acceptance_run_writer() {
     [[ "$rc" -eq 0 ]] || warn "Acceptance tests: the writer said: $(head -c 300 "$out" | tr '\n' ' ')"
     return "$rc"
 }
+
+# _acceptance_format — runs the repository's formatter (SW_ACCEPTANCE_FORMAT_CMD, found by the
+# pipeline in the trusted checkout) before the tests are committed and locked. Locked tests come
+# back byte for byte, so a formatter run on the build's clone later broke the lock (#9230), and
+# tests left unformatted failed the repository's lint in CI. The command is split into words and
+# run as an argv, never through a shell. A formatter that fails changes nothing here.
+_acceptance_format() {
+    local words=()
+    [[ -n "${SW_ACCEPTANCE_FORMAT_CMD:-}" ]] || return 0
+    read -r -a words <<< "$SW_ACCEPTANCE_FORMAT_CMD"
+    [[ ${#words[@]} -gt 0 ]] || return 0
+    if (cd "$PROJECT_ROOT" && "${words[@]}") >/dev/null 2>&1; then
+        info "Formatted the acceptance tests with ${SW_ACCEPTANCE_FORMAT_CMD}"
+    else
+        warn "${SW_ACCEPTANCE_FORMAT_CMD} failed; the acceptance tests are locked as written"
+    fi
+}

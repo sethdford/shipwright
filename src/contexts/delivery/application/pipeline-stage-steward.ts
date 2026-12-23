@@ -68,6 +68,8 @@ interface Loop {
   history: StewardHistory;
   spent: StageUsage;
   errors: number;
+  /** When the steward last pushed or re-ran a check: CI starts again then, so its wait does too. */
+  restartedAt?: number;
 }
 
 /** Acts on one inspect report: a finished Result ends the stage, null means poll again. */
@@ -89,12 +91,14 @@ async function act(
       ...loop.history,
       rerunChecks: [...loop.history.rerunChecks, ...d.rerunChecks],
     };
+    loop.restartedAt = ctx.ports.now();
   } else if (d.action === "fix" || d.action === "merge-base") {
     const runRound = d.action === "fix" ? runFixRound : mergeBaseRound;
     const fixed = await runRound(state, ctx, report, loop.history.rounds + 1);
     if (!fixed.ok) return fixed;
     loop.spent = addUsage(loop.spent, fixed.value);
     loop.history = afterFix(loop.history, report);
+    loop.restartedAt = ctx.ports.now();
   }
   return null;
 }
@@ -112,7 +116,10 @@ async function watchPr(
   const waitMs = setting("wait_timeout_s", 3600) * 1000;
   const maxRounds = setting("max_rounds", DEFAULT_LIMITS.maxRounds);
   const canMerge = ctx.ports.baseMerge !== undefined;
-  while (ctx.ports.now() - start < waitMs) {
+  // The wait counts from the last push or re-run, not from the start: a fix round and a fresh CI run took
+  // most of the hour, and a PR that went green 6 minutes later was given up on (#9215). The
+  // round limit still bounds the whole stage.
+  while (ctx.ports.now() - (loop.restartedAt ?? start) < waitMs) {
     const noChecksOk = !ctx.opts.ciMode && ctx.ports.now() - start >= NO_CHECKS_GRACE_MS;
     const report = await inspect(ports, pr, loop.history, noChecksOk, maxRounds, canMerge);
     if (!report.ok) {

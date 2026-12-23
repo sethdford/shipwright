@@ -15,6 +15,12 @@ export interface AcceptancePrepareRequest extends AcceptanceRequest {
   /** The argv that runs one test file (`{file}`), when the template configures one. */
   readonly command?: readonly string[];
   readonly model: string;
+  /**
+   * The repository's formatter, run on the tests before they are locked. Locked tests are restored
+   * byte for byte, so formatting them later fails the integrity check (#9230); left unformatted,
+   * they fail the repository's own lint in CI.
+   */
+  readonly formatCmd?: string;
 }
 
 export interface AcceptancePrepared {

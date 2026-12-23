@@ -76,7 +76,9 @@ export function reviewWip(
 }
 
 export function describeWip(v: WipVerdict): string {
-  const prs = `${v.awaitingReview.length} agent PRs awaiting review`;
+  const numbers = v.awaitingReview.map((n) => `#${n}`).join(", ");
+  const count = `${v.awaitingReview.length} agent PRs awaiting review`;
+  const prs = numbers ? `${count} (${numbers})` : count;
   return `${prs} + ${v.inFlight} runs in flight (limit ${v.limit})`;
 }
 
