@@ -20,7 +20,6 @@ describe("Dashboard Frontier Studio v13–v15 cards", () => {
           return new Response(
             JSON.stringify({
               version: "15.0.0",
-              enginesActive: 3,
               totalEngines: 3,
               telemetry: {
                 lean4CicBridgesVerified: 2,
@@ -30,8 +29,9 @@ describe("Dashboard Frontier Studio v13–v15 cards", () => {
                 machineReceiptsSigned: 1,
                 lastReceiptDigest: "a".repeat(64),
                 lastReceiptVerifiedOnDisk: true,
+                lastUpdatedAt: "2026-12-20T10:00:00Z",
               },
-              engines: [{ name: "Closed-Loop Lean 4 -> Rust CIC", command: "shipwright prove dual-kernel --lean4-bridge", status: "active", detail: "8 theorems" }],
+              engines: [{ name: "Closed-Loop Lean 4 -> Rust CIC", command: "shipwright prove dual-kernel --lean4-bridge", status: "available", detail: "8 theorems" }],
             }),
           );
         }
@@ -39,20 +39,18 @@ describe("Dashboard Frontier Studio v13–v15 cards", () => {
           return new Response(
             JSON.stringify({
               version: "15.0.0",
-              enginesActive: 6,
               totalEngines: 6,
               telemetry: { cicProofsChecked: 3, leanTheoremsProved: 25, leanKernelRuns: 1, bitvecProofsCertified: 5, lratCertsSynthesized: 1, elfBinariesVerified: 2, seccompBpfProved: 1, nativeTcbChecks: 1 },
-              engines: [{ name: "Lean 4 TCB", command: "shipwright prove lean", status: "active", detail: "25/25" }],
+              engines: [{ name: "Lean 4 TCB", command: "shipwright prove lean", status: "available", detail: "25/25" }],
             }),
           );
         }
         return new Response(
           JSON.stringify({
             version: "15.0.0",
-            enginesActive: 6,
             totalEngines: 6,
             telemetry: { honestyLocksVerified: 1, gateMutatorRuns: 1, statementProbesRun: 4, lratProofsVerified: 2, droTailCertsRun: 1 },
-            engines: [{ name: "Honesty Lock", command: "shipwright guard lock", status: "active", detail: "L1/L5/L6" }],
+            engines: [{ name: "Honesty Lock", command: "shipwright guard lock", status: "available", detail: "L1/L5/L6" }],
           }),
         );
       }),
@@ -60,10 +58,10 @@ describe("Dashboard Frontier Studio v13–v15 cards", () => {
 
     hydrateV13ToV15Cards(root);
     await new Promise((r) => setTimeout(r, 20));
-    expect(root.querySelector("#v15-verdict-badge")?.textContent).toBe("v15.0.0 · 3/3 Active");
+    expect(root.querySelector("#v15-verdict-badge")?.textContent).toBe("v15.0.0 · 3 commands · last used 2026-12-20");
     expect(root.querySelector("#v15-telemetry-bar")?.textContent).toContain("file on disk");
     expect(root.querySelector("#v15-engines-grid")?.textContent).toContain("Closed-Loop Lean 4");
-    expect(root.querySelector("#v14-verdict-badge")?.textContent).toBe("v15.0.0 · 6/6 Active");
-    expect(root.querySelector("#v13-verdict-badge")?.textContent).toBe("v15.0.0 · 6/6 Active");
+    expect(root.querySelector("#v14-verdict-badge")?.textContent).toBe("v15.0.0 · 6 commands · not used yet");
+    expect(root.querySelector("#v13-verdict-badge")?.textContent).toBe("v15.0.0 · 6 commands · not used yet");
   });
 });

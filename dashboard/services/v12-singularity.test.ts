@@ -12,8 +12,7 @@ describe("GET /api/frontier/v12 Proof & Causal Glass scorecard service", () => {
       expect(cold.schema).toBe(1);
       expect(cold.version).toBe("12.0.0");
       expect(cold.adr).toBe("ADR-0037");
-      expect(cold.zeroBashCommands).toBe("100/100");
-      expect(cold.enginesActive).toBe(8);
+      expect(cold.totalEngines).toBe(8);
       expect(cold.telemetry.virDocumentsCompiled).toBe(0);
 
       const swDir = join(home, ".shipwright");

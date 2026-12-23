@@ -28,7 +28,7 @@ describe("v14-machine-verified scorecard service (ADR-0039)", () => {
       const card = loadV14MachineScorecard(dir, "14.0.0");
       expect(card.version).toBe("14.0.0");
       expect(card.adr).toBe("ADR-0039");
-      expect(card.enginesActive).toBe(6);
+      expect(card.totalEngines).toBe(6);
       expect(card.totalEngines).toBe(6);
       expect(card.telemetry.leanTheoremsProved).toBe(20);
       expect(card.telemetry.bitvecProofsCertified).toBe(5);

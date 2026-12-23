@@ -11,7 +11,7 @@ describe("v17-frontier-mesh dashboard service", () => {
       const empty = loadV17FrontierScorecard(dir, "17.0.0");
       expect(empty.version).toBe("17.0.0");
       expect(empty.adr).toBe("ADR-0042");
-      expect(empty.enginesActive).toBe(6);
+      expect(empty.totalEngines).toBe(6);
       expect(empty.telemetry.protocolProofsPassed).toBe(0);
 
       mkdirSync(join(dir, ".shipwright"), { recursive: true });

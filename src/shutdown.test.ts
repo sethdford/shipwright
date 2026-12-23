@@ -157,8 +157,10 @@ test("killing `shipwright tournament` with SIGTERM leaves no child processes (#8
     );
 
     const deadline = Date.now() + 15_000;
-    while (!existsSync(pidFile) && Date.now() < deadline) await Bun.sleep(50);
-    const childPid = Number(readFileSync(pidFile, "utf8").trim());
+    // The shell creates the file before it writes the pid, so wait for the whole line.
+    const written = () => (existsSync(pidFile) ? readFileSync(pidFile, "utf8") : "");
+    while (!written().endsWith("\n") && Date.now() < deadline) await Bun.sleep(50);
+    const childPid = Number(written().trim());
     expect(Number.isInteger(childPid) && childPid > 0).toBe(true);
     expect(isAlive(childPid)).toBe(true);
 

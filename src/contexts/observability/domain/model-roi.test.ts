@@ -14,6 +14,7 @@ describe("model-roi domain", () => {
         type: "pipeline.completed",
         tsEpoch: now - 100,
         result: "success",
+        outcome: "merged",
         model: "sonnet",
         costUsd: 1.5,
       },
@@ -21,6 +22,7 @@ describe("model-roi domain", () => {
         type: "pipeline.completed",
         tsEpoch: now - 200,
         result: "success",
+        outcome: "merged",
         model: "sonnet",
         costUsd: 1.5,
       },
@@ -28,6 +30,7 @@ describe("model-roi domain", () => {
         type: "pipeline.completed",
         tsEpoch: now - 300,
         result: "success",
+        outcome: "merged",
         model: "sonnet",
         costUsd: 1.5,
       },
@@ -35,6 +38,7 @@ describe("model-roi domain", () => {
         type: "pipeline.completed",
         tsEpoch: now - 400,
         result: "success",
+        outcome: "merged",
         model: "sonnet",
         costUsd: 1.5,
       },
@@ -44,6 +48,7 @@ describe("model-roi domain", () => {
         type: "pipeline.completed",
         tsEpoch: now - 500,
         result: "success",
+        outcome: "merged",
         model: "opus",
         costUsd: 6.0,
         selfHealCycles: 1,
@@ -52,6 +57,7 @@ describe("model-roi domain", () => {
         type: "pipeline.completed",
         tsEpoch: now - 600,
         result: "success",
+        outcome: "merged",
         model: "opus",
         costUsd: 6.0,
         selfHealCycles: 2,
@@ -81,5 +87,27 @@ describe("model-roi domain", () => {
       true,
     );
     expect(renderModelRoiTable(report)).toContain("ROUTING & QUALITY RECOMMENDATIONS");
+  });
+
+  test("a run that ended well without merging a pull request is not counted as merged", () => {
+    const now = 1_766_000_000;
+    const run = { type: "pipeline.completed", tsEpoch: now - 100, model: "opus", costUsd: 2 };
+    const events = [
+      { ...run, result: "success", outcome: "merged" },
+      { ...run, result: "success", outcome: "pr_open" },
+      { ...run, result: "success" },
+      { ...run, result: "failure", outcome: "failed" },
+    ];
+    const [row] = computeModelRoi(events, 30, now, "2026-12-23T00:00:00Z").models;
+    expect([row?.runs, row?.merged, row?.failed]).toEqual([4, 1, 1]);
+    expect(row?.costPerMergedPrUsd).toBe(8);
+  });
+
+  test("money spent on a model without a finished run gets no grade", () => {
+    const now = 1_766_000_000;
+    const events = [{ type: "cost.record", tsEpoch: now - 100, model: "opus", costUsd: 2 }];
+    const report = computeModelRoi(events, 30, now, "2026-12-23T00:00:00Z");
+    expect(report.models[0]).toMatchObject({ runs: 0, totalCostUsd: 2, riskGrade: null });
+    expect(renderModelRoiTable(report)).toMatch(/opus +0 +— +— +n\/a +— +—/);
   });
 });

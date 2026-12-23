@@ -11,7 +11,7 @@ export interface V14MachineEngine {
   readonly name: string;
   readonly layer: "lean4-kernel" | "bit-vector" | "elf64-x86_64" | "linux-seccomp-bpf" | "native-tcb";
   readonly command: string;
-  readonly status: "active";
+  readonly status: "available";
   readonly detail: string;
 }
 
@@ -33,8 +33,6 @@ export interface V14MachineScorecard {
   readonly version: string;
   readonly adr: "ADR-0039";
   readonly generation: "lean4-and-machine-level-tcb";
-  readonly zeroBashCommands: "100/100";
-  readonly enginesActive: number;
   readonly totalEngines: number;
   readonly telemetry: V14LiveTelemetry;
   readonly engines: readonly V14MachineEngine[];
@@ -46,7 +44,7 @@ const V14_ENGINES: readonly V14MachineEngine[] = [
     name: "Zero-Crate Rust Full Dependent-Type (CIC) Kernel Verifier",
     layer: "lean4-kernel",
     command: "shipwright prove dual-kernel --cic-self-test",
-    status: "active",
+    status: "available",
     detail:
       "Independent Rust CIC type-checker (universe algebra, WHNF β/δ/ζ, η-conversion, Prop proof-irrelevance, incremental env; 15/15 CIC + 27/27 fidelity, 0 FP/FN).",
   },
@@ -55,7 +53,7 @@ const V14_ENGINES: readonly V14MachineEngine[] = [
     name: "Real Lean 4 Machine-Checked ShipwrightKernel TCB Proofs",
     layer: "lean4-kernel",
     command: "shipwright prove lean",
-    status: "active",
+    status: "available",
     detail:
       "25/25 zero-sorry Lean 4.37.1 (--trust=0) theorems proving FenceToken, IfcLattice non-interference, DRO Remark 6.6 ceiling soundness & LRAT soundness.",
   },
@@ -64,7 +62,7 @@ const V14_ENGINES: readonly V14MachineEngine[] = [
     name: "Bit-Exact QF_BV Machine-Word Prover & Bit-Blasted LRAT Synthesizer",
     layer: "bit-vector",
     command: "shipwright prove bitvec",
-    status: "active",
+    status: "available",
     detail:
       "Live Z3 QF_BV verification of u32/i32/u64 overflow, underflow, truncation, and shift-width UB paired with 28-step independently checked bit-blasted RUP LRAT proofs.",
   },
@@ -73,7 +71,7 @@ const V14_ENGINES: readonly V14MachineEngine[] = [
     name: "Zero-Crate Rust ELF64 & x86-64 Machine-Code Verifier",
     layer: "elf64-x86_64",
     command: "shipwright prove binary",
-    status: "active",
+    status: "available",
     detail:
       "Program-Header-authoritative ELF64 parser enforcing PIE, Full RELRO, NX stack, W^X, zero RPATH/forbidden imports, PT_LOAD PF_X trap opcode scan & SHA-256 Merkle root (7/7).",
   },
@@ -82,7 +80,7 @@ const V14_ENGINES: readonly V14MachineEngine[] = [
     name: "Linux Kernel seccomp-bpf Machine-Code Sandbox & Z3 QF_BV BPF Proof",
     layer: "linux-seccomp-bpf",
     command: "shipwright guard sandbox",
-    status: "active",
+    status: "available",
     detail:
       "Native Rust 46-insn seccomp-bpf + Landlock blocking x32 ABI, 7 socket domains, and 30 syscalls (EPERM/KILL), formally proved leak-free across 2^96 inputs by Z3 QF_BV.",
   },
@@ -91,7 +89,7 @@ const V14_ENGINES: readonly V14MachineEngine[] = [
     name: "Minimal Zero-Crate Native Rust TCB Kernel & Cross-Attestation",
     layer: "native-tcb",
     command: "shipwright prove tcb",
-    status: "active",
+    status: "available",
     detail:
       "Zero-JS-runtime native Rust TCB mirroring all 4 Lean 4 modules (12/12), pre-exec ELF64 audited, executed under seccomp-bpf and bit-exact cross-attested.",
   },
@@ -149,8 +147,6 @@ export function loadV14MachineScorecard(
     version: versionOverride ?? resolveVersion(),
     adr: "ADR-0039",
     generation: "lean4-and-machine-level-tcb",
-    zeroBashCommands: "100/100",
-    enginesActive: V14_ENGINES.length,
     totalEngines: V14_ENGINES.length,
     telemetry: loadV14Telemetry(home),
     engines: V14_ENGINES,

@@ -11,7 +11,7 @@ export interface V8FrontierEngine {
   readonly name: string;
   readonly paperRef: string;
   readonly command: string;
-  readonly status: "active";
+  readonly status: "available";
   readonly detail: string;
 }
 
@@ -20,7 +20,6 @@ export interface V8FrontierScorecard {
   readonly version: string;
   readonly adr: "ADR-0033";
   readonly generation: "beyond-late-2026-frontier";
-  readonly enginesActive: number;
   readonly totalEngines: number;
   readonly pqSignatureScheme: "Ed25519 + ML-DSA-65 seal (ADR-0044)";
   readonly engines: readonly V8FrontierEngine[];
@@ -45,7 +44,7 @@ const V8_ENGINES: readonly V8FrontierEngine[] = [
     name: "4-Bucket Executable Spec Faithfulness Gate",
     paperRef: "Verus-SpecGym (arXiv:2605.26457)",
     command: "shipwright spec faithfulness --file <spec.md> --json",
-    status: "active",
+    status: "available",
     detail: "Auto-synthesizes sound/unsound/complete/incomplete probes proving spec semantics match intent",
   },
   {
@@ -53,7 +52,7 @@ const V8_ENGINES: readonly V8FrontierEngine[] = [
     name: "5-Layer Proactive Boundary Assurance Stack (PASAC / BAS)",
     paperRef: "Agent Security Incidents 2026 (arXiv:2610.12463)",
     command: "shipwright boundary verify --egress-blocked true --zero-progress 0 --probes 0 --target <path> --json",
-    status: "active",
+    status: "available",
     detail: "Measured containment, signed scope contracts, mandatory safe-exit abstention & covert-channel detection",
   },
   {
@@ -61,7 +60,7 @@ const V8_ENGINES: readonly V8FrontierEngine[] = [
     name: "Selective Step-Level Action Verification (<5% High-Leverage)",
     paperRef: "SWE-Verifier (arXiv:2610.30284)",
     command: "delivery/domain/selective-verifier (two-stage rubric)",
-    status: "active",
+    status: "available",
     detail: "Micro-branches only consequential steps (~1.08x vs 4.19x Best-of-N) with safety/test vetoes",
   },
   {
@@ -69,7 +68,7 @@ const V8_ENGINES: readonly V8FrontierEngine[] = [
     name: "SGVR Sub-Goal Milestones & Active Ambiguity Entropy Gate",
     paperRef: "SGVR & Active Clarification (arXiv:2612.26814)",
     command: "shipwright spec clarity|milestones --file <doc.md> --json",
-    status: "active",
+    status: "available",
     detail: "Halts ambiguous issues with 1-3 high-info-gain questions & binds plan.md to drift-catching checks",
   },
   {
@@ -77,7 +76,7 @@ const V8_ENGINES: readonly V8FrontierEngine[] = [
     name: "Third-Generation Multi-PR Release Evolution Campaign Engine",
     paperRef: "SWE-EVO (arXiv:2512.18470) / SWE Refactor Bench (arXiv:2608.23564)",
     command: "shipwright campaign <plan|verify|rollback> --file <campaign.json>",
-    status: "active",
+    status: "available",
     detail: "Disjoint-path topological waves, inter-PR ABI contract verification & stacked rollback/rebase planner",
   },
   {
@@ -85,7 +84,7 @@ const V8_ENGINES: readonly V8FrontierEngine[] = [
     name: "Socratic Trace Rule Compiler + Sealed Receipts",
     paperRef: "Socratic-SWE (arXiv:2606.07412) + Dec 2026 Joint PQC Roadmap",
     command: "learning/socratic-trace-compiler + delivery/receipt-keyring",
-    status: "active",
+    status: "available",
     detail: "Mines CEGAR/PCC/review traces into micro-regressions & seals the proof receipt with this machine's key",
   },
 ];
@@ -97,7 +96,6 @@ export function loadV8FrontierScorecard(versionOverride?: string): V8FrontierSco
     version: versionOverride ?? resolveVersion(),
     adr: "ADR-0033",
     generation: "beyond-late-2026-frontier",
-    enginesActive: V8_ENGINES.length,
     totalEngines: V8_ENGINES.length,
     pqSignatureScheme: "Ed25519 + ML-DSA-65 seal (ADR-0044)",
     engines: V8_ENGINES,

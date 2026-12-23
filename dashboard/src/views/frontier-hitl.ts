@@ -39,7 +39,7 @@ export function renderHitlAndTraceCard(): string {
       id: "v6-telemetry-bar",
       fallback: "Reading live MGM archive, RefineAct guard audit &amp; SAGE self-play telemetry…",
     }),
-    renderScorecardSection("data-autonomy-v5", "v5.0 AI-Led Autonomy Command", "v5-maturity-badge", "Level 5 Factory", "v5-pillars-grid", "Loading v5 formal proofs, SRE triggers, spec-sync, immune &amp; merge-train…"),
+    renderScorecardSection("data-autonomy-v5", "v5.0 AI-Led Autonomy Command", "v5-maturity-badge", "Loading…", "v5-pillars-grid", "Loading v5 formal proofs, SRE triggers, spec-sync, immune &amp; merge-train…"),
     `<div class="frontier-card frontier-wide" data-hitl-panel="1">` +
       `<div class="frontier-card-head"><h3>Interactive HITL Governance &amp; Live Agent Trace</h3>` +
       `<span class="frontier-pill" data-tone="ok" id="hitl-stream-badge">SSE Live</span></div>` +
@@ -54,10 +54,19 @@ export function renderHitlAndTraceCard(): string {
   ].join("");
 }
 
+/** What a version's card can claim: how many commands it ships, and when one last left a record. */
+export function engineBadge(data: Record<string, unknown>, fallbackVersion: string): string {
+  const version = String(data.version ?? fallbackVersion);
+  const count = `v${version} · ${String(data.totalEngines ?? 0)} commands`;
+  if (typeof data.telemetry !== "object" || data.telemetry === null) return count;
+  const at = (data.telemetry as Record<string, unknown>).lastUpdatedAt;
+  return `${count} · ${typeof at === "string" ? `last used ${at.slice(0, 10)}` : "not used yet"}`;
+}
+
 function renderPillarTile(p: Record<string, unknown>): string {
   const label = escapeHtml(String(p.label ?? p.name ?? ""));
   const detail = escapeHtml(String(p.detail ?? ""));
-  const status = String(p.status ?? "active");
+  const status = String(p.status ?? "available");
   const isActive = status === "active";
   const color = isActive ? "var(--ok,#4ade80)" : "var(--text-muted,#94a3b8)";
   const icon = isActive ? "✓" : "○";
@@ -69,14 +78,16 @@ function renderPillarTile(p: Record<string, unknown>): string {
   );
 }
 
+/** A measured share, or the plain fact that there is none. */
+const percent = (value: unknown): string => (typeof value === "number" ? `${value}%` : "no data");
+
 function formatV7Telemetry(data: Record<string, unknown>): string {
   return [
-    `Z3 Theorems: ${String(data.z3Theorems ?? 6)}/6 (incl. PCC-001)`,
-    `PCC Kernel: <${String(data.pccKernelMaxLoc ?? 250)} LOC (${String(data.pccGates ?? 8)} gates)`,
-    `Verdicts: ${String(data.recordedPccVerdicts ?? 0)} (${String(data.autoMergeRatePct ?? 100)}% auto-merge)`,
-    `SatisFix: ${String(data.satisfixAvgCoveragePct ?? 100)}%`,
-    `Shadow Eq: ${String(data.shadowEquivalencePct ?? 100)}%`,
-    `Canary: ${String(data.canaryStagePct ?? 100)}%`,
+    `Verdicts: ${String(data.recordedPccVerdicts ?? 0)}`,
+    `Auto-merge: ${percent(data.autoMergeRatePct)}`,
+    `SatisFix: ${percent(data.satisfixAvgCoveragePct)}`,
+    `Shadow Eq: ${percent(data.shadowEquivalencePct)}`,
+    `Canary: ${percent(data.canaryStagePct)}`,
   ].join(" · ");
 }
 
@@ -90,7 +101,7 @@ function hydrateAutonomyV7(root: HTMLElement): void {
     .then((data: Record<string, unknown> | null) => {
       if (!data) return;
       if (badge) {
-        badge.textContent = `v${String(data.version ?? "7.0.0")} · ${String(data.zeroReviewReadinessPct ?? 100)}% Ready`;
+        badge.textContent = `v${String(data.version ?? "7.0.0")} · ${String(data.recordedPccVerdicts ?? 0)} verdict(s)`;
       }
       if (bar) bar.textContent = formatV7Telemetry(data);
       const pillars = Array.isArray(data.pillars) ? (data.pillars as Array<Record<string, unknown>>) : [];
@@ -143,7 +154,7 @@ function hydrateAutonomyV5(root: HTMLElement): void {
     .then((r) => (r.ok ? r.json() : null))
     .then((data: Record<string, unknown> | null) => {
       if (!data) return;
-      if (badge) badge.textContent = `Level ${String(data.maturityLevel ?? 5)} (${String(data.scorePct ?? 100)}%)`;
+      if (badge) badge.textContent = `${String(data.activePillars ?? 0)}/${String(data.installedPillars ?? 5)} Observed`;
       const pillars = Array.isArray(data.pillars) ? (data.pillars as Array<Record<string, unknown>>) : [];
       grid.innerHTML = pillars.map(renderPillarTile).join("");
     })
@@ -202,7 +213,7 @@ function hydrateVersionEngines(
     .then((data: Record<string, unknown> | null) => {
       if (!data) return;
       if (badge) {
-        badge.textContent = `v${String(data.version ?? opts.fallbackVer)} · ${String(data.enginesActive ?? 6)}/${String(data.totalEngines ?? 6)} Active`;
+        badge.textContent = engineBadge(data, opts.fallbackVer);
       }
       if (bar) bar.textContent = opts.formatBar(data);
       const engines = Array.isArray(data.engines) ? (data.engines as Array<Record<string, unknown>>) : [];
