@@ -5,11 +5,17 @@ import { parse } from "yaml";
  * wait, directly or through other jobs, for all of `RELEASE_TESTS`, and no `if:` or
  * `continue-on-error` may let a job run after one of them failed.
  */
-export const RELEASE_TESTS = ["test.yml", "ts-check.yml", "e2e-smoke.yml"] as const;
+export const RELEASE_TESTS = [
+  "test.yml",
+  "ts-check.yml",
+  "e2e-smoke.yml",
+  "release-bake.yml",
+] as const;
 
 interface Job {
   readonly uses?: string;
   readonly needs?: string | readonly string[];
+  readonly with?: unknown;
   readonly if?: unknown;
   readonly "continue-on-error"?: unknown;
 }
@@ -33,7 +39,11 @@ function waitsFor(jobs: Jobs, name: string, seen: Set<string> = new Set()): Set<
 
 function weakTestJob(name: string, job: Job): string[] {
   const weak = job.if !== undefined || job["continue-on-error"] !== undefined;
-  return weak ? [`${name}: a release test may have no if: and no continue-on-error:`] : [];
+  return [
+    ...(weak ? [`${name}: a release test may have no if: and no continue-on-error:`] : []),
+    // An input could shorten the bake.
+    ...(job.with !== undefined ? [`${name}: a release test runs as it is, without with:`] : []),
+  ];
 }
 
 function ungated(jobs: Jobs, name: string, testJobs: ReadonlyMap<string, string>): string[] {
