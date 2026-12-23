@@ -1467,7 +1467,7 @@ DESCRIPTION
 Autonomous sprint retrospective analysis, history, and improvement actions
 
 ```text
-shipwright retro <summary|actions|history|generate|help> [options]
+shipwright retro <summary|actions|history|runs|generate|help> [options]
 ```
 
 Also accepts: `--version`

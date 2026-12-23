@@ -77,7 +77,8 @@ export function renderRetroIssue(cause: RetroCause): { title: string; body: stri
   const short = cause.reason.length > 80 ? `${cause.reason.slice(0, 77)}...` : cause.reason;
   const runs = cause.runs.map((r) => {
     const issue = r.issue === undefined ? "" : ` on #${r.issue}`;
-    return `- run \`${r.runId}\`${issue}${r.prUrl ? ` (${r.prUrl})` : ""}`;
+    const pr = r.prUrl ? ` (${r.prUrl})` : "";
+    return `- run \`${r.runId}\`${issue}${pr}`;
   });
   const body = [
     retroMarker(cause.id),
