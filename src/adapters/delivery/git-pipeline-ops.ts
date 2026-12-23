@@ -27,6 +27,17 @@ function detectJsRunner(cwd: string): string {
   return "npm";
 }
 
+function detectPythonFormatter(cwd: string): string {
+  try {
+    const text = readFileSync(join(cwd, "pyproject.toml"), "utf8");
+    if (text.includes("[tool.ruff")) return "ruff format .";
+    if (text.includes("[tool.black")) return "black .";
+  } catch {
+    // no readable pyproject.toml
+  }
+  return "";
+}
+
 export class GitPipelineOps implements PipelineGitPort {
   private readonly env: Readonly<Record<string, string>>;
 
@@ -146,7 +157,7 @@ export class GitPipelineOps implements PipelineGitPort {
     }
     if (existsSync(join(cwd, "Cargo.toml"))) return "cargo fmt";
     if (existsSync(join(cwd, "go.mod"))) return "gofmt -w .";
-    return "";
+    return detectPythonFormatter(cwd);
   }
 
   async detectTestCmd(cwd: string): Promise<string> {
