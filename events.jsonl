@@ -7304,3 +7304,7 @@
 {"ts":"2026-12-23T11:07:07Z","ts_epoch":1798024027,"type":"acceptance.passed","issue":9236}
 {"ts":"2026-12-23T11:33:34Z","type":"regression.check","status":"pass","regressions":0,"improvements":2}
 {"ts":"2026-12-23T11:33:35Z","type":"regression.baseline","timestamp":"2026-12-23T11:33:35Z","test_count":0,"pass_rate":0,"script_count":1523,"total_lines":221900}
+{"ts":"2026-12-23T12:20:37Z","ts_epoch":1798028437,"type":"acceptance.locked","issue":9242,"attempt":1}
+{"ts":"2026-12-23T12:41:53Z","ts_epoch":1798029713,"type":"acceptance.passed","issue":9242}
+{"ts":"2026-12-23T13:00:14Z","ts_epoch":1798030814,"type":"acceptance.passed","issue":9242}
+{"ts":"2026-12-23T13:23:30Z","type":"pipeline.completed","ts_epoch":1798032210,"run_id":"pipeline-1798028329681","result":"success","outcome":"merged","duration_s":3881,"issue":9242,"pr_url":"https://github.com/sethdford/shipwright/pull/9243","topology":"planner-builder-evaluator","self_heal_cycles":1,"cost_usd":2.6733348,"gh_run_id":"51330058061"}
