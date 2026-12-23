@@ -4,7 +4,12 @@
 import { GLYPHS, setPill } from "../components/ui/pill";
 import * as api from "../core/api";
 import { escapeHtml, formatTime } from "../core/helpers";
-import type { BreakerSnapshot, FactoryEconomics, ProofReceipt } from "../types/api";
+import type {
+  BreakerSnapshot,
+  FactoryEconomics,
+  ProofReceipt,
+  UsageLimitSnapshot,
+} from "../types/api";
 
 /** Updates the global header breaker pill from real server circuit-breaker state. */
 export function updateBreakerPill(b?: BreakerSnapshot): void {
@@ -23,14 +28,34 @@ export function updateBreakerPill(b?: BreakerSnapshot): void {
     : `${b.failures}/${b.window} recent runs failed`;
 }
 
+/** "Usage limit: paused until … (n/max)" with the snippet as its title; null when not held. */
+export function describeUsageLimit(u?: UsageLimitSnapshot): { label: string; title: string } | null {
+  if (!u || u.state === "running") return null;
+  const count = `${u.hit_count}/${u.max_resumes ?? "?"}`;
+  const label =
+    u.state === "paused_usage_limit"
+      ? `Usage limit: paused until ${u.resume_at ? new Date(u.resume_at).toLocaleString() : "fallback"} (${count})`
+      : `Usage limit: stopped (${count}) — shipwright resume`;
+  return { label, title: u.snippet ?? "" };
+}
+
 /** Syncs the Triage daemon status pill and pause button from live FleetState. */
-export function syncDaemonBadgeFromFleet(data: { daemon?: { running?: boolean; paused?: boolean }; breaker?: BreakerSnapshot }): void {
+export function syncDaemonBadgeFromFleet(data: {
+  daemon?: { running?: boolean; paused?: boolean };
+  breaker?: BreakerSnapshot;
+  usageLimit?: UsageLimitSnapshot;
+}): void {
   const badge = document.getElementById("daemon-status-badge");
   if (!badge) return;
   const paused = Boolean(data.daemon?.paused || data.breaker?.paused);
   const running = Boolean(data.daemon?.running);
-  badge.dataset.state = paused ? "paused" : running ? "running" : "stopped";
-  if (paused) setPill(badge, "warn", GLYPHS.half, "Intake paused");
+  const limit = describeUsageLimit(data.usageLimit);
+  badge.dataset.state = data.usageLimit && limit ? data.usageLimit.state : paused ? "paused" : running ? "running" : "stopped";
+  badge.title = limit?.title ?? "";
+  if (limit) {
+    const stopped = data.usageLimit?.state === "stopped_usage_limit";
+    setPill(badge, stopped ? "danger" : "warn", stopped ? GLYPHS.fail : GLYPHS.half, limit.label);
+  } else if (paused) setPill(badge, "warn", GLYPHS.half, "Intake paused");
   else if (running) setPill(badge, "ok", GLYPHS.ok, "Daemon running");
   else setPill(badge, "neutral", GLYPHS.unknown, "Daemon stopped");
   const pauseBtn = document.getElementById("daemon-btn-pause");

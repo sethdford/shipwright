@@ -19,10 +19,12 @@ import {
   type TemplateWeight,
 } from "../domain/daemon-triage";
 import { fixLoopAllows } from "../domain/flow";
+import type { UsageLimitView } from "../domain/usage-limit-pause";
 import { dispatchKey, escalateFailure } from "./daemon-escalate";
 import { settleOrphan } from "./daemon-finish";
 import { type DispatchHold, noteHold } from "./daemon-hold";
 import { appendDaemonEvent, DAEMON_APPROVED_POOL, DAEMON_ISSUE_POOL } from "./daemon-journal";
+import { usageLimitAllowsDispatch } from "./daemon-usage-limit";
 import { goesOnElsewhere } from "./daemon-waiting";
 import { checkDispatchGates, type GatesReport } from "./gates";
 
@@ -49,6 +51,8 @@ export interface WorkerLoopState {
   consecutiveFailures: ConsecutiveFailureState;
   effectiveParallel: number;
   hold: DispatchHold | null;
+  /** The usage-limit pause, read from the journal on first use (#119). */
+  usageLimit: UsageLimitView | null;
 }
 
 export function createWorkerLoopState(maxParallel: number): WorkerLoopState {
@@ -58,6 +62,7 @@ export function createWorkerLoopState(maxParallel: number): WorkerLoopState {
     consecutiveFailures: { cls: null, count: 0 },
     effectiveParallel: maxParallel,
     hold: null,
+    usageLimit: null,
   };
 }
 
@@ -248,6 +253,8 @@ export async function claimAndDispatchOne(
   state: WorkerLoopState,
   opts: DispatchOptions,
 ): Promise<boolean> {
+  // Daemon-local, before the ADR-0007 gates: a usage limit stops every claim, whatever the gates say.
+  if (!(await usageLimitAllowsDispatch(ports, config, state, opts))) return false;
   const preGates = await checkDispatchGates(ports.safety, {
     github: !opts.noGithub,
     retry: 0,

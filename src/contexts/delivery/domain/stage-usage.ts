@@ -28,6 +28,10 @@ export function addUsage(a: StageUsage, b: StageUsage): Required<StageUsage> {
 export const agentFailed = (e: AgentFailure): Result<never, StageFailure> =>
   err({ kind: "failed", message: e.message, usage: e.usage, agentFailure: e.kind });
 
+/** Refused for the account or a usage limit: another attempt now would be refused too. */
+export const refusedAgain = (kind: AgentFailureKind | undefined): boolean =>
+  kind === "auth" || kind === "usage_limit";
+
 /** Out of turns or budget: the agent gave no answer, but what it did until then is there. */
 export const stoppedAtLimit = (kind: AgentFailureKind): boolean =>
   kind === "max_turns" || kind === "budget";

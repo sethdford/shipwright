@@ -5,6 +5,7 @@ import { GhGithubWriter } from "../github/gh-github-writer";
 import { resolvePaths } from "../paths";
 import { BunProcessRunner } from "../process/bun-process-runner";
 import { RunHistoryReader } from "../state/run-history-reader";
+import { FetchDaemonNotifier } from "./fetch-daemon-notifier";
 import { FsDaemonConfigStore } from "./fs-daemon-config";
 import { FsDaemonObservabilityReader } from "./fs-daemon-obs";
 import { GhDaemonIssueSource } from "./gh-daemon-issues";
@@ -43,6 +44,7 @@ export function buildDaemonPorts(
       scriptDir,
       RunHistoryReader.fromEnv(env),
     ),
+    notifier: new FetchDaemonNotifier(),
     now: () => Date.now(),
     testMode: env.SHIPWRIGHT_TEST_MODE === "1",
   };

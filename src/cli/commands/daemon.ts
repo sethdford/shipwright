@@ -39,7 +39,7 @@ async function runControlSubcommand(
   }
   if (opts.subcommand === "status") {
     return printResult(await runDaemonStatus(ports, opts.configPath), io, (v) =>
-      io.out(renderDaemonStatus(v)),
+      io.out(opts.json ? JSON.stringify(v, null, 2) : renderDaemonStatus(v)),
     );
   }
   if (opts.subcommand === "stop") {

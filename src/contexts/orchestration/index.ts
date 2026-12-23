@@ -243,6 +243,7 @@ export {
 export * from "./domain/runtime-attestation";
 export * from "./domain/sre-incident";
 export * from "./domain/topology-selector";
+export { detectUsageLimit, type UsageLimitHit } from "./domain/usage-limit";
 export type { FixIO, FixPort, RepoPipelineOutcome } from "./fix-ports";
 export type {
   FleetDaemonSnapshot,

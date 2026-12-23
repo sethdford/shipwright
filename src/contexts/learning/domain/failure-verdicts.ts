@@ -15,4 +15,12 @@ const ACCOUNT_REFUSED = {
   scope: "any",
 } as const;
 
-export const PIPELINE_VERDICT_RULES = [ACCOUNT_REFUSED, NOTHING_TO_DO] as const;
+// The line the pipeline prints when a Claude session/usage limit stopped a stage (#119): the
+// daemon pauses until the window resets, then a retry can help.
+const USAGE_LIMIT = {
+  pattern: /^ {0,2}⏸ Claude usage limit: /m,
+  cls: "transient",
+  scope: "any",
+} as const;
+
+export const PIPELINE_VERDICT_RULES = [USAGE_LIMIT, ACCOUNT_REFUSED, NOTHING_TO_DO] as const;

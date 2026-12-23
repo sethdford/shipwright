@@ -146,6 +146,11 @@ export interface DaemonObservabilityReader {
   readRecurringFailures(): Promise<readonly RecurringFailureEntry[]>;
 }
 
+/** Sends a daemon notice to the configured webhook (`notifications.slack_webhook`). */
+export interface DaemonNotifier {
+  notify(webhookUrl: string, text: string): Promise<void>;
+}
+
 export interface DaemonPorts {
   readonly durability: Durability;
   readonly safety: SafetyPorts;
@@ -155,6 +160,7 @@ export interface DaemonPorts {
   readonly issues: DaemonIssueSource;
   readonly workers: DaemonWorkerPort;
   readonly obs: DaemonObservabilityReader;
+  readonly notifier?: DaemonNotifier;
   readonly now: () => number;
   readonly testMode: boolean;
 }

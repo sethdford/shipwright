@@ -116,6 +116,7 @@ flowchart LR
   adapters_agent --> delivery
   adapters_agent --> intelligence
   adapters_agent --> kernel
+  adapters_agent --> orchestration
   adapters_bench --> adapters
   adapters_bench --> adapters_github
   adapters_bench --> adapters_process

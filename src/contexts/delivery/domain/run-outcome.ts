@@ -19,7 +19,7 @@ export type RunOutcome =
   /** The run stopped before it opened a PR. */
   | "failed";
 
-const INFRA_FAILURES = new Set(["auth", "transient", "timeout"]);
+const INFRA_FAILURES = new Set(["auth", "usage_limit", "transient", "timeout"]);
 
 export function classifyRunOutcome(final: PipelineState): RunOutcome {
   if (final.mergeConfirmed) return "merged";

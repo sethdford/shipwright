@@ -1,4 +1,5 @@
 import { idempotencyKey } from "../../../shared/kernel/durability";
+import { usageLimitLine } from "../../../shared/kernel/usage-limit-line";
 import {
   alreadyDoneEvidence,
   type LoopRunState,
@@ -61,17 +62,18 @@ export async function commitCompletedWork(
 }
 
 /**
- * Ends the loop when the model refused the account (sign-in, credit, usage limit): the next iteration
- * would be refused too, after another full test run. Null when the agent had its turn.
+ * Ends the loop when the model refused the account (sign-in, credit) or a usage limit stopped it: the
+ * next iteration would be refused too, after another full test run. Null when the agent had its turn.
  */
 export function endOnAccountRefusal(
   state: LoopRunState,
   iter: IterationResult,
   ctx: LoopFrontierState,
 ): LoopRunState | null {
-  if (iter.agentFailure !== "auth") return null;
+  if (iter.agentFailure !== "auth" && iter.agentFailure !== "usage_limit") return null;
   ctx.emit(agentLine(iter));
-  ctx.emit(LOOP_ACCOUNT_REFUSED);
+  if (iter.agentFailure === "usage_limit") ctx.emit(usageLimitLine(iter.outputText));
+  else ctx.emit(LOOP_ACCOUNT_REFUSED);
   return {
     ...state,
     iteration: state.iteration + 1,

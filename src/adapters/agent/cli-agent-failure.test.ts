@@ -24,7 +24,7 @@ describe("a claude call that the model API refused", () => {
   test.each([
     ["Invalid API key · Fix external API key", "auth"],
     ["Credit balance is too low", "auth"],
-    ["You've hit your weekly limit · resets Dec 25, 12am (UTC)", "auth"],
+    ["You've hit your weekly limit · resets Dec 25, 12am (UTC)", "usage_limit"],
     ["Failed to authenticate. API Error: 403 OAuth token does not meet scope", "auth"],
     ["API Error: Request rejected (429) · rate limit", "transient"],
     ["There's an issue with the selected model", "execution"],

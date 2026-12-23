@@ -22,6 +22,15 @@ describe("classifyFailure", () => {
     expect(classifyFailure({ text: "The model refused this account" })).toBe("unknown");
   });
 
+  test("a pipeline that a usage limit stopped is transient, not auth (#119)", () => {
+    const text = [
+      "  ✗ Stage plan failed: 5-hour limit reached – resets 3pm (UTC)",
+      "  ⏸ Claude usage limit: 5-hour limit reached – resets 3pm (UTC)",
+    ].join("\n");
+    expect(classifyFailure({ text })).toBe("transient");
+    expect(classifyFailure({ kind: "usage_limit" })).toBe("transient");
+  });
+
   test("auth outranks transient when a log has both", () => {
     expect(classifyFailure({ text: "429 rate limit\nAPI Error: 401 unauthorized" })).toBe("auth");
   });

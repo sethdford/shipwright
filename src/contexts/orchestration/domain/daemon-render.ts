@@ -1,6 +1,7 @@
 import { endMark } from "../../../shared/kernel/run-summary";
 import { type DaemonMetricsReport, formatDuration } from "./daemon-metrics";
 import type { PatrolSummary } from "./daemon-patrol";
+import { describeUsageLimit, type UsageLimitView } from "./usage-limit-pause";
 
 export interface DaemonActiveJobView {
   readonly issue: number;
@@ -15,6 +16,10 @@ export interface DaemonCompletedJobView {
   readonly duration: string;
 }
 
+export interface UsageLimitStatus extends UsageLimitView {
+  readonly maxResumes: number;
+}
+
 export interface DaemonStatusView {
   readonly running: boolean;
   readonly pid: number | null;
@@ -25,6 +30,8 @@ export interface DaemonStatusView {
   readonly lastPoll: string;
   /** Why a running daemon takes no new issues; null when it does. */
   readonly hold: string | null;
+  /** The usage-limit pause (#119); durable, so it shows whether or not the daemon runs. */
+  readonly usageLimit: UsageLimitStatus;
   readonly activeJobs: readonly DaemonActiveJobView[];
   readonly queued: readonly number[];
   readonly completed: readonly DaemonCompletedJobView[];
@@ -75,6 +82,12 @@ function daemonMark(s: DaemonStatusView): string {
 const listOrNone = (rows: readonly string[]): readonly string[] =>
   (rows.length === 0 ? ["None"] : rows).map((row) => `    ${row}`);
 
+function usageLimitLines(u: UsageLimitStatus): readonly string[] {
+  const said = describeUsageLimit(u, u.maxResumes);
+  if (said) return [`  ⏸ ${said}`];
+  return u.hitCount > 0 ? [`  Usage-limit pauses: ${u.hitCount}/${u.maxResumes}`] : [];
+}
+
 export function renderDaemonStatus(s: DaemonStatusView): string {
   const head = ["━━━ Daemon Status ━━━", "", daemonMark(s)];
   if (!s.hasState) return [...head, "", "  No state found. Start the daemon first."].join("\n");
@@ -88,6 +101,7 @@ export function renderDaemonStatus(s: DaemonStatusView): string {
     `  Started:   ${s.startedAt}`,
     `  Last poll: ${s.lastPoll}`,
     ...(s.hold ? [`  ⚠ ${s.hold}`] : []),
+    ...usageLimitLines(s.usageLimit),
     "",
     `  Active Jobs (${s.activeJobs.length}/${s.maxParallel})`,
     ...listOrNone(jobs),

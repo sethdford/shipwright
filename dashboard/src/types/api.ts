@@ -86,7 +86,18 @@ export interface FleetState {
   timestamp: string; daemon: DaemonInfo; pipelines: PipelineInfo[]; queue: QueueItem[];
   events: EventItem[]; scale: ScaleInfo; metrics: MetricsSummary; agents: AgentInfo[];
   machines: MachineInfo[]; cost: CostInfo; dora: DoraGrades;
-  breaker?: BreakerSnapshot; economics?: FactoryEconomics; team?: TeamData;
+  breaker?: BreakerSnapshot; usageLimit?: UsageLimitSnapshot; economics?: FactoryEconomics;
+  team?: TeamData;
+}
+
+/** The daemon's Claude usage-limit pause (#119). */
+export interface UsageLimitSnapshot {
+  state: "running" | "paused_usage_limit" | "stopped_usage_limit";
+  since: string | null;
+  resume_at: string | null;
+  hit_count: number;
+  max_resumes: number | null;
+  snippet: string | null;
 }
 
 export interface CostBreakdown {

@@ -2,6 +2,7 @@
 import type { BreakerSnapshot } from "../services/durability-reader.js";
 import type { AgentInfo } from "../services/fleet-readers.js";
 import type { FactoryEconomics } from "../services/metrics-transforms.js";
+import type { UsageLimitSnapshot } from "../services/usage-limit-snapshot.js";
 
 export interface DaemonEvent {
   ts: string;
@@ -134,6 +135,7 @@ export interface FleetState {
   cost: CostInfo;
   dora: DoraGrades;
   breaker?: BreakerSnapshot;
+  usageLimit?: UsageLimitSnapshot;
   economics?: FactoryEconomics;
   team?: TeamState;
 }

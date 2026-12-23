@@ -108,6 +108,8 @@ export type AgentFailureKind =
   | "aborted"
   | "transient"
   | "auth"
+  /** A Claude session/usage window limit ("5-hour limit reached – resets …"): wait, then retry. */
+  | "usage_limit"
   | "execution";
 
 /** What one agent call consumed; callers write it to the run ledger (spec §5). */

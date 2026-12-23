@@ -7,6 +7,7 @@ import {
   addUsage,
   agentFailed,
   alsoSpent,
+  refusedAgain,
   type StageFailure,
   type StageUsage,
   stoppedAtLimit,
@@ -193,7 +194,7 @@ async function runTournamentCandidates(
     if (!cand.ok) {
       lastErr = cand.error;
       usage = addUsage(usage, cand.error.usage ?? {});
-      if (cand.error.agentFailure === "auth") break; // the next candidate would be refused too
+      if (refusedAgain(cand.error.agentFailure)) break; // the next candidate would be refused too
       continue;
     }
     clones.push(cand.value.dir);

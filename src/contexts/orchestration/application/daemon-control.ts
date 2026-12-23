@@ -14,6 +14,7 @@ import type {
   DaemonCompletedJobView,
   DaemonStatusView,
 } from "../domain/daemon-render";
+import { foldUsageLimit, type UsageLimitView } from "../domain/usage-limit-pause";
 import { describeHold, FREED_EVENT, HELD_EVENT } from "./daemon-hold";
 import { DAEMON_CONTROL_STREAM, DAEMON_EVENTS_STREAM } from "./daemon-journal";
 
@@ -53,6 +54,7 @@ interface JournalSnapshot {
   readonly queued: readonly number[];
   readonly completed: DaemonCompletedJobView[];
   readonly hold: string | null;
+  readonly usageLimit: UsageLimitView;
 }
 
 const HOLD_EVENTS = [HELD_EVENT, FREED_EVENT, "daemon.started"];
@@ -92,6 +94,7 @@ async function readJournalStatus(ports: DaemonPorts): Promise<JournalSnapshot> {
     queued: [...new Set(ports.obs.queuedIssues())],
     completed,
     hold: holdOf(rows),
+    usageLimit: foldUsageLimit(rows),
   };
 }
 
@@ -126,6 +129,7 @@ export async function runDaemonStatus(
     startedAt: journal.hasState ? journal.startedAt : (legacy?.startedAt ?? "unknown"),
     lastPoll: journal.hasState ? journal.lastPoll : (legacy?.lastPoll ?? "never"),
     hold: running ? journal.hold : null,
+    usageLimit: { ...journal.usageLimit, maxResumes: loaded.value.config.usageLimitMaxResumes },
     activeJobs,
     queued: journal.hasState ? journal.queued : (legacy?.queued ?? []),
     completed: journal.hasState ? journal.completed : (legacy?.completed ?? []),
