@@ -2,11 +2,10 @@ name: Release bake
 
 # 24 machine hours for every version tag: the night bake on five machines with different seeds, each
 # fed new issues until its time is up. A scripted model and a stand-in for GitHub: no secret, no cost.
-# It runs beside the release and does not hold it back. Started by hand it can also let the real model
-# build five issues, which costs money (the scenario sets a daily cap of $25).
+# release.yml calls it and publishes nothing before it is green, about five hours later. Started by hand
+# it can also let the real model build five issues, which costs money (the scenario sets a daily cap of $25).
 on:
-  push:
-    tags: ["v*"]
+  workflow_call:
   workflow_dispatch:
     inputs:
       minutes:
@@ -21,7 +20,8 @@ on:
         default: false
 
 concurrency:
-  group: release-bake
+  # A bake of its own for each ref: one started by hand never stops the bake of a release.
+  group: release-bake-${{ github.ref }}
   cancel-in-progress: true
 
 permissions:
