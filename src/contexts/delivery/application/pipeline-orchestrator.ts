@@ -10,6 +10,7 @@ import type {
   PipelineTemplate,
   StageId,
 } from "../domain/pipeline-types";
+import { describeRunOutcome } from "../domain/run-outcome";
 import { addUsage, type StageFailure } from "../domain/stage-usage";
 import type { PipelinePorts } from "../pipeline-ports";
 import { withMeteredAgent } from "./metered-agent";
@@ -229,6 +230,7 @@ async function finalizeRun(final: PipelineState, env: OrchestratorEnv): Promise<
     );
     env.emit("✓ Pipeline complete");
   }
+  env.emit(describeRunOutcome(final));
   await env.ports.durability.queue.complete(env.fence, succeeded ? "succeeded" : "failed");
   return { exitCode: succeeded ? 0 : 1, runId: final.runId, status: final.status };
 }

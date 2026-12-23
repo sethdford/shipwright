@@ -35,6 +35,8 @@ interface World {
   sealed: boolean;
   commentFails: boolean;
   journalFails: boolean;
+  /** GitHub accepts the merge call but the PR stays open. */
+  mergeIgnored?: boolean;
 }
 
 const GOOD: World = {
@@ -163,6 +165,7 @@ function world(over: Partial<World> = {}) {
     githubWriter: {
       mergePullRequestSquash: async (_f: unknown, _k: unknown, pr: number, head?: string) => {
         seen.merged.push([pr, head]);
+        if (!w.mergeIgnored) w.prState = "merged";
         return ok("done");
       },
       commentOnIssue: async (_f: unknown, _k: unknown, _n: number, body: string) => {
@@ -213,6 +216,16 @@ describe("pipeline merge stage follows the proved merge rule", () => {
     expect(seen.runs).toBeGreaterThan(1);
     expect(seen.cleaned).toBe(1);
     expect(store.get("/clone/src/a.ts")).toBe(SOURCE);
+    expect(r.ok && r.value.updates?.mergeConfirmed).toBe(true);
+  });
+
+  test("a merge counts only when GitHub then shows the PR merged", async () => {
+    const { ctx, seen } = world({ mergeIgnored: true });
+    const r = await runMergeStage(state(), ctx);
+    expect(seen.merged).toHaveLength(1);
+    expect(!r.ok && r.error.message).toBe(
+      "merge: GitHub does not show PR #42 merged after the merge call",
+    );
   });
 
   test("a template with auto_merge off leaves every merge to a person", async () => {
