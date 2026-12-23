@@ -6,6 +6,9 @@
  *   bun run foreign check [case…]      the hidden tests fail before the fix and pass after it
  *   bun run foreign rehearse [case…]   the pipeline with a scripted engineer that knows the fix
  *   bun run foreign [case…]            the real model; it costs money
+ *
+ * Without a case it takes all of `cases.ts`. The old issues of Shipwright itself (`old-issues.ts`)
+ * run only when they are named, such as `issue-9236`.
  */
 import { appendFileSync } from "node:fs";
 import { join } from "node:path";
@@ -13,6 +16,7 @@ import { livePipelines, readJournal, stageCosts } from "../evidence";
 import { checkoutResult } from "../hidden-tests";
 import { createWorld, hasModelSignIn, type World } from "../world";
 import { CASES, type ForeignCase } from "./cases";
+import { OLD_ISSUES } from "./old-issues";
 import { filesAt, hiddenTestsFail, setUp, unfair } from "./project";
 import { rehearse } from "./rehearsal";
 import { outcomeOf, type Try, tryLine } from "./result";
@@ -76,7 +80,7 @@ export async function attempt(c: ForeignCase, live: boolean, keep: boolean): Pro
     return {
       ...result,
       repo: c.repo,
-      issue_url: `https://github.com/${c.repo}/commit/${c.fix}`,
+      issue_url: c.url ?? `https://github.com/${c.repo}/commit/${c.fix}`,
       started_at: started.toISOString(),
       minutes: Math.round((Date.now() - started.getTime()) / 6000) / 10,
     };
@@ -86,12 +90,13 @@ export async function attempt(c: ForeignCase, live: boolean, keep: boolean): Pro
 }
 
 function chosen(names: readonly string[]): readonly ForeignCase[] {
-  const unknown = names.find((n) => !CASES.some((c) => c.name === n));
+  const known = [...CASES, ...OLD_ISSUES];
+  const unknown = names.find((n) => !known.some((c) => c.name === n));
   if (unknown) {
-    console.error(`Unknown case ${unknown}. Known: ${CASES.map((c) => c.name).join(", ")}`);
+    console.error(`Unknown case ${unknown}. Known: ${known.map((c) => c.name).join(", ")}`);
     process.exit(2);
   }
-  return names.length === 0 ? CASES : CASES.filter((c) => names.includes(c.name));
+  return names.length === 0 ? CASES : known.filter((c) => names.includes(c.name));
 }
 
 function check(cases: readonly ForeignCase[]): number {
