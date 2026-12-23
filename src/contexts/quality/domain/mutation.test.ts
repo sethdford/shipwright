@@ -121,4 +121,29 @@ describe("mutation domain", () => {
     expect(rendered).toContain("SURVIVING MUTANTS");
     expect(rendered).toContain("src/pricing.ts:6");
   });
+
+  test("a plain check and a returned text get mutants too, but never inside a string", () => {
+    const src = [
+      "export function fmt(dir: string): string {",
+      '  if (existsSync(join(dir, "Cargo.toml"))) return "cargo fmt";',
+      "  } else if (ready) {",
+      "  while (more()) step();",
+      '  return "gofmt -w .";',
+      '  return "";',
+      '  const note = "if (x) return \\"y\\"";',
+      "}",
+    ].join("\n");
+    const mutants = generateMutantsForFile("src/fmt.ts", src, new Set([2, 3, 4, 5, 6, 7]), 10);
+    expect(mutants.map((m) => [m.line, m.operator, m.mutatedLine.trim()])).toEqual([
+      [2, "condition", 'if (!existsSync(join(dir, "Cargo.toml"))) return "cargo fmt";'],
+      [3, "condition", "} else if (!ready) {"],
+      [4, "condition", "while (!more()) step();"],
+      [5, "string", 'return "";'],
+    ]);
+  });
+
+  test("an operator in the code still wins over negating the condition", () => {
+    const mutants = generateMutantsForFile("src/a.ts", "  if (a === b) return x;", null, 5);
+    expect(mutants[0]?.operator).toBe("equality");
+  });
 });

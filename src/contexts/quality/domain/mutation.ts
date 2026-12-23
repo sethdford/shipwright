@@ -1,7 +1,8 @@
 /** Pure diff-scoped mutation testing domain for `shipwright mutate` (F1: no I/O). */
 import { readFlags } from "../../../shared/kernel/flags";
 
-export type MutationOperator = "equality" | "relational" | "logical" | "boolean" | "arithmetic";
+export type MutationOperator =
+  "equality" | "relational" | "logical" | "boolean" | "arithmetic" | "condition" | "string";
 
 export interface MutantSpec {
   readonly id: string;
@@ -111,6 +112,8 @@ interface MutationRule {
   readonly pattern: RegExp;
   readonly replace: string;
   readonly label: string;
+  /** Matched against the whole line, not the code with its strings blanked. Anchored to the start. */
+  readonly raw?: true;
 }
 
 const MUTATION_RULES: readonly MutationRule[] = [
@@ -126,6 +129,22 @@ const MUTATION_RULES: readonly MutationRule[] = [
   { operator: "boolean", pattern: /\bfalse\b/, replace: "true", label: "flip false to true" },
   { operator: "arithmetic", pattern: / \+ /, replace: " - ", label: "flip + to -" },
   { operator: "arithmetic", pattern: / - /, replace: " + ", label: "flip - to +" },
+  // A change of plain checks and returned texts had nothing above to mutate, so it had no score and
+  // always waited for a person (#9230). Both rules are anchored at the line start: never in a string.
+  {
+    operator: "condition",
+    pattern: /^(\s*(?:\}\s*else\s+)?(?:if|while)\s*\()/,
+    replace: "$1!",
+    label: "negate the condition",
+    raw: true,
+  },
+  {
+    operator: "string",
+    pattern: /^(\s*return\s+)(["'`])(?:\\.|(?!\2).)+\2/,
+    replace: '$1""',
+    label: "return an empty text",
+    raw: true,
+  },
 ];
 
 const SKIP_LINE_RE =
@@ -144,7 +163,7 @@ function mutateLine(line: string): Omit<MutantSpec, "id" | "file" | "line"> | nu
   // Comments and quoted strings do not count: only an operator in the code makes a mutant.
   const [codeOnly = ""] = line.replace(/(["'`])(?:\\.|(?!\1).)*\1/g, '""').split("//", 1);
   for (const rule of MUTATION_RULES) {
-    const mutatedLine = rule.pattern.test(codeOnly)
+    const mutatedLine = rule.pattern.test(rule.raw ? line : codeOnly)
       ? line.replace(rule.pattern, rule.replace)
       : line;
     if (mutatedLine === line) continue;
