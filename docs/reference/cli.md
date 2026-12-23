@@ -869,7 +869,7 @@ OPTIONS
   --version, -v   Show version
 
 EXAMPLES
-  shipwright hello                 Print "hello world"
+  shipwright hello                 Print "hello world (shipwright <version>)"
   shipwright hello --help          Show this help text
 ```
 
