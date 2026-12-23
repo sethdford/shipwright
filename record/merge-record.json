@@ -2,14 +2,14 @@
   "schema": 1,
   "repo": "sethdford/shipwright",
   "since": "2026-11-26",
-  "generatedAt": "2026-12-23T22:47:31.600Z",
-  "running": 0,
+  "generatedAt": "2026-12-23T22:52:59.941Z",
+  "running": 1,
   "all": {
     "tried": 20,
     "mergedAlone": 2,
     "mergedAfterRestart": 0,
-    "mergedByPerson": 6,
-    "prOpen": 1,
+    "mergedByPerson": 7,
+    "prOpen": 0,
     "declined": 0,
     "stopped": 11,
     "ratePercent": 10,
@@ -22,8 +22,8 @@
     "tried": 20,
     "mergedAlone": 2,
     "mergedAfterRestart": 0,
-    "mergedByPerson": 6,
-    "prOpen": 1,
+    "mergedByPerson": 7,
+    "prOpen": 0,
     "declined": 0,
     "stopped": 11,
     "ratePercent": 10,
@@ -36,8 +36,8 @@
     "tried": 12,
     "mergedAlone": 1,
     "mergedAfterRestart": 0,
-    "mergedByPerson": 5,
-    "prOpen": 1,
+    "mergedByPerson": 6,
+    "prOpen": 0,
     "declined": 0,
     "stopped": 5,
     "ratePercent": 8,
@@ -47,18 +47,15 @@
     ]
   },
   "harder": {
-    "tried": 1,
+    "tried": 0,
     "mergedAlone": 0,
     "mergedAfterRestart": 0,
     "mergedByPerson": 0,
-    "prOpen": 1,
+    "prOpen": 0,
     "declined": 0,
     "stopped": 0,
-    "ratePercent": 0,
-    "intervalPercent": [
-      0,
-      79
-    ]
+    "ratePercent": null,
+    "intervalPercent": null
   },
   "reasons": [
     {
@@ -125,7 +122,7 @@
       "issue": 357,
       "title": "Add version display to sw-hello command",
       "group": "main",
-      "outcome": "pr_open",
+      "outcome": "merged_by_person",
       "why": "The run stopped at the steward stage (getting the pull request's checks green)",
       "pr": 9255,
       "firstRunAt": "2026-12-23T20:37:04Z",
@@ -140,17 +137,18 @@
       "issue": 119,
       "title": "Daemon: Pause queue on Claude session/usage limit + auto-resume with fresh priority triage (configurable max resumes)",
       "group": "harder",
-      "outcome": "pr_open",
-      "why": "The run stopped at the steward stage (getting the pull request's checks green)",
-      "pr": 9263,
+      "outcome": "running",
+      "why": "",
+      "pr": null,
       "firstRunAt": "2026-12-23T16:03:02Z",
       "runIds": [
         51376423408,
         51435274946,
-        51447307191
+        51447307191,
+        51456820861
       ],
       "handRestarts": 2,
-      "runMinutes": 157,
+      "runMinutes": 158,
       "costUsd": null
     },
     {
