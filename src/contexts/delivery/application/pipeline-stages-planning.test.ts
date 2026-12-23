@@ -1,7 +1,7 @@
 import { describe, expect, test } from "bun:test";
 import { makePipelinePorts, TEMPLATE } from "../../../testing/fake-pipeline-ports";
-import * as stages from "./pipeline-stages";
 import * as planner from "../domain/team-planner";
+import * as stages from "./pipeline-stages";
 
 interface Seen {
   prompt: string;
