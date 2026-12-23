@@ -28,7 +28,8 @@ export interface HoldText {
 
 export function describeHold({ gate, detail }: HoldText): string {
   const help = WHAT_HELPS[gate];
-  return `Not taking new issues (${gate}): ${detail}${help ? `. ${help}` : ""}`;
+  const why = `Not taking new issues (${gate}): ${detail}`;
+  return help ? `${why}. ${help}` : why;
 }
 
 /** Says once that a closed gate stops new work, and once that it opened again. */
