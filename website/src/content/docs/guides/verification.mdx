@@ -69,7 +69,12 @@ where the build agent cannot reach them.
 </Steps>
 
 The build prompt lists the locked tests and their criteria, and says that edits are reverted and
-fail the build. When the gate fails, its output goes to `test-results.log`, so the self-healing
+fail the build. An engineer who finds that no correct change can pass a locked test may **object**
+with a reason, and never edits it. An independent reader checks the claim. When it agrees, the test
+writer writes the tests again, once, and they go through steps 1 to 4 (event `acceptance.replaced`).
+Shipwright never merges such a change by itself: a person does.
+
+When the gate fails, its output goes to `test-results.log`, so the self-healing
 retry hands it to the builder.
 
 | Setting | Values |

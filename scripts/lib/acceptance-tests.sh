@@ -274,7 +274,7 @@ _acceptance_judge() {
 # acceptance_generate TEST_CMD — write, prove red, commit and lock the acceptance tests.
 # Returns 0 when locked or not_testable, 1 when no proven-red tests could be written.
 acceptance_generate() {
-    local test_cmd="$1" manifest attempts attempt feedback="" requirements cmd_json
+    local test_cmd="$1" manifest attempts attempt feedback="${ACCEPTANCE_FEEDBACK:-}" requirements cmd_json
     manifest=$(acceptance_manifest_file)
     if acceptance_lock_current; then
         info "Acceptance tests already locked for this branch: reusing them"

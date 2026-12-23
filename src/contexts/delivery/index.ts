@@ -231,6 +231,7 @@ export {
   type TeamTopology,
   type WorkTier,
 } from "./domain/team-planner";
+export { objectionOf } from "./domain/test-objection";
 export * from "./domain/twin-env";
 export {
   defaultWorktreeBranch,

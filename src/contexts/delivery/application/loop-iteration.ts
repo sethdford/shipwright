@@ -276,7 +276,8 @@ export function agentLine(iter: {
   readonly exitCode: number;
   readonly outputText: string;
 }): string {
-  const text = iter.outputText.replace(/\s+/g, " ").trim().slice(0, AGENT_LINE_CHARS) || "(no output)";
+  const text =
+    iter.outputText.replace(/\s+/g, " ").trim().slice(0, AGENT_LINE_CHARS) || "(no output)";
   return `  Agent: ${iter.exitCode === 0 ? "ok" : "error"} — ${text}`;
 }
 

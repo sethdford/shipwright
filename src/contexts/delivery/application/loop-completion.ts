@@ -5,6 +5,7 @@ import {
   type LoopStatus,
 } from "../domain/loop-convergence";
 import { LOOP_ACCOUNT_REFUSED } from "../domain/stage-usage";
+import { objectionIn, objectionLine } from "../domain/test-objection";
 import type { LoopFrontierState } from "./loop-frontier";
 import { agentLine, type IterationResult } from "./loop-iteration";
 
@@ -79,6 +80,19 @@ export function endOnAccountRefusal(
     costUsd: state.costUsd + iter.usage.costUsd,
     status: "failed",
   };
+}
+
+/** Ends the loop when the agent objects to a locked test that fails: more iterations change nothing. */
+export function endOnObjection(
+  state: LoopRunState,
+  iter: IterationResult,
+  ctx: LoopFrontierState,
+): LoopRunState | null {
+  if (state.testPassed || ctx.opts.lockedTests.length === 0) return null;
+  const why = objectionIn(iter.outputText);
+  if (!why) return null;
+  ctx.emit(objectionLine(why));
+  return { ...state, status: "failed" };
 }
 
 /**

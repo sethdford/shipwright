@@ -2,6 +2,7 @@ import { existsSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import {
   LOOP_ACCOUNT_REFUSED,
+  objectionOf,
   type PipelineBuildLoopOutput,
   type PipelineBuildLoopRequest,
   type PipelineLoopRunner,
@@ -25,7 +26,7 @@ export function resolveLoopTimeoutMs(env: Readonly<Record<string, string | undef
 
 /** Lines `sw loop` prints once it has decided how it ends; nothing after them needs the agent. */
 const LOOP_RESULT =
-  /✓ LOOP_COMPLETE accepted|✓ ALREADY_DONE accepted|✗ Circuit breaker tripped|Max iterations \(\d+\) reached|LOOP BUDGET_EXHAUSTED/;
+  /✓ LOOP_COMPLETE accepted|✓ ALREADY_DONE accepted|✗ Circuit breaker tripped|✗ LOCKED_TEST_WRONG: |Max iterations \(\d+\) reached|LOOP BUDGET_EXHAUSTED/;
 const LOOP_SUCCESS = /✓ LOOP_COMPLETE accepted|✓ ALREADY_DONE accepted/;
 
 /**
@@ -78,7 +79,13 @@ function loopFailure(r: LoopRun, timeoutMs: number): StageFailure {
   const message = (reason || r.stderr || r.stdout || `sw loop exited with ${r.exitCode}`).trim();
   // Only a line of the loop's own counts: what the agent printed is indented behind "Agent:".
   const refused = lines.includes(LOOP_ACCOUNT_REFUSED);
-  return { kind: "failed", message, ...(refused ? { agentFailure: "auth" } : {}) };
+  const objection = objectionOf(reason ?? "");
+  return {
+    kind: "failed",
+    message,
+    ...(refused ? { agentFailure: "auth" } : {}),
+    ...(objection ? { objection } : {}),
+  };
 }
 
 /** Invokes `sw loop` with `--repo <scratchDir>` and F9-scrubbed env for the pipeline build stage. */

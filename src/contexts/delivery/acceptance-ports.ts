@@ -21,6 +21,8 @@ export interface AcceptancePrepareRequest extends AcceptanceRequest {
    * they fail the repository's own lint in CI.
    */
   readonly formatCmd?: string;
+  /** Why the engineer says that no correct change can pass the locked tests (ADR-0058). */
+  readonly objection?: string;
 }
 
 export interface AcceptancePrepared {
@@ -30,6 +32,10 @@ export interface AcceptancePrepared {
   /** What the builder is told about the locked tests; empty unless `locked`. */
   readonly brief: string;
   readonly tests: readonly string[];
+  /** Why the first locked tests were replaced after an objection; empty when they were not. */
+  readonly replaced?: string;
+  /** What the independent reader said about the objection. */
+  readonly verdict?: string;
   readonly log: string;
   readonly inputTokens: number;
   readonly outputTokens: number;

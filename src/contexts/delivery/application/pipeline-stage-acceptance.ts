@@ -3,6 +3,7 @@ import { err, ok, type Result } from "../../../shared/kernel/result";
 import type { AcceptanceGateResult } from "../acceptance-ports";
 import type { PipelineState } from "../domain/pipeline-types";
 import type { StageFailure, StageUsage } from "../domain/stage-usage";
+import { decisionBrief } from "../domain/test-objection";
 import { recordUsage } from "./metered-agent";
 import type { StageContext } from "./pipeline-stage-intake";
 
@@ -10,10 +11,12 @@ import type { StageContext } from "./pipeline-stage-intake";
 export interface PreparedAcceptance {
   readonly brief: string;
   readonly tests: readonly string[];
+  /** Why the first locked tests were replaced (ADR-0058); empty when they were not. */
+  readonly replaced: string;
   readonly usage: StageUsage;
 }
 
-const NOTHING_LOCKED: PreparedAcceptance = { brief: "", tests: [], usage: {} };
+const NOTHING_LOCKED: PreparedAcceptance = { brief: "", tests: [], replaced: "", usage: {} };
 
 const modeOf = (ctx: StageContext) => ctx.opts.acceptanceMode ?? "enforce";
 
@@ -33,11 +36,13 @@ function notLocked(ctx: StageContext, why: string, usage: StageUsage) {
 /**
  * Before any implementation: turns the issue into acceptance tests that fail for the right reason,
  * and commits and locks them. A self-healing build or a resumed run reuses the branch's lock.
+ * With an `objection`, an independent reader first decides whether the lock stands.
  */
 export async function prepareAcceptance(
   state: PipelineState,
   ctx: StageContext,
   testCmd: string,
+  objection = "",
 ): Promise<Result<PreparedAcceptance, StageFailure>> {
   const mode = modeOf(ctx);
   if (mode === "off") return ok(NOTHING_LOCKED);
@@ -56,13 +61,17 @@ export async function prepareAcceptance(
     ...(ctx.opts.acceptanceCommand ? { command: ctx.opts.acceptanceCommand } : {}),
     model: ctx.opts.model,
     ...(formatCmd ? { formatCmd } : {}),
+    ...(objection ? { objection } : {}),
   });
   if (!res.ok) return notLocked(ctx, `acceptance tests could not run: ${res.error.message}`, {});
-  const { status, detail, brief, tests, log, ...usage } = res.value;
+  const { status, detail, brief, tests, replaced = "", verdict = "", log, ...usage } = res.value;
   emitLog(ctx, log);
   // The test writer is a separate program, so its cost does not pass through `meteredAgent`.
   await recordUsage(ctx.ports.costs, ctx.opts.model, state.issueNumber, usage);
-  if (status === "locked") return ok({ brief, tests, usage });
+  if (status === "locked") {
+    const decision = decisionBrief(verdict, replaced !== "");
+    return ok({ brief: [brief, decision].filter(Boolean).join("\n\n"), tests, replaced, usage });
+  }
   if (status === "not_testable") return ok({ ...NOTHING_LOCKED, usage });
   const why = `no acceptance test could be proven red for the right reason\n${detail}`.trim();
   return notLocked(ctx, why, usage);
