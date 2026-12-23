@@ -34,4 +34,15 @@ describe("detectFormatCmd", () => {
     env?.cleanup();
     expect(await ops().detectFormatCmd(repo({ "package.json": "{" }))).toBe("");
   });
+
+  test("falls through to Rust or Go when package.json has no format script", async () => {
+    const pkg = '{"scripts":{"test":"x"}}';
+    expect(await ops().detectFormatCmd(repo({ "package.json": pkg, "Cargo.toml": "" }))).toBe(
+      "cargo fmt",
+    );
+    env?.cleanup();
+    expect(await ops().detectFormatCmd(repo({ "package.json": "{", "go.mod": "" }))).toBe(
+      "gofmt -w .",
+    );
+  });
 });
