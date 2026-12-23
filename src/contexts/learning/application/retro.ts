@@ -7,6 +7,8 @@ import {
   renderRetroHistory,
   renderRetroSummary,
 } from "../domain/retro";
+import { findRetroCauses, type RetroRunEvent, renderRetroRuns } from "../domain/run-retro";
+import { fileRetroCauses, type RetroFilePorts } from "./retro-file";
 
 export interface RetroStore {
   readEvents(): Promise<readonly RetroEvent[]>;
@@ -25,16 +27,14 @@ export async function runRetro(
   store: RetroStore,
   version: string,
   io: RetroIO,
+  filer?: () => RetroFilePorts,
 ): Promise<number> {
   const sub = args[0] ?? "help";
   if (sub === "help" || sub === "--help" || sub === "-h") {
     io.out(renderRetroHelp());
     return 0;
   }
-  if (sub === "--version" || sub === "-v" || sub === "version") {
-    io.out(`shipwright retro v${version}`);
-    return 0;
-  }
+  if (["--version", "-v", "version"].includes(sub)) return said(io, `shipwright retro v${version}`);
   if (sub === "summary") {
     const analysis = analyzeSprintEvents(await store.readEvents());
     io.out(renderRetroSummary(analysis));
@@ -49,6 +49,7 @@ export async function runRetro(
     io.out(renderRetroHistory(await store.listRetroFiles()));
     return 0;
   }
+  if (sub === "runs") return retroRuns(args.slice(1), store, io, filer);
   if (sub === "generate") {
     const analysis = analyzeSprintEvents(await store.readEvents());
     const dateTag = store.nowIso().slice(0, 10);
@@ -59,4 +60,39 @@ export async function runRetro(
   }
   io.err(`Unknown retro subcommand: ${sub}`);
   return 1;
+}
+
+/**
+ * `retro runs [--hours N] [--file]`: groups the runs that did not ship by cause. Without `--file`
+ * it is a dry run; with it, each fixable cause becomes an issue the pipeline picks up (ADR-0055).
+ */
+async function retroRuns(
+  args: readonly string[],
+  store: RetroStore,
+  io: RetroIO,
+  filer?: () => RetroFilePorts,
+): Promise<number> {
+  const at = args.indexOf("--hours");
+  const hours = at === -1 ? 24 : Number(args[at + 1]);
+  if (!Number.isInteger(hours) || hours <= 0) {
+    io.err("retro runs: --hours takes a whole number above 0");
+    return 2;
+  }
+  const since = Math.floor(Date.parse(store.nowIso()) / 1000) - hours * 3600;
+  const events = (await store.readEvents()) as readonly RetroRunEvent[];
+  const causes = findRetroCauses(events, since);
+  const filing = args.includes("--file");
+  io.out(renderRetroRuns(causes, hours, filing));
+  if (!filing) return 0;
+  if (!filer) {
+    io.err("retro runs --file: no GitHub writer is set up here");
+    return 1;
+  }
+  for (const line of await fileRetroCauses(causes, filer())) io.out(`  ${line}`);
+  return 0;
+}
+
+function said(io: RetroIO, line: string): number {
+  io.out(line);
+  return 0;
 }

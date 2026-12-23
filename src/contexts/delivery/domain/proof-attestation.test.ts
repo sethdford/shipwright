@@ -71,6 +71,41 @@ describe("proof-attestation & 3-tier trust policy", () => {
     }
   });
 
+  test("a change to what Shipwright may do on its own always waits for a person (ADR-0055)", () => {
+    const waits = [
+      "scripts/sw-loop.sh",
+      "scripts/lib/safety-gates.sh",
+      "scripts/ci/state-sync.sh",
+      ".github/actions/safety-gates/action.yml",
+      "src/shared/kernel/verified-core.ts",
+      "lean/ShipwrightKernel/CoreTheorems.lean",
+      "src/contexts/delivery/application/pipeline-stage-merge.ts",
+      "src/contexts/delivery/application/pipeline-stage-steward.ts",
+      "src/contexts/delivery/domain/proof-attestation.ts",
+      "src/contexts/delivery/domain/proof-receipt.ts",
+      "src/contexts/orchestration/domain/intake.ts",
+      "src/contexts/orchestration/domain/breaker.ts",
+      "src/contexts/governance/domain/claim-gate-b1-b8.ts",
+      "src/contexts/learning/application/retro-file.ts",
+    ];
+    for (const path of waits) {
+      const v = evaluateTrustTier({
+        filesChanged: [path],
+        linesChanged: 5,
+        receipt: GREEN_RECEIPT,
+        signed: true,
+      });
+      expect({ path, tier: v.tier }).toEqual({ path, tier: 2 });
+    }
+    const plain = evaluateTrustTier({
+      filesChanged: ["src/contexts/observability/domain/vitals.ts"],
+      linesChanged: 5,
+      receipt: GREEN_RECEIPT,
+      signed: true,
+    });
+    expect(plain.highRiskPaths).toEqual([]);
+  });
+
   test("escalates to Tier 2 on security/workflow paths or failed verification", () => {
     const wf = evaluateTrustTier({
       filesChanged: [".github/workflows/ci.yml"],

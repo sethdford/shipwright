@@ -1,6 +1,7 @@
 /** Pure SLSA/in-toto ProofAttestation & 3-tier Trust Auto-Merge Policy (F1 — no I/O). */
 import { byCodeUnit } from "../../../shared/kernel/order";
 import { autoMergeAllowed } from "../../../shared/kernel/verified-core";
+import { isHighRiskPath } from "./high-risk-paths";
 import type { ProofReceipt } from "./proof-receipt";
 
 export type TrustTier = 0 | 1 | 2;
@@ -76,9 +77,6 @@ export type TrustAction =
     }
   | { readonly kind: "help" }
   | { readonly kind: "unknown"; readonly sub: string };
-
-const HIGH_RISK_RE =
-  /(?:^|\/)(?:\.github\/workflows\/|\.claude\/hooks\/|tools\/arch\/|auth|security|crypto|billing|payment|migrations?\/|schema|patch-handoff\.sh|untrusted\.sh)/i;
 
 const DOC_OR_TEST_RE =
   /(?:^docs\/|\.md$|\.test\.[a-z]+$|\.spec\.[a-z]+$|_test\.[a-z]+$|-test\.sh$)/i;
@@ -160,7 +158,7 @@ export const isDocOrTest = (path: string): boolean => DOC_OR_TEST_RE.test(path);
 
 const isDocOrTestOnly = (files: readonly string[]) => files.length > 0 && files.every(isDocOrTest);
 
-const highRiskOf = (files: readonly string[]) => files.filter((p) => HIGH_RISK_RE.test(p));
+const highRiskOf = (files: readonly string[]) => files.filter(isHighRiskPath);
 
 /** What the proved rule is asked, by the names of its parameters: enough to ask it again later. */
 export function mergeFacts(input: TrustEvaluationInput) {

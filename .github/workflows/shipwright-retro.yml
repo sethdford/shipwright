@@ -1,0 +1,47 @@
+name: Shipwright Retro
+
+# The run retro (ADR-0055): once a day, groups the pipeline runs that stopped without shipping
+# by cause and files an issue for each fixable cause (at most 3 per run, so 3 a day, and none
+# while 3 retro issues are open). Each issue passes the
+# intake gate (cap and duplicate titles) and carries the `shipwright` label, so the scheduled
+# dispatcher sends it through the pipeline; the merge rule still decides what merges.
+# Off switch: set the repository variable SHIPWRIGHT_RETRO to `off`.
+on:
+  schedule:
+    - cron: "30 11 * * *"
+  workflow_dispatch: {}
+
+permissions:
+  contents: read
+  issues: write
+
+concurrency:
+  group: shipwright-retro
+  cancel-in-progress: false
+
+jobs:
+  retro:
+    if: vars.SHIPWRIGHT_RETRO != 'off'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+
+    env:
+      GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+      GH_REPO: ${{ github.repository }}
+
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+
+      - name: Set up Bun
+        uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
+        with:
+          bun-version: 1.4.5
+
+      - name: Install Shipwright
+        run: bun install --frozen-lockfile --ignore-scripts
+
+      - name: Restore the shared event log
+        run: scripts/ci/state-sync.sh restore
+
+      - name: File an issue for each cause that stopped runs
+        run: bun src/cli.ts retro runs --hours 24 --file

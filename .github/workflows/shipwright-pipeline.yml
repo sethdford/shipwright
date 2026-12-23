@@ -1046,6 +1046,22 @@ jobs:
             echo "::warning::run ledger outcome append failed for run ${RUN_ID}; readers treat missing entries as missing data"
           fi
 
+      # The TS pipeline's own record of a run lives in a database that ends with this runner. Its
+      # pipeline.completed event (outcome, failed stage, reason) goes into the shared event log,
+      # which the run retro reads (shipwright-retro.yml, ADR-0055).
+      - name: Add the run outcome to the shared event log
+        if: always() && steps.claim_check.outputs.skip != 'true'
+        run: |
+          OUTCOME_FILE=".claude/pipeline-artifacts/run-outcome.json"
+          if [[ ! -f "$OUTCOME_FILE" ]]; then
+            echo "No run outcome was written (the run waits for a person, or stopped before the end)"
+            exit 0
+          fi
+          mkdir -p "$HOME/.shipwright"
+          if ! jq -ce --arg gh_run "$GITHUB_RUN_ID" '. + {gh_run_id: $gh_run}' "$OUTCOME_FILE" >> "$HOME/.shipwright/events.jsonl"; then
+            echo "::warning::the run outcome could not be read; the run retro will not see this run"
+          fi
+
       - name: Persist state to shipwright-data branch
         if: always() && steps.claim_check.outputs.skip != 'true'
         # Never fails the job: a state write that loses every push race is a warning, not a failed run.

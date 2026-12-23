@@ -312,6 +312,7 @@ sealed sandbox. Tooling: [`tools/port/`](../tools/port).
 - [0052 A broken deploy is rolled back when the template says so](adr/0052-a-broken-deploy-is-rolled-back.md)
 - [0053 An adversarial round blocks only with a failing test](adr/0053-adversarial-rounds-block-only-with-a-failing-test.md)
 - [0054 Acceptance tests get a second reader before they are locked](adr/0054-acceptance-tests-get-a-second-reader.md)
+- [0055 The run retro files its own issues](adr/0055-the-run-retro-files-its-own-issues.md)
 
 Generated reference: [`docs/reference/cli.md`](reference/cli.md) and
 [`docs/reference/dependency-graph.md`](reference/dependency-graph.md) (`bun run docs:gen`).

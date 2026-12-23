@@ -10,13 +10,53 @@ function secondsSince(startedAt: string, nowMs: number): number {
   return Number.isFinite(startedMs) ? Math.max(0, Math.round((nowMs - startedMs) / 1000)) : 0;
 }
 
+/** The `pipeline.completed` event of a finished run, in the field names `events.jsonl` uses. */
+export function completionEvent(
+  final: PipelineState,
+  startedAt: string,
+  nowMs: number,
+): Record<string, unknown> {
+  const failed = final.status === "failed";
+  return {
+    ts_epoch: Math.floor(nowMs / 1000),
+    run_id: final.runId,
+    result: final.status === "complete" ? "success" : "failure",
+    outcome: classifyRunOutcome(final),
+    failed_stage: failed ? final.currentStage || undefined : undefined,
+    reason: failed ? final.lastError.slice(0, 300) || undefined : undefined,
+    duration_s: secondsSince(startedAt, nowMs),
+    issue: final.issueNumber ? Number(final.issueNumber) || final.issueNumber : undefined,
+    pr_url: final.prUrl || undefined,
+    topology: final.teamTopology || undefined,
+    self_heal_cycles: final.selfHealCount,
+    cost_usd: final.costUsd,
+  };
+}
+
+/**
+ * Where a CI run leaves its `pipeline.completed` event for the workflow to add to the shared event
+ * log: the run's database is gone when the runner is, and the run retro reads that log.
+ */
+export const RUN_OUTCOME_ARTIFACT = ".claude/pipeline-artifacts/run-outcome.json";
+
 export async function emitDoraCompletionEvent(
   final: PipelineState,
   startedAt: string,
   ports: PipelinePorts,
+  repoRoot?: string,
 ): Promise<void> {
   if (final.status === "waiting_approval") return;
   const nowMs = ports.now();
+  const data = completionEvent(final, startedAt, nowMs);
+  const at = new Date(nowMs).toISOString();
+  if (repoRoot) {
+    const line = JSON.stringify({
+      ts: at.replace(/\.\d{3}Z$/, "Z"),
+      type: "pipeline.completed",
+      ...data,
+    });
+    await ports.artifacts.write(`${repoRoot}/${RUN_OUTCOME_ARTIFACT}`, `${line}\n`);
+  }
   const enq = await ports.durability.queue.enqueue({
     pool: DORA_EVENTS_STREAM,
     runId: DORA_EVENTS_STREAM,
@@ -28,22 +68,7 @@ export async function emitDoraCompletionEvent(
   if (!claimed.ok || !claimed.value) return;
   const { fence } = claimed.value;
   try {
-    await ports.durability.journal.append(fence, {
-      type: "pipeline.completed",
-      at: new Date(nowMs).toISOString(),
-      data: {
-        ts_epoch: Math.floor(nowMs / 1000),
-        run_id: final.runId,
-        result: final.status === "complete" ? "success" : "failure",
-        outcome: classifyRunOutcome(final),
-        duration_s: secondsSince(startedAt, nowMs),
-        issue: final.issueNumber ? Number(final.issueNumber) || final.issueNumber : undefined,
-        pr_url: final.prUrl || undefined,
-        topology: final.teamTopology || undefined,
-        self_heal_cycles: final.selfHealCount,
-        cost_usd: final.costUsd,
-      },
-    });
+    await ports.durability.journal.append(fence, { type: "pipeline.completed", at, data });
   } finally {
     await ports.durability.queue.complete(fence, "succeeded");
   }
