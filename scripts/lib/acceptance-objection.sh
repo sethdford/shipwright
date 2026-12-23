@@ -66,7 +66,7 @@ _acceptance_withdraw() {
 # Returns 0 when the lock stands (the reader found the tests fair, or gave no clear answer) and when
 # new tests are locked; 1 when the tests were withdrawn and no new ones could be proven red.
 acceptance_reconsider() {
-    local test_cmd="$1" objection="$2" lock requirements answer last old rc=0
+    local test_cmd="$1" objection="$2" lock requirements answer last old feedback
     ACCEPTANCE_VERDICT=""
     lock=$(acceptance_lock_file)
     if ! acceptance_lock_current || [[ -f "$(acceptance_replaced_file)" ]]; then return 0; fi
@@ -86,14 +86,13 @@ acceptance_reconsider() {
     warn "Acceptance tests: the reader agrees that a locked test is wrong; writing them again"
     old=$(_acceptance_locked_text "$lock")
     _acceptance_withdraw "$lock" || return 1
-    ACCEPTANCE_FEEDBACK="A second reader found that no correct change can pass these tests of yours. Repair what is
+    feedback="A second reader found that no correct change can pass these tests of yours. Repair what is
 wrong, keep every criterion and every check that is right, and do not make a test weaker than it has to be:
 ${ACCEPTANCE_VERDICT}
 
 ${old}"
-    acceptance_generate "$test_cmd" || rc=$?
-    unset ACCEPTANCE_FEEDBACK
-    [[ "$rc" -eq 0 && -f "$lock" ]] || return 1
+    acceptance_generate "$test_cmd" "$feedback" || return 1
+    [[ -f "$lock" ]] || return 1
     printf '%s\n' "$ACCEPTANCE_VERDICT" > "$(acceptance_replaced_file)"
     emit_event "acceptance.replaced" "issue=${ISSUE_NUMBER:-0}" 2>/dev/null || true
 }
