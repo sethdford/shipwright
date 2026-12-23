@@ -330,6 +330,7 @@ sealed sandbox. Tooling: [`tools/port/`](../tools/port).
 - [0057 A CI run that waits for a person outlives its machine](adr/0057-a-waiting-ci-run-outlives-its-machine.md)
 - [0058 The engineer can object to a locked acceptance test](adr/0058-the-engineer-can-object-to-a-locked-test.md)
 - [0059 A check that gives no answer is asked again](adr/0059-no-answer-is-not-a-finding.md)
+- [0060 The router sizes the team of an issue that nobody sized](adr/0060-the-router-sizes-the-team.md)
 
 Generated reference: [`docs/reference/cli.md`](reference/cli.md) and
 [`docs/reference/dependency-graph.md`](reference/dependency-graph.md) (`bun run docs:gen`).

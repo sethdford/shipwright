@@ -1,6 +1,6 @@
 # 0014. Adaptive compute router: route by difficulty, log every decision, apply only by opt-in
 
-Status: accepted · Date: 2026-11-26
+Status: accepted · Date: 2026-11-26 · Default of the TypeScript pipeline changed by ADR-0060
 
 ## Context
 Every pipeline run gets the same compute: the template's model (mostly Opus), one build attempt, and the

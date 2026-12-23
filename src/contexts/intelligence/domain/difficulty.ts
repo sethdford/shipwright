@@ -65,6 +65,13 @@ function terms(f: IssueFeatures): readonly Term[] {
   return out;
 }
 
+/**
+ * Whether anything in the issue speaks for less than a medium team. Without a kind, a size label or
+ * an easy word, a low score only says that nothing is known about the issue (ADR-0060).
+ */
+export const speaksForSmall = (f: IssueFeatures): boolean =>
+  f.kind !== "unknown" || f.sizeLabel !== undefined || f.easySignals.length > 0;
+
 export function difficultyPrior(f: IssueFeatures): DifficultyPrior {
   const parts = terms(f);
   const score = clamp(
