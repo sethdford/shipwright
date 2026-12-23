@@ -5,6 +5,7 @@ import type { PipelineState, StageId } from "../domain/pipeline-types";
 import { auditDiffIntegrity, parseReviewVerdict } from "../domain/proof-receipt";
 import { stageModel } from "../domain/stage-settings";
 import { addUsage, agentFailed, alsoSpent, type StageUsage } from "../domain/stage-usage";
+import { REVIEW_MAX_TURNS } from "../domain/team-planner";
 import { runAdversarialRound } from "./pipeline-adversarial";
 import { budgetBlock } from "./pipeline-budget-gate";
 import { readWholeDiff } from "./pipeline-empty-build";
@@ -112,7 +113,7 @@ function makeReviewSpec(
     model: stageModel(state, "review", ctx.opts.model, role?.model),
     effort: role?.effort ?? "high",
     allowedTools: role?.allowedTools ?? ["Read", "Glob", "Grep"],
-    maxTurns: role?.maxTurns ?? 6,
+    maxTurns: role?.maxTurns ?? REVIEW_MAX_TURNS,
   };
 }
 
