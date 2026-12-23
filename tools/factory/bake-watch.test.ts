@@ -1,5 +1,5 @@
 import { expect, test } from "bun:test";
-import { commandFailures } from "./bake-watch";
+import { commandFailures, sandboxFailures } from "./bake-watch";
 import type { ModelCall } from "./model-server";
 
 const call = (results: string[], errors: string[]) => ({
@@ -17,4 +17,10 @@ test("failed commands are counted once each, by what they printed", () => {
     call(["no such file"], ["no such file"]),
   ];
   expect(commandFailures(calls)).toEqual(["2 x Permission denied for ….ts", "1 x no such file"]);
+});
+
+test("a command that the sandbox could not start breaks a rule, an ordinary failure does not", () => {
+  const lost = "Exit code 1\nbwrap: Can't find source path /tmp/shared/settings.json";
+  expect(sandboxFailures([call(["1 fail"], ["1 fail"])])).toEqual([]);
+  expect(sandboxFailures([call([lost], [lost])])).toHaveLength(1);
 });

@@ -316,6 +316,7 @@ sealed sandbox. Tooling: [`tools/port/`](../tools/port).
 - [0053 An adversarial round blocks only with a failing test](adr/0053-adversarial-rounds-block-only-with-a-failing-test.md)
 - [0054 Acceptance tests get a second reader before they are locked](adr/0054-acceptance-tests-get-a-second-reader.md)
 - [0055 The run retro files its own issues](adr/0055-the-run-retro-files-its-own-issues.md)
+- [0056 The merge record counts every try](adr/0056-the-merge-record-counts-every-try.md)
 - [0057 A CI run that waits for a person outlives its machine](adr/0057-a-waiting-ci-run-outlives-its-machine.md)
 
 Generated reference: [`docs/reference/cli.md`](reference/cli.md) and

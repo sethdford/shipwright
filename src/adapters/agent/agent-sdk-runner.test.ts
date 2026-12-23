@@ -216,7 +216,7 @@ describe("runTask", () => {
       permissionMode: "dontAsk",
       allowedTools: ["Read", "Edit(./**)", "Bash(bun test *)"],
       settingSources: ["user"],
-      env: { PATH: "/bin" },
+      env: { PATH: "/bin", CLAUDE_CODE_TMPDIR: expect.stringMatching(/\/sw-agent-\w+$/) },
     });
   });
 

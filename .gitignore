@@ -63,3 +63,4 @@ native/*/target/
 # steward commit picked them up (#9215). zk-prover-rs tracks its lock file.
 native/*/Cargo.lock
 !native/zk-prover-rs/Cargo.lock
+website/src/data/merge-record.json

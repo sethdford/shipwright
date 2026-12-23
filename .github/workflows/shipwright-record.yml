@@ -1,0 +1,57 @@
+name: Shipwright Merge Record
+
+# The public merge record (ADR-0056): after each pipeline run, and once a day for merges a person
+# made in between, counts what happened to every issue the pipeline tried and writes it to
+# record/ on the shipwright-data branch. The website's record page is rebuilt from that file.
+on:
+  workflow_run:
+    workflows: ["Shipwright Pipeline"]
+    types: [completed]
+  schedule:
+    - cron: "45 6 * * *"
+  workflow_dispatch: {}
+
+permissions:
+  contents: write # push record/ to shipwright-data
+  actions: write # read the pipeline's runs; start the website build
+  issues: read
+  pull-requests: read
+
+concurrency:
+  group: shipwright-record
+  cancel-in-progress: false
+
+jobs:
+  record:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+
+    env:
+      GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+      GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+      GH_REPO: ${{ github.repository }}
+
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+
+      - name: Set up Bun
+        uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
+        with:
+          bun-version: 1.4.5
+
+      - name: Restore the shared event log
+        run: scripts/ci/state-sync.sh restore record
+
+      # A failed read fails the job and leaves the last record in place: never a shorter one.
+      - name: Count what happened to every issue
+        run: >-
+          bun tools/record/run.ts --repo "$GITHUB_REPOSITORY"
+          --events "$HOME/.shipwright/events.jsonl" --out "$HOME/.shipwright/record"
+
+      - name: Save the record
+        run: scripts/ci/state-sync.sh persist record record
+
+      - name: Rebuild the website's record page
+        run: gh workflow run website.yml --ref main

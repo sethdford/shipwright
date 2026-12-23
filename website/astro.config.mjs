@@ -76,6 +76,7 @@ export default defineConfig({
         {
           label: "Proof & Safety",
           items: [
+            { label: "Merge Record", link: "/record/" },
             { label: "Proof Engine", link: "/guides/proof/" },
             { label: "How a Change Earns Its PR", link: "/guides/verification/" },
             { label: "Lessons and Governance", link: "/guides/governance/" },
