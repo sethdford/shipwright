@@ -94,6 +94,8 @@ export interface PipelineGitPort {
   branchExists?(cwd: string, branch: string): Promise<boolean>;
   checkoutBranch(cwd: string, branch: string): Promise<Result<void, AdapterError>>;
   detectTestCmd(cwd: string): Promise<string>;
+  /** The repository's own formatter (its `format` script), or "" when it has none. */
+  detectFormatCmd?(cwd: string): Promise<string>;
   diffStat(cwd: string, baseBranch: string): Promise<string>;
   /** What the base branch resolves to here; null when it does not exist, so nothing can be compared. */
   resolveBase?(cwd: string, baseBranch: string): Promise<string | null>;
