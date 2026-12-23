@@ -148,6 +148,7 @@ Steps:
 3. Write NEW test files (never edit existing files) in the project's test framework and
    layout. The project's test command is: ${test_cmd}
    Every test title starts with the criterion it checks, e.g. "AC-2: rejects an expired token".
+   Where a test is a function (Go, Rust, Python), put it in the name: TestAC2RejectsExpiredToken, test_ac_2_expired.
 4. Each test must fail now for the right reason: an assertion on the missing behavior, or an
    import/call of the not-yet-written function or module the requirements name. It must NOT fail
    from a syntax error, a wrong import path for code that already exists, a missing test
