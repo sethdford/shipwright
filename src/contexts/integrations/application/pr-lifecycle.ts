@@ -1,4 +1,5 @@
 /** Application use case for `shipwright pr`. Pure F2 — depends only on PrLifecyclePort. */
+import { lastWorkedOnMs, openedByShipwright } from "../domain/pr-activity";
 import {
   analyzePrDiff,
   buildMergeFeedbackComment,
@@ -8,7 +9,6 @@ import {
   countStaleApprovals,
   evaluateHeadChecks,
   extractOriginatingIssue,
-  isShipwrightPrTitle,
   type PrCommand,
   type PrInfo,
   renderPrHelp,
@@ -185,11 +185,16 @@ async function handleCleanup(port: PrLifecyclePort, io: PrIO): Promise<number> {
   if (prs === null) return 1;
   let closedCount = 0;
   for (const pr of prs) {
-    if (!isShipwrightPrTitle(pr.title)) continue;
-    const createdMs = Date.parse(pr.createdAt);
-    if (!Number.isFinite(createdMs) || now - createdMs <= staleMs) continue;
-    const ageDays = Math.floor((now - createdMs) / 86_400_000);
-    io.out(`▸ Closing stale PR #${pr.number}: ${pr.title} (${ageDays} days old)`);
+    if (now - Date.parse(pr.createdAt) <= staleMs) continue;
+    const details = await port.getPrInfo(String(pr.number));
+    if (!details.ok) {
+      io.err(`✗ Left PR #${pr.number} open: ${details.error.message}`);
+      continue;
+    }
+    const idleMs = now - lastWorkedOnMs(details.value);
+    if (!openedByShipwright(details.value) || !(idleMs > staleMs)) continue;
+    const ageDays = Math.floor(idleMs / 86_400_000);
+    io.out(`▸ Closing stale PR #${pr.number}: ${pr.title} (no work for ${ageDays} days)`);
     await port.commentOnPr(pr.number, buildStaleCloseComment(pr.number, ageDays));
     const closed = await port.closePr(pr.number);
     if (closed.ok) {

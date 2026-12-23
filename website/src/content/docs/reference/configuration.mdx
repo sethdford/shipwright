@@ -195,18 +195,22 @@ The daemon configuration file at `.claude/daemon-config.json` controls all daemo
 
 ### Adaptive Template Selection
 
-Automatically selects the best pipeline template based on issue labels and triage score.
+Selects the pipeline template from issue labels, the quality of recent work and earlier runs.
 
 | Field           | Default | Description                                                    |
 | --------------- | ------- | -------------------------------------------------------------- |
 | `auto_template` | `false` | Enable adaptive template selection                             |
-| `template_map`  | `{}`    | Regex-based template overrides (label pattern → template name) |
+| `template_map`  | `{}`    | Template for issues whose labels contain a word (`word|word` → template name) |
 
 When `auto_template` is enabled, template selection uses this priority:
 
-1. **Label overrides** — `hotfix`/`incident` → hotfix template, `security` → enterprise
-2. **`template_map` overrides** — regex patterns matched against issue labels
-3. **Score-based** — score ≥ 70 → `fast`, ≥ 40 → `standard`, below → `full`
+1. **`template_map`**: label words that you map to a template
+2. **Recent work**: critical findings or more than 40% failed changes → `enterprise`, low quality → `full`
+3. **Earlier runs**: a template that succeeded more often than your default, with at least 3 runs of each
+4. **Your default**, `pipeline_template`
+
+`fast` and `hotfix` have no plan and no review, so only `template_map` can choose them. The triage score
+plays no part: it says how pressing an issue is, not how carefully to build it.
 
 ```json
 {

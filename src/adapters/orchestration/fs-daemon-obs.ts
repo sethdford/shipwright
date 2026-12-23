@@ -185,17 +185,18 @@ export class FsDaemonObservabilityReader implements DaemonObservabilityReader {
     return { avgScore, criticalFindings };
   }
 
+  /** What `shipwright optimize` learned, in the form in which it writes it. */
   async readTemplateWeights(): Promise<Readonly<Record<string, TemplateWeight>> | null> {
     const path = this.pickExisting("optimization/template-weights.json");
     if (!path) return null;
-    const raw = readJsonFile(path);
-    if (typeof raw !== "object" || raw === null) return null;
+    const { weights } = (readJsonFile(path) ?? {}) as { weights?: unknown };
+    if (typeof weights !== "object" || weights === null) return null;
     const out: Record<string, TemplateWeight> = {};
-    for (const [k, v] of Object.entries(raw as Record<string, unknown>)) {
+    for (const [k, v] of Object.entries(weights as Record<string, unknown>)) {
       if (typeof v !== "object" || v === null) continue;
       const obj = v as Record<string, unknown>;
       out[k] = {
-        sampleSize: typeof obj.sample_size === "number" ? obj.sample_size : 0,
+        sampleSize: typeof obj.runs === "number" ? obj.runs : 0,
         successRate: typeof obj.success_rate === "number" ? obj.success_rate : 0,
       };
     }

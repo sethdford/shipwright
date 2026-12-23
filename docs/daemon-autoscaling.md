@@ -50,6 +50,6 @@ Generate with `shipwright daemon init`, then edit `.claude/daemon-config.json`:
 | `max_workers` | `8` | Ceiling for auto-scaler |
 | `min_workers` | `1` | Floor for auto-scaler |
 | `self_optimize` | `false` | Auto-tune based on DORA metrics |
-| `auto_template` | `false` | Pick pipeline template by issue complexity |
+| `auto_template` | `false` | Pick pipeline template by labels, recent quality and earlier runs |
 | `max_retries` | `2` | Retry failed pipelines with escalation |
 | `priority_lane` | `false` | Reserve a slot for urgent/hotfix issues |

@@ -10,7 +10,7 @@ The daemon (`shipwright daemon`) runs in the background, polling GitHub for new 
 1. The daemon polls your GitHub repo (or entire org) for issues with a configurable label (default: `shipwright`)
 2. Each issue is scored by **intelligent triage** — with the intelligence layer enabled, Claude semantically analyzes each issue for complexity, risk, and optimal approach; without it, scoring uses 6 heuristic dimensions (priority, age, complexity, dependencies, type, memory)
 3. Issues are processed in triage-score order; **priority lane** issues bypass the queue
-4. The daemon **auto-selects a pipeline template** based on issue labels and triage score (when `auto_template` is enabled)
+4. The daemon **auto-selects a pipeline template** based on issue labels, recent quality and earlier runs (when `auto_template` is enabled)
 5. The base branch is fetched from `origin`, a git worktree is created from it in `~/shipwright-worktrees`, the project's packages are installed there, and a pipeline is spawned (`shipwright pipeline start --issue <id>`)
 6. On failure, the daemon **auto-retries with escalation** (model/template upgrade)
 7. A pipeline that runs longer than `health.hard_limit_s` (21600 seconds by default; `0` means no limit) is stopped and handled as a failure
