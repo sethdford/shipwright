@@ -1,0 +1,111 @@
+/**
+ * The run retro: groups the runs that did not ship by why they stopped, so one issue can name one
+ * cause with every run that hit it. Pure (F1). It only proposes issues; filing them is a separate,
+ * switched-off step until a person turns it on.
+ */
+import { fnv1a, normalizeErrorLine } from "./fingerprint";
+
+/** The fields of a `pipeline.completed` event that the retro reads. */
+export interface RetroRunEvent {
+  readonly type?: string;
+  readonly ts_epoch?: number;
+  readonly run_id?: string;
+  readonly issue?: number | string;
+  readonly pr_url?: string;
+  readonly outcome?: string;
+  readonly failed_stage?: string;
+  readonly reason?: string;
+}
+
+export interface RetroRunRef {
+  readonly runId: string;
+  readonly issue?: number | string;
+  readonly prUrl?: string;
+}
+
+export interface RetroCause {
+  /** Stable across runs: the marker an issue carries so the same cause is never filed twice. */
+  readonly id: string;
+  readonly stage: string;
+  readonly reason: string;
+  readonly outcome: string;
+  readonly runs: readonly RetroRunRef[];
+  /** False when the run was stopped by the account or the network: there is no code to change. */
+  readonly fixable: boolean;
+}
+
+/** Outcomes that are not a problem to fix: the run shipped, or it waits for a person on purpose. */
+const NOT_A_PROBLEM = new Set(["merged", "waiting_for_person", "finished_without_merge"]);
+
+const retroKey = (stage: string, reason: string) => `${stage}: ${normalizeErrorLine(reason)}`;
+
+export function findRetroCauses(
+  events: readonly RetroRunEvent[],
+  sinceEpoch: number,
+): RetroCause[] {
+  const byKey = new Map<string, RetroCause>();
+  for (const e of events) {
+    if (e.type !== "pipeline.completed" || (e.ts_epoch ?? 0) < sinceEpoch) continue;
+    const outcome = e.outcome ?? "failed";
+    if (NOT_A_PROBLEM.has(outcome)) continue;
+    const stage = e.failed_stage || "unknown";
+    const reason = (e.reason || "no reason recorded").split("\n")[0] ?? "";
+    const key = retroKey(stage, reason);
+    const run: RetroRunRef = { runId: e.run_id ?? "?", issue: e.issue, prUrl: e.pr_url };
+    const seen = byKey.get(key);
+    byKey.set(
+      key,
+      seen
+        ? { ...seen, runs: [...seen.runs, run] }
+        : {
+            id: fnv1a(key),
+            stage,
+            reason,
+            outcome,
+            runs: [run],
+            fixable: outcome !== "infra_blocked",
+          },
+    );
+  }
+  return [...byKey.values()].sort((a, b) => b.runs.length - a.runs.length);
+}
+
+export const retroMarker = (id: string) => `<!-- shipwright-retro: ${id} -->`;
+
+/** The issue a fixable cause would become. Run text is quoted, never used as instructions. */
+export function renderRetroIssue(cause: RetroCause): { title: string; body: string } {
+  const short = cause.reason.length > 80 ? `${cause.reason.slice(0, 77)}...` : cause.reason;
+  const runs = cause.runs.map((r) => {
+    const issue = r.issue === undefined ? "" : ` on #${r.issue}`;
+    return `- run \`${r.runId}\`${issue}${r.prUrl ? ` (${r.prUrl})` : ""}`;
+  });
+  const body = [
+    retroMarker(cause.id),
+    `Found by \`shipwright retro runs\`: ${cause.runs.length} run(s) stopped at the \`${cause.stage}\` stage for the same reason (outcome: ${cause.outcome}).`,
+    "",
+    "Reason, as the run printed it:",
+    "```text",
+    cause.reason,
+    "```",
+    "",
+    "Runs:",
+    ...runs,
+    "",
+    "## Acceptance criteria",
+    `1. A run that meets this situation no longer stops at \`${cause.stage}\` with this reason, or stops with a reason that says what a person must do.`,
+    "2. A test reproduces the situation and fails before the fix.",
+  ].join("\n");
+  return { title: `retro: ${cause.stage} stops runs: ${short}`, body };
+}
+
+export function renderRetroRuns(causes: readonly RetroCause[], hours: number): string {
+  if (causes.length === 0) return `No run stopped without shipping in the last ${hours} h.`;
+  const lines = [`Runs that did not ship in the last ${hours} h, by cause:`];
+  for (const c of causes) {
+    const what = c.fixable ? "would file an issue" : "not a code problem (account or network)";
+    lines.push(`  ${c.runs.length}x  ${c.stage}: ${c.reason}`);
+    lines.push(`       ${what}; marker ${c.id}`);
+  }
+  lines.push("Dry run: nothing was filed. Filing is off until a person turns it on.");
+  return lines.join("\n");
+}

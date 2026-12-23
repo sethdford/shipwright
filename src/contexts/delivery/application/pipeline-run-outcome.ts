@@ -36,6 +36,8 @@ export async function emitDoraCompletionEvent(
         run_id: final.runId,
         result: final.status === "complete" ? "success" : "failure",
         outcome: classifyRunOutcome(final),
+        failed_stage: final.status === "failed" ? final.currentStage || undefined : undefined,
+        reason: final.status === "failed" ? final.lastError.slice(0, 300) || undefined : undefined,
         duration_s: secondsSince(startedAt, nowMs),
         issue: final.issueNumber ? Number(final.issueNumber) || final.issueNumber : undefined,
         pr_url: final.prUrl || undefined,

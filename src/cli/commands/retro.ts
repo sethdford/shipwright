@@ -6,7 +6,7 @@ export const retroCommand: Command = {
   name: "retro",
   aliases: [],
   summary: "Autonomous sprint retrospective analysis, history, and improvement actions",
-  usage: "shipwright retro <summary|actions|history|generate|help> [options]",
+  usage: "shipwright retro <summary|actions|history|runs|generate|help> [options]",
   moreFlags: ["--version"],
   async run(args, ctx) {
     return runRetro(args, ctx.retro(), ctx.version, {

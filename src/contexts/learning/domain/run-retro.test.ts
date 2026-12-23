@@ -1,0 +1,81 @@
+import { describe, expect, test } from "bun:test";
+import { findRetroCauses, renderRetroIssue, renderRetroRuns, retroMarker } from "./run-retro";
+
+const done = (over: Record<string, unknown>) => ({
+  type: "pipeline.completed",
+  ts_epoch: 2_000,
+  run_id: "r1",
+  outcome: "failed",
+  failed_stage: "build",
+  reason: "no acceptance test could be proven red for the right reason",
+  ...over,
+});
+
+describe("run retro", () => {
+  test("groups runs that stopped for the same reason, ignoring numbers and paths", () => {
+    const causes = findRetroCauses(
+      [
+        done({
+          run_id: "r1",
+          issue: 9205,
+          reason: "steward: PR #9215 not green after 60 min; left open",
+          failed_stage: "steward",
+          outcome: "pr_open",
+        }),
+        done({
+          run_id: "r2",
+          issue: 9206,
+          reason: "steward: PR #9230 not green after 60 min; left open",
+          failed_stage: "steward",
+          outcome: "pr_open",
+        }),
+        done({ run_id: "r3" }),
+      ],
+      0,
+    );
+    expect(causes.map((c) => [c.stage, c.runs.length])).toEqual([
+      ["steward", 2],
+      ["build", 1],
+    ]);
+    expect(causes[0]?.id).toMatch(/^[0-9a-f]{8}$/);
+  });
+
+  test("skips runs that shipped, wait for a person, or are older than the window", () => {
+    const causes = findRetroCauses(
+      [
+        done({ outcome: "merged" }),
+        done({ outcome: "waiting_for_person" }),
+        done({ ts_epoch: 10 }),
+      ],
+      1_000,
+    );
+    expect(causes).toEqual([]);
+  });
+
+  test("a refused account is listed, but not as something to fix in code", () => {
+    const [cause] = findRetroCauses(
+      [done({ outcome: "infra_blocked", reason: "the model refused this account" })],
+      0,
+    );
+    expect(cause?.fixable).toBe(false);
+    expect(renderRetroRuns(cause ? [cause] : [], 24)).toContain("not a code problem");
+  });
+
+  test("the issue carries a marker, the runs and acceptance criteria, and quotes the reason", () => {
+    const [cause] = findRetroCauses(
+      [done({ issue: 9205, pr_url: "https://github.com/o/r/pull/9" })],
+      0,
+    );
+    if (!cause) throw new Error("no cause");
+    const { title, body } = renderRetroIssue(cause);
+    expect(title).toBe(
+      "retro: build stops runs: no acceptance test could be proven red for the right reason",
+    );
+    expect(body.startsWith(retroMarker(cause.id))).toBe(true);
+    expect(body).toContain("- run `r1` on #9205 (https://github.com/o/r/pull/9)");
+    expect(body).toContain(
+      "```text\nno acceptance test could be proven red for the right reason\n```",
+    );
+    expect(body).toContain("## Acceptance criteria");
+  });
+});
