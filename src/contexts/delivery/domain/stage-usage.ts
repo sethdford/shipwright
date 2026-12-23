@@ -15,6 +15,8 @@ export interface StageFailure extends AdapterError {
   readonly agentFailure?: AgentFailureKind;
   /** Why the engineer says that no correct change can pass a locked acceptance test (ADR-0058). */
   readonly objection?: string;
+  /** Set when a check gave no answer: a new build would have nothing to fix (ADR-0059). */
+  readonly nothingToRepair?: boolean;
 }
 
 export function addUsage(a: StageUsage, b: StageUsage): Required<StageUsage> {

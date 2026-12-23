@@ -72,6 +72,7 @@ what agents are told, so do it in its own reviewed PR.
 | [0056](0056-the-merge-record-counts-every-try.md) | The public merge record counts every issue the pipeline tried, from GitHub's own list of runs; "merged with no help" needs the run's word, GitHub's merge time, only pipeline commits and no restart by hand; a paced queue feeds it | accepted | Observability |
 | [0057](0057-a-waiting-ci-run-outlives-its-machine.md) | A CI run that waits for a person is kept, and a new machine goes on with it once a person approves | accepted | Delivery |
 | [0058](0058-the-engineer-can-object-to-a-locked-test.md) | The engineer can object to a locked acceptance test: an independent reader decides, the writer replaces it at most once, and a person then merges | accepted | Verification |
+| [0059](0059-no-answer-is-not-a-finding.md) | A check that gives no answer is asked again at most twice, never sent to the engineer, and never counts as approval | accepted | Verification |
 
 ## How the records fit together
 

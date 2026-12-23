@@ -98,10 +98,15 @@ async function recordStageFailure(
     at: new Date(env.ports.now()).toISOString(),
     data: { stage, error: error.message, costUsd: error.usage?.costUsd ?? 0 },
   });
-  const { usage = {}, agentFailure } = error;
+  const { usage = {}, agentFailure, nothingToRepair } = error;
   const paid = { ...state, ...addUsage(state, usage), agentFailure };
   await recordResumeFacts(paid, env.fence, env.ports);
-  const next = decide(paid, { type: "stage_failed", stage, error: error.message });
+  const next = decide(paid, {
+    type: "stage_failed",
+    stage,
+    error: error.message,
+    nothingToRepair,
+  });
   const noted = await noteGateFailure(next.state, stage, error.message, env);
   return applyEffects(noted, next.effects, env);
 }
