@@ -49,4 +49,14 @@ export interface PipelineAcceptancePort {
   prepare(req: AcceptancePrepareRequest): Promise<Result<AcceptancePrepared, AdapterError>>;
   /** Restores the locked tests, checks for tampering, and requires every one to pass. */
   gate(req: AcceptanceRequest): Promise<Result<AcceptanceGateResult, AdapterError>>;
+  /**
+   * Runs the tests locked in `lockPath` in another checkout of the branch (the mutation clone):
+   * true when all pass. They are the tests the change was built against, so a wrong version of the
+   * change that passes the project's suite but fails them is caught.
+   */
+  passesLocked?(
+    root: string,
+    lockPath: string,
+    timeoutMs: number,
+  ): Promise<Result<boolean, AdapterError>>;
 }

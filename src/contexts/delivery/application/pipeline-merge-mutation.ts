@@ -46,23 +46,57 @@ async function planMutants(
   ).filter((m) => m !== undefined);
 }
 
+/** Where the test stage keeps the lock of this run's acceptance tests (ADR-0015). */
+const lockPathOf = (repoRoot: string) =>
+  `${repoRoot}/.claude/pipeline-artifacts/acceptance-lock.json`;
+
+/**
+ * Runs the locked acceptance tests in the clone, when the run has them: false when they catch the
+ * wrong version. A project whose test command leaves them out (shipwright's own `bun run test` runs
+ * only the bash suites) would otherwise score as if the change had no tests (#9239).
+ */
+type LockedCheck = (timeoutMs: number) => Promise<boolean | null>;
+
+async function lockedTestsIn(clone: string, ctx: StageContext): Promise<LockedCheck | null> {
+  const { acceptance } = ctx.ports;
+  const lockPath = lockPathOf(ctx.repoRoot);
+  if (!acceptance.passesLocked || !(await ctx.ports.artifacts.read(lockPath)).ok) return null;
+  const check: LockedCheck = async (timeoutMs) => {
+    const r = await acceptance.passesLocked?.(clone, lockPath, timeoutMs);
+    return r?.ok ? r.value : null;
+  };
+  // Only tests that pass on the change as it is can tell a wrong version from a right one.
+  return (await check(TIME_BUDGET_MS)) === true ? check : null;
+}
+
+async function testsCatch(
+  clone: string,
+  testCmd: string,
+  timeoutMs: number,
+  locked: LockedCheck | null,
+  ctx: StageContext,
+): Promise<boolean | null> {
+  if (locked && (await locked(timeoutMs)) === false) return true;
+  const res = await ctx.ports.commands.run(testCmd, clone, timeoutMs);
+  return res.ok ? !res.value.passed : null;
+}
+
 /** True when the tests notice the change, null when it could not be tried. */
 async function isCaught(
   clone: string,
   mutant: MutantSpec,
-  testCmd: string,
-  timeoutMs: number,
+  run: (clone: string) => Promise<boolean | null>,
   ctx: StageContext,
 ): Promise<boolean | null> {
-  const { artifacts, commands } = ctx.ports;
+  const { artifacts } = ctx.ports;
   const path = `${clone}/${mutant.file}`;
   const original = await artifacts.read(path);
   if (!original.ok) return null;
   const wrote = await artifacts.write(path, applyMutantToContent(original.value, mutant));
   if (!wrote.ok) return null;
-  const res = await commands.run(testCmd, clone, timeoutMs);
+  const caught = await run(clone);
   const restored = await artifacts.write(path, original.value);
-  return res.ok && restored.ok ? !res.value.passed : null;
+  return restored.ok ? caught : null;
 }
 
 async function scoreMutants(
@@ -76,12 +110,14 @@ async function scoreMutants(
   if (!base.ok || !base.value.passed) return noScore("the tests do not pass in a fresh copy");
   // A wrong version may hang; three times the normal duration tells a hang from a slow run.
   const timeoutMs = Math.max(30_000, 3 * (ctx.ports.now() - started));
+  const locked = await lockedTestsIn(clone, ctx);
+  const run = (dir: string) => testsCatch(dir, testCmd, timeoutMs, locked, ctx);
   const total = mutants.length;
   const missed: string[] = [];
   for (const m of mutants) {
     if (ctx.ports.now() - started > TIME_BUDGET_MS)
       return noScore("mutation tests ran out of time");
-    const caught = await isCaught(clone, m, testCmd, timeoutMs, ctx);
+    const caught = await isCaught(clone, m, run, ctx);
     if (caught === null) return noScore("a mutation test could not run");
     if (!caught) missed.push(`${m.file}:${m.line} (${m.description})`);
     if ((total - missed.length) * 100 < MIN_KILL_PCT * total) break;

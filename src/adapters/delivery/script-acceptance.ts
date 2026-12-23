@@ -76,6 +76,39 @@ export class ScriptAcceptance implements PipelineAcceptancePort {
     });
   }
 
+  async passesLocked(
+    root: string,
+    lockPath: string,
+    timeoutMs: number,
+  ): Promise<Result<boolean, AdapterError>> {
+    const bun = this.env.SW_BUN || "bun";
+    const cli = this.env.SW_TS_CLI || join(this.libDir, "..", "..", "src", "cli.ts");
+    const perFile = String(Math.max(30, Math.ceil(timeoutMs / 1000)));
+    const r = await runOrFail(this.runner, {
+      argv: [
+        bun,
+        cli,
+        "acceptance",
+        "verify-green",
+        "--lock",
+        lockPath,
+        "--root",
+        root,
+        "--timeout",
+        perFile,
+      ],
+      cwd: root,
+      env: { ...this.env, NO_COLOR: "1" },
+      stdin: "",
+      timeoutMs: timeoutMs * 4,
+    });
+    if (r.timedOut) return err({ kind: "transient", message: "the locked tests timed out" });
+    if (r.exitCode === 0) return ok(true);
+    if (r.exitCode === 1) return ok(false);
+    const why = (r.stderr.trim() || r.stdout.trim()).slice(-500);
+    return err({ kind: "failed", message: `acceptance verify-green exited ${r.exitCode}: ${why}` });
+  }
+
   private async run(
     sub: "prepare" | "gate",
     req: AcceptanceRequest,

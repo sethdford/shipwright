@@ -30,6 +30,8 @@ interface World {
   prState: "open" | "merged";
   /** Does the test suite pass on this source text? */
   passes: (source: string) => boolean;
+  /** Do the run's locked acceptance tests pass on this source text? Unset: the run locked none. */
+  lockedPass?: (source: string) => boolean;
   receipt: Record<string, unknown>;
   tamper: Record<string, unknown>;
   sealed: boolean;
@@ -116,6 +118,8 @@ function world(over: Partial<World> = {}) {
   const w = { ...GOOD, ...over };
   const store = new Map<string, string>([["/clone/src/a.ts", SOURCE]]);
   writeEvidence(w, store);
+  if (w.lockedPass) store.set("/repo/.claude/pipeline-artifacts/acceptance-lock.json", "{}");
+  const lockedRuns: string[] = [];
   const seen = {
     merged: [] as unknown[][],
     comments: [] as string[],
@@ -157,6 +161,12 @@ function world(over: Partial<World> = {}) {
       diffText: async () => w.diff,
       detectTestCmd: async () => "bun test",
     },
+    acceptance: {
+      passesLocked: async (root: string, lock: string) => {
+        lockedRuns.push(`${root} ${lock}`);
+        return ok(w.lockedPass?.(store.get("/clone/src/a.ts") ?? "") ?? false);
+      },
+    },
     handoff: {
       prepare: async () => ok("/clone"),
       cleanup: async () => {
@@ -189,7 +199,7 @@ function world(over: Partial<World> = {}) {
     ports,
     emit: () => {},
   } as unknown as StageContext;
-  return { ctx, seen, store };
+  return { ctx, seen, store, lockedRuns };
 }
 
 const state = (over: Partial<PipelineState> = {}) =>
@@ -278,6 +288,21 @@ describe("pipeline merge stage follows the proved merge rule", () => {
       "tests miss a wrong version of src/a.ts:2",
     );
     expect(seen.cleaned).toBe(1);
+  });
+
+  test("the run's locked acceptance tests catch wrong versions the project's suite misses (#9239)", async () => {
+    const { ctx, seen, lockedRuns } = world({
+      passes: () => true,
+      lockedPass: (s) => s === SOURCE,
+    });
+    const r = await runMergeStage(state(), ctx);
+    expect(r.ok && !r.value.needsApproval).toBe(true);
+    expect(seen.merged).toEqual([[42, SHA]]);
+    expect(lockedRuns[0]).toBe("/clone /repo/.claude/pipeline-artifacts/acceptance-lock.json");
+  });
+
+  test("locked tests that fail on the change as it is are not used to score it", async () => {
+    await expectWait({ passes: () => true, lockedPass: () => false }, "tests miss a wrong version");
   });
 
   test("waits, without slow checks, when the rule refuses for another reason", async () => {
