@@ -192,7 +192,8 @@ async function handleCleanup(port: PrLifecyclePort, io: PrIO): Promise<number> {
       continue;
     }
     const idleMs = now - lastWorkedOnMs(details.value);
-    if (!openedByShipwright(details.value) || !(idleMs > staleMs)) continue;
+    const idleTooLong = Number.isFinite(idleMs) && idleMs > staleMs;
+    if (!openedByShipwright(details.value) || !idleTooLong) continue;
     const ageDays = Math.floor(idleMs / 86_400_000);
     io.out(`▸ Closing stale PR #${pr.number}: ${pr.title} (no work for ${ageDays} days)`);
     await port.commentOnPr(pr.number, buildStaleCloseComment(pr.number, ageDays));
