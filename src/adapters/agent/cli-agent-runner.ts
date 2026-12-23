@@ -22,6 +22,7 @@ import {
   scopeAllowedTools,
 } from "./agent-permissions";
 import { type AgentEnv, agentEnv, isCleanSuccess, tokensOf } from "./agent-sdk-runner";
+import { withOwnTempFolder } from "./own-temp-folder";
 import { wrapInSrt } from "./srt-sandbox";
 import { wrapUntrusted } from "./untrusted";
 
@@ -168,7 +169,12 @@ export class CliAgentRunner implements AgentRunner {
     const env = req.allowedTools.includes("Bash")
       ? { ...this.env, ...(await gitIdentityEnv(this.runner, this.env, req.cwd)) }
       : this.env;
-    if (!this.opts.srt) return runOrFail(this.runner, { argv, ...at, env, timeoutMs });
+    if (!this.opts.srt) {
+      return withOwnTempFolder((folder) => {
+        const own = { ...env, CLAUDE_CODE_TMPDIR: folder };
+        return runOrFail(this.runner, { argv, ...at, env: own, timeoutMs });
+      });
+    }
     const { dispose, ...boxed } = wrapInSrt(argv, env, req.cwd);
     try {
       return await runOrFail(this.runner, { ...boxed, ...at, timeoutMs });
