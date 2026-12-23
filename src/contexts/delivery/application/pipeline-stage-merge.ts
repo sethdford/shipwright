@@ -94,6 +94,9 @@ export async function judgeMerge(
   if (stageOff(state, "merge", "auto_merge")) {
     return refuse("the template sets merge.auto_merge to false, so a person merges");
   }
+  if (state.lockedTestConcern) {
+    return refuse(`the review questions a locked acceptance test: ${state.lockedTestConcern}`);
+  }
   const scope = await loadScope(state, headSha, ctx);
   if (!scope) return refuse("the size of the change at the PR's current commit is unknown");
   if (await ctx.ports.baseMerge?.holdsResolvedConflict(ctx.repoRoot, state.baseBranch)) {
