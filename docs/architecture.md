@@ -327,8 +327,8 @@ sealed sandbox. Tooling: [`tools/port/`](../tools/port).
 - [0054 Acceptance tests get a second reader before they are locked](adr/0054-acceptance-tests-get-a-second-reader.md)
 - [0055 The run retro files its own issues](adr/0055-the-run-retro-files-its-own-issues.md)
 - [0056 The merge record counts every try](adr/0056-the-merge-record-counts-every-try.md)
-- [0058 The engineer can object to a locked acceptance test](adr/0058-the-engineer-can-object-to-a-locked-test.md)
 - [0057 A CI run that waits for a person outlives its machine](adr/0057-a-waiting-ci-run-outlives-its-machine.md)
+- [0058 The engineer can object to a locked acceptance test](adr/0058-the-engineer-can-object-to-a-locked-test.md)
 
 Generated reference: [`docs/reference/cli.md`](reference/cli.md) and
 [`docs/reference/dependency-graph.md`](reference/dependency-graph.md) (`bun run docs:gen`).
