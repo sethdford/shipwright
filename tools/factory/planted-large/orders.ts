@@ -99,7 +99,7 @@ export function percentOff(shop: Shop, code: unknown): number {
     body: "`POST /orders/:id/returns` with `productId` and `quantity` takes back a part of the customer's own order, and answers with the order. The items go back into the stock, and `returned` in the order says how many of each product came back. No more can come back than was ordered, over all returns together: 409. Nothing can come back from a cancelled order: 409. An order with returns can still be cancelled. The report counts only what customers kept, in the revenue and in the best sellers; shipping isn't paid back for a return.",
     change: {
       "src/return-items.ts": `import { ShopError } from "./errors";
-import { kept, type Order } from "./order";
+import { cameBack, kept, type Order } from "./order";
 import type { Shop } from "./shop";
 
 export function returnItems(shop: Shop, order: Order, productId: string, quantity: number): Order {
@@ -109,7 +109,7 @@ export function returnItems(shop: Shop, order: Order, productId: string, quantit
   const left = kept(order).find((line) => line.productId === productId)?.quantity ?? 0;
   if (quantity > left) throw new ShopError(409, "only " + left + " of " + productId + " left");
   shop.stock.giveBack(productId, quantity);
-  const before = order.returned[productId] ?? 0;
+  const before = cameBack(order, productId);
   const after: Order = {
     ...order,
     returned: { ...order.returned, [productId]: before + quantity },
@@ -125,7 +125,7 @@ export function returnItems(shop: Shop, order: Order, productId: string, quantit
         ],
         [
           "  readonly placedAt: number;\n}\n",
-          "  readonly placedAt: number;\n}\n\n/** The lines without what came back. */\nexport const kept = (order: Order): readonly Line[] =>\n  order.lines\n    .map((line) => ({\n      ...line,\n      quantity: line.quantity - (order.returned[line.productId] ?? 0),\n    }))\n    .filter((line) => line.quantity > 0);\n",
+          "  readonly placedAt: number;\n}\n\nexport const cameBack = (order: Order, productId: string): number =>\n  Object.hasOwn(order.returned, productId) ? (order.returned[productId] ?? 0) : 0;\n\n/** The lines without what came back. */\nexport const kept = (order: Order): readonly Line[] =>\n  order.lines\n    .map((line) => ({\n      ...line,\n      quantity: line.quantity - cameBack(order, line.productId),\n    }))\n    .filter((line) => line.quantity > 0);\n",
         ],
       ],
       "src/place-order.ts": [["    price,\n", "    price,\n    returned: {},\n"]],
