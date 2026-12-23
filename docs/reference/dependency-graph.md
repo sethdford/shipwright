@@ -157,6 +157,7 @@ flowchart LR
   adapters_git --> planning
   adapters_git --> quality
   adapters_github --> adapters
+  adapters_github --> adapters_delivery
   adapters_github --> adapters_durability
   adapters_github --> adapters_git
   adapters_github --> adapters_process

@@ -41,4 +41,20 @@ describe("shipwright model-route CLI", () => {
     expect(providers.has("google")).toBe(true);
     expect(providers.has("local")).toBe(true);
   });
+
+  test("without --providers it names only models that a call can reach", async () => {
+    const plan = async (env: Record<string, string>, ...more: string[]) => {
+      const cap = captureIO();
+      await modelRouteCommand.run(["plan", ...more], commandContext(cap, undefined, env));
+      return cap.outLines.join("");
+    };
+    // A key alone changes nothing: the runner uses it only with SHIPWRIGHT_MULTI_MODEL.
+    const alone = await plan({ OPENAI_API_KEY: "k" });
+    expect(alone).toContain("Cross-family reviewer: anthropic/opus (independent=false)");
+    expect(alone).toContain("Only anthropic is set up");
+    const both = await plan({ OPENAI_API_KEY: "k", SHIPWRIGHT_MULTI_MODEL: "1" });
+    expect(both).toContain("independent=true");
+    expect(both).not.toContain("google");
+    expect(await plan({}, "--providers", "anthropic,google")).toContain("Not set up here: google");
+  });
 });

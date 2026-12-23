@@ -32,7 +32,7 @@ export const MORE_GITHUB: readonly Stop[] = [
   { argv: "pm recommend 1", says: /"analysis": \{/ },
   { argv: "predict risk --issue 1", says: /"level":"low"/ },
   { argv: "pr status", says: /#3 .*feat: subtract .*PENDING +SUCCESS/ },
-  { argv: "pr review 3", says: /1 files, \+2\/-1 lines[\s\S]*Review complete for PR #3/ },
+  { argv: "pr review 3", code: 1, says: /No review of PR #3: / },
   { argv: "pr review 9", code: 1, says: /Failed to fetch PR #9: PR #9 not found/ },
   { argv: "pr merge 3", code: 1, says: /Auto-merge is disabled/ },
   { argv: "pr cleanup", says: /No stale PRs/ },

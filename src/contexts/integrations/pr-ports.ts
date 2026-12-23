@@ -1,5 +1,5 @@
 /** Port interface for `shipwright pr` (autonomous PR lifecycle management). */
-import type { AdapterError } from "../../shared/kernel/ports";
+import type { AdapterError, AgentRunner } from "../../shared/kernel/ports";
 import type { Result } from "../../shared/kernel/result";
 import type { PrCheckRun, PrInfo, RiskTierRules } from "./domain/pr-lifecycle";
 
@@ -8,7 +8,14 @@ export interface PrLifecycleConfig {
   readonly staleDays: number;
 }
 
+export interface PrIO {
+  readonly out: (line: string) => void;
+  readonly err: (line: string) => void;
+}
+
 export interface PrLifecyclePort {
+  /** Reads a diff and answers; it gets no tools. */
+  readonly agent: Pick<AgentRunner, "decide">;
   readonly nowMs: () => number;
   readonly readConfig: () => PrLifecycleConfig;
   readonly readRiskTierRules: () => RiskTierRules | null;

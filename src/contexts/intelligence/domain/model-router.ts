@@ -113,6 +113,20 @@ export const FRONTIER_MODEL_CATALOG: readonly CatalogModel[] = [
   },
 ];
 
+/** The providers that a call can reach with these settings: Claude always, the others when set up. */
+export function configuredProviders(
+  env: Readonly<Record<string, string | undefined>>,
+): ModelProvider[] {
+  const flag = (env.SHIPWRIGHT_MULTI_MODEL ?? "").trim().toLowerCase();
+  if (flag !== "1" && flag !== "true") return ["anthropic"];
+  const others: readonly (readonly [ModelProvider, string | undefined])[] = [
+    ["openai", env.OPENAI_API_KEY],
+    ["google", env.GEMINI_API_KEY],
+    ["local", env.SHIPWRIGHT_LOCAL_LLM_URL],
+  ];
+  return ["anthropic", ...others.filter(([, setting]) => setting?.trim()).map(([name]) => name)];
+}
+
 export function inferProviderFromModel(model: string): ModelProvider {
   const lower = model.toLowerCase();
   if (lower.startsWith("local/") || lower.startsWith("ollama/") || lower.startsWith("vllm/")) {
@@ -224,6 +238,6 @@ export function selectCrossFamilyReviewer(
     reviewerProvider: fallback.provider,
     reviewerModel: fallback.model,
     independentFamily: false,
-    rationale: `Single provider configured (${authorProvider}); add openai or google key for independent cross-family review.`,
+    rationale: `Only ${authorProvider} is set up. For a reviewer of another family set SHIPWRIGHT_MULTI_MODEL=1 and OPENAI_API_KEY, GEMINI_API_KEY or SHIPWRIGHT_LOCAL_LLM_URL.`,
   };
 }
