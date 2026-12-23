@@ -155,6 +155,8 @@ export interface PipelineState {
   readonly appProofStatus: "pass" | "fail" | "skipped";
   /** The steward saw the PR green (all checks passed, nothing left to answer); `merge` requires it. */
   readonly stewardDone?: boolean;
+  /** The merge stage merged the PR and GitHub then showed it merged. */
+  readonly mergeConfirmed?: boolean;
   /** The stage a person approved with `pipeline approve`. `--skip-gates` never sets it. */
   readonly approvedStage?: StageId;
   readonly inputTokens: number;

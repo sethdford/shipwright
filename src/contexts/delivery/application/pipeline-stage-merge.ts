@@ -196,7 +196,7 @@ async function mergeOnce(state: PipelineState, ctx: StageContext): Promise<Out> 
   if (pr === null) return fail(`merge: no PR number in "${state.prUrl}"`);
   const report = await inspect(ports, pr, EMPTY_HISTORY, !ctx.opts.ciMode);
   if (!report.ok) return report;
-  if (report.value.state === "merged") return ok({});
+  if (report.value.state === "merged") return ok({ updates: { mergeConfirmed: true } });
   const { decision, headSha } = report.value;
   if (decision.action !== "done") return fail(`merge: PR #${pr} is not green (${decision.reason})`);
   if (state.approvedStage !== "merge") {
@@ -209,6 +209,11 @@ async function mergeOnce(state: PipelineState, ctx: StageContext): Promise<Out> 
   const key = idempotencyKey("pipeline", state.runId, "merge", String(pr), headSha);
   const merged = await merge.call(ctx.ports.githubWriter, ctx.fence, key, pr, headSha);
   if (!merged.ok) return merged;
+  // Success is what GitHub shows afterwards, not what the merge call returned.
+  const after = await ports.reader.pull(pr);
+  if (!after.ok || after.value.state !== "merged") {
+    return fail(`merge: GitHub does not show PR #${pr} merged after the merge call`);
+  }
   ctx.emit(`  ✓ Merged PR #${pr}`);
-  return ok({});
+  return ok({ updates: { mergeConfirmed: true } });
 }

@@ -77,6 +77,7 @@ function world() {
       commentOnIssue: async () => ok("done"),
       mergePullRequestSquash: async (_f: unknown, _k: unknown, pr: number) => {
         merged.push(pr);
+        pull.state = "merged";
         return ok("done");
       },
     },

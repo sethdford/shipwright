@@ -1,5 +1,6 @@
 /** What a finished run reports to the stores that learn from runs: DORA events and the router log. */
 import type { PipelineState } from "../domain/pipeline-types";
+import { classifyRunOutcome } from "../domain/run-outcome";
 import type { PipelinePorts } from "../pipeline-ports";
 
 export const DORA_EVENTS_STREAM = "daemon:events";
@@ -34,6 +35,7 @@ export async function emitDoraCompletionEvent(
         ts_epoch: Math.floor(nowMs / 1000),
         run_id: final.runId,
         result: final.status === "complete" ? "success" : "failure",
+        outcome: classifyRunOutcome(final),
         duration_s: secondsSince(startedAt, nowMs),
         issue: final.issueNumber ? Number(final.issueNumber) || final.issueNumber : undefined,
         pr_url: final.prUrl || undefined,
