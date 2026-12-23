@@ -7,6 +7,7 @@ name: Real model run
 # planted bugs the adversarial round finds in ten small changes, and its false alarms; it stops at $10.
 # `planted-bugs-large` does the same with ten changes that span several files.
 # `foreign` gives it four real issues of projects that it has never seen, each at most $10.
+# `decompose` asks for the split of three old issues of our own, at most $1 each, and saves nothing.
 # `lessons` builds seven issues with and without stored lessons; each run stops at $2, all at $40.
 on:
   workflow_dispatch:
@@ -14,7 +15,7 @@ on:
       scenario:
         description: "Which run"
         type: choice
-        options: [real-model, real-model-five, planted-bugs, planted-bugs-large, lessons, foreign]
+        options: [real-model, real-model-five, planted-bugs, planted-bugs-large, lessons, foreign, decompose]
         default: real-model
       rounds:
         description: "For lessons: how often each issue is built on each side"
@@ -31,6 +32,7 @@ concurrency:
 
 permissions:
   contents: read
+  issues: read
 
 jobs:
   real-model:
@@ -58,7 +60,18 @@ jobs:
           pipx install uv==0.11.32
           bun run foreign check
 
+      - name: Split old issues with the real model
+        if: inputs.scenario == 'decompose'
+        env:
+          CLAUDE_CODE_OAUTH_TOKEN: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          for issue in 9242 8593 8604; do
+            bun src/cli.ts decompose analyze "$issue"
+          done
+
       - name: Run the factory with the real model
+        if: inputs.scenario != 'decompose'
         env:
           CLAUDE_CODE_OAUTH_TOKEN: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
           SCENARIO: ${{ inputs.scenario || 'real-model' }}

@@ -264,7 +264,11 @@ export async function loadPlanGrounding(
   state: PipelineState,
   ctx: StageContext,
 ): Promise<{ readonly text: string; readonly usage: StageUsage }> {
-  const base = await loadGroundingContext(state, ctx);
+  const [subtasks, brief] = await Promise.all([
+    ctx.ports.intelligence?.loadSubtaskPlan?.(ctx.repoRoot, state.issueNumber) ?? "",
+    loadGroundingContext(state, ctx),
+  ]);
+  const base = [subtasks, brief].filter(Boolean).join("\n\n");
   const hint = await explorePlanHint(
     ctx.repoRoot,
     `${state.goal}\n${state.issueBody}`,
