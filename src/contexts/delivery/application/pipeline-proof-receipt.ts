@@ -1,33 +1,52 @@
 /** Builds the proof receipt of a pipeline run from the results of its stages (F2). */
 import { buildTranscriptMerkleTree, type TranscriptLeaf } from "../domain/merge-train";
-import type { PipelineState } from "../domain/pipeline-types";
+import type { PipelineState, StageId } from "../domain/pipeline-types";
 import type { auditDiffIntegrity, ProofMergeRisk, ProofReceipt } from "../domain/proof-receipt";
-import type { planTeam } from "../domain/team-planner";
+import { stageModel } from "../domain/stage-settings";
+import type { AgentRoleName, planTeam } from "../domain/team-planner";
 import type { StageContext } from "./pipeline-stage-intake";
 import { evaluatePipelineV6Governance } from "./pipeline-stage-v6";
 
-function buildPipelineMerkle(
+/** The agent that does a stage's work. Every other stage is Shipwright's own code, without a model. */
+const STAGE_AGENT: Readonly<Partial<Record<StageId, AgentRoleName>>> = {
+  plan: "planner",
+  design: "architect",
+  build: "builder",
+  review: "evaluator",
+};
+
+/** One leaf for each stage that the run finished, with the agent and model that did it. */
+export function stageLeaves(
   state: PipelineState,
   team: ReturnType<typeof planTeam>,
-  commitSha: string,
-  nowIso: string,
-): ProofReceipt["transcriptMerkle"] {
-  const entries = Object.entries(state.stages);
-  const models = team.roles.map((r) => r.model).filter(Boolean);
-  const primaryModel = models[0] ?? "claude";
-  const leaves: TranscriptLeaf[] = (entries.length > 0 ? entries : [["pr", "complete"]]).map(
-    ([stage, status], idx) => ({
+  run: { readonly model: string; readonly commitSha: string; readonly at: string },
+): readonly TranscriptLeaf[] {
+  const done = state.stages.filter(({ id }) => state.stageStatuses[id] === "complete");
+  return done.map(({ id }, idx) => {
+    const actor = STAGE_AGENT[id];
+    const role = team.roles.find((r) => r.role === actor);
+    return {
       seq: idx + 1,
-      actor: team.roles[idx % Math.max(1, team.roles.length)]?.role ?? "builder",
-      modelFamily: models[idx % Math.max(1, models.length)] ?? primaryModel,
-      tool: `stage:${stage}`,
+      actor: actor ?? "shipwright",
+      modelFamily: actor ? stageModel(state, id, run.model, role?.model) : "",
+      tool: `stage:${id}`,
       target: state.issueNumber ? `issue-${state.issueNumber}` : state.runId,
-      digest: `${status}:${commitSha.slice(0, 12) || "head"}`,
-      timestamp: nowIso,
-    }),
-  );
+      digest: `complete:${run.commitSha.slice(0, 12) || "head"}`,
+      timestamp: run.at,
+    };
+  });
+}
+
+function buildPipelineMerkle(input: ReceiptInputs, at: string): ProofReceipt["transcriptMerkle"] {
+  const run = { model: input.ctx.opts.model, commitSha: input.commitSha, at };
+  const leaves = stageLeaves(input.state, input.team, run);
+  if (leaves.length === 0) return undefined;
   const tree = buildTranscriptMerkleTree(leaves);
-  return { root: tree.root, leafCount: tree.leafCount, modelFamilies: tree.modelFamilies };
+  return {
+    root: tree.root,
+    leafCount: tree.leafCount,
+    modelFamilies: tree.modelFamilies.filter(Boolean),
+  };
 }
 
 function attachDigests(
@@ -99,7 +118,7 @@ export function makeProofReceipt(input: ReceiptInputs): ProofReceipt {
     },
     ...(input.mergeRisk ? { mergeRisk: input.mergeRisk } : {}),
     ...(input.formalProof ? { formalProof: input.formalProof } : {}),
-    transcriptMerkle: buildPipelineMerkle(state, team, input.commitSha, generatedAt),
+    transcriptMerkle: buildPipelineMerkle(input, generatedAt),
     v6Governance,
     dora: { selfHealCycles: state.selfHealCount, costUsd: state.costUsd },
   };

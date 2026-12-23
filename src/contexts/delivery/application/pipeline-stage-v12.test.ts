@@ -61,12 +61,10 @@ describe("Live Pipeline Pre-PR Fail-Closed v12 Gate (ADR-0037)", () => {
   });
 
   test("the words of the agent's plan are not part of the request", async () => {
-    const pccReport = { gates: [] } as unknown as Parameters<
-      typeof writeFrontierStageArtifacts
-    >[0]["pccReport"];
+    const evidence = { missing: [], contradicted: [] };
     const res = await writeFrontierStageArtifacts(
       {
-        ...{ artDir: "/a", runId: "r", commitSha: "abc", goal: "Add reaches", pccReport },
+        ...{ artDir: "/a", runId: "r", commitSha: "abc", goal: "Add reaches", evidence },
         issueBody: "calc.ts needs reaches(a, b).",
         planMd: "- [ ] Write the tests\n- [ ] Create one commit",
         diff: "+++ b/calc.ts\n+export const reaches = (a: number, b: number) => (a >= b ? 1 : 0);",

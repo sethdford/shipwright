@@ -13,7 +13,8 @@ export interface ModelRoiRow {
   readonly totalCostUsd: number;
   readonly costPerMergedPrUsd: number | null;
   readonly avgMutationKillPct: number | null;
-  readonly riskGrade: "A" | "B" | "C" | "D" | "F";
+  /** `null` when no finished run names this model: spend alone says nothing about its risk. */
+  readonly riskGrade: "A" | "B" | "C" | "D" | "F" | null;
 }
 
 export interface ModelRoiReport {
@@ -61,7 +62,7 @@ export function classifyModelRiskGrade(
   firstPassPct: number,
   reworkPct: number,
   avgMutationPct: number | null,
-): ModelRoiRow["riskGrade"] {
+): NonNullable<ModelRoiRow["riskGrade"]> {
   const mutOk = avgMutationPct === null || avgMutationPct >= 70;
   if (firstPassPct >= 85 && reworkPct <= 10 && mutOk) return "A";
   if (firstPassPct >= 75 && reworkPct <= 20) return "B";
@@ -107,8 +108,9 @@ function accumulateModelBuckets(
     if (ev.type === "pipeline.completed") {
       const b = get(model);
       b.runs++;
-      if (ev.result === "success" || ev.result === "merged") b.merged++;
-      else b.failed++;
+      // A run that ended well with its PR still open, or with none, has merged nothing.
+      if (ev.outcome === "merged" || ev.result === "merged") b.merged++;
+      else if (ev.result !== "success") b.failed++;
       if ((ev.selfHealCycles ?? 0) > 0 || (ev.iterationNum ?? 1) > 1) b.rework++;
     } else if (ev.type === "quality.mutation_run" && typeof ev.mutationScorePct === "number") {
       const b = get(model);
@@ -173,7 +175,7 @@ function bucketToRow(model: string, b: ModelBucket): ModelRoiRow {
     totalCostUsd: round2(b.costUsd),
     costPerMergedPrUsd: b.merged > 0 ? round2(b.costUsd / b.merged) : null,
     avgMutationKillPct: avgMut,
-    riskGrade: classifyModelRiskGrade(firstPass, rework, avgMut),
+    riskGrade: b.runs > 0 ? classifyModelRiskGrade(firstPass, rework, avgMut) : null,
   };
 }
 
@@ -220,10 +222,10 @@ export function renderModelRoiTable(report: ModelRoiReport): string {
   for (const m of report.models) {
     const cpr = m.costPerMergedPrUsd !== null ? `$${m.costPerMergedPrUsd.toFixed(2)}` : "n/a";
     const mut = m.avgMutationKillPct !== null ? `${m.avgMutationKillPct}%` : "—";
-    const merged = `${m.firstPassMergeRatePct}%`.padStart(7);
-    const rework = `${m.reworkRatePct}%`.padStart(8);
+    const merged = (m.runs > 0 ? `${m.firstPassMergeRatePct}%` : "—").padStart(7);
+    const rework = (m.runs > 0 ? `${m.reworkRatePct}%` : "—").padStart(8);
     lines.push(
-      `  ${m.model.padEnd(16)} ${String(m.runs).padStart(5)} ${merged} ${rework} ${cpr.padStart(8)} ${mut.padStart(6)}   ${m.riskGrade}`,
+      `  ${m.model.padEnd(16)} ${String(m.runs).padStart(5)} ${merged} ${rework} ${cpr.padStart(8)} ${mut.padStart(6)}   ${m.riskGrade ?? "—"}`,
     );
   }
   if (report.recommendations.length > 0) {

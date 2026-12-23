@@ -42,11 +42,13 @@ describe("dashboard frontier routes (A2A v1.0 Agent Card, POST /a2a RPC, /api/ro
     mkdirSync(join(tempHome, ".shipwright"), { recursive: true });
     const nowIso = new Date().toISOString();
     const lines = [
-      JSON.stringify({ type: "pipeline.completed", ts: nowIso, model: "sonnet", result: "success", cost_usd: 1.5 }),
-      JSON.stringify({ type: "pipeline.completed", ts: nowIso, model: "sonnet", result: "success", cost_usd: 1.5 }),
-      JSON.stringify({ type: "pipeline.completed", ts: nowIso, model: "opus", result: "success", cost_usd: 8.0 }),
-      JSON.stringify({ type: "pipeline.completed", ts: nowIso, model: "opus", result: "success", cost_usd: 8.0 }),
+      JSON.stringify({ type: "pipeline.completed", ts: nowIso, model: "sonnet", result: "success", outcome: "merged", cost_usd: 1.5 }),
+      JSON.stringify({ type: "pipeline.completed", ts: nowIso, model: "sonnet", result: "success", outcome: "merged", cost_usd: 1.5 }),
+      JSON.stringify({ type: "pipeline.completed", ts: nowIso, model: "opus", result: "success", outcome: "merged", cost_usd: 8.0 }),
+      JSON.stringify({ type: "pipeline.completed", ts: nowIso, model: "opus", result: "success", outcome: "merged", cost_usd: 8.0 }),
     ];
+    // Ended well, but its pull request is still open.
+    lines.push(JSON.stringify({ type: "pipeline.completed", ts: nowIso, model: "opus", result: "success", outcome: "pr_open" }));
     writeFileSync(join(tempHome, ".shipwright", "events.jsonl"), `${lines.join("\n")}\n`, "utf8");
 
     const url = new URL("http://127.0.0.1:8767/api/roi?days=30");
@@ -58,7 +60,7 @@ describe("dashboard frontier routes (A2A v1.0 Agent Card, POST /a2a RPC, /api/ro
       totalCostUsd: number;
       recommendations: string[];
     };
-    expect(body.totalRuns).toBe(4);
+    expect(body.totalRuns).toBe(5);
     expect(body.totalMerged).toBe(4);
     expect(body.totalCostUsd).toBe(19);
     expect(body.recommendations.length).toBeGreaterThan(0);
@@ -137,7 +139,9 @@ describe("dashboard frontier routes (A2A v1.0 Agent Card, POST /a2a RPC, /api/ro
     };
     expect(body.trust.algorithm).toBe("ed25519");
     expect(body.trust.tiers).toHaveLength(3);
-    expect(body.evolution.paretoFrontier.length).toBeGreaterThan(0);
+    // No run was recorded, so no model is ranked and no sample numbers stand in for one.
+    expect(body.evolution.variants).toEqual([]);
+    expect(body.evolution.paretoFrontier).toEqual([]);
     expect(body.otel.errorRatePct).toBe(50);
     expect(body.otel.action).toBe("trip_breaker_and_rollback");
     expect(body.otel.compiledHoldouts).toBe(1);
@@ -264,11 +268,11 @@ describe("dashboard frontier routes (A2A v1.0 Agent Card, POST /a2a RPC, /api/ro
       const v8Body = (await v8Res?.json()) as {
         version: string;
         adr: string;
-        enginesActive: number;
+        totalEngines: number;
       };
       expect(v8Body.version).toMatch(/^\d+\.\d+\.\d+/);
       expect(v8Body.adr).toBe("ADR-0033");
-      expect(v8Body.enginesActive).toBe(6);
+      expect(v8Body.totalEngines).toBe(6);
 
       const v9Url = new URL("http://localhost:8767/api/frontier/v9");
       const v9Res = await handleFrontierRoute(new Request(v9Url), v9Url, { home });
@@ -276,25 +280,25 @@ describe("dashboard frontier routes (A2A v1.0 Agent Card, POST /a2a RPC, /api/ro
       const v9Body = (await v9Res?.json()) as {
         version: string;
         adr: string;
-        enginesActive: number;
+        totalEngines: number;
       };
       expect(v9Body.version).toMatch(/^\d+\.\d+\.\d+/);
       expect(v9Body.adr).toBe("ADR-0034");
-      expect(v9Body.enginesActive).toBe(6);
+      expect(v9Body.totalEngines).toBe(6);
 
       const v14Url = new URL("http://localhost:8767/api/frontier/v14");
       const v14Res = await handleFrontierRoute(new Request(v14Url), v14Url, { home });
       expect(v14Res?.status).toBe(200);
-      const v14Body = (await v14Res?.json()) as { adr: string; enginesActive: number };
+      const v14Body = (await v14Res?.json()) as { adr: string; totalEngines: number };
       expect(v14Body.adr).toBe("ADR-0039");
-      expect(v14Body.enginesActive).toBe(6);
+      expect(v14Body.totalEngines).toBe(6);
 
       const v15Url = new URL("http://localhost:8767/api/frontier/v15");
       const v15Res = await handleFrontierRoute(new Request(v15Url), v15Url, { home });
       expect(v15Res?.status).toBe(200);
-      const v15Body = (await v15Res?.json()) as { adr: string; enginesActive: number };
+      const v15Body = (await v15Res?.json()) as { adr: string; totalEngines: number };
       expect(v15Body.adr).toBe("ADR-0040");
-      expect(v15Body.enginesActive).toBe(3);
+      expect(v15Body.totalEngines).toBe(3);
     } finally {
       rmSync(home, { recursive: true, force: true });
     }

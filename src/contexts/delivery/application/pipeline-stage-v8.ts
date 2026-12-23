@@ -17,7 +17,7 @@ import {
   type PlanMilestone,
   scoreIssueAmbiguity,
 } from "../../planning";
-import type { PccReport } from "../../quality";
+import type { PccEvidence } from "../domain/pcc-evidence";
 import type { ProofReceipt } from "../domain/proof-receipt";
 
 export interface PipelineV8Input {
@@ -26,7 +26,8 @@ export interface PipelineV8Input {
   readonly goal: string;
   readonly planMd: string;
   readonly receipt: ProofReceipt;
-  readonly pccReport: PccReport;
+  /** A gate that nobody ran is missing here, not contradicted, and teaches nothing. */
+  readonly evidence: PccEvidence;
 }
 
 export interface PipelineV8Assurance {
@@ -39,18 +40,17 @@ export interface PipelineV8Assurance {
 
 function buildFailureTraces(
   runId: string,
-  pccReport: PccReport,
+  evidence: PccEvidence,
   receipt: ProofReceipt,
 ): readonly ExecutionFailureTrace[] {
   const traces: ExecutionFailureTrace[] = [];
-  for (const g of pccReport.gates) {
-    if (g.passed) continue;
+  for (const [idx, finding] of evidence.contradicted.entries()) {
     traces.push({
-      traceId: `${runId}:${g.id}`,
+      traceId: `${runId}:gate-${idx + 1}`,
       source: "pcc",
-      category: g.id,
-      summary: g.detail,
-      offendingPattern: g.id,
+      category: "merge-gate",
+      summary: finding,
+      offendingPattern: finding.slice(0, 48),
       targetPath: "pcc-bundle",
       severity: "critical",
     });
@@ -72,7 +72,7 @@ function buildFailureTraces(
 /** Reads the goal, the plan and the failed gates of this run. */
 export function evaluatePipelineV8Assurance(input: PipelineV8Input): PipelineV8Assurance {
   const socratic = compileTracesToBehavioralRules(
-    buildFailureTraces(input.runId, input.pccReport, input.receipt),
+    buildFailureTraces(input.runId, input.evidence, input.receipt),
   );
   return {
     schema: 1,

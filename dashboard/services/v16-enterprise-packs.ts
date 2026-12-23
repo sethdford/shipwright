@@ -17,7 +17,7 @@ export interface V16EnterpriseEngine {
     | "db-migrations"
     | "mlops-compliance";
   readonly command: string;
-  readonly status: "active";
+  readonly status: "available";
   readonly detail: string;
 }
 
@@ -36,8 +36,6 @@ export interface V16EnterpriseScorecard {
   readonly version: string;
   readonly adr: "ADR-0041";
   readonly generation: "universal-verified-autonomous-control-plane";
-  readonly zeroBashCommands: "100/100";
-  readonly enginesActive: number;
   readonly totalEngines: number;
   readonly telemetry: V16LiveTelemetry;
   readonly engines: readonly V16EnterpriseEngine[];
@@ -49,7 +47,7 @@ const V16_ENGINES: readonly V16EnterpriseEngine[] = [
     name: "Pack 1: Autonomous Operations & AIOps Remediation",
     domain: "ops-aiops",
     command: "shipwright ops demo --json",
-    status: "active",
+    status: "available",
     detail:
       "Z3 QF_LIA blast-radius, quorum, traffic-shift & cost proofs paired with F10-fenced OpsWriter (FenceToken + IdempotencyKey) and automatic inverse rollbacks.",
   },
@@ -58,7 +56,7 @@ const V16_ENGINES: readonly V16EnterpriseEngine[] = [
     name: "Pack 2: Verified Data & Analytics Pipelines",
     domain: "data-pipelines",
     command: "shipwright data demo --json",
-    status: "active",
+    status: "available",
     detail:
       "Schema-evolution widening checks, Z3 column-level PUBLIC/INTERNAL/PII/PCI non-interference with SHA-256 declassifiers, Shadow-Twin drift bounds & F10 DataWriter.",
   },
@@ -67,7 +65,7 @@ const V16_ENGINES: readonly V16EnterpriseEngine[] = [
     name: "Pack 3: IaC Policy Verifier & Cloud FinOps",
     domain: "iac-finops",
     command: "shipwright iac demo --json",
-    status: "active",
+    status: "available",
     detail:
       "Z3 QF_LIA Terraform & Kubernetes security proofs (zero IAM wildcards, public S3 buckets, open DB ports, privileged pods) plus p99-headroom FinOps right-sizing.",
   },
@@ -76,7 +74,7 @@ const V16_ENGINES: readonly V16EnterpriseEngine[] = [
     name: "Pack 4: Zero-Trust Supply-Chain & Binary Release",
     domain: "supply-chain",
     command: "shipwright supply-chain demo --json",
-    status: "active",
+    status: "available",
     detail:
       "CycloneDX SBOM & lockfile pinning, live Rust ELF64 binary-verifier-rs audit, hermetic seccomp-bpf + RLIMIT_CORE=0 sandbox, and 67-chain WOTS-SHA256-w16 attestation.",
   },
@@ -85,7 +83,7 @@ const V16_ENGINES: readonly V16EnterpriseEngine[] = [
     name: "Pack 5: Zero-Downtime Database & Schema Migrations",
     domain: "db-migrations",
     command: "shipwright migrate demo --json",
-    status: "active",
+    status: "available",
     detail:
       "Z3 expand-contract DDL lock-safety proof, live dual-version (N-1 / N+1) SQLite query verification, mandatory rollback SQL, and F10-fenced MigrationWriter.",
   },
@@ -94,7 +92,7 @@ const V16_ENGINES: readonly V16EnterpriseEngine[] = [
     name: "Pack 6: MLOps Release Gate & Regulated Compliance",
     domain: "mlops-compliance",
     command: "shipwright comply demo --json",
-    status: "active",
+    status: "available",
     detail:
       "Honesty Lock ML/LLM release gate (zero silent arm drops + paired sign-test), Z3 financial double-entry conservation proof, and WOTS-signed SOC 2 / ISO 27001 / HIPAA bundles.",
   },
@@ -149,8 +147,6 @@ export function loadV16EnterpriseScorecard(
     version: versionOverride ?? resolveVersion(),
     adr: "ADR-0041",
     generation: "universal-verified-autonomous-control-plane",
-    zeroBashCommands: "100/100",
-    enginesActive: V16_ENGINES.length,
     totalEngines: V16_ENGINES.length,
     telemetry: loadV16Telemetry(home),
     engines: V16_ENGINES,

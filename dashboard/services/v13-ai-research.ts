@@ -11,7 +11,7 @@ export interface V13ResearchEngine {
   readonly name: string;
   readonly sourceTrack: string;
   readonly command: string;
-  readonly status: "active";
+  readonly status: "available";
   readonly detail: string;
 }
 
@@ -38,8 +38,6 @@ export interface V13ResearchScorecard {
   readonly adr: "ADR-0038";
   readonly generation: "ai-research-v39-verified-autonomy";
   readonly sourceRepo: "sethdford/ai-research@v39.1.0";
-  readonly zeroBashCommands: "100/100";
-  readonly enginesActive: number;
   readonly totalEngines: number;
   readonly telemetry: V13LiveTelemetry;
   readonly engines: readonly V13ResearchEngine[];
@@ -51,7 +49,7 @@ const V13_ENGINES: readonly V13ResearchEngine[] = [
     name: "Pre-Execution Spec Lock, Eval-Arm Accountability & Live Gate Mutator",
     sourceTrack: "honesty-kit",
     command: "shipwright guard lock --demo && shipwright eval mutate-gates",
-    status: "active",
+    status: "available",
     detail:
       "L1/L5/L6 spec locks, 100% prereg-arms vs results-verdicts accounting, and 10/10 live production gate mutation harness (0% FPR).",
   },
@@ -60,7 +58,7 @@ const V13_ENGINES: readonly V13ResearchEngine[] = [
     name: "Live Z3 Statement #probe & B1–B8 Unseen-Session Claim Gate",
     sourceTrack: "verified-claims-pipeline",
     command: "shipwright spec probe --demo",
-    status: "active",
+    status: "available",
     detail:
       "3-query Z3 QF_LIA non-triviality #probe (VACUOUS/TRIVIAL/REFUTED/NON_TRIVIAL) plus all 8 unseen-session B1–B8 bypass defenses.",
   },
@@ -69,7 +67,7 @@ const V13_ENGINES: readonly V13ResearchEngine[] = [
     name: "Zero-Crate Rust Dual-Kernel Verifier & Independent RUP LRAT Checker",
     sourceTrack: "dual-kernel-rs · lean4export-fidelity-audit · TrieLRAT",
     command: "shipwright prove dual-kernel --self-test",
-    status: "active",
+    status: "available",
     detail:
       "Offline-compiled std-only Rust verifier (27/27 self-test, 0 FP/FN, FIPS 180-4 SHA-256) paired with independent RUP LRAT UNSAT checker.",
   },
@@ -78,7 +76,7 @@ const V13_ENGINES: readonly V13ResearchEngine[] = [
     name: "De Bruijn Pre-Order AST Alpha-Canonicalizer & Dynamic invariant_probes",
     sourceTrack: "agent-research-oversight",
     command: "shipwright eval probes --demo",
-    status: "active",
+    status: "available",
     detail:
       "Zero-dep De Bruijn AST with pure helper beta-reduction (60-case multi-domain fuzzer: 0/30 FPR, 30/30 TPR) and no-diff baseline probes.",
   },
@@ -87,7 +85,7 @@ const V13_ENGINES: readonly V13ResearchEngine[] = [
     name: "AutoSpec-Fix Deterministic Counterexample Witness Synthesis & CEGAR",
     sourceTrack: "autospec-fix",
     command: "shipwright spec repair --demo",
-    status: "active",
+    status: "available",
     detail:
       "Synthesizes concrete failing witnesses, contract repair patches, and CEGAR directives directly from failed #probe/satisficing/B1–B8 gates.",
   },
@@ -96,7 +94,7 @@ const V13_ENGINES: readonly V13ResearchEngine[] = [
     name: "Exact Wasserstein-1 DRO TailCVaR & Z3 QF_LRA Continuous Drift Prover",
     sourceTrack: "dro-portfolio-lean (Mathlib Remark 6.6 & RU.lean)",
     command: "shipwright canary dro --demo",
-    status: "active",
+    status: "available",
     detail:
       "Rockafellar–Uryasev empirical CVaR + Remark 6.6 epsilon/alpha shift guarding BATS budgets & Canary SLO rollbacks with live Z3 QF_LRA.",
   },
@@ -159,8 +157,6 @@ export function loadV13ResearchScorecard(
     adr: "ADR-0038",
     generation: "ai-research-v39-verified-autonomy",
     sourceRepo: "sethdford/ai-research@v39.1.0",
-    zeroBashCommands: "100/100",
-    enginesActive: V13_ENGINES.length,
     totalEngines: V13_ENGINES.length,
     telemetry: loadV13Telemetry(home),
     engines: V13_ENGINES,
