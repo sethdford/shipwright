@@ -5,6 +5,7 @@ import {
   describeWait,
   exitWhenDone,
   installShutdown,
+  lastLineOf,
   reportWhileRunning,
   ShutdownRegistry,
 } from "./shutdown";
@@ -80,6 +81,28 @@ test("the wait report lists the last children to finish under the running ones",
     "no child process or agent call is running (waiting inside shipwright itself)\n" +
       "  last to finish:\n    pid 3, exit 0, ended 12:11:30Z after 120s: bash acceptance-exec.sh",
   );
+});
+
+test("the wait report names the last output line when nothing runs (#9225 AC-1, AC-2)", () => {
+  const line = "Steward PR #1: wait (1 check(s) still running)";
+  const text = describeWait([], [], line);
+  expect(text).toContain(`last output: ${line}`);
+  expect(text).not.toContain("waiting inside shipwright itself");
+  expect(describeWait([], [], "  ")).toBe(describeWait([]));
+});
+
+test("the last output line is cut to 200 characters (#9225 AC-3)", () => {
+  expect(describeWait([], [], `  ${"x".repeat(250)}`)).toEndWith(`last output: ${"x".repeat(200)}`);
+});
+
+test("running children are listed and the last output line is not (#9225 AC-4)", () => {
+  expect(describeWait(["pid 7 sleep"], [], "done")).toBe(describeWait(["pid 7 sleep"]));
+});
+
+test("lastLineOf keeps the last non-empty line and falls back to the previous one", () => {
+  expect(lastLineOf("a\n  b  \n\n", "z")).toBe("b");
+  expect(lastLineOf("\n  \n", "z")).toBe("z");
+  expect(lastLineOf("")).toBeUndefined();
 });
 
 test("SIGINT exits 130, and a second signal does not repeat the shutdown", async () => {

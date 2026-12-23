@@ -68,13 +68,31 @@ export function exitWhenDone(
   (timer as { unref?: () => void }).unref?.();
 }
 
-/** What a long-running command is waiting on: its running children, oldest first. */
-export function describeWait(running: readonly string[], finished: readonly string[] = []): string {
+/** The last non-empty, trimmed line in `chunk`, or `previous` when the chunk has none. */
+export function lastLineOf(chunk: string, previous?: string): string | undefined {
+  const lines = chunk.split("\n").map((l) => l.trim());
+  return lines.findLast((l) => l !== "") ?? previous;
+}
+
+/**
+ * What a long-running command is waiting on: its running children, oldest first. With nothing
+ * running it names the last line the command printed, so a steward polling CI does not read like
+ * a hang (#9225).
+ */
+export function describeWait(
+  running: readonly string[],
+  finished: readonly string[] = [],
+  lastOutput?: string,
+): string {
   const list = (lines: readonly string[]) => lines.map((r) => `    ${r}`).join("\n");
+  const last = lastOutput?.trim().slice(0, 200);
+  const idle = last
+    ? `no child process or agent call is running; last output: ${last}`
+    : "no child process or agent call is running (waiting inside shipwright itself)";
   const now =
     running.length > 0
       ? `waiting on ${running.length} child process(es) or agent call(s):\n${list(running)}`
-      : "no child process or agent call is running (waiting inside shipwright itself)";
+      : idle;
   return finished.length > 0 ? `${now}\n  last to finish:\n${list(finished)}` : now;
 }
 
