@@ -29,8 +29,6 @@ export interface CheckFailure {
   readonly signature: string;
   /** The log lines that explain the failure (empty when no log could be read). */
   readonly excerpt: string;
-  /** Why no log could be read. */
-  readonly unread?: string;
 }
 
 const FAILED = new Set(["failure", "timed_out", "startup_failure"]);
@@ -155,8 +153,6 @@ export interface FailedCheckInput {
   readonly run: CheckRun;
   /** The job log, or "" when it could not be read. */
   readonly log: string;
-  /** Why the log could not be read. */
-  readonly unread?: string;
 }
 
 /** Maps `checkKey(run)` on the base commit to the normalized failure signatures observed there. */
@@ -191,7 +187,7 @@ export function triageFailures(
   failed: readonly FailedCheckInput[],
   baseFailures: BaseFailures,
 ): CheckFailure[] {
-  return failed.map(({ run, log, unread }) => {
+  return failed.map(({ run, log }) => {
     const kind: FailureKind = kindFor(run, log, baseFailures);
     return {
       name: run.name,
@@ -199,7 +195,6 @@ export function triageFailures(
       jobId: run.jobId,
       signature: failureSignature(run.name, log),
       excerpt: failureExcerpt(log),
-      ...(unread ? { unread } : {}),
     };
   });
 }

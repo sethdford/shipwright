@@ -166,19 +166,6 @@ test("jobLog returns the log, keeping only the tail of a huge one", async () => 
   expect(big.ok && big.value.endsWith("END")).toBe(true);
 });
 
-test("jobLog waits for a log that GitHub does not serve yet, then gives up with the reason", async () => {
-  const done = { exitCode: 0, stdout: "log text", stderr: "", timedOut: false };
-  const notYet = { ...done, exitCode: 1, stdout: "", stderr: "gh: Not Found (HTTP 404)" };
-  const reader = (readyAfter: number) => {
-    let asked = 0;
-    const run = async () => (++asked > readyAfter ? done : notYet);
-    return new GhStewardReader({ run }, false, async () => {});
-  };
-  expect(await reader(3).jobLog(9)).toEqual({ ok: true, value: "log text" });
-  const never = await reader(1000).jobLog(9);
-  expect(!never.ok && never.error.message).toContain("404");
-});
-
 test("comments reads all three kinds, marks outdated inline comments, sorts oldest first", async () => {
   const base = { login: "alice", association: "MEMBER" };
   const runner = new FakeProcessRunner([

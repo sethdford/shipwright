@@ -120,8 +120,6 @@ function stateFor(v: {
 
 const MERGEABLE_TRIES = 6;
 const MERGEABLE_PAUSE_MS = 3000;
-/** GitHub serves a job's log only some seconds after the job ends; until then it is a 404. */
-const LOG_TRIES = 10;
 
 export class GhStewardReader implements StewardReader {
   /** inActions: running in GitHub Actions (GITHUB_ACTIONS=true), where gh may hold the built-in token. */
@@ -229,12 +227,7 @@ export class GhStewardReader implements StewardReader {
   }
 
   async jobLog(jobId: number): Promise<Result<string, AdapterError>> {
-    const read = () => ghGet(this.runner, `${REPO}/actions/jobs/${jobId}/logs`, null);
-    let r = await read();
-    for (let i = 1; i < LOG_TRIES && !(r.ok && r.value.trim()); i++) {
-      await this.pause();
-      r = await read();
-    }
+    const r = await ghGet(this.runner, `${REPO}/actions/jobs/${jobId}/logs`, null);
     if (!r.ok) return r;
     return ok(r.value.length > MAX_LOG_BYTES ? r.value.slice(-MAX_LOG_BYTES) : r.value);
   }
