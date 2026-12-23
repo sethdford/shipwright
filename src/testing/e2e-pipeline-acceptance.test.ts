@@ -55,8 +55,11 @@ const git = (...args: string[]): string => {
   return r.stdout.toString().trim();
 };
 
-/** A `claude` on PATH that counts its calls and gives the same JSON answer every time. */
-function stubWriter(text: string): () => number {
+/**
+ * A `claude` on PATH that gives the same JSON answer every time. Counts the calls of the test writer, or
+ * those of the second reader (ADR-0054), for whom that answer is no objection.
+ */
+function stubWriter(text: string): (who?: "writer" | "reader") => number {
   const bin = join(env.root, "bin");
   mkdirSync(bin, { recursive: true });
   const reply = {
@@ -68,13 +71,11 @@ function stubWriter(text: string): () => number {
   writeFileSync(join(bin, "reply.json"), JSON.stringify(reply));
   writeFileSync(
     join(bin, "claude"),
-    `#!/usr/bin/env bash\ncat > /dev/null\necho x >> "${bin}/calls"\ncat "${bin}/reply.json"\n`,
+    `#!/usr/bin/env bash\nwho=writer\n[[ "$(cat)" == *"second reader"* ]] && who=reader\necho x >> "${bin}/$who"\ncat "${bin}/reply.json"\n`,
   );
   chmodSync(join(bin, "claude"), 0o755);
-  return () =>
-    existsSync(join(bin, "calls"))
-      ? readFileSync(join(bin, "calls"), "utf8").trim().split("\n").length
-      : 0;
+  return (who = "writer") =>
+    existsSync(join(bin, who)) ? readFileSync(join(bin, who), "utf8").trim().split("\n").length : 0;
 }
 
 beforeEach(() => {
@@ -170,6 +171,7 @@ describe("pipeline acceptance tests, end to end", () => {
       expect(r.out).toContain("Acceptance tests pass");
       expect(r.status).toBe("complete");
       expect(calls()).toBe(1);
+      expect(calls("reader")).toBe(1);
       expect(r.requests[0]?.lockedTests).toEqual([TEST_PATH]);
       expect(r.requests[0]?.goal).toContain("ACCEPTANCE TESTS (spec-first, locked)");
       const log = git("log", "--reverse", "--format=%s", "main..HEAD").split("\n");
