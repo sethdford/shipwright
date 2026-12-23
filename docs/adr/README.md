@@ -69,6 +69,7 @@ what agents are told, so do it in its own reviewed PR.
 | [0053](0053-adversarial-rounds-block-only-with-a-failing-test.md) | An agent attacks each change with tests; only a failing test that a second look finds fair sends it back | accepted | Delivery |
 | [0054](0054-acceptance-tests-get-a-second-reader.md) | Before acceptance tests are locked, a second reader sends back tests that no correct change can pass | accepted | Verification |
 | [0055](0055-the-run-retro-files-its-own-issues.md) | The run retro files an issue for each fixable cause that stopped pipeline runs, once a day (at most 3), and a change to what Shipwright may do alone always waits for a person | accepted | Learning |
+| [0056](0056-the-merge-record-counts-every-try.md) | The public merge record counts every issue the pipeline tried, from GitHub's own list of runs; "merged with no help" needs the run's word, GitHub's merge time, only pipeline commits and no restart by hand; a paced queue feeds it | accepted | Observability |
 
 ## How the records fit together
 

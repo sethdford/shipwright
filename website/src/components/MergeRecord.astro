@@ -1,0 +1,188 @@
+---
+/** The merge record as numbers, reasons and one row per issue. Built from public data, ADR-0056. */
+import { OUTCOME_WORDS } from "../../../tools/record/summary";
+import { mergeRecord as record } from "../record";
+
+const day = (iso: string) =>
+  new Date(iso).toLocaleDateString("en-US", { month: "short", day: "numeric", timeZone: "UTC" });
+const when = record
+  ? new Date(record.generatedAt).toLocaleString("en-US", {
+      dateStyle: "long",
+      timeStyle: "short",
+      timeZone: "UTC",
+    })
+  : "";
+const repo = record ? `https://github.com/${record.repo}` : "";
+const periods = record
+  ? ([
+      ["All", record.all],
+      ["Last 30 days", record.last30Days],
+      ["Last 7 days", record.last7Days],
+      ...(record.harder.tried ? [["Harder issues, counted apart", record.harder]] : []),
+    ] as [string, typeof record.all][])
+  : [];
+---
+
+{!record && <p>The count isn't part of this build. The latest one is on the shipwright-data branch on GitHub.</p>}
+{
+  record && (
+    <div class="record">
+      <p class="headline">
+        <strong>{record.all.mergedAlone}</strong> of <strong>{record.all.tried}</strong> issues
+        merged with no help
+      </p>
+      <p class="as-of">
+        Counted {when} UTC, starting {day(`${record.since}T00:00:00Z`)}.
+        {record.running > 0 && ` ${record.running} more running now.`}
+      </p>
+
+      <h2 id="by-period">By period</h2>
+      <div class="scroll" tabindex="0" role="region" aria-label="Results by period">
+        <table>
+          <thead>
+            <tr>
+              <th>Period</th>
+              <th class="n">Tried</th>
+              <th class="n">Merged with no help</th>
+              <th class="n">Rate</th>
+              <th class="n">95% interval</th>
+              <th class="n">Merged with help</th>
+              <th class="n">PR open</th>
+              <th class="n">Stopped or declined</th>
+            </tr>
+          </thead>
+          <tbody>
+            {periods.map(([label, t]) => (
+              <tr>
+                <th scope="row">{label}</th>
+                <td class="n">{t.tried}</td>
+                <td class="n">{t.mergedAlone}</td>
+                <td class="n">{t.ratePercent === null ? "none" : `${t.ratePercent}%`}</td>
+                <td class="n">
+                  {t.intervalPercent ? `${t.intervalPercent[0]} to ${t.intervalPercent[1]}%` : ""}
+                </td>
+                <td class="n">{t.mergedAfterRestart + t.mergedByPerson}</td>
+                <td class="n">{t.prOpen}</td>
+                <td class="n">{t.stopped + t.declined}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+
+      <h2 id="reasons">Why the rest didn't merge on their own</h2>
+      <ul class="reasons">
+        {record.reasons.map((r) => (
+          <li>
+            <span class="bar" style={`--share:${r.issues.length / record.reasons[0].issues.length}`} />
+            <span class="count">{r.issues.length}</span>
+            <span>{r.why}</span>
+          </li>
+        ))}
+      </ul>
+
+      <h2 id="issues">Every issue</h2>
+      <div class="scroll" tabindex="0" role="region" aria-label="Every issue tried">
+        <table>
+          <thead>
+            <tr>
+              <th>Issue</th>
+              <th>First run</th>
+              <th>Result</th>
+              <th class="n">Runs</th>
+              <th class="n">Minutes</th>
+              <th class="n">Cost</th>
+            </tr>
+          </thead>
+          <tbody>
+            {record.issues.map((r) => (
+              <tr class:list={[{ alone: r.outcome === "merged_alone" }]}>
+                <td class="issue">
+                  <a href={`${repo}/issues/${r.issue}`}>#{r.issue}</a> {r.title}
+                  {r.group === "harder" && " (harder)"}
+                </td>
+                <td class="day">{day(r.firstRunAt)}</td>
+                <td class="result">
+                  <span class="outcome">{OUTCOME_WORDS[r.outcome]}</span>
+                  {r.why && <span class="why">{r.why}</span>}
+                  {r.pr && <a class="pr" href={`${repo}/pull/${r.pr}`}>PR {r.pr}</a>}
+                </td>
+                <td class="n">
+                  <a href={`${repo}/actions/runs/${r.runIds.at(-1)}`}>{r.runIds.length}</a>
+                </td>
+                <td class="n">{r.runMinutes}</td>
+                <td class="n">{r.costUsd === null ? "" : `$${r.costUsd.toFixed(2)}`}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+    </div>
+  )
+}
+
+<style>
+  .headline {
+    font-family: Archivo, sans-serif;
+    font-size: var(--sl-text-2xl);
+    line-height: 1.25;
+    color: var(--sl-color-white);
+  }
+  .headline strong {
+    font-size: 1.8em;
+    font-variant-numeric: tabular-nums;
+  }
+  .as-of,
+  .why {
+    color: var(--sl-color-gray-2);
+  }
+  .scroll {
+    overflow-x: auto;
+  }
+  .record table {
+    display: table;
+    width: 100%;
+    font-size: var(--sl-text-sm);
+  }
+  .n {
+    text-align: right;
+    font-variant-numeric: tabular-nums;
+  }
+  .day {
+    white-space: nowrap;
+  }
+  .issue {
+    min-width: 11rem;
+  }
+  .result {
+    min-width: 12rem;
+  }
+  .why,
+  .pr {
+    display: block;
+  }
+  .alone .outcome {
+    font-weight: 700;
+    color: var(--sl-color-white);
+  }
+  .reasons {
+    list-style: none;
+    padding: 0;
+  }
+  .reasons li {
+    display: grid;
+    grid-template-columns: 7rem 2ch 1fr;
+    gap: 0.75rem;
+    align-items: center;
+  }
+  .bar {
+    height: 0.6rem;
+    width: calc(var(--share) * 100%);
+    border-radius: 2px;
+    background: var(--sl-color-accent);
+  }
+  .count {
+    text-align: right;
+    font-variant-numeric: tabular-nums;
+  }
+</style>
