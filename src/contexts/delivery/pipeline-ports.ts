@@ -163,8 +163,8 @@ export interface PipelineLoopRunner {
 
 export interface PipelineRouteAdvice {
   readonly decisionId: string;
-  /** False in shadow mode: the decision is only logged and must not change the run (ADR-0014). */
-  readonly applies: boolean;
+  /** What the run takes over: the team's size (ADR-0060), also attempts and budget, or only a log. */
+  readonly applies: "size" | "all" | "nothing";
   readonly tier: WorkTier;
   readonly score: number;
   readonly model: string;

@@ -73,6 +73,7 @@ what agents are told, so do it in its own reviewed PR.
 | [0057](0057-a-waiting-ci-run-outlives-its-machine.md) | A CI run that waits for a person is kept, and a new machine goes on with it once a person approves | accepted | Delivery |
 | [0058](0058-the-engineer-can-object-to-a-locked-test.md) | The engineer can object to a locked acceptance test: an independent reader decides, the writer replaces it at most once, and a person then merges | accepted | Verification |
 | [0059](0059-no-answer-is-not-a-finding.md) | A check that gives no answer is asked again at most twice, never sent to the engineer, and never counts as approval | accepted | Verification |
+| [0060](0060-the-router-sizes-the-team.md) | The router sizes the team of an issue that nobody sized, within the usual budget and attempts; a test specialist reviews large ones | accepted | Intelligence |
 
 ## How the records fit together
 
@@ -100,7 +101,7 @@ Run-the-app proof boots the changed app inside the trust boundary and attaches v
 evidence to the PR (0019).
 
 **Doing the work better (0014, 0015, 0016, 0017, 0020).** The compute router sizes each run by
-difficulty and runs in shadow mode until the ratchet supports applying it (0014). Acceptance tests
+difficulty (0014) and picks the team of an issue that nobody sized, within the usual budget (0060). Acceptance tests
 are written before the code, proven to fail, locked outside the agent's reach, and gate the build
 (0015). Agents query a persistent model of the repository instead of grepping from scratch (0016).
 After a PR opens, the PR steward triages CI failures, answers review comments and pushes bounded

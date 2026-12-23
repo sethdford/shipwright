@@ -106,7 +106,7 @@ These run in every template. Details: [How a Change Earns Its PR](/shipwright/gu
 | Step | When | What it does | Switch (default) |
 | --- | --- | --- | --- |
 | **Intake gate** | intake | Sanitizes issue text, frames it as data, refuses clear injection attempts until a maintainer adds `shipwright:input-reviewed` | always on |
-| **Compute router** | intake | Scores difficulty and logs a route for template, model, effort, attempts and cost cap | `SHIPWRIGHT_ROUTE_MODE` (`shadow`; `apply` uses its tier and attempts in every stage) |
+| **Compute router** | intake | Scores difficulty. An issue that no label sizes gets a smaller or stronger team; the cost cap stays the same | `SHIPWRIGHT_ROUTE_MODE` (`size`; `shadow` only logs; `apply` also uses its attempts and cost cap) |
 | **Governance brief** | build prompt | Accepted ADRs, policies and up to 5 active lessons, from the base commit | `SHIPWRIGHT_GOVERNANCE` (on) |
 | **Repository model** | plan and build | A brief of likely files, plus the `repomodel` MCP tools | `SHIPWRIGHT_REPO_MODEL` (on) |
 | **Patch handoff** | build | The loop runs in a disposable clone; its work is judged and applied as a patch | always on |
@@ -117,7 +117,7 @@ These run in every template. Details: [How a Change Earns Its PR](/shipwright/gu
 | **Cost record** | end of run | One ledger row per run with its PR number | always on |
 
 ```bash
-# A hardened run: block on verifier hard stops and apply the router's choices
+# A hardened run: block on verifier hard stops and apply all of the router's choices
 SHIPWRIGHT_VERIFY=enforce SHIPWRIGHT_ROUTE_MODE=apply \
   shipwright pipeline start --issue 42
 ```
