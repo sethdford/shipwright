@@ -15,6 +15,7 @@ import { FakeProcessRunner } from "../../testing/fake-process-runner";
 import { createTestEnv } from "../../testing/test-env";
 import { SqliteDurability } from "../durability/sqlite";
 import { BunProcessRunner } from "../process/bun-process-runner";
+import { RunHistoryReader } from "../state/run-history-reader";
 import { FsDaemonConfigStore } from "./fs-daemon-config";
 import { FsDaemonObservabilityReader } from "./fs-daemon-obs";
 import { GhDaemonIssueSource } from "./gh-daemon-issues";
@@ -154,7 +155,12 @@ describe("daemon adapters and SqliteDurability integration", () => {
         JSON.stringify({ patterns: [{ pattern: "timeout", stage: "test", count: 4 }] }),
       );
 
-      const obs = new FsDaemonObservabilityReader(env.stateDir, env.stateDir, scriptsDir);
+      const obs = new FsDaemonObservabilityReader(
+        env.stateDir,
+        env.stateDir,
+        scriptsDir,
+        new RunHistoryReader(env.home, env.stateDir),
+      );
       const events = await obs.readLegacyEvents();
       expect(events.ok && events.value?.length).toBe(1);
       const state = await obs.readLegacyState();

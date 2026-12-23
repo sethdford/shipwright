@@ -50,7 +50,7 @@ interface JournalSnapshot {
   readonly startedAt: string;
   readonly lastPoll: string;
   readonly activeJobs: DaemonActiveJobView[];
-  readonly queued: number[];
+  readonly queued: readonly number[];
   readonly completed: DaemonCompletedJobView[];
   readonly hold: string | null;
 }
@@ -89,7 +89,7 @@ async function readJournalStatus(ports: DaemonPorts): Promise<JournalSnapshot> {
     startedAt: lastAt("daemon.started") ?? "unknown",
     lastPoll: lastAt("daemon.poll") ?? "never",
     activeJobs: [...activeMap.values()],
-    queued: [],
+    queued: [...new Set(ports.obs.queuedIssues())],
     completed,
     hold: holdOf(rows),
   };

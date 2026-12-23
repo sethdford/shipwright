@@ -12,6 +12,8 @@ export interface DaemonEvent {
   readonly issue?: string | number;
   readonly cycle?: number;
   readonly passed?: boolean | string;
+  /** How often the run had to repair its own work after a failed stage. */
+  readonly selfHealCycles?: number;
 }
 
 export interface StageTiming {
@@ -122,8 +124,31 @@ function computeStageTimings(events: readonly DaemonEvent[]): StageTiming[] {
     .sort((a, b) => b.avg - a.avg);
 }
 
+/**
+ * The rounds that each issue took. Bash runs wrote one event for each round; a run of today says at
+ * its end how often it had to repair itself, and a later run of the same issue is one more round.
+ */
+function roundsOf(events: readonly DaemonEvent[]): readonly DaemonEvent[] {
+  const written = events.filter((e) => e.type === "compound.cycle");
+  const soFar = new Map<string, number>();
+  const counted = events.flatMap((e) => {
+    if (e.type !== "pipeline.completed" || e.selfHealCycles === undefined) return [];
+    const issue = String(e.issue ?? "");
+    const first = (soFar.get(issue) ?? 0) + 1;
+    const last = first + e.selfHealCycles;
+    soFar.set(issue, last);
+    const passed = e.result === "success";
+    if (last === first) return [{ ...e, cycle: first, passed }];
+    return [
+      { ...e, cycle: first, passed: false },
+      { ...e, cycle: last, passed },
+    ];
+  });
+  return [...written, ...counted];
+}
+
 function computeCompoundStats(events: readonly DaemonEvent[]) {
-  const cycles = events.filter((e) => e.type === "compound.cycle");
+  const cycles = roundsOf(events);
   const firstPass = cycles.filter((e) => e.cycle === 1);
   const firstPassSuccess = firstPass.filter((e) => e.passed === true || e.passed === "true").length;
   const firstPassPct =

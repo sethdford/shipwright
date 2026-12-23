@@ -12,6 +12,7 @@ import type {
 } from "../../contexts/orchestration";
 import type { AdapterError } from "../../shared/kernel/ports";
 import { err, ok, type Result } from "../../shared/kernel/result";
+import type { RunHistoryReader } from "../state/run-history-reader";
 
 function parseEventLine(line: string): DaemonEvent | null {
   try {
@@ -62,7 +63,12 @@ export class FsDaemonObservabilityReader implements DaemonObservabilityReader {
     private readonly stateDir: string,
     private readonly legacyDir: string,
     private readonly scriptDir: string,
+    private readonly history: RunHistoryReader,
   ) {}
+
+  queuedIssues(): readonly number[] {
+    return this.history.queuedIssues();
+  }
 
   private pickExisting(filename: string): string | null {
     const primary = join(this.stateDir, filename);

@@ -76,6 +76,7 @@ export function journalEntryToEvent(entry: JournalEntry): DaemonEvent {
     ...(typeof d.stage === "string" ? { stage: d.stage } : {}),
     ...(typeof d.issue === "string" || typeof d.issue === "number" ? { issue: d.issue } : {}),
     ...(typeof d.cycle === "number" ? { cycle: d.cycle } : {}),
+    ...(typeof d.self_heal_cycles === "number" ? { selfHealCycles: d.self_heal_cycles } : {}),
     ...(typeof d.passed === "boolean" || typeof d.passed === "string" ? { passed: d.passed } : {}),
   };
 }

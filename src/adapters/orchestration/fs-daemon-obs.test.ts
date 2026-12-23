@@ -1,11 +1,18 @@
 import { afterEach, beforeEach, expect, test } from "bun:test";
 import { mkdirSync } from "node:fs";
 import { type AdapterWorld, adapterWorld } from "../../testing/adapter-world";
+import { SqliteDurability } from "../durability/sqlite";
+import { RunHistoryReader } from "../state/run-history-reader";
 import { FsDaemonObservabilityReader } from "./fs-daemon-obs";
 
 let world: AdapterWorld;
 const reader = () =>
-  new FsDaemonObservabilityReader(world.path("state"), world.path("old"), world.path("scripts"));
+  new FsDaemonObservabilityReader(
+    world.path("state"),
+    world.path("old"),
+    world.path("scripts"),
+    new RunHistoryReader(world.path("home"), world.path("state")),
+  );
 
 beforeEach(() => {
   world = adapterWorld();
@@ -124,4 +131,16 @@ test("template weights, scripts and failures that came back", async () => {
     { pattern: "p", stage: "build", seenCount: 3 },
     { pattern: "q", stage: "unknown", seenCount: 1 },
   ]);
+});
+
+test("the queued issues are those that no worker holds", async () => {
+  mkdirSync(world.path("state"), { recursive: true });
+  using db = SqliteDurability.open(world.path("state/durability.db"));
+  for (const issue of [4, 7]) {
+    const item = { runId: `issue-${issue}`, dedupeKey: `issue-${issue}`, payload: { issue } };
+    await db.queue.enqueue({ pool: "daemon:issues", ...item });
+  }
+  expect(reader().queuedIssues()).toEqual([4, 7]);
+  await db.queue.claim("daemon:issues", "worker", 60_000);
+  expect(reader().queuedIssues()).toEqual([7]);
 });

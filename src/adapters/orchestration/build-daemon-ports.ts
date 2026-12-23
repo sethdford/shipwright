@@ -4,6 +4,7 @@ import type { Durability } from "../../shared/kernel/durability";
 import { GhGithubWriter } from "../github/gh-github-writer";
 import { resolvePaths } from "../paths";
 import { BunProcessRunner } from "../process/bun-process-runner";
+import { RunHistoryReader } from "../state/run-history-reader";
 import { FsDaemonConfigStore } from "./fs-daemon-config";
 import { FsDaemonObservabilityReader } from "./fs-daemon-obs";
 import { GhDaemonIssueSource } from "./gh-daemon-issues";
@@ -36,7 +37,12 @@ export function buildDaemonPorts(
     ),
     issues: new GhDaemonIssueSource(runner),
     workers: new ProcessDaemonWorker(runner, cwd, scriptDir, paths.stateDir, env),
-    obs: new FsDaemonObservabilityReader(paths.stateDir, legacyDir, scriptDir),
+    obs: new FsDaemonObservabilityReader(
+      paths.stateDir,
+      legacyDir,
+      scriptDir,
+      RunHistoryReader.fromEnv(env),
+    ),
     now: () => Date.now(),
     testMode: env.SHIPWRIGHT_TEST_MODE === "1",
   };

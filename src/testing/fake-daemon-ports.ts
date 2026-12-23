@@ -87,6 +87,7 @@ export interface FakeDaemonControls {
   waitingRuns: Map<number, WaitingRun>;
   legacyEvents: DaemonEvent[] | null;
   legacyState: LegacyDaemonState | null;
+  queued: readonly number[];
   logLines: string[] | null;
   scripts: string[];
   recurringFailures: RecurringFailureEntry[];
@@ -192,6 +193,7 @@ function makeFakeObs(c: FakeDaemonControls): DaemonObservabilityReader {
   return {
     readLegacyEvents: async () => ok(c.legacyEvents),
     readLegacyState: async () => c.legacyState,
+    queuedIssues: () => c.queued,
     readLogTail: async () => c.logLines,
     followLog: async () => {},
     readQualityMemory: async () => null,
@@ -222,6 +224,7 @@ function makeInitialControls(
     waitingRuns: new Map(),
     legacyEvents: null,
     legacyState: null,
+    queued: [],
     logLines: null,
     scripts: [],
     recurringFailures: [],
