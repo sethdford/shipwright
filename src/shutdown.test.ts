@@ -5,6 +5,7 @@ import {
   describeWait,
   exitWhenDone,
   installShutdown,
+  lastLineOf,
   reportWhileRunning,
   ShutdownRegistry,
 } from "./shutdown";
@@ -170,3 +171,10 @@ test("killing `shipwright tournament` with SIGTERM leaves no child processes (#8
     env.cleanup();
   }
 }, 20_000);
+
+test("lastLineOf keeps the last non-empty stdout line across chunks (#9225)", () => {
+  expect(lastLineOf("a\nSteward PR #1: wait\n\n")).toBe("Steward PR #1: wait");
+  expect(lastLineOf(new TextEncoder().encode("x\ny\n"), "old")).toBe("y");
+  expect(lastLineOf("\n  \n", "old")).toBe("old");
+  expect(lastLineOf(42, "old")).toBe("old");
+});
