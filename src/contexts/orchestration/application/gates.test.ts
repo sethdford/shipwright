@@ -138,7 +138,7 @@ test("runs in flight count toward review WIP", async () => {
   expect(r.results.at(-1)).toEqual({
     gate: "review_wip",
     verdict: "blocked",
-    detail: "3 agent PRs awaiting review + 2 runs in flight (limit 5)",
+    detail: "3 agent PRs awaiting review (#1, #2, #3) + 2 runs in flight (limit 5)",
   });
 });
 

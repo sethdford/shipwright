@@ -802,6 +802,7 @@ All daemon and pipeline events are logged to `~/.shipwright/events.jsonl` as new
 - `daemon.poll` — each polling cycle
 - `daemon.spawn` — new pipeline started
 - `daemon.reap` — pipeline process finished
+- `daemon.held`, `daemon.freed` — a safety gate (`gate`, `detail`) stopped the daemon from taking new issues, or opened again
 - `pipeline.started`, `pipeline.completed`
 - `stage.started`, `stage.completed`, `stage.failed`
 
@@ -4126,6 +4127,9 @@ where the build agent cannot reach them.
    error in the test, a missing framework, and any failure it cannot explain. Unknown output fails
    closed.
 
+   Then a second agent call reads the tests and sends back those that **no correct change can pass**,
+   such as one that expects the number `1` where the project's ids are texts.
+
 4. **Lock** (`lock`). The tests are committed alone, with the criteria ids in the message. The lock
    records that commit and each file's blob id, and lives in the state directory, outside the
    build agent's writable tree.
@@ -4147,6 +4151,7 @@ retry hands it to the builder.
 | `SW_ACCEPTANCE`, `acceptance.mode`, `--acceptance` | `enforce` (default): no proven-red tests after 3 tries stops the run. `warn`: report only. `off`: skip (the ablation arm). `--tdd` means `enforce`. |
 | `acceptance.attempts` | Writer attempts (default 3) |
 | `SW_ACCEPTANCE_COMMAND`, `acceptance.command` | A JSON argv that runs one file, e.g. `["bun","test","{file}"]`. Otherwise derived from the project's test command (bun, vitest, jest, pytest, go, cargo, npm and others). Never a shell string. |
+| `SW_ACCEPTANCE_SECOND_LOOK` | `on` (default): before the lock, a second agent call sends back tests that no correct change can pass. `off`: skip it. |
 
 A change with no observable behaviour can be answered `not_testable` with a reason; the run records
 it and continues.
@@ -6208,7 +6213,7 @@ Each entry in the `repos` array can override the fleet defaults:
 
 ## Deploy Configuration
 
-Set up deploys by copying the `deployed` pipeline template and filling in its commands. The adapters in `scripts/adapters/` print the usual commands for each platform.
+Set `SHIPWRIGHT_DEPLOY_CMD` to the command that deploys and `SHIPWRIGHT_ROLLBACK_CMD` to the one that takes a broken deploy back, and run the `deployed` pipeline template. The adapters in `scripts/adapters/` print the usual commands for each platform.
 
 Available deploy adapters:
 
@@ -6219,7 +6224,7 @@ Available deploy adapters:
 | Railway | `adapters/railway-deploy.sh` | Railway deployment      |
 | Docker  | `adapters/docker-deploy.sh`  | Docker-based deployment |
 
-The `deployed` pipeline template uses placeholder commands (`__STAGING_CMD__`, `__PRODUCTION_CMD__`, `__ROLLBACK_CMD__`, `__SMOKE_CMD__`, `__HEALTH_URL__`). Replace them with your own; the adapters above suggest values.
+The `deployed` pipeline template has placeholders for what to check after a deploy (`__SMOKE_CMD__`, `__HEALTH_URL__`). Replace them in your copy; the adapters above suggest values. The deploy and rollback commands are only read from the environment, because build agents can edit files in the repository.
 
 ## Environment Variables
 
@@ -6251,6 +6256,7 @@ The TypeScript pipeline uses `SHIPWRIGHT_ROUTE_MODE` (`shadow` or `apply`) in pl
 | -------------------------------- | ---------------------------------------------------------------- | ---------------------------- | --------------------------------- | ---------------------------------------------------------------------------------------------- |
 | `SW_ACCEPTANCE`                  | `enforce`                                                        | `enforce`, `warn`, `off`     | `acceptance.mode`, `--acceptance` | Spec-first acceptance tests before the build and the locked-test gate                          |
 | `SW_ACCEPTANCE_COMMAND`          | derived                                                          | JSON argv with `{file}`      | `acceptance.command`              | How one acceptance test file is run                                                            |
+| `SW_ACCEPTANCE_SECOND_LOOK` | `on` | `on`, `off` | none | A second agent call sends back acceptance tests that no correct change can pass, before they are locked |
 |                                  | `3`                                                              | number                       | `acceptance.attempts`             | Test-writer attempts                                                                           |
 | `PIPELINE_ATTEMPTS`              | `1`                                                              | `1` to `5`                   | `defaults.attempts`               | 2 to 5 builds by tournament                                                                    |
 | `PIPELINE_TOURNAMENT_BUDGET_USD` | `15`                                                             | dollars                      |                                   | Tournament spend cap                                                                           |
@@ -6776,13 +6782,21 @@ A stage's `config` can set these, and a flag on the command line wins:
 
 | Setting | Stages | Effect |
 | --- | --- | --- |
-| `model` | plan, design, build, review, steward | The model for that stage, unless an applied route chose one |
+| `model` | plan, design, build, review, compound_quality, steward | The model for that stage, unless an applied route chose one |
 | `max_iterations` | build, steward | Iterations of the build loop, or of each fix of an open PR |
 | `max_minutes` | build | Time limit of the build loop |
 | `max_rounds`, `wait_timeout_s`, `poll_interval_s` | steward | How often an open PR is fixed, how long it is watched, and how often it is checked |
 | `coverage_min` | test | The run and the PR show coverage against this limit. It never stops a run, and it needs a test command that prints a total |
+| `adversarial`, `max_cycles` | compound_quality | An agent tries to break the change with new tests. A test that fails, and that a second look finds fair, sends the change back to build. `max_cycles` is the most rounds in one run (default 1). A round may spend half of what is left of the run's budget, and at most $2, plus up to $0.50 to check each failing test |
+| `auto_merge` | merge | `false` leaves every merge to a person, also with `--skip-gates`. `true` or not set: a change merges by itself only when the [merge policy](/shipwright/guides/trust-and-attestations/) allows it |
+| `smoke_cmd`, `health_url` | validate | The command to run after the merge, in place of the test command, and the address that must then answer with a 2xx. It is asked up to five times over 75 seconds |
+| `health_url`, `log_cmd`, `log_pattern` | monitor | What to watch after a deploy, every 30 seconds: an address that must answer with a 2xx, and a command that prints the logs. A log line that is new since the first check and matches `log_pattern` (default `ERROR\|FATAL\|PANIC`) is an error, and so is a `log_cmd` that fails |
+| `duration_minutes`, `error_threshold` | monitor | How long to watch (default 5), and the number of errors that fails the stage (default 5). It also fails when the last health check failed |
+| `auto_rollback` | monitor | `true` runs `SHIPWRIGHT_ROLLBACK_CMD` when the watch shows that the deploy is broken. The run still fails and says what happened |
 
-Other settings in the shipped templates have no effect in the TypeScript pipeline yet.
+A placeholder that nobody filled in, such as `__HEALTH_URL__`, counts as not set. `pipeline start` and `pipeline show` name every setting in a template that the pipeline does not use.
+
+A template cannot set the commands that deploy or roll back. Set `SHIPWRIGHT_DEPLOY_CMD` and `SHIPWRIGHT_ROLLBACK_CMD` in the environment: build agents can edit files in the repository, and they must not choose what runs against production.
 
 ### Fast (`fast`)
 
@@ -6810,10 +6824,9 @@ Runs without human gates. 14 stages are enabled: all except deploy and validate,
 
 ### Deployed (`deployed`)
 
-Autonomous delivery through deploy, validate, and monitor. Copy it from `templates/pipelines/deployed.json` and fill in the deploy commands. Stages: all except `audit`. Only `deploy` requires approval. Key config from the template:
+Autonomous delivery through deploy, validate, and monitor. Set `SHIPWRIGHT_DEPLOY_CMD`, copy `templates/pipelines/deployed.json`, and fill in the smoke command and the health address. Stages: all except `audit`. Only `deploy` requires approval. Key config from the template:
 
-- `merge`: squash merge, waits up to 600s for CI, deletes the branch afterwards
-- `monitor`: 5-minute health watch, error threshold 5, auto-rollback on `ERROR|FATAL|PANIC`
+- `monitor`: 5-minute health and log watch, error threshold 5, automatic rollback
 - `validate`: smoke command and health URL check
 
 ### Enterprise (`enterprise`)
@@ -6821,14 +6834,11 @@ Autonomous delivery through deploy, validate, and monitor. Copy it from `templat
 Strict delivery. 15 stages enabled (all except `audit`). Every stage requires approval except spec_generation, spec_verification and steward. Key config from the template:
 
 - `test`: 90% minimum coverage
-- `compound_quality`: 5 max cycles, strict quality enabled
-- `pr`: waits for CI to pass
-- `merge`: CI wait timeout 900s
-- `monitor`: 10-minute watch, error threshold 3, auto-rollback enabled
+- `monitor`: 10-minute watch, error threshold 3, automatic rollback
 
 ### Cost-Aware (`cost-aware`)
 
-Budget-conscious delivery. Stages: intake, spec_generation, plan, build, test, review, spec_verification, compound_quality, audit, pr, steward. Deploy and validate are disabled. Plan, review, and pr require approval. Stages are routed to models in the template: intake, test, audit, and pr use haiku; plan, build, and compound_quality use sonnet; review uses opus. Cost tracking is on for each stage, and `build` aborts if the budget is exceeded.
+Budget-conscious delivery. Stages: intake, spec_generation, plan, build, test, review, spec_verification, compound_quality, audit, pr, steward. Deploy and validate are disabled. Plan, review, and pr require approval. Plan and build use sonnet, and review uses opus.
 
 ## Using Templates
 

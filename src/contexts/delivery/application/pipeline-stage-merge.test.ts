@@ -37,6 +37,9 @@ interface World {
   journalFails: boolean;
   /** GitHub accepts the merge call but the PR stays open. */
   mergeIgnored?: boolean;
+  /** Questions about the PR that GitHub refuses, before and right after the merge. */
+  silent: number;
+  silentAfterMerge: number;
 }
 
 const GOOD: World = {
@@ -52,6 +55,8 @@ const GOOD: World = {
   sealed: true,
   commentFails: false,
   journalFails: false,
+  silent: 0,
+  silentAfterMerge: 0,
 };
 
 function writeEvidence(w: World, store: Map<string, string>) {
@@ -84,15 +89,17 @@ function fakeSteward(w: World) {
   return {
     reader: {
       self: async () => ok("shipwright[bot]"),
-      pull: async (n: number) =>
-        ok({
+      pull: async (n: number) => {
+        if (w.silent-- > 0) return err({ kind: "transient", message: "API rate limit exceeded" });
+        return ok({
           number: n,
           state: w.prState,
           headSha: SHA,
           baseSha: "b".repeat(40),
           headRef: "x",
           crossRepository: false,
-        }),
+        });
+      },
       checkRuns: async () =>
         ok([{ name: "test", status: "completed", conclusion: w.conclusion, jobId: 1 }]),
       permission: async () => ok("read"),
@@ -166,6 +173,7 @@ function world(over: Partial<World> = {}) {
       mergePullRequestSquash: async (_f: unknown, _k: unknown, pr: number, head?: string) => {
         seen.merged.push([pr, head]);
         if (!w.mergeIgnored) w.prState = "merged";
+        w.silent = w.silentAfterMerge;
         return ok("done");
       },
       commentOnIssue: async (_f: unknown, _k: unknown, _n: number, body: string) => {
@@ -226,6 +234,19 @@ describe("pipeline merge stage follows the proved merge rule", () => {
     expect(!r.ok && r.error.message).toBe(
       "merge: GitHub does not show PR #42 merged after the merge call",
     );
+  });
+
+  test("a rate limit around the merge does not fail a finished run, and merges once", async () => {
+    const { ctx, seen } = world({ silent: 2, silentAfterMerge: 3 });
+    const r = await runMergeStage(state(), ctx);
+    expect(r.ok && r.value.updates?.mergeConfirmed).toBe(true);
+    expect(seen.merged).toEqual([[42, SHA]]);
+  });
+
+  test("a merge that GitHub never confirms is not reported as merged", async () => {
+    const { ctx, seen } = world({ silentAfterMerge: 99 });
+    expect((await runMergeStage(state(), ctx)).ok).toBe(false);
+    expect(seen.merged).toHaveLength(1);
   });
 
   test("a template with auto_merge off leaves every merge to a person", async () => {

@@ -86,6 +86,7 @@ All daemon and pipeline events are logged to `~/.shipwright/events.jsonl` as new
 - `daemon.poll` — each polling cycle
 - `daemon.spawn` — new pipeline started
 - `daemon.reap` — pipeline process finished
+- `daemon.held`, `daemon.freed` — a safety gate (`gate`, `detail`) stopped the daemon from taking new issues, or opened again
 - `pipeline.started`, `pipeline.completed`
 - `stage.started`, `stage.completed`, `stage.failed`
 

@@ -183,10 +183,13 @@ export function createWorld(opts: WorldOptions) {
     shipwright: run,
     /** Runs `shipwright` or `gh` in `cwd`, as a person would. */
     command,
-    logs(): string {
+    /** What the pipelines printed: all of them, or the ones of `issues`. */
+    logs(issues?: readonly number[]): string {
       const dir = join(state, "logs");
       if (!existsSync(dir)) return "";
-      const files = readdirSync(dir).map((f) => `── ${f}\n${readFileSync(join(dir, f), "utf8")}`);
+      const names = issues?.map((n) => `issue-${n}.log`);
+      const wanted = readdirSync(dir).filter((f) => names?.includes(f) ?? true);
+      const files = wanted.map((f) => `── ${f}\n${readFileSync(join(dir, f), "utf8")}`);
       return files.join("\n");
     },
     /** Milliseconds since the scripted model was last asked anything; the real one is not seen here. */
