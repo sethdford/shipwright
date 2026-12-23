@@ -726,8 +726,8 @@ The daemon (`shipwright daemon`) runs in the background, polling GitHub for new 
 1. The daemon polls your GitHub repo (or entire org) for issues with a configurable label (default: `shipwright`)
 2. Each issue is scored by **intelligent triage** — with the intelligence layer enabled, Claude semantically analyzes each issue for complexity, risk, and optimal approach; without it, scoring uses 6 heuristic dimensions (priority, age, complexity, dependencies, type, memory)
 3. Issues are processed in triage-score order; **priority lane** issues bypass the queue
-4. The daemon **auto-selects a pipeline template** based on issue labels and triage score (when `auto_template` is enabled)
-5. The base branch is fetched from `origin`, a git worktree is created from it, and a pipeline is spawned (`shipwright pipeline start --issue <id>`)
+4. The daemon **auto-selects a pipeline template** based on issue labels, recent quality and earlier runs (when `auto_template` is enabled)
+5. The base branch is fetched from `origin`, a git worktree is created from it in `~/shipwright-worktrees`, the project's packages are installed there, and a pipeline is spawned (`shipwright pipeline start --issue <id>`)
 6. On failure, the daemon **auto-retries with escalation** (model/template upgrade)
 7. A pipeline that runs longer than `health.hard_limit_s` (21600 seconds by default; `0` means no limit) is stopped and handled as a failure
 8. On success, labels are updated and the issue is commented with results
@@ -803,6 +803,9 @@ All daemon and pipeline events are logged to `~/.shipwright/events.jsonl` as new
 - `daemon.spawn` — new pipeline started
 - `daemon.reap` — pipeline process finished
 - `daemon.held`, `daemon.freed` — a safety gate (`gate`, `detail`) stopped the daemon from taking new issues, or opened again
+- `daemon.usage_limit_paused`, `daemon.usage_limit_resumed` — Claude's usage limit holds new issues back until `resume_at`, or that time has come
+- `daemon.usage_limit_retriaged` — the queue was put in priority order again after such a pause (`order`)
+- `daemon.usage_limit_stopped`, `daemon.usage_limit_cleared` — too many of these pauses (`usage_limit_max_resumes`), or `shipwright resume` ended the stop
 - `pipeline.started`, `pipeline.completed`
 - `stage.started`, `stage.completed`, `stage.failed`
 
@@ -1777,7 +1780,7 @@ The caps are placeholders until the cost ledger has enough runs to set p90 caps.
   win.
 
 **Modes.** `shipwright route` reads `SHIPWRIGHT_ROUTER`. The pipeline reads `SHIPWRIGHT_ROUTE_MODE`
-instead, defaults to `shadow`, and has no `off` ([switch reference](https://github.com/sethdford/shipwright/blob/main/docs/reference/switches.md#what-the-typescript-pipeline-reads)). The table shows the
+instead and defaults to `size`: the router picks the team, and the cost cap and attempts stay. It has no `off`; `shadow` only logs ([switch reference](https://github.com/sethdford/shipwright/blob/main/docs/reference/switches.md#what-the-typescript-pipeline-reads)). The table shows the
 `route` command's modes:
 
 | Mode              | Effect                                                                                                                                                                               |
@@ -2680,7 +2683,7 @@ These run in every template. Details: [How a Change Earns Its PR](/shipwright/gu
 | Step | When | What it does | Switch (default) |
 | --- | --- | --- | --- |
 | **Intake gate** | intake | Sanitizes issue text, frames it as data, refuses clear injection attempts until a maintainer adds `shipwright:input-reviewed` | always on |
-| **Compute router** | intake | Scores difficulty and logs a route for template, model, effort, attempts and cost cap | `SHIPWRIGHT_ROUTE_MODE` (`shadow`; `apply` uses its tier and attempts in every stage) |
+| **Compute router** | intake | Scores difficulty. An issue that no label sizes gets a smaller or stronger team; the cost cap stays the same | `SHIPWRIGHT_ROUTE_MODE` (`size`; `shadow` only logs; `apply` also uses its attempts and cost cap) |
 | **Governance brief** | build prompt | Accepted ADRs, policies and up to 5 active lessons, from the base commit | `SHIPWRIGHT_GOVERNANCE` (on) |
 | **Repository model** | plan and build | A brief of likely files, plus the `repomodel` MCP tools | `SHIPWRIGHT_REPO_MODEL` (on) |
 | **Patch handoff** | build | The loop runs in a disposable clone; its work is judged and applied as a patch | always on |
@@ -2691,7 +2694,7 @@ These run in every template. Details: [How a Change Earns Its PR](/shipwright/gu
 | **Cost record** | end of run | One ledger row per run with its PR number | always on |
 
 ```bash
-# A hardened run: block on verifier hard stops and apply the router's choices
+# A hardened run: block on verifier hard stops and apply all of the router's choices
 SHIPWRIGHT_VERIFY=enforce SHIPWRIGHT_ROUTE_MODE=apply \
   shipwright pipeline start --issue 42
 ```
@@ -2785,6 +2788,12 @@ The plan gives each run a budget by the size of its task: $2, $5, $12, $25 or $5
 ```bash
 shipwright pipeline approve build
 shipwright pipeline resume
+```
+
+On GitHub Actions the machine is gone by then. The workflow keeps the run for 30 days, and the comment on the issue has the command that approves the stage and goes on with it:
+
+```bash
+gh workflow run shipwright-pipeline.yml -f issue_number=119 -f approve_run=<run id>
 ```
 
 Name the stage where the run waits. `--skip-gates` does not skip this, and the daily budget still applies. See [ADR-0050](https://github.com/sethdford/shipwright/blob/main/docs/adr/0050-a-run-waits-when-its-budget-is-spent.md).
@@ -2996,7 +3005,7 @@ These defaults have a control arm so it can be measured this way
 | Governance brief | `SHIPWRIGHT_GOVERNANCE=off` |
 | A proposed lesson | `SHIPWRIGHT_LESSONS_TRIAL=L-NNNN` as the candidate |
 | Repository world model | `SHIPWRIGHT_REPO_MODEL=off` |
-| Compute router | `SHIPWRIGHT_ROUTE_MODE=shadow` vs `apply` |
+| Compute router | `SHIPWRIGHT_ROUTE_MODE=shadow` vs `size` or `apply` |
 | Tournament mode | `shipwright loop` vs `shipwright tournament` |
 
 ## Head-to-head benchmark
@@ -4143,7 +4152,12 @@ where the build agent cannot reach them.
 </Steps>
 
 The build prompt lists the locked tests and their criteria, and says that edits are reverted and
-fail the build. When the gate fails, its output goes to `test-results.log`, so the self-healing
+fail the build. An engineer who finds that no correct change can pass a locked test may **object**
+with a reason, and never edits it. An independent reader checks the claim. When it agrees, the test
+writer writes the tests again, once, and they go through steps 1 to 4 (event `acceptance.replaced`).
+Shipwright never merges such a change by itself: a person does.
+
+When the gate fails, its output goes to `test-results.log`, so the self-healing
 retry hands it to the builder.
 
 | Setting | Values |
@@ -4682,6 +4696,32 @@ shipwright demo
 - **[Delivery Pipeline](/shipwright/guides/pipeline/)** — Customize stages and templates
 - **[CLI Reference](/shipwright/reference/cli/)** — Browse the CLI (127 commands)
 - **[Upgrading](/shipwright/upgrading/)** — Upgrade from an earlier version to v15.0.1
+
+---
+# Merge record
+URL: https://sethdford.github.io/shipwright/record/
+
+import MergeRecord from "../../components/MergeRecord.astro";
+
+Shipwright works on issues in its own repository. This page counts every one it tried since its CI pipeline was rebuilt in November 2026, including the ones that failed.
+
+<MergeRecord />
+
+## How it counts
+
+- **Tried** means a pipeline run was started for the issue. GitHub's own list of runs decides that, so a failed run can't be left out. An issue counts once, however many runs it took.
+- **Merged with no help** means the pipeline wrote every commit, passed its own checks and merged the pull request itself, and nobody restarted it after a stop. Automatic retries are allowed.
+- **Why** is the reason from the last run. A bug in Shipwright or a refused model account counts against it, like any other stop.
+- **Cost** is what the tokens would cost at API prices. It is blank when a run didn't record it, as before December 23, 2026.
+
+## What it doesn't show
+
+- The issues were chosen to be small. Shipwright only merges by itself when a change is at most 150 lines and 6 files and touches nothing high-risk, so larger issues are [counted apart](https://github.com/sethdford/shipwright/blob/main/docs/adr/0056-the-merge-record-counts-every-try.md).
+- It is one repository, and Shipwright's own. It says little about yours.
+- The pipeline changed often during this time, so older rows describe an older Shipwright.
+- "Merged" means the change passed the checks. It doesn't mean nobody will ever find a bug in it.
+
+The raw data is on GitHub as [JSON](https://github.com/sethdford/shipwright/blob/shipwright-data/record/merge-record.json) and as [a table](https://github.com/sethdford/shipwright/tree/shipwright-data/record). The full rules are in [ADR-0056](https://github.com/sethdford/shipwright/blob/main/docs/adr/0056-the-merge-record-counts-every-try.md).
 
 ---
 # Advanced Features
@@ -5915,18 +5955,22 @@ The daemon configuration file at `.claude/daemon-config.json` controls all daemo
 
 ### Adaptive Template Selection
 
-Automatically selects the best pipeline template based on issue labels and triage score.
+Selects the pipeline template from issue labels, the quality of recent work and earlier runs.
 
 | Field           | Default | Description                                                    |
 | --------------- | ------- | -------------------------------------------------------------- |
 | `auto_template` | `false` | Enable adaptive template selection                             |
-| `template_map`  | `{}`    | Regex-based template overrides (label pattern → template name) |
+| `template_map`  | `{}`    | Template for issues whose labels contain a word (`word|word` → template name) |
 
 When `auto_template` is enabled, template selection uses this priority:
 
-1. **Label overrides** — `hotfix`/`incident` → hotfix template, `security` → enterprise
-2. **`template_map` overrides** — regex patterns matched against issue labels
-3. **Score-based** — score ≥ 70 → `fast`, ≥ 40 → `standard`, below → `full`
+1. **`template_map`**: label words that you map to a template
+2. **Recent work**: critical findings or more than 40% failed changes → `enterprise`, low quality → `full`
+3. **Earlier runs**: a template that succeeded more often than your default, with at least 3 runs of each
+4. **Your default**, `pipeline_template`
+
+`fast` and `hotfix` have no plan and no review, so only `template_map` can choose them. The triage score
+plays no part: it says how pressing an issue is, not how carefully to build it.
 
 ```json
 {
@@ -5946,6 +5990,15 @@ Automatically retries failed pipelines with optional model/template escalation.
 | ------------------ | ------- | -------------------------------- |
 | `max_retries`      | `2`     | Maximum retry attempts per issue |
 | `retry_escalation` | `true`  | Escalate model/template on retry |
+
+### Claude Usage Limits
+
+When Claude's session or weekly usage limit stops a job, the daemon takes no new issues until the limit resets. It then goes on by itself with the issue that has the highest priority.
+
+| Field                     | Default                            | Description                                                                             |
+| ------------------------- | ---------------------------------- | --------------------------------------------------------------------------------------- |
+| `usage_limit_max_resumes` | `20`                               | Pauses allowed before the daemon stops until you run `shipwright resume`                |
+| `usage_limit_fallback_s`  | 12 polls, and at least `1800`      | Seconds to wait when Claude's message names no reset time, or one that has just passed |
 
 ### Self-Optimizing Metrics
 
@@ -6246,7 +6299,7 @@ Precedence: flag, then environment, then pipeline config, then the default. The 
 list with source locations, and the list of switches the TypeScript pipeline does not read, is [docs/reference/switches.md](https://github.com/sethdford/shipwright/blob/main/docs/reference/switches.md).
 
 <Aside type="caution" title="Since v7.0 the pipeline reads a different set">
-The TypeScript pipeline uses `SHIPWRIGHT_ROUTE_MODE` (`shadow` or `apply`) in place of
+The TypeScript pipeline uses `SHIPWRIGHT_ROUTE_MODE` (`size`, `shadow` or `apply`) in place of
 `SHIPWRIGHT_ROUTER`, and `SHIPWRIGHT_VERIFY` in place of `SHIPWRIGHT_VERIFIER`. It ignores
 `PIPELINE_ATTEMPTS`, `SW_PATCH_HANDOFF` and several others. See
 [what the TypeScript pipeline reads](https://github.com/sethdford/shipwright/blob/main/docs/reference/switches.md#what-the-typescript-pipeline-reads).
@@ -6269,7 +6322,10 @@ The TypeScript pipeline uses `SHIPWRIGHT_ROUTE_MODE` (`shadow` or `apply`) in pl
 | `SHIPWRIGHT_GOVERNANCE`          | `on`                                                             | `on`, `off`                  | `--no-governance`                 | ADRs, policies and standards in prompts                                                        |
 | `SHIPWRIGHT_LESSONS`             | `on`                                                             | `on`, `off`                  | `--no-lessons`                    | Active lessons in the build brief                                                              |
 | `SHIPWRIGHT_LESSONS_TRIAL`       | unset                                                            | `L-0007,L-0008`              | `--trial`                         | Treat proposed lessons as active for this run                                                  |
+| `SHIPWRIGHT_RETRO` (repository variable) | on | `off` | none | Once a day, file an issue for each fixable cause that stopped pipeline runs (at most 3, none while 3 are open) |
+| `SHIPWRIGHT_FEED` (repository variable) | on | `off` | none | Twice a day, give the pipeline the oldest open issue labelled `record:queue`, for the [merge record](/shipwright/record/) |
 | `SHIPWRIGHT_RUN_LESSONS`         | `trial`                                                          | `trial`, `always`, `off`     |                                   | Lessons from repaired failures; `trial` withholds them from one run in five to measure them    |
+| `SW_ENV_CACHE` | `on` | `on`, `off` | none | The daemon installs the project's packages in each new worktree and keeps a copy for the next one; it tells the pipeline so with `SW_PREPARE_ENV` (`full` or `restore`) |
 | `SW_GOVERNANCE_REF`              | base branch                                                      | git ref                      | `--ref`                           | Commit governance documents are read from                                                      |
 | `SW_PATCH_HANDOFF`               | `true`                                                           | `true`, `false`              |                                   | Build in a disposable clone and apply a judged patch                                           |
 | `SHIPWRIGHT_PUSH_TOKEN`          | unset (from the `SHIPWRIGHT_GH_TOKEN` secret in the CI pipeline) | token                        |                                   | Pushes, opens and merges the pipeline PR so CI runs on it; comments keep the built-in token    |
@@ -7507,9 +7563,9 @@ USAGE
   sw decompose <command> [options]
 
 COMMANDS
-  analyze <num>              Analyze complexity without creating issues
-  decompose <num>            Analyze + create subtask issues if needed
-  auto <num>                 Daemon mode: silent decomposition
+  analyze <num>              Have Claude judge the issue; saves nothing
+  decompose <num>            Same, and save the subtasks for the pipeline's plan
+  auto <num>                 Same as decompose, without output
   schedule <file> [issue]    Create execution schedule from analysis JSON
   critical-path <file>       Analyze critical path (bottlenecks)
   visualize <file> [fmt]     Render DAG (text or mermaid format)
@@ -7938,7 +7994,7 @@ OPTIONS
   --version, -v   Show version
 
 EXAMPLES
-  shipwright hello                 Print "hello world"
+  shipwright hello                 Print "hello world (shipwright <version>)"
   shipwright hello --help          Show this help text
 ```
 
@@ -8536,7 +8592,7 @@ DESCRIPTION
 Autonomous sprint retrospective analysis, history, and improvement actions
 
 ```text
-shipwright retro <summary|actions|history|generate|help> [options]
+shipwright retro <summary|actions|history|runs|generate|help> [options]
 ```
 
 Also accepts: `--version`

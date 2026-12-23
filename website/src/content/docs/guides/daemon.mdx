@@ -87,6 +87,9 @@ All daemon and pipeline events are logged to `~/.shipwright/events.jsonl` as new
 - `daemon.spawn` — new pipeline started
 - `daemon.reap` — pipeline process finished
 - `daemon.held`, `daemon.freed` — a safety gate (`gate`, `detail`) stopped the daemon from taking new issues, or opened again
+- `daemon.usage_limit_paused`, `daemon.usage_limit_resumed` — Claude's usage limit holds new issues back until `resume_at`, or that time has come
+- `daemon.usage_limit_retriaged` — the queue was put in priority order again after such a pause (`order`)
+- `daemon.usage_limit_stopped`, `daemon.usage_limit_cleared` — too many of these pauses (`usage_limit_max_resumes`), or `shipwright resume` ended the stop
 - `pipeline.started`, `pipeline.completed`
 - `stage.started`, `stage.completed`, `stage.failed`
 

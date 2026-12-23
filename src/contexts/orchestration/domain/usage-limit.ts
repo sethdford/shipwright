@@ -2,25 +2,28 @@ import { anyOf } from "../../../shared/kernel/text";
 
 // Claude session/usage window limits (#119): "5-hour limit reached – resets 3pm (UTC)",
 // "You've hit your weekly limit · resets Dec 25, 12am (UTC)", "Claude usage limit reached".
-// Credit balance, 429/rate limits, overload and context length are not usage limits.
+// Credit balance, spend limits, 429/rate limits, overload and context length are not usage limits.
 const USAGE_LIMIT = anyOf(
   [
     /\b\d{1,2}[- ]hour limit reached/,
-    /\bhit your (?:(?!rate\b|context\b|token\b)[\w-]+ ){0,3}limit\b/,
+    /\bhit your (?:(?!rate\b|context\b|token\b|spend\b|spending\b|credit\b)[\w-]+ ){0,3}limit\b/,
     /\b(?:usage|session|weekly|daily|opus|sonnet) limit (?:reached|hit)\b/,
   ],
   "i",
 );
 
 // "resets 3pm (UTC)", "resets Dec 25, 12am (UTC)", "reset at 9:30pm (Europe/London)".
-const RESET_AT =
-  /\bresets?(?:\s+at)?\s+(?:([a-z]{3})[a-z]*\.?\s+(\d{1,2}),?\s+(?:at\s+)?)?(\d{1,2})(?::(\d{2}))?\s*(am|pm)?\s*\(([^)]{1,64})\)/i;
+const RESET_AT = /\bresets? (?:at )?([^()]{1,40})\(([^()]{1,64})\)/i;
+const RESET_DATE = /^([a-z]{3})[a-z]*\.? (\d{1,2})\b/i;
+const RESET_CLOCK = /\b(\d{1,2})(?::(\d{2}))? ?(am|pm)?$/i;
 // Older CLIs print the reset as epoch seconds: "Claude AI usage limit reached|1766620800".
 const RESET_EPOCH = /limit reached\|(\d{10})\b/i;
 
 const MONTHS = ["jan", "feb", "mar", "apr", "may", "jun", "jul", "aug", "sep", "oct", "nov", "dec"];
 const SNIPPET_MAX = 200;
 const DAY_MS = 86_400_000;
+/** The daemon reads a failure up to a poll or so after it: an hour this far past is not tomorrow's. */
+const JUST_PASSED_MS = 3_600_000;
 
 export interface UsageLimitHit {
   /** ISO time the window resets, or null when the message gives none (the fallback applies). */
@@ -48,16 +51,22 @@ function snippetAt(text: string, at: number): string {
 function resetTime(text: string, now: number): string | null {
   const epoch = RESET_EPOCH.exec(text);
   if (epoch?.[1]) return new Date(Number(epoch[1]) * 1000).toISOString();
-  const m = RESET_AT.exec(text);
-  if (!m) return null;
-  const [, monthName, day, hourText, minuteText, meridiem, zone] = m;
-  const hour = hourOf(Number(hourText), meridiem);
-  const month = monthName ? MONTHS.indexOf(monthName.toLowerCase()) : -2;
-  if (hour === null || month === -1 || !zone) return null;
-  const at = { hour, minute: Number(minuteText ?? 0), zone: zone.trim() };
-  const ms =
-    month >= 0 ? onDate(now, month, Number(day), at) : nextDaily(now, at.hour, at.minute, at.zone);
+  const m = RESET_AT.exec(text.replace(/\s+/g, " "));
+  const when = m?.[1]?.trim() ?? "";
+  const zone = m?.[2]?.trim();
+  const clock = RESET_CLOCK.exec(when);
+  const hour = clock ? hourOf(Number(clock[1]), clock[3]) : null;
+  if (hour === null || !zone) return null;
+  const at = { hour, minute: Number(clock?.[2] ?? 0), zone };
+  const ms = onDayOf(when, at, now);
   return ms === null ? null : new Date(ms).toISOString();
+}
+
+function onDayOf(when: string, at: WallTime, now: number): number | null {
+  const date = RESET_DATE.exec(when);
+  if (!date) return nextDaily(now, at);
+  const month = MONTHS.indexOf(date[1]?.toLowerCase() ?? "");
+  return month === -1 ? null : onDate(now, month, Number(date[2]), at);
 }
 
 function hourOf(hour: number, meridiem: string | undefined): number | null {
@@ -81,13 +90,12 @@ function onDate(now: number, month: number, day: number, at: WallTime): number |
   return zonedToUtc(year + 1, month, day, at);
 }
 
-/** An undated reset: the next time the zone's clock shows that hour. */
-function nextDaily(now: number, hour: number, minute: number, zone: string): number | null {
-  const today = wallParts(now, zone);
+/** An undated reset: the next time the zone's clock shows that hour, or the one that just passed. */
+function nextDaily(now: number, at: WallTime): number | null {
+  const today = wallParts(now, at.zone);
   if (!today) return null;
-  const at = { hour, minute, zone };
   const first = zonedToUtc(today.year, today.month, today.day, at);
-  if (first === null || first > now) return first;
+  if (first === null || first > now - JUST_PASSED_MS) return first;
   return zonedToUtc(today.year, today.month, today.day + 1, at);
 }
 

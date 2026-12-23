@@ -1,5 +1,6 @@
 import { describe, expect, test } from "bun:test";
 import { detectUsageLimit } from "./usage-limit";
+import { resumeTime } from "./usage-limit-pause";
 
 const NOW = Date.UTC(2026, 11, 23, 16, 0); // 2026-12-23 16:00 UTC
 
@@ -7,6 +8,28 @@ describe("detectUsageLimit", () => {
   test("an undated reset that has passed today is tomorrow", () => {
     const hit = detectUsageLimit("5-hour limit reached – resets 3pm (UTC)", NOW);
     expect(hit?.resumeAt).toBe("2026-12-24T15:00:00.000Z");
+  });
+
+  test("a failure read just after its reset does not wait for tomorrow's", () => {
+    const text = "5-hour limit reached – resets 3pm (UTC)";
+    for (const late of [0, 40_000, 20 * 60_000]) {
+      const now = Date.UTC(2026, 11, 23, 15, 0) + late;
+      const hit = detectUsageLimit(text, now);
+      expect(hit?.resumeAt).toBe("2026-12-23T15:00:00.000Z");
+      // Past already, so the daemon tries again after the fallback and not a day later.
+      expect(hit && resumeTime(hit, now, 1800)).toBe(new Date(now + 1_800_000).toISOString());
+    }
+  });
+
+  test("a dated reset reads with a comma or with 'at'", () => {
+    const want = "2027-01-02T20:00:00.000Z";
+    for (const when of ["Jan 2, 3pm", "Jan 2 at 3pm", "January 2, 3:00 pm"]) {
+      const hit = detectUsageLimit(`weekly limit reached · resets ${when} (America/New_York)`, NOW);
+      expect(hit?.resumeAt).toBe(want);
+    }
+    expect(detectUsageLimit("weekly limit reached · resets Foo 2, 3pm (UTC)", NOW)?.resumeAt).toBe(
+      null,
+    );
   });
 
   test("an undated reset still ahead today is today", () => {
@@ -56,6 +79,7 @@ describe("detectUsageLimit", () => {
   test.each([
     "You've hit your rate limit",
     "hit your context limit",
+    "You've hit your monthly spend limit",
     "Credit balance is too low",
     "API Error: 429 rate_limit_error",
   ])("%p is not a usage limit", (text) => {
