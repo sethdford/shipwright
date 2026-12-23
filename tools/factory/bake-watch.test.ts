@@ -20,7 +20,7 @@ test("failed commands are counted once each, by what they printed", () => {
 });
 
 test("a command that the sandbox could not start breaks a rule, an ordinary failure does not", () => {
-  const lost = "Exit code 1\nbwrap: Can't find source path /tmp/claude-1/claude-settings-1.json";
+  const lost = "Exit code 1\nbwrap: Can't find source path /tmp/shared/settings.json";
   expect(sandboxFailures([call(["1 fail"], ["1 fail"])])).toEqual([]);
   expect(sandboxFailures([call([lost], [lost])])).toHaveLength(1);
 });
