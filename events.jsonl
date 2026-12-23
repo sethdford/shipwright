@@ -7288,3 +7288,6 @@
 {"ts":"2026-12-23T04:51:54Z","type":"regression.baseline","timestamp":"2026-12-23T04:51:54Z","test_count":0,"pass_rate":0,"script_count":1516,"total_lines":221122}
 {"ts":"2026-12-23T05:23:15Z","ts_epoch":1798003395,"type":"acceptance.locked","issue":9230,"attempt":1}
 {"ts":"2026-12-23T05:49:47Z","ts_epoch":1798004987,"type":"acceptance.gate_failed","issue":9230,"mode":"enforce"}
+{"ts":"2026-12-23T06:21:17Z","ts_epoch":1798006877,"type":"acceptance.locked","issue":9230,"attempt":1}
+{"ts":"2026-12-23T06:48:11Z","ts_epoch":1798008491,"type":"acceptance.passed","issue":9230}
+{"ts":"2026-12-23T07:19:02Z","ts_epoch":1798010342,"type":"acceptance.passed","issue":9230}
