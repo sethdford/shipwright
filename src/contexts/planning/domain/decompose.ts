@@ -51,42 +51,6 @@ export type DecomposeCommandRequest =
   | { readonly kind: "critical-path"; readonly file: string }
   | { readonly kind: "visualize"; readonly file: string; readonly format: "text" | "mermaid" };
 
-export function mockDecomposeAnalysis(issueNum: number): DecomposeAnalysis {
-  return {
-    issue_number: issueNum,
-    complexity_score: 85,
-    estimated_hours: 12,
-    should_decompose: true,
-    reasoning: "Issue involves major architectural changes",
-    subtasks: [
-      {
-        title: "Subtask 1: Design phase",
-        description: "Plan and document the new architecture",
-        acceptance_criteria: ["Design approved", "Architecture documented"],
-        test_approach: "Code review",
-        depends_on: [],
-        estimated_hours: 3,
-      },
-      {
-        title: "Subtask 2: Implementation phase",
-        description: "Implement core changes",
-        acceptance_criteria: ["Core features working", "Tests pass"],
-        test_approach: "Unit tests",
-        depends_on: [0],
-        estimated_hours: 6,
-      },
-      {
-        title: "Subtask 3: Integration & testing",
-        description: "Integrate changes and add tests",
-        acceptance_criteria: ["Integration complete", "E2E tests pass"],
-        test_approach: "Integration tests",
-        depends_on: [1],
-        estimated_hours: 3,
-      },
-    ],
-  };
-}
-
 export function parseDecomposeAnalysis(raw: string): Result<DecomposeAnalysis, string> {
   try {
     const obj = JSON.parse(raw) as Record<string, unknown>;
@@ -254,9 +218,9 @@ USAGE
   sw decompose <command> [options]
 
 COMMANDS
-  analyze <num>              Analyze complexity without creating issues
-  decompose <num>            Analyze + create subtask issues if needed
-  auto <num>                 Daemon mode: silent decomposition
+  analyze <num>              Have Claude judge the issue; saves nothing
+  decompose <num>            Same, and save the subtasks for the pipeline's plan
+  auto <num>                 Same as decompose, without output
   schedule <file> [issue]    Create execution schedule from analysis JSON
   critical-path <file>       Analyze critical path (bottlenecks)
   visualize <file> [fmt]     Render DAG (text or mermaid format)
