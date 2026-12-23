@@ -53,6 +53,9 @@ where the build agent cannot reach them.
    error in the test, a missing framework, and any failure it cannot explain. Unknown output fails
    closed.
 
+   Then a second agent call reads the tests and sends back those that **no correct change can pass**,
+   such as one that expects the number `1` where the project's ids are texts.
+
 4. **Lock** (`lock`). The tests are committed alone, with the criteria ids in the message. The lock
    records that commit and each file's blob id, and lives in the state directory, outside the
    build agent's writable tree.
@@ -74,6 +77,7 @@ retry hands it to the builder.
 | `SW_ACCEPTANCE`, `acceptance.mode`, `--acceptance` | `enforce` (default): no proven-red tests after 3 tries stops the run. `warn`: report only. `off`: skip (the ablation arm). `--tdd` means `enforce`. |
 | `acceptance.attempts` | Writer attempts (default 3) |
 | `SW_ACCEPTANCE_COMMAND`, `acceptance.command` | A JSON argv that runs one file, e.g. `["bun","test","{file}"]`. Otherwise derived from the project's test command (bun, vitest, jest, pytest, go, cargo, npm and others). Never a shell string. |
+| `SW_ACCEPTANCE_SECOND_LOOK` | `on` (default): before the lock, a second agent call sends back tests that no correct change can pass. `off`: skip it. |
 
 A change with no observable behaviour can be answered `not_testable` with a reason; the run records
 it and continues.

@@ -67,6 +67,7 @@ what agents are told, so do it in its own reviewed PR.
 | [0051](0051-words-ask-a-person-they-do-not-stop-a-change.md) | A finding that only compares words opens the pull request and asks a person; the check reads the request, not the plan | accepted | Delivery |
 | [0052](0052-a-broken-deploy-is-rolled-back.md) | `monitor` watches a deploy, and rolls a broken one back when the template says so | accepted | Delivery |
 | [0053](0053-adversarial-rounds-block-only-with-a-failing-test.md) | An agent attacks each change with tests; only a failing test that a second look finds fair sends it back | accepted | Delivery |
+| [0054](0054-acceptance-tests-get-a-second-reader.md) | Before acceptance tests are locked, a second reader sends back tests that no correct change can pass | accepted | Verification |
 
 ## How the records fit together
 

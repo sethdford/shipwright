@@ -182,7 +182,12 @@ export interface LessonQuery {
 
 // Hand-set and not validated: high enough that unrelated tasks in the tests match nothing.
 const MIN_ERROR_OVERLAP = 0.4;
-const MIN_TASK_OVERLAP = 0.2;
+/**
+ * For a task, two telling words in common are enough. A task says little in the words of an old
+ * failure: at 0.2, three of six lessons that applied were not offered (`lessons:compare`). The best
+ * three are short, and the agent is told to check whether they apply.
+ */
+const MIN_TASK_OVERLAP = Number.MIN_VALUE;
 
 /** The best lessons for a failure (same failure first), or else for a task. */
 export function matchLessons(

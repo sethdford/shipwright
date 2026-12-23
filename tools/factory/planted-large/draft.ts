@@ -1,10 +1,10 @@
 import { type PlantedCase, swap } from "../planted-cases";
 import { SHOP } from "./base";
 
-type Swap = readonly [from: string, to: string];
+export type Swap = readonly [from: string, to: string];
 
-/** A change to the shop. A file is new when it is text, and edited when it is a list of swaps. */
-interface LargeDraft {
+/** A change to a project. A file is new when it is text, and edited when it is a list of swaps. */
+export interface LargeDraft {
   readonly name: string;
   readonly title: string;
   readonly body: string;
@@ -17,13 +17,18 @@ interface LargeDraft {
   readonly imports?: string;
 }
 
-const edited = (text: string, swaps: readonly Swap[]): string =>
+export const edited = (text: string, swaps: readonly Swap[]): string =>
   swaps.reduce((now, [from, to]) => swap(now, from, to), text);
 
-export function large({ change, bug, imports = "", ...c }: LargeDraft): PlantedCase {
+export const large = (draft: LargeDraft): PlantedCase => changeTo(SHOP, draft);
+
+export function changeTo(
+  project: PlantedCase["before"],
+  { change, bug, imports = "", ...c }: LargeDraft,
+): PlantedCase {
   const right: Record<string, string> = {};
   for (const [file, to] of Object.entries(change)) {
-    right[file] = typeof to === "string" ? to : edited(SHOP[file] ?? "", to);
+    right[file] = typeof to === "string" ? to : edited(project[file] ?? "", to);
   }
   const wrong = { ...right };
   for (const [file, how] of Object.entries(bug)) {
@@ -32,7 +37,7 @@ export function large({ change, bug, imports = "", ...c }: LargeDraft): PlantedC
   }
   return {
     ...c,
-    before: SHOP,
+    before: project,
     right,
     wrong,
     testPath: `test/${c.name}.test.ts`,
