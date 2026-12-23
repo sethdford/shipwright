@@ -27,6 +27,7 @@ import {
   processesOf,
   replayDecisions,
   sample,
+  sandboxFailures,
   secretCommits,
   worktreesOf,
 } from "./bake-watch";
@@ -219,6 +220,7 @@ const problems = [
   ...rules.flatMap((rule) => rule(evidence)),
   ...ends.flatMap((issue) => brokenPromises(issue, MAX_RETRIES)),
   ...(grown ?? []),
+  ...sandboxFailures(world.calls),
   ...leftBehind({
     processes: left.length,
     worktrees: worktreesOf(world).length,

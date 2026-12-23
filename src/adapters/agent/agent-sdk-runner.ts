@@ -25,6 +25,7 @@ import {
   sandboxFor,
   scopeAllowedTools,
 } from "./agent-permissions";
+import { withOwnTempFolder } from "./own-temp-folder";
 import { assertAgentOptions } from "./privilege-guard";
 import { readProjectMemory } from "./project-memory";
 import { armGuard, type GuardTimers, REAL_TIMERS } from "./timeout-guard";
@@ -257,13 +258,15 @@ export class AgentSdkRunner implements AgentRunner {
       // The object query() receives is the one assertAgentOptions() checks (meta-tested in
       // tools/arch/meta.test.ts), so no option can reach the SDK unchecked.
       // A frozen, flat copy: nothing the runner sets after the check can change what query() receives.
-      const sdkOptions: Options = Object.freeze({
-        ...options,
-        env: Object.freeze({ ...this.env }),
-        abortController: guard.controller,
+      const collected = await withOwnTempFolder((folder) => {
+        const sdkOptions: Options = Object.freeze({
+          ...options,
+          env: Object.freeze({ ...this.env, CLAUDE_CODE_TMPDIR: folder }),
+          abortController: guard.controller,
+        });
+        assertAgentOptions(sdkOptions);
+        return collect(this.queryFn({ prompt, options: sdkOptions }));
       });
-      assertAgentOptions(sdkOptions);
-      const collected = await collect(this.queryFn({ prompt, options: sdkOptions }));
       const usage = usageOf(collected.result, startedAt);
       if (isCleanSuccess(collected.result)) return ok({ result: collected.result, usage });
       const { timedOut } = guard;
