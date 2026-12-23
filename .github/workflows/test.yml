@@ -182,6 +182,9 @@ jobs:
       - name: Run the factory
         run: bun run factory
 
+      - name: Finish a waiting run on another machine (ADR-0057)
+        run: bun run factory:carry
+
   # Every command, typed for real on a computer where four runs already happened: what it answers,
   # its help, a bad option, and that all views tell the same story. No secret and no cost.
   tour:

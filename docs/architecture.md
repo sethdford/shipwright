@@ -204,6 +204,9 @@ tests that no agent has seen; `.github/workflows/e2e-integration.yml` runs it ev
 `bun run factory <name> --keep` runs one and keeps its folder. `FACTORY_SHIPWRIGHT_ROOT` points it at
 another checkout, to see whether a rule catches an old bug. It needs Linux, for `/proc`.
 
+`bun run factory:carry` deletes the machine of a run that waits and lets another one finish it, as
+`shipwright-pipeline.yml` does with `approve_run` (ADR-0057).
+
 ### Night bake
 
 `bun run bake` is the factory run for hours; `.github/workflows/bake.yml` runs it every night with 200
@@ -313,6 +316,7 @@ sealed sandbox. Tooling: [`tools/port/`](../tools/port).
 - [0053 An adversarial round blocks only with a failing test](adr/0053-adversarial-rounds-block-only-with-a-failing-test.md)
 - [0054 Acceptance tests get a second reader before they are locked](adr/0054-acceptance-tests-get-a-second-reader.md)
 - [0055 The run retro files its own issues](adr/0055-the-run-retro-files-its-own-issues.md)
+- [0057 A CI run that waits for a person outlives its machine](adr/0057-a-waiting-ci-run-outlives-its-machine.md)
 
 Generated reference: [`docs/reference/cli.md`](reference/cli.md) and
 [`docs/reference/dependency-graph.md`](reference/dependency-graph.md) (`bun run docs:gen`).

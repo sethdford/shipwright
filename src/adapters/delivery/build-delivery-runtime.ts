@@ -146,6 +146,11 @@ const progressMarkerOf = (env: Parameters<typeof buildProgressMarker>[0]) => {
   return progressMarker ? { progressMarker } : {};
 };
 
+const ciRunOf = (env: Readonly<Record<string, string | undefined>>) =>
+  env.GITHUB_RUN_ID && env.GITHUB_WORKFLOW_REF?.includes("/shipwright-pipeline.yml@")
+    ? { ciRunId: env.GITHUB_RUN_ID }
+    : {};
+
 /** The run's checkout: git questions, merging the base in, and taking over an agent's patch. */
 function gitPorts(
   runner: BunProcessRunner,
@@ -190,6 +195,7 @@ export function buildPipelinePorts(
     steward: buildStewardPorts(cwd(), env, durability),
     ...deployPorts(commands, env),
     ...progressMarkerOf(env),
+    ...ciRunOf(env),
     sleep,
     httpStatus,
     budget: new LedgerBudgetChecker(env, durability),

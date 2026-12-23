@@ -282,6 +282,8 @@ export interface PipelinePorts {
   readonly deploy?: PipelineDeployPort;
   /** `SHIPWRIGHT_ROLLBACK_CMD`; without it a broken deploy stays live. */
   readonly rollback?: (repoRoot: string) => Promise<Result<void, AdapterError>>;
+  /** The run of `shipwright-pipeline.yml` this is, whose machine is gone when a person answers. */
+  readonly ciRunId?: string;
   readonly sleep?: (ms: number) => Promise<void>;
   /** The status a URL answers a GET with, after redirects; null when it does not answer. */
   readonly httpStatus?: (url: string) => Promise<number | null>;
