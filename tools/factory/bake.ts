@@ -8,6 +8,7 @@
 import { existsSync } from "node:fs";
 import { join } from "node:path";
 import { parseArgs } from "node:util";
+import { personClears } from "./bake-person";
 import { bakeIssues, bakeModel, flakyGithub, randomFrom } from "./bake-plan";
 import {
   brokenPromises,
@@ -42,6 +43,9 @@ const GITHUB_REFUSES = 0.01;
 const SAMPLE_MS = 10_000;
 const TICK_MS = 500;
 const STOP_MS = 60_000;
+/** The daemon needs a moment to see that a person merged something, and to finish that issue. */
+const PERSON_MS = 20_000;
+const LOG_CHARS = 20_000;
 
 const { values: flags } = parseArgs({
   options: {
@@ -107,7 +111,10 @@ async function bake(world: World) {
   let fed = 0;
   let pauses = 0;
   let sampled = Date.now();
-  while (Date.now() < deadline && (!full() || busy(world))) {
+  let cleared = 0;
+  const restarted: number[] = [];
+  const settling = () => Date.now() - cleared < PERSON_MS;
+  while (Date.now() < deadline && (!full() || busy(world) || settling())) {
     const next = full() ? undefined : plan[fed];
     if (next && active(world) < QUEUE) {
       world.github.store.createIssue({ ...issueFor(next.feature), labels: ["shipwright"] });
@@ -134,6 +141,15 @@ async function bake(world: World) {
       pauses += 1;
       await world.shipwright("resume").exited;
     }
+    const acts = await personClears(world);
+    if (acts) {
+      const { merged, closed } = acts;
+      say(
+        `the daemon waited for reviews: a person merged ${merged.length}, closed ${closed.length} of failed issues, let ${acts.restarted.length} start over`,
+      );
+      restarted.push(...acts.restarted);
+      cleared = Date.now();
+    }
     if (Date.now() - sampled >= SAMPLE_MS) {
       samples.push(sample(world));
       sampled = Date.now();
@@ -142,12 +158,14 @@ async function bake(world: World) {
   }
   if (!full() || busy(world)) {
     problems.push(`not finished after ${minutes} minutes: ${fed} issues were started`);
+    const status = world.shipwright("daemon", "status");
+    console.log(await new Response(status.stdout).text());
   }
   await world.shipwright("daemon", "stop").exited;
   const stopped = await until(() => daemon.exitCode !== null, Date.now() + STOP_MS);
   if (!stopped) daemon.kill("SIGKILL");
   await until(() => processesOf(world.home).length === 0, Date.now() + STOP_MS);
-  return { plan: plan.slice(0, fed), kills, pauses, samples, problems, stopped };
+  return { plan: plan.slice(0, fed), kills, restarted, pauses, samples, problems, stopped };
 }
 
 type BakeRun = Awaited<ReturnType<typeof bake>>;
@@ -179,11 +197,12 @@ const run = await bake(world);
 watch.stop();
 const left = processesOf(world.home);
 const evidence = collect(world, watch.most, run.stopped);
-const ends = issueEnds(world, run.plan, run.kills);
+const ends = issueEnds(world, run.plan, run.kills, run.restarted);
 const grown = leaks(run.samples);
 // Starts are counted per issue below, where a kill allows one more.
 const rules = alwaysTrue({ maxStarts: null, parallel: PARALLEL });
 const kb = databaseKb(world);
+const broken = ends.filter((e) => brokenPromises(e, MAX_RETRIES).length > 0).map((e) => e.number);
 const mergedFeatures = ends.filter((e) => e.end === "merged").map((e) => e.feature);
 const problems = [
   ...run.problems,
@@ -205,7 +224,10 @@ report(ends, run, Math.round(kb / 1024));
 if (!grown) console.log("  too short to tell whether anything grows");
 for (const pid of left) console.log(`  left: ${describe(pid)}`);
 for (const problem of problems) console.log(`✗ ${problem}`);
-if (problems.length > 0) console.log(world.logs().slice(-20_000));
+if (problems.length > 0) {
+  const logs = world.logs(broken.length > 0 ? broken.slice(0, 5) : undefined);
+  console.log(logs.slice(-LOG_CHARS * Math.max(1, Math.min(5, broken.length))));
+}
 console.log(
   problems.length === 0
     ? "✓ no rule broke"

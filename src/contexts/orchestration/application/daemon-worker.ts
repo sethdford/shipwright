@@ -21,6 +21,7 @@ import {
 import { fixLoopAllows } from "../domain/flow";
 import { dispatchKey, escalateFailure } from "./daemon-escalate";
 import { settleOrphan } from "./daemon-finish";
+import { type DispatchHold, noteHold } from "./daemon-hold";
 import { appendDaemonEvent, DAEMON_ISSUE_POOL } from "./daemon-journal";
 import { goesOnElsewhere } from "./daemon-waiting";
 import { checkDispatchGates } from "./gates";
@@ -47,6 +48,7 @@ export interface WorkerLoopState {
   rateLimit: RateLimitState;
   consecutiveFailures: ConsecutiveFailureState;
   effectiveParallel: number;
+  hold: DispatchHold | null;
 }
 
 export function createWorkerLoopState(maxParallel: number): WorkerLoopState {
@@ -55,6 +57,7 @@ export function createWorkerLoopState(maxParallel: number): WorkerLoopState {
     rateLimit: { consecutiveFailures: 0, backoffUntilSec: 0 },
     consecutiveFailures: { cls: null, count: 0 },
     effectiveParallel: maxParallel,
+    hold: null,
   };
 }
 
@@ -207,17 +210,24 @@ async function spawnAndTrack(
   return true;
 }
 
+export interface DispatchOptions {
+  readonly noGithub: boolean;
+  readonly workerId: string;
+  readonly onLog?: (line: string) => void;
+}
+
 /** Enforces global dispatch gates before claiming from `WorkQueue`, labels fenced, and spawns pipeline. */
 export async function claimAndDispatchOne(
   ports: DaemonPorts,
   config: DaemonConfig,
   state: WorkerLoopState,
-  opts: { readonly noGithub: boolean; readonly workerId: string },
+  opts: DispatchOptions,
 ): Promise<boolean> {
   const preGates = await checkDispatchGates(ports.safety, {
     github: !opts.noGithub,
     retry: 0,
   });
+  state.hold = await noteHold(ports, state.hold, preGates, opts.onLog);
   if (!preGates.allowed) return false;
   const claimed = await ports.durability.queue.claim(
     DAEMON_ISSUE_POOL,

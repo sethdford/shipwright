@@ -23,6 +23,8 @@ export interface DaemonStatusView {
   readonly hasState: boolean;
   readonly startedAt: string;
   readonly lastPoll: string;
+  /** Why a running daemon takes no new issues; null when it does. */
+  readonly hold: string | null;
   readonly activeJobs: readonly DaemonActiveJobView[];
   readonly queued: readonly number[];
   readonly completed: readonly DaemonCompletedJobView[];
@@ -85,6 +87,7 @@ export function renderDaemonStatus(s: DaemonStatusView): string {
     ...head,
     `  Started:   ${s.startedAt}`,
     `  Last poll: ${s.lastPoll}`,
+    ...(s.hold ? [`  ⚠ ${s.hold}`] : []),
     "",
     `  Active Jobs (${s.activeJobs.length}/${s.maxParallel})`,
     ...listOrNone(jobs),

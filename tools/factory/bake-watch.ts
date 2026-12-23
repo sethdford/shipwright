@@ -122,6 +122,7 @@ export function issueEnds(
   world: World,
   plan: readonly BakeIssue[],
   kills: readonly number[],
+  restarted: readonly number[],
 ): readonly IssueEnd[] {
   const { store } = world.github;
   const journal = readJournal(world.state);
@@ -145,6 +146,7 @@ export function issueEnds(
       openPulls: mine.filter((p) => p.state === "open").length,
       starts: spans.length,
       kills: kills.filter((at) => spans.some(([from, to]) => at >= from && at <= to + 5000)).length,
+      restarts: restarted.filter((n) => n === number).length,
       silentS: longestSilence(spans, [...wrote, ...(spoke.get(planned.feature.name) ?? [])]),
     };
   });

@@ -11,6 +11,7 @@ import { queueApprovedRuns } from "./daemon-waiting";
 import {
   claimAndDispatchOne,
   createWorkerLoopState,
+  type DispatchOptions,
   pollAndEnqueueIssues,
   type WorkerLoopState,
 } from "./daemon-worker";
@@ -65,7 +66,7 @@ async function runSingleCycle(
   ports: DaemonPorts,
   config: DaemonConfig,
   state: WorkerLoopState,
-  opts: { readonly noGithub: boolean; readonly workerId: string },
+  opts: DispatchOptions,
 ): Promise<number> {
   const nowIso = new Date(ports.now()).toISOString();
   const reaped = await reapAndHeartbeatActive(ports, config, state, opts);
@@ -150,6 +151,7 @@ async function runLoop(
       totalReaped += await runSingleCycle(ports, config, state, {
         noGithub: opts.noGithub,
         workerId,
+        onLog: opts.onLog,
       });
       cycles += 1;
       if (opts.once) {
