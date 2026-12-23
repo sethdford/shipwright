@@ -43,6 +43,7 @@ export class ScriptAcceptance implements PipelineAcceptancePort {
       ISSUE_BODY: req.issueBody,
       ...(req.model ? { CLAUDE_MODEL: req.model } : {}),
       SW_ACCEPTANCE_COMMAND: command === '""' ? "" : command,
+      SW_ACCEPTANCE_FORMAT_CMD: req.formatCmd ?? "",
     };
     const args = ["--test-cmd", req.testCmd];
     const r = await this.run("prepare", req, extra, args, PREPARE_TIMEOUT_MS);

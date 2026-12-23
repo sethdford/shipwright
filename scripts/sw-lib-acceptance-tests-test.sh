@@ -307,6 +307,30 @@ assert_eq "recovers on the second attempt" "0" "$rc"
 assert_contains "commit holds the ordinary test file" "$(git -C "$REPO" show --name-only --format= HEAD)" "tests/feature.test.sh"
 
 echo ""
+echo -e "${DIM}  generate: the repository's formatter runs before the tests are locked${RESET}"
+reset_fakes
+cat > "$FAKE/fmt" <<'FMT'
+#!/usr/bin/env bash
+printf '%s\n' "$*" >> "$(dirname "$0")/fmt-calls.log"
+[[ -f tests/feature.test.sh ]] && echo '// formatted' >> tests/feature.test.sh
+exit 0
+FMT
+chmod +x "$FAKE/fmt"
+rc=0; SW_ACCEPTANCE_FORMAT_CMD="$FAKE/fmt --write src" acceptance_generate "bash run-tests.sh" || rc=$?
+assert_eq "locked after formatting" "0" "$rc"
+assert_eq "the formatter got its own words as argv" "--write src" "$(cat "$FAKE/fmt-calls.log")"
+assert_contains "the commit holds the formatted test" "$(git -C "$REPO" show HEAD:tests/feature.test.sh)" "// formatted"
+assert_eq "the lock comes after the formatter" "1" "$(grep -c '^lock ' "$FAKE/calls.log")"
+
+reset_fakes
+rm -f "$FAKE/warn.log"
+warn() { echo "WARN: $*" >>"$FAKE/warn.log"; }
+rc=0; SW_ACCEPTANCE_FORMAT_CMD="false" acceptance_generate "bash run-tests.sh" || rc=$?
+warn() { :; }
+assert_eq "a failing formatter does not stop the lock" "0" "$rc"
+assert_contains "a failing formatter is reported" "$(cat "$FAKE/warn.log")" "the acceptance tests are locked as written"
+
+echo ""
 echo -e "${DIM}  generate: not testable${RESET}"
 reset_fakes
 echo NOT_TESTABLE > "$FAKE/answers"

@@ -1,5 +1,6 @@
 import { describe, expect, test } from "bun:test";
 import { ok } from "../../../shared/kernel/result";
+import { fakeAcceptance } from "../../../testing/fake-acceptance";
 import { makePipelinePorts } from "../../../testing/fake-pipeline-ports";
 import { parsePipelineArgs } from "../domain/pipeline-args";
 import { runPipelineCommand } from "./pipeline";
@@ -52,5 +53,22 @@ describe("the repository's formatter runs on the candidate before handoff", () =
     const res = await runPipelineCommand(startArgs(), env.ports, () => {});
     expect(res.ok && res.value.status === "complete").toBe(true);
     expect(ran).toHaveLength(0);
+  });
+
+  test("acceptance tests are formatted before they are locked, with the same command", async () => {
+    const { env } = withFormatter("bun run format", true);
+    const acceptance = fakeAcceptance();
+    const ports = { ...env.ports, acceptance };
+    const r = parsePipelineArgs([
+      "start",
+      "--goal",
+      "Add JWT",
+      "--skip-gates",
+      "--acceptance",
+      "enforce",
+    ]);
+    if (!r.ok) throw new Error(r.error);
+    await runPipelineCommand(r.value, ports, () => {});
+    expect(acceptance.prepares.map((p) => p.formatCmd)).toEqual(["bun run format"]);
   });
 });

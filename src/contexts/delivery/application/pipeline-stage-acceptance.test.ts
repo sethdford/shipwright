@@ -25,7 +25,11 @@ function ctxWith(
   const ctx = {
     repoRoot: "/repo",
     opts: { model: "opus", acceptanceMode },
-    ports: { acceptance, costs: { record: async (c: AgentCost) => void costs.push(c) } },
+    ports: {
+      acceptance,
+      git: { detectFormatCmd: async () => "" },
+      costs: { record: async (c: AgentCost) => void costs.push(c) },
+    },
     emit: (l: string) => lines.push(l),
   } as unknown as StageContext;
   return { ctx, lines, costs };

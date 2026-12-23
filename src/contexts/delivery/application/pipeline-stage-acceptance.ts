@@ -45,6 +45,7 @@ export async function prepareAcceptance(
     ctx.emit("  ⚠ Acceptance tests skipped: no test command found (set --test-cmd)");
     return ok(NOTHING_LOCKED);
   }
+  const formatCmd = (await ctx.ports.git.detectFormatCmd?.(ctx.repoRoot)) ?? "";
   const res = await ctx.ports.acceptance.prepare({
     repoRoot: ctx.repoRoot,
     mode,
@@ -54,6 +55,7 @@ export async function prepareAcceptance(
     testCmd,
     ...(ctx.opts.acceptanceCommand ? { command: ctx.opts.acceptanceCommand } : {}),
     model: ctx.opts.model,
+    ...(formatCmd ? { formatCmd } : {}),
   });
   if (!res.ok) return notLocked(ctx, `acceptance tests could not run: ${res.error.message}`, {});
   const { status, detail, brief, tests, log, ...usage } = res.value;
