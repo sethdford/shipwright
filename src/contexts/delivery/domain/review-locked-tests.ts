@@ -16,6 +16,21 @@ export function lockedTestsNote(lockJson: string | null): string {
   return [
     "Locked acceptance tests (written and locked before the build; the builder cannot change them):",
     ...paths.map((p) => `- ${p}`),
-    "Judge the implementation against them. Do not request changes to these files: a blocking finding about them cannot be fixed by a rebuild. If one of them is wrong, say so without [Blocking].",
+    "Judge the implementation against them. Do not tag a finding about these files [Blocking]: a rebuild cannot change them. If one of them is wrong, tag that finding [Locked] instead; the PR then waits for a person.",
   ].join("\n");
+}
+
+/** The reviewer's findings about a locked test (tagged `[Locked]`), first line of each, at most 3. */
+export function lockedTestConcerns(report: string): string[] {
+  return report
+    .split("\n")
+    .filter((line) => line.includes("[Locked]"))
+    .map((line) =>
+      line
+        .replace(/^[\s*>-]+/, "")
+        .trim()
+        .slice(0, 300),
+    )
+    .filter(Boolean)
+    .slice(0, 3);
 }

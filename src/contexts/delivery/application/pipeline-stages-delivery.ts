@@ -3,7 +3,7 @@ import { cutDiffNote } from "../domain/cut-diff";
 import { classifyQualityFindings } from "../domain/pipeline-machine";
 import type { PipelineState, StageId } from "../domain/pipeline-types";
 import { auditDiffIntegrity, parseReviewVerdict } from "../domain/proof-receipt";
-import { lockedTestsNote } from "../domain/review-locked-tests";
+import { lockedTestConcerns, lockedTestsNote } from "../domain/review-locked-tests";
 import { stageModel } from "../domain/stage-settings";
 import { addUsage, agentFailed, alsoSpent, type StageUsage } from "../domain/stage-usage";
 import { REVIEW_MAX_TURNS } from "../domain/team-planner";
@@ -136,7 +136,19 @@ async function runReview(state: PipelineState, ctx: StageContext): Promise<Stage
     makeReviewSpec("evaluator", data, state, ctx, evaluator),
   );
   const both = alsoSpent(evalRes, spent);
-  return both.ok ? ok({ ...both.value, updates: { reviewApproved: true } }) : both;
+  if (!both.ok) return both;
+  const lockedTestConcern = await readLockedTestConcerns(ctx, secRole !== undefined);
+  if (lockedTestConcern)
+    ctx.emit(`  ⚠ Review questions a locked acceptance test: ${lockedTestConcern}`);
+  return ok({ ...both.value, updates: { reviewApproved: true, lockedTestConcern } });
+}
+
+/** What the reviewers said about locked tests; the merge stage then waits for a person. */
+async function readLockedTestConcerns(ctx: StageContext, security: boolean): Promise<string> {
+  const dir = `${ctx.repoRoot}/.claude/pipeline-artifacts`;
+  const names = security ? ["security-audit.md", "review.md"] : ["review.md"];
+  const reports = await Promise.all(names.map((n) => ctx.ports.artifacts.read(`${dir}/${n}`)));
+  return reports.flatMap((r) => (r.ok ? lockedTestConcerns(r.value) : [])).join(" | ");
 }
 
 function scoreRiskIfEnabled(state: PipelineState, ctx: StageContext) {

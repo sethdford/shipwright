@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test";
-import { lockedTestsNote } from "./review-locked-tests";
+import { lockedTestConcerns, lockedTestsNote } from "./review-locked-tests";
 
 describe("lockedTestsNote", () => {
   test("names each locked test and says the builder cannot change it", () => {
@@ -10,7 +10,7 @@ describe("lockedTestsNote", () => {
     const note = lockedTestsNote(lock);
     expect(note).toContain("- src/a.test.ts\n- src/b.test.ts");
     expect(note).toContain("the builder cannot change them");
-    expect(note).toContain("Do not request changes to these files");
+    expect(note).toContain("tag that finding [Locked]");
   });
 
   test("says nothing without a lock, with a broken one, or with no tests", () => {
@@ -18,5 +18,23 @@ describe("lockedTestsNote", () => {
     expect(lockedTestsNote("{")).toBe("");
     expect(lockedTestsNote('{"tests":[]}')).toBe("");
     expect(lockedTestsNote('{"tests":[{"path":3}]}')).toBe("");
+  });
+
+  test("reads the reviewer's [Locked] findings, at most three, without list marks", () => {
+    const report = [
+      "# Review",
+      "- [Locked] src/a.test.ts expects 3 where the issue says 4",
+      "* [Blocking] something else",
+      "  > [Locked] src/b.test.ts never runs",
+      "- [Locked] two",
+      "- [Locked] three",
+      "VERDICT: APPROVE",
+    ].join("\n");
+    expect(lockedTestConcerns(report)).toEqual([
+      "[Locked] src/a.test.ts expects 3 where the issue says 4",
+      "[Locked] src/b.test.ts never runs",
+      "[Locked] two",
+    ]);
+    expect(lockedTestConcerns("VERDICT: APPROVE")).toEqual([]);
   });
 });
