@@ -100,9 +100,10 @@ async function rerun(
   loop: Loop,
 ): Promise<Result<unknown, AdapterError>> {
   const r = await rerunJobs(ports, pr, jobs.ids, ctx.fence);
-  if (!r.ok) return r;
-  loop.history = { ...loop.history, rerunChecks: [...loop.history.rerunChecks, ...jobs.names] };
-  loop.restartedAt = ctx.ports.now();
+  if (r.ok) {
+    loop.history = { ...loop.history, rerunChecks: [...loop.history.rerunChecks, ...jobs.names] };
+    loop.restartedAt = ctx.ports.now();
+  }
   return r;
 }
 
