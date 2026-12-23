@@ -12,12 +12,16 @@ function startArgs() {
 
 function withFormatter(cmd: string, formatterPasses: boolean) {
   const env = makePipelinePorts();
-  const ran: { cmd: string; cwd: string }[] = [];
+  const ran: { cmd: string; cwd: string; linkedFirst: boolean }[] = [];
+  const linked: string[] = [];
+  env.ports.handoff.linkDependencies = async (_repo, dir) => {
+    linked.push(dir);
+  };
   const tests = env.ports.commands.run;
   env.ports.git.detectFormatCmd = async () => cmd;
   env.ports.commands.run = async (command, cwd, timeoutMs) => {
     if (command !== cmd) return tests(command, cwd, timeoutMs);
-    ran.push({ cmd: command, cwd });
+    ran.push({ cmd: command, cwd, linkedFirst: linked.includes(cwd) });
     return ok({ passed: formatterPasses, timedOut: false, tail: "x.ts:1 lint/noExplicitAny" });
   };
   return { env, ran };
@@ -29,7 +33,7 @@ describe("the repository's formatter runs on the candidate before handoff", () =
     const out: string[] = [];
     const res = await runPipelineCommand(startArgs(), env.ports, (l) => out.push(l));
     expect(res.ok && res.value.status === "complete").toBe(true);
-    expect(ran).toEqual([{ cmd: "bun run format", cwd: "/tmp/scratch" }]);
+    expect(ran).toEqual([{ cmd: "bun run format", cwd: "/tmp/scratch", linkedFirst: true }]);
     expect(out.some((l) => l.includes("Formatted the change with `bun run format`"))).toBe(true);
   });
 
