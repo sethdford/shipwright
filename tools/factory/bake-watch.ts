@@ -71,10 +71,14 @@ export const databaseKb = (world: World): number =>
   Math.round(statSync(join(world.state, "durability.db")).size / 1024);
 
 /** Every decision that the bake can check again, asked again of the proved rules. */
-export function replayDecisions(world: World, maxRetries: number): readonly string[] {
+export function replayDecisions(
+  world: World,
+  maxRetries: number,
+  mergedByPerson: readonly number[],
+): readonly string[] {
   const journal = readJournal(world.state);
   const merged = world.github.store.listPulls("all").flatMap((p) => {
-    if (p.state !== "merged" || !p.mergeSha) return [];
+    if (p.state !== "merged" || !p.mergeSha || mergedByPerson.includes(p.number)) return [];
     const files = world.git.files(`${p.mergeSha}^`, p.mergeSha);
     const lines = files.reduce((n, f) => n + f.additions + f.deletions, 0);
     return [{ number: p.number, headSha: p.headSha, files: files.length, lines }];
