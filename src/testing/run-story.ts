@@ -45,6 +45,7 @@ function endRows(run: StoryRun, stream: string, at: Clock): JournalRow[] {
     ts_epoch: Math.floor(Date.parse(at(last)) / 1000),
     run_id: stream,
     result: end,
+    outcome: end === "success" ? "merged" : "failed",
     duration_s: 13,
     issue,
     ...(end === "success" ? { pr_url: `${PR_URL}${issue + 100}` } : {}),
