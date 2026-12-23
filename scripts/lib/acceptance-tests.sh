@@ -232,12 +232,12 @@ _acceptance_discard() {
 # _acceptance_commit_and_lock MANIFEST TEST_CMD — commit exactly the test files, then lock them.
 # When the lock fails, the commit is undone: left behind, it would make every retry "add nothing new".
 _acceptance_commit_and_lock() {
-    local manifest="$1" test_cmd="$2" paths=() p ids
+    local manifest="$1" test_cmd="$2" paths=() p ids before
     while IFS= read -r p; do [[ -n "$p" ]] && paths+=("$p"); done \
         < <(jq -r '.tests[].path' "$manifest" 2>/dev/null)
     [[ ${#paths[@]} -gt 0 ]] || return 1
     ids=$(jq -r '[.criteria[].id] | join(", ")' "$manifest" 2>/dev/null || echo "")
-    local before
+    _acceptance_format
     before=$(git -C "$PROJECT_ROOT" rev-parse HEAD) || return 1
     # --no-verify: the tests are red by design, so a hook that runs them would refuse the commit.
     if ! git -C "$PROJECT_ROOT" add -- "${paths[@]}" || ! git -C "$PROJECT_ROOT" commit -q --no-verify \
