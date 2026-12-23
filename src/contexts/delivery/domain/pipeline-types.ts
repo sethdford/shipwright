@@ -159,6 +159,8 @@ export interface PipelineState {
   readonly mergeConfirmed?: boolean;
   /** A reviewer's finding that a locked acceptance test is wrong. The PR then waits for a person. */
   readonly lockedTestConcern?: string;
+  /** Why the locked acceptance tests were replaced after the engineer's objection. The PR then waits too. */
+  readonly lockedTestsReplaced?: string;
   /** The stage a person approved with `pipeline approve`. `--skip-gates` never sets it. */
   readonly approvedStage?: StageId;
   readonly inputTokens: number;

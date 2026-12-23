@@ -14,6 +14,7 @@ import {
   acceptAlreadyDone,
   commitCompletedWork,
   endOnAccountRefusal,
+  endOnObjection,
   type LoopResult,
   refuseAtGate,
   refuseDoneWithoutChange,
@@ -166,7 +167,9 @@ async function finishIteration(
     ctx.fence,
     ctx.ports,
   );
-  const done = acceptAlreadyDone(state, iter, insertions, gate.passed, ctx);
+  const done =
+    acceptAlreadyDone(state, iter, insertions, gate.passed, ctx) ??
+    endOnObjection(state, iter, ctx);
   if (done) return done;
   if (iter.completedSignal && gate.passed) {
     if (state.qualityGatePassed) return judgeCompletion(state, iter, insertions, ctx);

@@ -3,6 +3,7 @@ import { parseFailedTests } from "./failed-tests";
 import type { LoopOptions } from "./loop-args";
 import type { LoopRunState } from "./loop-convergence";
 import { quoteField, readField } from "./state-field";
+import { objectionRule } from "./test-objection";
 
 /** A literal value: long, with a digit and a letter, and nothing after it that makes it code. */
 function assignsLiteralKey(afterName: string): boolean {
@@ -202,6 +203,7 @@ export function buildLoopPrompt(
     "Your shell has no network. Stage files by name: the sandbox adds placeholder files such as `.bashrc` and `.gitconfig` that `git add -A` cannot add, so ignore them in `git status`.",
     "Make incremental, tested commits. When the goal is fully achieved and all tests pass, output `LOOP_COMPLETE`.",
     "If the goal was already met before you changed anything, change nothing: confirm it with the tests, then output one line `ALREADY_DONE: <evidence>` naming the file:line or commit that already does it.",
+    ...objectionRule(opts.lockedTests),
   ];
   if (ctx.batsBlock) parts.push("", "## Budget & Execution Status (BATS)", ctx.batsBlock);
   if (ctx.explorerPacket) parts.push("", "## Repository Localization Packet", ctx.explorerPacket);

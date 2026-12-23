@@ -4,6 +4,7 @@ import type { ModelCall, ModelTurn } from "./model-server";
 export type Role =
   | "acceptance"
   | "second look"
+  | "objection"
   | "plan"
   | "design"
   | "review"
@@ -17,6 +18,7 @@ export type Role =
 const ROLES: readonly (readonly [Role, RegExp])[] = [
   ["attack", /You are an adversarial tester/],
   ["confirm", /TEST: VALID/],
+  ["objection", /You decide a dispute about acceptance tests/],
   ["second look", /TESTS: FAIR/],
   ["acceptance", /one fenced block labelled acceptance\.json/],
   ["plan", /Create a concise implementation plan/],
@@ -113,7 +115,7 @@ export function testFile(f: Feature, folder: string, title = f.name): string {
   ].join("\n");
 }
 
-function acceptance(f: Feature): string {
+export function acceptance(f: Feature): string {
   const path = `tests/${f.name}.acceptance.test.ts`;
   const manifest = {
     criteria: [{ id: "AC-1", text: `${f.name} gives the documented results` }],
@@ -179,6 +181,7 @@ export function goodEngineer(call: ModelCall, features = FEATURES): ModelTurn {
     case "plan":
     case "design":
       return { text: plan(feature), tokens };
+    case "objection":
     case "second look":
       return { text: "Every test can be passed.\nTESTS: FAIR", tokens };
     case "review":
