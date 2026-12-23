@@ -2,48 +2,48 @@
   "schema": 1,
   "repo": "sethdford/shipwright",
   "since": "2026-11-26",
-  "generatedAt": "2026-12-23T20:29:03.597Z",
+  "generatedAt": "2026-12-23T21:50:05.855Z",
   "running": 0,
   "all": {
-    "tried": 19,
+    "tried": 20,
     "mergedAlone": 2,
     "mergedAfterRestart": 0,
     "mergedByPerson": 6,
-    "prOpen": 0,
+    "prOpen": 1,
     "declined": 0,
     "stopped": 11,
-    "ratePercent": 11,
+    "ratePercent": 10,
     "intervalPercent": [
       3,
-      31
+      30
     ]
   },
   "last30Days": {
-    "tried": 19,
+    "tried": 20,
     "mergedAlone": 2,
     "mergedAfterRestart": 0,
     "mergedByPerson": 6,
-    "prOpen": 0,
+    "prOpen": 1,
     "declined": 0,
     "stopped": 11,
-    "ratePercent": 11,
+    "ratePercent": 10,
     "intervalPercent": [
       3,
-      31
+      30
     ]
   },
   "last7Days": {
-    "tried": 11,
+    "tried": 12,
     "mergedAlone": 1,
     "mergedAfterRestart": 0,
     "mergedByPerson": 5,
-    "prOpen": 0,
+    "prOpen": 1,
     "declined": 0,
     "stopped": 5,
-    "ratePercent": 9,
+    "ratePercent": 8,
     "intervalPercent": [
-      2,
-      38
+      1,
+      35
     ]
   },
   "harder": {
@@ -81,17 +81,18 @@
       ]
     },
     {
+      "why": "The run stopped at the steward stage (getting the pull request's checks green)",
+      "issues": [
+        357,
+        9205,
+        8807
+      ]
+    },
+    {
       "why": "The PR changed after its review (a fix round)",
       "issues": [
         9225,
         9222
-      ]
-    },
-    {
-      "why": "The run stopped at the steward stage (getting the pull request's checks green)",
-      "issues": [
-        9205,
-        8807
       ]
     },
     {
@@ -121,6 +122,21 @@
   ],
   "issues": [
     {
+      "issue": 357,
+      "title": "Add version display to sw-hello command",
+      "group": "main",
+      "outcome": "pr_open",
+      "why": "The run stopped at the steward stage (getting the pull request's checks green)",
+      "pr": 9255,
+      "firstRunAt": "2026-12-23T20:37:04Z",
+      "runIds": [
+        51432564972
+      ],
+      "handRestarts": 0,
+      "runMinutes": 30,
+      "costUsd": 2.74
+    },
+    {
       "issue": 119,
       "title": "Daemon: Pause queue on Claude session/usage limit + auto-resume with fresh priority triage (configurable max resumes)",
       "group": "harder",
@@ -129,10 +145,11 @@
       "pr": null,
       "firstRunAt": "2026-12-23T16:03:02Z",
       "runIds": [
-        51376423408
+        51376423408,
+        51435274946
       ],
-      "handRestarts": 0,
-      "runMinutes": 47,
+      "handRestarts": 1,
+      "runMinutes": 105,
       "costUsd": null
     },
     {
