@@ -4,8 +4,8 @@ import type { DecomposePort } from "../../contexts/planning";
 import type { Durability } from "../../shared/kernel/durability";
 import type { AdapterError, AgentRunner, ProcessRunner } from "../../shared/kernel/ports";
 import { err, ok, type Result } from "../../shared/kernel/result";
-import { buildAgentRunner } from "../agent/build-agent-runner";
 import { gateUntrustedInput } from "../agent/untrusted";
+import { commandAgent } from "../delivery/command-agent";
 import { GhIssueTracker } from "../github/gh-issue-tracker";
 import { runOrFail } from "../process/run-or-fail";
 import { toAdapterError, withStateLease } from "./state-lease";
@@ -22,7 +22,7 @@ export class DurabilityDecomposePort implements DecomposePort {
   ) {}
 
   get agent(): AgentRunner {
-    return buildAgentRunner(this.env, this.runner);
+    return commandAgent(this.env, this.runner, this.durability, "decompose");
   }
 
   isOffline(): boolean {
