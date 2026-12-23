@@ -110,6 +110,7 @@ async function runDagWorkerInClone(
     return workerFailure(node, started, rt.ctx.ports.now(), cloneRes.error.message);
   }
   rt.clones.set(node.id, cloneRes.value);
+  await rt.ctx.ports.handoff.linkDependencies?.(rt.ctx.repoRoot, cloneRes.value);
   const req = buildWorkerLoopRequest(
     rt,
     cloneRes.value,

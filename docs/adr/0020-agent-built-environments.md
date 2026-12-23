@@ -76,6 +76,21 @@ Add `shipwright env` (platform context) and a recipe file, `.shipwright/env.json
    reverse and keeps going past failures. They are explicit commands, not started by hydrate,
    because parallel worktrees would collide on ports.
 
+## Amendment (2026-12-23): the TypeScript pipeline
+The hydrate calls lived in bash callers, so the TypeScript pipeline had none. On four projects it had
+never seen, every daemon run failed for that reason. Now:
+- The daemon tells its pipeline (`SW_PREPARE_ENV`) to hydrate a fresh worktree before the first stage.
+  A worktree that an earlier try used may hold an agent's edits, so it gets a cached copy or nothing.
+- Every agent clone gets a copy of the installed packages before the build starts. It used to be a
+  link, made after the build: it led out of the agent's sandbox, and gave agent code a way to change
+  what the trusted checkout runs.
+- A Python project with a `.venv` is tested with it. `PYTHONPATH` puts the code of the clone before
+  the checkout where the packages were installed.
+- A Node project without a lockfile gets `npm install --no-package-lock`, so no lockfile lands in the
+  pull request.
+- The daemon's worktrees are in `~/shipwright-worktrees`, no longer in `~/.shipwright/worktrees`: 55
+  of Express's own tests fail below a hidden folder. A run that waits in the old place stays there.
+
 ## Consequences
 - Fresh worktrees get dependencies, so the test stage measures the change instead of the setup.
 - The cache can grow large (a Node project's `node_modules` is often hundreds of MB, though clones

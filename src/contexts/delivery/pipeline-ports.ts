@@ -118,7 +118,8 @@ export interface PatchHandoffPort {
     agentDir: string,
     commitMessage: string,
   ): Promise<Result<{ readonly applied: boolean; readonly sha?: string }, AdapterError>>;
-  /** Lets tests run in the clone: links the trusted repo's installed packages into it, if any. */
+  /** Lets tests run in the clone: copies the trusted repo's installed packages into it, if any. A
+   * link would lead out of the agent's sandbox, and let agent code change the trusted copy. */
   linkDependencies?(trustedRepo: string, agentDir: string): Promise<void>;
   cleanup(agentDir: string): Promise<void>;
 }
@@ -284,6 +285,8 @@ export interface PipelinePorts {
   readonly rollback?: (repoRoot: string) => Promise<Result<void, AdapterError>>;
   /** The run of `shipwright-pipeline.yml` this is, whose machine is gone when a person answers. */
   readonly ciRunId?: string;
+  /** Installs the packages of a worktree made for this run; returns what to tell the person. */
+  readonly prepareCheckout?: (repoRoot: string) => Promise<string>;
   readonly sleep?: (ms: number) => Promise<void>;
   /** The status a URL answers a GET with, after redirects; null when it does not answer. */
   readonly httpStatus?: (url: string) => Promise<number | null>;

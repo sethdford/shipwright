@@ -104,3 +104,18 @@ test("a new daemon removes the worktree of an issue that an earlier one started"
   await worker.cleanupIssue(7);
   expect(existsSync(worktree)).toBe(false);
 });
+
+test("a pipeline installs packages in a fresh worktree, and only restores them in a used one", async () => {
+  const { worker, spec, worktree } = await start("complete");
+  const script = '#!/bin/sh\nprintf "%s" "$SW_PREPARE_ENV" > told\n';
+  writeFileSync(join(env?.root ?? "", "scripts", "sw"), script, { mode: 0o755 });
+  const told = async () => {
+    const spawned = await worker.spawnPipeline(spec);
+    if (!spawned.ok) throw new Error(spawned.error.message);
+    while ((await worker.pollJob(spawned.value)).state === "running") await Bun.sleep(10);
+    return readFileSync(join(worktree, "told"), "utf8");
+  };
+  expect(await told()).toBe("restore");
+  await worker.cleanupIssue(7);
+  expect(await told()).toBe("full");
+});

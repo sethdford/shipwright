@@ -124,6 +124,7 @@ flowchart LR
   adapters_bench --> quality
   adapters_delivery --> adapters
   adapters_delivery --> adapters_agent
+  adapters_delivery --> adapters_env
   adapters_delivery --> adapters_git
   adapters_delivery --> adapters_github
   adapters_delivery --> adapters_observability
@@ -179,12 +180,14 @@ flowchart LR
   adapters_learning --> learning
   adapters_learning --> quality
   adapters_observability --> adapters
+  adapters_observability --> adapters_orchestration
   adapters_observability --> adapters_process
   adapters_observability --> adapters_state
   adapters_observability --> kernel
   adapters_observability --> learning
   adapters_observability --> observability
   adapters_orchestration --> adapters
+  adapters_orchestration --> adapters_env
   adapters_orchestration --> adapters_git
   adapters_orchestration --> adapters_github
   adapters_orchestration --> adapters_process

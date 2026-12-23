@@ -1,5 +1,6 @@
 import { existsSync, readdirSync, readFileSync, readlinkSync, statSync } from "node:fs";
 import { join } from "node:path";
+import { daemonWorktreeRoot } from "../../src/adapters/orchestration/daemon-worktree";
 import { PLANTED_SECRET } from "./bad-engineers";
 import type { BakeIssue } from "./bake-plan";
 import type { End, IssueEnd, Sample } from "./bake-rules";
@@ -55,7 +56,7 @@ function folderOf(pid: number): string {
 }
 
 export const worktreesOf = (world: World): readonly string[] => {
-  const dir = join(world.state, "worktrees");
+  const dir = daemonWorktreeRoot(world.state);
   return existsSync(dir) ? readdirSync(dir) : [];
 };
 

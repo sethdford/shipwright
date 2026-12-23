@@ -183,6 +183,8 @@ _test_sandbox_writable() {
     local p extra
     local defaults="$HOME/Library/Caches:$HOME/.cache:$HOME/.bun/install/cache:$HOME/.npm:$HOME/.yarn/berry/cache:$HOME/.cargo/registry:$HOME/.cargo/git:$HOME/go/pkg/mod:$HOME/.gradle/caches:$HOME/.m2/repository"
     extra="${SW_TEST_SANDBOX_WRITABLE:-}"
+    # A fresh account has no cache folder, the jail cannot make one, and Go does not run without it.
+    [[ "$(uname -s)" == "Darwin" || ! -w "$HOME" ]] || mkdir -p "$HOME/.cache" 2>/dev/null || true
     local IFS=':'
     for p in $defaults $extra; do
         [[ -n "$p" && "$p" == /* && -d "$p" ]] || continue

@@ -51,6 +51,10 @@ export interface WorldOptions {
   readonly githubFault?: GhFault;
   /** The files of another project than the usual small calculator. */
   readonly project?: Readonly<Record<string, string>>;
+  /** Writes the project into its folder instead, for one that is too big or odd for a record. */
+  readonly fill?: (work: string) => void;
+  /** What its developer did in the folder after cloning it, such as installing packages. */
+  readonly prepare?: (work: string, env: Readonly<Record<string, string>>) => void;
   /** Files the project has beside the usual ones. */
   readonly files?: Readonly<Record<string, string>>;
   readonly daemon?: Readonly<Record<string, unknown>>;
@@ -63,10 +67,12 @@ function makeProject(
   root: string,
   daemon: object,
   files: Readonly<Record<string, string>>,
+  fill?: (work: string) => void,
 ): { work: string; git: FakeGitRemote } {
   const work = join(root, "home", "code", "calc");
   const bare = join(root, "github", "calc.git");
   mkdirSync(join(work, ".claude"), { recursive: true });
+  fill?.(work);
   for (const [name, text] of Object.entries(files)) {
     mkdirSync(dirname(join(work, name)), { recursive: true });
     writeFileSync(join(work, name), text);
@@ -140,7 +146,8 @@ export function createWorld(opts: WorldOptions) {
   const { work, git } = makeProject(
     root,
     { ...DAEMON, ...opts.daemon },
-    { ...(opts.project ?? PROJECT), ...opts.files },
+    { ...(opts.fill ? {} : (opts.project ?? PROJECT)), ...opts.files },
+    opts.fill,
   );
   const stages = quickTemplate(home);
   const bunDir = join(home, ".bun", "bin");
@@ -156,6 +163,7 @@ export function createWorld(opts: WorldOptions) {
   });
   const github = startFakeGithub(join(home, "bin"), git, opts.githubFault);
   const env = worldEnv(root, respond ? model.url : null, opts.env);
+  opts.prepare?.(work, env);
   const state = join(home, ".shipwright");
   const command = ([program = "", ...args]: readonly string[], cwd: string) => {
     const known = { shipwright: join(SHIPWRIGHT, "scripts", "sw"), gh: join(home, "bin", "gh") };

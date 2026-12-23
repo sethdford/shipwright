@@ -3,6 +3,8 @@ import { dirname, join } from "node:path";
 import type { LoopPorts, PipelinePorts } from "../../contexts/delivery";
 import type { Durability } from "../../shared/kernel/durability";
 import { buildCliAgent } from "../agent/build-cli-agent";
+import { buildEnvPorts } from "../env/build-env-ports";
+import { checkoutPreparer } from "../env/prepare-checkout";
 import { buildStewardPorts } from "../github/build-steward-ports";
 import { GhGithubWriter } from "../github/gh-github-writer";
 import { resolvePaths } from "../paths";
@@ -196,6 +198,7 @@ export function buildPipelinePorts(
     ...deployPorts(commands, env),
     ...progressMarkerOf(env),
     ...ciRunOf(env),
+    prepareCheckout: checkoutPreparer(env, () => buildEnvPorts(env, shipwrightRoot)),
     sleep,
     httpStatus,
     budget: new LedgerBudgetChecker(env, durability),

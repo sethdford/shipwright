@@ -48,6 +48,9 @@ describe("evidence for the merge rule", () => {
   test("a clone can use the installed packages, and cleanup leaves the originals", async () => {
     env = createTestEnv();
     const { repo, git } = makeRepo(env);
+    writeFileSync(join(repo, ".gitignore"), "node_modules/\n");
+    git("add", ".gitignore");
+    git("commit", "-qm", "ignore packages");
     mkdirSync(join(repo, "node_modules", "dep"), { recursive: true });
     const scripts = join(import.meta.dir, "..", "..", "..", "scripts");
     const handoff = new ScriptPatchHandoff(
@@ -59,6 +62,9 @@ describe("evidence for the merge rule", () => {
     if (!clone.ok) throw new Error(clone.error.message);
     await handoff.linkDependencies(repo, clone.value);
     expect(existsSync(join(clone.value, "node_modules", "dep"))).toBe(true);
+    // A copy, so agent code that writes there changes nothing that the trusted checkout runs.
+    writeFileSync(join(clone.value, "node_modules", "dep", "evil.js"), "");
+    expect(existsSync(join(repo, "node_modules", "dep", "evil.js"))).toBe(false);
     await handoff.cleanup(clone.value);
     expect(existsSync(clone.value)).toBe(false);
     expect(existsSync(join(repo, "node_modules", "dep"))).toBe(true);

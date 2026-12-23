@@ -3,9 +3,10 @@ import type { AdapterError, ProcessRunner } from "../../shared/kernel/ports";
 import { ok, type Result } from "../../shared/kernel/result";
 import { runOrFail } from "./run-or-fail";
 
-/** Variables a test run never gets: the code under test is agent-written (F9). */
+/** Variables a test run never gets: the code under test is agent-written (F9). SW_PREPARE_ENV is for
+ * the daemon's own pipeline, not for one that a test starts. */
 const SCRUBBED =
-  /^(GH_TOKEN|GITHUB_TOKEN|GH_ENTERPRISE_TOKEN|GITHUB_ENTERPRISE_TOKEN|GITHUB_PAT|.*_GITHUB_TOKEN)$/;
+  /^(GH_TOKEN|GITHUB_TOKEN|GH_ENTERPRISE_TOKEN|GITHUB_ENTERPRISE_TOKEN|GITHUB_PAT|.*_GITHUB_TOKEN|SW_PREPARE_ENV)$/;
 
 /** The parent environment minus GitHub credentials. */
 export function testEnv(

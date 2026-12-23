@@ -88,6 +88,7 @@
     "factory": "bun tools/factory/run.ts",
     "factory:carry": "bun tools/factory/carry.ts",
     "bake": "bun tools/factory/bake.ts",
+    "foreign": "bun tools/factory/foreign/run.ts",
     "planted": "bun tools/factory/planted.ts",
     "lessons:compare": "bun tools/factory/lessons/compare.ts",
     "tour": "bun tools/tour/run.ts",

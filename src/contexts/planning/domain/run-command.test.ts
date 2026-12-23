@@ -59,6 +59,16 @@ describe("templateProblem and chooseTemplate", () => {
     expect(templateHelperPaths(["bun", "test", "{file}"])).toEqual([]);
   });
 
+  test("a project's own Python keeps its settings, and its installed files are not locked", () => {
+    const cmd = "env PYTHONPATH=src .venv/bin/python -m pytest tests";
+    const words = ["env", "PYTHONPATH=src", ".venv/bin/python", "-m", "pytest", "{file}"];
+    expect(deriveTemplate(cmd)).toEqual(words);
+    expect(templateHelperPaths(words)).toEqual([]);
+    expect(deriveTemplate("env A=1")).toBeNull();
+    expect(deriveTemplate("env A=1 make test")).toBeNull();
+    expect(templateHelperPaths(["node_modules/.bin/jest", "{file}"])).toEqual([]);
+  });
+
   test("configured beats derived beats proposed", () => {
     const proposed = ["npx", "jest", "{file}"];
     expect(
