@@ -18,7 +18,7 @@ function withFormatter(cmd: string, formatterPasses: boolean) {
   env.ports.commands.run = async (command, cwd, timeoutMs) => {
     if (command !== cmd) return tests(command, cwd, timeoutMs);
     ran.push({ cmd: command, cwd });
-    return ok({ passed: formatterPasses, timedOut: false, tail: "" });
+    return ok({ passed: formatterPasses, timedOut: false, tail: "x.ts:1 lint/noExplicitAny" });
   };
   return { env, ran };
 }
@@ -39,7 +39,8 @@ describe("the repository's formatter runs on the candidate before handoff", () =
     const res = await runPipelineCommand(startArgs(), env.ports, (l) => out.push(l));
     expect(res.ok && res.value.status === "complete").toBe(true);
     expect(ran).toHaveLength(1);
-    expect(out.some((l) => l.includes("failed; the change goes on unformatted"))).toBe(true);
+    expect(out.some((l) => l.includes("failed; the change goes on as it is"))).toBe(true);
+    expect(out).toContain("    x.ts:1 lint/noExplicitAny");
   });
 
   test("a repo without a formatter runs nothing extra", async () => {

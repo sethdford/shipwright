@@ -36,6 +36,8 @@ export type { StageContext, StageOutcome };
 const AGENT_TIMEOUT_MS = 600_000;
 const CANDIDATE_TEST_TIMEOUT_MS = 1_800_000;
 const FORMAT_TIMEOUT_MS = 300_000;
+/** Lines of a failed formatter's output kept in the log, so a retro can see why it failed. */
+const FORMAT_TAIL_LINES = 12;
 
 function buildDataEnvelope(state: PipelineState, extras: readonly string[]): string {
   const sections = [`Goal: ${state.goal}`];
@@ -164,11 +166,10 @@ async function formatCandidate(ctx: StageContext, dir: string): Promise<void> {
   const cmd = (await ctx.ports.git.detectFormatCmd?.(dir)) ?? "";
   if (!cmd) return;
   const r = await ctx.ports.commands.run(cmd, dir, FORMAT_TIMEOUT_MS);
-  ctx.emit(
-    r.ok && r.value.passed
-      ? `  Formatted the change with \`${cmd}\``
-      : `  ⚠ \`${cmd}\` failed; the change goes on unformatted`,
-  );
+  if (r.ok && r.value.passed) return ctx.emit(`  Formatted the change with \`${cmd}\``);
+  ctx.emit(`  ⚠ \`${cmd}\` failed; the change goes on as it is`);
+  const why = r.ok ? r.value.tail : r.error.message;
+  for (const line of why.trim().split("\n").slice(-FORMAT_TAIL_LINES)) ctx.emit(`    ${line}`);
 }
 
 async function runTournamentCandidates(
