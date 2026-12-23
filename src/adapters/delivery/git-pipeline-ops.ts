@@ -27,6 +27,16 @@ function detectJsRunner(cwd: string): string {
   return "npm";
 }
 
+/** Ruff wins over black when pyproject.toml configures both. */
+function detectPythonFormatter(cwd: string): string {
+  const path = join(cwd, "pyproject.toml");
+  if (!existsSync(path)) return "";
+  const text = readFileSync(path, "utf8");
+  if (text.includes("[tool.ruff")) return "ruff format .";
+  if (text.includes("[tool.black")) return "black .";
+  return "";
+}
+
 export class GitPipelineOps implements PipelineGitPort {
   private readonly env: Readonly<Record<string, string>>;
 
@@ -146,7 +156,7 @@ export class GitPipelineOps implements PipelineGitPort {
     }
     if (existsSync(join(cwd, "Cargo.toml"))) return "cargo fmt";
     if (existsSync(join(cwd, "go.mod"))) return "gofmt -w .";
-    return "";
+    return detectPythonFormatter(cwd);
   }
 
   async detectTestCmd(cwd: string): Promise<string> {
