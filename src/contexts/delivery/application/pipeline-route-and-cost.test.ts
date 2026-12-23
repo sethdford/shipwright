@@ -211,3 +211,19 @@ describe("what a failed stage cost", () => {
     expect(spent(env)).toBeCloseTo(0.2);
   });
 });
+
+test("the plan stage gets the subtasks that decompose saved for the issue", async () => {
+  const env = withRouter("nothing");
+  const asked: string[] = [];
+  const agent: PipelinePorts["agent"] = {
+    ...env.ports.agent,
+    runTask: (req) => {
+      if (req.prompt.includes("implementation plan")) asked.push(req.data ?? "");
+      return env.ports.agent.runTask(req);
+    },
+  };
+  const loadSubtaskPlan = async (_repo: string, issue: string) => `1. Parse issue ${issue}`;
+  const intelligence = { ...env.ports.intelligence, loadSubtaskPlan };
+  await run([...START, "--issue", "42"], { ...env.ports, agent, intelligence });
+  expect(asked[0]).toContain("1. Parse issue 42");
+});

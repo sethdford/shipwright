@@ -1,5 +1,4 @@
 import type { SDKResultMessage } from "@anthropic-ai/claude-agent-sdk";
-import { z } from "zod";
 import { extractClaudeOutput } from "../../contexts/delivery";
 import type {
   AgentFailure,
@@ -22,6 +21,7 @@ import {
   scopeAllowedTools,
 } from "./agent-permissions";
 import { type AgentEnv, agentEnv, isCleanSuccess, tokensOf } from "./agent-sdk-runner";
+import { jsonSchemaOf } from "./json-schema";
 import { withOwnTempFolder } from "./own-temp-folder";
 import { isMessageStream, spentInStream } from "./spend-meter";
 import { wrapInSrt } from "./srt-sandbox";
@@ -91,7 +91,7 @@ export class CliAgentRunner implements AgentRunner {
   async decide<T>(req: DecideRequest<T>): Promise<Result<Decision<T>, AgentFailure>> {
     let jsonSchema: string | undefined;
     try {
-      jsonSchema = JSON.stringify(z.toJSONSchema(req.schema));
+      jsonSchema = JSON.stringify(jsonSchemaOf(req.schema));
     } catch {
       jsonSchema = undefined;
     }

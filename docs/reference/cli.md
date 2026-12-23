@@ -438,9 +438,9 @@ USAGE
   sw decompose <command> [options]
 
 COMMANDS
-  analyze <num>              Analyze complexity without creating issues
-  decompose <num>            Analyze + create subtask issues if needed
-  auto <num>                 Daemon mode: silent decomposition
+  analyze <num>              Have Claude judge the issue; saves nothing
+  decompose <num>            Same, and save the subtasks for the pipeline's plan
+  auto <num>                 Same as decompose, without output
   schedule <file> [issue]    Create execution schedule from analysis JSON
   critical-path <file>       Analyze critical path (bottlenecks)
   visualize <file> [fmt]     Render DAG (text or mermaid format)

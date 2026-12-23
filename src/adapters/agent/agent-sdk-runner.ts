@@ -6,7 +6,6 @@ import {
   type SDKMessage,
   type SDKResultMessage,
 } from "@anthropic-ai/claude-agent-sdk";
-import { z } from "zod";
 import type {
   AgentFailure,
   AgentRunner,
@@ -25,6 +24,7 @@ import {
   sandboxFor,
   scopeAllowedTools,
 } from "./agent-permissions";
+import { jsonSchemaOf } from "./json-schema";
 import { withOwnTempFolder } from "./own-temp-folder";
 import { assertAgentOptions } from "./privilege-guard";
 import { readProjectMemory } from "./project-memory";
@@ -174,7 +174,7 @@ export class AgentSdkRunner implements AgentRunner {
   async decide<T>(req: DecideRequest<T>): Promise<Result<Decision<T>, AgentFailure>> {
     let schema: Record<string, unknown>;
     try {
-      schema = z.toJSONSchema(req.schema) as Record<string, unknown>;
+      schema = jsonSchemaOf(req.schema);
     } catch (e) {
       return err({
         kind: "schema",

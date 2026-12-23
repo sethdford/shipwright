@@ -15,6 +15,7 @@ import { err, ok, type Result } from "../../shared/kernel/result";
 import { runOrFail } from "../process/run-or-fail";
 import { ZERO_USAGE } from "./agent-failure";
 import { AGENT_DENIED_TOOLS, scopeAllowedTools } from "./agent-permissions";
+import { jsonSchemaOf } from "./json-schema";
 import { buildExecutionArgv } from "./sandbox-argv";
 import { type SandboxConfig, sanitizeSandboxEnv, type WorkspaceMount } from "./sandbox-policy";
 import { spentInStream } from "./spend-meter";
@@ -171,7 +172,7 @@ export class SandboxAgentRunner implements AgentRunner {
   async decide<T>(req: DecideRequest<T>): Promise<Result<Decision<T>, AgentFailure>> {
     let schemaJson: string;
     try {
-      schemaJson = JSON.stringify(z.toJSONSchema(req.schema));
+      schemaJson = JSON.stringify(jsonSchemaOf(req.schema));
     } catch (e) {
       return err({
         kind: "schema",

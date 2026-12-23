@@ -227,6 +227,7 @@ export interface PipelineIntelligencePort {
   loadRepoBrief?(repoRoot: string, query: string): Promise<string>;
   selectFastTestCmd?(repoRoot: string, baseBranch: string): Promise<string | undefined>;
   loadDecomposedDag?(repoRoot: string, issueNumber: string): Promise<readonly DecomposedTaskSpec[]>;
+  loadSubtaskPlan?(repoRoot: string, issueNumber: string): Promise<string>;
   verifyHiddenHoldouts?(repoRoot: string, issueId: string): Promise<PipelineHoldoutOutcome | null>;
   evaluateFactoryGate?(repoRoot: string): Promise<PipelineFactoryEvalOutcome | null>;
   scoreMergeRisk?(input: {

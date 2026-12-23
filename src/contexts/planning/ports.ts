@@ -1,4 +1,4 @@
-import type { AdapterError, ProcessResult } from "../../shared/kernel/ports";
+import type { AdapterError, AgentRunner, ProcessResult } from "../../shared/kernel/ports";
 import type { Result } from "../../shared/kernel/result";
 
 /**
@@ -39,28 +39,18 @@ export interface ArtifactStore {
 export interface DecomposePort {
   isOffline(): boolean;
   readFile(path: string): Promise<Result<string, AdapterError>>;
-  analyzeRemoteIssue(issueNum: number): Promise<
-    Result<
-      {
-        readonly issue_number: number;
-        readonly complexity_score: number;
-        readonly estimated_hours: number;
-        readonly should_decompose: boolean;
-        readonly reasoning: string;
-        readonly subtasks: readonly {
-          readonly title: string;
-          readonly description: string;
-          readonly depends_on: readonly number[];
-          readonly estimated_hours: number;
-        }[];
-      },
-      AdapterError
-    >
-  >;
+  /** Refused when the text looks like an attempt to steer an agent. */
+  readIssue(
+    issueNumber: number,
+  ): Promise<Result<{ readonly title: string; readonly body: string }, AdapterError>>;
+  /** The names of the repository's files, or none outside of one. */
+  repoFiles(): Promise<readonly string[]>;
+  readonly agent: Pick<AgentRunner, "decide">;
+  /** Keeps the subtasks where the pipeline's plan stage looks for them. */
   savePlan(analysis: {
     readonly issue_number: number;
     readonly subtasks: readonly unknown[];
-  }): Promise<Result<readonly string[], AdapterError>>;
+  }): Promise<Result<void, AdapterError>>;
   saveSchedule(
     issue: string,
     waves: {
