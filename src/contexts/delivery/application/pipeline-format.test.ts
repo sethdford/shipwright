@@ -1,0 +1,51 @@
+import { describe, expect, test } from "bun:test";
+import { ok } from "../../../shared/kernel/result";
+import { makePipelinePorts } from "../../../testing/fake-pipeline-ports";
+import { parsePipelineArgs } from "../domain/pipeline-args";
+import { runPipelineCommand } from "./pipeline";
+
+function startArgs() {
+  const r = parsePipelineArgs(["start", "--goal", "Add JWT", "--skip-gates"]);
+  if (!r.ok) throw new Error(r.error);
+  return r.value;
+}
+
+function withFormatter(cmd: string, formatterPasses: boolean) {
+  const env = makePipelinePorts();
+  const ran: { cmd: string; cwd: string }[] = [];
+  const tests = env.ports.commands.run;
+  env.ports.git.detectFormatCmd = async () => cmd;
+  env.ports.commands.run = async (command, cwd, timeoutMs) => {
+    if (command !== cmd) return tests(command, cwd, timeoutMs);
+    ran.push({ cmd: command, cwd });
+    return ok({ passed: formatterPasses, timedOut: false, tail: "" });
+  };
+  return { env, ran };
+}
+
+describe("the repository's formatter runs on the candidate before handoff", () => {
+  test("a repo with a format script gets it run once, in the candidate's clone", async () => {
+    const { env, ran } = withFormatter("bun run format", true);
+    const out: string[] = [];
+    const res = await runPipelineCommand(startArgs(), env.ports, (l) => out.push(l));
+    expect(res.ok && res.value.status === "complete").toBe(true);
+    expect(ran).toEqual([{ cmd: "bun run format", cwd: "/tmp/scratch" }]);
+    expect(out.some((l) => l.includes("Formatted the change with `bun run format`"))).toBe(true);
+  });
+
+  test("a formatter that fails is reported and the change goes on", async () => {
+    const { env, ran } = withFormatter("bun run format", false);
+    const out: string[] = [];
+    const res = await runPipelineCommand(startArgs(), env.ports, (l) => out.push(l));
+    expect(res.ok && res.value.status === "complete").toBe(true);
+    expect(ran).toHaveLength(1);
+    expect(out.some((l) => l.includes("failed; the change goes on unformatted"))).toBe(true);
+  });
+
+  test("a repo without a formatter runs nothing extra", async () => {
+    const { env, ran } = withFormatter("", true);
+    const res = await runPipelineCommand(startArgs(), env.ports, () => {});
+    expect(res.ok && res.value.status === "complete").toBe(true);
+    expect(ran).toHaveLength(0);
+  });
+});

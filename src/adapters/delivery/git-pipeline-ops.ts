@@ -132,6 +132,17 @@ export class GitPipelineOps implements PipelineGitPort {
     return [...paths];
   }
 
+  async detectFormatCmd(cwd: string): Promise<string> {
+    const pkgPath = join(cwd, "package.json");
+    if (!existsSync(pkgPath)) return "";
+    try {
+      const pkg = JSON.parse(readFileSync(pkgPath, "utf8")) as { scripts?: Record<string, string> };
+      return pkg.scripts?.format ? `${detectJsRunner(cwd)} run format` : "";
+    } catch {
+      return "";
+    }
+  }
+
   async detectTestCmd(cwd: string): Promise<string> {
     const pkgPath = join(cwd, "package.json");
     if (existsSync(pkgPath)) {
