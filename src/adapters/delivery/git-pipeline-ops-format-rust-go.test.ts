@@ -20,7 +20,7 @@ describe("detectFormatCmd for Rust and Go", () => {
   test("AC-1: only Cargo.toml gives cargo fmt", async () => {
     expect(await ops().detectFormatCmd(repo({ "Cargo.toml": "" }))).toBe("cargo fmt");
     env?.cleanup();
-    expect(await ops().detectFormatCmd(repo({ "Cargo.toml": '[package]\nname="x"\n' }))).toBe(
+    expect(await ops().detectFormatCmd(repo({ "Cargo.toml": "[package]\nname=\"x\"\n" }))).toBe(
       "cargo fmt",
     );
   });
