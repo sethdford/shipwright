@@ -131,6 +131,14 @@ export interface Interventions {
   readonly mergedByPerson: readonly number[];
 }
 
+/** The sandbox starts every command of an engineer, whatever other engineers do at that moment. */
+export function sandboxFailures(calls: World["calls"]): readonly string[] {
+  const failed = calls.filter(({ call }) => call.errors.at(-1)?.includes("bwrap: "));
+  return failed.length > 0
+    ? [`the sandbox could not start a command, seen in ${failed.length} requests`]
+    : [];
+}
+
 /** How often the engineers' commands failed, by what they printed. Names and commits are left out. */
 export function commandFailures(calls: World["calls"], most = 8): readonly string[] {
   const counts = new Map<string, number>();

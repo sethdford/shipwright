@@ -72,6 +72,18 @@ describe("agent policy for the loop and pipeline", () => {
     });
   });
 
+  test("every call has a temporary folder of its own, gone when the call ends", async () => {
+    const { calls, runner } = recorder();
+    const agent = buildCliAgent(ENV, runner);
+    await Promise.all([agent.runTask(TASK), agent.runTask(TASK)]);
+    const folders = calls.map(({ req }) => req.env?.CLAUDE_CODE_TMPDIR ?? "");
+    expect(new Set(folders).size).toBe(2);
+    for (const folder of folders) {
+      expect(folder).toMatch(/\/sw-agent-\w+$/);
+      expect(existsSync(folder)).toBe(false);
+    }
+  });
+
   test("srt wraps the whole CLI: model API only, writes only to the workspace and Claude's state", async () => {
     const { calls, runner } = recorder();
     const agent = new CliAgentRunner(runner, ENV, { srt: true, platform: "linux" });

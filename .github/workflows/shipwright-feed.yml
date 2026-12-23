@@ -1,0 +1,53 @@
+name: Shipwright Feed
+
+# Keeps the merge record fed (ADR-0056): twice a day, gives the pipeline the oldest open issue with
+# the `record:queue` label, one at a time. It only adds the `shipwright` label; the scheduled
+# dispatcher starts the run, behind the safety gates. Nothing is added while a run is going or for a
+# day after the model account stopped a run.
+# Off switch: set the repository variable SHIPWRIGHT_FEED to `off`.
+on:
+  schedule:
+    - cron: "20 5 * * *"
+    - cron: "20 17 * * *"
+  workflow_dispatch: {}
+
+permissions:
+  contents: read
+  issues: write
+  actions: read
+
+concurrency:
+  group: shipwright-feed
+  cancel-in-progress: false
+
+jobs:
+  feed:
+    if: vars.SHIPWRIGHT_FEED != 'off'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+
+    env:
+      GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+      GH_REPO: ${{ github.repository }}
+
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+
+      - name: Set up Bun
+        uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
+        with:
+          bun-version: 1.4.5
+
+      - name: Restore the shared event log
+        run: scripts/ci/state-sync.sh restore
+
+      - name: Queue the next issue
+        run: |
+          NEXT=$(bun tools/record/feed.ts --repo "$GITHUB_REPOSITORY" --events "$HOME/.shipwright/events.jsonl")
+          if [[ -z "$NEXT" ]]; then
+            exit 0
+          fi
+          [[ "$NEXT" =~ ^[1-9][0-9]*$ ]] || { echo "::error::not an issue number"; exit 1; }
+          gh issue edit "$NEXT" --add-label shipwright --remove-label record:queue

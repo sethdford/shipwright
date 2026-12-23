@@ -1,0 +1,27 @@
+---
+title: Merge record
+description: How many real issues Shipwright tried in its own repository, how many merged with no help, and why the rest stopped.
+tableOfContents: false
+---
+
+import MergeRecord from "../../components/MergeRecord.astro";
+
+Shipwright works on issues in its own repository. This page counts every one it tried since its CI pipeline was rebuilt in November 2026, including the ones that failed.
+
+<MergeRecord />
+
+## How it counts
+
+- **Tried** means a pipeline run was started for the issue. GitHub's own list of runs decides that, so a failed run can't be left out. An issue counts once, however many runs it took.
+- **Merged with no help** means the pipeline wrote every commit, passed its own checks and merged the pull request itself, and nobody restarted it after a stop. Automatic retries are allowed.
+- **Why** is the reason from the last run. A bug in Shipwright or a refused model account counts against it, like any other stop.
+- **Cost** is what the tokens would cost at API prices. It is blank when a run didn't record it, as before December 23, 2026.
+
+## What it doesn't show
+
+- The issues were chosen to be small. Shipwright only merges by itself when a change is at most 150 lines and 6 files and touches nothing high-risk, so larger issues are [counted apart](https://github.com/sethdford/shipwright/blob/main/docs/adr/0056-the-merge-record-counts-every-try.md).
+- It is one repository, and Shipwright's own. It says little about yours.
+- The pipeline changed often during this time, so older rows describe an older Shipwright.
+- "Merged" means the change passed the checks. It doesn't mean nobody will ever find a bug in it.
+
+The raw data is on GitHub as [JSON](https://github.com/sethdford/shipwright/blob/shipwright-data/record/merge-record.json) and as [a table](https://github.com/sethdford/shipwright/tree/shipwright-data/record). The full rules are in [ADR-0056](https://github.com/sethdford/shipwright/blob/main/docs/adr/0056-the-merge-record-counts-every-try.md).
