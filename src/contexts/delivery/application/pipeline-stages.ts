@@ -11,6 +11,7 @@ import {
   type StageUsage,
   stoppedAtLimit,
 } from "../domain/stage-usage";
+import { PLANNING_MAX_TURNS } from "../domain/team-planner";
 import { type BuildContext, buildLoopRequest, createBuildContext } from "./pipeline-build-request";
 import { branchHasChanges, finishBuild } from "./pipeline-empty-build";
 import { tryRunFrontierDagBuild } from "./pipeline-frontier-build";
@@ -42,6 +43,15 @@ function buildDataEnvelope(state: PipelineState, extras: readonly string[]): str
   return sections.join("\n\n");
 }
 
+/** The caps for a plan or design agent. A role's own turn limit wins over the default. */
+export function planningLimits(role?: { readonly maxTurns?: number }) {
+  return {
+    maxTurns: role?.maxTurns ?? PLANNING_MAX_TURNS,
+    maxBudgetUsd: 2,
+    timeoutMs: AGENT_TIMEOUT_MS,
+  };
+}
+
 /** What a planning agent wrote. One that ran into its limit wrote nothing usable: the run goes on without. */
 function planned(task: Result<TaskOutcome, AgentFailure>, what: string, ctx: StageContext) {
   if (task.ok) return ok({ text: task.value.summary.trim(), usage: task.value.usage });
@@ -61,9 +71,7 @@ async function runPlan(state: PipelineState, ctx: StageContext): Promise<StageRe
     model: stageModel(state, "plan", ctx.opts.model, role?.model),
     effort: role?.effort ?? "high",
     allowedTools: [...(role?.allowedTools ?? ["Read", "Glob", "Grep"])],
-    maxTurns: role?.maxTurns ?? 6,
-    maxBudgetUsd: 2,
-    timeoutMs: AGENT_TIMEOUT_MS,
+    ...planningLimits(role),
   });
   const plan = planned(task, "plan", ctx);
   if (!plan.ok) return alsoSpent(plan, grounding.usage);
@@ -94,9 +102,7 @@ async function runDesign(state: PipelineState, ctx: StageContext): Promise<Stage
     model: stageModel(state, "design", ctx.opts.model, role?.model),
     effort: role?.effort ?? "high",
     allowedTools: [...(role?.allowedTools ?? ["Read", "Glob", "Grep"])],
-    maxTurns: role?.maxTurns ?? 6,
-    maxBudgetUsd: 2,
-    timeoutMs: AGENT_TIMEOUT_MS,
+    ...planningLimits(role),
   });
   const written = planned(task, "design", ctx);
   if (!written.ok) return written;

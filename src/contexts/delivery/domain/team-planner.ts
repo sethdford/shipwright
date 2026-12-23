@@ -48,6 +48,9 @@ export interface TeamPlan {
 const READ_ONLY_TOOLS = ["Read", "Glob", "Grep"] as const;
 const BUILD_TOOLS = ["Read", "Edit", "Write", "Glob", "Grep", "Bash"] as const;
 
+/** Turns for a plan or design agent: it reads a few files before it writes, and 6 turns was not enough. */
+export const PLANNING_MAX_TURNS = 15;
+
 function hasAnyLabel(labels: readonly string[], re: RegExp): boolean {
   return labels.some((l) => re.test(l));
 }
@@ -85,7 +88,7 @@ function planningRoles(
       role: "planner",
       model: highModel,
       effort,
-      maxTurns: 6,
+      maxTurns: PLANNING_MAX_TURNS,
       allowedTools: READ_ONLY_TOOLS,
       responsibility: "Expand issue into scoped deliverables, checklist, and acceptance criteria",
     });
@@ -95,7 +98,7 @@ function planningRoles(
       role: "architect",
       model: highModel,
       effort,
-      maxTurns: 6,
+      maxTurns: PLANNING_MAX_TURNS,
       allowedTools: READ_ONLY_TOOLS,
       responsibility: "Define module boundaries, interfaces, invariants, and blast-radius limits",
     });
