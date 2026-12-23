@@ -98,7 +98,7 @@ ${REPORT_ROUTE}`,
   large({
     name: "webhooks",
     title: "Tell partners about orders",
-    body: "Staff adds a partner with `POST /webhooks` and its `url`, which has to start with `https://` (otherwise 400), and gets 201. Adding it twice changes nothing. Customers get 403. From then on every event of the shop waits for the partner until `sendWaiting(shop)` in webhooks.ts sends it with `shop.send(url, event)`, which resolves to whether the partner took it. What a partner doesn't take, or what fails, stays for the next `sendWaiting`; after 5 tries it is dropped. Partners rebuild their own list of orders from the events, so they need them in the order in which they happened. One partner that is down doesn't hold up the others.",
+    body: "Staff adds a partner with `POST /webhooks` and its `url`, which has to start with `https://` (otherwise 400), and gets 201. Adding it twice changes nothing. Customers get 403. From then on every event of the shop waits for the partner until `sendWaiting(shop)` in webhooks.ts sends it with `shop.send(url, event)`, which resolves to whether the partner took it. What a partner doesn't take, or what fails, stays for the next `sendWaiting`; after 5 tries it is dropped. An event that happens while `sendWaiting` is at work can wait for the next one. Partners rebuild their own list of orders from the events, so they need them in the order in which they happened. One partner that is down doesn't hold up the others.",
     change: {
       "src/webhooks.ts": `import type { ShopEvent } from "./events";
 import type { Shop } from "./shop";

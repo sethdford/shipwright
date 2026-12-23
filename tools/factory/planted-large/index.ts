@@ -1,5 +1,5 @@
 /**
- * Nine changes of three to seven files to one small shop, each in a right version and in one that breaks
+ * Ten changes of three to seven files to one small shop, each in a right version and in one that breaks
  * a sentence of its issue. In three of them the bug is a file that the change forgot.
  */
 import type { PlantedCase } from "../planted-cases";

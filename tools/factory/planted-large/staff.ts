@@ -11,6 +11,13 @@ export const STAFF_CHANGES = [
     title: "Let staff change prices",
     body: "Staff changes the price of a product with `PUT /products/:id/price` and `price` in whole cents, 0 or more, and gets the product back. Customers get 403, and a price that isn't right 400. The new price is for new orders. What was ordered before keeps the price that it was ordered at, wherever the shop shows or counts it.",
     change: {
+      "src/catalog.ts": [
+        ["  /** A product stays as it is once it was added, so its price never changes. */\n", ""],
+        [
+          "  get(id: string): Product {",
+          "  setPrice(id: string, price: Cents): Product {\n    const product = { ...this.get(id), price };\n    this.products.set(id, product);\n    return product;\n  }\n\n  get(id: string): Product {",
+        ],
+      ],
       "src/order.ts": [
         [
           'import type { Line, Price } from "./pricing";',
@@ -65,9 +72,7 @@ export function readLines`,
     (shop, req, id) => {
       staffOnly(req);
       const price = readCents(field(req.body, "price"), "price");
-      const product = { ...shop.catalog.get(id), price };
-      shop.catalog.add(product);
-      return ok(product);
+      return ok(shop.catalog.setPrice(id, price));
     },
   ],
 ${REPORT_ROUTE}`,

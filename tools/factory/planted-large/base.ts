@@ -39,7 +39,9 @@ export interface Product {
 export class Catalog {
   private readonly products = new Map<string, Product>();
 
+  /** A product stays as it is once it was added, so its price never changes. */
   add(product: Product): void {
+    if (this.products.has(product.id)) throw new Error(product.id + " is there already");
     this.products.set(product.id, product);
   }
 
