@@ -12,6 +12,8 @@ interface Acceptance {
   readonly test: string;
   /** What an engineer types to run it in the agent's sandbox. */
   readonly run: string;
+  /** How to run one test file, for a project where Shipwright cannot tell by itself. */
+  readonly runOne?: readonly string[];
 }
 
 const OLD_9236 = `import { expect, test } from "bun:test";
@@ -103,6 +105,7 @@ func TestAC1SuggestInSubcommands(t *testing.T) {
   "issue-9236": {
     path: "src/adapters/delivery/format-acceptance.test.ts",
     run: "bun test src/adapters/delivery/format-acceptance.test.ts",
+    runOne: ["bun", "test", "{file}"],
     test: OLD_9236,
   },
 };
@@ -115,6 +118,7 @@ function acceptance(c: ForeignCase): string {
   const manifest = {
     criteria: [{ id: "AC-1", text: c.title }],
     tests: [{ path: known.path, criteria: ["AC-1"] }],
+    ...(known.runOne ? { run: known.runOne } : {}),
   };
   return [
     fence("acceptance.json", JSON.stringify(manifest)),
