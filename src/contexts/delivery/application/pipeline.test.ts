@@ -244,6 +244,24 @@ describe("runPipelineCommand (durable)", () => {
     );
   });
 
+  test("a budget that runs out before review does not send the change back to a build", async () => {
+    const env = makePipelinePorts();
+    const out: string[] = [];
+    const spent = { exhausted: true, spentUsd: 2.14, limitUsd: 1 };
+    const plenty = { exhausted: false, spentUsd: 0, limitUsd: 1 };
+    const checkDailyBudget = async () =>
+      ok(out.some((l) => l.includes("Stage: review")) ? spent : plenty);
+    const ports = { ...env.ports, budget: { checkDailyBudget } };
+    const res = await runPipelineCommand(
+      mustParse(["start", "--goal", "Over budget", "--skip-gates"]),
+      ports,
+      (l) => out.push(l),
+    );
+    expect(res.ok && res.value.status === "failed").toBe(true);
+    expect(out.join("\n")).toContain("not starting review");
+    expect(out.join("\n")).not.toContain("Self-healing cycle");
+  });
+
   test("a closed issue stops intake before any agent stage spends", async () => {
     const env = makePipelinePorts({ issueState: "closed" });
     const out: string[] = [];
