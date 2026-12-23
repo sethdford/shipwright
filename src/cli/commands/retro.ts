@@ -1,6 +1,20 @@
 /** Thin CLI command for `shipwright retro`. */
-import { runRetro } from "../../contexts/learning";
-import type { Command } from "../command";
+import { type RetroFilePorts, runRetro } from "../../contexts/learning";
+import { checkIntake } from "../../contexts/orchestration";
+import type { Command, CommandContext } from "../command";
+
+/** The label `intake check` counts and dedupes retro-filed issues under. */
+const RETRO_LABEL = "retro";
+
+/** Wires `retro runs --file` to the intake gate, the run leases and the fenced GitHub writer. */
+function retroFiler(ctx: CommandContext): RetroFilePorts {
+  const daemon = ctx.daemon();
+  return {
+    queue: daemon.durability.queue,
+    intake: (title) => checkIntake(daemon.safety, title, RETRO_LABEL),
+    createIssue: (fence, key, input) => daemon.githubWriter.createPatrolIssue(fence, key, input),
+  };
+}
 
 export const retroCommand: Command = {
   name: "retro",
@@ -9,9 +23,10 @@ export const retroCommand: Command = {
   usage: "shipwright retro <summary|actions|history|runs|generate|help> [options]",
   moreFlags: ["--version"],
   async run(args, ctx) {
-    return runRetro(args, ctx.retro(), ctx.version, {
-      out: (line) => ctx.io.out(`${line}\n`),
-      err: (line) => ctx.io.err(`${line}\n`),
-    });
+    const io = {
+      out: (line: string) => ctx.io.out(`${line}\n`),
+      err: (line: string) => ctx.io.err(`${line}\n`),
+    };
+    return runRetro(args, ctx.retro(), ctx.version, io, () => retroFiler(ctx));
   },
 };

@@ -14,6 +14,12 @@ export { type MemoryRunOutcome, runMemory } from "./application/memory";
 export { type OptimizeIO, type OptimizeStore, runOptimize } from "./application/optimize";
 export * from "./application/ouroboros-cli";
 export { type RetroIO, type RetroStore, runRetro } from "./application/retro";
+export {
+  fileRetroCauses,
+  MAX_FILED_PER_RUN,
+  RETRO_LABELS,
+  type RetroFilePorts,
+} from "./application/retro-file";
 export * from "./application/rule-evolve-cli";
 export * from "./application/run-lessons";
 export {

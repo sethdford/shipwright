@@ -216,7 +216,7 @@ async function finalizeRun(final: PipelineState, env: OrchestratorEnv): Promise<
   const succeeded = final.status === "complete" || final.status === "waiting_approval";
   await recordRouteResult(final, env.ports);
   await Promise.all([
-    emitDoraCompletionEvent(final, env.startedAt, env.ports),
+    emitDoraCompletionEvent(final, env.startedAt, env.ports, env.repoRoot),
     noteRunFinished(final, env),
   ]);
   if (final.status === "complete") {

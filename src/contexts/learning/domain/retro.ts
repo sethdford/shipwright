@@ -103,7 +103,7 @@ export function renderRetroHelp(): string {
     "  actions     Generate concrete improvement actions from sprint data",
     "  history     List saved retrospective reports",
     "  generate    Save a new retrospective markdown report",
-    "  runs        Group the runs that did not ship by cause (--hours N, default 24; files nothing)",
+    "  runs        Group the runs that did not ship by cause (--hours N, default 24); --file files an issue per fixable cause",
     "  help        Show this help message",
   ].join("\n");
 }

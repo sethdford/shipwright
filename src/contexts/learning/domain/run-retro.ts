@@ -1,7 +1,7 @@
 /**
  * The run retro: groups the runs that did not ship by why they stopped, so one issue can name one
- * cause with every run that hit it. Pure (F1). It only proposes issues; filing them is a separate,
- * switched-off step until a person turns it on.
+ * cause with every run that hit it. Pure (F1). It only proposes issues; `retro runs --file` files
+ * them (application/retro-file.ts, ADR-0055).
  */
 import { fnv1a, normalizeErrorLine } from "./fingerprint";
 
@@ -48,6 +48,8 @@ export function findRetroCauses(
     if (e.type !== "pipeline.completed" || (e.ts_epoch ?? 0) < sinceEpoch) continue;
     const outcome = e.outcome ?? "failed";
     if (NOT_A_PROBLEM.has(outcome)) continue;
+    // A run that finished with its PR open (no merge stage) stopped nowhere.
+    if (outcome === "pr_open" && !e.failed_stage) continue;
     const stage = e.failed_stage || "unknown";
     const reason = (e.reason || "no reason recorded").split("\n")[0] ?? "";
     const key = retroKey(stage, reason);
@@ -99,14 +101,19 @@ export function renderRetroIssue(cause: RetroCause): { title: string; body: stri
   return { title: `retro: ${cause.stage} stops runs: ${short}`, body };
 }
 
-export function renderRetroRuns(causes: readonly RetroCause[], hours: number): string {
+export function renderRetroRuns(
+  causes: readonly RetroCause[],
+  hours: number,
+  filing = false,
+): string {
   if (causes.length === 0) return `No run stopped without shipping in the last ${hours} h.`;
   const lines = [`Runs that did not ship in the last ${hours} h, by cause:`];
   for (const c of causes) {
-    const what = c.fixable ? "would file an issue" : "not a code problem (account or network)";
+    const what = c.fixable ? "a fixable cause" : "not a code problem (account or network)";
     lines.push(`  ${c.runs.length}x  ${c.stage}: ${c.reason}`);
     lines.push(`       ${what}; marker ${c.id}`);
   }
-  lines.push("Dry run: nothing was filed. Filing is off until a person turns it on.");
+  if (!filing)
+    lines.push("Dry run: nothing was filed. Add --file to file an issue for each fixable cause.");
   return lines.join("\n");
 }
