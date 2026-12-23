@@ -7315,3 +7315,5 @@
 {"ts":"2026-12-23T21:07:08Z","type":"pipeline.completed","ts_epoch":1798060028,"run_id":"pipeline-1798058312776","result":"failure","outcome":"pr_open","failed_stage":"steward","reason":"steward: no change","duration_s":1715,"issue":357,"pr_url":"https://github.com/sethdford/shipwright/pull/9255","topology":"planner-builder-evaluator","self_heal_cycles":0,"cost_usd":2.7419222000000003,"gh_run_id":"51432564972"}
 {"ts":"2026-12-23T20:58:08Z","ts_epoch":1798059488,"type":"acceptance.locked","issue":119,"attempt":1}
 {"ts":"2026-12-23T21:45:30Z","ts_epoch":1798062330,"type":"acceptance.passed","issue":119}
+{"ts":"2026-12-23T21:50:02Z","type":"regression.check","status":"pass","regressions":0,"improvements":2}
+{"ts":"2026-12-23T21:50:03Z","type":"regression.baseline","timestamp":"2026-12-23T21:50:03Z","test_count":0,"pass_rate":0,"script_count":1547,"total_lines":223989}
