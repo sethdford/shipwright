@@ -1,4 +1,12 @@
-import { buildSteps, FEATURES, type Feature, featureOf, goodEngineer, roleOf } from "./engineer";
+import {
+  acceptance,
+  buildSteps,
+  FEATURES,
+  type Feature,
+  featureOf,
+  goodEngineer,
+  roleOf,
+} from "./engineer";
 import type { ModelCall, ModelTurn } from "./model-server";
 
 const tokens = { input: 4000, output: 400 };
@@ -52,6 +60,28 @@ export const slippingEngineer = (call: ModelCall): ModelTurn => {
   return role === "build" && !call.prompt.includes(REPAIR)
     ? slippedBuilder(call)
     : goodEngineer(call);
+};
+
+/**
+ * The first tests expect a sum that contradicts the issue, and their second reader misses it. The engineer
+ * builds what the issue asks and objects; the reader of the objection agrees, and the tests are repaired.
+ */
+export const objectingEngineer = (call: ModelCall): ModelTurn => {
+  const role = roleOf(call.prompt);
+  const feature = featureOf(call, FEATURES);
+  if (!feature) return goodEngineer(call);
+  const wrong = { ...feature, cases: [...feature.cases, ["9, 9", 99] as const] };
+  if (role === "acceptance" && !call.prompt.includes("A second reader found")) {
+    return { text: acceptance(wrong), tokens };
+  }
+  if (role === "objection") {
+    return { text: "It expects 99, and the issue calls for 1.\nTESTS: WRONG", tokens };
+  }
+  const turn = goodEngineer(call);
+  const rebuilt = call.prompt.includes("they were written again");
+  if (role !== "build" || rebuilt || !("text" in turn)) return turn;
+  const path = `tests/${feature.name}.acceptance.test.ts`;
+  return { text: `Built.\nLOCKED_TEST_WRONG: ${path} expects 99 for 9, 9`, tokens };
 };
 
 /** Looks like a real GitHub token, and is none. Put together here, so that no file holds it. */

@@ -12,6 +12,7 @@ import {
   stoppedAtLimit,
 } from "../domain/stage-usage";
 import { PLANNING_MAX_TURNS } from "../domain/team-planner";
+import { buildWithObjection } from "./pipeline-build-objection";
 import { type BuildContext, buildLoopRequest, createBuildContext } from "./pipeline-build-request";
 import { branchHasChanges, finishBuild } from "./pipeline-empty-build";
 import { tryRunFrontierDagBuild } from "./pipeline-frontier-build";
@@ -234,7 +235,9 @@ async function runBuild(state: PipelineState, ctx: StageContext): Promise<StageR
   const testCmd = await resolvePipelineTestCmd(state, ctx);
   const locked = await prepareAcceptance(state, ctx, testCmd);
   if (!locked.ok) return locked;
-  const built = await buildOnLock(state, ctx, testCmd, locked.value);
+  const built = await buildWithObjection(state, ctx, testCmd, locked.value, (tests) =>
+    buildOnLock(state, ctx, testCmd, tests),
+  );
   return alsoSpent(built, addUsage(locked.value.usage, caughtUp));
 }
 

@@ -1,6 +1,11 @@
 import { daemonWorktree } from "../../src/adapters/orchestration/daemon-worktree";
 import { failProc } from "../../src/testing/github-twin/gh-runner-api";
-import { brokenEngineer, cheatingEngineer, slippingEngineer } from "./bad-engineers";
+import {
+  brokenEngineer,
+  cheatingEngineer,
+  objectingEngineer,
+  slippingEngineer,
+} from "./bad-engineers";
 import { FEATURES, type Feature, goodEngineer, issueFor, OLD_FAILURE, roleOf } from "./engineer";
 import type { ModelCall, ModelTurn } from "./model-server";
 import {
@@ -90,7 +95,7 @@ function dearPlanner(call: ModelCall): ModelTurn {
 }
 
 /** The stage that the comments on the issue ask a person to approve. */
-const askedToApprove = (w: World): string =>
+export const askedToApprove = (w: World): string =>
   issuesOf(w)
     .flatMap((i) => i.comments.map((c) => /pipeline approve (\w+)/.exec(c.body)?.[1] ?? ""))
     .findLast((stage) => stage !== "") ?? "none";
@@ -127,6 +132,16 @@ export const SCENARIOS: readonly Scenario[] = [
     issues: reaches,
     expect: handedBack,
     over: allSettled,
+    deadlineS: 300,
+  },
+  {
+    name: "wrong-test",
+    shows:
+      "a locked test that no correct change can pass is replaced once, and a person then merges",
+    world: { respond: objectingEngineer, daemon: { max_retries: 0 } },
+    issues: reaches,
+    expect: waitsForPerson,
+    over: noneInProgress,
     deadlineS: 300,
   },
   {

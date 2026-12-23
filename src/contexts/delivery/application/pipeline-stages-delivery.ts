@@ -2,14 +2,15 @@ import { err, ok } from "../../../shared/kernel/result";
 import { cutDiffNote } from "../domain/cut-diff";
 import { classifyQualityFindings } from "../domain/pipeline-machine";
 import type { PipelineState, StageId } from "../domain/pipeline-types";
-import { auditDiffIntegrity, parseReviewVerdict } from "../domain/proof-receipt";
+import { auditDiffIntegrity } from "../domain/proof-receipt";
 import { lockedTestConcerns, lockedTestsNote } from "../domain/review-locked-tests";
 import { stageModel } from "../domain/stage-settings";
-import { addUsage, agentFailed, alsoSpent, type StageUsage } from "../domain/stage-usage";
+import { alsoSpent, type StageUsage } from "../domain/stage-usage";
 import { REVIEW_MAX_TURNS } from "../domain/team-planner";
 import { runAdversarialRound } from "./pipeline-adversarial";
 import { budgetBlock } from "./pipeline-budget-gate";
 import { readWholeDiff } from "./pipeline-empty-build";
+import { type ReviewerPassSpec, runReviewerPass } from "./pipeline-reviewer-pass";
 import { runMonitorStage } from "./pipeline-stage-canary";
 import { resolveTeamPlan, type StageResult } from "./pipeline-stage-intake";
 import { runMergeStage } from "./pipeline-stage-merge";
@@ -18,8 +19,6 @@ import { runPr, runProofStage } from "./pipeline-stage-pr";
 import { runStewardStage } from "./pipeline-stage-steward";
 import { runTest } from "./pipeline-stage-test";
 import { runCoreStage, type StageContext } from "./pipeline-stages";
-
-const REVIEW_TIMEOUT_MS = 600_000;
 
 async function buildReviewData(state: PipelineState, ctx: StageContext): Promise<string> {
   const artDir = `${ctx.repoRoot}/.claude/pipeline-artifacts`;
@@ -43,50 +42,6 @@ async function buildReviewData(state: PipelineState, ctx: StageContext): Promise
   ]
     .filter(Boolean)
     .join("\n\n");
-}
-
-interface ReviewerPassSpec {
-  readonly prompt: string;
-  readonly data: string;
-  readonly artifactName: string;
-  readonly failPrefix: string;
-  readonly model: string;
-  readonly effort: "low" | "medium" | "high";
-  readonly allowedTools: readonly string[];
-  readonly maxTurns: number;
-}
-
-/** Why a review blocks, or null when it approves. Fails closed: no explicit VERDICT is no approval. */
-function reviewBlocker(report: string, failPrefix: string): string | null {
-  const verdict = parseReviewVerdict(report);
-  if (!verdict.explicit) {
-    return `${failPrefix}: no VERDICT line in the review (${report ? "report had no verdict" : "empty report"})`;
-  }
-  if (verdict.approved) return null;
-  return `${failPrefix}: ${verdict.blockingFindings.join("; ") || verdict.summary}`;
-}
-
-async function runReviewerPass(ctx: StageContext, spec: ReviewerPassSpec): Promise<StageResult> {
-  const task = await ctx.ports.agent.runTask({
-    prompt: spec.prompt,
-    data: spec.data,
-    cwd: ctx.repoRoot,
-    model: spec.model,
-    effort: spec.effort,
-    allowedTools: [...spec.allowedTools],
-    maxTurns: spec.maxTurns,
-    maxBudgetUsd: 2,
-    timeoutMs: REVIEW_TIMEOUT_MS,
-  });
-  if (!task.ok) return agentFailed(task.error);
-  const report = task.value.summary.trim();
-  await ctx.ports.artifacts.write(
-    `${ctx.repoRoot}/.claude/pipeline-artifacts/${spec.artifactName}`,
-    `${report || "(the reviewer produced no report)"}\n`,
-  );
-  const blocked = reviewBlocker(report, spec.failPrefix);
-  const { usage } = task.value;
-  return blocked ? err({ kind: "failed", message: blocked, usage }) : ok(addUsage(usage, {}));
 }
 
 const SECURITY_PROMPT =

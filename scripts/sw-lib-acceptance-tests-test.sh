@@ -76,6 +76,12 @@ cat > "$FAKE/agent-exec.sh" <<'AGENT'
 #!/usr/bin/env bash
 dir="$(cd "$(dirname "$0")" && pwd)"
 prompt=$(cat)
+if [[ "$prompt" == *"You decide a dispute about acceptance tests"* ]]; then
+    printf '%s' "$prompt" > "$dir/dispute-prompt.txt"
+    echo "dispute" >> "$dir/dispute-calls.log"
+    printf 'The fixture always has a symlink.\nTESTS: %s\n' "$(cat "$dir/dispute" 2>/dev/null || echo FAIR)"
+    exit 0
+fi
 # The second reader (ADR-0054) answers with the next line of $FAKE/looks, or has no objection.
 if [[ "$prompt" == *"second reader of acceptance tests"* ]]; then
     printf '%s' "$prompt" > "$dir/look-prompt.txt"
@@ -383,6 +389,43 @@ assert_eq "resume returns 0" "0" "$rc"
 assert_file_not_exists "no new writer call on resume" "$FAKE/agent-calls.log"
 
 echo ""
+echo -e "${DIM}  the engineer objects to a locked test (ADR-0058)${RESET}"
+source "$REAL_SCRIPT_DIR/lib/untrusted.sh"
+source "$REAL_SCRIPT_DIR/lib/acceptance-objection.sh"
+lock_for_real() {
+    lock=$(acceptance_lock_file)
+    jq --arg c "$(git -C "$REPO" rev-parse HEAD)" '.commit = $c' "$lock" > "$lock.tmp" && mv "$lock.tmp" "$lock"
+}
+fresh_lock() { reset_fakes; rm -f "$FAKE"/dispute*; acceptance_generate "bash run-tests.sh" >/dev/null 2>&1 || true; lock_for_real; }
+fresh_lock
+before=$(git -C "$REPO" rev-parse HEAD)
+rc=0; acceptance_reconsider "bash run-tests.sh" "AC-1 can never pass" || rc=$?
+assert_eq "a reader who finds the tests fair is no failure" "0" "$rc"
+assert_eq "the lock and the branch stay as they were" "$before" "$(git -C "$REPO" rev-parse HEAD)"
+assert_file_not_exists "the tests do not count as replaced" "$(acceptance_replaced_file)"
+assert_contains "the reader's reasons are kept for the next build" "$ACCEPTANCE_VERDICT" "The fixture always has a symlink"
+assert_contains "the reader gets the claim" "$(cat "$FAKE/dispute-prompt.txt")" "AC-1 can never pass"
+assert_contains "the reader gets the locked test" "$(cat "$FAKE/dispute-prompt.txt")" 'test("AC-1: works")'
+fresh_lock
+echo WRONG > "$FAKE/dispute"
+rc=0; acceptance_reconsider "bash run-tests.sh" "AC-1 can never pass" || rc=$?
+assert_eq "tests found wrong are written and locked again" "0" "$rc"
+assert_contains "the writer is told what was wrong" "$(cat "$FAKE/last-prompt.txt")" "The fixture always has a symlink"
+assert_contains "the writer sees the first tests" "$(cat "$FAKE/last-prompt.txt")" "Test file tests/feature.test.sh"
+assert_contains "the first tests leave the branch in a commit of their own" "$(git -C "$REPO" log --format=%s)" "test: withdraw acceptance tests"
+assert_contains "the replacement is noted beside the lock" "$(cat "$(acceptance_replaced_file)")" "The fixture always has a symlink"
+assert_contains "event: replaced" "$(cat "$FAKE/events.log")" "acceptance.replaced"
+lock_for_real
+acceptance_reconsider "bash run-tests.sh" "again" || true
+assert_eq "tests are replaced at most once" "1" "$(grep -c dispute "$FAKE/dispute-calls.log")"
+fresh_lock
+echo WRONG > "$FAKE/dispute"
+printf '1\n1\n1\n' > "$FAKE/red-rc"
+rc=0; acceptance_reconsider "bash run-tests.sh" "AC-1 can never pass" || rc=$?
+assert_eq "withdrawn tests without new ones fail the stage" "1" "$rc"
+assert_file_not_exists "and leave no lock behind" "$(acceptance_lock_file)"
+
+echo ""
 echo -e "${DIM}  acceptance-exec: a missing lock${RESET}"
 EXEC_ART="$REPO/.claude/pipeline-artifacts"
 exec_gate() {
@@ -395,6 +438,7 @@ printf '{"commit":"%s"}\n' "$(git -C "$REPO" rev-parse HEAD)" > "$EXEC_ART/accep
 assert_eq "locked before, lock gone: fails closed" "failed" "$(exec_gate)"
 rm -rf "$REPO/.claude"
 
+fresh_lock
 echo ""
 echo -e "${DIM}  the gate puts tampered locked tests back in the checkout${RESET}"
 locked_content=$(cat "$REPO/tests/feature.test.sh")

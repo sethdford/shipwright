@@ -648,6 +648,7 @@ Most commands are bash. The dashboard server and the commands routed through `ru
 | `scripts/sw-ci-retry-state-test.sh` | Automated test suite |
 | `scripts/sw-ci-snapshot-agent-policy-test.sh` | Automated test suite |
 | `scripts/sw-ci-state-sync-test.sh` | Automated test suite |
+| `scripts/sw-ci-waiting-run-test.sh` | Automated test suite |
 | `scripts/sw-constitutional-test.sh` | Automated test suite |
 | `scripts/sw-dashboard-e2e-test.sh` | Automated test suite |
 | `scripts/sw-dashboard-test.sh` | Automated test suite |

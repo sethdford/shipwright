@@ -268,12 +268,16 @@ export async function executeLoopIteration(
   return ok({ ...res, completedSignal: hasCompletionSignal(res.outputText), secretLeaks });
 }
 
+// 300 cut off the reason: attrs and fd failed on "I can't make them pass because", and no more.
+const AGENT_LINE_CHARS = 1_500;
+
 /** One line on what the agent returned, so a failed build shows why (#9060: 3 silent iterations). */
 export function agentLine(iter: {
   readonly exitCode: number;
   readonly outputText: string;
 }): string {
-  const text = iter.outputText.replace(/\s+/g, " ").trim().slice(0, 300) || "(no output)";
+  const text =
+    iter.outputText.replace(/\s+/g, " ").trim().slice(0, AGENT_LINE_CHARS) || "(no output)";
   return `  Agent: ${iter.exitCode === 0 ? "ok" : "error"} — ${text}`;
 }
 

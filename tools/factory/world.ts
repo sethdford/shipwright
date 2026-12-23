@@ -19,7 +19,9 @@ import { type ModelCall, type ModelTurn, startModel } from "./model-server";
 import type { StageOrder } from "./replay";
 
 /** The Shipwright under test: this checkout, or another one, to see whether a rule catches an old bug. */
-const SHIPWRIGHT = resolve(process.env.FACTORY_SHIPWRIGHT_ROOT ?? join(import.meta.dir, "../.."));
+export const SHIPWRIGHT = resolve(
+  process.env.FACTORY_SHIPWRIGHT_ROOT ?? join(import.meta.dir, "../.."),
+);
 
 const PROJECT: Readonly<Record<string, string>> = {
   "calc.ts": "export const add = (a: number, b: number): number => a + b;\n",

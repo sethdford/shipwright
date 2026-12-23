@@ -44,6 +44,12 @@ export async function withinRunBudget(
   return granted;
 }
 
+/** A CI machine is gone when a person answers: there a new run goes on with the kept one. */
+const howToGoOn = (stage: StageId, issue: number, ciRunId?: string): string =>
+  ciRunId
+    ? `\`gh workflow run shipwright-pipeline.yml -f issue_number=${issue} -f approve_run=${ciRunId}\` within 30 days.`
+    : `\`shipwright pipeline approve ${stage}\` where the run was started. Without a daemon, also run \`shipwright pipeline resume\`.`;
+
 /** Says why the run waits at `stage`, on the issue too, when its budget is spent. */
 export async function explainSpentBudget(
   state: PipelineState,
@@ -59,8 +65,7 @@ export async function explainSpentBudget(
   const body = [
     `**Waiting for a person.** ${why}`,
     "",
-    `To let it spend another ${usd(planned)}, run \`shipwright pipeline approve ${stage}\` where the run was started. ` +
-      "Without a daemon, also run `shipwright pipeline resume`.",
+    `To let it spend another ${usd(planned)}, run ${howToGoOn(stage, issue, ctx.ports.ciRunId)}`,
   ].join("\n");
   const key = idempotencyKey("pipeline", state.runId, "budget-wait", stage, limit.toFixed(2));
   const said = await ctx.ports.githubWriter.commentOnIssue(ctx.fence, key, issue, body);

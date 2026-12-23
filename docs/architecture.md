@@ -204,6 +204,9 @@ tests that no agent has seen; `.github/workflows/e2e-integration.yml` runs it ev
 `bun run factory <name> --keep` runs one and keeps its folder. `FACTORY_SHIPWRIGHT_ROOT` points it at
 another checkout, to see whether a rule catches an old bug. It needs Linux, for `/proc`.
 
+`bun run factory:carry` deletes the machine of a run that waits and lets another one finish it, as
+`shipwright-pipeline.yml` does with `approve_run` (ADR-0057).
+
 ### Unfamiliar projects
 
 `bun run foreign` (`tools/factory/foreign`) gives real, recently fixed issues of attrs, Express, fd and
@@ -324,6 +327,9 @@ sealed sandbox. Tooling: [`tools/port/`](../tools/port).
 - [0054 Acceptance tests get a second reader before they are locked](adr/0054-acceptance-tests-get-a-second-reader.md)
 - [0055 The run retro files its own issues](adr/0055-the-run-retro-files-its-own-issues.md)
 - [0056 The merge record counts every try](adr/0056-the-merge-record-counts-every-try.md)
+- [0057 A CI run that waits for a person outlives its machine](adr/0057-a-waiting-ci-run-outlives-its-machine.md)
+- [0058 The engineer can object to a locked acceptance test](adr/0058-the-engineer-can-object-to-a-locked-test.md)
+- [0059 A check that gives no answer is asked again](adr/0059-no-answer-is-not-a-finding.md)
 
 Generated reference: [`docs/reference/cli.md`](reference/cli.md) and
 [`docs/reference/dependency-graph.md`](reference/dependency-graph.md) (`bun run docs:gen`).

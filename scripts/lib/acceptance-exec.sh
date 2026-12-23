@@ -12,9 +12,11 @@
 #             PR must carry the locked tests.
 #
 # Input comes from the environment: SW_ACCEPTANCE (the mode), GOAL, ISSUE_BODY, ISSUE_NUMBER and
-# CLAUDE_MODEL. Progress lines go to stdout; the outcome goes to FILE as one JSON object:
+# CLAUDE_MODEL, and for `prepare` ACCEPTANCE_OBJECTION: why the engineer says that no correct change can
+# pass the locked tests (ADR-0058). Progress lines go to stdout; the outcome goes to FILE as one JSON object:
 #   {"status": "locked|not_testable|failed|passed|warned|none", "detail", "brief",
-#    "tests": [paths], "inputTokens", "outputTokens", "costUsd"}
+#    "tests": [paths], "replaced": why the first locked tests were replaced, "verdict": what the reader
+#    said about an objection, "inputTokens", "outputTokens", "costUsd"}
 # Exit 0 whenever FILE was written, whatever the status; anything else means "could not run".
 set -euo pipefail
 
@@ -28,6 +30,8 @@ source "$LIB_DIR/compat.sh"
 source "$LIB_DIR/untrusted.sh"
 # shellcheck source=lib/acceptance-tests.sh
 source "$LIB_DIR/acceptance-tests.sh"
+# shellcheck source=lib/acceptance-objection.sh
+source "$LIB_DIR/acceptance-objection.sh"
 
 usage() { echo "usage: acceptance-exec.sh prepare|gate --root DIR --result FILE [--test-cmd CMD]" >&2; exit 2; }
 
@@ -48,7 +52,7 @@ done
 [[ -d "$PROJECT_ROOT" && -n "$RESULT" ]] || usage
 
 # The issue text is for the writer's prompt only; test commands do not need it in their environment.
-export -n GOAL ISSUE_BODY 2>/dev/null || true
+export -n GOAL ISSUE_BODY ACCEPTANCE_OBJECTION 2>/dev/null || true
 ARTIFACTS_DIR="$PROJECT_ROOT/.claude/pipeline-artifacts"
 mkdir -p "$ARTIFACTS_DIR"
 TOTAL_INPUT_TOKENS=0 TOTAL_OUTPUT_TOKENS=0 TOTAL_COST_USD=0
@@ -61,22 +65,33 @@ export GIT_COMMITTER_NAME="$GIT_AUTHOR_NAME" GIT_COMMITTER_EMAIL="$GIT_AUTHOR_EM
 
 # write_result STATUS DETAIL — the outcome, with the lock's tests and the builder's brief.
 write_result() {
-    local lock tests='[]' brief=""
+    local lock tests='[]' brief="" replaced=""
     lock=$(acceptance_lock_file)
     if [[ "$1" != "failed" && "$1" != "none" && "$1" != "not_testable" && -f "$lock" ]]; then
         tests=$(jq -c '[.tests[]?.path]' "$lock")
         brief=$(acceptance_build_brief)
+        replaced=$(head -c 2000 "$(acceptance_replaced_file)" 2>/dev/null || true)
     fi
     jq -n --arg status "$1" --arg detail "$2" --arg brief "$brief" --argjson tests "$tests" \
+        --arg replaced "$replaced" --arg verdict "${ACCEPTANCE_VERDICT:-}" \
         --argjson in "${TOTAL_INPUT_TOKENS:-0}" --argjson out "${TOTAL_OUTPUT_TOKENS:-0}" \
         --argjson usd "${TOTAL_COST_USD:-0}" \
-        '{status: $status, detail: $detail, brief: $brief, tests: $tests,
+        '{status: $status, detail: $detail, brief: $brief, tests: $tests, replaced: $replaced, verdict: $verdict,
           inputTokens: $in, outputTokens: $out, costUsd: $usd}' > "$RESULT"
 }
 
 run_prepare() {
     [[ -n "$ACC_TEST_CMD" ]] || usage
     local reason
+    if [[ -n "${ACCEPTANCE_OBJECTION:-}" ]]; then
+        if ! acceptance_reconsider "$ACC_TEST_CMD" "$ACCEPTANCE_OBJECTION"; then
+            write_result failed "a locked test was withdrawn as wrong, and no new one could be proven red
+$(head -c 3000 "$ARTIFACTS_DIR/acceptance-red.log" 2>/dev/null || true)"
+            return 0
+        fi
+    elif ! acceptance_lock_current; then
+        rm -f "$(acceptance_replaced_file)"
+    fi
     if ! acceptance_generate "$ACC_TEST_CMD"; then
         reason=$(head -c 3000 "$ARTIFACTS_DIR/acceptance-red.log" 2>/dev/null || true)
         write_result failed "$reason"

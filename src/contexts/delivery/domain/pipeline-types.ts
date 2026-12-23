@@ -159,6 +159,8 @@ export interface PipelineState {
   readonly mergeConfirmed?: boolean;
   /** A reviewer's finding that a locked acceptance test is wrong. The PR then waits for a person. */
   readonly lockedTestConcern?: string;
+  /** Why the locked acceptance tests were replaced after the engineer's objection. The PR then waits too. */
+  readonly lockedTestsReplaced?: string;
   /** The stage a person approved with `pipeline approve`. `--skip-gates` never sets it. */
   readonly approvedStage?: StageId;
   readonly inputTokens: number;
@@ -180,7 +182,13 @@ export type PipelineEvent =
       readonly stage: StageId;
       readonly updates?: Partial<PipelineState>;
     }
-  | { readonly type: "stage_failed"; readonly stage: StageId; readonly error: string }
+  | {
+      readonly type: "stage_failed";
+      readonly stage: StageId;
+      readonly error: string;
+      /** The stage found nothing wrong with the build, so another build is no repair. */
+      readonly nothingToRepair?: boolean;
+    }
   | { readonly type: "stage_needs_approval"; readonly stage: StageId }
   | { readonly type: "signal_approved"; readonly stage: StageId }
   | { readonly type: "signal_cancelled"; readonly reason?: string };

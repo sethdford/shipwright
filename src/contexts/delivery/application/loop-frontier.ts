@@ -24,7 +24,7 @@ import type { OpenLoopFailure } from "../lesson-ports";
 import type { DailyBudgetStatus, LoopPorts } from "../loop-ports";
 import { runLoopExplorer } from "./explorer";
 import type { IterationResult, LoopIterationInput } from "./loop-iteration";
-import { runProbeAndResumeCheck } from "./probe-resume";
+import { type ProbeCheckOutcome, runProbeAndResumeCheck } from "./probe-resume";
 
 const MAX_PROBE_ROUNDS = 2;
 /** Enough to see which test failed and why; the agent gets the whole output. */
@@ -186,6 +186,32 @@ export function recordIterationSignals(
   ctx.logEntries.push(`### Iteration ${state.iteration}: tests=${gate.passed ? "pass" : "fail"}`);
 }
 
+/** Back to the builder with what the critic found, or the end of the loop. */
+function refuseCandidate(
+  state: LoopRunState,
+  check: ProbeCheckOutcome,
+  ctx: LoopFrontierState,
+): { readonly accepted: false; readonly state: LoopRunState } {
+  if (check.decision.action === "no_verdict") {
+    ctx.emit(
+      `✗ Loop stopped: no probe critic gave a verdict, so the change was not checked (${check.verdict.noVerdict}).`,
+    );
+    return { accepted: false, state: { ...state, status: "circuit_breaker" } };
+  }
+  ctx.testFeedback = check.decision.feedback;
+  ctx.probeResumePending = true;
+  const defectLines = check.verdict.defects.map((d) => `${d.location}: ${d.evidence}`);
+  ctx.foldedMemory = recordCriticConstraints(ctx.foldedMemory, defectLines);
+  if (check.decision.action === "resume_builder") {
+    ctx.emit(
+      `  ⚠ Probe critic rejected (${ctx.probeRounds}/${MAX_PROBE_ROUNDS}) — resuming: ${check.verdict.summary}`,
+    );
+    return { accepted: false, state };
+  }
+  ctx.emit(`✗ Circuit breaker tripped (probe critic rejected after ${ctx.probeRounds} rounds).`);
+  return { accepted: false, state: { ...state, status: "circuit_breaker" } };
+}
+
 /** Runs Probe-and-Resume Execution Critic before accepting `LOOP_COMPLETE` when `--audit-agent` is enabled. */
 export async function verifyCandidateWithProbeCritic(
   state: LoopRunState,
@@ -203,6 +229,7 @@ export async function verifyCandidateWithProbeCritic(
     maxRounds: MAX_PROBE_ROUNDS,
     fence,
     ports,
+    emit: ctx.emit,
   });
   const nextState: LoopRunState = {
     ...state,
@@ -214,18 +241,7 @@ export async function verifyCandidateWithProbeCritic(
     ctx.emit(`  ✓ Probe critic approved (round ${ctx.probeRounds}/${MAX_PROBE_ROUNDS})`);
     return { accepted: true, state: nextState };
   }
-  ctx.testFeedback = check.decision.feedback;
-  ctx.probeResumePending = true;
-  const defectLines = check.verdict.defects.map((d) => `${d.location}: ${d.evidence}`);
-  ctx.foldedMemory = recordCriticConstraints(ctx.foldedMemory, defectLines);
-  if (check.decision.action === "resume_builder") {
-    ctx.emit(
-      `  ⚠ Probe critic rejected (${ctx.probeRounds}/${MAX_PROBE_ROUNDS}) — resuming: ${check.verdict.summary}`,
-    );
-    return { accepted: false, state: nextState };
-  }
-  ctx.emit(`✗ Circuit breaker tripped (probe critic rejected after ${ctx.probeRounds} rounds).`);
-  return { accepted: false, state: { ...nextState, status: "circuit_breaker" } };
+  return refuseCandidate(nextState, check, ctx);
 }
 
 /** Checks durable cancel/pause signals for a loop run. */
