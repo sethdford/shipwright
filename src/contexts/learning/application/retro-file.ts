@@ -2,7 +2,8 @@
  * `retro runs --file`: turns the causes that stopped runs into issues the pipeline picks up
  * (ADR-0055). Every issue passes the intake gate first (cap and duplicate titles), carries the
  * cause's marker, and is written through the fenced writer with an idempotency key. At most
- * MAX_FILED_PER_RUN issues per call, so a burst of failures cannot flood the queue.
+ * MAX_FILED_PER_RUN issues per call and MAX_OPEN_RETRO open at once, so a burst of failures cannot
+ * flood the queue.
  */
 import {
   type Durability,
@@ -14,7 +15,10 @@ import type { AdapterError } from "../../../shared/kernel/ports";
 import type { Result } from "../../../shared/kernel/result";
 import { type RetroCause, renderRetroIssue } from "../domain/run-retro";
 
-export const MAX_FILED_PER_RUN = 2;
+/** The retro runs once a day (shipwright-retro.yml), so this is also the daily cap. */
+export const MAX_FILED_PER_RUN = 3;
+/** No new retro issue while this many are open: the pipeline works off the ones it has first. */
+export const MAX_OPEN_RETRO = 3;
 /** Labels of a filed issue: `shipwright` queues it for the pipeline, `retro` marks where it came from. */
 export const RETRO_LABELS = ["shipwright", "retro"] as const;
 const POOL = "retro:file";

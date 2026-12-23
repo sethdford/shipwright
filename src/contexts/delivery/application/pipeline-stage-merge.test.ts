@@ -307,7 +307,8 @@ describe("pipeline merge stage follows the proved merge rule", () => {
 
   test("waits when the change can't be measured", async () => {
     await expectWait({ passes: () => false }, "do not pass in a fresh copy");
-    await expectWait({ files: ["src/a.ts", "run.sh"] }, "do not cover run.sh");
+    // A shell script now waits before mutation is even measured (ADR-0055); the reason names it.
+    await expectWait({ files: ["src/a.ts", "run.sh"] }, "run.sh");
     await expectWait({ diff: `${DIFF}new file mode 120000\n` }, "symlink");
     await expectWait({ diff: "no hunks" }, "no line of the change");
   });

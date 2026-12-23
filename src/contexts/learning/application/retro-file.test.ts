@@ -45,9 +45,9 @@ describe("retro runs --file", () => {
 
   test(`files at most ${MAX_FILED_PER_RUN} issues per retro`, async () => {
     const { p, made } = ports();
-    const lines = await fileRetroCauses([cause("a"), cause("b"), cause("c")], p);
+    const lines = await fileRetroCauses([cause("a"), cause("b"), cause("c"), cause("d")], p);
     expect(made).toHaveLength(MAX_FILED_PER_RUN);
-    expect(lines.at(-1)).toBe(`not filed (at most ${MAX_FILED_PER_RUN} per retro): c`);
+    expect(lines.at(-1)).toBe(`not filed (at most ${MAX_FILED_PER_RUN} per retro): d`);
   });
 
   test("the intake gate decides first: a duplicate or a full queue files nothing", async () => {

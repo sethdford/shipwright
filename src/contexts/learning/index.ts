@@ -17,6 +17,7 @@ export { type RetroIO, type RetroStore, runRetro } from "./application/retro";
 export {
   fileRetroCauses,
   MAX_FILED_PER_RUN,
+  MAX_OPEN_RETRO,
   RETRO_LABELS,
   type RetroFilePorts,
 } from "./application/retro-file";

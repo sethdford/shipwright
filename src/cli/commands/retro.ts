@@ -1,5 +1,5 @@
 /** Thin CLI command for `shipwright retro`. */
-import { type RetroFilePorts, runRetro } from "../../contexts/learning";
+import { MAX_OPEN_RETRO, type RetroFilePorts, runRetro } from "../../contexts/learning";
 import { checkIntake } from "../../contexts/orchestration";
 import type { Command, CommandContext } from "../command";
 
@@ -11,7 +11,7 @@ function retroFiler(ctx: CommandContext): RetroFilePorts {
   const daemon = ctx.daemon();
   return {
     queue: daemon.durability.queue,
-    intake: (title) => checkIntake(daemon.safety, title, RETRO_LABEL),
+    intake: (title) => checkIntake(daemon.safety, title, RETRO_LABEL, MAX_OPEN_RETRO),
     createIssue: (fence, key, input) => daemon.githubWriter.createPatrolIssue(fence, key, input),
   };
 }
