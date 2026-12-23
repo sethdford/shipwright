@@ -34,7 +34,9 @@ test("AC-3: a last line over 200 characters is cut to 200", () => {
 
 test("AC-4: a running child is listed and the last line is not shown", () => {
   const text = describeWait(["pid 7, 12 min: bash foo.sh"], [], "Steward PR #1: wait");
-  expect(text).toBe("waiting on 1 child process(es) or agent call(s):\n    pid 7, 12 min: bash foo.sh");
+  expect(text).toBe(
+    "waiting on 1 child process(es) or agent call(s):\n    pid 7, 12 min: bash foo.sh",
+  );
   expect(text).not.toContain("Steward");
   expect(describeWait(["pid 8: a", "pid 9: b"], [], "zzz")).not.toContain("zzz");
 });
