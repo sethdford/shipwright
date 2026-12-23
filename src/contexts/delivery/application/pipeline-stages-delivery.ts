@@ -209,7 +209,8 @@ export async function executePipelineStage(
   ctx: StageContext,
 ): Promise<StageResult> {
   const blocked = await budgetBlock(stage, ctx);
-  if (blocked) return err({ kind: "failed", message: blocked });
+  // No money for a stage is no finding about the build, and a new build needs money too.
+  if (blocked) return err({ kind: "failed", message: blocked, nothingToRepair: true });
   const core = await runCoreStage(stage, state, ctx);
   if (core !== null) return core;
   if (stage === "spec_generation" || stage === "spec_verification") {
