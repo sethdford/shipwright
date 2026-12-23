@@ -40,6 +40,18 @@ jobs:
         run: npm ci
         working-directory: website
 
+      # The record page is built from the file shipwright-record.yml keeps on shipwright-data
+      # (ADR-0056). A failed fetch fails the build, so the page that is online keeps its count.
+      - name: Fetch the merge record
+        run: |
+          git fetch --depth 1 origin shipwright-data
+          if git cat-file -e FETCH_HEAD:record/merge-record.json; then
+            mkdir -p website/src/data
+            git show FETCH_HEAD:record/merge-record.json > website/src/data/merge-record.json
+          else
+            echo "::notice::no merge record yet"
+          fi
+
       - name: Build
         run: npm run build
         working-directory: website
