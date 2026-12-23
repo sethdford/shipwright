@@ -27,6 +27,12 @@ function detectJsRunner(cwd: string): string {
   return "npm";
 }
 
+/** A Deno config with no package.json; a package.json keeps its own answers. */
+function isDenoProject(cwd: string): boolean {
+  if (existsSync(join(cwd, "package.json"))) return false;
+  return existsSync(join(cwd, "deno.json")) || existsSync(join(cwd, "deno.jsonc"));
+}
+
 function detectPythonFormatter(cwd: string): string {
   try {
     const text = readFileSync(join(cwd, "pyproject.toml"), "utf8");
@@ -155,6 +161,7 @@ export class GitPipelineOps implements PipelineGitPort {
         // fall through to other detectors
       }
     }
+    if (isDenoProject(cwd)) return "deno fmt";
     if (existsSync(join(cwd, "Cargo.toml"))) return "cargo fmt";
     if (existsSync(join(cwd, "go.mod"))) return "gofmt -w .";
     return detectPythonFormatter(cwd);
@@ -175,6 +182,7 @@ export class GitPipelineOps implements PipelineGitPort {
         // fall through to other detectors
       }
     }
+    if (isDenoProject(cwd)) return "deno test";
     if (existsSync(join(cwd, "Cargo.toml"))) return "cargo test";
     if (existsSync(join(cwd, "go.mod"))) return "go test ./...";
     if (existsSync(join(cwd, "pytest.ini")) || existsSync(join(cwd, "pyproject.toml"))) {
