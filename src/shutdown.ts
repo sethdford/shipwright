@@ -68,14 +68,33 @@ export function exitWhenDone(
   (timer as { unref?: () => void }).unref?.();
 }
 
-/** What a long-running command is waiting on: its running children, oldest first. */
-export function describeWait(running: readonly string[], finished: readonly string[] = []): string {
+/**
+ * What a long-running command is waiting on: its running children, oldest first. With nothing
+ * running, names the last line it printed (#9225): a steward polling CI read like a hang.
+ */
+export function describeWait(
+  running: readonly string[],
+  finished: readonly string[] = [],
+  lastOutput?: string,
+): string {
   const list = (lines: readonly string[]) => lines.map((r) => `    ${r}`).join("\n");
+  const last = lastOutput?.trim().slice(0, 200);
+  const idle = last
+    ? `no child process or agent call is running; last output: ${last}`
+    : "no child process or agent call is running (waiting inside shipwright itself)";
   const now =
     running.length > 0
       ? `waiting on ${running.length} child process(es) or agent call(s):\n${list(running)}`
-      : "no child process or agent call is running (waiting inside shipwright itself)";
+      : idle;
   return finished.length > 0 ? `${now}\n  last to finish:\n${list(finished)}` : now;
+}
+
+/** The last non-empty line in a stdout chunk, or `previous` if the chunk has none. */
+export function lastLineOf(chunk: unknown, previous?: string): string | undefined {
+  if (typeof chunk !== "string" && !(chunk instanceof Uint8Array)) return previous;
+  const text = typeof chunk === "string" ? chunk : new TextDecoder().decode(chunk);
+  const lines = text.split("\n").filter((l) => l.trim() !== "");
+  return lines[lines.length - 1] ?? previous;
 }
 
 /**
