@@ -3,6 +3,7 @@ import { cutDiffNote } from "../domain/cut-diff";
 import { classifyQualityFindings } from "../domain/pipeline-machine";
 import type { PipelineState, StageId } from "../domain/pipeline-types";
 import { auditDiffIntegrity, parseReviewVerdict } from "../domain/proof-receipt";
+import { lockedTestsNote } from "../domain/review-locked-tests";
 import { stageModel } from "../domain/stage-settings";
 import { addUsage, agentFailed, alsoSpent, type StageUsage } from "../domain/stage-usage";
 import { REVIEW_MAX_TURNS } from "../domain/team-planner";
@@ -22,18 +23,20 @@ const REVIEW_TIMEOUT_MS = 600_000;
 
 async function buildReviewData(state: PipelineState, ctx: StageContext): Promise<string> {
   const artDir = `${ctx.repoRoot}/.claude/pipeline-artifacts`;
-  const [stat, diff, files, plan, dod] = await Promise.all([
+  const [stat, diff, files, plan, dod, lock] = await Promise.all([
     ctx.ports.git.diffStat(ctx.repoRoot, state.baseBranch),
     ctx.ports.git.diffText ? ctx.ports.git.diffText(ctx.repoRoot, state.baseBranch) : "",
     ctx.ports.git.changedFiles?.(ctx.repoRoot, state.baseBranch) ?? null,
     ctx.ports.artifacts.read(`${artDir}/plan.md`),
     ctx.ports.artifacts.read(`${artDir}/dod.md`),
+    ctx.ports.artifacts.read(`${artDir}/acceptance-lock.json`),
   ]);
   return [
     `Goal: ${state.goal}`,
     state.issueBody ? `Issue Requirements:\n${state.issueBody}` : "",
     plan.ok ? `Plan:\n${plan.value}` : "",
     dod.ok ? `Definition of Done:\n${dod.value}` : "",
+    lockedTestsNote(lock.ok ? lock.value : null),
     `Diff stat:\n${stat}`,
     diff ? `Diff:\n${diff}` : "",
     cutDiffNote(diff ?? "", files ?? []),
