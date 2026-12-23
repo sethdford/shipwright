@@ -59,6 +59,7 @@ async function handleStart(
     emit(renderDryRun(tplRes.value.template, opts));
     return ok({ exitCode: 0 });
   }
+  if (ports.prepareCheckout) emit(await ports.prepareCheckout(rootRes.value));
   const runId = `pipeline-${ports.now()}`;
   const initial = buildInitialState(runId, tplRes.value.template, opts, {}, "");
   const resolved = resolveAcceptance(opts, tplRes.value.template);

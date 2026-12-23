@@ -6,6 +6,7 @@ name: Real model run
 # one with five issues, which runs only when it is chosen by hand. `planted-bugs` counts how many
 # planted bugs the adversarial round finds in ten small changes, and its false alarms; it stops at $10.
 # `planted-bugs-large` does the same with ten changes that span several files.
+# `foreign` gives it four real issues of projects that it has never seen, each at most $10.
 # `lessons` builds seven issues with and without stored lessons; each run stops at $2, all at $40.
 on:
   workflow_dispatch:
@@ -13,11 +14,14 @@ on:
       scenario:
         description: "Which run"
         type: choice
-        options: [real-model, real-model-five, planted-bugs, planted-bugs-large, lessons]
+        options: [real-model, real-model-five, planted-bugs, planted-bugs-large, lessons, foreign]
         default: real-model
       rounds:
         description: "For lessons: how often each issue is built on each side"
         default: "1"
+      cases:
+        description: "For foreign: which projects, such as attrs-names; empty for all"
+        default: ""
   schedule:
     - cron: "0 2 * * 0" # Weekly Sunday 2am UTC
 
@@ -31,13 +35,13 @@ permissions:
 jobs:
   real-model:
     runs-on: ubuntu-latest
-    timeout-minutes: 120
+    timeout-minutes: ${{ inputs.scenario == 'foreign' && 350 || 120 }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
 
       - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
         with:
-          bun-version: 1.2.19
+          bun-version: 1.4.5
 
       - name: Install packages
         run: bun install --frozen-lockfile --ignore-scripts
@@ -48,11 +52,18 @@ jobs:
       - name: Install agent sandbox
         run: scripts/ci/agent-sandbox-setup.sh
 
+      - name: Prove that the hidden tests are fair
+        if: inputs.scenario == 'foreign'
+        run: |
+          pipx install uv==0.11.32
+          bun run foreign check
+
       - name: Run the factory with the real model
         env:
           CLAUDE_CODE_OAUTH_TOKEN: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
           SCENARIO: ${{ inputs.scenario || 'real-model' }}
           ROUNDS: ${{ inputs.rounds || '1' }}
+          CASES: ${{ inputs.cases }}
         run: |
           if [[ "$SCENARIO" == "planted-bugs" ]]; then
             bun run planted
@@ -60,6 +71,10 @@ jobs:
             bun run planted large
           elif [[ "$SCENARIO" == "lessons" ]]; then
             bun run lessons:compare "$ROUNDS"
+          elif [[ "$SCENARIO" == "foreign" ]]; then
+            read -ra cases <<<"$CASES"
+            export FOREIGN_RESULTS="$GITHUB_STEP_SUMMARY"
+            bun run foreign ${cases[@]+"${cases[@]}"}
           else
             bun run factory "$SCENARIO"
           fi

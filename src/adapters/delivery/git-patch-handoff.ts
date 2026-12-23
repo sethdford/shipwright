@@ -1,4 +1,4 @@
-import { existsSync, mkdtempSync, rmSync, symlinkSync } from "node:fs";
+import { existsSync, mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import type { PatchHandoffPort } from "../../contexts/delivery";
@@ -9,6 +9,7 @@ import { definedEnv } from "./git-loop-ops";
 import { EXPORT_AND_JUDGE, refusePatch } from "./patch-judge";
 
 const HANDOFF_TIMEOUT_MS = 120_000;
+const COPY_TIMEOUT_MS = 600_000;
 
 /**
  * ADR-0011 patch handoff adapter delegating to `scripts/lib/patch-handoff.sh`.
@@ -59,9 +60,11 @@ export class ScriptPatchHandoff implements PatchHandoffPort {
   }
 
   async linkDependencies(trustedRepo: string, agentDir: string): Promise<void> {
-    const from = join(trustedRepo, "node_modules");
-    const to = join(agentDir, "node_modules");
-    if (existsSync(from) && !existsSync(to)) symlinkSync(from, to);
+    const lib = join(dirname(this.libPath()), "test-sandbox.sh");
+    if (!existsSync(lib)) return;
+    const copy = 'set -euo pipefail; source "$1"; _test_sandbox_copy_deps "$2" "$3"';
+    const argv = ["bash", "-c", copy, "_", lib, trustedRepo, agentDir];
+    await runOrFail(this.runner, { argv, env: this.env, timeoutMs: COPY_TIMEOUT_MS });
   }
 
   async exportAndApply(

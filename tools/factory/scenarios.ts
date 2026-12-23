@@ -1,4 +1,4 @@
-import { join } from "node:path";
+import { daemonWorktree } from "../../src/adapters/orchestration/daemon-worktree";
 import { failProc } from "../../src/testing/github-twin/gh-runner-api";
 import { brokenEngineer, cheatingEngineer, slippingEngineer } from "./bad-engineers";
 import { FEATURES, type Feature, goodEngineer, issueFor, OLD_FAILURE, roleOf } from "./engineer";
@@ -46,7 +46,7 @@ export interface Scenario {
   readonly mayMiss?: number;
 }
 
-const WAITING_WORKTREE = "worktrees/daemon-issue-1";
+const waitingWorktree = (w: World) => daemonWorktree(w.state, 1);
 
 const named = (...names: string[]) => FEATURES.filter((f) => names.includes(f.name));
 const reaches = named("reaches");
@@ -190,8 +190,7 @@ export const SCENARIOS: readonly Scenario[] = [
     issues: named("multiply"),
     person: {
       when: noneInProgress,
-      does: (w) =>
-        w.command(["shipwright", "pipeline", "approve", "merge"], join(w.state, WAITING_WORKTREE)),
+      does: (w) => w.command(["shipwright", "pipeline", "approve", "merge"], waitingWorktree(w)),
     },
     expect: shipped,
     over: allSettled,
@@ -207,10 +206,7 @@ export const SCENARIOS: readonly Scenario[] = [
     person: {
       when: noneInProgress,
       does: (w) =>
-        w.command(
-          ["shipwright", "pipeline", "approve", askedToApprove(w)],
-          join(w.state, WAITING_WORKTREE),
-        ),
+        w.command(["shipwright", "pipeline", "approve", askedToApprove(w)], waitingWorktree(w)),
     },
     expect: (e) => [...askedForMoreBudget(e), ...shipped(e)],
     over: allSettled,

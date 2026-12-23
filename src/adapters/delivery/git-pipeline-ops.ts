@@ -36,12 +36,26 @@ function isDenoProject(cwd: string): boolean {
 function detectPythonFormatter(cwd: string): string {
   try {
     const text = readFileSync(join(cwd, "pyproject.toml"), "utf8");
-    if (text.includes("[tool.ruff")) return "ruff format .";
-    if (text.includes("[tool.black")) return "black .";
+    const tool = (name: string) =>
+      existsSync(join(cwd, ".venv", "bin", name)) ? `.venv/bin/${name}` : name;
+    if (text.includes("[tool.ruff")) return `${tool("ruff")} format .`;
+    if (text.includes("[tool.black")) return `${tool("black")} .`;
   } catch {
     // no readable pyproject.toml
   }
   return "";
+}
+
+const PYTHON_PROJECT = ["pytest.ini", "pyproject.toml", "setup.cfg", "tox.ini", "setup.py"];
+
+/**
+ * A project with its own `.venv` is tested with that. Its packages point to the checkout where they
+ * were installed, and a copy of the checkout must test its own code: PYTHONPATH comes before them.
+ */
+function pytestCmd(cwd: string): string {
+  if (!existsSync(join(cwd, ".venv", "bin", "python"))) return "pytest";
+  const source = existsSync(join(cwd, "src")) ? "src" : ".";
+  return `env PYTHONPATH=${source} .venv/bin/python -m pytest`;
 }
 
 export class GitPipelineOps implements PipelineGitPort {
@@ -185,9 +199,7 @@ export class GitPipelineOps implements PipelineGitPort {
     if (isDenoProject(cwd)) return "deno test";
     if (existsSync(join(cwd, "Cargo.toml"))) return "cargo test";
     if (existsSync(join(cwd, "go.mod"))) return "go test ./...";
-    if (existsSync(join(cwd, "pytest.ini")) || existsSync(join(cwd, "pyproject.toml"))) {
-      return "pytest";
-    }
+    if (PYTHON_PROJECT.some((f) => existsSync(join(cwd, f)))) return pytestCmd(cwd);
     if (existsSync(join(cwd, "Makefile"))) return "make test";
     return "";
   }

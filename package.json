@@ -87,6 +87,7 @@
     "test:ts": "bun test ./src/contexts ./src/cli ./src/shared ./src/main.test.ts ./src/shutdown.test.ts && bun test ./src/adapters && bun test ./src/testing ./tools",
     "factory": "bun tools/factory/run.ts",
     "bake": "bun tools/factory/bake.ts",
+    "foreign": "bun tools/factory/foreign/run.ts",
     "planted": "bun tools/factory/planted.ts",
     "lessons:compare": "bun tools/factory/lessons/compare.ts",
     "tour": "bun tools/tour/run.ts",

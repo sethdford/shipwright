@@ -56,6 +56,8 @@ const SUBCOMMANDS = new Set([
   "phpunit",
 ]);
 
+const INSTALLED = /^(\.venv|venv|node_modules)\//;
+
 /** The argv for one file. */
 export function renderRun(template: RunTemplate, path: string): readonly string[] {
   const slash = path.lastIndexOf("/");
@@ -90,7 +92,9 @@ export function templateHelperPaths(template: RunTemplate): readonly string[] {
   const out = new Set<string>();
   const add = (raw: string) => {
     const clean = normalizeRelative(raw);
-    if (clean !== null) out.add(clean);
+    // Installed packages are not in git, so there is no version of them to lock. Each run copies
+    // them from the trusted checkout, where no agent writes.
+    if (clean !== null && !INSTALLED.test(clean)) out.add(clean);
   };
   if (program?.includes("/")) add(program);
   const scriptRunner = program !== undefined && SCRIPT_RUNNERS.has(program);
@@ -137,8 +141,17 @@ export function deriveTemplate(testCmd: string): RunTemplate | null {
   if (a === "npm" && (b === "test" || (b === "run" && c === "test"))) {
     return [...words.filter((w) => w !== "--"), "--", "{file}"];
   }
+  if (a === "env") return deriveWithEnv(words.slice(1));
   if (isFileRunner(words)) return [...withoutPathArgs(words), "{file}"];
   return null;
+}
+
+/** `env NAME=value… command`: the assignments stay in front of the command's own template. */
+function deriveWithEnv(words: readonly string[]): RunTemplate | null {
+  const at = words.findIndex((w) => !/^[A-Z_][A-Z0-9_]*=/.test(w));
+  if (at < 0) return null;
+  const inner = deriveTemplate(words.slice(at).join(" "));
+  return inner && ["env", ...words.slice(0, at), ...inner];
 }
 
 /** Drops positional paths and filters (`bun test ./src`, `pytest tests`): only the one file runs. */
@@ -162,7 +175,7 @@ function isFileRunner(words: readonly string[]): boolean {
   const tool = a === "npx" || a === "pnpm" || a === "yarn" || a === "bunx" ? b : a;
   if (a === "bun" && b === "test") return true;
   if (a === "bun" && b === "run" && c === "test") return false;
-  if ((a === "python" || a === "python3") && b === "-m") return c === "pytest";
+  if (b === "-m" && /^(\S*\/)?python3?$/.test(a ?? "")) return c === "pytest";
   if ((a === "pnpm" || a === "yarn") && b === "test") return true;
   if (tool === "vitest" || tool === "jest" || tool === "pytest" || tool === "mocha") return true;
   return a === "deno" && b === "test";
