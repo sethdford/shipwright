@@ -158,12 +158,14 @@ function criticTurn(call: ModelCall, tokens: { input: number; output: number }):
 
 /**
  * The feature that a request is about. A prompt can also name earlier issues, as lessons or as
- * recent commits, so the words of the issue itself count before a mere title.
+ * recent commits, so the words of the issue itself count before a mere title. A conflict comes
+ * without those words, but with the purpose of the pull request.
  */
 export function featureOf(call: ModelCall, features: readonly Feature[]): Feature | undefined {
   const asked = features.find((f) => call.prompt.includes(`an exported function ${f.name}(a, b)`));
-  const titled = features.filter((f) => call.prompt.includes(`Add ${f.name}`));
-  return asked ?? titled.at(-1);
+  const titledIn = (text: string) => features.filter((f) => text.includes(`Add ${f.name}`));
+  const [, purpose] = call.prompt.split("purpose of the pull request", 2);
+  return asked ?? titledIn(purpose ?? "")[0] ?? titledIn(call.prompt).at(-1);
 }
 
 /** A competent engineer: does each part of the job once, correctly, and says so. */

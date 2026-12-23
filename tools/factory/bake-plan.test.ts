@@ -48,6 +48,14 @@ describe("the scripted model", () => {
     expect(featureOf(call(prompt), [first, second])).toBe(second);
   });
 
+  test("resolves a conflict for the pull request's own issue, not for the newest commit", () => {
+    const [first, second] = issues.map((i) => i.feature);
+    if (!first || !second) throw new Error("two issues are needed");
+    const log = `## Recent Commits\nabc123 Add ${second.name} (#9)`;
+    const prompt = `${log}\npurpose of the pull request:\nAdd ${first.name}`;
+    expect(featureOf(call(prompt), [first, second])).toBe(first);
+  });
+
   test("is overloaded for a while during an outage, then works", () => {
     const model = bakeModel(issues);
     const turns = Array.from({ length: 6 }, () => model(call(pick("outage").build)));

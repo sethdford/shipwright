@@ -40,6 +40,7 @@ export function asksForReviews(journal: readonly JournalEntry[]): boolean {
 }
 
 export interface PersonActs {
+  /** Pull requests. */
   readonly merged: readonly number[];
   readonly closed: readonly number[];
   /** Issues that start over, as the daemon's comment offers: their pull request did not merge. */
@@ -61,12 +62,12 @@ export async function personClears(world: World): Promise<PersonActs | null> {
   for (const { pull, issue, failed } of waiting) {
     const merge = ["gh", "pr", "merge", String(pull), "--squash", "--delete-branch"];
     if (!failed && (await world.command(merge, world.work).exited) === 0) {
-      acts.merged.push(issue);
+      acts.merged.push(pull);
       continue;
     }
     store.closePull(pull);
     if (failed) {
-      acts.closed.push(issue);
+      acts.closed.push(pull);
     } else {
       store.addIssueLabel(issue, "shipwright");
       acts.restarted.push(issue);

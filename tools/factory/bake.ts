@@ -113,6 +113,7 @@ async function bake(world: World) {
   let sampled = Date.now();
   let cleared = 0;
   const restarted: number[] = [];
+  const mergedByPerson: number[] = [];
   const settling = () => Date.now() - cleared < PERSON_MS;
   while (Date.now() < deadline && (!full() || busy(world) || settling())) {
     const next = full() ? undefined : plan[fed];
@@ -148,6 +149,7 @@ async function bake(world: World) {
         `the daemon waited for reviews: a person merged ${merged.length}, closed ${closed.length} of failed issues, let ${acts.restarted.length} start over`,
       );
       restarted.push(...acts.restarted);
+      mergedByPerson.push(...merged);
       cleared = Date.now();
     }
     if (Date.now() - sampled >= SAMPLE_MS) {
@@ -165,7 +167,10 @@ async function bake(world: World) {
   const stopped = await until(() => daemon.exitCode !== null, Date.now() + STOP_MS);
   if (!stopped) daemon.kill("SIGKILL");
   await until(() => processesOf(world.home).length === 0, Date.now() + STOP_MS);
-  return { plan: plan.slice(0, fed), kills, restarted, pauses, samples, problems, stopped };
+  return {
+    ...{ plan: plan.slice(0, fed), kills, restarted, mergedByPerson },
+    ...{ pauses, samples, problems, stopped },
+  };
 }
 
 type BakeRun = Awaited<ReturnType<typeof bake>>;
@@ -206,7 +211,7 @@ const broken = ends.filter((e) => brokenPromises(e, MAX_RETRIES).length > 0).map
 const mergedFeatures = ends.filter((e) => e.end === "merged").map((e) => e.feature);
 const problems = [
   ...run.problems,
-  ...replayDecisions(world, MAX_RETRIES),
+  ...replayDecisions(world, MAX_RETRIES, run.mergedByPerson),
   ...brokenOnMain(world, mergedFeatures),
   ...databaseGrowth(kb, ends.length),
   ...rules.flatMap((rule) => rule(evidence)),
