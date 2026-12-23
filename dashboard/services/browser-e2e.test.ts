@@ -249,7 +249,7 @@ describe("Real Headless Chromium Playwright E2E (Dashboard + Website)", () => {
     await page.click('[role="tab"][data-dest="safety"]');
     await page.waitForSelector('[data-frontier-studio="1"] svg.pareto-svg', { timeout: 5000 });
     await page.waitForFunction(
-      () => (document.getElementById("v9-verdict-badge")?.textContent || "").includes("6/6 Active"),
+      () => (document.getElementById("v9-verdict-badge")?.textContent || "").includes("6 commands"),
       null,
       { timeout: 5000 },
     );

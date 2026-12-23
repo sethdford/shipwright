@@ -1,7 +1,7 @@
 import { describe, expect, test } from "bun:test";
 import { checkReceiptSeal } from "../../../shared/kernel/receipt-seal";
 import { memoryKeyring } from "../../../testing/memory-keyring";
-import type { PccReport } from "../../quality";
+import type { PccEvidence } from "../domain/pcc-evidence";
 import type { ProofReceipt } from "../domain/proof-receipt";
 import { evaluatePipelineV8Assurance, writeV8PipelineArtifacts } from "./pipeline-stage-v8";
 
@@ -30,17 +30,7 @@ const SAMPLE_RECEIPT: ProofReceipt = {
   dora: { selfHealCycles: 0, costUsd: 0.42 },
 };
 
-const CLEAN_PCC: PccReport = {
-  schema: 1,
-  verdict: "ALLOW_ZERO_HUMAN_MERGE",
-  allowZeroHumanMerge: true,
-  commitSha: SAMPLE_RECEIPT.commitSha,
-  passedCount: 8,
-  totalGates: 8,
-  failedGates: [],
-  gates: [{ id: "G1_FORMAL_SPEC", passed: true, detail: "ok" }],
-  bundleDigest: "d".repeat(64),
-};
+const NOTHING_RAN: PccEvidence = { missing: ["spec check", "mutation tests"], contradicted: [] };
 
 describe("PR stage: goal, plan, rules and receipt seal", () => {
   test("reads the goal and plan, and seals the proof receipt", async () => {
@@ -56,7 +46,7 @@ describe("PR stage: goal, plan, rules and receipt seal", () => {
         planMd:
           "# Plan\n- [ ] Compile Z3 spec invariants\n- [ ] Add TypeScript schema\n- [ ] Run unit tests\n",
         receipt: SAMPLE_RECEIPT,
-        pccReport: CLEAN_PCC,
+        evidence: NOTHING_RAN,
       },
       async (p, c) => {
         written.set(p, c);
@@ -86,27 +76,29 @@ describe("PR stage: goal, plan, rules and receipt seal", () => {
   });
 
   test("mines Socratic behavioral rules automatically when PCC gates fail", () => {
-    const failedPcc: PccReport = {
-      schema: 1,
-      verdict: "REJECT_PROOF_FAILED",
-      allowZeroHumanMerge: false,
-      commitSha: SAMPLE_RECEIPT.commitSha,
-      passedCount: 6,
-      totalGates: 8,
-      failedGates: ["G3_SATISFIX_100"],
-      gates: [{ id: "G3_SATISFIX_100", passed: false, detail: "Missing proof for REQ-002" }],
-      bundleDigest: "e".repeat(64),
-    };
     const res = evaluatePipelineV8Assurance({
       runId: "run-v8-fail",
       commitSha: SAMPLE_RECEIPT.commitSha,
       goal: "Fix auth",
       planMd: "",
       receipt: SAMPLE_RECEIPT,
-      pccReport: failedPcc,
+      evidence: { missing: [], contradicted: ["2 requirement(s) failed"] },
     });
     expect(res.socratic.uniqueRules).toBe(1);
     expect(res.socraticRulesMarkdown).toContain("SOC-001");
     expect(res.socraticRulesMarkdown).toContain("assertPccGatePasses");
+  });
+
+  test("a gate that nobody ran teaches no rule", () => {
+    const res = evaluatePipelineV8Assurance({
+      runId: "run-v8-not-run",
+      commitSha: SAMPLE_RECEIPT.commitSha,
+      goal: "Fix auth",
+      planMd: "",
+      receipt: SAMPLE_RECEIPT,
+      evidence: NOTHING_RAN,
+    });
+    expect(res.socratic.uniqueRules).toBe(0);
+    expect(res.socraticRulesMarkdown).toBe("");
   });
 });

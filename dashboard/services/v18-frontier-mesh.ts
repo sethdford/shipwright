@@ -19,7 +19,7 @@ export interface V18FrontierEngine {
     | "chaos-synthesizer"
     | "proof-autopilot";
   readonly command: string;
-  readonly status: "active";
+  readonly status: "available";
   readonly detail: string;
 }
 
@@ -38,9 +38,7 @@ export interface V18FrontierScorecard {
   readonly version: string;
   readonly adr: "ADR-0043";
   readonly generation: "inductive-zk-enclave-compositional-autopilot";
-  readonly zeroBashCommands: "100/100";
   readonly rustTcbBinaries: 6;
-  readonly enginesActive: number;
   readonly totalEngines: number;
   readonly telemetry: V18LiveTelemetry;
   readonly engines: readonly V18FrontierEngine[];
@@ -52,7 +50,7 @@ const V18_ENGINES: readonly V18FrontierEngine[] = [
     name: "Pillar 1: Unbounded k-Induction + Lean 4 Proof Export",
     pillar: "k-induction-lean4",
     command: "shipwright protocol --inductive --json",
-    status: "active",
+    status: "available",
     detail:
       "Proves F10 Lease and Distributed Saga invariants for ALL t ∈ ℕ via Z3 QF_LIA k-induction and zero-sorry Lean 4 theorem unbounded_no_split_brain.",
   },
@@ -61,7 +59,7 @@ const V18_ENGINES: readonly V18FrontierEngine[] = [
     name: "Pillar 2: True Arithmetic ZK Proofs (Zero-Crate Rust zk-prover-rs)",
     pillar: "zk-circuits-rs",
     command: "shipwright zk --circuit --json",
-    status: "active",
+    status: "available",
     detail:
       "Zero-crate Rust TCB binary #6 implementing 255-bit Pedersen homomorphic conservation + Fiat-Shamir Schnorr PoK + 16-bit CDS 1-out-of-2 OR SLO range proofs.",
   },
@@ -70,7 +68,7 @@ const V18_ENGINES: readonly V18FrontierEngine[] = [
     name: "Pillar 3: RFC 6962 Transparency Log & Hardware Enclave Verifier",
     pillar: "enclave-transparency",
     command: "shipwright enclave demo --json",
-    status: "active",
+    status: "available",
     detail:
       "Exact RFC 6962 §2.1 inclusion & consistency proofs (oldRoot ⊑ newRoot) and an integrity and measurement check for AMD SEV-SNP / Intel TDX / AWS Nitro / TPM 2.0 quotes (the vendor signature is not checked).",
   },
@@ -79,7 +77,7 @@ const V18_ENGINES: readonly V18FrontierEngine[] = [
     name: "Pillar 4: Assume-Guarantee Compositional Multi-Service Verifier",
     pillar: "assume-guarantee",
     command: "shipwright compose demo --json",
-    status: "active",
+    status: "available",
     detail:
       "Verifies microservice DAG end-to-end SLO latency, auth-level monotonicity, RPS amplification, and cascading retry-storm caps via Z3 QF_LIA.",
   },
@@ -88,7 +86,7 @@ const V18_ENGINES: readonly V18FrontierEngine[] = [
     name: "Pillar 5: Adversarial Chaos-to-Invariant Synthesizer (ddmin + Z3)",
     pillar: "chaos-synthesizer",
     command: "shipwright chaos demo --json",
-    status: "active",
+    status: "available",
     detail:
       "Injects stale-epoch, clock-skew, WAL corruption, and MCP exfil faults, shrinks traces with ddmin, and proves synthesized Z3 guards eliminate the fault class (sat -> unsat).",
   },
@@ -97,7 +95,7 @@ const V18_ENGINES: readonly V18FrontierEngine[] = [
     name: "Pillar 6: Live Closed-Loop Proof-Carrying Autopilot",
     pillar: "proof-autopilot",
     command: "shipwright autopilot demo --json",
-    status: "active",
+    status: "available",
     detail:
       "Unifies shadow-DB Z3 migrations, Rust runtime-guard-rs drift, Z3+F10 fenced rollback, RFC 6962 consistency, and Rust zk-prover-rs conservation into one receipt, sealed only for real runs.",
   },
@@ -152,9 +150,7 @@ export function loadV18FrontierScorecard(
     version: versionOverride ?? resolveVersion(),
     adr: "ADR-0043",
     generation: "inductive-zk-enclave-compositional-autopilot",
-    zeroBashCommands: "100/100",
     rustTcbBinaries: 6,
-    enginesActive: V18_ENGINES.length,
     totalEngines: V18_ENGINES.length,
     telemetry: loadV18Telemetry(home),
     engines: V18_ENGINES,

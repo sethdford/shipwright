@@ -12,7 +12,7 @@ describe("v18-frontier-mesh dashboard service (ADR-0043)", () => {
       expect(empty.version).toBe("18.0.0");
       expect(empty.adr).toBe("ADR-0043");
       expect(empty.rustTcbBinaries).toBe(6);
-      expect(empty.enginesActive).toBe(6);
+      expect(empty.totalEngines).toBe(6);
       expect(empty.telemetry.inductiveProofsPassed).toBe(0);
 
       const swDir = join(dir, ".shipwright");

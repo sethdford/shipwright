@@ -126,7 +126,7 @@ async function writeReceiptArtifacts(
       authoritativePaths: l.changedFiles,
       testsPassed: state.testsPassed,
       receipt,
-      pccReport: pcc.report,
+      evidence: pcc.evidence,
       receiptKeys: ctx.ports.receiptKeys,
     },
     write,

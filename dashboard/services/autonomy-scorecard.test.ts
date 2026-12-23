@@ -6,9 +6,10 @@ import { loadAutonomyV5Scorecard } from "./autonomy-scorecard.js";
 import { triggerSreIncident } from "./sre-triggers.js";
 
 describe("v5 autonomy scorecard service (Wave E6)", () => {
-  it("reports Level 5 maturity and reflects live SRE incidents", () => {
+  it("counts only the pillars that left a record", () => {
     const dir = mkdtempSync(join(tmpdir(), "sw-v5-scorecard-"));
     try {
+      expect(loadAutonomyV5Scorecard(dir).activePillars).toBe(0);
       triggerSreIncident(dir, {
         service: "api",
         title: "Latency spike",
@@ -17,8 +18,8 @@ describe("v5 autonomy scorecard service (Wave E6)", () => {
       });
       const card = loadAutonomyV5Scorecard(dir);
       expect(card.version).toBe("5.0");
-      expect(card.maturityLevel).toBe(5);
-      expect(card.scorePct).toBe(100);
+      expect(card.activePillars).toBe(1);
+      expect(card.installedPillars).toBe(5);
       expect(card.sreIncidentsTotal).toBe(1);
       expect(card.sreMitigatedCount).toBe(1);
       expect(card.pillars).toHaveLength(5);

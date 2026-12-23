@@ -10,7 +10,7 @@ describe("v16-enterprise-packs dashboard service", () => {
     try {
       const empty = loadV16EnterpriseScorecard(dir, "16.0.0");
       expect(empty.adr).toBe("ADR-0041");
-      expect(empty.enginesActive).toBe(6);
+      expect(empty.totalEngines).toBe(6);
       expect(empty.totalEngines).toBe(6);
       expect(empty.telemetry.opsRemediationsProved).toBe(0);
 

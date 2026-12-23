@@ -20,7 +20,13 @@ describe("loadV7ZeroReviewScorecard (v7.0)", () => {
     expect(card.pccKernelMaxLoc).toBe(250);
     expect(card.pccGates).toBe(8);
     expect(card.pillars).toHaveLength(6);
-    expect(card.zeroReviewReadinessPct).toBe(100);
+    // Nothing was recorded, so nothing is claimed.
+    expect(card.recordedPccVerdicts).toBe(0);
+    expect(card.autoMergeRatePct).toBeNull();
+    expect(card.satisfixAvgCoveragePct).toBeNull();
+    expect(card.shadowEquivalencePct).toBeNull();
+    expect(card.canaryStagePct).toBeNull();
+    expect(card.pillars.map((p) => p.status)).toEqual(Array(6).fill("available"));
   });
 
   it("reflects persisted pcc/shadow/canary state files when present", () => {
@@ -34,5 +40,8 @@ describe("loadV7ZeroReviewScorecard (v7.0)", () => {
     expect(card.recordedPccVerdicts).toBe(12);
     expect(card.autoMergeRatePct).toBe(92);
     expect(card.canaryStagePct).toBe(50);
+    expect(card.shadowEquivalencePct).toBeNull();
+    const active = card.pillars.filter((p) => p.status === "active").map((p) => p.id);
+    expect(active).toEqual(["P2_SATISFIX", "P5_PCC_KERNEL", "P6_PROGRESSIVE_CANARY"]);
   });
 });

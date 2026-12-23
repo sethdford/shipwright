@@ -4,6 +4,7 @@
  * and Closed-Loop Lean 4 <-> Rust CIC + Intel CET/Hermetic + WOTS-SHA256-w16 Receipts (v15).
  */
 import { escapeHtml } from "../core/helpers";
+import { engineBadge } from "./frontier-hitl";
 
 function renderCardShell(
   attr: string,
@@ -28,7 +29,7 @@ function renderEngineTile(e: Record<string, unknown>): string {
   const name = escapeHtml(String(e.name ?? e.label ?? ""));
   const detail = escapeHtml(String(e.detail ?? ""));
   const cmd = e.command ? `<code style="font-size:10px;opacity:0.8">${escapeHtml(String(e.command))}</code>` : "";
-  const isActive = String(e.status ?? "active") === "active";
+  const isActive = String(e.status ?? "available") === "active";
   const color = isActive ? "var(--ok,#4ade80)" : "var(--text-muted,#94a3b8)";
   return (
     `<div style="display:flex;flex-direction:column;gap:3px;padding:8px 10px;border-radius:8px;border:1px solid var(--border);background:var(--surface-2,rgba(255,255,255,0.03))">` +
@@ -193,9 +194,7 @@ function hydrateCard(
     .then((r) => (r.ok ? r.json() : null))
     .then((data: Record<string, unknown> | null) => {
       if (!data) return;
-      const active = String(data.enginesActive ?? 0);
-      const total = String(data.totalEngines ?? active);
-      if (badge) badge.textContent = `v${String(data.version ?? fallbackVersion)} · ${active}/${total} Active`;
+      if (badge) badge.textContent = engineBadge(data, fallbackVersion);
       if (bar) bar.textContent = fmtTelemetry((data.telemetry ?? {}) as Record<string, unknown>);
       const engines = Array.isArray(data.engines) ? (data.engines as Array<Record<string, unknown>>) : [];
       grid.innerHTML = engines.map(renderEngineTile).join("");

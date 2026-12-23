@@ -18,7 +18,7 @@ export interface V17FrontierEngine {
     | "contract-prover"
     | "federated-mesh";
   readonly command: string;
-  readonly status: "active";
+  readonly status: "available";
   readonly detail: string;
 }
 
@@ -36,8 +36,6 @@ export interface V17FrontierScorecard {
   readonly version: string;
   readonly adr: "ADR-0042";
   readonly generation: "distributed-zk-runtime-federated-mesh";
-  readonly zeroBashCommands: "100/100";
-  readonly enginesActive: number;
   readonly totalEngines: number;
   readonly telemetry: V17LiveTelemetry;
   readonly engines: readonly V17FrontierEngine[];
@@ -49,7 +47,7 @@ const V17_ENGINES: readonly V17FrontierEngine[] = [
     name: "Pillar 1: Bounded Temporal & Distributed Protocol BMC",
     pillar: "protocol-bmc",
     command: "shipwright protocol demo --json",
-    status: "active",
+    status: "available",
     detail:
       "Multi-step Z3 QF_LIA Bounded Model Checker proving Shipwright F10 lease split-brain impossibility and distributed saga invariants with step-by-step counterexample traces.",
   },
@@ -58,7 +56,7 @@ const V17_ENGINES: readonly V17FrontierEngine[] = [
     name: "Pillar 2: Zero-Knowledge Selective-Disclosure Audit Proofs",
     pillar: "zk-disclosure",
     command: "shipwright zk demo --json",
-    status: "active",
+    status: "available",
     detail:
       "Salted SHA-256 Merkle commitment tree + Fiat-Shamir challenge + 67-chain WOTS-SHA256-w16 root signature proving compliance offline with zero confidential secret leakage.",
   },
@@ -67,7 +65,7 @@ const V17_ENGINES: readonly V17FrontierEngine[] = [
     name: "Pillar 3: Live Rust runtime-guard-rs & Drift-to-Rollback Loop",
     pillar: "runtime-guard",
     command: "shipwright runtime demo --json",
-    status: "active",
+    status: "available",
     detail:
       "Zero-crate Rust TCB binary #5 verifying live binary/config SHA-256 & Linux posture, paired with Z3 QF_LIA rollback quorum proofs and F10-fenced quarantine.",
   },
@@ -76,7 +74,7 @@ const V17_ENGINES: readonly V17FrontierEngine[] = [
     name: "Pillar 4: Real Enterprise Connectors (TF JSON, K8s, CycloneDX 1.6, Alertmanager)",
     pillar: "enterprise-connectors",
     command: "shipwright iac verify --file plan.json",
-    status: "active",
+    status: "available",
     detail:
       "Native ingestion for terraform show -json, kubectl get -o json snapshots, Cargo.lock/package-lock.json/bun.lock -> CycloneDX 1.6 SBOMs, and Alertmanager/PagerDuty v3 webhooks.",
   },
@@ -85,7 +83,7 @@ const V17_ENGINES: readonly V17FrontierEngine[] = [
     name: "Pillar 5: Formal API / Protobuf Liskov Compatibility Prover",
     pillar: "contract-prover",
     command: "shipwright contract demo --json",
-    status: "active",
+    status: "available",
     detail:
       "OpenAPI, JSON Schema & Protobuf (.proto) parser + Z3 QF_LIA Liskov subtyping prover blocking precondition narrowing, postcondition widening, and wire-tag breakage.",
   },
@@ -94,7 +92,7 @@ const V17_ENGINES: readonly V17FrontierEngine[] = [
     name: "Pillar 6: Federated Multi-Repo Proof Mesh & Proof-Carrying A2A",
     pillar: "federated-mesh",
     command: "shipwright mesh demo --json",
-    status: "active",
+    status: "available",
     detail:
       "Merkle-chained Fleet Proof Registry with transitive cross-repo dependency attestation and WOTS-signed Proof-Carrying A2A v1.0 task handoffs.",
   },
@@ -148,8 +146,6 @@ export function loadV17FrontierScorecard(
     version: versionOverride ?? resolveVersion(),
     adr: "ADR-0042",
     generation: "distributed-zk-runtime-federated-mesh",
-    zeroBashCommands: "100/100",
-    enginesActive: V17_ENGINES.length,
     totalEngines: V17_ENGINES.length,
     telemetry: loadV17Telemetry(home),
     engines: V17_ENGINES,
