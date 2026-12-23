@@ -84,16 +84,6 @@ async function seedJournal(
   db.close();
 }
 
-const DAY_MS = 86_400_000;
-
-/**
- * An hour ago, but never before UTC midnight: the runs are today's spend at any hour, for budgets
- * count the day from UTC midnight. In the first hour of a day they start just after it.
- */
-function storyStart(now = Date.now()): number {
-  return Math.max(now - 3_600_000, now - (now % DAY_MS) + 1_000);
-}
-
 export interface Answer {
   readonly code: number;
   readonly out: string;
@@ -190,7 +180,9 @@ export async function createTourWorld(options: TourWorldOptions = {}) {
     SHIPWRIGHT_STATE_DIR: test.stateDir,
   };
   makeRepo(cwd, env);
-  await seedJournal(env, join(test.stateDir, "durability.db"), storyRows(runs, storyStart()));
+  // An hour ago, but still today: what the views call "today" starts at midnight UTC.
+  const from = Math.max(Date.now() - 3_600_000, new Date().setUTCHours(0, 0, 1, 0));
+  await seedJournal(env, join(test.stateDir, "durability.db"), storyRows(runs, from));
 
   const connected = [
     ...(options.github ? [connectGithub(cwd, test.home, env)] : []),

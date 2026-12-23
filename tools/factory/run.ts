@@ -1,4 +1,4 @@
-import { collect, livePipelines, watchPipelines } from "./evidence";
+import { collect, livePipelines, readJournal, stageCosts, watchPipelines } from "./evidence";
 import { hiddenFailures, tooManyMissed } from "./hidden-tests";
 import { alwaysTrue } from "./rules";
 import { labeled, SCENARIOS, type Scenario } from "./scenarios";
@@ -92,6 +92,11 @@ export async function runScenario(s: Scenario, keep: boolean): Promise<ScenarioR
       console.log(
         `  spent $${evidence.ledgerUsd.toFixed(2)}, ${right} of ${s.issues.length} right`,
       );
+      for (const line of stageCosts(readJournal(world.state))) console.log(`    ${line}`);
+      const rounds = world
+        .logs()
+        .match(/^.*(?:dversarial|The change holds|may be wrong|does not block).*$/gm);
+      console.log((rounds ?? ["no adversarial round ran"]).join("\n"));
     }
     if (problems.length > 0 || s.live) {
       console.log(output.join("\n").slice(-4000));
