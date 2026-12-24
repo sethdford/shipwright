@@ -52,18 +52,6 @@ export interface DaemonMetricsReport {
   readonly first_pass_total: number;
 }
 
-export interface DegradationPolicy {
-  readonly window: number;
-  readonly cfrThreshold: number;
-  readonly successThreshold: number;
-}
-
-export interface DegradationAlert {
-  readonly alerts: string;
-  readonly cfrPct: number;
-  readonly successPct: number;
-}
-
 export function formatDuration(secs: number): string {
   const s = Math.max(0, Math.floor(secs));
   if (s >= 3600) return `${Math.floor(s / 3600)}h ${Math.floor((s % 3600) / 60)}m ${s % 60}s`;
@@ -235,25 +223,4 @@ export function toMetricsJsonPayload(report: DaemonMetricsReport): Record<string
     },
     patrol: report.patrol,
   };
-}
-
-/** Evaluates rolling-window pipeline degradation alerts (CFR and success rate). */
-export function evaluateDegradation(
-  events: readonly DaemonEvent[],
-  policy: DegradationPolicy,
-): DegradationAlert | null {
-  const recent = events.filter((e) => e.type === "pipeline.completed").slice(-policy.window);
-  if (recent.length < policy.window) return null;
-  const failures = recent.filter((e) => e.result === "failure").length;
-  const successes = recent.filter((e) => e.result === "success").length;
-  const cfrPct = Math.floor((failures * 100) / recent.length);
-  const successPct = Math.floor((successes * 100) / recent.length);
-  const parts: string[] = [];
-  if (cfrPct > policy.cfrThreshold) {
-    parts.push(`CFR ${cfrPct}% exceeds threshold ${policy.cfrThreshold}%`);
-  }
-  if (successPct < policy.successThreshold) {
-    parts.push(`Success rate ${successPct}% below threshold ${policy.successThreshold}%`);
-  }
-  return parts.length > 0 ? { alerts: parts.join("; "), cfrPct, successPct } : null;
 }

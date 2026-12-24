@@ -1,10 +1,8 @@
 import { describe, expect, test } from "bun:test";
-import { generateHexSecret, isValidRepoSlug, parseWebhookEvent } from "./webhook";
+import { generateHexSecret, parseWebhookEvent } from "./webhook";
 
 describe("integrations webhook domain", () => {
-  test("validates repo slugs and generates hex secrets", () => {
-    expect(isValidRepoSlug("sethdford/shipwright")).toBe(true);
-    expect(isValidRepoSlug("invalid format")).toBe(false);
+  test("generates hex secrets", () => {
     const hex = generateHexSecret(new Uint8Array([0, 15, 255]));
     expect(hex).toBe("000fff");
   });

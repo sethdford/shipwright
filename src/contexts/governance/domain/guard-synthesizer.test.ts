@@ -1,6 +1,5 @@
 import { describe, expect, test } from "bun:test";
 import {
-  evaluateLockedContractRuntime,
   type LockedGuardContract,
   parseGuardProofResult,
   synthesizeVerifiedGuard,
@@ -28,52 +27,5 @@ describe("Machine-Checked Synthesized Runtime Guards (arXiv:2612.19882)", () => 
     expect(parseGuardProofResult(BILLING_CONTRACT.id, "sat\n").verdict).toBe(
       "COUNTEREXAMPLE_FOUND",
     );
-  });
-
-  test("enforces locked contract fail-closed across spend, role, PII, and fence boundaries", () => {
-    expect(
-      evaluateLockedContractRuntime(BILLING_CONTRACT, {
-        spendCents: 10_000,
-        roleId: 1,
-        fields: ["invoice_id"],
-        hasValidFence: true,
-      }).allowed,
-    ).toBe(true);
-
-    expect(
-      evaluateLockedContractRuntime(BILLING_CONTRACT, {
-        spendCents: 99_999,
-        roleId: 1,
-        fields: ["invoice_id"],
-        hasValidFence: true,
-      }).reason,
-    ).toBe("spend_ceiling_exceeded");
-
-    expect(
-      evaluateLockedContractRuntime(BILLING_CONTRACT, {
-        spendCents: 100,
-        roleId: 9,
-        fields: ["invoice_id"],
-        hasValidFence: true,
-      }).reason,
-    ).toBe("unauthorized_role");
-
-    expect(
-      evaluateLockedContractRuntime(BILLING_CONTRACT, {
-        spendCents: 100,
-        roleId: 2,
-        fields: ["ssn"],
-        hasValidFence: true,
-      }).reason,
-    ).toBe("forbidden_pii_field");
-
-    expect(
-      evaluateLockedContractRuntime(BILLING_CONTRACT, {
-        spendCents: 100,
-        roleId: 2,
-        fields: ["email"],
-        hasValidFence: false,
-      }).reason,
-    ).toBe("missing_signed_fence");
   });
 });

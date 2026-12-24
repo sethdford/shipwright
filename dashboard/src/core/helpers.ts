@@ -31,14 +31,6 @@ export function fmtNum(n: number | null | undefined): string {
   return Number(n).toLocaleString();
 }
 
-export function truncate(
-  str: string | null | undefined,
-  maxLen: number,
-): string {
-  if (!str) return "";
-  return str.length > maxLen ? `${str.substring(0, maxLen)}\u2026` : str;
-}
-
 export function padZero(n: number): string {
   return n < 10 ? `0${n}` : `${n}`;
 }

@@ -134,12 +134,6 @@ export function evaluateTerminalProgram(termProgram: string, parentTerm?: string
   );
 }
 
-export function parseGitHubOwnerRepo(remoteUrl: string): { owner: string; repo: string } | null {
-  const m = /[:/]([^/:]+)\/([^/]+?)(?:\.git)?$/.exec(remoteUrl.trim());
-  if (!m?.[1] || !m[2]) return null;
-  return { owner: m[1], repo: m[2] };
-}
-
 export function isValidJson(raw: string): boolean {
   try {
     JSON.parse(raw);

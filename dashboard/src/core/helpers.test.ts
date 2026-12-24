@@ -10,7 +10,6 @@ import {
   getTypeShort,
   padZero,
   timeAgo,
-  truncate,
 } from "./helpers";
 
 describe("helpers", () => {
@@ -97,23 +96,6 @@ describe("helpers", () => {
       expect(fmtNum(0)).toBe("0");
       expect(fmtNum(1000)).toBe("1,000");
       expect(fmtNum(1234567)).toBe("1,234,567");
-    });
-  });
-
-  describe("truncate", () => {
-    it("returns empty string for null/undefined", () => {
-      expect(truncate(null, 10)).toBe("");
-      expect(truncate(undefined, 10)).toBe("");
-    });
-
-    it("returns string as-is when within maxLen", () => {
-      expect(truncate("hello", 10)).toBe("hello");
-      expect(truncate("hello", 5)).toBe("hello");
-    });
-
-    it("truncates with ellipsis when exceeding maxLen", () => {
-      expect(truncate("hello world", 5)).toBe("hello…");
-      expect(truncate("abcdefghij", 8)).toBe("abcdefgh…");
     });
   });
 

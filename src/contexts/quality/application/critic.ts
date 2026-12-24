@@ -26,16 +26,6 @@ export const CRITIC_INSTRUCTIONS = [
   "Then give mergeProbability between 0 and 1. Be calibrated: most automated PRs are not merged as-is, and one serious concern should put you below 0.5.",
 ].join("\n");
 
-export const CRITIC_CHECKS = [
-  "scope",
-  "real-change",
-  "artifacts",
-  "tests",
-  "correctness",
-  "risk",
-  "description",
-] as const;
-
 export const CriticReview = z.object({
   checks: z
     .array(

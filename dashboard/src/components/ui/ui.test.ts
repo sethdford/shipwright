@@ -1,9 +1,9 @@
 import { describe, expect, it, vi } from "vitest";
-import { button, isDisabled, setDisabled } from "./button";
+import { setDisabled } from "./button";
 import { anyDialogOpen, confirmDialog, openDialog } from "./dialog";
 import { h, hydrateInitialHidden } from "./dom";
-import { pill, setPill } from "./pill";
-import { emptyState, errorState, skeleton } from "./states";
+import { setPill } from "./pill";
+import { clock } from "./states";
 import { setupTablist } from "./tabs";
 import { toast } from "./toast";
 
@@ -40,7 +40,8 @@ describe("hydrateInitialHidden", () => {
 
 describe("pill", () => {
   it("always carries tone, a hidden glyph and a text label", () => {
-    const el = pill("danger", "✕", "Failed");
+    const el = h("span", { class: "pill" });
+    setPill(el, "danger", "✕", "Failed");
     expect(el.dataset.tone).toBe("danger");
     expect(el.querySelector(".glyph")?.getAttribute("aria-hidden")).toBe("true");
     expect(el.textContent).toContain("Failed");
@@ -51,16 +52,15 @@ describe("pill", () => {
 });
 
 describe("button", () => {
-  it("maps variants to classes and keeps a disabled control focusable with its reason", () => {
-    const b = button({ label: "Stop", variant: "danger", size: "sm" });
-    expect(b.className).toBe("btn danger sm");
-    expect(b.type).toBe("button");
+  it("keeps a disabled control focusable with its reason", () => {
+    const b = h("button", { type: "button", text: "Stop" });
     setDisabled(b, "Offline");
-    expect(isDisabled(b)).toBe(true);
+    expect(b.getAttribute("aria-disabled")).toBe("true");
     expect(b.disabled).toBe(false);
     expect(b.title).toBe("Offline");
     setDisabled(b);
-    expect(isDisabled(b)).toBe(false);
+    expect(b.hasAttribute("aria-disabled")).toBe(false);
+    expect(b.hasAttribute("title")).toBe(false);
   });
 });
 
@@ -111,23 +111,9 @@ describe("openDialog", () => {
   });
 });
 
-describe("states", () => {
-  it("error state names the route, the status and the last good data, with Retry", () => {
-    const retry = vi.fn();
-    const el = errorState({ route: "/api/metrics", status: 502, lastGood: new Date(2026, 9, 25, 14, 2), onRetry: retry });
-    expect(el.getAttribute("role")).toBe("alert");
-    expect(el.textContent).toContain("/api/metrics");
-    expect(el.textContent).toContain("HTTP 502");
-    expect(el.textContent).toContain("Showing data from 14:02.");
-    el.querySelector("button")?.click();
-    expect(retry).toHaveBeenCalled();
-  });
-
-  it("empty state and skeleton render", () => {
-    expect(emptyState("No runs yet.", "Label an issue shipwright.").textContent).toContain("Label an issue");
-    const sk = skeleton(4);
-    expect(sk.children).toHaveLength(4);
-    expect(sk.getAttribute("aria-hidden")).toBe("true");
+describe("clock", () => {
+  it("shows hours and minutes with two digits", () => {
+    expect(clock(new Date(2026, 0, 1, 9, 5))).toBe("09:05");
   });
 });
 

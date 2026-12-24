@@ -62,15 +62,6 @@ function openDurability(): Database | null {
   }
 }
 
-export function resetDurabilityReaderForTests(): void {
-  try {
-    durDb?.close();
-  } catch {
-    /* ignore */
-  }
-  durDb = null;
-}
-
 function rowToEvent(r: { type: string; at: string; data: string }): DaemonEvent {
   let payload: Record<string, unknown> = {};
   try {

@@ -27,7 +27,7 @@ services, and unmonitored egress. Reviewers and judges also default to the build
    - Zero workspace mount for `decide()` calls, and explicit `:ro` workspace mounts for
      reviewers, verifiers, and judges.
 3. **Model decorrelation (`#8819`).** Provide pure model-decorrelation and position-swapping
-   helpers (`src/contexts/quality/domain/judge-decorrelation.ts`) so judges and reviewers default
+   helpers (`judge-decorrelation.ts`, removed on 2026-12-24 because nothing called it) so judges and reviewers default
    to a different model family than the builder.
 
 ## Consequences

@@ -3,7 +3,6 @@ import {
   computeDaemonMetrics,
   type DaemonEvent,
   doraGrade,
-  evaluateDegradation,
   formatDuration,
   toMetricsJsonPayload,
 } from "./daemon-metrics";
@@ -106,20 +105,5 @@ describe("daemon-metrics", () => {
   test("computeDaemonMetrics returns null when no events fall in period", () => {
     const report = computeDaemonMetrics([{ type: "daemon.poll", tsEpoch: 1000 }], 7, 1_760_000_000);
     expect(report).toBeNull();
-  });
-
-  test("evaluateDegradation alerts when CFR exceeds threshold", () => {
-    const events: DaemonEvent[] = Array.from({ length: 5 }, (_, i) => ({
-      type: "pipeline.completed",
-      result: i < 2 ? "failure" : "success",
-      tsEpoch: 1000 + i,
-    }));
-    const alert = evaluateDegradation(events, {
-      window: 5,
-      cfrThreshold: 30,
-      successThreshold: 50,
-    });
-    expect(alert).not.toBeNull();
-    expect(alert?.cfrPct).toBe(40);
   });
 });

@@ -39,16 +39,6 @@ export function bumpVersion(raw: string, part: "major" | "minor" | "patch"): str
   return formatVersion({ major: v.major, minor: v.minor, patch: v.patch + 1 }, prefix);
 }
 
-export function compareVersions(aRaw: string, bRaw: string): -1 | 0 | 1 | null {
-  const a = parseVersion(aRaw);
-  const b = parseVersion(bRaw);
-  if (!a || !b) return null;
-  if (a.major !== b.major) return a.major > b.major ? 1 : -1;
-  if (a.minor !== b.minor) return a.minor > b.minor ? 1 : -1;
-  if (a.patch !== b.patch) return a.patch > b.patch ? 1 : -1;
-  return 0;
-}
-
 export function getCommitType(subject: string): string {
   const m = /^([a-zA-Z]+)(?:\([^)]*\))?!?\s*:/.exec(subject.trim());
   return m?.[1]?.toLowerCase() ?? "other";

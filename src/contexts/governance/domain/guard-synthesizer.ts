@@ -18,13 +18,6 @@ export interface LockedGuardContract {
   readonly requireSignedFence: boolean;
 }
 
-export interface GuardRuntimeRequest {
-  readonly spendCents: number;
-  readonly roleId: number;
-  readonly fields: readonly string[];
-  readonly hasValidFence: boolean;
-}
-
 export interface SynthesizedGuardBundle {
   readonly schema: 1;
   readonly contractId: string;
@@ -105,28 +98,6 @@ export function synthesizeVerifiedGuard(contract: LockedGuardContract): Synthesi
     tsGuardSource: buildTsGuardSource(contract, fnName),
     smt2SoundnessProof: buildSmtSoundnessProof(contract),
   };
-}
-
-/** Executes the locked contract semantics directly in memory for runtime verification. */
-export function evaluateLockedContractRuntime(
-  contract: LockedGuardContract,
-  req: GuardRuntimeRequest,
-): { readonly allowed: boolean; readonly reason: string } {
-  const maxSpend = Math.max(0, Math.trunc(contract.maxSpendCents));
-  if (!Number.isFinite(req.spendCents) || req.spendCents < 0 || req.spendCents > maxSpend) {
-    return { allowed: false, reason: "spend_ceiling_exceeded" };
-  }
-  if (!contract.allowedRoleIds.includes(req.roleId)) {
-    return { allowed: false, reason: "unauthorized_role" };
-  }
-  const pii = new Set(contract.forbiddenPiiFields);
-  if (req.fields.some((f) => pii.has(f))) {
-    return { allowed: false, reason: "forbidden_pii_field" };
-  }
-  if (contract.requireSignedFence && !req.hasValidFence) {
-    return { allowed: false, reason: "missing_signed_fence" };
-  }
-  return { allowed: true, reason: "contract_satisfied" };
 }
 
 function verdictFor(firstLine: "unsat" | "sat" | "unknown" | undefined) {
