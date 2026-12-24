@@ -12,6 +12,8 @@ export interface RetroRunEvent {
   readonly run_id?: string;
   readonly issue?: number | string;
   readonly pr_url?: string;
+  /** The GitHub Actions run that ran it, added by the pipeline workflow. */
+  readonly gh_run_id?: string;
   readonly outcome?: string;
   readonly failed_stage?: string;
   readonly reason?: string;
@@ -21,6 +23,7 @@ export interface RetroRunRef {
   readonly runId: string;
   readonly issue?: number | string;
   readonly prUrl?: string;
+  readonly ghRunId?: string;
 }
 
 export interface RetroCause {
@@ -69,7 +72,12 @@ export function findRetroCauses(
     const stage = e.failed_stage || "unknown";
     const reason = telling(e.reason || "no reason recorded", stage);
     const key = retroKey(stage, reason);
-    const run: RetroRunRef = { runId: e.run_id ?? "?", issue: e.issue, prUrl: e.pr_url };
+    const run: RetroRunRef = {
+      runId: e.run_id ?? "?",
+      issue: e.issue,
+      prUrl: e.pr_url,
+      ghRunId: e.gh_run_id,
+    };
     const seen = byKey.get(key);
     byKey.set(
       key,
@@ -96,7 +104,9 @@ export function renderRetroIssue(cause: RetroCause): { title: string; body: stri
   const runs = cause.runs.map((r) => {
     const issue = r.issue === undefined ? "" : ` on #${r.issue}`;
     const pr = r.prUrl ? ` (${r.prUrl})` : "";
-    return `- run \`${r.runId}\`${issue}${pr}`;
+    // Only digits: the id goes into a link, and the event log is not trusted text.
+    const log = /^\d+$/.test(r.ghRunId ?? "") ? `, log: Actions run ${r.ghRunId}` : "";
+    return `- run \`${r.runId}\`${issue}${pr}${log}`;
   });
   const body = [
     retroMarker(cause.id),

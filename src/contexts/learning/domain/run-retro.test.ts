@@ -105,3 +105,34 @@ describe("the line a cause is named by", () => {
     );
   });
 });
+
+describe("the issue points at each run's log", () => {
+  test("an Actions run id is listed; anything but digits is left out", () => {
+    const [cause] = findRetroCauses(
+      [
+        {
+          type: "pipeline.completed",
+          ts_epoch: 2_000,
+          run_id: "r1",
+          outcome: "failed",
+          failed_stage: "pr",
+          reason: "x",
+          gh_run_id: "51456820861",
+        },
+        {
+          type: "pipeline.completed",
+          ts_epoch: 2_000,
+          run_id: "r2",
+          outcome: "failed",
+          failed_stage: "pr",
+          reason: "x",
+          gh_run_id: "1](evil)",
+        },
+      ],
+      0,
+    );
+    const { body } = renderRetroIssue(cause ?? (undefined as never));
+    expect(body).toContain("- run `r1`, log: Actions run 51456820861");
+    expect(body).not.toContain("evil");
+  });
+});
