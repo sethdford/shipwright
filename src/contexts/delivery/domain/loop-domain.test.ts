@@ -5,9 +5,9 @@ import {
   detectStuckness,
   evaluateMaxIterations,
   extractClaudeOutput,
-  hasCompletionSignal,
   type LoopRunState,
 } from "./loop-convergence";
+import { hasCompletionSignal } from "./loop-markers";
 import {
   buildLoopPrompt,
   detectSecretLeak,
@@ -114,6 +114,27 @@ describe("extractClaudeOutput & convergence", () => {
 
     expect(extractClaudeOutput("plain response").text).toBe("plain response");
     expect(extractClaudeOutput("").text).toBe("(no output)");
+  });
+
+  test("a LOOP_COMPLETE counts when it is said, not when it is only named", () => {
+    const said = [
+      "LOOP_COMPLETE",
+      "Tests pass.\n\n**LOOP_COMPLETE**",
+      "All green — `LOOP_COMPLETE`.",
+      "No test fails. LOOP_COMPLETE",
+      "LOOP_COMPLETE: all four tests pass",
+      "I did not touch the docs.\nLOOP_COMPLETE\nSee the commit.",
+    ];
+    for (const text of said) expect([text, hasCompletionSignal(text)]).toEqual([text, true]);
+    // The last two are from the replay of #9222.
+    const named = [
+      "`LOOP_COMPLETE` is not justified yet",
+      "I can't say LOOP_COMPLETE",
+      "Once CI is green I will output LOOP_COMPLETE and stop",
+      "two of the three locked tests still fail, so I'm not emitting `LOOP_COMPLETE`.",
+      "AC-1 and AC-2 still fail, so this is not `LOOP_COMPLETE`.",
+    ];
+    for (const text of named) expect([text, hasCompletionSignal(text)]).toEqual([text, false]);
   });
 
   test("evaluates max iterations with auto-extension and hard cap", () => {

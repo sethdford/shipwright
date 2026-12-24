@@ -108,6 +108,7 @@ export function buildLoopPorts(
     budget: new LedgerBudgetChecker(env, durability),
     costs: new DurabilityCostRecorder(durability, env, () => new Date(), "loop"),
     ...buildOptionalLoopPorts(env, durability, runner),
+    lockedTests: new ScriptAcceptance(runner, env, join(shipwrightRoot, "scripts", "lib")),
     now: () => Date.now(),
     sleep,
     cwd,

@@ -1,7 +1,7 @@
 import type { AdapterError } from "../../../shared/kernel/ports";
 import { err, ok, type Result } from "../../../shared/kernel/result";
 import type { AcceptanceGateResult } from "../acceptance-ports";
-import type { PipelineState } from "../domain/pipeline-types";
+import type { AcceptanceMode, PipelineState } from "../domain/pipeline-types";
 import type { StageFailure, StageUsage } from "../domain/stage-usage";
 import { decisionBrief } from "../domain/test-objection";
 import { recordUsage } from "./metered-agent";
@@ -11,6 +11,8 @@ import type { StageContext } from "./pipeline-stage-intake";
 export interface PreparedAcceptance {
   readonly brief: string;
   readonly tests: readonly string[];
+  /** The lock, when failing locked tests block the change (`enforce`). */
+  readonly lockFile?: string;
   /** Why the first locked tests were replaced (ADR-0058); empty when they were not. */
   readonly replaced: string;
   readonly usage: StageUsage;
@@ -32,6 +34,10 @@ function notLocked(ctx: StageContext, why: string, usage: StageUsage) {
   ctx.emit(`  ⚠ ${why} (warn mode: building without them)`);
   return ok({ ...NOTHING_LOCKED, usage });
 }
+
+/** In `warn` mode failing locked tests block nothing, so the build loop does not get the lock. */
+const blocking = (mode: AcceptanceMode, lockFile?: string) =>
+  lockFile && mode === "enforce" ? { lockFile } : {};
 
 /**
  * Before any implementation: turns the issue into acceptance tests that fail for the right reason,
@@ -64,13 +70,14 @@ export async function prepareAcceptance(
     ...(objection ? { objection } : {}),
   });
   if (!res.ok) return notLocked(ctx, `acceptance tests could not run: ${res.error.message}`, {});
-  const { status, detail, brief, tests, replaced = "", verdict = "", log, ...usage } = res.value;
+  const { status, detail, brief, tests, lockFile, log, ...more } = res.value;
+  const { replaced = "", verdict = "", ...usage } = more;
   emitLog(ctx, log);
   // The test writer is a separate program, so its cost does not pass through `meteredAgent`.
   await recordUsage(ctx.ports.costs, ctx.opts.model, state.issueNumber, usage);
   if (status === "locked") {
-    const decision = decisionBrief(verdict, replaced !== "");
-    return ok({ brief: [brief, decision].filter(Boolean).join("\n\n"), tests, replaced, usage });
+    const said = [brief, decisionBrief(verdict, replaced !== "")].filter(Boolean).join("\n\n");
+    return ok({ brief: said, tests, ...blocking(mode, lockFile), replaced, usage });
   }
   if (status === "not_testable") return ok({ ...NOTHING_LOCKED, usage });
   const why = `no acceptance test could be proven red for the right reason\n${detail}`.trim();

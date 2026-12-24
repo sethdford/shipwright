@@ -1,5 +1,6 @@
 /** The build loop's side of learning from failures (ADR-0048). Most repairs happen here. */
-import { type LoopRunState, withoutLoopMarkers } from "../domain/loop-convergence";
+import type { LoopRunState } from "../domain/loop-convergence";
+import { withoutLoopMarkers } from "../domain/loop-markers";
 import type { FileHashes } from "../lesson-ports";
 import type { LoopFrontierState } from "./loop-frontier";
 import type { IterationResult } from "./loop-iteration";

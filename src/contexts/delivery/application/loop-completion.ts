@@ -1,9 +1,6 @@
 import { idempotencyKey } from "../../../shared/kernel/durability";
-import {
-  alreadyDoneEvidence,
-  type LoopRunState,
-  type LoopStatus,
-} from "../domain/loop-convergence";
+import type { LoopRunState, LoopStatus } from "../domain/loop-convergence";
+import { alreadyDoneEvidence } from "../domain/loop-markers";
 import { LOOP_ACCOUNT_REFUSED } from "../domain/stage-usage";
 import { objectionIn, objectionLine } from "../domain/test-objection";
 import type { LoopFrontierState } from "./loop-frontier";

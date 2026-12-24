@@ -1,4 +1,4 @@
-import { trimEndChars } from "../../../shared/kernel/text";
+import { hasCompletionSignal } from "./loop-markers";
 
 export type LoopStatus =
   | "running"
@@ -123,19 +123,6 @@ export function extractClaudeOutput(raw: string): ExtractedClaudeOutput {
     }
   }
   return { text: trimmed, inputTokens: 0, outputTokens: 0, costUsd: 0 };
-}
-
-export const hasCompletionSignal = (text: string): boolean => text.includes("LOOP_COMPLETE");
-
-/** Text for a later prompt: it must not carry a marker that ends a loop. */
-export const withoutLoopMarkers = (text: string): string =>
-  text.replace(/\b(?:LOOP_COMPLETE|ALREADY_DONE:?|LOCKED_TEST_WRONG:?)/g, "").trim();
-
-/** The evidence after an `ALREADY_DONE:` line start (goal met before any change), or null. */
-export function alreadyDoneEvidence(text: string): string | null {
-  const m = /^[ \t>*`]{0,4}ALREADY_DONE:[ \t]{0,4}([^\n]{1,300})/m.exec(text);
-  const evidence = trimEndChars(m?.[1] ?? "", "`").trim();
-  return evidence ? evidence : null;
 }
 
 export function computeVelocityAvg(history: readonly number[]): number {

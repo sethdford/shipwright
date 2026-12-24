@@ -162,9 +162,10 @@ function world(over: Partial<World> = {}) {
       detectTestCmd: async () => "bun test",
     },
     acceptance: {
-      passesLocked: async (root: string, lock: string) => {
+      runLocked: async (root: string, lock: string) => {
         lockedRuns.push(`${root} ${lock}`);
-        return ok(w.lockedPass?.(store.get("/clone/src/a.ts") ?? "") ?? false);
+        const passed = w.lockedPass?.(store.get("/clone/src/a.ts") ?? "") ?? false;
+        return ok({ passed, output: "" });
       },
     },
     handoff: {

@@ -6,6 +6,7 @@ import type {
   AcceptancePrepared,
   AcceptancePrepareRequest,
   AcceptanceRequest,
+  LockedTestsResult,
   PipelineAcceptancePort,
 } from "../../contexts/delivery";
 import type { AdapterError, ProcessRunner } from "../../shared/kernel/ports";
@@ -57,6 +58,7 @@ export class ScriptAcceptance implements PipelineAcceptancePort {
       detail: String(o.detail ?? ""),
       brief: String(o.brief ?? ""),
       tests: Array.isArray(o.tests) ? o.tests.map(String) : [],
+      ...(o.lockFile ? { lockFile: String(o.lockFile) } : {}),
       replaced: String(o.replaced ?? ""),
       verdict: String(o.verdict ?? ""),
       log,
@@ -79,11 +81,11 @@ export class ScriptAcceptance implements PipelineAcceptancePort {
     });
   }
 
-  async passesLocked(
+  async runLocked(
     root: string,
     lockPath: string,
     timeoutMs: number,
-  ): Promise<Result<boolean, AdapterError>> {
+  ): Promise<Result<LockedTestsResult, AdapterError>> {
     const bun = this.env.SW_BUN || "bun";
     const cli = this.env.SW_TS_CLI || join(this.libDir, "..", "..", "src", "cli.ts");
     const perFile = String(Math.max(30, Math.ceil(timeoutMs / 1000)));
@@ -106,8 +108,9 @@ export class ScriptAcceptance implements PipelineAcceptancePort {
       timeoutMs: timeoutMs * 4,
     });
     if (r.timedOut) return err({ kind: "transient", message: "the locked tests timed out" });
-    if (r.exitCode === 0) return ok(true);
-    if (r.exitCode === 1) return ok(false);
+    if (r.exitCode === 0 || r.exitCode === 1) {
+      return ok({ passed: r.exitCode === 0, output: r.stdout.trim() });
+    }
     const why = (r.stderr.trim() || r.stdout.trim()).slice(-500);
     return err({ kind: "failed", message: `acceptance verify-green exited ${r.exitCode}: ${why}` });
   }

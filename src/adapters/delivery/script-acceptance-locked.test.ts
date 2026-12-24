@@ -16,12 +16,12 @@ function runner(result: Partial<ProcessResult> | Error) {
 
 const port = (r: ProcessRunner) => new ScriptAcceptance(r, { PATH: "/bin" }, "/sw/scripts/lib");
 
-describe("ScriptAcceptance.passesLocked: the locked tests in another checkout", () => {
+describe("ScriptAcceptance.runLocked: the locked tests in another checkout", () => {
   test("runs verify-green on the lock in that checkout, as an argv", async () => {
-    const { r, seen } = runner({ exitCode: 0 });
-    expect(await port(r).passesLocked("/clone", "/repo/lock.json", 60_000)).toEqual({
+    const { r, seen } = runner({ exitCode: 0, stdout: "✓ pass\n" });
+    expect(await port(r).runLocked("/clone", "/repo/lock.json", 60_000)).toEqual({
       ok: true,
-      value: true,
+      value: { passed: true, output: "✓ pass" },
     });
     expect(seen[0]?.argv).toEqual([
       "bun",
@@ -39,16 +39,14 @@ describe("ScriptAcceptance.passesLocked: the locked tests in another checkout", 
   });
 
   test("exit 1 means a locked test failed; a timeout or anything else is no answer", async () => {
-    expect(await port(runner({ exitCode: 1 }).r).passesLocked("/c", "/l", 1000)).toEqual({
+    expect(
+      await port(runner({ exitCode: 1, stdout: "AC-1 failed" }).r).runLocked("/c", "/l", 1000),
+    ).toEqual({
       ok: true,
-      value: false,
+      value: { passed: false, output: "AC-1 failed" },
     });
-    expect((await port(runner({ timedOut: true }).r).passesLocked("/c", "/l", 1000)).ok).toBe(
-      false,
-    );
-    expect((await port(runner({ exitCode: 2 }).r).passesLocked("/c", "/l", 1000)).ok).toBe(false);
-    expect((await port(runner(new Error("no bun")).r).passesLocked("/c", "/l", 1000)).ok).toBe(
-      false,
-    );
+    expect((await port(runner({ timedOut: true }).r).runLocked("/c", "/l", 1000)).ok).toBe(false);
+    expect((await port(runner({ exitCode: 2 }).r).runLocked("/c", "/l", 1000)).ok).toBe(false);
+    expect((await port(runner(new Error("no bun")).r).runLocked("/c", "/l", 1000)).ok).toBe(false);
   });
 });

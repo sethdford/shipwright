@@ -514,6 +514,26 @@ describe("what counts as complete", () => {
   });
 });
 
+test("hears an objection to a locked test that the project's own test command leaves out (#9222)", async () => {
+  const { ports } = makePorts({
+    responses: [
+      "AC-1 still fails, so this is not `LOOP_COMPLETE`.\nLOCKED_TEST_WRONG: AC-1 expects a design call",
+    ],
+  });
+  const runLocked = async () => ok({ passed: false, output: "a.test.ts: AC-1 failed" });
+  const parsed = parseLoopArgs(["Do it", "--test-cmd", "npm test"], {
+    SW_TG_LOCKED_TESTS: "a.test.ts",
+    SW_LOOP_LOCK_FILE: "/state/lock.json",
+  });
+  if (!parsed.ok || parsed.value.kind !== "run") throw new Error("expected run args");
+  const out: string[] = [];
+  const res = await runLoop(parsed.value.options, { ...ports, lockedTests: { runLocked } }, (l) =>
+    out.push(l),
+  );
+  expect(res.ok && [res.value.status, res.value.iterations]).toEqual(["failed", 1]);
+  expect(out).toContain("✗ LOCKED_TEST_WRONG: AC-1 expects a design call");
+});
+
 describe("runLoop learns from failed checks (ADR-0048)", () => {
   type Hashes = Readonly<Record<string, string>>;
 
