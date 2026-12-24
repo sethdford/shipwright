@@ -162,6 +162,8 @@ assert_contains "the writer is told what is wrong" "$(cat "$FAKE/last-prompt.txt
 assert_contains "the reader gets the requirements" "$(cat "$FAKE/look-prompt.txt")" "It should work"
 assert_contains "the reader gets the tests" "$(cat "$FAKE/look-prompt.txt")" 'test("AC-1: works")'
 assert_contains "the reader's cost counts" "$TOTAL_COST_USD" "0.5"
+assert_contains "the writer knows the protected paths (#9280)" "$(cat "$FAKE/last-prompt.txt")" "   - tools/arch/*"
+assert_contains "the writer knows how long a criterion may be (#9280)" "$(cat "$FAKE/last-prompt.txt")" "at most 500 characters"
 
 reset_fakes
 printf 'WRONG\nWRONG\nWRONG\n' > "$FAKE/looks"

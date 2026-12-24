@@ -143,10 +143,10 @@ ${requirements}
 Steps:
 1. Read the code you need (public interfaces, existing tests, test helpers, conventions).
 2. Write numbered acceptance criteria AC-1, AC-2, ... Each is one observable behavior the
-   issue asks for, stated from the caller's or user's side. Include the error and edge cases
-   the issue implies. Do not invent requirements the issue does not ask for.
+   issue asks for, stated from the caller's or user's side, in at most 500 characters. Include
+   the error and edge cases the issue implies. Do not invent requirements the issue does not ask for.
 3. Write NEW test files (never edit existing files) in the project's test framework and
-   layout. The project's test command is: ${test_cmd}
+   layout. The project's test command is: ${test_cmd}$(acceptance_protected_note)
    Every test title starts with the criterion it checks, e.g. "AC-2: rejects an expired token" (as a function name: TestAC2RejectsExpired, test_ac_2_expired).
 4. Each test must fail now for the right reason: an assertion on the missing behavior, or an
    import/call of the not-yet-written function or module the requirements name. It must NOT fail

@@ -103,3 +103,12 @@ _acceptance_format() {
         warn "${SW_ACCEPTANCE_FORMAT_CMD} failed; the acceptance tests are locked as written"
     fi
 }
+
+# acceptance_protected_note — the paths only a person may change, for the writer's prompt. A test
+# file there is refused before it runs, so the writer hears it before it spends an attempt (#9280).
+acceptance_protected_note() {
+    [[ -n "${HANDOFF_PROTECTED:-}" ]] || return 0
+    printf '\n   Never put a test file under these paths, which only a person may change (glob, * crosses /),'
+    printf '\n   even when the code under test lives there; test it from another test directory instead:\n'
+    printf '%s\n' "$HANDOFF_PROTECTED" | sed '/^$/d; s/^/   - /'
+}
