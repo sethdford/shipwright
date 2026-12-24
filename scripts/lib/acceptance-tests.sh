@@ -130,7 +130,9 @@ _acceptance_first_rejection() {
 
 # acceptance_prompt REQUIREMENTS TEST_CMD FEEDBACK — the test writer's prompt.
 acceptance_prompt() {
-    local requirements="$1" test_cmd="$2" feedback="$3"
+    local requirements="$1" test_cmd="$2" feedback="$3" protected
+    # Only a person changes these, so a test file there is refused before it runs (#9280).
+    protected=$(printf '%s\n' "${HANDOFF_PROTECTED:-}" | sed '/^$/d; s/^/   - /')
     cat <<PROMPT
 You are the test writer. Nobody has implemented this change yet. Turn the requirements below
 into executable acceptance tests that FAIL NOW and will PASS once the change is implemented
@@ -143,10 +145,13 @@ ${requirements}
 Steps:
 1. Read the code you need (public interfaces, existing tests, test helpers, conventions).
 2. Write numbered acceptance criteria AC-1, AC-2, ... Each is one observable behavior the
-   issue asks for, stated from the caller's or user's side. Include the error and edge cases
-   the issue implies. Do not invent requirements the issue does not ask for.
+   issue asks for, stated from the caller's or user's side, in at most 500 characters. Include
+   the error and edge cases the issue implies. Do not invent requirements the issue does not ask for.
 3. Write NEW test files (never edit existing files) in the project's test framework and
    layout. The project's test command is: ${test_cmd}
+   Never put a test file under these paths, which only a person may change (glob, * crosses /),
+   even when the code under test lives there; test it from another test directory instead:
+${protected}
    Every test title starts with the criterion it checks, e.g. "AC-2: rejects an expired token" (as a function name: TestAC2RejectsExpired, test_ac_2_expired).
 4. Each test must fail now for the right reason: an assertion on the missing behavior, or an
    import/call of the not-yet-written function or module the requirements name. It must NOT fail
