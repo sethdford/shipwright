@@ -2,6 +2,12 @@
 import { lookUp } from "../../../shared/kernel/flags";
 import { err, ok, type Result } from "../../../shared/kernel/result";
 
+export interface DecomposeRunOutcome {
+  readonly exitCode: number;
+  readonly stdout: string;
+  readonly stderr: string;
+}
+
 export interface DecomposeSubtask {
   readonly title: string;
   readonly description: string;
@@ -47,6 +53,8 @@ export type DecomposeCommandRequest =
   | { readonly kind: "analyze"; readonly issue: string }
   | { readonly kind: "decompose"; readonly issue: string }
   | { readonly kind: "auto"; readonly issue: string }
+  | { readonly kind: "issue-split"; readonly verb: "split" | "afford"; readonly issue: string }
+  | { readonly kind: "advance" }
   | { readonly kind: "schedule"; readonly file: string; readonly issue?: string }
   | { readonly kind: "critical-path"; readonly file: string }
   | { readonly kind: "visualize"; readonly file: string; readonly format: "text" | "mermaid" };
@@ -183,6 +191,8 @@ const DECOMPOSE: Readonly<Record<string, readonly [string, ParseDecompose]>> = {
   analyze: ["<issue-number>", (issue) => ({ kind: "analyze", issue })],
   decompose: ["<issue-number>", (issue) => ({ kind: "decompose", issue })],
   auto: ["<issue-number>", (issue) => ({ kind: "auto", issue })],
+  split: ["<issue-number>", (issue) => ({ kind: "issue-split", verb: "split", issue })],
+  afford: ["<issue-number>", (issue) => ({ kind: "issue-split", verb: "afford", issue })],
   schedule: [
     "<analysis-json-file> [issue-number]",
     (file, issue) => ({ kind: "schedule", file, ...(issue ? { issue } : {}) }),
@@ -203,6 +213,7 @@ export function parseDecomposeArgs(
   const [cmd = "help", arg, more] = argv;
   if (cmd === "help" || cmd === "--help" || cmd === "-h") return ok({ kind: "help" });
   if (cmd === "--version" || cmd === "-v") return ok({ kind: "version" });
+  if (cmd === "advance") return ok({ kind: "advance" });
   const known = lookUp(DECOMPOSE, cmd);
   if (!known) return err(`Unknown command: ${cmd}`);
   const [needs, parse] = known;
@@ -221,6 +232,10 @@ COMMANDS
   analyze <num>              Have Claude judge the issue; saves nothing
   decompose <num>            Same, and save the subtasks for the pipeline's plan
   auto <num>                 Same as decompose, without output
+  split <num>                File the subtasks as issues that the pipeline works off one by one;
+                             needs the label split:ok (exit 3: fits one pull request)
+  advance                    Start the next piece of every split issue, or close a finished one
+  afford <num>               May the pipeline start one more run for this piece? (exit 3: no)
   schedule <file> [issue]    Create execution schedule from analysis JSON
   critical-path <file>       Analyze critical path (bottlenecks)
   visualize <file> [fmt]     Render DAG (text or mermaid format)

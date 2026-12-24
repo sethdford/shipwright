@@ -66,6 +66,14 @@ const EVALUATOR: Reviewer = {
   failPrefix: "Independent review requested changes",
 };
 
+/** Reads only what it is sent, which is all that a model without tools can do. */
+const SECOND_REVIEWER: Reviewer = {
+  role: "evaluator",
+  prompt: `Act as an independent skeptical code reviewer of a change that another model wrote and reviewed. Look for what they may both have missed: wrong behaviour, security holes, lost error handling, and tests that prove nothing. You see only the text below and cannot open files, so never block because something is not shown. ${VERDICT_RULE} issues with \`[Blocking]\` or \`[Critical]\`, each with the lines and the input that show the fault.`,
+  artifactName: "second-review.md",
+  failPrefix: "The second reviewer requested changes",
+};
+
 function specOf(
   reviewer: Reviewer,
   data: string,
@@ -98,10 +106,31 @@ export async function runReview(state: PipelineState, ctx: StageContext): Promis
     if (!soFar.ok) return soFar;
     spent = soFar.value;
   }
-  const lockedTestConcern = await readLockedTestConcerns(ctx, reviewers);
+  const second = alsoSpent(await askSecondReviewer(data, ctx), spent);
+  if (!second.ok) return second;
+  spent = second.value;
+  const lockedTestConcern = await readLockedTestConcerns(
+    ctx,
+    ctx.ports.secondReviewer ? [...reviewers, SECOND_REVIEWER] : reviewers,
+  );
   if (lockedTestConcern)
     ctx.emit(`  \u26a0 Review questions a locked acceptance test: ${lockedTestConcern}`);
   return ok({ ...spent, updates: { reviewApproved: true, lockedTestConcern } });
+}
+
+/** Asked last, about a change that Claude's reviewers already accept. */
+async function askSecondReviewer(data: string, ctx: StageContext): Promise<StageResult> {
+  const second = ctx.ports.secondReviewer;
+  if (!second) return ok({});
+  const pass = await runReviewerPass(ctx, {
+    ...SECOND_REVIEWER,
+    ...{ agent: second.agent, model: second.model, data },
+    ...{ effort: "high", allowedTools: [], maxTurns: 1 },
+  });
+  if (pass.ok) ctx.emit(`  ✓ Second review by ${second.model}: approved`);
+  if (pass.ok || second.required || !pass.error.nothingToRepair) return pass;
+  ctx.emit(`  ⚠ No second review by ${second.model}, going on without it: ${pass.error.message}`);
+  return ok(pass.error.usage ?? {});
 }
 
 /** What the reviewers said about locked tests; the merge stage then waits for a person. */

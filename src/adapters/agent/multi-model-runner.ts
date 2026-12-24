@@ -1,9 +1,4 @@
-import { z } from "zod";
-import {
-  inferProviderFromModel,
-  type ModelProvider,
-  selectCrossFamilyReviewer,
-} from "../../contexts/intelligence";
+import { inferProviderFromModel, type ModelProvider } from "../../contexts/intelligence";
 import type {
   AgentFailure,
   AgentRunner,
@@ -12,10 +7,18 @@ import type {
   TaskOutcome,
   TaskSpec,
 } from "../../shared/kernel/ports";
-import { err, ok, type Result } from "../../shared/kernel/result";
+import { err, type Result } from "../../shared/kernel/result";
 import { ZERO_USAGE } from "./agent-failure";
 
 const RETRYABLE_KINDS = new Set<AgentFailure["kind"]>(["transient", "timeout"]);
+
+/** Empty: the provider's own default. */
+const OWN_MODEL: Readonly<Record<ModelProvider, string>> = {
+  anthropic: "sonnet",
+  openai: "",
+  google: "",
+  local: "",
+};
 
 export type ProviderRegistry = Partial<Record<ModelProvider, AgentRunner>>;
 
@@ -39,112 +42,40 @@ export class MultiModelRouterRunner implements AgentRunner {
     return this.fallbackOrder.filter((p) => Boolean(this.providers[p]));
   }
 
-  private candidatesFor(model: string): Array<{ provider: ModelProvider; runner: AgentRunner }> {
-    const primary = inferProviderFromModel(model);
-    const ordered = [primary, ...this.fallbackOrder.filter((p) => p !== primary)];
-    const out: Array<{ provider: ModelProvider; runner: AgentRunner }> = [];
-    for (const provider of ordered) {
-      const runner = this.providers[provider];
-      if (runner) out.push({ provider, runner });
-    }
-    return out;
-  }
-
   async decide<T>(request: DecideRequest<T>): Promise<Result<Decision<T>, AgentFailure>> {
-    const list = this.candidatesFor(request.model);
-    if (list.length === 0) {
-      return err({
-        kind: "transient",
-        message: "No AgentRunner providers configured",
-        usage: ZERO_USAGE,
-      });
-    }
-    let lastErr: AgentFailure = {
-      kind: "transient",
-      message: "No providers attempted",
-      usage: ZERO_USAGE,
-    };
-    for (const { runner } of list) {
-      const res = await runner.decide(request);
-      if (res.ok) return res;
-      lastErr = res.error;
-      if (!RETRYABLE_KINDS.has(res.error.kind)) return res;
-    }
-    return err(lastErr);
+    return this.firstAnswer(request.model, true, (runner, model) =>
+      runner.decide({ ...request, model }),
+    );
   }
 
+  /** Only a task that needs no tools can move: the other providers cannot open the checkout. */
   async runTask(spec: TaskSpec): Promise<Result<TaskOutcome, AgentFailure>> {
-    const list = this.candidatesFor(spec.model);
-    if (list.length === 0) {
-      return err({
-        kind: "transient",
-        message: "No AgentRunner providers configured",
-        usage: ZERO_USAGE,
-      });
-    }
-    let lastErr: AgentFailure = {
+    return this.firstAnswer(spec.model, spec.allowedTools.length === 0, (runner, model) =>
+      runner.runTask({ ...spec, model }),
+    );
+  }
+
+  private async firstAnswer<T>(
+    model: string,
+    mayMove: boolean,
+    ask: (runner: AgentRunner, model: string) => Promise<Result<T, AgentFailure>>,
+  ): Promise<Result<T, AgentFailure>> {
+    const primary = inferProviderFromModel(model);
+    const others = mayMove ? this.fallbackOrder.filter((p) => p !== primary) : [];
+    let last: AgentFailure = {
       kind: "transient",
-      message: "No providers attempted",
+      message: `No provider is set up for ${model}`,
       usage: ZERO_USAGE,
     };
-    for (const { runner } of list) {
-      const res = await runner.runTask(spec);
+    for (const provider of [primary, ...others]) {
+      const runner = this.providers[provider];
+      if (!runner) continue;
+      // Another provider does not know this model's name, so it uses its own.
+      const res = await ask(runner, provider === primary ? model : OWN_MODEL[provider]);
       if (res.ok) return res;
-      lastErr = res.error;
-      if (!RETRYABLE_KINDS.has(res.error.kind)) return res;
+      last = res.error;
+      if (!RETRYABLE_KINDS.has(last.kind)) return res;
     }
-    return err(lastErr);
+    return err(last);
   }
-}
-
-const AdversarialReviewSchema = z.object({
-  approved: z.boolean(),
-  severity: z.enum(["none", "low", "medium", "high", "critical"]),
-  findings: z.array(z.string()),
-  summary: z.string(),
-});
-
-export interface CrossModelReviewVerdict {
-  readonly approved: boolean;
-  readonly severity: "none" | "low" | "medium" | "high" | "critical";
-  readonly findings: readonly string[];
-  readonly summary: string;
-  readonly authorProvider: ModelProvider;
-  readonly reviewerProvider: ModelProvider;
-  readonly reviewerModel: string;
-  readonly independentFamily: boolean;
-}
-
-/**
- * Runs a cross-family adversarial review where a distinct model family audits a candidate patch
- * authored by `authorProvider`.
- */
-export async function runCrossModelAdversarialReview(
-  input: {
-    readonly authorProvider: ModelProvider;
-    readonly diffText: string;
-    readonly maxBudgetUsd?: number;
-    readonly timeoutMs?: number;
-  },
-  router: MultiModelRouterRunner,
-): Promise<Result<CrossModelReviewVerdict, AgentFailure>> {
-  const plan = selectCrossFamilyReviewer(input.authorProvider, router.availableProviders());
-  const res = await router.decide({
-    instructions:
-      "You are an independent adversarial code reviewer. Inspect the unified diff for security bugs, silent regressions, missing edge cases, and test-gaming. Return JSON {approved, severity, findings, summary}.",
-    data: input.diffText,
-    schema: AdversarialReviewSchema,
-    model: plan.reviewerModel,
-    effort: "high",
-    maxBudgetUsd: input.maxBudgetUsd ?? 0.5,
-    timeoutMs: input.timeoutMs ?? 30_000,
-  });
-  if (!res.ok) return res;
-  return ok({
-    ...res.value.value,
-    authorProvider: plan.authorProvider,
-    reviewerProvider: plan.reviewerProvider,
-    reviewerModel: plan.reviewerModel,
-    independentFamily: plan.independentFamily,
-  });
 }

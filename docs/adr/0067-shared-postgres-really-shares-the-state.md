@@ -1,4 +1,4 @@
-# 0064. A shared Postgres really shares the state
+# 0067. A shared Postgres really shares the state
 
 Status: accepted
 Date: 2026-12-24

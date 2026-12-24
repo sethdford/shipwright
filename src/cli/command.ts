@@ -38,7 +38,7 @@ import type {
   SafetyPorts,
   SupervisorPort,
 } from "../contexts/orchestration";
-import type { AcceptancePorts, DecomposePort, TriagePort } from "../contexts/planning";
+import type { AcceptancePorts, DecomposePort, SplitPort, TriagePort } from "../contexts/planning";
 import type { CleanupPort, DoctorPort, EnvPorts, HygienePort } from "../contexts/platform";
 import type {
   ArchitecturePort,
@@ -120,6 +120,8 @@ export interface CommandContext {
   readonly pipeline: () => PipelinePorts;
   /** Issue complexity and DAG scheduling ports for `shipwright decompose`, built on first call. */
   readonly decompose: () => DecomposePort;
+  /** GitHub as `shipwright decompose split` uses it (ADR-0064), built on first call. */
+  readonly split: () => SplitPort;
   /** Persistent repo/global learning store for `shipwright memory`, built on first call. */
   readonly memory: () => MemoryCliPort;
   /** Issue triage and team recommendation ports for `shipwright triage`, built on first call. */

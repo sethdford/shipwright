@@ -62,9 +62,9 @@ Shipwright 6.0 completed the **100/100 TypeScript-on-Bun DDD architecture** (`0`
    brew install z3                                     # macOS
    shipwright prove --preset all
    ```
-2. **Model routing & hard reviewer decorrelation:**
+2. **Model routing & second reviewer:**
    - `SHIPWRIGHT_ROUTER` now defaults to `apply` (`SW_LEGACY_MODEL_ROUTING` is retired).
-   - Configure a second provider family (`GEMINI_API_KEY`, `OPENAI_API_KEY`, or `SHIPWRIGHT_LOCAL_LLM_URL`) for decorrelated review/judge stages, or explicitly set `SHIPWRIGHT_ALLOW_CORRELATED_REVIEW=1`.
+   - Set `SHIPWRIGHT_MULTI_MODEL=1` and `OPENAI_API_KEY`, `GEMINI_API_KEY` or `SHIPWRIGHT_LOCAL_LLM_URL` for a last review by that model. The change is then sent to that company.
 3. **New v6.0 commands & telemetry:** `shipwright guard check | simulate | bft`, `shipwright twin verify | chaos`, `shipwright escalate assess`, `shipwright self-play run`, and live `/api/frontier/v6` telemetry.
 
 ## 4.x to 5.0

@@ -25,9 +25,10 @@ export interface ModelCall {
 interface Turn {
   readonly tokens?: { readonly input: number; readonly output: number };
 }
-/** Run a command, finish with a text, fail like the real API, or never answer. */
+/** Run a command, fill in an answer's form, finish with a text, fail like the real API, or never answer. */
 export type ModelTurn =
   | (Turn & { readonly bash: string })
+  | (Turn & { readonly form: Readonly<Record<string, unknown>> })
   | (Turn & { readonly text: string })
   | { readonly status: number }
   | { readonly hang: true };
@@ -46,21 +47,24 @@ const sse = (events: readonly { readonly type: string }[]): Response =>
   });
 
 function answer(req: MessagesRequest, turn: ModelTurn & Turn, index: number): Response {
+  const form = "form" in turn ? turn.form : undefined;
   const command = "bash" in turn ? turn.bash : undefined;
+  const usesTool = form !== undefined || command !== undefined;
   const text = "text" in turn ? turn.text : "";
   const tokens = turn.tokens ?? ONE_EACH;
   const usage = { input_tokens: tokens.input, output_tokens: tokens.output };
-  const input = { command, description: "scripted step" };
-  const tool = { type: "tool_use", id: `toolu_step_${index}`, name: "Bash" };
-  const stop_reason = command ? "tool_use" : "end_turn";
+  const input = form ?? { command, description: "scripted step" };
+  const name = form ? "StructuredOutput" : "Bash";
+  const tool = { type: "tool_use", id: `toolu_step_${index}`, name };
+  const stop_reason = usesTool ? "tool_use" : "end_turn";
   const base = { id: `msg_${index}`, type: "message", role: "assistant", model: req.model, usage };
-  const block = command ? { ...tool, input } : { type: "text", text };
+  const block = usesTool ? { ...tool, input } : { type: "text", text };
   if (!req.stream) {
     return Response.json({ ...base, content: [block], stop_reason, stop_sequence: null });
   }
   const start = { ...base, content: [], stop_reason: null, stop_sequence: null };
-  const empty = command ? { ...tool, input: {} } : { type: "text", text: "" };
-  const delta = command
+  const empty = usesTool ? { ...tool, input: {} } : { type: "text", text: "" };
+  const delta = usesTool
     ? { type: "input_json_delta", partial_json: JSON.stringify(input) }
     : { type: "text_delta", text };
   const events = [

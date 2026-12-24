@@ -8,7 +8,7 @@ export {
   type TestRun,
   verifyRed,
 } from "./application/acceptance";
-export { type DecomposeRunOutcome, runDecompose } from "./application/decompose";
+export { runDecompose } from "./application/decompose";
 export {
   type GreenReport,
   type IntegrityMode,
@@ -34,6 +34,7 @@ export {
   type CriticalPathResult,
   type DecomposeAnalysis,
   type DecomposeCommandRequest,
+  type DecomposeRunOutcome,
   type DecomposeSubtask,
   type ExecutionWave,
   parseDecomposeAnalysis,
@@ -84,6 +85,12 @@ export {
   verifySpec,
 } from "./domain/spec-verify";
 export { renderSpecCheckHelp, renderSpecReport } from "./domain/spec-verify-render";
+export {
+  type RunCost,
+  SPLIT_BUDGET_USD,
+  SPLIT_LABELS,
+  type SplitIssue,
+} from "./domain/split";
 export * from "./domain/statement-probe";
 export { isTestPath, testPathProblem } from "./domain/test-path";
 export {
@@ -121,3 +128,4 @@ export type {
   TestExecutor,
   TriagePort,
 } from "./ports";
+export type { SplitPort } from "./split-ports";

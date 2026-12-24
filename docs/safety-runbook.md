@@ -53,6 +53,10 @@ run through: the first run created after the cool-down is the probe.
 - **Held labels.** Dispatch and auto-retry skip `auto-patrol`, `shipwright-stuck`,
   `shipwright-failed`, `shipwright-infra-issue` and `claimed:*`; the daemon skips `auto-patrol` and
   `shipwright-stuck`. A human opts an auto-filed issue in by removing `auto-patrol`.
+- **A split that stopped.** A big issue with `split:stuck` has a comment that names the piece it waits for
+  (ADR-0064). Finish that piece, by a new run or by hand, and close it as completed: the split goes on by
+  itself. When the $36 are spent, the bot starts no more pieces; a run that you start by hand is not
+  held back. To give a split up, close the big issue and its open pieces.
 - **Already handled.** `shipwright-dispatch.yml` and `shipwright-label-dispatch.yml` dispatch an issue
   once, through `scripts/ci/issue-dispatch-state.sh` (`ready`, `active` or `handled`). A relabel after a
   run is refused with a notice; to run it again, follow Re-run an issue manually. An issue with a bot

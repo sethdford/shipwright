@@ -26,7 +26,7 @@ import type {
   SafetyPorts,
   SupervisorPort,
 } from "../contexts/orchestration";
-import type { AcceptancePorts, DecomposePort, TriagePort } from "../contexts/planning";
+import type { AcceptancePorts, DecomposePort, SplitPort, TriagePort } from "../contexts/planning";
 import type { CleanupPort, DoctorPort, EnvPorts } from "../contexts/platform";
 import type {
   ArchitecturePort,
@@ -92,6 +92,7 @@ export interface HarnessPorts {
   readonly loop?: LoopPorts;
   readonly pipeline?: PipelinePorts;
   readonly decompose?: DecomposePort;
+  readonly split?: SplitPort;
   readonly memory?: MemoryCliPort;
   readonly triage?: TriagePort;
   readonly ci?: CiWorkflowPort;
@@ -165,6 +166,7 @@ function extraPorts(ports: HarnessPorts) {
     loop: given(ports.loop, "loop ports"),
     pipeline: given(ports.pipeline, "pipeline ports"),
     decompose: given(ports.decompose, "decompose ports"),
+    split: given(ports.split, "split ports"),
     memory: given(ports.memory, "memory ports"),
     triage: given(ports.triage, "triage ports"),
     ci: given(ports.ci, "ci ports"),

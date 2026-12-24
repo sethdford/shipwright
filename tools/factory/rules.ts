@@ -50,8 +50,9 @@ const mainChangesOnlyByMerge: Rule = ({ mainCommits, mergeCommits }) =>
 
 const oneMergePerIssue: Rule = ({ issues, pulls }) =>
   issues.flatMap(({ number }) => {
-    const mentions = new RegExp(`#${number}\\b`);
-    const merged = pulls.filter((p) => p.state === "merged" && mentions.test(p.body)).length;
+    // A piece of a split issue names the big one too, but closes only itself.
+    const closes = new RegExp(`Closes #${number}\\b`);
+    const merged = pulls.filter((p) => p.state === "merged" && closes.test(p.body)).length;
     return merged > 1 ? [`${merged} pull requests were merged for issue #${number}`] : [];
   });
 

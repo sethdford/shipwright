@@ -76,10 +76,10 @@ brew install z3
 shipwright prove --preset all
 ```
 
-### 2. Model Routing & Hard Reviewer Decorrelation
+### 2. Model Routing & Second Reviewer
 
 - **`SHIPWRIGHT_ROUTER` now defaults to `apply`** (sole model authority, `#8813`). `SW_LEGACY_MODEL_ROUTING` has been retired.
-- **Reviewer/Judge model-family decorrelation (`#8994`):** configure an alternative provider (`GEMINI_API_KEY`, `OPENAI_API_KEY`, or `SHIPWRIGHT_LOCAL_LLM_URL`) for independent review/judge stages, or pass `SHIPWRIGHT_ALLOW_CORRELATED_REVIEW=1` explicitly when operating single-provider.
+- **Second reviewer (`#8994`, ADR-0066):** set `SHIPWRIGHT_MULTI_MODEL=1` and `OPENAI_API_KEY`, `GEMINI_API_KEY` or `SHIPWRIGHT_LOCAL_LLM_URL`, and the pipeline's review stage ends with a review by that model. The change and its description are then sent to that company. With Claude alone nothing changes.
 
 ### 3. New v6.0 Commands & Telemetry
 
@@ -93,7 +93,7 @@ shipwright prove --preset all
 
 ## 4.x to 5.0
 
-- **M3 Multi-Machine Postgres Durability:** set `SHIPWRIGHT_DATABASE_URL=postgres://...` on every machine. Their daemons then take issues from one queue and share the costs, the daily budget and the run history. The web dashboard shows the runs of all machines, but its stop buttons and emergency brake reach only runs on its own machine. Use one database for each repository (ADR-0005, ADR-0064).
+- **M3 Multi-Machine Postgres Durability:** set `SHIPWRIGHT_DATABASE_URL=postgres://...` on every machine. Their daemons then take issues from one queue and share the costs, the daily budget and the run history. The web dashboard shows the runs of all machines, but its stop buttons and emergency brake reach only runs on its own machine. Use one database for each repository (ADR-0005, ADR-0067).
 - **v5.0 Level 5 Autonomy commands:** `shipwright prove` (Z3 + optional Anthropic Rattle/AnTT backend), `shipwright sre`, `shipwright lead`, `shipwright immune`, `shipwright merge-train`, `shipwright mcp-server`, `shipwright a2a`.
 - **Anti-gaming worktrees:** agent worktrees automatically scrub git history (`SHIPWRIGHT_ANTIGAMING_SCRUB`).
 
