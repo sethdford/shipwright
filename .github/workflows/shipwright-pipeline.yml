@@ -1155,3 +1155,20 @@ jobs:
               exit 1
             fi
           fi
+
+  # GitHub sends no workflow_run event for a run that was started with the built-in token (the queue and
+  # auto-retry start runs that way), so shipwright-auto-retry.yml never saw it end. This job tells it.
+  # A run that a person started has its event and needs no second one. Whether there is a retry is
+  # decided there, behind the gates (ADR-0062).
+  ask-for-retry:
+    needs: [open-check, triage, pipeline]
+    if: always() && github.triggering_actor == 'github-actions[bot]' && (contains(needs.*.result, 'failure') || contains(needs.*.result, 'cancelled'))
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      actions: write
+    steps:
+      - name: Tell auto-retry that this run failed
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: gh workflow run shipwright-auto-retry.yml --repo "$GITHUB_REPOSITORY" -f run_id="$GITHUB_RUN_ID"

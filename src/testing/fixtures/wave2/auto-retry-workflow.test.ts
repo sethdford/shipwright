@@ -1,148 +1,19 @@
 import { describe, expect, test } from "bun:test";
-import { chmodSync, mkdirSync, readFileSync, symlinkSync, writeFileSync } from "node:fs";
-import { dirname, join } from "node:path";
-import { fileURLToPath } from "node:url";
-import { parse } from "yaml";
-import { createTestEnv, type TestEnv } from "../../test-env";
+import { readFileSync } from "node:fs";
+import {
+  CATEGORIZE,
+  type Fixture,
+  NO_TIMEOUT,
+  run,
+  STRATEGY,
+  steps,
+  withSandbox,
+} from "./auto-retry-harness";
 
-// W2-03: the categorise and strategy steps of shipwright-auto-retry.yml, run for real. The `run:`
-// scripts are read from the workflow YAML and executed with bash. `gh`, the bot-comment and retry
-// readers are stubbed; the classifier is the real `src/cli.ts`, run through Bun. Nothing here
-// re-implements the workflow logic.
-const REPO = fileURLToPath(new URL("../../../../", import.meta.url));
 const AUTH_LOG = readFileSync(new URL("preflight-auth.log", import.meta.url), "utf8");
-const SYSTEM_PATH = ["/usr/local/bin", "/opt/homebrew/bin", "/usr/bin", "/bin"];
-
-interface Step {
-  readonly name?: string;
-  readonly run?: string;
-}
-const steps: readonly Step[] = parse(
-  readFileSync(join(REPO, ".github/workflows/shipwright-auto-retry.yml"), "utf8"),
-).jobs["auto-retry"].steps;
-
-function stepNamed(name: string): Step {
-  const step = steps.find((s) => s.name === name);
-  if (step?.run === undefined) throw new Error(`no run script for step: ${name}`);
-  return step;
-}
-
-const CATEGORIZE = stepNamed("Categorize error from run logs");
-const STRATEGY = stepNamed("Check retry count and determine strategy");
-
-interface Fixture {
-  readonly logFailed: string;
-  readonly jobs: string;
-  readonly conclusion?: string;
-  readonly stubBun?: { readonly out: string; readonly rc: number };
-}
-
-const NO_TIMEOUT = JSON.stringify({
-  jobs: [{ conclusion: "failure", steps: [{ conclusion: "failure" }] }],
-});
 const TIMED_OUT = JSON.stringify({
   jobs: [{ conclusion: "failure", steps: [{ conclusion: "timed_out" }] }],
 });
-
-const GH_STUB = `#!/usr/bin/env bash
-case "$*" in
-  *"--log-failed"*) cat "$STUB_LOG_FAILED" ;;
-  *"--json jobs"*) cat "$STUB_JOBS" ;;
-  *"run view"*) cat "$STUB_LOG_FAILED" ;;
-  *) echo "$*" >> "$STUB_CALLS" ;;
-esac
-`;
-const BUN_STUB = `#!/usr/bin/env bash
-printf '%s' "$STUB_BUN_OUT"
-exit "$STUB_BUN_RC"
-`;
-
-function writeExec(path: string, body: string): void {
-  mkdirSync(dirname(path), { recursive: true });
-  writeFileSync(path, body);
-  chmodSync(path, 0o755);
-}
-
-interface Sandbox {
-  readonly work: string;
-  readonly binDir: string;
-  readonly calls: string;
-  readonly output: string;
-}
-
-/** A working directory that looks like the repo root: the real src, stubbed scripts/ci readers. */
-function sandbox(env: TestEnv, fx: Fixture): Sandbox {
-  const work = join(env.root, "work");
-  const binDir = join(work, "bin");
-  mkdirSync(binDir, { recursive: true });
-  for (const entry of ["src", "node_modules", "package.json", "tsconfig.json"]) {
-    symlinkSync(join(REPO, entry), join(work, entry));
-  }
-  writeExec(join(work, "scripts/ci/bot-comments.sh"), "#!/usr/bin/env bash\necho '[]'\n");
-  writeExec(
-    join(work, "scripts/ci/retry-state.sh"),
-    '#!/usr/bin/env bash\necho \'{"retry":0,"abandoned":false}\'\n',
-  );
-  writeExec(join(binDir, "gh"), GH_STUB);
-  if (fx.stubBun !== undefined) writeExec(join(binDir, "bun"), BUN_STUB);
-  writeFileSync(join(work, "failed.log"), fx.logFailed);
-  writeFileSync(join(work, "jobs.json"), fx.jobs);
-  const calls = join(work, "calls.txt");
-  writeFileSync(calls, "");
-  return { work, binDir, calls, output: join(work, "output.txt") };
-}
-
-function run(
-  env: TestEnv,
-  sb: Sandbox,
-  fx: Fixture,
-  step: Step,
-  vars: Record<string, string>,
-): { code: number; out: Record<string, string>; stdout: string } {
-  const script = join(sb.work, `step-${Math.random().toString(36).slice(2)}.sh`);
-  writeFileSync(script, step.run ?? "");
-  writeFileSync(sb.output, "");
-  const bunDirs = fx.stubBun === undefined ? [] : [sb.binDir];
-  const proc = Bun.spawnSync(["bash", "-eo", "pipefail", script], {
-    cwd: sb.work,
-    env: {
-      // A fixed PATH: the stubs, the bun that runs the test, and the standard tool directories.
-      PATH: [...bunDirs, sb.binDir, dirname(process.execPath), ...SYSTEM_PATH].join(":"),
-      HOME: env.home,
-      RUNNER_TEMP: sb.work,
-      GITHUB_OUTPUT: sb.output,
-      GITHUB_REPOSITORY: "owner/repo",
-      GITHUB_SERVER_URL: "https://github.example",
-      GITHUB_TOKEN: "test-token",
-      RUN_ID: "100",
-      CONCLUSION: "failure",
-      ISSUE_NUMBER: "42",
-      STUB_LOG_FAILED: join(sb.work, "failed.log"),
-      STUB_JOBS: join(sb.work, "jobs.json"),
-      STUB_CALLS: sb.calls,
-      STUB_BUN_OUT: fx.stubBun?.out ?? "",
-      STUB_BUN_RC: String(fx.stubBun?.rc ?? 0),
-      ...vars,
-    },
-    stdout: "pipe",
-    stderr: "pipe",
-  });
-  const out: Record<string, string> = {};
-  for (const line of readFileSync(sb.output, "utf8").split("\n")) {
-    const eq = line.indexOf("=");
-    if (eq > 0 && !line.includes("<<")) out[line.slice(0, eq)] = line.slice(eq + 1);
-  }
-  return { code: proc.exitCode ?? -1, out, stdout: proc.stdout.toString() };
-}
-
-function withSandbox<T>(fx: Fixture, body: (env: TestEnv, sb: Sandbox) => T): T {
-  const env = createTestEnv();
-  try {
-    return body(env, sandbox(env, fx));
-  } finally {
-    env.cleanup();
-  }
-}
 
 function categorize(fx: Fixture): { code: number; out: Record<string, string>; stdout: string } {
   return withSandbox(fx, (env, sb) =>
