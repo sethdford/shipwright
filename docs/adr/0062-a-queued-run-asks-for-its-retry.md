@@ -24,7 +24,9 @@ person stops a run, a retry starts it again.
 3. **One retry for each failed run.** The `SHIPWRIGHT-FAILED-RUN` marker of the retry comment is checked first.
 4. **Only the watchdog's cancel is retried** (`SHIPWRIGHT-WATCHDOG-CANCEL`). A run that somebody stopped stays
    stopped, however it was started.
-5. **All limits stay:** at most 3 retries for an issue, held labels, the classifier, the backoff and the safety
+5. **A spent budget is not retried.** A run that failed because its budget was used up waits for a person
+   ([ADR-0050](0050-a-run-waits-when-its-budget-is-spent.md)). A retry would start with the full budget again.
+6. **All limits stay:** at most 3 retries for an issue, held labels, the classifier, the backoff and the safety
    gates (pause, breaker, daily budget, open reviews, fix loop).
 
 ## Consequences

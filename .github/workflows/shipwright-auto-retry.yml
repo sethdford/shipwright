@@ -271,6 +271,11 @@ jobs:
           if [[ "$FAILURE_CLASS" == "auth" ]]; then
             ERROR_CATEGORY="AUTH"
           fi
+          # A spent budget is a question for a person, not bad luck (ADR-0050): a retry would start with
+          # the full budget again and so answer for them (ADR-0062).
+          if [[ "$FAILURE_CLASS" == "budget" ]]; then
+            ERROR_CATEGORY="BUDGET"
+          fi
           # Exit 3 is an escalate verdict and never a retry (ADR-0009 rule 10). Each escalating class
           # keeps its own category, so the strategy step and the comment name it. An unmapped escalate
           # class fails closed.
@@ -409,9 +414,10 @@ jobs:
           fi
 
           # Escalations are never retried (W2-03, ADR-0009 rule 10): auth cannot be repaired by a retry,
-          # contamination would repeat real side effects, and invalid input needs an edit to the issue.
+          # contamination would repeat real side effects, invalid input needs an edit to the issue, and a
+          # spent budget needs a person's yes.
           case "$ERROR_CATEGORY" in
-            AUTH|CONTAMINATION|INVALID_INPUT)
+            AUTH|CONTAMINATION|INVALID_INPUT|BUDGET)
               SKIP=$(echo "$ERROR_CATEGORY" | tr '[:upper:]' '[:lower:]')
               echo "Run $RUN_ID escalated ($ERROR_CATEGORY): not retrying; a human must act"
               echo "should_retry=false" >> "$GITHUB_OUTPUT"

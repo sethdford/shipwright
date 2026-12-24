@@ -104,7 +104,7 @@ loop, `shipwright-sweep.yml` since 2026-10-14. In order:
 8. In dispatch logs: the gate report (one JSON line per check, with each gate's verdict and any budget
    no-data warning), at most 3 dispatches, a `SHIPWRIGHT-DISPATCHED` comment before
    each, no read failures. In auto-retry logs: the backoff before the gates, and skips that name
-   `held`, `active`, `abandoned`, `repeated`, `stopped`, `exhausted` or `infra`.
+   `held`, `active`, `abandoned`, `repeated`, `stopped`, `budget`, `exhausted` or `infra`.
 9. Keep `shipwright:pause` ready. Labelling an issue `shipwright` passes the gates and the first-dispatch
    rule first (the label workflow above); a closed gate or a handled issue ends that run with a notice
    and nothing starts. Manual `workflow_dispatch` is an operator action and is not gated: check the gates

@@ -3,6 +3,7 @@ import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { parse } from "yaml";
 import {
+  CATEGORIZE,
   type Fixture,
   NO_TIMEOUT,
   REPO,
@@ -83,6 +84,22 @@ describe("which failed runs get a retry", () => {
     // Past both rules, the next one (AUTH) decides.
     expect(strategy("cancelled", { watchdog_cancelled: true }).out.skip_reason).toBe("auth");
     expect(strategy("failure", {}).out.skip_reason).toBe("auth");
+  });
+});
+
+describe("a spent budget waits for a person (ADR-0050)", () => {
+  test.each([
+    ["Run budget spent ($12.10 / $12.00) — stopping (LOOP BUDGET_EXHAUSTED)"],
+    ["Daily budget exhausted ($25.86 / $25.00)"],
+  ])("%s", (line) => {
+    const fx = { ...LOG, logFailed: `pipeline\tRun Shipwright pipeline\t${line}\n` };
+    withSandbox(fx, (env, sb) => {
+      const { code, out } = run(env, sb, fx, CATEGORIZE, {});
+      expect(code).toBe(0);
+      expect(out.error_category).toBe("BUDGET");
+      const next = run(env, sb, fx, STRATEGY, { ERROR_CATEGORY: "BUDGET" });
+      expect(next.out).toMatchObject({ should_retry: "false", skip_reason: "budget" });
+    });
   });
 });
 
