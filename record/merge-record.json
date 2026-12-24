@@ -2,16 +2,16 @@
   "schema": 1,
   "repo": "sethdford/shipwright",
   "since": "2026-11-26",
-  "generatedAt": "2026-12-24T15:13:06.889Z",
+  "generatedAt": "2026-12-24T17:54:15.758Z",
   "running": 0,
   "all": {
     "tried": 23,
     "mergedAlone": 3,
     "mergedAfterRestart": 0,
     "mergedByPerson": 7,
-    "prOpen": 0,
+    "prOpen": 1,
     "declined": 0,
-    "stopped": 13,
+    "stopped": 12,
     "ratePercent": 13,
     "intervalPercent": [
       5,
@@ -23,9 +23,9 @@
     "mergedAlone": 3,
     "mergedAfterRestart": 0,
     "mergedByPerson": 7,
-    "prOpen": 0,
+    "prOpen": 1,
     "declined": 0,
-    "stopped": 13,
+    "stopped": 12,
     "ratePercent": 13,
     "intervalPercent": [
       5,
@@ -37,9 +37,9 @@
     "mergedAlone": 2,
     "mergedAfterRestart": 0,
     "mergedByPerson": 6,
-    "prOpen": 0,
+    "prOpen": 1,
     "declined": 0,
-    "stopped": 7,
+    "stopped": 6,
     "ratePercent": 13,
     "intervalPercent": [
       4,
@@ -64,7 +64,6 @@
     {
       "why": "The run stopped at the build stage",
       "issues": [
-        9280,
         9277,
         4566,
         9074,
@@ -98,6 +97,12 @@
       ]
     },
     {
+      "why": "The change is over the size limit",
+      "issues": [
+        9280
+      ]
+    },
+    {
       "why": "The merge rule had no mutation score to go by",
       "issues": [
         9230
@@ -127,16 +132,17 @@
       "issue": 9280,
       "title": "Acceptance tests that break the repo's own test rules are locked anyway",
       "group": "main",
-      "outcome": "stopped",
-      "why": "The run stopped at the build stage",
-      "pr": null,
+      "outcome": "pr_open",
+      "why": "The change is over the size limit",
+      "pr": 9286,
       "firstRunAt": "2026-12-24T13:54:08Z",
       "runIds": [
         51598998731,
-        51610815426
+        51610815426,
+        51627920225
       ],
-      "handRestarts": 1,
-      "runMinutes": 26,
+      "handRestarts": 2,
+      "runMinutes": 92,
       "costUsd": null
     },
     {
