@@ -12,7 +12,7 @@ option, it documents every option it reads, and it gives no verdict without inpu
 (`tools/assurance/*.test.ts`). "Proved rules" marks commands that use the decisions proved in Lean
 ([ADR-0046](../adr/README.md)).
 
-**142 of 142 commands and 38 of 39 shared areas meet the bar.**
+**142 of 142 commands and 35 of 36 shared areas meet the bar.**
 
 ## Commands
 
