@@ -32,6 +32,7 @@ const issueRow = (i: TwinIssue) => ({
   title: i.title,
   body: i.body,
   state: i.state.toUpperCase(),
+  stateReason: i.state === "closed" ? "COMPLETED" : "",
   createdAt: i.createdAt,
   closedAt: i.closedAt,
   url: `https://github.com/acme/calc/issues/${i.number}`,

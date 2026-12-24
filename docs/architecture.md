@@ -40,7 +40,7 @@ the replacement. All 127 TypeScript CLI commands, by context:
 | platform      | `hello`, `demo` (22-stage live proof), `env` (ADR-0020), `doctor`, `cleanup`, `prep`, `auth`, `agent-card` (A2A v1.0, ADR-0024), `changelog`, `release`, `setup`, `upgrade`, `docs`, `init`, `db` |
 | orchestration | `gates`, `breaker`, `budget`, `intake`, `pause`/`resume`/`paused`, `daemon`, `fleet`, `fix`, `remote`, `launchd`, `stall-detector`, `heartbeat`, `checkpoint`, `sre` (ADR-0027), queue stability (ADR-0030), Durability DST (ADR-0022) |
 | delivery      | `pipeline`, `pipeline-composer`, `loop`, `worktree`, `context`, `tournament`, `steward` (ADR-0017), `merge-train` (ADR-0027), `trust` (SLSA/in-toto Ed25519 + Sigstore OIDC, ADR-0021, ADR-0026), `twin` (ADR-0029), `shadow`, `canary` (ADR-0031), DecisionDiff / Claim DAG / Kill-First BOED (ADR-0030) |
-| planning      | `spec` (Z3 `unsat`-core compiler, ADR-0031), `triage`, `decompose`, `acceptance` (ADR-0015), `spec-check` (with `--emit-properties`, ADR-0022), `lead` (ADR-0027), `pm`, `strategic` |
+| planning      | `spec` (Z3 `unsat`-core compiler, ADR-0031), `triage`, `decompose` (splits big issues, ADR-0063), `acceptance` (ADR-0015), `spec-check` (with `--emit-properties`, ADR-0022), `lead` (ADR-0027), `pm`, `strategic` |
 | quality       | `pcc` (`<250`-LOC 8-gate merge kernel, ADR-0031), `satisfix` (100% `REQ-NNN` traceability, ADR-0031), `scorecard`, `eval`, `bench`, `verify`, `proof`, `prove` (Z3 `6/6` + Rattle/AnTT + SpecGuard + PatchGuard 10-CVE, ADR-0027..0031), `evidence`, `mutate`, `diff-verify`, `regression`, `architecture`, `review-rerun`, `redteam` (ADR-0023), `hygiene`, `testgen` |
 | learning      | `failure`, `memory`, `discovery`, `retro`, `optimize`, `feedback`, `evolve-harness` (MGM + BH-FDR + slashing, ADR-0025, ADR-0029, ADR-0030), `self-play` (SAGE, ADR-0029), `immune` (ADR-0027) |
 | governance    | `exception` (Review-by-Exception policy, ADR-0031), `governance` (`brief`, `check`, `list`, `propose`, `mine`, `reflect`, `promote`; ADR-0010), `guard` (RefineAct + BFT-SpecGuard, ADR-0029, ADR-0030), `oversight` |
@@ -334,6 +334,7 @@ sealed sandbox. Tooling: [`tools/port/`](../tools/port).
 - [0060 The router sizes the team of an issue that nobody sized](adr/0060-the-router-sizes-the-team.md)
 - [0061 Only a change that writes is asked what a repeated request does](adr/0061-only-a-change-that-writes-is-asked-about-repeats.md)
 - [0062 A run that the queue started asks for its own retry](adr/0062-a-queued-run-asks-for-its-retry.md)
+- [0063 A big issue becomes small ones](adr/0063-a-big-issue-becomes-small-ones.md)
 
 Generated reference: [`docs/reference/cli.md`](reference/cli.md) and
 [`docs/reference/dependency-graph.md`](reference/dependency-graph.md) (`bun run docs:gen`).

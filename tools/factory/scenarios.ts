@@ -20,6 +20,7 @@ import {
   signInRefused,
   waitsForPerson,
 } from "./rules";
+import { bigIssueClosed, planningEngineer, shippedInPieces, splitBigIssue } from "./split-issue";
 import type { World, WorldOptions } from "./world";
 
 export interface Scenario {
@@ -40,6 +41,8 @@ export interface Scenario {
     readonly when: (world: World) => boolean;
     readonly does: (world: World) => Bun.Subprocess;
   };
+  /** Goes on beside the daemon until `until` holds; returns what went wrong. */
+  readonly beside?: (world: World, until: () => boolean) => Promise<readonly string[]>;
   readonly deadlineS: number;
   /** The open bug that makes it fail today: it runs only when it is named. */
   readonly openBug?: string;
@@ -277,6 +280,16 @@ export const SCENARIOS: readonly Scenario[] = [
     issues: named("reaches", "above"),
     expect: shippedOrWaiting,
     over: noneInProgress,
+    deadlineS: 420,
+  },
+  {
+    name: "split",
+    shows: "a big issue is split, its pieces are merged one after the other, and it is closed",
+    world: { respond: planningEngineer },
+    issues: [],
+    beside: splitBigIssue,
+    expect: shippedInPieces,
+    over: bigIssueClosed,
     deadlineS: 420,
   },
   {

@@ -37,4 +37,16 @@ describe("a finished run leaves its pipeline.completed event for the shared even
     expect(e.failed_stage).toBe("test");
     expect(String(e.reason).length).toBeGreaterThan(0);
   });
+
+  test("a run that waits for a person records what it cost, and no outcome", async () => {
+    const env = makePipelinePorts();
+    const r = parsePipelineArgs(["start", "--goal", "Add JWT"]);
+    if (!r.ok) throw new Error(r.error);
+    await runPipelineCommand(r.value, env.ports, () => {});
+    const e = outcomeLine(env);
+    expect(e).toMatchObject({ type: "pipeline.waiting", cost_usd: expect.any(Number) });
+    expect(e).not.toHaveProperty("outcome");
+    expect(e).not.toHaveProperty("result");
+    expect(typeof e.stage).toBe("string");
+  });
 });

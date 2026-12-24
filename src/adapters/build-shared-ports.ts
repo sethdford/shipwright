@@ -18,6 +18,7 @@ import { buildStewardPorts } from "./github/build-steward-ports";
 import { GhChecksPort } from "./github/gh-checks-port";
 import { GhGithubWriter } from "./github/gh-github-writer";
 import { buildPrLifecyclePort } from "./github/gh-pr-lifecycle-port";
+import { GhSplitPort } from "./github/gh-split-port";
 import { GhTriagePort } from "./github/gh-triage-port";
 import { NodeGithubApp } from "./github/node-github-app";
 import { FsCiWorkflowPort } from "./integrations/fs-ci-workflow-port";
@@ -55,6 +56,7 @@ import { DurabilityMemoryCliStore } from "./state/durability-memory-cli-store";
 import { FsWorkspaceStore } from "./state/fs-workspace-store";
 import { NodeArtifactStore } from "./state/node-artifact-store";
 import { NodeFileReader } from "./state/node-file-reader";
+import { RunHistoryReader } from "./state/run-history-reader";
 import { buildReaperPort } from "./teams/tmux-reaper-port";
 
 const REPO_ROOT = join(import.meta.dir, "..", "..");
@@ -103,6 +105,22 @@ function buildTriagePort(
   return new GhTriagePort(runner, new GhGithubWriter(runner, dur.sideEffects), dur, env);
 }
 
+function buildSplitPort(
+  env: Readonly<Record<string, string | undefined>>,
+  durability: Durability,
+  safety: () => SafetyPorts,
+): GhSplitPort {
+  const runner = new BunProcessRunner();
+  return new GhSplitPort({
+    runner,
+    durability,
+    writer: new GhGithubWriter(runner, durability.sideEffects),
+    safety,
+    events: () => RunHistoryReader.fromEnv(env).events(),
+    botLogin: env.SHIPWRIGHT_BOT_LOGIN,
+  });
+}
+
 function buildChecksPort(
   env: Readonly<Record<string, string | undefined>>,
   durability: () => Durability,
@@ -121,8 +139,10 @@ export function buildEnvPorts(env: Readonly<Record<string, string | undefined>>)
 function buildWaveBPorts(
   env: Readonly<Record<string, string | undefined>>,
   durability: () => Durability,
+  safety: () => SafetyPorts,
 ) {
   return {
+    split: once(() => buildSplitPort(env, durability(), safety)),
     supervisor: once(() =>
       buildSupervisorPort(env, durability(), new BunProcessRunner(), REPO_ROOT),
     ),
@@ -222,7 +242,7 @@ export function buildSharedPorts(
     contextEngine: once(() => buildContextEnginePort(env, durability(), () => process.cwd())),
     evidence: once(() => buildEvidencePort(env, durability(), () => process.cwd())),
     ci: once(() => new FsCiWorkflowPort(durability(), new BunProcessRunner(), REPO_ROOT)),
-    ...buildWaveBPorts(env, durability),
+    ...buildWaveBPorts(env, durability, safety),
     ...waveC,
     durability,
     workspace,
