@@ -8,6 +8,7 @@ import {
   execFileSync,
   spawn,
 } from "node:child_process";
+import { join } from "node:path";
 import {
   isValidShipwrightPath,
   isValidSshHost,
@@ -246,6 +247,18 @@ export function triggerDaemonPatrol(): void {
     // e.g. shipwright not on PATH: nothing to report after the response has gone
   });
   patrol.unref();
+}
+
+const SHIPWRIGHT = join(import.meta.dirname, "..", "..", "scripts", "sw");
+const FEED_OPTS = { encoding: "utf8" as const, timeout: 30_000, maxBuffer: 64 * 1024 * 1024 };
+
+/** The runs as this shipwright's own commands see them (services/factory-feed.ts). */
+export function readFactoryFeed(): Promise<string> {
+  return new Promise((resolve, reject) => {
+    execFile(SHIPWRIGHT, ["dashboard", "feed"], FEED_OPTS, (error, stdout, stderr) =>
+      error ? reject(new Error(stderr.trim() || error.message)) : resolve(stdout),
+    );
+  });
 }
 
 const PS_ARGS = ["-A", "-o", "pid=,ppid=,pgid=,uid=,stat=,lstart=,command="];

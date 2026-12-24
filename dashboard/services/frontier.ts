@@ -1,7 +1,5 @@
 /** Dashboard service for Per-Model ROI attribution (/api/roi) and A2A v1.0 Agent Card (/.well-known/agent.json). */
 import { createHash } from "node:crypto";
-import { existsSync, readFileSync } from "node:fs";
-import { join } from "node:path";
 
 export interface DashboardModelRoiRow {
   readonly model: string;
@@ -135,22 +133,6 @@ function toRoiRows(map: Map<string, RawBucket>): DashboardModelRoiRow[] {
     });
 }
 
-function readRawEvents(home: string): RawEvent[] {
-  const eventsPath = join(home, ".shipwright", "events.jsonl");
-  if (!existsSync(eventsPath)) return [];
-  const events: RawEvent[] = [];
-  for (const line of readFileSync(eventsPath, "utf8").split("\n")) {
-    const t = line.trim();
-    if (!t) continue;
-    try {
-      events.push(JSON.parse(t) as RawEvent);
-    } catch {
-      // Ignore malformed JSONL line
-    }
-  }
-  return events;
-}
-
 function buildDashboardRecommendations(models: readonly DashboardModelRoiRow[]): string[] {
   const priced = models.filter((m) => m.costPerMergedPrUsd !== null && m.merged >= 2);
   if (priced.length < 2) return [];
@@ -170,9 +152,9 @@ function buildDashboardRecommendations(models: readonly DashboardModelRoiRow[]):
   return [];
 }
 
-export function loadModelRoiSummary(home: string, windowDays: number, now = new Date()): DashboardRoiSummary {
+export function loadModelRoiSummary(events: readonly RawEvent[], windowDays: number, now = new Date()): DashboardRoiSummary {
   const cutoff = Math.floor(now.getTime() / 1000) - windowDays * 86_400;
-  const models = toRoiRows(accumulateRawEvents(readRawEvents(home), cutoff));
+  const models = toRoiRows(accumulateRawEvents(events, cutoff));
   const totalRuns = models.reduce((s, m) => s + m.runs, 0);
   const totalMerged = models.reduce((s, m) => s + m.merged, 0);
   const totalCostUsd = r2(models.reduce((s, m) => s + m.totalCostUsd, 0));

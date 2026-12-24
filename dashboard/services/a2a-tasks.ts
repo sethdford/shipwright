@@ -1,5 +1,6 @@
 /** A2A v1.0 JSON-RPC 2.0 Task Lifecycle Engine for `POST /a2a` (F12-compliant dashboard service). */
 import { randomUUID } from "node:crypto";
+import type { DaemonEvent } from "../types/index.js";
 import { buildDashboardAgentCard, loadModelRoiSummary } from "./frontier.js";
 
 export type A2ATaskState = "submitted" | "working" | "completed" | "canceled" | "failed";
@@ -33,6 +34,12 @@ export function clearA2ATasks(): void {
   taskStore.clear();
 }
 
+export interface A2AEnv {
+  readonly origin: string;
+  readonly version?: string;
+  readEvents(): readonly DaemonEvent[];
+}
+
 function extractText(params: Record<string, unknown>): string {
   const msg = params.message as { parts?: Array<{ text?: string }> } | undefined;
   if (Array.isArray(msg?.parts)) {
@@ -44,14 +51,14 @@ function extractText(params: Record<string, unknown>): string {
 function executeSkill(
   skill: string,
   inputText: string,
-  env: { home: string; origin: string; version?: string },
+  env: A2AEnv,
 ): { state: A2ATaskState; artifacts: A2ATaskArtifact[] } {
   if (skill === "model-roi") {
     const days = Number.parseInt(inputText.match(/\d+/)?.[0] ?? "30", 10) || 30;
     return {
       state: "completed",
       artifacts: [
-        { name: "model-roi-report", mimeType: "application/json", data: loadModelRoiSummary(env.home, days) },
+        { name: "model-roi-report", mimeType: "application/json", data: loadModelRoiSummary(env.readEvents(), days) },
       ],
     };
   }
@@ -81,7 +88,7 @@ function executeSkill(
 
 function handleTasksSend(
   params: Record<string, unknown>,
-  env: { home: string; origin: string; version?: string },
+  env: A2AEnv,
 ): A2ATaskRecord {
   const id = typeof params.id === "string" && params.id.trim() ? params.id.trim() : randomUUID();
   const skill = typeof params.skill === "string" && params.skill.trim() ? params.skill.trim() : "autonomous-pipeline";
@@ -115,7 +122,7 @@ function handleTaskLookup(
 
 export function dispatchA2ARpc(
   body: unknown,
-  env: { home: string; origin: string; version?: string },
+  env: A2AEnv,
 ): { status: number; payload: Record<string, unknown> } {
   if (!body || typeof body !== "object") {
     return {
@@ -141,7 +148,7 @@ export function dispatchA2ARpc(
 /** Handles `tasks/sendSubscribe` returning a real A2A v1.0 SSE stream (submitted -> working -> final). */
 export function createA2AStreamResponse(
   body: unknown,
-  env: { home: string; origin: string; version?: string },
+  env: A2AEnv,
   extraHeaders: Record<string, string> = {},
 ): Response {
   const req = (body && typeof body === "object" ? body : {}) as JsonRpcRequest;
