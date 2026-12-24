@@ -13,6 +13,7 @@ Shipwright works on issues in its own repository. This page counts every one it 
 ## How it counts
 
 - **Tried** means a pipeline run was started for the issue. GitHub's own list of runs decides that, so a failed run can't be left out. An issue counts once, however many runs it took.
+- **A big issue that was split** into small ones also counts once. It merged with no help only when every piece did.
 - **Merged with no help** means the pipeline wrote every commit, passed its own checks and merged the pull request itself, and nobody restarted it after a stop. Automatic retries are allowed.
 - **Why** is the reason from the last run. A bug in Shipwright or a refused model account counts against it, like any other stop.
 - **Cost** is what the tokens would cost at API prices. It is blank when a run didn't record it, as before December 23, 2026.

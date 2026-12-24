@@ -25,9 +25,20 @@ export interface RawPr {
   readonly botComments: readonly RawComment[];
 }
 
+export interface SplitPiece {
+  readonly parent: number;
+  readonly index: number;
+  readonly of: number;
+}
+
 export interface RawIssue {
   readonly number: number;
   readonly title: string;
+  readonly open: boolean;
+  /** The labels it has now. */
+  readonly labels: readonly string[];
+  /** Set on a small issue that is one piece of a big one. */
+  readonly piece: SplitPiece | null;
   readonly labelled: readonly { readonly label: string; readonly at: string }[];
   /** Comments by github-actions[bot] only: a marker typed by anyone else is not evidence (ADR-0007). */
   readonly botComments: readonly RawComment[];
@@ -35,7 +46,7 @@ export interface RawIssue {
   readonly prs: readonly RawPr[];
 }
 
-/** The `pipeline.completed` line a run leaves in the shared event log (ADR-0055). */
+/** The `pipeline.completed` (or, without an outcome, `pipeline.waiting`) line a run leaves in the shared event log (ADR-0055). */
 export interface RunEvent {
   readonly gh_run_id?: string;
   readonly outcome?: string;
@@ -77,6 +88,8 @@ export interface IssueRecord {
   readonly runMinutes: number;
   /** Cost at API prices over all runs; null when a run did not record it. */
   readonly costUsd: number | null;
+  /** The small issues it was worked off as, when it was split. */
+  readonly pieces?: readonly number[];
 }
 
 export interface Tally {
