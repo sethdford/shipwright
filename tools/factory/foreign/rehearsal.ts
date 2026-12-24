@@ -12,7 +12,23 @@ interface Acceptance {
   readonly test: string;
   /** What an engineer types to run it in the agent's sandbox. */
   readonly run: string;
+  /** How to run one test file, for a project where Shipwright cannot tell by itself. */
+  readonly runOne?: readonly string[];
 }
+
+const OLD_9236 = `import { expect, test } from "bun:test";
+import { mkdtempSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { BunProcessRunner } from "../process/bun-process-runner";
+import { GitPipelineOps } from "./git-pipeline-ops";
+
+test("AC-1: ruff formats a Python repository", async () => {
+  const dir = mkdtempSync(join(tmpdir(), "ac-"));
+  writeFileSync(join(dir, "pyproject.toml"), "[tool.ruff]\\n");
+  const ops = new GitPipelineOps(new BunProcessRunner(), {});
+  expect(await ops.detectFormatCmd(dir)).toBe("ruff format .");
+});`;
 
 const ACCEPTANCE: Readonly<Record<string, Acceptance>> = {
   "attrs-names": {
@@ -86,6 +102,12 @@ func TestAC1SuggestInSubcommands(t *testing.T) {
 	}
 }`,
   },
+  "issue-9236": {
+    path: "src/adapters/delivery/format-acceptance.test.ts",
+    run: "bun test src/adapters/delivery/format-acceptance.test.ts",
+    runOne: ["bun", "test", "{file}"],
+    test: OLD_9236,
+  },
 };
 
 const fence = (label: string, body: string) => `\`\`\`${label}\n${body}\n\`\`\``;
@@ -96,6 +118,7 @@ function acceptance(c: ForeignCase): string {
   const manifest = {
     criteria: [{ id: "AC-1", text: c.title }],
     tests: [{ path: known.path, criteria: ["AC-1"] }],
+    ...(known.runOne ? { run: known.runOne } : {}),
   };
   return [
     fence("acceptance.json", JSON.stringify(manifest)),

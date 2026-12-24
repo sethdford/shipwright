@@ -8,6 +8,8 @@ export interface ForeignCase {
   readonly repo: string;
   /** The commit that fixed it upstream; the project starts at its parent. */
   readonly fix: string;
+  /** Where the issue can be read, when it is not only the commit. */
+  readonly url?: string;
   readonly title: string;
   readonly body: string;
   /** Files of the fix that hold its tests: put over the result before the hidden run. */

@@ -1,6 +1,6 @@
 import { execFileSync } from "node:child_process";
 import { existsSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
-import { tmpdir } from "node:os";
+import { homedir, tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import type { ForeignCase } from "./cases";
 
@@ -15,15 +15,24 @@ const git = (cwd: string, ...args: string[]) =>
     timeout: CLONE_MS,
   });
 
-/** The upstream repository, cloned once for each run of this program (or kept in FOREIGN_CLONES). */
+/**
+ * The upstream repository, cloned once (into FOREIGN_CLONES, if set). It holds the fix, so it is kept
+ * in the home folder, which the agent's sandbox hides, and not in the temporary folder.
+ */
 export function upstream(c: ForeignCase): string {
-  const all = process.env.FOREIGN_CLONES ?? join(tmpdir(), "sw-foreign-clones");
+  const all = process.env.FOREIGN_CLONES ?? join(homedir(), ".cache", "sw-foreign-clones");
   const dir = join(all, c.repo.replace("/", "--"));
   mkdirSync(all, { recursive: true });
   if (!existsSync(join(dir, "HEAD"))) {
     git(all, "clone", "-q", "--bare", "--filter=blob:none", `https://github.com/${c.repo}`, dir);
   }
+  if (!hasCommit(dir, c.fix)) git(dir, "fetch", "-q", "origin", c.fix);
   return dir;
+}
+
+function hasCommit(dir: string, sha: string): boolean {
+  const env = { ...process.env, GIT_NO_LAZY_FETCH: "1" };
+  return Bun.spawnSync(["git", "cat-file", "-e", sha], { cwd: dir, env }).exitCode === 0;
 }
 
 /** Its files at `ref`, with no history: nothing in them leads to the fix. */

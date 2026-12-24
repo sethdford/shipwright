@@ -21,7 +21,7 @@ on:
         description: "For lessons: how often each issue is built on each side"
         default: "1"
       cases:
-        description: "For foreign: which projects, such as attrs-names; empty for all"
+        description: "For foreign: which projects, such as attrs-names or issue-9236 (an old issue of ours); empty for all but ours"
         default: ""
   schedule:
     - cron: "0 2 * * 0" # Weekly Sunday 2am UTC
@@ -56,9 +56,12 @@ jobs:
 
       - name: Prove that the hidden tests are fair
         if: inputs.scenario == 'foreign'
+        env:
+          CASES: ${{ inputs.cases }}
         run: |
           pipx install uv==0.11.32
-          bun run foreign check
+          read -ra cases <<<"$CASES"
+          bun run foreign check ${cases[@]+"${cases[@]}"}
 
       - name: Split old issues with the real model
         if: inputs.scenario == 'decompose'
