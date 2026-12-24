@@ -46,3 +46,26 @@ describe("detectFormatCmd", () => {
     );
   });
 });
+
+describe("detectTestRulesCmd", () => {
+  test("names the repo's arch:tests script with its package manager", async () => {
+    const pkg = '{"scripts":{"arch:tests":"bun tools/test-rules/test-rules.ts"}}';
+    expect(await ops().detectTestRulesCmd(repo({ "package.json": pkg, "bun.lock": "" }))).toBe(
+      "bun run arch:tests",
+    );
+    env?.cleanup();
+    expect(await ops().detectTestRulesCmd(repo({ "package.json": pkg }))).toBe(
+      "npm run arch:tests",
+    );
+  });
+
+  test("finds nothing without the script, without package.json, or with a broken one", async () => {
+    expect(
+      await ops().detectTestRulesCmd(repo({ "package.json": '{"scripts":{"arch":"x"}}' })),
+    ).toBe("");
+    env?.cleanup();
+    expect(await ops().detectTestRulesCmd(repo({}))).toBe("");
+    env?.cleanup();
+    expect(await ops().detectTestRulesCmd(repo({ "package.json": "{" }))).toBe("");
+  });
+});

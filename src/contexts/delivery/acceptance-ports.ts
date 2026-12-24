@@ -21,6 +21,12 @@ export interface AcceptancePrepareRequest extends AcceptanceRequest {
    * they fail the repository's own lint in CI.
    */
   readonly formatCmd?: string;
+  /**
+   * The repository's check of test files against its own rules, run with the test paths appended
+   * before the tests are proven red and locked. A locked test that breaks them can never pass the
+   * repository's checks, because nobody may edit it (#9280).
+   */
+  readonly rulesCmd?: string;
   /** Why the engineer says that no correct change can pass the locked tests (ADR-0058). */
   readonly objection?: string;
 }
