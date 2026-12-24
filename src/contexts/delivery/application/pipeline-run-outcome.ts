@@ -34,7 +34,20 @@ export function completionEvent(
 }
 
 /**
- * Where a CI run leaves its `pipeline.completed` event for the workflow to add to the shared event
+ * A run that waits for a person has no outcome, but it has cost something: without this event the
+ * budget of a split issue (ADR-0064) could only guess.
+ */
+function waitingEvent(
+  final: PipelineState,
+  startedAt: string,
+  nowMs: number,
+): Record<string, unknown> {
+  const { result: _result, outcome: _outcome, ...facts } = completionEvent(final, startedAt, nowMs);
+  return { ...facts, stage: final.currentStage || undefined };
+}
+
+/**
+ * Where a CI run leaves its `pipeline.completed` or `pipeline.waiting` event for the workflow to add to the shared event
  * log: the run's database is gone when the runner is, and the run retro reads that log.
  */
 export const RUN_OUTCOME_ARTIFACT = ".claude/pipeline-artifacts/run-outcome.json";
@@ -45,18 +58,21 @@ export async function emitDoraCompletionEvent(
   ports: PipelinePorts,
   repoRoot?: string,
 ): Promise<void> {
-  if (final.status === "waiting_approval") return;
+  const waits = final.status === "waiting_approval";
   const nowMs = ports.now();
-  const data = completionEvent(final, startedAt, nowMs);
+  const data = waits
+    ? waitingEvent(final, startedAt, nowMs)
+    : completionEvent(final, startedAt, nowMs);
   const at = new Date(nowMs).toISOString();
   if (repoRoot) {
     const line = JSON.stringify({
       ts: at.replace(/\.\d{3}Z$/, "Z"),
-      type: "pipeline.completed",
+      type: waits ? "pipeline.waiting" : "pipeline.completed",
       ...data,
     });
     await ports.artifacts.write(`${repoRoot}/${RUN_OUTCOME_ARTIFACT}`, `${line}\n`);
   }
+  if (waits) return;
   const enq = await ports.durability.queue.enqueue({
     pool: DORA_EVENTS_STREAM,
     runId: DORA_EVENTS_STREAM,

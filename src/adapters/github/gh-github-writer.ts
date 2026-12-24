@@ -146,17 +146,17 @@ export class GhGithubWriter
     );
   }
 
-  editIssueLabels(
-    fence: FenceToken,
-    key: IdempotencyKey,
-    issueNumber: number,
-    addLabels: readonly string[],
-  ) {
-    const flags = h.labelFlags({ add: addLabels });
+  editIssueLabels(fence: FenceToken, key: IdempotencyKey, issue: number, add: readonly string[]) {
+    const flags = h.labelFlags({ add });
     if (flags.length === 0) return Promise.resolve(ok("unchanged" as const));
     return patiently(this.sleep, () =>
-      this.fencedGh(fence, key, ["issue", "edit", String(issueNumber), ...flags]),
+      this.fencedGh(fence, key, ["issue", "edit", String(issue), ...flags]),
     );
+  }
+
+  /** Creates the label, or gives an existing one this text. */
+  ensureLabel(fence: FenceToken, key: IdempotencyKey, name: string, text: string) {
+    return this.fencedGh(fence, key, ["label", "create", name, "--force", "--description", text]);
   }
 
   commentOnIssue(fence: FenceToken, key: IdempotencyKey, issue: number, body: string) {

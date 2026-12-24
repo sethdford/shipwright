@@ -4,6 +4,7 @@ import {
   analyzeCriticalPath,
   type DecomposeAnalysis,
   type DecomposeCommandRequest,
+  type DecomposeRunOutcome,
   parseDecomposeAnalysis,
   parseDecomposeArgs,
   renderDecomposeHelp,
@@ -12,13 +13,9 @@ import {
   visualizeDecomposeDag,
 } from "../domain/decompose";
 import type { DecomposePort } from "../ports";
+import type { SplitPort } from "../split-ports";
 import { analyzeIssue } from "./decompose-analysis";
-
-export interface DecomposeRunOutcome {
-  readonly exitCode: number;
-  readonly stdout: string;
-  readonly stderr: string;
-}
+import { advanceSplits, affordRun, splitIssue } from "./split";
 
 async function resolveAnalysis(
   issue: string,
@@ -147,11 +144,27 @@ async function handleFileCommand(
   return handleSchedule(analysis, req.issue, port);
 }
 
+type SplitRequest = Extract<DecomposeCommandRequest, { kind: "issue-split" | "advance" }>;
+
+async function handleSplit(
+  req: SplitRequest,
+  port: DecomposePort,
+  splits: () => SplitPort,
+): Promise<DecomposeRunOutcome> {
+  const refuse = (why: string) => ({ exitCode: 1, stdout: "", stderr: `✗ ${why}\n` });
+  if (port.isOffline()) return refuse("Split issues live on GitHub, and NO_GITHUB is set");
+  if (req.kind === "advance") return advanceSplits(splits());
+  const issue = Number(req.issue);
+  if (!Number.isInteger(issue) || issue <= 0) return refuse(`Invalid issue number: ${req.issue}`);
+  return req.verb === "split" ? splitIssue(issue, splits(), port) : affordRun(issue, splits());
+}
+
 /** Runs `shipwright decompose` against an injected `DecomposePort`. */
 export async function runDecompose(
   argv: readonly string[],
   port: DecomposePort,
   version: string,
+  splits: () => SplitPort,
 ): Promise<DecomposeRunOutcome> {
   const parsed = parseDecomposeArgs(argv);
   if (!parsed.ok) {
@@ -168,5 +181,6 @@ export async function runDecompose(
   if (req.kind === "analyze") return handleAnalyze(req.issue, port);
   if (req.kind === "decompose") return handleDecomposeOrAuto(req.issue, false, port);
   if (req.kind === "auto") return handleDecomposeOrAuto(req.issue, true, port);
+  if (req.kind === "issue-split" || req.kind === "advance") return handleSplit(req, port, splits);
   return handleFileCommand(req, port);
 }

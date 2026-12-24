@@ -9,7 +9,7 @@ export const decomposeCommand: Command = {
   usage: renderDecomposeHelp().trimEnd(),
   moreFlags: ["--version"],
   async run(args, ctx) {
-    const outcome = await runDecompose(args, ctx.decompose(), ctx.version);
+    const outcome = await runDecompose(args, ctx.decompose(), ctx.version, ctx.split);
     if (outcome.stdout) ctx.io.out(outcome.stdout.replace(/\n$/, ""));
     if (outcome.stderr) ctx.io.err(outcome.stderr.replace(/\n$/, ""));
     return outcome.exitCode;

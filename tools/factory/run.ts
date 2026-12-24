@@ -43,7 +43,9 @@ async function drive(s: Scenario, world: World, output: string[]) {
     const code = await does(world).exited;
     if (code !== 0) output.push(`what the person did failed with exit code ${code}`);
   }
+  const beside = s.beside?.(world, () => s.over(world) || Date.now() > deadline);
   const finished = await until(() => s.over(world), deadline);
+  output.push(...((await beside) ?? []));
   await Bun.sleep(SETTLE_MS);
   const crashed = daemon.exitCode;
   const stop = world.shipwright("daemon", "stop");

@@ -435,11 +435,86 @@ jobs:
           gh issue edit "$ISSUE_NUMBER" --remove-label "shipwright" || true
 
   # ────────────────────────────────────────────────────────────────────────────
+  # Stage 1b: Split — an issue that a person labelled `split:ok` becomes several small ones (ADR-0064)
+  # ────────────────────────────────────────────────────────────────────────────
+  # The pieces go through this workflow one after the other (shipwright-dispatch.yml starts the next
+  # one), so this run ends here. An issue that fits one pull request goes on to the pipeline job.
+  split:
+    needs: triage
+    if: needs.triage.outputs.approved == 'true' && github.event.inputs.approve_run == ''
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    permissions:
+      contents: read
+      issues: write
+    outputs:
+      split: ${{ steps.split.outputs.split }}
+    env:
+      ISSUE_NUMBER: ${{ github.event.inputs.issue_number }}
+      GH_REPO: ${{ github.repository }}
+    steps:
+      - name: Look for the label
+        id: allowed
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          if ! LABELS=$(gh issue view "$ISSUE_NUMBER" --json labels --jq '[.labels[].name | ascii_downcase]'); then
+            echo "::error::cannot read the labels of #$ISSUE_NUMBER"
+            exit 1
+          fi
+          # split:parent too: a run for an issue that is already split must not build it whole.
+          if ! ASKED=$(jq -r 'any(.[]; . == "split:ok" or . == "split:parent")' <<<"$LABELS"); then
+            echo "::error::unreadable labels of #$ISSUE_NUMBER"
+            exit 1
+          fi
+          echo "asked=$ASKED" >> "$GITHUB_OUTPUT"
+
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        if: steps.allowed.outputs.asked == 'true'
+        with:
+          persist-credentials: false
+
+      - name: Snapshot the agent permission policy (#8614)
+        if: steps.allowed.outputs.asked == 'true'
+        run: scripts/ci/snapshot-agent-policy.sh
+
+      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
+        if: steps.allowed.outputs.asked == 'true'
+        with:
+          bun-version: 1.4.5
+
+      - name: Install Shipwright, Claude Code and the agent sandbox
+        if: steps.allowed.outputs.asked == 'true'
+        run: |
+          bun install --frozen-lockfile --ignore-scripts
+          npm install -g @anthropic-ai/claude-code@2.1.301
+          scripts/ci/agent-sandbox-setup.sh
+
+      - name: Split the issue
+        if: steps.allowed.outputs.asked == 'true'
+        id: split
+        env:
+          CLAUDE_CODE_OAUTH_TOKEN: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          # Exit 0: split (now or before). Exit 3: it fits one pull request. Anything else is a failure.
+          RC=0
+          bun src/cli.ts decompose split "$ISSUE_NUMBER" || RC=$?
+          case "$RC" in
+            0) echo "split=true" >> "$GITHUB_OUTPUT" ;;
+            3) echo "split=false" >> "$GITHUB_OUTPUT" ;;
+            *) echo "::error::#$ISSUE_NUMBER was not split (exit $RC)"; exit 1 ;;
+          esac
+
+  # ────────────────────────────────────────────────────────────────────────────
   # Stage 2: Pipeline — autonomous agent processes the approved issue
   # ────────────────────────────────────────────────────────────────────────────
   pipeline:
-    needs: triage
-    if: needs.triage.outputs.approved == 'true'
+    needs: [triage, split]
+    # `split` is skipped when a waiting run is taken up. A failed one stops here.
+    if: >-
+      !cancelled() && needs.triage.result == 'success' && needs.triage.outputs.approved == 'true' &&
+      (needs.split.result == 'skipped' || (needs.split.result == 'success' && needs.split.outputs.split != 'true'))
     runs-on: ubuntu-latest
     # Generous timeout — watchdog handles stuck detection via heartbeat signals
     timeout-minutes: 180
@@ -642,6 +717,8 @@ jobs:
       - name: Check claim lock and pipeline start cap
         id: claim_check
         shell: bash
+        env:
+          TRIGGERED_BY: ${{ github.triggering_actor }}
         run: |
           # A failed read stops the run and writes skip=true, so the steps that follow (the failure
           # notices, the state persist, the dashboard webhook) do nothing for this run (#8574 review).
@@ -691,6 +768,27 @@ jobs:
             gh issue edit "$ISSUE_NUMBER" --remove-label "shipwright" 2>/dev/null || true
             echo "skip=true" >> "$GITHUB_OUTPUT"
             exit 0
+          fi
+
+          # A piece of a split issue shares one budget with the other pieces (ADR-0064). A run that a
+          # person started is their answer to a spent budget, so only the bot's runs are asked.
+          if ! IS_PIECE=$(jq -r 'any(.labels[].name; ascii_downcase == "split:piece")' <<<"$LABELS_JSON"); then
+            stop_closed "unreadable labels of #$ISSUE_NUMBER; not starting a pipeline"
+          fi
+          if [ "$IS_PIECE" = "true" ] && [ "$TRIGGERED_BY" = "github-actions[bot]" ]; then
+            RC=0
+            ANSWER=$(shipwright decompose afford "$ISSUE_NUMBER") || RC=$?
+            echo "$ANSWER"
+            if [ "$RC" -eq 3 ]; then
+              if ! gh issue comment "$ISSUE_NUMBER" --body "$ANSWER" \
+                || ! gh issue edit "$ISSUE_NUMBER" --add-label shipwright-stuck; then
+                stop_closed "cannot say on #$ISSUE_NUMBER that its budget is spent"
+              fi
+              echo "skip=true" >> "$GITHUB_OUTPUT"
+              exit 0
+            elif [ "$RC" -ne 0 ]; then
+              stop_closed "cannot tell what the split issue of #$ISSUE_NUMBER has spent; not starting a pipeline"
+            fi
           fi
 
           echo "skip=false" >> "$GITHUB_OUTPUT"
@@ -1161,7 +1259,7 @@ jobs:
   # A run that a person started has its event and needs no second one. Whether there is a retry is
   # decided there, behind the gates (ADR-0062).
   ask-for-retry:
-    needs: [open-check, triage, pipeline]
+    needs: [open-check, triage, split, pipeline]
     if: always() && github.triggering_actor == 'github-actions[bot]' && (contains(needs.*.result, 'failure') || contains(needs.*.result, 'cancelled'))
     runs-on: ubuntu-latest
     timeout-minutes: 5

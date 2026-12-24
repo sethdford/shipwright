@@ -441,6 +441,10 @@ COMMANDS
   analyze <num>              Have Claude judge the issue; saves nothing
   decompose <num>            Same, and save the subtasks for the pipeline's plan
   auto <num>                 Same as decompose, without output
+  split <num>                File the subtasks as issues that the pipeline works off one by one;
+                             needs the label split:ok (exit 3: fits one pull request)
+  advance                    Start the next piece of every split issue, or close a finished one
+  afford <num>               May the pipeline start one more run for this piece? (exit 3: no)
   schedule <file> [issue]    Create execution schedule from analysis JSON
   critical-path <file>       Analyze critical path (bottlenecks)
   visualize <file> [fmt]     Render DAG (text or mermaid format)

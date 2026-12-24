@@ -204,6 +204,25 @@ When the daemon started the run and is still running, leave out the second comma
 
 `--skip-gates` does not skip this. These changes always wait: shell scripts and other files without mutation support, projects whose tests don't run in a fresh clone, and pull requests that the steward had to fix. See [ADR-0047](https://github.com/sethdford/shipwright/blob/main/docs/adr/0047-merge-follows-the-proved-rule.md).
 
+## Issues too big for one pull request
+
+A pull request above 150 lines or 6 files always waits for you. Put the label `split:ok` on a big issue, next to `shipwright`, and Shipwright makes several small issues of it:
+
+- Each small issue goes through the whole pipeline and merges, or waits, under the rule above.
+- They run one after the other. The next one starts when the one before it is merged, and builds on it.
+- Together they may spend $36. Shipwright starts no run that could go above it, retries included.
+- When one fails or waits for you, the split stops and the big issue says why. It goes on when that small issue is closed as completed.
+- When all are merged, Shipwright closes the big issue.
+
+An issue that fits one pull request goes through the pipeline as usual. On GitHub Actions all this happens by itself, with up to 15 minutes between two pieces. On your own computer, use:
+
+```bash
+shipwright decompose split 119
+shipwright decompose advance
+```
+
+`advance` hands the next piece to the daemon, so run it again after each merge, or on a timer. See [ADR-0064](https://github.com/sethdford/shipwright/blob/main/docs/adr/0064-a-big-issue-becomes-small-ones.md).
+
 ## When a run has spent its budget
 
 The plan gives each run a budget by the size of its task: $2, $5, $12, $25 or $50. A run that has spent it waits before its next agent stage and says so on the issue. One approval adds the same amount again:
