@@ -1,10 +1,13 @@
 #!/usr/bin/env bash
 # retry-state.sh <issue-number> <run-id> — what auto-retry may trust about an issue, as JSON
-# {"retry": N, "abandoned": true|false} (ADR-0007).
+# {"retry": N, "abandoned": true|false, "retried": true|false, "watchdog_cancelled": true|false}
+# (ADR-0007, ADR-0062).
 #
 #   retry      the HIGHEST `SHIPWRIGHT-RETRY: N` marker in a bot-authored comment (never the
 #              last one), 0 when there is none.
 #   abandoned  a bot-authored comment carries `SHIPWRIGHT-WATCHDOG-ABANDON: <run-id>`.
+#   retried    a bot-authored comment carries `SHIPWRIGHT-FAILED-RUN: <run-id>`: this run got its retry.
+#   watchdog_cancelled  a bot-authored comment carries `SHIPWRIGHT-WATCHDOG-CANCEL: <run-id>`.
 #
 # A marker counts only as a whole line `<!-- MARKER: value -->` (a trailing CR is ignored), so
 # text quoted mid-line, such as a logged error, never forms one.
@@ -58,5 +61,7 @@ if [[ "$any_retry" -gt 0 && "$bot_retry" -eq 0 ]]; then
     fail "issue #${issue} has retry markers not written by the bot (any author: ${any_retry}, bot: 0); refusing to retry"
 fi
 
-jq -c --arg abandon "<!-- SHIPWRIGHT-WATCHDOG-ABANDON: ${run_id} -->" --argjson retry "$bot_retry" \
-    "{retry: \$retry, abandoned: (${MARKER_LINES} | any(.[]; . == \$abandon))}" <<<"$bot_json"
+jq -c --arg run "$run_id" --argjson retry "$bot_retry" "${MARKER_LINES}"' as $lines
+    | def marked($name): any($lines[]; . == "<!-- SHIPWRIGHT-\($name): \($run) -->");
+    {retry: $retry, abandoned: marked("WATCHDOG-ABANDON"), retried: marked("FAILED-RUN"),
+     watchdog_cancelled: marked("WATCHDOG-CANCEL")}' <<<"$bot_json"

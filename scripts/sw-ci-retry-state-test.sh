@@ -52,7 +52,8 @@ NL=$'\n'
 
 print_test_section "retry count"
 comments
-assert_eq "no comments: retry 0, not abandoned" '{"retry":0,"abandoned":false}' "$(state 7 99)"
+assert_eq "no comments: retry 0, not abandoned" \
+  '{"retry":0,"abandoned":false,"retried":false,"watchdog_cancelled":false}' "$(state 7 99)"
 
 comments "bot|intro${NL}<!-- SHIPWRIGHT-RETRY: 1 -->${NL}<!-- SHIPWRIGHT-RETRY-CATEGORY: TRANSIENT -->" \
     "bot|<!-- SHIPWRIGHT-RETRY: 3 -->" "bot|<!-- SHIPWRIGHT-RETRY: 2 -->"
@@ -90,6 +91,15 @@ comments "mallory|<!-- SHIPWRIGHT-WATCHDOG-ABANDON: 99 -->"
 assert_eq "a forged ABANDON marker is ignored" "false" "$(state 7 99 | jq '.abandoned')"
 comments "bot|see <!-- SHIPWRIGHT-WATCHDOG-ABANDON: 99 -->"
 assert_eq "an ABANDON marker mid-line is ignored" "false" "$(state 7 99 | jq '.abandoned')"
+
+for pair in "FAILED-RUN:retried" "WATCHDOG-CANCEL:watchdog_cancelled"; do
+  marker="${pair%%:*}" field="${pair##*:}"
+  comments "bot|<!-- SHIPWRIGHT-$marker: 99 -->"
+  assert_eq "a bot $marker marker for this run: $field" "true" "$(state 7 99 | jq ".$field")"
+  assert_eq "$marker for another run: not $field" "false" "$(state 7 999 | jq ".$field")"
+  comments "mallory|<!-- SHIPWRIGHT-$marker: 99 -->"
+  assert_eq "a forged $marker marker is ignored" "false" "$(state 7 99 | jq ".$field")"
+done
 
 print_test_section "fails closed"
 expect_exit "rejects a non-numeric issue" 2 "$RETRY_STATE" "7;x" 99

@@ -58,7 +58,8 @@ run through: the first run created after the cool-down is the probe.
   run is refused with a notice; to run it again, follow Re-run an issue manually. An issue with a bot
   comment containing `SHIPWRIGHT-DISPATCHED`, `SHIPWRIGHT-RETRY`, `Shipwright Pipeline` or
   `Pipeline Auth Failure` is never dispatched again automatically; retries belong to
-  `shipwright-auto-retry.yml` (at most 3, from the highest bot `SHIPWRIGHT-RETRY` marker).
+  `shipwright-auto-retry.yml` (at most 3, from the highest bot `SHIPWRIGHT-RETRY` marker). It also sees runs
+  that the queue started, retries each run once, and leaves a run that you cancelled alone (ADR-0062).
 - **Daemon final failure.** A failed issue loses the watch label and gets `pipeline/failed`. If the
   watch label could not be removed, `.final_failed` in the daemon state holds it until a human
   removes the labels it was marked with.
@@ -103,7 +104,7 @@ loop, `shipwright-sweep.yml` since 2026-10-14. In order:
 8. In dispatch logs: the gate report (one JSON line per check, with each gate's verdict and any budget
    no-data warning), at most 3 dispatches, a `SHIPWRIGHT-DISPATCHED` comment before
    each, no read failures. In auto-retry logs: the backoff before the gates, and skips that name
-   `held`, `active`, `abandoned`, `exhausted` or `infra`.
+   `held`, `active`, `abandoned`, `repeated`, `stopped`, `exhausted` or `infra`.
 9. Keep `shipwright:pause` ready. Labelling an issue `shipwright` passes the gates and the first-dispatch
    rule first (the label workflow above); a closed gate or a handled issue ends that run with a notice
    and nothing starts. Manual `workflow_dispatch` is an operator action and is not gated: check the gates

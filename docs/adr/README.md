@@ -74,6 +74,7 @@ what agents are told, so do it in its own reviewed PR.
 | [0058](0058-the-engineer-can-object-to-a-locked-test.md) | The engineer can object to a locked acceptance test: an independent reader decides, the writer replaces it at most once, and a person then merges | accepted | Verification |
 | [0059](0059-no-answer-is-not-a-finding.md) | A check that gives no answer is asked again at most twice, never sent to the engineer, and never counts as approval | accepted | Verification |
 | [0060](0060-the-router-sizes-the-team.md) | The router sizes the team of an issue that nobody sized, within the usual budget and attempts; a test specialist reviews large ones | accepted | Intelligence |
+| [0062](0062-a-queued-run-asks-for-its-retry.md) | A failed run that the queue started asks for its own retry, once and behind the same gates; a run that somebody stopped stays stopped | accepted | Delivery |
 
 ## How the records fit together
 
