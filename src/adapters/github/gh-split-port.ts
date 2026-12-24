@@ -1,4 +1,4 @@
-/** GitHub side of split issues (ADR-0063). Reads through `gh`; every write through the fenced writer. */
+/** GitHub side of split issues (ADR-0064). Reads through `gh`; every write through the fenced writer. */
 import { randomUUID } from "node:crypto";
 import { z } from "zod";
 import { checkIntake, type SafetyPorts } from "../../contexts/orchestration";

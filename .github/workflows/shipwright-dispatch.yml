@@ -181,7 +181,7 @@ jobs:
             exit 1
           fi
 
-  # A split issue (ADR-0063): when a piece has merged, hand the next one to the pipeline by its label.
+  # A split issue (ADR-0064): when a piece has merged, hand the next one to the pipeline by its label.
   # The dispatch job comes after this one and starts it, behind the safety gates.
   advance-splits:
     runs-on: ubuntu-latest

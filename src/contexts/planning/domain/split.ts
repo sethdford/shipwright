@@ -1,5 +1,5 @@
 /**
- * A big issue as small ones (ADR-0063): what a piece looks like, which one is next, and what the
+ * A big issue as small ones (ADR-0064): what a piece looks like, which one is next, and what the
  * whole issue has spent. GitHub holds the state, because a CI machine is gone after its run. Pure (F1).
  */
 import type { DecomposeSubtask } from "./decompose";

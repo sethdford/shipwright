@@ -1,4 +1,4 @@
-# 0063. A big issue becomes small ones
+# 0064. A big issue becomes small ones
 
 Status: accepted
 Date: 2026-12-24

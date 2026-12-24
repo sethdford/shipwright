@@ -435,7 +435,7 @@ jobs:
           gh issue edit "$ISSUE_NUMBER" --remove-label "shipwright" || true
 
   # ────────────────────────────────────────────────────────────────────────────
-  # Stage 1b: Split — an issue that a person labelled `split:ok` becomes several small ones (ADR-0063)
+  # Stage 1b: Split — an issue that a person labelled `split:ok` becomes several small ones (ADR-0064)
   # ────────────────────────────────────────────────────────────────────────────
   # The pieces go through this workflow one after the other (shipwright-dispatch.yml starts the next
   # one), so this run ends here. An issue that fits one pull request goes on to the pipeline job.
@@ -770,7 +770,7 @@ jobs:
             exit 0
           fi
 
-          # A piece of a split issue shares one budget with the other pieces (ADR-0063). A run that a
+          # A piece of a split issue shares one budget with the other pieces (ADR-0064). A run that a
           # person started is their answer to a spent budget, so only the bot's runs are asked.
           if ! IS_PIECE=$(jq -r 'any(.labels[].name; ascii_downcase == "split:piece")' <<<"$LABELS_JSON"); then
             stop_closed "unreadable labels of #$ISSUE_NUMBER; not starting a pipeline"

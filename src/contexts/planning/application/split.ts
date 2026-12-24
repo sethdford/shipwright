@@ -1,4 +1,4 @@
-/** `decompose split`, `advance` and `afford`: a big issue as small ones, each through the pipeline (ADR-0063). */
+/** `decompose split`, `advance` and `afford`: a big issue as small ones, each through the pipeline (ADR-0064). */
 import type { AdapterError } from "../../../shared/kernel/ports";
 import { err, ok, type Result } from "../../../shared/kernel/result";
 import type { DecomposeRunOutcome } from "../domain/decompose";

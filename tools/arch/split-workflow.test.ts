@@ -5,7 +5,7 @@ import { fileURLToPath } from "node:url";
 import { parse } from "yaml";
 import { createTestEnv } from "../../src/testing/test-env";
 
-// ADR-0063: the steps of the workflows that split an issue and ask for its budget, run for real with
+// ADR-0064: the steps of the workflows that split an issue and ask for its budget, run for real with
 // bash. `gh`, `bun`, `shipwright` and the comment reader are stand-ins.
 const REPO = fileURLToPath(new URL("../../", import.meta.url));
 const workflow = (name: string) =>

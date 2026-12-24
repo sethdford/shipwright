@@ -120,7 +120,7 @@ export interface CommandContext {
   readonly pipeline: () => PipelinePorts;
   /** Issue complexity and DAG scheduling ports for `shipwright decompose`, built on first call. */
   readonly decompose: () => DecomposePort;
-  /** GitHub as `shipwright decompose split` uses it (ADR-0063), built on first call. */
+  /** GitHub as `shipwright decompose split` uses it (ADR-0064), built on first call. */
   readonly split: () => SplitPort;
   /** Persistent repo/global learning store for `shipwright memory`, built on first call. */
   readonly memory: () => MemoryCliPort;

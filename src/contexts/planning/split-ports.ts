@@ -4,7 +4,7 @@ import type { RunCost, SplitIssue } from "./domain/split";
 
 type Answer<T> = Promise<Result<T, AdapterError>>;
 
-/** GitHub as `decompose split` and `decompose advance` use it (ADR-0063). Writes are fenced (F10). */
+/** GitHub as `decompose split` and `decompose advance` use it (ADR-0064). Writes are fenced (F10). */
 export interface SplitPort {
   issue(number: number): Answer<SplitIssue>;
   /** Every issue with the label, open or closed. A list that may be cut short is an error. */

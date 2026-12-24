@@ -13,7 +13,8 @@ event log and the PRs, and nobody could say how many issues had been tried.
 
 1. **One public record.** `tools/record/run.ts` writes `record/merge-record.json` and `record/README.md` on the
    `shipwright-data` branch, and the website shows the same file. `shipwright-record.yml` rebuilds it after each
-   pipeline run and once a day.
+   pipeline run and once a day. GitHub announces no end of a run that the dispatcher started with the built-in
+   token, so the workflow also looks once an hour, and counts again when a run has ended since.
 2. **It is made from public data.** GitHub's list of pipeline runs decides what was tried, so a run cannot be
    left out. Bot comments, PRs and the shared event log only explain it. A read that fails stops the job and
    leaves the last record in place.

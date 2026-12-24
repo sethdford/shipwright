@@ -35,7 +35,7 @@ export function completionEvent(
 
 /**
  * A run that waits for a person has no outcome, but it has cost something: without this event the
- * budget of a split issue (ADR-0063) could only guess.
+ * budget of a split issue (ADR-0064) could only guess.
  */
 function waitingEvent(
   final: PipelineState,
