@@ -2,48 +2,48 @@
   "schema": 1,
   "repo": "sethdford/shipwright",
   "since": "2026-11-26",
-  "generatedAt": "2026-12-24T19:47:58.379Z",
+  "generatedAt": "2026-12-24T20:13:31.157Z",
   "running": 1,
   "all": {
-    "tried": 22,
+    "tried": 23,
     "mergedAlone": 3,
     "mergedAfterRestart": 0,
     "mergedByPerson": 8,
-    "prOpen": 0,
+    "prOpen": 1,
     "declined": 0,
     "stopped": 11,
-    "ratePercent": 14,
+    "ratePercent": 13,
     "intervalPercent": [
       5,
-      33
+      32
     ]
   },
   "last30Days": {
-    "tried": 22,
+    "tried": 23,
     "mergedAlone": 3,
     "mergedAfterRestart": 0,
     "mergedByPerson": 8,
-    "prOpen": 0,
+    "prOpen": 1,
     "declined": 0,
     "stopped": 11,
-    "ratePercent": 14,
+    "ratePercent": 13,
     "intervalPercent": [
       5,
-      33
+      32
     ]
   },
   "last7Days": {
-    "tried": 14,
+    "tried": 15,
     "mergedAlone": 2,
     "mergedAfterRestart": 0,
     "mergedByPerson": 7,
-    "prOpen": 0,
+    "prOpen": 1,
     "declined": 0,
     "stopped": 5,
-    "ratePercent": 14,
+    "ratePercent": 13,
     "intervalPercent": [
       4,
-      40
+      38
     ]
   },
   "harder": {
@@ -102,6 +102,12 @@
       ]
     },
     {
+      "why": "The change touches a high-risk file",
+      "issues": [
+        9277
+      ]
+    },
+    {
       "why": "The merge rule had no mutation score to go by",
       "issues": [
         9230
@@ -128,6 +134,24 @@
   ],
   "issues": [
     {
+      "issue": 356,
+      "title": "Add RL learning dashboard to shipwright cost show",
+      "group": "main",
+      "outcome": "running",
+      "why": "",
+      "pr": null,
+      "firstRunAt": "2026-12-24T19:50:46Z",
+      "runIds": [
+        51656195479
+      ],
+      "handRestarts": 0,
+      "runMinutes": 2,
+      "costUsd": null,
+      "pieces": [
+        9296
+      ]
+    },
+    {
       "issue": 9280,
       "title": "Acceptance tests that break the repo's own test rules are locked anyway",
       "group": "main",
@@ -148,16 +172,16 @@
       "issue": 9277,
       "title": "retro: pr stops runs: ! [rejected]          HEAD -> feat/issue-119-daemon-pause-queue-on-claude-ses...",
       "group": "main",
-      "outcome": "running",
-      "why": "",
-      "pr": null,
+      "outcome": "pr_open",
+      "why": "The change touches a high-risk file",
+      "pr": 9300,
       "firstRunAt": "2026-12-24T12:38:27Z",
       "runIds": [
         51586688143,
         51652406648
       ],
       "handRestarts": 1,
-      "runMinutes": 59,
+      "runMinutes": 105,
       "costUsd": null
     },
     {
