@@ -118,6 +118,7 @@ describe("the issue points at each run's log", () => {
           failed_stage: "pr",
           reason: "x",
           gh_run_id: "51456820861",
+          main_sha: "0a7aa5e5".padEnd(40, "0"),
         },
         {
           type: "pipeline.completed",
@@ -132,7 +133,8 @@ describe("the issue points at each run's log", () => {
       0,
     );
     const { body } = renderRetroIssue(cause ?? (undefined as never));
-    expect(body).toContain("- run `r1`, log: Actions run 51456820861");
+    expect(body).toContain("- run `r1`, log: Actions run 51456820861, on 0a7aa5e50000");
+    expect(body).toContain("git log <commit>..origin/main");
     expect(body).not.toContain("evil");
   });
 });

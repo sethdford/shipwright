@@ -14,6 +14,8 @@ export interface RetroRunEvent {
   readonly pr_url?: string;
   /** The GitHub Actions run that ran it, added by the pipeline workflow. */
   readonly gh_run_id?: string;
+  /** The commit of the repository the run started from (the workflow's GITHUB_SHA). */
+  readonly main_sha?: string;
   readonly outcome?: string;
   readonly failed_stage?: string;
   readonly reason?: string;
@@ -24,6 +26,7 @@ export interface RetroRunRef {
   readonly issue?: number | string;
   readonly prUrl?: string;
   readonly ghRunId?: string;
+  readonly mainSha?: string;
 }
 
 export interface RetroCause {
@@ -77,6 +80,7 @@ export function findRetroCauses(
       issue: e.issue,
       prUrl: e.pr_url,
       ghRunId: e.gh_run_id,
+      mainSha: e.main_sha,
     };
     const seen = byKey.get(key);
     byKey.set(
@@ -106,7 +110,8 @@ export function renderRetroIssue(cause: RetroCause): { title: string; body: stri
     const pr = r.prUrl ? ` (${r.prUrl})` : "";
     // Only digits: the id goes into a link, and the event log is not trusted text.
     const log = /^\d+$/.test(r.ghRunId ?? "") ? `, log: Actions run ${r.ghRunId}` : "";
-    return `- run \`${r.runId}\`${issue}${pr}${log}`;
+    const sha = /^[0-9a-f]{40}$/.test(r.mainSha ?? "") ? `, on ${r.mainSha?.slice(0, 12)}` : "";
+    return `- run \`${r.runId}\`${issue}${pr}${log}${sha}`;
   });
   const body = [
     retroMarker(cause.id),
@@ -119,6 +124,8 @@ export function renderRetroIssue(cause: RetroCause): { title: string; body: stri
     "",
     "Runs:",
     ...runs,
+    "",
+    "A run may have started before a fix that has since merged. First check whether `git log <commit>..origin/main` holds a change that removes this cause; if one does, say so and stop.",
     "",
     "## Acceptance criteria",
     `1. A run that meets this situation no longer stops at \`${cause.stage}\` with this reason, or stops with a reason that says what a person must do.`,
