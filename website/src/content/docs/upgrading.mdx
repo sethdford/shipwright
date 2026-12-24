@@ -69,7 +69,7 @@ Shipwright 6.0 completed the **100/100 TypeScript-on-Bun DDD architecture** (`0`
 
 ## 4.x to 5.0
 
-- **M3 Multi-Machine Postgres Durability:** set `SHIPWRIGHT_DATABASE_URL=postgres://...` on every machine. Their daemons then take issues from one queue and share the costs, the daily budget and the run history. Use one database for each repository.
+- **M3 Multi-Machine Postgres Durability:** set `SHIPWRIGHT_DATABASE_URL=postgres://...` on every machine. Their daemons then take issues from one queue and share the costs, the daily budget and the run history. The web dashboard shows the runs of all machines, but its stop buttons and emergency brake reach only runs on its own machine. Use one database for each repository.
 - **v5.0 Autonomy commands:** `shipwright prove`, `shipwright sre`, `shipwright lead`, `shipwright immune`, `shipwright merge-train`, `shipwright mcp-server`, `shipwright a2a`.
 
 ## 4.0 to 4.1

@@ -34,4 +34,5 @@ SQL to SQLite:
 - One database serves one repository. Queue entries name an issue by its number only.
 - Machines need different host names.
 - Worktrees, logs and caches stay on their machine, so a person approves a waiting run on the machine that ran it.
+- The web dashboard shows the runs of all machines, but its buttons and the emergency brake stop only runs on its own.
 - SQLite deployments keep their pools, signals and limits as they were.

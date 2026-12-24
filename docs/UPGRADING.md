@@ -93,7 +93,7 @@ shipwright prove --preset all
 
 ## 4.x to 5.0
 
-- **M3 Multi-Machine Postgres Durability:** set `SHIPWRIGHT_DATABASE_URL=postgres://...` on every machine. Their daemons then take issues from one queue and share the costs, the daily budget and the run history. Use one database for each repository (ADR-0005, ADR-0064).
+- **M3 Multi-Machine Postgres Durability:** set `SHIPWRIGHT_DATABASE_URL=postgres://...` on every machine. Their daemons then take issues from one queue and share the costs, the daily budget and the run history. The web dashboard shows the runs of all machines, but its stop buttons and emergency brake reach only runs on its own machine. Use one database for each repository (ADR-0005, ADR-0064).
 - **v5.0 Level 5 Autonomy commands:** `shipwright prove` (Z3 + optional Anthropic Rattle/AnTT backend), `shipwright sre`, `shipwright lead`, `shipwright immune`, `shipwright merge-train`, `shipwright mcp-server`, `shipwright a2a`.
 - **Anti-gaming worktrees:** agent worktrees automatically scrub git history (`SHIPWRIGHT_ANTIGAMING_SCRUB`).
 
