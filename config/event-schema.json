@@ -746,7 +746,8 @@
       "optional": [
         "no_progress",
         "elapsed_s",
-        "pid"
+        "pid",
+        "quiet_min"
       ]
     },
     "daemon.started": {
@@ -772,7 +773,8 @@
         "stage",
         "elapsed_s",
         "pid",
-        "reason"
+        "reason",
+        "quiet_min"
       ]
     },
     "daemon.triage": {

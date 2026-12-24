@@ -14,6 +14,7 @@ import { PREPARE_ENV } from "../env/prepare-checkout";
 import { fetchBase, newestBase } from "../git/base-branch";
 import { runOrFail } from "../process/run-or-fail";
 import { daemonWorktree } from "./daemon-worktree";
+import { jobLifeMark } from "./job-life-mark";
 
 const ATTEMPT_MARK = "\n══ Shipwright daemon, attempt ";
 
@@ -185,6 +186,10 @@ export class ProcessDaemonWorker implements DaemonWorkerPort {
       ...{ state: "exited", exitCode: handle.exitCode, logTail: tail },
       ...(waitingAt ? { waitingAt } : {}),
     };
+  }
+
+  async lifeMark(job: SpawnedJob): Promise<string | null> {
+    return jobLifeMark(this.runner, job, this.handles.get(job.issue)?.logPath ?? "");
   }
 
   async killJob(job: SpawnedJob): Promise<void> {

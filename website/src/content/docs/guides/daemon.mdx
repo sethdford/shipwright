@@ -13,7 +13,7 @@ The daemon (`shipwright daemon`) runs in the background, polling GitHub for new 
 4. The daemon **auto-selects a pipeline template** based on issue labels, recent quality and earlier runs (when `auto_template` is enabled)
 5. The base branch is fetched from `origin`, a git worktree is created from it in `~/shipwright-worktrees`, the project's packages are installed there, and a pipeline is spawned (`shipwright pipeline start --issue <id>`)
 6. On failure, the daemon **auto-retries with escalation** (model/template upgrade)
-7. A pipeline that runs longer than `health.hard_limit_s` (21600 seconds by default; `0` means no limit) is stopped and handled as a failure
+7. A pipeline that runs longer than `health.hard_limit_s` (21600 seconds by default; `0` means no limit) is stopped and handled as a failure. So is one that hangs: it writes no output, changes no file and commits nothing for `health.stale_checks_before_kill` polls in a row (120 by default) and at least 45 minutes. A warning comes after `health.stale_checks_before_warn` polls (20 by default). Set `health.progress_based` to `false` to switch this check off. Time that you pause a run does not count
 8. On success, labels are updated and the issue is commented with results
 9. When a stage needs your approval, the issue gets a comment with the two commands that go on, and the worktree is kept until then
 10. The **self-optimization loop** periodically tunes parameters based on DORA metrics
@@ -86,6 +86,7 @@ All daemon and pipeline events are logged to `~/.shipwright/events.jsonl` as new
 - `daemon.poll` — each polling cycle
 - `daemon.spawn` — new pipeline started
 - `daemon.reap` — pipeline process finished
+- `daemon.stalled`, `daemon.stuck_kill` — a run has been quiet for a long time (`quiet_min`), or for so long that it was stopped
 - `daemon.held`, `daemon.freed` — a safety gate (`gate`, `detail`) stopped the daemon from taking new issues, or opened again
 - `daemon.usage_limit_paused`, `daemon.usage_limit_resumed` — Claude's usage limit holds new issues back until `resume_at`, or that time has come
 - `daemon.usage_limit_retriaged` — the queue was put in priority order again after such a pause (`order`)

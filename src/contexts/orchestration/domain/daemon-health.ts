@@ -1,27 +1,3 @@
-export type ProgressVerdict = "healthy" | "slowing" | "stalled" | "stuck";
-export type VitalsVerdict = "continue" | "warn" | "intervene" | "abort";
-
-export interface ProgressSnapshot {
-  readonly stage: string;
-  readonly iteration: number;
-  readonly diffLines: number;
-  readonly filesChanged: number;
-  readonly lastError: string;
-  readonly ts: string;
-}
-
-export interface ProgressHistory {
-  readonly snapshots: readonly ProgressSnapshot[];
-  readonly noProgressCount: number;
-  readonly repeatedErrorCount: number;
-  readonly lastProgressAt: string;
-}
-
-export interface ProgressThresholds {
-  readonly checksBeforeWarn: number;
-  readonly checksBeforeKill: number;
-}
-
 export interface AutoScaleInput {
   readonly prevMax: number;
   readonly minWorkers: number;
@@ -48,67 +24,6 @@ export interface RateLimitState {
 export interface ConsecutiveFailureState {
   readonly cls: string | null;
   readonly count: number;
-}
-
-/** Maps a pipeline vitals verdict into a daemon progress verdict. */
-export function mapVitalsVerdict(verdict: VitalsVerdict): ProgressVerdict {
-  switch (verdict) {
-    case "continue":
-      return "healthy";
-    case "warn":
-      return "slowing";
-    case "intervene":
-      return "stalled";
-    case "abort":
-      return "stuck";
-  }
-}
-
-function hasForwardProgress(prev: ProgressSnapshot, cur: ProgressSnapshot): boolean {
-  return (
-    (cur.stage !== prev.stage && cur.stage !== "unknown") ||
-    cur.iteration > prev.iteration ||
-    cur.diffLines > prev.diffLines ||
-    cur.filesChanged > prev.filesChanged
-  );
-}
-
-/** Compares a new progress snapshot against prior history and returns next history + verdict. */
-export function assessProgress(
-  prev: ProgressHistory | null,
-  current: ProgressSnapshot,
-  thresholds: ProgressThresholds,
-): { readonly history: ProgressHistory; readonly verdict: ProgressVerdict } {
-  if (!prev || prev.snapshots.length === 0) {
-    return {
-      history: {
-        snapshots: [current],
-        noProgressCount: 0,
-        repeatedErrorCount: 0,
-        lastProgressAt: current.ts,
-      },
-      verdict: "healthy",
-    };
-  }
-  const last = prev.snapshots.at(-1) as ProgressSnapshot;
-  const progressed = hasForwardProgress(last, current);
-  let repeatedErrors = prev.repeatedErrorCount;
-  if (current.lastError && current.lastError === last.lastError) repeatedErrors += 1;
-  else if (current.lastError && current.lastError !== last.lastError) repeatedErrors = 0;
-
-  const noProgressCount = progressed ? 0 : prev.noProgressCount + 1;
-  if (progressed) repeatedErrors = 0;
-  const history: ProgressHistory = {
-    snapshots: [...prev.snapshots, current].slice(-10),
-    noProgressCount,
-    repeatedErrorCount: repeatedErrors,
-    lastProgressAt: progressed ? current.ts : prev.lastProgressAt,
-  };
-  let verdict: ProgressVerdict = "healthy";
-  if (repeatedErrors >= 3 || noProgressCount >= thresholds.checksBeforeKill) verdict = "stuck";
-  else if (noProgressCount >= thresholds.checksBeforeWarn) verdict = "stalled";
-  else if (noProgressCount >= 1) verdict = "slowing";
-  return { history, verdict };
 }
 
 function cpuWorkerCap(cpuCores: number, loadAvg1m: number, minWorkers: number): number {

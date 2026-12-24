@@ -1,40 +1,12 @@
 import { describe, expect, test } from "bun:test";
 import {
-  assessProgress,
   computeAutoScale,
   isRateLimited,
-  mapVitalsVerdict,
   nextRateLimitState,
   trackConsecutiveFailure,
 } from "./daemon-health";
 
 describe("daemon-health", () => {
-  test("mapVitalsVerdict maps all vitals verdicts", () => {
-    expect(mapVitalsVerdict("continue")).toBe("healthy");
-    expect(mapVitalsVerdict("warn")).toBe("slowing");
-    expect(mapVitalsVerdict("intervene")).toBe("stalled");
-    expect(mapVitalsVerdict("abort")).toBe("stuck");
-  });
-
-  test("assessProgress detects stalled and stuck on repeated errors or no progress", () => {
-    const snap = {
-      stage: "build",
-      iteration: 1,
-      diffLines: 10,
-      filesChanged: 1,
-      lastError: "boom",
-      ts: "2026-10-13T00:00:00Z",
-    };
-    const r1 = assessProgress(null, snap, { checksBeforeWarn: 2, checksBeforeKill: 4 });
-    expect(r1.verdict).toBe("healthy");
-    const r2 = assessProgress(r1.history, snap, { checksBeforeWarn: 2, checksBeforeKill: 4 });
-    expect(r2.verdict).toBe("slowing");
-    const r3 = assessProgress(r2.history, snap, { checksBeforeWarn: 2, checksBeforeKill: 4 });
-    expect(r3.verdict).toBe("stalled");
-    const r4 = assessProgress(r3.history, snap, { checksBeforeWarn: 2, checksBeforeKill: 4 });
-    expect(r4.verdict).toBe("stuck");
-  });
-
   test("computeAutoScale bounds workers by CPU, memory, budget, and queue depth", () => {
     const target = computeAutoScale({
       prevMax: 2,
