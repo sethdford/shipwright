@@ -113,6 +113,9 @@ test("a build loop may spend only what is left of the run's budget (#9277)", asy
   expect(loopCostCap({ ...state({ costUsd: 6 }), approvedBudgetUsd: 11 }, ctx)).toEqual({
     maxCostUsd: 5,
   });
+  // Worker loops that run together share what is left.
+  expect(loopCostCap(state({ costUsd: 2 }), ctx, 4)).toEqual({ maxCostUsd: 0.75 });
+  expect(loopCostCap(state({ costUsd: 0 }), ctx, 3)).toEqual({ maxCostUsd: 1.66 });
   // A stage that starts with the budget spent can still finish one small round.
   expect(loopCostCap(state({ costUsd: 5 }), ctx)).toEqual({ maxCostUsd: 0.5 });
 });
