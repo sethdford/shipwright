@@ -1,3 +1,4 @@
+import { usageLimitMarked } from "../../../shared/kernel/usage-limit-line";
 import { retryAllowed } from "../../../shared/kernel/verified-core";
 import {
   type Attempt,
@@ -12,9 +13,12 @@ import type { DaemonConfig } from "../domain/daemon-config";
 import { trackConsecutiveFailure } from "../domain/daemon-health";
 import { formatDuration } from "../domain/daemon-metrics";
 import { DEFAULT_FLOW_POLICY } from "../domain/flow";
+import { detectUsageLimit, type UsageLimitHit } from "../domain/usage-limit";
+import { resumeTime } from "../domain/usage-limit-pause";
 import { escalateFailure } from "./daemon-escalate";
 import { finishIssue, leaveWaiting } from "./daemon-finish";
 import { appendDaemonEvent, DAEMON_ISSUE_POOL } from "./daemon-journal";
+import { noteUsageLimitHit } from "./daemon-usage-limit";
 import { type ActiveWorker, type WorkerLoopState, workerLeaseMs } from "./daemon-worker";
 import { pause } from "./pause";
 
@@ -54,6 +58,38 @@ function decideNextStart(
   return { action: "escalate", reason: `retry ${retryAttempt + 1} is over the retry cap` };
 }
 
+interface ReapOptions {
+  readonly noGithub: boolean;
+  readonly onLog?: (line: string) => void;
+}
+
+/** The usage limit the pipeline said stopped it, on its own line; never free log text (#119). */
+function usageLimitOf(logTail: string, nowMs: number): UsageLimitHit | null {
+  const marked = usageLimitMarked(logTail);
+  if (marked === null) return null;
+  return detectUsageLimit(marked, nowMs) ?? { resumeAt: null, snippet: marked.slice(0, 200) };
+}
+
+/** A usage limit pauses the daemon; anything else counts toward the consecutive-failure pause. */
+async function afterFailure(
+  ports: DaemonPorts,
+  config: DaemonConfig,
+  state: WorkerLoopState,
+  cls: string,
+  limit: (UsageLimitHit & { readonly issue: number }) | null,
+  opts: ReapOptions,
+): Promise<void> {
+  if (limit) return noteUsageLimitHit(ports, config, state, limit, opts);
+  const tracked = trackConsecutiveFailure(state.consecutiveFailures, cls);
+  state.consecutiveFailures = tracked.next;
+  if (tracked.shouldAutoPause) {
+    await pause(
+      ports.safety,
+      `daemon auto-paused after ${tracked.next.count} consecutive ${cls} failures`,
+    );
+  }
+}
+
 async function handleFailureExit(
   ports: DaemonPorts,
   config: DaemonConfig,
@@ -62,8 +98,9 @@ async function handleFailureExit(
   durSec: number,
   logTail: string,
   overLimit: boolean,
-  noGithub: boolean,
+  opts: ReapOptions,
 ): Promise<void> {
+  const limit = overLimit ? null : usageLimitOf(logTail, ports.now());
   const cls = classifyFailure(overLimit ? { kind: "timeout" } : { text: logTail });
   const attempt: Attempt = { cls, fingerprint: failureFingerprint(cls, logTail) };
   const history = [...worker.attempts, attempt];
@@ -75,22 +112,22 @@ async function handleFailureExit(
     ...{ duration_s: durSec, duration: formatDuration(durSec) },
     failure_class: cls,
     decision: decision.action,
+    ...(limit ? { usage_limit: true } : {}),
   };
   await ports.durability.journal.append(worker.fence, { type: "daemon.reap", at: nowIso, data });
   await appendDaemonEvent(ports.durability, "daemon.reap", nowIso, data);
+  // The usage-limit pause decides when work starts again; the retry waits for it too.
+  const resumeMs = limit
+    ? Date.parse(resumeTime(limit, nowMs, config.usageLimitFallbackS)) - nowMs
+    : 0;
   if (decision.action === "retry") {
-    await scheduleRetry(ports, worker, history, decision.delayMs, nowMs);
+    const delayMs = Math.max(decision.delayMs, resumeMs);
+    await scheduleRetry(ports, worker, history, delayMs, nowMs);
   } else {
-    await escalateFailure(ports, config, worker, cls, decision.reason, noGithub);
+    await escalateFailure(ports, config, worker, cls, decision.reason, opts.noGithub);
   }
-  const tracked = trackConsecutiveFailure(state.consecutiveFailures, cls);
-  state.consecutiveFailures = tracked.next;
-  if (tracked.shouldAutoPause) {
-    await pause(
-      ports.safety,
-      `daemon auto-paused after ${tracked.next.count} consecutive ${cls} failures`,
-    );
-  }
+  const hit = limit ? { ...limit, issue: worker.issue } : null;
+  await afterFailure(ports, config, state, cls, hit, opts);
 }
 
 async function reapExited(
@@ -99,7 +136,7 @@ async function reapExited(
   state: WorkerLoopState,
   worker: ActiveWorker,
   polled: Extract<JobPollResult, { state: "exited" }>,
-  run: { readonly durSec: number; readonly overLimit: boolean; readonly noGithub: boolean },
+  run: { readonly durSec: number; readonly overLimit: boolean } & ReapOptions,
 ): Promise<void> {
   const { durSec, overLimit, noGithub } = run;
   if (polled.exitCode === 0 && polled.waitingAt) {
@@ -113,7 +150,7 @@ async function reapExited(
   }
   const why = `Stopped after ${config.health.hardLimitS} s (health.hard_limit_s)`;
   const log = overLimit ? why : polled.logTail;
-  return handleFailureExit(ports, config, state, worker, durSec, log, overLimit, noGithub);
+  return handleFailureExit(ports, config, state, worker, durSec, log, overLimit, run);
 }
 
 /** Heartbeats running jobs and reaps finished ones with fenced GitHub updates and retries. */
@@ -121,7 +158,7 @@ export async function reapAndHeartbeatActive(
   ports: DaemonPorts,
   config: DaemonConfig,
   state: WorkerLoopState,
-  opts: { readonly noGithub: boolean },
+  opts: ReapOptions,
 ): Promise<number> {
   let reaped = 0;
   for (const [issue, worker] of [...state.active.entries()]) {

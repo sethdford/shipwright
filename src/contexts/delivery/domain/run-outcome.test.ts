@@ -32,5 +32,10 @@ describe("classifyRunOutcome", () => {
     expect(describeRunOutcome(run({ status: "failed", prUrl: PR }))).toBe(
       `Run outcome: the PR is open, not merged (${PR})`,
     );
+    const waits = { status: "waiting_approval" } as const;
+    expect(describeRunOutcome(run({ ...waits, prUrl: PR }))).toContain("the PR waits for a person");
+    expect(describeRunOutcome(run(waits))).toBe(
+      "Run outcome: the run waits for a person; no PR yet",
+    );
   });
 });

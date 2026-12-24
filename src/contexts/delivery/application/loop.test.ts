@@ -2,6 +2,7 @@ import { describe, expect, test } from "bun:test";
 import type { Durability } from "../../../shared/kernel/durability";
 import type { AgentRunner } from "../../../shared/kernel/ports";
 import { err, ok } from "../../../shared/kernel/result";
+import { usageLimitLine } from "../../../shared/kernel/usage-limit-line";
 import { createInMemoryDurability } from "../../../testing/in-memory-durability";
 import { parseLoopArgs } from "../domain/loop-args";
 import { extractClaudeOutput } from "../domain/loop-convergence";
@@ -468,6 +469,26 @@ describe("what counts as complete", () => {
     expect([calls, testRuns, commits.length]).toEqual([1, 0, 0]);
     expect(out).toContain("  Agent: error — You've hit your weekly limit");
     expect(out).toContain(LOOP_ACCOUNT_REFUSED);
+  });
+
+  test("ends at once, and says so on its own line, when a usage limit stops it (#119)", async () => {
+    const { ports } = makePorts({ responses: [""] });
+    const usage = { costUsd: 0, inputTokens: 0, outputTokens: 0, durationMs: 0 };
+    const message = "5-hour limit reached – resets 3pm (UTC)";
+    let calls = 0;
+    const agent: AgentRunner = {
+      decide: ports.agent.decide,
+      runTask: async () => {
+        calls += 1;
+        return err({ kind: "usage_limit", message, usage });
+      },
+    };
+    const out: string[] = [];
+    const res = await runLoop(mustParse(args), { ...ports, agent }, (l) => out.push(l));
+    expect(res.ok && res.value).toMatchObject({ status: "failed", iterations: 1 });
+    expect(calls).toBe(1);
+    expect(out).toContain(usageLimitLine(message));
+    expect(out).not.toContain(LOOP_ACCOUNT_REFUSED);
   });
 
   test("LOOP_COMPLETE with nothing changed is refused until the breaker trips", async () => {

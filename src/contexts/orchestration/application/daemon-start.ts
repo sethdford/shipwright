@@ -7,6 +7,7 @@ import { loadDaemonConfig } from "./daemon-control";
 import { releaseIssue } from "./daemon-escalate";
 import { appendDaemonEvent, DAEMON_CONTROL_STREAM } from "./daemon-journal";
 import { reapAndHeartbeatActive } from "./daemon-reaper";
+import { usageLimitAllowsDispatch } from "./daemon-usage-limit";
 import { queueApprovedRuns } from "./daemon-waiting";
 import {
   claimAndDispatchOne,
@@ -62,6 +63,32 @@ async function untilNextPoll(ports: DaemonPorts, config: DaemonConfig): Promise<
   }
 }
 
+async function rescale(
+  ports: DaemonPorts,
+  config: DaemonConfig,
+  state: WorkerLoopState,
+): Promise<void> {
+  if (!config.autoScale) return;
+  const res = await ports.runtime.systemResources();
+  state.effectiveParallel = computeAutoScale({
+    prevMax: state.effectiveParallel,
+    minWorkers: config.minWorkers,
+    maxWorkers: config.maxWorkers,
+    cpuCores: res.cpuCores,
+    loadAvg1m: res.loadAvg1m,
+    availMemGb: res.availMemGb,
+    workerMemGb: config.workerMemGb,
+    remainingBudgetUsd: null,
+    estCostPerJobUsd: config.estCostPerJobUsd,
+    queueDepth: config.maxWorkers,
+    activeCount: state.active.size,
+    avgVitalsHealth: null,
+    fleetMaxParallel: null,
+    adaptiveGradual: false,
+    targetParallelSuccessRatePct: 100,
+  });
+}
+
 async function runSingleCycle(
   ports: DaemonPorts,
   config: DaemonConfig,
@@ -70,27 +97,10 @@ async function runSingleCycle(
 ): Promise<number> {
   const nowIso = new Date(ports.now()).toISOString();
   const reaped = await reapAndHeartbeatActive(ports, config, state, opts);
-  if (config.autoScale) {
-    const res = await ports.runtime.systemResources();
-    state.effectiveParallel = computeAutoScale({
-      prevMax: state.effectiveParallel,
-      minWorkers: config.minWorkers,
-      maxWorkers: config.maxWorkers,
-      cpuCores: res.cpuCores,
-      loadAvg1m: res.loadAvg1m,
-      availMemGb: res.availMemGb,
-      workerMemGb: config.workerMemGb,
-      remainingBudgetUsd: null,
-      estCostPerJobUsd: config.estCostPerJobUsd,
-      queueDepth: config.maxWorkers,
-      activeCount: state.active.size,
-      avgVitalsHealth: null,
-      fleetMaxParallel: null,
-      adaptiveGradual: false,
-      targetParallelSuccessRatePct: 100,
-    });
-  }
+  await rescale(ports, config, state);
   await queueApprovedRuns(ports, opts.noGithub);
+  // A pause that is over ends here, so the triage below picks what comes next, as at a start.
+  await usageLimitAllowsDispatch(ports, config, state, opts);
   await pollAndEnqueueIssues(ports, config, state, opts);
   await appendDaemonEvent(ports.durability, "daemon.poll", nowIso, {
     active: state.active.size,

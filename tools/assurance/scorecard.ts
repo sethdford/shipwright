@@ -70,13 +70,15 @@ async function main(args: readonly string[]): Promise<void> {
   const ref = flagValue("--against");
   if (ref) return checkAgainst(ref);
   if (args.includes("--page")) return page(args.includes("--check"));
-  const now = scoreAll(await measure(flagValue("--reuse")));
+  const measured = await measure(flagValue("--reuse"));
+  const now = scoreAll(measured);
   if (args.includes("--write")) {
     writeFileSync(join(ROOT, BASELINE), `${JSON.stringify(now, null, 2)}\n`);
     return page(false);
   }
   const worse = regressions(now, readBaseline());
-  if (worse.length > 0) fail("The code behind these commands got worse", worse);
+  if (worse.length > 0)
+    fail("The code behind these commands got worse", [...worse, ...measured.found]);
   const stale = outdated(now, readBaseline());
   if (stale.length > 0) fail("Record this: bun run scorecard --write", stale);
   console.log(`✓ ${Object.keys(now).length} commands and areas are at or above their baseline`);

@@ -39,6 +39,7 @@ export interface FailureEvidence {
 const KIND_CLASS: Readonly<Record<AgentFailureKind, FailureClass>> = {
   auth: "auth",
   transient: "transient",
+  usage_limit: "transient",
   budget: "budget",
   max_turns: "max_turns",
   refusal: "refusal",

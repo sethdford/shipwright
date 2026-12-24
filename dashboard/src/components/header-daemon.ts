@@ -95,6 +95,7 @@ function updateDaemonControlBar(data: DaemonConfig): void {
   syncDaemonBadgeFromFleet({
     daemon: { running: fleet?.daemon?.running, paused: Boolean(data.paused) },
     breaker: fleet?.breaker ? { ...fleet.breaker, paused: Boolean(data.paused) } : undefined,
+    usageLimit: fleet?.usageLimit,
   });
   const cfg = (data.config ?? {}) as Record<string, unknown>;
   const set = (id: string, v: unknown) => {

@@ -1,6 +1,6 @@
 import { describe, expect, test } from "bun:test";
 import { addReport, lineTotals } from "./coverage";
-import { meetsBar, outdated, regressions, scoreFiles } from "./score";
+import { describeFinding, meetsBar, outdated, regressions, scoreFiles } from "./score";
 
 describe("coverage", () => {
   test("a line counts as run when any of the reports reached it", () => {
@@ -61,4 +61,11 @@ describe("baseline", () => {
     expect(outdated({ old: { coveragePct: 90, findings: 5 } }, was)).toEqual([]);
     expect(outdated({}, was)).toHaveLength(1);
   });
+});
+
+test("a finding is told with its place and its rule", () => {
+  const message = "Simplify this regular expression";
+  expect(
+    describeFinding("src/a.ts", { line: 17, ruleId: "sonarjs/regex-complexity", message }),
+  ).toBe("src/a.ts:17 sonarjs/regex-complexity: Simplify this regular expression");
 });

@@ -11,6 +11,7 @@ import {
 } from "../../contexts/delivery";
 import type { ProcessRunner } from "../../shared/kernel/ports";
 import { err, ok, type Result } from "../../shared/kernel/result";
+import { usageLimitMarked } from "../../shared/kernel/usage-limit-line";
 import { testEnv } from "../process/bash-command-runner";
 import { runOrFail } from "../process/run-or-fail";
 import { LESSON_REPO_ENV, LESSON_RUN_ENV } from "./run-lessons";
@@ -80,11 +81,13 @@ function loopFailure(r: LoopRun, timeoutMs: number): StageFailure {
   const message = (reason || r.stderr || r.stdout || `sw loop exited with ${r.exitCode}`).trim();
   // Only a line of the loop's own counts: what the agent printed is indented behind "Agent:".
   const refused = lines.includes(LOOP_ACCOUNT_REFUSED);
+  const limited = usageLimitMarked(lines.join("\n"));
   const objection = objectionOf(reason ?? "");
   return {
     kind: "failed",
-    message,
+    message: limited ?? message,
     ...(refused ? { agentFailure: "auth" } : {}),
+    ...(limited ? { agentFailure: "usage_limit" } : {}),
     ...(objection ? { objection } : {}),
   };
 }

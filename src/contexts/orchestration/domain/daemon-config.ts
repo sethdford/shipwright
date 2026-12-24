@@ -55,6 +55,10 @@ export interface DaemonConfig {
   readonly templateMap: Readonly<Record<string, string>>;
   readonly maxRetries: number;
   readonly retryEscalation: boolean;
+  /** Usage-limit pauses allowed before the daemon stops for an operator (#119). */
+  readonly usageLimitMaxResumes: number;
+  /** Pause length when a usage-limit message gives no reset time. */
+  readonly usageLimitFallbackS: number;
   readonly selfOptimize: boolean;
   readonly optimizeInterval: number;
   readonly priorityLane: boolean;
@@ -113,6 +117,8 @@ export const DEFAULT_DAEMON_CONFIG: DaemonConfig = {
   templateMap: { "hotfix|incident": "hotfix", security: "enterprise" },
   maxRetries: 2,
   retryEscalation: true,
+  usageLimitMaxResumes: 20,
+  usageLimitFallbackS: 1800,
   selfOptimize: false,
   optimizeInterval: 10,
   priorityLane: false,
@@ -131,6 +137,10 @@ export const DEFAULT_DAEMON_CONFIG: DaemonConfig = {
   adaptiveThresholds: false,
 };
 
+/** No reset time in the message: wait twelve polls, and never less than 30 minutes. */
+export const usageLimitFallbackFor = (pollIntervalS: number): number =>
+  Math.max(pollIntervalS * 12, 1800);
+
 const splitCsv = (raw: string | undefined, fallback: readonly string[]): readonly string[] => {
   if (!raw) return fallback;
   const parts = raw
@@ -143,9 +153,10 @@ const splitCsv = (raw: string | undefined, fallback: readonly string[]): readonl
 function mergeCoreConfig(raw: RawDaemonConfig, d: DaemonConfig): Partial<DaemonConfig> {
   const autoTemplate = raw.auto_template ?? d.autoTemplate;
   const selfOptimize = raw.self_optimize ?? d.selfOptimize;
+  const pollInterval = raw.poll_interval ?? d.pollInterval;
   return {
     watchLabel: raw.watch_label ?? d.watchLabel,
-    pollInterval: raw.poll_interval ?? d.pollInterval,
+    pollInterval,
     maxParallel: raw.max_parallel ?? d.maxParallel,
     issueLimit: raw.issue_limit ?? d.issueLimit,
     pipelineTemplate: raw.pipeline_template ?? d.pipelineTemplate,
@@ -159,6 +170,8 @@ function mergeCoreConfig(raw: RawDaemonConfig, d: DaemonConfig): Partial<DaemonC
     templateMap: raw.template_map ?? d.templateMap,
     maxRetries: raw.max_retries ?? d.maxRetries,
     retryEscalation: raw.retry_escalation ?? d.retryEscalation,
+    usageLimitMaxResumes: raw.usage_limit_max_resumes ?? d.usageLimitMaxResumes,
+    usageLimitFallbackS: raw.usage_limit_fallback_s ?? usageLimitFallbackFor(pollInterval),
     optimizeInterval: raw.optimize_interval ?? d.optimizeInterval,
   };
 }

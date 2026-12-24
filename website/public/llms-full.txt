@@ -803,6 +803,9 @@ All daemon and pipeline events are logged to `~/.shipwright/events.jsonl` as new
 - `daemon.spawn` — new pipeline started
 - `daemon.reap` — pipeline process finished
 - `daemon.held`, `daemon.freed` — a safety gate (`gate`, `detail`) stopped the daemon from taking new issues, or opened again
+- `daemon.usage_limit_paused`, `daemon.usage_limit_resumed` — Claude's usage limit holds new issues back until `resume_at`, or that time has come
+- `daemon.usage_limit_retriaged` — the queue was put in priority order again after such a pause (`order`)
+- `daemon.usage_limit_stopped`, `daemon.usage_limit_cleared` — too many of these pauses (`usage_limit_max_resumes`), or `shipwright resume` ended the stop
 - `pipeline.started`, `pipeline.completed`
 - `stage.started`, `stage.completed`, `stage.failed`
 
@@ -5987,6 +5990,15 @@ Automatically retries failed pipelines with optional model/template escalation.
 | ------------------ | ------- | -------------------------------- |
 | `max_retries`      | `2`     | Maximum retry attempts per issue |
 | `retry_escalation` | `true`  | Escalate model/template on retry |
+
+### Claude Usage Limits
+
+When Claude's session or weekly usage limit stops a job, the daemon takes no new issues until the limit resets. It then goes on by itself with the issue that has the highest priority.
+
+| Field                     | Default                            | Description                                                                             |
+| ------------------------- | ---------------------------------- | --------------------------------------------------------------------------------------- |
+| `usage_limit_max_resumes` | `20`                               | Pauses allowed before the daemon stops until you run `shipwright resume`                |
+| `usage_limit_fallback_s`  | 12 polls, and at least `1800`      | Seconds to wait when Claude's message names no reset time, or one that has just passed |
 
 ### Self-Optimizing Metrics
 

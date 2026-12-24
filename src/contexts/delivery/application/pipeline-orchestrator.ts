@@ -1,6 +1,7 @@
 import type { FenceToken } from "../../../shared/kernel/durability";
 import type { AdapterError } from "../../../shared/kernel/ports";
 import { err, ok, type Result } from "../../../shared/kernel/result";
+import { usageLimitLine } from "../../../shared/kernel/usage-limit-line";
 import { decide } from "../domain/pipeline-machine";
 import { renderPipelineStateMarkdown } from "../domain/pipeline-render";
 import type {
@@ -92,6 +93,7 @@ async function recordStageFailure(
   const shown = msg.length > 4000 ? `…${msg.slice(-4000)}` : msg;
   env.emit(`  ✗ Stage ${stage} failed: ${shown}`);
   if (error.agentFailure === "auth") env.emit(ACCOUNT_REFUSED);
+  if (error.agentFailure === "usage_limit") env.emit(usageLimitLine(error.message, "  "));
   env.logs.push(`### ${stage}: failed (${error.message})`);
   await env.ports.durability.journal.append(env.fence, {
     type: "stage.failed",

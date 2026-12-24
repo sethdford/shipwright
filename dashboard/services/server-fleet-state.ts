@@ -21,6 +21,7 @@ import {
   isPidAlive,
   mergeChronologicalEvents,
   readDurabilityEvents,
+  readLatestDurabilityEvent,
   readProofArtifacts,
 } from "./durability-reader.js";
 import {
@@ -31,12 +32,14 @@ import {
   readDaemonStateFromSources,
   readLogIterationsFromFile,
 } from "./fleet-readers.js";
+import { createGhCache } from "./gh-cache.js";
 import { computeFactoryEconomics } from "./metrics-transforms.js";
 import { type PipelineDetail, readPipelineDetail } from "./pipeline-detail.js";
 import type { MachinesStore } from "./server-machines-store.js";
 import type { TeamStore } from "./server-team-store.js";
 import { discoverGitRepoRoot } from "./subprocess-guards.js";
 import { computeActivityFeed, computeMetricsHistory, computeTimeline } from "./telemetry-views.js";
+import { evaluateUsageLimit, USAGE_LIMIT_EVENT_TYPES } from "./usage-limit-snapshot.js";
 
 const CPU_CORES = (() => {
   try { return availableParallelism(); } catch { return cpus().length || 8; }
@@ -165,22 +168,6 @@ function buildCostInfo(db: ServerDbApi, costsFile: string, budgetFile: string, e
   return buildCostSummary({ costsFile, budgetFile, dbToday, dbTotal, dbDailyBudget, events });
 }
 
-function createGhCache(): <T>(key: string, fn: () => T) => T {
-  const cache = new Map<string, { data: unknown; ts: number }>();
-  const ttlMs = 30_000;
-  return <T>(key: string, fn: () => T): T => {
-    const now = Date.now();
-    const cached = cache.get(key);
-    if (cached && now - cached.ts < ttlMs) return cached.data as T;
-    if (cache.size > 50) {
-      for (const [k, v] of cache) if (now - v.ts > ttlMs) cache.delete(k);
-    }
-    const data = fn();
-    cache.set(key, { data, ts: now });
-    return data;
-  };
-}
-
 export interface FleetStateService {
   readonly daemonStatePath: string;
   readonly logsDir: string;
@@ -242,6 +229,7 @@ function assembleFleetState(
     cost: costInfo,
     dora: computeDoraGrades(events, 7),
     breaker,
+    usageLimit: evaluateUsageLimit(events, readLatestDurabilityEvent(USAGE_LIMIT_EVENT_TYPES)),
     economics,
   };
   if (teamStore.developerRegistry.size > 0) state.team = teamStore.getTeamState();
