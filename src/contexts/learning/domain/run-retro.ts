@@ -37,6 +37,22 @@ export interface RetroCause {
 /** Outcomes that are not a problem to fix: the run shipped, or it waits for a person on purpose. */
 const NOT_A_PROBLEM = new Set(["merged", "waiting_for_person", "finished_without_merge"]);
 
+/**
+ * The line of a run's reason that says what went wrong. Tool output often opens with noise
+ * ("To https://github.com/...", a git push), so the first line that reports an error wins; a
+ * repeated stage prefix ("steward: steward: no change") is dropped.
+ */
+export function telling(reason: string, stage: string): string {
+  const lines = reason
+    .split("\n")
+    .map((l) => l.trim())
+    .filter(Boolean);
+  const line =
+    lines.find((l) => /\b(?:error|rejected|fatal|failed|denied)\b/i.test(l)) ?? lines[0] ?? "";
+  const prefix = `${stage}: `;
+  return line.toLowerCase().startsWith(prefix) ? line.slice(prefix.length) : line;
+}
+
 const retroKey = (stage: string, reason: string) => `${stage}: ${normalizeErrorLine(reason)}`;
 
 export function findRetroCauses(
@@ -51,7 +67,7 @@ export function findRetroCauses(
     // A run that finished with its PR open (no merge stage) stopped nowhere.
     if (outcome === "pr_open" && !e.failed_stage) continue;
     const stage = e.failed_stage || "unknown";
-    const reason = (e.reason || "no reason recorded").split("\n")[0] ?? "";
+    const reason = telling(e.reason || "no reason recorded", stage);
     const key = retroKey(stage, reason);
     const run: RetroRunRef = { runId: e.run_id ?? "?", issue: e.issue, prUrl: e.pr_url };
     const seen = byKey.get(key);

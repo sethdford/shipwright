@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test";
-import { ok } from "../../../shared/kernel/result";
+import { err, ok } from "../../../shared/kernel/result";
 import { createInMemoryDurability } from "../../../testing/in-memory-durability";
 import type { RetroCause } from "../domain/run-retro";
 import { runRetro } from "./retro";
@@ -95,5 +95,16 @@ describe("retro runs --file", () => {
     expect(out.join("\n")).not.toContain("Dry run");
     expect(out.join("\n")).toContain("filed #101");
     expect(await runRetro(["runs", "--file"], store, "1", io)).toBe(1);
+    const broken: RetroFilePorts = {
+      ...p,
+      createIssue: async () => err({ kind: "failed", message: "no label" }),
+    };
+    const later = {
+      ...store,
+      readEvents: async () => [{ ...event, reason: "another reason" }] as never,
+    };
+    expect(await runRetro(["runs", "--hours", "6", "--file"], later, "1", io, () => broken)).toBe(
+      1,
+    );
   });
 });

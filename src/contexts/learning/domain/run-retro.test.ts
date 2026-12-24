@@ -1,5 +1,11 @@
 import { describe, expect, test } from "bun:test";
-import { findRetroCauses, renderRetroIssue, renderRetroRuns, retroMarker } from "./run-retro";
+import {
+  findRetroCauses,
+  renderRetroIssue,
+  renderRetroRuns,
+  retroMarker,
+  telling,
+} from "./run-retro";
 
 const done = (over: Record<string, unknown>) => ({
   type: "pipeline.completed",
@@ -77,5 +83,25 @@ describe("run retro", () => {
       "```text\nno acceptance test could be proven red for the right reason\n```",
     );
     expect(body).toContain("## Acceptance criteria");
+  });
+});
+
+describe("the line a cause is named by", () => {
+  test("a git push failure is named by its error, not by the remote it pushed to", () => {
+    const push = [
+      "To https://github.com/sethdford/shipwright",
+      " ! [rejected]          HEAD -> feat/issue-119-x (non-fast-forward)",
+      "error: failed to push some refs to 'https://github.com/sethdford/shipwright'",
+    ].join("\n");
+    expect(telling(push, "pr")).toBe(
+      "! [rejected]          HEAD -> feat/issue-119-x (non-fast-forward)",
+    );
+  });
+
+  test("a repeated stage prefix is dropped; a plain reason stays", () => {
+    expect(telling("steward: no change", "steward")).toBe("no change");
+    expect(telling("Circuit breaker tripped: 3 iterations changed nothing.", "steward")).toBe(
+      "Circuit breaker tripped: 3 iterations changed nothing.",
+    );
   });
 });

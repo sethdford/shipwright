@@ -88,8 +88,13 @@ async function retroRuns(
     io.err("retro runs --file: no GitHub writer is set up here");
     return 1;
   }
-  for (const line of await fileRetroCauses(causes, filer())) io.out(`  ${line}`);
-  return 0;
+  const lines = await fileRetroCauses(causes, filer());
+  for (const line of lines) io.out(`  ${line}`);
+  // A cause that could not be filed is an error: the scheduled retro must not look green then.
+  const failed = lines.filter((l) => /^not filed \((?!at most|intake cap|another retro)/.test(l));
+  if (failed.length === 0) return 0;
+  io.err(`retro runs --file: ${failed.length} cause(s) could not be filed`);
+  return 1;
 }
 
 function said(io: RetroIO, line: string): number {
