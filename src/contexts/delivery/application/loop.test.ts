@@ -40,6 +40,8 @@ function makePorts(opts: {
   responses: readonly string[];
   testResults?: readonly boolean[];
   insertions?: number;
+  /** Every iteration leaves the same diff: the agent changes nothing after its first edit. */
+  sameDiff?: boolean;
   diffText?: string | ((agentCalls: number) => string);
   budgetExhausted?: boolean;
   initialArtifacts?: Record<string, string>;
@@ -93,7 +95,7 @@ function makePorts(opts: {
     },
     diffHash: async (_cwd, base) => {
       diffBases.push(base);
-      return `hash-${agentCall}`;
+      return opts.sameDiff ? "hash-same" : `hash-${agentCall}`;
     },
     statusShort: async () => "M src/a.ts",
     recentLog: async () => "deadbee init",
@@ -245,6 +247,37 @@ describe("runLoop (durable)", () => {
     const failures = out.filter((l) => l.includes("Tests failed"));
     expect(failures).toHaveLength(1);
     expect(failures[0]).toContain("    FAIL: expected 1");
+  });
+
+  test("an iteration that leaves the diff as it was is no progress, however big the diff (#9277)", async () => {
+    const lines: string[] = [];
+    const idle = await runLoop(
+      mustParse(["Stuck", "--test-cmd", "false", "--max-iterations", "20"]),
+      makePorts({
+        responses: ["nothing to change"],
+        testResults: [false],
+        insertions: 49,
+        sameDiff: true,
+      }).ports,
+      (l) => lines.push(l),
+    );
+    expect(idle.ok && idle.value.status).toBe("circuit_breaker");
+    expect(idle.ok && idle.value.iterations).toBeLessThan(6);
+    expect(lines.join("\n")).toContain("progress: none: nothing changed since the last iteration");
+  });
+
+  test("green tests and no LOOP_COMPLETE, with nothing changing, end the loop (#9277)", async () => {
+    const idle = await runLoop(
+      mustParse(["Cannot finish", "--max-iterations", "20"]),
+      makePorts({
+        responses: ["the check fails for a reason I cannot change"],
+        insertions: 49,
+        sameDiff: true,
+      }).ports,
+      () => {},
+    );
+    expect(idle.ok && idle.value.status).toBe("circuit_breaker");
+    expect(idle.ok && idle.value.iterations).toBeLessThan(6);
   });
 
   test("stops on max iterations, circuit breaker, budget exhaustion, and secret leak", async () => {

@@ -30,6 +30,7 @@ import {
   recordIterationSignals,
   verifyCandidateWithProbeCritic,
 } from "./loop-frontier";
+import { idleIterations, progressOf } from "./loop-idle";
 import {
   agentLine,
   deniedLines,
@@ -99,6 +100,12 @@ async function evaluateStopConditions(
     ctx.emit(`✗ Circuit breaker tripped: ${next.consecutiveFailures} stagnant iterations.`);
     return { ...next, status: "circuit_breaker" };
   }
+  const idle = idleIterations(ctx.samples);
+  if (idle >= next.circuitBreakerThreshold) {
+    // Green tests and no LOOP_COMPLETE: the agent says it cannot finish. Another call changes nothing.
+    ctx.emit(`✗ Circuit breaker tripped: ${idle} iterations changed nothing.`);
+    return { ...next, status: "circuit_breaker" };
+  }
   return next;
 }
 
@@ -106,10 +113,13 @@ function advanceMetrics(
   prev: LoopRunState,
   iter: IterationResult,
   insertions: number,
+  diffHash: string,
   ctx: LoopContext,
 ): LoopRunState {
-  const madeProgress = insertions >= ctx.opts.minProgressLines;
-  ctx.emit(`  Git: +${insertions} insertions (progress: ${madeProgress ? "yes" : "minimal"})`);
+  const progress = progressOf(insertions, diffHash, ctx.samples, ctx.opts.minProgressLines);
+  const madeProgress = progress === "yes";
+  const said = progress === "none" ? "none: nothing changed since the last iteration" : progress;
+  ctx.emit(`  Git: +${insertions} insertions (progress: ${said})`);
   if (iter.secretLeaks.length > 0) {
     ctx.emit(`  ⚠ Quality gate: ${iter.secretLeaks.join(", ")}`);
   }
@@ -154,7 +164,7 @@ async function finishIteration(
     prev.loopStartCommit || undefined,
     ctx,
   );
-  const updated = advanceMetrics(prev, iter, insertions, ctx);
+  const updated = advanceMetrics(prev, iter, insertions, diffHash, ctx);
   const gate = await runLoopTestGate(ctx.opts, updated, ctx.repoRoot, ctx.ports);
   const state: LoopRunState = { ...updated, testPassed: gate.passed };
   recordIterationSignals(state, iter, insertions, diffHash, gate, ctx, fileHashes);
