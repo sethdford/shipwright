@@ -40,6 +40,16 @@ const blocking = (mode: AcceptanceMode, lockFile?: string) =>
   lockFile && mode === "enforce" ? { lockFile } : {};
 
 /**
+ * The trusted checkout's own commands for the tests: its formatter, and its check of test files
+ * against its rules, run before they are locked (#9280). Each is left out when the repo has none.
+ */
+async function repoCommands(ctx: StageContext) {
+  const formatCmd = (await ctx.ports.git.detectFormatCmd?.(ctx.repoRoot)) ?? "";
+  const rulesCmd = (await ctx.ports.git.detectTestRulesCmd?.(ctx.repoRoot)) ?? "";
+  return { ...(formatCmd ? { formatCmd } : {}), ...(rulesCmd ? { rulesCmd } : {}) };
+}
+
+/**
  * Before any implementation: turns the issue into acceptance tests that fail for the right reason,
  * and commits and locks them. A self-healing build or a resumed run reuses the branch's lock.
  * With an `objection`, an independent reader first decides whether the lock stands.
@@ -56,7 +66,6 @@ export async function prepareAcceptance(
     ctx.emit("  ⚠ Acceptance tests skipped: no test command found (set --test-cmd)");
     return ok(NOTHING_LOCKED);
   }
-  const formatCmd = (await ctx.ports.git.detectFormatCmd?.(ctx.repoRoot)) ?? "";
   const res = await ctx.ports.acceptance.prepare({
     repoRoot: ctx.repoRoot,
     mode,
@@ -66,7 +75,7 @@ export async function prepareAcceptance(
     testCmd,
     ...(ctx.opts.acceptanceCommand ? { command: ctx.opts.acceptanceCommand } : {}),
     model: ctx.opts.model,
-    ...(formatCmd ? { formatCmd } : {}),
+    ...(await repoCommands(ctx)),
     ...(objection ? { objection } : {}),
   });
   if (!res.ok) return notLocked(ctx, `acceptance tests could not run: ${res.error.message}`, {});
