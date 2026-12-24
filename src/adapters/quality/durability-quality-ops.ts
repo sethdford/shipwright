@@ -71,7 +71,8 @@ export class DurabilityQualityOpsPort implements TestgenPort, OversightPort {
 
   async getThreshold(): Promise<number> {
     const res = await this.durability.journal.read(THRESHOLD_STREAM);
-    if (res.ok && res.value.length > 0) {
+    if (!res.ok) throw new Error(res.error.message);
+    if (res.value.length > 0) {
       const last = res.value[res.value.length - 1]?.data?.pct;
       if (typeof last === "number") return last;
     }

@@ -145,7 +145,7 @@ async function spentOn(port: SplitPort, pieces: readonly Piece[]): Step<number> 
     if (!announced.ok) return announced;
     runs.push(...announced.value);
   }
-  return ok(spentUsd(pieces, port.runCosts(), runs));
+  return ok(spentUsd(pieces, await port.runCosts(), runs));
 }
 
 /** Tells the parent's readers once; the label remembers that they were told. */
@@ -199,7 +199,7 @@ async function advanceOne(
   all: readonly SplitIssue[],
 ): Step<string> {
   const pieces = piecesOf(all, parent.number);
-  const step = nextStep(pieces, port.runCosts());
+  const step = nextStep(pieces, await port.runCosts());
   if (step.kind === "stuck") return tellStuck(port, parent, step.why);
   if (step.kind === "running") {
     const free = await unstick(port, parent);

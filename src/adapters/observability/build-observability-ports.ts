@@ -16,12 +16,12 @@ export function buildObservabilityPorts(
   env: Readonly<Record<string, string | undefined>>,
   repoDir: string,
 ): ObservabilityPorts {
-  const { home, stateDir } = resolvePaths(env);
+  const { home } = resolvePaths(env);
   const runner = new BunProcessRunner();
-  const history = new RunHistoryReader(home, stateDir, env.EVENTS_FILE);
+  const history = RunHistoryReader.fromEnv(env);
   return {
-    activity: new FsActivityStore(home, stateDir),
-    dora: new FsDoraStore(home, stateDir),
+    activity: new FsActivityStore(history),
+    dora: new FsDoraStore(history),
     logs: new FsLogsStore(runner, home),
     ps: new TmuxPsStore(runner),
     status: new FsStatusReader(runner, home, history),

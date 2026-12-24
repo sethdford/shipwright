@@ -15,7 +15,7 @@ function makeFakeFleet(): {
   const port: FleetPort = {
     cwd: () => "/work/main",
     fleetStatePath: () => "/home/u/.shipwright/fleet-state.json",
-    runEvents: () => [],
+    runEvents: async () => [],
     hasTmux: async () => true,
     fileExists: (p) => files.has(p),
     dirExists: (p) => p.startsWith("/repos/"),
@@ -37,7 +37,7 @@ function makeFakeFleet(): {
       sessions.delete(s);
     },
     stopBackgroundPid: () => {},
-    readDaemonSnapshot: () => ({ active: "1", queued: "2", done: "3", lastPoll: "12:00:00" }),
+    readDaemonSnapshot: async () => ({ active: "1", queued: "2", done: "3", lastPoll: "12:00:00" }),
     readMachineSummary: () => null,
     runDiscover: async () => ({ exitCode: 0, stdout: "discovered", stderr: "" }),
     emitEventLine: async (type) => {

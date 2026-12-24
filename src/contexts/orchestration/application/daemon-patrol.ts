@@ -72,27 +72,22 @@ async function fileFindingIssue(
   const intake = await checkIntake(ports.safety, finding.title, patrolLabel);
   if (!intake.ok || !intake.value.allowed) return false;
   const key = idempotencyKey("daemon-patrol", finding.check, finding.title);
-  const filed = await withDaemonLease(
-    ports.durability,
-    DAEMON_EVENTS_STREAM,
-    "patrol",
-    async (fence) => {
-      const created = await ports.githubWriter.createPatrolIssue(fence, key, {
-        title: finding.title,
-        body: finding.body,
-        labels: finding.labels,
+  const filed = await withDaemonLease(ports, DAEMON_EVENTS_STREAM, "patrol", async (fence) => {
+    const created = await ports.githubWriter.createPatrolIssue(fence, key, {
+      title: finding.title,
+      body: finding.body,
+      labels: finding.labels,
+    });
+    if (!created.ok) return created;
+    if (created.value.action === "created") {
+      await ports.durability.journal.append(fence, {
+        type: "patrol.issue_created",
+        at: nowIso,
+        data: { issue: created.value.issue, check: finding.check, title: finding.title },
       });
-      if (!created.ok) return created;
-      if (created.value.action === "created") {
-        await ports.durability.journal.append(fence, {
-          type: "patrol.issue_created",
-          at: nowIso,
-          data: { issue: created.value.issue, check: finding.check, title: finding.title },
-        });
-      }
-      return ok(created.value.action === "created");
-    },
-  );
+    }
+    return ok(created.value.action === "created");
+  });
   return filed.ok && filed.value;
 }
 
@@ -114,7 +109,7 @@ export async function runDaemonPatrol(
 
   let issuesCreated = 0;
   for (const f of findings) {
-    await appendDaemonEvent(ports.durability, "patrol.finding", nowIso, {
+    await appendDaemonEvent(ports, "patrol.finding", nowIso, {
       check: f.check,
       title: f.title,
     });
@@ -122,7 +117,7 @@ export async function runDaemonPatrol(
       if (await fileFindingIssue(ports, f, config.patrol.label, nowIso)) issuesCreated += 1;
     }
   }
-  await appendDaemonEvent(ports.durability, "patrol.completed", nowIso, {
+  await appendDaemonEvent(ports, "patrol.completed", nowIso, {
     findings: findings.length,
     issues_created: issuesCreated,
     dry_run: opts.dryRun,

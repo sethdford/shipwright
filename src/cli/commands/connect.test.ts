@@ -44,7 +44,7 @@ function makeFakeConnect(opts?: {
     saveTeamConfig: (json) => {
       savedConfig = parseTeamConfig(json);
     },
-    readWork: () => ({ activeJobs: [], queued: [], events: [] }),
+    readWork: async () => ({ activeJobs: [], queued: [], events: [] }),
     readDefaultDashboardPort: () => 8767,
     resolveGitUserName: async () => "git-dev",
     resolveShortHostname: async () => "mac-01",

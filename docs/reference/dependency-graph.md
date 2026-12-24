@@ -152,7 +152,6 @@ flowchart LR
   adapters_git --> kernel
   adapters_git --> planning
   adapters_git --> quality
-  adapters_github --> adapters
   adapters_github --> adapters_delivery
   adapters_github --> adapters_durability
   adapters_github --> adapters_git
@@ -184,6 +183,7 @@ flowchart LR
   adapters_observability --> learning
   adapters_observability --> observability
   adapters_orchestration --> adapters
+  adapters_orchestration --> adapters_durability
   adapters_orchestration --> adapters_env
   adapters_orchestration --> adapters_git
   adapters_orchestration --> adapters_github
@@ -298,6 +298,7 @@ flowchart LR
   main --> adapters
   main --> adapters_agent
   main --> adapters_bench
+  main --> adapters_durability
   main --> adapters_git
   main --> adapters_github
   main --> adapters_process

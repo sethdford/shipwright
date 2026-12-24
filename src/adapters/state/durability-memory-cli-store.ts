@@ -98,7 +98,9 @@ export class DurabilityMemoryCliStore implements MemoryCliPort {
 
   async loadRepoMemory(identity: RepoIdentity): Promise<RepoMemorySnapshot> {
     const entries = await this.durability.journal.read(repoRunId(identity.repoHash));
-    if (entries.ok && entries.value.length > 0) {
+    // An unreadable memory must not look empty: the next save would overwrite it.
+    if (!entries.ok) throw new Error(entries.error.message);
+    if (entries.value.length > 0) {
       const last = entries.value.at(-1);
       if (last?.type === "memory.cleared")
         return emptyRepoMemory(identity.repoHash, identity.repoName);
@@ -143,7 +145,9 @@ export class DurabilityMemoryCliStore implements MemoryCliPort {
 
   async loadGlobalMemory(): Promise<GlobalMemorySnapshot> {
     const entries = await this.durability.journal.read(GLOBAL_RUN_ID);
-    if (entries.ok && entries.value.length > 0) {
+    // An unreadable memory must not look empty: the next save would overwrite it.
+    if (!entries.ok) throw new Error(entries.error.message);
+    if (entries.value.length > 0) {
       const last = entries.value.at(-1);
       if (last?.type === "memory.global") return last.data as unknown as GlobalMemorySnapshot;
     }

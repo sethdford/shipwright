@@ -16,7 +16,7 @@ import type {
 } from "../domain/daemon-render";
 import { foldUsageLimit, type UsageLimitView } from "../domain/usage-limit-pause";
 import { describeHold, FREED_EVENT, HELD_EVENT } from "./daemon-hold";
-import { DAEMON_CONTROL_STREAM, DAEMON_EVENTS_STREAM } from "./daemon-journal";
+import { DAEMON_CONTROL_STREAM, DAEMON_EVENTS_STREAM, onMachine } from "./daemon-journal";
 
 /** Loads `.claude/daemon-config.json` (or custom path), falling back to defaults if absent. */
 export async function loadDaemonConfig(
@@ -66,9 +66,12 @@ function holdOf(rows: readonly JournalEntry[]): string | null {
   return describeHold({ gate: String(last.data.gate), detail: String(last.data.detail) });
 }
 
-async function readJournalStatus(ports: DaemonPorts): Promise<JournalSnapshot> {
+async function readJournalStatus(
+  ports: DaemonPorts,
+): Promise<Result<JournalSnapshot, AdapterError>> {
   const entries = await ports.durability.journal.read(DAEMON_EVENTS_STREAM);
-  const rows = entries.ok ? entries.value : [];
+  if (!entries.ok) return err({ kind: "failed", message: entries.error.message });
+  const rows = entries.value;
   const activeMap = new Map<number, DaemonActiveJobView>();
   const completed: DaemonCompletedJobView[] = [];
   for (const { type, at, data } of rows) {
@@ -86,16 +89,16 @@ async function readJournalStatus(ports: DaemonPorts): Promise<JournalSnapshot> {
     }
   }
   const lastAt = (type: string) => rows.findLast((row) => row.type === type)?.at;
-  return {
+  return ok({
     hasState: rows.length > 0,
     startedAt: lastAt("daemon.started") ?? "unknown",
     lastPoll: lastAt("daemon.poll") ?? "never",
     activeJobs: [...activeMap.values()],
-    queued: [...new Set(ports.obs.queuedIssues())],
+    queued: [...new Set(await ports.obs.queuedIssues())],
     completed,
     hold: holdOf(rows),
     usageLimit: foldUsageLimit(rows),
-  };
+  });
 }
 
 /** `shipwright daemon status`: combines PID liveness, `RunJournal` state, and legacy fallback. */
@@ -108,7 +111,9 @@ export async function runDaemonStatus(
   const pid = await ports.runtime.readPid();
   const running = pid !== null && (await ports.runtime.isPidAlive(pid));
   const stalePid = pid !== null && !running;
-  const journal = await readJournalStatus(ports);
+  const told = await readJournalStatus(ports);
+  if (!told.ok) return told;
+  const journal = told.value;
   const legacy = journal.hasState ? null : await ports.obs.readLegacyState();
   const nowSec = Math.floor(ports.now() / 1000);
   const rawActive = journal.hasState ? journal.activeJobs : (legacy?.activeJobs ?? []);
@@ -150,7 +155,7 @@ export async function runDaemonStop(
     return ok({ message: `Daemon process (PID: ${pid}) is not running — cleaned up` });
   }
   await ports.durability.signals.send({
-    runId: DAEMON_CONTROL_STREAM,
+    runId: onMachine(DAEMON_CONTROL_STREAM, ports.machine),
     name: "shutdown",
     payload: { requestedAt: new Date(ports.now()).toISOString(), pid },
   });
@@ -187,7 +192,8 @@ export async function runDaemonLogs(
     return ok({ found: true, lines: fileTail });
   }
   const entries = await ports.durability.journal.read(DAEMON_EVENTS_STREAM);
-  if (entries.ok && entries.value.length > 0) {
+  if (!entries.ok) return err({ kind: "failed", message: entries.error.message });
+  if (entries.value.length > 0) {
     const lines = entries.value
       .slice(-100)
       .map((e) => `[${e.at}] [${e.type}] ${JSON.stringify(e.data)}`);

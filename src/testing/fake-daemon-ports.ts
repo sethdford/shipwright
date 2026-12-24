@@ -195,7 +195,7 @@ function makeFakeObs(c: FakeDaemonControls): DaemonObservabilityReader {
   return {
     readLegacyEvents: async () => ok(c.legacyEvents),
     readLegacyState: async () => c.legacyState,
-    queuedIssues: () => c.queued,
+    queuedIssues: async () => c.queued,
     readLogTail: async () => c.logLines,
     followLog: async () => {},
     readQualityMemory: async () => null,
@@ -240,6 +240,7 @@ export function createFakeDaemonPorts(
     readonly durability?: Durability;
     readonly rawConfig?: unknown | null;
     readonly testMode?: boolean;
+    readonly machine?: string;
     readonly safety?: DaemonPorts["safety"];
   } = {},
 ): { readonly ports: DaemonPorts; readonly controls: FakeDaemonControls } {
@@ -263,6 +264,7 @@ export function createFakeDaemonPorts(
     obs: makeFakeObs(controls),
     now: () => controls.nowMs,
     testMode: opts.testMode ?? false,
+    machine: opts.machine ?? "",
   };
   return { ports, controls };
 }

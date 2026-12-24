@@ -1,18 +1,15 @@
 #!/usr/bin/env bun
 import { randomUUID } from "node:crypto";
-import { mkdirSync } from "node:fs";
-import { join } from "node:path";
 import { idempotencyKey } from "../../shared/kernel/durability";
 /**
  * F10 fenced GitHub & git-push CLI bridge for bash scripts during the strangler migration.
  *
- * Every call acquires a live SQLite durability lease (FenceToken) and records its IdempotencyKey
+ * Every call acquires a live durability lease (FenceToken) and records its IdempotencyKey
  * in SideEffects via GhGithubWriter before invoking `gh` or `git push`.
  */
 import { readFlags } from "../../shared/kernel/flags";
 import type { ProcessRunner } from "../../shared/kernel/ports";
-import { SqliteDurability } from "../durability/sqlite";
-import { resolvePaths } from "../paths";
+import { openDurability, resolveDurabilityConfig } from "../durability/open-durability";
 import { BunProcessRunner } from "../process/bun-process-runner";
 import { withStateLease } from "../state/state-lease";
 import { GhGithubWriter } from "./gh-github-writer";
@@ -85,9 +82,10 @@ export async function runBridge(
   const parsed = parseBridgeArgs(argv, opts.cwd ?? process.cwd());
   if (typeof parsed === "string")
     return { exitCode: 2, stdout: "", stderr: `f10-bridge: ${parsed}\n` };
-  const stateDir = resolvePaths(opts.env ?? process.env).stateDir;
-  mkdirSync(stateDir, { recursive: true });
-  const durability = SqliteDurability.open(join(stateDir, "durability.db"));
+  const env = opts.env ?? process.env;
+  const store = resolveDurabilityConfig(env);
+  if (!store.ok) return { exitCode: 2, stdout: "", stderr: `f10-bridge: ${store.error}\n` };
+  const durability = openDurability(env);
   try {
     const runner = opts.runner ?? new BunProcessRunner();
     const writer = new GhGithubWriter(runner, durability.sideEffects);
@@ -112,7 +110,7 @@ export async function runBridge(
       ? { exitCode: 0, stdout: res.value, stderr: "" }
       : { exitCode: 1, stdout: "", stderr: `${res.error.message}\n` };
   } finally {
-    durability.close();
+    await durability.close();
   }
 }
 

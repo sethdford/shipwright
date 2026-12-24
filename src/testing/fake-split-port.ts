@@ -54,7 +54,7 @@ export class FakeSplitPort implements SplitPort {
   announcedRuns(issue: number) {
     return this.write("runs", () => this.runs.get(issue) ?? []);
   }
-  runCosts = (): readonly RunCost[] => this.costs;
+  runCosts = async (): Promise<readonly RunCost[]> => this.costs;
   refusedByIntake() {
     return this.write("intake", () => this.intake);
   }

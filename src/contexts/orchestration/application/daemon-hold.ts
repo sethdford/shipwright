@@ -44,7 +44,7 @@ export async function noteHold(
   const closed = report.results.find((r) => !gatePasses(r));
   if (!closed) {
     if (said) {
-      await appendDaemonEvent(ports.durability, FREED_EVENT, at, { gate: before.gate });
+      await appendDaemonEvent(ports, FREED_EVENT, at, { gate: before.gate });
       say("Taking new issues again");
     }
     return null;
@@ -52,7 +52,7 @@ export async function noteHold(
   const { gate, detail } = closed;
   const looks = before?.gate === gate ? before.looks + 1 : 1;
   if (looks === LOOKS_BEFORE_SAYING) {
-    await appendDaemonEvent(ports.durability, HELD_EVENT, at, { gate, detail });
+    await appendDaemonEvent(ports, HELD_EVENT, at, { gate, detail });
     say(describeHold({ gate, detail }));
   }
   return { gate, looks };

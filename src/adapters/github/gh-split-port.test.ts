@@ -33,7 +33,7 @@ function port(script: ScriptedCall[], issues: Parameters<typeof fakeSafetyPorts>
       durability,
       writer,
       safety,
-      events: () => [],
+      events: async () => [],
       botLogin: undefined,
     }),
   };
@@ -57,7 +57,7 @@ function writing(answer: Result<unknown, AdapterError> = ok({ issue: 41 })) {
     durability: createInMemoryDurability(Date.now),
     writer: writer as unknown as SplitPortParts["writer"],
     safety: () => fakeSafetyPorts({}),
-    events: () => [],
+    events: async () => [],
     botLogin: undefined,
   };
   return { port: new GhSplitPort(parts), calls, keys };

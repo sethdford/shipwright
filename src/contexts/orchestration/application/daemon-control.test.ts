@@ -21,19 +21,19 @@ describe("daemon control, metrics, triage, and patrol use cases", () => {
     const { ports, controls } = createFakeDaemonPorts();
     controls.pid = 1234;
     controls.pidAlive = true;
-    await appendDaemonEvent(ports.durability, "daemon.started", "2026-10-14T11:00:00Z", {
+    await appendDaemonEvent(ports, "daemon.started", "2026-10-14T11:00:00Z", {
       pid: 1234,
     });
-    await appendDaemonEvent(ports.durability, "daemon.poll", "2026-10-14T11:59:00Z", { active: 1 });
-    await appendDaemonEvent(ports.durability, "daemon.spawn", "2026-10-14T11:55:00Z", {
+    await appendDaemonEvent(ports, "daemon.poll", "2026-10-14T11:59:00Z", { active: 1 });
+    await appendDaemonEvent(ports, "daemon.spawn", "2026-10-14T11:55:00Z", {
       issue: 10,
       title: "Fix bug",
     });
-    await appendDaemonEvent(ports.durability, "daemon.spawn", "2026-10-14T11:05:00Z", {
+    await appendDaemonEvent(ports, "daemon.spawn", "2026-10-14T11:05:00Z", {
       issue: 9,
       title: "Done bug",
     });
-    await appendDaemonEvent(ports.durability, "daemon.reap", "2026-10-14T11:20:00Z", {
+    await appendDaemonEvent(ports, "daemon.reap", "2026-10-14T11:20:00Z", {
       issue: 9,
       result: "success",
       duration: "15m 0s",
@@ -69,7 +69,7 @@ describe("daemon control, metrics, triage, and patrol use cases", () => {
     const empty = await runDaemonLogs(ports, false, () => {});
     expect(empty.ok && empty.value.found).toBe(false);
 
-    await appendDaemonEvent(ports.durability, "daemon.poll", "2026-10-14T11:59:00Z", { active: 0 });
+    await appendDaemonEvent(ports, "daemon.poll", "2026-10-14T11:59:00Z", { active: 0 });
     const withJournal = await runDaemonLogs(ports, false, () => {});
     expect(withJournal.ok && withJournal.value.found).toBe(true);
     if (withJournal.ok) expect(withJournal.value.lines[0]).toContain("daemon.poll");
@@ -88,16 +88,11 @@ describe("daemon control, metrics, triage, and patrol use cases", () => {
         durationS: 300,
       },
     ];
-    await appendDaemonEvent(
-      ports.durability,
-      "daemon.reap",
-      new Date(controls.nowMs - 60_000).toISOString(),
-      {
-        issue: 1,
-        result: "success",
-        duration_s: 300,
-      },
-    );
+    await appendDaemonEvent(ports, "daemon.reap", new Date(controls.nowMs - 60_000).toISOString(), {
+      issue: 1,
+      result: "success",
+      duration_s: 300,
+    });
     const jsonRes = await runDaemonMetrics(ports, { periodDays: 7, json: true });
     expect(jsonRes.ok).toBe(true);
     if (!jsonRes.ok) return;

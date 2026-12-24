@@ -3,6 +3,7 @@ import { afterEach, describe, expect, test } from "bun:test";
 import { mkdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { createTestEnv, type TestEnv } from "../../testing/test-env";
+import { RunHistoryReader } from "../state/run-history-reader";
 import { FsDoraStore } from "./fs-dora-store";
 
 let env: TestEnv | undefined;
@@ -50,7 +51,10 @@ describe("FsDoraStore", () => {
     );
     db.close();
 
-    const store = new FsDoraStore(env.home, env.stateDir, () => new Date(now * 1000));
+    const store = new FsDoraStore(
+      new RunHistoryReader(env.home, env.stateDir),
+      () => new Date(now * 1000),
+    );
     expect(await store.hasEventsSource()).toBe(true);
     const events = await store.readEvents();
     expect(events.length).toBe(2);

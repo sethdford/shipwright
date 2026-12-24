@@ -34,7 +34,9 @@ export async function loadUsageLimit(
 ): Promise<UsageLimitView> {
   if (state.usageLimit) return state.usageLimit;
   const rows = await ports.durability.journal.read(DAEMON_EVENTS_STREAM);
-  state.usageLimit = foldUsageLimit(rows.ok ? rows.value : []);
+  // Not kept when the read failed: the next poll must still find a pause that is written there.
+  if (!rows.ok) return foldUsageLimit([]);
+  state.usageLimit = foldUsageLimit(rows.value);
   return state.usageLimit;
 }
 
@@ -49,7 +51,7 @@ async function record(
   type: string,
   data: Readonly<Record<string, unknown>>,
 ): Promise<void> {
-  await appendDaemonEvent(ports.durability, type, new Date(ports.now()).toISOString(), data);
+  await appendDaemonEvent(ports, type, new Date(ports.now()).toISOString(), data);
 }
 
 /** A job stopped at a usage limit: pause new work, or stop once the pauses are used up. */

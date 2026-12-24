@@ -135,7 +135,7 @@ export interface DaemonObservabilityReader {
   readLegacyEvents(): Promise<Result<readonly DaemonEvent[] | null, AdapterError>>;
   readLegacyState(): Promise<LegacyDaemonState | null>;
   /** The issues that wait for a free worker. */
-  queuedIssues(): readonly number[];
+  queuedIssues(): Promise<readonly number[]>;
   readLogTail(lines: number): Promise<readonly string[] | null>;
   followLog(onLine: (line: string) => void): Promise<void>;
   readQualityMemory(): Promise<QualityMemory | null>;
@@ -161,4 +161,6 @@ export interface DaemonPorts {
   readonly notifier?: DaemonNotifier;
   readonly now: () => number;
   readonly testMode: boolean;
+  /** This machine's name when machines share the store; empty when the store is this machine's own. */
+  readonly machine: string;
 }

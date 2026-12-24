@@ -25,7 +25,7 @@ export class FsOtelStore implements OtelStore {
   }
 
   async readQueueDepth(): Promise<number> {
-    return this.history.queuedIssues().length;
+    return (await this.history.queuedIssues()).length;
   }
 
   async postJson(

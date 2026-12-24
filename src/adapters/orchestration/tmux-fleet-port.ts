@@ -90,7 +90,7 @@ export class TmuxFleetPort implements FleetPort {
     return join(this.shipwrightDir, FLEET_STATE_NAME);
   }
 
-  runEvents(): readonly RunEvent[] {
+  runEvents(): Promise<readonly RunEvent[]> {
     return this.history.events();
   }
 
@@ -205,12 +205,12 @@ export class TmuxFleetPort implements FleetPort {
     }
   }
 
-  readDaemonSnapshot(): FleetDaemonSnapshot {
-    const { startedAt, lastPoll, active, ended } = this.history.daemon();
+  async readDaemonSnapshot(): Promise<FleetDaemonSnapshot> {
+    const { startedAt, lastPoll, active, ended } = await this.history.daemon();
     if (startedAt === null) return { active: "-", queued: "-", done: "-", lastPoll: "-" };
     return {
       active: String(active.length),
-      queued: String(this.history.queuedIssues().length),
+      queued: String((await this.history.queuedIssues()).length),
       done: String(ended.filter(({ event }) => event.result === "success").length),
       lastPoll: lastPoll?.slice(11, 19) ?? "-",
     };

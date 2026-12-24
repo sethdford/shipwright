@@ -1,6 +1,8 @@
 import type { Durability, FenceToken, JournalEntry } from "../../../shared/kernel/durability";
 import type { AdapterError } from "../../../shared/kernel/ports";
 import { err, ok, type Result } from "../../../shared/kernel/result";
+import { claimStream } from "../../../shared/kernel/stream-lease";
+import type { DaemonPorts } from "../daemon-ports";
 import type { DaemonEvent } from "../domain/daemon-metrics";
 
 export const DAEMON_EVENTS_STREAM = "daemon:events";
@@ -9,25 +11,31 @@ export const DAEMON_ISSUE_POOL = "daemon:issues";
 /** Runs that a person let go on: they finish work instead of adding to what waits for a review. */
 export const DAEMON_APPROVED_POOL = "daemon:approved";
 
+/**
+ * A pool or stream for this machine alone. What needs a process or a worktree of one machine must
+ * not be taken by a daemon on another that shares the store.
+ */
+export const onMachine = (name: string, machine: string): string =>
+  machine === "" ? name : `${name}@${machine}`;
+
 const SYSTEM_LEASE_MS = 10_000;
+
+type StreamPorts = Pick<DaemonPorts, "durability" | "runtime">;
 
 /** Runs `fn` under a short-lived `WorkQueue` lease on `streamId` and completes it afterward. */
 export async function withDaemonLease<T>(
-  durability: Durability,
+  { durability, runtime }: StreamPorts,
   streamId: string,
   workerId: string,
   fn: (fence: FenceToken) => Promise<Result<T, AdapterError>>,
 ): Promise<Result<T, AdapterError>> {
-  const enq = await durability.queue.enqueue({
-    pool: streamId,
-    runId: streamId,
+  const claimed = await claimStream(durability, {
+    stream: streamId,
+    workerId,
+    leaseMs: SYSTEM_LEASE_MS,
     dedupeKey: `${streamId}:${workerId}:${crypto.randomUUID()}`,
-    payload: {},
+    sleep: (ms) => runtime.sleep(ms),
   });
-  if (!enq.ok && enq.error.kind !== "duplicate") {
-    return err({ kind: "failed", message: enq.error.message });
-  }
-  const claimed = await durability.queue.claim(streamId, workerId, SYSTEM_LEASE_MS);
   if (!claimed.ok) return err({ kind: "failed", message: claimed.error.message });
   if (!claimed.value) {
     return err({ kind: "transient", message: `could not claim lease for ${streamId}` });
@@ -44,14 +52,14 @@ export async function withDaemonLease<T>(
 
 /** Appends a daemon system event to `RunJournal` under a short-lived lease. */
 export async function appendDaemonEvent(
-  durability: Durability,
+  ports: StreamPorts,
   type: string,
   atIso: string,
   data: Readonly<Record<string, unknown>>,
   workerId = "daemon",
 ): Promise<Result<void, AdapterError>> {
-  return withDaemonLease(durability, DAEMON_EVENTS_STREAM, workerId, async (fence) => {
-    const wrote = await durability.journal.append(fence, { type, at: atIso, data });
+  return withDaemonLease(ports, DAEMON_EVENTS_STREAM, workerId, async (fence) => {
+    const wrote = await ports.durability.journal.append(fence, { type, at: atIso, data });
     return wrote.ok ? ok(undefined) : err({ kind: "failed", message: wrote.error.message });
   });
 }

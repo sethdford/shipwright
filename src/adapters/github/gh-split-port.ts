@@ -65,7 +65,7 @@ export interface SplitPortParts {
   readonly durability: Durability;
   readonly writer: Pick<GhGithubWriter, Write>;
   readonly safety: () => Pick<SafetyPorts, "issues">;
-  readonly events: () => readonly RunEvent[];
+  readonly events: () => Promise<readonly RunEvent[]>;
   readonly botLogin: string | undefined;
 }
 
@@ -112,8 +112,8 @@ export class GhSplitPort implements SplitPort {
     return ok(own.flatMap((c) => [...(c.body ?? "").matchAll(RUN_ID)].map((m) => String(m[1]))));
   }
 
-  runCosts(): readonly RunCost[] {
-    return toRunCosts(this.on.events());
+  async runCosts(): Promise<readonly RunCost[]> {
+    return toRunCosts(await this.on.events());
   }
 
   async refusedByIntake(titles: readonly string[]): Promise<Result<string | null, AdapterError>> {

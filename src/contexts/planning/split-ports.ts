@@ -12,7 +12,7 @@ export interface SplitPort {
   /** The pipeline runs that the bot announced on an issue. */
   announcedRuns(issue: number): Answer<readonly string[]>;
   /** The recorded run ends and pauses, oldest first. */
-  runCosts(): readonly RunCost[];
+  runCosts(): Promise<readonly RunCost[]>;
   /** The intake gate: null when automation may file these titles, or why not. */
   refusedByIntake(titles: readonly string[]): Answer<string | null>;
   ensureLabels(): Answer<void>;

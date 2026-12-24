@@ -40,7 +40,7 @@ async function learn(world: World): Promise<void> {
       );
     }
   }
-  session.close();
+  await session.close();
 }
 
 async function until(holds: () => boolean, deadline: number): Promise<boolean> {

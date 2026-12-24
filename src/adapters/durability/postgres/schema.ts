@@ -50,6 +50,9 @@ export const PG_MIGRATIONS: readonly string[] = [
    );`,
 ];
 
+/** Any number that no pool's lock key is likely to be: it only has to be the same everywhere. */
+const MIGRATION_LOCK = 9_287_005;
+
 export const PG_SCHEMA_VERSION = PG_MIGRATIONS.length;
 
 /** Minimal parameterized query executor for one Postgres transaction or connection. */
@@ -138,7 +141,9 @@ export async function runPgTx<T>(
     try {
       return await client.begin(fn);
     } catch (error) {
-      if (isPgTransient(error) && attempt < 5) {
+      // Somebody else wrote the same row first: the next try reads it.
+      const again = isPgTransient(error) || isPgUniqueViolation(error);
+      if (again && attempt < 5) {
         await Bun.sleep(15 * attempt);
         continue;
       }
@@ -153,6 +158,8 @@ export async function migratePostgres(
   migrations: readonly string[] = PG_MIGRATIONS,
 ): Promise<void> {
   await client.begin(async (tx) => {
+    // Two machines may start on an empty database at once, and `IF NOT EXISTS` does not make one wait.
+    await tx.query("SELECT pg_advisory_xact_lock($1)", [MIGRATION_LOCK]);
     await tx.exec(
       `CREATE TABLE IF NOT EXISTS sw_schema_meta (
          id INTEGER PRIMARY KEY CHECK (id = 1),

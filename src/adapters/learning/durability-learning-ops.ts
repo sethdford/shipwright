@@ -82,13 +82,12 @@ export class DurabilityLearningOpsStore implements RetroStore, OptimizeStore {
 
   async readOutcomes(): Promise<readonly OutcomeRecord[]> {
     const journalRes = await this.durability.journal.read(OUTCOMES_STREAM);
-    const fromDb = journalRes.ok
-      ? journalRes.value.map((e) => e.data as unknown as OutcomeRecord)
-      : [];
+    if (!journalRes.ok) throw new Error(journalRes.error.message);
+    const fromDb = journalRes.value.map((e) => e.data as unknown as OutcomeRecord);
     const legacyPath = this.env.OUTCOMES_FILE || join(this.optDir(), "outcomes.jsonl");
     const fromFile = readJsonlLines<OutcomeRecord>(legacyPath);
     const recorded = [...fromFile, ...fromDb];
-    const runs = summarizeRuns(RunHistoryReader.fromEnv(this.env).events());
+    const runs = summarizeRuns(await RunHistoryReader.fromEnv(this.env).events());
     return [...recorded, ...outcomesOfRuns(runs, recorded)];
   }
 
