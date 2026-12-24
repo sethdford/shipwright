@@ -2,56 +2,56 @@
   "schema": 1,
   "repo": "sethdford/shipwright",
   "since": "2026-11-26",
-  "generatedAt": "2026-12-24T06:51:12.176Z",
+  "generatedAt": "2026-12-24T15:13:06.889Z",
   "running": 0,
   "all": {
-    "tried": 21,
+    "tried": 23,
     "mergedAlone": 3,
     "mergedAfterRestart": 0,
     "mergedByPerson": 7,
     "prOpen": 0,
     "declined": 0,
-    "stopped": 11,
-    "ratePercent": 14,
+    "stopped": 13,
+    "ratePercent": 13,
     "intervalPercent": [
       5,
-      35
+      32
     ]
   },
   "last30Days": {
-    "tried": 21,
+    "tried": 23,
     "mergedAlone": 3,
     "mergedAfterRestart": 0,
     "mergedByPerson": 7,
     "prOpen": 0,
     "declined": 0,
-    "stopped": 11,
-    "ratePercent": 14,
+    "stopped": 13,
+    "ratePercent": 13,
     "intervalPercent": [
       5,
-      35
+      32
     ]
   },
   "last7Days": {
-    "tried": 13,
+    "tried": 15,
     "mergedAlone": 2,
     "mergedAfterRestart": 0,
     "mergedByPerson": 6,
     "prOpen": 0,
     "declined": 0,
-    "stopped": 5,
-    "ratePercent": 15,
+    "stopped": 7,
+    "ratePercent": 13,
     "intervalPercent": [
       4,
-      42
+      38
     ]
   },
   "harder": {
     "tried": 1,
     "mergedAlone": 0,
     "mergedAfterRestart": 0,
-    "mergedByPerson": 0,
-    "prOpen": 1,
+    "mergedByPerson": 1,
+    "prOpen": 0,
     "declined": 0,
     "stopped": 0,
     "ratePercent": 0,
@@ -64,6 +64,8 @@
     {
       "why": "The run stopped at the build stage",
       "issues": [
+        9280,
+        9277,
         4566,
         9074,
         8948,
@@ -122,6 +124,37 @@
   ],
   "issues": [
     {
+      "issue": 9280,
+      "title": "Acceptance tests that break the repo's own test rules are locked anyway",
+      "group": "main",
+      "outcome": "stopped",
+      "why": "The run stopped at the build stage",
+      "pr": null,
+      "firstRunAt": "2026-12-24T13:54:08Z",
+      "runIds": [
+        51598998731,
+        51610815426
+      ],
+      "handRestarts": 1,
+      "runMinutes": 26,
+      "costUsd": null
+    },
+    {
+      "issue": 9277,
+      "title": "retro: pr stops runs: ! [rejected]          HEAD -> feat/issue-119-daemon-pause-queue-on-claude-ses...",
+      "group": "main",
+      "outcome": "stopped",
+      "why": "The run stopped at the build stage",
+      "pr": null,
+      "firstRunAt": "2026-12-24T12:38:27Z",
+      "runIds": [
+        51586688143
+      ],
+      "handRestarts": 0,
+      "runMinutes": 57,
+      "costUsd": 27.44
+    },
+    {
       "issue": 9246,
       "title": "cost show: a bad --period is silently replaced with another period",
       "group": "main",
@@ -155,7 +188,7 @@
       "issue": 119,
       "title": "Daemon: Pause queue on Claude session/usage limit + auto-resume with fresh priority triage (configurable max resumes)",
       "group": "harder",
-      "outcome": "pr_open",
+      "outcome": "merged_by_person",
       "why": "The run stopped at the pr stage (opening the pull request)",
       "pr": 9263,
       "firstRunAt": "2026-12-23T16:03:02Z",

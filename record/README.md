@@ -1,21 +1,21 @@
 # Merge record
 
-Of 21 issues Shipwright tried in this repository since 2026-11-26, 3 merged with no help.
-Made from public GitHub data on 2026-12-24 06:51 UTC. 0 issue(s) running now are not counted yet.
+Of 23 issues Shipwright tried in this repository since 2026-11-26, 3 merged with no help.
+Made from public GitHub data on 2026-12-24 15:13 UTC. 0 issue(s) running now are not counted yet.
 How it counts: [ADR-0056](https://github.com/sethdford/shipwright/blob/main/docs/adr/0056-the-merge-record-counts-every-try.md).
 
 | Period | Tried | Merged with no help | Rate (95% interval) | Merged with help | PR open | Stopped or declined |
 | --- | --- | --- | --- | --- | --- | --- |
-| All | 21 | 3 | 14% (5 to 35%) | 7 | 0 | 11 |
-| Last 30 days | 21 | 3 | 14% (5 to 35%) | 7 | 0 | 11 |
-| Last 7 days | 13 | 2 | 15% (4 to 42%) | 6 | 0 | 5 |
-| Harder issues, counted apart | 1 | 0 | 0% (0 to 79%) | 0 | 1 | 0 |
+| All | 23 | 3 | 13% (5 to 32%) | 7 | 0 | 13 |
+| Last 30 days | 23 | 3 | 13% (5 to 32%) | 7 | 0 | 13 |
+| Last 7 days | 15 | 2 | 13% (4 to 38%) | 6 | 0 | 7 |
+| Harder issues, counted apart | 1 | 0 | 0% (0 to 79%) | 1 | 0 | 0 |
 
 ## Why the rest did not merge on their own
 
 | Reason, from the last run | Issues |
 | --- | --- |
-| The run stopped at the build stage | 6 |
+| The run stopped at the build stage | 8 |
 | The run stopped at the intake stage (reading the issue, making the branch) | 3 |
 | The run stopped at the steward stage (getting the pull request's checks green) | 3 |
 | The PR changed after its review (a fix round) | 2 |
@@ -28,9 +28,11 @@ How it counts: [ADR-0056](https://github.com/sethdford/shipwright/blob/main/docs
 
 | Issue | First run | Result | Why | PR | Runs | Minutes | Cost at API prices |
 | --- | --- | --- | --- | --- | --- | --- | --- |
+| [#9280](https://github.com/sethdford/shipwright/issues/9280) Acceptance tests that break the repo's own test rules are locked anyway | 2026-12-24 | Stopped | The run stopped at the build stage |  | [2](https://github.com/sethdford/shipwright/actions/runs/51610815426) | 26 |  |
+| [#9277](https://github.com/sethdford/shipwright/issues/9277) retro: pr stops runs: ! &#91;rejected&#93;          HEAD -> feat/issue-119-daemon-pause-queue-on-claude-ses... | 2026-12-24 | Stopped | The run stopped at the build stage |  | [1](https://github.com/sethdford/shipwright/actions/runs/51586688143) | 57 | $27.44 |
 | [#9246](https://github.com/sethdford/shipwright/issues/9246) cost show: a bad --period is silently replaced with another period | 2026-12-24 | Merged with no help |  | [#9272](https://github.com/sethdford/shipwright/pull/9272) | [1](https://github.com/sethdford/shipwright/actions/runs/51517257896) | 40 | $1.72 |
 | [#357](https://github.com/sethdford/shipwright/issues/357) Add version display to sw-hello command | 2026-12-23 | Opened a PR; a person merged it | The run stopped at the steward stage (getting the pull request's checks green) | [#9255](https://github.com/sethdford/shipwright/pull/9255) | [1](https://github.com/sethdford/shipwright/actions/runs/51432564972) | 30 | $2.74 |
-| [#119](https://github.com/sethdford/shipwright/issues/119) Daemon: Pause queue on Claude session/usage limit + auto-resume with fresh priority triage (configurable max resumes) (harder) | 2026-12-23 | Opened a PR; not merged | The run stopped at the pr stage (opening the pull request) | [#9263](https://github.com/sethdford/shipwright/pull/9263) | [4](https://github.com/sethdford/shipwright/actions/runs/51456820861) | 195 |  |
+| [#119](https://github.com/sethdford/shipwright/issues/119) Daemon: Pause queue on Claude session/usage limit + auto-resume with fresh priority triage (configurable max resumes) (harder) | 2026-12-23 | Opened a PR; a person merged it | The run stopped at the pr stage (opening the pull request) | [#9263](https://github.com/sethdford/shipwright/pull/9263) | [4](https://github.com/sethdford/shipwright/actions/runs/51456820861) | 195 |  |
 | [#9242](https://github.com/sethdford/shipwright/issues/9242) Detect Deno projects: deno test and deno fmt | 2026-12-23 | Merged with no help |  | [#9243](https://github.com/sethdford/shipwright/pull/9243) | [1](https://github.com/sethdford/shipwright/actions/runs/51330058061) | 67 | $2.67 |
 | [#9236](https://github.com/sethdford/shipwright/issues/9236) Format Python candidates (ruff or black) before handoff | 2026-12-23 | Opened a PR; a person merged it | The mutation score was too low for the merge rule | [#9239](https://github.com/sethdford/shipwright/pull/9239) | [3](https://github.com/sethdford/shipwright/actions/runs/51314017505) | 107 |  |
 | [#9230](https://github.com/sethdford/shipwright/issues/9230) Format Rust and Go candidates before handoff | 2026-12-23 | Opened a PR; a person merged it | The merge rule had no mutation score to go by | [#9234](https://github.com/sethdford/shipwright/pull/9234) | [3](https://github.com/sethdford/shipwright/actions/runs/51277892468) | 172 |  |
