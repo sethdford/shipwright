@@ -14,10 +14,32 @@ const PIECE = /<!-- shipwright-piece: parent=(\d{1,9}) index=(\d{1,2}) of=(\d{1,
 type Json = any;
 export type GitHubGet = (path: string) => Promise<Json>;
 
-export const ghGet: GitHubGet = async (path) => {
+/** What `gh` prints when GitHub is too busy to answer now. Any other failure is final. */
+const BUSY = /HTTP (429|5\d\d)/;
+const WAITS_MS = [5_000, 20_000, 60_000] as const;
+
+/** Asks again when GitHub was busy, a few times. After that the read fails, and so does the count. */
+export function patiently(
+  get: GitHubGet,
+  sleep: (ms: number) => Promise<unknown> = Bun.sleep,
+): GitHubGet {
+  return async (path) => {
+    for (const ms of WAITS_MS) {
+      try {
+        return await get(path);
+      } catch (e) {
+        if (!BUSY.test(String(e))) throw e;
+        await sleep(ms);
+      }
+    }
+    return get(path);
+  };
+}
+
+export const ghGet: GitHubGet = patiently(async (path) => {
   const { stdout } = await exec("gh", ["api", path], { maxBuffer: 64 * 1024 * 1024 });
   return JSON.parse(stdout);
-};
+});
 
 /** Every page of a list. A failed page throws: a short record would look like a better one. */
 export async function allPages(get: GitHubGet, path: string, key?: string): Promise<Json[]> {
