@@ -1,4 +1,5 @@
 import type { SDKAssistantMessageError, SDKResultMessage } from "@anthropic-ai/claude-agent-sdk";
+import { detectUsageLimit } from "../../contexts/orchestration";
 import type { AgentFailure, AgentFailureKind, AgentUsage } from "../../shared/kernel/ports";
 
 export interface Collected {
@@ -21,7 +22,7 @@ export const ZERO_USAGE: AgentUsage = {
 const TRANSIENT_TEXT =
   /API Error: (429|5\d\d)|overloaded|rate.?limit|fetch failed|ECONNREFUSED|ECONNRESET|EAI_AGAIN|ETIMEDOUT/i;
 const AUTH_TEXT =
-  /authentication_error|invalid api key|failed to authenticate|not logged in|credit balance|hit your [\w -]{0,30}limit|usage limit reached|API Error: 401|oauth token/i;
+  /authentication_error|invalid api key|failed to authenticate|not logged in|credit balance|spend(?:ing)? limit|API Error: 401|oauth token/i;
 
 const ASSISTANT_ERROR_KIND: Partial<Record<SDKAssistantMessageError, AgentFailureKind>> = {
   rate_limit: "transient",
@@ -51,6 +52,7 @@ const TRANSIENT_STARTUP = new Set([
 ]);
 
 export function classifyText(message: string): AgentFailureKind {
+  if (detectUsageLimit(message)) return "usage_limit";
   if (AUTH_TEXT.test(message)) return "auth";
   if (TRANSIENT_TEXT.test(message)) return "transient";
   return "execution";

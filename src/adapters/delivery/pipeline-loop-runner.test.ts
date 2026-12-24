@@ -2,6 +2,7 @@ import { afterEach, describe, expect, test } from "bun:test";
 import { chmodSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { LOOP_ACCOUNT_REFUSED } from "../../contexts/delivery";
+import { usageLimitLine } from "../../shared/kernel/usage-limit-line";
 import { createTestEnv, type TestEnv } from "../../testing/test-env";
 import { BunProcessRunner } from "../process/bun-process-runner";
 import { resolveLoopTimeoutMs, SubprocessPipelineLoopRunner } from "./pipeline-loop-runner";
@@ -101,6 +102,24 @@ describe("SubprocessPipelineLoopRunner", () => {
     };
     expect(await failureOf(`▸ Iteration 1/3\n${LOOP_ACCOUNT_REFUSED}\n`)).toBe("auth");
     expect(await failureOf(`  Agent: ok — ${LOOP_ACCOUNT_REFUSED}\n`)).toBeUndefined();
+  });
+
+  test("says that a usage limit stopped it, with the model's message (#119)", async () => {
+    env = await createTestEnv();
+    const repoDir = join(env.root, "agent", "repo");
+    mkdirSync(repoDir, { recursive: true });
+    const failureOf = async (stdout: string) => {
+      const run = async () => ({ exitCode: 1, stdout, stderr: "", timedOut: false });
+      const runner = new SubprocessPipelineLoopRunner({ run }, { PATH: "/usr/bin" });
+      const request = { repoDir, goal: "g", testCmd: "", maxIterations: 3, model: "sonnet" };
+      const res = await runner.runBuildLoop({ ...request, local: true });
+      return res.ok ? null : res.error;
+    };
+    const limit = "5-hour limit reached – resets 3pm (UTC)";
+    const stopped = await failureOf(`▸ Iteration 1/3\n${usageLimitLine(limit)}\n`);
+    expect(stopped).toMatchObject({ agentFailure: "usage_limit", message: limit });
+    const quoted = await failureOf(`  Agent: error — ${usageLimitLine(limit)}\n`);
+    expect(quoted?.agentFailure).toBeUndefined();
   });
 
   test("names the loop's own reason, not the stall report on stderr (#9205)", async () => {
