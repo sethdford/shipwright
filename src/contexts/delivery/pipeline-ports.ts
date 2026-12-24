@@ -144,6 +144,7 @@ export interface PipelineBuildLoopRequest extends LockedTestsRef {
   readonly dodPath?: string;
   readonly local: boolean;
   readonly auditAgent?: boolean;
+  readonly maxCostUsd?: number; // What is left of the run's budget (ADR-0050).
   /** The issue the loop writes its agents' cost to. */
   readonly issueNumber?: string;
   /** The run the loop learns for (ADR-0048). */

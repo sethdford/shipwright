@@ -3,7 +3,7 @@ import { ok } from "../../../shared/kernel/result";
 import { makePipelinePorts } from "../../../testing/fake-pipeline-ports";
 import { createInMemoryDurability } from "../../../testing/in-memory-durability";
 import type { PipelineState } from "../domain/pipeline-types";
-import { explainSpentBudget, withinRunBudget } from "./pipeline-run-budget";
+import { explainSpentBudget, loopCostCap, withinRunBudget } from "./pipeline-run-budget";
 import type { StageContext } from "./pipeline-stage-intake";
 
 /** An applied route sets the budget: $5. */
@@ -103,4 +103,16 @@ test("on a CI machine, which is gone later, the issue names the workflow to star
     "`gh workflow run shipwright-pipeline.yml -f issue_number=7 -f approve_run=51`",
   );
   expect(comments.join()).not.toContain("where the run was started");
+});
+
+test("a build loop may spend only what is left of the run's budget (#9277)", async () => {
+  const { ctx } = await world();
+  expect(loopCostCap(state({ earlierCostUsd: 1, costUsd: 0.75 }), ctx)).toEqual({
+    maxCostUsd: 3.25,
+  });
+  expect(loopCostCap({ ...state({ costUsd: 6 }), approvedBudgetUsd: 11 }, ctx)).toEqual({
+    maxCostUsd: 5,
+  });
+  // A stage that starts with the budget spent can still finish one small round.
+  expect(loopCostCap(state({ costUsd: 5 }), ctx)).toEqual({ maxCostUsd: 0.5 });
 });

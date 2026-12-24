@@ -10,6 +10,7 @@ import {
 import { renderLoopStateMarkdown } from "../domain/loop-state";
 import { renderLoopUsage } from "../domain/stage-usage";
 import type { LoopPorts } from "../loop-ports";
+import { checkBudgets } from "./loop-budget";
 import {
   acceptAlreadyDone,
   commitCompletedWork,
@@ -200,27 +201,15 @@ async function runIterationCycle(state: LoopRunState, ctx: LoopContext): Promise
     ctx.emit(`Loop ${status} by durable signal.`);
     return { ...state, status };
   }
-  const budget = await ctx.ports.budget.checkDailyBudget();
-  if (budget.ok && budget.value.exhausted) {
-    const limitPart =
-      budget.value.limitUsd !== null ? ` / $${budget.value.limitUsd.toFixed(2)}` : "";
-    ctx.emit(
-      `Budget exhausted ($${budget.value.spentUsd.toFixed(2)}${limitPart}) — stopping (LOOP BUDGET_EXHAUSTED)`,
-    );
-    await ctx.ports.durability.journal.append(ctx.fence, {
-      type: "loop.budget_exhausted",
-      at: new Date(ctx.ports.now()).toISOString(),
-      data: { spentUsd: budget.value.spentUsd, limitUsd: budget.value.limitUsd },
-    });
-    return { ...state, status: "budget_exhausted" };
-  }
+  const budget = await checkBudgets(state, ctx);
+  if (budget.stop) return { ...state, status: "budget_exhausted" };
   const lease = await ctx.ports.durability.queue.heartbeat(ctx.fence, LOOP_LEASE_MS);
   if (!lease.ok) {
     ctx.emit(`✗ Loop stopped: this run lost its lease (${lease.error.message}).`);
     return { ...state, status: "failed" };
   }
   ctx.emit(`▸ Iteration ${state.iteration + 1}/${state.maxIterations}`);
-  const iterInput = buildIterationInput(state, budget.ok ? budget.value : null, ctx);
+  const iterInput = buildIterationInput(state, budget.status, ctx);
   const iterRes = await executeLoopIteration(
     ctx.opts,
     state,

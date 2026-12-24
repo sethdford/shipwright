@@ -11,6 +11,7 @@ import type { PipelineState } from "../domain/pipeline-types";
 import { stageCount, stageModel } from "../domain/stage-settings";
 import { addUsage, type StageFailure, type StageUsage } from "../domain/stage-usage";
 import { conflictBrief, type FixBrief } from "../domain/steward-brief";
+import { loopCostCap } from "./pipeline-run-budget";
 import type { StageContext, StageResult } from "./pipeline-stage-intake";
 import { resolvePipelineTestCmd } from "./pipeline-test-cmd";
 import type { StewardReport } from "./steward";
@@ -84,6 +85,7 @@ async function agentRound(
       maxIterations: stageCount(state, "steward", "max_iterations", 6),
       model: stageModel(state, "steward", ctx.opts.model, undefined),
       local: true,
+      ...loopCostCap(state, ctx),
       issueNumber: state.issueNumber,
       lessonRun: { repoRoot: ctx.repoRoot, runId: state.runId },
     });

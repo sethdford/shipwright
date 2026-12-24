@@ -3,6 +3,7 @@ import type { PipelineState } from "../domain/pipeline-types";
 import { stageCount, stageModel } from "../domain/stage-settings";
 import type { PipelineBuildLoopRequest } from "../pipeline-ports";
 import { loadCegarRepairDirective } from "./pipeline-cegar-directive";
+import { loopCostCap } from "./pipeline-run-budget";
 import type { PreparedAcceptance } from "./pipeline-stage-acceptance";
 import { loadGroundingContext, resolveTeamPlan, type StageContext } from "./pipeline-stage-intake";
 
@@ -90,6 +91,7 @@ export async function buildLoopRequest(
     ...(hasDod ? { dodPath } : {}),
     local: ctx.opts.noGithub,
     ...(auditAgent ? { auditAgent: true } : {}),
+    ...loopCostCap(state, ctx),
     issueNumber: state.issueNumber,
     ...(b.lockedTests.length > 0 ? { lockedTests: b.lockedTests } : {}),
     ...(b.lockFile ? { lockFile: b.lockFile } : {}),

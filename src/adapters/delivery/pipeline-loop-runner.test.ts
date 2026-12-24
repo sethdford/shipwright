@@ -46,8 +46,10 @@ describe("SubprocessPipelineLoopRunner", () => {
       local: true,
       lockedTests: ["a.test.ts", "b.test.ts"],
       lockFile: "/state/lock.json",
+      maxCostUsd: 7.5,
       lessonRun: { repoRoot: "/trusted", runId: "run-1" },
     });
+    expect(seenArgv[seenArgv.indexOf("--max-cost") + 1]).toBe("7.5");
     expect(seenEnv?.GITHUB_TOKEN).toBeUndefined();
     expect(seenEnv?.SW_TG_LOCKED_TESTS).toBe("a.test.ts\nb.test.ts");
     expect(seenEnv?.SW_LOOP_LOCK_FILE).toBe("/state/lock.json");

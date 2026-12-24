@@ -12,6 +12,7 @@ import {
 } from "./dag-executor";
 import type { BuildContext } from "./pipeline-build-request";
 import { finishBuild } from "./pipeline-empty-build";
+import { loopCostCap } from "./pipeline-run-budget";
 import { resolveTeamPlan, type StageContext, type StageResult } from "./pipeline-stage-intake";
 
 function toDagNodes(tasks: readonly DecomposedTaskSpec[], model: string): readonly DagTaskNode[] {
@@ -65,6 +66,7 @@ function buildWorkerLoopRequest(
     model: stageModel(state, "build", ctx.opts.model, role?.model),
     ...(effort ? { effort } : {}),
     local: ctx.opts.noGithub,
+    ...loopCostCap(state, ctx),
     issueNumber: rt.state.issueNumber,
     ...(build.lockedTests.length > 0 ? { lockedTests: build.lockedTests } : {}),
     lessonRun: { repoRoot: ctx.repoRoot, runId: state.runId },

@@ -17,6 +17,16 @@ export function budgetOf(state: PipelineState, ctx: StageContext) {
   return { planned, spent, limit: state.approvedBudgetUsd ?? planned };
 }
 
+/**
+ * What a build loop started now may spend: the rest of the run's budget, at least $0.50 so a
+ * started stage can still finish one round. The loop checks it before each iteration (#9277).
+ */
+export function loopCostCap(state: PipelineState, ctx: StageContext): { maxCostUsd?: number } {
+  const { spent, limit } = budgetOf(state, ctx);
+  if (Number.isNaN(limit) || limit <= 0) return {};
+  return { maxCostUsd: Math.max(0.5, Number((limit - spent).toFixed(2))) };
+}
+
 const isSpent = (state: PipelineState, stage: StageId, ctx: StageContext): boolean => {
   const { spent, limit } = budgetOf(state, ctx);
   return AGENT_STAGES.has(stage) && spent >= limit;
