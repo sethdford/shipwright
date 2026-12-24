@@ -16,7 +16,8 @@ iterations, nobody read it, and the circuit breaker ended the run after $1.20.
 ## Decision
 
 1. **The engineer may object, and only that.** It ends its answer with `LOCKED_TEST_WRONG: <reason>`. The loop then stops
-   at once, if a test really fails. The locked files stay out of the engineer's reach as before.
+   at once, if a test really fails; it runs the locked tests itself to know (ADR-0015). The locked files stay out of the
+   engineer's reach as before.
 2. **An independent reader decides.** It sees the requirements, the tests and the claim, marked as a claim, and checks the
    project itself. Only the exact last line `TESTS: WRONG` counts. No answer or an unclear one means the lock stands.
 3. **When the reader agrees, the test writer writes the tests again,** with the reader's reasons. The new tests pass the

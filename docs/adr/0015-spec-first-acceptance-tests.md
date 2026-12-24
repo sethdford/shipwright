@@ -63,6 +63,11 @@ decision stands, and the pipeline now carries it out through `PipelineAcceptance
   reuse the lock. The test stage starts with the gate.
 - The build loop gets the locked paths (`SW_TG_LOCKED_TESTS`). They are red on its base commit by design, so its
   differential test gate never counts them as pre-existing failures.
+- In `enforce` mode it also gets their lock (`SW_LOOP_LOCK_FILE`) and runs them after the project's tests in every
+  iteration, because a project's test command may leave them out: shipwright's own runs only the bash suites. The test
+  stage was then the first to see them fail, and an objection to one (ADR-0058) was not heard, because the loop took them
+  for passed (replay of #9222, Actions run 51449465496). The workers of a task DAG do not get the lock: one task alone
+  cannot pass the tests of its siblings.
 - Locked files the gate restores are committed, so the next patch handoff finds a clean checkout.
 - The gate fails closed when the artifacts show that the branch's tests were locked but the lock is gone.
 - In a build split into a task DAG, every worker sees all the locked tests, also those of its sibling tasks.

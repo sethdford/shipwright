@@ -173,6 +173,18 @@ describe("pipeline acceptance tests, end to end", () => {
       expect(calls()).toBe(1);
       expect(calls("reader")).toBe(1);
       expect(r.requests[0]?.lockedTests).toEqual([TEST_PATH]);
+      // The loop gets the lock, and with it the gate that its own test command does not include.
+      const lockFile = r.requests[0]?.lockFile ?? "";
+      const lib = join(defaultShipwrightRoot(), "scripts", "lib");
+      const locked = new ScriptAcceptance(new BunProcessRunner(), procEnv, lib);
+      expect(await locked.runLocked(repo, lockFile, 30_000)).toMatchObject({
+        value: { passed: true },
+      });
+      writeFileSync(join(repo, "src", "slug.ts"), "export const other = 1;\n");
+      const broken = await locked.runLocked(repo, lockFile, 30_000);
+      expect(broken).toMatchObject({ value: { passed: false } });
+      expect(broken.ok && broken.value.output).toContain(TEST_PATH);
+      git("checkout", "-q", "--", "src/slug.ts");
       expect(r.requests[0]?.goal).toContain("ACCEPTANCE TESTS (spec-first, locked)");
       const log = git("log", "--reverse", "--format=%s", "main..HEAD").split("\n");
       expect(log).toEqual(["test: acceptance tests (AC-1)", "build: Add a version"]);
@@ -229,6 +241,7 @@ describe("pipeline acceptance tests, end to end", () => {
       expect(git("log", "--format=%s", "main..HEAD")).toBe("");
       const warned = await start(implement, "--acceptance", "warn");
       expect(warned.requests).toHaveLength(1);
+      expect(warned.requests[0]?.lockFile).toBeUndefined();
       expect(warned.status).toBe("complete");
     },
     TIMEOUT,

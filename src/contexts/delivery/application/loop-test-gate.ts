@@ -1,0 +1,144 @@
+/** The build loop's test gate: the project's tests and the locked acceptance tests, each iteration. */
+import type { LoopOptions } from "../domain/loop-args";
+import type { LoopRunState } from "../domain/loop-convergence";
+import { evaluateTestGateDiff, type TestGateDiffVerdict } from "../domain/loop-state";
+import type { LoopPorts } from "../loop-ports";
+
+// 30 min, as in the pipeline's test stage: a 2 min cap failed every iteration of a repo whose
+// suite takes longer, and the loop read that as a stuck build (#9060).
+const TEST_TIMEOUT_MS = 1_800_000;
+/** For one locked test file, as in the test stage. */
+const LOCKED_TIMEOUT_MS = 300_000;
+const PASS_VERDICT: TestGateDiffVerdict = {
+  passed: true,
+  preexisting: false,
+  newFailures: [],
+  oldFailures: [],
+  verdict: "pass",
+};
+
+export interface TestGateOutcome {
+  readonly passed: boolean;
+  readonly output: string;
+  readonly verdict: TestGateDiffVerdict;
+  readonly evidenceJson: string;
+}
+
+interface GateRun {
+  readonly cmd: string;
+  readonly output: string;
+  readonly outcome: TestGateDiffVerdict;
+}
+
+const evidenceOf = ({ cmd, outcome }: GateRun) => ({
+  cmd,
+  passed: outcome.passed,
+  preexisting: outcome.preexisting,
+  new_failures: outcome.newFailures,
+  verdict: outcome.verdict,
+});
+
+function selectPrimaryTestCmd(opts: LoopOptions, iteration: number): string {
+  if (!opts.fastTestCmd) return opts.testCmd;
+  if (iteration % opts.fastTestInterval === 0 || iteration === opts.maxIterations) {
+    return opts.testCmd || opts.fastTestCmd;
+  }
+  return opts.fastTestCmd;
+}
+
+async function runSingleTestCmd(
+  ports: LoopPorts,
+  repoRoot: string,
+  cmd: string,
+  baseSha: string,
+  lockedTests: readonly string[],
+): Promise<GateRun> {
+  const res = await ports.commands.run(cmd, repoRoot, TEST_TIMEOUT_MS);
+  const passed = res.ok && res.value.passed;
+  const output = res.ok ? res.value.tail : res.error.message;
+  if (passed) return { cmd, output, outcome: PASS_VERDICT };
+  const hasBase = Boolean(baseSha);
+  const baseOutput =
+    hasBase && ports.git.runBaseTests ? await ports.git.runBaseTests(repoRoot, baseSha, cmd) : null;
+  const timedOut = !res.ok || res.value.timedOut;
+  const all = res.ok ? (res.value.output ?? output) : output;
+  const outcome = evaluateTestGateDiff(
+    false,
+    timedOut ? "" : all,
+    baseOutput,
+    hasBase,
+    lockedTests,
+  );
+  return { cmd, output, outcome };
+}
+
+function tagFor(verdict: TestGateDiffVerdict) {
+  if (verdict.preexisting) return "[PRE-EXISTING]";
+  if (verdict.verdict === "new-failures")
+    return `[NEW FAILURES: ${verdict.newFailures.join(", ")}]`;
+  return "";
+}
+
+function formatGateLine(verdict: TestGateDiffVerdict, output: string): string {
+  const tag = tagFor(verdict);
+  return `${tag} ${output}`.trim();
+}
+
+/**
+ * The project's test command may leave the locked acceptance tests out (shipwright's own runs only the
+ * bash suites). In a replay of #9222 the loop then took two failing ones for passed, and did not hear
+ * the engineer, who objected to them. Null when nothing is locked.
+ */
+async function runLockedTests(
+  opts: LoopOptions,
+  repoRoot: string,
+  ports: LoopPorts,
+): Promise<GateRun | null> {
+  if (!opts.lockFile || !ports.lockedTests) return null;
+  const cmd = "locked acceptance tests";
+  const res = await ports.lockedTests.runLocked(repoRoot, opts.lockFile, LOCKED_TIMEOUT_MS);
+  if (res.ok && res.value.passed) return { cmd, output: res.value.output, outcome: PASS_VERDICT };
+  const outcome: TestGateDiffVerdict = {
+    passed: false,
+    preexisting: false,
+    newFailures: opts.lockedTests,
+    oldFailures: [],
+    verdict: res.ok ? "new-failures" : "fail-closed",
+  };
+  const output = res.ok ? res.value.output : `${cmd} could not run: ${res.error.message}`;
+  return { cmd, output, outcome };
+}
+
+/** Runs the test commands and the locked acceptance tests, and records structured test evidence. */
+export async function runLoopTestGate(
+  opts: LoopOptions,
+  state: LoopRunState,
+  repoRoot: string,
+  ports: LoopPorts,
+): Promise<TestGateOutcome> {
+  const cmds = [selectPrimaryTestCmd(opts, state.iteration), ...opts.additionalTestCmds].filter(
+    Boolean,
+  );
+  const runs: GateRun[] = [];
+  for (const cmd of cmds) {
+    runs.push(
+      await runSingleTestCmd(ports, repoRoot, cmd, state.loopStartCommit, opts.lockedTests),
+    );
+  }
+  const locked = await runLockedTests(opts, repoRoot, ports);
+  // Passing locked tests need no line: a pre-existing failure stays the last word on the suite.
+  if (locked && (!locked.outcome.passed || runs.length === 0)) runs.push(locked);
+  const verdict = runs.at(-1)?.outcome;
+  if (!verdict) return { passed: true, output: "", verdict: PASS_VERDICT, evidenceJson: "[]" };
+  const evidenceJson = JSON.stringify(runs.map(evidenceOf));
+  await ports.artifacts.write(
+    `${repoRoot}/.claude/loop-logs/test-evidence-iter-${state.iteration}.json`,
+    evidenceJson,
+  );
+  return {
+    passed: runs.every((r) => r.outcome.passed),
+    output: runs.map((r) => formatGateLine(r.outcome, r.output)).join("\n"),
+    verdict,
+    evidenceJson,
+  };
+}

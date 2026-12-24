@@ -32,6 +32,8 @@ export interface AcceptancePrepared {
   /** What the builder is told about the locked tests; empty unless `locked`. */
   readonly brief: string;
   readonly tests: readonly string[];
+  /** The lock that the gate trusts, outside the working tree. */
+  readonly lockFile?: string;
   /** Why the first locked tests were replaced after an objection; empty when they were not. */
   readonly replaced?: string;
   /** What the independent reader said about the objection. */
@@ -49,6 +51,19 @@ export interface AcceptanceGateResult {
   readonly log: string;
 }
 
+/** The locked tests as a build loop gets them. */
+export interface LockedTestsRef {
+  readonly lockedTests?: readonly string[];
+  /** Their lock, when the loop builds the whole change: it then has to pass them. */
+  readonly lockFile?: string;
+}
+
+export interface LockedTestsResult {
+  readonly passed: boolean;
+  /** Which test failed and how, or which locked file was changed. */
+  readonly output: string;
+}
+
 /** Spec-first acceptance tests (ADR-0015). An error means they could not be written or run at all. */
 export interface PipelineAcceptancePort {
   /** Writes the tests, proves them red, commits and locks them, or reuses this branch's lock. */
@@ -56,13 +71,13 @@ export interface PipelineAcceptancePort {
   /** Restores the locked tests, checks for tampering, and requires every one to pass. */
   gate(req: AcceptanceRequest): Promise<Result<AcceptanceGateResult, AdapterError>>;
   /**
-   * Runs the tests locked in `lockPath` in another checkout of the branch (the mutation clone):
-   * true when all pass. They are the tests the change was built against, so a wrong version of the
-   * change that passes the project's suite but fails them is caught.
+   * Runs the tests locked in `lockPath` in another checkout of the branch: the build loop's clone, or
+   * the one for mutation tests. They are the tests the change is built against, so a wrong version of
+   * it that passes the project's suite but fails them is caught.
    */
-  passesLocked?(
+  runLocked?(
     root: string,
     lockPath: string,
     timeoutMs: number,
-  ): Promise<Result<boolean, AdapterError>>;
+  ): Promise<Result<LockedTestsResult, AdapterError>>;
 }

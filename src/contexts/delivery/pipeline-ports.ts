@@ -2,7 +2,7 @@ import type { Durability, FenceToken, IdempotencyKey } from "../../shared/kernel
 import type { AdapterError, AgentFailureKind, AgentRunner } from "../../shared/kernel/ports";
 import type { ReceiptKeyring } from "../../shared/kernel/receipt-seal";
 import type { Result } from "../../shared/kernel/result";
-import type { PipelineAcceptancePort } from "./acceptance-ports";
+import type { LockedTestsRef, PipelineAcceptancePort } from "./acceptance-ports";
 import type { BaseMergePort } from "./base-merge-port";
 import type { PipelineDeployPort } from "./deploy-ports";
 import type { PipelineTemplate } from "./domain/pipeline-types";
@@ -132,7 +132,7 @@ export interface PipelineTemplateLoader {
   list(projectRoot: string): Promise<Result<readonly PipelineTemplate[], AdapterError>>;
 }
 
-export interface PipelineBuildLoopRequest {
+export interface PipelineBuildLoopRequest extends LockedTestsRef {
   readonly repoDir: string;
   readonly goal: string;
   readonly testCmd: string;
@@ -144,7 +144,6 @@ export interface PipelineBuildLoopRequest {
   readonly dodPath?: string;
   readonly local: boolean;
   readonly auditAgent?: boolean;
-  readonly lockedTests?: readonly string[];
   /** The issue the loop writes its agents' cost to. */
   readonly issueNumber?: string;
   /** The run the loop learns for (ADR-0048). */

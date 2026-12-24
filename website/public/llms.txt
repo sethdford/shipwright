@@ -56,5 +56,6 @@
 - [FAQ](https://sethdford.github.io/shipwright/faq/): Frequently asked questions about Shipwright.
 - [Shipwright](https://sethdford.github.io/shipwright/): Universal Formally Verified Autonomous Control Plane — from code & PRs to Ops/AIOps, Data Pipelines, IaC/FinOps, Supply-Chain, DB Migrations & Regulated Compliance.
 - [Quick Start](https://sethdford.github.io/shipwright/quick-start/): Install Shipwright v17.0.0, run the live checks with no API key, and start your first pipeline.
+- [Merge record](https://sethdford.github.io/shipwright/record/): How many real issues Shipwright tried in its own repository, how many merged with no help, and why the rest stopped.
 - [Troubleshooting](https://sethdford.github.io/shipwright/troubleshooting/): Known issues and solutions for common Shipwright problems.
 - [Upgrading Shipwright](https://sethdford.github.io/shipwright/upgrading/): Migration checklists for upgrading Shipwright from any version since 3.x to Shipwright v15.0.1.

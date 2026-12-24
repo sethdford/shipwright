@@ -60,10 +60,10 @@ type LockedCheck = (timeoutMs: number) => Promise<boolean | null>;
 async function lockedTestsIn(clone: string, ctx: StageContext): Promise<LockedCheck | null> {
   const { acceptance } = ctx.ports;
   const lockPath = lockPathOf(ctx.repoRoot);
-  if (!acceptance.passesLocked || !(await ctx.ports.artifacts.read(lockPath)).ok) return null;
+  if (!acceptance.runLocked || !(await ctx.ports.artifacts.read(lockPath)).ok) return null;
   const check: LockedCheck = async (timeoutMs) => {
-    const r = await acceptance.passesLocked?.(clone, lockPath, timeoutMs);
-    return r?.ok ? r.value : null;
+    const r = await acceptance.runLocked?.(clone, lockPath, timeoutMs);
+    return r?.ok ? r.value.passed : null;
   };
   // Only tests that pass on the change as it is can tell a wrong version from a right one.
   return (await check(TIME_BUDGET_MS)) === true ? check : null;

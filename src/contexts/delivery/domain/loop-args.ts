@@ -9,6 +9,13 @@ type MutableLoopOpts = { -readonly [K in keyof LoopOptions]: LoopOptions[K] } & 
   additionalTestCmds: string[];
 };
 
+/** What the pipeline's build stage tells its loop about the locked acceptance tests and the issue. */
+const buildStageOpts = (env: Readonly<Record<string, string | undefined>>) => ({
+  lockedTests: (env.SW_TG_LOCKED_TESTS ?? "").split("\n").filter(Boolean),
+  lockFile: env.SW_LOOP_LOCK_FILE?.trim() ?? "",
+  costIssue: env.SW_COST_ISSUE?.trim() ?? "",
+});
+
 function defaultOpts(env: Readonly<Record<string, string | undefined>>): MutableLoopOpts {
   const maxIter = Number(env.SW_MAX_ITERATIONS ?? "20");
   const sleepSec = Number(env.SHIPWRIGHT_LOOP_SLEEP_BETWEEN_ITERATIONS ?? "2");
@@ -45,8 +52,7 @@ function defaultOpts(env: Readonly<Record<string, string | undefined>>): Mutable
     circuitBreakerThreshold: 3,
     minProgressLines: 5,
     sleepBetweenIterationsMs: Number.isFinite(sleepSec) && sleepSec >= 0 ? sleepSec * 1000 : 2000,
-    lockedTests: (env.SW_TG_LOCKED_TESTS ?? "").split("\n").filter(Boolean),
-    costIssue: env.SW_COST_ISSUE?.trim() ?? "",
+    ...buildStageOpts(env),
   };
 }
 
