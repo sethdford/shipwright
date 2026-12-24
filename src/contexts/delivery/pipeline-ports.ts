@@ -11,8 +11,10 @@ import type { WorkTier } from "./domain/team-planner";
 import type { LessonRunRef, RunLessonsPort } from "./lesson-ports";
 import type { AgentCostRecorder, BudgetChecker, TextArtifactStore } from "./loop-ports";
 import type { CommandRunner, StewardPorts, WriteOutcome } from "./ports";
+import type { SecondReviewer } from "./review-ports";
 
 export type * from "./deploy-ports";
+export type * from "./review-ports";
 
 export interface PipelineIssue {
   readonly number: number;
@@ -261,6 +263,8 @@ export interface PipelinePreflightPort {
 export interface PipelinePorts {
   readonly durability: Durability;
   readonly agent: AgentRunner;
+  /** Set when the settings reach another company's model. */
+  readonly secondReviewer?: SecondReviewer;
   readonly commands: CommandRunner;
   readonly git: PipelineGitPort;
   readonly handoff: PatchHandoffPort;

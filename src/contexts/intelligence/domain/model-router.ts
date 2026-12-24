@@ -38,6 +38,7 @@ export interface CrossFamilyReviewPlan {
   readonly rationale: string;
 }
 
+/** The models beside Claude and their list prices as of 2026-12-24. */
 export const FRONTIER_MODEL_CATALOG: readonly CatalogModel[] = [
   {
     id: "haiku",
@@ -67,38 +68,47 @@ export const FRONTIER_MODEL_CATALOG: readonly CatalogModel[] = [
     strengths: ["plan", "build", "review", "redteam"],
   },
   {
-    id: "gpt-5-mini",
+    id: "gpt-6-luna",
     provider: "openai",
     tier: "fast",
-    inputUsdPerM: 0.4,
-    outputUsdPerM: 1.6,
+    inputUsdPerM: 0.1,
+    outputUsdPerM: 0.5,
     contextTokens: 256_000,
     strengths: ["triage", "test"],
   },
   {
-    id: "gpt-5.3-codex",
+    id: "gpt-6.2-sol",
+    provider: "openai",
+    tier: "balanced",
+    inputUsdPerM: 2.0,
+    outputUsdPerM: 10.0,
+    contextTokens: 256_000,
+    strengths: ["plan", "build", "test", "review"],
+  },
+  {
+    id: "gpt-6.3-astra",
     provider: "openai",
     tier: "frontier",
-    inputUsdPerM: 2.5,
-    outputUsdPerM: 12.0,
+    inputUsdPerM: 8.0,
+    outputUsdPerM: 40.0,
     contextTokens: 256_000,
     strengths: ["plan", "build", "review", "redteam"],
   },
   {
-    id: "gemini-2.5-flash",
+    id: "gemini-3.8-flash",
     provider: "google",
     tier: "fast",
-    inputUsdPerM: 0.15,
-    outputUsdPerM: 0.6,
+    inputUsdPerM: 1.5,
+    outputUsdPerM: 7.5,
     contextTokens: 1_000_000,
     strengths: ["triage", "test", "review"],
   },
   {
-    id: "gemini-2.5-pro",
+    id: "gemini-4-carbon",
     provider: "google",
     tier: "frontier",
-    inputUsdPerM: 1.25,
-    outputUsdPerM: 10.0,
+    inputUsdPerM: 4.0,
+    outputUsdPerM: 20.0,
     contextTokens: 1_000_000,
     strengths: ["plan", "build", "review", "redteam"],
   },

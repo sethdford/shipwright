@@ -3,6 +3,7 @@ import { dirname, join } from "node:path";
 import type { LoopPorts, PipelinePorts } from "../../contexts/delivery";
 import type { Durability } from "../../shared/kernel/durability";
 import { buildCliAgent } from "../agent/build-cli-agent";
+import { secondReviewerOf } from "../agent/other-providers";
 import { buildEnvPorts } from "../env/build-env-ports";
 import { checkoutPreparer } from "../env/prepare-checkout";
 import { buildStewardPorts } from "../github/build-steward-ports";
@@ -181,6 +182,7 @@ export function buildPipelinePorts(
   return {
     durability,
     agent: buildCliAgent(env, runner),
+    secondReviewer: secondReviewerOf(env) ?? undefined,
     commands,
     ...gitPorts(runner, env, scriptDir, shipwrightRoot),
     acceptance: new ScriptAcceptance(runner, env, join(shipwrightRoot, "scripts", "lib")),

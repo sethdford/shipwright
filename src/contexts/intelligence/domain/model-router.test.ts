@@ -8,14 +8,14 @@ import {
 describe("multi-model ROI router and cross-family adversarial reviewer", () => {
   test("infers provider family from model identifiers", () => {
     expect(inferProviderFromModel("sonnet")).toBe("anthropic");
-    expect(inferProviderFromModel("gpt-5.3-codex")).toBe("openai");
-    expect(inferProviderFromModel("gemini-2.5-pro")).toBe("google");
+    expect(inferProviderFromModel("gpt-6.3-astra")).toBe("openai");
+    expect(inferProviderFromModel("gemini-4-carbon")).toBe("google");
     expect(inferProviderFromModel("local/qwen2.5-coder-32b")).toBe("local");
   });
 
   test("routes fast/cheap models for triage and uses ROI history when sampleCount >= 3", () => {
     const fast = selectModelForStage("triage", "S", ["anthropic", "openai", "google"]);
-    expect(fast.model).toBe("gemini-2.5-flash");
+    expect(fast.model).toBe("gpt-6-luna");
 
     const roiWinner = selectModelForStage(
       "build",
@@ -23,7 +23,7 @@ describe("multi-model ROI router and cross-family adversarial reviewer", () => {
       ["anthropic", "openai", "google"],
       [
         {
-          model: "gpt-5.3-codex",
+          model: "gpt-6.3-astra",
           passRatePct: 94,
           avgMutationKillPct: 86,
           costPerMergedPrUsd: 1.4,
@@ -37,7 +37,7 @@ describe("multi-model ROI router and cross-family adversarial reviewer", () => {
           sampleCount: 12,
         },
         {
-          model: "gemini-2.5-pro",
+          model: "gemini-4-carbon",
           passRatePct: 82,
           avgMutationKillPct: 75,
           costPerMergedPrUsd: 2.1,
@@ -46,7 +46,7 @@ describe("multi-model ROI router and cross-family adversarial reviewer", () => {
       ],
     );
     expect(roiWinner.provider).toBe("openai");
-    expect(roiWinner.model).toBe("gpt-5.3-codex");
+    expect(roiWinner.model).toBe("gpt-6.3-astra");
     expect(roiWinner.reason).toContain("ROI-selected");
   });
 

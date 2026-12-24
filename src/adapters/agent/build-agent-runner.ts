@@ -1,11 +1,11 @@
-import { configuredProviders, type ModelProvider } from "../../contexts/intelligence";
+import type { ModelProvider } from "../../contexts/intelligence";
 import type { AgentRunner, ProcessRunner } from "../../shared/kernel/ports";
 import { err, ok, type Result } from "../../shared/kernel/result";
 import { BunProcessRunner } from "../process/bun-process-runner";
 import { AgentSdkRunner, agentEnv } from "./agent-sdk-runner";
 import { buildCliAgent, sandboxBackendOf } from "./build-cli-agent";
-import { OpenAiCompatibleAgentRunner } from "./http-provider-runner";
 import { MultiModelRouterRunner } from "./multi-model-runner";
+import { otherProviders, providerRunner } from "./other-providers";
 import { SandboxAgentRunner } from "./sandbox-agent-runner";
 import {
   SANDBOX_BACKENDS,
@@ -112,33 +112,12 @@ function wrapMultiModel(
   primary: AgentRunner,
   env: Readonly<Record<string, string | undefined>>,
 ): AgentRunner {
-  const setUp = new Set(configuredProviders(env));
-  if (setUp.size === 1) return primary;
-  const providers: Partial<Record<ModelProvider, AgentRunner>> = { anthropic: primary };
-  if (setUp.has("openai")) {
-    providers.openai = new OpenAiCompatibleAgentRunner({
-      name: "openai",
-      baseUrl: env.OPENAI_BASE_URL?.trim() || "https://api.openai.com/v1",
-      apiKey: env.OPENAI_API_KEY?.trim(),
-      defaultModel: "gpt-5.3-codex",
-    });
-  }
-  if (setUp.has("google")) {
-    providers.google = new OpenAiCompatibleAgentRunner({
-      name: "google",
-      baseUrl:
-        env.GEMINI_BASE_URL?.trim() || "https://generativelanguage.googleapis.com/v1beta/openai",
-      apiKey: env.GEMINI_API_KEY?.trim(),
-      defaultModel: "gemini-2.5-pro",
-    });
-  }
-  if (setUp.has("local")) {
-    providers.local = new OpenAiCompatibleAgentRunner({
-      name: "local",
-      baseUrl: env.SHIPWRIGHT_LOCAL_LLM_URL?.trim() ?? "",
-      defaultModel: env.SHIPWRIGHT_LOCAL_LLM_MODEL?.trim() || "local/qwen2.5-coder-32b",
-    });
-  }
+  const others = otherProviders(env);
+  if (others.length === 0) return primary;
+  const providers = {
+    anthropic: primary,
+    ...Object.fromEntries(others.map((name) => [name, providerRunner(name, env)])),
+  };
   const orderRaw = env.SHIPWRIGHT_MODEL_FALLBACK_ORDER?.split(",")
     .map((s) => s.trim().toLowerCase())
     .filter(

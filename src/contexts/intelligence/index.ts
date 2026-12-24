@@ -49,7 +49,6 @@ export {
   MODEL_SCHEMA,
   type RepoModel,
 } from "./domain/model";
-export * from "./domain/model-decorrelation";
 export {
   type ComplexityTier,
   configuredProviders,
