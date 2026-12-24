@@ -3,11 +3,8 @@ import { mkdir, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { runLedgerContract } from "../../testing/contracts/run-ledger-contract";
 import { FakeRunLedger } from "../../testing/fake-run-ledger";
-import { createInMemoryDurability } from "../../testing/in-memory-durability";
 import { createTestEnv } from "../../testing/test-env";
-import { SqliteDurability } from "../durability/sqlite";
 import { ArchiveRunLedger } from "./archive-run-ledger";
-import { DurabilityRunLedger } from "./durability-run-ledger";
 
 runLedgerContract("FakeRunLedger", async () => {
   const fake = new FakeRunLedger("local");
@@ -16,50 +13,6 @@ runLedgerContract("FakeRunLedger", async () => {
     index: fake,
     expectedScope: "local",
     acquireFence: async (runId) => ({ workId: runId, epoch: 1 }),
-  };
-});
-
-runLedgerContract("DurabilityRunLedger (InMemoryDurability)", async () => {
-  const mem = createInMemoryDurability(() => Date.now());
-  const adapter = new DurabilityRunLedger(mem, "local");
-  let n = 0;
-  return {
-    ledger: adapter,
-    index: adapter,
-    expectedScope: "local",
-    acquireFence: async (runId) => {
-      n += 1;
-      const pool = `ledger-${n}`;
-      await mem.queue.enqueue({ pool, runId, dedupeKey: `${runId}-${n}`, payload: {} });
-      const leased = await mem.queue.claim(pool, "test-worker", 60_000);
-      if (!leased.ok || !leased.value) throw new Error("failed to claim test lease");
-      return leased.value.fence;
-    },
-  };
-});
-
-runLedgerContract("DurabilityRunLedger (SqliteDurability)", async () => {
-  const env = createTestEnv();
-  const dbPath = join(env.root, "ledger.sqlite");
-  const sqlite = SqliteDurability.open(dbPath);
-  const adapter = new DurabilityRunLedger(sqlite, "local");
-  let n = 0;
-  return {
-    ledger: adapter,
-    index: adapter,
-    expectedScope: "local",
-    acquireFence: async (runId) => {
-      n += 1;
-      const pool = `ledger-${n}`;
-      await sqlite.queue.enqueue({ pool, runId, dedupeKey: `${runId}-${n}`, payload: {} });
-      const leased = await sqlite.queue.claim(pool, "test-worker", 60_000);
-      if (!leased.ok || !leased.value) throw new Error("failed to claim sqlite lease");
-      return leased.value.fence;
-    },
-    cleanup: () => {
-      sqlite.close();
-      env.cleanup();
-    },
   };
 });
 

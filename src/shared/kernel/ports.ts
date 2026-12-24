@@ -44,39 +44,7 @@ export interface Paths {
   readonly tmuxSocketName: string;
 }
 
-// ── Events ───────────────────────────────────────────────────────────────────
-export interface EventRecord {
-  readonly runId: string;
-  readonly type: string;
-  readonly at: string;
-  readonly data: Readonly<Record<string, unknown>>;
-}
-/**
- * Transitional (ADR-0005): no production callers. Its synchronous API cannot be implemented on
- * Postgres, so `RunJournal` absorbs it in Wave 1 and it is never given a Postgres adapter.
- */
-export interface EventLog {
-  append(event: EventRecord): void;
-  /** Events for one run, oldest first. */
-  list(runId: string): readonly EventRecord[];
-}
-
-// ── Terminal (tmux) ──────────────────────────────────────────────────────────
-export interface Terminal {
-  /** An existing session with the same name is `failed` (never adopted). */
-  newSession(name: string, cwd: string): Promise<Result<void, AdapterError>>;
-  /** No server running is not an error: it yields an empty list. */
-  listSessions(): Promise<Result<readonly string[], AdapterError>>;
-  /** Idempotent: an absent session or server is ok. */
-  killSession(name: string): Promise<Result<void, AdapterError>>;
-}
-
-// ── Version control and issues ───────────────────────────────────────────────
-export interface Vcs {
-  headSha(cwd: string): Promise<Result<string, AdapterError>>;
-  /** Detached HEAD yields "HEAD". */
-  currentBranch(cwd: string): Promise<Result<string, AdapterError>>;
-}
+// ── Issues ───────────────────────────────────────────────
 export interface Issue {
   readonly number: number;
   readonly title: string;

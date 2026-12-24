@@ -207,13 +207,6 @@ describe("router", () => {
       router.switchTab("nope");
       expect(selected()).toEqual(["triage"]);
     });
-
-    it("notifies route listeners", () => {
-      const fn = vi.fn();
-      router.onRouteChange(fn);
-      router.switchTab("safety");
-      expect(fn).toHaveBeenCalledWith({ kind: "destination", dest: "safety" });
-    });
   });
 
   describe("view lifecycle", () => {

@@ -202,30 +202,3 @@ export function formatFleetEventJsonl(
 ): string {
   return `${JSON.stringify({ ts, type, ...fields })}\n`;
 }
-
-export function allocateWorkersProportional(
-  demands: readonly number[],
-  totalWorkers: number,
-): number[] {
-  const n = demands.length;
-  if (n === 0) return [];
-  const totalDemand = demands.reduce((a, b) => a + Math.max(0, b), 0);
-  const alloc = demands.map((d) => {
-    const raw =
-      totalDemand === 0
-        ? Math.floor(totalWorkers / n)
-        : Math.round((Math.max(0, d) / totalDemand) * totalWorkers);
-    return Math.max(1, raw);
-  });
-  let sum = alloc.reduce((a, b) => a + b, 0);
-  while (sum > totalWorkers) {
-    let maxIdx = 0;
-    for (let i = 1; i < n; i++) {
-      if ((alloc[i] ?? 0) > (alloc[maxIdx] ?? 0)) maxIdx = i;
-    }
-    if ((alloc[maxIdx] ?? 0) <= 1) break;
-    alloc[maxIdx] = (alloc[maxIdx] ?? 1) - 1;
-    sum--;
-  }
-  return alloc;
-}

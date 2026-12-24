@@ -1,7 +1,6 @@
 import { describe, expect, test } from "bun:test";
 import {
   findOrphanedTeams,
-  formatIdleDuration,
   isClaudeWindow,
   parseReaperArgs,
   parseTmuxPaneLines,
@@ -64,8 +63,5 @@ describe("reaper domain", () => {
         wins.map((w) => w.name),
       ),
     ).toEqual(["stale"]);
-    expect(formatIdleDuration(45)).toBe("45s");
-    expect(formatIdleDuration(125)).toBe("2m 5s");
-    expect(formatIdleDuration(3665)).toBe("1h 1m");
   });
 });

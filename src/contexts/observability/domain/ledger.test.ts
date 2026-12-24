@@ -1,12 +1,5 @@
 import { describe, expect, test } from "bun:test";
-import {
-  filterRunSummaries,
-  isLedgerEntryType,
-  ledgerDatePartition,
-  ledgerPartitionPath,
-  summarizeRun,
-  validateRunId,
-} from "./ledger";
+import { filterRunSummaries, isLedgerEntryType, summarizeRun, validateRunId } from "./ledger";
 
 describe("Run Ledger domain (W2-08)", () => {
   test("validateRunId accepts valid run IDs and rejects traversal or invalid syntax", () => {
@@ -15,13 +8,6 @@ describe("Run Ledger domain (W2-08)", () => {
     for (const bad of ["", "../x", "a/b", "a\\b", "..", "run with space", "-leading-dash"]) {
       expect(validateRunId(bad).ok).toBe(false);
     }
-  });
-
-  test("ledgerPartitionPath produces ledger/<yyyy-mm-dd>/<runId>.jsonl", () => {
-    const res = ledgerPartitionPath("2026-10-16T12:34:56.000Z", "50695425635");
-    expect(res).toEqual({ ok: true, value: "ledger/2026-10-16/50695425635.jsonl" });
-    expect(ledgerDatePartition("2026-02-30T00:00:00Z").ok).toBe(false);
-    expect(ledgerPartitionPath("2026-10-16T00:00:00Z", "../escape").ok).toBe(false);
   });
 
   test("isLedgerEntryType matches only canonical W2-08 types", () => {

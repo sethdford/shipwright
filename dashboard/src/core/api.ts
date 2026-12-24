@@ -150,10 +150,6 @@ export const fetchArtifact = (issue: number | string, type: string) =>
 export const fetchGitHubStatus = (issue: number | string) =>
   request<Record<string, unknown>>(`/api/github/${encodeURIComponent(issue)}`);
 
-// Logs
-export const fetchLogs = (issue: number | string) =>
-  request<{ content: string }>(`/api/logs/${encodeURIComponent(issue)}`);
-
 // Metrics detail
 export const fetchQuality = (days = 30) =>
   request<QualitySummary>(`/api/quality?days=${days}`);
@@ -194,24 +190,6 @@ export const fetchTeamActivity = () =>
   request<{ events: TeamActivityEvent[] }>("/api/team/activity")
     .then((d) => d.events)
     .catch(() => [] as TeamActivityEvent[]);
-
-// Pipeline live changes
-export const fetchPipelineDiff = (issue: number | string) =>
-  request<{
-    diff: string;
-    stats: { files_changed: number; insertions: number; deletions: number };
-    worktree: string;
-  }>(`/api/pipeline/${encodeURIComponent(issue)}/diff`);
-
-export const fetchPipelineFiles = (issue: number | string) =>
-  request<{ files: Array<{ path: string; status: string }> }>(
-    `/api/pipeline/${encodeURIComponent(issue)}/files`,
-  );
-
-export const fetchPipelineTestResults = (issue: number | string) =>
-  request<Record<string, unknown>>(
-    `/api/pipeline/${encodeURIComponent(issue)}/test-results`,
-  );
 
 // Pipeline reasoning and failures
 export const fetchPipelineReasoning = (issue: number | string) =>

@@ -34,37 +34,13 @@ export interface HoldoutManifest {
   readonly cases: readonly HoldoutCase[];
 }
 
-export interface ScenarioOutcome {
-  readonly scenarioId: string;
-  readonly met: boolean;
-}
-
-export interface IsolationCheck {
-  readonly isolated: boolean;
-  readonly leaks: readonly string[];
-}
-
-export interface PolicyEvaluability {
-  readonly evaluable: boolean;
-  readonly reasons: readonly string[];
-}
-
-export const PROTECTED_PATHS: readonly string[] = [
+const PROTECTED_PATHS: readonly string[] = [
   ".github/workflows/",
   "tools/arch/",
   "evals/",
   "config/eval-manifest.json",
   ".github/CODEOWNERS",
 ];
-
-const ALLOWLISTED_POLICY_FILES = [
-  /^templates\/pipelines\/[^/]+\.json$/,
-  /^config\/(models|defaults|policy)\.json$/,
-];
-
-const FORBIDDEN_SEGMENT =
-  /^(command|argv|script|run|hook|entrypoint|exec|type|url|baseUrl|endpoint|urls)$/i;
-const FORBIDDEN_POLICY_SUFFIX = /(?:_cmd|_url|_file|_dir|_path)$/i;
 
 type Parsed<T> =
   { readonly ok: true; readonly value: T } | { readonly ok: false; readonly reason: string };
@@ -175,67 +151,6 @@ export function parseHoldoutManifest(raw: unknown): Parsed<HoldoutManifest> {
   };
 }
 
-function mulberry32(seed: number): () => number {
-  let a = seed >>> 0;
-  return () => {
-    a = (a + 0x6d2b79f5) >>> 0;
-    let t = Math.imul(a ^ (a >>> 15), 1 | a);
-    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
-    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
-  };
-}
-
-function shuffle<T>(items: readonly T[], rng: () => number): T[] {
-  const out = [...items];
-  for (let i = out.length - 1; i > 0; i--) {
-    const j = Math.floor(rng() * (i + 1));
-    const tmp = out[i] as T;
-    out[i] = out[j] as T;
-    out[j] = tmp;
-  }
-  return out;
-}
-
-/**
- * Deterministic stratified sample across difficulty tiers (W2-14: e.g. 12 of 24 cases).
- * Allocates quotas proportional to tier size, filling any rounding remainder deterministically.
- */
-export function stratifiedSample(
-  cases: readonly HoldoutCase[],
-  count: number,
-  seed: number,
-): HoldoutCase[] {
-  if (count <= 0 || cases.length === 0) return [];
-  if (count >= cases.length) return [...cases];
-  const rng = mulberry32(seed);
-  const buckets = new Map<HoldoutDifficulty, HoldoutCase[]>();
-  for (const tier of HOLDOUT_TIERS) {
-    const group = cases.filter((c) => c.tier === tier);
-    if (group.length > 0) buckets.set(tier, shuffle(group, rng));
-  }
-  const picked: HoldoutCase[] = [];
-  const leftovers: HoldoutCase[] = [];
-  for (const [, group] of buckets) {
-    const quota = Math.min(
-      group.length,
-      Math.max(1, Math.floor((group.length / cases.length) * count)),
-    );
-    picked.push(...group.slice(0, quota));
-    leftovers.push(...group.slice(quota));
-  }
-  if (picked.length > count) return picked.slice(0, count);
-  if (picked.length < count)
-    picked.push(...shuffle(leftovers, rng).slice(0, count - picked.length));
-  return picked;
-}
-
-/** Satisfaction fraction (W2-17): met scenarios / total scenarios, or null when none. */
-export function scoreSatisfaction(outcomes: readonly ScenarioOutcome[]): number | null {
-  if (outcomes.length === 0) return null;
-  const met = outcomes.filter((o) => o.met).length;
-  return met / outcomes.length;
-}
-
 /** Returns any paths in `paths` that intersect Shipwright's protected paths (W2-13 veto). */
 export function touchesProtectedPath(paths: readonly string[]): string[] {
   return paths.filter((p) => {
@@ -244,51 +159,4 @@ export function touchesProtectedPath(paths: readonly string[]): string[] {
       prot.endsWith("/") ? norm.startsWith(prot) : norm === prot,
     );
   });
-}
-
-/**
- * Proves holdout content never leaks into a build worktree or agent prompt (W2-23, #8639).
- * Flags any worktree path mentioning `holdout` or any holdout token appearing in the prompt.
- */
-export function checkHoldoutIsolation(
-  worktreeFiles: readonly string[],
-  promptText: string,
-  holdoutTokens: readonly string[],
-): IsolationCheck {
-  const leaks: string[] = [];
-  for (const file of worktreeFiles) {
-    if (/(^|\/)shipwright-holdout(\/|$)|holdout-scenarios/i.test(file)) {
-      leaks.push(`worktree contains holdout path: ${file}`);
-    }
-  }
-  for (const token of holdoutTokens) {
-    if (token.length >= 8 && promptText.includes(token)) {
-      leaks.push(`prompt contains holdout token: ${token.slice(0, 16)}...`);
-    }
-  }
-  return { isolated: leaks.length === 0, leaks };
-}
-
-/**
- * Default-deny evaluability check for policy-changing PRs (W2-14).
- * Rejects executable code paths, protected paths, and non-allowlisted policy keys.
- */
-export function checkPolicyEvaluable(
-  changedFiles: readonly string[],
-  changedKeys: readonly string[],
-): PolicyEvaluability {
-  const reasons: string[] = [];
-  if (changedFiles.length === 0) reasons.push("no policy files changed");
-  for (const file of changedFiles) {
-    if (!ALLOWLISTED_POLICY_FILES.some((re) => re.test(file))) {
-      reasons.push(`non-policy path modified: ${file}`);
-    }
-  }
-  for (const key of changedKeys) {
-    const segments = key.split(".");
-    if (segments.some((s) => FORBIDDEN_SEGMENT.test(s) || FORBIDDEN_POLICY_SUFFIX.test(s))) {
-      reasons.push(`executable or base-only field modified: ${key}`);
-    }
-  }
-  return { evaluable: reasons.length === 0, reasons };
 }

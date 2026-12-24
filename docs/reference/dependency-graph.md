@@ -15,7 +15,6 @@ flowchart LR
     adapters_delivery["adapters/delivery"]
     adapters_durability["adapters/durability"]
     adapters_env["adapters/env"]
-    adapters_eval["adapters/eval"]
     adapters_git["adapters/git"]
     adapters_github["adapters/github"]
     adapters_integrations["adapters/integrations"]
@@ -27,9 +26,7 @@ flowchart LR
     adapters_proof["adapters/proof"]
     adapters_quality["adapters/quality"]
     adapters_state["adapters/state"]
-    adapters_store["adapters/store"]
     adapters_teams["adapters/teams"]
-    adapters_tmux["adapters/tmux"]
   end
   subgraph ctx_delivery["delivery"]
     delivery["delivery"]
@@ -147,8 +144,6 @@ flowchart LR
   adapters_env --> adapters_process
   adapters_env --> kernel
   adapters_env --> platform
-  adapters_eval --> kernel
-  adapters_eval --> quality
   adapters_git --> adapters_agent
   adapters_git --> adapters_process
   adapters_git --> delivery
@@ -235,14 +230,11 @@ flowchart LR
   adapters_state --> orchestration
   adapters_state --> planning
   adapters_state --> quality
-  adapters_store --> kernel
   adapters_teams --> adapters
   adapters_teams --> adapters_process
   adapters_teams --> adapters_state
   adapters_teams --> kernel
   adapters_teams --> teams
-  adapters_tmux --> adapters_process
-  adapters_tmux --> kernel
   cli --> adapters_agent
   cli --> adapters_delivery
   cli --> adapters_process

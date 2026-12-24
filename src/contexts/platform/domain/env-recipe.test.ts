@@ -1,6 +1,6 @@
 import { describe, expect, test } from "bun:test";
 import { detectRecipe } from "./env-detect";
-import { isCacheKey, keyMaterial } from "./env-key";
+import { keyMaterial } from "./env-key";
 import { canonicalJson, parseRecipe, relPathProblem } from "./env-recipe";
 
 const minimal = {
@@ -114,12 +114,6 @@ describe("cache key material", () => {
     expect(keyMaterial({ ...base, recipe: { ...recipe, setup: [["npm", "install"]] } })).not.toBe(
       k,
     );
-  });
-
-  test("isCacheKey accepts 32 lowercase hex only", () => {
-    expect(isCacheKey("a".repeat(32))).toBe(true);
-    expect(isCacheKey("A".repeat(32))).toBe(false);
-    expect(isCacheKey("../../etc")).toBe(false);
   });
 });
 

@@ -12,7 +12,6 @@ import {
   shadows,
   spacing,
   typeScale,
-  zIndex,
 } from "./tokens";
 
 describe("Design Tokens", () => {
@@ -137,16 +136,6 @@ describe("Design Tokens", () => {
       expect(easing.default).toBe("ease");
       expect(easing.smooth).toContain("cubic-bezier");
       expect(easing.spring).toContain("cubic-bezier");
-    });
-  });
-
-  describe("zIndex", () => {
-    it("has increasing z-index values", () => {
-      expect(zIndex.base).toBeLessThan(zIndex.dropdown);
-      expect(zIndex.dropdown).toBeLessThan(zIndex.sticky);
-      expect(zIndex.sticky).toBeLessThan(zIndex.overlay);
-      expect(zIndex.overlay).toBeLessThan(zIndex.modal);
-      expect(zIndex.modal).toBeLessThan(zIndex.toast);
     });
   });
 

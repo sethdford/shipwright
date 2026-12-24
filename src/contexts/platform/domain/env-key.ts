@@ -34,6 +34,3 @@ export function keyMaterial(input: KeyInput): string {
 
 /** Cache keys are lowercase hex; shorter forms are a prefix of the digest. */
 export const KEY_LENGTH = 32;
-export function isCacheKey(s: string): boolean {
-  return new RegExp(`^[0-9a-f]{${KEY_LENGTH}}$`).test(s);
-}

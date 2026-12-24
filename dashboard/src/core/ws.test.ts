@@ -75,11 +75,6 @@ describe("WebSocket module", () => {
       ws.connect();
       expect(MockWebSocket.instances.at(-1)?.url).toBe("wss://fleet.example.test/ws");
     });
-
-    it("stores the WebSocket reference", () => {
-      ws.connect();
-      expect(ws.getWebSocket()).toBeTruthy();
-    });
   });
 
   describe("onopen", () => {

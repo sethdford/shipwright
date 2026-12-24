@@ -1,6 +1,5 @@
 import { describe, expect, test } from "bun:test";
 import {
-  allocateWorkersProportional,
   buildInitFleetConfigJson,
   buildManagedDaemonConfigJson,
   parseFleetArgs,
@@ -45,8 +44,6 @@ describe("fleet domain", () => {
       expect(managed.max_parallel).toBe(5);
     }
     expect(JSON.parse(buildInitFleetConfigJson(["/r/a"])).repos).toHaveLength(1);
-    expect(allocateWorkersProportional([6, 3, 1], 10)).toEqual([6, 3, 1]);
-    expect(allocateWorkersProportional([0, 0], 6)).toEqual([3, 3]);
     expect(renderFleetHelp("4.1.0")).toContain("CONFIG FILE");
   });
 
