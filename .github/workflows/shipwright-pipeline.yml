@@ -1090,7 +1090,7 @@ jobs:
             exit 0
           fi
           mkdir -p "$HOME/.shipwright"
-          if ! jq -ce --arg gh_run "$GITHUB_RUN_ID" '. + {gh_run_id: $gh_run}' "$OUTCOME_FILE" >> "$HOME/.shipwright/events.jsonl"; then
+          if ! jq -ce --arg gh_run "$GITHUB_RUN_ID" --arg main_sha "$GITHUB_SHA" '. + {gh_run_id: $gh_run, main_sha: $main_sha}' "$OUTCOME_FILE" >> "$HOME/.shipwright/events.jsonl"; then
             echo "::warning::the run outcome could not be read; the run retro will not see this run"
           fi
 
