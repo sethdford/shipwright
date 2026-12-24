@@ -8,6 +8,7 @@ import { join } from "node:path";
 import { classifyIssue } from "./classify";
 import { collectIssues, ghGet, parseRunEvents } from "./collect";
 import { readFlags } from "./flags";
+import { foldSplits } from "./split";
 import { buildRecord, renderMarkdown } from "./summary";
 
 /** The day the rebuilt CI pipeline first ran. A fixed start, so no bad week can be left out. */
@@ -20,7 +21,7 @@ if (!existsSync(events)) throw new Error(`no event log at ${events}`);
 const runEvents = parseRunEvents(readFileSync(events, "utf8"));
 const issues = await collectIssues(ghGet, repo, RECORD_SINCE);
 const lines = issues.flatMap((issue) => classifyIssue(issue, runEvents) ?? []);
-const record = buildRecord(repo, RECORD_SINCE, Date.now(), lines);
+const record = buildRecord(repo, RECORD_SINCE, Date.now(), foldSplits(lines, issues));
 
 mkdirSync(out, { recursive: true });
 writeFileSync(join(out, "merge-record.json"), `${JSON.stringify(record, null, 2)}\n`);

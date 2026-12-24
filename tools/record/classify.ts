@@ -138,10 +138,8 @@ function verdict(
   return { outcome: "stopped", why: stopReason(issue, last, events), pr: null };
 }
 
-function groupOf(issue: RawIssue, first: RawRun): Group {
-  const early = issue.labelled.some(
-    (l) => l.label === HARDER_LABEL && ms(l.at) < ms(first.createdAt),
-  );
+export function groupOf(issue: RawIssue, firstRunAt: string): Group {
+  const early = issue.labelled.some((l) => l.label === HARDER_LABEL && ms(l.at) < ms(firstRunAt));
   return early ? "harder" : "main";
 }
 
@@ -168,7 +166,7 @@ export function classifyIssue(issue: RawIssue, events: Events): IssueRecord | nu
   return {
     issue: issue.number,
     title: issue.title,
-    group: groupOf(issue, first),
+    group: groupOf(issue, first.createdAt),
     ...verdict(issue, tries, handRestarts, events),
     firstRunAt: first.createdAt,
     runIds: tries.map((run) => run.id),
