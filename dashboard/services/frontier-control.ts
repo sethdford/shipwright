@@ -82,22 +82,6 @@ function readJsonSafe(path: string): unknown {
   }
 }
 
-function readEvents(home: string): RawEvent[] {
-  const path = join(home, ".shipwright", "events.jsonl");
-  if (!existsSync(path)) return [];
-  const out: RawEvent[] = [];
-  for (const line of readFileSync(path, "utf8").split("\n")) {
-    const t = line.trim();
-    if (!t) continue;
-    try {
-      out.push(JSON.parse(t) as RawEvent);
-    } catch {
-      // ignore malformed line
-    }
-  }
-  return out;
-}
-
 function countReceiptsAndPins(home: string): { receipts: number; pins: number; drift: number } {
   const sw = join(home, ".shipwright");
   let receipts = 0;
@@ -214,7 +198,7 @@ function paretoPoints(roi: ReturnType<typeof loadModelRoiSummary>) {
   );
 }
 
-function buildEvolution(home: string, roi: ReturnType<typeof loadModelRoiSummary>) {
+function buildEvolution(events: readonly RawEvent[], roi: ReturnType<typeof loadModelRoiSummary>) {
   const variants = computePareto(paretoPoints(roi));
   const paretoFrontier = variants.filter((v) => v.paretoOptimal).map((v) => v.variant);
   return {
@@ -224,17 +208,18 @@ function buildEvolution(home: string, roi: ReturnType<typeof loadModelRoiSummary
       variants.length === 0
         ? "No merged pull request in the last 30 days, so there is nothing to compare."
         : `${variants.length} model(s) with merged pull requests · ${paretoFrontier.length} Pareto-optimal`,
-    hotNodes: buildFailureNodes(readEvents(home)),
+    hotNodes: buildFailureNodes(events),
   };
 }
 
 export function loadFrontierControlSummary(
   home: string,
+  events: readonly RawEvent[],
   origin: string,
   version = "5.0.0",
   now = new Date(),
 ): FrontierControlSummary {
-  const roi = loadModelRoiSummary(home, 30, now);
+  const roi = loadModelRoiSummary(events, 30, now);
   const { receipts, pins, drift } = countReceiptsAndPins(home);
   const card = buildDashboardAgentCard(origin, version);
   return {
@@ -246,7 +231,7 @@ export function loadFrontierControlSummary(
       pinnedArtifacts: pins,
       driftCount: drift,
     },
-    evolution: buildEvolution(home, roi),
+    evolution: buildEvolution(events, roi),
     otel: buildOtelSummary(home),
     a2a: {
       protocolVersion: card.protocolVersion,

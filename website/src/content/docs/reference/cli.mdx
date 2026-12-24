@@ -489,6 +489,7 @@ shipwright dashboard --port 8080                  # Different port
 shipwright dashboard --host 0.0.0.0               # Bind to all interfaces (server or fleet mode)
 SW_DASHBOARD_HOST=0.0.0.0 shipwright dashboard    # Same as --host, via environment variable
 shipwright dashboard status                       # Show server status
+shipwright dashboard feed                         # Print what the page shows about runs, as JSON
 ```
 
 Only use `--host 0.0.0.0` on a trusted network, since it exposes the dashboard beyond the local machine.

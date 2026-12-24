@@ -17,20 +17,6 @@ const round2 = (n: number): number => Math.round(n * 100) / 100;
 const obj = (v: unknown): Row => (v && typeof v === "object" ? (v as Row) : {});
 
 /** Parses JSON lines, skipping blank or malformed lines (the dashboard is a viewer, not a gate). */
-export function parseJsonLines(text: string): Row[] {
-  const out: Row[] = [];
-  for (const line of text.split("\n")) {
-    if (!line.trim()) continue;
-    try {
-      const v = JSON.parse(line);
-      if (v && typeof v === "object") out.push(v as Row);
-    } catch {
-      // skip
-    }
-  }
-  return out;
-}
-
 // ─── Scorecard ──────────────────────────────────────────────────────
 
 export interface ScorecardSummary {
@@ -189,9 +175,14 @@ export interface CostSummary {
   recent: Row[];
 }
 
-/** Per-run cost from `pipeline.cost` events (one per run; PR and source once recorded). */
+/** The older log has one `pipeline.cost` per run. The run journal says it when the run completes. */
+const saysRunCost = (e: Row): boolean =>
+  e.type === "pipeline.cost" ||
+  (e.type === "pipeline.completed" && str(e.run_id) !== null && num(e.cost_usd) !== null);
+
+/** Cost per run; its PR and source once recorded. */
 export function summarizeCost(events: Row[]): CostSummary {
-  const runs = events.filter((e) => e.type === "pipeline.cost");
+  const runs = events.filter(saysRunCost);
   const src = (s: string) => runs.filter((e) => e.cost_source === s).length;
   return {
     runs: runs.length,

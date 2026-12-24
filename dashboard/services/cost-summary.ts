@@ -1,4 +1,5 @@
 import { existsSync, readFileSync } from "node:fs";
+import type { FactoryFeed } from "./factory-feed.js";
 
 export interface CostSummary {
   total_spent: number;
@@ -58,14 +59,35 @@ function sumCostRecords(
   return { todaySpent, totalSpent };
 }
 
-export function buildCostSummary(opts: {
+function summaryOf(costs: FactoryFeed["costs"], dailyBudget: number): CostSummary {
+  return {
+    total_spent: round2(costs.total_usd),
+    today_spent: round2(costs.today_usd),
+    daily_budget: dailyBudget,
+    pct_used: dailyBudget > 0 ? round2((costs.today_usd / dailyBudget) * 100) : 0,
+  };
+}
+
+export interface CostSources {
   costsFile: string;
   budgetFile: string;
   dbToday?: { total: number; count: number } | null;
   dbTotal?: number | null;
   dbDailyBudget?: number | null;
   events?: CostEventLike[];
-}): CostSummary {
+  feed?: FactoryFeed | null;
+}
+
+export function buildCostSummary(opts: CostSources): CostSummary {
+  const told = opts.feed;
+  if (told && (told.costs.total_usd > 0 || told.daily_budget_usd !== null)) {
+    return summaryOf(told.costs, told.daily_budget_usd ?? readDailyBudget(opts.budgetFile));
+  }
+  return olderCostSummary(opts);
+}
+
+/** From the database and files of an older version. */
+function olderCostSummary(opts: CostSources): CostSummary {
   if (opts.dbToday && (opts.dbToday.count > 0 || opts.dbToday.total > 0)) {
     const todaySpent = round2(opts.dbToday.total);
     const totalSpent = round2(Math.max(todaySpent, Number(opts.dbTotal) || 0));
@@ -101,6 +123,7 @@ export function buildCostSummary(opts: {
 export function sumIssueCosts(
   events: CostEventLike[],
   costsFile: string,
+  feed?: FactoryFeed | null,
 ): Record<number, number> {
   const fromCostEvents: Record<number, number> = {};
   const fromStages: Record<number, number> = {};
@@ -120,5 +143,6 @@ export function sumIssueCosts(
     if (issue <= 0) continue;
     fromFile[issue] = round2((fromFile[issue] || 0) + (Number(e.cost_usd) || 0));
   }
-  return { ...fromStages, ...fromCostEvents, ...fromFile };
+  // The feed counts every event, also those before the newest that it lists.
+  return { ...fromStages, ...fromCostEvents, ...fromFile, ...feed?.costs.by_issue };
 }

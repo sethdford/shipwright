@@ -1,4 +1,6 @@
 import type { WorkspaceStore } from "../../../shared/kernel/ports";
+import { dashboardFeed } from "./dashboard-feed";
+import type { MissionControlSources } from "./mission-control";
 
 export interface DashboardCliIO {
   out(line: string): void;
@@ -8,13 +10,14 @@ export interface DashboardCliIO {
 const HELP_TEXT = [
   "shipwright dashboard — Launch or manage the Shipwright web dashboard",
   "",
-  "USAGE: shipwright dashboard [start|stop|status|build|help] [--port <port>] [--host <host>]",
+  "USAGE: shipwright dashboard [start|stop|status|build|feed|help] [--port <port>] [--host <host>]",
   "",
   "COMMANDS:",
   "  start    Start the Bun dashboard server in the background",
   "  stop     Stop the running dashboard server",
   "  status   Show dashboard server status",
   "  build    Build dashboard frontend assets",
+  "  feed     Print what the dashboard shows about runs, as JSON",
   "  help     Show this help message",
 ].join("\n");
 
@@ -131,6 +134,7 @@ export async function runDashboardCli(
   args: readonly string[],
   ws: WorkspaceStore,
   io: DashboardCliIO,
+  readDaemonState: MissionControlSources["readDaemonState"],
 ): Promise<number> {
   const first = args[0];
   const cmd = cmdFor(first);
@@ -139,6 +143,11 @@ export async function runDashboardCli(
     return 0;
   }
   const pidPath = `${ws.home}/.shipwright/dashboard.pid`;
+  if (cmd === "feed") {
+    const sources = { runEvents: () => ws.runEvents(), readDaemonState };
+    io.out(JSON.stringify(await dashboardFeed(sources, new Date())));
+    return 0;
+  }
   if (cmd === "status") return handleStatus(ws, pidPath, io);
   if (cmd === "stop") return handleStop(ws, pidPath, io);
   if (cmd === "start") {
