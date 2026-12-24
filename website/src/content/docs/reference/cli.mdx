@@ -168,6 +168,14 @@ Show pipeline progress dashboard.
 shipwright pipeline status
 ```
 
+### `shipwright pipeline message`
+
+Tell a run something while it works. The next iteration of the build reads it.
+
+```bash
+shipwright pipeline message --issue 119 "Keep the old column names in the export."
+```
+
 ### `shipwright pipeline abort`
 
 Abort a running pipeline.

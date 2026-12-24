@@ -1,6 +1,7 @@
 /** The review stage: each specialist that the team has, then the independent reviewer (F2). */
 import { ok } from "../../../shared/kernel/result";
 import { cutDiffNote } from "../domain/cut-diff";
+import { renderPersonNotes } from "../domain/person-notes";
 import type { PipelineState } from "../domain/pipeline-types";
 import { lockedTestConcerns, lockedTestsNote } from "../domain/review-locked-tests";
 import { stageModel } from "../domain/stage-settings";
@@ -22,6 +23,7 @@ async function buildReviewData(state: PipelineState, ctx: StageContext): Promise
   return [
     `Goal: ${state.goal}`,
     state.issueBody ? `Issue Requirements:\n${state.issueBody}` : "",
+    renderPersonNotes(state.personNotes ?? []),
     plan.ok ? `Plan:\n${plan.value}` : "",
     dod.ok ? `Definition of Done:\n${dod.value}` : "",
     lockedTestsNote(lock.ok ? lock.value : null),

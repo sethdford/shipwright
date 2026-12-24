@@ -8,6 +8,7 @@ import {
 } from "./bad-engineers";
 import { FEATURES, type Feature, goodEngineer, issueFor, OLD_FAILURE, roleOf } from "./engineer";
 import type { ModelCall, ModelTurn } from "./model-server";
+import { hasWhatWasAsked, listeningEngineer, writeToRun } from "./person-writes";
 import {
   askedForMoreBudget,
   deliveredWork,
@@ -210,6 +211,18 @@ export const SCENARIOS: readonly Scenario[] = [
       when: noneInProgress,
       does: (w) => w.command(["shipwright", "pipeline", "approve", "merge"], waitingWorktree(w)),
     },
+    expect: shipped,
+    over: allSettled,
+    deadlineS: 300,
+  },
+  {
+    name: "person-writes",
+    shows:
+      "what a person writes to a run while it builds is built, reviewed and merged with the rest",
+    world: { respond: listeningEngineer },
+    issues: reaches,
+    person: { when: building, does: writeToRun },
+    beside: hasWhatWasAsked,
     expect: shipped,
     over: allSettled,
     deadlineS: 300,

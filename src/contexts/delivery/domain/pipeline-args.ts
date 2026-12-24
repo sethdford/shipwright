@@ -1,7 +1,7 @@
 import { err, ok, type Result } from "../../../shared/kernel/result";
-import { parseAcceptanceMode } from "./acceptance-mode";
 import { validateModelFlags } from "./pipeline-help";
-import type { PipelineCommand, PipelineStartOptions, StageId } from "./pipeline-types";
+import { defaultStart, type MutableStart } from "./pipeline-start-defaults";
+import type { PipelineCommand, StageId } from "./pipeline-types";
 
 export { renderPipelineHelp, validateModelFlags } from "./pipeline-help";
 
@@ -24,47 +24,6 @@ const VALID_STAGES = new Set<string>([
   "validate",
   "monitor",
 ]);
-
-type MutableStart = { -readonly [K in keyof PipelineStartOptions]: PipelineStartOptions[K] } & {
-  completedStages: string[];
-  positional: string;
-};
-
-function defaultStart(env: Readonly<Record<string, string | undefined>>): MutableStart {
-  const complexity = Number(env.INTELLIGENCE_COMPLEXITY ?? "5");
-  const selfHeal = Number(env.BUILD_TEST_RETRIES ?? "2");
-  const acceptanceMode = parseAcceptanceMode(env.SW_ACCEPTANCE);
-  return {
-    goal: "",
-    issueNumber: "",
-    pipelineName: "standard",
-    testCmd: "",
-    model: "",
-    fallbackModel: env.SW_FALLBACK_MODEL ?? "sonnet",
-    effort: env.SW_EFFORT_LEVEL || undefined,
-    agents: 1,
-    skipGates: false,
-    headless: false,
-    baseBranch: "main",
-    reviewers: "",
-    labels: "",
-    noGithub: false,
-    noGithubLabel: false,
-    ciMode: false,
-    ignoreBudget: false,
-    dryRun: false,
-    completedStages: [],
-    fastTestCmd: "",
-    selfHealRetries: Number.isInteger(selfHeal) && selfHeal >= 0 ? selfHeal : 2,
-    worktree: false,
-    worktreeName: "",
-    slackWebhook: "",
-    tdd: false,
-    ...(acceptanceMode ? { acceptanceMode } : {}),
-    complexity: Number.isFinite(complexity) ? complexity : 5,
-    positional: "",
-  };
-}
 
 const BOOL_SETTERS: Readonly<Record<string, (o: MutableStart) => void>> = {
   "--local": (o) => {
@@ -145,6 +104,9 @@ function applyNumericValueFlag(flag: string, value: string, o: MutableStart): Re
 const STRING_SETTERS: Readonly<Record<string, (o: MutableStart, v: string) => void>> = {
   "--goal": (o, v) => {
     o.goal = v;
+  },
+  "--text": (o, v) => {
+    o.positional = v;
   },
   "--issue": (o, v) => {
     o.issueNumber = v;
@@ -287,6 +249,11 @@ export function parsePipelineArgs(
       }
       return ok({ kind: "approve", stage: o.positional as StageId });
     }
+    case "message":
+      if (!o.issueNumber || !o.positional) {
+        return err('Usage: shipwright pipeline message --issue <number> "<text>"');
+      }
+      return ok({ kind: "message", issue: o.issueNumber, text: o.positional });
     case "resume":
       return ok({ kind: "resume", options: o });
     case "start":

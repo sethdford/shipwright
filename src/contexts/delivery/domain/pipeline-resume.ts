@@ -4,6 +4,7 @@ import { type RouteChoice, WORK_TIERS } from "./team-planner";
 /** What finished stages learned and later stages read. Each attempt records its own cost; only the sum of earlier ones is kept. */
 const FACT_KEYS = [
   "issueBody",
+  "personNotes",
   "issueLabels",
   "routeDecisionId",
   "teamTopology",
@@ -46,7 +47,7 @@ function isRouteChoice(value: unknown): value is RouteChoice {
 }
 
 function isFact(key: string, value: unknown): boolean {
-  if (key === "issueLabels" || key === "oldFailures") {
+  if (key === "issueLabels" || key === "oldFailures" || key === "personNotes") {
     return Array.isArray(value) && value.every((v) => typeof v === "string");
   }
   if (key === "route") return isRouteChoice(value);

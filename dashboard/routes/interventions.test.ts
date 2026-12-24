@@ -1,5 +1,5 @@
 // @vitest-environment node
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync } from "node:fs";
+import { existsSync, mkdirSync, mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { describe, expect, it, vi } from "vitest";
@@ -15,6 +15,7 @@ function makeDeps(home: string, worktreeRepo: string): InterventionsRouteDeps {
     activeJob: () => ({ issue: 42, pid: 9999 }),
     runBulkIntervention: vi.fn(async () => []),
     runActions: vi.fn(async () => [{ issue: 42, ok: true, signalled: [9999], failed: [] } as never]),
+    sendRunMessage: vi.fn(async () => {}),
     treeOk: () => true,
     runEmergencyBrake: vi.fn(async () => ({ ok: true })),
     startLocalDaemon: vi.fn(),
@@ -42,26 +43,28 @@ describe("handleInterventionsAndDaemonRoute (#8721)", () => {
     }
   });
 
-  it("still accepts message interventions and writes human-message.txt", async () => {
-    const tmp = mkdtempSync(join(tmpdir(), "sw-interventions-"));
-    try {
-      const repo = join(tmp, "repo");
-      mkdirSync(join(repo, "wt-42"), { recursive: true });
-      const deps = makeDeps(tmp, repo);
-      const req = new Request("http://127.0.0.1:8767/api/intervention/42/message", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ message: "check edge case" }),
-      });
-      const res = await handleInterventionsAndDaemonRoute(req, "/api/intervention/42/message", deps);
-      expect(res?.status).toBe(200);
-      const written = readFileSync(
-        join(repo, "wt-42", ".claude", "pipeline-artifacts", "human-message.txt"),
-        "utf-8",
-      );
-      expect(written).toBe("check edge case");
-    } finally {
-      rmSync(tmp, { recursive: true, force: true });
-    }
+  const send = (deps: InterventionsRouteDeps, message: unknown) => {
+    const path = "/api/intervention/42/message";
+    const req = new Request(`http://127.0.0.1:8767${path}`, { method: "POST", body: JSON.stringify({ message }) });
+    return handleInterventionsAndDaemonRoute(req, path, deps);
+  };
+
+  it("hands a message to shipwright, which knows the run", async () => {
+    const deps = makeDeps("/nowhere", "/nowhere");
+    const res = await send(deps, "check edge case");
+    expect(res?.status).toBe(200);
+    expect(deps.sendRunMessage).toHaveBeenCalledWith(42, "check edge case");
+  });
+
+  it("does not say that a message was sent when nobody would read it", async () => {
+    const sendRunMessage = vi.fn(async () => {
+      throw new Error("No run of issue #42 is open");
+    });
+    const deps = { ...makeDeps("/nowhere", "/nowhere"), sendRunMessage };
+    const res = await send(deps, "too late");
+    expect(res?.status).toBe(500);
+    expect(await res?.json()).toEqual({ error: "Error: No run of issue #42 is open" });
+    expect((await send(deps, "  "))?.status).toBe(400);
+    expect(deps.appendAuditLog).not.toHaveBeenCalled();
   });
 });

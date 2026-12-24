@@ -412,6 +412,7 @@ const SUBPROCESS_GUARDS_EXPORTS = [
   "resumeTrees",
   "rootRefusal",
   "scaleRemoteDaemon",
+  "sendRunMessage",
   "signalPid",
   "sshArgv",
   "startLocalDaemon",

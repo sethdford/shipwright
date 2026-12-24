@@ -97,6 +97,7 @@ export type PipelineCommand =
   | { readonly kind: "status" }
   | { readonly kind: "abort" }
   | { readonly kind: "approve"; readonly stage: StageId; readonly runId?: string }
+  | { readonly kind: "message"; readonly issue: string; readonly text: string }
   | { readonly kind: "resume"; readonly options: PipelineStartOptions }
   | { readonly kind: "start"; readonly options: PipelineStartOptions };
 
@@ -115,6 +116,8 @@ export interface PipelineState {
   readonly domainVersion: number;
   readonly goal: string;
   readonly issueBody: string;
+  /** What a person told this run while it worked, oldest first. */
+  readonly personNotes?: readonly string[];
   readonly issueNumber: string;
   readonly issueLabels: readonly string[];
   readonly complexity: number;

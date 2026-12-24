@@ -1216,10 +1216,10 @@ shipwright pcc <verify|init> [--bundle <file.json>] [--demo] [--json]
 Autonomous delivery pipeline (intake -> plan -> build -> test -> review -> PR)
 
 ```text
-shipwright pipeline <start|resume|status|abort|approve|list|show> [options]
+shipwright pipeline <start|resume|status|abort|approve|message|list|show> [options]
 ```
 
-Also accepts: `--ci`, `--ignore-budget`, `--detach`, `--foreground`, `--resume`, `--max-iterations <n>`, `--max-restarts <n>`, `--template <name>`, `--fallback-model <model>`, `--effort <level>`, `--reviewers <list>`, `--labels <list>`, `--fast-test-cmd <cmd>`, `--slack-webhook <url>`, `--completed-stages <list>`
+Also accepts: `--text <message>`, `--ci`, `--ignore-budget`, `--detach`, `--foreground`, `--resume`, `--max-iterations <n>`, `--max-restarts <n>`, `--template <name>`, `--fallback-model <model>`, `--effort <level>`, `--reviewers <list>`, `--labels <list>`, `--fast-test-cmd <cmd>`, `--slack-webhook <url>`, `--completed-stages <list>`
 
 ## `pipeline-composer`
 
