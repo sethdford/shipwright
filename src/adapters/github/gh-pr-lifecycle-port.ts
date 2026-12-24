@@ -2,7 +2,6 @@
 import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import type {
-  PrCheckRun,
   PrCommentEntry,
   PrCommitEntry,
   PrInfo,
@@ -10,9 +9,8 @@ import type {
   PrLifecyclePort,
   PrReviewEntry,
   PrStatusCheckEntry,
-  RiskTierRules,
 } from "../../contexts/integrations";
-import { type Durability, idempotencyKey } from "../../shared/kernel/durability";
+import { type Durability, idempotencyKey, type JournalEntry } from "../../shared/kernel/durability";
 import type { AdapterError, AgentRunner, ProcessRunner } from "../../shared/kernel/ports";
 import { err, ok, type Result } from "../../shared/kernel/result";
 import { commandAgent } from "../delivery/command-agent";
@@ -85,12 +83,6 @@ export class GhPrLifecyclePort implements PrLifecyclePort {
     return { autoMergeEnabled, staleDays };
   }
 
-  readRiskTierRules(): RiskTierRules | null {
-    const policy = readJsonFile(join(this.repoDir(), "config", "policy.json"));
-    const rules = policy?.riskTierRules;
-    return rules && typeof rules === "object" ? (rules as RiskTierRules) : null;
-  }
-
   async getPrInfo(prNumber: string): Promise<Result<PrInfo, AdapterError>> {
     const fields =
       "number,title,body,state,headRefName,baseRefName,statusCheckRollup,reviews,commits,comments,createdAt,updatedAt,headRefOid,mergeStateStatus,reviewDecision";
@@ -122,36 +114,9 @@ export class GhPrLifecyclePort implements PrLifecyclePort {
     return ok(res.stdout);
   }
 
-  async getPrChangedFiles(prNumber: string): Promise<readonly string[]> {
-    const res = await this.runner.run({
-      argv: ["gh", "pr", "diff", prNumber, "--name-only"],
-      timeoutMs: 15_000,
-    });
-    if (res.exitCode !== 0) return [];
-    return res.stdout
-      .split("\n")
-      .map((s) => s.trim())
-      .filter(Boolean);
-  }
-
-  async getCommitCheckRuns(headSha: string): Promise<readonly PrCheckRun[] | null> {
-    const repoRes = await this.runner.run({
-      argv: ["gh", "repo", "view", "--json", "nameWithOwner", "--jq", ".nameWithOwner"],
-      timeoutMs: 10_000,
-    });
-    const slug = repoRes.exitCode === 0 ? repoRes.stdout.trim() : "";
-    if (!slug) return null;
-    const res = await this.runner.run({
-      argv: ["gh", "api", `repos/${slug}/commits/${headSha}/check-runs`, "--jq", ".check_runs"],
-      timeoutMs: 15_000,
-    });
-    if (res.exitCode !== 0 || !res.stdout.trim()) return [];
-    try {
-      const parsed = JSON.parse(res.stdout);
-      return Array.isArray(parsed) ? (parsed as PrCheckRun[]) : [];
-    } catch {
-      return [];
-    }
+  async readRunJournal(runId: string): Promise<readonly JournalEntry[]> {
+    const entries = await this.durability.journal.read(runId);
+    return entries.ok ? entries.value : [];
   }
 
   async listOpenAuthoredPrs(): Promise<Result<readonly PrInfo[], AdapterError>> {
@@ -179,10 +144,10 @@ export class GhPrLifecyclePort implements PrLifecyclePort {
     });
   }
 
-  async mergePrSquash(prNumber: number): Promise<Result<void, AdapterError>> {
+  async mergePrSquash(prNumber: number, headSha: string): Promise<Result<void, AdapterError>> {
     return withStateLease(this.durability, `pr:merge:${prNumber}`, async (fence) => {
       const key = idempotencyKey("pr-merge", String(prNumber), String(Date.now()));
-      const r = await this.writer.mergePullRequestSquash(fence, key, prNumber);
+      const r = await this.writer.mergePullRequestSquash(fence, key, prNumber, headSha);
       return r.ok ? ok(undefined) : r;
     });
   }

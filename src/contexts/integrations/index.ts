@@ -42,14 +42,12 @@ export {
   SHIPWRIGHT_MCP_TOOLS,
 } from "./domain/mcp-server";
 export {
-  type PrCheckRun,
   type PrCommentEntry,
   type PrCommitEntry,
   type PrInfo,
   type PrReviewEntry,
   type PrStatusCheckEntry,
   parsePrArgs,
-  type RiskTierRules,
 } from "./domain/pr-lifecycle";
 export type * from "./migration-writer-port";
 export type * from "./ops-writer-port";
