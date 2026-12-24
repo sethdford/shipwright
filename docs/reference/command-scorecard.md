@@ -172,7 +172,6 @@ option, it documents every option it reads, and it gives no verdict without inpu
 | `src/adapters/delivery` | yes | 81.3% | 0 |
 | `src/adapters/durability` | yes | 88.2% | 0 |
 | `src/adapters/env` | yes | 93.9% | 0 |
-| `src/adapters/eval` | yes | 86% | 0 |
 | `src/adapters/git` | yes | 87.4% | 0 |
 | `src/adapters/github` | yes | 87.5% | 0 |
 | `src/adapters/integrations` | yes | 88.7% | 0 |
@@ -184,9 +183,7 @@ option, it documents every option it reads, and it gives no verdict without inpu
 | `src/adapters/proof` | yes | 87% | 0 |
 | `src/adapters/quality` | yes | 89.2% | 0 |
 | `src/adapters/state` | yes | 82.4% | 0 |
-| `src/adapters/store` | yes | 92% | 0 |
 | `src/adapters/teams` | yes | 92.7% | 0 |
-| `src/adapters/tmux` | yes | 100% | 0 |
 | `src/cli` | yes | 100% | 0 |
 | `src/cli.ts` | no | 77.7% | 0 |
 | `src/cli/commands` | yes | 100% | 0 |
