@@ -5,6 +5,8 @@
 # and the builder may not touch it. Sourced by acceptance-tests.sh.
 [[ -n "${_ACCEPTANCE_SECOND_LOOK_LOADED:-}" ]] && return 0
 _ACCEPTANCE_SECOND_LOOK_LOADED=1
+# shellcheck source=lib/acceptance-rules.sh
+source "$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)/acceptance-rules.sh"
 
 # _acceptance_look_prompt REQUIREMENTS MANIFEST RED_OUTPUT
 _acceptance_look_prompt() {
@@ -59,13 +61,15 @@ _acceptance_second_look() {
     return 1
 }
 
-# _acceptance_prove_and_lock MANIFEST TEST_CMD COMMAND_JSON [REQUIREMENTS] — prove the tests red, let a
-# second reader object when REQUIREMENTS are given, then lock them. Writes why not to acceptance-red.log
-# and returns non-zero when a step fails. Not for a subshell: the second reader's cost would be lost.
+# _acceptance_prove_and_lock MANIFEST TEST_CMD COMMAND_JSON [REQUIREMENTS] — check the tests against
+# the repository's rules for tests, prove them red, let a second reader object when REQUIREMENTS are
+# given, then lock them. Writes why not to acceptance-red.log and returns non-zero when a step fails.
+# Not for a subshell: the second reader's cost would be lost.
 _acceptance_prove_and_lock() {
     local manifest="$1" test_cmd="$2" cmd_json="$3" requirements="${4:-}" out rc=0
     local log="${ARTIFACTS_DIR}/acceptance-red.log"
     local args=(verify-red --manifest "$manifest" --test-cmd "$test_cmd")
+    _acceptance_rules_check "$manifest" > "$log" || return 1
     [[ -n "$cmd_json" ]] && args+=(--command "$cmd_json")
     out=$(_acceptance_sandboxed "${args[@]}" 2>&1) || rc=$?
     if [[ "$rc" -eq 0 && -n "$requirements" ]]; then

@@ -353,6 +353,19 @@ describe("isPipelineFor", () => {
   });
 
   it.each([
+    "/x/scripts/sw pipeline start --issue 12 --pipeline standard",
+    "/usr/bin/bash /x/scripts/sw pipeline resume --issue 12 --pipeline standard",
+    "bun /x/scripts/../src/cli.ts pipeline start --issue 12 --pipeline standard",
+    "/root/.bun/bin/bun /x/scripts/../dist/cli.js pipeline resume --issue 12",
+  ])("matches the TypeScript daemon's launch: %s", (command) => {
+    expect(isPipelineFor(command, 12)).toBe(true);
+    expect(isPipelineFor(command, 1)).toBe(false);
+  });
+
+  it.each([
+    ["another command of shipwright", "bun /x/src/cli.ts loop start --issue 12"],
+    ["a script of another project", "bun /x/other.ts pipeline start --issue 12"],
+    ["a lookalike program", "/x/my-sw pipeline start --issue 12"],
     [
       "an agent whose prompt names it",
       "claude -p run sw-pipeline start --issue 12 please",

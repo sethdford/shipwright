@@ -1,7 +1,7 @@
 /** Fleet state, worktree discovery, metrics, cost, and integration readers for dashboard/server.ts. */
 import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { availableParallelism, cpus } from "node:os";
-import { join } from "node:path";
+import { isAbsolute, join } from "node:path";
 import type {
   ActivityFeed,
   CostInfo,
@@ -19,11 +19,10 @@ import { computeDoraGrades } from "./dora-grades.js";
 import {
   evaluateBreakerSnapshot,
   isPidAlive,
-  mergeChronologicalEvents,
-  readDurabilityEvents,
-  readLatestDurabilityEvent,
   readProofArtifacts,
 } from "./durability-reader.js";
+import { eventLogPath, readEventLog } from "./event-log.js";
+import type { FactoryFeed, FeedReader } from "./factory-feed.js";
 import {
   type AgentInfo,
   extractDaemonFleetSlice,
@@ -39,7 +38,7 @@ import type { MachinesStore } from "./server-machines-store.js";
 import type { TeamStore } from "./server-team-store.js";
 import { discoverGitRepoRoot } from "./subprocess-guards.js";
 import { computeActivityFeed, computeMetricsHistory, computeTimeline } from "./telemetry-views.js";
-import { evaluateUsageLimit, USAGE_LIMIT_EVENT_TYPES } from "./usage-limit-snapshot.js";
+import { evaluateUsageLimit } from "./usage-limit-snapshot.js";
 
 const CPU_CORES = (() => {
   try { return availableParallelism(); } catch { return cpus().length || 8; }
@@ -62,27 +61,11 @@ export function stripAnsi(content: string): string {
   return content.replace(new RegExp(`${String.fromCharCode(27)}\\[[0-9;]*m`, "g"), "");
 }
 
-function readLegacyJsonlEvents(eventsFile: string, limit: number): DaemonEvent[] {
-  if (!existsSync(eventsFile)) return [];
-  try {
-    const content = readFileSync(eventsFile, "utf-8").trim();
-    if (!content) return [];
-    return content
-      .split("\n")
-      .slice(-limit)
-      .filter((l) => l.trim())
-      .map((l) => { try { return JSON.parse(l); } catch { return null; } })
-      .filter(Boolean) as DaemonEvent[];
-  } catch {
-    return [];
-  }
-}
-
-function readMergedEvents(db: ServerDbApi, eventsFile: string, limit: number): DaemonEvent[] {
-  let legacy = db.queryEvents(0, limit);
-  if (legacy.length === 0) legacy = readLegacyJsonlEvents(eventsFile, limit);
-  const durable = readDurabilityEvents(0, limit);
-  return durable.length > 0 ? mergeChronologicalEvents(legacy, durable, limit) : legacy;
+/** The feed holds both logs. The files of an older version count only while it has nothing. */
+function readRunEvents(feed: FactoryFeed | null, db: ServerDbApi, eventsFile: string, limit: number): DaemonEvent[] {
+  if (feed && feed.events.length > 0) return feed.events.slice(-limit);
+  const older = db.queryEvents(0, limit);
+  return older.length > 0 ? older : readEventLog(eventsFile).slice(-limit);
 }
 
 function resolveWorktree(relative: string, daemonState: Record<string, unknown> | null): string | null {
@@ -106,6 +89,7 @@ function locateWorktreeBase(issue: number, daemonState: Record<string, unknown> 
     if ((job.issue as number) !== issue) continue;
     const wt = (job.worktree as string) || "";
     const repo = (job.repo as string) || "";
+    if (isAbsolute(wt)) return wt;
     if (wt) return repo ? join(repo, wt) : resolveWorktree(wt, daemonState);
   }
   return resolveWorktree(`.worktrees/daemon-issue-${issue}`, daemonState);
@@ -154,7 +138,7 @@ function readLinearConfig(home: string, githubPat: string, dashboardRepo: string
   };
 }
 
-function buildCostInfo(db: ServerDbApi, costsFile: string, budgetFile: string, events: DaemonEvent[]): CostInfo {
+function buildCostInfo(db: ServerDbApi, costsFile: string, budgetFile: string, events: DaemonEvent[], feed: FactoryFeed | null): CostInfo {
   let dbToday: { total: number; count: number } | null = null;
   let dbTotal: number | null = null;
   let dbDailyBudget: number | null = null;
@@ -165,7 +149,7 @@ function buildCostInfo(db: ServerDbApi, costsFile: string, budgetFile: string, e
       dbDailyBudget = db.queryBudget().dailyBudget;
     }
   } catch { /* fall through to file */ }
-  return buildCostSummary({ costsFile, budgetFile, dbToday, dbTotal, dbDailyBudget, events });
+  return buildCostSummary({ costsFile, budgetFile, dbToday, dbTotal, dbDailyBudget, events, feed });
 }
 
 export interface FleetStateService {
@@ -205,6 +189,7 @@ function assembleFleetState(
   agents: AgentInfo[],
   machines: MachineInfo[],
   teamStore: TeamStore,
+  feed: FactoryFeed | null,
 ): FleetState {
   const now = Math.floor(Date.now() / 1000);
   const breaker = evaluateBreakerSnapshot(events);
@@ -215,7 +200,7 @@ function assembleFleetState(
     isPidAlive,
     readLogIterations: (issue) => readLogIterationsFromFile(logsDir, issue),
   });
-  const eventSlice = extractEventFleetSlice(events, daemonSlice.pipelines, sumIssueCosts(events, costsFile));
+  const eventSlice = extractEventFleetSlice(events, daemonSlice.pipelines, sumIssueCosts(events, costsFile, feed));
   const state: FleetState = {
     timestamp: new Date().toISOString(),
     daemon: { ...daemonSlice.daemon, paused: breaker.paused },
@@ -229,7 +214,7 @@ function assembleFleetState(
     cost: costInfo,
     dora: computeDoraGrades(events, 7),
     breaker,
-    usageLimit: evaluateUsageLimit(events, readLatestDurabilityEvent(USAGE_LIMIT_EVENT_TYPES)),
+    usageLimit: evaluateUsageLimit(events, feed?.usage_limit),
     economics,
   };
   if (teamStore.developerRegistry.size > 0) state.team = teamStore.getTeamState();
@@ -239,7 +224,7 @@ function assembleFleetState(
 function fleetPaths(home: string) {
   const dir = join(home, ".shipwright");
   return {
-    eventsFile: join(dir, "events.jsonl"),
+    eventsFile: eventLogPath(home),
     daemonStatePath: join(dir, "daemon-state.json"),
     logsDir: join(dir, "logs"),
     heartbeatDir: join(dir, "heartbeats"),
@@ -252,19 +237,20 @@ function fleetPaths(home: string) {
 export function createFleetStateService(opts: {
   home: string;
   db: ServerDbApi;
+  feed: FeedReader;
   machinesStore: MachinesStore;
   teamStore: TeamStore;
   githubPat: string;
   dashboardRepo: string;
 }): FleetStateService {
   const p = fleetPaths(opts.home);
-  const readEvents = (limit = 1000) => readMergedEvents(opts.db, p.eventsFile, limit);
+  const readEvents = (limit = 5000) => readRunEvents(opts.feed.latest(), opts.db, p.eventsFile, limit);
   const readDaemonState = () =>
-    readDaemonStateFromSources({
+    opts.feed.latest()?.daemon ?? readDaemonStateFromSources({
       queryDbRows: () => (opts.db.getDb() ? { active: opts.db.queryJobs("active"), completed: opts.db.queryCompletedJobs() } : null),
       stateFile: p.daemonStatePath,
     });
-  const getCostInfo = () => buildCostInfo(opts.db, p.costsFile, p.budgetFile, readEvents(500));
+  const getCostInfo = () => buildCostInfo(opts.db, p.costsFile, p.budgetFile, readEvents(500), opts.feed.latest());
   const getAgents = () =>
     readAgentsFromSources({ daemonState: readDaemonState(), queryDbHeartbeats: () => (opts.db.getDb() ? opts.db.queryHeartbeats() : null), heartbeatDir: p.heartbeatDir });
   const getMachines = () => opts.machinesStore.getMachines(getAgents());
@@ -274,7 +260,7 @@ export function createFleetStateService(opts: {
     ...p, modelPricing: MODEL_PRICING, readFileOr, stripAnsi, readEvents, readDaemonState,
     getCostInfo, getAgents, getMachines, findWorktreeBase, calculateDoraGrades: computeDoraGrades,
     ghCached: createGhCache(),
-    getFleetState: () => assembleFleetState(readEvents(), readDaemonState(), getCostInfo(), p.costsFile, p.logsDir, getAgents(), getMachines(), opts.teamStore),
+    getFleetState: () => assembleFleetState(readEvents(), readDaemonState(), getCostInfo(), p.costsFile, p.logsDir, getAgents(), getMachines(), opts.teamStore, opts.feed.latest()),
     getPipelineDetail: (issue) => readPipelineDetail({ issue, events: readEvents(), daemonState: readDaemonState(), worktreeBase: findWorktreeBase(issue), readProofArtifacts }),
     getMetricsHistory: (days = 7) => computeMetricsHistory(readEvents(), days, getCostInfo().today_spent),
     getTimeline: (hours) => computeTimeline(readEvents(), readDaemonState(), hours),

@@ -49,18 +49,19 @@ function seedFixtureHome(): void {
     const events = [
       ["pipeline.started", now - 3600, { issue: 40, ts_epoch: now - 3600 }],
       ["stage.completed", now - 3000, { issue: 40, stage: "build", duration_s: 210, cost_usd: 1.4, ts_epoch: now - 3000 }],
-      ["pipeline.cost", now - 2900, { issue: 40, stage: "build", model: "sonnet", cost_usd: 1.4, ts_epoch: now - 2900 }],
+      ["cost.record", now - 2900, { issue: 40, stage: "build", model: "sonnet", cost_usd: 1.4, ts_epoch: now - 2900 }],
       ["pipeline.completed", now - 2800, { issue: 40, result: "success", duration_s: 800, self_heal_cycles: 0, cost_usd: 1.4, ts_epoch: now - 2800 }],
       ["pipeline.started", now - 2400, { issue: 41, ts_epoch: now - 2400 }],
       ["pipeline.self_heal", now - 2000, { issue: 41, stage: "test", ts_epoch: now - 2000 }],
       ["stage.failed", now - 2000, { issue: 41, stage: "test", ts_epoch: now - 2000 }],
-      ["pipeline.cost", now - 1800, { issue: 41, stage: "test", model: "opus", cost_usd: 2.6, ts_epoch: now - 1800 }],
+      ["cost.record", now - 1800, { issue: 41, stage: "test", model: "opus", cost_usd: 2.6, ts_epoch: now - 1800 }],
       ["pipeline.completed", now - 1600, { issue: 41, result: "success", duration_s: 800, self_heal_cycles: 1, cost_usd: 2.6, ts_epoch: now - 1600 }],
       ["daemon.triage", now - 600, { issue: 43, score: 82, priority: 25, complexity: 18, dependency: 10, age: 12, ts_epoch: now - 600 }],
       ["loop.context_efficiency", now - 500, { issue: 42, budget_utilization: 64.5, trim_ratio: 12.2, raw_prompt_chars: 120000, trimmed_prompt_chars: 105000, ts_epoch: now - 500 }],
       ["patrol.finding", now - 400, { severity: "medium", category: "tests", description: "Flaky retry spec", file: "src/retry.test.ts", ts_epoch: now - 400 }],
       ["pipeline.started", now - 300, { issue: 42, ts_epoch: now - 300 }],
       ["stage.completed", now - 120, { issue: 42, stage: "plan", duration_s: 90, cost_usd: 0.4, ts_epoch: now - 120 }],
+      ["cost.record", now - 119, { issue: 42, stage: "plan", model: "haiku", cost_usd: 0.4, ts_epoch: now - 119 }],
     ];
     for (const [type, ep, data] of events) {
       ins.run("daemon:events", type, iso(ep), JSON.stringify(data));

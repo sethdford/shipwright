@@ -181,6 +181,17 @@ export class GitPipelineOps implements PipelineGitPort {
     return detectPythonFormatter(cwd);
   }
 
+  async detectTestRulesCmd(cwd: string): Promise<string> {
+    try {
+      const pkg = JSON.parse(readFileSync(join(cwd, "package.json"), "utf8")) as {
+        scripts?: Record<string, string>;
+      };
+      return pkg.scripts?.["arch:tests"] ? `${detectJsRunner(cwd)} run arch:tests` : "";
+    } catch {
+      return "";
+    }
+  }
+
   async detectTestCmd(cwd: string): Promise<string> {
     const pkgPath = join(cwd, "package.json");
     if (existsSync(pkgPath)) {

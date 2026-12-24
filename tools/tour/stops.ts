@@ -115,6 +115,7 @@ const MACHINE: readonly Stop[] = [
   { argv: "stream list", says: /No streams recorded/ },
   { argv: "public-dashboard list", says: /\(none\)/ },
   { argv: "dashboard status", says: /not running/ },
+  { argv: "dashboard feed", says: /"active_jobs":\[\{"issue":4,/ },
   { argv: "stall-detector status", says: /not running/ },
   { argv: "heartbeat list", says: /^\[\]$/ },
   { argv: "setup --help", says: /onboarding wizard/ },

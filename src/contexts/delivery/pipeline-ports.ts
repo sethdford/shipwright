@@ -72,10 +72,8 @@ export interface DeliveryGithubWriter {
     repoDir: string,
     branch: string,
   ): Promise<Result<WriteOutcome, AdapterError>>;
-  /**
-   * Squash-merges a PR (the `merge` stage). Optional: without it the merge stage fails closed. With
-   * `headSha`, GitHub refuses when the PR has moved on from that commit.
-   */
+  /** Squash-merges a PR (the `merge` stage). Optional: without it the merge stage fails closed.
+   * With `headSha`, GitHub refuses when the PR has moved on from that commit. */
   mergePullRequestSquash?(
     fence: FenceToken,
     key: IdempotencyKey,
@@ -94,8 +92,9 @@ export interface PipelineGitPort {
   branchExists?(cwd: string, branch: string): Promise<boolean>;
   checkoutBranch(cwd: string, branch: string): Promise<Result<void, AdapterError>>;
   detectTestCmd(cwd: string): Promise<string>;
-  /** The repository's own formatter (its `format` script), or "" when it has none. */
+  /** The repo's own formatter (`format`) and test-file rules (`arch:tests <file...>`), or "". */
   detectFormatCmd?(cwd: string): Promise<string>;
+  detectTestRulesCmd?(cwd: string): Promise<string>;
   diffStat(cwd: string, baseBranch: string): Promise<string>;
   /** What the base branch resolves to here; null when it does not exist, so nothing can be compared. */
   resolveBase?(cwd: string, baseBranch: string): Promise<string | null>;

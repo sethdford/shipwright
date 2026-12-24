@@ -43,7 +43,7 @@ The dashboard organizes operations into six top-level destinations with keyboard
 
 ### 5 DORA Metrics (2025/2026)
 
-Live delivery telemetry merged chronologically from `durability.db` (`daemon:events`), `shipwright.db`, and `events.jsonl`:
+Live delivery telemetry from the same run history as `shipwright status` and `shipwright dora`. `shipwright dashboard feed` prints it as JSON:
 
 - **Deployment Frequency** — successful pipelines shipped per day
 - **Change Lead Time** — time from `pipeline.started` to successful `pipeline.completed`

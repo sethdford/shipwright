@@ -70,7 +70,7 @@ function seedHome(home: string): void {
       ["pipeline.completed", now - 2400, { issue: 40, result: "success", duration_s: 700, self_heal_cycles: 0, cost_usd: 1.5, ts_epoch: now - 2400 }],
       ["pipeline.self_heal", now - 1800, { issue: 41, stage: "test", ts_epoch: now - 1800 }],
       ["pipeline.completed", now - 1500, { issue: 41, result: "success", duration_s: 900, self_heal_cycles: 1, cost_usd: 2.5, ts_epoch: now - 1500 }],
-      ["pipeline.cost", now - 1500, { issue: 41, stage: "build", model: "sonnet", cost_usd: 2.5, ts_epoch: now - 1500 }],
+      ["cost.record", now - 1500, { issue: 41, stage: "build", model: "sonnet", cost_usd: 2.5, ts_epoch: now - 1500 }],
       ["stage.completed", now - 120, { issue: 42, stage: "plan", duration_s: 90, cost_usd: 0.4, ts_epoch: now - 120 }],
     ]) ins.run("daemon:events", t, iso(ep), JSON.stringify(d));
     db.close();

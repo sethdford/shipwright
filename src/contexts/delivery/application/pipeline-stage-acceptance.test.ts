@@ -141,3 +141,29 @@ describe("runAcceptanceGate", () => {
     expect(acc.gateCalls).toHaveLength(0);
   });
 });
+
+describe("the repository's rules for test files (#9280)", () => {
+  test("the trusted checkout's check is passed on, so tests are checked before they are locked", async () => {
+    const acc = fakeAcceptance({ prepared: LOCKED });
+    const { ctx } = ctxWith(acc);
+    const roots: string[] = [];
+    Object.assign(ctx.ports.git, {
+      detectTestRulesCmd: async (cwd: string) => {
+        roots.push(cwd);
+        return "bun run arch:tests";
+      },
+    });
+    await prepareAcceptance(STATE, ctx, "bun test");
+    expect(roots).toEqual(["/repo"]);
+    expect(acc.prepares.map((p) => p.rulesCmd)).toEqual(["bun run arch:tests"]);
+  });
+
+  test("a repository without such a check passes nothing", async () => {
+    const acc = fakeAcceptance({ prepared: LOCKED });
+    const { ctx } = ctxWith(acc);
+    await prepareAcceptance(STATE, ctx, "bun test");
+    Object.assign(ctx.ports.git, { detectTestRulesCmd: async () => "" });
+    await prepareAcceptance(STATE, ctx, "bun test");
+    expect(acc.prepares.map((p) => "rulesCmd" in p)).toEqual([false, false]);
+  });
+});

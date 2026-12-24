@@ -78,6 +78,7 @@ what agents are told, so do it in its own reviewed PR.
 | [0062](0062-a-queued-run-asks-for-its-retry.md) | A failed run that the queue started asks for its own retry, once and behind the same gates; a run that somebody stopped stays stopped | accepted | Delivery |
 | [0063](0063-pr-merge-follows-the-pipeline.md) | `pr merge` and `pr patrol` merge only the commit that the pipeline's merge stage allowed; without such a decision a person merges | accepted | Delivery |
 | [0064](0064-shared-postgres-really-shares-the-state.md) | Every command opens the store that the settings name; on a shared Postgres, daemons on several machines take issues from one queue, and an unreachable server is an error | accepted | Orchestration |
+| [0065](0065-the-dashboard-asks-shipwright.md) | The dashboard gets the runs from `shipwright dashboard feed`, not from files; its stop buttons ask for a fresh answer first | accepted | Observability |
 
 ## How the records fit together
 

@@ -661,6 +661,7 @@ Most commands are bash. The dashboard server and the commands routed through `ru
 | `scripts/sw-holdout-gitignore-test.sh` | Automated test suite |
 | `scripts/sw-integration-claude-test.sh` | Automated test suite |
 | `scripts/sw-intent-analysis-test.sh` | Automated test suite |
+| `scripts/sw-lib-acceptance-rules-test.sh` | Automated test suite |
 | `scripts/sw-lib-acceptance-tests-test.sh` | Automated test suite |
 | `scripts/sw-lib-audit-trail-test.sh` | Automated test suite |
 | `scripts/sw-lib-claude-usage-test.sh` | Automated test suite |

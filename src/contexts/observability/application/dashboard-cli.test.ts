@@ -44,14 +44,21 @@ function createMockWorkspace(alivePids: ReadonlySet<string> = new Set()) {
   return { ws, files, runs, spawned };
 }
 
+const noDaemon = async () => null;
+
 describe("runDashboardCli", () => {
   it("starts the packaged dashboard server from packageRoot and writes pidfile", async () => {
     const { ws, files, spawned } = createMockWorkspace();
     const out: string[] = [];
-    const code = await runDashboardCli(["start", "--port", "9090"], ws, {
-      out: (l) => out.push(l),
-      err: () => {},
-    });
+    const code = await runDashboardCli(
+      ["start", "--port", "9090"],
+      ws,
+      {
+        out: (l) => out.push(l),
+        err: () => {},
+      },
+      noDaemon,
+    );
     expect(code).toBe(0);
     expect(spawned).toHaveLength(1);
     expect(spawned[0]?.argv).toEqual(["bun", "/pkg/dashboard/server.ts", "9090"]);
@@ -65,7 +72,12 @@ describe("runDashboardCli", () => {
     live.files.set("/tmp/test-home/.shipwright/dashboard.pid", "9999\n");
     const liveOut: string[] = [];
     expect(
-      await runDashboardCli(["status"], live.ws, { out: (l) => liveOut.push(l), err: () => {} }),
+      await runDashboardCli(
+        ["status"],
+        live.ws,
+        { out: (l) => liveOut.push(l), err: () => {} },
+        noDaemon,
+      ),
     ).toBe(0);
     expect(liveOut[0]).toContain("9999");
 
@@ -73,17 +85,32 @@ describe("runDashboardCli", () => {
     stale.files.set("/tmp/test-home/.shipwright/dashboard.pid", "8888\n");
     const staleOut: string[] = [];
     expect(
-      await runDashboardCli(["status"], stale.ws, { out: (l) => staleOut.push(l), err: () => {} }),
+      await runDashboardCli(
+        ["status"],
+        stale.ws,
+        { out: (l) => staleOut.push(l), err: () => {} },
+        noDaemon,
+      ),
     ).toBe(0);
     expect(staleOut[0]).toContain("stale");
     expect(stale.files.has("/tmp/test-home/.shipwright/dashboard.pid")).toBe(false);
+  });
+
+  it("prints the feed of the web dashboard as one line of JSON", async () => {
+    const out: string[] = [];
+    const io = { out: (l: string) => out.push(l), err: () => {} };
+    expect(await runDashboardCli(["feed"], createMockWorkspace().ws, io, noDaemon)).toBe(0);
+    expect(out).toHaveLength(1);
+    expect(JSON.parse(out[0] ?? "")).toMatchObject({ daemon: null, events: [] });
   });
 
   it("sends SIGTERM and removes pidfile on stop", async () => {
     const { ws, files, runs } = createMockWorkspace(new Set(["42424"]));
     files.set("/tmp/test-home/.shipwright/dashboard.pid", "42424\n");
     const out: string[] = [];
-    expect(await runDashboardCli(["stop"], ws, { out: (l) => out.push(l), err: () => {} })).toBe(0);
+    expect(
+      await runDashboardCli(["stop"], ws, { out: (l) => out.push(l), err: () => {} }, noDaemon),
+    ).toBe(0);
     expect(runs).toContainEqual(["kill", "-TERM", "42424"]);
     expect(files.has("/tmp/test-home/.shipwright/dashboard.pid")).toBe(false);
   });

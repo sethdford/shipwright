@@ -1,5 +1,6 @@
 import { CORS_HEADERS } from "../middleware/constants.js";
 import { loadQualitySummary, parseWindowDays, qualityPaths } from "../services/quality-sources.js";
+import type { DaemonEvent } from "../types/index.js";
 
 /**
  * GET /api/quality?days=N — the Quality tab's read model: scorecard, compute router, merge
@@ -9,12 +10,14 @@ import { loadQualitySummary, parseWindowDays, qualityPaths } from "../services/q
 export function handleQualityRoute(
   req: Request,
   url: URL,
-  env: { home: string; stateDir?: string },
+  env: { home: string; stateDir?: string; readEvents?: () => readonly DaemonEvent[] },
 ): Response | null {
   if (url.pathname !== "/api/quality" || req.method !== "GET") return null;
   const summary = loadQualitySummary(
     qualityPaths(env.home, env.stateDir),
     parseWindowDays(url.searchParams.get("days")),
+    Date.now(),
+    env.readEvents?.(),
   );
   return new Response(JSON.stringify(summary), {
     headers: { "Content-Type": "application/json", "Cache-Control": "no-store", ...CORS_HEADERS },

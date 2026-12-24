@@ -3,10 +3,9 @@
 // empty, so the tab shows what exists and says what to run for the rest.
 import { existsSync, readFileSync, statSync } from "node:fs";
 import { join } from "node:path";
-import { buildQualitySummary, parseJsonLines, type QualitySummary } from "./quality.js";
-
-/** Largest tail of events.jsonl the tab reads, so a long-lived log cannot stall the server. */
-const MAX_EVENT_BYTES = 4 * 1024 * 1024;
+import type { DaemonEvent } from "../types/index.js";
+import { eventLogPath, parseJsonLines, readEventLog } from "./event-log.js";
+import { buildQualitySummary, type QualitySummary } from "./quality.js";
 
 export interface QualityPaths {
   eventsFile: string;
@@ -20,20 +19,16 @@ export function qualityPaths(home: string, stateDir?: string): QualityPaths {
   const legacy = join(home, ".shipwright");
   const state = stateDir?.startsWith("/") ? stateDir : legacy;
   return {
-    eventsFile: join(legacy, "events.jsonl"),
+    eventsFile: eventLogPath(home),
     routingLog: join(state, "routing", "decisions.jsonl"),
     verifierModel: join(state, "verifier", "model.json"),
     scorecardFile: join(state, "scorecard.json"),
   };
 }
 
-function readText(path: string, maxBytes?: number): string {
+function readText(path: string): string {
   try {
-    if (!existsSync(path)) return "";
-    const text = readFileSync(path, "utf-8");
-    if (maxBytes === undefined || text.length <= maxBytes) return text;
-    const tail = text.slice(text.length - maxBytes);
-    return tail.slice(tail.indexOf("\n") + 1);
+    return existsSync(path) ? readFileSync(path, "utf-8") : "";
   } catch {
     return "";
   }
@@ -61,11 +56,12 @@ export function loadQualitySummary(
   paths: QualityPaths,
   windowDays: number,
   nowMs: number = Date.now(),
+  events: readonly DaemonEvent[] = readEventLog(paths.eventsFile),
 ): QualitySummary {
   return buildQualitySummary({
     nowMs,
     windowDays,
-    events: parseJsonLines(readText(paths.eventsFile, MAX_EVENT_BYTES)),
+    events: [...events],
     routing: parseJsonLines(readText(paths.routingLog)),
     verifierModel: readJson(paths.verifierModel),
     scorecard: readJson(paths.scorecardFile),

@@ -17,6 +17,7 @@ import { handleTeamRoute } from "./routes/team.js";
 import { handleTelemetryRoute } from "./routes/telemetry.js";
 import { sanitizeJoinTokenMetadata, verifyWorkerCredential } from "./services/auth-flow.js";
 import { evaluateBreakerSnapshot, resolveArtifactContent } from "./services/durability-reader.js";
+import { createFeedReader } from "./services/factory-feed.js";
 import { validateWebhookUrl } from "./services/metrics-transforms.js";
 import { createLogSseResponse } from "./services/pipeline-detail.js";
 import {
@@ -38,7 +39,7 @@ import { createTeamStore } from "./services/server-team-store.js";
 import { createWsHub } from "./services/server-ws.js";
 import { serveSharedPage } from "./services/shared-page.js";
 import {
-  checkRemoteDaemonHealth, fetchGithubIssueSummary, readWorktreeChangedFiles, readWorktreeDiff,
+  checkRemoteDaemonHealth, fetchGithubIssueSummary, readFactoryFeed, readWorktreeChangedFiles, readWorktreeDiff,
   scaleRemoteDaemon, signalPid, startLocalDaemon, stopLocalDaemon, triggerDaemonPatrol, validateMachineFields,
 } from "./services/subprocess-guards.js";
 import type { AuthMode, HealthResponse, WsData } from "./types/server.js";
@@ -48,6 +49,7 @@ const HOST = process.env.SW_DASHBOARD_HOST || "127.0.0.1";
 const HOME = process.env.HOME || "";
 const PUBLIC_DIR = join(import.meta.dir, "public");
 const WS_PUSH_INTERVAL_MS = 2000;
+const NOTIFY_INTERVAL_MS = 10_000;
 const MAX_WS_CLIENTS = 50;
 const GITHUB_CLIENT_ID = process.env.GITHUB_CLIENT_ID || "";
 const GITHUB_CLIENT_SECRET = process.env.GITHUB_CLIENT_SECRET || "";
@@ -67,8 +69,12 @@ const db = createServerDb(join(HOME, ".shipwright", "shipwright.db"));
 const sessions = createSessionStore({ home: HOME, guard: GUARD, sessionTtlMs: 24 * 60 * 60 * 1000 });
 const teamStore = createTeamStore(HOME);
 const machinesStore = createMachinesStore(HOME);
-const fleet = createFleetStateService({ home: HOME, db, machinesStore, teamStore, githubPat: GITHUB_PAT, dashboardRepo: DASHBOARD_REPO });
-const notifier = createNotificationService({ home: HOME, readEvents: fleet.readEvents, readFileOr: fleet.readFileOr });
+const feed = createFeedReader({
+  load: readFactoryFeed,
+  report: (problem) => console.error(`✗ dashboard: could not read the runs, so the page shows what it had: ${problem}`),
+});
+const fleet = createFleetStateService({ home: HOME, db, feed, machinesStore, teamStore, githubPat: GITHUB_PAT, dashboardRepo: DASHBOARD_REPO });
+const notifier = createNotificationService({ home: HOME, readEvents: fleet.readEvents, refresh: feed.refresh, readFileOr: fleet.readFileOr });
 const oauth = createGitHubOAuth({
   clientId: GITHUB_CLIENT_ID, clientSecret: GITHUB_CLIENT_SECRET, dashboardRepo: DASHBOARD_REPO,
   githubPat: GITHUB_PAT, allowedPermissions: ["admin", "write"], guard: GUARD, authMode: AUTH_MODE, sessionStore: sessions,
@@ -163,6 +169,8 @@ function handleCoreApiRoutes(req: Request, pathname: string, url: URL): Response
 }
 
 async function handleOpsRoutes(req: Request, pathname: string, url: URL): Promise<Response | null> {
+  // Stopping a run needs the runs of this moment, not those of the last page update.
+  if (/^\/api\/(intervention\/|emergency-brake)/.test(pathname)) await feed.refresh();
   const interventionRes = await handleInterventionsAndDaemonRoute(req, pathname, {
     home: HOME, daemonStatePath: fleet.daemonStatePath, readDaemonState: fleet.readDaemonState,
     activeJob: fleet.activeJob, runBulkIntervention, runActions, treeOk, runEmergencyBrake,
@@ -183,8 +191,8 @@ async function handleOpsRoutes(req: Request, pathname: string, url: URL): Promis
     dbQueryHeartbeats: db.queryHeartbeats, getDb: db.getDb,
   });
   if (telemetryRes) return telemetryRes;
-  return (await handleFrontierRoute(req, url, { home: HOME }))
-    ?? handleQualityRoute(req, url, { home: HOME, stateDir: process.env.SHIPWRIGHT_STATE_DIR })
+  return (await handleFrontierRoute(req, url, { home: HOME, readEvents: fleet.readEvents }))
+    ?? handleQualityRoute(req, url, { home: HOME, stateDir: process.env.SHIPWRIGHT_STATE_DIR, readEvents: fleet.readEvents })
     ?? handleMemoryAndPatrolRoute(pathname, { memoryDir: fleet.memoryDir, readMemoryFiles: fleet.readMemoryFiles, readEvents: fleet.readEvents })
     ?? handleAnalyticsMetricsRoute(pathname, url, { readEvents: fleet.readEvents, readDaemonState: fleet.readDaemonState })
     ?? handleAlertsAndPredictionsRoute(req, pathname, {
@@ -243,6 +251,7 @@ async function routeRequest(req: Request, server: Bun.Server<WsData>): Promise<R
     ?? new Response("Not Found", { status: 404 });
 }
 
+await feed.refresh();
 const server = Bun.serve<WsData>({
   port: PORT,
   hostname: HOST,
@@ -276,6 +285,7 @@ teamStore.loadInviteTokens();
 registerGracefulShutdown({
   intervals: [
     setInterval(wsHub.periodicPush, WS_PUSH_INTERVAL_MS),
+    setInterval(notifier.lookForNews, NOTIFY_INTERVAL_MS),
     setInterval(teamStore.reapStaleClaims, 5 * 60 * 1000),
     setInterval(teamStore.cleanupExpiredInvites, 15 * 60 * 1000),
   ],

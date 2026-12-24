@@ -1,5 +1,6 @@
 import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
+import type { DaemonEvent } from "../types/index.js";
 import { listHitlActions } from "./hitl-control.js";
 import { evaluateCanarySlo } from "./otlp-ingest.js";
 import { describeDurabilityBackend } from "./postgres-durability-reader.js";
@@ -166,40 +167,28 @@ interface PatchGuardAuditFile {
   exploitsFound?: number;
 }
 
-function readQueueStabilityTelemetry(swDir: string): {
+function queueStability(events: readonly DaemonEvent[]): {
   regime: "stable" | "saturated" | "diverging";
   utilization: number;
 } {
-  const file = join(swDir, "events.jsonl");
-  if (!existsSync(file)) return { regime: "stable", utilization: 0 };
-  let arrivals = 0;
-  let verified = 0;
-  try {
-    for (const line of readFileSync(file, "utf8").split("\n")) {
-      if (!line.trim()) continue;
-      const ev = JSON.parse(line) as { type?: string; result?: string };
-      if (ev.result === "waiting") continue;
-      if (ev.type === "pipeline.completed" || ev.type === "daemon.reap") {
-        arrivals += 1;
-        if (ev.result === "success") verified += 1;
-      }
-    }
-  } catch {
-    return { regime: "stable", utilization: 0 };
-  }
+  const ends = events.filter(
+    (e) => (e.type === "pipeline.completed" || e.type === "daemon.reap") && e.result !== "waiting",
+  );
+  const arrivals = ends.length;
+  const verified = ends.filter((e) => e.result === "success").length;
   if (arrivals === 0) return { regime: "stable", utilization: 0 };
   const util = verified === 0 ? 1 : Math.round((arrivals / verified) * 100) / 100;
   const regime = verified <= arrivals ? (verified === arrivals ? "saturated" : "diverging") : util >= 0.85 ? "saturated" : "stable";
   return { regime, utilization: util };
 }
 
-function collectV6Telemetry(home: string): BeyondFrontierV6Telemetry {
+function collectV6Telemetry(home: string, events: readonly DaemonEvent[]): BeyondFrontierV6Telemetry {
   const swDir = join(home, ".shipwright");
   const mgm = readJsonFile<MgmArchiveFile>(join(swDir, "mgm-archive.json"));
   const sage = readJsonFile<SelfPlayStateFile>(join(swDir, "self-play-state.json"));
   const pg = readJsonFile<PatchGuardAuditFile>(join(swDir, "patchguard-audit.json"));
   const guard = readGuardTelemetry(swDir);
-  const queue = readQueueStabilityTelemetry(swDir);
+  const queue = queueStability(events);
   const hitl = listHitlActions(home);
   return {
     mgmGeneration: typeof mgm?.generation === "number" ? mgm.generation : 0,
@@ -249,9 +238,9 @@ function buildV6Pillars(t: BeyondFrontierV6Telemetry): AutonomyPillar[] {
   ];
 }
 
-export function loadBeyondFrontierV6Scorecard(home: string): BeyondFrontierV6Scorecard {
+export function loadBeyondFrontierV6Scorecard(home: string, events: readonly DaemonEvent[]): BeyondFrontierV6Scorecard {
   const durability = describeDurabilityBackend(join(home, ".shipwright", "durability.db"));
-  const telemetry = collectV6Telemetry(home);
+  const telemetry = collectV6Telemetry(home, events);
   const pillars = buildV6Pillars(telemetry);
   const activePillars = pillars.filter((p) => p.status === "active").length;
   return {

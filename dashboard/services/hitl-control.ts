@@ -1,5 +1,6 @@
 import { appendFileSync, existsSync, mkdirSync, readFileSync } from "node:fs";
 import { dirname, join } from "node:path";
+import type { DaemonEvent } from "../types/index.js";
 
 export type HitlActionKind = "approve" | "request_changes" | "rollback_canary" | "kill_switch";
 
@@ -91,24 +92,15 @@ export interface TraceStreamFrame {
   readonly data?: Record<string, unknown>;
 }
 
-function readRecentTraceFrames(home: string): TraceStreamFrame[] {
+function readRecentTraceFrames(home: string, events: readonly DaemonEvent[]): TraceStreamFrame[] {
   const frames: TraceStreamFrame[] = [];
-  const eventsFile = join(home, ".shipwright", "events.jsonl");
-  if (existsSync(eventsFile)) {
-    const lines = readFileSync(eventsFile, "utf8").trim().split("\n").filter(Boolean).slice(-8);
-    for (const line of lines) {
-      try {
-        const ev = JSON.parse(line) as Record<string, unknown>;
-        frames.push({
-          kind: "trace",
-          ts: String(ev.ts ?? new Date().toISOString()),
-          summary: `${String(ev.type ?? "event")}${ev.stage ? ` (${String(ev.stage)})` : ""}${ev.issue ? ` #${String(ev.issue)}` : ""}`,
-          data: ev,
-        });
-      } catch {
-        /* skip */
-      }
-    }
+  for (const ev of events.slice(-8)) {
+    frames.push({
+      kind: "trace",
+      ts: ev.ts ?? new Date().toISOString(),
+      summary: `${ev.type}${ev.stage ? ` (${ev.stage})` : ""}${ev.issue ? ` #${ev.issue}` : ""}`,
+      data: { ...ev },
+    });
   }
   for (const h of listHitlActions(home, 3)) {
     frames.push({
@@ -130,6 +122,7 @@ function readRecentTraceFrames(home: string): TraceStreamFrame[] {
 
 export function createTraceStreamResponse(
   home: string,
+  events: readonly DaemonEvent[],
   once = false,
   extraHeaders: Record<string, string> = {},
 ): Response {
@@ -137,7 +130,7 @@ export function createTraceStreamResponse(
   let timer: ReturnType<typeof setInterval> | null = null;
   const stream = new ReadableStream<Uint8Array>({
     start(controller) {
-      for (const frame of readRecentTraceFrames(home)) {
+      for (const frame of readRecentTraceFrames(home, events)) {
         controller.enqueue(encoder.encode(`event: ${frame.kind}\ndata: ${JSON.stringify(frame)}\n\n`));
       }
       if (once) {
