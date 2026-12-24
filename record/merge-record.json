@@ -2,48 +2,48 @@
   "schema": 1,
   "repo": "sethdford/shipwright",
   "since": "2026-11-26",
-  "generatedAt": "2026-12-24T20:24:39.012Z",
-  "running": 1,
+  "generatedAt": "2026-12-24T21:23:56.602Z",
+  "running": 0,
   "all": {
-    "tried": 23,
+    "tried": 24,
     "mergedAlone": 3,
     "mergedAfterRestart": 0,
     "mergedByPerson": 8,
-    "prOpen": 1,
+    "prOpen": 2,
     "declined": 0,
     "stopped": 11,
     "ratePercent": 13,
     "intervalPercent": [
-      5,
-      32
+      4,
+      31
     ]
   },
   "last30Days": {
-    "tried": 23,
+    "tried": 24,
     "mergedAlone": 3,
     "mergedAfterRestart": 0,
     "mergedByPerson": 8,
-    "prOpen": 1,
+    "prOpen": 2,
     "declined": 0,
     "stopped": 11,
     "ratePercent": 13,
     "intervalPercent": [
-      5,
-      32
+      4,
+      31
     ]
   },
   "last7Days": {
-    "tried": 15,
+    "tried": 16,
     "mergedAlone": 2,
     "mergedAfterRestart": 0,
     "mergedByPerson": 7,
-    "prOpen": 1,
+    "prOpen": 2,
     "declined": 0,
     "stopped": 5,
     "ratePercent": 13,
     "intervalPercent": [
-      4,
-      38
+      3,
+      36
     ]
   },
   "harder": {
@@ -96,6 +96,12 @@
       ]
     },
     {
+      "why": "an agent resolved a conflict with main in this change",
+      "issues": [
+        356
+      ]
+    },
+    {
       "why": "The change is over the size limit",
       "issues": [
         9280
@@ -137,16 +143,16 @@
       "issue": 356,
       "title": "Add RL learning dashboard to shipwright cost show",
       "group": "main",
-      "outcome": "running",
-      "why": "",
-      "pr": null,
+      "outcome": "pr_open",
+      "why": "an agent resolved a conflict with main in this change",
+      "pr": 9301,
       "firstRunAt": "2026-12-24T19:50:46Z",
       "runIds": [
         51656195479
       ],
       "handRestarts": 0,
-      "runMinutes": 2,
-      "costUsd": null,
+      "runMinutes": 74,
+      "costUsd": 5.08,
       "pieces": [
         9296
       ]
