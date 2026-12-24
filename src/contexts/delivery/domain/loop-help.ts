@@ -39,6 +39,8 @@ export interface LoopOptions {
   readonly lockFile: string;
   /** The issue this loop builds, for the cost ledger; empty when a person started it. */
   readonly costIssue: string;
+  /** `--max-cost`: dollars this loop may spend in all; 0 when only the daily cap applies. */
+  readonly maxCostUsd: number;
 }
 
 export type LoopParseResult =
@@ -56,6 +58,7 @@ export function renderLoopHelp(version: string): string {
     "  --goal-file <path>        Read the goal from a file (keeps it out of the process list)",
     "  --local                   Disable GitHub operations (local-only mode)",
     "  --max-iterations N        Max loop iterations (default: 20)",
+    "  --max-cost USD            Stop once this loop has spent USD (default: daily cap only)",
     '  --test-cmd "cmd"          Test command to run between iterations',
     '  --fast-test-cmd "cmd"     Fast/subset test command (alternates with full)',
     "  --fast-test-interval N    Run full tests every N iterations (default: 5)",

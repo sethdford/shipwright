@@ -280,6 +280,18 @@ describe("runLoop (durable)", () => {
     expect(idle.ok && idle.value.iterations).toBeLessThan(6);
   });
 
+  test("--max-cost stops the loop once it has spent the run's budget (#9277)", async () => {
+    const lines: string[] = [];
+    const capped = await runLoop(
+      mustParse(["Never finishes", "--max-iterations", "20", "--max-cost", "0.12"]),
+      makePorts({ responses: ["still working"], insertions: 40 }).ports,
+      (l) => lines.push(l),
+    );
+    expect(capped.ok && capped.value.status).toBe("budget_exhausted");
+    expect(capped.ok && capped.value.iterations).toBeLessThan(6);
+    expect(lines.join("\n")).toMatch(/Run budget spent \(\$0\.1\d \/ \$0\.12\)/);
+  });
+
   test("stops on max iterations, circuit breaker, budget exhaustion, and secret leak", async () => {
     const maxCap = await runLoop(
       mustParse(["Never finishes", "--max-iterations", "2"]),
