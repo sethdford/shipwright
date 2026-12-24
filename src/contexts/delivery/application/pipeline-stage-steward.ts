@@ -70,6 +70,87 @@ interface Loop {
   errors: number;
   /** When the steward last pushed or re-ran a check: CI starts again then, so its wait does too. */
   restartedAt?: number;
+  /** Polls in a row that waited for the log of a failed check. */
+  logWaits: number;
+  /** Checks that are run again because an agent found nothing to change. */
+  chance: readonly string[];
+}
+
+/** GitHub serves a job's log some time after the job ended (#357): polls to wait before going on without it. */
+const MAX_LOG_WAITS = 5;
+
+/** True while a fix would start without knowing what failed, and waiting can still help. */
+function waitForLogs(ctx: StageContext, report: StewardReport, loop: Loop): boolean {
+  const unread = report.decision.fixFailures.filter((f) => f.unread);
+  if (unread.length === 0) {
+    loop.logWaits = 0;
+    return false;
+  }
+  const what = unread.map((f) => `${f.name}: ${f.unread}`).join("; ");
+  ctx.emit(`  ⚠ Steward PR #${report.pr}: cannot read the log of a failed check (${what})`);
+  loop.logWaits += 1;
+  return loop.logWaits <= MAX_LOG_WAITS;
+}
+
+async function rerun(
+  ctx: StageContext,
+  ports: StewardPorts,
+  pr: number,
+  jobs: { readonly ids: readonly number[]; readonly names: readonly string[] },
+  loop: Loop,
+): Promise<Result<unknown, AdapterError>> {
+  const r = await rerunJobs(ports, pr, jobs.ids, ctx.fence);
+  if (r.ok) {
+    loop.history = { ...loop.history, rerunChecks: [...loop.history.rerunChecks, ...jobs.names] };
+    loop.restartedAt = ctx.ports.now();
+  }
+  return r;
+}
+
+/**
+ * The agent found nothing to change. A check can fail by chance, so each failed one runs once more on
+ * the same code (#357). Null when that is not possible: a review comment is open, or it had its turn.
+ */
+async function rerunUnchanged(
+  ctx: StageContext,
+  ports: StewardPorts,
+  report: StewardReport,
+  loop: Loop,
+): Promise<Result<unknown, AdapterError> | null> {
+  const { fixFailures, fixComments } = report.decision;
+  const ids = fixFailures.flatMap((f) => (f.jobId === null ? [] : [f.jobId]));
+  const names = fixFailures.map((f) => f.name);
+  const again = names.some((n) => loop.history.rerunChecks.includes(n));
+  if (ids.length === 0 || ids.length < names.length || fixComments.length > 0 || again) return null;
+  ctx.emit(`  Steward PR #${report.pr}: nothing to change, running again: ${names.join(", ")}`);
+  loop.chance = [...loop.chance, ...names];
+  return rerun(ctx, ports, report.pr, { ids, names }, loop);
+}
+
+/** One round that may change the PR; a finished Result ends the stage, null means poll again. */
+async function changeRound(
+  state: PipelineState,
+  ctx: StageContext,
+  ports: StewardPorts,
+  report: StewardReport,
+  loop: Loop,
+): Promise<Out | null> {
+  const runRound = report.decision.action === "fix" ? runFixRound : mergeBaseRound;
+  const fixed = await runRound(state, ctx, report, loop.history.rounds + 1);
+  if (!fixed.ok) {
+    const again = fixed.error.nothingToRepair
+      ? await rerunUnchanged(ctx, ports, report, loop)
+      : null;
+    if (!again) return fixed;
+    loop.spent = addUsage(loop.spent, fixed.error.usage ?? {});
+    if (!again.ok) return again;
+  } else {
+    loop.spent = addUsage(loop.spent, fixed.value);
+    loop.chance = [];
+  }
+  loop.history = afterFix(loop.history, report);
+  loop.restartedAt = ctx.ports.now();
+  return null;
 }
 
 /** Acts on one inspect report: a finished Result ends the stage, null means poll again. */
@@ -82,26 +163,22 @@ async function act(
 ): Promise<Out | null> {
   const d = report.decision;
   ctx.emit(`  Steward PR #${report.pr}: ${d.action} (${d.reason})`);
-  if (d.action === "done") return ok({ updates: { stewardDone: true } });
+  if (d.action === "done") return ok({ updates: doneUpdates(loop) });
   if (d.action === "stop") return fail(`steward stopped: ${d.reason}; PR left open`);
   if (d.action === "rerun") {
-    const r = await rerunJobs(ports, report.pr, d.rerunJobs, ctx.fence);
-    if (!r.ok) return r;
-    loop.history = {
-      ...loop.history,
-      rerunChecks: [...loop.history.rerunChecks, ...d.rerunChecks],
-    };
-    loop.restartedAt = ctx.ports.now();
-  } else if (d.action === "fix" || d.action === "merge-base") {
-    const runRound = d.action === "fix" ? runFixRound : mergeBaseRound;
-    const fixed = await runRound(state, ctx, report, loop.history.rounds + 1);
-    if (!fixed.ok) return fixed;
-    loop.spent = addUsage(loop.spent, fixed.value);
-    loop.history = afterFix(loop.history, report);
-    loop.restartedAt = ctx.ports.now();
+    const jobs = { ids: d.rerunJobs, names: d.rerunChecks };
+    const r = await rerun(ctx, ports, report.pr, jobs, loop);
+    return r.ok ? null : r;
   }
-  return null;
+  if (d.action === "wait" || waitForLogs(ctx, report, loop)) return null;
+  return changeRound(state, ctx, ports, report, loop);
 }
+
+/** A green check that was red on the same code is no full proof, so the merge stage asks a person. */
+const doneUpdates = (loop: Loop): Partial<PipelineState> => ({
+  stewardDone: true,
+  ...(loop.chance.length > 0 ? { passedOnRerun: loop.chance.join(", ") } : {}),
+});
 
 /** Rounds of inspect -> act until the PR is green (done), stopped, or out of time. */
 async function watchPr(
@@ -142,6 +219,6 @@ export async function runStewardStage(state: PipelineState, ctx: StageContext): 
   if (!ports) return fail("steward: GitHub steward ports unavailable; not merging unchecked");
   const pr = prNumberFromUrl(state.prUrl);
   if (pr === null) return fail(`steward: no PR number in "${state.prUrl}"`);
-  const loop: Loop = { history: EMPTY_HISTORY, spent: {}, errors: 0 };
+  const loop: Loop = { history: EMPTY_HISTORY, spent: {}, errors: 0, logWaits: 0, chance: [] };
   return alsoSpent(await watchPr(state, ctx, ports, pr, loop), loop.spent);
 }

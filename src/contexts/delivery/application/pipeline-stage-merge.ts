@@ -85,8 +85,10 @@ function askRule(input: TrustEvaluationInput): MergeVerdict {
   return { allowed, reasons, facts: mergeFacts(input) };
 }
 
-/** Why the locked acceptance tests are not proof enough to merge without a person, or "". */
-function doubtsAboutLockedTests(state: PipelineState): string {
+/** Why green checks and locked acceptance tests are not proof enough to merge without a person, or "". */
+function doubtsAboutTests(state: PipelineState): string {
+  if (state.passedOnRerun)
+    return `these checks failed and then passed on the same code: ${state.passedOnRerun}`;
   if (state.lockedTestConcern)
     return `the review questions a locked acceptance test: ${state.lockedTestConcern}`;
   return state.lockedTestsReplaced
@@ -103,7 +105,7 @@ export async function judgeMerge(
   if (stageOff(state, "merge", "auto_merge")) {
     return refuse("the template sets merge.auto_merge to false, so a person merges");
   }
-  const doubt = doubtsAboutLockedTests(state);
+  const doubt = doubtsAboutTests(state);
   if (doubt) return refuse(doubt);
   const scope = await loadScope(state, headSha, ctx);
   if (!scope) return refuse("the size of the change at the PR's current commit is unknown");
