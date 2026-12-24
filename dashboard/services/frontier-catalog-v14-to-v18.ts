@@ -1,5 +1,5 @@
 /** What versions v14 to v18 ship: one card on the dashboard for each. Data only. */
-import type { FrontierVersion } from "./frontier-versions.js";
+import type { FrontierVersion } from "./frontier-catalog.js";
 
 export const LATE_VERSIONS: readonly FrontierVersion[] = [
 {

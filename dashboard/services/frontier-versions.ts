@@ -4,32 +4,10 @@
  */
 import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
+import type { FrontierEngine, FrontierVersion } from "./frontier-catalog.js";
 import { EARLY_VERSIONS } from "./frontier-catalog-v8-to-v13.js";
 import { LATE_VERSIONS } from "./frontier-catalog-v14-to-v18.js";
 import { packageVersion, readJsonObject } from "./shipwright-files.js";
-
-export interface FrontierEngine {
-  readonly id: string;
-  readonly name: string;
-  readonly command: string;
-  readonly detail: string;
-  /** Where it comes from or belongs; which of these a version uses is up to its catalog entry. */
-  readonly paperRef?: string;
-  readonly sourceTrack?: string;
-  readonly domain?: string;
-  readonly layer?: string;
-  readonly pillar?: string;
-}
-
-export interface FrontierVersion {
-  /** As in the address, for example "v13". */
-  readonly version: string;
-  /** Fixed facts that the answer repeats, such as the ADR. */
-  readonly facts: Readonly<Record<string, string | number>>;
-  /** Counters in the version's telemetry file. A version without them keeps no telemetry. */
-  readonly counters?: readonly string[];
-  readonly engines: readonly FrontierEngine[];
-}
 
 type Telemetry = Readonly<Record<string, unknown>>;
 
