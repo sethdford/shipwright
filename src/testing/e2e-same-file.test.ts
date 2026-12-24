@@ -163,7 +163,15 @@ function world(agent: (clone: string) => void, over: Record<string, unknown> = {
 
 const state = (over: Partial<PipelineState> = {}) =>
   ({
-    ...{ runId: "run-1", stages: [], goal: "Rename it", baseBranch: "main", branch: BRANCH },
+    ...{
+      runId: "run-1",
+      stages: [],
+      goal: "Rename it",
+      baseBranch: "main",
+      branch: BRANCH,
+      issueLabels: [],
+      costUsd: 0,
+    },
     prUrl: "https://github.com/o/r/pull/42",
     ...over,
   }) as unknown as PipelineState;

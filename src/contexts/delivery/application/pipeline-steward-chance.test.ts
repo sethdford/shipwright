@@ -67,7 +67,14 @@ async function play({ checks, logLate = 0, changes = [] }: Story) {
   const emit = (l: string) => out.push(l);
   const ctx = { repoRoot: "/repo", opts, fence, ports, emit } as unknown as StageContext;
   const prUrl = "https://github.com/o/r/pull/42";
-  const state = { runId: "r", stages: [], prUrl, branch: "x" } as unknown as PipelineState;
+  const state = {
+    runId: "r",
+    stages: [],
+    prUrl,
+    branch: "x",
+    issueLabels: [],
+    costUsd: 0,
+  } as unknown as PipelineState;
   return { result: await runStewardStage(state, ctx), ...seen, out: out.join("\n"), state, ctx };
 }
 

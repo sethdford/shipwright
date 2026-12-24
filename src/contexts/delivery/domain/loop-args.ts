@@ -14,6 +14,7 @@ const buildStageOpts = (env: Readonly<Record<string, string | undefined>>) => ({
   lockedTests: (env.SW_TG_LOCKED_TESTS ?? "").split("\n").filter(Boolean),
   lockFile: env.SW_LOOP_LOCK_FILE?.trim() ?? "",
   costIssue: env.SW_COST_ISSUE?.trim() ?? "",
+  maxCostUsd: 0,
 });
 
 function defaultOpts(env: Readonly<Record<string, string | undefined>>): MutableLoopOpts {
@@ -205,6 +206,7 @@ const STRING_FLAGS = new Set([
   "--fallback-model",
   "--roles",
   "--definition-of-done",
+  "--max-cost",
 ]);
 
 const NUMERIC_FLAGS = new Set([
@@ -229,9 +231,21 @@ function applyFlag(
   if (!numeric && !STRING_FLAGS.has(flag)) return err(`Unknown option: ${flag}`);
   const taken = takeValue(args, i, flag, inline);
   if (!taken.ok) return taken;
-  const apply = numeric ? applyNumericFlag : applyStringFlag;
+  const apply = numeric ? applyNumericFlag : textFlagHandler(flag);
   const applied = apply(flag, taken.value.value, opts);
   return applied.ok ? ok(taken.value.next + 1) : applied;
+}
+
+const textFlagHandler = (flag: string) => (flag === "--max-cost" ? applyMaxCost : applyStringFlag);
+
+/** `--max-cost USD`: what this loop may spend in all, such as the rest of a pipeline run's budget. */
+function applyMaxCost(flag: string, value: string, opts: MutableLoopOpts): Result<void, string> {
+  const usd = Number(value);
+  if (value.trim() === "" || !Number.isFinite(usd) || usd <= 0) {
+    return err(`${flag} must be an amount in dollars above 0 (got: ${value})`);
+  }
+  opts.maxCostUsd = usd;
+  return ok(undefined);
 }
 
 function applyWord(args: readonly string[], i: number, opts: MutableLoopOpts) {

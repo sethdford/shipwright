@@ -12,6 +12,7 @@ import {
 } from "./dag-executor";
 import type { BuildContext } from "./pipeline-build-request";
 import { finishBuild } from "./pipeline-empty-build";
+import { loopCostCap } from "./pipeline-run-budget";
 import { resolveTeamPlan, type StageContext, type StageResult } from "./pipeline-stage-intake";
 
 function toDagNodes(tasks: readonly DecomposedTaskSpec[], model: string): readonly DagTaskNode[] {
@@ -65,6 +66,7 @@ function buildWorkerLoopRequest(
     model: stageModel(state, "build", ctx.opts.model, role?.model),
     ...(effort ? { effort } : {}),
     local: ctx.opts.noGithub,
+    ...loopCostCap(state, ctx, rt.taskCount),
     issueNumber: rt.state.issueNumber,
     ...(build.lockedTests.length > 0 ? { lockedTests: build.lockedTests } : {}),
     lessonRun: { repoRoot: ctx.repoRoot, runId: state.runId },
@@ -78,6 +80,8 @@ interface DagBuildRuntime {
   readonly clones: Map<string, string>;
   /** Tasks whose patch changed something. */
   readonly applied: Set<string>;
+  /** The run's remaining budget is split evenly between this many worker loops. */
+  readonly taskCount: number;
 }
 
 function workerFailure(
@@ -204,7 +208,7 @@ export async function tryRunFrontierDagBuild(
   );
   const clones = new Map<string, string>();
   const applied = new Set<string>();
-  const rt: DagBuildRuntime = { state, ctx, build, clones, applied };
+  const rt: DagBuildRuntime = { state, ctx, build, clones, applied, taskCount: tasks.length };
   try {
     const report = await executeTaskDag(scheduled.value, makeDagExecutionPorts(rt), {
       maxConcurrency: Math.max(1, Math.min(4, resolveTeamPlan(state, ctx).attempts + 1)),

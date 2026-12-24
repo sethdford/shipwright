@@ -79,6 +79,17 @@ describe("parseLoopArgs", () => {
     if (res.ok && res.value.kind === "run") expect(res.value.options.autoExtend).toBe(true);
   });
 
+  test("--max-cost takes dollars above 0; without it only the daily cap applies (#9277)", () => {
+    const cap = (args: string[]) => {
+      const r = parseLoopArgs(["Goal", ...args]);
+      return r.ok && r.value.kind === "run" ? r.value.options.maxCostUsd : "refused";
+    };
+    expect(cap([])).toBe(0);
+    expect(cap(["--max-cost", "9.75"])).toBe(9.75);
+    expect(cap(["--max-cost=4"])).toBe(4);
+    for (const bad of ["0", "-1", "ten", ""]) expect(cap(["--max-cost", bad])).toBe("refused");
+  });
+
   test("rejects missing goal without --resume, invalid effort, and goal-file conflict", () => {
     expect(parseLoopArgs([]).ok).toBe(false);
     expect(parseLoopArgs(["--resume"]).ok).toBe(true);
