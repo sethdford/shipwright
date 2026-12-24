@@ -340,7 +340,8 @@ describe("pipeline merge stage follows the proved merge rule", () => {
   });
 
   test("waits when the request asks for a guard that the change does not show", async () => {
-    const { ctx, seen } = world();
+    const charges = DIFF.replace("return a > b && b === 1;", "return charge(a) > b;");
+    const { ctx, seen } = world({ diff: charges });
     const asked = state({ goal: "Charge the card", issueBody: "In a batch." });
     const r = await runMergeStage(asked, ctx);
     expect(r.ok && r.value.needsApproval).toBe(true);
@@ -348,6 +349,20 @@ describe("pipeline merge stage follows the proved merge rule", () => {
     expect(seen.comments[0]).toContain("Replay the exact same request twice");
     expect(seen.comments[0]).toContain("Inject a failure after step 1");
     expect(seen.runs).toBe(0);
+  });
+
+  test("does not ask about a repeated request when the change writes nothing (#9205)", async () => {
+    const issueBody = "The log comes from `post-tool-use.sh`; count each error once.";
+    const { ctx, seen } = world();
+    const r = await runMergeStage(state({ goal: "Fix the unique error count", issueBody }), ctx);
+    expect(r.ok && !r.value.needsApproval).toBe(true);
+    expect(seen.merged).toEqual([[42, SHA]]);
+    // The question about a step that fails halfway stays, whatever the change does.
+    const batch = world();
+    const asked = await runMergeStage(state({ goal: "Charge the card in a batch" }), batch.ctx);
+    expect(asked.ok && asked.value.needsApproval).toBe(true);
+    expect(batch.seen.comments[0]).not.toContain("exact same request twice");
+    expect(batch.seen.comments[0]).toContain("Inject a failure after step 1");
   });
 
   test("a person's approval merges a green PR the rule refuses, never a red one", async () => {
