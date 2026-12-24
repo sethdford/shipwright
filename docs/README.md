@@ -49,7 +49,7 @@ Navigation hub for all Shipwright docs. Start here or jump to a section.
 | Merge verifier | `verify` | [ADR-0012](adr/0012-learned-merge-verifier.md) | [Verification](https://sethdford.github.io/shipwright/guides/verification/#3-merge-verifier) |
 | Tournament mode | `tournament` | (PR #8744) | [Verification](https://sethdford.github.io/shipwright/guides/verification/#2-tournament-builds) |
 | Spec-first acceptance tests | `acceptance` | [ADR-0015](adr/0015-spec-first-acceptance-tests.md) | [Verification](https://sethdford.github.io/shipwright/guides/verification/#1-spec-first-acceptance-tests) |
-| Compute router & decorrelation | `route`, `model-route` | [ADR-0014](adr/0014-adaptive-compute-router.md), [ADR-0026](adr/0026-multi-model-mcp-sigstore-microvm.md) | [Intelligence](https://sethdford.github.io/shipwright/guides/intelligence/#adaptive-compute-router) |
+| Compute router & second reviewer | `route`, `model-route` | [ADR-0014](adr/0014-adaptive-compute-router.md), [ADR-0026](adr/0026-multi-model-mcp-sigstore-microvm.md) | [Intelligence](https://sethdford.github.io/shipwright/guides/intelligence/#adaptive-compute-router) |
 | Repository world model | `repomodel` | [ADR-0016](adr/0016-repository-world-model.md) | [Intelligence](https://sethdford.github.io/shipwright/guides/intelligence/#repository-world-model) |
 | Lessons and governance | `governance` | [ADR-0010](adr/0010-repository-lessons-and-governance-pack.md) | [Governance](https://sethdford.github.io/shipwright/guides/governance/) |
 | Patch handoff, untrusted input, dashboard roles | (pipeline, dashboard) | [ADR-0011](adr/0011-patch-handoff-trust-boundary.md) | [Trust Boundary](https://sethdford.github.io/shipwright/guides/trust-boundary/) |

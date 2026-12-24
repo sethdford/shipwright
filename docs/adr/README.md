@@ -79,6 +79,7 @@ what agents are told, so do it in its own reviewed PR.
 | [0063](0063-pr-merge-follows-the-pipeline.md) | `pr merge` and `pr patrol` merge only the commit that the pipeline's merge stage allowed; without such a decision a person merges | accepted | Delivery |
 | [0064](0064-a-big-issue-becomes-small-ones.md) | An issue that a person allows it for is split into small issues that go through the pipeline one after the other, under the usual merge rule and one shared budget | accepted | Delivery |
 | [0065](0065-the-dashboard-asks-shipwright.md) | The dashboard gets the runs from `shipwright dashboard feed`, not from files; its stop buttons ask for a fresh answer first | accepted | Observability |
+| [0066](0066-a-model-of-another-company-reviews-last.md) | When another company's model is set up, it reviews each change after Claude; without its verdict there is no approval | accepted | Delivery |
 
 ## How the records fit together
 

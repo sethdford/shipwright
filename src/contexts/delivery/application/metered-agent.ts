@@ -1,6 +1,7 @@
 import type { AgentRunner } from "../../../shared/kernel/ports";
 import type { StageUsage } from "../domain/stage-usage";
 import type { AgentCostRecorder } from "../loop-ports";
+import type { SecondReviewer } from "../review-ports";
 
 /** Writes what one agent call cost to the ledger; a call that never reached the model cost nothing. */
 export async function recordUsage(
@@ -49,3 +50,13 @@ export const withMeteredAgent = <
   ports: P,
   issueNumber: string,
 ): P => ({ ...ports, agent: meteredAgent(ports.agent, ports.costs, issueNumber) });
+
+/** The same for the reviewer of another company, which has an agent of its own. */
+export function withMeteredReviewer<
+  P extends { readonly secondReviewer?: SecondReviewer; readonly costs: AgentCostRecorder },
+>(ports: P, { issueNumber }: { readonly issueNumber: string }): P {
+  const reviewer = ports.secondReviewer;
+  if (!reviewer) return ports;
+  const agent = meteredAgent(reviewer.agent, ports.costs, issueNumber);
+  return { ...ports, secondReviewer: { ...reviewer, agent } };
+}

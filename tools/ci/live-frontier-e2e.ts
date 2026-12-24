@@ -435,7 +435,7 @@ async function proveLiveMultiModelHttpFailover() {
       instructions: "Return JSON verdict",
       data: "diff --git a/x.ts b/x.ts",
       schema: verdictSchema,
-      model: "gpt-5.3-codex",
+      model: "gpt-6.3-astra",
       effort: "low",
       maxBudgetUsd: 0.5,
       timeoutMs: 10_000,

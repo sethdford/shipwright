@@ -1,3 +1,4 @@
+import type { AgentRunner } from "../../../shared/kernel/ports";
 import { err, ok } from "../../../shared/kernel/result";
 import { mayAskAgain } from "../domain/ask-again";
 import { parseReviewVerdict } from "../domain/proof-receipt";
@@ -7,6 +8,8 @@ import type { StageContext, StageResult } from "./pipeline-stage-intake";
 const REVIEW_TIMEOUT_MS = 600_000;
 
 export interface ReviewerPassSpec {
+  /** The pipeline's own agent when left out. */
+  readonly agent?: AgentRunner;
   readonly prompt: string;
   readonly data: string;
   readonly artifactName: string;
@@ -21,7 +24,7 @@ export interface ReviewerPassSpec {
 type Asked = { readonly verdict: StageResult } | { readonly missing: StageFailure };
 
 async function askReviewer(ctx: StageContext, spec: ReviewerPassSpec): Promise<Asked> {
-  const task = await ctx.ports.agent.runTask({
+  const task = await (spec.agent ?? ctx.ports.agent).runTask({
     prompt: spec.prompt,
     data: spec.data,
     cwd: ctx.repoRoot,

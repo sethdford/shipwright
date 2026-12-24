@@ -54,6 +54,16 @@ function failure(
   return err({ kind, message, usage });
 }
 
+async function refusedRequest(name: string, res: Response): Promise<Result<never, AgentFailure>> {
+  if (res.status === 401 || res.status === 403) {
+    return failure("auth", `${name} auth error (HTTP ${res.status})`);
+  }
+  const message = `${name} HTTP ${res.status}: ${(await res.text()).slice(0, 300)}`;
+  // A request that the server calls wrong stays wrong: an unknown model, or text that is too long.
+  const passing = res.status === 408 || res.status === 429 || res.status >= 500;
+  return failure(passing ? "transient" : "execution", message);
+}
+
 function buildChatBody(model: string, system: string, user: string, jsonMode: boolean): string {
   const body: Record<string, unknown> = {
     model,
@@ -61,7 +71,6 @@ function buildChatBody(model: string, system: string, user: string, jsonMode: bo
       { role: "system", content: system },
       { role: "user", content: user },
     ],
-    temperature: 0,
   };
   if (jsonMode) body.response_format = { type: "json_object" };
   return JSON.stringify(body);
@@ -107,11 +116,7 @@ export class OpenAiCompatibleAgentRunner implements AgentRunner {
         `${this.cfg.name} request failed: ${msg}`,
       );
     }
-    if (res.status === 429) return failure("transient", `${this.cfg.name} rate limited (HTTP 429)`);
-    if (res.status === 401 || res.status === 403) {
-      return failure("auth", `${this.cfg.name} auth error (HTTP ${res.status})`);
-    }
-    if (!res.ok) return failure("transient", `${this.cfg.name} HTTP ${res.status}`);
+    if (!res.ok) return refusedRequest(this.cfg.name, res);
     const parsed = (await res.json()) as ChatCompletionResponse;
     const content = parsed.choices?.[0]?.message?.content ?? "";
     const usage = estimateUsage(parsed.usage, this.cfg, Date.now() - started);
@@ -144,7 +149,11 @@ export class OpenAiCompatibleAgentRunner implements AgentRunner {
     }
   }
 
+  /** One answer to one text. This runner has no tools, so it refuses work that must change files. */
   async runTask(spec: TaskSpec): Promise<Result<TaskOutcome, AgentFailure>> {
+    if (spec.allowedTools.some((tool) => /^(?:Edit|Write|Bash)/.test(tool))) {
+      return failure("execution", `${this.cfg.name} cannot change files; use a Claude model`);
+    }
     const userContent = spec.data ? wrapUntrusted(spec.data) : "Execute task instructions.";
     const raw = await this.postChat(spec.model, spec.prompt, userContent, spec.timeoutMs, false);
     if (!raw.ok) return raw;

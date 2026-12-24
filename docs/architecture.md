@@ -26,7 +26,7 @@ Eleven bounded contexts. The authoritative command → context mapping is
 | quality       | `<250`-LOC PCC merge kernel (`pcc`, ADR-0031), SatisFix 100% traceability (`satisfix`), Z3 `6/6` (incl. `PCC-001`) & Rattle formal prover (`prove`), SpecGuard anti-vacuity & Spec-Lock, PatchGuard 10-CVE, scorecard, eval, benchmark, mutation & redteam |
 | learning      | Memory, discovery, retros, MGM cross-lineage scaffold evolution, BH-FDR calibration, automatic spec-gaming genome slashing, and grounded 4-agent SAGE self-play                                                      |
 | governance    | Spec-first Review-by-Exception policy (`exception`, ADR-0031), ADRs, approved lessons & promotion loop (ADR-0010), RefineAct action guard, BFT-SpecGuard arbiter, and Architectural Immune System                   |
-| intelligence  | Cost, adaptive compute router (default: `apply`, ADR-0014), multi-model ROI router with hard reviewer decorrelation, structural `<UNTRUSTED_DATA>` turn isolation, Dim-Factory escalation, and repository world model |
+| intelligence  | Cost, adaptive compute router (default: `apply`, ADR-0014), multi-model ROI router, a second reviewer from another company when one is set up (ADR-0066), structural `<UNTRUSTED_DATA>` turn isolation, Dim-Factory escalation, and repository world model |
 | integrations  | GitHub (fenced `GhGithubWriter`, F10), tracker intake, CI, webhooks, deploy, PR lifecycle, native MCP JSON-RPC 2.0 server, and bidirectional A2A v1.0 SSE                                                           |
 | observability | Status, DORA, vitals, logs, traces, OTLP holdout compiler, per-model ROI attribution, and Control Plane Studio dashboard (`/api/frontier/v6` to `/v9` and `/v12` to `/v15`)                                                                       |
 | teams         | tmux sessions (a viewer only), team templates, agent recruiting, reaper                                                                                                                                             |
@@ -44,7 +44,7 @@ the replacement. All 127 TypeScript CLI commands, by context:
 | quality       | `pcc` (`<250`-LOC 8-gate merge kernel, ADR-0031), `satisfix` (100% `REQ-NNN` traceability, ADR-0031), `scorecard`, `eval`, `bench`, `verify`, `proof`, `prove` (Z3 `6/6` + Rattle/AnTT + SpecGuard + PatchGuard 10-CVE, ADR-0027..0031), `evidence`, `mutate`, `diff-verify`, `regression`, `architecture`, `review-rerun`, `redteam` (ADR-0023), `hygiene`, `testgen` |
 | learning      | `failure`, `memory`, `discovery`, `retro`, `optimize`, `feedback`, `evolve-harness` (MGM + BH-FDR + slashing, ADR-0025, ADR-0029, ADR-0030), `self-play` (SAGE, ADR-0029), `immune` (ADR-0027) |
 | governance    | `exception` (Review-by-Exception policy, ADR-0031), `governance` (`brief`, `check`, `list`, `propose`, `mine`, `reflect`, `promote`; ADR-0010), `guard` (RefineAct + BFT-SpecGuard, ADR-0029, ADR-0030), `oversight` |
-| intelligence  | `cost`, `route` (ADR-0014), `model-route` (multi-provider ROI & hard cross-family decorrelation, ADR-0026), `escalate` (Dim-Factory, ADR-0029), `repomodel` (ADR-0016), `decide`, `predict`, `intelligence` |
+| intelligence  | `cost`, `route` (ADR-0014), `model-route` (multi-provider ROI and the second reviewer, ADR-0026, ADR-0066), `escalate` (Dim-Factory, ADR-0029), `repomodel` (ADR-0016), `decide`, `predict`, `intelligence` |
 | integrations  | `ci`, `checks`, `pr`, `connect`, `github-app`, `github`, `deploy`, `tracker`, `webhook`, `a2a`, `mcp-server` (native MCP JSON-RPC 2.0, ADR-0026), fenced `GhGithubWriter` (F10) |
 | observability | `status`, `vitals`, `dora`, `activity`, `ps`, `logs`, `trace`, `otel`, `stream`, `replay`, `instrument`, `dashboard`, `mission-control`, `public-dashboard`, `roi` (ADR-0024), `otel-compile` (ADR-0025) |
 | teams         | `session`, `recruit`, `reaper`                                                                                                       |
@@ -144,8 +144,8 @@ with [`arch-baseline.json`](../tools/arch/arch-baseline.json),
 
 All model calls go through the `AgentRunner` port in [`src/adapters/agent/`](../src/adapters/agent):
 `AgentSdkRunner` (`@anthropic-ai/claude-agent-sdk`, pinned), `MultiModelRouterRunner` (Anthropic,
-OpenAI, Google Gemini, local vLLM/Ollama with automatic 429/transient failover and hard reviewer
-model-family decorrelation), and `SandboxAgentRunner` (`docker`, `podman`, `bwrap`, plus Firecracker,
+OpenAI, Google Gemini, local vLLM/Ollama with automatic 429/transient failover for calls without
+tools), and `SandboxAgentRunner` (`docker`, `podman`, `bwrap`, plus Firecracker,
 gVisor, and Kata MicroVM profiles, ADR-0006 & ADR-0026). `decide<T>` is one-shot, tool-less and
 schema-validated; `runTask` is agentic with an explicit tool allowlist. Untrusted issue, PR, and
 comment text is isolated inside nonce-delimited `<UNTRUSTED_DATA>` user-turn envelopes
@@ -337,6 +337,7 @@ sealed sandbox. Tooling: [`tools/port/`](../tools/port).
 - [0063 `pr merge` follows the pipeline's own merge rule](adr/0063-pr-merge-follows-the-pipeline.md)
 - [0064 A big issue becomes small ones](adr/0064-a-big-issue-becomes-small-ones.md)
 - [0065 The dashboard asks shipwright for the runs](adr/0065-the-dashboard-asks-shipwright.md)
+- [0066 A model of another company reviews last](adr/0066-a-model-of-another-company-reviews-last.md)
 
 Generated reference: [`docs/reference/cli.md`](reference/cli.md) and
 [`docs/reference/dependency-graph.md`](reference/dependency-graph.md) (`bun run docs:gen`).

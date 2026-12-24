@@ -3409,16 +3409,6 @@
         "files_changed",
         "changed_lines"
       ]
-    },
-    "model_decorrelation.decided": {
-      "required": [
-        "builder_family",
-        "decorrelated"
-      ],
-      "optional": [
-        "reviewer_families",
-        "overridden"
-      ]
     }
   }
 }
