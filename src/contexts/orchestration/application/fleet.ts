@@ -13,15 +13,13 @@ import {
   serializeFleetState,
   sessionNameForRepo,
 } from "../domain/fleet";
-import { computeFleetMetrics } from "../domain/fleet-metrics";
 import {
   type FleetStatusRow,
   renderFleetHelp,
-  renderFleetMetricsJson,
-  renderFleetMetricsTable,
   renderFleetStatusTable,
 } from "../domain/fleet-render";
 import type { FleetIO, FleetPort } from "../fleet-ports";
+import { showFleetMetrics } from "./fleet-metrics-report";
 
 const emit = (port: FleetPort, type: string, fields: Readonly<Record<string, string | number>>) =>
   port.emitEventLine(type, fields, formatFleetEventJsonl(port.nowIso(), type, fields));
@@ -226,28 +224,12 @@ async function cmdFleetStatus(
     return 0;
   }
   printFleetStatusMeta(port, io, configPath, state?.rebalancer_pid);
-  const snap = port.readDaemonSnapshot();
+  const snap = await port.readDaemonSnapshot();
   const rows: FleetStatusRow[] = [];
   for (const [repo, info] of entries) {
     rows.push({ repo, running: await port.tmuxHasSession(info.session), ...snap });
   }
   io.out(renderFleetStatusTable(rows));
-  return 0;
-}
-
-function cmdFleetMetrics(port: FleetPort, io: FleetIO, periodDays: number, json: boolean): number {
-  const events = port.runEvents();
-  if (events.length === 0) {
-    io.err("✗ No runs are recorded on this machine yet");
-    io.out("▸ Events are generated when running shipwright daemon or shipwright pipeline");
-    return 1;
-  }
-  const report = computeFleetMetrics(events, periodDays, port.nowEpoch());
-  if (!report) {
-    io.out(`⚠ No events in the last ${periodDays} day(s)`);
-    return 0;
-  }
-  io.out(json ? renderFleetMetricsJson(report) : renderFleetMetricsTable(report, port.nowIso()));
   return 0;
 }
 
@@ -295,6 +277,6 @@ export async function runFleet(
   if (parsed.kind === "start") return cmdFleetStart(port, io, parsed.configPath, version);
   if (parsed.kind === "stop") return cmdFleetStop(port, io, version);
   if (parsed.kind === "status") return cmdFleetStatus(port, io, parsed.configPath, version);
-  if (parsed.kind === "metrics") return cmdFleetMetrics(port, io, parsed.periodDays, parsed.json);
+  if (parsed.kind === "metrics") return showFleetMetrics(port, io, parsed.periodDays, parsed.json);
   return cmdFleetInit(port, io);
 }

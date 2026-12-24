@@ -46,7 +46,7 @@ export async function finishIssue(
     duration: formatDuration(durSec),
   };
   await ports.durability.journal.append(dispatch.fence, { type: "daemon.reap", at, data });
-  await appendDaemonEvent(ports.durability, "daemon.reap", at, data);
+  await appendDaemonEvent(ports, "daemon.reap", at, data);
   await ports.durability.queue.complete(dispatch.fence, "succeeded");
 }
 
@@ -87,7 +87,7 @@ export async function leaveWaiting(
     duration: formatDuration(durSec),
   };
   await ports.durability.journal.append(dispatch.fence, { type: "daemon.reap", at, data });
-  await appendDaemonEvent(ports.durability, "daemon.reap", at, data);
+  await appendDaemonEvent(ports, "daemon.reap", at, data);
   await ports.durability.queue.complete(dispatch.fence, "succeeded");
 }
 
@@ -113,17 +113,22 @@ function waitingComment(issue: number, waiting: WaitingAt, watchLabel: string): 
 /**
  * What became of the pipeline that an earlier daemon started for this issue. A daemon that died
  * leaves its lease to expire, and a second pipeline would work in the same worktree. A process id
- * is only trusted up to `health.hardLimitS`, because the system reuses them.
+ * is only trusted up to `health.hardLimitS`, because the system reuses them. A process of another
+ * machine can't be asked, so it counts as alive until then, and so does one when the journal can't
+ * be read: waiting costs time, a second pipeline costs the work.
  */
 async function orphanOf(ports: DaemonPorts, config: DaemonConfig, issue: number) {
   const journal = await ports.durability.journal.read(`issue-${issue}`);
-  const last = journal.ok
-    ? journal.value.filter((e) => e.type === "daemon.spawn" || e.type === "daemon.reap").at(-1)
-    : undefined;
+  if (!journal.ok) return { alive: true, ageMs: 0 };
+  const last = journal.value
+    .filter((e) => e.type === "daemon.spawn" || e.type === "daemon.reap")
+    .at(-1);
   if (last?.type !== "daemon.spawn" || typeof last.data.pid !== "number") return null;
   const ageMs = ports.now() - Date.parse(last.at);
+  const elsewhere = (last.data.machine ?? "") !== ports.machine;
   const alive =
-    ageMs < config.health.hardLimitS * 1000 && (await ports.runtime.isPidAlive(last.data.pid));
+    ageMs < config.health.hardLimitS * 1000 &&
+    (elsewhere || (await ports.runtime.isPidAlive(last.data.pid)));
   return { alive, ageMs };
 }
 

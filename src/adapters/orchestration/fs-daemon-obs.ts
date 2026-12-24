@@ -66,7 +66,7 @@ export class FsDaemonObservabilityReader implements DaemonObservabilityReader {
     private readonly history: RunHistoryReader,
   ) {}
 
-  queuedIssues(): readonly number[] {
+  queuedIssues(): Promise<readonly number[]> {
     return this.history.queuedIssues();
   }
 

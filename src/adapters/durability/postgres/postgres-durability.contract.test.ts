@@ -1,6 +1,7 @@
 import { Database } from "bun:sqlite";
 import { describe, expect, test } from "bun:test";
 import { durabilityContract } from "../../../testing/contracts/durability-contract";
+import { emptyLivePostgres, LIVE_POSTGRES_URL } from "../../../testing/live-postgres";
 import { PostgresDurability } from "./index";
 import { poolLockKey } from "./queue";
 import {
@@ -42,7 +43,7 @@ class SqlDialectPgClient implements PgClient {
     if (/^\s*SELECT\s+pg_advisory_xact_lock\(/i.test(sql)) return [];
     const translated = translatePgSql(sql).trim();
     const bindParams = params as (string | number | boolean | null | Uint8Array)[];
-    if (/^\s*SELECT\b/i.test(translated)) {
+    if (/^\s*SELECT\b|\bRETURNING\b/i.test(translated)) {
       return this.db.query<Row, typeof bindParams>(translated).all(...bindParams);
     }
     this.db.run(translated, bindParams);
@@ -114,6 +115,39 @@ describe("durability contract: PostgresDurability (M3)", () => {
     });
   }
 });
+
+/** The same contract on a real server: the translation above can't show how Postgres itself behaves. */
+describe.skipIf(!LIVE_POSTGRES_URL)(
+  "durability contract: PostgresDurability on a live server",
+  () => {
+    for (const c of durabilityContract) {
+      test(c.name, async () => {
+        const stores: PostgresDurability[] = [];
+        try {
+          await c.run(async (now) => {
+            await emptyLivePostgres();
+            const store = await PostgresDurability.connect(LIVE_POSTGRES_URL, { now });
+            stores.push(store);
+            return store;
+          });
+        } finally {
+          for (const store of stores) await store.close();
+        }
+      });
+    }
+  },
+);
+
+test.skipIf(!LIVE_POSTGRES_URL)(
+  "eight machines may start on an empty database at once",
+  async () => {
+    await emptyLivePostgres();
+    const starts = Array.from({ length: 8 }, () => PostgresDurability.connect(LIVE_POSTGRES_URL));
+    const outcomes = await Promise.allSettled(starts);
+    for (const o of outcomes) if (o.status === "fulfilled") await o.value.close();
+    expect(outcomes.filter((o) => o.status === "rejected")).toEqual([]);
+  },
+);
 
 describe("PostgresDurability migrations and error classification", () => {
   test("refuses a database from a newer schema version and rolls back failed migrations", async () => {

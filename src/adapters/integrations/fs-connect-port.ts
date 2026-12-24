@@ -134,15 +134,15 @@ export class FsConnectPort implements ConnectPort {
     renameSync(tmp, this.paths().teamConfigFile);
   }
 
-  readWork(): ConnectWork {
-    const events = this.history.events();
+  async readWork(): Promise<ConnectWork> {
+    const events = await this.history.events();
     const stages = new Map(summarizeRuns(events).map((run) => [run.issue, run.lastStage]));
     const activeJobs = daemonHistory(events).active.map(({ issue, title }) => ({
       issue,
       title,
       stage: stages.get(String(issue)) ?? "",
     }));
-    return { activeJobs, queued: this.history.queuedIssues(), events };
+    return { activeJobs, queued: await this.history.queuedIssues(), events };
   }
 
   readDefaultDashboardPort(): number {

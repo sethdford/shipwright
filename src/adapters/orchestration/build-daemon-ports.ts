@@ -1,6 +1,8 @@
+import { hostname } from "node:os";
 import { join } from "node:path";
 import type { DaemonPorts, SafetyPorts } from "../../contexts/orchestration";
 import type { Durability } from "../../shared/kernel/durability";
+import { sharesDurability } from "../durability/open-durability";
 import { GhGithubWriter } from "../github/gh-github-writer";
 import { resolvePaths } from "../paths";
 import { BunProcessRunner } from "../process/bun-process-runner";
@@ -12,7 +14,7 @@ import { GhDaemonIssueSource } from "./gh-daemon-issues";
 import { NodeDaemonRuntime } from "./node-daemon-runtime";
 import { ProcessDaemonWorker } from "./process-daemon-worker";
 
-/** Wires SQLite durability, fenced GitHub writer, and local adapters into `DaemonPorts`. */
+/** Wires durability, fenced GitHub writer, and local adapters into `DaemonPorts`. */
 export function buildDaemonPorts(
   env: Readonly<Record<string, string | undefined>>,
   cwd: string,
@@ -47,5 +49,6 @@ export function buildDaemonPorts(
     notifier: new FetchDaemonNotifier(),
     now: () => Date.now(),
     testMode: env.SHIPWRIGHT_TEST_MODE === "1",
+    machine: sharesDurability(env) ? hostname() : "",
   };
 }

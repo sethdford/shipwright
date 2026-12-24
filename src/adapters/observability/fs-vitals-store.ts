@@ -100,7 +100,7 @@ export class FsVitalsStore implements VitalsStore {
   }
 
   async readBudgetConfig(): Promise<BudgetConfigRecord | null> {
-    const set = this.history.events().findLast((event) => event.type === "cost.budget_set");
+    const set = (await this.history.events()).findLast((event) => event.type === "cost.budget_set");
     if (set) {
       const daily = typeof set.daily_budget_usd === "number" ? set.daily_budget_usd : 0;
       return { enabled: set.enabled === true, dailyBudgetUsd: daily };
@@ -114,7 +114,7 @@ export class FsVitalsStore implements VitalsStore {
   }
 
   async readTodaySpendUsd(todayEpochSec: number): Promise<number> {
-    const today = this.history.events().filter((event) => event.ts_epoch >= todayEpochSec);
+    const today = (await this.history.events()).filter((event) => event.ts_epoch >= todayEpochSec);
     return totalSpend(today) + this.legacySpendUsd(todayEpochSec);
   }
 
@@ -132,8 +132,7 @@ export class FsVitalsStore implements VitalsStore {
   }
 
   async readAverageStageCostUsd(): Promise<number> {
-    const costs = this.history
-      .events()
+    const costs = (await this.history.events())
       .filter((event) => event.type === "cost.record")
       .map((event) => event.cost_usd ?? 0);
     const sum = costs.reduce((total, cost) => total + cost, 0);

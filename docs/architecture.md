@@ -178,7 +178,7 @@ Every adapter passes
 [`src/testing/contracts/durability-contract.ts`](../src/testing/contracts/durability-contract.ts):
 the in-memory fake, M1 `SqliteDurability` (`src/adapters/durability/sqlite`, backing
 `$SHIPWRIGHT_STATE_DIR/durability.db`), and M3 `PostgresDurability` (`src/adapters/durability/postgres`,
-tested live against `postgres:16-alpine` on every push to `main` via `.github/workflows/m3-postgres-e2e.yml`).
+tested on a live `postgres:16-alpine` by `.github/workflows/m3-postgres-e2e.yml`).
 
 ### Delivery loop
 
@@ -335,6 +335,7 @@ sealed sandbox. Tooling: [`tools/port/`](../tools/port).
 - [0061 Only a change that writes is asked what a repeated request does](adr/0061-only-a-change-that-writes-is-asked-about-repeats.md)
 - [0062 A run that the queue started asks for its own retry](adr/0062-a-queued-run-asks-for-its-retry.md)
 - [0063 `pr merge` follows the pipeline's own merge rule](adr/0063-pr-merge-follows-the-pipeline.md)
+- [0064 A shared Postgres really shares the state](adr/0064-shared-postgres-really-shares-the-state.md)
 
 Generated reference: [`docs/reference/cli.md`](reference/cli.md) and
 [`docs/reference/dependency-graph.md`](reference/dependency-graph.md) (`bun run docs:gen`).

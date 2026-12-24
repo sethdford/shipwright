@@ -140,7 +140,7 @@ test("the queued issues are those that no worker holds", async () => {
     const item = { runId: `issue-${issue}`, dedupeKey: `issue-${issue}`, payload: { issue } };
     await db.queue.enqueue({ pool: "daemon:issues", ...item });
   }
-  expect(reader().queuedIssues()).toEqual([4, 7]);
+  expect(await reader().queuedIssues()).toEqual([4, 7]);
   await db.queue.claim("daemon:issues", "worker", 60_000);
-  expect(reader().queuedIssues()).toEqual([7]);
+  expect(await reader().queuedIssues()).toEqual([7]);
 });

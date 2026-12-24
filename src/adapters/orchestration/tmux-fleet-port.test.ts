@@ -66,9 +66,9 @@ test("the repositories next to this one are found, hidden ones are not", () => {
   expect(port().listSiblingGitRepos(world.path("none/a"))).toEqual([]);
 });
 
-test("the daemon is counted from the run history", () => {
+test("the daemon is counted from the run history", async () => {
   const none = { active: "-", queued: "-", done: "-", lastPoll: "-" };
-  expect(port().readDaemonSnapshot()).toEqual(none);
+  expect(await port().readDaemonSnapshot()).toEqual(none);
   const event = (type: string, more: object = {}) =>
     JSON.stringify({ type, ts: "2026-01-01T10:20:30Z", ...more });
   world.file(
@@ -81,7 +81,7 @@ test("the daemon is counted from the run history", () => {
       event("daemon.reap", { issue: 1, result: "success" }),
     ].join("\n"),
   );
-  expect(port().readDaemonSnapshot()).toEqual({
+  expect(await port().readDaemonSnapshot()).toEqual({
     active: "1",
     queued: "0",
     done: "1",

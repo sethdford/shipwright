@@ -4,7 +4,8 @@ import type { AdapterError } from "../../shared/kernel/ports";
 import { err, ok, type Result } from "../../shared/kernel/result";
 
 const DEFAULT_LEASE_MS = 10_000;
-const DEFAULT_MAX_ATTEMPTS = 25;
+/** Every writer of a stream takes its turn, also those on other machines when they share the store. */
+const DEFAULT_MAX_ATTEMPTS = 200;
 const DEFAULT_RETRY_DELAY_MS = 15;
 
 export interface StateLeaseOptions {

@@ -1,4 +1,5 @@
 /** What a finished run reports to the stores that learn from runs: DORA events and the router log. */
+import { claimStream } from "../../../shared/kernel/stream-lease";
 import type { PipelineState } from "../domain/pipeline-types";
 import { classifyRunOutcome } from "../domain/run-outcome";
 import type { PipelinePorts } from "../pipeline-ports";
@@ -57,14 +58,13 @@ export async function emitDoraCompletionEvent(
     });
     await ports.artifacts.write(`${repoRoot}/${RUN_OUTCOME_ARTIFACT}`, `${line}\n`);
   }
-  const enq = await ports.durability.queue.enqueue({
-    pool: DORA_EVENTS_STREAM,
-    runId: DORA_EVENTS_STREAM,
+  const claimed = await claimStream(ports.durability, {
+    stream: DORA_EVENTS_STREAM,
+    workerId: final.runId,
+    leaseMs: 10_000,
     dedupeKey: `pipeline.completed:${final.runId}:${nowMs}`,
-    payload: {},
+    ...(ports.sleep ? { sleep: ports.sleep } : {}),
   });
-  if (!enq.ok && enq.error.kind !== "duplicate") return;
-  const claimed = await ports.durability.queue.claim(DORA_EVENTS_STREAM, final.runId, 10_000);
   if (!claimed.ok || !claimed.value) return;
   const { fence } = claimed.value;
   try {

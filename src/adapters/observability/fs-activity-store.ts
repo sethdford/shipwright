@@ -1,6 +1,6 @@
 import type { ActivityEvent, ActivityStore } from "../../contexts/observability";
 import type { RunEvent } from "../../shared/kernel/run-history";
-import { RunHistoryReader } from "../state/run-history-reader";
+import type { RunHistoryReader } from "../state/run-history-reader";
 
 const WATCH_INTERVAL_MS = 2000;
 
@@ -31,42 +31,33 @@ function toActivityEvent(event: RunEvent): ActivityEvent {
 
 /** Read-only activity store over the run history. */
 export class FsActivityStore implements ActivityStore {
-  private readonly history: RunHistoryReader;
-
   constructor(
-    homeDir: string,
-    stateDir?: string,
+    private readonly history: RunHistoryReader,
     private readonly clock: () => Date = () => new Date(),
     private readonly watchIntervalMs = WATCH_INTERVAL_MS,
-  ) {
-    this.history = new RunHistoryReader(homeDir, stateDir);
-  }
+  ) {}
 
   async hasEventsSource(): Promise<boolean> {
     return this.history.exists();
   }
 
   async readEvents(): Promise<readonly ActivityEvent[]> {
-    return this.history.events().map(toActivityEvent);
+    return (await this.history.events()).map(toActivityEvent);
   }
 
-  watchEvents(onEvent: (event: ActivityEvent) => void): Promise<void> {
-    let shown = this.history.events().length;
-    return new Promise((resolve) => {
-      const timer = setInterval(() => {
-        const events = this.history.events();
-        for (const event of events.slice(shown)) onEvent(toActivityEvent(event));
-        shown = events.length;
-      }, this.watchIntervalMs);
-      const stop = () => {
-        clearInterval(timer);
-        process.off("SIGINT", stop);
-        process.off("SIGTERM", stop);
-        resolve();
-      };
-      process.on("SIGINT", stop);
-      process.on("SIGTERM", stop);
-    });
+  async watchEvents(onEvent: (event: ActivityEvent) => void): Promise<void> {
+    let shown = (await this.history.events()).length;
+    const { promise: stopped, resolve } = Promise.withResolvers<"stopped">();
+    const stop = () => resolve("stopped");
+    process.once("SIGINT", stop);
+    process.once("SIGTERM", stop);
+    while ((await Promise.race([stopped, Bun.sleep(this.watchIntervalMs)])) !== "stopped") {
+      const events = await this.history.events();
+      for (const event of events.slice(shown)) onEvent(toActivityEvent(event));
+      shown = events.length;
+    }
+    process.off("SIGINT", stop);
+    process.off("SIGTERM", stop);
   }
 
   now(): Date {

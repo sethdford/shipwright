@@ -67,7 +67,7 @@ export async function retriageReadyIssues(
   }
   const order = ordered.map(issueOf);
   const at = new Date(ports.now()).toISOString();
-  await appendDaemonEvent(ports.durability, "daemon.usage_limit_retriaged", at, { order });
+  await appendDaemonEvent(ports, "daemon.usage_limit_retriaged", at, { order });
   return order;
 }
 

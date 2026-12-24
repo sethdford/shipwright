@@ -1,6 +1,6 @@
 import type { DoraEvent, DoraStore } from "../../contexts/observability";
 import type { RunEvent } from "../../shared/kernel/run-history";
-import { RunHistoryReader } from "../state/run-history-reader";
+import type { RunHistoryReader } from "../state/run-history-reader";
 
 function asNumber(v: unknown): number | undefined {
   return typeof v === "number" && Number.isFinite(v) ? v : undefined;
@@ -26,22 +26,17 @@ function toDoraEvent(event: RunEvent): DoraEvent {
 
 /** Read-only DORA event store over the run history. */
 export class FsDoraStore implements DoraStore {
-  private readonly history: RunHistoryReader;
-
   constructor(
-    homeDir: string,
-    stateDir?: string,
+    private readonly history: RunHistoryReader,
     private readonly clock: () => Date = () => new Date(),
-  ) {
-    this.history = new RunHistoryReader(homeDir, stateDir);
-  }
+  ) {}
 
   async hasEventsSource(): Promise<boolean> {
     return this.history.exists();
   }
 
   async readEvents(): Promise<readonly DoraEvent[]> {
-    return this.history.events().map(toDoraEvent);
+    return (await this.history.events()).map(toDoraEvent);
   }
 
   now(): Date {

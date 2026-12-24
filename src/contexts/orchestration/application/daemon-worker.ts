@@ -22,7 +22,12 @@ import type { UsageLimitView } from "../domain/usage-limit-pause";
 import { dispatchKey, escalateFailure } from "./daemon-escalate";
 import { settleOrphan } from "./daemon-finish";
 import { type DispatchHold, noteHold } from "./daemon-hold";
-import { appendDaemonEvent, DAEMON_APPROVED_POOL, DAEMON_ISSUE_POOL } from "./daemon-journal";
+import {
+  appendDaemonEvent,
+  DAEMON_APPROVED_POOL,
+  DAEMON_ISSUE_POOL,
+  onMachine,
+} from "./daemon-journal";
 import { retriageAfterResume } from "./daemon-retriage";
 import { usageLimitAllowsDispatch } from "./daemon-usage-limit";
 import { goesOnElsewhere } from "./daemon-waiting";
@@ -207,9 +212,10 @@ async function spawnAndTrack(
     title: item.title,
     template: item.template,
     pid: spawned.value.pid,
+    ...(ports.machine ? { machine: ports.machine } : {}),
   };
   await ports.durability.journal.append(fence, { type: "daemon.spawn", at: nowIso, data });
-  await appendDaemonEvent(ports.durability, "daemon.spawn", nowIso, data);
+  await appendDaemonEvent(ports, "daemon.spawn", nowIso, data);
   state.active.set(item.issue, { fence, job: spawned.value, ...item });
   return true;
 }
@@ -224,22 +230,25 @@ export interface DispatchOptions {
  * What the gates let start, first choice first. The review limit is about new pull requests, so a
  * run that a person approved goes on although it is reached; every other closed gate stops both.
  */
-function openPools({ allowed, results }: GatesReport): readonly string[] {
-  if (allowed) return [DAEMON_APPROVED_POOL, DAEMON_ISSUE_POOL];
+function openPools({ allowed, results }: GatesReport, machine: string): readonly string[] {
+  const approved = onMachine(DAEMON_APPROVED_POOL, machine);
+  if (allowed) return [approved, DAEMON_ISSUE_POOL];
   const last = results.at(-1);
   const full = last?.gate === "review_wip" && last.verdict === "blocked";
-  return full ? [DAEMON_APPROVED_POOL] : [];
+  return full ? [approved] : [];
 }
 
 async function claimNext(
-  { durability }: DaemonPorts,
+  { durability, machine }: DaemonPorts,
   pools: readonly string[],
   config: DaemonConfig,
   { workerId, maxActive }: { readonly workerId: string; readonly maxActive: number },
 ): Promise<Lease | null> {
+  // `max_parallel` is per daemon. A shared pool also counts the work of the other machines, so there
+  // only the number of jobs this daemon runs keeps the limit (`runSingleCycle`).
+  const limits = machine === "" ? { maxActive } : undefined;
   for (const pool of pools) {
-    const leaseMs = workerLeaseMs(config);
-    const claimed = await durability.queue.claim(pool, workerId, leaseMs, { maxActive });
+    const claimed = await durability.queue.claim(pool, workerId, workerLeaseMs(config), limits);
     if (claimed.ok && claimed.value) return claimed.value;
   }
   return null;
@@ -260,7 +269,7 @@ export async function claimAndDispatchOne(
     retry: 0,
   });
   state.hold = await noteHold(ports, state.hold, preGates, opts.onLog);
-  const lease = await claimNext(ports, openPools(preGates), config, {
+  const lease = await claimNext(ports, openPools(preGates, ports.machine), config, {
     workerId: opts.workerId,
     maxActive: state.effectiveParallel,
   });

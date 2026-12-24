@@ -156,7 +156,7 @@ export class SshRemotePort implements RemotePort {
     return res.exitCode === 0;
   }
 
-  private probeLocalHealth(): string {
+  private async probeLocalHealth(): Promise<string> {
     let daemonPid = "none";
     const pidFile = join(this.shipwrightDir, "daemon.pid");
     if (existsSync(pidFile)) {
@@ -172,7 +172,7 @@ export class SshRemotePort implements RemotePort {
     }
     const hbDir = join(this.shipwrightDir, "heartbeats");
     const hbCount = existsSync(hbDir) ? readdirSync(hbDir).length : 0;
-    const active = this.history.daemon().active.length;
+    const active = (await this.history.daemon()).active.length;
     return `${daemonPid}|${hbCount}|${active}`;
   }
 

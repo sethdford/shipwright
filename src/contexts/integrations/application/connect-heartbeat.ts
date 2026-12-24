@@ -22,7 +22,7 @@ export async function runHeartbeatTick(
   const paths = port.paths();
   const dPid = port.readPidFile(paths.daemonPidFile);
   const daemonPid = dPid !== null && port.isProcessAlive(dPid) ? dPid : null;
-  const work = port.readWork();
+  const work = await port.readWork();
   const { events, latestTs } = selectNewEvents(work.events, params.lastEventTs);
   const payload = buildHeartbeatPayloadJson({
     developerId: params.developerId,

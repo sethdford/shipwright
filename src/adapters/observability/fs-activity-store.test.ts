@@ -3,6 +3,7 @@ import { afterEach, describe, expect, test } from "bun:test";
 import { mkdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { createTestEnv, type TestEnv } from "../../testing/test-env";
+import { RunHistoryReader } from "../state/run-history-reader";
 import { FsActivityStore } from "./fs-activity-store";
 
 let env: TestEnv | undefined;
@@ -41,7 +42,7 @@ describe("FsActivityStore", () => {
     );
     db.close();
 
-    const store = new FsActivityStore(env.home, env.stateDir);
+    const store = new FsActivityStore(new RunHistoryReader(env.home, env.stateDir));
     expect(await store.hasEventsSource()).toBe(true);
     const events = await store.readEvents();
     expect(events.map((e) => `${e.agent}:${e.type}`)).toEqual([

@@ -1,6 +1,7 @@
 import { afterEach, describe, expect, test } from "bun:test";
 import { mkdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
+import { err } from "../../shared/kernel/result";
 import { createTestEnv, type TestEnv } from "../../testing/test-env";
 import { SqliteDurability } from "../durability/sqlite";
 import { DurabilityCostStore } from "./durability-cost-store";
@@ -48,5 +49,19 @@ describe("DurabilityCostStore", () => {
     const ctxEvents = await store.readContextEfficiencyEvents();
     expect(ctxEvents.length).toBe(1);
     expect(ctxEvents[0]?.budgetUtilization).toBe(90);
+  });
+
+  test("a store that can't be read is an error, never 'nothing spent' or 'no budget'", async () => {
+    env = createTestEnv();
+    using db = SqliteDurability.open(join(env.stateDir, "durability.db"));
+    const read = async () => err({ kind: "failed" as const, message: "no route to host" });
+    const store = new DurabilityCostStore({ ...db, journal: { ...db.journal, read } }, env.home);
+    for (const ask of [
+      () => store.readBudget(),
+      () => store.readCostEntries(),
+      () => store.readPricing(),
+      () => store.readOutcomes(),
+    ])
+      await expect(ask()).rejects.toThrow("no route to host");
   });
 });

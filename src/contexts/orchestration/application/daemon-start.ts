@@ -5,7 +5,7 @@ import type { DaemonConfig } from "../domain/daemon-config";
 import { computeAutoScale } from "../domain/daemon-health";
 import { loadDaemonConfig } from "./daemon-control";
 import { releaseIssue } from "./daemon-escalate";
-import { appendDaemonEvent, DAEMON_CONTROL_STREAM } from "./daemon-journal";
+import { appendDaemonEvent, DAEMON_CONTROL_STREAM, onMachine } from "./daemon-journal";
 import { reapAndHeartbeatActive } from "./daemon-reaper";
 import { usageLimitAllowsDispatch } from "./daemon-usage-limit";
 import { queueApprovedRuns } from "./daemon-waiting";
@@ -46,8 +46,9 @@ function validatePreflight(
 
 async function shouldStop(ports: DaemonPorts): Promise<boolean> {
   if (await ports.runtime.hasShutdownFlag()) return true;
+  const control = onMachine(DAEMON_CONTROL_STREAM, ports.machine);
   for (;;) {
-    const sig = await ports.durability.signals.take(DAEMON_CONTROL_STREAM, "shutdown");
+    const sig = await ports.durability.signals.take(control, "shutdown");
     if (!sig.ok || sig.value === null) return false;
     // `daemon stop` names the process it means: one that an earlier daemon never read is dropped.
     const pid = (sig.value.payload as { readonly pid?: unknown } | null)?.pid;
@@ -102,7 +103,7 @@ async function runSingleCycle(
   // A pause that is over ends here, so the triage below picks what comes next, as at a start.
   await usageLimitAllowsDispatch(ports, config, state, opts);
   await pollAndEnqueueIssues(ports, config, state, opts);
-  await appendDaemonEvent(ports.durability, "daemon.poll", nowIso, {
+  await appendDaemonEvent(ports, "daemon.poll", nowIso, {
     active: state.active.size,
     effective_parallel: state.effectiveParallel,
   });
@@ -152,7 +153,7 @@ async function runLoop(
   opts: DaemonStartOptions,
 ): Promise<{ readonly cycles: number; readonly reaped: number }> {
   const state = createWorkerLoopState(config.maxParallel);
-  const workerId = `daemon-${ports.runtime.currentPid()}`;
+  const workerId = onMachine(`daemon-${ports.runtime.currentPid()}`, ports.machine);
   let cycles = 0;
   let totalReaped = 0;
   try {
@@ -189,16 +190,11 @@ async function startForeground(
     await ports.runtime.removeShutdownFlag();
     const pidWrote = await ports.runtime.writePid(ports.runtime.currentPid());
     if (!pidWrote.ok) return pidWrote;
-    await appendDaemonEvent(
-      ports.durability,
-      "daemon.started",
-      new Date(ports.now()).toISOString(),
-      {
-        pid: ports.runtime.currentPid(),
-        watch_label: config.watchLabel,
-        max_parallel: config.maxParallel,
-      },
-    );
+    await appendDaemonEvent(ports, "daemon.started", new Date(ports.now()).toISOString(), {
+      pid: ports.runtime.currentPid(),
+      watch_label: config.watchLabel,
+      max_parallel: config.maxParallel,
+    });
     const outcome = await runLoop(ports, config, opts);
     return ok({ mode: "stopped", ...outcome });
   } finally {

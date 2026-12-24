@@ -3,6 +3,7 @@ import pkg from "../package.json";
 import { buildAgentRunner } from "./adapters/agent/build-agent-runner";
 import { buildBenchFactory } from "./adapters/bench/bench-factory";
 import { buildEnvPorts, buildSharedPorts } from "./adapters/build-shared-ports";
+import { resolveDurabilityConfig } from "./adapters/durability/open-durability";
 import { GitWorkspaces } from "./adapters/git/git-workspaces";
 import { GhClosedPulls } from "./adapters/github/gh-closed-pulls";
 import { GhGithubWriter } from "./adapters/github/gh-github-writer";
@@ -160,6 +161,15 @@ function topLevel(
   return undefined;
 }
 
+/** Why the settings name no store that a command could use. Help needs none. */
+function unusableStore(
+  args: readonly string[],
+  env: Readonly<Record<string, string | undefined>>,
+): string | null {
+  const store = resolveDurabilityConfig(env);
+  return store.ok || args.includes("--help") || args.includes("-h") ? null : store.error;
+}
+
 /** Composition root. Adapters are constructed here as commands start needing them. */
 export async function main(
   argv: readonly string[],
@@ -176,15 +186,15 @@ export async function main(
   const early = topLevel(argv, io, registry);
   if (early !== undefined || name === undefined) return early ?? 0;
   const command = findCommand(name, registry);
-  if (!command) {
-    io.err(`✗ Unknown command: ${name}`);
+  const refusal = command ? unusableStore(args, env) : `Unknown command: ${name}`;
+  if (!command || refusal) {
+    io.err(`✗ ${refusal}`);
     return 2;
   }
   const session = durabilitySession(env);
   const safetyPorts = safety ?? once(() => buildSafetyPorts(env, session.get()));
   const qPorts = quality ?? once(() => buildQualityPorts(env, session.get()));
   const vPorts = verifier ?? once(() => buildVerifierPorts(env, process.cwd(), session.get()));
-  const dPorts = delivery ?? once(() => buildDeliveryPorts(env, process.cwd(), vPorts));
   try {
     return await runCommand(command, args, {
       io,
@@ -194,10 +204,10 @@ export async function main(
       quality: qPorts,
       bench,
       verifier: vPorts,
-      delivery: dPorts,
+      delivery: delivery ?? once(() => buildDeliveryPorts(env, process.cwd(), vPorts)),
       ...buildSharedPorts(env, session.get, safetyPorts),
     });
   } finally {
-    session.close();
+    await session.close();
   }
 }

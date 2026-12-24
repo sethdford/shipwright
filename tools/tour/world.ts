@@ -70,7 +70,7 @@ async function seedJournal(
 ): Promise<void> {
   const session = durabilitySession(env);
   await session.get().journal.read("daemon:events");
-  session.close();
+  await session.close();
   const { Database } = await import("bun:sqlite");
   const db = new Database(file);
   const seqs = new Map<string, number>();

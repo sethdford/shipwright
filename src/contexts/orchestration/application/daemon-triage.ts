@@ -46,7 +46,7 @@ async function scoreOneIssue(
     quality,
     weights: weights ?? undefined,
   });
-  await appendDaemonEvent(ports.durability, "daemon.triage", new Date(ports.now()).toISOString(), {
+  await appendDaemonEvent(ports, "daemon.triage", new Date(ports.now()).toISOString(), {
     issue: issue.number,
     score: breakdown.score,
     priority: breakdown.priority,
