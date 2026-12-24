@@ -16,6 +16,7 @@ import {
   summarizeCosts,
   summarizeOutcomes,
 } from "../domain/cost-render";
+import { summarizeLearning } from "../domain/learning-summary";
 import type { CostStore } from "../ports";
 
 export interface CostRunOutcome {
@@ -96,13 +97,15 @@ async function handleShow(
   req: Extract<CostCommandRequest, { kind: "show" }>,
   store: CostStore,
 ): Promise<CostRunOutcome> {
-  const [entries, ctxEvents] = await Promise.all([
+  const [entries, ctxEvents, runs] = await Promise.all([
     store.readCostEntries(),
     store.readContextEfficiencyEvents(),
+    store.readRunSummaries(),
   ]);
   const summary = summarizeCosts(entries, req.periodDays, Math.floor(store.now().getTime() / 1000));
   const eff = summarizeContextEfficiency(ctxEvents);
-  return { exitCode: 0, stdout: renderCostDashboard(summary, eff, req), stderr: "" };
+  const learning = summarizeLearning(runs);
+  return { exitCode: 0, stdout: renderCostDashboard(summary, eff, req, learning), stderr: "" };
 }
 
 async function handleRecordOutcome(

@@ -1,5 +1,6 @@
 import type { AdapterError } from "../../shared/kernel/ports";
 import type { Result } from "../../shared/kernel/result";
+import type { RunSummary } from "../../shared/kernel/run-summary";
 import type {
   ContextEfficiencyEvent,
   CostOutcomeRecord,
@@ -21,6 +22,8 @@ export interface CostStore {
   readOutcomes(): Promise<readonly CostOutcomeRecord[]>;
   appendOutcome(outcome: CostOutcomeRecord): Promise<void>;
   readContextEfficiencyEvents(): Promise<readonly ContextEfficiencyEvent[]>;
+  /** Past pipeline runs, oldest first; read-only from the existing run history. */
+  readRunSummaries(): Promise<readonly RunSummary[]>;
   now(): Date;
 }
 

@@ -209,6 +209,15 @@ function buildLedgerFactory(env: Readonly<Record<string, string | undefined>>) {
   };
 }
 
+/** Cost store that also reads run history (for the `cost show` learning section) from `env`. */
+function buildCostStore(
+  env: Readonly<Record<string, string | undefined>>,
+  durability: Durability,
+): DurabilityCostStore {
+  const home = resolvePaths(env).home;
+  return new DurabilityCostStore(durability, home, () => new Date(), RunHistoryReader.fromEnv(env));
+}
+
 export function buildSharedPorts(
   env: Readonly<Record<string, string | undefined>>,
   durability: () => Durability,
@@ -223,7 +232,7 @@ export function buildSharedPorts(
     stdio,
     acceptance,
     routing: once(() => buildRoutingPorts(env, durability())),
-    cost: once(() => new DurabilityCostStore(durability(), resolvePaths(env).home)),
+    cost: once(() => buildCostStore(env, durability())),
     steward: once(() => buildStewardPorts(process.cwd(), env, durability())),
     repoModel: once(() => buildRepoModelPorts(env)),
     environments: once(() => buildEnvPorts(env)),
