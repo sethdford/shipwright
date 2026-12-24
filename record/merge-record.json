@@ -2,60 +2,63 @@
   "schema": 1,
   "repo": "sethdford/shipwright",
   "since": "2026-11-26",
-  "generatedAt": "2026-12-23T22:52:59.941Z",
-  "running": 1,
+  "generatedAt": "2026-12-24T06:46:37.521Z",
+  "running": 0,
   "all": {
-    "tried": 20,
-    "mergedAlone": 2,
+    "tried": 21,
+    "mergedAlone": 3,
     "mergedAfterRestart": 0,
     "mergedByPerson": 7,
     "prOpen": 0,
     "declined": 0,
     "stopped": 11,
-    "ratePercent": 10,
+    "ratePercent": 14,
     "intervalPercent": [
-      3,
-      30
+      5,
+      35
     ]
   },
   "last30Days": {
-    "tried": 20,
-    "mergedAlone": 2,
+    "tried": 21,
+    "mergedAlone": 3,
     "mergedAfterRestart": 0,
     "mergedByPerson": 7,
     "prOpen": 0,
     "declined": 0,
     "stopped": 11,
-    "ratePercent": 10,
+    "ratePercent": 14,
     "intervalPercent": [
-      3,
-      30
+      5,
+      35
     ]
   },
   "last7Days": {
-    "tried": 12,
-    "mergedAlone": 1,
+    "tried": 13,
+    "mergedAlone": 2,
     "mergedAfterRestart": 0,
     "mergedByPerson": 6,
     "prOpen": 0,
     "declined": 0,
     "stopped": 5,
-    "ratePercent": 8,
+    "ratePercent": 15,
     "intervalPercent": [
-      1,
-      35
+      4,
+      42
     ]
   },
   "harder": {
-    "tried": 0,
+    "tried": 1,
     "mergedAlone": 0,
     "mergedAfterRestart": 0,
     "mergedByPerson": 0,
-    "prOpen": 0,
+    "prOpen": 1,
     "declined": 0,
     "stopped": 0,
-    "ratePercent": null,
-    "intervalPercent": null
+    "ratePercent": 0,
+    "intervalPercent": [
+      0,
+      79
+    ]
   },
   "reasons": [
     {
@@ -119,6 +122,21 @@
   ],
   "issues": [
     {
+      "issue": 9246,
+      "title": "cost show: a bad --period is silently replaced with another period",
+      "group": "main",
+      "outcome": "merged_alone",
+      "why": "",
+      "pr": 9272,
+      "firstRunAt": "2026-12-24T05:23:33Z",
+      "runIds": [
+        51517257896
+      ],
+      "handRestarts": 0,
+      "runMinutes": 40,
+      "costUsd": 1.72
+    },
+    {
       "issue": 357,
       "title": "Add version display to sw-hello command",
       "group": "main",
@@ -137,9 +155,9 @@
       "issue": 119,
       "title": "Daemon: Pause queue on Claude session/usage limit + auto-resume with fresh priority triage (configurable max resumes)",
       "group": "harder",
-      "outcome": "running",
-      "why": "",
-      "pr": null,
+      "outcome": "pr_open",
+      "why": "The run stopped at the pr stage (opening the pull request)",
+      "pr": 9263,
       "firstRunAt": "2026-12-23T16:03:02Z",
       "runIds": [
         51376423408,
@@ -148,7 +166,7 @@
         51456820861
       ],
       "handRestarts": 2,
-      "runMinutes": 158,
+      "runMinutes": 195,
       "costUsd": null
     },
     {
