@@ -403,6 +403,7 @@ const SUBPROCESS_GUARDS_EXPORTS = [
   "pauseTrees",
   "processTree",
   "protectedPids",
+  "readFactoryFeed",
   "readProcessTable",
   "readProcessTableAsync",
   "readWorktreeChangedFiles",

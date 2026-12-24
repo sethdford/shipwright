@@ -83,14 +83,20 @@ export function processTree(root: number, table: ProcInfo[]): number[] {
 /**
  * The daemon starts each run as `<scripts>/sw-pipeline.sh start --issue N …` (daemon-dispatch.sh,
  * tmux or background); ps shows it as that, or as `[/bin/]bash <scripts>/sw-pipeline.sh start
- * --issue N …`. Only that shape matches; a script path containing a space fails closed.
+ * --issue N …`. The TypeScript daemon starts `<scripts>/sw pipeline start|resume --issue N …`, which
+ * becomes `bun <root>/src/cli.ts pipeline …`. Only these shapes match; a script path containing a
+ * space fails closed.
  */
 const PIPELINE_ARGV =
   /^(?:\S*\/)?(?:(?:ba|z)?sh\s+)?(?:\S*\/)?sw-pipeline(?:\.sh)?\s+start\s+--issue\s+(\d+)(?:\s|$)/;
+const TS_PIPELINE_ARGV =
+  /^(?:(?:\S*\/)?(?:(?:ba|z)?sh\s+)?\S*\/sw|(?:\S*\/)?bun\s+\S*\/(?:src\/cli\.ts|dist\/cli\.js))\s+pipeline\s+(?:start|resume)\s+--issue\s+(\d+)(?:\s|$)/;
 
 /** Whether a ps command line is the daemon's pipeline for this issue. */
 export function isPipelineFor(command: string, issue: number): boolean {
-  return PIPELINE_ARGV.exec(command.trim())?.[1] === String(issue);
+  const line = command.trim();
+  const found = PIPELINE_ARGV.exec(line) ?? TS_PIPELINE_ARGV.exec(line);
+  return found?.[1] === String(issue);
 }
 
 /** Same tolerance the daemon uses for PID reuse (daemon-dispatch.sh). */

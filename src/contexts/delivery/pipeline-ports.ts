@@ -11,9 +11,11 @@ import type { WorkTier } from "./domain/team-planner";
 import type { LessonRunRef, RunLessonsPort } from "./lesson-ports";
 import type { AgentCostRecorder, BudgetChecker, TextArtifactStore } from "./loop-ports";
 import type { CommandRunner, StewardPorts, WriteOutcome } from "./ports";
+import type { PipelineProofPort } from "./proof-ports";
 import type { SecondReviewer } from "./review-ports";
 
 export type * from "./deploy-ports";
+export type * from "./proof-ports";
 export type * from "./review-ports";
 
 export interface PipelineIssue {
@@ -240,21 +242,6 @@ export interface PipelineIntelligencePort {
     readonly ownTestsPass: boolean;
   }): Promise<PipelineMergeRiskSummary | null>;
   sha256?(text: string): string;
-}
-
-export interface PipelineProofSummary {
-  readonly status: "pass" | "fail" | "skipped";
-  readonly blocked: boolean;
-  readonly section: string;
-  readonly failures: readonly string[];
-}
-
-export interface PipelineProofPort {
-  runAppProof(
-    repoRoot: string,
-    baseRef: string,
-    label: string,
-  ): Promise<Result<PipelineProofSummary, AdapterError>>;
 }
 
 export interface PipelinePreflightPort {

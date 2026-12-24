@@ -1,5 +1,5 @@
 import { existsSync, mkdirSync, readFileSync, renameSync, unlinkSync, writeFileSync } from "node:fs";
-import { join } from "node:path";
+import { isAbsolute, join } from "node:path";
 import { CORS_HEADERS } from "../middleware/constants.js";
 import type { RunAction, runActions } from "../services/run-interventions.js";
 
@@ -47,7 +47,8 @@ function findJobInfo(state: Record<string, unknown> | null, issueNum: number) {
       pid = (job.pid as number) || null;
       const wt = (job.worktree as string) || "";
       const repo = (job.repo as string) || "";
-      if (wt && repo) worktreeBase = join(repo, wt);
+      if (isAbsolute(wt)) worktreeBase = wt;
+      else if (wt && repo) worktreeBase = join(repo, wt);
       break;
     }
   }

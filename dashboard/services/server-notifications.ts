@@ -61,27 +61,44 @@ function notifyFreshEvents(
   }
 }
 
+const isOn = (config: NotificationConfig) => config.enabled && config.webhooks.length > 0;
+const keyOf = (e: DaemonEvent): string => `${e.ts}:${e.type}:${e.issue ?? ""}:${e.stage ?? ""}`;
+
 export interface NotificationService {
+  /** Looks for new events when anyone asked to be told, also while nobody has the page open. */
+  lookForNews(): Promise<void>;
   loadNotificationConfig(): NotificationConfig;
   saveNotificationConfig(config: NotificationConfig): void;
   sendNotifications(eventType: string, payload: Record<string, unknown>): Promise<void>;
   checkAndNotifyNewEvents(): void;
 }
 
+/** Each call answers with what is new since the call before it. */
+function newsReader(readEvents: () => DaemonEvent[]): () => DaemonEvent[] {
+  let known: Set<string> | null = null;
+  return () => {
+    const events = readEvents();
+    const before = known;
+    known = new Set(events.map(keyOf));
+    // The first look only learns what already happened: nobody wants last week's news again.
+    return before ? events.filter((e) => !before.has(keyOf(e))) : [];
+  };
+}
+
 export function createNotificationService(opts: {
   home: string;
   readEvents: () => DaemonEvent[];
+  refresh: () => Promise<void>;
   readFileOr: (p: string, fb: string) => string;
 }): NotificationService {
   const dir = join(opts.home, ".shipwright");
   const filePath = join(dir, "notifications.json");
   let notified = new Set<string>();
-  let lastEventCount = 0;
   const loadNotificationConfig = () => readNotifFile(filePath, opts.readFileOr);
 
   const sendNotifications = async (eventType: string, payload: Record<string, unknown>) => {
     const config = loadNotificationConfig();
-    if (!config.enabled || config.webhooks.length === 0) return;
+    if (!isOn(config)) return;
     const key = `${eventType}:${payload.issue || ""}:${payload.ts || ""}`;
     if (notified.has(key)) return;
     notified.add(key);
@@ -89,19 +106,18 @@ export function createNotificationService(opts: {
     await dispatchWebhooks(config, eventType, payload);
   };
 
+  const newEvents = newsReader(opts.readEvents);
+  const checkAndNotifyNewEvents = () => notifyFreshEvents(newEvents(), sendNotifications);
+
   return {
     loadNotificationConfig,
     saveNotificationConfig: (cfg) => writeNotifFile(filePath, dir, cfg),
     sendNotifications,
-    checkAndNotifyNewEvents: () => {
-      const events = opts.readEvents();
-      if (events.length <= lastEventCount) {
-        lastEventCount = events.length;
-        return;
-      }
-      const fresh = events.slice(lastEventCount);
-      lastEventCount = events.length;
-      notifyFreshEvents(fresh, sendNotifications);
+    checkAndNotifyNewEvents,
+    lookForNews: async () => {
+      if (!isOn(loadNotificationConfig())) return;
+      await opts.refresh();
+      checkAndNotifyNewEvents();
     },
   };
 }
