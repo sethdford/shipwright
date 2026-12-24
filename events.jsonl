@@ -7334,3 +7334,5 @@
 {"ts":"2026-12-24T15:12:21Z","type":"pipeline.completed","ts_epoch":1798125141,"run_id":"pipeline-1798124794323","result":"failure","outcome":"failed","failed_stage":"build","reason":"no acceptance test could be proven red for the right reason","duration_s":347,"issue":9280,"topology":"planner-builder-evaluator","self_heal_cycles":0,"cost_usd":1.9244572,"gh_run_id":"51610815426","main_sha":"0611d95f92f91d518ae54a7fd1313bbafd56fc2b"}
 {"ts":"2026-12-24T16:52:24Z","ts_epoch":1798131144,"type":"acceptance.locked","issue":9280,"attempt":1}
 {"ts":"2026-12-24T17:23:17Z","ts_epoch":1798132997,"type":"acceptance.passed","issue":9280}
+{"ts":"2026-12-24T17:54:01Z","type":"regression.check","status":"pass","regressions":0,"improvements":2}
+{"ts":"2026-12-24T17:54:02Z","type":"regression.baseline","timestamp":"2026-12-24T17:54:02Z","test_count":0,"pass_rate":0,"script_count":1576,"total_lines":226165}
