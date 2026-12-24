@@ -30,6 +30,9 @@ const pr = (over: Partial<RawPr> = {}): RawPr => ({
 const issue = (over: Partial<RawIssue> = {}): RawIssue => ({
   number: 9,
   title: "Fix it",
+  open: false,
+  labels: [],
+  piece: null,
   labelled: [],
   botComments: [started(1, 2)],
   runs: [run(1, 0, 51)],
@@ -202,7 +205,15 @@ describe("reading GitHub", () => {
           { id: 2, display_title: "Shipwright Pipeline #?", status: "completed" },
         ],
       },
-      "issues/9": { title: "T" },
+      "issues/9": {
+        title: "T",
+        state: "closed",
+        labels: [{ name: "split:piece" }],
+        body: "Do it\n<!-- shipwright-piece: parent=8 index=2 of=3 -->",
+      },
+      "issues/8": { title: "Big", state: "open", labels: [{ name: "split:parent" }], body: null },
+      "issues/8/comments": [],
+      "issues/8/timeline": [],
       "issues/9/comments": [
         comment(bot, "real"),
         comment({ login: "github-actions[bot]", type: "User" }, "fake"),
@@ -228,7 +239,10 @@ describe("reading GitHub", () => {
       return answers[key];
     };
     const issues = await collectIssues(get, "o/r", "2026-11-26");
-    expect(issues).toHaveLength(1);
+    // #8 has no run of its own: it is read because #9 is a piece of it.
+    expect(issues.map((i) => i.number)).toEqual([9, 8]);
+    expect(issues[0]?.piece).toEqual({ parent: 8, index: 2, of: 3 });
+    expect(issues[1]).toMatchObject({ open: true, piece: null, runs: [] });
     expect(issues[0]?.botComments.map((c) => c.body)).toEqual(["real"]);
     expect(issues[0]?.prs.map((p) => p.number)).toEqual([20]);
   });
@@ -237,6 +251,16 @@ describe("reading GitHub", () => {
     const good = JSON.stringify({ type: "pipeline.completed", gh_run_id: "7", outcome: "merged" });
     const parsed = parseRunEvents(`{"gh_run_id"\n${good}\n{"type":"other"}\n`);
     expect([...parsed.keys()]).toEqual(["7"]);
+  });
+
+  test("a run that waits still says what it cost, until it ends", () => {
+    const line = (type: string, cost_usd: number) =>
+      JSON.stringify({ type, gh_run_id: "7", cost_usd });
+    const waits = line("pipeline.waiting", 1);
+    const ends = line("pipeline.completed", 2);
+    expect(parseRunEvents(waits).get("7")?.cost_usd).toBe(1);
+    expect(parseRunEvents(`${waits}\n${ends}`).get("7")?.cost_usd).toBe(2);
+    expect(parseRunEvents(`${ends}\n${waits}`).get("7")?.cost_usd).toBe(2);
   });
 });
 

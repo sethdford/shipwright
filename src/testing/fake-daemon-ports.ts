@@ -75,6 +75,7 @@ export interface FakeDaemonControls {
   readonly githubWriter: RecordingDaemonGithubWriter;
   readonly spawned: SpawnPipelineSpec[];
   readonly cleanedWorktrees: string[];
+  readonly lifeMarks: Map<number, string>;
   readonly killedTmux: string[];
   readonly detachedArgs: (readonly string[])[];
   pid: number | null;
@@ -177,6 +178,7 @@ function makeFakeWorkers(c: FakeDaemonControls): DaemonWorkerPort {
       });
     },
     pollJob: async (job) => c.pollResults.get(job.issue) ?? { state: "running" },
+    lifeMark: async (job) => c.lifeMarks.get(job.issue) ?? null,
     killJob: async () => {},
     waitingRun: async (issue) => c.waitingRuns.get(issue) ?? null,
     waitingRuns: async () => [...c.waitingRuns.values()],
@@ -212,6 +214,7 @@ function makeInitialControls(
     githubWriter,
     spawned: [],
     cleanedWorktrees: [],
+    lifeMarks: new Map(),
     killedTmux: [],
     detachedArgs: [],
     pid: null,

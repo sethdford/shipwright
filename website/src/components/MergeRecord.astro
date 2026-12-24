@@ -100,6 +100,14 @@ const periods = record
                 <td class="issue">
                   <a href={`${repo}/issues/${r.issue}`}>#{r.issue}</a> {r.title}
                   {r.group === "harder" && " (harder)"}
+                  {r.pieces && (
+                    <span class="why">
+                      Split into small issues:
+                      {r.pieces.map((n) => (
+                        <a href={`${repo}/issues/${n}`}> #{n}</a>
+                      ))}
+                    </span>
+                  )}
                 </td>
                 <td class="day">{day(r.firstRunAt)}</td>
                 <td class="result">

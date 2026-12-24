@@ -87,14 +87,7 @@ export interface SpawnedJob {
 }
 
 export type JobPollResult =
-  | {
-      readonly state: "running";
-      readonly stage?: string;
-      readonly iteration?: number;
-      readonly diffLines?: number;
-      readonly filesChanged?: number;
-      readonly lastError?: string;
-    }
+  | { readonly state: "running" }
   | {
       readonly state: "exited";
       readonly exitCode: number;
@@ -114,6 +107,11 @@ export interface WaitingRun {
 export interface DaemonWorkerPort {
   spawnPipeline(spec: SpawnPipelineSpec): Promise<Result<SpawnedJob, AdapterError>>;
   pollJob(job: SpawnedJob): Promise<JobPollResult>;
+  /**
+   * Stands for all that the job has written so far, so that it differs after any sign of life.
+   * Null when nobody can tell, and while a person has paused the job.
+   */
+  lifeMark(job: SpawnedJob): Promise<string | null>;
   /** Asks the job to stop; a second call for the same job forces it. */
   killJob(job: SpawnedJob): Promise<void>;
   cleanupWorktree(worktree: string, branch: string): Promise<void>;

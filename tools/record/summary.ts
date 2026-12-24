@@ -98,7 +98,10 @@ function issueRow(repo: string, r: IssueRecord): string {
   const cost = r.costUsd === null ? "" : `$${r.costUsd.toFixed(2)}`;
   const last = r.runIds.at(-1);
   const group = r.group === "harder" ? " (harder)" : "";
-  return `| [#${r.issue}](${url}/issues/${r.issue}) ${cell(r.title)}${group} | ${r.firstRunAt.slice(0, 10)} | ${OUTCOME_WORDS[r.outcome]} | ${cell(r.why)} | ${pr} | [${r.runIds.length}](${url}/actions/runs/${last}) | ${r.runMinutes} | ${cost} |`;
+  const split = r.pieces
+    ? ` (as ${r.pieces.map((n) => `[#${n}](${url}/issues/${n})`).join(", ")})`
+    : "";
+  return `| [#${r.issue}](${url}/issues/${r.issue}) ${cell(r.title)}${group}${split} | ${r.firstRunAt.slice(0, 10)} | ${OUTCOME_WORDS[r.outcome]} | ${cell(r.why)} | ${pr} | [${r.runIds.length}](${url}/actions/runs/${last}) | ${r.runMinutes} | ${cost} |`;
 }
 
 export function renderMarkdown(record: MergeRecord): string {

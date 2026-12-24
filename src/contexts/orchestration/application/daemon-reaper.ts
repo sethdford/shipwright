@@ -18,6 +18,7 @@ import { resumeTime } from "../domain/usage-limit-pause";
 import { escalateFailure } from "./daemon-escalate";
 import { finishIssue, leaveWaiting } from "./daemon-finish";
 import { appendDaemonEvent, DAEMON_ISSUE_POOL } from "./daemon-journal";
+import { stopReason } from "./daemon-life";
 import { noteUsageLimitHit } from "./daemon-usage-limit";
 import { type ActiveWorker, type WorkerLoopState, workerLeaseMs } from "./daemon-worker";
 import { pause } from "./pause";
@@ -97,11 +98,11 @@ async function handleFailureExit(
   worker: ActiveWorker,
   durSec: number,
   logTail: string,
-  overLimit: boolean,
+  stopped: boolean,
   opts: ReapOptions,
 ): Promise<void> {
-  const limit = overLimit ? null : usageLimitOf(logTail, ports.now());
-  const cls = classifyFailure(overLimit ? { kind: "timeout" } : { text: logTail });
+  const limit = stopped ? null : usageLimitOf(logTail, ports.now());
+  const cls = classifyFailure(stopped ? { kind: "timeout" } : { text: logTail });
   const attempt: Attempt = { cls, fingerprint: failureFingerprint(cls, logTail) };
   const history = [...worker.attempts, attempt];
   const decision = decideNextStart(worker, history, config);
@@ -136,9 +137,9 @@ async function reapExited(
   state: WorkerLoopState,
   worker: ActiveWorker,
   polled: Extract<JobPollResult, { state: "exited" }>,
-  run: { readonly durSec: number; readonly overLimit: boolean } & ReapOptions,
+  run: { readonly durSec: number; readonly stopped: string | null } & ReapOptions,
 ): Promise<void> {
-  const { durSec, overLimit, noGithub } = run;
+  const { durSec, stopped, noGithub } = run;
   if (polled.exitCode === 0 && polled.waitingAt) {
     const waiting = { stage: polled.waitingAt, worktree: worker.job.worktree };
     return leaveWaiting(ports, config, worker, waiting, durSec, noGithub);
@@ -148,9 +149,8 @@ async function reapExited(
     state.consecutiveFailures = { cls: null, count: 0 };
     return finishIssue(ports, config, worker, durSec, noGithub);
   }
-  const why = `Stopped after ${config.health.hardLimitS} s (health.hard_limit_s)`;
-  const log = overLimit ? why : polled.logTail;
-  return handleFailureExit(ports, config, state, worker, durSec, log, overLimit, run);
+  const log = stopped ?? polled.logTail;
+  return handleFailureExit(ports, config, state, worker, durSec, log, stopped !== null, run);
 }
 
 /** Heartbeats running jobs and reaps finished ones with fenced GitHub updates and retries. */
@@ -164,16 +164,17 @@ export async function reapAndHeartbeatActive(
   for (const [issue, worker] of [...state.active.entries()]) {
     const polled = await ports.workers.pollJob(worker.job);
     const durSec = Math.max(0, Math.floor(ports.now() / 1000) - worker.job.startedEpochSec);
-    const overLimit = config.health.hardLimitS > 0 && durSec > config.health.hardLimitS;
     if (polled.state === "running") {
       await ports.durability.queue.heartbeat(worker.fence, workerLeaseMs(config));
       // Reaped as a failure once it has stopped, so that nothing still writes in its worktree.
-      if (overLimit) await ports.workers.killJob(worker.job);
+      const why = await stopReason(ports, config, state, worker, { durSec, onLog: opts.onLog });
+      if (why) await ports.workers.killJob(worker.job);
       continue;
     }
-    state.active.delete(issue);
+    const stopped = state.stopping.get(issue) ?? null;
+    for (const kept of [state.active, state.life, state.stopping]) kept.delete(issue);
     reaped += 1;
-    await reapExited(ports, config, state, worker, polled, { durSec, overLimit, ...opts });
+    await reapExited(ports, config, state, worker, polled, { durSec, stopped, ...opts });
   }
   return reaped;
 }

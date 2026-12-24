@@ -22,6 +22,9 @@ event log and the PRs, and nobody could say how many issues had been tried.
    pipeline first ran, counts once in the denominator, whatever stopped it: the change, a bug in Shipwright, the
    model account or triage. Only two things are left out: runs that found their issue closed, and issues whose
    run is still going.
+   A big issue that the pipeline works off as several small ones (label `split:piece`) is one issue here. It did
+   no better than its worst piece, and it is still running while pieces are left to do. If a run of the whole
+   issue had stopped before, the split counts as a restart by a person.
 4. **"Merged with no help" needs all of this:** the run says it merged the PR; GitHub shows the merge inside that
    run; every commit on the PR is the pipeline's; and no person restarted the pipeline after it stopped.
    Who chose the issue and started the first run does not matter. Auto-retry is the pipeline's own work.

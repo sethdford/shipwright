@@ -18,6 +18,7 @@ import {
   type TemplateWeight,
 } from "../domain/daemon-triage";
 import { fixLoopAllows } from "../domain/flow";
+import type { LifeSign } from "../domain/life-sign";
 import type { UsageLimitView } from "../domain/usage-limit-pause";
 import { dispatchKey, escalateFailure } from "./daemon-escalate";
 import { settleOrphan } from "./daemon-finish";
@@ -52,6 +53,10 @@ export interface ActiveWorker {
 
 export interface WorkerLoopState {
   readonly active: Map<number, ActiveWorker>;
+  /** What each running job last did, to notice one that hangs. */
+  readonly life: Map<number, LifeSign>;
+  /** Why a running job was told to stop, until it has. */
+  readonly stopping: Map<number, string>;
   rateLimit: RateLimitState;
   consecutiveFailures: ConsecutiveFailureState;
   effectiveParallel: number;
@@ -65,6 +70,8 @@ export interface WorkerLoopState {
 export function createWorkerLoopState(maxParallel: number): WorkerLoopState {
   return {
     active: new Map(),
+    life: new Map(),
+    stopping: new Map(),
     rateLimit: { consecutiveFailures: 0, backoffUntilSec: 0 },
     consecutiveFailures: { cls: null, count: 0 },
     effectiveParallel: maxParallel,
