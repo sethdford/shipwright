@@ -13,6 +13,8 @@
  *    Yoda comparisons, `case <lit>:`, and `.includes(<lit>)`.
  */
 
+import { mayHaveEffects } from "./change-effects";
+
 export type ImplicitObligationKind =
   | "idempotency"
   | "partial_failure_rollback"
@@ -121,11 +123,18 @@ const OBLIGATION_RULES: readonly ObligationRule[] = [
 /**
  * What a person has to look at before the change is merged. These findings compare words of the
  * request with words of the code, so they can be wrong: they ask a question, they prove nothing.
+ * Nobody is asked what happens when a change that does nothing outside itself is done twice (ADR-0061).
  */
 export const openObligations = (
   report: SatisficingChallengeReport,
+  diffText: string,
 ): readonly SatisficingFinding[] =>
-  report.findings.filter((f) => f.severity === "block" && f.kind !== "example_overfitting");
+  report.findings.filter(
+    (f) =>
+      f.severity === "block" &&
+      f.kind !== "example_overfitting" &&
+      (f.kind !== "idempotency" || mayHaveEffects(diffText)),
+  );
 
 function extractAddedLines(diffText: string): string {
   const lines = diffText.split(/\r?\n/);
