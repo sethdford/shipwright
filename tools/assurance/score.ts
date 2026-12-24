@@ -19,6 +19,14 @@ export interface Measured {
   readonly findings: ReadonlyMap<string, number>;
 }
 
+/** One finding as `file:line rule: message`, so a failed run says what to fix. */
+export function describeFinding(
+  file: string,
+  m: { readonly line?: number; readonly ruleId?: string | null; readonly message: string },
+): string {
+  return `${file}:${m.line ?? 0} ${m.ruleId ?? "eslint"}: ${m.message}`;
+}
+
 export function scoreFiles(files: readonly string[], measured: Measured): Score {
   let covered = 0;
   let total = 0;

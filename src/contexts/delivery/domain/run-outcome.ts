@@ -8,7 +8,7 @@ import type { PipelineState } from "./pipeline-types";
 export type RunOutcome =
   /** The merge stage merged the PR and GitHub then showed it merged. */
   | "merged"
-  /** The PR is open and the run waits for a person (an approval or the merge rule). */
+  /** The run waits for a person: an approval or its budget, or the merge rule once a PR is open. */
   | "waiting_for_person"
   /** The PR is open but the run stopped before it merged (for example, the steward gave up). */
   | "pr_open"
@@ -41,5 +41,7 @@ const WORDS: Record<RunOutcome, string> = {
 export function describeRunOutcome(final: PipelineState): string {
   const outcome = classifyRunOutcome(final);
   const pr = final.prUrl ? ` (${final.prUrl})` : "";
-  return `Run outcome: ${WORDS[outcome]}${pr}`;
+  // A run can also wait before it has a PR, for example when its budget is spent.
+  const early = outcome === "waiting_for_person" && !final.prUrl;
+  return `Run outcome: ${early ? "the run waits for a person; no PR yet" : WORDS[outcome]}${pr}`;
 }
