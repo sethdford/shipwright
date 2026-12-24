@@ -136,7 +136,3 @@ export function connect(): void {
   ws.onmessage = handleWsMessage;
   startStaleDataTimer();
 }
-
-export function getWebSocket(): WebSocket | null {
-  return ws;
-}

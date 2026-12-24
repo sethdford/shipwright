@@ -336,6 +336,7 @@ sealed sandbox. Tooling: [`tools/port/`](../tools/port).
 - [0062 A run that the queue started asks for its own retry](adr/0062-a-queued-run-asks-for-its-retry.md)
 - [0063 `pr merge` follows the pipeline's own merge rule](adr/0063-pr-merge-follows-the-pipeline.md)
 - [0064 A big issue becomes small ones](adr/0064-a-big-issue-becomes-small-ones.md)
+- [0065 The dashboard asks shipwright for the runs](adr/0065-the-dashboard-asks-shipwright.md)
 
 Generated reference: [`docs/reference/cli.md`](reference/cli.md) and
 [`docs/reference/dependency-graph.md`](reference/dependency-graph.md) (`bun run docs:gen`).

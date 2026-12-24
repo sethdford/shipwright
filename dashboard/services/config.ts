@@ -18,7 +18,6 @@ export const config = {
   memoryDir: join(HOME, ".shipwright", "memory"),
   publicDir: join(import.meta.dir, "../public"),
   dbFile: join(HOME, ".shipwright", "shipwright.db"),
-  durabilityDbFile: join(HOME, ".shipwright", "durability.db"),
   pauseFlagFile: join(HOME, ".shipwright", "daemon-pause.flag"),
   sessionsFile: join(HOME, ".shipwright", "sessions.json"),
   developerRegistryFile: join(HOME, ".shipwright", "developer-registry.json"),

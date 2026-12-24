@@ -171,18 +171,6 @@ export function ledgerDatePartition(atIso: string): Result<string, LedgerValidat
   return ok(m[1]);
 }
 
-/** Builds the canonical date-partitioned archive path: `ledger/<yyyy-mm-dd>/<runId>.jsonl`. */
-export function ledgerPartitionPath(
-  atIso: string,
-  runId: string,
-): Result<string, LedgerValidationError> {
-  const validId = validateRunId(runId);
-  if (!validId.ok) return validId;
-  const date = ledgerDatePartition(atIso);
-  if (!date.ok) return date;
-  return ok(`ledger/${date.value}/${validId.value}.jsonl`);
-}
-
 function asString(v: unknown): string | null {
   return typeof v === "string" && v.length > 0 ? v : null;
 }

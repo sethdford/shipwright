@@ -1,12 +1,5 @@
 import { expect, test } from "bun:test";
-import {
-  type CaseScore,
-  decideRatchet,
-  median,
-  minWinsForSuperiority,
-  pairCases,
-  signTestP,
-} from "./ratchet";
+import { type CaseScore, decideRatchet, median, pairCases, signTestP } from "./ratchet";
 
 // The table in the Wave 2 plan (W2-13), computed there with math.comb and shown to 4 places.
 const TABLE: readonly [number, number | null, number | null][] = [
@@ -21,9 +14,8 @@ const TABLE: readonly [number, number | null, number | null][] = [
   [20, 15, 0.0207],
 ];
 
-test("minimum wins and p-values match the plan's sign-test table", () => {
+test("p-values match the plan's sign-test table", () => {
   for (const [n, wins, p] of TABLE) {
-    expect(minWinsForSuperiority(n)).toBe(wins);
     if (wins !== null && p !== null) expect(signTestP(wins, n)).toBeCloseTo(p, 3);
   }
 });

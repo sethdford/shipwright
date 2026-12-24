@@ -515,10 +515,6 @@
     "coveragePct": 93.9,
     "findings": 0
   },
-  "src/adapters/eval": {
-    "coveragePct": 86,
-    "findings": 0
-  },
   "src/adapters/git": {
     "coveragePct": 87.4,
     "findings": 0
@@ -563,16 +559,8 @@
     "coveragePct": 82.4,
     "findings": 0
   },
-  "src/adapters/store": {
-    "coveragePct": 92,
-    "findings": 0
-  },
   "src/adapters/teams": {
     "coveragePct": 92.7,
-    "findings": 0
-  },
-  "src/adapters/tmux": {
-    "coveragePct": 100,
     "findings": 0
   },
   "src/cli": {

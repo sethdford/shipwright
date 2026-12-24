@@ -400,7 +400,7 @@ Launch, build, stop, or inspect the Shipwright live web dashboard
 Aliases: `dash`
 
 ```text
-shipwright dashboard <start|stop|status|build|help>
+shipwright dashboard <start|stop|status|build|feed|help>
 ```
 
 ## `data`

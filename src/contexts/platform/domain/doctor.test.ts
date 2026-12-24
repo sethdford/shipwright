@@ -8,7 +8,6 @@ import {
   parseAdaptiveSamples,
   parseDaemonIntelligence,
   parseDoctorArgs,
-  parseGitHubOwnerRepo,
   parseHeartbeatCounts,
   parseTrackerConfig,
   renderDoctorSummary,
@@ -51,11 +50,7 @@ describe("doctor domain", () => {
     expect(evaluateTerminalProgram("Apple_Terminal").status).toBe("warn");
   });
 
-  test("parses repo URLs, configs, heartbeats, and default templates", () => {
-    expect(parseGitHubOwnerRepo("git@github.com:sethdford/shipwright.git")).toEqual({
-      owner: "sethdford",
-      repo: "shipwright",
-    });
+  test("parses configs, heartbeats, and default templates", () => {
     expect(parseDaemonIntelligence(DEFAULT_DAEMON_CONFIG_JSON)).toEqual({
       intel: "auto",
       composer: "auto",

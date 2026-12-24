@@ -28,12 +28,6 @@ export const releaseIssue = (issue: number, machine?: string, repo?: string) =>
 
 export const fetchAuditLog = () => request<{ entries: Array<Record<string, unknown>> }>("/api/audit-log");
 
-export const fetchQualityGates = () =>
-  request<{
-    enabled: boolean;
-    rules: Array<{ name: string; operator: string; threshold: number; unit: string }>;
-  }>("/api/quality-gates");
-
 export const fetchPipelineQuality = (issue: number | string) =>
   request<{
     quality: Record<string, unknown>;
@@ -47,9 +41,6 @@ export const fetchApprovalGates = () =>
     stages: string[];
     pending: Array<{ issue: number; stage: string; requested_at: string }>;
   }>("/api/approval-gates");
-
-export const updateApprovalGates = (config: { enabled?: boolean; stages?: string[] }) =>
-  request<{ ok: boolean }>("/api/approval-gates", { method: "POST", body: JSON.stringify(config) });
 
 export const approveGate = (issue: number, stage?: string) =>
   request<{ ok: boolean }>(`/api/approval-gates/${issue}/approve`, { method: "POST", body: JSON.stringify({ stage }) });
@@ -76,8 +67,3 @@ export const removeWebhook = (url: string) =>
   request<{ ok: boolean }>("/api/notifications/webhook", { method: "DELETE", body: JSON.stringify({ url }) });
 
 export const testNotification = () => request<{ ok: boolean }>("/api/notifications/test", { method: "POST" });
-
-export const fetchPredictions = (issue: number | string) =>
-  request<{ eta_s?: number; success_probability?: number; estimated_cost?: number }>(
-    `/api/predictions/${encodeURIComponent(issue)}`,
-  ).catch(() => ({}));

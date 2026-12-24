@@ -2,10 +2,10 @@ import { mkdirSync, mkdtempSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
+import { parseJsonLines } from "./event-log";
 import {
   buildQualitySummary,
   groupEvents,
-  parseJsonLines,
   summarizeCost,
   summarizeRouter,
   summarizeScorecard,
@@ -137,6 +137,17 @@ describe("events", () => {
       ],
     });
     expect(q.tournament.counts).toEqual({ high: 1 });
+  });
+});
+
+describe("cost per run", () => {
+  it("counts a run of the older log and one of the run journal, each once", () => {
+    const cost = summarizeCost([
+      { type: "pipeline.cost", cost_usd: 1, cost_source: "reported" },
+      { type: "pipeline.completed", result: "success" },
+      { type: "pipeline.completed", run_id: "pipeline-2", cost_usd: 2 },
+    ]);
+    expect(cost).toMatchObject({ runs: 2, totalUsd: 3 });
   });
 });
 

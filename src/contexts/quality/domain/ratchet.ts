@@ -59,12 +59,6 @@ export function signTestP(wins: number, n: number): number {
   return tail / 2 ** n;
 }
 
-/** Fewest wins out of n discordant pairs that reach `alpha`; null when no count can. */
-export function minWinsForSuperiority(n: number, alpha: number = RATCHET_RULE.alpha) {
-  for (let w = 0; w <= n; w++) if (signTestP(w, n) <= alpha) return w;
-  return null;
-}
-
 export function median(values: readonly number[]): number | null {
   if (values.length === 0) return null;
   const sorted = [...values].sort((a, b) => a - b);

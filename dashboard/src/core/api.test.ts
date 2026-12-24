@@ -273,34 +273,6 @@ describe("API Client", () => {
   });
 
   describe("pipeline live changes", () => {
-    it("fetchPipelineDiff calls correct endpoint", async () => {
-      mockFetch.mockReturnValueOnce(
-        jsonResponse({
-          diff: "diff output",
-          stats: { files_changed: 1, insertions: 10, deletions: 5 },
-          worktree: "/path",
-        }),
-      );
-      await api.fetchPipelineDiff(142);
-      expect(mockFetch).toHaveBeenCalledWith(
-        "/api/pipeline/142/diff",
-        undefined,
-      );
-    });
-
-    it("fetchPipelineFiles calls correct endpoint", async () => {
-      mockFetch.mockReturnValueOnce(
-        jsonResponse({
-          files: [{ path: "src/main.ts", status: "modified" }],
-        }),
-      );
-      await api.fetchPipelineFiles(142);
-      expect(mockFetch).toHaveBeenCalledWith(
-        "/api/pipeline/142/files",
-        undefined,
-      );
-    });
-
     it("fetchPipelineReasoning calls correct endpoint", async () => {
       mockFetch.mockReturnValueOnce(jsonResponse({ reasoning: [] }));
       await api.fetchPipelineReasoning(142);
@@ -477,12 +449,6 @@ describe("API Client", () => {
       await api.fetchGitHubStatus(42);
       expect(mockFetch).toHaveBeenCalledWith("/api/github/42", undefined);
     });
-
-    it("fetchLogs calls GET", async () => {
-      mockFetch.mockReturnValueOnce(jsonResponse({ content: "log" }));
-      await api.fetchLogs(42);
-      expect(mockFetch).toHaveBeenCalledWith("/api/logs/42", undefined);
-    });
   });
 
   describe("metrics detail", () => {
@@ -566,15 +532,6 @@ describe("API Client", () => {
   });
 
   describe("pipeline test results and learnings", () => {
-    it("fetchPipelineTestResults calls GET", async () => {
-      mockFetch.mockReturnValueOnce(jsonResponse({}));
-      await api.fetchPipelineTestResults(42);
-      expect(mockFetch).toHaveBeenCalledWith(
-        "/api/pipeline/42/test-results",
-        undefined,
-      );
-    });
-
     it("fetchGlobalLearnings calls GET", async () => {
       mockFetch.mockReturnValueOnce(jsonResponse({ learnings: [] }));
       await api.fetchGlobalLearnings();
@@ -647,12 +604,6 @@ describe("API Client", () => {
       expect(mockFetch).toHaveBeenCalledWith("/api/audit-log", undefined);
     });
 
-    it("fetchQualityGates calls GET", async () => {
-      mockFetch.mockReturnValueOnce(jsonResponse({ enabled: true, rules: [] }));
-      await api.fetchQualityGates();
-      expect(mockFetch).toHaveBeenCalledWith("/api/quality-gates", undefined);
-    });
-
     it("fetchPipelineQuality calls GET", async () => {
       mockFetch.mockReturnValueOnce(
         jsonResponse({ quality: {}, gates: {}, results: [] }),
@@ -670,15 +621,6 @@ describe("API Client", () => {
       );
       await api.fetchApprovalGates();
       expect(mockFetch).toHaveBeenCalledWith("/api/approval-gates", undefined);
-    });
-
-    it("updateApprovalGates calls POST", async () => {
-      mockFetch.mockReturnValueOnce(jsonResponse({ ok: true }));
-      await api.updateApprovalGates({ enabled: true, stages: ["review"] });
-      expect(mockFetch).toHaveBeenCalledWith(
-        "/api/approval-gates",
-        expect.objectContaining({ method: "POST" }),
-      );
     });
 
     it("fetchNotificationConfig calls GET", async () => {
@@ -719,12 +661,6 @@ describe("API Client", () => {
       );
 
       await expect(api.fetchMe()).rejects.toThrow("HTTP 500");
-    });
-
-    it("fetchPredictions returns empty object on error", async () => {
-      mockFetch.mockReturnValueOnce(errorResponse(500));
-      const result = await api.fetchPredictions(42);
-      expect(result).toEqual({});
     });
   });
 });

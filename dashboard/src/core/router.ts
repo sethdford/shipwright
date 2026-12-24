@@ -73,15 +73,10 @@ export function viewsFor(route: Route): readonly TabId[] {
 
 const views = new Map<TabId, View>();
 const initializedViews = new Set<TabId>();
-const routeListeners = new Set<(route: Route) => void>();
 let current: Route | null = null;
 
 export function registerView(tabId: TabId, view: View): void {
   views.set(tabId, view);
-}
-
-export function getRegisteredViews(): Map<TabId, View> {
-  return views;
 }
 
 export function currentRoute(): Route {
@@ -90,11 +85,6 @@ export function currentRoute(): Route {
 
 export function isViewActive(tabId: TabId): boolean {
   return viewsFor(currentRoute()).includes(tabId);
-}
-
-export function onRouteChange(fn: (route: Route) => void): () => void {
-  routeListeners.add(fn);
-  return () => routeListeners.delete(fn);
 }
 
 /** Navigates to a destination, a legacy view or an old view id. Unknown targets are ignored. */
@@ -130,7 +120,6 @@ function navigate(route: Route, mode: "push" | "replace"): void {
   const fleetState = store.get("fleetState");
   for (const id of next) mountView(id, fleetState);
   revealSection(route);
-  routeListeners.forEach((fn) => { fn(route); });
 }
 
 function syncChrome(route: Route): void {

@@ -11,10 +11,6 @@ export interface WebhookEventSummary {
   readonly shouldDispatch: boolean;
 }
 
-export function isValidRepoSlug(repo: string): boolean {
-  return /^[A-Za-z0-9_.-]+\/[A-Za-z0-9_.-]+$/.test(repo.trim());
-}
-
 export function generateHexSecret(bytes: Uint8Array): string {
   return Array.from(bytes, (b) => b.toString(16).padStart(2, "0")).join("");
 }

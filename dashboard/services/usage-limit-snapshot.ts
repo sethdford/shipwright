@@ -17,9 +17,6 @@ const STATE_OF: Readonly<Record<string, UsageLimitSnapshot["state"]>> = {
   "daemon.usage_limit_cleared": "running",
 };
 
-/** The journal types that change the pause; the dashboard looks the newest one up directly. */
-export const USAGE_LIMIT_EVENT_TYPES: readonly string[] = Object.keys(STATE_OF);
-
 const text = (v: unknown): string | null => (typeof v === "string" && v ? v : null);
 const num = (v: unknown): number | null => (typeof v === "number" ? v : null);
 

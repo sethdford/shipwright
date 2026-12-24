@@ -10,7 +10,6 @@ vi.mock("../core/api", () => ({
   fetchGitHubStatus: vi.fn().mockResolvedValue({ configured: false }),
   fetchPipelineQuality: vi.fn().mockResolvedValue({ results: [] }),
   fetchApprovalGates: vi.fn().mockResolvedValue({ enabled: false }),
-  fetchLogs: vi.fn().mockResolvedValue({ content: "" }),
 }));
 
 vi.mock("../components/modal", () => ({
