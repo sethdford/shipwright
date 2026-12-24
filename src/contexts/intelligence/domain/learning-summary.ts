@@ -32,7 +32,9 @@ export function trendArrow(runs: readonly FinishedStatus[]): TrendArrow | null {
   const newer = runs.slice(runs.length - newerCount);
   // Compare newer/newerCount with older/olderCount without floating point.
   const diff = successes(newer) * older.length - successes(older) * newer.length;
-  return diff > 0 ? "↑" : diff < 0 ? "↓" : "→";
+  if (diff > 0) return "↑";
+  if (diff < 0) return "↓";
+  return "→";
 }
 
 /** `runs` is oldest first, as `summarizeRuns` gives it. */
@@ -62,10 +64,8 @@ export function renderLearningLines(l: LearningSummary): string[] {
     l.trend.runs.length === 0
       ? "no finished runs yet"
       : `${marks}  ${l.trend.arrow ?? "(needs 2+ runs)"}`;
-  const count =
-    l.finishedRuns === 0
-      ? "no finished runs yet"
-      : `${l.finishedRuns}${l.firstRunDate ? ` since ${l.firstRunDate}` : ""}`;
+  const since = l.firstRunDate ? ` since ${l.firstRunDate}` : "";
+  const count = l.finishedRuns === 0 ? "no finished runs yet" : `${l.finishedRuns}${since}`;
   return [
     "",
     "  LEARNING",
