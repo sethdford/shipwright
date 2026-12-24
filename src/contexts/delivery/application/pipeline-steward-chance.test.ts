@@ -18,10 +18,12 @@ interface Story {
   readonly logLate?: number;
   /** Whether the fixer changes code in each round. */
   readonly changes?: readonly boolean[];
+  /** What git says when it refuses the push; the push succeeds when absent. */
+  readonly pushError?: string;
 }
 
 /** A PR whose check behaves as told, and a fixer that costs $1 a round. */
-async function play({ checks, logLate = 0, changes = [] }: Story) {
+async function play({ checks, logLate = 0, changes = [], pushError }: Story) {
   const seen = { polls: 0, logs: 0, goals: [] as string[], reruns: [] as number[] };
   const out: string[] = [];
   let clock = 1_700_000_000_000;
@@ -48,7 +50,10 @@ async function play({ checks, logLate = 0, changes = [] }: Story) {
       clock += ms;
     },
     git: { headSha: async () => ok(SHA), currentBranch: async () => ok("x") },
-    githubWriter: { pushBranch: async () => ok(true) },
+    githubWriter: {
+      pushBranch: async () =>
+        pushError ? err({ kind: "failed" as const, message: pushError }) : ok(true),
+    },
     handoff: {
       prepare: async () => ok("/clone"),
       exportAndApply: async () =>
@@ -120,5 +125,15 @@ describe("the log of a failed check that is not there yet (#357)", () => {
     expect(r.goals).toHaveLength(1);
     expect(r.goals[0]).toContain("could not be read");
     expect(r.result.ok).toBe(true);
+  });
+});
+
+describe("a steward push that origin rejects", () => {
+  test("stops with one line that says what a person must do", async () => {
+    const pushError = " ! [rejected]          HEAD -> x (non-fast-forward)\nerror: failed to push";
+    const r = await play({ checks: [failed, failed], changes: [true], pushError });
+    const message = r.result.ok ? "" : r.result.error.message;
+    expect(message).not.toContain("\n");
+    expect(message).toContain("git push origin --delete x");
   });
 });

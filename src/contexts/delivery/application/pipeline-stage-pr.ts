@@ -8,6 +8,7 @@ import {
   parseReviewVerdict,
   renderPrBodyWithProof,
 } from "../domain/proof-receipt";
+import { branchRejectedReason } from "../domain/push-rejection";
 import { makeProofReceipt } from "./pipeline-proof-receipt";
 import { resolveTeamPlan, type StageContext, type StageOutcome } from "./pipeline-stage-intake";
 import { evaluatePipelinePcc, loadPccArtifacts, reportForCommit } from "./pipeline-stage-pcc";
@@ -186,7 +187,8 @@ async function pushRunBranch(runId: string, branch: string, ctx: StageContext) {
   const head = await ctx.ports.git.headSha(ctx.repoRoot);
   if (!head.ok) return head;
   const key = idempotencyKey("pipeline", runId, "push", branch, head.value);
-  return ctx.ports.githubWriter.pushBranch(ctx.fence, key, ctx.repoRoot, branch);
+  const pushed = await ctx.ports.githubWriter.pushBranch(ctx.fence, key, ctx.repoRoot, branch);
+  return pushed.ok ? pushed : err(branchRejectedReason(branch, pushed.error) ?? pushed.error);
 }
 
 export async function runPr(
