@@ -261,6 +261,16 @@ export function readFactoryFeed(): Promise<string> {
   });
 }
 
+/** Hands a message to the open run of an issue; the error says why nobody would read it. */
+export function sendRunMessage(issue: number, text: string): Promise<void> {
+  const argv = ["pipeline", "message", "--issue", String(issue), `--text=${text}`];
+  return new Promise((resolve, reject) => {
+    execFile(SHIPWRIGHT, argv, FEED_OPTS, (error, _stdout, stderr) =>
+      error ? reject(new Error(stderr.trim().replace(/^✗ /, "") || "could not send the message")) : resolve(),
+    );
+  });
+}
+
 const PS_ARGS = ["-A", "-o", "pid=,ppid=,pgid=,uid=,stat=,lstart=,command="];
 const PS_OPTS = {
   encoding: "utf8" as const,

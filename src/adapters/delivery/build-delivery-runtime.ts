@@ -37,7 +37,7 @@ import { SubprocessPipelineLoopRunner } from "./pipeline-loop-runner";
 import { FileProgressMarkerWriter } from "./progress-marker";
 import { FileReceiptKeyring } from "./receipt-keyring";
 import { RepoModelLoopExplorer } from "./repo-explorer";
-import { DurabilityRunLessons } from "./run-lessons";
+import { DurabilityRunLessons, LESSON_RUN_ENV } from "./run-lessons";
 import { ScriptAcceptance } from "./script-acceptance";
 import { FsTextArtifactStore } from "./text-artifact-store";
 
@@ -85,6 +85,7 @@ function buildOptionalLoopPorts(
     explorer: new RepoModelLoopExplorer(env),
     criticRubric: new LedgerCriticRubricAdapter(env),
     lessons: new DurabilityRunLessons(env, durability, runner),
+    pipelineRunId: env[LESSON_RUN_ENV],
   };
 }
 

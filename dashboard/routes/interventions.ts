@@ -1,5 +1,5 @@
-import { existsSync, mkdirSync, readFileSync, renameSync, unlinkSync, writeFileSync } from "node:fs";
-import { isAbsolute, join } from "node:path";
+import { existsSync, mkdirSync, readFileSync, unlinkSync, writeFileSync } from "node:fs";
+import { join } from "node:path";
 import { CORS_HEADERS } from "../middleware/constants.js";
 import type { RunAction, runActions } from "../services/run-interventions.js";
 
@@ -20,6 +20,7 @@ export interface InterventionsRouteDeps {
     jobs: Array<Record<string, unknown> | null>,
     action: RunAction,
   ) => Promise<TreeSignalResult[]>;
+  sendRunMessage: (issueNum: number, text: string) => Promise<void>;
   treeOk: (r: TreeSignalResult) => boolean;
   runEmergencyBrake: (state: Record<string, unknown> | null) => Promise<Record<string, unknown>>;
   startLocalDaemon: () => void;
@@ -34,33 +35,6 @@ function jsonRes(payload: unknown, status = 200): Response {
     status,
     headers: { "Content-Type": "application/json", ...CORS_HEADERS },
   });
-}
-
-function findJobInfo(state: Record<string, unknown> | null, issueNum: number) {
-  let pid: number | null = null;
-  let worktreeBase: string | null = null;
-  let runJob: Record<string, unknown> | null = null;
-  const activeJobs = (state?.active_jobs as Array<Record<string, unknown>>) || [];
-  for (const job of activeJobs) {
-    if ((job.issue as number) === issueNum) {
-      runJob = job;
-      pid = (job.pid as number) || null;
-      const wt = (job.worktree as string) || "";
-      const repo = (job.repo as string) || "";
-      if (isAbsolute(wt)) worktreeBase = wt;
-      else if (wt && repo) worktreeBase = join(repo, wt);
-      break;
-    }
-  }
-  return { pid, worktreeBase, runJob };
-}
-
-function writeArtifactFlag(worktreeBase: string, filename: string, content: string): void {
-  const dir = join(worktreeBase, ".claude", "pipeline-artifacts");
-  mkdirSync(dir, { recursive: true });
-  const tmpFile = join(dir, `${filename}.tmp`);
-  writeFileSync(tmpFile, content, "utf-8");
-  renameSync(tmpFile, join(dir, filename));
 }
 
 async function handleBulk(req: Request, deps: InterventionsRouteDeps): Promise<Response> {
@@ -85,20 +59,17 @@ async function handleSingleIntervention(
   const issueNum = parseInt(parts[3], 10);
   const action = parts[4];
   if (!issueNum || !action) return jsonRes({ error: "Invalid intervention" }, 400);
-  const { pid, worktreeBase, runJob } = findJobInfo(deps.readDaemonState(), issueNum);
-  try {
+    try {
     if (action === "pause" || action === "resume" || action === "abort") {
-      const [r] = await deps.runActions([issueNum], [runJob], action);
+      const [r] = await deps.runActions([issueNum], [deps.activeJob(issueNum)], action);
       deps.appendAuditLog("intervention", { op: action, actor: deps.auditActor(req), issue: issueNum, ...r });
       return jsonRes({ ok: deps.treeOk(r), action, issue: issueNum, ...r });
     }
-    if (action === "message") {
-      const msg = ((await req.json()) as { message?: string }).message || "";
-      if (worktreeBase && msg) writeArtifactFlag(worktreeBase, "human-message.txt", msg);
-    } else {
-      return jsonRes({ error: "Unknown action" }, 400);
-    }
-    deps.appendAuditLog("intervention", { op: action, actor: deps.auditActor(req), issue: issueNum, pid });
+    if (action !== "message") return jsonRes({ error: "Unknown action" }, 400);
+    const { message } = (await req.json()) as { message?: unknown };
+    if (typeof message !== "string" || !message.trim()) return jsonRes({ error: "The message is empty" }, 400);
+    await deps.sendRunMessage(issueNum, message);
+    deps.appendAuditLog("intervention", { op: action, actor: deps.auditActor(req), issue: issueNum });
     return jsonRes({ ok: true, action, issue: issueNum });
   } catch (err) {
     return jsonRes({ error: String(err) }, 500);

@@ -102,6 +102,8 @@ export interface LoopPorts {
   readonly criticRubric?: CriticRubricPort;
   readonly lessons?: RunLessonsPort;
   readonly lockedTests?: LockedTestsPort;
+  /** The pipeline run that this loop builds for; messages to it are for this loop's engineer. */
+  readonly pipelineRunId?: string;
   readonly now: () => number;
   readonly sleep: (ms: number) => Promise<void>;
   readonly cwd: () => string;

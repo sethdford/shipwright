@@ -25,6 +25,7 @@ export { type LoopResult, runLoop } from "./application/loop";
 export { type MergeTrainIO, runMergeTrain } from "./application/merge-train";
 export { meteredAgent } from "./application/metered-agent";
 export * from "./application/migrate-cli";
+export { sendPersonNote } from "./application/person-notes";
 export { type PipelineRunResult, runPipelineCommand } from "./application/pipeline";
 export { type ComposerIO, runPipelineComposer } from "./application/pipeline-composer";
 export {

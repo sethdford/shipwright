@@ -1,3 +1,4 @@
+import { renderPersonNotes } from "../domain/person-notes";
 import { compactGoal } from "../domain/pipeline-machine";
 import type { PipelineState } from "../domain/pipeline-types";
 import { stageCount, stageModel } from "../domain/stage-settings";
@@ -27,6 +28,7 @@ async function composeBuildGoal(
   );
   const parts = [base];
   if (state.issueBody.trim()) parts.push(`## Issue Requirements\n${state.issueBody.trim()}`);
+  if (state.personNotes) parts.push(renderPersonNotes(state.personNotes));
   if (grounding.trim()) parts.push(`## Grounding & Governance\n${grounding.trim().slice(0, 4000)}`);
   if (state.lastError) parts.push(`## Required Fixes From Prior Gate\n${state.lastError}`);
   if (cegar) parts.push(cegar);

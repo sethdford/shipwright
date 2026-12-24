@@ -15,6 +15,7 @@ import { describeRunOutcome } from "../domain/run-outcome";
 import { addUsage, type StageFailure } from "../domain/stage-usage";
 import type { PipelinePorts } from "../pipeline-ports";
 import { withMeteredAgent, withMeteredReviewer } from "./metered-agent";
+import { hearPerson } from "./person-notes";
 import { runPostCompletionCleanup } from "./pipeline-cleanup";
 import { acquirePipelineLease, PIPELINE_LEASE_MS, withLeaseKeepAlive } from "./pipeline-lease";
 import { noteGateFailure, noteGatePassed, noteRunFinished } from "./pipeline-lessons";
@@ -145,15 +146,22 @@ async function recordStageResult(
   return applyEffects(next.state, next.effects, env);
 }
 
+async function cancelled(state: PipelineState, env: OrchestratorEnv) {
+  const cancel = await env.ports.durability.signals.take(state.runId, "cancel");
+  if (!cancel.ok || !cancel.value) return undefined;
+  return decide(state, { type: "signal_cancelled", reason: "cancel signal" });
+}
+
 async function runStageEffect(
-  entered: PipelineState,
+  before: PipelineState,
   stage: StageId,
   env: OrchestratorEnv,
 ): Promise<PipelineState> {
-  const cancel = await env.ports.durability.signals.take(entered.runId, "cancel");
-  if (cancel.ok && cancel.value) {
-    const aborted = decide(entered, { type: "signal_cancelled", reason: "cancel signal" });
-    return applyEffects(aborted.state, aborted.effects, env);
+  const { state: entered, turn } = await hearPerson(before, stage, env);
+  const elsewhere = (await cancelled(entered, env)) ?? turn;
+  if (elsewhere) {
+    await recordResumeFacts(elsewhere.state, env.fence, env.ports);
+    return applyEffects(elsewhere.state, elsewhere.effects, env);
   }
   await env.ports.durability.queue.heartbeat(env.fence, PIPELINE_LEASE_MS);
   const state = await withinRunBudget(entered, stage, env);

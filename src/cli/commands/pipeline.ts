@@ -2,16 +2,30 @@ import {
   parsePipelineArgs,
   renderPipelineHelp,
   runPipelineCommand,
+  sendPersonNote,
   validateModelFlags,
 } from "../../contexts/delivery";
 import type { Command, CommandContext } from "../command";
+
+async function sendMessage(
+  message: { readonly issue: string; readonly text: string },
+  ctx: CommandContext,
+): Promise<number> {
+  const { signals } = ctx.pipeline().durability;
+  const history = await ctx.workspace().runEvents();
+  const sent = await sendPersonNote(signals, history, message, new Date().toISOString());
+  if (sent.ok) ctx.io.out(`✓ Sent to run ${sent.value}. It reads the message at its next step.`);
+  else ctx.io.err(`✗ ${sent.error.message}`);
+  return sent.ok ? 0 : 1;
+}
 
 export const pipelineCommand: Command = {
   name: "pipeline",
   aliases: [],
   summary: "Autonomous delivery pipeline (intake -> plan -> build -> test -> review -> PR)",
-  usage: "shipwright pipeline <start|resume|status|abort|approve|list|show> [options]",
+  usage: "shipwright pipeline <start|resume|status|abort|approve|message|list|show> [options]",
   moreFlags: [
+    "--text <message>",
     "--ci",
     "--ignore-budget",
     "--detach",
@@ -45,6 +59,7 @@ export const pipelineCommand: Command = {
         return 1;
       }
     }
+    if (parsed.value.kind === "message") return sendMessage(parsed.value, ctx);
     const res = await runPipelineCommand(parsed.value, ctx.pipeline(), (line) => ctx.io.out(line));
     if (!res.ok) {
       ctx.io.err(`✗ ${res.error.message}`);

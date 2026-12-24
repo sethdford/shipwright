@@ -43,6 +43,7 @@ import { journalTestGateAndProgress } from "./loop-progress";
 import { acquireLoopLease, LOOP_LEASE_MS, prepareLoopRun } from "./loop-session";
 import { runLoopTestGate } from "./loop-test-gate";
 import { withMeteredAgent } from "./metered-agent";
+import { hearDuringBuild } from "./person-notes";
 import { withLeaseKeepAlive } from "./pipeline-lease";
 
 export type { LoopResult } from "./loop-completion";
@@ -194,13 +195,24 @@ async function finishIteration(
   return evaluateStopConditions(state, iter.outputText, insertions, ctx);
 }
 
-async function runIterationCycle(state: LoopRunState, ctx: LoopContext): Promise<LoopRunState> {
-  const sig = await checkLoopSignals(ctx.ports, state.runId);
+/** Adds to the goal what a person has written to this run since the last iteration. */
+async function withPersonNotes(state: LoopRunState, ctx: LoopContext): Promise<LoopRunState> {
+  const { pipelineRunId, durability } = ctx.ports;
+  if (!pipelineRunId) return state;
+  const notes = await hearDuringBuild(durability.signals, pipelineRunId);
+  if (!notes) return state;
+  ctx.emit("  ✉ A person wrote to this run; the engineer reads it now");
+  return { ...state, goal: `${state.goal}\n\n${notes}` };
+}
+
+async function runIterationCycle(before: LoopRunState, ctx: LoopContext): Promise<LoopRunState> {
+  const sig = await checkLoopSignals(ctx.ports, before.runId);
   if (sig) {
     const status: LoopStatus = sig === "cancel" ? "cancelled" : "paused";
     ctx.emit(`Loop ${status} by durable signal.`);
-    return { ...state, status };
+    return { ...before, status };
   }
+  const state = await withPersonNotes(before, ctx);
   const budget = await checkBudgets(state, ctx);
   if (budget.stop) return { ...state, status: "budget_exhausted" };
   const lease = await ctx.ports.durability.queue.heartbeat(ctx.fence, LOOP_LEASE_MS);

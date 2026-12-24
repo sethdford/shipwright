@@ -2281,6 +2281,7 @@
     "pipeline.human_message": {
       "required": [],
       "optional": [
+        "effect",
         "issue",
         "message",
         "stage"

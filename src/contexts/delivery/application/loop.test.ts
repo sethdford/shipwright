@@ -177,6 +177,30 @@ describe("runLoop (durable)", () => {
     }
   });
 
+  test("the engineer reads what a person writes to the pipeline run, and the pipeline hears of it", async () => {
+    const { ports, durability } = makePorts({
+      responses: ["Half done.", "All done.\nLOOP_COMPLETE"],
+    });
+    const goals: string[] = [];
+    const agent: AgentRunner = {
+      ...ports.agent,
+      runTask: async (spec) => {
+        goals.push(spec.data ?? "");
+        const signal = { runId: "pipeline-1", name: "person-note", payload: { text: "Use UTC" } };
+        if (goals.length === 1) await durability.signals.send(signal);
+        return ports.agent.runTask(spec);
+      },
+    };
+    const args = mustParse(["Add widget", "--test-cmd", "bun test"]);
+    const res = await runLoop(args, { ...ports, agent, pipelineRunId: "pipeline-1" }, () => {});
+    expect(res.ok && res.value.status).toBe("complete");
+    expect(goals).toHaveLength(2);
+    expect(goals[0]).not.toContain("Use UTC");
+    expect(goals[1]).toContain("- Use UTC");
+    const passedOn = await durability.signals.take("pipeline-1", "person-note:heard");
+    expect(passedOn.ok && passedOn.value?.payload).toEqual({ text: "Use UTC" });
+  });
+
   test("measures progress and scans secrets from the loop's start commit, not HEAD (#9060)", async () => {
     // The builder may `git commit`; a diff against HEAD then read its work as no progress.
     const { ports, diffBases } = makePorts({ responses: ["Implemented.\nLOOP_COMPLETE"] });

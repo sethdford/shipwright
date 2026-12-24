@@ -88,7 +88,7 @@ option, it documents every option it reads, and it gives no verdict without inpu
 | `lead` | yes | 93.6% | 0 | |
 | `ledger` | yes | 83.1% | 0 | |
 | `logs` | yes | 93.1% | 0 | |
-| `loop` | yes | 94.5% | 0 | |
+| `loop` | yes | 94.5% | 0 | yes |
 | `mcp-server` | yes | 95.4% | 0 | yes |
 | `memory` | yes | 87.2% | 0 | |
 | `merge-train` | yes | 86.1% | 0 | |

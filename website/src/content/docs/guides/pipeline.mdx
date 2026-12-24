@@ -179,6 +179,21 @@ shipwright pipeline abort
 
 A build that changes nothing fails when the branch has no changes against the base. It never opens an empty pull request.
 
+## Writing to a run while it works
+
+You can add something to a run without stopping it, from the run's page on the dashboard or from the terminal:
+
+```bash
+shipwright pipeline message --issue 119 "Keep the old column names in the export."
+```
+
+- During the build, the engineer reads it at the next iteration.
+- After the build and before the pull request, the run goes back to the build with it, and tests and review run again.
+- Once the pull request is open, the run stops for you, because reviewers have already seen the change.
+- After the merge, nothing acts on it. Open a new issue instead.
+
+The review reads your message too, next to the issue. A run that waits for you reads it when it goes on. If no run of that issue is open, the command fails and says so. Write to the run from the computer where it runs.
+
 ## When the base branch moves
 
 If another change is merged first and yours conflicts with it, the steward stage merges the base branch into yours. An agent resolves the files that both sides changed, and your tests run on the result. The pull request then waits for you to merge it.

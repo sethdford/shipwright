@@ -40,7 +40,7 @@ import { createWsHub } from "./services/server-ws.js";
 import { serveSharedPage } from "./services/shared-page.js";
 import {
   checkRemoteDaemonHealth, fetchGithubIssueSummary, readFactoryFeed, readWorktreeChangedFiles, readWorktreeDiff,
-  scaleRemoteDaemon, signalPid, startLocalDaemon, stopLocalDaemon, triggerDaemonPatrol, validateMachineFields,
+  scaleRemoteDaemon, sendRunMessage, signalPid, startLocalDaemon, stopLocalDaemon, triggerDaemonPatrol, validateMachineFields,
 } from "./services/subprocess-guards.js";
 import type { AuthMode, HealthResponse, WsData } from "./types/server.js";
 
@@ -173,7 +173,7 @@ async function handleOpsRoutes(req: Request, pathname: string, url: URL): Promis
   if (/^\/api\/(intervention\/|emergency-brake)/.test(pathname)) await feed.refresh();
   const interventionRes = await handleInterventionsAndDaemonRoute(req, pathname, {
     home: HOME, daemonStatePath: fleet.daemonStatePath, readDaemonState: fleet.readDaemonState,
-    activeJob: fleet.activeJob, runBulkIntervention, runActions, treeOk, runEmergencyBrake,
+    activeJob: fleet.activeJob, runBulkIntervention, runActions, sendRunMessage, treeOk, runEmergencyBrake,
     startLocalDaemon, stopLocalDaemon, signalPid, auditActor: sessions.auditActor, appendAuditLog: sessions.appendAuditLog,
   });
   if (interventionRes) return interventionRes;
