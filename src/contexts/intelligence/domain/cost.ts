@@ -177,23 +177,30 @@ function parseNonNegInt(raw: string | undefined, fallback = 0): number {
   return Number.parseInt(raw.trim(), 10);
 }
 
-function parseShowArgs(rest: readonly string[]): CostCommandRequest {
+function parsePeriodDays(raw: string | undefined): Result<number, string> {
+  const days = raw !== undefined && /^\d+$/.test(raw) ? Number.parseInt(raw, 10) : 0;
+  if (days < 1) {
+    return err(`Invalid --period: '${raw ?? ""}' (must be a whole number of days, 1 or more)`);
+  }
+  return ok(days);
+}
+
+function parseShowArgs(rest: readonly string[]): Result<CostCommandRequest, string> {
   let periodDays = 7;
   let json = false;
   let byStage = false;
   let byIssue = false;
   for (let i = 0; i < rest.length; i++) {
     const a = rest[i] ?? "";
-    if (a === "--period") {
-      periodDays = Math.max(1, parseNonNegInt(rest[i + 1], 7));
-      i++;
-    } else if (a.startsWith("--period=")) {
-      periodDays = Math.max(1, parseNonNegInt(a.slice("--period=".length), 7));
+    if (a === "--period" || a.startsWith("--period=")) {
+      const days = parsePeriodDays(a === "--period" ? rest[++i] : a.slice("--period=".length));
+      if (!days.ok) return days;
+      periodDays = days.value;
     } else if (a === "--json") json = true;
     else if (a === "--by-stage") byStage = true;
     else if (a === "--by-issue") byIssue = true;
   }
-  return { kind: "show", periodDays, json, byStage, byIssue };
+  return ok({ kind: "show", periodDays, json, byStage, byIssue });
 }
 
 function parseBudgetArgs(rest: readonly string[]): Result<CostCommandRequest, string> {
@@ -255,7 +262,7 @@ export function parseCostArgs(argv: readonly string[]): Result<CostCommandReques
   const sub = argv[0] ?? "help";
   const rest = argv.slice(1);
   if (sub === "help" || sub === "--help" || sub === "-h") return ok({ kind: "help" });
-  if (sub === "show") return ok(parseShowArgs(rest));
+  if (sub === "show") return parseShowArgs(rest);
   if (sub === "budget") return parseBudgetArgs(rest);
   if (sub === "record") return ok(parseRecordArgs(rest));
   if (sub === "record-outcome") {
