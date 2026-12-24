@@ -6,12 +6,17 @@ import { captureIO, commandContext } from "../../testing/cli-harness";
 import { prCommand } from "./pr";
 
 const NO_USAGE = { costUsd: 0, inputTokens: 0, outputTokens: 0, durationMs: 1 };
+const RUN_MARK = "Rounds up\n<!-- shipwright-idempotency-key: pipeline:r1:pr:feat/round -->";
 const PR: PrInfo = {
-  ...{ number: 42, title: "Round prices", body: "Rounds up", state: "OPEN" },
+  ...{ number: 42, title: "Round prices", body: RUN_MARK, state: "OPEN" },
   ...{ headRefName: "feat/round", baseRefName: "main", headRefOid: "abcdef1234567890" },
   ...{ mergeStateStatus: "CLEAN", reviewDecision: "", statusCheckRollup: [{ state: "SUCCESS" }] },
   ...{ createdAt: "2026-01-19T00:00:00Z", updatedAt: "2026-01-19T00:00:00Z" },
   ...{ reviews: [], commits: [{ committedDate: "2026-01-19T00:00:00Z" }], comments: [] },
+};
+const JUDGED = {
+  ...{ runId: "r1", seq: 1, at: "2026-01-19T00:00:00Z", type: "pipeline.merge_verdict" },
+  data: { pr: 42, headSha: PR.headRefOid, allowed: true, reasons: [] },
 };
 const finding = (severity: string, problem: string) => ({
   ...{ severity, file: "src/price.ts", line: 7, problem, fix: "Use Math.ceil." },
@@ -40,11 +45,9 @@ function world(answer?: object) {
     },
     nowMs: () => Date.parse("2026-01-20T00:00:00Z"),
     readConfig: () => ({ autoMergeEnabled: true, staleDays: 14 }),
-    readRiskTierRules: () => null,
     getPrInfo: async () => ok(pr()),
     getPrDiff: async () => ok(DIFF),
-    getPrChangedFiles: async () => ["src/price.ts"],
-    getCommitCheckRuns: async () => [{ status: "completed", conclusion: "success" }],
+    readRunJournal: async () => [JUDGED],
     listOpenAuthoredPrs: async () => ok([pr()]),
     commentOnPr: async (_n, body) => {
       seen.comments.push(body);

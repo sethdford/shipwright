@@ -1,7 +1,8 @@
 /** Port interface for `shipwright pr` (autonomous PR lifecycle management). */
+import type { JournalEntry } from "../../shared/kernel/durability";
 import type { AdapterError, AgentRunner } from "../../shared/kernel/ports";
 import type { Result } from "../../shared/kernel/result";
-import type { PrCheckRun, PrInfo, RiskTierRules } from "./domain/pr-lifecycle";
+import type { PrInfo } from "./domain/pr-lifecycle";
 
 export interface PrLifecycleConfig {
   readonly autoMergeEnabled: boolean;
@@ -18,14 +19,17 @@ export interface PrLifecyclePort {
   readonly agent: Pick<AgentRunner, "decide">;
   readonly nowMs: () => number;
   readonly readConfig: () => PrLifecycleConfig;
-  readonly readRiskTierRules: () => RiskTierRules | null;
   readonly getPrInfo: (prNumber: string) => Promise<Result<PrInfo, AdapterError>>;
   readonly getPrDiff: (prNumber: string) => Promise<Result<string, AdapterError>>;
-  readonly getPrChangedFiles: (prNumber: string) => Promise<readonly string[]>;
-  readonly getCommitCheckRuns: (headSha: string) => Promise<readonly PrCheckRun[] | null>;
+  /** What a pipeline run wrote down; empty for a run that this machine does not know. */
+  readonly readRunJournal: (runId: string) => Promise<readonly JournalEntry[]>;
   readonly listOpenAuthoredPrs: () => Promise<Result<readonly PrInfo[], AdapterError>>;
   readonly commentOnPr: (prNumber: number, body: string) => Promise<Result<void, AdapterError>>;
-  readonly mergePrSquash: (prNumber: number) => Promise<Result<void, AdapterError>>;
+  /** Merges only while `headSha` is still the newest commit. */
+  readonly mergePrSquash: (
+    prNumber: number,
+    headSha: string,
+  ) => Promise<Result<void, AdapterError>>;
   readonly closePr: (prNumber: number) => Promise<Result<void, AdapterError>>;
   readonly commentOnIssue: (
     issueNumber: number,

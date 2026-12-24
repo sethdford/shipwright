@@ -46,25 +46,11 @@ export interface PrInfo {
   readonly comments?: readonly PrCommentEntry[];
 }
 
-export interface PrCheckRun {
-  readonly status: string;
-  readonly conclusion: string | null;
-}
-
 export interface DiffReviewResult {
   readonly fileCount: number;
   readonly lineAdditions: number;
   readonly lineDeletions: number;
   readonly warnings: readonly string[];
-}
-
-export type RiskTier = "low" | "medium" | "high" | "critical";
-
-export interface RiskTierRules {
-  readonly critical?: readonly string[];
-  readonly high?: readonly string[];
-  readonly medium?: readonly string[];
-  readonly low?: readonly string[];
 }
 
 export function parsePrArgs(argv: readonly string[]): PrCommand {
@@ -111,65 +97,6 @@ export function extractOriginatingIssue(body: string): string | null {
   return match?.[1] ?? null;
 }
 
-export function evaluateHeadChecks(runs: readonly PrCheckRun[]): {
-  readonly ok: boolean;
-  readonly failed: number;
-  readonly pending: number;
-  readonly total: number;
-} {
-  let failed = 0;
-  let pending = 0;
-  for (const run of runs) {
-    if (run.conclusion === "failure" || run.conclusion === "cancelled") failed++;
-    if (run.status !== "completed") pending++;
-  }
-  return { ok: failed === 0 && pending === 0, failed, pending, total: runs.length };
-}
-
-export function countStaleApprovals(
-  reviews: readonly PrReviewEntry[],
-  latestCommitDate: string,
-): number {
-  if (!latestCommitDate) return 0;
-  return reviews.filter(
-    (r) =>
-      r.state === "APPROVED" &&
-      typeof r.submittedAt === "string" &&
-      r.submittedAt < latestCommitDate,
-  ).length;
-}
-
-function globToRegex(pattern: string): RegExp {
-  const escaped = pattern
-    .replace(/[.+^${}()|[\]\\]/g, "\\$&")
-    .replace(/\*\*/g, "__DOUBLESTAR__")
-    .replace(/\*/g, "[^/]*")
-    .replace(/__DOUBLESTAR__/g, ".*");
-  return new RegExp(`^${escaped}$`);
-}
-
-function matchesAnyPattern(files: readonly string[], patterns?: readonly string[]): boolean {
-  if (!patterns || patterns.length === 0) return false;
-  for (const pattern of patterns) {
-    if (!pattern) continue;
-    const re = globToRegex(pattern);
-    if (files.some((f) => re.test(f))) return true;
-  }
-  return false;
-}
-
-export function computePrRiskTier(
-  changedFiles: readonly string[],
-  rules: RiskTierRules | null,
-): RiskTier {
-  if (!rules) return "medium";
-  if (changedFiles.length === 0) return "low";
-  if (matchesAnyPattern(changedFiles, rules.critical)) return "critical";
-  if (matchesAnyPattern(changedFiles, rules.high)) return "high";
-  if (matchesAnyPattern(changedFiles, rules.medium)) return "medium";
-  return "low";
-}
-
 export function formatPrAge(createdAtIso: string, nowMs: number): string {
   const createdMs = Date.parse(createdAtIso);
   if (!Number.isFinite(createdMs)) return "0h";
@@ -210,7 +137,7 @@ export function buildMergeFeedbackComment(prNumber: number): string {
 const PASSED = new Set(["SUCCESS", "NEUTRAL", "SKIPPED"]);
 
 /** A check run has a conclusion once it ended; a commit status has a state. The worst one counts. */
-function checksVerdict(checks: readonly PrStatusCheckEntry[]): string {
+export function checksVerdict(checks: readonly PrStatusCheckEntry[]): string {
   if (checks.length === 0) return "no checks";
   const states = checks.map((c) => (c.conclusion || c.state || "PENDING").toUpperCase());
   const waiting = states.filter((s) => s === "PENDING" || s === "EXPECTED").length;
@@ -247,7 +174,7 @@ export function renderPrHelp(): string {
     "",
     "COMMANDS",
     "  review <number>      Have Claude review the diff and post what it found, once per commit",
-    "  merge <number>       Attempt auto-merge (checks CI, conflicts, reviews, then merges)",
+    "  merge <number>       Merge what the pipeline's merge rule allows, once it is green",
     "  cleanup               Close PRs of Shipwright that nobody worked on for the configured days (default 14)",
     "  status                Show all open Shipwright PRs with lifecycle state",
     "  patrol                Run full PR lifecycle patrol (review + merge + cleanup)",
