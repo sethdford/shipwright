@@ -1,6 +1,7 @@
 import type { Durability } from "../../shared/kernel/durability";
 import type { AdapterError, AgentRunner, FileReader } from "../../shared/kernel/ports";
 import type { Result } from "../../shared/kernel/result";
+import type { PipelineAcceptancePort } from "./acceptance-ports";
 import type { HistoricalFailureSignal } from "./domain/critic-rubric";
 import type { ProgressKind } from "./domain/progress";
 import type { RunLessonsPort } from "./lesson-ports";
@@ -83,6 +84,9 @@ export interface CriticRubricPort {
   loadRecentFailures(limit?: number): Promise<readonly HistoricalFailureSignal[]>;
 }
 
+/** Runs the locked acceptance tests in the loop's checkout. */
+export type LockedTestsPort = Required<Pick<PipelineAcceptancePort, "runLocked">>;
+
 export interface LoopPorts {
   readonly durability: Durability;
   readonly agent: AgentRunner;
@@ -97,6 +101,7 @@ export interface LoopPorts {
   readonly explorer?: LoopExplorerPort;
   readonly criticRubric?: CriticRubricPort;
   readonly lessons?: RunLessonsPort;
+  readonly lockedTests?: LockedTestsPort;
   readonly now: () => number;
   readonly sleep: (ms: number) => Promise<void>;
   readonly cwd: () => string;

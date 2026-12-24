@@ -39,6 +39,8 @@ export interface BuildContext {
   readonly goal: string;
   readonly fastCmd?: string;
   readonly lockedTests: readonly string[];
+  /** The lock of those tests. Not for the workers of a task DAG: one task cannot pass them alone. */
+  readonly lockFile?: string;
 }
 
 export async function createBuildContext(
@@ -57,7 +59,8 @@ export async function createBuildContext(
       ? ctx.ports.intelligence?.selectFastTestCmd?.(ctx.repoRoot, state.baseBranch)
       : undefined,
   ]);
-  return { baseSha, testCmd, goal, fastCmd, lockedTests: locked.tests };
+  const { tests: lockedTests, lockFile } = locked;
+  return { baseSha, testCmd, goal, fastCmd, lockedTests, lockFile };
 }
 
 export async function buildLoopRequest(
@@ -89,6 +92,7 @@ export async function buildLoopRequest(
     ...(auditAgent ? { auditAgent: true } : {}),
     issueNumber: state.issueNumber,
     ...(b.lockedTests.length > 0 ? { lockedTests: b.lockedTests } : {}),
+    ...(b.lockFile ? { lockFile: b.lockFile } : {}),
     lessonRun: { repoRoot: ctx.repoRoot, runId: state.runId },
   };
 }

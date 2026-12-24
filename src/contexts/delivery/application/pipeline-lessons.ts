@@ -1,6 +1,6 @@
 /** The pipeline's side of learning from failures: a gate fails, a build repairs it, the gate passes. */
 
-import { withoutLoopMarkers } from "../domain/loop-convergence";
+import { withoutLoopMarkers } from "../domain/loop-markers";
 import type { OpenFailure, PipelineState, StageId } from "../domain/pipeline-types";
 import type { PipelinePorts } from "../pipeline-ports";
 

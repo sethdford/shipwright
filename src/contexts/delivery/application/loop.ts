@@ -35,11 +35,11 @@ import {
   deniedLines,
   executeLoopIteration,
   type IterationResult,
-  runLoopTestGate,
 } from "./loop-iteration";
 import { learnFromGate, noteLoopFinished, openWithLessons } from "./loop-lessons";
 import { journalTestGateAndProgress } from "./loop-progress";
 import { acquireLoopLease, LOOP_LEASE_MS, prepareLoopRun } from "./loop-session";
+import { runLoopTestGate } from "./loop-test-gate";
 import { withMeteredAgent } from "./metered-agent";
 import { withLeaseKeepAlive } from "./pipeline-lease";
 

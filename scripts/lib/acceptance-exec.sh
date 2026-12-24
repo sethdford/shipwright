@@ -15,7 +15,7 @@
 # CLAUDE_MODEL, and for `prepare` ACCEPTANCE_OBJECTION: why the engineer says that no correct change can
 # pass the locked tests (ADR-0058). Progress lines go to stdout; the outcome goes to FILE as one JSON object:
 #   {"status": "locked|not_testable|failed|passed|warned|none", "detail", "brief",
-#    "tests": [paths], "replaced": why the first locked tests were replaced, "verdict": what the reader
+#    "tests": [paths], "lockFile": the lock that the gate trusts, "replaced": why the first locked tests were replaced, "verdict": what the reader
 #    said about an objection, "inputTokens", "outputTokens", "costUsd"}
 # Exit 0 whenever FILE was written, whatever the status; anything else means "could not run".
 set -euo pipefail
@@ -65,18 +65,20 @@ export GIT_COMMITTER_NAME="$GIT_AUTHOR_NAME" GIT_COMMITTER_EMAIL="$GIT_AUTHOR_EM
 
 # write_result STATUS DETAIL — the outcome, with the lock's tests and the builder's brief.
 write_result() {
-    local lock tests='[]' brief="" replaced=""
+    local lock lock_file="" tests='[]' brief="" replaced=""
     lock=$(acceptance_lock_file)
     if [[ "$1" != "failed" && "$1" != "none" && "$1" != "not_testable" && -f "$lock" ]]; then
+        lock_file="$lock"
         tests=$(jq -c '[.tests[]?.path]' "$lock")
         brief=$(acceptance_build_brief)
         replaced=$(head -c 2000 "$(acceptance_replaced_file)" 2>/dev/null || true)
     fi
     jq -n --arg status "$1" --arg detail "$2" --arg brief "$brief" --argjson tests "$tests" \
         --arg replaced "$replaced" --arg verdict "${ACCEPTANCE_VERDICT:-}" \
+        --arg lock "$lock_file" \
         --argjson in "${TOTAL_INPUT_TOKENS:-0}" --argjson out "${TOTAL_OUTPUT_TOKENS:-0}" \
         --argjson usd "${TOTAL_COST_USD:-0}" \
-        '{status: $status, detail: $detail, brief: $brief, tests: $tests, replaced: $replaced, verdict: $verdict,
+        '{status: $status, detail: $detail, brief: $brief, tests: $tests, lockFile: $lock, replaced: $replaced, verdict: $verdict,
           inputTokens: $in, outputTokens: $out, costUsd: $usd}' > "$RESULT"
 }
 

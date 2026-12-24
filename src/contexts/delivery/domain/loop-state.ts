@@ -201,7 +201,7 @@ export function buildLoopPrompt(
     "## Instructions",
     "Work toward completing the goal provided in the data section below.",
     "Your shell has no network. Stage files by name: the sandbox adds placeholder files such as `.bashrc` and `.gitconfig` that `git add -A` cannot add, so ignore them in `git status`.",
-    "Make incremental, tested commits. When the goal is fully achieved and all tests pass, output `LOOP_COMPLETE`.",
+    "Make incremental, tested commits. When the goal is fully achieved and all tests pass, output `LOOP_COMPLETE` on a line of its own.",
     "If the goal was already met before you changed anything, change nothing: confirm it with the tests, then output one line `ALREADY_DONE: <evidence>` naming the file:line or commit that already does it.",
     ...objectionRule(opts.lockedTests),
   ];
