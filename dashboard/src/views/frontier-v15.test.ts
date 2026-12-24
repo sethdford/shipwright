@@ -49,7 +49,7 @@ describe("Dashboard Frontier Studio v13–v15 cards", () => {
           JSON.stringify({
             version: "15.0.0",
             totalEngines: 6,
-            telemetry: { honestyLocksVerified: 1, gateMutatorRuns: 1, statementProbesRun: 4, lratProofsVerified: 2, droTailCertsRun: 1 },
+            telemetry: { specLocksVerified: 7, liveGateMutationsKilled: 10, statementProbesRun: 4, lratProofsVerified: 2, droBoundsCertified: 3 },
             engines: [{ name: "Honesty Lock", command: "shipwright guard lock", status: "available", detail: "L1/L5/L6" }],
           }),
         );
@@ -62,6 +62,10 @@ describe("Dashboard Frontier Studio v13–v15 cards", () => {
     expect(root.querySelector("#v15-telemetry-bar")?.textContent).toContain("file on disk");
     expect(root.querySelector("#v15-engines-grid")?.textContent).toContain("Closed-Loop Lean 4");
     expect(root.querySelector("#v14-verdict-badge")?.textContent).toBe("v15.0.0 · 6 commands · not used yet");
+    // The names that /api/frontier/v13 answers with.
+    expect(root.querySelector("#v13-telemetry-bar")?.textContent).toBe(
+      "Honesty Locks: 7 · Gate Mutants Killed: 10 · Z3 Probes: 4 · LRAT Verified: 2 · DRO Certified: 3",
+    );
     expect(root.querySelector("#v13-verdict-badge")?.textContent).toBe("v15.0.0 · 6 commands · not used yet");
   });
 });

@@ -4,6 +4,7 @@ import { createA2AStreamResponse, dispatchA2ARpc } from "../services/a2a-tasks.j
 import { loadAutonomyV5Scorecard, loadBeyondFrontierV6Scorecard } from "../services/autonomy-scorecard.js";
 import { buildDashboardAgentCard, loadModelRoiSummary } from "../services/frontier.js";
 import { loadFrontierControlSummary } from "../services/frontier-control.js";
+import { loadFrontierScorecard } from "../services/frontier-versions.js";
 import { ingestGitHubWebhook } from "../services/github-webhook-ingest.js";
 import {
   createTraceStreamResponse,
@@ -16,15 +17,6 @@ import { describeDurabilityBackend } from "../services/postgres-durability-reade
 import { parseWindowDays } from "../services/quality-sources.js";
 import { listSreIncidents, triggerSreIncident } from "../services/sre-triggers.js";
 import { loadV7ZeroReviewScorecard } from "../services/v7-zero-review.js";
-import { loadV8FrontierScorecard } from "../services/v8-frontier.js";
-import { loadV9FrontierScorecard } from "../services/v9-frontier.js";
-import { loadV12SingularityScorecard } from "../services/v12-singularity.js";
-import { loadV13ResearchScorecard } from "../services/v13-ai-research.js";
-import { loadV14MachineScorecard } from "../services/v14-machine-verified.js";
-import { loadV15ClosedLoopScorecard } from "../services/v15-closed-loop.js";
-import { loadV16EnterpriseScorecard } from "../services/v16-enterprise-packs.js";
-import { loadV17FrontierScorecard } from "../services/v17-frontier-mesh.js";
-import { loadV18FrontierScorecard } from "../services/v18-frontier-mesh.js";
 
 function jsonResponse(payload: unknown, status = 200, pretty = false): Response {
   const body = pretty ? JSON.stringify(payload, null, 2) : JSON.stringify(payload);
@@ -96,15 +88,10 @@ export async function handleFrontierRoute(
   if (p === "/api/frontier/autonomy-v5") return jsonResponse(loadAutonomyV5Scorecard(env.home));
   if (p === "/api/frontier/v6") return jsonResponse(loadBeyondFrontierV6Scorecard(env.home));
   if (p === "/api/frontier/v7") return jsonResponse(loadV7ZeroReviewScorecard(env.home, env.version));
-  if (p === "/api/frontier/v8") return jsonResponse(loadV8FrontierScorecard(env.version));
-  if (p === "/api/frontier/v9") return jsonResponse(loadV9FrontierScorecard(env.home, env.version));
-  if (p === "/api/frontier/v12") return jsonResponse(loadV12SingularityScorecard(env.home, env.version));
-  if (p === "/api/frontier/v13") return jsonResponse(loadV13ResearchScorecard(env.home, env.version));
-  if (p === "/api/frontier/v14") return jsonResponse(loadV14MachineScorecard(env.home, env.version));
-  if (p === "/api/frontier/v15") return jsonResponse(loadV15ClosedLoopScorecard(env.home, env.version));
-  if (p === "/api/frontier/v16") return jsonResponse(loadV16EnterpriseScorecard(env.home, env.version));
-  if (p === "/api/frontier/v17") return jsonResponse(loadV17FrontierScorecard(env.home, env.version));
-  if (p === "/api/frontier/v18") return jsonResponse(loadV18FrontierScorecard(env.home, env.version));
+  if (p.startsWith("/api/frontier/v")) {
+    const card = loadFrontierScorecard(p.slice("/api/frontier/".length), env.home, env.version);
+    return card ? jsonResponse(card) : null;
+  }
   if (p === "/api/frontier/hitl") return jsonResponse({ actions: listHitlActions(env.home) });
   if (p === "/api/frontier/trace-stream") return createTraceStreamResponse(env.home, url.searchParams.get("once") === "1", CORS_HEADERS);
   if (p === "/api/otlp/canary-status") {
