@@ -3,12 +3,15 @@ name: Shipwright Merge Record
 # The public merge record (ADR-0056): after each pipeline run, and once a day for merges a person
 # made in between, counts what happened to every issue the pipeline tried and writes it to
 # record/ on the shipwright-data branch. The website's record page is rebuilt from that file.
+# GitHub sends no workflow_run event for a run that the dispatcher started with the built-in token,
+# so an hourly look finds those: it counts only when a run has ended since the last record.
 on:
   workflow_run:
     workflows: ["Shipwright Pipeline"]
     types: [completed]
   schedule:
     - cron: "45 6 * * *"
+    - cron: "20 * * * *"
   workflow_dispatch: {}
 
 permissions:
@@ -32,26 +35,53 @@ jobs:
       GH_REPO: ${{ github.repository }}
 
     steps:
+      # The 10 minutes cover a run that ended while the last count was being made.
+      - name: See whether a run ended since the last record
+        id: look
+        env:
+          SCHEDULE: ${{ github.event.schedule }}
+        run: |
+          set -euo pipefail
+          if [[ "$SCHEDULE" != "20 * * * *" ]]; then
+            echo "due=true" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          counted=$(gh api "repos/$GH_REPO/contents/record/merge-record.json?ref=shipwright-data" \
+            -H "Accept: application/vnd.github.raw+json" \
+            --jq '.generatedAt | sub("[.][0-9]+Z$"; "Z") | fromdate - 600 | todate')
+          ended=$(gh api "repos/$GH_REPO/actions/workflows/shipwright-pipeline.yml/runs?status=completed&per_page=30" \
+            --jq '[.workflow_runs[].updated_at] | max // ""')
+          echo "counted up to $counted, last run ended $ended"
+          if [[ "$ended" > "$counted" ]]; then
+            echo "due=true" >> "$GITHUB_OUTPUT"
+          fi
+
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        if: steps.look.outputs.due == 'true'
         with:
           persist-credentials: false
 
       - name: Set up Bun
+        if: steps.look.outputs.due == 'true'
         uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
         with:
           bun-version: 1.4.5
 
       - name: Restore the shared event log
+        if: steps.look.outputs.due == 'true'
         run: scripts/ci/state-sync.sh restore record
 
       # A failed read fails the job and leaves the last record in place: never a shorter one.
       - name: Count what happened to every issue
+        if: steps.look.outputs.due == 'true'
         run: >-
           bun tools/record/run.ts --repo "$GITHUB_REPOSITORY"
           --events "$HOME/.shipwright/events.jsonl" --out "$HOME/.shipwright/record"
 
       - name: Save the record
+        if: steps.look.outputs.due == 'true'
         run: scripts/ci/state-sync.sh persist record record
 
       - name: Rebuild the website's record page
+        if: steps.look.outputs.due == 'true'
         run: gh workflow run website.yml --ref main
