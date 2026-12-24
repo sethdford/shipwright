@@ -1,25 +1,19 @@
 /** Application use case for `shipwright pr`. Pure F2 — depends only on PrLifecyclePort. */
+import { lastWorkedOnMs, openedByShipwright } from "../domain/pr-activity";
 import {
-  analyzePrDiff,
   buildMergeFeedbackComment,
-  buildReviewCommentBody,
   buildStaleCloseComment,
   computePrRiskTier,
   countStaleApprovals,
   evaluateHeadChecks,
   extractOriginatingIssue,
-  isShipwrightPrTitle,
   type PrCommand,
   type PrInfo,
   renderPrHelp,
   renderPrStatusTable,
 } from "../domain/pr-lifecycle";
-import type { PrLifecyclePort } from "../pr-ports";
-
-export interface PrIO {
-  readonly out: (line: string) => void;
-  readonly err: (line: string) => void;
-}
+import type { PrIO, PrLifecyclePort } from "../pr-ports";
+import { reviewPr } from "./pr-review";
 
 /** The open pull requests, or null after saying that GitHub did not answer. */
 async function openPrs(port: PrLifecyclePort, io: PrIO): Promise<readonly PrInfo[] | null> {
@@ -27,43 +21,6 @@ async function openPrs(port: PrLifecyclePort, io: PrIO): Promise<readonly PrInfo
   if (res.ok) return res.value;
   io.err(`✗ GitHub did not list the pull requests: ${res.error.message}`);
   return null;
-}
-
-async function handleReview(prNumber: string, port: PrLifecyclePort, io: PrIO): Promise<number> {
-  if (!prNumber) {
-    io.err("✗ PR number required");
-    io.out(renderPrHelp());
-    return 1;
-  }
-  io.out(`▸ Running review pass on PR #${prNumber}...`);
-  const infoRes = await port.getPrInfo(prNumber);
-  if (!infoRes.ok) {
-    io.err(`✗ Failed to fetch PR #${prNumber}: ${infoRes.error.message}`);
-    return 1;
-  }
-  const pr = infoRes.value;
-  io.out(`▸ PR: ${pr.title} (branch: ${pr.headRefName})`);
-  const diffRes = await port.getPrDiff(prNumber);
-  if (!diffRes.ok) {
-    io.err(`✗ Failed to get PR diff: ${diffRes.error.message}`);
-    return 1;
-  }
-  if (!diffRes.value.trim()) {
-    io.err(`⚠ No diff found for PR #${prNumber}`);
-    return 1;
-  }
-  const analysis = analyzePrDiff(diffRes.value);
-  io.out(
-    `▸ Diff analysis: ${analysis.fileCount} files, +${analysis.lineAdditions}/-${analysis.lineDeletions} lines`,
-  );
-  const commented = await port.commentOnPr(pr.number, buildReviewCommentBody(analysis));
-  if (!commented.ok) io.err("⚠ Failed to post review comment");
-  io.out(`✓ Review complete for PR #${prNumber} (${analysis.warnings.length} issues found)`);
-  await port.emitEvent("pr.review_complete", {
-    pr: prNumber,
-    issues_found: analysis.warnings.length,
-  });
-  return 0;
 }
 
 async function checkHeadDiscipline(pr: PrInfo, port: PrLifecyclePort, io: PrIO): Promise<boolean> {
@@ -185,11 +142,17 @@ async function handleCleanup(port: PrLifecyclePort, io: PrIO): Promise<number> {
   if (prs === null) return 1;
   let closedCount = 0;
   for (const pr of prs) {
-    if (!isShipwrightPrTitle(pr.title)) continue;
-    const createdMs = Date.parse(pr.createdAt);
-    if (!Number.isFinite(createdMs) || now - createdMs <= staleMs) continue;
-    const ageDays = Math.floor((now - createdMs) / 86_400_000);
-    io.out(`▸ Closing stale PR #${pr.number}: ${pr.title} (${ageDays} days old)`);
+    if (now - Date.parse(pr.createdAt) <= staleMs) continue;
+    const details = await port.getPrInfo(String(pr.number));
+    if (!details.ok) {
+      io.err(`✗ Left PR #${pr.number} open: ${details.error.message}`);
+      continue;
+    }
+    const idleMs = now - lastWorkedOnMs(details.value);
+    const idleTooLong = Number.isFinite(idleMs) && idleMs > staleMs;
+    if (!openedByShipwright(details.value) || !idleTooLong) continue;
+    const ageDays = Math.floor(idleMs / 86_400_000);
+    io.out(`▸ Closing stale PR #${pr.number}: ${pr.title} (no work for ${ageDays} days)`);
     await port.commentOnPr(pr.number, buildStaleCloseComment(pr.number, ageDays));
     const closed = await port.closePr(pr.number);
     if (closed.ok) {
@@ -217,11 +180,15 @@ async function handlePatrol(port: PrLifecyclePort, io: PrIO): Promise<number> {
   io.out("▸ Phase 1: Reviewing open PRs...");
   const open = await openPrs(port, io);
   if (open === null) return 1;
+  const blocked = new Set<number>();
   for (const pr of open) {
-    await handleReview(String(pr.number), port, io);
+    if ((await reviewPr(String(pr.number), port, io)) === "blocking") blocked.add(pr.number);
   }
   io.out("▸ Phase 2: Attempting auto-merges...");
-  for (const pr of open) {
+  for (const { number } of open.filter((pr) => blocked.has(pr.number))) {
+    io.out(`▸ Not merging PR #${number}: the review found something that blocks it`);
+  }
+  for (const pr of open.filter((p) => !blocked.has(p.number))) {
     await handleMerge(String(pr.number), port, io);
   }
   io.out("▸ Phase 3: Cleaning up stale PRs...");
@@ -241,7 +208,7 @@ export async function runPrLifecycle(
       io.out(renderPrHelp());
       return 0;
     case "review":
-      return handleReview(cmd.prNumber, port, io);
+      return (await reviewPr(cmd.prNumber, port, io)) === null ? 1 : 0;
     case "merge":
       return handleMerge(cmd.prNumber, port, io);
     case "cleanup":

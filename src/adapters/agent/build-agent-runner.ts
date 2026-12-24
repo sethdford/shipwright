@@ -1,4 +1,4 @@
-import type { ModelProvider } from "../../contexts/intelligence";
+import { configuredProviders, type ModelProvider } from "../../contexts/intelligence";
 import type { AgentRunner, ProcessRunner } from "../../shared/kernel/ports";
 import { err, ok, type Result } from "../../shared/kernel/result";
 import { BunProcessRunner } from "../process/bun-process-runner";
@@ -112,30 +112,30 @@ function wrapMultiModel(
   primary: AgentRunner,
   env: Readonly<Record<string, string | undefined>>,
 ): AgentRunner {
-  const flag = (env.SHIPWRIGHT_MULTI_MODEL ?? "").trim().toLowerCase();
-  if (flag !== "1" && flag !== "true") return primary;
+  const setUp = new Set(configuredProviders(env));
+  if (setUp.size === 1) return primary;
   const providers: Partial<Record<ModelProvider, AgentRunner>> = { anthropic: primary };
-  if (env.OPENAI_API_KEY?.trim()) {
+  if (setUp.has("openai")) {
     providers.openai = new OpenAiCompatibleAgentRunner({
       name: "openai",
       baseUrl: env.OPENAI_BASE_URL?.trim() || "https://api.openai.com/v1",
-      apiKey: env.OPENAI_API_KEY.trim(),
+      apiKey: env.OPENAI_API_KEY?.trim(),
       defaultModel: "gpt-5.3-codex",
     });
   }
-  if (env.GEMINI_API_KEY?.trim()) {
+  if (setUp.has("google")) {
     providers.google = new OpenAiCompatibleAgentRunner({
       name: "google",
       baseUrl:
         env.GEMINI_BASE_URL?.trim() || "https://generativelanguage.googleapis.com/v1beta/openai",
-      apiKey: env.GEMINI_API_KEY.trim(),
+      apiKey: env.GEMINI_API_KEY?.trim(),
       defaultModel: "gemini-2.5-pro",
     });
   }
-  if (env.SHIPWRIGHT_LOCAL_LLM_URL?.trim()) {
+  if (setUp.has("local")) {
     providers.local = new OpenAiCompatibleAgentRunner({
       name: "local",
-      baseUrl: env.SHIPWRIGHT_LOCAL_LLM_URL.trim(),
+      baseUrl: env.SHIPWRIGHT_LOCAL_LLM_URL?.trim() ?? "",
       defaultModel: env.SHIPWRIGHT_LOCAL_LLM_MODEL?.trim() || "local/qwen2.5-coder-32b",
     });
   }

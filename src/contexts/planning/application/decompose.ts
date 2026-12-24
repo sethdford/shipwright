@@ -1,9 +1,9 @@
 /** Pure F2 application use case for `shipwright decompose`. */
+import { err, type Result } from "../../../shared/kernel/result";
 import {
   analyzeCriticalPath,
   type DecomposeAnalysis,
   type DecomposeCommandRequest,
-  mockDecomposeAnalysis,
   parseDecomposeAnalysis,
   parseDecomposeArgs,
   renderDecomposeHelp,
@@ -12,6 +12,7 @@ import {
   visualizeDecomposeDag,
 } from "../domain/decompose";
 import type { DecomposePort } from "../ports";
+import { analyzeIssue } from "./decompose-analysis";
 
 export interface DecomposeRunOutcome {
   readonly exitCode: number;
@@ -22,16 +23,11 @@ export interface DecomposeRunOutcome {
 async function resolveAnalysis(
   issue: string,
   port: DecomposePort,
-): Promise<
-  | { readonly ok: true; readonly value: DecomposeAnalysis }
-  | { readonly ok: false; readonly error: string }
-> {
-  const issueNum = Number.parseInt(issue, 10);
-  if (!Number.isInteger(issueNum) || issueNum <= 0)
-    return { ok: false, error: `Invalid issue number: ${issue}` };
-  if (port.isOffline()) return { ok: true, value: mockDecomposeAnalysis(issueNum) };
-  const live = await port.analyzeRemoteIssue(issueNum);
-  return live.ok ? { ok: true, value: live.value } : { ok: false, error: live.error.message };
+): Promise<Result<DecomposeAnalysis, string>> {
+  const issueNum = Number(issue);
+  if (!Number.isInteger(issueNum) || issueNum <= 0) return err(`Invalid issue number: ${issue}`);
+  if (port.isOffline()) return err("Reading an issue needs GitHub, and NO_GITHUB is set");
+  return analyzeIssue(port, issueNum);
 }
 
 async function handleAnalyze(issue: string, port: DecomposePort): Promise<DecomposeRunOutcome> {
@@ -43,7 +39,7 @@ async function handleAnalyze(issue: string, port: DecomposePort): Promise<Decomp
     complexity: a.complexity_score,
   });
   const tail = a.should_decompose
-    ? `⚠ Issue is too ambitious (complexity=${a.complexity_score}, hours=${a.estimated_hours})\nRun 'sw decompose ${issue}' to auto-create subtasks\n`
+    ? `⚠ Issue is too ambitious (complexity=${a.complexity_score}, hours=${a.estimated_hours})\nRun 'shipwright decompose decompose ${issue}' to save the subtasks for the pipeline\n`
     : "✓ Issue is simple enough for a single pipeline run\n";
   return {
     exitCode: 0,
@@ -68,19 +64,28 @@ async function handleDecomposeOrAuto(
       stderr: "",
     };
   }
-  const created = await port.savePlan(a);
-  if (!created.ok) return { exitCode: 1, stdout: "", stderr: `✗ ${created.error.message}\n` };
+  const saved = await port.savePlan(a);
+  if (!saved.ok) return { exitCode: 1, stdout: "", stderr: `✗ ${saved.error.message}\n` };
   await port.recordEvent(silent ? "decompose.auto_completed" : "decompose.completed", {
     issue: a.issue_number,
-    subtaskCount: created.value.length,
+    subtaskCount: a.subtasks.length,
   });
-  if (silent) return { exitCode: 0, stdout: "", stderr: "" };
-  const bullets = created.value.map((n) => `  - #${n}`).join("\n");
-  return {
-    exitCode: 0,
-    stdout: `\n▸ Decomposing Issue #${issue}\n\n▸ Creating subtask plan...\n\n✓ Issue #${issue} decomposed into ${created.value.length} subtasks:\n${bullets}\n`,
-    stderr: "",
-  };
+  return { exitCode: 0, stdout: silent ? "" : renderSaved(a), stderr: "" };
+}
+
+function renderSaved(a: DecomposeAnalysis): string {
+  const after = (deps: readonly number[]) =>
+    deps.length > 0 ? ` (after ${deps.map((d) => d + 1).join(", ")})` : "";
+  return [
+    "",
+    `▸ Issue #${a.issue_number}: ${a.reasoning}`,
+    "",
+    `✓ Split into ${a.subtasks.length} subtasks:`,
+    ...a.subtasks.map((t, i) => `  ${i + 1}. ${t.title}${after(t.depends_on)}`),
+    "",
+    `Saved. 'shipwright pipeline start --issue ${a.issue_number}' plans with them. No GitHub issues were created.`,
+    "",
+  ].join("\n");
 }
 
 async function handleSchedule(

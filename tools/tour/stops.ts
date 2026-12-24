@@ -8,7 +8,7 @@ const NO_GITHUB = /cannot verify \(failed\): gh exited 1/;
 const PASS = (name: string): RegExp => new RegExp(`${name}.* \\[PASS\\]`);
 
 const SAFETY: readonly Stop[] = [
-  { argv: "hello", says: /^hello world$/ },
+  { argv: "hello", says: /^hello world \(shipwright \d+\.\d+\.\d+\)$/ },
   { argv: "breaker status", code: 1, says: NO_GITHUB },
   { argv: "intake check --title Add", code: 1, says: NO_GITHUB },
   { argv: "scorecard", code: 1, says: NO_GITHUB },

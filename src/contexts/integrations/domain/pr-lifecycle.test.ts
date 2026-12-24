@@ -1,13 +1,12 @@
 import { describe, expect, test } from "bun:test";
+import { openedByShipwright } from "./pr-activity";
 import {
   analyzePrDiff,
-  buildReviewCommentBody,
   computePrRiskTier,
   countStaleApprovals,
   evaluateHeadChecks,
   extractOriginatingIssue,
   formatPrAge,
-  isShipwrightPrTitle,
   parsePrArgs,
   renderPrStatusTable,
 } from "./pr-lifecycle";
@@ -24,17 +23,15 @@ describe("pr-lifecycle domain", () => {
     expect(parsePrArgs(["bogus"])).toEqual({ kind: "unknown", subcommand: "bogus" });
   });
 
-  test("analyzePrDiff counts files/lines and flags HACK/TODO and console.log", () => {
-    const clean = analyzePrDiff("diff --git a/a.ts b/a.ts\n+const x = 1;\n-const x = 0;\n");
+  test("analyzePrDiff counts changed lines, not the file headers, and names a change that is too large", () => {
+    const header = "diff --git a/a.ts b/a.ts\n--- a/a.ts\n+++ b/a.ts\n";
+    const clean = analyzePrDiff(`${header}+const x = 1;\n-const x = 0;\n`);
     expect(clean.fileCount).toBe(1);
     expect(clean.lineAdditions).toBe(1);
     expect(clean.lineDeletions).toBe(1);
     expect(clean.warnings).toHaveLength(0);
-    expect(buildReviewCommentBody(clean)).toContain("No concerning patterns detected");
-
-    const dirty = analyzePrDiff("diff --git a/a.ts b/a.ts\n+// TODO fix\n+console.log('hi');\n");
-    expect(dirty.warnings).toHaveLength(2);
-    expect(buildReviewCommentBody(dirty)).toContain("Issues found:** 2");
+    const large = analyzePrDiff(header + "+x\n".repeat(501));
+    expect(large.warnings.join()).toContain("Large addition (501 lines)");
   });
 
   test("extractOriginatingIssue finds closes/fixes/resolves references", () => {
@@ -78,9 +75,10 @@ describe("pr-lifecycle domain", () => {
     expect(computePrRiskTier(["a.ts"], null)).toBe("medium");
   });
 
-  test("isShipwrightPrTitle, formatPrAge, and renderPrStatusTable", () => {
-    expect(isShipwrightPrTitle("Pipeline: Fix issue #42")).toBe(true);
-    expect(isShipwrightPrTitle("chore: bump deps")).toBe(false);
+  test("openedByShipwright, formatPrAge, and renderPrStatusTable", () => {
+    const mark = "<!-- shipwright-idempotency-key: pipeline:r1:pr:feat/x -->";
+    expect(openedByShipwright({ body: `Closes #42\n\n${mark}` })).toBe(true);
+    expect(openedByShipwright({ body: "Fixes an issue in the pipeline" })).toBe(false);
     expect(formatPrAge("2026-01-01T00:00:00Z", Date.parse("2026-01-03T00:00:00Z"))).toBe("2d");
     expect(renderPrStatusTable([], Date.now())).toBe("No open pull requests");
   });

@@ -1,5 +1,6 @@
 /** Application use case for `shipwright evolve-harness`. */
 import type { FileReader, WorkspaceStore } from "../../../shared/kernel/ports";
+import { endsRun, type RunEvent } from "../../../shared/kernel/run-history";
 import { evaluateMultiVariantFdr } from "../domain/fdr-calibration";
 import { evolveHarness } from "../domain/harness-evolve";
 import {
@@ -67,8 +68,13 @@ function costUsdFor(rec: Record<string, unknown>) {
 function passedFor(rec: Record<string, unknown>, status: string | undefined) {
   if (typeof rec.passed === "boolean") return rec.passed;
   if (status) return status === "success" || status === "completed" || status === "merged";
-  return rec.type === "pipeline_completed";
+  if (typeof rec.result === "string") return rec.result === "success" || rec.result === "merged";
+  return rec.type === "pipeline_completed" || rec.type === "pipeline_complete";
 }
+
+/** A sample has no `type`. In an event log only the event that ends a run stands for that run. */
+const isFinishedRun = (rec: Record<string, unknown>): boolean =>
+  rec.type === undefined || rec.type === "pipeline_completed" || endsRun(rec as RunEvent);
 
 function toObservedRun(rec: Record<string, unknown>, idx: number): ObservedRun {
   const runId = String(rec.runId ?? rec.run_id ?? rec.issue ?? `run-${idx}`);
@@ -127,7 +133,7 @@ export async function runEvolveHarness(
   }
   const rawRecords = await loadRawRecords(parsed.eventsPath, deps, io);
   if (rawRecords === null) return 1;
-  const observations = rawRecords.map(toObservedRun);
+  const observations = rawRecords.filter(isFinishedRun).map(toObservedRun);
   if (parsed.mode === "mgm" || parsed.mode === "hybrid") {
     const prev = await loadPersistedArchive(deps.workspace);
     const { archive, trajectories, evals } = buildMgmInputs(observations, prev.genomes);

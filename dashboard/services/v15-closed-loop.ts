@@ -11,7 +11,7 @@ export interface V15ClosedLoopEngine {
   readonly name: string;
   readonly layer: "lean4-cic-bridge" | "cet-hermetic-isolation" | "pq-machine-receipt";
   readonly command: string;
-  readonly status: "active";
+  readonly status: "available";
   readonly detail: string;
 }
 
@@ -31,8 +31,6 @@ export interface V15ClosedLoopScorecard {
   readonly version: string;
   readonly adr: "ADR-0040";
   readonly generation: "closed-loop-lean4-cic-cet-hermetic-pq-receipts";
-  readonly zeroBashCommands: "100/100";
-  readonly enginesActive: number;
   readonly totalEngines: number;
   readonly telemetry: V15LiveTelemetry;
   readonly engines: readonly V15ClosedLoopEngine[];
@@ -44,7 +42,7 @@ const V15_ENGINES: readonly V15ClosedLoopEngine[] = [
     name: "Closed-Loop Lean 4.37.1 -> ExportCic -> Zero-Crate Rust CIC Bridge",
     layer: "lean4-cic-bridge",
     command: "shipwright prove dual-kernel --lean4-bridge",
-    status: "active",
+    status: "available",
     detail:
       "Compiles real ShipwrightKernel/CicExportable.lean (--trust=0), exports compiled Lean 4 Environment AST to lean4export v3.0 wire stream, and re-typechecks all 9 decls / 8 theorems independently in zero-crate Rust CIC.",
   },
@@ -53,7 +51,7 @@ const V15_ENGINES: readonly V15ClosedLoopEngine[] = [
     name: "ELF64 Hardware Intel CET (IBT/SHSTK) & Hermetic Namespace/RLimit Sandbox",
     layer: "cet-hermetic-isolation",
     command: "shipwright guard sandbox --hermetic && shipwright prove binary --require-cet",
-    status: "active",
+    status: "available",
     detail:
       "Audits PT_GNU_PROPERTY Intel CET IBT/SHSTK, endbr64 landing pads, and ROP gadget density while enforcing POSIX setrlimit (RLIMIT_CORE=0, NOFILE, FSIZE) + Linux unshare(CLONE_NEWUSER|CLONE_NEWNET) prior to seccomp-bpf.",
   },
@@ -62,7 +60,7 @@ const V15_ENGINES: readonly V15ClosedLoopEngine[] = [
     name: "Sealed Machine ProofReceipts",
     layer: "pq-machine-receipt",
     command: "shipwright prove attest --json",
-    status: "active",
+    status: "available",
     detail:
       "Binds live Lean 4 theorems, Lean 4 -> Rust CIC export SHA-256, Z3 QF_BV + 28-step LRAT, ELF64 Merkle root, hermetic rlimit+seccomp-bpf proof, and native Rust TCB SHA-256 into one receipt sealed with this machine's key (ADR-0044).",
   },
@@ -140,8 +138,6 @@ export function loadV15ClosedLoopScorecard(
     version: versionOverride ?? resolveVersion(),
     adr: "ADR-0040",
     generation: "closed-loop-lean4-cic-cet-hermetic-pq-receipts",
-    zeroBashCommands: "100/100",
-    enginesActive: V15_ENGINES.length,
     totalEngines: V15_ENGINES.length,
     telemetry: loadV15Telemetry(home),
     engines: V15_ENGINES,

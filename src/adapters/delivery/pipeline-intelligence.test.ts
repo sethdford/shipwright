@@ -5,6 +5,7 @@ import { BunProcessRunner } from "../process/bun-process-runner";
 import { buildPipelineIntelligenceAdapter } from "./pipeline-intelligence";
 
 const ISSUE = { title: "Fix typo in README", body: "One word.", labels: ["docs"], issueNumber: 7 };
+const UNKNOWN = { title: "Format Rust candidates", body: "word ".repeat(40), labels: [] };
 
 function adapter(mode?: string) {
   const env = mode ? { SHIPWRIGHT_ROUTE_MODE: mode } : {};
@@ -13,8 +14,8 @@ function adapter(mode?: string) {
     createInMemoryDurability(() => Date.now()),
     new BunProcessRunner(),
   );
-  const route = async () => {
-    const r = await intel.routeWork?.(ISSUE);
+  const route = async (issue: typeof ISSUE | typeof UNKNOWN = ISSUE) => {
+    const r = await intel.routeWork?.(issue);
     if (!r?.ok) throw new Error("no route");
     return r.value;
   };
@@ -22,10 +23,18 @@ function adapter(mode?: string) {
 }
 
 describe("the router behind the pipeline", () => {
-  test("applies its choice only when asked to", async () => {
-    expect((await adapter().route()).applies).toBe(false);
-    expect((await adapter("shadow").route()).applies).toBe(false);
-    expect((await adapter("apply").route()).applies).toBe(true);
+  test("sizes the team unless told to do more or nothing", async () => {
+    expect((await adapter().route()).applies).toBe("size");
+    expect((await adapter("shadow").route()).applies).toBe("nothing");
+    expect((await adapter("aply").route()).applies).toBe("nothing");
+    expect((await adapter("apply").route()).applies).toBe("all");
+  });
+
+  test("does not take a low score for a small issue when nothing is known about it", async () => {
+    expect((await adapter().route(UNKNOWN)).tier).toBe("m");
+    expect((await adapter("apply").route(UNKNOWN)).tier).toBe("s");
+    expect((await adapter().route()).tier).toBe("xs");
+    expect((await adapter().route({ ...UNKNOWN, title: "Fix a typo" })).tier).toBe("s");
   });
 
   test("gives a retry more room only when the agent ran out of it", async () => {

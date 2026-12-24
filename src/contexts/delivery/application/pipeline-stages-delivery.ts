@@ -1,110 +1,19 @@
 import { err, ok } from "../../../shared/kernel/result";
-import { cutDiffNote } from "../domain/cut-diff";
 import { classifyQualityFindings } from "../domain/pipeline-machine";
 import type { PipelineState, StageId } from "../domain/pipeline-types";
 import { auditDiffIntegrity } from "../domain/proof-receipt";
-import { lockedTestConcerns, lockedTestsNote } from "../domain/review-locked-tests";
-import { stageModel } from "../domain/stage-settings";
-import { alsoSpent, type StageUsage } from "../domain/stage-usage";
-import { REVIEW_MAX_TURNS } from "../domain/team-planner";
 import { runAdversarialRound } from "./pipeline-adversarial";
 import { budgetBlock } from "./pipeline-budget-gate";
 import { readWholeDiff } from "./pipeline-empty-build";
-import { type ReviewerPassSpec, runReviewerPass } from "./pipeline-reviewer-pass";
+import { runReview } from "./pipeline-review";
 import { runMonitorStage } from "./pipeline-stage-canary";
-import { resolveTeamPlan, type StageResult } from "./pipeline-stage-intake";
+import type { StageResult } from "./pipeline-stage-intake";
 import { runMergeStage } from "./pipeline-stage-merge";
 import { runDeployStage, runValidateStage } from "./pipeline-stage-postmerge";
 import { runPr, runProofStage } from "./pipeline-stage-pr";
 import { runStewardStage } from "./pipeline-stage-steward";
 import { runTest } from "./pipeline-stage-test";
 import { runCoreStage, type StageContext } from "./pipeline-stages";
-
-async function buildReviewData(state: PipelineState, ctx: StageContext): Promise<string> {
-  const artDir = `${ctx.repoRoot}/.claude/pipeline-artifacts`;
-  const [stat, diff, files, plan, dod, lock] = await Promise.all([
-    ctx.ports.git.diffStat(ctx.repoRoot, state.baseBranch),
-    ctx.ports.git.diffText ? ctx.ports.git.diffText(ctx.repoRoot, state.baseBranch) : "",
-    ctx.ports.git.changedFiles?.(ctx.repoRoot, state.baseBranch) ?? null,
-    ctx.ports.artifacts.read(`${artDir}/plan.md`),
-    ctx.ports.artifacts.read(`${artDir}/dod.md`),
-    ctx.ports.artifacts.read(`${artDir}/acceptance-lock.json`),
-  ]);
-  return [
-    `Goal: ${state.goal}`,
-    state.issueBody ? `Issue Requirements:\n${state.issueBody}` : "",
-    plan.ok ? `Plan:\n${plan.value}` : "",
-    dod.ok ? `Definition of Done:\n${dod.value}` : "",
-    lockedTestsNote(lock.ok ? lock.value : null),
-    `Diff stat:\n${stat}`,
-    diff ? `Diff:\n${diff}` : "",
-    cutDiffNote(diff ?? "", files ?? []),
-  ]
-    .filter(Boolean)
-    .join("\n\n");
-}
-
-const SECURITY_PROMPT =
-  "Act as a narrow-focus Security Specialist reviewer. Audit ONLY trust boundaries, injection vectors, credential leaks, and auth invariants. Attach concrete proof for any finding. Output `VERDICT: APPROVE` or `VERDICT: REQUEST_CHANGES` and tag blocking issues `[Critical]` or `[Blocking]`.";
-
-const EVALUATOR_PROMPT =
-  "Act as an independent skeptical code reviewer. Verify correctness, security, and spec compliance. Output `VERDICT: APPROVE` or `VERDICT: REQUEST_CHANGES` and tag blocking issues with `[Blocking]` or `[Critical]`.";
-
-function makeReviewSpec(
-  kind: "security" | "evaluator",
-  data: string,
-  state: PipelineState,
-  ctx: StageContext,
-  role?: {
-    readonly model: string;
-    readonly effort: "low" | "medium" | "high";
-    readonly allowedTools: readonly string[];
-    readonly maxTurns: number;
-  },
-): ReviewerPassSpec {
-  const isSec = kind === "security";
-  return {
-    prompt: isSec ? SECURITY_PROMPT : EVALUATOR_PROMPT,
-    data,
-    artifactName: isSec ? "security-audit.md" : "review.md",
-    failPrefix: isSec ? "Security specialist blocked" : "Independent review requested changes",
-    model: stageModel(state, "review", ctx.opts.model, role?.model),
-    effort: role?.effort ?? "high",
-    allowedTools: role?.allowedTools ?? ["Read", "Glob", "Grep"],
-    maxTurns: role?.maxTurns ?? REVIEW_MAX_TURNS,
-  };
-}
-
-async function runReview(state: PipelineState, ctx: StageContext): Promise<StageResult> {
-  const team = resolveTeamPlan(state, ctx);
-  const evaluator = team.roles.find((r) => r.role === "evaluator");
-  const secRole = team.roles.find((r) => r.role === "security-specialist");
-  const data = await buildReviewData(state, ctx);
-  let spent: StageUsage = {};
-  if (secRole) {
-    const sec = await runReviewerPass(ctx, makeReviewSpec("security", data, state, ctx, secRole));
-    if (!sec.ok) return sec;
-    spent = sec.value;
-  }
-  const evalRes = await runReviewerPass(
-    ctx,
-    makeReviewSpec("evaluator", data, state, ctx, evaluator),
-  );
-  const both = alsoSpent(evalRes, spent);
-  if (!both.ok) return both;
-  const lockedTestConcern = await readLockedTestConcerns(ctx, secRole !== undefined);
-  if (lockedTestConcern)
-    ctx.emit(`  ⚠ Review questions a locked acceptance test: ${lockedTestConcern}`);
-  return ok({ ...both.value, updates: { reviewApproved: true, lockedTestConcern } });
-}
-
-/** What the reviewers said about locked tests; the merge stage then waits for a person. */
-async function readLockedTestConcerns(ctx: StageContext, security: boolean): Promise<string> {
-  const dir = `${ctx.repoRoot}/.claude/pipeline-artifacts`;
-  const names = security ? ["security-audit.md", "review.md"] : ["review.md"];
-  const reports = await Promise.all(names.map((n) => ctx.ports.artifacts.read(`${dir}/${n}`)));
-  return reports.flatMap((r) => (r.ok ? lockedTestConcerns(r.value) : [])).join(" | ");
-}
 
 function scoreRiskIfEnabled(state: PipelineState, ctx: StageContext) {
   if (!ctx.ports.intelligence?.scoreMergeRisk) return Promise.resolve(null);

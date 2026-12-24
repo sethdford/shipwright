@@ -18,6 +18,11 @@ export interface PrCommitEntry {
   readonly committedDate?: string;
 }
 
+export interface PrCommentEntry {
+  readonly body?: string;
+  readonly createdAt?: string;
+}
+
 export interface PrStatusCheckEntry {
   readonly state?: string;
   readonly conclusion?: string | null;
@@ -38,6 +43,7 @@ export interface PrInfo {
   readonly statusCheckRollup: readonly PrStatusCheckEntry[];
   readonly reviews: readonly PrReviewEntry[];
   readonly commits: readonly PrCommitEntry[];
+  readonly comments?: readonly PrCommentEntry[];
 }
 
 export interface PrCheckRun {
@@ -87,16 +93,10 @@ export function analyzePrDiff(diff: string): DiffReviewResult {
   let lineDeletions = 0;
   for (const line of lines) {
     if (line.startsWith("diff --git")) fileCount++;
-    if (line.startsWith("+")) lineAdditions++;
-    if (line.startsWith("-")) lineDeletions++;
+    else if (line.startsWith("+") && !line.startsWith("+++ ")) lineAdditions++;
+    else if (line.startsWith("-") && !line.startsWith("--- ")) lineDeletions++;
   }
   const warnings: string[] = [];
-  if (/(HACK|TODO|FIXME|XXX|BROKEN|DEBUG)/.test(diff)) {
-    warnings.push("Found HACK/TODO/FIXME markers in code");
-  }
-  if (/console\.(log|warn|error)\(/.test(diff)) {
-    warnings.push("Found console.log statements (should use proper logging)");
-  }
   if (lineAdditions > 500) {
     warnings.push(`Large addition (${lineAdditions} lines) — consider splitting into smaller PRs`);
   }
@@ -104,25 +104,6 @@ export function analyzePrDiff(diff: string): DiffReviewResult {
     warnings.push(`Many files changed (${fileCount}) — consider splitting`);
   }
   return { fileCount, lineAdditions, lineDeletions, warnings };
-}
-
-export function buildReviewCommentBody(result: DiffReviewResult): string {
-  const header = [
-    "## Shipwright Auto-Review",
-    "",
-    "**Status:** Review complete",
-    `**Files changed:** ${result.fileCount}`,
-    `**Lines added/removed:** +${result.lineAdditions}/-${result.lineDeletions}`,
-    "",
-  ];
-  if (result.warnings.length > 0) {
-    return [
-      ...header,
-      `**Issues found:** ${result.warnings.length}`,
-      ...result.warnings.map((w) => `- ${w}`),
-    ].join("\n");
-  }
-  return [...header, "**Issues found:** 0", "✓ No concerning patterns detected"].join("\n");
 }
 
 export function extractOriginatingIssue(body: string): string | null {
@@ -189,10 +170,6 @@ export function computePrRiskTier(
   return "low";
 }
 
-export function isShipwrightPrTitle(title: string): boolean {
-  return /(pipeline|issue|shipwright)/i.test(title);
-}
-
 export function formatPrAge(createdAtIso: string, nowMs: number): string {
   const createdMs = Date.parse(createdAtIso);
   if (!Number.isFinite(createdMs)) return "0h";
@@ -204,7 +181,7 @@ export function buildStaleCloseComment(prNumber: number, ageDays: number): strin
   return [
     "## Auto-Closed: Stale PR",
     "",
-    `This PR was automatically closed because it has been open for ${ageDays} days without activity.`,
+    `This PR was automatically closed because nobody has worked on it for ${ageDays} days.`,
     "",
     "If this PR is still needed:",
     `1. Reopen it with \`gh pr reopen ${prNumber}\``,
@@ -269,9 +246,9 @@ export function renderPrHelp(): string {
     "shipwright pr <command>",
     "",
     "COMMANDS",
-    "  review <number>      Run review pass on a PR (checks code quality, posts findings)",
+    "  review <number>      Have Claude review the diff and post what it found, once per commit",
     "  merge <number>       Attempt auto-merge (checks CI, conflicts, reviews, then merges)",
-    "  cleanup               Close stale PRs (older than configured days, default 14)",
+    "  cleanup               Close PRs of Shipwright that nobody worked on for the configured days (default 14)",
     "  status                Show all open Shipwright PRs with lifecycle state",
     "  patrol                Run full PR lifecycle patrol (review + merge + cleanup)",
     "  help                  Show this help",

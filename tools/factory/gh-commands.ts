@@ -24,6 +24,9 @@ export function applyJq(value: unknown, jq: string | undefined): ProcessResult {
   return run.exitCode === 0 ? okProc(run.stdout.toString()) : failProc(run.stderr.toString());
 }
 
+const commentRows = (comments: TwinIssue["comments"]) =>
+  comments.map((c) => ({ body: c.body, author: { login: c.author }, createdAt: c.createdAt }));
+
 const issueRow = (i: TwinIssue) => ({
   number: i.number,
   title: i.title,
@@ -35,7 +38,7 @@ const issueRow = (i: TwinIssue) => ({
   author: { login: i.author },
   milestone: null,
   labels: i.labels.map((name) => ({ name })),
-  comments: i.comments.map((c) => ({ body: c.body, author: { login: c.author } })),
+  comments: commentRows(i.comments),
 });
 
 const pullRow = (twin: GithubTwin, p: TwinPull) => ({
@@ -54,6 +57,7 @@ const pullRow = (twin: GithubTwin, p: TwinPull) => ({
   createdAt: p.createdAt,
   updatedAt: p.createdAt,
   mergeStateStatus: "CLEAN",
+  comments: commentRows(p.comments),
   reviews: p.reviews.map((r) => ({ state: r.state, submittedAt: r.submittedAt })),
   statusCheckRollup: twin.store.listCheckRuns(p.headSha).map((r) => ({
     name: r.name,

@@ -1,5 +1,10 @@
 import { describe, expect, test } from "bun:test";
-import { inferTierFromComplexity, planTeam, renderTeamPlanMarkdown } from "./team-planner";
+import {
+  inferTierFromComplexity,
+  planTeam,
+  renderTeamPlanMarkdown,
+  sizeOnlyRoute,
+} from "./team-planner";
 
 describe("TeamPlanner", () => {
   test("infers tiers from complexity and risk labels accurately", () => {
@@ -89,5 +94,22 @@ describe("TeamPlanner", () => {
     expect(md).toContain("# Team Plan");
     expect(md).toContain("planner-builder-evaluator");
     expect(md).toContain("$12.50");
+  });
+
+  test("a route for size alone keeps the budget and the attempts of the default team", () => {
+    const unsized = { complexity: 5, labels: [], requestedAgents: 1 };
+    const xl = sizeOnlyRoute("xl", unsized);
+    expect(xl).toEqual({ tier: "xl", attempts: 1, budgetUsd: 12, sizeOnly: true });
+    const team = planTeam({ ...unsized, tier: "xl", routeAttempts: 1, budgetUsd: xl?.budgetUsd });
+    expect([team.topology, team.attempts, team.budgetUsd]).toEqual(["specialist-squad", 1, 12]);
+    expect(sizeOnlyRoute("s", unsized)?.budgetUsd).toBe(12);
+  });
+
+  test("a route for size alone never replaces what a person set", () => {
+    const unsized = { complexity: 5, labels: [], requestedAgents: 1 };
+    expect(sizeOnlyRoute("m", unsized)).toBeUndefined();
+    expect(sizeOnlyRoute("xs", { ...unsized, labels: ["security"] })).toBeUndefined();
+    expect(sizeOnlyRoute("xs", { ...unsized, complexity: 8 })).toBeUndefined();
+    expect(sizeOnlyRoute("xs", { ...unsized, requestedAgents: 2 })).toBeUndefined();
   });
 });

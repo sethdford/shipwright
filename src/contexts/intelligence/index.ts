@@ -76,7 +76,7 @@ export {
   updateEmaBaseline,
 } from "./domain/decision-engine";
 export { type ChangedFile, parseUnifiedDiff } from "./domain/diff";
-export { difficultyPrior, tierOfScore, tierUp } from "./domain/difficulty";
+export { difficultyPrior, speaksForSmall, tierOfScore, tierUp } from "./domain/difficulty";
 export * from "./domain/escalation-policy";
 export { extractFacts } from "./domain/extract";
 export {
@@ -111,6 +111,7 @@ export {
   type CatalogModel,
   type ComplexityTier,
   type CrossFamilyReviewPlan,
+  configuredProviders,
   FRONTIER_MODEL_CATALOG,
   inferProviderFromModel,
   type ModelProvider,

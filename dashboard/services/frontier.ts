@@ -14,7 +14,7 @@ export interface DashboardModelRoiRow {
   readonly totalCostUsd: number;
   readonly costPerMergedPrUsd: number | null;
   readonly avgMutationKillPct: number | null;
-  readonly riskGrade: "A" | "B" | "C" | "D" | "F";
+  readonly riskGrade: "A" | "B" | "C" | "D" | "F" | null;
 }
 
 export interface DashboardRoiSummary {
@@ -35,6 +35,7 @@ interface RawEvent {
   ts_epoch?: number;
   model?: string;
   result?: string;
+  outcome?: string;
   cost_usd?: number;
   costUsd?: number;
   amount_usd?: number;
@@ -92,8 +93,9 @@ function accumulateRawEvents(events: readonly RawEvent[], cutoff: number): Map<s
     if (ev.type === "pipeline.completed") {
       const b = get(model);
       b.runs++;
-      if (ev.result === "success" || ev.result === "merged") b.merged++;
-      else b.failed++;
+      // A run that ended well with its PR still open, or with none, has merged nothing.
+      if (ev.outcome === "merged" || ev.result === "merged") b.merged++;
+      else if (ev.result !== "success") b.failed++;
       if ((ev.self_heal_cycles ?? 0) > 0 || (ev.iteration ?? 1) > 1) b.rework++;
       b.cost += cost;
     } else if (ev.type === "cost.recorded" || ev.type === "token.cost") {
@@ -128,7 +130,7 @@ function toRoiRows(map: Map<string, RawBucket>): DashboardModelRoiRow[] {
         totalCostUsd: r2(b.cost),
         costPerMergedPrUsd: b.merged > 0 ? r2(b.cost / b.merged) : null,
         avgMutationKillPct: mut,
-        riskGrade: gradeRow(firstPass, rework, mut),
+        riskGrade: b.runs > 0 ? gradeRow(firstPass, rework, mut) : null,
       };
     });
 }

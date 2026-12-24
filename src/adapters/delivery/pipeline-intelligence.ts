@@ -7,7 +7,14 @@ import type {
   PipelineRouteAdvice,
 } from "../../contexts/delivery";
 import { briefInputs, loadGuidance, renderBrief } from "../../contexts/governance";
-import { buildBrief, RepoSession, recordOutcome, routeIssue } from "../../contexts/intelligence";
+import {
+  buildBrief,
+  RepoSession,
+  type RoutingDecision,
+  recordOutcome,
+  routeIssue,
+  speaksForSmall,
+} from "../../contexts/intelligence";
 import { classifyFailure } from "../../contexts/learning";
 import {
   NO_SIGNALS,
@@ -36,8 +43,11 @@ function parseProofMode(raw: string | undefined): ProofMode {
   return "advisory";
 }
 
-function parseRouterMode(raw: string | undefined): "shadow" | "apply" {
-  return raw?.trim().toLowerCase() === "apply" ? "apply" : "shadow";
+/** `SHIPWRIGHT_ROUTE_MODE`: `size` when unset (ADR-0060). A value nobody knows only logs. */
+function parseRouterMode(raw: string | undefined): PipelineRouteAdvice["applies"] {
+  const mode = raw?.trim().toLowerCase() || "size";
+  if (mode === "apply") return "all";
+  return mode === "size" ? "size" : "nothing";
 }
 
 const TIER_MAP: Readonly<Record<string, PipelineRouteAdvice["tier"]>> = {
@@ -48,18 +58,20 @@ const TIER_MAP: Readonly<Record<string, PipelineRouteAdvice["tier"]>> = {
   xl: "xl",
 };
 
-function toWorkTier(raw: string): PipelineRouteAdvice["tier"] {
-  return TIER_MAP[raw] ?? "m";
+function workTier(d: RoutingDecision, applies: PipelineRouteAdvice["applies"]) {
+  const tier = TIER_MAP[d.difficulty.tier] ?? "m";
+  const smaller = tier === "xs" || tier === "s";
+  return applies === "size" && smaller && !speaksForSmall(d.inputs.features) ? "m" : tier;
 }
 
 async function routeWorkImpl(
   routingPorts: ReturnType<typeof buildRoutingPorts>,
-  mode: "shadow" | "apply",
+  applies: PipelineRouteAdvice["applies"],
   input: Parameters<NonNullable<PipelineIntelligencePort["routeWork"]>>[0],
 ): Promise<Result<PipelineRouteAdvice, AdapterError>> {
   const res = await routeIssue(routingPorts, {
     issueText: { title: input.title, body: input.body, labels: input.labels },
-    mode,
+    mode: applies === "nothing" ? "shadow" : "apply",
     ...(input.issueNumber === undefined ? {} : { issue: input.issueNumber }),
     overrides: {},
   });
@@ -67,8 +79,8 @@ async function routeWorkImpl(
   const d = res.value;
   return ok({
     decisionId: d.id,
-    applies: mode === "apply",
-    tier: toWorkTier(d.difficulty.tier),
+    applies,
+    tier: workTier(d, applies),
     score: d.difficulty.score,
     model: d.applied.model,
     effort: d.applied.effort,
@@ -151,10 +163,10 @@ export function buildPipelineIntelligenceAdapter(
 ): PipelineIntelligencePort {
   const routingPorts = buildRoutingPorts(env, durability);
   const docs = new GitRepoDocs(runner, new NodeFileReader());
-  const mode = parseRouterMode(env.SHIPWRIGHT_ROUTE_MODE);
+  const applies = parseRouterMode(env.SHIPWRIGHT_ROUTE_MODE);
   return {
     gateUntrusted: (texts, labels) => gateUntrustedInput(texts, labels),
-    routeWork: (input) => routeWorkImpl(routingPorts, mode, input),
+    routeWork: (input) => routeWorkImpl(routingPorts, applies, input),
     recordRouteOutcome: async ({ agentFailure, ...outcome }) => {
       const failureClass = agentFailure && classifyFailure({ kind: agentFailure });
       await recordOutcome(routingPorts, { ...outcome, ...(failureClass ? { failureClass } : {}) });

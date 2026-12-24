@@ -36,7 +36,6 @@ export {
   type DecomposeCommandRequest,
   type DecomposeSubtask,
   type ExecutionWave,
-  mockDecomposeAnalysis,
   parseDecomposeAnalysis,
   parseDecomposeArgs,
   renderDecomposeHelp,

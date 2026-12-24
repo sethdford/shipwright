@@ -59,4 +59,28 @@ describe("shipwright evolve-harness CLI E2E", () => {
       env.cleanup();
     }
   });
+
+  test("counts finished runs in an event log, not every event", async () => {
+    const env = await createTestEnv();
+    try {
+      const eventsPath = join(env.home, "events.jsonl");
+      const events = [
+        { type: "pipeline.started", issue: 1 },
+        { type: "stage.completed", issue: 1, stage: "build", model: "haiku" },
+        { type: "patrol.finding" },
+        { type: "pipeline.completed", issue: 1, result: "success", model: "opus", cost_usd: 2 },
+        { type: "pipeline.completed", issue: 2, result: "failure", model: "opus" },
+      ];
+      writeFileSync(eventsPath, events.map((e) => JSON.stringify(e)).join("\n"), "utf8");
+      const io = captureIO();
+      const ctx = commandContext(io, undefined, { HOME: env.home }, new NodeFileReader());
+      expect(await evolveHarnessCommand.run(["--events", eventsPath], ctx)).toBe(0);
+      const out = io.outLines.join("");
+      expect(out).toContain("2 finished runs, Pareto frontier: opus");
+      expect(out).toContain("opus: pass=50%  mutKill=not measured  cost/pass=$2.00  (n=2)");
+      expect(out).not.toContain("haiku");
+    } finally {
+      env.cleanup();
+    }
+  });
 });

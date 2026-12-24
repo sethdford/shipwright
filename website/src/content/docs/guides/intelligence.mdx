@@ -55,7 +55,7 @@ The caps are placeholders until the cost ledger has enough runs to set p90 caps.
   win.
 
 **Modes.** `shipwright route` reads `SHIPWRIGHT_ROUTER`. The pipeline reads `SHIPWRIGHT_ROUTE_MODE`
-instead, defaults to `shadow`, and has no `off` ([switch reference](https://github.com/sethdford/shipwright/blob/main/docs/reference/switches.md#what-the-typescript-pipeline-reads)). The table shows the
+instead and defaults to `size`: the router picks the team, and the cost cap and attempts stay. It has no `off`; `shadow` only logs ([switch reference](https://github.com/sethdford/shipwright/blob/main/docs/reference/switches.md#what-the-typescript-pipeline-reads)). The table shows the
 `route` command's modes:
 
 | Mode              | Effect                                                                                                                                                                               |

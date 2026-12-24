@@ -3,6 +3,7 @@ import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import type {
   PrCheckRun,
+  PrCommentEntry,
   PrCommitEntry,
   PrInfo,
   PrLifecycleConfig,
@@ -12,8 +13,9 @@ import type {
   RiskTierRules,
 } from "../../contexts/integrations";
 import { type Durability, idempotencyKey } from "../../shared/kernel/durability";
-import type { AdapterError, ProcessRunner } from "../../shared/kernel/ports";
+import type { AdapterError, AgentRunner, ProcessRunner } from "../../shared/kernel/ports";
 import { err, ok, type Result } from "../../shared/kernel/result";
+import { commandAgent } from "../delivery/command-agent";
 import { BunProcessRunner } from "../process/bun-process-runner";
 import { withStateLease } from "../state/state-lease";
 import { GhGithubWriter } from "./gh-github-writer";
@@ -38,6 +40,7 @@ function parsePrInfoObject(obj: Record<string, unknown>): PrInfo {
       : [],
     reviews: Array.isArray(obj.reviews) ? (obj.reviews as PrReviewEntry[]) : [],
     commits: Array.isArray(obj.commits) ? (obj.commits as PrCommitEntry[]) : [],
+    comments: Array.isArray(obj.comments) ? (obj.comments as PrCommentEntry[]) : [],
   };
 }
 
@@ -59,6 +62,10 @@ export class GhPrLifecyclePort implements PrLifecyclePort {
     private readonly env: Readonly<Record<string, string | undefined>>,
     private readonly cwd: () => string,
   ) {}
+
+  get agent(): AgentRunner {
+    return commandAgent(this.env, this.runner, this.durability, "pr-review");
+  }
 
   nowMs(): number {
     return Date.now();
@@ -86,7 +93,7 @@ export class GhPrLifecyclePort implements PrLifecyclePort {
 
   async getPrInfo(prNumber: string): Promise<Result<PrInfo, AdapterError>> {
     const fields =
-      "number,title,body,state,headRefName,baseRefName,statusCheckRollup,reviews,commits,createdAt,updatedAt,headRefOid,mergeStateStatus,reviewDecision";
+      "number,title,body,state,headRefName,baseRefName,statusCheckRollup,reviews,commits,comments,createdAt,updatedAt,headRefOid,mergeStateStatus,reviewDecision";
     const res = await this.runner.run({
       argv: ["gh", "pr", "view", prNumber, "--json", fields],
       timeoutMs: 15_000,

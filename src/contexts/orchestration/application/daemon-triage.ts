@@ -42,7 +42,6 @@ async function scoreOneIssue(
     autoTemplate: config.autoTemplate,
     defaultTemplate: config.pipelineTemplate,
     labels: issue.labels,
-    score: breakdown.score,
     templateMap: config.templateMap,
     quality,
     weights: weights ?? undefined,

@@ -63,7 +63,7 @@ export const CAPABILITY_ROWS: readonly CapabilityRow[] = [
   ["planning", "spec-clarity", "spec", "read-only", "Score issue ambiguity entropy & clarifying Qs", "clarity", "shipwright_spec_clarity"],
   ["planning", "spec-faithfulness", "spec", "read-only", "Run 4-bucket Verus-SpecGym faithfulness probes", "faithfulness", "shipwright_spec_faithfulness"],
   ["planning", "spec-diff", "spec", "read-only", "Prove via Z3 that spec edits preserve invariants", "diff"],
-  ["planning", "decompose", "decompose", "read-only", "Decompose complex issues into disjoint task DAGs"],
+  ["planning", "decompose", "decompose", "local-write", "Split an issue that is too large into subtasks for the plan"],
   ["planning", "triage", "triage", "read-only", "Size, label, and prioritize incoming work"],
   ["planning", "lead", "lead", "read-only", "Keep living architecture specs synced with diffs"],
   // governance

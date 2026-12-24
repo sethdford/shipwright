@@ -237,10 +237,11 @@ final main, and fails when the database grew by more than 200 KB per issue.
 ### Release bake
 
 `.github/workflows/release-bake.yml` bakes every version tag for 24 machine hours: five machines with
-different seeds, each fed new issues for 290 minutes (`bun run bake --fill 290`). It runs beside the
-release and does not hold it back. Started by hand with `real_model` on, it also lets the real model
-build five issues (`bun run factory real-model-five`, at most $25); four must pass tests that no agent
-has seen.
+different seeds, each fed new issues for 290 minutes (`bun run bake --fill 290`). `release.yml` calls
+it and publishes nothing before all five are green, so a release comes about five hours after its tag.
+When the bake is red, rerun its failed jobs only if the cause was outside Shipwright; otherwise fix it and
+release a new tag. Started by hand with `real_model` on, it also lets the real model build five issues
+(`bun run factory real-model-five`, at most $25); four must pass tests that no agent has seen.
 
 ## Safety controls
 
@@ -330,6 +331,7 @@ sealed sandbox. Tooling: [`tools/port/`](../tools/port).
 - [0057 A CI run that waits for a person outlives its machine](adr/0057-a-waiting-ci-run-outlives-its-machine.md)
 - [0058 The engineer can object to a locked acceptance test](adr/0058-the-engineer-can-object-to-a-locked-test.md)
 - [0059 A check that gives no answer is asked again](adr/0059-no-answer-is-not-a-finding.md)
+- [0060 The router sizes the team of an issue that nobody sized](adr/0060-the-router-sizes-the-team.md)
 
 Generated reference: [`docs/reference/cli.md`](reference/cli.md) and
 [`docs/reference/dependency-graph.md`](reference/dependency-graph.md) (`bun run docs:gen`).

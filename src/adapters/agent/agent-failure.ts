@@ -5,6 +5,8 @@ export interface Collected {
   readonly result?: SDKResultMessage;
   readonly assistantError?: SDKAssistantMessageError;
   readonly thrown?: unknown;
+  /** What the call used, for one that ended without a result. */
+  readonly spent?: AgentUsage;
 }
 
 export const ZERO_USAGE: AgentUsage = {

@@ -15,7 +15,7 @@ interface ParetoPoint {
   variant: string;
   runs: number;
   passRatePct: number;
-  avgMutationKillPct: number;
+  avgMutationKillPct: number | null;
   costPerMergedPrUsd: number;
   paretoOptimal: boolean;
 }
@@ -38,8 +38,6 @@ interface FrontierSummary {
     status: "clean" | "alert";
     pinnedArtifacts: number;
     driftCount: number;
-    confirmedExploits: number;
-    zeroFalsePositiveGate: boolean;
   };
   evolution: {
     variants: ParetoPoint[];
@@ -68,12 +66,12 @@ interface FrontierSummary {
 function renderParetoDot(p: ParetoPoint, sx: (c: number) => number, sy: (v: number) => number): string {
   const cx = sx(p.costPerMergedPrUsd).toFixed(1);
   const cy = sy(p.passRatePct).toFixed(1);
-  const r = Math.max(6, Math.min(13, Math.round(p.avgMutationKillPct / 8)));
+  const r = Math.max(6, Math.min(13, Math.round((p.avgMutationKillPct ?? 0) / 8)));
   const fill = p.paretoOptimal ? "var(--sw-accent)" : "var(--sw-text-3)";
   const ring = p.paretoOptimal
     ? `<circle cx="${cx}" cy="${cy}" r="${r + 4}" fill="none" stroke="var(--sw-accent)" stroke-opacity="0.35" stroke-width="2" />`
     : "";
-  const tip = `${p.variant}: pass ${p.passRatePct}%, mutKill ${p.avgMutationKillPct}%, $${p.costPerMergedPrUsd.toFixed(2)}/PR`;
+  const tip = `${p.variant}: pass ${p.passRatePct}%, mutKill ${p.avgMutationKillPct === null ? "not measured" : `${p.avgMutationKillPct}%`}, $${p.costPerMergedPrUsd.toFixed(2)}/PR`;
   const labelY = Math.max(14, Number(cy) - r - 6).toFixed(1);
   return (
     `<g class="pareto-dot">${ring}` +
@@ -106,6 +104,11 @@ function renderParetoSvg(points: ParetoPoint[]): string {
   );
 }
 
+function pinState(r: FrontierSummary["redteam"]): string {
+  if (r.driftCount > 0) return `${r.driftCount} drift alert(s)`;
+  return r.pinnedArtifacts > 0 ? "Pins OK" : "Nothing pinned";
+}
+
 function renderTrustAndRedteam(d: FrontierSummary): string {
   const tiers = d.trust.tiers
     .map(
@@ -118,12 +121,11 @@ function renderTrustAndRedteam(d: FrontierSummary): string {
   return (
     `<div class="frontier-card">` +
     `<div class="frontier-card-head"><h3>SLSA Trust &amp; Exploit-Gated Redteam</h3>` +
-    `<span class="frontier-pill" data-tone="${tone}">${d.redteam.status === "clean" ? "0 exploits · Pins OK" : `${d.redteam.driftCount} drift alert(s)`}</span></div>` +
+    `<span class="frontier-pill" data-tone="${tone}">${pinState(d.redteam)}</span></div>` +
     `<div class="frontier-kpis">` +
     `<div><span>Signing</span><strong>${escapeHtml(d.trust.algorithm.toUpperCase())}</strong></div>` +
     `<div><span>Attestations</span><strong>${d.trust.verifiedReceipts}</strong></div>` +
     `<div><span>MCP/Skill Pins</span><strong>${d.redteam.pinnedArtifacts}</strong></div>` +
-    `<div><span>Confirmed PoCs</span><strong>${d.redteam.confirmedExploits}</strong></div>` +
     `</div><div class="frontier-tiers">${tiers}</div></div>`
   );
 }
@@ -141,11 +143,11 @@ function renderEvolutionAndGraph(d: FrontierSummary): string {
               `</div>`,
           )
           .join("")
-      : '<p class="frontier-muted">No recurring failure hotspots detected — factory runs are clean.</p>';
+      : '<p class="frontier-muted">No failed runs recorded.</p>';
   return (
     `<div class="frontier-card frontier-wide">` +
     `<div class="frontier-card-head"><h3>Self-Evolving Harness Pareto Frontier &amp; Temporal Failure Graph</h3>` +
-    `<span class="frontier-pill" data-tone="ok">${escapeHtml(d.evolution.paretoFrontier.join(" · ") || "evaluating")}</span></div>` +
+    `<span class="frontier-pill" data-tone="ok">${escapeHtml(d.evolution.paretoFrontier.join(" · ") || "no data")}</span></div>` +
     `<p class="frontier-muted">${escapeHtml(d.evolution.signTestStatus)}</p>` +
     `<div class="frontier-split"><div class="pareto-wrap">${renderParetoSvg(d.evolution.variants)}</div>` +
     `<div class="failure-graph-wrap"><h4>Temporal Failure Hotspots</h4>${nodes}</div></div></div>`

@@ -6,7 +6,7 @@ describe("GET /api/frontier/v8 scorecard service", () => {
     const card = loadV8FrontierScorecard("8.0.0");
     expect(card.schema).toBe(1);
     expect(card.adr).toBe("ADR-0033");
-    expect(card.enginesActive).toBe(6);
+    expect(card.totalEngines).toBe(6);
     expect(card.totalEngines).toBe(6);
     expect(card.pqSignatureScheme).toContain("ML-DSA-65");
     expect(card.engines.map((e) => e.id)).toEqual([

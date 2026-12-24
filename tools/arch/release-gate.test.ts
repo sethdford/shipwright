@@ -10,7 +10,7 @@ const TEST_JOBS = RELEASE_TESTS.map(
   (file, i) => `  t${i}:\n    uses: ./.github/workflows/${file}\n`,
 ).join("");
 const release = (jobs: string) => `on: push\njobs:\n${TEST_JOBS}${jobs}`;
-const BUILD = "  build:\n    needs: [t0, t1, t2]\n    steps: []\n";
+const BUILD = "  build:\n    needs: [t0, t1, t2, t3]\n    steps: []\n";
 
 test("the shipped release workflow publishes nothing before its tests pass", () => {
   expect(findReleaseGate(read("release.yml"))).toEqual([]);
@@ -30,8 +30,8 @@ test("a job that waits through another job is gated", () => {
 });
 
 test("a job that skips one test workflow is reported", () => {
-  const jobs = `${BUILD}  publish:\n    needs: [t0, t1]\n`;
-  expect(findReleaseGate(release(jobs))).toEqual(["publish: does not wait for e2e-smoke.yml"]);
+  const jobs = `${BUILD}  publish:\n    needs: [t0, t1, t2]\n`;
+  expect(findReleaseGate(release(jobs))).toEqual(["publish: does not wait for release-bake.yml"]);
 });
 
 test("a release without tests is reported for every test workflow", () => {
@@ -51,4 +51,9 @@ test("a test job that may be skipped or fail is refused", () => {
   expect(findReleaseGate(yaml)).toEqual([
     "t1: a release test may have no if: and no continue-on-error:",
   ]);
+});
+
+test("a release that shortens a test through its inputs is refused", () => {
+  const yaml = release(BUILD).replace("  t3:\n", "  t3:\n    with:\n      minutes: 1\n");
+  expect(findReleaseGate(yaml)).toEqual(["t3: a release test runs as it is, without with:"]);
 });

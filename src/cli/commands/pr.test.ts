@@ -7,7 +7,7 @@ import { prCommand } from "./pr";
 const SAMPLE_PR: PrInfo = {
   number: 42,
   title: "Shipwright: Fix issue #10",
-  body: "Closes #10",
+  body: "Closes #10\n\n<!-- shipwright-idempotency-key: pipeline:r1:pr:feat/fix-10 -->",
   state: "OPEN",
   headRefName: "feat/fix-10",
   baseRefName: "main",
@@ -21,13 +21,17 @@ const SAMPLE_PR: PrInfo = {
   commits: [{ committedDate: "2026-01-02T00:00:00Z" }],
 };
 
+const NO_USAGE = { costUsd: 0, inputTokens: 0, outputTokens: 0, durationMs: 1 };
+const signedOut = err({ kind: "auth" as const, message: "not logged in", usage: NO_USAGE });
+
 function makePort(overrides: Partial<PrLifecyclePort> = {}): PrLifecyclePort {
   return {
+    agent: { decide: async () => signedOut },
     nowMs: () => Date.parse("2026-01-20T00:00:00Z"),
     readConfig: () => ({ autoMergeEnabled: true, staleDays: 14 }),
     readRiskTierRules: () => ({ high: ["src/**"] }),
     getPrInfo: async () => ok(SAMPLE_PR),
-    getPrDiff: async () => ok("diff --git a/x.ts b/x.ts\n+// TODO clean up\n+console.log(1);\n"),
+    getPrDiff: async () => ok("diff --git a/x.ts b/x.ts\n+const a = 1;\n"),
     getPrChangedFiles: async () => ["src/x.ts"],
     getCommitCheckRuns: async () => [{ status: "completed", conclusion: "success" }],
     listOpenAuthoredPrs: async () => ok([SAMPLE_PR]),
@@ -59,29 +63,6 @@ describe("pr CLI command", () => {
       ),
     ).toBe(1);
     expect(ioBad.errLines.join("\n")).toContain("Unknown command");
-  });
-
-  test("review analyzes diff, posts comment, and emits event", async () => {
-    const comments: string[] = [];
-    const events: string[] = [];
-    const io = captureIO();
-    const code = await prCommand.run(
-      ["review", "42"],
-      commandContext(io, undefined, {}, undefined, {
-        pr: makePort({
-          commentOnPr: async (_n, body) => {
-            comments.push(body);
-            return ok(undefined);
-          },
-          emitEvent: async (t) => {
-            events.push(t);
-          },
-        }),
-      }),
-    );
-    expect(code).toBe(0);
-    expect(comments[0]).toContain("Issues found:** 2");
-    expect(events).toContain("pr.review_complete");
   });
 
   test("merge enforces auto_merge_enabled, SHA discipline, squash merges, and posts issue feedback", async () => {
@@ -139,6 +120,28 @@ describe("pr CLI command", () => {
       ),
     ).toBe(0);
     expect(ioStatus.outLines.join("\n")).toContain("#42");
+  });
+
+  test("cleanup leaves pull requests alone that somebody works on, or that a person opened", async () => {
+    const closedWith = async (more: Partial<PrInfo>) => {
+      const closed: number[] = [];
+      const pr = makePort({
+        getPrInfo: async () => ok({ ...SAMPLE_PR, ...more }),
+        closePr: async (n) => {
+          closed.push(n);
+          return ok(undefined);
+        },
+      });
+      const io = captureIO();
+      await prCommand.run(["cleanup"], commandContext(io, undefined, {}, undefined, { pr }));
+      return closed;
+    };
+    const yesterday = "2026-01-19T00:00:00Z";
+    const ours = "Review\n<!-- shipwright-idempotency-key: pr-comment:42:1 -->";
+    expect(await closedWith({ comments: [{ body: ours, createdAt: yesterday }] })).toEqual([42]);
+    expect(await closedWith({ comments: [{ body: "Wait", createdAt: yesterday }] })).toEqual([]);
+    expect(await closedWith({ commits: [{ committedDate: yesterday }] })).toEqual([]);
+    expect(await closedWith({ body: "By hand: an issue in the pipeline" })).toEqual([]);
   });
 
   test("says that GitHub did not answer instead of that there is no pull request", async () => {

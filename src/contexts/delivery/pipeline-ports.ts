@@ -163,8 +163,8 @@ export interface PipelineLoopRunner {
 
 export interface PipelineRouteAdvice {
   readonly decisionId: string;
-  /** False in shadow mode: the decision is only logged and must not change the run (ADR-0014). */
-  readonly applies: boolean;
+  /** What the run takes over: the team's size (ADR-0060), also attempts and budget, or only a log. */
+  readonly applies: "size" | "all" | "nothing";
   readonly tier: WorkTier;
   readonly score: number;
   readonly model: string;
@@ -227,6 +227,7 @@ export interface PipelineIntelligencePort {
   loadRepoBrief?(repoRoot: string, query: string): Promise<string>;
   selectFastTestCmd?(repoRoot: string, baseBranch: string): Promise<string | undefined>;
   loadDecomposedDag?(repoRoot: string, issueNumber: string): Promise<readonly DecomposedTaskSpec[]>;
+  loadSubtaskPlan?(repoRoot: string, issueNumber: string): Promise<string>;
   verifyHiddenHoldouts?(repoRoot: string, issueId: string): Promise<PipelineHoldoutOutcome | null>;
   evaluateFactoryGate?(repoRoot: string): Promise<PipelineFactoryEvalOutcome | null>;
   scoreMergeRisk?(input: {

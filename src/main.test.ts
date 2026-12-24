@@ -15,9 +15,10 @@ function io() {
 }
 
 test("dispatches to a command by name", async () => {
+  const pkg = (await import("../package.json")).default as { version: string };
   const c = io();
   expect(await main(["hello"], c.io)).toBe(0);
-  expect(c.out).toEqual(["hello world"]);
+  expect(c.out).toEqual([`hello world (shipwright ${pkg.version})`]);
 });
 
 test("unknown command exits 2 with a message", async () => {

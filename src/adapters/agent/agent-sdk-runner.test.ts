@@ -12,7 +12,7 @@ type Captured = { prompt: string; options: Record<string, unknown> };
 
 function fakeQuery(messages: object[], opts: { throwAfter?: string; hang?: boolean } = {}) {
   const captured: Captured[] = [];
-  const state = { iterated: false };
+  const state = { iterated: false, hanging: false };
   const fn: QueryFn = (args) => {
     captured.push(args as unknown as Captured);
     return (async function* () {
@@ -23,6 +23,7 @@ function fakeQuery(messages: object[], opts: { throwAfter?: string; hang?: boole
         await new Promise<void>((resolve) => {
           if (ac.signal.aborted) resolve();
           ac.signal.addEventListener("abort", () => resolve(), { once: true });
+          state.hanging = true;
         });
         throw new Error("aborted by controller");
       }
@@ -79,24 +80,16 @@ class ManualTimers implements GuardTimers {
 }
 const manualRunner = (fn: QueryFn, timers: ManualTimers) => new AgentSdkRunner({}, fn, timers);
 
-/** Waits until the guard has armed. A readiness wait on a condition, not a timing assumption. */
-async function untilArmed(timers: ManualTimers): Promise<void> {
-  for (let i = 0; i < 5000 && timers.pending.size === 0; i++) {
+/**
+ * Waits until the query runs and has handed over all it yields. An armed guard is not enough: the
+ * query starts only after the agent's temporary folder is made, and a stop before that never starts it.
+ */
+async function untilHanging(state: { hanging: boolean }): Promise<void> {
+  for (let i = 0; i < 5000 && !state.hanging; i++) {
     await new Promise((resolve) => setTimeout(resolve, 1));
   }
-  if (timers.pending.size === 0) throw new Error("the guard never armed");
+  if (!state.hanging) throw new Error("the query never started");
 }
-
-/** A query that runs until its controller aborts, then stops. Nothing here waits on the wall clock. */
-const hangUntilAborted = (): QueryFn => (args) =>
-  (async function* () {
-    const ac = args.options.abortController as AbortController;
-    await new Promise<void>((resolve) =>
-      ac.signal.addEventListener("abort", () => resolve(), { once: true }),
-    );
-    yield* [];
-    throw new Error("stopped");
-  })();
 
 describe("decide", () => {
   test("returns the validated structured output with usage", async () => {
@@ -462,8 +455,9 @@ describe("abort and timeout", () => {
   test("external abort mid-stream is aborted", async () => {
     const timers = new ManualTimers();
     const caller = new AbortController();
-    const p = manualRunner(hangUntilAborted(), timers).runTask({ ...spec, signal: caller.signal });
-    await untilArmed(timers);
+    const { fn, state } = fakeQuery([], { hang: true });
+    const p = manualRunner(fn, timers).runTask({ ...spec, signal: caller.signal });
+    await untilHanging(state);
     caller.abort();
     const r = await p;
     expect(!r.ok && r.error.kind).toBe("aborted");
@@ -485,11 +479,16 @@ describe("abort and timeout", () => {
 
   test("timeout is timeout", async () => {
     const timers = new ManualTimers();
-    const p = manualRunner(hangUntilAborted(), timers).runTask({ ...spec, timeoutMs: 20 });
-    await untilArmed(timers);
+    const usage = { input_tokens: 10_000, output_tokens: 1000 };
+    const said = { id: "m1", model: "claude-opus-5-5", content: [], usage };
+    const { fn, state } = fakeQuery([{ type: "assistant", message: said }], { hang: true });
+    const p = manualRunner(fn, timers).runTask({ ...spec, timeoutMs: 20 });
+    await untilHanging(state);
     timers.fireAll();
     const r = await p;
     expect(!r.ok && r.error.kind).toBe("timeout");
+    // What it used until then is paid for.
+    expect(!r.ok && r.error.usage).toMatchObject({ inputTokens: 10_000, costUsd: 0.075 });
   });
 });
 
@@ -538,12 +537,13 @@ describe("guard cleanup", () => {
   test("timeout wins when the caller also aborts", async () => {
     const timers = new ManualTimers();
     const caller = new AbortController();
-    const p = manualRunner(hangUntilAborted(), timers).runTask({
+    const { fn, state } = fakeQuery([], { hang: true });
+    const p = manualRunner(fn, timers).runTask({
       ...spec,
       timeoutMs: 30,
       signal: caller.signal,
     });
-    await untilArmed(timers);
+    await untilHanging(state);
     caller.abort();
     timers.fireAll();
     const r = await p;
@@ -554,13 +554,14 @@ describe("guard cleanup", () => {
     ["timeout", "timer"],
     ["aborted", "caller"],
   ] as const)("keeps the sessionId the SDK yielded on %s failures", async (kind, trigger) => {
-    const { fn } = fakeQuery([result({ subtype: "error_during_execution", session_id: "s9" })], {
-      hang: true,
-    });
+    const { fn, state } = fakeQuery(
+      [result({ subtype: "error_during_execution", session_id: "s9" })],
+      { hang: true },
+    );
     const timers = new ManualTimers();
     const caller = new AbortController();
     const p = manualRunner(fn, timers).runTask({ ...spec, timeoutMs: 20, signal: caller.signal });
-    await untilArmed(timers);
+    await untilHanging(state);
     if (trigger === "timer") timers.fireAll();
     else caller.abort();
     const r = await p;

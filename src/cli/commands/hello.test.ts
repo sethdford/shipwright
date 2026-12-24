@@ -10,10 +10,10 @@ function capture(): CliIO & { out_: string[]; err_: string[] } {
 }
 
 describe("hello", () => {
-  test("prints hello world and exits 0", async () => {
+  test("prints hello world with the version and exits 0", async () => {
     const io = capture();
     expect(await helloCommand.run([], commandContext(io))).toBe(0);
-    expect(io.out_).toEqual(["hello world"]);
+    expect(io.out_).toEqual(["hello world (shipwright 5.0.0)"]);
   });
 
   test.each([["--help"], ["-h"]])("%s prints usage", async (flag) => {
