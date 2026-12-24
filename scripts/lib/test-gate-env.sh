@@ -170,6 +170,10 @@ sw_test_gate_scrub() {
     unset ARTIFACTS_DIR PIPELINE_CONTROL_DIR ISSUE_NUMBER ISSUE_LABELS COMPLETED_STAGES PIPELINE_JOB_ID SHIPWRIGHT_PIPELINE_ID \
         PIPELINE_ATTEMPTS PREDICTED_COST PREDICTED_ITERATIONS SW_TG_LOCKED_TESTS SW_REQUIRE_CI \
         CLAUDE_MODEL EFFORT_LEVEL_OVERRIDE FALLBACK_MODEL_OVERRIDE
+    # The daemon names its state folder to the pipelines it starts. Shipwright's own suites took it for
+    # theirs and booked made-up costs there: $4.48 for each test run, until the daily budget was "used up"
+    # and the run stopped. The database URL also holds a password.
+    unset SHIPWRIGHT_STATE_DIR SHIPWRIGHT_DATABASE_URL SHIPWRIGHT_MODE SW_PREPARE_ENV
     # Every PIPELINE_* and SW_LOOP_* variable is run state too: PIPELINE_FALLBACK_MODEL adds
     # --fallback-model to the build flags that sw-lib-models-test checks (run 46105916704).
     local _v
