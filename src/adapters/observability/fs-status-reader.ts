@@ -89,7 +89,11 @@ export class FsStatusReader implements StatusReader {
 
   async readDaemonState(): Promise<DaemonStateSnapshot | null> {
     const pid = await this.daemonPid();
-    const told = daemonSnapshot(this.history.daemon(), this.history.queuedIssues(), pid);
+    const told = daemonSnapshot(
+      await this.history.daemon(),
+      await this.history.queuedIssues(),
+      pid,
+    );
     if (told) return { ...told, active_jobs: told.active_jobs.map((job) => this.withFolder(job)) };
     const parsed = readJsonSafe(join(this.homeDir, ".shipwright", "daemon-state.json"));
     return isRecord(parsed) ? parseDaemonStatePayload(parsed, pid !== null, pid) : null;
@@ -117,7 +121,7 @@ export class FsStatusReader implements StatusReader {
   }
 
   async readRecentEvents(): Promise<readonly StatusEventRecord[]> {
-    return recentDaemonEvents(this.history.events());
+    return recentDaemonEvents(await this.history.events());
   }
 
   async readTrackerConfig(): Promise<TrackerConfigRecord | null> {

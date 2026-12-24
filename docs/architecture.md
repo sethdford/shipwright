@@ -178,7 +178,7 @@ Every adapter passes
 [`src/testing/contracts/durability-contract.ts`](../src/testing/contracts/durability-contract.ts):
 the in-memory fake, M1 `SqliteDurability` (`src/adapters/durability/sqlite`, backing
 `$SHIPWRIGHT_STATE_DIR/durability.db`), and M3 `PostgresDurability` (`src/adapters/durability/postgres`,
-tested live against `postgres:16-alpine` on every push to `main` via `.github/workflows/m3-postgres-e2e.yml`).
+tested on a live `postgres:16-alpine` by `.github/workflows/m3-postgres-e2e.yml`).
 
 ### Delivery loop
 
@@ -338,6 +338,7 @@ sealed sandbox. Tooling: [`tools/port/`](../tools/port).
 - [0064 A big issue becomes small ones](adr/0064-a-big-issue-becomes-small-ones.md)
 - [0065 The dashboard asks shipwright for the runs](adr/0065-the-dashboard-asks-shipwright.md)
 - [0066 A model of another company reviews last](adr/0066-a-model-of-another-company-reviews-last.md)
+- [0067 A shared Postgres really shares the state](adr/0067-shared-postgres-really-shares-the-state.md)
 
 Generated reference: [`docs/reference/cli.md`](reference/cli.md) and
 [`docs/reference/dependency-graph.md`](reference/dependency-graph.md) (`bun run docs:gen`).

@@ -31,7 +31,7 @@ describe("what connect tells about this computer", () => {
         new FakeProcessRunner([]),
         "/sw",
       );
-      const work = port.readWork();
+      const work = await port.readWork();
       expect(work.activeJobs).toEqual([{ issue: 4, title: "Fix it", stage: "build" }]);
       expect(work.queued).toEqual([6]);
       expect(work.events.map((e) => e.type)).toContain("daemon.reap");

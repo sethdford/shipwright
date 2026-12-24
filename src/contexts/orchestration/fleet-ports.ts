@@ -23,7 +23,7 @@ export interface FleetPort {
   cwd(): string;
   fleetStatePath(): string;
   /** What happened in the runs on this machine, oldest first. */
-  runEvents(): readonly RunEvent[];
+  runEvents(): Promise<readonly RunEvent[]>;
   hasTmux(): Promise<boolean>;
   fileExists(path: string): boolean;
   dirExists(path: string): boolean;
@@ -42,7 +42,7 @@ export interface FleetPort {
   settle(): Promise<void>;
   tmuxStopSession(sessionName: string): Promise<void>;
   stopBackgroundPid(pid: number): void;
-  readDaemonSnapshot(): FleetDaemonSnapshot;
+  readDaemonSnapshot(): Promise<FleetDaemonSnapshot>;
   readMachineSummary(): FleetMachineSummary | null;
   runDiscover(
     args: readonly string[],

@@ -116,7 +116,7 @@ async function handleFailureExit(
     ...(limit ? { usage_limit: true } : {}),
   };
   await ports.durability.journal.append(worker.fence, { type: "daemon.reap", at: nowIso, data });
-  await appendDaemonEvent(ports.durability, "daemon.reap", nowIso, data);
+  await appendDaemonEvent(ports, "daemon.reap", nowIso, data);
   // The usage-limit pause decides when work starts again; the retry waits for it too.
   const resumeMs = limit
     ? Date.parse(resumeTime(limit, nowMs, config.usageLimitFallbackS)) - nowMs

@@ -32,7 +32,7 @@ async function quietTooLong(
   if (stuck || sign.quietChecks === health.staleChecksBeforeWarn) {
     const at = new Date(ports.now()).toISOString();
     const data = { issue, pid: job.pid, no_progress: sign.quietChecks };
-    await appendDaemonEvent(ports.durability, stuck ? "daemon.stuck_kill" : "daemon.stalled", at, {
+    await appendDaemonEvent(ports, stuck ? "daemon.stuck_kill" : "daemon.stalled", at, {
       ...data,
       quiet_min: quiet,
     });

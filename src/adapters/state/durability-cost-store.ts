@@ -10,7 +10,7 @@ import {
   type ModelTier,
   type RawBudgetState,
 } from "../../contexts/intelligence";
-import type { Durability } from "../../shared/kernel/durability";
+import type { Durability, JournalEntry } from "../../shared/kernel/durability";
 import { withStateLease } from "./state-lease";
 
 export const COSTS_RUN_ID = "intelligence:costs";
@@ -105,6 +105,13 @@ export class DurabilityCostStore implements CostStore {
     if (!res.ok) throw new Error(res.error.message);
   }
 
+  /** Not being able to read is an error, never "no spend" or "no budget". */
+  private async readJournal(runId: string): Promise<readonly JournalEntry[]> {
+    const entries = await this.durability.journal.read(runId);
+    if (!entries.ok) throw new Error(entries.error.message);
+    return entries.value;
+  }
+
   async readCostEntries(): Promise<readonly CostRecord[]> {
     const legacy = safeReadJson(join(this.legacyDir, "costs.json")) as {
       entries?: unknown[];
@@ -114,12 +121,9 @@ export class DurabilityCostStore implements CostStore {
           .filter((e): e is Record<string, unknown> => Boolean(e && typeof e === "object"))
           .map(normalizeLegacyCostEntry)
       : [];
-    const journal = await this.durability.journal.read(COSTS_RUN_ID);
-    const fromJournal = journal.ok
-      ? journal.value
-          .filter((e) => e.type === "cost.record")
-          .map((e) => normalizeLegacyCostEntry(e.data as Record<string, unknown>))
-      : [];
+    const fromJournal = (await this.readJournal(COSTS_RUN_ID))
+      .filter((e) => e.type === "cost.record")
+      .map((e) => normalizeLegacyCostEntry(e.data as Record<string, unknown>));
     return [...fromLegacy, ...fromJournal];
   }
 
@@ -132,8 +136,7 @@ export class DurabilityCostStore implements CostStore {
   }
 
   async readBudget(): Promise<RawBudgetState> {
-    const journal = await this.durability.journal.read(BUDGET_RUN_ID);
-    const lastEntry = journal.ok ? journal.value.at(-1) : undefined;
+    const lastEntry = (await this.readJournal(BUDGET_RUN_ID)).at(-1);
     const lastJournalMs = lastEntry ? Date.parse(lastEntry.at) : 0;
 
     const budgetPath = join(this.legacyDir, "budget.json");
@@ -167,7 +170,7 @@ export class DurabilityCostStore implements CostStore {
     readonly pricing: ModelPricingTable;
     readonly isCustom: boolean;
   }> {
-    const journal = await this.durability.journal.read(PRICING_RUN_ID);
+    const journal = await this.readJournal(PRICING_RUN_ID);
     const mutable = {
       opus: { ...DEFAULT_MODEL_PRICING.opus },
       sonnet: { ...DEFAULT_MODEL_PRICING.sonnet },
@@ -187,16 +190,14 @@ export class DurabilityCostStore implements CostStore {
         }
       }
     }
-    if (journal.ok) {
-      for (const entry of journal.value) {
-        const tier = entry.data.model as ModelTier;
-        if (tier === "opus" || tier === "sonnet" || tier === "haiku") {
-          mutable[tier] = {
-            inputPerM: Number(entry.data.inputPerM),
-            outputPerM: Number(entry.data.outputPerM),
-          };
-          isCustom = true;
-        }
+    for (const entry of journal) {
+      const tier = entry.data.model as ModelTier;
+      if (tier === "opus" || tier === "sonnet" || tier === "haiku") {
+        mutable[tier] = {
+          inputPerM: Number(entry.data.inputPerM),
+          outputPerM: Number(entry.data.outputPerM),
+        };
+        isCustom = true;
       }
     }
     return { pricing: mutable, isCustom };
@@ -211,8 +212,8 @@ export class DurabilityCostStore implements CostStore {
   }
 
   async readOutcomes(): Promise<readonly CostOutcomeRecord[]> {
-    const journal = await this.durability.journal.read(OUTCOMES_RUN_ID);
-    return journal.ok ? journal.value.map((e) => e.data as unknown as CostOutcomeRecord) : [];
+    const journal = await this.readJournal(OUTCOMES_RUN_ID);
+    return journal.map((e) => e.data as unknown as CostOutcomeRecord);
   }
 
   async appendOutcome(outcome: CostOutcomeRecord): Promise<void> {

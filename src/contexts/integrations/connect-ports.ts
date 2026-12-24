@@ -32,7 +32,7 @@ export interface ConnectPort {
   readTeamConfig(): TeamConfig | null;
   saveTeamConfig(serializedJson: string): void;
   /** The daemon's jobs, the issues that wait, and all events of the run history, oldest first. */
-  readWork(): ConnectWork;
+  readWork(): Promise<ConnectWork>;
   readDefaultDashboardPort(): number;
   resolveGitUserName(): Promise<string | null>;
   resolveShortHostname(): Promise<string>;

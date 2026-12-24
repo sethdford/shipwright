@@ -10,13 +10,7 @@ import type {
 } from "../../../shared/kernel/durability";
 import { err, ok, type Result } from "../../../shared/kernel/result";
 import { leaseIsFree, leaseIsLive, nextEpoch } from "../../../shared/kernel/verified-core";
-import {
-  asPgDurabilityError,
-  isPgUniqueViolation,
-  type PgClient,
-  type PgExecutor,
-  runPgTx,
-} from "./schema";
+import { asPgDurabilityError, type PgClient, type PgExecutor, runPgTx } from "./schema";
 
 type R<T> = Promise<Result<T, DurabilityError>>;
 
@@ -90,19 +84,15 @@ export class PostgresWorkQueue implements WorkQueue {
     const payload = JSON.stringify(item.payload);
     const notBefore = item.notBefore ?? 0;
     return runPgTx(this.client, async (tx) => {
-      try {
-        await tx.query(
-          `INSERT INTO work_items (id, pool, run_id, dedupe_key, payload, not_before)
-           VALUES ($1, $2, $3, $4, $5::text::jsonb, $6)`,
-          [id, item.pool, item.runId, item.dedupeKey, payload, notBefore],
-        );
-        return ok(id);
-      } catch (error) {
-        if (isPgUniqueViolation(error)) {
-          return fail("duplicate", `unfinished item already holds run ${item.runId} or dedupe key`);
-        }
-        return err(asPgDurabilityError(error));
-      }
+      // Not a caught violation: that aborts the transaction, and its commit then fails.
+      const added = await tx.query<{ id: string }>(
+        `INSERT INTO work_items (id, pool, run_id, dedupe_key, payload, not_before)
+         VALUES ($1, $2, $3, $4, $5::text::jsonb, $6)
+         ON CONFLICT DO NOTHING RETURNING id`,
+        [id, item.pool, item.runId, item.dedupeKey, payload, notBefore],
+      );
+      if (added.length > 0) return ok(id);
+      return fail("duplicate", `unfinished item already holds run ${item.runId} or dedupe key`);
     });
   }
 

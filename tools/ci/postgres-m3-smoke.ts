@@ -1,14 +1,9 @@
 /**
  * Live PostgreSQL 16 M3 end-to-end proof (used locally with Docker and in `.github/workflows/m3-postgres-e2e.yml`).
  * Runs real DDL migrations, fenced WorkQueue/RunJournal/Signals/SideEffects roundtrips via `PostgresDurability.connect`,
- * and verifies `dashboard/services/postgres-durability-reader.ts` reads the exact live Postgres rows back.
+ * and verifies that `shipwright dashboard feed`, which the web dashboard shows, reads the live rows back.
  */
-import {
-  readPostgresBreaker,
-  readPostgresEvents,
-  readPostgresWorkPoolSummary,
-} from "../../dashboard/services/postgres-durability-reader";
-import { BunPgClient, PostgresDurability } from "../../src/adapters/durability/postgres";
+import { PostgresDurability } from "../../src/adapters/durability/postgres";
 import { idempotencyKey } from "../../src/shared/kernel/durability";
 
 const url = process.env.SHIPWRIGHT_POSTGRES_TEST_URL;
@@ -18,7 +13,6 @@ if (!url) {
 }
 
 const dur = await PostgresDurability.connect(url);
-const pg = new BunPgClient(url);
 try {
   const pool = `m3-smoke-${Date.now()}`;
   const at = new Date().toISOString();
@@ -76,49 +70,22 @@ try {
   const done = await dur.queue.complete(lease.fence, "succeeded");
   if (!done.ok) throw new Error(`complete failed: ${done.error.message}`);
 
-  // 2. Write breaker:state snapshot under a fenced lease
-  const bEnq = await dur.queue.enqueue({
-    pool,
-    runId: "breaker:state",
-    dedupeKey: `${pool}:breaker`,
-    payload: { kind: "breaker" },
+  // 2. What the dashboard asks for must come from this database.
+  const feed = Bun.spawnSync(["scripts/sw", "dashboard", "feed"], {
+    env: { ...process.env, SHIPWRIGHT_MODE: "m3", SHIPWRIGHT_DATABASE_URL: url },
   });
-  if (!bEnq.ok) throw new Error(`breaker enqueue failed: ${bEnq.error.message}`);
-  const bClaim = await dur.queue.claim(pool, "worker-m3-1", 30_000);
-  if (!bClaim.ok || !bClaim.value) throw new Error("breaker claim failed");
-  const bWrite = await dur.journal.append(bClaim.value.fence, {
-    type: "breaker.snapshot",
-    at,
-    data: { state: "closed", consecutive_failures: 0 },
-  });
-  if (!bWrite.ok) throw new Error(`breaker write failed: ${bWrite.error.message}`);
-  await dur.queue.complete(bClaim.value.fence, "succeeded");
-
-  // 3. Verify Dashboard PostgresDurabilityReader reads the exact live Postgres rows back
-  const exec = {
-    query: <T extends Record<string, unknown>>(sql: string, params?: readonly unknown[]) =>
-      pg.query<T>(sql, params),
+  if (feed.exitCode !== 0) throw new Error(`dashboard feed failed: ${feed.stderr}`);
+  const shown = JSON.parse(String(feed.stdout)) as {
+    events: { type: string; ts?: string; issue?: unknown }[];
   };
-  const events = await readPostgresEvents(exec, 0, 50);
-  const summary = await readPostgresWorkPoolSummary(exec);
-  const breaker = await readPostgresBreaker(exec);
-
-  if (!events.some((e) => e.type === "pipeline.completed")) {
-    throw new Error("dashboard Postgres reader missed pipeline.completed event");
-  }
-  if (summary.succeeded < 2) {
-    throw new Error(
-      `dashboard Postgres reader got unexpected work summary: ${JSON.stringify(summary)}`,
-    );
-  }
-  if (breaker.state !== "closed") {
-    throw new Error(`dashboard Postgres reader got unexpected breaker: ${JSON.stringify(breaker)}`);
-  }
+  const mine = shown.events.some(
+    (e) => e.type === "pipeline.completed" && e.ts === at && String(e.issue) === "101",
+  );
+  if (!mine) throw new Error("the dashboard feed does not show the event written to Postgres");
 
   console.log(
-    `✓ M3 PostgreSQL 16 live E2E passed: migrations, fenced WorkQueue/RunJournal/Signals/SideEffects dedup, stale-fence rejection, and dashboard PostgresDurabilityReader (${events.length} events, succeeded=${summary.succeeded}, breaker=${breaker.state})`,
+    `✓ M3 PostgreSQL 16 live E2E passed: migrations, fenced WorkQueue/RunJournal/Signals/SideEffects dedup, stale-fence rejection, and the dashboard feed (${shown.events.length} events)`,
   );
 } finally {
-  await pg.close();
   await dur.close();
 }

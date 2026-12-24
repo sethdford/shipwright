@@ -75,6 +75,6 @@ test("status does not repeat what an earlier or a stopped daemon said", async ()
   controls.pidAlive = false;
   expect(await status()).not.toContain("Not taking new issues");
   controls.pidAlive = true;
-  await appendDaemonEvent(ports.durability, "daemon.started", "2026-10-14T11:00:00Z", {});
+  await appendDaemonEvent(ports, "daemon.started", "2026-10-14T11:00:00Z", {});
   expect(await status()).not.toContain("Not taking new issues");
 });

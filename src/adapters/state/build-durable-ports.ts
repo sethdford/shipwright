@@ -3,7 +3,7 @@ import type { RepoModelPorts, RoutingPorts } from "../../contexts/intelligence";
 import type { VerifierPorts } from "../../contexts/quality";
 import type { Durability } from "../../shared/kernel/durability";
 import { buildAgentRunner } from "../agent/build-agent-runner";
-import { SqliteDurability } from "../durability/sqlite";
+import { type ClosableDurability, openDurability } from "../durability/open-durability";
 import { GitHistorySource } from "../git/git-history-source";
 import { GitLocalChange } from "../git/git-local-change";
 import { GitRepoSource } from "../git/git-repo-source";
@@ -17,19 +17,15 @@ import { DurabilityScoreLog } from "./durability-score-log";
 import { DurabilityVerifierStore } from "./durability-verifier-store";
 import { SqliteModelStore } from "./sqlite-model-store";
 
-export const openDurability = (
-  env: Readonly<Record<string, string | undefined>>,
-): SqliteDurability => SqliteDurability.open(join(resolvePaths(env).stateDir, "durability.db"));
-
-/** Lazy per-command SQLite durability handle that closes cleanly when the command finishes. */
+/** Lazy per-command durability handle that closes cleanly when the command finishes. */
 export function durabilitySession(env: Readonly<Record<string, string | undefined>>) {
-  let db: SqliteDurability | undefined;
+  let db: ClosableDurability | undefined;
   return {
     get: (): Durability => {
       db ??= openDurability(env);
       return db;
     },
-    close: () => db?.close(),
+    close: async () => db?.close(),
   };
 }
 
@@ -46,7 +42,7 @@ export function buildRepoModelPorts(
   };
 }
 
-/** Adaptive compute router ports backed by the SQLite durability journal (ADR-0005, ADR-0014). */
+/** Adaptive compute router ports backed by the durability journal (ADR-0005, ADR-0014). */
 export function buildRoutingPorts(
   env: Readonly<Record<string, string | undefined>>,
   durability: Durability = openDurability(env),
@@ -57,7 +53,7 @@ export function buildRoutingPorts(
   };
 }
 
-/** Adapters for the merge verifier: read-only git/GitHub, SQLite durability store, critic agent. */
+/** Adapters for the merge verifier: read-only git/GitHub, durability store, critic agent. */
 export function buildVerifierPorts(
   env: Readonly<Record<string, string | undefined>>,
   cwd: string,

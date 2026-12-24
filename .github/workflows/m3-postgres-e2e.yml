@@ -5,6 +5,9 @@ on:
     branches: [main]
     paths:
       - "src/adapters/durability/**"
+      - "src/adapters/state/**"
+      - "src/adapters/github/fenced-write-cli.ts"
+      - "src/testing/shared-database.live.test.ts"
       - "src/adapters/quality/**"
       - "src/contexts/quality/**"
       - "spec/rattle/**"
@@ -15,6 +18,9 @@ on:
     branches: [main]
     paths:
       - "src/adapters/durability/**"
+      - "src/adapters/state/**"
+      - "src/adapters/github/fenced-write-cli.ts"
+      - "src/testing/shared-database.live.test.ts"
       - "src/adapters/quality/**"
       - "src/contexts/quality/**"
       - "spec/rattle/**"
@@ -71,7 +77,8 @@ jobs:
           bun test \
             src/adapters/durability/postgres/postgres-durability.contract.test.ts \
             src/adapters/durability/postgres/postgres-live-smoke.test.ts \
-            src/adapters/durability/durability-dst.test.ts
+            src/adapters/durability/durability-dst.test.ts \
+            ./src/testing/shared-database.live.test.ts
 
       - name: Verify M3 dashboard Postgres reader tests
         run: npx vitest run --config dashboard/vitest.config.ts dashboard/services/postgres-durability-reader.test.ts
