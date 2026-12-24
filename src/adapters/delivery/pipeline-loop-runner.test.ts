@@ -141,6 +141,23 @@ describe("SubprocessPipelineLoopRunner", () => {
     );
   });
 
+  test("a budget stop is named as the reason, not the stall report (#9277)", async () => {
+    env = await createTestEnv();
+    const repoDir = join(env.root, "agent", "repo");
+    mkdirSync(repoDir, { recursive: true });
+    const stderr =
+      "… still running after 10 min; waiting on 1 child process(es) or agent call(s):\n";
+    const stdout =
+      "▸ Iteration 13/20\nBudget exhausted ($27.44 / $25.00) — stopping (LOOP BUDGET_EXHAUSTED)\n";
+    const run = async () => ({ exitCode: 1, stdout, stderr, timedOut: false });
+    const runner = new SubprocessPipelineLoopRunner({ run }, { PATH: "/usr/bin" });
+    const request = { repoDir, goal: "g", testCmd: "", maxIterations: 3, model: "sonnet" };
+    const res = await runner.runBuildLoop({ ...request, local: true });
+    expect(res.ok ? "" : res.error.message).toBe(
+      "Budget exhausted ($27.44 / $25.00) — stopping (LOOP BUDGET_EXHAUSTED)",
+    );
+  });
+
   test("reports what the loop spent, whether it succeeded, failed or was killed", async () => {
     env = await createTestEnv();
     const repoDir = join(env.root, "agent", "repo");

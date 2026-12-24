@@ -77,7 +77,10 @@ function loopFailure(r: LoopRun, timeoutMs: number): StageFailure {
   const lines = `${r.stdout}\n${r.stderr}`.split("\n");
   // The loop's own last "✗" line says why it stopped. The stall report also goes to stderr, so the
   // whole stderr used to name "… still running after 10 min" as the reason (#9205).
-  const reason = lines.findLast((l) => l.startsWith("✗ "))?.slice(2);
+  const reason =
+    lines.findLast((l) => l.startsWith("✗ "))?.slice(2) ??
+    // Budget and iteration stops print no "✗" (#9277: the reason was the stall report again).
+    lines.findLast((l) => /LOOP BUDGET_EXHAUSTED|^⚠ Max iterations/.test(l))?.replace(/^⚠ /, "");
   const message = (reason || r.stderr || r.stdout || `sw loop exited with ${r.exitCode}`).trim();
   // Only a line of the loop's own counts: what the agent printed is indented behind "Agent:".
   const refused = lines.includes(LOOP_ACCOUNT_REFUSED);
