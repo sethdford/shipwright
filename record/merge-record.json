@@ -2,48 +2,48 @@
   "schema": 1,
   "repo": "sethdford/shipwright",
   "since": "2026-11-26",
-  "generatedAt": "2026-12-24T18:25:54.554Z",
-  "running": 0,
+  "generatedAt": "2026-12-24T19:28:54.692Z",
+  "running": 1,
   "all": {
-    "tried": 23,
+    "tried": 22,
     "mergedAlone": 3,
     "mergedAfterRestart": 0,
-    "mergedByPerson": 7,
-    "prOpen": 1,
+    "mergedByPerson": 8,
+    "prOpen": 0,
     "declined": 0,
-    "stopped": 12,
-    "ratePercent": 13,
+    "stopped": 11,
+    "ratePercent": 14,
     "intervalPercent": [
       5,
-      32
+      33
     ]
   },
   "last30Days": {
-    "tried": 23,
+    "tried": 22,
     "mergedAlone": 3,
     "mergedAfterRestart": 0,
-    "mergedByPerson": 7,
-    "prOpen": 1,
+    "mergedByPerson": 8,
+    "prOpen": 0,
     "declined": 0,
-    "stopped": 12,
-    "ratePercent": 13,
+    "stopped": 11,
+    "ratePercent": 14,
     "intervalPercent": [
       5,
-      32
+      33
     ]
   },
   "last7Days": {
-    "tried": 15,
+    "tried": 14,
     "mergedAlone": 2,
     "mergedAfterRestart": 0,
-    "mergedByPerson": 6,
-    "prOpen": 1,
+    "mergedByPerson": 7,
+    "prOpen": 0,
     "declined": 0,
-    "stopped": 6,
-    "ratePercent": 13,
+    "stopped": 5,
+    "ratePercent": 14,
     "intervalPercent": [
       4,
-      38
+      40
     ]
   },
   "harder": {
@@ -64,7 +64,6 @@
     {
       "why": "The run stopped at the build stage",
       "issues": [
-        9277,
         4566,
         9074,
         8948,
@@ -132,7 +131,7 @@
       "issue": 9280,
       "title": "Acceptance tests that break the repo's own test rules are locked anyway",
       "group": "main",
-      "outcome": "pr_open",
+      "outcome": "merged_by_person",
       "why": "The change is over the size limit",
       "pr": 9286,
       "firstRunAt": "2026-12-24T13:54:08Z",
@@ -149,16 +148,17 @@
       "issue": 9277,
       "title": "retro: pr stops runs: ! [rejected]          HEAD -> feat/issue-119-daemon-pause-queue-on-claude-ses...",
       "group": "main",
-      "outcome": "stopped",
-      "why": "The run stopped at the build stage",
+      "outcome": "running",
+      "why": "",
       "pr": null,
       "firstRunAt": "2026-12-24T12:38:27Z",
       "runIds": [
-        51586688143
+        51586688143,
+        51652406648
       ],
-      "handRestarts": 0,
-      "runMinutes": 57,
-      "costUsd": 27.44
+      "handRestarts": 1,
+      "runMinutes": 59,
+      "costUsd": null
     },
     {
       "issue": 9246,
