@@ -332,6 +332,7 @@ sealed sandbox. Tooling: [`tools/port/`](../tools/port).
 - [0058 The engineer can object to a locked acceptance test](adr/0058-the-engineer-can-object-to-a-locked-test.md)
 - [0059 A check that gives no answer is asked again](adr/0059-no-answer-is-not-a-finding.md)
 - [0060 The router sizes the team of an issue that nobody sized](adr/0060-the-router-sizes-the-team.md)
+- [0061 Only a change that writes is asked what a repeated request does](adr/0061-only-a-change-that-writes-is-asked-about-repeats.md)
 - [0062 A run that the queue started asks for its own retry](adr/0062-a-queued-run-asks-for-its-retry.md)
 
 Generated reference: [`docs/reference/cli.md`](reference/cli.md) and
