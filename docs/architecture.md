@@ -334,6 +334,7 @@ sealed sandbox. Tooling: [`tools/port/`](../tools/port).
 - [0060 The router sizes the team of an issue that nobody sized](adr/0060-the-router-sizes-the-team.md)
 - [0061 Only a change that writes is asked what a repeated request does](adr/0061-only-a-change-that-writes-is-asked-about-repeats.md)
 - [0062 A run that the queue started asks for its own retry](adr/0062-a-queued-run-asks-for-its-retry.md)
+- [0063 `pr merge` follows the pipeline's own merge rule](adr/0063-pr-merge-follows-the-pipeline.md)
 
 Generated reference: [`docs/reference/cli.md`](reference/cli.md) and
 [`docs/reference/dependency-graph.md`](reference/dependency-graph.md) (`bun run docs:gen`).

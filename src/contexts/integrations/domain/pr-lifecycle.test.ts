@@ -2,9 +2,6 @@ import { describe, expect, test } from "bun:test";
 import { openedByShipwright } from "./pr-activity";
 import {
   analyzePrDiff,
-  computePrRiskTier,
-  countStaleApprovals,
-  evaluateHeadChecks,
   extractOriginatingIssue,
   formatPrAge,
   parsePrArgs,
@@ -38,41 +35,6 @@ describe("pr-lifecycle domain", () => {
     expect(extractOriginatingIssue("Summary\nCloses #42\n")).toBe("42");
     expect(extractOriginatingIssue("fixes #99")).toBe("99");
     expect(extractOriginatingIssue("no issue here")).toBeNull();
-  });
-
-  test("evaluateHeadChecks and countStaleApprovals enforce current-head SHA discipline", () => {
-    expect(evaluateHeadChecks([{ status: "completed", conclusion: "success" }])).toEqual({
-      ok: true,
-      failed: 0,
-      pending: 0,
-      total: 1,
-    });
-    expect(evaluateHeadChecks([{ status: "completed", conclusion: "failure" }]).ok).toBe(false);
-    expect(evaluateHeadChecks([{ status: "in_progress", conclusion: null }]).ok).toBe(false);
-
-    expect(
-      countStaleApprovals(
-        [
-          { state: "APPROVED", submittedAt: "2026-01-01T00:00:00Z" },
-          { state: "APPROVED", submittedAt: "2026-01-03T00:00:00Z" },
-        ],
-        "2026-01-02T00:00:00Z",
-      ),
-    ).toBe(1);
-  });
-
-  test("computePrRiskTier matches policy glob patterns in severity order", () => {
-    const rules = {
-      critical: ["src/auth/**"],
-      high: ["scripts/*.sh"],
-      medium: ["docs/**"],
-    };
-    expect(computePrRiskTier(["src/auth/token.ts"], rules)).toBe("critical");
-    expect(computePrRiskTier(["scripts/sw.sh"], rules)).toBe("high");
-    expect(computePrRiskTier(["docs/readme.md"], rules)).toBe("medium");
-    expect(computePrRiskTier(["README.md"], rules)).toBe("low");
-    expect(computePrRiskTier([], rules)).toBe("low");
-    expect(computePrRiskTier(["a.ts"], null)).toBe("medium");
   });
 
   test("openedByShipwright, formatPrAge, and renderPrStatusTable", () => {

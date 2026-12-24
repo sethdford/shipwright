@@ -76,6 +76,7 @@ what agents are told, so do it in its own reviewed PR.
 | [0060](0060-the-router-sizes-the-team.md) | The router sizes the team of an issue that nobody sized, within the usual budget and attempts; a test specialist reviews large ones | accepted | Intelligence |
 | [0061](0061-only-a-change-that-writes-is-asked-about-repeats.md) | The merge stage asks what a repeated request does only when the change may write, send or start something | accepted | Delivery |
 | [0062](0062-a-queued-run-asks-for-its-retry.md) | A failed run that the queue started asks for its own retry, once and behind the same gates; a run that somebody stopped stays stopped | accepted | Delivery |
+| [0063](0063-pr-merge-follows-the-pipeline.md) | `pr merge` and `pr patrol` merge only the commit that the pipeline's merge stage allowed; without such a decision a person merges | accepted | Delivery |
 
 ## How the records fit together
 
@@ -155,6 +156,7 @@ results into one receipt (0040). These run as commands, not as pipeline stages. 
 sealed with a key that the verifier already trusts (0044). A check that was given nothing to check says
 so and does not pass (0045). The safety rules that production calls live in one file, and the Lean and Z3
 proofs are generated from it (0046). The pipeline's `merge` stage follows the proved auto-merge rule (0047).
+`pr merge` merges only what that stage allowed (0063).
 
 **Learning from runs (0048).** A lesson is kept only when an edit made a failed check pass, and one run in
 five goes without lessons so that their effect can be measured.

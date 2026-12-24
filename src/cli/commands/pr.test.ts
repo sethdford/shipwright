@@ -21,6 +21,11 @@ const SAMPLE_PR: PrInfo = {
   commits: [{ committedDate: "2026-01-02T00:00:00Z" }],
 };
 
+const JUDGED = {
+  ...{ runId: "r1", seq: 1, at: "2026-01-02T02:00:00Z", type: "pipeline.merge_verdict" },
+  data: { pr: 42, headSha: SAMPLE_PR.headRefOid, allowed: true, reasons: [] },
+};
+
 const NO_USAGE = { costUsd: 0, inputTokens: 0, outputTokens: 0, durationMs: 1 };
 const signedOut = err({ kind: "auth" as const, message: "not logged in", usage: NO_USAGE });
 
@@ -29,11 +34,9 @@ function makePort(overrides: Partial<PrLifecyclePort> = {}): PrLifecyclePort {
     agent: { decide: async () => signedOut },
     nowMs: () => Date.parse("2026-01-20T00:00:00Z"),
     readConfig: () => ({ autoMergeEnabled: true, staleDays: 14 }),
-    readRiskTierRules: () => ({ high: ["src/**"] }),
     getPrInfo: async () => ok(SAMPLE_PR),
     getPrDiff: async () => ok("diff --git a/x.ts b/x.ts\n+const a = 1;\n"),
-    getPrChangedFiles: async () => ["src/x.ts"],
-    getCommitCheckRuns: async () => [{ status: "completed", conclusion: "success" }],
+    readRunJournal: async () => [JUDGED],
     listOpenAuthoredPrs: async () => ok([SAMPLE_PR]),
     commentOnPr: async () => ok(undefined),
     mergePrSquash: async () => ok(undefined),
@@ -65,7 +68,7 @@ describe("pr CLI command", () => {
     expect(ioBad.errLines.join("\n")).toContain("Unknown command");
   });
 
-  test("merge enforces auto_merge_enabled, SHA discipline, squash merges, and posts issue feedback", async () => {
+  test("merge enforces auto_merge_enabled, squash merges, and posts issue feedback", async () => {
     const ioOff = captureIO();
     expect(
       await prCommand.run(
