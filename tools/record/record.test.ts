@@ -1,6 +1,6 @@
 import { describe, expect, test } from "bun:test";
 import { classifyIssue, HARDER_LABEL } from "./classify";
-import { allPages, collectIssues, type GitHubGet, parseRunEvents } from "./collect";
+import { allPages, collectIssues, type GitHubGet, parseRunEvents, patiently } from "./collect";
 import { chooseNext, type FeedView, lastBlocked } from "./feed";
 import { readFlags } from "./flags";
 import { buildRecord, interval, renderMarkdown } from "./summary";
@@ -189,6 +189,32 @@ describe("reading GitHub", () => {
     const get: GitHubGet = async (path) => pages[Number(/&page=(\d)/.exec(path)?.[1]) - 1];
     expect(await allPages(get, "x")).toHaveLength(101);
     expect(allPages(async () => ({ message: "rate limit" }), "x")).rejects.toThrow("no list");
+  });
+
+  test("a busy GitHub is asked again a few times, any other failure is final", async () => {
+    const asks = (failures: number, message: string) => {
+      const waits: number[] = [];
+      let calls = 0;
+      const get = patiently(
+        async () => {
+          calls += 1;
+          if (calls <= failures) throw new Error(message);
+          return "answer";
+        },
+        async (ms) => waits.push(ms),
+      );
+      return { get, waits };
+    };
+    const busy = "gh: Too many pull request commit reads are in progress (HTTP 429)";
+    const once = asks(1, busy);
+    expect(await once.get("x")).toBe("answer");
+    expect(once.waits).toEqual([5_000]);
+    const always = asks(9, busy);
+    await expect(always.get("x")).rejects.toThrow("429");
+    expect(always.waits).toHaveLength(3);
+    const missing = asks(1, "gh: Not Found (HTTP 404)");
+    await expect(missing.get("x")).rejects.toThrow("404");
+    expect(missing.waits).toEqual([]);
   });
 
   test("only the bot's comments and the pipeline's own PRs are evidence", async () => {
