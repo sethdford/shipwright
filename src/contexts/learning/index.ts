@@ -10,7 +10,8 @@ export {
 } from "./application/evolve-harness";
 export * from "./application/exp-graph-cli";
 export { type FeedbackIO, runFeedback } from "./application/feedback";
-export { type MemoryRunOutcome, runMemory } from "./application/memory";
+export { runMemory } from "./application/memory";
+export type { MemoryRunOutcome } from "./application/memory-outcome";
 export { memoryView } from "./application/memory-view";
 export { type OptimizeIO, type OptimizeStore, runOptimize } from "./application/optimize";
 export * from "./application/ouroboros-cli";
@@ -91,8 +92,6 @@ export {
 export {
   detectProjectPatterns,
   extractArtifactsLearnings,
-  searchWeightedMemory,
-  type WeightedMemoryHit,
 } from "./domain/memory-analysis";
 export {
   type MemoryCommandRequest,

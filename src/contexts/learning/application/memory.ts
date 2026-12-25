@@ -1,5 +1,4 @@
 /** Pure F2 application use case for `shipwright memory`. */
-import { classifyFailure } from "../domain/failure";
 import { evaluateLessonTrial, renderLessonTrial } from "../domain/lesson-trial";
 import {
   decayMemoryEntries,
@@ -9,7 +8,7 @@ import {
   recordFixOutcome,
   upsertFailureEntry,
 } from "../domain/memory";
-import { extractArtifactsLearnings, searchWeightedMemory } from "../domain/memory-analysis";
+import { extractArtifactsLearnings } from "../domain/memory-analysis";
 import {
   type MemoryCommandRequest,
   parseMemoryArgs,
@@ -22,12 +21,9 @@ import {
 import type { FactoryLesson } from "../domain/postmortem-memory";
 import { foldLessons, renderLessonList } from "../domain/run-lessons";
 import type { MemoryCliPort } from "../ports";
-
-export interface MemoryRunOutcome {
-  readonly exitCode: number;
-  readonly stdout: string;
-  readonly stderr: string;
-}
+import { handleAnalyzeFailure } from "./memory-analyze";
+import type { MemoryRunOutcome } from "./memory-outcome";
+import { handleSearch } from "./memory-search";
 
 function isoAndEpoch(now: Date): { iso: string; epoch: number } {
   return {
@@ -36,41 +32,24 @@ function isoAndEpoch(now: Date): { iso: string; epoch: number } {
   };
 }
 
-async function handleExportOrSearch(
-  req: Extract<MemoryCommandRequest, { kind: "export" | "search" | "search-weighted" }>,
+function exported(
   snap: RepoMemorySnapshot,
   globalMem: GlobalMemorySnapshot,
   lessons: readonly FactoryLesson[],
   iso: string,
-  epoch: number,
-): Promise<MemoryRunOutcome> {
-  if (req.kind === "export") {
-    const payload = {
-      exported_at: iso,
-      repo: snap.repo_name,
-      repo_hash: snap.repo_hash,
-      patterns: snap.patterns,
-      failures: { failures: snap.failures },
-      decisions: { decisions: snap.decisions },
-      metrics: { baselines: snap.metrics },
-      lessons,
-      global: globalMem,
-    };
-    return { exitCode: 0, stdout: `${JSON.stringify(payload, null, 2)}\n`, stderr: "" };
-  }
-  if (req.kind === "search-weighted") {
-    const hits = searchWeightedMemory(snap, req.query, epoch, req.maxResults);
-    return { exitCode: 0, stdout: `${JSON.stringify(hits, null, 2)}\n`, stderr: "" };
-  }
-  const hits = searchWeightedMemory(snap, req.query, epoch, 20);
-  if (hits.length === 0)
-    return { exitCode: 0, stdout: `No memories matching "${req.query}"\n`, stderr: "" };
-  const found = hits.map((h) => `  [${h.source}] ${h.text}`).join("\n");
-  return {
-    exitCode: 0,
-    stdout: `${found}\n`,
-    stderr: "",
+): MemoryRunOutcome {
+  const payload = {
+    exported_at: iso,
+    repo: snap.repo_name,
+    repo_hash: snap.repo_hash,
+    patterns: snap.patterns,
+    failures: { failures: snap.failures },
+    decisions: { decisions: snap.decisions },
+    metrics: { baselines: snap.metrics },
+    lessons,
+    global: globalMem,
   };
+  return { exitCode: 0, stdout: `${JSON.stringify(payload, null, 2)}\n`, stderr: "" };
 }
 
 type ReadOnlyReq = Extract<
@@ -89,13 +68,13 @@ type ReadOnlyReq = Extract<
 >;
 
 async function handleReadOnly(req: ReadOnlyReq, port: MemoryCliPort): Promise<MemoryRunOutcome> {
+  if (req.kind === "search" || req.kind === "search-weighted") return handleSearch(req, port);
   const id = await port.repoIdentity();
   const [snap, globalMem, lessons] = await Promise.all([
     port.loadRepoMemory(id),
     port.loadGlobalMemory(),
     port.listFactoryLessons(),
   ]);
-  const { iso, epoch } = isoAndEpoch(port.now());
   if (req.kind === "show") {
     if (req.global) return { exitCode: 0, stdout: renderGlobalMemoryShow(globalMem), stderr: "" };
     const learned = renderLessonList(foldLessons(await port.runLessonRecords()));
@@ -114,7 +93,7 @@ async function handleReadOnly(req: ReadOnlyReq, port: MemoryCliPort): Promise<Me
     const trial = evaluateLessonTrial(await port.runLessonRecords());
     return { exitCode: 0, stdout: renderLessonTrial(trial), stderr: "" };
   }
-  return handleExportOrSearch(req, snap, globalMem, lessons, iso, epoch);
+  return exported(snap, globalMem, lessons, isoAndEpoch(port.now()).iso);
 }
 
 function unwrapList<T>(raw: unknown, key: string, fallback: readonly T[]): readonly T[] {
@@ -183,6 +162,18 @@ async function handleCapture(
   };
 }
 
+async function recordDecision(
+  type: string,
+  summary: string,
+  port: MemoryCliPort,
+): Promise<MemoryRunOutcome> {
+  const snap = await port.loadRepoMemory(await port.repoIdentity());
+  const { iso, epoch } = isoAndEpoch(port.now());
+  const made = { type, summary, ts: iso, weight: 1, timestamp: epoch };
+  await port.saveRepoMemory({ ...snap, updated_at: iso, decisions: [...snap.decisions, made] });
+  return { exitCode: 0, stdout: `✓ Recorded decision [${type}]\n`, stderr: "" };
+}
+
 async function handleCaptureAndPattern(
   req: Extract<
     MemoryCommandRequest,
@@ -190,20 +181,13 @@ async function handleCaptureAndPattern(
   >,
   port: MemoryCliPort,
 ): Promise<MemoryRunOutcome> {
-  if (req.kind === "analyze-failure") {
-    const raw = await port.readTextFile(req.logFile);
-    const cls = classifyFailure({ text: raw.ok ? raw.value : req.logFile });
-    return {
-      exitCode: 0,
-      stdout: `${JSON.stringify({ stage: req.stage, class: cls }, null, 2)}\n`,
-      stderr: "",
-    };
-  }
+  if (req.kind === "analyze-failure") return handleAnalyzeFailure(req, port);
   const id = await port.repoIdentity();
   const snap = await port.loadRepoMemory(id);
   const { iso, epoch } = isoAndEpoch(port.now());
   if (req.kind === "import") return handleImport(req.file, snap, iso, port);
   if (req.kind === "pattern") {
+    if (req.data) return recordDecision(`${req.subType} pattern`, req.data, port);
     const detected = await port.detectProjectPatterns();
     await port.saveRepoMemory({ ...snap, updated_at: iso, patterns: detected });
     const p = detected.project;
@@ -221,7 +205,17 @@ type MutationReq = Extract<
   { kind: "forget" | "metric" | "decision" | "fix-outcome" | "decay" }
 >;
 
+/** A build time or an error count that grows by more than a fifth is worth a look. */
+function grewTooMuch(name: string, before: string | undefined, now: string): string {
+  const [old, value] = [Number(before), Number(now)];
+  const grew = old > 0 && value > old * 1.2;
+  return grew
+    ? `⚠ ${name} grew by ${Math.round((value / old - 1) * 100)}%: it was ${before}\n`
+    : "";
+}
+
 async function handleMutations(req: MutationReq, port: MemoryCliPort): Promise<MemoryRunOutcome> {
+  if (req.kind === "decision") return recordDecision(req.type, req.summary, port);
   const id = await port.repoIdentity();
   if (req.kind === "forget") {
     await port.clearRepoMemory(id.repoHash);
@@ -232,15 +226,8 @@ async function handleMutations(req: MutationReq, port: MemoryCliPort): Promise<M
   if (req.kind === "metric") {
     const metrics = { ...snap.metrics, [req.name]: req.value };
     await port.saveRepoMemory({ ...snap, updated_at: iso, metrics });
-    return { exitCode: 0, stdout: `✓ Updated metric ${req.name}=${req.value}\n`, stderr: "" };
-  }
-  if (req.kind === "decision") {
-    const decisions = [
-      ...snap.decisions,
-      { type: req.type, summary: req.summary, ts: iso, weight: 1, timestamp: epoch },
-    ];
-    await port.saveRepoMemory({ ...snap, updated_at: iso, decisions });
-    return { exitCode: 0, stdout: `✓ Recorded decision [${req.type}]\n`, stderr: "" };
+    const stderr = grewTooMuch(req.name, snap.metrics[req.name], req.value);
+    return { exitCode: 0, stdout: `✓ Updated metric ${req.name}=${req.value}\n`, stderr };
   }
   if (req.kind === "fix-outcome") {
     const failures = recordFixOutcome(
