@@ -1,12 +1,12 @@
 import { existsSync, mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
-import type { PatchHandoffPort } from "../../contexts/delivery";
+import type { PatchFile, PatchHandoffPort } from "../../contexts/delivery";
 import type { AdapterError, ProcessRunner } from "../../shared/kernel/ports";
 import { err, ok, type Result } from "../../shared/kernel/result";
 import { runOrFail } from "../process/run-or-fail";
 import { definedEnv } from "./git-loop-ops";
-import { EXPORT_AND_JUDGE, refusePatch } from "./patch-judge";
+import { EXPORT_AND_JUDGE, patchFiles, refusePatch } from "./patch-judge";
 
 const HANDOFF_TIMEOUT_MS = 120_000;
 /**
@@ -95,6 +95,7 @@ export class ScriptPatchHandoff implements PatchHandoffPort {
     baseSha: string,
     agentDir: string,
     commitMessage: string,
+    refuse?: (files: readonly PatchFile[]) => string | null,
   ): Promise<Result<{ readonly applied: boolean; readonly sha?: string }, AdapterError>> {
     const dir = mkdtempSync(join(tmpdir(), "sw-patch-"));
     try {
@@ -102,7 +103,8 @@ export class ScriptPatchHandoff implements PatchHandoffPort {
       const facts = await this.bash(EXPORT_AND_JUDGE, [agentDir, baseSha, trustedRepo, patch]);
       if (!facts.ok) return facts;
       if (facts.value === "EMPTY") return ok({ applied: false });
-      const refusal = refusePatch(facts.value, baseSha);
+      const refusal =
+        refusePatch(facts.value, baseSha) ?? refuse?.(patchFiles(facts.value)) ?? null;
       if (refusal) return err({ kind: "failed", message: refusal });
       const landed = await this.bash('handoff_apply "$1" "$2" "$3" "$4"', [
         trustedRepo,

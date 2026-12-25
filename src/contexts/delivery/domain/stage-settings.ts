@@ -50,7 +50,7 @@ const WORKING: Readonly<Record<string, readonly string[]>> = {
   plan: ["model"],
   design: ["model"],
   build: ["model", "max_iterations", "max_minutes", "audit_agent"],
-  test: ["coverage_min"],
+  test: ["coverage_min", "close_gaps"],
   review: ["model"],
   compound_quality: ["adversarial", "max_cycles", "model"],
   steward: ["model", "max_rounds", "max_iterations", "wait_timeout_s", "poll_interval_s"],

@@ -4,6 +4,7 @@ import { askedOverA2A, askOverA2A, bothTasksEnded } from "./a2a";
 import {
   brokenEngineer,
   cheatingEngineer,
+  gappyEngineer,
   objectingEngineer,
   slippingEngineer,
 } from "./bad-engineers";
@@ -168,6 +169,15 @@ export const SCENARIOS: readonly Scenario[] = [
     issues: reaches,
     // The slip itself: the scripted reviewers and the project's own tests do not try it.
     hidden: reaches.map((f) => ({ ...f, cases: [["100, 200", 0]] })),
+    expect: shipped,
+    over: allSettled,
+    deadlineS: 300,
+  },
+  {
+    name: "test-gap",
+    shows: "tests that miss a wrong version of the change get one more, and the change then merges",
+    world: { respond: gappyEngineer, daemon: { max_retries: 0 } },
+    issues: reaches,
     expect: shipped,
     over: allSettled,
     deadlineS: 300,
