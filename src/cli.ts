@@ -1,5 +1,6 @@
 #!/usr/bin/env bun
 import { allAgentGuards } from "./adapters/agent/timeout-guard";
+import { allRunPulses } from "./adapters/delivery/heartbeat-run-pulse";
 import { allProcessRunners } from "./adapters/process/bun-process-runner";
 import { main } from "./main";
 import {
@@ -14,6 +15,7 @@ import {
 const shutdown = new ShutdownRegistry();
 shutdown.register(allProcessRunners);
 shutdown.register(allAgentGuards);
+shutdown.register(allRunPulses);
 const say = (line: string) => process.stderr.write(line);
 // Records the last stdout line for the stall report (#9225); what is written is unchanged.
 let lastLine: string | undefined;

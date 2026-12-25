@@ -14,11 +14,13 @@ import type { PatchHandoffPort } from "./patch-handoff-port";
 import type { CommandRunner, StewardPorts, WriteOutcome } from "./ports";
 import type { PipelineProofPort } from "./proof-ports";
 import type { SecondReviewer } from "./review-ports";
+import type { RunPulsePort } from "./run-pulse-port";
 
 export type * from "./deploy-ports";
 export type * from "./patch-handoff-port";
 export type * from "./proof-ports";
 export type * from "./review-ports";
+export type * from "./run-pulse-port";
 
 export interface PipelineIssue {
   readonly number: number;
@@ -292,6 +294,7 @@ export interface PipelinePorts {
   readonly budget?: BudgetChecker;
   /** Run-scoped CI progress marker (W2-06); updated on succeeded stage transitions. */
   readonly progressMarker?: import("./loop-ports").LoopProgressMarkerPort;
+  readonly pulse?: RunPulsePort;
   readonly now: () => number;
   readonly cwd: () => string;
 }

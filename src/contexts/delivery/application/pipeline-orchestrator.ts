@@ -19,7 +19,12 @@ import { withMeteredAgent, withMeteredReviewer } from "./metered-agent";
 import { stoppedRun } from "./person-answers";
 import { hearPerson } from "./person-notes";
 import { runPostCompletionCleanup } from "./pipeline-cleanup";
-import { acquirePipelineLease, PIPELINE_LEASE_MS, withLeaseKeepAlive } from "./pipeline-lease";
+import {
+  acquirePipelineLease,
+  PIPELINE_LEASE_MS,
+  withLeaseKeepAlive,
+  withPulse,
+} from "./pipeline-lease";
 import { noteGateFailure, noteGatePassed, noteRunFinished } from "./pipeline-lessons";
 import { tellEnd, tellStart } from "./pipeline-notify";
 import { recordResumeFacts } from "./pipeline-resume";
@@ -185,7 +190,9 @@ async function runStageEffect(
       : null;
   const input = early?.ok && early.value ? { ...state, approvedStage: stage } : state;
   const { result: res, slow } = await atItsPace(stage, env, () =>
-    withLeaseKeepAlive(env.ports, env.fence, () => executePipelineStage(stage, input, env)),
+    withPulse(env.ports, state, stage, () =>
+      withLeaseKeepAlive(env.ports, env.fence, () => executePipelineStage(stage, input, env)),
+    ),
   );
   if (slow) await note(env, "prediction.anomaly", { ...slow });
   if (res.ok && res.value.needsApproval) {
@@ -271,11 +278,7 @@ export async function runOrchestrator(
     logs: [],
   };
   try {
-    await ports.durability.journal.append(env.fence, {
-      type: "pipeline.started",
-      at: startedAt,
-      data: await startFacts(template.name, initial, env),
-    });
+    await note(env, "pipeline.started", await startFacts(template.name, initial, env));
     await tellStart(env, initial);
     const first = decide(initial, { type: "start" });
     const final = await applyEffects(first.state, first.effects, env);
@@ -283,5 +286,7 @@ export async function runOrchestrator(
   } catch (cause) {
     await ports.durability.queue.complete(env.fence, "failed");
     return err({ kind: "failed", message: String(cause) });
+  } finally {
+    await ports.pulse?.end(initial.runId).catch(() => undefined);
   }
 }

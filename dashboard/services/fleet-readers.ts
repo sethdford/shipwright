@@ -103,33 +103,30 @@ export function readLogIterationsFromFile(logFile: string): LogIterations {
 
 function classifyHeartbeatStatus(age: number): AgentInfo["status"] {
   if (age > 120) return "stale";
-  if (age > 30) return "idle";
+  // A run writes every 30 seconds.
+  if (age > 45) return "idle";
   return "active";
 }
 
-function buildJobMap(
+/** The daemon's job behind a heartbeat. With several repositories, only the process tells #7 from #7. */
+function jobBehind(
+  hb: Record<string, unknown>,
   daemonState: Record<string, unknown> | null,
-): Record<IssueRef, Record<string, unknown>> {
-  const jobMap: Record<IssueRef, Record<string, unknown>> = {};
-  const activeJobs = (daemonState?.active_jobs as Array<Record<string, unknown>>) || [];
-  for (const job of activeJobs) {
-    const issue = (job.issue as IssueRef) || 0;
-    if (issue) jobMap[issue] = job;
-  }
-  return jobMap;
+): Record<string, unknown> | undefined {
+  const jobs = (daemonState?.active_jobs as Array<Record<string, unknown>>) || [];
+  return jobs.find((job) => job.pid && job.pid === hb.pid) ?? jobs.find((job) => job.issue && job.issue === hb.issue);
 }
 
 function buildAgentRecord(
   id: string,
   hb: Record<string, unknown>,
-  jobMap: Record<IssueRef, Record<string, unknown>>,
+  job: Record<string, unknown> | undefined,
   now: number,
 ): AgentInfo {
-  const issue = (hb.issue as IssueRef) || 0;
+  const issue = ((job?.issue ?? hb.issue) as IssueRef) || 0;
   const updatedAt = (hb.updated_at as string) || "";
   const hbEpoch = parseEpochSec(updatedAt);
   const age = hbEpoch > 0 ? now - hbEpoch : 9999;
-  const job = issue ? jobMap[issue] : undefined;
   const startedAt = job ? (job.started_at as string) || "" : updatedAt;
   const startEpoch = parseEpochSec(startedAt);
   return {
@@ -156,11 +153,10 @@ export function readAgentsFromSources(deps: {
   now?: number;
 }): AgentInfo[] {
   const now = deps.now ?? Math.floor(Date.now() / 1000);
-  const jobMap = buildJobMap(deps.daemonState);
   try {
     const rows = deps.queryDbHeartbeats();
     if (rows && rows.length > 0) {
-      return rows.map((hb) => buildAgentRecord(String(hb.job_id || ""), hb, jobMap, now));
+      return rows.map((hb) => buildAgentRecord(String(hb.job_id || ""), hb, jobBehind(hb, deps.daemonState), now));
     }
   } catch {
     /* fall through to file */
@@ -172,7 +168,7 @@ export function readAgentsFromSources(deps: {
     for (const file of files) {
       try {
         const hb = JSON.parse(readFileSync(join(deps.heartbeatDir, file), "utf-8"));
-        agents.push(buildAgentRecord(file.replace(".json", ""), hb, jobMap, now));
+        agents.push(buildAgentRecord(file.replace(".json", ""), hb, jobBehind(hb, deps.daemonState), now));
       } catch {
         /* skip malformed heartbeat files */
       }

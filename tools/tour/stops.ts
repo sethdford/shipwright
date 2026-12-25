@@ -120,7 +120,7 @@ const MACHINE: readonly Stop[] = [
   { argv: "public-dashboard list", says: /\(none\)/ },
   { argv: "dashboard status", says: /not running/ },
   { argv: "dashboard feed", says: /"active_jobs":\[\{"issue":4,/ },
-  { argv: "stall-detector status", says: /not running/ },
+  { argv: "stall-detector status", says: /0 running, 0 stalled/ },
   { argv: "heartbeat list", says: /^\[\]$/ },
   { argv: "setup --help", says: /onboarding wizard/ },
   { argv: "init --help", says: /Shipwright Init/ },

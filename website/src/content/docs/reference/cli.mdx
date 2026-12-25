@@ -514,13 +514,13 @@ Only use `--host 0.0.0.0` on a trusted network, since it exposes the dashboard b
 
 ### `shipwright heartbeat`
 
-Agent liveness monitoring. Heartbeats are written automatically by pipeline agents and checked by the daemon for stale job detection.
+Agent liveness monitoring. A pipeline run writes a heartbeat every 30 seconds, and `shipwright stall-detector` reports a run that stopped writing.
 
 | Subcommand                            | Description                      |
 | ------------------------------------- | -------------------------------- |
 | `shipwright heartbeat list`           | Show all active heartbeats       |
 | `shipwright heartbeat check <job-id>` | Check if a specific job is alive |
-| `shipwright heartbeat clear`          | Remove stale heartbeats          |
+| `shipwright heartbeat clear <job-id>` | Forget a job                     |
 
 Heartbeat files are stored at `~/.shipwright/heartbeats/<job-id>.json`.
 

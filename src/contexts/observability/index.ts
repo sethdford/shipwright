@@ -5,6 +5,7 @@ export { runDashboardCli } from "./application/dashboard-cli";
 export { runDora } from "./application/dora";
 export * from "./application/effect-replay-cli";
 export { runHeartbeat } from "./application/heartbeat";
+export { heartbeatFile, writeHeartbeat } from "./application/heartbeat-file";
 export { runInstrument } from "./application/instrument";
 export {
   appendLedgerEntry,

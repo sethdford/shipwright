@@ -95,6 +95,20 @@ describe("fleet-readers", () => {
     });
   });
 
+  it("tells issue 7 of one repository from issue 7 of another by the process", () => {
+    withTempDir((dir) => {
+      writeFileSync(join(dir, "run.json"), JSON.stringify({ pid: 12, issue: 7, updated_at: new Date().toISOString() }));
+      const jobs = [
+        { issue: "acme/api#7", pid: 11, title: "Add login" },
+        { issue: "acme/web#7", pid: 12, title: "Fix logout" },
+      ];
+      const [agent] = readAgentsFromSources({
+        ...{ daemonState: { active_jobs: jobs }, queryDbHeartbeats: () => null, heartbeatDir: dir },
+      });
+      expect(agent).toMatchObject({ issue: "acme/web#7", title: "Fix logout" });
+    });
+  });
+
   it("builds daemon and event fleet slices", () => {
     const slice = extractDaemonFleetSlice({
       daemonState: {
