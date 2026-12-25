@@ -1,5 +1,22 @@
+import { Database } from "bun:sqlite";
 import { expect, test } from "bun:test";
-import { stageCosts } from "./evidence";
+import { mkdtempSync, rmSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { readJournal, readQueue, stageCosts } from "./evidence";
+
+test("a daemon that has not made its tables yet has done nothing so far", () => {
+  const state = mkdtempSync(join(tmpdir(), "evidence-"));
+  const db = new Database(join(state, "durability.db"));
+  try {
+    db.run("CREATE TABLE schema_version (version INTEGER)");
+    expect(readJournal(state)).toEqual([]);
+    expect(readQueue(state)).toEqual([]);
+  } finally {
+    db.close();
+    rmSync(state, { recursive: true });
+  }
+});
 
 test("stageCosts lists each stage that cost something, failed ones too", () => {
   const entry = (type: string, stage: string, costUsd: number) => ({
