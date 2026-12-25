@@ -690,7 +690,15 @@
     },
     "daemon.scale": {
       "required": [],
-      "optional": []
+      "optional": [
+        "avail_mem_gb",
+        "cpu_cores",
+        "from",
+        "max_by_budget",
+        "max_by_cpu",
+        "max_by_mem",
+        "to"
+      ]
     },
     "daemon.skip_retry": {
       "required": [],

@@ -12,6 +12,16 @@ export interface FactoryFeed {
   readonly daily_budget_usd: number | null;
   readonly usage_limit: DaemonEvent | null;
   readonly events: readonly DaemonEvent[];
+  /** Absent in the answer of an older shipwright. */
+  readonly waiting?: readonly WaitingRun[];
+}
+
+/** A run that waits for a person, and since when. */
+export interface WaitingRun {
+  readonly issue: number;
+  readonly title: string;
+  readonly stage: string;
+  readonly requested_at: string;
 }
 
 export interface FeedReader {

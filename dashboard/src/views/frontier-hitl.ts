@@ -13,7 +13,7 @@ export function renderHitlAndTraceCard(): string {
       `<span class="frontier-pill" data-tone="ok" id="hitl-stream-badge">SSE Live</span></div>` +
       `<div class="a2a-controls">` +
       `<input id="hitl-issue-input" type="number" min="1" placeholder="Issue #" aria-label="Issue number" style="width:92px" />` +
-      `<input id="hitl-reason-input" type="text" placeholder="Operator reason (required)" aria-label="Operator reason" style="flex:1;min-width:160px" />` +
+      `<input id="hitl-reason-input" type="text" placeholder="Reason, or the change you ask for" aria-label="Reason, or the change you ask for" style="flex:1;min-width:160px" />` +
       `<button type="button" class="btn-primary" data-hitl-action="approve">Approve</button>` +
       `<button type="button" class="btn-secondary" data-hitl-action="request_changes">Request Changes</button>` +
       `<button type="button" class="btn-secondary" data-hitl-action="rollback_canary">Rollback Canary</button>` +
@@ -60,7 +60,11 @@ function wireHitlButtons(root: HTMLElement, out: HTMLElement): void {
   for (const btn of Array.from(root.querySelectorAll<HTMLButtonElement>("[data-hitl-action]"))) {
     btn.addEventListener("click", () => {
       const action = btn.getAttribute("data-hitl-action") || "approve";
-      const reason = (reasonEl?.value || "").trim() || `Operator clicked ${action}`;
+      // The brake in the header asks first, and is the one place that releases what it stopped.
+      if (action === "kill_switch") return document.getElementById("emergency-brake")?.click();
+      const typed = (reasonEl?.value || "").trim();
+      if (action === "request_changes" && !typed) return appendTraceLine(out, "[HITL] Write the change you ask for first");
+      const reason = typed || `Operator clicked ${action}`;
       const issue = issueEl?.value ? Number(issueEl.value) : undefined;
       fetch("/api/frontier/hitl", {
         method: "POST",
@@ -69,7 +73,7 @@ function wireHitlButtons(root: HTMLElement, out: HTMLElement): void {
       })
         .then((r) => r.json())
         .then((res: Record<string, unknown>) => {
-          appendTraceLine(out, `[HITL] ${escapeHtml(String(res.action ?? action))} → ${String(res.status ?? res.error ?? "ok")}`);
+          appendTraceLine(out, `[HITL] ${escapeHtml(String(res.action ?? action))} → ${String(res.outcome ?? res.error ?? res.status)}`);
         })
         .catch((err: unknown) => {
           appendTraceLine(out, `[HITL error] ${String(err)}`);

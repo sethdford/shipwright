@@ -1,4 +1,5 @@
 import {
+  answerRun,
   optionsWithoutEffect,
   type PipelineCommand,
   parsePipelineArgs,
@@ -22,11 +23,33 @@ async function sendMessage(
   return sent.ok ? 0 : 1;
 }
 
+async function sendAnswer(
+  { answer, issue, stage, text }: Extract<PipelineCommand, { kind: "answer" }>,
+  ctx: CommandContext,
+): Promise<number> {
+  const { signals } = ctx.pipeline().durability;
+  const history = await ctx.workspace().runEvents();
+  const said = { kind: answer, issue, stage, text };
+  const sent = await answerRun(signals, history, said, new Date().toISOString());
+  if (!sent.ok) {
+    ctx.io.err(`✗ ${sent.error.message}`);
+    return 1;
+  }
+  const { runId, stage: at } = sent.value;
+  const what = answer === "approve" ? `Approved ${at} of` : "Rejected";
+  ctx.io.out(`✓ ${what} run ${runId}.`);
+  ctx.io.out(
+    "  The daemon acts on it. Without one, run `shipwright pipeline resume` in its folder.",
+  );
+  return 0;
+}
+
 export const pipelineCommand: Command = {
   name: "pipeline",
   aliases: [],
   summary: "Autonomous delivery pipeline (intake -> plan -> build -> test -> review -> PR)",
-  usage: "shipwright pipeline <start|resume|status|abort|approve|message|list|show> [options]",
+  usage:
+    "shipwright pipeline <start|resume|status|abort|approve|reject|message|list|show> [options]",
   moreFlags: [
     "--text <message>",
     "--ci",
@@ -58,6 +81,7 @@ export const pipelineCommand: Command = {
     }
     const cmd = parsed.value;
     if (cmd.kind === "message") return sendMessage(cmd, ctx);
+    if (cmd.kind === "answer") return sendAnswer(cmd, ctx);
     const emit = (line: string) => ctx.io.out(line);
     // Built when the run begins: these ports take the folder that the process is in then.
     const run = (what: PipelineCommand) => runPipelineCommand(what, ctx.pipeline(), emit);

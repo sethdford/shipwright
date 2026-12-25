@@ -24,6 +24,7 @@ import { dispatchKey, escalateFailure } from "./daemon-escalate";
 import { settleOrphan } from "./daemon-finish";
 import { type DispatchHold, noteHold } from "./daemon-hold";
 import { appendDaemonEvent, DAEMON_ISSUE_POOL } from "./daemon-journal";
+import { stoppedOrder } from "./daemon-orders";
 import { retriageAfterResume } from "./daemon-retriage";
 import { isBlockedIssue } from "./daemon-triage";
 import { usageLimitAllowsDispatch } from "./daemon-usage-limit";
@@ -56,6 +57,8 @@ export interface WorkerLoopState {
   rateLimit: RateLimitState;
   consecutiveFailures: ConsecutiveFailureState;
   effectiveParallel: number;
+  /** What the auto-scaler wrote down last, so that it writes only what changed. */
+  scale?: string;
   hold: DispatchHold | null;
   /** The usage-limit pause, read from the journal on first use (#119). */
   usageLimit: UsageLimitView | null;
@@ -194,6 +197,8 @@ async function spawnAndTrack(
       { add: ["in-progress"] },
     );
   }
+  // An order to stop was for an earlier job of this issue.
+  await stoppedOrder(ports, item.issue);
   const spawned = await ports.workers.spawnPipeline(buildSpawnSpec(item, config));
   if (!spawned.ok) {
     const why = `could not start the pipeline: ${spawned.error.message}`;

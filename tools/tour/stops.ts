@@ -76,6 +76,8 @@ const PROJECT: readonly Stop[] = [
   { argv: "loop Goal --agents 2 --resume", code: 1, says: /goes on in the folder/ },
   { argv: "pipeline list", says: /autonomous/ },
   { argv: "pipeline message --issue 99 Hi", code: 1, says: /No run of issue #99 is open/ },
+  { argv: "pipeline approve --issue 99", code: 1, says: /No run of issue #99 is open/ },
+  { argv: "pipeline reject --issue 99 No", code: 1, says: /No run of issue #99 is open/ },
   { argv: "decompose analyze 1", code: 1, says: /Could not fetch issue #1/ },
   { argv: "triage analyze 1", code: 1, says: /Failed to fetch issue 1/ },
   { argv: "memory show", says: /Memory: acme\/calc/ },

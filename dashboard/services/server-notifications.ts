@@ -55,6 +55,7 @@ function notifyFreshEvents(
       const result = e.result === "failure" ? "pipeline.failed" : "pipeline.completed";
       void send(result, { issue: e.issue, result: e.result, duration_s: e.duration_s, ts: e.ts });
     }
+    if (type === "stage.gate_waiting") void send("pipeline.waiting", { issue: e.issue, stage: e.stage, pr_url: e.pr_url, ts: e.ts });
     if (type.includes("failed") && !type.includes("pipeline")) {
       void send("stage.failed", { issue: e.issue, stage: e.stage, ts: e.ts });
     }
@@ -85,12 +86,34 @@ function newsReader(readEvents: () => DaemonEvent[]): () => DaemonEvent[] {
   };
 }
 
-export function createNotificationService(opts: {
+type Alert = Readonly<{ type: string; severity: string; message: string; issue?: number }>;
+
+/** Each call answers with the alerts that were not there at the call before it. */
+function alertReader(readAlerts: () => readonly Alert[] = () => []): () => readonly Alert[] {
+  let known = new Set<string>();
+  return () => {
+    const now = new Map(readAlerts().map((alert) => [`${alert.type}:${alert.issue ?? ""}`, alert]));
+    const fresh = [...now].filter(([key]) => !known.has(key));
+    known = new Set(now.keys());
+    return fresh.map(([, alert]) => alert);
+  };
+}
+
+function sendAlerts(config: NotificationConfig, alerts: readonly Alert[]): void {
+  const ts = new Date().toISOString();
+  for (const { type, ...alert } of alerts) void dispatchWebhooks(config, "alert", { alert: type, ...alert, ts });
+}
+
+interface NotificationSources {
   home: string;
   readEvents: () => DaemonEvent[];
   refresh: () => Promise<void>;
   readFileOr: (p: string, fb: string) => string;
-}): NotificationService {
+  /** What needs a look now; each alert is told once until it is over. */
+  readAlerts?: () => readonly Alert[];
+}
+
+export function createNotificationService(opts: NotificationSources): NotificationService {
   const dir = join(opts.home, ".shipwright");
   const filePath = join(dir, "notifications.json");
   let notified = new Set<string>();
@@ -107,6 +130,7 @@ export function createNotificationService(opts: {
   };
 
   const newEvents = newsReader(opts.readEvents);
+  const newAlerts = alertReader(opts.readAlerts);
   const checkAndNotifyNewEvents = () => notifyFreshEvents(newEvents(), sendNotifications);
 
   return {
@@ -115,9 +139,11 @@ export function createNotificationService(opts: {
     sendNotifications,
     checkAndNotifyNewEvents,
     lookForNews: async () => {
-      if (!isOn(loadNotificationConfig())) return;
+      const config = loadNotificationConfig();
+      if (!isOn(config)) return;
       await opts.refresh();
       checkAndNotifyNewEvents();
+      sendAlerts(config, newAlerts());
     },
   };
 }

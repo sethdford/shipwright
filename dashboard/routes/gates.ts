@@ -1,6 +1,8 @@
-import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { jsonRes } from "../middleware/json.js";
+import type { WaitingRun } from "../services/factory-feed.js";
+import type { HitlActs } from "../services/hitl-acts.js";
 import { normalizeBudgetView } from "../services/metrics-transforms.js";
 import { writeJson } from "../services/write-json.js";
 
@@ -13,6 +15,8 @@ export interface GatesRouteDeps {
   appendAuditLog: (action: string, details: Record<string, unknown>) => void;
   getCostInfo: () => { today_spent: number };
   triggerDaemonPatrol: () => void;
+  answerRun: HitlActs["answerRun"];
+  waitingRuns: () => readonly WaitingRun[];
 }
 
 const DEFAULT_QUALITY_GATES = {
@@ -27,21 +31,9 @@ const DEFAULT_QUALITY_GATES = {
 function readApprovalConfig(home: string, readFileOr: (p: string, f: string) => string) {
   const configPath = join(home, ".shipwright", "approval-gates.json");
   const current = existsSync(configPath)
-    ? JSON.parse(readFileOr(configPath, '{"enabled":false,"stages":[],"pending":[]}'))
-    : { enabled: false, stages: [], pending: [] };
+    ? JSON.parse(readFileOr(configPath, '{"enabled":false,"stages":[]}'))
+    : { enabled: false, stages: [] };
   return { configPath, current };
-}
-
-function writeWorktreeApproval(
-  issueNum: number,
-  payload: Record<string, unknown>,
-  findWorktreeBase: (n: number) => string | null,
-): void {
-  const worktreeBase = findWorktreeBase(issueNum);
-  if (!worktreeBase) return;
-  const artifactsDir = join(worktreeBase, ".claude", "pipeline-artifacts");
-  if (!existsSync(artifactsDir)) mkdirSync(artifactsDir, { recursive: true });
-  writeFileSync(join(artifactsDir, "human-approval.txt"), JSON.stringify(payload));
 }
 
 async function handleApprovalDecision(
@@ -51,25 +43,15 @@ async function handleApprovalDecision(
   deps: GatesRouteDeps,
 ): Promise<Response> {
   try {
-    const body = (await req.json()) as { stage?: string; reason?: string; approver?: string };
-    const { configPath, current } = readApprovalConfig(deps.home, deps.readFileOr);
-    current.pending = (current.pending || []).filter(
-      (p: { issue?: number; stage?: string }) =>
-        !(p.issue === issueNum && (!body.stage || p.stage === body.stage)),
-    );
-    const actor = deps.auditActor(req);
-    writeWorktreeApproval(
-      issueNum,
-      { approved, stage: body.stage, ...(approved ? {} : { reason: body.reason }), approver: actor, timestamp: new Date().toISOString() },
-      deps.findWorktreeBase,
-    );
-    writeJson(configPath, current);
-    deps.appendAuditLog(approved ? "approval" : "rejection", {
-      issue: issueNum, stage: body.stage, ...(approved ? {} : { reason: body.reason }), approver: actor,
-    });
+    const { stage, reason } = (await req.json()) as { stage?: unknown; reason?: unknown };
+    const said = approved ? stage : reason;
+    await deps.answerRun(approved ? "approve" : "reject", issueNum, typeof said === "string" ? said : undefined);
+    const why = approved ? {} : { reason };
+    deps.appendAuditLog(approved ? "approval" : "rejection", { issue: issueNum, stage, ...why, approver: deps.auditActor(req) });
     return jsonRes({ ok: true });
   } catch (err) {
-    return jsonRes({ error: String(err) }, 400);
+    // For example: the run went on meanwhile, or waits at another stage than the page showed.
+    return jsonRes({ error: err instanceof Error ? err.message : String(err) }, 409);
   }
 }
 
@@ -156,7 +138,7 @@ function handleDaemonConfigAndPatrol(req: Request, pathname: string, deps: Gates
 
 async function handleApprovalRoutes(req: Request, pathname: string, deps: GatesRouteDeps): Promise<Response | null> {
   if (pathname === "/api/approval-gates" && req.method === "GET") {
-    return jsonRes(readApprovalConfig(deps.home, deps.readFileOr).current);
+    return jsonRes({ ...readApprovalConfig(deps.home, deps.readFileOr).current, pending: deps.waitingRuns() });
   }
   if (pathname === "/api/approval-gates" && req.method === "POST") {
     try {

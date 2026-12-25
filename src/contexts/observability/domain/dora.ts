@@ -32,7 +32,8 @@ export interface DoraPeriodMetrics {
 
 export interface DxMetrics {
   readonly ftpRate: number;
-  readonly avgIterations: number;
+  /** Null while no build loop has said how many iterations it took. */
+  readonly avgIterations: number | null;
   readonly costPerIssue: number;
   readonly totalRuns: number;
 }
@@ -181,9 +182,17 @@ export function computeDoraWindow(
   };
 }
 
+/** How many iterations a build takes. The older log had one event for each, with another name. */
+function avgIterationsOf(events: readonly DoraEvent[]): number | null {
+  const took = events
+    .filter((e) => /^(?:loop\.(?:completed|ended)|build\.iteration)$/.test(e.type))
+    .flatMap((e) => (e.iterationNum ? [e.iterationNum] : []));
+  if (took.length === 0) return null;
+  return floorDec(took.reduce((sum, n) => sum + n, 0) / took.length, 2);
+}
+
 export function computeDxMetrics(events: readonly DoraEvent[]): DxMetrics {
   const completed = events.filter((e) => e.type === "pipeline.completed");
-  const iterations = events.filter((e) => e.type === "build.iteration");
   const totalRuns = completed.length;
   const tried = new Set<string>();
   const singlePass = completed.filter((e) => {
@@ -192,15 +201,11 @@ export function computeDxMetrics(events: readonly DoraEvent[]): DxMetrics {
     return e.result === "success" && !again && !e.selfHealCycles;
   }).length;
   const ftpRate = totalRuns > 0 ? (singlePass / totalRuns) * 100 : 0;
-  const avgIterations =
-    iterations.length > 0
-      ? iterations.reduce((s, e) => s + (e.iterationNum ?? 0), 0) / iterations.length
-      : 1;
   const totalCost = completed.reduce((s, e) => s + (e.costUsd ?? 0), 0);
   const costPerIssue = totalRuns > 0 ? totalCost / totalRuns : 0;
   return {
     ftpRate: floorDec(ftpRate, 1),
-    avgIterations: floorDec(avgIterations, 2),
+    avgIterations: avgIterationsOf(events),
     costPerIssue: floorDec(costPerIssue, 2),
     totalRuns,
   };

@@ -66,7 +66,7 @@ function collectIssueEvents(
       });
     }
     if (e.type === "stage.started") currentStage = String(e.stage || "");
-    if (e.type === "pipeline.completed" && e.pr_url) prLink = String(e.pr_url);
+    if (e.pr_url) prLink = String(e.pr_url);
   }
   return { stageHistory, currentStage, prLink, pipelineStartEpoch };
 }
