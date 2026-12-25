@@ -27,7 +27,6 @@ All tunable policy — timeouts, limits, thresholds — should live in policy co
 ## Usage
 
 - **From bash:** Prefer `jq` to read values, e.g. `jq -r '.daemon.poll_interval_seconds // 60' config/policy.json`.
-- **Override:** If `~/.shipwright/policy.json` exists, `scripts/lib/policy.sh` reads it instead of the repo `config/policy.json` (it replaces the file; it does not merge).
 - **Adaptive overrides:** Daemon/pipeline already use learned timeouts and iteration counts when present; those continue to override policy.
 
 ## Schema
@@ -36,7 +35,6 @@ All tunable policy — timeouts, limits, thresholds — should live in policy co
 
 ## Roadmap
 
-- ~~Add `scripts/lib/policy.sh`~~ (done)
 - ~~Migrate daemon/pipeline/quality/strategic/hygiene defaults to read from policy~~ (done)
 - Strategic agent can recommend issues like "Move more tunables to config/policy.json."
 - Add the `decision` section to `policy.schema.json`: the schema sets `additionalProperties: false`, so full validation currently rejects `config/policy.json`.

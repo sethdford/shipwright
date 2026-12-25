@@ -10,9 +10,9 @@ import { ROOT, trackedFiles } from "./rule-catalog";
  */
 
 /** Files that name scripts without running them. */
-const LISTS =
+export const LISTS =
   /^(?:docs|website|\.claude\/(?!hooks\/|settings))|\.md$|^config\/(?:policy|agent-permissions)\.json$|^tools\/(?:arch|docs|assurance|port|models)\/|^src\/adapters\/agent\/agent-permissions\.ts$|^scripts\/lib\/pipeline-features\.json$|^\.(?:docker|npm)ignore$/;
-const TESTS =
+export const TESTS =
   /-test\.sh$|\.test\.ts$|^src\/testing\/|^tests\/|^scripts\/fixtures\/|^scripts\/sw-test-all\.sh$|^scripts\/lib\/test-(?:helpers|isolate)\.sh$/;
 /** Scripts that people run or source themselves, with the page that tells them to. */
 export const FOR_PEOPLE: Readonly<Record<string, string>> = {
@@ -21,10 +21,10 @@ export const FOR_PEOPLE: Readonly<Record<string, string>> = {
   "scripts/adapters/railway-deploy.sh": "website/src/content/docs/reference/configuration.mdx",
   "scripts/adapters/vercel-deploy.sh": "website/src/content/docs/reference/configuration.mdx",
 };
-const COMMENT = /^\s*(?:#|\/\/|\*|\/\*)/;
+export const COMMENT = /^\s*(?:#|\/\/|\*|\/\*)/;
 const SCRIPT_NAME = /[\w.-]+\.sh\b/g;
 
-const isScript = (file: string) => /^scripts\/.+\.sh$/.test(file) && !TESTS.test(file);
+export const isScript = (file: string) => /^scripts\/.+\.sh$/.test(file) && !TESTS.test(file);
 
 function namesIn(text: string): ReadonlySet<string> {
   const code = text.split("\n").filter((line) => !COMMENT.test(line));

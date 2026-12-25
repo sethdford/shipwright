@@ -222,22 +222,28 @@ jobs:
           REASON: one-sentence explanation
           TRIAGE_EOF
 
-          # Append issue details
-          cat >> /tmp/triage-prompt.txt <<EOF
-
-          ## Issue #${ISSUE_NUMBER}
-          **Title**: ${TITLE}
-          **Author**: ${AUTHOR}
-          **Labels**: ${LABELS}
-          **Body**:
-          ${BODY}
-          EOF
+          # The issue is text that anyone can write. Hidden or overriding instructions stop here, and the
+          # rest goes in as marked data, without what a reader of the issue cannot see.
+          source scripts/lib/untrusted.sh
+          REFUSED=""
+          if ! untrusted_gate_input "${LABELS//, /,}" "$TITLE" "$BODY" 2>/tmp/triage-refused.txt; then
+            REFUSED="$(head -1 /tmp/triage-refused.txt)"
+          fi
+          {
+            printf '\n## Issue #%s\n' "$ISSUE_NUMBER"
+            untrusted_block "issue title, author, labels and body" \
+              "$(printf 'Title: %s\nAuthor: %s\nLabels: %s\nBody:\n%s' "$TITLE" "$AUTHOR" "$LABELS" "$BODY")"
+          } >> /tmp/triage-prompt.txt
 
           # Call Claude via CLI for triage
           PROMPT_TEXT=$(cat /tmp/triage-prompt.txt)
 
+          if [[ -n "$REFUSED" ]]; then
+            echo "::warning::${REFUSED}"
+            RESPONSE="APPROVED: false
+          REASON: ${REFUSED}"
           # Validate auth token exists
-          if [[ -z "${CLAUDE_CODE_OAUTH_TOKEN:-}" ]]; then
+          elif [[ -z "${CLAUDE_CODE_OAUTH_TOKEN:-}" ]]; then
             echo "WARNING: CLAUDE_CODE_OAUTH_TOKEN not set — using defaults"
             RESPONSE="APPROVED: true
           COMPLEXITY: standard

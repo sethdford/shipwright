@@ -145,7 +145,6 @@ export async function runInit(
   }
   const source = ws.packageRoot ?? ws.cwd;
   await writeScriptIfMissing(ws, `${ws.home}/.claude/hooks/session-start.sh`);
-  await writeScriptIfMissing(ws, `${ws.home}/.shipwright/adapters/tmux-adapter.sh`);
   await copyTemplates(
     ws,
     `${source}/tmux/templates`,

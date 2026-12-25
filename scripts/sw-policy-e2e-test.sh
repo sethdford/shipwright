@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # ╔═══════════════════════════════════════════════════════════════════════════╗
 # ║  shipwright policy e2e test — Verify config/policy.json is honored     ║
-# ║  Pipeline thresholds · Daemon defaults · Policy get · Schema          ║
+# ║  Pipeline thresholds · Daemon defaults · Schema          ║
 # ╚═══════════════════════════════════════════════════════════════════════════╝
 set -euo pipefail
 trap 'echo "ERROR: $BASH_SOURCE:$LINENO exited with status $?" >&2' ERR
@@ -86,107 +86,7 @@ for key in daemon pipeline quality strategic sweep hygiene recruit; do
 done
 
 # ═══════════════════════════════════════════════════════════════════════
-# Test 2: policy_get reads correct values from mock policy
-# ═══════════════════════════════════════════════════════════════════════
-echo ""
-echo -e "  ${BOLD}policy_get Function${RESET}"
-
-tmp=$(mktemp -d "${TMPDIR:-/tmp}/sw-policy-e2e.XXXXXX")
-mkdir -p "$tmp/config"
-cat > "$tmp/config/policy.json" <<'POLICY'
-{
-  "pipeline": {
-    "coverage_threshold_percent": 85,
-    "quality_gate_score_threshold": 90,
-    "max_iterations_default": 15,
-    "max_cycles_convergence_cap": 42
-  },
-  "daemon": {
-    "poll_interval_seconds": 120,
-    "health_heartbeat_timeout": 300
-  },
-  "hygiene": {
-    "artifact_age_days": 21
-  }
-}
-POLICY
-
-# Read coverage threshold (expect 85, not default 60)
-# shellcheck disable=SC2097,SC2098
-got=$(REPO_DIR="$tmp" SCRIPT_DIR="$SCRIPT_DIR" bash -c 'source "$1/lib/policy.sh"; policy_get "$2" "$3"' _ "$SCRIPT_DIR" ".pipeline.coverage_threshold_percent" "60")
-assert_eq "policy_get reads pipeline.coverage_threshold_percent" "85" "$got"
-
-# Read daemon poll interval (expect 120)
-# shellcheck disable=SC2097,SC2098
-got=$(REPO_DIR="$tmp" SCRIPT_DIR="$SCRIPT_DIR" bash -c 'source "$1/lib/policy.sh"; policy_get "$2" "$3"' _ "$SCRIPT_DIR" ".daemon.poll_interval_seconds" "60")
-assert_eq "policy_get reads daemon.poll_interval_seconds" "120" "$got"
-
-# Read hygiene artifact age (expect 21)
-# shellcheck disable=SC2097,SC2098
-got=$(REPO_DIR="$tmp" SCRIPT_DIR="$SCRIPT_DIR" bash -c 'source "$1/lib/policy.sh"; policy_get "$2" "$3"' _ "$SCRIPT_DIR" ".hygiene.artifact_age_days" "7")
-assert_eq "policy_get reads hygiene.artifact_age_days" "21" "$got"
-
-# Read missing key (expect default)
-# shellcheck disable=SC2097,SC2098
-got=$(REPO_DIR="$tmp" SCRIPT_DIR="$SCRIPT_DIR" bash -c 'source "$1/lib/policy.sh"; policy_get "$2" "$3"' _ "$SCRIPT_DIR" ".nonexistent.key" "fallback_val")
-assert_eq "policy_get returns default for missing key" "fallback_val" "$got"
-
-# Read with empty policy (expect default)
-echo '{}' > "$tmp/config/policy.json"
-# shellcheck disable=SC2097,SC2098
-got=$(REPO_DIR="$tmp" SCRIPT_DIR="$SCRIPT_DIR" bash -c 'source "$1/lib/policy.sh"; policy_get "$2" "$3"' _ "$SCRIPT_DIR" ".pipeline.coverage_threshold_percent" "60")
-assert_eq "policy_get returns default from empty policy" "60" "$got"
-
-rm -rf "$tmp"
-
-# ═══════════════════════════════════════════════════════════════════════
-# Test 4: daemon policy_get integration (poll interval, stage timeouts)
-# ═══════════════════════════════════════════════════════════════════════
-echo ""
-echo -e "  ${BOLD}Daemon Policy Integration${RESET}"
-
-tmp3=$(mktemp -d "${TMPDIR:-/tmp}/sw-policy-e2e.XXXXXX")
-mkdir -p "$tmp3/config"
-cat > "$tmp3/config/policy.json" <<'POLICY'
-{
-  "daemon": {
-    "poll_interval_seconds": 45,
-    "health_heartbeat_timeout": 200,
-    "stage_timeouts": {
-      "build": 600,
-      "test": 300
-    },
-    "auto_scale_interval_cycles": 3,
-    "optimize_interval_cycles": 7,
-    "stale_reaper_interval_cycles": 8
-  }
-}
-POLICY
-
-# poll interval
-# shellcheck disable=SC2097,SC2098
-got=$(REPO_DIR="$tmp3" SCRIPT_DIR="$SCRIPT_DIR" bash -c 'source "$1/lib/policy.sh"; policy_get "$2" "$3"' _ "$SCRIPT_DIR" ".daemon.poll_interval_seconds" "60")
-assert_eq "daemon poll_interval from policy" "45" "$got"
-
-# heartbeat timeout
-# shellcheck disable=SC2097,SC2098
-got=$(REPO_DIR="$tmp3" SCRIPT_DIR="$SCRIPT_DIR" bash -c 'source "$1/lib/policy.sh"; policy_get "$2" "$3"' _ "$SCRIPT_DIR" ".daemon.health_heartbeat_timeout" "120")
-assert_eq "daemon heartbeat_timeout from policy" "200" "$got"
-
-# stage timeout for build
-# shellcheck disable=SC2097,SC2098
-got=$(REPO_DIR="$tmp3" SCRIPT_DIR="$SCRIPT_DIR" bash -c 'source "$1/lib/policy.sh"; policy_get "$2" "$3"' _ "$SCRIPT_DIR" ".daemon.stage_timeouts.build" "300")
-assert_eq "daemon stage_timeouts.build from policy" "600" "$got"
-
-# auto_scale_interval from policy
-# shellcheck disable=SC2097,SC2098
-got=$(REPO_DIR="$tmp3" SCRIPT_DIR="$SCRIPT_DIR" bash -c 'source "$1/lib/policy.sh"; policy_get "$2" "$3"' _ "$SCRIPT_DIR" ".daemon.auto_scale_interval_cycles" "5")
-assert_eq "daemon auto_scale_interval from policy" "3" "$got"
-
-rm -rf "$tmp3"
-
-# ═══════════════════════════════════════════════════════════════════════
-# Test 5: real policy.json values match expectations
+# Test 2: real policy.json values match expectations
 # ═══════════════════════════════════════════════════════════════════════
 echo ""
 echo -e "  ${BOLD}Real Policy Values Sanity${RESET}"
@@ -206,24 +106,6 @@ assert_ge "pipeline.max_iterations_default >= 1" "1" "$real_max_iter"
 
 real_strat=$(jq -r '.strategic.max_issues_per_cycle' "$REPO_DIR/config/policy.json")
 assert_ge "strategic.max_issues_per_cycle >= 1" "1" "$real_strat"
-
-# ═══════════════════════════════════════════════════════════════════════
-# Test 6: policy_get with HOME-based fallback
-# ═══════════════════════════════════════════════════════════════════════
-echo ""
-echo -e "  ${BOLD}HOME-Based Policy Fallback${RESET}"
-
-tmp4=$(mktemp -d "${TMPDIR:-/tmp}/sw-policy-e2e.XXXXXX")
-mkdir -p "$tmp4/home/.shipwright"
-cat > "$tmp4/home/.shipwright/policy.json" <<'POLICY'
-{"hygiene":{"artifact_age_days":30}}
-POLICY
-# No config/policy.json in REPO_DIR — should fall back to HOME
-# shellcheck disable=SC2097,SC2098
-got=$(REPO_DIR="$tmp4/norepo" HOME="$tmp4/home" SCRIPT_DIR="$SCRIPT_DIR" bash -c 'source "$1/lib/policy.sh"; policy_get "$2" "$3"' _ "$SCRIPT_DIR" ".hygiene.artifact_age_days" "7")
-assert_eq "policy_get falls back to HOME policy.json" "30" "$got"
-
-rm -rf "$tmp4"
 
 # ═══════════════════════════════════════════════════════════════════════
 # Summary

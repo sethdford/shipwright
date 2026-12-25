@@ -7,8 +7,7 @@
       "config/policy.json",
       "config/policy.schema.json",
       ".github/workflows/**",
-      ".claude/hooks/**",
-      "scripts/lib/policy.sh"
+      ".claude/hooks/**"
     ],
     "high": [
       "scripts/lib/patch-handoff.sh",
