@@ -57,6 +57,8 @@ export interface WorkerLoopState {
   rateLimit: RateLimitState;
   consecutiveFailures: ConsecutiveFailureState;
   effectiveParallel: number;
+  /** What the auto-scaler wrote down last, so that it writes only what changed. */
+  scale?: string;
   hold: DispatchHold | null;
   /** The usage-limit pause, read from the journal on first use (#119). */
   usageLimit: UsageLimitView | null;

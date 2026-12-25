@@ -119,7 +119,7 @@ export interface PipelineDetail {
 }
 
 export interface TimelineEntry { issue: number; title: string; segments: TimelineSegment[]; }
-export interface TimelineSegment { stage: string; start: string; end: string | null; status: "complete" | "running" | "failed"; }
+export interface TimelineSegment { stage: string; start: string; end: string | null; status: "complete" | "running" | "waiting" | "failed"; }
 
 export interface MetricsData {
   success_rate: number; avg_duration_s: number; throughput_per_hour: number;

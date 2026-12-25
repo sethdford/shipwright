@@ -48,6 +48,7 @@ function addWebhook(): void {
   else {
     if (checked("notif-evt-completed")) events.push("pipeline.completed");
     if (checked("notif-evt-failed")) events.push("pipeline.failed");
+    if (checked("notif-evt-waiting")) events.push("pipeline.waiting");
     if (checked("notif-evt-alert")) events.push("alert");
   }
   api

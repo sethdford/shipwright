@@ -74,6 +74,7 @@ export function journalEntryToEvent(entry: JournalEntry): DaemonEvent {
     ts: entry.at,
     ...(tsEpoch !== undefined ? { tsEpoch } : {}),
     ...(typeof d.result === "string" ? { result: d.result } : {}),
+    ...(typeof d.decision === "string" ? { decision: d.decision } : {}),
     ...(typeof d.duration_s === "number" ? { durationS: d.duration_s } : {}),
     ...(typeof d.stage === "string" ? { stage: d.stage } : {}),
     ...(typeof d.issue === "string" || typeof d.issue === "number" ? { issue: d.issue } : {}),

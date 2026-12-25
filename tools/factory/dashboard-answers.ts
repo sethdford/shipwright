@@ -47,11 +47,32 @@ async function whereItWaits(base: string): Promise<string> {
   return (await waiting(base))?.stage ?? "";
 }
 
+/** What the Timeline page shows of the run while it waits: each stage it did, and the one that waits. */
+async function timelineProblems(base: string): Promise<readonly string[]> {
+  const runs = await (await fetch(`${base}/api/timeline?range=24`)).json();
+  const { segments = [] } =
+    (runs as { issue: number; segments: { stage: string; status: string }[] }[]).find(
+      (run) => run.issue === 1,
+    ) ?? {};
+  const done = segments.filter((s) => s.status === "complete").map((s) => s.stage);
+  const last = segments.at(-1);
+  return [
+    ...["intake", "build", "test"]
+      .filter((stage) => !done.includes(stage))
+      .map((stage) => `the timeline does not show that ${stage} was done`),
+    ...(last?.stage === "merge" && last.status === "waiting"
+      ? []
+      : [`the timeline ends with ${last?.stage} ${last?.status}, not with merge waiting`]),
+  ];
+}
+
 const builds = (w: World) => w.calls.filter(({ call }) => roleOf(call.prompt) === "build").length;
 
 async function changeThenApprove(w: World, base: string): Promise<readonly string[]> {
   const first = await whereItWaits(base);
   if (first !== "merge") return [`the dashboard shows the run waiting at "${first}", not at merge`];
+  const drawn = await timelineProblems(base);
+  if (drawn.length > 0) return drawn;
   const before = builds(w);
   const asked = await said(
     await post(`${base}/api/frontier/hitl`, {

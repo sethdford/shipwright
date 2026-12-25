@@ -41,6 +41,8 @@ export interface AlertsRouteDeps {
   };
 }
 
+type AlertSources = Pick<AlertsRouteDeps, "heartbeatDir" | "readEvents" | "readDaemonState" | "getCostInfo">;
+
 const ALL_STAGES = [
   "intake",
   "spec_generation",
@@ -112,7 +114,7 @@ function collectStuckPipelineAlerts(
   return alerts;
 }
 
-function collectPipelineAndBudgetAlerts(deps: AlertsRouteDeps, now: number): AlertItem[] {
+function collectPipelineAndBudgetAlerts(deps: AlertSources, now: number): AlertItem[] {
   const events = deps.readEvents();
   const daemonState = deps.readDaemonState();
   const costInfo = deps.getCostInfo();
@@ -147,6 +149,15 @@ function collectPipelineAndBudgetAlerts(deps: AlertsRouteDeps, now: number): Ale
     });
   }
   return alerts;
+}
+
+/** All that needs a look now. */
+export function currentAlerts(deps: AlertSources): AlertItem[] {
+  const now = Math.floor(Date.now() / 1000);
+  return [
+    ...collectPipelineAndBudgetAlerts(deps, now),
+    ...collectStaleHeartbeatAlerts(deps.heartbeatDir, now),
+  ];
 }
 
 function computePrediction(issueNum: number, deps: AlertsRouteDeps): Response {
@@ -193,12 +204,7 @@ export function handleAlertsAndPredictionsRoute(
   deps: AlertsRouteDeps,
 ): Response | null {
   if (pathname === "/api/alerts") {
-    const now = Math.floor(Date.now() / 1000);
-    const alerts = [
-      ...collectPipelineAndBudgetAlerts(deps, now),
-      ...collectStaleHeartbeatAlerts(deps.heartbeatDir, now),
-    ];
-    return jsonRes({ alerts });
+    return jsonRes({ alerts: currentAlerts(deps) });
   }
   if (pathname.match(/^\/api\/predictions\/\d+$/) && req.method === "GET") {
     const issueNum = parseInt(pathname.split("/")[3] || "0", 10);

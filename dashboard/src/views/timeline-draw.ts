@@ -88,6 +88,9 @@ function drawEntryRow(
   drawStageBars(ctx, g, entry.segments, y, width - g.labelWidth);
 }
 
+/** A stage that waits for a person is faint: nothing works on it. */
+const SEGMENT_ALPHA = { complete: 0.85, running: 0.85, failed: 0.5, waiting: 0.25 } as const;
+
 function drawStageBars(
   ctx: CanvasRenderingContext2D,
   g: TimelineGeometry,
@@ -103,7 +106,7 @@ function drawStageBars(
     const left = g.labelWidth + ((start - g.earliest) / g.totalSpan) * trackWidth;
     const barW = Math.max(3, ((end - start) / g.totalSpan) * trackWidth);
     ctx.fillStyle = (STAGE_HEX as Record<string, string>)[stage.stage] || colors.text.muted;
-    ctx.globalAlpha = stage.status === "failed" ? 0.5 : 0.85;
+    ctx.globalAlpha = SEGMENT_ALPHA[stage.status];
     drawRoundRect(ctx, left, barY, barW, barH, 3);
     ctx.fill();
     ctx.globalAlpha = 1;
@@ -135,7 +138,8 @@ export function drawHoverTooltip(ctx: CanvasRenderingContext2D, g: TimelineGeome
   if (!seg) return;
   const tooltipY = g.headerHeight + g.hoverRow * g.rowHeight - g.scrollY - 30;
   const dur = (seg.end ? new Date(seg.end).getTime() : Date.now()) - new Date(seg.start).getTime();
-  const text = `${seg.stage}: ${formatDuration(dur / 1000)}`;
+  const how = { complete: "", running: ", still running", failed: ", failed", waiting: ", waiting for you" }[seg.status];
+  const text = `${seg.stage}: ${formatDuration(dur / 1000)}${how}`;
   const tw = ctx.measureText(text).width + 16;
   ctx.fillStyle = colors.bg.ocean;
   drawRoundRect(ctx, g.hoverX - tw / 2, tooltipY, tw, 22, 4);
