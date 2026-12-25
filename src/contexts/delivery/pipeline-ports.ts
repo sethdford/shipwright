@@ -128,6 +128,7 @@ export interface PipelineBuildLoopRequest extends LockedTestsRef {
   readonly testCmd: string;
   readonly fastTestCmd?: string;
   readonly maxIterations: number;
+  readonly maxTurns?: number;
   readonly maxMinutes?: number;
   readonly model: string;
   readonly fallbackModel?: string;

@@ -16,7 +16,7 @@ import type { World } from "./world";
 const named = (name: string) => FEATURES.filter((f) => f.name === name);
 
 /** Two that do not need each other, and one that calls the first. */
-const PARTS: readonly Feature[] = [
+export const PARTS: readonly Feature[] = [
   ...named("reaches"),
   ...named("below"),
   {
@@ -32,7 +32,7 @@ const PARTS: readonly Feature[] = [
 const NEEDS: readonly (readonly number[])[] = [[], [], [0]];
 const TOKENS = { input: 4000, output: 400 };
 
-const GOAL = {
+export const GOAL = {
   title: "Score numbers",
   body: PARTS.map((f) => issueFor(f).body).join("\n"),
 };
@@ -54,7 +54,7 @@ function splitIt(call: ModelCall): ModelTurn {
 
 /** The part that a worker was given, or undefined for whoever sees the whole goal. */
 const partOf = (prompt: string): Feature | undefined =>
-  PARTS[Number(/Subtask task-(\d):/.exec(prompt)?.[1] ?? 0) - 1];
+  PARTS[Number(/Subtask (?:task|part)-(\d):/.exec(prompt)?.[1] ?? 0) - 1];
 
 /** Builds the part it was given. With the whole goal, it only says that nothing is missing. */
 export function workerEngineer(call: ModelCall): ModelTurn {

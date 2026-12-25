@@ -43,8 +43,8 @@ export interface DecomposePort {
   readIssue(
     issueNumber: number,
   ): Promise<Result<{ readonly title: string; readonly body: string }, AdapterError>>;
-  /** The names of the repository's files, or none outside of one. */
-  repoFiles(): Promise<readonly string[]>;
+  /** The names of the files of the repository in `folder` (default: here), or none outside of one. */
+  repoFiles(folder?: string): Promise<readonly string[]>;
   readonly agent: Pick<AgentRunner, "decide">;
   /** Keeps the subtasks where the pipeline's plan stage looks for them. */
   savePlan(analysis: {

@@ -70,7 +70,22 @@ describe("parseLoopArgs", () => {
     expect(res.value.options.maxIterations).toBe(7);
     expect(res.value.options.autoExtend).toBe(false);
     expect(res.value.options.useWorktree).toBe(true);
-    expect(res.value.options.local).toBe(true);
+    expect(res.value.options.fallbackModel).toBe("sonnet");
+  });
+
+  test("--roles gives each role an agent; a copy cannot be resumed", () => {
+    const parsed = (...args: string[]) => {
+      const r = parseLoopArgs(["Goal", ...args]);
+      if (!r.ok) return r.error;
+      return r.value.kind === "run" ? r.value.options : "help";
+    };
+    expect(parsed("--roles", "api, ui,,tests")).toMatchObject({
+      roles: ["api", "ui", "tests"],
+      agents: 3,
+      useWorktree: true,
+    });
+    expect(parsed("--agents", "9")).toContain("At most 8 agents");
+    expect(parsed("--worktree", "--resume")).toContain("--resume goes on in the folder");
   });
 
   test("explicit --auto-extend re-enables extension with --max-iterations", () => {

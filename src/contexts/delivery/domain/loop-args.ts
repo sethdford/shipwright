@@ -5,8 +5,14 @@ export type { LoopEffort, LoopOptions, LoopParseResult };
 
 const VALID_EFFORTS: readonly LoopEffort[] = ["low", "medium", "high", "xhigh"];
 
+/** As many as the subtasks that one goal can be cut into. */
+const MAX_AGENTS = 8;
+
 type MutableLoopOpts = { -readonly [K in keyof LoopOptions]: LoopOptions[K] } & {
   additionalTestCmds: string[];
+  /** Whether the person said it: only the parser needs to know. */
+  maxIterationsExplicit: boolean;
+  autoExtendExplicit: boolean;
 };
 
 /** What the pipeline's build stage tells its loop about the locked acceptance tests and the issue. */
@@ -24,7 +30,6 @@ function defaultOpts(env: Readonly<Record<string, string | undefined>>): Mutable
   const effort = VALID_EFFORTS.find((e) => e === rawEffort);
   return {
     goal: "",
-    local: env.NO_GITHUB === "true" || env.NO_GITHUB === "1",
     maxIterations: Number.isInteger(maxIter) && maxIter > 0 ? maxIter : 20,
     maxIterationsExplicit: false,
     testCmd: "",
@@ -33,9 +38,9 @@ function defaultOpts(env: Readonly<Record<string, string | undefined>>): Mutable
     additionalTestCmds: [],
     model: env.SW_MODEL?.trim() || "opus",
     effort,
-    fallbackModel: env.SW_FALLBACK_MODEL?.trim() || "",
+    fallbackModel: env.SW_FALLBACK_MODEL?.trim() || "sonnet",
     agents: 1,
-    roles: "",
+    roles: [],
     useWorktree: false,
     resume: false,
     sessionContinuity:
@@ -43,13 +48,11 @@ function defaultOpts(env: Readonly<Record<string, string | undefined>>): Mutable
     verbose: false,
     audit: false,
     auditAgent: false,
-    qualityGates: false,
     dodFile: "",
     autoExtend: true,
     autoExtendExplicit: false,
     extensionSize: 5,
     maxExtensions: 3,
-    maxRestarts: 0,
     circuitBreakerThreshold: 3,
     minProgressLines: 5,
     sleepBetweenIterationsMs: Number.isFinite(sleepSec) && sleepSec >= 0 ? sleepSec * 1000 : 2000,
@@ -90,9 +93,9 @@ function parseIntFlag(flag: string, raw: string, min: number): Result<number, st
 }
 
 const BOOL_HANDLERS: Readonly<Record<string, (o: MutableLoopOpts) => void>> = {
-  "--local": (o) => {
-    o.local = true;
-  },
+  // The loop never uses GitHub, and its gates are always on: older scripts still pass these two.
+  "--local": () => {},
+  "--quality-gates": () => {},
   "--worktree": (o) => {
     o.useWorktree = true;
   },
@@ -114,9 +117,6 @@ const BOOL_HANDLERS: Readonly<Record<string, (o: MutableLoopOpts) => void>> = {
   "--audit-agent": (o) => {
     o.auditAgent = true;
   },
-  "--quality-gates": (o) => {
-    o.qualityGates = true;
-  },
   "--no-auto-extend": (o) => {
     o.autoExtend = false;
     o.autoExtendExplicit = true;
@@ -133,6 +133,12 @@ function applyBooleanFlag(flag: string, opts: MutableLoopOpts): boolean {
   fn(opts);
   return true;
 }
+
+const listOf = (value: string): readonly string[] =>
+  value
+    .split(",")
+    .map((item) => item.trim())
+    .filter(Boolean);
 
 function applyStringFlag(flag: string, value: string, opts: MutableLoopOpts): Result<void, string> {
   switch (flag) {
@@ -165,7 +171,7 @@ function applyStringFlag(flag: string, value: string, opts: MutableLoopOpts): Re
       opts.fallbackModel = value;
       return ok(undefined);
     case "--roles":
-      opts.roles = value;
+      opts.roles = listOf(value);
       return ok(undefined);
     case "--definition-of-done":
       opts.dodFile = value;
@@ -256,7 +262,12 @@ function applyWord(args: readonly string[], i: number, opts: MutableLoopOpts) {
 
 function finish(opts: MutableLoopOpts): Result<LoopParseResult, string> {
   if (opts.maxIterationsExplicit && !opts.autoExtendExplicit) opts.autoExtend = false;
+  opts.agents = Math.max(opts.agents, opts.roles.length);
+  if (opts.agents > MAX_AGENTS) return err(`At most ${MAX_AGENTS} agents can work at once`);
   if (opts.agents > 1) opts.useWorktree = true;
+  if (opts.useWorktree && opts.resume) {
+    return err("--resume goes on in the folder it is run in; leave out --worktree and --agents");
+  }
   if (!opts.resume && !opts.goal && !opts.goalFile) {
     return err('Missing goal. Usage: shipwright loop "<goal>" [options]');
   }

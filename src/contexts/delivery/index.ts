@@ -12,13 +12,18 @@ export * from "./application/eval-probes-cli";
 export type { JudgeResult } from "./application/judging";
 export * from "./application/live-gate-mutator";
 export { type LoopResult, runLoop } from "./application/loop";
+export {
+  type GoalToCut,
+  type LoopCopyPorts,
+  runLoopInCopy,
+} from "./application/loop-copy";
 export { type MergeTrainIO, runMergeTrain } from "./application/merge-train";
 export { meteredAgent } from "./application/metered-agent";
 export * from "./application/migrate-cli";
 export { sendPersonNote } from "./application/person-notes";
 export { type PipelineRunResult, runPipelineCommand } from "./application/pipeline";
 export { type ComposerIO, runPipelineComposer } from "./application/pipeline-composer";
-export { optionsWithoutEffect, runInPlace } from "./application/pipeline-place";
+export { NO_RESTARTS, optionsWithoutEffect, runInPlace } from "./application/pipeline-place";
 export {
   BUILDER_TOOLS,
   GRADER_INSTRUCTIONS,

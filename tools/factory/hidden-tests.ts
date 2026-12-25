@@ -4,7 +4,7 @@ import { type Feature, issueFor, testFile } from "./engineer";
 import type { World } from "./world";
 
 /** Runs the tests in `dir` in a folder of their own; null when they pass. */
-function failuresIn(world: World, dir: string, tests: readonly Feature[]): string | null {
+export function failuresIn(world: World, dir: string, tests: readonly Feature[]): string | null {
   mkdirSync(join(dir, "hidden"));
   for (const feature of tests) {
     writeFileSync(join(dir, "hidden", `${feature.name}.test.ts`), testFile(feature, "../"));
