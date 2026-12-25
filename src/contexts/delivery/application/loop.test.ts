@@ -48,6 +48,17 @@ describe("runLoop (durable)", () => {
     }
   });
 
+  test("two loops that start in the same millisecond do not share a lease", async () => {
+    const { ports } = makePorts({ responses: ["Done.\nLOOP_COMPLETE", "Done.\nLOOP_COMPLETE"] });
+    const args = mustParse(["Add widget", "--test-cmd", "bun test"]);
+    const sameMoment = { ...ports, now: () => 1_798_206_220_469 };
+    const both = await Promise.all([1, 2].map(() => runLoop(args, sameMoment, () => {})));
+    const ids = both.map((r) => (r.ok ? r.value.runId : r.error.message));
+    expect(ids[0]).toMatch(/^loop-1798206220469-[0-9a-f]{8}$/);
+    expect(new Set(ids).size).toBe(2);
+    expect(ids.join()).not.toContain("lease held");
+  });
+
   test("the engineer reads what a person writes to the pipeline run, and the pipeline hears of it", async () => {
     const { ports, durability } = makePorts({
       responses: ["Half done.", "All done.\nLOOP_COMPLETE"],

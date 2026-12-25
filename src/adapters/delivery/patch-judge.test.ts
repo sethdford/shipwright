@@ -61,6 +61,29 @@ describe("an agent's patch", () => {
     expect(readFileSync(join(repo, "b.txt"), "utf8")).toBe("two\n");
   });
 
+  test("lands only when the caller has nothing against its files either", async () => {
+    const vars = { PATH: "/usr/local/bin:/usr/bin:/bin", HOME: env.home, TMPDIR: env.root };
+    const handoff = new ScriptPatchHandoff(new BunProcessRunner(), vars, SCRIPTS);
+    const clone = await handoff.prepare(repo, base);
+    if (!clone.ok) throw new Error(clone.error.message);
+    add(clone.value);
+    writeFileSync(join(clone.value, "a.txt"), "uno\nmore\n");
+    let seen: unknown;
+    const land = (why: string | null) =>
+      handoff.exportAndApply(repo, base, clone.value, "test", (files) => {
+        seen = files;
+        return why;
+      });
+    expect(await land("not these")).toMatchObject({ ok: false, error: { message: "not these" } });
+    expect(git("rev-parse", "HEAD")).toBe(base);
+    expect(seen).toEqual([
+      { path: "a.txt", added: 2, deleted: 1 },
+      { path: "b.txt", added: 1, deleted: 0 },
+    ]);
+    expect(await land(null)).toMatchObject({ ok: true, value: { applied: true } });
+    await handoff.cleanup(clone.value);
+  });
+
   test("lands on top of another agent's patch, though both started from the same commit", async () => {
     const handoff = new ScriptPatchHandoff(
       new BunProcessRunner(),
