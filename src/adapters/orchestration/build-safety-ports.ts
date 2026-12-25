@@ -31,7 +31,7 @@ export function buildSafetyPorts(
     pauseFlag: new FilePauseFlag(join(legacyDir, "daemon-pause.flag")),
     pauseLabel: new GhPauseLabel(runner),
     github: new GhGithubWriter(runner, durability.sideEffects),
-    costs: new DurabilityCostLedger(durability, resolvePaths(env).home),
+    costs: DurabilityCostLedger.withGithubRuns(env, durability),
     pulls: new GhPullRequests(runner),
     issues: new GhOpenIssues(runner),
   };

@@ -7,6 +7,7 @@ import { DurabilityCostRecorder, LedgerBudgetChecker } from "../delivery/budget-
 import { SqliteDurability } from "../durability/sqlite";
 import { DurabilityCostLedger } from "./durability-cost-ledger";
 import { DurabilityCostStore } from "./durability-cost-store";
+import { RunHistoryReader } from "./run-history-reader";
 
 const NOW = new Date("2026-12-22T12:00:00Z");
 let env: TestEnv | undefined;
@@ -56,6 +57,28 @@ describe("daily budget over the store `shipwright cost` writes", () => {
     });
     const gate = await s.gate();
     expect(gate.ok && gate.value.allowed).toBe(false);
+  });
+
+  test("the gate counts the GitHub runs of the day; a run that is going does not", async () => {
+    const s = setup();
+    using _db = s.db;
+    const run = (ts: string, cost_usd: number) =>
+      JSON.stringify({ type: "pipeline.completed", ts, issue: 1, cost_usd, gh_run_id: ts });
+    mkdirSync(join(s.home, ".shipwright"), { recursive: true });
+    const seed = (...lines: string[]) =>
+      writeFileSync(join(s.home, ".shipwright", "events.jsonl"), `${lines.join("\n")}\n`);
+    const history = new RunHistoryReader(s.home);
+    const costs = new DurabilityCostLedger(s.db, s.home, history);
+    const gate = () => checkBudget({ costs, now: () => NOW.getTime() }, 0);
+
+    seed(run("2026-12-21T23:59:59Z", 90));
+    await s.store.writeBudget(25);
+    expect(await gate()).toMatchObject({ value: { allowed: true, spentTodayUsd: 0 } });
+    seed(run("2026-12-21T23:59:59Z", 90), run("2026-12-22T00:00:00Z", 14));
+    expect(await gate()).toMatchObject({ value: { allowed: true, spentTodayUsd: 14 } });
+    seed(run("2026-12-22T01:00:00Z", 14), run("2026-12-22T09:00:00Z", 11));
+    expect(await gate()).toMatchObject({ value: { allowed: false, spentTodayUsd: 25 } });
+    expect(await s.checker.checkDailyBudget()).toMatchObject({ value: { exhausted: false } });
   });
 
   test("no cap and no spend is allowed and says that nothing was checked", async () => {

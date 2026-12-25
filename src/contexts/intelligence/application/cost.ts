@@ -1,4 +1,5 @@
 /** Pure F2 application use case for `shipwright cost`. */
+import type { RunEvent } from "../../../shared/kernel/run-history";
 import { summarizeRuns } from "../../../shared/kernel/run-summary";
 import {
   type CostCommandRequest,
@@ -33,9 +34,15 @@ function utcDayStartEpoch(now: Date): number {
   return Math.floor(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate()) / 1000);
 }
 
+/** The ledger's rows, and what the runs on GitHub reported. */
+async function allCosts(store: CostStore, history: readonly RunEvent[]) {
+  const ledger = await store.readCostEntries();
+  return [...ledger, ...githubRunCosts(history, ledger)];
+}
+
 async function todaySpend(store: CostStore): Promise<number> {
   const cutoff = utcDayStartEpoch(store.now());
-  const entries = await store.readCostEntries();
+  const entries = await allCosts(store, await store.readRunHistory());
   return Number(
     entries
       .filter((e) => e.tsEpoch >= cutoff)
@@ -101,15 +108,14 @@ async function handleShow(
   req: Extract<CostCommandRequest, { kind: "show" }>,
   store: CostStore,
 ): Promise<CostRunOutcome> {
-  const [ledger, ctxEvents, history, rawBudget, spentToday] = await Promise.all([
-    store.readCostEntries(),
+  const [ctxEvents, history, rawBudget, spentToday] = await Promise.all([
     store.readContextEfficiencyEvents(),
     store.readRunHistory(),
     // A budget that cannot be read shows as no budget instead of failing the dashboard.
     (async () => store.readBudget())().catch(() => ({ enabled: false, rawDailyBudget: null })),
     todaySpend(store),
   ]);
-  const entries = [...ledger, ...githubRunCosts(history, ledger)];
+  const entries = await allCosts(store, history);
   const nowMs = store.now().getTime();
   const nowSec = Math.floor(nowMs / 1000);
   const summary = summarizeCosts(entries, req.periodDays, nowSec);

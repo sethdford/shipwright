@@ -33,13 +33,15 @@ jobs:
         with:
           persist-credentials: false
 
-      # Fails the job unless every gate allows dispatch (ADR-0007).
+      # A closed gate, such as a spent daily budget, ends this run with a notice (ADR-0007). What cannot
+      # be verified fails the job.
       - name: Safety gates
         id: gates
         uses: ./.github/actions/safety-gates
         with:
           retry: "0"
           github-token: ${{ secrets.GITHUB_TOKEN }}
+          on-refusal: notice
 
       - name: Scan and dispatch shipwright-labeled issues
         if: steps.gates.outputs.allowed == 'true'
