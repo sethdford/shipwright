@@ -11,7 +11,8 @@ const reader = () =>
     world.path("state"),
     world.path("old"),
     world.path("scripts"),
-    new RunHistoryReader(world.path("home"), world.path("state")),
+    new RunHistoryReader(world.path("home"), world.path("state"), world.path("old/events.jsonl")),
+    async () => "acme/calc",
   );
 
 beforeEach(() => {
@@ -20,16 +21,13 @@ beforeEach(() => {
 afterEach(() => world.env.cleanup());
 
 test("without files there is nothing to read", async () => {
-  expect(await reader().readLegacyEvents()).toEqual({ ok: true, value: null });
+  expect(await reader().events()).toEqual({ ok: true, value: [] });
   expect(await reader().readLegacyState()).toBeNull();
   expect(await reader().readLogTail(5)).toBeNull();
   expect(await reader().readQualityMemory()).toBeNull();
   expect(await reader().readTemplateWeights()).toBeNull();
   expect(await reader().readScriptNames()).toEqual([]);
   expect(await reader().readRecurringFailures()).toEqual([]);
-  await reader().followLog(() => {
-    throw new Error("there is no log");
-  });
 });
 
 test("events: only the fields of the right kind count, broken lines are skipped", async () => {
@@ -47,12 +45,19 @@ test("events: only the fields of the right kind count, broken lines are skipped"
   const lines = [JSON.stringify(full), "", "broken", '{"no":"type"}', '{"type":"x","cycle":"2"}'];
   world.file("old/events.jsonl", lines.join("\n"));
   const { ts_epoch: tsEpoch, duration_s: durationS, ...same } = full;
-  expect(await reader().readLegacyEvents()).toEqual({
+  expect(await reader().events()).toEqual({
     ok: true,
-    value: [{ ...same, tsEpoch, durationS }, { type: "x" }],
+    value: [
+      { type: "x", ts: "", tsEpoch: 0 },
+      { ...same, tsEpoch, durationS },
+    ],
   });
-  mkdirSync(world.path("state/events.jsonl"), { recursive: true });
-  expect((await reader().readLegacyEvents()).ok).toBe(false);
+});
+
+test("a history that cannot be read is an error for the metrics, and teaches nothing", async () => {
+  mkdirSync(world.path("old/events.jsonl"), { recursive: true });
+  expect((await reader().events()).ok).toBe(false);
+  expect(await reader().readTemplateWeights()).toBeNull();
 });
 
 test("the old state file: what is missing gets a plain word, not a guess", async () => {
@@ -98,39 +103,92 @@ test("the log: the last lines, from the current folder before the old one", asyn
   expect(await reader().readLogTail(2)).toEqual(["2", "3"]);
 });
 
-test("quality: the average of the last ten runs that can be read", async () => {
-  world.file("state/quality-scores.jsonl", "broken\n");
-  expect(await reader().readQualityMemory()).toBeNull();
+const T0 = Date.now() - 86_400_000;
+const at = (minute: number) => new Date(T0 + minute * 60_000).toISOString();
+interface Run {
+  readonly issue: number;
+  readonly result: "success" | "failure";
+  readonly template?: string;
+  readonly repo?: string;
+  readonly heals?: number;
+  readonly redteamFailed?: boolean;
+  readonly symptom?: string;
+}
+
+/** The lines that one run leaves in the history, in the older log's shape. */
+function linesOf(run: Run, i: number): object[] {
+  const { issue, result, template = "standard", repo = "acme/calc", heals = 0 } = run;
+  const about = { run_id: `p${i}`, issue, repo, ts: at(i), ts_epoch: (T0 + i * 60_000) / 1000 };
+  const symptom = run.symptom ?? "";
+  return [
+    { ...about, type: "pipeline.started", pipeline: template },
+    ...Array.from({ length: heals }, () => ({ ...about, type: "pipeline.self_heal" })),
+    ...(symptom
+      ? [
+          {
+            ...{ type: "learning.run-lesson", ts: at(i), at: at(i), kind: "failure", repo },
+            ...{ runId: `p${i}`, signature: symptom, symptom, stage: "test" },
+          },
+        ]
+      : []),
+    { ...about, type: "stage.completed", stage: "build", duration_s: 100 + i },
+    {
+      ...about,
+      type: "pipeline.merge_verdict",
+      facts: { redteamFailed: run.redteamFailed ?? false },
+    },
+    { ...about, type: "pipeline.completed", result },
+  ];
+}
+const history = (...runs: Run[]) =>
   world.file(
-    "state/quality-scores.jsonl",
-    '{"score":0,"critical":9}\n'.repeat(5) + '{"score":80,"critical":1}\n{"score":90}\n'.repeat(5),
+    "old/events.jsonl",
+    runs.flatMap((run, i) => linesOf(run, i).map((line) => `${JSON.stringify(line)}\n`)).join(""),
   );
-  expect(await reader().readQualityMemory()).toEqual({ avgScore: 85, criticalFindings: 5 });
+const times = (n: number, run: Omit<Run, "issue">): Run[] =>
+  Array.from({ length: n }, (_, i) => ({ issue: i + 1, ...run }));
+
+test("quality: what the last ten runs of this repository say", async () => {
+  history(...times(4, { result: "failure" }));
+  expect(await reader().readQualityMemory()).toBeNull();
+  history(
+    ...times(5, { result: "failure" }),
+    ...times(8, { result: "success" }),
+    { issue: 20, result: "success", heals: 2, redteamFailed: true },
+    { issue: 21, result: "failure" },
+    ...times(9, { result: "failure", repo: "acme/other" }),
+  );
+  expect(await reader().readQualityMemory()).toEqual({ avgScore: 85, criticalFindings: 1 });
 });
 
-test("template weights, scripts and failures that came back", async () => {
-  world.file(
-    "state/optimization/template-weights.json",
-    '{"weights":{"tdd":{"weight":1.25,"runs":4,"success_rate":0.75},"odd":1,"empty":{}}}',
+test("template weights: how often each template shipped in this repository", async () => {
+  history(
+    ...times(3, { result: "success", template: "tdd" }),
+    { issue: 9, result: "failure", template: "tdd" },
+    { issue: 9, result: "failure", template: "tdd", repo: "acme/other" },
   );
   expect(await reader().readTemplateWeights()).toEqual({
     tdd: { sampleSize: 4, successRate: 0.75 },
-    empty: { sampleSize: 0, successRate: 0 },
   });
-  world.file("state/optimization/template-weights.json", "1");
-  expect(await reader().readTemplateWeights()).toBeNull();
-  for (const name of ["sw-a.sh", "b.sh", "sw-c.ts"]) world.file(`scripts/${name}`, "");
-  expect(await reader().readScriptNames()).toEqual(["sw-a.sh"]);
-  world.file("old/memory/readme.txt", "");
-  world.file("old/memory/r2/failures.json", '{"patterns":"none"}');
-  world.file(
-    "old/memory/r1/failures.json",
-    '{"patterns":[{"pattern":"p","count":3,"stage":"build"},{"pattern":"q","count":1},{"count":2}]}',
+});
+
+test("recurring failures: several issues met them; tries on one issue count once", async () => {
+  const symptom = "adds | expected 3, received 4";
+  history(
+    { issue: 1, result: "failure", symptom },
+    { issue: 1, result: "success", symptom },
+    { issue: 2, result: "success", symptom },
+    { issue: 3, result: "failure", symptom: "only once" },
+    { issue: 4, result: "failure", symptom, repo: "acme/other" },
   );
   expect(await reader().readRecurringFailures()).toEqual([
-    { pattern: "p", stage: "build", seenCount: 3 },
-    { pattern: "q", stage: "unknown", seenCount: 1 },
+    { pattern: symptom, stage: "test", seenCount: 2 },
   ]);
+});
+
+test("the scripts of the project", async () => {
+  for (const name of ["sw-a.sh", "b.sh", "sw-c.ts"]) world.file(`scripts/${name}`, "");
+  expect(await reader().readScriptNames()).toEqual(["sw-a.sh"]);
 });
 
 test("the queued issues are those that no worker holds", async () => {

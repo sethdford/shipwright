@@ -47,7 +47,6 @@ async function runControlSubcommand(
   }
   return printResult(await runDaemonLogs(ports, opts.follow, (line) => io.out(line)), io, (v) => {
     if (!v.found) io.out("No daemon log found yet");
-    else for (const line of v.lines) io.out(line);
   });
 }
 

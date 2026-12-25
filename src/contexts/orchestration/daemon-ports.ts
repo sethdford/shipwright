@@ -134,12 +134,12 @@ export interface LegacyDaemonState {
 }
 
 export interface DaemonObservabilityReader {
-  readLegacyEvents(): Promise<Result<readonly DaemonEvent[] | null, AdapterError>>;
+  /** Everything that runs and daemons wrote, oldest first, each event once. */
+  events(): Promise<Result<readonly DaemonEvent[], AdapterError>>;
   readLegacyState(): Promise<LegacyDaemonState | null>;
   /** The issues that wait for a free worker. */
   queuedIssues(): Promise<readonly number[]>;
   readLogTail(lines: number): Promise<readonly string[] | null>;
-  followLog(onLine: (line: string) => void): Promise<void>;
   readQualityMemory(): Promise<QualityMemory | null>;
   readTemplateWeights(): Promise<Readonly<Record<string, TemplateWeight>> | null>;
   readScriptNames(): Promise<readonly string[]>;

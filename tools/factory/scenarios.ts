@@ -18,6 +18,7 @@ import {
   toldOfStop,
 } from "./dashboard-answers";
 import { FEATURES, type Feature, goodEngineer, issueFor, OLD_FAILURE, roleOf } from "./engineer";
+import { LEARN_FROM, learned, learnsFromRuns, mostlyFails } from "./learns";
 import { loopWithAgents, nothingOnGitHub } from "./loop-agents";
 import type { ModelCall, ModelTurn } from "./model-server";
 import { bothMerged, startTwoAtOnce } from "./own-checkouts";
@@ -437,6 +438,19 @@ export const SCENARIOS: readonly Scenario[] = [
     expect: handedBackAndShipped,
     over: (w) => issuesOf(w).length > 1 && firstSettled(w, 2),
     deadlineS: 420,
+  },
+  {
+    name: "learns",
+    shows: "after three of five runs failed, the next issue is built with more checks",
+    world: {
+      respond: mostlyFails,
+      daemon: { auto_template: true, self_optimize: false, max_parallel: 3, max_retries: 0 },
+    },
+    issues: LEARN_FROM,
+    beside: learnsFromRuns,
+    expect: () => [],
+    over: learned,
+    deadlineS: 300,
   },
   {
     name: "waits-for-person",

@@ -139,7 +139,7 @@ describe("daemon adapters and SqliteDurability integration", () => {
     expect(pr.ok && pr.value).toBe(88);
   });
 
-  test("FsDaemonObservabilityReader reads legacy events, state, logs, memory, and scripts", async () => {
+  test("FsDaemonObservabilityReader reads events, legacy state, logs, and scripts", async () => {
     const env = createTestEnv();
     try {
       const scriptsDir = join(env.root, "scripts");
@@ -159,27 +159,19 @@ describe("daemon adapters and SqliteDurability integration", () => {
         }),
       );
       writeFileSync(join(env.stateDir, "daemon.log"), "line1\nline2\n");
-      const memDir = join(env.stateDir, "memory", "repo1");
-      mkdirSync(memDir, { recursive: true });
-      writeFileSync(
-        join(memDir, "failures.json"),
-        JSON.stringify({ patterns: [{ pattern: "timeout", stage: "test", count: 4 }] }),
-      );
-
       const obs = new FsDaemonObservabilityReader(
         env.stateDir,
         env.stateDir,
         scriptsDir,
         new RunHistoryReader(env.home, env.stateDir),
+        async () => "acme/calc",
       );
-      const events = await obs.readLegacyEvents();
-      expect(events.ok && events.value?.length).toBe(1);
+      const events = await obs.events();
+      expect(events.ok && events.value.length).toBe(1);
       const state = await obs.readLegacyState();
       expect(state?.queued).toEqual([5]);
       expect(await obs.readLogTail(5)).toEqual(["line1", "line2"]);
       expect(await obs.readScriptNames()).toEqual(["sw-demo.sh"]);
-      const failures = await obs.readRecurringFailures();
-      expect(failures[0]?.seenCount).toBe(4);
     } finally {
       env.cleanup();
     }

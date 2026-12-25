@@ -5,9 +5,9 @@ description: AI-powered decision making across the entire pipeline — from sema
 
 import { Tabs, TabItem, Card, CardGrid } from "@astrojs/starlight/components";
 
-Shipwright's intelligence layer replaces hardcoded heuristics with AI-powered analysis at every decision point in the delivery pipeline. From issue triage to model selection to architecture validation, intelligence modules make context-aware decisions that improve over time.
+Shipwright decides from what an issue says, from what the repository looks like and from how earlier runs went, not from fixed rules. The estimates are computed and tell their reasons; the model does the work, and it never grades itself.
 
-All intelligence features are behind feature flags and degrade gracefully to static fallbacks when disabled. Intelligence uses **auto** mode by default: enabled when Claude CLI is available; set `intelligence.enabled=false` to explicitly disable.
+What Shipwright learns, it learns from every run by itself. There is nothing to switch on and no command to run first.
 
 ## Overview
 
@@ -17,7 +17,7 @@ ratchet before they change defaults: the [adaptive compute router](#adaptive-com
 
 - **Intelligence Core** — Analyzes issues semantically, manages cached analysis, and provides unified API
 - **Pipeline Composer** — Dynamically composes pipeline configurations from analysis
-- **Self-Optimize** — Learns from historical metrics and tunes configuration
+- **Self-Optimize** — Learns from finished runs which template works best
 - **Predictive Analytics** — Pre-pipeline risk assessment and anomaly detection
 - **Architecture Enforcer** — Validates changes against established architectural patterns
 
@@ -115,37 +115,14 @@ shipwright repomodel mcp          # stdio MCP server, for your own Claude Code s
 `repo_model.brief` events record the arm and the files the brief named, so a run can be scored
 against the files the merged PR changed.
 
-## Enabling Intelligence
+## Settings
 
-The intelligence flags default to `"auto"`. Each one turns on when the Claude CLI is detected, and `daemon init` writes these values. The `architecture` module is off by default. The `adversarial` and `simulation` flags are still written but have no effect. Override in `.claude/daemon-config.json`:
+Two settings under `intelligence` in `.claude/daemon-config.json` do something:
 
-```json
-{
-  "intelligence": {
-    "enabled": "auto",
-    "cache_ttl_seconds": 3600,
-    "composer_enabled": "auto",
-    "optimization_enabled": "auto",
-    "prediction_enabled": "auto",
-    "adversarial_enabled": false,
-    "simulation_enabled": false,
-    "architecture_enabled": false,
-    "ab_test_ratio": 0.2,
-    "anomaly_threshold": 3.0
-  }
-}
-```
+- `adaptive_enabled` (off): `true` makes the number of parallel jobs follow how well the last runs went.
+- `architecture_enabled` (`false`): `true` turns on `shipwright architecture`.
 
-**Default configuration** (written by `daemon init` to `.claude/daemon-config.json`):
-
-- `enabled: "auto"` — Master switch. On when the Claude CLI is detected.
-- `optimization_enabled: "auto"` — Learn from every pipeline run
-- `prediction_enabled: "auto"` — Risk assessment before pipeline starts
-
-Enable additional modules as your workflows mature:
-
-- `composer_enabled` — Custom pipelines based on issue analysis, set to `"auto"` by default (advanced)
-- `architecture_enabled: true` — Enforce architectural patterns (requires initial model build)
+`daemon init` still writes others: `enabled`, `cache_ttl_seconds`, `composer_enabled`, `optimization_enabled`, `prediction_enabled`, `adversarial_enabled`, `simulation_enabled`, `ab_test_ratio` and `anomaly_threshold`. They belonged to the older bash modules and **have no effect**.
 
 ## Intelligence Core
 
@@ -237,69 +214,33 @@ shipwright pipeline-composer downgrade <pipeline-json> test
 
 ## Self-Optimization
 
-The `sw-self-optimize.sh` module learns from every pipeline run and automatically tunes configuration.
+Every run writes how it went to the run journal. The daemon reads that history again for each issue it starts, so a finished run counts at once. It counts only runs of the same repository.
 
-### Outcome Analysis
+### What the Daemon Learns
 
-Records metrics from each completed pipeline:
+With `auto_template`, the daemon chooses the template for an issue from the last runs:
+
+| What the history says                                                | What the daemon does                                       |
+| -------------------------------------------------------------------- | ---------------------------------------------------------- |
+| The red team broke a change in one of the last 10 runs               | Uses `enterprise`                                          |
+| The last 10 runs score under 60 (at least 5 runs)                    | Uses `full`                                                |
+| Another template shipped more often than yours (at least 3 runs each) | Uses that one                                              |
+| Several issues met the same failure in the last 30 days              | Its patrol reports the failure, from 3 issues on by default |
+
+A run that ships at once scores 100, one that had to repair itself 50, and a failed one 0. The `template_map` always goes first.
+
+### Looking at It Yourself
 
 ```bash
-shipwright optimize analyze-outcome .claude/pipeline-state.md
+shipwright optimize report   # template success rates of your runs
+shipwright optimize tune     # the same, also saved to ~/.shipwright/optimization/
 ```
 
-Tracks: complexity, template used, result, iterations, cost, and per-stage outcomes.
-
-### Template Tuning
-
-Analyzes success/failure rates per template and label combination:
-
-```bash
-shipwright optimize tune
-```
-
-Adjusts template weights over time:
-
-```json
-{
-  "standard|feature": 1.1,
-  "standard|bugfix": 0.9,
-  "fast|hotfix": 1.0
-}
-```
-
-### Iteration Learning
-
-Builds a prediction model for build iterations by complexity:
-
-```json
-{
-  "low": { "mean": 3.2, "stddev": 1.1, "samples": 24 },
-  "medium": { "mean": 8.5, "stddev": 2.3, "samples": 18 },
-  "high": { "mean": 15.2, "stddev": 4.1, "samples": 12 }
-}
-```
+`shipwright optimize analyze-outcome <state-file>` adds a run that is not in the history, such as one from another machine.
 
 ### Model Routing
 
-Tracks per-stage model success rates and recommends cheaper models when viable:
-
-```json
-{
-  "build": {
-    "recommended": "sonnet",
-    "sonnet_rate": 92.5,
-    "opus_rate": 95.0,
-    "sonnet_samples": 20,
-    "opus_samples": 5
-  }
-}
-```
-
-Switches from Opus to Sonnet when Sonnet achieves 90%+ success rate with sufficient samples.
-
-The legacy bash model routing (`SW_LEGACY_MODEL_ROUTING`) has been retired (#8813); models resolve
-through `config/models.json` aliases and the [adaptive compute router](#adaptive-compute-router) is
-the sole model authority.
+The [adaptive compute router](#adaptive-compute-router) chooses the model. It keeps the outcome of each choice and moves an issue size up a tier after more than half of its runs failed.
 
 ### Context Efficiency Closed Loop
 
@@ -338,19 +279,29 @@ Returns:
 
 `triage`, `pm` and `intelligence` use the same score.
 
-### Anomaly Detection
+### Slow Stages
 
-Compares a stage's duration in seconds with its baseline:
+When a stage of the pipeline ends, Shipwright compares its time with the median of its last 20 good runs in this repository. Over twice as long, the run says so and writes the event `prediction.anomaly`:
+
+```text
+⚠ Stage build took 12 min; it usually takes 3 min
+```
+
+It needs 5 earlier runs of the stage, and says nothing about a stage of under a minute. To ask by hand:
 
 ```bash
 shipwright predict anomaly build 900
 ```
 
-Returns: `normal`, `warning`, or `critical` based on deviation from historical baseline.
+Returns `normal`, `warning` (over twice the usual time) or `critical` (over three times). `shipwright predict baseline` keeps a baseline of your own for a metric.
 
-### Preventative Injection
+### Failures That Come Back
 
-Injects prevention context into stages based on memory patterns for similar work.
+```bash
+shipwright predict prevent test
+```
+
+Lists the failures of a stage that several issues met in the last 30 days. A run needs no command for this: it is shown the [lessons](/shipwright/guides/memory/) of earlier runs that fit its task or its failure.
 
 ## Independent Review
 
@@ -432,48 +383,13 @@ shipwright architecture validate <diff> [model]      # Validate against model
 shipwright architecture evolve <model> <changes>     # Evolve model
 ```
 
-## Configuration Reference
-
-All intelligence settings go in `.claude/daemon-config.json` under `intelligence`:
-
-| Setting                | Default  | Purpose                                              |
-| ---------------------- | -------- | ---------------------------------------------------- |
-| `enabled`              | `"auto"` | Master switch (on when the Claude CLI is detected)   |
-| `cache_ttl_seconds`    | `3600`   | How long analysis results are cached                 |
-| `composer_enabled`     | `"auto"` | Enable dynamic pipeline composition                  |
-| `optimization_enabled` | `"auto"` | Enable self-tuning based on DORA metrics             |
-| `prediction_enabled`   | `"auto"` | Enable risk assessment and anomaly detection         |
-| `adversarial_enabled`  | `false`  | No effect since v7.0 (module retired)                |
-| `simulation_enabled`   | `false`  | No effect since v7.0 (module retired)                |
-| `architecture_enabled` | `false`  | Enable architecture rule enforcement                 |
-| `ab_test_ratio`        | `0.2`    | Fraction of runs using composed pipelines (A/B test) |
-| `anomaly_threshold`    | `3.0`    | Standard deviations from baseline for anomaly alert  |
-
 ## Performance Considerations
 
 ### Caching
 
-Intelligence analysis results are cached to avoid repeated Claude calls. Cache TTL defaults to 1 hour but can be customized:
-
-- **Issue analysis** — Cached by title+body hash
-- **Pipeline composition** — Cached by analysis+budget hash
-- **Memory search** — Cached by context+directory hash
-- **Risk assessment** — Cached per-issue
+`shipwright intelligence` keeps its answers in `.claude/intelligence-cache.json`, by the text of the issue.
 
 To clear the cache, delete `.claude/intelligence-cache.json`.
-
-### Feature Flag Interactions
-
-Optimization and prediction default to `"auto"`, which turns them on when the Claude CLI is detected. Enable additional features in order of impact:
-
-1. **Default:** `optimization_enabled` + `prediction_enabled` set to `"auto"` — Active when the Claude CLI is detected
-2. **Advanced:** `architecture_enabled: true`, `composer_enabled: true`
-
-The default configuration gives immediate feedback without slowing pipelines significantly.
-
-### A/B Testing
-
-With `composer_enabled: true`, `ab_test_ratio` controls how often composed pipelines are used. Set to 0.1 (10%) initially to compare against standard templates before full rollout.
 
 ## Monitoring Intelligence
 
@@ -493,14 +409,6 @@ shipwright optimize report
 
 Shows last 7 days of metrics, template weights, model routing recommendations, and iteration model statistics.
 
-### Check Predictive Alerts
-
-Prediction findings are logged to `~/.shipwright/events.jsonl` with type `prediction.*`:
-
-```bash
-grep 'prediction' ~/.shipwright/events.jsonl | tail -20
-```
-
 ### Architecture Model Status
 
 ```bash
@@ -508,15 +416,6 @@ cat ~/.shipwright/memory/<repo-hash>/architecture.json | jq .
 ```
 
 ## Troubleshooting
-
-### Intelligence Disabled or Unavailable
-
-Ensure `intelligence.enabled` is `"auto"` or `true` in daemon config and the Claude CLI is available:
-
-```bash
-which claude
-claude --version
-```
 
 ### Cache Stale or Growing
 
@@ -528,9 +427,9 @@ rm .claude/intelligence-cache.json
 
 Monitor cache size — it grows as more unique issues are analyzed. Clear periodically if size exceeds 10MB.
 
-### Anomalies Not Detected
+### No Word About a Slow Stage
 
-Set baseline by running several pipelines, then enable anomaly detection. Threshold is configurable via `anomaly_threshold` (default: 3.0 standard deviations).
+A stage needs 5 good runs in this repository before Shipwright knows its usual time.
 
 ### Architecture Violations Not Found
 

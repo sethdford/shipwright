@@ -3,22 +3,23 @@ import type {
   IssueLabelUpdate,
   NewPatrolIssue,
 } from "../contexts/integrations";
-import type {
-  DaemonConfigStore,
-  DaemonEvent,
-  DaemonIssue,
-  DaemonIssueSource,
-  DaemonObservabilityReader,
-  DaemonPorts,
-  DaemonRuntimePort,
-  DaemonWorkerPort,
-  JobPollResult,
-  LegacyDaemonState,
-  PreflightReport,
-  RecurringFailureEntry,
-  SpawnedJob,
-  SpawnPipelineSpec,
-  WaitingRun,
+import {
+  type DaemonConfigStore,
+  type DaemonEvent,
+  type DaemonIssue,
+  type DaemonIssueSource,
+  type DaemonObservabilityReader,
+  type DaemonPorts,
+  type DaemonRuntimePort,
+  type DaemonWorkerPort,
+  type JobPollResult,
+  type LegacyDaemonState,
+  type PreflightReport,
+  type RecurringFailureEntry,
+  readDaemonJournalEvents,
+  type SpawnedJob,
+  type SpawnPipelineSpec,
+  type WaitingRun,
 } from "../contexts/orchestration";
 import type { Durability, FenceToken, IdempotencyKey } from "../shared/kernel/durability";
 import type { AdapterError } from "../shared/kernel/ports";
@@ -195,11 +196,13 @@ function makeFakeWorkers(c: FakeDaemonControls): DaemonWorkerPort {
 
 function makeFakeObs(c: FakeDaemonControls): DaemonObservabilityReader {
   return {
-    readLegacyEvents: async () => ok(c.legacyEvents),
+    events: async () => {
+      const journal = await readDaemonJournalEvents(c.durability);
+      return journal.ok ? ok([...(c.legacyEvents ?? []), ...journal.value]) : journal;
+    },
     readLegacyState: async () => c.legacyState,
     queuedIssues: async () => c.queued,
     readLogTail: async () => c.logLines,
-    followLog: async () => {},
     readQualityMemory: async () => null,
     readTemplateWeights: async () => null,
     readScriptNames: async () => c.scripts,

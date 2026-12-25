@@ -166,7 +166,7 @@ function mergeCoreConfig(raw: RawDaemonConfig, d: DaemonConfig): Partial<DaemonC
     fallbackModel: raw.fallback_model ?? d.fallbackModel,
     baseBranch: raw.base_branch ?? d.baseBranch,
     autoTemplate,
-    selfOptimize: autoTemplate && !selfOptimize ? true : selfOptimize,
+    selfOptimize,
     templateMap: raw.template_map ?? d.templateMap,
     maxRetries: raw.max_retries ?? d.maxRetries,
     retryEscalation: raw.retry_escalation ?? d.retryEscalation,

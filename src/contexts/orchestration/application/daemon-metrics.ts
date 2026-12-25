@@ -8,7 +8,6 @@ import {
 } from "../domain/daemon-metrics";
 import { renderMetricsHuman } from "../domain/daemon-render";
 import { assessQueueStability, type QueueStabilityReport } from "../domain/queue-stability";
-import { readDaemonJournalEvents } from "./daemon-journal";
 
 export interface DaemonMetricsResult {
   readonly report: DaemonMetricsReport | null;
@@ -16,27 +15,21 @@ export interface DaemonMetricsResult {
   readonly output: string;
 }
 
-/** `shipwright daemon metrics`: aggregates DORA, DX & PatchGuard queue stability from `RunJournal` + legacy events. */
+/** `shipwright daemon metrics`: aggregates DORA, DX & PatchGuard queue stability from the run history. */
 export async function runDaemonMetrics(
   ports: DaemonPorts,
   opts: { readonly periodDays: number; readonly json: boolean },
 ): Promise<Result<DaemonMetricsResult, AdapterError>> {
-  const [journalRes, legacyRes] = await Promise.all([
-    readDaemonJournalEvents(ports.durability),
-    ports.obs.readLegacyEvents(),
-  ]);
-  if (!legacyRes.ok) return legacyRes;
-  const journalEvents = journalRes.ok ? journalRes.value : [];
-  const legacyEvents = legacyRes.value;
-  if (journalEvents.length === 0 && legacyEvents === null) {
+  const history = await ports.obs.events();
+  if (!history.ok) return history;
+  if (history.value.length === 0) {
     return err({
       kind: "not_found",
       message: "No events found. Run shipwright pipeline or shipwright daemon first.",
     });
   }
-  const combined = [...(legacyEvents ?? []), ...journalEvents];
   const nowSec = Math.floor(ports.now() / 1000);
-  const report = computeDaemonMetrics(combined, opts.periodDays, nowSec);
+  const report = computeDaemonMetrics(history.value, opts.periodDays, nowSec);
   if (!report) {
     return ok({
       report: null,

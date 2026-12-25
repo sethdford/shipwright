@@ -14,7 +14,10 @@ export interface RunLessonsPort {
   lastAttempt(run: LessonRunRef, issue: string): Promise<string>;
   /** The run on `issue` ended: `failure` is null when it succeeded. */
   attemptEnded(run: LessonRunRef, issue: string, failure: AttemptFailure | null): Promise<void>;
-  checkFailed(run: LessonRunRef, error: string): Promise<void>;
+  checkFailed(
+    run: LessonRunRef,
+    failure: { readonly stage: string; readonly error: string },
+  ): Promise<void>;
   /** The check that ended with `error` passed after an edit to `files`. */
   repaired(run: LessonRunRef, repair: RunRepair): Promise<void>;
   finished(
