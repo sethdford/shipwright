@@ -7,14 +7,16 @@ Shipwright includes several advanced features for production-grade autonomous ag
 
 ## Heartbeats
 
-Agent heartbeats provide liveness monitoring for running pipeline jobs. The pipeline writes periodic heartbeat files that can be checked by the daemon, dashboard, and doctor to detect stale or crashed jobs.
+A pipeline run writes a heartbeat while it works, so the other commands and the dashboard know that it lives and where it is.
 
 ### How It Works
 
-1. When a pipeline starts, it begins writing heartbeat files every 30 seconds
-2. Each heartbeat file contains the job ID, timestamp, current stage, and process info
-3. The daemon warns about a job that shows no sign of life for 30 minutes (`health.stale_timeout_s`, 1800)
-4. The doctor includes heartbeat health in its diagnostic output
+1. The run writes its heartbeat when a stage begins, and every 30 seconds during the stage
+2. The heartbeat names the process, the issue and the stage, and says how much memory and CPU the process uses
+3. The heartbeat goes when the run ends, waits for a person, or is stopped with a signal
+4. A run that hangs, or is killed outright, leaves its last heartbeat. After 5 minutes `stall-detector` reports it
+
+The daemon looks at more than this: it warns about a job that prints and changes nothing for 30 minutes (`health.stale_timeout_s`, 1800).
 
 ### Storage
 
@@ -22,11 +24,14 @@ Heartbeat files are stored at `~/.shipwright/heartbeats/<job-id>.json`:
 
 ```json
 {
-  "job_id": "pipeline-42-1707500000",
-  "timestamp": "2026-02-09T12:00:00Z",
-  "stage": "build",
   "pid": 12345,
-  "issue": 42
+  "issue": 42,
+  "stage": "build",
+  "iteration": null,
+  "memory_mb": 212,
+  "cpu_pct": 3,
+  "last_activity": "Working on build",
+  "updated_at": "2026-12-25T12:00:00.000Z"
 }
 ```
 
@@ -34,8 +39,11 @@ Heartbeat files are stored at `~/.shipwright/heartbeats/<job-id>.json`:
 
 ```bash
 shipwright heartbeat list              # Show all active heartbeats
-shipwright heartbeat check <job-id>    # Check specific job
-shipwright heartbeat clear             # Remove stale heartbeats
+shipwright heartbeat check <job-id>    # Is this job alive?
+shipwright heartbeat clear <job-id>    # Forget a job
+shipwright stall-detector status       # How many runs work, and which have stalled
+shipwright stall-detector watch        # Tell of each run that stalls, until Ctrl-C
+shipwright stall-detector abort <job-id>  # Stop a run and forget its heartbeat
 ```
 
 ### Integration Points
@@ -43,7 +51,7 @@ shipwright heartbeat clear             # Remove stale heartbeats
 | Component     | How It Uses Heartbeats                  |
 | ------------- | --------------------------------------- |
 | **Pipeline**  | Writes heartbeats during execution      |
-| **Daemon**    | Checks for stale jobs, triggers cleanup |
+| **Cleanup**   | Removes stale heartbeats                |
 | **Dashboard** | Shows live agent status                 |
 | **Doctor**    | Reports heartbeat health in diagnostics |
 | **Status**    | Displays agent heartbeat section        |

@@ -4243,7 +4243,7 @@ retry hands it to the builder.
 | `SW_ACCEPTANCE`, `acceptance.mode`, `--acceptance` | `enforce` (default): no proven-red tests after 3 tries stops the run. `warn`: report only. `off`: skip (the ablation arm). `--tdd` means `enforce`. |
 | `acceptance.attempts` | Writer attempts (default 3) |
 | `SW_ACCEPTANCE_COMMAND`, `acceptance.command` | A JSON argv that runs one file, e.g. `["bun","test","{file}"]`. Otherwise derived from the project's test command (bun, vitest, jest, pytest, go, cargo, npm and others). Never a shell string. |
-| `SW_ACCEPTANCE_SECOND_LOOK` | `on` (default): before the lock, a second agent call sends back tests that no correct change can pass. `off`: skip it. |
+| `SW_ACCEPTANCE_SECOND_LOOK` | `on` (default): before the lock, a second agent call sends back tests that no correct change can pass, or that reject a correct change. `off`: skip it. |
 
 A change with no observable behaviour can be answered `not_testable` with a reason; the run records
 it and continues.
@@ -4810,14 +4810,16 @@ Shipwright includes several advanced features for production-grade autonomous ag
 
 ## Heartbeats
 
-Agent heartbeats provide liveness monitoring for running pipeline jobs. The pipeline writes periodic heartbeat files that can be checked by the daemon, dashboard, and doctor to detect stale or crashed jobs.
+A pipeline run writes a heartbeat while it works, so the other commands and the dashboard know that it lives and where it is.
 
 ### How It Works
 
-1. When a pipeline starts, it begins writing heartbeat files every 30 seconds
-2. Each heartbeat file contains the job ID, timestamp, current stage, and process info
-3. The daemon warns about a job that shows no sign of life for 30 minutes (`health.stale_timeout_s`, 1800)
-4. The doctor includes heartbeat health in its diagnostic output
+1. The run writes its heartbeat when a stage begins, and every 30 seconds during the stage
+2. The heartbeat names the process, the issue and the stage, and says how much memory and CPU the process uses
+3. The heartbeat goes when the run ends, waits for a person, or is stopped with a signal
+4. A run that hangs, or is killed outright, leaves its last heartbeat. After 5 minutes `stall-detector` reports it
+
+The daemon looks at more than this: it warns about a job that prints and changes nothing for 30 minutes (`health.stale_timeout_s`, 1800).
 
 ### Storage
 
@@ -4825,11 +4827,14 @@ Heartbeat files are stored at `~/.shipwright/heartbeats/<job-id>.json`:
 
 ```json
 {
-  "job_id": "pipeline-42-1707500000",
-  "timestamp": "2026-02-09T12:00:00Z",
-  "stage": "build",
   "pid": 12345,
-  "issue": 42
+  "issue": 42,
+  "stage": "build",
+  "iteration": null,
+  "memory_mb": 212,
+  "cpu_pct": 3,
+  "last_activity": "Working on build",
+  "updated_at": "2026-12-25T12:00:00.000Z"
 }
 ```
 
@@ -4837,8 +4842,11 @@ Heartbeat files are stored at `~/.shipwright/heartbeats/<job-id>.json`:
 
 ```bash
 shipwright heartbeat list              # Show all active heartbeats
-shipwright heartbeat check <job-id>    # Check specific job
-shipwright heartbeat clear             # Remove stale heartbeats
+shipwright heartbeat check <job-id>    # Is this job alive?
+shipwright heartbeat clear <job-id>    # Forget a job
+shipwright stall-detector status       # How many runs work, and which have stalled
+shipwright stall-detector watch        # Tell of each run that stalls, until Ctrl-C
+shipwright stall-detector abort <job-id>  # Stop a run and forget its heartbeat
 ```
 
 ### Integration Points
@@ -4846,7 +4854,7 @@ shipwright heartbeat clear             # Remove stale heartbeats
 | Component     | How It Uses Heartbeats                  |
 | ------------- | --------------------------------------- |
 | **Pipeline**  | Writes heartbeats during execution      |
-| **Daemon**    | Checks for stale jobs, triggers cleanup |
+| **Cleanup**   | Removes stale heartbeats                |
 | **Dashboard** | Shows live agent status                 |
 | **Doctor**    | Reports heartbeat health in diagnostics |
 | **Status**    | Displays agent heartbeat section        |
@@ -5513,13 +5521,13 @@ Only use `--host 0.0.0.0` on a trusted network, since it exposes the dashboard b
 
 ### `shipwright heartbeat`
 
-Agent liveness monitoring. Heartbeats are written automatically by pipeline agents and checked by the daemon for stale job detection.
+Agent liveness monitoring. A pipeline run writes a heartbeat every 30 seconds, and `shipwright stall-detector` reports a run that stopped writing.
 
 | Subcommand                            | Description                      |
 | ------------------------------------- | -------------------------------- |
 | `shipwright heartbeat list`           | Show all active heartbeats       |
 | `shipwright heartbeat check <job-id>` | Check if a specific job is alive |
-| `shipwright heartbeat clear`          | Remove stale heartbeats          |
+| `shipwright heartbeat clear <job-id>` | Forget a job                     |
 
 Heartbeat files are stored at `~/.shipwright/heartbeats/<job-id>.json`.
 
@@ -6341,7 +6349,7 @@ disposable clone, whatever `SW_PATCH_HANDOFF` says. See
 | -------------------------------- | ---------------------------------------------------------------- | ---------------------------- | --------------------------------- | ---------------------------------------------------------------------------------------------- |
 | `SW_ACCEPTANCE`                  | `enforce`                                                        | `enforce`, `warn`, `off`     | `acceptance.mode`, `--acceptance` | Spec-first acceptance tests before the build and the locked-test gate                          |
 | `SW_ACCEPTANCE_COMMAND`          | derived                                                          | JSON argv with `{file}`      | `acceptance.command`              | How one acceptance test file is run                                                            |
-| `SW_ACCEPTANCE_SECOND_LOOK` | `on` | `on`, `off` | none | A second agent call sends back acceptance tests that no correct change can pass, before they are locked |
+| `SW_ACCEPTANCE_SECOND_LOOK` | `on` | `on`, `off` | none | A second agent call sends back acceptance tests that no correct change can pass, or that reject a correct change, before they are locked |
 |                                  | `3`                                                              | number                       | `acceptance.attempts`             | Test-writer attempts                                                                           |
 | `SHIPWRIGHT_VERIFIER`            | `advisory`                                                       | `off`, `advisory`, `enforce` |                                   | Merge verifier before the PR                                                                   |
 | `SHIPWRIGHT_ROUTER`              | `apply`                                                          | `apply`, `shadow`, `off`     |                                   | Adaptive compute router (sole model authority)                                                 |
@@ -8807,7 +8815,7 @@ shipwright sre <triage|mitigate|heal|status|causal> [--input PATH] [--service NA
 
 ## `stall-detector`
 
-Detect stalled pipeline heartbeats and abort stuck worker runs
+Find runs that hang or died, and stop them
 
 ```text
 shipwright stall-detector <check|watch|abort|status|config|help> [args]

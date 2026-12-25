@@ -5,7 +5,7 @@ import type { Command } from "../command";
 export const stallDetectorCommand: Command = {
   name: "stall-detector",
   aliases: [],
-  summary: "Detect stalled pipeline heartbeats and abort stuck worker runs",
+  summary: "Find runs that hang or died, and stop them",
   usage: "shipwright stall-detector <check|watch|abort|status|config|help> [args]",
   run(args, ctx) {
     return runStallDetector(args, ctx.workspace(), {

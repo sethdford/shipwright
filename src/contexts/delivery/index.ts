@@ -263,6 +263,7 @@ export type {
   Workspaces,
   WriteOutcome,
 } from "./ports";
+export type * from "./run-pulse-port";
 export type {
   GitDiffScope,
   SigstoreSignRequest,

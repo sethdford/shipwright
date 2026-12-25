@@ -68,6 +68,16 @@ async function timelineProblems(base: string): Promise<readonly string[]> {
   ];
 }
 
+/** The Agents page shows the run at work, from the heartbeat that the run writes. */
+async function agentProblems(base: string): Promise<readonly string[]> {
+  const get = async () => (await fetch(`${base}/api/agents`)).json();
+  const atWork = async () =>
+    ((await get()) as { issue: number; stage: string; status: string }[]).some(
+      (agent) => agent.issue === 1 && agent.stage === "build" && agent.status === "active",
+    );
+  return (await until(atWork, 20_000)) ? [] : ["the dashboard shows no agent at work"];
+}
+
 /** The run's page and the Quality page show what the run wrote down. */
 async function detailProblems(base: string): Promise<readonly string[]> {
   const get = async (path: string) => (await fetch(`${base}/api/${path}`)).json();
@@ -101,6 +111,8 @@ async function changeThenApprove(w: World, base: string): Promise<readonly strin
   );
   if (asked.length > 0) return asked;
   if (!(await until(() => builds(w) > before, WAIT_MS))) return ["the change was never built"];
+  const unseen = await agentProblems(base);
+  if (unseen.length > 0) return unseen;
   await until(async () => (await waiting(base)) === undefined, WAIT_MS);
   const stage = await whereItWaits(base);
   const merged = w.github.store.listPulls("all").some((p) => p.state === "merged");

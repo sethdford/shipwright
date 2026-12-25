@@ -1651,7 +1651,7 @@ shipwright sre <triage|mitigate|heal|status|causal> [--input PATH] [--service NA
 
 ## `stall-detector`
 
-Detect stalled pipeline heartbeats and abort stuck worker runs
+Find runs that hang or died, and stop them
 
 ```text
 shipwright stall-detector <check|watch|abort|status|config|help> [args]

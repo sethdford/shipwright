@@ -4,6 +4,13 @@
  */
 import { byCodeUnit } from "../../../shared/kernel/order";
 import type { WorkspaceStore } from "../../../shared/kernel/ports";
+import {
+  type Heartbeat,
+  heartbeatDir,
+  heartbeatFile,
+  lastBeat,
+  writeHeartbeat,
+} from "./heartbeat-file";
 
 export interface HeartbeatIO {
   out(line: string): void;
@@ -33,17 +40,7 @@ const HELP_TEXT = [
   "  --timeout <secs>     Staleness threshold (default: 120)",
 ].join("\n");
 
-function hbDir(ws: WorkspaceStore): string {
-  return ws.env.HEARTBEAT_DIR || `${ws.home}/.shipwright/heartbeats`;
-}
-
-function parseWriteOpts(args: readonly string[]): {
-  pid: number;
-  issue: number | null;
-  stage: string | null;
-  iteration: number | null;
-  activity: string;
-} {
+function parseWriteOpts(args: readonly string[]): Heartbeat {
   let pid = 0;
   let issue: number | null = null;
   let stage: string | null = null;
@@ -60,19 +57,6 @@ function parseWriteOpts(args: readonly string[]): {
   return { pid, issue, stage, iteration, activity };
 }
 
-async function sampleProcMetrics(
-  ws: WorkspaceStore,
-  pid: number,
-): Promise<{ memoryMb: number; cpuPct: number }> {
-  if (pid <= 0) return { memoryMb: 0, cpuPct: 0 };
-  const rss = await ws.run(["ps", "-o", "rss=", "-p", String(pid)], { timeoutMs: 2_000 });
-  const rssKb = Number(rss.stdout.trim());
-  const memoryMb = Number.isFinite(rssKb) && rssKb > 0 ? Math.floor(rssKb / 1024) : 0;
-  const cpu = await ws.run(["ps", "-o", "%cpu=", "-p", String(pid)], { timeoutMs: 2_000 });
-  const cpuRaw = Number.parseInt(cpu.stdout.trim().split(".")[0] ?? "0", 10);
-  return { memoryMb, cpuPct: Number.isFinite(cpuRaw) ? cpuRaw : 0 };
-}
-
 async function handleWrite(
   args: readonly string[],
   ws: WorkspaceStore,
@@ -84,30 +68,8 @@ async function handleWrite(
     io.err("Usage: shipwright heartbeat write <job-id> [options]");
     return 1;
   }
-  const opts = parseWriteOpts(args.slice(1));
-  const metrics = await sampleProcMetrics(ws, opts.pid);
-  const payload = {
-    pid: opts.pid,
-    issue: opts.issue,
-    stage: opts.stage,
-    iteration: opts.iteration,
-    memory_mb: metrics.memoryMb,
-    cpu_pct: metrics.cpuPct,
-    last_activity: opts.activity,
-    updated_at: nowIso,
-  };
-  await ws.writeText(`${hbDir(ws)}/${jobId}.json`, `${JSON.stringify(payload, null, 2)}\n`);
+  await writeHeartbeat(ws, jobId, parseWriteOpts(args.slice(1)), nowIso);
   return 0;
-}
-
-/** When the job was last heard from, or NaN when the file does not say. */
-function lastBeat(raw: string): number {
-  try {
-    const { updated_at } = JSON.parse(raw) as { updated_at?: unknown };
-    return typeof updated_at === "string" ? Date.parse(updated_at) : Number.NaN;
-  } catch {
-    return Number.NaN;
-  }
 }
 
 async function handleCheck(
@@ -129,7 +91,7 @@ async function handleCheck(
     io.err("--timeout needs a number of seconds");
     return 1;
   }
-  const raw = await ws.readText(`${hbDir(ws)}/${jobId}.json`);
+  const raw = await ws.readText(heartbeatFile(ws, jobId));
   if (!raw) {
     io.err(`No heartbeat found for job: ${jobId}`);
     return 1;
@@ -149,7 +111,7 @@ async function handleCheck(
 }
 
 async function handleList(ws: WorkspaceStore, io: HeartbeatIO): Promise<number> {
-  const dir = hbDir(ws);
+  const dir = heartbeatDir(ws);
   const files = (await ws.listDir(dir)).filter((f) => f.endsWith(".json")).sort(byCodeUnit);
   const rows: Record<string, unknown>[] = [];
   for (const f of files) {
@@ -176,7 +138,7 @@ async function handleClear(
     io.err("Usage: shipwright heartbeat clear <job-id>");
     return 1;
   }
-  const path = `${hbDir(ws)}/${jobId}.json`;
+  const path = heartbeatFile(ws, jobId);
   if (await ws.exists(path)) {
     await ws.remove(path);
     io.out(`✓ Cleared heartbeat for job: ${jobId}`);
