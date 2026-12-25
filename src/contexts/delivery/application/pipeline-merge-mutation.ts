@@ -18,6 +18,8 @@ const MAX_MUTANTS = 20;
 /** The merge rule's bar; below it the run stops early, since the score can no longer pass. */
 export const MIN_KILL_PCT = 80;
 const TIME_BUDGET_MS = 1_800_000;
+/** Closing gaps is extra work, so it gets less time; gaps found until then still count. */
+const GAP_BUDGET_MS = 600_000;
 
 export interface MutationEvidence {
   readonly summary?: ProofMutationSummary;
@@ -99,35 +101,65 @@ async function isCaught(
   return restored.ok ? caught : null;
 }
 
+interface Tries {
+  /** How many wrong versions were tried before the end, or before the time was up. */
+  readonly tried: number;
+  readonly missed: readonly MutantSpec[];
+  /** Why not every wrong version was tried. */
+  readonly stopped?: string;
+}
+
+/** Tries wrong versions one by one in the clone, until `enough` says that the answer is known. */
+async function tryMutants(
+  clone: string,
+  mutants: readonly MutantSpec[],
+  testCmd: string,
+  budgetMs: number,
+  enough: (missed: number) => boolean,
+  ctx: StageContext,
+): Promise<Tries> {
+  const started = ctx.ports.now();
+  const missed: MutantSpec[] = [];
+  let tried = 0;
+  const stop = (stopped: string): Tries => ({ tried, missed, stopped });
+  const base = await ctx.ports.commands.run(testCmd, clone, budgetMs);
+  if (!base.ok || !base.value.passed) return stop("the tests do not pass in a fresh copy");
+  // A wrong version may hang; three times the normal duration tells a hang from a slow run.
+  const timeoutMs = Math.max(30_000, 3 * (ctx.ports.now() - started));
+  const locked = await lockedTestsIn(clone, ctx);
+  const run = (dir: string) => testsCatch(dir, testCmd, timeoutMs, locked, ctx);
+  for (const m of mutants) {
+    if (ctx.ports.now() - started > budgetMs) return stop("mutation tests ran out of time");
+    const caught = await isCaught(clone, m, run, ctx);
+    if (caught === null) return stop("a mutation test could not run");
+    tried++;
+    if (!caught) missed.push(m);
+    if (enough(missed.length)) break;
+  }
+  return { tried, missed };
+}
+
+const passesBar = (missed: number, total: number): boolean =>
+  (total - missed) * 100 >= MIN_KILL_PCT * total;
+
 async function scoreMutants(
   clone: string,
   mutants: readonly MutantSpec[],
   testCmd: string,
   ctx: StageContext,
 ): Promise<MutationEvidence> {
-  const started = ctx.ports.now();
-  const base = await ctx.ports.commands.run(testCmd, clone, TIME_BUDGET_MS);
-  if (!base.ok || !base.value.passed) return noScore("the tests do not pass in a fresh copy");
-  // A wrong version may hang; three times the normal duration tells a hang from a slow run.
-  const timeoutMs = Math.max(30_000, 3 * (ctx.ports.now() - started));
-  const locked = await lockedTestsIn(clone, ctx);
-  const run = (dir: string) => testsCatch(dir, testCmd, timeoutMs, locked, ctx);
   const total = mutants.length;
-  const missed: string[] = [];
-  for (const m of mutants) {
-    if (ctx.ports.now() - started > TIME_BUDGET_MS)
-      return noScore("mutation tests ran out of time");
-    const caught = await isCaught(clone, m, run, ctx);
-    if (caught === null) return noScore("a mutation test could not run");
-    if (!caught) missed.push(`${m.file}:${m.line} (${m.description})`);
-    if ((total - missed.length) * 100 < MIN_KILL_PCT * total) break;
-  }
-  const killed = total - missed.length;
+  const tooMany = (missed: number) => !passesBar(missed, total);
+  const r = await tryMutants(clone, mutants, testCmd, TIME_BUDGET_MS, tooMany, ctx);
+  if (r.stopped) return noScore(r.stopped);
+  const survived = r.missed.length;
+  const killed = total - survived;
   const scorePct = Math.floor((killed * 100) / total);
   const verdict = scorePct >= MIN_KILL_PCT ? "pass" : "fail";
+  const missed = r.missed.map((m) => `${m.file}:${m.line} (${m.description})`);
   return {
-    summary: { scorePct, killed, survived: missed.length, total, verdict },
-    note: missed.length > 0 ? `tests miss a wrong version of ${missed.join(", ")}` : "",
+    summary: { scorePct, killed, survived, total, verdict },
+    note: survived > 0 ? `tests miss a wrong version of ${missed.join(", ")}` : "",
   };
 }
 
@@ -139,6 +171,30 @@ function notMeasurable(files: readonly string[], diff: string, testCmd: string):
   return other.length > 0 ? `mutation tests do not cover ${other.join(", ")}` : null;
 }
 
+/** Runs `work` on the wrong versions of the change in a disposable copy, or says why it can't. */
+async function withMutants<T>(
+  headSha: string,
+  files: readonly string[],
+  diff: string,
+  testCmd: string,
+  ctx: StageContext,
+  work: (clone: string, mutants: readonly MutantSpec[]) => Promise<T>,
+): Promise<T | string> {
+  const reason = notMeasurable(files, diff, testCmd);
+  if (reason) return reason;
+  const clone = await ctx.ports.handoff.prepare(ctx.repoRoot, headSha);
+  if (!clone.ok) return "no disposable copy could be made for mutation tests";
+  try {
+    const mutants = await planMutants(clone.value, diff, ctx);
+    if (mutants.length === 0) return "no line of the change can be mutated";
+    await ctx.ports.handoff.linkDependencies?.(ctx.repoRoot, clone.value);
+    ctx.emit(`  Mutation tests: trying ${mutants.length} wrong version(s) of the change`);
+    return await work(clone.value, mutants);
+  } finally {
+    await ctx.ports.handoff.cleanup(clone.value);
+  }
+}
+
 export async function measureMutationScore(
   headSha: string,
   files: readonly string[],
@@ -146,17 +202,36 @@ export async function measureMutationScore(
   testCmd: string,
   ctx: StageContext,
 ): Promise<MutationEvidence> {
-  const reason = notMeasurable(files, diff, testCmd);
-  if (reason) return noScore(reason);
-  const clone = await ctx.ports.handoff.prepare(ctx.repoRoot, headSha);
-  if (!clone.ok) return noScore("no disposable copy could be made for mutation tests");
-  try {
-    const mutants = await planMutants(clone.value, diff, ctx);
-    if (mutants.length === 0) return noScore("no line of the change can be mutated");
-    await ctx.ports.handoff.linkDependencies?.(ctx.repoRoot, clone.value);
-    ctx.emit(`  Mutation tests: trying ${mutants.length} wrong version(s) of the change`);
-    return await scoreMutants(clone.value, mutants, testCmd, ctx);
-  } finally {
-    await ctx.ports.handoff.cleanup(clone.value);
-  }
+  const r = await withMutants(headSha, files, diff, testCmd, ctx, (clone, mutants) =>
+    scoreMutants(clone, mutants, testCmd, ctx),
+  );
+  return typeof r === "string" ? noScore(r) : r;
+}
+
+const never = () => false;
+
+/** The wrong versions that the tests miss, when they are too many for the merge rule (ADR-0078). */
+export async function findTestGaps(
+  headSha: string,
+  files: readonly string[],
+  diff: string,
+  testCmd: string,
+  ctx: StageContext,
+): Promise<readonly MutantSpec[]> {
+  const r = await withMutants(headSha, files, diff, testCmd, ctx, (clone, mutants) =>
+    tryMutants(clone, mutants, testCmd, GAP_BUDGET_MS, never, ctx),
+  );
+  if (typeof r === "string" || passesBar(r.missed.length, r.tried)) return [];
+  return r.missed;
+}
+
+/** How many of `gaps` the tests in `clone` catch now; 0 when they do not pass on the change itself. */
+export async function countClosedGaps(
+  clone: string,
+  gaps: readonly MutantSpec[],
+  testCmd: string,
+  ctx: StageContext,
+): Promise<number> {
+  const r = await tryMutants(clone, gaps, testCmd, GAP_BUDGET_MS, never, ctx);
+  return r.tried - r.missed.length;
 }
