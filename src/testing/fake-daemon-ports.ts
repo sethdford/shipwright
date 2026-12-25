@@ -83,6 +83,8 @@ export interface FakeDaemonControls {
   shutdownFlag: boolean;
   openIssues: DaemonIssue[];
   closedIssues: Set<number>;
+  /** Issues that lost the watch label. */
+  unlabeled: Set<number>;
   mergedPrs: Set<number>;
   pollResults: Map<number, JobPollResult>;
   waitingRuns: Map<number, WaitingRun>;
@@ -222,6 +224,7 @@ function makeInitialControls(
     shutdownFlag: false,
     openIssues: [],
     closedIssues: new Set(),
+    unlabeled: new Set(),
     mergedPrs: new Set(),
     pollResults: new Map(),
     waitingRuns: new Map(),
@@ -250,6 +253,7 @@ export function createFakeDaemonPorts(
   const issues: DaemonIssueSource = {
     listOpenIssues: async () => ok(controls.openIssues),
     isIssueClosed: async (n) => ok(controls.closedIssues.has(n)),
+    isIssueWanted: async (n) => ok(!controls.closedIssues.has(n) && !controls.unlabeled.has(n)),
     isPrMerged: async (n) => ok(controls.mergedPrs.has(n)),
     findDraftPrForIssue: async () => ok(null),
   };

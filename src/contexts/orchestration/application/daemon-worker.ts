@@ -27,7 +27,7 @@ import { type DispatchHold, noteHold } from "./daemon-hold";
 import { appendDaemonEvent, DAEMON_ISSUE_POOL } from "./daemon-journal";
 import { retriageAfterResume } from "./daemon-retriage";
 import { usageLimitAllowsDispatch } from "./daemon-usage-limit";
-import { goesOnElsewhere } from "./daemon-waiting";
+import { settleUnneeded } from "./daemon-withdrawn";
 import { checkDispatchGates } from "./gates";
 
 const MIN_LEASE_MS = 120_000;
@@ -263,9 +263,6 @@ export async function claimAndDispatchOne(
     return false;
   }
   if (await settleOrphan(ports, config, { fence, ...item }, opts.noGithub)) return false;
-  if (item.resume && (await goesOnElsewhere(ports, item.issue))) {
-    await ports.durability.queue.complete(fence, "succeeded");
-    return false;
-  }
+  if (await settleUnneeded(ports, config, { fence, ...item }, opts)) return false;
   return spawnAndTrack(ports, config, state, fence, item, opts.noGithub);
 }

@@ -16,6 +16,11 @@ const IssueListSchema = z.array(
 
 const IssueStateSchema = z.object({ state: z.string() });
 
+const IssueWantedSchema = z.object({
+  state: z.string(),
+  labels: z.array(z.object({ name: z.string() })),
+});
+
 const DraftPrSchema = z.array(
   z.object({
     number: z.number().int(),
@@ -66,6 +71,19 @@ export class GhDaemonIssueSource implements DaemonIssueSource {
     );
     if (!res.ok) return res;
     return ok(res.value.state.toUpperCase() === "CLOSED");
+  }
+
+  async isIssueWanted(
+    issueNum: number,
+    watchLabel: string,
+  ): Promise<Result<boolean, AdapterError>> {
+    const argv = ["gh", "issue", "view", String(issueNum), "--json", "state,labels"];
+    const res = await runGhJson(this.runner, argv, IssueWantedSchema);
+    if (!res.ok) return res;
+    const { state, labels } = res.value;
+    // GitHub finds labels in any case, so the list that queued the issue did too.
+    const wanted = labels.some((l) => l.name.toLowerCase() === watchLabel.toLowerCase());
+    return ok(wanted && state.toUpperCase() === "OPEN");
   }
 
   async isPrMerged(pr: number): Promise<Result<boolean, AdapterError>> {
