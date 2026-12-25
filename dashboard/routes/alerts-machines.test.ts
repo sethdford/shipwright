@@ -39,7 +39,7 @@ describe("dashboard modular routes (alerts, interventions, logs, machines)", () 
     try {
       const store = { machines: [] as Array<Record<string, unknown>> };
       const deps = {
-        daemonStatePath: join(dir, "daemon.json"),
+        readDaemonState: () => null,
         machineHealthFile: join(dir, "health.json"),
         joinTokensFile: join(dir, "tokens.json"),
         readFileOr: () => "",
@@ -83,20 +83,17 @@ describe("dashboard modular routes (alerts, interventions, logs, machines)", () 
     const dir = mkdtempSync(join(tmpdir(), "sw-int-"));
     try {
       const logsDir = join(dir, "logs");
-      writeFileSync(join(dir, "daemon.json"), JSON.stringify({ pid: 0 }));
       const audits: string[] = [];
       const intDeps = {
         home: dir,
-        daemonStatePath: join(dir, "daemon.json"),
         readDaemonState: () => null,
         activeJob: () => null,
         runBulkIntervention: async () => [],
         runActions: async () => [],
         treeOk: () => true,
         runEmergencyBrake: async () => ({ ok: true }),
-        startLocalDaemon: () => {},
-        stopLocalDaemon: () => {},
-        signalPid: () => {},
+        startLocalDaemon: async () => {},
+        stopLocalDaemon: async () => {},
         auditActor: () => "tester",
         appendAuditLog: (a: string) => { audits.push(a); },
       };

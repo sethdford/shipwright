@@ -3,7 +3,7 @@ import { jsonRes } from "../middleware/json.js";
 import type { AgentInfo } from "../services/fleet-readers.js";
 
 export interface MachinesRouteDeps {
-  daemonStatePath: string;
+  readDaemonState: () => Record<string, unknown> | null;
   machineHealthFile: string;
   joinTokensFile: string;
   readFileOr: (path: string, fallback: string) => string;
@@ -91,12 +91,7 @@ async function handlePatchMachine(
 function probeMachineHealth(machine: Record<string, unknown>, deps: MachinesRouteDeps) {
   const mHost = (machine.host as string) || "";
   if (!mHost || mHost === "localhost" || mHost === "127.0.0.1") {
-    let daemonRunning = false;
-    try {
-      const dState = deps.readFileOr(deps.daemonStatePath, "");
-      if (dState) daemonRunning = !!JSON.parse(dState).pid;
-    } catch { /* ignore */ }
-    return { reachable: true, daemonRunning };
+    return { reachable: true, daemonRunning: deps.readDaemonState()?.running === true };
   }
   return deps.checkRemoteDaemonHealth(
     (machine.ssh_user as string) || "",
