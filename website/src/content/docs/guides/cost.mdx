@@ -95,25 +95,18 @@ On GitHub, all runs of a day share the budget. Once they have spent it, no new r
 `shipwright cost show` displays a summary with spending totals, token counts, and trend analysis. Runs on GitHub count too, once their run history is on this computer (the `events.jsonl` that Shipwright keeps on the `shipwright-data` branch); a history line names no model, so these runs show the model `unknown`. The block below is an example layout with illustrative numbers:
 
 ```
-━━━ Cost Intelligence ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
-  Period: last 7 day(s)
-
-  SPENDING SUMMARY
-    Total cost          $42.18
-    Avg per pipeline    $3.52
-    Max single pipeline $8.91
-    Entries             12
-
+  Shipwright Cost Intelligence (Last 7 days)
+  ══════════════════════════════════════════
+  SPENDING
+    Total spend:    $42.18
+    Avg per entry:  $3.52
+    Highest entry:  $6.50
+    Budget:         [████████████░░░░░░░░] 62% ($31.05 / $50.00)
+    Trend:          ↓ 15% (decreasing)
+    Entries:        12
   TOKENS
-    Input tokens        1,240,000
-    Output tokens       380,000
-
-  TREND
-    ↓ 15% (decreasing)
-
-  DAILY BUDGET
-    ████████████░░░░░░░░ 62%
-    $31.05 / $50.00
+    Input tokens:   1,240,000
+    Output tokens:  380,000
 ```
 
 ## Trend Analysis
@@ -125,6 +118,8 @@ The dashboard compares spending in the first and second halves of the period to 
 | `↑ N% (increasing)` | Spending grew by more than 10%    |
 | `↓ N% (decreasing)` | Spending dropped by more than 10% |
 | `→ stable`          | Change within 10%                 |
+| `↑ increasing (no spending in the first half)` | Spending only in the second half |
+| `→ stable (no spending in the first half)` | No spending in either half |
 
 ## Cost Optimization Tips
 
