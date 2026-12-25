@@ -2,14 +2,14 @@
   "schema": 1,
   "repo": "sethdford/shipwright",
   "since": "2026-11-26",
-  "generatedAt": "2026-12-25T06:51:10.932Z",
+  "generatedAt": "2026-12-25T10:24:02.061Z",
   "running": 0,
   "all": {
     "tried": 25,
     "mergedAlone": 3,
     "mergedAfterRestart": 0,
-    "mergedByPerson": 8,
-    "prOpen": 3,
+    "mergedByPerson": 10,
+    "prOpen": 1,
     "declined": 0,
     "stopped": 11,
     "ratePercent": 12,
@@ -22,8 +22,8 @@
     "tried": 25,
     "mergedAlone": 3,
     "mergedAfterRestart": 0,
-    "mergedByPerson": 8,
-    "prOpen": 3,
+    "mergedByPerson": 10,
+    "prOpen": 1,
     "declined": 0,
     "stopped": 11,
     "ratePercent": 12,
@@ -36,8 +36,8 @@
     "tried": 17,
     "mergedAlone": 2,
     "mergedAfterRestart": 0,
-    "mergedByPerson": 7,
-    "prOpen": 3,
+    "mergedByPerson": 9,
+    "prOpen": 1,
     "declined": 0,
     "stopped": 5,
     "ratePercent": 12,
@@ -103,7 +103,7 @@
       ]
     },
     {
-      "why": "an agent resolved a conflict with main in this change",
+      "why": "Mutating/retryable operation lacks explicit idempotency or deduplication guard. Replay the exact same request twice concurrently: does the second call duplica",
       "issues": [
         356
       ]
@@ -144,7 +144,7 @@
       "issue": 9247,
       "title": "cost record: a token count that isn't a number is saved as 0",
       "group": "main",
-      "outcome": "pr_open",
+      "outcome": "merged_by_person",
       "why": "The change touches a high-risk file",
       "pr": 9305,
       "firstRunAt": "2026-12-25T05:24:31Z",
@@ -160,17 +160,19 @@
       "title": "Add RL learning dashboard to shipwright cost show",
       "group": "main",
       "outcome": "pr_open",
-      "why": "an agent resolved a conflict with main in this change",
-      "pr": 9301,
+      "why": "Mutating/retryable operation lacks explicit idempotency or deduplication guard. Replay the exact same request twice concurrently: does the second call duplica",
+      "pr": 9307,
       "firstRunAt": "2026-12-24T19:50:46Z",
       "runIds": [
-        51656195479
+        51656195479,
+        51761024089
       ],
       "handRestarts": 0,
-      "runMinutes": 74,
-      "costUsd": 5.08,
+      "runMinutes": 125,
+      "costUsd": 7.52,
       "pieces": [
-        9296
+        9296,
+        9297
       ]
     },
     {
@@ -194,7 +196,7 @@
       "issue": 9277,
       "title": "retro: pr stops runs: ! [rejected]          HEAD -> feat/issue-119-daemon-pause-queue-on-claude-ses...",
       "group": "main",
-      "outcome": "pr_open",
+      "outcome": "merged_by_person",
       "why": "The change touches a high-risk file",
       "pr": 9300,
       "firstRunAt": "2026-12-24T12:38:27Z",
