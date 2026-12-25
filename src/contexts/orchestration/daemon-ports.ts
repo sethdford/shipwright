@@ -151,6 +151,18 @@ export interface DaemonNotifier {
   notify(webhookUrl: string, text: string): Promise<void>;
 }
 
+/** The repositories of an organization, each with a clone of its own on this machine. */
+export interface OrgRepos {
+  /** Those with an open issue that has the label, as `owner/name` in small letters. */
+  withWork(org: string, watchLabel: string): Promise<Result<readonly string[], AdapterError>>;
+  /** Those that an earlier daemon cloned. */
+  cloned(org: string): Promise<readonly string[]>;
+  /** Clones the repository when it is not there yet. The branch is its default one. */
+  open(
+    repo: string,
+  ): Promise<Result<{ readonly ports: DaemonPorts; readonly baseBranch: string }, AdapterError>>;
+}
+
 export interface DaemonPorts {
   readonly durability: Durability;
   readonly safety: SafetyPorts;
@@ -160,6 +172,7 @@ export interface DaemonPorts {
   readonly issues: DaemonIssueSource;
   readonly workers: DaemonWorkerPort;
   readonly obs: DaemonObservabilityReader;
+  readonly org: OrgRepos;
   readonly notifier?: DaemonNotifier;
   readonly now: () => number;
   readonly testMode: boolean;

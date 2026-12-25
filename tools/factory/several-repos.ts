@@ -54,3 +54,23 @@ export const shipsInOther =
       ...told.map((name) => `the status does not tell of ${name}`),
     ];
   };
+
+/** A third repository has an issue too, but the settings leave it out. */
+export const leavesOutTheRest =
+  (feature: Feature) =>
+  async (w: World, over: () => boolean): Promise<readonly string[]> => {
+    const { store } = w.seenIn("acme/old").github;
+    store.createIssue({ ...issueFor(feature), labels: ["shipwright"] });
+    const problems = await shipsInOther(feature)(w, over);
+    const clones = [
+      ...new Bun.Glob("home/shipwright-worktrees/*/*/clone/.git/HEAD").scanSync({
+        cwd: w.root,
+        dot: true,
+      }),
+    ];
+    return [
+      ...problems,
+      ...(store.getIssue(1)?.labels.join() === "shipwright" ? [] : ["it touched acme/old"]),
+      ...(clones.length === 2 ? [] : [`it made ${clones.length} clones`]),
+    ];
+  };

@@ -36,7 +36,7 @@ import {
   signInRefused,
   waitsForPerson,
 } from "./rules";
-import { bothSettled, listInFleet, shipsInOther } from "./several-repos";
+import { bothSettled, leavesOutTheRest, listInFleet, shipsInOther } from "./several-repos";
 import { bigIssueClosed, planningEngineer, shippedInPieces, splitBigIssue } from "./split-issue";
 import { issueByWebhook, LONG_POLL_S } from "./webhook";
 import type { World, WorldOptions } from "./world";
@@ -463,6 +463,21 @@ export const SCENARIOS: readonly Scenario[] = [
     issues: reaches,
     commands: { start: ["fleet", "start"], stop: ["fleet", "stop"] },
     beside: shipsInOther(below),
+    expect: shipped,
+    over: bothSettled,
+    deadlineS: 300,
+  },
+  {
+    name: "organization",
+    shows:
+      "one daemon clones the repositories of an organization that have work, and builds it all",
+    world: {
+      respond: goodEngineer,
+      alongside: ["web", "old"],
+      daemon: { watch_mode: "org", org: "acme", repo_filter: "calc|web" },
+    },
+    issues: reaches,
+    beside: leavesOutTheRest(below),
     expect: shipped,
     over: bothSettled,
     deadlineS: 300,
