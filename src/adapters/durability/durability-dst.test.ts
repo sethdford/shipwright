@@ -1,8 +1,9 @@
 /**
- * Deterministic Simulation Testing (DST) for SqliteDurability (P1 Frontier).
+ * Deterministic Simulation Testing (DST) of the durable stores (P1 Frontier).
  * Runs 100 deterministic chaos seeds × 40 randomized fault-injected operations
  * (clock skew, lease expiry, competing workers, stale fence attacks, crash/reopen,
- * and duplicate idempotency-key replays) against real SQLite WAL durability.
+ * and duplicate idempotency-key replays) against real SQLite WAL durability,
+ * and against a real Postgres where there is one.
  */
 import { describe, expect, test } from "bun:test";
 import { join } from "node:path";
@@ -12,8 +13,10 @@ import {
   generateChaosSchedule,
   verifyDstInvariants,
 } from "../../contexts/orchestration";
-import { type FenceToken, idempotencyKey } from "../../shared/kernel/durability";
+import { type Durability, type FenceToken, idempotencyKey } from "../../shared/kernel/durability";
+import { emptyLivePostgres, LIVE_POSTGRES_URL } from "../../testing/live-postgres";
 import { createTestEnv } from "../../testing/test-env";
+import { PostgresDurability } from "./postgres";
 import { SqliteDurability } from "./sqlite";
 
 interface WorkerLease {
@@ -22,9 +25,12 @@ interface WorkerLease {
   expiresAtMs: number;
 }
 
-async function runSeedSimulation(dbPath: string, seed: number): Promise<DstTraceMetrics> {
+type Store = Durability & { close(): void | Promise<void> };
+type Open = (now: () => number) => Promise<Store>;
+
+async function runSeedSimulation(open: Open, seed: number): Promise<DstTraceMetrics> {
   let clockMs = 1_700_000_000_000;
-  let dur = SqliteDurability.open(dbPath, { now: () => clockMs });
+  let dur = await open(() => clockMs);
   const pool = `dst-pool-${seed}`;
   const active = new Map<string, WorkerLease>();
   const staleFences: FenceToken[] = [];
@@ -119,8 +125,8 @@ async function runSeedSimulation(dbPath: string, seed: number): Promise<DstTrace
         active.delete(op.workerId);
       }
     } else if (op.kind === "crash_reopen") {
-      dur.close();
-      dur = SqliteDurability.open(dbPath, { now: () => clockMs });
+      await dur.close();
+      dur = await open(() => clockMs);
       crashesSurvived++;
     }
   };
@@ -141,7 +147,7 @@ async function runSeedSimulation(dbPath: string, seed: number): Promise<DstTrace
       lastSeq = e.seq;
     }
   }
-  dur.close();
+  await dur.close();
   return {
     seed,
     opsExecuted: schedule.length,
@@ -155,27 +161,50 @@ async function runSeedSimulation(dbPath: string, seed: number): Promise<DstTrace
   };
 }
 
-describe("SqliteDurability Deterministic Simulation Testing (DST)", () => {
-  test("preserves single-owner leases, stale-fence rejection, idempotency, and journal monotonicity across 100 chaos seeds", async () => {
-    const env = await createTestEnv();
+const PROMISES =
+  "keeps one owner per lease, refuses stale fences, and never repeats a side effect or journal number";
+
+/** Every seed gets a store of its own from `storeFor`. */
+async function holdsForSeeds(count: number, storeFor: (seed: number) => Open): Promise<void> {
+  let ops = 0;
+  let blocked = 0;
+  let crashes = 0;
+  for (let seed = 1; seed <= count; seed++) {
+    const metrics = await runSeedSimulation(storeFor(seed), seed);
+    expect(verifyDstInvariants(metrics)).toEqual({ passed: true, violations: [] });
+    ops += metrics.opsExecuted;
+    blocked += metrics.staleAttacksBlocked;
+    crashes += metrics.crashesSurvived;
+  }
+  expect(ops).toBe(42 * count);
+  expect(blocked).toBeGreaterThan(0);
+  expect(crashes).toBeGreaterThan(0);
+}
+
+describe("simulated chaos", () => {
+  test(`SQLite ${PROMISES}`, async () => {
+    const env = createTestEnv();
     try {
-      let totalOps = 0;
-      let totalStaleBlocked = 0;
-      let totalCrashes = 0;
-      for (let seed = 1; seed <= 100; seed++) {
-        const metrics = await runSeedSimulation(join(env.stateDir, `dst-${seed}.db`), seed);
-        const audit = verifyDstInvariants(metrics);
-        expect(audit.violations).toEqual([]);
-        expect(audit.passed).toBe(true);
-        totalOps += metrics.opsExecuted;
-        totalStaleBlocked += metrics.staleAttacksBlocked;
-        totalCrashes += metrics.crashesSurvived;
-      }
-      expect(totalOps).toBe(4200);
-      expect(totalStaleBlocked).toBeGreaterThan(0);
-      expect(totalCrashes).toBeGreaterThan(0);
+      await holdsForSeeds(
+        100,
+        (seed) => async (now) =>
+          SqliteDurability.open(join(env.stateDir, `dst-${seed}.db`), { now }),
+      );
     } finally {
-      await env.cleanup();
+      env.cleanup();
     }
   });
+
+  test.skipIf(!LIVE_POSTGRES_URL)(
+    `Postgres ${PROMISES}`,
+    async () => {
+      await emptyLivePostgres();
+      // The seeds share one database, as the machines of a team do; their pools and runs differ.
+      await holdsForSeeds(
+        100,
+        () => (now) => PostgresDurability.connect(LIVE_POSTGRES_URL, { now }),
+      );
+    },
+    120_000,
+  );
 });

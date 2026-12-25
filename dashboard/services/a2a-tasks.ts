@@ -4,29 +4,15 @@
  * issue and reads its state from GitHub and from the runs.
  */
 import { randomUUID } from "node:crypto";
+import type { A2ATaskRecord } from "../types/a2a.js";
 import type { DaemonEvent } from "../types/index.js";
+import { readV1Call, toV1Changes, toV1Task } from "./a2a-v1.js";
 import { buildDashboardAgentCard, loadModelRoiSummary, PIPELINE_SKILL } from "./frontier.js";
 
-const END_STATES = new Set(["completed", "canceled", "failed", "input-required"]);
+const OVER: ReadonlySet<string> = new Set(["completed", "canceled", "failed"]);
+const END_STATES = new Set([...OVER, "input-required"]);
 const MAX_ANSWERS = 200;
 const POLL_MS = 5_000;
-
-export interface A2ATaskArtifact {
-  readonly name: string;
-  readonly mimeType: string;
-  readonly data: unknown;
-}
-
-export interface A2ATaskRecord {
-  readonly id: string;
-  readonly skill: string;
-  readonly state: string;
-  readonly message?: string;
-  readonly createdAt: string;
-  readonly updatedAt: string;
-  readonly inputText: string;
-  readonly artifacts: readonly A2ATaskArtifact[];
-}
 
 interface Fault {
   readonly code: number;
@@ -89,6 +75,9 @@ const pipelineTask = async (env: A2AEnv, argv: readonly string[]): Promise<Answe
   JSON.parse(await env.runTask(argv)) as Answer;
 
 async function send(params: Params, env: A2AEnv): Promise<Answer> {
+  if (params.continues) {
+    return fault(-32004, "This agent takes no second message for a task. Send a new one without a taskId");
+  }
   const id = asText(params.id) || randomUUID();
   const skill = asText(params.skill) || PIPELINE_SKILL;
   const text = extractText(params);
@@ -117,22 +106,30 @@ interface Rpc {
   readonly id: string | number | null;
   readonly method: string;
   readonly params: Params;
+  /** Whether the caller speaks A2A 1.0, and so gets its answers in those words. */
+  readonly v1: boolean;
 }
 
 function readRpc(body: unknown): Rpc | null {
   if (!body || typeof body !== "object") return null;
   const { id, method, params } = body as Record<string, unknown>;
-  return {
-    id: typeof id === "string" || typeof id === "number" ? id : null,
+  const call = {
     method: String(method),
     params: params && typeof params === "object" ? (params as Params) : {},
+  };
+  const v1 = readV1Call(call);
+  return {
+    id: typeof id === "string" || typeof id === "number" ? id : null,
+    ...(v1 ?? call),
+    v1: v1 !== null,
   };
 }
 
 function route({ method, params }: Rpc, env: A2AEnv): Promise<Answer> | Answer {
   if (method === "tasks/send" || method === "tasks/sendSubscribe") return send(params, env);
-  if (method === "tasks/get") return find("show", params, env);
+  if (method === "tasks/get" || method === "tasks/resubscribe") return find("show", params, env);
   if (method === "tasks/cancel") return find("cancel", params, env);
+  if (method === "tasks/list") return fault(-32004, "This agent lists no tasks. Ask for one by its id");
   return fault(-32601, `Method not found: ${method.slice(0, 80)}`);
 }
 
@@ -145,30 +142,57 @@ async function answer(rpc: Rpc, env: A2AEnv): Promise<Answer> {
 }
 
 const HTTP_STATUS: Readonly<Record<number, number>> = { [-32001]: 404, [-32002]: 409, [-32000]: 409, [-32603]: 502 };
-const statusOf = (a: Answer): number => ("error" in a ? (HTTP_STATUS[a.error.code] ?? 400) : 200);
-const envelope = (id: Rpc["id"], a: Answer) => ({ jsonrpc: "2.0", id, ...a });
+/** In 1.0 the JSON says what went wrong, and HTTP only that there is an answer. */
+const statusOf = (a: Answer, v1 = false): number =>
+  "error" in a && !v1 ? (HTTP_STATUS[a.error.code] ?? 400) : 200;
+
+function envelope({ id, method, v1 }: Pick<Rpc, "id" | "method" | "v1">, a: Answer) {
+  if (!v1 || "error" in a) return { jsonrpc: "2.0", id, ...a };
+  const task = toV1Task(a.result);
+  return { jsonrpc: "2.0", id, result: method === "tasks/send" ? { task } : task };
+}
+
+/** Whether the caller wants to hear of each change. */
+export const wantsStream = (body: unknown): boolean =>
+  ["tasks/sendSubscribe", "tasks/resubscribe"].includes(readRpc(body)?.method ?? "");
 
 export async function dispatchA2ARpc(
   body: unknown,
   env: A2AEnv,
 ): Promise<{ status: number; payload: Record<string, unknown> }> {
   const rpc = readRpc(body);
-  const said = rpc ? await answer(rpc, env) : fault(-32600, "Invalid JSON-RPC request");
-  return { status: statusOf(said), payload: envelope(rpc?.id ?? null, said) };
+  if (!rpc) {
+    const invalid = fault(-32600, "Invalid JSON-RPC request");
+    return { status: 400, payload: envelope({ id: null, method: "", v1: false }, invalid) };
+  }
+  const said = await answer(rpc, env);
+  return { status: statusOf(said, rpc.v1), payload: envelope(rpc, said) };
 }
 
 /** Tells each change of a task until it has ended or waits for a person. */
 async function follow(rpc: Rpc, first: A2ATaskRecord, env: A2AEnv, tell: (raw: string) => void, gone: AbortSignal) {
-  const emit = (event: string, result: unknown) =>
-    tell(`event: ${event}\ndata: ${JSON.stringify({ jsonrpc: "2.0", id: rpc.id, result })}\n\n`);
+  const say = (result: unknown, event = "") =>
+    tell(`${event}data: ${JSON.stringify({ jsonrpc: "2.0", id: rpc.id, result })}\n\n`);
+  const tellChange = (task: A2ATaskRecord, final: boolean) => {
+    if (rpc.v1) for (const change of toV1Changes(task, final)) say(change);
+    else {
+      const { id, state, message } = task;
+      say({ id, state, message, final }, "event: task.status\n");
+      if (final) say({ ...task, final }, "event: task.artifact\n");
+    }
+  };
   let task = first;
   let told = "";
+  if (rpc.v1) {
+    say({ task: toV1Task(first) });
+    told = `${first.state} ${first.message}`;
+  }
   while (!gone.aborted) {
     const final = END_STATES.has(task.state);
     const { id, state, message } = task;
-    if (`${state} ${message}` !== told) emit("task.status", { id, state, message, final });
+    if (`${state} ${message}` !== told) tellChange(task, final);
     told = `${state} ${message}`;
-    if (final) return emit("task.artifact", { ...task, final: true });
+    if (final) return;
     await new Promise((done) => setTimeout(done, env.pollMs ?? POLL_MS));
     // A comment, so that neither side takes a long build for a lost connection.
     tell(": still here\n\n");
@@ -177,15 +201,17 @@ async function follow(rpc: Rpc, first: A2ATaskRecord, env: A2AEnv, tell: (raw: s
   }
 }
 
-/** `tasks/sendSubscribe`: the same task as `tasks/send`, with its states as they come (SSE). */
+/** The same task as without a stream, with its states as they come (SSE). */
 export async function createA2AStreamResponse(
   body: unknown,
   env: A2AEnv,
   extraHeaders: Record<string, string> = {},
 ): Promise<Response> {
-  const rpc = readRpc(body) ?? { id: null, method: "", params: {} };
-  const said = await answer(rpc, env);
-  if ("error" in said) return Response.json(envelope(rpc.id, said), { status: statusOf(said), headers: extraHeaders });
+  const rpc = readRpc(body) ?? { id: null, method: "", params: {}, v1: false };
+  const found = await answer(rpc, env);
+  const over = rpc.method === "tasks/resubscribe" && "result" in found && OVER.has(found.result.state);
+  const said = over ? fault(-32004, "The task has ended. Ask for it instead") : found;
+  if ("error" in said) return Response.json(envelope(rpc, said), { status: statusOf(said, rpc.v1), headers: extraHeaders });
   const enc = new TextEncoder();
   const gone = new AbortController();
   const stream = new ReadableStream<Uint8Array>({

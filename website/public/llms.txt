@@ -3,11 +3,11 @@
 > Shipwright takes a GitHub issue to a tested, reviewed pull request with a record of what was checked. TypeScript on Bun, 142 CLI commands. It also ships standalone verification commands: Z3 proofs of specs and safety rules, CVE checks, independent Rust and Lean 4 proof checking, compiled-binary audits, and a seccomp sandbox. It speaks MCP and A2A v1.0.
 
 - Full documentation corpus: https://sethdford.github.io/shipwright/llms-full.txt
-- A2A v1.0 Agent Card: /.well-known/agent.json (JSON-RPC endpoint: POST /a2a)
+- A2A v1.0 Agent Card: /.well-known/agent-card.json (JSON-RPC endpoint: POST /a2a)
 
 ## Verified Autonomy (v5 to v15)
 
-- [A2A v1.0 Protocol & Per-Model ROI](https://sethdford.github.io/shipwright/guides/a2a-protocol/): Linux Foundation A2A v1.0 signed Agent Card discovery, JSON-RPC 2.0 task lifecycle server, and per-model cost-to-merged-PR ROI attribution.
+- [A2A v1.0 Protocol & Per-Model ROI](https://sethdford.github.io/shipwright/guides/a2a-protocol/): Hand work to Shipwright from any A2A 1.0 agent, call other agents from the command line, and per-model cost-to-merged-PR ROI attribution.
 - [Exploit-Gated Redteam & MCP Supply-Chain Pinning](https://sethdford.github.io/shipwright/guides/adversarial-redteam/): Zero-false-positive exploit-verified security gating and SHA-256 lockfile pinning for skills, hooks, and MCP tool definitions.
 - [Formal Verification, SpecGuard & PatchGuard 10-CVE](https://sethdford.github.io/shipwright/guides/formal-verification/): Live Z3 SMT-LIB2 proofs, pure TypeScript AST bug-finding, SpecGuard anti-vacuity & Spec-Lock, PatchGuard 10-CVE symbolic verification, and optional Anthropic Rattle/AnTT.
 - [Self-Evolving Factory & OTel Holdout Compiler](https://sethdford.github.io/shipwright/guides/self-evolving-factory/): GEPA-style Reflective Pareto harness evolution, exact paired sign-test promotion, Temporal Code-Failure Graph, and closed-loop OTel production telemetry to permanent holdouts.
