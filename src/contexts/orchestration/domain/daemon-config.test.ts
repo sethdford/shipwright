@@ -74,3 +74,10 @@ describe("parseDaemonConfig", () => {
     expect(parsed.value.watchLabel).toBe("shipwright");
   });
 });
+
+test("a config file with the old intelligence settings still loads", () => {
+  const intelligence = { enabled: "auto", composer_enabled: "auto", ab_test_ratio: 0.2 };
+  const old = parseDaemonConfig({ intelligence });
+  expect(old.ok).toBe(true);
+  expect(old).toEqual(parseDaemonConfig({}));
+});

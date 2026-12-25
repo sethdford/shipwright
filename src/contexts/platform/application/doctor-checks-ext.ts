@@ -6,7 +6,6 @@ import {
   evaluateTerminalProgram,
   isValidJson,
   parseAdaptiveSamples,
-  parseDaemonIntelligence,
   parseHeartbeatCounts,
   parseTrackerConfig,
 } from "../domain/doctor";
@@ -169,30 +168,9 @@ async function checkClaudeCli(port: DoctorPort, rep: DoctorReporter): Promise<vo
   else rep.warn("Claude CLI: installed but does not start");
 }
 
-function checkDaemonIntelligence(port: DoctorPort, rep: DoctorReporter): void {
-  const repoRoot = port.repoRoot();
-  const folders = [port.cwd(), ...(repoRoot ? [repoRoot] : []), port.home()];
-  const cfgPath = folders
-    .map((folder) => `${folder}/.claude/daemon-config.json`)
-    .find((path) => port.fileExists(path));
-  if (!cfgPath) {
-    rep.warn("daemon-config.json not found — intelligence defaults to auto");
-    return;
-  }
-  const { intel, composer } = parseDaemonIntelligence(port.readTextFile(cfgPath) ?? "");
-  const usable = port.commandExists("claude") ? ["true", "auto"] : ["true"];
-  const tell = (name: string, value: string) => {
-    if (usable.includes(value)) rep.pass(`${name}: ${value}`);
-    else rep.warn(`${name}: ${value}`);
-  };
-  tell("intelligence.enabled", intel);
-  tell("composer", composer);
-}
-
 export async function checkIntelligence(port: DoctorPort, rep: DoctorReporter): Promise<void> {
   rep.section("INTELLIGENCE FEATURES");
   await checkClaudeCli(port, rep);
-  checkDaemonIntelligence(port, rep);
   const modelRaw = port.readTextFile(`${port.home()}/.shipwright/adaptive-models.json`);
   if (modelRaw === null) {
     rep.warn("Adaptive model: not found");

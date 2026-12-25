@@ -706,22 +706,14 @@ The pipeline uses native GitHub APIs for CI integration, deployment tracking, an
 
 ## Intelligence Layer
 
-Intelligence defaults to **auto** (enabled when Claude CLI is available). Configure in `.claude/daemon-config.json` under the `intelligence` key; set `intelligence.enabled=false` to explicitly disable.
+Two settings under `intelligence` in `.claude/daemon-config.json` do something: `adaptive_enabled` and `architecture_enabled`.
 
 ### Feature Flags
 
 <!-- AUTO:feature-flags -->
 | Flag | Default | Purpose |
 | --- | --- | --- |
-| `intelligence.enabled` | `true` | Configured via policy/daemon config |
-| `intelligence.cache_ttl_seconds` | `3600` | Configured via policy/daemon config |
-| `intelligence.optimization_enabled` | `true` | Configured via policy/daemon config |
-| `intelligence.prediction_enabled` | `true` | Configured via policy/daemon config |
-| `intelligence.adversarial_enabled` | `false` | Configured via policy/daemon config |
-| `intelligence.simulation_enabled` | `false` | Configured via policy/daemon config |
 | `intelligence.architecture_enabled` | `false` | Configured via policy/daemon config |
-| `intelligence.ab_test_ratio` | `0.2` | Configured via policy/daemon config |
-| `intelligence.anomaly_threshold` | `3` | Configured via policy/daemon config |
 <!-- /AUTO:feature-flags -->
 
 ### Modules
@@ -739,9 +731,8 @@ Intelligence defaults to **auto** (enabled when Claude CLI is available). Config
 ```json
 {
   "intelligence": {
-    "enabled": true,
-    "composer_enabled": true,
-    "prediction_enabled": true
+    "adaptive_enabled": true,
+    "architecture_enabled": true
   }
 }
 ```

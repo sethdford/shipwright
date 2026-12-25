@@ -27,7 +27,6 @@ export interface WorkerPool {
 export interface FleetConfig {
   readonly repos: readonly FleetRepoConfig[];
   readonly defaults: FleetDefaults;
-  readonly shared_events: boolean;
   /** Set only when the pool is on. */
   readonly worker_pool?: WorkerPool;
 }
@@ -161,7 +160,6 @@ export function parseFleetConfig(
         max_parallel: typeof d.max_parallel === "number" ? d.max_parallel : 2,
         model: typeof d.model === "string" ? d.model : "opus",
       },
-      shared_events: obj.shared_events !== false,
       ...parseWorkerPool(obj.worker_pool),
     },
   };
@@ -216,7 +214,6 @@ export function buildInitFleetConfigJson(detectedRepos: readonly string[]): stri
         max_parallel: 2,
         model: "opus",
       },
-      shared_events: true,
       worker_pool: { enabled: false, total_workers: 12, rebalance_interval_seconds: 120 },
     },
     null,

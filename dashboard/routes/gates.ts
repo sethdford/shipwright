@@ -5,7 +5,6 @@ import type { WaitingRun } from "../services/factory-feed.js";
 import type { HitlActs } from "../services/hitl-acts.js";
 import { type IssueRef, issueInPath } from "../services/issue-ref.js";
 import { budgetView } from "../services/metrics-transforms.js";
-import { writeJson } from "../services/write-json.js";
 
 export interface GatesRouteDeps {
   home: string;
@@ -17,23 +16,6 @@ export interface GatesRouteDeps {
   triggerDaemonPatrol: () => void;
   answerRun: HitlActs["answerRun"];
   waitingRuns: () => readonly WaitingRun[];
-}
-
-const DEFAULT_QUALITY_GATES = {
-  enabled: false,
-  rules: [
-    { name: "test_coverage", operator: ">=", threshold: 80, unit: "%" },
-    { name: "lint_errors", operator: "<=", threshold: 0, unit: "errors" },
-    { name: "type_errors", operator: "<=", threshold: 0, unit: "errors" },
-  ],
-};
-
-function readApprovalConfig(home: string, readFileOr: (p: string, f: string) => string) {
-  const configPath = join(home, ".shipwright", "approval-gates.json");
-  const current = existsSync(configPath)
-    ? JSON.parse(readFileOr(configPath, '{"enabled":false,"stages":[]}'))
-    : { enabled: false, stages: [] };
-  return { configPath, current };
 }
 
 async function handleApprovalDecision(
@@ -53,25 +35,6 @@ async function handleApprovalDecision(
     // For example: the run went on meanwhile, or waits at another stage than the page showed.
     return jsonRes({ error: err instanceof Error ? err.message : String(err) }, 409);
   }
-}
-
-function evalQualityRules(
-  quality: Record<string, unknown>,
-  rules: Array<{ name: string; operator: string; threshold: number }>,
-) {
-  return rules.map((rule) => {
-    const value = quality[rule.name];
-    let passed = false;
-    if (value !== null && value !== undefined) {
-      const n = Number(value);
-      passed =
-        (rule.operator === ">=" && n >= rule.threshold) ||
-        (rule.operator === "<=" && n <= rule.threshold) ||
-        (rule.operator === ">" && n > rule.threshold) ||
-        (rule.operator === "<" && n < rule.threshold);
-    }
-    return { ...rule, value, passed };
-  });
 }
 
 function readPipelineQuality(issue: IssueRef, deps: GatesRouteDeps): Response {
@@ -99,12 +62,7 @@ function readPipelineQuality(issue: IssueRef, deps: GatesRouteDeps): Response {
     const types = tryRead("type-check.json");
     if (types) quality.type_errors = types.errorCount ?? types.errors ?? null;
   }
-  const configPath = join(deps.home, ".shipwright", "quality-gates.json");
-  const gateConfig = existsSync(configPath)
-    ? JSON.parse(deps.readFileOr(configPath, '{"enabled":false,"rules":[]}'))
-    : { enabled: false, rules: [] };
-  const results = gateConfig.enabled && gateConfig.rules ? evalQualityRules(quality, gateConfig.rules) : [];
-  return jsonRes({ quality, gates: gateConfig, results });
+  return jsonRes({ quality });
 }
 
 function handleDaemonConfigAndPatrol(req: Request, pathname: string, deps: GatesRouteDeps): Response | null {
@@ -136,19 +94,7 @@ function handleDaemonConfigAndPatrol(req: Request, pathname: string, deps: Gates
 
 async function handleApprovalRoutes(req: Request, pathname: string, deps: GatesRouteDeps): Promise<Response | null> {
   if (pathname === "/api/approval-gates" && req.method === "GET") {
-    return jsonRes({ ...readApprovalConfig(deps.home, deps.readFileOr).current, pending: deps.waitingRuns() });
-  }
-  if (pathname === "/api/approval-gates" && req.method === "POST") {
-    try {
-      const body = (await req.json()) as Record<string, unknown>;
-      const { configPath, current } = readApprovalConfig(deps.home, deps.readFileOr);
-      if (body.enabled !== undefined) current.enabled = body.enabled;
-      if (body.stages) current.stages = body.stages;
-      writeJson(configPath, current);
-      return jsonRes({ ok: true, config: current });
-    } catch (err) {
-      return jsonRes({ error: String(err) }, 400);
-    }
+    return jsonRes({ pending: deps.waitingRuns() });
   }
   if (/^\/api\/approval-gates\/[^/]+\/(approve|reject)$/.test(pathname) && req.method === "POST") {
     const issue = issueInPath(pathname);
@@ -165,19 +111,6 @@ export async function handleGatesAndDaemonRoute(
 ): Promise<Response | null> {
   const approval = await handleApprovalRoutes(req, pathname, deps);
   if (approval) return approval;
-  if (pathname === "/api/quality-gates" && req.method === "GET") {
-    const p = join(deps.home, ".shipwright", "quality-gates.json");
-    return jsonRes(existsSync(p) ? JSON.parse(deps.readFileOr(p, '{"enabled":false,"rules":[]}')) : DEFAULT_QUALITY_GATES);
-  }
-  if (pathname === "/api/quality-gates" && req.method === "POST") {
-    try {
-      const body = (await req.json()) as Record<string, unknown>;
-      writeJson(join(deps.home, ".shipwright", "quality-gates.json"), body);
-      return jsonRes({ ok: true });
-    } catch (err) {
-      return jsonRes({ error: String(err) }, 400);
-    }
-  }
   if (/^\/api\/pipeline\/[^/]+\/quality$/.test(pathname) && req.method === "GET") {
     const issue = issueInPath(pathname);
     return issue ? readPipelineQuality(issue, deps) : jsonRes({ error: "Invalid issue" }, 400);

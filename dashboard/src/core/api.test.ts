@@ -606,7 +606,7 @@ describe("API Client", () => {
 
     it("fetchPipelineQuality calls GET", async () => {
       mockFetch.mockReturnValueOnce(
-        jsonResponse({ quality: {}, gates: {}, results: [] }),
+        jsonResponse({ quality: {} }),
       );
       await api.fetchPipelineQuality(42);
       expect(mockFetch).toHaveBeenCalledWith(
@@ -617,7 +617,7 @@ describe("API Client", () => {
 
     it("fetchApprovalGates calls GET", async () => {
       mockFetch.mockReturnValueOnce(
-        jsonResponse({ enabled: true, stages: [], pending: [] }),
+        jsonResponse({ pending: [] }),
       );
       await api.fetchApprovalGates();
       expect(mockFetch).toHaveBeenCalledWith("/api/approval-gates", undefined);

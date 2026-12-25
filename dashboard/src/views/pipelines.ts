@@ -9,7 +9,7 @@ import { STAGE_SHORT } from "../design/tokens";
 import type { FleetState, IssueRef, PipelineDetail, View, WaitingRun } from "../types/api";
 import {
   checkApprovalGate,
-  loadQualityGates,
+  loadQuality,
   renderArtifactViewer,
   renderGitHubStatus,
   setupArtifactTabs,
@@ -202,14 +202,14 @@ function renderPipelineDetail(detail: PipelineDetail): void {
     `<div class="pipeline-svg-wrap">${svg}</div>` +
     renderStageTimelineHtml(detail) +
     meta +
-    `<div class="quality-gate-panel" id="quality-gate-${issue}" style="display:none"></div>` +
+    `<div class="quality-panel" id="quality-${issue}" style="display:none"></div>` +
     `<div class="approval-gate-banner" id="approval-gate-${issue}" style="display:none"></div>` +
     (issue ? renderArtifactViewer(issue, detail) : "");
   if (!issue) return;
   renderGitHubStatus(issue);
   setupArtifactTabs(issue, () => localPipelineDetail);
   checkApprovalGate(issue);
-  loadQualityGates(issue);
+  loadQuality(issue);
 }
 
 function closePipelineDetail(): void {

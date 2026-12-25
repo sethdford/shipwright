@@ -1481,8 +1481,7 @@ After running `shipwright fleet init`, a config file is created at `.claude/flee
     "pipeline_template": "autonomous",
     "max_parallel": 2,
     "model": "opus"
-  },
-  "shared_events": true
+  }
 }
 ```
 
@@ -1578,7 +1577,6 @@ Team members or worker machines join with an invite token. The token is never pa
 
 - **Auto-detection** — `fleet init` scans sibling directories for git repos, so run it from a directory alongside your projects.
 - **Existing configs respected** — If a repo already has a `daemon-config.json`, the fleet won't overwrite it.
-- **Shared events** — When `shared_events` is `true`, all repos write to the same events log, enabling cross-repo DORA aggregation.
 - **One daemon** — `shipwright daemon status --repo owner/name` (also `stop`, `logs` and `metrics`) is about the daemon of one repository. `shipwright daemon start --repo owner/name` starts one by hand, next to the others. Two daemons can't work in the same checkout; the second one says so and ends.
 - **Answering a run** — `shipwright pipeline approve --issue owner/name#5` names the repository. Inside its folder `--issue 5` is enough.
 - **tmux sessions** — Each repo gets a tmux session named `shipwright-fleet-<repo>`. Attach with `tmux attach -t shipwright-fleet-api` to debug.
@@ -1966,8 +1964,6 @@ Two settings under `intelligence` in `.claude/daemon-config.json` do something:
 - `adaptive_enabled` (off): `true` makes the number of parallel jobs follow how well the last runs went.
 - `architecture_enabled` (`false`): `true` turns on `shipwright architecture`.
 
-`daemon init` still writes others: `enabled`, `cache_ttl_seconds`, `composer_enabled`, `optimization_enabled`, `prediction_enabled`, `adversarial_enabled`, `simulation_enabled`, `ab_test_ratio` and `anomaly_threshold`. They belonged to the older bash modules and **have no effect**.
-
 ## Intelligence Core
 
 `shipwright intelligence` says how big and how risky an issue is. `triage`, `pm`, the daemon's queue and the pipeline's router use the same answer.
@@ -2151,7 +2147,7 @@ Lists the failures of a stage that several issues met in the last 30 days. A run
 
 The pipeline's `review` stage uses a reviewer that did not write the code, with an optional security pass on sensitive changes. A review with no clear verdict fails the stage. `compound_quality` then audits the diff for integrity problems such as weakened tests. See [How a Change Earns Its PR](/shipwright/guides/verification/).
 
-The older adversarial review and developer simulation modules were retired with the bash pipeline. Their `adversarial_enabled` and `simulation_enabled` flags no longer do anything.
+The older adversarial review and developer simulation modules were retired with the bash pipeline.
 
 ## Architecture Enforcer
 
@@ -4966,13 +4962,13 @@ The `shipwright doctor` command includes a "REMOTE MACHINES" health check sectio
 
 ## Intelligence Modules
 
-Shipwright includes frontier AI capabilities that run as optional plugins. Intelligence defaults to **auto** (enabled when Claude CLI is available); configure via the `intelligence` section in `.claude/daemon-config.json`.
+Shipwright includes frontier AI capabilities that run as optional plugins. The two settings under `intelligence` in `.claude/daemon-config.json` are in the [Intelligence guide](/shipwright/guides/intelligence/#settings).
 
 ### Independent Review
 
 The pipeline's `review` stage uses a reviewer that did not write the code, with an optional security pass on sensitive changes. A review with no clear verdict fails the stage. `compound_quality` then audits the diff for integrity problems such as weakened tests. See [How a Change Earns Its PR](/shipwright/guides/verification/).
 
-The older adversarial review and developer simulation modules were retired with the bash pipeline. Their `adversarial_enabled` and `simulation_enabled` flags no longer do anything.
+The older adversarial review and developer simulation modules were retired with the bash pipeline.
 
 ### Architecture Enforcer
 
@@ -6168,9 +6164,7 @@ Monitors pipeline success rates and alerts on quality declines.
   "self_optimize": true,
   "optimize_interval": 10,
   "intelligence": {
-    "enabled": true,
-    "optimization_enabled": true,
-    "prediction_enabled": true
+    "adaptive_enabled": true
   },
   "priority_lane": true,
   "priority_lane_labels": "hotfix,incident,p0,urgent",
@@ -6213,7 +6207,7 @@ Monitors pipeline success rates and alerts on quality declines.
 | `intelligence.adaptive_enabled`     | `false`  | `true` makes the number of parallel jobs follow how well the last runs went                          |
 | `intelligence.architecture_enabled` | `false`  | Turns on `shipwright architecture`                                                                    |
 
-`daemon init` still writes `enabled`, `cache_ttl_seconds`, `composer_enabled`, `optimization_enabled`, `prediction_enabled`, `adversarial_enabled`, `simulation_enabled`, `ab_test_ratio` and `anomaly_threshold`. They have no effect: what Shipwright learns from its runs is always on. See the [Intelligence guide](/shipwright/guides/intelligence/).
+What Shipwright learns from its runs is always on. See the [Intelligence guide](/shipwright/guides/intelligence/).
 
 ## Context Engineering Configuration
 
@@ -6278,8 +6272,7 @@ The fleet configuration file at `.claude/fleet-config.json` manages multi-repo d
     "pipeline_template": "autonomous",
     "max_parallel": 2,
     "model": "opus"
-  },
-  "shared_events": true
+  }
 }
 ```
 
@@ -6303,7 +6296,6 @@ Each entry in the `repos` array can override the fleet defaults:
 | `defaults.pipeline_template` | `"autonomous"`     | Default pipeline template        |
 | `defaults.max_parallel`      | `2`                | Default max concurrent pipelines |
 | `defaults.model`             | `"opus"`           | Default Claude model             |
-| `shared_events`              | `true`             | Share events.jsonl across repos  |
 
 ## Deploy Configuration
 

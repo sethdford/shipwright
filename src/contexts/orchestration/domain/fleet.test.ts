@@ -52,6 +52,13 @@ describe("fleet domain", () => {
     expect(poolOf({ enabled: true, total_workers: 3 })).toEqual({ ...usual, total_workers: 3 });
   });
 
+  test("a config file with the old shared_events setting still loads", () => {
+    const repos = [{ path: "/r" }];
+    const old = parseFleetConfig(JSON.stringify({ repos, shared_events: true }));
+    expect(old).toEqual(parseFleetConfig(JSON.stringify({ repos })));
+    expect(old.ok).toBe(true);
+  });
+
   test("validates fleet config and builds managed/init configs", () => {
     expect(parseFleetConfig("not json")).toEqual({ ok: false, error: "invalid_json" });
     expect(parseFleetConfig('{"repos":[]}')).toEqual({ ok: false, error: "empty_repos" });

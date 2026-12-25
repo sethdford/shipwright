@@ -8,8 +8,8 @@ vi.mock("../core/api", () => ({
   fetchPipelineFailures: vi.fn().mockResolvedValue({ failures: [] }),
   fetchArtifact: vi.fn().mockResolvedValue({ content: "" }),
   fetchGitHubStatus: vi.fn().mockResolvedValue({ configured: false }),
-  fetchPipelineQuality: vi.fn().mockResolvedValue({ results: [] }),
-  fetchApprovalGates: vi.fn().mockResolvedValue({ enabled: false }),
+  fetchPipelineQuality: vi.fn().mockResolvedValue({ quality: {} }),
+  fetchApprovalGates: vi.fn().mockResolvedValue({ pending: [] }),
 }));
 
 vi.mock("../components/modal", () => ({
@@ -176,7 +176,7 @@ describe("PipelinesView", () => {
   it("offers to approve the stage where the run waits", async () => {
     const api = await import("../core/api");
     const pending = [{ issue: 52, stage: "merge", requested_at: "2026-12-25T10:00:00Z" }];
-    vi.mocked(api.fetchApprovalGates).mockResolvedValue({ enabled: false, stages: [], pending });
+    vi.mocked(api.fetchApprovalGates).mockResolvedValue({ pending });
     const { checkApprovalGate } = await import("./pipelines-detail");
     const banner = document.createElement("div");
     banner.id = "approval-gate-52";
@@ -184,10 +184,25 @@ describe("PipelinesView", () => {
     checkApprovalGate(52);
     await vi.waitFor(() => expect(banner.querySelector("#approve-52")).not.toBeNull());
     expect(banner.textContent).toContain("Awaiting approval to proceed to merge");
-    vi.mocked(api.fetchApprovalGates).mockResolvedValue({ enabled: false, stages: [], pending: [] });
+    vi.mocked(api.fetchApprovalGates).mockResolvedValue({ pending: [] });
     checkApprovalGate(52);
     await vi.waitFor(() => expect(banner.style.display).toBe("none"));
     banner.remove();
+  });
+
+  it("lists what the run measured, and hides the panel when it measured nothing", async () => {
+    const api = await import("../core/api");
+    const { loadQuality } = await import("./pipelines-detail");
+    const panel = document.createElement("div");
+    panel.id = "quality-52";
+    document.body.appendChild(panel);
+    vi.mocked(api.fetchPipelineQuality).mockResolvedValue({ quality: { tests_passing: 12, test_coverage: null } });
+    loadQuality(52);
+    await vi.waitFor(() => expect(panel.textContent).toBe("Measuredtests passing12"));
+    vi.mocked(api.fetchPipelineQuality).mockResolvedValue({ quality: { tests_passing: null } });
+    loadQuality(52);
+    await vi.waitFor(() => expect(panel.style.display).toBe("none"));
+    panel.remove();
   });
 
   it("filters by status when pipelineFilter is set", async () => {

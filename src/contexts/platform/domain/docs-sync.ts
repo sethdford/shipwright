@@ -94,9 +94,10 @@ export function renderFeatureFlagsTable(policyJson: string | null): string {
     }
   }
   if (rows.length === 0) {
-    rows.push("| `intelligence.enabled` | `true` | Enable intelligence features |");
-    rows.push("| `intelligence.cache_ttl_seconds` | `300` | Analysis cache TTL |");
-    rows.push("| `intelligence.anomaly_threshold` | `2.0` | Anomaly z-score threshold |");
+    rows.push(
+      "| `intelligence.adaptive_enabled` | `false` | Parallel jobs follow how the last runs went |",
+      "| `intelligence.architecture_enabled` | `false` | Turns on `shipwright architecture` |",
+    );
   }
   return ["| Flag | Default | Purpose |", "| --- | --- | --- |", ...rows].join("\n");
 }

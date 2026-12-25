@@ -1,4 +1,4 @@
-import { mkdtempSync, readFileSync, rmSync } from "node:fs";
+import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, describe, expect, it, vi } from "vitest";
@@ -45,6 +45,13 @@ describe("a person's answer to a run that waits", () => {
     expect(no.answerRun).toHaveBeenCalledWith("reject", 7, "too big");
   });
 
+  it("has no gate settings: no run ever read them", async () => {
+    for (const path of ["/api/approval-gates", "/api/quality-gates"]) {
+      expect((await ask(path, { enabled: true })).status).toBeUndefined();
+    }
+    expect((await ask("/api/approval-gates", null)).body).toEqual({ pending: [WAITING] });
+  });
+
   it("says so when the run does not wait there, and logs no approval", async () => {
     const answerRun = vi.fn(async () => Promise.reject(new Error("waits at plan, not at merge")));
     const { status, body, appendAuditLog } = await ask("/api/approval-gates/7/approve", { stage: "merge" }, answerRun);
@@ -55,35 +62,6 @@ describe("a person's answer to a run that waits", () => {
 });
 
 describe("extracted dashboard route modules", () => {
-  it("handles quality-gates GET/POST and approval-gates GET", async () => {
-    const home = makeTmp();
-    const deps = {
-      home,
-      readFileOr: (p: string, fb: string) => { try { return readFileSync(p, "utf-8"); } catch { return fb; } },
-      findWorktreeBase: () => null,
-      auditActor: () => "tester",
-      appendAuditLog: () => {},
-      getCostInfo: () => ({ today_spent: 0, daily_budget: 0 }),
-      triggerDaemonPatrol: () => {},
-      answerRun: async () => {},
-      waitingRuns: () => [],
-    };
-    const getRes = await handleGatesAndDaemonRoute(new Request("http://localhost/api/quality-gates"), "/api/quality-gates", deps);
-    expect(getRes?.status).toBe(200);
-    const body = (await getRes?.json()) as { rules: unknown[] };
-    expect(body.rules.length).toBe(3);
-
-    const postRes = await handleGatesAndDaemonRoute(
-      new Request("http://localhost/api/quality-gates", {
-        method: "POST",
-        body: JSON.stringify({ enabled: true, rules: [] }),
-      }),
-      "/api/quality-gates",
-      deps,
-    );
-    expect(postRes?.status).toBe(200);
-  });
-
   it("handles telemetry and memory routes cleanly", async () => {
     const home = makeTmp();
     const telRes = handleTelemetryRoute("/api/db/health", new URL("http://localhost/api/db/health"), {

@@ -30,16 +30,10 @@ export const releaseIssue = (issue: number, machine?: string, repo?: string) =>
 export const fetchAuditLog = () => request<{ entries: Array<Record<string, unknown>> }>("/api/audit-log");
 
 export const fetchPipelineQuality = (issue: number | string) =>
-  request<{
-    quality: Record<string, unknown>;
-    gates: Record<string, unknown>;
-    results: Array<{ name: string; operator: string; threshold: number; value: unknown; passed: boolean }>;
-  }>(`/api/pipeline/${encodeURIComponent(issue)}/quality`);
+  request<{ quality: Record<string, number | null> }>(`/api/pipeline/${encodeURIComponent(issue)}/quality`);
 
 export const fetchApprovalGates = () =>
   request<{
-    enabled: boolean;
-    stages: string[];
     pending: Array<{ issue: IssueRef; stage: string; requested_at: string }>;
   }>("/api/approval-gates");
 

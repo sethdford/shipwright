@@ -4661,60 +4661,22 @@
   margin-top: 0.25rem;
 }
 
-/* ── Quality Gates ────────────────────────────── */
-.quality-gate-panel {
+/* ── What a run measured ──────────────────────── */
+.quality-panel {
   margin-bottom: 0.75rem;
   border: 1px solid var(--border);
   border-radius: var(--radius-md);
   padding: 0.75rem 1rem;
 }
-.quality-gate-header {
-  display: flex;
-  align-items: center;
-  gap: 0.5rem;
+.quality-title {
   margin-bottom: 0.5rem;
   font-weight: 600;
 }
-.quality-gate-rules {
+.quality-row {
   display: flex;
-  flex-direction: column;
-  gap: 0.25rem;
-}
-.quality-gate-rule {
-  display: flex;
-  align-items: center;
-  gap: 0.5rem;
+  justify-content: space-between;
   font-size: 0.85rem;
-  padding: 0.25rem 0.5rem;
-  border-radius: var(--radius-sm);
-}
-.quality-gate-rule.gate-pass {
-  background: color-mix(in oklch, var(--sw-ok) 8%, transparent);
-}
-.quality-gate-rule.gate-fail {
-  background: color-mix(in oklch, var(--sw-danger) 10%, transparent);
-}
-.gate-status {
-  width: 1rem;
-  text-align: center;
-  font-weight: 700;
-}
-.gate-pass .gate-status {
-  color: var(--green);
-}
-.gate-fail .gate-status {
-  color: var(--rose);
-}
-.gate-name {
-  flex: 1;
-}
-.gate-threshold {
-  color: var(--text-muted);
-  font-size: 0.8rem;
-}
-.gate-value {
-  color: var(--text-muted);
-  font-size: 0.8rem;
+  padding: 0.25rem 0;
 }
 
 /* ── Approval Gates ───────────────────────────── */

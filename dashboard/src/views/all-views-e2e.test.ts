@@ -43,8 +43,8 @@ vi.mock("../core/api", () => ({
     },
   }),
   fetchGitHubStatus: vi.fn().mockResolvedValue({ configured: false }),
-  fetchApprovalGates: vi.fn().mockResolvedValue({ enabled: false, stages: [], pending: [] }),
-  fetchPipelineQuality: vi.fn().mockResolvedValue({ results: [] }),
+  fetchApprovalGates: vi.fn().mockResolvedValue({ pending: [] }),
+  fetchPipelineQuality: vi.fn().mockResolvedValue({ quality: {} }),
   fetchArtifact: vi.fn().mockResolvedValue({ content: "14/14 passed" }),
   fetchMachines: vi.fn().mockResolvedValue([
     {
