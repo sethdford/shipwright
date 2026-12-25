@@ -1,6 +1,8 @@
 /** Pure telemetry view builders (metrics history, timeline, activity feed) extracted from dashboard/server.ts. */
+
 import type { DaemonEvent } from "../types/index.js";
 import { computeDoraGrades, type DoraGradesSummary } from "./dora-grades.js";
+import { type IssueRef, issueNumber, parseIssueRef } from "./issue-ref.js";
 import { computeFactoryEconomics, type FactoryEconomics } from "./metrics-transforms.js";
 
 export interface TimelineSegment {
@@ -11,7 +13,7 @@ export interface TimelineSegment {
 }
 
 export interface TimelineEntry {
-  issue: number;
+  issue: IssueRef;
   title: string;
   segments: TimelineSegment[];
 }
@@ -38,12 +40,12 @@ export interface MetricsHistoryView {
   economics?: FactoryEconomics;
 }
 
-export function buildIssueTitleMap(daemonState: Record<string, unknown> | null): Record<number, string> {
-  const titleMap: Record<number, string> = {};
+export function buildIssueTitleMap(daemonState: Record<string, unknown> | null): Record<IssueRef, string> {
+  const titleMap: Record<IssueRef, string> = {};
   if (!daemonState) return titleMap;
   const activeJobs = (daemonState.active_jobs as Array<Record<string, unknown>>) || [];
   for (const job of activeJobs) {
-    const issue = (job.issue as number) || 0;
+    const issue = (job.issue as IssueRef) || 0;
     const title = (job.title as string) || "";
     if (issue && title) titleMap[issue] = title;
   }
@@ -98,7 +100,6 @@ function aggregateMetricsEvents(events: readonly DaemonEvent[], nowEpoch: number
 export function computeMetricsHistory(
   events: readonly DaemonEvent[],
   doraPeriodDays: number,
-  todaySpentUsd: number,
   nowEpoch = Math.floor(Date.now() / 1000),
 ): MetricsHistoryView {
   const agg = aggregateMetricsEvents(events, nowEpoch);
@@ -115,7 +116,7 @@ export function computeMetricsHistory(
     stage_durations: averageStageDurations(agg.stageDurations),
     daily_counts,
     dora_grades: computeDoraGrades([...events], doraPeriodDays),
-    economics: computeFactoryEconomics(events, todaySpentUsd),
+    economics: computeFactoryEconomics(events),
   };
 }
 
@@ -154,9 +155,9 @@ export function computeTimeline(
 ): TimelineEntry[] {
   const cutoff = nowEpoch - rangeHours * 3600;
   const titleMap = buildIssueTitleMap(daemonState);
-  const issueEvents: Record<number, DaemonEvent[]> = {};
+  const issueEvents: Record<IssueRef, DaemonEvent[]> = {};
   for (const e of events) {
-    if (!e.issue || e.issue <= 0 || (e.ts_epoch || 0) < cutoff) continue;
+    if (!e.issue || issueNumber(e.issue) <= 0 || (e.ts_epoch || 0) < cutoff) continue;
     if (!issueEvents[e.issue]) issueEvents[e.issue] = [];
     issueEvents[e.issue].push(e);
     if (e.type === "pipeline.completed" && !titleMap[e.issue]) {
@@ -165,7 +166,8 @@ export function computeTimeline(
   }
   const timeline: TimelineEntry[] = [];
   for (const [issueStr, evts] of Object.entries(issueEvents)) {
-    const issue = Number.parseInt(issueStr, 10);
+    const issue = parseIssueRef(issueStr);
+    if (!issue) continue;
     const segments = buildSegmentsForIssue(evts);
     if (segments.length > 0) timeline.push({ issue, title: titleMap[issue] || "", segments });
   }
@@ -186,8 +188,10 @@ export function computeActivityFeed(
     filtered = filtered.filter((e) => e.type === typeFilter || e.type.startsWith(`${typeFilter}.`));
   }
   if (issueFilter) {
-    const issueNum = Number.parseInt(issueFilter, 10);
-    if (!Number.isNaN(issueNum)) filtered = filtered.filter((e) => e.issue === issueNum);
+    const wanted = parseIssueRef(issueFilter);
+    // A number alone finds that issue in every repository.
+    const nameOf = (issue: IssueRef) => (typeof wanted === "number" ? issueNumber(issue) : issue);
+    if (wanted) filtered = filtered.filter((e) => e.issue && nameOf(e.issue) === wanted);
   }
   const reversed = [...filtered].reverse();
   const total = reversed.length;

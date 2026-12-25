@@ -636,8 +636,10 @@
       "required": [],
       "optional": [
         "active",
+        "effective_parallel",
         "issues_found",
-        "mode"
+        "mode",
+        "repos"
       ]
     },
     "daemon.priority_lane": {
@@ -672,6 +674,14 @@
     "daemon.released": {
       "required": [
         "issue"
+      ],
+      "optional": [
+        "reason"
+      ]
+    },
+    "daemon.repo_failed": {
+      "required": [
+        "repo"
       ],
       "optional": [
         "reason"
@@ -768,8 +778,9 @@
     "daemon.started": {
       "required": [],
       "optional": [
-        "pid",
-        "mode"
+        "mode",
+        "org",
+        "pid"
       ]
     },
     "daemon.stopped": {
@@ -2494,7 +2505,12 @@
     },
     "prediction.anomaly": {
       "required": [],
-      "optional": []
+      "optional": [
+        "duration_s",
+        "level",
+        "stage",
+        "usual_s"
+      ]
     },
     "prediction.prevented": {
       "required": [],

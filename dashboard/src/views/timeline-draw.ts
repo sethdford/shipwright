@@ -1,6 +1,6 @@
 // Canvas2D drawing helpers for TimelineScene (extracted from views/timeline.ts)
 import { drawRoundRect, drawText } from "../canvas/renderer";
-import { formatDuration, padZero } from "../core/helpers";
+import { formatDuration, issueLabel, padZero } from "../core/helpers";
 import { colors, STAGE_HEX } from "../design/tokens";
 import type { TimelineEntry, TimelineSegment } from "../types/api";
 
@@ -75,7 +75,7 @@ function drawEntryRow(
   ctx.lineTo(width, y + g.rowHeight);
   ctx.stroke();
   const titleLabel = entry.title ? ` ${entry.title.substring(0, 20)}` : "";
-  drawText(ctx, `#${entry.issue}${titleLabel}`, 12, y + 14, {
+  drawText(ctx, `${issueLabel(entry.issue)}${titleLabel}`, 12, y + 14, {
     font: "caption",
     color: isHovered ? colors.text.primary : colors.text.secondary,
     maxWidth: g.labelWidth - 20,

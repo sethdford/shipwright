@@ -1,9 +1,10 @@
 import { expect, test } from "bun:test";
 import { existsSync } from "node:fs";
 import { join } from "node:path";
+import { buildSafetyPorts } from "./adapters/orchestration/build-safety-ports";
 import type { Command } from "./cli/command";
 import { commands } from "./cli/commands";
-import { buildSafetyPorts, main } from "./main";
+import { main } from "./main";
 import { fakeSafetyPorts } from "./testing/fake-safety-ports";
 import { createInMemoryDurability } from "./testing/in-memory-durability";
 import { createTestEnv } from "./testing/test-env";

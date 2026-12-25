@@ -159,6 +159,7 @@ export {
 } from "./domain/retry";
 export * from "./domain/rule-evolve";
 export * from "./domain/run-lessons";
+export * from "./domain/run-patterns";
 export * from "./domain/self-play";
 export { exactPairedSignTest, type SignTestVerdict } from "./domain/sign-test";
 export * from "./domain/skill-rot";

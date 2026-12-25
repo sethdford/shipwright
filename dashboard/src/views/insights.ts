@@ -1,7 +1,7 @@
 // Insights tab - failure patterns, patrol findings, decision log, failure heatmap
 
 import * as api from "../core/api";
-import { escapeHtml, formatTime } from "../core/helpers";
+import { escapeHtml, formatTime, issueLabel } from "../core/helpers";
 import { store } from "../core/state";
 import { icon } from "../design/icons";
 import type { Decision, FailurePattern, FleetState, HeatmapData, InsightsData, PatrolFinding, View } from "../types/api";
@@ -102,7 +102,7 @@ function renderDecisionLog(decisions: Decision[]): string {
       `<span class="decision-ts">${formatTime(d.timestamp || d.ts)}</span>` +
       `<span class="decision-action">${escapeHtml(d.action || d.decision || "")}</span>` +
       `<span class="decision-outcome">${escapeHtml(d.outcome || d.result || "")}</span>` +
-      (d.issue ? `<span class="decision-issue">#${d.issue}</span>` : "") +
+      (d.issue ? `<span class="decision-issue">${escapeHtml(issueLabel(d.issue))}</span>` : "") +
       "</div>";
   }
   html += "</div>";

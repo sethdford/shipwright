@@ -205,7 +205,7 @@ Selects the pipeline template from issue labels, the quality of recent work and 
 When `auto_template` is enabled, template selection uses this priority:
 
 1. **`template_map`**: label words that you map to a template
-2. **Recent work**: critical findings or more than 40% failed changes → `enterprise`, low quality → `full`
+2. **Recent work** in this repository: the red team broke a change in one of the last 10 runs → `enterprise`; an average score under 60 → `full` (100 for a run that ships at once, 50 for one that repaired itself, 0 for a failed one; at least 5 runs)
 3. **Earlier runs**: a template that succeeded more often than your default, with at least 3 runs of each
 4. **Your default**, `pipeline_template`
 
@@ -269,7 +269,7 @@ Watch issues across all repositories in a GitHub organization.
 | ------------- | -------- | ----------------------------------------------------------- |
 | `watch_mode`  | `"repo"` | `"repo"` for single repo, `"org"` for org-wide              |
 | `org`         | `null`   | GitHub organization name (required for org mode)            |
-| `repo_filter` | `null`   | Regex filter for repository names (e.g. `"api-.*\|web-.*"`) |
+| `repo_filter` | `null`   | Regex that has to fit the whole repository name (e.g. `"api-.*\|web-.*"`) |
 
 ### Patrol Settings
 
@@ -374,34 +374,12 @@ Monitors pipeline success rates and alerts on quality declines.
 
 ## Intelligence Configuration
 
-The intelligence layer adds semantic codebase analysis, predictive risk assessment, and self-optimization to the daemon. All intelligence features are optional and configured in the `intelligence` section of `.claude/daemon-config.json`.
+| Field                               | Default  | Description                                                                                          |
+| ----------------------------------- | -------- | ---------------------------------------------------------------------------------------------------- |
+| `intelligence.adaptive_enabled`     | `false`  | `true` makes the number of parallel jobs follow how well the last runs went                          |
+| `intelligence.architecture_enabled` | `false`  | Turns on `shipwright architecture`                                                                    |
 
-### Core Intelligence Settings
-
-| Field                            | Default | Description                                                                            |
-| -------------------------------- | ------- | -------------------------------------------------------------------------------------- |
-| `intelligence.enabled`           | `auto`  | Master switch: `auto` enables when Claude CLI is available; `true`/`false` to override |
-| `intelligence.cache_ttl_seconds` | `3600`  | Cache duration for intelligence responses (prevents re-analyzing the same issue)       |
-
-### Intelligence Feature Flags
-
-| Field                               | Default  | Description                                                                     |
-| ----------------------------------- | -------- | ------------------------------------------------------------------------------- |
-| `intelligence.composer_enabled`     | `"auto"` | Enable dynamic pipeline composition (replaces static template selection)        |
-| `intelligence.optimization_enabled` | `"auto"` | Enable self-optimization (outcome analysis, template tuning, model A/B testing) |
-| `intelligence.prediction_enabled`   | `"auto"` | Enable predictive analytics (risk assessment, anomaly detection)                |
-| `intelligence.adversarial_enabled`  | `false`  | Enable adversarial code review (red-team review after primary agent)            |
-| `intelligence.simulation_enabled`   | `false`  | Enable developer simulation (simulated PR review with multiple personas)        |
-| `intelligence.architecture_enabled` | `false`  | Enable architecture enforcer (living architectural model and validation)        |
-
-### Intelligence Tuning Parameters
-
-| Field                            | Default | Description                                               |
-| -------------------------------- | ------- | --------------------------------------------------------- |
-| `intelligence.ab_test_ratio`     | `0.2`   | Fraction of runs using composed pipelines for A/B testing |
-| `intelligence.anomaly_threshold` | `3.0`   | Standard deviations for anomaly detection                 |
-
-All intelligence features degrade gracefully when disabled or when Claude API calls fail. The system falls back to existing static behavior.
+`daemon init` still writes `enabled`, `cache_ttl_seconds`, `composer_enabled`, `optimization_enabled`, `prediction_enabled`, `adversarial_enabled`, `simulation_enabled`, `ab_test_ratio` and `anomaly_threshold`. They have no effect: what Shipwright learns from its runs is always on. See the [Intelligence guide](/shipwright/guides/intelligence/).
 
 ## Context Engineering Configuration
 

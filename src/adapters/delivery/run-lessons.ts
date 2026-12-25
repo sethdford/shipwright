@@ -107,8 +107,8 @@ export class DurabilityRunLessons implements RunLessonsPort {
   attemptEnded: RunLessonsPort["attemptEnded"] = (ref, issue, failure) =>
     this.attempt(ref, undefined, (run) => recordAttempt(this.ports, run, issue, failure));
 
-  checkFailed: RunLessonsPort["checkFailed"] = (ref, error) =>
-    this.attempt(ref, undefined, (run) => recordCheckFailure(this.ports, run, error));
+  checkFailed: RunLessonsPort["checkFailed"] = (ref, failure) =>
+    this.attempt(ref, undefined, (run) => recordCheckFailure(this.ports, run, failure));
 
   repaired: RunLessonsPort["repaired"] = (ref, repair) =>
     this.attempt(ref, undefined, async (run) => {

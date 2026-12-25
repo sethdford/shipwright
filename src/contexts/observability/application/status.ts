@@ -1,3 +1,4 @@
+import { issueName } from "../../../shared/kernel/run-signals";
 import {
   formatIsoUtcSeconds,
   type StatusJsonReport,
@@ -53,13 +54,13 @@ export async function collectStatusJson(
 async function loadWorktreeMeta(
   reader: StatusReader,
   daemon: Awaited<ReturnType<StatusReader["readDaemonState"]>>,
-): Promise<ReadonlyMap<number, WorktreePipelineMeta>> {
-  const worktreeMeta = new Map<number, WorktreePipelineMeta>();
+): Promise<ReadonlyMap<string, WorktreePipelineMeta>> {
+  const worktreeMeta = new Map<string, WorktreePipelineMeta>();
   if (!daemon) return worktreeMeta;
   for (const job of daemon.active_jobs) {
     if (!job.worktree) continue;
     const meta = await reader.readWorktreePipelineState(job.worktree);
-    if (meta) worktreeMeta.set(job.issue, meta);
+    if (meta) worktreeMeta.set(issueName(job), meta);
   }
   return worktreeMeta;
 }

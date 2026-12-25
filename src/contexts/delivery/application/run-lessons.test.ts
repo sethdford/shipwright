@@ -17,7 +17,7 @@ function fakeLessons() {
       attempts.push({ issue, failure });
     },
     recall: async (_run, q) => (q.error ? `LESSON FOR ERROR ${q.error}` : `LESSON FOR ${q.task}`),
-    checkFailed: async (_run, error) => {
+    checkFailed: async (_run, { error }) => {
       failures.push(error);
     },
     repaired: async (_run, r) => {

@@ -1,6 +1,6 @@
 import { existsSync, mkdirSync, readFileSync, unlinkSync, writeFileSync } from "node:fs";
 import { cpus, freemem, loadavg } from "node:os";
-import { join } from "node:path";
+import { isAbsolute, join } from "node:path";
 import type {
   DaemonRuntimePort,
   PreflightReport,
@@ -81,10 +81,30 @@ export class NodeDaemonRuntime implements DaemonRuntimePort {
     return !ps.stdout.trim().startsWith("Z");
   }
 
+  /** Two daemons in one checkout would both start its issues, whatever each calls its queue. */
+  private async checkoutLock(): Promise<DaemonLock | null> {
+    const argv = ["git", "rev-parse", "--path-format=absolute", "--git-common-dir"];
+    const found = await runOrFail(this.runner, { argv, cwd: this.cwd, timeoutMs: 5_000 });
+    const dir = found.stdout.trim();
+    if (found.exitCode !== 0 || !isAbsolute(dir)) return null;
+    return new DaemonLock(this.runner, join(dir, "shipwright"));
+  }
+
   async acquireStartLock(): Promise<Result<() => void, AdapterError>> {
+    const refuse = (message: string) => err({ kind: "failed" as const, message });
     const release = await this.lock.acquire();
-    if (release) return ok(release);
-    return err({ kind: "failed", message: "Another daemon start is already in progress" });
+    if (!release) return refuse("Another daemon start is already in progress");
+    const checkout = await this.checkoutLock();
+    if (!checkout) return ok(release);
+    const leave = await checkout.acquire();
+    if (!leave) {
+      release();
+      return refuse("Another daemon already works in this checkout");
+    }
+    return ok(() => {
+      leave();
+      release();
+    });
   }
 
   async hasShutdownFlag(): Promise<boolean> {

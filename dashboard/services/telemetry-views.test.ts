@@ -41,6 +41,17 @@ it("counts a run that a person had to help as not autonomous, once", () => {
   const helped = history(
     { type: "stage.gate_waiting", issue: 2 }, { type: "pipeline.human_message", issue: 2 }, { type: "pipeline.completed", result: "success", issue: 2 },
   );
-  expect(computeFactoryEconomics(alone, 0).autonomy_rate_pct).toBe(100);
-  expect(computeFactoryEconomics([...alone, ...helped], 0).autonomy_rate_pct).toBe(50);
+  expect(computeFactoryEconomics(alone).autonomy_rate_pct).toBe(100);
+  expect(computeFactoryEconomics([...alone, ...helped]).autonomy_rate_pct).toBe(50);
+});
+
+it("claims no rate before a run has ended, and counts only what the runs cost", () => {
+  const event = (type: string, more: object = {}) => ({ ts: "", type, ...more });
+  const nothing = computeFactoryEconomics([event("daemon.spawn", { issue: 1 })]);
+  expect(nothing).toMatchObject({ first_pass_yield_pct: null, rework_rate_pct: null, autonomy_rate_pct: null });
+  const shipped = [1, 2].flatMap((issue) => [
+    event("cost.record", { issue, cost_usd: 3 }),
+    event("pipeline.completed", { issue, result: "success", cost_usd: 3 }),
+  ]);
+  expect(computeFactoryEconomics(shipped)).toMatchObject({ cost_per_pr: 3, total_cost_usd: 6, first_pass_yield_pct: 100 });
 });

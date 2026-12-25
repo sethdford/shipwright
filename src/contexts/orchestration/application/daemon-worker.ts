@@ -1,4 +1,5 @@
 import type { FenceToken } from "../../../shared/kernel/durability";
+import { issueRunId } from "../../../shared/kernel/run-signals";
 import type { Attempt } from "../../learning";
 import type { DaemonPorts, SpawnedJob } from "../daemon-ports";
 import type { DaemonConfig } from "../domain/daemon-config";
@@ -122,7 +123,7 @@ async function enqueueIfEligible(
   });
   const res = await ports.durability.queue.enqueue({
     pool: issuePool(priorityLane),
-    runId: `issue-${issue.number}`,
+    runId: issueRunId(issue.number),
     dedupeKey: `issue:${issue.number}:attempt:0`,
     payload: {
       issue: issue.number,

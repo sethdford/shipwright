@@ -1,7 +1,10 @@
 // Command palette, keyboard navigation, and shortcuts dialog extracted from header.ts
+
+import { issueLabel } from "../core/helpers";
 import { createKeyHandler, SHORTCUTS } from "../core/keys";
 import { DESTINATIONS, switchTab } from "../core/router";
 import { store } from "../core/state";
+import type { IssueRef } from "../types/api";
 import { brakeClick, brakeEngaged } from "./brake";
 import { buildCommands, type Palette, setupCommandPalette } from "./command-palette";
 import { confirmAbort, pausedRuns, sendRunAction } from "./modal";
@@ -28,14 +31,14 @@ function focusRow(row: HTMLElement): void {
   if (typeof row.scrollIntoView === "function") row.scrollIntoView({ block: "nearest" });
 }
 
-export function openRun(issue: number): void {
+export function openRun(issue: IssueRef): void {
   switchTab("runs");
   requestAnimationFrame(() => {
     const row = document.querySelector<HTMLElement>(`.pipeline-row[data-issue="${issue}"]`);
     if (row) {
       row.click();
       focusRow(row);
-    } else toast(`Run #${issue} is not in the run list.`);
+    } else toast(`Run ${issueLabel(issue)} is not in the run list.`);
   });
 }
 

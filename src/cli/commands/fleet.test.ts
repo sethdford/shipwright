@@ -20,6 +20,7 @@ function makeFakeFleet(): {
     fileExists: (p) => files.has(p),
     dirExists: (p) => p.startsWith("/repos/"),
     isGitRepo: (p) => p.startsWith("/repos/"),
+    repoName: async (p) => `acme/${p.split("/").at(-1)}`,
     readTextFile: (p) => files.get(p) ?? null,
     writeTextAtomic: (p, c) => {
       files.set(p, c);

@@ -3,7 +3,9 @@
 // confirm in a dialog that names the target, with Cancel focused.
 
 import * as api from "../core/api";
+import { issueLabel, toIssue } from "../core/helpers";
 import { store } from "../core/state";
+import type { IssueRef } from "../types/api";
 import { closeDialog, confirmDialog, openDialog } from "./ui/dialog";
 import { guardAction } from "./ui/guard";
 import { stageLabel } from "./ui/stage";
@@ -17,7 +19,7 @@ export {
 } from "./machines-modal";
 export { setupNotificationsModal } from "./notifications-modal";
 
-let interventionTarget: number | null = null;
+let interventionTarget: IssueRef | null = null;
 
 // Intervention Modal
 export function setupInterventionModal(): void {
@@ -37,9 +39,9 @@ export function setupInterventionModal(): void {
         const issue = interventionTarget;
         api
           .sendIntervention(issue, "message", { message: msgEl.value.trim() })
-          .then(() => toast(`Message sent to run #${issue}.`))
+          .then(() => toast(`Message sent to run ${issueLabel(issue)}.`))
           .catch((err) =>
-            toast(`Message failed for run #${issue}: ${String(err)}`, "error"),
+            toast(`Message failed for run ${issueLabel(issue)}: ${String(err)}`, "error"),
           );
         closeModal();
       }
@@ -47,13 +49,13 @@ export function setupInterventionModal(): void {
   }
 }
 
-export function openInterventionModal(issue: number): void {
+export function openInterventionModal(issue: IssueRef): void {
   interventionTarget = issue;
   const title = document.getElementById("modal-title");
   const msg = document.getElementById(
     "modal-message",
   ) as HTMLTextAreaElement | null;
-  if (title) title.textContent = `Send a message to run #${issue}`;
+  if (title) title.textContent = `Send a message to run ${issueLabel(issue)}`;
   if (msg) msg.value = "";
   openDialog("intervention-modal");
 }
@@ -62,7 +64,7 @@ export function openInterventionModal(issue: number): void {
  * Runs this page paused (pause, bulk pause, emergency brake) and has not resumed. The server
  * does not report paused state, so this is what the palette's Pause/Resume toggle goes by.
  */
-export const pausedRuns = new Set<number>();
+export const pausedRuns = new Set<IssueRef>();
 
 export type RunAction = "pause" | "resume" | "abort";
 const ACTION_WORD: Record<RunAction, string> = {
@@ -77,16 +79,16 @@ const DONE_WORD: Record<RunAction, string> = {
 };
 const processes = (n: number) => `${n} process${n === 1 ? "" : "es"}`;
 
-const runListeners: Array<(issue: number, action: RunAction) => void> = [];
+const runListeners: Array<(issue: IssueRef, action: RunAction) => void> = [];
 /** Called after a run action fully succeeded (the brake keeps its engaged list current). */
 export function onRunAction(
-  fn: (issue: number, action: RunAction) => void,
+  fn: (issue: IssueRef, action: RunAction) => void,
 ): void {
   runListeners.push(fn);
 }
 
 function reportRunActionFailure(
-  issue: number,
+  issue: IssueRef,
   word: string,
   res: { ok: boolean } & Partial<api.TreeSignal>,
 ): boolean {
@@ -97,12 +99,12 @@ function reportRunActionFailure(
       !res.refused || res.refused === "not running"
         ? "is not running"
         : `could not be confirmed as this run's pipeline (${res.refused})`;
-    toast(`${word} did nothing: run #${issue} ${why}.`, "error");
+    toast(`${word} did nothing: run ${issueLabel(issue)} ${why}.`, "error");
     return true;
   }
   if (failed.length > 0) {
     toast(
-      `${word} incomplete for run #${issue}: ${processes(failed.length)} could not be signalled.`,
+      `${word} incomplete for run ${issueLabel(issue)}: ${processes(failed.length)} could not be signalled.`,
       "error",
     );
     return true;
@@ -110,7 +112,7 @@ function reportRunActionFailure(
   if (res.refused) {
     pausedRuns.delete(issue);
     toast(
-      `Run #${issue} had already ended; continued ${processes(signalled.length)} its pause left frozen. Check the host.`,
+      `Run ${issueLabel(issue)} had already ended; continued ${processes(signalled.length)} its pause left frozen. Check the host.`,
       "error",
     );
     return true;
@@ -119,7 +121,7 @@ function reportRunActionFailure(
 }
 
 function reportRunActionResult(
-  issue: number,
+  issue: IssueRef,
   action: RunAction,
   res: { ok: boolean } & Partial<api.TreeSignal>,
 ): void {
@@ -134,7 +136,7 @@ function reportRunActionResult(
     : "";
   if (res.untraced) {
     toast(
-      `${word} incomplete for run #${issue}: ${processes(signalled.length)} stopped${killed}, but processes that left the run can't be traced. Check the host.`,
+      `${word} incomplete for run ${issueLabel(issue)}: ${processes(signalled.length)} stopped${killed}, but processes that left the run can't be traced. Check the host.`,
       "error",
     );
     return;
@@ -143,19 +145,19 @@ function reportRunActionResult(
     ? ` Continued ${processes(res.continued.length)} an earlier run left paused; check the host.`
     : "";
   toast(
-    `Run #${issue} ${DONE_WORD[action]}: ${processes(signalled.length)}${killed}.${cont}`,
+    `Run ${issueLabel(issue)} ${DONE_WORD[action]}: ${processes(signalled.length)}${killed}.${cont}`,
   );
 }
 
 /** The one path for run interventions: gated, and reported from what the server says it signalled. */
-export function sendRunAction(issue: number, action: RunAction): Promise<void> {
+export function sendRunAction(issue: IssueRef, action: RunAction): Promise<void> {
   if (!guardAction()) return Promise.resolve();
   return api
     .sendIntervention(issue, action)
     .then((res) => reportRunActionResult(issue, action, res))
     .catch((err) =>
       toast(
-        `${ACTION_WORD[action]} failed for run #${issue}: ${String(err)}`,
+        `${ACTION_WORD[action]} failed for run ${issueLabel(issue)}: ${String(err)}`,
         "error",
       ),
     );
@@ -167,12 +169,12 @@ const STOP_OUTCOME =
 
 /** Stop (abort) one run after a confirmation that names it. */
 export async function confirmAbort(
-  issue: number,
+  issue: IssueRef,
   stage?: string,
 ): Promise<void> {
   if (!guardAction()) return;
   const ok = await confirmDialog({
-    title: `Stop run #${issue}?`,
+    title: `Stop run ${issueLabel(issue)}?`,
     body:
       (stage ? `The run is in the ${stageLabel(stage)} stage. ` : "") +
       STOP_OUTCOME,
@@ -188,13 +190,13 @@ export function setupBulkActions(): void {
   document.getElementById("bulk-pause")?.addEventListener("click", () => {
     const issues = Object.keys(store.get("selectedIssues"));
     if (guardAction())
-      issues.forEach((i) => void sendRunAction(Number(i), "pause"));
+      issues.forEach((i) => void sendRunAction(toIssue(i), "pause"));
   });
 
   document.getElementById("bulk-resume")?.addEventListener("click", () => {
     const issues = Object.keys(store.get("selectedIssues"));
     if (guardAction())
-      issues.forEach((i) => void sendRunAction(Number(i), "resume"));
+      issues.forEach((i) => void sendRunAction(toIssue(i), "resume"));
   });
 
   document.getElementById("bulk-abort")?.addEventListener("click", async () => {
@@ -203,13 +205,13 @@ export function setupBulkActions(): void {
     const ok = await confirmDialog({
       title: `Stop ${issues.length} run${issues.length === 1 ? "" : "s"}?`,
       body:
-        `Runs ${issues.map((i) => `#${i}`).join(", ")}. ${STOP_OUTCOME}`,
+        `Runs ${issues.map((i) => issueLabel(i)).join(", ")}. ${STOP_OUTCOME}`,
       confirmLabel: "Stop runs",
       cancelLabel: "Keep runs",
       danger: true,
     });
     if (!ok) return;
-    issues.forEach((i) => void sendRunAction(Number(i), "abort"));
+    issues.forEach((i) => void sendRunAction(toIssue(i), "abort"));
     store.set("selectedIssues", {});
     updateBulkToolbar();
   });

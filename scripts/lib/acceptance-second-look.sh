@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # acceptance-second-look.sh — before the acceptance tests are locked, a second reader looks for tests
-# that no correct change can pass (ADR-0054) and for tests that reject some correct changes (ADR-0079).
+# that no correct change can pass (ADR-0054) and for tests that reject some correct changes (ADR-0083).
 # Proven red says that a test fails now, not that it can ever pass: one that expects the number 1 where
 # the project's ids are texts fails for both reasons, and the builder may not touch it. Sourced by
 # acceptance-tests.sh.
@@ -9,7 +9,7 @@ _ACCEPTANCE_SECOND_LOOK_LOADED=1
 # shellcheck source=lib/acceptance-rules.sh
 source "$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)/acceptance-rules.sh"
 
-# _acceptance_strict_rule — when a test is too strict (ADR-0079), and which tests are right.
+# _acceptance_strict_rule — when a test is too strict (ADR-0083), and which tests are right.
 _acceptance_strict_rule() {
     cat <<PROMPT
 A test is too strict only when it decides something that the requirements leave open, such as the exact

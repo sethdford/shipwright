@@ -1,6 +1,7 @@
 // Process-tree pause, resume, leftover continuation, and stop coordination.
 // Snapshots are supplied by subprocess-guards.ts (the F12 allowlisted service).
 
+import type { IssueRef } from "./issue-ref";
 import { type ProcInfo, rootRefusal } from "./process-tree-matcher";
 import {
   continueFrozen,
@@ -15,7 +16,7 @@ import {
 export type { Snapshot, TreeJob, TreeSignalResult } from "./process-tree-state";
 
 export async function resumeLeftoversWith(
-  issues: number[],
+  issues: IssueRef[],
   snap: Snapshot,
 ): Promise<TreeSignalResult[]> {
   const table = await snap();
@@ -213,7 +214,7 @@ export function createTreeOps(defaultSnap: Snapshot) {
       pauseTreesWith(jobs, snap),
     resumeTrees: (jobs: TreeJob[], snap: Snapshot = defaultSnap) =>
       resumeTreesWith(jobs, snap),
-    resumeLeftovers: (issues: number[], snap: Snapshot = defaultSnap) =>
+    resumeLeftovers: (issues: IssueRef[], snap: Snapshot = defaultSnap) =>
       resumeLeftoversWith(issues, snap),
     stopTrees: (
       jobs: TreeJob[],

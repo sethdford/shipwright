@@ -1,7 +1,6 @@
 import { existsSync, readFileSync, statSync } from "node:fs";
 import { join } from "node:path";
 import {
-  type DaemonJobRecord,
   type DaemonStateSnapshot,
   type DatabaseStatusRecord,
   type DevelopersStatusRecord,
@@ -17,7 +16,7 @@ import {
 } from "../../contexts/observability";
 import type { ProcessRunner } from "../../shared/kernel/ports";
 import { readJsonFile } from "../files";
-import { daemonWorktree } from "../orchestration/daemon-worktree";
+import { daemonIssueLog, daemonPidFile, daemonWorktree } from "../orchestration/daemon-worktree";
 import { RunHistoryReader } from "../state/run-history-reader";
 import { daemonSnapshot, recentDaemonEvents } from "./daemon-snapshot";
 import {
@@ -89,22 +88,30 @@ export class FsStatusReader implements StatusReader {
 
   async readDaemonState(): Promise<DaemonStateSnapshot | null> {
     const pid = await this.daemonPid();
-    const told = daemonSnapshot(
-      await this.history.daemon(),
-      await this.history.queuedIssues(),
-      pid,
-    );
-    if (told) return { ...told, active_jobs: told.active_jobs.map((job) => this.withFolder(job)) };
+    const told = daemonSnapshot(await this.history.daemon(), await this.history.queued(), pid);
+    if (told) {
+      return {
+        ...told,
+        active_jobs: told.active_jobs.map((job) => this.withFiles(job)),
+        recent_completions: told.recent_completions.map((job) => this.withFiles(job)),
+      };
+    }
     const parsed = readJsonFile(join(this.homeDir, ".shipwright", "daemon-state.json"));
     return isRecord(parsed) ? parseDaemonStatePayload(parsed, pid !== null, pid) : null;
   }
 
-  private withFolder(job: DaemonJobRecord): DaemonJobRecord {
-    return { ...job, worktree: daemonWorktree(join(this.homeDir, ".shipwright"), job.issue) };
+  /** Where the run of a job works, and what it prints. */
+  private withFiles<Job extends { readonly issue: number; readonly repo?: string }>(job: Job) {
+    const state = join(this.homeDir, ".shipwright");
+    return {
+      ...job,
+      worktree: daemonWorktree(state, job.issue, job.repo),
+      log: daemonIssueLog(state, job.issue, job.repo),
+    };
   }
 
   private async daemonPid(): Promise<number | null> {
-    const pidPath = join(this.homeDir, ".shipwright", "daemon.pid");
+    const pidPath = daemonPidFile(join(this.homeDir, ".shipwright"));
     if (!existsSync(pidPath)) return null;
     const pid = Number.parseInt(readFileSync(pidPath, "utf8").trim(), 10);
     return pid > 0 && (await this.isPidAlive(pid)) ? pid : null;

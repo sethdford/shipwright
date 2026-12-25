@@ -134,12 +134,12 @@ export interface LegacyDaemonState {
 }
 
 export interface DaemonObservabilityReader {
-  readLegacyEvents(): Promise<Result<readonly DaemonEvent[] | null, AdapterError>>;
+  /** Everything that runs and daemons wrote, oldest first, each event once. */
+  events(): Promise<Result<readonly DaemonEvent[], AdapterError>>;
   readLegacyState(): Promise<LegacyDaemonState | null>;
   /** The issues that wait for a free worker. */
   queuedIssues(): Promise<readonly number[]>;
   readLogTail(lines: number): Promise<readonly string[] | null>;
-  followLog(onLine: (line: string) => void): Promise<void>;
   readQualityMemory(): Promise<QualityMemory | null>;
   readTemplateWeights(): Promise<Readonly<Record<string, TemplateWeight>> | null>;
   readScriptNames(): Promise<readonly string[]>;
@@ -151,6 +151,18 @@ export interface DaemonNotifier {
   notify(webhookUrl: string, text: string): Promise<void>;
 }
 
+/** The repositories of an organization, each with a clone of its own on this machine. */
+export interface OrgRepos {
+  /** Those with an open issue that has the label, as `owner/name` in small letters. */
+  withWork(org: string, watchLabel: string): Promise<Result<readonly string[], AdapterError>>;
+  /** Those that an earlier daemon cloned. */
+  cloned(org: string): Promise<readonly string[]>;
+  /** Clones the repository when it is not there yet. The branch is its default one. */
+  open(
+    repo: string,
+  ): Promise<Result<{ readonly ports: DaemonPorts; readonly baseBranch: string }, AdapterError>>;
+}
+
 export interface DaemonPorts {
   readonly durability: Durability;
   readonly safety: SafetyPorts;
@@ -160,9 +172,12 @@ export interface DaemonPorts {
   readonly issues: DaemonIssueSource;
   readonly workers: DaemonWorkerPort;
   readonly obs: DaemonObservabilityReader;
+  readonly org: OrgRepos;
   readonly notifier?: DaemonNotifier;
   readonly now: () => number;
   readonly testMode: boolean;
+  /** The repository, for a daemon that works next to those of other repositories (ADR-0079). */
+  readonly repo?: string;
   /** This machine's name when machines share the store; empty when the store is this machine's own. */
   readonly machine: string;
 }

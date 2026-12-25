@@ -64,18 +64,44 @@ describe("daemon control, metrics, triage, and patrol use cases", () => {
     expect(sig.ok && sig.value?.name).toBe("shutdown");
   });
 
-  test("runDaemonLogs falls back to RunJournal when no daemon.log exists", async () => {
-    const { ports } = createFakeDaemonPorts();
+  test("runDaemonLogs reads the journal, and an older daemon's file when that is empty", async () => {
+    const { ports, controls } = createFakeDaemonPorts();
     const empty = await runDaemonLogs(ports, false, () => {});
     expect(empty.ok && empty.value.found).toBe(false);
 
-    await appendDaemonEvent(ports, "daemon.poll", "2026-10-14T11:59:00Z", { active: 0 });
-    const withJournal = await runDaemonLogs(ports, false, () => {});
-    expect(withJournal.ok && withJournal.value.found).toBe(true);
-    if (withJournal.ok) expect(withJournal.value.lines[0]).toContain("daemon.poll");
+    controls.logLines = ["from an older daemon"];
+    const lines: string[] = [];
+    const note = (type: string) => appendDaemonEvent(ports, type, "2026-10-14T11:59:00Z", {});
+    await runDaemonLogs(ports, false, (line) => lines.push(line));
+    expect(lines).toEqual(["from an older daemon"]);
+
+    await note("daemon.poll");
+    lines.length = 0;
+    expect(await runDaemonLogs(ports, false, (line) => lines.push(line))).toEqual({
+      ok: true,
+      value: { found: true },
+    });
+    expect(lines).toEqual(["[2026-10-14T11:59:00Z] [daemon.poll] {}"]);
   });
 
-  test("runDaemonMetrics merges RunJournal and legacy events and outputs JSON or human view", async () => {
+  test("runDaemonLogs --follow shows each new event once", async () => {
+    const { ports } = createFakeDaemonPorts();
+    const note = (type: string) => appendDaemonEvent(ports, type, "2026-10-14T11:59:00Z", {});
+    await note("daemon.started");
+    const lines: string[] = [];
+    let looks = 0;
+    const sleep = async () => {
+      if (++looks === 1) await note("daemon.poll");
+      if (looks === 3) throw new Error("the person pressed Ctrl-C");
+    };
+    const following = { ...ports, runtime: { ...ports.runtime, sleep } };
+    await expect(runDaemonLogs(following, true, (l) => lines.push(l))).rejects.toThrow("Ctrl-C");
+    expect(lines.map((l) => l.split("] [")[1])).toEqual(
+      ["daemon.started", "daemon.poll"].map((t) => `${t}] {}`),
+    );
+  });
+
+  test("runDaemonMetrics reads the whole history and outputs JSON or human view", async () => {
     const { ports, controls } = createFakeDaemonPorts();
     const nowSec = Math.floor(controls.nowMs / 1000);
     controls.legacyEvents = [
@@ -88,6 +114,9 @@ describe("daemon control, metrics, triage, and patrol use cases", () => {
         durationS: 300,
       },
     ];
+    controls.legacyEvents.push({
+      ...{ type: "stage.completed", tsEpoch: nowSec - 400, stage: "build", durationS: 90 },
+    });
     await appendDaemonEvent(ports, "daemon.reap", new Date(controls.nowMs - 60_000).toISOString(), {
       issue: 1,
       result: "success",

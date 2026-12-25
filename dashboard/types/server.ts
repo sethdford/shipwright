@@ -1,6 +1,8 @@
 /** Shared server-side types for the Shipwright dashboard server and services. */
+
 import type { BreakerSnapshot } from "../services/durability-reader.js";
 import type { AgentInfo } from "../services/fleet-readers.js";
+import type { IssueRef } from "../services/issue-ref.js";
 import type { FactoryEconomics } from "../services/metrics-transforms.js";
 import type { UsageLimitSnapshot } from "../services/usage-limit-snapshot.js";
 
@@ -8,7 +10,7 @@ export interface DaemonEvent {
   ts: string;
   ts_epoch?: number;
   type: string;
-  issue?: number;
+  issue?: IssueRef;
   stage?: string;
   duration_s?: number;
   pid?: number;
@@ -26,7 +28,7 @@ export interface DaemonEvent {
 }
 
 export interface Pipeline {
-  issue: number;
+  issue: IssueRef;
   title: string;
   stage: string;
   elapsed_s: number;
@@ -35,12 +37,12 @@ export interface Pipeline {
   maxIterations: number;
   stagesDone: string[];
   linesWritten: number;
-  testsPassing: boolean;
+  testsPassing?: boolean;
   cost?: number;
 }
 
 export interface QueueItem {
-  issue: number;
+  issue: IssueRef;
   title: string;
   score: number;
 }
@@ -67,7 +69,7 @@ export interface ConnectedDeveloper {
   last_heartbeat: number;
   daemon_running: boolean;
   daemon_pid: number | null;
-  active_jobs: Array<{ issue: number; title: string; stage: string }>;
+  active_jobs: Array<{ issue: IssueRef; title: string; stage: string }>;
   queued: number[];
   events_since: number;
 }
@@ -139,7 +141,7 @@ export interface FleetState {
   economics?: FactoryEconomics;
   team?: TeamState;
   /** Runs that wait for a person to approve a stage. */
-  waiting?: readonly { issue: number; title: string; stage: string; requested_at: string }[];
+  waiting?: readonly { issue: IssueRef; title: string; stage: string; requested_at: string }[];
 }
 
 export interface HealthResponse {
@@ -187,7 +189,7 @@ export interface MetricsHistory {
 }
 
 export interface TimelineEntry {
-  issue: number;
+  issue: IssueRef;
   title: string;
   segments: Array<{
     stage: string;
