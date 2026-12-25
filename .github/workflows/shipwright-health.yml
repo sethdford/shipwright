@@ -20,8 +20,13 @@ jobs:
       GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
 
     steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+
       - name: Collect pipeline metrics
         id: metrics
+        shell: bash
         run: |
           echo "--- Shipwright Health Check: $(date -u +%Y-%m-%dT%H:%M:%SZ) ---"
           TIMESTAMP=$(date -u +%Y-%m-%dT%H:%M:%SZ)
@@ -57,25 +62,16 @@ jobs:
           # Stuck issues: pipeline starting comment >4h ago with no result comment after it
           STUCK_COUNT=0
           STUCK_ISSUES=""
-          FOUR_HOURS_AGO=$(date -u -d '4 hours ago' +%Y-%m-%dT%H:%M:%SZ 2>/dev/null || date -u -v-4H +%Y-%m-%dT%H:%M:%SZ 2>/dev/null || echo "2000-01-01T00:00:00Z")
 
           OPEN_ISSUES=$(gh issue list --repo "$GITHUB_REPOSITORY" \
             --label shipwright --state open --json number --jq '.[].number' 2>/dev/null || echo "")
 
           for issue in $OPEN_ISSUES; do
-            # Get the timestamp of the last "Pipeline Starting" comment
-            LAST_START=$(gh issue view "$issue" --repo "$GITHUB_REPOSITORY" --json comments \
-              --jq '[.comments[] | select(.body | contains("Pipeline Starting"))] | last | .createdAt // ""' 2>/dev/null || echo "")
-
-            if [[ -z "$LAST_START" ]]; then
+            if ! STARTED=$(scripts/ci/unfinished-run.sh "$issue" 4); then
+              echo "::warning::cannot tell whether #$issue has a result; not counted"
               continue
             fi
-
-            # Check if there's a result comment after the start comment
-            HAS_RESULT=$(gh issue view "$issue" --repo "$GITHUB_REPOSITORY" --json comments \
-              --jq "[.comments[] | select((.body | contains(\"Pipeline Completed\")) or (.body | contains(\"Pipeline Failed\")))] | [.[] | select(.createdAt > \"$LAST_START\")] | length" 2>/dev/null || echo "0")
-
-            if [[ "$HAS_RESULT" -eq 0 && "$LAST_START" < "$FOUR_HOURS_AGO" ]]; then
+            if [[ -n "$STARTED" ]]; then
               STUCK_COUNT=$((STUCK_COUNT + 1))
               STUCK_ISSUES="${STUCK_ISSUES}#${issue} "
             fi

@@ -61,11 +61,6 @@ jobs:
 
           echo "Found shipwright issues: $ISSUES"
 
-          if ! STUCK_SINCE=$(date -u -d "${STUCK_HOURS} hours ago" +%Y-%m-%dT%H:%M:%SZ); then
-            echo "::error::cannot compute the stuck threshold"
-            exit 1
-          fi
-
           STUCK=""
           READ_FAILURES=0
 
@@ -84,19 +79,14 @@ jobs:
               continue
             fi
 
-            # Bot-authored comments only: anyone can type "Pipeline Starting" (ADR-0007).
-            if ! COMMENTS_JSON=$(scripts/ci/bot-comments.sh "$issue"); then
-              echo "::error::cannot read bot comments for #$issue; leaving it alone"
+            # ── Stuck: started before the threshold, no result since the last start ──
+            if ! STARTED=$(scripts/ci/unfinished-run.sh "$issue" "$STUCK_HOURS"); then
+              echo "::error::cannot tell whether #$issue has a result; leaving it alone"
               READ_FAILURES=$((READ_FAILURES + 1))
               continue
             fi
-
-            # ── Stuck: started before the threshold, no result since the last start ──
-            LAST_START_DATE=$(jq -r '[.[] | select(.body | contains("Pipeline Starting")) | .createdAt] | last // ""' <<<"$COMMENTS_JSON")
-            LAST_RESULT_DATE=$(jq -r '[.[] | select(.body | test("Pipeline Completed|Pipeline Failed")) | .createdAt] | last // ""' <<<"$COMMENTS_JSON")
-            if [[ -n "$LAST_START_DATE" && ( -z "$LAST_RESULT_DATE" || "$LAST_RESULT_DATE" < "$LAST_START_DATE" ) \
-              && "$LAST_START_DATE" < "$STUCK_SINCE" ]]; then
-              echo "Issue #$issue: STUCK — started $LAST_START_DATE with no result"
+            if [[ -n "$STARTED" ]]; then
+              echo "Issue #$issue: STUCK — started $STARTED with no result"
               STUCK="${STUCK}${issue}"$'\n'
               continue
             fi
@@ -118,6 +108,12 @@ jobs:
           if [[ "$READ_FAILURES" -gt 0 ]]; then
             exit 1
           fi
+
+      # GitHub refuses a label that the repository does not have.
+      - uses: ./.github/actions/hold-labels
+        if: always() && steps.find.outputs.stuck != ''
+        with:
+          github-token: ${{ secrets.GITHUB_TOKEN }}
 
       # Labels and comments only. shipwright-stuck holds the issue out of dispatch and auto-retry
       # until a human clears the label.

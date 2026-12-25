@@ -27,6 +27,11 @@ jobs:
         with:
           persist-credentials: false
 
+      # GitHub refuses a label that the repository does not have.
+      - uses: ./.github/actions/hold-labels
+        with:
+          github-token: ${{ secrets.GITHUB_TOKEN }}
+
       - name: Monitor in-progress pipeline runs
         shell: bash
         env:
