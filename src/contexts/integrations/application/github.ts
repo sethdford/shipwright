@@ -67,9 +67,17 @@ async function gh(ws: WorkspaceStore, args: readonly string[]): Promise<Answer> 
 const rest = ({ ws, owner, repo }: Question, path: string): Promise<Answer> =>
   gh(ws, [`repos/${owner}/${repo}/${path}`]);
 
-async function then(answer: Promise<Answer>, read: (raw: string) => unknown): Promise<Answer> {
+async function then(
+  answer: Answer | Promise<Answer>,
+  read: (raw: string) => unknown,
+): Promise<Answer> {
   const raw = await answer;
-  return raw.ok ? ok(JSON.stringify(read(raw.value))) : raw;
+  if (!raw.ok) return raw;
+  try {
+    return ok(JSON.stringify(read(raw.value)));
+  } catch {
+    return err("GitHub's answer could not be read");
+  }
 }
 
 const cacheDir = (ws: WorkspaceStore): string => `${ws.home}/.shipwright/github-cache`;
@@ -109,7 +117,7 @@ const commits: Ask = (q) => rest(q, `commits?path=${encodeURIComponent(q.argumen
 const codeowners: Ask = async (q) => {
   for (const place of [".github/CODEOWNERS", "CODEOWNERS", "docs/CODEOWNERS"]) {
     const answer = await rest(q, `contents/${place}`);
-    if (answer.ok) return ok(JSON.stringify(parseCodeowners(decodeContents(answer.value))));
+    if (answer.ok) return then(answer, (raw) => parseCodeowners(decodeContents(raw)));
     if (!/HTTP 404/.test(answer.error)) return answer;
   }
   return ok("[]");
