@@ -10,6 +10,7 @@ import {
 } from "./cost";
 import { type CostBudgetBar, renderCostBudgetBarLine } from "./cost-budget-bar";
 import { costEntryStats, renderCostEntryStatsLines } from "./cost-entry-stats";
+import { formatCount } from "./cost-format";
 import { type CostTrend, renderCostTrendLine } from "./cost-trend";
 import { type LearningSummary, learningJson, renderLearningLines } from "./learning-summary";
 
@@ -246,8 +247,8 @@ export function renderCostDashboard(
     renderCostTrendLine(trend),
     `    Entries:        ${summary.entries.length}`,
     "  TOKENS",
-    `    Input tokens:   ${summary.totalInputTokens}`,
-    `    Output tokens:  ${summary.totalOutputTokens}`,
+    `    Input tokens:   ${formatCount(summary.totalInputTokens)}`,
+    `    Output tokens:  ${formatCount(summary.totalOutputTokens)}`,
   ];
   if (options.byStage) lines.push(...renderBreakdown("BY STAGE", summary.byStage));
   if (options.byIssue) lines.push(...renderBreakdown("BY ISSUE", summary.byIssue, "#"));
