@@ -2,6 +2,8 @@
  * Pillar 4b (v12.0, ADR-0037): F2 CLI handler for `shipwright route topology`.
  * Red-team hardened: strict `--attempts-file` validation, `--help` support, and null-safe `ws.home` telemetry.
  */
+import { addCounts } from "../../../shared/kernel/counters";
+import { optionValue } from "../../../shared/kernel/flags";
 import type { WorkspaceStore } from "../../../shared/kernel/ports";
 import {
   type AttemptArtifact,
@@ -19,13 +21,8 @@ export interface TopologyCliIO {
 const TOPOLOGY_USAGE =
   "Usage: shipwright route topology [--files N] [--coupling N] [--ambiguity 0..1] [--pass-rate 0..1] [--budget USD] [--attempts-file <json>] [--threshold 0..1] [--demo] [--json]\n";
 
-function flagVal(args: readonly string[], flag: string): string | undefined {
-  const idx = args.indexOf(flag);
-  return idx >= 0 && args[idx + 1] ? args[idx + 1] : undefined;
-}
-
 function flagNum(args: readonly string[], flag: string, fallback: number): number {
-  const raw = flagVal(args, flag);
+  const raw = optionValue(args, flag);
   if (!raw) return fallback;
   const n = Number(raw);
   return Number.isFinite(n) ? n : fallback;
@@ -69,38 +66,6 @@ function parseAttemptsFile(raw: string): AttemptArtifact[] | null {
   }
 }
 
-async function bumpV12Telemetry(
-  ws: WorkspaceStore | undefined,
-  reseedCount: number,
-): Promise<void> {
-  if (!ws?.home) return;
-  const path = `${ws.home}/.shipwright/v12-telemetry.json`;
-  const existing = await ws.readText(path).catch(() => null);
-  let data: Record<string, unknown> = {};
-  if (existing) {
-    try {
-      const parsed = JSON.parse(existing) as unknown;
-      if (parsed && typeof parsed === "object" && !Array.isArray(parsed)) {
-        data = parsed as Record<string, unknown>;
-      }
-    } catch {
-      data = {};
-    }
-  }
-  const prevTop =
-    typeof data.topologiesSelected === "number" && Number.isFinite(data.topologiesSelected)
-      ? data.topologiesSelected
-      : 0;
-  const prevRes =
-    typeof data.homogenizationReseeds === "number" && Number.isFinite(data.homogenizationReseeds)
-      ? data.homogenizationReseeds
-      : 0;
-  data.topologiesSelected = prevTop + 1;
-  if (reseedCount > 0) data.homogenizationReseeds = prevRes + reseedCount;
-  data.lastUpdatedAt = new Date().toISOString();
-  await ws.writeText(path, `${JSON.stringify(data, null, 2)}\n`).catch(() => {});
-}
-
 const DEMO_ATTEMPTS: readonly AttemptArtifact[] = [
   {
     attemptId: "a1",
@@ -127,7 +92,7 @@ async function loadAttemptsArg(
   | { readonly ok: true; readonly attempts: readonly AttemptArtifact[] | null }
   | { readonly ok: false }
 > {
-  const attemptsPath = flagVal(args, "--attempts-file");
+  const attemptsPath = optionValue(args, "--attempts-file");
   if (!attemptsPath) {
     return { ok: true, attempts: args.includes("--demo") ? DEMO_ATTEMPTS : null };
   }
@@ -172,7 +137,10 @@ export async function runTopologyCli(
   const homogenization = loaded.attempts
     ? measureAttemptHomogenization(loaded.attempts, threshold)
     : null;
-  await bumpV12Telemetry(ws, homogenization?.reseedDirectives.length ?? 0);
+  await addCounts(ws, "v12", {
+    topologiesSelected: 1,
+    homogenizationReseeds: homogenization?.reseedDirectives.length ?? 0,
+  });
   io.out(
     json
       ? JSON.stringify({ decision, ...(homogenization ? { homogenization } : {}) }, null, 2)

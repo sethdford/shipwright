@@ -6,6 +6,8 @@
  * proves zero leakage of confidential leaves, and verifies proofs offline fail-closed.
  */
 
+import { addCounts } from "../../../shared/kernel/counters";
+import { optionValue } from "../../../shared/kernel/flags";
 import type { WorkspaceStore } from "../../../shared/kernel/ports";
 import { checkReceiptSeal, withSealCheck } from "../../../shared/kernel/receipt-seal";
 import { refuseWithoutInput } from "../../../shared/kernel/sample-data";
@@ -23,29 +25,6 @@ import { loadZkClaims } from "./zk-claims";
 export interface ZkCliIO {
   out(line: string): void;
   err(line: string): void;
-}
-
-async function bumpV17ZkTelemetry(ws: WorkspaceStore): Promise<void> {
-  if (!ws.home) return;
-  const path = `${ws.home}/.shipwright/v17-telemetry.json`;
-  const raw = await ws.readText(path).catch(() => null);
-  let cur: Record<string, unknown> = {};
-  if (raw) {
-    try {
-      const p = JSON.parse(raw) as unknown;
-      if (p && typeof p === "object" && !Array.isArray(p)) cur = p as Record<string, unknown>;
-    } catch {
-      cur = {};
-    }
-  }
-  cur.zkProofsVerified = (typeof cur.zkProofsVerified === "number" ? cur.zkProofsVerified : 0) + 1;
-  cur.lastUpdatedAt = new Date().toISOString();
-  await ws.writeText(path, `${JSON.stringify(cur, null, 2)}\n`).catch(() => {});
-}
-
-function flagVal(args: readonly string[], flag: string): string | undefined {
-  const idx = args.indexOf(flag);
-  return idx >= 0 && args[idx + 1] ? args[idx + 1] : undefined;
 }
 
 function emitZkFail(io: ZkCliIO, json: boolean, msg: string): number {
@@ -74,19 +53,19 @@ async function runZkVerifyFile(
   json: boolean,
   io: ZkCliIO,
 ): Promise<number> {
-  const proofPath = flagVal(args, "--proof");
+  const proofPath = optionValue(args, "--proof");
   if (!proofPath) return emitZkFail(io, json, "zk verify [FAIL]: --proof <file.json> is required");
   const raw = await ws.readText(proofPath).catch(() => null);
   if (!raw) return emitZkFail(io, json, `zk verify [FAIL]: cannot read ${proofPath}`);
   try {
     const proof = JSON.parse(raw) as ZkDisclosureProof;
-    const expectedMerkleRoot = flagVal(args, "--expected-root");
-    const trustedPublicKeyHex = flagVal(args, "--trusted-pubkey");
+    const expectedMerkleRoot = optionValue(args, "--expected-root");
+    const trustedPublicKeyHex = optionValue(args, "--trusted-pubkey");
     const res = await checkProof(proof, ws, {
       ...(expectedMerkleRoot !== undefined ? { expectedMerkleRoot } : {}),
       ...(trustedPublicKeyHex !== undefined ? { trustedPublicKeyHex } : {}),
     });
-    if (res.verified) await bumpV17ZkTelemetry(ws);
+    if (res.verified) await addCounts(ws, "v17", { zkProofsVerified: 1 });
     const out = { schema: "zk-verify-report-1", proofPath, ...res };
     io.out(
       json
@@ -163,7 +142,7 @@ async function persistZkProof(
 }
 
 function parseDiscloseList(args: readonly string[]): readonly string[] | null {
-  const raw = flagVal(args, "--disclose");
+  const raw = optionValue(args, "--disclose");
   return raw
     ? raw
         .split(",")
@@ -189,7 +168,7 @@ async function runZkProveOrDemo(
   json: boolean,
   io: ZkCliIO,
 ): Promise<number> {
-  const bundlePath = flagVal(args, "--bundle") ?? flagVal(args, "--receipt");
+  const bundlePath = optionValue(args, "--bundle") ?? optionValue(args, "--receipt");
   const explicit = parseDiscloseList(args);
   const loaded = await loadZkClaims(bundlePath, explicit ? new Set(explicit) : null, ws);
   if (!loaded.ok) return emitZkFail(io, json, loaded.err);
@@ -201,10 +180,10 @@ async function runZkProveOrDemo(
   );
   const passed = res.verified.verified && res.tamperRejected && res.zeroConfidentialLeak;
   const saved = passed
-    ? await persistZkProof(ws, res.proof, bundlePath !== undefined, flagVal(args, "--out"))
+    ? await persistZkProof(ws, res.proof, bundlePath !== undefined, optionValue(args, "--out"))
     : { ok: true as const };
   if (!saved.ok) return emitZkFail(io, json, saved.err);
-  if (passed && bundlePath) await bumpV17ZkTelemetry(ws);
+  if (passed && bundlePath) await addCounts(ws, "v17", { zkProofsVerified: 1 });
   const report = {
     schema: "zk-disclosure-report-1",
     passed,
@@ -247,7 +226,7 @@ export async function runZkCommand(
   if (sub && sub !== "prove" && sub !== "demo") {
     return emitZkFail(io, json, `zk [FAIL]: unknown subcommand '${sub}'`);
   }
-  if (!flagVal(args, "--bundle") && !flagVal(args, "--receipt")) {
+  if (!optionValue(args, "--bundle") && !optionValue(args, "--receipt")) {
     const refused = refuseWithoutInput(args, "zk", "--bundle or --proof", io);
     if (refused !== null) return refused;
   }

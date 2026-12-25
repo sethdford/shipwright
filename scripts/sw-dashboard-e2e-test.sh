@@ -67,7 +67,7 @@ EEOF
         local offset=$((i * 3600 + RANDOM % 3600))
         local ev_epoch=$((now_epoch - offset))
         local ev_iso
-        ev_iso=$(epoch_to_iso "$ev_epoch" || echo "$now_iso")
+        ev_iso=$(jq -rn --argjson e "$ev_epoch" "\$e | todate")
         local issue=$((100 + RANDOM % 200))
         local stages=("intake" "plan" "design" "build" "test" "review" "merge")
         local stage="${stages[$((RANDOM % ${#stages[@]}))]}"
@@ -80,7 +80,7 @@ EEOF
         local offset=$((i * 7200 + RANDOM % 7200))
         local ev_epoch=$((now_epoch - offset))
         local ev_iso
-        ev_iso=$(epoch_to_iso "$ev_epoch" || echo "$now_iso")
+        ev_iso=$(jq -rn --argjson e "$ev_epoch" "\$e | todate")
         local issue=$((100 + RANDOM % 200))
         local dur=$((300 + RANDOM % 3600))
         local result="success"

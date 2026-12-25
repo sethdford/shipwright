@@ -1,6 +1,7 @@
 /**
  * Port of `scripts/sw-tracker.sh` (F2 — uses WorkspaceStore port only).
  */
+import { eventLogPath, recordEvent } from "../../../shared/kernel/event-log";
 import type { WorkspaceStore } from "../../../shared/kernel/ports";
 import {
   extractExternalIssueRef,
@@ -44,19 +45,14 @@ async function handleNotify(
     const view = await ws.run(["gh", "issue", "view", issue, "--json", "body"]);
     if (view.exitCode === 0) externalRef = extractExternalIssueRef(view.stdout);
   }
-  const ev = {
-    type: "tracker.notify",
+  await recordEvent(ws, "tracker.notify", {
     provider: cfg.provider,
     event,
     issue,
     ...(stage ? { stage, description: getStageDescription(stage) } : {}),
     ...externalRef,
-    ts: new Date().toISOString(),
-  };
-  const evPath = `${ws.home}/.shipwright/events.jsonl`;
-  const prev = (await ws.readText(evPath)) ?? "";
-  await ws.writeText(evPath, `${prev}${JSON.stringify(ev)}\n`);
-  io.out(`Recorded ${event} #${issue} for ${cfg.provider} in ${evPath} (not sent)`);
+  });
+  io.out(`Recorded ${event} #${issue} for ${cfg.provider} in ${eventLogPath(ws)} (not sent)`);
   return 0;
 }
 

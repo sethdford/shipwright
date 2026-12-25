@@ -1,4 +1,5 @@
 /** Application use case for `shipwright self-play` — SAGE 4-Agent Self-Play (F2). */
+import { optionValue } from "../../../shared/kernel/flags";
 import type { WorkspaceStore } from "../../../shared/kernel/ports";
 import {
   guardCurriculumDrift,
@@ -44,11 +45,6 @@ const HELP_TEXT = [
   "  shipwright self-play run [--domain delivery|quality|governance|security] [--difficulty 1..10] [--rounds N] [--json]",
   "  shipwright self-play curriculum [--difficulty 1..10] [--pass-rate 0..100] [--json]",
 ].join("\n");
-
-function flagVal(args: readonly string[], name: string): string | undefined {
-  const i = args.indexOf(name);
-  return i >= 0 && args[i + 1] ? args[i + 1] : undefined;
-}
 
 function parseDomain(raw: string | undefined): SelfPlayDomain {
   if (raw === "delivery" || raw === "quality" || raw === "governance" || raw === "security") {
@@ -121,20 +117,20 @@ export async function runSelfPlay(
     return 0;
   }
   if (sub === "run") {
-    const domain = parseDomain(flagVal(args, "--domain"));
+    const domain = parseDomain(optionValue(args, "--domain"));
     const prev = await loadState(deps.workspace);
-    const explicitDiff = flagVal(args, "--difficulty");
+    const explicitDiff = optionValue(args, "--difficulty");
     const difficulty =
       (explicitDiff ? Number(explicitDiff) : prev?.byDomain?.[domain]?.difficulty) || 5;
-    const rounds = Number(flagVal(args, "--rounds") ?? "3") || 3;
+    const rounds = Number(optionValue(args, "--rounds") ?? "3") || 3;
     const report = await runSelfPlaySession(domain, difficulty, rounds, deps.evaluate);
     await persistState(deps.workspace, prev, report);
     io.out(json ? JSON.stringify(report, null, 2) : renderSelfPlayReport(report));
     return 0;
   }
   if (sub === "curriculum") {
-    const difficulty = Number(flagVal(args, "--difficulty") ?? "5") || 5;
-    const passRate = Math.min(100, Math.max(0, Number(flagVal(args, "--pass-rate") ?? "60")));
+    const difficulty = Number(optionValue(args, "--difficulty") ?? "5") || 5;
+    const passRate = Math.min(100, Math.max(0, Number(optionValue(args, "--pass-rate") ?? "60")));
     const sample = Array.from({ length: 10 }, (_, idx) => idx < Math.round(passRate / 10));
     const state = guardCurriculumDrift(sample, difficulty);
     io.out(

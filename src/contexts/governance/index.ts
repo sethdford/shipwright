@@ -25,7 +25,6 @@ export {
   renderBrief,
   renderChecklist,
 } from "./domain/brief";
-export * from "./domain/compliance-wots";
 export * from "./domain/destructive-command";
 export { sectionText } from "./domain/doc";
 export * from "./domain/enclave-quote";

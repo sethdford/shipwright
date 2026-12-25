@@ -6,8 +6,11 @@
  * regressions sat) and Cloud FinOps right-sizing headroom & cost reduction guarantees.
  */
 
+import { addCounts } from "../../../shared/kernel/counters";
+import { optionValue } from "../../../shared/kernel/flags";
 import type { WorkspaceStore } from "../../../shared/kernel/ports";
 import { refuseWithoutInput } from "../../../shared/kernel/sample-data";
+import { runZ3 } from "../../../shared/kernel/solver";
 import { wordFor } from "../../../shared/kernel/text";
 import { parseIacManifestText } from "../domain/iac-parsers";
 import {
@@ -22,29 +25,9 @@ export interface IacCliIO {
   err(line: string): void;
 }
 
-async function runZ3(ws: WorkspaceStore, smt2: string) {
-  const res = await ws
-    .run(["z3", "-in"], { stdin: smt2, timeoutMs: 15_000 })
-    .catch(() => ({ exitCode: 127, stdout: "", stderr: "z3 unavailable", timedOut: false }));
+async function askZ3(ws: WorkspaceStore, smt2: string) {
+  const res = await runZ3(ws, smt2);
   return parseZ3IacVerdict(res.exitCode, res.stdout, res.stderr);
-}
-
-async function bumpV16IacTelemetry(ws: WorkspaceStore): Promise<void> {
-  if (!ws.home) return;
-  const path = `${ws.home}/.shipwright/v16-telemetry.json`;
-  const raw = await ws.readText(path).catch(() => null);
-  let cur: Record<string, unknown> = {};
-  if (raw) {
-    try {
-      const p = JSON.parse(raw) as unknown;
-      if (p && typeof p === "object" && !Array.isArray(p)) cur = p as Record<string, unknown>;
-    } catch {
-      cur = {};
-    }
-  }
-  cur.iacPlansProved = (typeof cur.iacPlansProved === "number" ? cur.iacPlansProved : 0) + 1;
-  cur.lastUpdatedAt = new Date().toISOString();
-  await ws.writeText(path, `${JSON.stringify(cur, null, 2)}\n`).catch(() => {});
 }
 
 const DEMO_HARDENED_IAC: readonly IacResource[] = [
@@ -112,17 +95,12 @@ async function runIacAndFinOpsProofs(ws: WorkspaceStore) {
   const finopsGood = evaluateFinOpsSizing(DEMO_FINOPS_GOOD);
   const finopsBad = evaluateFinOpsSizing(DEMO_FINOPS_BAD);
   const [z3Safe, z3Hostile, z3FinopsGood, z3FinopsBad] = await Promise.all([
-    runZ3(ws, safeAudit.smt2),
-    runZ3(ws, hostileAudit.smt2),
-    runZ3(ws, finopsGood.smt2),
-    runZ3(ws, finopsBad.smt2),
+    askZ3(ws, safeAudit.smt2),
+    askZ3(ws, hostileAudit.smt2),
+    askZ3(ws, finopsGood.smt2),
+    askZ3(ws, finopsBad.smt2),
   ]);
   return { safeAudit, hostileAudit, finopsGood, z3Safe, z3Hostile, z3FinopsGood, z3FinopsBad };
-}
-
-function flagVal(args: readonly string[], flag: string): string | undefined {
-  const idx = args.indexOf(flag);
-  return idx >= 0 && args[idx + 1] ? args[idx + 1] : undefined;
 }
 
 function emitIacFail(io: IacCliIO, json: boolean, msg: string): number {
@@ -146,10 +124,10 @@ async function runIacFileVerify(
   const audit = auditIacManifest(resources);
   const z3 =
     resources.length > 0
-      ? await runZ3(ws, audit.smt2)
+      ? await askZ3(ws, audit.smt2)
       : { proved: false, verdict: "ERROR" as const, detail: "No IaC resources found" };
   const passed = resources.length > 0 && audit.safe && z3.proved;
-  if (passed) await bumpV16IacTelemetry(ws);
+  if (passed) await addCounts(ws, "v16", { iacPlansProved: 1 });
   const report = {
     schema: "iac-policy-report-1",
     mode: "file",
@@ -207,7 +185,7 @@ export async function runIacCommand(
     );
     return 0;
   }
-  const file = flagVal(args, "--file");
+  const file = optionValue(args, "--file");
   if (file) return runIacFileVerify(file, ws, json, io);
   const refused = refuseWithoutInput(args, "iac", "--file main.tf", io);
   if (refused !== null) return refused;

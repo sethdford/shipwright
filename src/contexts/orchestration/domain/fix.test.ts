@@ -1,9 +1,9 @@
 import { describe, expect, test } from "bun:test";
+import { eventLine } from "../../../shared/kernel/event-log";
+import { formatDuration } from "../../../shared/kernel/text";
 import {
   expandTilde,
   extractPrUrl,
-  formatFixDuration,
-  formatFixEventJsonl,
   parseFixArgs,
   parseFixState,
   parseReposFile,
@@ -47,16 +47,14 @@ describe("fix domain", () => {
     expect(sanitizeBranchName("Update lodash to 4.17.21!")).toBe("update-lodash-to-4-17-21");
     expect(parseReposFile("/a\n# comment\n  /b  # inline\n\n")).toEqual(["/a", "/b"]);
     expect(expandTilde("~/api", "/home/u")).toBe("/home/u/api");
-    expect(formatFixDuration(45)).toBe("45s");
-    expect(formatFixDuration(125)).toBe("2m 5s");
-    expect(formatFixDuration(3665)).toBe("1h 1m 5s");
+    expect(formatDuration(45)).toBe("45s");
+    expect(formatDuration(125)).toBe("2m 5s");
+    expect(formatDuration(3665)).toBe("1h 1m 5s");
     expect(extractPrUrl("log\nhttps://github.com/o/r/pull/42\ndone")).toBe(
       "https://github.com/o/r/pull/42",
     );
     expect(extractPrUrl("no pr")).toBe("-");
-    expect(
-      JSON.parse(formatFixEventJsonl("2026-01-01T00:00:00Z", "fix.started", { repos: 2 })),
-    ).toEqual({
+    expect(JSON.parse(eventLine("2026-01-01T00:00:00Z", "fix.started", { repos: 2 }))).toEqual({
       ts: "2026-01-01T00:00:00Z",
       type: "fix.started",
       repos: 2,

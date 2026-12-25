@@ -1,9 +1,7 @@
 /** Tmux/FS adapter for `shipwright fleet` (multi-repo daemon orchestration). */
 
 import {
-  accessSync,
   appendFileSync,
-  constants,
   existsSync,
   mkdirSync,
   readdirSync,
@@ -25,6 +23,7 @@ import type { ProcessRunner } from "../../shared/kernel/ports";
 import { err, ok } from "../../shared/kernel/result";
 import type { RunEvent } from "../../shared/kernel/run-history";
 import { resolvePaths } from "../paths";
+import { childEnv as envForChild, findInPath } from "../process/child-env";
 import { RunHistoryReader } from "../state/run-history-reader";
 import { withStateLease } from "../state/state-lease";
 
@@ -33,28 +32,6 @@ const FLEET_STATE_NAME = "fleet-state" + ".json";
 const MACHINES_NAME = "machines" + ".json";
 const HEALTH_NAME = "machine-health" + ".json";
 const EVENTS_NAME = "events" + ".jsonl";
-
-function toStringEnv(env: Readonly<Record<string, string | undefined>>): Record<string, string> {
-  const out: Record<string, string> = {};
-  for (const [k, v] of Object.entries(env)) {
-    if (v !== undefined) out[k] = v;
-  }
-  return out;
-}
-
-function findInPath(name: string, pathEnv: string | undefined): string | null {
-  for (const dir of (pathEnv ?? "").split(":")) {
-    if (!dir) continue;
-    const candidate = join(dir, name);
-    try {
-      accessSync(candidate, constants.X_OK);
-      return candidate;
-    } catch {
-      // continue
-    }
-  }
-  return null;
-}
 
 export class TmuxFleetPort implements FleetPort {
   private readonly home: string;
@@ -74,7 +51,7 @@ export class TmuxFleetPort implements FleetPort {
     this.home = resolvePaths(env).home;
     this.shipwrightDir = join(this.home, ".shipwright");
     this.eventsFile = env.EVENTS_FILE?.trim() || join(this.shipwrightDir, EVENTS_NAME);
-    this.childEnv = toStringEnv(env);
+    this.childEnv = envForChild(env);
     this.history = RunHistoryReader.fromEnv(env);
   }
 

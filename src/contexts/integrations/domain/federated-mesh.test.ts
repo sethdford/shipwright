@@ -1,8 +1,8 @@
 import { describe, expect, test } from "bun:test";
+import { sha256Hex } from "../../../shared/kernel/sha256";
 import {
   buildFleetProofRegistry,
   createProofCarryingA2AHandoff,
-  meshSha256Hex,
   verifyFederatedMesh,
   verifyProofCarryingA2AHandoff,
 } from "./federated-mesh";
@@ -14,15 +14,15 @@ describe("federated-mesh (v17.0 Pillar 6 — Multi-Repo Proof Mesh & A2A Handoff
         repoId: "acme/core-auth",
         org: "acme",
         commitSha: "aaa111",
-        contractDigest: meshSha256Hex("auth-v1"),
-        receiptDigest: meshSha256Hex("auth-rcpt"),
+        contractDigest: sha256Hex("auth-v1"),
+        receiptDigest: sha256Hex("auth-rcpt"),
       },
       {
         repoId: "acme/checkout-api",
         org: "acme",
         commitSha: "bbb222",
-        contractDigest: meshSha256Hex("checkout-v1"),
-        receiptDigest: meshSha256Hex("checkout-rcpt"),
+        contractDigest: sha256Hex("checkout-v1"),
+        receiptDigest: sha256Hex("checkout-rcpt"),
       },
     ],
     "mesh-seed-1",
@@ -53,7 +53,7 @@ describe("federated-mesh (v17.0 Pillar 6 — Multi-Repo Proof Mesh & A2A Handoff
       toAgent: "release-deployer",
       targetRepo: "acme/checkout-api",
       fleetMerkleRoot: reg.merkleRoot,
-      payloadDigest: meshSha256Hex("deploy-payload"),
+      payloadDigest: sha256Hex("deploy-payload"),
       seed: "a2a-seed-1",
     });
     expect(verifyProofCarryingA2AHandoff(handoff, reg.merkleRoot).verified).toBe(true);

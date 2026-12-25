@@ -5,7 +5,9 @@
  * obligations, and surfaces missing boundary-condition questions before code is written.
  */
 
+import { fnv1a } from "../../../shared/kernel/fnv";
 import { byCodeUnit } from "../../../shared/kernel/order";
+import { solverAnswer } from "../../../shared/kernel/solver";
 import {
   detectSymbolicContradictions,
   extractSymbolicConstraint,
@@ -53,15 +55,6 @@ export interface SpecVerificationReport {
   readonly missingBoundaryQuestions: readonly string[];
   readonly requirements: readonly RequirementAtom[];
   readonly smt2: string;
-}
-
-function fnv1aHex(input: string): string {
-  let h = 2166136261;
-  for (let i = 0; i < input.length; i++) {
-    h ^= input.charCodeAt(i);
-    h = Math.imul(h, 16777619) >>> 0;
-  }
-  return h.toString(16).padStart(8, "0");
 }
 
 function classifyRequirement(text: string, hasConstraint: boolean): RequirementCategory {
@@ -174,7 +167,7 @@ export function compileFormalSpec(markdown: string, source = "spec.md"): Compile
   }
   const vars = [...new Set(allVars)].sort(byCodeUnit);
   const smt2 = buildSmt2Program(reqs, vars);
-  const specDigest = fnv1aHex(
+  const specDigest = fnv1a(
     JSON.stringify(reqs.map((r) => [r.id, r.text, r.constraint ?? r.symbolic ?? null])),
   );
   return {
@@ -193,11 +186,7 @@ export function parseZ3SpecOutput(stdout: string): {
   readonly satisfiable: boolean;
   readonly contradictingReqIds: readonly string[];
 } {
-  const firstLine = stdout
-    .split(/\r?\n/)
-    .find((l) => l.trim() === "sat" || l.trim() === "unsat")
-    ?.trim();
-  if (firstLine !== "unsat") return { satisfiable: true, contradictingReqIds: [] };
+  if (solverAnswer(stdout) !== "unsat") return { satisfiable: true, contradictingReqIds: [] };
   const matches = stdout.match(/REQ-\d{3}/g) ?? [];
   return { satisfiable: false, contradictingReqIds: [...new Set(matches)] };
 }

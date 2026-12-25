@@ -1,9 +1,9 @@
 import { describe, expect, test } from "bun:test";
+import { formatDuration } from "../../../shared/kernel/text";
 import {
   computeDaemonMetrics,
   type DaemonEvent,
   doraGrade,
-  formatDuration,
   toMetricsJsonPayload,
 } from "./daemon-metrics";
 

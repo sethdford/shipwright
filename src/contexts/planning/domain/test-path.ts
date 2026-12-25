@@ -4,17 +4,9 @@
  * directories, and named like a test so the project's runner (and the integrity guard) see it as one.
  */
 
-const FORBIDDEN_ROOTS = [".git", ".github", ".claude", ".shipwright", "node_modules"];
+import { isTestPath } from "../../../shared/kernel/test-path";
 
-const TEST_NAME = [
-  /(^|\/)(tests?|__tests__|spec|specs)\//i,
-  /\.(test|spec)\.[cm]?[jt]sx?$/i,
-  /(^|\/)test_[^/]+\.py$/i,
-  /_test\.(py|go|rb|exs)$/i,
-  /_spec\.rb$/i,
-  /Tests?\.(java|kt|cs|swift)$/,
-  /-test\.sh$/,
-];
+const FORBIDDEN_ROOTS = [".git", ".github", ".claude", ".shipwright", "node_modules"];
 
 export type PathProblem = "empty" | "absolute" | "traversal" | "forbidden_root" | "not_a_test";
 
@@ -28,11 +20,6 @@ export function testPathProblem(path: string): PathProblem | null {
   if (FORBIDDEN_ROOTS.includes(parts[0] ?? "")) return "forbidden_root";
   if (!isTestPath(path)) return "not_a_test";
   return null;
-}
-
-/** True when a repository path is named like a test file in any of the common conventions. */
-export function isTestPath(path: string): boolean {
-  return TEST_NAME.some((re) => re.test(path));
 }
 
 const TEST_CONFIG = [

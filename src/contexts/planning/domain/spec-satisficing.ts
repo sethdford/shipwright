@@ -13,6 +13,7 @@
  *    Yoda comparisons, `case <lit>:`, and `.includes(<lit>)`.
  */
 
+import { addedText } from "../../../shared/kernel/text";
 import { mayHaveEffects } from "./change-effects";
 
 export type ImplicitObligationKind =
@@ -136,16 +137,6 @@ export const openObligations = (
       (f.kind !== "idempotency" || mayHaveEffects(diffText)),
   );
 
-function extractAddedLines(diffText: string): string {
-  const lines = diffText.split(/\r?\n/);
-  const hasDiffMarkers = lines.some((l) => l.startsWith("+++") || l.startsWith("@@"));
-  if (!hasDiffMarkers) return diffText;
-  return lines
-    .filter((l) => l.startsWith("+") && !l.startsWith("+++"))
-    .map((l) => l.slice(1))
-    .join("\n");
-}
-
 /** Where the comment that starts at `start` ends, or null when none starts there. */
 function endOfComment(code: string, start: number): number | null {
   if (code[start] === "#" || code.startsWith("//", start)) {
@@ -266,7 +257,7 @@ export function detectSpecSatisficing(
   diffText: string,
 ): SatisficingChallengeReport {
   const specText = request.replaceAll(OWN_MARK, "");
-  const { noComments, noCommentsOrStrings } = lexExecutableViews(extractAddedLines(diffText));
+  const { noComments, noCommentsOrStrings } = lexExecutableViews(addedText(diffText));
   const findings: SatisficingFinding[] = [];
   const checked: ImplicitObligationKind[] = [];
 

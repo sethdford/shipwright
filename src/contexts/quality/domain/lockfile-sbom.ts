@@ -2,7 +2,7 @@
  * Shipwright v17.0 Pillar 4 (ADR-0042): Pure F1 Multi-Ecosystem Lockfile Parser
  * (`Cargo.lock`, `package-lock.json`, `bun.lock`) -> CycloneDX 1.6 SBOM + OSV Matcher.
  */
-import { machineSha256Hex } from "./machine-receipt";
+import { sha256Hex } from "../../../shared/kernel/sha256";
 import type { AdvisoryEntry, SbomPackage } from "./supply-chain-release";
 
 export interface CycloneDxComponent {
@@ -43,7 +43,7 @@ function fromIntegrity(name: string, version: string, integrity: string): Locked
   return {
     name,
     version,
-    sha256: integrity ? machineSha256Hex(integrity) : "",
+    sha256: integrity ? sha256Hex(integrity) : "",
     license: NO_LICENSE,
     hashes: sha512 ? [{ alg: "SHA-512", content: base64ToHex(sha512) }] : [],
   };

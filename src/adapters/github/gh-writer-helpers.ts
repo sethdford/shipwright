@@ -9,14 +9,10 @@ import type {
   IssueLabelUpdate,
   NewPatrolIssue,
 } from "../../contexts/integrations";
-import type {
-  DurabilityError,
-  FenceToken,
-  IdempotencyKey,
-  SideEffects,
-} from "../../shared/kernel/durability";
+import type { FenceToken, IdempotencyKey, SideEffects } from "../../shared/kernel/durability";
 import type { AdapterError, ProcessRunner } from "../../shared/kernel/ports";
 import { err, ok, type Result } from "../../shared/kernel/result";
+import { durabilityFailure } from "../../shared/kernel/work-lease";
 import { runOrFail } from "../process/run-or-fail";
 import { classifyGhError, runGhJson } from "./gh-json";
 
@@ -51,11 +47,6 @@ export const withMarker = (body: string, key: IdempotencyKey): string =>
 
 export const labelMissing = (stderr: string): boolean =>
   /label.*not found|not found.*label|could not add label/i.test(stderr);
-
-export const fenceError = (e: DurabilityError): AdapterError =>
-  e.kind === "transient" || e.kind === "not_found"
-    ? { kind: e.kind, message: e.message }
-    : { kind: "failed", message: `${e.kind}: ${e.message}` };
 
 export const parseIssueUrl = (stdout: string): Result<number, AdapterError> => {
   const match = /\/issues\/(\d+)$/.exec(stdout.trim())?.[1];
@@ -196,12 +187,12 @@ export async function runFencedWrite<T>(
     return err({ kind: "failed", message: "F10: SideEffects ledger required for fenced writes" });
   }
   const begun = await sideEffects.begin(fence, key);
-  if (!begun.ok) return err(fenceError(begun.error));
+  if (!begun.ok) return err(durabilityFailure(begun.error));
   if (begun.value.state === "done") return ok(onDone(begun.value.result));
   const outcome = await act();
   if (!outcome.ok) return outcome;
   const done = await sideEffects.finish(fence, key, outcome.value.record);
-  return done.ok ? ok(outcome.value.value) : err(fenceError(done.error));
+  return done.ok ? ok(outcome.value.value) : err(durabilityFailure(done.error));
 }
 
 export function fencedOutcome(

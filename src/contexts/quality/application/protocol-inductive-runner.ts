@@ -6,7 +6,9 @@
  * inductively, and compiles/verifies the emitted Lean 4 theorem with `lean` when present.
  */
 
+import { addCounts } from "../../../shared/kernel/counters";
 import type { WorkspaceStore } from "../../../shared/kernel/ports";
+import { runZ3, solverAnswer } from "../../../shared/kernel/solver";
 import { wordFor } from "../../../shared/kernel/text";
 import {
   BROKEN_UNFENCED_LEASE_PROTOCOL,
@@ -32,32 +34,10 @@ export interface ProtocolInductiveOptions {
   readonly requireLean?: boolean;
 }
 
-async function bumpV18InductiveTelemetry(ws: WorkspaceStore): Promise<void> {
-  if (!ws.home) return;
-  const path = `${ws.home}/.shipwright/v18-telemetry.json`;
-  const raw = await ws.readText(path).catch(() => null);
-  let cur: Record<string, unknown> = {};
-  if (raw) {
-    try {
-      const p = JSON.parse(raw) as unknown;
-      if (p && typeof p === "object" && !Array.isArray(p)) cur = p as Record<string, unknown>;
-    } catch {
-      cur = {};
-    }
-  }
-  cur.inductiveProofsPassed =
-    (typeof cur.inductiveProofsPassed === "number" ? cur.inductiveProofsPassed : 0) + 1;
-  cur.lastUpdatedAt = new Date().toISOString();
-  await ws.writeText(path, `${JSON.stringify(cur, null, 2)}\n`).catch(() => {});
-}
-
 async function runZ3Status(ws: WorkspaceStore, smt2: string): Promise<"unsat" | "sat" | "error"> {
-  const r = await ws
-    .run(["z3", "-in"], { stdin: smt2, timeoutMs: 20_000 })
-    .catch(() => ({ exitCode: 127, stdout: "", stderr: "", timedOut: false }));
-  const first = r.stdout.trim().split("\n")[0]?.trim() ?? "";
-  if (first === "unsat" || first === "sat") return first;
-  return "error";
+  const r = await runZ3(ws, smt2, 20_000);
+  const answer = solverAnswer(r.stdout);
+  return answer === "unknown" ? "error" : answer;
 }
 
 function randomTag(): string {
@@ -134,7 +114,7 @@ async function runInductiveFile(
     runZ3Status(ws, q.stepSmt2),
   ]);
   const passed = nonVac === "sat" && base === "unsat" && step === "unsat";
-  if (passed) await bumpV18InductiveTelemetry(ws);
+  if (passed) await addCounts(ws, "v18", { inductiveProofsPassed: 1 });
   const report = {
     schema: "protocol-inductive-report-1",
     mode: "file-k-induction",
@@ -200,7 +180,7 @@ export async function runProtocolInductiveMode(
   const leanOk = opts.requireLean ? leanRes.proved : !leanRes.available || leanRes.proved;
   const passed =
     leaseUnboundedProved && sagaUnboundedProved && unfencedRejectedInductively && leanOk;
-  if (passed) await bumpV18InductiveTelemetry(ws);
+  if (passed) await addCounts(ws, "v18", { inductiveProofsPassed: 1 });
   const report = {
     schema: "protocol-inductive-report-1",
     mode: "unbounded-k-induction",

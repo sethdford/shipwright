@@ -4,7 +4,8 @@ import { ISSUE_KINDS, OUTCOME_RESULTS, TIERS } from "../../contexts/intelligence
 import type { Durability } from "../../shared/kernel/durability";
 import type { AdapterError } from "../../shared/kernel/ports";
 import { err, ok, type Result } from "../../shared/kernel/result";
-import { appendStateEntry, toAdapterError } from "./state-lease";
+import { durabilityFailure } from "../../shared/kernel/work-lease";
+import { appendStateEntry } from "./state-lease";
 
 export const ROUTING_RUN_ID = "state:routing";
 
@@ -37,7 +38,7 @@ export class DurabilityRoutingLog implements RoutingLog {
 
   async read(): Promise<Result<readonly RoutingRecord[], AdapterError>> {
     const entries = await this.durability.journal.read(ROUTING_RUN_ID);
-    if (!entries.ok) return err(toAdapterError(entries.error));
+    if (!entries.ok) return err(durabilityFailure(entries.error));
     const out: RoutingRecord[] = [];
     for (const entry of entries.value) {
       const parsed = RoutingEntry.safeParse(entry.data);

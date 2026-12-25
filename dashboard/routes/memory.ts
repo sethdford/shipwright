@@ -1,19 +1,12 @@
 import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
-import { CORS_HEADERS } from "../middleware/constants.js";
+import { jsonRes } from "../middleware/json.js";
 import type { DaemonEvent } from "../types/index.js";
 
 export interface MemoryRouteDeps {
   memoryDir: string;
   readMemoryFiles: (filename: string) => unknown[];
   readEvents: () => DaemonEvent[];
-}
-
-function jsonRes(payload: unknown, status = 200): Response {
-  return new Response(JSON.stringify(payload), {
-    status,
-    headers: { "Content-Type": "application/json", ...CORS_HEADERS },
-  });
 }
 
 function handleFailurePatterns(deps: MemoryRouteDeps): Response {

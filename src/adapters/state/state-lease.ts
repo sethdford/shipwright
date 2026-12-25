@@ -2,6 +2,7 @@ import { randomUUID } from "node:crypto";
 import type { Durability, DurabilityError, FenceToken } from "../../shared/kernel/durability";
 import type { AdapterError } from "../../shared/kernel/ports";
 import { err, ok, type Result } from "../../shared/kernel/result";
+import { durabilityFailure, finishWork } from "../../shared/kernel/work-lease";
 
 const DEFAULT_LEASE_MS = 10_000;
 /** Every writer of a stream takes its turn, also those on other machines when they share the store. */
@@ -12,13 +13,6 @@ export interface StateLeaseOptions {
   readonly leaseMs?: number;
   readonly maxAttempts?: number;
   readonly retryDelayMs?: number;
-}
-
-export function toAdapterError(error: DurabilityError): AdapterError {
-  if (error.kind === "transient" || error.kind === "not_found") {
-    return { kind: error.kind, message: error.message };
-  }
-  return { kind: "failed", message: `${error.kind}: ${error.message}` };
 }
 
 /** One try: the lease, null when somebody else holds it, or why it did not work. */
@@ -54,7 +48,7 @@ async function acquireLease(
     if (lease.ok && lease.value) return ok(lease.value);
     const isLast = attempt === maxAttempts;
     if (!lease.ok && (isLast || lease.error.kind !== "transient")) {
-      return err(toAdapterError(lease.error));
+      return err(durabilityFailure(lease.error));
     }
     if (!isLast) await Bun.sleep(retryDelayMs);
   }
@@ -73,14 +67,7 @@ export async function withStateLease<T>(
 ): Promise<Result<T, AdapterError>> {
   const lease = await acquireLease(durability, streamId, options);
   if (!lease.ok) return lease;
-  let outcome: "succeeded" | "failed" = "failed";
-  try {
-    const result = await fn(lease.value);
-    outcome = result.ok ? "succeeded" : "failed";
-    return result;
-  } finally {
-    await durability.queue.complete(lease.value, outcome);
-  }
+  return finishWork(durability.queue, lease.value, fn);
 }
 
 export function appendStateEntry(
@@ -92,6 +79,6 @@ export function appendStateEntry(
 ): Promise<Result<void, AdapterError>> {
   return withStateLease(durability, streamId, async (fence) => {
     const wrote = await durability.journal.append(fence, { type, at, data });
-    return wrote.ok ? ok(undefined) : err(toAdapterError(wrote.error));
+    return wrote.ok ? ok(undefined) : err(durabilityFailure(wrote.error));
   });
 }

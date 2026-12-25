@@ -3,7 +3,9 @@
  * Executes live Z3 on compiled CVE exploit + benign-preservation obligations and
  * persists telemetry to `~/.shipwright/patchguard-audit.json`.
  */
+
 import type { WorkspaceStore } from "../../../shared/kernel/ports";
+import { runZ3, solverAnswer } from "../../../shared/kernel/solver";
 import { parseZ3Output } from "../domain/formal-prover";
 import {
   compilePatchGuardObligations,
@@ -23,11 +25,11 @@ async function solvePatchGuardObligation(
   ws: WorkspaceStore,
 ): Promise<PatchGuardVerdict> {
   const [expProc, benProc] = await Promise.all([
-    ws.run(["z3", "-smt2", "-in"], { stdin: ob.exploitSmt2, timeoutMs: 15_000 }),
-    ws.run(["z3", "-smt2", "-in"], { stdin: ob.benignSmt2, timeoutMs: 15_000 }),
+    runZ3(ws, ob.exploitSmt2),
+    runZ3(ws, ob.benignSmt2),
   ]);
   const exp = parseZ3Output(expProc.stdout);
-  const benignPreserved = benProc.stdout.trimStart().startsWith("sat");
+  const benignPreserved = solverAnswer(benProc.stdout) === "sat";
   if (!benignPreserved) {
     return {
       cveId: ob.cveId,

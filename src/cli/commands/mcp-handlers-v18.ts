@@ -2,15 +2,13 @@
  * Shipwright v18.0 (ADR-0043): Pure in-process MCP handlers for the 4 new governed v18 tools
  * (`enclave`, `compose`, `chaos`, `autopilot`) — bringing Shipwright to 36 governed MCP tools.
  */
+
 import { type AutopilotReceipt, verifyAutopilotReceipt } from "../../contexts/delivery";
-import {
-  complianceSha256Hex,
-  type HardwareAttestationQuote,
-  verifyBoundEnclaveQuote,
-} from "../../contexts/governance";
+import { type HardwareAttestationQuote, verifyBoundEnclaveQuote } from "../../contexts/governance";
 import type { McpToolHandler } from "../../contexts/integrations";
 import { analyzeCompositionTopology, type CompositionTopology } from "../../contexts/orchestration";
 import { CHAOS_SCENARIOS, synthesizeChaosRegression } from "../../contexts/quality";
+import { sha256Hex } from "../../shared/kernel/sha256";
 import { type McpArgs, needObject, needText } from "./mcp-args";
 
 /** These handlers have no keyring, so they check integrity and never vouch for who made the file. */
@@ -54,7 +52,7 @@ function handleChaosSynthesize(a: McpArgs) {
 
 function handleAutopilotVerify(a: McpArgs) {
   const receipt = needObject<AutopilotReceipt>(a, "receipt");
-  const check = verifyAutopilotReceipt(receipt, complianceSha256Hex);
+  const check = verifyAutopilotReceipt(receipt, sha256Hex);
   return { intact: check.verified, violations: check.violations, sealedByTrustedKey: false };
 }
 

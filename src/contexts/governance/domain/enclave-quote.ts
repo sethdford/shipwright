@@ -3,13 +3,10 @@
  * supporting AMD SEV-SNP, Intel TDX, AWS Nitro Enclaves, and TPM 2.0 PCR quotes
  * bound cryptographically to WOTS-SHA256-w16 receipts and RFC 6962 log entries.
  */
+
 import type { ReceiptSeal } from "../../../shared/kernel/receipt-seal";
-import {
-  complianceSha256Hex,
-  signDigestWots,
-  verifyDigestWots,
-  type WotsSignatureBundle,
-} from "./compliance-wots";
+import { sha256Hex } from "../../../shared/kernel/sha256";
+import { signWots, type WotsSignature, wotsProblems } from "../../../shared/kernel/wots";
 
 export type EnclavePlatform = "amd-sev-snp" | "intel-tdx" | "aws-nitro" | "tpm2-pcr";
 
@@ -22,7 +19,7 @@ export interface HardwareAttestationQuote {
   readonly nonce: string;
   readonly boundReceiptDigest: string;
   readonly quoteDigest: string;
-  readonly wotsBinding: WotsSignatureBundle;
+  readonly wotsBinding: WotsSignature;
   readonly seal?: ReceiptSeal;
 }
 
@@ -52,7 +49,7 @@ export function computeQuoteDigest(q: {
   readonly nonce: string;
   readonly boundReceiptDigest: string;
 }): string {
-  return complianceSha256Hex(
+  return sha256Hex(
     JSON.stringify([
       "enclave-quote-v1",
       q.platform,
@@ -80,7 +77,7 @@ export function createBoundEnclaveQuote(input: {
     schema: "hardware-enclave-quote-v1",
     ...input,
     quoteDigest,
-    wotsBinding: signDigestWots(quoteDigest, `enclave:${input.seed}`),
+    wotsBinding: signWots("cmp", quoteDigest, `enclave:${input.seed}`),
   };
 }
 
@@ -158,7 +155,7 @@ export function verifyBoundEnclaveQuote(
   const violations = checkQuotePolicy(quote, policy);
   const recomputed = computeQuoteDigest(quote);
   if (recomputed !== quote.quoteDigest) violations.push("quoteDigest mismatch (tampered quote).");
-  violations.push(...verifyDigestWots(quote.wotsBinding, recomputed));
+  violations.push(...wotsProblems("cmp", quote.wotsBinding, recomputed));
   return {
     verified: violations.length === 0,
     platform: String(quote.platform ?? "unknown"),

@@ -12,6 +12,8 @@
  * expensive test suites, digital twins, or LLM peer reviews execute.
  */
 
+import { clamp01 } from "../../../shared/kernel/numbers";
+
 export interface VerificationProbe {
   readonly id: string;
   readonly label: string;
@@ -95,11 +97,6 @@ export const DEFAULT_VERIFICATION_PROBES: readonly VerificationProbe[] = [
   },
 ];
 
-function clampProb(p: number): number {
-  if (!Number.isFinite(p)) return 0;
-  return Math.max(0, Math.min(1, p));
-}
-
 function round6(n: number): number {
   return Math.round(n * 1_000_000) / 1_000_000;
 }
@@ -112,12 +109,12 @@ export function shouldKillEarly(
 ): boolean {
   const c1 = Math.max(0, stageCostUsd);
   const c2 = Math.max(0, remainingCostUsd);
-  const pKill = clampProb(failureProb);
+  const pKill = clamp01(failureProb);
   return c1 < pKill * c2;
 }
 
 function probeScore(probe: VerificationProbe): number {
-  return clampProb(probe.pKill) / Math.max(1e-6, Math.max(0, probe.costUsd));
+  return clamp01(probe.pKill) / Math.max(1e-6, Math.max(0, probe.costUsd));
 }
 
 /** Plans the optimal Kill-First BOED execution order and expected cost savings. */
@@ -160,7 +157,7 @@ function computeLadderSteps(
     const p = sorted[i];
     if (!p) continue;
     const cost = Math.max(0, p.costUsd);
-    const pKill = clampProb(p.pKill);
+    const pKill = clamp01(p.pKill);
     remainingFlat = Math.max(0, remainingFlat - cost);
     const stageExpected = round6(survival * cost);
     expectedCost += stageExpected;

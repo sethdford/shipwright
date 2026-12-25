@@ -1,7 +1,7 @@
 {
   "$schema": "http://json-schema.org/draft-07/schema#",
   "title": "Shipwright Policy",
-  "description": "Central policy for Shipwright — timeouts, limits, thresholds, risk tiers, merge gates. Single source of truth for the Code Factory pattern.",
+  "description": "Risk tiers, merge checks, docs drift, evidence and review-bot settings for the Code Factory pattern. Every setting here is read by code (ADR-0068).",
   "type": "object",
   "required": ["version"],
   "properties": {
@@ -142,167 +142,21 @@
       },
       "additionalProperties": false
     },
-    "harnessGapPolicy": {
-      "type": "object",
-      "description": "Incident-to-harness loop: every regression must produce a test case within SLA.",
-      "properties": {
-        "enabled": { "type": "boolean" },
-        "p0SlaHours": { "type": "integer", "minimum": 1 },
-        "p1SlaHours": { "type": "integer", "minimum": 1 },
-        "p2SlaHours": { "type": "integer", "minimum": 1 },
-        "autoCreateGapIssue": { "type": "boolean" },
-        "requireTestCaseBeforeClose": { "type": "boolean" }
-      },
-      "additionalProperties": false
-    },
     "codeReviewAgent": {
       "type": "object",
       "description": "Code review agent configuration — provider-agnostic settings for rerun, resolve, and remediation.",
       "properties": {
-        "provider": { "type": "string" },
         "rerunMarker": { "type": "string" },
         "timeoutMinutes": { "type": "integer", "minimum": 1 },
-        "treatVulnerabilityLanguageAsActionable": { "type": "boolean" },
-        "treatWeakConfidenceAsActionable": { "type": "boolean" },
         "autoResolveBotsOnlyThreads": { "type": "boolean" },
         "neverAutoResolveHumanThreads": { "type": "boolean" }
-      },
-      "additionalProperties": false
-    },
-    "daemon": {
-      "type": "object",
-      "properties": {
-        "poll_interval_seconds": { "type": "integer", "minimum": 1 },
-        "health_heartbeat_timeout": { "type": "integer", "minimum": 1 },
-        "stage_timeouts": {
-          "type": "object",
-          "additionalProperties": { "type": "integer", "minimum": 1 }
-        },
-        "auto_scale_interval_cycles": { "type": "integer", "minimum": 1 },
-        "optimize_interval_cycles": { "type": "integer", "minimum": 1 },
-        "stale_reaper_interval_cycles": { "type": "integer", "minimum": 1 },
-        "stale_timeout_multiplier": { "type": "integer", "minimum": 1 },
-        "stale_state_hours": { "type": "integer", "minimum": 1 }
-      },
-      "additionalProperties": false
-    },
-    "pipeline": {
-      "type": "object",
-      "properties": {
-        "max_iterations_default": { "type": "integer", "minimum": 1 },
-        "max_cycles_convergence_cap": { "type": "integer", "minimum": 1 },
-        "coverage_threshold_percent": {
-          "type": "integer",
-          "minimum": 0,
-          "maximum": 100
-        },
-        "quality_gate_score_threshold": {
-          "type": "integer",
-          "minimum": 0,
-          "maximum": 100
-        },
-        "memory_baseline_fallback_percent": {
-          "type": "integer",
-          "minimum": 0,
-          "maximum": 100
-        },
-        "memory_inject_fallback_percent": {
-          "type": "integer",
-          "minimum": 0,
-          "maximum": 100
-        }
-      },
-      "additionalProperties": false
-    },
-    "quality": {
-      "type": "object",
-      "properties": {
-        "coverage_threshold": {
-          "type": "integer",
-          "minimum": 0,
-          "maximum": 100
-        },
-        "gate_score_threshold": {
-          "type": "integer",
-          "minimum": 0,
-          "maximum": 100
-        },
-        "audit_weights": {
-          "type": "object",
-          "properties": {
-            "test_pass": { "type": "integer", "minimum": 0 },
-            "coverage": { "type": "integer", "minimum": 0 },
-            "security": { "type": "integer", "minimum": 0 },
-            "architecture": { "type": "integer", "minimum": 0 },
-            "correctness": { "type": "integer", "minimum": 0 }
-          },
-          "additionalProperties": false
-        }
-      },
-      "additionalProperties": false
-    },
-    "strategic": {
-      "type": "object",
-      "properties": {
-        "max_issues_per_cycle": { "type": "integer", "minimum": 1 },
-        "cooldown_seconds": { "type": "integer", "minimum": 0 },
-        "overlap_threshold_percent": {
-          "type": "integer",
-          "minimum": 0,
-          "maximum": 100
-        },
-        "strategy_lines": { "type": "integer", "minimum": 1 }
       },
       "additionalProperties": false
     },
     "sweep": {
       "type": "object",
       "properties": {
-        "cron_minutes": { "type": "integer", "minimum": 1 },
-        "stuck_threshold_hours": { "type": "integer", "minimum": 1 },
-        "retry_template": { "type": "string" },
-        "retry_max_iterations": { "type": "integer", "minimum": 1 },
-        "stuck_retry_max_iterations": { "type": "integer", "minimum": 1 }
-      },
-      "additionalProperties": false
-    },
-    "hygiene": {
-      "type": "object",
-      "properties": {
-        "artifact_age_days": { "type": "integer", "minimum": 1 }
-      },
-      "additionalProperties": false
-    },
-    "recruit": {
-      "type": "object",
-      "properties": {
-        "self_tune_min_matches": { "type": "integer", "minimum": 1 },
-        "self_tune_min_success_rate": {
-          "type": "integer",
-          "minimum": 0,
-          "maximum": 100
-        },
-        "match_confidence_threshold": {
-          "type": "number",
-          "minimum": 0,
-          "maximum": 1
-        },
-        "max_match_history_size": { "type": "integer", "minimum": 1 },
-        "max_profile_task_history": { "type": "integer", "minimum": 1 },
-        "meta_learning_accuracy_floor": {
-          "type": "integer",
-          "minimum": 0,
-          "maximum": 100
-        },
-        "auto_evolve_after_outcomes": { "type": "integer", "minimum": 1 },
-        "llm_timeout_seconds": { "type": "integer", "minimum": 1 },
-        "default_model": { "type": "string" },
-        "promote_threshold_tasks": { "type": "integer", "minimum": 1 },
-        "promote_threshold_success_rate": {
-          "type": "integer",
-          "minimum": 0,
-          "maximum": 100
-        }
+        "stuck_threshold_hours": { "type": "integer", "minimum": 1 }
       },
       "additionalProperties": false
     }

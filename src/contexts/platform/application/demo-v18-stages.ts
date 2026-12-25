@@ -3,45 +3,18 @@
  * pillars (`protocol --inductive`, `zk --circuit`, `enclave`, `compose`, `chaos`, `autopilot`),
  * bringing `shipwright demo` to 43 verified stages.
  */
+import { parseObject } from "../../../shared/kernel/json";
 import type { WorkspaceStore } from "../../../shared/kernel/ports";
 import type { DemoStageResult } from "../domain/demo";
+import { timedStage } from "./demo-stage";
 
 type ResolveArgv = (ws: WorkspaceStore, args: readonly string[]) => Promise<readonly string[]>;
-
-async function timed(
-  id: string,
-  title: string,
-  fn: () => Promise<{ readonly passed: boolean; readonly detail: string }>,
-): Promise<DemoStageResult> {
-  const start = Date.now();
-  try {
-    const r = await fn();
-    return { id, title, passed: r.passed, durationMs: Date.now() - start, detail: r.detail };
-  } catch (err: unknown) {
-    return {
-      id,
-      title,
-      passed: false,
-      durationMs: Date.now() - start,
-      detail: err instanceof Error ? err.message : String(err),
-    };
-  }
-}
-
-function parseJson(raw: string): Record<string, unknown> {
-  try {
-    const p = JSON.parse(raw.trim());
-    return p && typeof p === "object" ? (p as Record<string, unknown>) : {};
-  } catch {
-    return {};
-  }
-}
 
 async function stageV18InductiveZk(
   ws: WorkspaceStore,
   resolve: ResolveArgv,
 ): Promise<DemoStageResult> {
-  return timed(
+  return timedStage(
     "v18-inductive-zk",
     "v18.0 Pillars 1-2: Unbounded k-Induction+Lean4 & Rust 255-bit ZK Circuit",
     async () => {
@@ -49,8 +22,8 @@ async function stageV18InductiveZk(
         ws.run(await resolve(ws, ["protocol", "--inductive", "--json"]), { timeoutMs: 30_000 }),
         ws.run(await resolve(ws, ["zk", "--circuit", "--json"]), { timeoutMs: 30_000 }),
       ]);
-      const d1 = parseJson(ind.stdout);
-      const d2 = parseJson(zk.stdout);
+      const d1 = parseObject(ind.stdout);
+      const d2 = parseObject(zk.stdout);
       const ok =
         ind.exitCode === 0 && d1.passed === true && zk.exitCode === 0 && d2.passed === true;
       return {
@@ -62,14 +35,14 @@ async function stageV18InductiveZk(
 }
 
 async function stageV18Enclave(ws: WorkspaceStore, resolve: ResolveArgv): Promise<DemoStageResult> {
-  return timed(
+  return timedStage(
     "v18-enclave",
     "v18.0 Pillar 3: RFC 6962 Transparency Log & Hardware Enclave Quote",
     async () => {
       const res = await ws.run(await resolve(ws, ["enclave", "demo", "--json"]), {
         timeoutMs: 20_000,
       });
-      const d = parseJson(res.stdout);
+      const d = parseObject(res.stdout);
       const ok = res.exitCode === 0 && d.passed === true && d.rfc6962ConsistencyProved === true;
       return {
         passed: ok,
@@ -83,7 +56,7 @@ async function stageV18ComposeChaos(
   ws: WorkspaceStore,
   resolve: ResolveArgv,
 ): Promise<DemoStageResult> {
-  return timed(
+  return timedStage(
     "v18-compose-chaos",
     "v18.0 Pillars 4-5: Assume-Guarantee Compose & ddmin Chaos Synthesizer",
     async () => {
@@ -91,8 +64,8 @@ async function stageV18ComposeChaos(
         ws.run(await resolve(ws, ["compose", "demo", "--json"]), { timeoutMs: 25_000 }),
         ws.run(await resolve(ws, ["chaos", "demo", "--json"]), { timeoutMs: 25_000 }),
       ]);
-      const d1 = parseJson(comp.stdout);
-      const d2 = parseJson(ch.stdout);
+      const d1 = parseObject(comp.stdout);
+      const d2 = parseObject(ch.stdout);
       const ok =
         comp.exitCode === 0 && d1.passed === true && ch.exitCode === 0 && d2.passed === true;
       return {
@@ -107,14 +80,14 @@ async function stageV18Autopilot(
   ws: WorkspaceStore,
   resolve: ResolveArgv,
 ): Promise<DemoStageResult> {
-  return timed(
+  return timedStage(
     "v18-autopilot",
     "v18.0 Pillar 6: Live Closed-Loop Proof-Carrying Autopilot",
     async () => {
       const res = await ws.run(await resolve(ws, ["autopilot", "demo", "--json"]), {
         timeoutMs: 35_000,
       });
-      const d = parseJson(res.stdout);
+      const d = parseObject(res.stdout);
       const ok = res.exitCode === 0 && d.passed === true;
       return {
         passed: ok,

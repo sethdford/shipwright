@@ -3,6 +3,8 @@
  * Pure domain (F1): no I/O or Node/Bun built-ins.
  */
 
+import { formatDuration } from "../../../shared/kernel/text";
+
 export interface RetroEvent {
   readonly ts?: string;
   readonly ts_epoch?: number;
@@ -24,16 +26,6 @@ export interface SprintAnalysis {
   readonly avg_duration_s: number;
   readonly slowest_stage: string | null;
   readonly agents: readonly string[];
-}
-
-export function formatRetroDuration(seconds: number): string {
-  const s = Math.max(0, Math.floor(seconds));
-  const h = Math.floor(s / 3600);
-  const m = Math.floor((s % 3600) / 60);
-  const rem = s % 60;
-  if (h > 0) return `${h}h ${m}m ${rem}s`;
-  if (m > 0) return `${m}m ${rem}s`;
-  return `${rem}s`;
 }
 
 const FINISHED = ["pipeline.completed", "pipeline_complete", "pipeline_failed"];
@@ -111,7 +103,7 @@ export function renderRetroHelp(): string {
 export function renderRetroSummary(analysis: SprintAnalysis): string {
   const quality = analysis.quality_score === null ? "no data" : `${analysis.quality_score}%`;
   return [
-    `▸ Sprint Summary (${analysis.total} runs, quality=${quality}, avg=${formatRetroDuration(analysis.avg_duration_s)})`,
+    `▸ Sprint Summary (${analysis.total} runs, quality=${quality}, avg=${formatDuration(analysis.avg_duration_s)})`,
     JSON.stringify(analysis),
   ].join("\n");
 }

@@ -1,3 +1,4 @@
+import { fnv1a } from "../../../shared/kernel/fnv";
 /**
  * Wave E3: AI Architect / Product Lead & Bidirectional Spec-Code Drift Detector.
  * Pure domain logic — decomposes high-level goals into codebase-grounded executable
@@ -43,15 +44,6 @@ export interface SpecDriftReport {
   readonly inSync: boolean;
   readonly changedPaths: readonly string[];
   readonly findings: readonly SpecDriftFinding[];
-}
-
-function fnv1a(input: string): string {
-  let h = 2166136261;
-  for (let i = 0; i < input.length; i++) {
-    h ^= input.charCodeAt(i);
-    h = Math.imul(h, 16777619) >>> 0;
-  }
-  return h.toString(16).padStart(8, "0");
 }
 
 function tokenizeGoal(goal: string): string[] {

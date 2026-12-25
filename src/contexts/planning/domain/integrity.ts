@@ -1,5 +1,6 @@
+import { isTestPath } from "../../../shared/kernel/test-path";
 import { anyOf } from "../../../shared/kernel/text";
-import { isTestConfigPath, isTestPath } from "./test-path";
+import { isTestConfigPath } from "./test-path";
 
 /**
  * Guards the tests against the agent that is graded by them. Given the diff from the commit

@@ -3,7 +3,8 @@
  * cause with every run that hit it. Pure (F1). It only proposes issues; `retro runs --file` files
  * them (application/retro-file.ts, ADR-0055).
  */
-import { fnv1a, normalizeErrorLine } from "./fingerprint";
+import { fnv1a } from "../../../shared/kernel/fnv";
+import { normalizeErrorLine } from "./fingerprint";
 
 /** The fields of a `pipeline.completed` event that the retro reads. */
 export interface RetroRunEvent {

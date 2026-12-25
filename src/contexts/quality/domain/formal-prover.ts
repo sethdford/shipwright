@@ -3,6 +3,7 @@
  * Negates safety invariants so `unsat` = mathematically PROVED across all inputs and `sat` = concrete counterexample.
  */
 
+import { solverAnswer } from "../../../shared/kernel/solver";
 import {
   BUILTIN_OBLIGATIONS,
   type FormalObligation,
@@ -131,11 +132,7 @@ export function parseZ3Output(stdout: string): {
   readonly status: ProofStatus;
   readonly counterexample?: Readonly<Record<string, string>>;
 } {
-  const lines = stdout
-    .split("\n")
-    .map((l) => l.trim())
-    .filter(Boolean);
-  const first = lines[0]?.toLowerCase() ?? "";
+  const first = solverAnswer(stdout);
   if (first === "unsat") return { status: "proved" };
   if (first === "sat") {
     const model: Record<string, string> = {};

@@ -1,9 +1,11 @@
 /** The subtasks that `shipwright decompose` keeps for an issue, and the pipeline's way to them. */
+
 import type { Durability } from "../../shared/kernel/durability";
 import type { AdapterError, ProcessRunner } from "../../shared/kernel/ports";
 import { err, ok, type Result } from "../../shared/kernel/result";
+import { durabilityFailure } from "../../shared/kernel/work-lease";
 import { runOrFail } from "../process/run-or-fail";
-import { toAdapterError, withStateLease } from "./state-lease";
+import { withStateLease } from "./state-lease";
 
 const runOf = (issue: number | string): string => `planning:decompose:plan:${issue}`;
 
@@ -33,7 +35,7 @@ export async function saveSubtaskPlan(
       type: "decompose.plan",
       data: { repository, subtasks: plan.subtasks },
     });
-    return res.ok ? ok(undefined) : err(toAdapterError(res.error));
+    return res.ok ? ok(undefined) : err(durabilityFailure(res.error));
   });
 }
 

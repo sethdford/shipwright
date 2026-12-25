@@ -3,11 +3,11 @@
  * Proof-Carrying Mesh (Merkle-Chained Fleet Proof Registry + Transitive Dependency
  * Verifier + Signed Proof-Carrying A2A v1.0 Handoffs).
  */
+
 import { byCodeUnit } from "../../../shared/kernel/order";
 import type { ReceiptSeal } from "../../../shared/kernel/receipt-seal";
-import { meshSha256Hex, signMeshWots, verifyMeshWots } from "./mesh-crypto";
-
-export { meshSha256Hex };
+import { sha256Hex } from "../../../shared/kernel/sha256";
+import { signWots, wotsProblems } from "../../../shared/kernel/wots";
 
 export interface FleetRepoEnvelope {
   readonly repoId: string;
@@ -60,7 +60,7 @@ function computeEntryHash(e: {
   readonly receiptDigest: string;
   readonly prevHash: string;
 }): string {
-  return meshSha256Hex(
+  return sha256Hex(
     `fleet-entry-v1|${e.repoId}|${e.org}|${e.commitSha}|${e.contractDigest}|${e.receiptDigest}|${e.prevHash}`,
   );
 }
@@ -80,11 +80,11 @@ export function buildFleetProofRegistry(
   let prevHash = "0".repeat(64);
   for (const r of repos) {
     const entryHash = computeEntryHash({ ...r, prevHash });
-    const sig = signMeshWots(entryHash, `${seedPrefix}:${r.repoId}`);
+    const sig = signWots("mesh", entryHash, `${seedPrefix}:${r.repoId}`);
     entries.push({ ...r, prevHash, entryHash, ...sig });
     prevHash = entryHash;
   }
-  const merkleRoot = meshSha256Hex(`fleet-root-v1|${entries.map((e) => e.entryHash).join(":")}`);
+  const merkleRoot = sha256Hex(`fleet-root-v1|${entries.map((e) => e.entryHash).join(":")}`);
   return { schema: "fleet-proof-registry-v1", entries, merkleRoot };
 }
 
@@ -98,16 +98,14 @@ function auditRegistryChain(
     if (e.prevHash !== expectedPrev) violations.push(`Hash chain break at '${e.repoId}'.`);
     const recomputed = computeEntryHash(e);
     if (recomputed !== e.entryHash) violations.push(`Tampered entryHash at '${e.repoId}'.`);
-    if (
-      !verifyMeshWots(recomputed, e.wotsPublicKeyHex, e.wotsPublicKeyChains, e.wotsSignatureChains)
-    ) {
+    if (wotsProblems("mesh", e, recomputed).length > 0) {
       violations.push(`Invalid WOTS-SHA256-w16 signature for '${e.repoId}'.`);
     } else {
       validRepos.set(e.repoId, e);
     }
     expectedPrev = e.entryHash;
   }
-  const root = meshSha256Hex(
+  const root = sha256Hex(
     `fleet-root-v1|${(registry.entries ?? []).map((e) => e.entryHash).join(":")}`,
   );
   if (root !== registry.merkleRoot) violations.push("Fleet registry merkleRoot mismatch.");
@@ -153,10 +151,10 @@ export function createProofCarryingA2AHandoff(input: {
   readonly payloadDigest: string;
   readonly seed: string;
 }): ProofCarryingA2AHandoff {
-  const canonicalDigest = meshSha256Hex(
+  const canonicalDigest = sha256Hex(
     `a2a-handoff-v1|${input.taskId}|${input.fromAgent}|${input.toAgent}|${input.targetRepo}|${input.fleetMerkleRoot}|${input.payloadDigest}`,
   );
-  const sig = signMeshWots(canonicalDigest, input.seed);
+  const sig = signWots("mesh", canonicalDigest, input.seed);
   return {
     schema: "a2a-proof-handoff-v1",
     taskId: input.taskId,
@@ -182,20 +180,13 @@ export function verifyProofCarryingA2AHandoff(
   if (expectedMerkleRoot && handoff.fleetMerkleRoot !== expectedMerkleRoot) {
     violations.push("A2A handoff fleetMerkleRoot does not match current fleet registry.");
   }
-  const recomputed = meshSha256Hex(
+  const recomputed = sha256Hex(
     `a2a-handoff-v1|${handoff.taskId}|${handoff.fromAgent}|${handoff.toAgent}|${handoff.targetRepo}|${handoff.fleetMerkleRoot}|${handoff.payloadDigest}`,
   );
   if (recomputed !== handoff.canonicalDigest) {
     violations.push("A2A handoff canonicalDigest mismatch.");
   }
-  if (
-    !verifyMeshWots(
-      recomputed,
-      handoff.wotsPublicKeyHex,
-      handoff.wotsPublicKeyChains,
-      handoff.wotsSignatureChains,
-    )
-  ) {
+  if (wotsProblems("mesh", handoff, recomputed).length > 0) {
     violations.push("A2A handoff WOTS-SHA256-w16 signature invalid.");
   }
   return { verified: violations.length === 0, violations };

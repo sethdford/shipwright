@@ -1,5 +1,7 @@
 /** Pure diff-scoped mutation testing domain for `shipwright mutate` (F1: no I/O). */
+
 import { readFlags } from "../../../shared/kernel/flags";
+import { isTestPath } from "../../../shared/kernel/test-path";
 
 export type MutationOperator =
   "equality" | "relational" | "logical" | "boolean" | "arithmetic" | "condition" | "string";
@@ -51,11 +53,10 @@ export interface MutateArgs {
 }
 
 const SOURCE_FILE_RE = /\.(?:ts|tsx|js|jsx|mjs|cjs|py|go|rs)$/i;
-const TEST_FILE_RE =
-  /(?:^|\/)(?:tests?|__tests__|spec)\/|\.(?:test|spec|d)\.[a-z]+$|_test\.[a-z]+$/i;
+const TYPES_ONLY_RE = /\.d\.[cm]?ts$/i;
 
 export function isMutableSourceFile(path: string): boolean {
-  return SOURCE_FILE_RE.test(path) && !TEST_FILE_RE.test(path);
+  return SOURCE_FILE_RE.test(path) && !TYPES_ONLY_RE.test(path) && !isTestPath(path);
 }
 
 const wholeOr = (otherwise: number, raw: string | undefined): number =>

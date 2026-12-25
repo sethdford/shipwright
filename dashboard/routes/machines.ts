@@ -1,5 +1,5 @@
 import { existsSync, readFileSync, renameSync, writeFileSync } from "node:fs";
-import { CORS_HEADERS } from "../middleware/constants.js";
+import { jsonRes } from "../middleware/json.js";
 import type { AgentInfo } from "../services/fleet-readers.js";
 
 export interface MachinesRouteDeps {
@@ -23,13 +23,6 @@ export interface MachinesRouteDeps {
   joinCommand: (dashboardUrl: string) => string;
   readJoinTokensFile: () => Array<Record<string, unknown>>;
   sanitizeJoinTokenMetadata: (tokens: Array<Record<string, unknown>>) => unknown;
-}
-
-function jsonRes(payload: unknown, status = 200, extraHeaders: Record<string, string> = {}): Response {
-  return new Response(JSON.stringify(payload), {
-    status,
-    headers: { "Content-Type": "application/json", ...extraHeaders, ...CORS_HEADERS },
-  });
 }
 
 async function handleRegisterMachine(req: Request, deps: MachinesRouteDeps): Promise<Response> {

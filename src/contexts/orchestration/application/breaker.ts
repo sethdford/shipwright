@@ -1,11 +1,7 @@
-import {
-  type DurabilityError,
-  type FenceToken,
-  idempotencyKey,
-  type WorkQueue,
-} from "../../../shared/kernel/durability";
+import { type FenceToken, idempotencyKey, type WorkQueue } from "../../../shared/kernel/durability";
 import type { AdapterError } from "../../../shared/kernel/ports";
 import { err, ok, type Result } from "../../../shared/kernel/result";
+import { withWorkLease } from "../../../shared/kernel/work-lease";
 import type { IncidentOutcome } from "../../integrations";
 import {
   type BreakerPolicy,
@@ -23,13 +19,6 @@ const BREAKER_LEASE_MS = 60_000;
 
 const fail = (message: string) => err<AdapterError>({ kind: "failed", message });
 
-function durabilityFailure(error: DurabilityError): AdapterError {
-  if (error.kind === "transient" || error.kind === "not_found") {
-    return { kind: error.kind, message: error.message };
-  }
-  return { kind: "failed", message: `${error.kind}: ${error.message}` };
-}
-
 async function withBreakerFence<T>(
   queue: WorkQueue,
   since: number,
@@ -38,30 +27,15 @@ async function withBreakerFence<T>(
 ): Promise<Result<T, AdapterError>> {
   if (explicit) return fn(explicit);
   const pool = "breaker:incident";
-  const enq = await queue.enqueue({
+  const request = {
     pool,
-    runId: pool,
     dedupeKey: `${pool}:${since}`,
+    workerId: `breaker:${since}`,
+    leaseMs: BREAKER_LEASE_MS,
     payload: { since },
-  });
-  if (!enq.ok && enq.error.kind !== "duplicate") return err(durabilityFailure(enq.error));
-  const claimed = await queue.claim(pool, `breaker:${since}`, BREAKER_LEASE_MS);
-  if (!claimed.ok) return err(durabilityFailure(claimed.error));
-  if (!claimed.value) {
-    return err({
-      kind: "transient",
-      message: "stale_fence: breaker incident lease is held by another worker",
-    });
-  }
-  const { fence } = claimed.value;
-  let outcome: "succeeded" | "failed" = "failed";
-  try {
-    const result = await fn(fence);
-    outcome = result.ok ? "succeeded" : "failed";
-    return result;
-  } finally {
-    await queue.complete(fence, outcome);
-  }
+    held: "stale_fence: breaker incident lease is held by another worker",
+  };
+  return withWorkLease(queue, request, fn);
 }
 
 export interface BreakerReport {

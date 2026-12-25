@@ -1,11 +1,5 @@
 import { expect, test } from "bun:test";
-import {
-  crossPassRate,
-  isTestPath,
-  renderMatrix,
-  type TestMatrix,
-  validSuites,
-} from "./cross-tests";
+import { crossPassRate, renderMatrix, type TestMatrix, validSuites } from "./cross-tests";
 
 // a1's tests pass on a1 and a3, fail on a2. a2 wrote no tests. a3's tests fail on a3 itself.
 const m: TestMatrix = {
@@ -39,21 +33,4 @@ test("the matrix renders as a table with a row per patch", () => {
     "a2 | ✗ | ✓ | ✓",
     "a3 | ✓ | · | ✗",
   ]);
-});
-
-test("test paths are recognised across common layouts", () => {
-  for (const p of [
-    "src/x.test.ts",
-    "lib/a.spec.js",
-    "tests/test_parse.py",
-    "pkg/parse_test.go",
-    "test/unit/foo.rb",
-    "scripts/sw-loop-test.sh",
-    "src/__tests__/a.tsx",
-  ]) {
-    expect(isTestPath(p)).toBe(true);
-  }
-  for (const p of ["src/parse.ts", "testing.md", "src/contest.ts", "latest/x.go"]) {
-    expect(isTestPath(p)).toBe(false);
-  }
 });

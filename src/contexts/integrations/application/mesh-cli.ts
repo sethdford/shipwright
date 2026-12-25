@@ -6,14 +6,16 @@
  * handoffs offline, and rejects tampered or unverified upstreams fail-closed.
  */
 
+import { addCounts } from "../../../shared/kernel/counters";
+import { optionValue } from "../../../shared/kernel/flags";
 import type { WorkspaceStore } from "../../../shared/kernel/ports";
 import { checkReceiptSeal, withSealCheck } from "../../../shared/kernel/receipt-seal";
 import { refuseWithoutInput } from "../../../shared/kernel/sample-data";
+import { sha256Hex } from "../../../shared/kernel/sha256";
 import { wordFor } from "../../../shared/kernel/text";
 import {
   buildFleetProofRegistry,
   createProofCarryingA2AHandoff,
-  meshSha256Hex,
   type ProofCarryingA2AHandoff,
   verifyFederatedMesh,
   verifyProofCarryingA2AHandoff,
@@ -22,30 +24,6 @@ import {
 export interface MeshCliIO {
   out(line: string): void;
   err(line: string): void;
-}
-
-async function bumpV17MeshTelemetry(ws: WorkspaceStore): Promise<void> {
-  if (!ws.home) return;
-  const path = `${ws.home}/.shipwright/v17-telemetry.json`;
-  const raw = await ws.readText(path).catch(() => null);
-  let cur: Record<string, unknown> = {};
-  if (raw) {
-    try {
-      const p = JSON.parse(raw) as unknown;
-      if (p && typeof p === "object" && !Array.isArray(p)) cur = p as Record<string, unknown>;
-    } catch {
-      cur = {};
-    }
-  }
-  cur.meshHandoffsVerified =
-    (typeof cur.meshHandoffsVerified === "number" ? cur.meshHandoffsVerified : 0) + 1;
-  cur.lastUpdatedAt = new Date().toISOString();
-  await ws.writeText(path, `${JSON.stringify(cur, null, 2)}\n`).catch(() => {});
-}
-
-function flagVal(args: readonly string[], flag: string): string | undefined {
-  const idx = args.indexOf(flag);
-  return idx >= 0 && args[idx + 1] ? args[idx + 1] : undefined;
 }
 
 function emitMeshFail(io: MeshCliIO, json: boolean, msg: string): number {
@@ -98,7 +76,7 @@ async function runVerifyHandoffFile(
       integrity,
       await checkReceiptSeal(ws.receiptKeys, "a2a-handoff", digest, parsed?.seal),
     );
-    if (res.verified) await bumpV17MeshTelemetry(ws);
+    if (res.verified) await addCounts(ws, "v17", { meshHandoffsVerified: 1 });
     io.out(
       json
         ? JSON.stringify({ schema: "a2a-handoff-verify-1", filePath, ...res }, null, 2)
@@ -115,22 +93,22 @@ const DEMO_FLEET_REPOS = [
     repoId: "acme/core-ledger",
     org: "acme",
     commitSha: "c10a91f",
-    contractDigest: meshSha256Hex("core-ledger-openapi-v2"),
-    receiptDigest: meshSha256Hex("core-ledger-wots-receipt"),
+    contractDigest: sha256Hex("core-ledger-openapi-v2"),
+    receiptDigest: sha256Hex("core-ledger-wots-receipt"),
   },
   {
     repoId: "acme/auth-gateway",
     org: "acme",
     commitSha: "d82f44b",
-    contractDigest: meshSha256Hex("auth-gateway-proto-v3"),
-    receiptDigest: meshSha256Hex("auth-gateway-wots-receipt"),
+    contractDigest: sha256Hex("auth-gateway-proto-v3"),
+    receiptDigest: sha256Hex("auth-gateway-wots-receipt"),
   },
   {
     repoId: "acme/checkout-web",
     org: "acme",
     commitSha: "e91b77c",
-    contractDigest: meshSha256Hex("checkout-web-v4"),
-    receiptDigest: meshSha256Hex("checkout-web-wots-receipt"),
+    contractDigest: sha256Hex("checkout-web-v4"),
+    receiptDigest: sha256Hex("checkout-web-wots-receipt"),
   },
 ] as const;
 
@@ -154,7 +132,7 @@ function buildDemoMeshAndHandoff() {
     toAgent: "acme-prod-deployer",
     targetRepo: "acme/checkout-web",
     fleetMerkleRoot: registry.merkleRoot,
-    payloadDigest: meshSha256Hex("release-train-v17"),
+    payloadDigest: sha256Hex("release-train-v17"),
     seed: "sw-v17-a2a",
   });
   const handoffOk = verifyProofCarryingA2AHandoff(handoff, registry.merkleRoot).verified;
@@ -175,7 +153,8 @@ async function runMeshDemo(
     buildDemoMeshAndHandoff();
   const passed = cleanMesh.verified && unverifiedCaught && handoffOk && tamperRejected;
   const outPath =
-    flagVal(args, "--out") ?? (ws.home ? `${ws.home}/.shipwright/v17-a2a-handoff.json` : undefined);
+    optionValue(args, "--out") ??
+    (ws.home ? `${ws.home}/.shipwright/v17-a2a-handoff.json` : undefined);
   if (passed && outPath) {
     await ws.writeText(outPath, `${JSON.stringify(handoff, null, 2)}\n`).catch(() => {});
   }
@@ -211,7 +190,7 @@ export async function runMeshCommand(
     );
     return 0;
   }
-  const verifyFile = flagVal(args, "--file");
+  const verifyFile = optionValue(args, "--file");
   if (verifyFile && args[0] === "seal") return runSealHandoffFile(verifyFile, ws, json, io);
   if (verifyFile) return runVerifyHandoffFile(verifyFile, ws, json, io);
   const refused = refuseWithoutInput(args, "mesh", "--file handoff.json", io);

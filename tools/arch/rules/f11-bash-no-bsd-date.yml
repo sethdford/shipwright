@@ -1,13 +1,12 @@
 # F11 (bash portability): BSD-only date flags. `date -j` (parse with -f) and `date -r <epoch>` (BSD
 # reads an epoch, GNU reads a file) fail on GNU/Linux, and callers that default on failure then
-# silently use 0 or "now" (the 1-hour detection cache was never valid on Linux). Use the helpers in
-# scripts/lib/compat.sh instead (date_to_epoch, date_local_to_epoch, epoch_to_iso, epoch_format,
-# date_days_ago, date_add_days). compat.sh itself is the one allowed place. Pinned in
+# silently use 0 or "now" (the 1-hour detection cache was never valid on Linux). Use date_to_epoch in
+# scripts/lib/compat.sh instead, or jq's todate. compat.sh itself is the one allowed place. Pinned in
 # tools/arch/meta.test.ts. Relative-time forms (`date -v`, `date -d "N days ago"`) are not covered.
 id: F11-bash-no-bsd-date
 language: Bash
 severity: error
-message: "F11: BSD-only `date -j` or `date -r <epoch>` fails on GNU date (Linux). Use scripts/lib/compat.sh (date_to_epoch, date_local_to_epoch, epoch_to_iso, epoch_format)."
+message: "F11: BSD-only `date -j` or `date -r <epoch>` fails on GNU date (Linux). Use date_to_epoch (scripts/lib/compat.sh), or jq's todate for the other direction."
 metadata: { owner: "@sethdford", docs: "docs/architecture.md#fitness-rules" }
 files:
   - "scripts/**/*.sh"

@@ -6,11 +6,13 @@
  * (AMD SEV-SNP / Intel TDX / AWS Nitro / TPM 2.0) bound to WOTS-SHA256-w16 receipts.
  */
 
+import { addCounts } from "../../../shared/kernel/counters";
+import { optionValue } from "../../../shared/kernel/flags";
 import type { WorkspaceStore } from "../../../shared/kernel/ports";
 import { checkReceiptSeal, withSealCheck } from "../../../shared/kernel/receipt-seal";
 import { refuseWithoutInput } from "../../../shared/kernel/sample-data";
+import { sha256Hex } from "../../../shared/kernel/sha256";
 import { wordFor } from "../../../shared/kernel/text";
-import { complianceSha256Hex } from "../domain/compliance-wots";
 import {
   createBoundEnclaveQuote,
   type EnclavePlatform,
@@ -31,30 +33,6 @@ export interface EnclaveCliIO {
   err(line: string): void;
 }
 
-async function bumpV18EnclaveTelemetry(ws: WorkspaceStore): Promise<void> {
-  if (!ws.home) return;
-  const path = `${ws.home}/.shipwright/v18-telemetry.json`;
-  const raw = await ws.readText(path).catch(() => null);
-  let cur: Record<string, unknown> = {};
-  if (raw) {
-    try {
-      const p = JSON.parse(raw) as unknown;
-      if (p && typeof p === "object" && !Array.isArray(p)) cur = p as Record<string, unknown>;
-    } catch {
-      cur = {};
-    }
-  }
-  cur.enclaveLogsVerified =
-    (typeof cur.enclaveLogsVerified === "number" ? cur.enclaveLogsVerified : 0) + 1;
-  cur.lastUpdatedAt = new Date().toISOString();
-  await ws.writeText(path, `${JSON.stringify(cur, null, 2)}\n`).catch(() => {});
-}
-
-function flagVal(args: readonly string[], flag: string): string | undefined {
-  const idx = args.indexOf(flag);
-  return idx >= 0 && args[idx + 1] ? args[idx + 1] : undefined;
-}
-
 function runDemoLogChecks() {
   const entries = [
     "v18:entry-0:lean4-cic-verified",
@@ -73,7 +51,7 @@ function runDemoLogChecks() {
 }
 
 function runDemoQuoteChecks(logRoot: string) {
-  const measurement = complianceSha256Hex("shipwright-v18-sev-snp-enclave");
+  const measurement = sha256Hex("shipwright-v18-sev-snp-enclave");
   const policy: EnclaveQuotePolicy = {
     allowedPlatforms: ["amd-sev-snp", "intel-tdx", "aws-nitro", "tpm2-pcr"],
     allowedMeasurements: [measurement],
@@ -123,7 +101,7 @@ function parseVerifyPolicy(
 ):
   | { readonly ok: true; readonly policy: EnclaveQuotePolicy }
   | { readonly ok: false; readonly err: string } {
-  const mRaw = flagVal(args, "--expected-measurement");
+  const mRaw = optionValue(args, "--expected-measurement");
   if (!mRaw) {
     return {
       ok: false,
@@ -137,14 +115,14 @@ function parseVerifyPolicy(
   if (measurements.length === 0 || !measurements.every((m) => SHA_RE.test(m))) {
     return { ok: false, err: "enclave verify-quote [FAIL]: invalid --expected-measurement hex" };
   }
-  const tcbRaw = flagVal(args, "--min-tcb");
+  const tcbRaw = optionValue(args, "--min-tcb");
   const minTcbVersion = tcbRaw !== undefined ? Number(tcbRaw) : 1;
   if (!Number.isInteger(minTcbVersion) || minTcbVersion < 1) {
     return { ok: false, err: "enclave verify-quote [FAIL]: --min-tcb must be a positive integer" };
   }
-  const expectedNonce = flagVal(args, "--expected-nonce");
-  const expectedReceiptDigest = flagVal(args, "--expected-receipt");
-  const trustedPublicKeyHex = flagVal(args, "--trusted-pubkey");
+  const expectedNonce = optionValue(args, "--expected-nonce");
+  const expectedReceiptDigest = optionValue(args, "--expected-receipt");
+  const trustedPublicKeyHex = optionValue(args, "--trusted-pubkey");
   return {
     ok: true,
     policy: {
@@ -164,7 +142,7 @@ async function runVerifyQuoteFile(
   json: boolean,
   io: EnclaveCliIO,
 ): Promise<number> {
-  const file = flagVal(args, "--file");
+  const file = optionValue(args, "--file");
   if (!file)
     return emitVerifyError(
       io,
@@ -181,7 +159,7 @@ async function runVerifyQuoteFile(
     const digest = integrity.verified ? quote.quoteDigest : "";
     const seal = await checkReceiptSeal(ws.receiptKeys, "enclave-quote", digest, quote?.seal);
     const res = { ...withSealCheck(integrity, seal), hardwareSignatureChecked: false };
-    if (res.verified) await bumpV18EnclaveTelemetry(ws);
+    if (res.verified) await addCounts(ws, "v18", { enclaveLogsVerified: 1 });
     io.out(
       json
         ? JSON.stringify({ schema: "enclave-verify-1", file, ...res }, null, 2)
@@ -202,7 +180,7 @@ async function runEnclaveDemo(
   const { incOk, consOk, splitViewRejected, root } = runDemoLogChecks();
   const { validQuote, quoteOk, debugEnclaveRejected } = runDemoQuoteChecks(root);
   const passed = incOk && consOk && splitViewRejected && quoteOk && debugEnclaveRejected;
-  const outPath = flagVal(args, "--out");
+  const outPath = optionValue(args, "--out");
   if (passed && outPath) {
     try {
       await ws.writeText(outPath, `${JSON.stringify(validQuote, null, 2)}\n`);

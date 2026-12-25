@@ -32,3 +32,9 @@ export function readFlags(args: readonly string[], valued: readonly string[]): F
 export function lookUp<T>(table: Readonly<Record<string, T>>, word: string): T | undefined {
   return Object.hasOwn(table, word) ? table[word] : undefined;
 }
+
+/** The word after the option `name`. An option without a word after it counts as not given. */
+export function optionValue(args: readonly string[], name: string): string | undefined {
+  const at = args.indexOf(name);
+  return at < 0 ? undefined : args[at + 1] || undefined;
+}

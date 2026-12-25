@@ -4,6 +4,7 @@
  * Pure F1 domain logic: maps OTLP/SRE alerts to bounded remediations + inverse rollbacks,
  * compiles Z3 QF_LIA blast-radius & quorum safety obligations, and parses Z3 verdicts.
  */
+import { solverAnswer } from "../../../shared/kernel/solver";
 
 export type OpsActionKind =
   "scale_deployment" | "toggle_flag" | "shift_traffic" | "rollback_release" | "ack_incident";
@@ -141,10 +142,7 @@ export function parseZ3OpsVerdict(
   stderr: string,
 ): OpsZ3ProofResult {
   const hasErr = /\(error\b/i.test(stdout) || /\(error\b/i.test(stderr);
-  const first = stdout
-    .split(/\r?\n/)
-    .map((l) => l.trim())
-    .find((l) => l === "unsat" || l === "sat" || l === "unknown");
+  const first = solverAnswer(stdout);
   if (exitCode === 0 && !hasErr && first === "unsat") {
     return {
       proved: true,

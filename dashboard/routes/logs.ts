@@ -1,6 +1,7 @@
 import { existsSync, readdirSync } from "node:fs";
 import { join } from "node:path";
 import { CORS_HEADERS } from "../middleware/constants.js";
+import { jsonRes } from "../middleware/json.js";
 
 export interface LogsAndInspectRouteDeps {
   home: string;
@@ -38,13 +39,6 @@ const REASONING_STAGES = [
   "validate",
   "monitor",
 ];
-
-function jsonRes(payload: unknown, status = 200): Response {
-  return new Response(JSON.stringify(payload), {
-    status,
-    headers: { "Content-Type": "application/json", ...CORS_HEADERS },
-  });
-}
 
 function parseIssueSegment(pathname: string): number | null {
   const issueNum = parseInt(pathname.split("/")[3] || "0", 10);

@@ -3,9 +3,9 @@ import type { CostEntry, CostLedger, DailyBudget } from "../../contexts/orchestr
 import type { Durability } from "../../shared/kernel/durability";
 import type { AdapterError } from "../../shared/kernel/ports";
 import { err, ok, type Result } from "../../shared/kernel/result";
+import { durabilityFailure } from "../../shared/kernel/work-lease";
 import { BUDGET_RUN_ID, COSTS_RUN_ID, DurabilityCostStore } from "./durability-cost-store";
 import { JsonCostLedger } from "./json-cost-ledger";
-import { toAdapterError } from "./state-lease";
 
 /**
  * The spend and the daily cap that `shipwright cost` and the pipeline record, for every gate that
@@ -31,7 +31,7 @@ export class DurabilityCostLedger implements CostLedger {
     let journaled = 0;
     for (const runId of [BUDGET_RUN_ID, COSTS_RUN_ID]) {
       const journal = await this.durability.journal.read(runId);
-      if (!journal.ok) return err(toAdapterError(journal.error));
+      if (!journal.ok) return err(durabilityFailure(journal.error));
       journaled += journal.value.length;
     }
     const budget = await this.readBudget();

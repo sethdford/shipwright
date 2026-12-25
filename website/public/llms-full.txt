@@ -298,7 +298,7 @@ Every step is deterministic. Every decision is traceable to policy. Every merge 
 
 ## 1. Single Machine-Readable Contract
 
-All risk tiers, merge requirements, docs drift rules, evidence specs, and harness gap SLAs live in one file: `config/policy.json`.
+All risk tiers, merge requirements, docs drift rules, and evidence specs live in one file: `config/policy.json`.
 
 ```json
 {
@@ -496,18 +496,10 @@ Every production regression must produce a test case:
 
 ```
 production regression → incident detected → harness gap issue created
-→ test case written → gap resolved → SLA tracked
+→ test case written → gap resolved
 ```
 
 The `shipwright incident` commands that tracked this loop were retired with the bash scripts. Track gaps as GitHub issues, and turn a production trace into a test case with [`shipwright eval`](/shipwright/guides/proof/).
-
-The policy file sets these targets:
-
-- P0: 24 hours to add test case
-- P1: 72 hours
-- P2: 168 hours (1 week)
-
-Gaps that exceed SLA are flagged as overdue. GitHub issues are auto-created for tracking.
 
 ---
 
@@ -605,7 +597,7 @@ Plus the existing CI workflows (`test.yml`, `e2e-smoke.yml`) that run after the 
 5. **Remediation loop** — Findings → patch → validate → push → rerun
 6. **Bot thread cleanup** — Auto-resolve bot-only threads after clean rerun
 7. **Evidence framework** — Machine-verifiable proof for browser, API, database, CLI, webhook, and custom checks
-8. **Harness-gap loop** — Every incident produces a test case within SLA
+8. **Harness-gap loop** — Every incident produces a test case
 
 The result: a repo where agents implement, validate, and are reviewed with deterministic, auditable standards — and the system gets smarter with every run.
 
@@ -6255,19 +6247,6 @@ The intelligence layer adds semantic codebase analysis, predictive risk assessme
 | `intelligence.anomaly_threshold` | `3.0`   | Standard deviations for anomaly detection                 |
 
 All intelligence features degrade gracefully when disabled or when Claude API calls fail. The system falls back to existing static behavior.
-
-## Decision Engine Configuration
-
-The decision engine handles autonomous operational decisions with risk-tiered approval. Configure in `config/policy.json` under the `decision` key.
-
-| Field                               | Default                      | Description                                          |
-| ----------------------------------- | ---------------------------- | ---------------------------------------------------- |
-| `decision.enabled`                  | `true`                       | Enable the autonomous decision engine                |
-| `decision.cycle_interval_seconds`   | `1800`                       | Seconds between decision cycles                      |
-| `decision.tiers_file`               | `config/decision-tiers.json` | Risk tier definitions for decisions                  |
-| `decision.outcome_learning_enabled` | `true`                       | Learn from decision outcomes to improve future calls |
-| `decision.outcome_min_samples`      | `10`                         | Minimum samples before applying learned adjustments  |
-| `decision.dedup_window_days`        | `7`                          | Window for deduplicating identical decisions         |
 
 ## Context Engineering Configuration
 

@@ -5,6 +5,7 @@
  * MAX_FILED_PER_RUN issues per call and MAX_OPEN_RETRO open at once, so a burst of failures cannot
  * flood the queue.
  */
+
 import {
   type Durability,
   type FenceToken,
@@ -13,6 +14,7 @@ import {
 } from "../../../shared/kernel/durability";
 import type { AdapterError } from "../../../shared/kernel/ports";
 import type { Result } from "../../../shared/kernel/result";
+import { withWorkLease } from "../../../shared/kernel/work-lease";
 import { type RetroCause, renderRetroIssue } from "../domain/run-retro";
 
 /** The retro runs once a day (shipwright-retro.yml), so this is also the daily cap. */
@@ -50,24 +52,15 @@ async function fileCause(cause: RetroCause, ports: RetroFilePorts): Promise<stri
       ? `already open as #${dup}: ${cause.id}`
       : `not filed (intake cap reached): ${cause.id}`;
   }
-  const enq = await ports.queue.enqueue({
-    pool: POOL,
-    runId: cause.id,
-    dedupeKey: cause.id,
-    payload: {},
-  });
-  if (!enq.ok && enq.error.kind !== "duplicate")
-    return `not filed (${enq.error.message}): ${cause.id}`;
-  const claimed = await ports.queue.claim(POOL, cause.id, 60_000);
-  if (!claimed.ok || !claimed.value) return `not filed (another retro holds it): ${cause.id}`;
-  const { fence } = claimed.value;
-  const labels = [...RETRO_LABELS];
-  const made = await ports.createIssue(fence, idempotencyKey("run-retro", cause.id), {
-    title,
-    body,
-    labels,
-  });
-  await ports.queue.complete(fence, made.ok ? "succeeded" : "failed");
+  const lease = { pool: POOL, runId: cause.id, dedupeKey: cause.id, workerId: cause.id };
+  const held = "another retro holds it";
+  const made = await withWorkLease(ports.queue, { ...lease, leaseMs: 60_000, held }, (fence) =>
+    ports.createIssue(fence, idempotencyKey("run-retro", cause.id), {
+      title,
+      body,
+      labels: [...RETRO_LABELS],
+    }),
+  );
   if (!made.ok) return `not filed (${made.error.message}): ${cause.id}`;
   return made.value.action === "created"
     ? `filed #${made.value.issue}: ${title}`

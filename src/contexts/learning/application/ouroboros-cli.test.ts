@@ -14,6 +14,7 @@ function createFakeWorkspace(files: Record<string, string>): {
     cwd: "/fake/repo",
     env: { HOME: "/fake/home" },
     runEvents: async () => [],
+    appendText: async () => {},
     readText: async (p) => store.get(p) ?? null,
     writeText: async (p, c) => {
       store.set(p, c);

@@ -6,6 +6,9 @@
  * stream auditor. Fails closed if the Rust verifier cannot compile or fails any check.
  */
 
+import { addCounts } from "../../../shared/kernel/counters";
+import { optionValue } from "../../../shared/kernel/flags";
+import { runNative } from "../../../shared/kernel/native-binary";
 import type { WorkspaceStore } from "../../../shared/kernel/ports";
 import { wordFor } from "../../../shared/kernel/text";
 import {
@@ -18,7 +21,6 @@ import {
 } from "../domain/dual-kernel-lrat";
 
 import { runLean4CicBridge } from "./lean4-cic-bridge-cli";
-import { resolveNativeCrateBinary } from "./native-crate";
 
 export interface DualKernelIO {
   out(line: string): void;
@@ -40,90 +42,13 @@ const DEMO_VALID_LRAT: readonly LratStep[] = [
 
 const DEMO_FORGED_LRAT: readonly LratStep[] = [{ id: 5, kind: "add", literals: [], hints: [1, 3] }];
 
-function flagVal(args: readonly string[], flag: string): string | undefined {
-  const idx = args.indexOf(flag);
-  return idx >= 0 && args[idx + 1] ? args[idx + 1] : undefined;
-}
-
-async function bumpV13DualKernelTelemetry(
-  ws: WorkspaceStore,
-  dualKernelDelta: number,
-  lratDelta: number,
-): Promise<void> {
-  if (!ws.home) return;
-  const path = `${ws.home}/.shipwright/v13-telemetry.json`;
-  const raw = await ws.readText(path).catch(() => null);
-  let cur: Record<string, unknown> = {};
-  if (raw) {
-    try {
-      const parsed = JSON.parse(raw) as unknown;
-      if (parsed && typeof parsed === "object" && !Array.isArray(parsed)) {
-        cur = parsed as Record<string, unknown>;
-      }
-    } catch {
-      cur = {};
-    }
-  }
-  const prevDk = typeof cur.dualKernelChecks === "number" ? cur.dualKernelChecks : 0;
-  const prevLrat = typeof cur.lratProofsVerified === "number" ? cur.lratProofsVerified : 0;
-  cur.dualKernelChecks = prevDk + dualKernelDelta;
-  cur.lratProofsVerified = prevLrat + lratDelta;
-  cur.lastUpdatedAt = new Date().toISOString();
-  await ws.writeText(path, `${JSON.stringify(cur, null, 2)}\n`).catch(() => {});
-}
-
-async function bumpV14CicTelemetry(ws: WorkspaceStore, delta: number): Promise<void> {
-  if (!ws.home || delta <= 0) return;
-  const path = `${ws.home}/.shipwright/v14-telemetry.json`;
-  const raw = await ws.readText(path).catch(() => null);
-  let cur: Record<string, unknown> = {};
-  if (raw) {
-    try {
-      const parsed = JSON.parse(raw) as unknown;
-      if (parsed && typeof parsed === "object" && !Array.isArray(parsed)) {
-        cur = parsed as Record<string, unknown>;
-      }
-    } catch {
-      cur = {};
-    }
-  }
-  const prev = typeof cur.cicProofsChecked === "number" ? cur.cicProofsChecked : 0;
-  cur.cicProofsChecked = prev + delta;
-  cur.lastUpdatedAt = new Date().toISOString();
-  await ws.writeText(path, `${JSON.stringify(cur, null, 2)}\n`).catch(() => {});
-}
-
-async function execDualKernelBinary(
-  ws: WorkspaceStore,
-  cliArgs: readonly string[],
-): Promise<{
-  readonly binaryPath: string;
-  readonly exitCode: number;
-  readonly stdout: string;
-  readonly stderr: string;
-}> {
-  const resolved = await resolveNativeCrateBinary(ws, "dual-kernel-rs");
-  if (!resolved.ok) {
-    return { binaryPath: resolved.binaryPath, exitCode: 127, stdout: "", stderr: resolved.error };
-  }
-  const run = await ws
-    .run([resolved.binaryPath, ...cliArgs], { timeoutMs: 15_000 })
-    .catch(() => ({ exitCode: 127, stdout: "", stderr: "exec failed", timedOut: false }));
-  return {
-    binaryPath: resolved.binaryPath,
-    exitCode: run.exitCode,
-    stdout: run.stdout,
-    stderr: run.stderr,
-  };
-}
-
 async function runRustSelfTest(ws: WorkspaceStore): Promise<{
   readonly ran: boolean;
   readonly binaryPath: string;
   readonly verdict: DualKernelSelfTestVerdict | null;
   readonly error?: string;
 }> {
-  const run = await execDualKernelBinary(ws, ["--self-test"]);
+  const run = await runNative(ws, "dual-kernel-rs", ["--self-test"]);
   const verdict = run.exitCode === 0 ? parseDualKernelSelfTestOutput(run.stdout) : null;
   return {
     ran: run.exitCode === 0 && verdict !== null,
@@ -157,9 +82,9 @@ async function handleCicMode(
   io: DualKernelIO,
 ): Promise<number> {
   const cliArgs = cicFile ? ["--cic-check", cicFile] : ["--cic-self-test"];
-  const run = await execDualKernelBinary(ws, cliArgs);
+  const run = await runNative(ws, "dual-kernel-rs", cliArgs);
   const passed = run.exitCode === 0 && validateCicJson(run.stdout, Boolean(cicFile));
-  if (passed) await bumpV14CicTelemetry(ws, 1);
+  if (passed) await addCounts(ws, "v14", { cicProofsChecked: 1 });
   io.out(
     json
       ? run.stdout.trim() || JSON.stringify({ PASS: false, error: run.stderr.trim() })
@@ -180,7 +105,7 @@ async function handleExportAudit(
     return 1;
   }
   const audit = auditLeanExportStream(content);
-  await bumpV13DualKernelTelemetry(ws, 1, 0);
+  await addCounts(ws, "v13", { dualKernelChecks: 1 });
   io.out(
     json
       ? JSON.stringify(audit, null, 2)
@@ -197,7 +122,7 @@ async function handleLratDemo(
   const validLrat = verifyLratCertificate(DEMO_UNSAT_CNF, DEMO_VALID_LRAT);
   const forgedLrat = verifyLratCertificate(DEMO_UNSAT_CNF, DEMO_FORGED_LRAT);
   const passed = validLrat.verified && !forgedLrat.verified;
-  await bumpV13DualKernelTelemetry(ws, 0, validLrat.verified ? 1 : 0);
+  await addCounts(ws, "v13", { lratProofsVerified: validLrat.verified ? 1 : 0 });
   const payload = {
     schema: "lrat-demo-1",
     passed,
@@ -217,12 +142,17 @@ async function handleLean4Bridge(
   ws: WorkspaceStore,
   io: DualKernelIO,
 ): Promise<number> {
-  const probe = await execDualKernelBinary(ws, ["--cic-self-test"]);
+  const probe = await runNative(ws, "dual-kernel-rs", ["--cic-self-test"]);
   if (probe.exitCode === 127) {
     io.err(`✗ ${probe.stderr}`);
     return 1;
   }
   return runLean4CicBridge(json, ws, io, probe.binaryPath);
+}
+
+async function countSelfTest(ws: WorkspaceStore, ran: boolean, lrat: boolean, cic: boolean) {
+  await addCounts(ws, "v13", { dualKernelChecks: ran ? 1 : 0, lratProofsVerified: lrat ? 1 : 0 });
+  await addCounts(ws, "v14", { cicProofsChecked: cic ? 1 : 0 });
 }
 
 export async function runProveDualKernel(
@@ -232,17 +162,16 @@ export async function runProveDualKernel(
 ): Promise<number> {
   const json = args.includes("--json");
   if (args.includes("--lean4-bridge")) return handleLean4Bridge(json, ws, io);
-  const cicFile = flagVal(args, "--cic-check");
+  const cicFile = optionValue(args, "--cic-check");
   if (cicFile || args.includes("--cic-self-test")) return handleCicMode(cicFile, json, ws, io);
-  const exportFile = flagVal(args, "--export");
+  const exportFile = optionValue(args, "--export");
   if (exportFile) return handleExportAudit(exportFile, json, ws, io);
   if (args.includes("--lrat-demo")) return handleLratDemo(json, ws, io);
   const validLrat = verifyLratCertificate(DEMO_UNSAT_CNF, DEMO_VALID_LRAT);
   const forgedLrat = verifyLratCertificate(DEMO_UNSAT_CNF, DEMO_FORGED_LRAT);
   const rust = await runRustSelfTest(ws);
   const passed = Boolean(rust.verdict?.passed && validLrat.verified && !forgedLrat.verified);
-  await bumpV13DualKernelTelemetry(ws, rust.ran ? 1 : 0, validLrat.verified ? 1 : 0);
-  if (rust.verdict?.cicTotal) await bumpV14CicTelemetry(ws, 1);
+  await countSelfTest(ws, rust.ran, validLrat.verified, Boolean(rust.verdict?.cicTotal));
   const report = {
     schema: "dual-kernel-report-1",
     passed,

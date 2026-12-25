@@ -141,7 +141,6 @@ export {
 } from "./domain/postmortem-memory";
 export {
   analyzeSprintEvents,
-  formatRetroDuration,
   generateImprovementActions,
   type RetroEvent,
   renderRetroActions,

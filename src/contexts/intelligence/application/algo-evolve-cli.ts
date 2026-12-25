@@ -2,6 +2,7 @@
  * Shipwright v9.0 Pillar 6 (`AlphaEvolve` Equivalence-Proved Algorithmic Evolution):
  * F2 application handler for `shipwright model-route evolve (--demo | --file <bench.json>) [--json]`.
  */
+import { updateCounters } from "../../../shared/kernel/counters";
 import type { WorkspaceStore } from "../../../shared/kernel/ports";
 import {
   type AlgorithmBenchmarkStats,
@@ -13,26 +14,6 @@ import {
 export interface AlgoEvolveIO {
   out(text: string): void;
   err(text: string): void;
-}
-
-async function recordAlphaEvolveTelemetry(
-  ws: WorkspaceStore,
-  speedupRatio: number | null,
-): Promise<void> {
-  const path = `${ws.home}/.shipwright/v9-telemetry.json`;
-  let prev: Record<string, unknown> = {};
-  try {
-    const raw = await ws.readText(path);
-    if (raw) prev = JSON.parse(raw) as Record<string, unknown>;
-  } catch {
-    prev = {};
-  }
-  const next = {
-    ...prev,
-    alphaEvolveSpeedupRatio: speedupRatio ?? prev.alphaEvolveSpeedupRatio ?? null,
-    lastUpdatedAt: new Date().toISOString(),
-  };
-  await ws.writeText(path, `${JSON.stringify(next, null, 2)}\n`).catch(() => {});
 }
 
 function buildDemoInput(): {
@@ -108,7 +89,8 @@ export async function runAlgoEvolveCommand(
   if (!loaded) return 1;
   const report = selectBestEquivalentCandidate(loaded.candidates, loaded.baseline);
   const winEval = report.evaluations.find((e) => e.id === report.winnerId);
-  await recordAlphaEvolveTelemetry(ws, winEval?.speedupRatio ?? null);
+  if (winEval)
+    await updateCounters(ws, "v9", () => ({ alphaEvolveSpeedupRatio: winEval.speedupRatio }));
   io.out(
     args.includes("--json")
       ? `${JSON.stringify(report, null, 2)}\n`

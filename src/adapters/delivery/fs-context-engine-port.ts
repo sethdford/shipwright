@@ -21,6 +21,7 @@ import type { Durability } from "../../shared/kernel/durability";
 import { byCodeUnit } from "../../shared/kernel/order";
 import type { ProcessRunner } from "../../shared/kernel/ports";
 import { ok } from "../../shared/kernel/result";
+import { readJsonFile } from "../files";
 import { resolvePaths } from "../paths";
 import { BunProcessRunner } from "../process/bun-process-runner";
 import { withStateLease } from "../state/state-lease";
@@ -69,15 +70,6 @@ function walkMatchingFiles(
     else if (st?.isFile() && isPreview(full, st.size, keywords) && !out.includes(full)) {
       out.push(full);
     }
-  }
-}
-
-function readJsonSafe(path: string): unknown {
-  if (!existsSync(path)) return null;
-  try {
-    return JSON.parse(readFileSync(path, "utf8"));
-  } catch {
-    return null;
   }
 }
 
@@ -152,7 +144,7 @@ export class FsContextEnginePort implements ContextEnginePort {
     const cachePath =
       this.env.SHIPWRIGHT_INTELLIGENCE_CACHE ||
       join(this.repoDir(), ".claude", "intelligence-cache.json");
-    const raw = readJsonSafe(cachePath) as {
+    const raw = readJsonFile(cachePath) as {
       entries?: Array<{
         result?: { results?: Array<{ file?: string; relevance?: number; summary?: string }> };
       }>;
@@ -206,11 +198,11 @@ export class FsContextEnginePort implements ContextEnginePort {
     const hash = createHash("sha256").update(origin).digest("hex").slice(0, 12);
     const memDir = join(resolvePaths(this.env).home, ".shipwright", "memory", hash);
     if (!existsSync(memDir)) return null;
-    const fObj = readJsonSafe(join(memDir, "failures.json")) as {
+    const fObj = readJsonFile(join(memDir, "failures.json")) as {
       failures?: Array<{ category?: string; summary?: string }>;
     } | null;
-    const pObj = readJsonSafe(join(memDir, "patterns.json")) as Record<string, unknown> | null;
-    const dObj = readJsonSafe(join(memDir, "decisions.json")) as {
+    const pObj = readJsonFile(join(memDir, "patterns.json")) as Record<string, unknown> | null;
+    const dObj = readJsonFile(join(memDir, "decisions.json")) as {
       decisions?: Array<{ decision?: string; rationale?: string }>;
     } | null;
     return {

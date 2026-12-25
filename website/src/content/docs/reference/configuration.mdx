@@ -403,19 +403,6 @@ The intelligence layer adds semantic codebase analysis, predictive risk assessme
 
 All intelligence features degrade gracefully when disabled or when Claude API calls fail. The system falls back to existing static behavior.
 
-## Decision Engine Configuration
-
-The decision engine handles autonomous operational decisions with risk-tiered approval. Configure in `config/policy.json` under the `decision` key.
-
-| Field                               | Default                      | Description                                          |
-| ----------------------------------- | ---------------------------- | ---------------------------------------------------- |
-| `decision.enabled`                  | `true`                       | Enable the autonomous decision engine                |
-| `decision.cycle_interval_seconds`   | `1800`                       | Seconds between decision cycles                      |
-| `decision.tiers_file`               | `config/decision-tiers.json` | Risk tier definitions for decisions                  |
-| `decision.outcome_learning_enabled` | `true`                       | Learn from decision outcomes to improve future calls |
-| `decision.outcome_min_samples`      | `10`                         | Minimum samples before applying learned adjustments  |
-| `decision.dedup_window_days`        | `7`                          | Window for deduplicating identical decisions         |
-
 ## Context Engineering Configuration
 
 Context engineering controls how pipeline agents compose and trim their context window. Configure in `config/defaults.json` under the `loop` key.

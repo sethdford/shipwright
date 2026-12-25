@@ -1,6 +1,7 @@
 /**
  * Port of `scripts/sw-intelligence.sh` (F2 — uses WorkspaceStore port only).
  */
+import { recordEvent } from "../../../shared/kernel/event-log";
 import type { WorkspaceStore } from "../../../shared/kernel/ports";
 import { assessIssue, type IssueAssessment } from "../domain/issue-size";
 import type { RoutingPorts } from "../ports";
@@ -21,19 +22,6 @@ const HELP_TEXT = [
 
 function cachePath(ws: WorkspaceStore): string {
   return ws.env.SHIPWRIGHT_INTELLIGENCE_CACHE ?? `${ws.cwd}/.claude/intelligence-cache.json`;
-}
-
-async function emitEvent(
-  ws: WorkspaceStore,
-  type: string,
-  data: Record<string, unknown>,
-): Promise<void> {
-  const file = ws.env.EVENTS_FILE ?? `${ws.home}/.shipwright/events.jsonl`;
-  const prev = (await ws.readText(file)) ?? "";
-  await ws.writeText(
-    file,
-    `${prev}${JSON.stringify({ type, ...data, ts: new Date().toISOString() })}\n`,
-  );
 }
 
 async function readCache(
@@ -75,14 +63,14 @@ async function handleAnalyze(
   const cache = await readCache(ws);
   const existing = cache[text];
   if (existing && Date.now() - existing.savedAt < 3600_000) {
-    await emitEvent(ws, "intelligence.cache_hit", { key: text });
+    await recordEvent(ws, "intelligence.cache_hit", { key: text });
     io.out(JSON.stringify(existing.value));
     return 0;
   }
   const result = analysisOf(assessIssue(parseIssueText(text)));
   cache[text] = { savedAt: Date.now(), value: result };
   await ws.writeText(cachePath(ws), `${JSON.stringify(cache, null, 2)}\n`);
-  await emitEvent(ws, "intelligence.analysis_complete", { complexity: result.complexity });
+  await recordEvent(ws, "intelligence.analysis_complete", { complexity: result.complexity });
   io.out(JSON.stringify(result));
   return 0;
 }
@@ -92,7 +80,7 @@ async function handleModel(
   ws: WorkspaceStore,
   io: IntelligenceIO,
 ): Promise<number> {
-  await emitEvent(ws, "intelligence.model_recommended", { model: route.model });
+  await recordEvent(ws, "intelligence.model_recommended", { model: route.model });
   io.out(
     JSON.stringify({
       model: route.model,
