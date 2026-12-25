@@ -137,30 +137,6 @@ fi
 assert_contains "the agent's .gitattributes is a protected path in the patch" "$(handoff_judge "$T/p2.patch" || true)" "protected path: .gitattributes"
 
 # ═══════════════════════════════════════════════════════════════════════════════
-print_test_section "handoff_carry_over (earlier stages' edits)"
-# ═══════════════════════════════════════════════════════════════════════════════
-
-BASE=$(new_trusted "$T/trusted")
-rm -rf "$T/agent"; handoff_prepare "$T/trusted" "$BASE" "$T/agent"
-printf 'planner edit\n' >> "$T/trusted/src/app.txt"
-printf 'x\n' >> "$T/trusted/.github/workflows/ci.yml"
-printf 'planned\n' > "$T/trusted/src/planned.txt"
-mkdir -p "$T/trusted/.claude/pipeline-artifacts" && echo state > "$T/trusted/.claude/pipeline-artifacts/plan.md"
-expect_ok "carries edits over" handoff_carry_over "$T/trusted" "$BASE" "$T/agent" "$T/pre.patch"
-assert_eq "the trusted checkout is clean again" "" "$(git -C "$T/trusted" status --porcelain --untracked-files=no)"
-assert_eq "the edit is now in the agent clone" "planner edit" "$(tail -1 "$T/agent/src/app.txt")"
-assert_file_exists "an untracked file moved to the agent clone" "$T/agent/src/planned.txt"
-assert_file_not_exists "and out of the trusted checkout" "$T/trusted/src/planned.txt"
-assert_contains "the move is listed" "$(cat "$T/pre.patch.moved")" "src/planned.txt"
-assert_file_exists "pipeline state under .claude/ stays in the trusted checkout" "$T/trusted/.claude/pipeline-artifacts/plan.md"
-assert_file_not_exists "and is not copied to the agent" "$T/agent/.claude/pipeline-artifacts/plan.md"
-handoff_export "$T/agent" "$BASE" "$T/trusted" "$T/carried.patch"
-assert_contains "and it is judged with the build (workflow edit refused)" "$(handoff_judge "$T/carried.patch" || true)" "protected path: .github/workflows/ci.yml"
-rm -f "$T/pre.patch"
-expect_ok "a clean checkout carries nothing" handoff_carry_over "$T/trusted" "$BASE" "$T/agent" "$T/pre.patch"
-assert_eq "and writes an empty patch" "0" "$(wc -c < "$T/pre.patch" | tr -d ' ')"
-
-# ═══════════════════════════════════════════════════════════════════════════════
 print_test_section "handoff_judge (blast radius)"
 # ═══════════════════════════════════════════════════════════════════════════════
 
@@ -237,32 +213,6 @@ assert_eq "and clean" "" "$(git -C "$T/trusted" status --porcelain)"
 expect_fail "refuses an empty patch (nothing to deliver)" handoff_apply "$T/trusted" "$BASE" "$T/empty.patch" "m"
 
 # ═══════════════════════════════════════════════════════════════════════════════
-print_test_section "handoff_commit_dirty (leftovers at the PR stage)"
-# ═══════════════════════════════════════════════════════════════════════════════
-
-BASE=$(new_trusted "$T/trusted")
-out=$(handoff_commit_dirty "$T/trusted" "cleanup" "$T/left.patch") && rc=0 || rc=$?
-assert_exit_code "a clean checkout: nothing to do" "0" "$rc"
-assert_eq "and no commit" "$BASE" "$(git -C "$T/trusted" rev-parse HEAD)"
-
-printf 'four\n' >> "$T/trusted/src/app.txt"; echo new > "$T/trusted/src/new.txt"
-mkdir -p "$T/trusted/.claude/pipeline-artifacts" && echo plan > "$T/trusted/.claude/pipeline-artifacts/plan.md"
-out=$(handoff_commit_dirty "$T/trusted" "cleanup" "$T/left.patch") && rc=0 || rc=$?
-assert_exit_code "ordinary leftovers are committed" "0" "$rc"
-assert_eq "as one commit on the base" "$BASE" "$(git -C "$T/trusted" rev-parse HEAD~1)"
-assert_eq "including new files" "new" "$(git -C "$T/trusted" show HEAD:src/new.txt)"
-assert_eq "the checkout is clean afterwards" "" "$(git -C "$T/trusted" status --porcelain -- src)"
-assert_file_exists ".claude/ is never part of it and stays in place" "$T/trusted/.claude/pipeline-artifacts/plan.md"
-
-BASE=$(new_trusted "$T/trusted")
-printf 'x\n' >> "$T/trusted/.github/workflows/ci.yml"; git -C "$T/trusted" add -A
-rc=0; handoff_commit_dirty "$T/trusted" "cleanup" "$T/left.patch" >/dev/null 2>&1 || rc=$?
-assert_exit_code "a leftover workflow edit is refused" "1" "$rc"
-assert_eq "nothing is committed" "$BASE" "$(git -C "$T/trusted" rev-parse HEAD)"
-assert_eq "and the edit is gone from the checkout" "" "$(git -C "$T/trusted" status --porcelain)"
-assert_contains "but kept in the patch file" "$(cat "$T/left.patch")" ".github/workflows/ci.yml"
-
-# ═══════════════════════════════════════════════════════════════════════════════
 print_test_section "handoff_export with paths reads only those paths"
 # ═══════════════════════════════════════════════════════════════════════════════
 
@@ -275,31 +225,5 @@ assert_eq "other changes are left out" "0" "$(grep -c 'other.txt\|\[x\]' "$T/onl
 handoff_export "$T/trusted" "$BASE" "$T/trusted" "$T/lit.patch" "tests/[x].sh" 2>/dev/null
 assert_eq "paths are literal, not globs" "1" "$(grep -c '^diff --git' "$T/lit.patch" || true)"
 rm -rf "$T/trusted/tests" "$T/trusted/other.txt"
-
-print_test_section "handoff_carry_over preserves pre-build.patch across retries (#8800)"
-_co_repo="$T/carry-over-repo"
-mkdir -p "$_co_repo"
-(
-    cd "$_co_repo"
-    git init -q -b main
-    git config user.email t@t.test && git config user.name t
-    echo "v1" > f.txt
-    git add f.txt && git commit -qm init
-    echo "v2" > f.txt
-)
-_co_base=$(git -C "$_co_repo" rev-parse HEAD)
-_co_agent1="$T/carry-over-agent1"
-_co_agent2="$T/carry-over-agent2"
-handoff_prepare "$_co_repo" "$_co_base" "$_co_agent1"
-_co_patch="$T/pre-build.patch"
-handoff_carry_over "$_co_repo" "$_co_base" "$_co_agent1" "$_co_patch"
-assert_eq "first carry_over captures edits into pre-build.patch" "yes" "$([[ -s "$_co_patch" ]] && echo yes || echo no)"
-assert_eq "first agent clone receives carried-over edit" "v2" "$(cat "$_co_agent1/f.txt")"
-_orig_patch_content=$(cat "$_co_patch")
-# Second call on clean checkout (retry) must NOT clobber non-empty pre-build.patch AND re-applies it to retry clone
-handoff_prepare "$_co_repo" "$_co_base" "$_co_agent2"
-handoff_carry_over "$_co_repo" "$_co_base" "$_co_agent2" "$_co_patch"
-assert_eq "retry carry_over preserves non-empty pre-build.patch" "$_orig_patch_content" "$(cat "$_co_patch")"
-assert_eq "retry agent clone still receives carried-over edit" "v2" "$(cat "$_co_agent2/f.txt")"
 
 print_test_results

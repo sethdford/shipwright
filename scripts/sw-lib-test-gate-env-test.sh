@@ -308,7 +308,6 @@ cp "$SCRIPT_DIR/lib/test-helpers.sh" "$e2e_tree/scripts/lib/"
 cp "$SCRIPT_DIR/lib/test-isolate.sh" "$e2e_tree/scripts/lib/"
 [[ -f "$SCRIPT_DIR/lib/compat.sh" ]] && cp "$SCRIPT_DIR/lib/compat.sh" "$e2e_tree/scripts/lib/"
 [[ -f "$SCRIPT_DIR/lib/models.sh" ]] && cp "$SCRIPT_DIR/lib/models.sh" "$e2e_tree/scripts/lib/"  # W2-07: compat.sh sources it
-if [[ -f "$SCRIPT_DIR/lib/gh-write.sh" ]]; then cp "$SCRIPT_DIR/lib/gh-write.sh" "$e2e_tree/scripts/lib/"; fi
 export E2E_GH_LOG="$TEST_TEMP_DIR/e2e-gh.log"
 : > "$E2E_GH_LOG"
 mock_binary "gh" 'printf "%s\n" "$*" >> "$E2E_GH_LOG"; exit 0'

@@ -235,18 +235,3 @@ test_sandbox_jail() {
             ;;
     esac
 }
-
-# test_sandbox_run TRUSTED CMD — runs the shell command string CMD (a configured test command) in
-# a fresh sandbox of TRUSTED, jailed and without credentials. Mode off runs it in TRUSTED.
-# Fails closed: a sandbox that cannot be prepared returns 1 and CMD does not run.
-test_sandbox_run() {
-    local trusted="$1" cmd="$2" sb rc=0
-    if [[ "$(test_sandbox_mode)" == "off" ]]; then
-        (cd "$trusted" && sw_test_gate_run "$cmd")
-        return
-    fi
-    sb=$(test_sandbox_open "$trusted") || { _test_sandbox_err "sandbox could not be prepared; not running: $cmd"; return 1; }
-    (cd "$sb" && export SW_TEST_JAIL="$sb" && sw_test_gate_run "$cmd") || rc=$?
-    test_sandbox_close "$sb"
-    return "$rc"
-}

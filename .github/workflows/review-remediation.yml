@@ -91,7 +91,7 @@ jobs:
           tar -xzf "$RUNNER_TEMP/trusted.tgz" -C "$TRUSTED" --strip-components=1
           rm -f "$RUNNER_TEMP/trusted.tgz"
           chmod -R a-w "$TRUSTED"
-          for f in scripts/ci/snapshot-agent-policy.sh scripts/ci/agent-sandbox-setup.sh scripts/lib/agent-exec.sh; do
+          for f in scripts/ci/snapshot-agent-policy.sh scripts/ci/agent-sandbox-setup.sh scripts/lib/agent-exec.sh scripts/lib/untrusted.sh; do
             [[ -f "$TRUSTED/$f" ]] || { echo "::error::base branch has no $f"; exit 1; }
           done
         env:
@@ -162,7 +162,9 @@ jobs:
             npm install -g @anthropic-ai/claude-code@2.1.301
           fi
 
-          FINDINGS=$(cat /tmp/review-findings.json)
+          # Comments of maintainers, but they can quote text of others: marked as data, hidden text removed.
+          source "$RUNNER_TEMP/trusted/scripts/lib/untrusted.sh"
+          FINDINGS=$(untrusted_block "review comments as JSON" "$(cat /tmp/review-findings.json)")
 
           PROMPT="You are remediating code review findings on PR #${PR_NUMBER}.
 

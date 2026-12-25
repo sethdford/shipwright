@@ -2,7 +2,7 @@
 import { randomUUID } from "node:crypto";
 import { idempotencyKey } from "../../shared/kernel/durability";
 /**
- * F10 fenced GitHub & git-push CLI bridge for bash scripts during the strangler migration.
+ * F10 fenced GitHub & git-push CLI bridge for bash. Only the end-to-end suite on the real GitHub still needs it.
  *
  * Every call acquires a live durability lease (FenceToken) and records its IdempotencyKey
  * in SideEffects via GhGithubWriter before invoking `gh` or `git push`.

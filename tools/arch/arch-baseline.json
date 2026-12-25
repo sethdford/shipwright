@@ -6,22 +6,14 @@
   "scriptFiles": {
     "scripts/lib/acceptance-tests.sh": 386,
     "scripts/lib/agent-exec.sh": 420,
-    "scripts/lib/compat.sh": 611,
-    "scripts/lib/helpers.sh": 387,
-    "scripts/lib/patch-handoff.sh": 313,
     "scripts/sw": 476,
     "scripts/sw-fleet-discover.sh": 550
   },
   "scriptFunctions": {
-    "scripts/adapters/tmux-adapter.sh#spawn_agent": 44,
     "scripts/install-remote.sh#install": 58,
     "scripts/lib/acceptance-tests.sh#acceptance_generate": 64,
     "scripts/lib/acceptance-tests.sh#acceptance_prompt": 61,
-    "scripts/lib/claude-usage.sh#accumulate_loop_tokens": 56,
-    "scripts/lib/compat.sh#_smart_effort": 52,
-    "scripts/lib/compat.sh#_smart_model_chain": 44,
     "scripts/lib/helpers.sh#emit_event": 64,
-    "scripts/lib/safety-gates.sh#patrol_issue_create": 53,
     "scripts/lib/test-isolate.sh#sw_test_isolate": 62,
     "scripts/sw#main": 181,
     "scripts/sw#show_help": 53,

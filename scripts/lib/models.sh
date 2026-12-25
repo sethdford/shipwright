@@ -78,14 +78,6 @@ models_default_alias() {
     printf '%s\n' "$alias"
 }
 
-models_effort_valid() {
-    local level="${1-}" file
-    [[ -n "$level" ]] || return 1
-    file="$(_models_file)"
-    [[ -f "$file" ]] || return 1
-    jq -e --arg e "$level" '(.efforts // []) | index($e) != null' "$file" >/dev/null 2>&1
-}
-
 models_provider_routed() {
     [[ "${CLAUDE_CODE_USE_BEDROCK:-}" == "1" || "${CLAUDE_CODE_USE_VERTEX:-}" == "1" ]]
 }

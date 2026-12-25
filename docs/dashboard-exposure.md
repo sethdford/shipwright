@@ -116,15 +116,11 @@ is only a convenience; the server is the authorization.
 
 ## Workers
 
-`shipwright connect` heartbeat
-and disconnect go through `fleet_curl` (`scripts/lib/safety-gates.sh`).
-It reads the token as the dashboard does (variable, else file; warns unless the file is mode 600)
-and passes the header to curl on stdin (`-H @-`, curl ≥ 7.55), so the token never appears in argv,
-`ps`, logs or xtrace; the heartbeat body, which may carry an invite token, is read from a file
-descriptor. With no token configured, no header is sent. An unreadable or empty token file, or a
-token outside printable ASCII, stops the call, and a claim answered `401`/`403` fails rather than
-falling back to the GitHub label claim. `sw-pipeline.sh` unsets both variables, so agents spawned by
-a pipeline never see the token. The CI pipeline's `/api/webhook/ci` notifications use the repository
+`shipwright connect` sends the token with each heartbeat and when it disconnects
+(`src/adapters/integrations/connect-http.ts`). It reads the token as the dashboard does (variable,
+else file) and passes the header to curl on stdin, so the token never appears in argv, `ps` or logs.
+With no token configured, no header is sent. An unreadable or empty token file stops the call.
+Agents never see either variable. The CI pipeline's `/api/webhook/ci` notifications use the repository
 secrets `SHIPWRIGHT_FLEET_TOKEN` and `DASHBOARD_URL` (header on stdin; no header when the token
 secret is unset) and only warn when the dashboard refuses them.
 
