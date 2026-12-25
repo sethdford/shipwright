@@ -20,8 +20,8 @@ inputs:
       'fail' (default) fails the step on any closed gate. 'notice' turns a refusal (exit 1) into a
       ::notice:: and a successful step with `allowed` unset, so the caller can end its run without a
       failure. Every other exit (2, 127, a signal) still fails the step, and any value other than
-      'notice' behaves as 'fail'. Only the labeled entry point uses 'notice': its runs are not in the
-      breaker's history (ADR-0007).
+      'notice' behaves as 'fail'. The labeled entry point and the dispatcher use 'notice': their
+      runs are not in the breaker's history (ADR-0007).
     required: false
     default: fail
 outputs:
@@ -37,6 +37,17 @@ runs:
     - name: Install the Shipwright CLI dependencies
       shell: bash
       run: bun install --frozen-lockfile --ignore-scripts
+    - name: Restore what earlier runs spent
+      shell: bash
+      env:
+        GITHUB_TOKEN: ${{ inputs.github-token }}
+      run: |
+        # The budget gate counts every GitHub run of the day. Without their history it would pass unasked.
+        scripts/ci/state-sync.sh restore gates
+        if [[ ! -f "$HOME/.shipwright/gates/.restored" ]]; then
+          echo "::error::cannot read what earlier runs spent; nothing dispatched"
+          exit 1
+        fi
     - name: Check the dispatch gates
       id: gates
       shell: bash

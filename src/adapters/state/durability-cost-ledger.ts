@@ -1,4 +1,5 @@
 import { join } from "node:path";
+import { githubRunCosts } from "../../contexts/intelligence";
 import type { CostEntry, CostLedger, DailyBudget } from "../../contexts/orchestration";
 import type { Durability } from "../../shared/kernel/durability";
 import type { AdapterError } from "../../shared/kernel/ports";
@@ -6,6 +7,7 @@ import { err, ok, type Result } from "../../shared/kernel/result";
 import { durabilityFailure } from "../../shared/kernel/work-lease";
 import { BUDGET_RUN_ID, COSTS_RUN_ID, DurabilityCostStore } from "./durability-cost-store";
 import { JsonCostLedger } from "./json-cost-ledger";
+import type { RunHistoryReader } from "./run-history-reader";
 
 /**
  * The spend and the daily cap that `shipwright cost` and the pipeline record, for every gate that
@@ -19,6 +21,8 @@ export class DurabilityCostLedger implements CostLedger {
   constructor(
     private readonly durability: Durability,
     homeDir: string,
+    /** Given: the runs on GitHub count too. Without it, only what this deployment wrote itself. */
+    private readonly history?: RunHistoryReader,
   ) {
     this.store = new DurabilityCostStore(durability, homeDir);
     this.legacy = new JsonCostLedger(join(homeDir, ".shipwright"));
@@ -36,14 +40,20 @@ export class DurabilityCostLedger implements CostLedger {
     }
     const budget = await this.readBudget();
     if (!budget.ok) return budget;
-    const entries = (await this.store.readCostEntries()).map(
+    const own = await this.store.readCostEntries();
+    const github = this.history ? githubRunCosts(await this.history.events(), own) : [];
+    const entries = [...own, ...github].map(
       (e): CostEntry => ({
         costUsd: e.costUsd,
         atEpochS: e.tsEpoch,
         ...(e.issue && { issue: e.issue }),
       }),
     );
-    return ok({ budget: budget.value, entries, present: legacy.value.present || journaled > 0 });
+    return ok({
+      budget: budget.value,
+      entries,
+      present: legacy.value.present || journaled + github.length > 0,
+    });
   }
 
   private async readBudget(): Promise<Result<DailyBudget | null, AdapterError>> {

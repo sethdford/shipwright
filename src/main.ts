@@ -23,6 +23,7 @@ import {
 import { DurabilityCostLedger } from "./adapters/state/durability-cost-ledger";
 import { FilePauseFlag } from "./adapters/state/file-pause-flag";
 import { LedgerSpend } from "./adapters/state/ledger-spend";
+import { RunHistoryReader } from "./adapters/state/run-history-reader";
 import type { CliIO, Command, CommandContext } from "./cli/command";
 import { commands, findCommand } from "./cli/commands";
 import { checkArgs } from "./cli/refuse-args";
@@ -63,11 +64,15 @@ export function buildSafetyPorts(
     pauseFlag: new FilePauseFlag(join(legacyDir, "daemon-pause.flag")),
     pauseLabel: new GhPauseLabel(runner),
     github: new GhGithubWriter(runner, durability.sideEffects),
-    costs: new DurabilityCostLedger(durability, resolvePaths(env).home),
+    costs: costLedger(env, durability),
     pulls: new GhPullRequests(runner),
     issues: new GhOpenIssues(runner),
   };
 }
+
+/** Everything that was spent: by this deployment, and by the runs on GitHub. */
+const costLedger = (env: Readonly<Record<string, string | undefined>>, durability: Durability) =>
+  new DurabilityCostLedger(durability, resolvePaths(env).home, RunHistoryReader.fromEnv(env));
 
 /** Read-only adapters for the scorecard. */
 export function buildQualityPorts(
@@ -78,7 +83,7 @@ export function buildQualityPorts(
   return {
     now: () => Date.now(),
     pulls: new GhClosedPulls(runner),
-    spend: new LedgerSpend(new DurabilityCostLedger(durability, resolvePaths(env).home)),
+    spend: new LedgerSpend(costLedger(env, durability)),
   };
 }
 

@@ -43,6 +43,7 @@ export {
   TIERS,
   tierFromWord,
 } from "./domain/features";
+export { githubRunCosts } from "./domain/github-spend";
 export * from "./domain/harness-tax";
 export {
   assessIssue,
