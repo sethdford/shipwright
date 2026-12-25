@@ -1,11 +1,8 @@
-// The #8709 round-7 fuzz corpus (#8715): every lead-in × prefix × phrase combination the escalation rules must agree
-// on in TS and bash. Deterministic: a combination is kept when the lead-in or the prefix is empty, or when a fixed
-// multiplicative hash of its index is divisible by 7, which gives 1786 rows. classify-fuzz.test.ts checks a sample
-// on every run. `bun src/testing/fixtures/wave2/classify-fuzz.ts [--locale C|en_US.UTF-8|all]` checks all of them:
-// CI runs one locale on pull requests and both on pushes to main (ts-check.yml), since each locale costs ~90 s.
+// The #8709 round-7 fuzz corpus (#8715): every lead-in × prefix × phrase combination the escalation rules must get
+// right. Deterministic: a combination is kept when the lead-in or the prefix is empty, or when a fixed multiplicative
+// hash of its index is divisible by 7, which gives 1786 rows. classify-fuzz.test.ts checks them all against
+// classify-fuzz.txt, where the TypeScript rule and the bash rule it replaced agreed on every row (ADR-0068).
 import { classifyAndDecide } from "../../../contexts/learning";
-import { BASH_LOCALES, type BashLocale, bashClassifyAll } from "../../bash-classify";
-import { createTestEnv } from "../../test-env";
 
 const E = "\x1b";
 const LEADS: readonly string[] = [
@@ -89,46 +86,15 @@ export function fuzzCorpus(): string[] {
   return out;
 }
 
-const ESCALATIONS: Readonly<Record<string, string>> = {
-  auth_error: "auth",
-  invalid_issue: "invalid_input",
-  contamination: "contamination",
-};
-const tsEscalation = (text: string) => {
-  const cls = classifyAndDecide({ text, attempts: [] }).class;
-  return cls === "auth" || cls === "invalid_input" || cls === "contamination" ? cls : "-";
+const LETTER: Readonly<Record<string, string>> = {
+  auth: "a",
+  invalid_input: "i",
+  contamination: "c",
 };
 
-/** Rows whose escalation differs between TS and bash, or between bash in the given locales. */
-export function fuzzDivergences(
-  texts: readonly string[],
-  locales: readonly BashLocale[] = BASH_LOCALES,
-): string[] {
-  const env = createTestEnv();
-  try {
-    const labels = locales.map((locale) => bashClassifyAll(env, texts, locale));
-    return texts.flatMap((text, i) => {
-      const ts = tsEscalation(text);
-      const bash = labels.map((l) => ESCALATIONS[l[i] ?? ""] ?? "-");
-      return bash.every((b) => b === ts)
-        ? []
-        : [`${JSON.stringify(text)}: ts=${ts} bash=${bash.join("/")}`];
-    });
-  } finally {
-    env.cleanup();
-  }
-}
-
-if (import.meta.main) {
-  const arg = process.argv[process.argv.indexOf("--locale") + 1] ?? "all";
-  const locales = BASH_LOCALES.filter((l) => arg === "all" || l === arg);
-  if (locales.length === 0) {
-    console.error(`--locale must be one of ${BASH_LOCALES.join(", ")} or all`);
-    process.exit(2);
-  }
-  const texts = fuzzCorpus();
-  const bad = fuzzDivergences(texts, locales);
-  for (const line of bad) console.log(line);
-  console.log(`rows=${texts.length} locales=${locales.join(",")} divergences=${bad.length}`);
-  process.exit(bad.length === 0 ? 0 : 1);
+/** One letter for each text: the class it escalates to, or "-" when it does not escalate. */
+export function escalationsOf(texts: readonly string[]): string {
+  return texts
+    .map((text) => LETTER[classifyAndDecide({ text, attempts: [] }).class] ?? "-")
+    .join("");
 }

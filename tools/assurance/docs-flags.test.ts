@@ -18,8 +18,6 @@ function subcommandsOf(name: string): readonly string[] | null {
 /** Names of things that are not the `shipwright <command>` they look like. */
 const NOT_A_COMMAND = [
   "scripts/sw-fleet-discover.sh", // `fleet discover` runs this script, with flags of its own
-  "scripts/lib/pipeline-base-proof.sh", // the old bash pipeline, with subcommands of its own
-  "scripts/lib/pipeline-commands.sh", // the old bash pipeline, with subcommands of its own
   "scripts/update-version.sh", // a pattern that rewrites old README text
 ];
 /** `shipwright x`, `"$SCRIPT_DIR/sw" x` and `bun src/cli.ts x`. */

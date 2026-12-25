@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # ╔═══════════════════════════════════════════════════════════════════════════╗
 # ║  shipwright adapters test — Structural/smoke tests for terminal & deploy║
-# ║  Tests: tmux, iterm2, wezterm, docker, fly, vercel, railway              ║
+# ║  Tests: tmux, docker, fly, vercel, railway              ║
 # ╚═══════════════════════════════════════════════════════════════════════════╝
 set -euo pipefail
 trap 'echo "ERROR: $BASH_SOURCE:$LINENO exited with status $?" >&2' ERR
@@ -18,7 +18,7 @@ trap 'cleanup_test_env; sw_test_teardown' EXIT
 ADAPTERS_DIR="$SCRIPT_DIR/adapters"
 
 # Adapter lists
-TERMINAL_ADAPTERS=(tmux-adapter.sh iterm2-adapter.sh wezterm-adapter.sh)
+TERMINAL_ADAPTERS=(tmux-adapter.sh)
 DEPLOY_ADAPTERS=(docker-deploy.sh fly-deploy.sh vercel-deploy.sh railway-deploy.sh)
 TERMINAL_FUNCS=(spawn_agent list_agents kill_agent focus_agent)
 DEPLOY_FUNCS=(detect_platform get_staging_cmd get_production_cmd get_rollback_cmd get_health_url get_smoke_cmd)
@@ -53,23 +53,12 @@ for adapter in "${DEPLOY_ADAPTERS[@]}"; do
     (cd "$td" && source "$fp" 2>/dev/null) && assert_pass "$adapter sources in subshell" || assert_fail "$adapter sources in subshell"
 done
 
-# Terminal adapters need mocks (tmux/wezterm exit if binary missing; iterm2 exits if not Darwin)
+# The tmux adapter exits when the binary is missing
 mock_binary "tmux" 'case "${1:-}" in list-windows|list-panes) echo "" ;; new-window|split-window) echo "%0" ;; *) exit 0 ;; esac'
-mock_binary "wezterm" 'echo "0"; exit 0'
-mock_binary "osascript" 'echo ""; exit 0'
 
 export WINDOW_NAME="shipwright-test-$$"
-for adapter in tmux-adapter.sh wezterm-adapter.sh; do
-    fp="$ADAPTERS_DIR/$adapter"
-    # shellcheck disable=SC1090
-    (source "$fp" 2>/dev/null) && assert_pass "$adapter sources in subshell" || assert_fail "$adapter sources in subshell"
-done
-
-if [[ "$(uname)" == "Darwin" ]]; then
-    (source "$ADAPTERS_DIR/iterm2-adapter.sh" 2>/dev/null) && assert_pass "iterm2-adapter.sh sources in subshell" || assert_fail "iterm2-adapter.sh sources in subshell"
-else
-    assert_pass "iterm2 skip on non-macOS"
-fi
+# shellcheck disable=SC1090
+(source "$ADAPTERS_DIR/tmux-adapter.sh" 2>/dev/null) && assert_pass "tmux-adapter.sh sources in subshell" || assert_fail "tmux-adapter.sh sources in subshell"
 
 # ═══════════════════════════════════════════════════════════════════════════════
 # 3. Adapter functions exist after sourcing (type -t)
@@ -88,29 +77,6 @@ for fn in "${TERMINAL_FUNCS[@]}"; do
     fi
 done
 cd - >/dev/null || true
-
-td=$(mktemp -d "$TEST_TEMP_DIR/wezterm.XXXXXX")
-cd "$td" || exit 1
-source "$ADAPTERS_DIR/wezterm-adapter.sh" 2>/dev/null || true
-for fn in "${TERMINAL_FUNCS[@]}"; do
-    if type -t "$fn" &>/dev/null && [[ "$(type -t "$fn")" == "function" ]]; then
-        assert_pass "wezterm defines $fn"
-    else
-        assert_fail "wezterm defines $fn"
-    fi
-done
-cd - >/dev/null || true
-
-if [[ "$(uname)" == "Darwin" ]]; then
-    source "$ADAPTERS_DIR/iterm2-adapter.sh" 2>/dev/null || true
-    for fn in "${TERMINAL_FUNCS[@]}"; do
-        if type -t "$fn" &>/dev/null && [[ "$(type -t "$fn")" == "function" ]]; then
-            assert_pass "iterm2 defines $fn"
-        else
-            assert_fail "iterm2 defines $fn"
-        fi
-    done
-fi
 
 # ═══════════════════════════════════════════════════════════════════════════════
 # 4. tmux adapter: key functions (pane creation helpers, safety checks)

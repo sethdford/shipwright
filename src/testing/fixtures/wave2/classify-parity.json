@@ -1,5 +1,5 @@
 {
-  "_about": "The 'bash' column is the daemon's classify_failure with SW_BUN pointing at nothing, so it is the bash regex alone (the test harness sets SW_BUN). Its auth alternatives mirror the TS auth rule, and its contamination rule mirrors the TS contamination rule, so a host without Bun does not retry an auth or contamination failure. Rows changed to match the regex: 'invalid api key provided', 'OAuth token revoked', 'OAuth token is invalid' (auth_error), and the two contamination texts (contamination). Rows with 'name' and 'expect' are the #8696 reviewer corpus plus four locale probes: 'expect' is 'noesc' or 'esc:<class>', checked for TS and for bash under LC_ALL=C and en_US.UTF-8 (classify-parity.test.ts, sw-lib-daemon-failure-test.sh). A row with 'limit' is a documented miss.",
+  "_about": "The 'bash' column is the label that the bash daemon's classify_failure gave the text, recorded before that daemon was deleted (ADR-0068). 'ts' is the class that TypeScript must give. Rows with 'name' and 'expect' are the #8696 reviewer corpus: 'expect' is 'noesc' or 'esc:<class>'. A row with 'limit' is a documented miss.",
   "mapping": {
     "auth_error": "auth",
     "api_error": "transient",

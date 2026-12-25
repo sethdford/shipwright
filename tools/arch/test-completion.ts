@@ -5,7 +5,7 @@ import { logicalLines, SUITE_GLOBS } from "./test-isolation";
 
 /**
  * Bash test completion-line rule (#8654). The differential test gate
- * (`scripts/lib/test-gate-baseline.sh`) recognizes a finished suite only when
+ * recognizes a finished suite only when
  * its log ends with the canonical completion line (`All <N> tests passed` or
  * `<F> of <T> tests failed`, emitted by `print_test_results` in
  * `scripts/lib/test-helpers.sh`). Suites without one always yield

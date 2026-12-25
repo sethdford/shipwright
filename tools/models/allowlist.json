@@ -5,7 +5,6 @@
     "scripts/sw-dashboard-e2e-test.sh",
     "scripts/sw-lib-models-test.sh",
     "scripts/sw-memory-discovery-e2e-test.sh",
-    "scripts/sw-scope-enforcement-test.sh",
     "scripts/sw-server-api-test.sh",
     "src/**/*.test.ts",
     "tools/models/*.test.ts",

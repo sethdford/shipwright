@@ -17,7 +17,7 @@ import type { StageContext, StageResult } from "./pipeline-stage-intake";
 import { mergeBaseRound, runFixRound } from "./pipeline-steward-rounds";
 import { inspectPull, rerunJobs, type StewardReport } from "./steward";
 
-/** Outside CI a PR with no checks after this long has no CI (SW_REQUIRE_CI semantics in CI). */
+/** Outside CI a PR with no checks after this long has no CI (with --ci it is never done). */
 const NO_CHECKS_GRACE_MS = 600_000;
 
 type Out = StageResult;

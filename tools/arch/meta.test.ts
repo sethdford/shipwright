@@ -182,6 +182,7 @@ const ARCH_STEPS = [
   "bun tools/arch/test-completion.ts",
   "bun tools/arch/runtime-state.ts",
   "bun tools/arch/bash-feature-ratchet.ts",
+  "bun tools/arch/bash-reachability.ts",
   "bun tools/arch/e2e-gate.ts",
 ];
 

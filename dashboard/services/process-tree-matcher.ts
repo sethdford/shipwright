@@ -99,7 +99,7 @@ export function isPipelineFor(command: string, issue: number): boolean {
   return found?.[1] === String(issue);
 }
 
-/** Same tolerance the daemon uses for PID reuse (daemon-dispatch.sh). */
+/** Same tolerance the daemon uses for PID reuse. */
 const START_SLACK_MS = 60_000;
 
 /**
