@@ -1,5 +1,5 @@
+import { searchBm25 } from "../../../shared/kernel/bm25";
 import { byCodeUnit } from "../../../shared/kernel/order";
-import { searchBm25 } from "../domain/bm25";
 import { enclosingSymbol, findDefs } from "../domain/graph";
 import { localize } from "../domain/localize";
 import type { SymbolDef } from "../domain/model";

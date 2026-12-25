@@ -191,8 +191,8 @@ rendering a signed `ProofReceipt`.
 
 ### Factory run
 
-`bun run factory` (`tools/factory`, in CI as the `factory` job of `test.yml`, so a release waits for
-it) runs the product as a user has it: the real daemon, pipeline, loop, Claude CLI, git, database and
+`bun run factory` (`tools/factory`, in CI as the `factory` job of `test.yml`, shared between three
+machines with `--part 1/3`, so a release waits for it) runs the product as a user has it: the real daemon, pipeline, loop, Claude CLI, git, database and
 agent sandbox. Only the model and GitHub are stand-ins on the same machine. Each scenario starts with
 labeled issues in an empty home folder and makes something go wrong: an agent whose code never works,
 one that rewrites the locked tests, a spent budget, a daemon killed in the middle of a build, a model
