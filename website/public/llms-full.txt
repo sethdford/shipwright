@@ -2333,8 +2333,8 @@ The continuous loop (`shipwright loop`) runs Claude Code autonomously, iterating
 # Basic loop with test verification
 shipwright loop "Build user authentication with JWT" --test-cmd "npm test"
 
-# Multi-agent with audit and quality gates
-shipwright loop "Refactor the API layer" --agents 3 --audit --quality-gates
+# Up to three agents build parts of the goal at the same time
+shipwright loop "Refactor the API layer" --agents 3 --audit
 
 # With a definition of done
 shipwright loop "Build checkout flow" --definition-of-done requirements.md
@@ -2369,28 +2369,46 @@ Spawns a dedicated auditor that reviews the work agent's output each iteration. 
 shipwright loop "Refactor auth to use refresh tokens" --audit-agent
 ```
 
-### Quality Gates (`--quality-gates`)
+### Quality Gates (always on)
 
-Runs your test command between iterations. The loop only advances if gates pass.
+Each iteration runs your test command, and the loop only ends as complete when it passes and the change holds no secret. Without `--test-cmd`, Shipwright uses the project's own test command, for example the `test` script of `package.json`, and says which one it found. `--quality-gates` is still accepted, but there is nothing to switch on.
 
 - **Cost:** Wall-clock time only, no extra API cost
 - **Best for:** Projects with existing CI checks
 
 ```bash
-shipwright loop "Add pagination to API" --quality-gates --test-cmd "npm test && npm run lint"
+shipwright loop "Add pagination to API" --test-cmd "npm test && npm run lint"
 ```
 
 ### Maximum Rigor
 
-Combine all three for the most thorough workflow:
+Combine them for the most thorough workflow:
 
 ```bash
 shipwright loop "Build payment integration" \
   --audit-agent \
-  --quality-gates \
   --test-cmd "npm test" \
   --definition-of-done dod.md
 ```
+
+## Several Agents on One Goal
+
+`--agents <n>` lets up to `n` agents (at most 8) work at the same time:
+
+1. Claude cuts the goal into parts, and says which part needs which other one. If the goal is better built in one piece, it says so and one agent builds it.
+2. Each part is built in a copy of your repository, by an agent that has to pass your tests. Parts that need another one start from its result.
+3. One more loop gets the whole goal and everything that is there by then. It finishes what is missing, and its work is judged like that of any other loop.
+4. The accepted result lands in your folder as one commit. Until then your folder stays as it is, and you can go on working and committing there.
+
+`--roles "api,ui,tests"` says what to divide the work by, with one agent for each role.
+
+```bash
+shipwright loop "Add saved searches" --roles "api,ui" --max-cost 10
+```
+
+`--worktree` does steps 3 and 4 with a single agent: the work happens in a copy and lands when it is accepted. Commit or stash your changes first, because the copy starts from your last commit. When the work is not accepted, or touches [files that agents may not change](https://github.com/sethdford/shipwright/blob/main/docs/adr/0011-patch-handoff-trust-boundary.md), nothing lands and the loop prints where the copy is.
+
+Several agents save time, not money: each one reads the code for itself. `--max-cost` holds for all of them together.
 
 ## When the Loop Finishes
 
@@ -2427,23 +2445,25 @@ A DoD file is a markdown checklist that the agent must verify before declaring c
 
 | Flag                          | Description                                   |
 | ----------------------------- | --------------------------------------------- |
-| `--test-cmd <cmd>`            | Command to run for test verification          |
+| `--test-cmd <cmd>`            | Tests that each iteration has to pass (default: the project's own) |
 | `--audit`                     | Enable self-reflection after each iteration   |
 | `--audit-agent`               | Spawn a dedicated auditor agent               |
-| `--quality-gates`             | Run test command as a gate between iterations |
 | `--definition-of-done <file>` | Markdown checklist for completion criteria    |
-| `--agents <n>`                | Number of agents (default: 1)                 |
+| `--agents <n>`                | Cut the goal into parts and let up to `n` agents build them at once (default: 1) |
+| `--roles <a,b>`               | What to divide the work by, one agent for each |
 | `--max-iterations <n>`        | Safety limit on loop iterations (default: 20) |
 | `--resume`                    | Resume an interrupted loop                    |
 | `--model <model>`             | Claude model to use (default: `opus`)         |
-| `--worktree`                  | Use git worktrees for agent isolation         |
-
-Agents always run under the least-privilege policy in `config/agent-permissions.json`. The `--skip-permissions` flag is accepted for compatibility and ignored.
+| `--fallback-model <model>`    | Use this model while the main one is busy (default: `sonnet`) |
+| `--worktree`                  | Work in a copy; the result lands in your folder once it is accepted |
 | `--max-turns <n>`             | Max API turns per Claude session              |
 | `--verbose`                   | Show full Claude output                       |
 | `--no-auto-extend`            | Disable auto-extension of iterations          |
 | `--extension-size <n>`        | Additional iterations per extension           |
 | `--max-extensions <n>`        | Max number of auto-extensions                 |
+| `--max-cost <usd>`            | Stop once this much is spent                  |
+
+Agents always run under the least-privilege policy in `config/agent-permissions.json`.
 
 ## Preventing Premature Completion
 
@@ -2454,7 +2474,7 @@ The most common failure mode is the agent declaring victory too early.
 | `--audit`              | Agent re-reads its output and catches obvious gaps |
 | `--audit-agent`        | Second opinion catches blind spots                 |
 | `--definition-of-done` | Explicit checklist the agent must verify           |
-| `--quality-gates`      | Hard gate — tests must pass or loop continues      |
+| `--test-cmd`           | Hard gate — tests must pass or loop continues      |
 | `--max-iterations`     | Safety net against infinite loops                  |
 
 **Tip:** If the agent still completes too early, make the goal more specific. "Build auth" is vague. "Build JWT auth with login, signup, password reset, and refresh token rotation" gives a clear finish line.
@@ -5120,9 +5140,11 @@ shipwright loop "<goal>" [flags]
 | `--test-cmd <cmd>`            | Test command for verification         | auto-detected |
 | `--audit`                     | Self-reflection after each iteration  | off           |
 | `--audit-agent`               | Dedicated auditor agent               | off           |
-| `--quality-gates`             | Run tests as gates between iterations | off           |
 | `--definition-of-done <file>` | Completion checklist                  | none          |
-| `--agents <n>`                | Number of agents                      | 1             |
+| `--agents <n>`                | Agents that build parts of the goal at once | 1       |
+| `--roles <a,b>`               | What to divide the work by, one agent for each | none |
+| `--worktree`                  | Work in a copy; the accepted result lands in your folder | off |
+| `--fallback-model <model>`    | Used while the main model is busy     | `sonnet`      |
 | `--max-iterations <n>`        | Maximum iterations                    | 20            |
 | `--model <model>`             | Claude model (or set `SW_MODEL`)      | `opus`        |
 | `--resume`                    | Resume interrupted loop               | —             |
@@ -5131,7 +5153,7 @@ shipwright loop "<goal>" [flags]
 
 ```bash
 shipwright loop "Build user auth with JWT" --test-cmd "npm test"
-shipwright loop "Refactor API" --agents 3 --audit --quality-gates
+shipwright loop "Refactor API" --agents 3 --audit
 shipwright loop "Build checkout" --definition-of-done requirements.md
 shipwright loop --resume
 ```
@@ -8214,10 +8236,10 @@ OPTIONS
 Continuous autonomous Claude Code agent loop until goal & tests pass
 
 ```text
-shipwright loop <goal> [--max-iterations N] [--test-cmd CMD] [--resume]
+shipwright loop <goal> [--max-iterations N] [--test-cmd CMD] [--agents N] [--resume]
 ```
 
-Also accepts: `--session-continuity`, `--no-session-continuity`
+Also accepts: `--session-continuity`, `--no-session-continuity`, `--max-restarts <n>`
 
 ## `mcp-server`
 

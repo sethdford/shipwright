@@ -1013,10 +1013,10 @@ OPTIONS
 Continuous autonomous Claude Code agent loop until goal & tests pass
 
 ```text
-shipwright loop <goal> [--max-iterations N] [--test-cmd CMD] [--resume]
+shipwright loop <goal> [--max-iterations N] [--test-cmd CMD] [--agents N] [--resume]
 ```
 
-Also accepts: `--session-continuity`, `--no-session-continuity`
+Also accepts: `--session-continuity`, `--no-session-continuity`, `--max-restarts <n>`
 
 ## `mcp-server`
 

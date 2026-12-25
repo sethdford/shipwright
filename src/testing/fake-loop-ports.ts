@@ -28,111 +28,116 @@ function makeStore(initial: Record<string, string> = {}): {
   };
 }
 
-/** A loop's ports with a scripted agent, tests that answer as told, and no file or process touched. */
-export function fakeLoopPorts(opts: {
-  responses: readonly string[];
-  testResults?: readonly boolean[];
-  insertions?: number;
+export interface FakeLoopOptions {
+  readonly responses: readonly string[];
+  readonly testResults?: readonly boolean[];
+  readonly insertions?: number;
   /** Every iteration leaves the same diff: the agent changes nothing after its first edit. */
-  sameDiff?: boolean;
-  diffText?: string | ((agentCalls: number) => string);
-  budgetExhausted?: boolean;
-  initialArtifacts?: Record<string, string>;
-  durability?: Durability;
-  fileContents?: Record<string, string>;
-  git?: Partial<LoopGitPort>;
-}): {
-  ports: LoopPorts;
-  durability: Durability;
-  artifacts: Map<string, string>;
-  commits: number[];
-  diffBases: (string | undefined)[];
-} {
+  readonly sameDiff?: boolean;
+  readonly diffText?: string | ((agentCalls: number) => string);
+  readonly budgetExhausted?: boolean;
+  readonly initialArtifacts?: Record<string, string>;
+  readonly durability?: Durability;
+  readonly fileContents?: Record<string, string>;
+  readonly git?: Partial<LoopGitPort>;
+}
+
+/** What the fakes saw. */
+interface Seen {
+  agentCalls: number;
+  testCalls: number;
+  readonly commits: number[];
+  readonly diffBases: (string | undefined)[];
+}
+
+const fakeAgent = (opts: FakeLoopOptions, seen: Seen): AgentRunner => ({
+  decide: async () =>
+    err({
+      kind: "execution",
+      message: "unused",
+      usage: { costUsd: 0, inputTokens: 0, outputTokens: 0, durationMs: 0 },
+    }),
+  runTask: async () => {
+    const call = Math.min(seen.agentCalls++, opts.responses.length - 1);
+    return ok({
+      summary: opts.responses[call] ?? "",
+      usage: { costUsd: 0.05, inputTokens: 200, outputTokens: 80, durationMs: 10 },
+      turns: 1,
+      sessionId: "sess-1",
+    });
+  },
+});
+
+const fakeGit = (opts: FakeLoopOptions, seen: Seen): LoopGitPort => ({
+  isGitRepo: async () => true,
+  repoRoot: async () => ok("/repo"),
+  headSha: async () => ok("deadbeef00000000000000000000000000000000"),
+  diffStatInsertions: async (_cwd, base) => {
+    seen.diffBases.push(base);
+    return opts.insertions ?? 10;
+  },
+  diffText: async (_cwd, base) => {
+    seen.diffBases.push(base);
+    const d = opts.diffText;
+    return typeof d === "function" ? d(seen.agentCalls) : (d ?? "+ export const ok = true;\n");
+  },
+  diffHash: async (_cwd, base) => {
+    seen.diffBases.push(base);
+    return opts.sameDiff ? "hash-same" : `hash-${seen.agentCalls}`;
+  },
+  statusShort: async () => "M src/a.ts",
+  recentLog: async () => "deadbee init",
+  commitCount: async () => seen.commits.length,
+  autoCommit: async () => {
+    seen.commits.push(seen.agentCalls);
+    return ok(true);
+  },
+  ...opts.git,
+});
+
+const fakeInputs = (
+  opts: FakeLoopOptions,
+  seen: Seen,
+): Pick<LoopPorts, "commands" | "files" | "costs" | "budget"> => ({
+  commands: {
+    run: async () => {
+      const results = opts.testResults ?? [];
+      const passed = results[Math.min(seen.testCalls++, results.length - 1)] ?? true;
+      return ok({ passed, timedOut: false, tail: passed ? "all passed" : "FAIL: expected 1" });
+    },
+  },
+  files: {
+    readText: async (path) => {
+      const text = opts.fileContents?.[path];
+      return text === undefined ? err({ kind: "not_found", message: path }) : ok(text);
+    },
+  },
+  costs: { record: async () => {} },
+  budget: {
+    checkDailyBudget: async () => {
+      const exhausted = opts.budgetExhausted ?? false;
+      return ok({ exhausted, spentUsd: exhausted ? 10 : 1, limitUsd: 10 });
+    },
+  },
+});
+
+/** A loop's ports with a scripted agent, tests that answer as told, and no file or process touched. */
+export function fakeLoopPorts(opts: FakeLoopOptions) {
   let clock = 1_700_000_000_000;
   const durability = opts.durability ?? createInMemoryDurability(() => clock);
   const { store, files } = makeStore(opts.initialArtifacts);
-  const commits: number[] = [];
-  const diffBases: (string | undefined)[] = [];
-  let agentCall = 0;
-  let testCall = 0;
-
-  const agent: AgentRunner = {
-    decide: async () =>
-      err({
-        kind: "execution",
-        message: "unused",
-        usage: { costUsd: 0, inputTokens: 0, outputTokens: 0, durationMs: 0 },
-      }),
-    runTask: async () => {
-      const text = opts.responses[Math.min(agentCall++, opts.responses.length - 1)] ?? "";
-      return ok({
-        summary: text,
-        usage: { costUsd: 0.05, inputTokens: 200, outputTokens: 80, durationMs: 10 },
-        turns: 1,
-        sessionId: "sess-1",
-      });
-    },
-  };
-
-  const git: LoopGitPort = {
-    isGitRepo: async () => true,
-    repoRoot: async () => ok("/repo"),
-    headSha: async () => ok("deadbeef00000000000000000000000000000000"),
-    diffStatInsertions: async (_cwd, base) => {
-      diffBases.push(base);
-      return opts.insertions ?? 10;
-    },
-    diffText: async (_cwd, base) => {
-      diffBases.push(base);
-      const d = opts.diffText;
-      return typeof d === "function" ? d(agentCall) : (d ?? "+ export const ok = true;\n");
-    },
-    diffHash: async (_cwd, base) => {
-      diffBases.push(base);
-      return opts.sameDiff ? "hash-same" : `hash-${agentCall}`;
-    },
-    statusShort: async () => "M src/a.ts",
-    recentLog: async () => "deadbee init",
-    commitCount: async () => commits.length,
-    autoCommit: async () => {
-      commits.push(agentCall);
-      return ok(true);
-    },
-    ...opts.git,
-  };
-
+  const seen: Seen = { agentCalls: 0, testCalls: 0, commits: [], diffBases: [] };
   const ports: LoopPorts = {
     durability,
-    agent,
-    commands: {
-      run: async () => {
-        const passed = opts.testResults
-          ? (opts.testResults[Math.min(testCall++, opts.testResults.length - 1)] ?? true)
-          : true;
-        return ok({ passed, timedOut: false, tail: passed ? "all passed" : "FAIL: expected 1" });
-      },
-    },
-    git,
+    agent: fakeAgent(opts, seen),
+    git: fakeGit(opts, seen),
     artifacts: store,
-    files: {
-      readText: async (p) =>
-        opts.fileContents?.[p] !== undefined
-          ? ok(opts.fileContents[p] ?? "")
-          : err({ kind: "not_found", message: p }),
-    },
-    costs: { record: async () => {} },
-    budget: {
-      checkDailyBudget: async () =>
-        ok({
-          exhausted: opts.budgetExhausted ?? false,
-          spentUsd: opts.budgetExhausted ? 10 : 1,
-          limitUsd: 10,
-        }),
-    },
+    ...fakeInputs(opts, seen),
     now: () => (clock += 1000),
     sleep: async () => {},
     cwd: () => "/repo",
     checkClaudeAvailable: async () => true,
   };
+  const { commits, diffBases } = seen;
   return { ports, durability, artifacts: files, commits, diffBases };
 }
