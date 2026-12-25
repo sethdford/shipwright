@@ -1,12 +1,10 @@
 /** How the oversight board comes to a verdict (F1). */
-import type { OversightConfig, OversightMember, OversightVerdict } from "./oversight";
-
-export interface OversightVote {
-  readonly member: string;
-  readonly approve: boolean;
-  /** Why, in a sentence or two. */
-  readonly reason: string;
-}
+import type {
+  OversightConfig,
+  OversightMember,
+  OversightVerdict,
+  OversightVote,
+} from "./oversight";
 
 export interface Tally {
   readonly verdict: OversightVerdict;

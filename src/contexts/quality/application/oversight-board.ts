@@ -1,8 +1,8 @@
 /** Has every member of the oversight board read a change and vote on it (F2). */
 import { z } from "zod";
 import type { AgentRunner, Effort } from "../../../shared/kernel/ports";
-import type { Board, OversightMember, OversightVerdict } from "../domain/oversight";
-import { type OversightVote, tally } from "../domain/oversight-vote";
+import type { Board, OversightMember, OversightVerdict, OversightVote } from "../domain/oversight";
+import { tally } from "../domain/oversight-vote";
 
 const MAX_DIFF = 200_000;
 

@@ -5,7 +5,6 @@
 
 import { z } from "zod";
 import { readFlags } from "../../../shared/kernel/flags";
-import type { OversightVote } from "./oversight-vote";
 
 const Members = z
   .array(
@@ -25,6 +24,13 @@ const Config = z.object({
 export type OversightConfig = z.infer<typeof Config>;
 
 export type OversightVerdict = "pending" | "approved" | "rejected" | "deadlock";
+
+export interface OversightVote {
+  readonly member: string;
+  readonly approve: boolean;
+  /** Why, in a sentence or two. */
+  readonly reason: string;
+}
 
 export interface Board {
   readonly members: readonly OversightMember[];
@@ -126,12 +132,10 @@ export function parseReviewArgs(args: readonly string[]): ReviewRequest | null {
   return { pr, description: flags.value("--description") || `Review for PR #${pr}` };
 }
 
-const MARK = { true: "✓", false: "✗" } as const;
-
 export function renderVerdict({ id, status, votes = [], note }: OversightReviewRecord): string {
   return [
     `Review ${id}: ${status}`,
-    ...votes.map((v) => `  ${MARK[`${v.approve}`]} ${v.member}: ${v.reason}`),
+    ...votes.map((v) => `  ${v.approve ? "✓" : "✗"} ${v.member}: ${v.reason}`),
     ...(note ? [`  ${note}`] : []),
   ].join("\n");
 }

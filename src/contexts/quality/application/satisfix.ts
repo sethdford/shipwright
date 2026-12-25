@@ -132,7 +132,11 @@ export async function runSatisfix(
     io.err("Could not read --spec or --evidence file\n");
     return 1;
   }
-  const diffRaw = opts.diffPath ? ((await ws.readText(opts.diffPath)) ?? "") : "";
+  const diffRaw = opts.diffPath ? await ws.readText(opts.diffPath) : "";
+  if (diffRaw === null) {
+    io.err(`Could not read the --diff file: ${opts.diffPath}\n`);
+    return 1;
+  }
   const report = evaluateSatisfix(extractReqIds(specRaw), extractBindings(evRaw), diffRaw);
   if (opts.sarifPath) {
     const sarif = buildSarifLog("Shipwright SatisFix", satisfixToSarifInputs(report, opts));
