@@ -1,4 +1,5 @@
 // Admin, gates, DB debug, claims, notifications, and prediction API clients
+import type { IssueRef } from "../types/api";
 import { request } from "./api-client";
 
 export const fetchDbEvents = (since = 0, limit = 200) =>
@@ -39,14 +40,14 @@ export const fetchApprovalGates = () =>
   request<{
     enabled: boolean;
     stages: string[];
-    pending: Array<{ issue: number; stage: string; requested_at: string }>;
+    pending: Array<{ issue: IssueRef; stage: string; requested_at: string }>;
   }>("/api/approval-gates");
 
-export const approveGate = (issue: number, stage?: string) =>
-  request<{ ok: boolean }>(`/api/approval-gates/${issue}/approve`, { method: "POST", body: JSON.stringify({ stage }) });
+export const approveGate = (issue: IssueRef, stage?: string) =>
+  request<{ ok: boolean }>(`/api/approval-gates/${encodeURIComponent(issue)}/approve`, { method: "POST", body: JSON.stringify({ stage }) });
 
-export const rejectGate = (issue: number, stage?: string, reason?: string) =>
-  request<{ ok: boolean }>(`/api/approval-gates/${issue}/reject`, {
+export const rejectGate = (issue: IssueRef, stage?: string, reason?: string) =>
+  request<{ ok: boolean }>(`/api/approval-gates/${encodeURIComponent(issue)}/reject`, {
     method: "POST",
     body: JSON.stringify({ stage, reason }),
   });

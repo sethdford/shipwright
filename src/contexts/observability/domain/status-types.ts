@@ -1,4 +1,5 @@
 /** Domain value objects for `shipwright status`. */
+import type { IssueRef } from "../../../shared/kernel/run-signals";
 
 export interface TmuxWindowRecord {
   readonly session_window: string;
@@ -29,6 +30,8 @@ export interface DaemonJobRecord {
   readonly repo?: string;
   readonly pid?: number;
   readonly worktree?: string;
+  /** The file with what the pipeline prints. */
+  readonly log?: string;
   readonly title?: string;
   readonly goal?: string;
   readonly started_at?: string;
@@ -50,8 +53,9 @@ export interface DaemonStateSnapshot {
   readonly started_at: string | null;
   readonly last_poll: string | null;
   readonly active_jobs: readonly DaemonJobRecord[];
-  readonly queued: readonly number[];
+  readonly queued: readonly IssueRef[];
   readonly recent_completions: readonly DaemonCompletionRecord[];
+  /** By the name that `queued` has for the issue. */
   readonly titles?: Readonly<Record<string, string>>;
 }
 

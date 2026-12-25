@@ -1,5 +1,6 @@
 // Process-tree membership tracking and in-memory frozen-leftover registry.
 
+import type { IssueRef } from "./issue-ref";
 import { type Signal, signalPid } from "./machine-validators";
 import { type ProcInfo, protectedPids } from "./process-tree-matcher";
 
@@ -95,7 +96,7 @@ export class Tree {
 }
 
 /** What pauseTrees stopped, per issue, by PID and start time (in-memory only). */
-const frozen = new Map<number, Map<number, number>>();
+const frozen = new Map<IssueRef, Map<number, number>>();
 
 export function rememberFrozen(
   jobs: TreeJob[],
@@ -103,7 +104,7 @@ export function rememberFrozen(
   trees: Tree[],
 ): void {
   for (const tree of trees) {
-    const issue = jobs[results.indexOf(tree.result)].issue as number;
+    const issue = jobs[results.indexOf(tree.result)].issue as IssueRef;
     const m = frozen.get(issue) ?? new Map<number, number>();
     for (const p of tree.stopped) m.set(p.pid, p.startMs);
     if (m.size) frozen.set(issue, m);
@@ -116,7 +117,7 @@ export function continueFrozen(
   result: TreeSignalResult,
   table: ProcInfo[],
 ): void {
-  const m = frozen.get(issue as number);
+  const m = frozen.get(issue as IssueRef);
   if (!m) return;
   for (const [pid, start] of m) {
     const p = table.find((q) => q.pid === pid);
@@ -134,5 +135,5 @@ export function continueFrozen(
     }
     m.delete(pid);
   }
-  if (!m.size) frozen.delete(issue as number);
+  if (!m.size) frozen.delete(issue as IssueRef);
 }

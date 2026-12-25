@@ -1,13 +1,7 @@
 // Activity tab - filterable event feed with pagination
 
 import * as api from "../core/api";
-import {
-  escapeHtml,
-  formatDuration,
-  formatTime,
-  getBadgeClass,
-  getTypeShort,
-} from "../core/helpers";
+import { escapeHtml, formatDuration, formatTime, getBadgeClass, getTypeShort, issueLabel } from "../core/helpers";
 import { store } from "../core/state";
 import type { FleetState, View } from "../types/api";
 import { loadAuditLogInto } from "./factory-panels";
@@ -95,6 +89,10 @@ function loadMoreActivity(): void {
     });
 }
 
+/** A number alone finds that issue in every repository. */
+const isIssue = (issue: unknown, wanted: string): boolean =>
+  String(issue) === wanted || String(issue).endsWith(`#${wanted}`);
+
 const SKIP_DETAIL_KEYS = new Set(["ts", "type", "timestamp", "issue", "stage", "duration_s", "issueTitle", "title"]);
 
 function formatEventDetail(ev: Record<string, unknown>): string {
@@ -112,7 +110,7 @@ function renderActivityRow(ev: Record<string, unknown>): string {
     `<div class="timeline-row">` +
     `<span class="timeline-ts">${formatTime(String(ev.ts || ev.timestamp || ""))}</span>` +
     `<span class="activity-badge ${getBadgeClass(typeRaw)}">${escapeHtml(getTypeShort(typeRaw))}</span>` +
-    (ev.issue ? `<span class="timeline-issue">#${ev.issue}</span>` : "") +
+    (ev.issue ? `<span class="timeline-issue">${escapeHtml(issueLabel(ev.issue))}</span>` : "") +
     `<span class="timeline-detail">${escapeHtml(formatEventDetail(ev))}</span>` +
     (ev.duration_s != null ? `<span class="timeline-duration">${formatDuration(Number(ev.duration_s))}</span>` : "") +
     `</div>`
@@ -129,7 +127,7 @@ function renderActivityTimeline(): void {
   const filtered = store.get("activityEvents").filter((ev) => {
     const typeRaw = String(ev.type || "");
     if (activityFilter !== "all" && getBadgeClass(typeRaw) !== activityFilter && !typeRaw.includes(activityFilter)) return false;
-    if (activityIssueFilter && String(ev.issue || "") !== activityIssueFilter) return false;
+    if (activityIssueFilter && !isIssue(ev.issue, activityIssueFilter)) return false;
     return true;
   });
   container.innerHTML = filtered.length

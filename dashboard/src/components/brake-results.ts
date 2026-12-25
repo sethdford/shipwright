@@ -1,6 +1,8 @@
 // Settled-outcome aggregation and state merging for emergency brake engage and release.
 
 import type * as api from "../core/api";
+import { issueLabel } from "../core/helpers";
+import type { IssueRef } from "../types/api";
 import {
   type Engaged,
   ended_,
@@ -38,8 +40,8 @@ function collectEngageOutcomes(
 ) {
   const items: string[] = [];
   const details: string[] = [];
-  const paused: number[] = [];
-  const already: number[] = [];
+  const paused: IssueRef[] = [];
+  const already: IssueRef[] = [];
   if (intake.status === "rejected") {
     items.push(
       `Intake: not confirmed paused. ${plainError(intake.reason, "brake")}`,
@@ -73,7 +75,7 @@ function saveEngageState(
   intake: IntakeRes,
   result: BrakeRes,
   before: Engaged | null,
-  paused: number[],
+  paused: IssueRef[],
   intakeAlready: boolean,
   complete: boolean,
 ): void {
@@ -139,9 +141,9 @@ export function applyEngageOutcome(
 }
 
 function classifyReleaseRun(
-  n: number,
+  n: IssueRef,
   r: RunRes,
-  acc: { items: string[]; details: string[]; left: number[]; ended: number[] },
+  acc: { items: string[]; details: string[]; left: IssueRef[]; ended: IssueRef[] },
 ): void {
   if (
     r.status === "fulfilled" &&
@@ -157,19 +159,19 @@ function classifyReleaseRun(
     !r.value.failed?.length
   ) {
     acc.items.push(
-      `#${n}: could no longer be confirmed as this run's pipeline. Check it in Runs.`,
+      `${issueLabel(n)}: could no longer be confirmed as this run's pipeline. Check it in Runs.`,
     );
-    acc.details.push(`#${n}: ${r.value.refused}`);
+    acc.details.push(`${issueLabel(n)}: ${r.value.refused}`);
     return void pausedRuns.delete(n);
   }
   acc.left.push(n);
   acc.items.push(
     r.status === "rejected"
-      ? `#${n}: not confirmed resumed. ${plainError(r.reason, "release")}`
-      : `#${n}: not resumed.`,
+      ? `${issueLabel(n)}: not confirmed resumed. ${plainError(r.reason, "release")}`
+      : `${issueLabel(n)}: not resumed.`,
   );
   acc.details.push(
-    `#${n}: ${r.status === "rejected" ? String(r.reason) : (r.value.refused ?? JSON.stringify(r.value.failed ?? []))}`,
+    `${issueLabel(n)}: ${r.status === "rejected" ? String(r.reason) : (r.value.refused ?? JSON.stringify(r.value.failed ?? []))}`,
   );
 }
 
@@ -177,8 +179,8 @@ function collectReleaseOutcomes(e: Engaged, intake: RunRes, results: RunRes[]) {
   const acc = {
     items: [] as string[],
     details: [] as string[],
-    left: [] as number[],
-    ended: [] as number[],
+    left: [] as IssueRef[],
+    ended: [] as IssueRef[],
   };
   if (intake.status === "rejected") {
     acc.items.push(
@@ -194,7 +196,7 @@ function reportReleaseResult(
   e: Engaged,
   items: string[],
   details: string[],
-  ended: number[],
+  ended: IssueRef[],
   retryRelease: (seen: string) => void,
 ): void {
   if (items.length === 0) {
@@ -204,7 +206,7 @@ function reportReleaseResult(
       e.intake ? "intake resumed" : "",
       resumed ? `${runs(resumed)} resumed` : "",
       ended.length
-        ? `${ended.map((n) => `#${n}`).join(", ")} had already ended`
+        ? `${ended.map(issueLabel).join(", ")} had already ended`
         : "",
     ].filter(Boolean);
     toast(

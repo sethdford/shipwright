@@ -3,7 +3,7 @@
 import * as api from "../core/api";
 import { switchTab } from "../core/router";
 import { store } from "../core/state";
-import type { FleetState } from "../types/api";
+import type { FleetState, IssueRef } from "../types/api";
 import { brakeBlockReason, brakeClick, brakeEngaged, renderBrakeBody, setupBrake } from "./brake";
 import {
   bannerText,
@@ -28,7 +28,7 @@ import { setupTablist } from "./ui/tabs";
 export { bannerText, type ConnInputs, type ConnState, connectionShort, connectionState, connectionText, daemonStopBody, STALE_MS };
 
 let soundEnabled = false;
-let previousPipelineIds: Set<number> = new Set();
+let previousPipelineIds: Set<IssueRef> = new Set();
 
 const ACTION_CONTROLS = ["emergency-brake", "daemon-btn-start", "daemon-btn-stop", "daemon-btn-pause", "daemon-btn-patrol"];
 const THEMES = ["system", "dark", "light"] as const;

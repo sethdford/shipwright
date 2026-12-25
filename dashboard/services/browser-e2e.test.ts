@@ -4,12 +4,12 @@
 // no 2-second HTTP storm, zero console/page/HTTP errors, and zero external CDN requests.
 
 import { type ChildProcess, execFileSync, spawn } from "node:child_process";
-import { existsSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, mkdtempSync, writeFileSync } from "node:fs";
 import type { Server } from "node:http";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import { launchBrowser, startDashboard, startStaticSite } from "./browser-harness";
+import { endDashboard, launchBrowser, startDashboard, startStaticSite } from "./browser-harness";
 
 function seedHome(home: string): void {
   const sw = join(home, ".shipwright");
@@ -87,9 +87,8 @@ describe("Real Headless Chromium Playwright E2E (Dashboard + Website)", () => {
 
   afterAll(async () => {
     await browser?.close().catch(() => {});
-    try { if (dashProc?.pid) process.kill(dashProc.pid, "SIGKILL"); } catch { /* gone */ }
     siteSrv?.close();
-    rmSync(home, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 });
+    await endDashboard(dashProc, home);
   });
 
   it("renders all 6 dashboard destinations, ProofReceipt, Fleet grid, 5 DORA + DX Core 4, with 0 errors and no 2s HTTP storm", async () => {

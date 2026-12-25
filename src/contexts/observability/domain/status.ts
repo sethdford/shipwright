@@ -1,3 +1,4 @@
+import type { IssueRef } from "../../../shared/kernel/run-signals";
 import type {
   DaemonStateSnapshot,
   DatabaseStatusRecord,
@@ -92,7 +93,7 @@ export interface StatusJsonReport {
     readonly started_at: string | null;
     readonly last_poll: string | null;
     readonly active_jobs: readonly Record<string, unknown>[];
-    readonly queued: readonly number[];
+    readonly queued: readonly IssueRef[];
     readonly recent_completions: readonly Record<string, unknown>[];
   } | null;
   readonly issue_tracker: TrackerConfigRecord | null;

@@ -1,3 +1,4 @@
+import type { IssueRef } from "./api";
 // Process-tree intervention and emergency brake response shapes shared across the client.
 
 export interface TreeSignal {
@@ -18,5 +19,5 @@ export interface BrakeResult {
   paused: number;
   running: number;
   queued: number;
-  jobs: Array<TreeSignal & { issue: number }>;
+  jobs: Array<TreeSignal & { issue: IssueRef }>;
 }

@@ -1,3 +1,4 @@
+import type { IssueRef } from "../types/api";
 // Shared utility helpers
 
 export function formatDuration(s: number | null | undefined): string {
@@ -25,6 +26,15 @@ export function escapeHtml(str: string | null | undefined): string {
     .replace(/>/g, "&gt;")
     .replace(/"/g, "&quot;");
 }
+
+/** `#5`, or `acme/calc#5` where the feed names issues so because several repositories are at work. */
+export const issueLabel = (issue: unknown): string => {
+  const text = String(issue);
+  return text.includes("#") ? text : `#${text}`;
+};
+
+/** The issue that an attribute of the page holds as text. */
+export const toIssue = (text: string): IssueRef => (/^\d+$/.test(text) ? Number(text) : text);
 
 export function fmtNum(n: number | null | undefined): string {
   if (n == null) return "0";

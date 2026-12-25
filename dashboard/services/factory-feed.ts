@@ -1,4 +1,5 @@
 import type { DaemonEvent } from "../types/index.js";
+import type { IssueRef } from "./issue-ref.js";
 
 /** What `shipwright dashboard feed` prints: the runs as every other shipwright command sees them. */
 export interface FactoryFeed {
@@ -18,7 +19,7 @@ export interface FactoryFeed {
 
 /** A run that waits for a person, and since when. */
 export interface WaitingRun {
-  readonly issue: number;
+  readonly issue: IssueRef;
   readonly title: string;
   readonly stage: string;
   readonly requested_at: string;
