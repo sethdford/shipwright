@@ -1,42 +1,28 @@
-import { existsSync, readdirSync, readFileSync, watch } from "node:fs";
+import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
-import type {
-  DaemonActiveJobView,
-  DaemonCompletedJobView,
-  DaemonEvent,
-  DaemonObservabilityReader,
-  LegacyDaemonState,
-  QualityMemory,
-  RecurringFailureEntry,
-  TemplateWeight,
+import {
+  computeTemplateWeights,
+  ofRepo,
+  outcomesOfRuns,
+  recentQuality,
+  recurringSymptoms,
+} from "../../contexts/learning";
+import {
+  type DaemonActiveJobView,
+  type DaemonCompletedJobView,
+  type DaemonEvent,
+  type DaemonObservabilityReader,
+  type LegacyDaemonState,
+  type QualityMemory,
+  type RecurringFailureEntry,
+  type TemplateWeight,
+  toDaemonEvent,
 } from "../../contexts/orchestration";
 import type { AdapterError } from "../../shared/kernel/ports";
 import { err, ok, type Result } from "../../shared/kernel/result";
+import type { RunEvent } from "../../shared/kernel/run-history";
+import { summarizeRuns } from "../../shared/kernel/run-summary";
 import type { RunHistoryReader } from "../state/run-history-reader";
-
-function parseEventLine(line: string): DaemonEvent | null {
-  try {
-    const raw = JSON.parse(line) as Record<string, unknown>;
-    if (typeof raw.type !== "string") return null;
-    return {
-      type: raw.type,
-      ...(typeof raw.ts === "string" ? { ts: raw.ts } : {}),
-      ...(typeof raw.ts_epoch === "number" ? { tsEpoch: raw.ts_epoch } : {}),
-      ...(typeof raw.result === "string" ? { result: raw.result } : {}),
-      ...(typeof raw.duration_s === "number" ? { durationS: raw.duration_s } : {}),
-      ...(typeof raw.stage === "string" ? { stage: raw.stage } : {}),
-      ...(typeof raw.issue === "string" || typeof raw.issue === "number"
-        ? { issue: raw.issue }
-        : {}),
-      ...(typeof raw.cycle === "number" ? { cycle: raw.cycle } : {}),
-      ...(typeof raw.passed === "boolean" || typeof raw.passed === "string"
-        ? { passed: raw.passed }
-        : {}),
-    };
-  } catch {
-    return null;
-  }
-}
 
 function readJsonFile(path: string): unknown | null {
   if (!existsSync(path)) return null;
@@ -48,16 +34,7 @@ function readJsonFile(path: string): unknown | null {
 }
 
 /** Read-only observability adapter for legacy daemon files, logs, memory, and scripts. */
-function recurringFailures(raw: unknown): readonly RecurringFailureEntry[] {
-  const patterns = (raw as { patterns?: unknown } | null)?.patterns;
-  if (!Array.isArray(patterns)) return [];
-  return (patterns as Record<string, unknown>[]).flatMap(({ pattern, count, stage }) =>
-    typeof pattern === "string" && typeof count === "number"
-      ? [{ pattern, stage: typeof stage === "string" ? stage : "unknown", seenCount: count }]
-      : [],
-  );
-}
-
+/** Read-only: the run history, and the files of the older daemon and of the project. */
 export class FsDaemonObservabilityReader implements DaemonObservabilityReader {
   constructor(
     private readonly stateDir: string,
@@ -65,6 +42,8 @@ export class FsDaemonObservabilityReader implements DaemonObservabilityReader {
     /** The scripts of the project that the daemon works on. */
     private readonly projectScripts: string,
     private readonly history: RunHistoryReader,
+    /** The name under which runs of this repository are written. */
+    private readonly repo: () => Promise<string>,
   ) {}
 
   queuedIssues(): Promise<readonly number[]> {
@@ -78,18 +57,9 @@ export class FsDaemonObservabilityReader implements DaemonObservabilityReader {
     return existsSync(legacy) ? legacy : null;
   }
 
-  async readLegacyEvents(): Promise<Result<readonly DaemonEvent[] | null, AdapterError>> {
-    const path = this.pickExisting("events.jsonl");
-    if (!path) return ok(null);
+  async events(): Promise<Result<readonly DaemonEvent[], AdapterError>> {
     try {
-      const events: DaemonEvent[] = [];
-      for (const line of readFileSync(path, "utf8").split("\n")) {
-        const trimmed = line.trim();
-        if (!trimmed) continue;
-        const parsed = parseEventLine(trimmed);
-        if (parsed) events.push(parsed);
-      }
-      return ok(events);
+      return ok((await this.history.events()).map((e) => toDaemonEvent(e.type, e.ts, e)));
     } catch (e) {
       return err({ kind: "failed", message: e instanceof Error ? e.message : String(e) });
     }
@@ -140,68 +110,29 @@ export class FsDaemonObservabilityReader implements DaemonObservabilityReader {
     return all.slice(-lines);
   }
 
-  async followLog(onLine: (line: string) => void): Promise<void> {
-    const path = this.pickExisting("daemon.log");
-    if (!path) return;
-    const initial = await this.readLogTail(50);
-    for (const line of initial ?? []) onLine(line);
-    let offset = readFileSync(path, "utf8").length;
-    await new Promise<void>((resolve) => {
-      const watcher = watch(path, () => {
-        const text = readFileSync(path, "utf8");
-        if (text.length <= offset) return;
-        for (const line of text.slice(offset).split("\n").filter(Boolean)) onLine(line);
-        offset = text.length;
-      });
-      process.once("SIGINT", () => {
-        watcher.close();
-        resolve();
-      });
-    });
+  /** What the runs of this repository say; nothing while the history cannot be read. */
+  private async ownHistory(): Promise<readonly RunEvent[]> {
+    try {
+      return ofRepo(await this.history.events(), await this.repo());
+    } catch {
+      return [];
+    }
   }
 
   async readQualityMemory(): Promise<QualityMemory | null> {
-    const path = this.pickExisting("quality-scores.jsonl");
-    if (!path) return null;
-    const rows = readFileSync(path, "utf8")
-      .split("\n")
-      .map((l) => l.trim())
-      .filter(Boolean)
-      .slice(-10)
-      .map((l) => {
-        try {
-          return JSON.parse(l) as Record<string, unknown>;
-        } catch {
-          return null;
-        }
-      })
-      .filter((x): x is Record<string, unknown> => x !== null);
-    if (rows.length === 0) return null;
-    const avgScore =
-      rows.reduce((sum, r) => sum + (typeof r.score === "number" ? r.score : 0), 0) / rows.length;
-    const criticalFindings = rows.reduce(
-      (sum, r) => sum + (typeof r.critical === "number" ? r.critical : 0),
-      0,
-    );
-    return { avgScore, criticalFindings };
+    return recentQuality(await this.ownHistory());
   }
 
-  /** What `shipwright optimize` learned, in the form in which it writes it. */
   async readTemplateWeights(): Promise<Readonly<Record<string, TemplateWeight>> | null> {
-    const path = this.pickExisting("optimization/template-weights.json");
-    if (!path) return null;
-    const { weights } = (readJsonFile(path) ?? {}) as { weights?: unknown };
-    if (typeof weights !== "object" || weights === null) return null;
-    const out: Record<string, TemplateWeight> = {};
-    for (const [k, v] of Object.entries(weights as Record<string, unknown>)) {
-      if (typeof v !== "object" || v === null) continue;
-      const obj = v as Record<string, unknown>;
-      out[k] = {
-        sampleSize: typeof obj.runs === "number" ? obj.runs : 0,
-        successRate: typeof obj.success_rate === "number" ? obj.success_rate : 0,
-      };
-    }
-    return out;
+    const outcomes = outcomesOfRuns(summarizeRuns(await this.ownHistory()), []);
+    if (outcomes.length === 0) return null;
+    const { weights } = computeTemplateWeights(outcomes, "");
+    return Object.fromEntries(
+      Object.entries(weights).map(([template, { runs, success_rate }]) => [
+        template,
+        { sampleSize: runs, successRate: success_rate },
+      ]),
+    );
   }
 
   async readScriptNames(): Promise<readonly string[]> {
@@ -210,12 +141,8 @@ export class FsDaemonObservabilityReader implements DaemonObservabilityReader {
   }
 
   async readRecurringFailures(): Promise<readonly RecurringFailureEntry[]> {
-    const memDir = join(this.legacyDir, "memory");
-    if (!existsSync(memDir)) return [];
-    return readdirSync(memDir, { withFileTypes: true })
-      .filter((entry) => entry.isDirectory())
-      .flatMap((entry) =>
-        recurringFailures(readJsonFile(join(memDir, entry.name, "failures.json"))),
-      );
+    return recurringSymptoms(await this.ownHistory(), Date.now()).map(
+      ({ symptom, stage, issues }) => ({ pattern: symptom, stage, seenCount: issues }),
+    );
   }
 }

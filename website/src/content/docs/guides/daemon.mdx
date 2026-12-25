@@ -136,13 +136,16 @@ shipwright daemon triage
 
 ## Adaptive Template Selection
 
-When `auto_template` is enabled, the daemon automatically selects the best pipeline template for each issue based on its labels and triage score.
+When `auto_template` is enabled, the daemon automatically selects the best pipeline template for each issue from its labels and from earlier runs in the same repository.
 
 **Selection priority:**
 
-1. **Label overrides** — `hotfix`/`incident` labels → `hotfix` template, `security` → `enterprise`
-2. **`template_map` overrides** — regex patterns in config matched against issue labels
-3. **Score-based fallback** — score ≥ 70 → `fast`, ≥ 40 → `standard`, below 40 → `full`
+1. **`template_map`**: label words that you map to a template
+2. **Recent work**: after a change that the red team broke, `enterprise`; when the last 10 runs went badly, `full`
+3. **Earlier runs**: a template that shipped more often than your default, with at least 3 runs of each
+4. **Your default**, `pipeline_template`
+
+The [configuration reference](/shipwright/reference/configuration/) has the exact numbers.
 
 Enable in config:
 

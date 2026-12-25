@@ -28,6 +28,7 @@ import { emitDoraCompletionEvent, recordRouteResult } from "./pipeline-run-outco
 import { buildInitialState } from "./pipeline-stage-intake";
 import { recordRunCostEvents } from "./pipeline-stage-postmerge";
 import { executePipelineStage } from "./pipeline-stages-delivery";
+import { atItsPace, startFacts } from "./stage-pace";
 
 export { buildInitialState };
 
@@ -183,15 +184,10 @@ async function runStageEffect(
       ? await env.ports.durability.signals.take(state.runId, "approve:merge")
       : null;
   const input = early?.ok && early.value ? { ...state, approvedStage: stage } : state;
-  const res = await withLeaseKeepAlive(env.ports, env.fence, () =>
-    executePipelineStage(stage, input, {
-      repoRoot: env.repoRoot,
-      opts: env.opts,
-      fence: env.fence,
-      ports: env.ports,
-      emit: env.emit,
-    }),
+  const { result: res, slow } = await atItsPace(stage, env, () =>
+    withLeaseKeepAlive(env.ports, env.fence, () => executePipelineStage(stage, input, env)),
   );
+  if (slow) await note(env, "prediction.anomaly", { ...slow });
   if (res.ok && res.value.needsApproval) {
     const held = decide(state, { type: "stage_needs_approval", stage });
     return applyEffects(held.state, held.effects, env);
@@ -278,7 +274,7 @@ export async function runOrchestrator(
     await ports.durability.journal.append(env.fence, {
       type: "pipeline.started",
       at: startedAt,
-      data: { template: template.name, goal: initial.goal, issue: initial.issueNumber },
+      data: await startFacts(template.name, initial, env),
     });
     await tellStart(env, initial);
     const first = decide(initial, { type: "start" });

@@ -2,6 +2,7 @@ import { hostname } from "node:os";
 import { join } from "node:path";
 import type { DaemonPorts, SafetyPorts } from "../../contexts/orchestration";
 import type { Durability } from "../../shared/kernel/durability";
+import { lessonRepo } from "../delivery/run-lessons";
 import { sharesDurability } from "../durability/open-durability";
 import { GhGithubWriter } from "../github/gh-github-writer";
 import { resolvePaths } from "../paths";
@@ -45,6 +46,7 @@ export function buildDaemonPorts(
       legacyDir,
       join(cwd, "scripts"),
       RunHistoryReader.fromEnv(env),
+      () => lessonRepo(runner, cwd),
     ),
     notifier: new FetchDaemonNotifier(),
     now: () => Date.now(),

@@ -177,27 +177,26 @@ export async function runDaemonStop(
   return ok({ message: "Daemon stopped" });
 }
 
-/** `shipwright daemon logs`: tails daemon activity log or journal entries. */
+const LOG_LINES = 100;
+const FOLLOW_EVERY_MS = 1_000;
+
+const logLine = (e: JournalEntry): string => `[${e.at}] [${e.type}] ${JSON.stringify(e.data)}`;
+
+/** `shipwright daemon logs`: what the daemon wrote to the journal, or an older daemon to its file. */
 export async function runDaemonLogs(
   ports: DaemonPorts,
   follow: boolean,
   onLine: (line: string) => void,
-): Promise<Result<{ readonly found: boolean; readonly lines: readonly string[] }, AdapterError>> {
-  const fileTail = await ports.obs.readLogTail(100);
-  if (fileTail !== null) {
-    if (follow) {
-      await ports.obs.followLog(onLine);
-      return ok({ found: true, lines: [] });
-    }
-    return ok({ found: true, lines: fileTail });
+): Promise<Result<{ readonly found: boolean }, AdapterError>> {
+  for (let shown = -1; ; await ports.runtime.sleep(FOLLOW_EVERY_MS)) {
+    const entries = await ports.durability.journal.read(DAEMON_EVENTS_STREAM);
+    if (!entries.ok) return err({ kind: "failed", message: entries.error.message });
+    const all = entries.value;
+    for (const e of shown < 0 ? all.slice(-LOG_LINES) : all.slice(shown)) onLine(logLine(e));
+    shown = all.length;
+    if (follow) continue;
+    const older = shown === 0 ? await ports.obs.readLogTail(LOG_LINES) : null;
+    for (const line of older ?? []) onLine(line);
+    return ok({ found: shown > 0 || older !== null });
   }
-  const entries = await ports.durability.journal.read(DAEMON_EVENTS_STREAM);
-  if (!entries.ok) return err({ kind: "failed", message: entries.error.message });
-  if (entries.value.length > 0) {
-    const lines = entries.value
-      .slice(-100)
-      .map((e) => `[${e.at}] [${e.type}] ${JSON.stringify(e.data)}`);
-    return ok({ found: true, lines });
-  }
-  return ok({ found: false, lines: [] });
 }

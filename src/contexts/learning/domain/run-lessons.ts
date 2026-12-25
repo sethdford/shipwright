@@ -26,6 +26,9 @@ export interface RepairRecord extends RecordBase {
 export interface FailureRecord extends RecordBase {
   readonly kind: "failure";
   readonly signature: string;
+  /** What broke and where; records of earlier versions hold only the signature. */
+  readonly symptom?: string;
+  readonly stage?: string;
 }
 /** Lessons matched this run. `shown` is false in the control group, which gets none. */
 export interface OfferRecord extends RecordBase {

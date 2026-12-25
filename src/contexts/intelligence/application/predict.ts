@@ -3,6 +3,7 @@
  */
 import { recordEvent } from "../../../shared/kernel/event-log";
 import type { WorkspaceStore } from "../../../shared/kernel/ports";
+import { recurringSymptoms, usualStageSeconds } from "../../learning";
 import { detectDurationAnomaly, updateEmaBaseline } from "../domain/decision-engine";
 import { riskOfIssue } from "../domain/issue-risk";
 import { parseIssueText, readIssue } from "./issue-text";
@@ -18,6 +19,9 @@ const HELP_TEXT = [
   "USAGE",
   "  shipwright predict <risk|anomaly|baseline|prevent|help> [args]",
   "  shipwright predict risk <text | --issue N> [--json]   Score a change (always prints JSON)",
+  "  shipwright predict anomaly <stage> <seconds> [usual]   Compare with what the stage usually takes",
+  "  shipwright predict baseline <metric> <seconds>        Keep a baseline of your own for a metric",
+  "  shipwright predict prevent <stage>                    Failures of a stage that several issues met",
 ].join("\n");
 
 function baselinePath(ws: WorkspaceStore): string {
@@ -48,7 +52,9 @@ async function handleAnomaly(
   const value = Number(args[2] || Number.NaN);
   if (!metric || !Number.isFinite(value)) return refuseMetric("anomaly", io);
   const baselines = await loadBaselines(ws);
-  const base = args[3] ? Number(args[3]) : (baselines[metric] ?? null);
+  const base = args[3]
+    ? Number(args[3])
+    : (baselines[metric] ?? usualStageSeconds(await ws.runEvents(), metric));
   const res = detectDurationAnomaly(value, base);
   if (res.status === "critical") {
     await recordEvent(ws, "predictive.anomaly_critical", { metric, ...res });
@@ -70,6 +76,20 @@ async function handleBaseline(
   baselines[metric] = next;
   await ws.writeText(baselinePath(ws), `${JSON.stringify(baselines, null, 2)}\n`);
   io.out(JSON.stringify({ metric, baseline: next }));
+  return 0;
+}
+
+/** The failures that more than one issue met in this stage, so that the next run can avoid them. */
+async function handlePrevent(stage: string, ws: WorkspaceStore, io: PredictIO): Promise<number> {
+  const failures = recurringSymptoms(await ws.runEvents(), Date.now()).filter(
+    (failure) => failure.stage === stage,
+  );
+  if (failures.length === 0) {
+    io.out(`No failure of ${stage || "that stage"} came back in the last 30 days.`);
+    return 0;
+  }
+  io.out(`Failures of ${stage} that came back in the last 30 days:`);
+  for (const f of failures.slice(0, 5)) io.out(`  ${f.issues} issues: ${f.symptom}`);
   return 0;
 }
 
@@ -117,16 +137,7 @@ export async function runPredict(
   if (sub === "risk") return handleRisk(args.slice(1), ws, io);
   if (sub === "anomaly") return handleAnomaly(args, ws, io);
   if (sub === "baseline") return handleBaseline(args, ws, io);
-  if (sub === "prevent") {
-    const stage = args[1] ?? "";
-    const patterns = (await ws.readText(`${ws.home}/.shipwright/memory/failures.json`)) ?? "";
-    io.out(
-      stage && patterns.includes(stage)
-        ? `Failures are recorded for ${stage}: see \`shipwright memory show\`.`
-        : `No failures are recorded for ${stage}.`,
-    );
-    return 0;
-  }
+  if (sub === "prevent") return handlePrevent(args[1] ?? "", ws, io);
   io.err(`Unknown command: ${sub}`);
   return 1;
 }

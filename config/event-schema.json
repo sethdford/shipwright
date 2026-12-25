@@ -2494,7 +2494,12 @@
     },
     "prediction.anomaly": {
       "required": [],
-      "optional": []
+      "optional": [
+        "duration_s",
+        "level",
+        "stage",
+        "usual_s"
+      ]
     },
     "prediction.prevented": {
       "required": [],

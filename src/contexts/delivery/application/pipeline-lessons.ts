@@ -32,7 +32,7 @@ export async function noteGateFailure(
   error: string,
   src: LessonSource,
 ): Promise<PipelineState> {
-  if (!next.agentFailure) await src.ports.lessons?.checkFailed(runOf(next, src), error);
+  if (!next.agentFailure) await src.ports.lessons?.checkFailed(runOf(next, src), { stage, error });
   return next.status === "running" ? { ...next, openFailure: { stage, error } } : next;
 }
 
