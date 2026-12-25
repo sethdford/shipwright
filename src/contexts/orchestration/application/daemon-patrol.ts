@@ -26,6 +26,8 @@ import { checkIntake } from "./intake";
 export interface PatrolRunResult {
   readonly summary: PatrolSummary;
   readonly output: string;
+  /** Findings that should be an issue now and are not. */
+  readonly problems: readonly string[];
 }
 
 async function collectPatrolFindings(
@@ -68,11 +70,12 @@ async function fileFindingIssue(
   finding: PatrolFinding,
   patrolLabel: string,
   nowIso: string,
-): Promise<boolean> {
+): Promise<Result<boolean, AdapterError>> {
   const intake = await checkIntake(ports.safety, finding.title, patrolLabel);
-  if (!intake.ok || !intake.value.allowed) return false;
+  if (!intake.ok) return intake;
+  if (!intake.value.allowed) return ok(false);
   const key = idempotencyKey("daemon-patrol", finding.check, finding.title);
-  const filed = await withDaemonLease(ports, DAEMON_EVENTS_STREAM, "patrol", async (fence) => {
+  return withDaemonLease(ports, DAEMON_EVENTS_STREAM, "patrol", async (fence) => {
     const created = await ports.githubWriter.createPatrolIssue(fence, key, {
       title: finding.title,
       body: finding.body,
@@ -88,7 +91,6 @@ async function fileFindingIssue(
     }
     return ok(created.value.action === "created");
   });
-  return filed.ok && filed.value;
 }
 
 /** `shipwright daemon patrol`: runs proactive checks, gates with `checkIntake`, files fenced issues. */
@@ -108,13 +110,16 @@ export async function runDaemonPatrol(
   const nowIso = new Date(ports.now()).toISOString();
 
   let issuesCreated = 0;
+  const problems: string[] = [];
   for (const f of findings) {
     await appendDaemonEvent(ports, "patrol.finding", nowIso, {
       check: f.check,
       title: f.title,
     });
     if (!opts.dryRun && !opts.noGithub && issuesCreated < config.patrol.maxIssues) {
-      if (await fileFindingIssue(ports, f, config.patrol.label, nowIso)) issuesCreated += 1;
+      const filed = await fileFindingIssue(ports, f, config.patrol.label, nowIso);
+      if (!filed.ok) problems.push(`Could not file "${f.title}": ${filed.error.message}`);
+      else if (filed.value) issuesCreated += 1;
     }
   }
   await appendDaemonEvent(ports, "patrol.completed", nowIso, {
@@ -123,5 +128,5 @@ export async function runDaemonPatrol(
     dry_run: opts.dryRun,
   });
   const summary: PatrolSummary = { findings, issuesCreated, dryRun: opts.dryRun };
-  return ok({ summary, output: renderPatrolSummary(summary) });
+  return ok({ summary, output: renderPatrolSummary(summary), problems });
 }

@@ -96,7 +96,7 @@ Intelligence features use Claude API calls, so they add some token usage. Howeve
 
 ### What happens if intelligence calls fail?
 
-Every intelligence function degrades gracefully to the existing static behavior. If Claude is unavailable, triage falls back to word-count scoring, template selection falls back to score thresholds, and patrol falls back to grep-based checks. The system never blocks on an intelligence failure.
+Every intelligence function degrades gracefully to the existing static behavior. If Claude is unavailable, triage falls back to word-count scoring, template selection falls back to score thresholds. The system never blocks on an intelligence failure.
 
 ## Cost & Memory
 

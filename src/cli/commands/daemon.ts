@@ -74,7 +74,10 @@ async function runActiveSubcommand(
       dryRun: opts.dryRun,
       noGithub: opts.noGithub,
     });
-    return printResult(res, io, (v) => io.out(v.output));
+    const code = printResult(res, io, (v) => io.out(v.output));
+    const problems = res.ok ? res.value.problems : [];
+    for (const problem of problems) io.err(`✗ ${problem}`);
+    return problems.length > 0 ? 1 : code;
   }
   const res = await runDaemonStart(ports, {
     configPath: opts.configPath,

@@ -25,12 +25,14 @@ async function quietTooLong(
   const { sign, verdict } = checkLife(before, mark, ports.now(), {
     checksBeforeWarn: health.staleChecksBeforeWarn,
     checksBeforeKill: health.staleChecksBeforeKill,
+    warnAfterMs: health.staleTimeoutS * 1000,
   });
   state.life.set(issue, sign);
   if (verdict === "alive") return null;
   const quiet = minutes(ports.now() - sign.sinceMs);
   const stuck = verdict === "stuck";
-  if (stuck || sign.quietChecks === health.staleChecksBeforeWarn) {
+  if (stuck || !sign.warned) {
+    state.life.set(issue, { ...sign, warned: true });
     const at = new Date(ports.now()).toISOString();
     const data = { issue, pid: job.pid, no_progress: sign.quietChecks };
     await appendDaemonEvent(ports, stuck ? "daemon.stuck_kill" : "daemon.stalled", at, {

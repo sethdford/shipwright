@@ -9,10 +9,10 @@ The daemon (`shipwright daemon`) runs in the background, polling GitHub for new 
 
 1. The daemon polls your GitHub repo (or entire org) for issues with a configurable label (default: `shipwright`)
 2. Each issue is scored by **intelligent triage** — with the intelligence layer enabled, Claude semantically analyzes each issue for complexity, risk, and optimal approach; without it, scoring uses 6 heuristic dimensions (priority, age, complexity, dependencies, type, memory)
-3. Issues are processed in triage-score order; **priority lane** issues bypass the queue
+3. Issues start in the order of `priority_labels`, and by triage score among issues of the same rank; **priority lane** issues bypass the queue
 4. The daemon **auto-selects a pipeline template** based on issue labels, recent quality and earlier runs (when `auto_template` is enabled)
 5. The base branch is fetched from `origin`, a git worktree is created from it in `~/shipwright-worktrees`, the project's packages are installed there, and a pipeline is spawned (`shipwright pipeline start --issue <id>`)
-6. On failure, the daemon **auto-retries with escalation** (model/template upgrade)
+6. On failure, the daemon **retries with a stronger model**, or with more effort
 7. A pipeline that runs longer than `health.hard_limit_s` (21600 seconds by default; `0` means no limit) is stopped and handled as a failure. So is one that hangs: it writes no output, changes no file and commits nothing for `health.stale_checks_before_kill` polls in a row (120 by default) and at least 45 minutes. A warning comes after `health.stale_checks_before_warn` polls (20 by default). Set `health.progress_based` to `false` to switch this check off. Time that you pause a run does not count
 8. On success, labels are updated and the issue is commented with results
 9. When a stage needs your approval, the issue gets a comment with the two commands that go on, and the worktree is kept until then
@@ -158,7 +158,9 @@ Enable in config:
 
 ## Auto-Retry with Escalation
 
-Failed pipelines are automatically retried up to `max_retries` times. When `retry_escalation` is enabled, each retry can escalate the model or template to increase the chance of success.
+Failed pipelines are automatically retried up to `max_retries` times. With `retry_escalation` (on by default), each try that failed at the work itself makes the next one a step stronger: first a stronger model (`haiku`, then `sonnet`, then `opus`), and once that is `opus`, more effort (`high`, then `xhigh`, then `max`). A failure of the network, of the machine or by a timeout changes nothing, because more thinking would not help. The budget of a run stays the same.
+
+When the last try fails, the issue gets a comment with the reason and the last `on_failure.comment_log_lines` lines of the log (50, which is also the most; `0` leaves the log out). Secrets in it are blacked out.
 
 ```json
 {
@@ -169,18 +171,18 @@ Failed pipelines are automatically retried up to `max_retries` times. When `retr
 
 ## Self-Optimizing Metrics
 
-When `self_optimize` is enabled, the daemon periodically reviews its own DORA metrics and automatically tunes parameters to improve delivery performance.
+When `self_optimize` is enabled, the daemon reviews its own DORA metrics of the last 7 days every `optimize_interval` poll cycles (default: 10), and adjusts its settings while a reason lasts:
 
-The optimization loop runs every `optimize_interval` poll cycles (default: 10) and applies these adjustments:
+| Condition                         | Adjustment                                                              |
+| --------------------------------- | ----------------------------------------------------------------------- |
+| Change failure rate over 40%      | Uses the `full` template                                                |
+| Change failure rate over 20%      | Uses `autonomous` instead of `fast` or `hotfix`, which have no review    |
+| Lead time over 2 hours            | Turns `auto_template` on                                                |
+| Lead time over 4 hours            | Also one more parallel job (up to `max_workers`) and polls twice as often |
+| Less than one change a day        | Advises a template with a merge stage                                   |
+| Time to recover over 2 hours      | Advises a deployment with auto-rollback                                 |
 
-| Condition           | Adjustment                                     |
-| ------------------- | ---------------------------------------------- |
-| CFR > 40%           | Switch to `full` template                      |
-| CFR > 20%           | Enable compound quality stage                  |
-| Lead time > 4 hours | Increase `max_parallel`, halve `poll_interval` |
-| Lead time > 2 hours | Enable `auto_template` for adaptive routing    |
-| Deploy freq < 1/day | Recommend merge stage                          |
-| MTTR > 2 hours      | Recommend auto-rollback                        |
+It needs at least 5 finished pipelines, always starts from the numbers in your configuration, and never writes to that file. Each change is in the daemon's log and in the event `daemon.optimize`.
 
 Enable in config:
 
@@ -193,7 +195,7 @@ Enable in config:
 
 ## Priority Lanes
 
-Critical issues can bypass the normal queue. When an issue has a priority label (e.g., `hotfix`, `incident`, `p0`, `urgent`), it gets processed immediately — even if `max_parallel` slots are full — using up to `priority_lane_max` extra slots.
+Critical issues can bypass the normal queue. When an issue has a priority label (e.g., `hotfix`, `incident`, `p0`, `urgent`), it starts before every other issue, and even if all `max_parallel` slots are full: the lane has up to `priority_lane_max` slots of its own.
 
 ```json
 {
@@ -223,16 +225,16 @@ Instead of watching a single repository, the daemon can poll issues across all r
 
 ## Proactive Patrol
 
-During quiet periods (no active jobs, no queued issues), the daemon automatically runs codebase patrol scans. Patrol checks for:
+During quiet periods (no active jobs, no queued issues), the daemon looks at its own history every `patrol.interval` seconds. It checks for:
 
-- **Dependency vulnerabilities** — runs `npm audit` and flags critical/high CVEs
-- **Stale dependencies** — detects packages behind their latest version
-- **Dead code** — finds unused exports and unreferenced modules
-- **Test coverage gaps** — identifies untested source files
-- **Documentation staleness** — flags docs not updated in 90+ days
-- **Performance regressions** — compares test duration baselines
+- **Recurring failures**: the same failure pattern came back at least 3 times
+- **Quality going down**: the change failure rate of this week is worse than last week's
+- **Used-up retries**: pipelines that failed even after their last retry
+- **Untested scripts**: `scripts/sw-*.sh` files in your project without a `sw-*-test.sh` file
 
-Patrol findings are automatically created as GitHub issues with the patrol label.
+Each check can be switched off or tuned under `patrol.checks`. The first patrol comes one interval after the daemon's first start.
+
+A finding becomes a GitHub issue with the patrol label, at most `max_issues` of them per patrol. No finding is filed twice while its issue is open, and none while 25 patrol issues are open. The daemon leaves these issues alone. To let it work on one, take the patrol label off and add the watch label; `patrol.auto_watch` lets it work on all of them.
 
 ```bash
 # Run patrol manually
@@ -257,20 +259,14 @@ Configure patrol behavior:
 }
 ```
 
-## AI-Powered Patrol
-
-When the intelligence layer is enabled (`intelligence.prediction_enabled` in daemon-config.json), patrol scans are enhanced with AI analysis. Instead of relying solely on grep-based checks, Claude reads sampled source files, test files, and recent git history to perform holistic codebase analysis. The existing grep checks serve as pre-filters, and Claude confirms or dismisses findings — reducing false positive rates significantly.
-
-See the [Intelligence guide](/shipwright/guides/intelligence/) for details on predictive analytics and AI patrol.
-
 ## Degradation Detection
 
-The daemon monitors recent pipeline success rates and alerts when quality degrades. It checks the last `degradation_window` pipelines (default: 5) and fires alerts when:
+The daemon alerts when quality drops. It looks at the last `degradation_window` issues that it finished (default: 5; a try that is retried does not count) and alerts when:
 
 - **Change Failure Rate** exceeds `cfr_threshold` (default: 30%)
 - **Success rate** drops below `success_threshold` (default: 50%)
 
-Alerts are logged and sent to Slack if a webhook is configured.
+The alert goes to the log, to the event `daemon.alert`, and to Slack if a webhook is configured. It comes once, and again only after the numbers were good in between.
 
 ```json
 {

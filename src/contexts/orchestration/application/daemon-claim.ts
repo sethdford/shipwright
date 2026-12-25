@@ -1,6 +1,11 @@
 import type { Lease } from "../../../shared/kernel/durability";
 import type { DaemonPorts } from "../daemon-ports";
-import { DAEMON_APPROVED_POOL, DAEMON_ISSUE_POOL, onMachine } from "./daemon-journal";
+import {
+  DAEMON_APPROVED_POOL,
+  DAEMON_ISSUE_POOL,
+  DAEMON_PRIORITY_POOL,
+  onMachine,
+} from "./daemon-journal";
 import type { GatesReport } from "./gates";
 
 export interface ClaimLimits {
@@ -15,7 +20,7 @@ export interface ClaimLimits {
  */
 export function openPools({ allowed, results }: GatesReport, machine: string): readonly string[] {
   const approved = onMachine(DAEMON_APPROVED_POOL, machine);
-  if (allowed) return [approved, DAEMON_ISSUE_POOL];
+  if (allowed) return [approved, DAEMON_PRIORITY_POOL, DAEMON_ISSUE_POOL];
   const last = results.at(-1);
   const full = last?.gate === "review_wip" && last.verdict === "blocked";
   return full ? [approved] : [];

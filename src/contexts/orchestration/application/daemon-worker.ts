@@ -10,12 +10,13 @@ import {
 } from "../domain/daemon-health";
 import {
   type DaemonIssue,
+  isHeld,
   isPriorityLaneIssue,
   type QualityMemory,
   selectPipelineTemplate,
-  sortByPriority,
   type TemplateWeight,
 } from "../domain/daemon-triage";
+import { strengthFor } from "../domain/escalation";
 import { fixLoopAllows } from "../domain/flow";
 import type { LifeSign } from "../domain/life-sign";
 import type { UsageLimitView } from "../domain/usage-limit-pause";
@@ -23,10 +24,10 @@ import { claimNext, openPools } from "./daemon-claim";
 import { dispatchKey, escalateFailure } from "./daemon-escalate";
 import { settleOrphan } from "./daemon-finish";
 import { type DispatchHold, noteHold } from "./daemon-hold";
-import { appendDaemonEvent, DAEMON_ISSUE_POOL } from "./daemon-journal";
+import { appendDaemonEvent, DAEMON_PRIORITY_POOL, issuePool } from "./daemon-journal";
 import { stoppedOrder } from "./daemon-orders";
 import { retriageAfterResume } from "./daemon-retriage";
-import { isBlockedIssue } from "./daemon-triage";
+import { inTriageOrder, isBlockedIssue } from "./daemon-triage";
 import { usageLimitAllowsDispatch } from "./daemon-usage-limit";
 import { settleUnneeded } from "./daemon-withdrawn";
 import { checkDispatchGates } from "./gates";
@@ -46,6 +47,8 @@ export interface ActiveWorker {
   readonly retryAttempt: number;
   readonly attempts: readonly Attempt[];
   readonly resume: boolean;
+  /** In the lane that starts before every other issue. */
+  readonly priorityLane: boolean;
 }
 
 export interface WorkerLoopState {
@@ -59,6 +62,13 @@ export interface WorkerLoopState {
   effectiveParallel: number;
   /** What the auto-scaler wrote down last, so that it writes only what changed. */
   scale?: string;
+  scaledAt?: number;
+  /** The daemon's own settings for these cycles, when it tunes itself, and what it said about them. */
+  tuned?: DaemonConfig;
+  tuning?: string;
+  cycles: number;
+  /** No patrol is due before this. */
+  patrolAt?: number;
   hold: DispatchHold | null;
   /** The usage-limit pause, read from the journal on first use (#119). */
   usageLimit: UsageLimitView | null;
@@ -74,6 +84,7 @@ export function createWorkerLoopState(maxParallel: number): WorkerLoopState {
     rateLimit: { consecutiveFailures: 0, backoffUntilSec: 0 },
     consecutiveFailures: { cls: null, count: 0 },
     effectiveParallel: maxParallel,
+    cycles: 0,
     hold: null,
     usageLimit: null,
   };
@@ -86,6 +97,7 @@ interface QueuedIssuePayload {
   readonly retryAttempt: number;
   readonly attempts: readonly Attempt[];
   readonly resume: boolean;
+  readonly priorityLane: boolean;
 }
 
 async function enqueueIfEligible(
@@ -96,7 +108,7 @@ async function enqueueIfEligible(
   quality: QualityMemory | null,
   weights: Readonly<Record<string, TemplateWeight>> | null,
 ): Promise<boolean> {
-  if (state.active.has(issue.number) || issue.labels.includes("in-progress")) return false;
+  if (state.active.has(issue.number) || isHeld(issue.labels, config.patrol)) return false;
   if (await isBlockedIssue(ports, issue)) return false;
   const priorityLane =
     config.priorityLane && isPriorityLaneIssue(issue.labels, config.priorityLaneLabels);
@@ -109,7 +121,7 @@ async function enqueueIfEligible(
     weights: weights ?? undefined,
   });
   const res = await ports.durability.queue.enqueue({
-    pool: DAEMON_ISSUE_POOL,
+    pool: issuePool(priorityLane),
     runId: `issue-${issue.number}`,
     dedupeKey: `issue:${issue.number}:attempt:0`,
     payload: {
@@ -144,7 +156,7 @@ export async function pollAndEnqueueIssues(
     ports.obs.readTemplateWeights(),
   ]);
   let enqueued = 0;
-  for (const issue of sortByPriority(listed.value, config.priorityLabels)) {
+  for (const issue of inTriageOrder(listed.value, config, nowSec)) {
     if (await enqueueIfEligible(ports, issue, config, state, quality, weights)) {
       enqueued += 1;
     }
@@ -163,17 +175,18 @@ function parseQueuedPayload(raw: unknown): QueuedIssuePayload | null {
     retryAttempt: typeof r.retryAttempt === "number" ? r.retryAttempt : 0,
     attempts: Array.isArray(r.attempts) ? (r.attempts as Attempt[]) : [],
     resume: r.resume === true,
+    priorityLane: r.priorityLane === true,
   };
 }
 
 function buildSpawnSpec(item: QueuedIssuePayload, config: DaemonConfig) {
+  const tried = config.retryEscalation ? item.attempts : [];
   return {
     issue: item.issue,
     title: item.title,
     template: item.template,
     baseBranch: config.baseBranch,
-    model: config.model,
-    effortLevel: config.effortLevel,
+    ...strengthFor(config, tried),
     fallbackModel: config.fallbackModel,
     skipGates: config.skipGates,
     retryAttempt: item.retryAttempt,
@@ -199,7 +212,8 @@ async function spawnAndTrack(
   }
   // An order to stop was for an earlier job of this issue.
   await stoppedOrder(ports, item.issue);
-  const spawned = await ports.workers.spawnPipeline(buildSpawnSpec(item, config));
+  const spec = buildSpawnSpec(item, config);
+  const spawned = await ports.workers.spawnPipeline(spec);
   if (!spawned.ok) {
     const why = `could not start the pipeline: ${spawned.error.message}`;
     await escalateFailure(ports, config, { fence, ...item }, "spawn", why, noGithub);
@@ -210,7 +224,7 @@ async function spawnAndTrack(
     issue: item.issue,
     title: item.title,
     template: item.template,
-    pid: spawned.value.pid,
+    ...{ model: spec.model, effort: spec.effortLevel, pid: spawned.value.pid },
     ...(ports.machine ? { machine: ports.machine } : {}),
   };
   await ports.durability.journal.append(fence, { type: "daemon.spawn", at: nowIso, data });
@@ -223,6 +237,8 @@ export interface DispatchOptions {
   readonly noGithub: boolean;
   readonly workerId: string;
   readonly onLog?: (line: string) => void;
+  /** Takes only issues of the priority lane: the usual slots are full. */
+  readonly priorityOnly?: boolean;
 }
 
 /** Enforces global dispatch gates before claiming from `WorkQueue`, labels fenced, and spawns pipeline. */
@@ -240,10 +256,12 @@ export async function claimAndDispatchOne(
     retry: 0,
   });
   state.hold = await noteHold(ports, state.hold, preGates, opts.onLog);
-  const lease = await claimNext(ports, openPools(preGates, ports.machine), {
+  const open = openPools(preGates, ports.machine);
+  const pools = opts.priorityOnly ? open.filter((p) => p === DAEMON_PRIORITY_POOL) : open;
+  const lease = await claimNext(ports, pools, {
     workerId: opts.workerId,
     leaseMs: workerLeaseMs(config),
-    maxActive: state.effectiveParallel,
+    maxActive: state.effectiveParallel + (config.priorityLane ? config.priorityLaneMax : 0),
   });
   if (!lease) return false;
   const { fence, payload } = lease;

@@ -40,7 +40,8 @@ export async function loadUsageLimit(
   return state.usageLimit;
 }
 
-async function tell(ports: DaemonPorts, config: DaemonConfig, say: Say, line: string) {
+/** Says it in the log, and to the webhook of the person when there is one. */
+export async function tell(ports: DaemonPorts, config: DaemonConfig, say: Say, line: string) {
   say.onLog?.(line);
   if (!config.slackWebhook || !ports.notifier) return;
   await ports.notifier.notify(config.slackWebhook, `Shipwright daemon: ${line}`);
