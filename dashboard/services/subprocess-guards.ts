@@ -252,24 +252,26 @@ export function triggerDaemonPatrol(): void {
 const SHIPWRIGHT = join(import.meta.dirname, "..", "..", "scripts", "sw");
 const FEED_OPTS = { encoding: "utf8" as const, timeout: 30_000, maxBuffer: 64 * 1024 * 1024 };
 
-/** The runs as this shipwright's own commands see them (services/factory-feed.ts). */
-export function readFactoryFeed(): Promise<string> {
+/** Runs this shipwright's own command; resolves with what it prints, rejects with what went wrong. */
+function shipwright(argv: readonly string[]): Promise<string> {
   return new Promise((resolve, reject) => {
-    execFile(SHIPWRIGHT, ["dashboard", "feed"], FEED_OPTS, (error, stdout, stderr) =>
-      error ? reject(new Error(stderr.trim() || error.message)) : resolve(stdout),
+    execFile(SHIPWRIGHT, argv, FEED_OPTS, (error, stdout, stderr) =>
+      error ? reject(new Error(stderr.trim().replace(/^✗ /, "") || error.message)) : resolve(stdout.trim()),
     );
   });
 }
 
+/** The runs as this shipwright's own commands see them (services/factory-feed.ts). */
+export const readFactoryFeed = (): Promise<string> => shipwright(["dashboard", "feed"]);
+
 /** Hands a message to the open run of an issue; the error says why nobody would read it. */
-export function sendRunMessage(issue: number, text: string): Promise<void> {
-  const argv = ["pipeline", "message", "--issue", String(issue), `--text=${text}`];
-  return new Promise((resolve, reject) => {
-    execFile(SHIPWRIGHT, argv, FEED_OPTS, (error, _stdout, stderr) =>
-      error ? reject(new Error(stderr.trim().replace(/^✗ /, "") || "could not send the message")) : resolve(),
-    );
-  });
+export async function sendRunMessage(issue: number, text: string): Promise<void> {
+  await shipwright(["pipeline", "message", "--issue", String(issue), `--text=${text}`]);
 }
+
+/** Acts on one verified event from GitHub; resolves with what the command says. */
+export const processWebhook = (event: string, payload: string): Promise<string> =>
+  shipwright(["webhook", "process", event, payload]);
 
 const PS_ARGS = ["-A", "-o", "pid=,ppid=,pgid=,uid=,stat=,lstart=,command="];
 const PS_OPTS = {

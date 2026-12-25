@@ -17,6 +17,7 @@ export { runDaemonPatrol } from "./application/daemon-patrol";
 export { reapAndHeartbeatActive } from "./application/daemon-reaper";
 export { runDaemonStart } from "./application/daemon-start";
 export { runDaemonTriage } from "./application/daemon-triage";
+export { wakeDaemon } from "./application/daemon-wake";
 export {
   claimAndDispatchOne,
   createWorkerLoopState,

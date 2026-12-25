@@ -6,6 +6,7 @@ import { handleAnalyticsMetricsRoute } from "./routes/analytics.js";
 import { handleFrontierRoute } from "./routes/frontier.js";
 import { handleGatesAndDaemonRoute } from "./routes/gates.js";
 import { handleGitHubAuthCallback, handleGitHubPatLogin } from "./routes/github-auth.js";
+import { handleGitHubWebhookRoute } from "./routes/github-webhook.js";
 import { handleInterventionsAndDaemonRoute } from "./routes/interventions.js";
 import { handleJoinRoutes, joinCommand, teamJoinCommand, validateDashboardUrl } from "./routes/join.js";
 import { handleLogsAndInspectRoute } from "./routes/logs.js";
@@ -39,8 +40,8 @@ import { createTeamStore } from "./services/server-team-store.js";
 import { createWsHub } from "./services/server-ws.js";
 import { serveSharedPage } from "./services/shared-page.js";
 import {
-  checkRemoteDaemonHealth, fetchGithubIssueSummary, readFactoryFeed, readWorktreeChangedFiles, readWorktreeDiff,
-  scaleRemoteDaemon, sendRunMessage, signalPid, startLocalDaemon, stopLocalDaemon, triggerDaemonPatrol, validateMachineFields,
+  checkRemoteDaemonHealth, fetchGithubIssueSummary, 
+  processWebhook, readFactoryFeed, readWorktreeChangedFiles, readWorktreeDiff,scaleRemoteDaemon, sendRunMessage, signalPid, startLocalDaemon, stopLocalDaemon, triggerDaemonPatrol, validateMachineFields,
 } from "./services/subprocess-guards.js";
 import type { AuthMode, HealthResponse, WsData } from "./types/server.js";
 
@@ -238,7 +239,8 @@ async function routeRequest(req: Request, server: Bun.Server<WsData>): Promise<R
   const url = new URL(req.url);
   const { pathname } = url;
   if (req.method === "OPTIONS") return new Response(null, { status: 204, headers: CORS_HEADERS });
-  const pub = await handlePublicRoutes(req, pathname, url);
+  const pub = (await handlePublicRoutes(req, pathname, url))
+    ?? (await handleGitHubWebhookRoute(req, pathname, { home: HOME, processWebhook }));
   if (pub) return pub;
   if (pathname === "/ws" || pathname === "/ws/events") return handleWsUpgrade(req, pathname, server);
   if (oauth.isAuthEnabled && !isFleetRoute(pathname) && !sessions.getSession(req)) {

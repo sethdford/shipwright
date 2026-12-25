@@ -1,82 +1,80 @@
+// @vitest-environment node
 import { createHmac } from "node:crypto";
-import { mkdirSync, mkdtempSync, readFileSync, rmSync } from "node:fs";
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { afterEach, describe, expect, it } from "vitest";
-import { ingestGitHubWebhook, verifyGitHubWebhookSignature } from "./github-webhook-ingest.js";
+import { describe, expect, it } from "vitest";
+import {
+  ingestGitHubWebhook,
+  resolveWebhookSecret,
+  verifyGitHubWebhookSignature,
+} from "./github-webhook-ingest.js";
 
-let tempHome: string | undefined;
+const SECRET = "top-secret";
+const sign = (body: string, secret = SECRET) =>
+  `sha256=${createHmac("sha256", secret).update(body, "utf8").digest("hex")}`;
 
-afterEach(() => {
-  if (tempHome) rmSync(tempHome, { recursive: true, force: true });
-  tempHome = undefined;
-});
-
-function sign(body: string, secret: string): string {
-  return `sha256=${createHmac("sha256", secret).update(body, "utf8").digest("hex")}`;
+function deliver(body: string, over: { signature?: string; eventType?: string; secret?: string } = {}) {
+  const handled: [string, unknown][] = [];
+  const request = { rawBody: body, eventType: "issues", signature: sign(body), ...over };
+  const answer = ingestGitHubWebhook(request, over.secret ?? SECRET, async (event, payload) => {
+    handled.push([event, JSON.parse(payload)]);
+    return "Woke the daemon";
+  });
+  return answer.then((res) => ({ res, handled }));
 }
 
-describe("github-webhook-ingest (#8825)", () => {
-  it("fails closed with 401 when webhook secret is absent or signature is invalid", () => {
-    tempHome = mkdtempSync(join(tmpdir(), "sw-wh-"));
-    const body = JSON.stringify({ action: "labeled" });
-    const noSecret = ingestGitHubWebhook({
-      home: tempHome,
-      rawBody: body,
-      eventType: "issues",
-      deliveryId: "d-1",
-      signature: sign(body, "s"),
-      env: {},
-    });
-    expect(noSecret.status).toBe(401);
+const LABELED = JSON.stringify({
+  action: "labeled",
+  issue: { number: 7, body: "x".repeat(300_000) },
+  label: { name: "shipwright", color: "fff" },
+  repository: { full_name: "a/b", id: 1 },
+});
 
-    const badSig = ingestGitHubWebhook({
-      home: tempHome,
-      rawBody: body,
-      eventType: "issues",
-      deliveryId: "d-2",
-      signature: "sha256=deadbeef",
-      env: { SHIPWRIGHT_WEBHOOK_SECRET: "top-secret" },
-    });
-    expect(badSig.status).toBe(401);
-    expect(verifyGitHubWebhookSignature(body, sign(body, "top-secret"), "top-secret")).toBe(true);
+describe("github-webhook-ingest", () => {
+  it("refuses everything without a secret or with a wrong signature", async () => {
+    for (const over of [{ secret: "" }, { signature: "sha256=dead" }, { signature: sign(LABELED, "no") }]) {
+      const { res, handled } = await deliver(LABELED, over);
+      expect(res.status).toBe(401);
+      expect(handled).toEqual([]);
+    }
+    expect(verifyGitHubWebhookSignature("a", sign("a"), SECRET)).toBe(true);
+    expect(verifyGitHubWebhookSignature("a", sign("a", ""), "")).toBe(false);
   });
 
-  it("enqueues labeled issues idempotently and deduplicates retries", () => {
-    tempHome = mkdtempSync(join(tmpdir(), "sw-wh-"));
-    mkdirSync(join(tempHome, ".shipwright"), { recursive: true });
-    const secret = "webhook-hmac-secret-123";
-    const body = JSON.stringify({
+  it("hands over only what the command reads", async () => {
+    const { res, handled } = await deliver(LABELED);
+    expect(res).toEqual({ status: 202, body: { ok: true, message: "Woke the daemon" } });
+    const payload = {
       action: "labeled",
-      repository: { full_name: "sethdford/shipwright" },
+      issue: { number: 7 },
       label: { name: "shipwright" },
-      issue: { number: 8825, title: "Event-driven intake", state: "open", labels: [{ name: "shipwright" }] },
-    });
-    const sig = sign(body, secret);
-    const first = ingestGitHubWebhook({
-      home: tempHome,
-      rawBody: body,
-      eventType: "issues",
-      deliveryId: "deliv-1",
-      signature: sig,
-      env: { SHIPWRIGHT_WEBHOOK_SECRET: secret },
-    });
-    expect(first.status).toBe(202);
-    expect(first.body.status).toBe("enqueued");
-    expect(first.body.runId).toBe("issue-8825");
+      repository: { full_name: "a/b" },
+    };
+    expect(handled).toEqual([["issues", payload]]);
+  });
 
-    const retry = ingestGitHubWebhook({
-      home: tempHome,
-      rawBody: body,
-      eventType: "issues",
-      deliveryId: "deliv-2",
-      signature: sig,
-      env: { SHIPWRIGHT_WEBHOOK_SECRET: secret },
-    });
-    expect(retry.status).toBe(200);
-    expect(retry.body.status).toBe("deduplicated");
+  it("refuses a body or an event name that GitHub would not send", async () => {
+    for (const body of ["nope", "[]", "null"]) expect((await deliver(body)).res.status).toBe(400);
+    expect((await deliver("{}", { eventType: "--help" })).res.status).toBe(400);
+  });
 
-    const events = readFileSync(join(tempHome, ".shipwright", "events.jsonl"), "utf8");
-    expect(events).toContain("webhook.enqueued");
+  it("lets GitHub see that an event was not handled", async () => {
+    const request = { rawBody: "{}", eventType: "issues", signature: sign("{}") };
+    const res = await ingestGitHubWebhook(request, SECRET, () => Promise.reject(new Error("disk full")));
+    expect(res).toEqual({ status: 502, body: { error: "disk full" } });
+  });
+
+  it("finds the secret in the environment, then in the file", () => {
+    const home = mkdtempSync(join(tmpdir(), "sw-wh-"));
+    try {
+      expect(resolveWebhookSecret(home, {})).toBe("");
+      mkdirSync(join(home, ".shipwright"));
+      writeFileSync(join(home, ".shipwright", "webhook-secret"), "from-file\n");
+      expect(resolveWebhookSecret(home, {})).toBe("from-file");
+      expect(resolveWebhookSecret(home, { SHIPWRIGHT_WEBHOOK_SECRET: "env" })).toBe("env");
+    } finally {
+      rmSync(home, { recursive: true, force: true });
+    }
   });
 });
