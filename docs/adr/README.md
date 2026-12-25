@@ -88,6 +88,7 @@ what agents are told, so do it in its own reviewed PR.
 | [0072](0072-one-implementation-for-a-shared-job.md) | A job that several contexts need has one implementation, in the kernel, an adapter or the context that owns it; a check refuses copies | accepted | All |
 | [0073](0073-subtasks-are-built-side-by-side-and-then-as-one.md) | `pipeline start --parallel` builds the subtasks of an issue in waves, each on top of what landed; the whole goal is built and judged after them | accepted | Delivery |
 | [0074](0074-speak-a2a-1-0-as-it-is-written.md) | `POST /a2a` and `shipwright a2a` speak A2A 1.0 as the specification has it, checked with the official kit; the older form still works | accepted | Interop |
+| [0075](0075-word-questions-do-not-hold-a-merge.md) | The questions from comparing the words of a request with the change are listed on the pull request and no longer hold its merge | accepted | Delivery |
 
 ## How the records fit together
 
