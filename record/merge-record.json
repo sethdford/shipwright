@@ -2,48 +2,48 @@
   "schema": 1,
   "repo": "sethdford/shipwright",
   "since": "2026-11-26",
-  "generatedAt": "2026-12-25T12:28:19.869Z",
-  "running": 1,
+  "generatedAt": "2026-12-25T13:24:23.427Z",
+  "running": 0,
   "all": {
-    "tried": 26,
+    "tried": 27,
     "mergedAlone": 4,
     "mergedAfterRestart": 0,
-    "mergedByPerson": 10,
+    "mergedByPerson": 11,
     "prOpen": 1,
     "declined": 0,
     "stopped": 11,
     "ratePercent": 15,
     "intervalPercent": [
       6,
-      34
+      32
     ]
   },
   "last30Days": {
-    "tried": 26,
+    "tried": 27,
     "mergedAlone": 4,
     "mergedAfterRestart": 0,
-    "mergedByPerson": 10,
+    "mergedByPerson": 11,
     "prOpen": 1,
     "declined": 0,
     "stopped": 11,
     "ratePercent": 15,
     "intervalPercent": [
       6,
-      34
+      32
     ]
   },
   "last7Days": {
-    "tried": 18,
+    "tried": 19,
     "mergedAlone": 3,
     "mergedAfterRestart": 0,
-    "mergedByPerson": 9,
+    "mergedByPerson": 10,
     "prOpen": 1,
     "declined": 0,
     "stopped": 5,
-    "ratePercent": 17,
+    "ratePercent": 16,
     "intervalPercent": [
       6,
-      39
+      38
     ]
   },
   "harder": {
@@ -100,6 +100,12 @@
       "issues": [
         9225,
         9222
+      ]
+    },
+    {
+      "why": "an agent resolved a conflict with main in this change",
+      "issues": [
+        356
       ]
     },
     {
@@ -189,9 +195,9 @@
       "issue": 356,
       "title": "Add RL learning dashboard to shipwright cost show",
       "group": "main",
-      "outcome": "running",
-      "why": "",
-      "pr": null,
+      "outcome": "merged_by_person",
+      "why": "an agent resolved a conflict with main in this change",
+      "pr": 9301,
       "firstRunAt": "2026-12-24T19:50:46Z",
       "runIds": [
         51656195479,
@@ -200,8 +206,8 @@
         51780542010
       ],
       "handRestarts": 0,
-      "runMinutes": 166,
-      "costUsd": null,
+      "runMinutes": 202,
+      "costUsd": 12.9,
       "pieces": [
         9296,
         9297,
