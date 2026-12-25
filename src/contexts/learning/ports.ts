@@ -1,5 +1,5 @@
 /** Ports for the `learning` context (`shipwright memory`). */
-import type { AdapterError } from "../../shared/kernel/ports";
+import type { AdapterError, AgentRunner } from "../../shared/kernel/ports";
 import type { Result } from "../../shared/kernel/result";
 import type { GlobalMemorySnapshot, ProjectPatterns, RepoMemorySnapshot } from "./domain/memory";
 import type { FactoryLesson } from "./domain/postmortem-memory";
@@ -18,6 +18,7 @@ export interface CaptureInputs {
 }
 
 export interface MemoryCliPort {
+  readonly agent: Pick<AgentRunner, "decide">;
   repoIdentity(): Promise<RepoIdentity>;
   loadRepoMemory(identity: RepoIdentity): Promise<RepoMemorySnapshot>;
   saveRepoMemory(snapshot: RepoMemorySnapshot): Promise<Result<void, AdapterError>>;

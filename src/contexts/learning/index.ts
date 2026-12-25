@@ -90,8 +90,6 @@ export {
 export {
   detectProjectPatterns,
   extractArtifactsLearnings,
-  searchWeightedMemory,
-  type WeightedMemoryHit,
 } from "./domain/memory-analysis";
 export {
   type MemoryCommandRequest,
